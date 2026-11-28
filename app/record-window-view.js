@@ -202,7 +202,7 @@ export function createRecordWindow({rt, workspaceId, week = thisWeek(), repaint 
     if (where === 'folded') items.push({text: '넣기', data: {rwIn: l.id}, aria: `보고에 넣기: ${l.text}`});
     if (where === 'out') items.push({text: '되돌리기', data: {rwBack: l.id}, aria: `보고에 되돌리기: ${l.text}`});
     if (ctl.marksOn) {
-      items.push({text: '보고용으로 수정', data: {rwEdit: l.id}, aria: `보고용으로 수정: ${l.text}`});
+      items.push({text: '수정', data: {rwEdit: l.id}, aria: `수정: ${l.text}`}); // WORD-수정: 보고용 글만 고치는 칸(원래 기록은 그대로)
       if (l.edited) items.push({text: '원래 글로', data: {rwOrig: l.id}});
       if (where === 'shown') items.push({text: '보고에서 빼기', data: {rwOut: l.id}, danger: true, aria: `보고에서 빼기: ${l.text}`});
     }
