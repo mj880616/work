@@ -2962,7 +2962,7 @@ for(const width of [390,1280])test(`[주간 정리] 4. 조직보고(전환 주�
  expect(f.errors.filter(e=>!/400/.test(e))).toEqual([]);
 });
 
-// S67-30 B(요청함 11/20 13:07 '투쟁사업장 현황 내용 수정이 안되네;?'): 3. 투쟁 사업장 칸 줄은 확정한 주에도 그 자리에서 고치기(줄 ⋯ [보고용으로 수정])·
+// S67-30 B(요청함 11/20 13:07 '투쟁사업장 현황 내용 수정이 안되네;?'): 3. 투쟁 사업장 칸 줄은 확정한 주에도 그 자리에서 고치기(줄 ⋯ [수정](보고용 글))·
 // 더하기([+ 쓰기] = 그 조직 기록 한 줄)·빼기([보고에서 빼기] → 뺀 줄 n·[되돌리기]). 원래 기록은 그대로, 보고에만 다른 것은 그 주 표시(app_report_line_marks, section site).
 // 한 줄로 줄인 긴 글('…')은 글을 누르면 그 자리에서 펼친다. 한글 파일 3. 2)도 같은 줄. 이름·글은 합성 값.
 for(const width of [412,1280])test(`[주간 정리] 3. 투쟁 사업장 줄: 확정한 주에도 수정·추가·빼기, '…' 펼치기, 한글 파일 같음 ${width}`,async({page})=>{
@@ -2997,9 +2997,9 @@ for(const width of [412,1280])test(`[주간 정리] 3. 투쟁 사업장 줄: 확
  await expect(cut).toHaveText(long.trim());
  await page.screenshot({path:`docs/design/screens/s67-30/b-sites-${width}.png`});
  await cut.click();await expect(cut).toHaveText(/…$/);
- // 고치기: 줄 ⋯ [보고용으로 수정] → 그 자리 칸 → 저장하면 그 줄 글이 바뀐다(원래 기록은 그대로).
+ // 고치기: 줄 ⋯ [수정](보고용 글) → 그 자리 칸 → 저장하면 그 줄 글이 바뀐다(원래 기록은 그대로).
  const press=async(text,item)=>{const l=line(text);await l.locator('summary').click();await l.locator('.row-more').getByText(item,{exact:true}).click();};
- await press('가상 파업 찬반투표','보고용으로 수정');
+ await press('가상 파업 찬반투표','수정');
  const field=cell.locator('[data-rw-field="body"]');
  await expect(field).toHaveValue('가상 파업 찬반투표');
  await field.fill('가상 파업 찬반투표 가결(87%)');

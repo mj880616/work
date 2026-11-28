@@ -1,5 +1,5 @@
 // RECORD-보고용글잘림(요청함 11/10 ★급★): 명진이 직접 쓴 보고용 글(report_body)은 60자 한 줄 규칙으로 자르지 않는다.
-// 표 줄·[보고용으로 수정] 칸·복사·한글 파일·확정 사진이 모두 글 전체를 쓴다. 이름·글은 모두 가짜.
+// 표 줄·[수정](보고용 글) 칸·복사·한글 파일·확정 사진이 모두 글 전체를 쓴다. 이름·글은 모두 가짜.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
@@ -34,7 +34,7 @@ test('보고용 글의 줄바꿈은 표·복사에서 한 칸 띄어쓰기, 고�
   assert.equal(M.editBase(line), body);
 });
 
-test('[보고용으로 수정] 칸: 보고용 글 전체, 없으면 원문 전체(…로 잘린 한 줄은 넣지 않음)', () => {
+test('[수정](보고용 글) 칸: 보고용 글 전체, 없으면 원문 전체(…로 잘린 한 줄은 넣지 않음)', () => {
   const plain = M.orgCell({org: ORG, week: W, records: [item]}).shown[0];
   assert.ok(plain.text.endsWith('…'));          // 표에는 원문 한 줄
   assert.equal(M.editBase(plain), RAW.trim());   // 칸에는 원문 전체
