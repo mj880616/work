@@ -13,7 +13,7 @@ import {installPlan,isStandalone,runInstall} from './pwa-install.mjs'; // S63-09
 import './keyboard-keys.js'; // UI-PC손맛묶음 ②: 전체 검색 단축키·본문으로 가기·목록 ↑↓·Enter
 import {isWide,placeAnchored,followAnchor,clearAnchored} from './anchored-popup.js';
 // UPDATE-기록숨김(2026-11-28 사용자 결정): 운영자 '업데이트 기록' 줄은 계정 메뉴에 두지 않는다(업데이트 소식만). 줄 만들기·누르기 길은 그대로 두고 이 값 하나로 끈다.
-// 다시 켤 때: true로 바꾸고 app-router.js VIEW_ALIAS의 updates:'home'을 지운다.
+// 다시 켤 때: true로 바꾸고 app-router.js·view-loader.js VIEW_ALIAS의 updates:'home'을 지운다.
 const UPDATES_LOG_ENTRY=false;
 (()=>{
 'use strict';

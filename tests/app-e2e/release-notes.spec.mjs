@@ -8,7 +8,7 @@ import { signInWithSession } from './helpers/session-login.mjs';
 import {screenFind,screenFindLocator,screenTools} from './helpers/screen-find.mjs';
 // UPDATE-기록숨김(2026-11-28 사용자 결정 "업데이트 기록 별도로 불필요. 업데이트 소식이면 족함. 일단 숨겨놔요"): 운영자 '업데이트 기록' 화면은 입구를 뺐다
 // (계정 메뉴 줄 없음, ?view=updates → 홈). 화면 코드는 그대로라, 그 화면 안을 보는 시험은 다시 켤 때까지 screenTest(건너뜀)로 둔다.
-// 다시 켤 때: UPDATES_LOG_HIDDEN을 false로(app-router.js VIEW_ALIAS의 updates:'home' 지우기, topbar-actions.js UPDATES_LOG_ENTRY=true와 함께).
+// 다시 켤 때: UPDATES_LOG_HIDDEN을 false로(app-router.js·view-loader.js VIEW_ALIAS의 updates:'home' 지우기, topbar-actions.js UPDATES_LOG_ENTRY=true와 함께).
 const UPDATES_LOG_HIDDEN=true;
 const screenTest=UPDATES_LOG_HIDDEN?test.skip:test;
 
@@ -286,7 +286,7 @@ for(const width of [390,1440])screenTest(`업데이트 기록 찾기(맨 위 칸
 });
 
 // UPDATE-운영자전용기록업데이트소식 PR1: 운영자가 아닌 이용자는 개발 기록을 어디서도 못 본다.
-for(const width of [1280,412])test(`이용자: 메뉴에 업데이트 기록 줄 없음, 새 판 안내 창 없음, 주소로 열어도 운영자만 한 줄 (${width}px)`,async({page})=>{
+for(const width of [1280,412])test(`이용자: 메뉴에 업데이트 기록 줄 없음, 새 판 안내 창 없음, 옛 주소는 홈 (${width}px)`,async({page})=>{
   test.setTimeout(60000);
   await page.setViewportSize({width,height:900});
   await boot(page,{view:'calendar',operator:false,notes:()=>list([note('10/30-1',['개발 기록'])])});
