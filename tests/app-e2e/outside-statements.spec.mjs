@@ -523,3 +523,82 @@ for (const width of [344, 390, 690, 1280]) {
     expect(errors).toEqual([]);
   });
 }
+
+// VIEW-탭거르기통일(2026-11-28 사용자 결정, docs/design/approved/view-filter-unify.md): 탭 [글|밑줄|메모]와 ▾ [매체: …]는 같은 높이·글자·바탕,
+// ▾ 맨 위 묶음 줄로 사회운동만 → 목록이 걸러지고 새로고침해도 그대로(서버 view_prefs.news_tab), 내 프로필 '탭·거르기 바탕색'을 바꾸면
+// 모든 화면 탭·▾가 함께 바뀌고 서버(view_prefs.pick_tone)에 저장, 글자 대비 4.5:1 이상(밝은·어두운 화면). 폰 412·폴드 690·PC 1280.
+// 내 프로필을 여는 시험이라 '내 기록 백업' 장이 읽는 상태 답만 흉내 낸다(이 화면 시험 서버는 그 답이 없다).
+const backupStub = page => page.route('https://xmlkxfjeagycwttklxjw.supabase.co/functions/v1/record-backup**', r => r.fulfill({ json: { ok: true, connected: false, last_at: null, kinds: [] } }));
+const CONTRAST = `(el => { const lum = c => { const [r, g, b] = c.match(/\\d+(\\.\\d+)?/g).slice(0, 3).map(Number).map(v => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+  const s = getComputedStyle(el), [a, b] = [lum(s.backgroundColor), lum(s.color)].sort((x, y) => y - x); return (a + 0.05) / (b + 0.05); })`;
+for (const width of [412, 690, 1280]) test(`VIEW-탭거르기통일 ${width}: 탭·▾ 같은 높이·글자·바탕 · 묶음 거르기 서버 기억 · 바탕색 고르기 모든 화면 반영`, async ({ page }) => {
+  const { errors, server } = await start(page, width);
+  await backupStub(page);
+  await openOutside(page, width);
+  const tabs = root(page).locator('[data-os-tabs]'), dd = page.locator('[data-nw-media]:visible'), text = tabs.locator('[data-os-tab="text"]');
+  await expect(tabs.getByRole('tab')).toHaveText(['글', '밑줄', '메모']);
+  const look = l => l.evaluate(el => { const r = el.getBoundingClientRect(), s = getComputedStyle(el); return { h: Math.round(r.height), font: s.fontSize, bg: s.backgroundColor, fg: s.color }; });
+  const t = await look(text), d = await look(dd);
+  expect(t.h).toBe(32); expect(d.h).toBe(32); expect(d.font).toBe(t.font); expect(d.bg).toBe(t.bg); expect(d.fg).toBe(t.fg);
+  expect(t.bg).toBe('rgb(230, 228, 223)'); // 기본 차분한 회색
+  await expect(dd).toHaveText('매체: 전체 글'); await expect(dd).not.toHaveClass(/is-set/);
+  // ▾ 맨 위 묶음 줄 → 사회운동 글만. 탭은 그대로 [글].
+  await pickNowGroup(page, 'movement');
+  await expect(text).toHaveAttribute('aria-selected', 'true');
+  await expect(dd).toHaveText('매체: 사회운동 묶음'); await expect(dd).toHaveClass(/is-set/);
+  await expect(root(page).locator('[data-os-list] [data-nw-key]').first()).toBeVisible();
+  await expect(root(page).locator('[data-now-panel-all]')).toBeHidden();
+  await expect.poll(() => server.prefs.value?.news_tab).toBe('movement');
+  await page.reload();
+  await expect(page.locator('#appView')).toHaveClass(/kptu-ui-ready/, { timeout: 20000 });
+  await expect(root(page)).toHaveAttribute('data-tab', 'movement');
+  await expect(page.locator('[data-nw-media]:visible')).toHaveText('매체: 사회운동 묶음');
+  // 내 프로필 '탭·거르기 바탕색': 열다섯 칸, 기본 회색 → 남색.
+  await page.evaluate(() => window.KPTURouter.go('profile'));
+  await page.locator('#psRoot [data-ps-open="tone"]').click();
+  const sw = page.locator('#psPickTonePanel [data-pick-tone-choice]');
+  await expect(sw).toHaveCount(15);
+  await expect(sw.first()).toHaveAttribute('aria-checked', 'true');
+  await page.locator('#psPickTonePanel [data-pick-tone-choice="navy"]').click();
+  await expect(page.locator('html')).toHaveAttribute('data-pick-tone', 'navy');
+  await expect(page.locator('#psPickTonePanel [data-pick-tone-choice="navy"]')).toHaveAttribute('aria-checked', 'true');
+  await expect.poll(() => server.prefs.value?.pick_tone).toBe('navy');
+  for (const el of [page.locator('#psPickTonePanel .pt-preview .ds-pick').first(), page.locator('#psPickTonePanel .pt-preview .ds-seg-btn[aria-pressed="true"]')])
+    expect(await el.evaluate(new Function(`return ${CONTRAST}`)())).toBeGreaterThanOrEqual(4.5);
+  // 다른 화면(읽을 거리·일정 보기 탭)도 같은 바탕색.
+  await page.evaluate(() => window.KPTURouter.go('outside'));
+  await expect(text).toHaveCSS('background-color', 'rgb(59, 74, 99)');
+  await expect(page.locator('[data-nw-media]:visible')).toHaveCSS('background-color', 'rgb(59, 74, 99)');
+  await page.evaluate(() => window.KPTURouter.go('calendar'));
+  await expect(page.locator('#calendarView .calendar-view-switch [aria-pressed="true"]')).toHaveCSS('background-color', 'rgb(59, 74, 99)');
+  // 새로고침해도 서버 값으로 화면 공개 전에 붙는다(기기 저장 없음).
+  await page.reload();
+  await expect(page.locator('#appView')).toHaveClass(/kptu-ui-ready/, { timeout: 20000 });
+  await expect(page.locator('html')).toHaveAttribute('data-pick-tone', 'navy');
+  // 어두운 화면에서도 대비 4.5:1 이상.
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await page.evaluate(() => window.KPTURouter.go('outside'));
+  expect(await text.evaluate(new Function(`return ${CONTRAST}`)())).toBeGreaterThanOrEqual(4.5);
+  expect(await page.locator('[data-nw-media]:visible').evaluate(new Function(`return ${CONTRAST}`)())).toBeGreaterThanOrEqual(4.5);
+  await page.emulateMedia({ colorScheme: 'light' });
+  // 기본 회색으로 돌리면 서버 칸을 지우고 html 속성도 없다.
+  await page.evaluate(() => window.KPTURouter.go('profile'));
+  await page.locator('#psRoot [data-ps-open="tone"]').click();
+  await page.locator('#psPickTonePanel [data-pick-tone-choice="gray"]').click();
+  await expect(page.locator('html')).not.toHaveAttribute('data-pick-tone', /./);
+  await expect.poll(() => server.prefs.value?.pick_tone ?? null).toBe(null);
+  expect(errors).toEqual([]);
+});
+
+test('VIEW-탭거르기통일: 서버가 아직 바탕색 칸을 모르면(DB 적용 전) 원래 색으로 되돌리고 한 줄 알림', async ({ page }) => {
+  await installViewPrefsServer(page, null, { denyKeys: ['pick_tone'] });
+  const { errors } = await start(page, 412);
+  await backupStub(page);
+  await page.evaluate(() => window.KPTURouter.go('profile'));
+  await page.locator('#psRoot [data-ps-open="tone"]').click();
+  await page.locator('#psPickTonePanel [data-pick-tone-choice="forest"]').click();
+  await expect(page.locator('html')).not.toHaveAttribute('data-pick-tone', /./);
+  await expect(page.locator('#psPickTonePanel [data-pick-tone-choice="gray"]')).toHaveAttribute('aria-checked', 'true');
+  await expect(page.getByText('서버가 아직 받지 못해')).toBeVisible();
+  expect(errors).toEqual([]);
+});

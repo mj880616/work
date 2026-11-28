@@ -115,7 +115,7 @@ for (const width of [412, 1280]) {
     await expect(box.locator('input[type="date"]')).toHaveCount(2);
     await box.locator('[data-osq-period="all"]').click();
     await page.locator('.sf-tools [data-nw-media]').click();
-    await page.locator('#nwMediaPicker [data-lu-move-folder="t:all"]').click();
+    await page.locator('#nwMediaPicker [data-lu-move-folder="t:movement"]').click();
     await expect(box.locator('.osq-outside .osq-hit')).toHaveCount(2);
 
     // PRESS-성명초안삭제(11/09 명진 결정): [초안에 쓰기]·'초안에 쓸 문장' 줄·성명 초안 창이 없다.

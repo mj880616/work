@@ -1,6 +1,7 @@
 import { test, expect } from '@playwright/test';
 import { openHome } from './helpers/home-entry.mjs';
 import { noticeText } from './helpers/small-notice.mjs';
+import { pickNowGroup } from './helpers/now-tabs.mjs';
 // S67-11 NEWS-보관빼기(명진 11/19 17:22 "보관기사 어떻게 없애? 저 별 클릭해서 해제 5초 되돌리기 안되나 / 아니면 삭제 가능하게") +
 // S68-24 READ-보관하나로(명진 11/22 "2. A") + S68-27 READ-보관기록일원화(11/22 21:37 "저장된 기록도 일원화"): 보관의 원본은 읽을 거리 표 하나다.
 // News에서 보관한 글도 읽을 거리 줄(원래 글 연결 칸 news_article_id·outside_article_id)이고, 보관·보관 풀기는 서버 함수 app_reading_keep 하나.
@@ -123,7 +124,9 @@ async function goNews(page, width) {
 const root = page => page.locator('#outsideRoot');
 const rlist = page => page.locator('#readingView [data-rd-list]');
 const row = (page, title) => rlist(page).locator('.rd-row', { has: page.locator('.rd-nm', { hasText: title }) });
-const tab = (page, name) => root(page).getByRole('tab', { name, exact: true }).click();
+// VIEW-탭거르기통일: 전체·사회운동·언론은 ▾ [매체: …] 맨 위 묶음 줄로, 밑줄·메모는 탭으로.
+const GROUP = { '전체': 'all', '사회운동': 'movement', '언론': 'media' };
+const tab = (page, name) => GROUP[name] ? pickNowGroup(page, GROUP[name]) : root(page).getByRole('tab', { name, exact: true }).click();
 const noWideScroll = page => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
 const shots = process.env.S68_24_SHOTS;
 async function goReading(page, width) {
