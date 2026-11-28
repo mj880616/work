@@ -231,3 +231,30 @@ test('폰: 도구 줄 [파일] → [기기에서 업로드] → 파일 칸, 가�
   expect(await noOverflow(page)).toBe(true);
   expect(errors).toEqual([]);
 });
+
+// BOARD-파일바로 글자 대비: 카드 안 보조 글자(크기·잠금 표시)와 이름 글자는 카드 바탕(--nb-paper) 위에서 테마 10개 × 밝은/어두운 모드 모두 4.5:1 이상.
+// 카드 바탕 8색(data-tone 0~7) + 색 없음을 모두 본다.
+test('파일 칸 글자 대비: 테마 10개 × 밝은·어두운 × 카드 바탕 9가지, 이름·크기 글자 모두 4.5:1 이상 (1280)', async ({ page }) => {
+  const { THEMES } = await import('./helpers/theme-list.mjs');
+  await fixture(page, 1280);
+  await dropFiles(page, [['교섭 자료.pdf', 'application/pdf']], { x: 420, y: 260 });
+  await expect(fileCards(page)).toHaveCount(1);
+  const lum = c => { const [r, g, b] = c.match(/[\d.]+/g).slice(0, 3).map(Number).map(v => { v /= 255; return v <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4; }); return .2126 * r + .7152 * g + .0722 * b; };
+  const ratio = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + .05) / (Math.min(x, y) + .05); };
+  const bad = [];
+  for (const scheme of ['light', 'dark']) {
+    await page.emulateMedia({ colorScheme: scheme });
+    for (const theme of THEMES) {
+      await page.evaluate(t => { document.documentElement.dataset.theme = t; }, theme);
+      for (const tone of ['', '0', '1', '2', '3', '4', '5', '6', '7']) {
+        const got = await fileCards(page).first().evaluate((el, tone) => {
+          if (tone) el.dataset.tone = tone; else delete el.dataset.tone;
+          const cs = s => getComputedStyle(el.querySelector(s));
+          return { bg: getComputedStyle(el).backgroundColor, name: cs('.nb-file-name').color, meta: cs('.nb-file-meta').color };
+        }, tone);
+        for (const k of ['name', 'meta']) { const r = ratio(got.bg, got[k]); if (r < 4.5) bad.push(`${scheme}/${theme}/tone${tone || '-'}/${k} ${r.toFixed(2)}`); }
+      }
+    }
+  }
+  expect(bad).toEqual([]);
+});
