@@ -4005,12 +4005,23 @@ function paintDropAsk() {
   const a = state.dropAsk;
   if (!a) { box.hidden = true; box.innerHTML = ''; return; }
   const copyOk = xferPlan(a.rows, a.dest, 'copy').ok.length > 0, moveOk = moveTargetOk(a.rows, a.dest);
+  // FILES-옮기기한도없앰 ⑥: 주 동작 하나만 채운다 — 같은 저장소 안이면 [옮기기], 다른 저장소로면 [복사](컴퓨터 끌어 놓기와 같은 기본).
+  const main = dropMainMode(a.rows, a.dest, {copyOk, moveOk});
+  const btn = (mode, label, ok) => `<button type="button" class="fx-drop-btn${mode === main ? ' fx-drop-main' : ''}" data-fx-drop-go="${mode}"${ok ? '' : ' disabled'}>${label}</button>`;
   box.hidden = false;
-  box.style.left = `${Math.max(8, Math.min(a.x - 120, window.innerWidth - 268))}px`;
-  box.style.top = `${Math.max(8, Math.min(a.y + 8, window.innerHeight - 120))}px`;
   box.innerHTML = `<span class="fx-drop-t">${esc(DROP_ASK_TEXT)} → <b>${esc(destNameOf(a.dest))}</b></span>`
-    + `<button type="button" class="fx-btn fx-pri" data-fx-drop-go="copy"${copyOk ? '' : ' disabled'}>복사</button><button type="button" class="fx-btn" data-fx-drop-go="move"${moveOk ? '' : ' disabled'}>옮기기</button>`
+    + btn('copy', '복사', copyOk) + btn('move', '옮기기', moveOk)
     + '<button type="button" class="mini" data-fx-drop-x aria-label="놓기 그만두기">✕</button>';
+  // 자리: 상자 폭을 잰 뒤 화면 안(좌우 8px)으로. 좁으면 안내 글이 말줄임으로 먼저 줄어든다(CSS max-width).
+  const w = box.offsetWidth, h = box.offsetHeight;
+  box.style.left = `${Math.max(8, Math.min(a.x - w / 2, window.innerWidth - w - 8))}px`;
+  box.style.top = `${Math.max(8, Math.min(a.y + 8, window.innerHeight - h - 8))}px`;
+}
+// 끌어 놓기 고르기의 주 동작(채운 단추 하나).
+function dropMainMode(rows, dest, {copyOk, moveOk}) {
+  const same = (rows || []).length > 0 && rows.every(r => r.source === dest?.source);
+  if (same && moveOk) return 'move';
+  return copyOk ? 'copy' : 'move';
 }
 function dropGo(mode, anchor) {
   const a = state.dropAsk;
@@ -4466,7 +4477,7 @@ root?.addEventListener('drop', event => {
   drag = null; treeHover.stop();
   if (!hit) return;
   event.preventDefault();
-  if (hit.cross) { state.dropAsk = {rows: hit.rows, dest: hit.dest, x: event.clientX, y: event.clientY}; paintDropAsk(); root.querySelector('[data-fx-drop-go]:not([disabled])')?.focus({preventScroll: true}); return; }
+  if (hit.cross) { state.dropAsk = {rows: hit.rows, dest: hit.dest, x: event.clientX, y: event.clientY}; paintDropAsk(); (root.querySelector('[data-fx-drop-go].fx-drop-main:not([disabled])') || root.querySelector('[data-fx-drop-go]:not([disabled])'))?.focus({preventScroll: true}); return; }
   moveRows(hit.rows, hit.dest, hit.t);
 });
 root?.addEventListener('dragend', () => { drag = null; treeHover.stop(); dropOff(null); });
