@@ -872,6 +872,12 @@ jobs:
         run: node --test tests/note-board-export-model.test.mjs
       - name: Check note board background (S71-50 색 목록·대비·고르기)
         run: node --test tests/note-board-bg.test.mjs
+      - name: Check big board coordinates and tree speed (S71-52 NOTE-큰생각지도)
+        run: node --test tests/note-board-big-map.test.mjs
+      - name: Check board wheel pan — Shift+wheel sideways (BOARD-화면이동)
+        run: node --test tests/note-board-wheel-pan.test.mjs
+      - name: Check board boxes are one kind (BOARD-칸한종류 기본값·카드 꾸미기·안내선)
+        run: node --test tests/note-board-one-kind.test.mjs
       - name: Check note hashtags and memos (NOTE-읽생기아이디어, S69-94 NOTE-메모통일)
         run: node --test tests/note-tags-comments.test.mjs tests/memo-model.test.mjs
       - name: Check note tag field add/remove on the text (S67-48)
@@ -1284,7 +1290,7 @@ jobs:
         run: node --test tests/basket-note-folder.test.mjs tests/note-window-folder.test.mjs tests/video-embed.test.mjs tests/chatgpt-html.test.mjs tests/diary-doc.test.mjs tests/diary-onedrive.test.mjs tests/ed-table-colbuttons.test.mjs tests/ed-table-resize.test.mjs tests/note-files.test.mjs tests/preview-text.test.mjs tests/report-words.test.mjs tests/report-modal-fields.test.mjs tests/report-default-at.test.mjs tests/doc-scan-model.test.mjs tests/note-related-model.test.mjs tests/note-link-model.test.mjs
 
       - name: Check phone share intake model (APP-폰앱새로 ②, APP-공유노트할일)
-        run: node --test tests/share-intake-model.test.mjs tests/share-target-model.test.mjs tests/share-news-source.test.mjs tests/reading-model.test.mjs tests/reading-fail-reason.test.mjs tests/save-bookmarklet-model.test.mjs
+        run: node --test tests/share-intake-model.test.mjs tests/share-target-model.test.mjs tests/share-folder.test.mjs tests/share-news-source.test.mjs tests/reading-model.test.mjs tests/reading-fail-reason.test.mjs tests/save-bookmarklet-model.test.mjs
 
       - name: Check share goes straight into the basket (SHARE-바로넣기, 확인 줄 없음·메모 달기·되돌리기·다시)
         run: node --test tests/share-auto-put.test.mjs
@@ -1337,6 +1343,12 @@ jobs:
       - name: Check six button kinds rule and debt ratchet (UI-버튼6가지)
         run: node --test tests/button-six-kinds.test.mjs
 
+      - name: Check repeated-row bordered buttons ratchet (UI-반복단추줄이기)
+        run: node --test tests/repeat-row-buttons.test.mjs
+
+      - name: Check test login helper navigates after evaluate returns (STAB-로그인이동경합)
+        run: node --test tests/session-login-helper.test.mjs
+
       - name: Check UI words standard ratchet (UI-용어통일)
         run: node --test tests/ui-words.test.mjs tests/ui-words-upload.test.mjs
 
@@ -1371,6 +1383,8 @@ jobs:
 
       - name: Check small notice place, 2-second hold and Ctrl+Z undo history (UI-작은알림자리)
         run: node --test tests/small-notice-undo.test.mjs
+      - name: Check redo history — Ctrl+Y·Ctrl+Shift+Z, cleared by new work, runs in turn (BOARD-다시실행)
+        run: node --test tests/small-notice-redo.test.mjs
 
       - name: Check browser dialog sweep baseline (UI-알림창정리)
         run: node --test tests/notice-sweep.test.mjs
