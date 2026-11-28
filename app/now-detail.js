@@ -14,7 +14,7 @@ import {openOnScreen} from './source-open.js';
 import {flashDone} from './press-feedback.js';
 import {bindSelectZone} from './text-select-bar.js';
 import {paintMarks, bindMarks, sourceMarks, loadHighlights, highlightsNow, onHighlights, saveFromSelection, noteFromSelection, revealMark, markActions} from './text-highlights.js';
-import {detailBody, detailView, detailError, itemKey, RELATED_LABEL, interestHit, needsRead, titlePending, hasMaterial, unreadReason, bodyView, legacyBody, reopenBody, canTranslate, translatedBlocks, translateError, TRANSLATE_FUNCTION, blocksBody, copyArticleText, shareArticleData, canHandFill, handInitial, handRequest, handError, HAND_LIMITS, handPhotoKind, handPhotoLine, insertPhotoLine, insertPhotoLines, ownPhotoOf, photoToken, tokensIn, photoFileError, HAND_PHOTOS_MAX, handPhotoCount, bodyFirstUrl, movedUrlValues, textWithUrls, handNoText, handShort, noMaterialLine, SHORT_SUMMARY_TEXT, canRefetch, canRefetchMenu, unreadLead, isNoMaterial, handBodyRequest, HAND_BODY_MAX, sameDetail, savedUsable} from './now-model.mjs';
+import {detailBody, detailView, detailError, itemKey, RELATED_LABEL, interestHit, needsRead, titlePending, hasMaterial, unreadReason, bodyView, legacyBody, reopenBody, canTranslate, translatedBlocks, translateError, TRANSLATE_FUNCTION, blocksBody, copyArticleText, shareArticleData, canHandFill, handInitial, handRequest, handError, HAND_LIMITS, handPhotoKind, handPhotoLine, insertPhotoLine, insertPhotoLines, ownPhotoOf, photoToken, tokensIn, photoFileError, HAND_PHOTOS_MAX, handPhotoCount, bodyFirstUrl, movedUrlValues, textWithUrls, handNoText, handShort, noMaterialLine, SHORT_SUMMARY_TEXT, NO_BODY_SUMMARY_TEXT, editFeedsSummary, canRefetch, canRefetchMenu, unreadLead, isNoMaterial, handBodyRequest, HAND_BODY_MAX, sameDetail, savedUsable} from './now-model.mjs';
 import {clipboardFiles} from './paste-files.mjs';
 import {editBlocks, editView, sameBlocks, lostMarks, lostNote, EDIT_LABEL} from './body-edit-model.mjs';
 import {blocksToDoc, docToBlocks} from './body-edit-doc.mjs';
@@ -127,6 +127,8 @@ export function createNowDetail({box, topics = () => [], onClose, onChanged, onS
   const boxHead = (title, note = '') => `<p class="nd-bh"><b>${title}</b>${note ? `<span class="nd-bh-note" role="status">${esc(note)}</span>` : ''}</p>`;
   function sumHtml() {
     // S69: 본문이 짧아 요약하지 않은 글은 그 한 줄만(본문은 원문 칸 [원문 다시 가져오기]로 채운다 — 채워지면 그때 요약).
+    // READ-수정늘있음: 본문이 없는 글은 끝나지 않는 기다림 대신 이 한 줄 + [수정](원문 칸 ⋯ [수정]과 같은 칸 — 붙여 넣고 저장하면 그 본문으로 요약).
+    if (cur.unread === NO_BODY_SUMMARY_TEXT) return boxHead('요약') + `<p class="nd-why" data-nd-unread data-nd-no-body-sum role="status">${esc(NO_BODY_SUMMARY_TEXT)} · <button type="button" class="nd-act" data-nd-sum-edit>수정</button>으로 원문 넣기</p>`;
     if (cur.unread === SHORT_SUMMARY_TEXT) return boxHead('요약') + `<p class="nd-why" data-nd-unread data-nd-short-sum role="status">${esc(SHORT_SUMMARY_TEXT)}</p>`;
     if (cur.unread) return boxHead('요약') + `<p class="nd-why" data-nd-unread role="status">원문을 가져오면 요약해요 · ${esc(cur.unread)} <button type="button" class="nd-act" data-nd-retry>다시</button></p>`;
     if (!cur.detail && cur.failed) return boxHead('요약') + failHtml({text: cur.failed, retry: 'data-nd-retry', label: '다시 만들기'});
@@ -237,7 +239,8 @@ export function createNowDetail({box, topics = () => [], onClose, onChanged, onS
   function editHtml() {
     const e = cur.edit, dis = e.busy ? ' disabled' : '';
     const info = cur.item.type === 'news' ? `<button type="button" class="ds-chip" data-nd-edit-info${dis}>제목·정보</button>` : '';
-    return `<form class="nd-edit" data-nd-edit-form aria-label="원문 수정"${e.busy ? ' aria-busy="true"' : ''}><div class="nd-edit-bar" data-nd-edit-bar><span class="nd-faint">노트처럼 바로 수정하고, 필요 없는 글은 삭제하면 돼요</span>${info}</div>
+    const hint = e.empty ? '원래 사이트에서 본문을 복사해 붙여 넣고 저장하면 이 글의 원문이 돼요' : '노트처럼 바로 수정하고, 필요 없는 글은 삭제하면 돼요';
+    return `<form class="nd-edit" data-nd-edit-form aria-label="원문 수정"${e.busy ? ' aria-busy="true"' : ''}><div class="nd-edit-bar" data-nd-edit-bar><span class="nd-faint">${hint}</span>${info}</div>
 <div data-nd-edit-slot></div>
 <div class="nd-memo-row">${e.note ? `<span class="nd-faint" data-nd-edit-note role="status">${esc(e.note)}</span>` : ''}<button type="button" class="secondary" data-nd-edit-cancel${dis}>취소</button><button type="submit" class="secondary"${e.busy ? ' disabled aria-busy="true"' : ''}>저장</button></div></form>`;
   }
@@ -488,7 +491,8 @@ export function createNowDetail({box, topics = () => [], onClose, onChanged, onS
       cur.reading = false;
       // S68-44: 손으로 넣은 기사에 본문 글자가 없으면(비움·사진만) 요약을 만들지 않는다 — '만드는 중'에 머물지 않고 '본문 없음' 한 줄.
       // S69: 본문 글자가 짧으면(마침표 하나 등) '본문이 짧아 요약하지 않았어요'(noMaterialLine — 엉뚱한 요약을 보이지 않음).
-      if (isNoMaterial(e)) { cur.detail = null; cur.unread = noMaterialLine(bodies.get(key), unreadReason('', 'pending')); }
+      // READ-수정늘있음: 원문 칸에 본문이 없는 글(지난 기사·못 읽은 글)은 '본문이 없어 요약하지 않아요 · [수정]으로 원문 넣기'.
+      if (isNoMaterial(e)) { const v = viewNow(key); cur.detail = null; cur.unread = v && !v.failedLoad && v.state === 'failed' ? NO_BODY_SUMMARY_TEXT : noMaterialLine(bodies.get(key), unreadReason('', 'pending')); }
       else if (cur.detail) return; // 저장본을 보이는 중: 잠깐의 오류는 저장본 그대로
       else cur.failed = detailError(e);
     }
@@ -868,8 +872,10 @@ export function createNowDetail({box, topics = () => [], onClose, onChanged, onS
     const c = cur;
     if (!c || !canEdit()) return;
     c.tr.on = false; c.tr.note = '';
-    const {value, pics} = blocksToDoc(viewNow(itemKey(c.item)).blocks);
-    const e = {...idleEdit(), opening: true, pics};
+    // READ-수정늘있음: 본문이 없는 글(지난 기사·못 읽은 글)도 같은 칸 — 빈 칸으로 열려 붙여 넣고 [저장](empty).
+    const now = viewNow(itemKey(c.item)), blocks = now && now.state !== 'failed' ? now.blocks || [] : [];
+    const {value, pics} = blocksToDoc(blocks);
+    const e = {...idleEdit(), opening: true, pics, empty: !blocks.some(b => b.t !== 'img')};
     c.edit = e;
     let field = null;
     const host = document.createElement('div');
@@ -898,9 +904,9 @@ export function createNowDetail({box, topics = () => [], onClose, onChanged, onS
   async function saveEdit(form) {
     const c = cur, e = c?.edit;
     if (!c || !e.open || e.busy) return;
-    const key = itemKey(c.item), before = viewNow(key)?.blocks || [];
+    const key = itemKey(c.item), now = viewNow(key), before = now && now.state !== 'failed' ? now.blocks || [] : [];
     const res = editBlocks(docToBlocks(e.field.getValue(), e.pics));
-    if (res.error) { e.note = res.error; paintBody(); return; }
+    if (res.error) { e.note = e.empty && !before.length ? '본문을 붙여 넣어 주세요' : res.error; paintBody(); return; }
     if (sameBlocks(before, res.blocks)) { closeEdit(); return; }
     const lost = lostMarks(before, res.blocks, marksOf(c.item.type, c.item.id));
     if (lost.length && !(await askConfirm(form?.querySelector('button[type="submit"]') || form, {text: lostNote(lost.length), ok: '저장', danger: true}))) return;
@@ -921,6 +927,8 @@ export function createNowDetail({box, topics = () => [], onClose, onChanged, onS
     if (c.edit === e) c.edit = idleEdit();
     if (cur !== c) return;
     paintBody();
+    // READ-수정늘있음: 공용 원문이 요약 재료가 못 되던 글(본문 없음·못 읽음·짧음)은 저장한 본문으로 요약·시사점을 다시 묻는다(서버가 내 직접 수정본을 재료로).
+    if (editFeedsSummary(bodies.get(key))) { details.delete(key); asking.delete(key); c.detail = null; c.failed = ''; c.unread = ''; paintAi(); makeDetail(c.item, seq); }
     notify(failed ? `저장했어요 · 밑줄 ${failed}개는 삭제하지 못했어요` : lost.length ? `저장했어요 · 밑줄 ${lost.length}개 함께 삭제` : '저장했어요', {error: !!failed, record: false});
     part('[data-nd-ob-more]')?.focus({preventScroll: true});
   }
@@ -943,8 +951,9 @@ export function createNowDetail({box, topics = () => [], onClose, onChanged, onS
   // S69-02: ⋯ [원문 다시 가져오기] — 원문 칸이 그려진 글(불러오기 실패·손 본문·다시 읽는 중이 아닌 것). 뉴스·사회운동 모두.
   // S71-68 ②: 직접 수정한 글도 늘(누르면 직접 수정본을 지우고 처음 가져온 원문으로 — 한 줄 확인).
   const canMenuRefetch = () => { const k = cur && itemKey(cur.item), b = cur && bodies.get(k); return (cur?.item.type === 'news' || cur?.item.type === 'outside') && !cur.refetching && !cur.hand?.open && !cur.edit?.open && (edited.has(k) || (!!b && !b.failedLoad && !b.hand && canRefetchMenu(b))); };
-  // ⋯ [수정](S71-68 ②): 원문 블록이 그려진 모든 글(뉴스·사회운동). 번역해서 보는 중·다른 칸을 연 중에는 없음.
-  const canEdit = () => { const b = cur && viewNow(itemKey(cur.item)); return (cur?.item.type === 'news' || cur?.item.type === 'outside') && !!b && !b.failedLoad && b.state !== 'failed' && b.blocks?.length > 0 && !cur.tr.busy && !cur.hand.open && !cur.edit.open && !cur.edit.opening && !cur.refetching; };
+  // ⋯ [수정](S71-68 ②·READ-수정늘있음 2026-11-28): 원문 칸이 있는 모든 글(뉴스·사회운동) — 본문이 있으면 고치기, 본문이 없거나 못 읽은 글(지난 기사 등)은
+  // 빈 칸으로 열려 붙여 넣고 저장. 원문 칸을 아직 못 불러온 때(기다림·불러오기 실패)·번역 중·다른 칸을 연 중에는 없음.
+  const canEdit = () => { const b = cur && viewNow(itemKey(cur.item)); return (cur?.item.type === 'news' || cur?.item.type === 'outside') && !!b && !b.failedLoad && !cur.tr.busy && !cur.hand.open && !cur.edit.open && !cur.edit.opening && !cur.refetching; };
   async function shareArticle() {
     const data = cur && shareArticleData(cur.head);
     if (!data || !canShare()) return;
@@ -956,7 +965,7 @@ export function createNowDetail({box, topics = () => [], onClose, onChanged, onS
     onAction: (button, active) => {
       if (!cur || active.id !== itemKey(cur.item)) return;
       const a = button.dataset.ndMenu;
-      if (a === 'select') selectAll(); else if (a === 'copy') void copyArticle(part('[data-nd-copy]')); else if (a === 'share') void shareArticle(); else if (a === 'hand') void openHand(); else if (a === 'edit') openEdit(); else if (a === 'refetch') void refetchMenu();
+      if (a === 'select') selectAll(); else if (a === 'copy') void copyArticle(part('[data-nd-copy]')); else if (a === 'share') void shareArticle(); else if (a === 'edit') openEdit(); else if (a === 'refetch') void refetchMenu();
     }});
   ndMenus = [obMenu];
   // 고른 글 줄(text-select-bar.js): 이 상세의 원문 칸([data-nd-prose])에서 고른 글만. 출처 = 지금 연 글.
@@ -978,6 +987,7 @@ export function createNowDetail({box, topics = () => [], onClose, onChanged, onS
     if (b.matches('[data-nd-move-url-go]')) { void openHand(true); return; }
     if (b.matches('[data-nd-hand-cancel]')) { closeHand(); return; }
     if (b.matches('[data-nd-edit-cancel]')) { closeEdit(); return; }
+    if (b.matches('[data-nd-sum-edit]')) { void openEdit(); return; }
     if (b.matches('[data-nd-edit-info]')) { if (!cur.edit.busy) { dropField(cur.edit); cur.edit = idleEdit(); void openHand(); } return; }
     if (b.matches('[data-nd-hand-pick]')) { b.closest('[data-nd-hand-form]')?.querySelector('[data-nd-hand-file]')?.click(); return; }
     if (b.matches('[data-nd-hand-photo]')) { void addHandPhoto(b.closest('[data-nd-hand-form]')); return; }
