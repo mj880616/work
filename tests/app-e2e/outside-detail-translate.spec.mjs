@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { openHome } from './helpers/home-entry.mjs';
+import { pickNowGroup } from './helpers/now-tabs.mjs';
 // S52-36 NEWS-바깥소식번역(명진 실기기 확인 11/08 01:36: News Jacobin 영어 기사 [원문 전체]에 [번역]이 없음):
 // 사회운동 영어 소식에도 원문 칸 머리 줄 [번역](글자 크기 단추 왼쪽). 누르면 서버 outside-feed translate(로그인·하루 한도·저장은 서버)
 // → 그 글 줄의 body_ko를 같은 순서의 글자 블록에 넣는다(사진·캡션 자리 그대로). 다시 누르면 원문. 한 번 번역한 글은 다시 부르지 않는다.
@@ -62,7 +63,7 @@ async function start(page, width) {
     await page.locator('#mobileMenu nav button:visible', { hasText: '읽을 거리' }).click();
   } else await page.locator('#appView>.app-nav').getByRole('link', { name: '읽을 거리', exact: true }).click();
   await expect(page.locator('#outsideView')).toBeVisible();
-  await page.locator('#outsideRoot').getByRole('tab', { name: '사회운동' }).click();
+  await pickNowGroup(page, 'movement');
   // S63-11: 국제(Jacobin) 글은 아래 접힌 '국제' 묶음 — 펼쳐서 두 줄 모두.
   await page.locator('#outsideRoot [data-os-list] details[data-os-intl] > summary').click();
   await expect(page.locator('#outsideRoot [data-os-list] [data-nw-key]')).toHaveCount(2);

@@ -2,6 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {KEYS, validValue, parsePrefs, applyChanges, createViewPrefs} from '../app/view-prefs.js';
+import {PICK_TONE_IDS} from '../app/pick-tone-model.mjs';
 
 const read = path => readFileSync(new URL('../' + path, import.meta.url), 'utf8');
 // MENU-HOME-편집: 메뉴 순서(menu_layout)·홈 칸(home_cards)을 서버 칸으로 두는 규칙. 화면 쪽 모양 검사는 DB 검사와 같아야 한다.
@@ -27,12 +28,18 @@ const read = path => readFileSync(new URL('../' + path, import.meta.url), 'utf8'
 // S70-72 FILES-상세칸정리: DB(20261126090000, 같은 PR, #3124 reading_split 뒤) files_prev_shut을 화면 허용 목록에도 더했다(적용 전에는 접음 기억만 이번 접속). DB에만 있는 칸은 없다.
 // S70-84 BRIEF-두칸폴더: DB(20261126120000, 같은 PR, #3138 files_prev_shut 뒤) brief_sort·split_ratio.brief를 화면 허용 목록에도 더했다(적용 전에는 정렬·폭 기억만 이번 접속). DB에만 있는 칸은 없다.
 // S71-50 NOTE-보드배경색: DB(20261126220000, 같은 PR, brief_room 뒤) note_board_bg를 화면 허용 목록에도 더했다(적용 전에는 바탕색 저장만 거절, 기본 바탕). DB에만 있는 칸은 없다.
-const DB_ONLY = [];
-test('허용 칸이 DB 검사(마지막 migration, UI-폴더줄크기 row_size·NOTE-목록표머리 note_list_sort 판 위에 NOTE-목록표머리 note_cols·READ-두칸보기 reading·FILES-상세칸정리 files_prev_shut·BRIEF-두칸폴더 brief_sort·NOTE-보드배경색 note_board_bg)와 같다', () => {
-  const sql = read('supabase/migrations/20261126220000_profile_view_prefs_note_board_bg.sql');
+// 화면 코드가 아직 쓰지 않고 DB 검사만 아는 칸(BRIEF-품질올리기 brief_lens·SHARE-노트로 share_folder — 화면 PR이 따로 줄 섬).
+const DB_ONLY = ['brief_lens', 'share_folder'];
+test('허용 칸이 DB 검사(마지막 migration, VIEW-탭거르기통일 pick_tone 판, UI-폴더줄크기 row_size·NOTE-목록표머리 note_list_sort 판 위에 NOTE-목록표머리 note_cols·READ-두칸보기 reading·FILES-상세칸정리 files_prev_shut·BRIEF-두칸폴더 brief_sort·NOTE-보드배경색 note_board_bg)와 같다', () => {
+  const sql = read('supabase/migrations/20261128230000_profile_view_prefs_pick_tone.sql');
   const listed = [...sql.match(/strict \$\.keyvalue\(\) \? \(!\(([^)]*)\)\)/)[1].matchAll(/@\.key == "([a-z_]+)"/g)].map(m => m[1]);
   assert.deepEqual([...KEYS, ...DB_ONLY].sort(), listed.sort());
-  assert.equal(KEYS.length, 66);
+  assert.equal(KEYS.length, 67);
+  // VIEW-탭거르기통일: pick_tone 이름이 DB 검사 목록·화면 목록(pick-tone-model.mjs PICK_TONE_IDS)과 같다.
+  const tones = [...sql.match(/view_prefs ->> 'pick_tone' in \(([^)]*)\)/)[1].matchAll(/'([a-z]+)'/g)].map(m => m[1]);
+  assert.deepEqual(tones, PICK_TONE_IDS);
+  for (const t of tones) assert.equal(validValue('pick_tone', t), true, t);
+  for (const v of [null, '', 'Navy', 'red', '#e6e4df', 1, ['navy'], {tone: 'navy'}]) assert.equal(validValue('pick_tone', v), false, JSON.stringify(v));
   // note_board_bg 색 이름이 DB 검사 목록·화면 목록(view-prefs.js NOTE_BOARD_BGS)과 같다.
   const bgNames = [...sql.match(/@\.value\.type\(\) != "string" \|\| !\(([^)]*)\)\)/)[1].matchAll(/@\.value == "([a-z]+)"/g)].map(m => m[1]);
   assert.deepEqual(bgNames, ['sand', 'sage', 'sky', 'lilac', 'peach', 'mint', 'rose', 'gray']);

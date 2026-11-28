@@ -152,7 +152,7 @@ for (const width of [412, 884, 1280]) {
     test.setTimeout(90000);
     const { errors, s } = await start(page, width);
     // ② News 탭 줄: [전체][사회운동][언론][밑줄][메모](S69-70)만 — '보관' 탭도 '보관 ↗' 길도 없다(S68-28). 읽을 거리는 메뉴로.
-    await expect(root(page).locator('[data-os-tabs] button')).toHaveText(['전체', '사회운동', '언론', '밑줄', '메모']);
+    await expect(root(page).locator('[data-os-tabs] button')).toHaveText(['글', '밑줄', '메모']);
     await expect(root(page).locator('[data-now-panel-saved]')).toHaveCount(0);
     await page.evaluate(() => window.KPTURouter.go('reading'));
     await expect(page.locator('#readingView')).toBeVisible();

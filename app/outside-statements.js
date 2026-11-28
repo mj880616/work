@@ -204,7 +204,7 @@ function paintMediaButton() {
   if (!b) return;
   const name = pickName(state.textTab, state.media, {oc: state.catalog || [], nc: newsCatalog()});
   // 공용 ▾ 거르기 상자(.ds-pick): '이름: 지금 고른 것' + 가는 꺾쇠(CSS). 전체 글이 아니면 고른 상태(.is-set).
-  b.innerHTML = `<span class="ds-pick-k nw-dd-k">매체:</span><span class="ds-pick-v nw-dd-v">${esc(name)}</span>`;
+  b.innerHTML = `<span class="ds-pick-k nw-dd-k">매체:</span> <span class="ds-pick-v nw-dd-v">${esc(name)}</span>`;
   b.classList.toggle('is-set', pickIsSet(state.textTab, state.media));
   b.setAttribute('aria-label', `매체: ${name}`);
   fitHead();

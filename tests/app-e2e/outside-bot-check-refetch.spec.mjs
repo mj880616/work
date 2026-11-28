@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { openHome } from './helpers/home-entry.mjs';
+import { pickNowGroup } from './helpers/now-tabs.mjs';
 // S68-49(명진 11/23 12:43 "업데이트 됐는데도 여전히 못 읽음"): 사회운동 글 원문이 봇 확인(bot_check)으로 막혀 '사이트가 자동 읽기를 막아 둠'인데
 // [원문 다시 가져오기]가 없고, 요약 칸에 빨간 '상세를 만들지 못함 · HTTP 422'가 보였다.
 // ① 봇 확인 글에도 [원문 다시 가져오기] → 누르면 outside-feed reread(글 id만) 한 번 → 읽히면 본문·요약.
@@ -64,7 +65,7 @@ async function start(page, width, opts) {
     await page.locator('#mobileMenu nav button:visible', { hasText: '읽을 거리' }).click();
   } else await page.locator('#appView>.app-nav').getByRole('link', { name: '읽을 거리', exact: true }).click();
   await expect(page.locator('#outsideView')).toBeVisible();
-  await page.locator('#outsideRoot').getByRole('tab', { name: '사회운동' }).click();
+  await pickNowGroup(page, 'movement');
   await expect(page.locator('#outsideRoot [data-os-list] [data-nw-key]')).toHaveCount(1);
   await page.locator(`#outsideRoot [data-os-list] [data-nw-key="outside:${P1}"] .now-open`).click();
   return { errors, s, d: page.locator('#outsideRoot [data-now-detail] .nd') };

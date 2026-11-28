@@ -107,7 +107,7 @@ for(const width of [390,1280]){
 test('③ 폰: 일정·정리함 전환은 아래 탭 바로 위 한 줄(알약 32px, 고른 쪽 테마 주 색), 고르면 화면이 바뀌고 [+]는 그 위',async({page})=>{
  const f=await fixture(page);
  const tabs=page.locator('#appView > .mobile-tabs'),tabsTop=(await tabs.boundingBox()).y;
- const segOn=await paint(page,'backgroundColor','--ds-seg-on'),clear='rgba(0, 0, 0, 0)';
+ const segOn=await paint(page,'backgroundColor','--ds-pick-bg'),clear=await paint(page,'backgroundColor','--kptu-surface');
  async function dock(switchSel,labels,picked){
   const sw=page.locator(switchSel);await expect(sw).toBeVisible();
   // APP-위여백: 폰 머리줄은 화면 이름이 있을 때만 자리를 차지한다(홈은 없음). 이 화면(일정·할 일·일기)의 머리줄을 잰다.
@@ -118,9 +118,9 @@ test('③ 폰: 일정·정리함 전환은 아래 탭 바로 위 한 줄(알약 
   expect(Math.round(b.height)).toBe(32);expect(Math.round(tabsTop-(b.y+b.height))).toBe(6);expect(Math.abs(b.x+b.width/2-195)).toBeLessThanOrEqual(1);
   expect(b.y).toBeGreaterThan(header.y+header.height+300);
   const cells=[];for(const c of await sw.getByRole('button').all())cells.push(await measure(c));
-  // UI-보기탭한모양(S52-17): 칸은 연한 알약 바탕 안쪽(위아래 3px 여백)의 작은 알약, 고른 칸만 흰 알약(--ds-seg-on), 안 고른 칸은 바탕 그대로.
-  for(const [i,c] of cells.entries()){expect(c.h).toBe(26);expect(c.hit).toBe(44);expect(c.hits).toEqual([true,true,true]);expect(c.bg).toBe(labels[i]===picked?segOn:clear);}
-  expect(cells[0].radius).toBe('999px');
+  // VIEW-탭거르기통일: 칸은 붙은 네모 칸(보이는 높이 32px), 고른 칸만 사람별 바탕색(--ds-pick-bg), 안 고른 칸은 흰 바탕.
+  for(const [i,c] of cells.entries()){expect(c.h).toBe(32);expect(c.hit).toBe(44);expect(c.hits).toEqual([true,true,true]);expect(c.bg).toBe(labels[i]===picked?segOn:clear);}
+  expect(cells[0].radius).toBe('6px');
   // The row behind the pill is filled (nothing from the page shows through between the pill and the tabs).
   expect(await page.evaluate(([x,y])=>!!document.elementFromPoint(x,y)?.closest('.schedule-switch'),[20,b.y+b.height/2])).toBe(true);
   return b;

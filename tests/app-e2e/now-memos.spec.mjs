@@ -89,7 +89,7 @@ const panel = page => root(page).locator('[data-now-panel-memos]');
 for (const width of [412, 1280]) {
   test(`메모 있는 글 ${width}: [메모] 탭 — 저장 안 한·관심 없음·목록 밖 글도 메모와 함께, 글 없는 메모는 노트로`, async ({ page }) => {
     const { errors, server } = await start(page, width);
-    await expect(root(page).getByRole('tab')).toHaveText(['전체', '사회운동', '언론', '밑줄', '메모']);
+    await expect(root(page).getByRole('tab')).toHaveText(['글', '밑줄', '메모']);
     // 목록 위 '관심 주제 후보' 줄은 없다(⋯ 메뉴 안으로).
     await expect(root(page).locator('[data-now-cand]')).toHaveCount(0);
     await root(page).getByRole('tab', { name: '메모' }).click();

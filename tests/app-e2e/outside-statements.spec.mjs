@@ -4,6 +4,7 @@ import { installViewPrefsServer } from './helpers/view-prefs-server.mjs';
 import { expectPickerAtButton } from './helpers/picker-anchor.mjs';
 import { segBox } from './helpers/seg-box.mjs'; // UI-보기탭한모양(S52-17): 보기 탭은 보이는 알약 자리로 잰다
 import {screenFind} from './helpers/screen-find.mjs';
+import { pickNowGroup } from './helpers/now-tabs.mjs';
 // OUTSIDE-바깥성명 ④ 화면 1 → S51-8 NEWS-전면개편 P4b(docs/design/news-overhaul.md 6.1·6.3절, 시안 mockups/news-overhaul.html): News 목록(?view=outside).
 // 탭 [전체][사회운동][언론][밑줄] + 길 '보관 ↗'(S68-24, [보관] 탭 없앰 — 읽을 거리 [News]로) — 폰 아래 떠 있는 탭 줄·폴드 오른쪽 아래·PC 위, 좌우 밀기 = 탭 이동, 고른 탭은 서버 view_prefs.news_tab.
 // 위 찾기 칸(제목 바로 거르기), [매체: 전체 ▾](자료실 분류 창 부품), 줄은 날짜 묶음 → 흰 상자 안 줄(매체 색 띠·같은 색 이름·분류 꼬리표·시각·★),
@@ -167,11 +168,11 @@ for (const width of [412, 884, 1280]) {
     const { errors, server } = await start(page, width);
     await openOutside(page, width);
     // 탭 다섯(S69-70 [메모] 더함), 처음은 [전체](news_tab·옛 now_tab 둘 다 없음 → 저장 안 함).
-    await expect(root(page).getByRole('tab')).toHaveText(['전체', '사회운동', '언론', '밑줄', '메모']);
+    await expect(root(page).getByRole('tab')).toHaveText(['글', '밑줄', '메모']);
     // S68-28: 탭 줄에는 탭 다섯만 — 옛 '보관 ↗' 길도 없다(읽을 거리로 보낸 글은 메뉴 '읽을 거리').
-    await expect(root(page).locator('[data-os-tabs] button')).toHaveText(['전체', '사회운동', '언론', '밑줄', '메모']);
+    await expect(root(page).locator('[data-os-tabs] button')).toHaveText(['글', '밑줄', '메모']);
     await expect(root(page).locator('[data-os-tabs]')).not.toContainText('보관');
-    await expect(tab(page, 'all')).toHaveAttribute('aria-selected', 'true');
+    await expect(root(page)).toHaveAttribute('data-tab', 'all');
     await expect(page.locator('#osTitle')).toHaveText('읽을 거리');
     // [전체] = 사회운동 글 + 언론 기사를 시각 최신 순으로(날짜 묶음 → 흰 상자).
     const all = rows(page, '[data-nw-all]');
@@ -235,15 +236,15 @@ for (const width of [412, 884, 1280]) {
 
     // [매체: 전체 ▾]: 자료실 분류 창과 같은 부품 — 전체 → 묶음 → 켠 매체. 고르면 그 매체 글만(서버에 그 키만 묻는다).
     const dd = page.locator('.sf-tools [data-nw-media]');
-    await expect(dd).toHaveText('매체: 전체 ▾');
+    await expect(dd).toHaveText('매체: 전체 글');
     await dd.click();
     const pick = page.locator('#nwMediaPicker');
     await expect(pick).toBeVisible();
-    await expect(pick.locator('.lu-move-item')).toHaveText([/^전체/, '노동', '민주노총', '정당', '노동당', '녹색당', '국제', 'Jacobin', '언론 국내', '가짜일보', '언론 국제', 'Fake Wire']);
+    await expect(pick.locator('.lu-move-item')).toHaveText([/^전체 글/, '사회운동 묶음', '언론 묶음', '노동', '민주노총', '정당', '노동당', '녹색당', '국제', 'Jacobin', '언론 국내', '가짜일보', '언론 국제', 'Fake Wire']);
     await expect(pick.locator('.lu-move-foot')).toBeHidden();
     if (process.env.S62_SHOT) await page.screenshot({ path: `${process.env.S62_SHOT}/news-media-picker-${width}.png` });
     await pick.locator('[data-lu-move-folder="g:party"]').click();
-    await expect(dd).toHaveText('매체: 정당 ▾');
+    await expect(dd).toHaveText('매체: 정당');
     await expect(rows(page, '[data-nw-all]')).toHaveCount(2);
     expect(server.calls.filter(c => c.what === 'app_outside_articles').at(-1).query).toContain('source_key=in.(laborparty,kgreens)');
     await dd.click();
@@ -251,13 +252,23 @@ for (const width of [412, 884, 1280]) {
     await expect(rows(page, '[data-nw-all]')).toHaveCount(1);
     expect(server.calls.filter(c => c.what === 'app_news_articles').at(-1).query).toContain('source_key=in.(news-fake-en)');
     await dd.click();
-    await pick.locator('[data-lu-move-folder="all"]').click();
+    await pick.locator('[data-lu-move-folder="t:all"]').click();
     await expect(rows(page, '[data-nw-all]')).toHaveCount(POSTS.length + NEWS.length);
 
-    // 탭 이동: 폰·폴드는 줄 밖(날짜 머리)을 왼쪽으로 밀어서, PC는 눌러서. 고른 탭은 서버 view_prefs.news_tab.
-    if (width < 1200) await swipeOn(root(page).locator('[data-nw-all] .nw-day-head').first(), -160);
-    else await tab(page, 'movement').click();
-    await expect(tab(page, 'movement')).toHaveAttribute('aria-selected', 'true');
+    // VIEW-탭거르기통일: 탭은 [글|밑줄|메모] — 폰·폴드는 줄 밖(날짜 머리)을 왼쪽으로 밀면 [밑줄], 오른쪽으로 밀면 다시 [글](마지막 글 칸).
+    // 사회운동·언론은 ▾ [매체: …] 맨 위 묶음 줄로 고른다. 고른 글 칸은 서버 view_prefs.news_tab.
+    if (width < 1200) {
+      await swipeOn(root(page).locator('[data-nw-all] .nw-day-head').first(), -160);
+      await expect(root(page)).toHaveAttribute('data-tab', 'marks');
+      await expect(root(page).locator('[data-os-tab="marks"]')).toHaveAttribute('aria-selected', 'true');
+      await swipeOn(root(page).locator('[data-now-panel-marks]'), 160);
+      await expect(root(page)).toHaveAttribute('data-tab', 'all');
+    }
+    await pickNowGroup(page, 'movement');
+    await expect(root(page).locator('[data-os-tab="text"]')).toHaveAttribute('aria-selected', 'true');
+    await expect(dd).toHaveText('매체: 사회운동 묶음');
+    await expect(dd).toHaveClass(/is-set/);
+    await expect(root(page)).toHaveAttribute('data-tab', 'movement');
     await expect.poll(() => server.prefs.value?.news_tab).toBe('movement');
     const mv = rows(page, '[data-os-list]');
     // S63-11: 국내 단체 글 먼저, 국제(Jacobin) 글은 아래 접힌 '국제' 묶음 — 펼치면 그 안 줄이 보인다(화면 메모리).
@@ -272,10 +283,10 @@ for (const width of [412, 884, 1280]) {
     await expect(root(page).locator('[data-os-when]')).toHaveText('마지막으로 읽음 어제 18:07 · 다음 곧(08:07 예정분)');
     // [사회운동] 탭의 매체 창에는 언론이 없다.
     await dd.click();
-    await expect(pick.locator('.lu-move-item')).toHaveText([/^전체/, '노동', '민주노총', '정당', '노동당', '녹색당', '국제', 'Jacobin']);
+    await expect(pick.locator('.lu-move-item')).toHaveText(['전체 글', '사회운동 묶음선택됨', '언론 묶음', '노동', '민주노총', '정당', '노동당', '녹색당', '국제', 'Jacobin']);
     await page.keyboard.press('Escape');
     // 글 줄 위를 밀면 탭이 아니라 줄 밀기(숨기기·보관)의 몫 — 탭은 그대로.
-    if (width < 1200) { await swipeOn(row(page, 'outside:p4'), -160); await expect(tab(page, 'movement')).toHaveAttribute('aria-selected', 'true'); }
+    if (width < 1200) { await swipeOn(row(page, 'outside:p4'), -160); await expect(root(page)).toHaveAttribute('data-tab', 'movement'); }
 
     // ⋯ → 단체 켜고 끄기: 카탈로그 단체마다 켬/끔 + 상태(마지막 읽은 시각·막힘). 위 줄·탭 줄은 감춘다.
     await page.locator('.sf-tools [data-os-more]').click();
@@ -309,7 +320,7 @@ for (const width of [412, 884, 1280]) {
     await page.reload();
     await expect(page.locator('#appView')).toHaveClass(/kptu-ui-ready/, { timeout: 20000 });
     await expect(page.locator('#outsideView')).toBeVisible();
-    await expect(tab(page, 'movement')).toHaveAttribute('aria-selected', 'true');
+    await expect(root(page)).toHaveAttribute('data-tab', 'movement');
     expect(errors).toEqual([]);
   });
 }
@@ -317,7 +328,7 @@ for (const width of [412, 884, 1280]) {
 test('News 처음 탭: news_tab이 없으면 옛 now_tab을 바꿔 한 번 옮겨 적는다(옛 값은 그대로)', async ({ page }) => {
   const { server } = await start(page, 1280, { now_tab: 'news' });
   await openOutside(page, 1280);
-  await expect(tab(page, 'media')).toHaveAttribute('aria-selected', 'true');
+  await expect(root(page)).toHaveAttribute('data-tab', 'media');
   await expect.poll(() => server.prefs.value?.news_tab).toBe('media');
   expect(server.prefs.value.now_tab).toBe('news');
 });
@@ -334,7 +345,7 @@ for (const width of [390, 884, 1280]) test(`News 매체 고르기 창은 누른 
   await expect(pick.locator('.lu-move-item').first()).toBeInViewport({ ratio: 1 });
   await pick.locator('[data-lu-move-folder="g:party"]').click();
   await expect(pick).toBeHidden();
-  await expect(dd).toHaveText('매체: 정당 ▾');
+  await expect(dd).toHaveText('매체: 정당');
   expect(errors).toEqual([]);
 });
 
@@ -361,7 +372,7 @@ test('S69 News: 제목 없는 대기·robots 줄은 주소 조각으로, 조각�
   const pick = page.locator('#nwMediaPicker');
   await expect(pick.locator('.lu-move-item')).toContainText(['언론 국내', '가짜일보', '사설·칼럼', '가짜일보 사설·칼럼', '언론 국제']);
   await pick.locator('[data-lu-move-folder="r:opinion"]').click();
-  await expect(dd).toHaveText('매체: 사설·칼럼 ▾');
+  await expect(dd).toHaveText('매체: 사설·칼럼');
   await expect(rows(page, '[data-nw-all]')).toHaveCount(1);
   await expect(row(page, 'news:o1')).toBeVisible();
   expect(server.calls.filter(c => c.what === 'app_news_articles').at(-1).query).toContain('source_key=in.(news-fake-a-opinion)');
@@ -387,13 +398,13 @@ for (const width of [412, 1280]) test(`읽을 거리 ${width}: [매체 ▾] AI �
   const pick = page.locator('#nwMediaPicker');
   await expect(pick.locator('.lu-move-item')).toContainText(['언론 국내', '가짜일보', 'AI 코딩', 'Fake Coding Notes', '축구', 'Fake Tactics Blog', '언론 국제']);
   await pick.locator('[data-lu-move-folder="r:tech"]').click();
-  await expect(dd).toHaveText('매체: AI 코딩 ▾');
+  await expect(dd).toHaveText('매체: AI 코딩');
   await expect(rows(page, '[data-nw-all]')).toHaveCount(1);
   await expect(row(page, 'news:k1')).toBeVisible();
   expect(server.calls.filter(c => c.what === 'app_news_articles').at(-1).query).toContain('source_key=in.(news-fake-tech)');
   await dd.click();
   await pick.locator('[data-lu-move-folder="r:football"]').click();
-  await expect(dd).toHaveText('매체: 축구 ▾');
+  await expect(dd).toHaveText('매체: 축구');
   await expect(rows(page, '[data-nw-all]')).toHaveCount(1);
   await expect(row(page, 'news:b1')).toBeVisible();
   expect(await noWideScroll(page)).toBe(true);
@@ -475,19 +486,19 @@ for (const width of [344, 390, 690, 1280]) {
     await expect(root(page).locator('[data-nw-all] .nw-day').first()).toHaveClass(/nw-day-lead/);
     await expect(root(page).locator('[data-nw-all] .nw-day-head').first()).toHaveText(/^어제/);
     // [사회운동] 탭: 그 목록의 오늘 묶음(p1 하나, 안 읽음) 수로 바뀐다. [밑줄]은 날짜 묶음이 없어 비운다.
-    await tab(page, 'movement').click();
+    await pickNowGroup(page, 'movement');
     await expect(lead).toHaveText('새 글 1');
     await tab(page, 'marks').click();
     await expect(lead).toBeHidden();
-    await tab(page, 'all').click();
+    await pickNowGroup(page, 'all');
     await expect(lead).toHaveText('새 글 2');
     // 긴 매체 이름을 골라도 한 줄 그대로: 넘치지 않고 이름·새 글 수는 잘리지 않는다(좁으면 [매체 ▾] 칩이 먼저 줄어듦).
     await page.locator('.sf-tools [data-nw-media]').click();
     await page.locator('#nwMediaPicker [data-lu-move-folder="g:labor"]').click();
-    await expect(page.locator('.sf-tools [data-nw-media]')).toHaveText('매체: 노동 ▾');
+    await expect(page.locator('.sf-tools [data-nw-media]')).toHaveText('매체: 노동');
     await page.locator('.sf-tools [data-nw-media]').click();
     await page.locator('#nwMediaPicker [data-lu-move-folder="n:news-fake-a"]').click();
-    await expect(page.locator('.sf-tools [data-nw-media]')).toHaveText('매체: 가짜일보 아주 긴 이름 매체 ▾');
+    await expect(page.locator('.sf-tools [data-nw-media]')).toHaveText('매체: 가짜일보 아주 긴 이름 매체');
     await expect(page.locator('.sf-tools [data-nw-media]')).toHaveAttribute('aria-label', '매체: 가짜일보 아주 긴 이름 매체');
     await expect(lead).toHaveText('새 글 1');
     // 좁은 폰(344)은 앞말 '매체: '를 빼고(그래도 모자라면 이름 끝 말줄임), PC는 그대로.
@@ -503,7 +514,7 @@ for (const width of [344, 390, 690, 1280]) {
     expect(fit.right).toBeLessThanOrEqual(width);
     expect(fit.h).toBeLessThanOrEqual(48);
     await page.locator('.sf-tools [data-nw-media]').click();
-    await page.locator('#nwMediaPicker [data-lu-move-folder="all"]').click();
+    await page.locator('#nwMediaPicker [data-lu-move-folder="t:all"]').click();
     await expect(lead).toHaveText('새 글 2');
     if (process.env.S71_SHOT) await page.screenshot({ path: `${process.env.S71_SHOT}/news-head-${width}.png` });
     // 다른 화면으로 가면 첫 줄에 남지 않는다.
