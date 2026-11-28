@@ -26,8 +26,11 @@ async function copyDraft(page){
  await more.locator('summary').click();
  await more.locator('[data-hwpx-copy]').click();
  await expect(page.locator('#journalRoot [data-journal-status]')).toContainText('복사');
+ // 복사 안내는 주간 보고 화면의 것 — [하루]로 돌아오면(NAV-조직사업합침: 전환 단추 없이 다시 들어오기) 새 상태 줄이라, 돌아오기 전에 읽어 둔다.
+ const said=await page.locator('#journalRoot [data-journal-status]').textContent();
  await openDayHome(page);
  await expect(page.locator('#journalRoot [data-journal-day]')).toBeVisible();
+ return said;
 }
 // JOURNAL-일지 2단계: [일정] [달력|할 일|일지|일기] → [일지]. The clock is 2026-10-06 10:00 KST (Tuesday); the week is
 // 10/5(월)~10/11(일). The mock keeps one app_notes store, honours PostgREST filters and the database's work-line rules
@@ -754,8 +757,8 @@ test('[업무일지] 내 담당 조직만 이름별, 담당 밖·쉬는 조직 �
  expect(f.reads.find(q=>q.table==='app_suborganization_assignees')).toMatchObject({user_id:'eq.home-test',select:'organization_id'});
  expect(f.reads.find(q=>q.table==='app_suborganizations')).toMatchObject({workspace_id:'eq.w',select:'id,name,active'});
  expect(f.reads.find(q=>q.table==='app_suborganization_updates')).toMatchObject({organization_id:'in.(o1,o2,o3,o4)'});
- await copyDraft(page);
- await expect(page.locator('#journalRoot [data-journal-status]')).toHaveText('주간 보고 양식 순서로 복사했어요.');
+ const said=await copyDraft(page);
+ expect(said).toBe('주간 보고 양식 순서로 복사했어요.');
  const lines=(await page.evaluate(()=>navigator.clipboard.readText())).split('\n');
  const four=lines.indexOf('4. 산하조직 현황'),orgLines=lines.slice(four+2,lines.indexOf('',four)).filter(l=>!l.includes('10월 7일'));
  expect(orgLines).toEqual(['◦ 가상 노동조합','- 10월 6일(화) 안녕하세요 위원장님','◦ 나 지역 모임','- 10월 6일(화) 조직 화면에서 쓴 업데이트',
@@ -987,8 +990,8 @@ test('[주간보고 초안 복사] 끝낸 할 일: 넓어진 서버면 지난주
  await expect(itemTexts(page,'done')).toHaveCount(1);
  await page.locator('#journalRoot [data-journal-prev]').click();
  await expect(page.locator('#journalRoot [data-journal-title]')).toHaveText('9월 29일 화요일');
- await copyDraft(page);
- await expect(page.locator('#journalRoot [data-journal-status]')).toContainText('복사했어요');
+ const said=await copyDraft(page);
+ expect(said).toContain('복사했어요');
  const lines=(await page.evaluate(()=>navigator.clipboard.readText())).split('\n');
  const done=lines.indexOf('◦ 끝낸 할 일');
  expect(lines.slice(done+1,done+3)).toEqual(['- 9월 30일(수) 지난주 수요일에 끝냄','- 10월 4일(일) 지난 일요일에 끝냄']);
@@ -1019,8 +1022,8 @@ for(const width of [390,1280])test(`[업무일지] 요청 표시: 하루 카드 
  // The organization's own record has no tag.
  await expect(orgs.locator('li',{hasText:'조직 화면에서 쓴 업데이트'}).locator('[data-request-tag]')).toHaveCount(0);
  await page.screenshot({path:info.outputPath(`journal-requests-${width}.png`)});
- await copyDraft(page);
- await expect(page.locator('#journalRoot [data-journal-status]')).toHaveText('주간 보고 양식 순서로 복사했어요.');
+ const said=await copyDraft(page);
+ expect(said).toBe('주간 보고 양식 순서로 복사했어요.');
  const lines=(await page.evaluate(()=>navigator.clipboard.readText())).split('\n');
  expect(lines.slice(0,4)).toEqual(['주간 업무일지 10월 5일(월) ~ 10월 11일(일)','■ 일시 : 2026년 10월 12일(월)','','1. 요청사항']);
  expect(lines.some(l=>l==='[임원 일정 배정 요청]'||l==='[논의 요청]')).toBe(false);
