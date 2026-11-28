@@ -260,13 +260,13 @@ export function dayRowForm(doc, {values = {}, busy = false, invalid = '', idBase
     if (type === 'date') { if (min) input.min = min; if (max) input.max = max; }
     if (invalid === name) input.setAttribute('aria-invalid', 'true');
     if (busy) input.disabled = true;
-    wrap.append(name === 'time' ? timeCell(input, {label:'시간', allDay:true}) : input);
+    wrap.append(name === 'time' ? timeCell(input, {label:'시간', allDay:true, kind:'text'}) : input);
     if (name === 'title') form.append(top, wrap); else top.append(wrap);
   }
   const actions = el('div', 'journal-edit-actions save-row');
   if (note) { note.classList.add('save-row-start', 'journal-row-edit-note'); actions.append(note); }
   const mk = (text, data, cls) => { const b = el('button', cls, text); b.type = 'button'; b.dataset[data] = tag; if (busy) b.disabled = true; return b; };
-  actions.append(mk('취소', cancel, 'row-act'), mk('저장', save, 'mini primary')); // WEEKLY-화면정돈 ②: [취소]는 글자 단추(공용 ③ row-act) // UI-저장자리: [취소] 왼쪽, [저장] 맨 오른쪽
+  actions.append(mk('취소', cancel, 'row-act'), mk('저장', save, 'primary')); // [취소]는 글자 단추(공용 ③ row-act), [저장]은 창 아래 단추 가족(ui-standard.css UI-창아래버튼통일 — 28px·채움) // UI-저장자리: [취소] 왼쪽, [저장] 맨 오른쪽
   form.append(actions);
   return form;
 }

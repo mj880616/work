@@ -381,16 +381,12 @@
 #appView #homeView .journal-row-edit .date-field{ width:100%; }
 #appView #homeView .journal-row-edit .time-cell{ gap:2px; }
 #appView #homeView .journal-exec-form.journal-row-edit .journal-exec-field .time-cell > input{ flex:0 0 auto; width:4.6em; }
-/* 종일 = 글자 토글(테두리·바탕 없는 작은 글자, 켜지면 강조 글자색 + 밑줄). */
-#appView #homeView .journal-row-edit button.time-all-day{ position:relative; height:var(--ds-compact-height-sm); min-height:0; padding:0 4px; border:0; border-radius:var(--kptu-radius-sm,4px); background:none; box-shadow:none;
-  color:var(--kptu-muted); font-size:var(--ds-text-meta); font-weight:var(--ds-weight-regular); }
-#appView #homeView .journal-row-edit button.time-all-day::after{ content:""; position:absolute; left:0; right:0; top:calc(50% - var(--kptu-touch-target,44px) / 2); height:var(--kptu-touch-target,44px); }
+/* 종일 = 글자 토글(공용 ③ 글자 단추 row-act — timeCell kind:'text'), 켜지면 강조 글자색 + 밑줄만(모양은 공용 규칙). */
+#appView #homeView .journal-row-edit button.time-all-day{ font-size:var(--ds-text-meta); }
 #appView #homeView .journal-row-edit button.time-all-day[aria-pressed="true"]{ color:var(--kptu-primary-ink); text-decoration:underline; text-underline-offset:3px; }
 #appView #homeView .journal-row-edit > .journal-edit-actions{ flex-wrap:nowrap; gap:6px; margin:0; min-height:var(--ds-compact-height-sm); }
 #appView #homeView .journal-row-edit .journal-row-edit-note{ display:block; font-weight:var(--ds-weight-regular); flex:1 1 auto; min-width:0; margin:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:var(--ds-text-meta); color:var(--kptu-muted); }
 #appView #homeView .journal-row-edit .journal-row-edit-note .journal-exec-carried{ margin-left:4px; }
-#appView #homeView .journal-row-edit .journal-edit-actions button.row-act{ font-size:var(--ds-text-meta); }
-#appView #homeView .journal-row-edit .journal-edit-actions button.mini{ height:var(--ds-compact-height-sm); min-height:var(--ds-compact-height-sm); padding:0 var(--ds-compact-pad-x); font-size:var(--ds-text-meta); font-weight:var(--ds-weight-regular); }
 #appView #homeView .journal-weekly-vacation{ margin:0; font-size:var(--ds-text-row); line-height:1.5; }
 /* ■ 일시(상집 보고일): 보고 있는 주의 다음 월요일. 한글 파일·초안 복사와 같은 날짜. */
 #appView #homeView .journal-weekly-date{ margin:0; font-size:var(--ds-text-row); font-weight:var(--ds-weight-medium); color:var(--kptu-ink); }

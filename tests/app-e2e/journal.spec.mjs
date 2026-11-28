@@ -4481,7 +4481,7 @@ for(const width of [412,1280])test(`[주간 정리] 5. 주요 일정 [수정]: �
  // 종일인 줄: 켜짐 → 시간을 치면 그 시간, [종일] 꺼짐.
  const time=schedField(page,'time'),allDay=schedForm(page).locator('[data-time-all-day-toggle]');
  await expect(time).toHaveValue('종일');await expect(allDay).toHaveAttribute('aria-pressed','true');
- await expect(allDay).toHaveClass(/ds-chip/);
+ await expect(allDay).toHaveClass(/row-act/); // WEEKLY-일정정돈 B: 줄 고치기 칸의 [종일]은 글자 토글(공용 ③)
  await time.click();await page.keyboard.type('1000');
  await expect(time).toHaveValue('10:00');await expect(allDay).toHaveAttribute('aria-pressed','false');
  // [종일]을 누르면 시간이 비고(종일) 켜짐, 다시 누르면 친 시간.
@@ -5043,7 +5043,7 @@ for(const [width,height] of [[412,900],[884,1000],[1280,900]])test(`WEEKLY-일�
   const cs=e=>getComputedStyle(e),r=e=>e.getBoundingClientRect();
   const hit=(el,dy)=>{const b=r(el),x=b.left+b.width/2,y=b.top+b.height/2+dy,t=document.elementFromPoint(x,y);return !!t&&(t===el||el.contains(t)||t.contains(el)||t===el.closest('label'));};
   const save=f.querySelector('[data-journal-sched-save]'),cancel=f.querySelector('[data-journal-sched-cancel]'),allDay=f.querySelector('[data-time-all-day-toggle]'),place=f.querySelector('[data-journal-sched-field="place"]');
-  return {weights:[...f.querySelectorAll('*')].filter(e=>e.getClientRects().length&&+cs(e).fontWeight>400).map(e=>e.tagName+'.'+e.className+':'+cs(e).fontWeight).join('|'),
+  return {weights:[...f.querySelectorAll('*')].filter(e=>e.getClientRects().length&&!e.matches('[data-journal-sched-save]')&&+cs(e).fontWeight>400).map(e=>e.tagName+'.'+e.className+':'+cs(e).fontWeight).join('|'),
    saveH:r(save).height,cancelBorder:parseFloat(cs(cancel).borderTopWidth),cancelBg:cs(cancel).backgroundColor,
    hits:[save,cancel,allDay].map(b=>hit(b,-20)&&hit(b,20)),placeHit:hit(place,-20)&&Math.round(r(place.closest('label')).height)>=44,
    placeValue:place.value,placeHolder:place.placeholder,
@@ -5052,7 +5052,7 @@ for(const [width,height] of [[412,900],[884,1000],[1280,900]])test(`WEEKLY-일�
    actionsBelow:r(save).top>r(f.querySelector('[data-journal-sched-field="title"]')).bottom,
    origin:f.querySelector('[data-hwpx-origin]')?.textContent??'',originRight:r(f.querySelector('.journal-row-edit-note')).right<=r(cancel).left+1};
  });
- expect(box.weights).toBe('');                             // 굵은 글자 없음
+ expect(box.weights).toBe('');                             // 굵은 글자 없음([저장]은 창 아래 단추 가족 공용 글자)
  expect(Math.abs(box.saveH-28)).toBeLessThanOrEqual(0.5); // [저장] 28px
  expect(box.cancelBorder).toBe(0);expect(box.cancelBg).toMatch(/rgba\(0, 0, 0, 0\)|transparent/); // [취소] 테두리 없는 글자
  expect(box.hits).toEqual([true,true,true]);              // 누르는 범위 44px(저장·취소·종일)
