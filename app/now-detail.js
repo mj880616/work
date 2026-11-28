@@ -130,12 +130,14 @@ export function createNowDetail({box, topics = () => [], onClose, onChanged, onS
     // READ-수정늘있음: 본문이 없는 글은 끝나지 않는 기다림 대신 이 한 줄 + [수정](원문 칸 ⋯ [수정]과 같은 칸 — 붙여 넣고 저장하면 그 본문으로 요약).
     if (cur.unread === NO_BODY_SUMMARY_TEXT) return boxHead('요약') + `<p class="nd-why" data-nd-unread data-nd-no-body-sum role="status">${esc(NO_BODY_SUMMARY_TEXT)} · <button type="button" class="nd-act" data-nd-sum-edit>수정</button>으로 원문 넣기</p>`;
     if (cur.unread === SHORT_SUMMARY_TEXT) return boxHead('요약') + `<p class="nd-why" data-nd-unread data-nd-short-sum role="status">${esc(SHORT_SUMMARY_TEXT)}</p>`;
-    if (cur.unread) return boxHead('요약') + `<p class="nd-why" data-nd-unread role="status">원문을 가져오면 요약해요 · ${esc(cur.unread)} <button type="button" class="nd-act" data-nd-retry>다시</button></p>`;
+    if (cur.unread) return boxHead('요약') + `<p class="nd-why" data-nd-unread role="status">원문을 가져오면 요약해요 · ${esc(cur.unread)} <button type="button" class="nd-act" data-nd-retry>다시</button>${sumEditHtml()}</p>`;
     if (!cur.detail && cur.failed) return boxHead('요약') + failHtml({text: cur.failed, retry: 'data-nd-retry', label: '다시 만들기'});
     if (!cur.detail) return boxHead('요약', cur.reading ? '기사 가져오는 중' : '만드는 중') + `<div class="nd-wait" data-nd-wait aria-busy="true">${waitHtml({rows: 2})}</div>`;
     const v = detailView(cur.detail);
     return boxHead('요약') + (v.summary ? `<p class="nd-sum">${esc(v.summary)}</p>` : emptyHtml('요약 없음'));
   }
+  // READ-수정늘있음: 원문 칸에 본문이 없는(못 읽은) 글은 요약 칸 까닭 줄 끝에도 [수정](원문 칸 ⋯ [수정]과 같은 칸 — 붙여 넣고 저장하면 그 본문으로 요약).
+  const sumEditHtml = () => { const v = cur && viewNow(itemKey(cur.item)); return v && !v.failedLoad && v.state === 'failed' ? ' · <button type="button" class="nd-act" data-nd-sum-edit>수정</button>으로 원문 넣기' : ''; };
   function impHtml() {
     if (cur.unread || (!cur.detail && cur.failed)) return '';
     if (!cur.detail) return boxHead('시사점', '만드는 중') + `<div class="nd-wait" aria-busy="true">${waitHtml({rows: 2})}</div>`;
@@ -491,8 +493,8 @@ export function createNowDetail({box, topics = () => [], onClose, onChanged, onS
       cur.reading = false;
       // S68-44: 손으로 넣은 기사에 본문 글자가 없으면(비움·사진만) 요약을 만들지 않는다 — '만드는 중'에 머물지 않고 '본문 없음' 한 줄.
       // S69: 본문 글자가 짧으면(마침표 하나 등) '본문이 짧아 요약하지 않았어요'(noMaterialLine — 엉뚱한 요약을 보이지 않음).
-      // READ-수정늘있음: 원문 칸에 본문이 없는 글(지난 기사·못 읽은 글)은 '본문이 없어 요약하지 않아요 · [수정]으로 원문 넣기'.
-      if (isNoMaterial(e)) { const v = viewNow(key); cur.detail = null; cur.unread = v && !v.failedLoad && v.state === 'failed' ? NO_BODY_SUMMARY_TEXT : noMaterialLine(bodies.get(key), unreadReason('', 'pending')); }
+      // READ-수정늘있음: 본문을 저장하지 않는 지난 기사(trim@1)는 '본문이 없어 요약하지 않아요 · [수정]으로 원문 넣기'(다른 못 읽은 글은 아래 sumHtml 줄 끝에 같은 [수정]).
+      if (isNoMaterial(e)) { cur.detail = null; cur.unread = viewNow(key)?.trimmed ? NO_BODY_SUMMARY_TEXT : noMaterialLine(bodies.get(key), unreadReason('', 'pending')); }
       else if (cur.detail) return; // 저장본을 보이는 중: 잠깐의 오류는 저장본 그대로
       else cur.failed = detailError(e);
     }
