@@ -6,6 +6,11 @@ import { test, expect } from '@playwright/test';
 import {serveBuiltShell,shellVersion} from './helpers/built-shell.mjs';
 import { signInWithSession } from './helpers/session-login.mjs';
 import {screenFind,screenFindLocator,screenTools} from './helpers/screen-find.mjs';
+// UPDATE-기록숨김(2026-11-28 사용자 결정 "업데이트 기록 별도로 불필요. 업데이트 소식이면 족함. 일단 숨겨놔요"): 운영자 '업데이트 기록' 화면은 입구를 뺐다
+// (계정 메뉴 줄 없음, ?view=updates → 홈). 화면 코드는 그대로라, 그 화면 안을 보는 시험은 다시 켤 때까지 screenTest(건너뜀)로 둔다.
+// 다시 켤 때: UPDATES_LOG_HIDDEN을 false로(app-router.js·view-loader.js VIEW_ALIAS의 updates:'home' 지우기, topbar-actions.js UPDATES_LOG_ENTRY=true와 함께).
+const UPDATES_LOG_HIDDEN=true;
+const screenTest=UPDATES_LOG_HIDDEN?test.skip:test;
 
 const origin=appOrigin,current=shellVersion;
 const note=(v,changes,checks=[])=>({v,date:'2026-10-29',changes,checks});
@@ -88,7 +93,7 @@ async function openUpdates(page,width){
 }
 
 // 계정 메뉴: [내 프로필] 바로 아래 [업데이트 기록](오른쪽에 지금 판 이름) → 누르면 기록 화면, 뒤로가기 = 이전 화면. 하단 탭은 만들지 않는다.
-for(const width of [1440,412])test(`계정 메뉴 [내 프로필] 아래 [업데이트 기록]이 기록 화면을 열고 뒤로가기로 돌아온다 (${width}px)`,async({page})=>{
+for(const width of [1440,412])screenTest(`계정 메뉴 [내 프로필] 아래 [업데이트 기록]이 기록 화면을 열고 뒤로가기로 돌아온다 (${width}px)`,async({page})=>{
   test.setTimeout(60000);
   // 목록 끝 [이전 기록 더 보기]가 화면에 들어오면 저절로 더 그리므로, 첫 20개를 확인하도록 낮은 창으로 연다.
   await page.setViewportSize({width,height:500});
@@ -139,6 +144,33 @@ for(const width of [1440,412])test(`계정 메뉴 [내 프로필] 아래 [업데
   await expect(page).toHaveURL(/view=calendar/);
 });
 
+// UPDATE-기록숨김(2026-11-28 사용자 결정): 운영자도 계정 메뉴에 [업데이트 기록] 줄이 없고, 옛 주소 ?view=updates·go('updates')는 홈을 연다.
+// 메뉴 구성은 처음 연 때와 서버 답(운영자 줄) 뒤가 같다(줄이 늦게 생기거나 빠지지 않음). [업데이트 소식]은 그대로.
+for(const width of [1280,412])test(`운영자: 계정 메뉴에 [업데이트 기록] 줄 없음, 옛 주소는 홈 (${width}px)`,async({page})=>{
+  test.setTimeout(60000);
+  await page.setViewportSize({width,height:900});
+  await boot(page,{view:'calendar',notes:()=>list([note('10/30-1',['개발 기록'])])});
+  await expect(page.locator('#calendarView')).toBeVisible();
+  const panel=await openUpdates(page,width);
+  const rows=panel.locator(phoneLike(width)?'#mobileAccountGroup button':'button');
+  const names=()=>rows.evaluateAll(list=>list.filter(b=>!b.hidden&&b.offsetParent!==null).map(b=>(b.querySelector('.account-action-name')||b).textContent.trim()));
+  const want=['내 프로필','업데이트 소식','앱 정보','쓰는 법','PC에 앱 설치','앱 내려받기','메뉴 수정','화면 색','잠금','의견 보내기','가입자 현황','받은 의견','로그아웃'];
+  await expect.poll(names).toEqual(want);
+  await page.waitForTimeout(800);
+  expect(await names()).toEqual(want);
+  await expect(page.locator('[data-updates-open]')).toHaveCount(0);
+  expect(await panel.innerText()).not.toContain('업데이트 기록');
+  await page.screenshot({path:`test-results/account-no-updates-${width}.png`});
+  await page.keyboard.press('Escape');
+  await page.goto(origin+'/app/?view=updates');
+  await expect(page.locator('#homeView')).toBeVisible({timeout:15000});
+  await expect(page).not.toHaveURL(/view=updates/);
+  await expect(page.locator('#updatesView')).toHaveCount(0);
+  await page.evaluate(()=>window.KPTURouter.go('updates'));
+  await expect(page.locator('#homeView')).toBeVisible();
+  await expect(page.locator('#updatesView')).toHaveCount(0);
+});
+
 // 같은 기록 두 곳 금지: 내 프로필에는 업데이트 기록 칸이 없다.
 for(const width of [1440,412])test(`내 프로필에 업데이트 기록 칸이 없다 (${width}px)`,async({page})=>{
   await page.setViewportSize({width,height:900});
@@ -149,7 +181,7 @@ for(const width of [1440,412])test(`내 프로필에 업데이트 기록 칸이 
   await expect(page.locator('#profileView')).not.toContainText('업데이트 기록');
 });
 
-test('기록을 못 읽으면 기록 화면에 실패 한 줄과 [다시], 메뉴의 판 이름은 비운 채',async({page})=>{
+screenTest('기록을 못 읽으면 기록 화면에 실패 한 줄과 [다시], 메뉴의 판 이름은 비운 채',async({page})=>{
   let fail=true;
   await boot(page,{view:'calendar',notes:()=>fail?null:list([note('10/30-2',['고친 점'])])});
   const panel=await openUpdates(page,1280);
@@ -162,7 +194,7 @@ test('기록을 못 읽으면 기록 화면에 실패 한 줄과 [다시], 메�
 });
 
 // UI-업데이트기록줄바꿈(요청 10/29 08:13): 긴 줄도 자르지 않고 접는다. 폰은 버전·날짜 한 줄, 바뀐 것은 그 아래.
-for(const width of [412,884,1440])test(`업데이트 기록 긴 줄이 폰 폭을 넘지 않고 다음 줄로 접힌다 (${width}px)`,async({page})=>{
+for(const width of [412,884,1440])screenTest(`업데이트 기록 긴 줄이 폰 폭을 넘지 않고 다음 줄로 접힌다 (${width}px)`,async({page})=>{
   await page.setViewportSize({width,height:900});
   const long='일정 창에서 색을 고르면 고른 색 그대로 보이고 그 위에 체크 표시만 더해져요. 다른 색으로 바뀌어 보이지 않아요.';
   const notes=[note('10/29-12',[long,long],['내 프로필 열어 참고 일정 색 하나 골라 보기']),note('10/29-11',['띄어쓰기없이아주길게이어진한줄도폰폭에서잘리지않고다음줄로접혀야해요'.repeat(2)+' '+long.slice(0,30)]),note('10/29-10',['짧은 줄'])];
@@ -182,14 +214,14 @@ for(const width of [412,884,1440])test(`업데이트 기록 긴 줄이 폰 폭�
   await page.screenshot({path:`test-results/release-notes-wrap-${width}.png`,fullPage:true});
 });
 
-test('기록이 하나도 없으면 기록 화면은 없음 한 줄',async({page})=>{
+screenTest('기록이 하나도 없으면 기록 화면은 없음 한 줄',async({page})=>{
   await boot(page,{view:'updates',notes:()=>list([])});
   await expect(page.locator('#updatesView [data-wait-empty]')).toHaveText('없음',{timeout:15000});
 });
 
 // UI-업데이트기록찾기(요청함 11/02): 치는 대로 이 화면 안에서만 거르고 낱말을 칠한다(서버 호출 없음).
 // S71-31: 화면 안 찾기 칸은 없고 맨 위 칸 '업데이트 기록에서 찾기'가 겸한다(폰 390은 머리 줄 돋보기를 누르면 그 자리에서 칸이 열림).
-for(const width of [390,1440])test(`업데이트 기록 찾기(맨 위 칸): '사진'이면 관련 줄만 남고 칠해진다 (${width}px)`,async({page})=>{
+for(const width of [390,1440])screenTest(`업데이트 기록 찾기(맨 위 칸): '사진'이면 관련 줄만 남고 칠해진다 (${width}px)`,async({page})=>{
   test.setTimeout(60000);
   await page.setViewportSize({width,height:900});
   const notes=[
@@ -254,7 +286,7 @@ for(const width of [390,1440])test(`업데이트 기록 찾기(맨 위 칸): '�
 });
 
 // UPDATE-운영자전용기록업데이트소식 PR1: 운영자가 아닌 이용자는 개발 기록을 어디서도 못 본다.
-for(const width of [1280,412])test(`이용자: 메뉴에 업데이트 기록 줄 없음, 새 판 안내 창 없음, 주소로 열어도 운영자만 한 줄 (${width}px)`,async({page})=>{
+for(const width of [1280,412])test(`이용자: 메뉴에 업데이트 기록 줄 없음, 새 판 안내 창 없음, 옛 주소는 홈 (${width}px)`,async({page})=>{
   test.setTimeout(60000);
   await page.setViewportSize({width,height:900});
   await boot(page,{view:'calendar',operator:false,notes:()=>list([note('10/30-1',['개발 기록'])])});
@@ -266,9 +298,11 @@ for(const width of [1280,412])test(`이용자: 메뉴에 업데이트 기록 줄
   await deploy(page,current+1);await visible(page);
   await page.waitForTimeout(1500);
   await expect(page.locator('#versionNotice')).toHaveCount(0);
+  // UPDATE-기록숨김: 옛 주소로 들어와도 홈(기록 화면은 만들지도 않는다). 다시 켜면 '운영자만 볼 수 있어요' 한 줄이 이 자리 기대값이다.
   await page.goto(origin+'/app/?view=updates');
-  await expect(page.locator('#updatesView [data-wait-empty]')).toHaveText('운영자만 볼 수 있어요',{timeout:15000});
-  await expect(page.locator('#updatesView')).not.toContainText('개발 기록');
+  await expect(page.locator('#homeView')).toBeVisible({timeout:15000});
+  await expect(page).not.toHaveURL(/view=updates/);
+  await expect(page.locator('#updatesView')).toHaveCount(0);
   expect(state.reads).toBe(0);
   expect(state.publicFile||0).toBe(0);
 });
