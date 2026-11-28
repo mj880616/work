@@ -87,10 +87,10 @@ for (const [width, height] of [[412, 915], [1280, 900]]) {
     await box.locator('[data-ni-add-form] button[type=submit]').click();
     await expect.poll(() => f.posts.length).toBe(2);
     expect(f.posts[1]).toMatchObject({ topic: '도시 재생', state: 'confirmed' });
-    // 창은 화면 안(폰 하단바에 가리지 않음)이고 [닫기]로 닫힌다.
+    // 창은 화면 안(폰 하단바에 가리지 않음)이고 머리 줄 ×로 닫힌다(닫기만 하는 창이라 아래 [닫기] 없음).
     const card = await modal.locator('.sfm-card').boundingBox();
     expect(card.y + card.height).toBeLessThanOrEqual(height);
-    await modal.locator('[data-sfm-ok]').click();
+    await modal.locator('[data-sfm-close]').click();
     await expect(modal).toHaveCount(0);
     expect(f.errors).toEqual([]);
   });

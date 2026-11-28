@@ -803,11 +803,15 @@
 .hrt-modal .hrt-box{ display:flex; flex-direction:column; gap:6px; min-width:0; max-height:60vh; overflow:auto; }
 .hrt-modal .ni-note{ margin:0; font-size:var(--ds-text-meta); line-height:1.5; color:var(--kptu-muted); }
 .hrt-modal .ni-h{ margin:6px 0 2px; font-size:var(--ds-text-meta); font-weight:var(--ds-weight-medium,500); color:var(--kptu-muted); }
-.hrt-modal .ni-row{ display:flex; flex-wrap:wrap; align-items:center; gap:4px 8px; min-height:var(--ds-compact-height); padding:2px 0; border-bottom:var(--ds-line-width,.5px) solid var(--ds-line); }
-.hrt-modal .ni-topic{ font-size:var(--ds-text-row); color:var(--kptu-ink); }
-.hrt-modal .ni-reason{ font-size:var(--ds-text-meta); color:var(--kptu-muted); }
-.hrt-modal .ni-acts{ display:flex; gap:4px; margin-left:auto; }
-.hrt-modal .ni-btn{ min-height:0; height:var(--ds-compact-height-sm); padding:0 8px; font:inherit; font-size:var(--ds-text-meta); color:var(--kptu-ink); background:transparent;
-  border:var(--ds-line-width,.5px) solid var(--ds-line); border-radius:var(--ds-radius-control,6px); box-shadow:none; cursor:pointer; }
+.hrt-modal .ni-row{ display:flex; align-items:center; gap:var(--kptu-space-1) var(--kptu-space-2); min-height:var(--ds-compact-height); padding:2px 0; border-bottom:var(--ds-line-width,.5px) solid var(--ds-line); }
+.hrt-modal .ni-main{ display:flex; flex:1 1 auto; flex-direction:column; min-width:0; }
+.hrt-modal .ni-title{ display:flex; align-items:baseline; gap:var(--kptu-space-1); min-width:0; }
+.hrt-modal .ni-topic{ min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:var(--ds-text-row); color:var(--kptu-ink); }
+.hrt-modal .ni-tag{ flex:none; font-size:var(--ds-text-meta); color:var(--kptu-muted); }
+/* 까닭 한 줄: 흐린 글자·말줄임, 누르면 펼침(<details>) — '긴 내용은 한 문장 + 접기'. */
+.hrt-modal .ni-reason{ min-width:0; font-size:var(--ds-text-meta); line-height:1.4; color:var(--kptu-muted); }
+.hrt-modal .ni-reason > summary{ display:block; list-style:none; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; cursor:pointer; }
+.hrt-modal .ni-reason > summary::-webkit-details-marker{ display:none; }
+.hrt-modal .ni-reason[open] > summary{ white-space:normal; overflow-wrap:anywhere; }
 .hrt-modal .ni-row input,.hrt-modal .ni-add input{ flex:1 1 auto; min-width:0; max-width:20em; height:var(--ds-compact-height); box-sizing:border-box; font-size:var(--ds-text-row); }
 .hrt-modal .ni-add{ display:flex; gap:6px; align-items:center; padding-top:4px; }

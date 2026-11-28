@@ -56,7 +56,7 @@ export function appGuideEl({ua = navigator.userAgent || ''} = {}) {
 /** 계정 메뉴 '앱 내려받기'(아이폰·맥 등): 작은 창으로 같은 안내를 연다. */
 export async function openAppGuide(trigger) {
   const {openFormModal} = await import('./small-form-modal.js');
-  openFormModal({id: 'appGuideModal', title: '앱 내려받기', okLabel: '닫기', cancel: false, trigger, className: 'adg-modal',
+  openFormModal({id: 'appGuideModal', title: '앱 내려받기', ok: false, trigger, className: 'adg-modal',
     fill(body) { body.append(appGuideEl()); return '[aria-selected="true"]'; },
     onSubmit: async () => true});
 }
