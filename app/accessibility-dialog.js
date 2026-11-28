@@ -37,7 +37,7 @@
   // that field, so the docks never cover it. The mark stays through a tap's blur (like the keyboard state) and goes when
   // the keyboard closes. When the field gets focus, or the keyboard opens or grows, the field is scrolled into the part
   // of the screen above the keyboard with a little room under it; a later scroll by hand is left alone.
-  let keyboardField=null,shownHeight=0;
+  let keyboardField=null,shownHeight=0,shownInner=0;
   // A field on a bar that is itself fixed (a quick input dock, a bottom sheet) already sits where it can be seen; only
   // fields in the page or in a popup's scrolling card are moved.
   const pinned=el=>/^(fixed|sticky)$/.test(getComputedStyle(el).position);
@@ -66,12 +66,12 @@
     // Room: a little above the field, one to two lines under it.
     top+=8;bottom-=40;
     const tall=r.height>bottom-top;
+    // The scroll needed is worked out here and given to the field's own scroll box. scrollIntoView with scroll-margin was
+    // left to the browser and some versions (CI Chromium 140) did not move at all for a few px (HOME-기한지남펼침 PR: 34px left under
+    // the field instead of 40).
     if(!(tall?(r.top<bottom&&r.bottom>top):(r.top>=top&&r.bottom<=bottom))){
-      field.style.scrollMarginTop=Math.max(0,Math.round(top-port.top))+'px';
-      field.style.scrollMarginBottom=Math.max(0,Math.round(port.bottom-bottom))+'px';
-      field.scrollIntoView({block:tall?'start':'nearest',inline:'nearest'});
-      field.style.scrollMarginTop='';field.style.scrollMarginBottom='';
-      if(!field.getAttribute('style'))field.removeAttribute('style');
+      const delta=tall||r.top<top?Math.floor(r.top-top):Math.ceil(r.bottom-bottom);
+      if(delta)port.el.scrollBy(0,delta);
     }
     // A pinned bar that was not at the edge when measured (a popup title line not yet stuck) can still lie on the
     // field: look at the field's own top and bottom edge and move it clear (twice at most).
@@ -108,8 +108,10 @@
     inputFooter=footer;
     footer?.toggleAttribute('data-keyboard-open',keyboardOpen&&editing&&modal.contains(focused));
     const height=viewport?viewport.height*scale:innerHeight;
-    if(keyboardOpen&&editing&&(opened||(moved&&field)||height<shownHeight-1))revealField(field);
-    shownHeight=keyboardOpen?height:0;
+    // The layout viewport can shrink a moment after the visual one (the browser reports them separately): the first reveal
+    // then measured a layout that was still tall, so reveal again once the layout itself got shorter.
+    if(keyboardOpen&&editing&&(opened||(moved&&field)||height<shownHeight-1||(shownInner&&innerHeight<shownInner-1)))revealField(field);
+    shownHeight=keyboardOpen?height:0;shownInner=keyboardOpen?innerHeight:0;
     // HOME-자판내리면한줄: a screen that changes its own shape when the keyboard opens or closes listens to this one event
     // (detail.open) instead of watching the viewport itself.
     if(changed)document.dispatchEvent(new CustomEvent('kptu:keyboard',{detail:{open:keyboardOpen}}));

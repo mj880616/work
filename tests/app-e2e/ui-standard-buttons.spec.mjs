@@ -68,7 +68,7 @@ for(const width of [390,1280])test(`home and basket buttons share the height and
  // HOME-업무일지홈: 홈 할 일 칸 제목은 '할 일'(밀린 것은 '기한 지난 것' 접힌 줄 안).
  const tasks=page.locator('#homeView [data-journal-group="todo"]');
  await expect(tasks.locator('h4').first()).toContainText('할 일');await expect(tasks.locator('h4').first()).not.toContainText('밀린');
- await expect(tasks).toContainText('오늘 항목');await expect(tasks.locator('[data-journal-overdue] > summary')).toHaveText('기한 지난 것 1');
+ await expect(tasks).toContainText('오늘 항목');await expect(tasks.locator('[data-journal-overdue-head]')).toHaveText('기한 지난 것 1');
 
  // Basket list: filters, [추가], the top line's small [다시 찾기] and the 챙길 것 chips (BASKET-정리함한화면: no [⋯ 더보기]).
  await page.evaluate(()=>window.KPTURouter.go('basket'));await expect(page.locator('[data-basket-row]')).toHaveCount(1);

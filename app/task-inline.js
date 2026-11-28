@@ -19,7 +19,7 @@ import {noteChecked, noteUnchecked} from './check-motion.js';
 import {createAnchoredMenu} from './anchored-menu.js';
 import {offerUndoNotice} from './basket-record-delete.js';
 import {placeAnchored, followAnchor} from './anchored-popup.js';
-import {moveTaskToDay, tomorrowKey, dueDay, shortDay, QUICK_DUES, quickDueDay} from './task-due.mjs';
+import {moveTaskToDay, todayDueKey, tomorrowKey, dueDay, shortDay, QUICK_DUES, quickDueDay} from './task-due.mjs';
 import {openWeekPick, closeWeekPick} from './task-week-pick.js'; // S46-30 [다음주] 요일 목록
 
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;'}[c]));
@@ -151,7 +151,7 @@ export function createTaskInline({menuId, historyKey, parent = dialogOf, menuAtt
       saved?.(id, next);
       // The task screen's copy, the linked lists and every listening screen follow (google-tasks.js taskSaved).
       if (api?.taskSaved) api.taskSaved(next); else window.dispatchEvent(new CustomEvent('kptu:google-tasks-changed'));
-      toast(!day ? `'${name}' 기한을 없앴어요.` : day === tomorrowKey() ? `'${name}' 기한을 내일로 옮겼어요.` : `'${name}' 기한을 ${shortDay(day)}로 바꿨어요.`);
+      toast(!day ? `'${name}' 기한을 없앴어요.` : day === todayDueKey() ? `'${name}' 기한을 오늘로 옮겼어요.` : day === tomorrowKey() ? `'${name}' 기한을 내일로 옮겼어요.` : `'${name}' 기한을 ${shortDay(day)}로 바꿨어요.`);
     } catch (error) {
       if (owner !== ownerNow()) return;
       toast(error?.message && !error.status ? error.message : '기한을 바꾸지 못했어요. 다시 시도해 주세요.');
@@ -196,11 +196,14 @@ export function createTaskInline({menuId, historyKey, parent = dialogOf, menuAtt
         menuExtras = new Map(own.map(x => [x.key, x]));
         const item = (action, text, danger) => `<button type="button" data-task-inline-action="${esc(action)}"${danger ? ' class="task-inline-danger"' : ''}>${esc(text)}</button>`;
         const mine = own.map(x => item('x:' + x.key, x.label, x.danger)).join('');
+        // HOME-기한지남펼침: 기한이 오늘보다 앞인 할 일에만 맨 위 [오늘로](기한 오늘이거나 없으면 없음).
+        const due = task ? dueDay(task) : '', late = !!due && due < todayDueKey();
         return done ? item('reopen', '다시 할 일로') + item('edit', '수정') + mine
-          : item('tomorrow', '내일로') + item('due', '기한 바꾸기') + item('edit', '수정') + mine + item('delete', '삭제', true);
+          : (late ? item('today', '오늘로') : '') + item('tomorrow', '내일로') + item('due', '기한 바꾸기') + item('edit', '수정') + mine + item('delete', '삭제', true);
       },
       onAction:(button, active) => {
         const id = active.id, action = button.dataset.taskInlineAction, el = active.trigger;
+        if (action === 'today') return void moveDue(id, todayDueKey(), el);
         if (action === 'tomorrow') return void moveDue(id, tomorrowKey(), el);
         if (action === 'due') return chooseDue(id, el);
         if (action === 'edit') return openEditor(id, el);
