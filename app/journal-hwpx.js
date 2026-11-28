@@ -906,20 +906,21 @@ export function mountWeeklyHwpx(host, {getWeek, onCarry, onMemory, onDraft, onFl
     state.titleItems = items.filter(i => !isDropped(i, state.drops));
   }
   // ---- 5. 주요 일정 줄 제자리 고치기(S52-31 WEEKLY-주요일정제자리고치기) ----
-  // 칸은 2) 주요 일정 고치기와 같은 공용 줄(dayRowForm: 일·시간(+종일)·내용·장소 + 참석, 아래 [취소][저장]). 위에 '원래: …'·'기억' 한 줄.
+  // 칸은 2) 주요 일정 고치기와 같은 공용 줄(dayRowForm: 날짜·시간(+종일)·장소·참석 / 내용 / '원래: …'·'기억' + [취소][저장] — WEEKLY-일정정돈 B).
   // 칸 마디는 열린 동안 이 모듈이 들고 있어 표를 다시 그려도 쓰던 글·초점이 그대로다. [저장] = 그 주 임시저장에 바로 한 번 쓰기 → 줄이 닫히고 표 아래 잠깐 '저장됨'.
   const schedItem = key => scheduleItems(fullCalendar()).find(i => i.key === key) ?? null;
   function schedEditForm(item, titles = state.titles, me = state.me) {
     const f = eventFields(item, titles.get(item.key), me);
     const days = getWeek().model?.calendar?.days ?? [];
-    const form = dayRowForm(doc, {values:f, idBase:`journalSched-${String(item.key).replace(/[^a-z0-9]/gi, '').slice(-24)}`, field:'journalSchedField', cancel:'journalSchedCancel', save:'journalSchedSave', tag:item.key, min:days[0] ?? '', max:days.at(-1) ?? '', who:true});
-    form.dataset.journalSchedForm = item.key;
-    const head = el('p', 'journal-muted journal-hwpx-title-head');
-    const origin = el('span', 'journal-hwpx-origin', `원래: ${item.title}${item.place ? ` / ${item.place}` : ''}`); origin.dataset.hwpxOrigin = '';
+    // WEEKLY-일정정돈 B: '원래: …'·'기억'은 칸 위 줄이 아니라 아래 단추 줄 왼쪽 흐린 한 줄(말줄임 — 전체 글은 title).
+    const head = el('span', 'journal-muted journal-hwpx-title-head');
+    const was = `원래: ${item.title}${item.place ? ` / ${item.place}` : ''}`;
+    const origin = el('span', 'journal-hwpx-origin', was); origin.dataset.hwpxOrigin = ''; head.title = was;
     head.append(origin);
     if (item.memo?.title) { const tag = el('span', 'journal-exec-carried', '기억'); tag.title = `기억한 이름: ${item.memo.title}`; tag.dataset.hwpxMemoryTag = ''; head.append(' ', tag); }
     if (item.memo?.drop) { const tag = el('span', 'journal-exec-carried', '기억'); tag.title = '기억으로 빼는 일정 — 이번 주만 넣었어요'; tag.dataset.hwpxMemoryTag = ''; head.append(' ', tag); }
-    form.prepend(head);
+    const form = dayRowForm(doc, {values:f, idBase:`journalSched-${String(item.key).replace(/[^a-z0-9]/gi, '').slice(-24)}`, field:'journalSchedField', cancel:'journalSchedCancel', save:'journalSchedSave', tag:item.key, min:days[0] ?? '', max:days.at(-1) ?? '', who:true, note:head});
+    form.dataset.journalSchedForm = item.key;
     // 엔터 = [저장], Esc = [취소]. 초점 칸은 다시 그린 뒤 되돌린다.
     form.addEventListener('keydown', e => {
       if (e.isComposing || e.keyCode === 229) return;
