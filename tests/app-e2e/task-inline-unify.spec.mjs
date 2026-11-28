@@ -205,6 +205,8 @@ for(const width of [390,1280]){
   await expect(box).toHaveAttribute('id',width<761?'taskDueSheet':'taskDueMenu');
   await expect(box.locator('[data-task-due-pick] .task-due-row-name')).toHaveText(['오늘','내일','모레','다음 주 월요일','날짜 선택…','기한 없애기']);
   await expect(box.locator('[data-task-due-pick="monday"] .task-due-row-date')).toHaveText('10.12 월');
+  // 폰 판은 0.16초 올라오는 움직임이 끝난 뒤 잰다(움직이는 동안은 아래로 밀려 있다).
+  await box.evaluate(el=>Promise.all(el.getAnimations().map(a=>a.finished)));
   const bb=await box.boundingBox();expect(bb.x).toBeGreaterThanOrEqual(0);expect(bb.x+bb.width).toBeLessThanOrEqual(width);expect(bb.y+bb.height).toBeLessThanOrEqual(1000);
   // 바깥을 누르면 목록만 닫힌다(저장 없음).
   await page.mouse.click(width-4,4);
