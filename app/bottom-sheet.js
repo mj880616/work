@@ -1,0 +1,85 @@
+// TASK-기한창(2026-11-29 사용자 결정 "기한 창 C안"): 폰에서 화면 아래에서 올라오는 판 하나(공용).
+// 맨 위 작은 손잡이 + 부르는 쪽이 준 내용(html). 닫는 길 네 가지 — 바깥(어두운 바탕) 누르기 · 아래로 밀기 · 뒤로가기 · Esc — 는 모두
+// 닫기만 한다(저장 없음). 판은 <dialog>를 showModal로 열어 맨 위 겹에 놓이고, 어두운 바탕이 하단바까지 덮어 그동안 하단바는 눌리지 않는다.
+// 판 자체는 하단바(--kptu-mobile-tab-height)·전환 줄(--kptu-switch-dock) 바로 위에서 끝난다(choice-sheet.css와 같은 자리, BUG-내보내기탭이동:
+// 판을 탭 위에 겹치면 고른 뒤 같은 자리 두 번째 누름이 탭으로 갔다). 모양은 ui-standard.css .bottom-sheet 절.
+// 한 번에 판 하나. 기기에 아무것도 저장하지 않는다.
+//   openBottomSheet({id, className, label, html, host, trigger, onClick(button, event), onClose()}) → {panel, close}
+//   onClick: 판 안 단추를 누르면 부른다(닫을지는 부르는 쪽이 close로 정한다).
+const HISTORY_KEY = 'kptuBottomSheet';
+const SWIPE_CLOSE = 56, SWIPE_START = 6;
+let open = null, seq = 0;
+
+export const bottomSheetOpen = () => !!open;
+export function closeBottomSheet(opts) { return open ? open.close(opts) : Promise.resolve(); }
+
+export function openBottomSheet({id = 'bottomSheet', className = '', label = '', html = '', host = document.body, trigger = null, onClick = () => {}, onClose = () => {}} = {}) {
+  // 이미 열린 판이 있으면 그 뒤로가기 칸을 이어 쓴다(닫으며 history.back()을 부르면 새 판의 칸이 지워진다).
+  const reuse = !!open && history.state?.[HISTORY_KEY] === open.token;
+  if (open) void open.close({focus:false, fromBack:true});
+  const panel = document.createElement('dialog');
+  panel.id = id; panel.className = 'bottom-sheet' + (className ? ' ' + className : '');
+  if (label) panel.setAttribute('aria-label', label);
+  panel.innerHTML = `<div class="bottom-sheet-handle" aria-hidden="true"></div><div class="bottom-sheet-body">${html}</div>`;
+  host.append(panel);
+  const token = `${id}-${++seq}`;
+  let done = false;
+  function close({focus = true, fromBack = false} = {}) {
+    if (done) return Promise.resolve();
+    done = true; if (open?.panel === panel) open = null;
+    window.removeEventListener('popstate', onPop, true);
+    try { panel.close(); } catch { /* already closed */ }
+    panel.remove();
+    if (trigger) trigger.setAttribute('aria-expanded', 'false');
+    return new Promise(resolve => {
+      const finish = () => queueMicrotask(() => { if (focus && trigger?.isConnected) trigger.focus({preventScroll:true}); onClose(); resolve(); });
+      if (!fromBack && history.state?.[HISTORY_KEY] === token) { window.addEventListener('popstate', finish, {once:true}); history.back(); }
+      else finish();
+    });
+  }
+  function onPop(event) { if (event.state?.[HISTORY_KEY] !== token) void close({fromBack:true, focus:false}); }
+  // Esc(dialog의 cancel) — 다른 겹(열린 창)의 Esc 처리로 번지지 않게 여기서 멈춘다.
+  panel.addEventListener('cancel', event => { event.preventDefault(); void close(); });
+  panel.addEventListener('keydown', event => { if (event.key === 'Escape' && !event.isComposing) { event.preventDefault(); event.stopPropagation(); void close(); } });
+  // 아래로 밀기: 판 어디서든 손가락(마우스)으로 아래로 끌면 판이 따라 내려오고, 56px 넘게 내리고 떼면 닫힌다. 덜 내리면 제자리.
+  // 끌었으면 그 누름의 click은 단추로 가지 않는다(밀다가 줄이 눌리지 않게).
+  let drag = null, swallow = false;
+  panel.addEventListener('pointerdown', event => {
+    if (event.button !== 0 || event.target === panel) return;
+    drag = {id:event.pointerId, y:event.clientY, dy:0, moved:false};
+  });
+  panel.addEventListener('pointermove', event => {
+    if (!drag || event.pointerId !== drag.id) return;
+    drag.dy = Math.max(0, event.clientY - drag.y);
+    if (!drag.moved && drag.dy > SWIPE_START) { drag.moved = true; try { panel.setPointerCapture(event.pointerId); } catch { /* pointer gone */ } panel.classList.add('is-dragging'); }
+    if (drag.moved) panel.style.transform = `translateY(${drag.dy}px)`;
+  });
+  const endDrag = event => {
+    if (!drag || event.pointerId !== drag.id) return;
+    const {moved, dy} = drag; drag = null;
+    panel.classList.remove('is-dragging'); panel.style.transform = '';
+    if (!moved) return;
+    swallow = true; setTimeout(() => { swallow = false; }, 0);
+    if (event.type === 'pointerup' && dy >= SWIPE_CLOSE) void close();
+  };
+  panel.addEventListener('pointerup', endDrag); panel.addEventListener('pointercancel', endDrag);
+  panel.addEventListener('click', event => {
+    if (swallow) { event.preventDefault(); event.stopPropagation(); swallow = false; return; }
+    // 바깥(어두운 바탕) 누르기: dialog 자기 자신이 눌렸고 판 상자 밖이면 닫는다.
+    if (event.target === panel) {
+      const r = panel.getBoundingClientRect();
+      if (event.clientX < r.left || event.clientX > r.right || event.clientY < r.top || event.clientY > r.bottom) void close();
+      return;
+    }
+    const button = event.target.closest('button');
+    if (button && panel.contains(button)) onClick(button, event);
+  });
+  if (reuse) history.replaceState({...history.state, [HISTORY_KEY]:token}, '', location.href);
+  else history.pushState({...history.state, [HISTORY_KEY]:token}, '', location.href);
+  window.addEventListener('popstate', onPop, true);
+  panel.showModal();
+  if (trigger) trigger.setAttribute('aria-expanded', 'true');
+  open = {panel, close, token};
+  return open;
+}
+window.addEventListener('kptu:session-changed', () => { void closeBottomSheet({focus:false}); });
