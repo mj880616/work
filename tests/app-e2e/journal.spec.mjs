@@ -14,6 +14,7 @@ import {laidOutBox,pseudoContent} from './helpers/laid-out.mjs';
 import {installViewPrefsServer} from './helpers/view-prefs-server.mjs';
 import {installBusinessNowServer} from './helpers/business-now-server.mjs';
 import {editCell,cellMenu,holdCell,cellAct} from './helpers/cell-menu.mjs';
+import {dueBox,pickDueDate} from './helpers/task-due-pick.mjs';
 const SB='https://xmlkxfjeagycwttklxjw.supabase.co';
 // JOURNAL-일지 2단계: [일정] [달력|할 일|일지|일기] → [일지]. The clock is 2026-10-06 10:00 KST (Tuesday); the week is
 // 10/5(월)~10/11(일). The mock keeps one app_notes store, honours PostgREST filters and the database's work-line rules
@@ -2758,19 +2759,16 @@ for(const width of [390,1280])test(`[업무일지] 줄 ⋯ 내일로·기한 바
  // 수요일: 원래 수요일 마감 + 옮긴 것. 그 줄의 기한을 달력 칸으로 금요일로.
  await date(page,'2026-10-07').click();await expectTodo(page,['남은 할 일','오늘 마감 할 일']);
  await open('todo','t-open');await menuItems(page).filter({hasText:'기한 바꾸기'}).click();
- // TASK-바로처리통일: the date box is the shared one under the ⋯ (task-inline.js), the same on every task line.
- const input=page.locator('#taskDuePopup [data-task-due-input]');
- await expect(input).toBeVisible();await expect(input).toHaveValue('2026-10-07');await expect(input).toHaveAttribute('type','date');
- await input.fill('2026-10-09');
- await page.locator('#taskDuePopup').getByRole('button',{name:'바꾸기'}).click();
+ // TASK-바로처리통일 → TASK-기한창: 기한 목록은 모든 할 일 줄이 같은 것(task-due-pick.js), [날짜 선택…]은 기기 달력.
+ await pickDueDate(page,'2026-10-09',{from:'2026-10-07'});
  await expect(toastText(page)).toHaveText("'남은 할 일' 기한을 10월 9일(금)로 바꿨어요.");
  expect(m.calls.update[1]).toEqual({action:'update',task_id:'t-open',task_list_id:'@default',title:'남은 할 일',notes:'',due:'2026-10-09'});
  await expectTodo(page,['오늘 마감 할 일']);
  await date(page,'2026-10-09').click();await expectTodo(page,['남은 할 일']);
- // 취소·Esc 는 요청 없이 닫는다.
+ // Esc 는 요청 없이 닫는다.
  await open('todo','t-open');await menuItems(page).filter({hasText:'기한 바꾸기'}).click();
- await expect(page.locator('#taskDuePopup [data-task-due-input]')).toBeVisible();
- await page.keyboard.press('Escape');await page.keyboard.press('Escape');await expect(page.locator('#taskDuePopup')).toHaveCount(0);
+ await expect(dueBox(page)).toBeVisible();
+ await page.keyboard.press('Escape');await expect(dueBox(page)).toHaveCount(0);
  await expect(taskRowOf(page,'todo','t-open').locator('.journal-more-btn')).toBeFocused();
  expect(m.calls.update.length).toBe(2);
  // 기한 지난 것(10/5): 늘 펼친 목록의 줄에도 같은 ⋯.

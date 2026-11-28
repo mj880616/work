@@ -3,6 +3,7 @@ import {openHome} from './helpers/home-entry.mjs';
 import {clickView} from './helpers/shell-navigation.mjs';
 import {laidOutBox} from './helpers/laid-out.mjs';
 import {answerAsk} from './helpers/small-notice.mjs';
+import {dueBox,pickDueDate} from './helpers/task-due-pick.mjs';
 // TASK-바로처리통일 (2026-10-23 사용자 결정 00:06): 업무일지 할 일 / 한 일의 바로 처리(동그라미 완료 + 5초 [되돌리기], 줄 ⋯ = 내일로 · 기한 바꾸기 ·
 // 고치기 · 지우기 / 끝낸 줄 다시 할 일로 · 고치기, PC hover·초점 줄에만 ⋯, 폰은 늘)를 홈 할 일 칸(HOME-업무일지홈: 홈 = 업무일지)·담당조직·프로젝트 상세 연결 할 일에도 같은
 // 공용 부품(task-inline.js)으로. 담당조직·프로젝트의 [연결 해제]는 ⋯ 안에 그대로 남는다. 달력 날짜 목록은 task-ops-unify.spec.mjs, 업무일지는 journal.spec.mjs.
@@ -52,11 +53,9 @@ for(const width of [390,1280]){
   await menu.getByRole('button',{name:'수정'}).click();
   await expect(page.locator('#gtTaskModal')).toBeVisible();await expect(page.locator('#gtEditTitle')).toHaveValue('오늘 항목');
   await page.locator('#gtTaskModal [data-gt-close]').click();await expect(page.locator('#gtTaskModal')).toBeHidden();
-  // 기한 바꾸기 = 달력 날짜 칸 → [바꾸기]: 수정 창과 같은 update, 제목·메모 그대로
+  // 기한 바꾸기 = 목록 [날짜 선택…] → 기기 달력(TASK-기한창): 수정 창과 같은 update, 제목·메모 그대로
   await row.hover();await more.click();await menu.getByRole('button',{name:'기한 바꾸기'}).click();
-  const input=page.locator('#taskDuePopup [data-task-due-input]');
-  await expect(input).toBeVisible();await expect(input).toHaveAttribute('type','date');await expect(input).toHaveValue('2026-10-06');
-  await input.fill('2026-10-09');await page.locator('#taskDuePopup').getByRole('button',{name:'바꾸기'}).click();
+  await pickDueDate(page,'2026-10-09',{from:'2026-10-06'});
   await expect.poll(()=>calls.update.length).toBe(1);
   expect(calls.update[0]).toEqual({action:'update',task_id:'today',task_list_id:'default',title:'오늘 항목',notes:'',due:'2026-10-09'});
   await expect(page.locator('#toast')).toHaveText("'오늘 항목' 기한을 10월 9일(금)로 바꿨어요.");
@@ -149,8 +148,7 @@ for(const width of [390,1280])test(`담당조직 상세 연결 할 일: 동그�
  await expect.poll(()=>state.calls.toggle.map(x=>x.completed)).toEqual([true,false]);
  // 기한 바꾸기
  await row.hover();await row.locator('[data-gt-linked-more]').click();await menu.getByRole('button',{name:'기한 바꾸기'}).click();
- const input=page.locator('#taskDuePopup [data-task-due-input]');await expect(input).toHaveValue('2026-10-06');
- await input.fill('2026-10-12');await page.locator('#taskDuePopup').getByRole('button',{name:'바꾸기'}).click();
+ await pickDueDate(page,'2026-10-12',{from:'2026-10-06'});
  await expect.poll(()=>state.calls.update.length).toBe(1);
  expect(state.calls.update[0]).toEqual({action:'update',task_id:'l-1',task_list_id:'@default',title:'합성 연결 할 일',notes:'',due:'2026-10-12'});
  // HOME-업무일지홈 C: 연결 할 일 줄 기한은 공용 기한 글자(task-due.mjs dueLabel, .task-due-text 진회색).
@@ -193,32 +191,31 @@ for(const width of [390,1280])test(`프로젝트 상세 연결 할 일: 같은 �
  expect(errors).toEqual([]);
 });
 
-// S46-30(2026-10-31 명진 결정): ⋯ [기한 바꾸기] 상자에도 수정 창과 같은 빠른 기한 줄. [다음주] → 다음 주 월~일 목록 → 고르면 바로 저장.
+// TASK-기한창(2026-11-29 사용자 결정 "기한 창 C안", 전 S46-30 빠른 줄·[다음주] 요일 목록): ⋯ [기한 바꾸기] = 목록 하나.
+// 폰은 아래 판, PC는 ⋯ 메뉴 모양. 바깥을 누르면 저장 없이 닫히고, [다음 주 월요일]은 한 번에 저장.
 for(const width of [390,1280]){
- test(`⋯ 기한 바꾸기: 빠른 기한 줄과 [다음주] 요일 목록, 목록 밖은 저장 없이 닫힘 ${width}`,async({page})=>{
+ test(`⋯ 기한 바꾸기 목록: 바깥은 저장 없이 닫힘, [다음 주 월요일] 바로 저장 ${width}`,async({page})=>{
   await page.setViewportSize({width,height:1000});
   const errors=[];page.on('pageerror',e=>errors.push(e.message));
   const c=await openHome(page);const calls=await taskCalls(page,c);
   const card=page.locator('#homeView [data-journal-group="todo"]'),row=card.locator('li[data-journal-task="today"]'),more=row.locator('[data-journal-task-menu]');
-  const menu=page.locator('#journalTaskMenu'),popup=page.locator('#taskDuePopup'),week=page.locator('#taskWeekPick');
+  const menu=page.locator('#journalTaskMenu'),box=dueBox(page);
   await expect(row).toBeVisible();
   await row.hover();await more.click();await menu.getByRole('button',{name:'기한 바꾸기'}).click();
-  await expect(popup.locator('[data-task-due-quick]')).toHaveText(['오늘','내일','모레','다음주','기한 없음']);
-  for(const b of await popup.locator('[data-task-due-quick]').all()){const box=await b.boundingBox();expect(box.height).toBeLessThanOrEqual(33);expect(box.x+box.width).toBeLessThanOrEqual(width);}
-  await popup.getByRole('button',{name:'다음주',exact:true}).click();
-  await expect(popup).toHaveCount(0);await expect(week).toBeVisible();
-  await expect(week.locator('button')).toHaveText(['월 10.12','화 10.13','수 10.14','목 10.15','금 10.16','토 10.17','일 10.18']);
-  const wb=await week.boundingBox();expect(wb.x).toBeGreaterThanOrEqual(0);expect(wb.x+wb.width).toBeLessThanOrEqual(width);expect(wb.y+wb.height).toBeLessThanOrEqual(1000);
-  // 목록 밖을 누르면 목록만 닫힌다(저장 없음).
-  await card.click({position:{x:2,y:2}});
-  await expect(week).toBeHidden();expect(calls.update.length).toBe(0);
-  // 다시 열어 고르면 그날로 바로 저장.
+  await expect(box).toHaveAttribute('id',width<761?'taskDueSheet':'taskDueMenu');
+  await expect(box.locator('[data-task-due-pick] .task-due-row-name')).toHaveText(['오늘','내일','모레','다음 주 월요일','날짜 선택…','기한 없애기']);
+  await expect(box.locator('[data-task-due-pick="monday"] .task-due-row-date')).toHaveText('10.12 월');
+  const bb=await box.boundingBox();expect(bb.x).toBeGreaterThanOrEqual(0);expect(bb.x+bb.width).toBeLessThanOrEqual(width);expect(bb.y+bb.height).toBeLessThanOrEqual(1000);
+  // 바깥을 누르면 목록만 닫힌다(저장 없음).
+  await page.mouse.click(width-4,4);
+  await expect(box).toHaveCount(0);expect(calls.update.length).toBe(0);
+  // 다시 열어 [다음 주 월요일]을 누르면 그날로 바로 저장.
   await row.hover();await more.click();await menu.getByRole('button',{name:'기한 바꾸기'}).click();
-  await popup.getByRole('button',{name:'다음주',exact:true}).click();await expect(week).toBeVisible();
-  await week.getByRole('button',{name:'목 10.15',exact:true}).click();
+  await box.locator('[data-task-due-pick="monday"]').click();
+  await expect(box).toHaveCount(0);
   await expect.poll(()=>calls.update.length).toBe(1);
-  expect(calls.update[0]).toEqual({action:'update',task_id:'today',task_list_id:'default',title:'오늘 항목',notes:'',due:'2026-10-15'});
-  await expect(page.locator('#toast')).toHaveText("'오늘 항목' 기한을 10월 15일(목)로 바꿨어요.");
+  expect(calls.update[0]).toEqual({action:'update',task_id:'today',task_list_id:'default',title:'오늘 항목',notes:'',due:'2026-10-12'});
+  await expect(page.locator('#toast')).toHaveText("'오늘 항목' 기한을 10월 12일(월)로 바꿨어요.");
   expect(errors).toEqual([]);
  });
 }
