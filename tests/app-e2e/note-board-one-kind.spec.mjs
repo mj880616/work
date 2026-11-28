@@ -28,19 +28,22 @@ async function addBox(page, text) {
   await expect(nbNode(page, text)).toHaveCount(1);
 }
 async function choose(page, l, touch) {
-  const c = await nbCenter(l);
-  if (touch) await page.touchscreen.tap(c.x, c.y);
-  else if (await l.getAttribute('data-nb-card') !== null) await l.locator('.nb-open').focus();
+  const c = await nbCenter(l), isCard = await l.getAttribute('data-nb-card') !== null;
+  if (touch && isCard) { // 폰 카드: 누르면 노트가 열리므로 꾹 눌러 고르기
+    const cdp = await page.context().newCDPSession(page), pt = [{ x: c.x, y: c.y, id: 1, radiusX: 1, radiusY: 1, force: 1 }];
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: pt }); await page.waitForTimeout(700);
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  } else if (touch) await page.touchscreen.tap(c.x, c.y);
+  else if (isCard) await l.locator('.nb-open').focus();
   else await page.mouse.click(c.x, c.y);
   await expect(bar(page)).toBeVisible();
 }
 // 마우스로 끌기(왼쪽으로 dx).
-async function dragBy(page, l, dx, dy = 0, { hold } = {}) {
+async function dragBy(page, l, dx, dy = 0) {
   const c = await nbCenter(l);
   await page.mouse.move(c.x, c.y); await page.mouse.down();
   await page.mouse.move(c.x + dx / 3, c.y + dy / 3, { steps: 6 });
   await page.mouse.move(c.x + dx, c.y + dy, { steps: 10 });
-  if (hold) await hold();
   await page.mouse.up();
 }
 
@@ -68,9 +71,11 @@ test('PC 1280: [+ 상자]·연결점에서 뻗은 칸·[+ 하위]·노트 카드
   await expect(nbNode(page, '하위 칸')).toHaveCount(1);
   // 같은 모양(글자 크기·굵기·테두리·모서리·그림자) — 뿌리(상자 칸·시작 칸)도 가지(하위 칸)도, 노트 카드도.
   const card = page.locator('[data-nb-card="n1"]');
-  const looks = await Promise.all([nbNode(page, '상자 칸'), nbNode(page, '뻗은 칸'), nbNode(page, '하위 칸'), start, card].map(lookOf));
-  for (const [i, l] of looks.entries()) expect(l, `칸 ${i}`).toEqual(looks[0]);
-  expect(looks[0]).toMatchObject({ size: '14px', weight: '400', style: 'solid' });
+  await expect(async () => { // 새로 그린 칸(저장 뒤 다시 그림)이 자리 잡을 때까지
+    const looks = await Promise.all([nbNode(page, '상자 칸'), nbNode(page, '뻗은 칸'), nbNode(page, '하위 칸'), start, card].map(lookOf));
+    for (const [i, l] of looks.entries()) expect(l, `칸 ${i}`).toEqual(looks[0]);
+    expect(looks[0]).toMatchObject({ size: '14px', weight: '400', style: 'solid', border: '1px' });
+  }).toPass({ timeout: 5000 });
   // 같은 막대(카드의 [수정] = 보드에 보일 글자, […] = 노트 메뉴).
   for (const l of [nbNode(page, '상자 칸'), nbNode(page, '뻗은 칸'), nbNode(page, '하위 칸'), card]) {
     await page.keyboard.press('Escape');
@@ -109,29 +114,33 @@ test('PC 1280: 노트 카드·연결점에서 뻗은 칸·상자를 왼쪽 끝(�
   // 노트 카드(x 40) → 왼쪽으로 화면 260px.
   await dragBy(page, page.locator('[data-nb-card="n1"]'), -260);
   await expect.poll(() => cardPlace(rows).x).toBeLessThan(-100);
-  // 상자(시작 칸 x 420) → 왼쪽으로 700px — 줄 맞춤 칸 왼쪽 끝을 지날 때 안내선, 놓으면 사라짐.
-  const guideSeen = [];
-  await dragBy(page, nbNode(page, '시작 칸'), -700, -160, { hold: async () => {
-    const g = page.locator('.nb-guide[visibility="visible"]');
-    guideSeen.push(await g.count());
-  } });
-  await expect.poll(() => textRows.find(t => t.id === 'R1').x).toBeLessThan(0);
-  await expect(page.locator('.nb-guide[visibility="visible"]')).toHaveCount(0);
-  // 안내선 색은 연결선 색과 다르다(옅은 짧은 점선).
-  const guide = await page.locator('.nb-guide').first().evaluate(el => { const s = getComputedStyle(el), link = getComputedStyle(document.querySelector('.nb')).getPropertyValue('--nb-link-on'); return { stroke: s.stroke, opacity: s.strokeOpacity, dash: s.strokeDasharray, link }; }).catch(() => null);
-  if (guide) { expect(Number(guide.opacity)).toBeLessThan(1); expect(guide.dash.replace(/px|,/g, ' ').trim().split(/\s+/).join(' ')).toBe('2 4'); }
-  // 연결점에서 뻗은 칸 → 왼쪽 끝 너머.
+  // 연결점에서 뻗은 칸(시작 칸 오른쪽 연결점 → 빈 곳) → 왼쪽 끝 너머.
   const start = nbNode(page, '시작 칸');
   await start.hover();
   const h = start.locator('[data-nb-handle="right"]'); await expect(h).toBeVisible();
   const hc = await nbCenter(h);
-  await page.mouse.move(hc.x, hc.y); await page.mouse.down(); await page.mouse.move(hc.x + 200, hc.y + 220, { steps: 10 }); await page.mouse.up();
+  await page.mouse.move(hc.x, hc.y); await page.mouse.down(); await page.mouse.move(hc.x + 160, hc.y + 200, { steps: 10 }); await page.mouse.up();
   await expect(nbEditor(page)).toBeFocused();
   await page.keyboard.type('뻗은 칸'); await page.keyboard.press('Enter');
-  await expect(nbNode(page, '뻗은 칸')).toHaveCount(1);
-  const before = textRows.find(t => t.body === '뻗은 칸').x;
-  await dragBy(page, nbNode(page, '뻗은 칸'), -(before + 300) * 0.8 - 120);
+  const grown = nbNode(page, '뻗은 칸');
+  await expect(grown).toHaveCount(1);
+  const zero = await page.locator('[data-nb-card="n1"]').evaluate(el => el.getBoundingClientRect().left); // 카드는 이미 좌표 0보다 왼쪽
+  const gb = await nbBox(grown);
+  await dragBy(page, grown, Math.max(zero, 40) - gb.x - 20);
   await expect.poll(() => textRows.find(t => t.body === '뻗은 칸').x).toBeLessThan(0);
+  // 상자(시작 칸) → 줄 맞춤 칸 왼쪽 끝과 줄이 맞는 자리에서 잠깐 멈춤 = 안내선(옅은 짧은 점선), 더 왼쪽으로 가서 놓으면 그 자리·안내선 사라짐.
+  const sb = await nbBox(start), tb = await nbBox(nbNode(page, '줄 맞춤 칸')), sc = await nbCenter(start);
+  await page.mouse.move(sc.x, sc.y); await page.mouse.down();
+  await page.mouse.move(sc.x - 30, sc.y + 30, { steps: 5 });
+  await page.mouse.move(sc.x + (tb.x - sb.x) + 2, sc.y + 30, { steps: 10 });
+  await expect(page.locator('.nb-guide:not([visibility="hidden"])').first()).toBeAttached();
+  const guide = await page.locator('.nb-guide:not([visibility="hidden"])').first().evaluate(el => { const s = getComputedStyle(el); return { stroke: s.stroke, opacity: s.strokeOpacity, dash: s.strokeDasharray, link: getComputedStyle(el).getPropertyValue('--nb-link-on').trim() }; });
+  expect(Number(guide.opacity)).toBeLessThan(1);
+  expect(guide.dash.replace(/px|,/g, ' ').trim().split(/\s+/).join(' ')).toBe('2 4');
+  await page.mouse.move(Math.max(zero, 40) + 10, sc.y + 30, { steps: 10 });
+  await page.mouse.up();
+  await expect.poll(() => textRows.find(t => t.id === 'R1').x).toBeLessThan(0);
+  await expect(page.locator('.nb-guide:not([visibility="hidden"])')).toHaveCount(0);
   expect(errors).toEqual([]);
 });
 
@@ -145,10 +154,16 @@ test('폰 412: [+ 상자]·[+ 하위]·노트 카드가 같은 모양·같은 �
   await page.keyboard.type('하위 칸'); await page.keyboard.press('Enter');
   await expect(nbNode(page, '하위 칸')).toHaveCount(1);
   const card = page.locator('[data-nb-card="n1"]');
-  const looks = await Promise.all([nbNode(page, '상자 칸'), nbNode(page, '하위 칸'), start, card].map(lookOf));
-  for (const [i, l] of looks.entries()) expect(l, `칸 ${i}`).toEqual(looks[0]);
+  await expect(async () => {
+    const looks = await Promise.all([nbNode(page, '상자 칸'), nbNode(page, '하위 칸'), start, card].map(lookOf));
+    for (const [i, l] of looks.entries()) expect(l, `칸 ${i}`).toEqual(looks[0]);
+    expect(looks[0]).toMatchObject({ size: '14px', weight: '400', style: 'solid', border: '1px' });
+  }).toPass({ timeout: 5000 });
+  const unselect = async () => { const b = await nbBlank(page); await page.touchscreen.tap(b.x, b.y); await expect(bar(page)).toBeHidden(); }; // 고른 칸을 다시 누르면 고치기, 고른 채 꾹 누르면 함께 고르기
+  await unselect();
   await choose(page, nbNode(page, '하위 칸'), true);
   const boxBar = await barLabels(page);
+  await unselect();
   await choose(page, card, true);
   expect(await barLabels(page)).toEqual(boxBar);
   expect(boxBar).toEqual(FULL);

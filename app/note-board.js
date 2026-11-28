@@ -520,7 +520,7 @@ export function mountNoteBoard(box, {esc, cardText, onMenu = () => {}, onCardLab
     for (const l of links) if (lineEls.has(l.id)) paintLine(l);
     if (first) { const saved = views.get(boardKey); if (saved) { view = saved; paintView(); sync(true); } else { paintView(); fitBoard(); sync(true); } }
     else { paintView(); sync(true); }
-    paintSel(); paintFullTools(); paintTools();
+    paintSel(); paintFullTools(); paintTools(); placeBar(); // 카드를 다시 붙인 뒤 막대 자리(고른 카드는 고른 채)
     if (focused) cardEls.get(focused)?.querySelector('.nb-open')?.focus({preventScroll:true});
     else if (focusLine) lineEls.get(focusLine)?.querySelector('.nb-hit')?.focus({preventScroll:true});
     else if (focusText) textEls.get(focusText)?.querySelector('.nb-tx')?.focus({preventScroll:true});

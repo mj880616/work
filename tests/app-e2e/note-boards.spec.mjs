@@ -113,8 +113,8 @@ test('PC: 보드 없음 = [+ 새 보드]와 빈 안내([전체] 없음) → 새 
   await expect.poll(() => rows[2].metadata.boards?.[id]).toBeUndefined();
   await expect(side.locator('[data-nbb-note="n3"]')).not.toHaveAttribute('data-nbb-on');
   // ⋯ 메뉴 [보드에서 빼기]
-  await page.locator('[data-nb-card="n2"]').hover();
-  await page.locator('[data-nb-card="n2"] [data-note-row-more]').click();
+  await page.locator('[data-nb-card="n2"] .nb-open').focus();
+  await page.locator('[data-nb-bar] [data-nb-bar-note]').click(); // 고른 카드 막대 […] = 노트 메뉴
   await page.locator('#noteDocMenu [data-nbb-detach]').click();
   await expect(cards(page)).toHaveCount(1);
   await expect(page.locator('[data-nbw-none]')).toBeHidden();
