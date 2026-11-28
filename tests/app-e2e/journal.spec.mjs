@@ -1075,8 +1075,8 @@ for(const width of [390,1440])test(`[주간 정리] 탭: 상집보고 순서(1. 
  await expect(page.locator('#journalRoot [data-journal-weekly-chapter="calendar"] [data-weekly-flow-confirm]')).toHaveCount(0);
  const confirmRow=page.locator('#journalRoot [data-journal-weekly] > [data-weekly-flow-confirm]');
  // WEEKLY-아래칸파일만: 아래 칸은 글자 단추 [주간보고 초안 받기]·[수정본 업로드] 둘(수정본 전), 확정·⋯·글로 복사 없음.
- await expect(confirmRow.locator('[data-weekly-confirm-bar] > button:visible')).toHaveText(['주간보고 초안 받기','수정본 업로드']);
- await expect(confirmRow.locator('[data-hwpx-draft-get]')).toHaveAccessibleName('주간보고 초안 한글 파일 받기');
+ await expect(confirmRow.locator('[data-weekly-confirm-bar] > button:visible')).toHaveText(['주간 보고 초안 받기','수정본 업로드']);
+ await expect(confirmRow.locator('[data-hwpx-draft-get]')).toHaveAccessibleName('주간 보고 초안 한글 파일 받기');
  await expect(confirmRow.locator('[data-hwpx-confirm],[data-hwpx-copy],details.row-more')).toHaveCount(0);
  // [하루]로 돌아오면 날짜 줄·하루 카드 그대로.
  await page.locator('#journalRoot [data-journal-mode="day"]').click();
@@ -2228,7 +2228,7 @@ for(const width of [412,1280])test(`[주간 정리] 아래 칸: 초안 받기·�
  const f=await hwpxFixture(page,{width});
  await openJournal(page,width);await openWeekly(page);await openDraft(page);
  const bar=page.locator('#journalRoot [data-weekly-confirm-bar]'),shown=bar.locator('> button:visible');
- await expect(shown).toHaveText(['주간보고 초안 받기','수정본 업로드']);
+ await expect(shown).toHaveText(['주간 보고 초안 받기','수정본 업로드']);
  await expect(bar.locator('[data-hwpx-final-get]')).toBeHidden();await expect(bar.locator('[data-hwpx-final-swap]')).toBeHidden(); // 흐리게가 아니라 없음
  const row=()=>f.exec.rows.find(r=>r.week_start==='2026-10-05');
  // 한글 파일이 아니면 올리지 않는다.
@@ -2243,7 +2243,7 @@ for(const width of [412,1280])test(`[주간 정리] 아래 칸: 초안 받기·�
  await expect.poll(()=>row().draft.confirmed?.final?.file_name).toBe('주간보고_고친본.hwpx');
  expect(row().draft.confirmed.document_id).toBe('doc-new');
  await expect(hwpx(page).locator('[data-hwpx-status]')).toContainText('"주간보고_고친본.hwpx"을(를) 이번 주 수정본으로 저장했어요. 다음 주 바탕이 돼요.');
- await expect(shown).toHaveText(['주간보고 초안 받기','수정본 받기','수정본 교체']);
+ await expect(shown).toHaveText(['주간 보고 초안 받기','수정본 받기','수정본 교체']);
  await expect(bar.locator('[data-hwpx-final-pick]')).toBeHidden();
  await expect(bar.locator('[data-hwpx-final-get]')).toHaveAttribute('title',/^주간보고_고친본\.hwpx · \d+\/\d+ \d+:\d+ 업로드$/);
  // [수정본 받기] = 올린 파일 그대로(자료실 그 주 개인본의 지금 판).
@@ -3397,7 +3397,7 @@ for(const width of [412,1280])test(`WEEKLY-아래칸파일만: 아래 칸 글자
  await stageFixture(page,width,{history:[hist('o1','stage-3','2026-10-07'),hist('o2','stage-10','2026-09-28')]});
  await openJournal(page,width);await openWeekly(page);await openDraft(page);
  const box=hwpx(page),bar=box.locator('[data-weekly-confirm-bar]');
- await expect(bar.locator('> button:visible')).toHaveText(['주간보고 초안 받기','수정본 업로드']);
+ await expect(bar.locator('> button:visible')).toHaveText(['주간 보고 초안 받기','수정본 업로드']);
  for(const b of await bar.locator('> button:visible').all())await expect(b).toHaveClass(/\brow-act\b/); // 공용 ③ 글자 단추(테두리·채움 없음)
  await expect(box.locator('[data-weekly-confirm-tab],[data-hwpx-confirm],[data-hwpx-confirm-state],details.row-more,[data-hwpx-unmatched],[data-hwpx-stage-fix]')).toHaveCount(0);
  // 칸 위 '확인할 것': AI 초안 소식(이 시험의 AI 서버는 바쁨 500)이 있을 때만, 단추 줄 위.
@@ -3482,7 +3482,7 @@ for(const [width,zoom] of [[360,1],[412,1],[412,1.3],[884,1],[1280,1]])test(`WEE
  await check(2);
  // 수정본을 올린 뒤: [초안 받기]·[수정본 받기]·[수정본 교체] 셋.
  await page.locator('[data-hwpx-final-file]').setInputFiles({name:'주간보고_고친본.hwpx',mimeType:'application/hwp+zip',buffer:teamHwpx()});
- await expect(bar.locator('> button:visible')).toHaveText(['주간보고 초안 받기','수정본 받기','수정본 교체']);
+ await expect(bar.locator('> button:visible')).toHaveText(['주간 보고 초안 받기','수정본 받기','수정본 교체']);
  await check(3);
  const bad=[];
  for(const scheme of ['light','dark']){
