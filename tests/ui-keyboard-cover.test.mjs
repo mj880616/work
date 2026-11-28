@@ -52,7 +52,7 @@ const listed=sel=>[hideRule,staticRule].some(rule=>parts(sel.replace(/:not\(\[hi
 test('감지 한 곳: 쓰는 칸 표시, 자판 위로 올리기, 손으로 스크롤은 그대로',()=>{
  assert.match(js,/data-keyboard-field/);
  assert.match(js,/function revealField\(/);
- // 올릴 만큼은 앱이 재서 칸의 스크롤 상자에 준다(브라우저의 scrollIntoView+scroll-margin에 맡기면 판마다 달라 몇 px는 안 움직였다, #3329).
+ // 올릴 만큼은 앱이 재서 칸의 스크롤 상자에 준다(브라우저의 scrollIntoView+scroll-margin에 맡기면 판마다 달라 몇 px는 안 움직였다, HOME-기한지남펼침).
  assert.match(js,/const delta=tall\|\|r\.top<top\?Math\.floor\(r\.top-top\):Math\.ceil\(r\.bottom-bottom\);/);
  assert.match(js,/if\(delta\)port\.el\.scrollBy\(0,delta\);/);
  // 여유는 그때그때 잰다: 위쪽 붙박이 머리줄(팝업 제목 줄 등) 아래, 자판 위 1~2줄. 쓴 뒤 칸에 남기지 않는다.

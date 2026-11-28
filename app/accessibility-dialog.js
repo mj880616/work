@@ -67,7 +67,7 @@
     top+=8;bottom-=40;
     const tall=r.height>bottom-top;
     // The scroll needed is worked out here and given to the field's own scroll box. scrollIntoView with scroll-margin was
-    // left to the browser and some versions (CI Chromium 140) did not move at all for a few px (FIX #3329: 34px left under
+    // left to the browser and some versions (CI Chromium 140) did not move at all for a few px (HOME-기한지남펼침 PR: 34px left under
     // the field instead of 40).
     if(!(tall?(r.top<bottom&&r.bottom>top):(r.top>=top&&r.bottom<=bottom))){
       const delta=tall||r.top<top?Math.floor(r.top-top):Math.ceil(r.bottom-bottom);
