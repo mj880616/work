@@ -1,6 +1,9 @@
 // UI-업데이트기록입구(요청함 10/30): '업데이트 기록' 화면(?view=updates). #updatesView의 유일한 그리기 주인.
 // 입구는 계정 메뉴(PC 오른쪽 위·폰 [메뉴]의 계정 칸) [내 프로필] 바로 아래 [업데이트 기록] 한 줄(topbar-actions.js)이고,
-// 화면 전환·뒤로가기는 라우터(KPTURouter) 한 주인이 맡는다. 옛 내 프로필 맨 아래 칸은 없앴다(같은 기록 두 곳 금지).
+// 화면 전환·뒤로가기는 라우터(KPTURouter) 한 주인이 맡는다.
+// UPDATE-기록숨김(2026-11-28 사용자 결정 "업데이트 기록 별도로 불필요. 업데이트 소식이면 족함. 일단 숨겨놔요"): 지금은 입구를 뺐다 — 계정 메뉴 줄 없음
+//   (topbar-actions.js UPDATES_LOG_ENTRY=false), ?view=updates는 홈(app-router.js VIEW_ALIAS). 이 파일은 그대로 두어 다시 켤 수 있다.
+// 옛 내 프로필 맨 아래 칸은 없앴다(같은 기록 두 곳 금지).
 // UPDATE-운영자전용기록업데이트소식 PR1: 읽는 것은 서버 기록 하나(app_release_notes_read — 운영자만, 서버가 거절). 기기 저장 없음. 글자는 textContent로만 넣는다.
 // 운영자가 아닌 계정이 주소로 들어오면 서버에 묻지 않고 '운영자만 볼 수 있어요' 한 줄.
 import {shortDate,PAGE_SIZE,searchNotes,searchWords} from './release-notes-model.mjs';

@@ -209,6 +209,7 @@ async function outside(){
 // FILES-클라우드탐색기 ④: [파일](?view=files, 위 메뉴 자료실 바로 아래). loadAll에 넣지 않고 열 때만 불러온다(모듈이 #filesView를 만든다).
 async function files(){ await screen('./files.js','__KPTU_FILES_READY__'); return {ok:true} }
 // UI-업데이트기록입구: [업데이트 기록](?view=updates, 계정 메뉴 [내 프로필] 아래). loadAll에 넣지 않고 열 때만 불러온다(모듈이 #updatesView를 만든다).
+// UPDATE-기록숨김: 지금은 라우터가 updates를 홈으로 돌려 이 불러오기가 불리지 않는다(다시 켤 때를 위해 둔다).
 async function updates(){ await module('./release-notes-ui.js'); return {ok:true} }
 // UPDATE-운영자전용기록업데이트소식 PR3: [업데이트 소식](?view=whatsnew, 계정 메뉴 — 모든 이용자). 열 때만 불러온다(모듈이 #whatsnewView를 만든다).
 async function whatsnew(){ await module('./update-news-ui.js'); return {ok:true} }
