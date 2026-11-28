@@ -242,7 +242,7 @@ export function createRecordWindow({rt, workspaceId, week = thisWeek(), repaint 
     return `<div class="wl-line rw-line${faint}${where === 'after' ? ' rw-after' : ''}" data-rw-line="${esc(l.id)}" data-rw-kind="${esc(l.kind)}">${dayHtml}<span class="wl-body">${textHtml(l)}${where === 'shown' || where === 'after' ? tags(l) : l.kind === 'event' ? '<span class="rw-tag">일정</span>' : ''}</span>${act}</div>`;
   };
   // RECORD-수정한상자(시안 weekly-tidy.md ⑥): 그 줄 자리 한 상자. 1줄 [하루|기간|없음] + 달력(record-day-edit.js dayFormHtml bare — 조직 기록 줄만, 없음은 서버 칸이 있을 때만),
-  // 2줄 보고용 글(그 주 표시가 있을 때만), 3줄 흐린 안내 + [원래 글로](고친 적 있을 때만) [취소] [저장]. 일정 줄은 날짜 칸 없음(일정 원본은 달력).
+  // 2줄 보고용 글(그 주 표시가 있을 때만), 3줄 흐린 안내 + [원래 글로](고친 적 있을 때만) [취소](둘 다 공용 ① 줄 글자 단추 row-act, 테두리 없음) [저장]. 일정 줄은 날짜 칸 없음(일정 원본은 달력).
   const dated = l => l.kind === 'org_update';
   const editDraft = l => ({body: M.editBase(l), ...(dated(l) ? M.dayDraft(l) : {})});
   const EDIT_HINT = '원래 기록은 그대로 · 보고용 글만 바뀜';
@@ -250,9 +250,9 @@ export function createRecordWindow({rt, workspaceId, week = thisWeek(), repaint 
     const dis = ctl.busy ? ' disabled' : '', d = ctl.draft || editDraft(l);
     const day = dated(l) ? DE.dayFormHtml(d, {prefix: 'rw', id: `${l.id}:day`, noneOn: ctl.cols.day_none === true, busy: ctl.busy, invalid: ['day', 'end_day'].includes(ctl.invalid) ? ctl.invalid : '', bare: true}) : '';
     const body = ctl.marksOn ? `<textarea rows="1" class="wl-f-body" data-rw-field="body" data-autogrow data-enter-field="single" aria-label="보고용 글" placeholder="보고용 글" maxlength="${M.BODY_MAX}" autocomplete="off"${ctl.invalid === 'body' ? ' aria-invalid="true"' : ''}${dis}>${esc(d.body ?? M.editBase(l))}</textarea>` : '';
-    const orig = ctl.marksOn && l.edited && !d.fromOrig ? `<button type="button" class="row-act wl-btn rw-orig" data-rw-orig="${esc(l.id)}"${dis}>원래 글로</button>` : '';
+    const orig = ctl.marksOn && l.edited && !d.fromOrig ? `<button type="button" class="row-act rw-orig" data-rw-orig="${esc(l.id)}"${dis}>원래 글로</button>` : '';
     return `<div class="wl-form rw-edit-box" data-rw-form="${esc(l.id)}" data-rw-edit-box data-rw-line="${esc(l.id)}" data-rw-kind="${esc(l.kind)}">${day}${body}`
-      + `<span class="rw-edit-foot"><span class="rw-edit-hint">${EDIT_HINT}</span><span class="row-act wl-btns btn-row">${orig}<button type="button" class="row-act wl-btn" data-rw-cancel${dis}>취소</button><button type="button" class="row-act wl-btn is-main" data-rw-save${dis}>저장</button></span></span></div>`;
+      + `<span class="rw-edit-foot"><span class="rw-edit-hint">${EDIT_HINT}</span><span class="row-act wl-btns btn-row">${orig}<button type="button" class="row-act" data-rw-cancel${dis}>취소</button><button type="button" class="row-act wl-btn is-main" data-rw-save${dis}>저장</button></span></span></div>`;
   };
   // ORG-기록입력날짜(11/14): 날짜는 글 아래 버튼 줄 왼쪽 작은 [오늘 ▾] 칩 — 누르면 수정 칸과 같은 [하루|기간|없음] + 달력 칸(record-day-edit.js)이 그 아래에.
   const newDay = () => ({mode: 'day', ...(ctl.draft || {})});
