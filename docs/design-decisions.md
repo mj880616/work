@@ -393,7 +393,7 @@
 - 적용(조사표 번호): #3 홈 업무일지 줄 [수정][삭제]는 먼저 들어간 WEEKLY-화면정돈 ⑤가 줄 끝 ⋯ 하나로 바꿨다(그대로 따름) · #4 사업영역 주요 일정 [수정] · #7 보관 [복구] · #8 휴지통 [되살리기] · #9 보관한 조직 [꺼내기] · #10 파일 작업 현황 [멈춤]·[이어 하기] 등 · #13 회의 상세 할 일 후보 줄(화면 전용 `inbox-todo-btn` 테두리 모양 지움). 조사표가 '줄 누르기'·'⋮로'라고 한 곳: #11 사업장 보고 줄은 줄 전체가 여는 단추([열기] 없앰), #12 할 일 첨부 줄은 이름 누르기 = 열기, 내려받기·교체·빼기는 줄 끝 ⋯(공용 `row-more`). #5·#6(사업 콘텐츠·현황 구역)은 그리는 함수(`contentHtml`)를 부르는 곳이 없어 화면에 나오지 않는다 — 클래스만 글자 단추로 바꾸고 범위 밖 발견사항으로 남겼다.
 - **② 확인 상자(공통 원인 C)**: `.kptu-ask-actions` 단추는 높이 `--ds-compact-height-sm`(28px)·글자 `--ds-text-meta`, 주 동작(`.primary`) 하나만 채움, [취소] 같은 보조는 테두리·바탕 없는 회색 글자, 위험 동작은 빨간 글자(위 규칙 그대로). 누르는 범위 44px.
 - **③ 창 아래 버튼 줄**: 아래 UI-창아래버튼통일 절의 2026-11-28 고침(사용자 선택 'B').
-- 재발 방지: `tests/repeat-row-buttons.test.mjs`(공용 자리 규칙·조사표 화면 코드·반복 줄 테두리 단추 기준표), `tests/sheet-footer-buttons.test.mjs`, `tests/app-e2e/design-buttons-tidy.spec.mjs`(폰 412·PC 1280에서 테두리 없음·줄 오른쪽 끝·한 줄 유지·28px·누르는 범위 44px).
+- 재발 방지: `tests/repeat-row-buttons.test.mjs`(공용 자리 규칙·조사표 화면 코드·반복 줄 테두리 단추 기준표), `tests/sheet-footer-buttons.test.mjs`, `tests/app-e2e/sheet-footer-buttons.spec.mjs`(창 아래 28px·[취소] 글자)·`tests/app-e2e/update-news.spec.mjs`(폰 412·PC 1280 줄 오른쪽 끝·확인 상자 28px·[취소] 글자·누르는 범위 44px).
 
 ### 줄 꼬리표 (S49-20, 요청함 11/04 00:17)
 
