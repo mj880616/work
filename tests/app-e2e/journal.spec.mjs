@@ -2008,6 +2008,8 @@ async function addLine(page,label,text){const c=flowCell(page,label);await c.get
 const schedForm=page=>page.locator('#journalRoot [data-journal-weekly="calendar"] [data-journal-sched-form]');
 const schedField=(page,name)=>schedForm(page).locator(`[data-journal-sched-field="${name}"]`);
 // WEEKLY-일정정돈 A: 5. 주요 일정 줄 칸 하나 = [시간] [내용(+ '기억'·'손')] / 둘째 줄 [장소]. 시험은 세 칸을 '시간 / 내용 / 장소'로 이어 본다(한글 파일 줄과 같은 순서).
+// 5. 주요 일정 머리 줄 단추: 머리와 같은 줄(가운데 높이 차 14px 안) 또는 머리 바로 아래 줄(머리 아래 8px 안).
+const headLine=(head,b)=>Math.abs((b.y+b.height/2)-(head.y+head.height/2))<14||(b.y>=head.y+head.height-1&&b.y-(head.y+head.height)<8);
 const schedText=loc=>loc.evaluateAll(ns=>ns.map(n=>[n.querySelector('.journal-sched-time')?.textContent,n.querySelector('.journal-sched-title')?.textContent.replace(/\s+/g,' ').trim(),n.querySelector('.journal-sched-place')?.textContent].filter(Boolean).join(' / ')));
 async function editSchedule(page,title){await pressMore(page.locator('#journalRoot [data-journal-weekly="calendar"] tbody tr').filter({hasText:title}).first(),'[data-journal-schedule-fix]');await expect(schedForm(page)).toBeVisible({timeout:15000});return schedForm(page);}
 async function saveSchedule(page){await schedForm(page).locator('[data-journal-sched-save]').click();await expect(schedForm(page)).toHaveCount(0,{timeout:15000});}
@@ -3906,7 +3908,8 @@ for(const width of [412,1440])test(`[주간 정리] 5. 주요 일정·참고 [+ 
  const week=()=>f.exec.rows.find(r=>r.week_start==='2026-10-05');
  // [+ 추가]는 묶음 제목 줄 오른쪽(다른 묶음과 같은 자리·크기).
  const head=await calBox(page).locator(':scope > h5').boundingBox(),add=await calBox(page).locator('[data-journal-hand-add="calendar"]').boundingBox();
- expect(Math.abs((add.y+add.height/2)-(head.y+head.height/2))).toBeLessThan(12);expect(add.x).toBeGreaterThan(head.x+head.width/2);expect(add.height).toBeLessThanOrEqual(32);
+ // WEEKLY-일정정돈 A: 머리 글자가 길어 한 줄에 다 못 들어가면 단추 묶음이 머리 바로 아래 줄 오른쪽으로(머리 글자는 접거나 자르지 않음).
+ expect(headLine(head,add)).toBe(true);expect(add.x+add.width).toBeGreaterThan(head.x+head.width/2);expect(add.height).toBeLessThanOrEqual(32);
  // 더하기: 날짜(표의 2주 안만)·시간·내용·장소 — 2) 주요 일정 줄과 같은 칸. 날짜가 2주 밖이면 저장하지 않는다.
  await calBox(page).locator('[data-journal-hand-add="calendar"]').click();
  await expect(handField(page,'day')).toHaveAttribute('type','date');
@@ -4485,13 +4488,13 @@ for(const width of [412,1280])test(`[주간 정리] 5. 주요 일정 [수정]: �
  await allDay.click();await expect(time).toHaveValue('종일');await expect(allDay).toHaveAttribute('aria-pressed','true');
  await allDay.click();await expect(time).toHaveValue('10:00');await expect(allDay).toHaveAttribute('aria-pressed','false');
  await saveSchedule(page);
- await expect(calRow('가상 수련회')).toContainText('10:00 / 가상 수련회');
+ await expect.poll(()=>schedText(calRow('가상 수련회').locator('.journal-weekly-what'))).toEqual(['10:00 / 가상 수련회']);
  await expect.poll(()=>f.exec.rows.find(r=>r.week_start==='2026-10-05')?.draft?.titles?.find(t=>t.event==='c:camp')?.time,{timeout:15000}).toBe('10:00');
  // 저장 뒤 닫힌 줄은 화면 안에 그대로 보인다(다른 곳으로 튀지 않음).
  await expect(calRow('가상 수련회')).toBeInViewport();
  // 새로고침 뒤에도 고친 시간.
  await page.reload();await openJournal(page,width);await openWeekly(page);
- await expect(calRow('가상 수련회')).toContainText('10:00 / 가상 수련회',{timeout:15000});
+ await expect.poll(()=>schedText(calRow('가상 수련회').locator('.journal-weekly-what')),{timeout:15000}).toEqual(['10:00 / 가상 수련회']);
  expect(f.errors).toEqual([]);
 });
 
@@ -4911,7 +4914,7 @@ for(const width of [390,884,1280])test(`WEEKLY-주요일정제자리고치기: �
  // 제목 줄: [제목 다듬기] · [+ 추가]가 제목과 같은 줄 오른쪽, 작은 글자 버튼(32px 이하).
  const head=await cal.locator(':scope > h5').boundingBox(),ai=cal.locator('[data-journal-schedule-ai]'),add=cal.locator('[data-journal-hand-add="calendar"]');
  const ab=await ai.boundingBox(),db=await add.boundingBox();
- expect(Math.abs((ab.y+ab.height/2)-(head.y+head.height/2))).toBeLessThan(14);
+ expect(headLine(head,ab)).toBe(true);expect(Math.abs(ab.y-db.y)).toBeLessThan(2); // 같은 줄이거나(넓을 때) 머리 바로 아래 줄(좁을 때, WEEKLY-일정정돈 A)
  expect(ab.x+ab.width).toBeLessThanOrEqual(db.x+1);expect(ab.height).toBeLessThanOrEqual(32);
  await expect(ai).toHaveText('제목 다듬기');await expect(ai).toHaveAttribute('aria-label','5. 주요 일정 제목 다듬기');
  // 기억한 이름으로 바뀐 줄 ⋯ : [고치기] · [이번 주만 되돌리기] · [빼기].
