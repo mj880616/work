@@ -3394,7 +3394,7 @@ for(const width of [390,1280])test(`[주간 정리] 투쟁 사업장: 더는 투
  await expect(hwpx(page).locator('[data-hwpx-stage-fix],[data-hwpx-stage-clear],[data-weekly-confirm-tab]')).toHaveCount(0);
 });
 // WEEKLY-아래칸파일만(2026-11-28 22:33·22:37 사용자 결정, docs/design/approved/weekly-tidy.md ④ 절 — ② 3번 확정 막대를 대신함):
-// 본문 한 칸(PC·폰) + 화면 아래에 붙는 파일 카드(초안 [받기] · 수정본 [업로드]). 탭·확정 시각·확정 단추·⋯ 없음.
+// 본문 한 칸(PC·폰) + 본문 맨 끝 파일 카드(고정 없음 — WEEKLY-파일칸고정풀기)(초안 [받기] · 수정본 [업로드]). 탭·확정 시각·확정 단추·⋯ 없음.
 // 확인이 필요한 것(여기선 AI 초안 소식 한 줄)은 단추 줄 위에 있을 때만. 글자는 네 단계, 3·4번 같은 크기, 줄 입력 한 줄.
 for(const width of [412,1280])test(`WEEKLY-아래칸파일만: 아래 칸 파일 줄 둘·탭 없음, 본문 한 칸, 글자 네 단계, 줄 입력 한 줄 ${width}`,async({page})=>{
  await stageFixture(page,width,{history:[hist('o1','stage-3','2026-10-07'),hist('o2','stage-10','2026-09-28')]});
@@ -3411,10 +3411,8 @@ for(const width of [412,1280])test(`WEEKLY-아래칸파일만: 아래 칸 파일
  const slot=await page.locator('#journalRoot [data-journal-weekly] > [data-weekly-flow-confirm]').boundingBox();
  const one=await page.locator('#journalRoot [data-journal-weekly-chapter="requests"]').boundingBox();
  expect(Math.abs(slot.x-one.x)).toBeLessThan(24);expect(slot.width).toBeGreaterThan(one.width-48);
- // 아래에 붙는다: 본문 맨 위에 있을 때도 단추 줄은 화면 안(아래 메뉴 막대 위).
- await page.evaluate(()=>scrollTo(0,0));
- const vb=await bar.boundingBox(),vh=page.viewportSize().height;
- expect(vb.y+vb.height).toBeLessThanOrEqual(vh);expect(vb.y).toBeGreaterThan(vh/2);
+ // WEEKLY-파일칸고정풀기(2026-11-29 사용자 "걍 맨 아래 둬"): 고정(fixed/sticky) 아님 — 본문 맨 끝 보통 칸(5. 주요 일정 다음), 스크롤하면 본문과 함께 움직인다.
+ await expectFilesInFlow(page);
  // 글자 단계(WEEKLY-제목서식이 '네 단계'를 고침): 보이는 글자 크기는 1.·1)·(1) 제목·줄 글자·날짜 값뿐. 3·4번 제목 같은 크기, 칸 이름도 같은 크기.
  const look=await page.evaluate(()=>{
   const px=v=>{const e=document.createElement('span');e.style.fontSize=`var(${v})`;document.body.append(e);const r=getComputedStyle(e).fontSize;e.remove();return r;};
@@ -3483,6 +3481,37 @@ async function barContrast(page){
    const [l1,l2]=[lum(rgb(getComputedStyle(b).color)),lum(under(b))].sort((x,y)=>y-x);return {t:b.textContent.trim(),r:(l1+.05)/(l2+.05),op:Number(getComputedStyle(b).opacity)};});
  });
 }
+// WEEKLY-파일칸고정풀기(2026-11-29 사용자 "맨 아래 두 줄 틀 고정할 필요는 없어. 걍 맨 아래 둬", weekly-tidy.md ④-6):
+//   아래 파일 칸은 position fixed/sticky가 아니고(조상까지), 주간 정리 본문의 마지막 보이는 칸(5. 주요 일정) 뒤에 있으며,
+//   스크롤하면 본문과 함께 움직이고, 맨 아래까지 내리면 화면 안·폰 아래 메뉴 막대 위에 보인다.
+async function expectFilesInFlow(page){
+ const r=await page.evaluate(async()=>{
+  const slot=document.querySelector('#journalRoot [data-journal-weekly] > [data-weekly-flow-confirm]');
+  const root=slot.parentElement,z=parseFloat(getComputedStyle(document.documentElement).zoom)||1;
+  const pinned=[];for(let n=slot;n&&n!==root;n=n.parentElement){const p=getComputedStyle(n).position;if(p==='fixed'||p==='sticky')pinned.push(`${n.className}:${p}`);}
+  for(const n of slot.querySelectorAll('*')){const p=getComputedStyle(n).position;if(p==='fixed'||p==='sticky')pinned.push(`${n.className}:${p}`);}
+  const shown=[...root.children].filter(e=>e.getClientRects().length);
+  const chapters=[...root.querySelectorAll(':scope > [data-journal-weekly-chapter]')].filter(e=>e.getClientRects().length);
+  const lastChapter=chapters.at(-1);
+  const sc=document.scrollingElement;
+  const frame=()=>new Promise(res=>requestAnimationFrame(()=>requestAnimationFrame(res)));
+  // 스크롤하면 함께 움직이는지: 위로 → 아래로 내린 뒤 화면 속 위치가 바뀐 만큼 = 스크롤한 만큼.
+  sc.scrollTop=0;await frame();const top0=slot.getBoundingClientRect().top,s0=sc.scrollTop;
+  sc.scrollTop=sc.scrollHeight;await frame();const top1=slot.getBoundingClientRect().top,s1=sc.scrollTop;
+  const bar=slot.querySelector('[data-weekly-confirm-bar]').getBoundingClientRect();
+  const tab=document.querySelector('.mobile-tabs');const tabTop=tab&&tab.getClientRects().length&&getComputedStyle(tab).display!=='none'?tab.getBoundingClientRect().top:Infinity;
+  return {pinned,lastShown:shown.at(-1)===slot||shown.indexOf(slot)>shown.indexOf(lastChapter),afterLast:!!lastChapter&&lastChapter.getBoundingClientRect().bottom<=slot.getBoundingClientRect().top+1,
+   lastKey:lastChapter?.dataset.journalWeeklyChapter,moved:Math.abs((top0-top1)-(s1-s0)),scrolled:s1-s0,
+   barTop:bar.top*z,barBottom:bar.bottom*z,tabTop:tabTop*z,vh:innerHeight*z};
+ });
+ expect(r.pinned).toEqual([]);
+ expect(r.lastKey).toBe('calendar');
+ expect(r.lastShown).toBe(true);
+ expect(r.afterLast).toBe(true);
+ if(r.scrolled>0)expect(r.moved).toBeLessThanOrEqual(2); // 고정이면 화면 속 위치가 안 바뀐다
+ expect(r.barTop).toBeGreaterThanOrEqual(0);
+ expect(r.barBottom).toBeLessThanOrEqual(Math.min(r.tabTop,r.vh)+1); // 맨 아래에서 보이고 아래 메뉴 막대와 안 겹침
+}
 for(const [width,zoom] of [[360,1],[412,1],[412,1.3],[884,1],[1280,1]])test(`WEEKLY-아래칸파일만: 확정 시안 — 카드 안 파일 줄 둘(이름·아래 글·그림+짧은 동작), 폰 위아래·넓으면 두 칸, 글자 대비 ${width}${zoom>1?' 큰 글자':''}`,async({page})=>{
  const f=await stageFixture(page,width,{history:[hist('o1','stage-3','2026-10-07'),hist('o2','stage-10','2026-09-28')]});
  await openJournal(page,width);await openWeekly(page);await openDraft(page);
@@ -3508,7 +3537,6 @@ for(const [width,zoom] of [[360,1],[412,1],[412,1.3],[884,1],[1280,1]])test(`WEE
   if(wide){expect(Math.abs(a.rect.top-b.rect.top)).toBeLessThanOrEqual(2);expect(b.rect.left).toBeGreaterThan(a.rect.right-1);expect(b.borderLeft).toBeGreaterThan(0);}
   else{expect(b.rect.top).toBeGreaterThanOrEqual(a.rect.bottom-1);expect(Math.abs(a.rect.left-b.rect.left)).toBeLessThanOrEqual(1);expect(Math.abs(a.actRight-b.actRight)).toBeLessThanOrEqual(1);}
   expect(l.pageOverflow).toBeLessThanOrEqual(1);
-  expect(l.barBottom).toBeLessThanOrEqual(Math.min(l.tabTop,l.vh*(zoom>1?zoom:1))+1);
  };
  await check('before');
  // 수정본을 올린 뒤: 수정본 줄은 [받기][바꾸기], 아래 글은 파일 이름 · 시각.
@@ -3516,6 +3544,7 @@ for(const [width,zoom] of [[360,1],[412,1],[412,1.3],[884,1],[1280,1]])test(`WEE
  await expect(fileActs(bar)).toHaveText(['받기','받기','바꾸기']);
  await expect(bar.locator('[data-weekly-file-sub="final"]')).toHaveText(/^주간보고_고친본\.hwpx · /);
  await check('after');
+ await expectFilesInFlow(page);
  await expect(bar.locator('[data-hwpx-final-swap]')).toHaveAccessibleName('수정본 바꾸기');
  const bad=[];
  for(const scheme of ['light','dark']){
