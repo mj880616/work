@@ -83,6 +83,7 @@ import {saveReportSnapshot} from './report-snapshot-save.js'; // ORG-기록하�
 import {sortPicks, droppedOf, keptOf, withPick, pickKey, reviewDue, withReview} from './weekly-picks.mjs'; // S46-22 제안 [×]·학습
 import {learnFor} from './weekly-picks.js';
 import {word} from './brand/brand.mjs';
+import {iconNode} from './tree-icons.js'; // WEEKLY-아래칸파일만: 아래 칸 파일 줄 그림(공용 줄 그림)
 import {putUploadLabel} from './upload-label.mjs';
 
 // WEEKLY-환류학습 1(docs/design/weekly-draft-feedback.md 10절): 다음 주 바탕은 내가 최종으로 올린 최신 개인 확정본(보고일 앞의 것). 없으면 지금처럼 팀 확정본.
@@ -234,11 +235,29 @@ export function mountWeeklyHwpx(host, {getWeek, onCarry, onMemory, onDraft, onFl
   const draftLine = el('span', 'journal-hwpx-draft'); draftLine.dataset.hwpxDraftStatus = ''; draftLine.setAttribute('aria-live', 'polite');
   // 사업장 빼기 뒤 "○○을 뺐어요 [되돌리기]" 한 줄(위쪽, 다음 바꿈까지).
   const undoLine = el('p', 'journal-hwpx-undo'); undoLine.dataset.hwpxUndo = ''; undoLine.hidden = true; undoLine.setAttribute('role', 'status'); undoLine.setAttribute('aria-live', 'polite');
-  // 아래 칸 글자 단추(공용 ③ row-act — 반복 줄 단추 규칙). 수정본이 없으면 [초안 받기]·[수정본 업로드], 있으면 [초안 받기]·[수정본 받기]·[수정본 교체].
-  const draftGet = button(word('주간 보고 초안 받기'), 'hwpxDraftGet', 'row-act'); draftGet.setAttribute('aria-label', word('주간 보고 초안 한글 파일 받기'));
-  const finalPick = putUploadLabel(button('수정본 업로드', 'hwpxFinalPick', 'row-act'), '수정본 업로드');
-  const finalGet = button('수정본 받기', 'hwpxFinalGet', 'row-act');
-  const finalSwap = button('수정본 교체', 'hwpxFinalSwap', 'row-act');
+  // 아래 칸 = 얇은 테두리 카드 안 파일 줄 둘(2026-11-28 22:41 사용자 확정 시안, weekly-tidy.md ④-2):
+  //   ① 주간 보고 초안  [파일 그림] 이름 / 아래 '자동 저장 · HH:MM'            … [⤓ 받기]
+  //   ② 내 수정본       [연필 그림] 이름 / 아래 '파일이름 · MM/DD HH:MM'(없으면 '아직 없음') … [⤓ 받기][⇄ 바꾸기] (없으면 [📎 업로드])
+  //   동작은 그림 + 짧은 글자(공용 ③ row-act — 테두리·바탕 없음, 누르는 범위 44px). 읽기 이름은 무엇을 하는지 끝까지.
+  //   폰은 두 줄 위아래, 폴드 펼침·PC는 옆으로 두 칸(가운데 가는 세로 선) — journal.css.
+  const act = (glyph, label, data, aria) => {
+    const b = button('', data, 'row-act weekly-file-act'); b.setAttribute('aria-label', aria);
+    const g = el('span', 'weekly-file-glyph', glyph); g.setAttribute('aria-hidden', 'true');
+    b.append(g, el('span', 'weekly-file-act-t', label)); return b;
+  };
+  const draftGet = act('⤓', '받기', 'hwpxDraftGet', word('주간 보고 초안 한글 파일 받기'));
+  const finalPick = putUploadLabel(button('', 'hwpxFinalPick', 'row-act weekly-file-act'), '업로드'); finalPick.setAttribute('aria-label', '수정본 업로드');
+  const finalGet = act('⤓', '받기', 'hwpxFinalGet', '수정본 받기');
+  const finalSwap = act('⇄', '바꾸기', 'hwpxFinalSwap', '수정본 바꾸기');
+  const draftSub = el('span', 'weekly-file-sub'); draftSub.dataset.weeklyFileSub = 'draft';
+  const finalSub = el('span', 'weekly-file-sub'); finalSub.dataset.weeklyFileSub = 'final';
+  const fileRow = (key, icon, name, sub, acts) => {
+    const row = el('div', 'weekly-file'); row.dataset.weeklyFile = key;
+    const ico = iconNode(icon, {size:16, className:'weekly-file-ico'});
+    const text = el('span', 'weekly-file-text'); text.append(el('b', 'weekly-file-name', name), sub);
+    const box = el('span', 'weekly-file-acts'); box.append(...acts);
+    row.append(ico, text, box); return row;
+  };
   const fileInput = el('input'); fileInput.type = 'file'; fileInput.accept = '.hwp,.hwpx'; fileInput.hidden = true; fileInput.dataset.hwpxFile = '';
   fileInput.addEventListener('change', () => { const f = fileInput.files?.[0]; fileInput.value = ''; if (f) void fromFile(f).then(() => onDraft?.(getWeek().start, null)); });
   // WEEKLY-사업영역묶음 ①-b: 양식(지난주 확정본)에 자리가 없어 2. 1) 표 끝 새 줄로 넣은 내 사업영역 — 그 이름마다 한 줄 + 칸 고르기(있을 때만).
@@ -251,8 +270,8 @@ export function mountWeeklyHwpx(host, {getWeek, onCarry, onMemory, onDraft, onFl
   finalInput.addEventListener('change', () => { const f = finalInput.files?.[0]; finalInput.value = ''; if (f) void upFinal(f); });
   body.append(placeLine, undoLine, fileParts);
   host.classList.add('weekly-confirm');
-  const bar = el('div', 'weekly-confirm-bar'); bar.dataset.weeklyConfirmBar = '';
-  bar.append(draftGet, finalPick, finalGet, finalSwap);
+  const bar = el('div', 'weekly-confirm-bar weekly-files'); bar.dataset.weeklyConfirmBar = '';
+  bar.append(fileRow('draft', 'doc', word('주간 보고 초안'), draftSub, [draftGet]), fileRow('final', 'edit', '내 수정본', finalSub, [finalGet, finalSwap, finalPick]));
   bar.addEventListener('dragover', e => { if (finalBusy || !e.dataTransfer?.types?.includes?.('Files')) return; e.preventDefault(); bar.classList.add('is-over'); });
   bar.addEventListener('dragleave', () => bar.classList.remove('is-over'));
   bar.addEventListener('drop', e => { bar.classList.remove('is-over'); const f = e.dataTransfer?.files?.[0]; if (!f || finalBusy) return; e.preventDefault(); void upFinal(f); });
@@ -414,7 +433,11 @@ export function mountWeeklyHwpx(host, {getWeek, onCarry, onMemory, onDraft, onFl
     const c = weekConfirmed(), has = !!(c?.final && c.document_id), busy = !!state?.building || finalBusy;
     finalPick.hidden = has; finalGet.hidden = !has; finalSwap.hidden = !has;
     finalGet.title = has ? `${c.final.file_name} · ${mdhm(c.final.at)} 업로드` : '';
-    draftGet.textContent = state?.building ? '초안 만드는 중…' : word('주간 보고 초안 받기');
+    finalSub.textContent = finalBusy ? '업로드하는 중…' : has ? `${c.final.file_name} · ${mdhm(c.final.at)}` : '아직 없음';
+    finalSub.title = has ? c.final.file_name : '';
+    // 초안은 이 화면이 실시간 저장하는 그 주 임시저장 — 마지막 저장 시각(열린 상자 값이 먼저, 없으면 그 주 행).
+    const week = getWeek(), saved = (state && state.start === week.start ? state.store?.savedAt : null) ?? week.row?.saved_at ?? null;
+    draftSub.textContent = state?.building ? '초안 만드는 중…' : saved ? `자동 저장 · ${hm(saved)}` : '자동 저장';
     for (const b of [draftGet, finalPick, finalGet, finalSwap]) b.disabled = busy;
     paintTabs();
   }
@@ -1585,6 +1608,7 @@ export function mountWeeklyHwpx(host, {getWeek, onCarry, onMemory, onDraft, onFl
     paintDraft();
   }
   function paintDraft() {
+    paintConfirm(); // 아래 칸 초안 줄 '자동 저장 · HH:MM'도 같은 저장 시각
     const st = state?.store;
     if (!st) {
       // 바탕을 열기 전: 그 주 행의 임시저장 시각(다른 기기·[주간 정리] 누름이 쓴 것 포함).

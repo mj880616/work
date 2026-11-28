@@ -704,16 +704,29 @@
 /* 한 줄 입력(칸 줄·자료 줄·손으로 더한 줄): 입력칸이 남는 폭, [취소][저장]은 같은 줄 끝. */
 #appView #homeView .journal-weekly .weekly-flow-edit{ flex-wrap:nowrap; }
 #appView #homeView .journal-weekly :is(.weekly-flow-edit,.journal-file-edit) > button{ flex:none; }
-/* WEEKLY-아래칸파일만(2026-11-28 22:33·22:37 사용자 결정, docs/design/approved/weekly-tidy.md ④ 절 — ② 3번 확정 막대를 대신함): 주간 정리 아래 칸 =
-   글자 단추 한 줄 [주간보고 초안 받기] · [수정본 업로드] (수정본이 있으면 [수정본 받기] · [수정본 교체]). 탭·확정 시각·확정 단추·⋯ 없음.
-   주간 정리 본문 안에서 아래에 붙고(sticky), 폰 아래 메뉴 막대·키보드 위에 선다. 좁으면 두 줄까지(가로 밀기 없음). 단추 모양은 공용 ③ row-act 그대로. 새 크기 값 없음(--ds-* 만). */
+/* WEEKLY-아래칸파일만(2026-11-28 22:33·22:37 결정 + 22:41 확정 시안, docs/design/approved/weekly-tidy.md ④ 절 — ② 3번 확정 막대를 대신함): 주간 정리 아래 칸 =
+   얇은 테두리 카드 하나 안 파일 줄 둘 — ① 주간 보고 초안(파일 그림·이름 / '자동 저장 · HH:MM' … [⤓ 받기]) ② 내 수정본(연필 그림·이름 / '파일이름 · MM/DD HH:MM' 또는
+   '아직 없음' … [⤓ 받기][⇄ 바꾸기] 또는 [📎 업로드]). 탭·확정·⋯·채운 단추 없음. 동작은 그림 + 짧은 글자(공용 ③ row-act — 테두리·바탕 없음, 누르는 범위 44px),
+   두 줄 모두 동작은 줄 오른쪽 끝 같은 자리. 폰은 위아래 두 줄, 폴드 펼침·PC(761px~)는 옆으로 두 칸 + 가운데 가는 세로 선.
+   주간 정리 본문 안에서 아래에 붙고(sticky), 폰 아래 메뉴 막대·키보드 위에 선다. 가로 밀기 없음(긴 파일 이름은 말줄임). 새 크기 값 없음(--ds-* 만). */
 #appView #homeView .weekly-flow-confirm-slot{ min-width:0; position:sticky; bottom:calc(var(--kptu-mobile-tab-height,0px) + var(--kptu-switch-dock,0px) + env(safe-area-inset-bottom,0px) + var(--kptu-keyboard-inset,0px)); z-index:5; }
-#appView #homeView .weekly-flow-confirm-slot > .journal-hwpx{ gap:4px; padding:var(--ds-row-pad-y) var(--ds-row-pad-x); border:var(--ds-line-width) solid var(--ds-line); border-radius:var(--ds-radius-box); background:var(--kptu-surface); box-shadow:var(--kptu-shadow-float,none); }
-#appView #homeView .weekly-confirm-bar{ display:flex; flex-wrap:wrap; align-items:center; gap:0 var(--ds-chip-row-gap); min-width:0; border-radius:var(--ds-radius-control); }
-#appView #homeView .weekly-confirm-bar > [hidden]{ display:none; }
-/* 단추 글자는 이 화면 글자 네 단계의 작은 글자(--ds-text-meta) — 공용 row-act 기본 11px는 이 화면 단계 밖. */
-#appView #homeView .weekly-confirm-bar > button.row-act{ font-size:var(--ds-text-meta); }
-#appView #homeView .weekly-confirm-bar.is-over{ outline:var(--ds-line-width) dashed var(--kptu-border-strong); }
+#appView #homeView .weekly-flow-confirm-slot > .journal-hwpx{ gap:4px; padding:0 var(--ds-row-pad-x); border:var(--ds-line-width) solid var(--ds-line); border-radius:var(--ds-radius-box); background:var(--kptu-surface); box-shadow:var(--kptu-shadow-float,none); }
+#appView #homeView .weekly-files{ display:grid; grid-template-columns:minmax(0,1fr); min-width:0; border-radius:var(--ds-radius-control); }
+#appView #homeView .weekly-files.is-over{ outline:var(--ds-line-width) dashed var(--kptu-border-strong); }
+#appView #homeView .weekly-file{ display:flex; align-items:center; gap:var(--ds-chip-row-gap); min-width:0; padding:var(--ds-row-pad-y) 0; }
+#appView #homeView .weekly-file + .weekly-file{ border-top:var(--ds-line-width) solid var(--ds-line); }
+#appView #homeView .weekly-file-ico{ flex:none; color:var(--kptu-muted); }
+#appView #homeView .weekly-file-text{ display:flex; flex-direction:column; flex:1 1 auto; min-width:0; }
+#appView #homeView .weekly-file-name{ font-size:var(--ds-text-row); font-weight:var(--ds-weight-medium); color:var(--kptu-ink); }
+#appView #homeView .weekly-file-sub{ overflow:hidden; font-size:var(--ds-text-meta); color:var(--kptu-muted); white-space:nowrap; text-overflow:ellipsis; }
+#appView #homeView .weekly-file-acts{ display:flex; align-items:center; gap:var(--ds-chip-row-gap); flex:none; margin-left:auto; }
+#appView #homeView .weekly-file-acts > [hidden]{ display:none; }
+/* 동작 글자는 이 화면 글자 네 단계의 작은 글자(--ds-text-meta) — 공용 row-act 기본 11px는 이 화면 단계 밖. 그림과 글자 사이는 칩 줄 간격. */
+#appView #homeView .weekly-file-acts > button.row-act{ display:inline-flex; align-items:center; gap:var(--ds-seg-inset); font-size:var(--ds-text-meta); }
+@media (min-width:761px){
+  #appView #homeView .weekly-files{ grid-template-columns:minmax(0,1fr) minmax(0,1fr); }
+  #appView #homeView .weekly-file + .weekly-file{ border-top:0; border-left:var(--ds-line-width) solid var(--ds-line); padding-left:var(--ds-row-pad-x); margin-left:var(--ds-row-pad-x); }
+}
 /* 확인할 것(겹친 칸·자리 고르기·일정표 다름·초안 소식 등)은 단추 줄 위에 있을 때만, 화면 절반까지(넘치면 그 칸만 굴림). */
 #appView #homeView .weekly-confirm-panes{ max-height:50vh; overflow:auto; }
 #appView #homeView .weekly-confirm-panes[hidden]{ display:none; }

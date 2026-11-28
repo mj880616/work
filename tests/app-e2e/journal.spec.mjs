@@ -1074,8 +1074,8 @@ for(const width of [390,1440])test(`[주간 정리] 탭: 상집보고 순서(1. 
  // WEEKLY-화면정돈 ④: 확정 칸은 5. 주요 일정 안이 아니라 본문 옆 칸(폰은 본문 아래).
  await expect(page.locator('#journalRoot [data-journal-weekly-chapter="calendar"] [data-weekly-flow-confirm]')).toHaveCount(0);
  const confirmRow=page.locator('#journalRoot [data-journal-weekly] > [data-weekly-flow-confirm]');
- // WEEKLY-아래칸파일만: 아래 칸은 글자 단추 [주간보고 초안 받기]·[수정본 업로드] 둘(수정본 전), 확정·⋯·글로 복사 없음.
- await expect(confirmRow.locator('[data-weekly-confirm-bar] > button:visible')).toHaveText(['주간 보고 초안 받기','수정본 업로드']);
+ // WEEKLY-아래칸파일만: 아래 칸은 파일 줄 둘 — 초안 [받기]·수정본 [업로드](수정본 전), 확정·⋯·글로 복사 없음.
+ await expect(fileActs(confirmRow)).toHaveText(['받기','업로드']);
  await expect(confirmRow.locator('[data-hwpx-draft-get]')).toHaveAccessibleName('주간 보고 초안 한글 파일 받기');
  await expect(confirmRow.locator('[data-hwpx-confirm],[data-hwpx-copy],details.row-more')).toHaveCount(0);
  // [하루]로 돌아오면 날짜 줄·하루 카드 그대로.
@@ -1240,6 +1240,8 @@ const body=multipartBody(r.request());sent.library.push(body);return r.fulfill({
  return {...f,sent};
 }
 const hwpx=page=>page.locator('#journalRoot [data-journal-hwpx]');
+// WEEKLY-아래칸파일만(22:41 확정 시안): 아래 칸 파일 줄 동작의 짧은 글자(그림 뺀 글자만) — 보이는 단추만, 줄 순서대로.
+const fileActs=l=>l.locator('[data-weekly-file] button:visible :is(.weekly-file-act-t,.up-clip-t)');
 // 가짜 한글 엔진: .hwp = OLE 머리 512바이트 + 넣은 .hwpx 그대로(시험이 fakeHwpInner로 내용을 다시 읽는다). broken이면 엔진이 뜨지 않는다.
 const FAKE_HWP_HEAD=512;
 const fakeEngine=broken=>`export const RHWP='./hwp-lab/rhwp-0.8.7/';
@@ -2227,8 +2229,8 @@ for(const width of [412,1280])test(`[주간 정리] 5. 주요 일정 줄 ⋯ [�
 for(const width of [412,1280])test(`[주간 정리] 아래 칸: 초안 받기·수정본 업로드 → 수정본 받기·교체만, 묻지 않고 개인본 새 판 ${width}`,async({page})=>{
  const f=await hwpxFixture(page,{width});
  await openJournal(page,width);await openWeekly(page);await openDraft(page);
- const bar=page.locator('#journalRoot [data-weekly-confirm-bar]'),shown=bar.locator('> button:visible');
- await expect(shown).toHaveText(['주간 보고 초안 받기','수정본 업로드']);
+ const bar=page.locator('#journalRoot [data-weekly-confirm-bar]'),shown=fileActs(bar);
+ await expect(shown).toHaveText(['받기','업로드']);
  await expect(bar.locator('[data-hwpx-final-get]')).toBeHidden();await expect(bar.locator('[data-hwpx-final-swap]')).toBeHidden(); // 흐리게가 아니라 없음
  const row=()=>f.exec.rows.find(r=>r.week_start==='2026-10-05');
  // 한글 파일이 아니면 올리지 않는다.
@@ -2243,7 +2245,8 @@ for(const width of [412,1280])test(`[주간 정리] 아래 칸: 초안 받기·�
  await expect.poll(()=>row().draft.confirmed?.final?.file_name).toBe('주간보고_고친본.hwpx');
  expect(row().draft.confirmed.document_id).toBe('doc-new');
  await expect(hwpx(page).locator('[data-hwpx-status]')).toContainText('"주간보고_고친본.hwpx"을(를) 이번 주 수정본으로 저장했어요. 다음 주 바탕이 돼요.');
- await expect(shown).toHaveText(['주간 보고 초안 받기','수정본 받기','수정본 교체']);
+ await expect(shown).toHaveText(['받기','받기','바꾸기']);
+ await expect(bar.locator('[data-weekly-file-sub="final"]')).toHaveText(/^주간보고_고친본\.hwpx · \d+\/\d+ \d+:\d+$/);
  await expect(bar.locator('[data-hwpx-final-pick]')).toBeHidden();
  await expect(bar.locator('[data-hwpx-final-get]')).toHaveAttribute('title',/^주간보고_고친본\.hwpx · \d+\/\d+ \d+:\d+ 업로드$/);
  // [수정본 받기] = 올린 파일 그대로(자료실 그 주 개인본의 지금 판).
@@ -3391,14 +3394,14 @@ for(const width of [390,1280])test(`[주간 정리] 투쟁 사업장: 더는 투
  await expect(hwpx(page).locator('[data-hwpx-stage-fix],[data-hwpx-stage-clear],[data-weekly-confirm-tab]')).toHaveCount(0);
 });
 // WEEKLY-아래칸파일만(2026-11-28 22:33·22:37 사용자 결정, docs/design/approved/weekly-tidy.md ④ 절 — ② 3번 확정 막대를 대신함):
-// 본문 한 칸(PC·폰) + 화면 아래에 붙는 글자 단추 한 줄 [주간보고 초안 받기] · [수정본 업로드]. 탭·확정 시각·확정 단추·⋯ 없음.
+// 본문 한 칸(PC·폰) + 화면 아래에 붙는 파일 카드(초안 [받기] · 수정본 [업로드]). 탭·확정 시각·확정 단추·⋯ 없음.
 // 확인이 필요한 것(여기선 AI 초안 소식 한 줄)은 단추 줄 위에 있을 때만. 글자는 네 단계, 3·4번 같은 크기, 줄 입력 한 줄.
-for(const width of [412,1280])test(`WEEKLY-아래칸파일만: 아래 칸 글자 단추 둘·탭 없음, 본문 한 칸, 글자 네 단계, 줄 입력 한 줄 ${width}`,async({page})=>{
+for(const width of [412,1280])test(`WEEKLY-아래칸파일만: 아래 칸 파일 줄 둘·탭 없음, 본문 한 칸, 글자 네 단계, 줄 입력 한 줄 ${width}`,async({page})=>{
  await stageFixture(page,width,{history:[hist('o1','stage-3','2026-10-07'),hist('o2','stage-10','2026-09-28')]});
  await openJournal(page,width);await openWeekly(page);await openDraft(page);
  const box=hwpx(page),bar=box.locator('[data-weekly-confirm-bar]');
- await expect(bar.locator('> button:visible')).toHaveText(['주간 보고 초안 받기','수정본 업로드']);
- for(const b of await bar.locator('> button:visible').all())await expect(b).toHaveClass(/\brow-act\b/); // 공용 ③ 글자 단추(테두리·채움 없음)
+ await expect(fileActs(bar)).toHaveText(['받기','업로드']);
+ for(const b of await bar.locator('button:visible').all())await expect(b).toHaveClass(/\brow-act\b/); // 공용 ③ 글자 단추(테두리·채움 없음)
  await expect(box.locator('[data-weekly-confirm-tab],[data-hwpx-confirm],[data-hwpx-confirm-state],details.row-more,[data-hwpx-unmatched],[data-hwpx-stage-fix]')).toHaveCount(0);
  // 칸 위 '확인할 것': AI 초안 소식(이 시험의 AI 서버는 바쁨 500)이 있을 때만, 단추 줄 위.
  const checks=box.locator('[data-weekly-checks]');
@@ -3441,18 +3444,29 @@ for(const width of [412,1280])test(`WEEKLY-아래칸파일만: 아래 칸 글자
  expect(st[0].bg).toBe('rgba(0, 0, 0, 0)');expect(st[1].bg).not.toBe('rgba(0, 0, 0, 0)');
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
 });
-// WEEKLY-아래칸파일만: 폰 360·412·412 큰 글자(화면 확대 1.3배 — 시스템 글꼴 1.3배보다 넉넉한 최악 흉내)·폴드 884·PC 1280에서 단추 줄은 한 줄, 좁으면 두 줄까지
-// (가로 밀기 없음 — 단추가 칸 밖으로 넘치지 않음), 화면 아래 메뉴 막대와 겹치지 않는다. 수정본을 올린 뒤(단추 셋)도 같다.
-// 글자 단추 글자는 테마 10가지 × 밝은·어두운 화면에서 칸 바탕과 대비 4.5:1 이상.
+// WEEKLY-아래칸파일만 — 2026-11-28 22:41 사용자 확정 시안(PR #3312 댓글, weekly-tidy.md ④-2): 아래 칸 = 얇은 테두리 카드 안 파일 줄 둘.
+//   ① 주간 보고 초안: 파일 그림 + 이름(굵게 한 단계) / 아래 작은 회색 '자동 저장 · HH:MM' … [⤓ 받기]
+//   ② 내 수정본: 연필 그림 + 이름 / 아래 '파일이름 · MM/DD HH:MM'(없으면 '아직 없음') … [⤓ 받기][⇄ 바꾸기](없으면 [📎 업로드])
+//   동작은 그림 + 짧은 글자, 테두리·바탕 없음, 두 줄 모두 동작은 줄 오른쪽 끝 같은 자리, 누르는 범위 44px. 긴 단추 글자('주간 보고 초안 받기' 등) 없음.
+//   폰(360·412·412 큰 글자)은 위아래 두 줄, 폴드 펼침 884·PC 1280은 옆으로 두 칸 + 가운데 가는 세로 선. 가로 밀기 없음, 아래 메뉴 막대와 안 겹침.
+//   글자는 테마 10가지 × 밝은·어두운 화면에서 카드 바탕과 대비 4.5:1 이상.
 const BAR_THEMES=['ink','olive','navy','lavender','teal','sky','mint','coral','lemon','red'];
 async function barLook(page){
  return page.evaluate(()=>{
   const bar=document.querySelector('#journalRoot [data-weekly-confirm-bar]'),z=parseFloat(getComputedStyle(document.documentElement).zoom)||1;
-  const kids=[...bar.children].filter(e=>e.getClientRects().length),br=bar.getBoundingClientRect();
-  const tops=[...new Set(kids.map(e=>Math.round(e.getBoundingClientRect().top)))];
-  const rows=tops.filter((t,i)=>tops.every((u,j)=>j>=i||Math.abs(u-t)>2)).length;
+  const br=bar.getBoundingClientRect(),box=e=>e.getBoundingClientRect();
+  const rows=[...bar.querySelectorAll('[data-weekly-file]')].map(r=>{
+   const acts=[...r.querySelectorAll('.weekly-file-acts > button')].filter(b=>b.getClientRects().length);
+   const cs=b=>getComputedStyle(b),hit=b=>{const a=getComputedStyle(b,'::after');return parseFloat(a.height)||0;};
+   return {key:r.dataset.weeklyFile,rect:box(r).toJSON(),name:r.querySelector('.weekly-file-name')?.textContent??'',sub:r.querySelector('[data-weekly-file-sub]')?.textContent??'',
+    ico:!!r.querySelector(':scope > .weekly-file-ico svg'),nameW:Number(cs(r.querySelector('.weekly-file-name')).fontWeight),subW:Number(cs(r.querySelector('[data-weekly-file-sub]')).fontWeight),
+    nameFs:cs(r.querySelector('.weekly-file-name')).fontSize,subFs:cs(r.querySelector('[data-weekly-file-sub]')).fontSize,
+    actRight:acts.length?Math.round(box(acts.at(-1)).right):null,borderLeft:parseFloat(cs(r).borderLeftWidth)||0,
+    acts:acts.map(b=>({glyph:!!b.querySelector('.weekly-file-glyph,svg'),bg:cs(b).backgroundColor,border:parseFloat(cs(b).borderTopWidth)||0,hit:hit(b),inside:box(b).left>=br.left-1&&box(b).right<=br.right+1}))};
+  });
+  const card=bar.closest('.journal-hwpx'),cc=getComputedStyle(card);
   const tab=document.querySelector('.mobile-tabs');const tabTop=tab&&tab.getClientRects().length&&getComputedStyle(tab).display!=='none'?tab.getBoundingClientRect().top:Infinity;
-  return {n:kids.length,rows,overflow:bar.scrollWidth-bar.clientWidth,inside:kids.every(e=>{const r=e.getBoundingClientRect();return r.left>=br.left-1&&r.right<=br.right+1;}),
+  return {rows,cardBorder:parseFloat(cc.borderTopWidth)||0,cardRight:Math.round(br.right),longText:/초안 받기|수정본 받기|수정본 교체|수정본 업로드/.test(bar.innerText),
    pageOverflow:document.documentElement.scrollWidth-innerWidth,barBottom:br.bottom*z,tabTop:tabTop*z,vh:innerHeight};
  });
 }
@@ -3462,28 +3476,45 @@ async function barContrast(page){
   const rgb=v=>{cv.clearRect(0,0,1,1);cv.fillStyle='#fff';cv.fillRect(0,0,1,1);cv.fillStyle=v;cv.fillRect(0,0,1,1);return [...cv.getImageData(0,0,1,1).data].slice(0,3);};
   const lum=a=>{const [r,g,b]=a.map(x=>{x/=255;return x<=.03928?x/12.92:((x+.055)/1.055)**2.4;});return .2126*r+.7152*g+.0722*b;};
   const under=e=>{for(let n=e;n;n=n.parentElement){const c=getComputedStyle(n).backgroundColor;if(!/rgba\(0, 0, 0, 0\)|transparent/.test(c))return rgb(c);}return [255,255,255];};
-  return [...document.querySelectorAll('#journalRoot [data-weekly-confirm-bar] > button')].filter(b=>b.getClientRects().length).map(b=>{
+  const bar=document.querySelector('#journalRoot [data-weekly-confirm-bar]');
+  return [...bar.querySelectorAll('.weekly-file-acts > button,.weekly-file-name,[data-weekly-file-sub]')].filter(b=>b.getClientRects().length).map(b=>{
    const [l1,l2]=[lum(rgb(getComputedStyle(b).color)),lum(under(b))].sort((x,y)=>y-x);return {t:b.textContent.trim(),r:(l1+.05)/(l2+.05),op:Number(getComputedStyle(b).opacity)};});
  });
 }
-for(const [width,zoom] of [[360,1],[412,1],[412,1.3],[884,1],[1280,1]])test(`WEEKLY-아래칸파일만: 단추 줄 한 줄(좁으면 두 줄)·가로 밀기 없음·아래 메뉴와 안 겹침·글자 대비(테마 10개) ${width}${zoom>1?' 큰 글자':''}`,async({page})=>{
+for(const [width,zoom] of [[360,1],[412,1],[412,1.3],[884,1],[1280,1]])test(`WEEKLY-아래칸파일만: 확정 시안 — 카드 안 파일 줄 둘(이름·아래 글·그림+짧은 동작), 폰 위아래·넓으면 두 칸, 글자 대비 ${width}${zoom>1?' 큰 글자':''}`,async({page})=>{
  const f=await stageFixture(page,width,{history:[hist('o1','stage-3','2026-10-07'),hist('o2','stage-10','2026-09-28')]});
  await openJournal(page,width);await openWeekly(page);await openDraft(page);
  if(zoom>1)await page.evaluate(z=>{document.documentElement.style.zoom=String(z);},zoom);
  const bar=hwpx(page).locator('[data-weekly-confirm-bar]');
- await expect(bar.locator('> button:visible')).toHaveCount(2);
- const check=async n=>{
+ await expect(fileActs(bar)).toHaveText(['받기','업로드']);
+ const wide=width>760;
+ const check=async acts=>{
   const l=await barLook(page);
-  expect(l.n).toBe(n);
-  expect(l.rows).toBeLessThanOrEqual(zoom>1||width<400?2:1); // 넓으면 한 줄, 좁은 폰·큰 글자는 두 줄까지
-  expect(l.inside).toBe(true);expect(l.pageOverflow).toBeLessThanOrEqual(1); // 단추가 칸 밖으로 안 넘침(누르는 범위 ::after 여백은 셈 밖)
+  // 카드 하나(얇은 테두리) 안 파일 줄 둘, 이름은 순서대로.
+  expect(l.cardBorder).toBeGreaterThan(0);
+  expect(l.rows.map(r=>r.key)).toEqual(['draft','final']);
+  expect(l.rows.map(r=>r.name)).toEqual(['주간 보고 초안','내 수정본']);
+  // 그림 있음, 이름은 굵게 한 단계(아래 글보다 굵고 크다), 아래 글은 작은 회색 한 줄.
+  for(const r of l.rows){expect(r.ico).toBe(true);expect(r.nameW).toBeGreaterThan(r.subW);expect(parseFloat(r.nameFs)).toBeGreaterThan(parseFloat(r.subFs));}
+  expect(l.rows[0].sub).toMatch(/^자동 저장( · \d+:\d+)?$/);
+  expect(l.rows[1].sub).toMatch(acts==='before'?/^아직 없음$/:/^주간보고_고친본\.hwpx · \d+\/\d+ \d+:\d+$/);
+  // 동작: 그림 + 짧은 글자, 테두리·바탕 없음, 누르는 범위 44px, 카드 밖으로 안 넘침. 긴 단추 글자 없음.
+  for(const a of l.rows.flatMap(r=>r.acts)){expect(a.glyph).toBe(true);expect(a.bg).toBe('rgba(0, 0, 0, 0)');expect(a.border).toBe(0);expect(a.hit).toBeGreaterThanOrEqual(43.5);expect(a.inside).toBe(true);}
+  expect(l.longText).toBe(false);
+  // 폰 위아래(같은 왼쪽, 둘째 줄이 아래, 동작 오른쪽 끝 같은 자리) / 넓으면 옆으로 두 칸 + 가운데 세로 선.
+  const [a,b]=l.rows;
+  if(wide){expect(Math.abs(a.rect.top-b.rect.top)).toBeLessThanOrEqual(2);expect(b.rect.left).toBeGreaterThan(a.rect.right-1);expect(b.borderLeft).toBeGreaterThan(0);}
+  else{expect(b.rect.top).toBeGreaterThanOrEqual(a.rect.bottom-1);expect(Math.abs(a.rect.left-b.rect.left)).toBeLessThanOrEqual(1);expect(Math.abs(a.actRight-b.actRight)).toBeLessThanOrEqual(1);}
+  expect(l.pageOverflow).toBeLessThanOrEqual(1);
   expect(l.barBottom).toBeLessThanOrEqual(Math.min(l.tabTop,l.vh*(zoom>1?zoom:1))+1);
  };
- await check(2);
- // 수정본을 올린 뒤: [초안 받기]·[수정본 받기]·[수정본 교체] 셋.
+ await check('before');
+ // 수정본을 올린 뒤: 수정본 줄은 [받기][바꾸기], 아래 글은 파일 이름 · 시각.
  await page.locator('[data-hwpx-final-file]').setInputFiles({name:'주간보고_고친본.hwpx',mimeType:'application/hwp+zip',buffer:teamHwpx()});
- await expect(bar.locator('> button:visible')).toHaveText(['주간 보고 초안 받기','수정본 받기','수정본 교체']);
- await check(3);
+ await expect(fileActs(bar)).toHaveText(['받기','받기','바꾸기']);
+ await expect(bar.locator('[data-weekly-file-sub="final"]')).toHaveText(/^주간보고_고친본\.hwpx · /);
+ await check('after');
+ await expect(bar.locator('[data-hwpx-final-swap]')).toHaveAccessibleName('수정본 바꾸기');
  const bad=[];
  for(const scheme of ['light','dark']){
   await page.emulateMedia({colorScheme:scheme});
