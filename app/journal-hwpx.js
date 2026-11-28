@@ -128,6 +128,9 @@ const ME_FROM = Object.freeze({confirmed:'담당 팀원 칸 이름은 직전 주
 const SECTION_NAME = Object.freeze({summary:'요약', orgs:word('산하조직'), sites:word('투쟁 사업장')});
 // 양식을 아직 모를 때: 절 제목은 비우고, 학습 묶음 이름(groups)은 일반적인 말(weekly-group-names.mjs, ⑤-3d).
 const NO_TITLES = Object.freeze({...Object.fromEntries(Object.keys(screenTitles({titles:{}})).map(k => [k, ''])), groups:groupNames(null)});
+// 맨 위 줄 날짜 짧게(WEEKLY-일정정돈 C): '2026년 11월 30일(월)' → '11.30.(월)', 'YYYY-MM-DD' → '11.27.'. 모양이 다르면(손으로 고친 일시) 그대로.
+const shortReportDate = text => { const m = /(\d{4})\s*년\s*(\d{1,2})\s*월\s*(\d{1,2})\s*일\s*(\([^)]*\))?/.exec(String(text ?? '')); return m ? `${+m[2]}.${+m[3]}.${m[4] ?? ''}` : String(text ?? ''); };
+const shortDocDate = day => { const m = /^\d{4}-(\d{2})-(\d{2})/.exec(String(day ?? '')); return m ? `${+m[1]}.${+m[2]}.` : ''; };
 const DRAFT_TEXT = Object.freeze({
   missing: '임시저장은 준비 중이에요. 상자를 닫으면 수정한 내용은 사라져요.',
   saving: '저장 중…',
@@ -391,7 +394,7 @@ export function mountWeeklyHwpx(host, {getWeek, onCarry, onMemory, onDraft, onFl
     const date = s ? s.date : (d?.date || (week.start ? reportDateText(week.start) : ''));
     const me = s ? s.me : (d?.me_from === 'typed' ? d.me : '');
     const from = s ? s.baseKind : (d?.proposed?.base?.from ?? '');
-    const base = from === 'personal' ? '지난 개인 확정본' : from === 'file' ? '기기 파일' : from ? '팀 확정본' : '';
+    const base = from === 'personal' ? '개인 확정본' : from === 'file' ? '기기 파일' : from ? '팀 확정본' : '';
     if (topEdit && s) {
       const input = el('input'); input.type = 'text'; input.value = topEdit === 'me' ? s.me : s.date; input.dataset.hwpxTopInput = topEdit;
       input.setAttribute('aria-label', topEdit === 'me' ? '담당 팀원 칸의 내 이름' : '■ 일시');
@@ -402,11 +405,15 @@ export function mountWeeklyHwpx(host, {getWeek, onCarry, onMemory, onDraft, onFl
       requestAnimationFrame(() => input.focus());
       return;
     }
-    const parts = ['■ 일시 ', el('b', null, date || '—')];
-    if (me) { const name = el('b', null, me); const from = s ? s.meFrom : 'typed'; if (ME_FROM[from]) { name.title = ME_FROM[from]; name.dataset.hwpxMe = from; } parts.push(' · ', name); }
-    if (base) parts.push(` · 바탕 ${base}`);
-    if (flight && !s) parts.push(' · 바탕 여는 중…');
-    topText.replaceChildren(...parts);
+    // WEEKLY-일정정돈 C(사용자 11/29 07:18 "맨 윗줄 줄바꿈 거슬리고"): 폰 412에서도 한 줄 — '11.30.(월) · 이름 · 바탕 11.27. 개인 확정본'(길면 바탕 부분부터 말줄임),
+    //   '■ 일시'·연도는 화면에서 뺀다(한글 파일 ■ 일시 글은 그대로 s.date). 흐린 작은 글자·굵기 보통, 오른쪽 '저장 HH:MM' + ⋮ 는 잘리지 않는다.
+    const piece = (cls, text) => el('span', `weekly-flow-top-part ${cls}`, text);
+    const parts = [piece('weekly-flow-top-date', shortReportDate(date) || '—')];
+    parts[0].title = date || '';
+    if (me) { const name = piece('weekly-flow-top-me', me); const from = s ? s.meFrom : 'typed'; if (ME_FROM[from]) { name.title = ME_FROM[from]; name.dataset.hwpxMe = from; } parts.push(name); }
+    const baseText = flight && !s ? '바탕 여는 중…' : base ? `바탕 ${s?.baseDate ? `${shortDocDate(s.baseDate)} ` : ''}${base}` : '';
+    if (baseText) { const b = piece('weekly-flow-top-base', baseText); b.title = baseText; parts.push(b); }
+    topText.replaceChildren(...parts.flatMap((p, i) => (i ? [el('span', 'weekly-flow-top-sep', '·'), p] : [p])));
     const kids = topLine.children;
     if (kids.length !== 3 || kids[0] !== topText || kids[1] !== draftLine || kids[2] !== topMenu) topLine.replaceChildren(topText, draftLine, topMenu);
     paintDraft();
@@ -513,6 +520,7 @@ export function mountWeeklyHwpx(host, {getWeek, onCarry, onMemory, onDraft, onFl
       const personal = chosen.from === 'personal';
       await load(bytes, found.file_name, info.format, `자료실${personal ? ' 개인 확정본' : ''} · ${found.title || found.file_name}`, mine, {from:'library', document_id:String(found.id), file_name:String(found.file_name || ''), title:String(found.title || '')}, personal ? 'personal' : 'confirmed');
       if (mine !== run || !state) return;
+      state.baseDate = String(found.document_date ?? ''); paintTop(); // 맨 위 줄 '바탕 11.27. 개인 확정본'(WEEKLY-일정정돈 C)
       if (personal && teamIsNewer(found, chosen.team)) void loadTeamChanges(state, chosen.team);
       if (personal) void learnFromLibrary(state, found);
     } catch (error) {
@@ -1615,7 +1623,7 @@ export function mountWeeklyHwpx(host, {getWeek, onCarry, onMemory, onDraft, onFl
       // 바탕을 열기 전: 그 주 행의 임시저장 시각(다른 기기·[주간 정리] 누름이 쓴 것 포함).
       const at = getWeek().row?.saved_at;
       draftLine.hidden = !at; draftLine.dataset.kind = '';
-      draftLine.replaceChildren(at ? el('span', 'journal-hwpx-draft-text', `임시저장 ${hm(at)}`) : ''); draftLine.removeAttribute('title'); return;
+      draftLine.replaceChildren(at ? el('span', 'journal-hwpx-draft-text', `저장 ${hm(at)}`) : ''); draftLine.removeAttribute('title'); return;
     }
     draftLine.hidden = false;
     draftLine.dataset.kind = st.status === 'failed' ? 'error' : '';
@@ -1625,8 +1633,8 @@ export function mountWeeklyHwpx(host, {getWeek, onCarry, onMemory, onDraft, onFl
     else if (st.status === 'saving') draftLine.replaceChildren(text(DRAFT_TEXT.saving));
     else if (st.status === 'failed') { const again = button('다시', 'hwpxDraftRetry'); again.setAttribute('aria-label', '임시저장 다시'); draftLine.replaceChildren(text(DRAFT_TEXT.failed), again); }
     else if (st.status === 'readFailed') draftLine.replaceChildren(text(DRAFT_TEXT.readFailed));
-    else if (st.savedAt && st.status === 'saved') draftLine.replaceChildren(text(`임시저장 ${hm(st.savedAt)}`));
-    else { const at = getWeek().row?.saved_at; draftLine.hidden = !at; draftLine.replaceChildren(at ? text(`임시저장 ${hm(at)}`) : ''); }
+    else if (st.savedAt && st.status === 'saved') draftLine.replaceChildren(text(`저장 ${hm(st.savedAt)}`));
+    else { const at = getWeek().row?.saved_at; draftLine.hidden = !at; draftLine.replaceChildren(at ? text(`저장 ${hm(at)}`) : ''); }
   }
   const cellLabel = cell => {
     if (cell === 'me') return '담당 팀원 칸의 내 이름';
