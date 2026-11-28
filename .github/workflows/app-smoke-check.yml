@@ -874,6 +874,8 @@ jobs:
         run: node --test tests/note-board-bg.test.mjs
       - name: Check big board coordinates and tree speed (S71-52 NOTE-큰생각지도)
         run: node --test tests/note-board-big-map.test.mjs
+      - name: Check board boxes are one kind (BOARD-칸한종류 기본값·카드 꾸미기·안내선)
+        run: node --test tests/note-board-one-kind.test.mjs
       - name: Check note hashtags and memos (NOTE-읽생기아이디어, S69-94 NOTE-메모통일)
         run: node --test tests/note-tags-comments.test.mjs tests/memo-model.test.mjs
       - name: Check note tag field add/remove on the text (S67-48)

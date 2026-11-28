@@ -12,13 +12,13 @@
 //   카드는 나무에 kind 'card'인 뿌리로만 들어간다(cardNode — 자리·크기는 카드 자리, 그리기는 카드 쪽). 그 칸이 아직 없는 서버면 buildTree(..., {free:false})로 옛 규칙.
 // - 기기 저장 없음. 서버 check와 같은 범위만 받는다(migration 20261125000000_note_board_mindmap, 20261125020000_note_board_box_size, 20261125040000_note_board_decor).
 import { clampCoord } from './note-board-coord.mjs';
-import { FREE_KINDS, SHAPE_KINDS, decorShape } from './note-board-decor-model.mjs';
+import { FREE_KINDS, SHAPE_KINDS, decorShape, FONT_MIN, FONT_MAX, FONT_DEFAULT, BOX_SHAPES } from './note-board-decor-model.mjs';
 
 export const NODE_COLORS = Object.freeze([
   {n:0, name:'연두'}, {n:1, name:'하늘'}, {n:2, name:'연보라'}, {n:3, name:'살구'},
   {n:4, name:'민트'}, {n:5, name:'연분홍'}, {n:6, name:'쑥'}, {n:7, name:'회청'},
 ]);
-export const NODE_SHAPES = Object.freeze(['round', 'rect', 'pill', 'plain']);
+export const NODE_SHAPES = BOX_SHAPES;
 export const SHAPE_NAMES = Object.freeze({round:'둥근 상자', rect:'네모 상자', pill:'알약', plain:'글만'});
 export const NODE_KINDS = Object.freeze(['topic', 'sticky', ...FREE_KINDS]);
 export const CARD_KIND = 'card'; // 나무 안 노트 카드(서버 글 상자 줄이 아님)
@@ -26,7 +26,7 @@ export const CARD_KIND = 'card'; // 나무 안 노트 카드(서버 글 상자 �
 export const cardNode = (id, place) => ({id, kind:CARD_KIND, parent_id:null, parent_card:false, ord:0, side:null, collapsed:false, pinned:false, x:place?.x || 0, y:place?.y || 0});
 export const isCardNode = n => n?.kind === CARD_KIND;
 const ALL_SHAPES = Object.freeze([...new Set(['round', 'rect', 'pill', 'plain', ...SHAPE_KINDS])]);
-export const FONT_MIN = 1, FONT_MAX = 4, FONT_DEFAULT = 2, ROOT_FONT = 3;
+export { FONT_MIN, FONT_MAX, FONT_DEFAULT }; // BOARD-칸한종류: 기본값 한 곳(note-board-decor-model.mjs) — 뿌리·가지·만드는 길 구분 없음
 export const FONT_PX = Object.freeze({1:12, 2:14, 3:17, 4:21});
 export const FONT_NAMES = Object.freeze({1:'작게', 2:'보통', 3:'크게', 4:'아주 크게'});
 export const W_MIN = 60, W_MAX = 600; // 손으로 정한 폭(서버 check와 같음). 비면 글 길이만큼(AUTO_MAX에서 줄바꿈)
