@@ -122,6 +122,22 @@ test('홈 412: 화면 위만 덮는 자판에서도 칸이 자판 위로',async(
  expect(errors).toEqual([]);
 });
 
+// 브라우저가 보이는 화면(visualViewport)을 먼저 줄이고 레이아웃 높이는 조금 뒤에 줄일 때도(HOME-기한지남펼침 CI에서 드러남),
+// 레이아웃이 줄어든 뒤 칸 아래 여유(40px 이상)를 다시 맞춘다.
+test('홈 412: 보이는 화면이 먼저 줄고 레이아웃이 뒤따라 줄어도 칸 아래 여유가 남음',async({page})=>{
+ const errors=await boot(page,412,915);
+ const field=page.locator('#homeView [data-journal-input]');await expect(field).toBeVisible();
+ await field.evaluate(el=>el.focus({preventScroll:true}));
+ await overlayKeyboard(page,true);
+ await resizeKeyboard(page,412,915,true);
+ await page.evaluate(()=>{delete window.visualViewport.height;});
+ await expect(page.locator('body')).toHaveClass(/kptu-mobile-keyboard/);
+ await expect.poll(async()=>{const at=await page.evaluate(coverCheck);return at.view[1]-at.rect[1];}).toBeGreaterThanOrEqual(40);
+ const at=await page.evaluate(coverCheck);
+ expect(at,JSON.stringify(at)).toMatchObject({visible:true,blockers:[]});
+ expect(errors).toEqual([]);
+});
+
 test('팝업 412: 일정 창 안 칸도 아래 버튼 줄에 덮이지 않고 자판 위로',async({page})=>{
  const errors=await boot(page,412,915,'?view=calendar');
  await page.locator('#newEventBtn').click();await expect(page.locator('#eventModal')).toBeVisible();
