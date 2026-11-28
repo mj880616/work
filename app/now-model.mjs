@@ -396,6 +396,12 @@ export const bodyShort = b => !!b && !b.failedLoad && b.state !== 'failed' && me
 export const handShort = b => !!b?.hand && bodyShort(b);
 // 요약을 만들지 않은 까닭 한 줄(422 no_material): 손 본문에 글자가 없으면 '본문 없음', 글자가 짧으면 '본문이 짧아 요약하지 않았어요', 못 읽었으면 그 까닭.
 export const SHORT_SUMMARY_TEXT = '본문이 짧아 요약하지 않았어요';
+// READ-수정늘있음(사용자 요청 2026-11-28 "원문을 못 가져왔을 경우 내가 직접 복붙해서 원문을 넣고 저장"): 본문이 없는 글(지난 기사·못 읽은 글)은
+// 요약 칸에 이 한 줄 + [수정](원문 칸 ⋯ [수정]과 같은 칸 — 붙여 넣고 저장하면 내 직접 수정본이 그 글 원문, 그 본문으로 요약).
+export const NO_BODY_SUMMARY_TEXT = '본문이 없어 요약하지 않아요';
+// 공용 원문이 요약 재료가 못 되는 글인가(본문 없음·못 읽음·짧음). 그런 글은 내 직접 수정본을 저장하면 서버(ai-assist now_detail)가 그 본문으로 요약한다 —
+// 화면은 저장 뒤 요약을 다시 묻는다. 공용 원문이 재료인 글은 직접 수정해도 요약을 다시 만들지 않는다(서버와 같은 판단).
+export const editFeedsSummary = b => !!b && !b.failedLoad && (b.state === 'failed' || bodyShort(b));
 export function noMaterialLine(b, fallback = '') {
   if (handNoText(b)) return '본문 없음';
   if (b && b.state === 'failed') return b.reason || fallback;

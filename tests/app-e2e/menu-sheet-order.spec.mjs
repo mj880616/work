@@ -38,8 +38,8 @@ for(const width of [390,412]){
       // 설정 링크 묶음(이 기기에서만 붙는 앱 설치·내려받기 줄은 빼고 본다).
       const shown=(await names(settings.locator('.account-action'))).filter(n=>!/앱 설치|내려받기/.test(n));
       expect(shown).toEqual(SETTINGS);
-      // 운영 줄: 운영자는 업데이트 기록·가입자 현황·받은 의견 + 로그아웃, 일반 사용자는 로그아웃만.
-      await expect.poll(()=>names(ops.locator('.account-action'))).toEqual(operator?['업데이트 기록','가입자 현황','받은 의견','로그아웃']:['로그아웃']);
+      // 운영 줄: 운영자는 가입자 현황·받은 의견 + 로그아웃(UPDATE-기록숨김: 업데이트 기록 줄은 뺐다), 일반 사용자는 로그아웃만.
+      await expect.poll(()=>names(ops.locator('.account-action'))).toEqual(operator?['가입자 현황','받은 의견','로그아웃']:['로그아웃']);
       // 로그아웃은 운영 줄 맨 오른쪽 끝.
       const out=await rect(ops.locator('[data-kptu-logout]')),line=await rect(ops);
       expect(Math.abs(line.right-out.right)).toBeLessThanOrEqual(1);
