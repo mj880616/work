@@ -5,7 +5,7 @@ import {installViewPrefsServer} from './helpers/view-prefs-server.mjs';
 import {answerAsk} from './helpers/small-notice.mjs';
 // ORG-기록하나로 O-4(설계 docs/design/record-one.md 2-5~2-9·4절): 담당조직 [전체 표] '이번 주 조직보고' = 조직보고 창(record-window-view.js).
 // 조직 칸 = 지난 3주~앞 2주의 조직 기록 줄 + 그 조직과 연결된 구글 캘린더 일정 줄(작은 '일정'), 조직당 7줄·'지난 기록 n' 접기·[넣기],
-// 줄 ⋯ [보고용으로 수정]·[보고에서 빼기](뺀 줄 n·되돌리기, 다음 주에도 빠짐)·[기록 열기], [+ 쓰기] = 그 조직 기록 한 줄.
+// 줄 ⋯ [수정](보고용 글)·[보고에서 빼기](뺀 줄 n·되돌리기, 다음 주에도 빠짐)·[기록 열기], [+ 쓰기] = 그 조직 기록 한 줄.
 // 확정한 주 = 개인 확정본 사진 + 흐린 '확정 뒤 추가'. 전환 주(11.9) 앞 = 옛 주별 조직보고 표 읽기 전용. 서버는 가짜, 이름은 모두 합성 값.
 // 시계는 2026-11-17(화) → 이번 주 = 11.16~11.22(옛 주 시험만 2026-10-06).
 const SB='https://xmlkxfjeagycwttklxjw.supabase.co',stamp='2026-09-15T01:00:00Z',owner='home-test',W='2026-11-16',NOW='2026-11-17T01:00:00Z';
@@ -144,8 +144,8 @@ for(const width of [390,884,1280])test(`[전체 표] 조직보고 창: 쓰기 �
  expect(db.markWrites.at(-1)).toMatchObject({m:'DELETE'});
  await expect(shown(oa(page))).toHaveCount(3);
  await expect(oa(page).locator('[data-rw-fold="out"]')).toHaveCount(0);
- // 보고용으로 수정 → 보고용 글이 보이고(✓ 표시는 없음, 명진 11/10 22:30), 원래 기록은 그대로.
- await menu(page,oa(page),'합성 교섭 상견례','보고용으로 수정');
+ // [수정](보고용 글) → 보고용 글이 보이고(✓ 표시는 없음, 명진 11/10 22:30), 원래 기록은 그대로.
+ await menu(page,oa(page),'합성 교섭 상견례','수정');
  await expect(body).toBeFocused();
  await body.fill('합성 교섭 상견례(보고용)');await body.press('Enter');
  await expect(status(page)).toHaveText('저장했어요.');
@@ -210,7 +210,7 @@ test('[전체 표] 일정을 못 읽어도 기록 줄은 보임',async({page})=>
  expect(errors).toEqual([]);
 });
 
-// S67-30 B(요청함 11/20 13:07 '투쟁사업장 현황 내용 수정이 안되네'): 확정한 주도 줄 ⋯([보고용으로 수정]·[보고에서 빼기]·[원문 보기] 등)과 [+ 쓰기]가 있다.
+// S67-30 B(요청함 11/20 13:07 '투쟁사업장 현황 내용 수정이 안되네'): 확정한 주도 줄 ⋯([수정](보고용 글)·[보고에서 빼기]·[원문 보기] 등)과 [+ 쓰기]가 있다.
 // 확정 뒤 바꾼 보고용 글·뺀 줄은 사진 줄 위에 보이고(사진 원본은 그대로), 확정 뒤 쓴 기록은 흐린 '확정 뒤 추가'. 옛 주만 읽기 전용(아래 시험).
 test('[전체 표] 확정한 주 = 개인 확정본 사진 + 흐린 확정 뒤 추가, 확정 뒤에도 고치기·더하기·빼기',async({page})=>{
  const a=U(OA,'2026-11-11','합성 확정 전 줄',{created_at:'2026-11-10T00:00:00Z'}),b=U(OA,'2026-11-12','합성 확정 뒤 줄',{created_at:'2026-11-14T00:00:00Z'});
@@ -224,8 +224,8 @@ test('[전체 표] 확정한 주 = 개인 확정본 사진 + 흐린 확정 뒤 �
  await expect(oa(page).locator('.rw-after')).toContainText('합성 확정 뒤 줄');
  await expect(oa(page).locator('.rw-after .rw-after-tag')).toHaveText('확정 뒤 추가');
  await expect(page.locator('#soOverview [data-rw-add]')).toHaveCount(2); // 조직마다 [+ 쓰기]
- // 사진 줄 ⋯ [보고용으로 수정] → 그 주 표시 한 행, 사진 줄 자리에 고친 글.
- await menu(page,oa(page),'합성 보고한 글','보고용으로 수정');
+ // 사진 줄 ⋯ [수정](보고용 글) → 그 주 표시 한 행, 사진 줄 자리에 고친 글.
+ await menu(page,oa(page),'합성 보고한 글','수정');
  await oa(page).locator('[data-rw-field="body"]').fill('합성 확정 뒤 고친 글');
  await oa(page).locator('[data-rw-save]').click();
  await expect(oa(page).locator('.wl-cell > .rw-line:not(.rw-after)')).toHaveText([/합성 확정 뒤 고친 글/]);
@@ -427,7 +427,7 @@ test('[전체 표] 날짜 수정: DB 적용 전(day_none 칸 없음)이면 없�
  expect(errors).toEqual([]);
 });
 
-// RECORD-보고용글잘림(요청함 11/10 ★급★): 직접 쓴 보고용 글은 60자로 자르지 않고 끝까지, [보고용으로 수정]을 다시 열면 글 전체가 칸에(잘린 글 아님).
+// RECORD-보고용글잘림(요청함 11/10 ★급★): 직접 쓴 보고용 글은 60자로 자르지 않고 끝까지, [수정](보고용 글)을 다시 열면 글 전체가 칸에(잘린 글 아님).
 for(const width of [412,1280])test(`[전체 표] 보고용 글은 끝까지 보이고 다시 열면 칸에 글 전체 ${width}px`,async({page})=>{
  const RAW='합성 임금교섭 결과 공유 회의를 열었다. '+'합성 원문 문장 '.repeat(12)+'원문 끝.';
  const LONG='합성 임금교섭 1차 결과: 기본급 인상안과 근속승진 기준을 지부와 함께 정리했고, 다음 교섭 전까지 조합원 설명회를 두 번 열기로 함. 마지막 문장까지 보고용.';
@@ -439,7 +439,7 @@ for(const width of [412,1280])test(`[전체 표] 보고용 글은 끝까지 보�
  await expect(line.locator('.wl-text')).toHaveText(LONG);
  await expect(line.locator('.rw-ok')).toHaveCount(0);
  // 다시 열면 칸에 보고용 글 전체 → 그대로 저장해도 뒷부분이 사라지지 않음(쓰기 없음)
- await menu(page,oa(page),'합성 임금교섭 1차 결과','보고용으로 수정');
+ await menu(page,oa(page),'합성 임금교섭 1차 결과','수정');
  const body=page.locator('#soOverview [data-rw-field="body"]');
  await expect(body).toHaveValue(LONG);
  await body.press('Enter');
@@ -447,7 +447,7 @@ for(const width of [412,1280])test(`[전체 표] 보고용 글은 끝까지 보�
  expect(db.markWrites).toEqual([]);
  // 보고용 글이 없는 긴 원문 줄: 표에는 한 줄(…), 칸에는 원문 전체(… 없음)
  await expect(shown(ob(page)).locator('.wl-text')).toHaveText(/…$/);
- await menu(page,ob(page),'합성 원문','보고용으로 수정');
+ await menu(page,ob(page),'합성 원문','수정');
  await expect(body).toHaveValue(/둘째 원문 끝\.$/);
  await body.fill('합성 둘째 줄 보고용 '+'긴 글 '.repeat(20)+'끝까지');await body.press('Enter');
  await expect(status(page)).toHaveText('저장했어요.');
@@ -685,7 +685,7 @@ for(const width of [412,1280])test(`[전체 표] 뺀 줄·지난 기록 줄 ⋯ 
  await expect(oa(page).locator('.rw-fold .wl-btns')).toHaveCount(0);
  await expect(oa(page).locator('.rw-fold .rw-line > .row-more')).toHaveCount(3);
  const base=(await menuTexts(shown(oa(page)).first())).filter(t=>t!=='보고에서 빼기');
- expect(base).toContain('보고용으로 수정');expect(base.at(-1)).toBe('기록 삭제');
+ expect(base).toContain('수정');expect(base).not.toContain('보고용으로 수정');expect(base.at(-1)).toBe('기록 삭제'); // WORD-수정(11/29)
  const fold1=oa(page).locator('[data-rw-fold-box="folded"] .rw-line').first(),out1=oa(page).locator('[data-rw-fold-box="out"] .rw-line').first();
  await expect(fold1.locator('.row-more')).toHaveCount(1);
  if(SHOTS)await page.screenshot({path:`${SHOTS}/org-row-more-${width}.png`});
@@ -702,12 +702,12 @@ for(const width of [412,1280])test(`[전체 표] 뺀 줄·지난 기록 줄 ⋯ 
  for(const i of [0,1,2]){const b=await lines.nth(i).boundingBox();expect(b.x+b.width).toBeLessThanOrEqual(width+1)}
  expect(errors).toEqual([]);
 });
-test('[전체 표] 뺀 줄 ⋯ [되돌리기]·지난 기록 줄 ⋯ [넣기]는 예전 단추와 같은 길(보고 표시 한 행), 뺀 줄에서도 [보고용으로 수정]',async({page})=>{
+test('[전체 표] 뺀 줄 ⋯ [되돌리기]·지난 기록 줄 ⋯ [넣기]는 예전 단추와 같은 길(보고 표시 한 행), 뺀 줄에서도 [수정](보고용 글)',async({page})=>{
  const {records,marks,outRec}=rowsFixture();
  const {db,errors}=await fixture(page,{width:1280,records,marks});
  await openTable(page);
  await oa(page).locator('[data-rw-fold="out"]').click();
- await foldMenu(oa(page),'합성 뺀 줄 하나','보고용으로 수정');
+ await foldMenu(oa(page),'합성 뺀 줄 하나','수정');
  const body=page.locator('#soOverview [data-rw-field="body"]');
  await expect(body).toBeFocused();
  await body.fill('합성 뺀 줄(보고용)');await body.press('Enter');
