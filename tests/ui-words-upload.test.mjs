@@ -36,7 +36,7 @@ test('파일 고르기 단추마다 클립 + 업로드', () => {
   assert.match(read('app/weekly-discuss-table.js'), /putUploadLabel\(pick, '한글 파일 업로드'\)/, '주간보고 협의 줄 [한글 파일 업로드]');
   assert.match(read('app/weekly-start-choice.js'), /putUploadLabel\(pick, START_TEXT\.pick\)/);
   assert.match(read('app/weekly-start-choice.js'), /pick: '파일 업로드'/, '주간보고 첫 화면 [파일 업로드]');
-  assert.match(read('app/journal-hwpx.js'), /putUploadLabel\(button\(c\.final \? '다시 업로드' : '업로드'/, '주간보고 ② [업로드]');
+  assert.match(read('app/journal-hwpx.js'), /putUploadLabel\(button\('수정본 업로드', 'hwpxFinalPick', 'row-act'\), '수정본 업로드'\)/, '주간 보고 아래 칸 [수정본 업로드]');
   assert.match(read('app/report-library-pick.js'), /class="row-act" data-report-add="device">\$\{esc\(DEVICE_LABEL\)\}/, '보고 자료 + 메뉴 [기기에서 업로드](메뉴 줄은 글자만)');
   assert.match(read('app/report-library-pick-model.mjs'), /DEVICE_LABEL = '기기에서 업로드'/);
   assert.match(read('app/index.html'), /id="hwpLabUpload" class="secondary up-clip-btn"[^>]*><svg class="up-clip"[^]*?<span class="up-clip-t">자료실에 업로드<\/span><\/button>/, 'HWP 편집 [자료실에 업로드]');

@@ -235,7 +235,7 @@ export function mountWeeklyHwpx(host, {getWeek, onCarry, onMemory, onDraft, onFl
   // 사업장 빼기 뒤 "○○을 뺐어요 [되돌리기]" 한 줄(위쪽, 다음 바꿈까지).
   const undoLine = el('p', 'journal-hwpx-undo'); undoLine.dataset.hwpxUndo = ''; undoLine.hidden = true; undoLine.setAttribute('role', 'status'); undoLine.setAttribute('aria-live', 'polite');
   // 아래 칸 글자 단추(공용 ③ row-act — 반복 줄 단추 규칙). 수정본이 없으면 [초안 받기]·[수정본 업로드], 있으면 [초안 받기]·[수정본 받기]·[수정본 교체].
-  const draftGet = button('주간보고 초안 받기', 'hwpxDraftGet', 'row-act'); draftGet.setAttribute('aria-label', '주간보고 초안 한글 파일 받기');
+  const draftGet = button(word('주간 보고 초안 받기'), 'hwpxDraftGet', 'row-act'); draftGet.setAttribute('aria-label', word('주간 보고 초안 한글 파일 받기'));
   const finalPick = putUploadLabel(button('수정본 업로드', 'hwpxFinalPick', 'row-act'), '수정본 업로드');
   const finalGet = button('수정본 받기', 'hwpxFinalGet', 'row-act');
   const finalSwap = button('수정본 교체', 'hwpxFinalSwap', 'row-act');
@@ -414,7 +414,7 @@ export function mountWeeklyHwpx(host, {getWeek, onCarry, onMemory, onDraft, onFl
     const c = weekConfirmed(), has = !!(c?.final && c.document_id), busy = !!state?.building || finalBusy;
     finalPick.hidden = has; finalGet.hidden = !has; finalSwap.hidden = !has;
     finalGet.title = has ? `${c.final.file_name} · ${mdhm(c.final.at)} 업로드` : '';
-    draftGet.textContent = state?.building ? '초안 만드는 중…' : '주간보고 초안 받기';
+    draftGet.textContent = state?.building ? '초안 만드는 중…' : word('주간 보고 초안 받기');
     for (const b of [draftGet, finalPick, finalGet, finalSwap]) b.disabled = busy;
     paintTabs();
   }
@@ -441,7 +441,7 @@ export function mountWeeklyHwpx(host, {getWeek, onCarry, onMemory, onDraft, onFl
       if (!result || result.kind === 'gone') result = await drive.saveWeeklyReport(bytes, {fileName:file.name, title:fileNameTitle(file.name), documentDate:reportDay(week.start)}, {rt});
       if (result.kind !== 'created' && result.kind !== 'replaced') { say(`자료실에 저장하지 못했어요 — ${result.message}`, 'error'); return; }
       const id = String(result.document?.id || c?.document_id || '');
-      toWeeklyFolder(id);
+      toWeeklyFolder(result.document?.id || id);
       const now = new Date().toISOString(), next = {document_id:id, at:c?.at ?? now, final:{at:now, file_name:String(file.name).slice(0, 200)}};
       const open = state && state.start === week.start ? state : null;
       if (open?.store) { open.store.confirmed = next; afterFinal(open, !!c?.document_id); clearTimeout(open.store.timer); await saveDraft(open); }
@@ -458,11 +458,11 @@ export function mountWeeklyHwpx(host, {getWeek, onCarry, onMemory, onDraft, onFl
   async function getFinal() {
     const c = weekConfirmed();
     if (!c?.final || !c.document_id || finalBusy) return;
-    finalBusy = true; paintConfirm(); say('수정본을 받는 중…');
+    finalBusy = true; paintConfirm();
     try {
       const {drive} = await lazy();
       const {bytes, info} = await drive.openHwpFromDrive({kind:'library', document:{id:c.document_id}}, {rt});
-      const name = c.final.file_name || `주간보고.${info.format}`;
+      const name = c.final.file_name || `주간보고_수정본.${info.format}`;
       download(bytes, name, info.format === 'hwpx' ? HWPX_TYPE : HWP_TYPE);
       say(`"${name}"을(를) 내려받았어요.`, 'ok');
     } catch (error) { say(error?.kind ? error.message : '수정본을 받지 못했어요. 잠시 뒤 다시 해 주세요.', 'error'); }
