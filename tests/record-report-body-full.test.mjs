@@ -103,7 +103,13 @@ test('화면 연결: 고치기 칸·저장이 잘린 줄 글(l.text) 대신 edit
     assert.ok(!src.includes('ctl.draft = {body: l.text}'), file);
     assert.ok(!src.includes('d.body ?? l.text'), file);
     assert.ok(src.includes(`d.body ?? ${ns}.editBase(l)`), file);
-    assert.ok(src.includes(`ctl.draft = {body: ${ns}.editBase(l)}`), file);
-    assert.ok(src.includes(`${ns}.reportChange(hit.line, ctl.draft?.body)`), file);
+    if (ns === 'D') {
+      assert.ok(src.includes(`ctl.draft = {body: ${ns}.editBase(l)}`), file);
+      assert.ok(src.includes(`${ns}.reportChange(hit.line, ctl.draft?.body)`), file);
+    }
   }
+  // RECORD-수정한상자: 조직보고 창은 [수정] 상자(날짜+글) — 칸 처음 글은 editBase, 저장 값은 reportChange(원래 글로면 표시 없는 줄 기준)
+  const view = read('app/record-window-view.js');
+  assert.ok(view.includes('const editDraft = l => ({body: M.editBase(l)'));
+  assert.ok(view.includes('M.reportChange(draft.fromOrig ? {...l, report: null, edited: false} : l, draft.body)'));
 });

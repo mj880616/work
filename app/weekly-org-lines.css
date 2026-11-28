@@ -160,5 +160,4 @@ button.row-act.wl-text.rw-expand.is-open{white-space:pre-line}
 .rw-edit-foot{display:flex;flex-wrap:wrap;align-items:center;gap:4px 6px}
 .rw-edit-hint{flex:1 1 auto;min-width:0;color:var(--kptu-muted);font-size:var(--ds-text-meta)}
 .rw-edit-foot > .wl-btns{margin-left:auto}
-:is(#appView,.modal) .rw-edit-box :is(button,textarea,input){font-weight:400}
 :is(#appView,.modal) .rw-edit-box button.wl-btn:not(.is-main){border-color:transparent}
