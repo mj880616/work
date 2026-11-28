@@ -105,6 +105,8 @@
   --ds-weekly-h1-text:17px;--ds-weekly-h2-text:15px;--ds-weekly-h3-text:14px;
   --ds-weekly-h1-ink:#8a3b2a;--ds-weekly-h2-ink:#24406b;--ds-weekly-h3-ink:#3d6b3a;
   --ds-weekly-indent:8px;
+  /* WEEKLY-조직이름막대(weekly-tidy.md ⑧): 주간 보고 이름 줄(3. 사업장·4. 조직 이름) 왼쪽 회색 막대. 색은 테마 따라 흐린 글자색 — 진한 테두리색(--kptu-border-strong)은 바탕과 대비 1.5:1이라 3:1을 못 넘는다. */
+  --ds-weekly-name-bar:var(--kptu-muted);--ds-weekly-name-bar-width:3px;--ds-weekly-name-gap:8px;
   --ds-weight-regular:400;--ds-weight-medium:500;
   --ds-line-width:0.5px;--ds-line:var(--kptu-border-strong);
   --ds-radius-box:12px;--ds-radius-control:8px;

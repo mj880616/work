@@ -3544,7 +3544,7 @@ async function headLook(page){
   return {
    h1:one('[data-journal-weekly-chapter] > h4.journal-heading','h1'),
    h2:one('[data-journal-weekly-chapter] > .journal-weekly-part > .journal-weekly-sub','h2'),
-   h3:[...one('[data-journal-weekly-chapter] .weekly-flow-label','h3'),...one('[data-journal-weekly-chapter] .journal-weekly-table thead th','h3')],
+   h3:[...one('[data-journal-weekly-chapter] [data-weekly-flow-cells="summary"] .weekly-flow-label','h3'),...one('[data-journal-weekly-chapter] .journal-weekly-table thead th','h3')],
    body:one('[data-journal-weekly-chapter] .weekly-flow-text','body'),
    chapters:vis('[data-journal-weekly-chapter]').map(e=>{const r=e.getBoundingClientRect();return {key:e.dataset.journalWeeklyChapter,x:r.left,w:r.width,top:r.top,bottom:r.bottom};}),
    bodyW:root.getBoundingClientRect().width,
@@ -3593,6 +3593,64 @@ for(const [width,zoom] of [[412,1],[412,1.3],[884,1],[1280,1],[1440,1]])test(`WE
    }
   }
  }
+ await page.evaluate(()=>{delete document.documentElement.dataset.theme;});await page.emulateMedia({colorScheme:'light'});
+});
+// WEEKLY-조직이름막대(2026-11-29 사용자 결정 B안, docs/design/approved/weekly-tidy.md ⑧): 3. 사업장 이름·4. 조직 이름 줄은 초록이 아니라
+// 본문 글자색·굵기 500·크기는 (1) 단계 그대로 + 왼쪽 3px 회색 세로 막대(모서리 각짐) + 막대와 글자 사이 8px. 초록은 (1) 단계 제목(요약 칸 이름·표 머리)에만.
+// 테마 10개 × 밝은·어두운 바탕에서 이름 글자 대비 4.5:1, 막대 대비 3:1 이상.
+async function nameLook(page){
+ return page.evaluate(()=>{
+  const root=document.querySelector('#journalRoot [data-journal-weekly]');
+  const rgb=s=>{const m=s.match(/[\d.]+/g).map(Number);return {c:m.slice(0,3),a:m.length>3?m[3]:1};};
+  const lum=([r,g,b])=>{const f=v=>{v/=255;return v<=0.03928?v/12.92:((v+0.055)/1.055)**2.4;};return 0.2126*f(r)+0.7152*f(g)+0.0722*f(b);};
+  const under=e=>{let n=e;while(n){const bg=rgb(getComputedStyle(n).backgroundColor);if(bg.a>0)return bg.c;n=n.parentElement;}return [255,255,255];};
+  const ratio=(c,e)=>{const [a,b]=[lum(rgb(c).c),lum(under(e))].sort((x,y)=>y-x);return (a+0.05)/(b+0.05);};
+  const ink=getComputedStyle(root).getPropertyValue('--kptu-ink').trim(),probe=document.createElement('span');probe.style.color=ink;root.append(probe);const inkRgb=getComputedStyle(probe).color;probe.remove();
+  const vis=sel=>[...root.querySelectorAll(sel)].filter(e=>e.getClientRects().length);
+  const one=(sel,key)=>vis(sel).map(e=>{const c=getComputedStyle(e);return {key,text:e.textContent.trim(),size:c.fontSize,weight:Number(c.fontWeight),color:c.color,bw:c.borderLeftWidth,bs:c.borderLeftStyle,radius:c.borderTopLeftRadius,pad:c.paddingLeft,text4:ratio(c.color,e),bar3:ratio(c.borderLeftColor,e)};});
+  return {inkRgb,h3:getComputedStyle(root).getPropertyValue('--ds-weekly-h3-ink').trim(),
+   sites:one('[data-weekly-flow-cells="sites"] .weekly-flow-label','sites'),
+   orgs:[...one('[data-weekly-flow-cells="orgs"] .weekly-flow-label','orgs'),...one('.wl-table.wl-weekly .wl-org','orgs')],
+   summary:one('[data-weekly-flow-cells="summary"] .weekly-flow-label','summary'),
+   siteB:vis('[data-weekly-flow-cells="sites"] .weekly-flow-label b').map(e=>({w:Number(getComputedStyle(e).fontWeight),c:getComputedStyle(e).color})),
+   h3px:(()=>{const e=document.createElement('span');e.style.fontSize='var(--ds-weekly-h3-text)';root.append(e);const r=getComputedStyle(e).fontSize;e.remove();return r;})(),
+   overflow:document.documentElement.scrollWidth-innerWidth};
+ });
+}
+for(const width of [412,1280])test(`WEEKLY-조직이름막대: 사업장·조직 이름 = 본문색·굵기 500·왼쪽 회색 막대, (1) 제목은 초록 그대로(테마 10개·어두운 바탕) ${width}`,async({page})=>{
+ await stageFixture(page,width,{history:[hist('o1','stage-3','2026-10-07'),hist('o2','stage-10','2026-09-28')]});
+ await openJournal(page,width);await openWeekly(page);await openDraft(page);
+ await expect(siteCell(page,'가상 노동조합')).toBeVisible();
+ const l=await nameLook(page);
+ expect(l.sites.length,'3. 사업장 이름 보임').toBeGreaterThan(0);
+ expect(l.orgs.length,'4. 조직 이름 보임').toBeGreaterThan(0);
+ expect(l.summary.length,'요약 칸 이름 보임').toBeGreaterThan(0);
+ for(const x of [...l.sites,...l.orgs]){
+  expect(x.color,`${x.key} ${x.text} 글자색 = 본문색`).toBe(l.inkRgb);
+  expect(x.color,`${x.key} ${x.text} 초록 아님`).not.toBe(HEAD_RGB.light.h3);
+  expect(x.weight,`${x.key} 굵기`).toBe(500);
+  expect(x.size,`${x.key} 크기는 (1) 단계 그대로`).toBe(l.h3px);
+  expect(x.bw,`${x.key} 막대 폭`).toBe('3px');expect(x.bs).toBe('solid');expect(x.radius).toBe('0px');
+  expect(x.pad,`${x.key} 막대와 글자 사이`).toBe('8px');
+ }
+ for(const b of l.siteB){expect(b.w).toBe(500);expect(b.c).toBe(l.inkRgb);}
+ for(const x of l.summary){expect(x.color,'(1) 요약 칸 이름은 초록').toBe(HEAD_RGB.light.h3);expect(x.bw).toBe('0px');}
+ expect(l.overflow).toBeLessThanOrEqual(1);
+ const bad=[];
+ for(const scheme of ['light','dark']){
+  await page.emulateMedia({colorScheme:scheme});
+  for(const theme of BAR_THEMES){
+   await page.evaluate(t=>{document.documentElement.dataset.theme=t;},theme);
+   const t=await nameLook(page);
+   for(const x of [...t.sites,...t.orgs]){
+    if(x.color!==t.inkRgb)bad.push(`${scheme}/${theme}/${x.key} 글자색 ${x.color}`);
+    if(x.text4<4.5)bad.push(`${scheme}/${theme}/${x.key} 글자 대비 ${x.text4.toFixed(2)}`);
+    if(x.bar3<3)bad.push(`${scheme}/${theme}/${x.key} 막대 대비 ${x.bar3.toFixed(2)}`);
+   }
+   for(const x of t.summary)if(x.color!==HEAD_RGB[scheme].h3)bad.push(`${scheme}/${theme}/요약 초록 ${x.color}`);
+  }
+ }
+ expect(bad).toEqual([]);
  await page.evaluate(()=>{delete document.documentElement.dataset.theme;});await page.emulateMedia({colorScheme:'light'});
 });
 // ORG-쟁의단계 다듬기(2026-10-24 11:05): 단계 기간. 이 주(10.5~10.11)에 기간이 걸친 끝남(10.2~10.6)은 이 주에 한 줄, 투쟁 중은 기간으로 표기.
