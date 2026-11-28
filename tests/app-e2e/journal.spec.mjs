@@ -328,10 +328,10 @@ for(const width of [390,1280]){
   await expect(eventTexts(page)).toHaveText(['종일 여러 날 일정']);
   await expect(page.locator('#journalRoot [data-journal-report-empty][data-wait-empty]')).toHaveText('없음');
   await expect(group(page,'orgs')).toHaveCount(0);await expect(group(page,'activities')).toHaveCount(0);
-  // 목요일: 회의 결과(차수까지). 마감이 목요일 전(수)인 남은 할 일은 '기한 지난 것' 한 줄로 접힌다.
+  // 목요일: 회의 결과(차수까지). 마감이 목요일 전(수)인 남은 할 일은 '기한 지난 것' 목록(늘 펼침, HOME-기한지남펼침)으로 간다.
   await date(page,'2026-10-08').click();await expect(itemTexts(page,'activities')).toHaveText(['10:00 운영위원회 3차']);
   const overdue=group(page,'todo').locator('[data-journal-overdue]');
-  await expect(overdue.locator(':scope > summary')).toHaveText('기한 지난 것 2');await expect(overdue).toHaveJSProperty('open',false);
+  await expect(overdue.locator('[data-journal-overdue-head]')).toHaveText('기한 지난 것 2');await expect(overdue.locator('summary')).toHaveCount(0);await expect(overdue.locator('li')).toHaveCount(2);
   // 수요일 0시(한국 시간)의 조직 기록은 화요일이 아니라 수요일. 마감이 수요일인 할 일은 수요일 할 일.
   await date(page,'2026-10-07').click();await expect(itemTexts(page,'orgs')).toHaveText(['수요일 0시 기록']);
   await expectTodo(page,['남은 할 일']);
@@ -2775,11 +2775,11 @@ for(const width of [390,1280])test(`[업무일지] 줄 ⋯ 내일로·기한 바
  await page.keyboard.press('Escape');await page.keyboard.press('Escape');await expect(page.locator('#taskDuePopup')).toHaveCount(0);
  await expect(taskRowOf(page,'todo','t-open').locator('.journal-more-btn')).toBeFocused();
  expect(m.calls.update.length).toBe(2);
- // 기한 지난 것(10/5): 접힌 줄 안의 줄에도 같은 ⋯.
+ // 기한 지난 것(10/5): 늘 펼친 목록의 줄에도 같은 ⋯.
  await date(page,'2026-10-06').click();
  const overdue=group(page,'todo').locator('[data-journal-overdue]');
- await expect(overdue.locator(':scope > summary')).toHaveText('기한 지난 것 1');await expect(overdue.locator('li').first()).toBeHidden();
- await overdue.locator(':scope > summary').click();await expect(overdue.locator('.journal-item-open')).toHaveText(['기한 지난 일']);
+ await expect(overdue.locator('[data-journal-overdue-head]')).toHaveText('기한 지난 것 1');await expect(overdue.locator('li').first()).toBeVisible();
+ await expect(overdue.locator('.journal-item-open')).toHaveText(['기한 지난 일']);
  await expect(overdue.locator('[data-journal-task-due]')).toHaveText(['지남 10.5']);
  await overdue.locator('li').first().locator('.journal-check').click();
  await expect(itemTexts(page,'done')).toHaveText(['보도자료 배포','기한 지난 일']);

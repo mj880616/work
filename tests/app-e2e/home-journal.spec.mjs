@@ -75,7 +75,7 @@ for (const [width, height] of WIDTHS) {
     expect(colors.meeting).toBe(colors.faint);
     // 기한 지난 것(10/3)은 접힌 줄 안에 '지남 10.3'.
     const overdue = root(page).locator('[data-journal-overdue]');
-    await overdue.locator(':scope > summary').click();
+    await expect(overdue.locator('[data-journal-overdue-head]')).toHaveText('기한 지난 것 1');
     await expect(overdue.locator('li[data-journal-task="overdue"] [data-journal-task-due]')).toHaveText('지남 10.3');
     // ③ [일정] 아래(PC)·폰 전환 줄에 업무일지가 없다.
     await expect(page.locator('[data-view="journal"]')).toHaveCount(0);
