@@ -557,7 +557,7 @@ html.nb-drag-on, html.nb-drag-on body { overscroll-behavior:none; }
 #appView #basketView .nb-node-bar .nb-bar-btn { width:auto; padding:0 7px; font-size:var(--ds-text-meta,12px); white-space:nowrap; }
 #appView #basketView .nb-tools .nb-add-text { padding:0 6px; font-size:var(--ds-text-meta,12px); } /* S69-91: 넣기 단추 셋이 더해져 폰 390에서도 한 줄에 들도록 6px */
 @media (max-width:420px) { #appView #basketView .nb-tools .nb-add-text { padding:0 4px; } } /* S70-32 ②: [이미지]까지 한 줄 */
-@media (max-width:400px) { #appView #basketView .nb-tools .nb-add-text { padding:0 2px; } #appView #basketView .nb-tools .nb-pct { min-width:40px; padding:0 2px; } #appView #basketView .nb-tools { right:4px; } } /* BOARD-파일바로: 폰 390에서 [파일]까지 한 줄 */
+@media (max-width:420px) { #appView #basketView .nb-tools .nb-add-text { padding:0 2px; } #appView #basketView .nb-tools .nb-pct { min-width:40px; padding:0 2px; } #appView #basketView .nb-tools { right:4px; } } /* BOARD-파일바로: 폰 390·412에서 [파일]까지 한 줄 */
 /* 선 메뉴(누른 자리 옆 작은 창, 본문 맨 끝에 붙음): [실선|점선] [직선으로] [→|↔|없음] [뒤집기] [글자] [삭제]. 버튼은 공용 칩·글자 버튼. 선 위를 끌면 곡선(S68-38c). */
 .nb-link-menu { position:fixed; z-index:60; display:flex; flex-direction:column; gap:6px; box-sizing:border-box; max-width:calc(100vw - 16px); padding:8px; border:var(--ds-line-width,1px) solid var(--kptu-border); border-radius:var(--kptu-radius-md,10px); background:var(--kptu-surface); color:var(--kptu-ink); box-shadow:var(--kptu-shadow-float,none); }
 .nb-link-menu[hidden] { display:none; }
