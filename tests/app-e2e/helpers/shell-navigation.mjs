@@ -30,6 +30,17 @@ export async function clickView(page,view){
     await page.locator('#appView>.app-topline [data-nav-toggle]').click();
     await page.locator(`#appView.nav-open>.app-nav .nav-sub [data-view="${view}"]`).waitFor();
   }
+  // NAV-조직사업합침(2026-11-28): [사업 관리]·[주간 보고]는 메뉴가 아니라 [조직·사업] 안 큰 탭이다. 사람처럼 메뉴 [조직·사업](맨 앞 [조직 관리])을
+  // 연 뒤 그 탭을 누른다.
+  // 이미 [조직·사업] 안(조직 관리·사업 관리·주간 보고)이면 그 화면 탭 줄에서 바로 누른다(기록 한 칸).
+  if(['meetings','weekly'].includes(view)&&!await navigationButton(page,view).count()){
+    const here=await page.evaluate(()=>window.KPTURouter?.current);
+    const panel={team:'#teamView',meetings:'#meetingsView',weekly:'#homeView'}[here];
+    if(!panel)await clickView(page,'team');
+    await page.locator(`${panel||'#teamView'} [data-orgbiz-tabs] [data-view="${view}"]`).click();
+    await page.waitForFunction(v=>window.KPTURouter?.current===v,view);
+    return;
+  }
   const direct=navigationButton(page,view);
   if(await direct.count()){
     await direct.click();

@@ -77,6 +77,7 @@ export const GIROK_ALLOW = Object.freeze([
   // [조직·사업] 메뉴 이름과 그 안 큰 탭 이름 [조직 관리][사업 관리]는 WORK ON+ 기본에서도 이 글자다(이 메뉴에 한해 2026-11-20
   // '기본 화면에 노조 색 단어를 두지 않는다'를 바꿈, docs/design/allinone-diary-plan.md). 탭 안 화면 글자는 그대로 단어표를 거친다.
   { file: 'app/index.html', text: '조직·사업', reason: NAV_ORGBIZ },
+  { file: 'app/ARCHITECTURE.html', text: '조직·사업', reason: `${NAV_ORGBIZ} — 구조 설명 문서(빌드가 만든 개발 문서, 앱 화면 아님)` },
   { file: 'app/menu-model.mjs', text: '조직·사업', reason: NAV_ORGBIZ },
   { file: 'app/topbar-actions.js', text: '조직·사업', reason: NAV_ORGBIZ },
   { file: 'app/org-biz-tabs.js', text: '조직·사업', reason: NAV_ORGBIZ },

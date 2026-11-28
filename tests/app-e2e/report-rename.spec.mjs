@@ -14,8 +14,9 @@ test('PC 1280: new account sidebar shows 사업 보고 right under 조직 보고
  const errors=[];page.on('pageerror',e=>errors.push(e.message));
  await openHome(page,{menuLayout:null});
  const names=await page.locator('#appView>.app-nav :is(.nav-btn,.nav-sub-btn[data-view]):not(#mobileMenuOpen)').allTextContents();
- const i=names.indexOf('조직 관리');
- expect(i).toBeGreaterThanOrEqual(0);expect(names[i+1]).toBe('사업 관리');expect(names).not.toContain('회의');expect(names).not.toContain('프로젝트');
+ // NAV-조직사업합침: 조직 관리·사업 관리는 [조직·사업] 한 줄(사업 관리는 그 안 큰 탭).
+ const i=names.indexOf('조직·사업');
+ expect(i).toBeGreaterThanOrEqual(0);expect(names).not.toContain('사업 관리');expect(names).not.toContain('조직 관리');expect(names).not.toContain('회의');expect(names).not.toContain('프로젝트');
  await clickView(page,'meetings');
  await expect(page.locator('#meetingsView')).toBeVisible();
  await expect(page).toHaveURL(/[?&]view=reports(?:&|$)/);
@@ -28,14 +29,16 @@ test('PC 1280: new account sidebar shows 사업 보고 right under 조직 보고
 test('폰 390: 사업 보고 is the 4th bottom tab, not in the [메뉴] window; no sideways scroll',async({page})=>{
  await page.setViewportSize({width:390,height:800});
  await openHome(page);
- await expect(page.locator('.mobile-tabs > button').nth(3)).toHaveText('사업 관리');
+ await expect(page.locator('.mobile-tabs > button').nth(3)).toHaveText('조직·사업'); // NAV-조직사업합침: 사업 관리는 [조직·사업] 안 큰 탭
  await page.locator('#mobileMenuTab:visible').click();
  const items=await page.locator('#mobileMenu nav button:visible').allTextContents();
- expect(items[0]).toBe('노트');expect(items).not.toContain('사업 관리');expect(items).not.toContain('회의');
+ expect(items[0]).toBe('노트');expect(items).not.toContain('사업 관리');expect(items).not.toContain('조직·사업');expect(items).not.toContain('회의');
  await page.keyboard.press('Escape');await expect(page.locator('#mobileMenu')).toBeHidden();
- await page.locator('.mobile-tabs [data-view="meetings"]').click();
+ await page.locator('.mobile-tabs [data-view="team"]').click();
+ await page.locator('#teamView [data-orgbiz-tabs] [data-view="meetings"]').click();
  await expect(page.locator('#meetingsView')).toBeVisible();
- await expect(page.locator('[data-mobile-view-name]')).toHaveText('사업 관리');
+ await expect(page.locator('[data-mobile-view-name]')).toHaveText('조직·사업');
+ await expect(page.locator('#meetingsView [data-orgbiz-tabs] [data-view="meetings"]')).toHaveText('사업 관리');
  await expect(page.locator('#meetingsView [data-report-lead]')).toHaveCount(0);
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
 });
@@ -57,8 +60,10 @@ test('PC: old and new addresses both survive back/forward between screens',async
  await page.goBack();await expect(page.locator('#meetingsView')).toBeVisible();
  await page.goForward();await expect(page.locator('#libraryView')).toBeVisible();
  await clickView(page,'meetings');await expect(page).toHaveURL(/view=reports/);
+ // NAV-조직사업합침: 사업 관리는 [조직·사업](맨 앞 조직 관리) → 큰 탭이라 뒤로 한 번 = 조직 관리, 두 번 = 자료실.
+ await page.goBack();await expect(page.locator('#teamView')).toBeVisible();
  await page.goBack();await expect(page.locator('#libraryView')).toBeVisible();
- await page.goForward();await expect(page.locator('#meetingsView')).toBeVisible();
+ await page.goForward();await page.goForward();await expect(page.locator('#meetingsView')).toBeVisible();
 });
 
 // 바구니: 회의 연결 읽기에 FK 이름이 있어야 한다. 이름 없는 임베드는 PostgREST가 모호하다고(PGRST201) 거절하는 상황을 흉내 낸다.

@@ -12,7 +12,10 @@ async function open(page,width=1280){
 test('⑤ PC 1280: 브라우저 탭 제목은 지금 화면 이름',async({page})=>{
  const errors=await open(page);
  await expect(page).toHaveTitle('홈 · WORK ON+');
- await nav(page).getByRole('link',{name:'사업 관리',exact:true}).click();await expect(page.locator('#meetingsView')).toBeVisible();
+ // NAV-조직사업합침: [조직·사업] → 큰 탭 [사업 관리]. 탭 제목은 그 탭(화면) 이름.
+ await nav(page).getByRole('link',{name:'조직·사업',exact:true}).click();await expect(page.locator('#teamView')).toBeVisible();
+ await expect(page).toHaveTitle('조직 관리 · WORK ON+');
+ await page.locator('#teamView [data-orgbiz-tabs] [data-view="meetings"]').click();await expect(page.locator('#meetingsView')).toBeVisible();
  await expect(page).toHaveTitle('사업 관리 · WORK ON+');
  await nav(page).getByRole('link',{name:'할 일',exact:true}).click();await expect(page.locator('#tasksView')).toBeVisible();
  await expect(page).toHaveTitle('할 일 · WORK ON+');
@@ -25,7 +28,7 @@ test('⑤ PC 1280: 왼쪽 메뉴 줄은 화면 주소 링크 — 그냥 누르�
  const hrefs=await nav(page).locator(':is(.nav-btn,.nav-sub-btn):not([data-quick-links])').evaluateAll(els=>els.map(el=>[el.tagName,el.getAttribute('href')]));
  expect(hrefs.length).toBeGreaterThan(10);
  for(const [tag,href] of hrefs){expect(tag).toBe('A');expect(href).toMatch(/^\.\/(\?view=[a-z]+(&pane=note)?)?$/);}
- await expect(nav(page).getByRole('link',{name:'사업 관리',exact:true})).toHaveAttribute('href','./?view=reports');
+ await expect(nav(page).getByRole('link',{name:'조직·사업',exact:true})).toHaveAttribute('href','./?view=team'); // NAV-조직사업합침
  await expect(nav(page).getByRole('link',{name:'노트',exact:true})).toHaveAttribute('href','./?view=basket&pane=note');
  // 그냥 누르기: 같은 탭에서 화면만 바뀐다(페이지를 새로 읽지 않음).
  await page.evaluate(()=>{window.__samePage=1});
@@ -33,8 +36,8 @@ test('⑤ PC 1280: 왼쪽 메뉴 줄은 화면 주소 링크 — 그냥 누르�
  await expect(page.locator('#libraryView')).toBeVisible();await expect(page).toHaveURL(/view=library/);
  expect(await page.evaluate(()=>window.__samePage)).toBe(1);
  // Ctrl+누르기: 새 탭에 그 화면 주소, 이 탭은 자료실 그대로.
- const [tab]=await Promise.all([context.waitForEvent('page'),nav(page).getByRole('link',{name:'사업 관리',exact:true}).click({modifiers:['ControlOrMeta']})]);
- await expect.poll(()=>tab.url()).toMatch(/view=reports/);
+ const [tab]=await Promise.all([context.waitForEvent('page'),nav(page).getByRole('link',{name:'조직·사업',exact:true}).click({modifiers:['ControlOrMeta']})]);
+ await expect.poll(()=>tab.url()).toMatch(/view=team/);
  await tab.close();
  await expect(page.locator('#libraryView')).toBeVisible();await expect(page).toHaveURL(/view=library/);
  // 가운데 누르기도 새 탭.
@@ -107,7 +110,7 @@ test('② PC 1280: 목록 ↑↓는 위·아래 줄로, role="button" 줄의 Ent
 test('폰 412: 탭 제목만 바뀌고 하단 탭·메뉴 판은 단추 그대로',async({page})=>{
  const errors=await open(page,412);
  await expect(page).toHaveTitle('홈 · WORK ON+');
- await expect(page.locator('.mobile-tabs button[data-view="meetings"]')).toBeVisible();
+ await expect(page.locator('.mobile-tabs button[data-view="team"]')).toBeVisible(); // NAV-조직사업합침: [조직·사업]
  await expect(page.locator('[data-skip-main]')).not.toBeInViewport();
  expect(errors).toEqual([]);
 });

@@ -5,7 +5,7 @@ import {openHome,OPERATOR_MENU_FEATURES} from './helpers/home-entry.mjs';
 // 메뉴 칸 순서는 사람마다 서버에 저장한 메뉴 순서(view_prefs.menu_layout) 그대로. 운영 줄은 서버 기능 답(app_my_features의 dev_inbox)일 때만 그려진다.
 const SETTINGS=['내 프로필','업데이트 소식','앱 정보','쓰는 법','메뉴 수정','화면 색','잠금','의견 보내기'];
 const OPERATOR=[...OPERATOR_MENU_FEATURES,'dev_inbox'];
-const LAYOUT={bar:['home','note','calendar','meetings','team'],rest:['pages','library','basket','reading','files','brief','hwp','photos','outside','bottom','calls','telegram','arsenal']};
+const LAYOUT={bar:['home','note','calendar','team'],rest:['pages','library','basket','reading','files','brief','hwp','photos','outside','bottom','calls','telegram','arsenal']};
 const names=locator=>locator.evaluateAll(list=>list.filter(el=>el.getClientRects().length).map(el=>(el.querySelector('.account-action-name')||el).textContent.trim()));
 const rect=locator=>locator.evaluate(el=>{const r=el.getBoundingClientRect();return {top:r.top,bottom:r.bottom,left:r.left,right:r.right};});
 
@@ -47,7 +47,7 @@ for(const width of [390,412]){
       // 메뉴 칸: 운영자는 저장한 메뉴 순서 그대로(저장값 맨 앞의 옛 공유 페이지는 없어진 메뉴라 빠지고 자료실이 맨 앞), 일반 사용자는 기본 순서(운영자 메뉴 없음).
       const tiles=await page.locator('#mobileMenu nav button').evaluateAll(list=>list.filter(el=>el.getClientRects().length).map(el=>el.dataset.view||el.dataset.basketKindNav));
       if(operator)expect(tiles).toEqual(['library','basket','reading','files','brief','photos','outside','calls','telegram','arsenal']); // S71-61: 저장값의 hwp는 건너뜀
-      else{expect(tiles.slice(0,4)).toEqual(['basket','reading','team','meetings']); /* S68-37: 새 기본에서 자료실·사진은 하단바 칸 */for(const id of ['calls','telegram','arsenal'])expect(tiles).not.toContain(id);}
+      else{expect(tiles.slice(0,4)).toEqual(['basket','reading','team','files']); /* S68-37: 새 기본에서 자료실·사진은 하단바 칸 */for(const id of ['calls','telegram','arsenal'])expect(tiles).not.toContain(id);}
 
       // 가로 넘침 없음(화면도 창도).
       expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);

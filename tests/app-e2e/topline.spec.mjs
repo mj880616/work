@@ -98,7 +98,7 @@ test('PC: ‹ › are the router back and forward — the same path as the brows
  await forward(page).click();await expect(page.locator('#tasksView')).toBeVisible();await expect(forward(page)).toBeDisabled();
  // A move made by a menu after stepping back drops the forward part, as a browser would.
  await back(page).click();await expect(page.locator('#libraryView')).toBeVisible();
- await show(page,'meetings');await expect(forward(page)).toBeDisabled();
+ await show(page,'team');await expect(forward(page)).toBeDisabled(); // NAV-조직사업합침: 메뉴 한 번에 여는 화면
  // The browser's back is the same path: one browser back and one ‹ land where two ‹ would.
  await page.goBack();await expect(page.locator('#libraryView')).toBeVisible();await expect(forward(page)).toBeEnabled();
  await back(page).focus();await page.keyboard.press('Enter');
@@ -136,17 +136,17 @@ test('PC: 사업영역 창 안 고르기는 기록이 아니고, ‹ 는 창부�
  await back(page).click();
  await expect(page.locator('#areaWindow')).toBeHidden();
  await expect(page.locator('#meetingsView')).toBeVisible();await expect(label).toHaveText(week);
- // 그다음 ‹ 는 사업 보고 바로 앞 화면(홈) — 창 안에서 고른 두 사업영역은 그 사이에 끼지 않는다.
+ // 그다음 ‹ 는 사업 보고 바로 앞 화면(NAV-조직사업합침: [조직·사업] 맨 앞 탭 조직 관리) — 창 안에서 고른 두 사업영역은 그 사이에 끼지 않는다.
  await back(page).click();
- await expect(page.locator('#homeView')).toBeVisible();
+ await expect(page.locator('#teamView')).toBeVisible();
  await forward(page).click();
  await expect(page.locator('#meetingsView')).toBeVisible();await expect(page.locator('#areaWindow')).toBeHidden();
- // ✕ 로 닫아도 같다: 다시 열고 ✕ → 사업 보고, ‹ → 홈.
+ // ✕ 로 닫아도 같다: 다시 열고 ✕ → 사업 보고, ‹ → 조직 관리 탭.
  await clickView(page,'projects');await expect(page.locator('#areaWindow')).toBeVisible();
  await page.locator('#areaWindow .area-window-close').click();
  await expect(page.locator('#areaWindow')).toBeHidden();await expect(page.locator('#meetingsView')).toBeVisible();
  await back(page).click();
- await expect(page.locator('#homeView')).toBeVisible();
+ await expect(page.locator('#teamView')).toBeVisible();
 });
 
 test('PC: where shows group › screen and the group word opens the group',async({page})=>{
@@ -164,7 +164,7 @@ test('PC: where shows group › screen and the group word opens the group',async
  await expect(where(page).locator('[aria-current="page"]')).toHaveText('달력');
  // MTG-프로젝트합치기 ①: 사업영역 관리는 사업 보고 위 창이다. 위쪽 줄은 밑의 화면(사업 보고)을 가리키고, 창의 ✕로 사업 보고에 돌아온다.
  await show(page,'projects');
- await expect(page.locator('#areaWindow')).toBeVisible();await expect(where(page).locator('li').nth(0)).toHaveText('사업 관리');
+ await expect(page.locator('#areaWindow')).toBeVisible();await expect(where(page).locator('li').nth(0)).toHaveText('조직·사업'); // NAV-조직사업합침: 사업 관리는 [조직·사업] 안 큰 탭
  await page.locator('#areaWindow .area-window-close').click();await expect(page.locator('#areaWindow')).toBeHidden();
  await expect(page.locator('#meetingsView')).toBeVisible();
  await page.locator('#appView>.app-nav [data-basket-kind-nav="note"]').click();
