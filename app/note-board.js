@@ -71,7 +71,7 @@ import { linkGeometry, dragPath, linkBox, nearestSide, rectOf, flipPatch, valida
 import { buildTree, descendants, childrenOf, canAttach, layoutMindmap, branchPath, branchTone, dropTarget, nearestRect, ordAt, neighbor, lighterSide, stepFont,
   NODE_COLORS, NODE_SHAPES, SHAPE_NAMES, FONT_DEFAULT, ROOT_FONT, FONT_MIN, FONT_MAX, cardNode, CARD_KIND } from './note-board-mindmap-model.mjs';
 import { bandOf, reachOf, inside, distTo, pickHover, HOVER_LEAVE_MS } from './hover-band.mjs';
-import { pastedText, pastePlace, nextPastePlace, BOARD_CLIP, copyBoxes, readClip, clipOrigin, placeClip, PASTE_STEP } from './note-board-paste-model.mjs';
+import { pastedText, pastePlace, nextPastePlace, BOARD_CLIP, copyBoxes, readClip, clipOrigin, placeAll, PASTE_STEP } from './note-board-paste-model.mjs';
 import { HANDLES, HANDLE_NAMES, FRAME_LIMITS, SNAP_PX, resizeRect, snapMove, arrowStep, sizePatch } from './note-board-frame-model.mjs';
 import { cardLabel, placeFields } from './note-board-model.mjs';
 import { isPointEnd, pointRect, endPatch, SHAPE_NAMES as LINE_SHAPE_NAMES } from './note-board-links-model.mjs';
@@ -135,7 +135,7 @@ const insertHtml = () => `<div class="nb-insert" data-nb-insert="shape" role="gr
   + `<div class="nb-insert" data-nb-insert="line" role="group" aria-label="선 넣기" hidden>${LINE_KINDS.map(k => `<button type="button" class="ds-chip" data-nb-add-line="${k}">${LINE_KIND_NAMES[k]}</button>`).join('')}</div>`;
 // fullHost(): 전체 화면으로 키울 칸(없으면 판 칸 자신). hasSide(): 지금 왼쪽 노트 목록이 있나(전체 화면 안 [노트 목록] 단추). onRemove(ids): 고른 카드 함께 빼기(이름 붙은 보드).
 export function mountNoteBoard(box, {esc, cardText, moreIcon, onMenu = () => {}, onBackgroundMenu = null, onMove = () => {}, onDrop = null, onRemove = null, fullHost = () => null, hasSide = () => false,
-  onLinkAdd = () => {}, onLinkChange = () => {}, onLinkRemove = () => {}, onTextAdd = () => null, onTextChange = () => {}, onTextsChange = () => {}, onTextRemove = () => {}, onRemoveItems = null,
+  onLinkAdd = () => {}, onLinkChange = () => {}, onLinkRemove = () => {}, onTextAdd = () => null, onTextChange = () => {}, onTextsChange = () => {}, onTextRemove = () => {}, onRemoveItems = null, onPlaceCards = null,
   onTextToNote = null, canText = () => true, mapReady = () => true, canMap = () => true, frameReady = () => true, decorReady = () => true, canDecor = () => true, branchReady = () => true, canBranch = () => true, linesReady = () => true, canLines = () => true, toast = () => {}, onImages = null, photoUrl = null, onPhotoView = null}) {
   const mark = `nb${++uid}`;
   box.innerHTML = `<div class="nb-selbar" data-nb-selbar role="toolbar" aria-label="선택한 카드" hidden><span data-nb-sel-count></span><button type="button" class="icon-btn" data-nb-sel-remove>보드에서 빼기</button><button type="button" class="icon-btn nb-sel-x" data-nb-sel-clear aria-label="선택 해제" title="선택 해제 (Esc)">✕</button></div><div class="nb-tools" role="group" aria-label="보드 도구"><button type="button" class="icon-btn nb-side-btn" data-nb-side-toggle aria-pressed="false" hidden>노트 목록</button><button type="button" class="icon-btn nb-add-text" data-nb-add-text title="상자 더하기">+ 상자</button><button type="button" class="icon-btn nb-add-text" data-nb-add-label title="글자 넣기 (배경 없는 글)">글자</button><button type="button" class="icon-btn nb-add-text" data-nb-insert-open="shape" aria-expanded="false" title="도형 넣기">도형▾</button><button type="button" class="icon-btn nb-add-text" data-nb-insert-open="line" aria-expanded="false" title="선 넣기">선▾</button>${onImages ? '<button type="button" class="icon-btn nb-img-btn" data-nb-add-image aria-label="이미지 넣기" title="이미지 넣기">' + IMAGE_ICON + '</button>' : ''}<button type="button" class="icon-btn" data-nb-zoom="-1" aria-label="작게">－</button><button type="button" class="icon-btn nb-pct" data-nb-zoom-pct data-zoom-pct-key="board">100%</button><button type="button" class="icon-btn" data-nb-zoom="1" aria-label="크게">＋</button><button type="button" class="icon-btn nb-fit" data-nb-fit aria-label="맞추기 — 카드가 모두 보이게" title="맞추기 — 카드가 모두 보이게">맞추기</button><button type="button" class="icon-btn nb-full-btn" data-nb-full aria-pressed="false" aria-label="전체 화면" title="전체 화면">${FULL_ICON}</button></div>${insertHtml()}${onImages ? '<input type="file" accept="image/*" multiple hidden data-nb-image-input tabindex="-1" aria-hidden="true">' : ''}<div class="nb-scroll" data-nb-scroll><div class="nb-board" data-nb-board role="group" aria-label="노트 보드"><svg class="nb-links" data-nb-links width="${20000}" height="${20000}" focusable="false"><defs><marker id="${mark}-a" class="nb-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z"/></marker><marker id="${mark}-s" class="nb-arrow nb-arrow-sel" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z"/></marker></defs><g class="nb-branches" data-nb-branches></g><g data-nb-lines></g><path class="nb-temp" data-nb-temp d="" hidden/><g class="nb-guides" data-nb-guides></g></svg><div class="nb-texts" data-nb-texts></div><div class="nb-cards" data-nb-cards></div></div><p class="nb-empty" data-nb-empty hidden></p>${barHtml()}</div>`;
@@ -1696,24 +1696,35 @@ export function mountNoteBoard(box, {esc, cardText, moreIcon, onMenu = () => {},
     };
     notify(said, {label:'글자 붙여넣기', undo});
   }
-  // ---- BOARD-복붙: 고른 상자 Ctrl+C(⌘C)·Ctrl+X 복사·잘라내기 → Ctrl+V 붙여넣기(같은 보드·다른 보드) ----
-  // 클립보드에는 앱 전용 종류(BOARD_CLIP, 상자·아래 가지·꾸미기)와 보통 글자(상자 글만)를 함께 싣는다. 기기 저장 없음 — 붙인 상자는 서버(onTextAdd)에.
+  // ---- BOARD-복붙: 고른 것 Ctrl+C(⌘C)·Ctrl+X 복사·잘라내기 → Ctrl+V 붙여넣기(같은 보드·다른 보드) ----
+  // 고른 것 = 상자·글자·도형(아래 가지째), 노트·사진 카드(카드 아래 가지째), 고른 선, 그리고 고른 칸끼리 이어진 선(한쪽 끝이 고른 것 밖인 선은 뺀다).
+  // 클립보드에는 앱 전용 종류(BOARD_CLIP)와 보통 글자(상자 글·카드 제목)를 함께 싣는다. 기기 저장 없음 — 붙인 상자·선은 서버(onTextAdd·onLinkAdd),
+  // 카드는 같은 노트를 이 보드에 한 번 더 놓기(onPlaceCards — 노트 자리 저장, 노트·파일은 새로 만들지 않음). 같은 보드에 이미 있는 노트 카드는
+  // 한 보드에 한 장뿐이라(노트의 보드 자리가 보드마다 하나) 건너뛰고 알린다.
   // 같은 보드에 또 붙이면(빈 곳을 눌러 둔 자리가 없을 때) 원래 자리에서 24px씩 비켜서, 다른 보드면 보이는 판 가운데.
   let clipSeq = null;
   function copySelected(e, cut) {
     if (!boardShown() || typing(e.target) || otherPopup(e.target) || !e.clipboardData) return;
-    if (String(window.getSelection?.() || '').trim()) return; // 글을 끌어 골라 두었으면 보통 복사
-    const ids = selection().texts.filter(id => textById.has(id) && !textById.get(id).pending);
-    const clip = ids.length && copyBoxes({ids, tree, byId:textById, rectOf:id => lay.rects.get(id), board:key});
+    const picked = window.getSelection?.(); // 판 밖 글을 끌어 골라 두었으면 보통 복사(판 위 끌기로 잡힌 글자 고르기는 고른 것 복사)
+    if (picked && String(picked).trim() && !(box.contains(picked.anchorNode) && box.contains(picked.focusNode))) return;
+    const sel = selection();
+    const ids = sel.texts.filter(id => textById.has(id) && !textById.get(id).pending);
+    const cards = sel.cards.filter(id => places.has(id)).map(id => ({id, place:placeFields(places.get(id))}));
+    if (!ids.length && !cards.length && !sel.links.length) return;
+    const clip = copyBoxes({ids, cards, links, lineIds:sel.links, tree, byId:textById, rectOf:id => lay.rects.get(id),
+      cardTitle:id => infoOf.get(id)?.title || '', board:key});
     if (!clip) return;
     e.preventDefault();
+    if (!clip.data) { toast('선은 이어진 칸도 함께 선택해야 복사돼요.'); return; }
     e.clipboardData.setData('text/plain', clip.text);
     e.clipboardData.setData(BOARD_CLIP, JSON.stringify(clip.data));
     clipSeq = {c:clip.data.c, n:0};
-    const roots = clip.data.items.filter(it => it.p === null).length;
-    if (!cut) { toast(roots > 1 ? `상자 ${roots}개를 복사했어요` : '상자를 복사했어요'); return; }
-    if (ids.length === 1 && !onRemoveItems) void removeNode(ids[0]); else void removeItems({texts:ids});
+    const n = clipCount(clip.data);
+    if (!cut) { toast(n > 1 ? `${n}개를 복사했어요` : '복사했어요'); return; }
+    if (ids.length === 1 && !cards.length && !sel.links.length && !onRemoveItems) void removeNode(ids[0]); else void removeItems({texts:ids, cards:cards.map(c => c.id), links:sel.links});
   }
+  // 센 개수: 맨 위 상자 + 카드 + 혼자 선 선(두 끝이 점) — 아래 가지·칸 사이 선은 따로 세지 않는다.
+  const clipCount = data => data.items.filter(it => it.p === null && it.pc === undefined).length + data.cards.length + data.lines.filter(l => 'x' in l.from && 'x' in l.to).length;
   document.addEventListener('copy', e => copySelected(e, false));
   document.addEventListener('cut', e => copySelected(e, true));
   function clipTarget(clip) {
@@ -1721,38 +1732,61 @@ export function mountNoteBoard(box, {esc, cardText, moreIcon, onMenu = () => {},
     if (pasteAt?.key === key && pastePlace(pasteAt, area)) return pastePoint(); // 빈 곳을 눌러 둔 자리(또 붙이면 비켜서)
     if (clip.board === key) { // 같은 보드: 원래 자리에서 조금씩 비켜서
       if (clipSeq?.c !== clip.c) clipSeq = {c:clip.c, n:0};
-      const o = clipOrigin(clip.items), n = ++clipSeq.n;
+      const o = clipOrigin(clip.items, clip), n = ++clipSeq.n;
       return {x:o.x + PASTE_STEP * n, y:o.y + PASTE_STEP * n};
     }
     return viewCenter();
   }
   async function pasteBoxes(clip) {
-    if (!mapReady() || !decorReady()) { canDecor(); return; }
-    if (!canText()) return;
-    if (texts.length + clip.items.length > TEXT_LIMIT) { toast(`상자는 한 보드에 ${TEXT_LIMIT}개까지 만들 수 있어요.`); return; }
-    const bk = key, items = placeClip(clip.items, clipTarget(clip)), made = new Array(items.length).fill(null);
+    if (clip.items.length) {
+      if (!mapReady() || !decorReady()) { canDecor(); return; }
+      if (!canText()) return;
+      if (texts.length + clip.items.length > TEXT_LIMIT) { toast(`상자는 한 보드에 ${TEXT_LIMIT}개까지 만들 수 있어요.`); return; }
+    }
+    if (clip.lines.some(l => 'x' in l.from || 'x' in l.to) && !canLines()) return;
+    if (links.length + clip.lines.length > LINK_LIMIT) { toast(`연결선은 한 보드에 ${LINK_LIMIT}개까지 그을 수 있어요.`); return; }
+    const bk = key, placed = placeAll(clip, clipTarget(clip)), items = placed.items, made = new Array(items.length).fill(null);
+    // ① 카드: 같은 노트를 이 보드에 한 번 더 놓기(이미 이 보드에 있는 노트는 건너뜀).
+    let cardTop = topZ(places);
+    const want = placed.cards.filter(c => !places.has(c.n)).map(c => [c.n, {...placeFields(c), z:Math.min(1e9, ++cardTop)}]);
+    const sameCards = placed.cards.length - want.length;
+    const cardIds = want.length && onPlaceCards ? new Set(onPlaceCards(want) || []) : new Set();
+    const cardOf = i => { const c = placed.cards[i]; return c && cardIds.has(c.n) ? c.n : null; };
+    // ② 상자: 위(뿌리)부터 한 층씩 — 아래 가지는 새로 만든 부모 id로, 카드 아래 가지는 함께 놓인 카드에(가지 칸이 있는 서버만, 아니면 혼자 선 상자로).
     let z = topTextZ(), level = items.map((_, i) => i).filter(i => items[i].p === null), ok = true;
     const roots = [...level];
-    while (level.length && key === bk) { // 위(뿌리)부터 한 층씩: 아래 가지는 새로 만든 부모 id로 잇는다
+    while (level.length && key === bk) {
       const saved = await Promise.all(level.map(i => {
-        const {p, ...it} = items[i];
-        return Promise.resolve(onTextAdd({...it, board_id:bk, parent_id:p === null ? null : made[p], z:Math.min(100000, ++z)})).catch(() => null);
+        const {p, pc, ...it} = items[i], card = pc === undefined ? null : cardOf(pc), onCard = !!card && branchReady();
+        return Promise.resolve(onTextAdd({...it, board_id:bk, parent_id:p !== null ? made[p] : onCard ? card : null, ...(onCard ? {parent_card:true} : {}), z:Math.min(100000, ++z)})).catch(() => null);
       }));
       level.forEach((i, n) => { made[i] = saved[n]?.id || null; if (!made[i]) ok = false; });
       level = items.map((_, i) => i).filter(i => items[i].p !== null && made[items[i].p] && !made[i] && level.includes(items[i].p));
     }
-    const rootIds = roots.map(i => made[i]).filter(Boolean);
-    if (!rootIds.length || key !== bk) return;
-    const shown = rootIds.filter(id => textEls.has(id));
-    clearMulti(); select(null);
-    if (shown.length === 1) selectText(shown[0]); else if (shown.length) { selectText(null); setMulti(new Set(shown.map(tKey))); }
+    if (key !== bk) return;
+    // ③ 선: 두 끝이 모두 새로 놓인 칸(상자·카드)이거나 점인 선만.
+    const endOf = (e, side) => ('x' in e ? {[`${side}_x`]:e.x, [`${side}_y`]:e.y} : 't' in e ? (made[e.t] ? {[`${side}_text`]:made[e.t]} : null) : (cardOf(e.c) ? {[`${side}_note`]:cardOf(e.c)} : null));
+    const skippedCard = e => 'c' in e && places.has(placed.cards[e.c]?.n) && !cardIds.has(placed.cards[e.c]?.n); // 이 보드에 이미 있던 카드 — 일부러 뺌
+    const lineRows = placed.lines.map(l => { const a = endOf(l.from, 'from'), b = endOf(l.to, 'to'); if (!(a && b) && !skippedCard(l.from) && !skippedCard(l.to)) ok = false; return a && b ? {...l, a, b} : null; });
+    const lineSaved = await Promise.all(lineRows.filter(Boolean).map(({from:_f, to:_t, a, b, ...rest}) => Promise.resolve(onLinkAdd({board_id:bk, ...rest, ...a, ...b})).catch(() => null)));
+    const lineIds = lineSaved.map(l => l?.id).filter(Boolean); if (lineIds.length < lineSaved.length) ok = false;
+    const rootIds = roots.map(i => made[i]).filter(Boolean), newCards = [...cardIds];
+    if (!rootIds.length && !newCards.length && !lineIds.length) { if (sameCards) toast('같은 보드에는 같은 노트 카드를 한 장만 둘 수 있어요.'); return; }
+    const shownTexts = rootIds.filter(id => textEls.has(id)), shownCards = newCards.filter(id => places.has(id));
+    clearMulti(); select(null); selectText(null); closeLineMenu();
+    if (shownTexts.length + shownCards.length === 1) { if (shownTexts.length) selectText(shownTexts[0]); else select(shownCards[0]); }
+    else if (shownTexts.length + shownCards.length) setMulti(new Set([...shownTexts.map(tKey), ...shownCards]));
+    const wantPlace = new Map(want), cardPlaces = newCards.map(id => ({id, place:wantPlace.get(id)}));
     const undo = async () => {
-      if (onRemoveItems) { const asked = onRemoveItems({texts:rootIds, links:[], cards:[]}); return asked && (await asked.saved) ? true : {status:'failed', message:'되돌리지 못했어요.'}; }
+      if (onRemoveItems) { const asked = onRemoveItems({texts:rootIds, links:lineIds, cards:cardPlaces}); return asked && (await asked.saved) ? true : {status:'failed', message:'되돌리지 못했어요.'}; }
       for (const id of rootIds) onTextRemove(id);
+      for (const id of lineIds) onLinkRemove(id);
+      if (newCards.length && onRemove) onRemove(newCards);
       return true;
     };
-    const n = rootIds.length;
-    notify(ok ? (n > 1 ? `상자 ${n}개를 붙였어요` : '상자를 붙였어요') : '상자를 다 붙이지 못했어요', {label:'상자 붙여넣기', undo});
+    const n = rootIds.filter(id => !textById.get(id)?.parent_card).length + newCards.length + placed.lines.filter(l => 'x' in l.from && 'x' in l.to).length;
+    const said = !ok ? '다 붙이지 못했어요' : sameCards ? `붙였어요. 같은 노트 카드 ${sameCards}장은 이미 이 보드에 있어 빼고 붙였어요.` : n > 1 ? `${n}개를 붙였어요` : '붙였어요';
+    notify(said, {label:'붙여넣기', undo});
   }
   // 붙여넣기 한 곳(B3·BOARD-복붙): 앱 상자 자료(BOARD_CLIP) → 상자째 새로, 아니면 사진 → 사진 카드, 글자 → 글자 칸. 글 쓰는 중이면 입력칸 그대로.
   const boardShown = () => box.isConnected && !!box.getClientRects().length && !box.closest('[hidden]') && !opts.pickActive && !editing

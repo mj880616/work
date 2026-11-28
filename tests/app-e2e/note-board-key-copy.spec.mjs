@@ -5,6 +5,7 @@ import { boardFixture, nbNode, nbEditor, nbBox } from './helpers/note-board-fixt
 // B7: 상자를 고른 상태(고치는 중 아님)면 초점이 어디 있든(상자 둘레를 마우스로 누름·막대 단추를 누름) Delete·Backspace = 지우기, [되돌리기].
 // B8: 고른 상자(그 아래 가지째) Ctrl+C·Ctrl+X → Ctrl+V = 새 상자(글·꾸미기 같음, 골라짐), 다른 보드에도, Ctrl+Z로 되돌리기. 서버에 저장.
 test.describe.configure({ timeout: 60000 });
+test.use({ permissions: ['clipboard-read', 'clipboard-write'] });
 const BID = 'bk112800';
 const SEED = [
   { id: 'S1', board_id: BID, body: '복사할 주제', x: 300, y: 380, w: 220, h: 90, color: 3, font: 3, shape: 'rect', stroke: 2 },
@@ -151,5 +152,127 @@ test('B8 PC: 고치는 중 Ctrl+V는 입력칸에 글자만(새 상자 없음) (
   await page.keyboard.press('Control+v');
   await expect(nbEditor(page)).toHaveValue('남는 주제남는 주제');
   expect(posts(textCalls)).toHaveLength(0);
+  expect(errors).toEqual([]);
+});
+
+// ---- B8 넓힘(사용자 2026-11-28 21:27 "선택 가능한 모든 것이 복붙이 가능해야 해", 21:28 "노트, 사진 등을 보드에서 복붙하더라도 실제 파일이나 노트가 2개 3개 되는 건 아냐") ----
+// 섞어 고른 것(글자·도형·상자·노트 카드) + 고른 칸끼리 이어진 선. 한쪽만 고른 선은 빠진다. 카드는 같은 노트를 그 보드에 한 번 더 놓을 뿐(노트 수 그대로).
+const OTHER = 'bk112900';
+const MIX = [
+  { id: 'M1', board_id: BID, body: '글자 칸', x: 40, y: 420, kind: 'label', shape: 'plain' },
+  { id: 'M2', board_id: BID, body: '', x: 40, y: 470, kind: 'shape', shape: 'rect', w: 120, h: 60, color: 2 },
+  { id: 'M3', board_id: BID, body: '왼쪽 주제', x: 40, y: 570 },
+  { id: 'M9', board_id: BID, body: '먼 주제', x: 420, y: 500 },
+];
+const MIX_LINKS = [
+  { id: 'L1', board_id: BID, from_text: 'M3', to_note: 'n1', shape: 'elbow', dash: 'dashed', ends: 'both' }, // 고른 칸끼리 → 함께
+  { id: 'L2', board_id: BID, from_text: 'M3', to_text: 'M9', shape: 'curve', bend_x: 0.5, bend_y: -0.3 },     // 한쪽(M9)이 밖 → 뺌
+  { id: 'L3', board_id: BID, from_x: 420, from_y: 760, to_x: 600, to_y: 760, shape: 'line', ends: 'end', color: 3, width: 4 }, // 두 끝이 점(따로 고르면 복사)
+];
+// 왼쪽 칸(글자·도형·주제·카드)만 덮는 사각형 고르기.
+async function pickLeft(page) {
+  const s = await page.locator('[data-nb-scroll]').boundingBox(), card = await nbBox(page.locator('[data-note-board] [data-nb-card="n1"]')), far = await nbBox(nbNode(page, '먼 주제'));
+  const label = await nbBox(nbNode(page, '글자 칸'));
+  const x0 = Math.max(s.x + 4, Math.min(card.x, label.x) - 12), y0 = label.y - 12, x1 = Math.min(far.x - 20, Math.max(card.x + card.width, label.x + 200) + 8), y1 = card.y + card.height + 8;
+  await page.mouse.move(x0, y0); await page.mouse.down(); await page.mouse.move(x1, y1, { steps: 10 }); await page.mouse.up();
+  await expect(page.locator('[data-nb-sel-count]')).toHaveText('4개 선택');
+}
+const linkPosts = calls => calls.filter(c => c.method === 'POST').map(c => c.body);
+const cards = page => page.locator('[data-note-board] [data-nb-card]');
+
+test('B8 PC: 섞어 고른 것(글자·도형·주제·노트 카드) Ctrl+C → 다른 보드 Ctrl+V = 모두 + 고른 칸끼리 선, 카드는 같은 노트를 놓기만(노트 수 그대로) (1280)', async ({ page }) => {
+  const { errors, textCalls, linkCalls, linkRows, rows } = await boardFixture(page, 1280, { bid: BID, seed: MIX, links: MIX_LINKS, boards: [{ id: OTHER, name: '둘째 보드' }] });
+  await pickLeft(page);
+  await page.keyboard.press('Control+c');
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe('가 노트\n글자 칸\n왼쪽 주제');
+  await page.locator('[data-nbb] .nbb-chip', { hasText: '둘째 보드' }).click();
+  await expect(cards(page)).toHaveCount(0);
+  await page.keyboard.press('Control+v');
+  await expect(nbNode(page, '글자 칸')).toHaveCount(1);
+  await expect(nbNode(page, '왼쪽 주제')).toHaveCount(1);
+  await expect(page.locator('[data-nb-texts] [data-nb-text][data-kind="shape"]')).toHaveCount(1);
+  await expect(cards(page)).toHaveCount(1);
+  expect(rows).toHaveLength(1); // 노트는 그대로 한 개
+  await expect.poll(() => rows[0].metadata?.boards?.[OTHER] ?? null).not.toBe(null);
+  expect(rows[0].metadata.boards[BID]).toMatchObject({ x: 40, y: 640 }); // 원래 보드 자리 그대로
+  const made = posts(textCalls);
+  expect(made.map(b => [b.board_id, b.kind ?? 'topic', b.body]).sort()).toEqual([[OTHER, 'label', '글자 칸'], [OTHER, 'shape', ''], [OTHER, 'topic', '왼쪽 주제']]);
+  expect(made.find(b => b.kind === 'shape')).toMatchObject({ shape: 'rect', w: 120, h: 60, color: 2 });
+  const lines = linkPosts(linkCalls);
+  expect(lines).toHaveLength(1); // 한쪽만 고른 L2·점 끝 L3은 빠짐
+  const left = made.find(b => b.body === '왼쪽 주제');
+  await expect.poll(() => linkRows.filter(l => l.board_id === OTHER).length).toBe(1);
+  const line = linkRows.find(l => l.board_id === OTHER);
+  expect(line).toMatchObject({ to_note: 'n1', shape: 'elbow', dash: 'dashed', ends: 'both' });
+  expect(line.from_text).toBeTruthy(); expect(left).toBeTruthy();
+  await expect(page.locator('[data-nb-sel-count]')).toHaveText('4개 선택'); // 붙인 것이 골라짐
+  // 되돌리기 = 붙인 상자·선이 빠지고 카드는 이 보드에서만 빠진다(노트는 그대로)
+  await page.getByRole('button', { name: '되돌리기' }).last().click();
+  await expect(cards(page)).toHaveCount(0);
+  await expect(nbNode(page, '왼쪽 주제')).toHaveCount(0);
+  await expect.poll(() => rows[0].metadata?.boards?.[OTHER] ?? null).toBe(null);
+  expect(rows).toHaveLength(1);
+  expect(errors).toEqual([]);
+});
+
+test('B8 PC: 같은 보드에 붙이면 카드는 이미 있어 빼고(노트 하나에 카드 한 장), 상자·글자·도형만 비켜서 새로 (1280)', async ({ page }) => {
+  const { errors, textCalls, linkCalls, rows } = await boardFixture(page, 1280, { bid: BID, seed: MIX, links: MIX_LINKS });
+  await pickLeft(page);
+  await page.keyboard.press('Control+c');
+  await page.keyboard.press('Control+v');
+  await expect(nbNode(page, '왼쪽 주제')).toHaveCount(2);
+  await expect(nbNode(page, '글자 칸')).toHaveCount(2);
+  await expect(page.locator('[data-nb-texts] [data-nb-text][data-kind="shape"]')).toHaveCount(2);
+  await expect(cards(page)).toHaveCount(1);
+  await expect(page.getByText(/같은 노트 카드 1장은 이미 이 보드에 있어/)).toBeVisible();
+  expect(rows).toHaveLength(1);
+  expect(linkPosts(linkCalls)).toHaveLength(0); // 카드 쪽 끝이 붙지 않았으니 그 선도 없음
+  const left = posts(textCalls).find(b => b.body === '왼쪽 주제');
+  expect([left.x, left.y]).toEqual([40 + 24, 570 + 24]); // 원래 자리에서 24px 비켜서
+  expect(errors).toEqual([]);
+});
+
+test('B8·B7 PC: 섞어 고른 것 Ctrl+X = 상자 지우고 카드는 보드에서 빼기(노트 그대로) → Ctrl+V = 카드도 다시 (1280)', async ({ page }) => {
+  const { errors, textRows, rows, linkRows } = await boardFixture(page, 1280, { bid: BID, seed: MIX, links: MIX_LINKS });
+  await pickLeft(page);
+  await page.keyboard.press('Control+x');
+  await expect(cards(page)).toHaveCount(0);
+  await expect(nbNode(page, '왼쪽 주제')).toHaveCount(0);
+  await expect.poll(() => textRows.map(t => t.body).sort()).toEqual(['먼 주제']);
+  await expect.poll(() => rows[0].metadata?.boards?.[BID] ?? null).toBe(null);
+  expect(rows).toHaveLength(1);
+  await page.keyboard.press('Control+v');
+  await expect(cards(page)).toHaveCount(1);
+  await expect(nbNode(page, '왼쪽 주제')).toHaveCount(1);
+  await expect(nbNode(page, '글자 칸')).toHaveCount(1);
+  await expect.poll(() => rows[0].metadata?.boards?.[BID] ?? null).not.toBe(null);
+  await expect.poll(() => linkRows.filter(l => l.to_note === 'n1').length).toBe(1);
+  expect(errors).toEqual([]);
+});
+
+test('B8 PC: 점 끝 선 하나를 골라 Ctrl+C·V = 같은 모양 선이 비켜서 새로 (1280)', async ({ page }) => {
+  const { errors, linkCalls } = await boardFixture(page, 1280, { bid: BID, seed: MIX, links: MIX_LINKS });
+  const hit = page.locator('[data-note-board] [data-nb-hit="L3"]');
+  await hit.focus(); await page.keyboard.press('Enter'); // 선 고르기 = 선 메뉴
+  await expect(page.locator('.nb-link-menu')).toBeVisible();
+  await page.keyboard.press('Control+c');
+  await page.locator('[data-nb-scroll]').focus().catch(() => {});
+  await page.keyboard.press('Control+v');
+  await expect.poll(() => linkPosts(linkCalls).length).toBe(1);
+  expect(linkPosts(linkCalls)[0]).toMatchObject({ board_id: BID, from_x: 444, from_y: 784, to_x: 624, to_y: 784, shape: 'line', ends: 'end', color: 3, width: 4 });
+  expect(errors).toEqual([]);
+});
+
+test('B7 PC: 카드 하나·선 하나를 고른 채 Delete = 보드에서 빼기·선 지우기(노트 그대로) (1280)', async ({ page }) => {
+  const { errors, rows, linkRows } = await boardFixture(page, 1280, { bid: BID, seed: MIX, links: MIX_LINKS });
+  await page.locator('[data-note-board] [data-nb-card="n1"] .nb-open').focus();
+  await page.keyboard.press('Delete');
+  await expect(cards(page)).toHaveCount(0);
+  await expect.poll(() => rows[0].metadata?.boards?.[BID] ?? null).toBe(null);
+  expect(rows).toHaveLength(1);
+  await page.locator('[data-note-board] [data-nb-hit="L3"]').focus(); await page.keyboard.press('Enter');
+  await expect(page.locator('.nb-link-menu')).toBeVisible();
+  await page.keyboard.press('Delete');
+  await expect.poll(() => linkRows.some(l => l.id === 'L3')).toBe(false);
   expect(errors).toEqual([]);
 });
