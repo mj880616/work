@@ -62,7 +62,7 @@ import { swatchHtml, setSwatchOn } from './color-swatch.mjs';
 import { iconSvg } from './tree-icons.js';
 import { slotLoading, slotImg, slotFailed } from './img-slot.js';
 import { unionBounds } from './note-board-export-model.mjs';
-import { clampCoord } from './note-board-coord.mjs';
+import { clampCoord, wheelPan } from './note-board-coord.mjs';
 import { bottomInset, keepInside } from './anchored-popup.js';
 import { holdMenu } from './menu-dismiss.js'; // STD-메뉴바깥닫기(S70-78): 판 밖·판 빈 곳 누름·Esc·휠·한 번에 하나
 import { layoutBoard, topZ, movedTo, stepZoom, zoomAt, toBoard, fitView, visibleArea, rectsMeet, cardRect, folderTone, clampZoom, centerOn, FIT_MIN, CARD_W, CARD_H } from './note-board-model.mjs';
@@ -805,7 +805,9 @@ export function mountNoteBoard(box, {esc, cardText, onMenu = () => {}, onCardLab
   // PC 마우스 빈 곳 끌기 = 사각형 고르기(공용 marquee-select.js). 고른 상태 주인은 위 multi 하나.
   const BLANK_SKIP = '[data-nb-card],[data-nb-text],[data-nb-hit],[data-nb-lend],[data-nb-handle],[data-nb-resize],.nb-insert,.nb-tools,.nb-selbar,.nb-node-bar,input,textarea,[contenteditable]';
   const marquee = bindMarquee(scroll, {
-    enabled:() => !opts.pickActive && !spaceDown && !drag && !tdrag && !wire && !rz && !lend && !lmove && !pinch && !editing && !(pan && pan.moved),
+    // BOARD-화면이동: 더하기는 Shift+끌기 하나, Ctrl(맥 ⌘)+빈 곳 끌기는 판 이동(아래 pointerdown)이라 사각형을 시작하지 않는다.
+    enabled:e => !opts.pickActive && !spaceDown && !(e && (e.ctrlKey || e.metaKey)) && !drag && !tdrag && !wire && !rz && !lend && !lmove && !pinch && !editing && !(pan && pan.moved),
+    additiveOf:e => !!e.shiftKey,
     blank:t => !t.closest(BLANK_SKIP),
     items:() => [...cardEls.values(), ...[...textEls].filter(([id]) => id !== DRAFT && !textById.get(id)?.pending).map(([, el]) => el)].filter(el => el.isConnected),
     keyOf:el => el.dataset.nbCard || tKey(el.dataset.nbText),
@@ -1434,7 +1436,9 @@ export function mountNoteBoard(box, {esc, cardText, onMenu = () => {}, onCardLab
     if (!e.isPrimary || multiTouchActive() || pinch) return; // 판 밖 두 번째 손가락(공용 지킴이)·판 안 두 손가락 중에는 끌기·긋기를 시작하지 않는다
     const startPan = () => { pan = {pointerId:e.pointerId, x:e.clientX, y:e.clientY, view:{...view}, moved:false}; try { scroll.setPointerCapture(e.pointerId); } catch { /* 잡기 실패해도 움직임은 받는다 */ } };
     // S69-33: PC 마우스 판 이동 = 가운데 단추 끌기·Space를 누른 채 끌기(카드 위에서도). 빈 곳 왼쪽 끌기는 사각형 고르기.
-    if (e.pointerType === 'mouse' && (e.button === 1 || (e.button === 0 && spaceDown)) && !e.target.closest?.('.nb-tools,.nb-selbar,.nb-node-bar,[data-nb-text-edit]')) { e.preventDefault(); startPan(); return; }
+    // BOARD-화면이동(2026-11-28 사용자 결정): 가운데 단추가 없는 트랙패드용으로 Ctrl(맥 ⌘)+빈 곳 왼쪽 끌기도 판 이동(카드·상자 위 Ctrl+누름은 고르기 더하기 그대로).
+    const ctrlBlank = e.button === 0 && (e.ctrlKey || e.metaKey) && !e.altKey && e.target instanceof Element && !e.target.closest(BLANK_SKIP);
+    if (e.pointerType === 'mouse' && (e.button === 1 || (e.button === 0 && spaceDown) || ctrlBlank) && !e.target.closest?.('.nb-tools,.nb-selbar,.nb-node-bar,[data-nb-text-edit]')) { e.preventDefault(); startPan(); return; }
     if (e.pointerType === 'mouse' && e.button !== 0) return;
     const lgrip = e.target.closest?.('[data-nb-lend]');
     if (lgrip) { startLineEnd(e, lgrip); return; } // 고른 선의 끝 동그라미
@@ -1642,11 +1646,12 @@ export function mountNoteBoard(box, {esc, cardText, onMenu = () => {}, onCardLab
     if (!t || t.closest('[data-nb-card],[data-nb-text],[data-nb-hit],.nb-tools,.nb-node-bar') || lastTap && Date.now() - lastTap.t < 400) return;
     e.preventDefault(); newText(pointOf(e));
   });
-  // 휠: 판 이동, Ctrl(맥 ⌘)·트랙패드 벌리기 = 확대·축소(마우스 자리 기준).
+  // 휠: 판 이동(위아래), Shift+휠 = 좌우(BOARD-화면이동 — 휠이 세로 값만 주면 그 값을 가로로), 트랙패드 가로 밀기 = 좌우,
+  // Ctrl(맥 ⌘)·트랙패드 벌리기 = 확대·축소(마우스 자리 기준). 계산은 wheelPan 한 곳.
   scroll.addEventListener('wheel', e => {
     e.preventDefault(); closeLineMenu();
     if (e.ctrlKey || e.metaKey) { const p = local(e); setView(zoomAt(view, view.z * Math.exp(-e.deltaY * 0.0025), p.x, p.y)); }
-    else setView({...view, x:view.x - e.deltaX, y:view.y - e.deltaY});
+    else { const d = wheelPan(e); setView({...view, x:view.x - d.x, y:view.y - d.y}); }
   }, {passive:false});
   // 마우스를 올린 카드: ×·⋯·손잡이를 보인다(터치는 고르기로만). 기기 hover 판정 대신 실제 마우스 움직임으로.
   // S71-48(B2): 손잡이(연결점 동그라미·⋯·×)는 상자 밖에 떠 있으므로, 보이는 동안은 '상자 + 보이는 손잡이를 둘러싼 띠' 안이면 계속 올린 것으로 본다
