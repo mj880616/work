@@ -117,19 +117,21 @@ S73-51 뒤 메뉴는 '읽기' 아래 '읽을 거리'·'저장한 글'. #3327(A�
 | --- | --- | --- |
 | 좋아요·별로예요 | `app_read_ratings` | 없음 |
 | 관심 키워드 | `app_now_interests`(state `confirmed`/`candidate`, origin `user`/`ai`, reason = '의견 3에서') | 없음 |
-| 제외 키워드 | `app_now_interests` | **state 검사에 `muted` 하나 더함**(제약 교체만, 권한·정책 그대로). News '관심 주제' 창·`now_interests` 후보 만들기가 `muted`를 읽지 않는지 ①에서 전수 확인 |
+| 제외 키워드 | `app_now_interests` | ~~state 검사에 `muted`~~ → 공용 의견 칸 결정으로 **`side='avoid'`**(아래 줄 칸 더하기). 권한·정책 그대로. News '관심 주제'·`now_interests` 후보 만들기가 `side='like'`·`place='read'`만 읽게 되는지 ①에서 전수 확인 |
 | 하루 묶음 | `app_home_day_picks`(작업공간·날짜 한 줄 — 같은 키) | **칸 2개 더함**: `recs jsonb not null default '[]'`(글 종류·id·점수·이유, 최대 20), `recs_at timestamptz`. 화면 권한: 지금 표 권한 그대로(읽기만, 쓰기는 서버). 보관 30일 — 지금 이 표 정리 규칙이 있는지 ①에서 확인, 없으면 30일 넘은 줄의 `recs`만 비우는 cron(고정 이름) |
 | 하루 개수 | 내 프로필 `view_prefs` | **키 `rec_size`(10·12·15·20) 하나 더함**(`profile_view_prefs_*` 앞 판 위, #3326 pick_tone 다음) |
-| 의견·답글 | **새 표 1개 `app_read_wishes`** | 아래 |
+| 의견·답글·다른 곳 평가 | **새 공용 표 1개 `app_ai_feedback`**(곳 이름 칸 `place`로 구분 — 11절 공용 의견 칸) | 아래 |
+| '지금 반영 중' 칩(읽기 밖 곳) | `app_now_interests` | **칸 2개 더함**: `place`(기본 `'read'`), `side`(`'like'`·`'avoid'`·`'rule'`, 기본 `'like'`). unique를 (`workspace_id`,`place`,`topic`)으로 교체, 글자 수 검사는 `place='read'`면 지금처럼 30자, 그 밖은 60자. 제외 키워드는 `state='muted'` 대신 `side='avoid'`로(11-3절) |
 
-`app_read_wishes`(새 표):
+`app_ai_feedback`(새 공용 표 — 2026-11-29 사용자 결정 '공용 의견 칸'으로 옛 안 `app_read_wishes`를 넓힘):
 
-- 칸: `id uuid pk default gen_random_uuid()`, `workspace_id uuid not null → app_workspaces on delete cascade`, `parent_id uuid null → app_read_wishes(id) on delete cascade`(답글, 한 단계만 — 트리거 없이 검사 함수 대신 화면·서버가 지킴, DB는 `parent_id <> id`만), `body text not null`(1~300자, 제어 문자 금지 check), `active boolean not null default true`(끄기), `created_at`·`updated_at timestamptz default now()`.
+- 칸: `id uuid pk default gen_random_uuid()`, `workspace_id uuid not null → app_workspaces on delete cascade`, `place text not null`(검사 `place in ('read','weekly','brief','basket','note_related')` — 붙는 곳이 늘면 검사만 교체), `kind text not null`(`'note'` 의견 · `'rate'` 평가), `parent_id uuid null → app_ai_feedback(id) on delete cascade`(답글, 한 단계만, DB는 `parent_id <> id`만), `body text`(note일 때 1~300자, 제어 문자 금지), `target_key text`(rate일 때 곳 안 항목 열쇠 1~80자, 영문·숫자·`:-_`만 — 예 `brief:<자료 id>:<항목 번호>`), `rating smallint`(rate일 때 −1·1), `active boolean not null default true`(끄기), `applied text`(서버가 적는 '반영:' 한 줄 ≤120자), `created_at`·`updated_at timestamptz default now()`. 검사: note면 body 있음·rating 없음, rate면 target_key·rating 있음·body 없음. unique (`workspace_id`,`place`,`target_key`) where kind='rate'.
+- 읽기 글 평가는 **지금 `app_read_ratings` 그대로**(공용 글 표에 외래 키가 걸려 있어 옮기지 않음). `app_ai_feedback`의 rate는 그 밖의 곳(주간보고 줄·브리핑 항목·잊지 말기 제안·노트 관련 짝)만.
 - RLS 켬, 정책 1개 `for all to authenticated using/with check (private.app_is_workspace_owner(workspace_id))`.
-- 권한: `revoke all from public, anon, authenticated, service_role` 뒤 authenticated에 `select, delete`, `insert (workspace_id, parent_id, body)`, `update (body, active)`. anon·PUBLIC·service_role 없음. 함수·트리거 없음. 공유(COLLAB) 함수가 읽지 않음.
-- 서버 AI(나·다)는 사용자 로그인 토큰으로 읽는다(owner RLS 그대로, service_role 아님).
+- 권한: `revoke all from public, anon, authenticated, service_role` 뒤 authenticated에 `select, delete`, `insert (workspace_id, place, kind, parent_id, body, target_key, rating)`, `update (body, active, rating, updated_at)`. `applied`는 고치기 권한을 주지 않는다 — 서버가 학습 뒤 사용자 토큰이 아니라 각 곳 학습 함수의 기존 서버 열쇠 한 곳(읽기는 `now-detail.ts` `svc()`)으로만, 늘 그 요청의 owner 작업공간으로 걸러 쓴다(service_role에 `update (applied, updated_at)`만). 함수·트리거 없음. 공유(COLLAB) 함수가 읽지 않음.
+- 서버 AI는 의견을 사용자 로그인 토큰으로 읽는다(owner RLS 그대로).
 
-짝 파일 5개 계획(①에서 만듦): `docs/<버전>_read_recs.precheck.sql`·`.snapshot.sql`·`.postcheck.sql`·`.rollback.sql`·`.summary.md`. 한 migration에 표 1개 + 칸 2개 + 제약 교체 1개 + view_prefs 검사 교체를 묶을지, view_prefs는 따로 둘지는 ① 세션이 확장 규칙(`docs/ops-db-workflow.md`)에 맞춰 정한다(권함: view_prefs는 따로 — 앞 판 줄 세우기가 다름).
+짝 파일 5개 계획(①에서 만듦): `docs/<버전>_read_recs.precheck.sql`·`.snapshot.sql`·`.postcheck.sql`·`.rollback.sql`·`.summary.md`. 한 migration에 표 1개(`app_ai_feedback`) + 칸 2개(`app_home_day_picks`) + `app_now_interests` 칸 2개·제약 교체 + view_prefs 검사 교체를 묶을지, view_prefs는 따로 둘지는 ① 세션이 확장 규칙(`docs/ops-db-workflow.md`)에 맞춰 정한다(권함: view_prefs는 따로 — 앞 판 줄 세우기가 다름).
 
 ## 6. 보안·개인정보
 
@@ -149,22 +151,70 @@ S73-51 뒤 메뉴는 '읽기' 아래 '읽을 거리'·'저장한 글'. #3327(A�
 
 | 순서 | PR | 하는 일 | 완료 기준(시험 이름) |
 | --- | --- | --- | --- |
-| ① | `[READ-추천 ① DB]` | 5절 migration + 짝 파일 5개(★DB 적용 정지★, CC가 승인형 workflow) + view_prefs `rec_size`(따로 또는 같이) | `tests/read-recs-schema.test.mjs`(표·칸·제약·RLS·권한: anon·service_role 없음, 고치기는 body·active만, 남의 작업공간 거절), `tests/security/read-wishes-owner-only.test.mjs`, view_prefs 검사 시험 |
+| ① | `[READ-추천 ① DB]` | 5절 migration + 짝 파일 5개(★DB 적용 정지★, CC가 승인형 workflow) + view_prefs `rec_size`(따로 또는 같이) | `tests/read-recs-schema.test.mjs`(표·칸·제약·RLS·권한: anon·service_role 없음, 고치기는 body·active만, 남의 작업공간 거절), `tests/security/ai-feedback-owner-only.test.mjs`(공용 의견 표: 남의 작업공간 거절·`applied` 고치기 불가·place 검사), view_prefs 검사 시험 |
 | ② | `[READ-추천 ② 서버]` | `_shared/read-rank.ts`로 점수 옮김(홈 시험 그대로 통과) + 키워드·신호 점수 + 이유 한 줄 + `read_recs`(화면 부름)·`read_recs_daily`(예약) — AI 없음 | `tests/read-rank.test.mjs`(같은 재료 → 홈 고르기 결과 전과 같음, 제외 키워드 빠짐, 매체 1/3 상한, 이유 한 줄), `tests/ai-assist-read-recs.test.mjs`(입력 검사·owner 아닌 요청 거절·하루 한 번·N 10~20), Edge 배포(ai-assist, 되돌리기 ref) |
 | ③ | `[READ-추천 ③ 화면]` | 고른 배치(나안이면 S73-51 뒤 메뉴 표 한 줄 + `?view=recs`), 목록·평가·이유·▾ 날짜·의견(남기기·덧붙이기·끄기·지우기)·키워드 칩·하루 개수, release-notes 1개, 검증 판정 칸 | `tests/app-e2e/reading-recommend.spec.mjs`(폰 412·폴드·PC 1280: 열 때 한 번에 그리기·줄 수 = 설정 개수, 👍👎 저장·새로고침 뒤 유지·다시 누르면 취소, 의견 남기기→새로고침 뒤 목록·답글·끄기·지우기, 칩 지우기·더하기 서버 저장, ▾ 지난 날짜), `standard-interactions.spec.mjs` 화면 표에 한 줄, 기준 사진 |
 | ④ | `[READ-추천 ④ AI 갱신]` | (나안) 하루 한 번 AI 기준 갱신 + 의견 아래 '반영:' 줄 + 홈 재료를 하루 묶음에서 | `tests/ai-assist-read-recs-learn.test.mjs`(보내는 재료에 본문·주소·이름 없음, AI 답 검사·지운 낱말 다시 안 넣음·한도), 가짜 응답 e2e 한 개 |
 
+| ⑤ | `[FEEDBACK-의견칸 주간보고]` | 11-3 차례 2: '=' 손잡이 칸 안 '의견 n'·줄 평가, `draft.rules` 칩 어댑터, `weekly_review` 재료에 의견 | `tests/feedback-panel-model.test.mjs`(곳 어댑터), `tests/app-e2e/weekly-feedback-panel.spec.mjs`(남기기·덧붙이기·끄기·칩 확정이 `draft.rules`에), `tests/weekly-learn.test.mjs`에 의견 재료 경우 |
+| ⑥ | `[FEEDBACK-의견칸 브리핑]` | 차례 3: 브리핑 머리 '의견 n'·항목 평가, 규칙 칩 지시 붙이기, `feedback_learn`(place brief) | `tests/feedback-learn.test.mjs`(보내는 재료에 다른 곳 의견·본문 없음, 답 검사), `tests/app-e2e/brief-feedback-panel.spec.mjs` |
+| ⑦ | `[FEEDBACK-의견칸 잊지 말기]` | 차례 4: 추천 줄 평가·'의견 n', 별로예요 짝 빼기, 규칙 칩 | `tests/app-e2e/basket-feedback-panel.spec.mjs`, 서버 제안 시험에 별로예요 짝 빠짐 |
+| ⑧ | `[FEEDBACK-의견칸 노트 관련]` | 차례 5: 관련 줄 평가만, 짝 빼기·올리기 | `tests/note-related-model.test.mjs`에 평가 경우, `tests/app-e2e/note-related.spec.mjs` 평가 |
+
+- 공용 부품(`feedback-panel.*`·`feedback-data.js`)은 ③에서 만든다. ③은 **S73-70(DESIGN-반복단추 나머지) merge 뒤** — 같은 `app/now-interests.js`(관심 주제 창 → '지금 반영 중' 칩)를 만진다. ①의 DB에는 `app_ai_feedback`(place 다섯 값)과 `app_now_interests` `place`·`side`를 처음부터 함께 넣어 ⑤~⑧에서 DB를 다시 바꾸지 않는다.
+- 공용 부품을 고친 ③·⑤~⑧ PR은 바뀐 동작 시험을 `--repeat-each=5`로 돌려 본문에 적는다(AGENTS 9절).
 - ②는 ① DB 적용 뒤, ③은 ② 배포 뒤(가안이면 #3327 merge 뒤에도), ④는 ③ 뒤. 학습 방식이 '가'면 ④ 없음, '다'면 ④가 AI 고르기로 바뀜.
 - 하루 글 수(1-3)는 ② 시작 전 CC가 개수만 조회.
 
 ## 9. 남은 질문·위험
 
-- `app_now_interests`에 `muted`를 더하면 같은 표를 읽는 News '관심 주제'·`now_interests` 후보 만들기에 영향이 있는지 ①에서 전수 확인 필요(읽는 곳이 state를 거르지 않으면 제외 키워드가 관심 주제로 보일 위험).
+- (11-3절로 `muted` 대신 `side` 칸) `app_now_interests`에 `side`·`place`를 더하면 같은 표를 읽는 News '관심 주제'·`now_interests` 후보 만들기에 영향이 있는지 ①에서 전수 확인 필요(읽는 곳이 state를 거르지 않으면 제외 키워드가 관심 주제로 보일 위험).
+- 공용 의견 칸의 `place` 값이 늘 때마다 검사 교체(DB 변경)가 필요하다 — 다섯 곳은 ①에 한 번에 넣는다.
 - `app_home_day_picks`를 홈·추천이 같이 쓰면 줄이 '그날 읽기 묶음'으로 뜻이 넓어진다. 이름은 그대로 두고 칸 설명만 더함(새 표를 피하려는 선택). 따로 두고 싶으면 `app_read_recs`(같은 키) 새 표로 바꿀 수 있다.
 - 기본 관심 주제 9개가 사람마다 안 맞을 수 있다(지금도 같음) — 키워드 칩 화면에서 기본 주제도 칩으로 보이게 하면 사람이 지울 수 있다(③에서).
 
-## 10. 사용자가 고를 것
+## 10. 사용자 결정
 
-1. 배치: **나안 하위 메뉴 '읽기 › 추천'(권함)** / 가안 읽을 거리 안 탭 [추천|글|밑줄|메모].
-2. 학습 방식: 가 규칙만(AI 0원) / **나 규칙 + 하루 한 번 AI 갱신(권함, 달 60원 안팎)** / 다 매번 AI 고르기(달 120~240원).
-3. 하루 기본 개수: 10 / 12 / **15(권함)** / 20 — 나중에 ⋯에서 바꿀 수 있음.
+2026-11-29 06:27~06:29 사용자 "이대로 좋고. 잊지말기 추천에도 의견 달게"(PR #3337 CC 댓글로 전달). 권한 안 그대로 확정:
+
+1. 배치: **나안 하위 메뉴 '읽기 › 추천'**.
+2. 학습 방식: **나 — 규칙 점수 + 하루 한 번 AI 갱신**.
+3. 하루 기본 개수: **15**(⋯에서 10·12·15·20).
+4. 의견 칸은 읽기 추천 전용이 아니라 **공용 '의견 칸' 하나**로 다섯 곳에 붙인다 → 11절. 승인 기록 `docs/design/approved/feedback-panel.md`.
+
+## 11. 공용 의견 칸 (FEEDBACK-의견칸, 2026-11-29 사용자 결정)
+
+AI가 만들어 주는 것(추천·초안·요약·제안·관련)마다 사람이 **좋아요·별로예요**와 **글 의견**을 남기고, AI가 그것을 정리한 **'지금 반영 중' 규칙**을 사람이 보고 고친다 — 이 한 벌을 공용 부품 하나·공용 저장 하나로 모든 곳에 다시 쓴다.
+
+### 11-1. 공용 부품 (화면)
+
+- 파일(계획): `app/feedback-panel.js`(그리기 주인 하나) + `app/feedback-panel-model.mjs`(셈만, 단위 시험) + `app/feedback-panel.css`. 곳마다 따로 CSS·따로 저장 길을 만들지 않는다.
+- 부르는 꼴: `mountFeedback(el, {place, title, rules, rateTarget})` — `place`는 아래 다섯 이름, `rules`는 곳마다 '지금 반영 중' 칩을 읽고 쓰는 어댑터(11-3), `rateTarget(item)`은 항목 → `target_key`.
+- 모양(시안 4·5장):
+  1. **항목 줄**: 줄 오른쪽 끝 작은 그림 단추 [좋아요][별로예요](16px 그림, 누르는 범위 44px, 테두리 없음, `aria-pressed`, 이름은 ui-words 32행). 같은 단추 다시 = 취소. 공용 `rateButtonsHtml(now)` 한 곳.
+  2. **머리 줄**: 글자 단추 **'의견 n'**(n = 켜진 의견 수). 누르면 폰은 공용 아래 판(하단바에 가리지 않게), PC(1200px~)는 오른쪽 옆 칸. 뒤로가기 = 닫기.
+  3. **판 맨 위 '지금 반영 중'**: AI가 의견·평가를 정리한 규칙 칩(확정은 연한 바탕, AI 후보는 점선 + 작은 'AI'). 칩 누르기 → [고치기][끄기](끈 칩은 흐리게 남고 [켜기]) · ✕ 지우기(지운 낱말은 AI가 다시 만들지 않음 — 지금 `dropped` 규칙). 끝 [+ 더하기].
+  4. **누적 의견 목록**(새 것 위): 본문 · 날짜 · 회색 '반영: …' 한 줄 · ⋯([덧붙이기][끄기/켜기][지우기]). 덧붙이기 = 그 아래 들여 쓴 답글(한 단계). 지우기 5초 [되돌리기].
+  5. **판 맨 아래 입력칸 + [남기기]**(여러 줄, 300자). 남기면 목록 맨 위에 바로 보이고 '의견 n'이 늘어난다.
+- 화면 열 때 한 번에: '의견 n' 숫자 자리 폭을 잡아 두고, 의견 수를 받은 뒤 그린다(0 → n 깜박임 금지). 판 안 목록은 열 때 읽는다.
+- 기기 저장 없음. 글은 textContent로만. 반복 줄 단추 규칙(UI-반복단추줄이기)·창 아래 단추 규칙을 따른다 — 단추 모양은 **S73-70 [DESIGN-반복단추 나머지]가 `app/now-interests.js`를 고치는 중**이라 겹친다: 공용 부품 PR은 S73-70 merge 뒤 그 결과 모양(row-act 글자 단추)을 그대로 쓴다.
+
+### 11-2. 공용 저장 (서버)
+
+- 의견·답글·곳별 평가: 새 표 `app_ai_feedback` 하나, 곳은 `place` 칸으로 구분(5절). 읽기 글 평가만 기존 `app_read_ratings`.
+- '지금 반영 중' 칩: **기존 `app_now_interests`를 이어 쓴다**(CC 댓글 3 — 홈 [관심 주제] 창이 이 칩의 옛 모양이고, AI 후보 만들기 `now_interests`가 이미 있음). `place`·`side` 칸 두 개만 더한다(5절). 주간보고만 예외 — 이미 `draft.rules`(확정·후보·폐기, WEEKLY-규칙합의)가 같은 일을 하므로 그 저장을 어댑터로 보여 준다(옮기지 않음).
+- 화면 쪽 읽고 쓰는 길은 `app/feedback-data.js` 한 곳(owner RLS, 사용자 토큰).
+
+### 11-3. 곳마다 — 무엇에 붙고, AI가 의견을 어떻게 쓰나
+
+| 차례 | 곳(`place`) | 붙는 자리 | 평가 대상(`target_key`) | '지금 반영 중' 칩 저장 | AI가 의견을 쓰는 방식 |
+| --- | --- | --- | --- | --- | --- |
+| 1 | 읽기 추천 + 홈 '읽을 만한 글'(`read`) | 추천 화면 머리 줄 '의견 n', 홈 읽을 만한 글 칸 머리 ⋯ › [의견 n](옛 [관심 주제] 창 자리 — 같은 판) | 글 → `app_read_ratings`(그대로) | `app_now_interests` place `read`, side `like`(관심)·`avoid`(제외). 기본 관심 주제도 칩으로 | 4-2 나: 기존 쓰임 `now_interests`를 넓혀 하루 한 번, 켜진 의견·평가 글 제목 → 관심·제외 후보. 고르기는 규칙 점수(홈·추천 같은 계산). 홈 AI 재료에는 의견 글을 보내지 않고 칩만 |
+| 2 | 주간보고 초안(`weekly`) | [주간 정리] 칸의 '=' 손잡이 칸 안(그 칸 머리 줄 끝 '의견 n') | 초안 줄 → `weekly:<주>:<칸>:<줄 번호>` | 기존 `draft.rules`(확정·후보·폐기) — 어댑터가 칩으로 보임, 저장 그대로 | 수정본 업로드 학습(weekly_review)과 같은 학습: 그 주 의견·평가를 `weekly_review` 재료에 더해 새 규칙 후보(`draft.rules.candidates`)를 만든다. 초안 `weekly_draft`는 지금처럼 확정 규칙만 본다. 새 쓰임 없음 |
+| 3 | 브리핑 룸 요약(`brief`) | 브리핑 보기 머리 줄 '의견 n', 요약 항목 줄마다 평가 | 요약 항목 → `brief:<자료 id>:<항목 번호>` | `app_now_interests` place `brief`, side `rule`(예 '숫자는 표로', 60자) | 브리핑을 만들 때 켜진 확정 규칙 칩을 지시 끝에 '사용자 규칙'으로 붙임. 하루 한 번(새 의견·평가가 있을 때만) 공용 학습 함수가 의견·별로예요 받은 항목 첫 줄 → 규칙 후보 0~3 |
+| 4 | 잊지 말기 추천(`basket`) | 잊지 말기 AI 자동 추천(연결 제안 — [추정] `app_note_record_links` status `suggested`, ② 세션이 사실로 확인) 줄마다 평가, 화면 머리 '의견 n' | 제안 → `basket:<노트 id>:<대상 종류>:<대상 id>` | `app_note_record_links`가 아니라 `app_now_interests` place `basket`, side `rule`(예 '사진 메모는 사업에 붙이지 마') | 제안을 만들 때 확정 규칙 칩을 지시에 붙이고, 별로예요 받은 짝(같은 노트 낱말 ↔ 같은 대상)은 서버가 점수에서 뺀다. 하루 한 번 학습 함수가 규칙 후보 0~3 |
+| 5 | 노트 '관련'(`note_related`) | 노트 읽기 아래 '관련' 줄마다 평가만(의견 판·칩 없음) | 짝 → `note_related:<노트 id>:<관련 id>` | 없음 | AI 없음(`note-related.js`는 AI를 부르지 않음). 별로예요 받은 짝은 다음 계산에서 빼고, 좋아요 받은 짝은 위로 — 규칙만 |
+
+- 공용 학습 함수(계획): `supabase/functions/_shared/feedback-learn.ts` — 입력(곳 이름, 켜진 의견 글, 평가 받은 항목 첫 줄, 지금 칩) → 지시문(곳마다 한 줄 다름) → 답 검사(곳마다 글자 수·개수) → 칩 후보 + 의견별 '반영' 한 줄. 읽기는 `now_interests`가, 주간보고는 `weekly_review`가 부르고, 브리핑·잊지 말기는 새 쓰임 `feedback_learn`(하루 2회, `place` 칸)이 부른다.
+- AI에 보내는 것: 그 곳의 켜진 의견 글(최근 20개, 300자까지, 연락처·비밀 모양·가족 낱말 거름)·평가 받은 항목의 **첫 줄(60자)**·지금 칩. 다른 곳의 의견은 보내지 않는다. 텔레그램·통화·가족 기록 재료는 어떤 곳에서도 쓰지 않는다. 답은 믿지 않는 입력(4·6절 검사 그대로).
+- 붙이는 순서(사용자 결정): **읽기 추천 → 주간보고 → 브리핑 → 잊지 말기 → 노트 관련**. 공용 부품은 첫 곳(읽기 추천 ③)에서 만들고, 뒤 곳은 붙이기 PR 하나씩(8절).

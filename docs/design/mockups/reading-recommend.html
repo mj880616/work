@@ -79,6 +79,27 @@ details.fold[open]>summary::before{transform:rotate(45deg)}
 .sheet .hd{font-size:12px;color:var(--muted);padding:0 14px 4px}
 .sheet .opt{display:flex;justify-content:space-between;align-items:center;min-height:44px;padding:0 14px;border-top:1px solid var(--line);font-size:var(--t)}
 .sheet .opt.on::after{content:"✓";color:var(--sel-line)}
+/* 공용 의견 칸(FEEDBACK-의견칸) */
+.fb-btn{height:var(--h);border:0;background:transparent;color:var(--sel-line);font:600 var(--t)/1 inherit;padding:0 6px;white-space:nowrap;cursor:pointer}
+.fb{background:var(--surface);border:1px solid var(--line);display:flex;flex-direction:column;min-height:0}
+.fb.sheetish{border-radius:12px 12px 0 0;box-shadow:0 -2px 10px rgb(0 0 0/8%)}
+.fb.side{border-radius:8px}
+.fb-hd{display:flex;align-items:center;gap:6px;min-height:40px;padding:0 10px;border-bottom:1px solid var(--line);font-size:var(--t);font-weight:600}
+.fb-hd .x{margin-left:auto;width:32px;height:32px;border:0;background:transparent;color:var(--muted);font-size:16px;cursor:pointer}
+.fb-sec{padding:6px 10px;border-bottom:1px solid var(--line)}
+.fb-lab{font-size:11px;color:var(--muted);margin-bottom:4px}
+.chip.cand{border-style:dashed}
+.chip.off{color:var(--faint);text-decoration:line-through}
+.fb-list{padding:0 10px;overflow:auto;flex:1}
+.fb-foot{display:flex;gap:6px;padding:8px 10px;border-top:1px solid var(--line)}
+.fb-foot textarea{flex:1;min-width:0;height:var(--h);resize:none;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink);padding:6px 8px;font:var(--t) inherit}
+.fb-dim{position:relative;flex:1;display:flex;flex-direction:column;justify-content:flex-end;background:rgb(0 0 0/18%)}
+.place{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:8px 10px;font-size:var(--t);display:flex;flex-direction:column;gap:4px;width:300px;flex:none}
+.place .ttl{font-size:11px;color:var(--faint)}
+.place .hrow2{display:flex;align-items:center;gap:6px;border-bottom:1px solid var(--line);padding-bottom:4px}
+.place .ln{display:flex;align-items:center;gap:4px;min-height:30px}.place .ln span{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.place .ln .rate{display:flex}
+.grip{color:var(--faint);font-size:14px;width:14px}
 .hidden{display:none!important}
 @media (max-width:460px){main{padding:8px}.phone{width:100%}}
 </style></head><body><main>
@@ -107,6 +128,34 @@ details.fold[open]>summary::before{transform:rotate(45deg)}
 <h2>3. PC 1280</h2>
 <p class="note">왼쪽 메뉴 '읽기' 묶음(S73-51 뒤). 목록 오른쪽 칸에 의견·키워드를 늘 펼쳐 둠(폰은 접힘).</p>
 <div class="pcwrap"><div class="pc" id="pc"></div></div>
+
+<h2>4. 공용 의견 칸 — 모든 곳이 같은 부품 (2026-11-29 사용자 결정)</h2>
+<p class="note">머리 줄 '의견 n' → 폰은 아래 판, PC는 옆 칸. 맨 위 '지금 반영 중' 칩(AI가 의견을 정리한 규칙, 고치기·끄기) → 누적 의견(날짜·덧붙이기·끄기·지우기) → 맨 아래 입력칸 + [남기기]. 위 1·2장의 '이런 걸 추천해 줘' 접힌 줄은 이 판으로 바뀐다.</p>
+<div class="row2">
+ <div><p class="cap">⑤ 폰 412 — 추천 머리 '의견 3'을 누름 → 아래 판</p>
+ <div class="phone"><div class="ph-top">추천</div>
+  <div class="ph-body" style="min-height:0;padding-bottom:0"><div class="hrow"><button class="pick">날짜: 오늘 · 15</button><span class="sp"></span><button class="fb-btn">의견 3</button><button class="more" aria-label="더 보기">⋯</button></div></div>
+  <div class="fb-dim" style="min-height:560px"><div class="fb sheetish" data-fb="read"></div></div>
+  <div class="ph-bar"><span>홈</span><span>노트</span><span>일정</span><span><b>읽기</b></span><span>메뉴</span></div></div></div>
+ <div><p class="cap">⑥ 같은 판 — 칩 누르기(고치기·끄기)·의견 ⋯(덧붙이기·끄기·지우기)</p>
+ <div class="phone"><div class="ph-top">추천</div>
+  <div class="fb-dim" style="min-height:604px"><div class="fb sheetish" data-fb="read2"></div></div>
+  <div class="ph-bar"><span>홈</span><span>노트</span><span>일정</span><span><b>읽기</b></span><span>메뉴</span></div></div></div>
+</div>
+
+<h2>5. 붙는 자리 다섯 곳 (순서대로)</h2>
+<p class="note">같은 부품 — 항목 줄 끝 작은 👍 👎, 머리 줄 '의견 n'. 노트 '관련'은 평가만(의견 판 없음).</p>
+<div class="row2">
+ <div class="place"><div class="ttl">1 · 읽기 추천 + 홈 '읽을 만한 글'</div><div class="hrow2"><b>읽을 만한 글</b><span class="sp"></span><button class="fb-btn">의견 3</button><button class="more">⋯</button></div><div class="ln"><span>플랫폼 노동자 산재 보험, 다음 단계</span><span class="rate" data-r></span></div><div class="ln"><span>지역 버스 공영제 다섯 도시 비교</span><span class="rate" data-r></span></div><div class="hint">홈 ⋯ [관심 주제] 창 자리가 이 판(칩 = 관심·제외)</div></div>
+ <div class="place"><div class="ttl">2 · 주간보고 초안 — '=' 손잡이 칸 안</div><div class="hrow2"><span class="grip">=</span><b>2. 주요 사업</b><span class="sp"></span><button class="fb-btn">의견 1</button></div><div class="ln"><span>◦ 가상지부 교섭 3차 진행</span><span class="rate" data-r></span></div><div class="ln"><span>◦ 교육 일정 확정(12월 둘째 주)</span><span class="rate" data-r></span></div><div class="hint">칩 = 주간보고 규칙(확정·후보), 수정본 업로드 학습과 같은 학습</div></div>
+ <div class="place"><div class="ttl">3 · 브리핑 룸 요약</div><div class="hrow2"><b>요약</b><span class="sp"></span><button class="fb-btn">의견 2</button><button class="more">⋯</button></div><div class="ln"><span>요지: 예산 세 항목이 줄었다</span><span class="rate" data-r></span></div><div class="ln"><span>숫자: 전년 대비 −4%</span><span class="rate" data-r></span></div><div class="hint">칩 예: '숫자는 표로'</div></div>
+ <div class="place"><div class="ttl">4 · 잊지 말기 추천</div><div class="hrow2"><b>잊지 말기</b><span class="sp"></span><button class="fb-btn">의견 0</button></div><div class="ln"><span>메모 → 사업 '교육 기획'에 붙이기?</span><span class="rate" data-r></span></div><div class="ln"><span>사진 → 조직 'A노조'에 붙이기?</span><span class="rate" data-r></span></div><div class="hint">칩 예: '사진 메모는 사업에 붙이지 마'</div></div>
+ <div class="place"><div class="ttl">5 · 노트 '관련' (평가만)</div><div class="hrow2"><b>관련</b></div><div class="ln"><span>가상지부 회의 메모</span><span class="rate" data-r></span></div><div class="ln"><span>교육 자료 초안</span><span class="rate" data-r></span></div><div class="hint">AI 없음 — 별로예요 짝은 다음에 빠짐</div></div>
+</div>
+
+<h2>6. PC 1280 — 옆 칸</h2>
+<div class="pcwrap"><div class="pc" style="grid-template-columns:200px 1fr"><div class="side"><a>홈</a><a>노트</a><a>일정</a><div class="grp">읽기</div><a class="sub">읽을 거리</a><a class="sub on">추천</a><a class="sub">저장한 글</a></div>
+ <div class="pc-main"><div class="pc-col" id="pcList"></div><div class="fb side" data-fb="pc"></div></div></div></div>
 </main>
 <script>
 const UP='<svg viewBox="0 0 24 24"><path d="M7 10v10H4V10zM7 10l4-7c1.5 0 2.5 1 2.2 2.6L12.6 9H19a2 2 0 0 1 2 2.3l-1.3 7A2 2 0 0 1 17.7 20H7"/></svg>';
@@ -154,4 +203,13 @@ function phones(lay){
 document.querySelectorAll('[data-lay]').forEach(b=>b.addEventListener('click',()=>{document.querySelectorAll('[data-lay]').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));phones(b.dataset.lay);}));
 document.addEventListener('click',e=>{const b=e.target.closest('.rate button');if(!b)return;const on=b.getAttribute('aria-pressed')==='true';b.parentElement.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed','false'));if(!on)b.setAttribute('aria-pressed','true');});
 phones('b');
+
+const FB_CHIPS={like:[['노동',0],['플랫폼',1],['공공교통',0],['산재 판결',1],['AI 코딩 사례',1]],avoid:[['이적설',0],['연예',1]]};
+const fbChips=(open)=>`<div class="fb-sec"><div class="fb-lab">지금 반영 중 · AI가 의견을 정리한 것 — 눌러서 고치기·끄기</div><div class="chips"><span class="lab">더 보기</span>${FB_CHIPS.like.map(([w,ai])=>`<span class="chip ${ai?'cand':''}">${w}${ai?'<i>AI</i>':''}<button aria-label="${w} 지우기">×</button></span>`).join('')}<span class="chip add">＋</span></div><div class="chips" style="margin-top:4px"><span class="lab">덜 보기</span>${FB_CHIPS.avoid.map(([w,ai])=>`<span class="chip neg ${ai?'cand':''}">${w}${ai?'<i>AI</i>':''}<button aria-label="${w} 지우기">×</button></span>`).join('')}<span class="chip off">통계 단신</span></div>${open?'<div class="sheet" style="margin-top:6px;border-radius:8px;box-shadow:none"><div class="hd">\'플랫폼\' (AI 후보 · 좋아요 4개 글·의견 11.27에서)</div><div class="opt">확정</div><div class="opt">고치기</div><div class="opt">끄기</div></div>':''}</div>`;
+const fbList=(menu)=>`<div class="fb-list">${WISH.map(([t,d,got,rep,off],i)=>`<div class="wish ${off?'off':''}"><span class="txt">${t}</span><button class="more" aria-label="의견 메뉴">⋯</button><span class="meta">${d}${off?' · 꺼짐':''}</span><span class="got">반영: ${got}</span>${rep.map(([r,rd])=>`<div class="reply">${r}<span class="meta">${rd}</span></div>`).join('')}${menu&&i===0?'<div class="reply" style="border-left-color:var(--sel-line)"><span class="hint">덧붙이기…</span></div>':''}</div>`).join('')}</div>`;
+const fbFoot=`<div class="fb-foot"><textarea placeholder="이런 글을 더 / 덜 보고 싶어요" aria-label="의견"></textarea><button class="tbtn">남기기</button></div>`;
+const fbPanel=(open,menu)=>`<div class="fb-hd">의견 3 <span class="cnt">읽기 추천</span><button class="x" aria-label="닫기">✕</button></div>${fbChips(open)}${fbList(menu)}${fbFoot}`;
+document.querySelectorAll('[data-fb]').forEach(el=>{const k=el.dataset.fb;el.innerHTML=fbPanel(k==='read2',k==='read2');if(k!=='pc')el.style.maxHeight='520px';});
+document.querySelectorAll('[data-r]').forEach((el,i)=>{el.innerHTML=`<button type="button" aria-label="좋아요" aria-pressed="${i%3===0}">${UP}</button><button type="button" aria-label="별로예요" aria-pressed="false">${DN}</button>`;});
+document.getElementById('pcList').innerHTML=`<div class="hrow"><button class="pick">날짜: 오늘 · 15</button><span class="sp"></span><button class="fb-btn">의견 3</button><button class="more">⋯</button></div>`+list();
 </script></body></html>
