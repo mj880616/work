@@ -6,5 +6,7 @@ import {readFileSync} from 'node:fs';
 test('signInWithSession: 이동은 evaluate가 값을 돌려준 뒤 다음 틱에 한다', () => {
   const src = readFileSync(new URL('./app-e2e/helpers/session-login.mjs', import.meta.url), 'utf8');
   assert.doesNotMatch(src, /^\s*location\.replace\(/m, 'evaluate 안에서 바로 location.replace 금지');
-  assert.match(src, /setTimeout\(\(\)=>location\.replace\(target\),0\)/);
+  // 다음 틱은 MessageChannel(시계를 멈춘 시험에서도 돈다). setTimeout은 page.clock이 멈추면 돌지 않는다.
+  assert.match(src, /tick\.port1\.onmessage=\(\)=>location\.replace\(target\);tick\.port2\.postMessage\(0\)/);
+  assert.doesNotMatch(src, /setTimeout\(\(\)=>location\.replace/);
 });
