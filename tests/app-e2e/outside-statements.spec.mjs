@@ -549,10 +549,18 @@ for (const width of [412, 690, 1280]) test(`VIEW-탭거르기통일 ${width}: �
   await expect(root(page).locator('[data-os-list] [data-nw-key]').first()).toBeVisible();
   await expect(root(page).locator('[data-now-panel-all]')).toBeHidden();
   await expect.poll(() => server.prefs.value?.news_tab).toBe('movement');
+  // 화면 열 때 한 번에 최종 모양: ▾ 상자가 처음 보이는 순간부터 글자·탭 칸 수가 바뀌지 않는다(늦게 덮어쓰기 없음).
+  await page.addInitScript(() => {
+    window.__vfSeen = [];
+    const look = () => { const b = document.querySelector('[data-nw-media]'); if (!b || !b.getClientRects().length) return; const v = `${b.textContent}|${document.querySelectorAll('#outsideRoot [data-os-tab]').length}|${b.className.includes('is-set')}`; if (window.__vfSeen.at(-1) !== v) window.__vfSeen.push(v); };
+    new MutationObserver(look).observe(document, { subtree: true, childList: true, characterData: true, attributes: true });
+  });
   await page.reload();
   await expect(page.locator('#appView')).toHaveClass(/kptu-ui-ready/, { timeout: 20000 });
   await expect(root(page)).toHaveAttribute('data-tab', 'movement');
   await expect(page.locator('[data-nw-media]:visible')).toHaveText('매체: 사회운동 묶음');
+  await page.waitForTimeout(800);
+  expect(await page.evaluate(() => window.__vfSeen)).toEqual(['매체: 사회운동 묶음|3|true']);
   // 내 프로필 '탭·거르기 바탕색': 열다섯 칸, 기본 회색 → 남색.
   await page.evaluate(() => window.KPTURouter.go('profile'));
   await page.locator('#psRoot [data-ps-open="tone"]').click();
