@@ -248,7 +248,7 @@ export const orderLines = (lines, order) => (rowOrderOf(order) === 'desc' ? [...
 // RECORD-보고용글잘림(요청함 11/10): 보고용 글(report_body)은 명진이 직접 쓴 글이라 자르지 않는다 — 줄바꿈·겹친 띄어쓰기만 한 칸으로(cleanBody).
 // 60자 한 줄 규칙(record-oneline.mjs)은 AI·원문에서 만든 한 줄에만 쓴다. 표·복사·한글 파일·확정 사진이 모두 이 text를 쓴다.
 export const reportLine = body => cleanBody(body);
-// 줄 글: 보고용 글이 있으면 그 글 전체. 다만 예전 [보고용으로 수정]이 원문을 통째로 채워 그대로 저장된 보고용 글(원문과 같은 글)은
+// 줄 글: 보고용 글이 있으면 그 글 전체. 다만 예전 [수정](보고용 글)이 원문을 통째로 채워 그대로 저장된 보고용 글(원문과 같은 글)은
 // 명진이 쓴 글이 아니라 원문이므로 원문 한 줄 규칙대로(item.text). 저장된 값은 그대로.
 export function reportText(item, report) {
   if (report == null) return item.text;
@@ -256,13 +256,13 @@ export function reportText(item, report) {
   if (!full) return item.text;
   return item.full != null && String(item.full).trim() && full === cleanBody(item.full) ? item.text : full;
 }
-// 줄 하나에 그 주 표시를 입힌다. report = 저장된 보고용 글 원래 모양(줄바꿈 포함, [보고용으로 수정] 칸에 그대로 채움).
+// 줄 하나에 그 주 표시를 입힌다. report = 저장된 보고용 글 원래 모양(줄바꿈 포함, [수정](보고용 글) 칸에 그대로 채움).
 export const lineOf = (item, mark) => {
   const report = mark?.report_body != null ? String(mark.report_body) : null;
   // S67-36: 글 맨 앞에 줄 날짜와 같은 날짜가 또 있으면 떼고 보인다(same-day-lead.mjs — 원문·보고용 글은 그대로, orig는 비교용이라 그대로).
   return {...item, orig: item.text, text: dropLineDay(reportText(item, report), item), report, edited: report != null, choice: mark?.choice ?? null, id: lineId(item.kind, item.key)};
 };
-// [보고용으로 수정] 칸에 채울 글: 저장된 보고용 글 전체 → 없으면 원문(표시 기호만 걷어낸 줄들, 자르지 않음) → 원문이 없는 줄(일정·사업 보고)은 줄 글.
+// [수정](보고용 글) 칸에 채울 글: 저장된 보고용 글 전체 → 없으면 원문(표시 기호만 걷어낸 줄들, 자르지 않음) → 원문이 없는 줄(일정·사업 보고)은 줄 글.
 // '…'를 붙여 자른 한 줄은 칸에 넣지 않는다(그대로 저장하면 뒷부분이 사라지므로).
 export function editBase(line) {
   if (line?.report != null) return line.report;
