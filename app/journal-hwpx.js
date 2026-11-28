@@ -1210,9 +1210,10 @@ export function mountWeeklyHwpx(host, {getWeek, onCarry, onMemory, onDraft, onFl
       say('한글(.hwp) 파일로 바꾸는 중…');
       const f = await asHwp(b);
       if (mine !== run || state !== s) return;
+      // 파일은 먼저 내려받는다(누른 뒤 곧바로 — 자료실 저장을 기다리면 브라우저가 누름과 떨어진 내려받기로 보고 파일 이름을 버린다).
+      download(f.bytes, f.name, f.type);
       const c = weekConfirmed();
       if (c?.final) {
-        download(f.bytes, f.name, f.type);
         say(`"${f.name}"을(를) 내려받았어요. 이번 주 최종본은 업로드한 수정본 그대로예요.${fellNote(f)}${b.docNote ? ` ${b.docNote}` : ''}`, f.fell ? 'error' : 'ok');
         void recordIssued(s, b.bytes); return;
       }
@@ -1223,7 +1224,6 @@ export function mountWeeklyHwpx(host, {getWeek, onCarry, onMemory, onDraft, onFl
       if (mine !== run) return;
       const ok = result.kind === 'created' || result.kind === 'replaced';
       if (ok) toWeeklyFolder(result.document?.id ?? prev);
-      download(f.bytes, f.name, f.type);
       state.saved = result;
       say(ok ? `"${f.name}"을(를) 내려받았어요. 다음 주 바탕으로 자료실에도 저장했어요.${fellNote(f)}${b.docNote ? ` ${b.docNote}` : ''}` : `"${f.name}"을(를) 내려받았어요. 자료실에는 저장하지 못했어요 — ${result.message}${fellNote(f)}`, ok && !f.fell ? 'ok' : 'error');
       if (ok && s.store) {
