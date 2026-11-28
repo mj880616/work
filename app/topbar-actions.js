@@ -12,6 +12,9 @@ import {openHelp} from './help-link.js'; // S69-71: 계정 메뉴 '앱 정보' �
 import {installPlan,isStandalone,runInstall} from './pwa-install.mjs'; // S63-09 PC도우미구분: PC 브라우저 계정 메뉴 [PC에 앱 설치] // APP-앱내려받기버튼: 계정 메뉴 '앱 내려받기'(윈도우 PC는 보조 프로그램)
 import './keyboard-keys.js'; // UI-PC손맛묶음 ②: 전체 검색 단축키·본문으로 가기·목록 ↑↓·Enter
 import {isWide,placeAnchored,followAnchor,clearAnchored} from './anchored-popup.js';
+// UPDATE-기록숨김(2026-11-28 사용자 결정): 운영자 '업데이트 기록' 줄은 계정 메뉴에 두지 않는다(업데이트 소식만). 줄 만들기·누르기 길은 그대로 두고 이 값 하나로 끈다.
+// 다시 켤 때: true로 바꾸고 app-router.js·view-loader.js VIEW_ALIAS의 updates:'home'을 지운다.
+const UPDATES_LOG_ENTRY=false;
 (()=>{
 'use strict';
 if(window.__KPTU_TOPBAR_ACTIONS__)return;
@@ -66,7 +69,7 @@ const accounts=logoutButtons.map(logout=>{
 // S68-36 메뉴 창 정리(명진 11/23 확정): 계정 줄은 두 묶음 — 자주 안 쓰는 설정 링크(내 프로필 · 업데이트 소식 · 앱 정보 · 쓰는 법(S69-71) · 메뉴 수정 · 화면 색 · 잠금 · 의견 보내기)
 // 다음에 운영자 줄(업데이트 기록 · 가입자 현황 · 받은 의견 — 보이는 조건은 그대로 서버 기능 확인 결과), 맨 끝 로그아웃. PC 계정 메뉴도 같은 순서.
 function settingsRows(a){return [a.profile,a.whatsnew,a.appInfo,a.help,a.appInstall,a.appDl,a.menuEdit,a.theme,a.lockRow,a.feedback].filter(Boolean)}
-function opsRows(a){return [a.updates,a.signups,a.inbox]}
+function opsRows(a){return [UPDATES_LOG_ENTRY?a.updates:null,a.signups,a.inbox].filter(Boolean)}
 // APP-앱내려받기버튼: 계정 메뉴의 '앱 내려받기' 줄 하나(사이드바·위쪽 계정 메뉴가 같은 모양). 주소는 배포 때 정한 최신 폰 앱 판(app/phone-app.json)을 읽어 채운다.
 // BASKET-노조플러스업로드: 윈도우 PC 브라우저에서는 같은 줄이 최신 PC 보조 프로그램(WORK ON+ 파일 올리기) 설치 파일(app/pc-app.json), 누르면 설명·경고 안내.
 function appDownloadRow(){
@@ -220,7 +223,7 @@ function fillVersion(){
   if(versionFilled)return;versionFilled=true;
   import('./release-notes-read.js').then(async m=>{
     if(!await m.canReadReleaseNotes()){versionFilled=false;return}
-    accounts.forEach(account=>{account.updates.hidden=false;account.inbox.hidden=false;account.signups.hidden=false});
+    accounts.forEach(account=>{account.updates.hidden=!UPDATES_LOG_ENTRY;account.inbox.hidden=false;account.signups.hidden=false});
     void fillFeedbackCount();
   }).catch(()=>{versionFilled=false});
 }
@@ -295,8 +298,8 @@ window.addEventListener('kptu:view-changed',event=>{
   const name=document.querySelector('[data-mobile-view-name]');if(name){name.textContent=home?'':({basket:document.getElementById('basketView')?.dataset.kind==='note'?'노트':'잊지 말기',calendar:'일정',tasks:'할 일',diary:'하루 기록',projects:word('사업영역 관리'),team:'조직·사업',meetings:'조직·사업',weekly:'조직·사업',library:'자료실',files:'파일',hwp:'HWP 편집',profile:'내 프로필',updates:'업데이트 기록',whatsnew:'업데이트 소식',help:'쓰는 법',lock:'잠금',feedback:'받은 의견',signups:'가입자 현황',search:'검색',photos:'사진',calls:'통화',telegram:'텔레그램 소식',arsenal:'아스날',outside:'읽을 거리',reading:'저장한 글',brief:'브리핑 룸'})[event.detail?.view]||'';const head=name.closest('.mobile-shell-header');if(head)head.hidden=!name.textContent}
 });
 // [+ 추가] (UI-디자인손질 8, BASKET-업데이트통합 PR 2, ED③): openWriter('update') opens the update's big window (update-window.js) with no place
-// (= the basket). QUICK-입력정리: [+ 추가] no longer offers it; only the phone app's home widget [업데이트] still opens it (KPTUQuickWrite) —
-// left in place until the widget's own change is decided (PR 본문 보고).
+// (= the basket). QUICK-입력정리: [+ 추가] no longer offers it. SHARE-노트로(2026-11-28): the phone widget [업데이트] cell is gone too, so no
+// screen calls KPTUQuickWrite.open('update') now; it stays only because the browser tests open the update window through it (PR 본문 '범위 밖 발견사항').
 // [노트] opens the note's (note-window.js). Each saves through its existing owner-RLS path and the window closes (저장하고 닫기). A saved
 // note then opens on the basket's [노트] side. Text closed without saving stays in this tab's memory for the next time only
 // (never in browser storage).
@@ -642,7 +645,7 @@ async function openEventWindow(task){
     if(task)document.querySelector('#eventModal [data-event-mode="task"]')?.click();
   }catch(error){console.error('quick add',error);writeToast('추가 창을 열지 못했어요. 다시 시도해 주세요.')}
 }
-// WIDGET-여러개 ①: 폰 앱 홈 위젯 [업데이트]·[할 일]·[노트] 칸은 이 [+ 추가]와 같은 창을 연다(phone-widget-write.js가 부름). 새 저장 길 없음.
+// WIDGET-여러개 ①: 폰 앱 홈 위젯 [할 일]·[노트] 칸은 이 [+ 추가]와 같은 창을 연다(phone-widget-write.js가 부름). 새 저장 길 없음.
 window.KPTUQuickWrite={open(kind){
   if(kind==='update'||kind==='note')return openWriter(kind);
   if(kind==='task')return openEventWindow(true);

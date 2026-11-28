@@ -1,7 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { openWeeklyTab, openDayHome } from './helpers/weekly-tab.mjs';
 import { openHome } from './helpers/home-entry.mjs';
-import { testOrigin } from './helpers/test-origin.mjs';
 import { openBasketUpdate } from './helpers/forget-view.mjs';
 
 // BASKET-일지로남기기: an update that fits no organization or project can be kept as a work-journal memo from its list row ⋯ or
@@ -51,30 +50,12 @@ async function fixture(page, width) {
   // 줄이 눌러 보는 도중 끼어든다(#3278). 바로 거절로 답하고 횟수를 센다 — 시험은 그 답이 화면에 그려진 뒤에 ⋯ 를 누른다.
   const hwpOpens = { n: 0 };
   await page.route(u => u.origin === SB && u.pathname === '/functions/v1/document-actions', r => { hwpOpens.n++; return r.fulfill({ status: 400, json: { ok: false, error: '시험용 거절' } }); });
-  await page.context().grantPermissions(['clipboard-read', 'clipboard-write'], { origin: testOrigin });
   await page.evaluate(() => window.KPTURouter.go('basket'));
   await expect(page.locator(`[data-basket-row="${A}"]`)).toBeVisible();
   // holdRereads(): 표시를 바꾼 뒤의 읽기를 release()까지 붙잡는다(연 화면 유지로 옛 자료를 그린 채 다시 읽는 중인 상태).
   return { rows, writes, errors, hwpOpens, holdRereads: () => { hold = new Promise(ok => { release = () => { hold = null; ok(); }; }); }, release: () => release() };
 }
 const press = async (page, l, width) => { await expect(l).toBeVisible(); if (width < 761) await l.tap(); else await l.click(); };
-// JOURNAL-주간정리다듬기 ①·WEEKLY-한흐름확정 ②: the draft is copied by [주간 정리]'s ⋯ → [글로 복사] beside [확정하고 한글 파일 받기]
-// (end of 5. 주요 일정). This goes to [주간 정리], opens that ⋯, presses [글로 복사], waits for the copy notice and comes back to [하루].
-// [주간 정리]를 연 뒤 바탕 파일 열기 답(위 hwp-open 거절)이 화면에 그려질 때까지 기다린다 — 그 줄이 나중에 끼어들어 ⋯ 를 닫지 않게.
-const weekSettled = async (page, f) => {
-  await expect.poll(() => f.hwpOpens.n).toBeGreaterThan(0);
-  await expect(page.locator('#journalRoot [data-hwpx-status]')).not.toBeEmpty();
-};
-const copyDraft = async (page, width, f) => {
-  await openWeeklyTab(page);
-  await weekSettled(page, f);
-  await page.locator('#journalRoot [data-journal-status]').evaluate(e => { e.textContent = ''; });
-  await press(page, page.locator('#journalRoot [data-weekly-flow-confirm] details.row-more summary'), width);
-  await press(page, page.locator('#journalRoot [data-weekly-flow-confirm] [data-hwpx-copy]'), width);
-  await expect(page.locator('#journalRoot [data-journal-status]')).toContainText('복사');
-  await openDayHome(page);
-  await expect(page.locator('#journalRoot [data-journal-day]')).toBeVisible();
-};
 const rowMenu = page => page.locator('#basketRowMenu');
 const rowMore = (page, id) => page.locator(`[data-basket-row-more="${id}"]`);
 const row = (page, id) => page.locator(`[data-basket-row="${id}"]`);
@@ -95,7 +76,7 @@ async function expectNoOthers(page) {
 }
 
 for (const width of [390, 1280]) {
-  test(`[업무일지에 남기기] from the row ⋯: leaves 미분류, shows under 기타 메모 and in the weekly draft, [업무일지에서 빼기] brings it back ${width}`, async ({ page }, info) => {
+  test(`[업무일지에 남기기] from the row ⋯: leaves 미분류, [업무일지에서 빼기] brings it back ${width}`, async ({ page }, info) => {
     const f = await fixture(page, width);
     // A plain update offers the item before 삭제; it leaves 미분류 at once and the 5-second undo notice appears.
     await press(page, rowMore(page, A), width);
@@ -123,15 +104,6 @@ for (const width of [390, 1280]) {
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     if (SHOT_DIR && width === 390) await page.screenshot({ path: `${SHOT_DIR}/journal-memo-journal-390.png` });
     await page.screenshot({ path: info.outputPath(`journal-memo-journal-${width}.png`), fullPage: true });
-    // [주간보고 초안 복사] (양식 순서, 2026-10-21): 기타 메모는 참고에 그 날짜로, 미분류는 4. 산하 조직 현황에.
-    await copyDraft(page, width, f);
-    const lines = (await page.evaluate(() => navigator.clipboard.readText())).split('\n');
-    const memo = lines.indexOf('◦ 기타 메모'), unsorted = lines.indexOf('◦ 미분류');
-    expect(memo).toBeGreaterThan(lines.indexOf('참고'));
-    expect(lines[memo + 1]).toBe('- 10월 6일(화) 합성 기타 메모 하나');
-    expect(unsorted).toBeGreaterThan(lines.indexOf('4. 산하조직 현황'));
-    expect(lines[unsorted + 1]).toBe('- 10월 6일(화) 합성 미분류 업데이트');
-    expect(lines.filter(l => l.includes('합성 기타 메모 하나'))).toHaveLength(1);
     // [업무일지에서 빼기] from the update's detail ⋯ (S71-58: a handled update is opened by its address) removes only the mark: back in 미분류.
     await page.evaluate(() => window.KPTURouter.go('basket'));
     await expect(row(page, B)).toBeVisible(); await expect(row(page, A)).toHaveCount(0);
@@ -152,34 +124,6 @@ for (const width of [390, 1280]) {
     expect(f.errors).toEqual([]);
   });
 
-  // S67-01: 업무일지에 남긴 뒤 하루 화면이 옛 자료를 그린 채 정리함을 다시 읽는 중에 [글로 복사]를 눌러도, 다시 읽기를 기다려 기타 메모가 초안에 들어간다.
-  test(`[글로 복사] while the basket is being re-read after the mark waits for it ${width}`, async ({ page }) => {
-    const f = await fixture(page, width);
-    await openJournal(page, width);
-    await page.evaluate(() => window.KPTURouter.go('basket'));
-    await expect(row(page, A)).toBeVisible();
-    await press(page, rowMore(page, A), width);
-    await press(page, rowMenu(page).getByRole('button', { name: '업무일지에 남기기', exact: true }), width);
-    await expect(row(page, A)).toHaveCount(0);
-    await expect.poll(() => f.writes.length).toBe(1);
-    f.holdRereads();
-    await openJournal(page, width);
-    await openWeeklyTab(page);
-    await weekSettled(page, f);
-    await page.locator('#journalRoot [data-journal-status]').evaluate(e => { e.textContent = ''; });
-    await press(page, page.locator('#journalRoot [data-weekly-flow-confirm] details.row-more summary'), width);
-    await press(page, page.locator('#journalRoot [data-weekly-flow-confirm] [data-hwpx-copy]'), width);
-    // 다시 읽기가 끝나기 전에는 복사하지 않는다.
-    await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
-    await expect(page.locator('#journalRoot [data-journal-status]')).not.toContainText('복사');
-    f.release();
-    await expect(page.locator('#journalRoot [data-journal-status]')).toContainText('복사');
-    const lines = (await page.evaluate(() => navigator.clipboard.readText())).split('\n');
-    const memo = lines.indexOf('◦ 기타 메모');
-    expect(memo).toBeGreaterThan(lines.indexOf('참고'));
-    expect(lines[memo + 1]).toBe('- 10월 6일(화) 합성 기타 메모 하나');
-    expect(f.errors).toEqual([]);
-  });
   test(`[업무일지에 남기기] from the update detail ⋯, then [되돌리기] within 5 seconds ${width}`, async ({ page }) => {
     const f = await fixture(page, width);
     await press(page, row(page, B), width);

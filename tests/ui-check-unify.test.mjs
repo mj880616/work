@@ -27,12 +27,10 @@ test('체크칸 줄은 한 줄(☐ 글자)이고 목록 점이 없다', () => {
   assert.ok(list.includes('list-style:none') && list.includes('padding:0'));
 });
 
-test('한글 상자 "다음 주에도 쓸까요?" 목록은 공용 체크 목록을 쓴다', () => {
+test('한글 상자 "다음 주에도 쓸까요?" 목록은 없앴다(WEEKLY-아래칸파일만 — 일정 기억은 묻지 않고 저절로)', () => {
   const js = read('journal-hwpx.js');
-  const i = js.indexOf('function renderRemember');
-  const part = js.slice(i, js.indexOf('\n  }\n', i));
-  assert.match(part, /el\('ul', 'check-list/);
-  assert.match(part, /label\.append\(box_, text\)/);
+  assert.doesNotMatch(js, /function renderRemember|data-hwpx-remember|hwpxRememberGo/);
+  assert.match(js, /function rememberNow\(s\)/);
 });
 
 test('화면 CSS는 보이는 체크칸의 크기·색을 따로 정하지 않는다(공용 규칙 하나)', () => {

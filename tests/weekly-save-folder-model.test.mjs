@@ -46,7 +46,7 @@ test('안내 글: 폴더 길을 그대로 보이고, 화면 글 기준의 금지
   for (const v of Object.values(WEEKLY_FOLDER_TEXT)) assert.doesNotMatch(typeof v === 'function' ? v('x') : v, /고쳤어요/);
 });
 
-test('붙는 곳: [확정] 저장과 ② [올리기] 저장 두 곳 모두 저장 폴더로 보내고, 폴더 이름을 코드에 두지 않는다', () => {
+test('붙는 곳: [주간 보고 초안 받기] 개인본 저장과 [수정본 업로드]·[교체] 저장 두 곳 모두 저장 폴더로 보내고, 폴더 이름을 코드에 두지 않는다', () => {
   const src = readFileSync(new URL('../app/journal-hwpx.js', import.meta.url), 'utf8');
   assert.equal((src.match(/toWeeklyFolder\(result\.document\?\.id/g) || []).length, 2);
   assert.match(src, /import\('\.\/weekly-save-folder\.js'\)\.then\(m => m\.fileWeeklyReport\(/);
