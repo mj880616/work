@@ -10,10 +10,10 @@ for(const width of [360,390,686,760,761,1023,1024,1280,1440])test(`toolbar one r
   for(const [view,name] of (width<761?[['list','목록 보기'],['month','월간 보기']]:[['list','목록 보기'],['week','주간 보기'],['month','월간 보기']])){
     const button=toolbar.getByRole('button',{name,exact:true});await expect(button).toBeVisible();await expect(button.locator('svg')).toHaveCount(1);
     const rect=await button.boundingBox();expect(rect.width).toBe(44);expect(rect.height).toBe(32); // VIEW-탭거르기통일: 공용 ⑤ — 붙은 네모 칸 32px, 아이콘 칸 폭은 누르는 폭과 같은 44px, 누르는 범위는 아래 targets에서 44px
-    // VIEW-탭거르기통일: 칸은 같은 폭, 묶음 양끝에 붙고 이웃 칸과 선 하나(0.5px)로 겹친다.
+    // VIEW-탭거르기통일: 칸은 같은 폭, 묶음 양끝에 붙고 이웃 칸과 선 하나(0.5px, 화면 배율에 따라 0~1px로 그려짐)로 겹친다.
     const cells=await toolbar.locator('.calendar-view-switch').evaluate(el=>{const r=el.getBoundingClientRect(),bs=[...el.querySelectorAll('button')].filter(b=>!b.hidden).map(b=>b.getBoundingClientRect());return {left:r.left,right:r.right,bs:bs.map(b=>({left:b.left,right:b.right,width:b.width}))};});
     expect(cells.bs[0].left-cells.left).toBe(0);expect(cells.right-cells.bs.at(-1).right).toBe(0);
-    for(let i=1;i<cells.bs.length;i++){expect(cells.bs[i].left-cells.bs[i-1].right).toBeCloseTo(-0.5,1);expect(cells.bs[i].width).toBe(cells.bs[0].width);}
+    for(let i=1;i<cells.bs.length;i++){const gap=cells.bs[i].left-cells.bs[i-1].right;expect(gap).toBeLessThanOrEqual(0);expect(gap).toBeGreaterThanOrEqual(-1);expect(cells.bs[i].width).toBe(cells.bs[0].width);}
     await button.click();await expect(button).toHaveAttribute('aria-pressed','true');
     await expect(toolbar.locator('[data-calendar-view][aria-pressed="true"]')).toHaveCount(1);
     const surface=await page.evaluate(()=>{const e=document.createElement('span');e.style.backgroundColor='var(--kptu-surface)';document.body.append(e);const c=getComputedStyle(e).backgroundColor;e.remove();return c;});

@@ -2002,7 +2002,7 @@ button.ds-chip{ position:relative; box-sizing:border-box; display:inline-flex; a
   color:var(--kptu-ink); font-size:var(--ds-text-meta); font-weight:var(--ds-weight-medium); line-height:1; white-space:nowrap; cursor:pointer; }
 button.ds-chip:is([aria-pressed="true"],[aria-checked="true"]){ color:var(--ds-select-ink); background:var(--ds-select-bg); border-color:var(--ds-select-line); }
 /* ⑤ 보기 바꾸기(VIEW-탭거르기통일 2026-11-28 사용자 확정 '1번 각진 묶음 칸', 옛 UI-보기탭한모양 S52-17 알약을 바꿈): 붙은 네모 칸 한 묶음.
-   칸마다 얇은 회색 선(--ds-line), 이웃 칸과 선 하나로 겹침, 묶음 바깥 모서리만 --ds-pick-radius. 고른 칸만 사람별 바탕색(--ds-pick-bg)·그 글자 색(--ds-pick-ink) + 굵게.
+   칸마다 얇은 회색 선(--ds-line, 안쪽 그림자 선 — 테두리가 아니라서 누르는 범위 ::after가 칸 폭 그대로), 이웃 칸과 선 하나로 겹침, 묶음 바깥 모서리만 --ds-pick-radius. 고른 칸만 사람별 바탕색(--ds-pick-bg)·그 글자 색(--ds-pick-ink) + 굵게.
    보이는 높이 --ds-compact-height. 누르는 범위(--kptu-touch-target)가 잘리지 않게 묶음 위아래에 투명 여백(--ds-seg-hit)을 두고 바깥 여백으로 그만큼 뺀다(줄 높이는 보이는 높이 그대로).
    칸 수만큼 폭, 넘치면 옆으로 밀기. 자리(가운데·오른쪽 아래·위)는 화면 규칙이 정하고 모양은 여기 한 곳. */
 .ds-seg{ --ds-seg-hit:calc((var(--kptu-touch-target,44px) - var(--ds-compact-height)) / 2);
@@ -2012,7 +2012,7 @@ button.ds-chip:is([aria-pressed="true"],[aria-checked="true"]){ color:var(--ds-s
   overflow-x:auto; overflow-y:hidden; overscroll-behavior-x:contain; scrollbar-width:none; }
 .ds-seg button.ds-seg-btn{ position:relative; box-sizing:border-box; display:inline-flex; align-items:center; justify-content:center; gap:var(--ds-chip-row-gap); flex:none;
   width:auto; min-width:var(--kptu-touch-target,44px); height:var(--ds-compact-height); min-height:0; margin:0; padding:0 var(--ds-compact-pad-x);
-  border:var(--ds-line-width) solid var(--ds-line); border-radius:0; background:var(--kptu-surface); box-shadow:none;
+  border:0; border-radius:0; background:var(--kptu-surface); box-shadow:inset 0 0 0 var(--ds-line-width) var(--ds-line);
   color:var(--kptu-muted); font-size:var(--ds-compact-text); font-weight:var(--ds-weight-medium); line-height:1; white-space:nowrap; cursor:pointer; }
 /* 이웃 칸은 선 하나로 겹친다(앞 칸 선 위에 겹쳐 그림). 붙은 두 칸(.ds-seg-group) 안도 같다. */
 .ds-seg > * + *,.ds-seg-group > * + *{ margin-left:calc(var(--ds-line-width) * -1); }

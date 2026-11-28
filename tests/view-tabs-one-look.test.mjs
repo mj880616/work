@@ -21,7 +21,7 @@ const MORE = [
 test('⑤ 보기 바꾸기 한 모양(VIEW-탭거르기통일 1번 각진 묶음 칸): 붙은 네모 칸·얇은 선, 고른 칸만 사람별 바탕색·굵게, 밑줄 없음, 넘치면 옆으로 밀기', () => {
   assert.match(six, /\.ds-seg\{[^}]*gap:0;[^}]*border:0;[^}]*background:transparent;[^}]*overflow-x:auto;/);
   assert.match(six, /\.ds-seg\{[^}]*height:calc\(var\(--ds-compact-height\) \+ var\(--ds-seg-hit\) \* 2\)/, '보이는 높이 32px + 누르는 범위 여백');
-  assert.match(six, /\.ds-seg button\.ds-seg-btn\{[^}]*height:var\(--ds-compact-height\);[^}]*border:var\(--ds-line-width\) solid var\(--ds-line\);[^}]*border-radius:0;[^}]*background:var\(--kptu-surface\);[^}]*color:var\(--kptu-muted\);[^}]*font-size:var\(--ds-compact-text\)/);
+  assert.match(six, /\.ds-seg button\.ds-seg-btn\{[^}]*height:var\(--ds-compact-height\);[^}]*border:0;[^}]*border-radius:0;[^}]*background:var\(--kptu-surface\); box-shadow:inset 0 0 0 var\(--ds-line-width\) var\(--ds-line\);[^}]*color:var\(--kptu-muted\);[^}]*font-size:var\(--ds-compact-text\)/);
   assert.match(six, /\.ds-seg > \* \+ \*,\.ds-seg-group > \* \+ \*\{ margin-left:calc\(var\(--ds-line-width\) \* -1\); \}/, '이웃 칸은 선 하나로 겹침');
   assert.match(six, /\.ds-seg > button\.ds-seg-btn:first-child,[^{]*\{ border-top-left-radius:var\(--ds-pick-radius\); border-bottom-left-radius:var\(--ds-pick-radius\); \}/, '묶음 바깥 모서리만');
   // 고른 칸: 누름 단추(aria-pressed)·탭(aria-selected)·라디오(aria-checked) 모두 같은 바탕색(▾ 상자와 같은 --ds-pick-bg).
