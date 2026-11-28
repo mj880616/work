@@ -79,7 +79,7 @@ for (const width of [412, 884, 1440]) {
     for (const b of await cards.evaluateAll(list => list.map(el => { const r = el.getBoundingClientRect(); return {x:r.x, y:r.y, r:r.right, b:r.bottom}; })))
       expect(b.x >= sr.x && b.y >= sr.y && b.r <= sr.x + sr.width + 1 && b.b <= sr.y + sr.height + 1).toBe(true);
     // 고르지 않은 카드는 ×·⋯·손잡이가 안 보인다(폰).
-    if (width < 761) { await expect(page.locator('[data-nb-card="n1"] .nb-more')).toBeHidden(); await expect(page.locator('[data-nb-card="n1"] [data-nb-handle]').first()).toBeHidden(); }
+    if (width < 761) { await expect(page.locator('[data-nb-card="n1"] .nb-more')).toHaveCount(0); await expect(page.locator('[data-nb-card="n1"] [data-nb-handle]').first()).toBeHidden(); }
     // 검색은 보드에서도.
     await (await screenFind(page)).fill('다 노트');
     await expect(cards).toHaveCount(1);
@@ -186,7 +186,7 @@ for (const width of [412, 884]) {
     await expect(other.locator('[data-nb-handle]')).toHaveCount(4);
     for (const h of await other.locator('[data-nb-handle]').all()) await expect(h).toBeVisible();
     expect(await cardAt(other)).toEqual(otherAt);
-    await other.locator('.nb-more').tap();
+    await page.locator('[data-nb-bar] [data-nb-bar-note]').tap(); // BOARD-칸한종류: 고른 카드 막대 […] = 노트 메뉴
     await expect(page.locator('#noteDocMenu')).toBeVisible();
     await page.keyboard.press('Escape');
     expect(await page.evaluate(() => document.documentElement.classList.contains('nb-drag-on'))).toBe(false);

@@ -28,6 +28,31 @@ export const Z_MIN = -100000, Z_MAX = 100000;
 export const SHAPE_W = 120, SHAPE_H = 80; // 새 도형 크기(판 px)
 
 const int = (v, lo, hi) => (Number.isInteger(v) && v >= lo && v <= hi ? v : null);
+// BOARD-칸한종류(사용자 2026-11-28 21:21 "글상자는 일원화하기로 했잖아. +상자든 화살표 뻗어서 만드는 거든. 폰트 크기·굵게·삭제 여부 등"):
+// 보드 위 글 칸은 만드는 길(+ 상자·화살표 끝 새 칸·하위/형제·노트 카드)과 관계없이 한 종류 — 기본 글자 크기·굵기·테두리·모양이 같다.
+// 기본값은 여기 한 곳(글자 크기 단계 기본 2 = 보통, 굵기는 [굵게]로만, 모양 기본 둥근 상자). 만드는 길마다 따로 정하지 않는다.
+export const FONT_MIN = 1, FONT_MAX = 4, FONT_DEFAULT = 2;
+export const BOX_SHAPES = Object.freeze(['round', 'rect', 'pill', 'plain']); // 상자·노트 카드 모양(도형은 SHAPE_KINDS)
+export const BOX_SHAPE_DEFAULT = 'round';
+// 칸 모양 표시(상자·노트 카드 같은 data-*). 색(data-tone)·CSS 변수(decorStyle)는 따로.
+export function lookAttrs(t) {
+  const font = int(t.font, FONT_MIN, FONT_MAX) ?? FONT_DEFAULT;
+  return ` data-shape="${t.shape || BOX_SHAPE_DEFAULT}" data-font="${font}"${t.color === NONE ? ' data-fill-none' : ''}${t.stroke === NONE ? ' data-stroke-none' : ''}${t.dash ? ' data-dash' : ''}${t.bold ? ' data-bold' : ''}`;
+}
+// 노트 카드 꾸미기(노트 metadata.boards[보드]에 자리와 함께 저장 — 글 상자와 같은 칸 이름·범위). 기본값이면 칸을 두지 않는다.
+export function cardLook(b = {}) {
+  const d = decorShape(b), out = {}, color = int(b.color, NONE, 9), font = int(b.font, FONT_MIN, FONT_MAX);
+  if (color !== null) out.color = color;
+  if (d.stroke !== null) out.stroke = d.stroke;
+  if (d.stroke_w !== null) out.stroke_w = d.stroke_w;
+  if (d.dash) out.dash = true;
+  if (d.bold) out.bold = true;
+  if (d.align) out.align = d.align;
+  if (d.ink !== null) out.ink = d.ink;
+  if (font !== null && font !== FONT_DEFAULT) out.font = font;
+  if (BOX_SHAPES.includes(b.shape) && b.shape !== BOX_SHAPE_DEFAULT) out.shape = b.shape;
+  return out;
+}
 // 서버 줄 → 꾸미기 칸(칸이 없으면 기본값 = 지금 모양).
 export function decorShape(row = {}) {
   return {
