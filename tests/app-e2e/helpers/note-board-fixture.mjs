@@ -8,14 +8,14 @@ import { installViewPrefsServer } from './view-prefs-server.mjs';
 export const SB = 'https://xmlkxfjeagycwttklxjw.supabase.co';
 export const TEXT_DEF = { parent_id: null, ord: 0, side: null, kind: 'topic', color: null, shape: 'round', font: 2, w: null, collapsed: false, h: null, pinned: false,
   z: 0, stroke: null, stroke_w: null, dash: false, alpha: null, bold: false, align: null, ink: null };
-export async function boardFixture(page, width, { bid = 'bs70003', seed = [], links = [] } = {}) {
+export async function boardFixture(page, width, { bid = 'bs70003', seed = [], links = [], boards = [], notes = [] } = {}) {
   await page.setViewportSize({ width, height: width > 600 ? 1000 : 860 });
   const errors = [], linkCalls = [], linkRows = links.map(l => ({ from_x: null, from_y: null, to_x: null, to_y: null, color: null, width: null, from_note: null, to_note: null, from_text: null, to_text: null, from_side: null, to_side: null, shape: 'line', dash: 'solid', ends: 'end', label: null, bend_x: null, bend_y: null, ...l })), textCalls = [], textRows = seed.map(t => ({ ...TEXT_DEF, ...t }));
   page.on('pageerror', e => errors.push(e.message));
-  await installViewPrefsServer(page, { note_boards: [{ id: bid, name: '시험 보드' }], note_board: bid });
+  await installViewPrefsServer(page, { note_boards: [{ id: bid, name: '시험 보드' }, ...boards], note_board: bid });
   await openHome(page);
   const row = (id, title, board) => ({ id, workspace_id: 'w', kind: 'note', title, raw_text: title + '\n본문', occurred_at: '2026-10-10T01:00:00Z', created_at: '2026-10-10T01:00:00Z', updated_at: '2026-10-10T01:00:00Z', archived_at: null, ai_export_allowed: true, attachments: [], metadata: { boards: { [bid]: board } } });
-  const rows = [row('n1', '가 노트', { x: 40, y: 640, r: 1, z: 0 })];
+  const rows = [row('n1', '가 노트', { x: 40, y: 640, r: 1, z: 0 }), ...notes.map(n => { const r = row(n.id, n.title, null); r.metadata = { boards: n.boards || {} }; return r; })];
   await page.route(u => u.origin === SB && u.pathname === '/rest/v1/app_notes', async r => {
     const req = r.request(), q = new URL(req.url()).searchParams;
     const pick = x => (!q.get('kind') || 'eq.' + x.kind === q.get('kind')) && (!q.get('id') || 'eq.' + x.id === q.get('id'));

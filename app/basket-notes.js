@@ -626,6 +626,13 @@ export function mountNotes(host, {esc, rt = window.KPTURuntime, onOpenChange = (
           return back && ok ? true : {status:'failed', message:'일부는 되돌리지 못했어요.'};
         }};
       },
+      // BOARD-복붙: 복사한 노트·사진 카드 붙이기 = 같은 노트를 이 보드에 한 번 더 놓기(노트 자리 저장 길 boards.restore — 노트·파일은 새로 만들지 않음).
+      // list = [[노트 id, 자리]](이 보드에 아직 없는 노트만 온다). 이 작업공간에 없는 노트 id(다른 계정에서 복사한 자료 등)는 버린다. 놓은 노트 id를 돌려준다.
+      onPlaceCards:list => {
+        if (pick.active || busy) return [];
+        const ok = list.filter(([nid]) => notes.some(n => n.id === nid));
+        return ok.length && boards.restore(boards.current(), ok) ? ok.map(([nid]) => nid) : [];
+      },
       // S70-77 상자 [노트로 만들기]: 상자 글(첫 줄 = 제목, 나머지 = 본문)로 새 노트 → 상자 자리에 그 노트 카드 → 상자에 붙은 선은 카드로 옮겨 붙이고
       // (가지였으면 위 상자 → 카드 선 하나) → 상자 지우기. 모두 owner 길 그대로(노트 만들기·보드 자리·선 고치기·상자 지우기), 새 표·권한 없음.
       onTextToNote:async ({id, body, at, parent}) => {
