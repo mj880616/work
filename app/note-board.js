@@ -55,7 +55,7 @@
 //   색은 테마 변수 색판 번호(note-board-decor-model.mjs PALETTE)로만 저장한다. 꾸미기 칸 적용 전(decorReady 거짓)에는 글자·도형·새 꾸미기 단추를 숨긴다.
 import { multiTouchActive, onMultiTouch } from './photo-grid-size.js';
 import { LONG_MS, SLOP } from './reorder-drag.js';
-import { askText, askConfirm, notify } from './small-notice.js';
+import { askText, askConfirm, notify, dropUndo } from './small-notice.js';
 import { confirmDelete } from './select-keys.js'; // K1 지우기 한 규칙(I-6)
 import { openRowMenu, appMenuPoint, ROW_MENU_ICON } from './row-menu.js';
 import { swatchHtml, setSwatchOn } from './color-swatch.mjs';
@@ -64,6 +64,7 @@ import { slotLoading, slotImg, slotFailed } from './img-slot.js';
 import { unionBounds } from './note-board-export-model.mjs';
 import { clampCoord } from './note-board-coord.mjs';
 import { bottomInset, keepInside } from './anchored-popup.js';
+import { holdMenu } from './menu-dismiss.js'; // STD-메뉴바깥닫기(S70-78): 판 밖·판 빈 곳 누름·Esc·휠·한 번에 하나
 import { layoutBoard, topZ, movedTo, stepZoom, zoomAt, toBoard, fitView, visibleArea, rectsMeet, cardRect, folderTone, clampZoom, centerOn, FIT_MIN, CARD_W, CARD_H } from './note-board-model.mjs';
 import { bindMarquee } from './marquee-select.js';
 import { bindZoomPct } from './zoom-pct.js';
@@ -778,11 +779,14 @@ export function mountNoteBoard(box, {esc, cardText, onMenu = () => {}, onCardLab
     if (textSel && ts.includes(textSel)) { textSel = null; closeBar(); }
     if (lineSel && ls.includes(lineSel)) closeLineMenu();
     multi = new Set(); if (selected && cards.some(c => c.id === selected)) select(null); paintSel();
-    const undo = await onRemoveItems({cards, texts:ts, links:ls});
-    if (!undo) return false;
-    const onlyCards = cards.length === n;
-    notify(onlyCards ? (n === 1 ? '보드에서 뺐어요' : `보드에서 ${n}개 뺐어요`) : n === 1 ? '삭제했어요' : `${n}개 삭제했어요`,
-      {label:onlyCards ? `보드에서 빼기 ${n}개` : `보드에서 삭제 ${n}개`, undo});
+    // 화면이 바뀌는 그 자리에서 알림·되돌리기(Ctrl+Z)를 함께 올린다 — 서버 답을 기다리는 동안 누른 Ctrl+Z도 받는다(이슈 3313).
+    // 서버 지우기가 실패하면(부르는 쪽이 이미 알리고 다시 불러옴) 알림과 되돌리기 기록을 거둔다.
+    const asked = onRemoveItems({cards, texts:ts, links:ls});
+    if (!asked) return false;
+    const onlyCards = cards.length === n, label = onlyCards ? `보드에서 빼기 ${n}개` : `보드에서 삭제 ${n}개`;
+    const shown = notify(onlyCards ? (n === 1 ? '보드에서 뺐어요' : `보드에서 ${n}개 뺐어요`) : n === 1 ? '삭제했어요' : `${n}개 삭제했어요`,
+      {label, undo:asked.undo});
+    if (!(await asked.saved)) { shown.close(); dropUndo(shown.undoId); return false; }
     return true;
   }
   // 왼쪽 목록에서 이미 붙은 노트를 누름 → 그 카드가 가운데 오게 옮기고 잠깐 강조(고르기).
@@ -1233,8 +1237,8 @@ export function mountNoteBoard(box, {esc, cardText, onMenu = () => {}, onCardLab
         // S70-77: 연결점에서 끌어 만든 새 상자 = 상자 + 선 한 묶음. 알림 [되돌리기](Ctrl+Z도) 한 번에 둘 다 지운다(상자를 지우면 붙은 선도 함께 — 서버 cascade).
         if (onRemoveItems) notify('새 상자를 이었어요', {label:'새 상자 잇기', undo:async () => {
           await linkAsk;
-          const back = await onRemoveItems({texts:[saved.id], links:[], cards:[]});
-          return back ? true : {status:'failed', message:'되돌리지 못했어요.'};
+          const back = onRemoveItems({texts:[saved.id], links:[], cards:[]});
+          return back && await back.saved ? true : {status:'failed', message:'되돌리지 못했어요.'};
         }});
       }
       if (refocus && !editing && textOn.has(saved.id)) focusNode(saved.id);
@@ -1977,7 +1981,7 @@ export function mountNoteBoard(box, {esc, cardText, onMenu = () => {}, onCardLab
     document.body.append(el);
     el.addEventListener('click', e => { const b = e.target.closest('button'); if (b) lineAction(b); });
     el.addEventListener('keydown', e => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); closeLineMenu({focus:true}); } });
-    menu = {el, id:null, layer:null};
+    menu = {el, id:null, release:null};
     return el;
   }
   const chip = (attr, value, text, on, label = '') => `<button type="button" class="ds-chip" ${attr}="${value}" aria-pressed="${on}"${label ? ` aria-label="${label}"` : ''}>${text}</button>`;
@@ -1997,7 +2001,8 @@ export function mountNoteBoard(box, {esc, cardText, onMenu = () => {}, onCardLab
     if (menu.id !== id) menu.tintOpen = false;
     menu.id = id; el.innerHTML = menuHtml(l); el.hidden = false; menu.x = x; menu.y = y;
     placeMenu();
-    if (!menu.layer) menu.layer = window.KPTURouter?.layer?.open('note-board-line', {close:() => { menu.layer = null; closeLineMenu(); return true; }}) || null;
+    // 고른 선 자체·끝 동그라미는 메뉴를 연 채 바로 끈다(S69-91 끝 끌기, 선 끌어 굽히기) — 바깥이 아니다(누르면 판이 메뉴를 닫고 끌기 시작).
+    menu.release = holdMenu(el, {close:reason => closeLineMenu({focus:reason === 'esc'}), keep:t => !!t && !!lineEls.get(menu?.id)?.contains(t), back:'note-board-line'}); // 뒤로가기 = 닫기(겹 하나)
     el.querySelector('button')?.focus({preventScroll:true});
   }
   function placeMenu() {
@@ -2012,13 +2017,12 @@ export function mountNoteBoard(box, {esc, cardText, onMenu = () => {}, onCardLab
   }
   function closeLineMenu({focus = false} = {}) {
     if (!menu || menu.el.hidden) { if (lineSel) { const was = lineSel; lineSel = null; const o = links.find(k => k.id === was); if (o && lineEls.has(was)) paintLine(o); } return; }
-    const id = menu.id, layer = menu.layer; menu.el.hidden = true; menu.id = null; menu.layer = null; layer?.close();
+    const id = menu.id; menu.el.hidden = true; menu.id = null; menu.release?.(); menu.release = null;
     const was = lineSel; lineSel = null;
     const o = links.find(k => k.id === was); if (o && lineEls.has(was)) paintLine(o);
     if (focus && id) lineEls.get(id)?.querySelector('.nb-hit')?.focus({preventScroll:true});
   }
   function closeLineMenuIfOutside(target) { if (menu && !menu.el.hidden && !menu.el.contains(target)) closeLineMenu(); }
-  document.addEventListener('pointerdown', e => { if (menu && !menu.el.hidden && !menu.el.contains(e.target) && !box.contains(e.target) && !e.target.closest?.('.kptu-ask')) closeLineMenu(); }, true);
   async function lineAction(b) {
     const l = links.find(k => k.id === menu?.id); if (!l) { closeLineMenu(); return; }
     if (b.hasAttribute('data-nb-lm-tint')) { menu.tintOpen = !menu.tintOpen; refreshMenu(); return; } // 색 칸은 눌러야 펼침(메뉴를 작게)
