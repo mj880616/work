@@ -90,7 +90,7 @@ for (const width of [390, 884, 1280, 1440]) test(`${width}: 위쪽 세 줄(PC �
   const line1 = await mids(page, '.report-head-actions > :not([hidden])');
   expect(line1.length).toBe(1);
   expect(Math.max(...line1.map(x => x.mid)) - Math.min(...line1.map(x => x.mid))).toBeLessThanOrEqual(3);
-  if (width < 761) await expect(page.locator('#appView > .mobile-shell-header [data-mobile-view-name]')).toHaveText('사업 관리');
+  if (width < 761) await expect(page.locator('#appView > .mobile-shell-header [data-mobile-view-name]')).toHaveText('조직·사업'); // NAV-조직사업합침: 머리 줄은 메뉴 이름, 탭 이름은 큰 탭 줄
   await expect(page.locator('#reportViewSelect option')).toHaveCount(3);
   await expect(page.locator('#newMeetingBtn')).toBeVisible();
   await expect(page.locator('#reportMore, #reportRecordBtn, #phoneRecordBtn')).toHaveCount(0);
