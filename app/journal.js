@@ -412,7 +412,7 @@ function partBox(part, {heading = 'h4'} = {}) {
   partNotes(box, part);
   return box;
 }
-// HOME-업무일지홈: 할 일 칸(그날 일정 칸 오른쪽, 폰은 아래)은 그날 기한인 할 일 + 기한 지난 것(접힌 한 줄)이고, 끝낸 할 일(한 일)은
+// HOME-업무일지홈: 할 일 칸(그날 일정 칸 오른쪽, 폰은 아래)은 그날 기한인 할 일 + 기한 지난 것(HOME-기한지남펼침: 늘 펼친 목록)이고, 끝낸 할 일(한 일)은
 // 아래 '오늘 한 일' 칸에 오늘 한 줄 목록 다음으로 그린다. 둘 다 이 함수가 유일한 renderer다.
 // MENU-자리나머지: 할 일 ⋯ 메뉴를 연 채 할 일 칸이 다시 그려져도(다시 읽기·다른 화면 알림) 열린 메뉴는 같은 할 일의 새 ⋯에 붙고, 없어지면 닫힌다(공용 keepMenus).
 function renderTasks(card) { return keepMenus([taskLine.menuFollower], {attrs: ['data-journal-task-menu']}, () => renderTasksNow(card)); }
@@ -421,7 +421,8 @@ function renderTasksNow(card) {
   const box = document.createElement('section');
   box.className = 'journal-group journal-task-col'; box.dataset.journalGroup = 'todo';
   const head = document.createElement('div'); head.className = 'journal-schedule-head';
-  const count = part.loading ? '' : String((part.todo || []).length + (part.overdue || []).length);
+  // HOME-기한지남펼침: 머리 숫자는 그날 할 일만 센다(기한 지난 것 수는 그 목록 자기 머리 줄에).
+  const count = part.loading ? '' : String((part.todo || []).length);
   head.innerHTML = `<span class="journal-head-name"><h4 class="journal-heading">${selected === todayKey() ? '오늘 할 일' : '할 일'}</h4><small class="journal-head-count" data-journal-todo-count>${count}</small></span><button type="button" class="journal-schedule-cal" data-journal-tasks-open aria-label="할 일 화면 열기">할 일 ›</button>`;
   box.append(head);
   if (part.loading) box.insertAdjacentHTML('beforeend', waitHtml({rows:2}));
@@ -429,13 +430,15 @@ function renderTasksNow(card) {
     const items = part.todo || [];
     if (items.length) { const ul = document.createElement('ul'); ul.className = 'journal-items'; ul.append(...items.map(item => taskRow(item, {pending:true}))); box.append(ul); }
     else if (!part.failed) { const note = dayRangeNote('todo', selected, range); box.insertAdjacentHTML('beforeend', emptyHtml(note || '없음')); }
-    // 기한 지난 것: one folded line under 할 일.
+    // 기한 지난 것(HOME-기한지남펼침): 접지 않는다 — 작은 머리 줄 '기한 지난 것 N' + 그 아래 줄들.
     if (part.overdue?.length) {
-      const fold = document.createElement('details');
-      fold.className = 'journal-overdue'; fold.dataset.journalOverdue = '';
-      fold.innerHTML = `<summary>기한 지난 것 ${part.overdue.length}</summary>`;
+      const late = document.createElement('div');
+      late.className = 'journal-overdue'; late.dataset.journalOverdue = '';
+      late.setAttribute('role', 'group'); late.setAttribute('aria-labelledby', 'journalOverdueHead');
+      const lateHead = document.createElement('p'); lateHead.className = 'journal-overdue-head'; lateHead.id = 'journalOverdueHead'; lateHead.dataset.journalOverdueHead = '';
+      lateHead.textContent = `기한 지난 것 ${part.overdue.length}`;
       const ul = document.createElement('ul'); ul.className = 'journal-items'; ul.append(...part.overdue.map(item => taskRow(item, {pending:true})));
-      fold.append(ul); box.append(fold);
+      late.append(lateHead, ul); box.append(late);
     }
   }
   const after = document.createElement('div');
