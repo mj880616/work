@@ -21,8 +21,14 @@ object PhoneFilesRules {
     const val SEG_MAX = 255
     const val PATH_MAX = 1024
     const val DEPTH_MAX = 40
-    /** 한 폴더 목록 줄 한도(넘으면 more=true). */
+    /**
+     * 한 번에 주는 목록 줄 한도(성능). FILES-폰목록전부: 넘는 폴더도 끝이 아니다 — 답에 전체 개수(total·folders·files·images)와
+     * 다음 자리(next)를 함께 주고, 화면이 offset·limit로 나머지 쪽을 이어 받는다(사진 메뉴 PhoneMediaRules.page와 같은 방식).
+     * offset·limit를 안 보내는 옛 화면은 지금처럼 앞 LIST_MAX줄 + more=true.
+     */
     const val LIST_MAX = 3000
+    /** 목록 정렬 기준(화면 files-model SORTS 중 다리가 같은 차례로 줄 수 있는 것). 폴더 먼저는 늘 같다. */
+    val LIST_SORTS = setOf("name", "modified", "size")
     /** [최근] 줄 한도. */
     const val RECENT_MAX = 300
     const val RECENT_DEFAULT = 200
@@ -31,7 +37,7 @@ object PhoneFilesRules {
 
     sealed class Request {
         /** dir = 뿌리에서의 상대 경로(빈 글 = 뿌리). */
-        data class List(val dir: String) : Request()
+        data class List(val dir: String, val offset: Int = 0, val limit: Int = LIST_MAX, val sort: String = "name", val desc: Boolean = false) : Request()
         data class Recent(val limit: Int) : Request()
         data class Raw(val path: String) : Request()
         data class Thumb(val path: String, val large: Boolean) : Request()
@@ -75,10 +81,16 @@ object PhoneFilesRules {
         val q = query(u.rawQuery) ?: return Request.Bad
         return when (m.groupValues[2]) {
             "list" -> {
-                if (q.keys.any { it != "dir" }) return Request.Bad
+                if (q.keys.any { it !in setOf("dir", "offset", "limit", "sort", "order") }) return Request.Bad
                 val dir = q["dir"] ?: ""
                 if (dir.isNotEmpty() && segments(dir) == null) return Request.Bad
-                Request.List(dir)
+                val num = { k: String, d: Int -> q[k]?.let { if (Regex("^[0-9]{1,7}$").matches(it)) it.toInt() else -1 } ?: d }
+                val offset = num("offset", 0)
+                val limit = num("limit", LIST_MAX)
+                val sort = q["sort"] ?: "name"
+                val order = q["order"] ?: "asc"
+                if (offset < 0 || limit !in 1..LIST_MAX || sort !in LIST_SORTS || (order != "asc" && order != "desc")) return Request.Bad
+                Request.List(dir, offset, limit, sort, order == "desc")
             }
             "recent" -> {
                 if (q.keys.any { it != "limit" }) return Request.Bad
@@ -179,9 +191,52 @@ object PhoneFilesRules {
     /** 목록 한 줄. path = 뿌리 기준 상대 경로(폴더 안 목록에서는 이름만으로도 되지만 [최근]과 모양을 같게). */
     data class Entry(val path: String, val name: String, val dir: Boolean, val size: Long, val modifiedMs: Long, val mime: String)
 
-    /** 폴더 먼저, 그다음 이름 순(대소문자 무시). 화면이 다시 정렬하지만 처음 그림이 흔들리지 않게. */
-    fun sortEntries(list: kotlin.collections.List<Entry>): kotlin.collections.List<Entry> =
-        list.sortedWith(compareBy<Entry>({ !it.dir }, { it.name.lowercase() }, { it.name }))
+    /**
+     * 폴더 먼저, 그다음 기준(이름·바뀐 날·크기) 순. 화면(files-model sortRows)과 같은 차례여야 쪽을 이어 붙여도 줄이 섞이지 않는다:
+     * 이름은 숫자 덩어리를 수로 비교·대소문자 무시(화면 Intl.Collator numeric), 같으면 이름 그대로·경로. 바뀐 날·크기가 같으면 이름 순.
+     * desc는 기준만 뒤집는다(폴더 먼저는 그대로, 화면과 같음).
+     */
+    fun sortEntries(list: kotlin.collections.List<Entry>, sort: String = "name", desc: Boolean = false): kotlin.collections.List<Entry> {
+        val sign = if (desc) -1 else 1
+        val byName = Comparator<Entry> { a, b -> naturalCompare(a.name, b.name).let { if (it != 0) it else a.path.compareTo(b.path) } }
+        return list.sortedWith { a, b ->
+            if (a.dir != b.dir) return@sortedWith if (a.dir) -1 else 1
+            when (sort) {
+                "modified" -> maxOf(0L, a.modifiedMs).compareTo(maxOf(0L, b.modifiedMs)).let { if (it != 0) sign * it else byName.compare(a, b) }
+                "size" -> (if (a.dir || a.size < 0) -1L else a.size).compareTo(if (b.dir || b.size < 0) -1L else b.size).let { if (it != 0) sign * it else byName.compare(a, b) }
+                else -> sign * byName.compare(a, b)
+            }
+        }
+    }
+
+    /** 숫자 덩어리는 수로(앞 0 무시), 글자는 대소문자 무시로 비교. */
+    fun naturalCompare(a: String, b: String): Int {
+        var i = 0
+        var j = 0
+        while (i < a.length && j < b.length) {
+            val ca = a[i]
+            val cb = b[j]
+            if (ca.isDigit() && cb.isDigit()) {
+                var ie = i
+                while (ie < a.length && a[ie].isDigit()) ie++
+                var je = j
+                while (je < b.length && b[je].isDigit()) je++
+                val na = a.substring(i, ie).trimStart('0')
+                val nb = b.substring(j, je).trimStart('0')
+                if (na.length != nb.length) return na.length.compareTo(nb.length)
+                val c = na.compareTo(nb)
+                if (c != 0) return c
+                i = ie
+                j = je
+            } else {
+                val c = ca.lowercaseChar().compareTo(cb.lowercaseChar())
+                if (c != 0) return c
+                i++
+                j++
+            }
+        }
+        return (a.length - i).compareTo(b.length - j)
+    }
 
     fun entryJson(e: Entry): String = buildString {
         append("{\"p\":").append(ShellRules.jsonString(e.path))
@@ -193,10 +248,20 @@ object PhoneFilesRules {
         append('}')
     }
 
-    fun listJson(dir: String, entries: kotlin.collections.List<Entry>): String {
-        val sorted = sortEntries(entries)
-        val shown = sorted.take(LIST_MAX)
-        return "{\"dir\":" + ShellRules.jsonString(dir) + ",\"items\":[" + shown.joinToString(",", transform = ::entryJson) + "],\"more\":" + (sorted.size > LIST_MAX) + "}"
+    /**
+     * 한 쪽: offset부터 limit줄. next = 다음 쪽 offset(끝이면 null), more = 뒤가 더 있음(옛 화면용, next와 같은 뜻).
+     * total·folders·files·images = 그 폴더 전체 개수(받은 줄 수가 아님 — 화면 머리 숫자는 이 값). images = 사진(image/*) 파일 수.
+     */
+    fun listJson(dir: String, entries: kotlin.collections.List<Entry>, offset: Int = 0, limit: Int = LIST_MAX, sort: String = "name", desc: Boolean = false): String {
+        val sorted = sortEntries(entries, sort, desc)
+        val from = offset.coerceIn(0, sorted.size)
+        val to = minOf(sorted.size, from + limit.coerceIn(1, LIST_MAX))
+        val shown = sorted.subList(from, to)
+        val folders = sorted.count { it.dir }
+        val images = sorted.count { !it.dir && isImage(it.mime) }
+        val next = if (to < sorted.size) to.toString() else "null"
+        return "{\"dir\":" + ShellRules.jsonString(dir) + ",\"items\":[" + shown.joinToString(",", transform = ::entryJson) + "],\"more\":" + (to < sorted.size) +
+            ",\"next\":" + next + ",\"total\":" + sorted.size + ",\"folders\":" + folders + ",\"files\":" + (sorted.size - folders) + ",\"images\":" + images + "}"
     }
 
     /** [최근]: 파일만, 바뀐 시각 새것부터, 숨김·막힌 곳 빼고 limit까지. */

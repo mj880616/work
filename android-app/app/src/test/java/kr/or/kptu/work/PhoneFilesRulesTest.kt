@@ -105,6 +105,54 @@ class PhoneFilesRulesTest {
     }
 
     @Test
+    fun listPageRequest() {
+        // FILES-폰목록전부: offset·limit·sort·order. 모르는 값·넘는 한도는 거절.
+        assertEquals(Request.List("DCIM/Camera", 3000, 500, "modified", true),
+            PhoneFilesRules.request(base + "list?dir=DCIM%2FCamera&offset=3000&limit=500&sort=modified&order=desc", "GET", key))
+        assertEquals(Request.List("", 0, 200, "name", false), PhoneFilesRules.request(base + "list?limit=200", "GET", key))
+        for (q in listOf("offset=-1", "offset=a", "limit=0", "limit=3001", "sort=kind", "order=up", "page=2", "offset=12345678")) {
+            assertEquals(q, Request.Bad, PhoneFilesRules.request(base + "list?" + q, "GET", key))
+        }
+    }
+
+    @Test
+    fun listPagesCoverWholeFolder() {
+        // 가짜 폴더 14410장 + 폴더 2개: 머리 숫자는 전체, 쪽을 이어 받으면 빠짐·겹침 없이 끝까지.
+        val list = (0 until 14410).map { Entry("DCIM/Camera/IMG_$it.jpg", "IMG_$it.jpg", false, 100L + it, 1_000_000L + (it * 7919L) % 14410, "image/jpeg") } +
+            listOf(Entry("DCIM/Camera/b", "b", true, 0, 1, ""), Entry("DCIM/Camera/A", "A", true, 0, 2, ""))
+        for ((sort, desc) in listOf("name" to false, "modified" to true, "size" to false)) {
+            val got = ArrayList<String>()
+            var offset: Int? = 0
+            var pages = 0
+            while (offset != null) {
+                val o = MiniJson.obj(MiniJson.parse(PhoneFilesRules.listJson("DCIM/Camera", list, offset, 3000, sort, desc)))!!
+                assertEquals(14412L, (o["total"] as Number).toLong())
+                assertEquals(2L, (o["folders"] as Number).toLong())
+                assertEquals(14410L, (o["files"] as Number).toLong())
+                assertEquals(14410L, (o["images"] as Number).toLong())
+                MiniJson.list(o["items"])!!.forEach { got.add(MiniJson.obj(it)!!["p"] as String) }
+                offset = (o["next"] as Number?)?.toInt()
+                assertEquals(offset != null, o["more"] as Boolean)
+                pages++
+            }
+            assertEquals(5, pages)
+            assertEquals(14412, got.size)
+            assertEquals(14412, got.toSet().size)
+            assertEquals(listOf("DCIM/Camera/A", "DCIM/Camera/b"), got.take(2))
+            assertEquals(PhoneFilesRules.sortEntries(list, sort, desc).map { it.path }, got)
+        }
+        // 이름은 숫자를 수로: IMG_2 < IMG_10, 대소문자 무시.
+        val names = PhoneFilesRules.sortEntries(list).filter { !it.dir }.take(3).map { it.name }
+        assertEquals(listOf("IMG_0.jpg", "IMG_1.jpg", "IMG_2.jpg"), names)
+        assertTrue(PhoneFilesRules.naturalCompare("img_2", "IMG_10") < 0)
+        // 옛 화면(offset·limit 없음): 앞 3000줄 + more=true(지금 그대로), 전체 개수도 함께.
+        val old = MiniJson.obj(MiniJson.parse(PhoneFilesRules.listJson("DCIM/Camera", list)))!!
+        assertEquals(PhoneFilesRules.LIST_MAX, MiniJson.list(old["items"])!!.size)
+        assertEquals(true, old["more"])
+        assertEquals(3000L, (old["next"] as Number).toLong())
+    }
+
+    @Test
     fun listAndRecentJson() {
         val list = listOf(
             Entry("Download/b.pdf", "b.pdf", false, 10, 2000, "application/pdf"),
@@ -115,7 +163,8 @@ class PhoneFilesRulesTest {
         assertEquals(
             "{\"dir\":\"Download\",\"items\":[{\"p\":\"Download/Zeta\",\"n\":\"Zeta\",\"d\":true,\"s\":0,\"m\":1000}," +
                 "{\"p\":\"Download/a\\\"q.hwp\",\"n\":\"a\\\"q.hwp\",\"d\":false,\"s\":0,\"m\":0,\"t\":\"application/x-hwp\"}," +
-                "{\"p\":\"Download/b.pdf\",\"n\":\"b.pdf\",\"d\":false,\"s\":10,\"m\":2000,\"t\":\"application/pdf\"}],\"more\":false}",
+                "{\"p\":\"Download/b.pdf\",\"n\":\"b.pdf\",\"d\":false,\"s\":10,\"m\":2000,\"t\":\"application/pdf\"}],\"more\":false," +
+                "\"next\":null,\"total\":3,\"folders\":1,\"files\":2,\"images\":0}",
             json,
         )
         val parsed = MiniJson.obj(MiniJson.parse(json))
