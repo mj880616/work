@@ -126,6 +126,7 @@ export function paintFlowCells(slot, ctx) {
     siteOptions = flowCells(draft, 'orgs').map(c => c.key).filter(n => !taken.has(siteKey(n)));
   }
   const parts = [];
+  const hideText = section === 'sites' ? siteHideText(ctx.model?.titles) : ''; // 사업장 칸 ⋯ 글자(cellBox 가 쓰므로 그리기 전에)
   const team = ctx.team instanceof Map ? ctx.team : null;
   const inBase = new Set((proposed?.cells ?? []).map(x => cellId(x.section, x.key, x.n)));
   // 내 사업영역 칸(빈 칸으로 더한 것)은 바탕에 없어도 한글 파일에 들어간다(journal-hwpx.js 가 내 줄을 더함).
@@ -177,7 +178,6 @@ export function paintFlowCells(slot, ctx) {
     }
     return box;
   }
-  const hideText = section === 'sites' ? siteHideText(ctx.model?.titles) : '';
   function cellBox(c) {
     const box = el('div', 'weekly-flow-cell'); box.dataset.flowCell = c.id;
     const head = el('div', 'weekly-flow-name');
