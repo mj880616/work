@@ -174,7 +174,7 @@ export function mountNoteBoard(box, {esc, cardText, onMenu = () => {}, onCardLab
   const MOVE_KEYS = new Set(['x', 'y', 'parent_id', 'parent_card', 'side', 'pinned', 'ord', 'z']), SIZE_KEYS = new Set(['w', 'h']), LINE_SHAPE_KEYS = new Set(['bend_x', 'bend_y', 'shape']);
   function historyLabel(items) {
     const keys = items.flatMap(it => (it.kind === 'card' ? Object.keys(it.after).filter(k => JSON.stringify(it.before?.[k] ?? null) !== JSON.stringify(it.after[k] ?? null)) : Object.keys(it.after)));
-    if (keys.includes('body')) return '글 고치기';
+    if (keys.includes('body')) return '글 수정';
     if (items.every(it => it.kind === 'link') && keys.every(k => LINE_SHAPE_KEYS.has(k))) return '선 휘기';
     if (items.every(it => it.kind === 'link')) return '선 바꾸기';
     if (keys.length && keys.every(k => MOVE_KEYS.has(k))) return '옮기기';
