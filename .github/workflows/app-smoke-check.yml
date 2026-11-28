@@ -874,6 +874,8 @@ jobs:
         run: node --test tests/note-board-bg.test.mjs
       - name: Check big board coordinates and tree speed (S71-52 NOTE-큰생각지도)
         run: node --test tests/note-board-big-map.test.mjs
+      - name: Check board wheel pan — Shift+wheel sideways (BOARD-화면이동)
+        run: node --test tests/note-board-wheel-pan.test.mjs
       - name: Check board boxes are one kind (BOARD-칸한종류 기본값·카드 꾸미기·안내선)
         run: node --test tests/note-board-one-kind.test.mjs
       - name: Check note hashtags and memos (NOTE-읽생기아이디어, S69-94 NOTE-메모통일)
@@ -1381,6 +1383,8 @@ jobs:
 
       - name: Check small notice place, 2-second hold and Ctrl+Z undo history (UI-작은알림자리)
         run: node --test tests/small-notice-undo.test.mjs
+      - name: Check redo history — Ctrl+Y·Ctrl+Shift+Z, cleared by new work, runs in turn (BOARD-다시실행)
+        run: node --test tests/small-notice-redo.test.mjs
 
       - name: Check browser dialog sweep baseline (UI-알림창정리)
         run: node --test tests/notice-sweep.test.mjs
