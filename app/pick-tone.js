@@ -4,7 +4,7 @@
 // - DB 적용 전(쓰기 400)이면 view-prefs가 서버 값으로 되돌리고 kptu:view-prefs-rejected를 보낸다 → 원래 색으로 돌리고 한 줄 알린다(화면 색 고르기와 같은 방식).
 // - 고르는 곳: 내 프로필 '탭·거르기 바탕색'(mountPickToneSettings). 칸은 공용 색 고르기 부품(color-swatch.mjs).
 import {viewPrefs} from './view-prefs.js';
-import {PICK_TONES, PICK_TONE_DEFAULT, keepPickTone, toneOf, toneAttr} from './pick-tone-model.mjs';
+import {PICK_TONES, PICK_TONE_DEFAULT, keepPickTone, toneOf, toneAttr, inkFor} from './pick-tone-model.mjs';
 import {swatchHtml} from './color-swatch.mjs';
 import {notify} from './small-notice.js';
 import {groupHtml} from './settings-list.mjs';
@@ -35,7 +35,7 @@ export function mountPickToneSettings(host, {onSummary} = {}) {
   const render = () => {
     const now = currentPickTone();
     const preview = `<div class="pt-preview" inert aria-hidden="true"><span class="ds-seg" role="group" aria-label="미리 보기"><button type="button" class="ds-seg-btn" aria-pressed="true">폴더</button><button type="button" class="ds-seg-btn" aria-pressed="false">목록</button><button type="button" class="ds-seg-btn" aria-pressed="false">보드</button></span><button type="button" class="ds-pick"><span class="ds-pick-k">태그:</span> <span class="ds-pick-v">전체</span></button><button type="button" class="ds-pick is-set"><span class="ds-pick-k">종류:</span> <span class="ds-pick-v">회의</span></button></div>`;
-    const swatches = PICK_TONES.map(t => swatchHtml({color: t.hex, label: t.name, role: 'radio', on: t.id === now, attrs: {'data-pick-tone-choice': t.id}})).join('');
+    const swatches = PICK_TONES.map(t => swatchHtml({color: t.hex, ink: inkFor(t.hex), label: t.name, role: 'radio', on: t.id === now, attrs: {'data-pick-tone-choice': t.id}})).join('');
     host.innerHTML = groupHtml([`<div class="sl-row sl-info pt-row">${preview}</div>`, `<div class="sl-row sl-info pt-row"><div class="ui-swatches pt-swatches" role="radiogroup" aria-label="탭·거르기 바탕색">${swatches}</div></div>`])
       + '<p class="sl-note">탭의 선택한 칸과 거르기 ▾ 상자 바탕이 함께 바뀌어요. 글자 색은 바탕에 맞춰 저절로 바뀌어요.</p>';
     onSummary?.({text: toneOf(now).name});
