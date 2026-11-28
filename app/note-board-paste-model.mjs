@@ -11,7 +11,8 @@
 import { TEXT_MAX, TEXT_LIMIT, validateText } from './note-board-links-model.mjs';
 import { childrenOf, nodeShape } from './note-board-mindmap-model.mjs';
 import { parseLink, isPointEnd, LINK_LIMIT } from './note-board-links-model.mjs';
-import { placeShape, clampPos, placeFields, BOARD_MAX, CARD_W, CARD_H } from './note-board-model.mjs';
+import { placeShape, clampPos, placeFields, CARD_W, CARD_H } from './note-board-model.mjs';
+import { clampCoord, okCoord } from './note-board-coord.mjs';
 
 // 클립보드 글자 → {body, cut} 또는 null(넣을 글이 없음).
 export function pastedText(raw, max = TEXT_MAX) {
@@ -45,7 +46,7 @@ export const CARD_CLIP_LIMIT = 200; // 한 번에 싣는 카드 수(화면에서
 const CLIP_KEYS = ['kind', 'color', 'shape', 'font', 'w', 'h', 'z', 'stroke', 'stroke_w', 'dash', 'alpha', 'bold', 'align', 'ink', 'ord', 'side', 'collapsed', 'pinned'];
 // 선 칸(끝은 번호 {t: 상자 번호}·{c: 카드 번호}·{x, y: 판 위 점}으로 따로).
 const LINE_CLIP_KEYS = ['from_side', 'to_side', 'shape', 'dash', 'ends', 'label', 'bend_x', 'bend_y', 'color', 'width'];
-const at = v => (Number.isFinite(v) ? Math.max(0, Math.min(100000, Math.round(v))) : 0);
+const at = clampCoord; // S71-52: 판 좌표는 ±1,000,000(note-board-coord.mjs 한 곳, 음수 포함)
 const pick = (t, keys) => { const out = {}; for (const k of keys) if (t[k] !== undefined && t[k] !== null) out[k] = t[k]; return out; };
 
 // 고른 것 → {data(BOARD_CLIP에 실을 것), text(보통 글자), skipped(끝이 고른 것 밖이라 싣지 못한 고른 선 수)} 또는 null.
@@ -121,7 +122,7 @@ export function readClip(raw) {
     if (!e || typeof e !== 'object') return undefined;
     if (Number.isInteger(e.t) && e.t >= 0 && e.t < items.length) return {t:e.t};
     if (Number.isInteger(e.c) && e.c >= 0 && e.c < cards.length) return {c:e.c};
-    if (Number.isFinite(e.x) && Number.isFinite(e.y) && e.x >= 0 && e.y >= 0 && e.x <= 100000 && e.y <= 100000) return {x:Math.round(e.x), y:Math.round(e.y)};
+    if (okCoord(e.x) && okCoord(e.y)) return {x:Math.round(e.x), y:Math.round(e.y)};
     return undefined;
   };
   // 선 칸은 서버 줄 모양 검사(parseLink)를 그대로 쓴다: 끝을 가짜 칸으로 바꿔 넣고 돌아온 칸만 남긴다.
@@ -156,7 +157,7 @@ export function placeAll(clip, to) {
   const mv = e => ('x' in e ? {x:at(e.x + dx), y:at(e.y + dy)} : e);
   return {
     items:clip.items.map(it => ({...it, x:at(it.x + dx), y:at(it.y + dy)})),
-    cards:(clip.cards || []).map(c => ({...c, x:Math.min(BOARD_MAX, clampPos(c.x + dx, c.w ?? CARD_W)), y:Math.min(BOARD_MAX, clampPos(c.y + dy, c.h ?? CARD_H))})),
+    cards:(clip.cards || []).map(c => ({...c, x:clampPos(c.x + dx, c.w ?? CARD_W), y:clampPos(c.y + dy, c.h ?? CARD_H)})),
     lines:(clip.lines || []).map(l => ({...l, from:mv(l.from), to:mv(l.to)})),
   };
 }
