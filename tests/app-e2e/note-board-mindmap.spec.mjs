@@ -103,7 +103,7 @@ test('PC: 주제 → Tab 하위·Enter 형제, 가로 글·자동 배치(양쪽�
   await page.keyboard.type('가운데 주제');
   await page.keyboard.press('Enter');
   await expect.poll(() => textRows.length).toBe(1);
-  expect(textCalls.find(c => c.method === 'POST').body).toMatchObject({ board_id: BID, body: '가운데 주제', parent_id: null, font: 3 });
+  expect(textCalls.find(c => c.method === 'POST').body).toMatchObject({ board_id: BID, body: '가운데 주제', parent_id: null, font: 2 }); // BOARD-칸한종류: [+ 상자]도 기본 글자 크기(보통)
   const root = node(page, '가운데 주제');
   await expect(root.locator('.nb-tx')).toBeFocused();
   // Tab = 하위 가지 → 쓰고 Enter. 고른 채 Enter = 형제 가지.
@@ -167,7 +167,7 @@ test('PC: 주제 → Tab 하위·Enter 형제, 가로 글·자동 배치(양쪽�
   await bar(page).locator('[data-nb-bar-open="more"]').click();
   await bar(page).locator('[data-nb-detach]').click();
   await expect.poll(() => rowBy(textRows, '가지 둘').parent_id).toBe(null);
-  await expect(node(page, '가지 둘')).toHaveClass(/nb-root/);
+  await expect(node(page, '가지 둘')).not.toHaveClass(/nb-root/); // BOARD-칸한종류: 뿌리도 같은 테두리(따로 표시 없음)
   expect(await noOverflow(page)).toBe(true);
   expect(errors).toEqual([]);
 });

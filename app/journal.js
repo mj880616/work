@@ -45,7 +45,6 @@ import {createTaskInline, objectParticle} from './task-inline.js';
 import {applyCheckPop} from './check-motion.js';
 import {loadDocumentCategories} from './document-categories.js';
 import {formatSeoulTime, seoulParts, seoulDateKey} from './meeting-time.js';
-import {copyText} from './copy-text.js';
 import {offerUndoNotice, closeUndoNotice} from './basket-record-delete.js';
 import {requestTagsHtml, normalizeRequests, noteRequests} from './update-requests.js';
 import {requestBasketNoteFrom, requestNoteDocFrom, requestTaskOpen, takeBasketReturn} from './basket-note-tasks.js';
@@ -93,8 +92,7 @@ const WEEKDAYS = ['월', '화', '수', '목', '금', '토', '일'];
 const length = text => [...String(text ?? '')].length;
 
 // HOME-업무일지홈(2026-10-30 명진 시안 v2 확정): 이 화면이 홈이다(#homeView, 라우터 이름 home). 위에서부터
-//   날짜 제목·이번 주 날짜 줄(‹ 26 … 1 › 이번 주, 오늘은 갈색 테두리) → 업데이트 입력줄(home-quick.js, 폰은 아래 고정)
-//   → [하루] 카드 맨 위 '잊지 말기' 한 줄 + 빨간 숫자(home-summary.js, S52-20 — 누르면 정리함 한 목록)
+//   날짜 제목·이번 주 날짜 줄(‹ 26 … 1 › 이번 주, 오늘은 갈색 테두리) → (QUICK-입력정리 2026-11-28: 아래 고정 입력 막대는 지움)
 //   → [그날 일정 | 할 일] 두 칸(PC 좌우, 폰 위아래) → 오늘 한 일(오늘 한 줄 + 끝낸 할 일) → 주간보고 재료.
 //   그날 나온 챙길 것 상자는 없앴다(요약 줄의 '챙길 것 n'이 정리함으로 간다). [하루 | 주간 정리]는 머리줄 오른쪽 끝.
 // S71-41 HOME-머리한줄(사용자 요청 11/26): 폰 틀(~760px)은 따로 있던 '전체 검색' 칸 줄이 없고,
@@ -102,7 +100,6 @@ const length = text => [...String(text ?? '')].length;
 //   PC 틀(761px~)은 맨 위 줄 '전체 검색' 칸이 그대로라 돋보기는 폰 틀에서만 보인다(journal.css).
 root.innerHTML = `<div class="journal-head">${HEAD_MARK_HTML}<b class="journal-day-title" data-journal-title aria-live="polite"></b><div class="journal-week-nav"><button type="button" class="icon-btn" data-journal-prev aria-label="이전 주">‹</button><div class="journal-days" data-journal-days role="group" aria-label="이번 주 날짜"></div><button type="button" class="icon-btn" data-journal-next aria-label="다음 주">›</button><button type="button" class="secondary" data-journal-today>이번 주</button></div><div class="journal-mode-switch ds-seg" role="group" aria-label="홈 보기"><button type="button" class="ds-seg-btn" data-journal-mode="day" aria-pressed="true">하루</button><button type="button" class="ds-seg-btn" data-journal-mode="week" aria-pressed="false">${word('주간 보고')}</button></div><button type="button" class="journal-find" data-journal-find aria-label="전체 검색"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM20 20l-4-4"/></svg></button></div>
 <p class="journal-status" data-journal-status role="status" aria-live="polite"></p>
-<div class="home-quick-placeholder" aria-hidden="true"></div>
 <section class="journal-day" data-journal-day>
 <div class="journal-top-cols" data-journal-top-cols><section class="journal-group journal-schedule" data-journal-schedule aria-label="그날 일정"></section><section class="journal-tasks" data-journal-tasks aria-label="할 일"></section></div>
 <div class="journal-day-right" data-journal-day-right>
@@ -117,8 +114,8 @@ root.innerHTML = `<div class="journal-head">${HEAD_MARK_HTML}<b class="journal-d
 </section>
 <section class="journal-weekly" data-journal-weekly-root aria-labelledby="journalWeeklyTitle" hidden><h3 id="journalWeeklyTitle" class="a11y-only" tabindex="-1" data-journal-weekly-title></h3><div class="journal-weekly-body" data-journal-weekly></div></section>`;
 const $ = selector => root.querySelector(selector);
-// HOME-업무일지홈: 요약 한 줄과 업데이트 입력줄(home-summary.js · home-quick.js). 이 화면은 자리만 둔다.
-const homeTop = mountHomeSummary({root:document.querySelector('#homeView') || root, rt, onTasksChanged:() => refreshTasks()});
+// HOME-업무일지홈: 잊지 말기 숫자(메뉴 '홈' 표시)·그날 첫 찾기(home-summary.js). 화면에 그리는 것은 없다.
+const homeTop = mountHomeSummary({root:document.querySelector('#homeView') || root, rt});
 const days = $('[data-journal-days]'), input = $('[data-journal-input]'), lineStatus = $('[data-journal-line-status]'), status = $('[data-journal-status]');
 // HOME-하루채우기: [하루] 오늘 한 일 아래 세 칸(home-day-fill.js가 유일한 renderer). 사진·일기 쓰기는 그날 일기 화면으로 간다(일기 저장은 일기 화면 몫).
 // HOME-오늘사진은사진으로(S73-07): '오늘 사진' 칸의 썸네일·+n·[사진 보기 ›]는 일기가 아니라 [사진] 화면의 그날로 간다(썸네일은 그 사진 크게 보기).
@@ -184,8 +181,6 @@ function askScope() {
   });
   lineScope = {key, status:'loading', drop:null, asked};
 }
-// [글로 복사]는 가르기가 끝난 뒤의 줄로 복사한다(묻는 중이면 3초까지 기다림 — 넘기면 '불러오는 중'으로 복사).
-const scopeSettled = () => lineScope.status === 'loading' && lineScope.asked ? Promise.race([lineScope.asked, new Promise(ok => setTimeout(ok, 3000))]) : Promise.resolve();
 let materials = {};
 // JOURNAL-회의종류표시: my list of meeting kinds left out of the weekly report ({status:'loading'|'ok'|'unknown', list}); read once per visit.
 let kinds = {status:'loading'}, kindsBusy = false;
@@ -959,15 +954,13 @@ function execRecordTexts() {
 const hwpxHost = document.createElement('div'); hwpxHost.className = 'journal-hwpx'; hwpxHost.dataset.journalHwpx = '';
 const weekRow = () => (materials.weekDraft?.status === 'ok' && !materials.weekDraft.items?.missing ? materials.weekDraft.items.row : null);
 let hwpx = null;
-const mountHwpx = () => W.mountWeeklyHwpx(hwpxHost, {rt, onCopy: () => copyDraft(), onCarry: (week, items) => carryRequests(week, items),
-  // [확정] 뒤 [기억하기]: the box wrote my profile's memory; the screen follows the saved list.
+const mountHwpx = () => W.mountWeeklyHwpx(hwpxHost, {rt, onCarry: (week, items) => carryRequests(week, items),
+  // WEEKLY-아래칸파일만: 이번 주 판이 정해진 뒤 일정 기억을 저절로 썼다(묻지 않음): the screen follows the saved list.
   onMemory: list => { memory = {status:'ok', list}; renderWeekly_(); },
   // S52-31: 5. 주요 일정 줄 제자리 고치기가 열리거나 닫혔다(저장됨·AI 한 줄 포함): 화면만 다시.
   onSchedule: () => renderWeekly_({refreshBox:false, only:'calendar'}),
   // 그 주 바탕이 있는지 알게 됐다(없으면 백지, 있으면 지금 화면): 다시 그린다.
   onBase: week => { if (week === start) renderWeekly_({refreshBox:false}); },
-  // WEEKLY-주간정리다듬기 ④: ⋯ [배운 것 보기] — 맨 아래 '배운 것'(주간보고 기억·규칙·환류) 칸을 열고 그리로 옮긴다.
-  onLearn: () => { memoryUi.shown = true; renderWeekly_({refreshBox:false}); $('[data-journal-weekly-learned]')?.scrollIntoView({block:'start'}); },
   // WEEKLY-주요일정칸: 상자가 임시저장을 쓴 뒤(일정 칸별 고침 등) [주간 정리] 2) 주요 일정·5. 주요 일정 화면도 같은 판으로.
   onDraft: (week, row) => { if (week !== start || !row) return; materials.weekDraft = {status:'ok', items:{missing:false, row}}; renderWeekly_({refreshBox:false}); },
   // 바탕을 연 뒤 팀 확정본과 견준 결과('확정본에서 바뀜')가 왔다: 칸 줄만 다시.
@@ -989,20 +982,8 @@ function weeklyKit() {
   return kitFlight;
 }
 const kitFailed = () => { const host = $('[data-journal-weekly]'); if (mode === 'week' && !W && host) host.innerHTML = failHtml({retry:'data-journal-kit-retry'}); };
-// WEEKLY-입력줄없애기(요청함 11/07 19:23): [주간 정리] 보기에서는 업데이트·할 일 입력줄(home-quick.js, 폰은 하단 탭 위 고정 세 줄)을
-// 그리지 않는다 — 홈 칸 배치의 주인인 이 함수가 그 상자를 화면에서 떼어 두고, [하루]로 돌아오면 원래 자리(아래 표시 자리)에 다시 붙인다.
-// 상자는 떼어 둔 동안에도 같은 것이라(쓰던 글·고른 곳 그대로) 다시 만들지 않는다. 폰 아래 여백은 상자가 붙어 있을 때만 그 높이를
-// 비운다(ui-standard.css '홈·바구니 빠른 입력' 여백 규칙의 :has) — 떼어 두면 주간 정리 내용이 하단바 바로 위까지 온다.
-let quickBox = null; const quickSpot = document.createComment('home-quick');
-function placeQuick() {
-  quickBox ||= root.querySelector('[data-home-quick]');
-  if (!quickBox) return;
-  if (!quickSpot.parentNode) quickBox.before(quickSpot);
-  if (mode === 'week') quickBox.remove(); else if (!quickBox.isConnected) quickSpot.after(quickBox);
-}
 function renderMode() {
   root.dataset.journalMode = mode;
-  placeQuick();
   root.querySelectorAll('[data-journal-mode]').forEach(button => button.setAttribute('aria-pressed', String(button.dataset.journalMode === mode)));
   days.hidden = mode === 'week';
   $('[data-journal-day]').hidden = mode === 'week';
@@ -1167,7 +1148,6 @@ async function loadMemory(run, scope, quiet = false) {
 // 묶음 프로그램은 전처럼 앱이 보인 뒤 미리 받아 두므로(맨 아래 weeklyKit), 열 때는 읽기만 기다린다(칸마다 기다림 표시 → 채움).
 const WEEK_READS = ['upcoming', 'execRequests', 'weekDraft'];
 let weekReads = null; // 미룬 읽기 {run, sharedRun, scope, quiet, memory}; 탭 메모리만
-let weekReadsFlight = Promise.resolve(); // 그 읽기들이 다 끝나면 풀림([주간보고 초안 복사]가 기다림)
 function startWeekReads() {
   const wait = weekReads;
   if (!wait || mode !== 'week') return;
@@ -1176,7 +1156,7 @@ function startWeekReads() {
   const reads = wait.memory ? [loadMemory(wait.sharedRun, wait.scope, wait.quiet)] : [];
   if (wait.quiet) { for (const key of WEEK_READS) refreshing.add(key); markRefreshing(); }
   for (const key of WEEK_READS) reads.push(loadGroup(key, SHARED_KEYS.has(key) ? wait.sharedRun : wait.run, wait.scope, wait.quiet));
-  weekReadsFlight = Promise.allSettled(reads);
+  void Promise.allSettled(reads);
 }
 // quiet = 연 화면 유지(같은 주인·같은 주를 다 그린 뒤 다시 열 때만): 보던 자료·펼침 상태를 그대로 그리고, 칸마다 새 자료가 오면 그 칸만 다시 그린다.
 function loadWeek({shared = false, quiet = false} = {}) {
@@ -1484,22 +1464,6 @@ async function refreshTasks() {
   } catch { /* keep what is shown */ }
 }
 window.addEventListener('kptu:google-tasks-changed', () => { if (!selfBusy && window.KPTURouter?.current === 'home') void refreshTasks(); });
-
-async function copyDraft() {
-  await scopeSettled();
-  // [주간 정리]를 막 열어 미룬 읽기(5. 주요 일정 등)가 오는 중이면 끝날 때까지(길어도 5초) 기다린 뒤 복사한다.
-  // 연 화면 유지로 다시 읽는 중인 묶음·줄(readFlights)도 함께 기다린다 — 옛 자료로 초안을 만들지 않게.
-  await Promise.race([Promise.allSettled([weekReadsFlight, ...readFlights]), new Promise(ok => setTimeout(ok, 5000))]);
-  // ⑤-3b: 절 제목은 '내 양식' 글 — 읽을 때까지 기다리고, 끝내 못 읽으면 복사하지 않고 한 줄.
-  const titles = await hwpx?.readTitles?.();
-  if (!titles) { status.textContent = '양식(항목 제목)을 읽지 못해 복사하지 않았어요. 잠시 뒤 다시 눌러 주세요.'; return false; }
-  const text = W.weeklyReportText({...W.weeklySummary({start, ...reportLines(), materials, doneDays, kinds, memory}), orgLines:weekOrgLines(), titles});
-  const ok = await copyText(text);
-  // catalog (the project order) and this week's events (the day card's 일정) are not draft material.
-  const missing = Object.entries(materials).some(([key, state]) => !['catalog', 'events', 'calls', 'journalDrafts', 'weekDraft', 'overlaps'].includes(key) && state?.status !== 'ok');
-  status.textContent = ok ? `주간 보고 양식 순서로 복사했어요.${missing ? ' 불러오지 못한 묶음은 빠졌어요.' : ''}` : '복사하지 못했어요. 다시 시도해 주세요.';
-  return ok;
-}
 
 // MTG-기록겹침거르기 4단계: [주간 정리]를 열 때 이 주에 보이는 줄의 겹침 표를 읽고, 판정이 없고 이어질 만한 짝만 서버 AI(overlap_check)에 물은 뒤
 // (이번 주 포함 최근 WEEK_BACK_WEEKS주만, 한도·실패면 조용히 건너뜀) 표를 다시 읽어 모델에 넘긴다. 확인이 끝나기 전에는 아무것도 빼지 않는다(깜박임 방지).
@@ -1914,7 +1878,7 @@ function showWeek(day, {hwpx:openHwpx = false} = {}) {
   const week = weekStart(day);
   if (week !== start) { start = week; selected = day; loadWeek(); }
   if (mode !== 'week') setMode('week');
-  if (openHwpx) void weeklyKit().then(() => queueMicrotask(() => { const b = $('[data-journal-hwpx] [data-hwpx-confirm]'); b?.scrollIntoView({block:'center'}); b?.focus({preventScroll:true}); }), () => {});
+  if (openHwpx) void weeklyKit().then(() => queueMicrotask(() => { const b = $('[data-journal-hwpx] [data-hwpx-draft-get]'); b?.scrollIntoView({block:'center'}); b?.focus({preventScroll:true}); }), () => {});
 }
 window.KPTUJournal = {refresh:() => loadWeek({shared:true}), show:showDay, showWeek};
 if (window.KPTURouter?.current === 'home') enter();
