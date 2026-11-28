@@ -55,7 +55,7 @@
 //   색은 테마 변수 색판 번호(note-board-decor-model.mjs PALETTE)로만 저장한다. 꾸미기 칸 적용 전(decorReady 거짓)에는 글자·도형·새 꾸미기 단추를 숨긴다.
 import { multiTouchActive, onMultiTouch } from './photo-grid-size.js';
 import { LONG_MS, SLOP } from './reorder-drag.js';
-import { askText, askConfirm, notify, dropUndo } from './small-notice.js';
+import { askText, askConfirm, notify, dropUndo, recordUndo, holdUndo } from './small-notice.js';
 import { confirmDelete } from './select-keys.js'; // K1 지우기 한 규칙(I-6)
 import { openRowMenu, appMenuPoint, ROW_MENU_ICON } from './row-menu.js';
 import { swatchHtml, setSwatchOn } from './color-swatch.mjs';
@@ -138,7 +138,7 @@ const insertHtml = () => `<div class="nb-insert" data-nb-insert="shape" role="gr
   + `<div class="nb-insert" data-nb-insert="line" role="group" aria-label="선 넣기" hidden>${LINE_KINDS.map(k => `<button type="button" class="ds-chip" data-nb-add-line="${k}">${LINE_KIND_NAMES[k]}</button>`).join('')}</div>`;
 // fullHost(): 전체 화면으로 키울 칸(없으면 판 칸 자신). hasSide(): 지금 왼쪽 노트 목록이 있나(전체 화면 안 [노트 목록] 단추). onRemove(ids): 고른 카드 함께 빼기(이름 붙은 보드).
 export function mountNoteBoard(box, {esc, cardText, onMenu = () => {}, onCardLabel = null, onBackgroundMenu = null, onMove = () => {}, onDrop = null, onRemove = null, fullHost = () => null, hasSide = () => false,
-  onLinkAdd = () => {}, onLinkChange = () => {}, onLinkRemove = () => {}, onTextAdd = () => null, onTextChange = () => {}, onTextsChange = () => {}, onTextRemove = () => {}, onRemoveItems = null, onPlaceCards = null,
+  onLinkAdd = () => {}, onLinkChange = () => {}, onLinkRemove = () => {}, onTextAdd = () => null, onTextChange = () => {}, onTextsChange = () => {}, onTextRemove = () => {}, onRemoveItems = null, onPlaceCards = null, onPlaceBack = null, idNow = id => id,
   onTextToNote = null, canText = () => true, mapReady = () => true, canMap = () => true, frameReady = () => true, decorReady = () => true, canDecor = () => true, branchReady = () => true, canBranch = () => true, linesReady = () => true, canLines = () => true, toast = () => {}, onImages = null, photoUrl = null, onPhotoView = null}) {
   const mark = `nb${++uid}`;
   box.innerHTML = `<div class="nb-selbar" data-nb-selbar role="toolbar" aria-label="선택한 카드" hidden><span data-nb-sel-count></span><button type="button" class="icon-btn" data-nb-sel-remove>보드에서 빼기</button><button type="button" class="icon-btn nb-sel-x" data-nb-sel-clear aria-label="선택 해제" title="선택 해제 (Esc)">✕</button></div><div class="nb-tools" role="group" aria-label="보드 도구"><button type="button" class="icon-btn nb-side-btn" data-nb-side-toggle aria-pressed="false" hidden>노트 목록</button><button type="button" class="icon-btn nb-add-text" data-nb-add-text title="상자 더하기">+ 상자</button><button type="button" class="icon-btn nb-add-text" data-nb-add-label title="글자 넣기 (배경 없는 글)">글자</button><button type="button" class="icon-btn nb-add-text" data-nb-insert-open="shape" aria-expanded="false" title="도형 넣기">도형▾</button><button type="button" class="icon-btn nb-add-text" data-nb-insert-open="line" aria-expanded="false" title="선 넣기">선▾</button>${onImages ? '<button type="button" class="icon-btn nb-img-btn" data-nb-add-image aria-label="이미지 넣기" title="이미지 넣기">' + IMAGE_ICON + '</button>' : ''}<button type="button" class="icon-btn" data-nb-zoom="-1" aria-label="작게">－</button><button type="button" class="icon-btn nb-pct" data-nb-zoom-pct data-zoom-pct-key="board">100%</button><button type="button" class="icon-btn" data-nb-zoom="1" aria-label="크게">＋</button><button type="button" class="icon-btn nb-fit" data-nb-fit aria-label="맞추기 — 카드가 모두 보이게" title="맞추기 — 카드가 모두 보이게">맞추기</button><button type="button" class="icon-btn nb-full-btn" data-nb-full aria-pressed="false" aria-label="전체 화면" title="전체 화면">${FULL_ICON}</button></div>${insertHtml()}${onImages ? '<input type="file" accept="image/*" multiple hidden data-nb-image-input tabindex="-1" aria-hidden="true">' : ''}<div class="nb-scroll" data-nb-scroll><div class="nb-board" data-nb-board role="group" aria-label="노트 보드"><svg class="nb-links" data-nb-links width="1" height="1" focusable="false"><defs><marker id="${mark}-a" class="nb-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z"/></marker><marker id="${mark}-s" class="nb-arrow nb-arrow-sel" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z"/></marker></defs><g class="nb-branches" data-nb-branches></g><g data-nb-lines></g><path class="nb-temp" data-nb-temp d="" hidden/><g class="nb-guides" data-nb-guides></g></svg><div class="nb-texts" data-nb-texts></div><div class="nb-cards" data-nb-cards></div></div><p class="nb-empty" data-nb-empty hidden></p>${barHtml()}</div>`;
@@ -156,6 +156,90 @@ export function mountNoteBoard(box, {esc, cardText, onMenu = () => {}, onCardLab
   // allOn = 내보내기 동안 모든 칸·선을 붙여 둠(다음 화면 이동 때 풀림).
   let lift = null, allOn = false;
   const ALL = {x:-4000000, y:-4000000, w:8000000, h:8000000};
+
+  // ---- BOARD-다시실행(2026-11-28 사용자 결정 "없으면 만들고 ctrl + y로 해"): 판의 되돌리기·다시 실행 기록 한 곳 ----
+  // 칸을 고치는 저장 길 넷(onTextChange·onTextsChange·onLinkChange·onMove)을 여기서 한 번 감싸, 옮기기·글 고치기·선 휘기·꾸미기·크기를
+  // 바꾸기 전 값 → 바꾼 값으로 기록한다(한 손짓에서 함께 바뀐 것은 한 기록). 되돌리기 = 전 값으로, 다시 실행 = 바꾼 값으로 같은 저장 길(감싸기 전 것)에 다시 보낸다.
+  // 전 값은 마지막으로 받은 서버 줄의 복사본(textShadow·placeShadow)에서 읽는다 — 글 고치기처럼 저장 전에 칸을 먼저 바꾸는 곳이 있어도 전 값이 남게.
+  // 만들기·지우기·붙여넣기는 아래 removalCycle(지우기 ↔ 되살리기 한 쌍). 되살린 칸은 id가 새로 바뀌므로 기록은 idNow로 지금 id를 찾는다.
+  // 기록은 공용 되돌리기 기록(small-notice recordUndo·notify) 하나뿐, 기기 저장 없음. 판이 바뀌면(다른 보드) 앞 기록은 '다른 곳에서 바뀜'.
+  const raw = {text:onTextChange, texts:onTextsChange, link:onLinkChange, move:onMove};
+  const historyOn = () => !!onRemoveItems && !opts.pickActive;
+  let textShadow = new Map(), placeShadow = new Map(), batch = null;
+  const placeOnly = p => { if (!p) return null; const {saved:_s, ...rest} = p; return rest; };
+  const shadowTexts = list => { textShadow = new Map(list.map(t => [t.id, {...t}])); };
+  const shadowPlaces = () => { placeShadow = new Map([...places].map(([id, p]) => [id, placeOnly(p)])); };
+  const fieldsOf = (row, patch) => Object.fromEntries(Object.keys(patch).map(k => [k, row?.[k] ?? null]));
+  const samePatch = (a, b) => [...new Set([...Object.keys(a || {}), ...Object.keys(b || {})])].every(k => JSON.stringify(a?.[k] ?? null) === JSON.stringify(b?.[k] ?? null));
+  const MOVE_KEYS = new Set(['x', 'y', 'parent_id', 'parent_card', 'side', 'pinned', 'ord', 'z']), SIZE_KEYS = new Set(['w', 'h']), LINE_SHAPE_KEYS = new Set(['bend_x', 'bend_y', 'shape']);
+  function historyLabel(items) {
+    const keys = items.flatMap(it => (it.kind === 'card' ? Object.keys(it.after).filter(k => JSON.stringify(it.before?.[k] ?? null) !== JSON.stringify(it.after[k] ?? null)) : Object.keys(it.after)));
+    if (keys.includes('body')) return '글 고치기';
+    if (items.every(it => it.kind === 'link') && keys.every(k => LINE_SHAPE_KEYS.has(k))) return '선 휘기';
+    if (items.every(it => it.kind === 'link')) return '선 바꾸기';
+    if (keys.length && keys.every(k => MOVE_KEYS.has(k))) return '옮기기';
+    if (keys.length && keys.every(k => SIZE_KEYS.has(k) || MOVE_KEYS.has(k))) return '크기 바꾸기';
+    return '꾸미기 바꾸기';
+  }
+  function track(kind, id, before, after) {
+    if (!historyOn() || samePatch(before, after)) return;
+    if (!batch) { batch = {bk:key, items:[]}; queueMicrotask(flushHistory); }
+    const was = batch.items.find(it => it.kind === kind && it.id === id);
+    if (was) was.after = {...was.after, ...after}; else batch.items.push({kind, id, before, after});
+  }
+  function flushHistory() {
+    const b = batch; batch = null;
+    if (!b?.items.length || b.bk !== key) return;
+    const run = which => async () => {
+      if (key !== b.bk) return {status:'stale'};
+      const tx = [], ln = [], cd = [];
+      for (const it of b.items) {
+        const id = idNow(it.id), patch = it[which];
+        if (it.kind === 'text') { if (!textById.has(id) || textById.get(id).pending) return {status:'stale'}; tx.push({id, patch}); }
+        else if (it.kind === 'link') { if (!links.some(l => l.id === id && !l.pending)) return {status:'stale'}; ln.push([id, patch]); }
+        else { if (!places.has(id) || !onPlaceBack) return {status:'stale'}; cd.push([id, patch]); }
+      }
+      if (tx.length === 1) raw.text(tx[0].id, tx[0].patch); else if (tx.length) raw.texts(tx);
+      for (const [id, patch] of ln) raw.link(id, patch);
+      if (cd.length && !onPlaceBack(cd)) return {status:'failed', message:'일부는 되돌리지 못했어요.'};
+      return true;
+    };
+    recordUndo({label:historyLabel(b.items), undo:run('before'), redo:run('after')});
+  }
+  const textTracked = (id, patch) => {
+    const t = textShadow.get(id); if (!t || t.pending || !patch || Object.keys(patch).every(k => k === 'ord')) return; // 형제 순서 다시 매기기만은 만들기의 뒷일
+    const after = {...patch}; track('text', id, fieldsOf(t, patch), after); Object.assign(t, after);
+  };
+  onTextChange = (id, patch) => { textTracked(id, patch); return raw.text(id, patch); };
+  onTextsChange = list => { for (const it of list || []) textTracked(it.id, it.patch); return raw.texts(list); };
+  onLinkChange = (id, patch) => { const l = links.find(k => k.id === id); if (l && !l.pending && patch) track('link', id, fieldsOf(l, patch), {...patch}); return raw.link(id, patch); };
+  onMove = (id, next, before) => {
+    const was = placeShadow.get(id), now = placeOnly(next);
+    if (was && now && onPlaceBack) { track('card', id, was, now); placeShadow.set(id, now); }
+    return raw.move(id, next, before);
+  };
+  // 지우기 ↔ 되살리기 한 쌍(만들기·붙여넣기·지우기 기록이 함께 쓴다). first = 이미 지운 onRemoveItems 답(지우기 기록), 없으면 sel()을 지우는 것이
+  // 되돌리기(만들기 기록). 되살린 뒤 다시 지울 때는 되살린 새 id(again())로. 둘 다 서버 답을 기다려 끝난 뒤 다음 것이 돈다(공용 기록이 차례를 지킴).
+  function removalCycle(first, sel = null) {
+    let cur = first; const bk = key;
+    const removeNow = async () => {
+      if (key !== bk) return {status:'stale'};
+      const s = cur ? cur.again?.() : await sel?.();
+      const next = s && onRemoveItems ? onRemoveItems(s) : null;
+      if (!next) return {status:'failed', message:'되돌리지 못했어요.'};
+      cur = next; return (await next.saved) ? true : {status:'failed', message:'되돌리지 못했어요.'};
+    };
+    const restoreNow = async () => (cur ? cur.undo() : {status:'failed'});
+    return first ? {undo:restoreNow, redo:removeNow} : {undo:removeNow, redo:restoreNow};
+  }
+  // 서버 답을 기다리는 만들기(붙여넣기·새 상자): 화면이 바뀌는 그 자리에서 기록부터 올린다(holdUndo — 그사이 누른 Ctrl+Z도 받음, 이슈 3313).
+  // 끝나면 done(지울 고른 것)·notify(글,{entry}), 만든 것이 없으면 drop(). 기다리는 사이 Ctrl+Z가 오면 끝난 뒤 지운다.
+  function holdCreate(label) {
+    if (!historyOn()) return null;
+    let give; const ready = new Promise(r => { give = r; });
+    const entry = holdUndo({label, ...removalCycle(null, () => ready)});
+    return {entry, done:sel => give(sel), drop:() => { give(null); dropUndo(entry.id); }};
+  }
   let texts = [], textById = new Map(), tdrag = null, textSel = null, editing = null, bend = null, lastTap = null, afterClick = null, bendEnded = false;
   let tree = buildTree([]), lay = {rects:new Map(), hidden:new Set()}, draft = null, barOpen = null; // 생각 지도: 나무·자동 배치·새로 쓰는 상자·막대에서 펼친 줄
   let rz = null, nudge = null, lend = null, lmove = null, ddrag = null; // S70-03: 새로 쓰는 칸 둘레 끌기 // S69-91: 선 끝 끌기·양 끝이 점인 선 통째로 옮기기 // 크기 손잡이 끌기·화살표로 옮기는 중(0.5초 멈추면 저장)
@@ -506,9 +590,9 @@ export function mountNoteBoard(box, {esc, cardText, onMenu = () => {}, onCardLab
     const focusText = document.activeElement?.closest?.('.nb-tx') ? document.activeElement.closest('[data-nb-text]')?.dataset.nbText : null;
     opts = {visible, pickActive, removable};
     key = boardKey;
-    texts = textList; textById = new Map(textList.map(t => [t.id, t]));
+    texts = textList; textById = new Map(textList.map(t => [t.id, t])); shadowTexts(textList);
     if (textSel && !textById.has(textSel)) textSel = null;
-    places = layoutBoard(notes, folderOf, placeOf); shown = notes; byId = new Map(notes.map(n => [n.id, n]));
+    places = layoutBoard(notes, folderOf, placeOf); shadowPlaces(); shown = notes; byId = new Map(notes.map(n => [n.id, n]));
     infoOf = new Map(notes.map(n => { const fid = folderOf(n); return [n.id, {...cardText(n, fid), folderId:fid, color:fid ? colorOfFolder(fid) : null, picked:isPicked(n.id)}]; }));
     renderTexts(); // S71-51: 카드 아래 가지는 카드 자리로 배치하므로 카드 자리(places) 다음에
     links = list; linkOn = new Set(list.filter(lineOn).map(l => l.id)); indexLinks();
@@ -539,7 +623,7 @@ export function mountNoteBoard(box, {esc, cardText, onMenu = () => {}, onCardLab
     if (lend && !list.some(l => l.id === lend.id && !l.pending)) cancelLineEnd();
     if (lmove && !list.some(l => l.id === lmove.id && !l.pending)) { lmove = null; dragOn(false); }
     if (editing && !editing.isNew && !textList.some(t => t.id === editing.id)) endEdit(false);
-    texts = textList; textById = new Map(textList.map(t => [t.id, t]));
+    texts = textList; textById = new Map(textList.map(t => [t.id, t])); shadowTexts(textList);
     if (textSel && !textById.has(textSel)) textSel = null;
     if (wire && !places.has(wire.from) && !textById.has(wire.from)) cancelWire();
     const focusLine = document.activeElement?.closest?.('[data-nb-hit]')?.dataset.nbHit;
@@ -785,7 +869,7 @@ export function mountNoteBoard(box, {esc, cardText, onMenu = () => {}, onCardLab
     if (!asked) return false;
     const onlyCards = cards.length === n, label = onlyCards ? `보드에서 빼기 ${n}개` : `보드에서 삭제 ${n}개`;
     const shown = notify(onlyCards ? (n === 1 ? '보드에서 뺐어요' : `보드에서 ${n}개 뺐어요`) : n === 1 ? '삭제했어요' : `${n}개 삭제했어요`,
-      {label, undo:asked.undo});
+      {label, ...removalCycle(asked)});
     if (!(await asked.saved)) { shown.close(); dropUndo(shown.undoId); return false; }
     return true;
   }
@@ -1230,19 +1314,18 @@ export function mountNoteBoard(box, {esc, cardText, onMenu = () => {}, onCardLab
       const place = d.parent_id && r ? {x:clampCoord(r.x), y:clampCoord(r.y)} : {x:d.x, y:d.y};
       const look = Object.fromEntries(['color', 'stroke', 'ink'].filter(k => d[k] != null).map(k => [k, d[k]])); // S71-51: 같은 모양 가지는 꾸미기도 같게
       const map = mapReady() ? {...parentFields(d.parent_id), ord:d.ord, side:d.side, font:d.font, ...(d.w ? {w:d.w} : {}), ...(d.h ? {h:d.h} : {}), ...(d.kind ? {kind:d.kind, shape:d.shape || 'plain', z:d.z ?? 0, ...look} : {})} : {};
+      // BOARD-다시실행: 만든 상자도 Ctrl+Z·Ctrl+Y — 화면에 놓이는 그 자리에서 기록부터(서버 답 전 Ctrl+Z도 받음).
+      const held = holdCreate(d.linkFrom ? '새 상자 잇기' : '상자 만들기');
       const asked = onTextAdd({board_id:key, body, ...place, ...map});
       renderTexts();
       const saved = await asked;
-      if (!saved) return null;
+      if (!saved) { held?.drop(); return null; }
       if (d.linkFrom && textById.has(saved.id)) {
         const linkAsk = onLinkAdd({board_id:key, ...endFields('from', d.linkFrom.kind, d.linkFrom.id), ...endFields('to', 'text', saved.id), from_side:d.linkFrom.side, to_side:null, shape:'line'});
         // S70-77: 연결점에서 끌어 만든 새 상자 = 상자 + 선 한 묶음. 알림 [되돌리기](Ctrl+Z도) 한 번에 둘 다 지운다(상자를 지우면 붙은 선도 함께 — 서버 cascade).
-        if (onRemoveItems) notify('새 상자를 이었어요', {label:'새 상자 잇기', undo:async () => {
-          await linkAsk;
-          const back = onRemoveItems({texts:[saved.id], links:[], cards:[]});
-          return back && await back.saved ? true : {status:'failed', message:'되돌리지 못했어요.'};
-        }});
-      }
+        held?.done(Promise.resolve(linkAsk).then(() => ({texts:[saved.id], links:[], cards:[]})));
+        if (held) notify('새 상자를 이었어요', {label:'새 상자 잇기', entry:held.entry});
+      } else held?.done({texts:[saved.id], links:[], cards:[]});
       if (refocus && !editing && textOn.has(saved.id)) focusNode(saved.id);
       return saved;
     }
@@ -1883,15 +1966,13 @@ export function mountNoteBoard(box, {esc, cardText, onMenu = () => {}, onCardLab
     if (!mapReady() || !decorReady()) { canDecor(); return; }
     if (!canText()) return;
     if (texts.length >= TEXT_LIMIT) { toast(`상자는 한 보드에 ${TEXT_LIMIT}개까지 만들 수 있어요.`); return; }
+    const held = onRemoveItems ? holdCreate('글자 붙여넣기') : null; // BOARD-다시실행: 화면에 놓이기 전에 기록부터
     const saved = await onTextAdd({board_id:key, body:got.body, x:clampCoord(at.x), y:clampCoord(at.y), parent_id:null, ord:0, side:null, font:FONT_DEFAULT, kind:'label', shape:'plain', z:Math.min(100000, topTextZ() + 1)});
-    if (!saved) return;
+    if (!saved) { held?.drop(); return; }
     if (textOn.has(saved.id)) { clearMulti(); select(null); selectText(saved.id); }
     const said = got.cut ? `글자를 붙였어요. 한 칸에 ${TEXT_MAX}자까지라 앞부분만 넣었어요.` : '글자를 붙였어요';
-    const undo = async () => {
-      if (onRemoveItems) { const back = await onRemoveItems({texts:[saved.id], links:[], cards:[]}); return back ? true : {status:'failed', message:'되돌리지 못했어요.'}; }
-      onTextRemove(saved.id); return true;
-    };
-    notify(said, {label:'글자 붙여넣기', undo});
+    if (held) { held.done({texts:[saved.id], links:[], cards:[]}); notify(said, {label:'글자 붙여넣기', entry:held.entry}); return; }
+    notify(said, {label:'글자 붙여넣기', undo:async () => { onTextRemove(saved.id); return true; }});
   }
   // ---- BOARD-복붙: 고른 것 Ctrl+C(⌘C)·Ctrl+X 복사·잘라내기 → Ctrl+V 붙여넣기(같은 보드·다른 보드) ----
   // 고른 것 = 상자·글자·도형(아래 가지째), 노트·사진 카드(카드 아래 가지째), 고른 선, 그리고 고른 칸끼리 이어진 선(한쪽 끝이 고른 것 밖인 선은 뺀다).
@@ -1943,6 +2024,7 @@ export function mountNoteBoard(box, {esc, cardText, onMenu = () => {}, onCardLab
     if (clip.lines.some(l => 'x' in l.from || 'x' in l.to) && !canLines()) return;
     if (links.length + clip.lines.length > LINK_LIMIT) { toast(`연결선은 한 보드에 ${LINK_LIMIT}개까지 그을 수 있어요.`); return; }
     const bk = key, placed = placeAll(clip, clipTarget(clip)), items = placed.items, made = new Array(items.length).fill(null);
+    const held = onRemoveItems ? holdCreate('붙여넣기') : null; // BOARD-다시실행: 첫 칸이 화면에 놓이기 전에 기록부터
     // ① 카드: 같은 노트를 이 보드에 한 번 더 놓기(이미 이 보드에 있는 노트는 건너뜀).
     let cardTop = topZ(places);
     const want = placed.cards.filter(c => !places.has(c.n)).map(c => [c.n, {...placeFields(c), z:Math.min(1e9, ++cardTop)}]);
@@ -1960,7 +2042,7 @@ export function mountNoteBoard(box, {esc, cardText, onMenu = () => {}, onCardLab
       level.forEach((i, n) => { made[i] = saved[n]?.id || null; if (!made[i]) ok = false; });
       level = items.map((_, i) => i).filter(i => items[i].p !== null && made[items[i].p] && !made[i] && level.includes(items[i].p));
     }
-    if (key !== bk) return;
+    if (key !== bk) { held?.drop(); return; }
     // ③ 선: 두 끝이 모두 새로 놓인 칸(상자·카드)이거나 점인 선만.
     const endOf = (e, side) => ('x' in e ? {[`${side}_x`]:e.x, [`${side}_y`]:e.y} : 't' in e ? (made[e.t] ? {[`${side}_text`]:made[e.t]} : null) : (cardOf(e.c) ? {[`${side}_note`]:cardOf(e.c)} : null));
     const skippedCard = e => 'c' in e && places.has(placed.cards[e.c]?.n) && !cardIds.has(placed.cards[e.c]?.n); // 이 보드에 이미 있던 카드 — 일부러 뺌
@@ -1968,22 +2050,22 @@ export function mountNoteBoard(box, {esc, cardText, onMenu = () => {}, onCardLab
     const lineSaved = await Promise.all(lineRows.filter(Boolean).map(({from:_f, to:_t, a, b, ...rest}) => Promise.resolve(onLinkAdd({board_id:bk, ...rest, ...a, ...b})).catch(() => null)));
     const lineIds = lineSaved.map(l => l?.id).filter(Boolean); if (lineIds.length < lineSaved.length) ok = false;
     const rootIds = roots.map(i => made[i]).filter(Boolean), newCards = [...cardIds];
-    if (!rootIds.length && !newCards.length && !lineIds.length) { if (sameCards) toast('같은 보드에는 같은 노트 카드를 한 장만 둘 수 있어요.'); return; }
+    if (!rootIds.length && !newCards.length && !lineIds.length) { held?.drop(); if (sameCards) toast('같은 보드에는 같은 노트 카드를 한 장만 둘 수 있어요.'); return; }
     const shownTexts = rootIds.filter(id => textEls.has(id)), shownCards = newCards.filter(id => places.has(id));
     clearMulti(); select(null); selectText(null); closeLineMenu();
     if (shownTexts.length + shownCards.length === 1) { if (shownTexts.length) selectText(shownTexts[0]); else select(shownCards[0]); }
     else if (shownTexts.length + shownCards.length) setMulti(new Set([...shownTexts.map(tKey), ...shownCards]));
     const wantPlace = new Map(want), cardPlaces = newCards.map(id => ({id, place:wantPlace.get(id)}));
-    const undo = async () => {
-      if (onRemoveItems) { const asked = onRemoveItems({texts:rootIds, links:lineIds, cards:cardPlaces}); return asked && (await asked.saved) ? true : {status:'failed', message:'되돌리지 못했어요.'}; }
+    const n = rootIds.filter(id => !textById.get(id)?.parent_card).length + newCards.length + placed.lines.filter(l => 'x' in l.from && 'x' in l.to).length;
+    const said = !ok ? '다 붙이지 못했어요' : sameCards ? `붙였어요. 같은 노트 카드 ${sameCards}장은 이미 이 보드에 있어 빼고 붙였어요.` : n > 1 ? `${n}개를 붙였어요` : '붙였어요';
+    // BOARD-다시실행: 되돌리기 = 붙인 것 지우기, 다시 실행 = 그것을 되살리기(지우기 ↔ 되살리기 한 쌍).
+    if (held) { held.done({texts:rootIds, links:lineIds, cards:cardPlaces}); notify(said, {label:'붙여넣기', entry:held.entry}); return; }
+    notify(said, {label:'붙여넣기', undo:async () => {
       for (const id of rootIds) onTextRemove(id);
       for (const id of lineIds) onLinkRemove(id);
       if (newCards.length && onRemove) onRemove(newCards);
       return true;
-    };
-    const n = rootIds.filter(id => !textById.get(id)?.parent_card).length + newCards.length + placed.lines.filter(l => 'x' in l.from && 'x' in l.to).length;
-    const said = !ok ? '다 붙이지 못했어요' : sameCards ? `붙였어요. 같은 노트 카드 ${sameCards}장은 이미 이 보드에 있어 빼고 붙였어요.` : n > 1 ? `${n}개를 붙였어요` : '붙였어요';
-    notify(said, {label:'붙여넣기', undo});
+    }});
   }
   // 붙여넣기 한 곳(B3·BOARD-복붙): 앱 상자 자료(BOARD_CLIP) → 상자째 새로, 아니면 사진 → 사진 카드, 글자 → 글자 칸. 글 쓰는 중이면 입력칸 그대로.
   const boardShown = () => box.isConnected && !!box.getClientRects().length && !box.closest('[hidden]') && !opts.pickActive && !editing
