@@ -14,6 +14,8 @@ const SEED = [
 ];
 const bar = page => page.locator('[data-note-board] .nb-node-bar');
 const posts = calls => calls.filter(c => c.method === 'POST').map(c => c.body);
+// 화면에는 저장 중 칸이 먼저 보인다 — 서버 흉내가 그 저장 요청을 받을 때까지 기다린다.
+const postsAt = async (calls, n) => { await expect.poll(() => posts(calls).length).toBeGreaterThanOrEqual(n); return posts(calls); };
 // PC 마우스 빈 곳 끌기 = 사각형 고르기(닿은 것을 고름).
 async function marquee(page, els, n) {
   const bs = []; for (const el of els) bs.push(await nbBox(el));
@@ -81,7 +83,7 @@ test('B8 PC: 상자 Ctrl+C → Ctrl+V = 아래 가지째 새 상자(글·꾸미�
   await page.keyboard.press('Control+v');
   await expect(nbNode(page, '복사할 주제')).toHaveCount(2);
   await expect(nbNode(page, '아래 가지')).toHaveCount(2);
-  const [root, kid] = posts(textCalls);
+  const [root, kid] = await postsAt(textCalls, 2);
   expect(root).toMatchObject({ board_id: BID, body: '복사할 주제', parent_id: null, x: 324, y: 404, color: 3, font: 3, shape: 'rect', stroke: 2, w: 220, h: 90 });
   const made = textRows.find(t => t.body === '복사할 주제' && t.id !== 'S1');
   expect(kid).toMatchObject({ board_id: BID, body: '아래 가지', parent_id: made.id });
@@ -105,7 +107,7 @@ test('B8 PC: 여러 개 고르고 Ctrl+C·V = 모두, 또 붙이면 또 비켜�
   await expect(page.locator('[data-nb-sel-count]')).toHaveText('2개 선택');
   await page.keyboard.press('Control+v');
   await expect(nbNode(page, '남는 주제')).toHaveCount(3);
-  const roots = posts(textCalls).filter(b => b.body === '남는 주제').map(b => [b.x, b.y]);
+  const roots = (await postsAt(textCalls, 6)).filter(b => b.body === '남는 주제').map(b => [b.x, b.y]);
   expect(roots).toEqual([[324, 664], [348, 688]]);
   expect(errors).toEqual([]);
 });
@@ -121,7 +123,7 @@ test('B8 PC: Ctrl+X = 복사 + 지우기, 빈 곳을 누르고 Ctrl+V = 그 자�
   await page.mouse.click(p.x, p.y);
   await page.keyboard.press('Control+v');
   await expect(nbNode(page, '남는 주제')).toHaveCount(1);
-  const back = posts(textCalls).find(b => b.body === '남는 주제'), got = await nbBox(nbNode(page, '남는 주제'));
+  const back = (await postsAt(textCalls, 1)).find(b => b.body === '남는 주제'), got = await nbBox(nbNode(page, '남는 주제'));
   expect(back.x).not.toBe(324); // 원래 자리에서 비켜 선 것이 아니라 누른 자리
   expect(Math.abs(got.x - p.x)).toBeLessThanOrEqual(4);
   expect(Math.abs(got.y - p.y)).toBeLessThanOrEqual(4);
@@ -138,7 +140,7 @@ test('B8 PC: 다른 보드에 붙이기 = 그 보드에 새 상자 (1280)', asyn
   await page.keyboard.press('Control+v');
   await expect(nbNode(page, '복사할 주제')).toHaveCount(1);
   await expect(nbNode(page, '아래 가지')).toHaveCount(1);
-  expect(posts(textCalls).map(b => [b.board_id, b.body])).toEqual([['bk112900', '복사할 주제'], ['bk112900', '아래 가지']]);
+  expect((await postsAt(textCalls, 2)).map(b => [b.board_id, b.body])).toEqual([['bk112900', '복사할 주제'], ['bk112900', '아래 가지']]);
   expect(errors).toEqual([]);
 });
 
@@ -195,11 +197,12 @@ test('B8 PC: 섞어 고른 것(글자·도형·주제·노트 카드) Ctrl+C →
   expect(rows).toHaveLength(1); // 노트는 그대로 한 개
   await expect.poll(() => rows[0].metadata?.boards?.[OTHER] ?? null).not.toBe(null);
   expect(rows[0].metadata.boards[BID]).toMatchObject({ x: 40, y: 640 }); // 원래 보드 자리 그대로
-  const made = posts(textCalls);
+  const made = await postsAt(textCalls, 3);
   expect(made.map(b => [b.board_id, b.kind ?? 'topic', b.body]).sort()).toEqual([[OTHER, 'label', '글자 칸'], [OTHER, 'shape', ''], [OTHER, 'topic', '왼쪽 주제']]);
   expect(made.find(b => b.kind === 'shape')).toMatchObject({ shape: 'rect', w: 120, h: 60, color: 2 });
-  const lines = linkPosts(linkCalls);
-  expect(lines).toHaveLength(1); // 한쪽만 고른 L2·점 끝 L3은 빠짐
+  await expect.poll(() => linkPosts(linkCalls).length).toBe(1);
+  await expect(page.getByText('4개를 붙였어요')).toBeVisible(); // 다 붙인 뒤
+  expect(linkPosts(linkCalls)).toHaveLength(1); // 한쪽만 고른 L2·점 끝 L3은 빠짐
   const left = made.find(b => b.body === '왼쪽 주제');
   await expect.poll(() => linkRows.filter(l => l.board_id === OTHER).length).toBe(1);
   const line = linkRows.find(l => l.board_id === OTHER);
@@ -227,7 +230,7 @@ test('B8 PC: 같은 보드에 붙이면 카드는 이미 있어 빼고(노트 �
   await expect(page.getByText(/같은 노트 카드 1장은 이미 이 보드에 있어/)).toBeVisible();
   expect(rows).toHaveLength(1);
   expect(linkPosts(linkCalls)).toHaveLength(0); // 카드 쪽 끝이 붙지 않았으니 그 선도 없음
-  const left = posts(textCalls).find(b => b.body === '왼쪽 주제');
+  const left = (await postsAt(textCalls, 3)).find(b => b.body === '왼쪽 주제');
   expect([left.x, left.y]).toEqual([40 + 24, 570 + 24]); // 원래 자리에서 24px 비켜서
   expect(errors).toEqual([]);
 });
