@@ -52,11 +52,13 @@ const listed=sel=>[hideRule,staticRule].some(rule=>parts(sel.replace(/:not\(\[hi
 test('감지 한 곳: 쓰는 칸 표시, 자판 위로 올리기, 손으로 스크롤은 그대로',()=>{
  assert.match(js,/data-keyboard-field/);
  assert.match(js,/function revealField\(/);
- assert.match(js,/scrollIntoView\(\{block:tall\?'start':'nearest'/);
+ // 올릴 만큼은 앱이 재서 칸의 스크롤 상자에 준다(브라우저의 scrollIntoView+scroll-margin에 맡기면 판마다 달라 몇 px는 안 움직였다, #3329).
+ assert.match(js,/const delta=tall\|\|r\.top<top\?Math\.floor\(r\.top-top\):Math\.ceil\(r\.bottom-bottom\);/);
+ assert.match(js,/if\(delta\)port\.el\.scrollBy\(0,delta\);/);
  // 여유는 그때그때 잰다: 위쪽 붙박이 머리줄(팝업 제목 줄 등) 아래, 자판 위 1~2줄. 쓴 뒤 칸에 남기지 않는다.
  assert.match(js,/function barAt\(field,x,y\)/);
  assert.match(js,/top\+=8;bottom-=40;/);
- assert.match(js,/field\.style\.scrollMarginTop='';field\.style\.scrollMarginBottom='';/);
+ assert.doesNotMatch(js,/scrollMargin/);
  // 올리기는 칸에 초점이 갈 때·자판이 열리거나 커질 때만(화면 스크롤 이벤트로는 다시 끌어오지 않음).
  // 보이는 화면이 먼저 줄고 레이아웃(innerHeight)이 뒤따라 줄면 그때 한 번 더 올린다(HOME-기한지남펼침 CI 실패 원인).
  assert.match(js,/if\(keyboardOpen&&editing&&\(opened\|\|\(moved&&field\)\|\|height<shownHeight-1\|\|\(shownInner&&innerHeight<shownInner-1\)\)\)revealField\(field\)/);
