@@ -618,17 +618,24 @@ export function mountNotes(host, {esc, rt = window.KPTURuntime, onOpenChange = (
         if (!asked) return null;
         if (noteIds.length) boards.detach(noteIds);
         const {snap, saved} = asked;
-        return {saved, undo:async () => {
+        // BOARD-다시실행: again() = 되살린 뒤 같은 것을 다시 지울 고른 것(되살린 상자·선은 새 id). 되살리기 전에는 null.
+        let back = null;
+        return {saved, again:() => back, undo:async () => {
           if (!(await saved)) return {silent:true};
           if (boards.current() !== boardId) return {status:'stale'};
-          const back = boards.restore(boardId, cards.map(c => [c.id, c.place]));
+          const placed = boards.restore(boardId, cards.map(c => [c.id, c.place]));
           const onBoard = nid => !!boards.boardView()?.notes.some(n => n.id === nid);
-          const ok = await boardLinks.restore(snap, onBoard);
-          return back && ok ? true : {status:'failed', message:'일부는 되돌리지 못했어요.'};
+          const got = {texts:[], links:[]};
+          const ok = await boardLinks.restore(snap, onBoard, got);
+          back = {texts:got.texts, links:got.links, cards};
+          return placed && ok ? true : {status:'failed', message:'일부는 되돌리지 못했어요.'};
         }};
       },
       // BOARD-복붙: 복사한 노트·사진 카드 붙이기 = 같은 노트를 이 보드에 한 번 더 놓기(노트 자리 저장 길 boards.restore — 노트·파일은 새로 만들지 않음).
       // list = [[노트 id, 자리]](이 보드에 아직 없는 노트만 온다). 이 작업공간에 없는 노트 id(다른 계정에서 복사한 자료 등)는 버린다. 놓은 노트 id를 돌려준다.
+      // BOARD-다시실행: 카드 자리 되돌리기·다시 실행 = 그 자리로 다시 놓기(노트 자리 저장 길 boards.restore 하나). 보던 보드가 아니면 false.
+      onPlaceBack:list => !pick.active && !busy && boards.restore(boards.current(), list),
+      idNow:id => boardLinks.idNow(id),
       onPlaceCards:list => {
         if (pick.active || busy) return [];
         const ok = list.filter(([nid]) => notes.some(n => n.id === nid));

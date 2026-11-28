@@ -67,5 +67,5 @@ test('공용 작은 알림은 [되돌리기] 앞에 다른 버튼(actions)을 �
   const js = read('../app/small-notice.js');
   assert.match(js, /actions=\[\]/);
   assert.match(js, /kptu-notice-action/);
-  assert.ok(js.indexOf('for(const action of') < js.indexOf('if(undo){\n    const entry=makeEntry'));
+  assert.ok(js.indexOf('for(const action of') < js.indexOf('if(undo){\n    const entry=given||makeEntry'));
 });
