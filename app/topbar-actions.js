@@ -247,6 +247,13 @@ function openMobile(trigger){
   window.KPTUA11y?.dialog.activate(mobilePanel,{trigger,initialFocus:closeControl(),onRequestClose:closeMobile});sheetToBottom();
 }
 mobileTab?.addEventListener('click',()=>openMobile(mobileTab));
+// FIX-main시험 #3332: 누르기 차례 번호. 누르기·키 입력마다 하나씩 오른다(잡는 단계라 다른 처리보다 먼저). [메뉴] 창 줄 누르기는 창을
+// 닫는 뒤로가기가 끝난 뒤에, [노트]는 모듈을 불러온 뒤에야 화면을 바꾼다. 그 사이 사람이 이미 다른 것을 눌렀으면(예: 새로 불러온
+// 노트 목록에서 노트 하나를 엶) 늦게 도착한 앞 누르기는 버린다 — 나중 누르기가 이긴다. 버리지 않으면 막 연 노트를 앞 누르기가 닫는다.
+let pressSeq=0,replayPress=null;
+const bumpPress=()=>{pressSeq++};
+document.addEventListener('pointerdown',bumpPress,true);
+document.addEventListener('keydown',bumpPress,true);
 // History is consumed before the existing router/feature/account handler sees the click.
 document.addEventListener('click',event=>{
   if(!mobileOpen)return;
@@ -258,7 +265,8 @@ document.addEventListener('click',event=>{
   }
   const button=event.target.closest('button,a[href]');if(!button||button.disabled)return;
   event.preventDefault();event.stopImmediatePropagation();
-  closeMobile(()=>{if(button.isConnected)button.click()});
+  const mark=pressSeq;
+  closeMobile(()=>{if(!button.isConnected||pressSeq!==mark)return;replayPress=mark;try{button.click()}finally{replayPress=null}});
 },true);
 // Phone sheet (UI-디자인손질 4): pull the grip or the top row down to close. A short pull springs back; a tap on the grip closes.
 let drag=null,dragEndedAt=0;
@@ -352,7 +360,10 @@ document.addEventListener('click',async event=>{
 // On the basket screen already, [노트] changes the side of the same entry (Back still leaves the screen), as before.
 // S71-61: 위치 줄 '노트 › HWP 편집'의 [노트]도 이 길 하나로 노트를 연다.
 async function openBasketKind(kind){
-  try{const {requestBasketKind}=await import('./basket-note-tasks.js');requestBasketKind(kind);}catch(error){console.error('basket kind',error)}
+  const mark=replayPress??pressSeq;
+  let tasks=null;try{tasks=await import('./basket-note-tasks.js')}catch(error){console.error('basket kind',error)}
+  if(pressSeq!==mark)return; // 모듈을 기다리는 사이 다른 누르기가 왔다(위 pressSeq)
+  tasks?.requestBasketKind(kind);
   window.KPTURouter?.go('basket',{source:'delegated',sub:kind==='note'?'note':null,replaceUrl:window.KPTURouter?.current==='basket'});
 }
 // UI-자주가는링크: PC sidebar '자주 가는 링크 ›' opens the small links window beside it (quick-links.js owns the window and its saving).
