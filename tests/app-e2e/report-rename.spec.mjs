@@ -60,10 +60,8 @@ test('PC: old and new addresses both survive back/forward between screens',async
  await page.goBack();await expect(page.locator('#meetingsView')).toBeVisible();
  await page.goForward();await expect(page.locator('#libraryView')).toBeVisible();
  await clickView(page,'meetings');await expect(page).toHaveURL(/view=reports/);
- // NAV-조직사업합침: 사업 관리는 [조직·사업](맨 앞 조직 관리) → 큰 탭이라 뒤로 한 번 = 조직 관리, 두 번 = 자료실.
- await page.goBack();await expect(page.locator('#teamView')).toBeVisible();
  await page.goBack();await expect(page.locator('#libraryView')).toBeVisible();
- await page.goForward();await page.goForward();await expect(page.locator('#meetingsView')).toBeVisible();
+ await page.goForward();await expect(page.locator('#meetingsView')).toBeVisible();
 });
 
 // 바구니: 회의 연결 읽기에 FK 이름이 있어야 한다. 이름 없는 임베드는 PostgREST가 모호하다고(PGRST201) 거절하는 상황을 흉내 낸다.

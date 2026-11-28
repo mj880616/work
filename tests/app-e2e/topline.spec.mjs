@@ -136,17 +136,17 @@ test('PC: 사업영역 창 안 고르기는 기록이 아니고, ‹ 는 창부�
  await back(page).click();
  await expect(page.locator('#areaWindow')).toBeHidden();
  await expect(page.locator('#meetingsView')).toBeVisible();await expect(label).toHaveText(week);
- // 그다음 ‹ 는 사업 보고 바로 앞 화면(NAV-조직사업합침: [조직·사업] 맨 앞 탭 조직 관리) — 창 안에서 고른 두 사업영역은 그 사이에 끼지 않는다.
+ // 그다음 ‹ 는 사업 보고 바로 앞 화면(홈) — 창 안에서 고른 두 사업영역은 그 사이에 끼지 않는다.
  await back(page).click();
- await expect(page.locator('#teamView')).toBeVisible();
+ await expect(page.locator('#homeView')).toBeVisible();
  await forward(page).click();
  await expect(page.locator('#meetingsView')).toBeVisible();await expect(page.locator('#areaWindow')).toBeHidden();
- // ✕ 로 닫아도 같다: 다시 열고 ✕ → 사업 보고, ‹ → 조직 관리 탭.
+ // ✕ 로 닫아도 같다: 다시 열고 ✕ → 사업 보고, ‹ → 홈.
  await clickView(page,'projects');await expect(page.locator('#areaWindow')).toBeVisible();
  await page.locator('#areaWindow .area-window-close').click();
  await expect(page.locator('#areaWindow')).toBeHidden();await expect(page.locator('#meetingsView')).toBeVisible();
  await back(page).click();
- await expect(page.locator('#teamView')).toBeVisible();
+ await expect(page.locator('#homeView')).toBeVisible();
 });
 
 test('PC: where shows group › screen and the group word opens the group',async({page})=>{

@@ -30,15 +30,16 @@ export async function clickView(page,view){
     await page.locator('#appView>.app-topline [data-nav-toggle]').click();
     await page.locator(`#appView.nav-open>.app-nav .nav-sub [data-view="${view}"]`).waitFor();
   }
-  // NAV-조직사업합침(2026-11-28): [사업 관리]·[주간 보고]는 메뉴가 아니라 [조직·사업] 안 큰 탭이다. 사람처럼 메뉴 [조직·사업](맨 앞 [조직 관리])을
-  // 연 뒤 그 탭을 누른다.
-  // 이미 [조직·사업] 안(조직 관리·사업 관리·주간 보고)이면 그 화면 탭 줄에서 바로 누른다(기록 한 칸).
+  // NAV-조직사업합침(2026-11-28): [사업 관리]·[주간 보고]는 메뉴가 아니라 [조직·사업] 안 큰 탭이다. 이미 [조직·사업] 안(조직 관리·사업 관리·주간 보고)이면
+  // 그 화면 탭 줄을 누른다(기록 한 칸). 밖이면 다른 화면의 바로 가기 링크(홈 줄·검색 결과 등)와 같은 한 걸음 길(openView — 처음 받기 기다림 포함, 기록 한 칸)로
+  // 연다 — 메뉴 → 탭 두 걸음 길 자체는 tests/app-e2e/nav-org-biz-merge.spec.mjs가 지킨다.
   if(['meetings','weekly'].includes(view)&&!await navigationButton(page,view).count()){
     const here=await page.evaluate(()=>window.KPTURouter?.current);
     const panel={team:'#teamView',meetings:'#meetingsView',weekly:'#homeView'}[here];
-    if(!panel)await clickView(page,'team');
-    await page.locator(`${panel||'#teamView'} [data-orgbiz-tabs] [data-view="${view}"]`).click();
-    await page.waitForFunction(v=>window.KPTURouter?.current===v,view);
+    // 이미 그 탭이거나 탭 줄이 위에 뜬 창 밑이면: 옛 메뉴 줄을 다시 누른 것과 같은 길(같은 화면 다시 열기 — 사업영역 관리 창도 닫힘).
+    if(!panel||here===view)await page.evaluate(v=>(window.KPTUDeferredFeatures?.openView?.(v)??window.KPTURouter.go(v,{source:'delegated'})),view);
+    else await page.locator(`${panel} [data-orgbiz-tabs] [data-view="${view}"]`).click();
+    await page.waitForFunction(v=>window.KPTURouter?.current===v&&!document.getElementById((window.KPTURouter.panelOf?.(v)?.id)||(v+'View'))?.classList.contains('hidden'),view);
     return;
   }
   const direct=navigationButton(page,view);
