@@ -885,11 +885,11 @@
   html.ed-window-open{ --kptu-switch-dock:0px; }
 
   /* 자리만(UI-보기탭한모양 S52-17): 모양은 공용 ⑤ 보기 바꾸기(.ds-seg) 그대로. 이 줄은 아래 탭 바로 위 화면 기준 fixed 한 줄(44px)이고,
-     알약 밖 줄 바탕은 아래 탭과 같은 색으로 화면 폭을 채운다(뒤 목록이 비치지 않게). 칸이 적어 옆으로 밀 일이 없으므로 줄 바탕 판이 잘리지 않게 넘침은 보이게 둔다. */
+     묶음 밖 줄 바탕은 아래 탭과 같은 색으로 화면 폭을 채운다(뒤 목록이 비치지 않게). 칸이 적어 옆으로 밀 일이 없으므로 줄 바탕 판이 잘리지 않게 넘침은 보이게 둔다. */
   #appView :is(.schedule-switch,.nv-switch,.so-team-tabs,.rd-switch):not([hidden]){
     position:fixed; z-index:28; left:0; right:0; bottom:calc(var(--kptu-mobile-tab-height,0px) + env(safe-area-inset-bottom));
     display:flex; max-width:calc(100% - 24px); margin:0 auto; overflow:visible;
-    background:linear-gradient(var(--ds-seg-track),var(--ds-seg-track)) content-box,var(--kptu-surface);
+    background:var(--kptu-surface);
     box-shadow:0 0 0 100vmax var(--kptu-surface); clip-path:inset(0 -100vmax);
   }
   /* 칠한 줄 바탕은 누름을 받지 않으므로, 같은 자리에 보이지 않는 판을 깔아 알약 옆을 눌러도 뒤 화면이 눌리지 않게 한다. */
@@ -2029,7 +2029,8 @@ button.ds-chip[data-dot-toggle][aria-pressed="false"] > .ui-color-dot{ backgroun
    ② 작은 버튼 button.secondary(.ghost) — 흰 바탕·얇은 회색 선, --ds-compact-height. 지우기만 button.danger(빨강)
    ③ 글자 버튼 button.row-act — 선·바탕 없는 작은 회색 글자(위 'UI-줄버튼' 그대로)
    ④ 칩 button.ds-chip — 알약, --ds-compact-height-sm, 고른 것만 선택 표시 색(연한 바탕 + 선, '선택 표시 규칙')
-   ⑤ 보기 바꾸기 .ds-seg 안의 button.ds-seg-btn — 연한 알약 바탕 안 칸들, --ds-compact-height, 고른 칸만 흰 알약 + 굵게, 선·밑줄 없음(UI-보기탭한모양). 보기 탭은 이 부품만(tests/view-tabs-one-look.test.mjs)
+   ⑤ 보기 바꾸기 .ds-seg 안의 button.ds-seg-btn — 붙은 네모 칸 한 묶음(얇은 선), --ds-compact-height, 고른 칸만 사람별 바탕색 + 굵게(VIEW-탭거르기통일). 보기 탭은 이 부품만(tests/view-tabs-one-look.test.mjs)
+     (▾ 거르기 상자 .ds-pick는 ⑤와 같은 높이·글자·바탕의 짝 — 버튼 6가지 밖 새 종류가 아니라 ⑤의 거르기 쪽)
    ⑥ 아이콘 button.icon-btn — ⋯ ✕ ‹ › ⤢, 선·바탕 없음(마우스를 올리면 옅은 바탕)
    모두: 모서리는 --ds-radius-control(칩만 알약), 색은 주 색 하나 + 회색 선 하나 + 빨강은 지우기만, 누르는 범위 44px(::after),
    눌림은 UI-누름움직임(위 공용 규칙), 꺼짐은 흐리게만(① 채운 버튼만 아래 '채운 버튼 꺼짐' — 흐리게 하지 않고 옅은 바탕 + 읽히는 글자). 값은 --ds-*·--kptu-* 토큰만 쓰고 숫자를 새로 정하지 않는다.
@@ -2039,28 +2040,45 @@ button.ds-chip{ position:relative; box-sizing:border-box; display:inline-flex; a
   border:var(--ds-line-width) solid var(--ds-line); border-radius:var(--ds-chip-radius); background:var(--kptu-surface); box-shadow:none;
   color:var(--kptu-ink); font-size:var(--ds-text-meta); font-weight:var(--ds-weight-medium); line-height:1; white-space:nowrap; cursor:pointer; }
 button.ds-chip:is([aria-pressed="true"],[aria-checked="true"]){ color:var(--ds-select-ink); background:var(--ds-select-bg); border-color:var(--ds-select-line); }
-/* ⑤ 보기 바꾸기(UI-보기탭한모양 S52-17): 연한 알약 바탕 안에서 고른 칸만 흰 알약·굵게, 테두리 선·밑줄 없음. 칸 수만큼 폭, 넘치면 옆으로 밀기.
-   보이는 높이 --ds-compact-height. 누르는 범위(--kptu-touch-target)가 잘리지 않게 바탕 위아래에 투명 여백(--ds-seg-hit)을 두고 바탕은 그 안쪽(content-box)에만 칠한다.
-   여백만큼 바깥 여백을 빼서 줄 높이는 보이는 높이 그대로. 자리(가운데·오른쪽 아래·위)는 화면 규칙이 정하고 모양은 여기 한 곳. */
+/* ⑤ 보기 바꾸기(VIEW-탭거르기통일 2026-11-28 사용자 확정 '1번 각진 묶음 칸', 옛 UI-보기탭한모양 S52-17 알약을 바꿈): 붙은 네모 칸 한 묶음.
+   칸마다 얇은 회색 선(--ds-line), 이웃 칸과 선 하나로 겹침, 묶음 바깥 모서리만 --ds-pick-radius. 고른 칸만 사람별 바탕색(--ds-pick-bg)·그 글자 색(--ds-pick-ink) + 굵게.
+   보이는 높이 --ds-compact-height. 누르는 범위(--kptu-touch-target)가 잘리지 않게 묶음 위아래에 투명 여백(--ds-seg-hit)을 두고 바깥 여백으로 그만큼 뺀다(줄 높이는 보이는 높이 그대로).
+   칸 수만큼 폭, 넘치면 옆으로 밀기. 자리(가운데·오른쪽 아래·위)는 화면 규칙이 정하고 모양은 여기 한 곳. */
 .ds-seg{ --ds-seg-hit:calc((var(--kptu-touch-target,44px) - var(--ds-compact-height)) / 2);
-  display:inline-flex; align-items:center; gap:var(--ds-seg-gap); flex:none; box-sizing:border-box; width:max-content; max-width:100%;
+  display:inline-flex; align-items:center; gap:0; flex:none; box-sizing:border-box; width:max-content; max-width:100%;
   height:calc(var(--ds-compact-height) + var(--ds-seg-hit) * 2); margin-top:calc(var(--ds-seg-hit) * -1); margin-bottom:calc(var(--ds-seg-hit) * -1);
-  padding:var(--ds-seg-hit) 0; border:0; border-radius:var(--ds-chip-radius); outline:0; box-shadow:none; background:var(--ds-seg-track) content-box;
+  padding:var(--ds-seg-hit) 0; border:0; border-radius:0; outline:0; box-shadow:none; background:transparent;
   overflow-x:auto; overflow-y:hidden; overscroll-behavior-x:contain; scrollbar-width:none; }
-.ds-seg > :first-child{ margin-left:var(--ds-seg-inset); }
-.ds-seg > :last-child{ margin-right:var(--ds-seg-inset); }
 .ds-seg button.ds-seg-btn{ position:relative; box-sizing:border-box; display:inline-flex; align-items:center; justify-content:center; gap:var(--ds-chip-row-gap); flex:none;
-  width:auto; min-width:var(--kptu-touch-target,44px); height:calc(var(--ds-compact-height) - var(--ds-seg-inset) * 2); min-height:0; padding:0 var(--ds-compact-pad-x);
-  border:0; border-radius:var(--ds-chip-radius); background:transparent; box-shadow:none;
+  width:auto; min-width:var(--kptu-touch-target,44px); height:var(--ds-compact-height); min-height:0; margin:0; padding:0 var(--ds-compact-pad-x);
+  border:var(--ds-line-width) solid var(--ds-line); border-radius:0; background:var(--kptu-surface); box-shadow:none;
   color:var(--kptu-muted); font-size:var(--ds-compact-text); font-weight:var(--ds-weight-medium); line-height:1; white-space:nowrap; cursor:pointer; }
+/* 이웃 칸은 선 하나로 겹친다(앞 칸 선 위에 겹쳐 그림). 붙은 두 칸(.ds-seg-group) 안도 같다. */
+.ds-seg > * + *,.ds-seg-group > * + *{ margin-left:calc(var(--ds-line-width) * -1); }
+.ds-seg > button.ds-seg-btn:first-child,.ds-seg > .ds-seg-group:first-child > button.ds-seg-btn:first-child{ border-top-left-radius:var(--ds-pick-radius); border-bottom-left-radius:var(--ds-pick-radius); }
+.ds-seg > button.ds-seg-btn:last-child,.ds-seg > .ds-seg-group:last-child > button.ds-seg-btn:last-child{ border-top-right-radius:var(--ds-pick-radius); border-bottom-right-radius:var(--ds-pick-radius); }
 .ds-seg button.ds-seg-btn[hidden]{ display:none; }
 /* 글자 크기 [−][+](S68-33 READ-글자크기, text-size.js): 기호 한 글자 칸이라 폭만 작은 칸 높이만큼(좁은 머리 줄에 들어가게). 누르는 범위 높이는 ::after 그대로. */
 .ds-seg.txs button.ds-seg-btn{ min-width:var(--ds-compact-height); padding:0 var(--ds-seg-inset); }
-/* 붙은 두 칸(.ds-seg-group, 예: 홈 [업데이트 ▾])은 한 알약처럼: 앞 칸을 고르면 두 칸을 함께 흰 알약으로 띄운다. */
-.ds-seg-group{ display:flex; align-items:center; flex:none; border-radius:var(--ds-chip-radius); }
-.ds-seg > button.ds-seg-btn:is([aria-pressed="true"],[aria-selected="true"],[aria-checked="true"]),.ds-seg > .ds-seg-group:has(> button.ds-seg-btn:is([aria-pressed="true"],[aria-checked="true"])){ background:var(--ds-seg-on); box-shadow:var(--ds-seg-on-shadow); }
-.ds-seg button.ds-seg-btn:is([aria-pressed="true"],[aria-selected="true"],[aria-checked="true"]),.ds-seg-group:has(> button.ds-seg-btn:is([aria-pressed="true"],[aria-checked="true"])) > button.ds-seg-btn{ color:var(--kptu-ink); }
+/* 붙은 두 칸(.ds-seg-group, 예: 홈 [업데이트 ▾])은 한 칸처럼: 앞 칸을 고르면 두 칸을 함께 고른 바탕으로. */
+.ds-seg-group{ display:flex; align-items:center; flex:none; }
+.ds-seg button.ds-seg-btn:is([aria-pressed="true"],[aria-selected="true"],[aria-checked="true"]),.ds-seg-group:has(> button.ds-seg-btn:is([aria-pressed="true"],[aria-checked="true"])) > button.ds-seg-btn{ z-index:1; background:var(--ds-pick-bg); color:var(--ds-pick-ink); }
 .ds-seg button.ds-seg-btn:is([aria-pressed="true"],[aria-selected="true"],[aria-checked="true"]){ font-weight:var(--ds-weight-strong); }
+/* ▾ 거르기 상자(VIEW-탭거르기통일 2026-11-28 사용자 확정 '가번 연한 바탕 상자'): 사용자가 만들어 늘어나는 분류(폴더·태그·매체·종류 등)로 거르기.
+   선 없는 상자, 모서리 --ds-pick-radius, 바탕·글자는 탭의 고른 칸과 같은 --ds-pick-bg·--ds-pick-ink, 높이·글자는 ⑤ 탭과 같은 --ds-compact-height·--ds-compact-text.
+   글자는 '이름: 지금 고른 것'(이름 .ds-pick-k는 조금 흐리게), 끝에 가는 꺾쇠(--ds-pick-chev, [LIST-정렬꺾쇠]와 같은 선 모양). 값을 고른 상자(전체 아님)는 .is-set = 굵게 + 안쪽 얇은 선.
+   button.ds-pick(목록 창을 여는 단추)과 select.ds-pick(앱 공용 목록 select-menu.js가 여는 고르기 칸) 둘 다 이 한 규칙. */
+:is(button,select).ds-pick{ position:relative; box-sizing:border-box; display:inline-flex; align-items:center; gap:var(--ds-chip-row-gap); flex:none;
+  width:auto; max-width:100%; height:var(--ds-compact-height); min-height:0; margin:0; padding:0 var(--ds-pick-pad-end) 0 var(--ds-compact-pad-x);
+  border:0; border-radius:var(--ds-pick-radius); box-shadow:none; -webkit-appearance:none; appearance:none;
+  background:var(--ds-pick-chev) no-repeat right var(--ds-pick-chev-end) center / var(--ds-pick-chev-w) var(--ds-pick-chev-h),var(--ds-pick-bg);
+  color:var(--ds-pick-ink); font:inherit; font-size:var(--ds-compact-text); font-weight:var(--ds-weight-medium); line-height:1; white-space:nowrap; text-overflow:ellipsis; overflow:hidden; cursor:pointer; }
+:is(button,select).ds-pick.is-set{ font-weight:var(--ds-weight-strong); box-shadow:inset 0 0 0 var(--ds-line-width) var(--ds-pick-ink); }
+.ds-pick .ds-pick-k{ opacity:var(--ds-pick-key-fade); font-weight:var(--ds-weight-medium); }
+.ds-pick .ds-pick-v{ min-width:0; overflow:hidden; text-overflow:ellipsis; }
+button.ds-pick::after{ content:""; position:absolute; left:0; right:0; top:calc(50% - var(--kptu-touch-target,44px) / 2); height:var(--kptu-touch-target,44px); }
+:is(button,select).ds-pick:focus-visible{ outline:2px solid var(--kptu-primary-ink); outline-offset:var(--ds-line-width); }
+:is(button,select).ds-pick:disabled{ opacity:.5; cursor:default; }
 /* 누르는 순간: 기기 기본 탭 하이라이트(폰 민트·파란 빛) 없이 공용 눌림(UI-누름움직임). 칩·보기 바꾸기의 안 고른 칸은 누르는 동안 고른 쪽처럼 옅은 회색(전부터의 전환 칸과 같음). */
 :is(button.primary,button.secondary,button.ghost,button.danger,button.row-act,button.ds-chip,.ds-seg button.ds-seg-btn,button.icon-btn){ -webkit-tap-highlight-color:transparent; }
 button.ds-chip:active:not(:disabled,[aria-pressed="true"],[aria-checked="true"]){ color:var(--ds-kind-other-ink); background:var(--ds-kind-other-soft); }
