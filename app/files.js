@@ -69,7 +69,7 @@ import {SOURCES_OFF_TEXT} from './source-flags.mjs';
 import {checkFileBase, splitFileName, numberedName, FILE_BASE_MAX} from './file-rename-name.mjs';
 import {bindPaste} from './paste-files.mjs';
 import {createPhoneFiles} from './phone-files.js';
-import {PHONE_SOURCE as PH, phoneTrail, phoneParent, phoneWriteText, PHONE_SAVE_MAX, PHONE_OLD_APP_TEXT, PHONE_MOVE_TEXT, PHONE_ASK_TEXT, PHONE_CANNOT_TEXT, PHONE_TRASH_BATCH, PHONE_FOLDER_LEFT_NOTE, phoneTrashAsk} from './phone-files-model.mjs';
+import {PHONE_SOURCE as PH, phoneTrail, phoneParent, phoneWriteText, PHONE_SAVE_MAX, PHONE_OLD_APP_TEXT, PHONE_MOVE_TEXT, PHONE_ASK_TEXT, PHONE_CANNOT_TEXT, PHONE_TRASH_BATCH, PHONE_FOLDER_LEFT_NOTE, phoneTrashAsk, phoneFolderDoneText} from './phone-files-model.mjs';
 import {createPcFiles} from './pc-files.js';
 import {PC_SOURCE as PC, pcTrail, pcStateText, pcOffRowName, pcDeviceOk, pcParent, pcXferWhy, PC_READONLY_TEXT, PC_PREVIEW_TEXT, PC_PREVIEW_BIG_TEXT, PC_PREVIEW_MAX, PC_WRITE_LATER_TEXT, PC_XFER_MAX, PC_FILE_MAX} from './pc-files-model.mjs';
 import {NARROW_QUERY, SPLIT_QUERY} from './screen-width.mjs';
@@ -2372,7 +2372,8 @@ async function phoneRefresh(dirs, {gone = [], source = PH} = {}) {
   await Promise.all(work);
 }
 // 폰 쓰기 한 번(새 폴더·이름·휴지통): 막대에 '… 중' → 앱 답 → 실패면 한 줄.
-async function phoneOp(body, label) {
+// quiet = 실패해도 알림을 띄우지 않고 앱 답을 그대로 돌려준다(부른 곳이 한 줄로 묶어 알린다).
+async function phoneOp(body, label, {quiet = false} = {}) {
   if (state.busy || state.run) return null;
   const scope = state.scope;
   state.busy = label; paintBar(); paintTop();
@@ -2381,6 +2382,7 @@ async function phoneOp(body, label) {
     if (state.scope !== scope) return null;
     // S53-7: 실패든 일부만 됐든 앱이 준 이유(refused·direct·missing…)를 한 줄로. 옛 앱(del 없음)의 막연한 실패는 새 판 안내.
     const del = phone.state.del === true;
+    if (quiet) return d;
     if (!d.ok) { notify(phoneWriteText(d.error, {del}), {error: true, record: false}); return null; }
     if (d.error) notify(phoneWriteText(d.error, {del}), {error: true, record: false});
     return d;
@@ -2496,9 +2498,12 @@ async function trashRows(rows, anchor) {
     return;
   }
   // 폰 파일: 확인 한 번 → 안드로이드 휴지통. 클라우드 줄과 섞여 있으면 따로 하게.
-  // S53-10: 폰 폴더는 안 파일(하위 폴더 포함, 폴더째 복사와 같은 한도)을 모두 휴지통으로 — 폴더는 빈 채로 남는다(phoneTrashAsk).
+  // S53-10: 폰 폴더는 안 파일(하위 폴더 포함)을 모두 휴지통으로. FILES-옮기기한도없앰(사용자 결정 "삭제가 내 의도"): 개수 한도 없이 안을 읽고,
+  //   0.5.33+ 앱(rmdir)이면 그 뒤 비게 된 폴더(하위 빈 폴더 포함)와 처음부터 빈 폴더를 앱 다리로 지운다 — 빈 폴더만 지우는 다리라 파일은 잃지 않는다.
+  //   옛 앱은 지금처럼 폴더가 빈 채로 남는다(PHONE_FOLDER_LEFT_NOTE).
   if (hasPhone(list)) {
     if (list.some(r => r.source !== PH)) { notify('폰 파일과 클라우드 파일은 따로 휴지통으로 보내 주세요', {record: false}); return; }
+    const rmdir = phone.state.rmdir === true;
     const folders = list.filter(r => r.is_folder), files = list.filter(r => !r.is_folder), dirs = new Set(files.map(r => phoneParent(r.item_id)));
     if (folders.length) {
       const scope = state.scope;
@@ -2506,27 +2511,42 @@ async function trashRows(rows, anchor) {
       try {
         for (const f of folders) {
           let tree;
-          try { tree = await treeWalk(f); } catch (e) { notify(`${f.name}: ${phoneWriteText(e?.message, {del: phone.state.del === true})}`, {error: true, record: false}); return; }
+          try { tree = await treeWalk(f, {cap: false}); } catch (e) { notify(`${f.name}: ${phoneWriteText(e?.message, {del: phone.state.del === true})}`, {error: true, record: false}); return; }
           if (state.scope !== scope) return;
-          if (tree === null) { notify(treeAcrossTooBigText(f.name), {error: true, record: false}); return; }
           files.push(...tree.files);
-          dirs.add(f.item_id); for (const sub of tree.folders) dirs.add(sub.item_id);
-          if (treeAcrossBig(files.length, 0)) { notify(treeAcrossTooBigText(f.name), {error: true, record: false}); return; }
+          dirs.add(phoneParent(f.item_id)); dirs.add(f.item_id); for (const sub of tree.folders) dirs.add(sub.item_id);
         }
       } finally { if (state.scope === scope) { state.busy = ''; paintBar(); } }
-      if (!files.length) { notify(folders.length === 1 ? `'${folders[0].name}' 폴더 안에 보낼 파일이 없어요(${PHONE_FOLDER_LEFT_NOTE})` : `선택한 폴더 안에 보낼 파일이 없어요(${PHONE_FOLDER_LEFT_NOTE})`, {record: false}); return; }
+      if (!files.length && !rmdir) { notify(folders.length === 1 ? `'${folders[0].name}' 폴더 안에 보낼 파일이 없어요(${PHONE_FOLDER_LEFT_NOTE})` : `선택한 폴더 안에 보낼 파일이 없어요(${PHONE_FOLDER_LEFT_NOTE})`, {record: false}); return; }
     }
-    const ask = phoneTrashAsk({files: files.length, folders: folders.map(r => r.name), one: files[0]?.name});
-    if (!(await confirmDelete({undo: false, ask: () => askConfirm(anchor, {text: ask.text, note: ask.note, ok: '휴지통으로', danger: true})}))) return;
-    let done = 0;
+    const ask = phoneTrashAsk({files: files.length, folders: folders.map(r => r.name), one: files[0]?.name, rmdir});
+    if (!(await confirmDelete({undo: false, ask: () => askConfirm(anchor, {text: ask.text, note: ask.note, ok: rmdir && folders.length ? '삭제' : '휴지통으로', danger: true})}))) return;
+    let done = 0, stopped = false;
     for (let i = 0; i < files.length; i += PHONE_TRASH_BATCH) {
       const part = files.slice(i, i + PHONE_TRASH_BATCH);
       const d = await phoneOp({op: 'trash', paths: part.map(r => r.item_id)}, `휴지통으로 보내는 중 (${done}/${files.length})`);
-      if (!d) break;
+      if (!d) { stopped = true; break; }
       done += d.count;
-      if (d.error) break; // 확인 창에서 그만둠·일부 못 감: 이유는 phoneOp가 한 줄로 보였다. 남은 묶음은 보내지 않는다.
+      if (d.error) { stopped = true; break; } // 확인 창에서 그만둠·일부 못 감: 이유는 phoneOp가 한 줄로 보였다. 남은 묶음은 보내지 않는다.
     }
-    if (done || folders.length) await phoneRefresh([...dirs], {gone: files.map(rowKey)});
+    // 파일을 다 보냈을 때만 폴더를 지운다(다리가 빈 폴더만 지우므로 못 보낸 파일이 든 폴더는 어차피 남는다 — 그래도 묻지 않은 일은 하지 않는다).
+    let gone = 0, why = '';
+    if (rmdir && folders.length && !stopped) {
+      for (let i = 0; i < folders.length; i += PHONE_TRASH_BATCH) {
+        const part = folders.slice(i, i + PHONE_TRASH_BATCH);
+        const d = await phoneOp({op: 'rmdir', paths: part.map(r => r.item_id)}, '폴더 삭제하는 중', {quiet: true});
+        if (!d) break;
+        gone += d.ok ? d.count : 0; why ||= d.error || '';
+      }
+    }
+    const goneRows = gone >= folders.length ? folders : [];
+    if (done || folders.length) await phoneRefresh([...dirs], {gone: [...files, ...goneRows].map(rowKey)});
+    for (const f of goneRows) state.children.delete(folderKey(PH, f.item_id));
+    if (rmdir && folders.length) {
+      if (done || gone || !files.length) notify(phoneFolderDoneText({trashed: done, failed: files.length - done, gone, folders: stopped ? 0 : folders.length}),
+        {error: done < files.length || (!stopped && gone < folders.length), note: !stopped && gone < folders.length && why ? phoneWriteText(why) : '', record: false});
+      return;
+    }
     if (done) notify(writeDoneText('trash', {done, failed: files.length - done}) + (folders.length ? ' · ' + PHONE_FOLDER_LEFT_NOTE : ''), {error: done < files.length, record: false});
     return;
   }
@@ -2753,6 +2773,13 @@ async function xferRun(mode, rows, dest, {inSheet = false} = {}) {
   if (hasPhone(rows) || dest?.source === PH) {
     const okMode = mode === 'copy' || phoneMoveOk(rows, dest);
     const allPh = rows.every(r => r.source === PH);
+    // FILES-옮기기한도없앰: 이 폰 안 옮기기는 같은 저장 공간이라 앱 다리 move 한 번(폴더째, 개수 한도 없음, 0.5.33+ 앱). 옛 앱은 지금처럼 복사 뒤 원본 휴지통.
+    if (mode === 'move' && okMode && allPh && dest?.source === PH && phone.state.mv === true) {
+      if (inSheet) closeDest();
+      P().picked.clear(); paintPicks();
+      await phoneInPhone(rows, dest);
+      return true;
+    }
     const up = okMode && dest?.source !== PH && allPh;
     const down = okMode && dest?.source === PH && (!hasPhone(rows) || allPh) && phoneWrite();
     if (!up && !down) { phoneStop(rows, dest); return false; }
@@ -2877,7 +2904,8 @@ const listIn = async (source, id) => {
   const v = await rpc('app_cloud_list', {p_source: source, p_parent_id: id});
   return Array.isArray(v) ? v : [];
 };
-async function treeWalk(f) {
+// cap = 다른 저장소로 폴더째 보낼 때의 한도(TREE_ACROSS_*). 이 폰 폴더 지우기처럼 한도가 필요 없는 곳은 cap:false.
+async function treeWalk(f, {cap = true} = {}) {
   const folders = [], files = [];
   let wave = [f.item_id];
   while (wave.length) {
@@ -2887,7 +2915,7 @@ async function treeWalk(f) {
         if (!r || r.trashed) continue;
         if (r.is_folder) { folders.push({...r, _at: id}); next.push(r.item_id); } else files.push({...r, _at: id});
       }
-      if (treeAcrossBig(files.length, folders.length)) return null;
+      if (cap && treeAcrossBig(files.length, folders.length)) return null;
     }
     wave = next;
   }
@@ -3625,6 +3653,59 @@ async function pcInPcRun(list, dest, mode) {
     return bad ? false : {status: 'restored'};
   } : null;
   notify(xferDoneText(mode, {done: run.done, skipped}), undo ? {undo, label: `옮기기 ${back.length}개`} : {record: false});
+}
+// 이 폰 안 옮기기(FILES-옮기기한도없앰, 0.5.33+ 앱 mv): 줄마다 앱 다리 move 한 번(폴더는 폴더째 이름 바꾸기 — 안의 개수와 관계없음).
+//   내 PC 안 옮기기(pcInPcRun)와 같은 모양: 같은 이름은 한 번 묻고 [그래도 하기]면 앱이 '이름 (2)'로, 끝나면 [되돌리기] = 원래 폴더로 다시 move.
+async function phoneInPhone(rows, dest) {
+  const plan = xferPlan(rows, dest, 'move');
+  if (plan.blocked.length) notify(plan.blocked[0].reason, {error: true, record: false});
+  const list = plan.ok.filter(r => (r.parent_id || null) !== (dest.parent || null));
+  if (!list.length) { if (!plan.blocked.length) notify(plan.reason || xferDoneText('move', {skipped: rows.length}), {record: false}); return; }
+  let destRows = [];
+  try { destRows = await phone.list(dest.parent); } catch { /* 모르면 묻지 않는다: 같은 이름이면 앱이 exists로 거절 */ }
+  const same = new Set(sameNameRows(list, destRows).map(rowKey)), numbered = new Set(), go = [];
+  let sameAll = null, skipped = 0;
+  for (const r of list) {
+    if (same.has(rowKey(r))) {
+      let c = sameAll;
+      if (!c) {
+        const res = await ask({name: r.name, text: sameNameAsk('move'), go: '그래도 하기', many: list.filter(y => same.has(rowKey(y))).length > 1});
+        if (res.closed) return;
+        c = res.choice; if (res.all) sameAll = c;
+      }
+      if (c === 'skip') { skipped++; continue; }
+      numbered.add(rowKey(r));
+    }
+    go.push(r);
+  }
+  if (!go.length) { if (skipped) notify(xferDoneText('move', {skipped}), {record: false}); return; }
+  const scope = state.scope, moved = [];
+  const run = state.run = {mode: 'move', total: go.length, at: 1, done: 0, failed: 0, name: go[0].name, code: '', pending: false};
+  paintXfer();
+  try {
+    for (const r of go) {
+      run.name = r.name; run.at = run.done + run.failed + 1; paintXfer();
+      const d = await phone.op({op: 'move', path: r.item_id, dir: dest.parent || '', ...(numbered.has(rowKey(r)) ? {numbered: true} : {})});
+      if (d?.ok && d.path) { moved.push({...r, to: d.path}); run.done++; }
+      else { run.failed++; run.code ||= 'w:' + (d?.error || 'write'); }
+      if (state.scope !== scope) return;
+    }
+  } finally {
+    if (state.run === run) state.run = null;
+    paintXfer(); paintBar();
+  }
+  await phoneRefresh([dest.parent, ...moved.map(r => r.parent_id)], {gone: moved.map(rowKey)});
+  for (const r of moved) if (r.is_folder) state.children.delete(folderKey(PH, r.item_id));
+  if (run.failed) { notify(xferDoneText('move', {done: run.done, failed: run.failed, skipped}), {error: true, note: phoneWriteText(run.code.slice(2), {del: phone.state.del === true}), record: false}); return; }
+  // [되돌리기] = 옮긴 것을 원래 폴더로(이름에 번호가 붙은 것은 빼고, 사람이 누른 것만 — 같은 다리).
+  const back = moved.filter(r => !numbered.has(rowKey(r)));
+  const undo = back.length ? async () => {
+    let bad = 0;
+    for (const r of back) { const d = await phone.op({op: 'move', path: r.to, dir: r.parent_id || ''}); if (!d?.ok) bad++; }
+    await phoneRefresh([dest.parent, ...back.map(r => r.parent_id)], {gone: back.map(r => rowKey({source: PH, item_id: r.to}))});
+    return bad ? false : {status: 'restored'};
+  } : null;
+  notify(xferDoneText('move', {done: run.done, skipped}), undo ? {undo, label: `옮기기 ${back.length}개`} : {record: false});
 }
 // 클라우드 파일 → 내 PC 폴더: 파일(폴더는 xferRun이 treeDev로 — S53-8, 구글 문서·크기 모름은 xferPlan이 거름). 같은 이름은 한 번 묻고 [그래도 하기]면 문이 '이름 (2)'로 둘 다 둔다(덮어쓰기 없음).
 //   하나씩 차례로: Edge media로 받은 바이트를 문에 4MB씩 새 파일로 쓴다(화면이 열린 동안). 옮기기면 다 쓴 것만 그 클라우드 휴지통으로.
