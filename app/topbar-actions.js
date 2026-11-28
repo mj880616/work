@@ -247,7 +247,7 @@ function openMobile(trigger){
   window.KPTUA11y?.dialog.activate(mobilePanel,{trigger,initialFocus:closeControl(),onRequestClose:closeMobile});sheetToBottom();
 }
 mobileTab?.addEventListener('click',()=>openMobile(mobileTab));
-// FIX-main시험 #3332: 누르기 차례 번호. 누르기·키 입력마다 하나씩 오른다(잡는 단계라 다른 처리보다 먼저). [메뉴] 창 줄 누르기는 창을
+// FIX-main시험(main 시험 깨짐 이슈 3332): 누르기 차례 번호. 누르기·키 입력마다 하나씩 오른다(잡는 단계라 다른 처리보다 먼저). [메뉴] 창 줄 누르기는 창을
 // 닫는 뒤로가기가 끝난 뒤에, [노트]는 모듈을 불러온 뒤에야 화면을 바꾼다. 그 사이 사람이 이미 다른 것을 눌렀으면(예: 새로 불러온
 // 노트 목록에서 노트 하나를 엶) 늦게 도착한 앞 누르기는 버린다 — 나중 누르기가 이긴다. 버리지 않으면 막 연 노트를 앞 누르기가 닫는다.
 let pressSeq=0,replayPress=null;
