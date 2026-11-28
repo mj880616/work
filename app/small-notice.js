@@ -22,7 +22,7 @@
 //       되돌린 뒤 그 일이 '다시 실행 기록'에 올라 Ctrl+Y(보조 Ctrl+Shift+Z, 맥 ⌘⇧Z)·'되돌렸어요' 알림의 [다시 실행]으로 다시 한다.
 //       다시 한 일은 되돌리기 기록 맨 위로 돌아가(같은 undo·redo) 또 되돌릴 수 있다. 새 일(새 기록)이 올라오면 다시 실행 기록은 비운다.
 //       redo가 돌려주는 값은 undo와 같다(실패·다른 곳에서 바뀜이면 기록에 다시 올리지 않음). 글 쓰는 칸 안이면 그 칸의 다시 실행 그대로.
-//       undo·redo는 하나씩 차례로 돈다(앞 것이 끝나기 전 누름은 무시) — 서버 저장 순서가 꼬이지 않게.
+//       undo·redo는 하나씩 차례로 돈다(앞 것이 끝나기 전 누른 키는 줄을 서서 끝난 뒤에) — 서버 저장 순서가 꼬이지 않게.
 //   (라) 되돌리기 말고 다른 버튼: notify('정리함에 넣었어요',{actions:[{label:'메모 달기',run:({box,close})=>{…}}],undo,…}) — [되돌리기] 앞에 놓인다.
 //       run은 알림을 닫지 않는다(필요하면 close()). box 안을 작은 입력칸으로 바꿔도 되고, 초점이 안에 있는 동안은 사라지지 않는다(SHARE-바로넣기).
 import {placeAnchored,clearAnchored,keepInside,bottomInset,isWide,onViewportChange,followAnchor,usableAnchor,pressAnchor,dragByTitle} from './anchored-popup.js';
