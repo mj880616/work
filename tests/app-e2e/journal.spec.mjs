@@ -1,6 +1,5 @@
 import { test, expect } from '@playwright/test';
 import { openHome, defaultStageRows } from './helpers/home-entry.mjs';
-import { testOrigin } from './helpers/test-origin.mjs';
 import { servePagesCors } from './helpers/hwp-editor.mjs';
 import { readFileSync } from 'node:fs';
 import { zlib, SAMPLE } from '../../scripts/weekly-hwpx/cli.mjs';
@@ -16,18 +15,6 @@ import {installViewPrefsServer} from './helpers/view-prefs-server.mjs';
 import {installBusinessNowServer} from './helpers/business-now-server.mjs';
 import {editCell,cellMenu,holdCell,cellAct} from './helpers/cell-menu.mjs';
 const SB='https://xmlkxfjeagycwttklxjw.supabase.co';
-// JOURNAL-주간정리다듬기 ①(2026-10-22 사용자 결정): 위 줄 [주간보고 초안 복사]는 없어졌다. WEEKLY-한흐름확정 ②: 초안 복사는 [주간 정리]
-// 5. 주요 일정 맨 아래 [확정하고 한글 파일 받기] 옆 ⋯ 안 [글로 복사]다. 이 도우미는 [주간 정리]로 가서 ⋯ → [글로 복사]를 누르고, 복사 안내가 뜬 뒤 [하루]로 돌아온다.
-async function copyDraft(page){
- await page.locator('#journalRoot [data-journal-mode="week"]').click();
- const more=page.locator('#journalRoot [data-weekly-flow-confirm] details.row-more');await expect(more).toBeVisible();
- await page.locator('#journalRoot [data-journal-status]').evaluate(e=>{e.textContent='';});
- await more.locator('summary').click();
- await more.locator('[data-hwpx-copy]').click();
- await expect(page.locator('#journalRoot [data-journal-status]')).toContainText('복사');
- await page.locator('#journalRoot [data-journal-mode="day"]').click();
- await expect(page.locator('#journalRoot [data-journal-day]')).toBeVisible();
-}
 // JOURNAL-일지 2단계: [일정] [달력|할 일|일지|일기] → [일지]. The clock is 2026-10-06 10:00 KST (Tuesday); the week is
 // 10/5(월)~10/11(일). The mock keeps one app_notes store, honours PostgREST filters and the database's work-line rules
 // (JOURNAL-오늘한줄목록, 20261020051027: one row a day — 409; raw_text = 1~50 lines joined by "\n", each 1~300 characters,
@@ -692,57 +679,28 @@ test('한 줄 목록을 못 읽어도 입력칸은 쓸 수 있다',async({page})
  expect(f.errors).toEqual([]);
 });
 
-// [주간보고 초안 복사] (2026-10-21 사용자 승인): 날짜순이 아니라 주간보고 양식 순서(1. 요청사항 → 2. 사업 → 4. 산하 조직 →
-// 5. 주요 일정 → 참고)로, [주간 정리]와 같은 묶음을 글로 복사한다.
-test('[주간보고 초안 복사]: 양식 순서(1 → 2 → 4 → 5 → 참고)로 복사, 한 줄은 저장 순서대로 참고에',async({page})=>{
+// WEEKLY-아래칸파일만(2026-11-28 22:37 사용자 결정 "... 안에 메뉴 다 없애"): [주간보고 초안 복사](⋯ [글로 복사])는 없앴다. 주간 정리를 열면
+// 5. 주요 일정(다음 주 월요일부터 2주)을 그때 읽고, 아래 칸에는 [글로 복사]·⋯ 가 없다(초안은 [주간보고 초안 받기] 한글 파일로만).
+test('[주간보고 초안 복사] 없음: 주간 정리를 열 때 5. 주요 일정을 읽고, 아래 칸에 글로 복사·⋯ 없음',async({page})=>{
  const f=await fixture(page,{width:1280});
- f.rows.push({id:'k8',workspace_id:'w',kind:'work',title:null,journal_day:'2026-10-08',raw_text:'목요일 첫 줄\n목요일 둘째 줄',occurred_at:at,created_at:at,updated_at:at,archived_at:null,ai_export_allowed:true,attachments:[],metadata:{}});
- await page.context().grantPermissions(['clipboard-read','clipboard-write'],{origin:testOrigin});
  await openJournal(page,1280);
  await expect(itemTexts(page,'done')).toHaveCount(1);
- await expect(group(page,'orgs').locator('li')).toHaveCount(2);await expect(itemTexts(page,'activities')).toHaveCount(1);
- await expect(eventTexts(page)).toHaveCount(2);
- await expect(group(page,'business').locator('li')).toHaveCount(1);
- // 오늘 줄 두 개를 더한다(저장 순서대로 복사된다).
- const input=page.locator('#journalRoot [data-journal-input]');
- await input.fill('화요일 첫 줄');await input.press('Enter');await expect(items(page)).toHaveCount(1);
- await input.fill('화요일 둘째 줄');await input.press('Enter');await expect(items(page)).toHaveCount(2);
  // 5. 주요 일정은 다음 주 월요일부터 2주(10/12~10/25)를 따로 읽는다 — 하루 화면에서는 읽지 않고 [주간 정리]를 열 때(PERF-첫로딩 요청 합치기, S48-59).
  const upcomingRead=()=>f.calendarReads.some(([min,max])=>min===new Date('2026-10-12T00:00:00+09:00').toISOString()&&max===new Date('2026-10-26T00:00:00+09:00').toISOString());
  expect(upcomingRead()).toBe(false);
- await copyDraft(page);
- expect(upcomingRead()).toBe(true);
- await expect(page.locator('#journalRoot [data-journal-status]')).toHaveText('주간 보고 양식 순서로 복사했어요.');
- const text=await page.evaluate(()=>navigator.clipboard.readText());
- const lines=text.split('\n');
- expect(lines.slice(0,2)).toEqual(['주간 업무일지 10월 5일(월) ~ 10월 11일(일)','■ 일시 : 2026년 10월 12일(월)']);
- expect(lines.filter(l=>/^(\d\. |참고$)/.test(l))).toEqual(['1. 요청사항','2. 기본․영역․의제 사업','4. 산하조직 현황','5. 주요 일정 (10월 12일(월) ~ 10월 25일(일))','참고']);
- expect(lines.filter(l=>l.startsWith('■ '))).toEqual(['■ 일시 : 2026년 10월 12일(월)']);expect(lines.some(l=>l.startsWith('한 줄: '))).toBe(false);
- const part=title=>{const at=lines.indexOf(title);return lines.slice(at+1,lines.indexOf('',at));};
- expect(part('1. 요청사항')).toEqual(['1) 임원 배정 요청 (일 | 시간/내용/장소 | 참석 요청)','(요청 없음)','2) 주요 일정: (비워 둠)','3) 상집 논의 요청: (비워 둠)']);
- // 2. 사업: 프로젝트 기록(프로젝트 트리 — 이 fixture에서는 홈 모의 트리의 사업영역 한 개) → 회의·행사 결과.
- expect(part('2. 기본․영역․의제 사업')).toEqual(['1) 요약','◦ 테스트 프로젝트','- 10월 6일(화) 진행상황 업데이트','2) 세부 내용 — 회의·활동 결과','- 10월 6일(화) 14:00 가상 기자회견','- 10월 8일(목) 10:00 운영위원회 3차']);
- expect(text).not.toContain('미분류: 가상 사업');
- // 4. 산하 조직 현황: 조직 이름별, 업데이트 하나는 한 줄.
- expect(part('4. 산하조직 현황')).toEqual(['1) 요약','◦ 가상 노동조합','- 10월 6일(화) 안녕하세요 위원장님','◦ 나 지역 모임','- 10월 6일(화) 조직 화면에서 쓴 업데이트','- 10월 7일(수) 수요일 0시 기록','◦ 미분류','- 10월 6일(화) 현장 간담회 메모']);
- // 5. 주요 일정: 다음 주 월요일부터 2주, 양식 칸 모양, 휴가는 ※ 줄, 일기 표시 일정은 없다. 이번 주 일정(하루 카드의 일정)은 없다.
- expect(part('5. 주요 일정 (10월 12일(월) ~ 10월 25일(일))')).toEqual(['- 10.13.(화) 10:30 / 가상 다음 주 회의 / 가상 회의실','- 10.14.(수) ~ 10.15.(목) 종일 / 가상 수련회','※ 휴가: 10/23(금) 연차']);
- expect(text).not.toContain('가상 개인 약속');expect(text).not.toContain('가상 아스날 경기');expect(text).not.toContain('일기 쓰는 날');expect(text).not.toContain('가상 셋째 주 집회');expect(text).not.toContain('오전 일정');expect(text).not.toContain('가상 생일 모임');
- // 참고: 한 줄(저장 순서) → 끝낸 할 일 → 할 일 예정 → 자료실 → 공유 페이지.
- expect(part('참고')).toEqual(['◦ 한 줄','- 10월 5일(월) 월요일 한 줄','- 10월 6일(화) 화요일 첫 줄','- 10월 6일(화) 화요일 둘째 줄','- 10월 8일(목) 목요일 첫 줄','- 10월 8일(목) 목요일 둘째 줄',
-  '◦ 끝낸 할 일','- 10월 6일(화) 보도자료 배포','◦ 할 일 예정','- 10월 6일(화) 오늘 마감 할 일','- 10월 7일(수) 남은 할 일',
-  '◦ 자료실 새 자료','- 10월 6일(화) [교섭] 가상 교섭 요구안','- 10월 8일(목) [회의] 운영위 3차 자료 · 회의자료','◦ 공유 페이지','- 10월 6일(화) 가상 안내 페이지 · 게시']);
- expect(text).not.toContain('지난주 페이지');expect(text).not.toContain('다음 주 자료');
- expect(text).not.toContain('출처: 가상 소식지');expect(text).not.toContain('정리함 업데이트');expect(text).not.toContain('수정한 노트');
- expect(text).not.toContain('JOURNAL_SECRET');
- expect(f.writes.map(w=>w.method)).toEqual(['POST','PATCH']);expect(f.errors).toEqual([]);
+ await page.locator('#journalRoot [data-journal-mode="week"]').click();
+ const bottom=page.locator('#journalRoot [data-weekly-flow-confirm]');
+ await expect(bottom.locator('[data-hwpx-draft-get]')).toBeVisible();
+ await expect.poll(upcomingRead).toBe(true);
+ await expect(bottom.locator('[data-hwpx-copy],details.row-more,[data-hwpx-more]')).toHaveCount(0);
+ await expect(page.locator('#journalRoot [data-journal-copy],#journalRoot [data-hwpx-copy]')).toHaveCount(0);
+ expect(f.errors).toEqual([]);
 });
 
 // ORG-담당13기준: 조직 소식과 주간보고 초안은 내 담당 조직(담당 사업장 ∩ 활성)만 조직 이름별로 두고, 나머지 조직의 기록은
 // 사라지지 않게 '그 외' 한 묶음(조직 이름 · 내용)으로 미분류 앞에 남긴다.
 test('[업무일지] 내 담당 조직만 이름별, 담당 밖·쉬는 조직 기록은 그 외 한 묶음 — 화면과 주간보고 초안이 같다',async({page})=>{
  const f=await fixture(page,{width:390,outside:true});
- await page.context().grantPermissions(['clipboard-read','clipboard-write'],{origin:testOrigin});
  await openJournal(page,390);
  await expect(group(page,'orgs').locator('[data-journal-org] > .journal-org-name')).toHaveText(['가상 노동조합','나 지역 모임','그 외']);
  await expect(group(page,'orgs').locator('[data-journal-org="그 외"] .journal-item-open')).toHaveText(['다 바깥 모임 · 바깥 모임 기록','라 쉬는 모임 · 쉬는 모임 기록']);
@@ -753,12 +711,6 @@ test('[업무일지] 내 담당 조직만 이름별, 담당 밖·쉬는 조직 �
  expect(f.reads.find(q=>q.table==='app_suborganization_assignees')).toMatchObject({user_id:'eq.home-test',select:'organization_id'});
  expect(f.reads.find(q=>q.table==='app_suborganizations')).toMatchObject({workspace_id:'eq.w',select:'id,name,active'});
  expect(f.reads.find(q=>q.table==='app_suborganization_updates')).toMatchObject({organization_id:'in.(o1,o2,o3,o4)'});
- await copyDraft(page);
- await expect(page.locator('#journalRoot [data-journal-status]')).toHaveText('주간 보고 양식 순서로 복사했어요.');
- const lines=(await page.evaluate(()=>navigator.clipboard.readText())).split('\n');
- const four=lines.indexOf('4. 산하조직 현황'),orgLines=lines.slice(four+2,lines.indexOf('',four)).filter(l=>!l.includes('10월 7일'));
- expect(orgLines).toEqual(['◦ 가상 노동조합','- 10월 6일(화) 안녕하세요 위원장님','◦ 나 지역 모임','- 10월 6일(화) 조직 화면에서 쓴 업데이트',
-  '◦ 그 외','- 10월 6일(화) 다 바깥 모임 · 바깥 모임 기록','- 10월 6일(화) 라 쉬는 모임 · 쉬는 모임 기록','◦ 미분류','- 10월 6일(화) 현장 간담회 메모']);
  expect(f.errors).toEqual([]);
 });
 
@@ -979,35 +931,12 @@ test('[업무일지] 끝낸 할 일 범위: 옛 서버(기간을 무시하고 3�
  expect(f.errors).toEqual([]);
 });
 
-test('[주간보고 초안 복사] 끝낸 할 일: 넓어진 서버면 지난주 전체가 들어가고 3일 안내는 없다, 옛 서버면 안내가 붙는다',async({page})=>{
- const f=await fixture(page,{width:1280,doneServer:'new'});
- await page.context().grantPermissions(['clipboard-read','clipboard-write'],{origin:testOrigin});
- await openJournal(page,1280);
- await expect(itemTexts(page,'done')).toHaveCount(1);
- await page.locator('#journalRoot [data-journal-prev]').click();
- await expect(page.locator('#journalRoot [data-journal-title]')).toHaveText('9월 29일 화요일');
- await copyDraft(page);
- await expect(page.locator('#journalRoot [data-journal-status]')).toContainText('복사했어요');
- const lines=(await page.evaluate(()=>navigator.clipboard.readText())).split('\n');
- const done=lines.indexOf('◦ 끝낸 할 일');
- expect(lines.slice(done+1,done+3)).toEqual(['- 9월 30일(수) 지난주 수요일에 끝냄','- 10월 4일(일) 지난 일요일에 끝냄']);
- // 이 주의 월요일(9/28)은 8일 창(9/29~)보다 앞이라 안내가 붙는다.
- expect(lines.some(l=>l.startsWith('※ Google 할 일은 최근 8일'))).toBe(true);
- // 이번 주는 한 주 전체가 창 안이라 안내가 없다.
- await page.locator('#journalRoot [data-journal-next]').click();
- await expect(page.locator('#journalRoot [data-journal-title]')).toHaveText('10월 6일 화요일');
- await copyDraft(page);
- const now=(await page.evaluate(()=>navigator.clipboard.readText())).split('\n');
- expect(now.some(l=>l.startsWith('※ Google 할 일은'))).toBe(false);
-});
-
 // JOURNAL-요청표시: an update marked [임원 요청]·[논의 요청] (metadata.requests) carries the same small tags in the day card, and the
 // weekly report draft has no separate request lists at the top (the marked updates stay in their own groups with the tag).
-for(const width of [390,1280])test(`[업무일지] 요청 표시: 하루 카드 항목 앞 꼬리표, 초안에는 요청 묶음 없음 ${width}`,async({page},info)=>{
+for(const width of [390,1280])test(`[업무일지] 요청 표시: 하루 카드 항목 앞 꼬리표 ${width}`,async({page},info)=>{
  const f=await fixture(page,{width});
  f.rows.find(r=>r.id==='b2').metadata={requests:['exec_schedule','discussion']};
  f.rows.find(r=>r.id==='b1').metadata={requests:['discussion'],folder:'무시되는 값'};
- await page.context().grantPermissions(['clipboard-read','clipboard-write'],{origin:testOrigin});
  await openJournal(page,width);
  const orgs=group(page,'orgs');
  await expect(orgs.locator('li')).toHaveCount(2);
@@ -1018,16 +947,6 @@ for(const width of [390,1280])test(`[업무일지] 요청 표시: 하루 카드 
  // The organization's own record has no tag.
  await expect(orgs.locator('li',{hasText:'조직 화면에서 쓴 업데이트'}).locator('[data-request-tag]')).toHaveCount(0);
  await page.screenshot({path:info.outputPath(`journal-requests-${width}.png`)});
- await copyDraft(page);
- await expect(page.locator('#journalRoot [data-journal-status]')).toHaveText('주간 보고 양식 순서로 복사했어요.');
- const lines=(await page.evaluate(()=>navigator.clipboard.readText())).split('\n');
- expect(lines.slice(0,4)).toEqual(['주간 업무일지 10월 5일(월) ~ 10월 11일(일)','■ 일시 : 2026년 10월 12일(월)','','1. 요청사항']);
- expect(lines.some(l=>l==='[임원 일정 배정 요청]'||l==='[논의 요청]')).toBe(false);
- expect(lines[lines.indexOf('◦ 가상 노동조합')+1]).toBe('- 10월 6일(화) [임원 요청] [논의 요청] 안녕하세요 위원장님');
- expect(lines[lines.indexOf('◦ 미분류')+1]).toBe('- 10월 6일(화) [논의 요청] 현장 간담회 메모');
- expect(lines[lines.indexOf('◦ 나 지역 모임')+1]).toBe('- 10월 6일(화) 조직 화면에서 쓴 업데이트');
- // Last week's update (b0) is not in this week's lists.
- expect(lines.some(l=>l.includes('지난주 메모'))).toBe(false);
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
  expect(f.errors).toEqual([]);
 });
@@ -1078,7 +997,6 @@ async function openWeekly(page){
 }
 for(const width of [390,1440])test(`[주간 정리] 탭: 상집보고 순서(1. 요청사항 재료 없음·주요 일정 안내 → 2. 요약 표·회의 → 4. 조직 → 5. 주요 일정 2주 → 참고), 하루 카드로 돌아오기 ${width}`,async({page},info)=>{
  const f=await weeklyFixture(page,{width});
- await page.context().grantPermissions(['clipboard-read','clipboard-write'],{origin:testOrigin});
  await openJournal(page,width);
  await expect(page.locator('#journalRoot [data-journal-mode]')).toHaveText(['하루','주간 보고']);
  await expect(page.locator('#journalRoot [data-journal-mode="day"]')).toHaveAttribute('aria-pressed','true');
@@ -1156,20 +1074,10 @@ for(const width of [390,1440])test(`[주간 정리] 탭: 상집보고 순서(1. 
  // WEEKLY-화면정돈 ④: 확정 칸은 5. 주요 일정 안이 아니라 본문 옆 칸(폰은 본문 아래).
  await expect(page.locator('#journalRoot [data-journal-weekly-chapter="calendar"] [data-weekly-flow-confirm]')).toHaveCount(0);
  const confirmRow=page.locator('#journalRoot [data-journal-weekly] > [data-weekly-flow-confirm]');
- await expect(confirmRow.locator('[data-hwpx-confirm]')).toHaveText('확정하고 받기'); // WEEKLY-화면정돈 ② 막대 한 줄(읽기 이름은 '확정하고 한글 파일 받기')
- await expect(confirmRow.locator('[data-hwpx-confirm]')).toHaveAccessibleName('확정하고 한글 파일 받기');
- await confirmRow.locator('details.row-more summary').focus();await page.keyboard.press('Enter');
- const copy=confirmRow.locator('[data-hwpx-copy]');
- await expect(copy).toBeVisible();await expect(copy).toHaveText('글로 복사');await expect(copy).toHaveAccessibleName('주간 보고 초안 글로 복사');
- await copy.click();
- await expect(page.locator('#journalRoot [data-journal-status]')).toHaveText('주간 보고 양식 순서로 복사했어요.');
- const lines=(await page.evaluate(()=>navigator.clipboard.readText())).split('\n');
- expect(lines.slice(0,4)).toEqual(['주간 업무일지 10월 5일(월) ~ 10월 11일(일)','■ 일시 : 2026년 10월 12일(월)','','1. 요청사항']);
- // 화면과 같은 묶음·순서: 사업영역 → 세부 과제(트리 순서), 5. 주요 일정 표 줄.
- const sum=lines.indexOf('1) 요약');
- expect(lines.slice(sum+1,sum+5)).toEqual(['◦ 사업영역 가','- 10월 8일(목) 세부 과제 가-1: 가-1 목요일 기록','- 10월 7일(수) 세부 과제 가-1 › 사안 가-1-ㄱ: 사안 수요일 기록','- 10월 6일(화) 세부 과제 가-2: 가-2 화요일 기록']);
- expect(lines).toContain('- 10월 5일(월) 세부 과제 나-1: 나-1 월요일 기록');
- expect(lines).toContain('- 10.13.(화) 10:30 / 가상 다음 주 회의 / 가상 회의실');
+ // WEEKLY-아래칸파일만: 아래 칸은 파일 줄 둘 — 초안 [받기]·수정본 [업로드](수정본 전), 확정·⋯·글로 복사 없음.
+ await expect(fileActs(confirmRow)).toHaveText(['받기','업로드']);
+ await expect(confirmRow.locator('[data-hwpx-draft-get]')).toHaveAccessibleName('주간 보고 초안 한글 파일 받기');
+ await expect(confirmRow.locator('[data-hwpx-confirm],[data-hwpx-copy],details.row-more')).toHaveCount(0);
  // [하루]로 돌아오면 날짜 줄·하루 카드 그대로.
  await page.locator('#journalRoot [data-journal-mode="day"]').click();
  await expect(page.locator('#journalRoot [data-journal-weekly-root]')).toBeHidden();
@@ -1181,7 +1089,7 @@ for(const width of [390,1440])test(`[주간 정리] 탭: 상집보고 순서(1. 
 
 // JOURNAL-오늘한일업무개인: '오늘 한 일'은 업무·개인을 나눠 적지 않는다. [주간 정리]·[글로 복사]의 '한 줄'에는 서버 AI(work_scope)가 '뺄 줄'로
 // 돌려준 개인 줄이 빠진다(화면은 주 월요일만 보냄). 가르지 못하면 '한 줄'을 넣지 않는다(애매하면 빼기 — tests/work-scope-model.test.mjs). 가짜 내용만.
-test('[주간 정리] 한 줄: 개인 줄(미술 학원)은 빠지고 업무 줄만, 복사에도 없음, 같은 줄이면 다시 묻지 않음',async({page})=>{
+test('[주간 정리] 한 줄: 개인 줄(미술 학원)은 빠지고 업무 줄만, 같은 줄이면 다시 묻지 않음',async({page})=>{
  const f=await weeklyFixture(page,{width:1280});
  f.rows.push({id:'k7',workspace_id:'w',kind:'work',title:null,journal_day:'2026-10-07',raw_text:'미술 학원 다녀 옴\n가상 교섭 준비',occurred_at:at,created_at:at,updated_at:at,archived_at:null,ai_export_allowed:true,attachments:[],metadata:{}});
  const asked=[];
@@ -1190,16 +1098,9 @@ test('[주간 정리] 한 줄: 개인 줄(미술 학원)은 빠지고 업무 줄
   asked.push(body);
   return r.fulfill({json:{ok:true,kind:'work_scope',week_start:body.week_start,drop:[{day:'2026-10-07',text:'미술 학원 다녀 옴'}],personal:1,skipped:0}});
  });
- await page.context().grantPermissions(['clipboard-read','clipboard-write'],{origin:testOrigin});
  await openJournal(page,1280);await openWeekly(page);
  await expect(page.locator('#journalRoot [data-journal-weekly-root]')).not.toContainText('미술 학원');
  expect(asked).toEqual([{kind:'work_scope',week_start:'2026-10-05'}]);
- // WEEKLY-주간정리다듬기 ④: 참고 '한 줄' 묶음(줄 끝 ⋯ [빼기])은 화면에서 없앴다 — 복사 글의 '한 줄'은 그대로 업무 줄만.
- await page.locator('#journalRoot [data-weekly-flow-confirm] details.row-more summary').click();
- await page.locator('#journalRoot [data-weekly-flow-confirm] [data-hwpx-copy]').click();
- await expect(page.locator('#journalRoot [data-journal-status]')).toContainText('복사');
- const text=await page.evaluate(()=>navigator.clipboard.readText());
- expect(text).toContain('- 10월 7일(수) 가상 교섭 준비');expect(text).not.toContain('미술 학원');
  // 다시 그려도 같은 줄이면 다시 묻지 않는다.
  await page.locator('#journalRoot [data-journal-mode="day"]').click();await openWeekly(page);
  expect(asked).toHaveLength(1);
@@ -1282,7 +1183,7 @@ for(const width of [390,1280])test(`업무일지 위 조작 줄: 버튼 높이·
  // JOURNAL-주간정리다듬기 ①: 위 줄 [주간보고 초안 복사]는 [하루]·[주간 정리] 모두 없다. [한글 파일 만들기] 옆 [복사]는 [주간 정리]에서만 보인다.
  await expect(page.locator('#journalRoot [data-journal-copy]')).toHaveCount(0);await expect(page.locator('#journalRoot [data-hwpx-copy]')).toBeHidden();
  await page.locator('#journalRoot [data-journal-mode="week"]').click();
- await expect(page.locator('#journalRoot [data-journal-copy]')).toHaveCount(0);await expect(page.locator('#journalRoot [data-weekly-flow-confirm] [data-hwpx-confirm]')).toBeVisible(); // WEEKLY-한흐름확정 ②: [글로 복사]는 확정 버튼 옆 ⋯ 안
+ await expect(page.locator('#journalRoot [data-journal-copy]')).toHaveCount(0);await expect(page.locator('#journalRoot [data-weekly-flow-confirm] [data-hwpx-draft-get]')).toBeVisible();await expect(page.locator('#journalRoot [data-hwpx-copy]')).toHaveCount(0); // WEEKLY-아래칸파일만: [글로 복사] 없음
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
  expect(f.errors).toEqual([]);
 });
@@ -1339,6 +1240,8 @@ const body=multipartBody(r.request());sent.library.push(body);return r.fulfill({
  return {...f,sent};
 }
 const hwpx=page=>page.locator('#journalRoot [data-journal-hwpx]');
+// WEEKLY-아래칸파일만(22:41 확정 시안): 아래 칸 파일 줄 동작의 짧은 글자(그림 뺀 글자만) — 보이는 단추만, 줄 순서대로.
+const fileActs=l=>l.locator('[data-weekly-file] button:visible :is(.weekly-file-act-t,.up-clip-t)');
 // 가짜 한글 엔진: .hwp = OLE 머리 512바이트 + 넣은 .hwpx 그대로(시험이 fakeHwpInner로 내용을 다시 읽는다). broken이면 엔진이 뜨지 않는다.
 const FAKE_HWP_HEAD=512;
 const fakeEngine=broken=>`export const RHWP='./hwp-lab/rhwp-0.8.7/';
@@ -1358,17 +1261,15 @@ const cellLines=cell=>cell.locator('.weekly-flow-lines > li[data-flow-line] .wee
 const topLine=page=>page.locator('#journalRoot [data-weekly-flow-top]');
 const confirmRow=page=>page.locator('#journalRoot [data-weekly-flow-confirm]');
 const topMore=async(page,button)=>{const m=topLine(page).locator('details.row-more');if(!(await m.evaluate(e=>e.open)))await m.locator('summary').click();await m.locator(button).click();};
-// WEEKLY-화면정돈 ③: 확정 칸은 탭 — 그 탭을 눌러 내용을 연다(고른 탭은 기기에 저장하지 않음).
-// WEEKLY-화면정돈 ②: 확정 막대 탭은 누르면 펼치고 다시 누르면 접는다 — 이 도우미는 펼친 채로 둔다(이미 펼쳐져 있으면 누르지 않음).
-async function confirmTab(page,key){const t=page.locator(`#journalRoot [data-weekly-confirm-tab="${key}"]`);if(await t.getAttribute('aria-selected')!=='true')await t.click();await expect(t).toHaveAttribute('aria-selected','true');}
-async function confirmMore(page,button){const m=page.locator('#journalRoot details[data-hwpx-more]');if(!(await m.evaluate(e=>e.open)))await m.locator('summary').click();await m.locator(button).click();}
+// WEEKLY-아래칸파일만: 아래 칸 [주간보고 초안 받기] — 지금 화면 초안을 .hwp로 받는다(시험은 가짜 엔진 — 안의 .hwpx를 savedHwpReport로 읽음).
+const draftGet=page=>page.locator('#journalRoot [data-hwpx-draft-get]').click();
 // [주간 정리]를 열면 그 주 처음에는 바탕(자료실 최신 개인본, 없으면 팀 확정본)을 한 번 열어 칸을 만든다(위 상자·[시작] 없음).
 async function openDraft(page){
  await expect(cellLines(flowCell(page,'사업영역 가 › 세부 과제 가-1'))).toHaveText(['- 지난주 가-1 진행']);
 }
 const savedReport=async download=>{const bytes=new Uint8Array(readFileSync(await download.path()));expect(validateHwpx(bytes,zlib).errors).toEqual([]);const pkg=openHwpx(bytes,zlib);return {pkg,report:readReport(pkg)};};
 
-for(const width of [390,1280])test(`[주간 정리] 한 흐름: 바탕 → 내 칸 줄·[+ 추가](제안 없음) → 확정 없이 파일만 → [확정하고 한글 파일 받기] 저장·받기 → 다시 누르면 새 판 ${width}`,async({page})=>{
+for(const width of [390,1280])test(`[주간 정리] 한 흐름: 바탕 → 내 칸 줄·[+ 추가](제안 없음) → [주간보고 초안 받기] 받기·개인본 저장(묻지 않음) → 다시 받으면 새 판 ${width}`,async({page})=>{
  const f=await hwpxFixture(page,{width});
  await openJournal(page,width);await openWeekly(page);
  await openDraft(page);
@@ -1400,13 +1301,8 @@ for(const width of [390,1280])test(`[주간 정리] 한 흐름: 바탕 → 내 �
  await pressMore(a1.locator('[data-flow-line="1"]'),'[data-flow-fix]');
  await a1.locator('[data-flow-input]').fill('- 가-1 목요일 기록(수정됨)');await a1.locator('[data-flow-input]').press('Enter');
  await expect(cellLines(a1)).toHaveText(['- 지난주 가-1 진행','- 가-1 목요일 기록(수정됨)']);
- // 짝 없는 기록(남의 줄 가-2)은 바탕을 연 뒤 확정 줄 아래 '줄을 찾지 못한 이번 주 기록'에서 칸을 골라 붙인다.
- await confirmTab(page,'suggest'); // WEEKLY-화면정돈 ②: 확정 막대 [기록 제안] 탭
- const rest=hwpx(page).locator('[data-hwpx-unmatched] li').filter({hasText:'가-2 화요일 기록'});
- await expect(rest.locator('select option').first()).toHaveText('줄 선택');
- await rest.locator('select').selectOption({label:'사업영역 나 › 세부 과제 나-1'});
- await rest.getByRole('button',{name:/붙이기/}).click();
- await expect(cellLines(flowCell(page,'사업영역 나 › 세부 과제 나-1'))).toHaveText(['- 지난주 나-1 진행','- 가-2 화요일 기록']);
+ // WEEKLY-아래칸파일만: 짝 없는 기록(남의 줄 가-2)을 붙이던 '기록 제안'은 없앴다(사용자 '잘 안 씀') — 아래 칸에도 칸 위에도 없다.
+ await expect(hwpx(page).locator('[data-hwpx-unmatched],[data-weekly-confirm-tab]')).toHaveCount(0);
  // 칸 [+ 추가]: 손으로 한 줄.
  const org=flowCell(page,'가상 노동조합');
  await org.getByRole('button',{name:'가상 노동조합 칸에 줄 추가'}).click();
@@ -1417,55 +1313,33 @@ for(const width of [390,1280])test(`[주간 정리] 한 흐름: 바탕 → 내 �
  await editSchedule(page,'가상 다음 주 회의');
  await schedField(page,'title').fill('가상 노동조합 다음 주 점검 회의');
  await saveSchedule(page);
- // WEEKLY-주간정리다듬기 ③: 확정 중(누를 수 없음)인 [확정하고 한글 파일 받기]는 흐리게(opacity) 하지 않고 옅은 주 색 바탕 + 읽히는 주 색 글자 — 어두운 화면에서도.
- for(const scheme of ['dark','light']){
-  await page.emulateMedia({colorScheme:scheme});
-  const b=confirmRow(page).first().locator('button.primary').first();
-  const look=await b.evaluate(e=>{e.disabled=true;const c=getComputedStyle(e),probe=document.createElement('i');probe.style.color='var(--kptu-primary-ink)';probe.style.background='var(--kptu-primary-soft)';e.after(probe);const p=getComputedStyle(probe),out={opacity:c.opacity,color:c.color,bg:c.backgroundColor,wantColor:p.color,wantBg:p.backgroundColor};probe.remove();e.disabled=false;return out;});
-  expect(look.opacity).toBe('1');expect(look.color).toBe(look.wantColor);expect(look.bg).toBe(look.wantBg);
- }
- // ⋯ → [확정 없이 파일만 받기]: 규격 검사 통과, 칸 줄 그대로.
- const [download]=await Promise.all([page.waitForEvent('download'),confirmMore(page,'[data-hwpx-build]')]);
- expect(download.suggestedFilename()).toBe('주간보고_20261012_가상담당.hwpx');
- const {report}=await savedReport(download);
+ // WEEKLY-아래칸파일만: 확정 단계 없음. [주간보고 초안 받기](글자 단추, 이 화면에 채운 단추 없음) = .hwp 받기 + 수정본이 없는 주면 자료실 그 주 개인본에
+ // 묻지 않고 저장(처음 = 새 자료, 다음 주 바탕) + 고침 기록·환류 정리(weekly_review — 여기선 서버 500)를 저절로.
+ expect(await page.locator('#journalRoot [data-journal-weekly-root] button.primary:visible').count()).toBe(0);
+ await expect(confirmRow(page).locator('[data-hwpx-draft-get]')).toHaveClass(/\brow-act\b/);
+ const [download]=await Promise.all([page.waitForEvent('download'),draftGet(page)]);
+ expect(download.suggestedFilename()).toBe('주간보고_20261012_가상담당.hwp');
+ const {report}=await savedHwpReport(download);
  expect(report.summary[0].rows.map(r=>r.progress)).toEqual([['- 지난주 가-1 진행','- 가-1 목요일 기록(수정됨)'],[]]);
- expect(report.summary[1].rows[0].progress).toEqual(['- 지난주 나-1 진행','- 가-2 화요일 기록']);
+ expect(report.summary[1].rows[0].progress).toEqual(['- 지난주 나-1 진행']);
  expect(report.orgs.map(o=>[o.org,o.status])).toEqual([[['가상 노동조합'],['- 지난주 조직 소식','- 손으로 수정한 조직 소식']],[['나 지역 모임'],[]]]);
  expect(report.requests).toEqual([{day:'10.14.(수)',items:[{what:'10:00 / 가상 노동조합 결의대회 / 가상 광장',who:['가상 임원 갑','가상 임원 을']}]}]);
  expect(report.calendar[1]).toEqual({day:'10.13.(화)',items:[{what:'10:30 / 가상 노동조합 다음 주 점검 회의 / 가상 회의실',who:['가상 담당']}]});
- expect(f.sent.library).toHaveLength(0);
- await expect(confirmRow(page).locator('[data-hwpx-confirm-state]')).toHaveText('확정 전');
- // 환류 정리(weekly_review)는 확정 전에는 부르지 않는다(확정 전 '30건·6시간' 정리는 다음 단계 ⑤ — 서버가 picks 를 읽게 된 뒤).
- expect(f.sent.other.filter(x=>x.kind==='weekly_review')).toEqual([]);
- // [확정하고 한글 파일 받기]: 한 번 묻고 자료실 개인본 새 자료 + 내려받기. 이 화면의 채운 버튼은 이것 하나.
- const filled=await page.locator('#journalRoot [data-journal-weekly-root] button.primary:visible').count();
- expect(filled).toBe(1);
- const asks=[];
- const [got]=await Promise.all([page.waitForEvent('download'),confirmRow(page).locator('[data-hwpx-confirm]').click().then(()=>answerAsk(page,true)).then(text=>asks.push(text))]);
- // WEEKLY-기본HWP: 받는 파일·자료실 개인 확정본 모두 .hwp(같은 이름, 확장자만 .hwp). 내용은 만든 보고서 그대로.
- expect(got.suggestedFilename()).toBe('주간보고_20261012_가상담당.hwp');
- expect((await savedHwpReport(got)).report.summary[0].rows[0].progress).toEqual(['- 지난주 가-1 진행','- 가-1 목요일 기록(수정됨)']);
- await expect(hwpx(page).locator('[data-hwpx-status]')).toContainText('자료실에 "개인 확정본" 분류로 저장했어요');
- await expect(hwpx(page).locator('[data-hwpx-status]')).not.toContainText('.hwpx로 받았어요');
- expect(asks).toEqual(['"주간보고_20261012_가상담당.hwp"을(를) 자료실 개인 확정본으로 저장하고 받을까요?']);
- expect(f.sent.library).toHaveLength(1);
+ await expect(hwpx(page).locator('[data-hwpx-status]')).toContainText('다음 주 바탕으로 자료실에도 저장했어요');
+ await expect(page.locator('.kptu-ask')).toHaveCount(0); // 묻지 않는다
+ await expect.poll(()=>f.sent.library.length).toBe(1);
  const saved=f.sent.library[0];
  expect([saved.title,saved.category,saved.document_date,saved.file.file]).toEqual(['주간보고 20261012 가상담당','주간보고 개인본','2026-10-12','주간보고_20261012_가상담당.hwp']);
  expect([...saved.file.bytes.subarray(0,4)]).toEqual([0xd0,0xcf,0x11,0xe0]);
- await expect(confirmRow(page).locator('[data-hwpx-confirm-state]')).toContainText(/^\d+\/\d+ \d+:\d+ 확정$/);
  await expect.poll(()=>row().draft.confirmed?.document_id).toBe('doc-new');
  await expect.poll(()=>!!row().draft.feedback).toBe(true);
- // 같은 주 다시 누르면 확인 창 → 그 개인본을 새 판으로 교체(replace_document_id, 새 자료 안 만듦 — 명진 결정 ②).
- const [again]=await Promise.all([page.waitForEvent('download'),confirmRow(page).locator('[data-hwpx-confirm]').click().then(async()=>{
-  await expect(page.locator('.kptu-ask .kptu-ask-note')).toHaveText('옛 판은 30일 동안 자료실 [이전 파일]에 남아요.');
-  asks.push(await answerAsk(page,true));
- })]);
+ // 다시 받으면 묻지 않고 그 개인본을 새 판으로 교체(replace_document_id, 새 자료 안 만듦 — 사용자 결정 ②).
+ const [again]=await Promise.all([page.waitForEvent('download'),draftGet(page)]);
  expect(again.suggestedFilename()).toBe('주간보고_20261012_가상담당.hwp');
- expect(asks.at(-1)).toBe('이 주 개인 확정본을 새 판으로 바꿀까요?');
  await expect.poll(()=>f.sent.library.length).toBe(2);
  expect(Object.keys(f.sent.library[1]).sort()).toEqual(['file','replace_document_id']);
  expect([f.sent.library[1].replace_document_id,f.sent.library[1].file.file]).toEqual(['doc-new','주간보고_20261012_가상담당.hwp']);
- // AI 는 처음 초안(weekly_draft)·처음 확정 뒤 환류 정리(weekly_review)만 저절로(여기선 서버 500). 다시 확정은 새 동작이 10건 넘을 때만 → 이 주 1번.
+ // AI 는 처음 초안(weekly_draft)·처음 판 뒤 환류 정리(weekly_review)만 저절로. 다시 받기는 새 동작이 10건 넘을 때만 → 이 주 1번.
  await expect.poll(()=>f.sent.other.filter(x=>x.kind==='weekly_review').length).toBe(1);
  await page.waitForTimeout(500);
  expect(f.sent.other.filter(x=>x.kind==='weekly_review')).toHaveLength(1);
@@ -1473,7 +1347,7 @@ for(const width of [390,1280])test(`[주간 정리] 한 흐름: 바탕 → 내 �
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
  // 주가 바뀌면 바탕을 닫고 그 주 것으로 다시.
  await page.locator('#journalRoot [data-journal-next]').click();
- await expect(hwpx(page).locator('[data-weekly-confirm-pane] [data-hwpx-unmatched]')).toHaveCount(0); // 바탕을 닫으면 확정 칸 탭 내용도 비움
+ await expect(hwpx(page).locator('[data-weekly-checks]')).toBeHidden(); // 바탕을 닫으면 칸 위 '확인할 것'도 비움
  expect(f.writes).toEqual([]);expect(f.errors).toEqual([]);
 });
 
@@ -1492,14 +1366,14 @@ for(const width of [412,1280])test(`[주간 정리] 한흐름 ④: 4. 산하 조
  await expect(flowCell(page,'가상 노동조합').locator('[data-flow-empty]')).toHaveText('빈 칸');
  const row=()=>f.exec.rows.find(r=>r.week_start==='2026-10-05');
  await expect.poll(()=>(row()?.draft?.proposed?.cells??[]).filter(c=>c.section==='orgs').map(c=>c.key),{timeout:15000}).toEqual(['나 지역 모임','가상 노동조합']);
- const [download]=await Promise.all([page.waitForEvent('download'),confirmRow(page).locator('[data-hwpx-confirm]').click().then(()=>answerAsk(page,true))]);
+ const [download]=await Promise.all([page.waitForEvent('download'),draftGet(page)]);
  const {report}=await savedHwpReport(download);
  expect(report.orgs.map(o=>o.org.join(''))).toEqual(['나 지역 모임','가상 노동조합']);
 });
 
 // WEEKLY-환류학습 1·2: 다음 주 바탕은 내가 올린 최신 '주간보고 개인본'(보고일 앞). 그보다 나중 팀 확정본에서 내 칸이 바뀐 곳은 칸 옆 작은
 // '확정본에서 바뀜'(눌러 그 글 보기·[이 글로 바꾸기], 참고용). [확정]하면 처음 초안 ↔ 최종 줄 비교(남김·고침·뺌·더함)가 그 주 행 draft.feedback 에 남는다.
-test('[주간 정리] 환류: 개인 확정본 바탕 + 칸 아래 확정본에서 바뀜 표시 + [확정하고 한글 파일 받기] 수정 기록',async({page})=>{
+test('[주간 정리] 환류: 개인 확정본 바탕 + 칸 아래 확정본에서 바뀜 표시 + [주간보고 초안 받기] 수정 기록',async({page})=>{
  const personalReport={summary:[
   {area:['사업영역 가'],rows:[{task:['세부 과제 가-1'],progress:['- 내가 쓴 가-1 진행'],owner:['가상 담당']}]},
   {area:['사업영역 나'],rows:[{task:['세부 과제 나-1'],progress:['- 지난주 나-1 진행'],owner:['가상 담당']}]},
@@ -1525,8 +1399,8 @@ test('[주간 정리] 환류: 개인 확정본 바탕 + 칸 아래 확정본에�
  await b1.getByRole('button',{name:'사업영역 나 › 세부 과제 나-1 칸에 줄 추가'}).click();
  await b1.locator('[data-flow-input]').fill('- 새로 쓴 나-1 줄');await b1.locator('[data-flow-input]').press('Enter');
  await expect(cellLines(b1)).toHaveText(['- 지난주 나-1 진행','- 새로 쓴 나-1 줄']);
- await Promise.all([page.waitForEvent('download'),confirmRow(page).locator('[data-hwpx-confirm]').click().then(()=>answerAsk(page,true))]);
- await expect(hwpx(page).locator('[data-hwpx-status]')).toContainText('자료실에 "개인 확정본" 분류로 저장했어요');
+ await Promise.all([page.waitForEvent('download'),draftGet(page)]);
+ await expect(hwpx(page).locator('[data-hwpx-status]')).toContainText('다음 주 바탕으로 자료실에도 저장했어요');
  const row=()=>f.exec.rows.find(r=>r.week_start==='2026-10-05');
  await expect.poll(()=>row()?.draft?.feedback?.counts,{timeout:15000}).toEqual({kept:2,changed:1,dropped:0,added:1,proposed:3,final:4});
  const fb=row().draft.feedback;
@@ -1560,11 +1434,9 @@ for(const width of [412,1280])test(`[주간 정리] 확정 전 환류 정리: �
  const row=()=>f.exec.rows.find(x=>x.week_start==='2026-10-05');
  await expect.poll(()=>row().draft.picks.reviews?.length??0,{timeout:15000}).toBe(1);
  expect(ai.filter(k=>k==='weekly_review')).toHaveLength(1);
- await confirmMore(page,'[data-hwpx-learn-show]'); // WEEKLY-주간정리다듬기 ④: 배운 것은 ⋯ [배운 것 보기]로 연다
- const learn=page.locator('#journalRoot [data-journal-weekly-learn]');
- await expect(learn.locator('summary').first()).toContainText('후보 1');
- await learn.locator('summary').first().click();
- await expect(learn.locator('[data-learn-candidates] li')).toContainText(['가상 실시간 규칙 후보']);
+ // WEEKLY-아래칸파일만: 새 규칙 후보는 서버 그 주 행에 남는다(⋯ [배운 것 보기]는 없앰 — 묻지 않는다).
+ await expect.poll(()=>(row().draft.rules?.candidates??[]).map(c=>c.text)).toEqual(['가상 실시간 규칙 후보']);
+ await expect(page.locator('#journalRoot [data-hwpx-learn-show],#journalRoot [data-weekly-flow-confirm] details.row-more')).toHaveCount(0);
  // 다시 그려도(주 바꿈 없이) 한 번만 부른다.
  await page.waitForTimeout(500);
  expect(ai.filter(k=>k==='weekly_review')).toHaveLength(1);
@@ -1574,7 +1446,7 @@ for(const width of [412,1280])test(`[주간 정리] 확정 전 환류 정리: �
 // WEEKLY-환류학습 3·6·4: 처음 연 주는 AI 초안(weekly_draft)이 손대지 않은 칸에 들어가고, 이미 이번 주 개인본을 올린 주에도 [학습 시험]이
 // 저장 없이 AI 초안 ↔ 이번 주 개인본을 줄마다 견준다(이번 주 개인본 글은 AI에 보내지 않음). [확정] 뒤 환류 보고 한 장, 제안 [승인]은 그 주 행에,
 // [주간 정리] 맨 아래 '주간보고 규칙·환류'에서 규칙을 지우고 개발 후보를 본다. 가짜 서버·가짜 글만.
-test('[주간 정리] 환류: AI 초안 → [학습 시험] 결과 → [확정] 뒤 환류 보고 → 규칙·환류 목록',async({page})=>{
+test('[주간 정리] 환류: AI 초안 → [주간보고 초안 받기] 뒤 환류 정리는 묻지 않고 서버에만(학습 시험·환류 칸 없음)',async({page})=>{
  const weekReport={summary:[
   {area:['사업영역 가'],rows:[{task:['세부 과제 가-1'],progress:['- 지난주 가-1 진행','- 가-1 목요일 기록(완료)'],owner:['가상 담당']}]},
   {area:['사업영역 나'],rows:[{task:['세부 과제 나-1'],progress:['- 이번 주 개인 확정본에만 쓴 줄'],owner:['가상 담당']}]},
@@ -1605,108 +1477,27 @@ test('[주간 정리] 환류: AI 초안 → [학습 시험] 결과 → [확정] 
  const draftAsk=ai.find(x=>x.kind==='weekly_draft');
  expect(draftAsk.mode).toBe('draft');
  expect(draftAsk.cells.find(c=>c.where.includes('가-1'))).toMatchObject({lines:['- 지난주 가-1 진행'],material:expect.arrayContaining([expect.stringContaining('가-1 목요일 기록')])});
- // [학습 시험]: 이번 주 개인본과 줄마다. 재료에 이번 주 개인본 글이 없다. 칸·임시저장은 그대로.
- await confirmMore(page,'[data-hwpx-learn-test]');
- const result=hwpx(page).locator('[data-hwpx-learn-result]');
- await expect(result.locator('[data-hwpx-learn-score]')).toHaveText('학습 시험 — 그대로 쓸 수 있는 줄 3/4(75%)');
- await expect(result.locator('[data-hwpx-learn-few]')).toHaveText('학습 기록이 아직 1주뿐이에요(지난 개인 확정본·규칙 2줄로만 만들었어요).');
- await expect(result.locator('[data-hwpx-learn-counts]')).toContainText('같음 2 · 비슷 1 · 다름 0 · 빠짐 1 · AI만 1');
- await expect(result.locator('[data-hwpx-learn-row="missing"]')).toHaveText('빠짐 내 개인 확정본: - 이번 주 개인 확정본에만 쓴 줄');
- await expect(result.locator('[data-hwpx-learn-row="ai_only"]')).toHaveText('AI만 AI: - AI 나-1 줄');
- const testAsk=ai.filter(x=>x.kind==='weekly_draft').at(-1);
- expect(testAsk.mode).toBe('test');
- expect(JSON.stringify(testAsk)).not.toContain('이번 주 개인 확정본에만 쓴 줄');
- expect(JSON.stringify(testAsk)).not.toContain('(완료)');
- expect(f.sent.open.map(o=>o.document_id)).toContain('doc-week');
- expect(f.sent.library).toHaveLength(0);
+ // WEEKLY-아래칸파일만: [학습 시험]·환류 보고 칸·⋯ [배운 것 보기]는 없앴다(사용자 '환류는 나한테 묻지 말고 알아서').
+ await expect(page.locator('#journalRoot [data-hwpx-learn-test],#journalRoot [data-hwpx-learn-show],#journalRoot [data-hwpx-review]')).toHaveCount(0);
  await expect(cellLines(b1)).toHaveText(['- AI 나-1 줄']);
- // [확정하고 한글 파일 받기] → 고침 기록 저장 → 환류 보고 한 장(숫자·후보·제안). 개선 제안 [만들기]는 그 주 행에 남는다(S48-3b: [넣기] → [만들기]).
- await Promise.all([page.waitForEvent('download'),confirmRow(page).locator('[data-hwpx-confirm]').click().then(()=>answerAsk(page,true))]);
- await confirmTab(page,'review');
- const card=hwpx(page).locator('[data-hwpx-review] [data-learn-review]');
- await expect(card.locator('[data-learn-review-head]')).toHaveText('이번 주 환류 보고 — AI 초안 줄 4개 중 4개 그대로(100%)');
- await expect(card.locator('[data-learn-review-counts]')).toHaveText('① 남김 4 · 수정됨 0 · 뺌 0 · 더함 0');
- await expect(card.locator('[data-learn-candidates] li')).toHaveCount(1);
- await expect(card.locator('[data-learn-candidates] li').first()).toContainText('가상 규칙 후보');
- // WEEKLY-환류입력창 ①: 개선 제안은 분류 표시와 함께 — 꼬리표는 쉬운 말(S48-3b: 입력창 → 입력 화면).
- await expect(card.locator('[data-learn-suggestion="s1"] [data-learn-area="input"]')).toHaveText('입력 화면');
- await expect(card.locator('[data-learn-suggestion="s1"] .journal-learn-gain')).toHaveText('가상 개선 제안');
+ // [주간보고 초안 받기] → 개인본 저장·고침 기록 → 환류 정리(weekly_review)를 묻지 않고 한 번. 결과는 서버 그 주 행에만(화면 칸 없음).
+ await Promise.all([page.waitForEvent('download'),draftGet(page)]);
  const row=()=>f.exec.rows.find(x=>x.week_start==='2026-10-05');
+ await expect.poll(()=>ai.filter(x=>x.kind==='weekly_review')).toEqual([{kind:'weekly_review',week_start:'2026-10-05'}]);
+ await expect.poll(()=>row().draft.feedback?.review?.candidates).toEqual(['가상 규칙 후보']);
  expect(row().draft.proposed.ai).toBe(true);
- expect(ai.find(x=>x.kind==='weekly_review')).toEqual({kind:'weekly_review',week_start:'2026-10-05'});
- await card.locator('[data-learn-suggestion="s1"]').getByRole('button',{name:/^만들기로 보내기/}).click();
- await expect.poll(()=>row().draft.feedback.review.suggestions[0].answer,{timeout:15000}).toBe('yes');
- // S48-49: 저장이 성공한 뒤에만 그 제안 한 건을 요청함 전달로({week_start, id}만, 글 없음). 문서 설정 전이면 '요청함 전달 준비 중'.
- await expect(page.locator('#kptuNotice')).toContainText('만들기로 보냈어요. 요청함 전달 준비 중');
- expect(f.sent.inbox).toEqual([{action:'dev-inbox',week_start:'2026-10-05',id:'s1'}]);
- await expect(card.locator('[data-learn-suggestion="s1"] [data-learn-answer-state="yes"]')).toHaveText('만들기로 보냄');
- await expect(hwpx(page).locator('[data-hwpx-review]')).not.toContainText('만들기로 보냈어요.'); // 성공 알림은 화면에 남지 않는다
- // WEEKLY-규칙합의 + 환류 전 칸 ⑤: 새 규칙 후보는 줄 끝 [넣기] · ⋯([고쳐서 넣기]·[빼기]). [빼기]는 그 자리 이유 한 줄(안 써도 됨) → [빼기 확인].
- // 뺀 후보는 폐기(그 행 rules.retired)로, 학습 기록(picks)에는 이유와 함께 거절로 남는다.
- const cand=card.locator('[data-learn-candidates] li').first();
- await expect(cand.locator('[data-learn-rule-take]')).toHaveText('넣기',{timeout:15000});
- await expect(cand.locator('[data-learn-rule-fix]')).toHaveText('수정해서 넣기');
- await pressMore(cand,'[data-learn-rule-drop-ask]');
- const why=cand.locator('[data-learn-why-input]');
- await expect(why).toBeFocused();await expect(why).toHaveAttribute('placeholder','이유(안 써도 돼요)');
- await why.fill('가상 빼는 이유');await why.press('Enter');
- await expect(card.locator('[data-learn-candidates] li')).toHaveCount(0);
- await expect(page.locator('#kptuNotice')).toContainText('후보를 뺐어요.');
- await expect.poll(()=>(row().draft.rules?.retired??[]).map(x=>x.text),{timeout:15000}).toEqual(['가상 규칙 후보']);
- expect(row().draft.rules.lines.map(l=>l.text)).toEqual(['가상 규칙 하나','가상 규칙 둘']);
- await expect.poll(()=>(row().draft.picks?.items??[]).filter(i=>i.cell!=='details'&&i.cell!=='requests:ask').map(i=>[i.kind,i.cell,i.act].join(',')).sort().join('|'),{timeout:15000}).toBe('review,개선 제안,take|review,규칙 후보,drop');
- // S48-43: [확정] 때 1) 임원 배정 요청에서 손대지 않고 남은 '지난주에서' 줄은 '그대로 넣음'(carried take)으로 남는다.
+ await expect(hwpx(page).locator('[data-learn-review],[data-weekly-confirm-tab]')).toHaveCount(0);
+ // S48-43: 판이 정해질 때 1) 임원 배정 요청에서 손대지 않고 남은 '지난주에서' 줄은 '그대로 넣음'(carried take)으로 남는다.
+ await expect.poll(()=>row().draft.picks.items.filter(i=>i.cell==='requests:ask').length).toBe(1);
  const reqTakes=row().draft.picks.items.filter(i=>i.cell==='requests:ask');
- expect(reqTakes).toHaveLength(1);
  expect(reqTakes[0]).toMatchObject({kind:'carried',act:'take'});
  expect(reqTakes[0].text).toContain('가상 노동조합 결의대회');
- // S48-35: [확정] 때 2) 세부 내용에서 고치지도 빼지도 않은 원래 기록 줄은 '그대로 넣음'(take, 원래 기록 = 제안)으로 남는다.
+ // S48-35: 2) 세부 내용에서 고치지도 빼지도 않은 원래 기록 줄은 '그대로 넣음'(take, 원래 기록 = 제안)으로 남는다.
  const detailTakes=row().draft.picks.items.filter(i=>i.cell==='details');
  expect(detailTakes.map(i=>i.text)).toEqual(['10:00 가상 정책 회의 2차']);
  expect(detailTakes.every(i=>i.act==='take'&&i.kind==='material'&&i.from==='record')).toBe(true);
- expect(row().draft.picks.items.find(i=>i.cell==='규칙 후보').why).toBe('가상 빼는 이유');
  expect(row().draft.feedback.counts).toEqual({kept:4,changed:0,dropped:0,added:0,proposed:4,final:4});
- // [주간 정리] 맨 아래 '주간보고 규칙·환류': 확정 규칙 2줄, 이번 주 환류, 만들기로 보낸 것 1. [지우기]는 그 확정 줄을 뺀 규칙(폐기)으로 옮긴다.
- await confirmMore(page,'[data-hwpx-learn-show]'); // WEEKLY-주간정리다듬기 ④: 배운 것은 ⋯ [배운 것 보기]로 연다
- const learn=page.locator('#journalRoot [data-journal-weekly-learn]');
- await expect(learn.locator('summary').first()).toContainText('확정 규칙 2줄 · 이번 주 100% 그대로 · 만들기로 보낸 것 1');
- await learn.locator('summary').first().click();
- await expect(learn.locator('[data-journal-learn-rule]')).toHaveCount(2);
- await expect(learn.locator('[data-journal-learn-dev] h5')).toHaveText('만들기로 보낸 것');
- await expect(learn.locator('[data-journal-learn-dev]')).not.toContainText('준비 중'); // S61-27: 전달 길(#1793)이 생겨 '준비 중' 한 줄은 없다
- await expect(learn.locator('[data-journal-learn-dev] li')).toContainText(['가상 개선 제안']);
- // 칸별 그대로 쓴 비율(S48-3b): 개선 제안·규칙 후보는 셈 밖 — 이 주는 확정 때 그대로 넣은 1) 요청 줄(S48-43)·2) 세부 내용 줄(S48-35)만 있어 두 묶음.
- await expect(learn.locator('[data-learn-cell-rates]')).toHaveAttribute('data-learn-cell-rates','2');
- await expect(learn.locator('[data-learn-cell-rates]')).toContainText('1. 요청사항 100%(1) · 2. 세부 내용 100%(1)');
- await pressMore(learn.locator('[data-journal-learn-rule="0"]'),'[data-journal-learn-delete]');
- await expect(page.locator('#kptuNotice')).toContainText('규칙을 삭제했어요.');
- await expect(learn.locator('[data-journal-learn-status]')).toHaveText('');
- await expect.poll(()=>row().draft.rules.lines.map(l=>l.text)).toEqual(['가상 규칙 둘']);
- await expect(learn.locator('[data-journal-learn-rule]')).toHaveCount(1);
- expect(row().draft.rules.retired.map(x=>x.text)).toEqual(['가상 규칙 하나','가상 규칙 후보']);
- await expect(learn.locator('[data-journal-learn-retired]')).toHaveCount(0); // 뺀 규칙 목록 두지 않기(S48-33, 데이터는 retired 에 그대로)
- await expect(learn).not.toContainText('다시 후보로');await expect(learn).not.toContainText('뺀 규칙'); // 명진 11/13 19:03: 뺀 규칙 접힘·[다시 후보로] 없음(처리 코드째 삭제)
- {const vp=page.viewportSize();for(const w of [412,1280]){await page.setViewportSize({width:w,height:900});await learn.screenshot({path:`docs/design/screens/s61-42/4-learn-no-retired-${w}.png`})}await page.setViewportSize(vp)} // 폰 412·PC 1280 사진
- // ③ 개선 제안 묶음 [+ 추가]: 내 개선 생각 한 줄 → 동작 기록('add', 손) → '만들기로 보낸 것'에 '손'으로.
- await learn.locator('[data-learn-idea-add]').click();
- const idea=learn.locator('[data-learn-idea-input]');
- await expect(idea).toBeFocused();await idea.fill('가상 내 개선 생각');await idea.press('Enter');
- await expect(page.locator('#kptuNotice')).toContainText('내 개선 생각을 만들기로 보낸 것에 더했어요.');
- await expect(learn.locator('[data-journal-learn-dev] li')).toContainText(['가상 개선 제안','가상 내 개선 생각']);
- expect(row().draft.picks.items.find(i=>i.act==='add'&&i.cell==='개선 제안')).toMatchObject({kind:'review',from:'hand',text:'가상 내 개선 생각'});
- // 보낸 개선 제안도 ⋯ [고쳐서 만들기]: 고친 글로 바뀌고 원래 글은 before, 동작 기록은 'edit'.
- // S48-49: 요청함 전달이 되면 알림에 한 마디. 규칙·후보·내 생각 저장은 전달을 부르지 않는다(지금까지 1건).
- expect(f.sent.inbox).toHaveLength(1);
- await page.route(SB+'/functions/v1/document-actions',r=>r.request().method()==='POST'&&r.request().postDataJSON()?.action==='dev-inbox'
-  ?(f.sent.inbox.push(r.request().postDataJSON()),r.fulfill({headers:{'access-control-allow-origin':'*'},json:{ok:true,result:'sent'}})):r.fallback());
- const sug=learn.locator('[data-learn-suggestion="s1"]');
- await pressMore(sug,'[data-learn-answer-fix]');
- const fixIn=sug.locator('[data-learn-answer-fix-input]');
- await expect(fixIn).toBeFocused();await fixIn.fill('가상 개선 제안(고침)');await fixIn.press('Enter');
- await expect.poll(()=>row().draft.feedback.review.suggestions[0]).toMatchObject({answer:'yes',text:'가상 개선 제안(고침)',before:'가상 개선 제안'});
- expect(row().draft.picks.items.find(i=>i.cell==='개선 제안'&&i.from==='ai')).toMatchObject({act:'edit',text:'가상 개선 제안(고침)',before:'가상 개선 제안'});
- await expect(page.locator('#kptuNotice')).toContainText('수정해서 만들기로 보냈어요. 요청함에 전했어요.');
- expect(f.sent.inbox).toEqual([{action:'dev-inbox',week_start:'2026-10-05',id:'s1'},{action:'dev-inbox',week_start:'2026-10-05',id:'s1'}]);
+ expect(f.sent.inbox).toEqual([]);
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
  expect(f.errors).toEqual([]);
 });
@@ -1722,8 +1513,8 @@ test('[주간 정리] 담당 팀원 칸 이름: 직전 확정본 표기 우선, 
  await expect(name).toHaveAttribute('data-hwpx-me','confirmed');
  await expect(name).toHaveAttribute('title','담당 팀원 칸 이름은 직전 주 확정본에 쓴 표기 그대로예요.');
  await expect(hwpx(page).locator('[data-hwpx-me-from]')).toHaveCount(0); // 확인할 일이 없으면 안내 줄 없음
- const [download]=await Promise.all([page.waitForEvent('download'),confirmMore(page,'[data-hwpx-build]')]);
- const {report}=await savedReport(download);
+ const [download]=await Promise.all([page.waitForEvent('download'),draftGet(page)]);
+ const {report}=await savedHwpReport(download);
  expect(report.summary.map(a=>a.rows.map(r=>r.owner))).toEqual([[['가상 담당'],[]],[['가상 담당']]]);
  // 5. 주요 일정 참석자 칸도 같은 이름.
  expect(report.calendar.find(d=>d.items.length).items[0].who).toEqual(['가상 담당']);
@@ -1734,7 +1525,6 @@ test('[주간 정리] 담당 팀원 칸 이름: 직전 확정본 표기 우선, 
  await input.fill('없는 이름');await input.press('Enter');
  await expect(topLine(page).locator('[data-hwpx-me]')).toHaveText('없는 이름');
  await expect(topLine(page).locator('[data-hwpx-me]')).toHaveAttribute('title','담당 팀원 칸 이름을 직접 수정했어요.');
- await confirmTab(page,'file'); // WEEKLY-화면정돈 ②: 확정 막대 [파일] 탭
  await expect(hwpx(page).locator('[data-hwpx-no-mine]')).toBeVisible();
  expect(f.writes).toEqual([]);expect(f.errors).toEqual([]);
 });
@@ -1743,7 +1533,6 @@ test('[주간 정리] 담당 팀원 칸 이름: 확정본에서 표기를 못 �
  await openJournal(page,390);await openWeekly(page);
  await expect(topLine(page).locator('[data-hwpx-me]')).toHaveText('전혀 다른 사람');
  await expect(hwpx(page).locator('[data-hwpx-me-from]')).toHaveText('직전 주 확정본에서 내 이름 표기를 찾지 못해 프로필 이름을 썼어요.');
- await confirmTab(page,'file'); // WEEKLY-화면정돈 ②: 확정 막대 [파일] 탭
  await expect(hwpx(page).locator('[data-hwpx-no-mine]')).toBeVisible();
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
  expect(f.writes).toEqual([]);expect(f.errors).toEqual([]);
@@ -1918,7 +1707,7 @@ for(const width of [412,880,1440])test(`[주간 보고] 처음 고르기 2·3번
  expect(f.writes).toEqual([]);expect(f.errors).toEqual([]);
 });
 
-test('[주간 정리] 한글 파일: [확정 없이 파일만 받기]·[확정하고 한글 파일 받기](.hwp)·기기 HWP 파일 선택은 칸막이 편집기 엔진으로 바꾼다',async({page})=>{
+test('[주간 정리] 한글 파일: [주간보고 초안 받기](.hwp)·기기 HWP 파일 선택은 칸막이 편집기 엔진으로 바꾼다',async({page})=>{
  test.setTimeout(150000);
  await servePagesCors(page);
  const f=await hwpxFixture(page,{width:1280,engine:'real'});
@@ -1930,14 +1719,15 @@ test('[주간 정리] 한글 파일: [확정 없이 파일만 받기]·[확정�
  await expect(topLine(page).locator('[data-hwpx-pick]')).toHaveText('바탕 바꾸기(기기 파일)');
  await expect(cellLines(flowCell(page,'사업영역 가 › 세부 과제 가-1'))).toHaveText(['- 지난주 가-1 진행']);
  await expect(topLine(page).locator('[data-hwpx-me]')).toHaveText('가상 담당');
- // ⋯ → [확정 없이 파일만 받기](WEEKLY-기본HWP: 기본 .hwp): 같은 엔진이 HWP 5로 저장(OLE 머리). .hwpx는 [.hwpx로 받기].
- await expect(page.locator('#journalRoot [data-hwpx-hwp]')).toHaveText('확정 없이 파일만 받기');
- await expect(page.locator('#journalRoot [data-hwpx-build]')).toHaveText('.hwpx로 받기');
- const [hwp]=await Promise.all([page.waitForEvent('download',{timeout:90000}),confirmMore(page,'[data-hwpx-hwp]')]);
+ // [주간보고 초안 받기](WEEKLY-기본HWP: .hwp): 같은 엔진이 HWP 5로 저장(OLE 머리). 자료실 그 주 개인본도 같은 .hwp(묻지 않음, WEEKLY-아래칸파일만).
+ await expect(page.locator('#journalRoot [data-hwpx-hwp],#journalRoot [data-hwpx-build]')).toHaveCount(0); // .hwpx로 받기 없음
+ const [hwp]=await Promise.all([page.waitForEvent('download',{timeout:90000}),draftGet(page)]);
  expect(hwp.suggestedFilename()).toBe('주간보고_20261012_가상담당.hwp');
  const hwpBytes=readFileSync(await hwp.path());
  expect([...hwpBytes.subarray(0,4)]).toEqual([0xd0,0xcf,0x11,0xe0]);
- await expect(hwpx(page).locator('[data-hwpx-status]')).toHaveText('"주간보고_20261012_가상담당.hwp"을(를) 내려받았어요(확정 안 함).');
+ await expect(hwpx(page).locator('[data-hwpx-status]')).toHaveText('"주간보고_20261012_가상담당.hwp"을(를) 내려받았어요. 다음 주 바탕으로 자료실에도 저장했어요.');
+ await expect.poll(()=>f.sent.library.length).toBe(1);
+ expect([f.sent.library[0].file.file,[...f.sent.library[0].file.bytes.subarray(0,4)]]).toEqual(['주간보고_20261012_가상담당.hwp',[0xd0,0xcf,0x11,0xe0]]);
  // 그 HWP를 다시 기기 파일로: 엔진이 .hwpx로 바꾼 뒤 같은 칸
  // (칸 줄은 그 주 draft 그대로 — 바탕 파일만 바뀐다.) 바꾸는 동안 상태 줄, 끝나면 오류 없이 지워진다.
  const st=hwpx(page).locator('[data-hwpx-status]');
@@ -1946,19 +1736,14 @@ test('[주간 정리] 한글 파일: [확정 없이 파일만 받기]·[확정�
  await expect(st).toHaveText('',{timeout:60000});
  await expect(st).not.toHaveAttribute('data-kind','error');
  await expect(cellLines(flowCell(page,'사업영역 가 › 세부 과제 가-1'))).toHaveText(['- 지난주 가-1 진행'],{timeout:60000});
- const [download]=await Promise.all([page.waitForEvent('download'),confirmMore(page,'[data-hwpx-build]')]);
- const {report}=await savedReport(download);
- expect(report.summary[0].rows[0].progress).toEqual(['- 지난주 가-1 진행']);
- expect(f.sent.library).toEqual([]);
- expect(f.writes).toEqual([]);expect(f.errors).toEqual([]);
- // WEEKLY-기본HWP ①: [확정하고 한글 파일 받기] — 진짜 엔진으로 .hwp를 받고, 자료실 개인 확정본도 같은 .hwp(HWP 5).
- const [conf]=await Promise.all([page.waitForEvent('download',{timeout:90000}),confirmRow(page).locator('[data-hwpx-confirm]').click().then(()=>answerAsk(page,true))]);
- expect(conf.suggestedFilename()).toBe('주간보고_20261012_가상담당.hwp');
- expect([...readFileSync(await conf.path()).subarray(0,4)]).toEqual([0xd0,0xcf,0x11,0xe0]);
- await expect.poll(()=>f.sent.library.length).toBe(1);
- expect([f.sent.library[0].file.file,[...f.sent.library[0].file.bytes.subarray(0,4)]]).toEqual(['주간보고_20261012_가상담당.hwp',[0xd0,0xcf,0x11,0xe0]]);
+ // 다시 받으면 진짜 엔진 .hwp, 자료실 개인본은 새 판으로 교체(새 자료 안 만듦).
+ const [again]=await Promise.all([page.waitForEvent('download',{timeout:90000}),draftGet(page)]);
+ expect(again.suggestedFilename()).toBe('주간보고_20261012_가상담당.hwp');
+ expect([...readFileSync(await again.path()).subarray(0,4)]).toEqual([0xd0,0xcf,0x11,0xe0]);
+ await expect.poll(()=>f.sent.library.length).toBe(2);
+ expect(f.sent.library[1].replace_document_id).toBe('doc-new');
  await expect(hwpx(page).locator('[data-hwpx-status]')).not.toContainText('.hwpx로 받았어요');
- expect(f.errors).toEqual([]);
+ expect(f.writes).toEqual([]);expect(f.errors).toEqual([]);
 });
 
 // WEEKLY-내양식자유변형 ④-2(S62-28b, 시안 ③): 내 양식이 있으면 백지 아래에 내 양식 그대로 그 주 초안 — 노란 칸 = 이번 주 기록에서 채운 곳,
@@ -2066,23 +1851,18 @@ for(const width of [412,1280])test(`[주간 보고] 바탕이 있으면 백지 �
 });
 
 // WEEKLY-기본HWP ⑤: 한글(.hwp)로 바꾸지 못하면(엔진이 뜨지 않음) 파일은 꼭 받게 .hwpx로 받고 상태 줄에 한 줄 알림. 자료실 개인 확정본도 그 .hwpx.
-for(const width of [390,1280])test(`[주간 정리] 한글(.hwp)로 못 바꾸면 .hwpx로 받고 알림 — 확정·확정 없이 받기 ${width}`,async({page})=>{
+for(const width of [390,1280])test(`[주간 정리] 한글(.hwp)로 못 바꾸면 .hwpx로 받고 알림 — 초안 받기 ${width}`,async({page})=>{
  const f=await hwpxFixture(page,{width,engine:'broken'});
  await openJournal(page,width);await openWeekly(page);await openDraft(page);
  const st=hwpx(page).locator('[data-hwpx-status]');
- const [plain]=await Promise.all([page.waitForEvent('download'),confirmMore(page,'[data-hwpx-hwp]')]);
- expect(plain.suggestedFilename()).toBe('주간보고_20261012_가상담당.hwpx');
- expect((await savedReport(plain)).report.summary[0].rows[0].progress[0]).toBe('- 지난주 가-1 진행');
- await expect(st).toHaveText('"주간보고_20261012_가상담당.hwpx"을(를) 내려받았어요(확정 안 함). 한글(.hwp)로 바꾸지 못해 .hwpx로 받았어요(변환기를 불러오지 못함).');
- await expect(st).toHaveAttribute('data-kind','error');
- const [got]=await Promise.all([page.waitForEvent('download'),confirmRow(page).locator('[data-hwpx-confirm]').click().then(()=>answerAsk(page,true))]);
+ // [주간보고 초안 받기]: .hwpx로 받고 자료실 개인본도 .hwpx(파일은 꼭 받는다), 상태 줄에 까닭.
+ const [got]=await Promise.all([page.waitForEvent('download'),draftGet(page)]);
  expect(got.suggestedFilename()).toBe('주간보고_20261012_가상담당.hwpx');
- await savedReport(got);
+ expect((await savedReport(got)).report.summary[0].rows[0].progress[0]).toBe('- 지난주 가-1 진행');
  await expect.poll(()=>f.sent.library.length).toBe(1);
  expect(f.sent.library[0].file.file).toBe('주간보고_20261012_가상담당.hwpx');
- await expect(st).toContainText('자료실에 "개인 확정본" 분류로 저장했어요');
- await expect(st).toContainText('한글(.hwp)로 바꾸지 못해 .hwpx로 받았어요(변환기를 불러오지 못함).');
- await expect(confirmRow(page).locator('[data-hwpx-confirm-state]')).toContainText(/^\d+\/\d+ \d+:\d+ 확정$/);
+ await expect(st).toHaveText('"주간보고_20261012_가상담당.hwpx"을(를) 내려받았어요. 다음 주 바탕으로 자료실에도 저장했어요. 한글(.hwp)로 바꾸지 못해 .hwpx로 받았어요(변환기를 불러오지 못함).');
+ await expect(st).toHaveAttribute('data-kind','error');
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
  expect(f.errors).toEqual([]);
 });
@@ -2094,7 +1874,6 @@ for(const width of [390,1280])test(`[주간 정리] 한글(.hwp)로 못 바꾸�
 const execWrites=f=>f.exec.calls.filter(c=>c.method!=='GET'&&!(c.body&&'draft' in c.body&&!('items' in c.body)));
 for(const width of [390,1280])test(`[주간 정리] 임원 참석 요청 표: 줄 추가(달력 날짜)·수정·삭제 → 서버 저장, 날짜·시간순, 복사·한글 파일도 같은 줄 ${width}`,async({page})=>{
  const f=await hwpxFixture(page,{width});
- await page.context().grantPermissions(['clipboard-read','clipboard-write'],{origin:testOrigin});
  // 바탕(지난주 확정본) 열기는 표를 다 고친 뒤까지 붙잡아 둔다(그 주 처음 [주간 정리]를 열면 바탕을 열어 지난주 요청 줄을 가져오므로).
  let release;const gate=new Promise(r=>{release=r;});
  await page.route(SB+'/functions/v1/document-actions',async r=>{if(r.request().method()!=='OPTIONS')await gate;return r.fallback();});
@@ -2150,18 +1929,13 @@ for(const width of [390,1280])test(`[주간 정리] 임원 참석 요청 표: �
  expect(f.exec.rows[0].items).toHaveLength(2);
  // WEEKLY-한흐름확정 ⑤: 요청 줄 동작도 그 주 동작 기록(draft.picks, 칸 requests:ask) — 더한 줄을 고치면 고침, 지우고 되돌리면 지운 표시.
  await expect.poll(()=>(f.exec.rows[0].draft?.picks?.items??[]).filter(x=>x.cell==='requests:ask').map(x=>x.act).sort()).toEqual(['fix','none']);
- // 복사: 같은 줄, 같은 순서(기존 칸 모양 "일 시간 / 내용 / 장소 — 참석 요청").
- await confirmMore(page,'[data-hwpx-copy]');
- await expect(page.locator('#journalRoot [data-journal-status]')).toContainText('복사했어요');
- const lines=(await page.evaluate(()=>navigator.clipboard.readText())).split('\n'),at=lines.indexOf('1. 요청사항');
- expect(lines.slice(at+1,at+4)).toEqual(['1) 임원 배정 요청 (일 | 시간/내용/장소 | 참석 요청)','- 10.12.(월) ~ 10.13.(화) 14:00 / 가상 토론회 / 가상 회관 — 참석 요청: 가상 임원 갑, 가상 임원 을','- 10.13.(화) 가상 결의대회']);
  // 한글 파일: 확정본을 열면 지난주에서 고른 줄(10.14.)이 그 주 표에 한 번 더해지고(같은 줄은 다시 안 더함), 파일 요청 표 = 이 표 그대로.
  release();await openDraft(page);
  await expect(ask.locator('tbody tr th')).toHaveText(['10.12.(월) ~ 10.13.(화)','10.13.(화)','10.14.(수)']);
  await expect(page.locator('#journalRoot [data-journal-weekly="ask"] [data-hwpx-requests]')).toContainText('지난주 확정본에서 1줄을 가져왔어요');
  await expect(ask.locator('tbody tr').nth(2).locator('[data-journal-exec-carried]')).toHaveText('지난주에서');
- const [download]=await Promise.all([page.waitForEvent('download'),confirmMore(page,'[data-hwpx-build]')]);
- const {report}=await savedReport(download);
+ const [download]=await Promise.all([page.waitForEvent('download'),draftGet(page)]);
+ const {report}=await savedHwpReport(download);
  expect(report.requests).toEqual([
   {day:'10.12.(월) ~ 10.13.(화)',items:[{what:'14:00 / 가상 토론회 / 가상 회관',who:['가상 임원 갑','가상 임원 을']}]},
   {day:'10.13.(화)',items:[{what:'가상 결의대회',who:[]}]},
@@ -2214,9 +1988,9 @@ test('[주간 정리] 임원 참석 요청 표: 저장 칸이 아직 없으면(4
  await expect(ask.locator('button,input,table')).toHaveCount(0);
  // 임시저장 칸(그 주 행)도 없으니 칸 줄 자리는 한 줄 안내, 바탕은 파일을 만들 때 연다(칸 줄 = 바탕 그대로).
  await expect(page.locator('#journalRoot [data-weekly-flow-cells="summary"]')).toContainText('임시저장 칸이 아직 준비 전이에요');
- const [download]=await Promise.all([page.waitForEvent('download'),confirmMore(page,'[data-hwpx-build]')]);
+ const [download]=await Promise.all([page.waitForEvent('download'),draftGet(page)]);
  await expect(page.locator('#journalRoot [data-hwpx-requests]')).toContainText('지난주 확정본에서 1줄을 선택했어요(뺀 줄: 지난 날짜 1, 관련 없음 1). 저장 칸 준비 전이라 이 파일에만 넣어요.');
- const {report}=await savedReport(download);
+ const {report}=await savedHwpReport(download);
  expect(report.requests).toEqual([{day:'10.14.(수)',items:[{what:'10:00 / 가상 노동조합 결의대회 / 가상 광장',who:['가상 임원 갑','가상 임원 을']}]}]);
  expect(execWrites(f)).toEqual([]);
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
@@ -2261,8 +2035,8 @@ for(const width of [390,1280])test(`[주간 정리] 임시저장: 칸 줄·일�
  await page.locator('#journalRoot [data-journal-prev]').click();
  await expect(cellLines(flowCell(page,'가상 노동조합'))).toHaveText(['- 지난주 조직 소식','- 임시저장할 조직 소식']);
  await expect.poll(()=>f.sent.open.slice(opened).filter(o=>o.document_id==='doc-team').length).toBeLessThanOrEqual(1); // 다음 주(빈 주) 처음 열기 한 번뿐
- const [download]=await Promise.all([page.waitForEvent('download'),confirmMore(page,'[data-hwpx-build]')]);
- const {report}=await savedReport(download);
+ const [download]=await Promise.all([page.waitForEvent('download'),draftGet(page)]);
+ const {report}=await savedHwpReport(download);
  expect(report.orgs[0].status).toEqual(['- 지난주 조직 소식','- 임시저장할 조직 소식']);
  expect(report.calendar[1].items[0].what).toBe('10:30 / 가상 점검 회의 / 가상 회의실');
  // WEEKLY-개인본대조 W-2: 파일을 내주면 그 파일의 1~4절 글 줄이 draft.issued 에 적힌다(표 머리 칸 이름은 빠지고 칸 글은 들어간다).
@@ -2361,9 +2135,9 @@ test('[주간 정리] 임시저장 칸이 아직 없으면(DB 적용 전) "준�
  const f=await hwpxFixture(page,{width:1280,fail:{draftMissing:true}});
  await openJournal(page,1280);await openWeekly(page);
  await expect(page.locator('#journalRoot [data-weekly-flow-cells="orgs"]')).toContainText('임시저장 칸이 아직 준비 전이에요');
- const [download]=await Promise.all([page.waitForEvent('download'),confirmMore(page,'[data-hwpx-build]')]);
+ const [download]=await Promise.all([page.waitForEvent('download'),draftGet(page)]);
  await expect(draftLine(page)).toHaveText('임시저장은 준비 중이에요. 상자를 닫으면 수정한 내용은 사라져요.');
- const {report}=await savedReport(download);
+ const {report}=await savedHwpReport(download);
  expect(report.orgs[0].status).toEqual(['- 지난주 조직 소식']);
  await page.waitForTimeout(2600);
  expect(draftWrites(f)).toEqual([]);
@@ -2449,47 +2223,51 @@ for(const width of [412,1280])test(`[주간 정리] 5. 주요 일정 줄 ⋯ [�
  await expect(cal.locator('tbody details.row-more')).toHaveCount(0);
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
 });
-// WEEKLY-주간정리다듬기 ⑥(시안 weekly-tidy.html ③): 확정한 주에만 확정 줄 아래 ① Web2가 만든 파일 · ② 내가 고친 최종본(끌어 놓기·[올리기]).
-// ②를 올리면 그 주 자료실 개인 확정본을 그 파일로 바꾸고(replace_document_id — 새 자료 안 만듦), 그 주 행 draft.confirmed.final 에 기록(서버). 가짜 서버·가짜 글만.
-for(const width of [412,1280])test(`[주간 정리] 확정 뒤 '내가 수정한 최종본' 올리기 → 자료실 개인 확정본 새 판·그 주 행 기록 ${width}`,async({page})=>{
+// WEEKLY-아래칸파일만(사용자 22:37 "주간보고 초안 다운 / 수정본 업로드 / 수정본 다운(수정본을 업로드한 경우에만) / 수정본 교체(수정본을 업로드한 경우에만)"):
+// 아래 칸 글자 단추 — 수정본 전에는 [주간보고 초안 받기]·[수정본 업로드] 둘, 올린 뒤에는 [주간보고 초안 받기]·[수정본 받기]·[수정본 교체] 셋(올리기는 없음).
+// 수정본은 그 주 자료실 개인본(없으면 새 자료, 있으면 새 판)으로 저장하고 그 주 행 draft.confirmed.final 에 기록(서버). 묻지 않는다. 가짜 서버·가짜 글만.
+for(const width of [412,1280])test(`[주간 정리] 아래 칸: 초안 받기·수정본 업로드 → 수정본 받기·교체만, 묻지 않고 개인본 새 판 ${width}`,async({page})=>{
  const f=await hwpxFixture(page,{width});
  await openJournal(page,width);await openWeekly(page);await openDraft(page);
- const fin=page.locator('#journalRoot [data-hwpx-final]');
- await expect(fin).toBeHidden(); // 확정 전에는 없음
- await Promise.all([page.waitForEvent('download'),confirmRow(page).locator('[data-hwpx-confirm]').click().then(()=>answerAsk(page,true))]);
+ const bar=page.locator('#journalRoot [data-weekly-confirm-bar]'),shown=fileActs(bar);
+ await expect(shown).toHaveText(['받기','업로드']);
+ await expect(bar.locator('[data-hwpx-final-get]')).toBeHidden();await expect(bar.locator('[data-hwpx-final-swap]')).toBeHidden(); // 흐리게가 아니라 없음
  const row=()=>f.exec.rows.find(r=>r.week_start==='2026-10-05');
- await expect.poll(()=>row()?.draft?.confirmed?.document_id).toBe('doc-new');
- await confirmTab(page,'file'); // WEEKLY-화면정돈 ②: 확정 막대 [파일] 탭
- await expect(fin).toBeVisible();
- await expect(fin).toContainText('① WORK ON+가 만든 파일');
- await expect(fin.locator('[data-hwpx-final-mine]')).toContainText('② 내가 수정한 최종본 한글에서 수정한 파일을 끌어 놓거나');
- await page.screenshot({path:`docs/design/screens/s61-42/6-final-before-${width}.png`});
  // 한글 파일이 아니면 올리지 않는다.
  await page.locator('[data-hwpx-final-file]').setInputFiles({name:'메모.txt',mimeType:'text/plain',buffer:Buffer.from('가상')});
  await expect(hwpx(page).locator('[data-hwpx-status]')).toContainText('HWP(.hwp) 또는 한글 파일(.hwpx)만');
- expect(f.sent.library).toHaveLength(1);
- // 고친 최종본(.hwpx) → 한 번 묻고 → 같은 자료의 새 판.
+ expect(f.sent.library).toHaveLength(0);
+ // 초안을 받지 않은 주에도 수정본(.hwpx)을 바로 올린다 → 새 자료(개인본) 하나, 묻지 않음.
  await page.locator('[data-hwpx-final-file]').setInputFiles({name:'주간보고_고친본.hwpx',mimeType:'application/hwp+zip',buffer:teamHwpx()});
- expect(await answerAsk(page,true)).toBe('"주간보고_고친본.hwpx"을(를) 이번 주 개인 확정본으로 저장할까요?');
- await expect.poll(()=>f.sent.library.length).toBe(2);
- const up=f.sent.library[1];
- expect([up.replace_document_id,up.file.file,up.category]).toEqual(['doc-new','주간보고_고친본.hwpx',undefined]);
+ await expect.poll(()=>f.sent.library.length).toBe(1);
+ await expect(page.locator('.kptu-ask')).toHaveCount(0);
+ expect([f.sent.library[0].file.file,f.sent.library[0].category,f.sent.library[0].replace_document_id]).toEqual(['주간보고_고친본.hwpx','주간보고 개인본',undefined]);
  await expect.poll(()=>row().draft.confirmed?.final?.file_name).toBe('주간보고_고친본.hwpx');
  expect(row().draft.confirmed.document_id).toBe('doc-new');
- await expect(hwpx(page).locator('[data-hwpx-status]')).toContainText('수정한 최종본을 이번 주 개인 확정본으로 저장했어요');
- await expect(fin.locator('[data-hwpx-final-mine]')).toContainText('주간보고_고친본.hwpx');
- await expect(fin.locator('[data-hwpx-final-mine]')).toContainText('이번 주 확정본');
- await expect(fin.locator('[data-hwpx-final-pick]')).toHaveText('다시 업로드');
- await expect(fin).toContainText('이전 판');
- await page.screenshot({path:`docs/design/screens/s61-42/6-final-after-${width}.png`});
- // WEEKLY-기본HWP ④: 한글에서 고쳐 .hwp로 저장한 판도 그대로 올린다(내용으로 HWP 5인지 보고, 같은 자료의 새 판). 다음 주 바탕으로 열 때 엔진이 .hwpx로 바꿔 읽는다.
+ await expect(hwpx(page).locator('[data-hwpx-status]')).toContainText('"주간보고_고친본.hwpx"을(를) 이번 주 수정본으로 저장했어요. 다음 주 바탕이 돼요.');
+ await expect(shown).toHaveText(['받기','받기','바꾸기']);
+ await expect(bar.locator('[data-weekly-file-sub="final"]')).toHaveText(/^주간보고_고친본\.hwpx · \d+\/\d+ \d+:\d+$/);
+ await expect(bar.locator('[data-hwpx-final-pick]')).toBeHidden();
+ await expect(bar.locator('[data-hwpx-final-get]')).toHaveAttribute('title',/^주간보고_고친본\.hwpx · \d+\/\d+ \d+:\d+ 업로드$/);
+ // [수정본 받기] = 올린 파일 그대로(자료실 그 주 개인본의 지금 판).
+ const [mine]=await Promise.all([page.waitForEvent('download'),bar.locator('[data-hwpx-final-get]').click()]);
+ expect(mine.suggestedFilename()).toBe('주간보고_고친본.hwpx');
+ expect(readFileSync(await mine.path()).equals(Buffer.from(teamHwpx()))).toBe(true);
+ expect(f.sent.open.at(-1)).toEqual({action:'hwp-open',document_id:'doc-new'});
+ // [수정본 교체]: 한글에서 .hwp로 저장한 판도 그대로(내용으로 HWP 5인지 보고) — 같은 자료의 새 판.
+ await bar.locator('[data-hwpx-final-swap]').click();
  await page.locator('[data-hwpx-final-file]').setInputFiles({name:'주간보고_고친본2.hwp',mimeType:'application/x-hwp',buffer:readFileSync('tests/fixtures/hwp-lab/sample.hwp')});
- expect(await answerAsk(page,true)).toBe('"주간보고_고친본2.hwp"을(를) 이번 주 개인 확정본으로 저장할까요?');
- await expect.poll(()=>f.sent.library.length).toBe(3);
- expect([f.sent.library[2].replace_document_id,f.sent.library[2].file.file,[...f.sent.library[2].file.bytes.subarray(0,4)]]).toEqual(['doc-new','주간보고_고친본2.hwp',[0xd0,0xcf,0x11,0xe0]]);
+ await expect.poll(()=>f.sent.library.length).toBe(2);
+ expect([f.sent.library[1].replace_document_id,f.sent.library[1].file.file,[...f.sent.library[1].file.bytes.subarray(0,4)]]).toEqual(['doc-new','주간보고_고친본2.hwp',[0xd0,0xcf,0x11,0xe0]]);
  await expect.poll(()=>row().draft.confirmed?.final?.file_name).toBe('주간보고_고친본2.hwp');
- await expect(fin.locator('[data-hwpx-final-mine]')).toContainText('주간보고_고친본2.hwp');
+ // 수정본이 있는 주의 [주간보고 초안 받기]는 파일만 받는다(이번 주 최종본·자료실은 수정본 그대로).
+ const [draft]=await Promise.all([page.waitForEvent('download'),draftGet(page)]);
+ expect(draft.suggestedFilename()).toBe('주간보고_20261012_가상담당.hwp');
+ await expect(hwpx(page).locator('[data-hwpx-status]')).toContainText('이번 주 최종본은 업로드한 수정본 그대로예요.');
+ await page.waitForTimeout(300);
+ expect(f.sent.library).toHaveLength(2);
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+ expect(f.errors).toEqual([]);
 });
 // WEEKLY-주간정리다듬기 ⑤(시안 weekly-tidy.html ④): [수정]은 누르는 즉시 그 줄에 열린다 — 바탕(한글 파일)을 여는 중이어도 기다리지 않고,
 // 그 주 임시저장 행(draft.titles)에 바로 저장한다. [빼기]도 바탕 없이 그 주 행(dropped)에. 바탕 파일 받기를 붙잡아 두고 본다. 가짜 서버·가짜 글만.
@@ -2522,7 +2300,7 @@ for(const width of [412,1280])test(`[주간 정리] 5. 주요 일정 [수정]·[
  await expect(camp).toHaveCount(0);
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
 });
-for(const width of [390,1280])test(`[주간 보고 기억] [빼기]·이름 수정 → [확정하고 한글 파일 받기] 뒤 [기억하기] → 다음 주 초안·화면에 먼저 적용 → [주간 정리]에서 삭제·되돌리기 ${width}`,async({page})=>{
+for(const width of [390,1280])test(`[주간 보고 기억] [빼기]·이름 수정 → [주간보고 초안 받기] 뒤 묻지 않고 기억 → 다음 주 초안·화면에 먼저 적용 ${width}`,async({page})=>{
  const f=await memoryFixture(page,{width});
  await openJournal(page,width);await openWeekly(page);
  await openDraft(page);
@@ -2534,24 +2312,15 @@ for(const width of [390,1280])test(`[주간 보고 기억] [빼기]·이름 수�
  await expect(weekly(page,'calendar').locator('tbody tr').filter({hasText:'가상 수련회'})).toHaveCount(0,{timeout:15000});
  // 이번 주 빼기는 임시저장(dropped)에 들어간다.
  await expect.poll(()=>f.exec.rows.find(r=>r.week_start==='2026-10-05')?.draft?.dropped,{timeout:15000}).toEqual(['c:camp']);
- // 파일: 고친 이름, 뺀 수련회 줄은 없다.
- const [download]=await Promise.all([page.waitForEvent('download'),confirmMore(page,'[data-hwpx-build]')]);
- const {report}=await savedReport(download);
+ // [주간보고 초안 받기]: 파일은 고친 이름, 뺀 수련회 줄은 없다. 판이 정해지면 '다음 주에도 쓸까요?'를 묻지 않고(체크되던 후보 그대로) 기억 — 이 칸 하나만 PATCH.
+ expect(f.profile.patches).toEqual([]);
+ const [download]=await Promise.all([page.waitForEvent('download'),draftGet(page)]);
+ const {report}=await savedHwpReport(download);
  const cells=report.calendar.flatMap(d=>d.items.map(i=>i.what));
  expect(cells).toEqual(['10:30 / 가상 점검 회의 / 가상 회의실']);
  expect(report.calendar.some(d=>/~/.test(d.day))).toBe(false);
- expect(f.profile.patches).toEqual([]);
- // [확정] → 다음 주에도 쓸까요? (체크된 채) → [기억하기]: 이 칸 하나만 PATCH.
- await Promise.all([page.waitForEvent('download'),confirmRow(page).locator('[data-hwpx-confirm]').click().then(()=>answerAsk(page,true))]);
- await confirmTab(page,'memory');
- const ask=hwpx(page).locator('[data-hwpx-remember-ask]');
- await expect(ask.locator('summary')).toHaveText('다음 주에도 쓸까요? 달력 제목과 다르게 확정한 일정·뺀 일정 2개');
- await expect(ask.locator('[data-hwpx-remember-item]')).toHaveText([/가상 다음 주 회의 → 가상 점검 회의$/,/가상 수련회 → 빼기$/]);
- await expect(ask.locator('[data-hwpx-remember-check]')).toHaveCount(2);
- for(const c of await ask.locator('[data-hwpx-remember-check]').all())await expect(c).toBeChecked();
- await ask.locator('[data-hwpx-remember-go]').click();
- await expect(hwpx(page).locator('[data-hwpx-remember-done]')).toContainText('2개를 기억했어요.');
- expect(f.profile.patches).toEqual([{user_id:'eq.home-test',body:{weekly_schedule_memory:[
+ await expect(hwpx(page).locator('[data-hwpx-remember],[data-hwpx-remember-ask],[data-weekly-confirm-tab]')).toHaveCount(0);
+ await expect.poll(()=>f.profile.patches).toEqual([{user_id:'eq.home-test',body:{weekly_schedule_memory:[
   {key:'가상다음주회의',origin:'가상 다음 주 회의',title:'가상 점검 회의',saved:'2026-10-12'},
   {key:'가상수련회',origin:'가상 수련회',drop:true,saved:'2026-10-12'}]}}]);
  // [주간 정리] 5. 주요 일정 화면도 같은 기억(이 주 회차에도 적용).
@@ -2570,38 +2339,21 @@ for(const width of [390,1280])test(`[주간 보고 기억] [빼기]·이름 수�
  await schedForm(page).locator('[data-journal-sched-cancel]').click();await expect(schedForm(page)).toHaveCount(0);
  // '기억으로 뺀 일정 n개 [이번 주만 넣기]' 접힘은 두지 않는다(S48-33 — 뺀 것 목록 없음). 파일에도 수련회는 빠진 채.
  await expect(hwpx(page).locator('[data-hwpx-memory-dropped]')).toHaveCount(0);
- const [next]=await Promise.all([page.waitForEvent('download'),confirmMore(page,'[data-hwpx-build]')]);
- const {report:nextReport}=await savedReport(next);
+ const [next]=await Promise.all([page.waitForEvent('download'),draftGet(page)]);
+ const {report:nextReport}=await savedHwpReport(next);
  expect(nextReport.calendar.flatMap(d=>d.items.map(i=>i.what))).toEqual(['10:30 / 가상 점검 회의 / 가상 회의실','14:00 / 가상 남는 일정 / 미정']);
- // 기억 목록: 일정 이름·일정 빼기, [지우기] → 다시 읽고 그 항목만 빼서 PATCH, [되돌리기].
- await confirmMore(page,'[data-hwpx-learn-show]'); // WEEKLY-주간정리다듬기 ④
- const box=page.locator('#journalRoot [data-journal-weekly-memory]');
- await expect(box.locator(':scope > summary')).toContainText('주간 보고 기억 일정 이름 1 · 일정 빼기 1');
- await box.locator(':scope > summary').click();
- await expect(box.locator('[data-journal-memory-entry]')).toHaveText([/가상 다음 주 회의 → 가상 점검 회의/,/가상 수련회/]);
- await pressMore(box,'[data-journal-memory-delete="가상다음주회의"]');
- await expect(box.locator('[data-journal-memory-status]')).toContainText('‘가상 다음 주 회의’ 기억을 삭제했어요.');
- expect(f.profile.memory.map(e=>e.key)).toEqual(['가상수련회']);
- await expect(cal.locator('tbody .journal-weekly-what').first()).toHaveText('10:30 / 가상 다음 주 회의 / 가상 회의실');
- await expect(box).toHaveJSProperty('open',true);
- await box.locator('[data-journal-memory-undo]').click();
- await expect(box.locator('[data-journal-memory-status]')).toContainText('되돌렸어요');
- expect(f.profile.memory.map(e=>e.key)).toEqual(['가상수련회','가상다음주회의']);
- await expect(cal.locator('tbody .journal-weekly-what').first()).toHaveText('10:30 / 가상 점검 회의 / 가상 회의실 기억');
  expect(f.profile.patches.every(p=>Object.keys(p.body).join()==='weekly_schedule_memory'&&p.user_id==='eq.home-test')).toBe(true);
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
  expect(f.writes).toEqual([]);expect(f.errors).toEqual([]);
 });
-test('[주간 보고 기억] 칸이 아직 없으면(읽지 못함) 기억 없이 지금처럼 — [확정하고 한글 파일 받기] 뒤 묻지 않고 기억 목록에도 일정 줄 없음 1280',async({page})=>{
+test('[주간 보고 기억] 칸이 아직 없으면(읽지 못함) 기억 없이 지금처럼 — [주간보고 초안 받기] 뒤 기억 쓰기 없음 1280',async({page})=>{
  const f=await hwpxFixture(page,{width:1280});
  await openJournal(page,1280);await openWeekly(page);
  await openDraft(page);
  await pressMore(weekly(page,'calendar').locator('tbody tr').first(),'[data-journal-schedule-drop]');
  await expect.poll(()=>f.exec.rows.find(r=>r.week_start==='2026-10-05')?.draft?.dropped?.length??0,{timeout:15000}).toBe(1);
- await Promise.all([page.waitForEvent('download'),confirmRow(page).locator('[data-hwpx-confirm]').click().then(()=>answerAsk(page,true))]);
- await expect(hwpx(page).locator('[data-hwpx-status]')).toContainText('자료실에 "개인 확정본" 분류로 저장했어요');
- await expect(hwpx(page).locator('[data-hwpx-remember]')).toBeHidden();
- await expect(page.locator('#journalRoot [data-journal-weekly-memory] [data-journal-memory-entry]')).toHaveCount(0);
+ await Promise.all([page.waitForEvent('download'),draftGet(page)]);
+ await expect(hwpx(page).locator('[data-hwpx-status]')).toContainText('다음 주 바탕으로 자료실에도 저장했어요');
  expect(f.errors).toEqual([]);
 });
 
@@ -2645,17 +2397,12 @@ const expectKindTexts=async(page,expected)=>expect.poll(()=>kindTexts(page)).toE
 // 줄 끝 ⋯ 의 [이 종류 늘 빼기]로 다른 종류를 서버 목록에 더한다(저장은 내 프로필 행의 이 칸 하나만 PATCH).
 for(const width of [390,1280])test(`[주간 정리] 회의 종류: 내부 정례 회의는 빠지고 새 종류·행사는 남음, ⋯ [이 종류 늘 빼기]가 저장·반영됨, 뺀 목록 없음 ${width}`,async({page},info)=>{
  const f=await kindsFixture(page,{width});
- await page.context().grantPermissions(['clipboard-read','clipboard-write'],{origin:testOrigin});
  await openJournal(page,width);await openWeekly(page);
  await expectKindTexts(page,['10월 6일(화)14:00 가상 기자회견','10월 8일(목)10:00 운영위원회 3차','10월 9일(금)10:00 새 회의 종류']);
  expect(f.profile.reads).toEqual(['eq.home-test']);
  await expect(weekly(page,'meetings').locator('[data-journal-kinds-off],[data-journal-kind-off]')).toHaveCount(0);
  await expect(weekly(page,'meetings')).not.toContainText('다시 업로드');
  await page.locator('#journalRoot [data-journal-status]').evaluate(e=>{e.textContent='';});
- await confirmMore(page,'[data-hwpx-copy]');
- await expect(page.locator('#journalRoot [data-journal-status]')).toContainText('복사');
- const text=await page.evaluate(()=>navigator.clipboard.readText());
- expect(text).toContain('가상 기자회견');expect(text).toContain('새 회의 종류');expect(text).not.toMatch(/집행국|집행위/);
  // ⋯ 는 작게: 처음엔 메뉴 버튼이 안 보이고, 눌러야 작은 글자 버튼이 나온다.
  const more=kindLines(page).nth(1).locator('details.row-more');
  await expect(kindLines(page).nth(1).locator('[data-journal-kind-toggle]')).toBeHidden();
@@ -2715,15 +2462,10 @@ test('[주간 정리] 열어 둔 줄 끝 ⋯ 는 늦은 읽기로 다시 그려�
 // WEEKLY-내부회의사람별: 고정 규칙이 없어 목록을 못 읽으면(옛 응답) 추측해 빼지 않고 전부 올린다.
 test('[주간 정리] 회의 종류: 목록을 못 읽으면(옛 응답) 아무것도 빼지 않고 전부 올라간다, ⋯ 종류 빼기는 없다',async({page})=>{
  const f=await kindsFixture(page,{width:1280,column:false});
- await page.context().grantPermissions(['clipboard-read','clipboard-write'],{origin:testOrigin});
  await openJournal(page,1280);await openWeekly(page);
  await expect.poll(()=>kindTexts(page)).toEqual(expect.arrayContaining(['10월 6일(화)14:00 가상 기자회견','10월 8일(목)10:00 운영위원회 3차','10월 9일(금)10:00 새 회의 종류']));
  await expect(kindLines(page)).toHaveCount(6);
  await expect(weekly(page,'meetings').locator('[data-journal-kind-toggle],[data-journal-kinds-off]')).toHaveCount(0);
- await confirmMore(page,'[data-hwpx-copy]');
- await expect(page.locator('#journalRoot [data-journal-status]')).toContainText('복사');
- const text=await page.evaluate(()=>navigator.clipboard.readText());
- expect(text).toContain('새 회의 종류');expect(text).toContain('궤도 집행국 회의 12차');
  expect(f.profile.patches).toEqual([]);expect(f.errors).toEqual([]);
 });
 
@@ -2732,15 +2474,9 @@ test('[주간 정리] 회의 종류: 목록을 못 읽으면(옛 응답) 아무�
 for(const [label,list] of [['빈 목록',[]],['옛 기본 두 종류',['궤도집행국회의','본부집행위']]])test(`[주간 정리] 회의 종류: 다른 사람(${label})에게는 내부 정례 회의 단어가 걸리지 않음`,async({page})=>{
  const f=await kindsFixture(page,{width:1280,list});
  f.more.meetings.push({id:'mk5',workspace_id:'w',title:'가상노조 집행위원회',series_name:'가상노조 집행위원회',round_no:7,meeting_at:'2026-10-08T05:00:00Z'});
- await page.context().grantPermissions(['clipboard-read','clipboard-write'],{origin:testOrigin});
  await openJournal(page,1280);await openWeekly(page);
  await expect.poll(()=>kindTexts(page)).toContain('10월 8일(목)14:00 가상노조 집행위원회 7차');
  await expect(kindLines(page)).toHaveCount(list.length?4:7);
- await confirmMore(page,'[data-hwpx-copy]');
- await expect(page.locator('#journalRoot [data-journal-status]')).toContainText('복사');
- const text=await page.evaluate(()=>navigator.clipboard.readText());
- expect(text).toContain('가상노조 집행위원회 7차');
- if(list.length)expect(text).not.toContain('궤도 집행국 회의 12차');else expect(text).toContain('궤도 집행국 회의 12차');
  expect(f.profile.patches).toEqual([]);expect(f.errors).toEqual([]);
 });
 
@@ -2780,7 +2516,6 @@ for(const width of [412,1280])test(`[주간 정리] 옛 주 2) 세부 내용 줄
  // 운영자 목록(내부 정례 회의 단어 포함)을 읽는다 — WEEKLY-내부회의사람별.
  await page.route(u=>u.origin===SB&&u.pathname==='/rest/v1/app_profiles',r=>r.request().method()==='GET'&&new URL(r.request().url()).searchParams.get('select')==='weekly_hidden_meeting_kinds'
   ?r.fulfill({json:[{weekly_hidden_meeting_kinds:KINDS_DEFAULT}]}):r.fallback());
- await page.context().grantPermissions(['clipboard-read','clipboard-write'],{origin:testOrigin});
  await openJournal(page,width);await openWeekly(page);
  const meet=weekly(page,'meetings'),lines=meet.locator('[data-journal-detail-list] > li .weekly-flow-text');
  // 노조 상집(내부 정례 회의)·뺀 줄은 없고, 고친 줄은 고친 글, 손 줄은 끝에 '손' 표시.
@@ -2789,12 +2524,6 @@ for(const width of [412,1280])test(`[주간 정리] 옛 주 2) 세부 내용 줄
  await expect(meet.locator('[data-journal-detail-hand]')).toHaveCount(1);
  // 쓰기 길 없음.
  await expect(meet.locator('[data-journal-detail-add],[data-journal-detail-fix],[data-journal-detail-drop],[data-journal-detail-reset],[data-journal-detail-input]')).toHaveCount(0);
- // 초안 복사: 고친 글·손 줄은 들어가고, 뺀 줄·내부 정례 회의는 없다.
- await confirmMore(page,'[data-hwpx-copy]');
- await expect(page.locator('#journalRoot [data-journal-status]')).toContainText('복사');
- const text=await page.evaluate(()=>navigator.clipboard.readText());
- expect(text).toContain('가상 정책 회의 2차 — 결과 요약');expect(text).toContain('- 가상 손 줄');
- expect(text).not.toContain('가상 현장 결의대회');expect(text).not.toContain('노조 상집');
  // 이 화면은 그 주 행·회의 원본 행에 쓰지 않는다.
  expect(f.exec.rows.find(r=>r.week_start==='2026-10-05').draft.hand.details_edits).toHaveLength(2);
  expect(f.exec.calls.filter(c=>c.method!=='GET'&&JSON.stringify(c.body??'').includes('details'))).toEqual([]);
@@ -3163,7 +2892,6 @@ const orgRow=(page,id)=>orgTable(page).locator(`[data-wl-org-row="${id}"]`);
 // 조직보고 창이 읽기 전용으로 보여 준다(작은 '옛 보고'). 제안 줄·지난주 가져오기·줄 ⋯·[+ 쓰기]·[↗] 없음, 표 쓰기 0. 복사 글은 넣은 줄 그대로.
 for(const width of [390,1280])test(`[주간 정리] 4. 조직보고(옛 주): 옛 표 넣은 줄만 읽기 전용, 제안·가져오기·쓰기 없음, 복사 같음 ${width}`,async({page},info)=>{
  const f=await weekLinesFixture(page,{width});
- await page.context().grantPermissions(['clipboard-read','clipboard-write'],{origin:testOrigin});
  await openJournal(page,width);await openWeekly(page);
  const orgs=weekly(page,'orgs');
  await expect(orgTable(page).locator('[data-wl-table]')).toBeVisible();
@@ -3175,11 +2903,6 @@ for(const width of [390,1280])test(`[주간 정리] 4. 조직보고(옛 주): �
  await expect(a.locator('.wl-text')).toHaveText(['가상 교섭 상견례','가상 찬반투표 간담회']);
  await expect(b.locator('.wl-text')).toHaveCount(0);
  await expect(orgTable(page).locator('tbody').locator('.wl-line.is-sug,[data-wl-take-all],[data-rw-add],[data-wl-src],.row-more')).toHaveCount(0); // 표 위 [⋯](줄 순서)만 남음
- // 복사: 넣은 줄 그대로.
- await confirmMore(page,'[data-hwpx-copy]');
- await expect(page.locator('#journalRoot [data-journal-status]')).toContainText('복사했어요');
- const lines=(await page.evaluate(()=>navigator.clipboard.readText())).split('\n'),at=lines.indexOf('4. 산하조직 현황');
- expect(lines.slice(at+2,at+5)).toEqual(['◦ 가상 노동조합','- 10.6. 가상 교섭 상견례','- 10.7. 가상 찬반투표 간담회']);
  expect(f.db.posts).toEqual([]);expect(f.db.patches).toEqual([]);
  expect(f.ai.filter(x=>['org_summary','org_week_lines'].includes(x.kind))).toEqual([]);
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
@@ -3198,8 +2921,8 @@ test('[주간 정리] 4. 조직보고: 한글 파일의 4. 산하조직 칸은 �
  const f=await weekLinesFixture(page,{width:1280,hwpx:true});
  await openJournal(page,1280);await openWeekly(page);
  await expect(orgRow(page,OA).locator('.wl-text')).toHaveText(['가상 교섭 상견례','가상 찬반투표 간담회']); // 옛 주: 제안 줄은 보이지 않는다(O-6)
- const [download]=await Promise.all([page.waitForEvent('download'),confirmMore(page,'[data-hwpx-build]')]);
- const {report}=await savedReport(download);
+ const [download]=await Promise.all([page.waitForEvent('download'),draftGet(page)]);
+ const {report}=await savedHwpReport(download);
  const org=report.orgs.find(o=>o.org.join(' ')==='가상 노동조합');
  expect(org.status).toEqual(['- 10.6. 가상 교섭 상견례','- 10.7. 가상 찬반투표 간담회']);
  expect(f.errors.filter(e=>!/400/.test(e))).toEqual([]);
@@ -3207,7 +2930,7 @@ test('[주간 정리] 4. 조직보고: 한글 파일의 4. 산하조직 칸은 �
 
 // ORG-기록하나로 O-6(설계 docs/design/record-one.md 2-8·4절 '한글 파일'): 전환 주(11.9)부터 한글 파일 4. 1) 칸 = 화면 조직보고 창 줄 그대로(날짜 오름차순),
 // [확정] 이 개인 확정본 저장에 성공한 직후 그 창 결과를 사진(app_report_snapshots, 주당 1행)으로 남긴다(처음 = 고치기 0건 → 넣기). 이름·글은 합성 값.
-for(const width of [390,1280])test(`[주간 정리] 4. 조직보고(전환 주부터): 한글 파일 4. 1) = 창 줄 그대로, [확정] 뒤 그 줄로 사진 저장 ${width}`,async({page})=>{
+for(const width of [390,1280])test(`[주간 정리] 4. 조직보고(전환 주부터): 한글 파일 4. 1) = 창 줄 그대로, 초안 받기(개인본 저장) 뒤 그 줄로 사진 저장 ${width}`,async({page})=>{
  const f=await weekLinesFixture(page,{width,hwpx:true});
  const rec=(id,day,text)=>({id,organization_id:OA,occurred_at:`${day}T03:00:00Z`,raw_text:text,detail_text:null,doc:null,end_day:null,source_kind:null,created_at:`${day}T03:00:00Z`});
  f.more.orgUpdates.push(rec('r-now','2026-11-17','가상 창 교섭'),rec('r-past','2026-11-03','가상 지난 기록'),rec('r-old','2026-09-01','가상 창 밖 기록'));
@@ -3222,13 +2945,11 @@ for(const width of [390,1280])test(`[주간 정리] 4. 조직보고(전환 주�
  for(let i=0;i<6;i++)await page.locator('#journalRoot [data-journal-next]').click();
  await expect(orgRow(page,OA)).toContainText('가상 창 교섭');await expect(orgRow(page,OA)).toContainText('가상 지난 기록');
  await expect(orgRow(page,OA)).not.toContainText('가상 창 밖 기록');
- const [download]=await Promise.all([page.waitForEvent('download'),confirmMore(page,'[data-hwpx-build]')]);
- const {report}=await savedReport(download);
+ await expect(page.locator('#journalRoot [data-biz-summary-box] table').first()).toBeVisible(); // 사업요약 창이 다 그려진 뒤(그 전엔 파일을 만들지 않고 '아직' 한 줄)
+ const [download]=await Promise.all([page.waitForEvent('download'),draftGet(page)]);
+ const {report}=await savedHwpReport(download);
  expect(report.orgs.find(o=>o.org.join(' ')==='가상 노동조합').status).toEqual(['- 11.3. 가상 지난 기록','- 11.17. 가상 창 교섭']);
- expect(snaps).toEqual([]); // 확정 없이 파일만 받으면 사진을 남기지 않는다
- const [got]=await Promise.all([page.waitForEvent('download'),confirmRow(page).locator('[data-hwpx-confirm]').click().then(()=>answerAsk(page,true))]);
- const {report:confirmed}=await savedHwpReport(got);
- expect(confirmed.orgs.find(o=>o.org.join(' ')==='가상 노동조합').status).toEqual(['- 11.3. 가상 지난 기록','- 11.17. 가상 창 교섭']);
+ // WEEKLY-아래칸파일만: 초안 받기로 그 주 개인본이 저장되면 그 파일을 만든 창 결과를 사진으로(예전 [확정] 때 하던 일).
  await expect.poll(()=>snaps.length).toBe(2);
  expect(snaps.map(x=>x.m)).toEqual(['PATCH','POST']);
  expect(snaps[0].url).toContain('week_start=eq.2026-11-16');
@@ -3298,8 +3019,8 @@ for(const width of [412,1280])test(`[주간 정리] 3. 투쟁 사업장 줄: 확
  await cell.locator('[data-rw-save]').click();
  await expect(page.locator('#journalRoot').getByRole('status').filter({hasText:'기록을 남겼어요.'}).first()).toBeVisible();
  // 한글 파일 3. 2) = 화면 줄 그대로(고친 글).
- const [d]=await Promise.all([page.waitForEvent('download'),confirmMore(page,'[data-hwpx-build]')]);
- const {report}=await savedReport(d);
+ const [d]=await Promise.all([page.waitForEvent('download'),draftGet(page)]);
+ const {report}=await savedHwpReport(d);
  const site=report.sites.find(x=>x.org.join(' ')==='가상 노동조합');
  expect(site.status[0]).toBe('- 11.17. 가상 파업 찬반투표 가결(87%)');
  expect(site.status).toHaveLength(2);
@@ -3333,17 +3054,14 @@ for(const width of [390,884,1440])test(`[주간 정리] 2. 1) 사업요약(전�
  await row('세부 과제 나-1').locator('[data-bp-edit-save]').click();
  await expect(row('세부 과제 나-1').locator('.biz-hand-line')).toHaveText(['가상 나-1 새 상황']);
  expect(db.writes.at(-1)).toMatchObject({space_id:'wb1',week_start:'2026-11-16',body:'가상 나-1 새 상황'});
- const [download]=await Promise.all([page.waitForEvent('download'),confirmMore(page,'[data-hwpx-build]')]);
- const {report}=await savedReport(download);
+ const [download]=await Promise.all([page.waitForEvent('download'),draftGet(page)]);
+ const {report}=await savedHwpReport(download);
  const grid=report.summary.map(a=>[a.area.join(' '),a.rows.map(r=>[(r.task??[]).join(' '),r.progress,r.owner])]);
  expect(grid).toEqual([
   ['사업영역 가',[['세부 과제 가-1',['가상 지금 상황 가-1','가상 둘째 줄'],['가상 담당/가상 동료']],['세부 과제 가-2',[],[]],['세부 과제 가-2',['가상 가-2 내 상황'],['가상 담당']]]],
   ['사업영역 나',[['세부 과제 나-1',['가상 나-1 새 상황'],['가상 담당']]]],
  ]);
- expect(snaps).toEqual([]); // 확정 없이 파일만 받으면 사진 없음
- // B-4 ④: [확정] 성공 직후 사진에 2. 1) 줄(파일에 넣은 지금 상황·담당)도 조직 칸과 함께.
- const [got]=await Promise.all([page.waitForEvent('download'),confirmRow(page).locator('[data-hwpx-confirm]').click().then(()=>answerAsk(page,true))]);
- await savedHwpReport(got);
+ // B-4 ④: 그 주 개인본 저장(초안 받기, 예전 [확정]) 직후 사진에 2. 1) 줄(파일에 넣은 지금 상황·담당)도 조직 칸과 함께.
  await expect.poll(()=>snaps.length).toBe(2);
  const biz=snaps[1].rows.filter(r=>r.section==='biz_summary');
  expect(biz.map(r=>[r.ref_key,r.label,r.owner,r.lines.map(l=>l.text)])).toEqual([
@@ -3370,14 +3088,13 @@ for(const width of [412,1280])test(`[주간 정리] 2. 1) 한글 파일: 양식 
  const box=page.locator('#journalRoot [data-weekly-flow-cells="summary"] [data-biz-summary-box]');
  await expect(box.locator('table[data-bp-grouped] tbody tr')).toHaveCount(2); // ② 묶음 표(사업영역마다 한 줄) — 바탕(양식)을 연 뒤
  const grid=report=>report.summary.map(a=>[a.area.join(' '),a.rows.map(r=>[(r.task??[]).join(' '),r.progress])]);
- const [d1]=await Promise.all([page.waitForEvent('download'),confirmMore(page,'[data-hwpx-build]')]);
- expect(grid((await savedReport(d1)).report)).toEqual([
+ const [d1]=await Promise.all([page.waitForEvent('download'),draftGet(page)]);
+ expect(grid((await savedHwpReport(d1)).report)).toEqual([
   ['가상 묶음',[['사업영역 가',['◦ 세부 과제 가-1','가상 가-1 상황','◦ 세부 과제 가-2','가상 가-2 상황']],['가상 빈 자리',[]],['남의 칸',[]]]],
   ['사업영역 나',[['',[]],['세부 과제 나-1',['가상 나-1 상황']]]], // 양식에 없는 사업영역 = 아직 표 끝 새 줄(고르기 전)
  ]);
  // 확정 줄 아래 한 줄: 양식에 자리가 없는 사업영역만, 칸 고르기(내 양식 줄만 — 남의 칸 없음).
  const place=page.locator('#journalRoot [data-hwpx-place]');
- await confirmTab(page,'file'); // WEEKLY-화면정돈 ②: 확정 막대 [파일] 탭
  await expect(place.locator('[data-hwpx-place-row]')).toHaveCount(1);
  await expect(place).toContainText('사업영역 나: 양식에 자리가 없어 표 끝 새 줄로 넣었어요.');
  await expect(place.locator('select option')).toHaveText(['칸 선택','가상 묶음 › 사업영역 가','가상 묶음 › 가상 빈 자리','표 끝 새 줄로 두기']);
@@ -3386,8 +3103,8 @@ for(const width of [412,1280])test(`[주간 정리] 2. 1) 한글 파일: 양식 
  await expect(place).toBeHidden();
  // 고른 자리는 그 주 draft(서버)에 저장된다(앞서 돌던 임시저장이 있으면 그다음 쓰기에 실림).
  await expect.poll(()=>f.exec.calls.filter(c=>c.method==='PATCH'||c.method==='POST').slice(before).some(c=>JSON.stringify(c).includes('"places"')),{timeout:15000}).toBe(true);
- const [d2]=await Promise.all([page.waitForEvent('download'),confirmMore(page,'[data-hwpx-build]')]);
- expect(grid((await savedReport(d2)).report)).toEqual([
+ const [d2]=await Promise.all([page.waitForEvent('download'),draftGet(page)]);
+ expect(grid((await savedHwpReport(d2)).report)).toEqual([
   ['가상 묶음',[['사업영역 가',['◦ 세부 과제 가-1','가상 가-1 상황','◦ 세부 과제 가-2','가상 가-2 상황']],['가상 빈 자리',['◦ 세부 과제 나-1','가상 나-1 상황']],['남의 칸',[]]]],
  ]);
  await expect(place).toBeHidden();
@@ -3430,8 +3147,8 @@ for(const width of [412,1280])test(`[주간 정리] 2. 1) 화면 요약표 첫 �
  expect(db.writes.slice(-2)).toEqual([expect.objectContaining({space_id:'wa',week_start:'2026-11-16',body:'가상 가 자기 칸'}),expect.objectContaining({space_id:'wa2',week_start:'2026-11-16',body:'가상 가-2 새 상황'})]);
  await page.screenshot({path:`docs/design/screens/s61-42/2-groups-edited-${width}.png`});
  // 한글 파일도 같은 자리: 자기 칸 글이 맨 위, 세부 과제는 '◦ 이름' + 줄.
- const [d1]=await Promise.all([page.waitForEvent('download'),confirmMore(page,'[data-hwpx-build]')]);
- const {report}=await savedReport(d1);
+ const [d1]=await Promise.all([page.waitForEvent('download'),draftGet(page)]);
+ const {report}=await savedHwpReport(d1);
  expect(report.summary[0].rows[0].progress).toEqual(['가상 가 자기 칸','◦ 세부 과제 가-1','가상 가-1 상황','◦ 세부 과제 가-2','가상 가-2 새 상황']);
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
  expect(f.errors.filter(e=>!/400/.test(e))).toEqual([]);
@@ -3513,8 +3230,8 @@ for(const width of [412,1280])test(`C10 [주간 정리] 2. 1) 0순위: 자기 �
  // 화면: 소제목 없는 맨 위 줄 없이 '◦ 세부 과제 가-1' 아래 한 번.
  await expect(ga.locator('[data-bp-box="progress"] > p')).toHaveText(['◦ 세부 과제 가-1','- 가상 연구 착수']);
  // 한글 파일도 한 번.
- const [d1]=await Promise.all([page.waitForEvent('download'),confirmMore(page,'[data-hwpx-build]')]);
- expect((await savedReport(d1)).report.summary[0].rows[0].progress).toEqual(['◦ 세부 과제 가-1','- 가상 연구 착수']);
+ const [d1]=await Promise.all([page.waitForEvent('download'),draftGet(page)]);
+ expect((await savedHwpReport(d1)).report.summary[0].rows[0].progress).toEqual(['◦ 세부 과제 가-1','- 가상 연구 착수']);
  // 꾹 누르기(폰)·우클릭(PC) [수정] → 글상자에 보이는 줄 그대로. 줄을 지우고 저장하면 두 칸 모두 비워진다.
  await editCell(page,ga.locator('[data-bp-cell="progress"]'),{hold:width<761});
  const field=ga.locator('textarea[data-bp-field]');
@@ -3523,8 +3240,8 @@ for(const width of [412,1280])test(`C10 [주간 정리] 2. 1) 0순위: 자기 �
  await ga.locator('[data-bp-edit-save]').click();
  await expect(ga.locator('.biz-now-empty')).toHaveText('—');
  await expect.poll(()=>['wa','wa1'].map(sp=>db.now.filter(r=>r.space_id===sp).sort((a,b)=>b.week_start.localeCompare(a.week_start))[0]?.body)).toEqual(['','']);
- const [d2]=await Promise.all([page.waitForEvent('download'),confirmMore(page,'[data-hwpx-build]')]);
- expect((await savedReport(d2)).report.summary[0].rows[0].progress).toEqual([]);
+ const [d2]=await Promise.all([page.waitForEvent('download'),draftGet(page)]);
+ expect((await savedHwpReport(d2)).report.summary[0].rows[0].progress).toEqual([]);
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
  expect(f.errors.filter(e=>!/400/.test(e))).toEqual([]);
 });
@@ -3600,8 +3317,8 @@ for(const width of [412,1280])test(`[주간 정리] 2. 1) 칸 빼기·다시 넣
  await expect(row('사업영역 가').locator('.biz-sub-head')).toHaveText(['◦ 세부 과제 가-1','◦ 사업영역 나 · 세부 과제 나-1']);
  await expect.poll(placesOf,{timeout:15000}).toMatchObject({'사업영역 나':{into:'사업영역 가'}});
  await page.screenshot({path:`docs/design/screens/s67-30/a-into-done-${width}.png`});
- let [d]=await Promise.all([page.waitForEvent('download'),confirmMore(page,'[data-hwpx-build]')]);
- expect(grid((await savedReport(d)).report)).toEqual([
+ let [d]=await Promise.all([page.waitForEvent('download'),draftGet(page)]);
+ expect(grid((await savedHwpReport(d)).report)).toEqual([
   ['가상 묶음',[['사업영역 가',['◦ 세부 과제 가-1','가상 가-1 상황','◦ 사업영역 나 · 세부 과제 나-1','가상 나-1 상황']],['남의 칸',[]]]],
  ]);
  // [수정] 글상자에도 넣은 칸이 '◦' 줄로 있고, 저장 자리는 원래 칸(wb1) 그대로.
@@ -3622,8 +3339,8 @@ for(const width of [412,1280])test(`[주간 정리] 2. 1) 칸 빼기·다시 넣
  await expect(hiddenLine).toHaveText('주간 보고에서 뺀 칸: 사업영역 나 다시 넣기');
  await expect.poll(placesOf,{timeout:15000}).toMatchObject({'사업영역 나':{hide:true}});
  await page.screenshot({path:`docs/design/screens/s67-30/a-hidden-${width}.png`});
- [d]=await Promise.all([page.waitForEvent('download'),confirmMore(page,'[data-hwpx-build]')]);
- expect(grid((await savedReport(d)).report)).toEqual([
+ [d]=await Promise.all([page.waitForEvent('download'),draftGet(page)]);
+ expect(grid((await savedHwpReport(d)).report)).toEqual([
   ['가상 묶음',[['사업영역 가',['◦ 세부 과제 가-1','가상 가-1 상황']],['남의 칸',[]]]],
  ]);
  // 새로고침 뒤에도(그 주 draft를 서버에서 다시 읽음) 뺀 그대로. 원래 지금 상황은 지우지 않았다.
@@ -3657,7 +3374,7 @@ async function stageFixture(page,width,{history,fail=false,noEnd=false,team=SITE
  return f;
 }
 const hist=(org,stage,date)=>({id:`h-${org}-${date}`,organization_id:org,stage_id:stage,stage_name:defaultStageRows().find(r=>r.id===stage).name,stage_date:date,created_at:`${date}T00:00:00Z`});
-for(const width of [390,1280])test(`[주간 정리] 투쟁 사업장: 쟁의 단계 줄은 넣지 않음(명진 11/13 — 투쟁 중은 칸 그대로, 끝난 조직은 고칠 목록) ${width}`,async({page})=>{
+for(const width of [390,1280])test(`[주간 정리] 투쟁 사업장: 쟁의 단계 줄은 넣지 않음(사용자 11/13 — 투쟁 중은 칸 그대로) ${width}`,async({page})=>{
  await stageFixture(page,width,{history:[hist('o1','stage-3','2026-10-07'),hist('o2','stage-10','2026-10-09')]});
  await openJournal(page,width);await openWeekly(page);await openDraft(page);
  const sites=page.locator('#journalRoot [data-weekly-flow-cells="sites"]');
@@ -3665,66 +3382,36 @@ for(const width of [390,1280])test(`[주간 정리] 투쟁 사업장: 쟁의 단
  await expect(cellLines(siteCell(page,'가상 노동조합'))).toHaveText(['- 지난주 현황 줄']); // 예전 앱 단계 줄('- 조정 신청(9.28)')도 뺌
  await expect(cellLines(siteCell(page,'나 지역 모임'))).toHaveText(['- 지난 투쟁 소식']);
  await expect(page.locator('#journalRoot [data-flow-site-stage]')).toHaveCount(0);
- await expect(hwpx(page).locator('[data-hwpx-stage-fix] li')).toHaveCount(1);
+ await expect(hwpx(page).locator('[data-hwpx-stage-fix]')).toHaveCount(0); // WEEKLY-아래칸파일만: '수정할 목록(줄 비우기)'은 없앰
  await expect(hwpx(page).locator('[data-hwpx-stage-note]')).toHaveCount(0);
 });
-for(const width of [390,1280])test(`[주간 정리] 투쟁 사업장: 더는 투쟁 중이 아닌 확정본 줄은 말없이 삭제하지 않고 '삭제할까요?' 수정할 목록 ${width}`,async({page})=>{
+// WEEKLY-아래칸파일만(사용자 22:33 "기록 제안 없애 잘 안 씀"): 더는 투쟁 중이 아닌 확정본 줄을 묻던 '수정할 목록 · [줄 비우기]'는 없앴다 —
+// 줄은 말없이 지우지 않고 칸에 그대로 남는다(사람이 칸에서 빼기).
+for(const width of [390,1280])test(`[주간 정리] 투쟁 사업장: 더는 투쟁 중이 아닌 확정본 줄은 칸에 그대로, 묻는 목록 없음 ${width}`,async({page})=>{
  await stageFixture(page,width,{history:[hist('o1','stage-3','2026-10-07'),hist('o2','stage-10','2026-09-28')]});
  await openJournal(page,width);await openWeekly(page);await openDraft(page);
  await expect(cellLines(siteCell(page,'나 지역 모임'))).toHaveText(['- 지난 투쟁 소식']);
- await confirmTab(page,'suggest'); // WEEKLY-화면정돈 ②: 비울 줄은 확정 막대 [기록 제안] 탭
- const fix=hwpx(page).locator('[data-hwpx-stage-fix]');await expect(fix).toBeVisible();
- await expect(fix.locator('li')).toHaveCount(1);await expect(fix.locator('li')).toContainText('나 지역 모임');await expect(fix).toContainText('삭제할까요');
- await fix.locator('[data-hwpx-stage-clear]').click();
- await expect(cellLines(siteCell(page,'나 지역 모임'))).toHaveCount(0);await expect(siteCell(page,'나 지역 모임').locator('[data-flow-empty]')).toHaveText('빈 칸');
- await expect(hwpx(page).locator('[data-hwpx-stage-fix]')).toHaveCount(0);
+ await expect(hwpx(page).locator('[data-hwpx-stage-fix],[data-hwpx-stage-clear],[data-weekly-confirm-tab]')).toHaveCount(0);
 });
-// WEEKLY-화면정돈 ②(명진 11/28 09:09~09:23 결정, docs/design/approved/weekly-tidy.md ② 절 — 앞 '나'의 오른쪽 칸·탭 5개를 대신함):
-// 본문 한 칸(PC·폰) + 화면 아래 확정 막대 한 줄 [확정 전] [파일·기록 제안 N·환류·기억] [확정하고 받기] [⋯]. 처음엔 접힘, 탭 누르면 막대 위로 그 탭만,
-// 다시 누르거나 바깥·Esc면 접힘. 할 일 남은 탭은 숫자. 글자는 네 단계, 3·4번 같은 크기, 줄 입력 한 줄.
-for(const width of [412,1280])test(`WEEKLY-화면정돈 ②: 아래 확정 막대 탭 4·숫자·펼치고 접기, 본문 한 칸, 글자 네 단계, 줄 입력 한 줄 ${width}`,async({page})=>{
+// WEEKLY-아래칸파일만(2026-11-28 22:33·22:37 사용자 결정, docs/design/approved/weekly-tidy.md ④ 절 — ② 3번 확정 막대를 대신함):
+// 본문 한 칸(PC·폰) + 화면 아래에 붙는 파일 카드(초안 [받기] · 수정본 [업로드]). 탭·확정 시각·확정 단추·⋯ 없음.
+// 확인이 필요한 것(여기선 AI 초안 소식 한 줄)은 단추 줄 위에 있을 때만. 글자는 네 단계, 3·4번 같은 크기, 줄 입력 한 줄.
+for(const width of [412,1280])test(`WEEKLY-아래칸파일만: 아래 칸 파일 줄 둘·탭 없음, 본문 한 칸, 글자 네 단계, 줄 입력 한 줄 ${width}`,async({page})=>{
  await stageFixture(page,width,{history:[hist('o1','stage-3','2026-10-07'),hist('o2','stage-10','2026-09-28')]});
  await openJournal(page,width);await openWeekly(page);await openDraft(page);
- const box=hwpx(page),tabs=box.locator('[data-weekly-confirm-tab]'),bar=box.locator('[data-weekly-confirm-bar]');
- await expect(bar.locator('[data-hwpx-confirm-state]')).toHaveText('확정 전');
- await expect(bar.locator('[data-hwpx-confirm]')).toHaveText('확정하고 받기');
- await expect(tabs.locator('.weekly-confirm-tab-name')).toHaveText(['파일','기록 제안','환류','기억']);
- await expect(tabs.locator('.weekly-confirm-tab-count')).toHaveText(['','4','','']); // 기록 제안 = 못 붙인 기록 3 + 비울 줄 1
- await expect(tabs.nth(1)).toHaveAccessibleName('기록 제안 — 할 일 4개');
- // 막대는 한 줄(확정 시각·탭·확정 버튼 같은 높이), 처음엔 모두 접힘.
- const midY=b=>b.y+b.height/2;
- const [bst,bt,bb]=await Promise.all([bar.locator('[data-hwpx-confirm-state]'),tabs.nth(0),bar.locator('[data-hwpx-confirm]')].map(l=>l.boundingBox()));
- if(width>=761){expect(Math.abs(midY(bst)-midY(bt))).toBeLessThan(8);expect(Math.abs(midY(bb)-midY(bt))).toBeLessThan(8);}
- await expect(box.locator('[data-weekly-confirm-pane]:visible')).toHaveCount(0);
- // 탭 누르면 막대 위로 그 탭만.
- await tabs.nth(1).click();
- await expect(tabs.nth(1)).toHaveAttribute('aria-selected','true');
- await expect(box.locator('[data-weekly-confirm-pane]:visible')).toHaveCount(1);
- await expect(box.locator('[data-hwpx-stage-fix]')).toBeVisible();await expect(box.locator('[data-hwpx-unmatched]')).toBeVisible();
- await expect(box.locator('[data-hwpx-unmatched] summary')).toContainText('기록 제안');
- expect((await box.locator('[data-weekly-confirm-pane]:visible').boundingBox()).y).toBeLessThan((await bar.boundingBox()).y);
- await box.locator('[data-hwpx-stage-clear]').click();
- await expect(tabs.nth(1).locator('.weekly-confirm-tab-count')).toHaveText('3');
- // 다시 누르면 접힘, 다른 탭은 그 탭만.
- await tabs.nth(1).click();
- await expect(box.locator('[data-weekly-confirm-pane]:visible')).toHaveCount(0);
- await tabs.nth(0).click();
- await expect(box.locator('[data-hwpx-ai-draft]')).toBeVisible(); // 이 시험의 AI 서버는 바쁨(500) — 초안 소식 한 줄은 파일 탭 맨 위(AI 초안 탭은 없앰)
- // 바깥 누르기 = 접힘. Esc도.
- await page.locator('#journalRoot [data-journal-weekly-chapter="requests"] > h4').click();
- await expect(box.locator('[data-weekly-confirm-pane]:visible')).toHaveCount(0);
- await tabs.nth(2).click();await expect(box.locator('[data-weekly-confirm-empty="review"]')).toBeVisible();
- await page.keyboard.press('Escape');
- await expect(box.locator('[data-weekly-confirm-pane]:visible')).toHaveCount(0);
- // 키보드: ← → 로 옆 탭.
- await tabs.nth(1).focus();await page.keyboard.press('ArrowRight');
- await expect(tabs.nth(2)).toBeFocused();await expect(tabs.nth(2)).toHaveAttribute('aria-selected','true');
- await page.keyboard.press('Escape');
- // 본문 한 칸: 확정 막대는 PC에서도 본문 오른쪽이 아니라 같은 폭.
+ const box=hwpx(page),bar=box.locator('[data-weekly-confirm-bar]');
+ await expect(fileActs(bar)).toHaveText(['받기','업로드']);
+ for(const b of await bar.locator('button:visible').all())await expect(b).toHaveClass(/\brow-act\b/); // 공용 ③ 글자 단추(테두리·채움 없음)
+ await expect(box.locator('[data-weekly-confirm-tab],[data-hwpx-confirm],[data-hwpx-confirm-state],details.row-more,[data-hwpx-unmatched],[data-hwpx-stage-fix]')).toHaveCount(0);
+ // 칸 위 '확인할 것': AI 초안 소식(이 시험의 AI 서버는 바쁨 500)이 있을 때만, 단추 줄 위.
+ const checks=box.locator('[data-weekly-checks]');
+ await expect(box.locator('[data-hwpx-ai-draft]')).toBeVisible();
+ expect((await checks.boundingBox()).y).toBeLessThan((await bar.boundingBox()).y);
+ // 본문 한 칸: 아래 칸은 PC에서도 본문 오른쪽이 아니라 같은 폭.
  const slot=await page.locator('#journalRoot [data-journal-weekly] > [data-weekly-flow-confirm]').boundingBox();
  const one=await page.locator('#journalRoot [data-journal-weekly-chapter="requests"]').boundingBox();
  expect(Math.abs(slot.x-one.x)).toBeLessThan(24);expect(slot.width).toBeGreaterThan(one.width-48);
- // 아래에 붙는다: 본문 맨 위에 있을 때도 막대는 화면 안(아래 메뉴 막대 위).
+ // 아래에 붙는다: 본문 맨 위에 있을 때도 단추 줄은 화면 안(아래 메뉴 막대 위).
  await page.evaluate(()=>scrollTo(0,0));
  const vb=await bar.boundingBox(),vh=page.viewportSize().height;
  expect(vb.y+vb.height).toBeLessThanOrEqual(vh);expect(vb.y).toBeGreaterThan(vh/2);
@@ -3756,6 +3443,88 @@ for(const width of [412,1280])test(`WEEKLY-화면정돈 ②: 아래 확정 막�
  await expect(cancel).toHaveClass(/\brow-act\b/); // [취소] = 공용 글자 단추(③)
  expect(st[0].bg).toBe('rgba(0, 0, 0, 0)');expect(st[1].bg).not.toBe('rgba(0, 0, 0, 0)');
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
+});
+// WEEKLY-아래칸파일만 — 2026-11-28 22:41 사용자 확정 시안(PR #3312 댓글, weekly-tidy.md ④-2): 아래 칸 = 얇은 테두리 카드 안 파일 줄 둘.
+//   ① 주간 보고 초안: 파일 그림 + 이름(굵게 한 단계) / 아래 작은 회색 '자동 저장 · HH:MM' … [⤓ 받기]
+//   ② 내 수정본: 연필 그림 + 이름 / 아래 '파일이름 · MM/DD HH:MM'(없으면 '아직 없음') … [⤓ 받기][⇄ 바꾸기](없으면 [📎 업로드])
+//   동작은 그림 + 짧은 글자, 테두리·바탕 없음, 두 줄 모두 동작은 줄 오른쪽 끝 같은 자리, 누르는 범위 44px. 긴 단추 글자('주간 보고 초안 받기' 등) 없음.
+//   폰(360·412·412 큰 글자)은 위아래 두 줄, 폴드 펼침 884·PC 1280은 옆으로 두 칸 + 가운데 가는 세로 선. 가로 밀기 없음, 아래 메뉴 막대와 안 겹침.
+//   글자는 테마 10가지 × 밝은·어두운 화면에서 카드 바탕과 대비 4.5:1 이상.
+const BAR_THEMES=['ink','olive','navy','lavender','teal','sky','mint','coral','lemon','red'];
+async function barLook(page){
+ return page.evaluate(()=>{
+  const bar=document.querySelector('#journalRoot [data-weekly-confirm-bar]'),z=parseFloat(getComputedStyle(document.documentElement).zoom)||1;
+  const br=bar.getBoundingClientRect(),box=e=>e.getBoundingClientRect();
+  const rows=[...bar.querySelectorAll('[data-weekly-file]')].map(r=>{
+   const acts=[...r.querySelectorAll('.weekly-file-acts > button')].filter(b=>b.getClientRects().length);
+   const cs=b=>getComputedStyle(b),hit=b=>{const a=getComputedStyle(b,'::after');return parseFloat(a.height)||0;};
+   return {key:r.dataset.weeklyFile,rect:box(r).toJSON(),name:r.querySelector('.weekly-file-name')?.textContent??'',sub:r.querySelector('[data-weekly-file-sub]')?.textContent??'',
+    ico:!!r.querySelector(':scope > .weekly-file-ico svg'),nameW:Number(cs(r.querySelector('.weekly-file-name')).fontWeight),subW:Number(cs(r.querySelector('[data-weekly-file-sub]')).fontWeight),
+    nameFs:cs(r.querySelector('.weekly-file-name')).fontSize,subFs:cs(r.querySelector('[data-weekly-file-sub]')).fontSize,
+    actRight:acts.length?Math.round(box(acts.at(-1)).right):null,borderLeft:parseFloat(cs(r).borderLeftWidth)||0,
+    acts:acts.map(b=>({glyph:!!b.querySelector('.weekly-file-glyph,svg'),bg:cs(b).backgroundColor,border:parseFloat(cs(b).borderTopWidth)||0,hit:hit(b),inside:box(b).left>=br.left-1&&box(b).right<=br.right+1}))};
+  });
+  const card=bar.closest('.journal-hwpx'),cc=getComputedStyle(card);
+  const tab=document.querySelector('.mobile-tabs');const tabTop=tab&&tab.getClientRects().length&&getComputedStyle(tab).display!=='none'?tab.getBoundingClientRect().top:Infinity;
+  return {rows,cardBorder:parseFloat(cc.borderTopWidth)||0,cardRight:Math.round(br.right),longText:/초안 받기|수정본 받기|수정본 교체|수정본 업로드/.test(bar.innerText),
+   pageOverflow:document.documentElement.scrollWidth-innerWidth,barBottom:br.bottom*z,tabTop:tabTop*z,vh:innerHeight};
+ });
+}
+async function barContrast(page){
+ return page.evaluate(()=>{
+  const cv=document.createElement('canvas').getContext('2d',{willReadFrequently:true});
+  const rgb=v=>{cv.clearRect(0,0,1,1);cv.fillStyle='#fff';cv.fillRect(0,0,1,1);cv.fillStyle=v;cv.fillRect(0,0,1,1);return [...cv.getImageData(0,0,1,1).data].slice(0,3);};
+  const lum=a=>{const [r,g,b]=a.map(x=>{x/=255;return x<=.03928?x/12.92:((x+.055)/1.055)**2.4;});return .2126*r+.7152*g+.0722*b;};
+  const under=e=>{for(let n=e;n;n=n.parentElement){const c=getComputedStyle(n).backgroundColor;if(!/rgba\(0, 0, 0, 0\)|transparent/.test(c))return rgb(c);}return [255,255,255];};
+  const bar=document.querySelector('#journalRoot [data-weekly-confirm-bar]');
+  return [...bar.querySelectorAll('.weekly-file-acts > button,.weekly-file-name,[data-weekly-file-sub]')].filter(b=>b.getClientRects().length).map(b=>{
+   const [l1,l2]=[lum(rgb(getComputedStyle(b).color)),lum(under(b))].sort((x,y)=>y-x);return {t:b.textContent.trim(),r:(l1+.05)/(l2+.05),op:Number(getComputedStyle(b).opacity)};});
+ });
+}
+for(const [width,zoom] of [[360,1],[412,1],[412,1.3],[884,1],[1280,1]])test(`WEEKLY-아래칸파일만: 확정 시안 — 카드 안 파일 줄 둘(이름·아래 글·그림+짧은 동작), 폰 위아래·넓으면 두 칸, 글자 대비 ${width}${zoom>1?' 큰 글자':''}`,async({page})=>{
+ const f=await stageFixture(page,width,{history:[hist('o1','stage-3','2026-10-07'),hist('o2','stage-10','2026-09-28')]});
+ await openJournal(page,width);await openWeekly(page);await openDraft(page);
+ if(zoom>1)await page.evaluate(z=>{document.documentElement.style.zoom=String(z);},zoom);
+ const bar=hwpx(page).locator('[data-weekly-confirm-bar]');
+ await expect(fileActs(bar)).toHaveText(['받기','업로드']);
+ const wide=width>760;
+ const check=async acts=>{
+  const l=await barLook(page);
+  // 카드 하나(얇은 테두리) 안 파일 줄 둘, 이름은 순서대로.
+  expect(l.cardBorder).toBeGreaterThan(0);
+  expect(l.rows.map(r=>r.key)).toEqual(['draft','final']);
+  expect(l.rows.map(r=>r.name)).toEqual(['주간 보고 초안','내 수정본']);
+  // 그림 있음, 이름은 굵게 한 단계(아래 글보다 굵고 크다), 아래 글은 작은 회색 한 줄.
+  for(const r of l.rows){expect(r.ico).toBe(true);expect(r.nameW).toBeGreaterThan(r.subW);expect(parseFloat(r.nameFs)).toBeGreaterThan(parseFloat(r.subFs));}
+  expect(l.rows[0].sub).toMatch(/^자동 저장( · \d+:\d+)?$/);
+  expect(l.rows[1].sub).toMatch(acts==='before'?/^아직 없음$/:/^주간보고_고친본\.hwpx · \d+\/\d+ \d+:\d+$/);
+  // 동작: 그림 + 짧은 글자, 테두리·바탕 없음, 누르는 범위 44px, 카드 밖으로 안 넘침. 긴 단추 글자 없음.
+  for(const a of l.rows.flatMap(r=>r.acts)){expect(a.glyph).toBe(true);expect(a.bg).toBe('rgba(0, 0, 0, 0)');expect(a.border).toBe(0);expect(a.hit).toBeGreaterThanOrEqual(43.5);expect(a.inside).toBe(true);}
+  expect(l.longText).toBe(false);
+  // 폰 위아래(같은 왼쪽, 둘째 줄이 아래, 동작 오른쪽 끝 같은 자리) / 넓으면 옆으로 두 칸 + 가운데 세로 선.
+  const [a,b]=l.rows;
+  if(wide){expect(Math.abs(a.rect.top-b.rect.top)).toBeLessThanOrEqual(2);expect(b.rect.left).toBeGreaterThan(a.rect.right-1);expect(b.borderLeft).toBeGreaterThan(0);}
+  else{expect(b.rect.top).toBeGreaterThanOrEqual(a.rect.bottom-1);expect(Math.abs(a.rect.left-b.rect.left)).toBeLessThanOrEqual(1);expect(Math.abs(a.actRight-b.actRight)).toBeLessThanOrEqual(1);}
+  expect(l.pageOverflow).toBeLessThanOrEqual(1);
+  expect(l.barBottom).toBeLessThanOrEqual(Math.min(l.tabTop,l.vh*(zoom>1?zoom:1))+1);
+ };
+ await check('before');
+ // 수정본을 올린 뒤: 수정본 줄은 [받기][바꾸기], 아래 글은 파일 이름 · 시각.
+ await page.locator('[data-hwpx-final-file]').setInputFiles({name:'주간보고_고친본.hwpx',mimeType:'application/hwp+zip',buffer:teamHwpx()});
+ await expect(fileActs(bar)).toHaveText(['받기','받기','바꾸기']);
+ await expect(bar.locator('[data-weekly-file-sub="final"]')).toHaveText(/^주간보고_고친본\.hwpx · /);
+ await check('after');
+ await expect(bar.locator('[data-hwpx-final-swap]')).toHaveAccessibleName('수정본 바꾸기');
+ const bad=[];
+ for(const scheme of ['light','dark']){
+  await page.emulateMedia({colorScheme:scheme});
+  for(const theme of BAR_THEMES){
+   await page.evaluate(t=>{document.documentElement.dataset.theme=t;},theme);
+   for(const x of await barContrast(page))if(x.r<4.5||x.op<1)bad.push(`${scheme}/${theme}/${x.t}: ${x.r.toFixed(2)} op${x.op}`);
+  }
+ }
+ expect(bad).toEqual([]);
+ expect(f.errors).toEqual([]);
 });
 // ORG-쟁의단계 다듬기(2026-10-24 11:05): 단계 기간. 이 주(10.5~10.11)에 기간이 걸친 끝남(10.2~10.6)은 이 주에 한 줄, 투쟁 중은 기간으로 표기.
 const histP=(org,stage,date,end)=>({...hist(org,stage,date),end_date:end});
@@ -3807,7 +3576,6 @@ async function fileFixture(page,{width,briefFail=false,box=false}={}){
 }
 for(const width of [390,1280])test(`[주간 정리] 자료 요약: 조직 칸 우선·프로젝트 줄·'자료' 꼬리표·같으면 안내 없이 빼기·참고에서 빼기, 복사 글에는 꼬리표 없음 ${width}`,async({page})=>{
  const f=await fileFixture(page,{width});
- await page.context().grantPermissions(['clipboard-read','clipboard-write'],{origin:testOrigin});
  await openJournal(page,width);await openWeekly(page);await openRecords(page,'orgs');
  const orgs=weekly(page,'orgs');
  const ga=orgs.locator('[data-journal-org="가상 노동조합"]');
@@ -3831,12 +3599,6 @@ for(const width of [390,1280])test(`[주간 정리] 자료 요약: 조직 칸 �
  expect(f.briefReads[0]).toMatchObject({workspace_id:'eq.w',content_hash:'like.b1:*',select:'document_id,content_hash,summary'});
  // 터치·키보드: 누르는 범위와 가로 넘침.
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
- // [복사]: "- 날짜 제목 — 요약", 꼬리표·접힌 자료 없음.
- await confirmMore(page,'[data-hwpx-copy]');
- const text=await page.evaluate(()=>navigator.clipboard.readText());
- expect(text).toContain('- 10월 6일(화) 가상 요구안 — 기본급 5% 인상 요구, 10.28.(화) 1차 교섭 예정\n');
- expect(text).toContain('- 10월 7일(수) 세부 과제 가-2: 가-2 참고 자료\n');
- expect(text).not.toContain('나 모임 기록 사본');expect(text).not.toContain('자료 가상 요구안');
  // 자료 줄을 누르면 자료실이 열린다.
  await file.locator('[data-journal-weekly-file-open]').click();
  await expect.poll(()=>page.evaluate(()=>window.KPTURouter.current)).toBe('library');
@@ -3849,7 +3611,6 @@ const fileMenu=(loc)=>loc.locator('[data-journal-file-more]');
 async function openFileMenu(loc){const m=fileMenu(loc);if(!(await m.evaluate(e=>e.open)))await m.locator('summary').click();await expect(m).toHaveJSProperty('open',true);}
 for(const width of [390,1280])test(`[주간 정리] 자료 줄 수정·빼기: 그 주 임시저장 docs에 저장, 복사·한글 파일 후보에 반영, 다시 열면 복원 ${width}`,async({page})=>{
  const f=await fileFixture(page,{width});
- await page.context().grantPermissions(['clipboard-read','clipboard-write'],{origin:testOrigin});
  await openJournal(page,width);await openWeekly(page);await openRecords(page,'orgs');await openRecords(page,'summary');
  const orgs=weekly(page,'orgs'),ga=orgs.locator('[data-journal-org="가상 노동조합"]'),nb=orgs.locator('[data-journal-org="나 지역 모임"]');
  const file=ga.locator(`li[data-journal-weekly-file="${DOCID(1)}"]`);
@@ -3889,12 +3650,6 @@ for(const width of [390,1280])test(`[주간 정리] 자료 줄 수정·빼기: �
  for(const c of writes){expect(Object.keys(c.body).filter(k=>!['draft','draft_saved_at','workspace_id','week_start','items'].includes(k))).toEqual([]);expect('updated_at' in c.body).toBe(false);}
  expect(writes.slice(1).every(c=>c.method==='PATCH'&&/^eq\./.test(c.query.draft_saved_at))).toBe(true);
  expect(f.briefReads.every(q=>!q.method)).toBe(true);
- // [복사]: 고친 줄은 들어가고 뺀 자료·기록과 같은 자료는 빠진다.
- await confirmMore(page,'[data-hwpx-copy]');
- const text=await page.evaluate(()=>navigator.clipboard.readText());
- expect(text).toContain('- 10월 6일(화) 가상 요구안 확정 — 기본급 5% 인상, 1차 교섭 10.28.(화)\n');
- expect(text).not.toContain('가-2 참고 자료');
- expect(text).not.toContain('나 모임 기록 사본');
  // 다시 열기(주를 넘겼다 돌아오기 = 다시 읽기): 고침이 그대로.
  await page.locator('#journalRoot [data-journal-next]').click();
  await page.locator('#journalRoot [data-journal-prev]').click();
@@ -4020,8 +3775,8 @@ for(const width of [412,1440])test(`[주간 정리] 2) 주요 일정 수기 표:
  await expect(schedField(page,'place')).toHaveValue('가상 회관 6층',{timeout:10000});
  await schedForm(page).locator('[data-journal-sched-cancel]').click();await expect(schedForm(page)).toHaveCount(0);
  // 한글 파일: 1. 2) 칸에 두 줄(같은 값), 5. 주요 일정 칸은 '시간 / 제목 / 장소' 한 줄.
- const [download]=await Promise.all([page.waitForEvent('download'),confirmMore(page,'[data-hwpx-build]')]);
- const {pkg,report}=await savedReport(download);
+ const [download]=await Promise.all([page.waitForEvent('download'),draftGet(page)]);
+ const {pkg,report}=await savedHwpReport(download);
  const sec=new TextDecoder().decode(pkg.files.get('Contents/section0.xml'));
  expect(sec).toContain('- 10.13.(화) 10:30 / 가상 집행국 회의 / 가상 회관 6층');
  expect(sec).toContain('- 10.16.(금) 13:00 / 가상 공동 점검 / 가상 회관');
@@ -4046,7 +3801,6 @@ const calBox=page=>weekly(page,'calendar');
 const handField=(page,name)=>calBox(page).locator(`[data-journal-hand-field="${name}"]`);
 for(const width of [412,1440])test(`[주간 정리] 5. 주요 일정·참고 [+ 추가]: 손 줄 더하기·수정·삭제, 표·복사·한글 파일, 동작 기록, 새로고침 뒤 그대로 ${width}`,async({page})=>{
  const f=await hwpxFixture(page,{width});
- await page.context().grantPermissions(['clipboard-read','clipboard-write'],{origin:testOrigin});
  await openJournal(page,width);await openWeekly(page);await openDraft(page);
  const week=()=>f.exec.rows.find(r=>r.week_start==='2026-10-05');
  // [+ 추가]는 묶음 제목 줄 오른쪽(다른 묶음과 같은 자리·크기).
@@ -4075,12 +3829,9 @@ for(const width of [412,1440])test(`[주간 정리] 5. 주요 일정·참고 [+ 
  await expect(day13.nth(1)).toHaveText('15:00 / 가상 손 점검 회의 / 가상 손 회관 손');
  // 손 줄 ⋯ 는 손 줄 수정·삭제뿐(달력 일정 [고치기] 없음), 파일 5. 주요 일정 표에는 들어간다.
  await expect(handRow.locator('[data-journal-schedule-fix]')).toHaveCount(0);
- const [download]=await Promise.all([page.waitForEvent('download'),confirmMore(page,'[data-hwpx-build]')]);
- const {report}=await savedReport(download);
+ const [download]=await Promise.all([page.waitForEvent('download'),draftGet(page)]);
+ const {report}=await savedHwpReport(download);
  expect(report.calendar.find(d=>d.day==='10.13.(화)').items.map(i=>i.what)).toEqual(['10:30 / 가상 다음 주 회의 / 가상 회의실','15:00 / 가상 손 점검 회의 / 가상 손 회관']);
- await confirmMore(page,'[data-hwpx-copy]');
- const text=await page.evaluate(()=>navigator.clipboard.readText());
- expect(text).toContain('- 10.13.(화) 15:00 / 가상 손 점검 회의 / 가상 손 회관');
  // 동작 기록: 손 줄 더하기·고치기·지우기가 칸 이름(calendar·notes)으로.
  await expect.poll(()=>(week()?.draft?.picks?.items??[]).filter(x=>x.cell==='calendar'||x.cell==='notes').map(x=>[x.cell,x.act]).sort()).toEqual([['calendar','fix']]);
  // 새로고침 뒤에도 서버에서 그대로(일정 줄은 남고 메모는 지움).
@@ -4135,14 +3886,10 @@ for(const width of [412,1440])test(`[주간 정리] 버튼 모양 하나: 줄 �
  await expect(ask.locator('[data-journal-exec-form] .journal-edit-actions button')).toHaveText(['취소','저장']);
  await expect(page.locator('#journalRoot').getByRole('button',{name:/옮기기/})).toHaveCount(0);
  await ask.locator('[data-journal-exec-cancel]').click();
- // WEEKLY-주간정리다듬기 ④: '참고' 묶음 없음. 배운 것(기억·규칙)은 ⋯ [배운 것 보기]로 열고 [닫기]로 닫는다.
+ // WEEKLY-주간정리다듬기 ④: '참고' 묶음 없음. WEEKLY-아래칸파일만: ⋯ [배운 것 보기]는 없앴다 — 배운 것 칸은 화면에 열리지 않는다.
  await expect(page.locator('#journalRoot [data-journal-weekly-chapter="notes"]')).toHaveCount(0);
- const learned=page.locator('#journalRoot [data-journal-weekly-learned]');
- await expect(learned).toBeHidden();
- await confirmMore(page,'[data-hwpx-learn-show]');
- await expect(learned).toBeVisible();
- await learned.locator('[data-journal-learned-close]').click();
- await expect(learned).toBeHidden();
+ await expect(page.locator('#journalRoot [data-journal-weekly-learned]')).toBeHidden();
+ await expect(page.locator('#journalRoot [data-hwpx-learn-show]')).toHaveCount(0);
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
  expect(f.errors).toEqual([]);
 });
@@ -4201,8 +3948,8 @@ for(const width of [412,1440])test(`S46-27 → 한흐름 ②: 1. 요청사항 �
  await pressMore(d.locator('[data-journal-discuss-row]').nth(2),'[data-journal-discuss-delete]');
  await expect(d.locator('[data-journal-discuss-row]')).toHaveCount(2);
  // 한글 파일: 1. 요청사항 아래 1) 임원 배정 요청 → 2) 주요 일정 → 3) 상집 논의 요청 + 줄.
- const [download]=await Promise.all([page.waitForEvent('download'),confirmMore(page,'[data-hwpx-build]')]);
- const {pkg}=await savedReport(download);
+ const [download]=await Promise.all([page.waitForEvent('download'),draftGet(page)]);
+ const {pkg}=await savedHwpReport(download);
  const sec=new TextDecoder().decode(pkg.files.get('Contents/section0.xml'));
  const at=k=>sec.indexOf(k);
  expect(at('1) 임원 배정 요청')).toBeGreaterThan(0);
@@ -4275,8 +4022,8 @@ const body=multipartBody(r.request());f.sent.library.push(body);return r.fulfill
  await d.locator('[data-journal-discuss-table]').evaluate(e=>e.scrollIntoView({block:'center'}));
  await page.screenshot({path:`docs/design/screens/s67-29/discuss-file-rows-${width}.png`});
  // 한글 파일 만들기: 첫 안건 아래에 문서 본문(제목·요지·표·번호 문단) 그대로, 두 번째는 '첨부 문서: 파일 이름'.
- const [download]=await Promise.all([page.waitForEvent('download'),confirmMore(page,'[data-hwpx-build]')]);
- const {pkg}=await savedReport(download);
+ const [download]=await Promise.all([page.waitForEvent('download'),draftGet(page)]);
+ const {pkg}=await savedHwpReport(download);
  const sec=new TextDecoder().decode(pkg.files.get('Contents/section0.xml')),at=k=>sec.indexOf(k);
  const line=`- ${DISCUSS_DOC.title} — 가상 요지(사람이 수정)`;
  expect(at(line)).toBeGreaterThan(at('3) 상집 논의 요청'));
@@ -4320,8 +4067,8 @@ for(const width of [412,1440])test(`[주간 정리] 5. 주요 일정 줄 제자�
  await expect.poll(()=>week().draft.titles,{timeout:15000}).toEqual([{event:'c:next',title:'가상 다음 주 회의',place:'가상 회의실',day:'2026-10-16',time:'11:00',who:'가상 담당, 가상 임원'}]);
  await expect(weekly(page,'calendar').locator('[data-journal-schedule-day="2026-10-16"] .journal-weekly-what')).toContainText('11:00 / 가상 다음 주 회의 / 가상 회의실');
  await expect(weekly(page,'calendar').locator('[data-journal-schedule-status]')).toHaveCount(0,{timeout:6000}); // '저장됨'은 잠깐
- const [download]=await Promise.all([page.waitForEvent('download'),confirmMore(page,'[data-hwpx-build]')]);
- const {report}=await savedReport(download);
+ const [download]=await Promise.all([page.waitForEvent('download'),draftGet(page)]);
+ const {report}=await savedHwpReport(download);
  expect(report.calendar.find(d=>d.day==='10.13.(화)').items).toEqual([]);
  expect(report.calendar.find(d=>d.day==='10.16.(금)').items).toEqual([{what:'11:00 / 가상 다음 주 회의 / 가상 회의실',who:['가상 담당','가상 임원']}]);
  // 새로고침 → 표는 draft 에서 그 값, 줄 [고치기]를 다시 열면(바탕을 그때 엶) 칸 값 그대로. [취소]는 쓰지 않고 닫는다, Esc 도 같다.
@@ -4432,8 +4179,8 @@ for(const width of [412,1440])test(`[주간 정리] 칸 줄: 빈 줄 섞인 칸�
  // 투쟁 사업장 칸 줄에는 줄 손잡이가 없다(칸째 옮김).
  await expect(page.locator('#journalRoot [data-weekly-flow-cells="sites"] [data-flow-line-grip]')).toHaveCount(0);
  // 파일에도 그 순서.
- const [download]=await Promise.all([page.waitForEvent('download'),confirmMore(page,'[data-hwpx-build]')]);
- const {report}=await savedReport(download);
+ const [download]=await Promise.all([page.waitForEvent('download'),draftGet(page)]);
+ const {report}=await savedHwpReport(download);
  const want=width>760?['- 지난주 가-1 진행','- 가운데 줄']:['- 가운데 줄','- 지난주 가-1 진행'];
  expect(report.summary[0].rows[0].progress).toEqual(want);
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
@@ -4476,8 +4223,8 @@ for(const width of [412,1440])test(`[주간 정리] 투쟁 사업장 현황: ⋯
  // 마지막으로 가상 노동조합을 빼고 파일: 들어간 사업장만.
  await pressMore(site('가상 노동조합'),'[data-flow-site-hide]');
  await expect(siteNames(page)).toHaveText(['나 지역 모임']);
- const [download]=await Promise.all([page.waitForEvent('download'),confirmMore(page,'[data-hwpx-build]')]);
- const {report}=await savedReport(download);
+ const [download]=await Promise.all([page.waitForEvent('download'),draftGet(page)]);
+ const {report}=await savedHwpReport(download);
  expect(report.sites.map(s=>s.org)).toEqual([['나 지역 모임']]);
  expect(f.exec.rows.find(r=>r.week_start==='2026-10-05').draft.site_layout).toMatchObject({order:['나 지역 모임'],hidden:['가상 노동조합']});
  // 새로고침 뒤 같은 주: 같은 구성.
@@ -4487,7 +4234,7 @@ for(const width of [412,1440])test(`[주간 정리] 투쟁 사업장 현황: ⋯
  await expect(siteNames(page)).toHaveText(['나 지역 모임']);
  // 다음 주: 그 주 구성이 없으니 지난주 구성을 이어 쓴다(매주 다시 빼지 않아도 됨).
  await page.locator('#journalRoot [data-journal-next]').click();
- await expect(hwpx(page).locator('[data-weekly-confirm-pane] [data-hwpx-unmatched]')).toHaveCount(0); // 바탕을 닫으면 확정 칸 탭 내용도 비움
+ await expect(hwpx(page).locator('[data-weekly-checks]')).toBeHidden(); // 바탕을 닫으면 칸 위 '확인할 것'도 비움
  await openDraft(page);
  await expect(siteNames(page)).toHaveText(['나 지역 모임']);
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
@@ -4509,8 +4256,8 @@ test('[주간 정리] 투쟁 사업장 현황: 바탕에 없는 담당 조직 [+
  await siteCell(page,'나 지역 모임').locator('[data-flow-input]').press('Enter');
  await expect(cellLines(siteCell(page,'나 지역 모임'))).toHaveText(['- 새로 넣은 사업장 소식']);
  await expect(sites.locator('[data-flow-site-add]')).toBeDisabled(); // 더 넣을 담당 조직이 없음
- const [download]=await Promise.all([page.waitForEvent('download'),confirmMore(page,'[data-hwpx-build]')]);
- const {report}=await savedReport(download);
+ const [download]=await Promise.all([page.waitForEvent('download'),draftGet(page)]);
+ const {report}=await savedHwpReport(download);
  expect(report.sites.map(s=>[s.org,s.status])).toEqual([[['가상 노동조합'],['- 지난주 현황 줄']],[['나 지역 모임'],['- 새로 넣은 사업장 소식']]]);
  expect(f.errors).toEqual([]);
 });
@@ -4575,8 +4322,8 @@ for(const width of [412,1440])test(`[주간 정리] 5. 주요 일정 줄 수정 
  await expect(time).toHaveValue('11:00');await expect(allDay).toHaveAttribute('aria-pressed','false');
  await allDay.click();
  await saveSchedule(page);
- let [download]=await Promise.all([page.waitForEvent('download'),confirmMore(page,'[data-hwpx-build]')]);
- let {report}=await savedReport(download);
+ let [download]=await Promise.all([page.waitForEvent('download'),draftGet(page)]);
+ let {report}=await savedHwpReport(download);
  expect(report.calendar.find(d=>d.day==='10.13.(화)').items.map(i=>i.what)).toEqual(['종일 / 가상 다음 주 회의 / 가상 회의실']);
  await editSchedule(page,'가상 다음 주 회의');
  await expect(schedField(page,'time')).toHaveValue('종일');
@@ -4589,12 +4336,12 @@ for(const width of [412,1440])test(`[주간 정리] 5. 주요 일정 줄 수정 
  await expect(schedField(page,'title')).toHaveValue('가상 결의대회');
  await expect(schedField(page,'place')).toHaveValue('가상 시의회');
  await schedForm(page).locator('[data-journal-sched-cancel]').click();await expect(schedForm(page)).toHaveCount(0);
- [download]=await Promise.all([page.waitForEvent('download'),confirmMore(page,'[data-hwpx-build]')]);
- ({report}=await savedReport(download));
+ [download]=await Promise.all([page.waitForEvent('download'),draftGet(page)]);
+ ({report}=await savedHwpReport(download));
  expect(report.calendar.find(d=>d.day==='10.13.(화)').items.map(i=>i.what)).toEqual(['11:00 / 가상 다음 주 회의 / 가상 회의실']);
  expect(report.calendar.find(d=>d.day==='10.14.(수) ~ 10.15.(목)').items.map(i=>i.what)).toEqual(['10:30 / 가상 결의대회 / 가상 시의회']);
- // 읽기만으로는 서버 기억을 고치지 않는다.
- expect(f.profile.patches).toEqual([]);
+ // 읽기만으로 쓰는 것은 없고, 초안 받기(판이 정해짐) 뒤 일정 기억 칸 하나만 저절로 쓴다(WEEKLY-아래칸파일만).
+ expect(f.profile.patches.every(p=>Object.keys(p.body).join()==='weekly_schedule_memory')).toBe(true);
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
  expect(f.errors).toEqual([]);
 });
@@ -4723,8 +4470,8 @@ for(const width of [390,1280])test(`[주간 정리] 2. 1) 요약: 내 사업영�
  await expect(cellLines(b1)).toHaveText(['- 지난주 나-1 진행(수정됨)']);
  await expect(b1.locator('[data-flow-carried]')).toHaveCount(0);
  // 한글 파일: 바탕에 없던 사업영역이 표 맨 아래 내 줄로(담당 = 내 이름), 쓴 줄 그대로.
- const [download]=await Promise.all([page.waitForEvent('download'),confirmMore(page,'[data-hwpx-build]')]);
- const {report}=await savedReport(download);
+ const [download]=await Promise.all([page.waitForEvent('download'),draftGet(page)]);
+ const {report}=await savedHwpReport(download);
  expect(report.summary.map(a=>a.area.join(' '))).toEqual(['사업영역 가','사업영역 나','사업영역 다']);
  expect(report.summary[2].rows.map(r=>[r.progress,r.owner])).toEqual([[['- 다 영역 손 줄'],['가상 담당']]]);
  expect(report.summary[1].rows[0].progress).toEqual(['- 지난주 나-1 진행(수정됨)']);
@@ -4748,8 +4495,8 @@ for(const width of [390,1280])test(`[주간 정리] 2. 1) 요약: 부호만 다�
  await expect(cellLines(a1)).toHaveText(['- 지난주 가-1 진행']);
  await expect(page.locator('#journalRoot [data-flow-suggest-item], #journalRoot [data-flow-suggest]')).toHaveCount(0);
  // 한글 파일: 새 사업영역 묶음 없이 같은 칸에.
- const [download]=await Promise.all([page.waitForEvent('download'),confirmMore(page,'[data-hwpx-build]')]);
- const {report}=await savedReport(download);
+ const [download]=await Promise.all([page.waitForEvent('download'),draftGet(page)]);
+ const {report}=await savedHwpReport(download);
  expect(report.summary.map(a=>a.area.join(' '))).toEqual(['사업영역 가','사업영역 나']);
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
  expect(f.errors).toEqual([]);
@@ -4844,8 +4591,8 @@ test('WEEKLY-투쟁사업장참고: 3장에 든 조직은 4장에 참고 한 줄
  await expect(b.locator('[data-flow-site-ref-line]')).toHaveCount(0);
  await expect(cellLines(b)).toHaveText(['- 나 지역 모임 줄']);
  // 한글 파일: 4. 1)의 그 조직 칸은 참고 한 줄, 다른 조직은 쓴 줄.
- let [download]=await Promise.all([page.waitForEvent('download'),confirmMore(page,'[data-hwpx-build]')]);
- let {report}=await savedReport(download);
+ let [download]=await Promise.all([page.waitForEvent('download'),draftGet(page)]);
+ let {report}=await savedHwpReport(download);
  expect(report.orgs.find(o=>o.org.join(' ')==='가상 노동조합').status).toEqual(['- 투쟁 사업장 보고 참고']);
  expect(report.orgs.find(o=>o.org.join(' ')==='나 지역 모임').status).toEqual(['- 나 지역 모임 줄']);
  // 3장에서 빼면 4장 칸은 원래 줄(데이터는 그대로였음), 파일도 원래 줄.
@@ -4853,8 +4600,8 @@ test('WEEKLY-투쟁사업장참고: 3장에 든 조직은 4장에 참고 한 줄
  await expect(siteNames(page)).toHaveCount(0);
  await expect(a.locator('[data-flow-site-ref-line]')).toHaveCount(0);
  await expect(cellLines(a)).toHaveText(['- 조직 칸에 쓴 줄']);
- [download]=await Promise.all([page.waitForEvent('download'),confirmMore(page,'[data-hwpx-build]')]);
- ({report}=await savedReport(download));
+ [download]=await Promise.all([page.waitForEvent('download'),draftGet(page)]);
+ ({report}=await savedHwpReport(download));
  expect(report.orgs.find(o=>o.org.join(' ')==='가상 노동조합').status).toEqual(['- 조직 칸에 쓴 줄']);
  expect(f.errors.filter(e=>!/400/.test(e))).toEqual([]);
 });
@@ -4867,8 +4614,8 @@ test('WEEKLY-투쟁사업장참고: 주별 조직보고 표 쪽도 참고 한 �
  await expect(a.locator('[data-wl-site-ref] .wl-text')).toHaveText('- 투쟁 사업장 보고 참고');
  await expect(a.locator('.wl-line.is-sug,[data-wl-count]')).toHaveCount(0);
  await expect(b.locator('[data-wl-site-ref]')).toHaveCount(0);
- const [download]=await Promise.all([page.waitForEvent('download'),confirmMore(page,'[data-hwpx-build]')]);
- const {report}=await savedReport(download);
+ const [download]=await Promise.all([page.waitForEvent('download'),draftGet(page)]);
+ const {report}=await savedHwpReport(download);
  expect(report.orgs.find(o=>o.org.join(' ')==='가상 노동조합').status).toEqual(['- 투쟁 사업장 보고 참고']);
  // 표의 줄은 지우거나 고치지 않았다.
  expect(f.db.patches).toEqual([]);expect(f.db.posts).toEqual([]);
@@ -5086,7 +4833,7 @@ for(const width of [390,884,1280])test(`WEEKLY-주요일정제자리고치기: �
 
 // OPS-빠진일2차 4(S59-22, 명진 11/11 14:55 "제안대로 전부"): [주간 정리] AI 초안 안내 줄의 [AI 초안 다시 쓰기]는 [초안 다시 쓰기].
 // 안내 글자 'AI 초안: …'(AI가 쓴 글임을 알림)은 그대로. KPTU_SHOTS=1이면 docs/design/screens/s59-22/에 PC 1280·폰 412 사진을 남긴다(가짜 자료만).
-for(const [width,label] of [[1280,'pc-1280'],[412,'phone-412']])test(`[주간 정리] AI 초안 안내 줄 단추 이름: [초안 다시 쓰기] ${label}`,async({page})=>{
+for(const [width,label] of [[1280,'pc-1280'],[412,'phone-412']])test(`[주간 정리] AI 초안 안내 줄: [초안 다시 쓰기] 단추 없음 ${label}`,async({page})=>{
  const weekReport={summary:[
   {area:['사업영역 가'],rows:[{task:['세부 과제 가-1'],progress:['- 지난주 가-1 진행'],owner:['가상 담당']}]},
  ],orgs:[{org:['가상 노동조합'],status:['- 지난주 조직 소식']}]};
@@ -5100,21 +4847,17 @@ for(const [width,label] of [[1280,'pc-1280'],[412,'phone-412']])test(`[주간 �
  await openJournal(page,width);await openWeekly(page);
  const note=hwpx(page).locator('[data-hwpx-ai-draft]');
  await expect(note).toContainText('AI 초안: 지난 1주 수정 기록·규칙 2줄을 보고');
- // WEEKLY-주간정리다듬기 ④: [초안 다시 쓰기]는 안내 줄이 아니라 확정 버튼 옆 ⋯ 안에 있다(버튼 아래 정리).
+ // WEEKLY-아래칸파일만: [초안 다시 쓰기](⋯ 안)는 없앴다 — 안내 줄에도 단추 없음(초안은 화면에 들어갈 때 손대지 않은 칸만 저절로).
  await expect(note.getByRole('button')).toHaveCount(0);
- const m=page.locator('#journalRoot details[data-hwpx-more]');await m.locator('summary').click();
- const again=m.getByRole('button',{name:'초안 다시 쓰기(손대지 않은 칸만)'});
- await expect(again).toHaveText('초안 다시 쓰기');
- await expect(page.locator('#journalRoot').getByRole('button',{name:/AI 초안 다시 쓰기/})).toHaveCount(0);
- await m.locator('summary').click();
- await confirmTab(page,'file'); // WEEKLY-화면정돈 ②: 안내 줄은 확정 막대 [파일] 탭 맨 위(AI 초안 탭은 없앰)
+ await expect(page.locator('#journalRoot [data-hwpx-ai-again],#journalRoot details[data-hwpx-more]')).toHaveCount(0);
+ await expect(page.locator('#journalRoot').getByRole('button',{name:/초안 다시 쓰기/})).toHaveCount(0);
  await note.scrollIntoViewIfNeeded();
  if(process.env.KPTU_SHOTS==='1'){await page.waitForTimeout(250);await page.screenshot({path:`docs/design/screens/s59-22/${label}-weekly-draft-again-button.png`})}
 });
 
-// UX-올림보기그자료(S64-12, 요청함 11/17 09:13·10:16): [확정하고 한글 파일 받기] 뒤 하단 한 줄 '1개 올림 [보기]'는 홈 하루가 아니라
+// UX-올림보기그자료(S64-12, 요청함 11/17 09:13·10:16): [주간보고 초안 받기](개인본 저장) 뒤 하단 한 줄 '1개 올림 [보기]'는 홈 하루가 아니라
 // 자료실에서 방금 저장한 그 자료를 연다(자료 id는 서버 답에서). 이름·조직은 모두 합성.
-test('[주간 정리] 확정 뒤 하단 한 줄 [보기] = 자료실에서 그 자료',async({page})=>{
+test('[주간 정리] 초안 받기 뒤 하단 한 줄 [보기] = 자료실에서 그 자료',async({page})=>{
  const f=await hwpxFixture(page,{width:412});
  const saved={id:'doc-new',workspace_id:'w',project_id:null,organization_id:null,meeting_id:null,title:'주간보고 20261012 가상담당',category:'주간보고 개인본',source:null,document_date:'2026-10-12',
   description:null,tags:[],file_id:'drive-new',file_name:'주간보고_20261012_가상담당.hwp',mime_type:'application/x-hwp',file_size:2048,drive_url:'https://drive.google.com/file/d/drive-new/view',
@@ -5122,8 +4865,8 @@ test('[주간 정리] 확정 뒤 하단 한 줄 [보기] = 자료실에서 그 �
  await page.route(u=>u.origin===SB&&u.pathname==='/rest/v1/app_documents',r=>{const q=new URL(r.request().url()).searchParams;if(r.request().method()!=='GET'||q.has('category'))return r.fallback();return r.fulfill({json:f.sent.library.length&&(!q.get('id')||q.get('id')==='eq.doc-new')?[saved]:[]});});
  await openJournal(page,412);await openWeekly(page);
  await openDraft(page);
- await Promise.all([page.waitForEvent('download'),confirmRow(page).locator('[data-hwpx-confirm]').click().then(()=>answerAsk(page,true))]);
- expect(f.sent.library).toHaveLength(1);
+ await Promise.all([page.waitForEvent('download'),draftGet(page)]);
+ await expect.poll(()=>f.sent.library.length).toBe(1);
  const dock=page.locator('#uploadDock:not([hidden])');
  await expect(dock.locator('.up-dock-text')).toHaveText('1개 올림');
  await dock.getByRole('button',{name:'올린 화면 보기'}).click();
