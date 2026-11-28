@@ -14,7 +14,7 @@
 // - 생각 지도 상자(S69-82, 명진 11/24 23:51 "전체를 브레인 스토밍 마인드맵 하게", 설계 docs/design/note-board-mindmap.md — 옛 S68-38c 글 상자를 바꿈):
 //   그 보드에만 있는 짧은 글(노트가 아님, 서버 표 app_note_board_texts). [+ 주제]·빈 곳 두 번 누르기(PC 더블클릭) = 혼자 선 상자(뿌리).
 //   상자 누름 = 고르기, 고른 상자를 다시 누름·두 번 누름·F2·Space = 그 자리 글 고치기(가로 글, 글 길이만큼 폭, 최대 폭에서만 줄바꿈).
-//   고른 채 Tab = 하위 가지, Enter = 형제 가지(뿌리는 하위), Delete = 지우기(되돌리기가 있으니 묻지 않음, K1), 화살표 = 옆 상자로.
+//   고른 채 Tab = 하위 가지, Enter = 형제 가지(뿌리는 하위), Delete·Backspace = 지우기(판 키 한 곳 removeSelected, 되돌리기가 있으니 묻지 않음, K1·B7), Ctrl+C·X·V = 상자째 복사·잘라내기·붙여넣기(B8), 화살표 = 옆 상자로.
 //   글 고치는 중 Enter = 저장, Shift+Enter = 줄바꿈, Tab = 저장하고 하위 가지, Esc = 취소. 폰은 고른 상자 위 작은 막대의 [+ 하위]·[+ 형제].
 //   가지 자리는 늘 자동 배치(note-board-mindmap-model.mjs layoutMindmap — 겹치지 않는 나무, 뿌리 가지는 왼·오른 양쪽), 가지 선은 자동.
 //   끌기 = 그 가지째 옮기기: 다른 상자 가운데에 놓으면 그 아래 가지로, 위·아래 끝에 놓으면 그 앞·뒤 형제로, 빈 곳에 놓으면 떼어 혼자 선 상자로
@@ -71,7 +71,7 @@ import { linkGeometry, dragPath, linkBox, nearestSide, rectOf, flipPatch, valida
 import { buildTree, descendants, childrenOf, canAttach, layoutMindmap, branchPath, branchTone, dropTarget, nearestRect, ordAt, neighbor, lighterSide, stepFont,
   NODE_COLORS, NODE_SHAPES, SHAPE_NAMES, FONT_DEFAULT, ROOT_FONT, FONT_MIN, FONT_MAX, cardNode, CARD_KIND } from './note-board-mindmap-model.mjs';
 import { bandOf, reachOf, inside, distTo, pickHover, HOVER_LEAVE_MS } from './hover-band.mjs';
-import { pastedText, pastePlace, nextPastePlace } from './note-board-paste-model.mjs';
+import { pastedText, pastePlace, nextPastePlace, BOARD_CLIP, copyBoxes, readClip, clipOrigin, placeClip, PASTE_STEP } from './note-board-paste-model.mjs';
 import { HANDLES, HANDLE_NAMES, FRAME_LIMITS, SNAP_PX, resizeRect, snapMove, arrowStep, sizePatch } from './note-board-frame-model.mjs';
 import { cardLabel, placeFields } from './note-board-model.mjs';
 import { isPointEnd, pointRect, endPatch, SHAPE_NAMES as LINE_SHAPE_NAMES } from './note-board-links-model.mjs';
@@ -1611,12 +1611,11 @@ export function mountNoteBoard(box, {esc, cardText, moreIcon, onMenu = () => {},
       const id = tx.closest('[data-nb-text]')?.dataset.nbText; if (!textById.has(id)) return;
       e.preventDefault(); flushNudge(); const next = neighbor(tree, lay.rects, id, e.key); if (next && next !== DRAFT) focusNode(next); return;
     }
-    if (tx && !editing && multi.size > 1 && (e.key === 'Delete' || e.key === 'Backspace') && !e.altKey && !e.ctrlKey && !e.metaKey) { e.preventDefault(); e.stopPropagation(); removeMulti(); return; } // S70-03: 여러 개 고른 중이면 고른 것 모두
-    if (tx && !editing && !e.altKey && !e.ctrlKey && !e.metaKey) { // 생각 지도 키: Tab 하위 · Enter 형제 · F2·Space 고치기 · Delete 지우기 · 화살표 옮기기(1px, Shift 10px) · Esc 고르기 풀기
+    if (tx && !editing && !e.altKey && !e.ctrlKey && !e.metaKey) { // 생각 지도 키: Tab 하위 · Enter 형제 · F2·Space 고치기 · 화살표 옮기기(1px, Shift 10px) · Esc 고르기 풀기(Delete·Backspace는 아래 document 키 한 곳)
       const id = tx.closest('[data-nb-text]')?.dataset.nbText, t = textById.get(id);
       if (!t || t.pending) return;
       const go = {Tab:() => !e.shiftKey && addChild(id), Enter:() => addSibling(id), F2:() => startEdit(id), ' ':() => startEdit(id),
-        Delete:() => void removeNode(id), Backspace:() => void removeNode(id), Escape:() => { selectText(null); tx.blur(); }}[e.key];
+        Escape:() => { selectText(null); tx.blur(); }}[e.key];
       if (e.key === 'Tab' && e.shiftKey) return;
       if (go) { e.preventDefault(); e.stopPropagation(); go(); return; }
       const step = arrowStep(e.key, e.shiftKey);
@@ -1697,9 +1696,72 @@ export function mountNoteBoard(box, {esc, cardText, moreIcon, onMenu = () => {},
     };
     notify(said, {label:'글자 붙여넣기', undo});
   }
-  if (onImages) document.addEventListener('paste', e => {
-    if (!box.isConnected || !box.getClientRects().length || box.closest('[hidden]') || opts.pickActive || typing(e.target) || editing) return;
-    if (document.querySelector('dialog[open]') && !box.closest('dialog[open]')) return;
+  // ---- BOARD-복붙: 고른 상자 Ctrl+C(⌘C)·Ctrl+X 복사·잘라내기 → Ctrl+V 붙여넣기(같은 보드·다른 보드) ----
+  // 클립보드에는 앱 전용 종류(BOARD_CLIP, 상자·아래 가지·꾸미기)와 보통 글자(상자 글만)를 함께 싣는다. 기기 저장 없음 — 붙인 상자는 서버(onTextAdd)에.
+  // 같은 보드에 또 붙이면(빈 곳을 눌러 둔 자리가 없을 때) 원래 자리에서 24px씩 비켜서, 다른 보드면 보이는 판 가운데.
+  let clipSeq = null;
+  function copySelected(e, cut) {
+    if (!boardShown() || typing(e.target) || otherPopup(e.target) || !e.clipboardData) return;
+    if (String(window.getSelection?.() || '').trim()) return; // 글을 끌어 골라 두었으면 보통 복사
+    const ids = selection().texts.filter(id => textById.has(id) && !textById.get(id).pending);
+    const clip = ids.length && copyBoxes({ids, tree, byId:textById, rectOf:id => lay.rects.get(id), board:key});
+    if (!clip) return;
+    e.preventDefault();
+    e.clipboardData.setData('text/plain', clip.text);
+    e.clipboardData.setData(BOARD_CLIP, JSON.stringify(clip.data));
+    clipSeq = {c:clip.data.c, n:0};
+    const roots = clip.data.items.filter(it => it.p === null).length;
+    if (!cut) { toast(roots > 1 ? `상자 ${roots}개를 복사했어요` : '상자를 복사했어요'); return; }
+    if (ids.length === 1 && !onRemoveItems) void removeNode(ids[0]); else void removeItems({texts:ids});
+  }
+  document.addEventListener('copy', e => copySelected(e, false));
+  document.addEventListener('cut', e => copySelected(e, true));
+  function clipTarget(clip) {
+    const area = (() => { const {w, h} = seenSize(); return visibleArea(view, w, h, 0); })();
+    if (pasteAt?.key === key && pastePlace(pasteAt, area)) return pastePoint(); // 빈 곳을 눌러 둔 자리(또 붙이면 비켜서)
+    if (clip.board === key) { // 같은 보드: 원래 자리에서 조금씩 비켜서
+      if (clipSeq?.c !== clip.c) clipSeq = {c:clip.c, n:0};
+      const o = clipOrigin(clip.items), n = ++clipSeq.n;
+      return {x:o.x + PASTE_STEP * n, y:o.y + PASTE_STEP * n};
+    }
+    return viewCenter();
+  }
+  async function pasteBoxes(clip) {
+    if (!mapReady() || !decorReady()) { canDecor(); return; }
+    if (!canText()) return;
+    if (texts.length + clip.items.length > TEXT_LIMIT) { toast(`상자는 한 보드에 ${TEXT_LIMIT}개까지 만들 수 있어요.`); return; }
+    const bk = key, items = placeClip(clip.items, clipTarget(clip)), made = new Array(items.length).fill(null);
+    let z = topTextZ(), level = items.map((_, i) => i).filter(i => items[i].p === null), ok = true;
+    const roots = [...level];
+    while (level.length && key === bk) { // 위(뿌리)부터 한 층씩: 아래 가지는 새로 만든 부모 id로 잇는다
+      const saved = await Promise.all(level.map(i => {
+        const {p, ...it} = items[i];
+        return Promise.resolve(onTextAdd({...it, board_id:bk, parent_id:p === null ? null : made[p], z:Math.min(100000, ++z)})).catch(() => null);
+      }));
+      level.forEach((i, n) => { made[i] = saved[n]?.id || null; if (!made[i]) ok = false; });
+      level = items.map((_, i) => i).filter(i => items[i].p !== null && made[items[i].p] && !made[i] && level.includes(items[i].p));
+    }
+    const rootIds = roots.map(i => made[i]).filter(Boolean);
+    if (!rootIds.length || key !== bk) return;
+    const shown = rootIds.filter(id => textEls.has(id));
+    clearMulti(); select(null);
+    if (shown.length === 1) selectText(shown[0]); else if (shown.length) { selectText(null); setMulti(new Set(shown.map(tKey))); }
+    const undo = async () => {
+      if (onRemoveItems) { const asked = onRemoveItems({texts:rootIds, links:[], cards:[]}); return asked && (await asked.saved) ? true : {status:'failed', message:'되돌리지 못했어요.'}; }
+      for (const id of rootIds) onTextRemove(id);
+      return true;
+    };
+    const n = rootIds.length;
+    notify(ok ? (n > 1 ? `상자 ${n}개를 붙였어요` : '상자를 붙였어요') : '상자를 다 붙이지 못했어요', {label:'상자 붙여넣기', undo});
+  }
+  // 붙여넣기 한 곳(B3·BOARD-복붙): 앱 상자 자료(BOARD_CLIP) → 상자째 새로, 아니면 사진 → 사진 카드, 글자 → 글자 칸. 글 쓰는 중이면 입력칸 그대로.
+  const boardShown = () => box.isConnected && !!box.getClientRects().length && !box.closest('[hidden]') && !opts.pickActive && !editing
+    && !(document.querySelector('dialog[open]') && !box.closest('dialog[open]'));
+  document.addEventListener('paste', e => {
+    if (!boardShown() || typing(e.target)) return;
+    const clip = !otherPopup(e.target) ? readClip(e.clipboardData?.getData?.(BOARD_CLIP) || '') : null;
+    if (clip) { e.preventDefault(); void pasteBoxes(clip); return; }
+    if (!onImages) return;
     const files = [...(e.clipboardData?.files || [])].length ? [...e.clipboardData.files] : [...(e.clipboardData?.items || [])].filter(it => it.kind === 'file').map(it => it.getAsFile()).filter(Boolean);
     const pics = files.filter(f => /^image\//.test(f.type || ''));
     if (pics.length) { e.preventDefault(); onImages(pics, pastePoint()); return; }
@@ -1767,19 +1829,28 @@ export function mountNoteBoard(box, {esc, cardText, moreIcon, onMenu = () => {},
   function keepCenter(c) { requestAnimationFrame(() => { const {w, h} = size(); if (!w || !h) return; setView({x:w / 2 - c.x * view.z, y:h / 2 - c.y * view.z, z:view.z}); }); }
   document.addEventListener('fullscreenchange', () => { if (full?.api && !document.fullscreenElement) exitFull(); });
   // 키(판이 보이는 동안, 글자 칸 밖): 열린 메뉴·창이 먼저(그쪽이 막는다).
-  // Esc = 여러 장 고른 중이면 고르기 풀기, 아니면 전체 화면 끝내기. Delete(맥 Backspace) = 고른 카드 함께 보드에서 빼기(이름 붙은 보드).
+  // Esc = 여러 장 고른 중이면 고르기 풀기, 아니면 전체 화면 끝내기.
+  // BOARD-키지우기(사용자 2026-11-28 "이 상태에서 삭제가 안됨. backspace, delete 키로"): Delete·Backspace = 고른 것(상자 하나·여러 개·카드·선·사진) 지우기 —
+  // 이 한 곳에서만 받는다. 초점이 상자 안(.nb-tx)·상자 막대 단추·판 빈 곳·문서 바탕(상자 둘레를 마우스로 누른 뒤) 어디든 같다.
+  // 글 쓰는 중(입력칸)이면 typing()·editing이 막아 글자만 지운다. 다른 메뉴·창 안의 키는 그쪽 몫.
   document.addEventListener('keydown', e => {
     if (e.defaultPrevented || typing(e.target) || !box.isConnected || !box.getClientRects().length || document.querySelector('dialog[open]')) return;
     if (e.key === 'Escape' && (multi.size || full)) { e.preventDefault(); if (multi.size) clearMulti(); else exitFull(); return; }
-    if ((e.key === 'Delete' || e.key === 'Backspace') && !e.altKey && !e.ctrlKey && !e.metaKey && !editing && !e.target.closest?.('[data-nb-text]')) {
-      // S70-03: 고른 것(여러 개·카드 하나·선 하나) 지우기 + [되돌리기]. 글 칸 안에서 쓰는 중이면 위 typing()이 막아 글자만 지운다.
-      if (onRemoveItems) {
-        if (!(multi.size || selected || lineSel) || (e.target.closest?.('[role="menu"],[role="dialog"],.modal') && !menu?.el.contains(e.target))) return; // 다른 메뉴·창 안의 키는 그쪽 몫
-        e.preventDefault(); void removeItems(selection()); return;
-      }
-      if (multi.size && opts.removable && onRemove) { e.preventDefault(); removeMulti(); }
+    if ((e.key === 'Delete' || e.key === 'Backspace') && !e.altKey && !e.ctrlKey && !e.metaKey && !editing && !e.isComposing) {
+      if (e.target.closest?.('[role="menu"],[role="dialog"],.modal') && !menu?.el.contains(e.target)) return;
+      if (removeSelected()) e.preventDefault();
     }
   });
+  // 키가 이 판 몫인가: 다른 메뉴·창 안이 아니면(판 빈 곳을 마우스로 눌러도 초점은 앞서 누른 단추에 남는다 — 초점 자리로 가르지 않는다).
+  const otherPopup = t => !!t?.closest?.('[role="menu"],[role="dialog"],.modal,dialog') && !menu?.el?.contains(t);
+  // 고른 것 지우기(K1 한 규칙): 상자 하나만 골랐으면 removeNode(되돌리기가 없으면 확인, 지운 뒤 초점은 위 상자), 그 밖(여러 개·카드·선)은 removeItems.
+  function removeSelected() {
+    if (opts.pickActive) return false;
+    if (textSel && !multi.size && !selected && !lineSel) { void removeNode(textSel); return true; }
+    if (onRemoveItems) { if (!(multi.size || selected || lineSel || textSel)) return false; void removeItems(selection()); return true; }
+    if (multi.size && opts.removable && onRemove) { removeMulti(); return true; }
+    return false;
+  }
 
   // ---- 선 메뉴(작은 창, 누른 자리 옆) ----
   function menuEl() {
