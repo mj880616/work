@@ -58,7 +58,8 @@ test('감지 한 곳: 쓰는 칸 표시, 자판 위로 올리기, 손으로 스�
  assert.match(js,/top\+=8;bottom-=40;/);
  assert.match(js,/field\.style\.scrollMarginTop='';field\.style\.scrollMarginBottom='';/);
  // 올리기는 칸에 초점이 갈 때·자판이 열리거나 커질 때만(화면 스크롤 이벤트로는 다시 끌어오지 않음).
- assert.match(js,/if\(keyboardOpen&&editing&&\(opened\|\|\(moved&&field\)\|\|height<shownHeight-1\)\)revealField\(field\)/);
+ // 보이는 화면이 먼저 줄고 레이아웃(innerHeight)이 뒤따라 줄면 그때 한 번 더 올린다(HOME-기한지남펼침 CI 실패 원인).
+ assert.match(js,/if\(keyboardOpen&&editing&&\(opened\|\|\(moved&&field\)\|\|height<shownHeight-1\|\|\(shownInner&&innerHeight<shownInner-1\)\)\)revealField\(field\)/);
  // 한글 상자(iframe) 안에서 쓸 때도 자판으로 본다.
  assert.match(js,/\[contenteditable="true"\],iframe'/);
 });
