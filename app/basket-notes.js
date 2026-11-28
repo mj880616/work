@@ -595,13 +595,14 @@ export function mountNotes(host, {esc, rt = window.KPTURuntime, onOpenChange = (
   }
   function paintBoard(m) {
     const box = host.querySelector('[data-note-board]');
-    board ??= mountNoteBoard(box, {esc, cardText:boardText, moreIcon:MORE_ICON,
+    board ??= mountNoteBoard(box, {esc, cardText:boardText,
       onMove:(id, next) => boards.move(id, next),
       onDrop:(id, point, places) => boards.attach([id], point, places),
       // S69-33: 고른 카드 함께 빼기(이름 붙은 보드), 전체 화면으로 키울 칸 = 보드 칸 전체(보드 칸 줄·왼쪽 목록 포함), 왼쪽 목록이 있나.
       onRemove:ids => { if (!pick.active) boards.detach(ids); },
       fullHost:() => host.querySelector('[data-note-board-wrap]'), hasSide:() => !host.querySelector('[data-nbb-side]').hidden,
       onMenu:(btn, x, y) => { window.KPTUContextMenu?.pinAt?.(btn, x, y); rowMenu(btn); },
+      onCardLabel:(id, btn) => { const note = notes.find(n => n.id === id); if (note && !busy) void boards.relabel(note, btn); }, // BOARD-칸한종류: 카드 막대 [수정]
       onBackgroundMenu:(x, y) => { if (busy || selected) return; window.KPTUContextMenu?.pinAt?.(box, x, y); openMenu(box, null, 'board'); },
       onLinkAdd:link => boardLinks.add(link), onLinkChange:(id, patch) => { void boardLinks.update(id, patch); }, onLinkRemove:id => { void boardLinks.remove(id); },
       // S68-38c 글 상자 → S69-82 생각 지도 상자(그 보드에만 있는 짧은 글·가지, 서버 표 app_note_board_texts — 노트 목록·검색·폴더·태그와 무관).
@@ -617,17 +618,24 @@ export function mountNotes(host, {esc, rt = window.KPTURuntime, onOpenChange = (
         if (!asked) return null;
         if (noteIds.length) boards.detach(noteIds);
         const {snap, saved} = asked;
-        return {saved, undo:async () => {
+        // BOARD-다시실행: again() = 되살린 뒤 같은 것을 다시 지울 고른 것(되살린 상자·선은 새 id). 되살리기 전에는 null.
+        let back = null;
+        return {saved, again:() => back, undo:async () => {
           if (!(await saved)) return {silent:true};
           if (boards.current() !== boardId) return {status:'stale'};
-          const back = boards.restore(boardId, cards.map(c => [c.id, c.place]));
+          const placed = boards.restore(boardId, cards.map(c => [c.id, c.place]));
           const onBoard = nid => !!boards.boardView()?.notes.some(n => n.id === nid);
-          const ok = await boardLinks.restore(snap, onBoard);
-          return back && ok ? true : {status:'failed', message:'일부는 되돌리지 못했어요.'};
+          const got = {texts:[], links:[]};
+          const ok = await boardLinks.restore(snap, onBoard, got);
+          back = {texts:got.texts, links:got.links, cards};
+          return placed && ok ? true : {status:'failed', message:'일부는 되돌리지 못했어요.'};
         }};
       },
       // BOARD-복붙: 복사한 노트·사진 카드 붙이기 = 같은 노트를 이 보드에 한 번 더 놓기(노트 자리 저장 길 boards.restore — 노트·파일은 새로 만들지 않음).
       // list = [[노트 id, 자리]](이 보드에 아직 없는 노트만 온다). 이 작업공간에 없는 노트 id(다른 계정에서 복사한 자료 등)는 버린다. 놓은 노트 id를 돌려준다.
+      // BOARD-다시실행: 카드 자리 되돌리기·다시 실행 = 그 자리로 다시 놓기(노트 자리 저장 길 boards.restore 하나). 보던 보드가 아니면 false.
+      onPlaceBack:list => !pick.active && !busy && boards.restore(boards.current(), list),
+      idNow:id => boardLinks.idNow(id),
       onPlaceCards:list => {
         if (pick.active || busy) return [];
         const ok = list.filter(([nid]) => notes.some(n => n.id === nid));

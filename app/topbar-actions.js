@@ -12,6 +12,9 @@ import {openHelp} from './help-link.js'; // S69-71: 계정 메뉴 '앱 정보' �
 import {installPlan,isStandalone,runInstall} from './pwa-install.mjs'; // S63-09 PC도우미구분: PC 브라우저 계정 메뉴 [PC에 앱 설치] // APP-앱내려받기버튼: 계정 메뉴 '앱 내려받기'(윈도우 PC는 보조 프로그램)
 import './keyboard-keys.js'; // UI-PC손맛묶음 ②: 전체 검색 단축키·본문으로 가기·목록 ↑↓·Enter
 import {isWide,placeAnchored,followAnchor,clearAnchored} from './anchored-popup.js';
+// UPDATE-기록숨김(2026-11-28 사용자 결정): 운영자 '업데이트 기록' 줄은 계정 메뉴에 두지 않는다(업데이트 소식만). 줄 만들기·누르기 길은 그대로 두고 이 값 하나로 끈다.
+// 다시 켤 때: true로 바꾸고 app-router.js·view-loader.js VIEW_ALIAS의 updates:'home'을 지운다.
+const UPDATES_LOG_ENTRY=false;
 (()=>{
 'use strict';
 if(window.__KPTU_TOPBAR_ACTIONS__)return;
@@ -66,7 +69,7 @@ const accounts=logoutButtons.map(logout=>{
 // S68-36 메뉴 창 정리(명진 11/23 확정): 계정 줄은 두 묶음 — 자주 안 쓰는 설정 링크(내 프로필 · 업데이트 소식 · 앱 정보 · 쓰는 법(S69-71) · 메뉴 수정 · 화면 색 · 잠금 · 의견 보내기)
 // 다음에 운영자 줄(업데이트 기록 · 가입자 현황 · 받은 의견 — 보이는 조건은 그대로 서버 기능 확인 결과), 맨 끝 로그아웃. PC 계정 메뉴도 같은 순서.
 function settingsRows(a){return [a.profile,a.whatsnew,a.appInfo,a.help,a.appInstall,a.appDl,a.menuEdit,a.theme,a.lockRow,a.feedback].filter(Boolean)}
-function opsRows(a){return [a.updates,a.signups,a.inbox]}
+function opsRows(a){return [UPDATES_LOG_ENTRY?a.updates:null,a.signups,a.inbox].filter(Boolean)}
 // APP-앱내려받기버튼: 계정 메뉴의 '앱 내려받기' 줄 하나(사이드바·위쪽 계정 메뉴가 같은 모양). 주소는 배포 때 정한 최신 폰 앱 판(app/phone-app.json)을 읽어 채운다.
 // BASKET-노조플러스업로드: 윈도우 PC 브라우저에서는 같은 줄이 최신 PC 보조 프로그램(WORK ON+ 파일 올리기) 설치 파일(app/pc-app.json), 누르면 설명·경고 안내.
 function appDownloadRow(){
@@ -220,7 +223,7 @@ function fillVersion(){
   if(versionFilled)return;versionFilled=true;
   import('./release-notes-read.js').then(async m=>{
     if(!await m.canReadReleaseNotes()){versionFilled=false;return}
-    accounts.forEach(account=>{account.updates.hidden=false;account.inbox.hidden=false;account.signups.hidden=false});
+    accounts.forEach(account=>{account.updates.hidden=!UPDATES_LOG_ENTRY;account.inbox.hidden=false;account.signups.hidden=false});
     void fillFeedbackCount();
   }).catch(()=>{versionFilled=false});
 }

@@ -346,7 +346,7 @@ for(const width of [360,390,412,870,1280]){
    const b=bar.getByRole('button',{name,exact:true});await expect(b).toBeVisible();
    // UI-창아래버튼통일(11/07): 창 아래 줄 버튼은 한 가족 — 셋 다 36px, 누르는 범위(::after)는 44px.
    const m=await b.evaluate(el=>{const r=el.getBoundingClientRect(),a=getComputedStyle(el,'::after');return {top:r.top+r.height/2,left:r.left,right:r.right,height:r.height,touch:a.content==='none'?r.height:Math.max(r.height,parseFloat(a.height)||0,parseFloat(a.minHeight)||0),cut:el.scrollWidth>el.clientWidth+1};});
-   expect(m.cut,name).toBe(false);expect(m.height,name).toBe(36);expect(m.touch,name).toBeGreaterThanOrEqual(44);boxes.push(m);
+   expect(m.cut,name).toBe(false);expect(m.height,name).toBe(28);/* DESIGN-단추정리 ③: 28px */expect(m.touch,name).toBeGreaterThanOrEqual(44);boxes.push(m);
   }
   expect(boxes[1].top).toBe(boxes[0].top);expect(boxes[2].top).toBe(boxes[0].top);
   expect(boxes[0].left).toBeLessThan(boxes[1].left);expect(boxes[1].left).toBeLessThan(boxes[2].left);

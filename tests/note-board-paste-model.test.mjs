@@ -62,7 +62,7 @@ test('읽기: 같은 모양이면 그대로, 모양이 다르거나 부모 번�
   assert.equal(readClip(JSON.stringify({ ...clip.data, items: [{ p: null, body: '벨\u0007' }] })), null);
   assert.equal(readClip(JSON.stringify({ ...clip.data, items: [{ p: null, body: '' }] })), null);
   const odd = readClip(JSON.stringify({ ...clip.data, items: [{ p: null, body: '칸', x: -5, y: 1e9, color: 99, font: 9, shape: '<b>', workspace_id: 'x', id: 'x' }] }));
-  assert.deepEqual([odd.items[0].x, odd.items[0].y, odd.items[0].color, odd.items[0].font, odd.items[0].shape], [0, 100000, undefined, 2, 'round']);
+  assert.deepEqual([odd.items[0].x, odd.items[0].y, odd.items[0].color, odd.items[0].font, odd.items[0].shape], [-5, 1000000, undefined, 2, 'round']);
   assert.equal('workspace_id' in odd.items[0] || 'id' in odd.items[0], false);
 });
 test('붙일 자리: 맨 위 상자들의 왼쪽 위를 그 자리로, 모두 같은 만큼 옮김', () => {
@@ -104,7 +104,7 @@ test('읽기: 카드·선도 다시 거른다(자리 범위·끝 번호·선 칸
   const got = readClip(JSON.stringify(clip.data));
   assert.deepEqual(got.cards, [{ n: 'n1', x: 40, y: 640, r: 1, z: 3, w: 160 }]);
   assert.equal(got.lines.length, 2);
-  assert.equal(readClip(JSON.stringify({ ...clip.data, cards: [{ n: 'n1', x: -1, y: 0, r: 0, z: 0 }] })), null);
+  assert.equal(readClip(JSON.stringify({ ...clip.data, cards: [{ n: 'n1', x: -1000001, y: 0, r: 0, z: 0 }] })), null);
   assert.equal(readClip(JSON.stringify({ ...clip.data, cards: [{ n: 7, x: 1, y: 0, r: 0, z: 0 }] })), null);
   assert.equal(readClip(JSON.stringify({ ...clip.data, lines: [{ from: { t: 99 }, to: { c: 0 } }] })), null);
   assert.equal(readClip(JSON.stringify({ ...clip.data, lines: [{ from: { t: 0 }, to: { t: 0 } }] })), null); // 같은 칸끼리
@@ -120,4 +120,15 @@ test('붙일 자리: 상자·카드·점 끝 모두 같은 만큼(기준점 = �
   const got = placeAll(clip, { x: 130, y: 300 });
   assert.deepEqual([got.items[0].x, got.items[0].y, got.cards[0].x, got.cards[0].y, got.lines[0].from], [200, 300, 140, 740, { x: 130, y: 800 }]);
   assert.deepEqual(got.lines[0].to, { t: 0 });
+});
+test('붙일 자리: 큰 판(S71-52) — 음수·±1,000,000 자리도 그대로 옮기고 범위 밖은 끝에 맞춘다', () => {
+  const clip = { items: [{ p: null, x: -500, y: -300 }], cards: [{ n: 'n1', x: -400, y: 100, r: 0, z: 0 }], lines: [{ from: { x: -900, y: 50 }, to: { t: 0 } }] };
+  const got = placeAll(clip, { x: -1000, y: -2000 });
+  assert.deepEqual([got.items[0].x, got.items[0].y], [-600, -2000]);
+  assert.ok(got.cards[0].x < 0 && got.cards[0].y < 0 && got.lines[0].from.x < 0);
+  const far = placeAll({ items: [{ p: null, x: 0, y: 0 }], cards: [], lines: [] }, { x: 5000000, y: -5000000 });
+  assert.deepEqual([far.items[0].x, far.items[0].y], [1000000, -1000000]);
+  const edge = readClip(JSON.stringify({ v: 'workon-board-1', c: 'k', items: [], cards: [], lines: [{ from: { x: -1000000, y: 1000000 }, to: { x: -5, y: 7 } }] }));
+  assert.deepEqual(edge.lines[0].from, { x: -1000000, y: 1000000 });
+  assert.equal(readClip(JSON.stringify({ v: 'workon-board-1', c: 'k', items: [], cards: [], lines: [{ from: { x: 1000001, y: 0 }, to: { x: 1, y: 1 } }] })), null);
 });

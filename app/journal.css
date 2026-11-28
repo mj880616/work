@@ -127,6 +127,21 @@
 #appView #homeView .journal-weekly-body{ display:flex; flex-direction:column; gap:14px; }
 #appView #homeView .journal-weekly-chapter{ display:flex; flex-direction:column; gap:8px; padding-top:10px; border-top:var(--ds-line-width) solid var(--ds-line); }
 #appView #homeView .journal-weekly-chapter > h4.journal-heading{ margin:0; font-size:var(--ds-text-head); font-weight:700; line-height:1.4; color:var(--kptu-ink); }
+/* WEEKLY-제목서식(2026-11-28 사용자 결정 시안 A, docs/design/approved/weekly-tidy.md ③ — 앞 ①의 '글자 네 단계'를 고침): 제목 세 단계는 한글 양식처럼
+   색·크기로 — 1.(큰 제목) 붉은 갈색 굵게 가장 큼 / 1)(중간 제목) 네이비 굵게 / (1)(작은 제목 = 칸 이름·표 머리) 초록 약간 굵게 / 본문은 줄 글자(--ds-text-row).
+   선은 더하지 않는다. 단계마다 살짝 들여쓰기(--ds-weekly-indent): 1) 묶음은 1. 아래로 한 칸, 묶음 안 내용은 1) 아래로 한 칸, 칸 줄은 칸 이름 아래로 한 칸.
+   값은 theme-tokens.css 한 곳(--ds-weekly-*), 한글 파일로 내보내는 내용·서식은 그대로(화면 모양만). */
+#appView #homeView [data-journal-weekly-chapter] > h4.journal-heading{ font-size:var(--ds-weekly-h1-text); font-weight:700; color:var(--ds-weekly-h1-ink); }
+#appView #homeView [data-journal-weekly-chapter] > :not(h4){ margin-left:var(--ds-weekly-indent); }
+#appView #homeView [data-journal-weekly-chapter] > .journal-weekly-part{ padding-left:var(--ds-weekly-indent); }
+#appView #homeView [data-journal-weekly-chapter] > .journal-weekly-part > .journal-weekly-sub{ margin-left:calc(-1 * var(--ds-weekly-indent)); font-size:var(--ds-weekly-h2-text); font-weight:700; line-height:1.4; color:var(--ds-weekly-h2-ink); }
+#appView #homeView [data-journal-weekly-chapter] .weekly-flow-label{ font-size:var(--ds-weekly-h3-text); font-weight:var(--ds-weight-medium); color:var(--ds-weekly-h3-ink); }
+#appView #homeView [data-journal-weekly-chapter] .weekly-flow-label b{ font-weight:var(--ds-weight-strong); color:inherit; }
+#appView #homeView [data-journal-weekly-chapter] .weekly-flow-cell > .weekly-flow-lines{ padding-left:var(--ds-weekly-indent); }
+#appView #homeView [data-journal-weekly-chapter] .journal-weekly-table thead th{ font-size:var(--ds-weekly-h3-text); font-weight:var(--ds-weight-strong); color:var(--ds-weekly-h3-ink); }
+/* 4. 산하조직 현황 표(weekly-org-lines.css .wl-weekly)의 조직 이름·머리 칸도 같은 (1) 단계 — 3. 사업장 이름과 같은 모양(WEEKLY-조직이름한줄 '3장과 같은 글자 눈금'). */
+#appView #homeView [data-journal-weekly-chapter] .wl-table.wl-weekly .wl-org,
+#appView #homeView [data-journal-weekly-chapter] .wl-table.wl-weekly thead th{ font-size:var(--ds-weekly-h3-text); font-weight:var(--ds-weight-strong); color:var(--ds-weekly-h3-ink); }
 #appView #homeView .journal-weekly-part{ display:flex; flex-direction:column; gap:4px; }
 /* WEEKLY-화면정돈 ①(명진 11/28 '폰트크기 들쑥날쑥', docs/design/approved/weekly-tidy.md): 주간 보고 글자는 네 단계뿐 — 큰 제목(1.~5.) --ds-text-head,
    소제목(1) 요약 등) --ds-text-row 굵게·흐린 색, 줄 글자 --ds-text-row, 날짜·보조 --ds-text-meta. 칸 이름(사업장·조직·사업영역 › 세부 과제)은 줄 글자 크기·흐린 색. */
@@ -279,7 +294,9 @@
 #appView #homeView :is(.journal-hwpx,.journal-weekly) :is(button.mini:not(.journal-hwpx-grip),button.primary,button.secondary){ position:relative; box-sizing:border-box; display:inline-flex; align-items:center; justify-content:center;
   height:var(--ds-compact-height); min-height:var(--ds-compact-height); margin-top:0; margin-bottom:0; padding:0 var(--ds-compact-pad-x); font-size:var(--ds-compact-text); font-weight:var(--ds-weight-medium); line-height:1; white-space:nowrap; }
 #appView #homeView :is(.journal-hwpx,.journal-weekly) :is(button.mini:not(.journal-hwpx-grip),button.primary,button.secondary)::after{ content:""; position:absolute; inset:auto; left:0; right:0; top:calc(50% - var(--kptu-touch-target,44px) / 2); height:var(--kptu-touch-target,44px); }
-#appView #homeView .journal-hwpx button.mini{ color:var(--kptu-ink); }
+/* WEEKLY-막대한줄: 글자색 ink 는 채우지 않은 작은 버튼에만. 채운 버튼(.mini.primary — [확정하고 받기]·[저장])까지 덮으면 ui-standard.css 의 채운 글자색과
+   선택자 무게가 같아 모양 파일을 붙인 순서로 승패가 갈린다(다른 메뉴를 먼저 열면 이 파일이 뒤에 붙어 채운 바탕에 어두운 글자). */
+#appView #homeView .journal-hwpx button.mini:not(.primary){ color:var(--kptu-ink); }
 #appView #homeView .journal-hwpx button:disabled{ opacity:.45; cursor:not-allowed; }
 #appView #homeView .journal-hwpx-target{ box-sizing:border-box; height:var(--ds-compact-height); min-height:var(--ds-compact-height); padding:0 8px; font-size:var(--ds-compact-text); }
 #appView #homeView .journal-hwpx-plans > summary{ cursor:pointer; font-size:var(--ds-text-row); color:var(--kptu-muted); }
@@ -352,19 +369,10 @@
   #appView #homeView .journal-weekly-schedule .journal-weekly-owner:has(.row-more){ display:block; position:absolute; right:0; top:4px; padding:0; }
   #appView #homeView .journal-weekly-schedule .journal-weekly-what{ padding-right:28px; }
 }
-/* PC: 1. 요청사항·2. 요약 표는 한 줄 전체, 4. 산하 조직 현황과 참고는 2칸으로 나란히. */
-@media(min-width:761px){
-  #appView #homeView .journal-weekly-body{ display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px 24px; align-items:start; }
-  /* S52-34 UI-전체정리(주간 정리): '■ 일시 … ⋯' 줄이 두 칸 중 왼쪽 칸에만 있어 ⋯이 화면 가운데에 떠 있던 것 → 두 칸 폭 전체, ⋯은 오른쪽 끝. */
-  #appView #homeView .journal-weekly-body > .weekly-flow-top{ grid-column:1 / -1; }
-  /* WEEKLY-처음시작고르기: 바탕 없는 사람의 상자(처음 고르기·양식 수정·내 양식 초안)는 왼쪽 칸에만 붙어 오른쪽이 비던 것 → 두 칸 폭 전체. */
-  #appView #homeView .journal-weekly-body > .journal-weekly-blank{ grid-column:1 / -1; }
-  #appView #homeView .journal-weekly-chapter:is([data-journal-weekly-chapter="requests"],[data-journal-weekly-chapter="business"]){ grid-column:1/-1; }
-  #appView #homeView .journal-weekly-date{ grid-column:1/-1; }
-  #appView #homeView .journal-weekly-body > .weekly-flow-confirm-slot{ grid-column:1/-1; }
-}
+/* WEEKLY-제목서식 ②(2026-11-28 사용자 결정 "3번과 4번 좌우 말고 위아래로 해줘"): PC(761px부터)에서 3·4·5번을 두 칸 격자로 나란히 두던 배치를 없앴다 —
+   본문은 PC·폰 모두 한 칸(전체 폭, 위 .journal-weekly-body 세로 쌓기). weekly-tidy.md ② 결정 3번 '본문 한 칸'과 같다. 격자 밑에 남아 있던 닫는 괄호 하나
+   (옛 오른쪽 확정 칸 묶음의 짝 잃은 '}')도 함께 지웠다 — 그 괄호 때문에 바로 뒤 '.journal-tasks' 규칙이 통째로 무시되고 있었다. */
 /* WEEKLY-화면정돈 ②(명진 11/28 결정): 본문은 PC·폰 모두 한 칸(전체 폭). 앞 ④의 PC 오른쪽 확정 칸은 없앴다 — 확정은 화면 아래 고정 막대(아래 '확정 막대'). */
-}
 
 /* JOURNAL-하루개편 (2026-10-22 요청함 14:26·12:55): 하루 카드 = 오늘 한 줄 → 할 일 / 한 일 → 챙길 것(todo-radar.css) → 주간보고 재료
    (회의·활동 결과 → 사업 소식 → 조직 소식) → 그 밖의 기록(접힘, 개수 한 줄). 할 일 / 한 일은 761px부터 좌우, 폰은 위아래.
@@ -543,7 +551,6 @@
 #appView #homeView .journal-dday-chip::after{ content:""; position:absolute; left:0; right:0; top:calc(50% - var(--kptu-touch-target,44px) / 2); height:var(--kptu-touch-target,44px); }
 #appView #homeView .journal-task-meta{ display:block; margin:-4px 0 4px; line-height:1.4; color:var(--kptu-faint); font-size:var(--ds-text-meta,12px); }
 /* WEEKLY-환류학습 3·4·6: AI 초안 한 줄·학습 시험 결과·환류 보고·규칙 고치기 칸. */
-#appView #homeView .journal-hwpx-learn{ display:flex; flex-direction:column; gap:4px; }
 #appView #homeView .journal-learn-head{ margin:2px 0; font-size:var(--ds-text-row); }
 #appView #homeView .journal-learn-input{ min-width:0; width:min(100%, 36em); }
 
@@ -568,12 +575,6 @@
 /* WEEKLY-사업영역묶음 ①-b: 확정 줄 아래 '양식에 자리가 없는 사업영역' 한 줄 + 작은 칸 고르기(있을 때만). */
 #appView #homeView .journal-hwpx-place-row{ display:flex; flex-wrap:wrap; align-items:center; gap:4px 8px; margin:4px 0 0; font-size:var(--ds-text-meta); }
 #appView #homeView .journal-hwpx-place-row select{ width:auto; max-width:100%; height:var(--ds-compact-height); min-height:var(--ds-compact-height); padding:0 24px 0 8px; font-size:var(--ds-text-meta); }
-/* WEEKLY-주간정리다듬기 ⑥: 확정 줄 아래 ① Web2가 만든 파일 · ② 내가 고친 최종본(끌어 놓기·[올리기]) — 작은 두 줄, 끌어 오면 테두리만 */
-#appView #homeView .journal-hwpx-final{ margin:4px 0 0; padding:2px 6px; border:1px dashed transparent; border-radius:6px; font-size:var(--ds-text-meta); color:var(--kptu-muted); }
-#appView #homeView .journal-hwpx-final.is-over{ border-color:var(--kptu-border-strong); }
-#appView #homeView .journal-hwpx-final-row{ display:flex; flex-wrap:wrap; align-items:center; gap:4px 6px; margin:2px 0; overflow-wrap:anywhere; }
-#appView #homeView .journal-hwpx-final-row b{ font-weight:600; color:var(--kptu-ink); }
-#appView #homeView .journal-hwpx-final-row .row-act{ text-decoration:underline; text-underline-offset:2px; }
 /* S46-27 3) 상집 논의 요청 표(weekly-discuss-table.js): 안건 | 설명 | 관련 조직 | 고치기 — 2) 주요 일정 표와 같은 작은 모양.
    한글 파일 상자 1. 요청사항: [주간 정리]와 같은 세 칸 표(제목은 작은 글씨, 칸 사이 좁게). */
 #appView #homeView .journal-discuss-table thead th:nth-child(2){ width:var(--wk-w-disc-title,34%); }
@@ -709,26 +710,37 @@
 /* 한 줄 입력(칸 줄·자료 줄·손으로 더한 줄): 입력칸이 남는 폭, [취소][저장]은 같은 줄 끝. */
 #appView #homeView .journal-weekly .weekly-flow-edit{ flex-wrap:nowrap; }
 #appView #homeView .journal-weekly :is(.weekly-flow-edit,.journal-file-edit) > button{ flex:none; }
-/* WEEKLY-화면정돈 ②(명진 11/28 09:09~09:23 결정, docs/design/approved/weekly-tidy.md ② 절): 확정 막대 = 화면 아래에 붙는 한 줄
-   [확정 시각] [탭: 파일 · 기록 제안(N) · 환류 · 기억] [확정하고 받기] [⋯]. 탭을 누르면 막대 위로 그 탭만 펼침(높이는 화면 절반까지, 넘치면 그 칸만 굴림).
-   주간 정리 본문 안에서 아래에 붙고(sticky), 폰 아래 메뉴 막대·키보드 위에 선다. 새 크기 값 없음(--ds-* 만). */
+/* WEEKLY-아래칸파일만(2026-11-28 22:33·22:37 결정 + 22:41 확정 시안, docs/design/approved/weekly-tidy.md ④ 절 — ② 3번 확정 막대를 대신함): 주간 정리 아래 칸 =
+   얇은 테두리 카드 하나 안 파일 줄 둘 — ① 주간 보고 초안(파일 그림·이름 / '자동 저장 · HH:MM' … [⤓ 받기]) ② 내 수정본(연필 그림·이름 / '파일이름 · MM/DD HH:MM' 또는
+   '아직 없음' … [⤓ 받기][⇄ 바꾸기] 또는 [📎 업로드]). 탭·확정·⋯·채운 단추 없음. 동작은 그림 + 짧은 글자(공용 ③ row-act — 테두리·바탕 없음, 누르는 범위 44px),
+   두 줄 모두 동작은 줄 오른쪽 끝 같은 자리. 폰은 위아래 두 줄, 폴드 펼침·PC(761px~)는 옆으로 두 칸 + 가운데 가는 세로 선.
+   주간 정리 본문 안에서 아래에 붙고(sticky), 폰 아래 메뉴 막대·키보드 위에 선다. 가로 밀기 없음(긴 파일 이름은 말줄임). 새 크기 값 없음(--ds-* 만). */
 #appView #homeView .weekly-flow-confirm-slot{ min-width:0; position:sticky; bottom:calc(var(--kptu-mobile-tab-height,0px) + var(--kptu-switch-dock,0px) + env(safe-area-inset-bottom,0px) + var(--kptu-keyboard-inset,0px)); z-index:5; }
-#appView #homeView .weekly-flow-confirm-slot > .journal-hwpx{ gap:4px; padding:var(--ds-row-pad-y) var(--ds-row-pad-x); border:var(--ds-line-width) solid var(--ds-line); border-radius:var(--ds-radius-box); background:var(--kptu-surface); box-shadow:var(--kptu-shadow-float,none); }
-#appView #homeView .weekly-confirm-bar{ display:flex; align-items:center; gap:6px; min-width:0; flex-wrap:wrap; }
-#appView #homeView .weekly-confirm-bar .weekly-confirm-tabs{ flex:1 1 auto; min-width:0; }
-#appView #homeView .weekly-confirm-bar .weekly-flow-confirm{ padding:0; border:0; }
+#appView #homeView .weekly-flow-confirm-slot > .journal-hwpx{ gap:4px; padding:0 var(--ds-row-pad-x); border:var(--ds-line-width) solid var(--ds-line); border-radius:var(--ds-radius-box); background:var(--kptu-surface); box-shadow:var(--kptu-shadow-float,none); }
+/* 카드 위쪽 여백은 줄마다 두므로 카드 자체는 위아래 0 — 그 위에 '확인할 것'·상태 한 줄이 있을 때만 그 줄 위에 여백. */
+#appView #homeView .weekly-flow-confirm-slot > .journal-hwpx > .weekly-confirm-panes,
+#appView #homeView .weekly-flow-confirm-slot > .journal-hwpx > .weekly-confirm-panes[hidden] + .journal-hwpx-status:not(:empty){ padding-top:var(--ds-row-pad-y); }
+#appView #homeView .weekly-files{ display:grid; grid-template-columns:minmax(0,1fr); min-width:0; border-radius:var(--ds-radius-control); }
+#appView #homeView .weekly-files.is-over{ outline:var(--ds-line-width) dashed var(--kptu-border-strong); }
+#appView #homeView .weekly-file{ display:flex; align-items:center; gap:var(--ds-chip-row-gap); min-width:0; padding:var(--ds-row-pad-y) 0; }
+#appView #homeView .weekly-file + .weekly-file{ border-top:var(--ds-line-width) solid var(--ds-line); }
+#appView #homeView .weekly-file-ico{ flex:none; color:var(--kptu-muted); }
+#appView #homeView .weekly-file-text{ display:flex; flex-direction:column; flex:1 1 auto; min-width:0; }
+#appView #homeView .weekly-file-name{ font-size:var(--ds-text-row); font-weight:var(--ds-weight-medium); color:var(--kptu-ink); }
+#appView #homeView .weekly-file-sub{ overflow:hidden; font-size:var(--ds-text-meta); color:var(--kptu-muted); white-space:nowrap; text-overflow:ellipsis; }
+#appView #homeView .weekly-file-acts{ display:flex; align-items:center; gap:var(--ds-chip-row-gap); flex:none; margin-left:auto; }
+#appView #homeView .weekly-file-acts > [hidden]{ display:none; }
+/* 동작 글자는 이 화면 글자 네 단계의 작은 글자(--ds-text-meta) — 공용 row-act 기본 11px는 이 화면 단계 밖. 그림과 글자 사이는 칩 줄 간격. */
+#appView #homeView .weekly-file-acts > button.row-act{ display:inline-flex; align-items:center; gap:var(--ds-seg-inset); font-size:var(--ds-text-meta); }
+@media (min-width:761px){
+  #appView #homeView .weekly-files{ grid-template-columns:minmax(0,1fr) minmax(0,1fr); }
+  #appView #homeView .weekly-file + .weekly-file{ border-top:0; border-left:var(--ds-line-width) solid var(--ds-line); padding-left:var(--ds-row-pad-x); margin-left:var(--ds-row-pad-x); }
+}
+/* 확인할 것(겹친 칸·자리 고르기·일정표 다름·초안 소식 등)은 단추 줄 위에 있을 때만, 화면 절반까지(넘치면 그 칸만 굴림). */
 #appView #homeView .weekly-confirm-panes{ max-height:50vh; overflow:auto; }
-#appView #homeView .journal-hwpx:not(.is-open) > .weekly-confirm-panes{ display:none; }
-#appView #homeView .weekly-confirm-head{ display:flex; align-items:center; gap:6px; min-width:0; flex:none; }
-#appView #homeView .weekly-flow-confirm-state{ min-width:0; white-space:nowrap; font-size:var(--ds-text-meta); font-weight:var(--ds-weight-medium); color:var(--kptu-muted); }
-#appView #homeView .weekly-confirm-tab-count:not(:empty){ min-width:1.4em; padding:0 4px; border-radius:var(--ds-chip-radius); background:var(--kptu-primary-soft); color:var(--kptu-primary-ink); font-size:var(--ds-text-meta); font-weight:var(--ds-weight-medium); line-height:1.4; text-align:center; }
-#appView #homeView .weekly-confirm-tab-count:empty{ display:none; }
-#appView #homeView .weekly-confirm-pane{ display:flex; flex-direction:column; gap:6px; min-width:0; }
-#appView #homeView .weekly-confirm-pane[hidden],#appView #homeView .weekly-confirm-pane > [hidden]{ display:none; }
+#appView #homeView .weekly-confirm-panes[hidden]{ display:none; }
 #appView #homeView .weekly-confirm-parts{ display:flex; flex-direction:column; gap:6px; min-width:0; }
 #appView #homeView .weekly-confirm-parts:empty{ display:none; }
-#appView #homeView .weekly-confirm-pane .journal-hwpx-final{ margin:0; }
-#appView #homeView .weekly-flow-confirm{ display:flex; align-items:center; gap:6px; }
 /* 홈 [하루]의 '나한테 온 요청'·'잊지 말기' 상자 모양은 ui-standard.css 'UI-요청상자통일' 한 곳(S52-09, 공용 부품 notice-box.mjs). */
 /* 3. 2) 사업장 칸 안쪽 창 줄([주간 정리]). */
 #appView #homeView .weekly-flow-window{ min-width:0; padding:2px 0 0; }

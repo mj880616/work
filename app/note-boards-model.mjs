@@ -75,7 +75,7 @@ export function withBoardPlace(metadata, boardId, place) {
   const old = Object.hasOwn(boards, boardId) ? placeShape(boards[boardId]) : null;
   if (place) {
     const p = placeFields(place); // S69-88: 크기(w·h)·보드에 보일 글자(label)도 함께
-    if (old && ['x', 'y', 'r', 'z', 'w', 'h', 'label'].every(k => old[k] === p[k])) return null;
+    if (old && [...new Set([...Object.keys(old), ...Object.keys(p)])].every(k => old[k] === p[k])) return null; // BOARD-칸한종류: 꾸미기 칸까지(칸 목록을 따로 두지 않음)
     boards[boardId] = p;
   } else {
     if (!Object.hasOwn(boards, boardId)) return null;
