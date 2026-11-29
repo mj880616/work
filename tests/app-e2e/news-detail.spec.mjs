@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { openHome } from './helpers/home-entry.mjs';
+import { pickNowGroup } from './helpers/now-tabs.mjs';
 // S51-14 NEWS-전면개편 P4c 상세(docs/design/news-overhaul.md 맨 앞 D2′ 메모·6.2절, 시안 docs/design/mockups/news-overhaul.html ②·③):
 // 글을 누르면 저장 원문(app_feed_bodies 블록)이 바로 뜨고, 동시에 요약·시사점 만들기(ai-assist now_detail)를 시작한다.
 // AI가 늦어도 원문은 먼저 보이고, 요약·시사점 칸에만 '만드는 중' → 다 되면 그 칸만 채운다. 글자 크기 [−][+]는 서버(view_prefs.news_font, 공용 text-size.js — 읽을 거리와 같은 값).
@@ -58,7 +59,7 @@ async function start(page, width) {
     await page.locator('#mobileMenu nav button:visible', { hasText: '읽을 거리' }).click();
   } else await page.locator('#appView>.app-nav').getByRole('link', { name: '읽을 거리', exact: true }).click();
   await expect(page.locator('#outsideView')).toBeVisible();
-  await page.locator('#outsideRoot').getByRole('tab', { name: '사회운동' }).click();
+  await pickNowGroup(page, 'movement');
   await expect(page.locator('#outsideRoot [data-os-list] [data-nw-key]')).toHaveCount(3);
   return { errors, s, prefs };
 }
