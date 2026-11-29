@@ -200,7 +200,7 @@ for(const width of [390,1280])test.describe(`폴더 수정 ${width}`,()=>{
     const {s,errors}=await boot(page,width,{folders:[{id:'fa',project_id:'top-a',name:'가상 A',sort_order:1024}],items:[{document_id:'a-1',folder_id:'fa'}],trashMode:'missing'});
     let asked=0;page.on('dialog',d=>{asked++;d.dismiss()});await libraryTopMenu(page,'expand');
     await press(page,menuOf(page,'f:fa'),width);await press(page,action(page,'폴더 삭제'),width);
-    await expect(page.locator('#libraryFolderStatusLine')).toContainText('자료실 폴더 휴지통은 준비 중입니다');
+    await expect(page.locator('#libraryFolderStatusLine')).toContainText('업무 자료 폴더 휴지통은 준비 중입니다');
     expect(asked).toBe(0);expect(s.writes.filter(w=>w.method==='DELETE')).toEqual([]);expect(s.rpc.map(r=>r.fn)).toEqual(['app_trash_list']);
     await expect(libraryNode(page,'f:fa')).toBeAttached();expect(s.folders.map(f=>f.id)).toEqual(['fa']);
     expect(errors).toEqual([]);

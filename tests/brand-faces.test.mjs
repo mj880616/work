@@ -12,9 +12,9 @@ const read = file => readFileSync(new URL(`../${file}`, import.meta.url), 'utf8'
 // 얼굴 기능 전(main 7e50408) 메뉴 이름 그대로. 노동조합+ 얼굴에서는 한 글자도 달라지면 안 된다.
 const NOJO_MENU_LABELS = Object.freeze({
   // NAV-조직사업합침(2026-11-28 사용자 결정): 옛 [사업 관리]·[조직 관리] 두 메뉴는 [조직·사업] 하나(id team)다.
-  home: '홈', basket: '잊지 말기', reading: '저장한 글', calendar: '일정', note: '노트', library: '자료실', files: '파일',
-  brief: '브리핑 룸', team: '조직·사업', photos: '사진', outside: '읽을 거리', // S68-34(11/23 사용자): News → 읽을 거리, 읽을 거리 → 저장한 글
-  calls: '통화', telegram: '텔레그램 소식', arsenal: '아스날'
+  // NAV-파일·읽기합침(2026-11-28·11-29 사용자 결정): [파일](하위 업무 자료) · [읽기](하위 읽을 거리·저장한 글·아스날), 통화·텔레그램은 내 프로필 줄.
+  home: '홈', basket: '잊지 말기', read: '읽기', calendar: '일정', note: '노트', files: '파일',
+  brief: '브리핑 룸', team: '조직·사업', photos: '사진'
 });
 
 test('저장소의 얼굴은 nojo(지금 운영) 한 줄이고, 단어표가 비어 모든 글자가 그대로다', () => {
@@ -52,7 +52,10 @@ test('얼굴 두 벌은 같은 칸을 모두 갖고, 켜진 메뉴·화면은 �
   for (const off of ['outside', 'brief', 'arsenal', 'calls', 'telegram']) {
     assert.ok(!FACES.girok.menu.includes(off) && !FACES.girok.views.includes(off), `기록+에서 빠지는 ${off}`);
   }
-  for (const kept of ['home', 'basket', 'reading', 'calendar', 'note', 'library', 'files', 'team', 'photos']) {
+  for (const kept of ['reading', 'library']) assert.ok(FACES.girok.views.includes(kept), `기록+ [읽기]·[파일] 안 하위 화면 ${kept}`);
+  {
+  }
+  for (const kept of ['home', 'basket', 'read', 'calendar', 'note', 'files', 'team', 'photos']) {
     assert.ok(FACES.girok.menu.includes(kept), `기록+에 남는 ${kept}`);
   }
 });

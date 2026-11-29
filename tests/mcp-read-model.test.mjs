@@ -107,7 +107,7 @@ test('3판 영역: 다섯 칸, 가족 방만 기본 꺼짐, 칸이 없으면 기
 
 test('쓰기 기록 한 줄: 종류·동작·글자 수만, 되돌리기 거절 문구', () => {
   assert.equal(M.writeLabel({kind: 'note', action: 'edit'}), '노트 수정');
-  assert.equal(M.writeLabel({kind: 'update', action: 'trash'}), '업데이트 휴지통으로');
+  assert.equal(M.writeLabel({kind: 'update', action: 'trash'}), '잊지 말기 휴지통으로');
   assert.equal(M.writeChars({action: 'create', chars_before: 0, chars_after: 1200}), '1,200자');
   assert.equal(M.writeChars({action: 'edit', chars_before: 10, chars_after: 20}), '10→20자');
   assert.equal(M.undoError({message: 'CHANGED'}), '그 뒤에 또 바뀌어서 되돌리지 않았어요.');

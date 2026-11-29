@@ -54,7 +54,9 @@ test('Now 뉴스 412: 왼쪽 끝까지 밀어도 칸만 열림(S70-60), [숨기�
   // UI-스와이프메뉴만(S70-60): 끝까지 밀어도 숨기지 않고 [수정][저장][숨기기] 칸만 펼쳐진다.
   await swipe(item(page, 'c1'), -320);
   // HOME-읽을거리평가(W4): 맨 왼쪽 평가 칸(그림만 — 글자 없음 [좋아요]·[별로예요]) + [수정][저장][숨기기].
-  await expect(page.locator('#newsRoot [data-row-swipe-act="end"]')).toHaveText(['', '', '수정', '저장', '숨기기']);
+  // ROW-밀기칸작게: 모든 칸이 그림만 — 글자는 없고 이름은 aria-label.
+  await expect(page.locator('#newsRoot [data-row-swipe-act="end"]')).toHaveText(['', '', '', '', '']);
+  await expect.poll(() => page.locator('#newsRoot [data-row-swipe-act="end"]:not(.row-swipe-half)').evaluateAll(els => els.map(e => e.getAttribute('aria-label')))).toEqual(['수정', '저장', '숨기기']);
   await page.waitForTimeout(500);
   await expect(item(page, 'c1')).toHaveCount(1);
   expect(server.calls.filter(c => c.what === 'app_news_marks' && c.method !== 'GET')).toHaveLength(0);
@@ -94,7 +96,7 @@ test('Now 뉴스 412: 왼쪽으로 조금 밀면 칸 [보관][숨기기](줄 높
   await swipe(item(page, 'c1'), -50);
   const cells = page.locator('#newsRoot [data-row-swipe-act="end"]:not(.row-swipe-half)');
   await expect(cells).toHaveCount(3);
-  await expect(cells).toHaveText(['수정', '저장', '숨기기']);
+  await expect.poll(() => cells.evaluateAll(els => els.map(e => e.getAttribute('aria-label')))).toEqual(['수정', '저장', '숨기기']);
   await expect(page.locator('#newsRoot .row-swipe-ends > :first-child [data-row-swipe-key="like"]')).toHaveAttribute('aria-label', '좋아요');
   const rowBox = await item(page, 'c1').boundingBox(), cellBox = await cells.nth(2).boundingBox();
   expect(Math.abs(cellBox.height - rowBox.height)).toBeLessThan(2);

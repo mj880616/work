@@ -1464,6 +1464,21 @@ export function createCloudFilesHandler(options: CloudFilesOptions) {
     return m ? Number(m[1]) : null;
   }
 
+  // 작업표 줄 수(그 작업공간만). PostgREST count=exact, 본문 1행만. 세지 못하면 null(화면은 받은 줄로만 센다).
+  async function countJobs(ws: string, filter: string) {
+    const r = await call("db_jobs_count", `${SB}/rest/v1/${JOBS}?workspace_id=eq.${ws}${filter}&select=id&limit=1`, {
+      headers: { apikey: SERVICE, Authorization: `Bearer ${SERVICE}`, Accept: "application/json", Prefer: "count=exact" },
+    }).catch(() => null);
+    if (!r) return null;
+    await drop(r);
+    if (!r.ok) {
+      log("db_jobs_count_" + r.status);
+      return null;
+    }
+    const m = /\/(\d+)$/.exec(r.headers.get("content-range") || "");
+    return m ? Number(m[1]) : null;
+  }
+
   type Ctx = { workspaceId: string; userId: string; body: Record<string, unknown>; req: Request };
   const actions: Record<string, (c: Ctx) => Promise<Response>> = {
     // 맞춘 상태(두 출처). 클라우드를 부르지 않는다(연결 여부는 저장된 값만).
@@ -1941,11 +1956,27 @@ export function createCloudFilesHandler(options: CloudFilesOptions) {
       if (jobs.some((j) => j.status === "queued")) await kickTick(ws);
       return json({ ok: true, jobs: jobs.map(jobView) });
     },
-    // 목록: 기다림·보내는 중·일시 정지 전부 + 하루 안에 끝난 것. 멈춘 실행이 있으면 다시 깨운다(화면이 열려 있는 동안).
+    // 목록: 기다림·보내는 중·일시 정지(오래된 것부터 JOB_LIST_MAX줄 — 지금 보내는 줄이 늘 들어가게) + 하루 안에 끝난 것(새것부터 JOB_LIST_MAX줄).
+    //   FILES-옮기기한도없앰 ②: 폴더째 보내기에 개수 한도가 없어 줄이 JOB_LIST_MAX를 넘을 수 있다. 그때는 이번 묶음(가장 오래된 열린 줄 뒤에 넣은 줄)의
+    //   전체·끝난 개수를 세어(batch) 함께 준다 — 화면 전송 줄 'n/전체'. 개수만(count=exact), 이름·내용은 세지 않는다.
+    //   멈춘 실행이 있으면 다시 깨운다(화면이 열려 있는 동안).
     async job_list({ workspaceId: ws }) {
       const since = new Date(now() - JOB_LIST_HOURS * 3600 * 1000).toISOString();
-      const list = await rows("job_list", `${JOBS}?workspace_id=eq.${ws}&or=(status.in.(queued,running,paused),created_at.gt.${since})` +
+      const open = await rows("job_list", `${JOBS}?workspace_id=eq.${ws}&status=in.(queued,running,paused)` +
+        `&select=${JOB_COLUMNS}&order=created_at.asc&limit=${JOB_LIST_MAX}`);
+      const ended = await rows("job_list_ended", `${JOBS}?workspace_id=eq.${ws}&status=in.(done,failed,skipped)&created_at=gt.${since}` +
         `&select=${JOB_COLUMNS}&order=created_at.desc&limit=${JOB_LIST_MAX}`);
+      const list = [...open, ...ended].sort((a, b) => String(b.created_at || "").localeCompare(String(a.created_at || "")));
+      let batch: { total: number; ended: number } | null = null;
+      if (open.length && (open.length >= JOB_LIST_MAX || ended.length >= JOB_LIST_MAX)) {
+        const first = open.map((r) => String(r.created_at || "")).filter(Boolean).sort()[0];
+        if (first) {
+          const at0 = encodeURIComponent(first);
+          const total = await countJobs(ws, `&created_at=gte.${at0}`);
+          const done = await countJobs(ws, `&created_at=gte.${at0}&status=in.(done,failed,skipped)`);
+          if (total != null && done != null) batch = { total, ended: done };
+        }
+      }
       // 기기 줄(올리기)이 보내는 중인데 오래 소식이 없으면 화면이 닫힌 것 → 일시 정지로(H-6). 다시 열어 같은 파일을 고르면 남은 조각부터.
       const stale = deviceStale(list, now());
       if (stale.length) {
@@ -1956,7 +1987,7 @@ export function createCloudFilesHandler(options: CloudFilesOptions) {
         for (const x of list) if (hit.has(x.id)) x.status = "paused";
       }
       if (needsKick(list, now())) await kickTick(ws);
-      return json({ ok: true, jobs: list.map(jobView) });
+      return json({ ok: true, jobs: list.map(jobView), ...(batch ? { batch } : {}) });
     },
     // 멈춤: 기다림·보내는 중 → 일시 정지. 보내는 중인 큰 파일은 조각 하나를 마친 뒤 멈춘다(받은 조각은 자리에 남아 이어 하기에 씀).
     async job_pause({ workspaceId: ws, body: b }) {

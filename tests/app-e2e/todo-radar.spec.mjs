@@ -105,7 +105,7 @@ for(const width of [390,1280])test(`정리함: the suggested due is in the small
  await openInbox(page);
  const row=line(page,1);
  await expect(row.locator('.nbx-body')).toHaveText('가상 의견 제출');
- await expect(row.locator('.nbx-meta')).toHaveText('AI 제안업데이트에서 · 10/6 · 기한 10.9 (금)›');
+ await expect(row.locator('.nbx-meta')).toHaveText('AI 제안잊지 말기에서 · 10/6 · 기한 10.9 (금)›');
  // No due → no due text.
  await expect(line(page,2).locator('.nbx-meta')).not.toContainText('기한');
  // 2026-11-27 사용자 결정: [할 일로]는 바로 만들지 않고 고쳐 쓰는 할 일 창을 연다(옛 ⋯ [수정해서 할 일로]와 합침). 저장해야 만들어지고 줄이 빠진다.
@@ -154,7 +154,7 @@ for(const width of [390,1280])test(`정리함: [이미 함] moves the row to 이
  await openInbox(page);
  await expect(page.locator('#basketView')).not.toContainText('지난주 잊지 말기');
  const row=line(page,2);
- await expect(row.locator('.nbx-acts > button')).toHaveText(['할 일로','일정으로','업무 노트에','조직','사업','이미 함','×','⋯']);
+ await expect(row.locator('.nbx-acts > button')).toHaveText(['할 일로','일정으로','업무 노트에','이미 함','참고함','×','⋯']);
  expect(await noWideScroll(page)).toBe(true);
  await tap(page,btn(row,'이미 함'),width);
  await expect(row).toHaveCount(0);
@@ -216,7 +216,7 @@ for(const width of [412,884,1440])test(`정리함 telegram candidate: room in th
  await openInbox(page);
  const row=line(page,1);
  await expect(row.locator('.nbx-meta')).toHaveText('텔레그램가상 간부방 · 10/6 · 기한 10.9 (금)›');
- await expect(line(page,2).locator('.nbx-meta')).toHaveText('AI 제안업데이트에서 · 10/6›');
+ await expect(line(page,2).locator('.nbx-meta')).toHaveText('AI 제안잊지 말기에서 · 10/6›');
  expect(feedReads.length).toBeGreaterThanOrEqual(1);
  expect(feedReads[0]).toMatchObject({source:'eq.telegram',id:`in.(${TG_FEED})`,select:'id,room_key,room_label'});
  expect(await noWideScroll(page)).toBe(true);

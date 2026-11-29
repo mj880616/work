@@ -4,6 +4,7 @@
 import {test,expect} from '@playwright/test';
 import {openHome} from './helpers/home-entry.mjs';
 import {installTgServer,telegramRows} from './helpers/tg-room-day-server.mjs';
+import {clickView} from './helpers/shell-navigation.mjs';
 test.use({hasTouch:true});
 const SB='https://xmlkxfjeagycwttklxjw.supabase.co';
 // 첫 목록이 기다려도 되는 읽기(이것 밖은 모두 붙잡아 둔다).
@@ -34,7 +35,7 @@ async function fixture(page,{width=390,height=860,items=telegramRows(),hold=fals
  }});
  return {errors,calls,log,held,arm(){armed=true;},release(){releasing=true;for(const r of held.splice(0))r.fallback();}};
 }
-async function openMenu(page){await page.locator('#mobileMenuTab').click();await page.locator('#mobileMenu nav').getByRole('button',{name:'텔레그램 소식',exact:true}).click();}
+async function openMenu(page){await clickView(page,'telegram');} // NAV-파일·읽기합침 D: 내 프로필 메뉴 안 줄
 const rd=(view,key)=>view.locator(`[data-tg-rd="${key}"]`);
 
 test('텔레그램 첫 목록: 늦는 재료(요청·꼬리표·안 본 것·제목·고정·휴지통·조직·보낸 사람)를 기다리지 않고 그린 뒤, 오면 채운다',async({page})=>{

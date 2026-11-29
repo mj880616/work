@@ -1,14 +1,13 @@
 // S52-20 HOME-잊지말기한목록(요청함 11/07 14:37, 시안 docs/design/mockups/forget-one-list.html, 명진 14:44 '좋은데') ① 한 목록:
 // - 정리함 화면 안은 칸 나눔 없이 한 목록, 새 것이 위. 텔레그램 요청·챙길 것·가족(잊지 말기 제안)·업데이트가 같은 줄(공용 notice-box)·같은 버튼
 //   [할 일로][일정으로][노트로][이미 함] ×. 출처는 아래 작은 줄 맨 앞 흐린 꼬리표.
-// FORGET-소식바로잡기(요청함 11/09 01:45, 시안 docs/design/mockups/forget-news-fix.html): 모든 줄(가족 빼고) 같은 일곱
-//   [할 일로][일정으로][노트로][조직][사업][이미 함] × — 원래 다섯 + [조직][사업]. 폰·폴드·PC에서 버튼 줄은 한 줄.
+// FORGET-참고함(2026-11-29 사용자 결정 "참고함은 무시와 구분하기 위한 개념. 도움은 됐다는 소리. 무시는 도움도 안 됐다는 소리. 조직 사업 삭제 잘 안 씀"):
+//   모든 줄(가족 포함) 같은 버튼 [할 일로][일정으로][노트로][이미 함][참고함] ×. 옛 [조직][사업]은 없다. 폰·폴드·PC에서 버튼 줄은 한 줄.
 // - S71-58 FORGET-처리전만(사용자 결정 2026-11-26): 보기·출처 거르기([처리 전 ▾])는 없다 — 목록은 늘 처리 전(forget-pending-only.spec.mjs).
 // - 각 버튼 동작은 기존 길 그대로(후보 상태 칸·가족 상태 칸·업데이트 보류 칸). 서버는 흉내, 글·이름은 모두 지어낸 것(가족 이름·번호·방 이름 없음).
 import {test,expect} from '@playwright/test';
 import {openHome} from './helpers/home-entry.mjs';
 import {pressRowAct} from './helpers/nbx-act.mjs';
-import {pressName} from './helpers/area-org-picker.mjs';
 const SB='https://xmlkxfjeagycwttklxjw.supabase.co';
 const cid=n=>`c0000000-0000-4000-8000-${String(n).padStart(12,'0')}`;
 const fid=n=>`a0000000-0000-4000-8000-${String(n).padStart(12,'0')}`;
@@ -101,23 +100,24 @@ const noWide=page=>page.evaluate(()=>document.documentElement.scrollWidth<=inner
 // 버튼 줄이 한 줄인가: 모든 버튼의 세로 범위가 겹친다(가장 아래 버튼의 위가 가장 위 버튼의 아래보다 위). right = 가장 오른쪽 끝.
 const oneLine=gs=>gs.map(g=>{const bs=[...g.children].filter(b=>b.getClientRects().length).map(b=>b.getBoundingClientRect());return {one:Math.max(...bs.map(b=>b.top))<Math.min(...bs.map(b=>b.bottom)),right:Math.max(...bs.map(b=>b.right))};});
 
-for(const width of [390,884,1280])test(`${width}px: 칸 나눔 없이 한 목록(새 것이 위), 같은 줄·같은 버튼 일곱, 출처 꼬리표, 가족만 [조직][사업] 없음`,async({page},info)=>{
+for(const width of [390,884,1280])test(`${width}px: 칸 나눔 없이 한 목록(새 것이 위), 같은 줄·같은 버튼(참고함 포함, 조직·사업 없음), 출처 꼬리표`,async({page},info)=>{
   await fixture(page,{width});
   await expect(list(page).locator('[data-nbx-row]')).toHaveCount(4);
   // 새 것이 위: 업데이트(04:00) → 챙길 것(03:00) → 가족(02:30) → 텔레그램(01:00).
   expect(await list(page).locator('[data-nbx-row]').evaluateAll(ls=>ls.map(l=>l.dataset.nbxRow))).toEqual([`u:${uid(1)}`,`c:${cid(3)}`,`f:${famId}`,`c:${cid(1)}`]);
-  await expect(list(page).locator('.nbx-src')).toHaveText(['업데이트','AI 제안','가족','텔레그램']);
+  await expect(list(page).locator('.nbx-src')).toHaveText(['AI 제안','가족','텔레그램']);
   await expect(line(page,`c:${cid(1)}`).locator('.nbx-meta')).toHaveText('텔레그램가상 지부방 · 10/6›');
-  await expect(line(page,`c:${cid(3)}`).locator('.nbx-meta')).toHaveText('AI 제안업데이트에서 · 10/6›');
-  // UI-잊지말기줄단추: 줄마다 같은 버튼(+ ⋯ 하나). 폰은 [할 일로] + 노트 갈래 + [이미 함] ⋯ 만 보이고, PC는 버튼 전부(마우스 올린 줄만 보임 — 아래 시험).
+  await expect(line(page,`c:${cid(3)}`).locator('.nbx-meta')).toHaveText('AI 제안잊지 말기에서 · 10/6›');
+  // UI-잊지말기줄단추: 줄마다 같은 버튼(+ ⋯ 하나). 폰은 [할 일로] + 노트 갈래 + [이미 함][참고함] ⋯ 만 보이고, PC는 버튼 전부(마우스 올린 줄만 보임 — 아래 시험).
   // FORGET-업무노트: [노트로] 자리가 [업무 노트에][가족 노트에](가족 기능 계정), 가족 줄은 [가족 노트에]만.
-  const seven=['할 일로','일정으로','업무 노트에','가족 노트에','조직','사업','이미 함','×'];
-  await expect(line(page,`c:${cid(1)}`).locator('.nbx-acts > button')).toHaveText([...seven,'⋯']);
-  await expect(line(page,`f:${famId}`).locator('.nbx-acts > button')).toHaveText(['할 일로','일정으로','가족 노트에','이미 함','×','⋯']);
-  await expect(line(page,`c:${cid(3)}`).locator('.nbx-acts > button')).toHaveText([...seven,'⋯']);
-  await expect(line(page,`u:${uid(1)}`).locator('.nbx-acts > button')).toHaveText([...seven,'⋯']);
+  const all=['할 일로','일정으로','업무 노트에','가족 노트에','이미 함','참고함','×'],fam=['할 일로','일정으로','가족 노트에','이미 함','참고함','×'];
+  await expect(line(page,`c:${cid(1)}`).locator('.nbx-acts > button')).toHaveText([...all,'⋯']);
+  await expect(line(page,`f:${famId}`).locator('.nbx-acts > button')).toHaveText([...fam,'⋯']);
+  await expect(line(page,`c:${cid(3)}`).locator('.nbx-acts > button')).toHaveText([...all,'⋯']);
+  await expect(line(page,`u:${uid(1)}`).locator('.nbx-acts > button')).toHaveText([...all,'⋯']);
+  await expect(list(page).locator('[data-nbx-act="org"],[data-nbx-act="area"]')).toHaveCount(0);
   const phone=width<761;
-  for(const r of [`c:${cid(1)}`,`f:${famId}`,`c:${cid(3)}`,`u:${uid(1)}`])await expect(line(page,r).locator('.nbx-acts > button:visible')).toHaveText(phone?(r.startsWith('f:')?['할 일로','가족 노트에','이미 함','⋯']:['할 일로','업무 노트에','가족 노트에','이미 함','⋯']):r.startsWith('f:')?['할 일로','일정으로','가족 노트에','이미 함','×','⋯']:[...seven,'⋯']);
+  for(const r of [`c:${cid(1)}`,`f:${famId}`,`c:${cid(3)}`,`u:${uid(1)}`])await expect(line(page,r).locator('.nbx-acts > button:visible')).toHaveText(phone?(r.startsWith('f:')?['할 일로','가족 노트에','이미 함','참고함','⋯']:['할 일로','업무 노트에','가족 노트에','이미 함','참고함','⋯']):r.startsWith('f:')?[...fam,'⋯']:[...all,'⋯']);
   // 버튼 줄은 줄마다 한 줄(두 줄로 꺾이지 않음)이고 화면 밖으로 나가지 않는다.
   const rows=await list(page).locator('[data-nbx-row] .nbx-acts').evaluateAll(oneLine);
   for(const r of rows){expect(r.one).toBe(true);expect(r.right).toBeLessThanOrEqual(width);}
@@ -164,15 +164,19 @@ test('버튼 동작은 기존 길 그대로: 후보 [이미 함]·[×], 가족 [
   await expect(line(page,`u:${uid(1)}`)).toBeVisible();
 });
 
-test('업데이트 줄: 내용을 누르면 그 업데이트가 열리고, [조직]은 연결하기와 조직 선택 창을 연다',async({page})=>{
-  await fixture(page,{width:1280});
+test('업데이트 줄: 내용을 누르면 그 업데이트가 열리고, [참고함]은 보류로 빼고 \'참고했어요\' 되돌리기',async({page})=>{
+  const {notePatches}=await fixture(page,{width:1280});
   await line(page,`u:${uid(1)}`).locator('[data-basket-row]').click();
   await expect(page.locator('[data-basket-detail]')).toBeVisible();
   await page.goBack();
   await expect(line(page,`u:${uid(1)}`)).toBeVisible();
-  await pressRowAct(page,line(page,`u:${uid(1)}`),'org');
-  await expect(page.locator('[data-basket-detail] [data-manual-pick="organization"]')).toBeVisible();
-  await expect(page.getByRole('dialog',{name:'담당조직 선택'})).toBeVisible();
+  await pressRowAct(page,line(page,`u:${uid(1)}`),'noted');
+  await expect(line(page,`u:${uid(1)}`)).toHaveCount(0);
+  await expect.poll(()=>notePatches.length).toBe(1);expect(notePatches[0].body.archived_at).toBeTruthy();
+  await expect(page.locator('[data-undo-notice]')).toContainText('참고했어요.');
+  await page.locator('[data-undo-action]').click();
+  await expect.poll(()=>notePatches.length).toBe(2);expect(notePatches[1].body).toMatchObject({archived_at:null});
+  await expect(line(page,`u:${uid(1)}`)).toBeVisible();
 });
 
 test('가족 기능이 없는 작업공간은 가족 줄이 없고(서버 기능 목록), 나머지는 같은 한 목록',async({page})=>{
@@ -277,15 +281,15 @@ test('412: 그 자리 PIN 창은 [취소]·뒤로가기로 창만 닫히고 그�
 });
 
 // FORGET-소식합치기(요청함 11/08 21:02~21:19, 시안 docs/design/mockups/forget-news-link.html): 업무일지 '기억할 통화·텔레그램' 줄이
-// 잊지 말기 한 목록에 출처 '소식'으로 들어온다. → 소식바로잡기: 버튼은 다른 줄과 같은 일곱(옛 ⋯·[무시] 없음), '조직 › ○○에 넣기'는 [조직] 창 맨 위.
-for(const width of [390,884,1280])test(`소식 줄: '소식 · 텔레그램/통화' 꼬리표·같은 버튼 일곱(한 줄), 처리 전 소식도 빨간 숫자에 셈 ${width}`,async({page})=>{
+// 잊지 말기 한 목록에 출처 '소식'으로 들어온다. 버튼은 다른 줄과 같다(FORGET-참고함: [참고함] 있음, [조직][사업] 없음).
+for(const width of [390,884,1280])test(`소식 줄: '소식 · 텔레그램/통화' 꼬리표·같은 버튼(한 줄), 처리 전 소식도 빨간 숫자에 셈 ${width}`,async({page})=>{
   const news=[newsRow(2,{org_name:'가상 지부'}),newsRow(4,{source:'call',line:'가상 통화 소식'}),newsRow(6,{status:'kept',final_line:'가상 넣은 소식',decided_at:'2026-10-06T07:00:00Z'})];
   const {asked}=await fixture(page,{width,news});
   await expect(list(page).locator('[data-forget-src="news"]')).toHaveCount(2);
   await expect(line(page,`n:${nid(2)}`).locator('.nbx-src')).toHaveText('소식 · 텔레그램');
   await expect(line(page,`n:${nid(4)}`).locator('.nbx-src')).toHaveText('소식 · 통화');
   await expect(line(page,`n:${nid(2)}`).locator('.nbx-body')).toHaveText('가상 지부 · 가상 소식 2');
-  for(const n of [2,4])await expect(line(page,`n:${nid(n)}`).locator('.nbx-acts > button')).toHaveText(['할 일로','일정으로','업무 노트에','가족 노트에','조직','사업','이미 함','×','⋯']);
+  for(const n of [2,4])await expect(line(page,`n:${nid(n)}`).locator('.nbx-acts > button')).toHaveText(['할 일로','일정으로','업무 노트에','가족 노트에','이미 함','참고함','×','⋯']);
   await expect(list(page).locator('[data-forget-news-more]')).toHaveCount(0);
   for(const r of await list(page).locator('[data-forget-src="news"] .nbx-acts').evaluateAll(oneLine)){expect(r.one).toBe(true);expect(r.right).toBeLessThanOrEqual(width);}
   // 처리 전 수: 업데이트 1 + 챙길 것 1 + 텔레그램 요청 1 + 가족 1 + 소식 2 = 6 (메뉴 '홈' 표시와 같은 숫자).
@@ -295,117 +299,65 @@ for(const width of [390,884,1280])test(`소식 줄: '소식 · 텔레그램/통�
   await expect(line(page,`n:${nid(6)}`)).toHaveCount(0);
   expect(await noWide(page)).toBe(true);
 });
-test('소식 줄 [조직]: 창 맨 위 \'조직 › 가상 지부에 넣기\'로 담당조직 기록(이번 주 조직보고 제안 길), 맞는 조직 없으면 그 줄 없음, ×는 무시·되돌리기',async({page})=>{
-  const news=[newsRow(2,{org_name:'가상지부'}),newsRow(4,{org_name:'모르는 팀'})];
-  const {newsPatches,orgPosts}=await fixture(page,{width:1280,news});
-  await pressRowAct(page,line(page,`n:${nid(2)}`),'org');
-  const sheet=page.locator('#areaOrgPickSheet');
-  await expect(sheet).toBeVisible();
-  await expect(sheet.locator('.aop-list [data-sheet-value]').first()).toHaveText('조직 › 가상 지부에 넣기');
-  await sheet.locator('[data-forget-org-match] [data-sheet-value]').click();
-  await expect.poll(()=>orgPosts.length).toBe(1);
-  expect(orgPosts[0]).toMatchObject({organization_id:'d0000000-0000-4000-8000-000000000001',raw_text:'가상 소식 2'});
-  await expect.poll(()=>newsPatches.length).toBe(1);
-  expect(newsPatches[0]).toMatchObject({id:nid(2),body:{status:'kept',final_line:'가상 소식 2',drop_reason:null}});
-  await expect(line(page,`n:${nid(2)}`)).toHaveCount(0);
-  // 담당조직과 이름이 안 맞으면 맨 위 한 번에 넣기 줄은 없다(목록에서 직접 선택).
-  await pressRowAct(page,line(page,`n:${nid(4)}`),'org');
-  await expect(sheet).toBeVisible();
-  await expect(sheet.locator('[data-forget-org-match]')).toHaveCount(0);
-  await page.keyboard.press('Escape');
-  await expect(sheet).toBeHidden();
+test('소식 줄: ×는 무시(dropped)·되돌리기, [이미 함]은 처리함(kept)',async({page})=>{
+  const news=[newsRow(4,{org_name:'모르는 팀'})];
+  const {newsPatches}=await fixture(page,{width:1280,news});
   await pressRowAct(page,line(page,`n:${nid(4)}`),'dismissed');
-  await expect.poll(()=>newsPatches.length).toBe(2);
-  expect(newsPatches[1]).toMatchObject({id:nid(4),body:{status:'dropped'}});
+  await expect.poll(()=>newsPatches.length).toBe(1);
+  expect(newsPatches[0]).toMatchObject({id:nid(4),body:{status:'dropped'}});
   await expect(line(page,`n:${nid(4)}`)).toHaveCount(0);
   await page.locator('[data-undo-action]').click();
-  await expect.poll(()=>newsPatches.length).toBe(3);
-  expect(newsPatches[2]).toMatchObject({id:nid(4),body:{status:'suggested',decided_at:null}});
+  await expect.poll(()=>newsPatches.length).toBe(2);
+  expect(newsPatches[1]).toMatchObject({id:nid(4),body:{status:'suggested',decided_at:null}});
   await expect(line(page,`n:${nid(4)}`)).toBeVisible();
-  // [이미 함]: 처리함(kept)으로 빼고 되돌리기.
   await line(page,`n:${nid(4)}`).locator('[data-nbx-act="done"]').click();
-  await expect.poll(()=>newsPatches.length).toBe(4);
-  expect(newsPatches[3]).toMatchObject({id:nid(4),body:{status:'kept',final_line:'가상 소식 4'}});
+  await expect.poll(()=>newsPatches.length).toBe(3);
+  expect(newsPatches[2]).toMatchObject({id:nid(4),body:{status:'kept',final_line:'가상 소식 4'}});
   await expect(line(page,`n:${nid(4)}`)).toHaveCount(0);
 });
-test('텔레그램 요청 [조직]: 고른 담당조직 기록으로 넣고 후보는 이미 함(done)으로 뺀다',async({page})=>{
-  const {patches,orgPosts}=await fixture(page,{width:390});
-  await pressRowAct(page,line(page,`c:${cid(1)}`),'org');
-  const sheet=page.locator('#areaOrgPickSheet');
-  await expect(sheet).toBeVisible();
-  await sheet.locator('.aop-list [data-sheet-value="o:d0000000-0000-4000-8000-000000000001"]').click();
-  await expect.poll(()=>orgPosts.length).toBe(1);
-  expect(orgPosts[0]).toMatchObject({organization_id:'d0000000-0000-4000-8000-000000000001',raw_text:'가짜 요청 1'});
-  await expect.poll(()=>patches.length).toBe(1);
-  expect(patches[0]).toMatchObject({id:cid(1),from:'open',body:{status:'done'}});
-  await expect(line(page,`c:${cid(1)}`)).toHaveCount(0);
-});
-// FORGET-넣기되돌리기(요청함 11/12 09:16, 명진 09:46 'ㅇ'): [조직]·[사업]으로 넣으면 '○○ 기록에 넣었어요 · [되돌리기]'(2초, 공용 알림).
-// [되돌리기] = 넣을 때 받은 id로 그 한 줄만 기존 소유자 삭제 길로 지우고, 원래 줄을 처리 전으로 되살린다 → 다시 넣을 수 있다.
-const ORG='d0000000-0000-4000-8000-000000000001';
+// FORGET-참고함: [참고함] = 옮기진 않지만 알려 준 게 도움이 됨. 누르면 줄이 빠지고 공용 되돌리기 알림 '참고했어요' + [되돌리기].
+// 서버에는 출처마다 [무시]와 다른 값: 후보 = 상태 dismissed + 결과 기록 noted(무시는 결과 기록 dismissed), 소식 = 상태 noted(무시는 dropped), 가족 = 상태 noted(무시는 dismissed).
 const undoBox=page=>page.locator('[data-undo-notice]');
-for(const width of [412,1280])test(`소식 줄 [조직] → [되돌리기]: 넣은 조직 기록 한 줄 삭제·소식 줄 처리 전으로, 다시 [조직]으로 넣기 ${width}`,async({page},info)=>{
-  const news=[newsRow(2,{org_name:'가상지부'})];
-  const {newsPatches,orgPosts,orgDeletes}=await fixture(page,{width,news});
-  await pressRowAct(page,line(page,`n:${nid(2)}`),'org');
-  await page.locator('#areaOrgPickSheet [data-forget-org-match] [data-sheet-value]').click();
-  await expect.poll(()=>orgPosts.length).toBe(1);
-  await expect(undoBox(page)).toContainText('가상 지부 기록에 넣었어요.');
+for(const width of [412,1280])test(`[참고함]: 줄이 빠지고 '참고했어요' 되돌리기, 서버에는 무시와 다른 값(후보·소식·가족), 새로고침 뒤에도 안 보임 ${width}`,async({page})=>{
+  const news=[newsRow(2)];
+  const fx=await fixture(page,{width,news});
+  const {patches,feedback,newsPatches,famPatches}=fx;
+  // 후보(텔레그램 요청): 상태 dismissed + 결과 기록 noted.
+  await pressRowAct(page,line(page,`c:${cid(1)}`),'noted');
+  await expect(line(page,`c:${cid(1)}`)).toHaveCount(0);
+  await expect(undoBox(page)).toContainText('참고했어요.');
   await expect(undoBox(page).locator('[data-undo-action]')).toHaveText('되돌리기');
-  await expect(line(page,`n:${nid(2)}`)).toHaveCount(0);
-  await page.screenshot({path:info.outputPath(`forget-save-undo-${width}.png`)});
+  expect(patches[0]).toMatchObject({id:cid(1),from:'open',body:{status:'dismissed'}});
+  await expect.poll(()=>feedback.length).toBe(1);expect(feedback[0]).toMatchObject({candidate_id:cid(1),outcome:'noted'});
   await undoBox(page).locator('[data-undo-action]').click();
-  await expect.poll(()=>orgDeletes.length).toBe(1);
-  expect(orgDeletes[0]).toEqual({id:'eq.e1000000-0000-4000-8000-000000000001',org:`eq.${ORG}`});
-  await expect.poll(()=>newsPatches.length).toBe(2);
-  expect(newsPatches[1]).toMatchObject({id:nid(2),body:{status:'suggested',final_line:null,decided_at:null}});
-  await expect(undoBox(page)).toContainText('기록에서 빼고 다시 보이게 했어요.');
-  await expect(line(page,`n:${nid(2)}`)).toBeVisible();
-  // 다시 [조직] → 다시 넣는다(되돌린 줄은 처리 전 그대로).
-  await pressRowAct(page,line(page,`n:${nid(2)}`),'org');
-  await page.locator('#areaOrgPickSheet .aop-list [data-sheet-value="o:'+ORG+'"][title="가상 지부"]').click();
-  await expect.poll(()=>orgPosts.length).toBe(2);
-  await expect.poll(()=>newsPatches.length).toBe(3);
-  expect(newsPatches[2]).toMatchObject({id:nid(2),body:{status:'kept'}});
+  await expect.poll(()=>patches.length).toBe(2);expect(patches[1]).toMatchObject({id:cid(1),from:'dismissed',body:{status:'open'}});
+  await expect(line(page,`c:${cid(1)}`)).toBeVisible();
+  // [무시]는 다른 값(결과 기록 dismissed).
+  await pressRowAct(page,line(page,`c:${cid(3)}`),'dismissed');
+  await expect.poll(()=>feedback.length).toBe(2);expect(feedback[1]).toMatchObject({candidate_id:cid(3),outcome:'dismissed'});
+  expect(feedback[1].outcome).not.toBe(feedback[0].outcome);
+  // 소식: 상태 noted.
+  await pressRowAct(page,line(page,`n:${nid(2)}`),'noted');
+  await expect.poll(()=>newsPatches.length).toBe(1);
+  expect(newsPatches[0]).toMatchObject({id:nid(2),body:{status:'noted',final_line:null}});
+  await expect(line(page,`n:${nid(2)}`)).toHaveCount(0);
+  await expect(undoBox(page)).toContainText('참고했어요.');
+  // 가족: 상태 noted.
+  await pressRowAct(page,line(page,`f:${famId}`),'noted');
+  await expect.poll(()=>famPatches.length).toBe(1);expect(famPatches[0]).toMatchObject({status:'noted'});
+  await expect(line(page,`f:${famId}`)).toHaveCount(0);
+  // 후보를 다시 [참고함] → 서버(흉내) 상태가 dismissed라 새로고침 뒤에도 처리 전 목록에 없다. 소식 줄도 noted라 없다.
+  await pressRowAct(page,line(page,`c:${cid(1)}`),'noted');
+  await expect.poll(()=>feedback.length).toBe(3);expect(feedback[2]).toMatchObject({candidate_id:cid(1),outcome:'noted'});
+  await page.reload();
+  await expect(page.locator('#appView')).toHaveClass(/kptu-ui-ready/,{timeout:20000});
+  await page.evaluate(()=>window.KPTURouter.go('basket'));
+  await expect(page.locator('#basketView [data-forget-section]')).toBeVisible();
+  await expect(line(page,`c:${cid(3)}`)).toHaveCount(0);
+  await expect(line(page,`u:${uid(1)}`)).toBeVisible();
+  await expect(line(page,`c:${cid(1)}`)).toHaveCount(0);
   await expect(line(page,`n:${nid(2)}`)).toHaveCount(0);
   expect(await noWide(page)).toBe(true);
-});
-test('소식 줄 [사업] → [되돌리기]: 넣은 사업 기록 한 줄 삭제·소식 줄 처리 전으로',async({page})=>{
-  const news=[newsRow(2)];
-  const {newsPatches,bizPosts,bizDeletes}=await fixture(page,{width:1280,news});
-  await pressRowAct(page,line(page,`n:${nid(2)}`),'area');
-  await pressName(page,'테스트 프로젝트');
-  await expect.poll(()=>bizPosts.length).toBe(1);
-  expect(bizPosts[0]).toMatchObject({space_id:'p',body:'가상 소식 2',source_kind:'memorable',source_id:nid(2)});
-  await expect(undoBox(page)).toContainText('테스트 프로젝트 기록에 넣었어요.');
-  await undoBox(page).locator('[data-undo-action]').click();
-  await expect.poll(()=>bizDeletes.length).toBe(1);
-  expect(bizDeletes[0].id).toBe('eq.e2000000-0000-4000-8000-000000000001');
-  await expect.poll(()=>newsPatches.length).toBe(2);
-  expect(newsPatches[1]).toMatchObject({id:nid(2),body:{status:'suggested'}});
-  await expect(line(page,`n:${nid(2)}`)).toBeVisible();
-});
-test('텔레그램 요청 [조직] → [되돌리기]: 조직 기록 한 줄 삭제·후보 처리 전(done → open)',async({page})=>{
-  const {patches,orgPosts,orgDeletes}=await fixture(page,{width:412});
-  await pressRowAct(page,line(page,`c:${cid(1)}`),'org');
-  await page.locator('#areaOrgPickSheet .aop-list [data-sheet-value="o:'+ORG+'"]').click();
-  await expect.poll(()=>patches.length).toBe(1);
-  await expect(undoBox(page)).toContainText('가상 지부 기록에 넣었어요.');
-  await undoBox(page).locator('[data-undo-action]').click();
-  await expect.poll(()=>orgDeletes.length).toBe(1);
-  await expect.poll(()=>patches.length).toBe(2);
-  expect(patches[1]).toMatchObject({id:cid(1),from:'done',body:{status:'open',decided_at:null}});
-  await expect(line(page,`c:${cid(1)}`)).toBeVisible();
-  expect(orgPosts.length).toBe(1);
-});
-test('기록은 뺐지만 줄 되살리기가 실패하면 그대로 알린다(반쯤 된 것을 숨기지 않음)',async({page})=>{
-  const news=[newsRow(2,{org_name:'가상지부'})];
-  const {orgDeletes}=await fixture(page,{width:1280,news,failReopen:true});
-  await pressRowAct(page,line(page,`n:${nid(2)}`),'org');
-  await page.locator('#areaOrgPickSheet [data-forget-org-match] [data-sheet-value]').click();
-  await undoBox(page).locator('[data-undo-action]').click();
-  await expect.poll(()=>orgDeletes.length).toBe(1);
-  await expect(undoBox(page)).toContainText('기록은 뺐지만 이 줄을 다시 보이게 하지 못했어요.');
 });
 // FORGET-소식바로잡기 ②⑤: AI가 정한 종류·이유(app_journal_memorable_picks를 붙여 읽음) — 줄 밑 이유 한 줄, 맞는 버튼만 굵게(누르는 건 사람).
 // 종류가 없는 옛 기준 줄은 처리 전·빨간 숫자에 들지 않는다.
@@ -417,10 +369,11 @@ for(const width of [390,1280])test(`소식 줄 새 기준: 이유 한 줄 + 맞�
   await expect(list(page).locator('[data-forget-src="news"]')).toHaveCount(2);
   await expect(line(page,`n:${nid(5)}`)).toHaveCount(0);
   await expect(line(page,`n:${nid(2)}`).locator('.nbx-why')).toHaveText('조직보고 · 가상 지부');
-  await expect(line(page,`n:${nid(2)}`).locator('[data-nbx-hint]')).toHaveText('조직');
+  // FORGET-참고함: AI가 조직(org)으로 고른 줄은 [조직] 버튼이 없어 굵게 할 버튼이 없다(이유 한 줄은 그대로).
+  await expect(line(page,`n:${nid(2)}`).locator('[data-nbx-hint]')).toHaveCount(0);
   await expect(line(page,`n:${nid(4)}`).locator('[data-nbx-hint]')).toHaveText('일정으로');
-  await expect(line(page,`n:${nid(4)}`).locator('.nbx-acts > button')).toHaveText(['할 일로','일정으로','업무 노트에','가족 노트에','조직','사업','이미 함','×','⋯']);
-  const w=await line(page,`n:${nid(2)}`).locator('[data-nbx-hint]').evaluate(b=>Number(getComputedStyle(b).fontWeight));
+  await expect(line(page,`n:${nid(4)}`).locator('.nbx-acts > button')).toHaveText(['할 일로','일정으로','업무 노트에','가족 노트에','이미 함','참고함','×','⋯']);
+  const w=await line(page,`n:${nid(4)}`).locator('[data-nbx-hint]').evaluate(b=>Number(getComputedStyle(b).fontWeight));
   expect(w).toBeGreaterThan(400);expect(w).toBeLessThanOrEqual(500);
   // 업데이트 1 + 챙길 것 1 + 텔레그램 요청 1 + 가족 1 + 새 기준 소식 2 = 6(옛 기준 1은 세지 않음).
   await expect(page.locator('#appView')).toHaveAttribute('data-home-asks','6');
@@ -444,8 +397,8 @@ test('운영자 기능(통화·텔레그램)이 없는 작업공간은 소식 �
   expect(asked).toEqual([]);
 });
 
-// UI-잊지말기줄단추(요청함 11/10 11:23, 명진 '추천대로' — 11/7 줄 단추 결정을 바꿈): 폰은 줄에 [할 일로][이미 함] ⋯ 만,
-// [일정으로][노트로][조직][사업]·×([무시])는 ⋯ 메뉴 안 같은 이름. PC는 마우스를 올린 줄·키보드 초점 줄에만 버튼 전부(할 일 줄과 같은 방식),
+// UI-잊지말기줄단추(요청함 11/10 11:23, 명진 '추천대로' — 11/7 줄 단추 결정을 바꿈): 폰은 줄에 [할 일로][이미 함][참고함] ⋯ 만,
+// [일정으로][노트로]·×([무시])는 ⋯ 메뉴 안 같은 이름([참고함]도 메뉴에 같은 이름). PC는 마우스를 올린 줄·키보드 초점 줄에만 버튼 전부(할 일 줄과 같은 방식),
 // 우클릭은 그 줄 ⋯ 메뉴. 사진: FORGET_ROW_SHOTS 폴더가 있으면 docs/design/screens/s56-7/ 용으로 남긴다.
 const ROW_SHOTS=process.env.FORGET_ROW_SHOTS||'';
 const opacity=l=>l.evaluate(e=>Number(getComputedStyle(e).opacity));
@@ -457,7 +410,7 @@ test('PC 1280: 버튼은 마우스 올린 줄·초점 줄에만 전부 보이고
   await b.locator('.nbx-body').hover();
   expect(await opacity(b.locator('.nbx-acts'))).toBe(1);
   expect(await opacity(a.locator('.nbx-acts'))).toBe(0);
-  await expect(b.locator('.nbx-acts > button:visible')).toHaveText(['할 일로','일정으로','업무 노트에','가족 노트에','조직','사업','이미 함','×','⋯']);
+  await expect(b.locator('.nbx-acts > button:visible')).toHaveText(['할 일로','일정으로','업무 노트에','가족 노트에','이미 함','참고함','×','⋯']);
   if(ROW_SHOTS)await page.screenshot({path:`${ROW_SHOTS}/forget-row-pc-1280.png`});
   await page.screenshot({path:info.outputPath('forget-row-pc-1280.png')});
   // 키보드: 마우스가 없어도 초점이 줄 안 버튼에 오면 그 줄 버튼이 보인다.
@@ -469,12 +422,12 @@ test('PC 1280: 버튼은 마우스 올린 줄·초점 줄에만 전부 보이고
   await a.locator('.nbx-meta').click({button:'right'});
   const menu=page.locator('#forgetRowMenu');
   await expect(menu).toBeVisible();
-  await expect(menu.locator('button')).toHaveText(['일정으로','다른 노트에','조직','사업','무시','내 일 아님']);
+  await expect(menu.locator('button')).toHaveText(['참고함','일정으로','다른 노트에','무시','내 일 아님']);
   await page.keyboard.press('Escape');
   await expect(menu).toBeHidden();
   // 텔레그램 줄 ⋯ 메뉴: 기존 셋 없이 접힌 다섯. [무시] = ×와 같은 길(무시로 빼고 되돌리기).
   await b.locator('.nbx-more').click();
-  await expect(menu.locator('button')).toHaveText(['일정으로','다른 노트에','조직','사업','무시']);
+  await expect(menu.locator('button')).toHaveText(['참고함','일정으로','다른 노트에','무시']);
   await menu.getByRole('button',{name:'무시',exact:true}).click();
   await expect(b).toHaveCount(0);
   expect(patches[0]).toMatchObject({id:cid(1),from:'open',body:{status:'dismissed'}});
@@ -482,34 +435,39 @@ test('PC 1280: 버튼은 마우스 올린 줄·초점 줄에만 전부 보이고
   await expect(line(page,`c:${cid(1)}`)).toBeVisible();
 });
 
-for(const width of [412,884])test(`폰 ${width}(터치): 줄에는 [할 일로] 노트 갈래 [이미 함] ⋯ 만, ⋯ 메뉴의 같은 이름으로 나머지가 그대로 된다`,async({browser},info)=>{
+// FORGET-참고함: 폴드 접힘(344)·폰 412·폴드 펼침 884 모두 줄 버튼은 한 줄·넘침 없음.
+for(const width of [344,412,884])test(`폰 ${width}(터치): 줄에는 [할 일로] 노트 갈래 [이미 함][참고함] ⋯ 만, ⋯ 메뉴의 같은 이름으로 나머지가 그대로 된다`,async({browser},info)=>{
   const ctx=await browser.newContext({hasTouch:true,isMobile:width<761,viewport:{width,height:900}});
   const page=await ctx.newPage();
-  const {patches,famPatches,notePatches,orgPosts}=await fixture(page,{width});
-  for(const r of [`c:${cid(1)}`,`c:${cid(3)}`,`f:${famId}`,`u:${uid(1)}`])await expect(line(page,r).locator('.nbx-acts > button:visible')).toHaveText(r.startsWith('f:')?['할 일로','가족 노트에','이미 함','⋯']:['할 일로','업무 노트에','가족 노트에','이미 함','⋯']);
+  const {patches,feedback,famPatches,notePatches}=await fixture(page,{width});
+  // 380px 이하(폴드 접힘)는 [참고함]도 ⋯ 메뉴 맨 위로 접힌다(출처·날짜 글이 다 밀려나지 않게).
+  const narrow=width<=380,noted=narrow?[]:['참고함'];
+  for(const r of [`c:${cid(1)}`,`c:${cid(3)}`,`f:${famId}`,`u:${uid(1)}`])await expect(line(page,r).locator('.nbx-acts > button:visible')).toHaveText(r.startsWith('f:')?['할 일로','가족 노트에','이미 함',...noted,'⋯']:['할 일로','업무 노트에','가족 노트에','이미 함',...noted,'⋯']);
+  // 출처·날짜 글은 줄마다 조금은 남는다(단추가 다 밀어내지 않음 — 0이 아니라 글자 몇 자 + …). 리눅스 CI 글꼴은 로컬보다 넓어 344에서 약 30px.
+  for(const w of await list(page).locator('[data-nbx-row] .nbx-row2 > .nbx-meta').evaluateAll(ms=>ms.map(m=>m.getBoundingClientRect().width)))expect(w).toBeGreaterThanOrEqual(24);
+  // 줄 버튼은 내용 아래 작은 줄 한 줄(출처 꼬리표와 같은 줄, 아래로 떨어지지 않음).
+  for(const r of await list(page).locator('[data-nbx-row] .nbx-row2').evaluateAll(rs=>rs.map(r=>{const m=r.querySelector('.nbx-meta'),a=r.querySelector('.nbx-acts');return Math.abs(m.getBoundingClientRect().top-a.getBoundingClientRect().top)<m.getBoundingClientRect().height+4&&a.getBoundingClientRect().top<m.getBoundingClientRect().bottom;})))expect(r).toBe(true);
   for(const r of await list(page).locator('[data-nbx-row] .nbx-acts').evaluateAll(oneLine)){expect(r.one).toBe(true);expect(r.right).toBeLessThanOrEqual(width);}
   expect(await noWide(page)).toBe(true);
   if(ROW_SHOTS)await page.screenshot({path:`${ROW_SHOTS}/forget-row-phone-${width}.png`});
   await page.screenshot({path:info.outputPath(`forget-row-phone-${width}.png`)});
-  // 가족 줄 ⋯: 조직·사업 없음, [무시] = ×와 같은 길.
+  // 가족 줄 ⋯: [참고함]도 같은 이름, [무시] = ×와 같은 길.
   await line(page,`f:${famId}`).locator('.nbx-more').tap();
   const menu=page.locator('#forgetRowMenu');
-  await expect(menu.locator('button')).toHaveText(['일정으로','다른 노트에','무시']);
+  await expect(menu.locator('button')).toHaveText(['참고함','일정으로','다른 노트에','무시']);
   if(ROW_SHOTS&&width===412)await page.screenshot({path:`${ROW_SHOTS}/forget-row-phone-menu-412.png`});
   await menu.getByRole('button',{name:'무시',exact:true}).tap();
   await expect.poll(()=>famPatches.length).toBe(1);expect(famPatches[0]).toMatchObject({status:'dismissed'});
-  // 텔레그램 줄 ⋯ [조직]: 줄 버튼 [조직]과 같은 창, 고르면 담당조직 기록 + 이미 함.
+  // 텔레그램 줄 ⋯ [참고함]: 줄 버튼 [참고함]과 같은 길(상태 dismissed + 결과 기록 noted). [조직][사업]은 메뉴에도 없다.
   await line(page,`c:${cid(1)}`).locator('.nbx-more').tap();
-  await menu.getByRole('button',{name:'조직',exact:true}).tap();
-  const sheet=page.locator('#areaOrgPickSheet');
-  await expect(sheet).toBeVisible();
-  await sheet.locator('.aop-list [data-sheet-value="o:d0000000-0000-4000-8000-000000000001"]').tap();
-  await expect.poll(()=>orgPosts.length).toBe(1);
-  await expect.poll(()=>patches.length).toBe(1);expect(patches[0]).toMatchObject({id:cid(1),body:{status:'done'}});
-  // 업데이트 줄 ⋯(정리함 메뉴): 이름은 [할 일로]·[노트로], 접힌 [일정으로][조직][사업]과 × 자리 [보류로].
+  await expect(menu.locator('button')).toHaveText(['참고함','일정으로','다른 노트에','무시']);
+  await menu.getByRole('button',{name:'참고함',exact:true}).tap();
+  await expect.poll(()=>patches.length).toBe(1);expect(patches[0]).toMatchObject({id:cid(1),body:{status:'dismissed'}});
+  await expect.poll(()=>feedback.length).toBe(1);expect(feedback[0]).toMatchObject({outcome:'noted'});
+  // 업데이트 줄 ⋯(정리함 메뉴): 이름은 [할 일로]·[노트로], 접힌 [일정으로]·[참고함]과 × 자리 [보류로]. [조직][사업] 없음.
   await line(page,`u:${uid(1)}`).locator('.nbx-more').tap();
   const umenu=page.locator('#basketRowMenu');
-  await expect(umenu.locator('button')).toHaveText(['복사','수정','연결하기','할 일로','일정으로','노트로','하루 기록으로 보내기','조직','사업','사업 보고로 옮기기','업무일지에 남기기','보류로','삭제']);
+  await expect(umenu.locator('button')).toHaveText(['복사','수정','연결하기','할 일로','일정으로','노트로','하루 기록으로 보내기','참고함','사업 보고로 옮기기','업무일지에 남기기','보류로','삭제']);
   await umenu.getByRole('button',{name:'보류로',exact:true}).tap();
   await expect.poll(()=>notePatches.length).toBe(1);expect(notePatches[0].body.archived_at).toBeTruthy();
   await ctx.close();

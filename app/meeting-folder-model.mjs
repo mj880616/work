@@ -46,5 +46,5 @@ export function filedLine(folderName, put, failed = 0) {
   const name = String(folderName || '');
   if (put && failed) return `‘${name}’ 폴더에 넣었어요 ${put}개 · ${failed}개는 넣지 못했어요`;
   if (put) return `‘${name}’ 폴더에 넣었어요 ${put}개`;
-  return failed ? `‘${name}’ 폴더에 넣지 못했어요. 자료실에서 옮겨 주세요.` : '';
+  return failed ? `‘${name}’ 폴더에 넣지 못했어요. 업무 자료에서 옮겨 주세요.` : '';
 }

@@ -76,7 +76,7 @@ export function paneRows(content, isOpen = () => false, sort = 'date', titleOf) 
 export function paneTrail(folders, folderId) {
   const by = new Map((folders || []).map(f => [f.id, f])), out = [];
   for (let f = by.get(folderId), n = 0; f && n < 120; f = f.parent_id ? by.get(f.parent_id) : null, n++) out.unshift({id: f.id, name: String(f.name || '폴더')});
-  return [{id: '', name: '자료실'}, ...out];
+  return [{id: '', name: '업무 자료'}, ...out];
 }
 // S69-19: 빈 폴더 한 줄 — '빈 폴더' 옆 작은 [위 폴더로](칸 머리 ‹와 같은 동작, data-lu-pane-up). 안내 글은 더하지 않는다.
 export const emptyUpHtml = empty => `<div class="lu-empty-up">${empty}<button type="button" class="row-act" data-lu-pane-up>위 폴더로</button></div>`;

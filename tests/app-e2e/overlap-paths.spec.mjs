@@ -84,7 +84,7 @@ test('MTG-겹침 연결이 거절된 업데이트는 확인하지 않는다(정�
   await pick(page,q,'테스트 프로젝트','테스트 조직');
   await q.locator('[data-edw-save]').click();
   // 큰 창은 연결이 거절되면 그 안내를 알림 한 줄로 보인다(update-window.js linkFailText).
-  await expect(page.locator('#toast')).toContainText('업데이트는 잊지 말기에 저장했지만 선택한 곳에 연결하지 못했어요.');
+  await expect(page.locator('#toast')).toContainText('글은 잊지 말기에 저장했지만 선택한 곳에 연결하지 못했어요.');
   await page.waitForTimeout(300);
   expect(calls.ai).toHaveLength(0);
   await expect(notice(page)).toHaveCount(0);

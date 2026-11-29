@@ -58,7 +58,7 @@ export async function chooseMeetingFolder({anchor, name, rt = window.KPTURuntime
   const key = meetingLinkKey(name);
   if (!key) { notify('이 회의명에는 폴더를 정할 수 없어요.', {error: true}); return; }
   const st = await loadState(rt).catch(() => null);
-  if (!st) { notify('자료실 폴더를 읽지 못했어요. 다시 해 주세요.', {error: true}); return; }
+  if (!st) { notify('업무 자료 폴더를 읽지 못했어요. 다시 해 주세요.', {error: true}); return; }
   if (st.links === null) { notify('아직 준비 중인 기능이에요.', {error: true}); return; }
   const now = linkedFolder({folders: st.folders, links: st.links, name});
   const {openLibraryFolderPicker} = await import('./library-folder-pick.js');

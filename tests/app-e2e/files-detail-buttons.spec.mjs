@@ -34,7 +34,7 @@ for (const width of [390, 884, 1440]) {
     const btns = root(page).locator('[data-fx-prev] .fx-pv-acts button:visible');
     await expect(btns.first()).toBeVisible();
     expect(await btns.count()).toBeGreaterThanOrEqual(5);
-    await expect(btns.filter({ hasText: '자료실로 보내기' })).toHaveCount(1);
+    await expect(btns.filter({ hasText: '업무 자료로 보내기' })).toHaveCount(1);
     await expect(btns.filter({ hasText: '옮기기' })).toHaveCount(1);
     const boxes = await btns.evaluateAll(els => els.map(e => { const r = e.getBoundingClientRect(); return { h: Math.round(r.height * 10) / 10, cls: e.className }; }));
     const hs = new Set(boxes.map(b => b.h));

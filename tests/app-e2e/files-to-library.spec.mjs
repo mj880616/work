@@ -79,7 +79,7 @@ test('PC 1440: 원드라이브 파일 우클릭 → [자료실로 보내기] →
   await treeGo(page, 'od', '');
   await enterRow(page, row(page, 'od:OD!1').first());
   const send = await menuOn(page, 'od:OD!11', 'tolib');
-  await expect(send).toHaveText(/자료실로 보내기/);
+  await expect(send).toHaveText(/업무 자료로 보내기/);
   await send.click();
   const modal = page.locator('#documentModal');
   await expect(modal).toBeVisible({ timeout: 15000 });
@@ -103,7 +103,7 @@ test('PC 1440: 구글 드라이브 파일은 사본 없이 연결만, 이미 자
   await treeGo(page, 'gd', '');
   await row(page, 'gd:gdFolder1').first().click();
   // 이미 자료실에 있는 파일: 메뉴는 [자료실에서 보기](보내기 없음).
-  await expect(await menuOn(page, 'gd:gdDoc1', 'libview')).toHaveText(/자료실에서 보기/);
+  await expect(await menuOn(page, 'gd:gdDoc1', 'libview')).toHaveText(/업무 자료에서 보기/);
   await expect(page.locator('[data-row-item="tolib"]')).toHaveCount(0);
   await page.keyboard.press('Escape');
   const send = await menuOn(page, 'gd:gdNew1', 'tolib');
@@ -121,7 +121,7 @@ test('PC 1440: 구글 드라이브 파일은 사본 없이 연결만, 이미 자
   await row(page, 'gd:gdDoc1').first().click({ modifiers: ['Control'] });
   await root(page).locator('[data-fx-bar] [data-fx-tolib]').click();
   const notice = page.locator('.kptu-notice-text');
-  await expect(notice).toHaveText('이미 자료실에 있어요 · 가짜 결과 정리.pdf');
+  await expect(notice).toHaveText('이미 업무 자료에 있어요 · 가짜 결과 정리.pdf');
   await expect(page.getByRole('button', { name: '보기', exact: true })).toBeVisible();
   await expect(modal).toBeHidden();
   expect(lib.registers).toHaveLength(1);

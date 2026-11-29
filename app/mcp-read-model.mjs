@@ -42,7 +42,7 @@ export const AREAS = Object.freeze([
   {key: 'diary', label: '하루 기록', desc: '그날 쓴 글·업무일지 줄·사진 이름'},
   {key: 'calls', label: '통화', desc: '요약·전사'},
   {key: 'recordings', label: '녹음', desc: '회의록 전문·회의 결과'},
-  {key: 'basket', label: '정리함 원문', desc: 'AI 재료에서 뺀 것은 빼고'},
+  {key: 'basket', label: '잊지 말기 원문', desc: 'AI 재료에서 뺀 것은 빼고'},
   {key: 'family', label: '가족 방', desc: '기본은 꺼짐 — 켜야 읽어요'},
 ]);
 export const AREA_COLUMNS = AREAS.map(a => `area_${a.key}`);
@@ -103,12 +103,12 @@ export const TOOL_LABELS = Object.freeze({
   web2_org_status: word('조직 현황'), web2_business_reports: word('사업 보고'), web2_project_status: '프로젝트 현황',
   ledger_search: '원장 검색', ledger_get: '원장 한 건', web2_notes_search: '노트 검색', google_where: '할 일·일정 찾는 길',
   web2_day_list: '하루 기록 목록', web2_day_get: '하루 기록', web2_calls_list: '통화 목록', web2_call_get: '통화 한 건',
-  web2_recordings_list: '녹음 목록', web2_recording_get: '녹음 한 건', web2_basket_search: '정리함 검색', web2_basket_get: '정리함 한 건',
+  web2_recordings_list: '녹음 목록', web2_recording_get: '녹음 한 건', web2_basket_search: '잊지 말기 검색', web2_basket_get: '잊지 말기 한 건',
   web2_family_list: '가족 방 목록', web2_family_get: '가족 노트',
 });
 export const STATUS_LABELS = Object.freeze({ok: '읽음', limited: '잠깐 멈춤', denied: '막음', error: '오류'});
 // MCP-Claude쓰기(설계 docs/design/mcp-claude-write.md 5.2): 최근 Claude가 수정한 것 한 줄(종류·동작·글자 수만, 내용은 기록에 없다).
-export const WRITE_KIND_LABELS = Object.freeze({note: '노트', update: '업데이트', work: '업무일지', org_record: word('담당조직 기록'), business_record: '사업 기록'});
+export const WRITE_KIND_LABELS = Object.freeze({note: '노트', update: '잊지 말기', work: '업무일지', org_record: word('담당조직 기록'), business_record: '사업 기록'});
 export const WRITE_ACTION_LABELS = Object.freeze({create: '새로 씀', edit: '수정', trash: '휴지통으로', append: '한 줄 더함', attach: '파일 첨부'});
 export const writeLabel = r => `${WRITE_KIND_LABELS[r?.kind] || '기록'} ${WRITE_ACTION_LABELS[r?.action] || ''}`.trim();
 // ③ 첨부 줄(설계 11.6): 파일 수·크기만(이름은 기록에 없다). 붙이지 못한 시도는 '첨부 못 함'.

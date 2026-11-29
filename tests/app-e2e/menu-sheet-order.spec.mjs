@@ -37,7 +37,8 @@ for(const width of [390,412]){
 
       // 설정 링크 묶음(이 기기에서만 붙는 앱 설치·내려받기 줄은 빼고 본다).
       const shown=(await names(settings.locator('.account-action'))).filter(n=>!/앱 설치|내려받기/.test(n));
-      expect(shown).toEqual(SETTINGS);
+      // NAV-파일·읽기합침 D: 운영자(통화·텔레그램 기능)는 [내 프로필] 바로 아래 [통화]·[텔레그램 소식] 줄.
+      expect(shown).toEqual(operator?[SETTINGS[0],'통화','텔레그램 소식',...SETTINGS.slice(1)]:SETTINGS);
       // 운영 줄: 운영자는 가입자 현황·받은 의견 + 로그아웃(UPDATE-기록숨김: 업데이트 기록 줄은 뺐다), 일반 사용자는 로그아웃만.
       await expect.poll(()=>names(ops.locator('.account-action'))).toEqual(operator?['가입자 현황','받은 의견','로그아웃']:['로그아웃']);
       // 로그아웃은 운영 줄 맨 오른쪽 끝.
@@ -45,9 +46,9 @@ for(const width of [390,412]){
       expect(Math.abs(line.right-out.right)).toBeLessThanOrEqual(1);
 
       // 메뉴 칸: 운영자는 저장한 메뉴 순서 그대로(저장값 맨 앞의 옛 공유 페이지는 없어진 메뉴라 빠지고 자료실이 맨 앞), 일반 사용자는 기본 순서(운영자 메뉴 없음).
-      const tiles=await page.locator('#mobileMenu nav button').evaluateAll(list=>list.filter(el=>el.getClientRects().length).map(el=>el.dataset.view||el.dataset.basketKindNav));
-      if(operator)expect(tiles).toEqual(['library','basket','reading','files','brief','photos','outside','calls','telegram','arsenal']); // S71-61: 저장값의 hwp는 건너뜀
-      else{expect(tiles.slice(0,4)).toEqual(['basket','reading','team','files']); /* S68-37: 새 기본에서 자료실·사진은 하단바 칸 */for(const id of ['calls','telegram','arsenal'])expect(tiles).not.toContain(id);}
+      const tiles=await page.locator('#mobileMenu nav button').evaluateAll(list=>list.filter(el=>el.getClientRects().length).map(el=>el.dataset.menuId||el.dataset.view||el.dataset.basketKindNav));
+      if(operator)expect(tiles).toEqual(['files','basket','read','brief','photos']); // S71-61: 저장값의 hwp는 건너뜀. NAV-파일·읽기합침: 옛 칸은 합친 칸 한 자리, 통화·텔레그램은 내 프로필 줄
+      else{expect(tiles).toEqual(['basket','read','team','brief']); /* S68-37: 새 기본에서 파일·사진은 하단바 칸 */}
 
       // 가로 넘침 없음(화면도 창도).
       expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);

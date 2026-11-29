@@ -308,8 +308,8 @@ test('S70-28 전수 1280: 자료실 화면', async ({ page }, testInfo) => {
   await instrument(page);
   await bootLibrary(page, W, { folders: [libFolder('fa', 'top-a', { name: '가상 폴더' })], items: [{ document_id: 'a-1', folder_id: 'fa' }], group: '폴더' });
   await census(page, '자료실', '#libraryView', testInfo);
-  await expectSpot(page, { name: '자료실 자료 줄', sel: '#libraryView article.lu-row', want: 'app' });
-  await expectSpot(page, { name: '자료실 검색 칸(맨 위 칸)', sel: '#gsTopInput[data-screen-find="library"]', want: 'browser' });
+  await expectSpot(page, { name: '업무 자료 자료 줄', sel: '#libraryView article.lu-row', want: 'app' });
+  await expectSpot(page, { name: '업무 자료 검색 칸(맨 위 칸)', sel: '#gsTopInput[data-screen-find="library"]', want: 'browser' });
 });
 
 test('S70-28 전수 1280: 통화 화면', async ({ page }, testInfo) => {

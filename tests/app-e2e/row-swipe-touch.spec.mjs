@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { openHome } from './helpers/home-entry.mjs';
+import { clickSheetSub } from './helpers/shell-navigation.mjs';
 // S68-50(명진 11/23 12:46 "좌우 스와이프 제대로 작동 안함 점검"): 저장한 글 줄 밀기를 실제 손가락 입력(브라우저 터치 입력 — 터치 → 포인터·click 변환,
 // touch-action·세로 스크롤·pointercancel까지 브라우저가 처리)으로 확인한다. 합성 이벤트를 직접 쏘는 다른 시험(row-swipe-more.spec.mjs)과 달리
 // 손을 뗀 뒤 click이 따라오는지, 세로 스크롤과 섞일 때, 열린 칸 위에서 다시 밀 때를 브라우저가 실제로 판단한다.
@@ -32,7 +33,7 @@ async function openReading(page, width) {
   await openHome(page);
   const s = await readingServer(page);
   await page.locator('#mobileMenuTab').click();
-  await page.locator('#mobileMenu nav button:visible', { hasText: '저장한 글' }).click();
+  await clickSheetSub(page, 'reading'); // NAV-파일·읽기합침: [읽기] 칸 → 저장한 글
   const list = page.locator('#readingView [data-rd-list]');
   await list.locator('.rd-switch [data-filter-value="all"]').click();
   await expect(list.locator('.rd-row[data-rd-open]')).toHaveCount(24);
@@ -75,7 +76,9 @@ test('저장한 글 412 실제 손가락: 조금·끝까지·빠르게 왼쪽 �
   let p = await center(rowOf(list, 3));
   await finger(page, cdp, path(p.x, p.y, -90, 0));
   await expect(cells(list)).toHaveCount(2);
-  await expect(rowOf(list, 3)).toHaveCSS('transform', /matrix\(1, 0, 0, 1, -128, 0\)/);
+  // ROW-밀기칸작게: 줄은 옆으로 밀려 나가지 않고 칸 두 개(44px씩)만큼 폭이 줄어든다(제목이 남는다).
+  await expect(rowOf(list, 3)).toHaveCSS('transform', 'none');
+  await expect.poll(() => rowOf(list, 3).evaluate(e => e.style.width)).toMatch(/px$/);
   await expect(detail(page)).toHaveCount(0);
   // ② 칸이 열린 채 다른 줄을 누르면 닫기만 한다(그 줄이 열리지 않는다).
   p = await center(rowOf(list, 5));
@@ -101,8 +104,8 @@ test('저장한 글 412 실제 손가락: 조금·끝까지·빠르게 왼쪽 �
   await finger(page, cdp, path(p.right - 40, p.y, -120, 0));
   await expect(cells(list)).toHaveCount(2);
   await nothingDeleted(page, s);
-  // S70-62: 칸이 둘(128px)이라 열린 자리에서 오른쪽으로 그만큼 밀면 닫힌 자리(더 밀면 반대쪽 [선택] 칸이 열린다).
-  await finger(page, cdp, path(p.right - 40, p.y, 130, 0));
+  // S70-62: 칸이 둘(ROW-밀기칸작게 뒤 44px씩 88px)이라 열린 자리에서 오른쪽으로 그만큼 밀면 닫힌 자리(더 밀면 반대쪽 고르기).
+  await finger(page, cdp, path(p.right - 40, p.y, 90, 0));
   await expect(cells(list)).toHaveCount(0);
   await nothingDeleted(page, s);
   // ⑥ 열린 칸 위에서 시작한 세로 스크롤: 칸이 닫히고 아무것도 실행되지 않는다.

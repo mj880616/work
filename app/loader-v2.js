@@ -167,7 +167,9 @@
     import('./date-field.js'),
     import('./team.js'),
     // NAV-조직사업합침: [조직·사업] 큰 탭 줄(조직 관리·사업 관리·주간 보고 칸 맨 위)의 주인. 첫 화면을 열기 전에 붙여 탭 줄이 늦게 생기지 않게.
-    import('./org-biz-tabs.js')
+    import('./org-biz-tabs.js'),
+    // NAV-파일·읽기합침: 폰 [파일]·[읽기] 칸 맨 위 하위 탭 줄의 주인. 같은 까닭으로 첫 화면 전에 붙인다.
+    import('./menu-sub-tabs.js')
   ]);
   // 시작 주소 → 첫 화면 이름(주소만 읽음, 부작용 없음). CSS 미리 받기와 아래 시작 순서가 같은 결과를 쓴다.
   const startRoute=viewLoader=>{

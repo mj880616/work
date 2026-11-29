@@ -2,7 +2,7 @@ import {test, expect} from '@playwright/test';
 import {mkdirSync} from 'node:fs';
 import {openHome} from './helpers/home-entry.mjs';
 
-// UX-이미있는파일알림(S60-15): 자료실에 있는 한글 파일을 다른 넣는 곳([할 일] 입력칸 📎 — 노트·업데이트·조직 기록 📎과 같은 고르기 부품. QUICK-입력정리로 홈 빠른 입력은 지움)에 넣으면
+// UX-이미있는파일알림(S60-15): 자료실에 있는 한글 파일을 다른 넣는 곳([할 일] 입력칸 📎 — 노트·잊지 말기·조직 기록 📎과 같은 고르기 부품. QUICK-입력정리로 홈 빠른 입력은 지움)에 넣으면
 // 올리기 전에 '이미 있는 자료예요 · 자료실 › 폴더 › 이름 · 날짜'가 뜨고, [올리지 않기]는 그 파일만 빼고 [그래도 올리기]는 그대로 둔다.
 // Supabase REST는 합성(소유자 RLS 흉내: 내 작업공간 줄만), 화면은 실제 앱이다.
 test.use({hasTouch: true});
@@ -43,7 +43,7 @@ for (const width of [412, 1280]) test(`이미 있는 파일 알림 · [할 일] 
   const ask = page.locator('.kptu-ask.same-file-ask');
   await expect(ask).toBeVisible();
   await expect(ask.locator('.kptu-ask-text')).toHaveText('이미 있는 자료예요');
-  await expect(ask.locator('.kptu-ask-lines li')).toHaveText(['자료실 › 예시 폴더 › 예시 보도자료.hwp · 11/11']);
+  await expect(ask.locator('.kptu-ask-lines li')).toHaveText(['업무 자료 › 예시 폴더 › 예시 보도자료.hwp · 11/11']);
   await expect(ask.locator('.kptu-ask-note')).toHaveText('나머지 1개는 바로 올려요');
   expect(reads.every(u => /workspace_id=eq\./.test(u))).toBe(true);
   // 확인창은 하단바·화면 밖으로 나가지 않는다.

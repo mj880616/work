@@ -6,8 +6,8 @@ import {typeInto} from './helpers/note-editor.mjs';
 // 그대로 되고, 고르기 전에 넣은 파일도 사라지지 않는다. [추가]하면 바구니에서 나중에 [연결하기]/[자료로 넣기]한 것과 같은 결과:
 // 글·파일은 바구니 업데이트 하나 → 글이 있으면 고른 곳 모두에 확정 연결(app_basket_confirm_links) → 파일은 처음 고른
 // 프로젝트·처음 고른 담당조직 자료(document-actions register-basket-attachment + app_documents 수정). 추가 뒤 바구니·첨부 비움.
-// BIZ-저장먼저닫기 2차(S59-10): 글이 있으면 글이 먼저 업데이트로 저장·연결되고(app_notes POST → 연결) 입력칸이 바로 비며, 파일은 뒤에서
-// 그 업데이트로(note_id) 올라간 뒤 자료로 들어간다. 글 없이 파일만이면 첫 파일이 업데이트를 만든다(예전 길).
+// BIZ-저장먼저닫기 2차(S59-10): 글이 있으면 글이 먼저 잊지 말기에 저장·연결되고(app_notes POST → 연결) 입력칸이 바로 비며, 파일은 뒤에서
+// 그 업데이트로(note_id) 올라간 뒤 자료로 들어간다. 글 없이 파일만이면 첫 파일이 글를 만든다(예전 길).
 // Supabase 경계만 합성이고 화면은 실제 앱이다. 이름·ID는 모두 가짜 값.
 const SB='https://xmlkxfjeagycwttklxjw.supabase.co';
 const NAMES=['합성노동조합','시험지부'];

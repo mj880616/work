@@ -4,6 +4,7 @@ import {test,expect} from '@playwright/test';
 import {openHome} from './helpers/home-entry.mjs';
 import {installTgServer,telegramRows,T} from './helpers/tg-room-day-server.mjs';
 import {innerScrollers,docScroll} from './helpers/one-scroll.mjs';
+import {clickView} from './helpers/shell-navigation.mjs';
 test.use({hasTouch:true});
 const SB='https://xmlkxfjeagycwttklxjw.supabase.co';
 const A6='room-a|2026-10-06',B6='room-b|2026-10-06',C6='-1001234567|2026-10-06',A5='room-a|2026-10-05',B3='room-b|2026-10-03';
@@ -19,9 +20,9 @@ async function fixture(page,{width=1280,missing=false,empty=false}={}){
  }});
  return {items,errors,writes,calls,server};
 }
+// NAV-파일·읽기합침 D(2026-11-29): [텔레그램 소식]·[통화]는 메뉴 칸이 아니라 내 프로필(계정) 메뉴 안 줄(이동 도우미 clickView가 사람의 길로 연다).
 async function openMenu(page,width,label){
- if(width>=761){const item=page.locator('#appView>.app-nav').getByRole('link',{name:label,exact:true});await expect(item).toBeVisible();await item.click();}
- else{await page.locator('#mobileMenuTab').click();await page.locator('#mobileMenu nav').getByRole('button',{name:label,exact:true}).click();}
+ await clickView(page,{'통화':'calls','텔레그램 소식':'telegram'}[label]||label);
 }
 async function tap(page,locator,width){await expect(locator).toBeVisible();if(width<761)await locator.tap();else await locator.click();}
 const noWideScroll=page=>page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth);

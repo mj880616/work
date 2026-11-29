@@ -88,7 +88,7 @@ for (const [label, width, height] of [['phone-412', 412, 915], ['pc-1280', 1280,
     // [폴더]: 맨 위 폴더 → 들어가서 하위 폴더 → 그 안 자료를 고른다(고른 것은 보기를 바꿔도 남음).
     await tabs.nth(1).click();
     await expect(tabs.nth(1)).toHaveAttribute('aria-pressed', 'true');
-    await expect(picker.locator('.lu-move-sec')).toHaveText('자료실');
+    await expect(picker.locator('.lu-move-sec')).toHaveText('업무 자료');
     await expect(picker.locator('.lu-move-nav .lu-move-name')).toHaveText(['브리핑 요청함', '예시 교섭']);
     await expect(row(2)).toHaveAttribute('aria-pressed', 'true'); // 폴더 밖 자료, 앞에서 고른 것
     await picker.locator(`[data-lu-move-nav="${F(2)}"]`).click();

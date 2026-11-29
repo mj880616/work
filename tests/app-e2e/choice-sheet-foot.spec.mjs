@@ -1,11 +1,10 @@
-// S61-8 UI-고르기창넣기안보임(요청함 11/13 05:22 ★급★): 폰(폴드 접은 화면 412)에서 잊지 말기 → 업데이트 줄 → [조직] → '담당조직 선택' 창의
+// S61-8 UI-고르기창넣기안보임(요청함 11/13 05:22 ★급★): 폰(폴드 접은 화면 412)에서 잊지 말기 → 업데이트 줄 → [조직](2026-11-29부터 업데이트 [연결하기] → 담당조직) → '담당조직 선택' 창의
 // 민자철도 묶음을 펼쳐 공항철도지부를 고르면 창 아래 [넣기]·[취소] 줄이 하단바·시스템 바 밑으로 내려가 저장을 못 했다.
 // 원인(재현으로 확인): 버튼 아래 창의 바닥(anchored-popup.js bottomInset)이 하단바 48px만 빼고, 하단바가 실제로 함께 덮는 시스템 바 자리
 // (env(safe-area-inset-bottom), 화면 끝까지 그리는 폰의 제스처 줄)를 빼지 않았다. 이 시험은 시스템 바 자리 0·48px 두 경우 모두,
 // 묶음을 펼친 뒤에도 [넣기]가 하단바·시스템 바 위(화면 안)에 다 보이고 눌러져 그 조직이 들어가는지 본다. 이름·글은 모두 지어낸 값.
 import {test,expect} from '@playwright/test';
 import {openHome} from './helpers/home-entry.mjs';
-import {pressRowAct} from './helpers/nbx-act.mjs';
 
 const SB='https://xmlkxfjeagycwttklxjw.supabase.co';
 const SHOTS='docs/design/screens/s61-8';
@@ -58,9 +57,13 @@ async function footInside(page,sheet){
 }
 
 for(const [width,height,shot] of [[412,860,'phone-412'],[412,700,''],[760,900,'fold-760'],[1280,800,'pc-1280']])for(const safe of [0,48])
-test(`${width}×${height} 시스템 바 ${safe}px: 잊지 말기 업데이트 [조직] → 민자철도 펼쳐 공항철도지부 → [넣기]가 화면 안에 보이고 눌러져 들어감`,async({page})=>{
+test(`${width}×${height} 시스템 바 ${safe}px: 잊지 말기 글 [연결하기] 담당조직 → 민자철도 펼쳐 공항철도지부 → [넣기]가 화면 안에 보이고 눌러져 들어감`,async({page})=>{
   await boot(page,{width,height,safe});
-  await pressRowAct(page,page.locator(`#basketView [data-nbx-row="u:${uid(1)}"]`),'org');
+  // FORGET-참고함(2026-11-29): 잊지 말기 줄의 [조직] 단추는 없앴다 — 같은 창을 업데이트 [연결하기] → 담당조직 고르기(원래 길)로 연다.
+  await page.locator(`#basketView [data-nbx-row="u:${uid(1)}"] [data-basket-row]`).click();
+  const detail=page.locator('[data-basket-detail]');
+  await detail.getByRole('button',{name:'연결하기'}).click();
+  await detail.locator('[data-manual-pick="organization"]').click();
   const sheet=page.getByRole('dialog',{name:'담당조직 선택'});
   await expect(sheet).toBeVisible();await expect(sheet).toHaveClass(/home-choice-multi/);
   await footInside(page,sheet);

@@ -1151,7 +1151,7 @@ test('TRASH 줄 밀기 412: 왼쪽 밀기 [되살리기]·[영구 삭제] 칸, �
   await expect(ends).toHaveCount(2);
   await expect(ends.nth(0)).toHaveAttribute('data-row-swipe-key','restore');
   await expect(ends.nth(1)).toHaveAttribute('data-row-swipe-key','purge');
-  await expect(ends.locator('.row-swipe-tx')).toHaveText(['되살리기','영구 삭제']);
+  await expect.poll(() => ends.evaluateAll(els => els.filter(e => !e.classList.contains('row-swipe-half')).map(e => e.getAttribute('aria-label')))).toEqual(['되살리기','영구 삭제']);
   await expect(list.locator('[data-ps3-trash-row="solo-1"] [data-ps3-trash-restore]')).toHaveText('되살리기');
   expect(state.trash.items.some(x=>x.id==='solo-1')).toBe(true);
   await tap(list.locator('[data-row-swipe-key="purge"]'));
@@ -1221,9 +1221,9 @@ test('TRASH-다른삭제 3단계: 휴지통 탭에 자료실 폴더가 프로젝
   await expect(button).toHaveText('휴지통 2');
   await button.click();
   await expect(page.locator('#ps3ArchiveHeading')).toHaveText('휴지통');
-  await expect(page.locator('[data-ps3-archive-hint]')).toContainText('자료실 폴더');
+  await expect(page.locator('[data-ps3-archive-hint]')).toContainText('업무 자료 폴더');
   const first=page.locator('[data-ps3-trash-row="lf-t1"]'),second=page.locator('[data-ps3-trash-row="lf-t2"]');
-  await expect(first).toContainText('합성 폴더');await expect(first).toContainText('자료실 폴더');await expect(first).toContainText('합성 사업');await expect(first).toContainText('하위 2개');await expect(first).toContainText('자료 5개');
+  await expect(first).toContainText('합성 폴더');await expect(first).toContainText('업무 자료 폴더');await expect(first).toContainText('합성 사업');await expect(first).toContainText('하위 2개');await expect(first).toContainText('자료 5개');
   await expect(second).toContainText('사업영역 없음');
   // 위 폴더가 아직 휴지통이면 먼저 되돌리라고 안내하고 [되돌리기]는 막힌다.
   await expect(second).toContainText('상위 폴더를 먼저 되돌려 주세요');await expect(second.locator('[data-ps3-trash-restore]')).toBeDisabled();
@@ -1244,7 +1244,7 @@ test('TRASH-다른삭제 3단계: 휴지통 탭에 자료실 폴더가 프로젝
   expect(state.trash.done).toEqual([{fn:'app_trash_restore',kind:'library_folder',id:'lf-t1'}]);
 });
 
-test('TRASH-다른삭제 5단계: 휴지통에 노트·업데이트가 종류·첨부·연결과 함께 보이고, 되돌리면 정리함에 다시 읽으라고 알리며, 영구 삭제 확인은 Drive 파일이 남는다고 알린다',async({page})=>{
+test('TRASH-다른삭제 5단계: 휴지통에 노트·잊지 말기가 종류·첨부·연결과 함께 보이고, 되돌리면 정리함에 다시 읽으라고 알리며, 영구 삭제 확인은 Drive 파일이 남는다고 알린다',async({page})=>{
   const state=baseState();
   state.trash={items:[],others:{note:[
     {id:'nt-1',workspace_id:state.workspace.id,note_kind:'basket',title:'',preview:'합성 교섭 결과 공유',occurred_at:'2026-10-20T01:00:00Z',deleted_at:'2026-10-26T05:00:00Z',file_count:1,link_count:2},
@@ -1255,15 +1255,15 @@ test('TRASH-다른삭제 5단계: 휴지통에 노트·업데이트가 종류·�
   const button=page.locator('#ps3ArchiveBtn');
   await expect(button).toHaveText('휴지통 2');
   await button.click();
-  await expect(page.locator('[data-ps3-archive-hint]')).toContainText('노트·업데이트');
+  await expect(page.locator('[data-ps3-archive-hint]')).toContainText('노트·잊지 말기');
   const first=page.locator('[data-ps3-trash-row="nt-1"]'),second=page.locator('[data-ps3-trash-row="nt-2"]');
-  await expect(first).toContainText('합성 교섭 결과 공유');await expect(first).toContainText('업데이트');await expect(first).toContainText('첨부 1개');await expect(first).toContainText('연결 2곳');
+  await expect(first).toContainText('합성 교섭 결과 공유');await expect(first).toContainText('잊지 말기');await expect(first).toContainText('첨부 1개');await expect(first).toContainText('연결 2곳');
   await expect(second).toContainText('합성 정리 노트');await expect(second).toContainText('노트');await expect(second.locator('[data-ps3-trash-restore]')).toBeEnabled();
   // 영구 삭제: 연결이 함께 지워지고 Drive 파일은 그대로라고 알리는 확인창. 취소하면 그대로.
   await first.locator('summary').click();
   await first.locator('[data-ps3-trash-purge]').click();
   const asked=(await askWithNote(page,false)).join(' ');
-  expect(asked).toContain('“합성 교섭 결과 공유” 업데이트를 영구 삭제할까요');
+  expect(asked).toContain('“합성 교섭 결과 공유” 잊지 말기를 영구 삭제할까요');
   expect(asked).toContain('연결 2곳도 함께 삭제되고');expect(asked).toContain('첨부 파일 1개는 Drive에 그대로 남습니다');
   expect(state.trash.others.note.length).toBe(2);
   await expect(first.locator('details[open]')).toHaveCount(0); // [영구 삭제]를 누르면 ⋯ 메뉴는 닫힌다(STD-메뉴바깥닫기)
@@ -1284,7 +1284,7 @@ test('TRASH-화면2: 프로젝트 휴지통만 준비되고 담당조직·사업
   await clickView(page,'projects');
   await page.locator('#ps3ArchiveBtn').click();
   await expect(page.locator('[data-ps3-trash-row="main-1"]')).toBeVisible();
-  await expect(page.locator('[data-ps3-trash-pending]')).toHaveText('담당조직·사업 보고·자료실 폴더·노트·업데이트·공유 페이지 휴지통은 준비 중입니다.');
+  await expect(page.locator('[data-ps3-trash-pending]')).toHaveText('담당조직·사업 보고·업무 자료 폴더·노트·잊지 말기·공유 페이지 휴지통은 준비 중입니다.');
 });
 
 test('TRASH 2단계: 휴지통 함수가 아직 없으면 삭제는 지금 문구로 바로 지워지고 휴지통 자리에는 준비 중만 보인다',async({page})=>{

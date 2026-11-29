@@ -112,7 +112,7 @@ export function mountMcpReadSettings(host, {rt = window.KPTURuntime, now = () =>
       if (attach && !attachDone(row)) return;
       if (!(await askConfirm(undoBtn, attach
         ? {text: 'Claude가 붙인 파일을 뺄까요?', note: '노트에서 떼고 파일은 Drive 휴지통으로 가요(30일 안에 되살릴 수 있어요).', ok: '되돌리기'}
-        : {text: 'Claude가 한 이 일을 되돌릴까요?', note: '새로 쓴 노트·업데이트는 휴지통으로, 수정한 글은 수정 전으로 돌아가요.', ok: '되돌리기'}))) return;
+        : {text: 'Claude가 한 이 일을 되돌릴까요?', note: '새로 쓴 노트·잊지 말기는 휴지통으로, 수정한 글은 수정 전으로 돌아가요.', ok: '되돌리기'}))) return;
       busy = true; error = ''; render();
       try {
         if (attach) {

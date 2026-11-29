@@ -10,10 +10,10 @@ const N1 = '11111111-1111-4111-8111-111111111111', A1 = '22222222-2222-4222-8222
 const M = (id, type, target, body, created_at, extra = {}) => ({id, target_type: type, target_id: target, target_title: null, body, created_at, updated_at: created_at, ...extra});
 const MID = n => `aaaaaaaa-aaaa-4aaa-8aaa-${String(n).padStart(12, '0')}`;
 
-test('종류 표: 노트·읽을 거리(news·outside)·저장한 글·브리핑 + 자료실·사업 보고·담당조직 기록·텔레그램(S69-95), DB 검사와 같은 종류', () => {
+test('종류 표: 노트·읽을 거리(news·outside)·저장한 글·브리핑 + 업무 자료·사업 보고·담당조직 기록·텔레그램(S69-95), DB 검사와 같은 종류', () => {
   assert.deepEqual(MEMO_TYPES, ['note', 'news', 'outside', 'reading', 'brief', 'document', 'meeting', 'org_record', 'telegram', 'record_link']);
   assert.equal(memoSource({target_type: 'record_link'}), '기록'); // S71-71 연결 기록
-  assert.deepEqual(['document', 'meeting', 'org_record', 'telegram'].map(t => memoSource({target_type: t})), ['자료실', '사업 보고', '담당조직', '텔레그램']);
+  assert.deepEqual(['document', 'meeting', 'org_record', 'telegram'].map(t => memoSource({target_type: t})), ['업무 자료', '사업 보고', '담당조직', '텔레그램']);
   assert.equal(MEMO_TARGETS.news.label, '읽을 거리');
   assert.equal(MEMO_TARGETS.outside.group, MEMO_TARGETS.news.group, '기사·성명은 한 칩');
   assert.equal(memoSource({target_type: 'reading'}), '저장한 글');

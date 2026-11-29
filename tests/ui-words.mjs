@@ -30,6 +30,14 @@ export const RULES = [
   // UI-반복단추줄이기(2026-11-28 14:03 사용자 "클로드 읽기 연결이 아니라 클로드 연결이라고 해야 맞지 않아? 쓰기 기능도 추가했는데"): 화면 이름은 'Claude 연결'.
   // 옛 업데이트 기록은 그때 이름 그대로라 화면 코드·폰 앱만 센다. 기준 0.
   [/Claude\s?읽기\s?연결/g, 'Claude 연결', {code: true}],
+  // WORD-잊지말기로(2026-11-29 10:23~10:24 사용자 "업데이트는 없앴잖아. 챙길 것도 개념이 없어. 이제 잊지 말기 밖에 없어" →
+  // "정리함도 사라졌어 잊지 말기잖아 메뉴 이름이. 사라진 메뉴 이름 개념 이름 다시 너도 말 안하게"): 쓸 말은 '잊지 말기'.
+  // 옛 업데이트 기록은 그때 이름 그대로라 화면 코드·폰 앱만 센다. 기준 0.
+  [/정리함/g, '잊지 말기', {code: true}],
+  [/챙길\s?것/g, '잊지 말기', {code: true}],
+  // 기록 종류 '업데이트'만 센다. 앱 새 판 받기(앱 업데이트·업데이트 확인·업데이트해)·업데이트 소식/기록(운영자 새 판 소식)·
+  // 원장 가져오기 칸 이름(최종업데이트일·업데이트ID)·사업 보고 종류 '한 줄 업데이트'(다른 기능, PR 본문 '범위 밖')는 다른 뜻이라 뺀다.
+  [/(?<!최종|한 줄 )업데이트(?!\s?(?:소식|기록|확인)|ID|해|할|를 확인|는 (?:앱이|저절로))/g, '잊지 말기(종류 이름)·글(문장)', {code: true, skip: /(AppUpdater|UpdateRules)\.kt$/}],
   [/보관/g, '저장', {code: true, files: /^app\/(reading[a-z-]*|outside-[a-z-]+|now-[a-z-]+|news-[a-z-]+|note-news-marks[a-z-]*|share-news[a-z-]*|share-intake[a-z-]*|home-day-[a-z-]+|feed-[a-z-]+|save-bookmarklet[a-z-]*)\.m?js$/}],
 ];
 
@@ -88,7 +96,7 @@ export function countFile(name, src) {
   const hits = [];
   for (const {text, line} of parts) {
     if (/ui-words-ok/.test(lines[line - 1] || '')) continue;
-    for (const [re, to, opt] of RULES) { if (opt?.code && notes) continue; if (opt?.files && !opt.files.test(name)) continue; for (const m of text.matchAll(re)) hits.push({line, word: m[0], to}); }
+    for (const [re, to, opt] of RULES) { if (opt?.code && notes) continue; if (opt?.files && !opt.files.test(name)) continue; if (opt?.skip?.test(name)) continue; for (const m of text.matchAll(re)) hits.push({line, word: m[0], to}); }
   }
   return hits;
 }

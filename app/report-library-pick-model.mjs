@@ -7,7 +7,7 @@
 import { word } from './brand/brand.mjs';
 export const PICK_RECENT = 50, PICK_FOUND = 100;
 export const PICK_SECTIONS = Object.freeze({ all: '최근 자료', found: '찾은 자료' });
-export const PICK_LABEL = '자료실에서 선택';
+export const PICK_LABEL = '업무 자료에서 선택';
 export const DEVICE_LABEL = '기기에서 업로드';
 export const PICKED_NOTE = '저장하면 붙어요';
 export const HERE_TAG = '이미 있음';
@@ -61,6 +61,6 @@ export function attachResult({ attached = 0, taken = 0, failed = 0, column = 'me
 // 빼기 확인·끝 글. kind = 'photo' | 'file'
 export function detachAsk(name, kind = 'file') {
   const what = kind === 'photo' ? '사진' : '자료';
-  return { text: `“${name}”을(를) 이 보고에서 뺄까요?`, note: `${what}${kind === 'photo' ? '과' : '와'} 파일은 자료실·Drive에 그대로 있고, 이 보고에 붙은 표시만 풀려요.`, ok: '빼기' };
+  return { text: `“${name}”을(를) 이 보고에서 뺄까요?`, note: `${what}${kind === 'photo' ? '과' : '와'} 파일은 업무 자료·Drive에 그대로 있고, 이 보고에 붙은 표시만 풀려요.`, ok: '빼기' };
 }
-export const detachDone = (kind = 'file') => (kind === 'photo' ? '이 보고에서 뺐어요. 사진은 자료실에 그대로 있어요.' : '이 보고에서 뺐어요. 자료는 자료실에 그대로 있어요.');
+export const detachDone = (kind = 'file') => (kind === 'photo' ? '이 보고에서 뺐어요. 사진은 업무 자료에 그대로 있어요.' : '이 보고에서 뺐어요. 자료는 업무 자료에 그대로 있어요.');
