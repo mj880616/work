@@ -5,6 +5,7 @@
 // - 접은 폰(412)·PC(1280)는 그대로: 412는 목록 + 창, 1280 사업 보고 [회의]는 종류 | 차수 | 결과 세 칸.
 // 서버는 가짜, 이름·글은 모두 합성 값.
 import {test,expect} from '@playwright/test';
+import {pickTeamView} from './helpers/tab-view.mjs';
 import {pickReportKind} from './helpers/report-filter.mjs';
 import {openHome} from './helpers/home-entry.mjs';
 import {clickView} from './helpers/shell-navigation.mjs';
@@ -76,13 +77,12 @@ for(const [width,height] of FOLD){
   await expect(modal).toHaveAttribute('role','region');
   expect(await page.evaluate(()=>history.length)).toBe(length+1);
   // [전체 표]: 목록·상세 칸 대신 표가 두 칸 폭 전부. [목록]으로 돌아오면 고른 조직 그대로.
-  const tabs=page.locator('#soTeamTabs');
-  await tabs.getByRole('tab',{name:'전체 표'}).click();
+  await pickTeamView(page,'table'); // ORG-탭안보기메뉴: PC 틀(884)은 큰 탭 안 보기 메뉴, 폰 틀은 [목록|전체 표] 줄
   await expect(page.locator('#soOverview')).toBeVisible();await expect(orgPane(page)).toBeHidden();
   const table=await box(page.locator('#soOverview')),section=await box(page.locator('#soTeamSection'));
   expect(Math.abs(table.w-section.w)).toBeLessThanOrEqual(2);
   expect(await sideways(page)).toBeLessThanOrEqual(1);
-  await tabs.getByRole('tab',{name:'목록'}).click();
+  await pickTeamView(page,'list');
   await expect(orgPane(page).locator('#wdModal')).toBeVisible();await expect(orgTitle(page)).toHaveText('합성 다 지부');
   // 뒤로가기 = 직전에 고른 줄(나 지부), 한 번 더 = 앞 화면(홈). 칸은 창이 아니라 닫힐 것이 없다.
   await page.goBack();
