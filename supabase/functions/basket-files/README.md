@@ -241,3 +241,11 @@ Drive에서 확인하고(내 것·휴지통 아님·폴더) 그 바로 아래 **
 업데이트·일기 행은 `place=board`여도 지금처럼 바구니 맨 위. 권한은 만들거나 지우지 않는다. 사진 글자 읽기(OCR)는 사진이 '노트 첨부'에 없을 때만
 '보드 사진'을 찾기만 해서(만들지 않음) 거기서 읽는다. 이미 올린 보드 사진은 옮기지 않는다. DB·JWT 정책(verify_jwt=false 유지, 코드 인증) 변경 없음.
 검사: `tests/security/basket-files-board-photo.test.mjs`, `tests/security/basket-ocr.test.mjs` 'board photo …'.
+
+## 보드에서 올린 파일 폴더(BOARD-파일바로) — 배포 대기
+
+노트 보드에 끌어 놓거나 [파일] › [기기에서 올리기]로 넣는 사진 아닌 파일은 화면이 `place=board_file`을 더해 보낸다(폴더 id는 보내지 않는다).
+규칙은 위 보드 사진과 같고 폴더 이름만 **보드에서 올린 파일**(`BOARD_FILES_FOLDER_NAME`)이다: `kind=note` 행일 때만, 맨 위 앱 폴더 바로 아래를
+같은 도우미(`appRootChildFolder` → `boardFilesFolder`)로 찾거나 만들고, 못 쓰면(앱 폴더를 모름·없음·휴지통·남의 것, 그 폴더가 공유됨·공유 상태를 못 읽음)
+노트 첨부 자리에 올린다. 요청의 폴더 id는 읽지 않는다. 업데이트·일기 행은 바구니 맨 위 그대로. 권한을 만들거나 지우지 않는다. DB·JWT 정책 변경 없음.
+검사: `tests/security/basket-files-board-file.test.mjs`.

@@ -3,7 +3,12 @@ import { WorkspaceDriveError, workspaceDriveToken } from "./workspace-drive-toke
 // S69-22: 바구니 폴더는 내 드라이브 맨 위 또는 맨 위 앱 폴더(root_folder_id) 바로 아래 어디에 있어도 같은 폴더(옮긴 뒤 새로 안 만듦).
 import { APP_FOLDER_MARK, basketFolderClause, createParentFor, isBasketFolder, renameIfOld, topParentsClause } from "./app-folders.mjs";
 // S69-41: 새 바구니 폴더 이름('WORK ON+ 바구니'). 찾기·확인은 표식 또는 알려진 이름(옛·새)이라 [한곳으로 모으기]가 이름을 바꿔도 같은 폴더.
-import { BOARD_PHOTO_FOLDER_NAME, FOLDER_NAMES, NOTE_FILES_FOLDER_NAME } from "./brand-folders.mjs";
+import {
+  BOARD_FILES_FOLDER_NAME,
+  BOARD_PHOTO_FOLDER_NAME,
+  FOLDER_NAMES,
+  NOTE_FILES_FOLDER_NAME,
+} from "./brand-folders.mjs";
 
 export type UploadAdmin = Pick<SupabaseClient, "auth" | "from">;
 export type UploadLog = (code: string) => void;
@@ -394,6 +399,12 @@ export function createDriveUpload(
     token: string,
     options: { existingOnly?: boolean } = {},
   ) => appRootChildFolder(workspaceId, token, BOARD_PHOTO_FOLDER_NAME, options);
+  // BOARD-파일바로: a board file that is not a photo (place=board_file) goes to "보드에서 올린 파일" inside the top app folder.
+  const boardFilesFolder = (
+    workspaceId: string,
+    token: string,
+    options: { existingOnly?: boolean } = {},
+  ) => appRootChildFolder(workspaceId, token, BOARD_FILES_FOLDER_NAME, options);
   // NOTE-첨부폴더: a note's (kind=note) files go to "노트 첨부" directly inside the top app folder (appRootChildFolder).
   // null → the caller keeps the earlier place, "노트 첨부" inside the basket folder.
   const noteFilesFolder = (
@@ -474,6 +485,7 @@ export function createDriveUpload(
     ensurePrivateRootFolder,
     ensurePrivateChildFolder,
     boardPhotoFolder,
+    boardFilesFolder,
     noteFilesFolder,
     upload,
     discardUploadedFile,
