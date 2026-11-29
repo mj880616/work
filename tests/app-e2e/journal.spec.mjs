@@ -5068,6 +5068,8 @@ for(const [width,height] of [[412,900],[884,1000],[1280,900]])test(`WEEKLY-일�
    origin:f.querySelector('[data-hwpx-origin]')?.textContent??'',originRight:r(f.querySelector('.journal-row-edit-note')).right<=r(cancel).left+1};
  });
  expect(box.weights).toBe('');                             // 굵은 글자 없음([저장]은 창 아래 단추 가족 공용 글자)
+ // 상자 틀은 조직 기록 줄 수정 상자와 한 부품(base-ui.css .row-edit-box): 1px 강조 테두리.
+ await expect(form).toHaveClass(/\brow-edit-box\b/);await expect(form).toHaveCSS('border-top-width','1px');
  expect(Math.abs(box.saveH-28)).toBeLessThanOrEqual(0.5); // [저장] 28px
  expect(box.cancelBorder).toBe(0);expect(box.cancelBg).toMatch(/rgba\(0, 0, 0, 0\)|transparent/); // [취소] 테두리 없는 글자
  expect(box.hits).toEqual([true,true,true]);              // 누르는 범위 44px(저장·취소·종일)

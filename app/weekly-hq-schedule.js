@@ -246,7 +246,7 @@ export function paintHqSchedule(slot, {model, start, rt = window.KPTURuntime, on
 //   세 곳(2) 주요 일정·5. 주요 일정 손 줄·5. 주요 일정 줄 고치기)이 이 부품 하나라 모양도 한 곳(journal.css '.journal-row-edit').
 export function dayRowForm(doc, {values = {}, busy = false, invalid = '', idBase, field, cancel, save, tag = '', min = '', max = '', who = false, note = null}) {
   const el = (tag, cls, text) => { const n = doc.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; };
-  const form = el('div', 'journal-exec-form journal-row-edit');
+  const form = el('div', 'journal-exec-form journal-row-edit row-edit-box');
   const top = el('div', 'journal-row-edit-line');
   const fields = [['day', '날짜', 'date'], ['time', '시간', 'text', 5], ['place', '장소', 'text', PLACE_MAX], ...(who ? [['who', '참석', 'text', WHO_MAX]] : []), ['title', '내용', 'text', TITLE_MAX]];
   for (const [name, label, type, maxLen] of fields) {
