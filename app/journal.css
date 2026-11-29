@@ -151,6 +151,9 @@
 /* WEEKLY-화면정돈 ①(명진 11/28 '폰트크기 들쑥날쑥', docs/design/approved/weekly-tidy.md): 주간 보고 글자는 네 단계뿐 — 큰 제목(1.~5.) --ds-text-head,
    소제목(1) 요약 등) --ds-text-row 굵게·흐린 색, 줄 글자 --ds-text-row, 날짜·보조 --ds-text-meta. 칸 이름(사업장·조직·사업영역 › 세부 과제)은 줄 글자 크기·흐린 색. */
 #appView #homeView .journal-weekly-sub{ margin:0; font-size:var(--ds-text-row); font-weight:var(--ds-weight-strong); color:var(--kptu-muted); }
+/* WEEKLY-일정머리줄(weekly-tidy.md ⑤ A3): 날짜 범위 머리 줄('11월 30일(월) ~ 12월 13일(일)')은 굵지 않은 흐린 작은 글자 — 1) 제목 단계(네이비 굵게)를 쓰지 않는다. */
+#appView #homeView [data-journal-weekly-chapter] > .journal-weekly-part > .journal-weekly-sub.journal-weekly-range,
+#appView #homeView .journal-weekly-sub.journal-weekly-range{ font-size:var(--ds-text-meta); font-weight:var(--ds-weight-regular); line-height:1.4; color:var(--kptu-muted); }
 #appView #homeView .journal-weekly-part > .mini{ align-self:flex-start; }
 #appView #homeView .journal-weekly .journal-muted,
 #appView #homeView .journal-weekly .journal-org-name{ font-size:var(--ds-text-row); font-weight:var(--ds-weight-medium); color:var(--kptu-ink); } /* 칸 이름: 3. 사업장 칸 이름(.weekly-flow-label b)과 같은 모양 */

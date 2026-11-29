@@ -998,6 +998,24 @@ async function openWeekly(page){
  await expectWeeklyTab(page);
  await expect(page.locator('#journalRoot [data-journal-weekly-root]')).toBeVisible();
 }
+// WEEKLY-일정머리줄(weekly-tidy.md ⑤ A3 '굵은 글자 없음', PR #3359 검증 남은 문제): 5. 주요 일정 머리 줄(날짜 범위)은 보통 굵기·--ds-text-meta·흐린 글자, 한 줄.
+// 장 제목(5. 주요 일정)과 다른 1) 제목(요청사항 표 제목 등)은 그대로 굵다.
+for(const width of [412,1280])test(`[주간 정리] 5. 주요 일정 머리 줄은 굵지 않은 작은 흐린 글자 한 줄 ${width}`,async({page},info)=>{
+ const f=await weeklyFixture(page,{width});
+ await openJournal(page,width);
+ await openWeekly(page);
+ const head=weekly(page,'calendar').locator('h5');
+ await expect(head).toHaveText('10월 12일(월) ~ 10월 25일(일)');
+ const got=await head.evaluate(h=>{const cs=getComputedStyle(h),root=getComputedStyle(document.documentElement),lh=parseFloat(cs.lineHeight)||parseFloat(cs.fontSize)*1.4;
+  const ask=document.querySelector('#journalRoot [data-journal-weekly="ask"] > .journal-weekly-sub');
+  return {weight:cs.fontWeight,size:cs.fontSize,meta:root.getPropertyValue('--ds-text-meta').trim(),muted:cs.color!==getComputedStyle(ask).color,oneLine:h.getBoundingClientRect().height<=lh+2,
+   askBold:+getComputedStyle(ask).fontWeight>=600,chapterBold:+getComputedStyle(h.closest('[data-journal-weekly-chapter]').querySelector(':scope > h4')).fontWeight>=600};});
+ expect(got).toEqual({weight:'400',size:got.meta,meta:'12px',muted:true,oneLine:true,askBold:true,chapterBold:true});
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+ await head.evaluate(e=>e.scrollIntoView({block:'center'}));await page.screenshot({path:info.outputPath(`weekly-schedule-head-${width}.png`)});
+ expect(f.errors??[]).toEqual([]);
+});
+
 for(const width of [390,1440])test(`[주간 정리] 탭: 상집보고 순서(1. 요청사항 재료 없음·주요 일정 안내 → 2. 요약 표·회의 → 4. 조직 → 5. 주요 일정 2주 → 참고), 하루 카드로 돌아오기 ${width}`,async({page},info)=>{
  const f=await weeklyFixture(page,{width});
  await openJournal(page,width);

@@ -650,7 +650,8 @@ export function renderWeekly(host, model, esc, orgUi = {}, execUi = {}, memoryUi
   // 절 제목 = '내 양식' 글(model.titles, ⑤-3b). 양식을 아직 못 읽었으면 제목은 비고(aria-busy) 읽히면 다시 그려진다.
   const T = model.titles ?? null, title = key => T?.[key] ?? '';
   const heading = (level, cls, text) => { const h = el(level, cls, text); if (!text) h.setAttribute('aria-busy', 'true'); return h; };
-  const block = (key, title, level = 'h5', add = false) => { const box = el('section', add ? 'journal-weekly-part journal-part-has-add' : 'journal-weekly-part'); box.dataset.journalWeekly = key; box.append(heading(level, 'journal-weekly-sub', title)); return box; };
+  // WEEKLY-일정머리줄(weekly-tidy.md ⑤ A3 '굵은 글자 없음'): 제목이 날짜 범위인 묶음(range)은 1) 제목 단계가 아니라 흐린 보통 굵기 작은 글자 — 모양은 journal.css .journal-weekly-range 한 곳.
+  const block = (key, title, level = 'h5', add = false, range = false) => { const box = el('section', add ? 'journal-weekly-part journal-part-has-add' : 'journal-weekly-part'); box.dataset.journalWeekly = key; box.append(heading(level, range ? 'journal-weekly-sub journal-weekly-range' : 'journal-weekly-sub', title)); return box; };
   const chapter = (key, title) => { const box = el('section', 'journal-weekly-chapter'); box.dataset.journalWeeklyChapter = key; box.append(heading('h4', 'journal-heading', title)); return box; };
   const empty = (text = '없음') => emptyEl(text, {attrs: 'data-journal-weekly-empty'});
 
@@ -773,7 +774,7 @@ export function renderWeekly(host, model, esc, orgUi = {}, execUi = {}, memoryUi
   // 5. 주요 일정: the two weeks from the next Monday in the form's cells; vacations as one line under the table.
   const five = chapter('calendar', title('calendar'));
   const c = model.calendarView ?? model.calendar;
-  const cal = block('calendar', c.days?.length ? rangeTitle(c) : '다음 주 월요일부터 2주', 'h5', true);
+  const cal = block('calendar', c.days?.length ? rangeTitle(c) : '다음 주 월요일부터 2주', 'h5', true, true);
   // 손으로 더한 줄 자리([+ 추가]·고치기 칸 — weekly-hand-lines.js, journal.js가 붙임). node 시험에서는 빈 자리.
   const handSlot = slotEl('journal-hand-slot journal-part-slot', 'data-journal-hand-slot', 'calendar');
   if (!status(cal, c, '달력 일정') && !c.failed.length) {
