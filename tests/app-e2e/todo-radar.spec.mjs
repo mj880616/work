@@ -110,7 +110,8 @@ for(const width of [390,1280])test(`정리함: the suggested due is in the small
  await expect(line(page,2).locator('.nbx-meta')).not.toContainText('기한');
  // 2026-11-27 사용자 결정: [할 일로]는 바로 만들지 않고 고쳐 쓰는 할 일 창을 연다(옛 ⋯ [수정해서 할 일로]와 합침). 저장해야 만들어지고 줄이 빠진다.
  for(const [n,title,links] of [[1,'가상 의견 제출',[]],[2,'가상 조직 회신',[{organization_id:ORG}]]]){
-  await tap(page,btn(line(page,n),'할 일로'),width);
+  // FORGET-줄단추정리: [할 일로]는 ⋯ 맨 위.
+  await tap(page,line(page,n).locator('.nbx-more'),width);await tap(page,page.locator('#forgetRowMenu [data-nbx-menu-act="task"]'),width);
   await expect(page.locator('#gtTaskModal:not(.hidden)')).toHaveCount(1);
   await expect(page.locator('#gtEditTitle')).toHaveValue(title);
   expect(creates.length).toBe(n-1);
@@ -169,7 +170,7 @@ for(const width of [390,1280])test(`정리함: [이미 함] moves the row to 이
  const back=line(page,2);
  await expect(back).toBeVisible();
  // [할 일로]: 할 일 창이 제목으로 채워져 열리고, 저장 전에는 상태를 바꾸지 않는다(⋯ 안 [수정해서 할 일로]는 없앴다).
- await tap(page,btn(back,'할 일로'),width);
+ await tap(page,back.locator('.nbx-more'),width);await tap(page,page.locator('#forgetRowMenu [data-nbx-menu-act="task"]'),width); // FORGET-줄단추정리: ⋯ 맨 위
  await expect(page.locator('#gtTaskModal')).toBeVisible();
  await expect(page.locator('#gtEditTitle')).toHaveValue('가상 조직 회신');
  expect(f.calls.patch).toHaveLength(2);
