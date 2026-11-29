@@ -75,7 +75,9 @@ test('저장한 글 412 실제 손가락: 조금·끝까지·빠르게 왼쪽 �
   let p = await center(rowOf(list, 3));
   await finger(page, cdp, path(p.x, p.y, -90, 0));
   await expect(cells(list)).toHaveCount(2);
-  await expect(rowOf(list, 3)).toHaveCSS('transform', /matrix\(1, 0, 0, 1, -128, 0\)/);
+  // ROW-밀기칸작게: 줄은 옆으로 밀려 나가지 않고 칸 두 개(44px씩)만큼 폭이 줄어든다(제목이 남는다).
+  await expect(rowOf(list, 3)).toHaveCSS('transform', 'none');
+  await expect.poll(() => rowOf(list, 3).evaluate(e => e.style.width)).toMatch(/px$/);
   await expect(detail(page)).toHaveCount(0);
   // ② 칸이 열린 채 다른 줄을 누르면 닫기만 한다(그 줄이 열리지 않는다).
   p = await center(rowOf(list, 5));

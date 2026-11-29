@@ -185,7 +185,7 @@ test('폰 412 읽을 거리: 같은 평가 칸(맨 왼쪽) + [수정][저장][�
   await expect(row).toBeVisible();
   let cells = await openRate(page, root, row);
   await expect(root.locator('.row-swipe-ends > *')).toHaveCount(4);
-  await expect(root.locator('[data-row-swipe-act="end"] .row-swipe-tx')).toHaveText(['수정', '저장', '숨기기']);
+  await expect.poll(() => root.locator('[data-row-swipe-act="end"]:not(.row-swipe-half)').evaluateAll(els => els.map(e => e.getAttribute('aria-label')))).toEqual(['수정', '저장', '숨기기']);
   await touchTap(cells.dislike);
   await expect.poll(() => store.rows.get('news_article_id:c1')?.rating).toBe(-1);
   await expect(row).toBeVisible();

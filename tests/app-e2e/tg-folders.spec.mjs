@@ -70,8 +70,8 @@ test('폰 왼쪽 밀기 칸: [폴더로][수정][삭제] — 끝까지 밀어도
  const view=page.locator('#telegramView');
  await expect(view.locator('[data-tg-act-btn]')).toHaveCount(0); // 줄 안에 숨긴 칸은 없다(칸은 밀 때만 생김)
  await openLeft(page,view,A6,-500);
- await expect(acts(view).locator('[data-row-swipe-act="end"] .row-swipe-tx')).toHaveText(['폴더로','수정','삭제']);
- const bw=await acts(view).locator('[data-row-swipe-act="end"]').evaluateAll(els=>els.map(e=>Math.round(e.getBoundingClientRect().width)));expect(bw).toEqual([64,64,64]);
+ await expect.poll(() => acts(view).locator('[data-row-swipe-act="end"]:not(.row-swipe-half)').evaluateAll(els => els.map(e => e.getAttribute('aria-label')))).toEqual(['폴더로','수정','삭제']);
+ const bw=await acts(view).locator('[data-row-swipe-act="end"]').evaluateAll(els=>els.map(e=>Math.round(e.getBoundingClientRect().width)));expect(bw).toEqual([44,44,44]);
  await page.waitForTimeout(500);
  expect(f.writes).toEqual([]);expect(await keys(view)).toEqual([A6,B6,A5,B3]);
  // 열린 줄을 누르면 닫히기만 한다.

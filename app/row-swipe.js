@@ -53,8 +53,8 @@ export function bindRowSwipe(root, {row, enabled = () => true, actions, run, sel
     const host = el.parentElement; host.classList.add('row-swipe-host');
     const layer = document.createElement(host.tagName === 'UL' || host.tagName === 'OL' ? 'li' : 'div');
     layer.className = 'row-swipe-acts'; layer.setAttribute('role', 'presentation');
-    // 칸 단추는 이 한 벌로만 만든다. half: HOME-읽을거리평가의 포갠 칸 안 단추(위·아래 반씩, 그림만 — 이름은 aria-label, 누른 상태는 aria-pressed).
-    const btn = (side, a, half = false) => `<button type="button" class="row-swipe-act row-swipe-${half ? 'half' : side} row-swipe-tone-${esc(a.tone || (half ? 'muted' : side === 'end' ? 'danger' : 'info'))}" data-row-swipe-act="${side}" data-row-swipe-key="${esc(a.key)}" aria-label="${esc(a.aria || a.label)}"${half ? ` aria-pressed="${a.pressed ? 'true' : 'false'}"` : ''}><span class="row-swipe-ic" aria-hidden="true">${iconSvg(a.icon || ICON[a.key] || '', {size:18})}</span>${half ? '' : `<span class="row-swipe-tx">${esc(a.label)}</span>`}</button>`;
+    // 칸 단추는 이 한 벌로만 만든다. ROW-밀기칸작게(2026-11-29 A안): 칸에는 그림만 — 이름은 aria-label·title(글자 칸 없음). half: HOME-읽을거리평가의 포갠 칸 안 단추(위·아래 반씩, 그림만 — 이름은 aria-label, 누른 상태는 aria-pressed).
+    const btn = (side, a, half = false) => `<button type="button" class="row-swipe-act row-swipe-${half ? 'half' : side} row-swipe-tone-${esc(a.tone || (half ? 'muted' : side === 'end' ? 'danger' : 'info'))}" data-row-swipe-act="${side}" data-row-swipe-key="${esc(a.key)}" aria-label="${esc(a.aria || a.label)}" title="${esc(a.aria || a.label)}"${half ? ` aria-pressed="${a.pressed ? 'true' : 'false'}"` : ''}><span class="row-swipe-ic" aria-hidden="true">${iconSvg(a.icon || ICON[a.key] || '', {size:18})}</span></button>`;
     const cell = a => (isPair(a) ? `<span class="row-swipe-pair" role="group" aria-label="${esc(a.label || '')}">${a.pair.map(p => btn('end', p, true)).join('')}</span>` : btn('end', a));
     const ends = endCells(acts.end);
     layer.innerHTML = (acts.start ? btn('start', acts.start) : '') + (ends.length ? `<span class="row-swipe-ends">${ends.map(cell).join('')}</span>` : '');
@@ -62,15 +62,24 @@ export function bindRowSwipe(root, {row, enabled = () => true, actions, run, sel
     el.before(layer); el.classList.add('row-swipe-row');
     return layer;
   }
+  // ROW-밀기칸작게(2026-11-29 사용자 "밀기 메뉴 A안"): 줄을 옆으로 통째 밀지 않는다(제목이 화면 밖으로 나가 날짜·첨부만 남던 문제).
+  // 줄 폭을 민 만큼 줄이고(왼쪽 밀기), 오른쪽 밀기는 같은 만큼 줄이며 왼쪽을 띄운다 — 제목 칸은 남은 폭에서 말줄임, 오른쪽 작은 칸이 먼저 줄어든다.
+  // 밀린 동안 줄 높이는 밀기 전 그대로 묶어(state.h) 칸 높이 = 줄 높이. 폭·높이는 이 한 곳에서만 정한다.
   function paint(state, x) {
-    state.x = x; state.el.style.transform = x ? `translateX(${x}px)` : '';
+    state.x = x; const el = state.el;
+    if (x) {
+      el.classList.add('is-squeezed');
+      Object.assign(el.style, {width:Math.max(0, state.w - Math.abs(x)) + 'px', height:state.h + 'px', transform:x > 0 ? `translateX(${x}px)` : ''});
+    } else {
+      el.classList.remove('is-squeezed'); Object.assign(el.style, {width:'', height:'', transform:''});
+    }
     for (const b of state.layer.querySelectorAll('[data-row-swipe-act="start"]')) b.style.width = Math.max(SWIPE_BTN, x) + 'px';
     for (const b of state.layer.querySelectorAll('.row-swipe-ends > *')) b.style.width = cellWidth(Math.min(0, x), state.has.end) + 'px';
     state.layer.dataset.side = x > 0 ? 'start' : x < 0 ? 'end' : '';
   }
   function drop(state) {
     if (!state) return;
-    state.el.classList.remove('row-swipe-row', 'is-drag'); state.el.style.transform = ''; state.layer.remove();
+    state.el.classList.remove('row-swipe-row', 'is-drag', 'is-squeezed'); Object.assign(state.el.style, {width:'', height:'', transform:''}); state.layer.remove();
   }
   function close() { const was = open; open = null; drop(was); }
   // 펼쳐진 칸 하나를 눌렀을 때만 부른다(밀기만으로는 부르지 않음).
@@ -170,18 +179,18 @@ export function bindRowSwipe(root, {row, enabled = () => true, actions, run, sel
       if (intent === 'scroll') { drag = null; return; }
       drag.on = true; claimed = Date.now();
       if (open && open !== drag.state) close();
-      drag.state = drag.state || {el:drag.el, acts:drag.acts, has:drag.has, layer:layerFor(drag.el, drag.acts), x:0};
+      drag.state = drag.state || {el:drag.el, acts:drag.acts, has:drag.has, layer:layerFor(drag.el, drag.acts), x:0, w:drag.el.offsetWidth, h:drag.el.offsetHeight};
       drag.el.classList.add('is-drag'); try { drag.el.setPointerCapture(e.pointerId); } catch { /* 합성 손가락 등: 잡지 못해도 같다. */ }
     }
     e.preventDefault();
-    paint(drag.state, rowOffset(dx, drag.from, drag.has, drag.el.offsetWidth));
+    paint(drag.state, rowOffset(dx, drag.from, drag.has, drag.state.w));
   });
   const end = e => {
     if (!drag || e.pointerId !== drag.id) return; const d = drag; drag = null;
     if (!d.on) return;
     swallow = true; d.el.classList.remove('is-drag');
     if (e.type === 'pointercancel') { if (open === d.state) paint(d.state, openOffset(open.side, d.has.end)); else drop(d.state); return; }
-    const {side, pick:picked} = rowSettle(d.state.x, d.has, d.el.offsetWidth, d.from);
+    const {side, pick:picked} = rowSettle(d.state.x, d.has, d.state.w, d.from);
     if (picked) { if (open === d.state) open = null; drop(d.state); if (select && d.el.isConnected) startPick(d.el); return; }
     if (!side) { if (open === d.state) open = null; drop(d.state); return; }
     d.state.side = side; open = d.state; paint(d.state, openOffset(side, d.has.end));

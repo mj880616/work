@@ -984,7 +984,7 @@ test('[하루 기록] 목록 폰 390 줄 밀기: 왼쪽 [고정][별표][수정]
  await expect(row).toBeVisible();
  const before=f.writes.length;
  await expect(async()=>{await lvSwipe(row,-430);await expect(ends.first()).toBeVisible({timeout:1000});}).toPass({timeout:10000});
- await expect(ends.locator('.row-swipe-tx')).toHaveText(['고정','별표','수정']);
+ await expect.poll(() => ends.evaluateAll(els => els.filter(e => !e.classList.contains('row-swipe-half')).map(e => e.getAttribute('aria-label')))).toEqual(['고정','별표','수정']);
  await page.waitForTimeout(600);expect(f.writes.length).toBe(before);
  await lvTap(lv.locator('[data-row-swipe-key="star"]'));
  await expect(row.locator('[data-diary-lv-star]')).toHaveAttribute('aria-pressed','true');

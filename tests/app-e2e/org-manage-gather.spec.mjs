@@ -76,7 +76,7 @@ test('폰 390 줄 밀기: 왼쪽 [보관][이름 바꾸기][삭제](밀기만으
  await expect(row).toBeVisible();
  const arch=await nameById(page,ARCH),first=await nameById(page,FIRST);
  await expect(async()=>{await swipe(row,-430);await expect(ends.first()).toBeVisible({timeout:1000})}).toPass({timeout:10000});
- await expect(ends.locator('.row-swipe-tx')).toHaveText(['보관','이름 바꾸기','삭제']);
+ await expect.poll(() => ends.evaluateAll(els => els.filter(e => !e.classList.contains('row-swipe-half')).map(e => e.getAttribute('aria-label')))).toEqual(['보관','이름 바꾸기','삭제']);
  await page.waitForTimeout(400);expect(await hidden(page)).toEqual([arch]);
  await tap(page.locator('#soOrganizationList [data-row-swipe-key="archive"]'));
  await expect.poll(()=>hidden(page)).toEqual([arch,first]);
@@ -84,7 +84,7 @@ test('폰 390 줄 밀기: 왼쪽 [보관][이름 바꾸기][삭제](밀기만으
  await fold.locator('summary').click();
  const out=rowById(page,FIRST).locator('[data-so-org]');await expect(out).toBeVisible();
  await expect(async()=>{await swipe(out,-430);await expect(ends.first()).toBeVisible({timeout:1000})}).toPass({timeout:10000});
- await expect(ends.locator('.row-swipe-tx')).toHaveText(['꺼내기','이름 바꾸기','삭제']);
+ await expect.poll(() => ends.evaluateAll(els => els.filter(e => !e.classList.contains('row-swipe-half')).map(e => e.getAttribute('aria-label')))).toEqual(['꺼내기','이름 바꾸기','삭제']);
  await tap(page.locator('#soOrganizationList [data-row-swipe-key="restore"]'));
  await expect.poll(()=>hidden(page)).toEqual([arch]);
  // [이름 바꾸기] = 상세 ⋯ [이름 바꾸기]와 같은 창

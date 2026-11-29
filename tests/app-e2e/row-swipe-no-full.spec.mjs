@@ -209,7 +209,7 @@ async function todoCandidates(page) {
   const list = page.locator('#mrdTodoCand').filter({ visible: true });
   const row = list.locator(`[data-inbox-todo-row="${cid(1)}"], [data-inbox-todo-row]`).first();
   await expect(row).toBeVisible();
-  return { row, list, picked: page.locator('.row-swipe-pickbar:visible').first(), labels: ['할 일로', '⋯', '무시'],
+  return { row, list, picked: page.locator('.row-swipe-pickbar:visible').first(), labels: ['할 일로', '메뉴', '무시'],
     mid: { key: 'to-task', done: async () => expect(list.locator('[data-inbox-todo-edit]')).toBeVisible() },
     more: { key: 'more', done: async () => expect(page.locator('#inboxTodoRowMenu')).toBeVisible() },
     act: { key: 'dismiss', done: async () => expect.poll(() => s.patches.length).toBeGreaterThan(0) } };
@@ -298,7 +298,7 @@ for (const [name, open] of SCREENS) {
     await expect(page.locator('.kptu-ask')).toHaveCount(0);
     await expect(page.locator('#kptuNotice:not([hidden]) .kptu-notice-undo:visible, [data-undo-notice]:not([hidden]) [data-undo-action]:visible')).toHaveCount(0);
     // S70-65: 칸 이름·순서가 표와 같다(가안 [주 동작][수정][숨기기·삭제]).
-    if (s.labels) await expect(ends.locator('.row-swipe-tx')).toHaveText(s.labels);
+    if (s.labels) await expect.poll(() => ends.evaluateAll(els => els.filter(e => !e.classList.contains('row-swipe-half')).map(e => e.getAttribute('aria-label')))).toEqual(s.labels);
 
     // ② 열린 줄을 누르면 닫히기만 한다.
     await touchTap(s.row);
@@ -340,7 +340,7 @@ for (const [name, open, which] of MIDS) {
     const s = await open(page);
     const c = s[which], cell = s.list.locator(`[data-row-swipe-key="${c.key}"]`);
     await swipeOpen(s.row, -(W + 40), cell);
-    await expect(s.list.locator('[data-row-swipe-act="end"] .row-swipe-tx')).toHaveText(s.labels);
+    await expect.poll(() => s.list.locator('[data-row-swipe-act="end"]:not(.row-swipe-half)').evaluateAll(els => els.map(e => e.getAttribute('aria-label')))).toEqual(s.labels);
     await touchTap(cell);
     await c.done();
     await expect(s.list.locator('[data-row-swipe-act="end"]')).toHaveCount(0);

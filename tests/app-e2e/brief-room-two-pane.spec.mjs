@@ -296,7 +296,7 @@ test('BRIEF-밀기메뉴 폰 390: 브리핑 룸 줄 왼쪽 밀기 = 메뉴 칸 [
   const ends = list(page).locator('[data-row-swipe-act="end"]');
   // 끝까지 밀어도 칸만 펼쳐진다.
   await expect(async () => { await swipeRow(row(page, 2), -430); await expect(ends.first()).toBeVisible({ timeout: 1000 }); }).toPass({ timeout: 15000 });
-  await expect(ends.locator('.row-swipe-tx')).toHaveText(['수정', '삭제']);
+  await expect.poll(() => ends.evaluateAll(els => els.filter(e => !e.classList.contains('row-swipe-half')).map(e => e.getAttribute('aria-label')))).toEqual(['수정', '삭제']);
   await page.waitForTimeout(400);
   await expect(page.locator('.kptu-ask')).toHaveCount(0);
   expect(briefDeletes).toEqual([]);
