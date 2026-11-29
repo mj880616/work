@@ -19,7 +19,8 @@
 // - [읽기] 한 칸(id read) 아래 하위 줄 [읽을 거리](outside)·[저장한 글](reading)·[아스날](arsenal). [읽기]를 누르면 보이는 첫 하위 화면(viewOf).
 // NAV-파일안브리핑(2026-11-29 20:24 사용자 결정 "브리핑룸도 걍 파일 안에 옮겨요"): [브리핑 룸]은 메뉴 칸이 아니라 [파일] 아래 하위 줄
 //   [파일][업무 자료][브리핑 룸] 중 셋째(라우터 brief 그대로). 옛 brief 칸은 OLD_IDS가 files로 읽는다(저장값은 손대지 않음).
-// - [통화]·[텔레그램 소식]은 메뉴 칸이 아니라 내 프로필(계정) 메뉴 안 줄이다(ACCOUNT_VIEWS, topbar-actions.js가 그린다).
+// - [통화]·[텔레그램 소식]은 메뉴 칸도 계정 메뉴 줄도 아니다. 내 프로필 화면 안 묶음 '소식'의 줄이다(PROFILE_VIEWS, profile-settings.js가 그린다 —
+//   NAV-프로필안수집, 2026-11-29 19:59 사용자 "통화 텔레그램 소식은 아예 내 프로필을 누르면 나오게 하라는 말").
 // sub: 하위 줄(PC 왼쪽 메뉴의 .nav-sub · 폰은 그 화면 맨 위 하위 탭 줄 menu-sub-tabs.js). feature가 있는 하위 줄은 서버 허용 표에 그 키가 있을 때만
 //   목록에 남는다(subsOf — 화면 숨김이 아니라 목록에서 빼기, 데이터는 서버가 같은 표로 거절한다). firstSub: 칸을 누르면 보이는 첫 하위 화면을 연다.
 // 화면 내용은 그대로이고 들어가는 길과 이름만 바뀌었다(라우터 화면 이름·주소·서버 이름은 그대로).
@@ -61,8 +62,8 @@ export const ITEMS = Object.freeze([
   // MULTI-처음쓰는사람 ④·LEDGER-화면에서빼기(2026-11-25): [원장] 메뉴·화면은 없다(옛 주소는 홈). 저장된 메뉴 순서의 'ledger'는 모르는 이름이라 버려진다.
   {id: 'photos', label: '사진', view: 'photos', icon: 'M3 6h18v14H3zM3 16l5-5 4 4 3-3 6 6M15.5 9.5h.01'}
 ].map(item => Object.freeze(item)));
-// 내 프로필(계정) 메뉴 안 줄로 옮긴 화면(NAV-파일·읽기합침 D). 서버 허용 표의 키가 있는 사람에게만 줄이 있다(데이터는 서버가 같은 표로 거절).
-export const ACCOUNT_VIEWS = Object.freeze([
+// 내 프로필 화면 안 묶음 '소식'의 줄로 옮긴 화면(NAV-파일·읽기합침 D → NAV-프로필안수집). 서버 허용 표의 키가 있는 사람에게만 줄이 있다(데이터는 서버가 같은 표로 거절).
+export const PROFILE_VIEWS = Object.freeze([
   Object.freeze({view: 'calls', label: '통화', icon: ICON.calls, feature: 'calls'}),
   Object.freeze({view: 'telegram', label: '텔레그램 소식', icon: ICON.telegram, feature: 'telegram'})
 ]);
@@ -77,7 +78,7 @@ export const BAR_MAX = 5;
 // S68-37(명진 11/23 08:00·08:01 "자료실 사진"): 처음 하단바는 홈·노트·일정·자료실·사진. 빠진 조직 관리·사업 관리(얼굴 단어표 이름)는
 // 위 메뉴 잊지 말기·읽을 거리 다음. 저장된 순서가 있는 사람(운영자 포함)은 그대로다.
 // NAV-파일·읽기합침: 하단바의 [자료실] 자리는 [파일](하위 업무 자료). 위 메뉴의 저장한 글 자리는 [읽기], 옛 [파일]·[읽을 거리] 칸은 합쳐져 없다.
-// 아래 칸(통화·텔레그램 소식·아스날)은 비었다 — 통화·텔레그램은 내 프로필 메뉴 안, 아스날은 [읽기] 안.
+// 아래 칸(통화·텔레그램 소식·아스날)은 비었다 — 통화·텔레그램은 내 프로필 화면 안, 아스날은 [읽기] 안.
 export const DEFAULT_BAR = Object.freeze(['home', 'note', 'calendar', 'files', 'photos']);
 // NAV-조직사업합침: 위 메뉴의 [조직 관리]·[사업 관리] 두 칸 자리는 [조직·사업] 한 칸(team)이다.
 // NAV-파일안브리핑: 위 메뉴 끝의 [브리핑 룸] 칸은 [파일] 안으로 들어가 없다.
@@ -101,7 +102,7 @@ export const labelOf = id => KNOWN.get(id)?.label || '';
 // 하위 줄·내 프로필 줄 화면(메뉴 칸이 아닌 화면): 라우터 화면 이름 → {view, label, icon, feature?, parent?}. 쓰는 법·잠금 줄·머리 이름이 읽는다.
 const SUB_VIEWS = new Map([
   ...ITEMS.flatMap(item => (item.sub || []).map(s => [s.view, Object.freeze({...s, parent: item.id})])),
-  ...ACCOUNT_VIEWS.map(v => [v.view, Object.freeze({...v, parent: null})])
+  ...PROFILE_VIEWS.map(v => [v.view, Object.freeze({...v, parent: null})])
 ]);
 export const viewInfo = view => SUB_VIEWS.get(view) || null;
 /** 화면 이름의 보이는 이름(메뉴 칸 화면이면 메뉴 이름, 하위 줄·내 프로필 줄 화면이면 그 줄 이름). */
@@ -119,8 +120,8 @@ export function viewOf(id, features = null) {
   if (!item) return null;
   return item.firstSub ? subsOf(id, features)[0]?.view || item.view : item.view;
 }
-/** 내 프로필 메뉴 안 줄(통화·텔레그램 소식) 중 이 사람에게 있는 것. 서버 답 전(null)에는 없다 — 다른 사람 메뉴에 잠깐이라도 생기지 않게. */
-export const accountViews = features => Array.isArray(features) ? ACCOUNT_VIEWS.filter(v => features.includes(v.feature)) : [];
+/** 내 프로필 화면 '소식' 묶음 줄(통화·텔레그램 소식) 중 이 사람에게 있는 것. 서버 답 전(null)에는 없다 — 다른 사람 화면에 잠깐이라도 생기지 않게. */
+export const profileViews = features => Array.isArray(features) ? PROFILE_VIEWS.filter(v => features.includes(v.feature)) : [];
 export const defaultLayout = () => ({bar: [...DEFAULT_BAR], rest: [...DEFAULT_REST], tail: [...DEFAULT_TAIL], hidden: []});
 
 // 저장된 순서에 없는 새 항목(예: 파일)은 기본 순서에서 바로 앞 항목 뒤에 넣는다(그 앞 항목이 같은 칸에 있을 때). 없으면 칸 끝.
@@ -139,7 +140,7 @@ function placeMissing(list, missing, order) {
 // 합쳐진 옛 메뉴 id → 지금 id. 저장된 순서에 옛 id만 있으면 그 자리에 지금 메뉴가 선다(둘 다 있으면 먼저 나온 자리, unique가 뒤 것을 버림).
 // NAV-조직사업합침: 옛 [사업 관리](meetings) 칸은 [조직·사업](team) 칸으로 읽는다. 저장값은 손대지 않고 다음에 메뉴를 고쳐 저장할 때 한 칸으로 남는다.
 // NAV-파일·읽기합침: 옛 [자료실](library) 칸은 [파일](files), 옛 [저장한 글](reading)·[읽을 거리](outside, 그 전 news)·[아스날](arsenal) 칸은 [읽기](read).
-// 옛 [통화]·[텔레그램 소식] 칸은 내 프로필 메뉴로 옮겨 메뉴 구성에서 빠진다(모르는 이름이라 버려짐 — 하단바였으면 뒤 칸들이 한 자리씩 당겨 채운다.
+// 옛 [통화]·[텔레그램 소식] 칸은 내 프로필 화면으로 옮겨 메뉴 구성에서 빠진다(모르는 이름이라 버려짐 — 하단바였으면 뒤 칸들이 한 자리씩 당겨 채운다.
 // NAV-조직사업합침과 같은 규칙: 합쳐지거나 빠진 하단바 칸 수만큼 하단바가 짧아지고, 새 기본으로 바뀌거나 위 메뉴 칸이 끌려 올라오지 않는다).
 // NAV-파일안브리핑: 옛 [브리핑 룸](brief) 칸은 [파일](files) — 하단바에 브리핑 룸을 둔 사람은 그 자리에 [파일]이 선다(파일이 이미 앞에 있으면 한 칸).
 export const OLD_IDS = Object.freeze({news: 'read', outside: 'read', reading: 'read', arsenal: 'read', library: 'files', brief: 'files', meetings: 'team'});

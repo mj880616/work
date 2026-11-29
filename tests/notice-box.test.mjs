@@ -9,15 +9,15 @@ const nb = await import('../app/notice-box.mjs');
 const {forgetOpenCount} = await import('../app/inbox-count.js');
 const read = rel => readFileSync(new URL('../app/' + rel, import.meta.url), 'utf8');
 
-test('줄: 내용 한 줄 + 아래 작은 줄(왼쪽 글, 오른쪽 [할 일로][일정으로][노트로][이미 함][참고함] ×), 글은 글자로만', () => {
+test('줄: 내용 한 줄 + 아래 작은 줄(왼쪽 글, 오른쪽 [이미 함][참고함][무시]), 글은 글자로만', () => {
   const html = nb.rowHtml({id: 'r1', body: '<b>가짜</b> 요청', meta: 'A방 · 10/6'});
   assert.match(html, /^<li class="nbx-item" data-nbx-row="r1"><p class="nbx-body">&lt;b&gt;가짜&lt;\/b&gt; 요청<\/p><div class="nbx-row2"><span class="nbx-meta">A방 · 10\/6<\/span>/);
   const acts = [...html.matchAll(/data-nbx-act="([a-z]+)"[^>]*>([^<]*)</g)].map(m => [m[1], m[2]]);
-  assert.deepEqual(acts, [['task', '할 일로'], ['event', '일정으로'], ['note', '노트로'], ['done', '이미 함'], ['noted', '참고함'], ['dismissed', '×']]);
-  // 버튼은 UI-버튼6가지 부품만: 줄 안 동작은 ③ 글자 버튼, ×는 ⑥ 아이콘.
-  assert.equal([...html.matchAll(/class="row-act nbx-act( nbx-fold(-narrow)?)?"/g)].length, 5);
-  assert.match(html, /class="icon-btn nbx-x nbx-fold" data-nbx-act="dismissed" aria-label="삭제: &lt;b&gt;가짜&lt;\/b&gt; 요청"/);
-  assert.equal([...nb.rowHtml({id: 'r', body: 'x', busy: true}).matchAll(/ disabled/g)].length, 6);
+  assert.deepEqual(acts, [['done', '이미 함'], ['noted', '참고함'], ['dismissed', '무시']]);
+  // 버튼은 UI-버튼6가지 부품만: 줄 안 동작은 ③ 글자 버튼(× 아이콘 없음 — FORGET-줄단추정리).
+  assert.equal([...html.matchAll(/class="row-act nbx-act"/g)].length, 3);
+  assert.doesNotMatch(html, /nbx-x|nbx-fold/);
+  assert.equal([...nb.rowHtml({id: 'r', body: 'x', busy: true}).matchAll(/ disabled/g)].length, 3);
 });
 
 test('머리 줄: 제목 · 개수(있을 때) · 흐린 글 · [열기 ›], 없으면 한 줄', () => {
@@ -85,7 +85,7 @@ test('요청·챙길 것 줄 글(한 목록): 방 이름·원래 기록 · 날�
 
 // S52-20 HOME-잊지말기한목록(시안 docs/design/mockups/forget-one-list.html): 출처가 달라도 같은 줄. 다른 점은 출처 꼬리표뿐.
 // FORGET-참고함(2026-11-29 사용자 결정 "참고함은 무시와 구분하기 위한 개념 … 조직 사업 삭제 잘 안 씀"): [이미 함] 옆 [참고함], [조직][사업] 없음.
-test('한 목록 줄: 출처 꼬리표 · 버튼 [할 일로][일정으로][노트로][이미 함][참고함] × · [조직][사업] 없음 · 처리한 줄의 상태 글 · 누르면 기록을 여는 내용', () => {
+test('한 목록 줄: 출처 꼬리표 · 버튼 [이미 함][참고함][무시] · [조직][사업] 없음 · 처리한 줄의 상태 글 · 누르면 기록을 여는 내용', () => {
   const html = nb.rowHtml({id: 'u:1', body: '<i>가짜</i> 업데이트', meta: '11/7 09:00', src: '업데이트',
     open: {attrs: 'data-basket-row="1"', label: '<i>가짜</i> 업데이트'}, attrs: 'data-basket-row-item="1"', tail: '<button type="button" class="icon-btn">⋯</button>', below: '<div class="nbx-below"></div>'});
   assert.match(html, /^<li class="nbx-item" data-nbx-row="u:1" data-basket-row-item="1"><p class="nbx-body"><button type="button" class="row-act nbx-body-btn" data-basket-row="1">&lt;i&gt;가짜&lt;\/i&gt; 업데이트<\/button><\/p>/);
@@ -93,18 +93,21 @@ test('한 목록 줄: 출처 꼬리표 · 버튼 [할 일로][일정으로][노�
   assert.match(html, /<button type="button" class="row-act nbx-meta nbx-meta-open" data-nbx-open tabindex="-1" aria-hidden="true"><span class="nbx-src">업데이트<\/span>11\/7 09:00<span class="nbx-open-mark">›<\/span><\/button>/);
   assert.match(nb.rowHtml({id: 'f:1', body: '가족', meta: '11/7', src: '가족'}), /<span class="nbx-meta"><span class="nbx-src">가족<\/span>11\/7<\/span>/, '원문 없는 줄은 › 없음');
   const acts = [...html.matchAll(/data-nbx-act="([a-z]+)"[^>]*>([^<]*)</g)].map(m => [m[1], m[2]]);
-  assert.deepEqual(acts, [['task', '할 일로'], ['event', '일정으로'], ['note', '노트로'], ['done', '이미 함'], ['noted', '참고함'], ['dismissed', '×']]);
+  assert.deepEqual(acts, [['done', '이미 함'], ['noted', '참고함'], ['dismissed', '무시']]);
   assert.equal(nb.NB_REPORT_ACTS, undefined, '옛 [조직][사업] 버튼 목록은 없다');
   assert.doesNotMatch(html, /data-nbx-act="(org|area)"/);
   // 어느 줄이든(가족 줄 포함) 같은 버튼.
-  assert.deepEqual([...nb.rowHtml({id: 'f:1', body: 'x'}).matchAll(/data-nbx-act="([a-z]+)"/g)].map(m => m[1]), ['task', 'event', 'note', 'done', 'noted', 'dismissed']);
-  assert.equal([...html.matchAll(/class="row-act nbx-act( nbx-fold(-narrow)?)?"/g)].length, 5);
+  assert.deepEqual([...nb.rowHtml({id: 'f:1', body: 'x'}).matchAll(/data-nbx-act="([a-z]+)"/g)].map(m => m[1]), ['done', 'noted', 'dismissed']);
+  assert.equal([...html.matchAll(/class="row-act nbx-act"/g)].length, 3);
   assert.doesNotMatch(html, /nbx-lead|nbx-hint|nbx-why/);
-  assert.match(html, /×<\/button><button type="button" class="icon-btn">⋯<\/button><\/span><\/div><div class="nbx-below"><\/div><\/li>$/);
+  assert.match(html, />무시<\/button><button type="button" class="icon-btn">⋯<\/button><\/span><\/div><div class="nbx-below"><\/div><\/li>$/);
   // AI가 고른 맞는 버튼 하나만 굵게(누르는 건 사람), 내용 아래 이유 한 줄(글자로만).
-  const hinted = nb.rowHtml({id: 'n:1', body: '가짜 소식', hint: 'event', why: '일정 · <가상> 회의'});
-  assert.match(hinted, /<button type="button" class="row-act nbx-act nbx-hint nbx-fold" data-nbx-act="event" data-nbx-hint>일정으로<\/button>/);
-  assert.equal([...hinted.matchAll(/data-nbx-hint/g)].length, 1);
+  // 고른 버튼이 ⋯ 안이면 ⋯에 그 이름(data-nbx-menu-hint)을 적고, 메뉴를 그리는 쪽이 그 항목을 굵게(menuHtml hint).
+  const hinted = nb.rowHtml({id: 'n:1', body: '가짜 소식', hint: 'event', why: '일정 · <가상> 회의', more: 'data-x'});
+  assert.match(hinted, /<button type="button" class="icon-btn nbx-more" data-x data-nbx-menu-hint="event"/);
+  assert.doesNotMatch(hinted, /data-nbx-hint/);
+  assert.match(nb.rowHtml({id: 'n:2', body: 'x', hint: 'noted', more: 'data-x'}), /class="row-act nbx-act nbx-hint" data-nbx-act="noted" data-nbx-hint>참고함</);
+  assert.match(nb.menuHtml({...nb.menuActs({notes: [nb.NB_NOTE_ACTS.work]}), hint: 'event'}), /class="row-act nbx-hint" data-nbx-menu-act="event">일정으로</);
   assert.match(hinted, /<\/p><p class="nbx-why">일정 · &lt;가상&gt; 회의<\/p><div class="nbx-row2">/);
   // 처리한 줄: 버튼 없이 상태 글.
   const done = nb.rowHtml({id: 'c:2', body: '가짜 요청', src: '텔레그램', done: '할 일로 보냄 · 11.7'});
@@ -113,39 +116,37 @@ test('한 목록 줄: 출처 꼬리표 · 버튼 [할 일로][일정으로][노�
   assert.ok(nb.NB_TONES.includes('list'));
 });
 
-// UI-잊지말기줄단추(요청함 11/10 11:23, 명진 '추천대로' — 11/7 줄 단추 결정을 바꿈): 폰·폴드는 [할 일로][이미 함][참고함] ⋯ 만, 나머지는 ⋯ 안 같은 이름.
-// PC는 마우스 올린 줄·초점 줄에만 버튼 전부(할 일 줄 task-inline과 같은 방식). 줄마다 ⋯ 하나.
-test('줄 단추 줄이기: 접히는 버튼 표시·줄마다 ⋯ 하나·메뉴 이름은 줄 버튼과 같다·폰/PC 규칙은 ui-standard.css 한 곳', () => {
-  const html = nb.rowHtml({id: 'c:1', body: '가짜 요청', more: 'data-forget-more="c:1"'});
-  const shown = [...html.matchAll(/<button type="button" class="([^"]*)"[^>]*data-nbx-act="([a-z]+)"/g)].filter(m => !/nbx-fold(?!-)/.test(m[1])).map(m => m[2]);
-  assert.deepEqual(shown, ['task', 'done', 'noted'], '폰에 남는 줄 버튼은 [할 일로][이미 함][참고함]');
-  assert.match(html, /×<\/button><button type="button" class="icon-btn nbx-more" data-forget-more="c:1" aria-label="메뉴: 가짜 요청" aria-haspopup="true" aria-expanded="false"><span class="more-dots" aria-hidden="true">⋯<\/span><\/button><\/span>/);
+// FORGET-줄단추정리(2026-11-29 사용자 결정 20:27 — 옛 UI-잊지말기줄단추의 폭별 접기를 대체): 모든 폭 같은 규칙.
+// 줄에 [이미 함][참고함][무시] ⋯, ⋯ 맨 위 [할 일로][업무 노트에][가족 노트에] · 가는 줄 · [일정으로][다른 노트에] …, [참고함]·[무시]는 ⋯ 안에 없음.
+test('줄 단추 정리: 줄 [이미 함][참고함][무시] ⋯ · ⋯ 맨 위 [할 일로][업무 노트에][가족 노트에] · 겹치는 항목 없음 · 모양 규칙 한 곳', () => {
+  const html = nb.rowHtml({id: 'c:1', body: '가짜 요청', more: 'data-forget-more="c:1"', notes: [nb.NB_NOTE_ACTS.work, nb.NB_NOTE_ACTS.family]});
+  assert.deepEqual([...html.matchAll(/data-nbx-act="([a-z-]+)"/g)].map(m => m[1]), ['done', 'noted', 'dismissed'], '줄 버튼은 세 개, 이 순서');
+  assert.match(html, />무시<\/button><button type="button" class="icon-btn nbx-more" data-forget-more="c:1" aria-label="메뉴: 가짜 요청" aria-haspopup="true" aria-expanded="false"><span class="more-dots" aria-hidden="true">⋯<\/span><\/button><\/span>/, '⋯는 세 버튼 오른쪽');
+  assert.doesNotMatch(html, /nbx-fold|nbx-x|data-nbx-act="(task|note-work|note-family|event|note)"/);
   // 줄이 제 ⋯(tail, 업데이트 줄)를 가지면 ⋯는 하나만. 처리한 줄·상대 약속 줄에는 ⋯ 메뉴를 새로 만들지 않는다.
   assert.equal([...nb.rowHtml({id: 'u:1', body: 'x', more: 'data-x', tail: '<button type="button" class="icon-btn nbx-more">⋯</button>'}).matchAll(/nbx-more/g)].length, 1);
   assert.doesNotMatch(nb.rowHtml({id: 'c:2', body: 'x', more: 'data-x', done: '이미 함'}), /nbx-more/);
-  assert.doesNotMatch(nb.rowHtml({id: 'p:0', body: 'x', more: 'data-x', acts: [['ledger', '원장으로']]}), /nbx-more|nbx-fold/);
-  // ⋯ 메뉴에 둘 접힌 동작: 줄 버튼과 같은 이름 + [참고함](줄 버튼과 같은 이름) + ×자리 [무시]. [조직][사업] 없음.
-  const label = Object.fromEntries(nb.NB_ACTS);
-  assert.deepEqual(nb.foldActs(), [['noted', '참고함'], ['event', label.event], ['note', label.note], ['dismissed', '무시']], '[참고함]은 메뉴 맨 위');
-  assert.deepEqual(nb.foldActs({report: true}).map(([a]) => a), ['noted', 'event', 'note', 'dismissed'], '옛 report 값을 줘도 조직·사업은 없다');
-  // 아주 좁은 화면(380px 이하)에서는 [참고함]도 줄에서 접힌다(⋯ 메뉴 맨 위 같은 이름).
-  assert.match(html, /class="row-act nbx-act nbx-fold-narrow" data-nbx-act="noted"/);
-  assert.match(read('ui-standard.css'), /@media \(max-width:380px\)\{ \.nbx-acts > \.nbx-fold-narrow\{ display:none; \} \}/);
-  assert.match(read('ui-standard.css'), /\.nbx-row2\{ display:flex; flex-wrap:nowrap;/);
+  assert.doesNotMatch(nb.rowHtml({id: 'p:0', body: 'x', more: 'data-x', acts: [['ledger', '원장으로']]}), /nbx-more|data-nbx-act="(done|noted|dismissed)"/);
+  // ⋯ 메뉴(menuActs 한 곳): 맨 위 [할 일로] + 노트 갈래, 가는 줄 뒤 [일정으로][다른 노트에]. [참고함]·[무시]·[이미 함]은 없다.
+  const both = nb.menuActs({notes: [nb.NB_NOTE_ACTS.work, nb.NB_NOTE_ACTS.family]});
+  assert.deepEqual(both.top, [['task', '할 일로'], ['note-work', '업무 노트에'], ['note-family', '가족 노트에']]);
+  assert.deepEqual(both.rest, [['event', '일정으로'], ['note', '다른 노트에']]);
+  assert.deepEqual(nb.menuActs({notes: [nb.NB_NOTE_ACTS.family]}).top.map(([a]) => a), ['task', 'note-family'], '가족 줄은 [가족 노트에]만');
+  const menu = nb.menuHtml({...both, extra: '<button type="button" class="row-act" data-forget-menu="not-mine">내 일 아님</button>'});
+  assert.deepEqual([...menu.matchAll(/data-(?:nbx-menu-act|forget-menu)="([a-z-]+)"|(nbx-menu-sep)/g)].map(m => m[1] || m[2]), ['task', 'note-work', 'note-family', 'nbx-menu-sep', 'event', 'note', 'not-mine']);
+  assert.doesNotMatch(menu, /"(noted|dismissed|done)"/);
+  assert.deepEqual(nb.foldActs({report: true}).map(([a]) => a), ['task', 'note', 'event'], '옛 report 값을 줘도 조직·사업은 없다');
+  const ui = read('ui-standard.css');
+  assert.match(ui, /\.nbx-row2\{ display:flex; flex-wrap:nowrap;/);
+  assert.match(ui, /\.nbx-meta\{ flex:1 1 0; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;/, '모자라면 출처·날짜 글이 먼저 …');
+  assert.doesNotMatch(ui, /nbx-fold|\.nbx-item \.nbx-acts\{ opacity:0; \}/, '폭별 접기·PC 마우스 올린 줄만 보이기 없음');
   const fl = read('forget-list.js');
-  assert.match(fl, /foldActs\(\{notes: true\}\)/);
-  // FORGET-업무노트: 노트 갈래 버튼을 주면 [노트로] 자리에 그 버튼들(접지 않음 — 폰에서도 줄에), ⋯ 메뉴의 [노트로]는 [다른 노트에].
-  const split = nb.rowHtml({id: 'c:3', body: 'x', more: 'data-x', notes: [nb.NB_NOTE_ACTS.work, nb.NB_NOTE_ACTS.family]});
-  assert.deepEqual([...split.matchAll(/<button type="button" class="([^"]*)"[^>]*data-nbx-act="([a-z-]+)"/g)].filter(m => !/nbx-fold(?!-)/.test(m[1])).map(m => m[2]), ['task', 'note-work', 'note-family', 'done', 'noted']);
-  assert.doesNotMatch(split, /data-nbx-act="note"/);
-  assert.deepEqual(nb.foldActs({notes: true}).find(([a]) => a === 'note'), ['note', '다른 노트에']); assert.match(fl, /data-nbx-menu-act="\$\{act\}"/);
+  assert.match(fl, /menuHtml\(\{\.\.\.menuActs\(\{notes: noteActsFor\(kind, fOn\)\}\), hint,/);
   assert.match(fl, /rowAct\(key, button\.dataset\.nbxMenuAct, active\.trigger\)/, '메뉴 항목은 줄 버튼과 같은 길');
-  // 업데이트 줄 ⋯(basket.js): 이름은 [할 일로]·[노트로], 처리 버튼이 있는 줄은 [일정으로][참고함]도. [조직][사업] 없음(FORGET-참고함).
+  // 업데이트 줄 ⋯(basket.js): 처리 버튼이 있는 줄은 맨 위 [할 일로] + 노트 갈래(forget-list noteActs) · 가는 줄 · 나머지, [참고함]·[보류로] 없음.
   const bk = read('basket.js');
-  assert.match(bk, /\['task','할 일로'\],\.\.\.\(acts\?\[\['event','일정으로'\]\]:\[\]\),\['to-note','노트로'\],\.\.\.\(acts\?\[\['noted','참고함'\]\]:\[\]\)/);
+  assert.match(bk, /return acts\?\[\['task','할 일로'\],\.\.\.\(forget\?\.noteActs\?\.\('u'\)\|\|\[\]\),ROW_MENU_SEP,\.\.\.rest\]:rest;/);
+  assert.doesNotMatch(bk, /\['noted','참고함'\]/);
   assert.doesNotMatch(bk, /\['org',word\('조직'\)\]|\['area','사업'\]|act === 'org' \|\| act === 'area'/);
   assert.doesNotMatch(bk, /'할 일 만들기'\]|'노트로 옮기기'\]/, '줄 ⋯ 메뉴에 옛 이름 없음');
-  const ui = read('ui-standard.css');
-  assert.match(ui, /@media \(max-width:760px\),\(hover:none\)\{ \.nbx-acts > \.nbx-fold\{ display:none; \} \}/);
-  assert.match(ui, /@media \(min-width:761px\) and \(hover:hover\)\{\n  \.nbx-item \.nbx-acts\{ opacity:0; \}\n  \.nbx-item:hover \.nbx-acts,\.nbx-item:focus-within \.nbx-acts,\.nbx-item \.nbx-acts:has\(\[aria-expanded="true"\]\)\{ opacity:1; \}/);
 });
