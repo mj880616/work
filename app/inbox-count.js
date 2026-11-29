@@ -1,27 +1,33 @@
-// BASKET-정리함이름: "정리 안 된 것 n건" = 업데이트 미분류 + 챙길 것 처리 전. The home card (next task, HOME-모바일홈채우기) and the
-// 정리함 switch use these functions, so the number is counted in one place.
+// HOME-점잊지말기만(2026-11-29 사용자 결정 "이제 잊지 말기 밖에 없어"): '잊지 말기' 처리 전 줄 수를 세는 곳은 여기 한 곳이다.
+// 홈 점·PC 메뉴 '홈' 숫자(home-summary.js)와 잊지 말기 목록(forget-list.js openCount)이 같은 함수 forgetOpenCount를 부른다.
+// 세는 것 = 잊지 말기 목록(forget-list.js items())이 처리 전 줄로 그리는 출처뿐:
+//   처리 전 제안(텔레그램 요청 포함, 이미 할 일로 만든 제목은 뺌) · 가족 제안(가족 기능이 있을 때) · 처리 전 소식(통화·텔레그램 기능이 있을 때)
+//   · 미분류 업데이트 줄(보류한 것은 빼고 — 목록의 업데이트 줄과 같은 visibleNotes 'unclassified').
+// 상대 약속은 세지 않는다(상대가 할 일). 목록에 없는 출처는 여기서도 세지 않는다 — 목록에서 출처를 빼면 이 함수에서도 같이 뺀다.
 import {readBasket, visibleNotes} from './basket-data.js';
 import {readOpenCandidates, notPlanned} from './todo-radar-data.js';
+import {openNews} from './forget-news-data.js';
 
-// 업데이트 미분류: the same rule as the [미분류] chip of the 정리함 (보류한 것은 세지 않는다).
+// 미분류 업데이트 줄 수: 잊지 말기 목록 업데이트 줄(basket.js updateItems)과 같은 판정.
 export const unsortedUpdates = (notes, links, docs = []) => visibleNotes(notes || [], links || [], 'unclassified', docs || []).length;
-// 챙길 것 처리 전: open candidates, minus what is already a task by title (todo-radar decision 5).
-export const openTodos = (candidates, taskTitles = []) => notPlanned((candidates || []).filter(row => row?.status === 'open'), taskTitles).length;
-// S52-20: 텔레그램 요청은 따로 세지 않는다 — 홈 '잊지 말기' 한 줄은 처리 전 후보 전부(요청 포함)를 같은 숫자로 센다.
-export function inboxCount({notes, links, docs, candidates, taskTitles} = {}) {
-  const update = unsortedUpdates(notes, links, docs), todo = openTodos(candidates, taskTitles);
-  return {update, todo, total: update + todo};
+// 처리 전 제안 줄: status open, 이미 할 일로 만든 제목은 뺀다(todo-radar 결정 5). 목록이 그리는 줄과 같은 거르기.
+export const openCandidates = (rows, taskTitles = []) => notPlanned((rows || []).filter(r => r?.status === 'open'), taskTitles);
+// 순수: 목록 재료 → 처리 전 줄 수. 제안·업데이트를 모르면 null(표시를 내린다). family·news는 기능이 없거나 못 읽으면 null(0으로 셈).
+export function forgetOpenCount({candidates, taskTitles = [], family = null, news = null, newsPicks = true, updates} = {}) {
+  if (!Array.isArray(candidates) || !Number.isInteger(updates) || updates < 0) return null;
+  return openCandidates(candidates, taskTitles).length + (Array.isArray(family) ? family.length : 0)
+    + (Array.isArray(news) ? openNews(news, newsPicks).length : 0) + updates;
 }
-// The two reads behind the count (정리함 업데이트 + 챙길 것 후보). PERF-첫로딩 요청 합치기(S48-59): the home starts them together with the
-// journal's own basket read, so the runtime's single flight sends each basket page/link read once (same paths) instead of twice.
+// 홈이 세는 재료 중 두 읽기(잊지 말기 업데이트 줄 + 제안 줄). PERF-첫로딩 요청 합치기(S48-59): 홈이 업무일지의 같은 읽기와 함께 시작하므로
+// runtime single flight가 같은 주소를 한 번만 보낸다.
 export const readInboxParts = (rt = window.KPTURuntime) => Promise.all([readBasket(rt), readOpenCandidates(rt)]);
-// One read of both (a candidate table that is not deployed counts as 0). {ok:false} when either read fails.
-// parts: reads already started with readInboxParts (the task titles that are subtracted are known only later).
-export async function readInboxCount(rt = window.KPTURuntime, {taskTitles = [], parts = null} = {}) {
+// 두 읽기(parts) + 가족·소식 줄로 forgetOpenCount. 제안 표가 아직 없으면 0줄, 어느 읽기든 실패하면 null.
+// parts: readInboxParts로 미리 시작한 읽기(빼야 할 할 일 제목은 나중에야 알므로).
+export async function readForgetCount(rt = window.KPTURuntime, {taskTitles = [], parts = null, family = null, news = null} = {}) {
   try {
     const [basket, open] = await (parts || readInboxParts(rt));
-    if (!open.missing && !open.ok) return {ok: false};
-    const candidates = open.missing ? [] : open.rows;
-    return {ok: true, ...inboxCount({notes: basket.notes, links: basket.links, docs: basket.docs, candidates, taskTitles})};
-  } catch { return {ok: false}; }
+    if (!open.missing && !open.ok) return null;
+    return forgetOpenCount({candidates: open.missing ? [] : open.rows, taskTitles, family, news: news?.rows || null, newsPicks: !!news?.picks,
+      updates: unsortedUpdates(basket.notes, basket.links, basket.docs)});
+  } catch { return null; }
 }

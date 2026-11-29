@@ -97,12 +97,13 @@ export async function decideNews(rt, id, status, finalLine = null) {
   const rows = await rt.api(`/rest/v1/app_journal_memorable?id=eq.${enc(id)}&workspace_id=eq.${enc(ws)}&select=id,status`, {method: 'PATCH', prefer: 'return=representation', body});
   return Array.isArray(rows) && rows.length === 1 && rows[0].status === status;
 }
-// 처리 전 소식 수(홈 '잊지 말기' 칩·메뉴 '홈' 표시). 운영자가 아니거나 못 읽으면 0.
-export async function countOpenNews(rt = window.KPTURuntime) {
-  if (!(await newsOn(rt).catch(() => false))) return 0;
+// 홈 점·PC 숫자(home-summary.js)가 세는 소식 줄 재료. 셈은 공용 forgetOpenCount(inbox-count.js)가 목록과 같은 openNews 기준으로 한다.
+// 운영자가 아니거나 못 읽으면 null(0줄로 셈).
+export async function readNewsForCount(rt = window.KPTURuntime) {
+  if (!(await newsOn(rt).catch(() => false))) return null;
   await pickTodayNews(rt);
   const r = await readNews(rt);
-  return r.ok ? openNews(r.rows, r.picks).length : 0;
+  return r.ok ? {rows: r.rows, picks: !!r.picks} : null;
 }
 // 원본 열기: 통화는 통화 화면에서 그 통화를, 텔레그램은 그 방·날짜를 연다(방 구분값은 눌렀을 때 읽는다). 옛 업무일지 묶음과 같은 길.
 // FORGET-원문열기·뒤로가기: 화면 이동은 라우터 openFrom 한 길(화면을 다 불러온 뒤 열고, 뒤로가기 한 번 = 잊지 말기 그 자리). 연 줄은 잠깐 밝힌다.
