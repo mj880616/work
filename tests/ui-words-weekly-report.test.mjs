@@ -25,14 +25,16 @@ test("화면 글자 '주간 정리' → '주간 보고': 남은 자리가 늘지
   assert.deepEqual(grown, [], "화면 글자는 '주간 보고'(띄어 씀, 메뉴 '사업 보고'·'조직 보고'와 같은 꼴)");
 });
 
-test('홈 보기 전환·주간 제목·사업 보고 아래 버튼·한글 파일 안내가 주간 보고', () => {
+test('[조직·사업] 큰 탭·주간 제목·사업 보고 아래 버튼·한글 파일 안내가 주간 보고', () => {
   const journal = readFileSync('app/journal.js', 'utf8');
-  assert.match(journal, /data-journal-mode="week" aria-pressed="false">\$\{word\('주간 보고'\)\}<\/button>/);
+  // NAV-조직사업합침(2026-11-28): 홈 [하루|주간 보고] 전환 대신 [조직·사업] 큰 탭 [주간 보고](모든 사람 같은 이름, 고친 이름은 이어짐).
+  assert.match(readFileSync('app/org-biz-tabs.mjs', 'utf8'), /\{id: 'weekly', view: 'weekly', text: '주간 보고'\}/);
   assert.match(journal, /`\$\{word\('주간 보고'\)\} · \$\{longDay\(list\[0\]\)\}/);
   assert.match(readFileSync('app/weekly-summary-table.js', 'utf8'), /data-bw-journal>주간 보고에서 보기 ›/);
   const hwpx = readFileSync('app/journal-hwpx.js', 'utf8');
   assert.match(hwpx, /\[주간 보고\]의 \$\{titles\(\)\.calendar\}에서/); // ⑤-3b: 절 이름은 '내 양식' 제목
-  assert.match(hwpx, /\(\[주간 보고\] 맨 아래 ‘주간 보고 기억’/);
+  assert.match(hwpx, /act\('⤓', '받기', 'hwpxDraftGet', word\('주간 보고 초안 한글 파일 받기'\)\)/); // WEEKLY-아래칸파일만 아래 칸 초안 줄 [⤓ 받기](22:41 확정 시안)
+  assert.match(hwpx, /fileRow\('draft', 'doc', word\('주간 보고 초안'\)/); // 초안 줄 이름
   assert.equal(countFile('a.js', "x = '주간 정리';").length, 0, '기존 용어 검사기와는 따로 센다');
 });
 
@@ -48,11 +50,9 @@ test("화면 글자에 붙여 쓴 '주간보고'가 0곳(한글 파일 이름·�
   assert.match(readFileSync('app/document-categories.js', 'utf8'), /'주간보고›팀 확정본'/, '자료실 분류 이름은 그대로');
 });
 
-test('주간 보고 띄어 쓴 대표 자리: 사업 보고 위 칸 제목·프로필 캘린더·담당조직 기록·자리 표', () => {
+test('주간 보고 띄어 쓴 대표 자리: 사업 보고 위 칸 제목·담당조직 기록·자리 표', () => {
   assert.match(readFileSync('app/weekly-summary-table.js', 'utf8'), /`이번 주 \$\{word\('주간 보고'\)\}`:`\$\{weekLabel\(from\)\} \$\{word\('주간 보고'\)\}`/);
   assert.match(readFileSync('app/index.html', 'utf8'), /aria-label="이번 주 주간 보고"/);
-  assert.match(readFileSync('app/report-settings.js', 'utf8'), /<h3>\$\{REPORT_CALENDAR_TITLE\}<\/h3>/);
-  assert.match(readFileSync('app/profile-words.mjs', 'utf8'), /WEEKLY_WORD = word\('주간 보고', 'weekly'\)/, '프로필 캘린더 칸: 노동조합+·명진은 주간 보고');
   assert.match(readFileSync('app/workplace-report.js', 'utf8'), /<h4>주간 보고 기록<\/h4>/);
   assert.match(readFileSync('app/biz-week-skeleton.mjs', 'utf8'), />주간 보고에서 보기 ›<\/span>/);
 });

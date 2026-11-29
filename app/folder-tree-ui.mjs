@@ -157,5 +157,5 @@ export function ftFocusTopHtml({back = null, backLabel = '폴더 나무', lead =
 // 상자 머리 개수: '폴더 1 · 파일 3'(없는 쪽은 뺀다). fileWord: 화면마다 '파일'·'노트'·'사진'.
 // LIB-폴더개수: 글자는 폴더 줄 개수와 같은 한 곳(folder-count.mjs).
 export function ftFocusCount(folders = 0, files = 0, fileWord = '파일') {
-  return folderFileText(folders, files, {fileWord, alone: n => n > 0 ? `${fileWord} ${countText(n)}` : ''});
+  return folderFileText(folders, files, {fileWord, alone: n => parseInt(n, 10) > 0 ? `${fileWord} ${countText(n)}` : ''});
 }

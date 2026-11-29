@@ -1,6 +1,7 @@
 import { test, expect } from '@playwright/test';
 import { start, openNews } from './helpers/news-server.mjs';
 import {screenFind} from './helpers/screen-find.mjs';
+import { pickNowGroup } from './helpers/now-tabs.mjs';
 // NEWS-클리핑 C1(docs/design/news-clipping.md) → S51-8 NEWS-전면개편 P4b: News [언론] 탭(?view=outside).
 // 제목 중심 줄(색 띠·매체 이름·국제 꼬리표·시각, 요약·접기·번역은 상세로) · 위 찾기 칸 서버 찾기(S63-11) · [매체 ▾] 거르기
 // · 껍데기 ⋯ [지금 채우기]·[키워드 고치기]·[언론 매체 켜고 끄기](서버 저장, 뒤로가기 한 번 = 목록) · 폰 좌우 밀기로 탭 이동.
@@ -25,7 +26,10 @@ for (const width of [412, 884, 1440]) {
     expect(listQuery).not.toMatch(/[?&]workspace_id=/); expect(listQuery).not.toMatch(/[,=]body(,|&|$)/);
     expect(server.calls.some(c => c.what === 'app_news_items' && c.method === 'GET')).toBe(false);
     // 날짜 묶음(새 글 수) → 흰 상자 안 줄. 칩 줄([전체]·[별표])·이 칸의 ⋯는 없다(S51-8: 위 [매체 ▾]·껍데기 ⋯로).
-    await expect(root(page).locator('.nw-day-head')).toHaveText(['오늘 · 새 글 2', '어제 · 새 글 2', '10. 4. (일) · 새 글 1']);
+    // S71-27: 맨 위 '오늘' 묶음은 머리 없이 — 그 새 글 수는 화면 첫 줄([언론] 탭도 같은 자리).
+    await expect(root(page).locator('.nw-day-head')).toHaveText(['어제 · 새 글 2', '10. 4. (일) · 새 글 1']);
+    await expect(root(page).locator('.nw-day-lead')).toHaveCount(1);
+    await expect(page.locator('[data-sf-note="outside"]')).toHaveText('새 글 2');
     await expect(root(page).locator('[data-nc-tab], [data-nc-more], .nc-chips')).toHaveCount(0);
     await expect(root(page)).not.toContainText('명진');
     const c1 = item(page, 'c1');
@@ -103,7 +107,7 @@ for (const width of [412, 884, 1440]) {
     await expect(items(page)).toHaveCount(5);
     // [매체 ▾] → 'Fake Wire'만: 서버에 그 news- 키만 묻는다.
     await page.locator('.sf-tools [data-nw-media]').click();
-    await expect(page.locator('#nwMediaPicker .lu-move-item')).toHaveText([/^전체/, '언론 국내', '가짜노동신문', '언론 국제', 'Fake Wire']);
+    await expect(page.locator('#nwMediaPicker .lu-move-item')).toHaveText(['전체 글', '사회운동 묶음', '언론 묶음선택됨', '언론 국내', '가짜노동신문', '언론 국제', 'Fake Wire']);
     await page.locator('#nwMediaPicker [data-lu-move-folder="n:news-fake-en"]').click();
     await expect(items(page)).toHaveCount(1);
     expect(server.calls.filter(c => c.what === 'app_news_articles').at(-1).query).toContain('source_key=in.(news-fake-en)');
@@ -153,7 +157,7 @@ test('News [언론] 폰 412: 좌우로 밀면 탭 이동, ⋯ 메뉴는 하단�
   await expect(page.locator('#outsideRoot [data-os-tab="marks"]')).toHaveAttribute('aria-selected', 'true');
   await expect(page.locator('#nowPanelNews')).toBeHidden();
   await swipe(120);
-  await expect(page.locator('#outsideRoot [data-os-tab="media"]')).toHaveAttribute('aria-selected', 'true');
+  await expect(page.locator('#outsideRoot')).toHaveAttribute('data-tab', 'media');
   await expect(items(page)).toHaveCount(5);
   await page.locator('.sf-tools [data-os-more]').click();
   const menu = page.locator('#osMenu');
@@ -167,7 +171,7 @@ test('Now [사회운동] ⋯ [지금 채우기]: 켠 단체만 read_now로 하�
   test.setTimeout(60000);
   const { errors, server } = await start(page, 1440);
   server.sources.set('kctu', { source_key: 'kctu', enabled: true, last_ok_at: '2026-10-05T09:07:00Z', last_error: null });
-  await page.locator('#appView>.app-nav').getByRole('link', { name: '읽을 거리', exact: true }).click();
+  await page.locator('#appView>.app-nav').locator('.nav-btn[data-menu-id="read"]').click(); // NAV-파일·읽기합침: [읽기] 칸 = 첫 하위 [읽을 거리](좁은 PC 칸에서는 하위 줄 [읽을 거리]가 칸 머리와 같은 곳이라 안 보임)
   await expect(page.locator('#outsideView')).toBeVisible();
   await page.locator('.sf-tools [data-os-more]').click();
   await page.locator('#osMenu').getByRole('button', { name: '지금 채우기' }).click();
@@ -183,7 +187,7 @@ test('PC News: 목록이 오기 전에 연 ⋯ 메뉴는 목록이 와도 닫히
   const { errors } = await start(page, 1440);
   let release; const held = new Promise(r => { release = r; });
   await page.route(u => /\/rest\/v1\/(app_news_articles|app_outside_articles)$/.test(u.pathname), async r => { await held; return r.fallback(); });
-  await page.locator('#appView>.app-nav').getByRole('link', { name: '읽을 거리', exact: true }).click();
+  await page.locator('#appView>.app-nav').locator('.nav-btn[data-menu-id="read"]').click(); // NAV-파일·읽기합침: [읽기] 칸 = 첫 하위 [읽을 거리](좁은 PC 칸에서는 하위 줄 [읽을 거리]가 칸 머리와 같은 곳이라 안 보임)
   await expect(page.locator('#outsideView')).toBeVisible();
   await page.locator('.sf-tools [data-os-more]').click();
   const fill = page.locator('#osMenu').getByRole('button', { name: '지금 채우기' });
@@ -246,8 +250,8 @@ for (const width of [412, 1440]) {
     expect(server.calls.filter(c => c.action === 'fill_now')).toHaveLength(1);
     expect(server.calls.find(c => c.action === 'fill_now').body).toEqual({});
     // 채운 뒤 목록을 다시 읽어도(읽기 전 기사가 없고 10분 안이므로) 다시 부르지 않는다.
-    await page.locator('#outsideRoot [data-os-tab="all"]').click();
-    await page.locator('#outsideRoot [data-os-tab="media"]').click();
+    await pickNowGroup(page, 'all');
+    await pickNowGroup(page, 'media');
     await expect(item(page, 'w1')).toBeVisible();
     expect(server.calls.filter(c => c.action === 'fill_now')).toHaveLength(1);
     expect(errors).toEqual([]);

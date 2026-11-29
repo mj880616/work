@@ -46,8 +46,8 @@ test('PC 1440: a question shows the ask line first; Enter asks once; lines carry
   await expect(box.locator('.gs-ask-text')).toHaveCount(2);
   expect(asks).toEqual([{kind:'ask_web2',question:Q}]);
   await expect(box.locator('.gs-ask-text').first()).toContainText('3차 교섭에서 성과급 기준이 쟁점임.');
-  await expect(box.locator('.gs-ask-text').nth(1).locator('.gs-ask-tag')).toHaveText(['업데이트 10/5','통화 10/4']);
-  await expect(box.locator('.gs-ask-src summary')).toHaveText('근거 3건 — 업데이트 1 · 통화 1 · 원장 1');
+  await expect(box.locator('.gs-ask-text').nth(1).locator('.gs-ask-tag')).toHaveText(['잊지 말기 10/5','통화 10/4']);
+  await expect(box.locator('.gs-ask-src summary')).toHaveText('근거 3건 — 잊지 말기 1 · 통화 1 · 원장 1');
   await expect(box.locator('.gs-ask-foot')).toHaveText('AI가 찾은 기록을 요약한 것임. 원본을 눌러 확인할 것.');
   await box.locator('.gs-ask-src summary').click();
   await expect(box.locator('.gs-ask-src')).toHaveAttribute('open','');
@@ -76,8 +76,8 @@ for(const width of [412,884]){
     await page.setViewportSize({width,height:900});
     const asks=[];
     await openHome(page,{beforeLoad:()=>routes(page,{asks,recent:[{...ANSWER,ai_status:'ok',status:undefined}]})});
-    // 폰(412)은 홈 머리 줄 '전체 검색' 입구(S70-57: 전체 검색은 홈에만). 884(접은 폴드 펼침 폭)는 같은 전체 화면 검색을 화면 이동으로 연다.
-    if(await page.locator('#appView > .mobile-shell-header .gs-menu-entry').isVisible()){await page.locator('#appView > .mobile-shell-header .gs-menu-entry').click();}
+    // 폰(412)은 홈 날짜 줄 끝 돋보기(S70-57: 전체 검색은 홈에만, S71-41 HOME-머리한줄). 884(접은 폴드 펼침 폭)는 같은 전체 화면 검색을 화면 이동으로 연다.
+    if(await page.locator('#homeView [data-journal-find]').isVisible()){await page.locator('#homeView [data-journal-find]').click();}
     else await page.evaluate(async()=>{await window.KPTUViewLoader.load('search');window.KPTURouter.go('search',{source:'delegated'});});
     const view=page.locator('#searchView'),input=page.locator(width>760?'#gsTopInput':'#gsHeadInput'); // S71-07: 폰 틀은 머리 줄 칸 그대로
     await expect(view).toBeVisible();

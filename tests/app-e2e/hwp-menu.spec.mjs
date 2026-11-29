@@ -4,7 +4,8 @@ import {openHome} from './helpers/home-entry.mjs';
 import {testOrigin} from './helpers/test-origin.mjs';
 import {servePagesCors,hwpPress,openHwpMenu,hwpMenuItem} from './helpers/hwp-editor.mjs';
 import {answerAsk} from './helpers/small-notice.mjs';
-// HWP-편집기 메뉴 입구: ☰ 메뉴(phone) and the sidebar (PC) open [HWP 편집]. The editor (about 20MB) loads only on this
+import {openHwpFromNote} from './helpers/shell-navigation.mjs';
+// HWP-편집기 입구: 노트 화면 ⋯ [HWP 편집](S71-61, 예전에는 ☰ 메뉴·사이드바) opens the editor screen. The editor (about 20MB) loads only on this
 // screen. A device file is downloaded as HWP or handed to the library's own [+ 자료 등록] dialog, where the person
 // picks project and category; nothing else goes to the server. Leaving with unsaved edits asks first.
 test.setTimeout(120000);
@@ -42,14 +43,18 @@ async function setup(page,width){
   });
   return seen;
 }
+// S71-61 HWP-노트안으로: [HWP 편집]은 메뉴가 아니다 — 노트 화면 ⋯ [HWP 편집]으로 들어간다(사람처럼 노트 → ⋯ → HWP 편집).
 async function enterFromMenu(page,width,{ready=true}={}){
-  if(width<761){
-    await page.locator('#mobileMenuTab').click();
-    await page.locator('#mobileMenu nav').getByRole('button',{name:'HWP 편집',exact:true}).click();
-  }else await page.locator('.app-nav').getByRole('link',{name:'HWP 편집',exact:true}).click();
+  await openHwpFromNote(page);
   await expect(page.locator('#hwpView')).toBeVisible();
   if(ready)await expect(status(page)).toHaveText(/HWP 편집이 준비됐습니다/,{timeout:60000});
   expect(new URL(page.url()).searchParams.get('view')).toBe('hwp');
+}
+// 노트 화면 = 정리함 화면(#basketView)의 '노트' 종류. HWP 편집에서 나오면 여기로 돌아온다.
+async function expectNoteScreen(page){
+  await expect(page.locator('#basketView')).toBeVisible();
+  await expect(page.locator('#basketView')).toHaveAttribute('data-kind','note');
+  await expect(page.locator('#hwpView')).toBeHidden();
 }
 async function openAndType(page,width,name='sample.hwp'){
   await page.locator('#hwpLabFile').setInputFiles(sample(name));
@@ -97,12 +102,12 @@ for(const width of [390,1280])test(`menu entry opens a device HWP and hands the 
     await page.keyboard.press('Escape');
     await expect(page.locator('#hwpBarMenu')).toBeHidden();
     await openHwpMenu(page,'hwpLabSave');
-    await expect(page.locator('#hwpBarMenu button')).toHaveText(['내 기기에 저장','자료실에 업로드']);
+    await expect(page.locator('#hwpBarMenu button')).toHaveText(['내 기기에 저장','업무 자료에 업로드']);
     await expect(hwpMenuItem(page,'hwpLabSave')).toBeDisabled();
     await page.keyboard.press('Escape');
     await expect(page.locator('#hwpBarMenu')).toBeHidden();
   }else{
-    for(const name of ['파일 선택','내 기기에 저장','자료실에 업로드','전체 화면'])await expect(page.locator('#hwpView').getByRole('button',{name,exact:true})).toBeVisible();
+    for(const name of ['파일 선택','내 기기에 저장','업무 자료에 업로드','전체 화면'])await expect(page.locator('#hwpView').getByRole('button',{name,exact:true})).toBeVisible();
     await expect(page.locator('#hwpLabBar')).toBeHidden();
     const [pick,save,upload,full]=await Promise.all(['#hwpLabPick','#hwpLabSave','#hwpLabUpload','#hwpLabFull'].map(id=>box(page.locator(id))));
     // UI-버튼줄이기: [파일 선택]·[자료실에 올리기]는 보조 32px, [내 기기에 저장]은 주 동작 36px. 누르는 범위는 ::after 44px.
@@ -157,7 +162,8 @@ test('leaving with unsaved edits asks first; a downloaded file leaves without as
   expect(file.suggestedFilename()).toBe('sample-수정.hwp');
   await expect(status(page)).toHaveText(/sample-수정\.hwp\(\d+KB\)을 내려받았습니다/);
   await page.locator('#hwpLabClose').click();
-  await expect(page.locator('#homeView')).toBeVisible();
+  // S71-61: 들어온 곳이 노트 화면이므로 [✕](= 뒤로가기)는 노트 화면으로 돌아간다(예전 메뉴 입구 때는 홈).
+  await expectNoteScreen(page);
   await expect(page.locator('.kptu-ask')).toHaveCount(0);
 
   // Edits after the download ask again; accepting leaves.
@@ -170,7 +176,7 @@ test('leaving with unsaved edits asks first; a downloaded file leaves without as
   // 폰 뒤로가기도 [✕]와 같이 이전 화면으로 간다(묻고 나서 — [나가기]면 같은 뒤 기록 칸으로).
   await page.evaluate(()=>history.back());
   asked.push(await answerAsk(page,true));
-  await expect(page.locator('#homeView')).toBeVisible();
+  await expectNoteScreen(page);
   expect(asked).toHaveLength(2);
   expect(seen.library).toEqual([]);
   expect(seen.external).toEqual([]);

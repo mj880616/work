@@ -130,7 +130,9 @@ test('연달아 두 번 눌러도 처음 모습이 유지되고 시간만 새로
 });
 
 test('복사 버튼을 가진 화면은 모두 이 부품을 쓴다(알림만 있는 복사 없음)', () => {
-  const users = ['summary-copy.js', 'basket.js', 'basket-notes.js', 'journal-hwpx.js', 'inbox-todos.js', 'ed-window.js'];
+  // WEEKLY-아래칸파일만: 주간 정리 [글로 복사](journal-hwpx.js)는 없앴다(사용자 22:37 '... 안에 메뉴 다 없애').
+  const users = ['summary-copy.js', 'basket.js', 'basket-notes.js', 'inbox-todos.js', 'ed-window.js'];
+  assert.doesNotMatch(css('journal-hwpx.js'), /data-hwpx-copy|hwpxCopy/);
   for (const file of users) assert.match(css(file), /import \{ ?flashDone ?\} from '\.\/press-feedback\.js'/, file);
   assert.match(css('loader-v2.js'), /import\('\.\/press-feedback\.js'\)/);
   assert.match(css('summary-copy.js'), /if \(ok && button\) flashDone\(button\)/);

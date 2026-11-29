@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { srcPick, pickSource } from './helpers/photo-head.mjs';
 import { openHome } from './helpers/home-entry.mjs';
 import { installViewPrefsServer } from './helpers/view-prefs-server.mjs';
 import { askGap } from './helpers/small-notice.mjs';
@@ -115,8 +116,8 @@ async function pickPhoneOne(page) {
   else { await page.locator('#mobileMenuTab').click(); await page.locator('#mobileMenu nav').getByRole('button', { name: '사진', exact: true }).click(); }
   await expect(page.locator('#photosView')).toBeVisible();
   await expect(cellOf(page, 'O1')).toBeVisible({ timeout: 15000 });
-  await page.locator('[data-sf-tools="photos"] [data-photos-src="onedrive"]').click();
-  await expect(page.locator('[data-sf-tools="photos"] [data-photos-src="onedrive"]')).toHaveAttribute('aria-pressed', 'false');
+  await pickSource(page, 'onedrive');
+  await expect(srcPick(page)).not.toHaveAttribute('aria-label', /원드라이브/);
   await expect(cellOf(page, 'ph:1')).toBeVisible({ timeout: 15000 });
   await hold(page, cellOf(page, 'ph:1'));
   await expect(root(page).locator('[data-photos-sel-count]')).toHaveText('1개 선택됨');
@@ -149,8 +150,9 @@ test.describe('폰 앱 412 · 사진 5000장 · 느린 원드라이브', () => {
     // ⑤ 다른 화면으로 옮기면 사진 화면의 알림은 닫힌다.
     await page.waitForTimeout(600);
     // S68-37: 저장된 메뉴 순서가 없는 계정은 [자료실]이 기본 하단바 칸, 순서를 저장한 계정은 [메뉴] 창 칸이다.
-    if (await page.locator('.mobile-tabs [data-view="library"]').isVisible()) await page.locator('.mobile-tabs [data-view="library"]').click();
-    else { await page.locator('#mobileMenuTab').click(); await page.locator('#mobileMenu nav').getByRole('button', { name: '자료실', exact: true }).click(); }
+    // NAV-파일·읽기합침: 옛 [자료실] 칸 자리는 [파일](하단바 기본 칸 또는 [메뉴] 창 칸).
+    if (await page.locator('.mobile-tabs [data-menu-id="files"]').isVisible()) await page.locator('.mobile-tabs [data-menu-id="files"]').click();
+    else { await page.locator('#mobileMenuTab').click(); await page.locator('#mobileMenu nav').getByRole('button', { name: '파일', exact: true }).click(); }
     await expect(notice(page)).toBeHidden();
     expect(state.errors).toEqual([]);
   });

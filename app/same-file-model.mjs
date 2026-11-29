@@ -45,11 +45,11 @@ export function placeLine({area = '', where = '', name = '', at = ''} = {}) {
   return day ? `${head} · ${day}` : head;
 }
 
-const NOTE_AREA = {basket: '정리함', note: '노트'};
+const NOTE_AREA = {basket: '잊지 말기', note: '노트'};
 // 서버에서 읽은 줄 → 찾은 곳 하나 {key, line, kind, ref}. names: {folders: Map(document_id → 폴더 이름), meetings: Map, orgs: Map}.
 export function docHit(d, names = {}) {
   const name = d.file_name || d.title || '';
-  let area = '자료실', where = names.folders?.get(d.id) || '';
+  let area = '업무 자료', where = names.folders?.get(d.id) || '';
   if (d.meeting_id) { area = word('사업 보고'); where = names.meetings?.get(d.meeting_id) || ''; }
   else if (d.organization_id && !where) { area = word('담당조직'); where = names.orgs?.get(d.organization_id) || ''; }
   return {key: sameKey(d.file_name, d.file_size), kind: 'document', ref: d, line: placeLine({area, where, name, at: d.created_at})};

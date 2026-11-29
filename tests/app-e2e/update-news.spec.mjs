@@ -1,12 +1,17 @@
 // UPDATE-운영자전용기록업데이트소식 PR3(시안 PR 2638 + 명진 11/15 13:37): 이용자 '업데이트 소식'·운영자 보내기.
 // - 이용자: 계정 메뉴 '업데이트 소식' → 운영자가 보낸 소식만(서버 app_update_news_list). 점·숫자·새 소식 창 없음. 열면 읽음만 남김(app_update_news_seen).
-// - 운영자: 업데이트 기록 줄마다 [보내기] → 그 기록 글이 채워진 창('폰에서 볼 것'은 기본 빼기, 넣기 고를 수 있음, 다른 기록 묶기) → 서버 save.
+// - 운영자: 업데이트 기록 줄마다 [보내기] → 그 기록 글이 채워진 창('확인할 것'은 기본 빼기, 넣기 고를 수 있음, 다른 기록 묶기) → 서버 save.
 // 서버는 page.route로 흉내 낸다. 화면 사진은 docs/design/screens/s62-19/에 남긴다(폰 412·폴드 펼침 880·PC 1280).
 import { appOrigin } from './helpers/test-origin.mjs';
 import { test, expect } from '@playwright/test';
 import {serveBuiltShell} from './helpers/built-shell.mjs';
 import { signInWithSession } from './helpers/session-login.mjs';
 import {screenFind,screenFindLocator,screenTools} from './helpers/screen-find.mjs';
+// UPDATE-기록숨김(2026-11-28 사용자 결정 "업데이트 기록 별도로 불필요. 업데이트 소식이면 족함. 일단 숨겨놔요"): 운영자 '업데이트 기록' 화면은 입구를 뺐다
+// (계정 메뉴 줄 없음, ?view=updates → 홈). 화면 코드는 그대로라, 그 화면 안을 보는 시험은 다시 켤 때까지 screenTest(건너뜀)로 둔다.
+// 다시 켤 때: UPDATES_LOG_HIDDEN을 false로(app-router.js·view-loader.js VIEW_ALIAS의 updates:'home' 지우기, topbar-actions.js UPDATES_LOG_ENTRY=true와 함께).
+const UPDATES_LOG_HIDDEN=true;
+const screenTest=UPDATES_LOG_HIDDEN?test.skip:test;
 
 const origin=appOrigin;
 const SHOTS=process.env.S62_19_SHOTS?'docs/design/screens/s62-19/':'test-results/';
@@ -95,7 +100,7 @@ test('이용자: 소식이 없으면 한 줄',async({page})=>{
   await expect(page.locator('#whatsnewView [data-wait-empty]')).toHaveText('아직 소식이 없어요',{timeout:15000});
 });
 
-for(const width of [390,880,1280])test(`운영자: 기록 줄 [보내기] → 글 채워진 창(폰에서 볼 것 기본 빼기·묶기) → 서버로 (${width}px)`,async({page})=>{
+for(const width of [390,880,1280])screenTest(`운영자: 기록 줄 [보내기] → 글 채워진 창(확인할 것 기본 빼기·묶기) → 서버로 (${width}px)`,async({page})=>{
   test.setTimeout(90000);
   await page.setViewportSize({width,height:900});
   const calls=await boot(page,{operator:true,view:'updates'});
@@ -125,9 +130,9 @@ for(const width of [390,880,1280])test(`운영자: 기록 줄 [보내기] → �
   await expect(area).toHaveValue('· 게시판 글을 날짜순으로 모아 보여 줘요');
   await modal.locator('.un-adder').selectOption('11/15-3');
   await expect(area).toHaveValue('· 게시판 글을 날짜순으로 모아 보여 줘요\n· 사진 화면에 내 구글 드라이브 칸이 생겼어요\n· 메뉴에 [파일]이 생겼어요');
-  await modal.getByLabel("'폰에서 볼 것' 줄도 같이 보내기").check();
+  await modal.getByLabel("'확인할 것' 줄도 같이 보내기").check();
   await expect(area).toHaveValue(/사진 열어 보기$/);
-  await modal.getByLabel("'폰에서 볼 것' 줄도 같이 보내기").uncheck();
+  await modal.getByLabel("'확인할 것' 줄도 같이 보내기").uncheck();
   await modal.getByLabel('제목(선택)').fill('사진·파일');
   await area.fill('· 사진 화면에 내 구글 드라이브 칸이 생겼어요\n· 메뉴에 [파일]이 생겼어요\n\n');
   expect(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth)).toBe(false);
@@ -140,7 +145,7 @@ for(const width of [390,880,1280])test(`운영자: 기록 줄 [보내기] → �
 
 // S71-31 RELNOTE-머리줄정리(명진 11/26 "이용자에게 보이는 시작날짜랑 바꾸기 삭제 불필요" / "보낸 소식 260 이용자에게 보이는 그대로도 삭제"
 // / "낱말로 찾기랑 직접 쓰기 한줄로 / 낱말로 찾기는 찾기로"): 시작 날짜 줄·[바꾸기]·접히는 '보낸 소식 N' 줄이 없고, 찾기·[+]는 맨 위 줄 하나.
-for(const width of [390,1280])test(`운영자: 위쪽 시작 날짜 줄·'보낸 소식' 줄 없음 · 맨 위 한 줄 [찾기][+] · 찾기로 목록 걸러짐 · [+]로 직접 쓰기 (${width}px)`,async({page})=>{
+for(const width of [390,1280])screenTest(`운영자: 위쪽 시작 날짜 줄·'보낸 소식' 줄 없음 · 맨 위 한 줄 [찾기][+] · 찾기로 목록 걸러짐 · [+]로 직접 쓰기 (${width}px)`,async({page})=>{
   test.setTimeout(90000);
   await page.setViewportSize({width,height:900});
   const calls=await boot(page,{operator:true,view:'updates'});
@@ -192,7 +197,7 @@ for(const width of [390,1280])test(`운영자: 위쪽 시작 날짜 줄·'보낸
   expect(calls.some(c=>c.path.endsWith('app_update_news_set_start'))).toBe(false);
 });
 
-test('운영자: 기록 줄에 없는 소식(직접 쓴 것) 줄의 [수정]·[거두기]는 그대로',async({page})=>{
+screenTest('운영자: 기록 줄에 없는 소식(직접 쓴 것) 줄의 [수정]·[거두기]는 그대로',async({page})=>{
   test.setTimeout(60000);
   await page.setViewportSize({width:1280,height:900});
   const calls=await boot(page,{operator:true,view:'updates'});
@@ -211,7 +216,7 @@ test('운영자: 기록 줄에 없는 소식(직접 쓴 것) 줄의 [수정]·[�
 });
 
 // S68-14(명진 11/22 "업데이트 기록 보낸 후 거둬들일 수가 없음"): 기록 줄 [보냄]을 누르면 확인 → 그 기록이 든 소식을 거두고 [보내기]로 돌아간다.
-for(const width of [412,1280])test(`운영자: 기록 줄 [보냄] → 확인 → 거두기, 취소하면 그대로 (${width}px)`,async({page})=>{
+for(const width of [412,1280])screenTest(`운영자: 기록 줄 [보냄] → 확인 → 거두기, 취소하면 그대로 (${width}px)`,async({page})=>{
   test.setTimeout(60000);
   await page.setViewportSize({width,height:900});
   const calls=await boot(page,{operator:true,view:'updates'});
@@ -239,7 +244,7 @@ for(const width of [412,1280])test(`운영자: 기록 줄 [보냄] → 확인 �
   await expect(view.locator('[data-un-admin] [data-un-resend="n1"]')).toHaveCount(0);
 });
 
-test('운영자: 여러 기록을 묶어 보낸 소식은 [보냄] 확인 창에 같이 거둬지는 기록 수',async({page})=>{
+screenTest('운영자: 여러 기록을 묶어 보낸 소식은 [보냄] 확인 창에 같이 거둬지는 기록 수',async({page})=>{
   test.setTimeout(60000);
   await page.setViewportSize({width:880,height:900});
   const calls=await boot(page,{operator:true,view:'updates',sources:[['11/15-3','11/15-1','11/14-9'],['11/15-2']]});
@@ -263,7 +268,7 @@ const AUTO_NOTES={schema:1,current:'11/23-3',notes:[
   {...note('11/23-1','2026-11-23',['옛 기록']),file:'20261123-1000-old'}
 ]};
 const AUTO_ITEM={id:'a1',title:null,lines:['새 기록 줄 하나'],sources:['11/23-2'],source_files:['20261123-1300-new'],auto:true,sent_at:'2026-11-23T05:00:00Z',edited_at:null,reads:1,withdrawn_at:null};
-for(const width of [412,1280])test(`운영자: 자동으로 나간 기록은 처음부터 [보냄], 기록 줄에서 거두기 → [다시 보내기] → [보냄] (${width}px)`,async({page})=>{
+for(const width of [412,1280])screenTest(`운영자: 자동으로 나간 기록은 처음부터 [보냄], 기록 줄에서 거두기 → [다시 보내기] → [보냄] (${width}px)`,async({page})=>{
   test.setTimeout(90000);
   await page.setViewportSize({width,height:900});
   const calls=await boot(page,{operator:true,view:'updates',notes:AUTO_NOTES,sources:[[],[]],extra:[AUTO_ITEM]});
@@ -289,7 +294,7 @@ for(const width of [412,1280])test(`운영자: 자동으로 나간 기록은 처
   expect(calls.some(c=>c.path.endsWith('app_update_news_save')),'자동 기록은 운영자가 따로 보내지 않는다').toBe(false);
 });
 
-test('운영자: 기록 줄 [다시 보내기] → 확인 → 그 소식만 다시 보내고, 취소하면 그대로',async({page})=>{
+screenTest('운영자: 기록 줄 [다시 보내기] → 확인 → 그 소식만 다시 보내고, 취소하면 그대로',async({page})=>{
   test.setTimeout(60000);
   await page.setViewportSize({width:880,height:900});
   const calls=await boot(page,{operator:true,view:'updates',notes:AUTO_NOTES,sources:[[],[]],extra:[{...AUTO_ITEM,withdrawn_at:'2026-11-23T06:00:00Z'}]});
@@ -313,4 +318,57 @@ test('이용자: 다시 보내기·자동 소식 함수는 운영자만(서버�
   await expect(view.locator('[data-un-resend],[data-un-withdraw],[data-rn-send]')).toHaveCount(0);
   const status=await page.evaluate(()=>window.KPTURuntime.api('/rest/v1/rpc/app_update_news_resend',{method:'POST',body:{p_id:'a1'},singleFlight:false}).then(()=>'ok',e=>'refused'));
   expect(status).toBe('refused');
+});
+
+// UI-반복단추줄이기(2026-11-28 14:05 사용자 "보냄 단추가 일관적이지 않다(어떤 줄은 위, 어떤 줄은 아래) … 테두리를 뚱뚱하게 … 그냥 텍스트만"):
+// 줄마다 붙는 [보냄]·[보내기]는 테두리·바탕 없는 글자 단추, 자리는 줄마다 날짜 줄 오른쪽 끝. 누르면 지금처럼 거두기 확인 상자이고,
+// 확인 상자(공용 askConfirm)의 단추는 작은 크기 — [취소]는 작은 버튼, 위험한 [거두기]는 큰 빨강 채움 대신 빨간 글자.
+const LONG={...NOTES,notes:NOTES.notes.map((n,i)=>i===1?{...n,changes:['PC 프로그램 이름이 바뀌었어요. 설치한 프로그램은 다음에 켤 때 새 이름으로 바뀌고 바탕 화면 바로가기도 함께 바뀌어요']}:n)};
+for(const width of [412,1280])screenTest(`업데이트 기록: 줄마다 [보냄]은 테두리 없는 글자·날짜 줄 오른쪽 같은 자리, 누르면 작은 확인 상자 (${width}px)`,async({page})=>{
+  test.setTimeout(60000);
+  await page.setViewportSize({width,height:900});
+  await boot(page,{operator:true,view:'updates',notes:LONG});
+  const view=page.locator('#updatesView');
+  const rows=view.locator('.rn-note');
+  await expect(rows).toHaveCount(4,{timeout:15000});
+  const right=[];
+  for(let i=0;i<4;i++){
+    const row=rows.nth(i),send=row.locator('[data-rn-send]'),date=row.locator('.rn-date');
+    await expect(send).toBeVisible();
+    const look=await send.evaluate(b=>{const s=getComputedStyle(b);return {border:[s.borderTopWidth,s.borderRightWidth,s.borderBottomWidth,s.borderLeftWidth].map(parseFloat),bg:s.backgroundColor,shadow:s.boxShadow,font:parseFloat(s.fontSize),meta:parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--ds-text-meta')),cls:b.className}});
+    expect(look.cls).toMatch(/\brow-act\b/);
+    expect(look.border).toEqual([0,0,0,0]);
+    expect(look.bg).toMatch(/rgba\(0, 0, 0, 0\)|transparent/);
+    expect(look.shadow).toBe('none');
+    expect(look.font).toBe(look.meta);
+    const s=await send.boundingBox(),d=await date.boundingBox(),h=await row.locator('.rn-head').boundingBox();
+    // 날짜 줄과 같은 높이(세로 가운데가 글 한 줄 안), 줄 오른쪽 끝.
+    expect(Math.abs((s.y+s.height/2)-(d.y+d.height/2))).toBeLessThan(8);
+    expect(h.x+h.width-(s.x+s.width)).toBeLessThan(6);
+    await expect(send.locator('xpath=..')).toHaveClass(/\brow-acts\b/); // DESIGN-단추정리 ①: 공용 줄 끝 동작 자리
+    right.push(Math.round(s.x+s.width));
+  }
+  expect(new Set(right).size).toBe(1);
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth)).toBe(false);
+  await page.screenshot({path:`test-results/updates-send-${width}.png`});
+  // 누르면 거두기 확인 상자(줄은 펼쳐지지 않는다). 단추는 작은 크기, [거두기]는 빨간 글자(바탕·테두리 없음).
+  const first=rows.first();
+  const wasOpen=await first.evaluate(d=>d.open);
+  await first.locator('[data-rn-send]').click();
+  const ask=page.locator('.kptu-ask');
+  await expect(ask).toBeVisible();
+  expect(await first.evaluate(d=>d.open)).toBe(wasOpen);
+  const no=ask.getByRole('button',{name:'취소'}),yes=ask.getByRole('button',{name:'거두기'});
+  // DESIGN-단추정리 ②: 확인 상자 단추는 28px(--ds-compact-height-sm)·글자 meta, [취소]는 테두리·바탕 없는 글자, 누르는 범위 44px.
+  const compact=await page.evaluate(()=>parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--ds-compact-height-sm')));
+  for(const b of [no,yes]){expect(Math.abs((await b.boundingBox()).height-compact)).toBeLessThan(0.6);expect(await b.evaluate(e=>parseFloat(getComputedStyle(e,'::after').height))).toBe(44);}
+  const cancel=await no.evaluate(b=>{const s=getComputedStyle(b);return {bg:s.backgroundColor,bw:parseFloat(s.borderTopWidth),fs:s.fontSize,meta:getComputedStyle(document.documentElement).getPropertyValue('--ds-text-meta').trim()}});
+  expect(cancel.bg).toMatch(/rgba\(0, 0, 0, 0\)|transparent/);expect(cancel.bw).toBe(0);expect(cancel.fs).toBe(cancel.meta);
+  const danger=await yes.evaluate(b=>{const s=getComputedStyle(b),probe=document.createElement('span');probe.style.color='var(--kptu-danger)';document.body.append(probe);const red=getComputedStyle(probe).color;probe.remove();return {bg:s.backgroundColor,border:parseFloat(s.borderTopWidth),shadow:s.boxShadow,color:s.color,red}});
+  expect(danger.bg).toMatch(/rgba\(0, 0, 0, 0\)|transparent/);
+  expect(danger.border).toBe(0);
+  expect(danger.color).toBe(danger.red);
+  await page.screenshot({path:`test-results/updates-ask-${width}.png`});
+  await no.click();
+  await expect(ask).toHaveCount(0);
 });

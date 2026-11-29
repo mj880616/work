@@ -16,8 +16,9 @@ export function bindNoteFileDrop({zone, target, onFiles}) {
     if (on === el) return;
     clear(); on = el; el.classList.add('nx-file-over'); el.prepend(mark); mark.hidden = false;
   };
+  // BOARD-파일바로: 안쪽 칸(노트 보드 판 등)이 먼저 받은 끌기(preventDefault)는 받지 않는다 — 한 번 놓은 파일을 두 곳이 받지 않게.
   const take = e => {
-    if (!fileDrag(e)) return null;
+    if (!fileDrag(e) || e.defaultPrevented) return null;
     const el = target(e);
     if (!el) { clear(); return null; }
     return el;

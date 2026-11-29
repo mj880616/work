@@ -55,7 +55,7 @@ const root = page => page.locator('#photosRoot');
 async function openFolders(page) {
   await clickView(page, 'photos');
   await expect(page.locator('#photosView')).toBeVisible();
-  await root(page).locator('[data-photos-view]').selectOption('folders');
+  await page.locator('[data-sf-tools="photos"] [data-photos-view]').selectOption('folders');
   // 화면 모듈과 폴더 나무를 처음 읽는 시간까지 넉넉히 기다린다(바쁜 러너).
   await expect(root(page).locator('[data-photos-folder="S1"]').first()).toBeVisible({ timeout: 20000 });
 }
@@ -129,6 +129,12 @@ for (const [width, height] of [[690, 1000], [750, 1000], [884, 1104], [1199, 900
     expect(kid.card).toBe(false);
     expect(kid.y).toBeGreaterThanOrEqual(openCard.bottom - 1);
     expect(kid.w).toBeGreaterThan(openCard.w * 3);
+    // PHOTO-폰폴더나무 검증(1129): 펼친 카드의 안은 그 카드에 붙은 한 판(원드라이브·폰 같은 fxCardJoin) — 판 줄 표시·그 카드 칸 번호·첫 줄은 하나.
+    const s1 = o.cards.findIndex(x => x.id === 'S1');
+    await expect(root(page).locator('[data-photos-folder="S12"]')).toHaveClass(new RegExp(`photos-fx-kid fx-col-${s1 % 4}`));
+    await expect(root(page).locator('[data-photos-strip="o:S1"]')).toHaveClass(/photos-fx-kid/);
+    await expect(root(page).locator('[data-photos-box="onedrive"] .photos-fx-kid.fx-kid-first')).toHaveCount(1);
+    await expect(root(page).locator('[data-photos-box="onedrive"] .photos-fx-kid.fx-kid-last')).toHaveCount(1);
     // 펼친 카드 뒤 카드들은 같은 줄에 그대로(빈 칸 없음).
     for (const x of o.cards) { const before = m.cards.find(y => y.id === x.id); expect(x.x, x.id).toBe(before.x); if (before.y === a.y || x.id === 'S1') expect(x.y, x.id).toBe(before.y); }
     expect(o.cards.find(x => x.id === 'S4').y).toBe(openCard.y);

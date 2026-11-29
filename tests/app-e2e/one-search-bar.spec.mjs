@@ -29,7 +29,7 @@ for(const width of WIDTHS)test.describe(`검색 칸 하나 ${width}`,()=>{
     await expect(page.locator('#outsideView [data-nw-top], #outsideView input[type="search"]')).toHaveCount(0);
     // ④ [매체 ▾]·⋯는 맨 위 줄.
     const media=screenTools(page).locator('[data-nw-media]');
-    await expect(media).toBeVisible();await expect(media).toHaveText('매체: 전체 ▾');
+    await expect(media).toBeVisible();await expect(media).toHaveText('매체: 전체 글');
     await expect(screenTools(page).locator('[data-os-more]')).toBeVisible();
     // ② 맨 위 칸 = '읽을 거리에서 찾기', 치면 목록이 제목으로 걸러진다.
     const find=await screenFind(page);
@@ -50,7 +50,7 @@ for(const width of WIDTHS)test.describe(`검색 칸 하나 ${width}`,()=>{
     await media.click();
     const picker=page.locator('#nwMediaPicker');await expect(picker).toBeVisible();
     await picker.getByRole('button',{name:'가짜노동신문',exact:true}).click();
-    await expect(media).toHaveText('매체: 가짜노동신문 ▾');
+    await expect(media).toHaveText('매체: 가짜노동신문');
     await expect(picker).toBeHidden();await expect(media).toHaveAttribute('aria-expanded','false');
     expect(await noOverflow(page)).toBeLessThanOrEqual(1);
     expect(errors).toEqual([]);
@@ -71,7 +71,7 @@ for(const width of WIDTHS)test.describe(`검색 칸 하나 ${width}`,()=>{
     const list=page.locator('#noteRows [data-note-row]');
     await expect(list).toHaveCount(2);
     await expect(page.locator('#basketView [data-note-search], #basketView .note-search, #basketView [data-note-list] input[type="search"]')).toHaveCount(0);
-    await expect(page.locator('#basketView [data-note-folder-more]')).toHaveCount(0);
+    await expect(page.locator('#basketView [data-note-folder-more]:not(.sf-tools *)')).toHaveCount(0); // S71-59: PC 틀은 단추 상자(.sf-tools)가 화면 안 보기 탭 줄 끝
     const more=screenTools(page).locator('[data-note-folder-more]');await expect(more).toBeVisible();
     await more.click();await expect(page.locator('#noteDocMenu')).toBeVisible();await page.keyboard.press('Escape');
     const find=await screenFind(page);
@@ -92,7 +92,7 @@ for(const width of WIDTHS)test.describe(`검색 칸 하나 ${width}`,()=>{
     await expect(page.locator('#documentSearch,#librarySearchOpen,#librarySearchClose,#libraryView input[type="search"]')).toHaveCount(0);
     await expect(screenTools(page).locator('#newDocumentBtn')).toBeVisible();await expect(screenTools(page).locator('#libraryTopMenuBtn')).toBeVisible();
     const find=await screenFind(page);
-    await expect(find).toHaveAttribute('placeholder','자료실에서 찾기');
+    await expect(find).toHaveAttribute('placeholder','업무 자료에서 찾기');
     await find.fill('결의');
     await page.locator('#documentList details[data-lu-node]').evaluateAll(xs=>xs.forEach(x=>x.open=true));
     await expect(rows).toHaveCount(1);await expect(page.locator('#documentList [data-lu-document="d2"]')).toBeAttached();
@@ -101,7 +101,7 @@ for(const width of WIDTHS)test.describe(`검색 칸 하나 ${width}`,()=>{
     expect(errors).toEqual([]);
   });
 
-  test('조직 관리: 머리 줄 없음 · 맨 위 칸으로 담당조직 이름 거르기 · [+ 담당조직]·⋯ 맨 위 줄 · 전체에서 찾기 줄 없음',async({page})=>{
+  test('조직 관리: 머리 줄 없음 · 맨 위 칸으로 담당조직 이름 거르기 · ⋯ 맨 위 줄([+ 담당조직] 없음, S71-35) · 전체에서 찾기 줄 없음',async({page})=>{
     test.setTimeout(90000);
     await page.setViewportSize({width,height:900});
     const errors=[];page.on('pageerror',e=>errors.push(e.message));
@@ -113,7 +113,7 @@ for(const width of WIDTHS)test.describe(`검색 칸 하나 ${width}`,()=>{
     await page.evaluate(()=>window.KPTURouter.go('team'));
     const cards=page.locator('#soOrganizationList [data-so-org]');
     await expect(cards).toHaveCount(2);
-    await expect(screenTools(page).locator('#soAddOrg')).toBeVisible();await expect(screenTools(page).locator('#soTeamMore')).toBeVisible();
+    await expect(page.locator('#soAddOrg')).toHaveCount(0);await expect(screenTools(page).locator('#soTeamMore')).toBeVisible();
     const find=await screenFind(page);
     await expect(find).toHaveAttribute('placeholder','조직 관리에서 찾기');
     await find.fill('철도');

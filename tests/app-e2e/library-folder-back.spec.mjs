@@ -38,11 +38,11 @@ test('PC 1440 두 칸: 앞 칸 링크 모양 · Backspace 한 단계 위 · 자�
   await expect(here(page,1)).toHaveText('가상 A');
   // 위치 줄 '자료실' = 맨 위.
   await root.click();
-  await expect(here(page,1)).toHaveText('자료실');
+  await expect(here(page,1)).toHaveText('업무 자료');
   // 네 단계 들어가면 가운데는 '…'.
   await enterIn(page,1,'fa');await enterIn(page,1,'fb');await enterIn(page,1,'fc');await enterIn(page,1,'fd');
   await expect(here(page,1)).toHaveText('가상 D');
-  expect(await shown(page.locator(`${pane(1)} .lu-pane-path > *:not(.lu-pane-sep)`))).toEqual(['자료실','…','가상 C','가상 D']);
+  expect(await shown(page.locator(`${pane(1)} .lu-pane-path > *:not(.lu-pane-sep)`))).toEqual(['업무 자료','…','가상 C','가상 D']);
   // 빈 폴더: '빈 폴더' 옆 작은 [위 폴더로].
   const empty=page.locator(`${pane(1)} .lu-empty-up`);
   await expect(empty).toHaveText(/이 폴더는 비어 있어요\s*위 폴더로/);
@@ -92,7 +92,7 @@ test('PC 1440 한 칸(나무 | 목록): 위치 줄 링크 · Backspace 한 단�
   const enterMenu=async key=>{await menuButton(page,key).click();await folderMenuItem(page,'이 폴더로 들어가기').click()};
   await enterMenu('f:fb');await enterMenu('f:fc');await enterMenu('f:fd');
   await expect(path.locator('.fp-here')).toHaveText('가상 D');
-  expect(await shown(path.locator('> *:not(.fp-sep)'))).toEqual(['‹','자료실','…','가상 C','가상 D']);
+  expect(await shown(path.locator('> *:not(.fp-sep)'))).toEqual(['‹','업무 자료','…','가상 C','가상 D']);
   await page.screenshot({path:'test-results/s69-19-pc-one-deep.png'});
   await path.locator('[data-fp-more]').click();
   await page.locator('#fpMoreMenu').getByRole('button',{name:'가상 B'}).click();
@@ -113,30 +113,30 @@ test('폰 412: 두 단계 들어간 폴더 → 위치 줄 자료실 = 맨 위 ·
   // S69-68(명진 11/24 20:09): 안의 폴더 줄 누르기 = 그 자리 펼치기(두 번 눌러도 들어가지 않음). 한 단계 들어가기는 ⋯ [이 폴더로 들어가기].
   const enter=async key=>{await head(key).locator('[data-lu-node-menu]').click();await page.locator('#luFolderMenu [data-lu-folder-action="enter"]').click()};
   await head('f:fb').dblclick();
-  await expect(path).toHaveText('‹자료실›가상 A');
+  await expect(path).toHaveText('‹업무 자료›가상 A');
   await enter('f:fb');
-  await expect(path).toHaveText('‹자료실›가상 A›가상 B');
+  await expect(path).toHaveText('‹업무 자료›가상 A›가상 B');
   await page.screenshot({path:'test-results/s69-19-phone-path.png'});
   // 자료실 = 맨 위(나무).
   await path.locator('[data-lu-path=""]').click();
   await expect(path).toBeHidden();
   // Backspace = 한 단계 위.
   await enterTop('f:fa');await enter('f:fb');
-  await expect(path).toHaveText('‹자료실›가상 A›가상 B');
+  await expect(path).toHaveText('‹업무 자료›가상 A›가상 B');
   await page.keyboard.press('Backspace');
-  await expect(path).toHaveText('‹자료실›가상 A');
+  await expect(path).toHaveText('‹업무 자료›가상 A');
   // 폰 뒤로가기 = 한 단계 위.
   await enter('f:fb');
-  await expect(path).toHaveText('‹자료실›가상 A›가상 B');
+  await expect(path).toHaveText('‹업무 자료›가상 A›가상 B');
   await page.goBack();
-  await expect(path).toHaveText('‹자료실›가상 A');
+  await expect(path).toHaveText('‹업무 자료›가상 A');
   // 깊으면 가운데 '…'.
   await enter('f:fb');await enter('f:fc');await enter('f:fd');
-  expect(await shown(path.locator('> *:not(.ft-focus-sep)'))).toEqual(['‹','자료실','…','가상 C','가상 D']);
+  expect(await shown(path.locator('> *:not(.ft-focus-sep)'))).toEqual(['‹','업무 자료','…','가상 C','가상 D']);
   await page.screenshot({path:'test-results/s69-19-phone-deep.png'});
   await path.locator('[data-fp-more]').click();
   await expect(page.locator('#fpMoreMenu button')).toHaveText(['가상 A','가상 B']);
   await page.locator('#fpMoreMenu').getByRole('button',{name:'가상 A'}).click();
-  await expect(path).toHaveText('‹자료실›가상 A');
+  await expect(path).toHaveText('‹업무 자료›가상 A');
   expect(errors).toEqual([]);
 });

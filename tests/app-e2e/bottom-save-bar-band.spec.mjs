@@ -5,13 +5,14 @@ import { openHome } from './helpers/home-entry.mjs';
 import { noteAction } from './helpers/basket-more.mjs';
 import { noteMenuAction } from './helpers/note-menu.mjs';
 import { chooseBasketKind } from './helpers/basket-kind.mjs';
-// UI-아래저장줄흰띠(S56-39, 명진 11/10 18:21 "여기 흰 배경 이것도 이상"): 노트·업데이트·일기 고치기 칸 아래에 붙는
+// UI-아래저장줄흰띠(S56-39, 명진 11/10 18:21 "여기 흰 배경 이것도 이상"): 노트·잊지 말기·일기 고치기 칸 아래에 붙는
 // 공용 저장 줄(.save-row-sticky)이 흰색(--kptu-surface)이라 베이지 화면 바탕 위에서 흰 띠로 떠 보였다.
 // 지금: 줄 바탕 = 그 줄이 놓인 곳 바탕(감싼 칸이 칠한 바탕, 없으면 화면 바탕). 위 가는 선·아래 탭 위에 붙는 자리는 그대로.
 // 밝은·어두운 테마, 폰 412·PC 1280에서 화면 사진의 점 색으로도 확인한다. 서버는 흉내(이름·글은 모두 가짜).
 const SB = 'https://xmlkxfjeagycwttklxjw.supabase.co';
 const SHOTS = process.env.UI_BOTTOM_BAR_SHOTS || '';
-const FILE = { 노트: 'note', 업데이트: 'update', 일기: 'diary', 프로필: 'profile' };
+// S71-36 PROFILE-설정화면: 내 프로필에는 아래 저장 줄이 없다(바꾸면 바로 저장) — 프로필은 이 시험에서 뺐다.
+const FILE = { 노트: 'note', 업데이트: 'update', 일기: 'diary' };
 const AT = '2026-10-05T01:00:00Z';
 const long = Array.from({ length: 40 }, (_, i) => `${i + 1}번째 줄 가짜 글을 길게 적어 봅니다`).join('\n');
 const rows = () => [
@@ -51,11 +52,6 @@ const SCREENS = {
     await page.locator('[data-basket-row="u1"]').click();
     await noteAction(page, '[data-basket-edit]');
     return page.locator('[data-basket-detail] [data-basket-edit-actions]');
-  },
-  async 프로필(page) {
-    await page.evaluate(() => window.KPTURouter.go('profile'));
-    await expect(page.locator('#profileView')).toBeVisible();
-    return page.locator('#profileView .ps-actions');
   },
   async 일기(page) {
     await page.evaluate(() => window.KPTURouter.go('diary'));

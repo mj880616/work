@@ -19,34 +19,34 @@ const encode=encodeURIComponent;
 const pending=new Set();
 
 // One confirmation for every screen: the place's name, and that the note stays.
-export const disconnectConfirmText=name=>`${String(name||'').trim()||'이'} 연결을 해제할까요? 업데이트는 남아요`;
+export const disconnectConfirmText=name=>`${String(name||'').trim()||'이'} 연결을 해제할까요? 글은 남아요`;
 export const disconnectLabel=name=>`${String(name||'').trim()||'이'} 연결 해제`;
 export const UNDO_MS=NOTICE_UNDO_MS; // UI-작은알림자리(2026-10-28 명진 결정): 사이트 전체 작은 알림 2초
 export const RECORD_DELETE_TEXT=Object.freeze({
   DISCONNECT_FAILED:'연결을 해제하지 못했어요. 다시 시도해 주세요.',
   DISCONNECT_MISSING:'이미 해제된 연결이에요. 목록을 다시 불러왔어요.',
-  NOTE_FAILED:'업데이트를 삭제하지 못했어요. 다시 시도해 주세요.',
-  NOTE_MISSING:'업데이트를 찾을 수 없어요. 이미 삭제됐을 수 있어요.',
-  NOTE_READ_FAILED:'업데이트 정보를 확인하지 못했어요. 다시 시도해 주세요.',
-  NOTE_DELETED:'업데이트를 삭제했어요. 첨부 파일은 Drive에 남아 있어요.',
-  NOTE_DELETED_PLAIN:'업데이트를 삭제했어요.',
-  NOTE_TRASHED:'업데이트를 삭제하고 첨부를 Drive 휴지통으로 옮겼어요.',
-  NOTE_CHANGED:'업데이트가 바뀌었어요. 다시 불러온 뒤 확인해 주세요.',
+  NOTE_FAILED:'글을 삭제하지 못했어요. 다시 시도해 주세요.',
+  NOTE_MISSING:'글을 찾을 수 없어요. 이미 삭제됐을 수 있어요.',
+  NOTE_READ_FAILED:'글 정보를 확인하지 못했어요. 다시 시도해 주세요.',
+  NOTE_DELETED:'글을 삭제했어요. 첨부 파일은 Drive에 남아 있어요.',
+  NOTE_DELETED_PLAIN:'글을 삭제했어요.',
+  NOTE_TRASHED:'글을 삭제하고 첨부를 Drive 휴지통으로 옮겼어요.',
+  NOTE_CHANGED:'글이 바뀌었어요. 다시 불러온 뒤 확인해 주세요.',
   RESULT_UNKNOWN:'결과를 확인하지 못했어요. 목록을 다시 불러와 실제 상태를 확인해 주세요.',
   BUSY:'처리 중이에요. 잠시 기다려 주세요.',
   DISCONNECTED:'연결을 해제했어요.',
   RESTORED:'연결을 되돌렸어요.',
-  RESTORE_FAILED:'연결을 되돌리지 못했어요. 업데이트에서 [연결하기]로 다시 이어 주세요.',
-  RESTORE_NOTE_MISSING:'업데이트를 찾을 수 없어 연결을 되돌리지 못했어요.',
-  RESTORE_ARCHIVED:'보류한 업데이트라 연결을 되돌리지 못했어요. 보류를 해제한 뒤 다시 이어 주세요.',
-  RESTORE_AI_EXCLUDED:'AI 제외로 표시된 업데이트라 연결을 되돌리지 못했어요.',
+  RESTORE_FAILED:'연결을 되돌리지 못했어요. 글에서 [연결하기]로 다시 이어 주세요.',
+  RESTORE_NOTE_MISSING:'글을 찾을 수 없어 연결을 되돌리지 못했어요.',
+  RESTORE_ARCHIVED:'보류한 글이라 연결을 되돌리지 못했어요. 보류를 해제한 뒤 다시 이어 주세요.',
+  RESTORE_AI_EXCLUDED:'AI 제외로 표시된 글이라 연결을 되돌리지 못했어요.',
   RESTORE_TARGET:'연결했던 곳을 찾거나 선택할 수 없어 되돌리지 못했어요.',
 });
 
 export function noteDeleteConfirmText({places=0,otherLinks=0,attachments=0}={}){
-  return ['업데이트 원문을 지웁니다.',
+  return ['원문을 지웁니다.',
     word`연결된 조직·사업영역 ${places}곳에서도 사라집니다.`,
-    otherLinks?word`사업 보고·자료실 연결 ${otherLinks}곳도 함께 사라집니다.`:'',
+    otherLinks?word`사업 보고·업무 자료 연결 ${otherLinks}곳도 함께 사라집니다.`:'',
     attachments?`첨부 파일 ${attachments}개는 Drive 휴지통으로 옮깁니다(30일 안에 복구 가능).`:''].filter(Boolean).join(' ');
 }
 // NOTE-파일붙이기 (2026-10-22 사용자 결정): deleting a note (kind=note) removes the note and its links only; its files stay in
@@ -54,14 +54,14 @@ export function noteDeleteConfirmText({places=0,otherLinks=0,attachments=0}={}){
 export function noteDocDeleteConfirmText({places=0,otherLinks=0,attachments=0}={}){
   return ['노트 원문을 지웁니다.',
     word`연결된 조직·사업영역 ${places}곳에서도 사라집니다.`,
-    otherLinks?word`사업 보고·자료실 연결 ${otherLinks}곳도 함께 사라집니다.`:'',
+    otherLinks?word`사업 보고·업무 자료 연결 ${otherLinks}곳도 함께 사라집니다.`:'',
     attachments?`첨부 파일 ${attachments}개는 노트에서만 빠지고 Drive에는 그대로 남아요.`:''].filter(Boolean).join(' ');
 }
 export const NOTE_DOC_DELETED=Object.freeze({plain:'노트를 삭제했어요.',files:'노트를 삭제했어요. 첨부 파일은 Drive에 그대로 남아 있어요.'});
 // Trash counts from the server. Unknown PATCH outcomes are named separately, never as success.
 export function noteDeleteResultText({failed=0,unknown=0}={}){
   if(!failed&&!unknown)return RECORD_DELETE_TEXT.NOTE_TRASHED;
-  return ['업데이트를 삭제했어요.',failed?`첨부 ${failed}개는 Drive에 남았어요.`:'',
+  return ['글을 삭제했어요.',failed?`첨부 ${failed}개는 Drive에 남았어요.`:'',
     unknown?`첨부 ${unknown}개는 휴지통 이동 결과를 확인하지 못했어요. Drive에서 확인해 주세요.`:''].filter(Boolean).join(' ');
 }
 
@@ -144,10 +144,10 @@ async function remove(kind,id,{rt,isCurrent,confirmText,write,confirmed=false,as
   pending.add(key);
   const owner=scope(rt),current=()=>owner===scope(rt)&&isCurrent();
   const notify=()=>{if(owner===scope(rt))window.dispatchEvent(new Event('kptu:basket-links-changed'));};
-  const text=kind==='note'?{failed:RECORD_DELETE_TEXT.NOTE_FAILED,missing:RECORD_DELETE_TEXT.NOTE_MISSING,deleted:RECORD_DELETE_TEXT.NOTE_DELETED}:{failed:RECORD_DELETE_TEXT.DISCONNECT_FAILED,missing:RECORD_DELETE_TEXT.DISCONNECT_MISSING,deleted:''};
+  const text=kind==='note'?{failed:RECORD_DELETE_TEXT.NOTE_FAILED,missing:RECORD_DELETE_TEXT.NOTE_MISSING,deleted:RECORD_DELETE_TEXT.NOTE_DELETED}:kind==='record'?{failed:RECORD_LINK_TEXT.failed,missing:RECORD_LINK_TEXT.missing,deleted:''}:{failed:RECORD_DELETE_TEXT.DISCONNECT_FAILED,missing:RECORD_DELETE_TEXT.DISCONNECT_MISSING,deleted:''};
   try{
     let workspaceId;try{workspaceId=workspaceOf(rt);}catch{return {status:'stale'};}
-    const expectedSessionEpoch=sessionEpoch(rt),path=kind==='note'?noteDeletePath(id,workspaceId):recordLinkDeletePath(id,workspaceId);
+    const expectedSessionEpoch=sessionEpoch(rt),path=kind==='note'?noteDeletePath(id,workspaceId):recordLinkDeletePath(id,workspaceId); // 'record'도 같은 연결 줄 지우기
     const message=await confirmText();
     if(!current())return {status:'stale'};
     if(message.status){if(message.status==='missing')notify();return message;}
@@ -173,8 +173,10 @@ async function remove(kind,id,{rt,isCurrent,confirmText,write,confirmed=false,as
   }finally{pending.delete(key);}
 }
 
-export function disconnectRecordLink(linkId,{name='',rt=window.KPTURuntime,isCurrent=()=>true,anchor=globalThis.document?.activeElement,ask=askFor('link',anchor)}={}){
-  return remove('link',linkId,{rt,isCurrent,ask,confirmText:async()=>({text:disconnectConfirmText(name)})});
+// RECORD-기록하나로(S71-71): record=true = 조직·사업 기록 줄 [삭제] — 같은 연결 줄 하나 지우기를 '기록 삭제'로 묻고 알린다(원문은 그대로).
+export const RECORD_LINK_TEXT=Object.freeze({confirm:'이 기록을 삭제할까요?',done:'기록을 삭제했어요.',failed:'기록을 삭제하지 못했어요. 다시 시도해 주세요.',missing:'이미 삭제된 기록이에요. 목록을 다시 불러왔어요.'});
+export function disconnectRecordLink(linkId,{name='',rt=window.KPTURuntime,isCurrent=()=>true,anchor=globalThis.document?.activeElement,record=false,ask=askFor(record?'record':'link',anchor)}={}){
+  return remove(record?'record':'link',linkId,{rt,isCurrent,ask,confirmText:async()=>({text:record?RECORD_LINK_TEXT.confirm:disconnectConfirmText(name)})});
 }
 
 // Undo re-links the same place with the same summary through the existing confirm-links RPC (owner RLS, INVOKER).
@@ -242,11 +244,11 @@ export const linkRestoreKind=link=>link?.organization_id?'organization':link?.bu
 export const linkRestoreTarget=link=>link?.organization_id||link?.bundle_id||link?.project_id||null;
 // The four screens' disconnect: one confirmation, one row delete, then 5 seconds to undo.
 // link = {id,note_id,organization_id|project_id|bundle_id,summary}; name = the place's name.
-export async function disconnectWithUndo(link,{name='',rt=window.KPTURuntime,isCurrent=()=>true,onRestored=()=>{},anchor=globalThis.document?.activeElement,ask=askFor('link',anchor)}={}){
-  const result=await disconnectRecordLink(link.id,{name,rt,isCurrent,ask});
+export async function disconnectWithUndo(link,{name='',rt=window.KPTURuntime,isCurrent=()=>true,onRestored=()=>{},anchor=globalThis.document?.activeElement,record=false,ask=askFor(record?'record':'link',anchor)}={}){
+  const result=await disconnectRecordLink(link.id,{name,rt,isCurrent,ask,record});
   if(result.status==='deleted'){
     const owner=scope(rt),kind=linkRestoreKind(link);
-    offerUndoNotice({text:`${String(name||'').trim()||'이'} 연결을 해제했어요. 업데이트는 남아요.`,onUndo:async()=>{
+    offerUndoNotice({text:record?RECORD_LINK_TEXT.done:`${String(name||'').trim()||'이'} 연결을 해제했어요. 글은 남아요.`,onUndo:async()=>{
       if(owner!==scope(rt))return {status:'stale'};
       const restored=await restoreRecordLink({noteId:link.note_id,kind,targetId:linkRestoreTarget(link),summary:link.summary??null,origin:link.origin??null},{rt});
       if(restored.status==='restored')onRestored(restored);
@@ -287,16 +289,7 @@ async function deleteNoteToTrash(noteId,{rt,isCurrent,confirmed=false,ask,movedT
   }});
 }
 
-// ORG-연결노트삭제(2026-11-12 명진 지시): 조직·사업영역 기록 목록의 노트 연결 줄 ⋯ [원문 삭제]. 노트 화면 [삭제]와 같은 휴지통 길
-// (owner-RLS DELETE 한 번 → 서버 가로채기가 휴지통 표시, 되돌리기는 app_trash_restore)을 그대로 쓰고, 묻는 글만 기록 줄에 맞춘다.
-// 휴지통에 간 노트는 RLS가 숨기므로 그 노트의 기록 줄은 모든 목록에서 빠지고, 되돌리면 연결과 함께 다시 보인다.
-// otherPlaces: 이 줄 말고 그 노트가 이어진 곳 수(조직·사업영역·사업 보고·자료실 연결 모두).
-export const recordNoteOtherPlaces=info=>Math.max(0,(info?.places||0)+(info?.otherLinks||0)-1);
-export function recordNoteDeleteWords(info){
-  const others=recordNoteOtherPlaces(info);
-  return {confirm:['노트를 삭제할까요?','휴지통으로 가요. 이 기록 줄도 빠져요.',others?`다른 곳 ${others}군데에도 연결돼 있어요.`:''].filter(Boolean).join('\n'),moved:'노트를 삭제했어요.'};
-}
-export const deleteRecordNote=(noteId,options={})=>deleteNoteOriginal(noteId,{...options,trash:true,confirmWords:recordNoteDeleteWords});
+// RECORD-기록하나로(S71-71): 조직·사업 기록 줄의 [삭제]는 그 연결 줄만 지운다(disconnectWithUndo). 기록 줄에서 원문 노트를 휴지통에 보내는 길은 없다.
 
 // describe: the confirmation text for a row that is not a basket memo (JOURNAL-일기: "…일기를 지웁니다").
 // keepFiles (a note): the owner-RLS REST delete only; the files stay in Drive (NOTE-파일붙이기).
@@ -336,6 +329,6 @@ async function readBack(path,rt,expectedSessionEpoch){
   try{
     return await exists(path,rt,expectedSessionEpoch)
       ?{status:'failed',message:RECORD_DELETE_TEXT.NOTE_FAILED}
-      :{status:'deleted',message:'업데이트를 삭제했어요. 첨부의 휴지통 이동 결과는 Drive에서 확인해 주세요.'};
+      :{status:'deleted',message:'글을 삭제했어요. 첨부의 휴지통 이동 결과는 Drive에서 확인해 주세요.'};
   }catch{return {status:'unknown',message:RECORD_DELETE_TEXT.RESULT_UNKNOWN};}
 }

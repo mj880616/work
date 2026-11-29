@@ -1,6 +1,7 @@
 import { test, expect } from '@playwright/test';
 import { openHome } from './helpers/home-entry.mjs';
 import { setup as librarySetup, openLibrary } from './helpers/library-multi-delete-scenario.mjs';
+import { clickSheetSub } from './helpers/shell-navigation.mjs';
 // S68-53(명진 11/23 14:46~14:49, 폰 앱 저장한 글 '전체' 7줄 "좌에서 우로는 작동 선택은 나옴 / 우에서 좌로가 아예 스와이프가 안됨"):
 // 오른쪽에서 왼쪽으로 미는 손가락은 화면 오른쪽 끝(⋯ 단추 자리)에서 시작한다. 전에는 공용 줄 밀기(row-swipe-model.mjs swipeEdge)가
 // 화면 오른쪽 끝 24px에서 시작한 밀기를 버려서, 줄은 움직이지 않고 그 밀기를 보기 탭 넘김이 가져갔다(390 폭에서는 ⋯ 단추 오른쪽 절반도 그 띠 안).
@@ -37,7 +38,7 @@ async function openReading(page, width) {
   await openHome(page);
   const s = await readingServer(page);
   await page.locator('#mobileMenuTab').click();
-  await page.locator('#mobileMenu nav button:visible', { hasText: '저장한 글' }).click();
+  await clickSheetSub(page, 'reading'); // NAV-파일·읽기합침: [읽기] 칸 → 저장한 글
   const list = page.locator('#readingView [data-rd-list]');
   await tab(list, 'all').click();
   await expect(list.locator('.rd-row[data-rd-open]')).toHaveCount(7);
@@ -119,15 +120,19 @@ for (const width of [412, 390]) {
     await expect(tab(list, 'marks')).toHaveAttribute('aria-checked', 'true');
     await expect(list.locator('[data-rd-marks] .nh-row')).toHaveCount(3);
     await expect(rows(list)).toHaveCount(0);
-    // ⑤ 줄 밖(맨 위 머리 줄)에서 밀면 탭을 넘긴다: 밑줄 → (오른쪽 밀기) 안 읽음 → (왼쪽 밀기) 밑줄. S70-24: 탭 차례 [전체·안 읽음·밑줄·메모].
-    const head = list.locator('.rd-head'); // S70-57: 머리 줄 제목 없음(이름은 앱 머리 줄) — 머리 줄 빈 곳
+    // ⑤ 줄 밖에서 밀면 탭을 넘긴다: 밑줄 → (오른쪽 밀기) 안 읽음 → (왼쪽 밀기) 밑줄. S70-24: 탭 차례 [전체·안 읽음·밑줄·메모].
+    // S71-26: ＋만 있던 목록 머리 줄이 없어져 줄 밖 = 목록 마지막 줄 아래 빈 곳(화면 칸 안). 높이 32 띠로 잰다.
+    const gapBox = async () => {
+      const l = await box(list.locator('.rd-row[data-rd-open], [data-rd-marks] .nh-row').last()); // 지금 탭 목록 마지막 줄
+      return { x: l.x, y: l.y + l.height + 24, width: l.width, height: 32 };
+    };
     await tick(page);
-    let h = await box(head);
+    let h = await gapBox();
     await finger(page, cdp, path(h.x + 20, h.y + h.height / 2, 160, 0));
     await expect(tab(list, 'unread')).toHaveAttribute('aria-checked', 'true');
     await expect(page.locator('#readingView .row-swipe-acts')).toHaveCount(0);
     await tick(page);
-    h = await box(head);
+    h = await gapBox();
     await finger(page, cdp, path(h.x + h.width / 2 + 60, h.y + h.height / 2, -160, 0));
     await expect(tab(list, 'marks')).toHaveAttribute('aria-checked', 'true');
     await expect(page.locator('#readingView .row-swipe-acts')).toHaveCount(0);

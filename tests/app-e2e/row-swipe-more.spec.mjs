@@ -6,6 +6,7 @@ import { loginEntry } from './helpers/login-entry.mjs';
 import { signInWithSession } from './helpers/session-login.mjs';
 import { installViewPrefsServer } from './helpers/view-prefs-server.mjs';
 import { server as planServer, installServer as installPlanServer } from './helpers/report-plan-marks-server.mjs';
+import { clickSheetSub } from './helpers/shell-navigation.mjs';
 // UI-줄밀기 Raindrop식 2/2(S68-26b, 명진 11/22 21:31 "좌우 스와이프. 이것도 곳곳에 따라해"): 줄 밀기가 없던 목록에 공용 줄 밀기(row-swipe.js)를 붙였다.
 // 목록마다: 왼쪽으로 조금 밀면 오른쪽 끝 칸(그 목록의 기존 함수만), 오른쪽으로 밀면 [선택] → 여러 개 선택, 줄 위 밀기는 다른 좌우 밀기(칩 넘김)를 하지 않는다,
 // PC(761px~)는 밀기 없음. 휴지통 줄은 project-system-v3.spec.mjs(같은 서버 흉내)에 있다. 글·주소·이름은 모두 가짜.
@@ -83,7 +84,7 @@ async function openReading(page, width) {
   const s = await readingServer(page);
   if (width <= 760) {
     await page.locator('#mobileMenuTab').click();
-    await page.locator('#mobileMenu nav button:visible', { hasText: '저장한 글' }).click();
+    await clickSheetSub(page, 'reading'); // NAV-파일·읽기합침: [읽기] 칸 → 저장한 글
   } else await page.locator('#appView>.app-nav').getByRole('link', { name: '저장한 글', exact: true }).click();
   await expect(page.locator('#readingView')).toBeVisible();
   const list = page.locator('#readingView [data-rd-list]');
@@ -99,7 +100,7 @@ test('저장한 글 390: 왼쪽 밀기 [수정][삭제] 두 칸, 끝까지 밀�
   const { s, errors, list } = await openReading(page, 390);
   await swipe(rdRow(list, RA), -60);
   await expect(ends(list)).toHaveCount(2);
-  await expect(ends(list)).toHaveText(['수정', '삭제']);
+  await expect.poll(() => ends(list).evaluateAll(els => els.filter(e => !e.classList.contains('row-swipe-half')).map(e => e.getAttribute('aria-label')))).toEqual(['수정', '삭제']); // ROW-밀기칸작게: 칸은 그림만, 이름은 aria-label
   await expect(ends(list).nth(0)).toHaveAttribute('data-row-swipe-key', 'edit');
   await expect(ends(list).nth(1)).toHaveAttribute('data-row-swipe-key', 'delete');
   await expect(ends(list).nth(1)).toHaveClass(/row-swipe-tone-danger/);
@@ -200,7 +201,7 @@ test('읽을 거리 412: 고른 줄 [삭제] — 한 번만 묻고, 취소하면
   expect(errors).toEqual([]);
 });
 
-test('읽을 거리 412: 줄 위 좌우 밀기는 칩을 넘기지 않고, 줄 밖(머리줄)에서 밀면 옆 칩', async ({ page }) => {
+test('읽을 거리 412: 줄 위 좌우 밀기는 칩을 넘기지 않고, 줄 밖(화면 칸 빈 곳)에서 밀면 옆 칩', async ({ page }) => {
   test.setTimeout(90000);
   const { errors, list } = await openReading(page, 412);
   const allChip = list.locator('.rd-switch [data-filter-value="all"]');
@@ -214,7 +215,7 @@ test('읽을 거리 412: 줄 위 좌우 밀기는 칩을 넘기지 않고, 줄 �
   await expect(allChip).toHaveAttribute('aria-checked', 'true');
   await page.keyboard.press('Escape'); // S70-64b: [✕]·[그만] 없음 — Esc(폰은 뒤로가기)로 끝
   await tick(page);
-  await both(list.locator('.rd-head'), -160);
+  await both(page.locator('#readingView .rd-wrap'), -160); // S71-26: 목록 머리 줄이 없어 줄 밖 = 화면 칸 빈 곳
   await expect(allChip).toHaveAttribute('aria-checked', 'false');
   expect(errors).toEqual([]);
 });

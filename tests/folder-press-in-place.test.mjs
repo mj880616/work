@@ -29,7 +29,7 @@ test('FILES-빈폴더줄(S70-70): 빈 폴더 글자는 한 곳, 읽는 중·못 
   assert.match(fail, /ft-empty-row ft-fail-row/); assert.match(fail, /불러오지 못했어요/); assert.match(fail, /data-x-retry/); assert.match(fail, /까닭/); assert.doesNotMatch(fail, /비어 있어요/);
   // [파일] 폰 나무: 펼쳤는데 아직 못 읽은 폴더 = 뼈대 줄(pending), 못 읽은 폴더 = 실패 줄, 다 읽고 비었을 때만 빈 폴더 줄.
   const children = new Map([[folderKey('od', null), [{item_id: 'E', name: '빈', is_folder: true}, {item_id: 'U', name: '모름', is_folder: true}, {item_id: 'F', name: '실패', is_folder: true}]], [folderKey('od', 'E'), []]]);
-  const rows = boxRows({source: 'od', children, files: new Map(), open: new Set(['E', 'U', 'F'].map(id => folderKey('od', id))), pending: true, failed: new Set([folderKey('od', 'F')])});
+  const rows = boxRows({source: 'od', children, files: new Map(), open: new Set(['E', 'U', 'F'].map(id => folderKey('od', id))), loading: true, failed: new Set([folderKey('od', 'F')])});
   assert.deepEqual(rows.map(r => r.type + (r.id ? ':' + r.id : '')), ['folder:E', 'empty', 'folder:U', 'wait', 'folder:F', 'fail']);
   assert.equal(rows[3].depth, 1); assert.equal(rows[5].parent, folderKey('od', 'F'));
   // 화면 코드: 나무가 못 읽은 폴더를 빈 목록([])으로 두지 않는다.
@@ -96,6 +96,6 @@ test('⋯ 메뉴 첫 줄 = [이 폴더로 들어가기] — 자료실·[파일]�
   const ph = src('photos.js');
   assert.match(ph, /const enter = !top \? menuBtn\('data-fm-enter', FOLDER_ENTER_LABEL\) : '';/);
   assert.match(ph, /return \[enter, sw, can \? menuBtn\('data-fm-new'/);
-  assert.match(ph, /const enter = f \? menuBtn\('data-pfm-enter', FOLDER_ENTER_LABEL\) : '';/);
+  assert.match(ph, /const enter = f && !f\.group \? menuBtn\('data-pfm-enter', FOLDER_ENTER_LABEL\) : '';/);
   assert.match(ph, /return \[enter, sw, can \? menuBtn\('data-pfm-new'/);
 });

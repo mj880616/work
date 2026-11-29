@@ -196,7 +196,8 @@ export function yearTicks(bar) {
 }
 // PHOTO-연도막대겹침(S49-45): 막대 높이(px)에 맞춰 연도 글자를 글자끼리 겹치지 않게 거른다.
 // 위(최신)부터 훑어 앞 글자와 minGap px 이상 떨어진 해만 남기고 나머지는 생략한다. 글자는 막대 안(위·아래 끝 반 글자씩 안쪽)에 들어오게 누른다.
-export const RAIL_YEAR_GAP = 16, RAIL_YEAR_LABEL_H = 12;
+// S71-64(사용자 11/26 22:38 스크린샷: 2022/2021·2016/2015/2014가 붙어 보임): 글자 높이 12px에 간격 16px이면 글자 사이 4px뿐이라 붙어 보였다 → 24px(사이 12px).
+export const RAIL_YEAR_GAP = 24, RAIL_YEAR_LABEL_H = 12;
 export function yearLabels(bar, heightPx, minGap = RAIL_YEAR_GAP, labelH = RAIL_YEAR_LABEL_H) {
   if (!(heightPx > labelH)) return [];
   const half = labelH / 2, out = [];
@@ -268,6 +269,8 @@ const byName = (a, b) => a.name.localeCompare(b.name, 'ko') || (a.id < b.id ? -1
 let folderOrderLook = () => null;
 export const setFolderOrderLook = fn => { folderOrderLook = typeof fn === 'function' ? fn : () => null; };
 export function photoSubfolders(tree, id) {
+  // 폰 폴더 나무(phone-folders-model.mjs phoneFolderTree)는 앱이 준 순서(최근 사진 순) 그대로 — 지금의 폰 폴더 순서와 같다.
+  if (tree?.src === 'ph') return (tree.folders || []).filter(f => f.parent_id === id);
   const src = tree?.src === 'gd' ? 'gd' : 'od';
   return orderByPrefs((tree?.folders || []).filter(f => f.parent_id === id).sort(byName), f => folderOrderLook(src, f.id));
 }
@@ -293,6 +296,28 @@ export function photoFolderRows(tree, isOpen = () => false) {
   rows.push({id: tree.top.id, name: tree.top.name, depth: 0, indent: 0, count: tree.top.count, total: tree.top.total, enabled: tree.top.enabled !== false, kids: photoSubfolders(tree, tree.top.id).length > 0, open: true, top: true});
   walk(tree.top.id, 1);
   return rows;
+}
+// 나무 걷기 한 곳(원드라이브·폰 [폴더] 첫 화면 나무): visit(f, depth, kids)가 참이면 그 아래로 내려가고, 함수를 돌려주면 하위 폴더를 다 그린 뒤 부른다.
+export function walkFolderTree(tree, from, visit, depth = 0, seen = new Set()) {
+  for (const f of photoSubfolders(tree, from)) {
+    if (seen.has(f.id) || depth > 200) continue;
+    seen.add(f.id);
+    const down = visit(f, depth, photoSubfolders(tree, f.id).length > 0);
+    if (!down) continue;
+    walkFolderTree(tree, f.id, visit, depth + 1, seen);
+    if (typeof down === 'function') down();
+  }
+}
+// 카드 표지를 대신 쓸 폴더(PHOTO-폰폴더나무 검증 1129): 사진이 직접 없는 폴더(묶음·하위만 있는 폴더)는 나무 순서로 그 아래 첫 '사진 있는' 폴더.
+// ok(f) = 표지로 써도 되는가(꺼 둔 폴더 빼기). 꺼 둔 폴더 아래로는 그대로 내려간다(하위는 켜져 있을 수 있음). 없으면 null.
+export function firstCoverFolder(tree, id, ok = () => true) {
+  let hit = null;
+  walkFolderTree(tree, id, f => {
+    if (hit) return false;
+    if (Number.isInteger(f.count) && f.count > 0 && ok(f)) { hit = f; return false; }
+    return true;
+  });
+  return hit;
 }
 // 위치 줄: 맨 위 폴더부터 그 폴더까지(고리·끊긴 부모는 거기서 멈춤).
 export function photoFolderTrail(tree, id) {

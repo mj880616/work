@@ -16,20 +16,26 @@ const MORE = [
   ['app/project-system-v3.js', /class="ps3-archive-tabs ds-seg"[^>]*><button type="button" class="ds-seg-btn" data-ps3-archive-tab="archive">보관<\/button><button type="button" class="ds-seg-btn" data-ps3-archive-tab="trash">/],
   // UI-보기탭드롭다운(11/10): 사진 [사진 ▾]·사업 보고 [목록 ▾]는 보기 탭이 아니라 위 줄 고르기 상자(select)라 ⑤ 탭이 아니다 — 탭으로 다시 그리지 않는다.
   // LIB-위쪽한줄(11/09): 자료실 묶기는 보기 탭이 아니라 위 줄 고르기 상자 [폴더 ▾](select)라 ⑤ 탭이 아니다 — 탭으로 다시 그리지 않는다.
-  ['app/home-quick.js', /class="home-quick-modes ds-seg"/],
+  // NAV-조직사업합침: [조직·사업] 큰 탭 줄은 자리(index.html [data-orgbiz-tabs])에 ⑤ 묶음 클래스를 붙이고 칸은 ds-seg-btn.
+  ['app/org-biz-tabs.js', /slot\.classList\.add\('orgbiz-tabs', 'ds-seg'\)/],
+  ['app/org-biz-tabs.js', /<button type="button" class="ds-seg-btn" data-view=/],
 ];
 
-test('⑤ 보기 바꾸기 한 모양: 연한 알약 바탕 + 고른 칸만 흰 알약·굵게, 선·밑줄 없음, 넘치면 옆으로 밀기', () => {
-  assert.match(six, /\.ds-seg\{[^}]*border:0;[^}]*border-radius:var\(--ds-chip-radius\);[^}]*background:var\(--ds-seg-track\) content-box;[^}]*overflow-x:auto;/);
+test('⑤ 보기 바꾸기 한 모양(VIEW-탭거르기통일 1번 각진 묶음 칸): 붙은 네모 칸·얇은 선, 고른 칸만 사람별 바탕색·굵게, 밑줄 없음, 넘치면 옆으로 밀기', () => {
+  assert.match(six, /\.ds-seg\{[^}]*gap:0;[^}]*border:0;[^}]*background:transparent;[^}]*overflow-x:auto;/);
   assert.match(six, /\.ds-seg\{[^}]*height:calc\(var\(--ds-compact-height\) \+ var\(--ds-seg-hit\) \* 2\)/, '보이는 높이 32px + 누르는 범위 여백');
-  assert.match(six, /\.ds-seg button\.ds-seg-btn\{[^}]*border:0;[^}]*border-radius:var\(--ds-chip-radius\);[^}]*background:transparent;[^}]*color:var\(--kptu-muted\);[^}]*font-size:var\(--ds-compact-text\)/);
-  // 고른 칸: 누름 단추(aria-pressed)·탭(aria-selected)·라디오(aria-checked) 모두 같은 흰 알약.
-  assert.match(six, /\.ds-seg > button\.ds-seg-btn:is\(\[aria-pressed="true"\],\[aria-selected="true"\],\[aria-checked="true"\]\),\.ds-seg > \.ds-seg-group:has\(> button\.ds-seg-btn:is\(\[aria-pressed="true"\],\[aria-checked="true"\]\)\)\{ background:var\(--ds-seg-on\); box-shadow:var\(--ds-seg-on-shadow\); \}/);
+  assert.match(six, /\.ds-seg button\.ds-seg-btn\{[^}]*height:var\(--ds-compact-height\);[^}]*border:0;[^}]*border-radius:0;[^}]*background:var\(--kptu-surface\); box-shadow:inset 0 0 0 var\(--ds-line-width\) var\(--ds-line\);[^}]*color:var\(--kptu-muted\);[^}]*font-size:var\(--ds-compact-text\)/);
+  assert.match(six, /\.ds-seg > \* \+ \*,\.ds-seg-group > \* \+ \*\{ margin-left:calc\(var\(--ds-line-width\) \* -1\); \}/, '이웃 칸은 선 하나로 겹침');
+  assert.match(six, /\.ds-seg > button\.ds-seg-btn:first-child,[^{]*\{ border-top-left-radius:var\(--ds-pick-radius\); border-bottom-left-radius:var\(--ds-pick-radius\); \}/, '묶음 바깥 모서리만');
+  // 고른 칸: 누름 단추(aria-pressed)·탭(aria-selected)·라디오(aria-checked) 모두 같은 바탕색(▾ 상자와 같은 --ds-pick-bg).
+  assert.match(six, /\.ds-seg button\.ds-seg-btn:is\(\[aria-pressed="true"\],\[aria-selected="true"\],\[aria-checked="true"\]\),\.ds-seg-group:has\(> button\.ds-seg-btn:is\(\[aria-pressed="true"\],\[aria-checked="true"\]\)\) > button\.ds-seg-btn\{ z-index:1; background:var\(--ds-pick-bg\); color:var\(--ds-pick-ink\); \}/);
   assert.match(six, /\.ds-seg button\.ds-seg-btn:is\(\[aria-pressed="true"\],\[aria-selected="true"\],\[aria-checked="true"\]\)\{ font-weight:var\(--ds-weight-strong\); \}/);
   assert.doesNotMatch(six, /\.ds-seg[^{]*::before\{/, '고른 칸 밑줄 없음');
-  assert.doesNotMatch(six, /\.ds-seg[^{]*\{[^}]*border-left:/, '칸 사이 선 없음');
+  // ▾ 거르기 상자는 탭과 같은 높이·글자·바탕.
+  assert.match(six, /:is\(button,select\)\.ds-pick\{[^}]*height:var\(--ds-compact-height\);[^}]*border:0;[^}]*border-radius:var\(--ds-pick-radius\);[^}]*var\(--ds-pick-bg\);[^}]*color:var\(--ds-pick-ink\);[^}]*font-size:var\(--ds-compact-text\)/);
   const tokens = readFileSync('app/theme-tokens.css', 'utf8');
-  for (const t of ['--ds-seg-track:', '--ds-seg-on:', '--ds-seg-on-shadow:', '--ds-seg-inset:', '--ds-seg-gap:', '--ds-weight-strong:']) assert.ok(tokens.includes(t), t);
+  for (const t of ['--ds-pick-bg:', '--ds-pick-ink:', '--ds-pick-chev:', '--ds-pick-radius:', '--ds-seg-inset:', '--ds-weight-strong:']) assert.ok(tokens.includes(t), t);
+  for (const t of ['--ds-seg-track:', '--ds-seg-on:']) assert.ok(!tokens.includes(t), `${t} 옛 알약 토큰은 지움`);
 });
 
 test('검사기: role=group·tablist + aria-label에 "보기"인 묶음과 role=tab 버튼을 찾는다', () => {
@@ -46,7 +52,7 @@ test('재발 방지: 화면의 보기 탭은 공용 ⑤ 부품만(일정·노트
   const odd = tabs.filter(t => !isOneLook(t) && !FILTERS[keyOf(t)]).map(keyOf);
   assert.deepEqual(odd, [], '보기 탭은 class="… ds-seg" 묶음 + class="ds-seg-btn" 칸으로 만드세요(docs/design-decisions.md UI-버튼기준 · UI-보기탭한모양).');
   for (const k of Object.keys(FILTERS)) assert.ok(tabs.some(t => keyOf(t) === k), `${k}가 없어졌으면 FILTERS에서 지우세요`);
-  for (const k of ['app/index.html schedule-switch', 'app/index.html calendar-view-switch', 'app/basket-notes.js nv-switch', 'app/journal.js journal-mode-switch',
+  for (const k of ['app/index.html schedule-switch', 'app/index.html calendar-view-switch', 'app/basket-notes.js nv-switch', // NAV-조직사업합침: 홈 journal-mode-switch는 없앴다 → [조직·사업] 큰 탭(org-biz-tabs.js, 아래 MORE)
     'app/diary.js diary-source', 'app/org-overview.js so-team-tabs', 'app/outside-statements.js os-tabs', 'app/telegram-feed.js feed-vsw'])
     assert.ok(tabs.some(t => keyOf(t) === k && isOneLook(t)), `${k}는 공용 ⑤`);
   for (const [f, re] of MORE) assert.match(readFileSync(f, 'utf8'), re, f);

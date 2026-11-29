@@ -5,6 +5,7 @@
 // - 한 번에 하나씩 차례로 받는다(같은 줄은 한 번). 바뀌면 'kptu:reading-changed'. 기기에 아무것도 저장하지 않는다(메모리뿐).
 import {LIST_COLS, LIST_LIMIT, newRow, bodyPatch, keepOwn, isId, linkOf, copyPatch, titleFixes, ownTitle} from './reading-model.mjs';
 import {requestFailReason} from './note-import-model.mjs';
+import {openOnScreen} from './source-open.js';
 
 export const CHANGED = 'kptu:reading-changed';
 const FN = '/functions/v1/note-import';
@@ -149,7 +150,7 @@ window.addEventListener('kptu:session-changed', () => { running.clear(); chain =
 // 주소 하나를 읽을 거리에 넣고(같은 주소면 그 줄), 원문은 뒤에서 받는다. 창 없이 위쪽 작은 알림: '읽을 거리에 넣었어요 [열기]'.
 // 발송·공유·삭제로 이어지는 흐름은 없다. 기기 저장 없음.
 export const SHARE_NOTE = Object.freeze({busy: '저장한 글에 넣는 중…', done: '저장한 글에 넣었어요', dup: '이미 저장한 글에 있어요', open: '열기',
-  noUrl: '읽을 글 주소가 없어요', toBasket: '잊지 말기로 넣기', fail: '저장한 글에 넣지 못했어요', retry: '다시'});
+  noUrl: '읽을 글 주소가 없어요', toNote: '노트로 넣기', fail: '저장한 글에 넣지 못했어요', retry: '다시'});
 export async function saveSharedReading(url, {title = '', isCurrent = () => true, notify} = {}) {
   const working = notify(SHARE_NOTE.busy, {ms: 60000, record: false});
   let out = null;
@@ -163,7 +164,7 @@ export async function saveSharedReading(url, {title = '', isCurrent = () => true
   }
   const id = out.row.id;
   notify(out.dup ? SHARE_NOTE.dup : SHARE_NOTE.done, {ms: 6000,
-    actions: [{label: SHARE_NOTE.open, run: ({close}) => { close(); window.KPTUReadingOpen = {id}; window.KPTURouter?.go?.('reading', {source: 'delegated'}); }}]});
+    actions: [{label: SHARE_NOTE.open, run: ({close}) => { close(); window.KPTUReadingOpen = {id}; void openOnScreen('reading'); }}]});
   window.KPTUReading?.refresh?.();
   if (!out.dup && out.row.body_state === 'pending') void fetchBody(out.row).then(() => window.KPTUReading?.refresh?.());
   return id;

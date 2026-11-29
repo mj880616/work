@@ -72,8 +72,8 @@ async function sameButtons(page,region,skip='.icon-btn'){
   const kind=await control.evaluate(el=>el.matches('.filter-chips button')?'chip':el.matches('[data-event-mode]')?'segment':'button');
   // UI-버튼줄이기: 창 주 동작·HWP [내 기기에 저장]은 36px, 창 보조·HWP 보조는 32px.
   // UI-버튼전수조사(2026-10-24): 남은 46px 버튼도 기준으로 — 채운 버튼(주 동작)은 36px, 나머지는 작은 버튼 32px.
-  // UI-창아래버튼통일(11/07): 창 아래 줄 버튼(.modal-action-footer·.save-row)은 한 가족 36px.
-  const want=await control.evaluate(el=>el.matches(':is(.modal-action-footer,.save-row) button:is(.primary,.secondary,.ghost,.danger,.tl-danger)')?36:el.matches('#hwpLabPick,#hwpLabUpload,#eventTaskProject,.gt-pick-btn,.gt-pane-save,#wdInboxBig,#wdInboxSave')?32:el.matches('.primary,#hwpLabSave,#saveEventBtn,#saveTaskBtn,#gtSaveBtn,#saveMeetingBtn,#saveDocumentBtn,#ps3CreateSave,#libraryEditSave,#mffCreate,#soSaveOrg,#soSaveAssignees,#wdAffSave,#wdTimeSave,#wfMeetingGenerate')?36:32);
+  // UI-창아래버튼통일(11/07): 창 아래 줄 버튼(.modal-action-footer·.save-row)은 한 가족. DESIGN-단추정리 ③(11/28 사용자 선택 B): 높이 28px(--ds-compact-height-sm).
+  const want=await control.evaluate(el=>el.matches(':is(.modal-action-footer,.save-row,.home-choice-foot,.record-sheet-foot,.diary-od-foot,.sfm-foot) button:is(.primary,.secondary,.ghost,.danger,.tl-danger)')?28:/* DESIGN-단추정리 ③(2026-11-28 사용자 선택 B): 창 아래 줄 한 가족 28px */el.matches('#hwpLabPick,#hwpLabUpload,#eventTaskProject,.gt-pick-btn,.gt-pane-save,#wdInboxBig,#wdInboxSave')?32:el.matches('.primary,#hwpLabSave,#saveEventBtn,#saveTaskBtn,#gtSaveBtn,#saveMeetingBtn,#saveDocumentBtn,#ps3CreateSave,#libraryEditSave,#mffCreate,#soSaveOrg,#soSaveAssignees,#wdAffSave,#wdTimeSave,#wfMeetingGenerate')?36:32);
   if(kind==='button'){expect(s.height,label).toBe(want);expect(s.radius,label).toBe('8px');}
   // UI-칩줄두줄(10/31): 칩 줄의 칩은 26px·12px, 누르는 범위는 칩 둘레 2px(30px).
   else{expect(s.height,label).toBeGreaterThanOrEqual(kind==='chip'?26:30);expect(s.height,label).toBeLessThanOrEqual(kind==='chip'?26:32);if(kind==='chip')expect(s.radius,label).toBe('999px');expect(await control.evaluate(el=>parseFloat(getComputedStyle(el,'::after').height)),label).toBe(kind==='chip'?30:44);}
@@ -272,7 +272,7 @@ for(const width of [390,1280])test('공용 창: 제목 18px/500, 버튼 한 높�
 test('일정 [Google Calendar] 설정 칸 버튼도 같은 기준(옛 !important 크기 정리)',async({page})=>{
  const {errors}=await boot(page,1280);
  await view(page,'calendar');
- await page.locator('.calendar-google-panel').evaluate(el=>el.open=true);
+ await page.locator('.calendar-google-panel').evaluate(el=>el.hidden=false); // CAL-머리한줄: 칸 열기(hidden 하나)
  const button=await look(page.locator('#googleConnectBtn'));
  expect([button.height,button.fontSize,button.fontWeight,button.radius]).toEqual([32,'13px','500','8px']);/* UI-버튼전수조사: 설정 칸 [연결]은 보조 32px */
  expect(await page.locator('#calendarCompactStyle').evaluate(el=>/#googleConnectBtn\{[^}]*!important/.test(el.textContent))).toBe(false);

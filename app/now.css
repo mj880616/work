@@ -24,9 +24,7 @@
 }
 /* 펼친 폴드(약 690px): 칸 최소 폭을 좁혀(공용 기본 240·360px) 두 칸이 기본 2 : 3(outside-statements.js mountSplit)으로 들어오게. */
 @media (min-width:600px) and (max-width:760px){ #appView #outsideView .os.now{ --ds-split-list-min:220px; --ds-split-detail-min:280px; } }
-@media (min-width:761px){
-  #appView #outsideView .now-detail{ position:sticky; top:var(--follow-top,8px); max-height:calc(100vh - var(--follow-top,8px) - 8px); overflow:auto; }
-}
+/* PC 오른쪽 글 칸의 붙기·높이는 공용 follow-pane(.kptu-follow-pane, desktop-ui.css UI-두칸높이) 한 곳이 정한다(outside-statements.js openDetail). */
 @media(max-width:599px){ #appView #outsideView .os.now[data-detail="open"] > .os-tabs{ display:none; } }
 #appView #outsideView :is([data-now-panel-all],[data-now-panel-news],.now-interests)[hidden]{ display:none; }
 
@@ -34,6 +32,8 @@
    위 줄: 찾기 칸 하나 + [매체: 전체 ▾] + ⋯. 줄: 날짜 묶음 머리 → 흰 상자(--kptu-surface) 안 줄(왼쪽 매체 색 띠 · 제목 · 매체 이름 같은 색 · 꼬리표 · 시각 · ★).
    색은 news-colors.mjs가 고른 토큰(--nw-c, --nw-tag-*)만. 안 읽은 글 굵게(is-new), 읽은 글 흐리게(is-read), 아직 모르면 보통. */
 #appView #outsideView .nw-day-head{ margin:8px 0 4px; padding:0 4px; font-size:11px; font-weight:var(--ds-weight-medium,500); color:var(--kptu-muted); }
+/* S71-27: 맨 위 '오늘' 묶음은 머리 없이(새 글 수는 화면 첫 줄) — 첫 상자는 목록 맨 위에 바로 붙되 아래 묶음 머리와 같은 4px만 띄운다. */
+#appView #outsideView .nw-day-lead{ margin-top:4px; }
 #appView #outsideView .nw-card{ background:var(--kptu-surface); border:var(--ds-line-width,.5px) solid var(--ds-line); border-radius:12px; overflow:hidden; }
 #appView #outsideView .nw-row{ display:flex; gap:9px; min-width:0; padding:9px 11px; border-top:var(--ds-line-width,.5px) solid var(--ds-line); }
 #appView #outsideView .nw-card > .nw-row:first-child,#appView #outsideView .nc-tree-item:first-of-type .nw-row{ border-top:0; }
@@ -49,9 +49,11 @@
 #appView #outsideView .nw-badge{ padding:1px 4px; font-size:10px; line-height:1.3; color:var(--ds-kind-other-ink); background:var(--ds-kind-other-soft); border-radius:5px; }
 /* CALL-상대표시정리 같은 종류 전수: 매체 이름·꼬리표는 글자 중간에서 꺾지 않는다. 한 줄로 두고, 줄보다 길면 끝을 '…'로 줄인다. */
 #appView #outsideView .nw-meta > :is(.nw-src,.nw-tag,.nw-badge){ min-width:0; max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-/* S67-11 NEWS-보관빼기: ★은 단추(누르면 보관에서 빼기). 보이는 크기는 글자 그대로, 누르는 면은 ::before로 44px(줄 높이·간격은 그대로, 줄 아래 끝에 맞춰 위·왼쪽으로 넓혀 다음 줄을 덮지 않게). */
-#appView #outsideView .nw-star{ all:unset; box-sizing:border-box; margin-left:auto; padding:0 2px; color:var(--kptu-warning); line-height:1; cursor:pointer; }
-#appView #outsideView .nw-star::before{ content:""; position:absolute; bottom:-9px; right:-8px; width:44px; height:44px; }
+/* S67-11 NEWS-보관빼기: ★은 단추(누르면 보관에서 빼기). 보이는 크기는 글자 그대로, 누르는 면은 ::before로 44px.
+   READ-별표가운데(11/28): ★은 줄의 오른쪽 끝 칸(news-row.mjs, .nw-main 다음) — align-self:center로 줄 전체 높이의 세로 가운데(제목 한 줄·두 줄 모두).
+   글자 크기는 기준값 --ds-text-meta(꼬리 줄 안에서 물려받던 11px 대신), 누르는 면은 ★ 가운데 기준(줄 높이 안). 오른쪽 여백은 줄 안쪽 여백 그대로. */
+#appView #outsideView .nw-star{ all:unset; box-sizing:border-box; flex:none; align-self:center; padding:0 2px; font-size:var(--ds-text-meta); color:var(--kptu-warning); line-height:1; cursor:pointer; }
+#appView #outsideView .nw-star::before{ content:""; position:absolute; top:50%; left:50%; width:44px; height:44px; transform:translate(-50%,-50%); }
 #appView #outsideView .nw-star:focus-visible{ outline:2px solid var(--kptu-primary-ink,var(--kptu-primary)); outline-offset:2px; border-radius:2px; }
 /* NEWS-도배막기 A: 같은 매체가 연달아 나온 기사 묶음 — 첫 줄 아래 작게 '○○ 외 N건'(누르면 그 자리에서 펼침). 접기 표시는 공용 꺾쇠(fold-chevron.mjs, 열리면 저절로 돌아감), 색은 토큰만. */
 #appView #outsideView .nw-fold{ border-top:var(--ds-line-width,.5px) solid var(--ds-line); }
@@ -97,11 +99,17 @@
 #appView #outsideView .now-interests{ display:flex; flex-direction:column; gap:6px; min-width:0; }
 #appView #outsideView .ni-note{ margin:0; font-size:var(--ds-text-meta,12px); line-height:1.5; color:var(--kptu-muted); }
 #appView #outsideView .ni-h{ margin:6px 0 2px; font-size:var(--ds-text-meta,12px); font-weight:var(--ds-weight-medium,500); color:var(--kptu-muted); }
-#appView #outsideView .ni-row{ display:flex; flex-wrap:wrap; align-items:center; gap:4px 8px; min-height:32px; padding:2px 0; border-bottom:var(--ds-line-width,.5px) solid var(--ds-line); }
-#appView #outsideView .ni-topic{ font-size:14px; color:var(--kptu-ink); }
-#appView #outsideView .ni-reason{ font-size:var(--ds-text-meta,12px); color:var(--kptu-muted); }
-#appView #outsideView .ni-acts{ display:flex; gap:4px; margin-left:auto; }
-#appView #outsideView .ni-btn,#appView #outsideView .nd-act{ min-height:0; height:26px; padding:0 8px; font:inherit; font-size:var(--ds-text-meta,12px); color:var(--kptu-ink); background:transparent;
+#appView #outsideView .ni-row{ display:flex; align-items:baseline; gap:var(--kptu-space-1) var(--kptu-space-2); min-height:var(--ds-compact-height); padding:2px 0; border-bottom:var(--ds-line-width,.5px) solid var(--ds-line); }
+#appView #outsideView .ni-main{ display:flex; flex:1 1 auto; flex-direction:column; min-width:0; }
+#appView #outsideView .ni-title{ display:flex; align-items:baseline; gap:var(--kptu-space-1); min-width:0; }
+#appView #outsideView .ni-topic{ min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:var(--ds-text-row); color:var(--kptu-ink); }
+#appView #outsideView .ni-tag{ flex:none; font-size:var(--ds-text-meta); color:var(--kptu-muted); }
+/* 까닭 한 줄: 흐린 글자·말줄임, 누르면 펼침(<details>) — '긴 내용은 한 문장 + 접기'. */
+#appView #outsideView .ni-reason{ min-width:0; font-size:var(--ds-text-meta); line-height:1.4; color:var(--kptu-muted); }
+#appView #outsideView .ni-reason > summary{ display:block; list-style:none; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; cursor:pointer; }
+#appView #outsideView .ni-reason > summary::-webkit-details-marker{ display:none; }
+#appView #outsideView .ni-reason[open] > summary{ white-space:normal; overflow-wrap:anywhere; }
+#appView #outsideView .nd-act{ min-height:0; height:26px; padding:0 8px; font:inherit; font-size:var(--ds-text-meta,12px); color:var(--kptu-ink); background:transparent;
   border:var(--ds-line-width,.5px) solid var(--ds-line); border-radius:var(--ds-radius-control,6px); box-shadow:none; cursor:pointer; }
 #appView #outsideView .ni-row input,#appView #outsideView .ni-add input{ flex:1 1 auto; min-width:0; max-width:20em; height:var(--ds-compact-height,32px); box-sizing:border-box; font-size:var(--ds-text-row,14px); }
 #appView #outsideView .ni-add{ display:flex; gap:6px; align-items:center; padding-top:4px; }
@@ -177,6 +185,18 @@
 #appView #outsideView .nd-hand-pic{ margin:0; display:flex; flex-direction:column; align-items:center; gap:2px; width:64px; }
 #appView #outsideView .nd-hand-pic img{ width:64px; height:48px; object-fit:cover; border-radius:4px; background:var(--kptu-line); }
 #appView #outsideView .nd-hand-pic figcaption{ font-size:11px; line-height:1.2; color:var(--kptu-muted); text-align:center; }
+/* S71-68 ② READ-원문고치기: 원문 칸 ⋯ [수정] → 같은 자리 문단 목록(선택 칸 · 글 칸 · ×). 머리 줄 '직접 수정'은 작은 회색 글자. */
+#appView #outsideView .nd-ob-edited{ flex:none; font-size:11px; color:var(--kptu-muted); }
+#appView #outsideView .nd-ob-edited::before{ content:"·"; margin-right:6px; }
+#appView #outsideView .nd-edit{ display:flex; flex-direction:column; gap:6px; margin:0; padding:0; }
+#appView #outsideView .nd-edit-bar{ display:flex; flex-wrap:wrap; align-items:center; gap:6px; min-height:28px; font-size:var(--ds-text-meta,12px); }
+#appView #outsideView .nd-edit-bar > [data-nd-edit-info]{ margin-left:auto; }
+/* READ-수정한창: 원문 전체 한 창(공용 편집기, 서식 줄 없음). 글자 크기 [−][+]는 읽을 때와 같은 배율(--txs)을 따른다. */
+#appView #outsideView .nd-edit-doc{ --nd-ed-fs:calc(var(--kptu-text-subtitle,16px) * var(--txs,1)); min-width:0; border:var(--ds-line-width,1px) solid var(--ds-line,var(--kptu-border)); border-radius:var(--ds-radius-control,8px); background:var(--kptu-surface); }
+#appView #outsideView .nd-edit-doc .ed-input{ min-height:8em; padding:8px 10px 24px; }
+#appView #outsideView .nd-edit-doc .ed-doc,#appView #outsideView .nd-edit-doc .ed-doc .ed-p{ font-size:var(--nd-ed-fs); line-height:1.8; }
+#appView #outsideView .nd-edit-doc .ed-doc .ed-h2{ font-size:var(--nd-ed-fs); }
+#appView #outsideView .nd-edit-doc .ed-photo-img{ max-height:240px; }
 #appView #outsideView .nd-fold{ margin-top:4px; font-size:13px; }
 #appView #outsideView .nd-fold > summary{ min-height:24px; font-size:var(--ds-text-meta,12px); color:var(--kptu-muted); cursor:pointer; }
 #appView #outsideView .nd-sub{ margin:6px 0 2px; font-size:11px; color:var(--kptu-muted); }

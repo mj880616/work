@@ -1,12 +1,12 @@
 import {SHEET as AOP_SHEET,pressName,pressNamesAndSave,openFolds} from './helpers/area-org-picker.mjs';
-import {showBasketRow} from './helpers/basket-more.mjs';
+import {openBasketNote} from './helpers/basket-more.mjs';
 import {expandLibraryTree,revealLibraryRow} from './helpers/library-tree.mjs';
 import {onlyLibraryCategories,showAllLibraryCategories,readLibraryCategories} from './helpers/library-categories.mjs';
 import {test,expect} from '@playwright/test';
 import {mkdirSync} from 'node:fs';
 import {openHome} from './helpers/home-entry.mjs';
 import {clickView} from './helpers/shell-navigation.mjs';
-import { pickBasketView } from './helpers/forget-view.mjs';
+import { pickBasketView, openBasketUpdate } from './helpers/forget-view.mjs';
 import {screenFind} from './helpers/screen-find.mjs';
 
 // UI-바구니첨부메모 PR 1: 글 없는 첨부 메모 화면(①~⑥), 프로젝트 [자료로 넣기](⑦⑧), 프로젝트 [자료] 묶음·전체 보기(⑩),
@@ -69,8 +69,7 @@ async function fixture(page,{width=390,scheme='light',docs=null}={}){
 // (좌표를 먼저 재고 누르면, 재는 사이 목록이 다시 그려질 때 'Element is not attached'로 깨졌다).
 async function tap(page,locator,width){await expect(locator).toBeVisible();if(width<761)await locator.tap();else await locator.click();}
 async function openNote(page,id,width){
- await page.evaluate(()=>window.KPTURouter.go('basket'));await showBasketRow(page,id);
- await tap(page,page.locator(`[data-basket-row="${id}"]`),width);
+ await page.evaluate(()=>window.KPTURouter.go('basket'));await openBasketNote(page,id,width<761?l=>l.tap():null); // S71-58: 자료로 넣은(처리한) 메모는 주소로
  const detail=page.locator('[data-basket-detail]');await expect(detail.locator('[data-basket-attachments]')).not.toBeEmpty();return detail;
 }
 async function pick(page,detail,kind,name,width){
@@ -89,18 +88,18 @@ for(const width of [390,1280])for(const scheme of ['light','dark'])test(`a memo 
  const f=await fixture(page,{width,scheme}),detail=await openNote(page,ONLY,width);
  // ① no text box and no "글 없이 첨부만" notice.
  await expect(detail.locator('[data-basket-read-text]')).toBeHidden();
- await expect(detail).not.toContainText('글 없이 첨부만 있는 업데이트입니다');
+ await expect(detail).not.toContainText('글 없이 첨부만 있는 글입니다');
  // ② one row per file: kind mark, name, size · in the library. UI-바구니상세개편: KB (not KiB).
  const hwp=detail.locator('[data-basket-file-card="drive-hwp"]'),pdf=detail.locator('[data-basket-file-card="drive-pdf"]');
  await expect(hwp.locator('.file-kind')).toHaveText('HWP');await expect(hwp.locator('.file-kind')).toHaveAttribute('data-kind','hwp');
  await expect(hwp.locator('.basket-file-name')).toHaveText('임단협 요구안.hwp');
- await expect(hwp.locator('.basket-file-meta')).toHaveText('2.0 KB · 자료실에 있음 ✓');
+ await expect(hwp.locator('.basket-file-meta')).toHaveText('2.0 KB · 업무 자료에 있음 ✓');
  await expect(pdf.locator('.file-kind')).toHaveText('PDF');await expect(pdf.locator('.basket-file-meta')).toHaveText('4.0 KB');
  // ③④ UI-바구니상세개편: under the name and size, small text links with icons (no buttons, no file ⋯).
- await expect(hwp.locator('.basket-file-links > *')).toHaveText(['Drive에서 열기','내려받기','자료실에서 보기','수정']);
- await expect(pdf.locator('.basket-file-links > *')).toHaveText(['Drive에서 열기','내려받기','자료실로 보내기']);
+ await expect(hwp.locator('.basket-file-links > *')).toHaveText(['Drive에서 열기','내려받기','업무 자료에서 보기','수정']);
+ await expect(pdf.locator('.basket-file-links > *')).toHaveText(['Drive에서 열기','내려받기','업무 자료로 보내기']);
  await expect(detail.locator('[data-basket-file-more]')).toHaveCount(0);
- await expect(hwp.getByRole('link',{name:'임단협 요구안.hwp 자료실에서 보기'})).toBeVisible();
+ await expect(hwp.getByRole('link',{name:'임단협 요구안.hwp 업무 자료에서 보기'})).toBeVisible();
  // Small text to the eye (12px, an icon before it, no box), and the press area is 44px high.
  for(const link of await detail.locator('.basket-file-links > *').all()){
   const look=await link.evaluate(el=>{const s=getComputedStyle(el);return {size:s.fontSize,border:s.borderTopStyle,bg:s.backgroundColor,icon:!!el.querySelector('svg')};});
@@ -115,10 +114,10 @@ for(const width of [390,1280])for(const scheme of ['light','dark'])test(`a memo 
  expect(await noWideScroll(page)).toBe(true);
  await capture(page,info,`memo-files-${width}-${scheme}`);
  // ⑤ sending shows the library state in the file line, without the "자료실로 보냈어요" sentence.
- await tap(page,pdf.getByRole('button',{name:'공문.pdf 자료실로 보내기'}),width);
- await expect(pdf.locator('.basket-file-meta')).toHaveText('4.0 KB · 자료실에 있음 ✓');
- await expect(pdf.locator('.basket-file-links > *')).toHaveText(['Drive에서 열기','내려받기','자료실에서 보기']);
- await expect(detail).not.toContainText('자료실로 보냈어요');
+ await tap(page,pdf.getByRole('button',{name:'공문.pdf 업무 자료로 보내기'}),width);
+ await expect(pdf.locator('.basket-file-meta')).toHaveText('4.0 KB · 업무 자료에 있음 ✓');
+ await expect(pdf.locator('.basket-file-links > *')).toHaveText(['Drive에서 열기','내려받기','업무 자료에서 보기']);
+ await expect(detail).not.toContainText('업무 자료로 보냈어요');
  expect(f.sends).toEqual([{action:'register-basket-attachment',note_id:ONLY,drive_file_id:'drive-pdf'}]);
  expect(f.errors).toEqual([]);
 });
@@ -144,7 +143,7 @@ for(const width of [390,1280])test(`[자료로 넣기] puts the files into the p
  expect(f.sends).toEqual([{action:'register-basket-attachment',note_id:ONLY,drive_file_id:'drive-pdf'}]);
  expect(f.calls('app_documents','PATCH').map(c=>[c.query.id,c.body.project_id])).toEqual([['eq.doc-hwp',P],['eq.doc-pdf',P]]);
  expect(f.tables.app_documents.map(d=>[d.file_id,d.project_id])).toEqual([['drive-hwp',P],['drive-pdf',P]]);
- await expect(detail.locator('[data-basket-file-card="drive-pdf"] .basket-file-meta')).toHaveText('4.0 KB · 자료실에 있음 ✓');
+ await expect(detail.locator('[data-basket-file-card="drive-pdf"] .basket-file-meta')).toHaveText('4.0 KB · 업무 자료에 있음 ✓');
  // The project detail shows them in [자료] with a category tag, and nothing in its progress.
  await clickView(page,'projects');await page.evaluate(()=>window.__KPTU_PROJECT_V3_READY__);
  await page.locator(`[data-ps3-project="${P}"]`).first().click();
@@ -156,7 +155,7 @@ for(const width of [390,1280])test(`[자료로 넣기] puts the files into the p
 });
 
 // UI-PC다듬기묶음 ④: [조직·프로젝트 자료로 넣기] 칸 버튼은 작은 버튼 기준(보이는 32px, 누르는 범위 44px).
-// UI-버튼전수조사(2026-10-24): 폰·중간 폭도 같은 32px. UI-창아래버튼통일(11/07): 아래 줄 [취소][자료로 넣기]는 한 가족 36px(모든 폭).
+// UI-버튼전수조사(2026-10-24): 폰·중간 폭도 같은 32px. UI-창아래버튼통일(11/07): 아래 줄 [취소][자료로 넣기]는 한 가족 28px(DESIGN-단추정리 ③ 사용자 선택 B)(모든 폭).
 // 누르는 범위 검사는 이름대로 버튼 위·아래 3px(36px 버튼의 44px 범위는 위아래 4px까지라 4px 지점은 경계 소수점에 걸린다).
 for(const [width,painted] of [[1280,32],[1024,32],[900,32],[390,32]])test(`[자료로 넣기] panel buttons are small at every width ${width}`,async({page})=>{
  const f=await fixture(page,{width}),detail=await openNote(page,ONLY,width);
@@ -168,7 +167,7 @@ for(const [width,painted] of [[1280,32],[1024,32],[900,32],[390,32]])test(`[자�
  const measure=async locator=>{await locator.scrollIntoViewIfNeeded();return locator.evaluate(el=>{const r=el.getBoundingClientRect(),p=getComputedStyle(el,'::after'),x=r.left+r.width/2;return {h:r.height,touch:p.content!=='none'?parseFloat(p.height):r.height,above:document.elementFromPoint(x,r.top-3)?.closest('button')===el,below:document.elementFromPoint(x,r.bottom+3)?.closest('button')===el}})};
  const buttons={'담당조직 선택':panel.locator('[data-manual-pick="organization"]'),'프로젝트 선택':panel.locator('[data-manual-pick="project"]'),'빼기':target.locator('[data-manual-remove]'),'기록도 남기기':target.locator('[data-manual-record]'),'자료로 넣기':panel.locator('[data-manual-confirm]'),'취소':panel.locator('[data-manual-cancel]')};
  for(const [name,locator] of Object.entries(buttons)){
-  const m=await measure(locator);expect(m.h,name).toBe(name==='자료로 넣기'||name==='취소'?36:painted);expect(m.touch,name).toBeGreaterThanOrEqual(44);
+  const m=await measure(locator);expect(m.h,name).toBe(name==='자료로 넣기'||name==='취소'?28:painted);expect(m.touch,name).toBeGreaterThanOrEqual(44);
   if(width>=761){expect(m.above,name+' 위 3px 누름').toBe(true);expect(m.below,name+' 아래 3px 누름').toBe(true)}
  }
  await expect(buttons['자료로 넣기']).toHaveText('자료로 넣기');
@@ -201,17 +200,17 @@ for(const width of [390,1280])test(`[자료로 넣기] takes the memo out of 미
  await pickBasketView(page,'unclassified');
  await expect(page.locator(`[data-basket-row="${ONLY}"]`)).toHaveCount(0);
  await expect(page.locator(`[data-basket-row="${TEXT}"]`)).toBeVisible();
- await pickBasketView(page,'classified');
- const row=page.locator(`[data-basket-row-item="${ONLY}"]`);
- await expect(row.locator('.nbx-done')).toContainText('분류 완료');
- await expect(filedChip(row)).toHaveText('사업영역 자료: 합성 임단협 · 자료');
+ // S71-58 FORGET-처리전만: the filed memo is handled — not in the 처리 전 list; its detail (opened by its address) says where the files went.
+ await openBasketUpdate(page,ONLY);
+ await expect(filedChip(page.locator('[data-basket-detail] [data-basket-state]'))).toHaveText('사업영역 자료: 합성 임단협 · 자료');
+ await page.locator('[data-basket-detail] [data-basket-close]').click();await expect(page.locator('[data-basket-detail]')).toBeHidden();
  // A fresh load reads the same state from the documents alone (no stored flag).
  await page.reload();await page.waitForFunction(()=>!!window.KPTURouter?.go);await page.evaluate(()=>window.KPTURouter.go('basket'));
  await expect(page.locator(`[data-basket-row="${TEXT}"]`)).toBeVisible();
  await expect(page.locator(`[data-basket-row="${ONLY}"]`)).toHaveCount(0);
  await expect(page.locator('#basketView [data-forget-src="update"]')).toHaveCount(1);
- await pickBasketView(page,'classified');
- await expect(filedChip(page.locator(`[data-basket-row-item="${ONLY}"]`))).toHaveText('사업영역 자료: 합성 임단협 · 자료');
+ await openBasketUpdate(page,ONLY);
+ await expect(filedChip(page.locator('[data-basket-detail] [data-basket-state]'))).toHaveText('사업영역 자료: 합성 임단협 · 자료');
  expect(f.errors).toEqual([]);
 });
 
@@ -221,8 +220,9 @@ test('an already filed memo (no record link) is not 미분류 on load, and follo
  await page.evaluate(()=>window.KPTURouter.go('basket'));
  // ONLY's files are both in OLD; TEXT's single PDF is too, so both memos are classified.
  await expect(page.locator('#basketView [data-forget-src="update"]')).toHaveCount(0);
- await pickBasketView(page,'classified');
- const only=page.locator(`[data-basket-row-item="${ONLY}"]`);
+ // S71-58: handled memos are not in the list; the detail (opened by its address) shows where the files are.
+ await openBasketUpdate(page,ONLY);
+ const only=page.locator('[data-basket-detail] [data-basket-state]');
  await expect(filedChip(only,OLD)).toHaveText('사업영역 자료: 합성 지난 교섭 · 자료');
  await expect(only.locator('[data-basket-filed]')).toHaveCount(1);
  // Moved to another project (library edit): the line follows on the next read.
@@ -233,11 +233,12 @@ test('an already filed memo (no record link) is not 미분류 on load, and follo
  for(const doc of f.tables.app_documents)doc.project_id=null;
  await page.evaluate(()=>window.dispatchEvent(new CustomEvent('kptu:documents-changed')));
  await expect(only.locator('[data-basket-filed]')).toHaveCount(0);
- // UI-바구니거르기: it leaves [분류] and is back in [미분류].
- await expect(only).toHaveCount(0);
- await pickBasketView(page,'unclassified');await expect(only.locator('[data-basket-row]')).toBeVisible();
- // UI-화면정리 C4(S48-46): [미분류] 칩을 고른 동안은 줄에 '미분류'를 또 쓰지 않는다(칩이 이미 말함).
- await expect(only).not.toContainText('미분류');
+ // UI-바구니거르기: it is back in 처리 전(미분류).
+ await page.locator('[data-basket-detail] [data-basket-close]').click();
+ const onlyRow=page.locator(`[data-basket-row-item="${ONLY}"]`);
+ await pickBasketView(page,'unclassified');await expect(onlyRow.locator('[data-basket-row]')).toBeVisible();
+ // UI-화면정리 C4(S48-46): 처리 전 목록 줄에는 '미분류'를 또 쓰지 않는다.
+ await expect(onlyRow).not.toContainText('미분류');
  expect(f.calls('app_documents','PATCH')).toEqual([]);
  expect(f.errors).toEqual([]);
 });
@@ -300,7 +301,7 @@ test('a refused send keeps the panel open so the person can try again',async({pa
  const detail=await openNote(page,ONLY,1280);
  await detail.getByRole('button',{name:'연결하기'}).click();await pick(page,detail,'project','합성 임단협',1280);
  await detail.getByRole('button',{name:'자료로 넣기',exact:true}).click();
- await expect(detail.locator('[data-manual-status]')).toHaveText('자료실로 보내지 못했어요. 아무것도 바뀌지 않았어요. Drive 원본이 휴지통에 있어 보내지 않았습니다.');
+ await expect(detail.locator('[data-manual-status]')).toHaveText('업무 자료로 보내지 못했어요. 아무것도 바뀌지 않았어요. Drive 원본이 휴지통에 있어 보내지 않았습니다.');
  await expect(detail.locator('[data-manual-link]')).toBeVisible();await expect(detail.getByRole('button',{name:'자료로 넣기',exact:true})).toBeEnabled();
  // The HWP already in the library moved before the refused PDF; nothing was recorded.
  expect(f.rpc).toEqual([]);expect(f.calls('app_documents','PATCH')).toHaveLength(1);

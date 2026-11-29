@@ -47,7 +47,11 @@ test('자료실 PC 1280: 폴더 안에서는 주소 줄이 하나 — 위치 줄
   await page.evaluate(() => window.KPTURouter.go('home'));
   await page.evaluate(() => window.KPTURouter.go('library'));
   const line = page.locator('#libraryDriveLine');
-  await expect(line.locator('.lu-drive-where')).toHaveText('구글 드라이브 · 가상 앱 › 자료실');
+  // LIB-경로줄없앰(2026-11-29): 맨 위에는 드라이브 경로·[열기 ↗] 줄이 없고 목록 첫 줄이 폴더 줄.
+  await expect(page.locator('#libraryFolderNav [data-lu-nav="fa"]')).toBeVisible();
+  await expect(page.locator('#libraryListCard')).not.toContainText('구글 드라이브');
+  await expect(page.locator('#libraryListCard')).not.toContainText('열기 ↗');
+  await expect(line).toBeHidden();
   await treeEnter(page.locator('#libraryFolderNav [data-lu-nav="fa"]'));
   const path = page.locator('#libraryPath');
   await expect(path).toBeVisible();
@@ -60,5 +64,11 @@ test('자료실 PC 1280: 폴더 안에서는 주소 줄이 하나 — 위치 줄
   const h = await path.evaluate(el => el.getBoundingClientRect().height);
   expect(h).toBeLessThan(40);
   await page.screenshot({ path: 'test-results/ui-audit/s69-85-library-path-1280.png' });
+  // 나오기도 그대로(LIB-경로줄없앰: 위로 가는 길은 위치 줄, 나온 뒤에도 맨 위 경로 줄은 없다).
+  await path.locator('[data-lu-path-back], [data-lu-path=""]').first().click();
+  await expect(path).toBeHidden();
+  await expect(page.locator('#libraryFolderNav [data-lu-nav="fa"]')).toBeVisible();
+  await expect(line).toBeHidden();
+  await expect(page.locator('#libraryListCard')).not.toContainText('열기 ↗');
   expect(r.errors).toEqual([]);
 });

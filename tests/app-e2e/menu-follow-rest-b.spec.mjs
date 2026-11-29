@@ -49,13 +49,13 @@ async function familyFixture(page,width){
     await page.route(u=>u.origin===SB&&u.pathname==='/rest/v1/app_note_folders',r=>r.fulfill({json:[{id:FAM,parent_id:null,name:'가족',sort_order:1,created_at:'2026-10-01T00:00:00Z'}]}));
     await page.route(u=>u.origin===SB&&u.pathname==='/rest/v1/app_notes',async r=>{
       const req=r.request(),q=new URL(req.url()).searchParams;
-      const hit=row=>(!q.get('kind')||row.kind===eqv(q.get('kind')))&&(!q.get('id')||row.id===eqv(q.get('id')))&&(!q.get('metadata->>family_list')||row.metadata?.family_list===true)&&(!q.get('metadata->>family_past')||row.metadata?.family_past===true);
+      const hit=row=>(!q.get('kind')||row.kind===eqv(q.get('kind')))&&(!q.get('id')||row.id===eqv(q.get('id')))&&(!q.get('metadata->>family_list')||row.metadata?.family_list===true)&&(!q.get('metadata->>work_list')||row.metadata?.work_list===true)&&(!q.get('metadata->>family_past')||row.metadata?.family_past===true);
       if(req.method()==='POST'){const body=req.postDataJSON(),row={id:N(90+posts.length),attachments:[],archived_at:null,metadata:{},...body,updated_at:'2026-10-06T01:00:00Z'};posts.push(body);rows.push(row);return r.fulfill({status:201,json:[row]});}
       if(req.method()==='PATCH'){const body=req.postDataJSON(),list=rows.filter(hit);list.forEach(row=>Object.assign(row,body));return r.fulfill({json:list});}
       return r.fulfill({json:rows.filter(hit)});
     });
   }});
-  await expect(page.locator('#homeView [data-home-summary]')).toBeVisible();
+  await expect(page.locator('#homeView [data-journal-day]')).toBeVisible();
   await page.evaluate(()=>window.KPTURouter.go('basket'));
   await expect(page.locator('#basketView [data-fam-remind] .fam-remind-text')).toHaveCount(3);
   return {errors,rows,posts};
@@ -109,7 +109,7 @@ for(const width of [412,1280])test.describe(`다시 그려도 메뉴 자리(둘�
     await expect(linkPanel).toBeVisible();
     await expect(linkMore).toHaveAttribute('aria-expanded','true');
     expect(await nextTo(linkPanel,linkMore)).toBe(true);
-    await linkPanel.getByRole('button',{name:'요약 수정',exact:true}).click();
+    await linkPanel.getByRole('button',{name:'수정',exact:true}).click();
     await expect(link.locator('[data-link-summary-input]')).toBeFocused();
     expect(errors).toEqual([]);
   });
@@ -117,7 +117,7 @@ for(const width of [412,1280])test.describe(`다시 그려도 메뉴 자리(둘�
 
 // ---------- 업무 기록 창(workplace-detail.js) 가짜 서버 ----------
 const stamp='2026-09-15T01:00:00Z',owner='home-test';
-const orgNote={id:'10000000-0000-4000-8000-0000000000bb',workspace_id:'w',kind:'basket',occurred_at:stamp,updated_at:stamp,raw_text:'합성 조직 정리함 원문',ai_export_allowed:true,archived_at:null,attachments:[]};
+const orgNote={id:'10000000-0000-4000-8000-0000000000bb',workspace_id:'w',kind:'basket',occurred_at:stamp,updated_at:stamp,raw_text:'합성 조직 잊지 말기 원문',ai_export_allowed:true,archived_at:null,attachments:[]};
 const orgs=[{id:'oa',workspace_id:'w',name:'합성 가 지부',active:true,created_by:owner,updated_at:stamp},{id:'ob',workspace_id:'w',name:'합성 나 지부',active:true,created_by:owner,updated_at:stamp}];
 const day=i=>`2026-09-${String(30-i).padStart(2,'0')}T0${i%10}:00:00Z`;
 async function orgFixture(page,width){

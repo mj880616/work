@@ -12,8 +12,8 @@ async function open(page,width,events,now){
   await openEmphasisFixture(page,{view:'week',events,...(now?{now}:{})});
   await expect(page.locator('#calendarWeek')).toBeVisible();
   // STAB(S67-01): 일정 읽기가 끝나도 주간 칸은 한 박자 뒤에 그려진다. 그 전에 재면 카드·종일 띠가 아직 없거나(cards.zero undefined)
-  // 띠가 늦게 생겨 시간표 자리가 밀린다(7시 스크롤 시험의 tl 차이). 이번 주(10/12~18)에 드는 일정이 모두 그려진 뒤에 잰다.
-  const shown=events.filter(e=>e.start.slice(0,10)>='2026-10-12'&&e.start.slice(0,10)<='2026-10-18').map(e=>e.id);
+  // 띠가 늦게 생겨 시간표 자리가 밀린다(7시 스크롤 시험의 tl 차이). 이번 주(10/11~17, 일요일 시작)에 드는 일정이 모두 그려진 뒤에 잰다.
+  const shown=events.filter(e=>e.start.slice(0,10)>='2026-10-11'&&e.start.slice(0,10)<='2026-10-17').map(e=>e.id);
   await expect.poll(()=>page.evaluate(ids=>ids.every(id=>document.querySelector(`#calendarWeek [data-google-event="${id}"]`)),shown),{message:'이번 주 일정이 주간 칸에 모두 그려짐'}).toBe(true);
 }
 // 한 번의 페이지 작업에서 칸 위치를 모두 읽는다(늦게 온 할 일 목록으로 다시 그려져도 값이 섞이지 않게).
@@ -52,8 +52,8 @@ for(const width of [1280,1440,1920])test(`timetable places cards by time and len
   expect(g.now.top-thu.top).toBeCloseTo(12*HOUR,0);
   await expect(page.locator('#calendarWeek .cwv-now')).toHaveCount(1);
   // 종일·여러 날 일정은 위쪽 띠 그대로, 시간표에는 없다.
-  await expect(page.locator('#calendarWeek .cwv-bands [data-google-event="span"]')).toHaveCSS('grid-column','4 / span 2');
-  await expect(page.locator('#calendarWeek .cwv-bands [data-google-event="allday"]')).toHaveCSS('grid-column','3 / span 1');
+  await expect(page.locator('#calendarWeek .cwv-bands [data-google-event="span"]')).toHaveCSS('grid-column','5 / span 2');
+  await expect(page.locator('#calendarWeek .cwv-bands [data-google-event="allday"]')).toHaveCSS('grid-column','4 / span 1');
   await expect(page.locator('#calendarWeek .cwv-items [data-google-event="span"],#calendarWeek .cwv-items [data-google-event="allday"]')).toHaveCount(0);
   const band=await page.locator('#calendarWeek .cwv-bands [data-google-event="span"]').boundingBox();
   expect(band.y+band.height).toBeLessThanOrEqual(thu.top+1);
@@ -114,9 +114,9 @@ test('week change opens at 7시 again, and the same week keeps its scroll when r
   await open(page,1440,[ev('nine','2026-10-15T09:00:00+09:00','2026-10-15T10:30:00+09:00'),ev('next','2026-10-22T09:00:00+09:00','2026-10-22T10:00:00+09:00')]);
   await expect.poll(()=>frame(page).then(f=>f.scrollTop)).toBeCloseTo(7*HOUR,0);
   await page.evaluate(()=>{document.querySelector('#calendarWeek').scrollTop=100});
-  await page.locator('#nextMonthBtn').click();await expect(page.locator('.cwv-day').first()).toHaveAttribute('data-date','2026-10-19');
+  await page.locator('#nextMonthBtn').click();await expect(page.locator('.cwv-day').first()).toHaveAttribute('data-date','2026-10-18');
   await expect.poll(()=>frame(page).then(f=>f.scrollTop)).toBeCloseTo(7*HOUR,0);
-  await page.locator('#prevMonthBtn').click();await expect(page.locator('.cwv-day').first()).toHaveAttribute('data-date','2026-10-12');
+  await page.locator('#prevMonthBtn').click();await expect(page.locator('.cwv-day').first()).toHaveAttribute('data-date','2026-10-11');
   await expect.poll(()=>frame(page).then(f=>f.scrollTop)).toBeCloseTo(7*HOUR,0);
 });
 
@@ -161,10 +161,10 @@ test('opens at 7시 on first open, next week and 오늘, and leaves the scroll a
   await page.evaluate(()=>{document.querySelector('#calendarWeek').scrollTop=100});
   await page.evaluate(()=>window.__KPTU_RENDER_CALENDAR__());
   expect(await top()).toBe(100);
-  await page.locator('#nextMonthBtn').click();await expect(page.locator('.cwv-day').first()).toHaveAttribute('data-date','2026-10-19');
+  await page.locator('#nextMonthBtn').click();await expect(page.locator('.cwv-day').first()).toHaveAttribute('data-date','2026-10-18');
   await expect.poll(top).toBe(7*HOUR);
   await page.evaluate(()=>{document.querySelector('#calendarWeek').scrollTop=500});
-  await page.locator('#calendarTodayBtn').click();await expect(page.locator('.cwv-day').first()).toHaveAttribute('data-date','2026-10-12');
+  await page.locator('#calendarTodayBtn').click();await expect(page.locator('.cwv-day').first()).toHaveAttribute('data-date','2026-10-11');
   await expect.poll(top).toBe(7*HOUR);
   // 같은 주에서 위로 올린 뒤 '오늘'을 눌러도 7시로 돌아온다.
   await page.evaluate(()=>{document.querySelector('#calendarWeek').scrollTop=20});

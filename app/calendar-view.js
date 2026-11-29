@@ -1,4 +1,4 @@
-import {seoulDayStart,seoulDate,seoulParts,addSeoulDays,seoulDateKey} from './meeting-time.js';
+import {seoulDayStart,seoulDate,seoulParts,addSeoulDays,seoulDateKey,weekStartKey} from './meeting-time.js';
 import {renderList,stopList} from './calendar-list-view.js';
 import {renderWeek,resetWeekScroll} from './calendar-week-view.js';
 import {dayItems,calendarDateKey} from './calendar-day-items.js';
@@ -15,10 +15,12 @@ let preference=null;
 {const saved=viewPrefs.get('calendar_view');if(saved==='list'||saved==='week'||saved==='month')preference=saved}
 const effectiveView=()=>!desktop.matches&&preference==='week'?'list':preference||defaultView();
 let view=effectiveView();
-const thisWeek=()=>new Date(ranges().weekStart);
+// 주간 보기 한 주 = 일요일~토요일(WEEK-일요일시작, meeting-time.js weekStartKey 한 곳). 홈 '이번 주' 묶음(ranges, 월요일 시작)과 따로다.
+const weekOf=d=>seoulDayStart(weekStartKey(d));
+const thisWeek=()=>weekOf(new Date());
 let start=today(),weekStart=thisWeek(),days=14,pendingDays=0,tasks=[],options=null,busy=false,error=false,revision=0;
 function range(appendPage=false){if(view==='month')return null;const first=view==='week'?weekStart:start,end=new Date(first);end.setTime(addSeoulDays(end,view==='week'?7:pendingDays||days).getTime());const s=new Date(first),append=view==='list'&&appendPage&&pendingDays>days;if(append)s.setTime(addSeoulDays(s,days).getTime());return {s:new Date(calendarDateKey(s)+'T00:00:00+09:00'),e:new Date(calendarDateKey(end)+'T00:00:00+09:00'),append}}
-// NAV-새로고침제자리: the first day shown (list: its first day, week: its Monday, month: the 1st) is written to the address as
+// NAV-새로고침제자리: the first day shown (list: its first day, week: its Sunday, month: the 1st) is written to the address as
 // ?view=calendar&date=YYYY-MM-DD when it is not today's default (no history entry of its own), so a reload shows the same dates.
 // The address is read once when this module loads; until it is applied nothing is written.
 let placeDate=(()=>{const q=new URLSearchParams(globalThis.location?.search||''),d=q.get('date')||'';return q.get('view')==='calendar'&&/^\d{4}-\d{2}-\d{2}$/.test(d)&&Number.isFinite(seoulDayStart(d).getTime())?d:null})();
@@ -27,7 +29,7 @@ function applyPlace(){
   const d=seoulDayStart(placeDate);
   if(view==='month'){const show=window.__KPTU_CALENDAR_SHOW_MONTH__;if(!show)return true;placeDate=null;show(d);return true}
   placeDate=null;
-  if(view==='week')weekStart=new Date(addSeoulDays(d,-((seoulParts(d).weekday+6)%7)).getTime());else start=d;
+  if(view==='week')weekStart=weekOf(d);else start=d;
   reset();queueMicrotask(()=>window.KPTUCalendarPersistence?.refresh());
   return false;
 }
@@ -98,11 +100,11 @@ function select(next){if(next==='week'&&!desktop.matches)return;preference=next;
 function move(delta){if(view==='month')return false;reset();const cursor=view==='week'?weekStart:start;cursor.setTime(addSeoulDays(cursor,delta*(view==='week'?7:14)).getTime());paint();window.KPTUCalendarPersistence?.refresh();return true}
 function begin(){busy=true;error=false;paint();return revision}
 function finish(at,ok){if(at!==revision||view==='month')return;busy=false;error=!ok;if(ok&&pendingDays){days=pendingDays;pendingDays=0}paint()}
-// JOURNAL-하루일정다시: 업무일지 [달력 ›]가 그 날짜가 든 화면으로 옮긴다. 월간 = 그 달(team.js의 달 위치), 주간 = 그 주 월요일, 목록 = 그 날부터.
+// JOURNAL-하루일정다시: 업무일지 [달력 ›]가 그 날짜가 든 화면으로 옮긴다. 월간 = 그 달(team.js의 달 위치), 주간 = 그 주 일요일, 목록 = 그 날부터.
 function showDay(day){
   const d=seoulDayStart(day);if(!Number.isFinite(d.getTime()))return false;
   if(view==='month'){window.__KPTU_CALENDAR_SHOW_MONTH__?.(d);return true}
-  if(view==='week'){weekStart=new Date(addSeoulDays(d,-((seoulParts(d).weekday+6)%7)).getTime());resetWeekScroll()}else start=d;
+  if(view==='week'){weekStart=weekOf(d);resetWeekScroll()}else start=d;
   reset();paint();window.KPTUCalendarPersistence?.refresh();return true;
 }
 async function more(){if(view!=='list'||busy)return;pendingDays=pendingDays||(error?days:days+14);busy=true;error=false;paint();await window.KPTUCalendarPersistence?.refresh({appendPage:true})}
