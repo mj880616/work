@@ -13,7 +13,7 @@ export const READING_KIND = 'reading';
 export const SEARCH_KINDS = Object.freeze([...SERVER_KINDS, READING_KIND]);
 // 화면 묶음: 서버 종류 + 브라우저가 찾는 할 일(task). 일정(schedule) = 프로젝트 주요 일정(milestone) + Google 일정.
 export const GROUPS = Object.freeze([
-  {key: 'update', label: '업데이트', icon: 'update', chip: true},
+  {key: 'update', label: '잊지 말기', icon: 'update', chip: true},
   {key: 'note', label: '노트', icon: 'note', chip: true},
   {key: 'reading', label: '저장한 글', icon: 'reading', chip: false},
   {key: 'task', label: '할 일', icon: 'task', chip: true},

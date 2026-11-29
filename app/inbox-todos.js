@@ -338,7 +338,7 @@ export function mountInboxTodos(host, {rt, esc, chips, onCount = () => {}, read,
       else if (key === 'to-task') menuLists.get(host)?.(c.id, 'edit');
       else if (key === 'more') { const b = el.querySelector('[data-inbox-todo-more]'); if (b && !b.disabled) inboxRowMenu().open(b); }
     },
-    select:{attr:'data-inbox-todo-row', label:'선택한 챙길 것', acts:() => [{key:'dismiss', label:'무시'}],
+    select:{attr:'data-inbox-todo-row', label:'선택한 잊지 말기', acts:() => [{key:'dismiss', label:'무시'}],
       run:async (key, ids) => { if (key !== 'dismiss') return; status = ''; for (const id of ids) { const c = byId(id); if (c && c.status === 'open' && !busy.has(c.id)) await dismiss(c); } }}});
   chips?.addEventListener('click', event => {
     const b = event.target.closest('[data-inbox-chip]'); if (!b) return;

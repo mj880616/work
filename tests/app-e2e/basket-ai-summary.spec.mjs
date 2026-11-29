@@ -148,7 +148,7 @@ test('an AI-excluded update never opens the link panel, so there is no [요약 �
  const f=await fixture(page,{note:{ai_export_allowed:false}});
  await page.evaluate(()=>window.KPTURouter.go('basket'));await openBasketNote(page,n);
  const detail=page.locator('[data-basket-detail]');await expect(page.locator('[data-basket-read-text]')).toBeVisible();
- await detail.getByRole('button',{name:'연결하기'}).click();await expect(detail.locator('[data-basket-status]')).toContainText('AI 제외로 표시된 업데이트');
+ await detail.getByRole('button',{name:'연결하기'}).click();await expect(detail.locator('[data-basket-status]')).toContainText('AI 제외로 표시된 글');
  await expect(detail.locator('[data-manual-link]')).toHaveCount(0);await expect(page.locator('[data-manual-ai-run]')).toHaveCount(0);expect(f.ai).toEqual([]);expect(f.errors).toEqual([]);
 });
 

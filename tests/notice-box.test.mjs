@@ -78,7 +78,7 @@ test('요청·챙길 것 줄 글(한 목록): 방 이름·원래 기록 · 날�
   const c = {summary: '가짜 회의 자료 요청', source_kind: 'telegram', source_day: '2026-10-06', due: null, status: 'open', tg: {room_label: '가상 지부방'}};
   assert.equal(candidateMeta(c), '가상 지부방 · 10/6');
   assert.equal(candidateMeta({...c, tg: null}), '10/6');
-  assert.equal(candidateMeta({...c, source_kind: 'basket', tg: null}), '업데이트에서 · 10/6');
+  assert.equal(candidateMeta({...c, source_kind: 'basket', tg: null}), '잊지 말기에서 · 10/6');
   assert.deepEqual(candidateDraft(c), {title: '가짜 회의 자료 요청', memo: '텔레그램 · 가상 지부방 · 10/6'});
   assert.equal([...candidateDraft({summary: '가'.repeat(150)}).title].length, 100);
 });
