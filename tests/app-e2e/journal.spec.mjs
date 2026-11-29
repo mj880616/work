@@ -4265,6 +4265,11 @@ for(const width of [412,1440])test(`[주간 정리] 투쟁 사업장 현황: ⋯
  const site=name=>siteCell(page,name),sites=page.locator('#journalRoot [data-weekly-flow-cells="sites"]');
  const writes=()=>f.exec.calls.filter(c=>c.method==='PATCH').length;
  let n=writes();
+ // WORD-사업장빼기(2026-11-29 사용자 결정): 칸 ⋯ 메뉴 글자는 '이번 주' 없이 칸 이름 그대로 '투쟁 사업장 현황에서 빼기'(뺀 곳은 다음 주에도 빠짐).
+ const hide=site('나 지역 모임').locator('[data-flow-site-hide]');
+ await expect(hide).toHaveText('투쟁 사업장 현황에서 빼기');
+ await expect(hide).toHaveAttribute('aria-label','투쟁 사업장 현황에서 빼기: 나 지역 모임');
+ await expect(sites.getByText('이번 주 보고에서 빼기')).toHaveCount(0);
  await pressMore(site('나 지역 모임'),'[data-flow-site-hide]');
  await expect(siteNames(page)).toHaveText(['가상 노동조합']);
  expect(writes()).toBe(n+1); // 누름 한 번 = 서버 쓰기 한 번(site_layout)

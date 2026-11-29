@@ -868,6 +868,8 @@ jobs:
         run: node --test tests/note-board-decor-model.test.mjs
       - name: Check note board images (S70-32 ② 사진 정보 지우기·칸 크기)
         run: node --test tests/note-board-image-model.test.mjs
+      - name: Check note board files (BOARD-파일바로 파일 칸·고르기 줄)
+        run: node --test tests/note-board-file-model.test.mjs
       - name: Check note board paste (S71-49 누른 자리 붙여넣기·글자 칸 한도)
         run: node --test tests/note-board-paste-model.test.mjs
       - name: Check note board export (S70-32 ③ 범위·PDF 한 쪽)

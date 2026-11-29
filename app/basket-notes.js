@@ -84,6 +84,8 @@ import { notePreview, noteCopyPayload } from './note-preview.mjs';
 // NOTE-보기3가지(요청함 10/29 15:05): [폴더|목록|보드](S68-38 옛 이름 포스트잇) 보기. 고른 보기는 서버(view_prefs.note_view, 값 'board' 그대로), 카드 자리는 노트 metadata.boards[보드 id](S69-83: 옛 [전체]의 metadata.board는 읽지 않음).
 import { mountNoteBoard } from './note-board.js';
 import { createNoteBoardImages } from './note-board-image.js';
+import { createNoteBoardFiles } from './note-board-file.js'; // BOARD-파일바로
+import { fileOnlyFile, pickFileRows } from './note-board-file-model.mjs';
 import { photoOnlyFile } from './note-board-image-model.mjs';
 import { diaryPhotoUrl } from './diary-data.js';
 // NOTE-보드여러개(요청함 10/30 05:48): 보드 보기의 [보드…] [+ 새 보드](S69-83 [전체] 없앰). 보드 칸 줄·PC 왼쪽 목록·폰 고르기 창은 note-boards.js.
@@ -306,6 +308,27 @@ export function mountNotes(host, {esc, rt = window.KPTURuntime, onOpenChange = (
   }
   const boardImages = createNoteBoardImages({rt, notes:{get:() => notes, set:fn => { notes = fn(notes); }}, boards, toast:showToast, notice:notify,
     rerender:() => { if (loaded && !selected && view === 'board') renderList(); }});
+  // BOARD-파일바로: 사진 아닌 파일 — 창 없이 놓은 자리에 파일 칸(파일 하나뿐인 노트, 서버가 '보드에서 올린 파일' 폴더에 넣음).
+  const boardFiles = createNoteBoardFiles({rt, notes:{get:() => notes, set:fn => { notes = fn(notes); }}, boards, board:() => board, toast:showToast, notice:notify,
+    rerender:() => { if (loaded && !selected && view === 'board') renderList(); }});
+  // [파일] 고르기 창: 이미 올린 파일 칸 노트(다시 올리지 않고 그 노트를 놓기만) · 맨 아래 [기기에서 업로드]. 공용 '자료실에서 선택' 창(library-move-picker.js)을 다시 쓴다.
+  let boardFilePicker = null;
+  async function openBoardFilePick(trigger, point) {
+    if (busy || !trigger?.isConnected) return;
+    const {createMovePicker} = await import('./library-move-picker.js');
+    if (!trigger.isConnected) return;
+    boardFilePicker ??= createMovePicker({esc, id:'nbFilePicker', label:'파일 넣기', findLabel:'파일 이름 찾기', foot:false, currentTag:'이 보드에 있음', folderIcons:false});
+    const boardId = boards.current(); if (!boardId) return;
+    const here = id => onBoard(notes.find(x => x.id === id), boardId);
+    trigger.setAttribute('aria-expanded', 'true');
+    boardFilePicker.open({anchor:trigger, place:'below', history:!matchMedia('(min-width:761px)').matches, multi:true, width:300,
+      sections:{all:'올린 파일', found:'찾은 파일'},
+      doneLabel:n => n ? `넣기 ${n}개` : '넣을 파일을 선택해 주세요',
+      device:{label:'기기에서 업로드', run:() => board?.pickDeviceFiles(point)},
+      rows:query => pickFileRows(notes, {query, onBoard:here, hidden:n => pinLock.noteHidden(n)}),
+      onPickMany:ids => { if (boards.current() === boardId) boardFiles.place(ids, point); },
+      onClosed:() => { if (trigger.isConnected) trigger.setAttribute('aria-expanded', 'false'); }});
+  }
   // S69-94: 열린 노트의 메모 칸(memo-thread.js가 그 칸의 유일한 renderer). 메모 목록(memo-store.js)이 바뀌면 [메모] 보기만 다시 그린다.
   const noteComments = createMemoThread();
   // [폴더] 보기는 '메모' 줄 수 때문에 — 목록을 읽는 중(marksRun)·끄는 중에는 다시 그리지 않는다(STAB-노트폴더끌기시험, refresh가 한 번 그린다).
@@ -591,7 +614,9 @@ export function mountNotes(host, {esc, rt = window.KPTURuntime, onOpenChange = (
     // S69 보드잠금가림: 잠긴 동안 카드는 자물쇠 모양만(제목·내용 없음, 누르면 PIN 창 — open()이 막는다).
     if (pinLock.noteHidden(note)) return {title:LOCKED, locked:true};
     // S70-32 ②: 사진 한 장뿐인 노트는 보드에서 사진 칸(note-board.js가 owner 사진 보기로 받는다).
-    return {title:[...noteLineTitle(note)].slice(0, 60).join(''), photo:photoOnlyFile(note)};
+    // BOARD-파일바로: 사진 아닌 파일 하나뿐인 노트는 파일 칸(종류·이름·크기).
+    const photo = photoOnlyFile(note);
+    return {title:[...noteLineTitle(note)].slice(0, 60).join(''), photo, file:photo ? null : fileOnlyFile(note)};
   }
   function paintBoard(m) {
     const box = host.querySelector('[data-note-board]');
@@ -664,7 +689,11 @@ export function mountNotes(host, {esc, rt = window.KPTURuntime, onOpenChange = (
       // S69-91 ①: 글자·도형·꾸미기(꾸미기 칸)·선 넣기(선 점 끝 칸) — 칸이 없는 서버면 단추를 빼고, 눌러도 '준비 중' 한 줄.
       decorReady:() => boardLinks.decorReady(), canDecor:() => boardLinks.checkDecor(), branchReady:() => boardLinks.branchReady(), canBranch:() => boardLinks.checkBranch(), linesReady:() => boardLinks.linesReady(), canLines:() => boardLinks.checkLines(), toast:showToast,
       // S70-32 ②: 사진 끌어 놓기·붙여넣기·[이미지] → 사진 정보를 지우고 사진 한 장뿐인 노트로(노트 첨부, owner만) → 놓은 자리에 붙임.
-      onImages:(files, point) => { if (!busy) void boardImages.add(files, point); }, photoUrl:(noteId, fileId) => diaryPhotoUrl(noteId, fileId, 'large', {rt}),
+      onImages:(files, point) => { if (!busy) void boardImages.add(files, point); },
+      // BOARD-파일바로: 사진 아닌 파일 끌어 놓기·붙여넣기·[기기에서 업로드] → 파일 칸. [파일] = 고르기 창. 파일 칸 두 번 누름 = 공용 파일 열기(노트 첨부와 같음).
+      onFiles:(files, point) => { if (!busy) void boardFiles.add(files, point); }, onFilePick:(trigger, point) => void openBoardFilePick(trigger, point),
+      onFileView:(id, file) => { const row = notes.find(n => n.id === id), f = row && noteFile(row, file.drive_file_id); if (f && !busy) void pressFile(f, {onError:fileFail}); },
+      photoUrl:(noteId, fileId) => diaryPhotoUrl(noteId, fileId, 'large', {rt}),
       // S71-49 [나]: 사진 카드 두 번 누름(폰은 고른 사진 한 번 더) = 보드 위 크게 보기(공용 photo-view.js — Esc·바깥·뒤로가기로 닫으면 보드 그대로). 노트 화면으로 가지 않는다.
       onPhotoView:(id, file, trigger) => { const row = notes.find(n => n.id === id); if (row && !busy) openPhotoView({row, file, trigger, rt}); }});
     boards.paint();
