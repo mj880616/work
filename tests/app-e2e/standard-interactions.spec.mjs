@@ -796,7 +796,8 @@ async function photoFolderRows(page, width) {
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));
   await page.setViewportSize({ width, height: 900 });
-  await openHome(page);
+  // [폴더]를 주소로 바로 연다(칩을 바꾸면 '이전 칩' 기록 칸이 생겨 S11의 '고르기가 아닐 때 뒤로가기 = 이 화면을 떠남'이 칩 되돌리기가 된다).
+  await openHome(page, { query: '?view=photos&tab=folders', beforeLoad: async () => {
   await installViewPrefsServer(page);
   await page.route(u => u.origin === SB && ['/rest/v1/app_diary_stars', '/rest/v1/app_photo_tags', '/rest/v1/app_photo_tag_items', '/rest/v1/app_folder_prefs'].includes(u.pathname), r => r.fulfill({ json: [] }));
   await page.route(u => u.origin === SB && u.pathname === '/functions/v1/onedrive-photos', async r => {
@@ -809,8 +810,7 @@ async function photoFolderRows(page, width) {
     if (body.action === 'folders-tree') return r.fulfill({ json: { top: { id: 'T', name: '가상 카메라', count: 0, total: 2 }, folders: [{ id: 'S1', name: '가상 가', parent_id: 'T', enabled: true, count: 1, total: 1 }, { id: 'S2', name: '가상 나', parent_id: 'T', enabled: true, count: 1, total: 1 }], indexing: false } });
     return r.fulfill({ status: 400, json: { error: 'action_invalid' } });
   });
-  await clickView(page, 'photos');
-  await page.locator('[data-sf-tools="photos"] [data-photos-view]').selectOption('folders');
+  } });
   const row = id => page.locator(`#photosRoot [data-photos-folder="${id}"]`).first();
   await expect(row('S2')).toBeVisible();
   return { errors, first: row('S1'), second: row('S2'), bar: page.locator('#photosRoot [data-photos-fsel]'),
