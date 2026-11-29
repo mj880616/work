@@ -580,7 +580,9 @@ for(const width of [320,360,390,760]){
     await expect(button).toBeVisible();await expect(select).toBeVisible();
     const [t,b,s,btn]=await Promise.all([top.boundingBox(),bar.boundingBox(),select.boundingBox(),button.boundingBox()]);
     expect(s.height).toBeCloseTo(32,0);
-    expect(s.x).toBeCloseTo(b.x,0);
+    // FILTER-전체글자: 상자 줄 맨 앞은 흐린 이름 '종류:' — 그 이름이 줄 왼쪽 끝, 상자는 바로 뒤.
+    const lead=inChip?s:await page.locator('#reportFilterBar [data-filter-name=kind]').boundingBox();
+    expect(lead.x).toBeCloseTo(b.x,0);if(!inChip)expect(s.x-(lead.x+lead.width)).toBeLessThanOrEqual(12);
     // 폰·폴드: 머리 줄 오른쪽 끝 순서 … n건 ……… 찾기 · [+](SAVED-머리한줄, S71-43) — [+]는 #reportTop 밖, 찾기 오른쪽 줄 맨 끝.
     if(width<=760){const [head,find]=await Promise.all([page.locator('#appView > .mobile-shell-header').boundingBox(),page.locator('#appView > .mobile-shell-header > .mobile-shell-find').boundingBox()]);
       expect(t.x+t.width).toBeLessThanOrEqual(find.x+0.5);expect(find.x+find.width).toBeLessThanOrEqual(btn.x+0.5);

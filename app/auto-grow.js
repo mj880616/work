@@ -22,11 +22,21 @@ export function growHeight({min = 0, line = 21, edge = 0, scroll = 0, borders = 
 
 const maxLinesOf = el => { const n = Number.parseInt(el?.getAttribute?.('data-autogrow') || '', 10); return Number.isFinite(n) && n > 0 ? n : 0; };
 
+// 칸을 품은 상자 중 내려 둔 것(scrollTop > 0)과 그 자리. 문서 자신의 스크롤(scrollingElement)도 조상 사슬에 들어 있다.
+function scrolledAncestors(el) {
+  const list = [];
+  for (let p = el.parentElement; p; p = p.parentElement) if (p.scrollTop > 0) list.push([p, p.scrollTop]);
+  return list;
+}
+
 const heights = new WeakMap(); // 칸마다 마지막으로 맞춘 높이(자랐는지 보려고)
 // 칸 하나를 글에 맞춘다. 숨은 칸(높이 0)은 건드리지 않는다. overflow: false 면 스크롤 표시를 칸 CSS 에 맡긴다(홈 빠른 입력 그대로).
 export function fitHeight(el, {maxLines = maxLinesOf(el), overflow = true} = {}) {
   if (!el || el.tagName !== 'TEXTAREA') return;
   if (isAutoGrow(el)) { watchWidth(el); keepOneLine(el); } // 숨은 칸도 지켜보다가 보이면(폭이 생기면) 맞춘다. 한 줄 칸에 넣은 글의 줄바꿈은 한 줄 칸(input)처럼 정리
+  // STAB-main간헐 1129b: 재려고 높이를 잠깐 비우면 칸을 품은 스크롤 상자(창 카드·화면)가 그만큼 짧아져, 끝까지 내려 둔 자리가
+  // 줄어든 끝으로 당겨진 채 남았다(다시 초점만 와도 1px, 자란 칸이면 그 높이만큼 위로 튐). 잰 뒤 그 자리를 그대로 돌려놓는다.
+  const kept = scrolledAncestors(el);
   el.style.height = '';
   const min = el.offsetHeight;
   if (!min) return;
@@ -36,6 +46,7 @@ export function fitHeight(el, {maxLines = maxLinesOf(el), overflow = true} = {})
   const before = heights.get(el) || 0;
   el.style.height = `${r.height}px`;
   heights.set(el, r.height);
+  for (const [box, top] of kept) if (box.scrollTop !== top) box.scrollTop = top;
   const cssMax = px(s.maxHeight); // 칸 CSS 에 max-height 가 있으면 그 높이에서 멈추므로 거기서부터 칸 안 스크롤
   if (overflow) el.style.overflowY = r.scroll || (cssMax && r.height > cssMax) ? 'auto' : 'hidden';
   if (r.height > before && before && el.ownerDocument?.activeElement === el) el.dispatchEvent(new CustomEvent('kptu:autogrow', {bubbles: true}));

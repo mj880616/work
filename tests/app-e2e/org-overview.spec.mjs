@@ -3,6 +3,7 @@ import {openHome,defaultStageRows} from './helpers/home-entry.mjs';
 import {clickView} from './helpers/shell-navigation.mjs';
 import {installViewPrefsServer} from './helpers/view-prefs-server.mjs';
 import {answerAsk} from './helpers/small-notice.mjs';
+import {pickTeamView} from './helpers/tab-view.mjs'; // ORG-탭안보기메뉴: PC는 큰 탭 안 보기 메뉴, 폰은 [목록|전체 표] 줄
 // ORG-기록하나로 O-4(설계 docs/design/record-one.md 2-5~2-9·4절): 담당조직 [전체 표] '이번 주 조직보고' = 조직보고 창(record-window-view.js).
 // 조직 칸 = 지난 3주~앞 2주의 조직 기록 줄 + 그 조직과 연결된 구글 캘린더 일정 줄(작은 '일정'), 조직당 7줄·'지난 기록 n' 접기·[넣기],
 // 줄 ⋯ [수정](보고용 글)·[보고에서 빼기](뺀 줄 n·되돌리기, 다음 주에도 빠짐)·[기록 열기], [+ 쓰기] = 그 조직 기록 한 줄.
@@ -67,8 +68,8 @@ async function fixture(page,{width,records=[],marks=[],snaps=[],events=[],calFai
 }
 async function openTable(page){
  await clickView(page,'team');
- await expect(page.locator('#soTeamTabs')).toBeVisible();
- await page.locator('#soTeamTabs').getByRole('tab',{name:'전체 표'}).click();
+ await expect(page.locator('#soOrganizationList [data-so-org]').first()).toBeVisible();
+ await pickTeamView(page,'table');
  await expect(page.locator('#soOverview')).toBeVisible();
 }
 // 표가 다 그려짐(STAB S58-7). [전체 표]는 읽기가 하나 끝날 때마다 표를 통째로 다시 그린다(app/org-overview.js paint → put):
@@ -197,8 +198,8 @@ test('[전체 표] 일정: 빼면 다음 주에도 빠짐 · 기록과 같은 �
  await expect(ob(page).locator('[data-rw-fold="out"]')).toContainText('뺀 줄 1');
  // 목록 → 전체 표 다시: 같은 주 일정은 5분 안에 다시 읽지 않는다.
  const before=db.cal.length;
- await page.locator('#soTeamTabs').getByRole('tab',{name:'목록'}).click();
- await page.locator('#soTeamTabs').getByRole('tab',{name:'전체 표'}).click();
+ await pickTeamView(page,'list');
+ await pickTeamView(page,'table');
  await expect(ob(page).locator('[data-rw-fold="out"]')).toContainText('뺀 줄 1');
  expect(db.cal.length).toBe(before);
  expect(errors).toEqual([]);
@@ -746,11 +747,19 @@ test('[전체 표] 줄 순서: 서버가 아직 모르는 칸이면(적용 전) 
 });
 
 // UI-보기줄자리(S56-9, 11/10): 폰(~760px)은 [목록|전체 표]가 공용 아래 전환 줄(하단 탭 바로 위 가운데), 목록 맨 아래 줄은 끝까지 내리면 그 줄 위에 보인다.
-// 넓은 화면(761px~)은 지금처럼 위(목록·상세 칸 위 한 줄).
-for(const width of [390,412,884,1280])test(`[목록|전체 표] 자리 ${width}px: 폰 아래 가운데·맨 아래 줄 안 가림, 넓은 화면 위`,async({page})=>{
+// 넓은 화면(761px~)은 ORG-탭안보기메뉴(2026-11-29)로 이 줄이 없고 큰 탭 [조직 관리 목록 ⌄] 안 메뉴(tests/app-e2e/org-tab-view-menu.spec.mjs).
+for(const width of [390,412,884,1280])test(`[목록|전체 표] 자리 ${width}px: 폰 아래 가운데·맨 아래 줄 안 가림, 넓은 화면은 줄 없이 큰 탭 안`,async({page})=>{
  const {errors}=await fixture(page,{width});
  await clickView(page,'team');
- const tabs=page.locator('#soTeamTabs');await expect(tabs).toBeVisible();
+ const tabs=page.locator('#soTeamTabs');
+ if(width>760){
+  await expect(page.locator('#soOrganizationList [data-so-org]').first()).toBeVisible();
+  await expect(tabs).toBeHidden();
+  await expect(page.locator('#teamView [data-orgbiz-menu="team"] [data-orgbiz-view-now]')).toHaveText('목록');
+  expect(errors).toEqual([]);
+  return;
+ }
+ await expect(tabs).toBeVisible();
  const tb=await tabs.boundingBox();
  const list=await page.locator('#soOrganizationList').boundingBox();
  if(width<=760){

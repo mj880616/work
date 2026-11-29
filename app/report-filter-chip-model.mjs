@@ -14,3 +14,10 @@ export function selectedLabel(select) {
   const o = select?.options?.[select.selectedIndex];
   return String(o?.label || o?.textContent || '').trim();
 }
+
+// FILTER-전체글자(2026-11-29 사용자: 맨 위 단추가 '전체'인데 실제로는 '이번 주'로 걸러져 있음): 기간 상자 값이 '전체 기간'(all)이 아니면
+// 걸린 것이다 — 이번 주·주차·정한 기간·다른 주(값 '')는 모두 걸림. 상자가 없으면(값 없음) 걸리지 않음.
+export const PERIOD_ALL = 'all';
+export function periodFiltered(value) {
+  return value != null && String(value) !== PERIOD_ALL;
+}
