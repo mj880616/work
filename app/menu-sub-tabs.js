@@ -85,7 +85,12 @@ window.addEventListener('kptu:view-changed', event => place(event.detail?.view))
 PHONE.addEventListener?.('change', () => place());
 // 같은 줄 단추의 크기가 바뀌면(화면이 처음 그려 출처 단추가 생김·분류 단추 글자가 바뀜) 다시 잰다. 크기 알림은 그림을 그리기 바로 전에 오므로
 // 화면이 처음 보이는 그림부터 최종 모양이다. 단추들은 줄어들지 않는 칸(flex:none)이라 탭 글자를 바꿔도 그 크기는 그대로 — 알림이 되풀이되지 않는다.
-const lineSize = typeof ResizeObserver === 'function' ? new ResizeObserver(() => { if (PHONE.matches) place(); }) : null;
+// 다시 잴 화면은 크기가 바뀐 단추가 있는 칸의 화면이다(라우터의 '지금 화면'이 아직 앞 화면일 수 있는 열기 도중에도 그 칸을 맞춘다).
+const VIEW_OF = Object.fromEntries(Object.entries(PANEL).map(([view, id]) => [id, view]));
+const lineSize = typeof ResizeObserver === 'function' ? new ResizeObserver(entries => {
+  if (!PHONE.matches) return;
+  new Set(entries.map(e => VIEW_OF[e.target.closest('.view-panel')?.id]).filter(Boolean)).forEach(view => place(view));
+}) : null;
 // 폭이 바뀌면(폴드 접기·펴기, 창 크기) 짧은/긴 이름을 다시 잰다. 지금 화면의 줄만, 같은 일 안에서.
 window.addEventListener('resize', () => { if (PHONE.matches) place(); });
 place();

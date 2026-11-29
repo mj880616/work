@@ -25,6 +25,7 @@
   - [업무 자료]: `.lu-pick-row`(자리), [폴더 ▾]·[분류 ▾](같은 줄).
 - 짧은 이름은 메뉴 뜻 한 곳 `app/menu-model.mjs`(`sub(view, label, feature, short)`). 들어가는지는 긴 이름으로 놓아 본 뒤 같은 줄 단추가 아래로 밀렸거나 줄 오른쪽 끝을 넘으면 짧은 이름(같은 일 안 계산). 같은 줄 단추 크기가 바뀌면(첫 그리기·분류 글자 변화) `ResizeObserver`로 다시 재고, 폭이 바뀌면(폴드 접기·펴기) `resize`로 다시 잰다 — 크기 알림은 그리기 바로 전이라 첫 그림부터 최종 모양.
 - 줄 모양(왼쪽 탭·줄바꿈·짧은 이름 여백)은 `app/ui-standard.css` `[data-sub-tabs-slot]` 한 곳, 오른쪽으로 미는 자리는 화면 CSS(`files.css` `.fx-srcs`, `library-upload.css` `.lu-top-select`).
+- 결정 6(열 때 한 번에): [파일] 출처 그림 단추는 모듈을 불러올 때부터 자리를 잡는다(`files.js` `reserveSrcs` — 연결 상태를 받기 전에는 보이지 않는 같은 크기 단추). 그래서 탭 줄이 처음 놓일 때 같은 줄 폭이 이미 최종이라 짧은/긴 이름이 처음부터 정해진다.
 - 보기 단추는 `files.js` `viewButtonHtml`·`paintViewButton` 하나(공용 ⑥ 아이콘 단추 모양, `data-fx-view = one|two`). 칸 모양(`data-fx-two`)을 정하는 같은 그리기(paintTop)에서 그림·이름을 맞춘다.
 - 분류 단추 글자: `library-category-pick.mjs` `pickValue`(보이는 글자) · `pickLabel`(읽기 이름·`data-label`).
 

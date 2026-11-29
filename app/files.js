@@ -268,6 +268,7 @@ const fresh = () => ({scope: '', status: null, statusFailed: '', statusWhy: '', 
   jobs: [], jobsBatch: null, jobsOpen: false, jobsBusy: false, jobsWere: false});
 const jobsSeen = new Set();
 let state = fresh(), syncTimer = 0, layer = null, entering = null, jobTimer = 0, jobsLayer = null;
+{ const box = $('[data-fx-srcs]'); if (box) reserveSrcs(box); } // FILES-머리한줄: 출처 단추 자리는 모듈을 불러올 때부터(아래 paintSrcs)
 // 지금 칸 · 두 칸인가(폰은 늘 한 칸) · 그려지는 칸들 · 반대 칸 · 칸 번호.
 const P = () => state.panes[state.cur];
 // S70-57(명진 11/26 "메뉴별 검색창은 '<메뉴>에서 찾기'로 통일 / 검색창은 하나로만"): 화면 안 찾기 칸은 없고 맨 위 칸이 '파일에서 찾기'(지금 칸의 setQuery 그대로 —
@@ -1086,10 +1087,21 @@ async function connectGo(name) {
   } catch { notify(`${SOURCE_NAME[name] || ''} 연결을 시작하지 못했어요.`, {error: true}); }
 }
 // 출처 아이콘(사진 화면과 같은 부품). 원드라이브·구글 드라이브 모두 연결 전에도 흐리게 보이고, 누르면 연결 안내 한 줄 + [○○ 연결](S62-16, 사진 칩과 같은 규칙).
+// FILES-머리한줄 결정 6(화면 열 때 한 번에 최종 모양): 연결 상태를 받기 전에는 출처 단추 자리만 잡아 둔다(보이지 않는 같은 크기 단추 —
+// 원드라이브·구글 드라이브, 폰 앱이면 이 폰, 윈도우 PC면 내 PC). 그래야 [파일] 탭 줄이 같은 줄에 들어가는지(짧은 이름) 처음부터 최종 폭으로 잰다.
+function reserveSrcs(box) {
+  box.hidden = false;
+  for (const b of box.querySelectorAll('[data-src-chip]')) {
+    const n = b.dataset.fxSrc, keep = n === 'od' || n === 'gd' || (n === PH && phone.usable) || (n === PC && pc.usable);
+    b.hidden = !keep; b.classList.toggle('fx-src-wait', keep);
+  }
+}
 function paintSrcs() {
   const box = $('[data-fx-srcs]');
   if (!box) return;
-  box.hidden = !state.status;
+  if (!state.status) { reserveSrcs(box); return; }
+  box.hidden = false;
+  box.querySelectorAll('.fx-src-wait').forEach(b => b.classList.remove('fx-src-wait'));
   const link = connected();
   for (const name of FILES_SRC) {
     const b = box.querySelector(`[data-fx-src="${name}"]`);
