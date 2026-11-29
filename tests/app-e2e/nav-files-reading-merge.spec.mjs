@@ -15,6 +15,8 @@ const texts = async loc => (await loc.allTextContents()).map(t => t.trim());
 const pcHead = (page, id) => page.locator(`#appView > .app-nav .nav-btn[data-menu-id="${id}"]`);
 const pcSubs = (page, id) => page.locator(`#appView > .app-nav [data-nav-sub="${id}"] .nav-sub-btn`);
 const strip = (page, v) => page.locator(`${PANEL[v]} [data-menu-sub-tabs]`);
+// FILES-머리한줄: [파일]·[업무 자료] 탭 줄은 좁으면 짧은 이름('업무'·'브리핑')을 보이고 읽기 이름은 긴 이름 — 이름은 읽기 이름으로 본다(글꼴 폭에 따라 다름).
+const tabNames = loc => loc.locator('button').evaluateAll(xs => xs.map(x => x.getAttribute('aria-label') || x.textContent.trim()));
 
 async function expectView(page, v) {
   await expect.poll(() => view(page), { timeout: 15000 }).toBe(v);
@@ -62,7 +64,7 @@ for (const width of [412, 690, 1280]) test(`${width}: 메뉴 [파일](하위 업
     await expect(pcHead(page, 'files')).toHaveClass(/active/);
     await pcSubs(page, 'files').filter({ hasText: '업무 자료' }).click();
   } else {
-    await expect(strip(page, 'files').locator('button')).toHaveText(['파일', '업무 자료', '브리핑 룸']); // NAV-파일안브리핑
+    await expect.poll(() => tabNames(strip(page, 'files'))).toEqual(['파일', '업무 자료', '브리핑 룸']); // NAV-파일안브리핑
     await expect(strip(page, 'files').locator('button').first()).toHaveAttribute('aria-pressed', 'true');
     await strip(page, 'files').locator('[data-view="library"]').click();
   }
@@ -73,7 +75,7 @@ for (const width of [412, 690, 1280]) test(`${width}: 메뉴 [파일](하위 업
     await expect(pcSubs(page, 'files').first()).toHaveAttribute('aria-current', 'page');
     await expect(page.locator('[data-topline-where]')).toHaveText(/파일\s*업무 자료/);
   } else {
-    await expect(strip(page, 'library').locator('button')).toHaveText(['파일', '업무 자료', '브리핑 룸']);
+    await expect.poll(() => tabNames(strip(page, 'library'))).toEqual(['파일', '업무 자료', '브리핑 룸']);
     await expect(strip(page, 'library').locator('[data-view="library"]')).toHaveAttribute('aria-pressed', 'true');
     await expect(page.locator('#appView .mobile-tabs > button[data-menu-id="files"]')).toHaveAttribute('aria-current', 'page');
     await expect(page.locator('#appView > .mobile-shell-header [data-mobile-view-name]')).toHaveText('업무 자료'); // 머리줄은 그 화면 이름(찾기 칸 '업무 자료에서 찾기'와 같게)

@@ -15,6 +15,8 @@ const texts = async loc => (await loc.allTextContents()).map(t => t.trim());
 const pcHead = page => page.locator('#appView > .app-nav .nav-btn[data-menu-id="files"]');
 const pcSubs = page => page.locator('#appView > .app-nav [data-nav-sub="files"] .nav-sub-btn');
 const strip = (page, v) => page.locator(`${PANEL[v]} [data-menu-sub-tabs]`);
+// FILES-머리한줄: [파일]·[업무 자료] 탭 줄은 좁으면 짧은 이름('업무'·'브리핑')을 보이고 읽기 이름은 긴 이름 — 이름은 읽기 이름으로 본다(글꼴 폭에 따라 다름).
+const tabNames = loc => loc.locator('button').evaluateAll(xs => xs.map(x => x.getAttribute('aria-label') || x.textContent.trim()));
 
 async function expectView(page, v) {
   await expect.poll(() => view(page), { timeout: 15000 }).toBe(v);
@@ -55,7 +57,7 @@ for (const width of [412, 1280]) test(`${width}: 메뉴에 [브리핑 룸] 칸 �
     await expect(pcSubs(page)).toHaveText(['업무 자료', '브리핑 룸']);
     await pcSubs(page).filter({ hasText: '브리핑 룸' }).click();
   } else {
-    await expect(strip(page, 'files').locator('button')).toHaveText(TABS);
+    await expect.poll(() => tabNames(strip(page, 'files'))).toEqual(TABS);
     await strip(page, 'files').locator('[data-view="brief"]').click();
   }
   await expectView(page, 'brief');
