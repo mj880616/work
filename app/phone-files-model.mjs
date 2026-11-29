@@ -40,7 +40,8 @@ export function phoneRow(e) {
 }
 export const phoneRows = list => (Array.isArray(list) ? list : []).map(phoneRow).filter(Boolean);
 
-// FILES-폰목록전부: 폴더 목록은 쪽으로 받는다(0.5.34+ 앱 page). 화면 한 쪽 PHONE_PAGE줄, 전체 읽기(옮기기·삭제·이름 겹침·정렬)는 앱 한도 PHONE_LIST_MAX줄씩.
+// FILES-폰목록전부: 폴더 목록은 쪽으로 받는다(0.5.34+ 앱 page). 첫 쪽 PHONE_PAGE줄(빨리 한 번에 그림), 굴려 이어 받는 쪽과 전체 읽기(옮기기·삭제·이름 겹침·정렬)는
+// 앱 한도 PHONE_LIST_MAX줄씩(다시 그리는 횟수를 줄인다).
 export const PHONE_PAGE = 1000;
 export const PHONE_LIST_MAX = 3000;
 const count = v => (Number.isInteger(v) && v >= 0 ? v : null);

@@ -542,6 +542,17 @@ async function loadList(p, {quiet = false} = {}) {
 // 쪽 차례는 앱이 정한 '폴더 먼저 · 이름 순(오름)' 하나다. 그 차례가 아닌 정렬로 보는 칸은 쪽을 이어 붙이면 줄이 뒤섞여 들어오므로 끝까지 받은 뒤 한 번에 그린다.
 // 다시 읽기(옮기기·삭제 뒤)는 전에 받은 줄 수만큼 다시 받는다(굴려 내려온 자리가 줄지 않게). 폴더째 옮기기·삭제·이름 겹침은 phone.list(끝까지)로 본다.
 const phonePaged = p => !p || (p.sort === 'name' && p.dir !== 'desc');
+// 받은 줄 수(폴더·사진 따로 — 앱의 images와 같은 기준: image/* 파일).
+const phoneTally = rows => ({got: rows.length, gotFolders: rows.filter(r => r.is_folder).length, gotImages: rows.filter(r => !r.is_folder && String(r.mime || '').startsWith('image/')).length});
+// [사진 n]을 접어 둔 폴더에서 남은 줄이 모두 사진이면 받아도 화면에 보일 줄이 없다 — 그때는 'n개 더 보기'를 두지 않는다(접힌 채로 끝까지 받지 않게, 펼치면 그 아래에 생김).
+function phoneRestShown(key) {
+  const m = phoneMeta(key);
+  if (!m || m.next === null) return 0;
+  const rest = phoneRest(m, m.got);
+  if (!m.counts || state.photoOpen.has(key)) return rest;
+  const others = (m.counts.folders - m.gotFolders) + (m.counts.files - m.counts.images - (m.got - m.gotFolders - m.gotImages));
+  return others > 0 ? rest : 0;
+}
 const phoneMeta = key => (String(key || '').startsWith(PH + ':') ? state.phonePages.get(key) || null : null);
 async function phoneRead(dir, {all = false} = {}) {
   const key = folderKey(PH, dir), upto = state.phonePages.get(key)?.got || 0;
@@ -549,7 +560,7 @@ async function phoneRead(dir, {all = false} = {}) {
   const rows = [...pg.rows];
   let next = pg.next;
   while (next !== null && rows.length < upto) { const q = await phone.page(dir, {offset: next, limit: PHONE_LIST_MAX}); rows.push(...q.rows); next = q.rows.length ? q.next : null; }
-  state.phonePages.set(key, {counts: pg.counts, next, more: pg.more, got: rows.length, busy: false});
+  state.phonePages.set(key, {counts: pg.counts, next, more: pg.more, ...phoneTally(rows), busy: false});
   if (pg.more && !pg.counts) void phoneNewAppCheck();
   return rows;
 }
@@ -561,9 +572,10 @@ async function phoneMore(key, {all = false} = {}) {
   const run = (async () => {
     try {
       do {
-        const pg = await phone.page(dir, {offset: meta.next, limit: all ? PHONE_LIST_MAX : PHONE_PAGE});
+        const pg = await phone.page(dir, {offset: meta.next, limit: PHONE_LIST_MAX});
         if (state.scope !== scope || state.phonePages.get(key) !== meta) return;
-        meta.next = pg.rows.length ? pg.next : null; meta.counts = pg.counts || meta.counts; meta.got += pg.rows.length;
+        meta.next = pg.rows.length ? pg.next : null; meta.counts = pg.counts || meta.counts;
+        const t = phoneTally(pg.rows); meta.got += t.got; meta.gotFolders += t.gotFolders; meta.gotImages += t.gotImages;
         const folders = pg.rows.filter(r => r.is_folder), files = pg.rows.filter(r => !r.is_folder && !isLockedItem(r));
         // 같은 줄이 두 번 붙지 않게(나무와 칸이 다른 때 받은 같은 폴더).
         const add = (list, more) => { const have = new Set(list.map(r => r.item_id)); return [...list, ...more.filter(r => !have.has(r.item_id))]; };
@@ -584,6 +596,7 @@ function phoneMoreHtml(key, depth = 0, {grid = false} = {}) {
   const meta = phoneMeta(key);
   if (!meta) return '';
   if (meta.next !== null) {
+    if (!phoneRestShown(key)) return '';
     const html = ftMoreRowHtml({rest: phoneRest(meta, meta.got), depth, attrs: {'data-fx-pmore': key, 'data-ft-parent': key}});
     return grid ? `<div class="fx-pmore-cell" role="listitem">${html}</div>` : html;
   }
@@ -1325,7 +1338,7 @@ function phoneTreeHtml() {
   for (const source of onSources()) {
     const shut = boxShut('files', source);
     const rows = shut ? [] : boxRows({source, children: state.children, files: state.files, open: state.open, more: state.more, order: lookOrder, limit: FT_PREVIEW, isPhoto: isFxPhoto,
-      pending: source === PH ? key => { const m = phoneMeta(key); return m ? phoneRest(m, m.got) : 0; } : null});
+      pending: source === PH ? key => { const m = phoneMeta(key); return !m ? 0 : m.next !== null ? phoneRestShown(key) : m.more && !m.counts && state.phoneNewApp ? 'old' : 0; } : null});
     const loading = !shut && !state.children.has(folderKey(source, null));
     const body = (loading ? waitHtml({rows: 2}) : rows.length ? rows.map(r => r.type === 'folder' ? treeFolderHtml(r) : r.type === 'photos'
       ? `<div class="ft-row ft-item fx-photo-fold" style="--ft-depth:${r.depth}" data-ft-parent="${esc(r.parent)}"${r.depth ? dropIn(r.parent) : ''}>${photoToggleHtml(phonePhotoCount(r.key, r.rows.length), {open: state.photoOpen.has(r.key), attrs: ` data-fx-photos="${esc(r.key)}"`})}</div>` + fxTreePhotosHtml(r.rows, r.key, r.depth, r.parent)
