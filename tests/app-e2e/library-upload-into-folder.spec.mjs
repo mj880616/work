@@ -48,6 +48,28 @@ test.describe('PC 1440 두 칸',()=>{
   });
 });
 
+// STAB-main간헐 1129: 빈 자리 메뉴를 연 뒤 목록이 다시 그려져도(올린 뒤 다시 읽기 등) [파일 업로드]가 그 칸의 폴더로 창을 연다.
+// 전에는 다시 그린 칸이 메뉴 주인을 떨어뜨려 눌러도 아무 일이 없었다(main CI 간헐 실패: 둘째 [파일 업로드] 뒤 창이 안 뜸).
+test.describe('PC 1440 두 칸 다시 그리기',()=>{
+  test.use({hasTouch:false});
+  test('빈 자리 메뉴가 열린 채 목록이 다시 그려져도 [파일 업로드]는 그 칸의 폴더로 창을 연다',async({page})=>{
+    const {errors}=await bootLibrary(page,1440,{folders:FOLDERS,items:ITEMS,group:'폴더',init:{viewPrefs:null}});
+    await expect(page.locator('#documentList [data-lu-two]')).toBeVisible();
+    await page.locator(`${pane(1)} [data-lu-nav="fa"]`).click({button:'right'});await page.locator('#luFolderMenu [data-lu-folder-action="enter"]').click();
+    await expect(page.locator(`${pane(1)} .lu-pane-here`)).toHaveText('가상 A');
+    await rightClick(page,pane(1));
+    await expect(page.locator('#luAreaMenu button')).toHaveText(['새 폴더','파일 업로드','폴더째 업로드','정돈 제안']);
+    await page.locator(pane(1)).evaluate(el=>{el.__old=true});
+    await page.evaluate(()=>window.KPTULibrary.render());
+    await expect.poll(()=>page.locator(pane(1)).evaluate(el=>el.__old===true)).toBe(false);
+    await expect(page.locator(`${pane(1)}[aria-expanded="true"]`)).toHaveCount(1);
+    await page.locator('#luAreaMenu').getByRole('button',{name:'파일 업로드',exact:true}).click();
+    await expect(page.locator('#documentModal')).toBeVisible();
+    await expect(folderLabel(page)).toHaveText('‘가상 A’ 폴더에 넣어요');
+    expect(errors).toEqual([]);
+  });
+});
+
 test.describe('PC 1440 한 칸',()=>{
   test.use({hasTouch:false});
   test('[▥ 두 칸] 끈 한 칸: 들어간 폴더에서 맨 위 [＋]로 열면 그 폴더로',async({page})=>{
