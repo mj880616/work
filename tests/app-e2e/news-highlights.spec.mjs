@@ -78,7 +78,7 @@ async function start(page, width) {
   if (width <= 760) {
     await page.locator('#mobileMenuTab').click();
     await clickSheetSub(page, 'outside'); // NAV-파일·읽기합침: [읽기] 칸 → 읽을 거리
-  } else await page.locator('#appView>.app-nav').getByRole('link', { name: '읽을 거리', exact: true }).click();
+  } else await page.locator('#appView>.app-nav').locator('.nav-btn[data-menu-id="read"]').click(); // NAV-파일·읽기합침: [읽기] 칸 = 첫 하위 [읽을 거리](좁은 PC 칸에서는 하위 줄 [읽을 거리]가 칸 머리와 같은 곳이라 안 보임)
   await expect(page.locator('#outsideView')).toBeVisible();
   await pickNowGroup(page, 'movement');
   // S63-11: 국제(Jacobin) 글은 아래 접힌 '국제' 묶음 — 펼쳐서 두 줄 모두.

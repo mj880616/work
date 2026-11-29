@@ -64,7 +64,7 @@ for (const width of [412, 1280]) {
     if (width <= 760) {
       await page.locator('#mobileMenuTab').click();
       await clickSheetSub(page, 'outside'); // NAV-파일·읽기합침: [읽기] 칸 → 읽을 거리
-    } else await page.locator('#appView>.app-nav').getByRole('link', { name: '읽을 거리', exact: true }).click();
+    } else await page.locator('#appView>.app-nav').locator('.nav-btn[data-menu-id="read"]').click(); // NAV-파일·읽기합침: [읽기] 칸 = 첫 하위 [읽을 거리](좁은 PC 칸에서는 하위 줄 [읽을 거리]가 칸 머리와 같은 곳이라 안 보임)
     const root = page.locator('#outsideRoot');
     await expect(root).toHaveAttribute('data-tab', 'all');
     await expect(root.locator('[data-os-search]')).toBeHidden();

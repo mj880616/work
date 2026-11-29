@@ -100,10 +100,10 @@ test('single file success closes the modal, clears selection and announces the c
 });
 
 const SINGLE_FAILURES=[
-  ['network failure',{code:'network_error',message:'네트워크 연결을 확인한 뒤 다시 시도해 주세요.'},'네트워크 연결이 끊겨 업로드 결과를 확인하지 못했어요. 네트워크 연결을 확인하고 자료실 목록에서 등록 여부를 확인한 뒤 다시 시도해 주세요.','결과 확인 필요'],
-  ['gateway timeout',{status:504,message:'upstream request timeout'},'업로드 시간이 오래 걸려 결과를 확인하지 못했어요. 자료실 목록에서 등록 여부를 확인한 뒤 다시 시도해 주세요.','결과 확인 필요'],
+  ['network failure',{code:'network_error',message:'네트워크 연결을 확인한 뒤 다시 시도해 주세요.'},'네트워크 연결이 끊겨 업로드 결과를 확인하지 못했어요. 네트워크 연결을 확인하고 업무 자료 목록에서 등록 여부를 확인한 뒤 다시 시도해 주세요.','결과 확인 필요'],
+  ['gateway timeout',{status:504,message:'upstream request timeout'},'업로드 시간이 오래 걸려 결과를 확인하지 못했어요. 업무 자료 목록에서 등록 여부를 확인한 뒤 다시 시도해 주세요.','결과 확인 필요'],
   ['session expiry',{status:401,code:'session_required',message:'로그인이 필요합니다.'},'로그인 세션이 만료됐습니다. 다시 로그인한 뒤 업로드해 주세요.','실패 · 다시 시도'],
-  ['file too large',{status:413,message:'현재 자료실 파일은 100MB까지 지원합니다.'},'현재 자료실은 파일당 100MB까지 지원합니다.','100MB 초과'],
+  ['file too large',{status:413,message:'현재 자료실 파일은 100MB까지 지원합니다.'},'현재 업무 자료는 파일당 100MB까지 지원합니다.','100MB 초과'],
   ['generic 4xx',{status:400,message:'raw server detail'},'파일을 업로드하지 못했어요. 파일과 입력값을 확인한 뒤 다시 시도해 주세요.','실패 · 다시 시도'],
   ['retryable 5xx',{status:503,retryable:true,message:'raw server detail'},'파일을 업로드하지 못했어요. 잠시 후 다시 시도해 주세요.','실패 · 다시 시도'],
   ['unexpected 500',{status:500,retryable:true,message:'duplicate key value violates constraint'},'파일을 업로드하지 못했어요. 잠시 후 다시 시도해 주세요.','실패 · 다시 시도'],
