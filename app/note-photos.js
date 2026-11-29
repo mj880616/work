@@ -17,7 +17,7 @@ const MORE_ICON = '<span class="more-dots" aria-hidden="true">⋯</span>';
 function makeFigure(note, file, rt) {
   const fig = document.createElement('figure');
   fig.className = 'note-photo'; fig.dataset.notePhotoKey = `${note.id}:${file.drive_file_id}`;
-  fig.dataset.noteFile = file.drive_file_id; fig.dataset.frRow = '';
+  fig.dataset.noteFile = file.drive_file_id; fig.dataset.frRow = ''; fig.dataset.ctxRow = ''; // PC 우클릭 = 이 사진의 ⋯(공용 context-menu.js)
   const open = document.createElement('button');
   open.type = 'button'; open.className = 'note-photo-open'; open.dataset.notePhotoOpen = file.drive_file_id;
   const cap = document.createElement('figcaption'); cap.className = 'note-photo-cap';
