@@ -24,7 +24,12 @@ const pcQuery = typeof matchMedia === 'function' ? matchMedia(PC_TAB_MENU_QUERY)
 const isPc = () => !!pcQuery?.matches;
 const providers = new Map();
 const fallback = {team: () => 'list', meetings: () => globalThis.window?.KPTUViewPrefs?.get?.('report_view')};
-const viewNow = tabId => tabViewOf(tabId, (providers.get(tabId)?.current || fallback[tabId] || (() => ''))());
+const pending = new Map(); // 화면이 알려 주기 전에 고른 값(화면이 register할 때 가져간다). 그동안은 이 값이 지금 보기다.
+const viewNow = tabId => {
+  const p = providers.get(tabId);
+  if (p) return tabViewOf(tabId, p.current());
+  return tabViewOf(tabId, pending.has(tabId) ? pending.get(tabId) : (fallback[tabId] || (() => ''))());
+};
 const withMenu = (tab, current) => tab.id === current && isPc() && hasViewMenu(tab.id);
 // 보기 이름 자리는 가장 긴 보기 이름 폭으로 미리 잡는다(모든 이름을 한 칸에 겹쳐 두고 지금 것만 보임) — 보기를 바꿔도 탭 폭이 그대로.
 function viewHtml(tabId) {
@@ -48,7 +53,12 @@ function paint() {
     slot.setAttribute('role', 'group');
     slot.setAttribute('aria-label', '조직·사업');
     const html = tabsHtml(slot.dataset.orgbizTabs);
-    if (slot.dataset.orgbizPainted !== html) { slot.dataset.orgbizPainted = html; slot.innerHTML = html; }
+    if (slot.dataset.orgbizPainted === html) continue;
+    // 다시 그려도 초점 자리는 그대로: 탭 줄 안 단추에 초점이 있었으면 새로 그린 같은 탭 단추로 돌려준다
+    // (화면이 늦게 register하며 다시 그릴 때 키보드 초점이 문서 맨 앞으로 떨어지지 않게).
+    const active = document.activeElement, keep = active && slot.contains(active) ? active.dataset.view : null;
+    slot.dataset.orgbizPainted = html; slot.innerHTML = html;
+    if (keep) slot.querySelector(`[data-view="${CSS.escape(keep)}"]`)?.focus({preventScroll: true});
   }
 }
 
@@ -79,7 +89,6 @@ function choose(tabId, value, slot = null) {
   refresh();
   slot?.querySelector('[data-orgbiz-menu]')?.focus({preventScroll: true}); // 다시 그린 탭으로 초점을 돌려준다
 }
-const pending = new Map(); // 화면이 알려 주기 전에 고른 값(화면이 register할 때 가져간다)
 function bindMenu(slot) {
   if (slot.dataset.orgbizMenuBound) return;
   slot.dataset.orgbizMenuBound = '1';
