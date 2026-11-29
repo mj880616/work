@@ -2125,6 +2125,32 @@ button.icon-btn{ border-color:transparent; background:transparent; box-shadow:no
 #appView .orgbiz-tabs{ margin-bottom:calc(var(--ds-seg-hit) * -1 + var(--ds-button-gap)); }
 #appView .orgbiz-tabs[hidden]{ display:none; }
 
+/* ORG-탭안보기메뉴(2026-11-29 사용자 결정 "PC만 이 시안대로"·"B안", docs/design/approved/org-tab-view-menu.md): PC(앱 틀 761px~)만.
+   켜진 큰 탭 안 = 탭 이름 + 지금 보기 이름(흐린 작은 글자, 굵지 않게) + 가는 꺾쇠(▾ 거르기 상자와 같은 --ds-pick-chev). 보기 이름 자리는
+   보기 이름들을 한 칸에 겹쳐 가장 긴 폭으로 미리 잡는다(보기를 바꿔도 탭 폭 그대로). 그리는 곳은 org-biz-tabs.js 하나, 보기 상태 주인은 각 화면.
+   큰 탭 아래 보기 줄(조직 관리 [목록|전체 표] #soTeamTabs)·보기 상자(사업 관리 [목록 ▾] #reportViewSelect)는 PC에서 없다(폰·폴드는 그대로 —
+   같은 상태를 폭마다 다른 한 부품이 맡는다). 조직 관리 ⋯·사업 관리 첫 줄(#reportTop)은 큰 탭 줄과 같은 한 줄에 놓는다(넘치면 아래로 접힘). */
+#appView .orgbiz-tabs > .ds-seg-btn[data-orgbiz-menu]{ display:inline-flex; align-items:center; gap:var(--kptu-space-1); }
+#appView .orgbiz-view{ display:inline-grid; }
+#appView .orgbiz-view > *{ grid-area:1 / 1; }
+#appView .orgbiz-view > .orgbiz-view-size{ visibility:hidden; }
+#appView .orgbiz-view > .orgbiz-view-now{ font-size:var(--ds-text-meta); font-weight:var(--ds-weight-regular); opacity:var(--ds-pick-key-fade); }
+#appView .orgbiz-chev{ flex:none; width:var(--ds-pick-chev-w); height:var(--ds-pick-chev-h); background:var(--ds-pick-chev) no-repeat center / contain; }
+.orgbiz-view-menu{ position:fixed; inset:auto; margin:0; box-sizing:border-box; padding:var(--kptu-space-1); border:var(--ds-line-width) solid var(--ds-line); border-radius:var(--ds-radius-control); background:var(--kptu-surface); color:var(--kptu-ink); box-shadow:var(--kptu-shadow-float); z-index:1600; overflow:auto; }
+.orgbiz-view-menu[hidden]{ display:none; }
+.orgbiz-view-menu > button{ display:flex; align-items:center; gap:var(--kptu-space-1); width:100%; min-height:var(--ds-compact-height); margin:0; padding:0 var(--ds-compact-pad-x) 0 var(--kptu-space-1); border:0; border-radius:var(--ds-radius-control); background:transparent; color:var(--kptu-ink); font:inherit; font-size:var(--ds-compact-text); font-weight:var(--ds-weight-regular); text-align:left; cursor:pointer; }
+.orgbiz-view-menu > button[aria-checked="true"]{ font-weight:var(--ds-weight-strong); }
+.orgbiz-view-menu > button:is(:hover,:focus-visible){ background:var(--ds-pick-bg); color:var(--ds-pick-ink); outline:none; }
+.orgbiz-view-menu .orgbiz-check{ display:inline-block; flex:none; width:1em; text-align:center; }
+@media (min-width:761px){
+  #appView #teamView > #soTeamSection > #soTeamTabs, #appView #reportViewSelect{ display:none; }
+  #appView :is(#teamView,#meetingsView):not(.hidden){ display:flex; flex-wrap:wrap; align-items:center; column-gap:var(--ds-button-gap); }
+  #appView :is(#teamView,#meetingsView):not(.hidden) > *{ flex:1 0 100%; min-width:0; }
+  #appView :is(#teamView,#meetingsView):not(.hidden) > :is([data-orgbiz-tabs],.screen-line-slot){ flex:none; }
+  #appView #teamView:not(.hidden) > .screen-line-slot{ margin:0 0 0 auto; }
+  #appView #meetingsView:not(.hidden) > .report-top{ flex:1 0 auto; width:auto; }
+}
+
 /* LIST-정렬꺾쇠(사용자 결정 2026-11-28 시안 A, docs/design/approved/list-sort-chevron.md): 머리 줄 있는 모든 목록(노트 [목록]·[폴더] 오른쪽, [파일], 브리핑 룸 등)의 머리 칸 정렬 표시 — 공용 한 곳.
    머리 칸(head-sort.mjs headCellHtml) = 칸 이름 + 지금 정렬 중이면 오른쪽에 작은 선 꺾쇠 그림(내림 ⌄ · 오름 ⌃, 선 1.4, currentColor). 글자 기호(▼▲)는 쓰지 않는다.
    꺾쇠는 칸 이름과 글자 높이 세로 가운데(inline-flex + align-items:center), 간격 --ds-sort-mark-gap. 정렬 중인 칸 이름만 진한 글자, 나머지 칸 이름은 흐린 글자.

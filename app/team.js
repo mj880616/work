@@ -10,6 +10,7 @@ import {fileLine,bindDropTarget} from './meeting-compact.js';
 import {paintUploadLine,paintUploadOverlay,watchUploads,announceDock} from './upload-progress.js'; // UI-올리기진행표시 ②
 import {sendFailLine} from './meeting-send.mjs'; // BIZ-저장먼저닫기
 import {viewPrefs} from './view-prefs.js';
+import {register as registerTabView,refresh as refreshTabView} from './org-biz-tabs.js'; // ORG-탭안보기메뉴: PC 큰 탭 [사업 관리] 안 보기 메뉴(상태 주인은 이 화면의 reportView)
 import {paintReportFilterChip} from './report-filter-chip.js'; // S67-75 UI-걸러보기칩하나: 폰 윗줄 칩 하나(상자 네 개를 그린 뒤 칩 글자·칩/네 개를 맞춤)
 import {keepMenus} from './anchored-menu.js'; // MENU-자리나머지: 창 밖 보고 메뉴를 다시 그린 줄에 붙임
 import {PERIOD_CHOICES,periodFromPref,prefFromPeriod,inRange,rangeLabel,quickRanges,validRange} from './report-period-model.mjs';import {rangePanelHtml,weekNumberPanelHtml,isoYearChanged,weekNumberName} from './report-period-panel.mjs';import {isoWeekOf,isoWeekStart} from './business-area-model.mjs'; // REPORT-기간고르기 // ACT-사진 6단계: 사업 보고 [목록|달력|사진] 보기 선택은 서버(report_view)에 기억
@@ -263,7 +264,9 @@ let reportPlaceReady=false;
 // 서버에서 읽은 기억은 사용자가 이번에 직접 고르기 전까지 그릴 때마다 따른다(팀 모듈이 기억을 읽기 전에 불러와질 수 있어 처음 값은 그릴 때 읽는다).
 let reportView='list',reportViewChosen=false,reportMonth=(()=>{const p=seoulParts();return {year:p.year,month:p.month}})(),reportDay='',photoFocusId=null;
 // UI-보기탭드롭다운(11/10 명진 'ㅇㅋㅇㅋ', 시안 docs/design/mockups/photos-top-dropdown.html): 보기 [목록|달력|사진] 탭 줄 대신 위 줄 기간 [주 단위 ▾] 옆 같은 고르기 상자 [목록 ▾] 하나(fillSelect, 열리는 작은 목록은 select-menu.js).
-function renderReportViewSelect(){fillSelect($('#reportViewSelect'),{groups:[{options:REPORT_VIEW_OPTIONS.map(o=>({value:o.value,label:o.label}))}],value:reportView,on:false});paintReportFilterChip()}
+function renderReportViewSelect(){fillSelect($('#reportViewSelect'),{groups:[{options:REPORT_VIEW_OPTIONS.map(o=>({value:o.value,label:o.label}))}],value:reportView,on:false});paintReportFilterChip();refreshTabView()}
+// ORG-탭안보기메뉴: PC 큰 탭 [사업 관리 목록 ⌄] 메뉴가 읽는 지금 보기(고르기 전에는 서버 report_view)와 바꾸는 길(위 [목록 ▾] 상자와 같은 selectReportView).
+registerTabView('meetings',{current:()=>reportViewChosen?reportView:viewPrefs.get('report_view'),choose:v=>selectReportView(v)});
 // MTG-고치기바로: 세 번째 칸에서 고치던 내용이 있으면, 다른 줄·종류·칸·보기를 누를 때 그 자리에서 [저장] [버리기]를 묻고 고른 뒤에 간다(meeting-round-detail.js 문지기). 없으면 바로 간다.
 // 물어서 멈췄으면(false) 눌린 칩은 원래 상태로 되돌려 그린다.
 function leaveReport(go){const guard=window.KPTUMeetingRoundDetail?.guardLeave;if(!guard){go();return true}return guard(go)}

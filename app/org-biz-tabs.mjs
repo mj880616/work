@@ -47,3 +47,26 @@ export function swipeStep({x0, y0, x1, y1}) {
   if (Math.abs(dx) < SWIPE_MIN || Math.abs(dx) < Math.abs(dy) * 2) return 0;
   return dx < 0 ? 1 : -1;
 }
+
+// ORG-탭안보기메뉴(2026-11-29 사용자 결정 "PC만 이 시안대로"·"B안", docs/design/approved/org-tab-view-menu.md):
+// PC(앱 틀 넓은 폭)에서는 큰 탭 아래 보기 줄([목록|전체 표])·보기 상자([목록 ▾])를 없애고, 켜진 큰 탭 안에 지금 보기 이름 + 꺾쇠를 넣는다.
+// 켜진 탭을 다시 누르면 탭 바로 아래 작은 메뉴로 보기를 바꾼다. 보기 목록은 이 표 한 곳(값·글자는 그 화면 상태와 같다):
+// - 조직 관리: org-overview.js의 [목록|전체 표](이번 접속만 기억).
+// - 사업 관리: 사업 보고 [목록|달력|사진](report-views-model.mjs REPORT_VIEW_OPTIONS = view-prefs.js REPORT_VIEWS, 서버 report_view에 기억).
+// 보기가 하나뿐인 탭(주간 보고)은 표에 없다 — 꺾쇠도 메뉴도 없다. 상태 주인은 그대로 각 화면이고, 탭은 읽고 그 화면의 바꾸기를 부를 뿐이다.
+export const PC_TAB_MENU_QUERY = '(min-width:761px)';
+export const TAB_VIEW_OPTIONS = Object.freeze({
+  team: Object.freeze([{value: 'list', label: '목록'}, {value: 'table', label: '전체 표'}].map(Object.freeze)),
+  meetings: Object.freeze([{value: 'list', label: '목록'}, {value: 'calendar', label: '달력'}, {value: 'photo', label: '사진'}].map(Object.freeze))
+});
+/** 그 탭의 보기 목록(없으면 빈 목록 = 꺾쇠 없음). */
+export const tabViews = tabId => TAB_VIEW_OPTIONS[tabId] || [];
+/** 그 탭에 보기 메뉴가 있는가(보기 둘 이상). */
+export const hasViewMenu = tabId => tabViews(tabId).length > 1;
+/** 지금 보기 값 → 목록 안의 값(모르면 맨 앞 '목록'). */
+export function tabViewOf(tabId, value) {
+  const list = tabViews(tabId);
+  return list.some(o => o.value === value) ? value : (list[0]?.value ?? '');
+}
+/** 지금 보기 이름(탭 안 흐린 글자). */
+export const tabViewLabel = (tabId, value) => tabViews(tabId).find(o => o.value === tabViewOf(tabId, value))?.label ?? '';
