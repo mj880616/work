@@ -867,3 +867,29 @@
 .hrt-modal .ni-reason[open] > summary{ white-space:normal; overflow-wrap:anywhere; }
 .hrt-modal .ni-row input,.hrt-modal .ni-add input{ flex:1 1 auto; min-width:0; max-width:20em; height:var(--ds-compact-height); box-sizing:border-box; font-size:var(--ds-text-row); }
 .hrt-modal .ni-add{ display:flex; gap:6px; align-items:center; padding-top:4px; }
+
+/* WEEKLY-세부내용표(2026-11-29 사용자 결정, docs/design/approved/weekly-tidy.md ⑦): 2. 2) 세부 내용 = 제목만 제안 + 하나씩 넣는 회의 결과 표.
+   제안 줄: 왼쪽 '날짜 제목'(한 줄, 길면 말줄임) + 오른쪽 글자 단추 [불러오기][넣기][빼기](모든 줄 같은 자리 — 단추 칸 폭 고정). 설명 글자 없음.
+   (n) 머리 = (1) 단계 초록 토큰(--ds-weekly-h3-*) + ⋮. 표 = 왼쪽 칸 이름(흐린 작은 글자) | 오른쪽 바로 쓰는 칸(빈 칸은 흐린 칸 이름 자리표시). 굵은 글자 없음. 크기는 --ds-* 만. */
+#appView #homeView .wdt{ display:flex; flex-direction:column; gap:var(--ds-gap-bar); }
+#appView #homeView .wdt-sugg{ border:var(--ds-line-width) solid var(--ds-line); border-radius:var(--ds-radius-control); padding:2px 8px; }
+#appView #homeView .wdt-sugg-head{ cursor:pointer; min-height:var(--ds-compact-height); display:flex; align-items:center; font-size:var(--ds-text-meta); font-weight:var(--ds-weight-regular); color:var(--kptu-muted); }
+#appView #homeView .wdt-sugg-list{ margin:0; padding:0; list-style:none; display:flex; flex-direction:column; }
+#appView #homeView .wdt-sugg-row{ display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:var(--ds-button-gap); min-height:var(--ds-compact-height); border-top:var(--ds-line-width) solid var(--ds-line); }
+#appView #homeView .wdt-sugg-text{ min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:var(--ds-text-row); font-weight:var(--ds-weight-regular); color:var(--kptu-ink); }
+#appView #homeView .wdt-acts{ display:grid; grid-template-columns:repeat(3, auto); gap:var(--ds-button-gap); flex-wrap:nowrap; }
+#appView #homeView .wdt-act{ font-size:var(--ds-text-row); font-weight:var(--ds-weight-regular); }
+#appView #homeView .wdt-act.is-off{ color:var(--kptu-muted); opacity:.45; cursor:default; }
+#appView #homeView .wdt-list{ margin:0; padding:0; list-style:none; display:flex; flex-direction:column; gap:var(--ds-gap-pane); }
+#appView #homeView .wdt-item{ display:flex; flex-direction:column; gap:2px; }
+#appView #homeView .wdt-item.re-dragging{ opacity:.5; }
+#appView #homeView .wdt-item.re-drop-before{ box-shadow:0 -2px 0 var(--kptu-primary-ink); }
+#appView #homeView .wdt-head{ display:flex; align-items:center; justify-content:space-between; gap:var(--ds-button-gap); min-height:var(--ds-compact-height); cursor:grab; }
+#appView #homeView .wdt-no{ min-width:0; overflow-wrap:anywhere; font-size:var(--ds-weekly-h3-text); font-weight:var(--ds-weight-medium); color:var(--ds-weekly-h3-ink); }
+#appView #homeView .wdt-box{ width:100%; border-collapse:collapse; table-layout:fixed; }
+#appView #homeView .wdt-box th,#appView #homeView .wdt-box td{ border:var(--ds-line-width) solid var(--ds-line); padding:2px 6px; vertical-align:top; }
+#appView #homeView .wdt-box th.wdt-label{ width:6.5em; text-align:left; font-size:var(--ds-text-meta); font-weight:var(--ds-weight-regular); color:var(--kptu-muted); background:var(--kptu-surface-muted, transparent); }
+#appView #homeView .wdt-input{ display:block; width:100%; box-sizing:border-box; border:0; background:transparent; resize:none; padding:2px 0; font:inherit; font-size:var(--ds-text-row); font-weight:var(--ds-weight-regular); line-height:1.5; color:var(--kptu-ink); }
+#appView #homeView .wdt-input::placeholder{ color:var(--kptu-muted); opacity:.7; }
+#appView #homeView .wdt-input:focus{ outline:var(--ds-line-width) solid var(--kptu-primary-ink); outline-offset:1px; }
+#appView #homeView .wdt-foot{ display:flex; }

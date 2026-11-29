@@ -66,7 +66,7 @@ export const withHandTables = (hand, tables) => readHand({...(readHand(hand) ?? 
 // 제안 [빼기](on) · 되돌리기(!on): 그 회의 줄 열쇠(ref)의 details_edits drop 항목. 같은 ref의 고친 글은 빼기와 함께 지워진다(새 주에는 고친 글이 없다).
 export function withDetailDrop(hand, ref, on) {
   const rest = readDetailEdits(readHand(hand)?.details_edits).filter(e => e.ref !== ref);
-  if (on && rest.length >= DETAIL_EDITS_MAX) return null;
+  if (on && rest.length >= DETAIL_EDITS_MAX) return false; // 넘침(빈 hand = null 과 구별)
   return readHand({...(readHand(hand) ?? {}), details_edits:on ? [...rest, {ref, drop:true}] : rest});
 }
 const maxOf = part => (part === 'calendar' ? HAND_CALENDAR_MAX : part === 'details' ? HAND_DETAILS_MAX : HAND_NOTES_MAX);
