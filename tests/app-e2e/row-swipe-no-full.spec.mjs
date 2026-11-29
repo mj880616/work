@@ -152,10 +152,10 @@ async function updates(page) {
     mid: { key: 'edit', done: async () => expect(page.locator('[data-basket-detail] textarea:visible').first()).toBeVisible() },
     act: { key: 'hold', done: async () => expect.poll(() => rows.find(x => x.id === A)?.archived_at).toBeTruthy() } };
 }
-async function notes(page) {
+async function notes(page, { first = '첫 노트' } = {}) {
   const at = '2026-10-16T01:00:00Z';
   const row = (id, title) => ({ id, workspace_id: 'w', kind: 'note', title, raw_text: title + ' 글', occurred_at: at, created_at: at, updated_at: at, archived_at: null, ai_export_allowed: true, attachments: [], metadata: {} });
-  const rows = [row('n-one', '첫 노트'), row('n-two', '둘째 노트')];
+  const rows = [row('n-one', first), row('n-two', '둘째 노트')];
   await openHome(page);
   await notesServer(page, rows);
   await page.evaluate(() => window.KPTURouter.go('basket'));
@@ -347,3 +347,80 @@ for (const [name, open, which] of MIDS) {
     expect(errors).toEqual([]);
   });
 }
+
+// ROW-밀기칸작게(2026-11-29 사용자 "폴드펼침 노트 좌 스와이프시 나오는 메뉴 디자인 문제" → "밀기 메뉴 A안", docs/design/approved/row-swipe-compact.md):
+// 왼쪽으로 밀어 나온 칸은 그림만(글자 없음, 이름은 aria-label·title) · 칸 하나 44px · 칸 높이 = 줄 높이(±1px) · 테두리 상자 없음.
+// 줄은 옆으로 밀려 나가지 않고(왼쪽 끝 그대로) 칸 몫만큼 폭이 줄어든다 — 제목 칸은 보이고(폭 > 0) 남은 폭에서 말줄임.
+// 폭: 폰 412 · 폴드 펼침 740(줄 밀기가 있는 가장 넓은 폭 쪽, 폰 기준 760 이하) · PC 1280(밀기 없음 — ⋯·우클릭 그대로).
+const LONG = '아주 긴 가상 노트 제목이 한 줄에 다 들어가지 않을 만큼 길게 이어지는 글 가상지부 회의 정리와 다음 할 일 모음';
+const COMPACT = [
+  ['노트', p => notes(p, { first: LONG }), { title: '.basket-title-text', ellipsis: true, swipeRow: '[data-nx-note]' }],
+  ['업데이트', updates, { swipeRow: '[data-basket-row-item]' }],
+  ['저장한 글', reading, {}],
+];
+async function compactShape(s, o) {
+  // 줄 밀기 줄은 s.row 자신이거나 그것을 담은 줄(노트: [data-note-row]를 담은 .nx-note). 칸은 그 줄 바로 뒤 칸 묶음 안.
+  return s.row.evaluate((el, cellSel) => {
+    const row = el.closest('.row-swipe-row') || el, layer = row.nextElementSibling, rb = row.getBoundingClientRect();
+    const list = layer?.classList.contains('row-swipe-acts') ? layer : document.createElement('div');
+    const cells = [...list.querySelectorAll(cellSel)].map(b => { const r = b.getBoundingClientRect(); return { w: r.width, h: r.height, left: r.left, top: r.top, text: b.innerText.trim(), aria: b.getAttribute('aria-label') || '', title: b.getAttribute('title') || '', radius: getComputedStyle(b).borderTopLeftRadius, boxed: getComputedStyle(b).borderTopWidth }; });
+    return { row: { left: rb.left, right: rb.right, w: rb.width, h: rb.height, top: rb.top, transform: getComputedStyle(row).transform }, cells };
+  }, '[data-row-swipe-act="end"]');
+}
+for (const width of [412, 740]) {
+  for (const [name, open, o] of COMPACT) {
+    if (width === 740 && name === '저장한 글') continue; // 저장한 글은 폴드 펼침에서 메뉴 길이 달라 412만(같은 부품 — 노트·업데이트가 740을 본다)
+    test(`ROW-밀기칸작게 ${name} ${width}: 왼쪽 밀기 칸은 그림만 44px·줄 높이, 줄은 폭만 줄고 제목이 남는다`, async ({ page }) => {
+      test.setTimeout(120000);
+      await page.setViewportSize({ width, height: H });
+      const errors = [];
+      page.on('pageerror', e => errors.push(e.message));
+      const s = await open(page);
+      await page.waitForTimeout(500);
+      // 밀기 전 줄(노트는 [data-note-row]를 담은 .nx-note 줄이 밀리는 줄)의 보이는 자리 — 목록 칸(밀기 칸 묶음이 붙는 곳) 오른쪽 끝을 넘지 않는 폭.
+      const before = await s.row.evaluate((el, sel) => { const row = (sel && el.closest(sel)) || el, r = row.getBoundingClientRect(), host = row.parentElement.getBoundingClientRect();
+        return { x: r.left, width: Math.min(r.right, host.right) - r.left, height: r.height }; }, o.swipeRow || '');
+      const ends = s.list.locator('[data-row-swipe-act="end"]');
+      await swipeOpen(s.row, -(width + 40), ends.first());
+      await page.waitForTimeout(500); // 폭 줄이기 움직임(.18s)이 끝난 뒤
+      const m = await compactShape(s, o);
+      expect(m.cells.length).toBeGreaterThan(0);
+      for (const c of m.cells) {
+        expect(Math.abs(c.w - 44), `칸 폭 ${c.w}`).toBeLessThanOrEqual(1);
+        expect(Math.abs(c.h - m.row.h), `칸 높이 ${c.h} / 줄 높이 ${m.row.h}`).toBeLessThanOrEqual(1);
+        expect(Math.abs(c.top - m.row.top)).toBeLessThanOrEqual(1);
+        expect(c.text, '칸 안에 글자 없음').toBe('');
+        expect(c.aria.length, '칸 이름(aria-label)').toBeGreaterThan(0);
+        expect(c.title).toBe(c.aria);
+        expect(c.radius, '둥근 단추 아님').toBe('0px');
+        expect(c.boxed, '테두리 상자 아님').toBe('0px');
+        expect(c.left, '칸이 줄을 덮지 않음').toBeGreaterThanOrEqual(m.row.right - 1);
+      }
+      // 줄은 옆으로 밀려 나가지 않는다: 왼쪽 끝 그대로, 옮김(transform) 없음, 폭만 칸 몫만큼 줄었다.
+      expect(m.row.transform).toBe('none');
+      expect(Math.abs(m.row.left - before.x)).toBeLessThanOrEqual(1);
+      expect(Math.abs(m.row.h - before.height)).toBeLessThanOrEqual(1);
+      expect(Math.abs((before.width - m.row.w) - 44 * m.cells.length)).toBeLessThanOrEqual(2);
+      if (o.title) {
+        const t = await s.row.locator(o.title).first().evaluate(el => { const r = el.getBoundingClientRect(); return { w: r.width, right: r.right, cut: el.scrollWidth > el.clientWidth, ov: getComputedStyle(el).textOverflow }; });
+        expect(t.w, '제목 칸 폭').toBeGreaterThan(0);
+        expect(t.right).toBeLessThanOrEqual(m.row.right + 1);
+        if (o.ellipsis) { expect(t.cut, '긴 제목은 남은 폭에서 잘림').toBe(true); expect(t.ov).toBe('ellipsis'); }
+      }
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+      expect(errors).toEqual([]);
+    });
+  }
+}
+test('ROW-밀기칸작게 노트 PC 1280: 줄 밀기 칸이 생기지 않고 줄도 그대로(PC는 ⋯·우클릭)', async ({ page }) => {
+  test.setTimeout(120000);
+  await page.setViewportSize({ width: 1280, height: 900 });
+  const s = await notes(page, { first: LONG });
+  const before = await s.row.boundingBox();
+  await swipe(s.row, -400);
+  await page.waitForTimeout(400);
+  await expect(s.list.locator('[data-row-swipe-act]')).toHaveCount(0);
+  const after = await s.row.boundingBox();
+  expect(Math.abs(after.x - before.x)).toBeLessThanOrEqual(1);
+  expect(Math.abs(after.width - before.width)).toBeLessThanOrEqual(1);
+});

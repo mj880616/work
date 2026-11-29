@@ -91,7 +91,7 @@ test('폰 왼쪽 밀기: [삭제] 한 버튼, 그 날 한 줄만 빠지고(같�
  await openTelegram(page,390);
  const view=page.locator('#telegramView');
  await openLeft(page,view,A6);
- const del=cellOf(view,'delete');await expect(del).toHaveText('삭제');
+ const del=cellOf(view,'delete');await expect(del).toHaveAttribute('aria-label','삭제');
  await del.tap();
  await expect.poll(()=>rpc(f,'app_feed_room_day_set').length).toBe(1);
  expect(rpc(f,'app_feed_room_day_set')[0].body).toEqual({p_room_key:'room-a',p_day:'2026-10-06',p_state:'trashed'});
@@ -119,7 +119,7 @@ test('밀기는 분명한 가로 움직임만: 세로 스크롤·화면 가장�
  await openLeft(page,view,A6);
  await openLeft(page,view,B6);
  await expect(acts(view)).toHaveCount(1);
- expect(await acts(view).evaluate(el=>el.nextElementSibling?.dataset.tgSwipe)).toBe(B6);
+ expect(await acts(view).evaluate(el=>el.previousElementSibling?.dataset.tgSwipe)).toBe(B6);
  // 칸이 열린 채 다른 줄을 누르면 닫히기만 하고(그 누름은 삼킴 — S68-50), 다시 누르면 방 상세가 열린다.
  await rd(view,A5).locator('.feed-rdb').tap();
  await expect(acts(view)).toHaveCount(0);

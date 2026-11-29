@@ -12,7 +12,7 @@
    제목 칸은 남은 폭에서 말줄임으로 남고, 날짜·첨부 같은 오른쪽 작은 칸이 먼저 줄어들거나 가려진다. 밀린 동안 줄 높이는 그대로(칸 높이 = 줄 높이).
    폭·높이는 row-swipe.js paint 한 곳이 정한다(밀기 전 줄 폭 − 민 거리). 오른쪽 밀기는 같은 폭 줄이기 + 왼쪽 띄우기. */
 .row-swipe-row{ position:relative; z-index:1; background:var(--kptu-surface); transition:transform .18s ease, width .18s ease; }
-.row-swipe-row.is-squeezed{ box-sizing:border-box; overflow:hidden; }
+.row-swipe-row.is-squeezed{ overflow:hidden; }
 .row-swipe-row.is-drag{ transition:none; }
 .row-swipe-acts{ position:absolute; z-index:0; left:0; right:0; display:flex; justify-content:space-between; overflow:hidden; list-style:none; margin:0; padding:0; background:var(--kptu-surface); }
 .row-swipe-ends{ display:flex; height:100%; margin-left:auto; }

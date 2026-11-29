@@ -58,8 +58,10 @@ export function bindRowSwipe(root, {row, enabled = () => true, actions, run, sel
     const cell = a => (isPair(a) ? `<span class="row-swipe-pair" role="group" aria-label="${esc(a.label || '')}">${a.pair.map(p => btn('end', p, true)).join('')}</span>` : btn('end', a));
     const ends = endCells(acts.end);
     layer.innerHTML = (acts.start ? btn('start', acts.start) : '') + (ends.length ? `<span class="row-swipe-ends">${ends.map(cell).join('')}</span>` : '');
-    Object.assign(layer.style, {top:el.offsetTop + 'px', height:el.offsetHeight + 'px'});
-    el.before(layer); el.classList.add('row-swipe-row');
+    // ROW-밀기칸작게: 칸 묶음은 줄 바로 뒤에 붙인다 — 줄 앞에 두면 목록의 '줄 + 줄' 구분선 규칙이 밀린 줄에 붙어 줄이 1px 커졌다.
+    // 칸 묶음 자체의 바깥·안 여백·테두리는 목록 줄 규칙(예: 목록 li 좌우 여백)이 덮지 못하게 이 부품이 직접 정한다(칸 오른쪽 끝 = 목록 칸 오른쪽 끝).
+    Object.assign(layer.style, {top:el.offsetTop + 'px', height:el.offsetHeight + 'px', margin:'0', padding:'0', border:'0', boxSizing:'border-box', minHeight:'0'});
+    el.after(layer); el.classList.add('row-swipe-row');
     return layer;
   }
   // ROW-밀기칸작게(2026-11-29 사용자 "밀기 메뉴 A안"): 줄을 옆으로 통째 밀지 않는다(제목이 화면 밖으로 나가 날짜·첨부만 남던 문제).
@@ -69,17 +71,25 @@ export function bindRowSwipe(root, {row, enabled = () => true, actions, run, sel
     state.x = x; const el = state.el;
     if (x) {
       el.classList.add('is-squeezed');
-      Object.assign(el.style, {width:Math.max(0, state.w - Math.abs(x)) + 'px', height:state.h + 'px', transform:x > 0 ? `translateX(${x}px)` : ''});
+      Object.assign(el.style, {width:Math.max(0, state.w - Math.abs(x)) + 'px', height:state.h + 'px', minHeight:'0px', boxSizing:'border-box', transform:x > 0 ? `translateX(${x}px)` : ''});
     } else {
-      el.classList.remove('is-squeezed'); Object.assign(el.style, {width:'', height:'', transform:''});
+      el.classList.remove('is-squeezed'); Object.assign(el.style, {width:'', height:'', minHeight:'', boxSizing:'', transform:''});
     }
     for (const b of state.layer.querySelectorAll('[data-row-swipe-act="start"]')) b.style.width = Math.max(SWIPE_BTN, x) + 'px';
     for (const b of state.layer.querySelectorAll('.row-swipe-ends > *')) b.style.width = cellWidth(Math.min(0, x), state.has.end) + 'px';
     state.layer.dataset.side = x > 0 ? 'start' : x < 0 ? 'end' : '';
   }
+  // 밀기 전 줄의 보이는 폭·높이(소수점까지). 폭은 칸 묶음(목록 칸 양끝에 붙음) 오른쪽 끝을 넘지 않게 — 줄이 목록 칸보다 넓게 그려진 목록(음수 바깥 여백 등)에서도
+  // 줄 오른쪽 끝 = 첫 칸 왼쪽 끝. 칸 묶음 높이도 같은 값(칸 높이 = 줄 높이).
+  function squeezeBase(state) {
+    const r = state.el.getBoundingClientRect(), host = state.layer.getBoundingClientRect();
+    state.w = Math.max(0, Math.min(r.right, host.right) - r.left); state.h = r.height;
+    state.layer.style.height = r.height + 'px';
+    return state;
+  }
   function drop(state) {
     if (!state) return;
-    state.el.classList.remove('row-swipe-row', 'is-drag', 'is-squeezed'); Object.assign(state.el.style, {width:'', height:'', transform:''}); state.layer.remove();
+    state.el.classList.remove('row-swipe-row', 'is-drag', 'is-squeezed'); Object.assign(state.el.style, {width:'', height:'', minHeight:'', boxSizing:'', transform:''}); state.layer.remove();
   }
   function close() { const was = open; open = null; drop(was); }
   // 펼쳐진 칸 하나를 눌렀을 때만 부른다(밀기만으로는 부르지 않음).
@@ -179,7 +189,7 @@ export function bindRowSwipe(root, {row, enabled = () => true, actions, run, sel
       if (intent === 'scroll') { drag = null; return; }
       drag.on = true; claimed = Date.now();
       if (open && open !== drag.state) close();
-      drag.state = drag.state || {el:drag.el, acts:drag.acts, has:drag.has, layer:layerFor(drag.el, drag.acts), x:0, w:drag.el.offsetWidth, h:drag.el.offsetHeight};
+      drag.state = drag.state || squeezeBase({el:drag.el, acts:drag.acts, has:drag.has, layer:layerFor(drag.el, drag.acts), x:0});
       drag.el.classList.add('is-drag'); try { drag.el.setPointerCapture(e.pointerId); } catch { /* 합성 손가락 등: 잡지 못해도 같다. */ }
     }
     e.preventDefault();
