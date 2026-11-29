@@ -936,13 +936,14 @@ export function mountWeeklyHwpx(host, {getWeek, onCarry, onMemory, onDraft, onFl
     const v = name => ed.form.querySelector(`[data-journal-sched-field="${name}"]`)?.value ?? '';
     const edit = editFrom(item, {day:v('day'), time:v('time'), title:v('title'), place:v('place'), who:v('who')}, '');
     const text = edit ? [edit.time ?? item.time, edit.title ?? item.title, edit.place ?? item.place].filter(Boolean).join(' / ') : '';
+    // 저장하는 동안 칸·단추를 모두 막는다(장소·내용·참석은 글만큼 늘어나는 textarea — WEEKLY-일정수정한줄).
     ed.saving = true;
-    for (const x of ed.form.querySelectorAll('input, button')) x.disabled = true;
+    for (const x of ed.form.querySelectorAll('input, textarea, button')) x.disabled = true;
     try { await writeDirect(ed.start, d => directPick(withTitleEdit(d, item.key, edit), item, edit ? 'fix' : 'none', text)); }
     catch (error) {
       if (schedEdit !== ed) return;
       ed.saving = false;
-      for (const x of ed.form.querySelectorAll('input, button')) x.disabled = false;
+      for (const x of ed.form.querySelectorAll('input, textarea, button')) x.disabled = false;
       setSchedNote(ed.start, error?.code === 'missing' ? '임시저장 칸이 아직 준비되지 않아 저장하지 못했어요.' : '저장하지 못했어요. 잠시 뒤 다시 해 주세요.', true);
       onSchedule(); return;
     }
@@ -991,12 +992,12 @@ export function mountWeeklyHwpx(host, {getWeek, onCarry, onMemory, onDraft, onFl
     const v = name => ed.form.querySelector(`[data-journal-sched-field="${name}"]`)?.value ?? '';
     setFields(item, {day:v('day'), time:v('time'), title:v('title'), place:v('place'), who:v('who')}, null);
     ed.saving = true;
-    for (const x of ed.form.querySelectorAll('input, button')) x.disabled = true;
+    for (const x of ed.form.querySelectorAll('input, textarea, button')) x.disabled = true;
     if (s.store) { clearTimeout(s.store.timer); await saveDraft(s); }
     if (schedEdit !== ed) return;
     if (s.store?.status === 'failed') {
       ed.saving = false;
-      for (const x of ed.form.querySelectorAll('input, button')) x.disabled = false;
+      for (const x of ed.form.querySelectorAll('input, textarea, button')) x.disabled = false;
       setSchedNote(s.start, '저장하지 못했어요. 잠시 뒤 다시 해 주세요.', true);
       onSchedule(); return;
     }
