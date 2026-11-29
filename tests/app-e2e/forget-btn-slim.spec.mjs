@@ -65,9 +65,10 @@ for (const width of [1280, 412]) {
     await expect(menu(page).getByRole('button', {name: '수정해서 할 일로'})).toHaveCount(0);
     await expect(menu(page).getByRole('button', {name: '이미 할 일에 있음'})).toHaveCount(0);
     await expect(menu(page).getByRole('button', {name: '내 일 아님', exact: true})).toHaveCount(1);
-    await expect(menu(page).getByRole('button', {name: '무시', exact: true})).toHaveCount(1);
-    // 줄 단추 이름([할 일로]·[이미 함])은 그대로.
-    await expect(line(page, `c:${cid(1)}`).locator('[data-nbx-act="task"]')).toHaveCount(1);
+    // FORGET-줄단추정리: [무시]는 줄에(메뉴에는 없음), [할 일로]는 ⋯ 맨 위.
+    await expect(menu(page).getByRole('button', {name: '무시', exact: true})).toHaveCount(0);
+    await expect(menu(page).locator('button').first()).toHaveText('할 일로');
+    await expect(line(page, `c:${cid(1)}`).locator('[data-nbx-act="dismissed"]')).toHaveCount(1);
     await expect(line(page, `c:${cid(1)}`).locator('[data-nbx-act="done"]')).toHaveCount(1);
     await expect(page.locator('#basketView [data-forget-link]')).toHaveCount(0);
   });

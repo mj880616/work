@@ -1,5 +1,8 @@
 // S69-20 ①(명진 11/24 08:44 "자료실에 자료들이 어디에 업로드되고 있는 거야? 왜 표시가 없지?"):
-// 자료실 목록 위 작은 한 줄 '구글 드라이브 · 웹2 › 자료실  열기 ↗'. 이 줄의 주인은 이 모듈 하나(#libraryDriveLine)다.
+// 자료실 목록 위 작은 한 줄(#libraryDriveLine)의 주인은 이 모듈 하나다.
+// LIB-경로줄없앰(2026-11-29 사용자 결정 "맨 위 상단 구글 드라이브 work on 자료실 열기 이거 없애 글자"): 맨 위(폴더 밖)의
+// '구글 드라이브 · (앱 폴더) › 자료실  열기 ↗' 글자와 링크는 지웠다. 이 줄에는 드라이브 쪽이 밀렸을 때 '드라이브에 못 옮겼어요 [다시]'만 남고,
+// 드라이브에서 그 자리 폴더 열기는 머리 ⋯ [드라이브에서 열기](openUrl) 하나다. 폴더 안 위치 줄 끝 [드라이브 ↗](pathLinkHtml)는 그대로.
 // 경로·주소는 서버(workspace-drive GET ?action=drive-place)가 서버에 적어 둔 자료실 폴더 id로 드라이브의 지금 이름을 읽어 준다(화면은 고르지 않음).
 // 자료를 올린 적이 없거나 드라이브 연결이 없거나 읽기가 실패하면 줄을 그리지 않는다(안내문을 따로 두지 않음).
 // S69-20 ③④⑤: 폴더 안에 들어가면 그 앱 폴더의 짝 드라이브 폴더(서버가 준 pairs)로 연다.
@@ -30,13 +33,14 @@ export function placeAt(place, {folderId = null, trail = []} = {}) {
   return drive ? {path: [...p.path, ...names], url: `https://drive.google.com/drive/folders/${drive}`} : {path: p.path, url: p.url};
 }
 
-/** 한 줄 HTML. esc: 화면 공용 글자 막기. note: 줄 끝 작은 상태 글('드라이브에 못 옮겼어요' 등). */
+/** 맨 위(폴더 밖) 한 줄 HTML: 상태 글('드라이브에 못 옮겼어요 [다시]')이 있을 때만. 경로 글자·열기 링크는 없다(LIB-경로줄없앰). */
 export function driveLineHtml(place, esc, at = {}, note = '') {
-  const p = placeAt(place, at);
-  if (!p) return '';
-  const where = p.path.map(esc).join(' › ');
-  return `<span class="lu-drive-where">구글 드라이브 · ${where}</span><a class="lu-drive-open" href="${esc(p.url)}" target="_blank" rel="noopener noreferrer" aria-label="구글 드라이브에서 ${where} 열기">열기 ↗</a>`
-    + noteHtml(note, esc);
+  if (!placeAt(place, at)) return '';
+  return noteHtml(note, esc);
+}
+/** 머리 ⋯ [드라이브에서 열기]의 주소(지금 자리 — 폴더 안이면 그 짝 드라이브 폴더). 저장 위치를 모르면 null. */
+export function driveFolderUrl(place, at = {}) {
+  return placeAt(place, at)?.url || null;
 }
 /** 줄 끝 작은 상태 글. 밀렸으면 [다시](누르면 서버가 그 자리에서 다시). */
 function noteHtml(note, esc, extra = '') {
@@ -100,5 +104,7 @@ export function mountLibraryDriveLine({api, esc, at = () => ({}), el = () => doc
   // [다시]: 그 자리에서 다시 부탁(기다리지 않음).
   function retry() { clearTimeout(autoTimer); autoTimer = null; note = ''; render(); return ask(api); }
   globalThis.document?.addEventListener?.('click', e => { const b = e.target?.closest?.('[data-lu-drive-retry]'); if (!b) return; e.preventDefault(); void retry(); });
-  return {refresh, render, changed, entered, retry, place: () => place};
+  // 머리 ⋯ [드라이브에서 열기]: 폴더 안 위치 줄이 보이면 그 끝 [드라이브 ↗]이 이미 길이라 메뉴에는 두지 않는다(null).
+  function openUrl() { return path() ? null : driveFolderUrl(place, at()); }
+  return {refresh, render, changed, entered, retry, openUrl, place: () => place};
 }

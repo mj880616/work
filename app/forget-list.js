@@ -1,9 +1,9 @@
 // S52-20 HOME-잊지말기한목록(요청함 11/07 14:37, 시안 docs/design/mockups/forget-one-list.html, 명진 14:44 '좋은데'): 정리함 화면 안의 한 목록.
 // 텔레그램 요청·챙길 것·가족(잊지 말기 제안)·업데이트는 들어오는 곳만 다를 뿐 같은 결정이라, 칸을 나누지 않고 같은 줄·같은 버튼으로 한 목록(새 것이 위)에 둔다.
 // - 줄 = 공용 부품 notice-box.mjs rowHtml 하나(새 모양 없음). 다른 점은 아래 작은 줄 맨 앞 흐린 출처 꼬리표뿐.
-// - 출처와 상관없이 모든 줄이 같은 버튼 [할 일로][일정으로][노트로][이미 함][참고함] ×(notice-box.mjs NB_ACTS).
-//   UI-잊지말기줄단추(요청함 11/10 11:23, 명진 '추천대로'): 보이는 법만 바뀜 — 폰·폴드는 줄에 [할 일로](노트 갈래 버튼)[이미 함][참고함] ⋯, 나머지는 줄 ⋯ 메뉴(아래 more) 안 같은 이름,
-//   PC는 마우스 올린 줄·초점 줄에만 전부(notice-box.mjs·ui-standard.css). 줄 버튼과 메뉴 항목은 같은 길 rowAct 하나.
+// - 출처와 상관없이 모든 줄이 같은 버튼. FORGET-줄단추정리(2026-11-29 사용자 결정 20:27, 모든 폭 같은 규칙 — 옛 UI-잊지말기줄단추의 폭별 접기를 대체):
+//   줄에 늘 [이미 함][참고함][무시] ⋯, ⋯ 맨 위 [할 일로][업무 노트에][가족 노트에] · 가는 줄 · [일정으로][다른 노트에] …(notice-box.mjs NB_ROW_ACTS·menuActs).
+//   줄 버튼과 메뉴 항목은 같은 길 rowAct 하나.
 // - FORGET-참고함(2026-11-29 사용자 결정 "참고함은 무시와 구분하기 위한 개념. 도움은 됐다는 소리. 무시는 도움도 안 됐다는 소리. 조직 사업 삭제 잘 안 씀"):
 //   [참고함] = 옮기진 않지만 알려 준 게 도움이 됨. 줄이 빠지고 '참고했어요' + [되돌리기]. 저장은 출처마다 [무시]와 다른 값(후보: 결과 기록 noted,
 //   소식: 상태 noted, 가족: 상태 noted, 업데이트: [이미 함]과 같은 보류). AI 찾기(서버)는 결과 기록 noted를 '이런 건 알려 주면 도움' 예시로 읽는다(가족 줄은 그 기록을 남기지 않음).
@@ -27,7 +27,7 @@ import {createAnchoredMenu, keepMenus} from './anchored-menu.js';
 import {setHomeAsks} from './home-asks.js';
 import {openCandidates, forgetOpenCount} from './inbox-count.js';
 import {lockedLineHtml} from './locked-line.mjs';
-import {esc, rowHtml, groupHtml, foldActs, openFromMeta, plainText, NB_NOTE_ACTS} from './notice-box.mjs';
+import {esc, rowHtml, groupHtml, menuActs, menuHtml, openFromMeta, plainText, NB_NOTE_ACTS} from './notice-box.mjs';
 import {listLine} from './family-note-send.mjs';
 import {waitHtml, emptyHtml} from './wait-state.js';
 import {copyText} from './copy-text.js';
@@ -91,17 +91,16 @@ export function mountForgetList(host, {rt = window.KPTURuntime, win = window, st
   const byId = id => rows.find(r => r.id === id);
   const say = text => { status = text; paint(); };
 
-  // 줄 ⋯(UI-잊지말기줄단추, 처리 전 줄마다 하나 — 우클릭도 같은 메뉴): 폰에서 줄에 없는 [일정으로][다른 노트에]와 [참고함]·×([무시])를 줄 버튼과
-  // 같은 이름·같은 길(rowAct)로 먼저, 그 아래 챙길 것 줄만의 [내 일 아님].
+  // 줄 ⋯(처리 전 줄마다 하나 — 우클릭도 같은 메뉴). FORGET-줄단추정리(2026-11-29 사용자 결정): 맨 위 [할 일로][업무 노트에][가족 노트에](그 줄에 되는 것만,
+  // noteActsFor), 가는 줄 뒤 [일정으로][다른 노트에], 그 아래 챙길 것 줄만의 [내 일 아님]. 줄 버튼 [이미 함][참고함][무시]는 메뉴에 두지 않는다(notice-box.mjs menuActs 한 곳).
   const rowKind = key => String(key || '').slice(0, 1);
   const more = createAnchoredMenu({id: 'forgetRowMenu', className: 'radar-row-menu', label: '잊지 말기 줄 메뉴', historyKey: 'kptuForgetRowMenu',
     key: trigger => trigger.dataset.forgetMore, canOpen: trigger => !trigger.disabled, row: trigger => trigger.closest('[data-nbx-row]'),
     render: key => {
       const kind = rowKind(key), c = kind === 'c' ? byId(key.slice(2)) : null;
-      const hint = host.querySelector(`[data-nbx-row="${CSS.escape(key)}"] [data-nbx-hint]`)?.dataset.nbxAct || ''; // AI가 고른 버튼은 메뉴에서도 굵게
-      const folded = foldActs({notes: true}).map(([act, label]) => `<button type="button" class="row-act${act === hint ? ' nbx-hint' : ''}" data-nbx-menu-act="${act}">${esc(label)}</button>`).join('');
-      return folded + (c && candidateSource(c) === 'todo'
-        ? '<button type="button" class="row-act" data-forget-menu="not-mine">내 일 아님</button>' : '');
+      const hint = host.querySelector(`[data-nbx-row="${CSS.escape(key)}"] [data-nbx-menu-hint]`)?.dataset.nbxMenuHint || ''; // AI가 고른 버튼은 메뉴에서도 굵게
+      return menuHtml({...menuActs({notes: noteActsFor(kind, fOn)}), hint,
+        extra: c && candidateSource(c) === 'todo' ? '<button type="button" class="row-act" data-forget-menu="not-mine">내 일 아님</button>' : ''});
     },
     onAction: (button, active) => {
       const key = active.trigger.dataset.forgetMore;
@@ -487,6 +486,8 @@ export function mountForgetList(host, {rt = window.KPTURuntime, win = window, st
     paint();
   });
   const api = {refresh, paint,
+    // FORGET-줄단추정리: 업데이트 줄 ⋯(basket.js 메뉴) 맨 위 노트 갈래 — 이 목록 줄 버튼과 같은 판정(noteActsFor, 가족 기능 있을 때만 [가족 노트에]).
+    noteActs: kind => noteActsFor(kind, fOn),
     // S70-57: 맨 위 칸 '잊지 말기에서 찾기'(basket.js registerScreenFind)가 부른다. 같은 글자면 다시 그리지 않는다.
     query: () => query, setQuery: (raw, {again} = {}) => { const next = String(raw ?? ''); if (next === query && !again) return; query = next; paint(); },
     // 처리 전 줄 수(HOME-점잊지말기만): 홈 점·PC 숫자와 같은 공용 forgetOpenCount(inbox-count.js) — 이 목록이 그리는 처리 전 줄의 출처만. 모르면 null.
