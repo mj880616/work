@@ -2064,7 +2064,7 @@ button.icon-btn{ border-color:transparent; background:transparent; box-shadow:no
 :is(button.primary,button.quick-pill-primary,button[data-basket-save],button.home-quick-save,button.fx-pri,button.ql-primary):disabled:not(.icon-btn){ opacity:1 !important; color:var(--kptu-primary-ink) !important; background:var(--kptu-primary-soft) !important; border-color:var(--kptu-primary-soft) !important; background-image:none !important; cursor:not-allowed; }
 
 /* ===== UI-창아래버튼통일(2026-11-07 명진 요청 10:55 '삭제 완료 저장 … 같은 디자인에서의 배리에이션으로 안느껴짐', 시안 docs/design/mockups/sheet-footer-buttons.html 'A') =====
-   창 아래 버튼 줄은 공용 부품 하나다: 팝업·아래에서 올라오는 창의 .modal-action-footer(base-ui.css)와 화면 안 창·칸의 .save-row(위 UI-저장자리). ②(S54-08)에서 이름이 다른 같은 종류의 줄 .home-choice-foot(고르기 창)·.record-sheet-foot(노트 기록 창)·.diary-od-foot(원드라이브 설정 창)도 같은 부품으로 넣었다.
+   창 아래 버튼 줄은 공용 부품 하나다: 팝업·아래에서 올라오는 창의 .modal-action-footer(base-ui.css)와 화면 안 창·칸의 .save-row(위 UI-저장자리). ②(S54-08)에서 이름이 다른 같은 종류의 줄 .home-choice-foot(고르기 창)·.record-sheet-foot(노트 기록 창)·.diary-od-foot(원드라이브 설정 창)도 같은 부품으로 넣었다. DESIGN-반복단추 나머지(2026-11-29 사용자 신고 "단추문제 여기도"): 공용 작은 창(small-form-modal.js)의 .sfm-foot도 같은 부품.
    (작은 확인 말풍선 .kptu-ask-actions는 창이 아니라 누른 자리 옆 말풍선이라 이 가족에 넣지 않는다 — 아래 'UI-반복단추줄이기 확인 상자' 규칙이 따로 작게 정한다.)
    그 줄 안의 ① 주 동작·② 작은 버튼·지우기는 한 가족 — 높이(--ds-compact-height-sm, 누르는 범위는 ::after로 --kptu-touch-target)·모서리(--ds-radius-control)·글자(--ds-text-button / --ds-weight-medium)·
    안쪽 여백(--ds-compact-pad-x)이 똑같고 테두리 선이 없다. 다른 것은 채움 정도 하나뿐이다.
@@ -2073,23 +2073,23 @@ button.icon-btn{ border-color:transparent; background:transparent; box-shadow:no
    자리: 삭제는 줄 왼쪽 끝(글 순서도 맨 앞), 보조는 오른쪽, 저장은 맨 오른쪽(UI-저장자리 그대로). 지우기를 확인하는 창의 주 동작(.primary)은 채움 그대로다.
    화면 CSS에 남은 줄 안 버튼의 높이·바탕·테두리 규칙이 많아(#id·#appView …) 여기 한 곳이 !important로 고정한다(.save-row-start와 같은 방식).
    ③ 글자 버튼·④ 칩·⑥ 아이콘·.mini는 이 가족이 아니다. 재발 방지: tests/sheet-footer-buttons.test.mjs, tests/app-e2e/sheet-footer-buttons.spec.mjs. */
-:is(.modal-action-footer,.save-row,.home-choice-foot,.record-sheet-foot,.diary-od-foot) button:is(.primary,.secondary,.ghost,.danger,.tl-danger,.wd-danger,.ps3-danger,.ps3-danger-btn,.ps3-record-danger,.ps-danger,.ci-delete):not(.icon-btn,.row-act,.ds-chip,.ds-seg-btn,.mini){
+:is(.modal-action-footer,.save-row,.home-choice-foot,.record-sheet-foot,.diary-od-foot,.sfm-foot) button:is(.primary,.secondary,.ghost,.danger,.tl-danger,.wd-danger,.ps3-danger,.ps3-danger-btn,.ps3-record-danger,.ps-danger,.ci-delete):not(.icon-btn,.row-act,.ds-chip,.ds-seg-btn,.mini){
   position:relative !important; box-sizing:border-box !important; height:var(--ds-compact-height-sm) !important; min-height:var(--ds-compact-height-sm) !important;
   padding:0 var(--ds-compact-pad-x) !important; border:0 !important; border-radius:var(--ds-radius-control) !important;
   font-size:var(--ds-text-button) !important; font-weight:var(--ds-weight-medium) !important;
 }
 /* DESIGN-단추정리 ③: 보이는 높이는 --ds-compact-height-sm이지만 누르는 범위는 위아래로 늘려 --kptu-touch-target 그대로. */
-:is(.modal-action-footer,.save-row,.home-choice-foot,.record-sheet-foot,.diary-od-foot) button:is(.primary,.secondary,.ghost,.danger,.tl-danger,.wd-danger,.ps3-danger,.ps3-danger-btn,.ps3-record-danger,.ps-danger,.ci-delete):not(.icon-btn,.row-act,.ds-chip,.ds-seg-btn,.mini)::after{
+:is(.modal-action-footer,.save-row,.home-choice-foot,.record-sheet-foot,.diary-od-foot,.sfm-foot) button:is(.primary,.secondary,.ghost,.danger,.tl-danger,.wd-danger,.ps3-danger,.ps3-danger-btn,.ps3-record-danger,.ps-danger,.ci-delete):not(.icon-btn,.row-act,.ds-chip,.ds-seg-btn,.mini)::after{
   content:""; position:absolute; left:0; right:0; top:calc(50% - var(--kptu-touch-target) / 2); height:var(--kptu-touch-target);
 }
 /* PROFILE-바뀜것없음글자빼기(S62-24): 진한 채움은 누를 수 있을 때만. 누를 수 없는 저장(:disabled)은 위 'WEEKLY-주간정리다듬기 ③' 꺼짐 모양 하나(옅은 주 색 바탕)를 그대로 쓴다 — 전에는 이 줄이 이겨 꺼진 [저장]도 진하게 보였다. */
-:is(.modal-action-footer,.save-row,.home-choice-foot,.record-sheet-foot,.diary-od-foot) button.primary:not(:disabled,.icon-btn,.row-act,.ds-chip,.ds-seg-btn,.mini){ background:var(--kptu-primary) !important; color:var(--kptu-on-primary) !important; }
-:is(.modal-action-footer,.save-row,.home-choice-foot,.record-sheet-foot,.diary-od-foot) button:is(.secondary,.ghost):not(.primary,.danger,.tl-danger,.wd-danger,.ps3-danger,.ps3-danger-btn,.ps3-record-danger,.ps-danger,.ci-delete,.icon-btn,.row-act,.ds-chip,.ds-seg-btn,.mini){ background:transparent !important; box-shadow:none !important; color:var(--kptu-muted) !important; }
-@media (hover:hover){ :is(.modal-action-footer,.save-row,.home-choice-foot,.record-sheet-foot,.diary-od-foot) button:is(.secondary,.ghost):not(:disabled,.primary,.danger,.tl-danger,.wd-danger,.ps3-danger,.ps3-danger-btn,.ps3-record-danger,.ps-danger,.ci-delete,.icon-btn,.row-act,.ds-chip,.ds-seg-btn,.mini):hover{ color:var(--kptu-ink) !important; } }
-:is(.modal-action-footer,.save-row,.home-choice-foot,.record-sheet-foot,.diary-od-foot) button:is(.danger,.tl-danger,.wd-danger,.ps3-danger,.ps3-danger-btn,.ps3-record-danger,.ps-danger,.ci-delete):not(.primary,.icon-btn,.row-act,.ds-chip,.ds-seg-btn,.mini){ background:transparent !important; color:var(--kptu-danger) !important; margin-right:auto !important; margin-left:0 !important; }
+:is(.modal-action-footer,.save-row,.home-choice-foot,.record-sheet-foot,.diary-od-foot,.sfm-foot) button.primary:not(:disabled,.icon-btn,.row-act,.ds-chip,.ds-seg-btn,.mini){ background:var(--kptu-primary) !important; color:var(--kptu-on-primary) !important; }
+:is(.modal-action-footer,.save-row,.home-choice-foot,.record-sheet-foot,.diary-od-foot,.sfm-foot) button:is(.secondary,.ghost):not(.primary,.danger,.tl-danger,.wd-danger,.ps3-danger,.ps3-danger-btn,.ps3-record-danger,.ps-danger,.ci-delete,.icon-btn,.row-act,.ds-chip,.ds-seg-btn,.mini){ background:transparent !important; box-shadow:none !important; color:var(--kptu-muted) !important; }
+@media (hover:hover){ :is(.modal-action-footer,.save-row,.home-choice-foot,.record-sheet-foot,.diary-od-foot,.sfm-foot) button:is(.secondary,.ghost):not(:disabled,.primary,.danger,.tl-danger,.wd-danger,.ps3-danger,.ps3-danger-btn,.ps3-record-danger,.ps-danger,.ci-delete,.icon-btn,.row-act,.ds-chip,.ds-seg-btn,.mini):hover{ color:var(--kptu-ink) !important; } }
+:is(.modal-action-footer,.save-row,.home-choice-foot,.record-sheet-foot,.diary-od-foot,.sfm-foot) button:is(.danger,.tl-danger,.wd-danger,.ps3-danger,.ps3-danger-btn,.ps3-record-danger,.ps-danger,.ci-delete):not(.primary,.icon-btn,.row-act,.ds-chip,.ds-seg-btn,.mini){ background:transparent !important; color:var(--kptu-danger) !important; margin-right:auto !important; margin-left:0 !important; }
 /* 마우스를 올리면 삭제만 옅은 빨강 바탕(저장·보조는 창 안 기존대로 바탕 그대로, 누름은 공용 눌림). */
 @media (hover:hover){
-  :is(.modal-action-footer,.save-row,.home-choice-foot,.record-sheet-foot,.diary-od-foot) button:is(.danger,.tl-danger,.wd-danger,.ps3-danger,.ps3-danger-btn,.ps3-record-danger,.ps-danger,.ci-delete):not(:disabled,.primary,.icon-btn,.row-act,.ds-chip,.ds-seg-btn,.mini):hover{ background:var(--kptu-danger-soft) !important; }
+  :is(.modal-action-footer,.save-row,.home-choice-foot,.record-sheet-foot,.diary-od-foot,.sfm-foot) button:is(.danger,.tl-danger,.wd-danger,.ps3-danger,.ps3-danger-btn,.ps3-record-danger,.ps-danger,.ci-delete):not(:disabled,.primary,.icon-btn,.row-act,.ds-chip,.ds-seg-btn,.mini):hover{ background:var(--kptu-danger-soft) !important; }
 }
 
 /* S67-25 그 자리 풀기: '잠김' 줄(data-lock-here)은 줄 전체를 눌러도 그 자리 PIN 창(lock-pad.js). 줄 끝 [풀기]는 ③ 줄 버튼(row-act) 그대로. */

@@ -239,10 +239,11 @@ test.describe('아이폰', () => {
     await expect(modal.locator('[role="tab"][aria-selected="true"]')).toHaveText('아이폰');
     await expect(modal.locator('.adg-panel')).toContainText('홈 화면에 추가');
     await expect(modal.locator('[data-sfm-cancel]')).toHaveCount(0);
+    await expect(modal.locator('[data-sfm-ok]')).toHaveCount(0); // 닫기만 하는 창: 아래 [닫기] 없이 머리 줄 × 하나
     await shot(page, 'phone-412-5-app-guide-iphone');
     await modal.locator('[data-adg-tab="android"]').click();
     await expect(modal.locator('[data-adg-android]')).toHaveText('안드로이드 앱 내려받기');
-    await modal.locator('[data-sfm-ok]').click();
+    await modal.locator('[data-sfm-close]').click();
     await expect(modal).toHaveCount(0);
   });
 });
