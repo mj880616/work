@@ -168,6 +168,12 @@ test.describe('PHOTO-폰폴더나무 폴드 880 카드 보기', () => {
     await expect(dKid).toHaveClass(/fx-col-1/);
     await expect(dKid).toHaveClass(/fx-kid-first/);
     await expect(page.locator('#photosRoot [data-photos-box="phone"] .photos-fx-kid.fx-kid-first')).toHaveCount(2);
+    // D 판 꼭지도 보인다(첫 줄이 처음 몇 장 줄이어도 잘리지 않음) 
+    const dk = await box(dKid);
+    const dNotch = await dKid.evaluate(el => { const s = getComputedStyle(el, '::before'); return parseFloat(s.left) + parseFloat(s.width) / 2; });
+    d = await box(cardD);
+    expect(Math.abs(dk.x + dNotch - (d.x + d.width / 2))).toBeLessThan(3);
+    expect(await dKid.evaluate(el => getComputedStyle(el).overflowY)).toBe('visible'); // 꼭지가 판 위로 나와도 잘리지 않음
     a = await box(cardA); d = await box(cardD);
     expect(Math.abs(a.y - d.y)).toBeLessThan(1);
     expect(state.errors).toEqual([]);
