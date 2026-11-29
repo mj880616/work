@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {stripPhotoMeta, metaLeft, keepBytes, imageBoxSize, photoOnlyFile, photoTitle, isBoardImage, PHOTO_EDGE} from '../app/note-board-image-model.mjs';
+import {stripPhotoMeta, metaLeft, keepBytes, imageBoxSize, photoOnlyFile, photoOnlyFiles, photoTitle, isBoardImage, PHOTO_EDGE} from '../app/note-board-image-model.mjs';
 
 // S70-32 ② 보드 이미지: 올리기 전 사진 정보(위치) 지우기, 칸 크기, 사진 한 장뿐인 노트, 제목. 바이트는 지어낸 것.
 const seg = (marker, body) => { const len = body.length + 2; return [0xff, marker, len >> 8, len & 0xff, ...body]; };
@@ -77,6 +77,22 @@ test('사진 한 장뿐인 노트만 보드에서 사진 칸', () => {
   assert.equal(photoOnlyFile({raw_text:'', attachments:[photo, photo]}), null);
   assert.equal(photoOnlyFile({raw_text:'', attachments:[{...photo, mime_type:'application/pdf'}]}), null);
   assert.equal(photoOnlyFile({raw_text:'', attachments:[]}), null);
+});
+
+// NOTE-사진만보기: '사진만 있는 노트' 판정 한 곳 — 본문이 비었고(공백만 포함) 첨부가 그림 1장 이상뿐.
+test('사진만 있는 노트 판정(photoOnlyFiles)', () => {
+  const a = {drive_file_id:'a', mime_type:'image/png'}, b = {drive_file_id:'b', mime_type:'image/jpeg'}, pdf = {drive_file_id:'p', mime_type:'application/pdf'};
+  assert.deepEqual(photoOnlyFiles({raw_text:'', attachments:[a]}), [a]);
+  assert.deepEqual(photoOnlyFiles({raw_text:'  \n\t ', attachments:[a, b]}), [a, b]);
+  assert.deepEqual(photoOnlyFiles({raw_text:null, attachments:[b, a]}), [b, a]);
+  assert.deepEqual(photoOnlyFiles({raw_text:'글', attachments:[a]}), []);
+  assert.deepEqual(photoOnlyFiles({raw_text:'', attachments:[a, pdf]}), []);
+  assert.deepEqual(photoOnlyFiles({raw_text:'', attachments:[]}), []);
+  assert.deepEqual(photoOnlyFiles({raw_text:'', attachments:[{mime_type:'image/png'}]}), []);
+  assert.deepEqual(photoOnlyFiles(null), []);
+  // 보드 사진 칸은 같은 판정에서 한 장일 때만.
+  assert.equal(photoOnlyFile({raw_text:'', attachments:[a, b]}), null);
+  assert.equal(photoOnlyFile({raw_text:' ', attachments:[a]}), a);
 });
 
 test('제목·파일 고르기', () => {
