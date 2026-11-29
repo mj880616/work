@@ -56,14 +56,14 @@ for(const width of [1440,884,412]){
     expect((await ids(page,'rest')).at(-1)).toBe('calls');
 
     // 서버 저장 모양은 {bar, rest}뿐이고 아래 칸은 rest 안 'bottom' 표시 뒤(DB 검사가 받는 모양 그대로).
-    const saved=['basket','reading','team','meetings','files','outside','calls','bottom','brief','telegram','arsenal'];
+    const saved=['basket','reading','team','files','outside','calls','bottom','brief','telegram','arsenal'];
     await expect.poll(()=>prefs.value?.menu_layout?.rest).toEqual(saved);
     expect(Object.keys(prefs.value.menu_layout).sort()).toEqual(['bar','rest']);
     await modal(page).locator('[data-close="menuEditModal"]').click();
     await expect(modal(page)).toBeHidden();
 
     const check=async()=>{
-      await expect.poll(()=>sheetOrder(page)).toEqual(['basket','reading','team','meetings','files','outside','calls','LINE','brief','telegram','arsenal']);
+      await expect.poll(()=>sheetOrder(page)).toEqual(['basket','reading','team','files','outside','calls','LINE','brief','telegram','arsenal']);
       await expect.poll(()=>pcSide(page)).toEqual({moved:true,calls:false,feed:['brief','telegram','arsenal'],first:'brief'});
     };
     await check();
@@ -76,7 +76,7 @@ for(const width of [1440,884,412]){
     await openEdit(page,width);
     await modal(page).locator('[data-menu-edit-reset]').click();
     await expect.poll(()=>ids(page,'tail')).toEqual(['calls','telegram','arsenal']);
-    expect(await ids(page,'rest')).toEqual(['basket','reading','team','meetings','files','brief','outside']);
+    expect(await ids(page,'rest')).toEqual(['basket','reading','team','files','brief','outside']);
     await expect.poll(()=>prefs.value?.menu_layout??null).toBeNull();
     await modal(page).locator('[data-close="menuEditModal"]').click();
     await expect.poll(()=>pcSide(page)).toEqual({moved:false,calls:true,feed:['calls','telegram','arsenal'],first:'calls'});

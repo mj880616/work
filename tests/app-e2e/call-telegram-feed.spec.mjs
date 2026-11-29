@@ -110,7 +110,7 @@ test('PC 1280: 사이드바 맨 아래 [통화]·[텔레그램 소식], 자주 �
  expect(below).toBe(true);
  // 하단 탭은 늘지 않는다.
  await page.setViewportSize({width:390,height:860});
- await expect(page.locator('.mobile-tabs > button')).toHaveText(['홈','잊지 말기','일정','사업 관리','조직 관리','메뉴']);
+ await expect(page.locator('.mobile-tabs > button')).toHaveText(['홈','잊지 말기','일정','조직·사업','메뉴']); // NAV-조직사업합침: 저장된 두 칸은 한 칸으로
  expect(f.errors).toEqual([]);
 });
 

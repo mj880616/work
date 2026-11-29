@@ -209,7 +209,9 @@ for (const width of [360, 412]) {
     const state = makeState(LONG_WORDS);
     await open(page, state, width);
     const title = page.locator('#appView > .mobile-shell-header [data-mobile-view-name]'); // S70-57: 이름은 앱 머리 줄
-    await expect(title).toHaveText(LONG_WORDS.menu_biz);
+    // NAV-조직사업합침: 앱 머리 줄 이름은 메뉴 이름 '조직·사업', 고친 이름은 그 아래 큰 탭 줄(넘치면 그 줄 안에서만 옆으로 밀림 — 공용 ⑤).
+    await expect(title).toHaveText('조직·사업');
+    await expect(page.locator('#meetingsView [data-orgbiz-tabs] [data-view="meetings"]')).toHaveText(LONG_WORDS.menu_biz);
     await expect(page.locator(CHIP)).toBeVisible({ timeout: 10000 });
     await page.locator(CHIP).click();
     await expect(page.locator('#reportAreaSelect')).toHaveText(new RegExp(LONG_WORDS.area));
@@ -229,9 +231,9 @@ for (const width of [360, 412]) {
       await page.goto(`${appOrigin}/app/?view=${view}`);
       await expect(page.locator('#appView')).toHaveClass(/kptu-ui-ready/, { timeout: 15000 });
       await page.waitForTimeout(300);
-      if (word) await expect(page.locator('#appView > .mobile-shell-header [data-mobile-view-name]')).toHaveText(word);
+      if (word) await expect(page.locator('#teamView [data-orgbiz-tabs] [data-view="team"]')).toHaveText(word);
       const cut = await page.evaluate(() => [...document.querySelectorAll('#appView button, #appView select')]
-        .filter(e => e.getClientRects().length && getComputedStyle(e).visibility !== 'hidden')
+        .filter(e => e.getClientRects().length && getComputedStyle(e).visibility !== 'hidden' && !e.closest('[data-orgbiz-tabs]')) // 큰 탭 줄은 그 줄 안 가로 밀기(아래 noPageScroll이 쪽 넘침을 본다)
         .map(e => ({ id: e.id || e.className, r: e.getBoundingClientRect() }))
         .filter(x => x.r.top < 140 && x.r.bottom > 0 && x.r.width > 2 && x.r.right > innerWidth + 0.5).map(x => x.id));
       expect(cut, view).toEqual([]);
