@@ -10,7 +10,7 @@ import {SOURCES, SOURCE_NAME, SHELVES, SHELF_NAME, SYNC_EVERY_MS, SHELF_LIMIT, F
   placeOf, whereOf, cleanQuery, findSummary, errorText, failReason, moveCheck, pickRange, groupBySource, touchedFolders, moveTargetOk,
   trashAsk, writeDoneText, writeErrorText, twinRows, TWIN_LIMIT, xferPlan, xferBig, sameNameRows, sameNameAsk, bigAsk, destTitle, destButton, destName,
   pushRecentDest, recentDestOf, xferLine, xferPercent, xferDoneText, XFER_BIG_HOW,
-  jobsActive, jobReason, jobStatusText, jobLine, jobPercent, jobStrip, jobsTitle, jobAction, mergeJobs, newlyDone, deviceJobOnReopen,
+  jobsActive, jobReason, jobStatusText, jobLine, jobPercent, jobStrip, jobsTitle, jobAction, jobCancelable, jobsToCancel, dropJobs, mergeJobs, newlyDone, deviceJobOnReopen,
   UPLOAD_BIG_HOW, UPLOAD_REOPEN_TEXT, upDropText, upStartText, uploadPlan, upBig, upSameName, sameUpFile, upPiece, deviceHint, upResultId,
   starWant, starLabel, applyStars, boxRows, MEDIA_PREVIEW_MAX, HWP_PREVIEW_MAX, HWP_PREVIEW_PAGES, mediaMime, stepFile, pathCopyText, treeFileSkipText, treeBigAsk, treeDoneText, TREE_MOVE_NOTE,
   TREE_DEV_MOVE_NOTE, treeDevKeptText, treeDevDoneText, LIB_TREE_MAX, LIB_TREE_BYTES, libTreeTooBigText, UPLOAD_MAX_BYTES} from './files-model.mjs';
@@ -111,6 +111,7 @@ installDragEdgeScroll();
 // FILES-통합 2-② 전송 목록(S49-28, 명진 결정 H-4·H-6, 시안 ⑤⑧): 복사와 다른 저장소로 옮기기는 서버 작업표(Edge job_add → app_cloud_jobs)에 한 건 = 한 줄로 넣고
 //   서버가 화면을 닫아도 차례로 잇는다(200MB 넘는 것은 [그래도 보내기]를 누른 것만 10MB 조각씩). 같은 저장소 안 옮기기는 지금처럼 move 한 번.
 //   하단바 위 전송 줄을 누르면 전송 목록(폰: 하단바 위 칸, PC: 오른쪽 아래 작은 칸) — 줄마다 진행 막대·[멈춤]/[이어 하기]/[다시], '모두 멈춤'.
+//   멈춘·실패한 줄은 [취소](확인 한 번, 되돌리기 없음 — 남은 전송만 끝내고 보낸 파일은 그대로), 머리 '멈춘 것 모두 취소'(FILES-전송취소).
 //   목록은 서버(job_list)에서 읽어 그린다. 보내는 것이 있는 동안만 2초마다 다시 읽고(화면이 보일 때만), 다시 열면 서버 목록으로 이어 보인다. 기기 저장 없음.
 // FILES-통합 2-③ 두 칸(S49-30, 명진 결정 H-2, 시안 ⑥⑧): 폴드 펼침(600~1199, S51-18 전에는 761~)·PC(1200~)에서 위 줄 [두 칸]. 폴드 펼침은 기본 두 칸, PC는 기본 한 칸(나무·목록·미리보기),
 //   폰(600px 미만)은 늘 한 칸. 켬은 서버 view_prefs.files_two(기기 종류별 · 폭 종류별, files-panes-model.mjs). 상태는 '칸 2개'(state.panes) — 한 칸 화면은 같은 코드로 칸 0 하나만 그린다.
@@ -3426,6 +3427,31 @@ async function jobsDo(action, ids) {
     if (action === 'job_resume') setTimeout(() => { if (state.scope === scope) loadJobs(); }, 600);
   } catch (e) { if (state.scope === scope) notify(writeErrorText(codeOf(e)), {error: true, record: false}); }
 }
+// FILES-전송취소: 멈춘·실패한 줄을 끝내고 목록에서 뺀다. 되돌리기가 없어 K1 한 규칙(confirmDelete)으로 한 번 묻는다.
+//   서버(job_cancel)가 그 작업공간·그 사람 줄인지 다시 보고, 끝낸 줄 id만 돌려준다. 이미 보낸 파일·원본은 지우지 않는다.
+async function jobsCancel(ids, anchor) {
+  const list = state.jobs.filter(j => ids.includes(j.id) && jobCancelable(j));
+  if (!list.length) return;
+  const one = list.length === 1;
+  const ok = await confirmDelete({undo: false, ask: () => askConfirm(anchor, {
+    text: one ? `'${list[0].name}' 전송을 취소할까요?` : `멈춘 전송 ${list.length}개를 모두 취소할까요?`,
+    note: '이미 보낸 파일은 지우지 않고, 남은 전송만 끝내요', ok: '전송 취소', cancel: '닫기', danger: true})});
+  if (!ok) return;
+  const scope = state.scope, want = list.map(j => j.id);
+  try {
+    let gone = [];
+    for (let i = 0; i < want.length; i += 200) {
+      const d = await rt().api(FN, {method: 'POST', body: {action: 'job_cancel', confirm: true, ids: want.slice(i, i + 200)}, singleFlight: false, timeoutMs: 30000});
+      gone = gone.concat(Array.isArray(d?.cancelled) ? d.cancelled : []);
+    }
+    if (state.scope !== scope) return;
+    for (const id of gone) upFiles.delete(id);
+    up.queue = up.queue.filter(q => !gone.includes(q.id));
+    setJobs(dropJobs(state.jobs, gone));
+    if (gone.length < want.length) loadJobs();
+    if (gone.length) notify(one ? '전송을 취소했어요' : `전송 ${gone.length}개를 취소했어요`, {record: false});
+  } catch (e) { if (state.scope === scope) notify(writeErrorText(codeOf(e)), {error: true, record: false}); }
+}
 function openJobs() {
   state.jobsOpen = true;
   jobsLayer ||= window.KPTURouter?.layer?.open('files-jobs', {reopen: () => { state.jobsOpen = true; paintJobs(); paintXfer(); paintAsk(); }, close: () => { jobsLayer = null; state.jobsOpen = false; paintJobs(); paintXfer(); paintAsk(); return true; }}) || null;
@@ -3436,13 +3462,14 @@ function openJobs() {
 function closeJobs() { const l = jobsLayer; jobsLayer = null; state.jobsOpen = false; paintJobs(); paintXfer(); paintAsk(); l?.close(); }
 const JOB_BTN = {pause: '멈춤', resume: '이어 하기', retry: '다시', reup: '이어 업로드'};
 function jobRowHtml(j) {
-  const act = jobAction(j), pc = jobPercent(j), hint = deviceHint(j, upFiles.has(j.id));
+  const act = jobAction(j), stop = jobCancelable(j), pc = jobPercent(j), hint = deviceHint(j, upFiles.has(j.id));
   const bar = j.status === 'running' || (j.status === 'paused' && j.sent_bytes > 0) ? `<span class="fx-job-pg" aria-hidden="true"><i style="width:${pc}%"></i></span>` : '';
   const kr = {is_folder: j.is_folder, name: j.name, mime: ''};
   return `<li class="fx-job fx-job-${esc(j.status)}" data-fx-job="${esc(j.id)}"><span class="fx-ico" data-kind="${kindOf(kr)}" aria-hidden="true">${kindIco(kr)}</span>`
     + `<span class="fx-job-t"><span class="fx-job-nm">${esc(j.name)}</span><small>${esc([jobLine(j), hint].filter(Boolean).join(' · '))}</small>${bar}</span>`
     + `<span class="fx-job-st">${esc(jobStatusText(j))}</span>`
-    + (act ? `<span class="row-acts"><button type="button" class="row-act is-now" data-fx-job-act="${act}" data-fx-job-id="${esc(j.id)}">${JOB_BTN[act]}</button></span>` : '') + '</li>';
+    + (act || stop ? `<span class="row-acts">${act ? `<button type="button" class="row-act is-now" data-fx-job-act="${act}" data-fx-job-id="${esc(j.id)}">${JOB_BTN[act]}</button>` : ''}`
+      + (stop ? `<button type="button" class="row-act is-danger" data-fx-job-cancel="${esc(j.id)}" aria-label="${esc(`'${j.name}' 전송 취소`)}">취소</button>` : '') + '</span>' : '') + '</li>';
 }
 function paintJobs() {
   const box = $('[data-fx-jobs]');
@@ -3451,11 +3478,13 @@ function paintJobs() {
   box.hidden = false; root.classList.add('fx-jobs-open');
   const list = state.jobs, active = jobsActive(list), paused = list.some(j => j.status === 'paused' && j.origin !== 'device');
   const all = active ? '<button type="button" class="mini" data-fx-jobs-all="pause">모두 멈춤</button>' : paused ? '<button type="button" class="mini" data-fx-jobs-all="resume">모두 이어 하기</button>' : '';
+  // FILES-전송취소: 멈추거나 못 보낸 줄이 있으면 '모두 멈춤'·'모두 이어 하기' 옆에 같은 꼴로.
+  const stopAll = jobsToCancel(list).length ? '<button type="button" class="mini" data-fx-jobs-cancel>멈춘 것 모두 취소</button>' : '';
   const asking = state.ask && !state.xfer ? askHtml(state.ask) : '';
   // 2초마다 다시 그려도 누르던 단추의 포커스를 잃지 않게(키보드·화면 읽기).
-  const f = document.activeElement, keep = f && box.contains(f) ? ['data-fx-job-id', 'data-fx-job-act', 'data-fx-jobs-all', 'data-fx-jobs-close', 'data-fx-ask']
+  const f = document.activeElement, keep = f && box.contains(f) ? ['data-fx-job-id', 'data-fx-job-act', 'data-fx-job-cancel', 'data-fx-jobs-all', 'data-fx-jobs-cancel', 'data-fx-jobs-close', 'data-fx-ask']
     .filter(n => f.hasAttribute(n)).map(n => `[${n}="${CSS.escape(f.getAttribute(n))}"]`).join('') : '';
-  box.innerHTML = `<div class="fx-jobs-h"><span id="fxJobsTitle">${esc(jobsTitle(list, state.jobsBatch))}</span>${all}<button type="button" class="mini" data-fx-jobs-close aria-label="닫기">✕</button></div>${asking}`
+  box.innerHTML = `<div class="fx-jobs-h"><span id="fxJobsTitle">${esc(jobsTitle(list, state.jobsBatch))}</span>${all}${stopAll}<button type="button" class="mini" data-fx-jobs-close aria-label="닫기">✕</button></div>${asking}`
     + (list.length ? `<ul class="fx-jobs-list">${list.map(jobRowHtml).join('')}</ul>` : '<p class="fx-jobs-none">보낸 것이 없어요(하루 지난 것은 삭제돼요).</p>');
   if (keep) (box.querySelector(keep) || box.querySelector('[data-fx-jobs-close]'))?.focus({preventScroll: true});
 }
@@ -4332,6 +4361,8 @@ root?.addEventListener('click', event => {
   if (b.matches('[data-fx-xfer-retry]')) { const ids = jobStrip(state.jobs, state.jobsBatch)?.retry || []; if (ids.length) jobsDo('job_resume', ids); return; }
   if (b.matches('[data-fx-jobs-close]')) { closeJobs(); return; }
   if (b.matches('[data-fx-jobs-all]')) { jobsDo(b.dataset.fxJobsAll === 'pause' ? 'job_pause' : 'job_resume'); return; }
+  if (b.matches('[data-fx-job-cancel]')) { jobsCancel([b.dataset.fxJobCancel], b); return; }
+  if (b.matches('[data-fx-jobs-cancel]')) { jobsCancel(jobsToCancel(state.jobs), b); return; }
   if (b.matches('[data-fx-job-act="reup"]')) { reupload(b.dataset.fxJobId); return; }
   if (b.matches('[data-fx-job-act]')) { jobsDo(b.dataset.fxJobAct === 'pause' ? 'job_pause' : 'job_resume', [b.dataset.fxJobId]); return; }
   if (b.matches('[data-fx-upload]')) { const inp = $('[data-fx-file]'); if (inp && hereDest()) { state.upTo = null; inp.value = ''; inp.click(); } return; }

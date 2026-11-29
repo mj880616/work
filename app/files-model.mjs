@@ -564,7 +564,7 @@ export function jobLine(j) {
   const parts = [`${from} → ${to}${j.kind === 'move' ? ' 옮기기' : ''}`];
   if (j.size_bytes) parts.push(sizeText(j.size_bytes));
   if (j.status === 'failed') parts.push(jobReason(j.error_code));
-  else if (j.status === 'skipped') parts.push('같은 이름이라 건너뜀');
+  else if (j.status === 'skipped') parts.push(j.error_code === 'cancelled' ? '취소함' : '같은 이름이라 건너뜀');
   else if (j.status === 'done' && j.result_name && j.result_name !== j.name) parts.push(`'${j.result_name}'로`);
   else if (j.status === 'done' && j.kept_original) parts.push('원본은 남겼어요');
   return parts.join(' · ');
@@ -606,6 +606,15 @@ export function jobAction(j) {
   if (j.status === 'paused') return 'resume';
   if (j.status === 'failed') return 'retry';
   return '';
+}
+// FILES-전송취소: 줄 [취소] — 멈춤·실패 줄(이 화면에 그렇게 보이는 줄, 다른 탭의 기기 줄 포함)만. 보내는 중·기다림은 먼저 [멈춤].
+export const jobCancelable = j => !!j && (j.status === 'paused' || j.status === 'failed');
+// 머리 '멈춘 것 모두 취소'가 보낼 줄 id(화면에 멈춤·실패로 보이는 것만 — 이 탭이 올리는 중인 줄은 넣지 않는다).
+export const jobsToCancel = jobs => (jobs || []).filter(jobCancelable).map(j => j.id);
+// 서버가 끝낸(취소한) 줄을 목록에서 뺀다.
+export function dropJobs(jobs, ids) {
+  const gone = new Set(ids || []);
+  return gone.size ? (jobs || []).filter(j => !gone.has(j?.id)) : (jobs || []);
 }
 // 노트북·PC(H-6): 기기가 낀 전송(origin device — PC에서 올리기, 2-④)은 화면을 닫으면 '일시 정지'로 남고 다시 열면 남은 조각부터.
 //   다시 열었을 때 그 줄을 어떻게 볼지: 보내는 중이었던 것은 멈춤으로(이 기기가 다시 시작해야 함), 나머지는 그대로.
