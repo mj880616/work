@@ -1053,7 +1053,7 @@ for(const width of [390,1440])test(`[주간 정리] 탭: 상집보고 순서(1. 
  await expect(weekly(page,'orgs')).not.toContainText('진행상황 업데이트');
  // 5. 주요 일정: 다음 주 월요일부터 2주(10/12~10/25), 일 | 시간/내용/장소 | 참석자, 휴가는 표 아래 ※ 줄, 일기 표시 일정은 없다.
  const cal=weekly(page,'calendar');
- await expect(cal.locator('h5')).toHaveText('10월 12일(월) ~ 10월 25일(일) · 다음 주 월요일부터 2주');
+ await expect(cal.locator('h5')).toHaveText('10월 12일(월) ~ 10월 25일(일)');
  // WEEKLY-일정정돈 A: 머리줄 없이 날짜별 묶음(날짜 칸 한 번), 칸 안은 시간 · 내용 · 장소(둘째 줄).
  await expect(cal.locator('thead')).toHaveCount(0);
  await expect(cal.locator('tbody th')).toHaveText(['10.13.(화)','10.14.(수) ~ 10.15.(목)']);
@@ -1125,7 +1125,7 @@ test('[주간 정리] 주 넘기기: 빈 주는 칸마다 빈 안내, [이번 �
  // 참고 재료 묶음은 없다(WEEKLY-주간정리다듬기 ④).
  await expect(page.locator('#journalRoot [data-journal-weekly-quiet-notes]')).toHaveCount(0);
  // 5. 주요 일정은 그 주 다음 월요일부터 2주(10/19~11/1)로 다시 읽는다.
- await expect(weekly(page,'calendar').locator('h5')).toHaveText('10월 19일(월) ~ 11월 1일(일) · 다음 주 월요일부터 2주');
+ await expect(weekly(page,'calendar').locator('h5')).toHaveText('10월 19일(월) ~ 11월 1일(일)');
  await expect(page.locator('#journalRoot [data-weekly-flow-top] .weekly-flow-top-text')).toContainText('10.19.(월)');
  await expect(weekly(page,'calendar').locator('tbody th')).toHaveText(['10.27.(화)']);
  await expect(weekly(page,'calendar').locator('[data-journal-weekly-vacation]')).toHaveText('※ 휴가: 10/23(금) 연차');
@@ -3900,6 +3900,9 @@ for(const width of [412,1440])test(`[주간 정리] 5. 주요 일정·참고 [+ 
  const head=await calBox(page).locator(':scope > h5').boundingBox(),add=await calBox(page).locator('[data-journal-hand-add="calendar"]').boundingBox();
  // WEEKLY-일정정돈 A: 머리 글자가 길어 한 줄에 다 못 들어가면 단추 묶음이 머리 바로 아래 줄 오른쪽으로(머리 글자는 접거나 자르지 않음).
  expect(headLine(head,add)).toBe(true);expect(add.x+add.width).toBeGreaterThan(head.x+head.width/2);expect(add.height).toBeLessThanOrEqual(32);
+ // WEEKLY-파일칸고정풀기 덧붙임(사용자 11/29 06:46 "· 다음 주 월요일부터 2주 문구는 불필요"): 머리 줄은 날짜 범위만, 폰 412에서도 글자 한 줄.
+ await expect(calBox(page).locator(':scope > h5')).toHaveText('10월 12일(월) ~ 10월 25일(일)');
+ expect(await calBox(page).locator(':scope > h5').evaluate(h=>{const r=document.createRange();r.selectNodeContents(h);return new Set([...r.getClientRects()].filter(x=>x.width>0).map(x=>Math.round(x.top))).size;})).toBe(1);
  // 더하기: 날짜(표의 2주 안만)·시간·내용·장소 — 2) 주요 일정 줄과 같은 칸. 날짜가 2주 밖이면 저장하지 않는다.
  await calBox(page).locator('[data-journal-hand-add="calendar"]').click();
  await expect(handField(page,'day')).toHaveAttribute('type','date');
