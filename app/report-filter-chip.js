@@ -88,6 +88,8 @@ function bind(){
 export function paintReportFilterChip(){
   const chip=chipEl();if(!chip)return;bind();
   // 창 안 줄 앞 이름(사업영역은 사람마다 고친 이름)은 team.js renderReportSelects가 쓴다(FILTER-전체글자).
+  // 이름 칸은 짝 상자(바로 뒤 select·기간 칸)와 같이 보이고 빠진다 — 상자를 그린 직후 같은 차례에 맞춘다.
+  document.querySelectorAll('#reportFilterBar>.report-filter-name').forEach(n=>{const off=!!n.nextElementSibling?.hidden;if(n.hidden!==off)n.hidden=off});
   const text=filterChipText(parts()),label=chip.querySelector('.report-filter-chip-text');
   if(label&&label.textContent!==text)label.textContent=text;
   chip.classList.toggle('is-on',text!==FILTER_CHIP_ALL);chip.setAttribute('aria-label',`걸러보기: ${text}`);
