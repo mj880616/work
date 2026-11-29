@@ -350,7 +350,7 @@ for(const width of [412,1280])test(`[참고함]: 줄이 빠지고 '참고했어�
   await pressRowAct(page,line(page,`c:${cid(1)}`),'noted');
   await expect.poll(()=>feedback.length).toBe(3);expect(feedback[2]).toMatchObject({candidate_id:cid(1),outcome:'noted'});
   await page.reload();
-  await page.waitForFunction(()=>typeof window.KPTURouter?.go==='function');
+  await expect(page.locator('#appView')).toHaveClass(/kptu-ui-ready/,{timeout:20000});
   await page.evaluate(()=>window.KPTURouter.go('basket'));
   await expect(page.locator('#basketView [data-forget-section]')).toBeVisible();
   await expect(line(page,`c:${cid(3)}`)).toHaveCount(0);

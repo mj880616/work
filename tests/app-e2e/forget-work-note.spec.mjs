@@ -80,7 +80,7 @@ for(const width of [412,1280])test(`가족 기능 없는 계정: [업무 노트�
   await expect(row.locator('[data-nbx-act="note-work"]')).toHaveText('업무 노트에');
   await expect(page.locator('#basketView [data-nbx-act="note-family"]')).toHaveCount(0);
   await expect(page.locator('#basketView [data-nbx-act="note"]')).toHaveCount(0);
-  if(width<761)await expect(row.locator('.nbx-acts > button:visible')).toHaveText(['할 일로','업무 노트에','이미 함','⋯']);
+  if(width<761)await expect(row.locator('.nbx-acts > button:visible')).toHaveText(['할 일로','업무 노트에','이미 함','참고함','⋯']);
   expect(f.famCalls).toBe(0);
   await expect(workBox(page)).toBeHidden(); // 업무 노트가 아직 없으면 칸 없음
   const sw=await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth);expect(sw).toBe(true);
@@ -133,7 +133,7 @@ for(const width of [412,1280])test(`가족 기능 계정: 가족 줄은 [가족 
   await expect(fam.locator('[data-nbx-act="note-work"]')).toHaveCount(0);
   await expect(fam.locator('[data-nbx-act="note-family"]')).toBeVisible();
   await expect(line(page,`c:${cid(1)}`).locator('[data-nbx-act="note-work"],[data-nbx-act="note-family"]')).toHaveText(['업무 노트에','가족 노트에']);
-  if(width<761)await expect(fam.locator('.nbx-acts > button:visible')).toHaveText(['할 일로','가족 노트에','이미 함','⋯']);
+  if(width<761)await expect(fam.locator('.nbx-acts > button:visible')).toHaveText(['할 일로','가족 노트에','이미 함','참고함','⋯']);
   if(width>=761)await line(page,`c:${cid(1)}`).locator('.nbx-body').hover();
   await shot(page,`rows-${width}`);
   await fam.locator('[data-nbx-act="note-family"]').click();
