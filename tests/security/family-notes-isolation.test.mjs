@@ -67,7 +67,11 @@ test('잊지 말기 자료는 홈 한 줄(숫자만)과 잊지 말기 한 목록
  assert.deepEqual(users,['app/family-notes-data.js','app/family-notes-model.mjs','app/forget-list.js','app/home-summary.js'],users.join(', '));
  // S52-20 ②: 홈은 '잊지 말기' 한 줄의 숫자만 센다(내용은 그리지 않음). 옛 홈 칸(home-family.js)은 지웠다.
  const hs=readFileSync(join(root,'app/home-summary.js'),'utf8');
- assert.match(hs,/readNotes\(rt, ws\)\)\.length/);
+ assert.match(hs,/return await readNotes\(rt, ws\);/);
+ // HOME-점잊지말기만: 가족 줄은 공용 셈(inbox-count.js forgetOpenCount)으로 넘겨 줄 수만 센다 — 내용은 읽지 않는다.
+ const ic=readFileSync(join(root,'app/inbox-count.js'),'utf8');
+ assert.match(ic,/Array\.isArray\(family\) \? family\.length : 0/);
+ assert.doesNotMatch(ic,/family\.(?!length)|\.body\b|metaLine|noteLine/,'셈 함수는 가족 줄 내용을 보지 않는다');
  assert.doesNotMatch(hs,/n\.body|\.body\b|metaLine|noteLine/,'홈 한 줄은 가족 줄 내용을 그리지 않는다');
  const list=readFileSync(join(root,'app/forget-list.js'),'utf8');
  assert.doesNotMatch(list,/ai-assist|basket-ai|weekly|ledger-|journal-data|journal-hwpx|\/export|ai_export/i,'잊지 말기 한 목록은 가족 줄을 AI·원장·주간보고·내보내기 길에 넘기지 않는다');
