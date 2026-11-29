@@ -399,7 +399,7 @@ async function finishSession(){
     savedFiles=r.files;note='';step='';state='saved';
     pending=pending.filter(s=>s.session_id!==sessionId);
     paint();
-    notify(`자료실 '${r.folder}' 폴더에 저장했어요`);
+    notify(`업무 자료 '${r.folder}' 폴더에 저장했어요`);
     void loadPending(true);
   }catch(e){
     console.warn('recording save failed',e?.status||'',e?.code||'');

@@ -17,8 +17,8 @@ const $=sel=>document.querySelector(sel);
 // 줄을 누르면 그 화면(?view=profile&pane=…, 라우터 한 겹), 뒤로가기·‹는 내 프로필로. 줄은 공용 설정 줄 부품(settings-list.mjs)이 그린다.
 // 화면 하나에 한 장(data-ps-page)만 보이고, 어떤 장이 보일지는 이 파일의 show() 하나가 정한다(라우터의 sub와 같음).
 // 각 장 안은 지금처럼 각 모듈이 그리고 바로 서버에 저장한다(아래 load*). 맨 아래 큰 [저장]은 없다: 이름도 바꾸면 바로 저장.
-const PAGES=['name','home','push','backup','drive','mcp','account','status'];
-const PAGE_TITLE={name:'이름',home:'홈 칸',push:'알림 설정',backup:'내 기록 백업',drive:'구글 드라이브',mcp:'Claude 읽기 연결',account:'계정',status:'사용 현황'};
+const PAGES=['name','home','tone','push','backup','drive','mcp','account','status'];
+const PAGE_TITLE={name:'이름',home:'홈 칸',tone:'탭·거르기 바탕색',push:'알림 설정',backup:'내 기록 백업',drive:'구글 드라이브',mcp:'Claude 연결',account:'계정',status:'사용 현황'};
 const titleOf=key=>PAGE_TITLE[key];
 // 모듈이 알려 주는 첫 화면 요약(오른쪽 회색 글). show=false면 그 줄을 그리지 않는다(드라이브 연결 없음·Claude 연결 행 없음·사용 현황 줄 없음 — 서버 답이 정함).
 // known=false: 아직 서버 답을 못 받음(그동안은 주소로 바로 연 그 장을 닫지 않는다).
@@ -30,6 +30,7 @@ const pageBody=key=>PAGE_BODY[key]||'';
 const PAGE_BODY={
   name:`<div class="sl-group"><div class="sl-row"><input id="psName" type="text" placeholder="이름" aria-label="이름" autocomplete="off"></div></div><p class="sl-note">닉네임 써도 돼요</p><p class="sl-status" id="psNameState" role="status" aria-live="polite"></p>`,
   home:'<div id="psHomeOffPanel"></div>',
+  tone:'<div id="psPickTonePanel"></div>',
   push:'<div id="psPushPanel"></div>',
   backup:'<div id="psBackupPanel"></div>',
   drive:'<div id="psDriveFoldersPanel"></div>',
@@ -48,7 +49,7 @@ function renderRoot(){
   const show=key=>summaries[key]?.show!==false;
   const text=key=>summaries[key]?.text||'';
   root.innerHTML=sl.groupHtml([nav('name',saved.name)])
-    +sl.groupHtml([nav('home',text('home')),nav('push',text('push'))],{title:'앱'})
+    +sl.groupHtml([nav('home',text('home')),nav('tone',text('tone')),nav('push',text('push'))],{title:'앱'})
     +sl.groupHtml([nav('backup',text('backup')),show('drive')&&nav('drive',text('drive')),show('mcp')&&nav('mcp',text('mcp'))],{title:'자료'})
     +sl.groupHtml([nav('account',''),show('status')&&nav('status','')]);
 }
@@ -93,6 +94,7 @@ async function load(){
   void loadDriveFolders();
   void loadMcpRead();
   void loadHomeOff();
+  void loadPickTone();
   return true;
 }
 // S71-34 PROFILE-주간캘린더칸삭제(명진 11/26): '주간 정리 일정 캘린더' 칸은 없앴다. 주간 정리는 모든 캘린더 일정을 읽고, 이미 저장된 값
@@ -116,10 +118,12 @@ const loadPush=()=>loadPart('push','#psPushPanel',host=>import('./phone-push-set
 const loadBackup=()=>loadPart('backup','#psBackupPanel',host=>import('./record-backup.js').then(m=>m.mountRecordBackup(host,{rt,onSummary:summaryTo('backup')})));
 // S69-41: '구글 드라이브' 장(앱이 쓰는 드라이브 폴더 + 열기 ↗)은 drive-folders-panel.js. 드라이브 연결이 없거나 읽기가 실패하면 첫 화면 줄이 없다.
 const loadDriveFolders=()=>loadPart('drive','#psDriveFoldersPanel',host=>import('./drive-folders-panel.js').then(m=>m.mountDriveFolders(host,{rt,account:()=>user?.email||'',onSummary:summaryTo('drive')})));
-// MCP-Claude읽기 M-5: 'Claude 읽기 연결' 장은 mcp-read-settings.js. 설정 행이 있는 작업공간에서만 첫 화면 줄이 있다(행은 SQL로만, 설계 7.6).
+// MCP-Claude읽기 M-5: 'Claude 연결' 장(2026-11-28 옛 이름 'Claude 읽기 연결')은 mcp-read-settings.js. 설정 행이 있는 작업공간에서만 첫 화면 줄이 있다(행은 SQL로만, 설계 7.6).
 const loadMcpRead=()=>loadPart('mcp','#psMcpReadPanel',host=>import('./mcp-read-settings.js').then(m=>m.mountMcpReadSettings(host,{rt,onSummary:summaryTo('mcp')})));
 // S67-52 HOME-칸끄기: '홈 칸' 장(끌 수 있는 칸마다 스위치 — 서버 화면 기억 view_prefs.home_off에 바로 저장)은 home-off.js.
 const loadHomeOff=()=>loadPart('home','#psHomeOffPanel',host=>import('./home-off.js').then(m=>m.mountHomeOffSettings(host,{onSummary:summaryTo('home')})));
+// VIEW-탭거르기통일: '탭·거르기 바탕색' 장(색 칸 열다섯 — 서버 화면 기억 view_prefs.pick_tone에 바로 저장, 모든 화면에 바로 반영)은 pick-tone.js.
+const loadPickTone=()=>loadPart('tone','#psPickTonePanel',host=>import('./pick-tone.js').then(m=>m.mountPickToneSettings(host,{onSummary:summaryTo('tone')})));
 function emitProfileChange(){window.dispatchEvent(new CustomEvent('kptu:profile-updated'));window.__KPTU_RELOAD_TEAM_MEMBERS__?.()}
 // 이름: 바꾸면 바로 저장(칸을 벗어날 때·Enter·장을 떠날 때). 빈 이름은 저장하지 않고 저장된 이름으로 되돌린다. 저장은 한 줄로 세운다.
 let nameChain=Promise.resolve(),nameSaving=false,nameTimer=null;

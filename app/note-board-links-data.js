@@ -149,6 +149,7 @@ const needsLines = body => LINE_KEYS.some(k => body[k] != null) || body.shape ==
 // 노트 화면 하나가 쓰는 연결선·글 상자 모음(한 작업공간). scope(): 지금 작업공간 표시(바뀌면 늦은 답은 버림). onChange: 다시 그리기. toast: 알림 한 줄.
 export function createBoardLinks({rt = window.KPTURuntime, scope = () => null, onChange = () => {}, toast = () => {}} = {}) {
   let links = [], texts = [], ready = false, v2 = false, lines = false, textsReady = false, mindmap = false, frame = false, decor = false, branch = false, missing = false, loading = null, loadedFor;
+  const aliases = new Map(); // BOARD-다시실행: 되살린 칸의 옛 id → 새 id(idNow)
   async function load(force = false) {
     const owner = scope();
     if (!force && loadedFor === owner) return loading; // 한 작업공간에 한 번(실패해도 다시 그릴 때마다 묻지 않음 — 선을 그으려 하면 알림)
@@ -216,7 +217,7 @@ export function createBoardLinks({rt = window.KPTURuntime, scope = () => null, o
   const branchOf = id => { const out = new Set([id]); let grew = true; while (grew) { grew = false; for (const t of texts) if (t.parent_id && out.has(t.parent_id) && !out.has(t.id)) { out.add(t.id); grew = true; } } return out; };
   const api = {
     load,
-    reset() { links = []; texts = []; ready = false; v2 = false; lines = false; textsReady = false; mindmap = false; frame = false; decor = false; branch = false; missing = false; loadedFor = undefined; },
+    reset() { aliases.clear(); links = []; texts = []; ready = false; v2 = false; lines = false; textsReady = false; mindmap = false; frame = false; decor = false; branch = false; missing = false; loadedFor = undefined; },
     mindmapReady:() => mindmap,
     frameReady:() => mindmap && frame,
     decorReady:() => mindmap && frame && decor,
@@ -303,24 +304,29 @@ export function createBoardLinks({rt = window.KPTURuntime, scope = () => null, o
       } catch { if (owner === scope()) await failed('상자를 바꾸지 못했어요. 다시 불러올게요.'); }
     },
     // S70-03 여러 개 한 번에 지우기(고른 것 Delete·Backspace·우클릭 [삭제]): 상자는 아래 가지째, 선은 그 선, noteIds = 보드에서 빼는 카드의 선.
-    // 화면은 한 번에 바꾸고 서버에는 뿌리 상자·남은 선만 보낸다(아래 가지·붙은 선은 서버 cascade). 지운 줄을 돌려준다(되돌리기용) — 못 하면 null.
-    async removeMany({textIds = [], linkIds = [], noteIds = [], boardId = null} = {}) {
+    // 화면은 한 번에 바꾸고 서버에는 뿌리 상자·남은 선만 보낸다(아래 가지·붙은 선은 서버 cascade).
+    // 화면을 바꾼 그 자리에서 {snap: 지운 줄(되돌리기용), saved: Promise<서버 지우기 성공?>}을 돌려준다 — 못 하면(준비 전) null, 화면 그대로.
+    removeMany({textIds = [], linkIds = [], noteIds = [], boardId = null} = {}) {
       const tIds = [...new Set(textIds)].filter(id => texts.some(t => t.id === id && !t.pending));
       if (tIds.length && textBlocked()) return null;
       const gone = new Set(); for (const id of tIds) for (const g of branchOf(id)) gone.add(g);
       const goneTexts = texts.filter(t => gone.has(t.id)), notes = new Set(noteIds), want = new Set(linkIds);
       const goneLinks = links.filter(l => !l.pending && (want.has(l.id) || [...gone].some(g => touches(l, g)) || (boardId && l.board_id === boardId && (notes.has(l.from_note) || notes.has(l.to_note)))));
-      if (!goneTexts.length && !goneLinks.length) return {texts:[], links:[]};
+      if (!goneTexts.length && !goneLinks.length) return {snap:{texts:[], links:[]}, saved:Promise.resolve(true)};
       texts = texts.filter(t => !gone.has(t.id)); links = links.filter(l => !goneLinks.includes(l)); onChange();
       const roots = goneTexts.filter(t => !(t.parent_id && gone.has(t.parent_id))).map(t => t.id);
       const loose = goneLinks.filter(l => ![...gone].some(g => touches(l, g)));
       const owner = scope();
-      try { await Promise.all([...roots.map(id => deleteBoardTexts({id}, rt)), ...loose.map(l => deleteBoardLinks({id:l.id}, rt))]); }
-      catch { if (owner === scope()) await failed('삭제하지 못했어요. 다시 불러올게요.'); return null; }
-      return {texts:goneTexts, links:goneLinks};
+      const saved = Promise.all([...roots.map(id => deleteBoardTexts({id}, rt)), ...loose.map(l => deleteBoardLinks({id:l.id}, rt))])
+        .then(() => true, async () => { if (owner === scope()) await failed('삭제하지 못했어요. 다시 불러올게요.'); return false; });
+      return {snap:{texts:goneTexts, links:goneLinks}, saved};
     },
+    // BOARD-다시실행: 되살리면 상자·선 id가 새로 바뀐다 — 옛 id → 새 id를 적어 두어, 그 칸을 가리키던 다른 되돌리기·다시 실행 기록이
+    // 지금 id로 찾아가게 한다(idNow). 화면 메모리만(기기 저장 없음), 작업공간이 바뀌면 reset으로 비운다.
+    idNow(id) { let k = id, n = 0; while (aliases.has(k) && n++ < 50) k = aliases.get(k); return k; },
     // 되돌리기: 지운 상자를 위(뿌리)부터 다시 만들고(새 id), 선은 새 id로 이어 다시 긋는다. 끝이 없어진 선은 건너뛴다. 다 되면 true.
-    async restore({texts:rows = [], links:lrows = []} = {}, alive = () => true) {
+    // got(있으면)에 되살린 새 id를 담는다: got.texts = 새 상자 id들, got.links = 새 선 id들(다시 실행 = 이것을 다시 지우기).
+    async restore({texts:rows = [], links:lrows = []} = {}, alive = () => true, got = null) {
       const map = new Map(), inSet = new Set(rows.map(t => t.id));
       let left = rows.slice(), ok = true;
       while (left.length) {
@@ -331,7 +337,7 @@ export function createBoardLinks({rt = window.KPTURuntime, scope = () => null, o
           const {id:_id, pending:_p, workspace_id:_w, created_at:_c, updated_at:_u, ...rest} = t;
           return api.addText({...rest, parent_id:t.parent_id && inSet.has(t.parent_id) ? map.get(t.parent_id) ?? null : t.parent_id ?? null});
         }));
-        ready.forEach((t, i) => { if (saved[i]) map.set(t.id, saved[i].id); else ok = false; });
+        ready.forEach((t, i) => { if (saved[i]) { map.set(t.id, saved[i].id); aliases.set(t.id, saved[i].id); } else ok = false; });
       }
       const there = id => map.get(id) || (texts.some(t => t.id === id) ? id : null);
       for (const l of lrows) {
@@ -340,8 +346,11 @@ export function createBoardLinks({rt = window.KPTURuntime, scope = () => null, o
         for (const side of ['from', 'to']) if (l[`${side}_text`]) { const t = there(l[`${side}_text`]); if (t) next[`${side}_text`] = t; else skip = true; }
         for (const side of ['from', 'to']) if (l[`${side}_note`] && !alive(l[`${side}_note`])) skip = true;
         if (skip) { ok = false; continue; }
-        if (!(await api.add(next))) ok = false;
+        const made = await api.add(next);
+        if (!made) { ok = false; continue; }
+        aliases.set(l.id, made.id); got?.links?.push(made.id);
       }
+      if (got?.texts) got.texts.push(...map.values());
       return ok;
     },
     async removeText(id) {

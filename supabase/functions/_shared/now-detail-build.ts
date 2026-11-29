@@ -173,6 +173,18 @@ export async function loadItem(deps: DetailDeps, it: DetailItemRef): Promise<Det
   };
 }
 
+// READ-수정늘있음(사용자 요청 2026-11-28 "원문을 못 가져왔을 경우 내가 직접 복붙해서 원문을 넣고 저장"): 공용 본문이 재료가 못 되는 글(지난 기사라 비운 본문·
+// 못 읽은 글·짧은 본문)은 이 작업공간의 직접 수정본(app_feed_body_edits — 글 보기 ⋯ [수정] [저장])을 본문 재료로 쓴다.
+// 읽기는 부른 사람 로그인(표 RLS가 작업공간 주인만 — 남의 작업공간 줄은 읽을 길이 없다). 공용 본문이 재료인 글은 그대로(직접 수정해도 요약을 다시 만들지 않음).
+// 못 읽으면(표 적용 전·잠깐의 오류) 글 그대로. 바뀐 본문은 본문 지문(bodyKey)이 달라져 저장본을 새로 만든다.
+const EDIT_COL = { news: "news_article_id", outside: "outside_article_id" } as const;
+export async function withOwnEdit(deps: DetailDeps, item: DetailItem): Promise<DetailItem> {
+  if (bodyIsMaterial(item.body) || !UUID.test(deps.workspaceId) || !UUID.test(item.id)) return item;
+  const rows = await readOptional(deps, `app_feed_body_edits?workspace_id=eq.${deps.workspaceId}&${EDIT_COL[item.type]}=eq.${item.id}&select=blocks&limit=1`, "own_edit");
+  const text = cut(blocksText(rows[0]?.blocks), NOW_MATERIAL_CHARS);
+  return bodyIsMaterial(text) ? { ...item, body: text, fromFeed: true, bodyAt: null } : item;
+}
+
 // 재료가 하나도 없는 글(제목 읽기 전·본문 읽기 실패)은 AI를 부르지 않는다.
 // S68-43: 사회운동 글도 같다 — 본문·저장 요약·주요 문장이 모두 없으면(robots로 글 쪽을 못 읽은 국내 글 등) 제목만으로 요약하지 않는다
 // (예전에는 제목만 보내 'material이 비어 있어…' 같은 답이 요약 칸에 보였다). 외국 글은 수집 때 만든 한국어 요약·주요 문장이 재료다.

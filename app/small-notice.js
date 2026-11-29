@@ -18,6 +18,11 @@
 //     false·{status:'failed'|'unknown'…, message} 또는 throw = '되돌리지 못했어요: label'(message가 있으면 그 글).
 //     {status:'conflict'|'stale'} = 그사이 다른 기기·다른 곳에서 바뀜 → 덮어쓰지 않고 '다른 곳에서 바뀌어 되돌리지 않았어요: label'.
 //     {silent:true} = 화면이 직접 결과를 알렸음(이 부품은 아무 말도 하지 않음).
+//   (마) 다시 실행(BOARD-다시실행, 2026-11-28 사용자 결정 "없으면 만들고 ctrl + y로 해"): notify·recordUndo에 redo도 주면,
+//       되돌린 뒤 그 일이 '다시 실행 기록'에 올라 Ctrl+Y(보조 Ctrl+Shift+Z, 맥 ⌘⇧Z)·'되돌렸어요' 알림의 [다시 실행]으로 다시 한다.
+//       다시 한 일은 되돌리기 기록 맨 위로 돌아가(같은 undo·redo) 또 되돌릴 수 있다. 새 일(새 기록)이 올라오면 다시 실행 기록은 비운다.
+//       redo가 돌려주는 값은 undo와 같다(실패·다른 곳에서 바뀜이면 기록에 다시 올리지 않음). 글 쓰는 칸 안이면 그 칸의 다시 실행 그대로.
+//       undo·redo는 하나씩 차례로 돈다(앞 것이 끝나기 전 누른 키는 줄을 서서 끝난 뒤에) — 서버 저장 순서가 꼬이지 않게.
 //   (라) 되돌리기 말고 다른 버튼: notify('정리함에 넣었어요',{actions:[{label:'메모 달기',run:({box,close})=>{…}}],undo,…}) — [되돌리기] 앞에 놓인다.
 //       run은 알림을 닫지 않는다(필요하면 close()). box 안을 작은 입력칸으로 바꿔도 되고, 초점이 안에 있는 동안은 사라지지 않는다(SHARE-바로넣기).
 import {placeAnchored,clearAnchored,keepInside,bottomInset,isWide,onViewportChange,followAnchor,usableAnchor,pressAnchor,dragByTitle} from './anchored-popup.js';
@@ -48,19 +53,25 @@ export function holdTimer(box,ms,onDone){
 }
 
 // ③ 되돌리기 기록. 화면 메모리 배열 하나뿐(기기 저장 없음).
-const undoStack=[];let undoSeq=0,undoBusy=false,undoView=null;
+const undoStack=[],redoStack=[];let undoSeq=0,undoBusy=false,undoView=null;
 const routerView=()=>globalThis.window?.KPTURouter?.current??null;
 export const undoLabel=text=>noticeText(text).split(/(?<=[.!?。])\s/)[0].replace(/[.。]$/,'')||'방금 한 일';
-function makeEntry({label,undo}){let ran=false;return {id:++undoSeq,label:undoLabel(label),run:async()=>{if(ran)return {silent:true};ran=true;return undo()}}}
-function pushEntry(entry){
-  if(undoView!==routerView()){undoStack.length=0;undoView=routerView()}
+function makeEntry({label,undo,redo}){let ran=false;return {id:++undoSeq,label:undoLabel(label),undo,redo:typeof redo==='function'?redo:null,run:async()=>{if(ran)return {silent:true};ran=true;return undo()}}}
+// again = 다시 실행으로 돌아온 기록(다시 실행 기록을 비우지 않는다). 그 밖의 새 기록은 다시 실행 기록을 비운다.
+function pushEntry(entry,again=false){
+  if(undoView!==routerView()){undoStack.length=0;redoStack.length=0;undoView=routerView()}
+  if(!again)redoStack.length=0;
   undoStack.push(entry);while(undoStack.length>UNDO_LIMIT)undoStack.shift();
   return entry.id;
 }
-export function recordUndo({label,undo}={}){return typeof undo==='function'?pushEntry(makeEntry({label,undo})):0}
+export function recordUndo({label,undo,redo}={}){return typeof undo==='function'?pushEntry(makeEntry({label,undo,redo})):0}
+// 서버 답을 기다리는 일(붙여넣기·새 상자 등): 화면이 바뀌는 그 자리에서 기록부터 올리고(그사이 누른 Ctrl+Z도 받게, 이슈 3313),
+// 일이 끝난 뒤 notify(글,{entry})로 같은 기록에 [되돌리기]를 붙인다. 끝내 할 일이 없었으면 dropUndo(entry.id).
+export function holdUndo({label,undo,redo}={}){if(typeof undo!=='function')return null;const entry=makeEntry({label,undo,redo});pushEntry(entry);return entry}
 export function dropUndo(id){const i=undoStack.findIndex(e=>e.id===id);if(i>=0)undoStack.splice(i,1)}
-export function clearUndo(){undoStack.length=0}
+export function clearUndo(){undoStack.length=0;redoStack.length=0}
 export const undoLabels=()=>undoStack.map(e=>e.label);
+export const redoLabels=()=>redoStack.map(e=>e.label);
 const FAIL=/fail|unknown|error|missing|blocked|denied/i,CONFLICT=/conflict|stale|changed/i;
 // undo 결과를 알림 한 줄로. 반환 {text,error} 또는 null(말하지 않음).
 export function undoResultLine(label,result){
@@ -74,24 +85,56 @@ async function runEntry(entry,doc){
   dropUndo(entry.id);undoBusy=true;let result;
   try{result=await entry.run()}catch{result=false}finally{undoBusy=false}
   const line=undoResultLine(entry.label,result);
-  if(line)notify(line.text,{error:line.error,doc});
+  const back=entry.redo&&!result?.silent&&line&&!line.error?{label:entry.label,undo:entry.undo,redo:entry.redo,id:++undoSeq}:null;
+  if(back){redoStack.push(back);while(redoStack.length>UNDO_LIMIT)redoStack.shift()}
+  if(line)notify(line.text,{error:line.error,doc,actions:back?[{label:'다시 실행',run:({close})=>{close();void inTurn(()=>redoEntry(back,doc))}}]:[]});
 }
-// 가장 최근 기록 하나를 되돌린다(Ctrl+Z). 되돌린 게 있으면 true. 앞 되돌리기가 끝나기 전 누름은 무시한다.
-export async function undoLast({doc=globalThis.document}={}){
-  if(undoBusy)return true;
-  const entry=undoStack.at(-1);if(!entry)return false;
-  await runEntry(entry,doc);return true;
+// 다시 실행 기록 하나를 다시 한다. 되면 되돌리기 기록 맨 위로(알림 [되돌리기]·Ctrl+Z로 다시 되돌림).
+export function redoResultLine(label,result){
+  if(result?.silent)return null;
+  const status=String(result?.status??'');
+  if(CONFLICT.test(status))return {text:`다른 곳에서 바뀌어 다시 하지 않았어요: ${label}`,error:true};
+  if(result===false||FAIL.test(status))return {text:result?.message||`다시 하지 못했어요: ${label}`,error:true};
+  return {text:`다시 했어요: ${label}`,error:false};
+}
+async function redoEntry(item,doc){
+  const i=redoStack.indexOf(item);if(i<0)return;
+  redoStack.splice(i,1);undoBusy=true;let result;
+  try{result=await item.redo()}catch{result=false}finally{undoBusy=false}
+  const line=redoResultLine(item.label,result);
+  if(line&&!line.error){
+    const entry=makeEntry(item);pushEntry(entry,true);
+    notify(line.text,{doc,undo:entry.undo,redo:entry.redo,label:entry.label,record:false,entry});
+  }else if(line)notify(line.text,{error:true,doc});
+}
+export function redoLast({doc=globalThis.document}={}){
+  return inTurn(async()=>{const item=redoStack.at(-1);if(!item)return false;await redoEntry(item,doc);return true});
+}
+// 키(Ctrl+Z·Ctrl+Y)는 한 줄로 차례를 선다: 앞 되돌리기·다시 실행이 서버 답을 기다리는 동안 누른 키는 버리지 않고, 앞 것이 끝난 뒤
+// 그때의 맨 위 기록으로 돈다(BOARD-다시실행 — 서버 저장 순서가 꼬이지 않게, 이슈 3313처럼 누른 키가 버려지지 않게). 차례는 한 번에 둘까지.
+let keyChain=Promise.resolve(),keyWaiting=0;
+function inTurn(fn){
+  if(keyWaiting>=2)return Promise.resolve(true);
+  keyWaiting++;const run=keyChain.then(fn).finally(()=>{keyWaiting--});keyChain=run.catch(()=>{});return run;
+}
+// 가장 최근 기록 하나를 되돌린다(Ctrl+Z). 되돌린 게 있으면 true.
+export function undoLast({doc=globalThis.document}={}){
+  return inTurn(async()=>{const entry=undoStack.at(-1);if(!entry)return false;await runEntry(entry,doc);return true});
 }
 // 글 쓰는 칸 안이면 그 칸의 글자 되돌리기를 그대로 둔다.
 const OWN_UNDO='input,textarea,select,[contenteditable]:not([contenteditable="false"]),.ed-editor,[data-own-undo]';
 export function isUndoKey(e){return !!(e&&(e.ctrlKey||e.metaKey))&&!e.shiftKey&&!e.altKey&&String(e.key).toLowerCase()==='z'}
+// 다시 실행 키: Ctrl+Y(맥 ⌘Y), 보조 Ctrl+Shift+Z(맥 ⌘⇧Z).
+export function isRedoKey(e){if(!e||!(e.ctrlKey||e.metaKey)||e.altKey)return false;const k=String(e.key).toLowerCase();return (k==='y'&&!e.shiftKey)||(k==='z'&&!!e.shiftKey)}
 export function ownsUndo(target){return !!(target&&typeof target.closest==='function'&&target.closest(OWN_UNDO))}
 if(typeof globalThis.document?.addEventListener==='function'&&!globalThis.__kptuUndoKeyBound){
   globalThis.__kptuUndoKeyBound=true;
   document.addEventListener('keydown',e=>{
-    if(!isUndoKey(e)||e.defaultPrevented||e.isComposing||ownsUndo(e.target)||ownsUndo(document.activeElement))return;
-    if(!undoStack.length&&!undoBusy)return;
-    e.preventDefault();void undoLast();
+    const undoKey=isUndoKey(e),redoKey=!undoKey&&isRedoKey(e);
+    if(!(undoKey||redoKey)||e.defaultPrevented||e.isComposing||ownsUndo(e.target)||ownsUndo(document.activeElement))return;
+    if(undoKey){if(!undoStack.length&&!undoBusy&&!keyWaiting)return;e.preventDefault();void undoLast();return}
+    if(!redoStack.length&&!undoBusy&&!keyWaiting)return;
+    e.preventDefault();void redoLast();
   });
   globalThis.addEventListener?.('kptu:view-changed',e=>{if(e.detail?.view!==undoView)clearUndo()});
   globalThis.addEventListener?.('kptu:session-changed',clearUndo);
@@ -145,7 +188,7 @@ if(typeof globalThis.addEventListener==='function'&&!globalThis.__kptuNoticeView
 // {undo:async()=>…, label, undoLabel, note, error, ms}. 반환: {close} — 화면이 먼저 알림을 거둘 때.
 // undo가 있으면 되돌리기 기록에도 올린다(record:false면 올리지 않음). label은 '되돌렸어요: …'에 쓰는 말(없으면 알림 글 첫 문장).
 // [되돌리기]를 누르든 Ctrl+Z든 undo는 한 번만 돌고, 끝나면 결과 한 줄(되돌렸어요/되돌리지 못했어요/다른 곳에서 바뀜)을 이 부품이 알린다.
-export function notify(text,{undo=null,label='',undoLabel:buttonLabel='되돌리기',actions=[],note='',error=false,ms,record=true,doc=globalThis.document}={}){
+export function notify(text,{undo=null,redo=null,label='',undoLabel:buttonLabel='되돌리기',actions=[],note='',error=false,ms,record=true,entry:given=null,doc=globalThis.document}={}){
   const line=noticeText(text);if(!doc||!line)return {close(){}};
   const box=ensureHost(doc),token=++seq;clock?.stop();clock=null;noticeView=routerView();noticeAt=Date.now();
   const shared=doc.getElementById?.('toast');if(shared&&!shared.classList.contains('hidden')){toastClock?.stop();toastClock=null;shared.classList.add('hidden')}
@@ -158,16 +201,19 @@ export function notify(text,{undo=null,label='',undoLabel:buttonLabel='되돌리
     const b=doc.createElement('button');b.type='button';b.className='kptu-notice-undo kptu-notice-action';b.textContent=String(action.label);
     b.addEventListener('click',()=>{if(token===seq)action.run({box,close,doc})});box.append(b);
   }
+  let undoId=0;
+  if(given&&!undoStack.includes(given)){undo=null}  // 기다리는 사이 이미 되돌린 기록이면 [되돌리기]를 두지 않는다
+  if(given&&!undo&&undoStack.includes(given))undo=given.undo;
   if(undo){
-    const entry=makeEntry({label:label||line,undo});if(record)pushEntry(entry);
+    const entry=given||makeEntry({label:label||line,undo,redo});if(given)undoId=given.id;else if(record){pushEntry(entry);undoId=entry.id}
     const b=doc.createElement('button');b.type='button';b.className='kptu-notice-undo';b.textContent=buttonLabel;
-    b.addEventListener('click',()=>{if(token!==seq||undoBusy)return;close();void runEntry(entry,doc)},{once:true});box.append(b);
+    b.addEventListener('click',()=>{if(token!==seq)return;close();void inTurn(()=>runEntry(entry,doc))},{once:true});box.append(b);
   }
   if(note){const small=doc.createElement('small');small.className='kptu-notice-note';small.textContent=noticeText(note);box.append(small)}
   const x=doc.createElement('button');x.type='button';x.className='kptu-notice-close';x.setAttribute('aria-label','알림 닫기');x.textContent='✕';x.addEventListener('click',close,{once:true});box.append(x);
   box.hidden=false;
   clock=holdTimer(box,noticeMs({error,undo:!!undo,ms}),close);
-  return {close};
+  return {close,undoId}; // undoId = 되돌리기 기록 번호(거둘 때 dropUndo(undoId))
 }
 
 // 작은 확인창. anchor 근처에 뜨고(없으면 화면 가운데 아래), 하단바 위로 자리를 잡는다.

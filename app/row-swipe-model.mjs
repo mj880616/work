@@ -1,13 +1,16 @@
 // UI-목록밀기(2026-10-30 명진 요청 "이런 목록은 스와이프해서 삭제 가능했으면"): 폰 목록 줄 밀기의 셈만 모은 곳(화면 없음, 단위 시험 대상).
 // 텔레그램 소식 줄 밀기(tg-day-model.mjs)와 같은 손동작 기준을 쓴다: 가로로 12px 넘게, 세로의 1.5배를 넘게 민 뒤에만 밀기로 보고,
-// 화면 왼쪽 가장자리 24px 안에서 시작한 밀기는 무시한다(뒤로가기 손동작과 겹침 방지. 오른쪽 끝은 막지 않음 — S68-53). 버튼 한 칸은 64px.
+// 화면 왼쪽 가장자리 24px 안에서 시작한 밀기는 무시한다(뒤로가기 손동작과 겹침 방지. 오른쪽 끝은 막지 않음 — S68-53). 버튼 한 칸은 44px(ROW-밀기칸작게).
 // UI-줄밀기 Raindrop식(S68-26, 명진 11/22 21:31 "좌우 스와이프. 이것도 곳곳에 따라해"):
 // - 왼쪽으로 밀기(end) = 오른쪽 끝에 단추 여러 칸(최대 3). 왼쪽부터 덜 위험한 것 → 맨 오른쪽 위험한 것(삭제). 칸은 줄 높이만큼 꽉 찬다.
 // - 오른쪽으로 밀기(start) = 그 줄이 골라진 채로 '여러 개 고르기'(S70-64 W3: 칸을 열어 두지 않고 바로 고르기 — 아래 startPick).
 // - 밀고 떼면(첫 칸 폭의 절반 이상) 칸만 보이고 멈춘다. 얼마나 멀리 밀든(끝까지 밀어도) 어떤 칸도 바로 실행하지 않는다 — 일은 펼쳐진 칸을 눌렀을 때만.
 //   UI-스와이프메뉴만(S70-60, 명진 11/26 07:29 "왼쪽으로 스와이프를 끝까지 한다고 해서 숨겨지면 안 돼 … 메뉴가 펼쳐지고 … 그 메뉴를 눌렀을 때 돼야 돼"):
 //   전의 '끝까지 쭉 밀면 맨 끝 칸 바로 실행(full swipe, 삭제 칸만 예외)'을 없앴다. 칸이 여러 개라 끝까지 밀기 실행은 오작동이 잦았다.
-export const SWIPE_BTN = 64;
+// ROW-밀기칸작게(2026-11-29 사용자 "밀기 메뉴 A안"): 칸 하나는 44px(그림만). 손을 떼서 열지·닫을지·고를지 가르는 거리(반 칸 32px)는
+// 칸 폭과 따로 그대로 둔다 — 밀기 동작(UI-줄밀기Raindrop·S70-60)은 바꾸지 않는다.
+export const SWIPE_BTN = 44;
+export const SWIPE_HALF = 32;
 export const SWIPE_START = 12;
 export const SWIPE_EDGE = 24;
 export const SWIPE_END_MAX = 3;
@@ -44,7 +47,7 @@ export function endCells(end) {
 // 줄에서 쓸 칸 수. has.start/has.end는 칸 수(옛 true/false도 받음: true = 1칸).
 const count = v => (v === true ? 1 : Math.max(0, Math.min(SWIPE_CELLS_MAX, Number(v) || 0)));
 // UI-오른쪽밀기고르기(S70-64, 2026-11-26 07:44 명진 "오른쪽으로 밀면 선택이 되는데 이거는 복수선택 용이야"):
-// 오른쪽 밀기는 고르기 하나뿐이다. start 칸이 [선택](key 'select')이면 startPick — 반 칸(32px) 넘게 밀고 떼면 칸을 열어 두지 않고 바로 그 줄을 고른다.
+// 오른쪽 밀기는 고르기 하나뿐이다. start 칸이 [선택](key 'select')이면 startPick — 32px 넘게 밀고 떼면 칸을 열어 두지 않고 바로 그 줄을 고른다.
 export const PICK_KEY = 'select';
 export function sides(acts) {
   const ends = endCells(acts?.end), out = {start: acts?.start ? 1 : 0, end: ends.length};
@@ -57,10 +60,10 @@ export function rowOffset(dx, open = 0, has = {start:true, end:true}, rowWidth =
   return Math.max(count(has.end) ? -max : 0, Math.min(count(has.start) ? max : 0, x)) + 0;
 }
 // 손을 뗀 자리 → {side:'start'|'end'|''}: 그쪽 칸을 열어 둘지(''이면 닫음). 바로 실행은 없다(S70-60) — 칸은 누를 때만 실행된다.
-// from: 손을 대기 전 줄 자리(열려 있던 줄이면 그 칸 폭만큼). 열린 줄을 닫는 쪽으로 반 칸(32px) 넘게 밀면 닫는다(S68-50) —
+// from: 손을 대기 전 줄 자리(열려 있던 줄이면 그 칸 폭만큼). 열린 줄을 닫는 쪽으로 32px(SWIPE_HALF) 넘게 밀면 닫는다(S68-50) —
 // 전에는 칸 3개(192px)가 열린 줄을 닫으려면 160px 넘게 되밀어야 해서, 짧게 밀면 다시 열린 채로 남았다.
 export function rowSettle(offset, has = {start:true, end:true}, rowWidth = 360, from = 0) {
-  const x = Number(offset) || 0, s = count(has.start), e = count(has.end), was = Number(from) || 0, half = SWIPE_BTN / 2;
+  const x = Number(offset) || 0, s = count(has.start), e = count(has.end), was = Number(from) || 0, half = SWIPE_HALF;
   // 고르기(startPick, S70-64 W3): 반 칸 넘게 오른쪽으로 밀면 칸을 열지 않고 바로 고른다(pick). 열린 왼쪽 칸을 닫는 되밀기는 닫기가 먼저.
   // 고르기는 데이터 일을 하지 않으므로 S70-60(밀기로는 일을 바로 하지 않음)과 겹치지 않는다.
   if (s && has.startPick && x >= half && !(was < 0 && x < half)) return {side:'start', pick:true};
@@ -72,7 +75,7 @@ export function rowSettle(offset, has = {start:true, end:true}, rowWidth = 360, 
 }
 // 멈춘 자리: 그쪽 칸 수만큼.
 export const openOffset = (side, cells = 1) => side === 'start' ? SWIPE_BTN : side === 'end' ? -SWIPE_BTN * Math.max(1, count(cells)) : 0;
-// 밀고 있는 동안 칸 하나의 너비: 칸이 다 보이기 전에는 64px, 더 밀면 드러난 폭을 칸 수로 나눠 함께 넓어진다.
+// 밀고 있는 동안 칸 하나의 너비: 칸이 다 보이기 전에는 44px, 더 밀면 드러난 폭을 칸 수로 나눠 함께 넓어진다.
 export const cellWidth = (offset, cells = 1) => Math.max(SWIPE_BTN, Math.round(Math.abs(Number(offset) || 0) / Math.max(1, count(cells) || 1)));
 // 고르기 줄 글자: 'n개 선택됨'(노트 선택 줄과 같은 말).
 export const pickedLabel = n => `${Math.max(0, Number(n) || 0)}개 선택됨`;

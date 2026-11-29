@@ -4,6 +4,7 @@
 import {test,expect} from '@playwright/test';
 import {openHome} from './helpers/home-entry.mjs';
 import {installTgServer,telegramRows,F} from './helpers/tg-room-day-server.mjs';
+import {clickView} from './helpers/shell-navigation.mjs';
 const SB='https://xmlkxfjeagycwttklxjw.supabase.co';
 const A6='room-a|2026-10-06',B6='room-b|2026-10-06';
 
@@ -27,7 +28,7 @@ async function fixture(page,{answer}){
  return {errors,calls,rooms};
 }
 async function openTelegram(page){
- const item=page.locator('#appView>.app-nav').getByRole('link',{name:'텔레그램 소식',exact:true});await expect(item).toBeVisible();await item.click();
+ await clickView(page,'telegram'); // NAV-파일·읽기합침 D: 내 프로필 메뉴 안 줄
  await expect(page.locator('#telegramView [data-tg-rd]').first()).toBeVisible();
 }
 const rd=(view,key)=>view.locator(`[data-tg-rd="${key}"]`);

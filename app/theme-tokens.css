@@ -99,9 +99,19 @@
   --ds-text-head:15px;
   --ds-text-title:18px;--ds-text-row:13px;--ds-text-meta:12px;--ds-text-section:13px;
   --ds-text-button:13px;--ds-text-read:15px;
+  /* WEEKLY-제목서식(2026-11-28 사용자 결정 시안 A, docs/design/approved/weekly-tidy.md ③): 주간 보고 화면 제목 세 단계는 노조 한글 양식
+     (큰 제목 18pt · 중간 제목 16pt · 작은 제목 14.5pt · 바탕글 13pt, docs/hwp-style-map.md)을 화면 크기로 줄인 값과 양식 색.
+     1.(큰 제목) 붉은 갈색 · 1)(중간 제목) 네이비 · (1)(작은 제목) 초록. 본문은 --ds-text-row. 색은 테마와 관계없이 고정, 어두운 바탕은 아래 다크 값. */
+  --ds-weekly-h1-text:17px;--ds-weekly-h2-text:15px;--ds-weekly-h3-text:14px;
+  --ds-weekly-h1-ink:#8a3b2a;--ds-weekly-h2-ink:#24406b;--ds-weekly-h3-ink:#3d6b3a;
+  --ds-weekly-indent:8px;
+  /* WEEKLY-조직이름막대(weekly-tidy.md ⑧): 주간 보고 이름 줄(3. 사업장·4. 조직 이름) 왼쪽 회색 막대. 색은 테마 따라 흐린 글자색 — 진한 테두리색(--kptu-border-strong)은 바탕과 대비 1.5:1이라 3:1을 못 넘는다. */
+  --ds-weekly-name-bar:var(--kptu-muted);--ds-weekly-name-bar-width:3px;--ds-weekly-name-gap:8px;
   --ds-weight-regular:400;--ds-weight-medium:500;
   --ds-line-width:0.5px;--ds-line:var(--kptu-border-strong);
   --ds-radius-box:12px;--ds-radius-control:8px;
+  /* TASK-기한창(2026-11-29 사용자 결정): 공용 아래 판(bottom-sheet.js) 폭 상한. 폴드 펼침처럼 넓은 화면에서는 이 폭으로 줄여 가운데. */
+  --ds-sheet-width:480px;
   /* 버튼 높이 하나: 홈 빠른 입력 [추가] 높이(2026-10-16 측정 폰 390·PC 1280 모두 46px). 누르는 영역 44px 이상. */
   --ds-control-height:46px;--ds-control-pad-x:14px;
   /* MTG-보고창칸정리(명진 2026-10-27): 창 안 한 줄 입력·고르기 칸 높이 하나(전에는 46px). 큰 버튼(--ds-control-height)과 별개다. */
@@ -114,17 +124,22 @@
   --ds-split-list:1fr;--ds-split-detail:2fr;--ds-split-list-min:240px;
   /* UI-칸폭조절(2026-10-22): 경계선을 끌어 바꿀 때 오른쪽 상세 칸의 최소 폭(왼쪽은 --ds-split-list-min). split-resize.js가 읽는다. */
   --ds-split-detail-min:360px;
+  /* FIX-노트폴드목록(2026-11-28): 칸 머리가 있는 목록 표(노트 [목록]·[폴더], [파일])의 제목·이름 칸 최소 폭. 다른 칸(저장한 넓은 폭 포함)이 먼저 줄고,
+     남는 폭은 제목 칸이 받는다. 폴드 펼침 두 칸(오른쪽 목록 약 480px)에서도 제목이 한 글자로 줄지 않게.
+     표 폭의 35%(그리드 칸 안에서 쓰면 표 폭 기준)와 120px 중 큰 값 — 넓은 표에서는 제목이 늘 표의 1/3 남짓은 갖는다. */
+  --ds-col-title-min:max(120px, 35%);
   /* MTG-3칸폭끌기(2026-10-26): 3단 화면(사업 보고)의 칸 폭 — 왼쪽 두 칸의 최소 폭과 기본 비율 1 : 1 : 4(= 1/6 : 1/6 : 2/3). split-resize.js가 끌어서 바꾼 값을 fr로 덮어쓴다. */
   --ds-split-col-min:150px;--ds-split-col-b-min:112px;--ds-split-col-a:1.3fr;--ds-split-col-b:.8fr;--ds-split-col-c:5.9fr; /* S52-34 UI-전체정리(사업 보고): 회의 이름·차수 날짜가 "가상 회…"·"1…"로 잘리지 않게 기본 폭·최소 폭을 넓힘(결과 칸은 여전히 왼쪽 두 칸의 2.6배 이상). S56-36: 차수 칸 최소 112px = '46차 11.10'이 한 줄로 다 보이는 폭(1280에서 기본 비율이면 100px라 '4.. 11...'로 잘렸다, 줄 오른쪽 여백 8px과 함께). 1024~1279px은 meeting-ui.css에서 96px(줄임표) 그대로 */
   --ds-compact-height:32px;--ds-compact-pad-x:12px;--ds-compact-text:13px;--ds-chip-radius:999px;
   /* UI-버튼작게(2026-10-18 사용자 결정): 쓰기 창 서식 도구줄 버튼은 한 단계 더 작게 28px(누르는 범위는 그대로 44px). */
   --ds-compact-height-sm:28px;
-  /* UI-보기탭한모양(S52-17, 2026-11-07 명진 'ㅇ', 시안 docs/design/mockups/bottom-view-tabs.html): ⑤ 보기 바꾸기 한 모양 —
-     연한 알약 바탕(--ds-seg-track) 안에서 고른 칸만 흰 알약(--ds-seg-on)·굵게(--ds-weight-strong). 바탕과 칸 사이 여백 --ds-seg-inset, 칸 사이 --ds-seg-gap. */
-  --ds-seg-track:var(--ds-kind-other-soft);--ds-seg-on:var(--kptu-surface);--ds-seg-on-shadow:0 1px 2px rgb(0 0 0 / 12%);
-  --ds-seg-inset:3px;--ds-seg-gap:2px;--ds-weight-strong:600;
+  /* ⑤ 보기 바꾸기(VIEW-탭거르기통일 2026-11-28, 옛 UI-보기탭한모양 알약을 바꿈): 고른 칸 바탕·글자는 아래 --ds-pick-*(사람별 바탕색), 굵기 --ds-weight-strong.
+     --ds-seg-inset = 한 글자 칸([−][+])·문서 머리 아이콘의 좌우 여백. */
+  --ds-seg-inset:3px;--ds-weight-strong:600;
   /* UI-버튼간격(S49-40): 같은 줄에 나란한 버튼·글자 버튼 사이 간격은 이 값 하나(공용 버튼 줄 .btn-row). */
   --ds-button-gap:8px;
+  /* LIST-정렬꺾쇠(사용자 결정 2026-11-28 시안 A, docs/design/approved/list-sort-chevron.md): 목록 머리 칸 정렬 표시 = 작은 선 꺾쇠(⌄·⌃) 크기, 칸 이름과의 간격. */
+  --ds-sort-mark-size:10px;--ds-sort-mark-gap:4px;
   /* UI-칩줄두줄(2026-10-31 명진 결정): 칩 줄의 칩은 더 작고 낮게(26px·12px·좌우 8px), 칩 사이 4px(줄 사이도 4px). 줄이 두 줄이라 누르는 범위는 칩 + 둘레 2px(이웃 줄과 겹치지 않음). */
   --ds-chip-row-height:26px;--ds-chip-row-pad-x:8px;--ds-chip-row-gap:4px;
   /* LIB-맨위다듬기(S53-18): 거르기 칩 줄과 바로 위 줄(보기 탭·찾기 칸) 사이 간격. 화면마다 같은 값. */
@@ -294,11 +309,11 @@
     --ds-kind-basket-soft:#3a2816;--ds-kind-basket-ink:#f3b77e;
     --ds-kind-note-soft:#1b2a3d;--ds-kind-note-ink:#9fc4f0;
     --ds-kind-journal-soft:#1c3022;--ds-kind-journal-ink:#9fd2a9;
+    /* WEEKLY-제목서식: 주간 보고 제목 세 색의 밝은 판(같은 계열, 어두운 바탕 대비 4.5:1 이상). */
+    --ds-weekly-h1-ink:#e8a493;--ds-weekly-h2-ink:#a9c2ea;--ds-weekly-h3-ink:#9ccc95;
     --ds-kind-diary-soft:#2b2440;--ds-kind-diary-ink:#c8b5ee;
     --ds-kind-task-soft:#16332b;--ds-kind-task-ink:#8ad6bd;
     --ds-kind-other-soft:#2d2c27;--ds-kind-other-ink:#cbc8bd;
-    /* 보기 바꾸기: 어두운 바탕에서는 고른 칸이 바탕보다 밝은 회색으로 떠오른다. */
-    --ds-seg-on:var(--kptu-border-strong);--ds-seg-on-shadow:none;
     /* S51-8 News 매체 색·꼬리표 어두운 값: 같은 색 계열, 어두운 바탕에서 읽히게 밝게. */
     --ds-news-labor-1:#e59a8a;--ds-news-labor-2:#e8909a;--ds-news-labor-3:#e6a07e;--ds-news-labor-4:#d19a8c;
     --ds-news-party-1:#72c6c2;--ds-news-party-2:#80d0c8;--ds-news-party-3:#86b8c8;--ds-news-party-4:#7cbca9;
@@ -417,3 +432,45 @@
   }
 }
 @media (hover:hover) and (pointer:fine){:root{--ds-scrollbar-size:14px;--ds-scrollbar-inset-rest:10px;--ds-scrollbar-inset-hover:4px}}
+/* VIEW-탭거르기통일(2026-11-28 사용자 결정, docs/design/approved/view-filter-unify.md): 탭의 고른 칸·거르기 ▾ 상자 바탕(--ds-pick-bg)·글자(--ds-pick-ink)·꺾쇠(--ds-pick-chev).
+   사람별 설정(내 프로필 '탭·거르기 바탕색', view_prefs.pick_tone)이 html의 data-pick-tone만 바꾸고, 색 값은 여기 한 곳. 글자 색은 바탕 밝기로 정한 대비 4.5:1 이상(app/pick-tone-model.mjs, tests/pick-tone.test.mjs). */
+:root{
+  --ds-pick-bg:#e6e4df;--ds-pick-ink:#2a2a23;--ds-pick-chev:var(--ds-pick-chev-dark);
+  --ds-pick-chev-dark:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%232a2a23' stroke-width='1.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  --ds-pick-chev-light:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%23f6f4ee' stroke-width='1.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  --ds-pick-radius:6px;--ds-pick-chev-w:10px;--ds-pick-chev-h:6px;--ds-pick-pad-end:26px;--ds-pick-chev-end:10px;--ds-pick-key-fade:.72;
+}
+:root[data-pick-tone="gray"]{--ds-pick-bg:#e6e4df;--ds-pick-ink:#2a2a23;--ds-pick-chev:var(--ds-pick-chev-dark)}
+:root[data-pick-tone="sand"]{--ds-pick-bg:#ece3d2;--ds-pick-ink:#2a2a23;--ds-pick-chev:var(--ds-pick-chev-dark)}
+:root[data-pick-tone="beige"]{--ds-pick-bg:#e9dccb;--ds-pick-ink:#2a2a23;--ds-pick-chev:var(--ds-pick-chev-dark)}
+:root[data-pick-tone="apricot"]{--ds-pick-bg:#f0dccf;--ds-pick-ink:#2a2a23;--ds-pick-chev:var(--ds-pick-chev-dark)}
+:root[data-pick-tone="rose"]{--ds-pick-bg:#ecd7da;--ds-pick-ink:#2a2a23;--ds-pick-chev:var(--ds-pick-chev-dark)}
+:root[data-pick-tone="lilac"]{--ds-pick-bg:#e2dcea;--ds-pick-ink:#2a2a23;--ds-pick-chev:var(--ds-pick-chev-dark)}
+:root[data-pick-tone="lavender"]{--ds-pick-bg:#dcdff0;--ds-pick-ink:#2a2a23;--ds-pick-chev:var(--ds-pick-chev-dark)}
+:root[data-pick-tone="sky"]{--ds-pick-bg:#d8e4ee;--ds-pick-ink:#2a2a23;--ds-pick-chev:var(--ds-pick-chev-dark)}
+:root[data-pick-tone="slate"]{--ds-pick-bg:#d5dde3;--ds-pick-ink:#2a2a23;--ds-pick-chev:var(--ds-pick-chev-dark)}
+:root[data-pick-tone="mint"]{--ds-pick-bg:#d6e8e0;--ds-pick-ink:#2a2a23;--ds-pick-chev:var(--ds-pick-chev-dark)}
+:root[data-pick-tone="sage"]{--ds-pick-bg:#dde5d0;--ds-pick-ink:#2a2a23;--ds-pick-chev:var(--ds-pick-chev-dark)}
+:root[data-pick-tone="olive"]{--ds-pick-bg:#e3e2c8;--ds-pick-ink:#2a2a23;--ds-pick-chev:var(--ds-pick-chev-dark)}
+:root[data-pick-tone="charcoal"]{--ds-pick-bg:#5b5a55;--ds-pick-ink:#f6f4ee;--ds-pick-chev:var(--ds-pick-chev-light)}
+:root[data-pick-tone="navy"]{--ds-pick-bg:#3b4a63;--ds-pick-ink:#f6f4ee;--ds-pick-chev:var(--ds-pick-chev-light)}
+:root[data-pick-tone="forest"]{--ds-pick-bg:#3e5a48;--ds-pick-ink:#f6f4ee;--ds-pick-chev:var(--ds-pick-chev-light)}
+/* 어두운 화면: 같은 계열을 어두운 바탕에 섞은 값 + 밝은 글자(대비 4.5:1 이상). */
+@media (prefers-color-scheme:dark){
+  :root{--ds-pick-bg:#3d3d38;--ds-pick-ink:#ebe9e1;--ds-pick-chev:var(--ds-pick-chev-on-dark);--ds-pick-chev-on-dark:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%23ebe9e1' stroke-width='1.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")}
+  :root[data-pick-tone="gray"]{--ds-pick-bg:#3d3d38;--ds-pick-ink:#ebe9e1;--ds-pick-chev:var(--ds-pick-chev-on-dark)}
+  :root[data-pick-tone="sand"]{--ds-pick-bg:#3e3c36;--ds-pick-ink:#ebe9e1;--ds-pick-chev:var(--ds-pick-chev-on-dark)}
+  :root[data-pick-tone="beige"]{--ds-pick-bg:#3d3b35;--ds-pick-ink:#ebe9e1;--ds-pick-chev:var(--ds-pick-chev-on-dark)}
+  :root[data-pick-tone="apricot"]{--ds-pick-bg:#3e3b36;--ds-pick-ink:#ebe9e1;--ds-pick-chev:var(--ds-pick-chev-on-dark)}
+  :root[data-pick-tone="rose"]{--ds-pick-bg:#3e3b38;--ds-pick-ink:#ebe9e1;--ds-pick-chev:var(--ds-pick-chev-on-dark)}
+  :root[data-pick-tone="lilac"]{--ds-pick-bg:#3c3b3a;--ds-pick-ink:#ebe9e1;--ds-pick-chev:var(--ds-pick-chev-on-dark)}
+  :root[data-pick-tone="lavender"]{--ds-pick-bg:#3b3c3b;--ds-pick-ink:#ebe9e1;--ds-pick-chev:var(--ds-pick-chev-on-dark)}
+  :root[data-pick-tone="sky"]{--ds-pick-bg:#3b3d3b;--ds-pick-ink:#ebe9e1;--ds-pick-chev:var(--ds-pick-chev-on-dark)}
+  :root[data-pick-tone="slate"]{--ds-pick-bg:#3a3c39;--ds-pick-ink:#ebe9e1;--ds-pick-chev:var(--ds-pick-chev-on-dark)}
+  :root[data-pick-tone="mint"]{--ds-pick-bg:#3a3d39;--ds-pick-ink:#ebe9e1;--ds-pick-chev:var(--ds-pick-chev-on-dark)}
+  :root[data-pick-tone="sage"]{--ds-pick-bg:#3c3d36;--ds-pick-ink:#ebe9e1;--ds-pick-chev:var(--ds-pick-chev-on-dark)}
+  :root[data-pick-tone="olive"]{--ds-pick-bg:#3c3c35;--ds-pick-ink:#ebe9e1;--ds-pick-chev:var(--ds-pick-chev-on-dark)}
+  :root[data-pick-tone="charcoal"]{--ds-pick-bg:#31312c;--ds-pick-ink:#ebe9e1;--ds-pick-chev:var(--ds-pick-chev-on-dark)}
+  :root[data-pick-tone="navy"]{--ds-pick-bg:#272c31;--ds-pick-ink:#ebe9e1;--ds-pick-chev:var(--ds-pick-chev-on-dark)}
+  :root[data-pick-tone="forest"]{--ds-pick-bg:#283129;--ds-pick-ink:#ebe9e1;--ds-pick-chev:var(--ds-pick-chev-on-dark)}
+}

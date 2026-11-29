@@ -11,6 +11,7 @@ export {paintDiscuss} from './weekly-discuss-table.js';
 export {colGripHtml, mountWeeklyCols, fitOrgColumn} from './weekly-cols.js'; // WEEKLY-조직이름한줄: 주간 정리 표 칸 폭 끌기
 export {paintHandLines} from './weekly-hand-lines.js';
 export {paintDetailLines} from './weekly-detail-lines.js';
+export {paintDetailTables, detailFile} from './weekly-detail-tables.js'; // WEEKLY-세부내용표: 전환 주부터 2. 2) 세부 내용 = 회의 결과 표
 export {readWeekDraft, changeWeekDocs, withDocEdit, withLinePick} from './weekly-draft-store.js';
 export {paintWeeklyLearn} from './weekly-learn-panel.js';
 export {droppedOf, keptOf} from './weekly-picks.mjs';

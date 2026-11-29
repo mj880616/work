@@ -5,6 +5,7 @@
 import {test,expect} from '@playwright/test';
 import {openHome} from './helpers/home-entry.mjs';
 import {installTgServer,telegramRows,F} from './helpers/tg-room-day-server.mjs';
+import {clickView} from './helpers/shell-navigation.mjs';
 test.use({hasTouch:true});
 const SB='https://xmlkxfjeagycwttklxjw.supabase.co';
 const A6='room-a|2026-10-06',B6='room-b|2026-10-06',C6='-1001234567|2026-10-06',A5='room-a|2026-10-05',B3='room-b|2026-10-03';
@@ -20,8 +21,7 @@ async function fixture(page,{width=390,folders=[{id:F.work,name:'가상 업무'}
  return {items,errors,writes,calls,server};
 }
 async function openTelegram(page,width){
- if(width>=761){const item=page.locator('#appView>.app-nav').getByRole('link',{name:'텔레그램 소식',exact:true});await expect(item).toBeVisible();await item.click();}
- else{await page.locator('#mobileMenuTab').click();await page.locator('#mobileMenu nav').getByRole('button',{name:'텔레그램 소식',exact:true}).click();}
+ await clickView(page,'telegram'); // NAV-파일·읽기합침 D: 내 프로필 메뉴 안 줄
  await expect(page.locator('#telegramView')).toBeVisible();
  await expect(page.locator('#telegramView [data-tg-rd]').first()).toBeVisible();
  // 요약 한 줄이 없는 날(10/3)은 목록을 그린 뒤 소식 제목을 따로 읽어 목록을 한 번 더 그린다(telegram-feed.js fillTitles).
@@ -70,8 +70,8 @@ test('폰 왼쪽 밀기 칸: [폴더로][수정][삭제] — 끝까지 밀어도
  const view=page.locator('#telegramView');
  await expect(view.locator('[data-tg-act-btn]')).toHaveCount(0); // 줄 안에 숨긴 칸은 없다(칸은 밀 때만 생김)
  await openLeft(page,view,A6,-500);
- await expect(acts(view).locator('[data-row-swipe-act="end"] .row-swipe-tx')).toHaveText(['폴더로','수정','삭제']);
- const bw=await acts(view).locator('[data-row-swipe-act="end"]').evaluateAll(els=>els.map(e=>Math.round(e.getBoundingClientRect().width)));expect(bw).toEqual([64,64,64]);
+ await expect.poll(() => acts(view).locator('[data-row-swipe-act="end"]:not(.row-swipe-half)').evaluateAll(els => els.map(e => e.getAttribute('aria-label')))).toEqual(['폴더로','수정','삭제']);
+ const bw=await acts(view).locator('[data-row-swipe-act="end"]').evaluateAll(els=>els.map(e=>Math.round(e.getBoundingClientRect().width)));expect(bw).toEqual([44,44,44]);
  await page.waitForTimeout(500);
  expect(f.writes).toEqual([]);expect(await keys(view)).toEqual([A6,B6,A5,B3]);
  // 열린 줄을 누르면 닫히기만 한다.
@@ -91,7 +91,7 @@ test('폰 왼쪽 밀기: [삭제] 한 버튼, 그 날 한 줄만 빠지고(같�
  await openTelegram(page,390);
  const view=page.locator('#telegramView');
  await openLeft(page,view,A6);
- const del=cellOf(view,'delete');await expect(del).toHaveText('삭제');
+ const del=cellOf(view,'delete');await expect(del).toHaveAttribute('aria-label','삭제');
  await del.tap();
  await expect.poll(()=>rpc(f,'app_feed_room_day_set').length).toBe(1);
  expect(rpc(f,'app_feed_room_day_set')[0].body).toEqual({p_room_key:'room-a',p_day:'2026-10-06',p_state:'trashed'});
@@ -119,7 +119,7 @@ test('밀기는 분명한 가로 움직임만: 세로 스크롤·화면 가장�
  await openLeft(page,view,A6);
  await openLeft(page,view,B6);
  await expect(acts(view)).toHaveCount(1);
- expect(await acts(view).evaluate(el=>el.nextElementSibling?.dataset.tgSwipe)).toBe(B6);
+ expect(await acts(view).evaluate(el=>el.previousElementSibling?.dataset.tgSwipe)).toBe(B6);
  // 칸이 열린 채 다른 줄을 누르면 닫히기만 하고(그 누름은 삼킴 — S68-50), 다시 누르면 방 상세가 열린다.
  await rd(view,A5).locator('.feed-rdb').tap();
  await expect(acts(view)).toHaveCount(0);

@@ -58,12 +58,13 @@ test('표시 이어짐: 뺀 줄은 뺀 줄로, 보고용 글은 한 줄로, 다�
   assert.equal(D.lineText(g1[0].shown[0]), '- 11.10.~11.20. 보고용 글');
 });
 
-test('화면 연결: 홈 2. 2)와 사업 보고 2)가 같은 부품, 옛 주는 옛 길, 표시는 section biz_detail', () => {
+// WEEKLY-세부내용표(2026-11-29 사용자 결정): 홈 [주간 정리] 2. 2)는 이 부품이 아니라 회의 결과 표(weekly-detail-tables.js). 사업 보고 2)는 그대로 이 부품.
+test('화면 연결: 사업 보고 2)는 이 부품, 홈 2. 2)는 회의 결과 표, 옛 주는 옛 길, 표시는 section biz_detail', () => {
   const win = read('app/biz-detail-window.js'), journal = read('app/journal.js'), table = read('app/weekly-summary-table.js');
   assert.match(win, /section=eq\.\$\{D\.SECTION\}/);
   assert.match(win, /saveBusinessRecord\(\{space_id: space, day, body, source_kind: 'user'\}/);
-  assert.match(journal, /if \(isRecordWeek\(start\)\) paintBizDetail\(host\);\n\s+else slotPaint\(W\.paintDetailLines/);
-  assert.match(journal, /createBizDetailBox\(\{rt, kinds:true\}\)/);
+  assert.match(journal, /if \(isRecordWeek\(start\)\) slotPaint\(W\.paintDetailTables, [^\n]+\n\s+else slotPaint\(W\.paintDetailLines/);
+  assert.doesNotMatch(journal, /createBizDetailBox/);
   assert.match(table, /createBizDetailBox\(\{onReady:\(\)=>placeDetail\(\)\}\)/);
   assert.match(table, /<h3>2\) 주요 사업·회의결과<\/h3><ul class="biz-detail-list" data-bp-detail/);
   assert.equal(D.SECTION, 'biz_detail');
@@ -120,11 +121,13 @@ test('B-4 ③·④: 한글 파일 2. 2) = 사업 묶음마다 (n) 이름 + 내�
   assert.deepEqual(back.details[0].box.map(b => [b.label, b.lines.map(l => (typeof l === 'string' ? l : l.text))]), details[0].box.map(b => [b.label, b.lines]));
 });
 
-test('B-4 ③·④ 연결: 한글 파일은 2. 2) 창 결과를 다 읽은 뒤에만, 사진에 biz_detail 줄', () => {
+// WEEKLY-세부내용표: 홈 한글 파일 2. 2)·사진은 회의 결과 표(그 주 임시저장 draft.hand.tables)에서. 이 부품의 file()은 사업 보고 화면 쪽에 남는다.
+test('B-4 ③·④ 연결 → WEEKLY-세부내용표: 한글 파일은 그 주 표를 다 읽은 뒤에만, 사진에 biz_detail 줄', () => {
   const hw = read('app/journal-hwpx.js'), jr = read('app/journal.js'), win = read('app/biz-detail-window.js');
   assert.match(hw, /const det = fresh \? \(getWeek\(\)\.detail\?\.\(\) \?\? \{status:'loading'\}\) : null;/);
-  assert.match(hw, /if \(det\) data\.details = det\.details;/);
-  assert.match(hw, /\.\.\.\(det \? det\.snapRows : \[\]\)/);
+  assert.match(hw, /if \(detDetails\) data\.details = detDetails;/);
+  assert.match(hw, /\.\.\.\(det \? detailSnapRows\(det\.tables\) : \[\]\)/);
   assert.match(jr, /detail:bizDetailFile/);
+  assert.match(jr, /W\.detailFile\(materials\.weekDraft\)/);
   assert.match(win, /details: D\.fileDetails\(groups\), snapRows: groups\.map\(D\.detailSnapshotRow\)/);
 });

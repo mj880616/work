@@ -4,16 +4,16 @@
 // page's own "already signed in" path returns to the requested screen.
 export async function signInWithSession(page,email='qa@example.org'){
   await page.waitForFunction(()=>location.pathname.endsWith('/app/login/')&&!!window.KPTUAuth&&!!window.KPTURuntime&&!!document.querySelector('#googleLoginBtn'));
-  const target=await page.evaluate(async address=>{
+  await page.evaluate(async address=>{
     const {url,key}=window.KPTURuntime.config;
     const response=await fetch(url+'/auth/v1/token?grant_type=password',{method:'POST',headers:{apikey:key,'Content-Type':'application/json'},body:JSON.stringify({email:address,password:'fixture'}),cache:'no-store'});
     const data=await response.json();
     data.expires_at=data.expires_at||Math.floor(Date.now()/1000)+(data.expires_in||3600);
     window.KPTURuntime.session.write(data);
-    return window.KPTUAuth.safeReturn(new URLSearchParams(location.search).get('return'));
+    const target=window.KPTUAuth.safeReturn(new URLSearchParams(location.search).get('return'));
+    // 이동은 이 호출이 값을 돌려준 다음 틱에 한다 — 같은 호출 안에서 바로 이동하면 이동이 먼저 확정될 때
+    // 'Execution context was destroyed'로 호출 자체가 실패한다(STAB-로그인이동경합, 시험이 겹쳐 돌 때 간헐).
+    // 다음 틱은 setTimeout이 아니라 MessageChannel로 잡는다: 시계를 멈춘 시험(page.clock.install·pauseAt)은 setTimeout을 돌리지 않아 이동이 영영 안 일어난다.
+    const tick=new MessageChannel();tick.port1.onmessage=()=>location.replace(target);tick.port2.postMessage(0);
   },email);
-  // 이동(location.replace — 로그인 화면은 방문 기록에 남지 않음)은 따로 부른다. 이 호출은 페이지를 바꾸므로 바쁜 러너에서는 답이 오기 전에
-  // 실행 환경이 사라져 'Execution context was destroyed'가 날 수 있다(LAYOUT-폭별검사 반복 실행에서 300번 중 2번). 그 오류만 '이동함'으로 받는다.
-  // 시험 시계(page.clock)를 멈춰 둔 시험도 있어 타이머로 미루지 않는다.
-  await page.evaluate(t=>location.replace(t),target).catch(e=>{if(!/Execution context was destroyed|navigat/i.test(e.message))throw e});
 }

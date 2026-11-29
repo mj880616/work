@@ -8,10 +8,14 @@
 //   - details(WEEKLY-사업영역세부줄, 명진 11/02): '2) 세부 내용 — 회의·활동 결과'에 손으로 더한 줄 [{id, text}] — notes 와 같은 모양.
 //   - details_edits: 같은 묶음의 원래 줄(회의·사업 보고, 열쇠 = 겹침 참조 'meeting:…') 고침 [{ref, text}] · 빼기 [{ref, drop:true}].
 //     원래 기록은 그대로 두고 이 주 보고 글만 바뀐다(데이터 보존). 화면·복사 글에 입힌다(한글 파일은 세부 내용 칸을 비우므로 영향 없음).
+//     WEEKLY-세부내용표: 이제는 2) 세부 내용 제안 [빼기](이번 주 제안에서 뺌)도 이 칸의 {ref, drop:true}다(되돌리기 = 그 항목 지움).
+//   - tables(WEEKLY-세부내용표, 2026-11-29 사용자 결정): 2) 세부 내용 회의 결과 표 [{id, title, when, who, body, next, from?}] — 모양 검사는 weekly-detail-tables.mjs.
+//     details(옛 손 줄)는 지우지 않고 읽은 그대로 둔다(데이터 보존). 새 주 화면은 tables만 그린다.
 // - 동작 기록: 더하기·고치기·지우기는 같은 쓰기에 draft.picks 항목(kind 'line', 칸 'calendar'·'notes', act add·fix·cut — weekly-draft-store.js withLinePick).
 // 브라우저 저장소에 아무것도 두지 않는다. 내용은 업무 글이라 로그에 쓰지 않는다.
 import {readHq, withHqRow, withoutHqRow, hqLine} from './weekly-schedule-rows.mjs';
 import {newId, formDay} from './weekly-exec-requests.js';
+import {readTables} from './weekly-detail-tables.mjs';
 
 export const HAND_CALENDAR_MAX = 30;
 export const HAND_NOTES_MAX = 30;
@@ -52,9 +56,18 @@ function readDetailEdits(list) {
 // 서버에서 읽은 값(믿지 않는 입력) → 모양대로만. 둘 다 비면 null(칸을 두지 않음).
 export function readHand(raw) {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
-  const calendar = readCalendar(raw.calendar), notes = readNotes(raw.notes), details = readNotes(raw.details, HAND_DETAILS_MAX), edits = readDetailEdits(raw.details_edits);
-  if (!calendar.length && !notes.length && !details.length && !edits.length) return null;
-  return {...(calendar.length ? {calendar} : {}), ...(notes.length ? {notes} : {}), ...(details.length ? {details} : {}), ...(edits.length ? {details_edits:edits} : {})};
+  const calendar = readCalendar(raw.calendar), notes = readNotes(raw.notes), details = readNotes(raw.details, HAND_DETAILS_MAX), edits = readDetailEdits(raw.details_edits), tables = readTables(raw.tables);
+  if (!calendar.length && !notes.length && !details.length && !edits.length && !tables.length) return null;
+  return {...(calendar.length ? {calendar} : {}), ...(notes.length ? {notes} : {}), ...(details.length ? {details} : {}), ...(edits.length ? {details_edits:edits} : {}), ...(tables.length ? {tables} : {})};
+}
+// ---- 2) 세부 내용 회의 결과 표(tables) ----
+export const handTables = hand => readTables(hand?.tables);
+export const withHandTables = (hand, tables) => readHand({...(readHand(hand) ?? {}), tables});
+// 제안 [빼기](on) · 되돌리기(!on): 그 회의 줄 열쇠(ref)의 details_edits drop 항목. 같은 ref의 고친 글은 빼기와 함께 지워진다(새 주에는 고친 글이 없다).
+export function withDetailDrop(hand, ref, on) {
+  const rest = readDetailEdits(readHand(hand)?.details_edits).filter(e => e.ref !== ref);
+  if (on && rest.length >= DETAIL_EDITS_MAX) return false; // 넘침(빈 hand = null 과 구별)
+  return readHand({...(readHand(hand) ?? {}), details_edits:on ? [...rest, {ref, drop:true}] : rest});
 }
 const maxOf = part => (part === 'calendar' ? HAND_CALENDAR_MAX : part === 'details' ? HAND_DETAILS_MAX : HAND_NOTES_MAX);
 export const handMax = maxOf;

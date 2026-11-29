@@ -116,10 +116,10 @@ async function basket(page,{fail=0,mode='ok'}={}){
  await page.route(SB+'/rest/v1/app_record_links?**',r=>{const u=new URL(r.request().url()),q=u.searchParams.get('note_id');if(!q)return r.fallback();const wanted=q.startsWith('eq.')?[q.slice(3)]:q.slice(4,-1).split(',');return r.fulfill({json:links.filter(l=>wanted.includes(l.note_id)&&(!u.searchParams.get('status')||l.status==='confirmed'))});});
  return {notes,links,writes,posts,errors,trash};
 }
-async function openNote(page,width){await tap(page,page.locator('#homeView [data-home-quick] [data-goto="basket"]:visible,.mobile-tabs [data-view="basket"]:visible').first(),width);await openBasketNote(page,'n',width<761?l=>l.tap():null);await expect(page.locator('[data-basket-read-text]')).toBeVisible();}
+async function openNote(page,width){await tap(page,page.locator('.app-nav [data-view="basket"]:visible,.mobile-tabs [data-view="basket"]:visible').first(),width);await openBasketNote(page,'n',width<761?l=>l.tap():null);await expect(page.locator('[data-basket-read-text]')).toBeVisible();}
 
 // TRASH-다른삭제 5단계: 업데이트 [삭제]는 휴지통으로 간다. 확인창 글, '휴지통으로 옮겼어요 · 되돌리기' 한 줄, 되돌리면 목록에 다시 나타남.
-const CONFIRM='업데이트를 휴지통으로 옮길까요?\n첨부 파일 1개는 Drive에 그대로 남습니다.\n연결된 1곳은 그대로 이어져 있고, 휴지통에서 되돌리면 원래 자리로 돌아옵니다.';
+const CONFIRM='잊지 말기를 휴지통으로 옮길까요?\n첨부 파일 1개는 Drive에 그대로 남습니다.\n연결된 1곳은 그대로 이어져 있고, 휴지통에서 되돌리면 원래 자리로 돌아옵니다.';
 for(const width of [390,1280])test(`basket read view moves the update to the trash, offers undo and returns to the list ${width}`,async({page},info)=>{
  await page.setViewportSize({width,height:900});const f=await basket(page);await openNote(page,width);const detail=page.locator('[data-basket-detail]');
  // UI-디자인손질 6: 수정·삭제 live in the note's [⋯]; while editing that menu is gone.
@@ -129,7 +129,7 @@ for(const width of [390,1280])test(`basket read view moves the update to the tra
  const messages=[];
  await noteAction(page,'[data-basket-delete]',{press:l=>tap(page,l,width)});messages.push(await answerAsk(page,true));
  await expect(detail).toBeHidden();await expect(page.locator('[data-basket-row="n"]')).toHaveCount(0);
- const notice=page.locator('[data-undo-notice]');await expect(notice).toContainText('업데이트를 휴지통으로 옮겼어요.');await expect(notice.getByRole('button',{name:'되돌리기'})).toBeVisible();
+ const notice=page.locator('[data-undo-notice]');await expect(notice).toContainText('잊지 말기를 휴지통으로 옮겼어요.');await expect(notice.getByRole('button',{name:'되돌리기'})).toBeVisible();
  expect(messages).toEqual([CONFIRM]);
  // 예전 서버 note-delete 경로는 더 쓰지 않고, owner-RLS DELETE 한 번(가로채기가 휴지통 표시로 바꿈)만 보낸다.
  expect(f.posts).toEqual([]);expect(f.writes).toEqual([{id:'eq.n',workspace_id:'eq.w',select:'id'}]);
@@ -156,14 +156,14 @@ for(const width of [390,1280])test(`basket delete cancel keeps the read view and
 test('basket delete before the database is ready explains and sends no delete',async({page})=>{
  const f=await basket(page,{mode:'missing'});await openNote(page,390);const detail=page.locator('[data-basket-detail]');
  page.on('dialog',d=>{throw Error('unexpected dialog '+d.message());});await noteAction(page,'[data-basket-delete]');
- await expect(detail.locator('[data-basket-status]')).toHaveText('노트·업데이트 휴지통은 준비 중입니다. 준비가 끝나기 전에는 삭제할 수 없어요.');await expect(detail.locator('[data-basket-read-text]')).toBeVisible();
+ await expect(detail.locator('[data-basket-status]')).toHaveText('노트·잊지 말기 휴지통은 준비 중입니다. 준비가 끝나기 전에는 삭제할 수 없어요.');await expect(detail.locator('[data-basket-read-text]')).toBeVisible();
  expect(f.writes).toEqual([]);expect(f.posts).toEqual([]);expect(f.notes.some(n=>n.id==='n')).toBe(true);expect(f.errors).toEqual([]);
 });
 
 test('basket delete failure keeps the note open with a plain error',async({page})=>{
  const f=await basket(page,{fail:500});await openNote(page,390);const detail=page.locator('[data-basket-detail]');
  await noteAction(page,'[data-basket-delete]');await answerAsk(page,true);
- await expect(detail.locator('[data-basket-status]')).toHaveText('업데이트를 삭제하지 못했어요. 다시 시도해 주세요.');await expect(detail.locator('[data-basket-read-text]')).toBeVisible();await expect(detail.locator('[data-basket-delete]')).toBeEnabled();
+ await expect(detail.locator('[data-basket-status]')).toHaveText('글을 삭제하지 못했어요. 다시 시도해 주세요.');await expect(detail.locator('[data-basket-read-text]')).toBeVisible();await expect(detail.locator('[data-basket-delete]')).toBeEnabled();
  expect(f.notes.some(n=>n.id==='n')).toBe(true);expect(f.posts).toEqual([]);expect(f.trash.trash).toEqual([]);expect(f.errors).toEqual([]);
 });
 

@@ -2,7 +2,7 @@ import { test, expect } from '@playwright/test';
 import { boardFixture, nbNode, nbBox, nbCenter } from './helpers/note-board-fixture.mjs';
 
 // S71-48 NOTE-연결점유지(사용자 2026-11-26 19:46 "저 동그라미로 마우스 커서를 가져갈라고 주제 네모 바깥으로 커서를 옮기면 동그라미가 사라져").
-// B2: 마우스를 올려 연결점 동그라미(·⋯·×)가 보이는 동안에는 '상자 + 떠 있는 동그라미·단추를 둘러싼 띠' 안이면 계속 보인다.
+// B2: 마우스를 올려 연결점 동그라미가 보이는 동안에는 '상자 + 떠 있는 동그라미·단추를 둘러싼 띠' 안이면 계속 보인다.
 // - 상자 밖 틈을 지나 동그라미까지 천천히 가도 사라지지 않고, 동그라미 위에서는 크고 진하게, 거기서 끌면 선.
 // - 띠를 벗어나면 잠깐(공용 값) 뒤 사라진다.
 // - 이웃 상자와 띠가 겹치면 커서에 가까운 상자 것만 보인다.
@@ -56,12 +56,14 @@ for (const width of [1280, 884]) {
   });
 }
 
-test('B2 PC 1280: 노트 카드도 같은 띠 — 위에 떠 있는 ⋯까지 가도 유지', async ({ page }) => {
+// BOARD-칸한종류: 카드 안 ⋯·×는 없앴다(고른 뒤 같은 막대) — 카드도 상자처럼 위에 떠 있는 연결점 동그라미까지 띠 유지.
+test('B2 PC 1280: 노트 카드도 같은 띠 — 위에 떠 있는 연결점까지 가도 유지', async ({ page }) => {
   const { errors } = await boardFixture(page, 1280, { bid: BID, seed: [] });
   const card = page.locator('[data-nb-card="n1"]');
   const b = await nbBox(card);
-  await page.mouse.move(b.x + b.width - 6, b.y + b.height / 2);
-  const more = card.locator('.nb-more');
+  await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2);
+  await expect(card.locator('.nb-more, .nb-x')).toHaveCount(0);
+  const more = card.locator('[data-nb-handle="top"]');
   await expect(more).toBeVisible();
   const mb = await nbBox(more), steps = 10, x = mb.x + mb.width / 2;
   for (let i = 0; i <= steps; i++) {

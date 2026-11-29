@@ -110,7 +110,7 @@ for(const width of [390,1440])test('D-button list sizes and compact exclusions '
   }
   expect(await page.locator('#'+name+'View').evaluate(el=>({overflow:el.scrollWidth>el.clientWidth,clipped:[...el.querySelectorAll('button.primary,button.secondary')].filter(b=>b.checkVisibility()&&!(innerWidth<=760&&['newEventBtn','newTaskBtn','newProjectBtn','newDocumentBtn','newMeetingBtn'].includes(b.id))&&b.scrollWidth>b.clientWidth+1).map(b=>b.id||b.className)}))).toEqual({overflow:false,clipped:[]});
  }
- for(const [name,selectors]of Object.entries({calendar:['#prevMonthBtn','#nextMonthBtn'],library:['#newDocumentBtn'],menu:['.app-nav [data-view="meetings"]','#appView [data-account-open]']})){
+ for(const [name,selectors]of Object.entries({calendar:['#prevMonthBtn','#nextMonthBtn'],library:['#newDocumentBtn'],menu:['.app-nav [data-view="team"]','#appView [data-account-open]']})){
   if(name!=='menu')for(const p of [page,original])await view(p,name);
   if(name==='library'){await phoneFab(page,'#newDocumentBtn');continue}// LIB-위쪽한줄: 폰·PC 모두 위 줄 작은 아이콘(phoneFab의 사업 보고·자료실 갈래)
   if(name==='calendar'){for(const selector of selectors){const s=await size(page.locator(selector));expect(s,selector).toMatchObject({height:32,font:'24px',paddingLeft:'0px',paddingRight:'0px',color:await muted(page),background:'rgba(0, 0, 0, 0)'})}continue}
@@ -199,7 +199,7 @@ for(const width of [390,1440])test('D-button Google event editor delete and save
  await page.clock.setFixedTime(new Date('2026-10-05T03:00:00Z'));await page.setViewportSize({width,height:900});
  await boot(page,[],[{id:'size-event',calendarId:'primary',title:'Fixture event',start:'2026-10-05',end:'2026-10-06',allDay:true,color:'#7986cb'}]);
  await view(page,'calendar');const chip=page.locator('.cp-event[data-google-event="size-event"]').first();await expect(chip).toBeVisible();await chip.click();
- await expect(page.locator('#ciGoogleDelete')).toBeEnabled();await page.locator('#ciGoogleMore').click();await expect(page.locator('#ciGoogleDelete')).toBeVisible();expect((await page.locator('#ciGoogleDelete').boundingBox()).height).toBe(44);await page.keyboard.press('Escape');await expect(page.locator('#ciGoogleDelete')).toBeHidden();await expect(page.locator('#ciGoogleModal')).toBeVisible();await dsStandard(page,'#ciGoogleSave',36);
+ await expect(page.locator('#ciGoogleDelete')).toBeEnabled();await page.locator('#ciGoogleMore').click();await expect(page.locator('#ciGoogleDelete')).toBeVisible();expect((await page.locator('#ciGoogleDelete').boundingBox()).height).toBe(44);await page.keyboard.press('Escape');await expect(page.locator('#ciGoogleDelete')).toBeHidden();await expect(page.locator('#ciGoogleModal')).toBeVisible();await dsStandard(page,'#ciGoogleSave',28);/* DESIGN-단추정리 ③: 창 아래 버튼 줄 28px */
  expect(await page.locator('#ciGoogleModal .modal-card').evaluate(el=>el.scrollWidth<=el.clientWidth)).toBe(true);
 });
 

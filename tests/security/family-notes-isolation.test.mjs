@@ -24,8 +24,6 @@ const ALLOWED=new Set([
  'supabase/functions/phone-push/handler.ts','app/family-notes-data.js','tests/app-e2e/home-family.spec.mjs',
  // S51-26 FAMILY-노트로: 옛 [기억만] 줄을 노트로 한 번 옮기는 운영 SQL(커맨드센터가 실행, 건수만 출력).
  'docs/ops/family-kept-to-note.sql',
- // S52-09 UI-요청상자통일: 홈 두 상자(나한테 온 요청·잊지 말기)가 같은 부품인지 보는 화면 시험(지어낸 잊지 말기 줄을 흉내 낸 서버로만 돌려줌).
- 'tests/app-e2e/home-forget-line.spec.mjs',
  // S52-20 HOME-잊지말기한목록: 정리함 한 목록에 가족 줄이 같은 줄로 보이는지 보는 화면 시험(지어낸 줄을 흉내 낸 서버로만 돌려줌).
  'tests/app-e2e/forget-one-list.spec.mjs',
  // S53-9 CAL-다른화면일정등록: 달력을 안 연 채 잊지 말기 가족 줄 [일정으로]를 보는 화면 시험(지어낸 줄을 흉내 낸 서버로만 돌려줌).
@@ -36,8 +34,13 @@ const ALLOWED=new Set([
  'tests/app-e2e/forget-note-small.spec.mjs',
  // FORGET-원문열기·뒤로가기(#2283): 잊지 말기 줄 원문 열기·뒤로가기 화면 시험(가족 표는 빈 목록 흉내만).
  'tests/app-e2e/forget-source-back.spec.mjs',
+ // FORGET-업무노트(#3306): 잊지 말기 [업무 노트에 추가] 화면 시험(가족 표는 빈 목록 흉내만).
+ 'tests/app-e2e/forget-work-note.spec.mjs',
  // S62-12 NEWS-모두에게열기 ① DB: 뉴스방 함수 둘(DEFINER)이 가족 방을 거절하려고 방 표(source_ref 앞머리)가 있는지만 본다(내용 칸은 읽지 않음). DB 시험 하나.
  'supabase/migrations/20261115100000_news_for_all.sql','tests/auth-handoff/news-for-all-db.test.mjs',
+ // FORGET-참고함: 가족 줄 상태 검사식에 noted(참고함) 한 값만 더하는 DB 변경과 그 짝 파일(행 개수·카탈로그만 읽음, 내용 칸은 읽지 않음).
+ 'supabase/migrations/20261129120000_forget_noted.sql','docs/20261129120000_forget_noted.precheck.sql','docs/20261129120000_forget_noted.snapshot.sql',
+ 'docs/20261129120000_forget_noted.postcheck.sql','docs/20261129120000_forget_noted.rollback.sql',
 ]);
 const SKIP=new Set(['.git','node_modules','.claude']);
 function walk(dir,out=[]){
@@ -67,7 +70,11 @@ test('잊지 말기 자료는 홈 한 줄(숫자만)과 잊지 말기 한 목록
  assert.deepEqual(users,['app/family-notes-data.js','app/family-notes-model.mjs','app/forget-list.js','app/home-summary.js'],users.join(', '));
  // S52-20 ②: 홈은 '잊지 말기' 한 줄의 숫자만 센다(내용은 그리지 않음). 옛 홈 칸(home-family.js)은 지웠다.
  const hs=readFileSync(join(root,'app/home-summary.js'),'utf8');
- assert.match(hs,/readNotes\(rt, ws\)\)\.length/);
+ assert.match(hs,/return await readNotes\(rt, ws\);/);
+ // HOME-점잊지말기만: 가족 줄은 공용 셈(inbox-count.js forgetOpenCount)으로 넘겨 줄 수만 센다 — 내용은 읽지 않는다.
+ const ic=readFileSync(join(root,'app/inbox-count.js'),'utf8');
+ assert.match(ic,/Array\.isArray\(family\) \? family\.length : 0/);
+ assert.doesNotMatch(ic,/family\.(?!length)|\.body\b|metaLine|noteLine/,'셈 함수는 가족 줄 내용을 보지 않는다');
  assert.doesNotMatch(hs,/n\.body|\.body\b|metaLine|noteLine/,'홈 한 줄은 가족 줄 내용을 그리지 않는다');
  const list=readFileSync(join(root,'app/forget-list.js'),'utf8');
  assert.doesNotMatch(list,/ai-assist|basket-ai|weekly|ledger-|journal-data|journal-hwpx|\/export|ai_export/i,'잊지 말기 한 목록은 가족 줄을 AI·원장·주간보고·내보내기 길에 넘기지 않는다');

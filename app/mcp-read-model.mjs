@@ -1,5 +1,5 @@
-// MCP-Claude읽기 M-5(설계 docs/design/mcp-claude-read.md 2판 4.6·6절): Claude 읽기 연결 화면의 판정만 모은 곳(화면 없음, 시험이 직접 부른다).
-// 쓰는 곳: 내 프로필 'Claude 읽기 연결' 칸(mcp-read-settings.js), 동의 화면(oauth-consent/consent.js).
+// MCP-Claude읽기 M-5(설계 docs/design/mcp-claude-read.md 2판 4.6·6절): Claude 연결 화면의 판정만 모은 곳(화면 없음, 시험이 직접 부른다).
+// 쓰는 곳: 내 프로필 'Claude 연결' 칸(mcp-read-settings.js), 동의 화면(oauth-consent/consent.js).
 // 화면 판정은 편의일 뿐이다. 실제 차단은 DB 문지기(private.app_mcp_gate)가 한다(설계 7.2).
 
 // 되돌아갈 곳: claude.ai 커넥터의 되돌아올 주소 하나만(설계 4.5 표). 그 밖의 주소로는 보내지 않는다.
@@ -42,7 +42,7 @@ export const AREAS = Object.freeze([
   {key: 'diary', label: '하루 기록', desc: '그날 쓴 글·업무일지 줄·사진 이름'},
   {key: 'calls', label: '통화', desc: '요약·전사'},
   {key: 'recordings', label: '녹음', desc: '회의록 전문·회의 결과'},
-  {key: 'basket', label: '정리함 원문', desc: 'AI 재료에서 뺀 것은 빼고'},
+  {key: 'basket', label: '잊지 말기 원문', desc: 'AI 재료에서 뺀 것은 빼고'},
   {key: 'family', label: '가족 방', desc: '기본은 꺼짐 — 켜야 읽어요'},
 ]);
 export const AREA_COLUMNS = AREAS.map(a => `area_${a.key}`);
@@ -82,7 +82,7 @@ export const REFUSE = Object.freeze({
   bad_request: '연결 요청이 올바르지 않아요. claude.ai에서 다시 연결해 주세요.',
   delegated: word('이 로그인으로는 허락할 수 없어요. WORK ON+에 다시 로그인해 주세요.'),
   not_owner: '내 작업공간이 있는 계정에서만 허락할 수 있어요.',
-  not_ready: '이 계정은 Claude 읽기 연결을 쓰지 않아요.',
+  not_ready: '이 계정은 Claude 연결을 쓰지 않아요.',
   client: '등록된 Claude 연결이 아니에요. 허락하지 마세요.',
   redirect: '되돌아갈 곳이 claude.ai가 아니에요. 허락하지 마세요.',
   failed: '연결 요청을 읽지 못했어요. claude.ai에서 다시 연결해 주세요.',
@@ -103,12 +103,12 @@ export const TOOL_LABELS = Object.freeze({
   web2_org_status: word('조직 현황'), web2_business_reports: word('사업 보고'), web2_project_status: '프로젝트 현황',
   ledger_search: '원장 검색', ledger_get: '원장 한 건', web2_notes_search: '노트 검색', google_where: '할 일·일정 찾는 길',
   web2_day_list: '하루 기록 목록', web2_day_get: '하루 기록', web2_calls_list: '통화 목록', web2_call_get: '통화 한 건',
-  web2_recordings_list: '녹음 목록', web2_recording_get: '녹음 한 건', web2_basket_search: '정리함 검색', web2_basket_get: '정리함 한 건',
+  web2_recordings_list: '녹음 목록', web2_recording_get: '녹음 한 건', web2_basket_search: '잊지 말기 검색', web2_basket_get: '잊지 말기 한 건',
   web2_family_list: '가족 방 목록', web2_family_get: '가족 노트',
 });
 export const STATUS_LABELS = Object.freeze({ok: '읽음', limited: '잠깐 멈춤', denied: '막음', error: '오류'});
 // MCP-Claude쓰기(설계 docs/design/mcp-claude-write.md 5.2): 최근 Claude가 수정한 것 한 줄(종류·동작·글자 수만, 내용은 기록에 없다).
-export const WRITE_KIND_LABELS = Object.freeze({note: '노트', update: '업데이트', work: '업무일지', org_record: word('담당조직 기록'), business_record: '사업 기록'});
+export const WRITE_KIND_LABELS = Object.freeze({note: '노트', update: '잊지 말기', work: '업무일지', org_record: word('담당조직 기록'), business_record: '사업 기록'});
 export const WRITE_ACTION_LABELS = Object.freeze({create: '새로 씀', edit: '수정', trash: '휴지통으로', append: '한 줄 더함', attach: '파일 첨부'});
 export const writeLabel = r => `${WRITE_KIND_LABELS[r?.kind] || '기록'} ${WRITE_ACTION_LABELS[r?.action] || ''}`.trim();
 // ③ 첨부 줄(설계 11.6): 파일 수·크기만(이름은 기록에 없다). 붙이지 못한 시도는 '첨부 못 함'.

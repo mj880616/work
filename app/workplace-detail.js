@@ -192,16 +192,16 @@ function wdRenderDocs(){
 async function wdRefreshDocs(){const id=wdTargetId,epoch=wdEpoch;if(!id||!wdRecordCurrent(id,epoch))return;const run=++wdDocsRun;try{const rows=await wdReadDocs(id);if(!wdRecordCurrent(id,epoch)||run!==wdDocsRun)return;wdDocs=rows;wdDocsError=false}catch{if(!wdRecordCurrent(id,epoch)||run!==wdDocsRun)return;wdDocsError=true}wdRenderDocs()}
 async function wdRemoveDoc(docId,btn){
   const orgId=wdOrg?.id;if(!wdOrg?.canEdit||!docId||wdDocBusy||!orgId)return;
-  if(!(await askConfirm(btn||document.activeElement,{text:word('이 담당조직에서 자료를 뺄까요?'),note:word('자료와 파일은 자료실에 그대로 있고, 이 조직에 붙은 표시만 풀려요.'),ok:'빼기'}))||wdDocBusy||wdOrg?.id!==orgId)return;
+  if(!(await askConfirm(btn||document.activeElement,{text:word('이 담당조직에서 자료를 뺄까요?'),note:word('자료와 파일은 업무 자료에 그대로 있고, 이 조직에 붙은 표시만 풀려요.'),ok:'빼기'}))||wdDocBusy||wdOrg?.id!==orgId)return;
   const state=()=>document.querySelector('#wdDocBody [data-wd-doc-state]'),say=(text,error=false)=>{wdDocNote={text,error};const el=state();if(el){el.textContent=text;el.className='status'+(error?' error':' ok')}};
   wdDocBusy=true;if(btn)btn.disabled=true;
   try{
     const rows=await wdApi(`/rest/v1/app_documents?id=eq.${encodeURIComponent(docId)}&workspace_id=eq.${encodeURIComponent(wdWorkspace)}&organization_id=eq.${encodeURIComponent(orgId)}&select=id,organization_id`,{method:'PATCH',body:{organization_id:null,updated_at:new Date().toISOString()},prefer:'return=representation'});
-    if(!Array.isArray(rows)||rows.length!==1||rows[0]?.id!==docId||rows[0]?.organization_id!==null)throw new Error(word('조직에서 뺀 결과를 확인하지 못했어요. 자료실에서 확인해 주세요.'));
+    if(!Array.isArray(rows)||rows.length!==1||rows[0]?.id!==docId||rows[0]?.organization_id!==null)throw new Error(word('조직에서 뺀 결과를 확인하지 못했어요. 업무 자료에서 확인해 주세요.'));
     if(wdOrg?.id!==orgId)return;
-    wdDocs=wdDocs.filter(x=>x.id!==docId);wdRenderDocs();say(word('조직에서 뺐어요. 자료는 자료실에 그대로 있어요.'));
+    wdDocs=wdDocs.filter(x=>x.id!==docId);wdRenderDocs();say(word('조직에서 뺐어요. 자료는 업무 자료에 그대로 있어요.'));
     window.dispatchEvent(new CustomEvent('kptu:documents-changed',{detail:{organization_id:orgId}}));
-  }catch(e){if(wdOrg?.id===orgId){if(btn)btn.disabled=false;say(e.message||'자료를 빼지 못했어요. 아무것도 바뀌지 않았을 수 있어요. 자료실에서 확인해 주세요.',true)}}
+  }catch(e){if(wdOrg?.id===orgId){if(btn)btn.disabled=false;say(e.message||'자료를 빼지 못했어요. 아무것도 바뀌지 않았을 수 있어요. 업무 자료에서 확인해 주세요.',true)}}
   finally{wdDocBusy=false}
 }
 // ORG-자료올리기: 자료 줄의 [+]·끌어다 놓기는 프로젝트 상세의 자료 [+]와 같은 자료실 올리기 창을 연다(library-upload.js).
@@ -209,7 +209,7 @@ async function wdRemoveDoc(docId,btn){
 async function wdAddDoc(files=[]){
   const org=wdOrg;if(!org?.canEdit||!wdRecordCurrent(org.id))return;
   const loader=window.KPTUViewLoader;
-  try{if(!loader?.load)throw new Error('no loader');if(!loader.isLoaded?.('library'))await loader.load('library')}catch{wdToast('자료실을 불러오지 못했어요.');return}
+  try{if(!loader?.load)throw new Error('no loader');if(!loader.isLoaded?.('library'))await loader.load('library')}catch{wdToast('업무 자료를 불러오지 못했어요.');return}
   if(!wdRecordCurrent(org.id)||wdOrg?.id!==org.id)return;
   if(!window.KPTULibrary?.startUploadForOrganization?.({id:org.id,name:org.name},files))wdToast('자료 업로드를 열지 못했어요. 잠시 후 다시 눌러 주세요.')
 }
@@ -278,7 +278,7 @@ function wdBindLogDrop(){const zone=document.querySelector('#wdLog');if(zone)bin
 async function wdOpenLibrary(){
   const org=wdOrg;if(!org||!wdClose())return;
   const loader=window.KPTUViewLoader;
-  try{if(!loader?.load)throw new Error('no loader');if(!loader.isLoaded?.('library'))await loader.load('library')}catch{wdToast('자료실을 불러오지 못했어요.');return}
+  try{if(!loader?.load)throw new Error('no loader');if(!loader.isLoaded?.('library'))await loader.load('library')}catch{wdToast('업무 자료를 불러오지 못했어요.');return}
   window.KPTULibrary?.showOrganization?.(org.id,org.name);window.KPTURouter?.go?.('library');
 }
 function wdRenderItems(){const box=document.querySelector('#wdItems');if(!box)return;const can=!!wdOrg?.canEdit;box.innerHTML=wdItems.length?wdItems.map(x=>`<div class="wd-row"><div class="wd-rowtop"><div><b>${wdE(x.title)}</b>${x.body?`<p>${wdE(x.body)}</p>`:''}<small>${x.updated_at?formatSeoulTime(x.updated_at,{year:'numeric',month:'numeric',day:'numeric',hour:'numeric',minute:'numeric',second:'numeric'}):''}</small></div>${can?`<div class="wd-actions"><button class="wd-danger" type="button" data-wd-memo-del="${wdE(x.id)}" aria-label="메모 삭제">삭제</button></div>`:''}</div></div>`).join(''):emptyHtml()}

@@ -262,7 +262,7 @@ export function openNoteWindow({text = '', title = '새 노트', rt = window.KPT
     if (rt.session.read()?.user?.id !== owner) return {ok: false, message: '로그인 정보가 바뀌었어요. 다시 열어 주세요.'};
     if (custom()) return addTo({value, typed, heading: head.input.value});
     const list = batch(), count = files.pending(), heading = head.input.value;
-    if (count && (list.blocked || list.note_id)) return {ok: false, message: '앞선 업데이트의 첨부 저장 결과를 먼저 확인해 주세요.'};
+    if (count && (list.blocked || list.note_id)) return {ok: false, message: '앞선 글의 첨부 저장 결과를 먼저 확인해 주세요.'};
     // NOTE-파일그림넣기: waiting pictures·files are made first without their cards (they go in after the upload, sendNewNoteFiles).
     const waits = waitingSrcs(value), bare = waits.length ? swapWaiting(value, {}) : value, letters = waits.length ? toPlain(bare) : typed;
     if (!letters.trim() && !heading.trim() && !count && !waits.length) return {ok: false, message: '제목이나 본문을 써 주세요.'};

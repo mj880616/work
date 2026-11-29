@@ -47,7 +47,7 @@ for(const width of [390,1280]){
     const state=await boot(page,{width,place:PLACE});
     const line=page.locator('#libraryDriveLine');
     await expect(line).toBeVisible();
-    await expect(line.locator('.lu-drive-where')).toHaveText('구글 드라이브 · 웹2 › 자료실');
+    await expect(line.locator('.lu-drive-where')).toHaveText('구글 드라이브 · 웹2 › 자료실'); // 구글 드라이브 안 실제 폴더 이름(서버가 만든 이름)은 그대로
     const open=line.locator('a.lu-drive-open');
     await expect(open).toHaveText('열기 ↗');
     await expect(open).toHaveAttribute('href',PLACE.url);

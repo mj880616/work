@@ -107,7 +107,7 @@ test('위치 줄·나무 줄: 맨 위부터, 펼친 폴더만, 묶음 2개 먼�
   const trail = [{item_id: 'C!1', name: '2026', depth: 0}, {item_id: 'B!1', name: '문서', depth: 1}];
   assert.deepEqual(trailNames('od', trail), ['원드라이브', '문서', '2026']);
   assert.deepEqual(trailIds(trail), ['B!1', 'C!1']);
-  assert.equal(pathText('gd', '업무 › 자료실'), '구글 드라이브 › 업무 › 자료실');
+  assert.equal(pathText('gd', '업무 › 업무 자료'), '구글 드라이브 › 업무 › 업무 자료');
   const children = new Map([[folderKey('od', null), [{item_id: 'B!1', name: '문서', child_count: 3}]], [folderKey('od', 'B!1'), []]]);
   const closed = treeRows({sources: ['od', 'gd'], children, open: new Set()});
   assert.deepEqual(closed.map(r => r.type), ['shelf', 'shelf', 'root', 'root']);
@@ -131,20 +131,19 @@ test('주소 자리(새로고침 제자리): 원드라이브 id의 !는 :로 적
 test('찾기 글·오류 한 줄', () => {
   assert.equal(cleanQuery('  계획\u0000안  '), '계획 안');
   assert.equal(cleanQuery('가'.repeat(300)).length, 200);
-  assert.equal(findSummary([{match_in: 'name'}, {match_in: 'name'}, {match_in: 'text'}]), '찾은 것 3 · 이름 2 · 자료실 글자 1');
+  assert.equal(findSummary([{match_in: 'name'}, {match_in: 'name'}, {match_in: 'text'}]), '찾은 것 3 · 이름 2 · 업무 자료 글자 1');
   assert.equal(findSummary([{match_in: 'name'}]), '찾은 것 1');
   assert.equal(errorText('feature_required'), '이 작업공간에서는 쓰지 않는 기능입니다');
   assert.equal(errorText('od_reconnect_needed'), '클라우드 연결을 다시 해야 합니다');
   assert.equal(errorText('preview_unsupported'), '미리보기가 없는 파일입니다');
 });
 
-test('메뉴·화면 연결: [파일]은 자료실 바로 아래(F5), 화면은 열 때만 불러오고, 기기 저장 없음, 쓰기는 Edge 다섯 가지만', () => {
+test('메뉴·화면 연결: [파일] 칸(하위 줄 업무 자료)은 하단바 기본 칸, 화면은 열 때만 불러오고, 기기 저장 없음, 쓰기는 Edge 다섯 가지만', () => {
   assert.ok(ITEMS.some(i => i.id === 'files' && i.view === 'files' && i.label === '파일'));
-  // S68-37: 새 계정은 자료실이 하단바 칸이라 [파일]은 위 메뉴의 조직 관리·사업 관리 다음. 저장값이 있는 사람에게 빠진 [파일]이 자료실 바로 아래로
-  // 들어가는 규칙(F5)은 그대로다(menu-model.test.mjs 'FILES-클라우드탐색기 ④'·'MULTI-하단바기본노트').
-  const {bar, rest} = defaultLayout();
-  assert.ok(bar.includes('library')); assert.equal(rest[rest.indexOf('meetings') + 1], 'files');
-  assert.match(read('app/index.html'), /data-view="meetings" data-nav-group="meetings projects" href="\.\/\?view=reports">사업 관리<\/a>\n\s*<a class="nav-btn" data-view="files" href="\.\/\?view=files">파일<\/a>/);
+  // NAV-파일·읽기합침(2026-11-28 사용자 결정): 옛 [자료실]은 [파일] 아래 하위 줄 [업무 자료]. 새 계정 하단바의 자료실 자리가 [파일].
+  const {bar} = defaultLayout();
+  assert.deepEqual(bar.slice(3), ['files', 'photos']);
+  assert.match(read('app/index.html'), /<a class="nav-btn" data-view="files" data-menu-id="files" data-nav-group="files library" data-nav-head-page href="\.\/\?view=files">파일<\/a>\n\s*<div class="nav-sub" role="group" aria-label="파일" data-nav-sub="files"><a class="nav-sub-btn" data-view="library" href="\.\/\?view=library">업무 자료<\/a><\/div>/);
   // S69-62: '옮길 곳' 창 모양은 공용 folder-dest-sheet.css(자료실·노트·사진 폴더 고르기 창과 같은 파일).
   assert.match(read('app/view-loader.js'), /files:\['\.\/od-link\.css','\.\/folder-tree\.css','\.\/source-chips\.css','\.\/folder-dest-sheet\.css','\.\/files\.css'/);
   assert.match(read('app/view-loader.js'), /async function files\(\)\{ await screen\('\.\/files\.js','__KPTU_FILES_READY__'\)/);
@@ -275,9 +274,12 @@ test('복사·옮기기 거르기: 다른 저장소로 폴더·구글 문서·�
   assert.equal(m.treeDevDoneText('move', {folders: 1, files: 2, failed: 1, skipped: 2}), '폴더 1개 · 파일 2개 옮김 · 2개 건너뜀 · 1개 못 함');
   assert.match(m.treeDevKeptText('폰'), /폰 원본은 그대로/);
   assert.match(m.libTreeTooBigText('가짜'), /^가짜: .*50개·합쳐 1GB까지/);
-  assert.equal(m.treeAcrossBig(500, 100), false);
-  assert.equal(m.treeAcrossBig(501, 1), true);
-  assert.equal(m.treeAcrossBig(1, 101), true);
+  // FILES-옮기기한도없앰 ②: 폴더 안 개수 한도(옛 500·100)는 없다 — 한 파일 크기 한도만 그 파일 이름으로 한 줄.
+  assert.equal(m.treeAcrossBig, undefined, 'no folder count limit');
+  assert.equal(m.treeAcrossTooBigText, undefined);
+  assert.equal(m.treeFileSkipText('가짜', [{name: '큰.mp4'}], '1GB'), "가짜: '큰.mp4'는 한 파일 1GB가 넘어 보내지 않아요(나머지는 보내요)");
+  assert.equal(m.treeFileSkipText('가짜', [{name: '큰.mp4'}, {name: '큰2.mp4'}, {name: '큰3.mp4'}], '2GB'), "가짜: '큰.mp4' 외 2개는 한 파일 2GB가 넘어 보내지 않아요(나머지는 보내요)");
+  assert.equal(m.treeFileSkipText('가짜', [], '1GB'), '');
   assert.match(m.treeDoneText('move', {folders: 2, files: 5, skipped: 1}), /^폴더 2개 · 파일 5개 옮기기 시작 .* 1개 건너뜀$/);
   const toOd = m.xferPlan([g], {source: 'od', parent: null}, 'copy');
   assert.equal(toOd.ok.length, 0); assert.match(toOd.reason, /구글 문서/);
@@ -363,10 +365,17 @@ test('전송 목록(2-②): 상태 글·까닭·줄 아래 글·전송 줄 묶�
   // 전송 줄: 지금 묶음(가장 오래된 열린 줄 이후) 기준, 바이트로 몫.
   const list = [j({id: 'a', status: 'done', created_at: '2026-11-04T00:00:00Z'}), j({id: 'b', status: 'done', created_at: '2026-11-04T01:00:01Z', size_bytes: 100}),
     j({id: 'c', status: 'running', big: true, created_at: '2026-11-04T01:00:01Z', size_bytes: 300, sent_bytes: 100}), j({id: 'd', status: 'queued', created_at: '2026-11-04T01:00:02Z', size_bytes: 100})];
-  assert.deepEqual(m.jobStrip(list), {text: '2/3 보내는 중', percent: 40, failed: 0, name: '가짜.mp4'});
+  assert.deepEqual(m.jobStrip(list), {text: '2/3 보내는 중', percent: 40, failed: 0, name: '가짜.mp4', retry: []});
   assert.equal(m.jobsTitle(list), '전송 · 2/3');
-  assert.deepEqual(m.jobStrip([j({status: 'paused'})]), {text: '1개 멈춤', percent: 0, failed: 0, name: '', paused: true});
-  assert.deepEqual(m.jobStrip([j({status: 'failed'}), j({id: 'y', status: 'done'})]), {text: '1개 못 보냄', percent: 0, failed: 1, name: ''});
+  assert.deepEqual(m.jobStrip([j({status: 'paused'})]), {text: '1개 멈춤', percent: 0, failed: 0, name: '', paused: true, retry: ['x']});
+  assert.deepEqual(m.jobStrip([j({status: 'failed'}), j({id: 'y', status: 'done'})]), {text: '1개 못 보냄', percent: 0, failed: 1, name: '', retry: ['x']});
+  assert.deepEqual(m.jobStrip([j({origin: 'device', status: 'paused'})]).retry, [], 'device rows: no strip retry (pick the same file in the list)');
+  // FILES-옮기기한도없앰 ②: 서버 목록 한도를 넘는 묶음은 서버가 센 batch로 'n/전체'.
+  assert.equal(m.jobStrip(list, {total: 600, ended: 41}).text, '42/600 보내는 중');
+  assert.equal(m.jobStrip(list, {total: 600, ended: 41}).percent, m.xferPercent(41, 600));
+  assert.equal(m.jobsTitle(list, {total: 600, ended: 41}), '전송 · 42/600');
+  assert.equal(m.jobStrip([j({status: 'paused'})], {total: 600, ended: 100}).text, '500개 멈춤');
+  assert.equal(m.jobStrip(list, {total: 2, ended: 0}).text, '2/3 보내는 중', 'batch smaller than what we see: ignore it');
   assert.equal(m.jobStrip([j({status: 'done'})]), null, 'all done: strip hidden');
   assert.equal(m.jobsTitle([]), '전송');
   assert.deepEqual(['queued', 'running', 'paused', 'failed', 'done', 'skipped'].map(s => m.jobAction(j({status: s}))), ['pause', 'pause', 'resume', 'retry', '', '']);

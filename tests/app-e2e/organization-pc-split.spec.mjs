@@ -9,7 +9,7 @@ import {innerScrollers,docScroll} from './helpers/one-scroll.mjs';
 // 이름은 모두 합성 값이다.
 const SB='https://xmlkxfjeagycwttklxjw.supabase.co',stamp='2026-09-15T01:00:00Z',owner='home-test';
 // S71-57: 잊지 말기에서 온 기록 줄은 이제 아무 데도 가지 않으므로, 기록 → 원문 → '‹ (조직)' 돌아가기는 노트에서 이은 기록 줄로 본다.
-const note={id:'10000000-0000-4000-8000-0000000000bb',workspace_id:'w',kind:'note',title:'합성 조직 노트',metadata:{},occurred_at:stamp,updated_at:stamp,raw_text:'합성 조직 정리함 원문',ai_export_allowed:true,archived_at:null,attachments:[]};
+const note={id:'10000000-0000-4000-8000-0000000000bb',workspace_id:'w',kind:'note',title:'합성 조직 노트',metadata:{},occurred_at:stamp,updated_at:stamp,raw_text:'합성 조직 잊지 말기 원문',ai_export_allowed:true,archived_at:null,attachments:[]};
 // The first two are in the 철도 group order (organization-order.js); the rest fall in "그 외" by name.
 const orgs=[
  {id:'oa',workspace_id:'w',name:'합성 가 지부',active:true,created_by:owner,updated_at:stamp},
