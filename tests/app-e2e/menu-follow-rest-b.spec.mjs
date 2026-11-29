@@ -117,7 +117,7 @@ for(const width of [412,1280])test.describe(`다시 그려도 메뉴 자리(둘�
 
 // ---------- 업무 기록 창(workplace-detail.js) 가짜 서버 ----------
 const stamp='2026-09-15T01:00:00Z',owner='home-test';
-const orgNote={id:'10000000-0000-4000-8000-0000000000bb',workspace_id:'w',kind:'basket',occurred_at:stamp,updated_at:stamp,raw_text:'합성 조직 정리함 원문',ai_export_allowed:true,archived_at:null,attachments:[]};
+const orgNote={id:'10000000-0000-4000-8000-0000000000bb',workspace_id:'w',kind:'basket',occurred_at:stamp,updated_at:stamp,raw_text:'합성 조직 잊지 말기 원문',ai_export_allowed:true,archived_at:null,attachments:[]};
 const orgs=[{id:'oa',workspace_id:'w',name:'합성 가 지부',active:true,created_by:owner,updated_at:stamp},{id:'ob',workspace_id:'w',name:'합성 나 지부',active:true,created_by:owner,updated_at:stamp}];
 const day=i=>`2026-09-${String(30-i).padStart(2,'0')}T0${i%10}:00:00Z`;
 async function orgFixture(page,width){

@@ -325,7 +325,7 @@ test('쓰기 칸 ③: 첨부 줄은 파일 수·크기, 되돌리기는 첨부 �
   await expect(rows).toHaveCount(2);
   await expect(rows.first()).toContainText('노트 파일 첨부');
   await expect(rows.first()).toContainText('1개 · 2.0 MB');
-  await expect(rows.nth(1)).toContainText('업데이트 파일 첨부');
+  await expect(rows.nth(1)).toContainText('잊지 말기 파일 첨부');
   await expect(rows.nth(1)).toContainText('첨부 못 함');
   await expect(rows.nth(1).locator('[data-mw-undo]')).toHaveCount(0);
   await p.locator('[data-mw-undo="a1"]').click();

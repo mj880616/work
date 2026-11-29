@@ -2533,7 +2533,7 @@ for(const width of [412,1280])test(`[주간 정리] 옛 주 2) 세부 내용 줄
 });
 
 // JOURNAL-하루개편 ⑥: 모든 줄은 누르면 원본으로. 담당조직 기록 → 그 조직 화면의 그 기록 자리(스크롤 + 잠깐 강조), 업데이트 → 보낸 자리
-// (조직·프로젝트 화면)에서 강조, ⋯ [원래 업데이트 보기] → 바구니의 그 업데이트. 뒤로가기 한 번이면 일지 같은 자리(같은 날·스크롤·초점)로.
+// (조직·프로젝트 화면)에서 강조, ⋯ [원래 글 보기] → 바구니의 그 업데이트. 뒤로가기 한 번이면 일지 같은 자리(같은 날·스크롤·초점)로.
 // PC(1280)는 조직·프로젝트 화면으로 옮겨 가고(기록 1칸, 상단 줄 ←와 같은 길), 폰(390)은 일지 위에 그 화면 창이 열린다(창 기록 1칸).
 async function originals(page,f){
  // 조직·프로젝트 상세가 읽는 것(일지 읽기와 다른 조건)만 여기서 답한다.
@@ -2573,7 +2573,7 @@ for(const width of [412,884,1440])test(`[업무일지] 원래 업데이트 → �
  const f=await fixture(page,{width,height:700});await originals(page,f);await openJournal(page,width);await settled(page);
  const more=group(page,'orgs').locator('li',{hasText:'안녕하세요 위원장님'}).locator('.row-more');
  await more.locator('summary').click();
- await more.getByRole('button',{name:'원래 업데이트 보기'}).click();
+ await more.getByRole('button',{name:'원래 글 보기'}).click();
  await expect(page.locator('[data-basket-text]')).toHaveValue(GREETING);
  await expectOneBack(page,'‹ 홈');
  const back=page.locator('#basketView [data-basket-return]'),box=await back.boundingBox();expect(box.height).toBeGreaterThanOrEqual(44);
@@ -2614,10 +2614,10 @@ for(const width of [390,1280])test(`[업무일지] 누르면 원본: 담당조�
  await page.goBack();
  await expect(page.locator('#homeView')).toBeVisible();await expect(page.locator('#ps3DetailModal:not(.hidden)')).toHaveCount(0);await expect(progress).toBeFocused();
 
- // ④ ⋯ [원래 업데이트 보기]: 바구니의 그 업데이트 원문. 뒤로가기 한 번이면 일지.
+ // ④ ⋯ [원래 글 보기]: 바구니의 그 원문. 뒤로가기 한 번이면 일지.
  const more=group(page,'orgs').locator('li',{hasText:'안녕하세요 위원장님'}).locator('.row-more');
  await more.locator('summary').click();
- await more.getByRole('button',{name:'원래 업데이트 보기'}).click();
+ await more.getByRole('button',{name:'원래 글 보기'}).click();
  await expect(page.locator('#basketView')).toBeVisible();
  await expect(page.locator('[data-basket-text]')).toHaveValue(GREETING);
  await expectOneBack(page,'‹ 홈');

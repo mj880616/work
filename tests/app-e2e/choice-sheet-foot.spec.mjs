@@ -58,7 +58,7 @@ async function footInside(page,sheet){
 }
 
 for(const [width,height,shot] of [[412,860,'phone-412'],[412,700,''],[760,900,'fold-760'],[1280,800,'pc-1280']])for(const safe of [0,48])
-test(`${width}×${height} 시스템 바 ${safe}px: 잊지 말기 업데이트 [조직] → 민자철도 펼쳐 공항철도지부 → [넣기]가 화면 안에 보이고 눌러져 들어감`,async({page})=>{
+test(`${width}×${height} 시스템 바 ${safe}px: 잊지 말기 글 [조직] → 민자철도 펼쳐 공항철도지부 → [넣기]가 화면 안에 보이고 눌러져 들어감`,async({page})=>{
   await boot(page,{width,height,safe});
   await pressRowAct(page,page.locator(`#basketView [data-nbx-row="u:${uid(1)}"]`),'org');
   const sheet=page.getByRole('dialog',{name:'담당조직 선택'});

@@ -47,7 +47,7 @@ for(const width of [390,1280]){
   const e=edWin(page);await expect(e).toBeVisible();
   await expect(edWinText(page)).toContainText('통화 내용 첫 줄');await expect(edWinText(page)).toContainText('둘째 줄');
   await expect(e.locator('[data-edw-place]')).toHaveText('테스트 조직 ▾');
-  await expect(e.locator('[data-edw-save]')).toHaveAccessibleName('업데이트로 저장');
+  await expect(e.locator('[data-edw-save]')).toHaveAccessibleName('잊지 말기에 저장');
   expect(await fits(page)).toBe(true);
   // Closing without saving hands the letters back to the small input.
   await typeInto(page,edWinText(page),'큰 창에서 고친 기록');
