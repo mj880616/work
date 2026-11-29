@@ -29,6 +29,22 @@ test('weeks run Monday to Sunday in Korea time and move by seven days', async ()
   assert.throws(() => m.weekStart('2026-02-30'), /날짜/);
 });
 
+// WEEK-일요일시작(사용자 결정 2026-11-29): 홈 [하루] 날짜 줄·달력 주간 보기의 주는 일요일~토요일, 주간보고의 주(weekStart)는 월요일 그대로.
+test('the screen week runs Sunday to Saturday; the report week stays Monday to Sunday (one shared calculation)', async () => {
+  const m = await mod, t = await import('../app/meeting-time.js');
+  assert.equal(m.viewWeekStart('2026-11-29'), '2026-11-29'); // 일요일 = 그 주 첫날
+  assert.deepEqual(m.weekDays(m.viewWeekStart('2026-11-29')).map(d => d.slice(5)), ['11-29', '11-30', '12-01', '12-02', '12-03', '12-04', '12-05']);
+  assert.equal(m.viewWeekStart('2026-12-02'), '2026-11-29'); // 수요일 → 그 주 일요일
+  assert.equal(m.viewWeekStart('2026-12-05'), '2026-11-29'); // 토요일 = 그 주 끝
+  assert.equal(m.viewWeekStart('2026-12-06'), '2026-12-06');
+  assert.equal(m.weekStart('2026-11-29'), '2026-11-23'); // 보고 주: 일요일은 앞 월요일 주
+  assert.equal(m.weekStart('2026-12-02'), '2026-11-30');
+  assert.equal(t.weekStartKey('2026-11-29'), m.viewWeekStart('2026-11-29'));
+  assert.equal(t.weekStartKey('2026-11-29', t.REPORT_WEEK_START), m.weekStart('2026-11-29'));
+  assert.equal(t.weekStartKey(new Date('2026-11-28T15:30:00Z')), '2026-11-29'); // KST 일요일 00:30
+  assert.throws(() => m.viewWeekStart('2026-02-30'), /날짜/);
+});
+
 test('the line is one line of 1~300 characters, counted like PostgreSQL length()', async () => {
   const m = await mod;
   assert.equal(m.validateWorkLine('  회의 정리  '), '회의 정리');
