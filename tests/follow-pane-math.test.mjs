@@ -49,7 +49,9 @@ test('moved: 숨은 칸·자리가 그대로인 칸은 다시 재지 않고, 처
 });
 test('크기 변화는 ResizeObserver 한 곳에서 한 프레임에 한 번 다시 재고(기다림 시간 없음), 칸이 빠지면 보기를 멈춘다', () => {
   assert.match(js, /new ResizeObserver\(schedule\)/);
-  assert.match(js, /listen\(\); watch\(el, at\); paint\(el, at\)/);
+  // 처음 재기는 지금 그리기가 끝난 뒤 화면에 그리기 전(같은 일 안 작은 일 queueMicrotask) — 기다림 시간·다음 틀 아님(FOLLOW-높이재는때).
+  assert.match(js, /listen\(\); watch\(el, at\); paintSoon\(el\)/);
+  assert.match(js, /function paintSoon\(el\) \{\n  if \(!soon\.size\) queueMicrotask\(/);
   assert.match(js, /sizes\?\.unobserve\(node\)/);
   assert.match(js, /requestAnimationFrame\(refresh\)/);
   assert.doesNotMatch(js, /ownerDocument\?\.body/);
