@@ -150,7 +150,7 @@ test('[일정] 머리줄 [달력|할 일|하루 기록]: 높이 32·선택한 �
  await sw.locator('[data-view="diary"]').click();
  await expect(page.locator('#diaryView')).toBeVisible();await expect(page.locator('#diaryView')).not.toContainText('준비 중');
  const pressed=page.locator('#diaryView .schedule-switch [aria-pressed="true"]');await expect(pressed).toHaveText('하루 기록');
- expect(await pressed.evaluate(el=>getComputedStyle(el).backgroundColor)).toBe(await page.evaluate(()=>{const e=document.createElement('span');e.style.backgroundColor='var(--ds-seg-on)';document.body.append(e);const c=getComputedStyle(e).backgroundColor;e.remove();return c;}));
+ expect(await pressed.evaluate(el=>getComputedStyle(el).backgroundColor)).toBe(await page.evaluate(()=>{const e=document.createElement('span');e.style.backgroundColor='var(--ds-pick-bg)';document.body.append(e);const c=getComputedStyle(e).backgroundColor;e.remove();return c;}));
  await page.locator('.mobile-tabs [data-view="home"]').click();await expect(page.locator('#homeView')).toBeVisible();
  await expect(page.locator('#journalRoot [data-journal-input]')).toBeAttached();
  // UI-일정탭달력기본(11/20): 하루 기록을 보다 나가도 [일정]은 달력을 연다. 하루 기록은 위 줄 [하루 기록]으로.

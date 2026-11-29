@@ -9,15 +9,16 @@ for(const width of [360,390,686,760,761,1023,1024,1280,1440])test(`toolbar one r
   const switchXs=[]; // BASKET-전환버튼고정: 보기를 바꿔도(제목 글자 길이가 달라도) 보기 전환 버튼 자리는 같다
   for(const [view,name] of (width<761?[['list','목록 보기'],['month','월간 보기']]:[['list','목록 보기'],['week','주간 보기'],['month','월간 보기']])){
     const button=toolbar.getByRole('button',{name,exact:true});await expect(button).toBeVisible();await expect(button.locator('svg')).toHaveCount(1);
-    const rect=await button.boundingBox();expect(rect.width).toBe(44);expect(rect.height).toBe(26); // UI-보기탭한모양(S52-17): 공용 ⑤ — 보이는 알약 32px 안의 칸(위아래 3px), 아이콘 칸 폭은 누르는 폭과 같은 44px, 누르는 범위는 아래 targets에서 44px
-    // UI-보기탭한모양: 칸은 같은 폭, 연한 알약 바탕 안쪽(양옆 3px)에 놓인다.
+    const rect=await button.boundingBox();expect(rect.width).toBe(44);expect(rect.height).toBe(32); // VIEW-탭거르기통일: 공용 ⑤ — 붙은 네모 칸 32px, 아이콘 칸 폭은 누르는 폭과 같은 44px, 누르는 범위는 아래 targets에서 44px
+    // VIEW-탭거르기통일: 칸은 같은 폭, 묶음 양끝에 붙고 이웃 칸과 선 하나(0.5px, 화면 배율에 따라 0~1px로 그려짐)로 겹친다.
     const cells=await toolbar.locator('.calendar-view-switch').evaluate(el=>{const r=el.getBoundingClientRect(),bs=[...el.querySelectorAll('button')].filter(b=>!b.hidden).map(b=>b.getBoundingClientRect());return {left:r.left,right:r.right,bs:bs.map(b=>({left:b.left,right:b.right,width:b.width}))};});
-    expect(cells.bs[0].left-cells.left).toBe(3);expect(cells.right-cells.bs.at(-1).right).toBe(3);
-    for(let i=1;i<cells.bs.length;i++){expect(cells.bs[i].left-cells.bs[i-1].right).toBe(2);expect(cells.bs[i].width).toBe(cells.bs[0].width);}
+    expect(cells.bs[0].left-cells.left).toBe(0);expect(cells.right-cells.bs.at(-1).right).toBe(0);
+    for(let i=1;i<cells.bs.length;i++){const gap=cells.bs[i].left-cells.bs[i-1].right;expect(gap).toBeLessThanOrEqual(0);expect(gap).toBeGreaterThanOrEqual(-1);expect(cells.bs[i].width).toBe(cells.bs[0].width);}
     await button.click();await expect(button).toHaveAttribute('aria-pressed','true');
     await expect(toolbar.locator('[data-calendar-view][aria-pressed="true"]')).toHaveCount(1);
-    for(const inactive of await toolbar.locator('[data-calendar-view][aria-pressed="false"]').all())await expect(inactive).toHaveCSS('background-color','rgba(0, 0, 0, 0)');
-    const colors=await button.evaluate(el=>{const s=getComputedStyle(el);return {background:s.backgroundColor,color:s.color,stroke:getComputedStyle(el.querySelector('svg')).stroke}});const sel=await page.evaluate(()=>{const e=document.createElement('span');e.style.cssText='background-color:var(--ds-seg-on);color:var(--kptu-ink)';document.body.append(e);const s=getComputedStyle(e),r={background:s.backgroundColor,color:s.color};e.remove();return r});expect(colors.background).toBe(sel.background);expect(colors.color).toBe(sel.color);expect(colors.stroke).toBe(colors.color);
+    const surface=await page.evaluate(()=>{const e=document.createElement('span');e.style.backgroundColor='var(--kptu-surface)';document.body.append(e);const c=getComputedStyle(e).backgroundColor;e.remove();return c;});
+    for(const inactive of await toolbar.locator('[data-calendar-view][aria-pressed="false"]').all())await expect(inactive).toHaveCSS('background-color',surface);
+    const colors=await button.evaluate(el=>{const s=getComputedStyle(el);return {background:s.backgroundColor,color:s.color,stroke:getComputedStyle(el.querySelector('svg')).stroke}});const sel=await page.evaluate(()=>{const e=document.createElement('span');e.style.cssText='background-color:var(--ds-pick-bg);color:var(--ds-pick-ink)';document.body.append(e);const s=getComputedStyle(e),r={background:s.backgroundColor,color:s.color};e.remove();return r});expect(colors.background).toBe(sel.background);expect(colors.color).toBe(sel.color);expect(colors.stroke).toBe(colors.color);
     await expect.poll(()=>prefs.value?.calendar_view).toBe(view);
     const at=await toolbar.locator('.calendar-view-switch').boundingBox();switchXs.push({x:at.x,width:at.width});
   }
@@ -34,7 +35,7 @@ for(const width of [360,390,686,760,761,1023,1024,1280,1440])test(`toolbar one r
   expect(iconShapes[0]).toMatchObject({width:16,height:12});
   if(width>=761){expect(iconShapes[1]).toEqual({width:21,height:10,verticals:7});expect(iconShapes[2].height).toBeGreaterThan(iconShapes[1].height)}else{expect(iconShapes).toHaveLength(2);expect(iconShapes[1].height).toBeGreaterThan(12)}
   const appearance=await toolbar.evaluate(el=>{const group=el.querySelector('.calendar-view-switch'),gs=getComputedStyle(group),divider=el.querySelector('.calendar-toolbar-divider'),ds=getComputedStyle(divider),ts=getComputedStyle(el);return {padding:[ts.paddingTop,ts.paddingBottom],group:{outline:gs.outlineWidth,style:gs.outlineStyle,color:gs.outlineColor,height:group.getBoundingClientRect().height},divider:{width:divider.getBoundingClientRect().width,height:divider.getBoundingClientRect().height,color:ds.borderLeftColor},buttons:[...el.querySelectorAll('button:not([hidden])')].map(b=>({height:b.getBoundingClientRect().height,border:getComputedStyle(b).borderTopWidth,seg:b.classList.contains('ds-seg-btn')})),icons:[...group.querySelectorAll('button:not([hidden]) svg')].map(s=>({width:s.getBoundingClientRect().width,stroke:getComputedStyle(s).strokeWidth})),border:getComputedStyle(document.documentElement).getPropertyValue('--kptu-border').trim()}});
-  expect(appearance.padding).toEqual(['8px','8px']);expect(appearance.group).toMatchObject({style:'none',height:44}); // UI-보기탭한모양: 테두리 없는 연한 알약(보이는 32px + 위아래 누르는 범위 여백 6px)
+  expect(appearance.padding).toEqual(['8px','8px']);expect(appearance.group).toMatchObject({style:'none',height:44}); // VIEW-탭거르기통일: 묶음 자체는 테두리(outline) 없음, 보이는 32px + 위아래 누르는 범위 여백 6px
   expect(appearance.divider.width).toBe(1);expect(appearance.divider.height).toBe(20);
   for(const b of appearance.buttons)if(!(width<=760&&b.height===36)&&!b.seg)expect(b.height).toBe(32); // UI-버튼전수조사: 머리줄 버튼은 모두 보이는 32px(누르는 범위 44px); // 8-9e-2: phone round [+] paints 36pxfor(const icon of appearance.icons)expect(icon).toEqual({width:16,stroke:'1.7px'});
   // UI-PC다듬기묶음: PC(≥1024)의 [+ 일정 등록]은 같은 줄 [오늘]·보기 전환과 같은 높이·글자 크기·위쪽 위치(누르는 범위 44px은 위 targets), 중간 폭(761~1023)은 46px 그대로.

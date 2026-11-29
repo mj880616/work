@@ -101,7 +101,7 @@ for (const width of [390, 1280]) test(`첫 화면은 묶음별 한 줄 메뉴만
   const state = await boot(page);
   const r = root(page);
   await expect(r.locator('.sl-group-title')).toHaveText(['앱', '자료']);
-  await expect(r.locator('[data-ps-open]')).toHaveText([/이름\s*처음 이름/, /홈 칸.*켜짐/, /알림 설정.*폰 없음 · 조용한 시간 22–07/, /내 기록 백업.*마지막 11\/20/, /구글 드라이브.*WORK ON\+ 폴더/, /Claude 연결.*꺼짐/, /계정/, /사용 현황/]);
+  await expect(r.locator('[data-ps-open]')).toHaveText([/이름\s*처음 이름/, /홈 칸.*켜짐/, /탭·거르기 바탕색.*기본 회색/, /알림 설정.*폰 없음 · 조용한 시간 22–07/, /내 기록 백업.*마지막 11\/20/, /구글 드라이브.*WORK ON\+ 폴더/, /Claude 연결.*꺼짐/, /계정/, /사용 현황/]);
   // 첫 화면에 입력칸·스위치·큰 단추가 없다(한 줄 메뉴만).
   await expect(page.locator('#profileView :is(input, button.primary, .save-row):visible')).toHaveCount(0);
   await expect(page.locator('#psSave, #profileView .save-row')).toHaveCount(0);
@@ -114,7 +114,7 @@ for (const width of [390, 1280]) test(`첫 화면은 묶음별 한 줄 메뉴만
   }
   expect(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)).toBe(false);
   await page.locator('#profileView').screenshot({path: `test-results/profile-settings-root-${width}.png`});
-  for (const key of ['name', 'home', 'push', 'backup', 'drive', 'mcp', 'account', 'status']) {
+  for (const key of ['name', 'home', 'tone', 'push', 'backup', 'drive', 'mcp', 'account', 'status']) {
     await open(page, key);
     await expect(pageOf(page, key).locator('.sl-page-title')).toBeVisible();
     if (key === 'push' || key === 'backup') await page.locator('#profileView').screenshot({path: `test-results/profile-settings-${key}-${width}.png`});

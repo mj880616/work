@@ -678,7 +678,9 @@ export function applyStars(rows, source, ids, on) {
 // 펼친 폴더 안에는 하위 폴더 → 그 폴더 파일(처음 limit개 + {type:'more'} 줄). 상자 맨 위(저장소 뿌리)의 파일도 같은 규칙으로 맨 끝에.
 // children·files: Map(folderKey → 폴더 줄·파일 줄 목록, 읽기 전이면 없음). open: 펼친 폴더 열쇠. more: 'n개 더 보기'를 누른 폴더 열쇠.
 // LIB-사진숨김(S60-10): isPhoto를 주면 그 폴더 사진은 파일 줄에서 빼고(처음 n개·'더 보기'도 사진 뺀 줄 기준) 맨 끝에 {type:'photos', rows} 한 줄.
-export function boxRows({source, children = new Map(), files = new Map(), open = new Set(), more = new Set(), order = (s, rows) => rows, limit = 5, isPhoto = null} = {}) {
+// FILES-폰목록전부: pending(폴더 열쇠) = 아직 안 받은 줄 수(이 폰 폴더는 쪽으로 받는다). 받은 파일 줄이 다 보일 때(처음 n개로 접히지 않았을 때)
+// 그 폴더 맨 끝에 {type:'pending', rest} 한 줄 — 화면이 그 줄('n개 더 보기')에 닿으면 다음 쪽을 받는다. rest가 숫자가 아니면(옛 앱 안내 등) 화면이 그 줄을 정한다.
+export function boxRows({source, children = new Map(), files = new Map(), open = new Set(), more = new Set(), order = (s, rows) => rows, limit = 5, isPhoto = null, pending = null} = {}) {
   const out = [];
   const fileRows = (parent, depth) => {
     const key = folderKey(source, parent), all = files.get(key) || [], cap = more.has(key) ? Infinity : limit;
@@ -686,6 +688,8 @@ export function boxRows({source, children = new Map(), files = new Map(), open =
     for (const r of list.slice(0, cap)) out.push({type: 'file', source, row: r, key: source + ':' + r.item_id, parent: key, depth});
     if (list.length > cap) out.push({type: 'more', source, key, parent: key, depth, rest: list.length - cap});
     if (photos.length) out.push({type: 'photos', source, key, parent: key, depth, rows: photos});
+    const rest = list.length > cap ? 0 : pending?.(key) || 0;
+    if (rest) out.push({type: 'pending', source, key, parent: key, depth, rest});
   };
   const walk = (parent, depth) => {
     if (depth > 40) return;
