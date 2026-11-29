@@ -1,25 +1,16 @@
-// HOME-업무일지홈(2026-10-30 명진 시안 v2 확정): 홈의 '잊지 말기' 숫자 세기(메뉴 '홈' 표시)와 그날 첫 챙길 것 찾기.
-// - 숫자 = 연결 안 된 업데이트(미분류) + 처리 전 후보(텔레그램 요청 포함, 이미 할 일로 만든 제목은 뺌) + 가족 잊지 말기 제안(운영자 기능 family일 때)
-//   + 처리 전 소식. 정리함 한 목록의 처리 전 줄과 같은 기준이다(상대 약속은 세지 않음). 메뉴 '홈' 표시(UI-앱안알림, home-asks.js)가 이 숫자를 쓴다.
-// - QUICK-입력정리(2026-11-28 사용자 결정 '홈 막대 통째로 없앰'): 홈 아래 고정 막대([잊지 말기 ▾ | 할 일] 입력칸 + [잊지 말기 n] 칩)는 지웠다.
-//   그 칩이 이 파일의 화면 몫이었다 — 이제 이 파일은 화면에 아무것도 그리지 않는다.
+// HOME-업무일지홈(2026-10-30 명진 시안 v2 확정): 메뉴 '홈' 표시(하단바 '홈' 점·PC 메뉴 '홈' 옆 숫자)의 숫자 세기와 그날 첫 챙길 것 찾기.
+// - HOME-점잊지말기만(2026-11-29 사용자 결정 "이제 잊지 말기 밖에 없어"): 숫자 = 지금 '잊지 말기' 목록의 처리 전 줄 수.
+//   셈은 목록(forget-list.js openCount)과 같은 공용 함수 하나(inbox-count.js forgetOpenCount)가 한다 — 이 파일은 재료만 읽어 넘긴다.
+//   옛 기준(업데이트 미분류 수·챙길 것 후보 수를 따로 세어 더하던 forgetCount)은 지웠다.
+// - QUICK-입력정리(2026-11-28 사용자 결정 '홈 막대 통째로 없앰'): 홈 아래 고정 막대와 [잊지 말기 n] 칩은 지웠다 — 이 파일은 화면에 아무것도 그리지 않는다.
 // - 챙길 것 찾기(D7): 이 탭에서 그날 처음 홈을 열 때 서버에 한 번(todo-radar.js autoFindToday).
 // 기기 저장 없음. 가족 줄은 세기만 한다(내용을 이 화면에 그리지 않음).
-import {readInboxCount, readInboxParts} from './inbox-count.js';
+import {readForgetCount, readInboxParts} from './inbox-count.js';
 import {autoFindToday} from './todo-radar.js';
 import {setHomeAsks} from './home-asks.js';
-import {countOpenNews} from './forget-news-data.js';
+import {readNewsForCount} from './forget-news-data.js';
 import {hasFamily, readNotes} from './family-notes-data.js';
 
-
-// 순수: 숫자들 → '잊지 말기' 처리 안 한 수. 모르는 값(null)은 null(표시 내림). family는 모르면 0(가족 기능 없음·못 읽음).
-// news: 처리 전 소식(FORGET-소식합치기, 명진 '넣어') — 운영자 작업공간만, 모르면 0.
-export function forgetCount({update, todo, family = 0, news = 0} = {}) {
-  const n = v => (Number.isFinite(v) && v >= 0 ? Math.floor(v) : null);
-  const u = n(update), t = n(todo);
-  if (u === null || t === null) return null;
-  return u + t + (n(family) || 0) + (n(news) || 0);
-}
 export function mountHomeSummary({root, rt = window.KPTURuntime}) {
   if (!root) return null;
   let run = 0;
@@ -27,19 +18,22 @@ export function mountHomeSummary({root, rt = window.KPTURuntime}) {
   // count: 처리 안 한 수(null = 모름 → 표시를 내린다).
   // UI-앱안알림 3단계(A4): 같은 숫자로 메뉴 '홈' 표시(home-asks.js). 모르면 표시를 내린다.
   const paint = count => setHomeAsks(count);
-  // 가족 잊지 말기 제안 수: 운영자 기능 family(서버 app_my_features)일 때만 읽는다. 못 읽으면 0(줄은 그대로).
-  async function familyCount() {
+  // 가족 잊지 말기 제안 줄: 운영자 기능 family(서버 app_my_features)일 때만 읽는다. 없거나 못 읽으면 null(0줄로 셈).
+  async function familyRows() {
     const ws = rt.context.read()?.workspace?.id;
-    if (!ws || !(await hasFamily(rt).catch(() => false))) return 0;
-    try { return (await readNotes(rt, ws)).length; } catch { return 0; }
+    if (!ws || !(await hasFamily(rt).catch(() => false))) return null;
+    try { return await readNotes(rt, ws); } catch { return null; }
   }
   // early: 들어올 때 미리 시작한 읽기(PERF-첫로딩 요청 합치기, S48-59). 빼야 할 할 일 제목은 할 일을 읽은 뒤에야 알므로 세기만 그 뒤에 한다.
   async function refresh(early = null) {
     const mine = ++run, owner = scope();
     const titles = (window.KPTUGoogleTasks?.peekTasks?.()?.tasks || []).filter(t => t?.status !== 'completed').map(t => t.title);
-    const [out, family, news] = await Promise.all([readInboxCount(rt, {taskTitles: titles, parts: early?.parts}), familyCount(), countOpenNews(rt).catch(() => 0)]);
+    const parts = early?.parts || readInboxParts(rt); // 세 읽기를 함께 시작한다(실패는 readForgetCount가 받는다)
+    parts.catch(() => {});
+    const [family, news] = await Promise.all([familyRows(), readNewsForCount(rt).catch(() => null)]);
+    const count = await readForgetCount(rt, {taskTitles: titles, parts, family, news});
     if (mine !== run || owner !== scope()) return;
-    paint(out?.ok ? forgetCount({update: out.update, todo: out.todo, family, news}) : null);
+    paint(count);
   }
   // 옛 홈처럼 할 일 모듈을 처음부터 불러 둔다(달력 하루 목록·할 일 화면이 같은 KPTUGoogleTasks를 씀).
   let google = null;

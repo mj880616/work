@@ -28,7 +28,8 @@ for(const width of [390,1280]){
   const errors=[];page.on('pageerror',e=>errors.push(e.message));
   const c=await openHome(page);const calls=await taskCalls(page,c);
   const card=page.locator('#homeView [data-journal-group="todo"]'),row=card.locator('li[data-journal-task="today"]'),more=row.locator('[data-journal-task-menu]');
-  const fold=card.locator('[data-journal-overdue]'),openFold=async()=>{if(!(await fold.evaluate(d=>d.open)))await fold.locator(':scope > summary').click();};
+  // HOME-기한지남펼침: 기한 지난 것은 늘 펼친 목록(접는 단추 없음).
+  const lateBox=card.locator('[data-journal-overdue]');
   await expect(row).toBeVisible();await expect(more).toBeEnabled();
   await expect(more).toHaveAccessibleName('오늘 항목 더 보기');
   // 작은 칸: 보이는 ⋯는 28px 안, 누르는 폭은 ::after 로 44px.
@@ -62,9 +63,9 @@ for(const width of [390,1280]){
   // 그날 기한이 아니게 됐으니 홈 할 일 칸에서 빠진다.
   await expect(row).toHaveCount(0);
   // 동그라미: 지난 항목을 완료 → 5초 되돌리기 → 완료 취소
-  // 동그라미: 기한 지난 것(접힌 줄 안)을 완료 → 한 일 칸으로 → 5초 되돌리기 → 다시 할 일
+  // 동그라미: 기한 지난 것(늘 펼친 목록)을 완료 → 한 일 칸으로 → 5초 되돌리기 → 다시 할 일
   const late=card.locator('li[data-journal-task="overdue"]'),doneLate=page.locator('#homeView [data-journal-group="done"] li[data-journal-task="overdue"]');
-  await openFold();
+  await expect(lateBox.locator('summary')).toHaveCount(0);await expect(late).toBeVisible();
   await late.locator('[data-journal-complete]').click();
   await expect(doneLate).toBeVisible();await expect(late).toHaveCount(0);
   const undo=page.locator('[data-undo-notice]');
@@ -74,7 +75,7 @@ for(const width of [390,1280]){
   await expect(doneLate).toHaveCount(0);await expect(late).toHaveCount(1);
   await expect.poll(()=>calls.toggle.map(x=>x.completed)).toEqual([true,false]);
   // 내일로
-  await openFold();await late.hover();await late.locator('[data-journal-task-menu]').click();await menu.getByRole('button',{name:'내일로'}).click();
+  await late.hover();await late.locator('[data-journal-task-menu]').click();await menu.getByRole('button',{name:'내일로'}).click();
   await expect.poll(()=>calls.update.length).toBe(2);expect(calls.update[1].due).toBe('2026-10-07');
   await expect(page.locator('#toast')).toHaveText("'지연 항목' 기한을 내일로 옮겼어요.");
   expect(errors).toEqual([]);

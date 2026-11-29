@@ -75,7 +75,8 @@ for(const [width,height] of [[412,915],[344,882]])test(`홈 ${width}: 업무일�
  const at=await page.evaluate(coverCheck);
  expect(at,JSON.stringify(at)).toMatchObject({visible:true,blockers:[]});
  // 칸 아래 1~2줄 여유.
- expect(at.view[1]-at.rect[1]).toBeGreaterThanOrEqual(40);
+ const scroll=await page.evaluate(()=>({sy:Math.round(scrollY),sh:document.scrollingElement.scrollHeight,inner:innerHeight,vv:Math.round(visualViewport.height),vvTop:Math.round(visualViewport.offsetTop)}));
+ expect(at.view[1]-at.rect[1],JSON.stringify({at,scroll})).toBeGreaterThanOrEqual(40);
  // 자판을 내리면 숨긴 줄이 돌아오고 표시가 없어진다.
  await resizeKeyboard(page,width,height,false);
  await expect(page.locator('body')).not.toHaveClass(/kptu-mobile-keyboard/);
