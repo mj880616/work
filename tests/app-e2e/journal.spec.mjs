@@ -1006,11 +1006,13 @@ for(const width of [412,1280])test(`[주간 정리] 5. 주요 일정 머리 줄�
  await openWeekly(page);
  const head=weekly(page,'calendar').locator('h5');
  await expect(head).toHaveText('10월 12일(월) ~ 10월 25일(일)');
- const got=await head.evaluate(h=>{const cs=getComputedStyle(h),root=getComputedStyle(document.documentElement),lh=parseFloat(cs.lineHeight)||parseFloat(cs.fontSize)*1.4;
-  const ask=document.querySelector('#journalRoot [data-journal-weekly="ask"] > .journal-weekly-sub');
-  return {weight:cs.fontWeight,size:cs.fontSize,meta:root.getPropertyValue('--ds-text-meta').trim(),muted:cs.color!==getComputedStyle(ask).color,oneLine:h.getBoundingClientRect().height<=lh+2,
-   askBold:+getComputedStyle(ask).fontWeight>=600,chapterBold:+getComputedStyle(h.closest('[data-journal-weekly-chapter]').querySelector(':scope > h4')).fontWeight>=600};});
- expect(got).toEqual({weight:'400',size:got.meta,meta:'12px',muted:true,oneLine:true,askBold:true,chapterBold:true});
+ // 화면이 한 번 더 그려질 수 있어(떨어진 마디의 계산 값은 빈 글자) 값이 맞을 때까지 다시 잰다.
+ const measure=()=>head.evaluate(h=>{if(!h.isConnected)return null;const cs=getComputedStyle(h),root=getComputedStyle(document.documentElement);
+  const ask=document.querySelector('#journalRoot [data-journal-weekly="ask"] > .journal-weekly-sub'),chapter=h.closest('[data-journal-weekly-chapter]')?.querySelector(':scope > h4');
+  const r=document.createRange();r.selectNodeContents(h);
+  return {weight:cs.fontWeight,size:cs.fontSize,meta:root.getPropertyValue('--ds-text-meta').trim(),muted:!!ask&&cs.color!==getComputedStyle(ask).color,
+   oneLine:new Set([...r.getClientRects()].map(x=>Math.round(x.top))).size===1,askBold:!!ask&&+getComputedStyle(ask).fontWeight>=600,chapterBold:!!chapter&&+getComputedStyle(chapter).fontWeight>=600};}).catch(()=>null);
+ await expect.poll(measure).toEqual({weight:'400',size:'12px',meta:'12px',muted:true,oneLine:true,askBold:true,chapterBold:true});
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
  await head.evaluate(e=>e.scrollIntoView({block:'center'}));await page.screenshot({path:info.outputPath(`weekly-schedule-head-${width}.png`)});
  expect(f.errors??[]).toEqual([]);
