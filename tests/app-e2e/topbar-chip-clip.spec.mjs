@@ -7,7 +7,7 @@ import { installViewPrefsServer } from './helpers/view-prefs-server.mjs';
 // S67-74 UI-윗줄칩잘림(2026-11-21 명진 16:18, 폰 '사업 관리' 캡처: "사업영역 전체 박스 짤림") → S67-75 UI-걸러보기칩하나(18:33 A안).
 // #2847의 끝 흐림(mask)은 18:27 "이게 의도된 거라고?"로 걷어냈다. 폰 윗줄은 [아이콘][사업 관리][걸러보기 칩 하나 ▾] … [+][⋯]:
 // 고르기 상자 네 개(종류·사업영역·기간·보기)가 그 줄에 다 안 들어가면 칩 하나로 묶고, 누르면 칩 아래 작은 창에서 같은 상자 네 개로 고른다(고르면 바로 반영).
-// 칩 글자는 아무것도 안 골랐으면 '전체', 고른 값만 ' · '로 잇고 길면 끝 말줄임(▾는 늘 보임). 다 들어가는 폭(폴드 펼침 700·880)은 네 개 그대로.
+// 칩 글자는 아무것도 안 걸렸으면(기간 '전체 기간'까지) '전체'(FILTER-전체글자 — 기간 '이번 주'도 걸린 것), 고른 값만 ' · '로 잇고 길면 끝 말줄임(▾는 늘 보임). 다 들어가는 폭(폴드 펼침 700·880)은 네 개 그대로.
 // 사람마다 바꾼 이름(custom_words, 최대 20글자)이 길어도 [+]·[⋯]가 줄 밖으로 밀리거나 화면이 가로로 넘치지 않는다.
 // (가짜 서버·가짜 보고는 biz-top-tidy.spec.mjs와 같은 틀. 모든 이름·번호는 합성 값.)
 test.use({ timezoneId: 'Asia/Seoul' });
@@ -82,7 +82,7 @@ for (const width of [320, 360, 412]) {
     await open(page, makeState(), width);
     const chip = page.locator(CHIP);
     await expect(chip).toBeVisible({ timeout: 10000 });
-    await expect(chip).toHaveText('전체');
+    await expect(chip).toHaveText('이번 주'); // FILTER-전체글자: 처음은 기간 '이번 주'로 걸려 있다 — '전체'라고 하지 않는다
     await expect(page.locator('#reportAreaSelect')).toBeHidden();
     await expect(page.locator('#meetingList')).toContainText('◇◇ 결의대회');
     const add = await page.locator('#newMeetingBtn').boundingBox(), more = await page.locator('#appView > .mobile-shell-header .mobile-shell-find').boundingBox(), head = await page.locator('#appView > .mobile-shell-header').boundingBox();
@@ -117,7 +117,7 @@ for (const width of [320, 360, 412]) {
     await expect(page.locator('#reportAreaSelect')).toHaveValue('area-1');
     await expect(page.locator('#meetingList')).not.toContainText('◇◇ 결의대회');
     await expect(page.locator('#meetingList')).toContainText('○○ 대표자 회의');
-    await expect(chip).toHaveText('합성 사업');
+    await expect(chip).toHaveText('합성 사업 · 이번 주');
     await expect(chip).toHaveAttribute('aria-expanded', 'false');
     await expect(chip).toBeFocused();
     await expect(page.locator('#reportAreaSelect')).toBeHidden();
@@ -130,7 +130,7 @@ for (const width of [320, 360, 412]) {
     if (await chip.isVisible()) await chip.click();
     await expect(page.locator('#reportPeriodPick')).toBeHidden();
     await page.locator('#reportViewSelect').selectOption('list');
-    await expect(chip).toHaveText('합성 사업');
+    await expect(chip).toHaveText('합성 사업 · 이번 주');
     // Esc로 닫으면 칩으로 초점이 돌아온다. 뒤로 가기로도 닫히고 화면은 그대로 사업 관리.
     await chip.click();
     await expect(page.locator('#reportAreaSelect')).toBeVisible();
@@ -155,12 +155,12 @@ for (const width of [320, 360, 412]) {
     await open(page, makeState(), width);
     const chip = page.locator(CHIP);
     await expect(chip).toBeVisible({ timeout: 10000 });
-    for (const [sel, value] of [['#reportKindSelect', { index: 1 }], ['#reportAreaSelect', 'area-1'], ['#reportPeriodPick [data-report-period]', 'all']]) {
+    for (const [sel, value] of [['#reportKindSelect', { index: 1 }], ['#reportAreaSelect', 'area-1']]) {
       await chip.click();
       await page.locator(sel).selectOption(value);
       await expect(page.locator('#reportAreaSelect')).toBeHidden();
     }
-    await expect(chip).toHaveText(/ · .* · 전체 기간$/);
+    await expect(chip).toHaveText(/ · .* · 이번 주$/);
     const add = await page.locator('#newMeetingBtn').boundingBox(), more = await page.locator('#appView > .mobile-shell-header .mobile-shell-find').boundingBox();
     const s = await chipState(page);
     expect(s.chip.right).toBeLessThanOrEqual(add.x + 0.5);
@@ -215,7 +215,7 @@ for (const width of [360, 412]) {
     await expect(page.locator('#meetingsView [data-orgbiz-tabs] [data-view="meetings"]')).toHaveText(LONG_WORDS.menu_biz);
     await expect(page.locator(CHIP)).toBeVisible({ timeout: 10000 });
     await page.locator(CHIP).click();
-    await expect(page.locator('#reportAreaSelect')).toHaveText(new RegExp(LONG_WORDS.area));
+    await expect(page.locator('#reportFilterBar [data-filter-name=area]')).toHaveText(LONG_WORDS.area); // FILTER-전체글자: 고친 이름은 줄 앞 이름 칸
     await page.keyboard.press('Escape');
     await page.waitForTimeout(150);
     const t = await title.boundingBox(), add = await page.locator('#newMeetingBtn').boundingBox(), more = await page.locator('#appView > .mobile-shell-header .mobile-shell-find').boundingBox();

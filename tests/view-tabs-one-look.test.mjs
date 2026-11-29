@@ -62,7 +62,8 @@ test('재발 방지: 화면의 보기 탭은 공용 ⑤ 부품만(일정·노트
   const photos = readFileSync('app/photos.js', 'utf8'), team = readFileSync('app/team.js', 'utf8'), html = readFileSync('app/index.html', 'utf8');
   assert.match(photos, /<select class="photos-view-select" data-photos-view aria-label="사진 보기"/);
   assert.doesNotMatch(photos, /photos-chips|class="ds-seg-btn" data-photos-tab/);
-  assert.match(html, /<span id="reportPeriodPick" class="report-period-host"><\/span><select id="reportViewSelect" class="report-top-select" aria-label="보기"/);
+  // FILTER-전체글자(2026-11-29): 보기 상자 앞에는 이름 칸 '보기'(창 안 줄 = 이름 + 값).
+  assert.match(html, /<span id="reportPeriodPick" class="report-period-host"><\/span><span class="report-filter-name" data-filter-name="view" aria-hidden="true">보기<\/span><select id="reportViewSelect" class="report-top-select" aria-label="보기"/);
   assert.doesNotMatch(html, /reportViewFilter/);
   assert.doesNotMatch(team, /renderFilterChips\(host,\{label:'보기'/);
   // 그때그때 그리는 보기 줄(seg:true)은 공용 renderFilterChips가 ⑤ 클래스를 붙인다.
