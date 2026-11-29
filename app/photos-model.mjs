@@ -308,6 +308,17 @@ export function walkFolderTree(tree, from, visit, depth = 0, seen = new Set()) {
     if (typeof down === 'function') down();
   }
 }
+// 카드 표지를 대신 쓸 폴더(PHOTO-폰폴더나무 검증 1129): 사진이 직접 없는 폴더(묶음·하위만 있는 폴더)는 나무 순서로 그 아래 첫 '사진 있는' 폴더.
+// ok(f) = 표지로 써도 되는가(꺼 둔 폴더 빼기). 꺼 둔 폴더 아래로는 그대로 내려간다(하위는 켜져 있을 수 있음). 없으면 null.
+export function firstCoverFolder(tree, id, ok = () => true) {
+  let hit = null;
+  walkFolderTree(tree, id, f => {
+    if (hit) return false;
+    if (Number.isInteger(f.count) && f.count > 0 && ok(f)) { hit = f; return false; }
+    return true;
+  });
+  return hit;
+}
 // 위치 줄: 맨 위 폴더부터 그 폴더까지(고리·끊긴 부모는 거기서 멈춤).
 export function photoFolderTrail(tree, id) {
   const out = [], seen = new Set();
