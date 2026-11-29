@@ -238,6 +238,8 @@ const openSet = new Set();
 // FOLDER-나무새기준 ③: 폰 [폴더] 첫 화면 나무 — 펼친 폴더(열쇠 'o:원드라이브 id'·'p:폰 폴더 id'), 접은 상자, 폴더 안 처음 몇 장(열쇠 → {items, state}),
 // 맨 위 폴더만 보기(fxTopFocus), 두 손가락으로 그 폴더만 보기 전 화면 위치(fxBack). 모두 화면 메모리만(기기 저장 없음).
 const fxOpen = new Set(), fxInline = new Map();
+// PHOTO-폰폴더나무: 폰 경로 묶음 줄(사진이 직접 없는 중간 폴더)은 펼친 채 시작한다(안에 폴더만 있어 접혀 있으면 한 번 더 눌러야 지금까지 보이던 폴더가 보임). 접은 묶음만 기억(화면 메모리).
+const fxGroupShut = new Set();
 let fxTopFocus = false, fxBack = null;
 // [폴더] 폰 묶음(PHOTO-출처모든칩): pFolders(앱 folders 읽기, null = 아직, false = 옛 앱이라 없음), pAt(보는 폰 폴더 relative_path 또는 null), 그 폴더 사진 pItems.
 let pFolders = null, pFoldersFailed = '', pFoldersLoading = null, pAt = null, pFor = null, pItems = [], pNext = 0, pEnded = false, pLoading = null, pFailed = '';
@@ -2426,7 +2428,7 @@ function fxPhoneRowsHtml() {
   const list = phoneFolderList(), sw = phoneSw(), cards = cardWide(), out = [];
   if (!list.length) return emptyHtml('폰 폴더 없음');
   walkFolderTree(phoneFolderTree(list), PHONE_TREE_TOP, (f, depth, kids) => {
-    const key = fxKey('p', f.id), open = fxOpen.has(key), card = cards && depth === 0; // ⋯ 첫 줄 [이 폴더로 들어가기] — 폴더 이름 누르기는 펼치기·접기만(UI-폴더이름펼치기)
+    const key = fxKey('p', f.id), open = f.group ? !fxGroupShut.has(key) : fxOpen.has(key), card = cards && depth === 0; // ⋯ 첫 줄 [이 폴더로 들어가기] — 폴더 이름 누르기는 펼치기·접기만(UI-폴더이름펼치기)
     const canSw = sw && !f.pending && !f.group, isOff = canSw && phoneOff.has(f.id);
     const row = ftFolderRowHtml({name:f.name, count:f.group ? null : fxCount(f.count), countLabel:Number.isInteger(f.count) ? `사진 ${f.count}장` : '', depth, open, hasContent:kids || f.count !== 0 || open,
       off:card ? false : isOff, rowAttrs:{'data-photos-pf':f.id, 'data-ft-key':key, ...(f.group ? {'data-photos-pf-group':'1'} : {})}, mainAttrs:{'data-photos-ftog':key},
@@ -2857,8 +2859,10 @@ function folderClick(b) {
   if (b.matches('[data-photos-ftog]')) {
     // UI-폴더이름펼치기(명진 11/24 18:09): 폴더 이름 누르기 = 늘 그 자리 펼치기·접기(빈 폴더도 펼쳐 '빈 폴더' 한 줄). 그 폴더만 보기는 ⋯ 첫 줄 [이 폴더로 들어가기]만
     //  (전의 OPS-빠진일2차 1 '하위 없는 폴더 = 한 번에 그 폴더만'은 없앴다).
-    const k = b.dataset.photosFtog;
-    if (fxOpen.has(k)) fxOpen.delete(k); else fxOpen.add(k); renderFolders(); return true;
+    const k = b.dataset.photosFtog, shut = b.closest('[data-photos-pf-group]') ? fxGroupShut : null;
+    if (shut) { if (shut.has(k)) shut.delete(k); else shut.add(k); }
+    else if (fxOpen.has(k)) fxOpen.delete(k); else fxOpen.add(k);
+    renderFolders(); return true;
   }
   if (b.matches('[data-photos-fxbox]')) { toggleBoxShut('photos', b.dataset.photosFxbox); renderFolders(); return true; } // S52-14: 상자 접힘은 서버 view_prefs.box_shut(box-fold.js)
   if (b.matches('[data-photos-fx-focus]')) { fxFocus(b.dataset.photosFxFocus); return true; }
@@ -3949,7 +3953,7 @@ window.addEventListener('kptu:session-changed', () => {
   descById.clear(); descAsked.clear();
   gd = {allowed:false, problem:'', foldersOn:0, checked:false}; gdItems = []; gdEnded = false; gdCursor = null; gdSyncAt = 0; gdLevels.clear(); gdLevelFailed.clear(); gdAt = null; gdFFor = null; gdFItems = []; gdClear();
   if (gdPlayUrl) { URL.revokeObjectURL(gdPlayUrl); gdPlayUrl = ''; }
-  fxInline.clear(); fxOpen.clear(); coverWait.length = 0; // 폴더 안 처음 몇 장·표지 기억은 그 사람 것이라 사람이 바뀌면 비운다
+  fxInline.clear(); fxOpen.clear(); fxGroupShut.clear(); coverWait.length = 0; // 폴더 안 처음 몇 장·표지 기억은 그 사람 것이라 사람이 바뀌면 비운다
   tree = null; treeFailed = ''; at = null; fFor = null; fItems = []; openSet.clear(); tags = null; links = []; tagsFailed = ''; album = null; aFor = null; aItems = []; albumViewChosen = null; folderLayer = null; albumLayer = null; tabLayer = null; dayLayer = null; nameDone(null);
   h$('[data-photos-filter]').value = 'all'; body.replaceChildren(); odHost.replaceChildren();
 });
