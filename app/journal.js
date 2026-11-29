@@ -354,7 +354,7 @@ function itemRow(item) {
   // An update filed to an organization or a project: ⋯ [원래 업데이트 보기] opens the basket update itself.
   // S52-29: 줄 끝 ⋯ 는 공용 rowMore(누르면 ⋯ 아래 작은 메뉴 — 줄 글을 밀지 않는다).
   if (item.open?.note && ['org', 'project'].includes(item.open.type)) {
-    li.append(rowMore(document, {label:`${item.text} 더 보기`, items:[{text:'원래 업데이트 보기', data:{journalOriginal:keyFor({type:'note', note:item.open.note})}}]}));
+    li.append(rowMore(document, {label:`${item.text} 더 보기`, items:[{text:'원래 글 보기', data:{journalOriginal:keyFor({type:'note', note:item.open.note})}}]}));
   }
   return li;
 }

@@ -2,7 +2,7 @@ import {test, expect} from '@playwright/test';
 import {mkdirSync} from 'node:fs';
 import {openHome} from './helpers/home-entry.mjs';
 
-// UX-이미있는파일알림(S60-15): 자료실에 있는 한글 파일을 다른 넣는 곳([할 일] 입력칸 📎 — 노트·업데이트·조직 기록 📎과 같은 고르기 부품. QUICK-입력정리로 홈 빠른 입력은 지움)에 넣으면
+// UX-이미있는파일알림(S60-15): 자료실에 있는 한글 파일을 다른 넣는 곳([할 일] 입력칸 📎 — 노트·잊지 말기·조직 기록 📎과 같은 고르기 부품. QUICK-입력정리로 홈 빠른 입력은 지움)에 넣으면
 // 올리기 전에 '이미 있는 자료예요 · 자료실 › 폴더 › 이름 · 날짜'가 뜨고, [올리지 않기]는 그 파일만 빼고 [그래도 올리기]는 그대로 둔다.
 // Supabase REST는 합성(소유자 RLS 흉내: 내 작업공간 줄만), 화면은 실제 앱이다.
 test.use({hasTouch: true});

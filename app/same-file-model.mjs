@@ -45,7 +45,7 @@ export function placeLine({area = '', where = '', name = '', at = ''} = {}) {
   return day ? `${head} · ${day}` : head;
 }
 
-const NOTE_AREA = {basket: '정리함', note: '노트'};
+const NOTE_AREA = {basket: '잊지 말기', note: '노트'};
 // 서버에서 읽은 줄 → 찾은 곳 하나 {key, line, kind, ref}. names: {folders: Map(document_id → 폴더 이름), meetings: Map, orgs: Map}.
 export function docHit(d, names = {}) {
   const name = d.file_name || d.title || '';

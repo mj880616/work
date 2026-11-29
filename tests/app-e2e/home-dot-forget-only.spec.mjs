@@ -53,7 +53,7 @@ const rows=page=>page.locator('#basketView [data-forget-section] .nbx-list [data
 const openList=async page=>{await page.evaluate(()=>window.KPTURouter.go('basket'));await expect(page.locator('#basketView [data-forget-section]')).toBeVisible();};
 
 for(const width of [412,1280]){
-  test(`${width}px: 처리한 옛 제안·보류한 업데이트만 있고 잊지 말기 줄 0 → 점·숫자 없음`,async({page})=>{
+  test(`${width}px: 처리한 옛 제안·보류한 글만 있고 잊지 말기 줄 0 → 점·숫자 없음`,async({page})=>{
     const cands=[cand(1,{status:'tasked',decided_at:'2026-10-06T05:00:00Z'}),cand(2,{status:'dismissed',decided_at:'2026-10-06T05:00:00Z'}),cand(3,{status:'done',decided_at:'2026-10-06T05:00:00Z'})];
     await fixture(page,{width,cands,notes:[note(1,{archived_at:'2026-10-06T06:00:00Z'})]});
     await page.waitForLoadState('networkidle');

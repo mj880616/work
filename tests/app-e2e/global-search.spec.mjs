@@ -59,11 +59,11 @@ for(const width of [1280,1440]){
   expect(calls.at(-1)).toEqual({p_query:'교섭',p_kinds:['update','note','work','document','meeting','project','organization','milestone','reading'],p_per_kind:3,p_offset:0,p_kind:null});
   // 칩: 전체·업데이트·노트·할 일·자료실·사업 보고·일정(+건수). 업무일지 칩 없음, 일기 없음.
   const chips=panel(page).locator('.gs-chips [data-filter-value]');
-  await expect(chips).toHaveText([/^전체 \d+$/,'업데이트 5','노트 1',/^할 일 \d+$/,'업무 자료 1','사업 보고 0',/^일정 \d+$/]);
+  await expect(chips).toHaveText([/^전체 \d+$/,'잊지 말기 5','노트 1',/^할 일 \d+$/,'업무 자료 1','사업 보고 0',/^일정 \d+$/]);
   await expect(panel(page)).not.toContainText('하루 기록');
   // 업데이트 묶음: 띠(아이콘+굵은 이름+오른쪽 건수), 3줄 + "5건 모두 보기".
   const upd=panel(page).locator('[data-gs-group="update"]');
-  await expect(upd.locator('.gs-band .gs-band-name')).toHaveText('업데이트');
+  await expect(upd.locator('.gs-band .gs-band-name')).toHaveText('잊지 말기');
   await expect(upd.locator('.gs-band .gs-band-count')).toHaveText('5');
   await expect(upd.locator('.gs-row')).toHaveCount(3);
   await expect(upd.locator('.gs-more')).toHaveText('5건 모두 보기');

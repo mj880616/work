@@ -157,7 +157,7 @@ for(const width of [390,1280])test(`a basket HWPX attachment is saved as a new H
   expect(f.sent.open).toEqual([{action:'hwp-open',note_id:NOTE,drive_file_id:'drive-hwpx'}]);
   await expect(page.locator('#hwpDriveOverwrite')).toHaveJSProperty('hidden',true);
   await press(page,'hwpDriveNew',width);
-  await expect(status(page)).toHaveText('같은 업데이트에 새 첨부로 추가했어요. 원본은 그대로예요.',{timeout:30000});
+  await expect(status(page)).toHaveText('같은 글에 새 첨부로 추가했어요. 원본은 그대로예요.',{timeout:30000});
   expect(f.sent.basket).toEqual([{file:{file:'안건-수정.hwp',bytes:[0xd0,0xcf,0x11,0xe0]},note_id:NOTE}]);
   // [돌아가기] returns to the same note.
   await press(page,page.locator(width<761?'#hwpLabClose':'#hwpDriveBack'),width);

@@ -38,7 +38,7 @@ test('위치 한 줄', () => {
   assert.equal(docHit({id: 'd2', file_name: 'a.hwp', file_size: 3, meeting_id: 'm1'}, names).line, '사업 보고 › 정기 회의 › a.hwp');
   assert.equal(docHit({id: 'd3', file_name: 'a.hwp', file_size: 3, organization_id: 'o1'}, names).line, '담당조직 › 예시 지부 › a.hwp');
   assert.equal(docHit({id: 'd4', file_name: 'a.hwp', file_size: 3}, {}).line, '업무 자료 › a.hwp');
-  assert.equal(noteHits({kind: 'basket', created_at: '2026-11-02'}, {key: 'k', name: 'a.hwp'}).line, '정리함 › a.hwp · 11/2');
+  assert.equal(noteHits({kind: 'basket', created_at: '2026-11-02'}, {key: 'k', name: 'a.hwp'}).line, '잊지 말기 › a.hwp · 11/2');
   assert.equal(noteHits({kind: 'note', title: '회의 메모'}, {key: 'k', name: 'a.hwp'}).line, '노트 › 회의 메모 › a.hwp');
   assert.equal(taskHit({file_name: 'a.hwp', size_bytes: 3}).line, '할 일 첨부 › a.hwp');
 });

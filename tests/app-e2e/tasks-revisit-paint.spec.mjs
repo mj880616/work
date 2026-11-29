@@ -13,7 +13,7 @@ test('PC 할 일: 다시 들어와도 목록을 한 번 더 그리지 않고, �
  await clickView(page,'tasks');
  const tag=page.locator('#gtTaskSection .gt-card[data-google-task="overdue"] .gt-due');
  await expect(tag).toBeVisible();
- // 처음 들어왔을 때 시작한 읽기(출처 업데이트·첨부 파일 등)가 다 끝난 뒤부터 센다. 그 끝물의 그리기를 다시 들어온 뒤의 것으로 세지 않도록.
+ // 처음 들어왔을 때 시작한 읽기(출처 글·첨부 파일 등)가 다 끝난 뒤부터 센다. 그 끝물의 그리기를 다시 들어온 뒤의 것으로 세지 않도록.
  await page.waitForLoadState('networkidle');
  await clickView(page,'home');
  await expect(page.locator('#tasksView')).toBeHidden();

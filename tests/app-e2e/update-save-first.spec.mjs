@@ -3,9 +3,9 @@ import { openHome } from './helpers/home-entry.mjs';
 import { openWriteFromEntry } from './helpers/write-opener.mjs';
 import { typeInto } from './helpers/note-editor.mjs';
 import { clickView } from './helpers/shell-navigation.mjs';
-// BIZ-저장먼저닫기 2차(S59-10, 요청함 11/11 07:01 '같은 종류 전수'): basket-files로 올리는 업데이트 저장 3곳 —
+// BIZ-저장먼저닫기 2차(S59-10, 요청함 11/11 07:01 '같은 종류 전수'): basket-files로 올리는 저장 3곳 —
 // 빠른 입력칸 업데이트 [추가] · 업데이트 큰 창 [저장] · 조직 상세 [기록] 입력칸 [저장].
-// [저장]·[추가]를 누르면 글이 먼저 업데이트로 저장(·연결)되고 입력칸·창이 바로 풀리거나 닫힌다. 고른 파일은 그 업데이트의 뒤 줄에서 끝까지
+// [저장]·[추가]를 누르면 글이 먼저 잊지 말기에 저장(·연결)되고 입력칸·창이 바로 풀리거나 닫힌다. 고른 파일은 그 업데이트의 뒤 줄에서 끝까지
 // 올라가고(화면을 옮겨도), 하단바 위 한 줄이 묶음 전체 진행 → '<곳>에 사진 n장·파일 n개 올렸어요'. 못 올린 것은 그 한 줄에 [다시 올리기]
 // (못 올린 것만, 같은 업데이트로). 글 저장이 실패하면 창·입력칸을 그대로 두고 아무것도 보내지 않는다.
 // 합성 데이터(가짜 이름·가짜 파일), 폰 412 · PC 1280. CAPTURE_DIR가 있으면 화면 사진을 남긴다(docs/design/screens/s59-10/).
@@ -44,7 +44,7 @@ async function fixture(page, width, {postFails = false} = {}) {
     const id = new URL(r.request().url()).searchParams.get('id').slice(3), b = r.request().postDataJSON(); patches.push({id, organization_id: b.organization_id, project_id: b.project_id});
     return r.fulfill({json: [{id, project_id: b.project_id ?? null, organization_id: b.organization_id ?? null, file_id: id.slice(4)}]});
   });
-  // basket-files: gate()가 열릴 때까지 잡아 두었다가, fail(이름)이면 다시 보내도 되는 거절(400), 아니면 그 업데이트에 붙인다(note_id가 없으면 첫 파일이 업데이트를 만든다 — 진짜 함수처럼).
+  // basket-files: gate()가 열릴 때까지 잡아 두었다가, fail(이름)이면 다시 보내도 되는 거절(400), 아니면 그 업데이트에 붙인다(note_id가 없으면 첫 파일이 글를 만든다 — 진짜 함수처럼).
   await page.route(u => u.origin === SB && u.pathname === '/functions/v1/basket-files', async r => {
     const req = r.request();
     if (req.method() === 'GET') {
@@ -159,7 +159,7 @@ test('파일만(글 없음) 큰 창 [저장]: 기다릴 글이 없어 창이 바
   await win.locator('[data-edw-save]').click();
   await expect(win).toHaveCount(0);
   await expect(page.locator('#toast')).not.toContainText('올리는 중'); // UX-알림하나로: 진행은 하단바 위 한 줄 하나
-  await expect(dock(page)).toContainText('업데이트에 파일 1개 올렸어요');
+  await expect(dock(page)).toContainText('잊지 말기에 파일 1개 올렸어요');
   expect(f.writes).toEqual([]);
   expect(f.uploads).toEqual([{noteId: null, name: '받은 공문.pdf'}]);
 });

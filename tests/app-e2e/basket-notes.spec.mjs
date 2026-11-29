@@ -359,7 +359,7 @@ for(const width of [360,390,412,870,1280]){
 }
 
 // UI-노트편집버튼 ② (BASKET-업데이트통합 PR 2): the big window's one save icon sits right beside [닫기] and runs the opening screen's own [저장] (저장하고 닫기).
-// ED③ 노트·업데이트: a note's and an update's big window is the new one (#edWindow, data-edw-save).
+// ED③ 노트·잊지 말기: a note's and an update's big window is the new one (#edWindow, data-edw-save).
 const EDW_SAVE='[data-edw-save]';
 async function headBox(locator){return locator.evaluate(el=>{const r=el.getBoundingClientRect();return {left:r.left,right:r.right,top:r.top,height:r.height,after:getComputedStyle(el,'::after').height};});}
 // UI-저장자리(2026-10-27): 큰 창의 [저장]은 머리줄 아이콘이 아니라 창 맨 아래 줄 오른쪽 아래, 그 왼쪽에 [취소].
@@ -434,7 +434,7 @@ for(const width of [390,1280]){
   await detail.locator('[data-basket-big-write]').click();
   // ED③ 업데이트: an update's big window is the new one too. Letters and the saved form go in one PATCH that applies only to the version read.
   const editor=edWin(page);await expect(editor).toBeVisible();
-  await expectIconNextToClose(editor,'업데이트 저장');
+  await expectIconNextToClose(editor,'저장');
   await typeInto(page,edWinText(page),'큰 창에서 수정한 메모');
   await editor.locator(EDW_SAVE).click();
   await expect(edWin(page)).toHaveCount(0);

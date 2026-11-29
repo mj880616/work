@@ -406,7 +406,7 @@ export function memoLine(memo) {
   const first = firstLine(memo?.raw_text);
   if (first) return first;
   const files = Array.isArray(memo?.attachments) ? memo.attachments : [];
-  if (!files.length) return '(빈 업데이트)';
+  if (!files.length) return '(빈 글)';
   const name = attachmentName(files[0], '');
   return name ? (files.length > 1 ? `첨부: ${name} 외 ${files.length - 1}개` : `첨부: ${name}`) : `첨부 ${files.length}개`;
 }
@@ -490,7 +490,7 @@ export function orgNewsOn({basket, orgUpdates} = {}, day, {open = false, unsorte
     else if (unsorted && !projects.length && !refs.length && !journal) add(null, UNSORTED, memo.occurred_at, line, requests, {type:'note', note:memo.id}, body ? fullText(line, raw) : '');
   }
   for (const row of orgUpdates || []) if (onDay(row?.occurred_at, day)) {
-    const text = firstLine(row.raw_text) || firstLine(row.detail_text) || '(빈 업데이트)';
+    const text = firstLine(row.raw_text) || firstLine(row.detail_text) || '(빈 글)';
     add(row.organization_id, row.organization?.name, row.occurred_at, text, undefined, orgOpen(row.organization_id, `up:${row.id}`), body ? fullText(text, row.raw_text, row.detail_text) : '');
   }
   return sectionsOf(entries, orgCompare, {open, body});
@@ -506,7 +506,7 @@ export function projectRecordsOn({basket, projectUpdates} = {}, day) {
   for (const {memo, orgs, projects, line, raw, requests} of basketPlaces(basket, day))
     if (!orgs.length) for (const project of projects) { const text = project.summary || line; add(project.id, project.name, memo.occurred_at, text, requests, projectOpen(project.id, project.link ? `link:${project.link}` : null, memo.id), fullText(text, raw)); }
   for (const row of projectUpdates || []) if (row?.effective_on === day) {
-    const text = firstLine(row.summary) || '(빈 업데이트)';
+    const text = firstLine(row.summary) || '(빈 글)';
     add(row.project_id, row.project?.name, row.created_at || `${day}T23:59:59+09:00`, text, undefined, projectOpen(row.project_id, `progress:${row.id}`), fullText(text, row.summary));
   }
   return entries;

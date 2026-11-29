@@ -29,7 +29,7 @@ async function fixture(page){
 async function enter(page,width,count=2){if(width<761){await page.locator('.mobile-tabs [data-view="basket"]').click();}else await page.locator('.app-nav [data-view="basket"]').click();await expect(page.locator('#basketView')).toBeVisible();await expect(page.locator('[data-basket-row]')).toHaveCount(count);}
 for(const width of [390,1280]){
 }
-test('basket links failure shows error and retry rather than false unclassified list',async({page})=>{const f=await fixture(page);f.setLinksDenied(true);await page.evaluate(()=>window.KPTURouter.go('basket'));await expect(page.locator('[data-basket-list-status]')).toHaveText('업데이트를 불러오지 못했어요. 다시 시도해 주세요.');await expect(page.locator('[data-basket-row]')).toHaveCount(0);f.setLinksDenied(false);await page.locator('[data-basket-retry]').click();await expect(page.locator('[data-basket-row]')).toHaveCount(2);});
+test('basket links failure shows error and retry rather than false unclassified list',async({page})=>{const f=await fixture(page);f.setLinksDenied(true);await page.evaluate(()=>window.KPTURouter.go('basket'));await expect(page.locator('[data-basket-list-status]')).toHaveText('글을 불러오지 못했어요. 다시 시도해 주세요.');await expect(page.locator('[data-basket-row]')).toHaveCount(0);f.setLinksDenied(false);await page.locator('[data-basket-retry]').click();await expect(page.locator('[data-basket-row]')).toHaveCount(2);});
 test('session scope change clears basket content and prevents a delayed response from restoring it',async({page})=>{
  await fixture(page);let release;const pending=new Promise(r=>release=r);
  await page.route(SB+'/rest/v1/app_notes?**',async r=>{await pending;await r.fulfill({json:[{id:'stale',raw_text:'BASKET_STALE_PRIVATE',occurred_at:'2026-10-06'}]});});
@@ -65,13 +65,13 @@ async function basketUploadFixture(page,f){
 }
 for(const width of [390,1280]){
  // BIZ-저장먼저닫기 2차(S59-10): 글은 먼저 저장되고 입력칸은 바로 풀린다. 뒤 줄에서 둘째 파일이 실패하면 그 뒤 파일은 보내지 않고, 하단바 위 한 줄에
-// '업데이트에 파일 2개 못 올렸어요' + 올라간 것·까닭. 결과를 모르거나(503) 글이 바뀐(409) 실패는 [다시 올리기]가 없고, 나머지는 못 올린 것만 다시 보낸다.
+// '잊지 말기에 파일 2개 못 올렸어요' + 올라간 것·까닭. 결과를 모르거나(503) 글이 바뀐(409) 실패는 [다시 올리기]가 없고, 나머지는 못 올린 것만 다시 보낸다.
 }
 // BIZ-저장먼저닫기 2차(S59-10): 글은 쓴 그대로(앞뒤 빈칸·줄바꿈 포함) 먼저 저장되고, 파일은 그 업데이트로 올라간다. 결과를 모르는 실패(503)는
 // 하단바 위 한 줄에 남되 다시 보내지 않는다. 입력칸은 잠그지 않으므로 바로 새 업데이트를 쓸 수 있다(옛 잠금·[새 업데이트 입력]은 없앰).
 test('basket detail 409 reload preserves existing AI setting and unsaved text until explicit confirmation',async({page})=>{
- const f=await fixture(page),u=await basketUploadFixture(page,f);await page.locator('.app-nav [data-view="basket"]:visible,.mobile-tabs [data-view="basket"]:visible').first().click();await page.locator('[data-basket-row="n"]').click();await noteAction(page,'[data-basket-edit]');await page.locator('[data-basket-text]').fill('미저장 수정');await page.locator('#detailBasketFiles').setInputFiles(uploadFiles(['one.txt']));await page.locator('[data-basket-upload]').click();await expect(page.locator('#uploadDock:not([hidden]) .up-dock-text')).toContainText('업데이트에');await expect(page.locator('[data-basket-text]')).toHaveValue('미저장 수정');expect(f.notes.find(n=>n.id==='n').ai_export_allowed).toBe(false);
- u.setError({status:409,code:'note_changed'});await page.locator('#detailBasketFiles').setInputFiles(uploadFiles(['conflict.txt']));await page.locator('[data-basket-upload]').click();await expect(page.locator('#uploadDock:not([hidden])')).toContainText('업데이트를 다시 불러');await expect(page.locator('[data-basket-reload]')).toBeVisible();await page.locator('[data-basket-upload]').click();expect(u.calls).toHaveLength(2);
+ const f=await fixture(page),u=await basketUploadFixture(page,f);await page.locator('.app-nav [data-view="basket"]:visible,.mobile-tabs [data-view="basket"]:visible').first().click();await page.locator('[data-basket-row="n"]').click();await noteAction(page,'[data-basket-edit]');await page.locator('[data-basket-text]').fill('미저장 수정');await page.locator('#detailBasketFiles').setInputFiles(uploadFiles(['one.txt']));await page.locator('[data-basket-upload]').click();await expect(page.locator('#uploadDock:not([hidden]) .up-dock-text')).toContainText('잊지 말기에');await expect(page.locator('[data-basket-text]')).toHaveValue('미저장 수정');expect(f.notes.find(n=>n.id==='n').ai_export_allowed).toBe(false);
+ u.setError({status:409,code:'note_changed'});await page.locator('#detailBasketFiles').setInputFiles(uploadFiles(['conflict.txt']));await page.locator('[data-basket-upload]').click();await expect(page.locator('#uploadDock:not([hidden])')).toContainText('글을 다시 불러');await expect(page.locator('[data-basket-reload]')).toBeVisible();await page.locator('[data-basket-upload]').click();expect(u.calls).toHaveLength(2);
  f.notes.find(n=>n.id==='n').raw_text='외부에서 바뀐 원문';await page.locator('[data-basket-reload]').click();await answerAsk(page,false);await expect(page.locator('[data-basket-text]')).toHaveValue('미저장 수정');await page.locator('[data-basket-reload]').click();await answerAsk(page,true);await expect(page.locator('[data-basket-text]')).toHaveValue('외부에서 바뀐 원문');await expect(page.locator('[data-basket-attachments] a')).toHaveCount(1);await expect(page.locator('[data-basket-file]')).toHaveCount(0);expect(u.calls).toHaveLength(2);expect(f.writes).toHaveLength(0);
 });
 test('basket attachment save invalidates an earlier list read and keeps counts when reopened',async({page})=>{
@@ -96,7 +96,7 @@ for(const width of [390,1280])test(`basket original link opens the exact suggest
  await expect(page.locator('[data-basket-text]')).toHaveValue('제안 원문');await expect(page.locator('[data-basket-state]')).toContainText('정리 제안 있음');
  await page.screenshot({path:info.outputPath(`basket3-suggested-${width}.png`),fullPage:true});
  await page.goto(testOrigin+'/app/?view=basket&note=a');await expect(page.locator('[data-basket-text]')).toHaveValue(' 보관 원문\n ');
- await page.goto(testOrigin+'/app/?view=basket&note=foreign');await expect(page.locator('[data-basket-list-status]')).toContainText('업데이트를 찾을 수 없어요');expect(f.writes).toHaveLength(0);
+ await page.goto(testOrigin+'/app/?view=basket&note=foreign');await expect(page.locator('[data-basket-list-status]')).toContainText('글을 찾을 수 없어요');expect(f.writes).toHaveLength(0);
 });
 // UX-먼저묻고뒤에처리 3차 (2): [첨부 저장]한 파일은 그 업데이트 id로 뒤에서 올라간다. 예전에는 다 올라갈 때까지 상세의 모든 단추·입력과 뒤로가기를 잠갔다.
 const toBasket=page=>page.locator('.app-nav [data-view="basket"]:visible,.mobile-tabs [data-view="basket"]:visible').first().click();
@@ -108,7 +108,7 @@ for(const width of [412,1280]){
   await toBasket(page);await page.locator('[data-basket-row="n"]').click();await noteAction(page,'[data-basket-edit]');
   await page.locator('#detailBasketFiles').setInputFiles(uploadFiles(['behind.txt']));await page.locator('[data-basket-upload]').click();
   await expect.poll(()=>u.calls.length).toBe(1);
-  // 올리는 동안 잠기지 않는다: 고른 파일 줄은 비고, 클립·글 칸·[첨부 저장]을 쓸 수 있고, 올라가는 파일은 이 업데이트의 올리는 줄에 보인다.
+  // 올리는 동안 잠기지 않는다: 고른 파일 줄은 비고, 클립·글 칸·[첨부 저장]을 쓸 수 있고, 올라가는 파일은 이 글의 올리는 줄에 보인다.
   await expect(page.locator('[data-basket-file]')).toHaveCount(0);
   await expect(page.locator('#detailBasketFiles')).toBeEnabled();await expect(page.locator('[data-basket-text]')).toBeEnabled();await expect(page.locator('[data-basket-upload]')).toBeEnabled();
   await expect(page.locator('[data-basket-sent] .up-row')).toContainText('behind.txt');
@@ -122,7 +122,7 @@ for(const width of [412,1280]){
   await page.locator('[data-basket-row="s"]').click();await expect(page.locator('[data-basket-read-text]')).toContainText('제안 원문');
   await expect(page.locator('#uploadDock')).toContainText('올리는 중');
   open();
-  await expect(page.locator('#uploadDock:not([hidden]) .up-dock-text')).toContainText('업데이트에 behind.txt 올렸어요'); // UX-알림하나로: 끝은 하단바 위 한 줄 하나
+  await expect(page.locator('#uploadDock:not([hidden]) .up-dock-text')).toContainText('잊지 말기에 behind.txt 올렸어요'); // UX-알림하나로: 끝은 하단바 위 한 줄 하나
   await expect(page.locator('#kptuNotice:not([hidden])')).toHaveCount(0);
   expect(u.calls).toHaveLength(1);expect(noteOf(u.calls[0])).toBe('n');
   // 보고 있는 다른 업데이트는 그대로이고, 목록의 그 업데이트 줄에 첨부가 붙는다.
@@ -141,11 +141,11 @@ test('basket attachment that did not go up is told by the bottom line, and [다�
  await page.locator('[data-basket-cancel]').click();await page.locator('[data-basket-close]').click();await expect(page.locator('[data-basket-row="s"]')).toBeVisible();
  open();
  const notice=page.locator('#uploadDock:not([hidden])'); // UX-알림하나로(S59-21): 끝·실패는 하단바 위 한 줄 하나
- await expect(notice).toContainText('업데이트에 one.txt 올렸어요 · 1개 못 올렸어요');
+ await expect(notice).toContainText('잊지 말기에 one.txt 올렸어요 · 1개 못 올렸어요');
  await expect(page.locator('#kptuNotice:not([hidden])')).toHaveCount(0);
  if(process.env.CAPTURE_DIR)await page.screenshot({path:`${process.env.CAPTURE_DIR}/update-attach-fail-412.png`});
  u.setError(null);await notice.getByRole('button',{name:'못 올린 파일 다시 업로드'}).click();
- await expect(notice).toContainText('업데이트에 two.txt 올렸어요');
+ await expect(notice).toContainText('잊지 말기에 two.txt 올렸어요');
  expect(u.calls.map(fileOf)).toEqual(['one.txt','two.txt','two.txt']);expect(u.calls.map(noteOf)).toEqual(['n','n','n']); // 올라간 파일은 다시 보내지 않는다
  await expect(page.locator('[data-basket-row-item="n"]')).toContainText('첨부 2개');
 });
@@ -206,6 +206,6 @@ test('basket attachments saved while the first goes up wait in the same line and
  open();
  await expect(page.locator('[data-basket-attachments] a')).toHaveCount(2);
  expect(u.calls.map(fileOf)).toEqual(['one.txt','two.txt']);expect(u.calls.map(noteOf)).toEqual(['n','n']);
- await expect(page.locator('#uploadDock:not([hidden]) .up-dock-text')).toContainText('업데이트에');
+ await expect(page.locator('#uploadDock:not([hidden]) .up-dock-text')).toContainText('잊지 말기에');
  expect(f.errors).toEqual([]);
 });

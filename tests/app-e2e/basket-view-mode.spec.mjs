@@ -48,7 +48,7 @@ for(const width of [390,1280]){
   await expect(detail.locator('[data-basket-attachments] a')).toHaveText('Drive에서 열기');await expect(detail.locator('[data-basket-attachments]')).toContainText(/\d B|KB|MB/);
   await expect(detail.locator('[data-basket-text]')).toBeHidden();await expect(detail.locator('[data-basket-save]')).toBeHidden();await expect(detail.locator('[data-basket-upload]')).toBeHidden();
   // UI-디자인손질 6: big buttons [연결하기]·[할 일 만들기], "‹ 바구니" back, the rest in the note's [⋯]; no list menu on a note.
-  for(const name of ['연결하기','할 일 만들기','잊지 말기 목록으로','이 업데이트 메뉴'])await expect(detail.getByRole('button',{name,exact:true})).toBeVisible();
+  for(const name of ['연결하기','할 일 만들기','잊지 말기 목록으로','이 글 메뉴'])await expect(detail.getByRole('button',{name,exact:true})).toBeVisible();
   for(const name of ['수정','보류로','삭제'])await expect(detail.getByRole('button',{name,exact:true})).toBeHidden();
   await expect(page.locator('#basketView [data-basket-more]')).toBeHidden();await expect(page.locator('#basketView').getByRole('button',{name:'AI 분류 요청',exact:true})).toHaveCount(0);
   expect(await editableFocused(page)).toBe(false);
@@ -105,5 +105,5 @@ test('basket address restores a note in the read view without a keyboard',async(
  noDialog(page);await page.locator('[data-basket-close]').click();await expect(page.locator('[data-basket-row="n"]')).toBeVisible();
 });
 
-// BIZ-저장먼저닫기 2차(S59-10): 글과 파일을 [추가]하면 글이 먼저 업데이트로 저장되고 입력칸은 바로 풀린다(잠그지 않는다 — 옛 잠금 안내·[새 업데이트 입력]은 없앰).
+// BIZ-저장먼저닫기 2차(S59-10): 글과 파일을 [추가]하면 글이 먼저 잊지 말기에 저장되고 입력칸은 바로 풀린다(잠그지 않는다 — 옛 잠금 안내·[새 업데이트 입력]은 없앰).
 // 파일은 그 업데이트의 뒤 줄에서 올라가고, 결과를 모르는 실패(이미 붙었을 수 있음)는 하단바 위 한 줄에 남되 [다시 올리기]는 두지 않는다.
