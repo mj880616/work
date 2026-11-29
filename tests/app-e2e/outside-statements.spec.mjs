@@ -579,6 +579,10 @@ for (const width of [412, 690, 1280]) test(`VIEW-탭거르기통일 ${width}: �
   await expect(page.locator('[data-nw-media]:visible')).toHaveCSS('background-color', 'rgb(59, 74, 99)');
   await page.evaluate(() => window.KPTURouter.go('calendar'));
   await expect(page.locator('#calendarView .calendar-view-switch [aria-pressed="true"]')).toHaveCSS('background-color', 'rgb(59, 74, 99)');
+  // 일정 화면은 뒤에서 조직 모듈(suborganizations.js, view-loader.js)을 읽고 서버에 묻는다 — 그 요청이 끝난 뒤 새로고침한다
+  // (도중에 새로고침하면 끊긴 요청이 '네트워크 연결' 오류로 남아 이 시험의 오류 없음 검사가 흔들린다).
+  await page.waitForFunction(() => window.__KPTU_SUBORGANIZATIONS_READY__);
+  await page.evaluate(() => window.__KPTU_SUBORGANIZATIONS_READY__);
   // 새로고침해도 서버 값으로 화면 공개 전에 붙는다(기기 저장 없음).
   await page.reload();
   await expect(page.locator('#appView')).toHaveClass(/kptu-ui-ready/, { timeout: 20000 });
