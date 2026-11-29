@@ -30,8 +30,11 @@ export function registerScreenFind(key, spec) {
 }
 export function screenFind() { return current; }
 export function onScreenFind(fn) { listeners.add(fn); fn(current); return () => listeners.delete(fn); }
-// 화면이 '찾기가 지금 쓰이는지'나 찾기 글자를 스스로 바꿨을 때(목록 ↔ 상세, 로그인 바뀜 등) 부른다. 한 번에 모아서 맞춘다.
+// 화면이 '찾기가 지금 쓰이는지'나 찾기 글자를 스스로 바꿨을 때(목록 ↔ 상세, 로그인 바뀜 등) 부른다. 맨 위 칸 맞추기(listeners)는 한 번에 모아서 한다.
+// 단추 상자 자리·보임만은 부른 그 자리에서 바로 맞춘다(RULE-한번에그리기): 화면이 그리는 도중 부르면 상자가 그 그림에 같이 들어가,
+// 화면 안 첫 줄 자리(screen-tools.js lineSlot)가 그린 뒤 커져 아래 칸이 밀려 다시 재는 일이 없다(옛 PR 살리기 S71-79: 브리핑 룸 오른쪽 칸 40px).
 export function refreshScreenFind() {
+  place(pick()?.key);
   if (queued) return;
   queued = true;
   queueMicrotask(() => { queued = false; sync(); });
@@ -73,16 +76,16 @@ function hostFor(box) {
   // PC 틀은 S71-59: 그 화면 안 첫 줄 오른쪽 끝(screen-tools.js lineSlot — 맨 위 줄에는 앱 전체 것만).
   return WIDE.matches ? lineSlot(box.dataset.sfView) : document.querySelector('[data-screen-tools="head"]');
 }
-function place() {
+function place(on = current?.key) {
   for (const [key, box] of boxes) {
     const host = hostFor(box);
     if (host && box.parentElement !== host) host.append(box);
-    box.hidden = key !== current?.key;
+    box.hidden = key !== on;
   }
   const noteHost = document.querySelector(WIDE.matches ? '[data-screen-note="top"]' : '[data-screen-note="head"]');
   for (const [key, el] of notes) {
     if (noteHost && el.parentElement !== noteHost) noteHost.append(el);
-    el.hidden = key !== current?.key;
+    el.hidden = key !== on;
   }
 }
 function sync() {
