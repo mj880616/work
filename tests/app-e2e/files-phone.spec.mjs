@@ -354,6 +354,38 @@ test.describe('폰 앱 412', () => {
     expect(errors).toEqual([]);
   });
 
+  // FILES-옮기기한도없앰 ②(2026-11-29 사용자 "파일 500개 누구 맘대로 설정"): 이 폰 폴더(파일 600개·폴더 120개) → 원드라이브 폴더째 복사도 거절 없이,
+  //   받을 곳에 폴더 121개를 만들고 안의 파일 600개를 올리기 길에 넣는다. 한 파일 1GB 넘는 것만 그 이름으로 한 줄(나머지는 보냄).
+  test('앱 3-③ 판: 이 폰 폴더(파일 600개·폴더 120개) → 원드라이브 폴더째 복사 — 한도 안내 없음, 1GB 넘는 파일 하나만 안내', async ({ page }) => {
+    test.setTimeout(180000);
+    const { errors, server } = await start(page, 412);
+    const st = await phoneApp(page, { granted: true, write: true });
+    const at = ms('2026-10-02T00:00:00Z');
+    st.fs.Documents.push({ p: 'Documents/가짜 아주 큰.mp4', n: '가짜 아주 큰.mp4', d: false, s: 1.5 * 1024 ** 3, m: at, t: 'video/mp4' });
+    for (let i = 0; i < 120; i++) {
+      const p = `Documents/가짜 안 ${i}`;
+      st.fs.Documents.push({ p, n: `가짜 안 ${i}`, d: true, s: 0, m: at });
+      st.fs[p] = Array.from({ length: 5 }, (_, k) => ({ p: `${p}/가짜 ${i}-${k}.txt`, n: `가짜 ${i}-${k}.txt`, d: false, s: 10, m: at, t: 'text/plain' }));
+    }
+    server.jobsHold = true;
+    await installViewPrefsServer(page);
+    await page.reload();
+    await openFiles(page, 412);
+    await expect(chip(page, 'ph')).toHaveAttribute('aria-pressed', 'true');
+    const menu = page.locator('#rowMenu'), sheet = root(page).locator('[data-fx-dest]');
+    await tree(page).locator('[data-fx-fold="ph:Documents"] [data-fx-tmenu]').click();
+    await menu.getByRole('button', { name: '복사', exact: true }).click();
+    await sheet.locator('[data-fx-dest-pick="od:"]').first().click();
+    await sheet.locator('[data-fx-dest-go]').click();
+    await expect.poll(() => edgeCalls(server, 'upload_open').length, { timeout: 120000 }).toBe(600);
+    await expect(page.locator('#kptuNotice')).toContainText('폴더 1개 · 파일 600개 복사 시작', { timeout: 30000 });
+    await expect(page.locator('#kptuNotice')).toContainText("'가짜 아주 큰.mp4'는 한 파일 1GB가 넘어 보내지 않아요");
+    await expect(page.locator('body')).not.toContainText('너무 많아요');
+    expect(edgeCalls(server, 'mkdir')).toHaveLength(121);
+    expect(edgeCalls(server, 'upload_open').some(c => c.body.name === '가짜 아주 큰.mp4')).toBe(false);
+    expect(errors).toEqual([]);
+  });
+
   test('이미 허락된 앱: 열자마자 나무 뿌리에 이 폰, 폰을 못 읽으면 목록에 한 줄 안내', async ({ page }) => {
     const { errors } = await start(page, 412);
     await phoneApp(page, { granted: true });

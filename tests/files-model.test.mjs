@@ -276,9 +276,12 @@ test('복사·옮기기 거르기: 다른 저장소로 폴더·구글 문서·�
   assert.equal(m.treeDevDoneText('move', {folders: 1, files: 2, failed: 1, skipped: 2}), '폴더 1개 · 파일 2개 옮김 · 2개 건너뜀 · 1개 못 함');
   assert.match(m.treeDevKeptText('폰'), /폰 원본은 그대로/);
   assert.match(m.libTreeTooBigText('가짜'), /^가짜: .*50개·합쳐 1GB까지/);
-  assert.equal(m.treeAcrossBig(500, 100), false);
-  assert.equal(m.treeAcrossBig(501, 1), true);
-  assert.equal(m.treeAcrossBig(1, 101), true);
+  // FILES-옮기기한도없앰 ②: 폴더 안 개수 한도(옛 500·100)는 없다 — 한 파일 크기 한도만 그 파일 이름으로 한 줄.
+  assert.equal(m.treeAcrossBig, undefined, 'no folder count limit');
+  assert.equal(m.treeAcrossTooBigText, undefined);
+  assert.equal(m.treeFileSkipText('가짜', [{name: '큰.mp4'}], '1GB'), "가짜: '큰.mp4'는 한 파일 1GB가 넘어 보내지 않아요(나머지는 보내요)");
+  assert.equal(m.treeFileSkipText('가짜', [{name: '큰.mp4'}, {name: '큰2.mp4'}, {name: '큰3.mp4'}], '2GB'), "가짜: '큰.mp4' 외 2개는 한 파일 2GB가 넘어 보내지 않아요(나머지는 보내요)");
+  assert.equal(m.treeFileSkipText('가짜', [], '1GB'), '');
   assert.match(m.treeDoneText('move', {folders: 2, files: 5, skipped: 1}), /^폴더 2개 · 파일 5개 옮기기 시작 .* 1개 건너뜀$/);
   const toOd = m.xferPlan([g], {source: 'od', parent: null}, 'copy');
   assert.equal(toOd.ok.length, 0); assert.match(toOd.reason, /구글 문서/);
@@ -364,10 +367,17 @@ test('전송 목록(2-②): 상태 글·까닭·줄 아래 글·전송 줄 묶�
   // 전송 줄: 지금 묶음(가장 오래된 열린 줄 이후) 기준, 바이트로 몫.
   const list = [j({id: 'a', status: 'done', created_at: '2026-11-04T00:00:00Z'}), j({id: 'b', status: 'done', created_at: '2026-11-04T01:00:01Z', size_bytes: 100}),
     j({id: 'c', status: 'running', big: true, created_at: '2026-11-04T01:00:01Z', size_bytes: 300, sent_bytes: 100}), j({id: 'd', status: 'queued', created_at: '2026-11-04T01:00:02Z', size_bytes: 100})];
-  assert.deepEqual(m.jobStrip(list), {text: '2/3 보내는 중', percent: 40, failed: 0, name: '가짜.mp4'});
+  assert.deepEqual(m.jobStrip(list), {text: '2/3 보내는 중', percent: 40, failed: 0, name: '가짜.mp4', retry: []});
   assert.equal(m.jobsTitle(list), '전송 · 2/3');
-  assert.deepEqual(m.jobStrip([j({status: 'paused'})]), {text: '1개 멈춤', percent: 0, failed: 0, name: '', paused: true});
-  assert.deepEqual(m.jobStrip([j({status: 'failed'}), j({id: 'y', status: 'done'})]), {text: '1개 못 보냄', percent: 0, failed: 1, name: ''});
+  assert.deepEqual(m.jobStrip([j({status: 'paused'})]), {text: '1개 멈춤', percent: 0, failed: 0, name: '', paused: true, retry: ['x']});
+  assert.deepEqual(m.jobStrip([j({status: 'failed'}), j({id: 'y', status: 'done'})]), {text: '1개 못 보냄', percent: 0, failed: 1, name: '', retry: ['x']});
+  assert.deepEqual(m.jobStrip([j({origin: 'device', status: 'paused'})]).retry, [], 'device rows: no strip retry (pick the same file in the list)');
+  // FILES-옮기기한도없앰 ②: 서버 목록 한도를 넘는 묶음은 서버가 센 batch로 'n/전체'.
+  assert.equal(m.jobStrip(list, {total: 600, ended: 41}).text, '42/600 보내는 중');
+  assert.equal(m.jobStrip(list, {total: 600, ended: 41}).percent, m.xferPercent(41, 600));
+  assert.equal(m.jobsTitle(list, {total: 600, ended: 41}), '전송 · 42/600');
+  assert.equal(m.jobStrip([j({status: 'paused'})], {total: 600, ended: 100}).text, '500개 멈춤');
+  assert.equal(m.jobStrip(list, {total: 2, ended: 0}).text, '2/3 보내는 중', 'batch smaller than what we see: ignore it');
   assert.equal(m.jobStrip([j({status: 'done'})]), null, 'all done: strip hidden');
   assert.equal(m.jobsTitle([]), '전송');
   assert.deepEqual(['queued', 'running', 'paused', 'failed', 'done', 'skipped'].map(s => m.jobAction(j({status: s}))), ['pause', 'pause', 'resume', 'retry', '', '']);

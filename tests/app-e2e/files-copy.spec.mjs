@@ -187,10 +187,14 @@ test('폰 412: 꾹 눌러 선택 → [복사] → 하단바 위 받을 곳 창, 
   await page.reload();
   await openFiles(page, 412);
   await expect(root(page).locator('[data-fx-xfer] b')).toHaveText(/개 멈춤$/);
-  await root(page).locator('[data-fx-jobs-open]').click();
-  // 한 줄은 실패로 만들어 까닭·[다시]를 본다.
+  // FILES-옮기기한도없앰 ②: 멈춘 전송 줄에서 바로 [다시](열린 목록 줄과 같은 이름)(서버가 잇는 줄만, 목록을 열지 않아도 됨). 한 줄은 실패로 만들어 까닭·[다시]를 본다.
   server.jobFail = 'no_space';
-  await root(page).locator('[data-fx-jobs] [data-fx-jobs-all="resume"]').click();
+  const paused = server.jobs.filter(j => j.status === 'paused').map(j => j.id).sort();
+  expect(paused.length).toBeGreaterThan(0);
+  await root(page).locator('[data-fx-xfer] [data-fx-xfer-retry]').click();
+  await expect.poll(() => edgeCalls(server, 'job_resume').at(-1)?.body.ids?.slice().sort()).toEqual(paused);
+  expect(edgeCalls(server, 'job_resume').at(-1).body.confirm).toBe(true);
+  await root(page).locator('[data-fx-jobs-open]').click();
   const failed = root(page).locator('[data-fx-jobs] .fx-job-failed');
   await expect(failed).toHaveCount(1, { timeout: 15000 });
   await expect(failed.locator('small')).toContainText('받을 곳 공간이 부족해요');
@@ -274,5 +278,34 @@ test('폴드 884: 다른 저장소로 복사 → 서버 작업표, 전송 목록
   await treeGo(page, 'gd', '');
   await enterRow(page, row(page, 'gd:gdFolder1'));
   await expect(row(page, 'gd:gdJob01')).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+// FILES-옮기기한도없앰 ②(2026-11-29 사용자 "파일 500개 누구 맘대로 설정"): 다른 저장소로 폴더째 보내기에 개수 한도가 없다.
+// 파일 600개·폴더 120개 폴더도 거절 없이 받을 곳에 같은 폴더 모양을 만들고, 안의 파일은 전송 목록에 200줄씩 나눠 들어간다. 한 파일 2GB 넘는 것만 그 이름으로 한 줄.
+test('PC 1280: 파일 600개·폴더 120개 폴더를 구글 드라이브로 복사 → 한도 안내 없음, 작업표에 나눠 들어감, 전송 줄 n/600, 2GB 넘는 파일 하나만 안내', async ({ page }) => {
+  test.setTimeout(120000);
+  const { errors, server } = await begin(page, 1280);
+  server.jobsHold = true;
+  server.items.push(fake({ source: 'od', item_id: 'OD!B', parent_id: 'OD!1', name: '가짜 큰 폴더', is_folder: true, size_bytes: null }));
+  server.items.push(fake({ source: 'od', item_id: 'OD!BH', parent_id: 'OD!B', name: '가짜 아주 큰.mp4', mime: 'video/mp4', size_bytes: 3 * 1024 ** 3 }));
+  for (let i = 0; i < 120; i++) {
+    server.items.push(fake({ source: 'od', item_id: `OD!Bs${i}`, parent_id: 'OD!B', name: `가짜 안 ${i}`, is_folder: true, size_bytes: null }));
+    for (let k = 0; k < 5; k++) server.items.push(fake({ source: 'od', item_id: `OD!Bf${i}x${k}`, parent_id: `OD!Bs${i}`, name: `가짜 ${i}-${k}.jpg`, mime: 'image/jpeg' }));
+  }
+  await intoDocs(page, 1280);
+  await row(page, 'od:OD!B').click({ modifiers: ['Control'] });
+  await bar(page).locator('[data-fx-copy]').click();
+  await pick(page, 'gd:').click();
+  await sheet(page).locator('[data-fx-dest-go]').click();
+  await expect(page.locator('body')).toContainText('폴더 1개 · 파일 600개 복사 시작', { timeout: 60000 });
+  await expect(page.locator('body')).not.toContainText('너무 많아요');
+  await expect(page.locator('body')).toContainText("'가짜 아주 큰.mp4'는 한 파일 2GB가 넘어 보내지 않아요");
+  expect(edgeCalls(server, 'mkdir')).toHaveLength(121);
+  const adds = edgeCalls(server, 'job_add');
+  expect(adds.every(c => c.body.items.length <= 200)).toBe(true);
+  expect(adds.reduce((n, c) => n + c.body.items.length, 0)).toBe(600);
+  expect(adds.some(c => c.body.items.some(it => it.id === 'OD!BH'))).toBe(false);
+  await expect(root(page).locator('[data-fx-xfer] b')).toHaveText(/^\d+\/600 보내는 중$/);
   expect(errors).toEqual([]);
 });

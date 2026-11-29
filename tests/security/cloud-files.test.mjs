@@ -1272,3 +1272,22 @@ test('purge: logs carry stage codes only (no file id or name)',async()=>{
  assert.ok(seen.some(x=>x.includes('gd_purge_500')),'stage code logged');
  assert.ok(!seen.some(x=>x.includes('GLOGSECRET1')||x.includes('비밀 이름')),'no id or name in logs');
 });
+
+// FILES-옮기기한도없앰 ②: 폴더째 보내기에 개수 한도가 없어 줄이 목록 한도(100)를 넘으면, 이번 묶음 전체·끝난 개수를 세어(batch) 준다 — 그 작업공간 줄만, 개수만.
+test('job_list: over the list limit, the server counts this batch (total/ended) for its own workspace only; open rows come oldest first',async()=>{
+ const w=world();
+ const row=(i,o)=>({id:`c0000000-0000-4000-8000-${String(i).padStart(12,'0')}`,workspace_id:WS,created_by:USER,kind:'copy',origin:'cloud',src_source:'gd',src_id:'G'+i,dest_source:'od',dest_parent:null,
+  name:'가짜'+i,result_name:null,same_name:null,is_folder:false,size_bytes:10,mime:null,src_hash:null,big:false,status:'queued',sent_bytes:0,result_item_id:null,kept_original:false,error_code:null,
+  lease_until:null,attempts:0,started_at:null,finished_at:null,created_at:new Date(Date.now()-3600e3+i*1000).toISOString(),updated_at:new Date().toISOString(),...o});
+ for(let i=0;i<30;i++)w.db.jobs.push(row(i,{status:'done',finished_at:new Date().toISOString()}));
+ w.db.jobs.push(row(30,{status:'running',lease_until:new Date(Date.now()+60e3).toISOString()}));
+ for(let i=31;i<180;i++)w.db.jobs.push(row(i));
+ for(let i=0;i<5;i++)w.db.jobs.push(row(900+i,{workspace_id:WS2,created_by:OTHER}));
+ const l=await j(await w.post({action:'job_list'}));
+ assert.equal(l.status,200);
+ assert.deepEqual(l.body.batch,{total:150,ended:0},'batch = from the oldest open row (the running one) on, this workspace only');
+ assert.ok(l.body.jobs.some(x=>x.status==='running'),'the running row is always in the list');
+ assert.ok(!JSON.stringify(l.body).includes('가짜900'),'no other workspace rows');
+ const o=await j(await w.post({action:'job_list'},JWT2));
+ assert.equal(o.body.batch,undefined,'small list: no count');assert.equal(o.body.jobs.length,5);
+});
