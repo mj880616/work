@@ -2401,7 +2401,9 @@ const expectKindTexts=async(page,expected)=>expect.poll(()=>kindTexts(page)).toE
 // 줄 끝 ⋯ 의 [이 종류 늘 빼기]로 다른 종류를 서버 목록에 더한다(저장은 내 프로필 행의 이 칸 하나만 PATCH).
 for(const width of [390,1280])test(`[주간 정리] 회의 종류: 내부 정례 회의는 빠지고 새 종류·행사는 남음, ⋯ [이 종류 늘 빼기]가 저장·반영됨, 뺀 목록 없음 ${width}`,async({page},info)=>{
  const f=await kindsFixture(page,{width});
- await openJournal(page,width);await openWeekly(page);
+ // STAB-main간헐 1129: 그 주 처음 [주간 정리]를 열면 바탕을 한 번 열어 본 뒤 칸을 다시 그린다 — 그 다시 그리기가 ⋯ 크기를 재는 순간과 겹치면
+ // boundingBox()가 떨어진 옛 마디를 재어 null이었다(CI 간헐). 다른 ⋯ 시험처럼 바탕 시도가 끝난 최종 화면에서 잰다.
+ await openJournal(page,width);await openWeekly(page);await settleBase(page);
  await expectKindTexts(page,['10월 6일(화)14:00 가상 기자회견','10월 8일(목)10:00 운영위원회 3차','10월 9일(금)10:00 새 회의 종류']);
  expect(f.profile.reads).toEqual(['eq.home-test']);
  await expect(weekly(page,'meetings').locator('[data-journal-kinds-off],[data-journal-kind-off]')).toHaveCount(0);
@@ -2417,7 +2419,9 @@ for(const width of [390,1280])test(`[주간 정리] 회의 종류: 내부 정례
  await expect(toggle).toBeVisible();await expect(toggle).toHaveText('이 종류 늘 빼기');
  await expect.poll(async()=>(await toggle.boundingBox())?.height??99).toBeLessThanOrEqual(32.5);
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
- await page.screenshot({path:info.outputPath(`meeting-kinds-open-${width}.png`),fullPage:true});
+ // STAB-main간헐 1129: fullPage 사진은 찍는 동안 창 크기를 바꿔 resize가 오면 공용 지킴이(menu-dismiss.js ③)가 열린 ⋯ 를 닫았다 —
+ // 그 뒤 [이 종류 늘 빼기]가 안 보여 누르기가 30초 기다리다 실패(CI 간헐). 메뉴가 열린 동안은 창 크기를 바꾸지 않는 보이는 화면 사진만 찍는다.
+ await page.screenshot({path:info.outputPath(`meeting-kinds-open-${width}.png`)});
  await toggle.click();
  await expectKindTexts(page,['10월 6일(화)14:00 가상 기자회견','10월 9일(금)10:00 새 회의 종류']);
  await expect(page.locator('#journalRoot [data-journal-status]')).toHaveText("'운영위원회' 종류는 앞으로 주간 보고에서 빼요.");
