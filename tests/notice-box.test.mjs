@@ -15,7 +15,7 @@ test('줄: 내용 한 줄 + 아래 작은 줄(왼쪽 글, 오른쪽 [할 일로]
   const acts = [...html.matchAll(/data-nbx-act="([a-z]+)"[^>]*>([^<]*)</g)].map(m => [m[1], m[2]]);
   assert.deepEqual(acts, [['task', '할 일로'], ['event', '일정으로'], ['note', '노트로'], ['done', '이미 함'], ['noted', '참고함'], ['dismissed', '×']]);
   // 버튼은 UI-버튼6가지 부품만: 줄 안 동작은 ③ 글자 버튼, ×는 ⑥ 아이콘.
-  assert.equal([...html.matchAll(/class="row-act nbx-act( nbx-fold)?"/g)].length, 5);
+  assert.equal([...html.matchAll(/class="row-act nbx-act( nbx-fold(-narrow)?)?"/g)].length, 5);
   assert.match(html, /class="icon-btn nbx-x nbx-fold" data-nbx-act="dismissed" aria-label="삭제: &lt;b&gt;가짜&lt;\/b&gt; 요청"/);
   assert.equal([...nb.rowHtml({id: 'r', body: 'x', busy: true}).matchAll(/ disabled/g)].length, 6);
 });
@@ -98,7 +98,7 @@ test('한 목록 줄: 출처 꼬리표 · 버튼 [할 일로][일정으로][노�
   assert.doesNotMatch(html, /data-nbx-act="(org|area)"/);
   // 어느 줄이든(가족 줄 포함) 같은 버튼.
   assert.deepEqual([...nb.rowHtml({id: 'f:1', body: 'x'}).matchAll(/data-nbx-act="([a-z]+)"/g)].map(m => m[1]), ['task', 'event', 'note', 'done', 'noted', 'dismissed']);
-  assert.equal([...html.matchAll(/class="row-act nbx-act( nbx-fold)?"/g)].length, 5);
+  assert.equal([...html.matchAll(/class="row-act nbx-act( nbx-fold(-narrow)?)?"/g)].length, 5);
   assert.doesNotMatch(html, /nbx-lead|nbx-hint|nbx-why/);
   assert.match(html, /×<\/button><button type="button" class="icon-btn">⋯<\/button><\/span><\/div><div class="nbx-below"><\/div><\/li>$/);
   // AI가 고른 맞는 버튼 하나만 굵게(누르는 건 사람), 내용 아래 이유 한 줄(글자로만).
@@ -117,7 +117,7 @@ test('한 목록 줄: 출처 꼬리표 · 버튼 [할 일로][일정으로][노�
 // PC는 마우스 올린 줄·초점 줄에만 버튼 전부(할 일 줄 task-inline과 같은 방식). 줄마다 ⋯ 하나.
 test('줄 단추 줄이기: 접히는 버튼 표시·줄마다 ⋯ 하나·메뉴 이름은 줄 버튼과 같다·폰/PC 규칙은 ui-standard.css 한 곳', () => {
   const html = nb.rowHtml({id: 'c:1', body: '가짜 요청', more: 'data-forget-more="c:1"'});
-  const shown = [...html.matchAll(/<button type="button" class="([^"]*)"[^>]*data-nbx-act="([a-z]+)"/g)].filter(m => !/nbx-fold/.test(m[1])).map(m => m[2]);
+  const shown = [...html.matchAll(/<button type="button" class="([^"]*)"[^>]*data-nbx-act="([a-z]+)"/g)].filter(m => !/nbx-fold(?!-)/.test(m[1])).map(m => m[2]);
   assert.deepEqual(shown, ['task', 'done', 'noted'], '폰에 남는 줄 버튼은 [할 일로][이미 함][참고함]');
   assert.match(html, /×<\/button><button type="button" class="icon-btn nbx-more" data-forget-more="c:1" aria-label="메뉴: 가짜 요청" aria-haspopup="true" aria-expanded="false"><span class="more-dots" aria-hidden="true">⋯<\/span><\/button><\/span>/);
   // 줄이 제 ⋯(tail, 업데이트 줄)를 가지면 ⋯는 하나만. 처리한 줄·상대 약속 줄에는 ⋯ 메뉴를 새로 만들지 않는다.
@@ -126,13 +126,17 @@ test('줄 단추 줄이기: 접히는 버튼 표시·줄마다 ⋯ 하나·메�
   assert.doesNotMatch(nb.rowHtml({id: 'p:0', body: 'x', more: 'data-x', acts: [['ledger', '원장으로']]}), /nbx-more|nbx-fold/);
   // ⋯ 메뉴에 둘 접힌 동작: 줄 버튼과 같은 이름 + [참고함](줄 버튼과 같은 이름) + ×자리 [무시]. [조직][사업] 없음.
   const label = Object.fromEntries(nb.NB_ACTS);
-  assert.deepEqual(nb.foldActs(), [['event', label.event], ['note', label.note], ['noted', '참고함'], ['dismissed', '무시']]);
-  assert.deepEqual(nb.foldActs({report: true}).map(([a]) => a), ['event', 'note', 'noted', 'dismissed'], '옛 report 값을 줘도 조직·사업은 없다');
+  assert.deepEqual(nb.foldActs(), [['noted', '참고함'], ['event', label.event], ['note', label.note], ['dismissed', '무시']], '[참고함]은 메뉴 맨 위');
+  assert.deepEqual(nb.foldActs({report: true}).map(([a]) => a), ['noted', 'event', 'note', 'dismissed'], '옛 report 값을 줘도 조직·사업은 없다');
+  // 아주 좁은 화면(380px 이하)에서는 [참고함]도 줄에서 접힌다(⋯ 메뉴 맨 위 같은 이름).
+  assert.match(html, /class="row-act nbx-act nbx-fold-narrow" data-nbx-act="noted"/);
+  assert.match(read('ui-standard.css'), /@media \(max-width:380px\)\{ \.nbx-acts > \.nbx-fold-narrow\{ display:none; \} \}/);
+  assert.match(read('ui-standard.css'), /\.nbx-row2\{ display:flex; flex-wrap:nowrap;/);
   const fl = read('forget-list.js');
   assert.match(fl, /foldActs\(\{notes: true\}\)/);
   // FORGET-업무노트: 노트 갈래 버튼을 주면 [노트로] 자리에 그 버튼들(접지 않음 — 폰에서도 줄에), ⋯ 메뉴의 [노트로]는 [다른 노트에].
   const split = nb.rowHtml({id: 'c:3', body: 'x', more: 'data-x', notes: [nb.NB_NOTE_ACTS.work, nb.NB_NOTE_ACTS.family]});
-  assert.deepEqual([...split.matchAll(/<button type="button" class="([^"]*)"[^>]*data-nbx-act="([a-z-]+)"/g)].filter(m => !/nbx-fold/.test(m[1])).map(m => m[2]), ['task', 'note-work', 'note-family', 'done', 'noted']);
+  assert.deepEqual([...split.matchAll(/<button type="button" class="([^"]*)"[^>]*data-nbx-act="([a-z-]+)"/g)].filter(m => !/nbx-fold(?!-)/.test(m[1])).map(m => m[2]), ['task', 'note-work', 'note-family', 'done', 'noted']);
   assert.doesNotMatch(split, /data-nbx-act="note"/);
   assert.deepEqual(nb.foldActs({notes: true}).find(([a]) => a === 'note'), ['note', '다른 노트에']); assert.match(fl, /data-nbx-menu-act="\$\{act\}"/);
   assert.match(fl, /rowAct\(key, button\.dataset\.nbxMenuAct, active\.trigger\)/, '메뉴 항목은 줄 버튼과 같은 길');

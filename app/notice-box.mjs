@@ -44,6 +44,7 @@ export function headHtml({title, count = 0, faint = '', open = null, countAttr =
 // - acts: 버튼 목록과 × 대신 쓸 버튼 목록(같은 ③ 글자 버튼, 없앨 수 없는 줄만 — 상대 약속 [원장으로]).
 // UI-잊지말기줄단추(요청함 11/10 11:23, 명진 '추천대로' — 11/7 HOME-잊지말기한목록의 줄 단추 결정을 바꿈):
 //   폰·폴드(좁은 창 또는 마우스 없음)는 줄에 [할 일로](노트 갈래 버튼)[이미 함][참고함] ⋯ 만 — [일정으로][노트로]·×는 .nbx-fold로 접혀 ⋯ 메뉴 안에 같은 이름으로 있다.
+//   380px 이하(폴드 접힘 화면)는 [참고함]도 .nbx-fold-narrow로 접혀 ⋯ 메뉴 맨 위에만 있다(FORGET-참고함 '넘치면 ⋯ 안 맨 위').
 //   PC(761px~ 마우스)는 마우스를 올린 줄·키보드 초점이 있는 줄(메뉴가 열린 줄 포함)에만 버튼 전부 + ⋯(할 일 줄 task-inline과 같은 방식).
 //   모양 규칙은 ui-standard.css 'UI-잊지말기줄단추' 한 곳. 접힌 동작은 foldActs()의 같은 이름으로 ⋯ 메뉴에 둔다(이름 하나).
 export const NB_FOLD = Object.freeze(['event', 'note']);
@@ -53,15 +54,16 @@ const NB_LABEL = Object.fromEntries(NB_ACTS);
 // 노트를 직접 고르는 옛 길은 ⋯ 메뉴 [다른 노트에]로 남는다(같은 act 'note').
 export const NB_NOTE_ACTS = Object.freeze({work: ['note-work', '업무 노트에'], family: ['note-family', '가족 노트에']});
 export const NB_NOTE_OTHER = '다른 노트에';
-// ⋯ 메뉴 안에 둘 접힌 동작(줄 버튼과 같은 이름) + [참고함](줄에도 보이는 같은 이름·같은 길, FORGET-참고함) + × 자리 [무시].
+// ⋯ 메뉴: 맨 위 [참고함](줄에도 보이는 같은 이름·같은 길 — 아주 좁은 화면에서는 줄에서 접혀 여기만, FORGET-참고함) + 접힌 동작(줄 버튼과 같은 이름) + × 자리 [무시].
 // notes=true(줄에 노트 갈래 버튼이 있는 줄): [노트로] 자리는 [다른 노트에].
 export function foldActs({notes = false} = {}) {
-  return [...NB_FOLD.map(a => [a, a === 'note' && notes ? NB_NOTE_OTHER : NB_LABEL[a]]), ['noted', NB_LABEL.noted], ['dismissed', '무시']];
+  return [['noted', NB_LABEL.noted], ...NB_FOLD.map(a => [a, a === 'note' && notes ? NB_NOTE_OTHER : NB_LABEL[a]]), ['dismissed', '무시']];
 }
 // notes: [[act, 이름], …] — 주면 줄 버튼 [노트로] 자리에 이 버튼들을 둔다(NB_NOTE_ACTS, 접지 않음).
 export function rowHtml({id, body: rawBody, meta = '', prefix = '', busy = false, src = '', hint = '', why: rawWhy = '', done = '', open = null, attrs = '', tail = '', more = '', below = '', acts = null, notes = null}) {
   const body = plainText(rawBody), why = plainText(rawWhy), dis = busy ? ' disabled' : '';
-  const fold = act => !acts && NB_FOLD.includes(act) ? ' nbx-fold' : '';
+  // FORGET-참고함: 아주 좁은 화면(폴드 접힘 등, ui-standard.css 'nbx-fold-narrow')에서는 [참고함]도 ⋯ 메뉴 맨 위로 접는다 — 단추 묶음이 앞 글을 다 밀어내지 않게.
+  const fold = act => acts ? '' : NB_FOLD.includes(act) ? ' nbx-fold' : act === 'noted' ? ' nbx-fold-narrow' : '';
   const list = acts || NB_ACTS.flatMap(a => (a[0] === 'note' && Array.isArray(notes) ? notes : [a]));
   const btn = ([act, label]) => act === hint
     ? `<button type="button" class="row-act nbx-act nbx-hint${fold(act)}" data-nbx-act="${act}" data-nbx-hint${dis}>${esc(label)}</button>`
