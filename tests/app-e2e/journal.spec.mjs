@@ -5142,3 +5142,41 @@ for(const [width,height] of [[412,900],[1280,900]])test(`WEEKLY-일정수정한�
  expect(Math.abs(back.placeW-empty.placeW)).toBeLessThanOrEqual(1);
  expect(f.errors.filter(e=>!/400|429|500|503/.test(e))).toEqual([]);
 });
+
+// WEEKLY-일정수정한줄 덧붙임(CC 11:53 — 실기기 갤럭시 폴드 접힘 11:52 캡처): 수정 상자를 열면 상자가 화면 오른쪽 밖으로 나가 [참석]·[저장]이 잘리고
+// 목록 전체의 날짜 칸이 한 글자 폭으로 눌려 세로로 감기던 것. 폰 360·412에서 긴 참석·장소가 든 줄을 열어도 가로 넘침 없음 · 날짜 칸 글자 한 줄 ·
+// [저장]·[참석]이 화면 안 · 머리 줄('11월 30일(월) ~ …')은 굵지 않은 작은 단계 글자(weekly-tidy.md ⑤ A3). 이름·글은 모두 합성.
+for(const [width,height] of [[360,800],[412,900]])test(`WEEKLY-일정수정한줄: 수정 상자를 열어도 가로 넘침 없음 · 날짜 칸 한 줄 ${width}`,async({page},info)=>{
+ const f=await memoryFixture(page,{width,height,events:[
+  {id:'am',title:'가상 아침 회의',location:'가상 회의실',start:'2026-10-12T09:00:00+09:00',end:'2026-10-12T10:00:00+09:00',calendarId:'c'},
+  {id:'pm',title:'가상 둘째 일정 이름이 조금 긴 회의',location:'가상아주긴장소이름둘째별관삼층큰회의실',start:'2026-10-13T14:00:00+09:00',end:'2026-10-13T15:00:00+09:00',calendarId:'c',
+   attendees:[{email:'a@example.invalid',displayName:'가상참석자일이삼사오육칠팔구십'},{email:'b@example.invalid',displayName:'가상참석자둘'}]},
+  {id:'camp',title:'가상 수련회',allDay:true,start:'2026-10-14',end:'2026-10-16',calendarId:'c'},
+ ]});
+ await openJournal(page,width);await openWeekly(page);await openDraft(page);
+ const cal=weekly(page,'calendar'),day=cal.locator('tr[data-journal-schedule-day="2026-10-13"]');
+ await expect(day).toHaveCount(1);
+ const head=await cal.locator(':scope > .journal-weekly-sub').evaluate(h=>{const cs=getComputedStyle(h);return {weight:+cs.fontWeight,size:parseFloat(cs.fontSize),body:parseFloat(getComputedStyle(h.closest('[data-journal-weekly="calendar"]').querySelector('.journal-sched-title')).fontSize)};});
+ expect.soft(head.weight).toBeLessThanOrEqual(400);expect.soft(head.size).toBeLessThanOrEqual(head.body); // 머리 줄은 굵지 않은 줄 글자 단계
+ await day.evaluate(e=>e.scrollIntoView({block:'center'}));
+ await pressMore(day,'[data-journal-schedule-fix]');
+ const form=schedForm(page);await expect(form).toBeVisible();
+ await schedField(page,'who').fill('가상참석자일이삼사오육칠팔구십, 가상참석자둘, 가상참석자셋넷');
+ await schedField(page,'place').fill('가상아주긴장소이름둘째별관삼층큰회의실');
+ await page.waitForTimeout(200);
+ const look=await page.evaluate(()=>{
+  const r=e=>e.getBoundingClientRect(),W=innerWidth;
+  const ths=[...document.querySelectorAll('#journalRoot [data-journal-weekly="calendar"] table.journal-weekly-schedule th.journal-weekly-area')];
+  const oneLine=th=>{const range=document.createRange();range.selectNodeContents(th);const lines=new Set([...range.getClientRects()].map(x=>Math.round(x.top)));return lines.size;};
+  const f=document.querySelector('#journalRoot [data-journal-sched-form]');
+  const save=f.querySelector('[data-journal-sched-save]'),who=f.querySelector('[data-journal-sched-field="who"]');
+  return {pageWide:document.documentElement.scrollWidth-W,
+   dates:ths.filter(th=>!th.textContent.includes('~')).map(th=>[th.textContent,oneLine(th)]),
+   saveIn:r(save).right<=W&&r(save).left>=0,whoIn:r(who).right<=W&&r(who).left>=0,formIn:r(f).right<=W};
+ });
+ await page.screenshot({path:info.outputPath(`weekly-schedule-edit-narrow-${width}.png`)});
+ expect.soft(look.pageWide).toBeLessThanOrEqual(0);
+ for(const [text,lines] of look.dates)expect.soft(lines,`날짜 칸 '${text}'`).toBe(1);
+ expect.soft(look.saveIn).toBe(true);expect.soft(look.whoIn).toBe(true);expect.soft(look.formIn).toBe(true);
+ expect(f.errors.filter(e=>!/400|429|500|503/.test(e))).toEqual([]);
+});
