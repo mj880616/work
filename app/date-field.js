@@ -47,7 +47,7 @@ function paint(box, input, empty) {
   const value = NATIVE_VALUE ? NATIVE_VALUE.get.call(input) : input.value, label = dateLabel(value);
   box.dataset.dateText = label || empty;
   box.dataset.dateShort = label ? dateShortLabel(value) : empty; // 좁은 칸이 요일 없이 그릴 때(그 화면 CSS가 attr(data-date-short)로 고름)
-  box.style.setProperty('--date-short-em', `${box.dataset.dateShort.length * (label ? 0.55 : 1.1)}em`); // 그 짧은 글의 어림 폭(숫자·점 0.55em, 빈 칸 글 '날짜' 1.1em) — 좁은 칸 폭을 글에 맞출 때
+  box.style.setProperty('--date-short-em', `${box.dataset.dateShort.length * (label ? 0.5 : 1.1)}em`); // 그 짧은 글의 어림 폭(숫자·점 0.5em, 빈 칸 글 '날짜' 1.1em) — 좁은 칸 폭을 글에 맞출 때
   box.classList.toggle('is-empty', !label);
   // 글자는 input 자기 칸(테두리·높이·여백은 화면 규칙 그대로) 안쪽 왼쪽에 겹친다. 글자 크기도 input을 따른다.
   try {

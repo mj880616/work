@@ -380,7 +380,7 @@
 #appView #homeView .journal-exec-form.journal-row-edit .journal-exec-field textarea{ padding-block:4px; line-height:1.4; }
 #appView #homeView .journal-row-edit .journal-exec-field :is(input, textarea)::placeholder{ color:var(--kptu-faint); font-weight:var(--ds-weight-regular); opacity:1; }
 #appView #homeView .journal-row-edit .date-field{ width:100%; }
-#appView #homeView .journal-row-edit .time-cell{ gap:2px; }
+#appView #homeView .journal-row-edit .time-cell{ gap:0; }
 #appView #homeView .journal-exec-form.journal-row-edit .journal-exec-field .time-cell > input{ flex:0 0 auto; width:4.6em; }
 /* WEEKLY-일정수정한줄(사용자 11/29 11:32~11:33 "나" + "칸이 글자가 늘어나면 반응형으로 늘어나", weekly-tidy.md ⑤ B2): 1줄 칸(시간·장소·참석)은 처음엔 자리표시 폭만큼 작게,
    글만큼 옆으로 늘어난다(공용 '[data-fit-width]' — ui-standard.css ⑤). 한 줄에 다 안 들어가면 그 칸부터 아래 줄로(위 flex-wrap), 최대 폭은 상자 폭이고
@@ -388,7 +388,9 @@
 #appView #homeView .journal-exec-form.journal-row-edit .journal-exec-field :is(input, textarea)[data-fit-width]{ width:auto; max-width:100%; }
 #appView #homeView .journal-exec-form.journal-row-edit .journal-exec-field .time-cell > input[data-fit-width]{ width:auto; }
 #appView #homeView .journal-exec-form.journal-row-edit .journal-exec-field textarea[data-fit-width]{ resize:none; overflow-wrap:anywhere; }
-#appView #homeView .journal-row-edit .journal-exec-field{ --fit-width-edge:14px; }
+#appView #homeView .journal-row-edit .journal-exec-field{ --fit-width-edge:10px; }
+/* 1줄 칸(시간·장소·참석)은 안쪽 여백 4px — 폰 412 표 칸(약 260px)에 한 줄로 들어가게(글꼴이 넓은 기기 여유 포함). */
+#appView #homeView .journal-exec-form.journal-row-edit .journal-exec-field :is(input, textarea)[data-fit-width]{ padding-inline:4px; }
 #appView #homeView .journal-row-edit .journal-exec-time{ max-width:100%; min-width:0; }
 #appView #homeView .journal-row-edit .journal-exec-time .time-cell{ max-width:100%; min-width:0; }
 #appView #homeView .journal-row-edit .journal-exec-time .time-cell > input{ min-width:0; }
@@ -396,8 +398,8 @@
 @media(max-width:760px){
   #appView #homeView .journal-row-edit .journal-exec-day{ width:auto; }
   #appView #homeView .journal-row-edit .journal-exec-day .date-field{ width:auto; }
-  #appView #homeView .journal-row-edit .journal-exec-day .date-field > input{ width:calc(var(--date-short-em, 3.3em) + 20px); }
-  #appView #homeView .journal-row-edit .journal-exec-day .date-field::after{ content:attr(data-date-short); right:14px; text-overflow:clip; }
+  #appView #homeView .journal-row-edit .journal-exec-day .date-field > input{ width:calc(var(--date-short-em, 3em) + 18px); padding-inline:4px; }
+  #appView #homeView .journal-row-edit .journal-exec-day .date-field::after{ content:attr(data-date-short); right:13px; text-overflow:clip; }
   #appView #homeView .journal-row-edit .journal-exec-day .date-field::before{ background-position:right 5px center; }
 }
 /* 종일 = 글자 토글(공용 ③ 글자 단추 row-act — timeCell kind:'text'), 켜지면 강조 글자색 + 밑줄만(모양은 공용 규칙). */
