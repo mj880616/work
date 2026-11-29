@@ -20,7 +20,7 @@ const noWideScroll = page => page.evaluate(() => document.documentElement.scroll
 function libState() {
   const doc = (n, title, file_name, extra = {}) => ({id: ID(n), workspace_id: 'workspace-1', project_id: null, title, file_name, category: '기타', tags: [], document_date: '2026-10-20', created_at: now(), file_id: 'drive-' + n, ...extra});
   return {
-    user: {id: 'user-1', email: 'owner@example.org', user_metadata: {display_name: '자료실 관리자'}},
+    user: {id: 'user-1', email: 'owner@example.org', user_metadata: {display_name: '업무 자료 관리자'}},
     workspace: {id: 'workspace-1', slug: 'team', name: '웹2'},
     photoCalls: [],
     docs: [doc(1, '가짜 현장 사진', 'field.jpg'), doc(2, '가짜 휴대폰 사진', 'phone.heic', {mime_type: 'image/heic'}), doc(3, '가짜 보고서', 'report.pdf'), doc(4, '가짜 계획안', 'plan.hwpx')]
@@ -42,7 +42,7 @@ async function libMock(page, state) {
     if (path.startsWith('/functions/v1/')) return ok({});
     if (path.startsWith('/rest/v1/rpc/')) return ok(null);
     if (path === '/rest/v1/app_workspace_members') return ok([{workspace_id: 'workspace-1', user_id: state.user.id, role: 'owner', workspace: state.workspace, created_at: now()}]);
-    if (path === '/rest/v1/app_profiles') return ok([{user_id: state.user.id, display_name: '자료실 관리자'}]);
+    if (path === '/rest/v1/app_profiles') return ok([{user_id: state.user.id, display_name: '업무 자료 관리자'}]);
     if (path === '/rest/v1/app_workspaces') return ok([state.workspace]);
     if (path === '/rest/v1/app_documents' && req.method() === 'GET') return ok(state.docs);
     if (path.startsWith('/rest/v1/')) return ok([]);

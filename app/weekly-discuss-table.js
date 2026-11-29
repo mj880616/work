@@ -174,7 +174,7 @@ export function paintDiscuss(slot, {model, start, rt = window.KPTURuntime, onSav
     if (b.matches('[data-journal-discuss-add]')) { setUi({...fresh(start), editing:'new', draft:{title:'', note:'', org:'', file:null}, focus:'[data-journal-discuss-field="title"]'}); redraw(); }
     else if (b.matches('[data-journal-discuss-edit]')) { const row = rows.find(r => r.id === b.dataset.journalDiscussEdit); if (!row) return; setUi({...fresh(start), editing:row.id, draft:{title:row.title, note:row.note ?? '', org:row.org ?? '', file:row.file ?? null}, focus:'[data-journal-discuss-field="title"]'}); redraw(); }
     else if (b.matches('[data-journal-discuss-file-pick]')) slot.querySelector('[data-journal-discuss-file-input]')?.click();
-    else if (b.matches('[data-journal-discuss-file-out]')) { ui.draft.file = null; ui.status = '한글 파일 연결을 뺐어요. 저장하면 줄에서 빠져요(자료실 원본은 그대로).'; ui.error = false; ui.focus = '[data-journal-discuss-file-pick]'; redraw(); }
+    else if (b.matches('[data-journal-discuss-file-out]')) { ui.draft.file = null; ui.status = '한글 파일 연결을 뺐어요. 저장하면 줄에서 빠져요(업무 자료 원본은 그대로).'; ui.error = false; ui.focus = '[data-journal-discuss-file-pick]'; redraw(); }
     else if (b.matches('[data-journal-discuss-cancel]')) { const id = ui.editing; setUi(fresh(start)); ui.focus = id && id !== 'new' ? `[data-journal-discuss-more="${id}"] > summary` : '[data-journal-discuss-add]'; redraw(); }
     else if (b.matches('[data-journal-discuss-save]')) void saveEdit();
     else if (b.matches('[data-journal-discuss-delete]')) { const id = b.dataset.journalDiscussDelete, row = rows.find(r => r.id === id); void save(list => withoutDiscussRow(list, id), '줄을 뺐어요.', '[data-journal-discuss-add]', row ? [{act:'cut', text:discussText(row)}] : []); }

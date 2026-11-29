@@ -26,7 +26,7 @@ function makeDocs(count,over={}){
 // (예전 시험의 뜻 그대로). 요약이 없는 자료는 정리가 끝났어도 요약 후보로 보내진다(아래 시험). 가짜 서버는 보낸 자료 중 글자가 있는 것에 행을 만든다.
 function baseState(docs,{aiMode='ok',attemptsMode='ok',tried=[],briefs=docs.map(d=>d.id)}={}){
   return {
-    user:{id:'user-1',email:'owner@example.org',user_metadata:{display_name:'자료실 관리자'}},
+    user:{id:'user-1',email:'owner@example.org',user_metadata:{display_name:'업무 자료 관리자'}},
     workspace:{id:WS_ID,slug:'team',name:'웹2'},
     docs,aiMode,attemptsMode,tried:new Set(tried),briefs:new Set(briefs),briefReads:[],aiCalls:[],texts:[],patches:[],otherWrites:[],held:[],
   };
@@ -79,7 +79,7 @@ async function mockApp(page,state){
     if(path==='/rest/v1/app_document_ai_index'){state.briefReads.push(Object.fromEntries(url.searchParams));return ok([...state.briefs].map(document_id=>({document_id})))}
     if(path.startsWith('/rest/v1/rpc/'))return ok(null);
     if(path==='/rest/v1/app_workspace_members')return ok([{workspace_id:WS_ID,user_id:state.user.id,role:'owner',workspace:state.workspace,created_at:now()}]);
-    if(path==='/rest/v1/app_profiles')return ok([{user_id:state.user.id,display_name:'자료실 관리자',document_categories:CATS}]);
+    if(path==='/rest/v1/app_profiles')return ok([{user_id:state.user.id,display_name:'업무 자료 관리자',document_categories:CATS}]);
     if(path==='/rest/v1/app_workspaces')return ok([state.workspace]);
     if(path==='/rest/v1/app_meetings')return ok([]);
     if(path==='/rest/v1/app_documents'){

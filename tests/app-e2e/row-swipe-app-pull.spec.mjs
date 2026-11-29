@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { openHome } from './helpers/home-entry.mjs';
+import { clickSheetSub } from './helpers/shell-navigation.mjs';
 // S68-59(명진 11/23 16:17, 갤럭시 폰 앱 "왼쪽으로 스와이프 여전히 안됨" — 오른쪽 밀기 [선택]은 됨):
 // 원인(코드로 확인): 폰 앱 껍데기의 당겨서 새로고침(SwipeRefreshLayout)은 가로·세로를 견주지 않고, 화면 맨 위에서 손가락이 아래로
 // touchSlop(약 8dp)만 내려가도 '당기기'로 보고 손가락을 웹에서 빼앗는다(웹에는 pointercancel). 오른손 엄지로 줄을 왼쪽으로 밀면
@@ -47,7 +48,7 @@ async function openReading(page, width) {
   await openHome(page);
   const s = await readingServer(page);
   await page.locator('#mobileMenuTab').click();
-  await page.locator('#mobileMenu nav button:visible', { hasText: '저장한 글' }).click();
+  await clickSheetSub(page, 'reading'); // NAV-파일·읽기합침: [읽기] 칸 → 저장한 글
   const list = page.locator('#readingView [data-rd-list]');
   await list.locator('.rd-switch [data-filter-value="all"]').click();
   await expect(list.locator('.rd-row[data-rd-open]')).toHaveCount(7);

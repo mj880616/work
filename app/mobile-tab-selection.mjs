@@ -22,6 +22,8 @@ export function mobileTabKey(button) {
   if (button.id === 'mobileMenuTab') return 'menu';
   if ('mobileScheduleTab' in button.dataset) return 'schedule';
   if (button.dataset.basketKindNav) return button.dataset.basketKindNav;
+  // NAV-파일·읽기합침: 하위 줄이 있는 칸([파일]·[읽기])은 여는 화면이 사람마다 달라(읽기 → 읽을 거리|저장한 글) 칸 이름(data-menu-id)으로 읽는다.
+  if (button.dataset.menuId) return button.dataset.menuId;
   return button.dataset.view || null;
 }
 

@@ -12,8 +12,8 @@ test('S51-22 나무 ⋯ 메뉴: 클라우드 파일·폴더는 예전 고르기 
   assert.deepEqual(ids({source: 'od', is_folder: false}), ['open', 'tolib', 'copy', 'move', 'rename', 'star', 'trash']);
   assert.deepEqual(ids({source: 'gd', is_folder: false, starred: true}), ['open', 'tolib', 'copy', 'move', 'rename', 'unstar', 'trash']);
   assert.deepEqual(ids({source: 'gd', is_folder: false, library_doc_id: 'd1'}), ['open', 'libview', 'copy', 'move', 'rename', 'star', 'trash']);
-  assert.equal(treeMenuItems({source: 'gd'}).find(x => x.id === 'tolib').label, '자료실로 보내기');
-  assert.equal(treeMenuItems({source: 'gd', library_doc_id: 'd1'}).find(x => x.id === 'libview').label, '자료실에서 보기');
+  assert.equal(treeMenuItems({source: 'gd'}).find(x => x.id === 'tolib').label, '업무 자료로 보내기');
+  assert.equal(treeMenuItems({source: 'gd', library_doc_id: 'd1'}).find(x => x.id === 'libview').label, '업무 자료에서 보기');
   // S51-31: 세 묶음 — 올리기·복사·옮기기·이름 바꾸기 | 별표·색·위로·아래로 | 휴지통.
   // S53-8 ②: 클라우드 폴더도 [자료실로 보내기](폴더째, 안의 파일).
   assert.deepEqual(ids({source: 'od', is_folder: true}, {sibIndex: 1, sibCount: 3}), ['only', 'mkdir', 'upload', 'tolib', 'copy', 'move', 'rename', 'star', 'color', 'up', 'down', 'trash']);

@@ -19,7 +19,7 @@ const V2={project_system:'v2',management_version:2};
 function baseState(){
   const space=(id,name,sort,extra={})=>({id,workspace_id:'workspace-1',name,description:null,parent_id:null,status:'active',visibility:'private',owner_id:'user-1',sort_order:sort,created_at:`2026-09-01T00:00:${String(sort).padStart(2,'0')}Z`,updated_at:now(),metadata:{...V2},...extra});
   return {
-    user:{id:'user-1',email:'owner@example.org',user_metadata:{display_name:'자료실 관리자'}},
+    user:{id:'user-1',email:'owner@example.org',user_metadata:{display_name:'업무 자료 관리자'}},
     workspace:{id:'workspace-1',slug:'team',name:'웹2'},
     spaces:[
       space('legacy-1','기존 일반 공간',5,{metadata:{}}),
@@ -69,7 +69,7 @@ async function mockApp(page,state){
     if(path.startsWith('/functions/v1/'))return ok({});
     if(path.startsWith('/rest/v1/rpc/'))return ok(null);
     if(path==='/rest/v1/app_workspace_members')return ok([{workspace_id:'workspace-1',user_id:state.user.id,role:'owner',workspace:state.workspace,created_at:now()}]);
-    if(path==='/rest/v1/app_profiles')return ok([{user_id:state.user.id,display_name:'자료실 관리자'}]);
+    if(path==='/rest/v1/app_profiles')return ok([{user_id:state.user.id,display_name:'업무 자료 관리자'}]);
     if(path==='/rest/v1/app_workspaces')return ok([state.workspace]);
     if(path==='/rest/v1/app_spaces'){
       if(method==='GET'){

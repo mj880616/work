@@ -2,7 +2,7 @@
 // 확인은 공용 작은 확인창(askConfirm), 결과·오류 안내는 공용 작은 알림(notify)으로 한다(S48-28). 부르는 쪽이 ask·tell을 넘기면 그것을 쓴다.
 import {askConfirm,notify} from './small-notice.js';
 import {word} from './brand/brand.mjs';
-const unknownDeleteMessage=word('삭제 결과를 확인하지 못했어요. 다시 삭제하지 말고 자료실 목록 또는 사업 보고 자료를 다시 열어 확인해 주세요. Drive 원본 상태도 직접 확인해 주세요.');
+const unknownDeleteMessage=word('삭제 결과를 확인하지 못했어요. 다시 삭제하지 말고 업무 자료 목록 또는 사업 보고 자료를 다시 열어 확인해 주세요. Drive 원본 상태도 직접 확인해 주세요.');
 const pendingDeletes=new Map();
 const modernFields=['drive_result','drive_preserved','reason'];
 const deletePhases=['token_delete_result','document_delete_result'];
@@ -31,7 +31,7 @@ export function luDeleteSuccessMessage(data){
   if(data.drive_result==='preserved'&&data.drive_preserved===true&&['note_reference','private_basket_original'].includes(data.reason))return '자료 등록을 삭제했습니다. 잊지 말기 원본 파일은 Drive에 보존했습니다.';
   // CAL-일정첨부 6번(S59-23): '자료실 › 일정 첨부' 폴더 원본은 자료 행만 지우고 Drive 원본은 둔다(일정 첨부가 계속 열림 — 서버 document-actions delete).
   // S70 LIB-묶음삭제 ③: [드라이브에서 가져오기]로 연결만 한 드라이브 원본은 자료실 목록에서만 빼고 드라이브 파일은 그대로 둔다(서버 document-actions).
-  if(data.drive_result==='preserved'&&data.drive_preserved===true&&data.reason==='linked_original')return '자료실 목록에서 뺐어요. 드라이브 원본은 그대로 뒀어요.';
+  if(data.drive_result==='preserved'&&data.drive_preserved===true&&data.reason==='linked_original')return '업무 자료 목록에서 뺐어요. 드라이브 원본은 그대로 뒀어요.';
   if(data.drive_result==='preserved'&&data.drive_preserved===true&&data.reason==='event_attachment')return '자료 등록을 삭제했습니다. 일정에 붙인 원본 파일은 Drive에 그대로 두었습니다.';
   if(data.drive_preserved!==false||data.reason!=='ordinary_library')return null;
   switch(data.drive_result){

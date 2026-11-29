@@ -1599,7 +1599,7 @@ function rowHtml(p, r, {withPath = false, depth = 0, open = null, xof = ''} = {}
   const local = r.source === PC && !pcWrite(); // 옛 바구니 문(보기·열기만)이면 내 PC 줄은 끌기·놓기 없음
   // OPS-빠진일2차 1: 펼친 폴더 안 파일 줄에 놓으면 그 폴더로(LIB-펼친폴더안놓기와 같은 규칙).
   const drag = PHONE.matches || TOUCH.matches || local ? '' : ' draggable="true"', drop = !local && (r.is_folder || xof) ? ` data-fx-drop="${esc(r.is_folder ? folderKey(r.source, r.item_id) : xof)}"` : '';
-  const tags = [r.library_doc_id ? '자료실' : '', r.match_in === 'text' ? '글자 맞음' : ''].filter(Boolean).join(' · ');
+  const tags = [r.library_doc_id ? '업무 자료' : '', r.match_in === 'text' ? '글자 맞음' : ''].filter(Boolean).join(' · ');
   const tag = tags ? `<span class="fx-tag">${tags}</span>` : '';
   const star = r.starred ? STAR_ICO : '';
   const where = withPath ? pathText(r.source, r.folder_path) : '';
@@ -2108,7 +2108,7 @@ function paintPreview() {
       + `<div class="fx-pv-view">${p.kind === 'none' ? `<p class="fx-pv-note">${esc(p.big ? p.bigText : big ? PC_PREVIEW_BIG_TEXT : PC_PREVIEW_TEXT)}</p>` : view}</div>`
       + `<dl class="fx-pv-meta"><dt>위치</dt><dd>${esc(where)}</dd><dt>크기</dt><dd>${esc(sizeText(r.size_bytes))}</dd><dt>바뀐 날</dt><dd>${esc(fullTime(r.modified_at))}</dd><dt>종류</dt><dd>${esc(kindLabel(r))}</dd></dl>`
       + (dock ? '' : '<div class="fx-pv-acts"><button type="button" class="secondary" data-fx-open>이 PC에서 열기</button><button type="button" class="secondary" data-fx-pc-reveal>탐색기에서 위치</button>'
-      + (pcWrite() ? '<button type="button" class="secondary" data-fx-copy-one>복사</button><button type="button" class="secondary" data-fx-cut-one>옮기기</button><button type="button" class="secondary" data-fx-tolib-one>자료실로 보내기</button>' : '')
+      + (pcWrite() ? '<button type="button" class="secondary" data-fx-copy-one>복사</button><button type="button" class="secondary" data-fx-cut-one>옮기기</button><button type="button" class="secondary" data-fx-tolib-one>업무 자료로 보내기</button>' : '')
       + (pcEdit() ? '<button type="button" class="secondary" data-fx-rename-one>이름</button><button type="button" class="danger" data-fx-trash-one>휴지통</button>' : trashOff(PV_TRASH_HTML, 'pc')) + '</div>');
     if (p.doc) { p.host = null; drawPages(p, Math.max(PDF_FIRST_PAGES, p.want || 0)); }
     const pcImg = box.querySelector('[data-fx-img]');
@@ -2140,7 +2140,7 @@ function paintPreview() {
 function previewActsHtml(r, mine) {
   return `<div class="fx-pv-acts">${mine ? '' : '<button type="button" class="secondary" data-fx-open>열기</button>'}<button type="button" class="secondary" data-fx-down>받기</button>`
     + (canShare() ? '<button type="button" class="secondary fx-share" data-fx-share>공유</button>' : '')
-    + (r.library_doc_id ? `<button type="button" class="secondary" data-fx-library="${esc(r.library_doc_id)}">자료실에서 보기</button>` : '<button type="button" class="secondary" data-fx-tolib-one>자료실로 보내기</button>')
+    + (r.library_doc_id ? `<button type="button" class="secondary" data-fx-library="${esc(r.library_doc_id)}">업무 자료에서 보기</button>` : '<button type="button" class="secondary" data-fx-tolib-one>업무 자료로 보내기</button>')
     // 폰 파일: [클라우드에 복사] + (앱 3-③ 판이면) 옮기기·이름·휴지통. 폰에 쓸 수 있으면 받을 곳에 이 폰도 있어 [복사](S53-8).
     + (mine ? `<button type="button" class="secondary" data-fx-copy-one>${phoneWrite() ? '복사' : '클라우드에 복사'}</button>`
       + (phoneWrite() ? '<button type="button" class="secondary" data-fx-cut-one>옮기기</button>' : '')
@@ -3470,7 +3470,7 @@ function paintJobs() {
 // S53-8 ②: 폴더째 — 안의 파일(하위 폴더까지)을 모아 같은 길로(이미 있는 것은 건너뜀). 폴더 하나에 50개·합쳐 1GB까지, 넘으면 자르지 않고 한 줄.
 //   내 PC 파일·폴더도(바구니 문 0.4.0+ — 문에서 읽어 사본으로).
 // 새 버튼은 공용 6가지 중 작은 버튼(secondary, UI-버튼6가지)만 쓴다.
-const TOLIB_BTN = sbActHtml({attrs: 'data-fx-tolib', icon: 'tolib', label: '자료실로', rank: 30});
+const TOLIB_BTN = sbActHtml({attrs: 'data-fx-tolib', icon: 'tolib', label: '업무 자료로', rank: 30});
 const LIBRARY_MAX_BYTES = 100 * 1024 * 1024;
 function openLibraryDoc(id) { if (!id) return; requestLibraryDocument(id); window.KPTURouter?.go?.('library', {source: 'delegated'}); }
 async function libraryReady() {
@@ -3483,7 +3483,7 @@ async function libraryReady() {
 // 실패는 사람이 읽는 한 줄(text)을 실어 던진다 — 자료실 올리기 줄이 알림 + [다시]로 보인다.
 const libStub = (r, owner) => {
   const lastModified = Date.parse(r.modified_at || '') || Date.now();
-  const gone = () => Object.assign(new Error('owner_changed'), {code: 'owner_changed', retry: false, text: `${r.name}: 로그인이 바뀌어 자료실로 보내지 않았어요`});
+  const gone = () => Object.assign(new Error('owner_changed'), {code: 'owner_changed', retry: false, text: `${r.name}: 로그인이 바뀌어 업무 자료로 보내지 않았어요`});
   return {name: r.name, size: Number(r.size_bytes) || 0, type: r.mime || '', lastModified, load: async () => {
     if (scopeOf() !== owner) throw gone();
     let blob;
@@ -3496,7 +3496,7 @@ const libStub = (r, owner) => {
 async function sendToLibrary(rows) {
   const list = (rows || []).filter(Boolean), scope = state.scope, owner = scopeOf();
   const pcOk = r => r.source !== PC || pc.canXfer;
-  if (!list.every(pcOk)) notify(word('WORK ON+ 파일 올리기 도우미를 새 판(0.4.0)으로 올리면 내 PC 파일도 자료실로 보내요'), {record: false});
+  if (!list.every(pcOk)) notify(word('WORK ON+ 파일 올리기 도우미를 새 판(0.4.0)으로 올리면 내 PC 파일도 업무 자료로 보내요'), {record: false});
   const files = list.filter(r => !r.is_folder && pcOk(r));
   for (const f of list.filter(r => r.is_folder && pcOk(r))) {
     const tree = await treeRead(f, scope);
@@ -3509,7 +3509,7 @@ async function sendToLibrary(rows) {
   }
   if (!files.length) return;
   const big = files.filter(r => r.source !== 'gd' && Number(r.size_bytes) > LIBRARY_MAX_BYTES);
-  if (big.length) notify(`자료실은 파일당 100MB까지예요: ${big.map(r => r.name).join(', ')}`, {error: true, record: false});
+  if (big.length) notify(`업무 자료는 파일당 100MB까지예요: ${big.map(r => r.name).join(', ')}`, {error: true, record: false});
   const had = files.filter(r => r.library_doc_id), rest = files.filter(r => !r.library_doc_id && !big.includes(r));
   // 바이트는 여기서 받지 않는다(등록 창 먼저). 구글 드라이브는 연결만이라 받을 것이 없다.
   const items = rest.map(r => (r.source === 'gd' ? {link: {source: 'gd', id: r.item_id}, name: r.name, size: Number(r.size_bytes) || 0, type: r.mime || ''} : libStub(r, owner)));
@@ -3518,7 +3518,7 @@ async function sendToLibrary(rows) {
     let ready = false;
     try { ready = await libraryReady(); } catch { ready = false; }
     if (state.scope !== scope) return;
-    if (!ready) { notify('자료실을 열지 못했어요. 잠시 뒤 다시 해 주세요.', {error: true, record: false}); return; }
+    if (!ready) { notify('업무 자료를 열지 못했어요. 잠시 뒤 다시 해 주세요.', {error: true, record: false}); return; }
     // S69-89: 등록 창(기록 한 칸)을 열기 전에 고르기를 끝내고 그 뒤로가기 겹이 빠지기를 기다린다. 창이 뜬 뒤에 겹을 닫으면 그 뒤로가기가 창을 닫는다.
     if (state.panes.some(p => p.picked.size)) { for (const p of state.panes) { p.picked.clear(); p.anchor = ''; } for (const p of state.panes) paintPicks(p); await pickBack.settled(); if (state.scope !== scope) return; }
     out = window.KPTULibrary.startUploadFromFiles(items) || out;
@@ -3526,7 +3526,7 @@ async function sendToLibrary(rows) {
   const already = [...had.map(r => ({name: r.name, id: r.library_doc_id})), ...(out.already || [])];
   if (already.length) {
     const one = already.length === 1 ? already[0] : null;
-    notify(one ? `이미 자료실에 있어요 · ${one.name}` : `${already.length}개는 이미 자료실에 있어요`, {record: false, ...(one ? {actions: [{label: '보기', run: ({close}) => { close(); openLibraryDoc(one.id); }}]} : {})});
+    notify(one ? `이미 업무 자료에 있어요 · ${one.name}` : `${already.length}개는 이미 업무 자료에 있어요`, {record: false, ...(one ? {actions: [{label: '보기', run: ({close}) => { close(); openLibraryDoc(one.id); }}]} : {})});
   }
   if (out.opened) unpick();
 }

@@ -92,8 +92,8 @@ const TEXT = Object.freeze({
   // WEEKLY-한글파일다듬기 ①(2026-10-23 사용자 요청 11:35): 안내문 쉽게, 바탕 확정본이 있을 때·없을 때 따로.
   noBrowser: '이 브라우저는 한글 파일 만들기(압축)를 지원하지 않아요. 최신 크롬·사파리·엣지에서 열어 주세요.',
   // S53-16 ③: 바탕을 못 찾으면 어느 분류를 찾았는지 한 줄(분류 이름이 바뀌었거나 목록에 없을 때 바로 보이게).
-  noConfirmed: () => `자료실에 바탕이 없어요(찾은 분류: ${weeklySearchNote()}). 지난 팀 확정본을 ‘${weeklyCategoryLabel('confirmed')}’ 분류로 올리거나 아래 파일 칸에서 지난 수정본을 [바꾸기]로 올려 주세요.`,
-  readFailed: '자료실을 읽지 못했어요. 잠시 뒤 다시 시도하거나 아래 파일 칸에서 지난 수정본을 [바꾸기]로 올려 주세요.',
+  noConfirmed: () => `업무 자료에 바탕이 없어요(찾은 분류: ${weeklySearchNote()}). 지난 팀 확정본을 ‘${weeklyCategoryLabel('confirmed')}’ 분류로 올리거나 아래 파일 칸에서 지난 수정본을 [바꾸기]로 올려 주세요.`,
+  readFailed: '업무 자료를 읽지 못했어요. 잠시 뒤 다시 시도하거나 아래 파일 칸에서 지난 수정본을 [바꾸기]로 올려 주세요.',
   // WEEKLY-한글파일다듬기 ②: 자동 변환(칸막이 편집기 엔진)이 안 될 때만. 괄호 안은 다음에 원인을 좁히려는 짧은 이유(시간 초과 등).
   engineFailed: '이 파일은 옛 한글 형식(.hwp)이라 쓸 수 없어요. 한글에서 열어 ‘다른 이름으로 저장’ → 파일 형식 HWPX로 저장한 뒤 다시 선택해 주세요.',
   locked: '암호가 걸린 한글 파일이라 열 수 없어요. 한글에서 암호를 푼 뒤 ‘다른 이름으로 저장’ → 파일 형식 HWPX로 저장해 다시 선택해 주세요.',
@@ -437,11 +437,11 @@ export function mountWeeklyHwpx(host, {getWeek, onCarry, onMemory, onDraft, onFl
     if (!kind) { say(TEXT.notHwp, 'error'); return; }
     if (kind !== 'hwpx' && draft.hwp5Header(bytes)?.password) { say(TEXT.locked, 'error'); return; }
     if (getWeek().start !== week.start) return;
-    finalBusy = true; paintConfirm(); say('수정본을 자료실에 업로드하는 중…');
+    finalBusy = true; paintConfirm(); say('수정본을 업무 자료에 업로드하는 중…');
     try {
       let result = c?.document_id ? await drive.replaceWeeklyReport(bytes, {fileName:file.name, documentId:c.document_id}, {rt}) : null;
       if (!result || result.kind === 'gone') result = await drive.saveWeeklyReport(bytes, {fileName:file.name, title:fileNameTitle(file.name), documentDate:reportDay(week.start)}, {rt});
-      if (result.kind !== 'created' && result.kind !== 'replaced') { say(`자료실에 저장하지 못했어요 — ${result.message}`, 'error'); return; }
+      if (result.kind !== 'created' && result.kind !== 'replaced') { say(`업무 자료에 저장하지 못했어요 — ${result.message}`, 'error'); return; }
       const id = String(result.document?.id || c?.document_id || '');
       toWeeklyFolder(result.document?.id || id);
       const now = new Date().toISOString(), next = {document_id:id, at:c?.at ?? now, final:{at:now, file_name:String(file.name).slice(0, 200)}};
@@ -449,11 +449,11 @@ export function mountWeeklyHwpx(host, {getWeek, onCarry, onMemory, onDraft, onFl
       if (open?.store) { open.store.confirmed = next; afterFinal(open, !!c?.document_id); clearTimeout(open.store.timer); await saveDraft(open); }
       else {
         const r = await changeWeekDocs({start:week.start, known:week.row ?? null, change:d => ({...(d ?? {}), confirmed:next})}, rt);
-        if (r.missing) { say('자료실에는 저장했지만 임시저장 칸이 아직 준비되지 않아 기록하지 못했어요.', 'error'); return; }
+        if (r.missing) { say('업무 자료에는 저장했지만 임시저장 칸이 아직 준비되지 않아 기록하지 못했어요.', 'error'); return; }
         onDraft?.(week.start, r.row);
       }
       say(`"${file.name}"을(를) 이번 주 수정본으로 저장했어요. 다음 주 바탕이 돼요.`, 'ok');
-    } catch { say('자료실에 저장하지 못했어요. 잠시 뒤 다시 해 주세요.', 'error'); }
+    } catch { say('업무 자료에 저장하지 못했어요. 잠시 뒤 다시 해 주세요.', 'error'); }
     finally { finalBusy = false; paintConfirm(); }
   }
   // [수정본 받기]: 업로드한 수정본 파일 그대로(자료실 그 주 개인본의 지금 판).
@@ -474,7 +474,7 @@ export function mountWeeklyHwpx(host, {getWeek, onCarry, onMemory, onDraft, onFl
   // pinned: the confirmed report the week's draft was made on ([이어서 고치기] opens the same one again).
   async function fromLibrary(pinned = null) {
     const mine = ++run;
-    say('자료실에서 확정본을 찾는 중…');
+    say('업무 자료에서 확정본을 찾는 중…');
     try {
       const day = reportDay(getWeek().start);
       // [이어서 고치기]는 그때 바탕을 다시 연다. 그것이 지금 고른 개인본이면 팀 확정본 참고 표시도 함께 본다.
@@ -490,7 +490,7 @@ export function mountWeeklyHwpx(host, {getWeek, onCarry, onMemory, onDraft, onFl
       const {bytes, info} = await drive.openHwpFromDrive({kind:'library', document:{id:found.id}}, {rt});
       if (mine !== run) return;
       const personal = chosen.from === 'personal';
-      await load(bytes, found.file_name, info.format, `자료실${personal ? ' 개인 확정본' : ''} · ${found.title || found.file_name}`, mine, {from:'library', document_id:String(found.id), file_name:String(found.file_name || ''), title:String(found.title || '')}, personal ? 'personal' : 'confirmed');
+      await load(bytes, found.file_name, info.format, `업무 자료${personal ? ' 개인 확정본' : ''} · ${found.title || found.file_name}`, mine, {from:'library', document_id:String(found.id), file_name:String(found.file_name || ''), title:String(found.title || '')}, personal ? 'personal' : 'confirmed');
       if (mine !== run || !state) return;
       state.baseDate = String(found.document_date ?? ''); paintTop(); // 맨 위 줄 '바탕 11.27. 개인 확정본'(WEEKLY-일정정돈 C)
       if (personal && teamIsNewer(found, chosen.team)) void loadTeamChanges(state, chosen.team);
@@ -1223,7 +1223,7 @@ export function mountWeeklyHwpx(host, {getWeek, onCarry, onMemory, onDraft, onFl
       const ok = result.kind === 'created' || result.kind === 'replaced';
       if (ok) toWeeklyFolder(result.document?.id ?? prev);
       state.saved = result;
-      say(ok ? `"${f.name}"을(를) 내려받았어요. 다음 주 바탕으로 자료실에도 저장했어요.${fellNote(f)}${b.docNote ? ` ${b.docNote}` : ''}` : `"${f.name}"을(를) 내려받았어요. 자료실에는 저장하지 못했어요 — ${result.message}${fellNote(f)}`, ok && !f.fell ? 'ok' : 'error');
+      say(ok ? `"${f.name}"을(를) 내려받았어요. 다음 주 바탕으로 업무 자료에도 저장했어요.${fellNote(f)}${b.docNote ? ` ${b.docNote}` : ''}` : `"${f.name}"을(를) 내려받았어요. 업무 자료에는 저장하지 못했어요 — ${result.message}${fellNote(f)}`, ok && !f.fell ? 'ok' : 'error');
       if (ok && s.store) {
         s.store.confirmed = {document_id:String(result.document?.id ?? prev), at:new Date().toISOString()};
         // ORG-기록하나로 O-6(설계 2-8): 개인본 저장에 성공한 직후 한 번, 이 파일을 만든 창 결과를 사진으로. 실패해도 파일은 그대로(그 주는 창 규칙으로 보임).

@@ -6,7 +6,7 @@ import {sendAttachmentToLibrary} from './basket-library-send.js';
 // 자료 하나는 프로젝트 하나·조직 하나에만 붙으므로 다른 곳에 있던 자료는 옮겨진다(2026-10-18 사용자 수용). 프로젝트와 조직은 서로 영향을 주지 않는다.
 const DRIVE_ID=/^[A-Za-z0-9_-]{1,255}$/;
 export const FILE_DOCS_TEXT=Object.freeze({
-  unknown:'자료로 넣었는지 확인하지 못했어요. 자료실에서 먼저 확인해 주세요.',
+  unknown:'자료로 넣었는지 확인하지 못했어요. 업무 자료에서 먼저 확인해 주세요.',
   refused:'자료로 넣지 못했어요.',
 });
 const workspaceOf=rt=>rt?.context?.read?.()?.workspace?.id||'';

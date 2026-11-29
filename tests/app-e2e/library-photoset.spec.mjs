@@ -23,7 +23,7 @@ function makeState({meetingsFail = false} = {}) {
   docs.push(doc(30, '휴지통 사진 1', 't1.jpg', {meeting_id: M3}), doc(31, '휴지통 사진 2', 't2.jpg', {meeting_id: M3}));
   docs.push(doc(40, '직접 올린 그림', 'direct.jpg'));
   return {
-    user: {id: 'user-1', email: 'owner@example.org', user_metadata: {display_name: '자료실 관리자'}},
+    user: {id: 'user-1', email: 'owner@example.org', user_metadata: {display_name: '업무 자료 관리자'}},
     workspace: {id: 'workspace-1', slug: 'team', name: '웹2'},
     photoCalls: [], meetingReads: [], meetingOpens: [], meetingsFail, docs,
     meetings: [{id: M1, title: '○○ 결의대회', series_name: '○○ 결의대회', round_no: null, meeting_at: '2026-10-24T05:00:00Z', activity_kind: 'struggle'}, {id: M2, title: '□□ 교육', series_name: '□□ 교육', round_no: null, meeting_at: '2026-10-10T05:00:00Z', activity_kind: 'education'}]
@@ -47,7 +47,7 @@ async function mock(page, state) {
     if (path.startsWith('/rest/v1/rpc/')) return ok(null);
     if (path === '/rest/v1/app_workspace_members') return ok([{workspace_id: 'workspace-1', user_id: state.user.id, role: 'owner', workspace: state.workspace, created_at: now()}]);
     // LIB-두칸보기(S55-11): 이 시험은 한 칸 목록(나무 | 목록)의 사진 묶음 줄을 본다 — [▥ 두 칸]은 끈 사람으로.
-    if (path === '/rest/v1/app_profiles') return ok([{user_id: state.user.id, display_name: '자료실 관리자', view_prefs: {library_two: false}}]);
+    if (path === '/rest/v1/app_profiles') return ok([{user_id: state.user.id, display_name: '업무 자료 관리자', view_prefs: {library_two: false}}]);
     if (path === '/rest/v1/app_workspaces') return ok([state.workspace]);
     if (path === '/rest/v1/app_documents' && req.method() === 'GET') return ok(state.docs);
     if (path === '/rest/v1/app_meetings' && req.method() === 'GET') {

@@ -132,7 +132,7 @@ test('저장 띠 글자: 파일 줄(이름·내려받기·Drive에서 열기, �
   assert.equal(savedBandHeight(1),0);
   assert.equal(savedBandHeight(2),64);
   assert.match(saveFailText({code:'no_recording'}),/찾지 못했어요/);
-  assert.match(saveFailText({},'저장'),/자료실에 저장하지 못했어요/);
+  assert.match(saveFailText({},'저장'),/업무 자료에 저장하지 못했어요/);
   assert.match(saveFailText({},'올림'),/합치지 못했어요/);
   assert.match(saveFailText({status:401}),/로그인/);
   assert.deepEqual(savedFiles(null),[]);

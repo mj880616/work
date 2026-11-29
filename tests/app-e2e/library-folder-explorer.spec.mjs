@@ -189,7 +189,7 @@ for(const width of [390,1280])test.describe(`폴더 보기 ${width}`,()=>{
     await press(page,menuButton(page,'f:fn'),width);await press(page,folderMenuItem(page,'옮기기…'),width);
     // S69-62: 폴더 옮기기도 [파일] '옮길 곳' 창 — 갈 수 있는 곳은 가상 A·가상 A › 가상 C(자기는 막힘, 맨 위는 지금 자리).
     expect(await moveEnabledNames(page)).toEqual(['가상 A','가상 C']);
-    await press(page,moveFolder(page,'fc'),width);await expect(movePicker(page).locator('.fx-dest-at')).toHaveText('자료실 › 가상 A › 가상 C');
+    await press(page,moveFolder(page,'fc'),width);await expect(movePicker(page).locator('.fx-dest-at')).toHaveText('업무 자료 › 가상 A › 가상 C');
     await press(page,movePicker(page).locator('[data-fx-dest-go]'),width);await expect(movePicker(page)).toHaveCount(0);
     expect(s.writes.at(-1)).toMatchObject({table:'folders',method:'PATCH',id:'fn',body:{parent_id:'fc'}});
     expect(await noScroll(page)).toBe(true);expect(errors).toEqual([]);
@@ -256,7 +256,7 @@ for(const width of [390,1280])test.describe(`폴더 들어가기 ${width}`,()=>{
     // S69-28 LIB-한칸탐색기: 들어간 폴더는 탐색기 칸 — 그 폴더 바로 안 폴더 줄(0단) + 자료 줄. 지금 폴더 줄(제목)은 없고 위치 줄 끝이 지금 폴더(폰도 굵게 한 번).
     await expect.poll(()=>tops(page)).toEqual(['f:fc']);expect(await rowsHere(page)).toEqual(['n-1']);
     await expect(libraryNode(page,'f:fc')).toHaveAttribute('style',/--lu-depth:\s*0/);
-    const here=(...n)=>['‹자료실',...n].join('›');
+    const here=(...n)=>['‹업무 자료',...n].join('›');
     await expect(path).toBeVisible();await expect(path).toHaveText(here('가상 A'));await expect(path.locator('[aria-current="location"]')).toHaveText('가상 A');
     // S69-68: 안의 폴더 줄 누르기 = 그 자리 펼치기(위치 줄 그대로). 한 단계 더는 ⋯ [이 폴더로 들어가기].
     await press(page,libraryNodeHead(page,'f:fc'),width);
@@ -268,7 +268,7 @@ for(const width of [390,1280])test.describe(`폴더 들어가기 ${width}`,()=>{
     // 위치 줄의 '가상 A'를 누르면 그 단계로.
     await path.getByRole('button',{name:'가상 A'}).click();await expect.poll(()=>tops(page)).toEqual(['f:fc']);await expect(path).toHaveText(here('가상 A'));
     // '자료실'을 누르면 처음 목록.
-    await path.getByRole('button',{name:'자료실'}).click();await expect.poll(()=>tops(page)).toEqual(TOP(width));await expect(path).toBeHidden();
+    await path.getByRole('button',{name:'업무 자료'}).click();await expect.poll(()=>tops(page)).toEqual(TOP(width));await expect(path).toBeHidden();
     // 들어간 채 묶기를 바꾸면 처음으로 돌아오고 위치 줄은 사라진다.
     await press(page,menuButton(page,'f:fn'),width);await press(page,folderMenuItem(page,'이 폴더로 들어가기'),width);await expect(path).toHaveText(here('가상 N'));expect(await tops(page)).toEqual([]);
     await pickGroup(page,'사업영역');await expect(path).toBeHidden();await pickGroup(page,'폴더');expect(await tops(page)).toEqual(TOP(width));
@@ -282,7 +282,7 @@ for(const width of [390,1280])test.describe(`폴더 들어가기 ${width}`,()=>{
     await pickGroup(page,'폴더');
     const path=page.locator('#libraryPath');
     await press(page,menuButton(page,'f:fa'),width);await press(page,folderMenuItem(page,'이 폴더로 들어가기'),width);
-    const here=(...n)=>['‹자료실',...n].join('›');
+    const here=(...n)=>['‹업무 자료',...n].join('›');
     await expect(path).toHaveText(here('가상 A'));
     await press(page,menuButton(page,'f:fc'),width);await press(page,folderMenuItem(page,'이 폴더로 들어가기'),width);
     await expect(path).toHaveText(here('가상 A','가상 C'));

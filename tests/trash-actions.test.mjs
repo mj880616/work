@@ -87,7 +87,7 @@ test('readTrashKind: 배열이면 ready, 종류 거절이면 missing', async () 
   assert.equal((await readTrashKind('report', fakeRuntime({listFails: true}))).state, 'failed');
 });
 
-test('자료실 폴더: 확인창에 아래 폴더·자료 수가 실리고, 휴지통 목록으로 확인한 뒤에만 이동 안내와 되돌리기를 낸다', async () => {
+test('업무 자료 폴더: 확인창에 아래 폴더·자료 수가 실리고, 휴지통 목록으로 확인한 뒤에만 이동 안내와 되돌리기를 낸다', async () => {
   const rt = fakeRuntime();
   let confirmText = ''; const removed = [];
   const result = await deleteToTrash({kind: 'library_folder', id: 'x1', name: '합성 폴더', detail: {folders: 2, files: 3}, rt,
@@ -99,12 +99,12 @@ test('자료실 폴더: 확인창에 아래 폴더·자료 수가 실리고, 휴
   assert.equal(rt.calls.filter((c) => c.path.endsWith('app_trash_list')).length, 2);
 });
 
-test('자료실 폴더: DB 적용 전(옛 함수)이면 준비 중만 알리고 확인창도 DELETE도 없다', async () => {
+test('업무 자료 폴더: DB 적용 전(옛 함수)이면 준비 중만 알리고 확인창도 DELETE도 없다', async () => {
   const rt = fakeRuntime({oldFunction: true});
   const said = []; let asked = 0;
   const result = await deleteToTrash({kind: 'library_folder', id: 'x1', name: '합성 폴더', rt, ask: () => { asked++; return true; }, notify: (m) => said.push(m), remove: () => rt.api('/x', {method: 'DELETE'})});
   assert.equal(result.status, 'blocked');
   assert.equal(asked, 0);
   assert.deepEqual(deletes(rt), []);
-  assert.match(said[0], /자료실 폴더 휴지통은 준비 중입니다/);
+  assert.match(said[0], /업무 자료 폴더 휴지통은 준비 중입니다/);
 });

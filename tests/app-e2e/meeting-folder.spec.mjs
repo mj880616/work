@@ -128,7 +128,7 @@ for(const [label,size,touch] of [['폰 412',{width:412,height:915},true],['PC 12
       await expect(panel(page)).toBeVisible();
       await panel(page).locator('.mnp-row',{hasText:'예시 회의 1'}).locator('.mnp-more').click();
       await expect(panel(page).locator('.mnp-title')).toHaveText('예시 회의 1');
-      await expect(panel(page).locator('[data-mnp-act="folder"]')).toHaveText('자료실 폴더 정하기');
+      await expect(panel(page).locator('[data-mnp-act="folder"]')).toHaveText('업무 자료 폴더 정하기');
       await panel(page).locator('[data-mnp-act="folder"]').click();
       await expect(panel(page)).toBeHidden();
       // S69-62 공용 폴더 고르기 창('옮길 곳' 창 하나): 줄 누르기 = 고르기, [이 폴더로 정하기]로만 정한다.

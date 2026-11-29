@@ -63,7 +63,7 @@ export async function pickFromLibrary(anchor, {column = 'meeting_id', targetId =
     await ensureLibraryLook();
     const rows = await rt().api(`/rest/v1/app_documents?workspace_id=eq.${enc(workspace)}&select=id,title,file_name,mime_type,meeting_id,organization_id,created_at&order=created_at.desc&limit=${PICK_CAP}`);
     docs = Array.isArray(rows) ? rows : [];
-  } catch { notify('자료실 자료를 읽지 못했어요. 잠시 뒤 다시 눌러 주세요.', {error: true}); return; }
+  } catch { notify('업무 자료 자료를 읽지 못했어요. 잠시 뒤 다시 눌러 주세요.', {error: true}); return; }
   finally { anchor.disabled = false; }
   if (!anchor.isConnected || ws() !== workspace) return;
   picker ??= createMovePicker({esc, id: 'reportLibPicker', label: PICK_LABEL, findLabel: '자료 이름 찾기', foot: false, currentTag: HERE_TAG, folderIcons: false});

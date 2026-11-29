@@ -1,6 +1,7 @@
 import { test, expect } from '@playwright/test';
 import { openHome } from './helpers/home-entry.mjs';
 import { pickNowGroup } from './helpers/now-tabs.mjs';
+import { clickSheetSub } from './helpers/shell-navigation.mjs';
 // S68-49(명진 11/23 12:43 "업데이트 됐는데도 여전히 못 읽음"): 사회운동 글 원문이 봇 확인(bot_check)으로 막혀 '사이트가 자동 읽기를 막아 둠'인데
 // [원문 다시 가져오기]가 없고, 요약 칸에 빨간 '상세를 만들지 못함 · HTTP 422'가 보였다.
 // ① 봇 확인 글에도 [원문 다시 가져오기] → 누르면 outside-feed reread(글 id만) 한 번 → 읽히면 본문·요약.
@@ -62,8 +63,8 @@ async function start(page, width, opts) {
   const s = await server(page, opts);
   if (width <= 760) {
     await page.locator('#mobileMenuTab').click();
-    await page.locator('#mobileMenu nav button:visible', { hasText: '읽을 거리' }).click();
-  } else await page.locator('#appView>.app-nav').getByRole('link', { name: '읽을 거리', exact: true }).click();
+    await clickSheetSub(page, 'outside'); // NAV-파일·읽기합침: [읽기] 칸 → 읽을 거리
+  } else await page.locator('#appView>.app-nav').locator('.nav-btn[data-menu-id="read"]').click(); // NAV-파일·읽기합침: [읽기] 칸 = 첫 하위 [읽을 거리](좁은 PC 칸에서는 하위 줄 [읽을 거리]가 칸 머리와 같은 곳이라 안 보임)
   await expect(page.locator('#outsideView')).toBeVisible();
   await pickNowGroup(page, 'movement');
   await expect(page.locator('#outsideRoot [data-os-list] [data-nw-key]')).toHaveCount(1);

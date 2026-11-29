@@ -195,7 +195,7 @@ for(const scheme of ['light','dark'])test(`PC 거르기 줄: 위 한 줄·담당
   // S70-54: 찾기는 맨 위 칸(상단 줄)이 겸하고, 본문 첫 줄은 [사업영역 ▾][분류 ▾] 둘.
   const search=await box(page.locator('#libraryView .lu-search-row')),g=await box(group),cat=await box(pick(page));
   expect(Math.abs((g.y+g.height/2)-(search.y+search.height/2))).toBeLessThan(3);expect(Math.abs((cat.y+cat.height/2)-(search.y+search.height/2))).toBeLessThan(3);
-  await expect(await screenFind(page)).toHaveAttribute('placeholder','자료실에서 찾기');
+  await expect(await screenFind(page)).toHaveAttribute('placeholder','업무 자료에서 찾기');
   // '최근 올린 파일' 칸은 위 줄 아래.
   expect(await page.evaluate(()=>!!(document.querySelector('#libraryView .lu-search-row').compareDocumentPosition(document.querySelector('#libraryRecent'))&Node.DOCUMENT_POSITION_FOLLOWING))).toBe(true);
   // 빠짐9: [모두 펴기/접기]·[여러 개 고르기]·[새 폴더]는 위 줄 오른쪽 끝 ⋯ 하나(32px 아이콘, 누르는 범위 44px). 따로 뜬 글자 버튼은 없다.

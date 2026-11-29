@@ -98,7 +98,7 @@ for(const width of [390,1280])test(`a library HWP opens from Drive and is saved 
   expect(f.sent.open).toEqual([{action:'hwp-open',document_id:DOC}]);
   await typeInEditor(page,width,'수정한문장');
   await press(page,'hwpDriveNew',width);
-  await expect(status(page)).toHaveText('자료실에 새 문서로 등록했어요. 원본은 그대로예요.',{timeout:30000});
+  await expect(status(page)).toHaveText('업무 자료에 새 문서로 등록했어요. 원본은 그대로예요.',{timeout:30000});
   expect(f.sent.library).toHaveLength(1);
   const saved=f.sent.library[0];
   expect(saved.file).toEqual({file:'주간보고-수정.hwp',bytes:[0xd0,0xcf,0x11,0xe0]});
@@ -122,10 +122,10 @@ test('overwrite asks once, says both sides change for a shared file, and sends t
     overwrite:(route,body,n)=>route.fulfill({headers:cors,json:{...replies[0],revision:'rev-'+(n+1)}}),
   });
   await editLibraryDocument(page,390);
-  await expect(status(page)).toHaveText(/이 파일은 잊지 말기와 자료실이 같은 원본을 써요/,{timeout:60000});
+  await expect(status(page)).toHaveText(/이 파일은 잊지 말기와 업무 자료가 같은 원본을 써요/,{timeout:60000});
   await press(page,'hwpDriveOverwrite',390);
   const note=page.locator('.kptu-ask .kptu-ask-note');
-  await expect(note).toContainText('잊지 말기와 자료실 양쪽에 반영돼요.');
+  await expect(note).toContainText('잊지 말기와 업무 자료 양쪽에 반영돼요.');
   await expect(note).toContainText('WORK ON+ 편집 백업');
   expect(await answerAsk(page,false)).toContain('덮어쓸까요?');
   expect(f.sent.overwrite).toEqual([]);
@@ -184,7 +184,7 @@ test('unknown results are never sent again; a changed original keeps only [새 �
   await editLibraryDocument(page,1280);
   await expect(status(page)).toHaveText(/1쪽을 열었어요/,{timeout:60000});
   await page.locator('#hwpDriveNew').click();
-  await expect(status(page)).toHaveText('저장했는지 확인하지 못했어요. 다시 저장하지 말고 자료실에서 먼저 확인해 주세요.',{timeout:30000});
+  await expect(status(page)).toHaveText('저장했는지 확인하지 못했어요. 다시 저장하지 말고 업무 자료에서 먼저 확인해 주세요.',{timeout:30000});
   await expect(page.locator('#hwpDriveNew')).toBeDisabled();
   expect(f.sent.library).toHaveLength(1);
 
