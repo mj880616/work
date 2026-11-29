@@ -74,6 +74,62 @@ object PhoneFilesWrite {
     }
 
     /**
+     * 폰 안 옮기기(FILES-옮기기한도없앰, 0.5.33): 같은 저장 공간 안이라 이름 바꾸기(renameTo) 한 번 — 폴더도 폴더째, 안의 개수와 관계없다.
+     * 받을 폴더에 같은 이름이 있으면 numbered일 때만 '이름 (2)', 아니면 exists. 자기 안으로는 into_self. 옮긴 뒤 색인을 다시 맞춘다(갤러리가 새 자리로 보게).
+     */
+    fun move(context: Context, op: PhoneFilesRules.Write.Move): String {
+        need()
+        val f = PhoneFilesRules.resolve(root(), op.path) ?: throw Failed("blocked")
+        if (!f.exists()) throw Failed("not_found")
+        val to = folder(op.dir)
+        val from = f.canonicalFile
+        val into = to.canonicalFile
+        if (into.path == from.path || into.path.startsWith(from.path + File.separator)) throw Failed("into_self")
+        if (from.parentFile?.path == into.path) return rel(from)
+        val taken = names(into)
+        val name = when {
+            taken.none { it.equals(from.name, ignoreCase = true) } -> from.name
+            op.numbered -> PhoneFilesRules.numbered(from.name, taken)
+            else -> throw Failed("exists")
+        }
+        val dest = File(into, name)
+        if (dest.exists() || !from.renameTo(dest)) throw Failed("write")
+        rescan(context, from, dest)
+        return rel(dest)
+    }
+
+    /** 옮긴 파일(폴더면 안의 파일들)의 옛 경로·새 경로를 색인에 다시 알린다. 옛 경로는 없으니 색인에서 빠지고, 새 경로가 들어간다. */
+    private fun rescan(context: Context, from: File, dest: File) {
+        val paths = ArrayList<String>()
+        if (dest.isDirectory) {
+            dest.walkTopDown().onEnter { !java.nio.file.Files.isSymbolicLink(it.toPath()) }.filter { it.isFile }.forEach {
+                val sub = it.path.removePrefix(dest.path)
+                paths.add(it.path); paths.add(from.path + sub)
+            }
+        } else { paths.add(dest.path); paths.add(from.path) }
+        for (part in paths.chunked(500)) {
+            try {
+                MediaScannerConnection.scanFile(context.applicationContext, part.toTypedArray(), null, null)
+            } catch (_: Exception) {
+            }
+        }
+    }
+
+    /** 빈 폴더 지우기(0.5.33): 고른 폴더마다 PhoneFilesRules.removeEmpty. 파일은 지우지 않는다. 답 = (사라진 폴더 수, 남은 까닭). */
+    fun rmdir(op: PhoneFilesRules.Write.Rmdir): Pair<Int, String> {
+        need()
+        var gone = 0
+        var why = ""
+        for (p in op.paths) {
+            val f = PhoneFilesRules.resolve(root(), p)
+            if (f == null || !f.isDirectory) { if (why.isEmpty()) why = "not_found"; continue }
+            val r = PhoneFilesRules.removeEmpty(f)
+            if (r.gone) gone++ else if (why.isEmpty()) why = r.why
+        }
+        return gone to why
+    }
+
+    /**
      * 휴지통 계획(S53-7, 0.5.4): 사진·동영상·음악은 그 모음 주소(확인 창 createTrashRequest가 받는 주소), 문서·PDF 같은 나머지는 Files 주소(직접 IS_TRASHED).
      * 색인에 아직 없는 파일(방금 받은 파일 등)은 한 번 색인을 시키고(최대 5초) 다시 찾는다. 그래도 없으면 missing.
      */

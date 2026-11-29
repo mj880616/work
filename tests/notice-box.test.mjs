@@ -6,7 +6,7 @@ import {readFileSync} from 'node:fs';
 
 globalThis.window ??= {KPTURuntime: null, addEventListener() {}, dispatchEvent() {}};
 const nb = await import('../app/notice-box.mjs');
-const {forgetCount} = await import('../app/home-summary.js');
+const {forgetOpenCount} = await import('../app/inbox-count.js');
 const read = rel => readFileSync(new URL('../app/' + rel, import.meta.url), 'utf8');
 
 test('줄: 내용 한 줄 + 아래 작은 줄(왼쪽 글, 오른쪽 [할 일로][일정으로][노트로][이미 함] ×), 글은 글자로만', () => {
@@ -57,10 +57,11 @@ test('홈: 잊지 말기 띠 줄·칩 없음(입력 막대째 지움). 숫자 = 
   assert.doesNotMatch(quick, /home-quick-head|home-forget-slot|data-home-summary|잊지 말기 전체 보기|home-basket-link/);
   assert.doesNotMatch(hs, /forgetChipHtml|home-forget-chip|data-home-forget-open/);
   assert.match(hs, /setHomeAsks\(count\)/);
-  assert.equal(forgetCount({update: 2, todo: 3, family: 1}), 6);
-  assert.equal(forgetCount({update: 0, todo: 0}), 0);
-  assert.equal(forgetCount({update: null, todo: 1}), null);
-  assert.equal(forgetCount({update: 1, todo: 1, family: null}), 2, '가족 기능 없음·못 읽음은 0');
+  const open = n => Array.from({length: n}, (_, i) => ({id: `c${i}`, status: 'open', summary: `가짜 ${i}`}));
+  assert.equal(forgetOpenCount({updates: 2, candidates: open(3), family: [{}]}), 6);
+  assert.equal(forgetOpenCount({updates: 0, candidates: []}), 0);
+  assert.equal(forgetOpenCount({updates: null, candidates: open(1)}), null);
+  assert.equal(forgetOpenCount({updates: 1, candidates: open(1), family: null}), 2, '가족 기능 없음·못 읽음은 0');
   assert.match(nb.headHtml({title: 'x', badge: 120}), /<span class="nbx-badge" data-nbx-badge>99\+<\/span>/);
   // LEDGER-화면에서빼기(2026-11-25): '내일 약속 n ›'(원장으로) 없음.
   assert.doesNotMatch(hs, /data-goto="ledger"|home-forget-promises|tomorrowCommitmentsPath/);

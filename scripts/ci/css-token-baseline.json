@@ -70,7 +70,7 @@
       "buttonHeight": 0
     },
     "app/files.css": {
-      "fontSize": 47,
+      "fontSize": 45,
       "buttonHeight": 2
     },
     "app/filter-chips.css": {
@@ -158,8 +158,8 @@
       "buttonHeight": 1
     },
     "app/now.css": {
-      "fontSize": 32,
-      "buttonHeight": 2
+      "fontSize": 31,
+      "buttonHeight": 1
     },
     "app/od-link.css": {
       "fontSize": 4,

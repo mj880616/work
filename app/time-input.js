@@ -112,13 +112,14 @@ function timeCellAttributes(input,label){
 // S67-30: '종일'인 칸에 숫자를 치면 그 시간으로 바뀌고 [종일]이 꺼진다(전에는 칸이 읽기만이라 시간을 칠 수 없어 계속 종일로 남았다).
 //   켜짐 표시는 칸 값 하나로만 정한다(paint) — 칸이 바뀔 때마다(input·change) 다시 맞춘다.
 // 버튼은 칸에 input·change 이벤트를 보내므로, 화면은 지금처럼 칸의 input·change만 들으면 된다. 돌려주는 것: 화면에 붙일 노드.
-export function timeCell(input,{label='',allDay=false}={}){
+// kind: [종일] 단추 종류 — 'chip'(기본, 공용 ④ 칩) | 'text'(공용 ③ 글자 단추 row-act — 작은 줄 고치기 칸, WEEKLY-일정정돈 B).
+export function timeCell(input,{label='',allDay=false,kind='chip'}={}){
   timeCellAttributes(input,label);
   if(!allDay)return input;
   input.dataset.timeAllDay='';
   const doc=input.ownerDocument||document;
   const box=doc.createElement('span');box.className='time-cell';
-  const toggle=doc.createElement('button');toggle.type='button';toggle.className='ds-chip time-all-day';toggle.textContent=ALL_DAY;toggle.dataset.timeAllDayToggle='';
+  const toggle=doc.createElement('button');toggle.type='button';toggle.className=`${kind==='text'?'row-act':'ds-chip'} time-all-day`;toggle.textContent=ALL_DAY;toggle.dataset.timeAllDayToggle='';
   toggle.setAttribute('aria-label',`${label||'시간'} ${ALL_DAY}`);
   const paint=()=>{const on=input.value.trim()===ALL_DAY;toggle.setAttribute('aria-pressed',on?'true':'false');toggle.disabled=input.disabled};
   toggle.addEventListener('click',()=>{

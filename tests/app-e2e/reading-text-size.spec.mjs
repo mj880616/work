@@ -4,6 +4,7 @@
 // 글·주소는 모두 예시. 서버는 흉내(표는 owner RLS REST, 화면 기억은 view-prefs-server).
 import { test, expect } from '@playwright/test';
 import { openHome } from './helpers/home-entry.mjs';
+import { pickNowGroup } from './helpers/now-tabs.mjs';
 
 const SB = 'https://xmlkxfjeagycwttklxjw.supabase.co';
 const A = 'a6833000-0000-4000-8000-000000000001';
@@ -166,7 +167,7 @@ for (const [label, width] of [['phone-390', 390], ['pc-1280', 1280]]) {
     // News 글 상세도 같은 값(같은 단추). 거기서 한 단계 작게 → 읽을 거리도 따라감.
     await go(page, width, '읽을 거리');
     await expect(page.locator('#outsideView')).toBeVisible();
-    await page.locator('#outsideRoot').getByRole('tab', { name: '사회운동' }).click();
+    await pickNowGroup(page, 'movement');
     await page.locator(`#outsideRoot [data-os-list] [data-nw-key="outside:${P1}"] .now-open`).click();
     const nd = page.locator('#outsideRoot [data-now-detail] .nd');
     await expect(nd.locator('[data-nd-prose] p').first()).toHaveText('가상 첫 문단이다.');

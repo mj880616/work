@@ -2,7 +2,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {pullAllowed, startPullRefresh, sideways, SIDE_PX} from '../app/phone-pull-refresh.js';
+import {pullAllowed, startPullRefresh, sideways, SIDE_PX, HOLD_PX, HOLD_MS} from '../app/phone-pull-refresh.js';
+import {HOLD_MS as TOUCH_DRAG_HOLD_MS} from '../app/touch-drag.js';
 
 function el({tag = 'DIV', scrollTop = 0, matches = [], parent = null} = {}) {
   return {tagName: tag, scrollTop, parentElement: parent, hidden: false, matches: sel => matches.some(m => sel.split(',').includes(m)), closest: () => null, getClientRects: () => [1]};
@@ -111,5 +112,55 @@ test('맨 위에서 옆으로 미는 손가락은 pull:off를 한 번 더 보내
   sent.length = 0; win.scrollY = 30;
   doc.listeners.touchstart(touch(300, 200));
   doc.listeners.touchmove(touch(200, 210));
+  assert.deepEqual(sent, ['pull:off']);
+});
+
+// GESTURE-꾹끌기고르기(2026-11-29 사용자 "꾹 눌러서 아래로 스와이프 하면 드래그 여러개 선택을 기대했는데 앱 새로고침으로 동작해서 당황함"):
+// 맨 위에서 칸을 꾹 누른 손가락은 이어서 끌어 고르기·끌어 옮기기를 한다 — 앱 껍데기가 당기기로 가져가지 않게 머무는 순간 pull:off.
+test('꾹 누르기 판정은 앱에서 가장 짧은 꾹 누르기보다 먼저 끝난다', () => {
+  assert.equal(HOLD_PX, 10);
+  assert.ok(HOLD_MS < TOUCH_DRAG_HOLD_MS && HOLD_MS < 500, `HOLD_MS ${HOLD_MS} < touch-drag ${TOUCH_DRAG_HOLD_MS}`);
+});
+
+test('맨 위에서 꾹 누른 손가락은 pull:off로 바뀌고, 꾹 누르지 않고 당기면 pull:on 그대로', () => {
+  const sent = [], doc = docWith(), timers = [];
+  const win = {navigator: {userAgent: 'KPTUAndroid/0.5.26'}, document: doc, scrollY: 0, location: {reload() {}}, KPTUAppShell: {postMessage: m => sent.push(m)},
+    setTimeout: (fn, ms) => { const t = {fn, ms, live: true}; timers.push(t); return t; }, clearTimeout: t => { if (t) t.live = false; }};
+  assert.equal(startPullRefresh(win), true);
+  const target = el({parent: doc.body});
+  const touch = (x, y) => ({touches: [{clientX: x, clientY: y}], target});
+  const fire = () => { for (const t of timers.splice(0)) if (t.live) t.fn(); };
+  // ① 꾹 누름(조금 흔들림 4px) → 머문 시간 지남 → pull:off. 이어서 아래로 끌어도 더 보내지 않는다.
+  doc.listeners.touchstart(touch(100, 120));
+  doc.listeners.touchmove(touch(103, 122));
+  assert.equal(timers.at(-1).ms, HOLD_MS);
+  fire();
+  doc.listeners.touchmove(touch(104, 200));
+  doc.listeners.touchmove(touch(104, 400));
+  doc.listeners.touchend({touches: []});
+  assert.deepEqual(sent, ['pull:on', 'pull:off'], '꾹 누른 손가락은 당기기가 아니다');
+  // ② 꾹 누르지 않고 바로 아래로 당기기 → 타이머가 풀려 pull:on 그대로(새로고침 허용).
+  sent.length = 0;
+  doc.listeners.touchstart(touch(100, 120));
+  doc.listeners.touchmove(touch(101, 140));
+  fire();
+  doc.listeners.touchmove(touch(101, 300));
+  assert.deepEqual(sent, ['pull:on']);
+  // ③ 톡 누르고 뗌 → 타이머 풀림(다음 손가락에 남지 않음).
+  sent.length = 0;
+  doc.listeners.touchstart(touch(100, 120));
+  doc.listeners.touchend({touches: []});
+  fire();
+  assert.deepEqual(sent, ['pull:on']);
+  // ④ 두 번째 손가락이 닿으면 꾹 누르기 아님(두 손가락 확대).
+  sent.length = 0;
+  doc.listeners.touchstart(touch(100, 120));
+  doc.listeners.touchmove({touches: [{clientX: 100, clientY: 120}, {clientX: 200, clientY: 300}], target});
+  fire();
+  assert.deepEqual(sent, ['pull:on']);
+  // ⑤ 처음부터 꺼진 손가락(내려가 있음)은 타이머도 없다.
+  sent.length = 0; win.scrollY = 30;
+  doc.listeners.touchstart(touch(100, 120));
+  assert.equal(timers.filter(t => t.live).length, 0);
   assert.deepEqual(sent, ['pull:off']);
 });
