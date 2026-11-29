@@ -1875,7 +1875,9 @@ function enter(detail, want = 'day') {
   else if (!['popstate', 'back'].includes(detail?.source)) selected = todayKey();
   // WEEK-일요일시작: 쪽마다 주 첫날이 달라([하루] 일요일·[주간 보고] 월요일) 고른 날로 그 쪽의 주를 다시 잡는다(뒤로 가기로 쪽만 바뀐 때도).
   start = weekOf(selected);
-  if (switched && fromSide && start === shownStart && owner === ownerScope(rt) && linesState === 'ok') {
+  if (switched && fromSide && owner === ownerScope(rt) && linesState === 'ok') {
+    // 쪽만 바뀌고 주 첫날만 달라졌으면(일요일 ↔ 월요일) 그 주만 다시 읽는다 — 방문 몫(회의 종류·기억·할 일·기록함·사업 나무)은 다시 읽지 않는다(주 넘기기와 같음).
+    if (start !== shownStart) { loadWeek(); return; }
     startWeekReads(); writePlace(); renderMode();
     if (mode === 'week') { renderWeek(); renderWeekly_(); void checkOverlaps(); } else { renderWeek(); renderLine({keepStatus:true}); renderDay(); }
     return;

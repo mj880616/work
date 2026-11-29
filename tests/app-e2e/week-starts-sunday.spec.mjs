@@ -1,6 +1,7 @@
 import { test, expect } from '@playwright/test';
 import { openHome } from './helpers/home-entry.mjs';
 import { openEmphasisFixture } from './helpers/calendar-task-emphasis.mjs';
+import { openWeeklyTab, openDayHome } from './helpers/weekly-tab.mjs';
 // WEEK-일요일시작(사용자 결정 2026-11-29 "홈 요일 순서 일월화수목금토로" → 범위 "나"): 홈 [하루] 날짜 줄과 일정 › 달력 주간 보기의
 // 한 주 = 일요일~토요일(KST). ‹ ›는 7일, [이번 주]·오늘은 오늘이 든 일~토 주. 주간보고([주간 보고])의 주는 월요일~일요일 그대로.
 test.use({ timezoneId: 'Asia/Seoul' });
@@ -41,19 +42,21 @@ test('홈: 오늘이 수요일이어도 날짜 줄은 그 주 일요일부터', 
   await expect(page.locator('#journalRoot [data-journal-date="2026-12-02"]')).toHaveAttribute('aria-current', 'date');
 });
 
-test('홈 [주간 보고]의 주는 월요일 시작 그대로(일요일에 열면 앞 월요일 주)', async ({ page }) => {
+// NAV-조직사업합침: 주간 보고는 [조직·사업] › [주간 보고](라우터 weekly). 홈과 오가는 길은 helpers/weekly-tab.mjs.
+test('[주간 보고]의 주는 월요일 시작 그대로(일요일에 열면 앞 월요일 주)', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
   await openHome(page, { now: SUNDAY });
-  await page.locator('#journalRoot [data-journal-mode="week"]').click();
-  await expect(page.locator('[data-journal-title]')).toHaveText('11월 23일 ~ 29일');
+  await openWeeklyTab(page);
+  await expect(page.locator('#journalRoot [data-journal-weekly-title]')).toContainText('11월 23일 월요일 ~ 11월 29일 일요일');
 });
-test('홈: [주간 보고]에서 [하루]로 돌아오면 고른 날이 든 일~토 주', async ({ page }) => {
+test('홈: [주간 보고](월~일)에서 홈으로 돌아오면 오늘이 든 일~토 주', async ({ page }) => {
   await page.setViewportSize({ width: 412, height: 915 });
   await openHome(page, { now: SUNDAY });
-  await page.locator('#journalRoot [data-journal-mode="week"]').click();
-  await expect(page.locator('[data-journal-title]')).toHaveText(/11월 23일 ~ 29일|11\.23 ~ 11\.29/);
-  await page.locator('#journalRoot [data-journal-mode="day"]').click();
+  await openWeeklyTab(page);
+  await expect(page.locator('#journalRoot [data-journal-weekly-title]')).toContainText('11월 23일 월요일 ~ 11월 29일 일요일');
+  await openDayHome(page);
   await expect(days(page).first()).toHaveAttribute('data-journal-date', '2026-11-29');
+  await expect(days(page).last()).toHaveAttribute('data-journal-date', '2026-12-05');
   await expect(page.locator('#journalRoot [data-journal-date="2026-11-29"]')).toHaveAttribute('aria-pressed', 'true');
 });
 
