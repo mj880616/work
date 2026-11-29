@@ -173,7 +173,7 @@ for(const width of [761,884,900,1023])test(`${width}px: 좁은 칸 메뉴 이름
     });
   });
   const names=rows.map(r=>r.name);
-  for(const want of ['일정','할 일','하루 기록','브리핑 룸','텔레그램 소식'])expect(names,want).toContain(want);
+  for(const want of ['일정','할 일','하루 기록','브리핑 룸','업무 자료','저장한 글'])expect(names,want).toContain(want); // NAV-파일·읽기합침: 통화·텔레그램은 계정 메뉴
   const bad=rows.filter(r=>!r.has||r.w<8||!r.below||!r.inside||r.clipped||r.lines>2);
   expect(bad,JSON.stringify(bad)).toEqual([]);
   expect(await overflow(page)).toBeNull();

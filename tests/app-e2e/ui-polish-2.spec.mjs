@@ -63,9 +63,12 @@ test('폰 390: 하단바에 칸이 없는 화면(사업 관리·파일)에서는
   // S68-37: 저장된 메뉴 순서가 없는 계정은 사업 관리가 [메뉴] 창 화면이라 아무 칸도 칠하지 않는다. 하단바 칸 화면(자료실)은 그 칸 하나.
   await expect(tabs.locator('[aria-current="page"]')).toHaveCount(0);
   await page.evaluate(()=>window.KPTURouter.go('library'));await expect(page.locator('#libraryView')).toBeVisible();
-  await expect(tabs.locator('[aria-current="page"]')).toHaveCount(1);await expect(tabs.locator('[aria-current="page"]')).toContainText('업무 자료');
+  // NAV-파일·읽기합침: 하단바 [파일] 칸(옛 자료실 자리)은 파일·업무 자료 두 화면을 맡는다. 칸이 없는 화면은 브리핑 룸으로 본다.
+  await expect(tabs.locator('[aria-current="page"]')).toHaveCount(1);await expect(tabs.locator('[aria-current="page"]')).toContainText('파일');
   await page.evaluate(()=>window.KPTURouter.go('files'));await expect(page.locator('#filesView')).toBeVisible();
-  await expect(tabs.locator('[aria-current="page"]')).toHaveCount(0);
+  await expect(tabs.locator('[aria-current="page"]')).toHaveCount(1);await expect(tabs.locator('[aria-current="page"]')).toContainText('파일');
   await expect(page.locator('[data-mobile-view-name]')).toHaveText('파일');
+  await page.evaluate(()=>window.KPTURouter.go('brief'));await expect(page.locator('#briefView')).toBeVisible();
+  await expect(tabs.locator('[aria-current="page"]')).toHaveCount(0);
   expect(errors).toEqual([]);
 });

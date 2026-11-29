@@ -49,8 +49,9 @@ for (const width of [390, 1280]) {
     await expect(page.locator('#readingView .rd-head')).toHaveCount(0);
     // 폰: 화면 이름 줄 바로 아래가 첫 글 줄(사이에 따로 한 줄이 없다).
     if (width <= 760) {
-      const [h, r] = await Promise.all([box(line), box(page.locator('#readingView .rd-row').first())]);
-      expect(r.y - (h.y + h.height), '머리 줄과 첫 줄 사이').toBeLessThan(24);
+      // NAV-파일·읽기합침: 머리 줄 바로 아래는 [읽기] 하위 탭 줄(메뉴의 줄), 그 바로 아래가 첫 글 줄.
+      const [h, r] = await Promise.all([box(page.locator('#readingView > [data-menu-sub-tabs]')), box(page.locator('#readingView .rd-row').first())]);
+      expect(r.y - (h.y + h.height), '하위 탭 줄과 첫 줄 사이').toBeLessThan(24);
     }
     // ＋ → 글 저장 칸 열림, 다시 ＋ → 닫힘.
     await expect(add).toHaveAttribute('aria-expanded', 'false');

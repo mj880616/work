@@ -47,7 +47,7 @@ test('자료실 PC 1280: 폴더 안에서는 주소 줄이 하나 — 위치 줄
   await page.evaluate(() => window.KPTURouter.go('home'));
   await page.evaluate(() => window.KPTURouter.go('library'));
   const line = page.locator('#libraryDriveLine');
-  await expect(line.locator('.lu-drive-where')).toHaveText('구글 드라이브 · 가상 앱 › 업무 자료');
+  await expect(line.locator('.lu-drive-where')).toHaveText('구글 드라이브 · 가상 앱 › 자료실'); // 구글 드라이브 안 실제 폴더 이름은 그대로
   await treeEnter(page.locator('#libraryFolderNav [data-lu-nav="fa"]'));
   const path = page.locator('#libraryPath');
   await expect(path).toBeVisible();

@@ -76,7 +76,7 @@ for (const width of [412, 690, 1280]) test(`${width}: 메뉴 [파일](하위 업
     await expect(strip(page, 'library').locator('button')).toHaveText(['파일', '업무 자료']);
     await expect(strip(page, 'library').locator('[data-view="library"]')).toHaveAttribute('aria-pressed', 'true');
     await expect(page.locator('#appView .mobile-tabs > button[data-menu-id="files"]')).toHaveAttribute('aria-current', 'page');
-    await expect(page.locator('#appView > .mobile-shell-header [data-mobile-view-name]')).toHaveText('파일');
+    await expect(page.locator('#appView > .mobile-shell-header [data-mobile-view-name]')).toHaveText('업무 자료'); // 머리줄은 그 화면 이름(찾기 칸 '업무 자료에서 찾기'와 같게)
   }
   // [읽기] → 첫 하위 [읽을 거리], 그 다음 [저장한 글]·[아스날].
   await openMenuItem(page, width, 'read');

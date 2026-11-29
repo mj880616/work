@@ -13,7 +13,7 @@ const PLACE={folder_id:FOLDER,url:`https://drive.google.com/drive/folders/${FOLD
 
 async function boot(page,{width,place,mirror=[],topFiles=null,}){
   await page.setViewportSize({width,height:900});
-  const state={user:{id:'user-1',email:'owner@example.org',user_metadata:{display_name:'업무 자료 관리자'}},workspace:{id:'workspace-1',slug:'team',name:'웹2'},asks:[],mirror,mirrorAsks:[]};
+  const state={user:{id:'user-1',email:'owner@example.org',user_metadata:{display_name:'자료실 관리자'}},workspace:{id:'workspace-1',slug:'team',name:'웹2'},asks:[],mirror,mirrorAsks:[]};
   await page.route(`${SB}/**`,async route=>{
     const req=route.request(),url=new URL(req.url()),path=url.pathname;
     const ok=(data,status=200)=>route.fulfill({status,contentType:'application/json',body:JSON.stringify(data??null)});
@@ -28,7 +28,7 @@ async function boot(page,{width,place,mirror=[],topFiles=null,}){
     if(path.startsWith('/functions/v1/'))return ok({});
     if(path.startsWith('/rest/v1/rpc/'))return ok(null);
     if(path==='/rest/v1/app_workspace_members')return ok([{workspace_id:'workspace-1',user_id:state.user.id,role:'owner',workspace:state.workspace,created_at:now()}]);
-    if(path==='/rest/v1/app_profiles')return ok([{user_id:state.user.id,display_name:'업무 자료 관리자',document_categories:['교섭','기타']}]);
+    if(path==='/rest/v1/app_profiles')return ok([{user_id:state.user.id,display_name:'자료실 관리자',document_categories:['교섭','기타']}]);
     if(path==='/rest/v1/app_workspaces')return ok([state.workspace]);
     if(path==='/rest/v1/app_library_classify_attempts')return ok({message:'not found'},404);
     if(path==='/rest/v1/app_documents'&&req.method()==='GET')return ok([{id:DOC,workspace_id:'workspace-1',project_id:null,organization_id:null,meeting_id:null,title:'가짜 자료',category:'기타',tags:[],file_id:'driveFile0000001',file_name:'가짜.pdf',mime_type:'application/pdf',file_size:10,drive_url:'https://drive.google.com/file/d/driveFile0000001/view',created_at:'2026-11-01T00:00:00Z',updated_at:'2026-11-01T00:00:00Z',extraction_status:'ready',previous_files:[]}]);
@@ -47,7 +47,7 @@ for(const width of [390,1280]){
     const state=await boot(page,{width,place:PLACE});
     const line=page.locator('#libraryDriveLine');
     await expect(line).toBeVisible();
-    await expect(line.locator('.lu-drive-where')).toHaveText('구글 드라이브 · 웹2 › 업무 자료');
+    await expect(line.locator('.lu-drive-where')).toHaveText('구글 드라이브 · 웹2 › 자료실'); // 구글 드라이브 안 실제 폴더 이름(서버가 만든 이름)은 그대로
     const open=line.locator('a.lu-drive-open');
     await expect(open).toHaveText('열기 ↗');
     await expect(open).toHaveAttribute('href',PLACE.url);
