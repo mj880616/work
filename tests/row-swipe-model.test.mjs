@@ -44,7 +44,7 @@ test('Raindrop식: 왼쪽 밀기 칸은 최대 3개, 삭제는 늘 맨 오른쪽
   assert.equal(isDanger({key:'delete'}), true); assert.equal(isDanger({key:'x', tone:'danger'}), true); assert.equal(isDanger(share), false);
 });
 test('칸 여러 개: 멈춘 자리는 칸 수만큼, 밀수록 칸이 함께 넓어진다', () => {
-  assert.equal(openOffset('end', 3), -3 * SWIPE_BTN); assert.equal(openOffset('end', 2), -128); assert.equal(openOffset('start', 3), SWIPE_BTN);
+  assert.equal(openOffset('end', 3), -3 * SWIPE_BTN); assert.equal(openOffset('end', 2), -88); assert.equal(openOffset('start', 3), SWIPE_BTN);
   assert.equal(cellWidth(-100, 3), SWIPE_BTN); assert.equal(cellWidth(-300, 3), 100); assert.equal(cellWidth(0, 2), SWIPE_BTN);
   assert.equal(pickedLabel(3), '3개 선택됨');
 });
@@ -98,7 +98,7 @@ test('S68-50: 줄 밀기 중 터치 움직임은 막고(다음 누름이 삼켜�
   assert.match(swipe, /addEventListener\('touchmove', e => \{ if \(drag\?\.on && e\.cancelable\) e\.preventDefault\(\); \}, \{passive:false\}\)/);
   assert.match(swipe, /const onCell = !!open && open\.el\.isConnected && open\.layer\.contains\(e\.target\);/);
   assert.match(swipe, /close\(\); swallow = shown;/);
-  assert.match(swipe, /rowSettle\(d\.state\.x, d\.has, d\.el\.offsetWidth, d\.from\)/);
+  assert.match(swipe, /rowSettle\(d\.state\.x, d\.has, d\.state\.w, d\.from\)/);
   assert.match(read('row-swipe.css'), /\.row-swipe-acts,\.row-swipe-act\{ touch-action:pan-y; \}/);
 });
 test('목록마다 공용 부품을 붙이고, 오른쪽 밀기는 [고르기], 지우기는 휴지통 길(묻지 않음 + 되돌리기)만 쓴다', () => {
@@ -139,4 +139,20 @@ test('S70-64b 고르기 막대: [✕](선택 끝내기)·[그만]·보이는 개
   assert.match(swipe, /if \(!pick\.size\) stopPicking\(\)/); // 0개면 고르기 끝
   assert.doesNotMatch(swipe, /data-row-pick-stop|sbCloseHtml/); // 끝내기는 Esc·뒤로가기
   assert.match(swipe, /kptu-sb-count kptu-sb-sr row-swipe-pick-count/); // 개수는 화면 읽기에만
+});
+
+// HOME-읽을거리평가(사용자 2026-11-28 07:04): 평가 칸 하나(위 👍·아래 👎를 포갠 칸)는 세 칸 기준과 따로 맨 왼쪽에 하나까지 — 한 줄 칸은 많아야 넷.
+test('평가 칸: 맨 왼쪽, 하나까지, 세 칸 기준과 따로(최대 넷), 셈은 그 칸 수 그대로', async () => {
+  const {isPair, SWIPE_CELLS_MAX} = await import('../app/row-swipe-model.mjs');
+  const {ratePair} = await import('../app/read-ratings-model.mjs');
+  const pair = ratePair(1), edit = {key:'edit', label:'수정'}, save = {key:'save', label:'저장'}, hide = {key:'hide', label:'숨기기', tone:'muted'}, del = {key:'delete', label:'삭제'};
+  assert.equal(isPair(pair), true); assert.equal(isPair(edit), false); assert.equal(isPair({key:'x', pair:[{key:'a'}]}), false);
+  assert.deepEqual(endCells([edit, pair, save, hide]).map(a => a.key), ['rate', 'edit', 'save', 'hide']);
+  assert.deepEqual(endCells([pair, ratePair(0), edit, save, hide, del]).map(a => a.key), ['rate', 'edit', 'save', 'delete']);
+  assert.equal(SWIPE_CELLS_MAX, SWIPE_END_MAX + 1);
+  const has = sides({end:[pair, edit, save, hide]});
+  assert.equal(has.end, 4);
+  assert.equal(openOffset('end', has.end), -4 * SWIPE_BTN);
+  assert.equal(cellWidth(-400, has.end), 100);
+  assert.deepEqual(endCells([save, hide]).map(a => a.key), ['save', 'hide'], '평가 칸이 없는 목록은 예전 그대로');
 });

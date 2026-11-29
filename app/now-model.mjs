@@ -28,10 +28,18 @@ export function startTab(newsTab, oldTab) {
   if (Object.hasOwn(OLD_TAB, oldTab)) return {tab: OLD_TAB[oldTab], migrate: true};
   return {tab: DEFAULT_NOW_TAB, migrate: false};
 }
-// 좌우 밀기·←→: 끝에서 멈춘다(돌지 않음). 못 가면 null.
-export function nowTabAt(tab, step) {
-  const i = NOW_TAB_IDS.indexOf(keepNowTab(tab)) + step;
-  return i >= 0 && i < NOW_TAB_IDS.length ? NOW_TAB_IDS[i] : null;
+// VIEW-탭거르기통일(2026-11-28 사용자 결정 A안, docs/design/approved/view-filter-unify.md): 탭 줄은 보는 방식 세 칸 [글|밑줄|메모]뿐이다.
+// 묶음(사회운동·언론)은 보는 방식이 아니라 거르기라 ▾ [매체: …] 상자 맨 위 줄로 옮겼다. 안쪽 칸은 그대로 다섯(NOW_TABS — 전체·사회운동·언론은 '글' 탭의 세 칸).
+// 마지막 칸 기억(news_tab)도 그대로 all·movement·media(DB 검사 값 그대로).
+export const VIEW_TABS = Object.freeze([{id: 'text', label: '글'}, {id: 'marks', label: '밑줄'}, {id: 'memos', label: '메모'}]);
+export const TEXT_TABS = Object.freeze(['all', 'movement', 'media']);
+export const viewTabOf = tab => (tab === 'marks' || tab === 'memos' ? tab : 'text');
+// 탭 칸 → 안쪽 칸. '글'은 마지막으로 본 글 칸(textTab: 전체·사회운동·언론)으로.
+export const tabFromView = (view, textTab = DEFAULT_NOW_TAB) => (view === 'text' ? (TEXT_TABS.includes(textTab) ? textTab : DEFAULT_NOW_TAB) : keepNowTab(view));
+// 좌우 밀기·←→: 보이는 탭 세 칸 사이로, 끝에서 멈춘다(돌지 않음). 못 가면 null. '글'로 오면 마지막 글 칸.
+export function nowTabAt(tab, step, textTab = DEFAULT_NOW_TAB) {
+  const ids = VIEW_TABS.map(t => t.id), i = ids.indexOf(viewTabOf(keepNowTab(tab))) + step;
+  return i >= 0 && i < ids.length ? tabFromView(ids[i], textTab) : null;
 }
 // 위 찾기 칸의 제목 거르기(화면 목록에서): 띄어쓰기·대소문자 무시, 찾는 말이 없으면 모두 통과.
 const squash = v => String(v ?? '').replace(/\s+/g, '').toLowerCase();
@@ -97,7 +105,7 @@ export function detailView(detail) {
     related,
   };
 }
-export const RELATED_LABEL = Object.freeze({outside: '사회운동', news: '언론', update: '업데이트', library: '자료실'});
+export const RELATED_LABEL = Object.freeze({outside: '사회운동', news: '언론', update: '잊지 말기', library: '업무 자료'});
 // '함께 볼 것'을 누르면 갈 곳: 같은 Now 안의 글은 상세로, 내 기록은 그 화면으로(라우터 이름).
 export const relatedTarget = r => (r.kind === 'outside' || r.kind === 'news' ? {detail: {type: r.kind, id: r.id}} : {view: {update: 'home', library: 'library'}[r.kind]});
 // 뉴스 기사 읽기(S48-66): 본문·요약이 없는 줄은 상세 전에 먼저 읽는다. 읽고도 재료가 없으면 AI를 부르지 않는다.
@@ -140,7 +148,12 @@ export function cleanBlocks(blocks) {
 }
 // row: {blocks, state, reason, rule?} | null. 답: {state, blocks, reason(한 줄 글자, 없으면 ''), hand?(손으로 넣은 본문 — S68-44)}.
 export const HAND_RULE = 'manual@1';
+// S73-01 NEWS-본문하루(사용자 결정 2026-11-27): 받은 지 하루 지난 언론 기사는 매일 정리가 본문을 비우고 블록 줄을 이 규칙 표시 줄로 남긴다
+// (DB public.app_news_trim_bodies — blocks 비움·state failed·reason no_body). 화면은 까닭 한 줄 + 원래 사이트 링크만, 저절로 다시 읽지 않는다.
+export const TRIM_RULE = 'trim@1';
+export const TRIM_TEXT = '지난 기사라 본문은 저장하지 않아요';
 export function bodyView(row) {
+  if (row && row.rule === TRIM_RULE) return {state: 'failed', blocks: [], reason: TRIM_TEXT, trimmed: true};
   const v = bodyViewOf(row);
   return v && row.rule === HAND_RULE ? {...v, hand: true} : v;
 }
@@ -164,7 +177,7 @@ export const reopenBody = row => row?.state === 'failed' && REOPEN_REASONS.has(r
 // 뉴스·사회운동 두 갈래, 읽을 거리·저장한 글 어디서 열든 같은 글 보기라 같다. 손으로 넣은 본문(manual@1)은 사람 것이라 둘 다 없다.
 // 다시 읽어도 유료벽은 넘지 않는다(서버 그대로). 하루 한도·간격은 서버가 정하고 거절하면 그 까닭 한 줄.
 // 저장 원문 줄이 아예 없는 글(row null — 옛 글 글자로 그림)은 화면이 legacy 모양으로 같은 판단을 한다(now-detail viewOf).
-export const canRefetch = (row, _type = '') => !!row && (row.state === 'lead' || row.state === 'failed') && row.rule !== HAND_RULE;
+export const canRefetch = (row, _type = '') => !!row && (row.state === 'lead' || row.state === 'failed') && row.rule !== HAND_RULE && row.rule !== TRIM_RULE;
 export const canRefetchMenu = row => !row || row.rule !== HAND_RULE;
 // 열 때 한 번 읽을 뉴스 기사(S69-02): 저장 원문 줄이 없고, 피드 소개(리드)만 있어 전문(full)이 아니며, 사람이 넣은 기사·유료벽으로 이미 읽은 기사가 아님.
 // 수집 때 본문을 읽지 않는 매체(카탈로그 extract:false — 조선일보 등)의 기사가 그렇다. 서버가 읽은 뒤에는 원문 줄이 생겨 다시 고르지 않는다.
@@ -281,13 +294,13 @@ export function dateText(iso) {
 }
 
 // ---- [매체: 전체 ▾](S51-8 NEWS-전면개편 P4b, 설계 6.1): 자료실 분류 창과 같은 부품(library-move-picker.js)에 넣을 줄과 거르기 ----
-// 고른 값: 'all' | 'g:<사회운동 묶음>' | 's:<단체 키>' | 'r:<언론 지역 domestic|foreign>' | 'n:<news- 매체 키>'. 화면 메모리만(저장하지 않음).
+// 고른 값: 'all' | 'g:<사회운동 묶음>' | 's:<단체 키>' | 'r:<언론 묶음 domestic|opinion|tech|football|foreign>' | 'n:<news- 매체 키>'. 화면 메모리만(저장하지 않음).
 // 입력: oc = 사회운동 카탈로그 [{key,name,group}], on = 켠 단체 키, nc = 뉴스 카탈로그 [{key,name,region}], non = 켠 news- 키.
 export const MEDIA_ALL = 'all';
 export const OUTSIDE_GROUP_LABEL = Object.freeze({labor: '노동', party: '정당', movement: '사회운동', foreign: '국제'});
-export const PRESS_REGION_LABEL = Object.freeze({domestic: '언론 국내', opinion: '사설·칼럼', foreign: '언론 국제'}); // '외국' → '국제'(11/15 NEWS-출처목록가나다)
+export const PRESS_REGION_LABEL = Object.freeze({domestic: '언론 국내', opinion: '사설·칼럼', tech: 'AI 코딩', football: '축구', foreign: '언론 국제'}); // '외국' → '국제'(11/15 NEWS-출처목록가나다)
 const OUTSIDE_GROUPS = Object.freeze(['labor', 'party', 'movement', 'foreign']);
-const PRESS_REGIONS = Object.freeze(['domestic', 'opinion', 'foreign']); // S69 NEWS-사설칼럼: 신문 사설·칼럼 묶음(서버 카탈로그 region 'opinion')
+const PRESS_REGIONS = Object.freeze(['domestic', 'opinion', 'tech', 'football', 'foreign']); // NEWS-수집처늘리기: 주제 묶음 AI 코딩·축구(서버 카탈로그 region tech·football) // S69 NEWS-사설칼럼: 신문 사설·칼럼 묶음(서버 카탈로그 region 'opinion')
 const side = pick => (pick === MEDIA_ALL ? 'all' : /^[gs]:/.test(pick || '') ? 'outside' : /^[rn]:/.test(pick || '') ? 'news' : '');
 // 이 탭에서 쓸 수 있는 고른 값인가. [보관]은 거르지 않는다.
 export function mediaFits(tab, pick) {
@@ -324,6 +337,21 @@ export function mediaRows({tab, oc = [], on = [], nc = [], non = [], pick = MEDI
   if (!q) return {recent: [], all: out, total: out.length};
   return {recent: [], all: out.filter(r => r.label.replace(/\s+/g, '').toLowerCase().includes(q)).map(r => ({...r, depth: 0})), total: out.length};
 }
+// ▾ [매체: …] 창 줄(VIEW-탭거르기통일): 맨 위 묶음 줄 셋(전체 글·사회운동 묶음·언론 묶음 — 늘 보임, 고르면 그 글 칸으로) + 그 글 칸의 매체 줄(mediaRows에서 '전체' 줄 뺌).
+// 묶음 줄 id = 't:' + 글 칸. 찾는 말이 있으면 이름에 든 것만.
+export const TEXT_GROUP_LABEL = Object.freeze({all: '전체 글', movement: '사회운동 묶음', media: '언론 묶음'});
+export function pickRows({tab, pick = MEDIA_ALL, query = '', dot = () => '', ...rest}) {
+  const text = TEXT_TABS.includes(tab) ? tab : DEFAULT_NOW_TAB;
+  const media = mediaRows({tab: text, pick, query, dot, ...rest});
+  const q = String(query || '').replace(/\s+/g, '').toLowerCase();
+  const groups = TEXT_TABS.map(t => ({id: 't:' + t, name: TEXT_GROUP_LABEL[t], label: TEXT_GROUP_LABEL[t], depth: 0, enabled: true, current: t === text && pick === MEDIA_ALL}))
+    .filter(r => !q || r.label.replace(/\s+/g, '').toLowerCase().includes(q));
+  const rows = media.all.filter(r => r.id !== MEDIA_ALL);
+  return {recent: [], all: [...groups, ...rows], total: groups.length + rows.length};
+}
+// 단추 글자 '매체: 전체 글 ▾'(VIEW-탭거르기통일): 매체를 고르면 그 이름, 아니면 지금 글 칸 묶음 이름.
+export const pickName = (tab, pick, catalogs) => (pick && pick !== MEDIA_ALL ? mediaName(pick, catalogs) : TEXT_GROUP_LABEL[TEXT_TABS.includes(tab) ? tab : DEFAULT_NOW_TAB]);
+export const pickIsSet = (tab, pick) => (!!pick && pick !== MEDIA_ALL) || (TEXT_TABS.includes(tab) && tab !== DEFAULT_NOW_TAB);
 // 단추 글자 '매체: 전체 ▾'의 이름 부분.
 export function mediaName(pick, {oc = [], nc = []} = {}) {
   if (!pick || pick === MEDIA_ALL) return '전체';
@@ -369,7 +397,7 @@ export function tabForItem(type, tab) {
 export const HAND_LIMITS = Object.freeze({title: 300, publisher: 60, author: 80, body: 50000, url: 2000});
 // 못 읽은 기사인가(원문 칸에 [직접 넣기]). 뉴스 기사만 — 사회운동 글은 다른 서버 함수라 이번에 없음.
 // S68-49: 사회운동 글도 — 끝내 못 읽은 글(실패)에 [본문 붙여 넣기](본문 칸만, 서버 outside-feed hand_body). 손 본문은 다시 읽기가 덮지 않는다(#2897 규칙).
-export const canHandFill = (item, b) => (item?.type === 'news' || item?.type === 'outside') && !!b && !b.failedLoad && b.state === 'failed';
+export const canHandFill = (item, b) => (item?.type === 'news' || item?.type === 'outside') && !!b && !b.failedLoad && b.state === 'failed' && !b.trimmed;
 export const HAND_BODY_MAX = 50000; // 사회운동 [본문 붙여 넣기] 본문 글자 상한(서버 HAND_BODY_MAX와 같음)
 // 사회운동 [본문 붙여 넣기] 요청: {body} 또는 {error}. 빈 본문은 보내지 않는다.
 export function handBodyRequest(id, text) {
@@ -391,6 +419,12 @@ export const bodyShort = b => !!b && !b.failedLoad && b.state !== 'failed' && me
 export const handShort = b => !!b?.hand && bodyShort(b);
 // 요약을 만들지 않은 까닭 한 줄(422 no_material): 손 본문에 글자가 없으면 '본문 없음', 글자가 짧으면 '본문이 짧아 요약하지 않았어요', 못 읽었으면 그 까닭.
 export const SHORT_SUMMARY_TEXT = '본문이 짧아 요약하지 않았어요';
+// READ-수정늘있음(사용자 요청 2026-11-28 "원문을 못 가져왔을 경우 내가 직접 복붙해서 원문을 넣고 저장"): 본문이 없는 글(지난 기사·못 읽은 글)은
+// 요약 칸에 이 한 줄 + [수정](원문 칸 ⋯ [수정]과 같은 칸 — 붙여 넣고 저장하면 내 직접 수정본이 그 글 원문, 그 본문으로 요약).
+export const NO_BODY_SUMMARY_TEXT = '본문이 없어 요약하지 않아요';
+// 공용 원문이 요약 재료가 못 되는 글인가(본문 없음·못 읽음·짧음). 그런 글은 내 직접 수정본을 저장하면 서버(ai-assist now_detail)가 그 본문으로 요약한다 —
+// 화면은 저장 뒤 요약을 다시 묻는다. 공용 원문이 재료인 글은 직접 수정해도 요약을 다시 만들지 않는다(서버와 같은 판단).
+export const editFeedsSummary = b => !!b && !b.failedLoad && (b.state === 'failed' || bodyShort(b));
 export function noMaterialLine(b, fallback = '') {
   if (handNoText(b)) return '본문 없음';
   if (b && b.state === 'failed') return b.reason || fallback;
@@ -625,7 +659,7 @@ export function handError(e) {
   if (e?.status === 409 && /URL_TAKEN/.test(code)) return '그 주소의 기사가 이미 있어요 · 그 주소로 다시 저장해 주세요';
   if (e?.status === 413 && /PHOTO_TOO_LARGE/.test(code)) return '사진은 한 장 10MB까지';
   if (e?.status === 415) return 'jpg·png·webp·gif 사진만 넣을 수 있어요';
-  if (e?.status === 424) return '구글 드라이브 연결이 필요해요 · 자료실에서 연결';
+  if (e?.status === 424) return '구글 드라이브 연결이 필요해요 · 업무 자료에서 연결';
   if (e?.status === 409 && /DRIVE_FOLDER_SHARED/.test(code)) return "구글 드라이브 '뉴스 사진' 폴더가 공유돼 있어 올리지 않았어요";
   if (e?.status === 409 && /DRIVE_FOLDER_MISSING/.test(code)) return '구글 드라이브 노트 첨부 폴더가 아직 없어요 · 노트에 파일을 한 번 붙인 뒤 다시';
   if (e?.status === 400 || e?.status === 413) return '넣은 값이 너무 길거나 모양이 달라요';

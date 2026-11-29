@@ -7,6 +7,7 @@ import {openHome} from './helpers/home-entry.mjs';
 import {installTgServer,telegramRows,F,T} from './helpers/tg-room-day-server.mjs';
 import {installViewPrefsServer} from './helpers/view-prefs-server.mjs';
 import {screenFind} from './helpers/screen-find.mjs';
+import {clickView} from './helpers/shell-navigation.mjs';
 const SB='https://xmlkxfjeagycwttklxjw.supabase.co';
 const A6='room-a|2026-10-06',A5='room-a|2026-10-05',A0='room-a|2026-09-20';
 
@@ -22,8 +23,7 @@ async function fixture(page,{width=1440,prefs=null}={}){
  return {errors,writes,server,prefs:saved||home.prefs};
 }
 async function openTelegram(page,width){
- if(width>=761&&width!==884){const item=page.locator('#appView>.app-nav').getByRole('link',{name:'텔레그램 소식',exact:true});await expect(item).toBeVisible();await item.click();}
- else if(width<760){await page.locator('#mobileMenuTab').click();await page.locator('#mobileMenu nav').getByRole('button',{name:'텔레그램 소식',exact:true}).click();}
+ if(width!==884)await clickView(page,'telegram'); // NAV-파일·읽기합침 D: 내 프로필 메뉴 안 줄
  else{await page.waitForFunction(()=>!!window.KPTURouter?.go);await page.evaluate(()=>window.KPTURouter.go('telegram'));}
  await expect(page.locator('#telegramView')).toBeVisible();
  await expect(page.locator('#telegramView [data-tg-rd]').first()).toBeVisible();

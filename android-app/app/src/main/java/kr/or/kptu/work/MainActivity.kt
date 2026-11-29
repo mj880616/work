@@ -1500,6 +1500,17 @@ class MainActivity : ComponentActivity() {
                 } catch (e: Exception) {
                     PhoneFilesRules.doneMessage(false, "rename", error = code(e, "rename"))
                 })
+                is PhoneFilesRules.Write.Move -> answer(try {
+                    PhoneFilesRules.doneMessage(true, "move", PhoneFilesWrite.move(app, w), 1)
+                } catch (e: Exception) {
+                    PhoneFilesRules.doneMessage(false, "move", error = code(e, "move"))
+                })
+                is PhoneFilesRules.Write.Rmdir -> answer(try {
+                    val (gone, why) = PhoneFilesWrite.rmdir(w)
+                    PhoneFilesRules.doneMessage(gone > 0, "rmdir", count = gone, error = if (gone > 0) why else why.ifEmpty { "write" })
+                } catch (e: Exception) {
+                    PhoneFilesRules.doneMessage(false, "rmdir", error = code(e, "rmdir"))
+                })
                 is PhoneFilesRules.Write.Trash -> try {
                     if (Build.VERSION.SDK_INT < 30) throw PhoneFilesWrite.Failed("unsupported")
                     val plan = PhoneFilesWrite.trashPlan(app, w)

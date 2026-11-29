@@ -2,6 +2,7 @@ import { test, expect } from '@playwright/test';
 import { mkdirSync } from 'node:fs';
 import { start, openFiles, phoneFolder, enterRow } from './helpers/files-server.mjs';
 import { installViewPrefsServer } from './helpers/view-prefs-server.mjs';
+import { touchDrag } from './helpers/touch-drag.mjs';
 // S49-51 FILES-통합 3단계 '이 폰'(명진 결정 H-1 모든 파일 접근). S50-33: [최근](H-7 섞기)은 화면에서 뺐다.
 // 폰 앱(412, 앱 다리 흉내 + __phone/…/files/ 가로채기 흉내): [이 폰] 아이콘 → 허락 전이면 설정 안내·pfiles:ask → 앱이 '켜짐'을 알리면
 // 나무 뿌리 줄에 '이 폰', 폴더 안 목록·미리보기(폰 안에서 읽음),
@@ -32,8 +33,10 @@ const PHONE = {
 const TEXT = '폰 안 가짜 글';
 
 // write = 앱 3-③ 판 흉내(새 폴더·이름·휴지통·받기). 폰 쪽 상태는 Node(st.fs)에 두고 __phone 읽기와 같은 것을 본다.
-async function phoneApp(page, { granted = false, write = false } = {}) {
-  const st = { reads: [], granted, ops: [], fs: JSON.parse(JSON.stringify(PHONE)), saved: {} };
+// mv·rmdir = 0.5.33+ 앱 흉내(폰 안 옮기기 move 한 번 · 빈 폴더 지우기 rmdir). extra = 더 둘 폴더({경로: [줄…]}), sneak = rmdir 직전에 파일이 새로 생기는 폴더.
+async function phoneApp(page, { granted = false, write = false, mv = false, rmdir = false, extra = null } = {}) {
+  const st = { reads: [], granted, ops: [], fs: { ...JSON.parse(JSON.stringify(PHONE)), ...(extra || {}) }, saved: {}, sneak: new Set() };
+  const parentOf = p => (p.includes('/') ? p.replace(/\/[^/]*$/, '') : '');
   if (write) {
     let saving = null;
     const numbered = (dir, name) => { const taken = st.fs[dir].map(e => e.n.toLowerCase()); if (!taken.includes(name.toLowerCase())) return name; const m = /^(.*?)(\.[A-Za-z0-9]{1,10})?$/.exec(name); for (let i = 2; ; i++) { const n = `${m[1]} (${i})${m[2] || ''}`; if (!taken.includes(n.toLowerCase())) return n; } };
@@ -46,6 +49,28 @@ async function phoneApp(page, { granted = false, write = false } = {}) {
         if (o.op === 'mkdir') { const p = o.dir ? `${o.dir}/${o.name}` : o.name; st.fs[o.dir || ''].push({ p, n: o.name, d: true, s: 0, m: ms('2026-10-06T00:40:00Z') }); st.fs[p] = []; return done({ ok: true, op: 'mkdir', path: p, count: 1 }); }
         if (o.op === 'rename') { const dir = o.path.replace(/\/[^/]*$/, ''); const e = st.fs[dir].find(x => x.p === o.path); e.n = o.name; e.p = `${dir}/${o.name}`; return done({ ok: true, op: 'rename', path: e.p, count: 1 }); }
         if (o.op === 'trash') { for (const p of o.paths) { const dir = p.replace(/\/[^/]*$/, ''); st.fs[dir] = st.fs[dir].filter(x => x.p !== p); } return done({ ok: true, op: 'trash', count: o.paths.length }); }
+        if (o.op === 'move' && mv) {
+          const from = o.path, dir = o.dir || '', pdir = parentOf(from), e = st.fs[pdir]?.find(x => x.p === from);
+          if (!e) return done({ ok: false, op: 'move', error: 'not_found' });
+          const clash = st.fs[dir].some(x => x.n.toLowerCase() === e.n.toLowerCase());
+          if (clash && !o.numbered) return done({ ok: false, op: 'move', error: 'exists' });
+          const name = clash ? numbered(dir, e.n) : e.n, to = dir ? `${dir}/${name}` : name;
+          st.fs[pdir] = st.fs[pdir].filter(x => x !== e);
+          if (e.d) for (const k of Object.keys(st.fs)) if (k === from || k.startsWith(from + '/')) { st.fs[to + k.slice(from.length)] = st.fs[k].map(x => ({ ...x, p: to + x.p.slice(from.length) })); delete st.fs[k]; }
+          st.fs[dir].push({ ...e, p: to, n: name });
+          return done({ ok: true, op: 'move', path: to, count: 1 });
+        }
+        if (o.op === 'rmdir' && rmdir) {
+          let gone = 0, why = '';
+          for (const p of o.paths) {
+            if (st.sneak.has(p)) st.fs[p].push({ p: `${p}/가짜 새로 생긴.jpg`, n: '가짜 새로 생긴.jpg', d: false, s: 3, m: ms('2026-10-06T00:55:00Z'), t: 'image/jpeg' });
+            const keys = Object.keys(st.fs).filter(k => k === p || k.startsWith(p + '/'));
+            if (keys.some(k => st.fs[k].some(x => !x.d))) { why ||= 'not_empty'; continue; }
+            for (const k of keys) delete st.fs[k];
+            st.fs[parentOf(p)] = st.fs[parentOf(p)].filter(x => x.p !== p); gone++;
+          }
+          return done({ ok: gone > 0, op: 'rmdir', count: gone, ...(why ? { error: why } : {}) });
+        }
         return done({ ok: false, op: o.op, error: 'bad' });
       }
       if (text.startsWith('pfiles:save:begin:')) { const o = JSON.parse(text.slice(18)); if (o.confirm !== true) return save({ ok: false, step: 'begin', error: 'bad' }); saving = { ...o, parts: [] }; return save({ ok: true, step: 'begin' }); }
@@ -60,11 +85,11 @@ async function phoneApp(page, { granted = false, write = false } = {}) {
       return '';
     });
   }
-  await page.addInitScript(({ key, granted, write }) => {
+  await page.addInitScript(({ key, granted, write, mv, rmdir }) => {
     const listeners = [];
     window.__pfilesSent = [];
     let all = granted;
-    const tell = () => setTimeout(() => listeners.forEach(fn => fn({ data: `pfiles:state:${JSON.stringify(all ? { v: write ? 2 : 1, write, can: true, all: true, key } : { v: 1, can: true, all: false })}` })), 0);
+    const tell = () => setTimeout(() => listeners.forEach(fn => fn({ data: `pfiles:state:${JSON.stringify(all ? { v: write ? 2 : 1, write, ...(mv ? { mv: true } : {}), ...(rmdir ? { rmdir: true } : {}), can: true, all: true, key } : { v: 1, can: true, all: false })}` })), 0);
     // 설정에서 '모든 파일 접근'을 켜고 돌아온 것처럼(앱 onResume): 시험이 부르면 켜짐을 알린다.
     window.__pfilesGrant = () => { all = true; tell(); };
     const prev = window.KPTUAppShell;
@@ -77,7 +102,7 @@ async function phoneApp(page, { granted = false, write = false } = {}) {
       },
       addEventListener(type, fn) { if (type === 'message') listeners.push(fn); prev?.addEventListener?.(type, fn); },
     };
-  }, { key: KEY, granted, write });
+  }, { key: KEY, granted, write, mv, rmdir });
   await page.route('**/__phone/**', r => {
     const u = new URL(r.request().url());
     st.reads.push(u.pathname.replace(/^.*__phone\/[^/]+\//, '') + u.search);
@@ -298,7 +323,7 @@ test.describe('폰 앱 412', () => {
     const menu = page.locator('#rowMenu'), sheet = root(page).locator('[data-fx-dest]');
     // ① 원드라이브 '가짜 문서함'(안에 파일 3개 + 하위 폴더 '가짜 2026'에 1개) ⋯ [복사] → 이 폰 Download.
     await tree(page).locator('[data-fx-fold="od:OD!1"] [data-fx-tmenu]').click();
-    await expect(menu.getByRole('button', { name: '자료실로 보내기' })).toBeVisible();
+    await expect(menu.getByRole('button', { name: '업무 자료로 보내기' })).toBeVisible();
     await menu.getByRole('button', { name: '복사', exact: true }).click();
     await sheet.locator('[data-fx-dest-twist="ph:"]').click();
     await expect(sheet.locator('[data-fx-dest-twist="ph:"]')).toHaveAttribute('aria-expanded', 'true');
@@ -329,6 +354,38 @@ test.describe('폰 앱 412', () => {
     expect(errors).toEqual([]);
   });
 
+  // FILES-옮기기한도없앰 ②(2026-11-29 사용자 "파일 500개 누구 맘대로 설정"): 이 폰 폴더(파일 600개·폴더 120개) → 원드라이브 폴더째 복사도 거절 없이,
+  //   받을 곳에 폴더 121개를 만들고 안의 파일 600개를 올리기 길에 넣는다. 한 파일 1GB 넘는 것만 그 이름으로 한 줄(나머지는 보냄).
+  test('앱 3-③ 판: 이 폰 폴더(파일 600개·폴더 120개) → 원드라이브 폴더째 복사 — 한도 안내 없음, 1GB 넘는 파일 하나만 안내', async ({ page }) => {
+    test.setTimeout(180000);
+    const { errors, server } = await start(page, 412);
+    const st = await phoneApp(page, { granted: true, write: true });
+    const at = ms('2026-10-02T00:00:00Z');
+    st.fs.Documents.push({ p: 'Documents/가짜 아주 큰.mp4', n: '가짜 아주 큰.mp4', d: false, s: 1.5 * 1024 ** 3, m: at, t: 'video/mp4' });
+    for (let i = 0; i < 120; i++) {
+      const p = `Documents/가짜 안 ${i}`;
+      st.fs.Documents.push({ p, n: `가짜 안 ${i}`, d: true, s: 0, m: at });
+      st.fs[p] = Array.from({ length: 5 }, (_, k) => ({ p: `${p}/가짜 ${i}-${k}.txt`, n: `가짜 ${i}-${k}.txt`, d: false, s: 10, m: at, t: 'text/plain' }));
+    }
+    server.jobsHold = true;
+    await installViewPrefsServer(page);
+    await page.reload();
+    await openFiles(page, 412);
+    await expect(chip(page, 'ph')).toHaveAttribute('aria-pressed', 'true');
+    const menu = page.locator('#rowMenu'), sheet = root(page).locator('[data-fx-dest]');
+    await tree(page).locator('[data-fx-fold="ph:Documents"] [data-fx-tmenu]').click();
+    await menu.getByRole('button', { name: '복사', exact: true }).click();
+    await sheet.locator('[data-fx-dest-pick="od:"]').first().click();
+    await sheet.locator('[data-fx-dest-go]').click();
+    await expect.poll(() => edgeCalls(server, 'upload_open').length, { timeout: 120000 }).toBe(600);
+    await expect(page.locator('#kptuNotice')).toContainText('폴더 1개 · 파일 600개 복사 시작', { timeout: 30000 });
+    await expect(page.locator('#kptuNotice')).toContainText("'가짜 아주 큰.mp4'는 한 파일 1GB가 넘어 보내지 않아요");
+    await expect(page.locator('body')).not.toContainText('너무 많아요');
+    expect(edgeCalls(server, 'mkdir')).toHaveLength(121);
+    expect(edgeCalls(server, 'upload_open').some(c => c.body.name === '가짜 아주 큰.mp4')).toBe(false);
+    expect(errors).toEqual([]);
+  });
+
   test('이미 허락된 앱: 열자마자 나무 뿌리에 이 폰, 폰을 못 읽으면 목록에 한 줄 안내', async ({ page }) => {
     const { errors } = await start(page, 412);
     await phoneApp(page, { granted: true });
@@ -340,6 +397,128 @@ test.describe('폰 앱 412', () => {
     await expect(tree(page).locator('.fx-root, [data-fx-box-tog]')).toHaveCount(3);
     await phoneFolder(page, 'ph');
     await expect(list(page)).toContainText('폰 저장 공간 허락이 꺼져 있어요(설정 › 모든 파일 접근)');
+    expect(errors).toEqual([]);
+  });
+});
+
+// FILES-옮기기한도없앰(사용자 신고 11/29: 폰 [파일] › 이 폰 › DCIM 아래 폴더를 꾹 눌러 끌어 [옮기기] → '폴더 안이 너무 많아요(파일 500개·폴더 100개까지)' 거절,
+// 빈 폴더 [휴지통] → '폴더는 빈 채로 남아요'로 안 지워짐). 0.5.33+ 앱: 폰 안 옮기기 = 앱 다리 move 한 번(안을 읽지 않음, 한도 없음) · [되돌리기],
+// 폴더 [휴지통] = 안 파일은 안드로이드 휴지통 + 비게 된 폴더는 rmdir(빈 것만). 이름은 모두 가짜.
+const BIG = 'DCIM/가짜 26년 6월 웨딩 스튜디오 A컷 고른 사진 원본 폴더';
+function dcim() {
+  const at = ms('2026-10-05T00:00:00Z'), fs = { DCIM: [], [BIG]: [], 'DCIM/가짜 받을 폴더': [], 'DCIM/가짜 웨딩 당일': [], 'DCIM/가짜 사진 3장': [], 'DCIM/가짜 사진 3장/가짜 빈 안쪽': [], 'DCIM/가짜 지우는 중': [] };
+  for (const d of [BIG, 'DCIM/가짜 받을 폴더', 'DCIM/가짜 웨딩 당일', 'DCIM/가짜 사진 3장', 'DCIM/가짜 지우는 중']) fs.DCIM.push({ p: d, n: d.slice(5), d: true, s: 0, m: at });
+  for (let i = 1; i <= 120; i++) {
+    const sub = `${BIG}/가짜 묶음 ${i}`;
+    fs[BIG].push({ p: sub, n: `가짜 묶음 ${i}`, d: true, s: 0, m: at });
+    fs[sub] = Array.from({ length: 5 }, (_, j) => ({ p: `${sub}/가짜 ${i}-${j}.jpg`, n: `가짜 ${i}-${j}.jpg`, d: false, s: 1000, m: at, t: 'image/jpeg' }));
+  }
+  fs['DCIM/가짜 사진 3장'].push({ p: 'DCIM/가짜 사진 3장/가짜 빈 안쪽', n: '가짜 빈 안쪽', d: true, s: 0, m: at },
+    ...[1, 2, 3].map(i => ({ p: `DCIM/가짜 사진 3장/가짜 ${i}.jpg`, n: `가짜 ${i}.jpg`, d: false, s: 1000, m: at, t: 'image/jpeg' })));
+  return fs;
+}
+const pfold = (page, p) => tree(page).locator(`[data-fx-fold="ph:${p}"]`).first();
+const notice = page => page.locator('#kptuNotice');
+
+test.describe('폰 앱 412 · 0.5.33 다리(move·rmdir)', () => {
+  test.use({ viewport: { width: 412, height: 915 }, userAgent: ANDROID.replace('0.5.0', '0.5.33'), hasTouch: true, isMobile: true });
+
+  test('이 폰 안 폴더(파일 600개·폴더 120개)를 꾹 눌러 끌어 [옮기기] → 한도 안내 없음 · move 한 번 · 하위로 보임 · [되돌리기]', async ({ page }) => {
+    test.setTimeout(120000);
+    const { errors } = await start(page, 412);
+    const st = await phoneApp(page, { granted: true, write: true, mv: true, rmdir: true, extra: dcim() });
+    st.fs[''].push({ p: 'DCIM', n: 'DCIM', d: true, s: 0, m: ms('2026-10-05T00:00:00Z') });
+    await installViewPrefsServer(page);
+    await page.reload();
+    await openFiles(page, 412);
+    await expect(chip(page, 'ph')).toHaveAttribute('aria-pressed', 'true');
+    await tree(page).locator('[data-fx-tog="ph:DCIM"]').click();
+    await expect(pfold(page, BIG)).toBeVisible();
+    await touchDrag(page, pfold(page, BIG), pfold(page, 'DCIM/가짜 받을 폴더'));
+    const ask = root(page).locator('[data-fx-dropask]');
+    await expect(ask).toBeVisible();
+    // 끌어 놓기 고르기: 단추 글자 한 줄 · 화면 안 · 28px(긴 폴더 이름이어도 안내 글이 먼저 줄어든다).
+    const m = await ask.evaluate(el => ({ right: el.getBoundingClientRect().right, vw: innerWidth,
+      btn: [...el.querySelectorAll('[data-fx-drop-go]')].map(b => { const r = b.getBoundingClientRect(); return { h: Math.round(r.height), right: r.right, w: Math.round(r.width), sw: b.scrollWidth, cw: b.clientWidth }; }) }));
+    expect(m.right).toBeLessThanOrEqual(m.vw);
+    for (const b of m.btn) { expect(b.h).toBe(28); expect(b.right).toBeLessThanOrEqual(m.vw); expect(b.sw).toBeLessThanOrEqual(b.cw); }
+    const readsBefore = st.reads.length;
+    await ask.locator('[data-fx-drop-go="move"]').click();
+    const moves = () => st.ops.filter(o => o.includes('"op":"move"'));
+    await expect.poll(moves).toEqual([`pfiles:op:{"op":"move","path":"${BIG}","dir":"DCIM/가짜 받을 폴더","confirm":true}`]);
+    await expect(notice(page)).toContainText('옮김');
+    await expect(notice(page)).not.toContainText('너무 많아요');
+    // 안을 하나씩 읽지 않았다(폴더 안 묶음 목록 읽기 없음) · 복사·휴지통·새 폴더 없음.
+    expect(st.reads.slice(readsBefore).filter(r => r.includes(encodeURIComponent('가짜 묶음')))).toEqual([]);
+    expect(st.ops.filter(o => /"op":"(mkdir|trash)"|pfiles:save/.test(o))).toEqual([]);
+    expect(st.fs['DCIM/가짜 받을 폴더/가짜 26년 6월 웨딩 스튜디오 A컷 고른 사진 원본 폴더/가짜 묶음 120']).toHaveLength(5);
+    await expect(pfold(page, BIG)).toHaveCount(0);
+    await tree(page).locator('[data-fx-tog="ph:DCIM/가짜 받을 폴더"]').click();
+    await expect(pfold(page, 'DCIM/가짜 받을 폴더/가짜 26년 6월 웨딩 스튜디오 A컷 고른 사진 원본 폴더')).toBeVisible();
+    // [되돌리기] = 원래 폴더로 다시 move 한 번.
+    const undo = page.locator('#kptuNotice:not([hidden]) button', { hasText: '되돌리기' });
+    await undo.click();
+    await expect.poll(moves).toHaveLength(2);
+    expect(moves()[1]).toBe(`pfiles:op:{"op":"move","path":"DCIM/가짜 받을 폴더/가짜 26년 6월 웨딩 스튜디오 A컷 고른 사진 원본 폴더","dir":"DCIM","confirm":true}`);
+    await expect(pfold(page, BIG)).toBeVisible();
+    expect(errors).toEqual([]);
+  });
+
+  test('이 폰 폴더 [휴지통]: 빈 폴더 = rmdir 한 번 · 파일 든 폴더 = 파일 휴지통 + 비게 된 폴더 삭제 · 지우는 사이 파일이 생기면 폴더 남음', async ({ page }) => {
+    test.setTimeout(120000);
+    const { errors } = await start(page, 412);
+    const st = await phoneApp(page, { granted: true, write: true, mv: true, rmdir: true, extra: dcim() });
+    st.fs[''].push({ p: 'DCIM', n: 'DCIM', d: true, s: 0, m: ms('2026-10-05T00:00:00Z') });
+    st.sneak.add('DCIM/가짜 지우는 중');
+    await installViewPrefsServer(page);
+    await page.reload();
+    await openFiles(page, 412);
+    await tree(page).locator('[data-fx-tog="ph:DCIM"]').click();
+    const menu = page.locator('#rowMenu'), ask = page.locator('.kptu-ask');
+    const del = async p => { await pfold(page, p).locator('[data-fx-tmenu]').click(); await menu.getByRole('button', { name: '휴지통', exact: true }).click(); };
+    // ① 처음부터 빈 폴더.
+    await del('DCIM/가짜 웨딩 당일');
+    await expect(ask).toContainText("빈 '가짜 웨딩 당일' 폴더를 삭제할까요?");
+    await ask.getByRole('button', { name: '삭제' }).click();
+    await expect(notice(page)).toContainText('폴더 삭제');
+    await expect(notice(page)).not.toContainText('빈 채로 남아요');
+    expect(st.ops.filter(o => o.includes('"op":"rmdir"'))).toEqual(['pfiles:op:{"op":"rmdir","paths":["DCIM/가짜 웨딩 당일"],"confirm":true}']);
+    expect(st.ops.filter(o => o.includes('"op":"trash"'))).toEqual([]);
+    await expect(pfold(page, 'DCIM/가짜 웨딩 당일')).toHaveCount(0);
+    // ② 파일 3개 + 빈 안쪽 폴더: 파일은 휴지통으로(한 번), 그 뒤 폴더째 지움.
+    await del('DCIM/가짜 사진 3장');
+    await expect(ask).toContainText("'가짜 사진 3장' 폴더를 삭제할까요? 안 파일 3개는 휴지통으로 가요");
+    await ask.getByRole('button', { name: '삭제' }).click();
+    await expect(notice(page)).toContainText('3개 휴지통으로 · 폴더 삭제');
+    expect(st.ops.filter(o => o.includes('"op":"trash"')).map(o => JSON.parse(o.slice(10)).paths.sort())).toEqual([['DCIM/가짜 사진 3장/가짜 1.jpg', 'DCIM/가짜 사진 3장/가짜 2.jpg', 'DCIM/가짜 사진 3장/가짜 3.jpg']]);
+    expect(st.ops.filter(o => o.includes('"op":"rmdir"'))[1]).toBe('pfiles:op:{"op":"rmdir","paths":["DCIM/가짜 사진 3장"],"confirm":true}');
+    await expect(pfold(page, 'DCIM/가짜 사진 3장')).toHaveCount(0);
+    // ③ 지우는 사이 새 파일이 생기면(다리가 빈 폴더만 지움) 폴더는 남고 이유 한 줄.
+    await del('DCIM/가짜 지우는 중');
+    await ask.getByRole('button', { name: '삭제' }).click();
+    await expect(notice(page)).toContainText('폴더 남음');
+    await expect(notice(page)).toContainText('폴더 안에 아직 파일이 있어');
+    await expect(pfold(page, 'DCIM/가짜 지우는 중')).toBeVisible();
+    expect(errors).toEqual([]);
+  });
+});
+
+test.describe('폰 앱 412 · 옛 다리(move·rmdir 없음)', () => {
+  test.use({ viewport: { width: 412, height: 915 }, userAgent: ANDROID, hasTouch: true, isMobile: true });
+
+  test('빈 폴더 [휴지통]은 지금 안내 그대로(폴더는 빈 채로 남아요) · rmdir을 보내지 않음', async ({ page }) => {
+    test.setTimeout(90000);
+    const { errors } = await start(page, 412);
+    const st = await phoneApp(page, { granted: true, write: true, extra: dcim() });
+    st.fs[''].push({ p: 'DCIM', n: 'DCIM', d: true, s: 0, m: ms('2026-10-05T00:00:00Z') });
+    await installViewPrefsServer(page);
+    await page.reload();
+    await openFiles(page, 412);
+    await tree(page).locator('[data-fx-tog="ph:DCIM"]').click();
+    await pfold(page, 'DCIM/가짜 웨딩 당일').locator('[data-fx-tmenu]').click();
+    await page.locator('#rowMenu').getByRole('button', { name: '휴지통', exact: true }).click();
+    await expect(notice(page)).toContainText("'가짜 웨딩 당일' 폴더 안에 보낼 파일이 없어요(폴더는 빈 채로 남아요");
+    expect(st.ops.filter(o => o.includes('rmdir'))).toEqual([]);
     expect(errors).toEqual([]);
   });
 });

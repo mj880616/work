@@ -20,8 +20,8 @@ test('PC: the top line sits above every screen in order, the account moved there
  const errors=[];page.on('pageerror',e=>errors.push(e.message));
  await openHome(page);
  await expect(line(page)).toBeVisible();
- const order=await line(page).evaluate(el=>[...el.children].map(c=>c.dataset.navToggle!==undefined?'nav':c.dataset.historyStep||(c.matches('.topline-where')?'where':c.dataset.searchSlot!==undefined?'search':c.dataset.screenTools!==undefined?'tools':c.dataset.quickAdd!==undefined?'add':c.dataset.toplineAccount!==undefined?'account':'?')));
- expect(order).toEqual(['nav','back','forward','where','search','tools','add','account']); // ORG-머리줄한줄(S70-53): 검색 칸 오른쪽 = 그 화면 만들기·⋯ 자리(screen-tools.js)
+ const order=await line(page).evaluate(el=>[...el.children].map(c=>c.dataset.navToggle!==undefined?'nav':c.dataset.historyStep||(c.matches('.topline-where')?'where':c.dataset.screenNote!==undefined?'note':c.dataset.searchSlot!==undefined?'search':c.dataset.screenTools!==undefined?'tools':c.dataset.quickAdd!==undefined?'add':c.dataset.toplineAccount!==undefined?'account':'?')));
+ expect(order).toEqual(['nav','back','forward','where','note','search','tools','add','account']); // ORG-머리줄한줄(S70-53): 검색 칸 오른쪽 = 그 화면 만들기·⋯ 자리(screen-tools.js). NEWS-머리한줄(S71-27): 위치 뒤 = 화면 이름 옆 작은 글(screen-find.js noteBox, 비면 자리째 없음)
  // SEARCH-전체검색: the slot (owned here) now holds only the search field mounted by global-search.js.
  await expect(page.locator('[data-search-slot] input[type="search"]')).toBeVisible();
  await expect(page.locator('[data-search-slot]>*')).toHaveCount(1);
@@ -98,7 +98,7 @@ test('PC: ‹ › are the router back and forward — the same path as the brows
  await forward(page).click();await expect(page.locator('#tasksView')).toBeVisible();await expect(forward(page)).toBeDisabled();
  // A move made by a menu after stepping back drops the forward part, as a browser would.
  await back(page).click();await expect(page.locator('#libraryView')).toBeVisible();
- await show(page,'meetings');await expect(forward(page)).toBeDisabled();
+ await show(page,'team');await expect(forward(page)).toBeDisabled(); // NAV-조직사업합침: 메뉴 한 번에 여는 화면
  // The browser's back is the same path: one browser back and one ‹ land where two ‹ would.
  await page.goBack();await expect(page.locator('#libraryView')).toBeVisible();await expect(forward(page)).toBeEnabled();
  await back(page).focus();await page.keyboard.press('Enter');
@@ -114,9 +114,9 @@ test('PC: 사업영역 창 안 고르기는 기록이 아니고, ‹ 는 창부�
  await page.setViewportSize({width:1280,height:800});
  await openHome(page);
  await show(page,'meetings');
- const label=page.locator('#reportWeekFilter .report-week-label');
+ const label=page.locator('#bizWeekBox .biz-week-nav .report-week-label');
  await expect(label).toBeVisible();const thisWeek=await label.textContent();
- await page.locator('#reportWeekFilter [data-report-week="prev"]').click();
+ await page.locator('#bizWeekBox [data-report-week="prev"]').click();
  await expect(label).not.toHaveText(thisWeek);
  await expect(back(page)).toBeEnabled();await expect(forward(page)).toBeDisabled();
  await clickView(page,'projects');await expect(page.locator('#areaWindow')).toBeVisible();
@@ -164,7 +164,7 @@ test('PC: where shows group › screen and the group word opens the group',async
  await expect(where(page).locator('[aria-current="page"]')).toHaveText('달력');
  // MTG-프로젝트합치기 ①: 사업영역 관리는 사업 보고 위 창이다. 위쪽 줄은 밑의 화면(사업 보고)을 가리키고, 창의 ✕로 사업 보고에 돌아온다.
  await show(page,'projects');
- await expect(page.locator('#areaWindow')).toBeVisible();await expect(where(page).locator('li').nth(0)).toHaveText('사업 관리');
+ await expect(page.locator('#areaWindow')).toBeVisible();await expect(where(page).locator('li').nth(0)).toHaveText('조직·사업'); // NAV-조직사업합침: 사업 관리는 [조직·사업] 안 큰 탭
  await page.locator('#areaWindow .area-window-close').click();await expect(page.locator('#areaWindow')).toBeHidden();
  await expect(page.locator('#meetingsView')).toBeVisible();
  await page.locator('#appView>.app-nav [data-basket-kind-nav="note"]').click();
@@ -173,23 +173,16 @@ test('PC: where shows group › screen and the group word opens the group',async
  await expect(where(page).locator('li')).toHaveText(['잊지 말기']);
 });
 
-test('PC: [+ 추가] opens the existing windows for 업데이트·할 일·노트·일정',async({page})=>{
+test('PC: [+ 추가] opens the existing windows for 할 일·노트·일정',async({page})=>{
  await page.setViewportSize({width:1280,height:800});
  await openHome(page);
  const add=page.locator('[data-quick-add]'),menu=page.locator('#toplineAddMenu');
  await add.click();await expect(menu).toBeVisible();
- await expect(menu.locator('button')).toHaveText(['잊지 말기','할 일','노트','일정','하루 기록','사업 보고']);
+ // QUICK-입력정리(2026-11-28): '잊지 말기' 줄은 없다.
+ await expect(menu.locator('button')).toHaveText(['할 일','노트','일정','하루 기록','사업 보고']);
  await expect(menu.locator('button').first()).toBeFocused();
  await page.keyboard.press('Escape');await expect(menu).toBeHidden();await expect(add).toBeFocused();
- // 업데이트 (ED③ 업데이트): the update's new big window (기록할 곳 line with 바구니(미분류), new editor, no [업데이트|노트] switch).
  // 노트 (ED③ 노트): the note's new big window (title row, new editor, no [업데이트|노트] switch).
- {
-  await add.click();await menu.getByRole('button',{name:'잊지 말기'}).click();
-  const editor=page.locator('#edWindow');await expect(editor).toBeVisible();
-  await expect(editor.locator('[data-edw-place]')).toContainText('잊지 말기(미분류)');
-  await expect(editor.locator('.ed-window-body .ProseMirror')).toBeVisible();
-  await page.keyboard.press('Escape');await expect(page.locator('#edWindow')).toHaveCount(0);
- }
  {
   await add.click();await menu.getByRole('button',{name:'노트'}).click();
   const win=page.locator('#edWindow');await expect(win).toBeVisible();await expect(win).toHaveAccessibleName('새 노트');

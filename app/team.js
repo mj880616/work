@@ -1,7 +1,7 @@
 import {waitHtml, emptyHtml, waitInlineHtml, failEl} from './wait-state.js';
 import {firstUseHtml} from './first-use.js'; // HELP-처음쓰는사람안내 ②: 사업영역도 사업 보고도 없을 때 사업 관리 목록 자리 안내
-import {openHelp} from './help-link.js';
 import {holdToast as kptuHoldToast,askConfirm} from './small-notice.js'; // UI-작은알림자리: #toast도 위쪽·2초·올려 두면 멈춤(시계 하나)
+import {installGooglePanelHead,setGooglePanelOpen} from './calendar-google-panel.js'; // CAL-머리한줄(S71-24): 구글 캘린더 칸 여닫기 주인
 import './enter-save.js'; // UI-엔터저장: shared Enter-to-save rule for the data-enter-save roots below
 import {formatMeetingTime,toMeetingISO,seoulParts,seoulDate,seoulDateKey,seoulClock} from './meeting-time.js';
 import './time-input.js';
@@ -24,6 +24,7 @@ let renderFilterChips,defaultReportAt,isPhotoFile,paintLocalPhotos,REPORT_VIEW_O
 import {within, isLoadTimeout} from './load-deadline.js';
 import {SPLIT_QUERY} from './screen-width.mjs'; // FOLD-넓은화면 2차: 사업 보고 '목록 | 결과' 칸 나누기 폭은 공용 판정 한 곳(600px~)
 import {word} from './brand/brand.mjs';
+import {mountScreenTools} from './screen-tools.js'; // BIZ-머리한줄: 사업 관리 첫 줄(#reportTop)을 폰·폴드 앱 머리 줄로
 import {registerScreenFind,refreshScreenFind,finderOf} from './screen-find.js'; // S70-57 UI-메뉴별검색: 맨 위 칸 '사업 관리에서 찾기'
 // FOLD-넓은화면 2차(S59-19, 요청함 11/06 01:18 ④): meetingPc = 칸 나누기(공용 판정 600px~ — 펼친 폴드·PC), meetingWide = [회의] 칸 세 칸(종류 | 차수 | 결과)을 쓰는 PC(1200px~, 홈 두 단·잊지 말기와 같은 경계),
 // meetingFramePc = 앱 틀이 PC(761px~)인지(아니면 폰 틀: 결과 칸은 아래 하단바만큼 짧게 붙는다, follow-pane.js narrow).
@@ -108,7 +109,9 @@ function publishProjects(){if(window.KPTUProjectCatalog&&workspace?.id&&user?.id
 function showOnly(id){document.body.classList.toggle('kptu-workspace-shell',id==='appView');['accessDeniedView','appView','bootView'].forEach(x=>{const el=$('#'+x);if(!el)return;const active=x===id;el.classList.toggle('hidden',!active);el.inert=!active;el.setAttribute('aria-hidden',active?'false':'true')})}
 function showWorkspaceError(){const view=$('#bootView');if(!view)return;view.classList.remove('boot-quiet');view.querySelector('h2').textContent='업무 공간을 열 수 없어요.';view.querySelector('p').textContent='연결 상태를 확인한 뒤 다시 시도하거나 로그아웃해 주세요.';$('#bootErrorActions')?.classList.remove('hidden');showOnly('bootView')}
 function enhanceDom(){
-  const toolbar=$('#calendarView .calendar-toolbar');if(toolbar&&!$('#googleCalendarControls'))toolbar.insertAdjacentHTML('beforebegin',`<details id="googleCalendarPanel" class="calendar-google-panel"><summary><span>구글 캘린더</span><span id="googleAccountLabel" class="updated"></span></summary><div id="googleCalendarControls" class="google-bar"><button id="googleConnectBtn" class="secondary" type="button">구글 캘린더 연결</button></div><div id="googleCalendarList" class="google-cal-list hidden"></div></details>`);
+  // CAL-머리한줄(S71-24): 여는 단추는 화면 이름 줄 [구글 캘린더 ▾](calendar-google-panel.js가 주인), 칸은 일정 상자 맨 위. 연결 계정은 칸 안 첫 줄.
+  const toolbar=$('#calendarView .calendar-toolbar');if(toolbar&&!$('#googleCalendarControls'))toolbar.insertAdjacentHTML('beforebegin',`<div id="googleCalendarPanel" class="calendar-google-panel" role="region" aria-label="구글 캘린더" hidden><p class="calendar-google-account">연결 계정 <span id="googleAccountLabel" class="updated"></span></p><div id="googleCalendarControls" class="google-bar"><button id="googleConnectBtn" class="secondary" type="button">구글 캘린더 연결</button></div><div id="googleCalendarList" class="google-cal-list hidden"></div></div>`);
+  installGooglePanelHead($('#calendarView'));
 }
 async function logout(){try{if(session)await api('/auth/v1/logout',{method:'POST'})}catch{}saveSession(null);if(!window.KPTUAuthGate)location.replace('./login/')}
 window.KPTUTeamAuth={logout};
@@ -136,14 +139,19 @@ async function loadForView(view){
      spaces=await api('/rest/v1/app_spaces?workspace_id=eq.'+wid+'&select=*&order=sort_order.asc,created_at.asc');
      fillSelects();
    }else if(view==='meetings'){
+     // RULE-한번에그리기: 머리 줄 고르기 상자([종류 ▾][사업영역 ▾][기간 ▾][보기 ▾])와 회의명 묶음은 사업영역 나무·회의명 정리·보고 연결을
+     // 받아야 정해진다. 전에는 먼저 그린 뒤 사업영역 나무가 오면 [사업영역 ▾]가 끼어들어(3개 → 4개) 줄이 밀렸다. 이제 다 받은 뒤 한 번 그린다
+     // (화면 불러오기 도구가 이 약속을 기다린 뒤 화면을 보인다). 못 읽은 것은 지금처럼 빼고 그린다.
      [spaces,meetings,documents]=await Promise.all([
        api('/rest/v1/app_spaces?workspace_id=eq.'+wid+'&select=*&order=sort_order.asc,created_at.asc'),
        readMeetings(api,wid),
        readDocuments(api,wid),
-       reportKit()
+       reportKit(),
+       fetchAreaTree()
      ]);
+     if(readNameSorts)nameSortsAsked=true;
+     await Promise.all([loadReportLinks(),readNameSorts?Promise.resolve().then(readNameSorts).catch(()=>null):null]);
      publishProjects();fillSelects();restoreReportPlace();renderMeetings();
-     void loadReportLinks().then(()=>{if(teamViewLoaded.has('meetings'))renderMeetings()});
    }
    teamViewLoaded.add(view);
    return true;
@@ -304,7 +312,10 @@ function pickReportDay(day,scroll){reportDay=day;renderMeetings();if(scroll)$('#
 // MTG-프로젝트합치기 2단계: 칸 칩 아래 사업영역 칩([전체]·1단 사업영역·[꼬리표 없음 n]). 예전 프로젝트 화면 대신 여기서 사업영역별로 걸러 본다.
 // 사업영역 = 프로젝트 트리(고르기 창과 같은 읽기 loadReportPlaces). 트리를 못 읽었으면 칩 줄을 숨기고 거르지 않는다. 고른 칩은 이 화면이 열린 동안만.
 let areaChip='all',areaTree=null,areaTreeLoading=false;
-function loadAreaTree(){if(areaTree||areaTreeLoading)return;areaTreeLoading=true;import('./report-places-sheet.js').then(s=>s.loadReportPlaces()).then(p=>{areaTree=p?.projects||[];renderAreaChips()},()=>{}).finally(()=>{areaTreeLoading=false})}
+// fetchAreaTree: 받기만(그리지 않음) — 사업 관리 첫 그림 전에 기다린다(loadForView). loadAreaTree: 첫 받기가 실패했을 때 그 뒤 다시 받아 그린다.
+let areaTreeFlight=null;
+function fetchAreaTree(){if(areaTree)return Promise.resolve(areaTree);return areaTreeFlight||=import('./report-places-sheet.js').then(s=>s.loadReportPlaces()).then(p=>{areaTree=p?.projects||[];return areaTree},()=>null).finally(()=>{areaTreeFlight=null})}
+function loadAreaTree(){if(areaTree||areaTreeLoading)return;areaTreeLoading=true;fetchAreaTree().then(tree=>{if(tree)renderAreaChips()}).finally(()=>{areaTreeLoading=false})}
 function areaMatch(list){if(!areaTree||areaChip==='all')return list;const roots=areaRoots(areaTree);return list.filter(m=>matchesAreaChip(m,areaChip,roots))}
 // 목록 줄의 작은 글자는 직접 단 꼬리표만(옛 보고에 빌려 보이는 꼬리표는 보기 면에만).
 function areaNameOf(m){if(!areaTree)return '';const id=areaIdOf(m),x=id&&areaTree.find(r=>String(r.project.id)===id);return x?[x.path,x.project.name].filter(Boolean).join(' › '):''}
@@ -349,25 +360,27 @@ function pickWeek(from){reportWeek=from||null;reportWeekIn=todayWeek()}
 function weekMatch(list){return weekOn()?inReportWeek(list,currentWeek()):rangeOn()?inRange(list,reportRange.from,reportRange.to):list}
 function applyPeriodPref(){if(reportPeriodChosen)return;const p=periodFromPref(viewPrefs.get('report_period'));reportPeriod=p.mode;if(p.mode==='range')reportRange={from:p.from,to:p.to}}
 function setPeriod(mode,range=null){reportPeriodChosen=true;reportPeriod=mode;if(range)reportRange=range;periodPanel='';periodDraft=null;isoDraft=null;meetingSelectedId=null;viewPrefs.set('report_period',prefFromPeriod({mode,...(mode==='range'?reportRange:{})}),{rejectable:true});renderMeetings({resetList:true})}
-function renderReportWeek(){const host=$('#reportWeekFilter'),bar=host?.parentElement,pickHost=$('#reportPeriodPick');if(!host)return;const show=reportView==='list'&&meetings.length>0;if(bar)bar.hidden=!show;if(pickHost)pickHost.hidden=!show;if(!show){host.innerHTML='';if(pickHost)pickHost.innerHTML='';paintReportFilterChip();return}
-  const mode=rangeOn()||reportPeriod!=='range'?reportPeriod:'all',list=filterByReportKind(meetings,reportChip),inList=mode==='week'?inReportWeek(list,currentWeek()):mode==='range'?inRange(list,reportRange.from,reportRange.to):list,none=undatedCount(inList),n=inList.length-none,count=`<small class="report-week-count"><span class="rw-sep">· </span>${n}건${none?`<span class="rw-none"> · ${NO_WHEN} ${none}</span>`:''}</small>`;
+// BIZ-머리한줄(S71-23, 사용자 11/26 "시안 한줄 좋아"): 첫 줄(#reportTop — 폰·폴드는 앱 머리 줄, PC는 화면 안 한 줄)에는 건수만('n건', 정한 기간이면 기간 글자·×도).
+// 주 넘기기 ‹ 11.23~11.29 ›는 아래 '이번 주 주간 보고' 상자 제목 줄로 옮겼다 — 글자는 여기서 만들어 상자에 넘기고(syncWeekBox → weekly-summary-table.js가 놓기만), 누름도 여기서 받는다.
+// 주 상태(reportWeek 등)의 주인은 그대로 이 파일 하나다. 기간 정하기·주차 고르기 작은 창은 첫 줄 아래 칸(#reportWeekFilter)에.
+let weekNavHtml='';
+function renderReportWeek(){const host=$('#reportWeekFilter'),bar=host?.parentElement,pickHost=$('#reportPeriodPick'),countEl=$('#reportCount');if(!host)return;const show=reportView==='list'&&meetings.length>0;if(pickHost)pickHost.hidden=!show;if(countEl)countEl.hidden=!show;
+  if(!show){host.innerHTML='';if(bar)bar.hidden=true;if(pickHost)pickHost.innerHTML='';if(countEl)countEl.innerHTML='';weekNavHtml='';paintReportFilterChip();return}
+  const mode=rangeOn()||reportPeriod!=='range'?reportPeriod:'all',list=filterByReportKind(meetings,reportChip),inList=mode==='week'?inReportWeek(list,currentWeek()):mode==='range'?inRange(list,reportRange.from,reportRange.to):list,none=undatedCount(inList),n=inList.length-none,count=`<span class="report-week-count">${n}건${none?`<span class="rw-none"> · ${NO_WHEN} ${none}</span>`:''}</span>`;
   const thisWeek=weekOf(seoulDateKey()).from,numbered=mode==='week'&&weekNumbered,away=mode==='week'&&(currentWeek()!==thisWeek||numbered),held=mode==='range'&&!periodPanel,value=periodPanel||(away||held?'':mode);
-  // BIZ-위쪽정돈(B안, 11/09): 기간 고르기 상자는 둘째 줄(회의·사업영역 옆), 주 넘기기 ‹ ›는 셋째 줄. 주를 고르는 곳은 이 한 곳이고 '이번 주 주간보고' 칸도 이 주를 따른다.
   const pick=`<select class="report-top-select report-period-select" data-report-period aria-label="기간 선택"><option value="" hidden>${held?'정한 기간':numbered?weekNumberName(currentWeek()):'주 단위'}</option>${PERIOD_CHOICES.map(([v,t])=>`<option value="${v}">${t}</option>`).join('')}</select>`;
-  let nav='';
-  if(mode==='week')nav=`<button type="button" class="icon-btn" data-report-week="prev" aria-label="이전 주">‹</button><span class="report-week-label" aria-live="polite">${numbered?`${weekNumberName(currentWeek())} · `:''}${weekLabelHtml(currentWeek())}</span><button type="button" class="icon-btn" data-report-week="next" aria-label="다음 주">›</button>${count}`;
-  else if(mode==='all')nav=`<span class="report-week-label" aria-live="polite">전체</span>${count}`;
-  else nav=`<span class="report-week-label" aria-live="polite">${esc(rangeLabel(reportRange.from,reportRange.to))}</span><button type="button" class="icon-btn report-period-x" data-report-week="clear" aria-label="기간 삭제">×</button>${count}`;
+  // 상자 제목 줄의 주 넘기기: 날짜는 요일 없이 '11.23~11.29'(시안). 주차 고르기로 고른 주면 앞에 'n주차 · '.
+  weekNavHtml=mode==='week'?`<button type="button" class="icon-btn" data-report-week="prev" aria-label="이전 주">‹</button><span class="report-week-label" aria-live="polite">${numbered?`${esc(weekNumberName(currentWeek()))} · `:''}${esc(reportWeekLabel(currentWeek()).replace(/\(.\)/g,''))}</span><button type="button" class="icon-btn" data-report-week="next" aria-label="다음 주">›</button>`:'';
+  const lead=mode==='range'?`<span class="report-week-label">${esc(rangeLabel(reportRange.from,reportRange.to))}</span><button type="button" class="icon-btn report-period-x" data-report-week="clear" aria-label="기간 삭제">×</button>`:'';
+  if(countEl)countEl.innerHTML=lead+count;
   let panel='';
   if(periodPanel==='range')panel=rangePanelHtml(periodDraft||(periodDraft=reportRange?{...reportRange,key:''}:{from:'',to:'',key:''}),quickRanges(seoulDateKey(),meetings));
   else if(periodPanel==='isoweek')panel=weekNumberPanelHtml(isoDraft||(isoDraft=isoPick(weekOn()?currentWeek():thisWeek)),seoulDateKey(),firstReportDay());
-  // 작은 창은 기간 고르기 상자(둘째 줄) 바로 아래, 주 줄 위.
-  host.innerHTML=`${panel}<div class="report-week-nav">${nav}</div>`;
+  // 작은 창은 첫 줄 바로 아래 칸 하나(열린 동안만 보임).
+  host.innerHTML=panel;if(bar)bar.hidden=!panel;
   if(pickHost){pickHost.innerHTML=pick;const sel=pickHost.querySelector('[data-report-period]');sel.value=value;sel.classList.toggle('is-on',mode!=='week'||away)}
   paintReportFilterChip();
 }
-// S71-10(명진 11/26 '한 줄에 우겨넣고 싶어'): 주 줄은 첫 줄 안에 선다. 요일 '(월)'·'(일)'은 따로 감싸, 줄이 모자라면 report-filter-chip.js가 .report-top에 붙이는 단계(is-week-short)에서 빠진다(글자 원문은 그대로).
-const weekLabelHtml=from=>esc(reportWeekLabel(from)).replace(/\((.)\)/g,'<span class="rw-dow">($1)</span>');
 const isoPick=from=>{const w=isoWeekOf(from);return {year:w.year,week:w.week}};
 function firstReportDay(){let first='';for(const m of meetings){const d=reportDayOf(m);if(d&&(!first||d<first))first=d}return first}
 function reportWeekClick(e){
@@ -386,6 +399,11 @@ function reportWeekClick(e){
     else if(to==='week'||to==='clear'){weekNumbered=false;setPeriod('week')}
     else{pickWeek(shiftDays(currentWeek(),to==='next'?7:-7));meetingSelectedId=null;renderMeetings({resetList:true})}
   }))renderReportWeek()}
+// BIZ-머리한줄: 상자 제목 줄의 ‹ ›(weekly-summary-table.js가 놓은 글자) 누름. 다시 그린 뒤 같은 쪽 단추로 초점을 돌려 키보드로 이어 넘길 수 있게.
+function reportWeekBoxClick(e){const b=e.target.closest?.('[data-report-week]');if(!b)return;const to=b.dataset.reportWeek;reportWeekClick(e);if(to==='prev'||to==='next')$(`#bizWeekBox [data-report-week="${to}"]`)?.focus({preventScroll:true})}
+// BIZ-머리한줄: 첫 줄(#reportTop)은 폰·폴드(~760px)에서 앱 머리 줄 [W 사업 관리] 오른쪽으로 가고(공용 자리 screen-tools.js), PC는 화면 안 한 줄 그대로.
+// [+](.report-head-actions)는 머리 줄에서 찾기 오른쪽 맨 끝에 따로 선다(SAVED-머리한줄 '… · 찾기 · [+]', S71-43 — screen-tools.js {end}).
+function mountReportTop(){const el=$('#reportTop');if(el)mountScreenTools('meetings',el,{wide:false,end:el.querySelector('.report-head-actions')})} // 정적 불러오기: 화면이 보이기 전에 자리를 정해 첫 줄이 화면 안에 잠깐 보였다 옮겨 가지 않게
 function reportPeriodPick(e){const sel=e.target.closest?.('[data-report-period]');if(!sel)return;const to=sel.value;
   if(to==='range'||to==='isoweek'){periodPanel=to;periodDraft=null;isoDraft=null;renderReportWeek();return}
   if(!leaveReport(()=>{weekNumbered=false;if(to==='all')setPeriod('all');else if(to==='week'){pickWeek(null);setPeriod('week')}}))renderReportWeek()}
@@ -422,7 +440,9 @@ function renderMeetingRows(box){renderMeetingTypeOptions();const chip=reportChip
 // 창을 아직 못 불러왔으면 이 한 줄이 보이고, 창이 준비되면(kptu:report-detail-ready) 바로 바뀐다.
 const meetingResult=()=>`<div class="mcol-wait" data-mcol-pending>${waitHtml({rows:5})}</div>`;
 function undockReport(){window.KPTUMeetingRoundDetail?.undock?.()}
-function dockReport(){const slot=$('#meetingList #mcolResult'),id=slot?.dataset.meetingResult,api=window.KPTUMeetingRoundDetail;if(!slot||!id||!api?.dock)return;void api.dock(slot,id)}
+// S71-73: 다른 화면(조직·사업 상세 등) 위에 창으로 떠 있는 사업 보고는, 안 보이는 사업 보고 화면 칸이 다시 그려져도(저장 뒤 목록 다시 읽기) 가져가지 않는다.
+// 가져가면 창이 사라지고 저장 뒤 알림(kptu:meetings-changed)이 끊겨 아래 상세가 옛 연결을 보인다. 창을 닫으면 kptu:report-pane-free로 다시 앉힌다.
+function dockReport(){const slot=$('#meetingList #mcolResult'),id=slot?.dataset.meetingResult,api=window.KPTUMeetingRoundDetail;if(!slot||!id||!api?.dock)return;const open=document.querySelector('#meetingRoundDetailModal');if(open&&open.parentElement!==slot&&!open.classList.contains('hidden')&&!slot.getClientRects().length)return;void api.dock(slot,id)}
 for(const name of ['kptu:report-detail-ready','kptu:report-pane-free'])window.addEventListener(name,()=>{if(meetingPc?.matches&&teamViewLoaded.has('meetings'))dockReport()});
 // UI-상단줄제목: the 사업 보고 shown on the right goes to the PC top line's place (kptu:where-item, topbar-actions.js), named like the result head (name + round); null when none.
 function meetingWhere(m){const round=m&&(reportKindOf(m)===DEFAULT_KIND||hasRound(m)||meetingShortName(m))?roundLabel(m):'';window.dispatchEvent(new CustomEvent('kptu:where-item',{detail:{view:'meetings',name:m?[meetingName(m)||'이름 없음',round].filter(Boolean).join(' '):null,trail:m?[{name:reportChip===ALL_KINDS?'전체':reportKindLabel(reportChip),step:'chip:'+reportChip}]:[]}}))}
@@ -458,7 +478,7 @@ const areaNone=()=>areaCount()===0;
 // 사업영역 수는 공용 목록(areaCount, 사업영역 관리 창에서 만들면 바로 바뀜)으로 본다. 모르면(null) 안내를 내지 않는다.
 const meetingsEmpty=()=>areaCount()===0&&!meetings.length;let meetingsEmptyDrawn=false;
 function syncWeekBox(){const el=$('#bizWeekBox');if(!el)return;/* BIZ-빈표잠깐보임다시: 칸은 사업영역 수를 안 뒤에만 보인다(모르면 보이지 않음). 보일 때는 부품이 같은 순간에 그린다 —
- 사업영역이 있으면 표 모양 자리 → 표(BIZ-주간칸밀림), 0개면 안내 한 줄. 칸 안을 그리는 곳은 부품(weekly-summary-table.js) 하나, index.html에는 표 모양이 없다. */ const n=areaCount();el.hidden=reportView!=='list'||n===null||!weekBoxKit||meetingsEmpty();if(weekBoxFailed&&!weekBoxKit&&reportView==='list'){weekBoxFailed=false;toast('주간 보고 칸을 열지 못했어요.')}if(el.hidden)return;const many=!weekOn(),week=many?todayWeek():currentWeek();weekBoxKit.mountWeekSummary(el,{meetings:()=>meetings,week,fold:many,auto:weekAuto,visit:weekVisit,onFold:weekBoxFolded,areas:areaCount})}
+ 사업영역이 있으면 표 모양 자리 → 표(BIZ-주간칸밀림), 0개면 안내 한 줄. 칸 안을 그리는 곳은 부품(weekly-summary-table.js) 하나, index.html에는 표 모양이 없다. */ const n=areaCount();el.hidden=reportView!=='list'||n===null||!weekBoxKit||meetingsEmpty();if(weekBoxFailed&&!weekBoxKit&&reportView==='list'){weekBoxFailed=false;toast('주간 보고 칸을 열지 못했어요.')}if(el.hidden)return;const many=!weekOn(),week=many?todayWeek():currentWeek();weekBoxKit.mountWeekSummary(el,{meetings:()=>meetings,week,fold:many,auto:weekAuto,visit:weekVisit,onFold:weekBoxFolded,areas:areaCount,nav:weekOn()?weekNavHtml:''})}
 // 사업영역 공용 목록이 늦게 읽히거나 바뀌면(다른 화면이 먼저 읽음·사업영역 관리 창) 칸만 다시 맞춘다 — 목록이 오기 전에는 위에서 칸을 보이지 않았다.
 window.addEventListener('kptu:project-catalog-updated',()=>{if(workspace?.id&&teamViewLoaded.has('meetings')&&reportKitLoaded){syncWeekBox();if(meetingsEmptyDrawn!==meetingsEmpty())renderMeetings()}});
 // MENU-자리나머지: 달력·사진·목록 줄에서 연 보고 메뉴(창 밖, meeting-round-detail.js outsideMenu)는 다시 그린 뒤 같은 보고의 새 줄에 붙고, 그 줄이 없어지면 닫힌다(공용 keepMenus).
@@ -552,7 +572,7 @@ function paintMeetingUploads(){
 watchUploads(()=>{if(meetingSavePending)paintMeetingUploads()});
 // BIZ-저장먼저닫기: 창이 닫힌 뒤 고른 사진·자료를 공용 뒤 줄 한 묶음으로 넘긴다. 자료실 올리기를 불러오지 못하면 하단바 위 한 줄에 알리고 [다시 올리기]로 같은 파일을 다시 넘긴다(파일은 이 탭 메모리에만).
 // BIZ-보고할일정 PR D(요청 ⑤): picks = 쓰기 창에 미리 골라 둔 그 시각 사진(폰·원드라이브 칸). 창이 닫힌 뒤 여기서 파일로 만들어(prepareTimePhotos) 고른 사진·자료와 한 묶음으로 넘긴다(새 올리기 줄 없음).
-async function sendReportFiles(target,files,ready=null,picks=[]){if(picks?.length){const made=await prepareTimePhotos(target,picks);if(!made)return;files=[...files,...made]}if(!files.length)return;try{await (ready||ensureLibraryUpload());if(typeof window.KPTULibrary?.sendForMeeting!=='function')throw new Error('자료실 업로드를 불러오지 못했어요.');window.KPTULibrary.sendForMeeting(target,files)}catch(e){console.warn('report files hand-off failed',e);const photos=files.filter(file=>isPhotoFile?.(file)).length;announceDock({text:sendFailLine({badPhotos:photos,badFiles:files.length-photos}),note:'자료실 업로드를 불러오지 못했어요. 잠시 후 다시 올려 주세요.',error:true,ms:0,actions:[{label:'다시 업로드',aria:'못 올린 파일 다시 업로드',run:()=>sendReportFiles(target,files)}]})}}
+async function sendReportFiles(target,files,ready=null,picks=[]){if(picks?.length){const made=await prepareTimePhotos(target,picks);if(!made)return;files=[...files,...made]}if(!files.length)return;try{await (ready||ensureLibraryUpload());if(typeof window.KPTULibrary?.sendForMeeting!=='function')throw new Error('업무 자료 업로드를 불러오지 못했어요.');window.KPTULibrary.sendForMeeting(target,files)}catch(e){console.warn('report files hand-off failed',e);const photos=files.filter(file=>isPhotoFile?.(file)).length;announceDock({text:sendFailLine({badPhotos:photos,badFiles:files.length-photos}),note:'업무 자료 업로드를 불러오지 못했어요. 잠시 후 다시 올려 주세요.',error:true,ms:0,actions:[{label:'다시 업로드',aria:'못 올린 파일 다시 업로드',run:()=>sendReportFiles(target,files)}]})}}
 // 미리 골라 둔 사진을 파일로 만든다(한 장씩 원본 받기 — time-photos.js timePhotoFiles). 그동안은 하단바 위 한 줄 '사진 n장 준비 중'.
 // 읽지 못한 사진은 그 한 줄에 [다시 올리기](그 사진만 다시 읽어 같은 길로). 만드는 사이 계정이 바뀌면 보내지 않는다(null).
 async function prepareTimePhotos(target,picks){const who=user?.id||'';timePhotosPreparing++;const live=announceDock({text:`사진 ${picks.length}장 준비 중`,ms:0});let made={files:[],failed:picks};
@@ -574,12 +594,12 @@ function addMeetingFiles(files){if(meetingSavePending)return;const added=Array.f
 function selectMeetingFiles(){const input=$('#meetingFiles'),files=Array.from(input.files||[]);input.value='';addMeetingFiles(files)}
 // S67-39: '자료 +' = 작은 메뉴 [기기에서 올리기]·[자료실에서 선택](report-library-pick.js). 고른 자료는 이 창의 칩으로만 두고, 저장하면 붙인다(다시 올리기 없음).
 function openMeetingAddMenu(btn){if(meetingSavePending||!btn)return;import('./report-library-pick.js').then(m=>m.openAddMenu(btn,{device:()=>$('#meetingFiles').click(),library:()=>void m.pickFromLibrary(btn,{chosen:new Set(meetingLibraryPicks.map(p=>p.id)),onPick:docs=>{if(meetingSavePending)return;const have=new Set(meetingLibraryPicks.map(p=>p.id));meetingLibraryPicks=[...meetingLibraryPicks,...docs.filter(d=>!have.has(d.id)).map(d=>({id:d.id,name:d.file_name||d.title||'자료'}))];renderMeetingSelectedFiles()}})}),err=>{console.warn('report add menu load failed',err?.name||'Error');$('#meetingFiles').click()})}
-function sendLibraryPicks(target,ids){if(!ids?.length)return;import('./report-library-pick.js').then(m=>m.attachToReport(target,ids,{quiet:true})).catch(err=>{console.warn('report library attach load failed',err?.name||'Error');toast('자료실 자료를 붙이지 못했어요. 보고를 열어 다시 붙여 주세요.')})}
+function sendLibraryPicks(target,ids){if(!ids?.length)return;import('./report-library-pick.js').then(m=>m.attachToReport(target,ids,{quiet:true})).catch(err=>{console.warn('report library attach load failed',err?.name||'Error');toast('업무 자료 자료를 붙이지 못했어요. 보고를 열어 다시 붙여 주세요.')})}
 function selectMeetingPhotos(){const input=$('#meetingPhotoFiles'),files=Array.from(input.files||[]).filter(isPhotoFile);input.value='';addMeetingFiles(files)}
 function removeMeetingFile(e){const pick=e.target.closest('[data-meeting-remove-pick]');if(pick){if(meetingSavePending)return;meetingLibraryPicks=meetingLibraryPicks.filter(p=>p.id!==pick.dataset.meetingRemovePick);renderMeetingSelectedFiles();($('#meetingSelectedFiles button')||$('#meetingPickFiles'))?.focus();return}const b=e.target.closest('[data-meeting-remove-file]');if(!b||meetingSavePending)return;const fromPhotos=!!b.closest('#meetingSelectedPhotos');const index=Number(b.dataset.meetingRemoveFile);if(meetingUploadEntries[index]?.kind==='success')return;meetingUploadEntries.splice(index,1);renderMeetingSelectedFiles();const buttons=$$(fromPhotos?'#meetingSelectedPhotos button':'#meetingSelectedFiles button');(buttons[Math.min(index,buttons.length-1)]||(fromPhotos?$('#meetingPickPhotos'):$('#meetingPickFiles'))).focus()}
 // MEET-파일AI분류: 새 사업 보고의 자료도 자료실 올리기와 같은 요청·AI 자동 분류로 올린다(자료실 부품을 먼저 불러온다).
-async function ensureLibraryUpload(){const loader=window.KPTUViewLoader;if(loader?.load&&!loader.isLoaded?.('library'))await loader.load('library');if(!(await window.__KPTU_LIBRARY_UPLOAD_READY__)||!window.KPTULibrary?.uploadFileForMeeting)throw new Error('자료실 업로드를 불러오지 못했어요.')}
-async function saveMeeting(){if(meetingSavePending)return;const button=$('#saveMeetingBtn'),originalLabel=button.textContent;const title=$('#meetingTitle').value.trim(),meetingAt=$('#meetingAt').value,transcript=$('#meetingTranscript')?.value??'',specialNotes=$('#meetingNotes')?.value??'',shortName=isMeetingKind(entryKind())?($('#meetingShortName')?.value||'').trim():'';if(!title)return setStatus($('#meetingStatus'),reportWords(entryKind()).nameMissing,'error');if(!meetingAt)return setStatus($('#meetingStatus'),'일시를 입력해 주세요.','error');const entryTargets=targetList(meetingEntryTargets),projectId=firstProjectId(entryTargets),locationText=($('#meetingLocation')?.value||'').trim(),attendeesText=isMeetingKind(entryKind())?($('#meetingAttendees')?.value||'').trim():'',roundRaw=$('#meetingRoundNo')?.value,roundNo=roundRaw&&isMeetingKind(entryKind())?Number(roundRaw):null,files=meetingUploadEntries.filter(entry=>entry.kind!=='success').map(entry=>entry.file),timePicks=meetingTimePhotos?.chosen?.()||[],eventPicks=meetingEventPhotos?.chosen?.()||[],libPicks=meetingLibraryPicks.map(p=>p.id);if(files.some(file=>file.size>100*1024*1024))return setStatus($('#meetingStatus'),reportWords(entryKind()).materials+'는 파일당 100MB까지 첨부할 수 있습니다.','error');meetingSavePending=true;$('#newMeetingBtn').disabled=true;renderMeetingSelectedFiles();setBusy(button,true);button.textContent='저장 중…';setStatus($('#meetingStatus'),'저장 중…');let savedMeeting=null,linkNote='';try{const actionRows=$$('#meetingActionList .meeting-action-row').map(r=>({title:String(r.dataset.title||'').trim(),due:r.dataset.due||''}));const lineTitle=$('#meetingActionTitle')?.value.trim()||'',lineDue=$('#meetingActionDue')?.value||'';if(lineTitle||lineDue)actionRows.push({title:lineTitle,due:lineDue});if(actionRows.some(x=>!x.title))throw new Error('후속 할 일을 입력해 주세요.');const areaBody=await (areaFields()?.body()??{}),fileProjectId=areaBody.business_area_id||projectId;const withLocation=locationText&&await locationAvailable().catch(()=>false);const withAttendees=attendeesText&&await attendeesAvailable().catch(()=>false);const eventLink=meetingEntryEvent?await import('./report-plan-data.js').then(m=>m.reportLinkBody(meetingEntryEvent)).catch(()=>({})):{};const rows=await api('/rest/v1/app_meetings',{method:'POST',body:{workspace_id:workspace.id,activity_kind:entryKind(),project_id:projectId,...areaBody,...(withLocation?{location:locationText}:{}),...(withAttendees?{attendees:attendeesText}:{}),...eventLink,title:shortName&&shortName!==title?shortName:title,series_name:title,round_no:Number.isFinite(roundNo)?roundNo:null,meeting_at:toMeetingISO(meetingAt),notes:specialNotes.trim()?specialNotes:'',transcript_text:transcript,result_status:'final',finalized_at:new Date().toISOString(),created_by:user.id},prefer:'return=representation'});const meeting=rows?.[0];if(!meeting)throw new Error(word('저장된 사업 보고를 확인하지 못했어요.'));savedMeeting=meeting;if(isMeetingKind(entryKind()))void window.KPTUMeetingNames.commitSort('meeting',title);if(entryTargets.length){const linked=await saveReportTargets(meeting,entryTargets);if(!linked.ok)linkNote='연결은 저장하지 못했어요. '+(linked.message||'');else if(linked.legacy&&linked.skippedOrgs)linkNote=LEGACY_NOTE}if(meetingEntryOnSaved){try{await meetingEntryOnSaved(meeting)}catch(err){console.warn('report onSaved failed',err);linkNote=(linkNote?linkNote+' ':'')+word('사업 보고는 저장했지만 업데이트와 잇지 못했어요.')}}window.KPTUDriveSummary?.saved?.();for(const a of actionRows){const result=await window.KPTURuntime.api('/functions/v1/google-tasks?action=create',{method:'POST',body:{action:'create',title:a.title,notes:'',due:newTaskDue(a.due),links:[{meeting_id:meeting.id},...(projectId?[{project_id:projectId}]:[])]}});if(result?.link_error)throw new Error(word('Google 할 일은 만들었지만 사업 보고 연결을 저장하지 못했어요.'))}let uploaded=0,failed=0,readFailureMessage='';const libraryReady=files.length||timePicks.length?ensureLibraryUpload():null;// UI-올리기진행표시 ②: 막대·%는 자료 줄·사진 칸 안(공용 부품). 사본은 한 번에 하나만 읽어 보낸다(폰 메모리, material-selection-delete 시험이 지키는 약속).
+async function ensureLibraryUpload(){const loader=window.KPTUViewLoader;if(loader?.load&&!loader.isLoaded?.('library'))await loader.load('library');if(!(await window.__KPTU_LIBRARY_UPLOAD_READY__)||!window.KPTULibrary?.uploadFileForMeeting)throw new Error('업무 자료 업로드를 불러오지 못했어요.')}
+async function saveMeeting(){if(meetingSavePending)return;const button=$('#saveMeetingBtn'),originalLabel=button.textContent;const title=$('#meetingTitle').value.trim(),meetingAt=$('#meetingAt').value,transcript=$('#meetingTranscript')?.value??'',specialNotes=$('#meetingNotes')?.value??'',shortName=isMeetingKind(entryKind())?($('#meetingShortName')?.value||'').trim():'';if(!title)return setStatus($('#meetingStatus'),reportWords(entryKind()).nameMissing,'error');if(!meetingAt)return setStatus($('#meetingStatus'),'일시를 입력해 주세요.','error');const entryTargets=targetList(meetingEntryTargets),projectId=firstProjectId(entryTargets),locationText=($('#meetingLocation')?.value||'').trim(),attendeesText=isMeetingKind(entryKind())?($('#meetingAttendees')?.value||'').trim():'',roundRaw=$('#meetingRoundNo')?.value,roundNo=roundRaw&&isMeetingKind(entryKind())?Number(roundRaw):null,files=meetingUploadEntries.filter(entry=>entry.kind!=='success').map(entry=>entry.file),timePicks=meetingTimePhotos?.chosen?.()||[],eventPicks=meetingEventPhotos?.chosen?.()||[],libPicks=meetingLibraryPicks.map(p=>p.id);if(files.some(file=>file.size>100*1024*1024))return setStatus($('#meetingStatus'),reportWords(entryKind()).materials+'는 파일당 100MB까지 첨부할 수 있습니다.','error');meetingSavePending=true;$('#newMeetingBtn').disabled=true;renderMeetingSelectedFiles();setBusy(button,true);button.textContent='저장 중…';setStatus($('#meetingStatus'),'저장 중…');let savedMeeting=null,linkNote='';try{const actionRows=$$('#meetingActionList .meeting-action-row').map(r=>({title:String(r.dataset.title||'').trim(),due:r.dataset.due||''}));const lineTitle=$('#meetingActionTitle')?.value.trim()||'',lineDue=$('#meetingActionDue')?.value||'';if(lineTitle||lineDue)actionRows.push({title:lineTitle,due:lineDue});if(actionRows.some(x=>!x.title))throw new Error('후속 할 일을 입력해 주세요.');const areaBody=await (areaFields()?.body()??{}),fileProjectId=areaBody.business_area_id||projectId;const withLocation=locationText&&await locationAvailable().catch(()=>false);const withAttendees=attendeesText&&await attendeesAvailable().catch(()=>false);const eventLink=meetingEntryEvent?await import('./report-plan-data.js').then(m=>m.reportLinkBody(meetingEntryEvent)).catch(()=>({})):{};const rows=await api('/rest/v1/app_meetings',{method:'POST',body:{workspace_id:workspace.id,activity_kind:entryKind(),project_id:projectId,...areaBody,...(withLocation?{location:locationText}:{}),...(withAttendees?{attendees:attendeesText}:{}),...eventLink,title:shortName&&shortName!==title?shortName:title,series_name:title,round_no:Number.isFinite(roundNo)?roundNo:null,meeting_at:toMeetingISO(meetingAt),notes:specialNotes.trim()?specialNotes:'',transcript_text:transcript,result_status:'final',finalized_at:new Date().toISOString(),created_by:user.id},prefer:'return=representation'});const meeting=rows?.[0];if(!meeting)throw new Error(word('저장된 사업 보고를 확인하지 못했어요.'));savedMeeting=meeting;if(isMeetingKind(entryKind()))void window.KPTUMeetingNames.commitSort('meeting',title);if(entryTargets.length){const linked=await saveReportTargets(meeting,entryTargets);if(!linked.ok)linkNote='연결은 저장하지 못했어요. '+(linked.message||'');else if(linked.legacy&&linked.skippedOrgs)linkNote=LEGACY_NOTE}if(meetingEntryOnSaved){try{await meetingEntryOnSaved(meeting)}catch(err){console.warn('report onSaved failed',err);linkNote=(linkNote?linkNote+' ':'')+word('사업 보고는 저장했지만 글과 잇지 못했어요.')}}window.KPTUDriveSummary?.saved?.();for(const a of actionRows){const result=await window.KPTURuntime.api('/functions/v1/google-tasks?action=create',{method:'POST',body:{action:'create',title:a.title,notes:'',due:newTaskDue(a.due),links:[{meeting_id:meeting.id},...(projectId?[{project_id:projectId}]:[])]}});if(result?.link_error)throw new Error(word('Google 할 일은 만들었지만 사업 보고 연결을 저장하지 못했어요.'))}let uploaded=0,failed=0,readFailureMessage='';const libraryReady=files.length||timePicks.length?ensureLibraryUpload():null;// UI-올리기진행표시 ②: 막대·%는 자료 줄·사진 칸 안(공용 부품). 사본은 한 번에 하나만 읽어 보낸다(폰 메모리, material-selection-delete 시험이 지키는 약속).
 // BIZ-저장먼저닫기(S58-1, 요청함 11/11 07:01): 글 저장(연결·후속 할 일 포함)이 끝났으면 창을 먼저 닫고, 고른 사진·자료는 공용 뒤 줄 한 묶음으로 넘긴다(sendReportFiles → library-upload.js sendForMeeting, meeting-send.mjs). 놓은 그 보고 id로 화면을 옮겨도 끝까지 올라가고, 진행·끝 글·[다시 올리기]는 하단바 위 한 줄(upload-progress.js)이 맡는다. files.splice(0) = 넘긴 파일은 이 창에서 뺀다(아래 catch가 같은 파일을 또 넘기지 않게). 글 저장이 실패하면 창은 닫히지 않는다(catch의 else). 한 번에 하나만 읽어 보내는 약속은 뒤 줄이 지킨다.
 meetingEntryOnClosed=null;closeModal('meetingModal');showSaved(meeting,meetingAt);if(files.length||timePicks.length)void sendReportFiles({id:meeting.id,project_id:fileProjectId,kind:entryKind(),day:seoulDateKey(meeting.meeting_at||meetingAt)},files.splice(0),libraryReady,timePicks.splice(0));sendEventPhotos({id:meeting.id,kind:entryKind(),day:seoulDateKey(meeting.meeting_at||meetingAt)},eventPicks.splice(0));meetingLibraryPicks=[];sendLibraryPicks({id:meeting.id,project_id:fileProjectId},libPicks.splice(0));await reload(['meetings','documents']);window.dispatchEvent(new CustomEvent('kptu:meetings-changed',{detail:{meeting_id:meeting.id}}));window.dispatchEvent(new CustomEvent('kptu:record-saved',{detail:{kind:'meeting',id:meeting.id,project_id:projectId,day:seoulDateKey(meeting.meeting_at||meetingAt),title:meeting.series_name||meeting.title||title,text:transcript}}));if(actionRows.length)window.dispatchEvent(new CustomEvent('kptu:tasks-changed'));toast(word('사업 보고를 저장했습니다.')+(linkNote?' '+linkNote:''))}catch(e){if(savedMeeting){meetingEntryOnClosed=null;closeModal('meetingModal');showSaved(savedMeeting,meetingAt);if(files.length||timePicks.length)void sendReportFiles({id:savedMeeting.id,project_id:savedMeeting.business_area_id||savedMeeting.project_id||'',kind:entryKind(),day:seoulDateKey(savedMeeting.meeting_at||meetingAt)},files.splice(0),null,timePicks.splice(0));sendEventPhotos({id:savedMeeting.id,kind:entryKind(),day:seoulDateKey(savedMeeting.meeting_at||meetingAt)},eventPicks.splice(0));meetingLibraryPicks=[];sendLibraryPicks({id:savedMeeting.id,project_id:savedMeeting.business_area_id||savedMeeting.project_id||''},libPicks.splice(0));try{await reload(['meetings','documents'])}catch(err){console.warn('meeting list refresh failed',err)}window.dispatchEvent(new CustomEvent('kptu:meetings-changed',{detail:{meeting_id:savedMeeting.id}}));toast(word('사업 보고는 저장됐습니다. 후속 할 일 상태를 사업 보고 상세에서 확인해 주세요. ')+e.message)}else setStatus($('#meetingStatus'),e.message,'error')}finally{meetingSavePending=false;$('#newMeetingBtn').disabled=false;renderMeetingSelectedFiles();setBusy(button,false);button.textContent=originalLabel}}
 async function reload(parts,render=renderAll){const wid=workspace.id;const jobs=[];if(parts.includes('meetings'))jobs.push(readMeetings(api,wid).then(rows=>{meetings=rows;return loadReportLinks()}));if(parts.includes('documents'))jobs.push(readDocuments(api,wid).then(rows=>{documents=rows}));if(parts.includes('spaces'))jobs.push(api('/rest/v1/app_spaces?workspace_id=eq.'+wid+'&select=*&order=sort_order.asc,created_at.asc').then(rows=>{spaces=rows;publishProjects()}));await Promise.all(jobs);render()}
@@ -593,11 +613,11 @@ async function loadGoogleEvents(){return window.KPTUCalendarPersistence?.refresh
 // 달력을 다시 그릴 때마다 부르므로 내용이 같으면 칩을 새로 만들지 않는다(누른 칩의 초점·열린 색 상자 유지).
 let googleListHtml='';
 function calendarChipHtml(c,on){const name=esc(c.summary||'')+(c.primary?' (기본)':'');return `<button type="button" class="ds-chip cal-chip" data-dot-toggle data-google-cal="${esc(c.id)}" aria-pressed="${on?'true':'false'}"><span class="ui-color-dot" data-cp-dot="${esc(c.id)}" aria-hidden="true"></span><span class="cal-chip-name">${name}</span></button>`}
-function renderGoogleControls(){if(!$('#googleConnectBtn'))return;const panel=$('#googleCalendarPanel'),connect=$('#googleConnectBtn'),box=$('#googleCalendarList');$('#googleAccountLabel').textContent=googleState.connected?(googleState.email||'연결됨'):'연결 안 됨';connect.classList.toggle('hidden',!!googleState.connected);if(panel&&!panel.dataset.initialized&&typeof googleState.connected==='boolean'){panel.open=!googleState.connected;panel.dataset.initialized='1'}if(googleState.connected&&googleState.calendars?.length){box.classList.remove('hidden');const html='<b>표시할 Google 캘린더</b>'+googleState.calendars.map(c=>calendarChipHtml(c,googleState.selected?.includes(c.id))).join('')+'<span id="cpSaved" class="cal-saved" role="status" aria-live="polite"></span><button id="disconnectGoogle" class="secondary" type="button">연결 해제</button>';if(googleListHtml!==html||!$('#disconnectGoogle')){box.innerHTML=html;googleListHtml=html;$('#disconnectGoogle').onclick=disconnectGoogle}}else{box.classList.add('hidden');googleListHtml=''}window.KPTUCalendarPersistence?.decorate?.()}
+function renderGoogleControls(){if(!$('#googleConnectBtn'))return;const panel=$('#googleCalendarPanel'),connect=$('#googleConnectBtn'),box=$('#googleCalendarList');$('#googleAccountLabel').textContent=googleState.connected?(googleState.email||'연결됨'):'연결 안 됨';connect.classList.toggle('hidden',!!googleState.connected);if(panel&&!panel.dataset.initialized&&typeof googleState.connected==='boolean'){setGooglePanelOpen(!googleState.connected);panel.dataset.initialized='1'}if(googleState.connected&&googleState.calendars?.length){box.classList.remove('hidden');const html='<b>표시할 Google 캘린더</b>'+googleState.calendars.map(c=>calendarChipHtml(c,googleState.selected?.includes(c.id))).join('')+'<span id="cpSaved" class="cal-saved" role="status" aria-live="polite"></span><button id="disconnectGoogle" class="secondary" type="button">연결 해제</button>';if(googleListHtml!==html||!$('#disconnectGoogle')){box.innerHTML=html;googleListHtml=html;$('#disconnectGoogle').onclick=disconnectGoogle}}else{box.classList.add('hidden');googleListHtml=''}window.KPTUCalendarPersistence?.decorate?.()}
 window.__KPTU_SYNC_GOOGLE_STATE__=next=>{googleState={...googleState,...(next||{})}};
 window.__KPTU_SYNC_GOOGLE_EVENTS__=next=>{googleState.events=Array.isArray(next)?next:[];scheduleCalendarRender()};
 window.__KPTU_RENDER_GOOGLE_CONTROLS__=renderGoogleControls;
-async function connectGoogle(){if(googleState.connected){const panel=$('#googleCalendarPanel');if(panel)panel.open=true;return}const d=await googleCall('start');location.href=d.url}
+async function connectGoogle(){if(googleState.connected){setGooglePanelOpen(true);return}const d=await googleCall('start');location.href=d.url}
 async function disconnectGoogle(){await googleCall('',{method:'POST',body:{action:'disconnect'}});window.KPTUCalendarPersistence?.disconnected?.();googleState={connected:false,enabled:false,selected:[],calendars:[],events:[],email:null};renderCalendar();toast('Google Calendar 연결을 해제했습니다.')}
 function switchView(view){if(window.KPTURouter?.go){window.KPTURouter.go(view,{source:'team'});return}$('.nav-btn').forEach(b=>b.classList.toggle('active',b.dataset.view===view));$('.view-panel').forEach(v=>v.classList.add('hidden'));$('#'+view+'View')?.classList.remove('hidden')}
 // FAMILY-잊지말기: preset({title, memo, onCreated})이 오면 제목·메모를 채우고, 그 창에서 새 일정이 만들어지면 한 번 알린다. 캘린더는 창에서 고른다.
@@ -718,7 +738,8 @@ async function settleOpenEntry(opts={}){
   return true;
 }
 // 다른 화면(프로젝트·담당조직·캘린더·바구니·[+ 추가])이 사업 보고 입력 창을 여는 길: 화면을 불러온 뒤 칸 고르기(또는 정해진 칸) → 채워진 입력 창.
-window.KPTUReportEntry={open:async(opts={})=>{
+// pick(trigger): 사업 관리 [+] › [새 사업 보고]와 같은 길(칸 고르기 '어느 칸에 남길까요?' → 쓰기 창). 맨 위 [+ 추가] › 사업 보고가 쓴다(BIZ-머리한줄).
+window.KPTUReportEntry={pick:trigger=>newReport(trigger),open:async(opts={})=>{
   if(!workspace?.id)return false;
   await loadForView('meetings');
   // REC-한회의로잇기 PR-0: 입력 창이 이미 열려 있으면 그 창부터 끝낸다(쓰던 글이 있으면 먼저 묻고, 두기로 하면 false — 연 쪽은 결과를 제자리에 둔다).
@@ -772,7 +793,7 @@ function bind(){
  $('#bootRetryBtn').onclick=()=>{try{window.KPTUAppShell?.postMessage?.('reopen:mark:retry')}catch{}location.reload()};$('#bootLogoutBtn').onclick=logout;$('#accessDeniedLogoutBtn').onclick=logout;
  document.addEventListener('click',async e=>{const b=e.target.closest('button,a');if(!b)return;if(b.dataset.close){if(b.dataset.close==='meetingModal')void requestMeetingClose();else closeModal(b.dataset.close);return}});
  if(window.KPTURouter?.on)window.KPTURouter.on('calendar',()=>{renderCalendar();if(googleState.connected)window.KPTUCalendarPersistence?.refresh?.()});
- if($('#homeAddEvent'))$('#homeAddEvent').onclick=openEventModal;$('#newEventBtn').onclick=openEventModal;$('#newDocumentBtn').onclick=openDocumentModal;$('#newMeetingBtn').onclick=e=>newReport(e.currentTarget);bindReportMore();$('#meetingPlaces').onclick=e=>void choosePlaces(e.currentTarget);$('#meetingList')?.addEventListener('click',meetingListClick);$('#meetingList')?.addEventListener('contextmenu',e=>void meetingListMenu(e));$('#reportWeekFilter')?.addEventListener('click',reportWeekClick);$('#reportWeekFilter')?.addEventListener('input',reportPeriodInput);$('#reportWeekFilter')?.addEventListener('change',reportPeriodPick);$('#reportPeriodPick')?.addEventListener('change',reportPeriodPick);$('#areaUntaggedLine')?.addEventListener('click',untaggedClick);$('#meetingsView .report-kind-bar')?.addEventListener('change',reportSelectChange);$('#meetingList')?.addEventListener('keydown',meetingKindKeys);
+ if($('#homeAddEvent'))$('#homeAddEvent').onclick=openEventModal;$('#newEventBtn').onclick=openEventModal;$('#newDocumentBtn').onclick=openDocumentModal;bindReportAdd();$('#meetingPlaces').onclick=e=>void choosePlaces(e.currentTarget);$('#meetingList')?.addEventListener('click',meetingListClick);$('#meetingList')?.addEventListener('contextmenu',e=>void meetingListMenu(e));$('#reportWeekFilter')?.addEventListener('click',reportWeekClick);$('#reportCount')?.addEventListener('click',reportWeekClick);$('#bizWeekBox')?.addEventListener('click',reportWeekBoxClick);mountReportTop();$('#reportWeekFilter')?.addEventListener('input',reportPeriodInput);$('#reportWeekFilter')?.addEventListener('change',reportPeriodPick);$('#reportPeriodPick')?.addEventListener('change',reportPeriodPick);$('#areaUntaggedLine')?.addEventListener('click',untaggedClick);$('#meetingsView .report-kind-bar')?.addEventListener('change',reportSelectChange);$('#meetingList')?.addEventListener('keydown',meetingKindKeys);
  $('#meetingRoundNo').oninput=()=>{meetingRoundEdited=true};$('#meetingRoundNo').addEventListener('change',paintEntryKind);
  $('#saveDocumentBtn').onclick=saveDocument;$('#saveMeetingBtn').onclick=saveMeeting;$('#meetingFiles').onchange=selectMeetingFiles;$('#meetingPickFiles').onclick=e=>openMeetingAddMenu(e.currentTarget);bindDropTarget($('#meetingModal .modal-card'),addMeetingFiles,()=>!meetingSavePending);$('#meetingSelectedFiles').addEventListener('click',removeMeetingFile);$('#meetingPhotoFiles').onchange=selectMeetingPhotos;$('#meetingPickPhotos').onclick=()=>$('#meetingPhotoFiles').click();$('#meetingSelectedPhotos').addEventListener('click',removeMeetingFile);
  
@@ -785,22 +806,30 @@ window.__KPTU_TEAM_READY__=init().then(result=>{const state=result==='error'?'er
 
 // MEET-결과3단: 오른쪽 후속 할 일은 할 일·회의가 바뀌거나 회의 결과 창을 닫으면 다시 읽는다(창 안에서 고친 할 일 반영).
 window.addEventListener('kptu:documents-changed',()=>{if(workspace?.id&&teamViewLoaded.has('meetings'))reload(['documents'],renderMeetings).catch(err=>console.error('meeting document count refresh failed',err))});
-/* BIZ-버튼줄정리(10/29 시안 B): 사업 보고 위쪽 줄 ⋯ 메뉴 — 사업영역 관리(WEEKLY-메뉴짝짓기 P5: [사업요약표 미리보기]는 위 접는 칸 '이번 주 주간보고'로 옮김). 공용 메뉴 부품(anchored-menu.js: ⋯ 바로 아래 오른쪽 맞춤,
-   바깥 누르기·Esc·뒤로가기로 닫힘)과 공용 글자 줄 모양(.topline-add-menu). 미리보기는 ⋯를 기준 자리로 연다(전에는 줄의 [사업요약표 미리보기] 버튼).
-   [사업영역 관리]는 메뉴가 닫힌 뒤 사업 보고 위의 창으로 연다(area-window.js, MTG-프로젝트합치기 ①: 닫으면 보던 주·거르기 그대로). */
-function bindReportMore(){
-  const more=$('#reportMore');if(!more||more.dataset.reportMoreBound)return;more.dataset.reportMoreBound='1';
-  // HELP-처음쓰는사람안내 ②: 빈 화면 안내의 [+ 사업영역]은 ⋯ › 사업영역 관리와 같은 창을 연다.
+/* BIZ-머리한줄(S71-23, 사용자 11/26 "녹음은 + 에 넣고 / 쓰는 법 여기 있을 필요 없고 사업영역 관리도 + 안에 있어도 됨 다른 거랑 좀 구분되기만 하면"):
+   첫 줄 [+] 메뉴 = [새 사업 보고][녹음] / 구분선 / [사업영역 관리](옅은 글자). 예전 첫 줄 [녹음]·⋯(사업영역 관리·쓰는 법)는 없앴다.
+   공용 메뉴 부품(anchored-menu.js: [+] 바로 아래, 바깥 누르기·Esc·뒤로가기로 닫힘)과 공용 글자 줄 모양(.topline-add-menu).
+   [새 사업 보고]는 예전 [+]와 같다(칸 고르기 → 쓰기 창). [녹음]은 녹음기가 쓸 수 있을 때만 보이고, 모양·시작은 녹음기 모듈이 정한다
+   (노트북 meeting-recorder.js·폰 앱 phone-recorder.js의 recordItem·start — 이 메뉴는 읽기만). [사업영역 관리]는 메뉴가 닫힌 뒤 사업 보고 위의 창(area-window.js). */
+function recorderItem(){
+  const phone=window.KPTUPhoneRecorder,laptop=window.KPTUMeetingRecorder;
+  for(const r of [phone,laptop]){const it=r?.recordItem?.();if(it?.shown)return {...it,start:()=>r.startRecord?.()}}
+  return null;
+}
+function bindReportAdd(){
+  const add=$('#newMeetingBtn');if(!add||add.dataset.reportAddBound)return;add.dataset.reportAddBound='1';
+  // HELP-처음쓰는사람안내 ②: 빈 화면 안내의 [+ 사업영역]은 [+] › 사업영역 관리와 같은 창을 연다.
   $('#meetingsView')?.addEventListener('click',e=>{const b=e.target.closest?.('[data-fu-action="meetings"]');if(b)window.KPTUAreaWindow?.open?.({trigger:b})});
-  let menu=null;
-  more.addEventListener('click',async()=>{
+  let menu=null,rec=null;
+  add.addEventListener('click',async()=>{
     if(!menu){const {createAnchoredMenu}=await import('./anchored-menu.js');
-      menu=createAnchoredMenu({id:'reportMoreMenu',className:'topline-add-menu report-more-menu',label:word('사업 관리 더 보기'),historyKey:'kptuReportMore',key:()=>'report',
-        render:()=>word('<button type="button" data-report-areas>사업영역 관리</button><button type="button" class="row-act" data-help-open="meetings">쓰는 법</button>'),
+      menu=createAnchoredMenu({id:'bizAddMenu',className:'topline-add-menu biz-add-menu',label:word('사업 관리 추가'),historyKey:'kptuBizAdd',key:()=>'report',
+        render:()=>{rec=recorderItem();return word('<button type="button" class="row-act" data-report-new>새 사업 보고</button>')+(rec?`<button type="button" class="row-act" data-report-rec${rec.disabled?' disabled':''} aria-pressed="${rec.pressed?'true':'false'}">${esc(rec.label||'녹음')}</button>`:'')+word('<hr class="biz-add-sep" role="separator"><button type="button" class="row-act biz-add-quiet" data-report-areas>사업영역 관리</button>')},
         onAction:(b,{trigger})=>{
+          if(b.matches('[data-report-new]'))return void newReport(trigger);
+          if(b.matches('[data-report-rec]'))return void rec?.start?.();
           if(b.matches('[data-report-areas]'))return void window.KPTUAreaWindow?.open?.({trigger});
-          if(b.matches('[data-help-open]'))return void openHelp('meetings');
         }});}
-    menu.open(more);
+    menu.open(add);
   });
 }

@@ -17,21 +17,23 @@ test('update count: unclassified only (classified and 보류 are not counted)', 
   assert.equal(count.unsortedUpdates(), 0);
 });
 
-test('todo count: open only, and what is already a task by title is left out', () => {
+test('처리 전 제안 줄: open only, and what is already a task by title is left out', () => {
   const rows = [cand(1), cand(2, {status: 'tasked'}), cand(3, {status: 'dismissed'}), cand(4, {summary: '이미 있는 할 일'})];
-  assert.equal(count.openTodos(rows), 2);
-  assert.equal(count.openTodos(rows, ['이미  있는 할 일!']), 1);
+  assert.equal(count.openCandidates(rows).length, 2);
+  assert.equal(count.openCandidates(rows, ['이미  있는 할 일!']).length, 1);
 });
 
-test('inboxCount adds the two; readInboxCount reads both and treats a missing table as 0', async () => {
-  assert.deepEqual(count.inboxCount({notes: [note(1)], links: [], docs: [], candidates: [cand(1), cand(2)]}), {update: 1, todo: 2, total: 3});
+test('readForgetCount reads both and treats a missing table as 0, a failed read as null', async () => {
+  assert.equal(count.forgetOpenCount({updates: count.unsortedUpdates([note(1)], []), candidates: [cand(1), cand(2)]}), 3);
   const rtWith = api => ({context: {read: () => ({user: {id: 'u'}, workspace: {id: 'w'}})}, session: {ensure: async () => true, read: () => ({access_token: 't'}), epoch: () => 1}, api: async (path, opts) => api(path, opts)});
   const ok = rtWith(async path => path.includes('app_todo_candidates') ? [cand(1)] : []);
-  assert.deepEqual(await count.readInboxCount(ok), {ok: true, update: 0, todo: 1, total: 1});
+  assert.equal(await count.readForgetCount(ok), 1);
   const gone = rtWith(async path => { if (path.includes('app_todo_candidates')) throw Object.assign(new Error('x'), {status: 404}); return []; });
-  assert.deepEqual(await count.readInboxCount(gone), {ok: true, update: 0, todo: 0, total: 0});
+  assert.equal(await count.readForgetCount(gone), 0);
   const down = rtWith(async path => { if (path.includes('app_todo_candidates')) throw Object.assign(new Error('x'), {status: 500}); return []; });
-  assert.deepEqual(await count.readInboxCount(down), {ok: false});
+  assert.equal(await count.readForgetCount(down), null);
+  // 가족·소식 줄도 같은 함수로(목록과 같은 기준).
+  assert.equal(await count.readForgetCount(ok, {family: [{}], news: {rows: [{status: 'suggested', kind: 'ask'}], picks: true}}), 3);
 });
 
 test('PERF 요청 합치기(S48-59): 미리 시작한 읽기(parts)로 세면 다시 읽지 않고, 할 일 제목은 나중에 빼도 된다', async () => {
@@ -41,13 +43,13 @@ test('PERF 요청 합치기(S48-59): 미리 시작한 읽기(parts)로 세면 �
   assert.ok(calls.length > 0, '부르는 즉시 읽기를 시작한다');
   await parts;
   const read = calls.length;
-  assert.deepEqual(await count.readInboxCount(rt, {taskTitles: ['이미 있는 할 일'], parts}), {ok: true, update: 0, todo: 1, total: 1});
-  assert.equal(calls.length, read, 'parts를 넘기면 readInboxCount가 따로 읽지 않는다');
+  assert.equal(await count.readForgetCount(rt, {taskTitles: ['이미 있는 할 일'], parts}), 1);
+  assert.equal(calls.length, read, 'parts를 넘기면 readForgetCount가 따로 읽지 않는다');
   const again = calls.length;
-  await count.readInboxCount(rt, {parts});
+  await count.readForgetCount(rt, {parts});
   assert.equal(calls.length, again, '같은 parts는 다시 읽지 않는다');
   const failed = Promise.reject(new Error('x')); failed.catch(() => {});
-  assert.deepEqual(await count.readInboxCount(rt, {parts: failed}), {ok: false});
+  assert.equal(await count.readForgetCount(rt, {parts: failed}), null);
 });
 
 test('PERF 요청 합치기(S48-59): 홈 요약은 들어올 때 숫자 재료 읽기를 할 일 읽기보다 먼저 시작하고, 업무일지 읽기보다 먼저 부른다', async () => {
@@ -57,7 +59,7 @@ test('PERF 요청 합치기(S48-59): 홈 요약은 들어올 때 숫자 재료 �
   assert.ok(enter.indexOf('readInboxParts(rt)') > 0 && enter.indexOf('readInboxParts(rt)') < enter.indexOf('listTasks'), enter);
   assert.match(enter, /refresh\(\{parts\}\)/); // LEDGER-화면에서빼기: 내일 약속(원장) 읽기 없음
   const journal = readFileSync(new URL('../app/journal.js', import.meta.url), 'utf8');
-  const jEnter = journal.slice(journal.indexOf('function enter(detail)'));
+  const jEnter = journal.slice(journal.indexOf('function enter(detail'));
   assert.ok(jEnter.indexOf('homeTop?.enter()') < jEnter.indexOf('loadWeek('), '홈 요약 enter가 loadWeek보다 먼저(같은 주소 읽기가 함께 나가 한 번으로 합쳐짐)');
 });
 

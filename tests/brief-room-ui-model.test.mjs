@@ -92,7 +92,13 @@ test('fileBadge / sourceUrl / isStalled', () => {
 test('delete kinds: brief only / with document, confirm and result lines', () => {
   assert.deepEqual({ ...m.DELETE_KINDS }, { brief: '브리핑만 삭제', doc: '자료까지 삭제' });
   assert.equal(m.deleteConfirm('brief', 1, '예시 자료').text, '“예시 자료” 브리핑만 삭제할까요?');
-  assert.match(m.deleteConfirm('brief', 1, '예시 자료').note, /자료실에 그대로/);
+  assert.match(m.deleteConfirm('brief', 1, '예시 자료').note, /업무 자료에 그대로/);
+  // 밀기·우클릭 [삭제](auto): 브리핑 + 자료, 자료실에 있던 자료는 브리핑만(자료 보존)
+  assert.equal(m.deleteConfirm('auto', 1, '예시 자료').text, '“예시 자료” 브리핑과 자료를 삭제할까요?');
+  assert.match(m.deleteConfirm('auto', 1, '예시 자료').note, /휴지통/);
+  assert.equal(m.deleteConfirm('auto', 1, '예시 자료', { keep: 1 }).text, '“예시 자료” 브리핑을 삭제할까요?');
+  assert.match(m.deleteConfirm('auto', 1, '예시 자료', { keep: 1 }).note, /자료는 삭제하지 않고/);
+  assert.match(m.deleteConfirm('auto', 3, '', { keep: 1 }).note, /1개는 삭제하지 않아요/);
   assert.equal(m.deleteConfirm('doc', 3).text, '3개 자료까지 삭제할까요?');
   assert.match(m.deleteConfirm('doc', 3).note, /휴지통/);
   assert.equal(m.deleteConfirm('doc', 1).ok, '삭제');
@@ -164,7 +170,7 @@ test('libraryPickRows [폴더]: 맨 위는 폴더(들어가는 줄, 자료 수) 
   const docs = [{ id: 'a', title: 'A', file_name: 'a.pdf' }, { id: 'b', title: 'B', file_name: 'b.hwp' }, { id: 'c', title: 'C', file_name: 'c.pdf' }];
   const itemFolder = new Map([['a', 'f1'], ['b', 'f2']]);
   const top = m.libraryPickRows({ docs, view: 'folder', folders, itemFolder, inRoom: new Set(['c']) });
-  assert.equal(top.allLabel, '자료실');
+  assert.equal(top.allLabel, '업무 자료');
   assert.deepEqual(top.all.map(r => r.nav ?? r.id), ['f1', 'f3', 'c']);
   assert.equal(top.all[0].meta, '1');
   assert.deepEqual([top.all[2].enabled, top.all[2].current], [false, true]);

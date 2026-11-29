@@ -250,7 +250,7 @@ test('the screen wires the button, the dialog and the top line', () => {
   const lab = readFileSync('app/hwp-lab.js', 'utf8');
   assert.match(lab, /'hwpLabConvert'/);
   assert.match(lab, /id="hwpConvDownload"[^>]*>내려받기</);
-  assert.match(lab, /id="hwpConvLibrary"[^>]*>자료실에 저장</);
+  assert.match(lab, /id="hwpConvLibrary"[^>]*>업무 자료에 저장</);
   const dialog = readFileSync('app/hwp-convert.js', 'utf8');
   // 오른쪽 아래 [취소][만들기] in that order, chips for the three types.
   assert.ok(dialog.indexOf('data-hwp-convert-cancel>취소') < dialog.indexOf('data-hwp-convert-make>만들기'));

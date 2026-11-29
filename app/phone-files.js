@@ -4,7 +4,7 @@
 // - 목록·원본·작은 그림은 ./__phone/<열쇠>/files/{list|raw|thumb} 를 fetch한다. 앱이 가로채 폰 안에서 답하고 서버로 나가지 않는다(android-app PhoneFiles.kt).
 //   열쇠는 메모리에만(화면을 새로 열면 다시 받는다). 폰 파일 목록은 이 화면 메모리에만 있고 기기·서버에 저장하지 않는다.
 // - 실패는 Error('phone_<종류>')(files-model errorText가 한 줄로 바꾼다). 로그에 파일 이름·경로를 남기지 않는다.
-import {phoneState, phoneRows, phonePathOk, phoneDone, phoneSaved, PHONE_SAVE_MAX} from './phone-files-model.mjs';
+import {phoneState, phoneListPage, phonePathOk, phoneDone, phoneSaved, PHONE_SAVE_MAX, PHONE_PAGE, PHONE_LIST_MAX} from './phone-files-model.mjs';
 import {within, isLoadTimeout} from './load-deadline.js';
 
 const BRIDGE = 'KPTUAppShell';
@@ -83,12 +83,30 @@ export function createPhoneFiles(win = globalThis.window) {
       });
     },
     ask() { return usable && send('pfiles:ask'); },
-    // 폴더 안 목록(dir = 뿌리 기준 상대 경로, null = 맨 위).
-    async list(dir) {
+    // FILES-폰목록전부: 폴더 안 한 쪽(dir = 뿌리 기준 상대 경로, null = 맨 위). 차례는 앱이 정한 '폴더 먼저 · 이름 순' 하나(쪽을 이어 붙여도 섞이지 않게).
+    // 답 {rows, next, counts, more}(phone-files-model phoneListPage). 옛 앱(state.page 없음)은 offset·limit를 모르므로 보내지 않는다 — 앞 3000줄 + more.
+    async page(dir, {offset = 0, limit = PHONE_PAGE} = {}) {
       if (dir && !phonePathOk(dir)) throw fail('blocked');
-      const r = await get('list', dir ? {dir} : {});
+      const q = {...(dir ? {dir} : {}), ...(state.page ? {offset: String(offset), limit: String(limit)} : {})};
+      if (!state.page && offset > 0) return {rows: [], next: null, counts: null, more: false};
+      const r = await get('list', q);
       let body = null; try { body = await r.json(); } catch { throw fail('read'); }
-      return phoneRows(body?.items);
+      return phoneListPage(body);
+    },
+    // 폴더 안 전부(옮기기·삭제·이름 겹침 보기·이름 순 아닌 정렬). 앱 한도씩 끝까지 이어 받는다 — 안 받은 줄이 빠지지 않게. 옛 앱은 앞 3000줄(more).
+    async list(dir) {
+      return (await this.pageAll(dir)).rows;
+    },
+    async pageAll(dir) {
+      const first = await this.page(dir, {limit: PHONE_LIST_MAX});
+      const rows = [...first.rows];
+      let next = first.next;
+      for (let guard = 0; next !== null && guard < 10000; guard++) {
+        const pg = await this.page(dir, {offset: next, limit: PHONE_LIST_MAX});
+        rows.push(...pg.rows);
+        next = pg.rows.length ? pg.next : null;
+      }
+      return {rows, next: null, counts: first.counts, more: first.counts ? false : first.more};
     },
     // 원본 바이트(미리보기·받기·클라우드로 올리기). 폰 안에서만 읽힌다.
     async blob(path) {

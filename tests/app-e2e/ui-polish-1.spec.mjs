@@ -1,4 +1,4 @@
-import {showBasketRow} from './helpers/basket-more.mjs';
+import {showBasketRow,openBasketNote} from './helpers/basket-more.mjs';
 import {test,expect} from '@playwright/test';
 import {readFileSync} from 'node:fs';
 import {clickView} from './helpers/shell-navigation.mjs';
@@ -81,17 +81,18 @@ for(const dark of [false,true])test(`메뉴 판(폰${dark?'·어두운 화면':'
  const tops=await page.evaluate(()=>['.mobile-menu-settings','.mobile-menu-ops','nav[aria-label="더 보기"]'].map(s=>document.querySelector('#mobileMenu '+s).getBoundingClientRect().top));
  expect(tops[0]).toBeLessThan(tops[1]);expect(tops[1]).toBeLessThan(tops[2]);
  { const nav=await rect(page.locator('#mobileMenu nav')),bar=await rect(page.locator('.mobile-tabs'));expect(bar.top-nav.bottom).toBeGreaterThanOrEqual(0);expect(bar.top-nav.bottom).toBeLessThanOrEqual(24); }
- // 메뉴 줄 2열(MULTI-하단바기본노트: 노트는 하단바, 잊지 말기가 맨 앞. S68-37: 자료실·사진은 하단바, 조직 관리·사업 관리는 읽을 거리 다음): 잊지 말기·읽을 거리 / 조직 관리·사업 관리 / 파일·브리핑 룸 / HWP 편집·News(원장 메뉴 빠짐, MULTI-처음쓰는사람 ④), 선 아래 통화·텔레그램 소식 / 아스날(MENU-세칸 tail) = 6줄(BRIEF-브리핑룸 ③).
+ // 메뉴 줄 2열(MULTI-하단바기본노트: 노트는 하단바, 잊지 말기가 맨 앞. S68-37: 자료실·사진은 하단바, 조직·사업(NAV-조직사업합침: 조직 관리·사업 관리 한 칸)은 읽을 거리 다음): 잊지 말기·읽을 거리 / 조직 관리·사업 관리 / 파일·브리핑 룸 / HWP 편집·News(원장 메뉴 빠짐, MULTI-처음쓰는사람 ④), 선 아래 통화·텔레그램 소식 / 아스날(MENU-세칸 tail) = 6줄(BRIEF-브리핑룸 ③).
  const tiles=page.locator('#mobileMenu nav button:visible');
- await expect(tiles).toHaveText(['잊지 말기','저장한 글','조직 관리','사업 관리','파일','브리핑 룸','HWP 편집','읽을 거리','통화','텔레그램 소식','아스날']);
+ // NAV-파일·읽기합침: 위 메뉴 4칸(잊지 말기·읽기 / 조직·사업·브리핑 룸), 아래 칸 없음(통화·텔레그램은 계정 줄, 아스날은 [읽기] 안) = 2줄.
+ await expect(tiles).toHaveText(['잊지 말기','읽기','조직·사업','브리핑 룸']);
  const boxes=await tiles.evaluateAll(els=>els.map(el=>{const r=el.getBoundingClientRect(),a=getComputedStyle(el,'::after');return {x:Math.round(r.left),y:Math.round(r.top),h:r.height,touch:r.height-parseFloat(a.top)-parseFloat(a.bottom)};}));
- expect(new Set(boxes.map(b=>b.y)).size).toBe(6); // 위 메뉴 8칸(4줄, NOTE-게시 ③) + 아래 칸 3(2줄)
+ expect(new Set(boxes.map(b=>b.y)).size).toBe(2); // 위 메뉴 4칸(2줄, NAV-파일·읽기합침)
  expect(new Set(boxes.map(b=>b.x)).size).toBe(2);
  // 보이는 줄 36px, 누르는 범위 44px(줄 사이 8px라 이웃 줄과 겹치지 않음).
  for(const b of boxes){expect(Math.round(b.h)).toBe(36);expect(Math.round(b.touch)).toBe(44);}
  // 계정 한 줄: 내 프로필·화면 색·로그아웃(빨강). 사본 갱신 줄은 없다(ORG-사본갱신퇴장).
  const account=page.locator('#mobileAccountGroup');
- await expect(account.locator('button')).toHaveText(['내 프로필','업데이트 소식','앱 정보','쓰는 법','PC에 앱 설치','앱 내려받기','메뉴 수정','화면 색','잠금','의견 보내기','업데이트 기록','가입자 현황','받은 의견','로그아웃']);
+ await expect(account.locator('button')).toHaveText(['내 프로필','업데이트 소식','앱 정보','쓰는 법','PC에 앱 설치','앱 내려받기','메뉴 수정','화면 색','잠금','의견 보내기','가입자 현황','받은 의견','로그아웃']);
  const red=await account.locator('[data-kptu-logout]').evaluate(el=>getComputedStyle(el).color),danger=await page.evaluate(()=>{const e=document.createElement('span');e.style.color='var(--kptu-danger)';document.body.append(e);const c=getComputedStyle(e).color;e.remove();return c;});
  expect(red).toBe(danger);
  await expect(account).toHaveAttribute('aria-label','계정');await expect(page.locator('#mobileMenu h2')).toHaveCount(0);
@@ -100,7 +101,7 @@ for(const dark of [false,true])test(`메뉴 판(폰${dark?'·어두운 화면':'
  await page.locator('#mobileMenu [data-kptu-logout]').focus();await page.keyboard.press('Tab');await expect(tiles.first()).toBeFocused();
  await page.keyboard.press('Escape');await expect(menu).toBeHidden();await expect(tab).toBeFocused();await expect(tab).toHaveAttribute('aria-expanded','false');
  // 닫으면 지금 보는 화면(자료실) 하나만 진하다.
- await expect(marks).toHaveCount(1);await expect(marks).toContainText('자료실');await expect(tab).not.toHaveAttribute('aria-current','page');
+ await expect(marks).toHaveCount(1);await expect(marks).toContainText('파일'); // NAV-파일·읽기합침: 업무 자료는 하단바 [파일] 칸 화면await expect(tab).not.toHaveAttribute('aria-current','page');
  // A tap on the grip closes.
  await open();await grip.click();await expect(menu).toBeHidden();
  // A tap outside (above the sheet) closes.
@@ -115,13 +116,14 @@ for(const dark of [false,true])test(`메뉴 판(폰${dark?'·어두운 화면':'
  // A tap right after a page load still works (the clock is small then; only the click that ends a pull is swallowed).
  await page.evaluate(()=>{performance.now=()=>120;});
  // A tile opens its screen; 파일 shows that one name on top(S68-37: 자료실은 하단바 칸이라 메뉴 창 칸인 파일로 본다).
- await tab.click();await page.locator('#mobileMenu [data-view="files"]').click();
- await expect(page.locator('#filesView')).toBeVisible();await expect(page.locator('[data-mobile-view-name]')).toHaveText('파일');
- // UI-화면정리 C5(S48-30): 하단바에 칸이 없는 화면은 아무 칸도 칠하지 않는다(위쪽 제목 '파일'이 지금 메뉴).
+ // NAV-파일·읽기합침: [파일]은 하단바 칸이라 메뉴 창 칸인 [브리핑 룸]으로 본다.
+ await tab.click();await page.locator('#mobileMenu [data-view="brief"]').click();
+ await expect(page.locator('#briefView')).toBeVisible();await expect(page.locator('[data-mobile-view-name]')).toHaveText('브리핑 룸');
+ // UI-화면정리 C5(S48-30): 하단바에 칸이 없는 화면은 아무 칸도 칠하지 않는다(위쪽 제목이 지금 메뉴).
  await expect(marks).toHaveCount(0);await expect(tab).not.toHaveAttribute('aria-current','page');
  // 메뉴 안 화면에서 창을 다시 열면 [메뉴] 하나, 뒤로가기로 창을 닫으면 다시 칠하지 않음.
  await tab.click();await expect(menu).toBeVisible();await expect(marks).toHaveCount(1);await expect(tab).toHaveAttribute('aria-current','page');
- await page.goBack();await expect(menu).toBeHidden();await expect(page.locator('#filesView')).toBeVisible();await expect(marks).toHaveCount(0);await expect(tab).not.toHaveAttribute('aria-current','page');
+ await page.goBack();await expect(menu).toBeHidden();await expect(page.locator('#briefView')).toBeVisible();await expect(marks).toHaveCount(0);await expect(tab).not.toHaveAttribute('aria-current','page');
  // 하단바의 다른 칸으로 가면 그 칸 하나만.
  await page.locator('.mobile-tabs [data-view="home"]').click();await expect(page.locator('#homeView')).toBeVisible();await expect(marks).toHaveCount(1);await expect(marks).toContainText('홈');
  await tab.click();await expect(menu).toBeVisible();await expect(marks).toHaveCount(1);await expect(tab).toHaveAttribute('aria-current','page');await page.goBack();await expect(menu).toBeHidden();await expect(marks).toContainText('홈');await expect(marks).toHaveCount(1);
@@ -130,7 +132,7 @@ for(const dark of [false,true])test(`메뉴 판(폰${dark?'·어두운 화면':'
 
 test('메뉴 판(폰): 화면이 낮아 판이 길면 아래 끝(메뉴 칸)에 맞춰 열리고, 판 안을 밀면 위 계정 줄까지 닿는다',async({page})=>{
  const {errors}=await boot(page,390);
- await page.setViewportSize({width:390,height:460});
+ await page.setViewportSize({width:390,height:340}); // NAV-파일·읽기합침: 메뉴 칸이 줄어 판이 짧아져 더 낮은 화면으로 본다
  const tab=page.locator('#mobileMenuTab'),panel=page.locator('.mobile-menu-panel');
  await tab.click();await expect(page.locator('#mobileMenu')).toBeVisible();await expect.poll(()=>panel.evaluate(el=>el.getAnimations().length)).toBe(0);
  const m=await panel.evaluate(el=>({over:el.scrollHeight>el.clientHeight+1,top:el.scrollTop}));
@@ -157,25 +159,17 @@ test('쓰기 메뉴 없음: PC 사이드바·폰 메뉴 창·☰ 메뉴에 [쓰�
  await expect(page.locator('#appView>.app-nav .nav-sub[aria-label="일정"] .nav-sub-btn:visible')).toHaveText(['달력','할 일','하루 기록']);
  // BASKET-PC메뉴: [정리함] 아래 하위 줄 없음. MULTI-하단바기본노트·S68-37: 새 계정 PC 왼쪽 메뉴는 하단바 기본(노트·일정·자료실·사진) 뒤 잊지 말기.
  await expect(page.locator('#appView>.app-nav .nav-sub[aria-label="정리함"]')).toHaveCount(0);
- await expect(page.locator('#appView>.app-nav .nav-btn:visible')).toHaveText(['노트','일정','자료실','사진','잊지 말기','저장한 글','조직 관리','사업 관리','파일','브리핑 룸','HWP 편집','읽을 거리','통화','텔레그램 소식','아스날',/^자주 가는 링크/]);
+ await expect(page.locator('#appView>.app-nav .nav-btn:visible')).toHaveText(['노트','일정','파일','사진','잊지 말기','읽기','조직·사업','브리핑 룸',/^자주 가는 링크/]); // NAV-파일·읽기합침
  await openWriteFromEntry(page,1280);await expect(page.locator('#edWindow')).toBeVisible();
  await page.keyboard.press('Escape');await expect(page.locator('#edWindow')).toHaveCount(0);
  await page.setViewportSize({width:900,height:900});
  await expect(page.locator('#mobileMenuOpen')).toHaveCount(0);await expect(page.locator('#mobileMenu [data-menu-write]')).toHaveCount(0);
  await page.setViewportSize({width:390,height:844});
  await page.locator('#mobileMenuTab').click();
- await expect(page.locator('#mobileMenu nav[aria-label="더 보기"] button')).toHaveText(['잊지 말기','저장한 글','조직 관리','사업 관리','파일','브리핑 룸','HWP 편집','읽을 거리','통화','텔레그램 소식','아스날']);
+ await expect(page.locator('#mobileMenu nav[aria-label="더 보기"] button')).toHaveText(['잊지 말기','읽기','조직·사업','브리핑 룸']); // NAV-파일·읽기합침
  await expect(page.locator('#mobileMenu [data-menu-write]')).toHaveCount(0);
 });
 
-test('폰 홈 입력칸의 ⤢가 보이고 누르면 쓰기 창이 열림 390',async({page})=>{
- await boot(page,390);
- await page.evaluate(()=>window.KPTURouter.go('home'));
- const big=page.locator('#homeView [data-quick-big]:visible').first();await expect(big).toBeVisible();
- const r=await big.boundingBox();expect(r.width).toBeGreaterThanOrEqual(24);expect(r.height).toBeGreaterThanOrEqual(24);
- await openWriteFromEntry(page,390);await expect(page.locator('#edWindow')).toBeVisible();
- await page.keyboard.press('Escape');await expect(page.locator('#edWindow')).toHaveCount(0);
-});
 
 for(const width of [1280])test(`빠른 추가 [업데이트] 쓰기 창(ED③ 새 편집기): 빈 창에서 저장 아이콘을 누르면 정리함 새 업데이트 하나(글자 + 서식, 기존 저장 경로) ${width}`,async({page})=>{
  const {errors,state}=await boot(page,width);
@@ -190,7 +184,7 @@ for(const width of [1280])test(`빠른 추가 [업데이트] 쓰기 창(ED③ �
  await editor.locator('[data-close="edWindow"]').click();
  // Unsaved text asks first; the answer is to close without saving.
  await page.locator('#edwCloseSheet').getByRole('button',{name:'저장하지 않고 닫기',exact:true}).click();await expect(editor).toHaveCount(0);
- await expect(page.locator('#toast')).toContainText('빠른 추가의 [잊지 말기]로 다시 열면 이어서');
+ await expect(page.locator('#toast')).toContainText('같은 쓰기 창을 다시 열면 이어서');
  await openWriteFromEntry(page,width);
  await expect(page.locator('#edWindow .ed-window-body .ProseMirror')).toContainText('쓰기에서 저장');
  await page.locator('#edWindow [data-edw-save]').click();
@@ -209,8 +203,8 @@ for(const width of [1280])test(`빠른 추가 [업데이트] 쓰기 창(ED③ �
 for(const [width,dark] of [[390,false],[390,true],[1280,false]])test(`메모 읽기·수정: "‹ 잊지 말기", 이 메모의 [⋯] 메뉴, 큰 버튼 둘, 연결·날짜 한 줄 ${width}${dark?' 어두운 화면':''}`,async({page})=>{
  const {errors,state}=await boot(page,width,{dark});
  await view(page,'basket');
- const listMore=page.locator('#basketView [data-inbox-find]');await expect(listMore).toBeVisible();await expect(page.locator('[data-basket-more]')).toHaveCount(0);
- await (await showBasketRow(page,N1)).click();
+ const listMore=page.locator('[data-sf-tools="forget"] [data-inbox-find]');await expect(listMore).toBeVisible();await expect(page.locator('[data-basket-more]')).toHaveCount(0);
+ await openBasketNote(page,N1);
  const detail=page.locator('[data-basket-detail]');await expect(detail.locator('[data-basket-read-text]')).toBeVisible();
  // The list's top line ([다시 찾기]) is the list's only; the note has its own [⋯].
  await expect(listMore).toBeHidden();

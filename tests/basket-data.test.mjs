@@ -84,8 +84,8 @@ test('the basket read asks for these attachments\' documents and their project n
 
 // UI-바구니거르기: [미분류][분류][보류] and, under [분류], where the memo went.
 test('segments split unclassified, classified and on-hold memos; place chips follow links, filed documents and tasks',()=>{
- assert.deepEqual(BASKET_PLACES.map(([v])=>v),['all','organization','project','reference','library','task','journal']);
- assert.deepEqual(BASKET_PLACES.map(([,l])=>l),['전체','담당조직','사업영역','참고','자료실','할 일','업무일지']);
+ assert.deepEqual(BASKET_PLACES.map(([v])=>v),['all','organization','project','library','task','journal']);
+ assert.deepEqual(BASKET_PLACES.map(([,l])=>l),['전체','담당조직','사업영역','업무 자료','할 일','업무일지']);
  const task={task_id:'t1',task_list_id:'l',title:'할 일',created_at:'2026-10-18T00:00:00Z'};
  const notes=[
   {id:'org'},{id:'proj'},{id:'doc'},{id:'meet'},{id:'filed',attachments:[{drive_file_id:'drive-a'}]},
@@ -119,7 +119,7 @@ test('segments split unclassified, classified and on-hold memos; place chips fol
 });
 
 // UI-바구니거르기2: under [분류]·[담당조직]/[프로젝트]/[자료실], one more row of names or the 7 document categories.
-test('second row: organization and project names by memo count, the 7 categories for 자료실, none for 전체·할 일',()=>{
+test('second row: organization and project names by memo count, the 7 categories for 업무 자료, none for 전체·할 일',()=>{
  const notes=[{id:'o1'},{id:'o2'},{id:'o3'},{id:'o4'},{id:'p1'},{id:'p2',attachments:[{drive_file_id:'drive-a'}]},{id:'d1'},{id:'d2'},{id:'held',archived_at:'now'}];
  const links=[
   {note_id:'o1',status:'confirmed',organization_id:'org-b',organization:{name:'나지부'}},

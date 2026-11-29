@@ -69,7 +69,7 @@ test('다른 회의와 짝지은 폴더는 이름이 같아도 쓰지 않는다,
 test('넣은 뒤 한 줄', () => {
   assert.equal(filedLine('가상 상집', 2), '‘가상 상집’ 폴더에 넣었어요 2개');
   assert.equal(filedLine('가상 상집', 1, 1), '‘가상 상집’ 폴더에 넣었어요 1개 · 1개는 넣지 못했어요');
-  assert.equal(filedLine('가상 상집', 0, 1), '‘가상 상집’ 폴더에 넣지 못했어요. 자료실에서 옮겨 주세요.');
+  assert.equal(filedLine('가상 상집', 0, 1), '‘가상 상집’ 폴더에 넣지 못했어요. 업무 자료에서 옮겨 주세요.');
   assert.equal(filedLine('가상 상집', 0, 0), '');
 });
 

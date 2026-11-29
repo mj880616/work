@@ -3,12 +3,13 @@
 #updatesView .rn-view{min-width:0}
 #updatesView .rn-list{display:grid;grid-template-columns:minmax(0,1fr);gap:0;margin-top:0;border-top:.5px solid var(--kptu-border)}
 #updatesView .rn-note{min-width:0;border-bottom:.5px solid var(--kptu-border)}
-#updatesView .rn-head{display:flex;flex-wrap:wrap;align-items:center;gap:0 8px;min-width:0;padding:2px 0;min-height:var(--ds-compact-height);cursor:pointer;font-size:var(--ds-text-row)}
+/* UI-반복단추줄이기(2026-11-28): 머리 줄 칸들은 첫 글줄 기준선에 맞춘다 — 바뀐 것 글이 여러 줄로 접혀도 오른쪽 [보냄]은 늘 날짜 줄 오른쪽 끝. */
+#updatesView .rn-head{display:flex;flex-wrap:wrap;align-items:baseline;align-content:center;gap:0 8px;min-width:0;padding:2px 0;min-height:var(--ds-compact-height);cursor:pointer;font-size:var(--ds-text-row)}
 #updatesView .rn-ver{flex:none;font-variant-numeric:tabular-nums;font-weight:var(--ds-weight-medium,600)}
 #updatesView .rn-date{flex:none;color:var(--kptu-muted);font-size:var(--ds-text-meta)}
 /* UI-업데이트기록줄바꿈(2026-10-29): 줄은 자르지 않고 접는다. 폰은 버전·날짜 한 줄, 바뀐 것은 그 아래 줄. */
 #updatesView .rn-one{flex:1 1 0;min-width:0;white-space:normal;overflow-wrap:anywhere}
-@media(max-width:700px){#updatesView .rn-one{flex-basis:100%}}
+@media(max-width:700px){#updatesView .rn-one{flex-basis:100%;order:1}}
 #updatesView .rn-now{flex:none;padding:0 6px;border-radius:var(--kptu-radius-sm);background:var(--kptu-primary-soft);color:var(--kptu-primary-ink);font-size:var(--ds-text-meta)}
 #updatesView .rn-body{padding:0 0 6px 4px;font-size:var(--ds-text-row);overflow-wrap:anywhere}
 #updatesView .rn-changes{margin:0;padding-left:18px}
@@ -16,11 +17,7 @@
 #updatesView .rn-check-label{color:var(--kptu-ink);font-weight:var(--ds-weight-medium,600)}
 #updatesView .rn-more{margin-top:6px}
 #updatesView .rn-more[hidden]{display:none}
-/* UI-업데이트기록찾기(요청함 11/02): 목록 위 검색 칸 하나 + 낱말 칠하기. 모양은 전체 검색 칸(.gs-input)·형광(.gs-mark)과 같게. */
-#updatesView .rn-search{box-sizing:border-box;display:block;width:100%;min-width:0;height:var(--ds-compact-height,32px);margin:0 0 6px;padding:0 10px;border:var(--ds-line-width,.5px) solid var(--ds-line);border-radius:var(--ds-radius-control,8px);background:var(--kptu-surface);color:var(--kptu-ink);font:inherit;font-size:var(--ds-compact-text,13px)}
-#updatesView .rn-search::placeholder{color:var(--kptu-muted)}
-#updatesView .rn-search:focus-visible{outline:2px solid var(--kptu-primary-ink);outline-offset:-1px}
+/* UI-업데이트기록찾기(요청함 11/02): 찾은 수 한 줄 + 낱말 칠하기. S71-31: 화면 안 찾기 칸은 없앴다(맨 위 칸이 겸함). */
 #updatesView .rn-count{margin:0 0 4px;color:var(--kptu-muted);font-size:var(--ds-text-meta)}
 #updatesView .rn-count[hidden]{display:none}
 #updatesView .rn-mark{background:var(--ds-project-yellow-soft);color:inherit;border-radius:2px;padding:0 1px}
-@media(max-width:760px){#updatesView .rn-search{height:40px;font-size:16px}}

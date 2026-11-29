@@ -31,32 +31,34 @@ test('rows: malformed rows are dropped; a kept line shows the kept text; every s
   assert.equal(m.newsText(rows[1]), '고친 글');
   assert.deepEqual({...m.NEWS_SOURCE_TAG}, {telegram:'소식 · 텔레그램', call:'소식 · 통화'});
 });
-test('조직 이름 맞추기: 내 담당조직(활동 중)의 이름·다른 이름과 공백·대소문자만 무시하고 같을 때만', () => {
-  const orgs = [{id:'a', name:'가상 지부', aliases:['가상노조A'], active:true}, {id:'b', name:'다른 지부', active:true}, {id:'c', name:'쉬는 지부', active:false}];
-  const mine = new Set(['a', 'c']);
-  assert.equal(m.matchOrg('가상지부', orgs, mine)?.id, 'a');
-  assert.equal(m.matchOrg('가상노조a', orgs, mine)?.id, 'a');
-  assert.equal(m.matchOrg('다른 지부', orgs, mine), null); // 내 담당이 아님
-  assert.equal(m.matchOrg('쉬는 지부', orgs, mine), null); // 쉬는 조직
-  assert.equal(m.matchOrg('가상', orgs, mine), null); // 비슷한 이름은 맞추지 않음
-  assert.equal(m.matchOrg('', orgs, mine), null);
+// FORGET-참고함: 소식 줄 [조직] 넣기를 없애며 그 줄에서만 쓰던 조직 이름 맞추기(matchOrg)도 지웠다. 소식 상태에 noted(참고함)가 있다.
+test('참고함: 소식 상태 noted를 읽고 쓰고, 조직 이름 맞추기는 없다', async () => {
+  assert.equal(m.matchOrg, undefined);
+  assert.deepEqual([...m.NEWS_STATUSES], ['suggested', 'kept', 'noted', 'dropped']);
+  const row = {id: 'n1', day: '2026-11-29', source: 'call', line: '가짜 소식', status: 'noted'};
+  assert.equal(m.newsRows([row])[0]?.status, 'noted');
+  const calls = [];
+  const rt = {context: {read: () => ({workspace: {id: 'w1'}})}, api: async (path, opts) => { calls.push({path, opts}); return [{id: 'n1', status: opts.body.status}]; }};
+  assert.equal(await m.decideNews(rt, 'n1', 'noted'), true);
+  assert.equal(calls[0].opts.body.status, 'noted'); assert.equal(calls[0].opts.body.final_line, null); assert.ok(calls[0].opts.body.decided_at);
+  assert.equal(await m.decideNews(rt, 'n1', 'other'), false);
 });
 test('구조: 서버 표만 쓰고(쓰는 칸은 표가 허락한 것만), 기존 기록 길을 다시 쓰고, 업무일지 묶음은 없다', () => {
   const src = read('app/forget-news-data.js'), list = read('app/forget-list.js');
   for (const word of ['local', 'session'].map(k => k + 'Storage').concat(['indexed' + 'DB'])) { assert.ok(!src.includes(word), word); assert.ok(!list.includes(word), word); }
   assert.match(src, /kind: 'journal_memorable'/);
   assert.match(src, /body = \{status, final_line: status === 'kept' \? finalLine : null, drop_reason: null, decided_at:/);
-  assert.match(list, /saveOrganizationUpdate\(\{organization_id: org\.id/);
-  // BIZ-기록하나로 B-3: [사업]은 사업 기록(app_business_records) 한 줄 — 소식은 원래 소식 줄 번호를 함께(source_kind memorable).
-  assert.match(list, /saveBusinessRecord\(\{space_id: project\.id/);
-  assert.match(list, /source_kind: 'memorable', source_id: news\.id/);
+  // FORGET-참고함: 잊지 말기 줄의 [조직]·[사업]은 없앴다 — 담당조직·사업 기록 길을 부르지 않는다(그 길은 다른 화면이 그대로 쓴다).
+  assert.doesNotMatch(list, /saveOrganizationUpdate|saveBusinessRecord|openOrgPicker|openAreaOrgPicker|quick-save\.js|business-now-data\.js|org-row-delete\.js/);
   assert.doesNotMatch(list, /saveProjectProgress/);
   assert.ok(!existsSync(new URL('../app/journal-memorable.js', import.meta.url)));
   assert.doesNotMatch(read('app/journal.js'), /memorable/i);
   // 홈 칩·메뉴 '홈' 표시가 처리 전 소식을 센다.
-  assert.match(read('app/home-summary.js'), /countOpenNews\(rt\)/);
-  assert.match(list, /\(nOn \? openNews\(news, nPicks\)\.length : 0\)/);
-  assert.match(src, /return r\.ok \? openNews\(r\.rows, r\.picks\)\.length : 0;/);
+  // HOME-점잊지말기만: 셈은 공용 forgetOpenCount 한 곳(목록과 같은 openNews 기준).
+  assert.match(read('app/home-summary.js'), /readNewsForCount\(rt\)/);
+  assert.match(list, /news: nOn \? news : null, newsPicks: nPicks/);
+  assert.match(read('app/inbox-count.js'), /openNews\(news, newsPicks\)\.length/);
+  assert.match(src, /return r\.ok \? \{rows: r\.rows, picks: !!r\.picks\} : null;/);
   assert.match(src, /const PICK = 'app_journal_memorable_picks';/); assert.match(src, /\$\{base\},\$\{PICK\}\(kind,reason,picked_at\)/);
 });
 

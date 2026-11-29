@@ -96,14 +96,14 @@ async function drag(page, from, to, steps = 10) { await page.mouse.move(from.x, 
 
 test('PC: 주제 → Tab 하위·Enter 형제, 가로 글·자동 배치(양쪽·겹침 없음), 접기, 가지째 끌어 옮겨 붙이기·떼기 (1440)', async ({ page }) => {
   const { errors, textCalls, textRows } = await fixture(page, 1440);
-  await expect(page.locator('[data-nb-add-text]')).toHaveText('+ 주제');
+  await expect(page.locator('[data-nb-add-text]')).toHaveText('+ 상자');
   // 주제 하나 → Enter = 저장(고른 채로).
   await page.locator('[data-nb-add-text]').click();
   await expect(editor(page)).toBeFocused();
   await page.keyboard.type('가운데 주제');
   await page.keyboard.press('Enter');
   await expect.poll(() => textRows.length).toBe(1);
-  expect(textCalls.find(c => c.method === 'POST').body).toMatchObject({ board_id: BID, body: '가운데 주제', parent_id: null, font: 3 });
+  expect(textCalls.find(c => c.method === 'POST').body).toMatchObject({ board_id: BID, body: '가운데 주제', parent_id: null, font: 2 }); // BOARD-칸한종류: [+ 상자]도 기본 글자 크기(보통)
   const root = node(page, '가운데 주제');
   await expect(root.locator('.nb-tx')).toBeFocused();
   // Tab = 하위 가지 → 쓰고 Enter. 고른 채 Enter = 형제 가지.
@@ -167,7 +167,7 @@ test('PC: 주제 → Tab 하위·Enter 형제, 가로 글·자동 배치(양쪽�
   await bar(page).locator('[data-nb-bar-open="more"]').click();
   await bar(page).locator('[data-nb-detach]').click();
   await expect.poll(() => rowBy(textRows, '가지 둘').parent_id).toBe(null);
-  await expect(node(page, '가지 둘')).toHaveClass(/nb-root/);
+  await expect(node(page, '가지 둘')).not.toHaveClass(/nb-root/); // BOARD-칸한종류: 뿌리도 같은 테두리(따로 표시 없음)
   expect(await noOverflow(page)).toBe(true);
   expect(errors).toEqual([]);
 });
@@ -249,7 +249,7 @@ test('PC: 선택한 상자 막대로 색·모양·글자 크기, 다시 눌러 �
   expect(errors).toEqual([]);
 });
 
-test('폰: [+ 주제]·막대 [+ 하위]·[+ 형제], 누르면 고르기·다시 누르면 고치기, 꾹 눌러 끌어 옮겨 붙이기, 가로 넘침 없음 (412)', async ({ page }) => {
+test('폰: [+ 상자]·막대 [+ 하위]·[+ 형제], 누르면 고르기·다시 누르면 고치기, 꾹 눌러 끌어 옮겨 붙이기, 가로 넘침 없음 (412)', async ({ page }) => {
   const width = 412;
   const { errors, textRows } = await fixture(page, width);
   const cdp = await page.context().newCDPSession(page);

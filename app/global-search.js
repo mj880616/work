@@ -194,7 +194,7 @@ function paint(host, where) {
   box.dataset.gsWhere = where;
   const statusLine = el('div', 'gs-status'); statusLine.setAttribute('role', 'status'); statusLine.setAttribute('aria-live', 'polite');
   if (state.phase === 'idle') {
-    statusLine.textContent = word('두 글자 이상 입력하면 업데이트·노트·할 일·자료실·사업 보고·일정을 함께 찾아요.');
+    statusLine.textContent = word('두 글자 이상 입력하면 잊지 말기·노트·할 일·업무 자료·사업 보고·일정을 함께 찾아요.');
     box.append(statusLine);
     const recent = recentNode(where); if (recent) box.append(recent);
     host.append(box); return;
@@ -695,10 +695,10 @@ function gsRowMenu() {
     render: key => {
       const host = resultsHost(key), docs = docKeys(host), notes = noteKeys(host);
       if (isNoteDoc(key)) {
-        return `<button type="button" data-gs-act="note-move">폴더로 옮기기 ›</button>${notes.length > 1 ? `<button type="button" data-gs-act="note-all">노트 결과 ${notes.length}개 폴더로 옮기기 ›</button>` : ''}${docs.length ? `<button type="button" data-gs-act="all">자료실 결과 ${docs.length}개 모두 선택</button>` : ''}<button type="button" data-gs-act="open">열기</button>`;
+        return `<button type="button" data-gs-act="note-move">폴더로 옮기기 ›</button>${notes.length > 1 ? `<button type="button" data-gs-act="note-all">노트 결과 ${notes.length}개 폴더로 옮기기 ›</button>` : ''}${docs.length ? `<button type="button" data-gs-act="all">업무 자료 결과 ${docs.length}개 모두 선택</button>` : ''}<button type="button" data-gs-act="open">열기</button>`;
       }
       // 빠짐11: 자료실 자료도 검색 결과 안에서 바로 폴더로(자료실 화면으로 넘어가지 않음) — 이 자료 하나, 또는 자료실 결과 모두.
-      return `<button type="button" data-gs-act="pick">선택</button><button type="button" data-gs-act="doc-move">폴더로 옮기기 ›</button>${docs.length > 1 ? `<button type="button" data-gs-act="doc-all">자료실 결과 ${docs.length}개 폴더로 옮기기 ›</button><button type="button" data-gs-act="all">자료실 결과 ${docs.length}개 모두 선택</button>` : ''}<button type="button" data-gs-act="open">열기</button>`;
+      return `<button type="button" data-gs-act="pick">선택</button><button type="button" data-gs-act="doc-move">폴더로 옮기기 ›</button>${docs.length > 1 ? `<button type="button" data-gs-act="doc-all">업무 자료 결과 ${docs.length}개 폴더로 옮기기 ›</button><button type="button" data-gs-act="all">업무 자료 결과 ${docs.length}개 모두 선택</button>` : ''}<button type="button" data-gs-act="open">열기</button>`;
     },
     onAction: (button, active) => {
       const act = button.dataset.gsAct, option = active.trigger, item = rowsByKey.get(active.id);
@@ -745,7 +745,7 @@ async function moveDocResults(anchor, ids) {
   const {loadLibraryFolders, openLibraryFolderPicker, moveLibraryDocsToFolder} = await import('./library-folder-pick.js');
   const loaded = await loadLibraryFolders(ids, rt);
   if (owner !== rt?.session?.read?.()?.user?.id || !anchor.isConnected) return;
-  if (!loaded.ready) { notify('자료실 폴더를 읽지 못했어요. 잠시 뒤 다시 해 주세요.', {error: true}); return; }
+  if (!loaded.ready) { notify('업무 자료 폴더를 읽지 못했어요. 잠시 뒤 다시 해 주세요.', {error: true}); return; }
   const changed = () => { window.dispatchEvent(new CustomEvent('kptu:library-folders-changed')); window.dispatchEvent(new CustomEvent('kptu:documents-changed')); };
   // S69-62: 고르기 창은 [파일] '옮길 곳' 창과 같은 창 — [새 폴더]는 고른 폴더 안에 만들고 그 폴더를 고른다(옮기기는 [여기에 옮기기]로만).
   const put = async folder => {
@@ -859,6 +859,7 @@ function focusScreenFind() {
 
 // ---------- 폰 틀 머리 줄 '전체 검색' 칸 ----------
 // S70-57(명진 11/26 "전체 검색은 홈에만"): 칸은 폰 틀(~760px) 앱 머리 줄 하나이고 홈과 전체 검색 화면에서만 보인다(topbar-actions.css). PC 틀은 상단 줄 검색칸.
+// S71-41 HOME-머리한줄: 홈에서는 이 칸 줄을 그리지 않는다(머리 줄 자체가 없음, topbar-actions.js) — 입구는 홈 날짜 머리줄 끝 돋보기(openHere).
 // S71-07 SEARCH-누른자리그대로: 누르는 단추가 아니라 처음부터 입력 칸이다. 홈에서 누르면(포커스) 그 칸 그대로 전체 검색 화면으로 가고(결과·안내는 아래),
 // 칸은 자리·크기가 바뀌지 않는다(노트 '노트에서 찾기'와 같은 머리 줄 칸 — 같은 makeInput 부품). 홈으로 돌아오면 칸은 비운 원래 상태.
 let headInput = null;
@@ -869,6 +870,13 @@ function mountMenuEntry() {
   headInput.input.setAttribute('aria-controls', 'gsList-view');
   headInput.input.addEventListener('focus', () => { if (!PC.matches && router()?.current !== 'search') void openSearchView(); });
   host.append(headInput.wrap);
+}
+// S71-41 HOME-머리한줄: 폰 틀 홈에는 이 칸 줄이 없고 날짜 머리줄 끝 돋보기(journal.js)가 입구다. 누르면 전체 검색 화면으로 바꾸고(같은 첫 줄 자리)
+// 이 칸에 바로 커서를 둔다 — 누른 그 순간에 커서를 두어야 폰 자판이 뜬다(화면 바꾸기는 모듈을 받았으면 바로 끝남). PC 틀은 맨 위 줄 칸에 커서.
+function openHere() {
+  if (PC.matches) { slotInput?.input.focus(); return; }
+  if (router()?.current !== 'search') router()?.go?.('search', {source: 'delegated'});
+  headInput?.input.focus({preventScroll: true});
 }
 async function openSearchView() {
   await window.KPTUViewLoader?.load?.('search');
@@ -891,6 +899,6 @@ mountMenuEntry();
 mountScreenFind();
 installView();
 onScreenFind(syncScope);
-window.KPTUGlobalSearch = {set: setText, state: () => ({...state}), focusScreenFind};
+window.KPTUGlobalSearch = {set: setText, state: () => ({...state}), focusScreenFind, openHere};
 window.__KPTU_GLOBAL_SEARCH_READY__ = Promise.resolve(true);
 })();

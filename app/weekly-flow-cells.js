@@ -4,7 +4,8 @@
 // - RECORD-한줄 B-5(docs/design/record-one.md 5절): 칸 아래 제안 다섯 종류([넣기]·[이미 있음]·[수정해서 넣기]·[빼기], 'AI 제안' 줄 = ai-assist weekly_line,
 //   '지난주에서' 사업영역 제안)는 지웠다 — 전환 주부터 2. 1)·4.·3. 2) 안쪽은 기록 창이 그린다. 지난 동작 기록(draft.picks)은 지우지 않고 그대로 둔다.
 // - 누름 한 번 = 서버 쓰기 한 번(changeWeekCell: rows + picks 를 한 PATCH). 실패하면 그 칸에 "저장 못 함 [다시]", 화면 값은 그대로.
-// - 투쟁 사업장 칸 구성(이번 주 보고에서 빼기·[+ 사업장 추가])은 draft.site_layout(없으면 지난주 구성을 이어 씀)에 쓴다.
+// - 투쟁 사업장 칸 구성(칸 ⋯ [투쟁 사업장 현황에서 빼기]·[+ 사업장 추가])은 draft.site_layout(없으면 지난주 구성을 이어 씀)에 쓴다.
+//   WORD-사업장빼기(2026-11-29 사용자 결정): 뺀 사업장은 다음 주에도 빠진 채 이어지므로 '이번 주' 없이 '<칸 이름>에서 빼기'(칸 이름 = '내 양식' 제목, siteHideText).
 //   WEEKLY-뺀목록삭제(빠짐2·요청함 11/01 23:43): 뺀 사업장 접힌 목록과 [다시 넣기]는 없앴다 — 뺀 사업장은 [+ 사업장 추가] 고르기 목록에 나온다.
 // - WEEKLY-줄끌기(요청함 11/01 23:39): 2. 1) 요약·4. 산하 조직 칸 줄은 줄 앞 ⠿ 로 끌어 같은 칸 안 다른 자리나 같은 묶음의 다른 칸으로 옮긴다(폰은 줄을 길게 눌러,
 //   키보드는 ⠿ 에서 위·아래 — reorder-drag.js). 줄 ⋯ 의 [아래에 줄 추가]로 그 줄 바로 아래에 더한다. 줄 번호는 늘 보이는 줄 기준(weekly-draft-store.js visibleLines).
@@ -19,6 +20,11 @@ import {CARRIED_TAG} from './weekly-exec-requests.js';
 import {emptyEl, waitEl} from './wait-state.js';
 import {lineField, fitAll} from './auto-grow.js'; // UI-줄입력늘어나기: 긴 글 한 줄 칸 = 글만큼 늘어나는 공용 칸
 import {word} from './brand/brand.mjs';
+import {headBare} from './weekly-screen-titles.mjs';
+
+// WORD-사업장빼기: 사업장 칸 ⋯ 메뉴 글자 = '<3. 칸의 지금 이름>에서 빼기'. 이름은 화면 절 제목과 같은 '내 양식' 글(screenTitles().sites, 번호 뗀 글),
+// 아직 양식을 모르면 기본 이름(word — 사람마다 고친 낱말을 따름).
+export const siteHideText = titles => `${headBare(titles?.sites ?? '') || word('투쟁 사업장 현황')}에서 빼기`;
 
 export const FLOW_SECTIONS = Object.freeze(['summary', 'sites', 'orgs']);
 const UNDO_MS = 5000;
@@ -120,6 +126,7 @@ export function paintFlowCells(slot, ctx) {
     siteOptions = flowCells(draft, 'orgs').map(c => c.key).filter(n => !taken.has(siteKey(n)));
   }
   const parts = [];
+  const hideText = section === 'sites' ? siteHideText(ctx.model?.titles) : ''; // 사업장 칸 ⋯ 글자(cellBox 가 쓰므로 그리기 전에)
   const team = ctx.team instanceof Map ? ctx.team : null;
   const inBase = new Set((proposed?.cells ?? []).map(x => cellId(x.section, x.key, x.n)));
   // 내 사업영역 칸(빈 칸으로 더한 것)은 바탕에 없어도 한글 파일에 들어간다(journal-hwpx.js 가 내 줄을 더함).
@@ -191,7 +198,7 @@ export function paintFlowCells(slot, ctx) {
       box.dataset.reorderId = c.key;
       const grip = btn('⠿', {reorderHandle:''}, 'mini journal-hwpx-grip'); grip.setAttribute('aria-label', `${c.key} 순서 옮기기(위·아래 화살표)`); grip.disabled = busy;
       head.prepend(grip);
-      head.append(rowMore(doc, {label:word`${c.key} 사업장 칸 메뉴`, data:{flowSiteMore:c.key}, items:[{text:'이번 주 보고에서 빼기', data:{flowSiteHide:c.key}, disabled:busy}]}));
+      head.append(rowMore(doc, {label:word`${c.key} 사업장 칸 메뉴`, data:{flowSiteMore:c.key}, items:[{text:hideText, data:{flowSiteHide:c.key}, disabled:busy, aria:`${hideText}: ${c.key}`}]}));
     }
     box.append(head);
     if (win) { box.append(win); return box; }
@@ -234,7 +241,7 @@ export function paintFlowCells(slot, ctx) {
   function editForm(cell, value, data, aria) {
     const f = el('span', 'journal-file-edit weekly-flow-edit');
     const input = lineField(doc, {value, maxLength: CELL_LINE_MAX}); input.dataset.flowInput = cell; input.setAttribute('aria-label', aria); input.disabled = !!ui.busy;
-    const cancel = btn('취소', {flowCancel:cell}); const save = btn('저장', data, 'mini primary'); cancel.disabled = save.disabled = !!ui.busy;
+    const cancel = btn('취소', {flowCancel:cell}, 'row-act'); const save = btn('저장', data, 'mini primary'); cancel.disabled = save.disabled = !!ui.busy;
     f.append(input, ' ', cancel, save); // UI-저장자리: [취소] 왼쪽, [저장] 맨 오른쪽
     return f;
   }

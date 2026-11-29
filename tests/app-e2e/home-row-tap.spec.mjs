@@ -78,13 +78,13 @@ for (const width of [412, 1440]) test(`할 일 줄: 기한은 진회색 작은 �
   const todo = page.locator('#homeView [data-journal-tasks] [data-journal-group="todo"]');
   const today = todo.locator('[data-journal-task="today"]');
   await expect(today).toBeVisible();
-  await expect(todo.locator("[data-journal-todo-count]")).toHaveText("2");
+  // HOME-기한지남펼침: 머리 숫자는 그날 할 일만(기한 지난 것은 자기 머리 줄에).
+  await expect(todo.locator("[data-journal-todo-count]")).toHaveText("1");
   await expect(today.locator("[data-journal-task-due]")).toHaveText("오늘");
   await expect(today.locator("[data-journal-task-meeting]")).toHaveText("테스트 회의");
-  // 기한 지난 것(접힌 한 줄) 안: '지남 10.3'.
-  const fold = todo.locator("details[data-journal-overdue]");
-  await expect(fold.locator("summary")).toHaveText("기한 지난 것 1");
-  await fold.locator("summary").click();
+  // 기한 지난 것(늘 펼친 목록) 안: '지남 10.3'.
+  const fold = todo.locator("[data-journal-overdue]");
+  await expect(fold.locator("[data-journal-overdue-head]")).toHaveText("기한 지난 것 1");
   await expect(fold.locator('[data-journal-task="overdue"] [data-journal-task-due]')).toHaveText("지남 10.3");
   await expect(fold.locator('[data-journal-task="overdue"] [data-journal-task-meeting]')).toHaveCount(0);
   const look = await today.evaluate((li) => {

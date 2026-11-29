@@ -164,7 +164,7 @@ test('자료실 폰 412: 폴더 그림 열림/닫힘·점 없음·⋯ 그 폴더
   const path = page.locator('#libraryPath');
   await expect(path).toBeVisible();
   // S51-24 → S69-28 LIB-한칸탐색기: 폰 '그 폴더만' = 목록 상자 맨 위 위치 줄(끝에 지금 폴더 이름 굵게 한 번) + 그 폴더 바로 안 폴더 줄·자료 줄.
-  await expect(path).toHaveText('‹자료실›가상 A');
+  await expect(path).toHaveText('‹업무 자료›가상 A');
   await expect(path).toHaveClass(/ft-focus-anc/);
   await expect(page.locator('#documentList details[data-lu-node="f:fc"][data-lu-enter]')).toBeVisible();
   await expect(path.locator('[data-lu-path-back]')).toHaveText('‹');

@@ -9,16 +9,18 @@ const open=new Map();
 
 /**
  * @param {{id:string,title:string,okLabel?:string,fill:(body:HTMLElement)=>(string|null|void),onSubmit:()=>Promise<string|true>,foot?:string,className?:string,trigger?:Element}} options
- * cancel=false면 [취소] 없이 확인 버튼 하나(보기만 하는 안내 창 — 앱 내려받기 안내, HELP-처음쓰는사람안내).
+ * cancel=false면 [취소] 없이 확인 버튼 하나. ok=false면 아래 단추 줄이 없다(보기만 하는 창 — 머리 줄 ×·Esc·뒤로로 닫음).
+ * DESIGN-반복단추 나머지(2026-11-29 사용자 신고 '관심 주제 창 단추'): 닫기만 하는 [닫기]는 머리 줄 ×와 같은 일이라 겹쳐 두지 않는다(앱 내려받기·앱 정보·관심 주제).
+ * 아래 단추 줄 .sfm-foot은 공용 '창 아래 버튼 줄'(ui-standard.css UI-창아래버튼통일 — 28px, 주 동작만 채움, [취소]는 글자).
  * fill은 몸통을 채우고 처음 초점 줄 선택자를 돌려줄 수 있다. onSubmit은 성공이면 true, 아니면 상태 줄에 쓸 한 줄.
  */
-export function openFormModal({id,title,okLabel='확인',fill,onSubmit,foot='',className='',trigger=document.activeElement,cancel=true}){
+export function openFormModal({id,title,okLabel='확인',fill,onSubmit,foot='',className='',trigger=document.activeElement,cancel=true,ok:withOk=true}){
   closeFormModal(id,{restoreFocus:false});
   document.body.insertAdjacentHTML('beforeend',`<div id="${esc(id)}" data-kptu-history-all="1" class="modal hidden sfm ${esc(className)}" role="dialog" aria-modal="true" aria-hidden="true" aria-labelledby="${esc(id)}Title"><div class="modal-card small-card sfm-card">
 <div class="modal-head"><h2 id="${esc(id)}Title">${esc(title)}</h2><button type="button" class="icon-btn" data-sfm-close aria-label="닫기">×</button></div>
 <div class="sfm-body" data-sfm-body></div>
 ${foot?`<p class="sfm-note">${esc(foot)}</p>`:''}<p class="sfm-status" data-sfm-status role="status" aria-live="polite"></p>
-<div class="sfm-foot">${cancel?'<button type="button" class="secondary" data-sfm-cancel>취소</button>':''}<button type="button" class="primary" data-sfm-ok>${esc(okLabel)}</button></div>
+${withOk?`<div class="sfm-foot">${cancel?'<button type="button" class="secondary" data-sfm-cancel>취소</button>':''}<button type="button" class="primary" data-sfm-ok>${esc(okLabel)}</button></div>`:''}
 </div></div>`);
   const modal=document.getElementById(id),body=modal.querySelector('[data-sfm-body]'),status=modal.querySelector('[data-sfm-status]'),ok=modal.querySelector('[data-sfm-ok]');
   const first=fill(body);
@@ -30,7 +32,7 @@ ${foot?`<p class="sfm-note">${esc(foot)}</p>`:''}<p class="sfm-status" data-sfm-
     if(event.target.closest('[data-sfm-ok]'))void submit();
   });
   async function submit(){
-    if(busy)return;busy=true;ok.disabled=true;status.textContent='';
+    if(busy||!ok)return;busy=true;ok.disabled=true;status.textContent='';
     let result;
     try{result=await onSubmit()}catch{result='보내지 못했어요. 잠시 뒤 다시 해 주세요'}
     busy=false;ok.disabled=false;
@@ -42,7 +44,7 @@ ${foot?`<p class="sfm-note">${esc(foot)}</p>`:''}<p class="sfm-status" data-sfm-
   modal.classList.remove('hidden');modal.setAttribute('aria-hidden','false');
   open.set(id,{modal,watch,shown:true});
   watch.observe(modal,{attributes:true,attributeFilter:['class']});
-  window.KPTUA11y?.dialog?.activate?.(modal,{trigger,initialFocus:first||'[data-sfm-ok]',onRequestClose:close});
+  window.KPTUA11y?.dialog?.activate?.(modal,{trigger,initialFocus:first||(ok?'[data-sfm-ok]':'[data-sfm-close]'),onRequestClose:close});
   return {modal,body,status,close};
 }
 

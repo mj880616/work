@@ -170,7 +170,7 @@ test('880: 보관한 글 — [전체|뉴스|사회운동 글] 거르기, 줄 ⋯
   await b.locator('.nnm-sv').nth(1).locator('[data-nnm-saved]').click();
   await expect.poll(() => page.evaluate(() => window.KPTURouter.current)).toBe('outside');
   // S68-24: News [보관] 탭은 없앴다 — 그 글이 든 탭(언론 기사 = [언론], 사회운동 글 = [사회운동])으로 연다.
-  await expect(page.locator('#outsideRoot').getByRole('tab', { name: key.startsWith('news:') ? '언론' : '사회운동' })).toHaveAttribute('aria-selected', 'true');
+  await expect(page.locator('#outsideRoot')).toHaveAttribute('data-tab', key.startsWith('news:') ? 'media' : 'movement');
   await expect(page.locator('#outsideRoot')).toHaveAttribute('data-detail', 'open');
   expect(errors).toEqual([]);
 });
@@ -241,7 +241,7 @@ for (const width of [412, 880, 1280]) {
     await pickInNote(page, '가상');
     const bar = page.locator('div[data-hl-bar]');
     await expect(bar).toBeVisible();
-    await expect(bar.locator('.kptu-act:visible')).toHaveText(['밑줄 저장', '복사', ...(await page.evaluate(() => typeof navigator.share === 'function') ? ['공유'] : [])]);
+    await expect(bar.locator('.kptu-act:visible')).toHaveText(['형광펜', '밑줄 저장', '복사', ...(await page.evaluate(() => typeof navigator.share === 'function') ? ['공유'] : [])]);
     await bar.getByRole('button', { name: '밑줄 저장' }).click();
     await expect.poll(() => s.posts.length).toBe(1);
     expect(s.posts[0]).toMatchObject({ source_type: 'note', source_id: NOTE4, quote: '가상', source_title: '가상 메모 노트', source_media: '노트', source_url: null });

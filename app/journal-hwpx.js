@@ -1,9 +1,10 @@
 // WEEKLY-한글초안 2단계: 업무일지 [주간 정리]의 [주간보고 한글 파일 만들기] (docs/design/weekly-hwpx-draft.md 8절 2단계).
 // 지난주 팀 확정본(자료실 "주간보고 확정본" 최신 또는 기기 파일) → 내 칸 바탕 → 이번 주 기록을 줄 옆에 보여 주고 사람이 붙이기·고치기
-// → [확정하고 한글 파일 받기]하면 .hwp 내려받기 + 자료실(Drive) 개인 확정본 .hwp 저장(WEEKLY-기본HWP; 못 바꾸면 .hwpx) / ⋯ [확정 없이 파일만 받기](.hwp)·[.hwpx로 받기]. AI 없음.
+// → 아래 칸 [주간보고 초안 받기]하면 .hwp 내려받기 + (수정본이 없으면) 자료실(Drive) 그 주 개인본 .hwp 저장(WEEKLY-기본HWP; 못 바꾸면 .hwpx).
+//   [수정본 업로드]·[교체]는 한글에서 고친 파일을 그 주 개인본으로, [수정본 받기]는 그 파일 그대로(WEEKLY-아래칸파일만 — 확정 단계 없음).
 // - 파일은 이 기기 안에서만 다룬다(화면 안내문에는 쓰지 않음, WEEKLY-한글파일다듬기 ①). HWP 5 ↔ .hwpx 바꾸기는 HWP 편집기와 같은 칸막이 엔진(hwp-frame.js, sandbox iframe —
 //   Web2 창·로그인 정보에 닿지 못함)이 하고, 표 읽기·빈 서식·보고서 만들기는 weekly-hwpx/*.mjs(외부 라이브러리 없음)가 한다.
-//   서버로 가는 것은 자료실 확정본 열기(기존 document-actions hwp-open, owner 확인)와 [확정] 저장(기존 library-files)뿐이다.
+//   서버로 가는 것은 자료실 확정본 열기(기존 document-actions hwp-open, owner 확인)와 개인본 저장(기존 library-files)뿐이다.
 // - 내 담당 조직은 my-organizations.js(내 프로필 → 담당 사업장)에서 받는다. 담당 팀원 칸의 내 이름은 직전 주 확정본에 쓴 표기,
 //   그 표기를 찾지 못하면 프로필 이름(JOURNAL-주간정리다듬기 ②, draft.mjs resolveMe — 화면에서 고칠 수 있음). [주간 정리] 화면 요약 표에는
 //   담당 팀원 칸이 없고 이 파일에만 서식대로 들어간다. 내 줄의 담당 칸은 확정본 그대로(여러 사람이 함께 맡은 줄도 그대로).
@@ -32,7 +33,6 @@
 //   [확정]이 성공하면 "다음 주에도 쓸까요?" 목록(달력 제목과 다르게 확정한 일정·뺀 일정, 체크된 채, 2자 이하 제목은 풀어 둠)에서
 //   [기억하기]를 누른 것만 기억한다. 확정하지 않고 받기만 한 주는 기억하지 않는다. 달력 원본은 건드리지 않는다.
 // - 같은 draft의 docs 칸(WEEKLY-자료요약 화면 ②, [주간 정리]의 자료 줄 고침)은 이 상자가 고치지 않고 읽은 그대로 다시 실어 보낸다.
-//   [처음부터]도 docs는 남긴다.
 // - WEEKLY-주요일정칸(요청함 10/30 13:17·13:38, weekly-schedule-rows.mjs): 5. 주요 일정 줄마다 날짜(달력)·시간('종일' 가능)·제목·장소·참석·[빼기] 칸이
 //   따로다(원래: 줄 그대로). 고친 값은 일정 키 열쇠의 칸별 고침(draft.titles)으로 임시저장하고, [주간 정리] 1. 2) 주요 일정 수기 표에서 달력으로 넣은
 //   줄도 같은 항목을 고친다(두 곳 같은 자료). 한글 파일에는 지금처럼 '10:30 / 제목 / 장소' 한 줄. 기억은 제목·장소만(날짜·시간·참석은 그 회차 값).
@@ -45,7 +45,6 @@
 // - 이 상자 하나만 이 모듈이 그린다(journal.js는 자리만 주고 주·자료가 바뀌면 알려 줌). 브라우저 저장소에 아무것도 두지 않는다.
 import {selectMyOrganizations} from './my-organizations.js';
 import {waitHtml, waitInlineHtml, emptyEl} from './wait-state.js'; // UI-기다림표시통일 2차
-import {flashDone} from './press-feedback.js';
 import {loadDisputeState} from './org-dispute-stage.js';
 import {shortDay, reportDay, todayKey} from './journal-data.js';
 import {scheduleForm, reportDateText} from './journal-weekly.js';
@@ -53,13 +52,11 @@ import {carryOver, carryCutoff, formRequests, formDay, mergeCarried} from './wee
 import {fitAll} from './auto-grow.js'; // UI-줄입력늘어나기
 import {dayRowForm} from './weekly-hq-schedule.js'; // S52-31: 5. 주요 일정 줄 제자리 고치기 칸 = 2) 주요 일정과 같은 공용 줄
 import {scheduleItems, scheduleMismatches, titleRequest, titleAnswer} from './weekly-hwpx/schedule.mjs';
-import {REPORT_CALENDAR_TITLE} from './profile-words.mjs';
 import {callAiAssist, AI_SUMMARY_TEXT, aiSummaryRetryable} from './basket-ai-summary.js';
-import {cellKeys, cellId, parseCellId, summaryKey, orgKey, makeDraft, putIssued, placeDraft, merge3, sameDraft, hasContent, baseDigest, readWeekDraft, writeWeekDraft, putExtras, draftDocs, draftAreaSummaries, keepDocsOnly, draftExtras, draftHq, draftDiscuss, draftHand, draftOwners, draftSiteLayout, readCarriedLayout, readCarriedPlaces, changeWeekDocs, withTitleEdit, draftDrops, changeWeekCell, withDetailTakes, withRequestTakes} from './weekly-draft-store.js';
+import {cellKeys, cellId, parseCellId, summaryKey, orgKey, makeDraft, putIssued, placeDraft, merge3, sameDraft, hasContent, baseDigest, readWeekDraft, writeWeekDraft, putExtras, draftDocs, draftAreaSummaries, draftExtras, draftHq, draftDiscuss, draftHand, draftOwners, draftSiteLayout, readCarriedLayout, readCarriedPlaces, changeWeekDocs, withTitleEdit, draftDrops, withDetailTakes, withRequestTakes} from './weekly-draft-store.js';
 import {discussLines, discussFileItems} from './weekly-discuss.mjs';
 import {createEngine} from './hwp-engine.js';
 import {loadDiscussDocs, embedNote} from './discuss-doc.js'; // S67-29: 상집 논의 요청 줄에 붙인 한글 문서를 파일 안에 그대로
-import {rowMore} from './row-more.js';
 import {eventFields, editFrom, titleFields, hqLines, arrangeSites, missingSites, siteHidden, siteShown, siteMoved, layoutSiteData, readSiteLayout, siteKey} from './weekly-schedule-rows.mjs';
 import {sameIssuedLines} from './weekly-lines.mjs';
 // LIB-파일이름그대로(2026-10-30 사용자 결정 A): [확정] 자료명은 파일 이름 그대로(주간보고_YYYYMMDD_이름 → "주간보고 YYYYMMDD 이름"). 본문 ■ 일시 글자(손으로 고칠 수 있음)로 정하지 않는다.
@@ -67,14 +64,13 @@ import {fileNameTitle} from './library-file-name.mjs';
 import {findBase, baseCells, proposedOf} from './weekly-base.js'; // WEEKLY-한흐름확정 ①: 바탕 읽기 공용 모듈
 import {engineForm, baseForm, saveBaseForm} from './weekly-engine-form.js';
 import {screenTitles} from './weekly-screen-titles.mjs'; import {groupNames} from './weekly-group-names.mjs'; // ⑤-3b: 화면 절 제목 = 같은 profile 제목 // WEEKLY-내양식자유변형 ⑤-2·⑤-3: 엔진 양식은 '내 양식'에서(없으면 바탕 파일에서 읽어 저장 — 명진 결정 11/17 '나')
-import {teamIsNewer, teamChanges, cellList, feedbackRecord, libraryFeedback, compareTest, TEST_STATUS, readFeedback, readRules, readExtras, withPlace, withAreaChange} from './weekly-feedback.mjs';
+import {teamIsNewer, teamChanges, cellList, feedbackRecord, libraryFeedback, readExtras, withPlace, withAreaChange} from './weekly-feedback.mjs';
 import {areaLayout, outOfReport} from './weekly-area-layout.mjs'; // S67-30: 주간보고 칸 빼기·다른 칸 안으로
-import {reviewCard, readLearnRows, learnPress, learnKeys, devInboxNotice} from './weekly-learn-panel.js';
-import {notify, askConfirm} from './small-notice.js'; // 환류 보고 답 뒤 성공 알림(사라지는 작은 알림)·확정·처음부터 확인창
+import {notify} from './small-notice.js'; // 환류 보고 답 뒤 성공 알림(사라지는 작은 알림)
 import {pickMaterial, draftRequest} from './weekly-draft-request.mjs'; // WEEKLY-자동화 ③: 재료 짝짓기·AI 초안 몸통(금요일 자동 초안과 같은 규칙)
 import {isDropped, visibleCalendar, effectiveOverrides, memoryCandidates, withEntries, withUsed, changeMemory} from './weekly-schedule-memory.js';
 import {matchOrg} from './org-name-match.mjs';
-import {weeklyCategoryFilter, weeklyCategoryLabel, weeklySearchNote, loadDocumentCategories} from './document-categories.js'; // S53-16: 분류는 역할(팀·개인 확정본)로 찾기 — 이름이 바뀌어도
+import {weeklyCategoryLabel, weeklySearchNote} from './document-categories.js'; // S53-16: 분류는 역할(팀·개인 확정본)로 찾기 — 이름이 바뀌어도
 import {readStatusRows} from './org-status-table.js'; // DESK-현황표: 담당조직 [현황 표] 줄 → 3. 2) 투쟁 사업장 그 조직 칸
 import {siteLinesFromTable} from './org-status-model.mjs';
 import {readWeekLines} from './weekly-org-lines.js'; // WEEKLY-메뉴짝짓기 P6: 주별 조직보고 표 → 4. 1) 산하조직·3. 2) 투쟁 사업장 칸
@@ -82,9 +78,11 @@ import {reportLines as weekReportLines} from './weekly-org-lines-model.mjs';
 import {inSites, SITE_REF_LINE, sameName} from './weekly-cell-names.mjs'; // S52-25: 3장에 든 조직은 4장 '참고' 한 줄
 import {isOldWeek} from './record-window-model.mjs'; // ORG-기록하나로 O-6: 전환 주(RECORD_ONE_FROM)부터 4. 1)·3. 2)는 조직보고 창 결과
 import {saveReportSnapshot} from './report-snapshot-save.js'; // ORG-기록하나로 O-6: [확정] 성공 직후 그 창 결과 사진
+import {fileDetails as detailFileRows, snapshotRows as detailSnapRows} from './weekly-detail-tables.mjs'; // WEEKLY-세부내용표: 2. 2) 회의 결과 표 → 파일 상자·사진
 import {sortPicks, droppedOf, keptOf, withPick, pickKey, reviewDue, withReview} from './weekly-picks.mjs'; // S46-22 제안 [×]·학습
 import {learnFor} from './weekly-picks.js';
 import {word} from './brand/brand.mjs';
+import {iconNode} from './tree-icons.js'; // WEEKLY-아래칸파일만: 아래 칸 파일 줄 그림(공용 줄 그림)
 import {putUploadLabel} from './upload-label.mjs';
 
 // WEEKLY-환류학습 1(docs/design/weekly-draft-feedback.md 10절): 다음 주 바탕은 내가 최종으로 올린 최신 개인 확정본(보고일 앞의 것). 없으면 지금처럼 팀 확정본.
@@ -94,8 +92,8 @@ const TEXT = Object.freeze({
   // WEEKLY-한글파일다듬기 ①(2026-10-23 사용자 요청 11:35): 안내문 쉽게, 바탕 확정본이 있을 때·없을 때 따로.
   noBrowser: '이 브라우저는 한글 파일 만들기(압축)를 지원하지 않아요. 최신 크롬·사파리·엣지에서 열어 주세요.',
   // S53-16 ③: 바탕을 못 찾으면 어느 분류를 찾았는지 한 줄(분류 이름이 바뀌었거나 목록에 없을 때 바로 보이게).
-  noConfirmed: () => `자료실에 바탕이 없어요(찾은 분류: ${weeklySearchNote()}). 지난 팀 확정본을 ‘${weeklyCategoryLabel('confirmed')}’ 분류로 올리거나 맨 위 ⋯ → [바탕 바꾸기(기기 파일)]를 써 주세요.`,
-  readFailed: '자료실을 읽지 못했어요. 잠시 뒤 다시 시도하거나 맨 위 ⋯ → [바탕 바꾸기(기기 파일)]를 써 주세요.',
+  noConfirmed: () => `업무 자료에 바탕이 없어요(찾은 분류: ${weeklySearchNote()}). 지난 팀 확정본을 ‘${weeklyCategoryLabel('confirmed')}’ 분류로 올리거나 아래 파일 칸에서 지난 수정본을 [바꾸기]로 올려 주세요.`,
+  readFailed: '업무 자료를 읽지 못했어요. 잠시 뒤 다시 시도하거나 아래 파일 칸에서 지난 수정본을 [바꾸기]로 올려 주세요.',
   // WEEKLY-한글파일다듬기 ②: 자동 변환(칸막이 편집기 엔진)이 안 될 때만. 괄호 안은 다음에 원인을 좁히려는 짧은 이유(시간 초과 등).
   engineFailed: '이 파일은 옛 한글 형식(.hwp)이라 쓸 수 없어요. 한글에서 열어 ‘다른 이름으로 저장’ → 파일 형식 HWPX로 저장한 뒤 다시 선택해 주세요.',
   locked: '암호가 걸린 한글 파일이라 열 수 없어요. 한글에서 암호를 푼 뒤 ‘다른 이름으로 저장’ → 파일 형식 HWPX로 저장해 다시 선택해 주세요.',
@@ -129,6 +127,9 @@ const ME_FROM = Object.freeze({confirmed:'담당 팀원 칸 이름은 직전 주
 const SECTION_NAME = Object.freeze({summary:'요약', orgs:word('산하조직'), sites:word('투쟁 사업장')});
 // 양식을 아직 모를 때: 절 제목은 비우고, 학습 묶음 이름(groups)은 일반적인 말(weekly-group-names.mjs, ⑤-3d).
 const NO_TITLES = Object.freeze({...Object.fromEntries(Object.keys(screenTitles({titles:{}})).map(k => [k, ''])), groups:groupNames(null)});
+// 맨 위 줄 날짜 짧게(WEEKLY-일정정돈 C): '2026년 11월 30일(월)' → '11.30.(월)', 'YYYY-MM-DD' → '11.27.'. 모양이 다르면(손으로 고친 일시) 그대로.
+const shortReportDate = text => { const m = /(\d{4})\s*년\s*(\d{1,2})\s*월\s*(\d{1,2})\s*일\s*(\([^)]*\))?/.exec(String(text ?? '')); return m ? `${+m[2]}.${+m[3]}.${m[4] ?? ''}` : String(text ?? ''); };
+const shortDocDate = day => { const m = /^\d{4}-(\d{2})-(\d{2})/.exec(String(day ?? '')); return m ? `${+m[1]}.${+m[2]}.` : ''; };
 const DRAFT_TEXT = Object.freeze({
   missing: '임시저장은 준비 중이에요. 상자를 닫으면 수정한 내용은 사라져요.',
   saving: '저장 중…',
@@ -200,66 +201,84 @@ const latestBase = findBase;
 // host: the box journal.js gives; getWeek(): {start, model} (model = journal-weekly.js weeklySummary of the shown week).
 // draftDelay: how long typing must pause before the draft is saved (tests may pass a shorter one).
 // onMemory(list): [기억하기]로 내 프로필의 주간보고 기억을 쓴 뒤 저장된 목록을 알린다(journal.js가 [주간 정리]를 다시 그림).
-export function mountWeeklyHwpx(host, {getWeek, onCopy, onCarry, onMemory, onDraft, onFlow = () => {}, onBase = () => {}, onRequestsSlot = () => {}, onSchedule = () => {}, onLearn = () => {}, rt = window.KPTURuntime, draftDelay = DRAFT_DELAY}) {
+export function mountWeeklyHwpx(host, {getWeek, onCarry, onMemory, onDraft, onFlow = () => {}, onBase = () => {}, onRequestsSlot = () => {}, onSchedule = () => {}, rt = window.KPTURuntime, draftDelay = DRAFT_DELAY}) {
   if (!host) return null;
   const doc = host.ownerDocument;
   const el = (tag, cls, text) => { const n = doc.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; };
   const button = (text, data, cls = 'mini') => { const b = el('button', cls, text); b.type = 'button'; b.dataset[data] = ''; return b; };
   let state = null, engine = null, lib = null, run = 0, confirmed = undefined, sourceRun = 0, weekDraft = null, flight = null;
-  // [처음부터] 뒤 바탕을 다시 연 끝에 남길 상태 줄({week, text}). 다시 여는 동안의 '여는 중…' 줄이 지운 결과 안내를 연 뒤 되살린다(한 번만).
-  let reopenNote = null;
   let formRetry = null; // ⑤-3: '내 양식'을 읽지 못해 바탕을 열지 않았을 때 상태 줄 [다시 시도]가 부르는 열기(한 번)
   // WEEKLY-한흐름확정 ②(명진 결정 ①: 위 상자 없앰): 이 모듈은 [주간 정리] 안 두 자리를 그린다.
-  //   topLine — 맨 위 한 줄 '■ 일시 · 이름 · 바탕 … 임시저장 HH:MM ⋯'(⋯ = 이름 고치기·일시 고치기·바탕 바꾸기(기기 파일)·처음부터)
-  //   host    — 5. 주요 일정 맨 아래 [확정하고 한글 파일 받기](이 화면의 유일한 채운 버튼, .hwp) + ⋯(확정 없이 파일만 받기(.hwp)·.hwpx로 받기·글로 복사·학습 시험)
-  //             + 상태 한 줄, 그 아래 바탕을 연 뒤에만 보이는 것(다른 기기와 겹친 칸·본문과 일정표가 다른 곳·환류 보고·기억).
+  //   topLine — 맨 위 한 줄 '11.30.(월) · 이름 · 바탕 … 저장 HH:MM'(읽기만 — WEEKLY-일정정돈 C2, 사용자 11/29 07:19~07:20: ⋮와 이름·일시 수정·바탕 바꾸기·처음부터 없앰)
+  //   host    — [주간 정리] 아래 칸: 글자 단추 한 줄(초안 받기·수정본 업로드/받기/교체) + 상태 한 줄, 그 위에 확인이 필요할 때만 보이는 것
+  //             (다른 기기와 겹친 칸·양식 자리 고르기·본문과 일정표가 다른 곳·초안 소식).
   // 보고서 칸 줄은 weekly-flow-cells.js 가 그 주 draft 에서 그린다. 바탕 파일은 그 주 처음(칸 만들기)·파일 만들 때·5. 주요 일정 줄 [고치기]·[AI로 다듬기] 때만 연다(ensure).
   // S52-31 WEEKLY-주요일정제자리고치기(요청함 11/08 00:19·00:20): 아래로 따로 빠진 '5. 주요 일정 칸 고치기' 덩어리는 없앴다. 고치기 칸은 [주간 정리] 5. 주요 일정 표의
   //   그 줄 자리에 열리고(scheduleView — 칸 마디는 이 모듈이 만들어 들고 있고 표는 journal-weekly.js 가 그 자리에 놓음), [취소][저장](공용 dayRowForm 줄)으로 끝낸다.
   //   값·저장 길(그 주 임시저장 titles·drops)·기억 동작은 그대로다.
   const topLine = el('div', 'weekly-flow-top'); topLine.dataset.weeklyFlowTop = '';
-  // 맨 위 글 한 줄과 ⋯ 는 한 번만 만든다. 다시 그릴 때는 글만 바꿔, 저장·바탕 열기로 다시 그려도 열어 둔 ⋯ 가 닫히지 않는다.
+  // 맨 위 글 한 줄은 한 번만 만든다. 다시 그릴 때는 글만 바꾼다(메뉴 없음 — 이름·일시는 필요하면 한글 파일에서 고친다,
+  //   바탕은 아래 파일 칸 [바꾸기], 처음부터는 실시간 저장이라 필요 없음. 저장된 이름·일시·바탕 값은 그대로 읽어 보인다).
   const topText = el('span', 'weekly-flow-top-text');
-  const topMenu = rowMore(doc, {label:'일시·이름·바탕 수정', data:{hwpxTopMore:''}, items:[{text:'이름 수정', data:{hwpxTopMe:''}}, {text:'일시 수정', data:{hwpxTopDate:''}}, {text:'바탕 바꾸기(기기 파일)', data:{hwpxPick:''}}, {text:'처음부터', data:{hwpxRestart:''}, danger:true}]});
   // 1. 요청사항 › 1) 위 한 줄: 바탕(지난주 확정본)에서 가져온 요청 줄 안내. [주간 정리]가 그 자리에 붙인다. 바탕을 연 판에서만 보인다.
   const reqNote = el('p', 'journal-muted journal-hwpx-requests-note'); reqNote.dataset.hwpxRequests = ''; reqNote.hidden = true;
-  const panel = el('section', 'journal-hwpx-panel'); panel.hidden = true; panel.setAttribute('aria-label', '주간 보고 한글 파일');
+  // WEEKLY-아래칸파일만(2026-11-28 22:33·22:37 사용자 결정, docs/design/approved/weekly-tidy.md ④ 절 — ② 3번 확정 막대를 대신함):
+  //   "기록 제안 없애 잘 안 씀 / 환류는 나한테 묻지 말고 알아서 학습해서 니가 판단 / 기억도 마찬가지 / 파일만 남겨 즉 탭은 불필요"
+  //   "... 안에 메뉴 다 없애. 그냥 확정도 없어 어차피 실시간 저장이니까. 주간보고 초안 다운 / 수정본 업로드 / 수정본 다운 / 수정본 교체"
+  //   아래 칸 = 글자 단추 한 줄 [주간보고 초안 받기] · [수정본 업로드] (수정본을 올린 뒤에는 [수정본 받기] · [수정본 교체]). 탭·확정 시각·확정 단추·⋯ 없음.
+  //   확정이 하던 일은 저절로: [초안 받기] = .hwp 받기 + (수정본이 없으면) 자료실 개인본에 저장(다음 주 바탕) + 고침 기록·환류 정리·일정 기억(묻지 않음).
+  //   [수정본 업로드]·[교체] = 그 파일을 이번 주 개인본(최종본)으로 저장(다음 주 바탕). 칸 위에는 확인이 필요한 것(겹친 칸·자리 고르기·일정표 다름 등)만, 있을 때만.
+  let opened = false;
+  const fileParts = el('div', 'weekly-confirm-parts');
   const status = el('p', 'journal-hwpx-status'); status.setAttribute('role', 'status'); status.setAttribute('aria-live', 'polite'); status.dataset.hwpxStatus = '';
-  const body = el('div', 'journal-hwpx-body');
+  const body = el('div', 'journal-hwpx-body weekly-confirm-panes'); body.dataset.weeklyChecks = ''; body.hidden = true;
   const draftLine = el('span', 'journal-hwpx-draft'); draftLine.dataset.hwpxDraftStatus = ''; draftLine.setAttribute('aria-live', 'polite');
   // 사업장 빼기 뒤 "○○을 뺐어요 [되돌리기]" 한 줄(위쪽, 다음 바꿈까지).
   const undoLine = el('p', 'journal-hwpx-undo'); undoLine.dataset.hwpxUndo = ''; undoLine.hidden = true; undoLine.setAttribute('role', 'status'); undoLine.setAttribute('aria-live', 'polite');
-  panel.append(undoLine, body);
-  const confirmBtn = button('확정하고 한글 파일 받기', 'hwpxConfirm', 'mini primary');
-  const confirmState = el('span', 'weekly-flow-confirm-state'); confirmState.dataset.hwpxConfirmState = '';
-  // WEEKLY-주간정리다듬기 ④(시안 docs/design/mockups/weekly-tidy.html ③): 버튼 아래에 늘어놓던 [초안 다시 쓰기]·주간보고 기억·규칙·환류는 ⋯ 안으로.
-  // WEEKLY-기본HWP(명진 11/13 'a'): 받는 파일 기본은 .hwp — [확정 없이 파일만 받기]도 .hwp, .hwpx는 [.hwpx로 받기]로만.
-  const more = rowMore(doc, {label:'확정 없이 파일만 받기·.hwpx로 받기·글로 복사·초안 다시 쓰기·배운 것 보기', data:{hwpxMore:''}, items:[
-    {text:'확정 없이 파일만 받기', data:{hwpxHwp:''}}, {text:'.hwpx로 받기', data:{hwpxBuild:''}}, {text:'글로 복사', data:{hwpxCopy:''}, aria:'주간 보고 초안 글로 복사'},
-    {text:'초안 다시 쓰기', data:{hwpxAiAgain:''}, aria:'초안 다시 쓰기(손대지 않은 칸만)'}, {text:'배운 것 보기', data:{hwpxLearnShow:''}, aria:'주간 보고 기억·규칙 보기'}, {text:'학습 시험', data:{hwpxLearnTest:''}}]});
-  const confirmRow = el('div', 'weekly-flow-confirm'); confirmRow.dataset.weeklyFlowConfirm = '';
-  confirmRow.append(confirmBtn, more, confirmState);
-  const fileInput = el('input'); fileInput.type = 'file'; fileInput.accept = '.hwp,.hwpx'; fileInput.hidden = true; fileInput.dataset.hwpxFile = '';
-  fileInput.addEventListener('change', () => { const f = fileInput.files?.[0]; fileInput.value = ''; if (f) void fromFile(f).then(() => onDraft?.(getWeek().start, null)); });
+  // 아래 칸 = 얇은 테두리 카드 안 파일 줄 둘(2026-11-28 22:41 사용자 확정 시안, weekly-tidy.md ④-2):
+  //   ① 주간 보고 초안  [파일 그림] 이름 / 아래 '자동 저장 · HH:MM'            … [⤓ 받기]
+  //   ② 내 수정본       [연필 그림] 이름 / 아래 '파일이름 · MM/DD HH:MM'(없으면 '아직 없음') … [⤓ 받기][⇄ 바꾸기] (없으면 [📎 업로드])
+  //   동작은 그림 + 짧은 글자(공용 ③ row-act — 테두리·바탕 없음, 누르는 범위 44px). 읽기 이름은 무엇을 하는지 끝까지.
+  //   폰은 두 줄 위아래, 폴드 펼침·PC는 옆으로 두 칸(가운데 가는 세로 선) — journal.css.
+  const act = (glyph, label, data, aria) => {
+    const b = button('', data, 'row-act weekly-file-act'); b.setAttribute('aria-label', aria);
+    const g = el('span', 'weekly-file-glyph', glyph); g.setAttribute('aria-hidden', 'true');
+    b.append(g, el('span', 'weekly-file-act-t', label)); return b;
+  };
+  const draftGet = act('⤓', '받기', 'hwpxDraftGet', word('주간 보고 초안 한글 파일 받기'));
+  const finalPick = putUploadLabel(button('', 'hwpxFinalPick', 'row-act weekly-file-act'), '업로드'); finalPick.setAttribute('aria-label', '수정본 업로드');
+  const finalGet = act('⤓', '받기', 'hwpxFinalGet', '수정본 받기');
+  const finalSwap = act('⇄', '바꾸기', 'hwpxFinalSwap', '수정본 바꾸기');
+  const draftSub = el('span', 'weekly-file-sub'); draftSub.dataset.weeklyFileSub = 'draft';
+  const finalSub = el('span', 'weekly-file-sub'); finalSub.dataset.weeklyFileSub = 'final';
+  const fileRow = (key, icon, name, sub, acts) => {
+    const row = el('div', 'weekly-file'); row.dataset.weeklyFile = key;
+    const ico = iconNode(icon, {size:16, className:'weekly-file-ico'});
+    const text = el('span', 'weekly-file-text'); text.append(el('b', 'weekly-file-name', name), sub);
+    const box = el('span', 'weekly-file-acts'); box.append(...acts);
+    row.append(ico, text, box); return row;
+  };
   // WEEKLY-사업영역묶음 ①-b: 양식(지난주 확정본)에 자리가 없어 2. 1) 표 끝 새 줄로 넣은 내 사업영역 — 그 이름마다 한 줄 + 칸 고르기(있을 때만).
   const placeLine = el('div', 'journal-hwpx-place'); placeLine.dataset.hwpxPlace = ''; placeLine.hidden = true;
   placeLine.addEventListener('change', e => { const sel = e.target.closest?.('select[data-hwpx-place-pick]'); if (sel) pickPlace(sel.dataset.hwpxPlacePick, sel.value); });
-  // WEEKLY-주간정리다듬기 ⑥(시안 docs/design/mockups/weekly-tidy.html ③): 확정한 주에만 확정 줄 아래 두 줄 —
-  // ① Web2가 만든 파일(확정 시각) · ② 내가 수정한 최종본(한글에서 수정한 파일을 끌어 놓거나 [올리기]). ②를 올리면 그 주 자료실 개인 확정본을 그 파일로 바꾼다
-  // (같은 자료의 새 판 — Web2가 만든 판은 30일 동안 [이전 파일], 다음 주 바탕 = 이 판). 그 주 행 draft.confirmed.final = {at, file_name}(서버).
-  // ①↔② 비교·학습은 서버 쪽(S61-43 주간보고 자동화)이 맡는다 — 여기서는 올리기와 저장까지.
-  const finalLine = el('div', 'journal-hwpx-final'); finalLine.dataset.hwpxFinal = ''; finalLine.hidden = true;
+  // 수정본(한글에서 고친 파일): 업로드하면 그 주 자료실 개인본을 그 파일로(같은 자료의 새 판 — 앞 판은 30일 동안 [이전 파일], 다음 주 바탕 = 이 판).
+  // 그 주 행 draft.confirmed = {document_id, at, final:{at, file_name}}(서버). 아래 칸은 PC에서 파일을 끌어 놓아도 업로드.
   const finalInput = el('input'); finalInput.type = 'file'; finalInput.accept = '.hwp,.hwpx'; finalInput.hidden = true; finalInput.dataset.hwpxFinalFile = '';
   let finalBusy = false;
   finalInput.addEventListener('change', () => { const f = finalInput.files?.[0]; finalInput.value = ''; if (f) void upFinal(f); });
-  finalLine.addEventListener('click', e => { if (e.target.closest?.('[data-hwpx-final-pick]') && !finalBusy) finalInput.click(); });
-  finalLine.addEventListener('dragover', e => { if (finalBusy || !e.dataTransfer?.types?.includes?.('Files')) return; e.preventDefault(); finalLine.classList.add('is-over'); });
-  finalLine.addEventListener('dragleave', () => finalLine.classList.remove('is-over'));
-  finalLine.addEventListener('drop', e => { finalLine.classList.remove('is-over'); const f = e.dataTransfer?.files?.[0]; if (!f || finalBusy) return; e.preventDefault(); void upFinal(f); });
-  host.replaceChildren(confirmRow, finalLine, placeLine, status, panel, fileInput, finalInput);
+  body.append(placeLine, undoLine, fileParts);
+  host.classList.add('weekly-confirm');
+  const bar = el('div', 'weekly-confirm-bar weekly-files'); bar.dataset.weeklyConfirmBar = '';
+  bar.append(fileRow('draft', 'doc', word('주간 보고 초안'), draftSub, [draftGet]), fileRow('final', 'edit', '내 수정본', finalSub, [finalGet, finalSwap, finalPick]));
+  bar.addEventListener('dragover', e => { if (finalBusy || !e.dataTransfer?.types?.includes?.('Files')) return; e.preventDefault(); bar.classList.add('is-over'); });
+  bar.addEventListener('dragleave', () => bar.classList.remove('is-over'));
+  bar.addEventListener('drop', e => { bar.classList.remove('is-over'); const f = e.dataTransfer?.files?.[0]; if (!f || finalBusy) return; e.preventDefault(); void upFinal(f); });
+  host.replaceChildren(body, status, bar, finalInput);
+  // 칸 위 '확인할 것'은 보일 것이 있을 때만(겹친 칸·자리 고르기·일정표 다름·초안 소식 등). 이름은 예전 탭 칸 그리기를 부르던 곳을 그대로 쓰려고 둠.
+  const shown = n => !!n && !n.hidden && !!n.textContent.trim();
+  function paintTabs() { body.hidden = ![placeLine, undoLine, ...fileParts.children].some(shown); }
   // 5. 주요 일정 줄 제자리 고치기 상태(기기 메모리만): 열린 줄 하나 {start, key, form, focus, saving}, 표 아래 한 줄 {start, text, error}, AI로 다듬기 중.
   let schedEdit = null, schedNote = null, schedAi = false, schedNoteTimer = 0;
-  let topEdit = null; // 맨 위 한 줄에서 고치는 칸('me'|'date', 기기 메모리만)
   const say = (text, kind = '') => { status.textContent = text || ''; status.dataset.kind = kind; };
   // WEEKLY-내양식자유변형 ⑤-3b: 화면 절 제목의 주인. 엔진과 같은 profile(저장된 '내 양식', 없으면 바탕 파일에서 읽은 양식)을 작업공간마다 하나 둔다.
   // 처음 부르면 '내 양식'을 한 번 읽고(engineForm — 던지지 않음), 없으면 그 주 바탕을 열어(ensure → load 가 바탕에서 읽음) 알게 된다.
@@ -303,16 +322,15 @@ export function mountWeeklyHwpx(host, {getWeek, onCopy, onCarry, onMemory, onDra
   const sayRetry = (text, again) => { say(text, 'error'); formRetry = again; status.append(' ', button('다시 시도', 'hwpxFormRetry')); };
   const lazy = () => lib || (lib = Promise.all([import('./weekly-hwpx/draft.mjs'), import('./hwp-drive.js')]).then(([draft, drive]) => ({draft, drive})));
 
-  // 바탕을 닫는다(주가 바뀜·처음부터). 고치던 것은 닫기와 같이 저장. 맨 위 한 줄·확정 버튼 줄은 그대로(draft 로 다시 그림).
+  // 바탕을 닫는다(주가 바뀜). 고치던 것은 닫기와 같이 저장. 맨 위 한 줄·확정 버튼 줄은 그대로(draft 로 다시 그림).
   // 아직 여는 중인 열기도 함께 끝낸다: run(fromLibrary·load 차례)과 sourceRun(ensure 차례)을 올려 옛 열기는 바탕·상태 줄을 건드리지 않는다.
   function close(message = '') {
-    reopenNote = null;
     if (state?.store?.dirty) void saveDraft(state);
     if (state?.store) clearTimeout(state.store.timer);
     run++; sourceRun++; state = null; weekDraft = null; flight = null; engine?.close(); engine = null; paintDraft(); undoLine.hidden = true;
     groupsKey = ''; groupsAsked = ''; // S67-31: 다시 연 판의 2. 1) 묶음이 옛 판과 같아도 다시 그리게 알린다
     schedEdit = null; schedNote = null; schedAi = false; clearTimeout(schedNoteTimer);
-    panel.hidden = true; body.replaceChildren(); say(message); topEdit = null; paintTop(); paintConfirm(); renderRequestNote(); paintPlace();
+    opened = false; fileParts.replaceChildren(); say(message); paintTop(); paintConfirm(); renderRequestNote(); paintPlace();
   }
   // WEEKLY-내양식자유변형 핫픽스 ①(11/15 ★급★): 바탕(자료실 개인·팀 확정본) 있는지 주마다 한 번 본다. 없으면 [주간 보고]는 백지 + 올리기 한 줄
   // (journal.js) — 바탕이 없는 새 가입자에게 코드에 박힌 다른 팀 양식(항목 이름·표 칸)을 보이지 않는다. 못 읽으면 'unknown'(지금처럼 그림).
@@ -344,7 +362,7 @@ export function mountWeeklyHwpx(host, {getWeek, onCopy, onCarry, onMemory, onDra
     const week = getWeek().start;
     if (state && state.start === week) return Promise.resolve(state);
     if (flight?.week === week) return flight.promise;
-    // 이 열기 차례(ticket): 기다리는 사이 상자가 닫혔거나(주 바뀜·[처음부터]) 보이는 주가 바뀌었으면 여기서 멈춘다.
+    // 이 열기 차례(ticket): 기다리는 사이 상자가 닫혔거나(주 바뀜) 보이는 주가 바뀌었으면 여기서 멈춘다.
     // 멈추지 않으면 나중에 깨어난 옛 열기가 새 열기를 밀어내고 상태 줄·바탕을 덮는다(S47-58).
     const ticket = sourceRun, stale = () => ticket !== sourceRun || getWeek().start !== week;
     const promise = (async () => {
@@ -355,7 +373,7 @@ export function mountWeeklyHwpx(host, {getWeek, onCopy, onCarry, onMemory, onDra
       if (stale()) return null;
       const d = saved?.row?.draft, p = d?.proposed?.base ?? null, b = d?.base ?? null;
       const id = p?.document_id ?? (b?.from === 'library' ? b.document_id : '');
-      if (!id && (p?.from === 'file' || b?.from === 'file')) { say(`이 주 바탕이 기기 파일${b?.file_name ? `(${b.file_name})` : ''}이었어요. 맨 위 ⋯ → [바탕 바꾸기(기기 파일)]로 같은 파일을 선택해 주세요.`, 'error'); return null; }
+      // 옛 '기기 파일' 바탕(고르는 길은 없앰, 사용자 11/29 07:19)으로 저장된 주는 자료실 최신 바탕을 찾아 연다 — 임시저장 칸 줄은 그대로 얹힌다.
       await fromLibrary(id ? {id, file_name:b?.document_id === id ? b?.file_name ?? '' : '', title:b?.document_id === id ? b?.title ?? '' : '', from:p?.from ?? ''} : null);
       return !stale() && state && state.start === week ? state : null;
     })().finally(() => { if (flight?.promise === promise) flight = null; paintTop(); paintConfirm(); });
@@ -363,104 +381,100 @@ export function mountWeeklyHwpx(host, {getWeek, onCopy, onCarry, onMemory, onDra
     paintTop();
     return promise;
   }
-  // 맨 위 한 줄: ■ 일시 · 담당 팀원 칸 이름 · 바탕 · 임시저장 시각 + ⋯. 바탕을 열기 전에는 그 주 draft 값(이름은 고친 이름만)으로.
+  // 맨 위 한 줄(읽기만): 일시 · 담당 팀원 칸 이름 · 바탕 · 저장 시각. 바탕을 열기 전에는 그 주 draft 값(이름은 고친 이름만)으로.
   function paintTop() {
     const week = getWeek(), row = week.row ?? null, d = row?.draft ?? null, s = state && state.start === week.start ? state : null;
     const date = s ? s.date : (d?.date || (week.start ? reportDateText(week.start) : ''));
     const me = s ? s.me : (d?.me_from === 'typed' ? d.me : '');
     const from = s ? s.baseKind : (d?.proposed?.base?.from ?? '');
-    const base = from === 'personal' ? '지난 개인 확정본' : from === 'file' ? '기기 파일' : from ? '팀 확정본' : '';
-    if (topEdit && s) {
-      const input = el('input'); input.type = 'text'; input.value = topEdit === 'me' ? s.me : s.date; input.dataset.hwpxTopInput = topEdit;
-      input.setAttribute('aria-label', topEdit === 'me' ? '담당 팀원 칸의 내 이름' : '■ 일시');
-      input.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); saveTop(input.value); } else if (e.key === 'Escape') { e.preventDefault(); topEdit = null; paintTop(); } });
-      const cancel = button('취소', 'hwpxTopCancel'), save = button('저장', 'hwpxTopSave', 'mini primary');
-      const f = el('span', 'journal-file-edit weekly-flow-edit'); f.append(input, ' ', cancel, save);
-      topLine.replaceChildren(f);
-      requestAnimationFrame(() => input.focus());
-      return;
-    }
-    const parts = ['■ 일시 ', el('b', null, date || '—')];
-    if (me) { const name = el('b', null, me); const from = s ? s.meFrom : 'typed'; if (ME_FROM[from]) { name.title = ME_FROM[from]; name.dataset.hwpxMe = from; } parts.push(' · ', name); }
-    if (base) parts.push(` · 바탕 ${base}`);
-    if (flight && !s) parts.push(' · 바탕 여는 중…');
-    topText.replaceChildren(...parts);
+    const base = from === 'personal' ? '개인 확정본' : from === 'file' ? '기기 파일' : from ? '팀 확정본' : '';
+    // WEEKLY-일정정돈 C(사용자 11/29 07:18 "맨 윗줄 줄바꿈 거슬리고"): 폰 412에서도 한 줄 — '11.30.(월) · 이름 · 바탕 11.27. 개인 확정본'(길면 바탕 부분부터 말줄임),
+    //   '■ 일시'·연도는 화면에서 뺀다(한글 파일 ■ 일시 글은 그대로 s.date). 흐린 작은 글자·굵기 보통, 오른쪽 '저장 HH:MM' 은 잘리지 않는다.
+    const piece = (cls, text) => el('span', `weekly-flow-top-part ${cls}`, text);
+    const parts = [piece('weekly-flow-top-date', shortReportDate(date) || '—')];
+    parts[0].title = date || '';
+    if (me) { const name = piece('weekly-flow-top-me', me); const from = s ? s.meFrom : 'typed'; if (ME_FROM[from]) { name.title = ME_FROM[from]; name.dataset.hwpxMe = from; } parts.push(name); }
+    const baseText = flight && !s ? '바탕 여는 중…' : base ? `바탕 ${s?.baseDate ? `${shortDocDate(s.baseDate)} ` : ''}${base}` : '';
+    if (baseText) { const b = piece('weekly-flow-top-base', baseText); b.title = baseText; parts.push(b); }
+    topText.replaceChildren(...parts.flatMap((p, i) => (i ? [el('span', 'weekly-flow-top-sep', '·'), p] : [p])));
     const kids = topLine.children;
-    if (kids.length !== 3 || kids[0] !== topText || kids[1] !== draftLine || kids[2] !== topMenu) topLine.replaceChildren(topText, draftLine, topMenu);
+    if (kids.length !== 2 || kids[0] !== topText || kids[1] !== draftLine) topLine.replaceChildren(topText, draftLine);
     paintDraft();
   }
-  function saveTop(value) {
-    const s = state, v = String(value ?? '').trim();
-    if (!s || !topEdit) return;
-    if (topEdit === 'me') { if (!v) return; const kept = currentDraft(s); s.me = v; s.meFrom = 'typed'; rebase(); placeCells(s, kept); typed('me'); topEdit = null; renderEdit(); return; }
-    else { s.date = v || s.defaultDate; s.built = null; typed('date'); }
-    topEdit = null; paintTop();
+  // 그 주 개인본 기록(그 주 행 draft.confirmed): 열린 상자 값이 먼저, 없으면 그 주 행 값.
+  function weekConfirmed() {
+    const week = getWeek();
+    return (state && state.start === week.start ? state.store?.confirmed : null) ?? week.row?.draft?.confirmed ?? null;
   }
-  async function editTop(which) {
-    if (!await ensure()) return;
-    topEdit = which; paintTop();
-  }
-  // 확정 버튼 줄 오른쪽 한 줄: '임시저장 14:32 · 확정 전' / '10/31 21:05 확정 · 다시 누르면 새 판'.
+  // 아래 칸 단추(WEEKLY-아래칸파일만): 수정본이 있으면 [수정본 받기]·[수정본 교체], 없으면 [수정본 업로드]. 쓰지 않는 단추는 흐리게가 아니라 아예 없다.
+  // 만들거나 올리는 동안은 글자로 알리고 누름은 막는다.
   function paintConfirm() {
-    const week = getWeek(), d = week.row?.draft ?? null, c = (state && state.start === week.start ? state.store?.confirmed : null) ?? d?.confirmed ?? null;
-    confirmState.textContent = c?.at ? `${mdhm(c.at)} 확정 · 다시 누르면 새 판` : '확정 전';
-    confirmBtn.disabled = !!state?.confirming;
-    paintFinal(c);
+    const c = weekConfirmed(), has = !!(c?.final && c.document_id), busy = !!state?.building || finalBusy;
+    finalPick.hidden = has; finalGet.hidden = !has; finalSwap.hidden = !has;
+    finalGet.title = has ? `${c.final.file_name} · ${mdhm(c.final.at)} 업로드` : '';
+    finalSub.textContent = finalBusy ? '업로드하는 중…' : has ? `${c.final.file_name} · ${mdhm(c.final.at)}` : '아직 없음';
+    finalSub.title = has ? c.final.file_name : '';
+    // 초안은 이 화면이 실시간 저장하는 그 주 임시저장 — 마지막 저장 시각(열린 상자 값이 먼저, 없으면 그 주 행).
+    const week = getWeek(), saved = (state && state.start === week.start ? state.store?.savedAt : null) ?? week.row?.saved_at ?? null;
+    draftSub.textContent = state?.building ? '초안 만드는 중…' : saved ? `자동 저장 · ${hm(saved)}` : '자동 저장';
+    for (const b of [draftGet, finalPick, finalGet, finalSwap]) b.disabled = busy;
+    paintTabs();
   }
-  // ⑥ 확정 줄 아래 ①·② 두 줄(확정한 주에만).
-  function paintFinal(c) {
-    finalLine.hidden = !c?.document_id;
-    if (finalLine.hidden) { finalLine.replaceChildren(); return; }
-    const made = el('p', 'journal-hwpx-final-row');
-    made.append(el('b', '', word('① WORK ON+가 만든 파일')), ` ${mdhm(c.at)}${c.final ? ' · 이전 판' : ''}`);
-    const mine = el('p', 'journal-hwpx-final-row'); mine.dataset.hwpxFinalMine = '';
-    const pick = putUploadLabel(button(c.final ? '다시 업로드' : '업로드', 'hwpxFinalPick', 'row-act'), c.final ? '다시 업로드' : '업로드'); pick.disabled = finalBusy;
-    if (c.final) { mine.dataset.hwpxFinalDone = ''; mine.append(el('b', '', '② 내가 수정한 최종본'), ` ${c.final.file_name} · ${mdhm(c.final.at)} — 이번 주 확정본 `, pick); }
-    else mine.append(el('b', '', '② 내가 수정한 최종본'), ' 한글에서 수정한 파일을 끌어 놓거나 ', pick);
-    finalLine.replaceChildren(made, mine);
-  }
-  // S69-67 WEEKLY-저장폴더: [확정]·② [올리기]로 자료실에 저장된 주간보고 자료를 사람마다 고른 저장 폴더에(weekly-save-folder.js — 처음 한 번 묻기, 안 고르면 지금처럼).
+  // S69-67 WEEKLY-저장폴더: 자료실에 저장된 주간보고 자료를 사람마다 고른 저장 폴더에(weekly-save-folder.js — 처음 한 번 묻기, 안 고르면 지금처럼).
   // 저장·내려받기는 기다리지 않는다(폴더 넣기가 안 돼도 저장은 그대로).
   function toWeeklyFolder(docId) {
     if (!docId) return;
     void import('./weekly-save-folder.js').then(m => m.fileWeeklyReport({docId:String(docId), rt})).catch(() => { /* 폴더 밖에 남음 */ });
   }
+  // [수정본 업로드]·[수정본 교체]: 그 파일을 이번 주 개인본(최종본)으로 — 그 주 개인본이 있으면 새 판으로 바꾸고, 없으면 새로 저장한다. 묻지 않는다(앞 판은 30일 [이전 파일]).
   async function upFinal(file) {
-    const week = getWeek(), s = state && state.start === week.start ? state : null;
-    const c = (s ? s.store?.confirmed : null) ?? week.row?.draft?.confirmed ?? null;
-    if (!c?.document_id || finalBusy) return;
+    const week = getWeek(), c = weekConfirmed();
+    if (finalBusy) return;
     const {draft, drive} = await lazy();
     if (!drive.isHwpName(file.name)) { say(TEXT.notHwp, 'error'); return; }
     if (file.size > MAX_BYTES) { say(TEXT.tooBig, 'error'); return; }
     const bytes = new Uint8Array(await file.arrayBuffer()), kind = draft.hwpKind(bytes);
     if (!kind) { say(TEXT.notHwp, 'error'); return; }
     if (kind !== 'hwpx' && draft.hwp5Header(bytes)?.password) { say(TEXT.locked, 'error'); return; }
-    const anchor = finalLine.querySelector('[data-hwpx-final-pick]') ?? finalLine;
-    if (!await askConfirm(anchor, {text:`"${file.name}"을(를) 이번 주 개인 확정본으로 저장할까요?`, note:word('WORK ON+가 만든 판은 30일 동안 자료실 [이전 파일]에 남고, 다음 주 바탕은 이 파일이 돼요.'), ok:'저장'})) return;
     if (getWeek().start !== week.start) return;
-    finalBusy = true; paintConfirm(); say('수정한 최종본을 자료실에 저장하는 중…');
+    finalBusy = true; paintConfirm(); say('수정본을 업무 자료에 업로드하는 중…');
     try {
-      let result = await drive.replaceWeeklyReport(bytes, {fileName:file.name, documentId:c.document_id}, {rt});
-      if (result.kind === 'gone') result = await drive.saveWeeklyReport(bytes, {fileName:file.name, title:fileNameTitle(file.name), documentDate:reportDay(week.start)}, {rt});
-      if (result.kind !== 'created' && result.kind !== 'replaced') { say(`자료실에 저장하지 못했어요 — ${result.message}`, 'error'); return; }
-      toWeeklyFolder(result.document?.id || c.document_id);
-      const next = {document_id:String(result.document?.id || c.document_id), at:c.at, final:{at:new Date().toISOString(), file_name:String(file.name).slice(0, 200)}};
+      let result = c?.document_id ? await drive.replaceWeeklyReport(bytes, {fileName:file.name, documentId:c.document_id}, {rt}) : null;
+      if (!result || result.kind === 'gone') result = await drive.saveWeeklyReport(bytes, {fileName:file.name, title:fileNameTitle(file.name), documentDate:reportDay(week.start)}, {rt});
+      if (result.kind !== 'created' && result.kind !== 'replaced') { say(`업무 자료에 저장하지 못했어요 — ${result.message}`, 'error'); return; }
+      const id = String(result.document?.id || c?.document_id || '');
+      toWeeklyFolder(result.document?.id || id);
+      const now = new Date().toISOString(), next = {document_id:id, at:c?.at ?? now, final:{at:now, file_name:String(file.name).slice(0, 200)}};
       const open = state && state.start === week.start ? state : null;
-      if (open?.store) { open.store.confirmed = next; open.store.dirty = true; clearTimeout(open.store.timer); await saveDraft(open); }
+      if (open?.store) { open.store.confirmed = next; afterFinal(open, !!c?.document_id); clearTimeout(open.store.timer); await saveDraft(open); }
       else {
         const r = await changeWeekDocs({start:week.start, known:week.row ?? null, change:d => ({...(d ?? {}), confirmed:next})}, rt);
-        if (r.missing) { say('자료실에는 저장했지만 임시저장 칸이 아직 준비되지 않아 기록하지 못했어요.', 'error'); return; }
+        if (r.missing) { say('업무 자료에는 저장했지만 임시저장 칸이 아직 준비되지 않아 기록하지 못했어요.', 'error'); return; }
         onDraft?.(week.start, r.row);
       }
-      say('수정한 최종본을 이번 주 개인 확정본으로 저장했어요. 다음 주 바탕이 돼요.', 'ok');
-    } catch { say('자료실에 저장하지 못했어요. 잠시 뒤 다시 해 주세요.', 'error'); }
+      say(`"${file.name}"을(를) 이번 주 수정본으로 저장했어요. 다음 주 바탕이 돼요.`, 'ok');
+    } catch { say('업무 자료에 저장하지 못했어요. 잠시 뒤 다시 해 주세요.', 'error'); }
+    finally { finalBusy = false; paintConfirm(); }
+  }
+  // [수정본 받기]: 업로드한 수정본 파일 그대로(자료실 그 주 개인본의 지금 판).
+  async function getFinal() {
+    const c = weekConfirmed();
+    if (!c?.final || !c.document_id || finalBusy) return;
+    finalBusy = true; paintConfirm();
+    try {
+      const {drive} = await lazy();
+      const {bytes, info} = await drive.openHwpFromDrive({kind:'library', document:{id:c.document_id}}, {rt});
+      const name = c.final.file_name || `주간보고_수정본.${info.format}`;
+      download(bytes, name, info.format === 'hwpx' ? HWPX_TYPE : HWP_TYPE);
+      say(`"${name}"을(를) 내려받았어요.`, 'ok');
+    } catch (error) { say(error?.kind ? error.message : '수정본을 받지 못했어요. 잠시 뒤 다시 해 주세요.', 'error'); }
     finally { finalBusy = false; paintConfirm(); }
   }
 
   // pinned: the confirmed report the week's draft was made on ([이어서 고치기] opens the same one again).
   async function fromLibrary(pinned = null) {
     const mine = ++run;
-    say('자료실에서 확정본을 찾는 중…');
+    say('업무 자료에서 확정본을 찾는 중…');
     try {
       const day = reportDay(getWeek().start);
       // [이어서 고치기]는 그때 바탕을 다시 연다. 그것이 지금 고른 개인본이면 팀 확정본 참고 표시도 함께 본다.
@@ -476,8 +490,9 @@ export function mountWeeklyHwpx(host, {getWeek, onCopy, onCarry, onMemory, onDra
       const {bytes, info} = await drive.openHwpFromDrive({kind:'library', document:{id:found.id}}, {rt});
       if (mine !== run) return;
       const personal = chosen.from === 'personal';
-      await load(bytes, found.file_name, info.format, `자료실${personal ? ' 개인 확정본' : ''} · ${found.title || found.file_name}`, mine, {from:'library', document_id:String(found.id), file_name:String(found.file_name || ''), title:String(found.title || '')}, personal ? 'personal' : 'confirmed');
+      await load(bytes, found.file_name, info.format, `업무 자료${personal ? ' 개인 확정본' : ''} · ${found.title || found.file_name}`, mine, {from:'library', document_id:String(found.id), file_name:String(found.file_name || ''), title:String(found.title || '')}, personal ? 'personal' : 'confirmed');
       if (mine !== run || !state) return;
+      state.baseDate = String(found.document_date ?? ''); paintTop(); // 맨 위 줄 '바탕 11.27. 개인 확정본'(WEEKLY-일정정돈 C)
       if (personal && teamIsNewer(found, chosen.team)) void loadTeamChanges(state, chosen.team);
       if (personal) void learnFromLibrary(state, found);
     } catch (error) {
@@ -503,18 +518,10 @@ export function mountWeeklyHwpx(host, {getWeek, onCopy, onCarry, onMemory, onDra
     }
     return {pkg:await draft.openConfirmed(bytes)};
   }
-  async function fromFile(file) {
-    const mine = ++run;
-    const {drive} = await lazy();
-    if (!drive.isHwpName(file.name)) { say(TEXT.notHwp, 'error'); return; }
-    if (file.size > MAX_BYTES) { say(TEXT.tooBig, 'error'); return; }
-    say(`"${file.name}"을(를) 여는 중…`);
-    await load(new Uint8Array(await file.arrayBuffer()), file.name, /\.hwpx$/i.test(file.name) ? 'hwpx' : 'hwp', `기기 파일 · ${file.name}`, mine, {from:'file', file_name:String(file.name)});
-  }
   // Confirmed report bytes → team report + blank template → my base. Nothing is shown from the file but my own rows.
   async function load(bytes, name, format, source, mine, baseInfo, baseKind = baseInfo?.from === 'file' ? 'file' : 'confirmed') {
     const {draft} = await lazy();
-    // ⑤-2: 저장된 '내 양식'을 바탕 바꾸기와 함께 읽는다(던지지 않음 — 못 읽으면 바탕을 열지 않고 [다시 시도]).
+    // ⑤-2: 저장된 '내 양식'을 바탕 열기와 함께 읽는다(던지지 않음 — 못 읽으면 바탕을 열지 않고 [다시 시도]).
     const formRead = engineForm(rt);
     try {
       let hwpx = bytes;
@@ -569,7 +576,7 @@ export function mountWeeklyHwpx(host, {getWeek, onCopy, onCarry, onMemory, onDra
       await attachDraft(state, baseInfo, saved);
       if (mine !== run) return;
       carry(week);
-      say(reopenNote?.week === week.start ? reopenNote.text : form.note); reopenNote = null;
+      say(form.note);
       // ⑤-3(명진 결정 11/17 '나'): 자료실 바탕에서 읽은 양식을 '내 양식'에 한 번 저장한다(깨진 양식이면 그 행을 고침).
       // 기기 파일로만 연 경우·표 준비 전·상자 칸 이름을 알 수 없는 주(savable false)는 저장하지 않는다. 실패해도 화면은 그대로, 상태 줄 한 줄.
       if (fromBase?.savable && baseInfo?.from === 'library' && (form.status === 'none' || form.status === 'broken')) {
@@ -718,7 +725,7 @@ export function mountWeeklyHwpx(host, {getWeek, onCopy, onCarry, onMemory, onDra
   // 이번 주에 뺀 제안·거절해서 안 내는 종류(지난 주들 + 이번 주 picks)는 칸 후보·AI 재료에서 빠지고 칸 아래 접힌 '뺀 제안 n개'에 남는다.
   // 받은 종류는 앞에. 표시는 이 상자 임시저장(store.extras.picks)으로 서버에 — 다른 기기·[주간 정리]와는 picks 열쇠마다 합친다.
   const picksOf = s => s?.store?.extras?.picks ?? null;
-  const pickOpts = s => ({dropped:droppedOf(picksOf(s)), kept:keptOf(picksOf(s)), learn:learnFor(s.start, picksOf(s), {rt, redraw:() => { if (state === s && !panel.hidden) renderMaterial(); }}).learn});
+  const pickOpts = s => ({dropped:droppedOf(picksOf(s)), kept:keptOf(picksOf(s)), learn:learnFor(s.start, picksOf(s), {rt, redraw:() => { if (state === s && opened) renderMaterial(); }}).learn});
   function cellName(s, key) {
     const [section, index] = key.split(':'), id = s.cellOf?.[section]?.get(Number(index));
     if (!id) return key;
@@ -768,8 +775,10 @@ export function mountWeeklyHwpx(host, {getWeek, onCopy, onCarry, onMemory, onDra
     state.edits[section].set(Number(index), lines); state.built = null;
     typed(`row:${state.cellOf[section].get(Number(index))}`);
   }
-  function renderMaterial() {
-    if (!state || panel.hidden) return;
+  // 다 그린 뒤 확정 칸 탭 숫자·빈 줄을 다시 센다(WEEKLY-화면정돈 ③).
+  function renderMaterial() { renderMaterialNow(); paintTabs(); }
+  function renderMaterialNow() {
+    if (!state || !opened) return;
     const {draft} = state, model = getWeek().model;
     const m = materialOf(state, model);
     const fill = (key, list) => {
@@ -788,42 +797,11 @@ export function mountWeeklyHwpx(host, {getWeek, onCopy, onCarry, onMemory, onDra
     };
     for (const row of state.rows) fill(`summary:${row.index}`, m.byRow.get(row.index));
     for (const row of state.orgs) fill(`orgs:${row.index}`, m.byOrg.get(row.index));
-    const rest = body.querySelector('[data-hwpx-unmatched]');
-    if (rest) {
-      const items = [...m.unmatched.map(i => ({...i, section:'summary'})), ...m.orgUnmatched.map(i => ({...i, section:'orgs'}))];
-      const gone = [...(m.gone.get('unmatched') ?? []), ...(m.gone.get('orgUnmatched') ?? [])];
-      rest.hidden = !items.length && !gone.length;
-      const list = rest.querySelector('ul');
-      rest.querySelector('[data-hwpx-gone]')?.remove();
-      const fold = goneFold(state, gone); if (fold) rest.append(fold);
-      list.replaceChildren(...items.map((item, n) => {
-        const li = el('li');
-        li.append(el('span', 'journal-weekly-day', item.day ? shortDay(item.day) : '요약'), el('span', 'journal-weekly-label', `${item.from}: `), doc.createTextNode(item.text + ' '));
-        const targets = item.section === 'summary'
-          ? state.rows.map(r => ({value:`summary:${r.index}`, label:`${r.area} › ${r.task}`, names:[r.area, r.task], kind:'row'}))
-          : state.orgs.map(r => ({value:`orgs:${r.index}`, label:r.org, names:state.draft.rowNames(r.org, state.context.organizations), kind:'org'}));
-        if (!targets.length) { li.append(xButton(state, item.pick)); return li; }
-        // WEEKLY-한글파일다듬기 ③: 맨 앞 '줄 고르기'(빈 값). 이름이 가장 가까운 줄 하나만 미리 고르고, 없거나 애매하면 빈 값 — 그때 [붙이기]는
-        // 줄을 고르기 전엔 누를 수 없다. (전에는 빈 값이 없어 목록 첫 줄이 기본으로 골라져 있었다.)
-        const pickId = `journalHwpxPick-${n}`;
-        const select = el('select', 'journal-hwpx-target'); select.id = pickId; select.setAttribute('aria-label', '붙일 줄'); select.dataset.hwpxPick = '';
-        const none = el('option', '', '줄 선택'); none.value = ''; select.append(none);
-        for (const t of targets) { const o = el('option', '', t.label); o.value = t.value; select.append(o); }
-        select.value = state.draft.nearestTarget(item.from, targets);
-        const add = button('붙이기', 'hwpxAppend'); add.dataset.hwpxText = item.text; add.dataset.hwpxPickFrom = pickId; add.dataset.hwpxPickKey = indexPick(state, item.pick);
-        add.setAttribute('aria-label', `붙이기: ${item.text}`);
-        add.disabled = !select.value;
-        select.addEventListener('change', () => { add.disabled = !select.value; });
-        li.append(select, add, ' ', xButton(state, item.pick));
-        return li;
-      }));
-    }
     const c = model?.calendar, cal = body.querySelector('[data-hwpx-calendar]');
     // UI-기다림표시통일 2차: 달력 일정을 받는 동안은 글자 대신 회색 칸(wait-state.js).
     const calHead = `${titles().calendar} 표: `;
     if (cal && (!c || c.loading)) { cal.textContent = calHead; cal.insertAdjacentHTML('beforeend', waitInlineHtml()); }
     else if (cal) cal.textContent = c.failed?.length ? `${calHead}달력 일정을 불러오지 못해 날짜만 넣어요. [주간 보고]의 ${titles().calendar}에서 [다시 시도]할 수 있어요.`
-      : c.unsetCalendar ? `${calHead}${REPORT_CALENDAR_TITLE}가 정해지지 않아 날짜만 넣어요(내 프로필 › ${REPORT_CALENDAR_TITLE}).`
       : c.noCalendar ? `${calHead}'${c.calendar}' 달력을 찾지 못해 날짜만 넣어요.`
       : `${calHead}${shortDay(c.days[0])}~${shortDay(c.days.at(-1))} 일정 ${c.rows.reduce((n, r) => n + r.items.length, 0)}개(참석자 = 내 이름)${c.vacations.length ? `, 휴가 ${c.vacations.length}개는 표 아래 ※ 줄` : ''}로 채워요.`;
     syncTitles(fullCalendar());
@@ -851,17 +829,11 @@ export function mountWeeklyHwpx(host, {getWeek, onCopy, onCarry, onMemory, onDra
   }
   function renderEdit() {
     const s = state, parts = [];
-    panel.hidden = false;
+    opened = true;
     queueMicrotask(tellGroups);
     if (s.store?.conflicts.length) parts.push(conflictBox(s));
     if (s.store?.keep.length) parts.push(unplacedBox(s));
-    if (s.plans?.length) {
-      const plans = el('details', 'journal-hwpx-plans'); plans.dataset.hwpxPlans = '';
-      plans.append(el('summary', '', `보고일(${formDay(reportDay(s.start))})보다 지난 날짜의 '예정' ${s.plans.length}줄에서 '예정'만 뺐어요(파란 글씨).`));
-      const list = el('ul', 'journal-hwpx-material');
-      for (const c of s.plans) { const li = el('li'); li.append(el('span', 'journal-weekly-label', `${c.where}: `), doc.createTextNode(`${c.from.trim()} → ${c.to.trim()}`)); list.append(li); }
-      plans.append(list); parts.push(plans);
-    }
+    // WEEKLY-아래칸파일만: 지난 날짜 '예정' 정리 안내 줄은 없앴다(정리는 그대로 파란 글씨로 파일에 들어감).
     if (!s.me || !s.ownRows) { const p = el('p', 'journal-muted', TEXT.noMine); p.dataset.hwpxNoMine = ''; parts.push(p); }
     // 담당 팀원 칸 이름·담당 조직은 맨 위 한 줄에 보인다. 여기에는 확인이 필요한 때만 한 줄(직전 확정본에서 이름을 못 찾음·담당 사업장을 못 읽음·지정 안 됨).
     if (s.meFrom === 'profile') { const p = el('p', 'journal-muted', ME_FROM.profile); p.dataset.hwpxMeFrom = 'profile'; parts.push(p); }
@@ -871,42 +843,23 @@ export function mountWeeklyHwpx(host, {getWeek, onCopy, onCarry, onMemory, onDra
     // ORG-쟁의단계 ②: 투쟁 사업장 표를 쟁의 단계로 채웠는지(못 읽었으면 직전 확정본 줄 그대로) + 더는 투쟁 중이 아닌데 확정본에 있던 줄('지울까요?').
     const stageState = s.context.stages?.status;
     if (stageState && stageState !== 'ready') { const n = el('p', 'journal-muted', stageState === 'preparing' ? word('쟁의 단계가 아직 준비 중이라 투쟁 사업장 칸은 직전 확정본 그대로예요.') : word('단계를 불러오지 못했어요. 투쟁 사업장 칸은 직전 확정본 그대로예요.')); n.dataset.hwpxStageNote = stageState; parts.push(n); }
-    if (s.stageFixes?.length) {
-      const fix = el('details', 'journal-hwpx-plans'); fix.dataset.hwpxStageFix = ''; fix.open = true;
-      fix.append(el('summary', '', word`수정할 목록: 직전 확정본에 있던 투쟁 사업장 줄 ${s.stageFixes.length}곳이 더는 투쟁 중이 아니에요. 삭제할까요?`));
-      const list = el('ul', 'journal-hwpx-material');
-      for (const f of s.stageFixes) {
-        const li = el('li'); li.dataset.hwpxStageFixRow = String(f.index);
-        li.append(el('span', 'journal-weekly-label', `${f.org}: `), doc.createTextNode(f.stage ? `지금 단계는 ‘${f.stage}’이에요. ` : ''));
-        const clear = button('줄 비우기', 'hwpxStageClear'); clear.dataset.hwpxIndex = String(f.index); li.append(clear); list.append(li);
-      }
-      fix.append(list); parts.push(fix);
-    }
-    const ai = el('p', 'journal-muted'); ai.dataset.hwpxAiDraft = ''; ai.setAttribute('role', 'status'); ai.setAttribute('aria-live', 'polite'); parts.push(ai);
+    // WEEKLY-아래칸파일만: '기록 제안'의 '수정할 목록(줄 비우기)'은 없앴다(사용자 '잘 안 씀').
+    const ai = el('p', 'journal-muted'); ai.dataset.hwpxAiDraft = ''; ai.setAttribute('role', 'status'); ai.setAttribute('aria-live', 'polite'); parts.unshift(ai); // 초안 소식 = 파일 탭 맨 위 한 줄
     const loading = el('div', 'journal-muted'); loading.innerHTML = waitHtml({rows: 1}); loading.dataset.hwpxLoading = ''; loading.hidden = true; parts.push(loading);
     // 본문·일정표 다름(⑤)은 늘 보인다. 일정 칸 고치기는 [주간 정리] 5. 주요 일정 표 줄 자리(S52-31).
     const diff = el('details', 'journal-hwpx-plans'); diff.dataset.hwpxMismatch = ''; diff.hidden = true; diff.open = true;
     diff.append(el('summary', ''), el('ul', 'journal-hwpx-material'));
     // S48-33(요청함 11/01 23:43 '뺀 것 목록 두지 않기'): '기억으로 뺀 일정 n개 [이번 주만 넣기]' 접힘은 없앴다(기억 칸·draft 값은 그대로).
     parts.push(diff);
-    const rest = el('section', 'journal-hwpx-part'); rest.dataset.hwpxUnmatched = ''; rest.hidden = true;
-    rest.append(el('h5', 'journal-weekly-sub', '줄을 찾지 못한 이번 주 기록'), el('p', 'journal-muted', '이름이 바탕 칸과 달라요. 붙일 칸을 선택해 주세요.'), el('ul', 'journal-hwpx-material'));
-    parts.push(rest);
-    // 환류학습 6·4: [학습 시험] 결과(저장하지 않음)와 [확정] 뒤 이번 주 환류 보고 한 장.
-    const learn = el('div', 'journal-hwpx-learn'); learn.dataset.hwpxLearn = ''; learn.hidden = true; parts.push(learn);
-    const review = el('div', 'journal-hwpx-learn'); review.dataset.hwpxReview = ''; review.hidden = true; parts.push(review);
-    const remember = el('div', 'journal-hwpx-remember'); remember.dataset.hwpxRemember = ''; remember.hidden = true;
-    parts.push(remember);
-    body.replaceChildren(...parts);
-    renderRemember();
+    // WEEKLY-아래칸파일만: '기록 제안'(못 붙인 이번 주 기록)·환류 보고·학습 시험·기억 칸은 없앴다. 환류 정리·일정 기억은 묻지 않고 저절로(afterFinal).
+    fileParts.replaceChildren(...parts);
     renderMaterial();
     renderRequestNote();
     paintTeam();
     paintAi();
-    paintLearn();
-    paintReview();
     paintTop();
     paintConfirm();
+    paintTabs();
   }
 
   // 5. 주요 일정 고침 값. 칸 값은 state.titles(일정 키 → {title, place, …}), 뺀 일정은 state.drops(일정 키 → 'drop' | 'keep')에 두고 임시저장한다.
@@ -915,7 +868,7 @@ export function mountWeeklyHwpx(host, {getWeek, onCopy, onCarry, onMemory, onDra
     if (!state) return;
     const items = scheduleItems(calendar);
     // 임시저장의 일정 제목·빼기는 일정 키로 다시 맞춘다. 달력에서 없어진 일정은 조용히 버린다(달력을 다 읽었을 때만).
-    if (calendar && !calendar.loading && !calendar.failed?.length && !calendar.noCalendar && !calendar.unsetCalendar) {
+    if (calendar && !calendar.loading && !calendar.failed?.length && !calendar.noCalendar) {
       const live = new Set(items.map(i => i.key));
       let gone = 0;
       for (const map of [state.titles, state.drops]) for (const key of [...map.keys()]) if (!live.has(key)) { map.delete(key); gone++; }
@@ -925,20 +878,21 @@ export function mountWeeklyHwpx(host, {getWeek, onCopy, onCarry, onMemory, onDra
     state.titleItems = items.filter(i => !isDropped(i, state.drops));
   }
   // ---- 5. 주요 일정 줄 제자리 고치기(S52-31 WEEKLY-주요일정제자리고치기) ----
-  // 칸은 2) 주요 일정 고치기와 같은 공용 줄(dayRowForm: 일·시간(+종일)·내용·장소 + 참석, 아래 [취소][저장]). 위에 '원래: …'·'기억' 한 줄.
+  // 칸은 2) 주요 일정 고치기와 같은 공용 줄(dayRowForm: 날짜·시간(+종일) / 내용 / 장소·참석 / '원래: …'·'기억' + [취소][저장] — WEEKLY-일정정돈 B).
   // 칸 마디는 열린 동안 이 모듈이 들고 있어 표를 다시 그려도 쓰던 글·초점이 그대로다. [저장] = 그 주 임시저장에 바로 한 번 쓰기 → 줄이 닫히고 표 아래 잠깐 '저장됨'.
   const schedItem = key => scheduleItems(fullCalendar()).find(i => i.key === key) ?? null;
   function schedEditForm(item, titles = state.titles, me = state.me) {
     const f = eventFields(item, titles.get(item.key), me);
     const days = getWeek().model?.calendar?.days ?? [];
-    const form = dayRowForm(doc, {values:f, idBase:`journalSched-${String(item.key).replace(/[^a-z0-9]/gi, '').slice(-24)}`, field:'journalSchedField', cancel:'journalSchedCancel', save:'journalSchedSave', tag:item.key, min:days[0] ?? '', max:days.at(-1) ?? '', who:true});
-    form.dataset.journalSchedForm = item.key;
-    const head = el('p', 'journal-muted journal-hwpx-title-head');
-    const origin = el('span', 'journal-hwpx-origin', `원래: ${item.title}${item.place ? ` / ${item.place}` : ''}`); origin.dataset.hwpxOrigin = '';
+    // WEEKLY-일정정돈 B: '원래: …'·'기억'은 칸 위 줄이 아니라 아래 단추 줄 왼쪽 흐린 한 줄(말줄임 — 전체 글은 title).
+    const head = el('span', 'journal-muted journal-hwpx-title-head');
+    const was = `원래: ${item.title}${item.place ? ` / ${item.place}` : ''}`;
+    const origin = el('span', 'journal-hwpx-origin', was); origin.dataset.hwpxOrigin = ''; head.title = was;
     head.append(origin);
     if (item.memo?.title) { const tag = el('span', 'journal-exec-carried', '기억'); tag.title = `기억한 이름: ${item.memo.title}`; tag.dataset.hwpxMemoryTag = ''; head.append(' ', tag); }
     if (item.memo?.drop) { const tag = el('span', 'journal-exec-carried', '기억'); tag.title = '기억으로 빼는 일정 — 이번 주만 넣었어요'; tag.dataset.hwpxMemoryTag = ''; head.append(' ', tag); }
-    form.prepend(head);
+    const form = dayRowForm(doc, {values:f, idBase:`journalSched-${String(item.key).replace(/[^a-z0-9]/gi, '').slice(-24)}`, field:'journalSchedField', cancel:'journalSchedCancel', save:'journalSchedSave', tag:item.key, min:days[0] ?? '', max:days.at(-1) ?? '', who:true, note:head});
+    form.dataset.journalSchedForm = item.key;
     // 엔터 = [저장], Esc = [취소]. 초점 칸은 다시 그린 뒤 되돌린다.
     form.addEventListener('keydown', e => {
       if (e.isComposing || e.keyCode === 229) return;
@@ -982,13 +936,14 @@ export function mountWeeklyHwpx(host, {getWeek, onCopy, onCarry, onMemory, onDra
     const v = name => ed.form.querySelector(`[data-journal-sched-field="${name}"]`)?.value ?? '';
     const edit = editFrom(item, {day:v('day'), time:v('time'), title:v('title'), place:v('place'), who:v('who')}, '');
     const text = edit ? [edit.time ?? item.time, edit.title ?? item.title, edit.place ?? item.place].filter(Boolean).join(' / ') : '';
+    // 저장하는 동안 칸·단추를 모두 막는다(장소·내용·참석은 글만큼 늘어나는 textarea — WEEKLY-일정수정한줄).
     ed.saving = true;
-    for (const x of ed.form.querySelectorAll('input, button')) x.disabled = true;
+    for (const x of ed.form.querySelectorAll('input, textarea, button')) x.disabled = true;
     try { await writeDirect(ed.start, d => directPick(withTitleEdit(d, item.key, edit), item, edit ? 'fix' : 'none', text)); }
     catch (error) {
       if (schedEdit !== ed) return;
       ed.saving = false;
-      for (const x of ed.form.querySelectorAll('input, button')) x.disabled = false;
+      for (const x of ed.form.querySelectorAll('input, textarea, button')) x.disabled = false;
       setSchedNote(ed.start, error?.code === 'missing' ? '임시저장 칸이 아직 준비되지 않아 저장하지 못했어요.' : '저장하지 못했어요. 잠시 뒤 다시 해 주세요.', true);
       onSchedule(); return;
     }
@@ -1037,12 +992,12 @@ export function mountWeeklyHwpx(host, {getWeek, onCopy, onCarry, onMemory, onDra
     const v = name => ed.form.querySelector(`[data-journal-sched-field="${name}"]`)?.value ?? '';
     setFields(item, {day:v('day'), time:v('time'), title:v('title'), place:v('place'), who:v('who')}, null);
     ed.saving = true;
-    for (const x of ed.form.querySelectorAll('input, button')) x.disabled = true;
+    for (const x of ed.form.querySelectorAll('input, textarea, button')) x.disabled = true;
     if (s.store) { clearTimeout(s.store.timer); await saveDraft(s); }
     if (schedEdit !== ed) return;
     if (s.store?.status === 'failed') {
       ed.saving = false;
-      for (const x of ed.form.querySelectorAll('input, button')) x.disabled = false;
+      for (const x of ed.form.querySelectorAll('input, textarea, button')) x.disabled = false;
       setSchedNote(s.start, '저장하지 못했어요. 잠시 뒤 다시 해 주세요.', true);
       onSchedule(); return;
     }
@@ -1095,7 +1050,7 @@ export function mountWeeklyHwpx(host, {getWeek, onCopy, onCarry, onMemory, onDra
     const n = hqFileLines().length;
     const k = discussFileLines().length, docs = (state.discuss ?? []).filter(r => r.file).length;
     const t = titles();
-    p.textContent = `${t.requests}: ${t.hq} ${n ? `${n}줄` : '빈 칸'}, ${t.discuss} ${k ? `${k}줄` : '빈 칸'}${docs ? `(붙인 한글 파일 ${docs}개는 그 안건 아래에 그대로)` : ''}을 넣어요(아래 표에서 수정해요). ${isRecordWeek(state.start) ? `${t.atDetails}은 주요 사업 그대로(상세 포함은 결과 본문까지) 넣고, 집회 표는 비워요.` : '세부 내용·집회 표는 비워요.'} 바탕과 다른 줄은 파란 글씨가 돼요.`;
+    p.textContent = `${t.requests}: ${t.hq} ${n ? `${n}줄` : '빈 칸'}, ${t.discuss} ${k ? `${k}줄` : '빈 칸'}${docs ? `(붙인 한글 파일 ${docs}개는 그 안건 아래에 그대로)` : ''}을 넣어요(아래 표에서 수정해요). ${isRecordWeek(state.start) ? `${t.atDetails}은 화면 표 그대로 넣고, 집회 표는 비워요.` : '세부 내용·집회 표는 비워요.'} 바탕과 다른 줄은 파란 글씨가 돼요.`;
   }
   // ---- 3. 2) 투쟁 사업장 현황 구성 ----
   const siteRows = s => s.sites.map(r => ({index:r.index, org:r.org}));
@@ -1117,7 +1072,9 @@ export function mountWeeklyHwpx(host, {getWeek, onCopy, onCarry, onMemory, onDra
     // ⑤: [빼기]는 화면 아래 5초 알림 하나(dropNotice)로 — 상자 상태 줄에 따로 쓰지 않는다.
     if (how !== 'drop') say(how === 'origin' ? '이번 주만 원래 제목으로 넣어요.' : '이번 주 파일에 넣어요.');
   }
-  function renderMismatches() {
+  // 다 그린 뒤 확정 칸 탭 숫자·빈 줄을 다시 센다(WEEKLY-화면정돈 ③).
+  function renderMismatches() { renderMismatchesNow(); paintTabs(); }
+  function renderMismatchesNow() {
     const box = body.querySelector('[data-hwpx-mismatch]');
     if (!box || !state) return;
     const sections = [
@@ -1186,14 +1143,15 @@ export function mountWeeklyHwpx(host, {getWeek, onCopy, onCarry, onMemory, onDra
     const biz = fresh ? (getWeek().biz?.() ?? {status:'loading'}) : null;
     if (biz && biz.status !== 'ready') throw Object.assign(new Error(biz.status === 'error' ? '사업요약표 지금 상황을 불러오지 못했어요. 잠시 뒤 다시 눌러 주세요.' : biz.status === 'missing' ? '사업요약표 저장 칸이 아직 준비되지 않아 파일을 만들 수 없어요.' : '사업요약표가 아직 다 나오지 않았어요. 잠시 뒤 다시 눌러 주세요.'), {code:'wait'});
     const bizRows = biz?.status === 'ready' ? biz.rows : null;
-    // BIZ-기록하나로 B-4 ③: 전환 주부터 2. 2) 세부 내용 = 화면 2. 2) 주요 사업 창 결과(사업별 '(1) 사업' + 줄, 상세 포함은 본문 번호 한 단계 내림). 다 나오기 전엔 만들지 않는다.
+    // WEEKLY-세부내용표(2026-11-29): 전환 주부터 2. 2) 세부 내용 = 화면 2. 2) 회의 결과 표(그 주 임시저장 draft.hand.tables) — 표마다 '(n) 회의제목' + 회의 결과 상자.
     const det = fresh ? (getWeek().detail?.() ?? {status:'loading'}) : null;
-    if (det && det.status !== 'ready') throw Object.assign(new Error(det.status === 'error' ? '주요 사업을 불러오지 못했어요. 잠시 뒤 다시 눌러 주세요.' : '주요 사업이 아직 다 나오지 않았어요. 잠시 뒤 다시 눌러 주세요.'), {code:'wait'});
+    if (det && det.status !== 'ready') throw Object.assign(new Error(det.status === 'error' ? '세부 내용 표를 불러오지 못했어요. 잠시 뒤 다시 눌러 주세요.' : '세부 내용 표가 아직 다 나오지 않았어요. 잠시 뒤 다시 눌러 주세요.'), {code:'wait'});
+    const detDetails = det ? detailFileRows(det.tables, state.profile?.boxLabels) : null;
     const weekRows = !fresh && orgs0.length ? await readWeekLines({rt, workspaceId:rt.context.read()?.workspace?.id, week:s0.start, orgIds:orgs0.map(o => o.id)}).then(r => r.missing ? null : r.rows).catch(() => s0.context.weekRows ?? null) : null;
     if (state !== s0) throw Object.assign(new Error('주가 바뀌었어요. 다시 눌러 주세요.'), {code:'stale'});
     const siteNames = arrangeSites(siteRows(state), state.layout).shown.map(r => r.org); // S52-25: 3장 구성이 바뀌면 다시 만든다
     // S67-29: 상집 논의 요청 줄에 붙인 한글 문서(자료실 원본) — 줄이 바뀌면 다시 만든다.
-    const weekKey = JSON.stringify(state.discuss ?? []) + (win ? JSON.stringify([[...win.orgs], [...win.sites]]) : weekRows ? JSON.stringify([...weekRows].map(([id, rows]) => [id, weekReportLines(rows)])) : '') + JSON.stringify(siteNames) + (bizRows ? JSON.stringify(bizRows) : '') + (det ? JSON.stringify(det.details) : '') + JSON.stringify(placesOf(state) ?? null);
+    const weekKey = JSON.stringify(state.discuss ?? []) + (win ? JSON.stringify([[...win.orgs], [...win.sites]]) : weekRows ? JSON.stringify([...weekRows].map(([id, rows]) => [id, weekReportLines(rows)])) : '') + JSON.stringify(siteNames) + (bizRows ? JSON.stringify(bizRows) : '') + (detDetails ? JSON.stringify(detDetails) : '') + JSON.stringify(placesOf(state) ?? null);
     if (state.built && state.weekKey === weekKey) return state.built;
     state.weekKey = weekKey;
     const week = win ? applyWindow(state, {orgs:[...state.edits.orgs], sites:[...state.edits.sites]}, win) : applyWeekRows(state, {orgs:[...state.edits.orgs], sites:[...state.edits.sites]}, weekRows);
@@ -1209,17 +1167,12 @@ export function mountWeeklyHwpx(host, {getWeek, onCopy, onCarry, onMemory, onDra
     const data = draft.assembleDraft({...sum.base, date:state.date, requests:formRequests(requestRows().items), schedule:hqFileLines(), discuss:discussFileItems(state.discuss ?? [], docs), ...scheduleForm(shownCalendar(), state.me, state.titles)}, {...state.edits, summary:sum.summary, orgs:week.orgs, sites:week.sites, owners:sum.owners});
     // 3. 2) 투쟁 사업장 현황: 들어간 사업장만, 구성 순서로(뺀 사업장의 글은 칸에 남아 있고 파일에만 없다).
     data.sites = layoutSiteData(data.sites ?? [], siteRows(state), state.layout);
-    if (det) data.details = det.details;
+    if (detDetails) data.details = detDetails;
     const {bytes, embedded} = await draft.buildHwpxReport(state.template, data, undefined, {profile:state.profile});
     // 파일 이름: 주간보고_보고일8자리_이름.hwpx — 이름은 로그인 사용자의 표시 이름(프로필 이름, 없으면 로그인 정보의 표시 이름; readContext).
     // 확정 사진(O-6): 이 파일을 만든 바로 그 창 결과. B-4 ④: 2. 1) 사업요약 창 결과(파일에 넣은 지금 상황·담당)도 같은 사진에(section 'biz_summary'), B-4 ④ 2. 2) 주요 사업 창 결과도(section 'biz_detail'). 3장에 들어가 4. 1)이 '참고' 한 줄인 조직도 사진에는 창 줄 그대로 둔다(화면 4. 칸은 3장 칸이 보여 줌).
-    state.built = {bytes, changed:draft.changedCount(data), docNote:embedNote(embedded, docs), name:draft.fileNameFor(reportDay(state.start), state.context.me), snapRows:win || bizRows || det ? [...(win ? win.snapshot() : []), ...(bizRows ? bizRows.map(r => draft.summarySnapshotRow(r)).filter(Boolean) : []), ...(det ? det.snapRows : [])] : null};
+    state.built = {bytes, changed:draft.changedCount(data), docNote:embedNote(embedded, docs), name:draft.fileNameFor(reportDay(state.start), state.context.me), snapRows:win || bizRows || det ? [...(win ? win.snapshot() : []), ...(bizRows ? bizRows.map(r => draft.summarySnapshotRow(r)).filter(Boolean) : []), ...(det ? detailSnapRows(det.tables) : [])] : null};
     return state.built;
-  }
-  async function doBuild() {
-    if (!await ensure()) return;
-    try { const b = await build(); download(b.bytes, b.name, HWPX_TYPE); say(`"${b.name}"을(를) 내려받았어요(확정 안 함). 바뀐 줄 ${b.changed}개는 파란 글씨예요.${b.docNote ? ` ${b.docNote}` : ''}`, 'ok'); void recordIssued(state, b.bytes); }
-    catch (error) { say(error?.code ? error.message : '한글 파일을 만들지 못했어요.', 'error'); }
   }
   // WEEKLY-기본HWP ⑤: 만든 .hwpx → .hwp(숨은 칸막이 엔진, 이 기기 안). 바꾸지 못하면 .hwpx 그대로 돌려준다(파일은 꼭 받게) — fell = 까닭 짧은 말.
   // 엔진 결과가 HWP 5(OLE 머리)가 아니면 실패로 본다. 시작하지 못했거나 시간이 다 된 바꾸개는 버린다(다음에 새로 만든다).
@@ -1239,117 +1192,80 @@ export function mountWeeklyHwpx(host, {getWeek, onCopy, onCarry, onMemory, onDra
     }
   }
   const fellNote = f => (f.fell ? ` 한글(.hwp)로 바꾸지 못해 .hwpx로 받았어요(${f.fell}).` : '');
-  async function doHwp() {
-    if (!await ensure()) return;
-    const mine = run;
-    try {
-      const b = await build();
-      say('한글(.hwp) 파일로 바꾸는 중…');
-      const f = await asHwp(b);
-      if (mine !== run) return;
-      download(f.bytes, f.name, f.type); say(`"${f.name}"을(를) 내려받았어요(확정 안 함).${fellNote(f)}${b.docNote ? ` ${b.docNote}` : ''}`, f.fell ? 'error' : 'ok'); void recordIssued(state, b.bytes);
-    } catch (error) { if (mine === run) say(error?.code ? error.message : '한글 파일을 만들지 못했어요.', 'error'); }
-  }
-  // WEEKLY-기본HWP: 받는 파일과 자료실 개인 확정본은 .hwp(주간보고_보고일_이름.hwp). 바꾸지 못하면 둘 다 .hwpx + 한 줄 알림.
-  // 같은 주 다시 확정은 옛 판이 .hwpx여도 그 자료의 파일을 .hwp 새 판으로 바꾼다(library-files 교체는 새 파일 이름·형식을 그대로 받음).
-  // 환류 기록(recordIssued)은 만든 .hwpx로 읽는다(같은 내용).
-  // [확정하고 한글 파일 받기](설계 4.2): 파일 만들기 → 확인 한 번 → 자료실 개인본(처음 = 새 자료, 같은 주 다시 = 그 자료를 새 판으로 교체, 명진 결정 ②)
-  // → 환류 기록(처음 초안 ↔ 이번 판) → 환류 정리(weekly_review, 명진 결정 ③: 처음 확정 1회, 다시 확정은 새 동작 10건 이상, 주 3회 상한) → 일정 기억 묻기 → 내려받기.
-  // 자료실 저장이 안 돼도 파일은 받는다(환류 기록은 저장된 판에만). 교체가 거절되면 새 자료를 만들지 않는다(개인본 두 벌 방지, 설계 7.4).
-  async function doConfirm(trigger) {
+  // [주간보고 초안 받기](WEEKLY-아래칸파일만): 지금 화면 초안 → .hwp 내려받기. 확정은 없다(실시간 저장) — 확정이 하던 일은 묻지 않고 저절로:
+  //   수정본을 아직 올리지 않은 주면 이 초안을 자료실 그 주 개인본으로 저장(처음 = 새 자료, 다시 = 그 자료의 새 판 — 다음 주 바탕) + 창 결과 사진(O-6)
+  //   + 받은 초안 기록·고침 기록·환류 정리·일정 기억(afterFinal). 수정본을 올린 주는 파일만 받는다(이번 주 최종본은 수정본 그대로).
+  //   자료실 저장이 안 돼도 파일은 받는다. 교체가 거절되면 새 자료를 만들지 않는다(개인본 두 벌 방지, 설계 7.4).
+  async function doDraft(trigger) {
     if (!await ensure()) return;
     const s = state, mine = run;
+    if (s.building) return;
     let b;
     try { b = await build(); } catch (error) { say(error?.code ? error.message : '한글 파일을 만들지 못했어요.', 'error'); return; }
-    const prev = s.store?.confirmed?.document_id || getWeek().row?.draft?.confirmed?.document_id || '';
-    const ask = prev ? {text:'이 주 개인 확정본을 새 판으로 바꿀까요?', note:'옛 판은 30일 동안 자료실 [이전 파일]에 남아요.', ok:'바꾸기'} : {text:`"${b.name.replace(/\.hwpx$/, '.hwp')}"을(를) 자료실 개인 확정본으로 저장하고 받을까요?`, ok:'저장'};
-    if (!await askConfirm(trigger, ask)) return;
-    // 묻는 동안 다른 주로 바뀌었거나 이미 확정이 시작됐으면 하지 않는다.
-    if (mine !== run || state !== s || s.confirming) return;
-    const {drive} = await lazy();
-    s.confirming = true; paintConfirm(); trigger.setAttribute('aria-busy', 'true');
+    if (mine !== run || state !== s || s.building) return;
+    s.building = true; paintConfirm(); trigger.setAttribute('aria-busy', 'true');
     try {
       say('한글(.hwp) 파일로 바꾸는 중…');
       const f = await asHwp(b);
       if (mine !== run || state !== s) return;
-      say(prev ? '자료실 개인 확정본을 새 판으로 바꾸는 중…' : '자료실에 저장하는 중…');
+      // 파일은 먼저 내려받는다(누른 뒤 곧바로 — 자료실 저장을 기다리면 브라우저가 누름과 떨어진 내려받기로 보고 파일 이름을 버린다).
+      download(f.bytes, f.name, f.type);
+      const c = weekConfirmed();
+      if (c?.final) {
+        say(`"${f.name}"을(를) 내려받았어요. 이번 주 최종본은 업로드한 수정본 그대로예요.${fellNote(f)}${b.docNote ? ` ${b.docNote}` : ''}`, f.fell ? 'error' : 'ok');
+        void recordIssued(s, b.bytes); return;
+      }
+      const {drive} = await lazy();
+      const prev = c?.document_id || '';
       let result = prev ? await drive.replaceWeeklyReport(f.bytes, {fileName:f.name, documentId:prev}, {rt}) : null;
       if (!result || result.kind === 'gone') result = await drive.saveWeeklyReport(f.bytes, {fileName:f.name, title:fileNameTitle(f.name), documentDate:reportDay(s.start)}, {rt});
       if (mine !== run) return;
       const ok = result.kind === 'created' || result.kind === 'replaced';
       if (ok) toWeeklyFolder(result.document?.id ?? prev);
-      download(f.bytes, f.name, f.type);
       state.saved = result;
-      say(ok ? `${result.message} "${f.name}"을(를) 내려받았어요.${fellNote(f)}${b.docNote ? ` ${b.docNote}` : ''}` : `자료실에 저장하지 못했어요 — ${result.message} 파일은 내려받았어요.${fellNote(f)}`, ok && !f.fell ? 'ok' : 'error');
+      say(ok ? `"${f.name}"을(를) 내려받았어요. 다음 주 바탕으로 업무 자료에도 저장했어요.${fellNote(f)}${b.docNote ? ` ${b.docNote}` : ''}` : `"${f.name}"을(를) 내려받았어요. 업무 자료에는 저장하지 못했어요 — ${result.message}${fellNote(f)}`, ok && !f.fell ? 'ok' : 'error');
       if (ok && s.store) {
         s.store.confirmed = {document_id:String(result.document?.id ?? prev), at:new Date().toISOString()};
-        // ORG-기록하나로 O-6(설계 2-8): 개인 확정본 저장에 성공한 직후 한 번, 이 파일을 만든 창 결과를 사진으로. 실패해도 확정·파일은 그대로(그 주는 창 규칙으로 보임).
+        // ORG-기록하나로 O-6(설계 2-8): 개인본 저장에 성공한 직후 한 번, 이 파일을 만든 창 결과를 사진으로. 실패해도 파일은 그대로(그 주는 창 규칙으로 보임).
         if (b.snapRows) void saveReportSnapshot({rt, workspaceId:rt.context.read()?.workspace?.id, week:s.start, documentId:s.store.confirmed.document_id, rows:b.snapRows})
           .then(r => { if (r.ok) window.dispatchEvent(new CustomEvent('kptu:record-window-changed', {detail:{source:'snapshot', week:s.start}})); });
-        await recordIssued(s, b.bytes, false); recordFeedback(s);
-        // WEEKLY-환류전칸(S48-35): 2) 세부 내용에서 고치지도 빼지도 않은 원래 기록 줄 = 그대로 넣음(칸별 '그대로 쓴 비율'에 들어감).
-        const taken = withDetailTakes(s.store.extras?.picks, getWeek().model?.meetings?.items);
-        if (taken) s.store.extras = {...s.store.extras, picks:taken};
-        // WEEKLY-환류전칸(S48-43): 1) 임원 배정 요청에서 손대지 않고 남은 '지난주에서' 줄 = 그대로 넣음. 요청 표를 못 읽은 주(준비 전·실패)는 남기지 않는다.
-        const req = getWeek().model?.requests;
-        const reqTaken = req && !req.loading && !req.failed?.length && !req.missing ? withRequestTakes(s.store.extras?.picks, req.items) : null;
-        if (reqTaken) s.store.extras = {...s.store.extras, picks:reqTaken};
-        const due = reviewDue(s.store.extras?.picks, {when:'confirm', confirmed:!!prev});
-        if (due.due) s.store.extras = {...s.store.extras, picks:withReview(s.store.extras?.picks, new Date().toISOString())};
-        s.store.dirty = true;
-        void saveDraft(s).then(() => { if (due.due) void askReview(s); });
-        offerMemory(s);
+        await recordIssued(s, b.bytes, false);
+        afterFinal(s, !!prev);
       } else void recordIssued(s, b.bytes);
-    } finally { s.confirming = false; trigger.removeAttribute('aria-busy'); paintConfirm(); }
+    } finally { s.building = false; trigger.removeAttribute('aria-busy'); paintConfirm(); }
+  }
+  // 이번 주 판이 정해질 때(초안 받기로 개인본 저장·수정본 업로드) 확정이 하던 배우기를 묻지 않고 한다:
+  //   고침 기록(처음 초안 ↔ 지금 칸) → 그대로 쓴 줄 표시 → 환류 정리(weekly_review, 처음 1회·다시는 새 동작 10건 이상·주 3회 상한) → 일정 기억(체크된 후보 그대로 저장).
+  function afterFinal(s, again) {
+    if (!s.store) return;
+    recordFeedback(s);
+    // WEEKLY-환류전칸(S48-35): 2) 세부 내용에서 고치지도 빼지도 않은 원래 기록 줄 = 그대로 넣음(칸별 '그대로 쓴 비율'에 들어감).
+    // WEEKLY-세부내용표: 전환 주부터는 제안 가운데 표로 넣은 회의만(넣지도 빼지도 않은 제안은 답이 없다 — [넣기]·[불러오기] 때 이미 take로 남음).
+    const detNow = isRecordWeek(s.start) ? getWeek().detail?.() : null, usedRefs = new Set((detNow?.tables ?? []).map(t => t.from).filter(Boolean));
+    const taken = withDetailTakes(s.store.extras?.picks, (getWeek().model?.meetings?.items ?? []).filter(i => !detNow || usedRefs.has(i.ref)));
+    if (taken) s.store.extras = {...s.store.extras, picks:taken};
+    // WEEKLY-환류전칸(S48-43): 1) 임원 배정 요청에서 손대지 않고 남은 '지난주에서' 줄 = 그대로 넣음. 요청 표를 못 읽은 주(준비 전·실패)는 남기지 않는다.
+    const req = getWeek().model?.requests;
+    const reqTaken = req && !req.loading && !req.failed?.length && !req.missing ? withRequestTakes(s.store.extras?.picks, req.items) : null;
+    if (reqTaken) s.store.extras = {...s.store.extras, picks:reqTaken};
+    const due = reviewDue(s.store.extras?.picks, {when:'confirm', confirmed:again});
+    if (due.due) s.store.extras = {...s.store.extras, picks:withReview(s.store.extras?.picks, new Date().toISOString())};
+    s.store.dirty = true;
+    void saveDraft(s).then(() => { if (due.due) void askReview(s); });
+    rememberNow(s);
   }
 
-  // ---- 환류: [확정] 뒤 "다음 주에도 쓸까요?" (weekly-schedule-memory.js) ----
-  // 후보는 확정한 그 순간의 값으로 정한다(그 뒤에 고친 칸은 다음 확정 때). 기억 칸을 읽지 못한 주(준비 전 포함)는 묻지 않는다.
-  function offerMemory(s) {
+  // ---- 일정 기억(weekly-schedule-memory.js) — WEEKLY-아래칸파일만: 묻지 않고 저절로(사용자 '기억도 마찬가지') ----
+  // 후보는 이번 주 판이 정해진 순간의 값(달력 제목과 다르게 쓴 일정·뺀 일정)이고, 예전 묻는 칸에서 미리 체크되던 것을 그대로 기억한다.
+  // 기억 칸을 읽지 못한 주(준비 전 포함)는 하지 않는다. 기억은 [주간 정리] 맨 아래 '주간 보고 기억'에서 지울 수 있다.
+  function rememberNow(s) {
     const r = getWeek().model?.remembered;
-    if (!r?.ready) return; // 칸이 없거나 읽지 못하면 기억 없음 — 지금처럼(묻지 않음)
+    if (!r?.ready) return;
     const {candidates, used} = memoryCandidates(scheduleItems(fullCalendar()), {titles:s.titles, drops:s.drops});
+    const picked = candidates.filter(c => c.checked);
+    if (!picked.length && !used.length) return;
     const day = reportDay(s.start);
-    s.remember = {status:candidates.length ? 'ask' : 'none', candidates, used, day};
-    renderRemember();
-    // 물을 것이 없어도 이 주에 실제 적용된 기억은 마지막 적용일을 한 번에 갱신한다.
-    if (!candidates.length && used.length) void writeMemory(s, []);
-  }
-  async function writeMemory(s, picked) {
-    const m = s.remember;
-    m.status = 'saving'; renderRemember();
-    const result = await changeMemory(list => withUsed(withEntries(list, picked, m.day), m.used, m.day), rt);
-    if (state !== s) return;
-    if (result.ok) { m.status = picked.length ? 'saved' : 'none'; m.saved = picked.length; onMemory?.(result.list); }
-    else m.status = picked.length ? 'failed' : 'none';
-    renderRemember();
-  }
-  function renderRemember() {
-    const box = body.querySelector('[data-hwpx-remember]'), m = state?.remember;
-    if (!box) return;
-    box.hidden = !m || m.status === 'none';
-    if (box.hidden) { box.replaceChildren(); return; }
-    if (m.status === 'saved') { const p = el('p', 'journal-muted', `${m.saved}개를 기억했어요. 다음 주 초안에 먼저 넣어요([주간 보고] 맨 아래 ‘주간 보고 기억’에서 삭제할 수 있어요).`); p.dataset.hwpxRememberDone = ''; box.replaceChildren(p); return; }
-    const fold = el('details', 'journal-hwpx-plans'); fold.open = true; fold.dataset.hwpxRememberAsk = '';
-    fold.append(el('summary', '', `다음 주에도 쓸까요? 달력 제목과 다르게 확정한 일정·뺀 일정 ${m.candidates.length}개`));
-    // UI-체크칸통일: 공용 체크 목록(.check-list, ui-standard.css) — 줄마다 작은 체크칸 + 한 줄 글자, 목록 점 없음, 줄 아무 곳이나 누르면 체크.
-    const list = el('ul', 'check-list journal-hwpx-remember-list');
-    m.candidates.forEach((c, i) => {
-      const li = el('li'); li.dataset.hwpxRememberItem = c.key;
-      const label = el('label', 'journal-hwpx-remember-pick');
-      const box_ = el('input'); box_.type = 'checkbox'; box_.checked = c.checked; box_.dataset.hwpxRememberCheck = String(i);
-      box_.addEventListener('change', () => { c.checked = box_.checked; });
-      const text = el('span', 'check-text');
-      text.append(el('span', 'journal-weekly-day', c.label), doc.createTextNode(c.drop ? `${c.origin} → 빼기` : `${c.origin} → ${c.title}${c.place ? `(${c.place})` : ''}`));
-      label.append(box_, text);
-      li.append(label); list.append(li);
-    });
-    const note = el('p', 'journal-muted', '체크를 풀면 이번 주만이에요. 같은 원래 제목 일정에 적용돼요(달력은 그대로).');
-    const go = button('기억하기', 'hwpxRememberGo'); go.disabled = m.status === 'saving';
-    const say_ = el('p', 'journal-line-status', m.status === 'failed' ? '기억하지 못했어요. 다시 눌러 주세요.' : m.status === 'saving' ? '기억하는 중…' : '');
-    say_.setAttribute('role', 'status'); say_.setAttribute('aria-live', 'polite'); say_.dataset.hwpxRememberStatus = '';
-    fold.append(list, note, go, say_);
-    box.replaceChildren(fold);
+    void changeMemory(list => withUsed(withEntries(list, picked, day), used, day), rt).then(result => { if (result.ok && state === s) onMemory?.(result.list); }).catch(() => { /* 다음 판에 다시 */ });
   }
 
   // ---- 환류학습 2: [확정] 때 처음 초안 ↔ 내 최종 개인본 줄 비교(draft.feedback) ----
@@ -1408,129 +1324,24 @@ export function mountWeeklyHwpx(host, {getWeek, onCopy, onCarry, onMemory, onDra
     if (st) { st.dirty = true; void saveDraft(s); } // 처음 초안·고친 칸을 바로 서버에([주간 정리] 칸 줄이 읽음)
     paintAi(); renderMismatches();
   }
-  function paintAi() {
+  // 다 그린 뒤 확정 칸 탭 숫자·빈 줄을 다시 센다(WEEKLY-화면정돈 ③).
+  function paintAi() { paintAiNow(); paintTabs(); }
+  function paintAiNow() {
     const p = body.querySelector('[data-hwpx-ai-draft]'), a = state?.ai;
     if (!p) return;
     p.hidden = !a?.note && a?.status !== 'done';
     p.replaceChildren(a?.note ?? '');
   }
 
-  // ---- 환류학습 6: [학습 시험] — 저장하지 않고 이번 주 개인본과 나란히 ----
-  // 이번 주(보고일이 같은) 개인본을 찾아 연다. 재료는 지금 바탕(이번 주 개인본을 뺀 것)과 이번 주 기록, 서버가 읽는 앞 주들 기록뿐이다.
-  async function thisWeekPersonal(s) {
-    const workspace = rt.context.read()?.workspace?.id, day = reportDay(s.start);
-    await loadDocumentCategories({rt}).catch(() => {});
-    const rows = await rt.api(`/rest/v1/app_documents?workspace_id=eq.${encode(workspace)}&category=${weeklyCategoryFilter('personal')}&document_date=eq.${day}&select=id,title,file_name,document_date,created_at&order=created_at.desc,id.desc&limit=1`);
-    return Array.isArray(rows) && rows[0] ? rows[0] : null;
-  }
-  async function learnTest(s, trigger) {
-    const t = s.learn = {status:'running', note:'이번 주 개인 확정본과 견줄 준비를 해요.'}; paintLearn();
-    trigger.disabled = true;
-    try {
-      const doc_ = await thisWeekPersonal(s).catch(() => undefined);
-      if (state !== s || s.learn !== t) return;
-      if (doc_ === undefined) { t.status = 'failed'; t.note = '자료실을 읽지 못했어요. 잠시 뒤 다시 눌러 주세요.'; return; }
-      if (!doc_) { t.status = 'failed'; t.note = `이번 주 "${weeklyCategoryLabel('personal')}"가 자료실에 없어요(찾은 분류: ${weeklySearchNote(['personal'])}). 개인 확정본을 올린 뒤 눌러 주세요.`; return; }
-      t.note = 'AI가 이번 주 재료로 초안을 새로 쓰는 중…(이번 주 개인 확정본은 보지 않아요)'; paintLearn();
-      const [ai, mine] = await Promise.all([callLearn(s, 'test'), (async () => {
-        const {drive} = await lazy();
-        const {bytes} = await drive.openHwpFromDrive({kind:'library', document:{id:doc_.id}}, {rt});
-        const {team} = s.draft.prepareConfirmed(await s.draft.openConfirmed(await hwpxBytes(bytes, doc_.file_name)), {profile:s.profile});
-        return rawCells(s, team);
-      })().catch(() => null)]);
-      if (state !== s || s.learn !== t) return;
-      if (!ai.ok) { t.status = 'failed'; t.note = ai.code === 'empty' ? '시험할 칸이 없어요.' : (LEARN_TEXT[ai.code] || LEARN_TEXT.internal_error); return; }
-      if (!mine) { t.status = 'failed'; t.note = '이번 주 개인 확정본을 열지 못했어요.'; return; }
-      const aiCells = cellsNow(s, 'initial');
-      for (const [id, lines] of ai.cells) aiCells.set(id, lines);
-      t.status = 'done'; t.result = compareTest(aiCells, mine); t.learned = ai.learned; t.title = String(doc_.title || doc_.file_name || ''); t.note = '';
-    } finally { if (trigger.isConnected) trigger.disabled = false; paintLearn(); }
-  }
-  function paintLearn() {
-    const box = body.querySelector('[data-hwpx-learn]'), t = state?.learn;
-    if (!box) return;
-    box.hidden = !t;
-    if (!t) { box.replaceChildren(); return; }
-    if (t.status !== 'done') {
-      const p = el('p', t.status === 'failed' ? 'journal-muted journal-failed' : 'journal-muted'); p.dataset.hwpxLearnNote = t.status;
-      if (t.status === 'running') p.innerHTML = waitInlineHtml(); // UI-기다림표시통일: 회색 칸 + 한 줄
-      p.append(doc.createTextNode(` ${t.note}`)); box.replaceChildren(p); return;
-    }
-    const r = t.result, counts = Object.fromEntries(Object.keys(TEST_STATUS).map(k => [k, r.rows.filter(x => x.status === k).length]));
-    const fold = el('details', 'journal-hwpx-plans'); fold.open = true; fold.dataset.hwpxLearnResult = '';
-    const head = el('summary', '', `학습 시험 — 그대로 쓸 수 있는 줄 ${r.usable}/${r.total}(${r.pct}%)`); head.dataset.hwpxLearnScore = ''; fold.append(head);
-    if ((t.learned?.weeks ?? 0) < 3) { const few = el('p', 'journal-muted', `학습 기록이 아직 ${t.learned?.weeks ?? 0}주뿐이에요(지난 개인 확정본·규칙 ${t.learned?.rules ?? 0}줄로만 만들었어요).`); few.dataset.hwpxLearnFew = ''; fold.append(few); }
-    const sum = el('p', 'journal-muted', `${Object.entries(TEST_STATUS).map(([k, label]) => `${label} ${counts[k]}`).join(' · ')} · 비교: 이번 주 개인 확정본 "${t.title}" (저장하지 않음)`); sum.dataset.hwpxLearnCounts = ''; fold.append(sum);
-    const ul = el('ul', 'journal-hwpx-material'); let where = '';
-    for (const row of r.rows) {
-      if (row.where !== where) { where = row.where; const h = el('li', 'journal-weekly-label', where); h.dataset.hwpxLearnWhere = ''; ul.append(h); }
-      const li = el('li'); li.dataset.hwpxLearnRow = row.status;
-      const tag = el('span', 'journal-weekly-day', TEST_STATUS[row.status]);
-      const text = row.status === 'same' ? row.mine : row.status === 'missing' ? `내 개인 확정본: ${row.mine}` : row.status === 'ai_only' ? `AI: ${row.ai}` : `AI: ${row.ai}  /  내 개인 확정본: ${row.mine}`;
-      li.append(tag, ' ', doc.createTextNode(text)); ul.append(li);
-    }
-    fold.append(ul);
-    box.replaceChildren(fold);
-  }
-
-  // ---- 환류학습 4: [확정] 뒤 이번 주 환류 보고(ai-assist weekly_review) ----
+  // ---- 환류학습 4: 이번 주 판이 정해진 뒤 환류 정리(ai-assist weekly_review) — WEEKLY-아래칸파일만: 화면 칸 없이 서버에 남기만 한다 ----
   // 고침 기록이 서버에 저장된 뒤 한 번 부른다. 서버가 같은 행에 규칙·보고를 쓰면 이 상자는 다시 읽어 합친다(syncDraft).
   async function askReview(s) {
     // 고침 기록이 서버에 실린 뒤에만(다른 저장이 돌고 있었으면 끝나기를 기다려 한 번 더).
     for (let i = 0; i < 3 && state === s && s.store && (s.store.flight || s.store.dirty); i++) await (s.store.flight ?? saveDraft(s));
     if (state !== s || s.store?.status !== 'saved' || !s.store.extras?.feedback) return;
-    s.review = {status:'running', feedback:s.store.extras.feedback, previous:[]}; paintReview();
-    const [r, rows] = await Promise.all([callAiAssist({kind:'weekly_review', week_start:s.start}, {rt}, LEARN_TEXT), readLearnRows(s.start, rt).catch(() => null)]);
+    const r = await callAiAssist({kind:'weekly_review', week_start:s.start}, {rt}, LEARN_TEXT);
     if (state !== s) return;
-    s.review.previous = (rows ?? []).filter(x => x.week_start < s.start).map(x => x.feedback).filter(Boolean);
-    if (r.ok && r.data.week_start === s.start) {
-      s.review.feedback = readFeedback({...s.review.feedback, review:r.data.review}) ?? s.review.feedback;
-      s.review.status = 'done';
-      if (r.data.saved) { void syncDraft(s); try { window.dispatchEvent(new CustomEvent('kptu:weekly-learn-changed', {detail:{start:s.start}})); } catch { /* 다시 그리기만 못 함 */ } }
-    } else { s.review.status = 'failed'; s.review.note = r.ok ? LEARN_TEXT.ai_invalid_response : (LEARN_TEXT[r.code] || LEARN_TEXT.internal_error); }
-    paintReview();
-  }
-  function paintReview() {
-    const box = body.querySelector('[data-hwpx-review]'), v = state?.review;
-    if (!box) return;
-    box.hidden = !v;
-    if (!v) { box.replaceChildren(); return; }
-    const typing = box.querySelector('.journal-learn-inline :is(input, textarea)'), typed = typing && typing === doc.activeElement;
-    if (typing) v.value = typing.value; // 다시 그려도 쓰던 글(고치는 후보·이유·내 생각)은 그대로
-    // 새 규칙 후보는 이 주 행 규칙 칸(환류 보고가 거기에 더함)에서 [넣기]·⋯[고쳐서 넣기]·[빼기]. 칸을 아직 못 읽었으면 글만.
-    const rules = state.store?.extras?.rules ? {week:state.start, rules:state.store.extras.rules} : null;
-    const card = reviewCard(doc, v.feedback, v.previous, {answerable:v.status === 'done', busy:!!v.busy, rules, fixing:v.fixing ?? null, dropping:v.dropping ?? null, value:v.value ?? null, sfix:v.sfix ?? null, sdrop:v.sdrop ?? null, sadd:!!v.sadd, picks:state.store?.extras?.picks ?? null, names:titles().groups});
-    const parts = card ? [card] : [];
-    if (v.status === 'running') { const p = el('p', 'journal-muted', '규칙 후보·개선 제안을 정리하는 중…'); p.dataset.hwpxReviewNote = 'running'; parts.push(p); }
-    if (v.status === 'failed') { const p = el('p', 'journal-muted', `규칙 후보·개선 제안은 만들지 못했어요(${v.note}). 수정 기록은 저장했어요.`); p.dataset.hwpxReviewNote = 'failed'; parts.push(p); }
-    if (v.msg) { const p = el('p', 'journal-line-status', v.msg); p.setAttribute('role', 'status'); parts.push(p); }
-    box.replaceChildren(...parts);
-    if (card) card.querySelector('[data-learn-review-pending]')?.remove();
-    fitAll(box); // UI-줄입력늘어나기
-    if (typed || v.focus) { box.querySelector('.journal-learn-inline :is(input, textarea)')?.focus(); v.focus = false; }
-  }
-  // 새 규칙 후보·개선 제안의 [넣기]·[고쳐서 넣기]·[빼기](이유)·[+ 추가]: 이 주 행의 규칙 칸·환류 칸·picks 를 서버에서 다시 읽고 바꿔 쓴다
-  // (weekly-learn-panel.js learnPress — [주간 정리] '주간보고 규칙·환류'와 같은 길). 쓴 뒤 이 상자 임시저장을 다시 읽어 합치고, 목록에도 알린다.
-  async function learnAnswer(s, b) {
-    const v = s.review;
-    if (!v) return;
-    const rc = learnPress(b, body.querySelector('[data-hwpx-review]'), v);
-    if (!rc) return;
-    if (rc === 'ui') { v.msg = ''; paintReview(); return; }
-    if (rc.week !== s.start) return;
-    v.busy = true; v.msg = '저장하는 중…'; paintReview();
-    try {
-      const r = await changeWeekDocs({start:rc.week, change:rc.change}, rt);
-      if (r.missing) throw new Error('missing');
-      if (s.store) s.store.extras = {...(s.store.extras ?? {}), rules:readRules(r.row?.draft?.rules) ?? s.store.extras?.rules};
-      v.feedback = readFeedback(r.row?.draft?.feedback) ?? v.feedback;
-      // 성공 알림은 화면에 남기지 않고 작은 알림 부품으로(2초 뒤 사라짐, WEEKLY-개발후보연결 4). 오류만 그 자리에 남는다.
-      const done = rc.answer === 'yes' ? await devInboxNotice(rc, rt) : rc.done; // 저장이 성공한 뒤에만 요청함 전달(S48-49)
-      v.fixing = null; v.dropping = null; v.sfix = null; v.sdrop = null; v.sadd = false; v.value = null; v.msg = ''; notify(done);
-      void syncDraft(s);
-      try { window.dispatchEvent(new CustomEvent('kptu:weekly-learn-changed', {detail:{start:s.start}})); } catch { /* 다시 그리기만 못 함 */ }
-    } catch (error) { v.msg = error?.code === 'too_many' ? error.message : '저장하지 못했어요. 다시 눌러 주세요.'; }
-    finally { v.busy = false; paintReview(); }
+    if (r.ok && r.data.week_start === s.start && r.data.saved) { void syncDraft(s); try { window.dispatchEvent(new CustomEvent('kptu:weekly-learn-changed', {detail:{start:s.start}})); } catch { /* 다시 그리기만 못 함 */ } }
   }
 
   // ---- 받은 초안 기록 (WEEKLY-개인본대조 W-2, draft.issued) ----
@@ -1572,7 +1383,9 @@ export function mountWeeklyHwpx(host, {getWeek, onCopy, onCarry, onMemory, onDra
   }
   // ---- ①-b 양식에 없는 사업영역 칸 고르기 ----
   function placesOf(s) { return s?.places?.map ?? null; }
-  function paintPlace() {
+  // 다 그린 뒤 확정 칸 탭 숫자·빈 줄을 다시 센다(WEEKLY-화면정돈 ③).
+  function paintPlace() { paintPlaceNow(); paintTabs(); }
+  function paintPlaceNow() {
     const s = state && state.start === getWeek().start ? state : null, ask = s?.placeAsk ?? [];
     placeLine.hidden = !ask.length;
     if (!ask.length) { placeLine.replaceChildren(); return; }
@@ -1714,7 +1527,7 @@ export function mountWeeklyHwpx(host, {getWeek, onCopy, onCarry, onMemory, onDra
     const focus = doc.activeElement?.id, at = [doc.activeElement?.selectionStart, doc.activeElement?.selectionEnd];
     applyDraft(s, merged);
     st.conflicts = [...st.conflicts.filter(c => !conflicts.some(n => n.cell === c.cell)), ...conflicts];
-    if (state === s && !panel.hidden && s.cellAt) {
+    if (state === s && opened && s.cellAt) {
       renderEdit();
       const back = focus && doc.getElementById(focus);
       if (back) { back.focus(); try { back.setSelectionRange(at[0], at[1]); } catch { /* not a text field */ } }
@@ -1767,18 +1580,18 @@ export function mountWeeklyHwpx(host, {getWeek, onCopy, onCarry, onMemory, onDra
     if ((read.row.saved_at ?? null) === (st.known.saved_at ?? null)) return;
     st.known = read.row;
     mergeIn(s, read.row.draft);
-    if (state === s && !panel.hidden) renderMaterial(); // S46-22: [주간 정리]에서 뺀 제안(picks)도 바로
+    if (state === s && opened) renderMaterial(); // S46-22: [주간 정리]에서 뺀 제안(picks)도 바로
     if (!sameDraft(currentDraft(s), read.row.draft)) { st.dirty = true; void saveDraft(s); }
     paintDraft();
-    if (s.review) paintReview(); // 환류 보고가 이 행 규칙 칸에 더한 후보를 바로
   }
   function paintDraft() {
+    paintConfirm(); // 아래 칸 초안 줄 '자동 저장 · HH:MM'도 같은 저장 시각
     const st = state?.store;
     if (!st) {
       // 바탕을 열기 전: 그 주 행의 임시저장 시각(다른 기기·[주간 정리] 누름이 쓴 것 포함).
       const at = getWeek().row?.saved_at;
       draftLine.hidden = !at; draftLine.dataset.kind = '';
-      draftLine.replaceChildren(at ? el('span', 'journal-hwpx-draft-text', `임시저장 ${hm(at)}`) : ''); draftLine.removeAttribute('title'); return;
+      draftLine.replaceChildren(at ? el('span', 'journal-hwpx-draft-text', `저장 ${hm(at)}`) : ''); draftLine.removeAttribute('title'); return;
     }
     draftLine.hidden = false;
     draftLine.dataset.kind = st.status === 'failed' ? 'error' : '';
@@ -1788,8 +1601,8 @@ export function mountWeeklyHwpx(host, {getWeek, onCopy, onCarry, onMemory, onDra
     else if (st.status === 'saving') draftLine.replaceChildren(text(DRAFT_TEXT.saving));
     else if (st.status === 'failed') { const again = button('다시', 'hwpxDraftRetry'); again.setAttribute('aria-label', '임시저장 다시'); draftLine.replaceChildren(text(DRAFT_TEXT.failed), again); }
     else if (st.status === 'readFailed') draftLine.replaceChildren(text(DRAFT_TEXT.readFailed));
-    else if (st.savedAt && st.status === 'saved') draftLine.replaceChildren(text(`임시저장 ${hm(st.savedAt)}`));
-    else { const at = getWeek().row?.saved_at; draftLine.hidden = !at; draftLine.replaceChildren(at ? text(`임시저장 ${hm(at)}`) : ''); }
+    else if (st.savedAt && st.status === 'saved') draftLine.replaceChildren(text(`저장 ${hm(st.savedAt)}`));
+    else { const at = getWeek().row?.saved_at; draftLine.hidden = !at; draftLine.replaceChildren(at ? text(`저장 ${hm(at)}`) : ''); }
   }
   const cellLabel = cell => {
     if (cell === 'me') return '담당 팀원 칸의 내 이름';
@@ -1822,7 +1635,7 @@ export function mountWeeklyHwpx(host, {getWeek, onCopy, onCarry, onMemory, onDra
     box.append(list);
     return box;
   }
-  function paintConflicts() { if (state && !panel.hidden) renderEdit(); }
+  function paintConflicts() { if (state && opened) renderEdit(); }
   function pickConflict(i, side) {
     const s = state, c = s?.store?.conflicts[i];
     if (!c) return;
@@ -1853,27 +1666,6 @@ export function mountWeeklyHwpx(host, {getWeek, onCopy, onCarry, onMemory, onDra
     box.append(list);
     return box;
   }
-  // [처음부터] in the box: with a saved draft, ask first and empty it on the server.
-  async function restart(trigger) {
-    if (!await ensure()) return;
-    const s = state, st = s?.store;
-    const saved = st && st.status !== 'missing' && (hasContent(st.last) || (st.dirty && hasContent(currentDraft(s))));
-    if (saved) {
-      if (!await askConfirm(trigger, {text:'이 주 임시저장본을 삭제하고 처음부터 할까요?', ok:'삭제', danger:true})) return;
-      if (state !== s) return;
-      clearTimeout(st.timer); st.dirty = false;
-      await st.flight;
-      try {
-        const r = await writeWeekDraft({start:s.start, known:st.known ?? {exists:true, saved_at:null}, draft:keepDocsOnly(putIssued(st.known?.draft ?? st.last, st.issued))}, rt);
-        if (r.conflict) { say('다른 기기가 그사이 임시저장했어요. 다시 [처음부터]를 눌러 주세요.', 'error'); st.known = r.row; return; }
-      } catch { say('임시저장본을 삭제하지 못했어요. 잠시 뒤 다시 해 주세요.', 'error'); st.dirty = true; return; }
-    }
-    if (state !== s) return;
-    if (!saved && st?.dirty) void saveDraft(s); // 아직 못 쓴 받은 초안 기록(issued)만 있을 때
-    // 칸이 비면 [주간 정리]가 바탕을 다시 열어 처음 초안부터 만든다(prepare → ensure).
-    const note = saved ? '임시저장본을 삭제했어요. 바탕부터 다시 만들어요.' : '';
-    close(note); reopenNote = note ? {week:s.start, text:note} : null; onDraft?.(s.start, null); onFlow({restart:s.start});
-  }
   doc.addEventListener('visibilitychange', () => {
     if (!state?.store) return;
     if (doc.visibilityState === 'hidden') { if (state.store.dirty) void saveDraft(state); }
@@ -1883,56 +1675,26 @@ export function mountWeeklyHwpx(host, {getWeek, onCopy, onCarry, onMemory, onDra
   doc.defaultView?.addEventListener('beforeunload', event => { const st = state?.store; if (st && st.status !== 'missing' && (st.dirty || st.flight)) { event.preventDefault(); event.returnValue = ''; } });
 
   // ORG-쟁의단계 ② '지울까요?' [줄 비우기]: 그 사업장 칸을 그 주 draft 에서 빈 칸으로(칸 줄 한 벌 — weekly-flow-cells.js 가 그대로 그린다). 쓰기 한 번.
-  async function clearStage(s, index, trigger) {
-    const fix = s.stageFixes?.find(f => f.index === index);
-    if (!fix) return;
-    trigger.disabled = true;
-    try {
-      const r = await changeWeekCell({start:s.start, known:getWeek().row ?? null, section:'sites', key:fix.org, n:0, act:'none', lines:[]}, rt);
-      if (state !== s) return;
-      if (r.missing) { say('임시저장 칸이 아직 준비 전이라 비우지 못했어요.', 'error'); trigger.disabled = false; return; }
-      s.edits.sites.set(index, []); s.stageFixes = s.stageFixes.filter(f => f.index !== index); s.built = null;
-      renderEdit(); say('줄을 비웠어요.');
-      onDraft?.(s.start, r.row);
-    } catch { if (state === s) { say('줄을 비우지 못했어요. 잠시 뒤 다시 눌러 주세요.', 'error'); trigger.disabled = false; } }
-  }
   const onClick = event => {
     const b = event.target.closest('button');
     if (!b || !event.currentTarget.contains(b) || b.disabled) return;
-    if (b.matches('[data-hwpx-confirm]')) { void doConfirm(b); return; }
-    if (b.matches('[data-hwpx-build]')) { void doBuild(); return; }
-    if (b.matches('[data-hwpx-hwp]')) { void doHwp(); return; }
-    if (b.matches('[data-hwpx-copy]')) { void Promise.resolve(onCopy?.()).then(ok => { if (ok) flashDone(confirmBtn); }); return; }
-    // ⋯ [초안 다시 쓰기]: 바탕을 열고(처음이면) 사람이 손대지 않은 칸만 다시 쓴다. 쓰는 중이면 한 줄 알림.
-    if (b.matches('[data-hwpx-ai-again]')) { void ensure().then(s => { if (!s) return; if (s.ai?.status === 'running' || s.ai?.status === 'wait') { say('초안을 쓰는 중이에요. 잠시 뒤 다시 눌러 주세요.'); return; } void aiDraft(s, true); }); return; }
-    if (b.matches('[data-hwpx-learn-show]')) { onLearn(); return; }
-    if (b.matches('[data-hwpx-learn-test]')) { void ensure().then(s => { if (s) void learnTest(s, b); }); return; }
-    if (b.matches('[data-hwpx-pick]')) { fileInput.click(); return; }
+    if (b.matches('[data-hwpx-draft-get]')) { void doDraft(b); return; }
+    if (b.matches('[data-hwpx-final-pick], [data-hwpx-final-swap]')) { if (!finalBusy) finalInput.click(); return; }
+    if (b.matches('[data-hwpx-final-get]')) { void getFinal(); return; }
     if (b.matches('[data-hwpx-form-retry]')) { const again = formRetry; formRetry = null; void again?.(); return; }
-    if (b.matches('[data-hwpx-top-me]')) { void editTop('me'); return; }
-    if (b.matches('[data-hwpx-top-date]')) { void editTop('date'); return; }
-    if (b.matches('[data-hwpx-top-cancel]')) { topEdit = null; paintTop(); return; }
-    if (b.matches('[data-hwpx-top-save]')) { saveTop(topLine.querySelector('[data-hwpx-top-input]')?.value); return; }
-    if (b.matches('[data-hwpx-restart]')) { void restart(b); return; }
-    if (false) return;
-    else if (b.closest('[data-hwpx-review]') && state?.review) void learnAnswer(state, b);
-    else if (b.matches('[data-hwpx-stage-clear]') && state) void clearStage(state, Number(b.dataset.hwpxIndex), b);
-    else if (b.matches('[data-hwpx-draft-retry]')) { if (state?.store) { state.store.dirty = true; void saveDraft(state); } }
+    if (b.matches('[data-hwpx-draft-retry]')) { if (state?.store) { state.store.dirty = true; void saveDraft(state); } }
     else if (b.matches('[data-hwpx-conflict-pick]')) pickConflict(Number(b.dataset.hwpxConflict), b.dataset.hwpxConflictPick);
     else if (b.matches('[data-hwpx-append]')) { const key = b.dataset.hwpxTarget || doc.getElementById(b.dataset.hwpxPickFrom)?.value; if (!key) return; append(key, b.dataset.hwpxText); const took = state && markPick(state, pickIndex(state).get(b.dataset.hwpxPickKey), 'take'); if (b.closest('[data-hwpx-org-ref]') || took) renderMaterial(); say('붙였어요. 칸에서 수정할 수 있어요.'); }
     else if (b.matches('[data-hwpx-pick-drop], [data-hwpx-pick-put], [data-hwpx-pick-undo]') && state) onPick(b);
-    else if (!state) return;
-    else if (b.matches('[data-hwpx-remember-go]') && state?.remember) void writeMemory(state, state.remember.candidates.filter(c => c.checked));
   };
   host.addEventListener('click', onClick);
-  host.addEventListener('keydown', learnKeys); // 후보·개선 제안 한 줄 칸: Enter = 확인, Esc = 취소
   topLine.addEventListener('click', onClick);
 
   return {
     // The shown week or the owner changed: a draft belongs to one week, so it closes.
     setWeek(week) { if ((state && week !== state.start) || (flight && flight.week !== week)) close(); else { paintTop(); paintConfirm(); } },
     // 그 주 행이 바뀌었다(다시 읽음·[주간 정리]가 씀): 맨 위 한 줄·확정 줄만 다시.
-    paint() { if (!topEdit) paintTop(); paintConfirm(); },
+    paint() { paintTop(); paintConfirm(); },
     // 칸 줄이 아직 없을 때 [주간 정리]가 부른다: 바탕을 열어 처음 초안(proposed)을 만든다.
     prepare: () => ensure(),
     // WEEKLY-내양식자유변형 ⑤-3b: 화면 절 제목(weekly-screen-titles.mjs). 아직 모르면 null — 알게 되면 onBase 로 다시 그린다.
@@ -1990,7 +1752,7 @@ export function mountWeeklyHwpx(host, {getWeek, onCopy, onCarry, onMemory, onDra
     },
     // 표를 다시 그린 뒤(journal.js): 열린 칸의 초점을 되돌린다.
     afterRender,
-    sync(start, row = null) { if (state?.store && state.start === start) { if (state.store.flight) state.store.resync = true; else void syncDraft(state, row); } if (!topEdit) paintTop(); paintConfirm(); },
+    sync(start, row = null) { if (state?.store && state.start === start) { if (state.store.flight) state.store.resync = true; else void syncDraft(state, row); } paintTop(); paintConfirm(); },
     close,
   };
 }

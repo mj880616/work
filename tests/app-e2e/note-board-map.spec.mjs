@@ -2,6 +2,7 @@ import { test, expect } from '@playwright/test';
 import { openHome } from './helpers/home-entry.mjs';
 import { chooseBasketKind } from './helpers/basket-kind.mjs';
 import { installViewPrefsServer } from './helpers/view-prefs-server.mjs';
+import { nbBlank } from './helpers/note-board-fixture.mjs';
 
 // S68-38 노트 '보드'(생각 지도, 명진 11/23 08:12·08:23 — Obsidian Canvas 참고): 카드 네 변의 손잡이를 끌어 다른 카드에 놓으면 연결선(화살표).
 // 선을 누르면 작은 메뉴 [실선|점선] [직선으로] [→|↔|없음] [뒤집기] [글자] [삭제](S68-38c: 새 선은 직선, 곡선은 선 끌기 — note-board-text-curve.spec.mjs). 카드를 옮기면 선이 따라오고, 새로고침해도 서버 값으로 남는다.
@@ -94,7 +95,8 @@ test('PC: 손잡이 끌어 잇기 → 카드 옮기면 선이 따라옴 → 메�
   await page.mouse.move(c2.x + 20, c2.y + 160, { steps: 4 }); await page.mouse.up();
   const end = s => Number(s.trim().split(/[\sCL]+/).at(-1));
   expect(end(await line.getAttribute('d'))).toBeGreaterThan(end(d0) + 100);
-  // 선을 누르면 메뉴.
+  // 선을 누르면 메뉴(옮긴 카드는 고른 채 막대가 떠 있으므로 빈 곳을 눌러 먼저 풀기 — BOARD-칸한종류).
+  const bl = await nbBlank(page); await page.mouse.click(bl.x, bl.y); await expect(page.locator('[data-nb-bar]')).toBeHidden();
   const mid = await lineMid(page);
   await page.mouse.click(mid.x, mid.y);
   await expect(menu(page)).toBeVisible();
