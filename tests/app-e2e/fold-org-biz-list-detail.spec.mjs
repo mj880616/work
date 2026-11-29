@@ -6,6 +6,7 @@
 // 서버는 가짜, 이름·글은 모두 합성 값.
 import {test,expect} from '@playwright/test';
 import {pickReportKind} from './helpers/report-filter.mjs';
+import {openReportBoxes} from './helpers/report-boxes.mjs';
 import {openHome} from './helpers/home-entry.mjs';
 import {clickView} from './helpers/shell-navigation.mjs';
 import {baseState,mockApp,signIn} from './helpers/filter-chip-fixture.mjs';
@@ -188,7 +189,6 @@ for(const [width,height] of FOLD){
   expect(await page.evaluate(()=>[history.state?.kptuOverlay??null,document.querySelector('#meetingRoundDetailModal').dataset.kptuHistoryOpen??null])).toEqual([null,null]);
   // 다른 줄: 같은 칸에서 그 보고로 바뀐다. 사람이 고른 보고는 뒤로가기 한 칸(NAV-PC뒤로직전2, 명진 11/11 15:37 결정) —
   // 처음 고른 줄은 화면 칸에 적히고(스스로 연 m-c는 기록 아님) 그다음 줄부터 한 칸씩 쌓인다(app-router.js pick).
-  const length=await page.evaluate(()=>history.length);
   await bizRow(page,'m-b').click();
   await expect(bizRow(page,'m-b')).toHaveAttribute('aria-current','true');
   await expect(page.locator('#meetingRoundDetailModal')).toHaveAttribute('data-meeting-id','m-b');
@@ -196,17 +196,20 @@ for(const [width,height] of FOLD){
   await bizRow(page,'m-a').click();
   await expect(page.locator('#meetingRoundDetailModal')).toHaveAttribute('data-meeting-id','m-a');
   await expect(shownReport(page)).toHaveAttribute('role','region');
-  expect(await page.evaluate(()=>history.length)).toBe(length+1);
+  // FILTER-전체글자(2026-11-29): 폴드도 상자 앞 이름이 붙어 고르기가 칩 하나로 묶인다 — 위 [회의] 고르기가 칩 창(열 때 기록 한 칸 + 고르면 뒤로)을 거쳐
+  // 앞으로 갈 기록 한 칸이 남아, 다음 기록이 그 칸을 덮으므로 history.length로는 셀 수 없다. 한 칸씩 쌓였는지는 아래 뒤로가기 두 번(m-a → m-b → 홈)이 본다.
   // 회의명 거르기: 위 [종류 ▾] 상자에 '회의명' 묶음이 있고(폴드는 종류 칸이 없으므로), 고르면 목록이 그 회의만.
   const kind=page.locator('#reportKindSelect');
   await expect(kind.locator('option',{hasText:'합성 집행위'})).toHaveCount(1);
   const nameValue=await kind.locator('option',{hasText:'합성 집행위'}).getAttribute('value');
+  await openReportBoxes(page,kind); // FILTER-전체글자: 폴드도 고르기가 칩 하나일 수 있다 — 칩이면 창을 열고 상자에서 고른다
   await kind.selectOption(nameValue);
   await expect(bizList(page).locator('[data-meeting-round]')).toHaveCount(1);
   await expect(bizRow(page,'m-b')).toHaveAttribute('aria-current','true');
   await expect(bizList(page).locator('.mcol-head .mcol-name')).toHaveText('합성 집행위');
   await expect(page.locator('#meetingRoundDetailModal')).toHaveAttribute('data-meeting-id','m-b');
   const all=await kind.locator('option').first().getAttribute('value');
+  await openReportBoxes(page,kind);
   await kind.selectOption(all);
   await expect(bizList(page).locator('[data-meeting-round]')).toHaveCount(3);
   // ‹ 주 넘기기: 지난주 보고 하나가 목록·결과 칸에(두 칸 그대로), › 로 돌아오면 이번 주.
