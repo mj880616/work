@@ -573,7 +573,8 @@ async function phoneMore(key, {all = false} = {}) {
     try {
       do {
         const pg = await phone.page(dir, {offset: meta.next, limit: PHONE_LIST_MAX});
-        if (state.scope !== scope || state.phonePages.get(key) !== meta) return;
+        // 그 사이 폴더를 다시 읽었으면(새 쪽 상태) 이 쪽은 버리고, 아래에서 다시 그려 새 'n개 더 보기' 줄을 다시 지켜본다(보이는 채로 멈추지 않게).
+        if (state.scope !== scope || state.phonePages.get(key) !== meta) break;
         meta.next = pg.rows.length ? pg.next : null; meta.counts = pg.counts || meta.counts;
         const t = phoneTally(pg.rows); meta.got += t.got; meta.gotFolders += t.gotFolders; meta.gotImages += t.gotImages;
         const folders = pg.rows.filter(r => r.is_folder), files = pg.rows.filter(r => !r.is_folder && !isLockedItem(r));

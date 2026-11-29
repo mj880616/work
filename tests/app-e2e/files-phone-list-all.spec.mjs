@@ -94,9 +94,16 @@ for (const [label, vp] of [['폰 412', { width: 412, height: 915 }], ['폴드 88
       await expect(more).toHaveCount(1);
       expect(await tiles.count()).toBeLessThan(14410);
       // 아래로 굴려 'n개 더 보기' 줄에 닿을 때마다 다음 쪽 — 끝까지.
-      for (let i = 0; i < 40 && await more.count(); i++) {
-        await more.scrollIntoViewIfNeeded().catch(() => {});
-        await page.waitForTimeout(150);
+      // 다음 쪽을 받아 다시 그린 뒤(칸 수가 늘어난 뒤)에 다시 굴린다 — 그리기 전에 굴리면 새 줄이 아래로 밀려나 닿지 않는다(사람도 다시 굴린다).
+      for (let i = 0; i < 20 && await more.count(); i++) {
+        const before = await tiles.count();
+        // 'n개 더 보기' 줄은 목록 맨 끝이므로 끝까지 굴린다(화면 스크롤과 그 줄을 품은 스크롤 칸 모두).
+        await page.evaluate(() => {
+          const b = document.querySelector('#filesRoot [data-fx-list] [data-fx-pmore="ph:DCIM/Camera"]');
+          for (let e = b?.parentElement; e; e = e.parentElement) if (e.scrollHeight > e.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(e).overflowY)) e.scrollTop = e.scrollHeight;
+          window.scrollTo(0, document.scrollingElement.scrollHeight);
+        });
+        await expect.poll(async () => (await tiles.count()) > before || !(await more.count()), { timeout: 20000, message: JSON.stringify({ i, before, reads: cameraReads() }) }).toBe(true);
       }
       await expect(more).toHaveCount(0, { timeout: 30000 });
       await expect(tiles).toHaveCount(14410);
