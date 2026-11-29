@@ -122,3 +122,60 @@ for (const vp of [{ name: '폰 390', width: 390, height: 844 }, { name: '폴드 
     });
   });
 }
+
+// PHOTO-폰폴더나무 검증(1129) 남은 문제: 폴드 카드 보기에서 펼친 카드의 안(하위 폴더·처음 몇 장)이 어느 카드 소속인지 안 보였다.
+// 공용 카드 보기(원드라이브·폰 같은 fxCardJoin): 펼친 카드의 안 = 카드 줄 바로 아래 한 판(첫 줄·끝 줄 표시), 위 꼭지가 그 카드 칸을 가리킨다.
+// 사진이 직접 없는 묶음 카드 표지 = 그 아래 첫 사진 있는 폴더의 처음 사진(회색 칸 아님).
+test.describe('PHOTO-폰폴더나무 폴드 880 카드 보기', () => {
+  test.use({ viewport: { width: 880, height: 1000 }, userAgent: ANDROID, hasTouch: true, isMobile: true });
+
+  test('펼친 카드의 안은 그 카드 바로 아래 한 판 · 꼭지가 그 카드 칸 · 묶음 카드 표지는 하위 첫 사진', async ({ page }) => {
+    const { state } = await fixture(page, BASE);
+    await openFolders(page);
+    const cardA = rowOf(page, 'A/'), cardD = rowOf(page, D);
+    await expect(cardA).toHaveClass(/photos-fx-card/);
+    await expect(cardD).toHaveClass(/photos-fx-card/);
+    // 묶음 카드 A 표지: 하위 첫 사진 있는 폴더(A/B/) 처음 사진.
+    await expect(cardA.locator('[data-photos-cover]')).toHaveAttribute('data-photos-cover', `p:${AB}`);
+    await expect(cardA.locator('[data-photos-cover] > *')).toHaveCount(1);
+    // A(펼친 채 시작)의 안 B 줄 = 판의 첫·끝 줄, 칸 0. D 카드는 판이 아니다.
+    const kidB = rowOf(page, AB);
+    await expect(kidB).toHaveClass(/photos-fx-kid/);
+    await expect(kidB).toHaveClass(/fx-col-0/);
+    await expect(kidB).toHaveClass(/fx-kid-first/);
+    await expect(kidB).toHaveClass(/fx-kid-last/);
+    await expect(cardD).not.toHaveClass(/photos-fx-kid/);
+    const box = l => l.boundingBox();
+    let a = await box(cardA), d = await box(cardD), k = await box(kidB);
+    expect(Math.abs(a.y - d.y)).toBeLessThan(1); // A·D 카드는 한 줄 그대로
+    expect(k.y).toBeGreaterThan(a.y + a.height - 1); // 판은 카드 줄 바로 아래
+    expect(k.y).toBeLessThan(a.y + a.height + 12);
+    // 꼭지 = 판 위 가운데가 A 카드 칸 가운데.
+    const notch = await kidB.evaluate(el => { const s = getComputedStyle(el, '::before'); return parseFloat(s.left) + parseFloat(s.width) / 2; });
+    expect(Math.abs(k.x + notch - (a.x + a.width / 2))).toBeLessThan(3);
+    // B 펼치기 → C 줄·B 처음 몇 장도 같은 판(첫 줄 하나, 끝 줄 하나, 줄 사이 틈 없음).
+    await kidB.locator('[data-photos-ftog]').click();
+    await expect(rowOf(page, ABC)).toHaveClass(/photos-fx-kid/);
+    const kids = page.locator('#photosRoot [data-photos-box="phone"] .photos-fx-kid');
+    await expect.poll(() => kids.count()).toBeGreaterThan(2);
+    await expect(page.locator('#photosRoot [data-photos-box="phone"] .photos-fx-kid.fx-kid-first')).toHaveCount(1);
+    await expect(page.locator('#photosRoot [data-photos-box="phone"] .photos-fx-kid.fx-kid-last')).toHaveCount(1);
+    const gaps = await kids.evaluateAll(els => els.slice(1).map((e, i) => Math.round(e.getBoundingClientRect().top - els[i].getBoundingClientRect().bottom)));
+    for (const g of gaps) expect(Math.abs(g)).toBeLessThanOrEqual(1);
+    // D 카드 펼치기 → D의 안은 따로 판(칸 1), A 판과 섞이지 않는다.
+    await cardD.locator('[data-photos-ftog]').click();
+    const dKid = page.locator(`#photosRoot [data-photos-strip="p:${D}"]`);
+    await expect(dKid).toHaveClass(/fx-col-1/);
+    await expect(dKid).toHaveClass(/fx-kid-first/);
+    await expect(page.locator('#photosRoot [data-photos-box="phone"] .photos-fx-kid.fx-kid-first')).toHaveCount(2);
+    // D 판 꼭지도 보인다(첫 줄이 처음 몇 장 줄이어도 잘리지 않음) 
+    const dk = await box(dKid);
+    const dNotch = await dKid.evaluate(el => { const s = getComputedStyle(el, '::before'); return parseFloat(s.left) + parseFloat(s.width) / 2; });
+    d = await box(cardD);
+    expect(Math.abs(dk.x + dNotch - (d.x + d.width / 2))).toBeLessThan(3);
+    expect(await dKid.evaluate(el => getComputedStyle(el).overflowY)).toBe('visible'); // 꼭지가 판 위로 나와도 잘리지 않음
+    a = await box(cardA); d = await box(cardD);
+    expect(Math.abs(a.y - d.y)).toBeLessThan(1);
+    expect(state.errors).toEqual([]);
+  });
+});

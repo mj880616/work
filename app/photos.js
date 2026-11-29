@@ -76,7 +76,7 @@ import {folderLook} from './folder-prefs.js'; // FOLDER-순서·색 ③-2: 폴�
 import {applyAlbumLook} from './folder-prefs-data.js';
 import {folderIconHtml, colorChoiceHtml, createColorMode} from './folder-look.js';
 import {albumStepPlan, albumOrderOf} from './folder-look-model.mjs';
-import {setFolderOrderLook, photoFolderRows, photoFolderTrail, photoSubfolders, walkFolderTree, photoFolderById, photoFolderSubtree, photoMoveTargets, cleanPhotoFolderName, moveUndoGroups, folderErrorText,
+import {setFolderOrderLook, photoFolderRows, photoFolderTrail, photoSubfolders, walkFolderTree, firstCoverFolder, photoFolderById, photoFolderSubtree, photoMoveTargets, cleanPhotoFolderName, moveUndoGroups, folderErrorText,
   cleanTagName, sameTag, albumCards, albumForSources, folderPlaceLabels, odFolderPlace, phoneFolderPlace,
   validAlbumView, stepAlbumView, albumPeriod, ALBUM_VIEW_TEXT, gdriveFolderTree, folderCountText, GDRIVE_TOP} from './photos-model.mjs';
 import {notify, askConfirm, askChoice} from './small-notice.js';
@@ -2400,6 +2400,25 @@ function fxInlineLoad(key, {quiet = false} = {}) {
 // 표지 = 그 폴더 처음 사진(펼쳤을 때 쓰는 '처음 몇 장'과 같은 읽기·같은 기억 fxInline). 한 번에 3개씩만 읽고, 읽은 뒤에는 그 카드의 표지 칸만 채운다.
 // 꺼 둔 폴더(흐리게)·빈 폴더는 읽지 않는다(회색 칸). 기기 저장 없음.
 const coverHtml = (key, load) => `<span class="photos-fx-cover" data-photos-cover="${esc(key)}"${load ? ' data-photos-cover-load="1"' : ''} aria-hidden="true"></span>`;
+// 사진이 직접 없는 카드(묶음·하위만 있는 폴더)의 표지 = 그 아래 첫 사진 있는 폴더의 처음 사진(같은 읽기·같은 기억). 그런 폴더도 없으면 회색 칸.
+function cardCoverHtml(kind, t, f, ok) {
+  const key = fxKey(kind, f.id);
+  if (!f.group && f.count !== 0) return coverHtml(key, ok(f)); // 장수를 모르는 폴더(null)도 지금처럼 직접 읽는다
+  const sub = firstCoverFolder(t, f.id, ok);
+  return sub ? coverHtml(fxKey(kind, sub.id), true) : coverHtml(key, false);
+}
+// 펼친 카드의 안(하위 폴더·처음 몇 장·'n장 더 보기')은 그 카드에 붙은 한 판(PHOTO-폰폴더나무 검증 1129, 원드라이브·폰 공통).
+// 카드 줄 아래 폭 전체 판이 그 카드 칸을 가리키는 꼭지(fx-col-n)와 같은 테두리로 묶인다. 줄은 그대로 상자 바로 아래 형제라 누르기·⋯·키보드 길은 같다.
+// rows: 문자열(카드·판 밖 줄) 또는 {h, g, col}(g = 카드 번호, col = 카드 칸 0~3).
+function fxCardJoin(rows) {
+  return rows.map((r, i) => {
+    if (typeof r === 'string') return r;
+    const prev = rows[i - 1], next = rows[i + 1];
+    const first = !(prev && typeof prev !== 'string' && prev.g === r.g), last = !(next && typeof next !== 'string' && next.g === r.g);
+    const cls = `photos-fx-kid fx-col-${r.col}${first ? ' fx-kid-first' : ''}${last ? ' fx-kid-last' : ''}`;
+    return /^<\w+[^>]*?\sclass="/.test(r.h) ? r.h.replace(/^(<\w+[^>]*?\sclass=")/, `$1${cls} `) : r.h.replace(/^<(\w+)/, `<$1 class="${cls}"`);
+  }).join('');
+}
 const cardWithSwitch = (row, sw) => (sw ? row.replace(/<\/div>$/, `${sw}</div>`) : row);
 // 마지막 칸 [+ 새 폴더]: 점선 칸(.photos-fx-newcard)은 틀이고, 그 안 단추는 줄 목록과 같은 단추 그대로다(단추 모양을 화면마다 따로 정하지 않음, UI-버튼6가지).
 const newCardHtml = html => (cardWide() && html ? `<div class="photos-fx-newcard">${html}</div>` : html);
@@ -2453,22 +2472,26 @@ function fxFillStrips() {
   }
 }
 function fxOdRowsHtml() {
-  const out = [], whole = !!tree?.whole, cards = cardWide();
+  const rows = [], whole = !!tree?.whole, cards = cardWide();
+  let grp = null, nCard = 0;
+  const out = {push:h => rows.push(grp ? {h, ...grp} : h)};
   walkFolderTree(tree, tree.top.id, (f, depth, kids) => {
     const key = fxKey('o', f.id), open = fxOpen.has(key);
+    if (depth === 0) grp = null;
     // FOLD-넓은화면 C: 맨 위 단계 폴더는 카드(표지 칸 + 카드 안 스위치). 꺼 둔 폴더는 흐리게(스위치가 상태를 보여 '끔' 글자는 두지 않음).
     const card = cards && depth === 0, isOff = whole && f.enabled === false;
     // UI-폴더이름펼치기(명진 11/24 18:09): 빈 폴더도 그 자리에서 펼친다 — 펼친 표시 + 안에 '빈 폴더' 한 줄(들어가지 않음).
     const empty = !kids && f.count === 0;
     const row = ftFolderRowHtml({name:f.name, count:fxCount(f.count), countLabel:Number.isInteger(f.count) ? `사진 ${f.count}장` : '', depth, open, hasContent:kids || f.count !== 0 || open,
       color:folderLook.color('od', f.id), off:card ? false : isOff, rowAttrs:{'data-photos-folder':f.id, 'data-ft-key':key}, mainAttrs:{'data-photos-ftog':key},
-      className:card ? `photos-fx-card${isOff ? ' ft-off' : ''}${whole ? ' has-sw' : ''}` : '', lead:card ? coverHtml(key, !isOff && f.count !== 0) : '',
+      className:card ? `photos-fx-card${isOff ? ' ft-off' : ''}${whole ? ' has-sw' : ''}` : '', lead:card ? cardCoverHtml('o', tree, f, x => !(whole && x.enabled === false)) : '',
       more:{attrs:{'data-photos-fx-more':f.id}, label:`${f.name} 폴더 메뉴`, className:'nx-more'}});
     out.push(card && whole ? cardWithSwitch(row, switchHtml(f.id, f.name, !isOff)) : row);
+    if (card) { if (open) grp = {g:nCard, col:nCard % 4}; nCard++; }
     if (open && empty) { out.push(ftEmptyRowHtml({depth:depth + 1, attrs:{'data-ft-parent':key}})); return false; }
     return open && (() => out.push(fxStripHtml(key, depth + 1, f.count)));
   });
-  return out.join('');
+  return fxCardJoin(rows);
 }
 // PHOTO-폰폴더나무(2026-11-29 사용자 "트리 모양 ㄱ"): 폰 폴더도 경로(relative_path)로 만든 나무를 원드라이브와 같은 걷기(walkFolderTree)·같은 줄로 그린다.
 // 사진이 직접 없는 중간 폴더(예: DCIM)는 경로에서 만든 묶음 줄 — 장수 비움, 펼치면 하위 폴더만(처음 몇 장 줄 없음), 스위치 없음. 옛 앱(경로 없는 id)은 한 층 그대로.
@@ -2479,21 +2502,25 @@ function fxPhoneRowsHtml() {
     const r = run; loadPhoneFolders().then(() => { if (current(r) && tab === 'folders') renderFolders(); });
     return waitHtml({rows:2, h:36});
   }
-  const list = phoneFolderList(), sw = phoneSw(), cards = cardWide(), out = [];
+  const list = phoneFolderList(), sw = phoneSw(), cards = cardWide(), rows = [], ptree = phoneFolderTree(list);
+  let grp = null, nCard = 0;
+  const out = {push:h => rows.push(grp ? {h, ...grp} : h)};
   if (!list.length) return emptyHtml('폰 폴더 없음');
-  walkFolderTree(phoneFolderTree(list), PHONE_TREE_TOP, (f, depth, kids) => {
-    const key = fxKey('p', f.id), open = f.group ? !fxGroupShut.has(key) : fxOpen.has(key), card = cards && depth === 0; // ⋯ 첫 줄 [이 폴더로 들어가기] — 폴더 이름 누르기는 펼치기·접기만(UI-폴더이름펼치기)
+  walkFolderTree(ptree, PHONE_TREE_TOP, (f, depth, kids) => {
+    const key = fxKey('p', f.id), open = f.group ? !fxGroupShut.has(key) : fxOpen.has(key), card = cards && depth === 0;
+    if (depth === 0) grp = null; // ⋯ 첫 줄 [이 폴더로 들어가기] — 폴더 이름 누르기는 펼치기·접기만(UI-폴더이름펼치기)
     const canSw = sw && !f.pending && !f.group, isOff = canSw && phoneOff.has(f.id);
     const row = ftFolderRowHtml({name:f.name, count:f.group ? null : fxCount(f.count), countLabel:Number.isInteger(f.count) ? `사진 ${f.count}장` : '', depth, open, hasContent:kids || f.count !== 0 || open,
       off:card ? false : isOff, rowAttrs:{'data-photos-pf':f.id, 'data-ft-key':key, ...(f.group ? {'data-photos-pf-group':'1'} : {})}, mainAttrs:{'data-photos-ftog':key},
-      className:card ? `photos-fx-card${isOff ? ' ft-off' : ''}${canSw ? ' has-sw' : ''}` : '', lead:card ? coverHtml(key, !isOff && !f.group && f.count !== 0 && !f.pending) : '',
+      className:card ? `photos-fx-card${isOff ? ' ft-off' : ''}${canSw ? ' has-sw' : ''}` : '', lead:card ? cardCoverHtml('p', ptree, f, x => !x.pending && !(sw && phoneOff.has(x.id))) : '',
       more:{attrs:{'data-photos-pf-more':f.id}, label:`${f.name} 폴더 메뉴`, className:'nx-more'}});
     out.push(card && canSw ? cardWithSwitch(row, phoneSwHtml(f)) : row);
+    if (card) { if (open) grp = {g:nCard, col:nCard % 4}; nCard++; }
     if (!open) return false;
     if (!kids && !f.group && f.count === 0) { out.push(ftEmptyRowHtml({depth:depth + 1, attrs:{'data-ft-parent':key}})); return false; }
     return f.group ? true : () => out.push(fxStripHtml(key, depth + 1, f.count));
   });
-  return out.join('') + newCardHtml(phoneNewHtml());
+  return fxCardJoin(rows) + newCardHtml(phoneNewHtml());
 }
 const fxBox = (src, head, body, tail = '') => ftBoxHtml({head, body, tail, collapsible:true, open:!boxShut('photos', src), toggleAttrs:{'data-photos-fxbox':src}, attrs:{'data-photos-box':src}, label:head.replace(/<[^>]+>/g, '')});
 function fxBoxesHtml(u) {
