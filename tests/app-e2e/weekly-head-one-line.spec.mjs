@@ -133,3 +133,41 @@ test('폭이 바뀌면 큰 탭 이름을 다시 그리고(412 짧은 이름 ↔ 
   await expect(thisWeek(page)).toBeHidden();
   await expectOneLine(page);
 });
+
+// 검증 '남은 문제'(PR #3378): 폴드 접힘 344 + 큰 글자(글자 단계 ×1.3 흉내) + 달이 바뀌는 지난주('9.28–10.4') + [이번 주]가 함께 있으면
+// 날짜가 '9…'로, [이번 주] 끝 글자가 잘렸다. 폭 계산 한 곳(journal.js fitWeekHead)이 차례로 줄인다:
+// ① 큰 탭 짧은 이름(이미) → ② [이번 주]를 작은 그림 단추(읽는 이름 '이번 주') → ③ 날짜를 주차 꼴('40주차', 읽는 글은 날짜 그대로). 어느 단계든 글자는 잘리지 않는다.
+const BIG_TEXT = ':root{--ds-text-meta:16px;--ds-text-row:17px;--ds-text-button:17px;--ds-compact-text:17px}';
+async function expectNothingClipped(page) {
+  const m = await page.evaluate(() => {
+    const els = ['[data-journal-prev]', '[data-journal-title]', '[data-journal-next]', '[data-journal-today]']
+      .map(sel => document.querySelector(`#journalRoot ${sel}`)).filter(el => el && el.getClientRects().length);
+    const panel = document.querySelector('#homeView').getBoundingClientRect();
+    const tabs = [...document.querySelectorAll('#homeView [data-orgbiz-tabs] button')];
+    // 잘림 = 보이는 글자(또는 그림)의 폭이 칸 안쪽 폭보다 넓음. scrollWidth는 단추의 누르는 범위(::after 44px)까지 세므로 쓰지 않는다.
+    const inner = el => { const cs = getComputedStyle(el); return el.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight); };
+    const content = el => { const r = document.createRange(); r.selectNodeContents(el.querySelector(':scope > [aria-hidden="true"]') || el); // 화면에 보이는 글자만(읽는 글 .a11y-only 제외)
+      return [...r.getClientRects()].reduce((w, b) => Math.max(w, b.right), 0) - el.getBoundingClientRect().left - el.clientLeft - parseFloat(getComputedStyle(el).paddingLeft); };
+    return {
+      clipped: [...els, ...tabs].filter(el => content(el) > inner(el) + 0.5).map(el => el.textContent),
+      outside: els.filter(el => el.getBoundingClientRect().right > panel.right + 1).map(el => el.textContent),
+      ellipsis: els.some(el => /…/.test(el.textContent))
+    };
+  });
+  expect(m).toEqual({ clipped: [], outside: [], ellipsis: false });
+}
+for (const width of [344, 412]) test(`${width}px 큰 글자 · 지난주(가장 긴 날짜) · [이번 주]: 날짜·단추 글자가 잘리지 않는다`, async ({ page }) => {
+  await page.addInitScript(css => { addEventListener('DOMContentLoaded', () => { const s = document.createElement('style'); s.textContent = css; document.head.append(s); }); }, BIG_TEXT);
+  await openWeekly(page, width);
+  await expectNothingClipped(page);
+  await page.locator('#journalRoot [data-journal-prev]').click();
+  await expect(thisWeek(page)).toBeVisible();
+  await expect(thisWeek(page)).toHaveAccessibleName('이번 주');
+  await expectOneLine(page);
+  await expectNothingClipped(page);
+  // 읽는 글은 날짜 범위 그대로(그림 단추·주차 꼴이어도).
+  await expect(title(page)).toContainText(/9\.28–10\.4/);
+  await thisWeek(page).click();
+  await expect(thisWeek(page)).toBeHidden();
+  await expectNothingClipped(page);
+});

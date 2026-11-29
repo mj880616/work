@@ -10,6 +10,8 @@
 // - 이름: '조직 관리'·'사업 관리'·'주간 보고'는 모든 사람의 기본 이름이다(WORK ON+ 기본 단어 '거래처'·'활동' 계열을 이 메뉴에는 쓰지 않음).
 //   글자는 word(글자, 'tab') 자리를 거쳐, 내가 고친 이름(custom-words-model.mjs의 menu_org·menu_biz 칸)이 있으면 그 이름이다.
 
+import {isoWeekOf} from './business-area-model.mjs';
+
 export const TABS = Object.freeze([
   Object.freeze({id: 'team', view: 'team', text: '조직 관리', short: '조직'}),
   Object.freeze({id: 'meetings', view: 'meetings', text: '사업 관리', short: '사업'}),
@@ -85,3 +87,6 @@ export const SHORT_TAB_QUERY = '(max-width:539px)';
 export const tabText = (tab, long, narrow) => (narrow && tab.short && long === tab.text ? tab.short : long);
 /** 주 범위 짧은 꼴: 같은 달 '11.23–29', 달이 바뀌면 '11.30–12.6'. a·b = {month(0부터), day}. */
 export const weekRangeShort = (a, b) => `${a.month + 1}.${a.day}–${a.month === b.month ? b.day : `${b.month + 1}.${b.day}`}`;
+/** 주차 꼴(한 줄 머리에 짧은 날짜도 안 들어갈 때, journal.js fitWeekHead ②): 그 주 월요일 'YYYY-MM-DD' → '40주차'.
+ * 번호는 사업 관리 기간 고르기 '46주차 (11.09~11.15)'와 같은 계산 한 곳(business-area-model.mjs isoWeekOf). */
+export const weekNumberShort = monday => `${isoWeekOf(monday).week}주차`;

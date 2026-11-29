@@ -2,7 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {TABS, TAB_VIEWS, tabOfView, visibleTabs, stepTab, swipeStep, SWIPE_MIN, EDGE_SKIP, PC_TAB_MENU_QUERY, TAB_VIEW_OPTIONS, tabViews, hasViewMenu, tabViewOf, tabViewLabel,
-  WEEK_HEAD_ONE_LINE_QUERY, SHORT_TAB_QUERY, tabText, weekRangeShort} from '../app/org-biz-tabs.mjs';
+  WEEK_HEAD_ONE_LINE_QUERY, SHORT_TAB_QUERY, tabText, weekRangeShort, weekNumberShort} from '../app/org-biz-tabs.mjs';
 import {itemOf} from '../app/menu-model.mjs';
 
 // NAV-조직사업합침(2026-11-28 사용자 결정 10:22~10:55): [조직·사업] 메뉴 하나 안의 큰 탭 [조직 관리][사업 관리][주간 보고].
@@ -127,6 +127,11 @@ test('주간 보고 머리 한 줄: 폭 기준 한 곳 · 짧은 날짜 꼴 · �
   assert.equal(weekRangeShort({month: 10, day: 23}, {month: 10, day: 29}), '11.23–29');
   assert.equal(weekRangeShort({month: 10, day: 30}, {month: 11, day: 6}), '11.30–12.6', '달이 바뀌면 끝에도 달');
   assert.equal(weekRangeShort({month: 11, day: 28}, {month: 0, day: 3}), '12.28–1.3');
+  // ② 주차 꼴: 사업 관리 기간 고르기와 같은 ISO 주 번호(해 넘어가는 주 포함).
+  assert.equal(weekNumberShort('2026-09-28'), '40주차');
+  assert.equal(weekNumberShort('2026-12-28'), '53주차');
+  assert.equal(weekNumberShort('2027-01-04'), '1주차');
+  assert.equal(weekNumberShort('2025-12-29'), '1주차');
   const [team, biz, weekly] = TABS;
   assert.deepEqual([team, biz, weekly].map(t => tabText(t, t.text, true)), ['조직', '사업', '주간 보고']);
   assert.deepEqual([team, biz, weekly].map(t => tabText(t, t.text, false)), ['조직 관리', '사업 관리', '주간 보고']);
@@ -136,7 +141,23 @@ test('주간 보고 머리 한 줄: 폭 기준 한 곳 · 짧은 날짜 꼴 · �
   assert.match(dom, /\$\{text !== long \? ` aria-label="\$\{esc\(long\)\}"` : ''\}/);
   assert.match(dom, /shortQuery\?\.addEventListener\?\.\('change', \(\) => paint\(\)\);/);
   const journal = read('app/journal.js');
-  assert.match(journal, /if \(thisWeekBtn\) thisWeekBtn\.hidden = oneLine && start === weekStart\(today\);/);
+  assert.match(journal, /thisWeekBtn\.hidden = oneLine && start === weekStart\(today\);/);
+  // [이번 주] 있음/없음을 정한 뒤에 폭을 잰다(fitTitle → fitWeekHead).
+  assert.ok(journal.indexOf('thisWeekBtn.hidden = oneLine') < journal.indexOf('fitTitle();\n  days.replaceChildren'), '[이번 주] 상태를 먼저 정하고 잰다');
   assert.match(journal, /oneLineQuery\?\.addEventListener\?\.\('change', \(\) => \{ if \(mode === 'week'\) renderWeek\(\); \}\);/);
   assert.ok(read('app/journal.css').includes('@media (max-width:884px){\n  #appView #homeView:has(> .journal[data-journal-mode="week"]){ display:flex;'), '자리는 journal.css 한 묶음(폭 기준 = WEEK_HEAD_ONE_LINE_QUERY)');
+});
+
+// WEEKLY-머리한줄 ②(검증 '남은 문제': 344 + 큰 글자 + 달이 바뀌는 주 + [이번 주]에서 날짜 '9…' 잘림): 줄이는 차례는 journal.js fitWeekHead 한 곳 —
+// 넓은 꼴(날짜 범위 + [이번 주] 글자)부터 재고 → [이번 주] 그림 단추(읽는 이름 '이번 주') → 주차 꼴(읽는 글은 날짜 범위). 말줄임으로 끝나지 않는다.
+test('주간 보고 머리 한 줄 ②: 안 들어가면 [이번 주] 그림 단추 → 주차 꼴 차례(폭 계산 한 곳)', () => {
+  const journal = read('app/journal.js');
+  const at = journal.indexOf('function fitWeekHead(title) {'), body = journal.slice(at, journal.indexOf('\n}', at));
+  assert.ok(at > 0, 'fitWeekHead 한 곳');
+  const steps = ['setTodayIcon(button, false);', 'title.textContent = titleText.full;', 'if (fits()) return;', 'setTodayIcon(button, true); if (fits()) return;', 'esc(titleText.week)'];
+  let from = 0;
+  for (const step of steps) { const i = body.indexOf(step, from); assert.ok(i >= from, `차례: ${step}`); from = i; }
+  assert.match(journal, /button\.setAttribute\('aria-label', '이번 주'\)/, '그림 단추의 읽는 이름은 이번 주');
+  assert.match(body, /<span class="a11y-only">\$\{esc\(titleText\.full\)\}<\/span>/, '주차 꼴이어도 읽는 글은 날짜 범위');
+  assert.match(journal, /if \(titleText\.oneLine\) \{ fitWeekHead\(title\); return; \}/, '한 줄 머리 날짜는 fitWeekHead만 그린다');
 });
