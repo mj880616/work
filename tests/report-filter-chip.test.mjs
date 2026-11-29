@@ -27,3 +27,13 @@ test('the #2847 fade on the 사업 관리 chip line is gone, and the chip sits o
   assert.match(html, /<div id="reportTop" class="toolbar report-top-line"><span class="report-filter-slot"><button id="reportFilterChip" class="report-filter-chip" type="button"[^>]*aria-controls="reportFilterBar" hidden>/);
   assert.match(html, /<div id="reportFilterBar" class="toolbar report-kind-bar">/);
 });
+
+// FILTER-전체글자(2026-11-29 사용자): 기간은 '전체 기간'일 때만 안 걸림 — 이번 주·주차·정한 기간·다른 주(값 '')는 걸림.
+import {periodFiltered} from '../app/report-filter-chip-model.mjs';
+test('period counts as filtered unless it is 전체 기간', () => {
+  assert.equal(periodFiltered('all'), false);
+  assert.equal(periodFiltered(undefined), false);
+  for (const v of ['week', 'isoweek', 'range', '']) assert.equal(periodFiltered(v), true);
+  assert.equal(filterChipText([{label: '전체', on: false, shown: true}, {label: '전체', on: false, shown: true}, {label: '이번 주', on: periodFiltered('week'), shown: true}, {label: '목록', on: false, shown: true}]), '이번 주');
+  assert.equal(filterChipText([{label: '전체', on: false, shown: true}, {label: '전체 기간', on: periodFiltered('all'), shown: true}]), '전체');
+});

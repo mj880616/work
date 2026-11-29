@@ -8,7 +8,7 @@
 //   하나를 고르면 바로 반영되고 창은 닫힌다(공용 고르기 창과 같음, [기간 정하기]·[주차 선택]이 아래 기간 줄에 여는 작은 창도 가리지 않음).
 //   바깥 누르기·Esc·뒤로 가기로도 닫히고, 상자의 작은 목록(select-menu.js)이 떠 있는 동안은 그 목록이 먼저다.
 import {isWide,placeAnchored,followAnchor,clearAnchored,bottomInset} from './anchored-popup.js';
-import {filterChipText,selectedLabel,FILTER_CHIP_ALL} from './report-filter-chip-model.mjs';
+import {filterChipText,selectedLabel,periodFiltered,FILTER_CHIP_ALL} from './report-filter-chip-model.mjs';
 
 const KEY='kptuReportFilter';
 const $=s=>document.querySelector(s);
@@ -19,8 +19,11 @@ let open=null,seq=0,lastWidth=-1;
 const shownSel=s=>!!s&&!s.hidden&&!s.closest('[hidden]');
 function parts(){
   const view=$('#reportViewSelect');
-  return [$('#reportKindSelect'),$('#reportAreaSelect'),$('#reportPeriodPick [data-report-period]')].map(s=>({label:selectedLabel(s),on:!!s?.classList.contains('is-on'),shown:shownSel(s)}))
-    .concat([{label:selectedLabel(view),on:!!view&&view.value!=='list',shown:shownSel(view)}]);
+  // FILTER-전체글자(2026-11-29): 기간은 굵게 표시(is-on, 이번 주가 아닌 때)와 따로, '전체 기간'이 아니면 걸린 것으로 센다 —
+  // 이번 주로 걸러 놓고 칩이 '전체'라고 말하지 않게(periodFiltered).
+  const period=$('#reportPeriodPick [data-report-period]');
+  return [$('#reportKindSelect'),$('#reportAreaSelect')].map(s=>({label:selectedLabel(s),on:!!s?.classList.contains('is-on'),shown:shownSel(s)}))
+    .concat([{label:selectedLabel(period),on:periodFiltered(period?.value),shown:shownSel(period)},{label:selectedLabel(view),on:!!view&&view.value!=='list',shown:shownSel(view)}]);
 }
 
 // 상자 네 개가 이 줄에 다 들어가는지 실제로 재고(칩을 숨기고 네 개를 놓아 봄) 칩 하나 / 네 개를 정한다. 같은 틀 안 계산이라 깜빡임 없음.
@@ -32,8 +35,11 @@ function layout(){
   // 기간 정하기·주차 고르기 창이 열려 있는 동안은 연 순간의 모양(칩 하나/상자 네 개, 줄인 단계)을 그대로 둔다 — 주 줄이 아래로 내려가
   // 고르기 자리가 넓어졌다고 칩이 상자 네 개로 바뀌면 누른 자리가 움직인다. 창이 닫히면(team.js가 다시 그림) 다시 잰다.
   if(panelOpen())return;
+  // 재려고 칩을 잠깐 숨기면 칩에 있던 초점이 body로 빠진다 — 다 잰 뒤 칩이 그대로 보이면 초점을 돌려준다(FILTER-전체글자에서 칩 글자 폭이 바뀌며 드러남).
+  const focused=document.activeElement===chip;
   top.classList.remove('is-filter-one');chip.hidden=true;
   if(!isWide()&&bar.getClientRects().length&&bar.scrollWidth>bar.clientWidth+1){top.classList.add('is-filter-one');chip.hidden=false}
+  if(focused&&!chip.hidden&&document.activeElement!==chip)chip.focus({preventScroll:true});
 }
 // S71-75 BIZ-걸러보기창좁게(사용자 2026-11-26 "이거 너무 좌우로 길지 않니"): 창 폭은 내용만큼 — 줄 글자 폭을 재어(max-content) 그 폭으로,
 // 최대 FIT_MAX·최소 FIT_MIN. 자리는 공용 placeAnchored 그대로(칩 아래 왼쪽 끝 맞춤, 화면 밖이면 안으로).
@@ -63,6 +69,8 @@ function bind(){
   chip.addEventListener('click',()=>{if(open)close();else openPanel()});
   // 고르는 동안 뜨는 상자 목록(select-menu.js #kptuSelectMenu)이 떠 있으면 그 목록이 바깥 누르기를 먼저 받는다(목록만 닫힘).
   document.addEventListener('pointerdown',e=>{if(!open||window.KPTUSelectMenu?.active)return;const t=e.target instanceof Element?e.target:null;if(t&&(bar.contains(t)||chip.contains(t)||t.closest('#kptuSelectMenu')))return;close(false,false)},true);
+  // FILTER-전체글자: 창 안 줄 왼쪽 이름 칸을 눌러도 그 줄 상자(바로 뒤 select, 기간은 그 안 select)의 공용 작은 목록이 열린다.
+  bar.addEventListener('click',e=>{if(!open)return;const name=e.target instanceof Element?e.target.closest('.report-filter-name'):null;if(!name)return;const next=name.nextElementSibling,sel=next?.matches('select')?next:next?.querySelector('select');if(sel&&shownSel(sel))window.KPTUSelectMenu?.open?.(sel)});
   bar.addEventListener('keydown',e=>{if(open&&e.key==='Escape'&&!window.KPTUSelectMenu?.active){e.preventDefault();close()}});
   // 고르면(상자의 change — team.js가 먼저 받아 반영) 창을 닫는다. select-menu는 제 목록을 닫은 뒤에 change를 보내므로 뒤로 가기 기록이 겹치지 않는다.
   bar.addEventListener('change',()=>{if(open)queueMicrotask(()=>close())});
@@ -79,8 +87,9 @@ function bind(){
 // team.js가 상자(종류·사업영역·기간·보기)를 그린 뒤 부른다.
 export function paintReportFilterChip(){
   const chip=chipEl();if(!chip)return;bind();
-  // 창 안 고른 줄 앞 이름: 사업영역은 사람마다 고친 이름(상자 첫 줄 글자 = team.js word('사업영역')).
-  const areaName=$('#reportAreaSelect')?.options?.[0]?.label,areaTag=$('#reportFilterBar [data-filter-name=area]');if(areaName&&areaTag&&areaTag.textContent!==areaName)areaTag.textContent=areaName;
+  // 창 안 줄 앞 이름(사업영역은 사람마다 고친 이름)은 team.js renderReportSelects가 쓴다(FILTER-전체글자).
+  // 이름 칸은 짝 상자(바로 뒤 select·기간 칸)와 같이 보이고 빠진다 — 상자를 그린 직후 같은 차례에 맞춘다.
+  document.querySelectorAll('#reportFilterBar>.report-filter-name').forEach(n=>{const off=!!n.nextElementSibling?.hidden;if(n.hidden!==off)n.hidden=off});
   const text=filterChipText(parts()),label=chip.querySelector('.report-filter-chip-text');
   if(label&&label.textContent!==text)label.textContent=text;
   chip.classList.toggle('is-on',text!==FILTER_CHIP_ALL);chip.setAttribute('aria-label',`걸러보기: ${text}`);

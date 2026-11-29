@@ -1839,7 +1839,9 @@ body:has(.modal:not(.hidden):not([role="region"]), #appView .view-panel:not(.hid
   @media(min-width:600px){ #appView > .mobile-shell-header:has(> .screen-tools-slot > #reportTop) > .mobile-shell-find{ flex:1 1 120px; min-width:120px; } } /* 폴드 펼침: 찾기 칸이 펼쳐진 폭 — 고르기 상자들이 먼저 자리를 쓰고(다 들어가면 네 개 그대로) 찾기 칸은 남은 폭(120px 이상) */
   /* 이름은 거의 줄지 않는다(#reportTop이 20배 먼저 줄어 고르기 칩 글자가 먼저 …). 사람이 고친 아주 긴 이름만 칩 최소 폭·찾기·[+]를 지키고 남은 만큼 … */
   #appView > .mobile-shell-header:has(> .screen-tools-slot > #reportTop) > [data-mobile-view-name]{ flex:0 1 auto; }
-  #appView > .mobile-shell-header.sf-open > .screen-tools-slot > #reportTop{ flex:none; }
+  /* FILTER-전체글자: 찾기 칸이 펴진 동안 #reportTop은 글자만큼에서 시작해 먼저 줄어든다(flex:none이면 폭 제한이 없어 고르기 상자 네 개가 다 들어간다고 재어져
+     칩으로 묶이지 않고 줄을 밀어냈다 — 상자 앞 이름이 붙으며 드러남). 최소 폭은 위 96px(칩 + 건수). */
+  #appView > .mobile-shell-header.sf-open > .screen-tools-slot > #reportTop{ flex:0 20 auto; }
   #appView > .mobile-shell-header.sf-open:has(> .screen-tools-slot > #reportTop) > .mobile-shell-find{ flex:1 1 auto; }
   /* 홈: 날짜 머리줄 첫 줄 = [아이콘] [날짜 글자(화면 이름 자리)] … [하루|주간 보고]. 날짜 7칸 줄은 그 아래 그대로. */
   #appView #homeView .journal-head > .head-mark{ order:-3; }
