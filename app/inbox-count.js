@@ -3,7 +3,7 @@
 // 세는 것 = 잊지 말기 목록(forget-list.js items())이 처리 전 줄로 그리는 출처뿐:
 //   처리 전 제안(텔레그램 요청 포함, 이미 할 일로 만든 제목은 뺌) · 가족 제안(가족 기능이 있을 때) · 처리 전 소식(통화·텔레그램 기능이 있을 때)
 //   · 미분류 업데이트 줄(보류한 것은 빼고 — 목록의 업데이트 줄과 같은 visibleNotes 'unclassified').
-// 상대 약속은 세지 않는다(상대가 할 일). 목록에 없는 출처는 여기서도 세지 않는다 — 목록에서 출처를 빼면 이 함수에서도 같이 뺀다.
+// 남이 하기로 한 일(약속 줄)은 세지 않는다. 목록에 없는 출처는 여기서도 세지 않는다 — 목록에서 출처를 빼면 이 함수에서도 같이 뺀다.
 import {readBasket, visibleNotes} from './basket-data.js';
 import {readOpenCandidates, notPlanned} from './todo-radar-data.js';
 import {openNews} from './forget-news-data.js';
