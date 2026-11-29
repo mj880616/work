@@ -119,10 +119,13 @@ export async function openHwpFromNote(page){
 // 그 칸이 연 첫 화면이 원하는 화면이 아니면 화면 맨 위 하위 탭 줄을 누른다. 옛 [저장한 글]·[읽을 거리]·[아스날]·[자료실] 칸을 바로 누르던 시험이 쓴다.
 export async function clickSheetSub(page,view){
   const group={library:'files',files:'files',outside:'read',reading:'read',arsenal:'read'}[view];
-  await page.locator(`#mobileMenu nav button[data-menu-id="${group}"]:visible`).click();
-  const views=group==='files'?['files','library']:['outside','reading','arsenal'];
-  await page.waitForFunction(list=>list.includes(window.KPTURouter?.current)&&document.querySelector('#mobileMenu')?.hidden!==false,views);
-  if(await page.evaluate(()=>window.KPTURouter?.current)!==view)await page.locator(`#appView [data-menu-sub-tabs] [data-view="${view}"]:visible`).click();
+  // 칸이 여는 화면은 그 칸의 data-view(menu-layout.js가 viewOf로 적음)다. 그 화면이 열릴 때까지 기다린다 — '묶음 안 어느 화면'만 기다리면
+  // 이미 그 묶음의 다른 화면(예: 저장한 글)에 있을 때 이동이 끝나기 전에 통과해, 사라지는 앞 화면의 하위 탭을 누르려다 멈췄다.
+  const cell=page.locator(`#mobileMenu nav button[data-menu-id="${group}"]:visible`);
+  const first=await cell.getAttribute('data-view');
+  await cell.click();
+  await page.waitForFunction(v=>window.KPTURouter?.current===v&&!document.getElementById(v+'View')?.classList.contains('hidden')&&document.querySelector('#mobileMenu')?.hidden!==false,first);
+  if(first!==view)await page.locator(`#${first}View [data-menu-sub-tabs] [data-view="${view}"]`).click();
   await page.waitForFunction(v=>window.KPTURouter?.current===v,view);
 }
 
