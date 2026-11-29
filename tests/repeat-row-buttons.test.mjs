@@ -60,7 +60,8 @@ test('조사표 반복 줄(#3·#4·#7–#13)은 테두리 단추 없이 글자 �
   assert.match(ps, /class="row-act is-now ps3-prow-restore" data-ps3-restore=/);
   assert.match(ps, /class="row-act is-now ps3-prow-restore" data-ps3-trash-restore=/);
   assert.match(src('suborganizations.js'), /<span class="row-acts"><button type="button" class="row-act is-now so-unarchive"/);
-  assert.match(src('files.js'), /<span class="row-acts"><button type="button" class="row-act is-now" data-fx-job-act=/);
+  assert.match(src('files.js'), /<span class="row-acts">\$\{act \? `<button type="button" class="row-act is-now" data-fx-job-act=/);
+  assert.match(src('files.js'), /<button type="button" class="row-act is-danger" data-fx-job-cancel=/, 'FILES-전송취소: 줄 [취소]도 같은 자리 빨간 글자 단추');
   assert.match(src('workplace-report.js'), /<button type="button" class="war-report" data-war-detail=/, '보고 줄 전체를 누르면 열기');
   assert.doesNotMatch(src('workplace-report.js'), />열기<\/button>/);
   const tf = src('task-files.js');

@@ -154,7 +154,7 @@ test('메뉴·화면 연결: [파일] 칸(하위 줄 업무 자료)은 하단바
   // 읽기: 색인 읽기 함수 3개 + Edge 읽기 동작. 쓰기(S48-45): Edge write()로 다섯 가지만(confirm:true를 붙임). 표에 직접 쓰지 않는다.
   assert.deepEqual([...new Set([...js.matchAll(/rpc\('(\w+)'/g)].map(m => m[1]))].sort(), ['app_cloud_find_in', 'app_cloud_list', 'app_cloud_trail']);
   // S51-20 ③: 같은 저장소 옮기기 알림의 [되돌리기]는 사람이 누른 것만 같은 move(confirm:true)로 원래 폴더에 보낸다.
-  assert.deepEqual([...new Set([...js.matchAll(/(?:edge\('|action: (?:kind === 'office' \? )?')([\w-]+)'/g)].map(m => m[1]))].sort(), ['folder', 'job_add', 'job_list', 'job_pause', 'media', 'mkdir', 'move', 'open-url', 'preview', 'rename', 'status', 'sync', 'thumb',
+  assert.deepEqual([...new Set([...js.matchAll(/(?:edge\('|action: (?:kind === 'office' \? )?')([\w-]+)'/g)].map(m => m[1]))].sort(), ['folder', 'job_add', 'job_cancel', 'job_list', 'job_pause', 'media', 'mkdir', 'move', 'open-url', 'preview', 'rename', 'status', 'sync', 'thumb',
     'upload_done', 'upload_open', 'upload_progress', 'upload_resume']);
   // S52-43 ②: 이름 바꾸기 [되돌리기](원래 이름으로 rename)·폴더째 다른 저장소로(받을 곳에 같은 폴더 모양 mkdir)도 사람이 누른 것만 confirm:true.
   assert.match(js, /body: \{action: 'rename', source: r\.source, id: r\.item_id, name: r\.name, confirm: true\}/);
@@ -166,6 +166,8 @@ test('메뉴·화면 연결: [파일] 칸(하위 줄 업무 자료)은 하단바
   // FILES-통합 2-②: 복사·다른 저장소로 옮기기는 서버 작업표(job_add, confirm:true)로, 화면이 직접 보내는 것은 같은 저장소 안 move만.
   //   멈춤·이어 하기(job_pause·job_resume)도 confirm:true. 작업표는 Edge로만(표 직접 읽기·쓰기 없음).
   assert.match(js, /action: 'job_add', confirm: true, kind: mode/);
+  // FILES-전송취소: 취소(job_cancel)도 confirm:true + 화면에 보이는 멈춤·실패 줄 id만(모두 취소도 id로 — 이 탭이 올리는 중인 줄은 넣지 않음).
+  assert.match(js, /body: \{action: 'job_cancel', confirm: true, ids: want\.slice\(i, i \+ 200\)\}/);
   assert.match(js, /body: \{action, confirm: true, \.\.\.\(ids \? \{ids\} : \{all: true\}\)\}/);
   assert.deepEqual([...new Set([...js.matchAll(/jobsDo\((b\.dataset[^,)]+)/g)].map(m => m[1]))].sort(), ["b.dataset.fxJobAct === 'pause' ? 'job_pause' : 'job_resume'", "b.dataset.fxJobsAll === 'pause' ? 'job_pause' : 'job_resume'"]);
   assert.deepEqual([...new Set([...js.matchAll(/await write\('(\w+)'/g)].map(m => m[1]))].sort(), ['mkdir', 'rename', 'star', 'trash']);
@@ -379,7 +381,8 @@ test('전송 목록(2-②): 상태 글·까닭·줄 아래 글·전송 줄 묶�
   assert.equal(m.jobStrip([j({status: 'done'})]), null, 'all done: strip hidden');
   assert.equal(m.jobsTitle([]), '전송');
   assert.deepEqual(['queued', 'running', 'paused', 'failed', 'done', 'skipped'].map(s => m.jobAction(j({status: s}))), ['pause', 'pause', 'resume', 'retry', '', '']);
-  assert.equal(m.jobAction(j({origin: 'device', status: 'paused'})), 'reup', 'device rows are resumed by that device with the same file (2-④)');
+  assert.equal(m.jobAction(j({origin: 'device', status: 'paused'})), '', 'device rows: no resume button — [취소] only (FILES-전송취소 "걍 없애")');
+  assert.equal(m.jobCancelable(j({origin: 'device', status: 'paused'})), true);
   // 노트북(H-6): 기기가 낀 줄은 다시 열면 멈춤으로, 클라우드끼리는 그대로(서버가 계속).
   assert.equal(m.deviceJobOnReopen(j({origin: 'device', status: 'running'})).status, 'paused');
   assert.equal(m.deviceJobOnReopen(j({status: 'running'})).status, 'running');
@@ -405,8 +408,7 @@ test('upload plan: name rule, 2GB cap, count cap; same name; big; resume match; 
   assert.equal(m.upBig({size: m.XFER_BIG_BYTES + 1}), true);
   assert.equal(m.bigAsk({size_bytes: m.XFER_BIG_BYTES + 1}, 'up').endsWith('그래도 올릴까요?'), true);
   assert.equal(m.sameNameAsk('up'), '같은 이름이 있어요. 그래도 올릴까요?');
-  assert.equal(m.sameUpFile({name: 'a.txt', size_bytes: 3}, {name: 'a.txt', size: 3}), true);
-  assert.equal(m.sameUpFile({name: 'a.txt', size_bytes: 3}, {name: 'a.txt', size: 4}), false);
+  assert.equal(m.sameUpFile, undefined, 're-pick the same file path removed');
   assert.deepEqual(m.upPiece(0, 10, 4), {start: 0, end: 4});
   assert.deepEqual(m.upPiece(8, 10, 4), {start: 8, end: 10});
   assert.equal(m.upPiece(10, 10, 4), null);
@@ -414,17 +416,20 @@ test('upload plan: name rule, 2GB cap, count cap; same name; big; resume match; 
   assert.equal(m.upResultId({id: '../x'}), null);
   assert.equal(m.upDropText('가짜 문서함'), '여기 놓으면 가짜 문서함에 업로드');
 });
-test('upload rows in the transfer list: device rows show %, [이어 업로드], re-pick hint only without the file', async () => {
+test('upload rows in the transfer list: device rows show %; paused·failed have no [이어 업로드] and no re-pick hint — [취소] only', async () => {
   const m = await import('../app/files-model.mjs');
   const j = {origin: 'device', status: 'running', size_bytes: 10, sent_bytes: 4, src_source: 'dev', dest_source: 'od', name: 'a.txt'};
   assert.equal(m.jobStatusText(j), '40%');
   assert.equal(m.jobAction(j), 'pause');
-  assert.equal(m.jobAction({...j, status: 'paused'}), 'reup');
-  assert.equal(m.jobAction({...j, status: 'failed'}), 'reup');
+  assert.equal(m.jobAction({...j, status: 'paused'}), '');
+  assert.equal(m.jobAction({...j, status: 'failed'}), '');
+  assert.equal(m.jobCancelable({...j, status: 'paused'}), true);
+  assert.equal(m.jobCancelable({...j, status: 'failed'}), true);
+  assert.equal(m.jobAction({...j, origin: 'cloud', status: 'failed'}), 'retry', 'cloud rows keep [다시]');
   assert.equal(m.jobAction({...j, status: 'done'}), '');
-  assert.equal(m.deviceHint({...j, status: 'paused'}, false), '이어 올리려면 같은 파일을 다시 선택해 주세요');
-  assert.equal(m.deviceHint({...j, status: 'paused'}, true), '');
-  assert.equal(m.deviceHint({...j, origin: 'cloud', status: 'paused'}, false), '');
+  assert.equal(m.deviceHint, undefined);
+  assert.equal(m.UPLOAD_REOPEN_TEXT, undefined);
+  assert.doesNotMatch(m.jobLine({...j, status: 'paused'}), /다시 선택/);
   assert.match(m.jobLine(j), /^이 기기 → 원드라이브/);
   assert.equal(m.deviceJobOnReopen(j).status, 'paused');
 });
@@ -508,4 +513,21 @@ test('관리자마무리: 동영상·소리는 미리보기 재생, 재생 종�
   assert.equal(m.pathCopyText(r({name: '안내.pdf'}), '원드라이브 › 문서'), '원드라이브 › 문서 › 안내.pdf');
   assert.equal(m.pathCopyText({source: 'pc', item_id: 'C:\\문서\\a.txt', name: 'a.txt'}, 'C: › 문서'), 'C:\\문서\\a.txt');
   assert.equal(m.pathCopyText(null, 'x'), '');
+});
+
+test('FILES-전송취소: 멈춤·실패 줄만 [취소], 모두 취소는 화면에 멈춤·실패로 보이는 줄 id만, 끝낸 줄은 목록에서 빠짐', async () => {
+  const {jobCancelable, jobsToCancel, dropJobs, jobLine, jobStrip} = await import('../app/files-model.mjs');
+  const j = (id, status, o = {}) => ({id, status, origin: 'cloud', src_source: 'od', dest_source: 'gd', kind: 'copy', name: '가짜.pdf', created_at: '2026-11-29T00:00:0' + id + 'Z', ...o});
+  const list = [j('1', 'paused'), j('2', 'failed'), j('3', 'running'), j('4', 'queued'), j('5', 'done'), j('6', 'skipped'), j('7', 'paused', {origin: 'device', src_source: 'dev'})];
+  assert.deepEqual(list.filter(jobCancelable).map(x => x.id), ['1', '2', '7']);
+  assert.equal(jobCancelable(null), false);
+  assert.deepEqual(jobsToCancel(list), ['1', '2', '7']);
+  assert.deepEqual(dropJobs(list, ['1', '2', '7']).map(x => x.id), ['3', '4', '5', '6']);
+  assert.equal(dropJobs(list, []), list);
+  assert.match(jobLine(j('8', 'skipped', {error_code: 'cancelled'})), /취소함$/);
+  assert.match(jobLine(j('9', 'skipped')), /같은 이름이라 건너뜀$/);
+  // 멈춘 줄을 모두 빼면 아래 전송 줄이 없다.
+  const paused = [j('1', 'paused'), j('2', 'failed')];
+  assert.equal(jobStrip(paused).text, '1개 멈춤');
+  assert.equal(jobStrip(dropJobs(paused, jobsToCancel(paused))), null);
 });

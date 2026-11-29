@@ -7,6 +7,9 @@ export const JOB_COLUMNS = 'id,workspace_id,created_by,kind,origin,src_source,sr
   'size_bytes,mime,src_hash,big,status,sent_bytes,result_item_id,kept_original,error_code,lease_until,attempts,started_at,finished_at,created_at,updated_at';
 export const ACTIVE = Object.freeze(['queued', 'running']);
 export const STATUSES = Object.freeze(['queued', 'running', 'paused', 'done', 'failed', 'skipped']);
+// 취소(FILES-전송취소): 멈춤·실패 줄만. 끝낸 줄은 '건너뜀' + 까닭 JOB_CANCELLED(표의 상태 값을 늘리지 않음 — 이미 있는 끝난 상태).
+export const CANCELABLE = Object.freeze(['paused', 'failed']);
+export const JOB_CANCELLED = 'cancelled';
 export const JOB_ADD_MAX = 200;                    // 한 번에 넣는 줄(고르기 상한과 같음)
 export const JOB_LIST_MAX = 100;                   // 화면이 읽는 줄
 export const JOB_LIST_HOURS = 24;                  // 끝난 줄을 보여 주는 기간
