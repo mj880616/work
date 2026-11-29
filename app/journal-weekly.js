@@ -40,7 +40,8 @@ import {attachmentLines, docsByFile, withFiles} from './weekly-photo-material.mj
 import {docEdits, draftHq, draftDiscuss, draftDrops, draftHand} from './weekly-draft-store.js';
 import {discussLines} from './weekly-discuss.mjs';
 import {myReportOrgs} from './weekly-org-order-model.mjs';
-import {withHandCalendar, handRows, detailEdits, HAND_TAG} from './weekly-hand.mjs';
+import {withHandCalendar, handRows, detailEdits, HAND_TAG, handTables} from './weekly-hand.mjs';
+import {copyLines} from './weekly-detail-tables.mjs';
 import {sortPicks, sigLabel} from './weekly-picks.mjs'; // S46-22 제안 [×]·학습
 import {refOfOpen, meetingRef, planOverlaps, reasonOf} from './overlap-weekly.mjs';
 import {reportCalendarName, calendarKey} from './report-calendar.mjs';
@@ -399,7 +400,7 @@ export function weeklySummary({start, lines, linesState = 'ok', materials = {}, 
     rows:discussRows, lines:discussLines(discussRows)};
   // WEEKLY-한흐름확정 ⑤ 남은 부분: 손으로 더한 줄(5. 주요 일정·참고 [+ 추가] — weekly-hand-lines.js 가 그리고 씀).
   const handModel = {loading:fileEdits.loading, editable:fileEdits.editable, missing:!!draftRead?.missing, failed:m.weekDraft?.status === 'failed', row:draftRead?.row ?? null,
-    calendar:handRows(hand, 'calendar'), notes:handRows(hand, 'notes')};
+    calendar:handRows(hand, 'calendar'), notes:handRows(hand, 'notes'), tables:handTables(hand)}; // tables = 2) 세부 내용 회의 결과 표(WEEKLY-세부내용표)
   // 주간보고 기억 목록(맨 아래 접힘): 일정 이름·일정 빼기(내 프로필 칸) + 회의 종류 빼기 전체(지금은 그 주에 걸린 것만 보이던 것).
   const remembered = {ready:memory?.status === 'ok', entries:memory?.status === 'ok' ? memory.list : [], kinds:kinds?.status === 'ok' ? kinds.list : null, today};
   // 1. 요청사항 › 1) 임원 배정 요청: the week's saved rows (weekly-exec-requests.js readExecRequests → {missing, row}).
@@ -500,7 +501,8 @@ export function weeklyReportText(model) {
     if (!s.count && !s.failed.some(k => k !== 'catalog')) out.push(word('(이 주 사업영역 기록 없음)'));
   }
   out.push(T.details);
-  if (!note('meetings', model.meetings)) { for (const i of model.meetings.items) out.push(i.day ? item(i) : `- ${i.text}`); if (!model.meetings.items.length) out.push('(이 주 회의·활동 없음)'); }
+  if (model.detailTables) { const lines = copyLines(model.hand?.tables); out.push(...(lines.length ? lines : ['(비워 둠)'])); } // WEEKLY-세부내용표: 화면 표 그대로
+  else if (!note('meetings', model.meetings)) { for (const i of model.meetings.items) out.push(i.day ? item(i) : `- ${i.text}`); if (!model.meetings.items.length) out.push('(이 주 회의·활동 없음)'); }
   out.push('', T.orgs, T.orgSummary);
   // WEEKLY-메뉴짝짓기 P6: 주별 조직보고 표를 읽었으면 내 담당조직마다 넣은 줄(model.orgLines: 조직 id → '- 11.2. 글' 줄들), 아니면 예전처럼 이 주 기록.
   if (model.orgLines) {
@@ -739,7 +741,9 @@ export function renderWeekly(host, model, esc, orgUi = {}, execUi = {}, memoryUi
   // 목록·고치기 칸 그리기는 weekly-detail-lines.js 하나(journal.js가 이 자리에 붙임) — 여기서는 자리와 불러오기·실패 줄만. node 시험에서는 빈 자리.
   // WEEKLY-뺀목록삭제(빠짐2): 이 주에 빠진 회의 종류 목록과 되살리기 버튼은 화면·코드에서 없앴다(뺀 종류는 조용히 빠짐, 서버 목록은 그대로).
   const meet = block('meetings', title('details'), 'h5', true);
-  if (!status(meet, model.meetings, '회의·활동 결과') && !model.meetings.failed.length) {
+  // WEEKLY-세부내용표: 전환 주부터는 회의 결과 표 자리(weekly-detail-tables.js) — 표는 그 주 임시저장이라 회의 읽기와 따로 늘 자리를 둔다(회의를 못 읽으면 실패 줄 + 표, 제안만 없음).
+  if (model.detailTables) { if (model.meetings.failed?.length) status(meet, model.meetings, '회의·활동'); meet.append(slotEl('journal-detail-slot journal-part-slot', 'data-journal-weekly-detail-slot')); }
+  else if (!status(meet, model.meetings, '회의·활동 결과') && !model.meetings.failed.length) {
     const detailSlot = slotEl('journal-detail-slot journal-part-slot', 'data-journal-weekly-detail-slot');
     meet.append(detailSlot);
   }
