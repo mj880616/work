@@ -111,3 +111,22 @@ test('412px 처음 열 때 한 번에 최종 모양: 큰 탭 글자·날짜 글�
   const seen = await page.evaluate(() => [...new Set(window.__weeklyHeadSeen)]);
   expect(seen).toEqual([`조직|사업|주간 보고/${await title(page).textContent()}/no-today`]);
 });
+
+test('폭이 바뀌면 큰 탭 이름을 다시 그리고(412 짧은 이름 ↔ 600 긴 이름) 날짜 꼴도 맞춘다 · 다시 그려도 초점은 그 탭에', async ({ page }) => {
+  await openWeekly(page, 412);
+  const weekly = strip(page).locator('[data-view="weekly"]');
+  await weekly.focus();
+  await page.setViewportSize({ width: 600, height: 860 });
+  await expect(strip(page).locator('button')).toHaveText(['조직 관리', '사업 관리', '주간 보고']);
+  await expect(weekly).toBeFocused();
+  await expect(title(page)).toHaveText(SHORT);
+  await expectOneLine(page);
+  await page.setViewportSize({ width: 1280, height: 860 });
+  await expect(title(page)).toHaveText(/\d+월 \d+일 ~ /); // PC 폭이면 긴 날짜 · [이번 주] 늘 있음
+  await expect(thisWeek(page)).toBeVisible();
+  await page.setViewportSize({ width: 412, height: 860 });
+  await expect(strip(page).locator('button')).toHaveText(['조직', '사업', '주간 보고']);
+  await expect(title(page)).toHaveText(SHORT);
+  await expect(thisWeek(page)).toBeHidden();
+  await expectOneLine(page);
+});

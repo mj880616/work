@@ -50,7 +50,12 @@ function paint() {
     slot.setAttribute('role', 'group');
     slot.setAttribute('aria-label', '조직·사업');
     const html = tabsHtml(slot.dataset.orgbizTabs);
-    if (slot.dataset.orgbizPainted !== html) { slot.dataset.orgbizPainted = html; slot.innerHTML = html; }
+    if (slot.dataset.orgbizPainted === html) continue;
+    // 단추를 갈아 끼울 때 초점이 이 줄의 탭에 있었으면 같은 탭에 돌려준다(화면 보기가 늦게 정해져 다시 그리거나, 폭이 바뀌어 짧은/긴 이름으로
+    // 다시 그려도 초점이 문서 맨 위로 빠지지 않게 — WEEKLY-머리한줄에서 찾은 ORG-탭안보기메뉴 키보드 시험 흔들림의 원인).
+    const had = slot.contains(document.activeElement) ? document.activeElement.closest('[data-view]')?.dataset.view : null;
+    slot.dataset.orgbizPainted = html; slot.innerHTML = html;
+    if (had) slot.querySelector(`[data-view="${CSS.escape(had)}"]`)?.focus({preventScroll: true});
   }
 }
 
