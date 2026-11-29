@@ -38,6 +38,9 @@ const ALLOWED=new Set([
  'tests/app-e2e/forget-work-note.spec.mjs',
  // S62-12 NEWS-모두에게열기 ① DB: 뉴스방 함수 둘(DEFINER)이 가족 방을 거절하려고 방 표(source_ref 앞머리)가 있는지만 본다(내용 칸은 읽지 않음). DB 시험 하나.
  'supabase/migrations/20261115100000_news_for_all.sql','tests/auth-handoff/news-for-all-db.test.mjs',
+ // FORGET-참고함: 가족 줄 상태 검사식에 noted(참고함) 한 값만 더하는 DB 변경과 그 짝 파일(행 개수·카탈로그만 읽음, 내용 칸은 읽지 않음).
+ 'supabase/migrations/20261129120000_forget_noted.sql','docs/20261129120000_forget_noted.precheck.sql','docs/20261129120000_forget_noted.snapshot.sql',
+ 'docs/20261129120000_forget_noted.postcheck.sql','docs/20261129120000_forget_noted.rollback.sql',
 ]);
 const SKIP=new Set(['.git','node_modules','.claude']);
 function walk(dir,out=[]){
