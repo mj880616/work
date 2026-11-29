@@ -322,7 +322,7 @@ for (const width of [412, 411]) {
 
 // NOTE-머리한줄(2026-11-29 사용자 결정, docs/design/approved/notes-head-one-line.md): 머리 줄 하나 = 왼쪽 '최근 ⌄',
 // [목록]만 '· 노트 N'·'수정한 날 순 ▾'·'칸', [폴더] 첫 화면은 오른쪽 끝 '+ 새 폴더'(맨 아래 '+ 새 폴더' 줄은 없음). 폴더 보기 정렬은 ⋯ 메뉴에 그대로.
-const headParts = page => page.evaluate(() => {
+const phParts = page => page.evaluate(() => {
   const ph = document.querySelector('[data-nl-ph]'), r = ph.getBoundingClientRect();
   const shown = [...ph.querySelectorAll('[data-nl-ph-recent],[data-nl-ph-count],[data-nl-ph-sort],[data-nl-ph-cols],[data-nl-ph-new]')].filter(el => el.getClientRects().length);
   const boxes = shown.map(el => el.getBoundingClientRect());
@@ -339,7 +339,7 @@ for (const width of [412, 344]) {
     test.setTimeout(90000);
     const s = await fixture(page, width);
     // [목록]: 네 가지가 한 줄, 가로 넘침 없음, '최근' 상자는 머리 줄 없이 그 아래.
-    let p = await headParts(page);
+    let p = await phParts(page);
     expect(p.names).toEqual(['nlPhRecent', 'nlPhCount', 'nlPhSort', 'nlPhCols']);
     expect(p.oneLine && p.inside).toBe(true);
     expect(p.overflow).toBeLessThanOrEqual(1);
@@ -357,7 +357,7 @@ for (const width of [412, 344]) {
     // [폴더]: 최근 + 새 폴더만, 같은 한 줄. 노트 N·정렬·칸 없음, 맨 아래 '+ 새 폴더' 없음.
     const h0 = (await ph(page).boundingBox()).height;
     await page.locator('#basketView [data-note-view="folder"]').click(); await settle(page);
-    p = await headParts(page);
+    p = await phParts(page);
     expect(p.names).toEqual(['nlPhRecent', 'nlPhNew']);
     expect(p.oneLine && p.inside).toBe(true);
     expect(p.overflow).toBeLessThanOrEqual(1);
