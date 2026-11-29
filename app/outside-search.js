@@ -78,7 +78,7 @@ export function createOutsideSearch({box, nameOf, keysOf, workspaceOf}) {
     let outside;
     if (!state.loaded) outside = state.failed ? failHtml({retry: 'data-osq-retry'}) : waitHtml({rows: 5, h: 56});
     else if (!state.hits.length) outside = emptyHtml('찾은 문장 없음', {attrs: 'data-osq-empty="hits"'});
-    else outside = state.hits.map(hitHtml).join('') + (state.end ? '' : `<button type="button" class="os-text-btn" data-osq-more${state.more ? ' disabled aria-busy="true"' : ''}>더 보기</button>`);
+    else outside = state.hits.map(hitHtml).join('') + (state.end ? '' : `<button type="button" class="os-text-btn" data-osq-more${state.more ? ' disabled aria-busy="true"' : ''}>더 보기</button>`); // repeat-row-ok: [더 보기]는 목록 끝 한 번
     return `${mineHtml()}<section class="osq-outside" aria-label="바깥 문장"><h3 class="osq-head">바깥 문장${state.loaded ? ` <span class="os-faint">${state.hits.length}${state.end ? '' : '+'}</span>` : ''}</h3>${outside}</section>`;
   }
   function noteHtml() {
