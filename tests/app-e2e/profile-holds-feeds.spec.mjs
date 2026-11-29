@@ -61,16 +61,23 @@ for (const width of [412, 1280]) test(`${width}: 메뉴 창·계정 메뉴에 �
   expect(names).not.toContain('텔레그램 소식');
   await expect(page.locator('[data-account-view]')).toHaveCount(0);
   await openProfile(page, width);
-  const group = page.locator('#psRoot .sl-group:has([data-ps-goto])');
-  await expect(group).toHaveCount(1);
-  await expect(group.locator('.sl-group-title')).toHaveText('소식');
-  await expect(group.locator('[data-ps-goto]')).toHaveText([/^통화\s*›$/, /^텔레그램 소식\s*›$/]);
-  // 다른 줄과 같은 꼴(공용 설정 줄, 같은 높이).
-  const sample = await page.locator('#psRoot [data-ps-open="name"]').boundingBox();
-  for (const row of await group.locator('[data-ps-goto]').all()) {
-    await expect(row).toHaveClass(/sl-row sl-nav/);
-    expect(Math.abs((await row.boundingBox()).height - sample.height)).toBeLessThanOrEqual(1);
-  }
+  // 첫 화면은 칸마다 서버 요약이 올 때 통째로 다시 그려진다(같은 모양) — 그래서 한 번에 읽는 #psRoot 안에서 잰다.
+  const shape = () => page.locator('#psRoot').evaluate(root => {
+    const group = [...root.querySelectorAll('.sl-group')].find(g => g.querySelector('[data-ps-goto]'));
+    if (!group) return null;
+    const title = group.previousElementSibling?.matches('.sl-group-title') ? group.previousElementSibling.textContent.trim() : '';
+    const rows = [...group.querySelectorAll('[data-ps-goto]')];
+    const name = root.querySelector('[data-ps-open="name"]').getBoundingClientRect().height;
+    return {
+      groups: root.querySelectorAll('.sl-group:has([data-ps-goto])').length, title,
+      titles: [...root.querySelectorAll('.sl-group-title')].map(t => t.textContent.trim()),
+      rows: rows.map(r => [r.dataset.psGoto, r.querySelector('.sl-label')?.textContent.trim(), r.matches('.sl-row.sl-nav') && !!r.querySelector('.sl-chev'),
+        Math.abs(r.getBoundingClientRect().height - name) <= 1]),
+    };
+  });
+  await expect.poll(shape).toEqual({ groups: 1, title: '소식', titles: ['앱', '자료', '소식'],
+    // 다른 줄과 같은 꼴(공용 설정 줄 › , 같은 높이).
+    rows: [['calls', '통화', true, true], ['telegram', '텔레그램 소식', true, true]] });
   // 첫 화면을 그린 순간 이미 두 줄(나중에 끼어들지 않음).
   expect(await page.evaluate(() => window.__psFeeds.first)).toBe(2);
   await page.locator('#profileView').screenshot({ path: `test-results/profile-holds-feeds-${width}.png` });
@@ -95,17 +102,15 @@ for (const width of [412, 1280]) test(`${width}: 기능 없는 계정 — 계정
   expect(names).not.toContain('통화');
   expect(names).not.toContain('텔레그램 소식');
   await openProfile(page, width);
-  await expect(page.locator('#psRoot .sl-group-title')).not.toContainText(['소식']);
+  await expect(page.locator('#psRoot .sl-group-title')).toHaveText(['앱', '자료']);
   await expect(page.locator('#psRoot [data-ps-goto]')).toHaveCount(0);
   await expect(page.locator('#psRoot')).not.toContainText('통화');
   expect(await page.evaluate(() => window.__psFeeds)).toEqual({ first: 0, max: 0 });
 });
 
-test('옛 주소 ?view=calls·?view=telegram은 그대로 그 화면(기능 있는 계정)', async ({ page }) => {
+for (const v of ['calls', 'telegram']) test(`옛 주소 ?view=${v}는 그대로 그 화면(기능 있는 계정)`, async ({ page }) => {
   await page.setViewportSize({ width: 412, height: 860 });
-  for (const v of ['calls', 'telegram']) {
-    await openHome(page, { menuLayout: null, query: `?view=${v}` });
-    await expect.poll(() => current(page), { timeout: 15000 }).toBe(v);
-    await expect(page.locator(PANEL[v])).toBeVisible();
-  }
+  await openHome(page, { menuLayout: null, query: `?view=${v}` });
+  await expect.poll(() => current(page), { timeout: 15000 }).toBe(v);
+  await expect(page.locator(PANEL[v])).toBeVisible();
 });
