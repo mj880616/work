@@ -1104,8 +1104,10 @@ test('[주간 정리] 한 줄: 개인 줄(미술 학원)은 빠지고 업무 줄
   return r.fulfill({json:{ok:true,kind:'work_scope',week_start:body.week_start,drop:[{day:'2026-10-07',text:'미술 학원 다녀 옴'}],personal:1,skipped:0}});
  });
  await openJournal(page,1280);await openWeekly(page);
+ // 서버 AI 요청은 [주간 정리]를 그린 뒤 따로 간다. 먼저 그 요청이 간 것을 기다리고, 그 답으로 다시 그린 화면에서 개인 줄이 빠졌는지 본다
+ // (요청 전 화면은 아직 '한 줄'이 없어 '미술 학원 없음'이 저절로 맞는다 — CI에서 요청 전에 지나간 적 있음).
+ await expect.poll(()=>asked).toEqual([{kind:'work_scope',week_start:'2026-10-05'}]);
  await expect(page.locator('#journalRoot [data-journal-weekly-root]')).not.toContainText('미술 학원');
- expect(asked).toEqual([{kind:'work_scope',week_start:'2026-10-05'}]);
  // 다시 그려도 같은 줄이면 다시 묻지 않는다.
  await openDayHome(page);await openWeekly(page);
  expect(asked).toHaveLength(1);
