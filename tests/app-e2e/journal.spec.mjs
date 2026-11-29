@@ -5086,3 +5086,58 @@ for(const [width,height] of [[412,900],[884,1000],[1280,900]])test(`WEEKLY-일�
  expect(await page.evaluate(()=>window.__schedHead)).toBe(0);
  expect(f.errors.filter(e=>!/400|429|500|503/.test(e))).toEqual([]);
 });
+
+// WEEKLY-일정수정한줄(사용자 11/29 11:32~11:33 "나" + "칸이 글자가 늘어나면 반응형으로 늘어나", weekly-tidy.md ⑤ B2): 5. 주요 일정 줄 수정 칸 1줄은
+// 폰 412에서도 한 줄([날짜(폰은 요일 없이)] [시간] 종일 [장소] [참석]) — 칸은 처음엔 자리표시 폭만큼 작게, 글만큼 옆으로 늘고, 한 줄에 다 안 들어가면
+// 그 칸부터 아래 줄로(가로 넘침·글자 잘림 없음), 지우면 다시 한 줄. 누르는 범위 44px. PC 1280도 같은 규칙. 이름·글은 모두 합성.
+for(const [width,height] of [[412,900],[1280,900]])test(`WEEKLY-일정수정한줄: 주요 일정 수정 칸 한 줄 · 글자 따라 늘어나는 칸 ${width}`,async({page},info)=>{
+ const f=await memoryFixture(page,{width,height,events:[
+  {id:'pm',title:'가상 둘째 일정',start:'2026-10-13T14:00:00+09:00',end:'2026-10-13T15:00:00+09:00',calendarId:'c'},
+ ]});
+ await openJournal(page,width);await openWeekly(page);await openDraft(page);
+ const day=weekly(page,'calendar').locator('tr[data-journal-schedule-day="2026-10-13"]');
+ await expect(day).toHaveCount(1);
+ await day.evaluate(e=>e.scrollIntoView({block:'center'}));
+ await pressMore(day,'[data-journal-schedule-fix]');
+ const form=schedForm(page);await expect(form).toBeVisible();
+ await schedField(page,'who').fill('');await schedField(page,'place').fill('');
+ const look=()=>form.evaluate(f=>{
+  const r=e=>e.getBoundingClientRect(),q=n=>f.querySelector(`[data-journal-sched-field="${n}"]`);
+  const hit=(el,dy)=>{const b=r(el),x=b.left+Math.min(b.width/2,8),y=b.top+b.height/2+dy,t=document.elementFromPoint(x,y);return !!t&&(t===el||el.contains(t)||t.contains(el)||t===el.closest('label'));};
+  const cells=[q('day').closest('.date-field'),q('time'),f.querySelector('[data-time-all-day-toggle]'),q('place'),q('who')];
+  const mid=cells.map(e=>Math.round(r(e).top+r(e).height/2)),place=q('place'),fr=r(f);
+  return {mid,oneLine:Math.max(...mid)-Math.min(...mid)<=2,
+   dateText:getComputedStyle(q('day').closest('.date-field'),'::after').content,
+   placeW:r(place).width,placeTop:r(place).top,dayTop:r(q('day')).top,
+   placeInside:r(place).left>=fr.left-0.5&&r(place).right<=fr.right+0.5,
+   placeClip:place.scrollWidth>place.clientWidth+1||place.scrollHeight>place.clientHeight+1,
+   hits:[q('time'),place,q('who')].map(e=>hit(e,-20)&&Math.round(r(e.closest('label')).height)>=44), // 위로 20px까지 그 칸(아래쪽은 아래 칸 차지 — 위 시험과 같음)
+   pageWide:document.documentElement.scrollWidth>innerWidth};
+ });
+ // 1) 빈 칸: 한 줄, 폰은 날짜 칸에 요일 없음(PC는 요일 그대로).
+ const empty=await look();
+ expect(empty.oneLine,`줄 가운데 ${empty.mid}`).toBe(true);
+ if(width<=760)expect(empty.dateText).toBe('"10.13."');else expect(empty.dateText).toContain('(화)');
+ expect(empty.hits).toEqual([true,true,true]);             // 누르는 범위 44px(보이는 칸은 작아도)
+ expect(empty.pageWide).toBe(false);
+ await page.screenshot({path:info.outputPath(`weekly-schedule-edit-oneline-empty-${width}.png`)});
+ // 2) 짧은 장소: 그대로 한 줄, 칸은 글만큼 넓어짐.
+ await schedField(page,'place').fill('가상 별관');
+ const short=await look();
+ expect(short.oneLine,`줄 가운데 ${short.mid}`).toBe(true);
+ expect(short.placeW).toBeGreaterThan(empty.placeW+4);
+ expect(short.placeClip).toBe(false);
+ // 3) 긴 장소: 칸이 더 넓어지고, 한 줄에 다 안 들어가면 장소 칸부터 아래 줄로. 상자 밖으로 나가거나 글이 잘리지 않음.
+ await schedField(page,'place').pressSequentially('가상 아주 긴 장소 이름 둘째 별관 삼층 큰 회의실');
+ const long=await look();
+ expect(long.placeW).toBeGreaterThan(short.placeW+20);
+ if(width<=760)expect(long.placeTop).toBeGreaterThan(long.dayTop+10); // 아래 줄로 내려감
+ expect(long.placeInside).toBe(true);expect(long.placeClip).toBe(false);expect(long.pageWide).toBe(false);
+ await page.screenshot({path:info.outputPath(`weekly-schedule-edit-oneline-long-${width}.png`)});
+ // 4) 지우면 다시 작게 · 한 줄.
+ await schedField(page,'place').fill('');
+ const back=await look();
+ expect(back.oneLine,`줄 가운데 ${back.mid}`).toBe(true);
+ expect(Math.abs(back.placeW-empty.placeW)).toBeLessThanOrEqual(1);
+ expect(f.errors.filter(e=>!/400|429|500|503/.test(e))).toEqual([]);
+});
