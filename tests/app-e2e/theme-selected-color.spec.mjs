@@ -29,22 +29,24 @@ for(const theme of THEMES){
   const soft=await rgb(page,'var(--ds-select-bg)'),ink=await rgb(page,'var(--ds-select-ink)'),line=await rgb(page,'var(--ds-select-line)');
   expect(ratio(primary,on)).toBeGreaterThanOrEqual(4.5);expect(ratio(soft,ink)).toBeGreaterThanOrEqual(4.5);
   expect(soft).not.toBe(primary);
-  // 고른 [하루 | 주간 정리] 쪽: 보기 바꾸기 한 모양(사람별 바탕색 + 그 글자 색, 밑줄 없음 — 테마와 상관없이 같은 바탕색). 홈 [저장](주 동작)만 주 색으로 채운다.
-  // QUICK-입력정리(2026-11-28): 홈 빠른 입력 막대([잊지 말기|할 일]·[추가])는 지웠다 — 같은 공용 ⑤ 칸·주 버튼으로 본다.
+  // 홈 [저장](주 동작)만 주 색으로 채운다. QUICK-입력정리·NAV-조직사업합침(2026-11-28): 홈의 보기 바꾸기([하루|주간 보고]·빠른 입력 칸)는 없어졌다 —
+  // 보기 바꾸기 한 모양(VIEW-탭거르기통일: 사람별 바탕색 + 그 글자 색, 밑줄 없음 — 테마와 상관없이 같은 바탕색)은 아래에서 [조직·사업] 큰 탭 줄(같은 공용 ⑤)로 본다.
   const segOn=await rgb(page,'var(--ds-pick-bg)'),segInk=await rgb(page,'var(--ds-pick-ink)');expect(ratio(segOn,segInk)).toBeGreaterThanOrEqual(4.5);
-  const modes=page.locator('#homeView [data-journal-mode][aria-pressed="true"]').first();
-  await expect(modes).toBeVisible();
-  expect(await segPill(modes)).toEqual({bg:segOn,fg:segInk,line:true});
   const save=page.locator('#homeView [data-journal-save]').first();
   expect(await bg(save)).toBe(primary);
-  const unsel=page.locator('#homeView [data-journal-mode][aria-pressed="false"]').first();
-  expect(await bg(unsel)).not.toBe(segOn);
   // 사이드바: 지금 화면 하나만 연한 바탕 + 왼쪽 얇은 선, 주 색으로 채운 항목은 없다.
   const filled=await nav(page).locator('button,a').evaluateAll(els=>els.filter(e=>e.getClientRects().length&&getComputedStyle(e).backgroundColor!=='rgba(0, 0, 0, 0)').map(e=>e.textContent.trim()));
   expect(filled).toEqual(['홈']);
   const home=nav(page).locator('.active:visible, [aria-current]:visible').first();
   expect(await bg(home)).toBe(soft);expect(await shadow(home)).toContain(line);
   expect(await nav(page).locator('button,a').evaluateAll((els,p)=>els.filter(e=>getComputedStyle(e).backgroundColor===p).length,primary)).toBe(0);
+  // [조직·사업] 큰 탭 줄: 고른 탭만 사람별 바탕색 + 그 글자 색(VIEW-탭거르기통일).
+  await nav(page).locator('.nav-btn[data-view="team"]').click();
+  const modes=page.locator('#teamView [data-orgbiz-tabs] .ds-seg-btn[aria-pressed="true"]');
+  await expect(modes).toBeVisible();
+  expect(await segPill(modes)).toEqual({bg:segOn,fg:segInk,line:true});
+  const unsel=page.locator('#teamView [data-orgbiz-tabs] .ds-seg-btn[aria-pressed="false"]').first();
+  expect(await bg(unsel)).not.toBe(segOn);
   expect(errors).toEqual([]);
  });
 }
@@ -60,14 +62,15 @@ test('PC 1280: 이동 뒤에도 사이드바에 채워진 항목은 지금 화�
  await expect(nav(page).locator('[aria-current]')).toHaveCount(1);
  // 일정 → 사업 보고: [일정] 머리와 [달력]이 둘 다 채워지지 않는다(MTG-프로젝트합치기 3단계: [프로젝트] 줄은 없다).
  await nav(page).locator('.nav-btn[data-view="calendar"]').click();await expect(page.locator('#calendarView')).toBeVisible();await seen('달력');
- await nav(page).locator('.nav-btn[data-view="meetings"]').click();await expect(page.locator('#meetingsView')).toBeVisible();await seen('사업 관리');
+ await nav(page).locator('.nav-btn[data-view="team"]').click();await expect(page.locator('#teamView')).toBeVisible();await seen('조직·사업');
+ await page.locator('#teamView [data-orgbiz-tabs] [data-view="meetings"]').click();await expect(page.locator('#meetingsView')).toBeVisible();await seen('조직·사업'); // NAV-조직사업합침: 큰 탭 [사업 관리]도 [조직·사업] 줄
  await expect(nav(page).locator('.nav-btn.active')).toHaveCount(1);
  // 사업영역 관리(라우터 이름 projects)는 사업 보고 아래 화면이라 [사업 보고] 줄 하나가 채워진다.
- await page.evaluate(()=>window.KPTURouter.go('projects'));await expect(page.locator('#projectsView')).toBeVisible();await seen('사업 관리');
+ await page.evaluate(()=>window.KPTURouter.go('projects'));await expect(page.locator('#projectsView')).toBeVisible();await seen('조직·사업');
  await expect(nav(page).locator('.nav-btn.active')).toHaveCount(1);
  // 바구니 [노트] → 다른 화면.
  await nav(page).locator('.nav-btn[data-basket-kind-nav="note"]').click();await expect(page.locator('#basketView')).toBeVisible();await seen('노트');
- await nav(page).locator('.nav-btn[data-view="team"]').click();await expect(page.locator('#teamView')).toBeVisible();await seen('조직 관리');
+ await nav(page).locator('.nav-btn[data-view="team"]').click();await expect(page.locator('#teamView')).toBeVisible();await seen('조직·사업');
  expect(errors).toEqual([]);
 });
 
@@ -90,7 +93,7 @@ for(const theme of ['olive','sky','lemon']){
   // 사업 보고와 그 아래 사업영역 관리(라우터 이름 projects)는 하단바 [사업 보고] 칸.
   for(const view of ['meetings','projects']){
    await page.evaluate(v=>window.KPTURouter.go(v),view);await expect(page.locator(`#${view}View`)).toBeVisible();
-   await expect(tabs.locator('#mobileMenuTab')).not.toHaveAttribute('aria-current','page');await expect(tabs.locator('[aria-current="page"]')).toHaveCount(1);await expect(tabs.locator('[aria-current="page"]')).toContainText('사업 관리');
+   await expect(tabs.locator('#mobileMenuTab')).not.toHaveAttribute('aria-current','page');await expect(tabs.locator('[aria-current="page"]')).toHaveCount(1);await expect(tabs.locator('[aria-current="page"]')).toContainText('조직·사업'); // NAV-조직사업합침
   }
   expect(errors).toEqual([]);
  });
