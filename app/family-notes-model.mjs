@@ -8,7 +8,7 @@ export const KIND_LABEL = Object.freeze({plan: '약속·계획', ask: '부탁', 
 // 확정 정도: '확정'은 꼬리표를 붙이지 않고, 예정·확인만 작은 글자로(11/06 ⑧).
 export const FIRM_LABEL = Object.freeze({firm: '', planned: '예정', unclear: '확인'});
 export const ORIGIN_LABEL = Object.freeze({telegram: '텔레그램', call: '통화'});
-export const DECISIONS = Object.freeze(['kept', 'tasked', 'scheduled', 'dismissed']);
+export const DECISIONS = Object.freeze(['kept', 'tasked', 'scheduled', 'dismissed', 'noted']); // noted = 참고함(FORGET-참고함, migration 20261129120000)
 const FIRMNESS = ['firm', 'planned', 'unclear'];
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const DAY = /^\d{4}-\d{2}-\d{2}$/;

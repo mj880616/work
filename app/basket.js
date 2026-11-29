@@ -114,9 +114,10 @@ let rowMenu=null;
 // UI-모바일노트복사메뉴: on a phone the row has no [복사] button; [복사] is the first item of this menu.
 // UI-화면정리 C4(요청함 10/28 20:03, S48-46): PC도 같다 — 줄마다 늘 보이던 복사 아이콘을 없애고 [복사]는 ⋯·우클릭 메뉴 맨 위(노트 줄 17:45 ③과 같게).
 // UI-잊지말기줄단추(11/10 명진 '추천대로'): 줄 버튼과 메뉴 이름을 하나로 — [할 일로]·[노트로](옛 '할 일 만들기'·'노트로 옮기기').
-// 줄에 처리 버튼이 있는 줄(처리 전, acts)은 폰에서 접힌 [일정으로]·[조직]·[사업]도 줄 버튼과 같은 이름·같은 길(updateAct)로 여기 둔다. ×는 [보류로].
+// 줄에 처리 버튼이 있는 줄(처리 전, acts)은 폰에서 접힌 [일정으로]도 줄 버튼과 같은 이름·같은 길(updateAct)로 여기 둔다. ×는 [보류로].
+// FORGET-참고함(2026-11-29 사용자 결정 "조직 사업 삭제 잘 안 씀"): 잊지 말기 줄의 [조직]·[사업]은 없앴다(연결은 [연결하기] 그대로). [참고함]도 줄 버튼과 같은 길.
 function rowMenuItems(note,acts=false){
-  return [...(String(note.raw_text||'').trim()?[['copy','복사']]:[]),['edit','수정'],...(note.archived_at||note.ai_export_allowed!==true?[]:[['link','연결하기']]),['task','할 일로'],...(acts?[['event','일정으로']]:[]),['to-note','노트로'],...(acts?[['org',word('조직')],['area','사업']]:[]),['to-report',word('사업 보고로 옮기기')],...journalItem(note),note.archived_at?['unhold','보류 해제']:['hold','보류로'],['delete','삭제','basket-menu-danger']];
+  return [...(String(note.raw_text||'').trim()?[['copy','복사']]:[]),['edit','수정'],...(note.archived_at||note.ai_export_allowed!==true?[]:[['link','연결하기']]),['task','할 일로'],...(acts?[['event','일정으로']]:[]),['to-note','노트로'],...(acts?[['noted','참고함']]:[]),['to-report',word('사업 보고로 옮기기')],...journalItem(note),note.archived_at?['unhold','보류 해제']:['hold','보류로'],['delete','삭제','basket-menu-danger']];
 }
 // BASKET-일지로남기기: [업무일지에 남기기] for an update that went to no organization and no project; [업무일지에서 빼기] once kept.
 function journalItem(note){
@@ -645,23 +646,15 @@ function renderList() {
   keepRowMenu(kept);
   if(!rowMenu)dropRowLayer();
 }
-// S52-20: the update row's buttons in the one list. Each reuses the update's own path: [조직]·[사업] open the update with its
-// 연결하기 panel and that kind's shared picker (UI-영역조직고르기, basket-manual-link.js — the same link records as before; once linked
-// the update leaves 처리 전), [할 일로] the detail's 할 일 만들기, [노트로] 노트로 옮기기, [일정으로] the event window with the text,
-// [이미 함]·[×] 보류(archived_at, the same field as 보류로) with '되돌리기'.
+// S52-20: the update row's buttons in the one list. Each reuses the update's own path: [할 일로] the detail's 할 일 만들기,
+// [노트로] 노트로 옮기기, [일정으로] the event window with the text, [이미 함]·[참고함]·[×] 보류(archived_at, the same field as 보류로) with '되돌리기'.
+// FORGET-참고함: the old [조직]·[사업] row buttons are gone (linking stays in the update's 연결하기). An update has no decision column,
+// so [참고함] is the same 보류 as [이미 함] with its own words.
 async function updateAct(id, act, button) {
   const note = notes.find(n => n.id === id); if (!note || busy) return;
   // FOLD-넓은화면 ④: 폴드 펼침에서 상세가 열린 채 줄 버튼을 누르면 열린 상세를 먼저 닫고(쓰던 글이 있으면 묻는다) 목록만 있을 때와 같은 길로 간다.
   if (selected && !(await releaseDetail(button))) return;
   if (busy || selected || !notes.some(n => n.id === id)) return;
-  if (act === 'org' || act === 'area') {
-    openDetail(id); if (selected?.id !== id) return;
-    const message = await manual.open('link', button);
-    if (selected?.id !== id) return;
-    if (message) { detail.querySelector('[data-basket-status]').textContent = message; return; }
-    detail.querySelector(`[data-manual-pick="${act === 'org' ? 'organization' : 'project'}"]`)?.click();
-    return;
-  }
   if (act === 'task') { rowMenuAction('task', id); return; }
   if (act === 'note') { void rowToNote(note); return; }
   if (act === 'note-work' || act === 'note-family') { void updateToListNote(note, act === 'note-work' ? 'work' : 'family', button); return; }
@@ -670,7 +663,7 @@ async function updateAct(id, act, button) {
     window.KPTUEventCreate.open({title: [...memoTitle(note)].slice(0, 100).join(''), memo: ['잊지 말기', time(note)].filter(Boolean).join(' · '), onCreated: () => void holdFromList(id, true, {undo: '일정으로 만들었어요.'})}); // FORGET-처리전만: 일정으로 만든 업데이트도 처리한 것 — 보류로 빼고 되돌리기 알림
     return;
   }
-  if (act === 'done' || act === 'dismissed') void holdFromList(id, true, {undo: act === 'done' ? '이미 한 일로 보류에 넣었어요.' : '보류로 보냈어요.'});
+  if (act === 'done' || act === 'noted' || act === 'dismissed') void holdFromList(id, true, {undo: act === 'done' ? '이미 한 일로 보류에 넣었어요.' : act === 'noted' ? '참고했어요.' : '보류로 보냈어요.'});
 }
 // FORGET-업무노트 [업무 노트에]·[가족 노트에](잊지 말기 줄): 고르기 창 없이 그 노트 맨 아래 '☐ 글 (업데이트 11/28)' 한 줄(family-note-send.js addLineHere),
 // 그 업데이트는 [일정으로]처럼 보류로 뺀다. 되돌리기 = 보류 해제 + 노트의 그 줄 빼기. 업데이트 글·첨부는 그대로(지우지 않음).
@@ -1224,7 +1217,7 @@ root.addEventListener('click', e => {
     const from = closeRowMenu({focus:true}), act = b.dataset.basketRowAct;
     // 복사는 누른 그 순간에(클립보드 권한), 나머지는 메뉴 겹의 뒤로가기가 도착한 뒤에 한다(그다음 여는 창·화면 기록을 지우지 않게).
     // FOLD-넓은화면 ④: 폴드 펼침에서 상세가 열려 있으면 그 상세를 먼저 닫은 뒤(releaseDetail) 목록만 있을 때와 같은 길로 간다.
-    if (from) { if (act === 'copy') rowMenuAction(act, from.noteId); else if (act === 'event' || act === 'org' || act === 'area') from.released.then(() => updateAct(from.noteId, act, from.trigger)); else from.released.then(async () => { if (selected && !(await releaseDetail(from.trigger))) return; rowMenuAction(act, from.noteId); }); }
+    if (from) { if (act === 'copy') rowMenuAction(act, from.noteId); else if (act === 'event' || act === 'noted') from.released.then(() => updateAct(from.noteId, act, from.trigger)); else from.released.then(async () => { if (selected && !(await releaseDetail(from.trigger))) return; rowMenuAction(act, from.noteId); }); }
     return;
   }
   const fromNoteMenu = !!noteMenu()?.contains(b); if (fromNoteMenu) setNoteMenu(false, {focus:true});
