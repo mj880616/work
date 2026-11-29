@@ -5116,6 +5116,7 @@ for(const [width,height] of [[412,900],[1280,900]])test(`WEEKLY-일정수정한�
  });
  // 1) 빈 칸: 한 줄, 폰은 날짜 칸에 요일 없음(PC는 요일 그대로).
  const empty=await look();
+ await form.locator('xpath=ancestor::tr[1]').screenshot({path:info.outputPath(`weekly-schedule-edit-oneline-form-${width}.png`)});
  expect(empty.oneLine,`줄 가운데 ${empty.mid}`).toBe(true);
  if(width<=760)expect(empty.dateText).toBe('"10.13."');else expect(empty.dateText).toContain('(화)');
  expect(empty.hits).toEqual([true,true,true]);             // 누르는 범위 44px(보이는 칸은 작아도)
