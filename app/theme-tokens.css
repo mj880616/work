@@ -110,6 +110,8 @@
   --ds-weight-regular:400;--ds-weight-medium:500;
   --ds-line-width:0.5px;--ds-line:var(--kptu-border-strong);
   --ds-radius-box:12px;--ds-radius-control:8px;
+  /* TASK-기한창(2026-11-29 사용자 결정): 공용 아래 판(bottom-sheet.js) 폭 상한. 폴드 펼침처럼 넓은 화면에서는 이 폭으로 줄여 가운데. */
+  --ds-sheet-width:480px;
   /* 버튼 높이 하나: 홈 빠른 입력 [추가] 높이(2026-10-16 측정 폰 390·PC 1280 모두 46px). 누르는 영역 44px 이상. */
   --ds-control-height:46px;--ds-control-pad-x:14px;
   /* MTG-보고창칸정리(명진 2026-10-27): 창 안 한 줄 입력·고르기 칸 높이 하나(전에는 46px). 큰 버튼(--ds-control-height)과 별개다. */

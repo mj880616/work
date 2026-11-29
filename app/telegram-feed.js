@@ -263,9 +263,9 @@ async function moreRoomDays() {
   // 읽지 못하면 저절로 다시 부르지 않는다(끝의 [이전 날 더 보기]를 눌러 다시 시도).
   try { while (shown >= days.length && !state.end && await extend()) days = roomDays(allLines(), room); }
   catch { state.status = '이전 날을 불러오지 못했어요.'; state.rstop = true; }
-  state.rbusy = false; if (state.rsel !== room) return;
+  state.rbusy = false; if (state.rsel !== room) { foundWait = ''; return; }
   if (shown < days.length) state.rshown = shown + ROOM_DAY_PAGE;
-  paintList(); paintDetail(); void ensureRoomDays();
+  paintList(); paintDetail(); void ensureRoomDays(); goFoundWaiting();
 }
 // 읽는 중인 원문은 같은 약속을 돌려준다(⋯ [원문 복사]·[원문 모두 선택]이 다 읽기를 기다림, S52-39). 이 탭 메모리만.
 const rawWait = new Map();
@@ -580,8 +580,14 @@ async function runFind() {
 }
 // 찾은 소식으로: 그날이 아직 안 읽혔으면 이전 기간을 읽어 가며(120일 안) 찾고, 그날까지 그려 소식 줄을 펼친 뒤 그 원문을 펼쳐 그 자리로 옮긴다.
 let jump = '';
+// STAB-main간헐 1129: 방의 옛 날을 이어 읽는 중(rbusy)·다른 일 중(busy)에 찾은 줄을 누르면 그 누름이 말없이 버려졌다(눌러도 아무 일 없음).
+// 누른 줄 하나를 기억해 두고, 하던 읽기가 끝나면 그 줄로 간다(메모리만, 방을 떠나면 지움).
+let foundWait = '';
+function goFoundWaiting() { const id = foundWait; foundWait = ''; if (id && !state.rbusy && !state.busy) void goFound(id); }
 async function goFound(id) {
-  const room = state.rsel, row = state.find.rows?.find(r => r.id === id); if (!room || !row || state.rbusy || state.busy) return;
+  const room = state.rsel, row = state.find.rows?.find(r => r.id === id); if (!room || !row) return;
+  if (state.rbusy || state.busy) { foundWait = id; return; }
+  foundWait = '';
   const me = run;
   if (!roomDays(allLines(), room).includes(row.day) && !state.end) {
     state.rbusy = true; state.status = ''; paintDetail();
@@ -592,7 +598,7 @@ async function goFound(id) {
   if (at < 0) { if (!state.status) state.status = '이 소식이 든 날은 목록에서 삭제했어요. 휴지통에서 되살리면 보여요.'; paintDetail(); return; }
   if (at + 1 > state.rshown) state.rshown = at + 1;
   state.rexp.add(rdKey(room, row.day)); state.open.add(id); state.found = id; jump = id; state.status = '';
-  paintDetail(); void ensureRoomDays(); void loadRaw(id);
+  paintDetail(); void ensureRoomDays(); void loadRaw(id); goFoundWaiting();
 }
 // 찾은 소식 줄이 그려지면 한 번만 그 자리로 옮기고 그 줄 단추에 초점(소식이 아직 안 읽혔으면 다음 그리기에서).
 function jumpTo(box) {
@@ -772,7 +778,7 @@ function select(room, day, item = '', {picked = false} = {}) {
   (pc.matches ? $(`#tgList [data-tg-rdopen="${CSS.escape(rdKey(room, day))}"]`) : $('#tgDetail [data-tg-back]'))?.focus({preventScroll:true});
 }
 function closeDetail({fromBack = false, quiet = false} = {}) {
-  const key = selKey(), room = state.rsel; state.sel = null; state.rsel = ''; state.rbusy = false; state.link = null; if (room || key) window.KPTURouter?.setPlace?.('telegram', {room:null, rday:null}); state.note = ''; state.open = new Set(); state.more = new Set(); if (state.sedit?.kind === 'raw') endEdit();
+  const key = selKey(), room = state.rsel; state.sel = null; state.rsel = ''; state.rbusy = false; foundWait = ''; state.link = null; if (room || key) window.KPTURouter?.setPlace?.('telegram', {room:null, rday:null}); state.note = ''; state.open = new Set(); state.more = new Set(); if (state.sedit?.kind === 'raw') endEdit();
   const l = layer; layer = null; if (!fromBack) l?.close();
   if (quiet) return;
   paint(); $(room ? `#tgList [data-tg-roomopen="${CSS.escape(room)}"]` : `#tgList [data-tg-rdopen="${CSS.escape(key)}"]`)?.focus({preventScroll:true});
@@ -845,7 +851,7 @@ const replaceRow = saved => {
 };
 async function guarded(fn) {
   if (state.busy) return; const owner = scopeOf(rt); state.busy = true;
-  try { await fn(() => owner === scopeOf(rt)); } finally { state.busy = false; if (owner === scopeOf(rt)) paint(); }
+  try { await fn(() => owner === scopeOf(rt)); } finally { state.busy = false; if (owner === scopeOf(rt)) { paint(); goFoundWaiting(); } else foundWait = ''; }
 }
 const gone = () => { state.status = '이 소식이 그사이 사라졌어요. 목록을 다시 불러왔어요.'; return load(); };
 function pin(r) {

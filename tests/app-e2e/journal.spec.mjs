@@ -15,6 +15,7 @@ import {laidOutBox,pseudoContent} from './helpers/laid-out.mjs';
 import {installViewPrefsServer} from './helpers/view-prefs-server.mjs';
 import {installBusinessNowServer} from './helpers/business-now-server.mjs';
 import {editCell,cellMenu,holdCell,cellAct} from './helpers/cell-menu.mjs';
+import {dueBox,pickDueDate} from './helpers/task-due-pick.mjs';
 const SB='https://xmlkxfjeagycwttklxjw.supabase.co';
 // JOURNAL-일지 2단계: [일정] [달력|할 일|일지|일기] → [일지]. The clock is 2026-10-06 10:00 KST (Tuesday); the week is
 // 10/5(월)~10/11(일). The mock keeps one app_notes store, honours PostgREST filters and the database's work-line rules
@@ -2400,7 +2401,9 @@ const expectKindTexts=async(page,expected)=>expect.poll(()=>kindTexts(page)).toE
 // 줄 끝 ⋯ 의 [이 종류 늘 빼기]로 다른 종류를 서버 목록에 더한다(저장은 내 프로필 행의 이 칸 하나만 PATCH).
 for(const width of [390,1280])test(`[주간 정리] 회의 종류: 내부 정례 회의는 빠지고 새 종류·행사는 남음, ⋯ [이 종류 늘 빼기]가 저장·반영됨, 뺀 목록 없음 ${width}`,async({page},info)=>{
  const f=await kindsFixture(page,{width});
- await openJournal(page,width);await openWeekly(page);
+ // STAB-main간헐 1129: 그 주 처음 [주간 정리]를 열면 바탕을 한 번 열어 본 뒤 칸을 다시 그린다 — 그 다시 그리기가 ⋯ 크기를 재는 순간과 겹치면
+ // boundingBox()가 떨어진 옛 마디를 재어 null이었다(CI 간헐). 다른 ⋯ 시험처럼 바탕 시도가 끝난 최종 화면에서 잰다.
+ await openJournal(page,width);await openWeekly(page);await settleBase(page);
  await expectKindTexts(page,['10월 6일(화)14:00 가상 기자회견','10월 8일(목)10:00 운영위원회 3차','10월 9일(금)10:00 새 회의 종류']);
  expect(f.profile.reads).toEqual(['eq.home-test']);
  await expect(weekly(page,'meetings').locator('[data-journal-kinds-off],[data-journal-kind-off]')).toHaveCount(0);
@@ -2416,7 +2419,9 @@ for(const width of [390,1280])test(`[주간 정리] 회의 종류: 내부 정례
  await expect(toggle).toBeVisible();await expect(toggle).toHaveText('이 종류 늘 빼기');
  await expect.poll(async()=>(await toggle.boundingBox())?.height??99).toBeLessThanOrEqual(32.5);
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
- await page.screenshot({path:info.outputPath(`meeting-kinds-open-${width}.png`),fullPage:true});
+ // STAB-main간헐 1129: fullPage 사진은 찍는 동안 창 크기를 바꿔 resize가 오면 공용 지킴이(menu-dismiss.js ③)가 열린 ⋯ 를 닫았다 —
+ // 그 뒤 [이 종류 늘 빼기]가 안 보여 누르기가 30초 기다리다 실패(CI 간헐). 메뉴가 열린 동안은 창 크기를 바꾸지 않는 보이는 화면 사진만 찍는다.
+ await page.screenshot({path:info.outputPath(`meeting-kinds-open-${width}.png`)});
  await toggle.click();
  await expectKindTexts(page,['10월 6일(화)14:00 가상 기자회견','10월 9일(금)10:00 새 회의 종류']);
  await expect(page.locator('#journalRoot [data-journal-status]')).toHaveText("'운영위원회' 종류는 앞으로 주간 보고에서 빼요.");
@@ -2761,19 +2766,16 @@ for(const width of [390,1280])test(`[업무일지] 줄 ⋯ 내일로·기한 바
  // 수요일: 원래 수요일 마감 + 옮긴 것. 그 줄의 기한을 달력 칸으로 금요일로.
  await date(page,'2026-10-07').click();await expectTodo(page,['남은 할 일','오늘 마감 할 일']);
  await open('todo','t-open');await menuItems(page).filter({hasText:'기한 바꾸기'}).click();
- // TASK-바로처리통일: the date box is the shared one under the ⋯ (task-inline.js), the same on every task line.
- const input=page.locator('#taskDuePopup [data-task-due-input]');
- await expect(input).toBeVisible();await expect(input).toHaveValue('2026-10-07');await expect(input).toHaveAttribute('type','date');
- await input.fill('2026-10-09');
- await page.locator('#taskDuePopup').getByRole('button',{name:'바꾸기'}).click();
+ // TASK-바로처리통일 → TASK-기한창: 기한 목록은 모든 할 일 줄이 같은 것(task-due-pick.js), [날짜 선택…]은 기기 달력.
+ await pickDueDate(page,'2026-10-09',{from:'2026-10-07'});
  await expect(toastText(page)).toHaveText("'남은 할 일' 기한을 10월 9일(금)로 바꿨어요.");
  expect(m.calls.update[1]).toEqual({action:'update',task_id:'t-open',task_list_id:'@default',title:'남은 할 일',notes:'',due:'2026-10-09'});
  await expectTodo(page,['오늘 마감 할 일']);
  await date(page,'2026-10-09').click();await expectTodo(page,['남은 할 일']);
- // 취소·Esc 는 요청 없이 닫는다.
+ // Esc 는 요청 없이 닫는다.
  await open('todo','t-open');await menuItems(page).filter({hasText:'기한 바꾸기'}).click();
- await expect(page.locator('#taskDuePopup [data-task-due-input]')).toBeVisible();
- await page.keyboard.press('Escape');await page.keyboard.press('Escape');await expect(page.locator('#taskDuePopup')).toHaveCount(0);
+ await expect(dueBox(page)).toBeVisible();
+ await page.keyboard.press('Escape');await expect(dueBox(page)).toHaveCount(0);
  await expect(taskRowOf(page,'todo','t-open').locator('.journal-more-btn')).toBeFocused();
  expect(m.calls.update.length).toBe(2);
  // 기한 지난 것(10/5): 늘 펼친 목록의 줄에도 같은 ⋯.
