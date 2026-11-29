@@ -625,7 +625,7 @@ export function mountNotes(host, {esc, rt = window.KPTURuntime, onOpenChange = (
     ph.querySelector('[data-nl-ph-caret]').innerHTML = ftCaretHtml(!shut);
     const count = ph.querySelector('[data-nl-ph-count]');
     count.hidden = !listView;
-    count.textContent = (recent ? '· ' : '') + (loaded ? `노트 ${notes.length}` : '노트');
+    count.textContent = loaded ? `노트 ${notes.length}` : '노트'; // 앞의 '·'는 '최근 ⌄'이 있을 때 CSS가 붙인다
     ph.querySelector('[data-nl-ph-sort]').hidden = !listView;
     ph.querySelector('[data-nl-ph-cols]').hidden = !listView;
     ph.querySelector('[data-nl-ph-sort-label]').textContent = phoneSortName(listSort().key);

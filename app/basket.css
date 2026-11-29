@@ -812,6 +812,7 @@ html.nb-drag-on, html.nb-drag-on body { overscroll-behavior:none; }
   .nl-ph-acts { display:flex; flex:none; align-items:center; gap:12px; min-width:0; }
   #appView #basketView [data-note-list] .nl-ph[hidden], #appView #basketView [data-note-list] .nl-ph .nl-ph-btn[hidden] { display:none; }
   #appView #basketView [data-note-list] .nl-ph .nl-ph-recent { flex:none; gap:2px; }
+  .nl-ph-recent:not([hidden]) + .nl-ph-count::before { content:"· "; }
   #appView #basketView [data-note-list] .nl-ph .nl-ph-recent .ft-box-caret { margin:0; }
   #appView #basketView [data-note-list] .nl-ph .nl-ph-btn { position:relative; display:inline-flex; align-items:center; box-sizing:border-box; height:auto; min-height:0; margin:0; padding:0; border:0; border-radius:0; background:none; box-shadow:none; font:inherit; color:inherit; white-space:nowrap; cursor:pointer; }
   #appView #basketView [data-note-list] .nl-ph .nl-ph-btn::after { content:""; position:absolute; inset:-6px -6px; height:auto; }

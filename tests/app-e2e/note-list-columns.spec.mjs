@@ -12,11 +12,11 @@ const rowsBox = page => page.locator('#basketView [data-note-rows]');
 const head = page => rowsBox(page).locator('[data-nl-head]');
 const headCell = (page, key) => head(page).locator(`[data-nl-col="${key}"]`);
 
-async function fixture(page, width, { prefs = null, locked = false } = {}) {
+async function fixture(page, width, { prefs = null, locked = false, view = 'list' } = {}) {
   await page.setViewportSize({ width, height: 700 });
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));
-  const server = await installViewPrefsServer(page, { note_view: 'list', ...(prefs || {}) });
+  const server = await installViewPrefsServer(page, { note_view: view, ...(prefs || {}) });
   // ② 잠긴 노트 시험: '아주 긴 하위 폴더'(U(2))만 잠김(PIN 있음, 풀지 않음) — 그 폴더 노트(n1·n4·…)는 제목 '잠김'.
   const lockRoute = () => page.route(u => u.origin === SB && u.pathname.startsWith('/rest/v1/rpc/app_lock_'), route => {
     const name = new URL(route.request().url()).pathname.split('/').pop(), json = v => route.fulfill({ contentType: 'application/json', body: JSON.stringify(v) });
@@ -45,8 +45,8 @@ async function fixture(page, width, { prefs = null, locked = false } = {}) {
     await page.evaluate(() => window.KPTURouter.go('basket'));
     await chooseBasketKind(page, 'note');
     await expect(page.locator('[data-nx-count]')).toHaveText('노트 · 30');
-    await expect(page.locator('#basketView [data-note-view="list"]')).toHaveAttribute('aria-pressed', 'true');
-    await expect(rowsBox(page).locator('.nl-cols')).toHaveCount(30);
+    await expect(page.locator(`#basketView [data-note-view="${view}"]`)).toHaveAttribute('aria-pressed', 'true');
+    if (view === 'list') await expect(rowsBox(page).locator('.nl-cols')).toHaveCount(30);
     await settle(page);
   };
   await show();
@@ -281,7 +281,7 @@ for (const width of [412, 411]) {
       const probe = document.createElement('span'); probe.style.cssText = 'position:absolute;visibility:hidden;font-size:var(--ds-text-meta);height:var(--ds-compact-height-sm)'; document.body.append(probe);
       const tokens = { font: parseFloat(getComputedStyle(probe).fontSize), h: probe.getBoundingClientRect().height }; probe.remove();
       const head = document.querySelector('[data-nl-ph]').getBoundingClientRect(), cs = getComputedStyle(document.querySelector('[data-nl-ph]'));
-      const view = document.querySelector('#basketView').getBoundingClientRect(), first = document.querySelector('#basketView [data-note-rows] .nl-cols').getBoundingClientRect();
+      const view = document.querySelector('#basketView').getBoundingClientRect(), first = document.querySelector('#basketView [data-nx-recent]:not([hidden]) .ft-box, #basketView [data-note-rows] .nl-cols').getBoundingClientRect();
       return { tokens, font: parseFloat(cs.fontSize), h: head.height, gapTop: head.top - view.top, gapBottom: first.top - head.bottom };
     });
     expect(m.font).toBe(m.tokens.font);
@@ -320,25 +320,103 @@ for (const width of [412, 411]) {
   });
 }
 
-test('폰 412: [폴더] 머리 줄 — 같은 줄, 정렬 메뉴 = 수정한 날·내가 정한 순서(서버 note_sort)', async ({ page }) => {
-  test.setTimeout(90000);
+// NOTE-머리한줄(2026-11-29 사용자 결정, docs/design/approved/notes-head-one-line.md): 머리 줄 하나 = 왼쪽 '최근 ⌄',
+// [목록]만 '· 노트 N'·'수정한 날 순 ▾'·'칸', [폴더] 첫 화면은 오른쪽 끝 '+ 새 폴더'(맨 아래 '+ 새 폴더' 줄은 없음). 폴더 보기 정렬은 ⋯ 메뉴에 그대로.
+const headParts = page => page.evaluate(() => {
+  const ph = document.querySelector('[data-nl-ph]'), r = ph.getBoundingClientRect();
+  const shown = [...ph.querySelectorAll('[data-nl-ph-recent],[data-nl-ph-count],[data-nl-ph-sort],[data-nl-ph-cols],[data-nl-ph-new]')].filter(el => el.getClientRects().length);
+  const boxes = shown.map(el => el.getBoundingClientRect());
+  return {
+    names: shown.map(el => Object.keys(el.dataset).find(k => k.startsWith('nlPh'))),
+    oneLine: boxes.every(b => b.top >= r.top - 1 && b.bottom <= r.bottom + 1),
+    inside: boxes.every(b => b.left >= r.left - 1 && b.right <= r.right + 1),
+    overflow: document.documentElement.scrollWidth - innerWidth,
+    headLines: document.querySelectorAll('#basketView [data-note-list] .ft-box-head').length,
+  };
+});
+for (const width of [412, 344]) {
+  test(`폰 ${width}: 머리 한 줄 — [목록] 최근·노트 N·정렬·칸 / [폴더] 최근·새 폴더(맨 아래 줄 없음)·폴더 정렬은 ⋯`, async ({ page }) => {
+    test.setTimeout(90000);
+    const s = await fixture(page, width);
+    // [목록]: 네 가지가 한 줄, 가로 넘침 없음, '최근' 상자는 머리 줄 없이 그 아래.
+    let p = await headParts(page);
+    expect(p.names).toEqual(['nlPhRecent', 'nlPhCount', 'nlPhSort', 'nlPhCols']);
+    expect(p.oneLine && p.inside).toBe(true);
+    expect(p.overflow).toBeLessThanOrEqual(1);
+    expect(p.headLines).toBe(0);
+    await expect(ph(page).locator('[data-nl-ph-recent]')).toHaveText('최근');
+    await expect(ph(page).locator('[data-nl-ph-count]')).toHaveText('노트 30');
+    await expect(page.locator('[data-nx-recent] [data-note-row]')).toHaveCount(5);
+    // 최근 접기·펼치기(서버 기억).
+    await ph(page).locator('[data-nl-ph-recent]').click();
+    await expect(page.locator('[data-nx-recent] [data-note-row]')).toHaveCount(0);
+    await expect(ph(page).locator('[data-nl-ph-recent]')).toHaveAttribute('aria-expanded', 'false');
+    await expect.poll(() => s.server.value?.recent_folded ?? null).toEqual(['notes']);
+    await ph(page).locator('[data-nl-ph-recent]').click();
+    await expect(page.locator('[data-nx-recent] [data-note-row]')).toHaveCount(5);
+    // [폴더]: 최근 + 새 폴더만, 같은 한 줄. 노트 N·정렬·칸 없음, 맨 아래 '+ 새 폴더' 없음.
+    const h0 = (await ph(page).boundingBox()).height;
+    await page.locator('#basketView [data-note-view="folder"]').click(); await settle(page);
+    p = await headParts(page);
+    expect(p.names).toEqual(['nlPhRecent', 'nlPhNew']);
+    expect(p.oneLine && p.inside).toBe(true);
+    expect(p.overflow).toBeLessThanOrEqual(1);
+    expect(p.headLines).toBe(0);
+    expect(Math.abs((await ph(page).boundingBox()).height - h0)).toBeLessThanOrEqual(1);
+    await expect(ph(page).locator('[data-nl-ph-new]')).toHaveText('+ 새 폴더');
+    await expect(page.locator('#basketView [data-nx-new-top]')).toHaveCount(1);
+    await expect(page.locator('#basketView .nx-new-folder')).toHaveCount(0);
+    // 폴더 보기 정렬(수정한 날·내가 정한 순서)은 ⋯ 메뉴에 그대로 있다.
+    await page.locator('.sf-tools [data-note-folder-more]').click();
+    await expect(page.locator('#noteDocMenu [data-nx-sort]')).toContainText('노트 정렬');
+    await page.keyboard.press('Escape');
+    // 내려도 머리 줄이 위에 붙는다.
+    await page.evaluate(() => window.scrollTo(0, 600)); await settle(page);
+    const stuck = await ph(page).boundingBox();
+    expect(stuck.y).toBeGreaterThanOrEqual(-1);
+    expect(stuck.y).toBeLessThan(80);
+    // 다른 보기에는 머리 줄이 없다.
+    await page.evaluate(() => window.scrollTo(0, 0));
+    for (const v of ['board', 'tag', 'comment', 'calendar']) {
+      await page.locator(`#basketView [data-note-view="${v}"]`).click(); await settle(page);
+      await expect(ph(page)).toBeHidden();
+    }
+    expect(s.errors).toEqual([]);
+  });
+}
+
+test('폰 412: 머리 줄 [+ 새 폴더] = 맨 위 단계에 새 폴더(같은 서버 길)', async ({ page }) => {
   const s = await fixture(page, 412);
+  const posted = [];
+  await page.route(u => u.origin === SB && u.pathname === '/rest/v1/app_note_folders', r => {
+    if (r.request().method() !== 'POST') return r.fallback();
+    const body = r.request().postDataJSON(); posted.push(body);
+    const one = Array.isArray(body) ? body[0] : body;
+    return r.fulfill({ status: 201, json: [{ id: U(9), workspace_id: 'w', created_at: '2026-11-29T00:00:00Z', color: null, sort_order: 4096, ...one }] });
+  });
   await page.locator('#basketView [data-note-view="folder"]').click(); await settle(page);
+  await ph(page).locator('[data-nl-ph-new]').click();
+  const input = page.locator('input:visible').last();
+  await input.fill('가짜 새 폴더');
+  await input.press('Enter');
+  await expect.poll(() => posted.length).toBe(1);
+  const one = Array.isArray(posted[0]) ? posted[0][0] : posted[0];
+  expect(one.name).toBe('가짜 새 폴더');
+  expect(one.parent_id ?? null).toBeNull();
+  expect(s.errors).toEqual([]);
+});
+
+test('화면 열 때 머리 줄 구성이 바뀌지 않는다(폰 412 [폴더])', async ({ page }) => {
+  await page.addInitScript(() => {
+    window.__phLog = [];
+    const snap = () => { const ph = document.querySelector('[data-nl-ph]'); if (!ph) return; const k = ph.hidden ? 'hidden' : [...ph.querySelectorAll('button,[data-nl-ph-count]')].filter(el => !el.hidden).map(el => Object.keys(el.dataset).find(x => x.startsWith('nlPh'))).join(','); if (window.__phLog.at(-1) !== k) window.__phLog.push(k); };
+    new MutationObserver(snap).observe(document, { subtree: true, childList: true, attributes: true, attributeFilter: ['hidden'] });
+  });
+  const s = await fixture(page, 412, { view: 'folder' });
   await expect(ph(page)).toBeVisible();
-  await expect(ph(page).locator('[data-nl-ph-count]')).toHaveText('노트 30');
-  const sortBtn = ph(page).locator('[data-nl-ph-sort]');
-  await expect(sortBtn).toHaveText('수정한 날 순 ▾');
-  await sortBtn.click();
-  await expect(phMenu(page).locator('[data-nx-sort-set]')).toHaveText(['✓수정한 날 순', '내가 정한 순서']);
-  await phMenu(page).locator('[data-nx-sort-set="manual"]').click();
-  await expect(sortBtn).toHaveText('내가 정한 순서 ▾');
-  await expect.poll(() => s.server.value?.note_sort ?? null).toBe('manual');
-  // 같은 값: ⋯ 메뉴는 '수정한 날 순으로'를 되돌림 줄로 보여 준다.
-  await page.locator('.sf-tools [data-note-folder-more]').click();
-  await expect(page.locator('#noteDocMenu [data-nx-sort]')).toContainText('수정한 날 순으로');
-  await page.keyboard.press('Escape');
-  const top = await page.evaluate(() => { const h = document.querySelector('[data-nl-ph]').getBoundingClientRect(); return h.top - document.querySelector('#basketView').getBoundingClientRect().top; });
-  expect(top).toBeLessThanOrEqual(1);
+  await settle(page);
+  const log = await page.evaluate(() => window.__phLog.filter(k => k !== 'hidden'));
+  expect(log).toEqual(['nlPhRecent,nlPhNew']);
   expect(s.errors).toEqual([]);
 });
 
