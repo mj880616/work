@@ -1151,7 +1151,7 @@ test('TRASH 줄 밀기 412: 왼쪽 밀기 [되살리기]·[영구 삭제] 칸, �
   await expect(ends).toHaveCount(2);
   await expect(ends.nth(0)).toHaveAttribute('data-row-swipe-key','restore');
   await expect(ends.nth(1)).toHaveAttribute('data-row-swipe-key','purge');
-  await expect(ends.locator('.row-swipe-tx')).toHaveText(['되살리기','영구 삭제']);
+  await expect.poll(() => ends.evaluateAll(els => els.filter(e => !e.classList.contains('row-swipe-half')).map(e => e.getAttribute('aria-label')))).toEqual(['되살리기','영구 삭제']);
   await expect(list.locator('[data-ps3-trash-row="solo-1"] [data-ps3-trash-restore]')).toHaveText('되살리기');
   expect(state.trash.items.some(x=>x.id==='solo-1')).toBe(true);
   await tap(list.locator('[data-row-swipe-key="purge"]'));

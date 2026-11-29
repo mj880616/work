@@ -281,5 +281,5 @@ test('이름 고치는 칸 [이름 추천 받기][저장][취소]는 button.seco
     }
   }
   // 정리함의 넓은 단추 규칙(44px 상자)이 이 칸 단추를 덮지 않는다.
-  assert.match(read('../app/basket.css'), /#basketView button:not\([^)]*\.fr-acts \*\)/);
+  assert.match(read('../app/basket.css'), /#basketView button:not\([^)]*\.fr-acts \*[,)]/);
 });

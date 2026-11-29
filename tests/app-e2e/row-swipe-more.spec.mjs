@@ -100,7 +100,7 @@ test('저장한 글 390: 왼쪽 밀기 [수정][삭제] 두 칸, 끝까지 밀�
   const { s, errors, list } = await openReading(page, 390);
   await swipe(rdRow(list, RA), -60);
   await expect(ends(list)).toHaveCount(2);
-  await expect(ends(list)).toHaveText(['수정', '삭제']);
+  await expect.poll(() => ends(list).evaluateAll(els => els.filter(e => !e.classList.contains('row-swipe-half')).map(e => e.getAttribute('aria-label')))).toEqual(['수정', '삭제']); // ROW-밀기칸작게: 칸은 그림만, 이름은 aria-label
   await expect(ends(list).nth(0)).toHaveAttribute('data-row-swipe-key', 'edit');
   await expect(ends(list).nth(1)).toHaveAttribute('data-row-swipe-key', 'delete');
   await expect(ends(list).nth(1)).toHaveClass(/row-swipe-tone-danger/);

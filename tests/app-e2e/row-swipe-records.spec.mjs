@@ -52,7 +52,7 @@ test(`조직 관리 기록 폰 ${W}: 직접 쓴 기록 줄 왼쪽 밀기 [수정
   const row = host.locator('[data-wd-up="old-log"]');
   await expect(row).toBeVisible();
   const ends = await openCells(host, row);
-  await expect(ends.locator('.row-swipe-tx')).toHaveText(['수정', '삭제']);
+  await expect.poll(() => ends.evaluateAll(els => els.filter(e => !e.classList.contains('row-swipe-half')).map(e => e.getAttribute('aria-label')))).toEqual(['수정', '삭제']);
   await page.waitForTimeout(500);
   expect(await deletes(page)).toBe(0); await expect(page.locator('.kptu-ask')).toHaveCount(0);
   await tap(host.locator('[data-row-swipe-key="edit"]'));
@@ -74,7 +74,7 @@ test(`조직 관리 기록 폰 ${W}: 연결된 줄 왼쪽 밀기 [수정][삭제
   const { errors, host, ids } = await ready(page, 'organization');
   const row = host.locator(`[data-basket-link="${ids.link}"]`);
   const ends = await openCells(host, row);
-  await expect(ends.locator('.row-swipe-tx')).toHaveText(['수정', '삭제']);
+  await expect.poll(() => ends.evaluateAll(els => els.filter(e => !e.classList.contains('row-swipe-half')).map(e => e.getAttribute('aria-label')))).toEqual(['수정', '삭제']);
   await tap(host.locator('[data-row-swipe-key="edit"]'));
   await expect(row.locator('[data-link-summary-form]')).toBeVisible();
   await row.locator('[data-link-summary-cancel]').click(); await expect(row.locator('[data-link-summary-form]')).toHaveCount(0);
@@ -89,7 +89,7 @@ test(`사업 관리 진행 기록 폰 ${W}: 연결된 줄 왼쪽 밀기 [수정]
   const { errors, host, ids } = await ready(page, 'project');
   const row = host.locator(`[data-basket-link="${ids.link}"]`);
   const ends = await openCells(host, row);
-  await expect(ends.locator('.row-swipe-tx')).toHaveText(['수정', '삭제']);
+  await expect.poll(() => ends.evaluateAll(els => els.filter(e => !e.classList.contains('row-swipe-half')).map(e => e.getAttribute('aria-label')))).toEqual(['수정', '삭제']);
   await page.waitForTimeout(500); expect(await deletes(page)).toBe(0);
   await tap(host.locator('[data-row-swipe-key="edit"]'));
   await expect(row.locator('[data-link-summary-form]')).toBeVisible();
