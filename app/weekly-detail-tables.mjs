@@ -4,7 +4,7 @@
 //   from = 불러온·넣은 회의(겹침 참조 'meeting:<id>'). 그 회의는 제안에서 빠진다.
 // - 표 칸 = 실제 주간보고 한글 서식의 회의 결과 상자 칸(docs/design/weekly-hwpx-draft.md 92행 사실, 5줄 모양): 회의제목 · 일시/장소 · 참석자 · 내용 · 차기일정.
 //   한글 파일에는 그 사람 양식(profile.boxLabels)에 있는 칸 이름을 쓴다(같은 칸의 다른 이름 — 제목·회의 내용·*차기회의 — 만 있으면 그 이름). 다시 읽을 때 상자로 알아보게(template.mjs isBoxTable, 세 줄 이상).
-// - 제안: 이번 주 회의·활동(weekly 모델 meetings 줄 — 한 줄 업데이트·늘 빼는 종류는 이미 빠짐) 가운데 아직 표로 넣지 않고 빼지 않은 것. 답 저장은 지금 길(동작 기록 picks 칸 'details', take·drop·none).
+// - 제안: 이번 주 회의·활동(weekly 모델 meetings 줄 — 한 줄 기록·늘 빼는 종류는 이미 빠짐) 가운데 아직 표로 넣지 않고 빼지 않은 것. 답 저장은 지금 길(동작 기록 picks 칸 'details', take·drop·none).
 // 브라우저 저장소에 아무것도 두지 않는다. 내용은 업무 글이라 로그에 쓰지 않는다.
 import {cleanBody} from './record-window-model.mjs';
 import {nextPlanLines} from './business-area-model.mjs';
