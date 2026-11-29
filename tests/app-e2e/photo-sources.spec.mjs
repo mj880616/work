@@ -175,13 +175,15 @@ test.describe('폰 앱 412 · 모든 칩', () => {
     await expect(bodyEl.locator('[data-photos-box="onedrive"] .ft-box-toggle')).toHaveText('원드라이브');
     await expect(bodyEl.locator('[data-photos-box="phone"] .ft-box-toggle')).toHaveText('폰');
     await expect(bodyEl.locator('[data-photos-folder="S1"]')).toBeVisible();
-    await expect(bodyEl.locator('[data-photos-pf]')).toHaveCount(2);
+    // PHOTO-폰폴더나무: 폰 폴더는 경로로 만든 나무 — 'DCIM'·'Pictures' 묶음 줄(펼친 채 시작) 아래에 사진이 든 폴더 줄.
+    await expect(bodyEl.locator('[data-photos-pf]:not([data-photos-pf-group])')).toHaveCount(2);
+    await expect(bodyEl.locator('[data-photos-pf][data-photos-pf-group]')).toHaveCount(2);
     // 원드라이브 끄기: 폰 폴더만(원드라이브 폴더·⋯·새 폴더 없음).
     await pickSource(page, 'onedrive');
     await expect(srcPick(page)).toHaveAttribute('aria-label', '가져올 곳: 폰 폴더');
     await expect(bodyEl.locator('[data-photos-folder]')).toHaveCount(0);
     await expect(bodyEl.locator('[data-photos-fx-more], [data-photos-fx-new]')).toHaveCount(0);
-    await expect(bodyEl.locator('[data-photos-pf] .ft-main')).toHaveText(['Camera2', 'Screenshots2']);
+    await expect(bodyEl.locator('[data-photos-pf] .ft-main')).toHaveText(['DCIM', 'Camera2', 'Pictures', 'Screenshots2']);
     // 폰 폴더 ⋯ [이 폴더로 들어가기] → 그 폴더만(사진 격자), 뒤로가기로 나무(S69-99: 두 손가락은 줄 크기).
     await bodyEl.locator('[data-photos-pf="DCIM/Camera/"] [data-photos-pf-more]').click();
     await page.locator('#photosPhoneFolderMenu [data-pfm-enter]').click();
@@ -189,7 +191,7 @@ test.describe('폰 앱 412 · 모든 칩', () => {
     await expect.poll(() => bodyEl.locator('[data-photos-open]').evaluateAll(els => els.map(e => e.dataset.photosId))).toEqual(['ph:1', 'ph:2']);
     expect(state.phoneReads.some(p => /page\?.*folder=DCIM%2FCamera%2F/.test(p))).toBe(true);
     await page.goBack();
-    await expect(bodyEl.locator('[data-photos-pf]')).toHaveCount(2);
+    await expect(bodyEl.locator('[data-photos-pf]:not([data-photos-pf-group])')).toHaveCount(2);
     // [휴지통]: 원드라이브 휴지통을 읽지 않고 안내 한 줄.
     const trashReads = state.edge.filter(a => a === 'trash-list').length;
     await tab('trash');

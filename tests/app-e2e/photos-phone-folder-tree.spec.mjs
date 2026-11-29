@@ -1,0 +1,124 @@
+import { test, expect } from '@playwright/test';
+import { openHome } from './helpers/home-entry.mjs';
+import { installViewPrefsServer } from './helpers/view-prefs-server.mjs';
+import { clickView } from './helpers/shell-navigation.mjs';
+// PHOTO-폰폴더나무(2026-11-29 사용자 "트리 모양 ㄱ"): 사진 [폴더] '폰' 상자의 폴더 줄을 경로(relative_path)로 나무 모양으로.
+// 원드라이브 나무와 같은 줄(ftFolderRowHtml depth)·같은 규칙(누르면 그 자리 펼치기·접기, 하위 폴더 + 처음 몇 장). 사진이 직접 없는 중간 폴더는 묶음 줄(장수 비움, 펼친 채 시작).
+// 네트워크 없음(지어낸 서버·지어낸 앱 다리), 사진은 1×1 그림.
+const SB = 'https://xmlkxfjeagycwttklxjw.supabase.co';
+const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DwHwAFAAH/q842iQAAAABJRU5ErkJggg==', 'base64');
+const ANDROID = 'Mozilla/5.0 (Linux; Android 14; wv) AppleWebKit/537.36 Chrome/141.0 Mobile Safari/537.36 KPTUAndroid/0.4.13';
+const KEY = 'PhoneKeyForTest_0123456789';
+const AB = 'A/B/', ABC = 'A/B/C/', D = 'D/';
+const PHONE = [
+  { id: '1', name: 'IMG_1.jpg', day: '2026-10-31', taken_at: '2026-10-31T03:00:00.000Z', size_bytes: 10, folder: AB },
+  { id: '2', name: 'IMG_2.jpg', day: '2026-10-30', taken_at: '2026-10-30T03:00:00.000Z', size_bytes: 20, folder: ABC },
+  { id: '3', name: 'IMG_3.jpg', day: '2026-10-29', taken_at: '2026-10-29T03:00:00.000Z', size_bytes: 30, folder: D },
+].map(m => ({ ...m, approx: false, kind: 'photo', width: 10, height: 10, duration_ms: null, screenshot: false, uploaded_at: m.taken_at }));
+
+async function fixture(page, initial, options = {}) {
+  const state = { errors: [], hides: [] };
+  page.on('pageerror', e => state.errors.push(e.message));
+  await page.addInitScript(() => { window.KPTUOdWarm = { run: () => null }; });
+  await page.addInitScript(key => {
+    const listeners = [];
+    const prev = window.KPTUAppShell;
+    window.KPTUAppShell = {
+      postMessage(m) {
+        if (m === 'photos:hello' || m === 'photos:ask') setTimeout(() => listeners.forEach(fn => fn({ data: `photos:state:{"access":"full","key":"${key}","trash":true,"hide":true,"ops":true}` })), 0);
+        prev?.postMessage?.(m);
+      },
+      addEventListener(type, fn) { if (type === 'message') listeners.push(fn); prev?.addEventListener?.(type, fn); },
+    };
+  }, KEY);
+  const prefs = await installViewPrefsServer(page, initial, {});
+  await openHome(page, { beforeLoad: async () => {
+    await page.route(u => u.origin === SB && u.pathname === '/rest/v1/app_diary_stars', r => r.fulfill({ json: [] }));
+    await page.route(u => u.origin === SB && u.pathname === '/rest/v1/app_photo_tags', r => r.fulfill({ json: [] }));
+    await page.route(u => u.origin === SB && u.pathname === '/functions/v1/onedrive-photos', r => {
+      const body = r.request().postDataJSON();
+      if (body.action === 'status') return r.fulfill({ json: { configured: true, connected: false } });
+      return r.fulfill({ status: 400, json: { error: 'action_invalid' } });
+    });
+    // 앱이 WebView 안에서 답하는 폰 사진: hide(끈 폴더 JSON 배열)에 든 폴더 사진은 뺀다(앱 0.4.1+와 같음).
+    await page.route('**/__phone/**', r => {
+      const u = new URL(r.request().url());
+      if (!u.pathname.includes(`/__phone/${KEY}/`)) return r.fulfill({ status: 404, body: '' });
+      const hide = JSON.parse(u.searchParams.get('hide') || '[]');
+      if (u.pathname.endsWith('/page')) {
+        state.hides.push(hide);
+        const folder = u.searchParams.get('folder');
+        const list = PHONE.filter(m => (folder === null ? !hide.includes(m.folder) : m.folder === folder || m.folder === (options.alias || {})[folder]));
+        return r.fulfill({ json: { items: list.map(({ folder: _f, ...m }) => m), next: null, total: list.length } });
+      }
+      if (u.pathname.endsWith('/folders')) return r.fulfill({ json: { folders: (options.folders || [
+        { id: AB, name: 'B', count: 1, cover: PHONE[0] },
+        { id: ABC, name: 'C', count: 1, cover: PHONE[1] },
+        { id: D, name: 'D', count: 1, cover: PHONE[2] },
+      ]) } });
+      if (u.pathname.endsWith('/months')) return r.fulfill({ json: { months: { '2026-10': 3 } } });
+      if (u.pathname.endsWith('/days')) return r.fulfill({ json: { days: {} } });
+      if (u.pathname.includes('/thumb/')) return r.fulfill({ status: 200, contentType: 'image/png', body: PNG });
+      return r.fulfill({ status: 404, body: '' });
+    });
+  } });
+  return { state, prefs };
+}
+async function openPhotos(page) {
+  await clickView(page, 'photos');
+  await expect(page.locator('#photosView')).toBeVisible();
+}
+const BASE = { photo_sources_phone: { onedrive: false, phone: true } };
+const rows = page => page.locator('#photosRoot [data-photos-box="phone"] [data-photos-pf]');
+const rowOf = (page, path) => page.locator(`#photosRoot [data-photos-pf="${path}"]`);
+// 줄마다 [경로, 깊이(--ft-depth), 장수 글자, 묶음 줄인가].
+const shape = page => rows(page).evaluateAll(els => els.map(e => [e.dataset.photosPf, e.style.getPropertyValue('--ft-depth').trim(), e.querySelector('.ft-num')?.textContent || '', e.hasAttribute('data-photos-pf-group')]));
+async function openFolders(page) {
+  await openPhotos(page);
+  // 화면 열 때 줄 수가 바뀌지 않는지: [폴더]를 고른 순간부터 폰 상자 줄 수를 모두 적는다(처음 평평하게 그렸다가 나무로 바꾸면 수가 달라진다).
+  await page.evaluate(() => {
+    window.__pfCounts = [];
+    const note = () => { const n = document.querySelectorAll('#photosRoot [data-photos-box="phone"] [data-photos-pf]').length; if (n && window.__pfCounts.at(-1) !== n) window.__pfCounts.push(n); };
+    new MutationObserver(note).observe(document.body, { subtree: true, childList: true });
+  });
+  await page.locator('[data-sf-tools="photos"] [data-photos-view]').selectOption('folders');
+}
+
+for (const vp of [{ name: '폰 390', width: 390, height: 844 }, { name: '폴드 880', width: 880, height: 1000 }]) {
+  test.describe(`PHOTO-폰폴더나무 ${vp.name}`, () => {
+    test.use({ viewport: { width: vp.width, height: vp.height }, userAgent: ANDROID, hasTouch: true, isMobile: true });
+
+    test('경로로 나무: 묶음 줄 A(장수 비움, 펼친 채) › B › C 들여쓰기, D는 맨 위 · 줄 수는 처음부터 그대로', async ({ page }) => {
+      const { state } = await fixture(page, BASE);
+      await openFolders(page);
+      await expect.poll(() => shape(page)).toEqual([['A/', '0', '', true], [AB, '1', '1', false], [D, '0', '1', false]]);
+      expect(await page.evaluate(() => window.__pfCounts)).toEqual([3]);
+      // B 누르기 = 그 자리 펼치기: 하위 C(깊이 2) + B 처음 몇 장.
+      await rowOf(page, AB).locator('[data-photos-ftog]').click();
+      await expect.poll(() => shape(page)).toEqual([['A/', '0', '', true], [AB, '1', '1', false], [ABC, '2', '1', false], [D, '0', '1', false]]);
+      await expect(page.locator(`#photosRoot [data-photos-strip="p:${AB}"] .photos-fx-thumb`)).toHaveCount(1);
+      await expect(rowOf(page, AB).locator('[data-photos-ftog]')).toHaveAttribute('aria-expanded', 'true');
+      // 묶음 줄 A 누르기 = 접기(안 줄이 모두 빠짐), 다시 누르면 펼친 자리 그대로.
+      await rowOf(page, 'A/').locator('[data-photos-ftog]').click();
+      await expect.poll(() => shape(page)).toEqual([['A/', '0', '', true], [D, '0', '1', false]]);
+      await rowOf(page, 'A/').locator('[data-photos-ftog]').click();
+      await expect.poll(() => shape(page).then(s => s.map(r => r[0]))).toEqual(['A/', AB, ABC, D]);
+      // 묶음 줄 ⋯: 들어갈 사진이 없어 [이 폴더로 들어가기]가 없다. 사진이 든 폴더 ⋯는 첫 줄이 들어가기.
+      await rowOf(page, 'A/').locator('[data-photos-pf-more]').click();
+      await expect(page.locator('#photosPhoneFolderMenu')).toBeVisible();
+      await expect(page.locator('#photosPhoneFolderMenu [data-pfm-enter]')).toHaveCount(0);
+      await page.keyboard.press('Escape');
+      await expect(page.locator('#photosPhoneFolderMenu')).toBeHidden();
+      // 묶음 줄 아래 사진 줄은 읽지 않는다(사진이 직접 없음).
+      expect(state.errors).toEqual([]);
+    });
+
+    test('옛 앱(경로 없는 폴더 id)은 지금처럼 한 층', async ({ page }) => {
+      const folders = [{ id: 'Camera', name: 'Camera', count: 1, cover: PHONE[0] }, { id: 'Shots', name: '스크린샷', count: 1, cover: PHONE[1] }];
+      const { state } = await fixture(page, BASE, { folders });
+      await openFolders(page);
+      await expect.poll(() => shape(page)).toEqual([['Camera', '0', '1', false], ['Shots', '0', '1', false]]);
+      expect(state.errors).toEqual([]);
+    });
+  });
+}

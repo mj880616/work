@@ -1572,3 +1572,11 @@ PC(1024px~) 담당조직 상세 칸만 바꾼다. 왼쪽 조직 목록과 폰·7
 - 창 주인 하나: `app/task-due-pick.js`(⋯ [기한 바꾸기]가 있는 모든 화면 — 할 일 화면·홈·업무일지·연결 할 일·달력). 줄 글자·날짜 계산은 `task-due.mjs` duePickRows 한 곳. 저장 길·되돌리기 알림은 그대로(`task-inline.js` moveDue, `google-tasks.js` pickTaskDue).
 - 승인 시안 글: `docs/design/approved/due-picker-sheet.md`. 시험: `tests/app-e2e/task-due-pick.spec.mjs`(폰 412·폴드 690·PC 1280), `tests/task-due-pick.test.mjs`.
 
+## PHOTO-폰폴더나무 (FOLDER-나무새기준 더하기, 2026-11-29 사용자 결정)
+
+- 결정 원문: 사용자 "사진 폴더에서 특정 폴더를 다른 폴더의 하위 폴더로 이동 해도 그 관계가 안보이도록 설정된게 맞아 현재?" → CC 답(폰 앱은 사진 든 폴더마다 평평한 목록, 경로로 나무를 만들 수 있다) → 사용자 "트리 모양 ㄱ".
+- 한 줄: 사진 [폴더] '폰' 상자의 폴더 줄은 앱이 주는 폴더 경로(relative_path)로 만든 나무다 — 원드라이브 나무와 같은 걷기(`photos-model.mjs` `walkFolderTree`)·같은 줄(`ftFolderRowHtml` depth)·같은 누르기(그 자리 펼치기·접기, 하위 폴더 + 처음 몇 장 + 'n장 더 보기').
+- 사진이 직접 없는 중간 폴더(예: DCIM, Pictures)는 경로에서 만든 **묶음 줄**: 장수 비움(0으로 보이면 빈 폴더로 읽혀서), 펼친 채 시작(안에 폴더만 있어 접혀 있으면 지금까지 보이던 폴더가 한 번 더 눌러야 보임 — 접은 묶음만 화면 메모리에 기억), 펼치면 하위 폴더만(처음 몇 장 줄 없음), 켜기·끄기·[이 폴더로 들어가기] 없음, ⋯에는 새 하위 폴더·이름 바꾸기·옮기기…·삭제(앱이 경로 앞부분으로 바꾸므로 그 아래 폴더가 함께 간다).
+- 순서는 지금처럼 앱 순서(최근 사진 순) 그대로, 묶음 줄은 그 안 첫 폴더 자리. 끄기·장수는 그대로, 서버 저장 없음(보기 계산만). 옛 앱(경로 모양이 아닌 폴더 id)은 한 층 그대로.
+- 계산: `phone-folders-model.mjs` `phoneFolderTree`(평평한 목록 → 원드라이브와 같은 나무 모양 {src:'ph', top, folders}). 시험: `tests/phone-folder-tree.test.mjs`, `tests/app-e2e/photos-phone-folder-tree.spec.mjs`(폰 390·폴드 880).
+- 남음: PC(1200px~) 사진 왼쪽 나무의 '폰' 묶음은 아직 한 층(넓은 화면 나무는 다른 그리기 길 `phoneGroupHtml`) — 다음 PR.

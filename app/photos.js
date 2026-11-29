@@ -35,7 +35,7 @@ import {keptItems, keptFilter, keptInFolder, keptMerge, deletePlan, deleteChoice
 import {phonePhotos} from './phone-photos.js';
 import {within, isLoadTimeout, onResume} from './load-deadline.js';
 import {keptText, COPY_BATCH, LOG_BATCH, copyPairs, copyCheckPair} from './photo-keep-model.mjs';
-import {parsePhoneOff, phoneOffValue, remapPhoneOff, knownAfterOff, remapPhoneKnown, knownWith, cleanPhoneName, isPhoneMovable, isPhoneTrashable, newPhonePath, renamedPhonePath, movedPhonePath, phonePickRows, phoneOpText, phoneTrashText} from './phone-folders-model.mjs';
+import {parsePhoneOff, phoneOffValue, remapPhoneOff, knownAfterOff, remapPhoneKnown, knownWith, cleanPhoneName, isPhoneMovable, isPhoneTrashable, newPhonePath, renamedPhonePath, movedPhonePath, phonePickRows, phoneOpText, phoneTrashText, phoneFolderTree, phoneTreeTotal, PHONE_TREE_TOP} from './phone-folders-model.mjs';
 import {syncPhoneFolders, quickPhoneFolders, onPhoneFoldersLateAdded, savePhoneKnown, currentPhoneKnown} from './phone-folders-sync.js';
 import {parseSources, sourcesValue, toggleSource, sourceButtons, activeSources, activeCount, mergeSources, mergeDays, mergeMonths, daysFromItems, phoneIdOfKey, phoneErrorText, SOURCE_TEXT,
   gdriveToItem, gdriveBefore, gdriveFrom, gdriveKey, gdriveErrorText, gdriveCode, gdriveNeedsReconnect, gdriveState, GDRIVE_RECONNECT, gdriveLinkMode} from './photo-sources-model.mjs';
@@ -75,7 +75,7 @@ import {folderLook} from './folder-prefs.js'; // FOLDER-순서·색 ③-2: 폴�
 import {applyAlbumLook} from './folder-prefs-data.js';
 import {folderIconHtml, colorChoiceHtml, createColorMode} from './folder-look.js';
 import {albumStepPlan, albumOrderOf} from './folder-look-model.mjs';
-import {setFolderOrderLook, photoFolderRows, photoFolderTrail, photoSubfolders, photoFolderById, photoFolderSubtree, photoMoveTargets, cleanPhotoFolderName, moveUndoGroups, folderErrorText,
+import {setFolderOrderLook, photoFolderRows, photoFolderTrail, photoSubfolders, walkFolderTree, photoFolderById, photoFolderSubtree, photoMoveTargets, cleanPhotoFolderName, moveUndoGroups, folderErrorText,
   cleanTagName, sameTag, albumCards, albumForSources, folderPlaceLabels, odFolderPlace, phoneFolderPlace,
   validAlbumView, stepAlbumView, albumPeriod, ALBUM_VIEW_TEXT, gdriveFolderTree, folderCountText, GDRIVE_TOP} from './photos-model.mjs';
 import {notify, askConfirm, askChoice} from './small-notice.js';
@@ -239,6 +239,8 @@ const openSet = new Set();
 // FOLDER-나무새기준 ③: 폰 [폴더] 첫 화면 나무 — 펼친 폴더(열쇠 'o:원드라이브 id'·'p:폰 폴더 id'), 접은 상자, 폴더 안 처음 몇 장(열쇠 → {items, state}),
 // 맨 위 폴더만 보기(fxTopFocus), 두 손가락으로 그 폴더만 보기 전 화면 위치(fxBack). 모두 화면 메모리만(기기 저장 없음).
 const fxOpen = new Set(), fxInline = new Map();
+// PHOTO-폰폴더나무: 폰 경로 묶음 줄(사진이 직접 없는 중간 폴더)은 펼친 채 시작한다(안에 폴더만 있어 접혀 있으면 한 번 더 눌러야 지금까지 보이던 폴더가 보임). 접은 묶음만 기억(화면 메모리).
+const fxGroupShut = new Set();
 let fxTopFocus = false, fxBack = null;
 // [폴더] 폰 묶음(PHOTO-출처모든칩): pFolders(앱 folders 읽기, null = 아직, false = 옛 앱이라 없음), pAt(보는 폰 폴더 relative_path 또는 null), 그 폴더 사진 pItems.
 let pFolders = null, pFoldersFailed = '', pFoldersLoading = null, pAt = null, pFor = null, pItems = [], pNext = 0, pEnded = false, pLoading = null, pFailed = '';
@@ -2319,6 +2321,8 @@ function loadPhoneFolder(id) {
 // 폰 폴더 + 아직 사진을 옮겨 넣지 않은 새 폴더(이 화면 메모리만, 장수 0).
 const phoneFolderList = () => [...(pFolders || []), ...pPending.filter(x => !(pFolders || []).some(f => f.id === x.id))];
 const phoneFolderOf = id => phoneFolderList().find(f => f.id === id) || null;
+// 폰 나무 줄 하나(사진이 든 폴더 또는 경로에서 만든 묶음 줄 — PHOTO-폰폴더나무). ⋯ 메뉴·지우기·이름 바꾸기가 쓴다.
+const phoneNodeOf = id => phoneFolderOf(id) || (typeof id === 'string' && id !== PHONE_TREE_TOP ? phoneFolderTree(phoneFolderList()).folders.find(f => f.id === id) || null : null);
 // PHOTO-폴더스위치: 폰 폴더 줄도 원드라이브 줄과 같은 모양 [📁 이름 | 장수 | 스위치 | ⋯](스위치·⋯는 앱 0.4.1+).
 const phoneSwHtml = f => switchHtml('ph:' + f.id, f.name, !phoneOff.has(f.id)).replace('data-photos-fx-sw=', 'data-photos-pf-sw=');
 function phoneFolderRowHtml(f, {wide}) {
@@ -2446,28 +2450,25 @@ function fxFillStrips() {
   }
 }
 function fxOdRowsHtml() {
-  const out = [], seen = new Set(), whole = !!tree?.whole, cards = cardWide();
-  const walk = (parent, depth) => {
-    for (const f of photoSubfolders(tree, parent)) {
-      if (seen.has(f.id) || depth > 200) continue;
-      seen.add(f.id);
-      const key = fxKey('o', f.id), kids = photoSubfolders(tree, f.id).length > 0, open = fxOpen.has(key);
-      // FOLD-넓은화면 C: 맨 위 단계 폴더는 카드(표지 칸 + 카드 안 스위치). 꺼 둔 폴더는 흐리게(스위치가 상태를 보여 '끔' 글자는 두지 않음).
-      const card = cards && depth === 0, isOff = whole && f.enabled === false;
-      // UI-폴더이름펼치기(명진 11/24 18:09): 빈 폴더도 그 자리에서 펼친다 — 펼친 표시 + 안에 '빈 폴더' 한 줄(들어가지 않음).
-      const empty = !kids && f.count === 0;
-      const row = ftFolderRowHtml({name:f.name, count:fxCount(f.count), countLabel:Number.isInteger(f.count) ? `사진 ${f.count}장` : '', depth, open, hasContent:kids || f.count !== 0 || open,
-        color:folderLook.color('od', f.id), off:card ? false : isOff, rowAttrs:{'data-photos-folder':f.id, 'data-ft-key':key}, mainAttrs:{'data-photos-ftog':key},
-        className:card ? `photos-fx-card${isOff ? ' ft-off' : ''}${whole ? ' has-sw' : ''}` : '', lead:card ? coverHtml(key, !isOff && f.count !== 0) : '',
-        more:{attrs:{'data-photos-fx-more':f.id}, label:`${f.name} 폴더 메뉴`, className:'nx-more'}});
-      out.push(card && whole ? cardWithSwitch(row, switchHtml(f.id, f.name, !isOff)) : row);
-      if (open && empty) out.push(ftEmptyRowHtml({depth:depth + 1, attrs:{'data-ft-parent':key}}));
-      else if (open) { walk(f.id, depth + 1); out.push(fxStripHtml(key, depth + 1, f.count)); }
-    }
-  };
-  walk(tree.top.id, 0);
+  const out = [], whole = !!tree?.whole, cards = cardWide();
+  walkFolderTree(tree, tree.top.id, (f, depth, kids) => {
+    const key = fxKey('o', f.id), open = fxOpen.has(key);
+    // FOLD-넓은화면 C: 맨 위 단계 폴더는 카드(표지 칸 + 카드 안 스위치). 꺼 둔 폴더는 흐리게(스위치가 상태를 보여 '끔' 글자는 두지 않음).
+    const card = cards && depth === 0, isOff = whole && f.enabled === false;
+    // UI-폴더이름펼치기(명진 11/24 18:09): 빈 폴더도 그 자리에서 펼친다 — 펼친 표시 + 안에 '빈 폴더' 한 줄(들어가지 않음).
+    const empty = !kids && f.count === 0;
+    const row = ftFolderRowHtml({name:f.name, count:fxCount(f.count), countLabel:Number.isInteger(f.count) ? `사진 ${f.count}장` : '', depth, open, hasContent:kids || f.count !== 0 || open,
+      color:folderLook.color('od', f.id), off:card ? false : isOff, rowAttrs:{'data-photos-folder':f.id, 'data-ft-key':key}, mainAttrs:{'data-photos-ftog':key},
+      className:card ? `photos-fx-card${isOff ? ' ft-off' : ''}${whole ? ' has-sw' : ''}` : '', lead:card ? coverHtml(key, !isOff && f.count !== 0) : '',
+      more:{attrs:{'data-photos-fx-more':f.id}, label:`${f.name} 폴더 메뉴`, className:'nx-more'}});
+    out.push(card && whole ? cardWithSwitch(row, switchHtml(f.id, f.name, !isOff)) : row);
+    if (open && empty) { out.push(ftEmptyRowHtml({depth:depth + 1, attrs:{'data-ft-parent':key}})); return false; }
+    return open && (() => out.push(fxStripHtml(key, depth + 1, f.count)));
+  });
   return out.join('');
 }
+// PHOTO-폰폴더나무(2026-11-29 사용자 "트리 모양 ㄱ"): 폰 폴더도 경로(relative_path)로 만든 나무를 원드라이브와 같은 걷기(walkFolderTree)·같은 줄로 그린다.
+// 사진이 직접 없는 중간 폴더(예: DCIM)는 경로에서 만든 묶음 줄 — 장수 비움, 펼치면 하위 폴더만(처음 몇 장 줄 없음), 스위치 없음. 옛 앱(경로 없는 id)은 한 층 그대로.
 function fxPhoneRowsHtml() {
   if (pFolders === false) return '';
   if (!pFolders) {
@@ -2475,17 +2476,21 @@ function fxPhoneRowsHtml() {
     const r = run; loadPhoneFolders().then(() => { if (current(r) && tab === 'folders') renderFolders(); });
     return waitHtml({rows:2, h:36});
   }
-  const list = phoneFolderList(), sw = phoneSw(), cards = cardWide();
+  const list = phoneFolderList(), sw = phoneSw(), cards = cardWide(), out = [];
   if (!list.length) return emptyHtml('폰 폴더 없음');
-  return list.map(f => {
-    const key = fxKey('p', f.id), open = fxOpen.has(key), more = true; // ⋯ 첫 줄 [이 폴더로 들어가기] — 폴더 이름 누르기는 펼치기·접기만(UI-폴더이름펼치기)
-    const canSw = sw && !f.pending, isOff = canSw && phoneOff.has(f.id);
-    const row = ftFolderRowHtml({name:f.name, count:fxCount(f.count), countLabel:Number.isInteger(f.count) ? `사진 ${f.count}장` : '', depth:0, open, hasContent:f.count !== 0 || open,
-      off:cards ? false : isOff, rowAttrs:{'data-photos-pf':f.id, 'data-ft-key':key}, mainAttrs:{'data-photos-ftog':key},
-      className:cards ? `photos-fx-card${isOff ? ' ft-off' : ''}${canSw ? ' has-sw' : ''}` : '', lead:cards ? coverHtml(key, !isOff && f.count !== 0 && !f.pending) : '',
-      more:more ? {attrs:{'data-photos-pf-more':f.id}, label:`${f.name} 폴더 메뉴`, className:'nx-more'} : null});
-    return (cards && canSw ? cardWithSwitch(row, phoneSwHtml(f)) : row) + (!open ? '' : f.count === 0 ? ftEmptyRowHtml({depth:1, attrs:{'data-ft-parent':key}}) : fxStripHtml(key, 1, f.count));
-  }).join('') + newCardHtml(phoneNewHtml());
+  walkFolderTree(phoneFolderTree(list), PHONE_TREE_TOP, (f, depth, kids) => {
+    const key = fxKey('p', f.id), open = f.group ? !fxGroupShut.has(key) : fxOpen.has(key), card = cards && depth === 0; // ⋯ 첫 줄 [이 폴더로 들어가기] — 폴더 이름 누르기는 펼치기·접기만(UI-폴더이름펼치기)
+    const canSw = sw && !f.pending && !f.group, isOff = canSw && phoneOff.has(f.id);
+    const row = ftFolderRowHtml({name:f.name, count:f.group ? null : fxCount(f.count), countLabel:Number.isInteger(f.count) ? `사진 ${f.count}장` : '', depth, open, hasContent:kids || f.count !== 0 || open,
+      off:card ? false : isOff, rowAttrs:{'data-photos-pf':f.id, 'data-ft-key':key, ...(f.group ? {'data-photos-pf-group':'1'} : {})}, mainAttrs:{'data-photos-ftog':key},
+      className:card ? `photos-fx-card${isOff ? ' ft-off' : ''}${canSw ? ' has-sw' : ''}` : '', lead:card ? coverHtml(key, !isOff && !f.group && f.count !== 0 && !f.pending) : '',
+      more:{attrs:{'data-photos-pf-more':f.id}, label:`${f.name} 폴더 메뉴`, className:'nx-more'}});
+    out.push(card && canSw ? cardWithSwitch(row, phoneSwHtml(f)) : row);
+    if (!open) return false;
+    if (!kids && !f.group && f.count === 0) { out.push(ftEmptyRowHtml({depth:depth + 1, attrs:{'data-ft-parent':key}})); return false; }
+    return f.group ? true : () => out.push(fxStripHtml(key, depth + 1, f.count));
+  });
+  return out.join('') + newCardHtml(phoneNewHtml());
 }
 const fxBox = (src, head, body, tail = '') => ftBoxHtml({head, body, tail, collapsible:true, open:!boxShut('photos', src), toggleAttrs:{'data-photos-fxbox':src}, attrs:{'data-photos-box':src}, label:head.replace(/<[^>]+>/g, '')});
 function fxBoxesHtml(u) {
@@ -2784,7 +2789,7 @@ function followPhone(from, to) {
   else if (known) savePhoneKnown(known);
 }
 async function renamePhoneFolder(anchor, id) {
-  const f = phoneFolderOf(id); if (!f || !isPhoneMovable(id)) return notify('이 폴더는 이름을 바꿀 수 없어요(DCIM·Pictures 아래만).', {error:true});
+  const f = phoneNodeOf(id); if (!f || !isPhoneMovable(id)) return notify('이 폴더는 이름을 바꿀 수 없어요(DCIM·Pictures 아래만).', {error:true});
   const raw = await askName('폰 폴더 이름', f.name); if (raw === null) return;
   const name = cleanPhoneName(raw), to = name ? renamedPhonePath(id, name) : '';
   if (!to) return notify('폴더 이름을 확인해 주세요(1~60자, / \\ 없이).', {error:true});
@@ -2797,14 +2802,14 @@ async function movePhoneFolder(anchor, id, into) {
   await phoneOpGo(anchor, {op:'movefolder', from:id, into}, r => `폴더를 옮겼어요(${r.count}장)`, r => followPhone(id, r.path || to));
 }
 async function trashPhoneFolder(anchor, id) {
-  const f = phoneFolderOf(id); if (!f) return;
+  const f = phoneNodeOf(id); if (!f) return;
   if (f.pending) { pPending = pPending.filter(x => x.id !== id); if (pAt === id) pAt = null; return renderFolders(); }
   if (!isPhoneTrashable(id)) return notify('이 폴더는 삭제할 수 없어요.', {error:true});
   // S52-06: 폴더째 지우기는 한 장씩 고를 수 없고 폴더 안 사진의 원드라이브 백업을 미리 확인하지 않으므로, 늘 체크해야만 지운다.
   // (S71-25 PHOTO-정리삭제: 예전에는 [정리]가 읽어 둔 폰 사진으로 백업 없음 수를 셌다 — 그 기능을 지워 여기서는 늘 '확인하지 못함'.)
   const check = {label:'백업을 확인하지 못한 채로 삭제', checked:false};
   const how = '원드라이브 백업 여부를 확인하지 못했어요';
-  if (!await askConfirm(anchor, {text:`'${f.name}' 폴더를 삭제할까요?`, note:`안의 사진 ${f.count}장(하위 폴더 포함)이 폰 휴지통으로 가요(갤러리 앱에서 30일 안에 되살림) · ${how}`, ok:'삭제', danger:true, check, needCheck:true})) return;
+  if (!await askConfirm(anchor, {text:`'${f.name}' 폴더를 삭제할까요?`, note:`안의 사진 ${phoneTreeTotal(phoneFolderList(), id)}장(하위 폴더 포함)이 폰 휴지통으로 가요(갤러리 앱에서 30일 안에 되살림) · ${how}`, ok:'삭제', danger:true, check, needCheck:true})) return;
   await phoneOpGo(anchor, {op:'trashfolder', from:id}, r => `폴더를 삭제했어요(${r.count}장 폰 휴지통)`, () => followPhone(id, null));
 }
 async function movePhonePhotos(anchor, list, to) {
@@ -2905,8 +2910,10 @@ function folderClick(b) {
   if (b.matches('[data-photos-ftog]')) {
     // UI-폴더이름펼치기(명진 11/24 18:09): 폴더 이름 누르기 = 늘 그 자리 펼치기·접기(빈 폴더도 펼쳐 '빈 폴더' 한 줄). 그 폴더만 보기는 ⋯ 첫 줄 [이 폴더로 들어가기]만
     //  (전의 OPS-빠진일2차 1 '하위 없는 폴더 = 한 번에 그 폴더만'은 없앴다).
-    const k = b.dataset.photosFtog;
-    if (fxOpen.has(k)) fxOpen.delete(k); else fxOpen.add(k); renderFolders(); return true;
+    const k = b.dataset.photosFtog, shut = b.closest('[data-photos-pf-group]') ? fxGroupShut : null;
+    if (shut) { if (shut.has(k)) shut.delete(k); else shut.add(k); }
+    else if (fxOpen.has(k)) fxOpen.delete(k); else fxOpen.add(k);
+    renderFolders(); return true;
   }
   if (b.matches('[data-photos-fxbox]')) { toggleBoxShut('photos', b.dataset.photosFxbox); renderFolders(); return true; } // S52-14: 상자 접힘은 서버 view_prefs.box_shut(box-fold.js)
   if (b.matches('[data-photos-fx-focus]')) { fxFocus(b.dataset.photosFxFocus); return true; }
@@ -3461,10 +3468,11 @@ const menuEnter = (kind, id, go) => (!treeWide() && fxTreeShown() ? fxFocus(fxKe
 const phoneFolderMenu = createAnchoredMenu({id:'photosPhoneFolderMenu', className:'od-link-menu', label:'폰 폴더 메뉴', historyKey:'kptuPhotosPhoneFolderMenu',
   key:t => t.dataset.photosPfMore || '',
   render:id => {
-    const f = phoneFolderOf(id), can = phoneOps() && !!f, mov = can && isPhoneMovable(id);
-    const sw = phoneSw() && f && !f.pending && !treeWide() ? menuBtn('data-pfm-sw', phoneOff.has(id) ? '켜기(사진에 보이기)' : '끄기(사진에 안 보이기)') : '';
+    const f = phoneNodeOf(id), can = phoneOps() && !!f, mov = can && isPhoneMovable(id);
+    const sw = phoneSw() && f && !f.pending && !f.group && !treeWide() ? menuBtn('data-pfm-sw', phoneOff.has(id) ? '켜기(사진에 보이기)' : '끄기(사진에 안 보이기)') : '';
     // UI-폴더누르기한규칙·UI-폴더이름펼치기(11/24): 폴더 줄에는 ⋯가 늘 있고 첫 줄이 들어가기(앱이 옛 판이면 이 항목 + 켜기·끄기뿐).
-    const enter = f ? menuBtn('data-pfm-enter', FOLDER_ENTER_LABEL) : '';
+    // 경로에서 만든 묶음 줄(사진이 직접 없음)은 들어갈 사진이 없어 들어가기·켜기·끄기가 없다(PHOTO-폰폴더나무).
+    const enter = f && !f.group ? menuBtn('data-pfm-enter', FOLDER_ENTER_LABEL) : '';
     if (!phoneOps()) return enter + sw;
     return [enter, sw, can ? menuBtn('data-pfm-new', '새 하위 폴더') : '', mov ? menuBtn('data-pfm-rename', '이름 바꾸기') : '', mov && !f.pending ? menuBtn('data-pfm-move', '옮기기…') : '',
       f ? delBtn('data-pfm-delete', folderDeleteOff('phone', {ops: phoneOps(), trashable: !!f.pending || isPhoneTrashable(id)})) : '', mov || !can ? '' : '<p class="od-link-status">DCIM·Pictures 아래 폴더만 이름·위치를 바꿀 수 있어요</p>'].join('');
@@ -3996,7 +4004,7 @@ window.addEventListener('kptu:session-changed', () => {
   descById.clear(); descAsked.clear();
   gd = {allowed:false, problem:'', foldersOn:0, checked:false}; gdItems = []; gdEnded = false; gdCursor = null; gdSyncAt = 0; gdLevels.clear(); gdLevelFailed.clear(); gdAt = null; gdFFor = null; gdFItems = []; gdClear();
   if (gdPlayUrl) { URL.revokeObjectURL(gdPlayUrl); gdPlayUrl = ''; }
-  fxInline.clear(); fxOpen.clear(); coverWait.length = 0; // 폴더 안 처음 몇 장·표지 기억은 그 사람 것이라 사람이 바뀌면 비운다
+  fxInline.clear(); fxOpen.clear(); fxGroupShut.clear(); coverWait.length = 0; // 폴더 안 처음 몇 장·표지 기억은 그 사람 것이라 사람이 바뀌면 비운다
   gdChains.clear();
   tree = null; treeFailed = ''; at = null; fFor = null; fItems = []; openSet.clear(); tags = null; links = []; tagsFailed = ''; album = null; aFor = null; aItems = []; albumViewChosen = null; folderLayer = null; albumLayer = null; tabLayer = null; dayLayer = null; nameDone(null);
   h$('[data-photos-filter]').value = 'all'; body.replaceChildren(); odHost.replaceChildren();
