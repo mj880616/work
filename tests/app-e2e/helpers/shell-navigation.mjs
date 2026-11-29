@@ -42,6 +42,33 @@ export async function clickView(page,view){
     await page.waitForFunction(v=>window.KPTURouter?.current===v&&!document.getElementById((window.KPTURouter.panelOf?.(v)?.id)||(v+'View'))?.classList.contains('hidden'),view);
     return;
   }
+  // NAV-파일·읽기합침(2026-11-29): [통화]·[텔레그램 소식]은 메뉴가 아니라 내 프로필(계정) 메뉴 안 줄이다. 사람처럼 계정 메뉴(폰은 [메뉴] 창)를 열어 누른다.
+  if(['calls','telegram'].includes(view)){
+    await accountButton(page).click();
+    await page.locator(`[data-account-view="${view}"]:visible`).click();
+    await page.waitForFunction(v=>window.KPTURouter?.current===v,view);
+    if(await page.locator('#mobileMenu').count())await page.locator('#mobileMenu').waitFor({state:'hidden'});
+    return;
+  }
+  // NAV-파일·읽기합침: [업무 자료](library)는 [파일] 아래, [읽을 거리]·[저장한 글]·[아스날]은 [읽기] 아래 하위 줄이다. PC는 왼쪽 메뉴 하위 줄(아래 direct),
+  // 폰은 사람처럼 메뉴 칸([파일]·[읽기])을 누른 뒤 그 화면 맨 위 하위 탭 줄을 누른다(이미 그 묶음 화면이면 탭 줄만).
+  const SUB_GROUP={library:'files',outside:'read',reading:'read',arsenal:'read'};
+  if(SUB_GROUP[view]&&!await navigationButton(page,view).count()){
+    const tab=()=>page.locator(`#appView [data-menu-sub-tabs] [data-view="${view}"]:visible`);
+    if(!await tab().count()){
+      const cell=page.locator(`.mobile-tabs [data-menu-id="${SUB_GROUP[view]}"]:visible`);
+      if(await cell.count())await cell.click();
+      else{
+        await accountButton(page).click();
+        await page.locator(`#mobileMenu [data-menu-id="${SUB_GROUP[view]}"]:visible`).click();
+        await page.locator('#mobileMenu').waitFor({state:'hidden'});
+      }
+      await page.waitForFunction(g=>({files:['files','library'],read:['outside','reading','arsenal']})[g].includes(window.KPTURouter?.current),SUB_GROUP[view]);
+    }
+    if(await page.evaluate(()=>window.KPTURouter?.current)!==view)await tab().click();
+    await page.waitForFunction(v=>window.KPTURouter?.current===v&&!document.getElementById(v+'View')?.classList.contains('hidden'),view);
+    return;
+  }
   const direct=navigationButton(page,view);
   if(await direct.count()){
     await direct.click();

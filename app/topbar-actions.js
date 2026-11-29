@@ -465,7 +465,7 @@ if(appNav){
 // 폰 [메뉴] 창: 줄을 길게 눌러 끌면 바로 위 메뉴 ↔ 아래 붙는 메뉴 순서가 바뀐다(메뉴 편집 창 끌기와 같은 부품·같은 저장). 하단바 칸은 이 창에 없다(칸 수 제한·숨김 규칙 그대로).
 // 처음 모양(index.html)의 줄에는 id 표시가 없어 여기서 달고, 순서를 바꾼 뒤에는 menu-layout.js가 줄을 만들 때 단다.
 const sheetNav=mobilePanel?.querySelector('nav[aria-label="더 보기"]');
-const tagSheet=()=>sheetNav?.querySelectorAll('button[data-view],button[data-basket-kind-nav]').forEach(button=>{if(!button.dataset.reorderId)button.dataset.reorderId=button.dataset.basketKindNav==='note'?'note':button.dataset.view});
+const tagSheet=()=>sheetNav?.querySelectorAll('button[data-view],button[data-basket-kind-nav]').forEach(button=>{if(!button.dataset.reorderId)button.dataset.reorderId=button.dataset.basketKindNav==='note'?'note':button.dataset.menuId||button.dataset.view}); // NAV-파일·읽기합침: 하위 줄 칸은 칸 이름
 function sheetDropAt(x,y,dragEl){
   const line=sheetNav.querySelector('[data-menu-tail-line]');
   const items=[...sheetNav.querySelectorAll('[data-reorder-id]')].filter(btn=>btn!==dragEl);
