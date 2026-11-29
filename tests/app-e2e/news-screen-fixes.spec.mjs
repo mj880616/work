@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { start, openNews } from './helpers/news-server.mjs';
+import { pickNowGroup } from './helpers/now-tabs.mjs';
 // S63-11(명진 11/16 '3·5 고쳐'): ③ 본문은 저장돼 있는데 제목이 아직 '읽기 전'인 기사를 열면 서버 열기를 한 번 불러 제목을 채우고,
 // 목록 줄과 상세 머리가 바로 새 제목. ⑤ PC 두 칸에서 탭을 옮겨 그 탭 목록에 없는 글이면 오른쪽에 남기지 않는다.
 // 서버는 흉내(시계 2026-10-06 10:00 서울), 기사·주소는 모두 가짜(example.org).
@@ -45,14 +46,14 @@ test('PC 두 칸 1280: 탭을 옮겨 그 탭 목록에 없는 글이면 오른�
   await page.locator('#newsRoot [data-nc-item="c1"] [data-nc-open="c1"]').click();
   await expect(detail(page).locator('.nd-title')).toHaveText('가짜 채널 기사');
   // [사회운동] 목록에는 이 기사가 없다 → 상세를 닫는다(글이 없는 목록이라 한 칸).
-  await page.locator('#outsideRoot [data-os-tab="movement"]').click();
+  await pickNowGroup(page, 'movement');
   await expect(detail(page).locator('.nd')).toHaveCount(0);
   await expect(page.locator('#outsideRoot')).not.toHaveAttribute('data-detail', 'open');
   await expect.poll(() => new URL(page.url()).searchParams.get('item')).toBeNull();
   // [전체]에는 같은 기사가 있으면 그대로 둔다.
-  await page.locator('#outsideRoot [data-os-tab="media"]').click();
+  await pickNowGroup(page, 'media');
   await page.locator('#newsRoot [data-nc-item="c1"] [data-nc-open="c1"]').click();
-  await page.locator('#outsideRoot [data-os-tab="all"]').click();
+  await pickNowGroup(page, 'all');
   await expect(page.locator('#outsideRoot [data-nw-all] [data-nw-key="news:c1"]')).toBeVisible();
   await expect(detail(page).locator('.nd-title')).toHaveText('가짜 채널 기사');
   expect(errors).toEqual([]);

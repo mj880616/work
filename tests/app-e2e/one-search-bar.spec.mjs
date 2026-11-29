@@ -29,7 +29,7 @@ for(const width of WIDTHS)test.describe(`검색 칸 하나 ${width}`,()=>{
     await expect(page.locator('#outsideView [data-nw-top], #outsideView input[type="search"]')).toHaveCount(0);
     // ④ [매체 ▾]·⋯는 맨 위 줄.
     const media=screenTools(page).locator('[data-nw-media]');
-    await expect(media).toBeVisible();await expect(media).toHaveText('매체: 전체 ▾');
+    await expect(media).toBeVisible();await expect(media).toHaveText('매체: 전체 글');
     await expect(screenTools(page).locator('[data-os-more]')).toBeVisible();
     // ② 맨 위 칸 = '읽을 거리에서 찾기', 치면 목록이 제목으로 걸러진다.
     const find=await screenFind(page);
@@ -50,7 +50,7 @@ for(const width of WIDTHS)test.describe(`검색 칸 하나 ${width}`,()=>{
     await media.click();
     const picker=page.locator('#nwMediaPicker');await expect(picker).toBeVisible();
     await picker.getByRole('button',{name:'가짜노동신문',exact:true}).click();
-    await expect(media).toHaveText('매체: 가짜노동신문 ▾');
+    await expect(media).toHaveText('매체: 가짜노동신문');
     await expect(picker).toBeHidden();await expect(media).toHaveAttribute('aria-expanded','false');
     expect(await noOverflow(page)).toBeLessThanOrEqual(1);
     expect(errors).toEqual([]);

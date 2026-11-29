@@ -54,9 +54,11 @@ test('구조: 서버 표만 쓰고(쓰는 칸은 표가 허락한 것만), 기�
   assert.ok(!existsSync(new URL('../app/journal-memorable.js', import.meta.url)));
   assert.doesNotMatch(read('app/journal.js'), /memorable/i);
   // 홈 칩·메뉴 '홈' 표시가 처리 전 소식을 센다.
-  assert.match(read('app/home-summary.js'), /countOpenNews\(rt\)/);
-  assert.match(list, /\(nOn \? openNews\(news, nPicks\)\.length : 0\)/);
-  assert.match(src, /return r\.ok \? openNews\(r\.rows, r\.picks\)\.length : 0;/);
+  // HOME-점잊지말기만: 셈은 공용 forgetOpenCount 한 곳(목록과 같은 openNews 기준).
+  assert.match(read('app/home-summary.js'), /readNewsForCount\(rt\)/);
+  assert.match(list, /news: nOn \? news : null, newsPicks: nPicks/);
+  assert.match(read('app/inbox-count.js'), /openNews\(news, newsPicks\)\.length/);
+  assert.match(src, /return r\.ok \? \{rows: r\.rows, picks: !!r\.picks\} : null;/);
   assert.match(src, /const PICK = 'app_journal_memorable_picks';/); assert.match(src, /\$\{base\},\$\{PICK\}\(kind,reason,picked_at\)/);
 });
 

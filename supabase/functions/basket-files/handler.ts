@@ -120,7 +120,8 @@ export function createBasketHandler(
       // S71-49 NOTE-보드사진: "place=board" asks for the board photo folder. It is only a wish about which of this caller's own
       // app folders to use; the folder itself is found by the server (boardPhotoFolder), and any folder id in the request is never read.
       const place = form.get("place");
-      if (place !== null && place !== "board") {
+      // BOARD-파일바로: "place=board_file" is the same wish for a board file that is not a photo ("보드에서 올린 파일").
+      if (place !== null && place !== "board" && place !== "board_file") {
         throw new UploadError(400, "place_invalid", "validate");
       }
       let rawText = "";
