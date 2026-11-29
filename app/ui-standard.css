@@ -1245,12 +1245,12 @@ html #appView > .app-nav :is(.nav-btn,.nav-sub-btn,.sidebar-brand):not(.active,[
    줄 = 이름(왼쪽) + 흐린 작은 실제 날짜(오른쪽), 테두리 없는 글자 줄. 지금 기한 줄은 ✓. 글자·높이는 기준값만, 누르는 범위 44px. */
 .task-due-pick .task-due-head{ display:flex; align-items:baseline; gap:var(--ds-button-gap); padding:2px 12px 6px; font-size:var(--ds-text-meta); line-height:1.4; color:var(--kptu-muted); }
 .task-due-pick .task-due-head-name{ flex:1 1 auto; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-.task-due-pick .task-due-head-now{ flex:none; color:var(--kptu-faint); }
+.task-due-pick .task-due-head-now{ flex:none; color:var(--kptu-muted); }
 .task-due-pick button.row-act.task-due-row{ display:flex; align-items:center; gap:var(--ds-button-gap); width:100%; box-sizing:border-box; height:var(--kptu-touch-target); min-height:var(--kptu-touch-target); margin:0; padding:0 12px; border:0; border-radius:var(--kptu-radius-md); background:transparent; box-shadow:none; color:var(--kptu-ink); font:inherit; font-size:var(--ds-text-row); font-weight:var(--ds-weight-regular); line-height:1.2; text-align:left; cursor:pointer; }
 .task-due-pick button.row-act.task-due-row:hover{ background:var(--kptu-surface-subtle); }
 .task-due-pick button.row-act.task-due-row:focus-visible{ outline:2px solid var(--kptu-primary); outline-offset:-2px; }
 .task-due-pick .task-due-row-name{ flex:1 1 auto; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-.task-due-pick .task-due-row-date{ flex:none; font-size:var(--ds-text-meta); color:var(--kptu-faint); }
+.task-due-pick .task-due-row-date{ flex:none; font-size:var(--ds-text-meta); color:var(--kptu-muted); }
 .task-due-pick button.row-act.task-due-row[aria-current="date"]{ color:var(--kptu-primary-ink); font-weight:var(--ds-weight-medium); }
 .task-due-pick button.row-act.task-due-row[aria-current="date"] .task-due-row-date::after{ content:" ✓"; content:" ✓" / ""; color:var(--kptu-primary-ink); }
 .task-due-pick .task-due-icon{ flex:none; width:1.1em; height:1.1em; color:var(--kptu-muted); }
@@ -1260,9 +1260,9 @@ html #appView > .app-nav :is(.nav-btn,.nav-sub-btn,.sidebar-brand):not(.active,[
 .task-inline-menu.task-due-menu{ padding:6px 4px 4px; }
 /* [날짜 선택…]이 여는 기기 달력의 보이지 않는 날짜 칸(누른 ⋯ 자리, task-due-pick.js가 left·top을 정함). */
 .task-due-native{ position:fixed; width:1px; height:1px; margin:0; padding:0; border:0; opacity:0; pointer-events:none; }
-/* 공용 아래 판(bottom-sheet.js): 폰에서 화면 아래에서 올라온다. 어두운 바탕은 하단바까지 덮고, 판은 하단바·전환 줄 바로 위에서 끝난다
+/* 공용 아래 판(bottom-sheet.js): 1100px 미만(폰·폴드)에서 화면 아래에서 올라온다. 폭은 --ds-sheet-width까지, 넓으면 가운데. 어두운 바탕은 하단바까지 덮고, 판은 하단바·전환 줄 바로 위에서 끝난다
    (choice-sheet.css와 같은 자리 — BUG-내보내기탭이동). 맨 위 작은 손잡이, 아래로 밀면 따라 내려온다. */
-.bottom-sheet{ position:fixed; inset:auto 0 0; margin:0 auto; box-sizing:border-box; width:min(600px,100%); max-width:100%; max-height:calc(100dvh - 16px); border:0; border-radius:var(--ds-radius-box) var(--ds-radius-box) 0 0; padding:6px 8px calc(8px + env(safe-area-inset-bottom)); background:var(--kptu-surface); color:var(--kptu-ink); box-shadow:var(--kptu-shadow-float); overflow:auto; overscroll-behavior:contain; touch-action:none; }
+.bottom-sheet{ position:fixed; inset:auto 0 0; margin:0 auto; box-sizing:border-box; width:min(var(--ds-sheet-width),100%); max-width:100%; max-height:calc(100dvh - 16px); border:0; border-radius:var(--ds-radius-box) var(--ds-radius-box) 0 0; padding:6px 8px calc(8px + env(safe-area-inset-bottom)); background:var(--kptu-surface); color:var(--kptu-ink); box-shadow:var(--kptu-shadow-float); overflow:auto; overscroll-behavior:contain; touch-action:none; }
 .bottom-sheet[open]{ display:block; }
 .bottom-sheet::backdrop{ background:color-mix(in srgb,var(--kptu-ink) 40%,transparent); }
 .bottom-sheet .bottom-sheet-handle{ width:36px; height:4px; margin:2px auto 8px; border-radius:var(--ds-chip-radius); background:var(--kptu-border-strong); }

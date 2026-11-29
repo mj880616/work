@@ -1,14 +1,13 @@
 // TASK-기한창(2026-11-29 사용자 결정 "기한 창 C안", 승인 글 docs/design/approved/due-picker-sheet.md): 할 일 ⋯ [기한 바꾸기] 창 하나.
 // 쓰는 곳은 모두 이 파일을 거친다 — task-inline.js(홈·업무일지·연결 할 일·달력 날짜 목록·달력 칸 우클릭)와 google-tasks.js(할 일 화면).
-//   폰(760px 이하): 공용 아래 판(bottom-sheet.js) — 손잡이, 바깥·아래로 밀기·뒤로가기·Esc로 닫힘.
-//   PC(761px~): ⋯ 메뉴와 같은 작은 떠 있는 메뉴(anchored-menu.js, .task-inline-menu) — 누른 ⋯ 옆, 화면 밖으로 안 나감.
+//   1100px 미만(폰·폴드 접음·폴드 펼침): 공용 아래 판(bottom-sheet.js) — 손잡이, 바깥·아래로 밀기·뒤로가기·Esc로 닫힘.
+//   1100px 이상(PC): ⋯ 메뉴와 같은 작은 떠 있는 메뉴(anchored-menu.js, .task-inline-menu) — 누른 ⋯ 옆, 화면 밖으로 안 나감.
 // 내용(같은 목록): 머리 줄 '기한 · <이름>' / '지금 11.28'(없으면 '없음'), 오늘 · 내일 · 모레 · 다음 주 월요일(줄 오른쪽 실제 날짜),
 // 가는 줄, [날짜 선택…](기기 날짜 달력) · [기한 없애기](기한이 있을 때만). 한 번 누르면 닫고 onPick(day)만 부른다
 // ('' = 기한 없음). 저장·알림·되돌리기는 부른 쪽(task-inline.js moveDue, google-tasks.js pickTaskDue)이 지금 길 그대로 한다.
 // 줄 글자·날짜는 task-due.mjs duePickRows 한 곳. 창을 열 때 줄 수는 처음부터 끝까지 같다(늦게 덧붙이는 줄 없음).
 import {createAnchoredMenu} from './anchored-menu.js';
-import {isWide} from './anchored-popup.js';
-import {openBottomSheet, closeBottomSheet} from './bottom-sheet.js';
+import {openBottomSheet, closeBottomSheet, sheetWide} from './bottom-sheet.js';
 import {duePickRows, monthDay} from './task-due.mjs';
 
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;'}[c]));
@@ -56,7 +55,7 @@ export function openTaskDue(anchor, {name = '', value = '', onPick = () => {}} =
   closeTaskDue({focus:false});
   const open = ctx = {anchor, name, value, onPick};
   const html = duePickHtml({name, value});
-  if (!isWide()) {
+  if (!sheetWide()) {
     let handle = null;
     handle = sheet = openBottomSheet({id:'taskDueSheet', className:'task-due-pick', label:`${name} 기한 바꾸기`, html, host:dialogOf(anchor), trigger:anchor,
       onClick:button => { if (sheet === handle) sheet = null; void handle.close().then(() => act(button, open)); },

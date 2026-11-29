@@ -1,5 +1,5 @@
 // TASK-기한창(2026-11-29 사용자 결정 "기한 창 C안", 승인 글 docs/design/approved/due-picker-sheet.md): 할 일 ⋯ → [기한 바꾸기] 창 하나.
-// 폰(412·폴드 690)은 아래에서 올라오는 판(공용 bottom-sheet.js, #taskDueSheet), PC(1280)는 ⋯ 메뉴 모양 목록(#taskDueMenu).
+// 1100px 미만(폰 412·폴드 펼침 690·884)은 아래에서 올라오는 판(공용 bottom-sheet.js, #taskDueSheet — 넓으면 480px 가운데), PC(1280)는 ⋯ 메뉴 모양 목록(#taskDueMenu).
 // 줄 날짜는 가짜 '오늘'(한국 시각 2026-10-08 목요일 정오)에 맞고, 한 번 누르면 저장·닫힘·새로 읽어도 유지, [날짜 선택…]·[기한 없애기],
 // 닫는 길 네 가지(바깥·뒤로가기·Esc·아래로 밀기)는 저장 없이 닫음, 판은 하단바에 가리지 않음(P3), 열 때 줄 수가 바뀌지 않음(U1).
 // 쓰는 곳 전부(할 일 화면·홈·업무일지·연결 할 일·달력)가 같은 부품인지는 아래 마지막 시험과 tests/task-due-pick.test.mjs가 본다.
@@ -9,8 +9,11 @@ import {dueBox,pickDueDate} from './helpers/task-due-pick.mjs';
 
 const NOW=Date.parse('2026-10-08T03:00:00Z');
 const task=(id,due=null)=>({id,title:'할 일 '+id,taskListId:'@default',taskListTitle:'내 할 일',due:due&&due+'T00:00:00.000Z',status:'needsAction',notes:'메모 '+id});
-const WIDTHS=[412,690,1280];
+const WIDTHS=[412,690,884,1280];
+// 앱 틀(하단바·⋯ 여는 길)은 761px 경계, 기한 창 모양(판/메뉴)은 1100px 경계(06:23 사용자 결정).
 const phone=width=>width<761;
+const sheet=width=>width<1100;
+const SHEET_W=480;
 
 async function route(page,tasks,calls){
   await page.route('**/functions/v1/google-tasks**',async r=>{
@@ -49,9 +52,9 @@ for(const width of WIDTHS){
     await page.evaluate(()=>{window.__dueCounts=[];const tick=()=>{const b=document.querySelector('#taskDueMenu:not([hidden]),#taskDueSheet[open]');if(b)window.__dueCounts.push(b.querySelectorAll('[data-task-due-pick]').length);if(window.__dueCounts.length<20)requestAnimationFrame(tick)};requestAnimationFrame(tick)});
     await openDue(page,width,'a');
     const box=dueBox(page);
-    await expect(box).toHaveAttribute('id',phone(width)?'taskDueSheet':'taskDueMenu');
-    await expect(box).toHaveClass(phone(width)?/bottom-sheet/:/task-inline-menu/);
-    await expect(box.locator('.bottom-sheet-handle')).toHaveCount(phone(width)?1:0);
+    await expect(box).toHaveAttribute('id',sheet(width)?'taskDueSheet':'taskDueMenu');
+    await expect(box).toHaveClass(sheet(width)?/bottom-sheet/:/task-inline-menu/);
+    await expect(box.locator('.bottom-sheet-handle')).toHaveCount(sheet(width)?1:0);
     await expect(box.locator('.task-due-head-name')).toHaveText('기한 · 할 일 a');
     await expect(box.locator('.task-due-head-now')).toHaveText('지금 10.8');
     const rows=box.locator('[data-task-due-pick]');
@@ -65,11 +68,14 @@ for(const width of WIDTHS){
     const look=await box.evaluate(el=>{const rs=[...el.querySelectorAll('[data-task-due-pick]')].map(b=>{const c=getComputedStyle(b),r=b.getBoundingClientRect();return {h:r.height,border:c.borderTopWidth,weight:+c.fontWeight}});const r=el.getBoundingClientRect();return {rs,box:{left:r.left,right:r.right,top:r.top,bottom:r.bottom}}});
     for(const r of look.rs){expect(r.h).toBeGreaterThanOrEqual(43);expect(r.h).toBeLessThanOrEqual(45);expect(r.border).toBe('0px');expect(r.weight).toBeLessThanOrEqual(500);}
     expect(look.box.left).toBeGreaterThanOrEqual(0);expect(look.box.right).toBeLessThanOrEqual(width);
-    if(phone(width)){
-      // P3: 판 아래 끝은 하단바 위 끝보다 위(하단바에 가리지 않음), 화면 양옆을 채움(600px까지).
-      const tabs=await page.locator('.mobile-tabs').boundingBox();
-      expect(look.box.bottom).toBeLessThanOrEqual(tabs.y+1);
-      expect(look.box.right-look.box.left).toBeGreaterThanOrEqual(Math.min(width,600)-1);
+    if(sheet(width)){
+      // 판 폭: 480px까지 양옆을 채우고, 더 넓으면(폴드 펼침) 480px로 줄여 가운데.
+      const w=look.box.right-look.box.left,want=Math.min(width,SHEET_W);
+      expect(Math.abs(w-want)).toBeLessThanOrEqual(1);
+      expect(Math.abs(look.box.left-(width-want)/2)).toBeLessThanOrEqual(1);
+      // P3: 판 아래 끝은 하단바 위 끝보다 위(하단바에 가리지 않음). 하단바가 없는 폭은 화면 아래 끝.
+      if(phone(width)){const tabs=await page.locator('.mobile-tabs').boundingBox();expect(look.box.bottom).toBeLessThanOrEqual(tabs.y+1);}
+      else expect(look.box.bottom).toBeLessThanOrEqual(844);
     }else expect(look.box.bottom).toBeLessThanOrEqual(844);
     await page.screenshot({path:info.outputPath(`due-pick-${width}.png`)});
     expect(new Set(await page.evaluate(()=>window.__dueCounts))).toEqual(new Set([6]));
@@ -115,7 +121,7 @@ for(const width of WIDTHS){
     expect(errors).toEqual([]);
   });
 
-  test(`${width}: 닫는 길(바깥·뒤로가기·Esc${phone(width)?'·아래로 밀기':''})은 저장 없이 닫고, 하나 남은 겹만 닫는다`,async({page})=>{
+  test(`${width}: 닫는 길(바깥·뒤로가기·Esc${sheet(width)?'·아래로 밀기':''})은 저장 없이 닫고, 하나 남은 겹만 닫는다`,async({page})=>{
     const errors=[];page.on('pageerror',e=>errors.push(e.message));
     const tasks=[task('a','2026-10-08')],calls=await open(page,width,tasks);
     const url=page.url();
@@ -132,7 +138,7 @@ for(const width of WIDTHS){
     await openDue(page,width,'a');
     await page.keyboard.press('Escape');
     await expect(dueBox(page)).toHaveCount(0);
-    if(phone(width)){
+    if(sheet(width)){
       // 아래로 밀기: 조금 밀면 제자리, 판 높이의 반쯤 밀면 닫힘. 민 손가락 아래 줄은 눌리지 않는다.
       await openDue(page,width,'a');
       const handle=await dueBox(page).locator('.bottom-sheet-handle').boundingBox(),x=handle.x+handle.width/2,y=handle.y+handle.height/2;

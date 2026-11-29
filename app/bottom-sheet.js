@@ -1,4 +1,4 @@
-// TASK-기한창(2026-11-29 사용자 결정 "기한 창 C안"): 폰에서 화면 아래에서 올라오는 판 하나(공용).
+// TASK-기한창(2026-11-29 사용자 결정 "기한 창 C안"): 폰·폴드(1100px 미만)에서 화면 아래에서 올라오는 판 하나(공용). 폭은 --ds-sheet-width까지, 넓으면 가운데.
 // 맨 위 작은 손잡이 + 부르는 쪽이 준 내용(html). 닫는 길 네 가지 — 바깥(어두운 바탕) 누르기 · 아래로 밀기 · 뒤로가기 · Esc — 는 모두
 // 닫기만 한다(저장 없음). 판은 <dialog>를 showModal로 열어 맨 위 겹에 놓이고, 어두운 바탕이 하단바까지 덮어 그동안 하단바는 눌리지 않는다.
 // 판 자체는 하단바(--kptu-mobile-tab-height)·전환 줄(--kptu-switch-dock) 바로 위에서 끝난다(choice-sheet.css와 같은 자리, BUG-내보내기탭이동:
@@ -6,7 +6,11 @@
 // 한 번에 판 하나. 기기에 아무것도 저장하지 않는다.
 //   openBottomSheet({id, className, label, html, host, trigger, onClick(button, event), onClose()}) → {panel, close}
 //   onClick: 판 안 단추를 누르면 부른다(닫을지는 부르는 쪽이 close로 정한다).
+import {SHEET_WIDE_QUERY} from './screen-width.mjs';
 const HISTORY_KEY = 'kptuBottomSheet';
+// 판을 쓸지 떠 있는 메뉴를 쓸지(06:23 사용자 결정 "ㅇ"): 1100px 미만(폰·폴드 접음·폴드 펼침) = 판, 이상(PC) = 메뉴.
+// 기준 숫자는 공용 폭 판정 screen-width.mjs 한 곳. 앱 틀의 761px 기준(anchored-popup.js isWide)과 다르다 — 폴드 펼침에서도 판을 쓰라는 결정.
+export const sheetWide = () => window.matchMedia(SHEET_WIDE_QUERY).matches;
 const SWIPE_CLOSE = 56, SWIPE_START = 6;
 let open = null, seq = 0;
 
