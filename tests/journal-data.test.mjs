@@ -579,7 +579,7 @@ test('weekly draft with the hub groups: form order, project records in 요약, t
     '2) 세부 내용 — 회의·활동 결과', '(이 주 회의·활동 없음)']);
   assert.deepEqual(partOf(text, '참고'), ['◦ 한 줄', '- 10월 6일(화) 한 줄', '◦ 끝낸 할 일', '- 10월 6일(화) 끝낸 일',
     '◦ 할 일 예정', '- 10월 6일(화) 가 예정', '- 10월 6일(화) 나 예정', '- 10월 7일(수) 다음 날 예정',
-    '◦ 자료실 새 자료', '- 10월 5일(월) [교육] 전날 23:59', '- 10월 6일(화) [교섭] 교섭 요구안', '- 10월 6일(화) [기타] 회의록.hwp · 회의자료', '- 10월 7일(수) [교육] 다음 날 0시',
+    '◦ 업무 자료 새 자료', '- 10월 5일(월) [교육] 전날 23:59', '- 10월 6일(화) [교섭] 교섭 요구안', '- 10월 6일(화) [기타] 회의록.hwp · 회의자료', '- 10월 7일(수) [교육] 다음 날 0시',
     '◦ 공유 페이지', '- 10월 6일(화) 가상 안내 페이지 · 게시', '- 10월 6일(화) 제목 없음 · 초안']);
   assert.equal(rows.some(r => r.includes('◦ 미분류')), false);
   // The week ends on 10/11, inside today + 6 (10/12): no pending note. The next week reaches past it.
@@ -588,7 +588,7 @@ test('weekly draft with the hub groups: form order, project records in 요약, t
   assert.ok(next.includes('※ 할 일 예정은 오늘부터 7일 안 마감만 모여요.'));
   const many = Object.assign([...hubMaterials().documents.items], {capped:true});
   const full = await draftOf({start:'2026-10-05', lines:new Map(), materials:{...hubMaterials(), documents:{status:'ok', items:many}}, doneDays:8, today:'2026-10-06'});
-  assert.ok(full.includes(`※ 자료실 새 자료은(는) 이 주에 ${m.WEEK_READ_CAP}개가 넘어 앞의 ${m.WEEK_READ_CAP}개만 모였어요.`));
+  assert.ok(full.includes(`※ 업무 자료 새 자료은(는) 이 주에 ${m.WEEK_READ_CAP}개가 넘어 앞의 ${m.WEEK_READ_CAP}개만 모였어요.`));
   const failed = await draftOf({start:'2026-10-05', lines:new Map(), materials:{...hubMaterials(), sharePages:{status:'failed'}}, doneDays:8, today:'2026-10-06'});
   assert.ok(failed.includes('※ 공유 페이지은(는) 불러오지 못해 빠졌어요.'));
 });

@@ -143,7 +143,7 @@ export const SERVER_TEXT=Object.freeze({
   not_found:'전사 작업을 찾지 못했어요.',
   not_done:'전사가 끝난 녹음만 붙일 수 있어요.',
   drive_failed:'녹음 파일을 Drive에서 읽거나 저장하지 못했어요.',
-  drive_not_connected:'Google Drive가 아직 연결되지 않았어요. 업무 자료에서 Drive를 연결해 주세요.',
+  drive_not_connected:'Google Drive가 아직 연결되지 않았어요. 자료실에서 Drive를 연결해 주세요.', // 서버(Edge) 글 그대로 — 글로 실패 코드를 되찾는다
   gemini_failed:'전사 서비스(Gemini)가 실패했어요. 녹음은 그대로 있어요. 잠시 뒤 다시 눌러 주세요.',
   gemini_upload:'전사 서비스(Gemini)에 녹음을 올리지 못했어요. 녹음은 그대로 있어요. 잠시 뒤 다시 눌러 주세요.',
   gemini_timeout:'전사 서비스(Gemini) 응답이 늦어 멈췄어요. 녹음은 그대로 있어요. 잠시 뒤 다시 눌러 주세요.',
@@ -173,7 +173,7 @@ export const SERVER_TEXT=Object.freeze({
   bad_target:'[회의] 보고에만 이어 붙일 수 있어요.',
   not_applied:'되돌릴 내용을 찾지 못했어요.',
   text_too_long:'글이 너무 길어 이어 붙일 수 없어요.',
-  transcribe_off:'회의 녹음 전사는 이제 하지 않아요. 녹음 파일은 업무 자료 \'회의 녹음\' 폴더에 있어요.',
+  transcribe_off:'회의 녹음 전사는 이제 하지 않아요. 녹음 파일은 자료실 \'회의 녹음\' 폴더에 있어요.', // 서버 글 그대로
   no_recording:'저장할 녹음 파일을 찾지 못했어요.',
 });
 export const JOIN_SERVER_TEXT=SERVER_TEXT;

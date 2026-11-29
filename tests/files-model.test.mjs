@@ -107,7 +107,7 @@ test('위치 줄·나무 줄: 맨 위부터, 펼친 폴더만, 묶음 2개 먼�
   const trail = [{item_id: 'C!1', name: '2026', depth: 0}, {item_id: 'B!1', name: '문서', depth: 1}];
   assert.deepEqual(trailNames('od', trail), ['원드라이브', '문서', '2026']);
   assert.deepEqual(trailIds(trail), ['B!1', 'C!1']);
-  assert.equal(pathText('gd', '업무 › 자료실'), '구글 드라이브 › 업무 › 자료실');
+  assert.equal(pathText('gd', '업무 › 업무 자료'), '구글 드라이브 › 업무 › 업무 자료');
   const children = new Map([[folderKey('od', null), [{item_id: 'B!1', name: '문서', child_count: 3}]], [folderKey('od', 'B!1'), []]]);
   const closed = treeRows({sources: ['od', 'gd'], children, open: new Set()});
   assert.deepEqual(closed.map(r => r.type), ['shelf', 'shelf', 'root', 'root']);
@@ -131,7 +131,7 @@ test('주소 자리(새로고침 제자리): 원드라이브 id의 !는 :로 적
 test('찾기 글·오류 한 줄', () => {
   assert.equal(cleanQuery('  계획\u0000안  '), '계획 안');
   assert.equal(cleanQuery('가'.repeat(300)).length, 200);
-  assert.equal(findSummary([{match_in: 'name'}, {match_in: 'name'}, {match_in: 'text'}]), '찾은 것 3 · 이름 2 · 자료실 글자 1');
+  assert.equal(findSummary([{match_in: 'name'}, {match_in: 'name'}, {match_in: 'text'}]), '찾은 것 3 · 이름 2 · 업무 자료 글자 1');
   assert.equal(findSummary([{match_in: 'name'}]), '찾은 것 1');
   assert.equal(errorText('feature_required'), '이 작업공간에서는 쓰지 않는 기능입니다');
   assert.equal(errorText('od_reconnect_needed'), '클라우드 연결을 다시 해야 합니다');

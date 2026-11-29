@@ -154,17 +154,17 @@ test('담당조직·사업 보고 삭제 글: 휴지통으로, 준비 중이면 
   assert.match(otherDeleteBlockedText('report', TRASH_STATE.FAILED), /확인하지 못해 삭제하지 않았어요/);
 });
 
-test('자료실 폴더 삭제 글: 휴지통으로, 아래 폴더·자료 수를 알리고, 준비 중이면 삭제할 수 없다고 알림', () => {
+test('업무 자료 폴더 삭제 글: 휴지통으로, 아래 폴더·자료 수를 알리고, 준비 중이면 삭제할 수 없다고 알림', () => {
   const plain = otherDeleteText('library_folder', '합성 폴더');
   assert.match(plain.confirm, /“합성 폴더” 폴더를 휴지통으로 옮길까요\?/);
   assert.doesNotMatch(plain.confirm, /함께 들어가고/);
   const withInside = otherDeleteText('library_folder', '합성 폴더', {folders: 2, files: 5});
-  assert.match(withInside.confirm, /아래 폴더 2개·자료 5개도 함께 들어가고, 자료는 자료실 목록에서 함께 숨습니다/);
+  assert.match(withInside.confirm, /아래 폴더 2개·자료 5개도 함께 들어가고, 자료는 업무 자료 목록에서 함께 숨습니다/);
   assert.match(withInside.confirm, /자료와 Drive 파일은 삭제되지 않고, 휴지통에서 되돌리면 원래 자리로/);
   assert.doesNotMatch(withInside.confirm, /삭제할까요|한 단 위/);
   assert.equal(withInside.moved, '폴더를 휴지통으로 옮겼습니다.');
   assert.match(otherDeleteText('library_folder', '합성', {folders: 0, files: 1}).confirm, /자료 1개도 함께/);
-  assert.match(otherDeleteBlockedText('library_folder', TRASH_STATE.MISSING), /자료실 폴더 휴지통은 준비 중입니다.*삭제할 수 없어요/);
+  assert.match(otherDeleteBlockedText('library_folder', TRASH_STATE.MISSING), /업무 자료 폴더 휴지통은 준비 중입니다.*삭제할 수 없어요/);
   assert.match(purgeConfirmText({kind: 'library_folder', name: '합성 폴더', child_count: 1, file_count: 4}), /“합성 폴더” 폴더를 영구 삭제할까요.*안의 아래 폴더 1개·자료 4개는 한 단 위로 올라갑니다.*Drive 파일은 삭제하지 않으며/s);
   assert.match(purgeConfirmText({kind: 'library_folder', name: '합성', child_count: 0, file_count: 0}), /안의 것은 한 단 위로/);
   assert.equal(restoredText('library_folder'), '폴더를 되돌렸습니다.');
