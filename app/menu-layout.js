@@ -108,7 +108,8 @@ export function step(id, dir) {
 
 window.KPTUMenuLayout = {current, currentFeatures, apply, setLayout, resetLayout, move, step, items: ITEMS, menuIcon: MENU_ICON, sameLayout};
 
-const first = () => { const saved = fromPrefs(); if (!sameLayout(saved, base) || !isDefaultLayout(saved)) apply(saved); void loadFeatures(); };
+// 처음 구성이어도 시작 때 받은 기능 답으로 빠질 줄·바뀔 칸(운영자 기능 없는 [읽기] → 저장한 글)이 있으면 그 자리에서 한 번 그린다(첫 그리기 전).
+const first = () => { const saved = fromPrefs(); if (!sameLayout(saved, base) || !isDefaultLayout(saved) || layout.trimmed || layout.off.length) apply(saved); void loadFeatures(); };
 window.addEventListener('kptu:session-changed', () => { features = null; void Promise.resolve().then(loadFeatures); });
 window.addEventListener('kptu:view-prefs-ready', first, {once: true});
 if (viewPrefs.status() === 'ok') first();
