@@ -123,7 +123,7 @@ test('근거 web2:<종류>:<id> → 원문 열기, 삭제된 원문, 줄 글', (
   assert.deepEqual(web2OpenTarget({ kind: 'project_update', id: U(3) }, { id: U(3), project_id: U(5) }), { view: 'projects', id: U(5) });
   assert.equal(web2OpenTarget({ kind: 'meeting', id: U(2) }, undefined), null);
   assert.equal(web2SourceLabel({ kind: 'meeting' }, { title: 'Web2 사업 보고 2026-10-21 (가 지부 3차)', source_date: '2026-10-21' }), '사업 보고 · 가 지부 3차 · 10/21');
-  assert.equal(web2SourceLabel({ kind: 'basket' }, { title: 'Web2 업데이트 2026-10-22', source_date: '2026-10-22' }), '업데이트 · 10/22');
+  assert.equal(web2SourceLabel({ kind: 'basket' }, { title: 'Web2 업데이트 2026-10-22', source_date: '2026-10-22' }), '잊지 말기 · 10/22');
 });
 
 test('변경 기록 → 자동 꼬리표·실행 번호·한 줄 글, 틀린 기록 요청 모양, 거절 일상어', () => {

@@ -93,7 +93,7 @@ export function openAppInfo(trigger) {
   const shell = shellOf(ua);
   const pcOk = shell.kind === 'web' && isWindowsPc(ua);
   let list, results, check, webValue, pcRow;
-  openFormModal({id: 'appInfoModal', title: '앱 정보', okLabel: '닫기', cancel: false, trigger, className: 'apinfo-modal',
+  openFormModal({id: 'appInfoModal', title: '앱 정보', ok: false, trigger, className: 'apinfo-modal',
     fill(body) {
       list = el('dl', 'apinfo-list');
       webValue = row(list, '화면', webLine(appVersionNow.current, null), 'web').querySelector('dd');

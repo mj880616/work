@@ -24,7 +24,7 @@ export async function openDocumentMemo(id, {doc = null, trigger = null} = {}) {
   let d = doc?.id === id ? doc : null;
   if (!d) { try { d = await readDocument(id); } catch { d = null; } }
   if (!d) return false;
-  const title = documentTitle(d), meta = ['자료실', d.category || '', dayOf(d.document_date || d.created_at)].filter(Boolean).join(' · ');
+  const title = documentTitle(d), meta = ['업무 자료', d.category || '', dayOf(d.document_date || d.created_at)].filter(Boolean).join(' · ');
   return openRecordSheet({
     row: {raw_text: String(d.description || ''), occurred_at: null},
     title, meta, trigger,

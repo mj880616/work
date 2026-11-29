@@ -25,6 +25,7 @@ import {PHOTO_MENUS, PHOTO_BAR_MENUS} from './photo-menu-items.mjs';
 import {openBarMenu} from './photo-bar-menu.js'; // PHOTO-아래줄정돈(S49-34): [편집 ▾]·[더보기] 글자 메뉴
 import {photoActButtons} from './photo-act-bar.mjs'; // PHOTO-크게보기메뉴통일(S49-23): 아래 버튼줄 그리기는 고르기 줄과 같은 코드 하나
 import {partStyles} from './part-styles.js';
+import {locationText, LOCATION_SEP} from './photo-location-model.mjs';
 // S67-41: 이 부품의 모양 파일(part-styles.js 표)을 부품이 열리기 전에 붙인다 — 화면 모양 목록에 없어도 꾸밈 없이 그려지지 않게.
 await partStyles('photo-strip');
 
@@ -70,7 +71,10 @@ export const photoStripCommit = () => commitPending();
 // opts:
 //  host: 붙일 곳, list(): 지금 목록(부르는 화면의 배열), index, title(aria 이름), layerName: 라우터 겹 이름
 //  element(item, size, {label, eager, prio}): 사진 칸, label(item, i): 그림 이름, when(item): 위 줄 찍은 때, caption(item): 사진 밑 한 줄
-//  info(item): [[이름, 값]], original(item): {href} | {text}  — [ⓘ 정보] 판 맨 아래 '원본' 줄
+//  info(item): [[이름, 값]], original(item): {href} | {text}  — [ⓘ 정보] 판 맨 아래 '원본' 줄(셋 다 없으면 줄을 그리지 않는다, PHOTO-정보위치)
+//  (PHOTO-정보위치, 선택) location(item) → null(줄 없음) | {parts:[이름…], open?()} | Promise<그것 | null>: '출처' 아래 '위치' 줄.
+//   Promise면 줄 자리를 먼저 잡고(빈 칸) 오면 채운다(줄 수가 바뀌지 않게). 한 번 받은 길은 이 크게 보기 메모리에만 둔다.
+//   길이 길면 앞을 '…'로 줄이고 '…'를 누르면 전체, 길을 누르면 open()(그 폴더 열기 — 크게 보기는 닫는다). open이 없으면 글자만.
 //  isStarred(item), toggleStar(item): 별표(서버 저장은 부르는 쪽)
 //  deletable(item) → {ok, title}, take(item) → token|null(목록에서 빼고 다시 그림), restore(token), commit(token, {keepalive}) → Promise,
 //  errorText(error), onError(text): 닫힌 뒤 실패 알림, onClose({starChanged, restore})
@@ -89,7 +93,7 @@ export const stripPrio = d => (d === 0 ? -2 : Math.abs(d) === 1 ? -1 : 0);
 export function openPhotoStrip(opts) {
   const {host, list, index, title, layerName = 'diary-photo', element, label, when, caption = () => '', info, original, isStarred, toggleStar,
     deletable, take, restore, commit, errorText = () => '삭제하지 못했어요.', onError, onClose, play = null, download = null, badge = () => '', hires = null,
-    editable = null, edit = null, choose = null, diary = null, acts = null} = opts;
+    editable = null, edit = null, choose = null, diary = null, acts = null, location = null} = opts;
   const first = list();
   if (!first[index] || viewer) return null;
   let items = first.slice(), at = index, noteTimer = null;
@@ -146,9 +150,53 @@ export function openPhotoStrip(opts) {
     const on = isStarred(item);
     starBtn.firstElementChild.innerHTML = on ? ACT_ICON.starOn : ACT_ICON.star; starBtn.setAttribute('aria-pressed', String(on)); starBtn.setAttribute('aria-label', on ? '별표 풀기' : '별표');
   };
+  // PHOTO-정보위치: 사진마다 '위치' 한 번만 묻는다(id → {parts, open} | null | 'wait'). 펼친 긴 길(locFull)도 이 크게 보기 메모리에만.
+  const locs = new Map(), locFull = new Set();
+  const locOf = item => {
+    if (typeof location !== 'function') return null;
+    if (locs.has(item.id)) return locs.get(item.id);
+    let r = null;
+    try { r = location(item); } catch { r = null; }
+    if (r && typeof r.then === 'function') {
+      locs.set(item.id, 'wait');
+      r.then(v => v, () => null).then(v => {
+        locs.set(item.id, v && Array.isArray(v.parts) && v.parts.length ? v : {parts:[]});
+        if (viewer?.box === box && items[at]?.id === item.id) paintInfo();
+      });
+      return 'wait';
+    }
+    const v = r && Array.isArray(r.parts) && r.parts.length ? r : null;
+    locs.set(item.id, v);
+    return v;
+  };
+  const locationDd = (item, loc) => {
+    const dd = document.createElement('dd'); dd.dataset.stripLocation = '';
+    if (loc === 'wait') { dd.dataset.stripLocation = 'wait'; return dd; } // 자리만(글자 없음) — 오면 같은 자리를 채운다
+    if (!loc.parts.length) { dd.textContent = '알 수 없어요'; return dd; }
+    const t = locationText(loc.parts), full = locFull.has(item.id) || !t.cut;
+    if (!full) {
+      const more = Object.assign(document.createElement('button'), {type:'button', className:'diary-viewer-loc-more', textContent:'…'});
+      more.dataset.stripLocMore = ''; more.setAttribute('aria-label', `전체 위치 보기: ${t.full}`);
+      dd.append(more, document.createTextNode(LOCATION_SEP));
+    }
+    const text = full ? t.full : t.text;
+    if (typeof loc.open === 'function') {
+      const b = Object.assign(document.createElement('button'), {type:'button', className:'diary-viewer-loc-open', textContent:text});
+      b.dataset.stripLocOpen = ''; b.setAttribute('aria-label', `${t.full} 폴더 열기`); dd.append(b);
+    } else dd.append(document.createTextNode(text));
+    return dd;
+  };
   const paintInfo = () => {
     const item = items[at]; if (!item || infoEl.hidden) return;
-    infoEl.replaceChildren(...info(item).filter(([, v]) => v).flatMap(([k, v]) => [Object.assign(document.createElement('dt'), {textContent:k}), Object.assign(document.createElement('dd'), {textContent:v})]));
+    const row = (k, dd) => [Object.assign(document.createElement('dt'), {textContent:k}), dd];
+    const rows = info(item).filter(([, v]) => v).flatMap(([k, v]) => row(k, Object.assign(document.createElement('dd'), {textContent:v})));
+    // '위치'는 '출처' 바로 아래(출처 줄이 없으면 맨 끝).
+    const loc = locOf(item);
+    if (loc) {
+      const at2 = rows.findIndex((el, i) => i % 2 === 0 && el.textContent === '출처');
+      rows.splice(at2 >= 0 ? at2 + 2 : rows.length, 0, ...row('위치', locationDd(item, loc)));
+    }
+    infoEl.replaceChildren(...rows);
     const o = original(item) || {}, dd = document.createElement('dd');
     if (o.download && download) {
       const b = Object.assign(document.createElement('button'), {type:'button', className:'diary-viewer-original', textContent:'⤓ 원본 받기'});
@@ -157,7 +205,8 @@ export function openPhotoStrip(opts) {
       const a = Object.assign(document.createElement('a'), {href:o.href, target:'_blank', rel:'noopener noreferrer', className:'diary-viewer-original', textContent:'원본 내려받기'});
       a.dataset.diaryOriginal = ''; dd.append(a);
     } else dd.textContent = o.text || '';
-    infoEl.append(Object.assign(document.createElement('dt'), {textContent:'원본'}), dd);
+    // PHOTO-정보위치: 받을 길도 글도 없으면(폰 사진 = 폰에 있는 그 파일이 원본) 빈 '원본' 줄을 그리지 않는다.
+    if (dd.childNodes.length) infoEl.append(Object.assign(document.createElement('dt'), {textContent:'원본'}), dd);
     const took = loadTimeText(slotTimingOf(slidePhoto(at)));
     if (took) { const t = Object.assign(document.createElement('dd'), {textContent:took}); t.dataset.stripLoadTime = ''; infoEl.append(Object.assign(document.createElement('dt'), {textContent:'불러오기'}), t); }
   };
@@ -267,9 +316,8 @@ export function openPhotoStrip(opts) {
     shareFrom(trigger, {video:!!item.video, count:1, note,
       getFiles:() => photoFilesFor(el, nameOf, {alive, note}),
       native:() => sharePhotoElement(el, nameOf, {alive, note}),
-      // PHOTO-아래줄정돈(S49-34): 사진 화면(acts)의 [받기]·[업데이트로 보내기]는 아래 줄이 예전에 부르던 같은 동작(앱 받기·알림 위치·[정리함 보기])으로.
+      // PHOTO-아래줄정돈(S49-34): 사진 화면(acts)의 [받기]는 아래 줄이 예전에 부르던 같은 동작(앱 받기·알림 위치)으로.
       download:acts && !item.video ? () => acts.run('down', item, trigger) : item.video && download ? () => download(item) : null,
-      basket:acts && !item.video ? () => acts.run('basket', item, trigger) : undefined,
       // S49-9 PHOTO-메뉴항목통일: 부르는 화면이 diary(item, trigger)를 주면 [일기에 넣기](그 사진 찍은 날 일기)도 보인다.
       diary:diary && !item.video ? () => diary(item, trigger) : undefined}, menu ? {wide:true} : {});
   }
@@ -348,7 +396,7 @@ export function openPhotoStrip(opts) {
     }
   }, {passive:true});
   strip.addEventListener('touchcancel', () => { touch = null; settle(); }, {passive:true});
-  // PHOTO-꾹누르기메뉴(S49-18): 사진을 꾹 누르면(PC는 우클릭) 기본 이미지 메뉴 대신 Web2 작은 메뉴 하나([사진 복사][공유][다운로드][일기에 넣기][업데이트로 보내기]).
+  // PHOTO-꾹누르기메뉴(S49-18): 사진을 꾹 누르면(PC는 우클릭) 기본 이미지 메뉴 대신 Web2 작은 메뉴 하나([사진 복사][공유][다운로드][일기에 넣기]; SHARE-노트로로 [업데이트로 보내기]는 없앰).
   // 세로 밀기·넘기기·두 손가락 확대는 손가락이 움직이면 꾹 누르기를 취소하므로 겹치지 않는다. 동영상은 메뉴 없음(바이트가 이 화면에 없음).
   attachPhotoLongPress(box, {
     photoAt:target => !!items[at] && !items[at].video && !!target?.closest?.('.diary-slide .diary-photo') && !onControl(target) && !pz.pinching(),
@@ -401,6 +449,11 @@ export function openPhotoStrip(opts) {
     else if (event.target.closest('[data-od-delete]')) deleteCurrent();
     else if (event.target.closest('[data-strip-play]')) playAt(Number(event.target.closest('[data-strip-play]').dataset.stripPlay));
     else if (event.target.closest('[data-strip-original]')) download?.(items[at]);
+    else if (event.target.closest('[data-strip-loc-more]')) { const item = items[at]; if (item) { locFull.add(item.id); paintInfo(); infoEl.querySelector('[data-strip-loc-open]')?.focus(); } }
+    else if (event.target.closest('[data-strip-loc-open]')) {
+      const loc = items[at] ? locs.get(items[at].id) : null;
+      if (loc && typeof loc.open === 'function') { closePhotoStrip({restore:false}); loc.open(); }
+    }
     else if (event.target.closest('[data-strip-act]')) {
       const b = event.target.closest('[data-strip-act]'), item = items[at];
       if (item && b.getAttribute('aria-disabled') === 'true') note('지금 이 사진에는 쓸 수 있는 항목이 없어요', 3000);

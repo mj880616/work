@@ -21,6 +21,7 @@ import {lineIn} from './weekly-cell-names.mjs';
 import {learnFor} from './weekly-picks.js';
 import {colGripHtml} from './weekly-cols.js'; // WEEKLY-조직이름한줄 덧붙임: 칸 폭 끌기 손잡이
 import {lineField, fitAll} from './auto-grow.js'; // UI-줄입력늘어나기
+import {fitWidthField} from './fit-width.js'; // WEEKLY-일정수정한줄: 글만큼 옆으로 늘어나는 칸
 
 // ⑤-3b: 절 이름은 '내 양식' 제목(model.titles.hq, weekly-screen-titles.mjs) — 코드에 박지 않는다.
 const named = (title, rest) => `${title ? `${title} ` : ''}${rest}`;
@@ -157,7 +158,7 @@ export function paintHqSchedule(slot, {model, start, rt = window.KPTURuntime, on
     }
     box.append(list);
     const actions = el('div', 'journal-edit-actions save-row');
-    const cancel = btn('취소', 'journalHqPickCancel'), ok = btn('넣기', 'journalHqPickSave', 'mini primary');
+    const cancel = btn('취소', 'journalHqPickCancel', 'row-act'), ok = btn('넣기', 'journalHqPickSave', 'mini primary');
     ok.disabled = busy || !ui.picked.size;
     actions.append(cancel, ok); box.append(actions);
     return box;
@@ -240,25 +241,40 @@ export function paintHqSchedule(slot, {model, start, rt = window.KPTURuntime, on
 // 날짜·시간·내용·장소 한 줄 고치기 칸(2) 주요 일정 줄과 5. 주요 일정 손으로 더한 줄이 같은 부품 — weekly-hand-lines.js).
 // values: {day, time, title, place}, field·cancel·save: dataset 이름(칸·[취소]·[저장]), tag: [취소]·[저장]의 dataset 값. 날짜 칸은 공용 날짜 칸(date-field.js 가 붙음),
 // 시간 칸은 FORM-시간숫자(숫자 자판 + 작은 [종일], time-input.js). min·max: 고를 수 있는 날짜(주지 않으면 제한 없음).
-// who: 참석 칸도(5. 주요 일정 줄 제자리 고치기 — WEEKLY-주요일정제자리고치기).
-export function dayRowForm(doc, {values = {}, busy = false, invalid = '', idBase, field, cancel, save, tag = '', min = '', max = '', who = false}) {
+// who: 참석 칸도(5. 주요 일정 줄 제자리 고치기 — WEEKLY-주요일정제자리고치기). note: 아래 단추 줄 왼쪽에 둘 흐린 한 줄(5. 주요 일정 '원래: …'·'기억').
+// WEEKLY-일정정돈 B(사용자 11/29 06:52 시안 A, weekly-tidy.md ⑤ B) + WEEKLY-일정수정순서(11/29 18:09, ⑤ B3): 칸 이름 줄 없이 4줄 — 1줄 [날짜][시간 + 종일],
+//   2줄 [내용](전체 폭), 3줄 [장소][참석](글만큼 늘어나는 칸, 넘치면 아래로), 4줄 흐린 note(말줄임) + 오른쪽 [취소](글자) [저장](28px). 빈 칸은 흐린 자리표시로 칸 이름, 칸 이름은 읽기 이름(aria-label)으로.
+//   세 곳(2) 주요 일정·5. 주요 일정 손 줄·5. 주요 일정 줄 고치기)이 이 부품 하나라 모양도 한 곳(journal.css '.journal-row-edit').
+export function dayRowForm(doc, {values = {}, busy = false, invalid = '', idBase, field, cancel, save, tag = '', min = '', max = '', who = false, note = null}) {
   const el = (tag, cls, text) => { const n = doc.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; };
-  const form = el('div', 'journal-exec-form');
-  const fields = [['day', '일', 'date'], ['time', '시간', 'text', 5], ['title', '내용', 'text', TITLE_MAX], ['place', '장소', 'text', PLACE_MAX], ...(who ? [['who', '참석', 'text', WHO_MAX]] : [])];
+  const form = el('div', 'journal-exec-form journal-row-edit row-edit-box');
+  // WEEKLY-일정수정순서(weekly-tidy.md ⑤ B3): 1줄 [날짜]·[시간]·종일 / 2줄 [내용](전체 폭) / 3줄 [장소]·[참석] / 4줄 '원래: …'·[취소][저장].
+  //   마디 순서 = 보이는 순서 = Tab 순서(CSS order로 보이는 순서만 바꾸지 않음).
+  const top = el('div', 'journal-row-edit-line journal-row-edit-when');
+  const sub = el('div', 'journal-row-edit-line journal-row-edit-where');
+  const fields = [['day', '날짜', 'date'], ['time', '시간', 'text', 5], ['title', '내용', 'text', TITLE_MAX], ['place', '장소', 'text', PLACE_MAX], ...(who ? [['who', '참석', 'text', WHO_MAX]] : [])];
   for (const [name, label, type, maxLen] of fields) {
-    const wrap = el('label', `journal-exec-field journal-exec-${name === 'title' ? 'what' : name}`); wrap.append(el('span', null, label));
-    // UI-줄입력늘어나기: 내용·참석(긴 글)은 글만큼 늘어나는 공용 칸(auto-grow.js), 날짜·시간·장소는 한 줄 그대로.
-    const grow = name === 'title' || name === 'who';
+    const wrap = el('label', `journal-exec-field journal-exec-${name === 'title' ? 'what' : name}`);
+    // UI-줄입력늘어나기: 내용·장소·참석(긴 글)은 글만큼 아래로 늘어나는 공용 칸(auto-grow.js), 날짜·시간은 한 줄 그대로.
+    // WEEKLY-일정수정한줄(weekly-tidy.md ⑤ B2): 1줄 칸(시간·장소·참석)은 처음엔 자리표시 폭만큼 작게, 글만큼 옆으로 늘어나는 공용 칸(fit-width.js) —
+    //   한 줄에 다 안 들어가면 그 칸부터 아래 줄로(줄 배치 journal.css), 상자 폭을 넘으면 장소·참석은 글이 아래로 늘어난다(잘리지 않음).
+    const grow = name === 'title' || name === 'who' || name === 'place';
     const input = grow ? lineField(doc, {value: values[name] ?? '', maxLength: maxLen}) : el('input'); if (!grow) { input.type = type; input.value = values[name] ?? ''; } input.dataset[field] = name; input.id = `${idBase}-${name}`;
+    input.setAttribute('aria-label', label);
+    if (type !== 'date') input.placeholder = label;
     if (maxLen) { input.maxLength = maxLen; input.autocomplete = 'off'; }
     if (type === 'date') { if (min) input.min = min; if (max) input.max = max; }
     if (invalid === name) input.setAttribute('aria-invalid', 'true');
     if (busy) input.disabled = true;
-    wrap.append(name === 'time' ? timeCell(input, {label:'시간', allDay:true}) : input); form.append(wrap);
+    if (name === 'time' || name === 'place' || name === 'who') fitWidthField(input);
+    wrap.append(name === 'time' ? timeCell(input, {label:'시간', allDay:true, kind:'text'}) : input);
+    if (name === 'title') form.append(top, wrap); else (name === 'day' || name === 'time' ? top : sub).append(wrap);
   }
+  form.append(sub);
   const actions = el('div', 'journal-edit-actions save-row');
+  if (note) { note.classList.add('save-row-start', 'journal-row-edit-note'); actions.append(note); }
   const mk = (text, data, cls) => { const b = el('button', cls, text); b.type = 'button'; b.dataset[data] = tag; if (busy) b.disabled = true; return b; };
-  actions.append(mk('취소', cancel, 'mini'), mk('저장', save, 'mini primary')); // UI-저장자리: [취소] 왼쪽, [저장] 맨 오른쪽
+  actions.append(mk('취소', cancel, 'row-act'), mk('저장', save, 'primary')); // [취소]는 글자 단추(공용 ③ row-act), [저장]은 창 아래 단추 가족(ui-standard.css UI-창아래버튼통일 — 28px·채움) // UI-저장자리: [취소] 왼쪽, [저장] 맨 오른쪽
   form.append(actions);
   return form;
 }

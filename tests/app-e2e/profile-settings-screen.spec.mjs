@@ -101,7 +101,7 @@ for (const width of [390, 1280]) test(`첫 화면은 묶음별 한 줄 메뉴만
   const state = await boot(page);
   const r = root(page);
   await expect(r.locator('.sl-group-title')).toHaveText(['앱', '자료']);
-  await expect(r.locator('[data-ps-open]')).toHaveText([/이름\s*처음 이름/, /홈 칸.*켜짐/, /알림 설정.*폰 없음 · 조용한 시간 22–07/, /내 기록 백업.*마지막 11\/20/, /구글 드라이브.*WORK ON\+ 폴더/, /Claude 읽기 연결.*꺼짐/, /계정/, /사용 현황/]);
+  await expect(r.locator('[data-ps-open]')).toHaveText([/이름\s*처음 이름/, /홈 칸.*켜짐/, /탭·거르기 바탕색.*기본 회색/, /알림 설정.*폰 없음 · 조용한 시간 22–07/, /내 기록 백업.*마지막 11\/20/, /구글 드라이브.*WORK ON\+ 폴더/, /Claude 연결.*꺼짐/, /계정/, /사용 현황/]);
   // 첫 화면에 입력칸·스위치·큰 단추가 없다(한 줄 메뉴만).
   await expect(page.locator('#profileView :is(input, button.primary, .save-row):visible')).toHaveCount(0);
   await expect(page.locator('#psSave, #profileView .save-row')).toHaveCount(0);
@@ -114,7 +114,7 @@ for (const width of [390, 1280]) test(`첫 화면은 묶음별 한 줄 메뉴만
   }
   expect(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)).toBe(false);
   await page.locator('#profileView').screenshot({path: `test-results/profile-settings-root-${width}.png`});
-  for (const key of ['name', 'home', 'push', 'backup', 'drive', 'mcp', 'account', 'status']) {
+  for (const key of ['name', 'home', 'tone', 'push', 'backup', 'drive', 'mcp', 'account', 'status']) {
     await open(page, key);
     await expect(pageOf(page, key).locator('.sl-page-title')).toBeVisible();
     if (key === 'push' || key === 'backup') await page.locator('#profileView').screenshot({path: `test-results/profile-settings-${key}-${width}.png`});
@@ -199,7 +199,7 @@ test('내 기록 백업: 자동 백업 스위치는 서버 저장(다시 열어�
   await expect(p.locator('.sl-group-title')).toHaveText('백업할 것');
   await expect(p.locator('label:has([data-rb-auto]) .sl-desc')).toHaveText('앱을 열 때 · 최근 4주만 남겨요');
   await expect(p.locator('[data-rb-folder]')).toHaveAttribute('href', FOLDER);
-  await expect(p.locator('.sl-note')).toHaveText('일정·할 일은 구글에, 자료실 파일은 내 드라이브에 이미 있어요');
+  await expect(p.locator('.sl-note')).toHaveText('일정·할 일은 구글에, 업무 자료 파일은 내 드라이브에 이미 있어요');
   await p.locator('label:has([data-rb-auto])').click();
   await expect.poll(() => state.viewPrefs?.record_backup?.auto).toBe(true);
   await p.locator('label:has([data-rb-kind="reports"])').click();
@@ -213,7 +213,7 @@ test('내 기록 백업: 자동 백업 스위치는 서버 저장(다시 열어�
   expect(state.errors).toEqual([]);
 });
 
-test('Claude 읽기 연결: 켜기 스위치는 서버 저장, 다시 열어도 켜짐 · 모든 연결 끊기는 빨간 글자', async ({page}) => {
+test('Claude 연결: 켜기 스위치는 서버 저장, 다시 열어도 켜짐 · 모든 연결 끊기는 빨간 글자', async ({page}) => {
   const state = await boot(page);
   await open(page, 'mcp');
   const p = pageOf(page, 'mcp');

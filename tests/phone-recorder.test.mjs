@@ -89,7 +89,7 @@ test('끝나지 않은 녹음 줄: 이 폰 녹음 먼저, 서버 목록에서 �
 
 // S61-5 REC-전사삭제(명진 11/13): 멈추면 자료실 '회의 녹음' 폴더에 저장(rec_finish → rec_save). 전사·요약·초안 호출은 0번.
 const noTranscribe = t => assert.equal(t.calls.some(c => /transcribe|job_/.test(c.action)), false, '전사·서버 정리 호출 없음');
-test('녹음 → 조각 올리기(재시도 포함) → 멈추고 저장 → 자료실 파일 줄', async () => {
+test('녹음 → 조각 올리기(재시도 포함) → 멈추고 저장 → 업무 자료 파일 줄', async () => {
   const t = setup({failPieceOnce:true});
   await t.core.hello();
   assert.equal(t.core.view.supported, true);
@@ -115,7 +115,7 @@ test('녹음 → 조각 올리기(재시도 포함) → 멈추고 저장 → 자
   assert.ok(t.sent.indexOf('rec:clear') > t.sent.indexOf('rec:sent:1:2'), 'rec_finish 뒤 앱 임시 파일 삭제');
   assert.equal(t.core.view.state, 'saved');
   assert.deepEqual(t.core.view.files.map(f => [f.name, f.documentId, f.driveId]), [['회의 녹음 1.ogg', 'doc-1', 'drive1']]);
-  assert.ok(t.notes.some(n => /자료실 '회의 녹음' 폴더에 저장했어요/.test(n.text)));
+  assert.ok(t.notes.some(n => /업무 자료 '회의 녹음' 폴더에 저장했어요/.test(n.text)));
   noTranscribe(t);
   t.core.close();
   assert.equal(t.core.view.state, 'idle');
@@ -126,7 +126,7 @@ test('저장이 실패하면 멈춤 줄 + [다시], 다시 누르면 같은 녹�
   Object.assign(t.st, {state:'stopped', session_id:SID, started_at:'2026-10-30T05:00:00.000Z', auto_finish:true, elapsed_ms:120000});
   await t.core.hello();
   await until(() => t.core.view.state === 'error');
-  assert.match(t.core.view.error, /자료실에 저장하지 못했어요/);
+  assert.match(t.core.view.error, /업무 자료에 저장하지 못했어요/);
   assert.equal(t.core.view.canRetry, true);
   t.core.retry();
   await until(() => t.core.view.state === 'saved');

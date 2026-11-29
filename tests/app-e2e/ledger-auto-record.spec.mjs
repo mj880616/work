@@ -89,7 +89,7 @@ async function signIn(page,view='home'){
  await expect(page.locator('#appView')).toHaveClass(/kptu-ui-ready/,{timeout:15000});
  await page.waitForFunction(()=>!!window.KPTULedgerAuto,null,{timeout:15000});
 }
-// 업데이트 저장(바구니와 같은 저장 경로: 공용 runtime의 POST app_notes → kptu:api-saved).
+// 저장(바구니와 같은 저장 경로: 공용 runtime의 POST app_notes → kptu:api-saved).
 const saveUpdate=page=>page.evaluate(ws=>window.KPTURuntime.api('/rest/v1/app_notes',{method:'POST',prefer:'return=representation',body:{workspace_id:ws,raw_text:'가상 업데이트'}}),workspace.id);
 const autoCalls=db=>db.ai.filter(b=>b&&JSON.parse(b).kind==='ledger_auto');
 const noSideScroll=page=>page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth);

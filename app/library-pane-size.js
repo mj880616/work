@@ -50,5 +50,5 @@ export function mountLibraryCardSize(card, { split }) {
       write: r => { const w = shared(card); viewPrefs.setCols(LIB_SIZE_SCREEN, withCol(viewPrefs.getCols(LIB_SIZE_SCREEN), NAV_KEY, device(), r == null || !(w > 0) ? null : clampPx(r * w))); },
     },
   });
-  mountHeightResize({ host: card, name: LIB_SIZE_SCREEN, key: HEIGHT_KEY, varName: '--lu-card-h', attr: 'data-lu-fixed-h', min: CARD_MIN_H, active: on, label: '자료실 창 높이 조절' });
+  mountHeightResize({ host: card, name: LIB_SIZE_SCREEN, key: HEIGHT_KEY, varName: '--lu-card-h', attr: 'data-lu-fixed-h', min: CARD_MIN_H, active: on, label: '업무 자료 창 높이 조절' });
 }

@@ -8,13 +8,15 @@ const block = ui.slice(ui.indexOf('/* ===== UI-버튼6가지')); // 다른 규�
 
 test('6가지 공용 규칙이 ui-standard.css 한 곳에 있고 값은 토큰만 쓴다', () => {
   assert.ok(ui.indexOf('/* ===== UI-버튼6가지') > 0);
-  assert.deepEqual(KIND_CLASSES, ['primary', 'secondary', 'ghost', 'danger', 'row-act', 'ds-chip', 'ds-seg-btn', 'icon-btn']);
+  assert.deepEqual(KIND_CLASSES, ['primary', 'secondary', 'ghost', 'danger', 'row-act', 'ds-chip', 'ds-seg-btn', 'icon-btn', 'ds-pick']);
   // ④ 칩: 알약, 28px, 고른 것만 선택 표시 색(연한 바탕 + 선)
   assert.match(block, /button\.ds-chip\{[^}]*height:var\(--ds-compact-height-sm\)[^}]*border-radius:var\(--ds-chip-radius\)/);
   assert.match(block, /button\.ds-chip:is\(\[aria-pressed="true"\],\[aria-checked="true"\]\)\{[^}]*background:var\(--ds-select-bg\)[^}]*border-color:var\(--ds-select-line\)/);
-  // ⑤ 보기 바꾸기(UI-보기탭한모양): 연한 알약 바탕 안 칸, 고른 칸만 흰 알약 — 자세한 검사는 tests/view-tabs-one-look.test.mjs
-  assert.match(block, /\.ds-seg\{[^}]*border-radius:var\(--ds-chip-radius\)[^}]*background:var\(--ds-seg-track\) content-box/);
-  assert.match(block, /\.ds-seg > button\.ds-seg-btn:is\(\[aria-pressed="true"\],\[aria-selected="true"\],\[aria-checked="true"\]\),\.ds-seg > \.ds-seg-group:has\(> button\.ds-seg-btn:is\(\[aria-pressed="true"\],\[aria-checked="true"\]\)\)\{ background:var\(--ds-seg-on\)/);
+  // ⑤ 보기 바꾸기(VIEW-탭거르기통일): 붙은 네모 칸, 고른 칸만 사람별 바탕색 — 자세한 검사는 tests/view-tabs-one-look.test.mjs
+  assert.match(block, /\.ds-seg button\.ds-seg-btn\{[^}]*border:0;[^}]*border-radius:0;[^}]*box-shadow:inset 0 0 0 var\(--ds-line-width\) var\(--ds-line\);/);
+  assert.match(block, /\.ds-seg button\.ds-seg-btn:is\(\[aria-pressed="true"\],\[aria-selected="true"\],\[aria-checked="true"\]\),[^{]*\{ z-index:1; background:var\(--ds-pick-bg\); color:var\(--ds-pick-ink\); \}/);
+  // ▾ 거르기 상자: ⑤와 같은 높이·글자·바탕
+  assert.match(block, /:is\(button,select\)\.ds-pick\{[^}]*height:var\(--ds-compact-height\);[^}]*background:var\(--ds-pick-chev\)[^}]*var\(--ds-pick-bg\);[^}]*color:var\(--ds-pick-ink\);[^}]*font-size:var\(--ds-compact-text\)/);
   // ⑥ 아이콘: 선·바탕 없음
   assert.match(block, /button\.icon-btn\{[^}]*border-color:transparent;[^}]*background:transparent;/);
   // 누르는 범위 44px(보이는 크기와 상관없이)
@@ -42,14 +44,16 @@ test('재발 방지: 6가지 밖 버튼·화면별 버튼 모양 선언이 기�
     + '높이·모서리·바탕·테두리는 화면 CSS에 쓰지 말고 app/ui-standard.css "UI-버튼6가지" 규칙에 맡기세요(docs/design-decisions.md UI-버튼6가지).');
 });
 
-test('정리한 화면 ③ 홈: 머리 줄·빠른 입력 전환은 6가지 부품만, 화면 CSS에 그 버튼 모양 규칙 없음', () => {
+test('정리한 화면 ③ 홈: 머리 줄은 6가지 부품만(빠른 입력 전환은 없음), 화면 CSS에 그 버튼 모양 규칙 없음', () => {
   const journal = readFileSync('app/journal.js', 'utf8'), quick = readFileSync('app/home-quick.js', 'utf8');
   assert.match(journal, /class="icon-btn" data-journal-prev[^>]*>‹/);
   assert.match(journal, /class="icon-btn" data-journal-next[^>]*>›/);
   assert.match(journal, /class="secondary" data-journal-today>이번 주/);
-  assert.match(journal, /class="journal-mode-switch ds-seg"[^>]*><button type="button" class="ds-seg-btn" data-journal-mode="day"/);
-  assert.match(quick, /class="home-quick-modes ds-seg"[^>]*><span class="home-quick-update-split ds-seg-group"><button type="button" class="ds-seg-btn" data-quick-mode="update">/);
-  assert.match(quick, /<button type="button" class="ds-seg-btn" data-quick-mode="task">/);
+  // NAV-조직사업합침(2026-11-28): 홈 머리 줄의 [하루|주간 보고] 전환은 없앴다 — 주간 쪽은 [조직·사업] 큰 탭(공용 ⑤, org-biz-tabs.js).
+  assert.doesNotMatch(journal, /journal-mode-switch|data-journal-mode=/);
+  assert.match(readFileSync('app/org-biz-tabs.js', 'utf8'), /<button type="button" class="ds-seg-btn" data-view="\$\{esc\(tab\.view\)\}" aria-pressed=/);
+  // QUICK-입력정리(2026-11-28): 홈 빠른 입력 막대([잊지 말기 ▾ | 할 일])는 지웠다 — 전환 버튼 자체가 없다.
+  assert.doesNotMatch(quick, /home-quick-modes|data-quick-mode=/);
   const css = ['journal.css', 'ui-standard.css', 'quick-controls.css'].map(f => readFileSync(`app/${f}`, 'utf8')).join('\n');
   assert.doesNotMatch(css, /\.journal-mode-switch button/, '[하루|주간 정리] 칸 모양은 공용 ⑤');
   assert.doesNotMatch(css, /\.journal-week-nav \.mini/, '‹ › [이번 주] 모양은 공용 ⑥·②');

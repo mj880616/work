@@ -127,7 +127,7 @@ export function mountLibraryFolders({api,esc,state,reload,status,reveal=()=>{},n
     const allowed=new Set(folderMoveTargets(s().folders,f.id,!!s().free));
     if(!allowed.size){status('옮길 수 있는 곳이 없어요.',true);return}
     const free=!!s().free,pid=f.project_id||null;
-    openFolderSheet({anchor:trigger,title:`'${f.name}' 옮길 곳`,rootName:free?'자료실':frameName(pid),folders:()=>s().folders.filter(x=>free||(x.project_id||null)===pid),current:f.parent_id||null,
+    openFolderSheet({anchor:trigger,title:`'${f.name}' 옮길 곳`,rootName:free?'업무 자료':frameName(pid),folders:()=>s().folders.filter(x=>free||(x.project_id||null)===pid),current:f.parent_id||null,
       allowRoot:allowed.has(null),rootReason:'맨 위로는 옮길 수 없어요',blocked:id=>id===f.id?'옮기는 폴더예요':allowed.has(id)?'':word('그 안으로는 옮길 수 없어요'),
       mkdir:(parent,name)=>makeFolderIn(pid,parent,name),onGo:parent=>moveFolder(f.id,parent)});
   }
@@ -170,10 +170,10 @@ export function mountLibraryFolders({api,esc,state,reload,status,reveal=()=>{},n
         +sep+'<button type="button" class="lu-menu-danger" data-lu-folder-action="delete">폴더 삭제</button>';
     },
     onClose:()=>{if(!colorReopen)colorFor=null},
-    onAction:(button,active)=>{const key=active.id,action=button.dataset.luFolderAction,trigger=active.trigger;colorReopen=false;const picked=colorFor===key?colorFromButton(button):undefined;if(picked!==undefined){colorFor=null;void colorFolder(key.slice(2),picked).then(()=>focusSummary(key));return}colorFor=null;if(key.startsWith('f:'))folderAction(key.slice(2),action,trigger);else if(action==='select-all')selectNode?.(key,true);else if(action==='create')askName({title:'폴더 만들기',hint:(key===OUTSIDE_KEY?'폴더 밖(맨 위)에':frameName(frameFromKey(key))+' 안에')+' 만들어요. 자료실에서만 보이고 Drive 폴더는 바뀌지 않아요.',trigger,then:name=>createFolder(frameFromKey(key),null,name)})}});
+    onAction:(button,active)=>{const key=active.id,action=button.dataset.luFolderAction,trigger=active.trigger;colorReopen=false;const picked=colorFor===key?colorFromButton(button):undefined;if(picked!==undefined){colorFor=null;void colorFolder(key.slice(2),picked).then(()=>focusSummary(key));return}colorFor=null;if(key.startsWith('f:'))folderAction(key.slice(2),action,trigger);else if(action==='select-all')selectNode?.(key,true);else if(action==='create')askName({title:'폴더 만들기',hint:(key===OUTSIDE_KEY?'폴더 밖(맨 위)에':frameName(frameFromKey(key))+' 안에')+' 만들어요. 업무 자료에서만 보이고 Drive 폴더는 바뀌지 않아요.',trigger,then:name=>createFolder(frameFromKey(key),null,name)})}});
   function folderAction(id,action,trigger){
     const f=folder(id);if(!f)return;
-    if(action==='create-top')askName({title:'폴더 만들기',hint:'폴더 밖(맨 위)에 만들어요. 자료실에서만 보이고 Drive 폴더는 바뀌지 않아요.',trigger,then:name=>createFolder(null,null,name)});
+    if(action==='create-top')askName({title:'폴더 만들기',hint:'폴더 밖(맨 위)에 만들어요. 업무 자료에서만 보이고 Drive 폴더는 바뀌지 않아요.',trigger,then:name=>createFolder(null,null,name)});
     else if(action==='create')askName({title:'안에 폴더 만들기',hint:pathName(id)+' 안에 만들어요.',trigger,then:name=>createFolder(f.project_id||null,id,name)});
     else if(action==='enter')enter?.(id,trigger); // LIB-두칸폴더펼치기: 두 칸이면 메뉴를 연 칸에서 들어간다
     else if(action==='rename')startRename(id,trigger);
@@ -317,7 +317,7 @@ export function mountLibraryFolders({api,esc,state,reload,status,reveal=()=>{},n
     const back=trigger?.isConnected&&!trigger.closest?.('.lu-folder-menu,.lu-more-panel,[role="menu"]')?trigger:null;
     const rootOk=(free||frame!==undefined)&&(!fm||fm.top||list.length>0);
     // 바깥 메뉴를 닫는 뒤로가기가 다 끝난 뒤에 연다(먼저 열면 그 뒤로가기가 새 창의 뒤로가기 칸까지 닫는다).
-    const openIt=()=>openFolderSheet({anchor:back?.isConnected?back:document.activeElement,title:sheetTitle(list.length+fids.length,'옮길 곳'),rootName:free?'자료실':frame===undefined?word('사업영역 바로 아래'):frameName(frame),
+    const openIt=()=>openFolderSheet({anchor:back?.isConnected?back:document.activeElement,title:sheetTitle(list.length+fids.length,'옮길 곳'),rootName:free?'업무 자료':frame===undefined?word('사업영역 바로 아래'):frameName(frame),
       folders:()=>s().folders,recent:recent.get(),current,start:current,
       allowRoot:rootOk,rootReason:fm&&(free||frame!==undefined)?'이미 맨 위에 있어요':MIXED_REASON,
       blocked:id=>{if(id===null)return '';if(fm&&!fm.ok(id))return '선택한 폴더 안이나 너무 깊은 곳에는 옮길 수 없어요';if(free||!list.length)return '';const f=folder(id);return frame!==undefined&&(f?.project_id||null)===frame?'':(frame===undefined?MIXED_REASON:FRAME_REASON)},
@@ -787,6 +787,6 @@ export function mountLibraryFolders({api,esc,state,reload,status,reveal=()=>{},n
   }
   // LIB-맨위메뉴하나(빠짐9): 자료실 칸 맨 위 ⋯의 [새 폴더]. 폴더 묶기에서만 — 들어간 폴더가 있으면 그 안, 없으면 맨 위(폴더 밖 자리).
   const createIn=(parentId,trigger)=>{const p=parentId?folder(parentId):null;if(parentId&&!p)return;if(p&&!canAddChild(s().folders,p.id)){status('여기에는 폴더를 더 만들 수 없어요.',true);return}
-    askName({title:p?'안에 폴더 만들기':'폴더 만들기',hint:p?pathName(p.id)+' 안에 만들어요.':'폴더 밖(맨 위)에 만들어요. 자료실에서만 보이고 Drive 폴더는 바뀌지 않아요.',trigger,then:name=>createFolder(p?.project_id||null,p?.id||null,name)})};
+    askName({title:p?'안에 폴더 만들기':'폴더 만들기',hint:p?pathName(p.id)+' 안에 만들어요.':'폴더 밖(맨 위)에 만들어요. 업무 자료에서만 보이고 Drive 폴더는 바뀌지 않아요.',trigger,then:name=>createFolder(p?.project_id||null,p?.id||null,name)})};
   return {openAt:(trigger,x,y)=>menu.open(trigger,{at:{x,y}}),createIn,moveFolderTo:(id,parentId)=>dragMoveFolder(id,parentId||null),moveDocsTo:(ids,folderId,opt={})=>{const docs=ids.map(docById).filter(Boolean);return docs.length?moveDocs(docs,folderId||null,{open:opt.open!==false}):Promise.resolve(false)},open:t=>menu.open(t),close:()=>menu.close(),follow:find=>menu.follow(find),get menuTrigger(){return menu.active?.trigger||null},get menuClosing(){return menu.closing},moveMenuHtml,openMove,trashFolders,closeMove:()=>{if(folderSheetOpen())closeFolderSheet()},moveContains:n=>folderSheetContains(n),get moveOpen(){return folderSheetOpen()},docFolder,bindDrag,bindKeys,fileTarget,markFile,putUploaded,revealFolder:id=>{const f=folder(id);if(f)reveal(chain(f.project_id||null,id))},startRename,get busy(){return busy}};
 }

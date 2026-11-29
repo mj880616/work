@@ -1,4 +1,3 @@
-import {word} from './brand/brand.mjs';
 // MENU-HOME-편집: 메뉴 목록의 유일한 정의. PC 왼쪽 메뉴·폰 하단바·폰 [메뉴] 창이 모두 여기서 읽는다.
 // DOM·네트워크 없음. 화면 쪽(menu-layout.js)은 이 모듈이 돌려주는 순서대로 그리기만 한다.
 //
@@ -13,41 +12,57 @@ import {word} from './brand/brand.mjs';
 // view: 라우터 화면 이름(없으면 note처럼 정리함 노트 쪽). group: 이 메뉴가 대표하는 화면들(일정 = 달력·할 일·일기).
 // HOME-업무일지홈: [홈]은 업무일지 화면이다(라우터 이름 home, 옛 이름 journal은 라우터 별칭). 그래서 [일정] 묶음에 업무일지가 없다.
 // icon: 24칸 선 그림 한 줄(폰 하단바·[메뉴] 창이 같이 쓴다). pc: PC 왼쪽 메뉴에서 이 항목 밑에 같이 따라오는 작은 메뉴 이름.
-// APP-올인원다이어리 단계 2: 노조 색 메뉴 이름은 얼굴 단어표(app/brand/brand.mjs)를 거친다. 노동조합+ 얼굴은 글자 그대로.
+// APP-올인원다이어리 단계 2: 노조 색 메뉴 이름은 얼굴 단어표(app/brand/brand.mjs)를 거쳤다. NAV-조직사업합침(2026-11-28)으로 그런 메뉴가 없어져
+// 이 표는 얼굴 단어표를 부르지 않는다(메뉴 이름은 모두 글자 그대로, 고칠 수 있는 이름은 큰 탭 쪽 custom-words-model.mjs).
+// NAV-파일·읽기합침(2026-11-28 19:54·19:55, 2026-11-29 07:21·07:22 사용자 결정): 메뉴 칸을 합쳤다.
+// - [파일] 한 칸 아래 하위 줄 [업무 자료](옛 [자료실], 라우터 library). [파일]을 누르면 파일 화면.
+// - [읽기] 한 칸(id read) 아래 하위 줄 [읽을 거리](outside)·[저장한 글](reading)·[아스날](arsenal). [읽기]를 누르면 보이는 첫 하위 화면(viewOf).
+// - [통화]·[텔레그램 소식]은 메뉴 칸이 아니라 내 프로필(계정) 메뉴 안 줄이다(ACCOUNT_VIEWS, topbar-actions.js가 그린다).
+// sub: 하위 줄(PC 왼쪽 메뉴의 .nav-sub · 폰은 그 화면 맨 위 하위 탭 줄 menu-sub-tabs.js). feature가 있는 하위 줄은 서버 허용 표에 그 키가 있을 때만
+//   목록에 남는다(subsOf — 화면 숨김이 아니라 목록에서 빼기, 데이터는 서버가 같은 표로 거절한다). firstSub: 칸을 누르면 보이는 첫 하위 화면을 연다.
+// 화면 내용은 그대로이고 들어가는 길과 이름만 바뀌었다(라우터 화면 이름·주소·서버 이름은 그대로).
+const ICON = Object.freeze({
+  library: 'M4 4h16v5H4zM5 9v11h14V9M10 13h4',
+  outside: 'M4 5h11v14H4zM15 8h5v9a2 2 0 0 1-2 2h-3M7 9h5M7 12h5M7 15h3',
+  reading: 'M6 3h12v18l-6-4-6 4zM9 8h6M9 11h4',
+  arsenal: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 7l3.5 2.5-1.3 4h-4.4l-1.3-4zM12 3v4m3.5 2.5 4.6-1.5m-5.9 5.5 2.8 3.8m-7.2-3.8L7 17.3m1.5-7.8L3.9 8',
+  calls: 'M5 4h4l2 5-3 2a11 11 0 0 0 5 5l2-3 5 2v4a2 2 0 0 1-2 2A17 17 0 0 1 3 6a2 2 0 0 1 2-2z',
+  telegram: 'M21 4 3 11l6 2 2 6 3-4 5 4z'
+});
+const sub = (view, label, feature) => Object.freeze({view, label, icon: ICON[view], ...(feature ? {feature} : {})});
 export const ITEMS = Object.freeze([
   {id: 'home', label: '홈', view: 'home', icon: 'M3 10 12 3l9 7M5 9v12h5v-7h4v7h5V9'},
   {id: 'basket', label: '잊지 말기', view: 'basket', icon: 'M3 10h18l-2 10H5zM8 10l3-6m5 6-3-6M9 14v3m6-3v3'},
-  // S68-09 READ-읽을거리함(명진 11/22 13:42 'B: 메뉴에 새 칸'): 저장한 글·원문 사본·밑줄. 모든 사람(운영자 기능 아님), 처음 자리는 위 메뉴 잊지 말기 다음.
-  {id: 'reading', label: '저장한 글', view: 'reading', icon: 'M6 3h12v18l-6-4-6 4zM9 8h6M9 11h4'},
+  // S68-09 READ-읽을거리함: 저장한 글은 모든 사람. NEWS-운영자만(S63-03): 읽을 거리(id outside 시절)는 운영자 기능 키 'outside'. 주소 개편 ② E1: 아스날은 키 'arsenal'.
+  // NAV-파일·읽기합침: 셋을 [읽기] 한 칸으로. 자리는 옛 저장한 글 자리(위 메뉴 잊지 말기 다음), 옛 reading·outside·news·arsenal 칸은 OLD_IDS가 read로 읽는다.
+  {id: 'read', label: '읽기', view: 'outside', firstSub: true, group: ['outside', 'reading', 'arsenal'], icon: ICON.reading,
+    sub: Object.freeze([sub('outside', '읽을 거리', 'outside'), sub('reading', '저장한 글'), sub('arsenal', '아스날', 'arsenal')])},
   {id: 'calendar', label: '일정', view: 'calendar', group: ['calendar', 'tasks', 'diary'], icon: 'M5 5h14v16H5zM8 3v4m8-4v4M5 10h14', pc: ['tasks', 'diary']},
   {id: 'note', label: '노트', kind: 'note', icon: 'M4 20l1-4L16 5l3 3L8 19zM14 7l3 3'},
   // MTG-프로젝트합치기 3단계: [프로젝트] 메뉴는 없다. 사업영역 관리 화면(라우터 이름 projects)은 사업 보고 ⋯ 안에서 열고, 하단바·왼쪽 메뉴에서는 사업 보고 칸이 그 화면을 맡는다.
-  {id: 'meetings', label: word('사업 관리'), view: 'meetings', group: ['meetings', 'projects'], icon: 'M4 5h16v11H9l-5 4z'},
-  {id: 'library', label: '자료실', view: 'library', icon: 'M4 4h16v5H4zM5 9v11h14V9M10 13h4'},
-  // FILES-클라우드탐색기 ④: [파일](원드라이브·구글 드라이브 탐색기)은 처음 자리가 자료실 바로 아래(명진 결정 F5, 설계 docs/design/files-explorer.md).
-  // S62-11 MULTI-구글드라이브사진모두(명진 11/14 22:18): [파일]은 모두에게 — 각자 자기 드라이브·자기 작업공간만(서버 cloud-files·RLS가 owner로 막음).
-  {id: 'files', label: '파일', view: 'files', icon: 'M3 6h7l2 2h9v11H3zM3 10h18'},
-  // BRIEF-브리핑룸 ③(명진 결정 11/13 18:07 ③ 메뉴에 '브리핑 룸'): 처음 자리는 자료실 묶음 — [파일]이 자료실 바로 아래(F5)라 그 다음.
+  // FILES-클라우드탐색기 ④·S62-11: [파일](원드라이브·구글 드라이브 탐색기)은 모두에게 — 각자 자기 드라이브·자기 작업공간만(서버 cloud-files·RLS가 owner로 막음).
+  // NAV-파일·읽기합침: 옛 [자료실]은 [파일] 아래 하위 줄 [업무 자료](라우터 library 그대로). 옛 library 칸은 OLD_IDS가 files로 읽는다(하단바 자리 그대로).
+  {id: 'files', label: '파일', view: 'files', group: ['files', 'library'], icon: 'M3 6h7l2 2h9v11H3zM3 10h18',
+    sub: Object.freeze([sub('library', '업무 자료')])},
+  // BRIEF-브리핑룸 ③(명진 결정 11/13 18:07 ③ 메뉴에 '브리핑 룸').
   {id: 'brief', label: '브리핑 룸', view: 'brief', icon: 'M6 3h9l4 4v14H6zM14 3v5h5M9 12h7M9 16h4M16 15l2 2-2 2'},
   // NOTE-게시 ③(명진 11/24 21:41 "별도 메뉴에서 공유 페이지 삭제"): [공유 페이지] 메뉴·화면은 없다. 공유는 노트 ⋯ [공유 링크 만들기]로 하고,
   // 옛 주소 ?view=pages는 라우터 별칭으로 노트를 연다. 저장된 메뉴 순서의 'pages'는 모르는 이름이라 버려진다. 표·데이터·받는 화면(share/)은 그대로.
-  {id: 'team', label: word('조직 관리'), view: 'team', icon: 'M9 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6Zm-6 9v-2a6 6 0 0 1 12 0v2M17 5a3 3 0 0 1 0 6m1 3a5 5 0 0 1 3 4v2'},
+  // NAV-조직사업합침(2026-11-28 사용자 결정 10:22~10:55): 옛 [조직 관리](team)·[사업 관리](meetings) 두 메뉴를 [조직·사업] 하나로 합쳤다.
+  // 안은 큰 탭 [조직 관리][사업 관리][주간 보고](org-biz-tabs.mjs). 누르면 늘 맨 앞 [조직 관리](view team), 묶음은 세 탭 화면 + 사업영역 관리 창.
+  // 이름은 모든 사람의 기본 '조직·사업'(WORK ON+ 기본 단어 '거래처'·'활동' 계열을 이 메뉴에는 쓰지 않음 — 얼굴 단어표를 거치지 않는 글자).
+  // id는 team 그대로라 저장된 메뉴 순서의 team 자리가 이어지고, 옛 meetings는 아래 OLD_IDS가 team으로 읽는다(둘 다 있으면 먼저 나온 자리).
+  {id: 'team', label: '조직·사업', view: 'team', group: ['team', 'meetings', 'projects', 'weekly'], icon: 'M9 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6Zm-6 9v-2a6 6 0 0 1 12 0v2M17 5a3 3 0 0 1 0 6m1 3a5 5 0 0 1 3 4v2'},
   // S71-61 HWP-노트안으로(2026-11-26 사용자 결정 "노트 안에서만 열게 하자"): [HWP 편집]은 메뉴 항목이 아니다(PC 왼쪽 메뉴·폰 하단바·[메뉴] 창·메뉴 수정 어디에도 없음).
-  // 노트 화면 ⋯ [HWP 편집]·노트 ⋯ [이 노트를 HWP로]와 자료실·파일의 한글 [편집]으로만 연다. 화면·주소 ?view=hwp는 그대로다.
+  // 노트 화면 ⋯ [HWP 편집]·노트 ⋯ [이 노트를 HWP로]와 업무 자료·파일의 한글 [편집]으로만 연다. 화면·주소 ?view=hwp는 그대로다.
   // 저장된 메뉴 순서의 'hwp'는 모르는 이름이라 버려진다(normalizeLayout — 저장값은 손대지 않음).
-  // MULTI-처음쓰는사람 ④(명진 11/13 16:25 "원장도 빼, 나한테도 불필요"): [원장]은 모든 계정의 메뉴 목록에서 뺐다.
-  // LEDGER-화면에서빼기(2026-11-25): 원장 화면 자체를 없앴다(옛 주소는 홈). 저장된 메뉴 순서의 'ledger'는 모르는 이름이라 버려진다.
-  {id: 'photos', label: '사진', view: 'photos', icon: 'M3 6h18v14H3zM3 16l5-5 4 4 3-3 6 6M15.5 9.5h.01'},
-  // OUTSIDE-바깥성명 ④: [바깥 성명]은 처음 자리가 위 메뉴 끝(사진 다음, 설계 docs/design/outside-statements.md 4절).
-  // OUTSIDE-글상세·관심환류 ③(명진 결정 11/01 23:16): 사회운동과 뉴스 클리핑을 한 칸으로 합쳤다. S51-17 NEWS P5: 이름 'Now' → 'News'(id outside는 그대로 — 저장된 menu_layout이 맞게).
-  // id는 outside 그대로라 저장된 메뉴 순서가 맞고, 옛 id news는 아래 OLD_IDS가 outside로 읽는다.
-  // NEWS-운영자만(S63-03, 명진 11/16 "완성도 높아지면 그 때 열자"): S62-12g에서 모두에게 열었던 News를 다시 운영자 기능 키 'outside'로.
-  //   공용 기사 한 벌 구조(news-for-all)는 그대로 두고, 화면 입구는 이 키, 수집·AI는 Edge가 같은 키로 막는다.
-  {id: 'outside', label: '읽을 거리', view: 'outside', feature: 'outside', icon: 'M4 5h11v14H4zM15 8h5v9a2 2 0 0 1-2 2h-3M7 9h5M7 12h5M7 15h3'},
-  {id: 'calls', label: '통화', view: 'calls', feed: true, feature: 'calls', icon: 'M5 4h4l2 5-3 2a11 11 0 0 0 5 5l2-3 5 2v4a2 2 0 0 1-2 2A17 17 0 0 1 3 6a2 2 0 0 1 2-2z'},
-  {id: 'telegram', label: '텔레그램 소식', view: 'telegram', feed: true, feature: 'telegram', icon: 'M21 4 3 11l6 2 2 6 3-4 5 4z'},
-  // 주소 개편 ② E1: [아스날]은 처음 자리가 [메뉴] 창 맨 아래(PC 사이드바도 맨 아래 묶음 끝, feed와 같은 자리). 메뉴 편집으로 옮길 수 있다.
-  {id: 'arsenal', label: '아스날', view: 'arsenal', feed: true, feature: 'arsenal', icon: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 7l3.5 2.5-1.3 4h-4.4l-1.3-4zM12 3v4m3.5 2.5 4.6-1.5m-5.9 5.5 2.8 3.8m-7.2-3.8L7 17.3m1.5-7.8L3.9 8'}
+  // MULTI-처음쓰는사람 ④·LEDGER-화면에서빼기(2026-11-25): [원장] 메뉴·화면은 없다(옛 주소는 홈). 저장된 메뉴 순서의 'ledger'는 모르는 이름이라 버려진다.
+  {id: 'photos', label: '사진', view: 'photos', icon: 'M3 6h18v14H3zM3 16l5-5 4 4 3-3 6 6M15.5 9.5h.01'}
+].map(item => Object.freeze(item)));
+// 내 프로필(계정) 메뉴 안 줄로 옮긴 화면(NAV-파일·읽기합침 D). 서버 허용 표의 키가 있는 사람에게만 줄이 있다(데이터는 서버가 같은 표로 거절).
+export const ACCOUNT_VIEWS = Object.freeze([
+  Object.freeze({view: 'calls', label: '통화', icon: ICON.calls, feature: 'calls'}),
+  Object.freeze({view: 'telegram', label: '텔레그램 소식', icon: ICON.telegram, feature: 'telegram'})
 ]);
 export const MENU_ICON = 'M4 6h16M4 12h16M4 18h16';
 export const FIXED_ID = 'home';
@@ -59,12 +74,15 @@ export const BAR_MAX = 5;
 // 빠진 잊지 말기는 위 메뉴 맨 앞. 저장된 순서(view_prefs.menu_layout)가 있는 사람은 기본값을 쓰지 않으므로 그대로다.
 // S68-37(명진 11/23 08:00·08:01 "자료실 사진"): 처음 하단바는 홈·노트·일정·자료실·사진. 빠진 조직 관리·사업 관리(얼굴 단어표 이름)는
 // 위 메뉴 잊지 말기·읽을 거리 다음. 저장된 순서가 있는 사람(운영자 포함)은 그대로다.
-export const DEFAULT_BAR = Object.freeze(['home', 'note', 'calendar', 'library', 'photos']);
-export const DEFAULT_REST = Object.freeze(['basket', 'reading', 'team', 'meetings', 'files', 'brief', 'outside']);
-export const DEFAULT_TAIL = Object.freeze(['calls', 'telegram', 'arsenal']);
+// NAV-파일·읽기합침: 하단바의 [자료실] 자리는 [파일](하위 업무 자료). 위 메뉴의 저장한 글 자리는 [읽기], 옛 [파일]·[읽을 거리] 칸은 합쳐져 없다.
+// 아래 칸(통화·텔레그램 소식·아스날)은 비었다 — 통화·텔레그램은 내 프로필 메뉴 안, 아스날은 [읽기] 안.
+export const DEFAULT_BAR = Object.freeze(['home', 'note', 'calendar', 'files', 'photos']);
+// NAV-조직사업합침: 위 메뉴의 [조직 관리]·[사업 관리] 두 칸 자리는 [조직·사업] 한 칸(team)이다.
+export const DEFAULT_REST = Object.freeze(['basket', 'read', 'team', 'brief']);
+export const DEFAULT_TAIL = Object.freeze([]);
 // 저장된 순서에 빠진 항목을 끼워 넣을 자리의 기준(placeMissing). S68-37 전 기본 위 메뉴 순서 그대로 둔다:
 // 처음 구성(DEFAULT_BAR·DEFAULT_REST)이 바뀌어도 저장값이 있는 사람의 메뉴 모양은 한 칸도 달라지지 않게(파일 = 자료실 바로 아래 F5 등).
-const PLACE_ORDER = Object.freeze(['basket', 'reading', 'library', 'files', 'brief', 'photos', 'outside']);
+const PLACE_ORDER = Object.freeze(['basket', 'read', 'files', 'brief', 'photos']);
 // 서버 저장 모양은 그대로 {bar, rest}(DB 검사가 다른 칸 이름을 받지 않는다). 아래 칸은 rest 안 이 표시 뒤에 이어 담는다:
 // rest = [...위 메뉴, 'bottom', ...아래 칸]. 이 표시가 없는 옛 저장값은 rest 끝에 이어진 통화·텔레그램·아스날(feed)을 아래 칸으로 읽어
 // 지금까지 보이던 모양 그대로 옮겨 담는다. 'bottom'은 메뉴 항목 이름이 아니라서 옛 화면은 그냥 버리고 읽는다.
@@ -77,6 +95,29 @@ export const HIDDEN_MARK = 'hidden';
 const KNOWN = new Map(ITEMS.map(item => [item.id, item]));
 export const itemOf = id => KNOWN.get(id) || null;
 export const labelOf = id => KNOWN.get(id)?.label || '';
+// 하위 줄·내 프로필 줄 화면(메뉴 칸이 아닌 화면): 라우터 화면 이름 → {view, label, icon, feature?, parent?}. 쓰는 법·잠금 줄·머리 이름이 읽는다.
+const SUB_VIEWS = new Map([
+  ...ITEMS.flatMap(item => (item.sub || []).map(s => [s.view, Object.freeze({...s, parent: item.id})])),
+  ...ACCOUNT_VIEWS.map(v => [v.view, Object.freeze({...v, parent: null})])
+]);
+export const viewInfo = view => SUB_VIEWS.get(view) || null;
+/** 화면 이름의 보이는 이름(메뉴 칸 화면이면 메뉴 이름, 하위 줄·내 프로필 줄 화면이면 그 줄 이름). */
+export const viewLabel = view => SUB_VIEWS.get(view)?.label || ITEMS.find(item => item.view === view && !item.firstSub)?.label || '';
+/** 화면 이름의 선 그림(메뉴·하위 줄·내 프로필 줄과 같은 그림). */
+export const iconOfView = view => SUB_VIEWS.get(view)?.icon || ITEMS.find(item => item.view === view && !item.firstSub)?.icon || '';
+/** 화면 이름 → 그 화면을 맡는 기능 키(서버 허용 표, 없으면 null). */
+export const featureOfView = view => SUB_VIEWS.get(view)?.feature || null;
+const allowed = (entry, features) => !entry.feature || !Array.isArray(features) || features.includes(entry.feature);
+/** 메뉴 칸의 하위 줄 목록. features가 목록이 아니면(서버 답 전) 빼지 않는다 — 운영자 화면이 답을 기다리는 동안 줄이 빠졌다 생기지 않게. */
+export const subsOf = (id, features = null) => (KNOWN.get(id)?.sub || []).filter(s => allowed(s, features));
+/** 메뉴 칸을 누르면 여는 화면. firstSub 칸은 보이는 첫 하위 화면([읽기] → 읽을 거리, 운영자 기능이 없는 사람은 저장한 글). */
+export function viewOf(id, features = null) {
+  const item = KNOWN.get(id);
+  if (!item) return null;
+  return item.firstSub ? subsOf(id, features)[0]?.view || item.view : item.view;
+}
+/** 내 프로필 메뉴 안 줄(통화·텔레그램 소식) 중 이 사람에게 있는 것. 서버 답 전(null)에는 없다 — 다른 사람 메뉴에 잠깐이라도 생기지 않게. */
+export const accountViews = features => Array.isArray(features) ? ACCOUNT_VIEWS.filter(v => features.includes(v.feature)) : [];
 export const defaultLayout = () => ({bar: [...DEFAULT_BAR], rest: [...DEFAULT_REST], tail: [...DEFAULT_TAIL], hidden: []});
 
 // 저장된 순서에 없는 새 항목(예: 파일)은 기본 순서에서 바로 앞 항목 뒤에 넣는다(그 앞 항목이 같은 칸에 있을 때). 없으면 칸 끝.
@@ -93,7 +134,11 @@ function placeMissing(list, missing, order) {
   return out;
 }
 // 합쳐진 옛 메뉴 id → 지금 id. 저장된 순서에 옛 id만 있으면 그 자리에 지금 메뉴가 선다(둘 다 있으면 먼저 나온 자리, unique가 뒤 것을 버림).
-export const OLD_IDS = Object.freeze({news: 'outside'});
+// NAV-조직사업합침: 옛 [사업 관리](meetings) 칸은 [조직·사업](team) 칸으로 읽는다. 저장값은 손대지 않고 다음에 메뉴를 고쳐 저장할 때 한 칸으로 남는다.
+// NAV-파일·읽기합침: 옛 [자료실](library) 칸은 [파일](files), 옛 [저장한 글](reading)·[읽을 거리](outside, 그 전 news)·[아스날](arsenal) 칸은 [읽기](read).
+// 옛 [통화]·[텔레그램 소식] 칸은 내 프로필 메뉴로 옮겨 메뉴 구성에서 빠진다(모르는 이름이라 버려짐 — 하단바였으면 뒤 칸들이 한 자리씩 당겨 채운다.
+// NAV-조직사업합침과 같은 규칙: 합쳐지거나 빠진 하단바 칸 수만큼 하단바가 짧아지고, 새 기본으로 바뀌거나 위 메뉴 칸이 끌려 올라오지 않는다).
+export const OLD_IDS = Object.freeze({news: 'read', outside: 'read', reading: 'read', arsenal: 'read', library: 'files', meetings: 'team'});
 const known = list => Array.isArray(list) ? list.map(id => OLD_IDS[id] || id).filter(id => typeof id === 'string' && KNOWN.has(id)) : [];
 const unique = list => [...new Set(list)];
 
@@ -126,7 +171,7 @@ export function normalizeLayout(raw) {
     return {bar: [FIXED_ID, ...bar], rest: placeMissing(listed.slice(0, end), missing.filter(id => !DEFAULT_TAIL.includes(id)), PLACE_ORDER), tail: [...listed.slice(end), ...missing.filter(id => DEFAULT_TAIL.includes(id))], hidden};
   }
   const inRest = new Set(rest);
-  const tail = unique(known(rawTail)).filter(id => id !== FIXED_ID && !inBar.has(id) && !inRest.has(id) && !hidden.includes(id));
+  const tail = unique(known(rawTail)).filter(id => id !== FIXED_ID && !bar.includes(id) && !spill.includes(id) && !inRest.has(id) && !hidden.includes(id));
   const have = new Set([FIXED_ID, ...bar, ...spill, ...rest, ...tail, ...hidden]);
   const missing = ITEMS.map(item => item.id).filter(id => !have.has(id));
   // 빠진 항목은 기본에서 하단바 칸이던 것도 위 메뉴에 둔다: 사용자가 고른 하단바를 새 항목이 밀어내지 않게.
@@ -136,10 +181,14 @@ export function normalizeLayout(raw) {
 // 운영자(명진) 화면이 답을 기다리는 동안 메뉴가 빠졌다 다시 생기지 않게. 뺀 이름은 off에 담는다(저장값에는 손대지 않음).
 export function withFeatures(layout, features) {
   const base = normalizeLayout(layout);
-  if (!Array.isArray(features)) return {...base, off: []};
+  // subs: 하위 줄이 있는 칸 → 보이는 하위 화면 이름들, views: 칸 → 누르면 여는 화면(viewOf). trimmed: 하위 줄이 하나라도 빠졌나(처음 모양과 다름).
+  const subs = Object.fromEntries(ITEMS.filter(item => item.sub).map(item => [item.id, subsOf(item.id, features).map(s => s.view)]));
+  const views = Object.fromEntries(ITEMS.filter(item => item.sub).map(item => [item.id, viewOf(item.id, features)]));
+  const trimmed = ITEMS.some(item => item.sub && subs[item.id].length !== item.sub.length);
+  if (!Array.isArray(features)) return {...base, off: [], subs, views, trimmed};
   const have = new Set(features), keep = id => { const f = KNOWN.get(id)?.feature; return !f || have.has(f); };
   const off = ITEMS.map(item => item.id).filter(id => !keep(id));
-  return {bar: base.bar.filter(keep), rest: base.rest.filter(keep), tail: base.tail.filter(keep), hidden: base.hidden.filter(keep), off};
+  return {bar: base.bar.filter(keep), rest: base.rest.filter(keep), tail: base.tail.filter(keep), hidden: base.hidden.filter(keep), off, subs, views, trimmed};
 }
 const sameList = (a, b) => a.length === b.length && a.every((id, i) => id === b[i]);
 export const sameLayout = (a, b) => sameList(a.bar, b.bar) && sameList(a.rest, b.rest) && sameList(a.tail || [], b.tail || []) && sameList(a.hidden || [], b.hidden || []);

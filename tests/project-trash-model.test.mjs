@@ -154,17 +154,17 @@ test('담당조직·사업 보고 삭제 글: 휴지통으로, 준비 중이면 
   assert.match(otherDeleteBlockedText('report', TRASH_STATE.FAILED), /확인하지 못해 삭제하지 않았어요/);
 });
 
-test('자료실 폴더 삭제 글: 휴지통으로, 아래 폴더·자료 수를 알리고, 준비 중이면 삭제할 수 없다고 알림', () => {
+test('업무 자료 폴더 삭제 글: 휴지통으로, 아래 폴더·자료 수를 알리고, 준비 중이면 삭제할 수 없다고 알림', () => {
   const plain = otherDeleteText('library_folder', '합성 폴더');
   assert.match(plain.confirm, /“합성 폴더” 폴더를 휴지통으로 옮길까요\?/);
   assert.doesNotMatch(plain.confirm, /함께 들어가고/);
   const withInside = otherDeleteText('library_folder', '합성 폴더', {folders: 2, files: 5});
-  assert.match(withInside.confirm, /아래 폴더 2개·자료 5개도 함께 들어가고, 자료는 자료실 목록에서 함께 숨습니다/);
+  assert.match(withInside.confirm, /아래 폴더 2개·자료 5개도 함께 들어가고, 자료는 업무 자료 목록에서 함께 숨습니다/);
   assert.match(withInside.confirm, /자료와 Drive 파일은 삭제되지 않고, 휴지통에서 되돌리면 원래 자리로/);
   assert.doesNotMatch(withInside.confirm, /삭제할까요|한 단 위/);
   assert.equal(withInside.moved, '폴더를 휴지통으로 옮겼습니다.');
   assert.match(otherDeleteText('library_folder', '합성', {folders: 0, files: 1}).confirm, /자료 1개도 함께/);
-  assert.match(otherDeleteBlockedText('library_folder', TRASH_STATE.MISSING), /자료실 폴더 휴지통은 준비 중입니다.*삭제할 수 없어요/);
+  assert.match(otherDeleteBlockedText('library_folder', TRASH_STATE.MISSING), /업무 자료 폴더 휴지통은 준비 중입니다.*삭제할 수 없어요/);
   assert.match(purgeConfirmText({kind: 'library_folder', name: '합성 폴더', child_count: 1, file_count: 4}), /“합성 폴더” 폴더를 영구 삭제할까요.*안의 아래 폴더 1개·자료 4개는 한 단 위로 올라갑니다.*Drive 파일은 삭제하지 않으며/s);
   assert.match(purgeConfirmText({kind: 'library_folder', name: '합성', child_count: 0, file_count: 0}), /안의 것은 한 단 위로/);
   assert.equal(restoredText('library_folder'), '폴더를 되돌렸습니다.');
@@ -204,7 +204,7 @@ test('화면 코드: 조직·보고 삭제는 공용 동작 한 곳, 준비 중�
   }
 });
 
-// ---- TRASH-다른삭제 5단계: 노트·업데이트 ----
+// ---- TRASH-다른삭제 5단계: 노트·잊지 말기 ----
 test('노트 종류: 줄 이름은 제목, 없으면 미리보기, 둘 다 없으면 안내 이름이고 종류 단어·첨부·연결 수를 싣는다', () => {
   const data = [
     {kind: 'note', id: 'n1', note_kind: 'note', title: ' 합성 노트 ', preview: '본문 앞', file_count: 2, link_count: 1, deleted_at: '2026-10-26T05:00:00Z'},
@@ -215,30 +215,30 @@ test('노트 종류: 줄 이름은 제목, 없으면 미리보기, 둘 다 없�
   ];
   const rows = normalizeTrashRows(data, 'note');
   assert.deepEqual(rows.map((r) => [r.id, r.name, r.note_kind, r.file_count, r.link_count]), [
-    ['n1', '합성 노트', 'note', 2, 1], ['n2', '합성 업데이트 글', 'basket', 0, 3], ['n3', '내용 없는 업데이트', 'basket', 0, 0], ['n4', '이름 없는 노트', 'note', 0, 0],
+    ['n1', '합성 노트', 'note', 2, 1], ['n2', '합성 업데이트 글', 'basket', 0, 3], ['n3', '내용 없는 글', 'basket', 0, 0], ['n4', '이름 없는 노트', 'note', 0, 0],
   ]);
   assert.deepEqual(normalizeTrashRows(data).map((r) => r.id), ['p1'], '종류를 안 주면 프로젝트만');
   assert.equal(noteKindWord('note'), '노트');
-  assert.equal(noteKindWord('basket'), '업데이트');
+  assert.equal(noteKindWord('basket'), '잊지 말기');
 });
 
 test('노트 종류: DB 적용 전(옛 함수가 거절)이면 준비 중이고 삭제 요청 전에 막는 글이 나온다', () => {
   const unknown = {status: 400, code: '22023', message: 'TRASH_KIND_UNKNOWN'};
   assert.equal(classifyTrashError(unknown, 'note'), TRASH_STATE.MISSING);
   assert.equal(classifyTrashError({status: 500, message: 'boom'}, 'note'), TRASH_STATE.FAILED);
-  assert.equal(otherDeleteBlockedText('note', TRASH_STATE.MISSING), '노트·업데이트 휴지통은 준비 중입니다. 준비가 끝나기 전에는 삭제할 수 없어요.');
+  assert.equal(otherDeleteBlockedText('note', TRASH_STATE.MISSING), '노트·잊지 말기 휴지통은 준비 중입니다. 준비가 끝나기 전에는 삭제할 수 없어요.');
   assert.match(otherDeleteBlockedText('note', TRASH_STATE.FAILED), /확인하지 못해 삭제하지 않았어요/);
 });
 
 test('노트 종류: 확인창은 첨부 Drive 파일이 남고 연결이 이어진다고, 영구 삭제는 연결이 함께 삭제된다고 말한다', () => {
   const both = otherDeleteText('note', '', {noteKind: 'basket', attachments: 2, links: 3});
-  assert.equal(both.confirm, '업데이트를 휴지통으로 옮길까요?\n첨부 파일 2개는 Drive에 그대로 남습니다.\n연결된 3곳은 그대로 이어져 있고, 휴지통에서 되돌리면 원래 자리로 돌아옵니다.');
-  assert.equal(both.moved, '업데이트를 휴지통으로 옮겼어요.');
+  assert.equal(both.confirm, '잊지 말기를 휴지통으로 옮길까요?\n첨부 파일 2개는 Drive에 그대로 남습니다.\n연결된 3곳은 그대로 이어져 있고, 휴지통에서 되돌리면 원래 자리로 돌아옵니다.');
+  assert.equal(both.moved, '잊지 말기를 휴지통으로 옮겼어요.');
   const plain = otherDeleteText('note', '', {noteKind: 'note', attachments: 0, links: 0});
   assert.equal(plain.confirm, '노트를 휴지통으로 옮길까요?\n휴지통에서 되돌릴 수 있습니다.');
   assert.equal(plain.moved, '노트를 휴지통으로 옮겼어요.');
   const purge = purgeConfirmText({kind: 'note', name: '합성 글', note_kind: 'basket', link_count: 2, file_count: 1});
-  assert.match(purge, /“합성 글” 업데이트를 영구 삭제할까요/);
+  assert.match(purge, /“합성 글” 잊지 말기를 영구 삭제할까요/);
   assert.match(purge, /연결 2곳도 함께 삭제되고/);
   assert.match(purge, /첨부 파일 1개는 Drive에 그대로 남습니다/);
   assert.equal(restoredText('note'), '글을 되돌렸습니다.');

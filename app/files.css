@@ -50,11 +50,7 @@
 .fx-head span { position:relative; min-width:0; white-space:nowrap; }
 /* 첫 칸(아이콘 자리)은 비우고 이름 머리는 이름 칸 위에(S51-33: 이름 칸 금이 이름 칸 너비만 바꾸게). */
 .fx-head span:nth-last-child(2) { text-align:right; }
-/* UI-머리눌러정렬: 머리 칸 = 누르는 버튼(공용 head-sort.mjs, 모양은 공용 row-act). 여기는 배치만 — 지금 기준 칸만 진하게 + 작은 ▲/▼. 너비 손잡이는 버튼 밖. */
-.hs-btn { display:inline-flex; align-items:center; gap:2px; max-width:100%; font-size:inherit; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-.hs-on > .hs-btn { color:var(--kptu-ink); font-weight:600; }
-.hs-arrow { font-style:normal; font-size:8px; line-height:1; }
-.hs-arrow:empty { display:none; }
+/* UI-머리눌러정렬: 머리 칸 = 누르는 버튼(공용 head-sort.mjs). 글자색·정렬 꺾쇠는 공용 ui-standard.css 'LIST-정렬꺾쇠'. 여기는 배치만. 너비 손잡이는 버튼 밖. */
 /* 오른쪽 맞춤 칸(크기)은 글자를 너비 손잡이(칸 오른쪽 금, 안쪽 12px)에서 비켜 둔다 — 글자 누르기 = 정렬, 금 끌기 = 너비. */
 .fx-head span:nth-last-child(2) > .hs-btn { margin-right:12px; }
 .fx-row { width:100%; min-height:28px; padding:0 8px; border:0; border-bottom:.5px solid var(--kptu-border); background:none; color:var(--kptu-ink); font:inherit; font-size:12.5px; text-align:left; cursor:pointer; }
@@ -187,6 +183,7 @@
 .fx-xfer-go { flex:1; min-width:0; height:100%; display:flex; align-items:center; gap:8px; padding:0; border:0; background:none; color:inherit; font:inherit; text-align:left; cursor:pointer; }
 .fx-xfer-pc { white-space:nowrap; }
 .fx-xfer-open { color:var(--kptu-primary-text); white-space:nowrap; }
+.fx-xfer-retry { flex:none; height:100%; padding:0; border:0; background:none; color:var(--kptu-primary-text); font:inherit; font-weight:600; white-space:nowrap; cursor:pointer; }
 /* 전송 목록(시안 ⑤ 폰: 하단바 위 칸 / ⑧ PC: 오른쪽 아래 작은 칸). 줄 44px, 진행 막대 3px, 실패는 붉은 글 한 줄 */
 .fx-jobs[hidden] { display:none; }
 .fx-jobs { position:fixed; z-index:55; left:0; right:0; bottom:calc(var(--kptu-mobile-tab-height,0px) + var(--kptu-switch-dock,0px) + env(safe-area-inset-bottom,0px));
@@ -250,8 +247,14 @@
 .fx[data-fx-two] .fx-back { display:inline-block; }
 .fx-listcol.fx-drop-pane { outline:1.5px dashed var(--kptu-primary); outline-offset:-2px; background:none; }
 .fx-listcol.fx-drop-pane::after { content:'여기에 놓으면 → 복사 · 옮기기'; position:absolute; left:50%; top:min(40%, 200px); transform:translate(-50%,-50%); border:1px dashed var(--kptu-primary); background:var(--kptu-primary-soft); color:var(--kptu-primary-text); padding:8px 14px; border-radius:8px; font-size:12px; white-space:nowrap; pointer-events:none; }
-.fx-drop-ask { position:fixed; z-index:58; display:flex; align-items:center; gap:6px; padding:6px 6px 6px 10px; border:1px dashed var(--kptu-primary); background:var(--kptu-surface); color:var(--kptu-ink); border-radius:8px; box-shadow:var(--kptu-shadow-float); font-size:12px; max-width:calc(100vw - 16px); }
-.fx-drop-t { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:var(--kptu-muted); }
+.fx-drop-ask { position:fixed; z-index:58; box-sizing:border-box; display:flex; flex-wrap:nowrap; align-items:center; gap:4px; padding:2px 4px 2px 10px; border:1px dashed var(--kptu-primary); background:var(--kptu-surface); color:var(--kptu-ink); border-radius:8px; box-shadow:var(--kptu-shadow-float); font-size:var(--ds-text-meta); max-width:calc(100vw - 16px); }
+.fx-drop-t { flex:1 1 auto; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:var(--kptu-muted); }
+/* FILES-옮기기한도없앰 ⑥: [복사][옮기기]는 글자가 꺾이지 않는 한 줄(줄어들지 않음), 보이는 높이 28px·누르는 범위 44px, 주 동작 하나만 채움·다른 하나는 테두리 없는 글자. */
+.fx-drop-btn { position:relative; flex:none; white-space:nowrap; height:var(--ds-compact-height-sm); padding:0 10px; border:0; border-radius:var(--kptu-radius-sm); background:transparent; color:var(--kptu-primary-text); font:inherit; font-size:var(--ds-text-meta); cursor:pointer; }
+.fx-drop-btn::after { content:""; position:absolute; left:0; right:0; top:calc(50% - var(--kptu-touch-target) / 2); height:var(--kptu-touch-target); }
+.fx-drop-btn.fx-drop-main { background:var(--kptu-primary); color:var(--kptu-on-primary); }
+.fx-drop-btn:disabled { opacity:.45; cursor:default; }
+.fx-drop-ask .mini { flex:none; white-space:nowrap; }
 .fx-drop-t b { color:var(--kptu-primary-text); }
 .fx-ptop .fx-sort { background:var(--kptu-surface); border-color:var(--kptu-border); }
 /* S52-07 FILES-칸출처고르기(시안 morning-1107/4 1-A): 칸 머리 '원드라이브 ⌄' → 출처 네 줄. 목록은 칸 머리 아래 한 줄을 통째로 쓴다(칸이 짧아도 잘리지 않고 하단바에 가리지 않게).
@@ -380,9 +383,15 @@
    줄 높이 합은 그대로(2+2 → 0+4)라 짧은 목록 아래 빈 곳(손짓 칸)이 줄지 않는다. 칩 위는 앞 줄의 안쪽 여백이 간격이 된다. */
 .fx-photo-fold.ft-row { padding:0 0 4px calc(8px + var(--ft-depth,0) * 16px); min-height:0; }
 .fx .fx-rows.fx-grid > .fx-photo-fold-grid { grid-column:1 / -1; padding:0; }
+/* FILES-폰목록전부: 격자 보기 이 폰 폴더 끝 'n개 더 보기' 줄은 칸 너비 전체. */
+.fx .fx-rows.fx-grid > .fx-pmore-cell { grid-column:1 / -1; }
 .fx .fx-rows.fx-grid.fx-photo-grid { grid-template-columns:repeat(auto-fill, minmax(68px, 1fr)); padding:2px 8px 8px calc(8px + var(--fx-xdepth,0) * 16px); gap:6px; }
 .fx-photo-grid .fx-nm { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
 .fx-tphotos { padding:2px 8px 6px calc(8px + var(--ft-depth,0) * 16px); }
+/* FILES-폰목록전부: 사진 칸이 수천~수만 개(카메라 폴더)여도 다음 쪽을 붙여 다시 그릴 때 화면 밖 칸은 브라우저가 그리지 않는다
+   (S52-44 ⑤ 줄 목록과 같은 content-visibility, 칸 크기는 공용 .photo-fold-tile 72px 그대로 — 누르기·고르기·끌기는 그대로). */
+.fx-tphotos > .fx-tphoto { content-visibility:auto; contain-intrinsic-size:72px 72px; }
+.fx .fx-rows.fx-grid.fx-photo-grid > .fx-row { content-visibility:auto; contain-intrinsic-size:auto 68px; }
 .fx-tphoto .photo-fold-thumb .fx-tphoto-pic { display:block; width:100%; height:100%; }
 .fx-tphoto .photo-fold-thumb img { display:block; width:100%; height:100%; object-fit:cover; }
 .fx-photo-grid .fx-row { position:relative; }

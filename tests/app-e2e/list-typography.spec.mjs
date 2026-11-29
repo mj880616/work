@@ -89,7 +89,7 @@ for(const width of [390,1440])test('D-3d list roles, C2 and excluded main fonts 
  }
  const original=await browser.newPage({viewport:{width,height:900}});await baseline(original);await boot(original);
  // UI-디자인기준 2/3(8-9d): 일정 제목 18px·일정/할 일 버튼 13px(새 기준). 3/3(8-9e-1): 자료실 상자 제목·버튼 13px.
- const selectors={calendar:['#monthTitle','#newEventBtn','#prevMonthBtn'],tasks:['#gtTaskBody'],library:['#libraryListCard h2','#newDocumentBtn']/* LIB-위쪽한줄: 분류 수정은 [분류 ▾] 창 안(칩 줄 끝 버튼 없음) */,menu:['.app-nav [data-view="meetings"]','#appView [data-account-open]']};
+ const selectors={calendar:['#monthTitle','#newEventBtn','#prevMonthBtn'],tasks:['#gtTaskBody'],library:['#libraryListCard h2','#newDocumentBtn']/* LIB-위쪽한줄: 분류 수정은 [분류 ▾] 창 안(칩 줄 끝 버튼 없음) */,menu:['.app-nav [data-view="team"]','#appView [data-account-open]']};
  for(const [name,selectorsForView]of Object.entries(selectors)){
   if(name!=='menu'){await view(page,name);await view(original,name);}
   // 8-9e-2: phone add buttons of calendar·tasks are the round [+] (no label text); covered by ui-standard-3b.
@@ -105,15 +105,17 @@ for(const width of [390,1440])test('D-3e archive and input roles preserve other 
  const original=await browser.newPage({viewport:{width,height:900}});await baseline(original);await boot(original);await view(original,'projects');
  for(const p of [page,original]){await p.locator('#ps3ArchiveBtn').click();await expect(p.locator('#ps3ArchiveModal')).toBeVisible();}
  const properties=['fontSize','fontWeight','lineHeight','color','minHeight','whiteSpace','overflow','textOverflow'];
- for(const selector of ['#ps3ArchiveList .ps3-prow-name','#ps3ArchiveList .ps3-prow-meta','#ps3ArchiveModal h2','#ps3ArchiveModal button.mini','#eventModal input','#ps3CreateModal .modal-head h2','#ps3CreateSave']){
+ for(const selector of ['#ps3ArchiveList .ps3-prow-name','#ps3ArchiveList .ps3-prow-meta','#ps3ArchiveModal h2','#eventModal input','#ps3CreateModal .modal-head h2','#ps3CreateSave']){
   const styles=async p=>p.locator(selector).first().evaluate((el,keys)=>{const s=getComputedStyle(el);return keys.map(k=>s[k])},properties);
   const before=await styles(original);if(selector==='#ps3ArchiveList .ps3-prow-meta'){before[0]='12px';before[2]='16px';before[4]='auto';before[6]='visible';before[7]='clip'}if(selector==='#ps3ArchiveList .ps3-prow-name'){before[0]='16px';before[1]='750';before[2]='21.6px'}if(selector==='#eventModal input'){before[0]='14px';before[2]='21.7px'}
   // UI-디자인기준 3/3 3부(8-9e-3): 창 제목 18px·500, 창 버튼은 높이 하나(46px)·13px·500, 창 입력칸 46px·글자 400.
   if(selector.endsWith(' h2')){before[0]='18px';before[1]='500';before[2]='25.2px'}
-  if(selector==='#ps3ArchiveModal button.mini'||selector==='#ps3CreateSave'){before[0]='13px';before[1]='500';before[2]='16.9px';before[4]=selector==='#ps3CreateSave'?'36px':'32px'}/* UI-버튼줄이기: 창 주 동작 36px. UI-버튼전수조사: 창 보조 버튼 32px */
+  if(selector==='#ps3ArchiveModal button.mini'||selector==='#ps3CreateSave'){before[0]='13px';before[1]='500';before[2]='16.9px';before[4]=selector==='#ps3CreateSave'?'28px':'32px'}/* DESIGN-단추정리 ③(2026-11-28): 창 아래 줄 28px. UI-버튼줄이기: 창 주 동작. UI-버튼전수조사: 창 보조 버튼 32px */
   if(selector==='#ps3ArchiveModal button.mini')before[3]=await page.evaluate(()=>{const e=document.createElement('span');e.style.color='var(--kptu-ink)';document.body.append(e);const c=getComputedStyle(e).color;e.remove();return c});// 기본 버튼 글자는 본문 색
   if(selector==='#ps3CreateSave')before[3]=await page.evaluate(()=>{const e=document.createElement('span');e.style.color='var(--kptu-on-primary)';document.body.append(e);const c=getComputedStyle(e).color;e.remove();return c});// S67-64: 기본 색 먹 — 채운 주 버튼 글자는 강조 위 글자색(#f3f1ea)
   if(selector==='#eventModal input'){before[1]='400';before[4]='28px'}/* MTG-보고창칸정리(명진 2026-10-27): 창 입력칸 높이 46px -> 28px(공용 --ds-field-height) */expect(await styles(page),selector).toEqual(before);
  }
+ // DESIGN-단추정리 ①(조사표 #7): 보관 줄 [복구]는 .mini 테두리 단추가 아니라 줄 끝 자리(.row-acts)의 글자 단추 — 글자 meta, 선·바탕 없음.
+ { const b=page.locator('#ps3ArchiveList button.ps3-prow-restore').first();if(await b.count()){const s=await b.evaluate(el=>{const c=getComputedStyle(el);return {cls:el.className,fs:c.fontSize,bw:parseFloat(c.borderTopWidth),bg:c.backgroundColor,meta:getComputedStyle(document.documentElement).getPropertyValue('--ds-text-meta').trim()}});expect(s.cls).toMatch(/\brow-act\b/);expect(s.fs).toBe(s.meta);expect(s.bw).toBe(0);expect(s.bg).toBe('rgba(0, 0, 0, 0)');} }
  await original.close();
 });

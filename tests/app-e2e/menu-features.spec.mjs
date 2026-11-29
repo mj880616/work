@@ -7,9 +7,9 @@ import {accountButton} from './helpers/shell-navigation.mjs';
 // - 운영자 계정(명진): 지금 메뉴 그대로(원장만 빠짐).
 // - 원장은 모든 계정 메뉴에서 빠지지만, 화면은 그대로 열린다(다른 화면에서 여는 길).
 // - 답을 못 받으면(서버 오류) 아무것도 빼지 않는다(운영자 메뉴가 잠깐 사라지지 않게).
-const OP=['calls','telegram','arsenal','outside'];
+const OP=['calls','telegram','arsenal','outside']; // 메뉴 칸 이름에는 이제 없다(하위 줄·내 프로필 줄) — 칸 목록에 이 이름이 나오면 안 된다
 const placed=page=>page.evaluate(()=>{
-  const view=el=>el.dataset.view||el.dataset.basketKindNav||'';
+  const view=el=>el.dataset.menuId||el.dataset.view||el.dataset.basketKindNav||''; // NAV-파일·읽기합침: 하위 줄 칸은 칸 이름
   const sheet=document.querySelector('#mobileMenu nav[aria-label="더 보기"]'),nav=document.querySelector('#appNav'),tabs=document.querySelector('#appView .mobile-tabs');
   return {
     sheet:[...sheet.querySelectorAll('button')].map(view),
@@ -27,8 +27,11 @@ for(const width of [1280,760,412]){
     await openHome(page,{features:[],menuLayout:null});await settle(page);
     await expect.poll(async()=>{const p=await placed(page);return [...p.sheet,...p.pc].filter(v=>OP.includes(v)||v==='ledger')}).toEqual([]);
     const p=await placed(page);
-    expect(p.sheet).toEqual(['basket','reading','team','meetings','files','brief']); // S71-61: HWP 편집은 메뉴가 아님(노트 안)
-    expect(p.bar).toEqual(['home','note','calendar','library','photos']);
+    expect(p.sheet).toEqual(['basket','read','team','brief']); // S71-61: HWP 편집은 메뉴가 아님(노트 안). NAV-파일·읽기합침: [읽기]·[파일] 칸
+    expect(p.bar).toEqual(['home','note','calendar','files','photos']);
+    // [읽기] 칸은 있고(저장한 글은 모두에게), 그 안 운영자 줄(읽을 거리·아스날)만 빠진다 — 칸을 누르면 저장한 글.
+    expect(await page.locator('#appView [data-menu-id="read"]').first().getAttribute('data-view')).toBe('reading');
+    if(width>760)await expect(page.locator('#appNav [data-nav-sub="read"] .nav-sub-btn')).toHaveText(['저장한 글']);
     expect(page.locator('#mobileMenu [data-menu-tail-line]')).toHaveCount(0);
     // 메뉴 편집 창: 뺀 메뉴는 칸에도 미리보기에도 없다.
     await accountButton(page).click();
@@ -48,10 +51,11 @@ for(const width of [1280,760,412]){
     const errors=[];page.on('pageerror',e=>errors.push(e.message));
     await openHome(page,{features:OPERATOR_MENU_FEATURES});await settle(page);
     const p=await placed(page);
-    expect(p.sheet).toEqual(['note','library','files','brief','photos','outside','reading','calls','telegram','arsenal']); // S71-61: 저장값의 hwp는 건너뜀
+    // NAV-파일·읽기합침: 저장값의 옛 자료실·파일은 [파일] 한 칸, 읽을 거리·저장한 글·아스날은 [읽기] 한 칸, 통화·텔레그램은 내 프로필 줄이라 빠진다.
+    expect(p.sheet).toEqual(['note','files','brief','photos','read']); // S71-61: 저장값의 hwp는 건너뜀
     // 운영자는 메뉴 순서를 저장해 둔 사람(OPERATOR_MENU_LAYOUT)이라 PC 왼쪽 메뉴도 그 저장 순서(하단바 칸 → 위 메뉴 → 아래 칸)다.
-    expect(p.pc).toEqual(['home','basket','calendar','meetings','team','note','library','files','brief','photos','outside','reading','calls','telegram','arsenal']); // S69-71: '쓰는 법'은 계정 메뉴 안
-    expect(p.bar).toEqual(['home','basket','calendar','meetings','team']);
+    expect(p.pc).toEqual(['home','basket','calendar','team','note','files','brief','photos','read']); // S69-71: '쓰는 법'은 계정 메뉴 안
+    expect(p.bar).toEqual(['home','basket','calendar','team']);
     await page.screenshot({path:`docs/design/screens/s61-41/menu-operator-${width}.png`});
     expect(errors).toEqual([]);
   });
@@ -69,6 +73,7 @@ test('원장 화면은 없다: go(ledger)는 홈',async({page})=>{
 test('운영자 기능 답을 못 받으면 메뉴를 빼지 않는다',async({page})=>{
   await page.setViewportSize({width:1280,height:900});
   await openHome(page,{fail:'app_my_features'});await settle(page);
-  const p=await placed(page);
-  for(const id of OP)expect(p.pc,id).toContain(id);
+  // NAV-파일·읽기합침: 운영자 기능 줄은 [읽기] 하위 줄(읽을 거리·아스날). 답을 못 받으면 빼지 않는다.
+  await expect(page.locator('#appNav [data-nav-sub="read"] .nav-sub-btn')).toHaveText(['읽을 거리','저장한 글','아스날']);
+  expect(await page.locator('#appNav [data-menu-id="read"]').getAttribute('data-view')).toBe('outside');
 });
