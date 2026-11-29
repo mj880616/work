@@ -65,9 +65,9 @@ async function enterNoteFolder(page) {
 }
 const noteRow = page => page.locator('#noteRows [data-note-row]:visible, [data-nx-note]:visible').first();
 
-// 잊지 말기: 업데이트 셋.
+// 잊지 말기: 기록 셋.
 async function basket(page) {
-  const rows = [1, 2, 3].map(n => ({ id: U(200 + n), workspace_id: 'w', kind: 'basket', title: null, raw_text: ['첫째 가짜 업데이트\n- 확인할 것 하나', '둘째 가짜 업데이트', '셋째 가짜 업데이트'][n - 1], occurred_at: `2026-10-0${7 - n}T01:00:00Z`, created_at: `2026-10-0${7 - n}T01:00:00Z`, updated_at: `2026-10-0${7 - n}T01:00:00Z`, archived_at: null, ai_export_allowed: true, attachments: [], metadata: {} }));
+  const rows = [1, 2, 3].map(n => ({ id: U(200 + n), workspace_id: 'w', kind: 'basket', title: null, raw_text: ['첫째 가짜 기록\n- 확인할 것 하나', '둘째 가짜 기록', '셋째 가짜 기록'][n - 1], occurred_at: `2026-10-0${7 - n}T01:00:00Z`, created_at: `2026-10-0${7 - n}T01:00:00Z`, updated_at: `2026-10-0${7 - n}T01:00:00Z`, archived_at: null, ai_export_allowed: true, attachments: [], metadata: {} }));
   await openHome(page, { beforeLoad: async () => {
     await page.route(u => u.origin === SB && u.pathname === '/rest/v1/app_notes', r => {
       const req = r.request(), q = new URL(req.url()).searchParams;
@@ -165,7 +165,6 @@ export const SCREENS = [
   { name: '설정', open: route('profile') },
   { name: '설정 수집 상태', open: route('profile', { sub: 'status' }) },
   { name: '찾기', open: route('search') },
-  { name: '운영자 업데이트 기록', open: route('updates') },
   { name: '운영자 가입 관리', open: route('signups') },
   { name: '운영자 의견함', open: route('feedback') },
 ];
