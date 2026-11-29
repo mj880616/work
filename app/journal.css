@@ -723,18 +723,16 @@
   #appView #homeView .journal-discuss-table .journal-discuss-note:empty{ display:none; }
 }
 
-/* WEEKLY-한흐름확정 ②(시안 docs/design/mockups/weekly-one-flow.html 안 B): [주간 정리] = 주간보고. 맨 위 한 줄(■ 일시 · 이름 · 바탕 · 임시저장 ⋯),
+/* WEEKLY-한흐름확정 ②(시안 docs/design/mockups/weekly-one-flow.html 안 B): [주간 정리] = 주간보고. 맨 위 한 줄(일시 · 이름 · 바탕 · 저장 시각, 읽기만 — ⋮ 없음, WEEKLY-일정정돈 C2),
    보고서 칸(이름 줄 + [+ 추가] · 줄마다 ⋯ · 흐린 제안 줄 [수용]·⋯), 5. 주요 일정 맨 아래 [확정하고 한글 파일 받기](이 화면의 유일한 채운 버튼) + ⋯ + 상태 한 줄. 큰 상자·카드 없음. */
 #appView #homeView .weekly-flow-top{ display:flex; align-items:center; gap:6px; min-width:0; padding:2px 0 6px; border-bottom:var(--ds-line-width) solid var(--kptu-border); font-size:var(--ds-text-meta); color:var(--kptu-muted); }
 /* WEEKLY-일정정돈 C(사용자 11/29 07:18 "맨 윗줄 줄바꿈 거슬리고"): 맨 위 줄은 늘 한 줄 — 날짜·이름은 줄지 않고, 넘치면 '바탕 …' 부분부터 말줄임.
-   오른쪽 '저장 HH:MM'(짧은 글)과 ⋮ 는 줄지 않는다(긴 상태 글만 절반 폭까지 말줄임). 흐린 작은 글자, 굵기 보통. */
+   오른쪽 '저장 HH:MM'(짧은 글)은 줄지 않는다(긴 상태 글만 절반 폭까지 말줄임). 흐린 작은 글자, 굵기 보통. */
 #appView #homeView .weekly-flow-top-text{ flex:1 1 auto; min-width:0; display:flex; align-items:baseline; gap:4px; overflow:hidden; white-space:nowrap; font-weight:var(--ds-weight-regular); }
 #appView #homeView .weekly-flow-top-part{ flex:0 0 auto; font-weight:var(--ds-weight-regular); }
 #appView #homeView .weekly-flow-top-part.weekly-flow-top-base{ flex:0 1 auto; min-width:0; overflow:hidden; text-overflow:ellipsis; }
 #appView #homeView .weekly-flow-top-sep{ flex:none; }
 #appView #homeView .weekly-flow-top .journal-hwpx-draft{ flex:0 0 auto; max-width:50%; }
-#appView #homeView .weekly-flow-top > .row-more{ flex:none; }
-#appView #homeView .weekly-flow-top > .weekly-flow-edit{ flex:1 1 auto; }
 #appView #homeView .weekly-flow-cells{ display:flex; flex-direction:column; }
 #appView #homeView .weekly-flow-cell{ display:flex; flex-direction:column; gap:1px; padding:4px 0; border-top:var(--ds-line-width) solid var(--kptu-border); min-width:0; }
 #appView #homeView .weekly-flow-name{ display:flex; align-items:center; gap:4px; min-width:0; font-size:var(--ds-text-row); color:var(--kptu-muted); }

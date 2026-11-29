@@ -1228,7 +1228,7 @@ async function hwpxFixture(page,options={}){
   if(body?.action==='dev-inbox'){sent.inbox.push(body);return r.fulfill({headers:cors,json:options.devInbox??{ok:true,result:'not_ready'}});}
   sent.open.push(body);
   // S67-29: rawFiles = 자료 id → 바이트 그대로(상집 논의 요청에 붙인 합성 문서).
-  const file=options.rawFiles?.[body.document_id]??files[body.document_id]??bytes,fileName=file===bytes?'team.hwpx':`${body.document_id}.hwpx`;
+  const file=options.rawFiles?.[body.document_id]??files[body.document_id]??options.baseOverride?.bytes??bytes,fileName=file===bytes?'team.hwpx':`${body.document_id}.hwpx`;
   return r.fulfill({status:200,headers:{...cors,'content-type':'application/octet-stream','x-web2-hwp':encodeURIComponent(JSON.stringify({source:'library',file_name:fileName,format:'hwpx',size:file.length,revision:'rev-1',md5:'a'.repeat(32),can_overwrite:false,shared:false}))},body:file});
  });
  await page.route(SB+'/functions/v1/library-files',r=>{if(/^\{"action":"drive-auto"\}$/.test(r.request().postData()||''))return r.fulfill({status:200,headers:{'access-control-allow-origin':'*'},json:{ok:true,added:0}}); // S70-73: 자료실을 열 때 자동 등록 부탁 — 올리기가 아님
@@ -1261,7 +1261,6 @@ const flowCell=(page,label)=>page.locator('#journalRoot [data-flow-cell]').filte
 const cellLines=cell=>cell.locator('.weekly-flow-lines > li[data-flow-line] .weekly-flow-text');
 const topLine=page=>page.locator('#journalRoot [data-weekly-flow-top]');
 const confirmRow=page=>page.locator('#journalRoot [data-weekly-flow-confirm]');
-const topMore=async(page,button)=>{const m=topLine(page).locator('details.row-more');if(!(await m.evaluate(e=>e.open)))await m.locator('summary').click();await m.locator(button).click();};
 // WEEKLY-아래칸파일만: 아래 칸 [주간보고 초안 받기] — 지금 화면 초안을 .hwp로 받는다(시험은 가짜 엔진 — 안의 .hwpx를 savedHwpReport로 읽음).
 const draftGet=page=>page.locator('#journalRoot [data-hwpx-draft-get]').click();
 // [주간 정리]를 열면 그 주 처음에는 바탕(자료실 최신 개인본, 없으면 팀 확정본)을 한 번 열어 칸을 만든다(위 상자·[시작] 없음).
@@ -1504,7 +1503,7 @@ test('[주간 정리] 환류: AI 초안 → [주간보고 초안 받기] 뒤 환
 });
 
 // JOURNAL-주간정리다듬기 ②: 프로필 이름과 확정본 표기가 다르면 확정본 표기를 쓴다(가상 이름). 확정본에서 못 찾으면 프로필 이름 그대로.
-// WEEKLY-한흐름확정 ②: 이름은 맨 위 한 줄(어디서 온 이름인지는 그 이름의 title), 고치기는 맨 위 ⋯ → [이름 고치기].
+// WEEKLY-한흐름확정 ②: 이름은 맨 위 한 줄(어디서 온 이름인지는 그 이름의 title). WEEKLY-일정정돈 C2: 맨 위 ⋮(이름·일시 수정 등)는 없다 — 필요하면 한글 파일에서 고친다.
 test('[주간 정리] 담당 팀원 칸 이름: 직전 확정본 표기 우선, 없으면 프로필 이름',async({page})=>{
  const f=await hwpxFixture(page,{width:1280,profileName:'가상 담당자'});
  await openJournal(page,1280);await openWeekly(page);
@@ -1519,14 +1518,9 @@ test('[주간 정리] 담당 팀원 칸 이름: 직전 확정본 표기 우선, 
  expect(report.summary.map(a=>a.rows.map(r=>r.owner))).toEqual([[['가상 담당'],[]],[['가상 담당']]]);
  // 5. 주요 일정 참석자 칸도 같은 이름.
  expect(report.calendar.find(d=>d.items.length).items[0].who).toEqual(['가상 담당']);
- // 직접 고치면(맨 위 ⋯ → [이름 고치기]) 그 이름으로 다시 찾는다(못 찾으면 안내).
- await topMore(page,'[data-hwpx-top-me]');
- const input=topLine(page).locator('[data-hwpx-top-input="me"]');
- await expect(input).toHaveValue('가상 담당');
- await input.fill('없는 이름');await input.press('Enter');
- await expect(topLine(page).locator('[data-hwpx-me]')).toHaveText('없는 이름');
- await expect(topLine(page).locator('[data-hwpx-me]')).toHaveAttribute('title','담당 팀원 칸 이름을 직접 수정했어요.');
- await expect(hwpx(page).locator('[data-hwpx-no-mine]')).toBeVisible();
+ // WEEKLY-일정정돈 C2(사용자 11/29 07:19 "이름 수정할 일 없음"): 맨 위 줄에는 ⋮·메뉴·고치는 칸이 없다(읽기만).
+ await expect(topLine(page).locator('details.row-more, summary, button, input')).toHaveCount(0);
+ await expect(page.locator('#journalRoot :is([data-hwpx-top-more],[data-hwpx-top-me],[data-hwpx-top-date],[data-hwpx-pick],[data-hwpx-restart],[data-hwpx-file])')).toHaveCount(0);
  expect(f.writes).toEqual([]);expect(f.errors).toEqual([]);
 });
 test('[주간 정리] 담당 팀원 칸 이름: 확정본에서 표기를 못 찾으면 프로필 이름을 쓰고 알린다',async({page})=>{
@@ -1708,17 +1702,15 @@ for(const width of [412,880,1440])test(`[주간 보고] 처음 고르기 2·3번
  expect(f.writes).toEqual([]);expect(f.errors).toEqual([]);
 });
 
-test('[주간 정리] 한글 파일: [주간보고 초안 받기](.hwp)·기기 HWP 파일 선택은 칸막이 편집기 엔진으로 바꾼다',async({page})=>{
+test('[주간 정리] 한글 파일: [주간보고 초안 받기](.hwp)·자료실 HWP 바탕은 칸막이 편집기 엔진으로 바꾼다',async({page})=>{
  test.setTimeout(150000);
  await servePagesCors(page);
- const f=await hwpxFixture(page,{width:1280,engine:'real'});
+ const baseOverride={};
+ const f=await hwpxFixture(page,{width:1280,engine:'real',baseOverride});
  await openJournal(page,1280);await openWeekly(page);
  await expect(cellLines(flowCell(page,'사업영역 가 › 세부 과제 가-1'))).toHaveText(['- 지난주 가-1 진행']);
- // 바탕 바꾸기(기기 파일) → 그 파일이 바탕이 되어 칸 줄
- await hwpx(page).locator('[data-hwpx-file]').setInputFiles({name:'team.hwpx',mimeType:'application/octet-stream',buffer:teamHwpx()});
- await expect(topLine(page)).toContainText('바탕 기기 파일');
- await expect(topLine(page).locator('[data-hwpx-pick]')).toHaveText('바탕 바꾸기(기기 파일)');
- await expect(cellLines(flowCell(page,'사업영역 가 › 세부 과제 가-1'))).toHaveText(['- 지난주 가-1 진행']);
+ // WEEKLY-일정정돈 C2: 기기 파일을 바탕으로 고르는 길(맨 위 ⋯ [바탕 바꾸기(기기 파일)])은 없다.
+ await expect(page.locator('#journalRoot :is([data-hwpx-file],[data-hwpx-pick])')).toHaveCount(0);
  await expect(topLine(page).locator('[data-hwpx-me]')).toHaveText('가상 담당');
  // [주간보고 초안 받기](WEEKLY-기본HWP: .hwp): 같은 엔진이 HWP 5로 저장(OLE 머리). 자료실 그 주 개인본도 같은 .hwp(묻지 않음, WEEKLY-아래칸파일만).
  await expect(page.locator('#journalRoot [data-hwpx-hwp],#journalRoot [data-hwpx-build]')).toHaveCount(0); // .hwpx로 받기 없음
@@ -1729,16 +1721,16 @@ test('[주간 정리] 한글 파일: [주간보고 초안 받기](.hwp)·기기 
  await expect(hwpx(page).locator('[data-hwpx-status]')).toHaveText('"주간보고_20261012_가상담당.hwp"을(를) 내려받았어요. 다음 주 바탕으로 자료실에도 저장했어요.');
  await expect.poll(()=>f.sent.library.length).toBe(1);
  expect([f.sent.library[0].file.file,[...f.sent.library[0].file.bytes.subarray(0,4)]]).toEqual(['주간보고_20261012_가상담당.hwp',[0xd0,0xcf,0x11,0xe0]]);
- // 그 HWP를 다시 기기 파일로: 엔진이 .hwpx로 바꾼 뒤 같은 칸
- // (칸 줄은 그 주 draft 그대로 — 바탕 파일만 바뀐다.) 바꾸는 동안 상태 줄, 끝나면 오류 없이 지워진다.
+ // 자료실 바탕이 HWP(.hwp)면: 새로 연 화면에서 [초안 받기]가 바탕을 열며 엔진으로 .hwpx로 바꾼 뒤 같은 칸(칸 줄은 그 주 draft 그대로).
+ baseOverride.bytes=hwpBytes;
+ const opened=f.sent.open.length;
+ await page.reload();await openJournal(page,1280);await openWeekly(page);
+ await expect(cellLines(flowCell(page,'사업영역 가 › 세부 과제 가-1'))).toHaveText(['- 지난주 가-1 진행']);
  const st=hwpx(page).locator('[data-hwpx-status]');
- await hwpx(page).locator('[data-hwpx-file]').setInputFiles({name:'team.hwp',mimeType:'application/x-hwp',buffer:hwpBytes});
- await expect(st).toHaveText(/바꾸는 중|여는 중/);
- await expect(st).toHaveText('',{timeout:60000});
- await expect(st).not.toHaveAttribute('data-kind','error');
- await expect(cellLines(flowCell(page,'사업영역 가 › 세부 과제 가-1'))).toHaveText(['- 지난주 가-1 진행'],{timeout:60000});
  // 다시 받으면 진짜 엔진 .hwp, 자료실 개인본은 새 판으로 교체(새 자료 안 만듦).
- const [again]=await Promise.all([page.waitForEvent('download',{timeout:90000}),draftGet(page)]);
+ const [again]=await Promise.all([page.waitForEvent('download',{timeout:120000}),draftGet(page)]);
+ expect(f.sent.open.length).toBeGreaterThan(opened); // 바탕(HWP)을 다시 열었다
+ await expect(st).not.toHaveAttribute('data-kind','error');
  expect(again.suggestedFilename()).toBe('주간보고_20261012_가상담당.hwp');
  expect([...readFileSync(await again.path()).subarray(0,4)]).toEqual([0xd0,0xcf,0x11,0xe0]);
  await expect.poll(()=>f.sent.library.length).toBe(2);
@@ -1942,9 +1934,9 @@ for(const width of [390,1280])test(`[주간 정리] 임원 참석 요청 표: �
   {day:'10.13.(화)',items:[{what:'가상 결의대회',who:[]}]},
   {day:'10.14.(수)',items:[{what:'10:00 / 가상 노동조합 결의대회 / 가상 광장',who:['가상 임원 갑','가상 임원 을']}]}]);
  // 한 번 가져온 주는 확정본을 다시 열어도 다시 가져오지 않는다(지운 줄이 되살아나지 않음).
- // 임시저장본이 있을 때만 묻는다(없으면 확인창 없이 바로).
- await topMore(page,'[data-hwpx-restart]');
- await page.locator('.kptu-ask').waitFor({state:'visible',timeout:3000}).then(()=>answerAsk(page,true),()=>{});
+ // (WEEKLY-일정정돈 C2: [처음부터]는 없앴다 — 새로 연 화면에서 [초안 받기]가 바탕을 다시 연다.)
+ await page.reload();await openJournal(page,width);await openWeekly(page);
+ await Promise.all([page.waitForEvent('download'),draftGet(page)]);
  await expect(page.locator('#journalRoot [data-hwpx-requests]')).toContainText('이 주는 이미 지난주 줄을 가져와서 다시 가져오지 않았어요.');
  await expect(ask.locator('tbody tr')).toHaveCount(3);
  expect(execWrites(f).filter(c=>c.body.carried_at)).toHaveLength(1);
@@ -2013,7 +2005,7 @@ const headLine=(head,b)=>Math.abs((b.y+b.height/2)-(head.y+head.height/2))<14||(
 const schedText=loc=>loc.evaluateAll(ns=>ns.map(n=>[n.querySelector('.journal-sched-time')?.textContent,n.querySelector('.journal-sched-title')?.textContent.replace(/\s+/g,' ').trim(),n.querySelector('.journal-sched-place')?.textContent].filter(Boolean).join(' / ')));
 async function editSchedule(page,title){await pressMore(page.locator('#journalRoot [data-journal-weekly="calendar"] tbody tr').filter({hasText:title}).first(),'[data-journal-schedule-fix]');await expect(schedForm(page)).toBeVisible({timeout:15000});return schedForm(page);}
 async function saveSchedule(page){await schedForm(page).locator('[data-journal-sched-save]').click();await expect(schedForm(page)).toHaveCount(0,{timeout:15000});}
-for(const width of [390,1280])test(`[주간 정리] 임시저장: 칸 줄·일정 칸 수정은 서버에 → 다른 주에 갔다 와도 그대로, [처음부터]는 묻고 비움 ${width}`,async({page})=>{
+for(const width of [390,1280])test(`[주간 정리] 임시저장: 칸 줄·일정 칸 수정은 서버에 → 다른 주에 갔다 와도 그대로 ${width}`,async({page})=>{
  const f=await hwpxFixture(page,{width});
  await openJournal(page,width);await openWeekly(page);
  await openDraft(page);
@@ -2049,18 +2041,13 @@ for(const width of [390,1280])test(`[주간 정리] 임시저장: 칸 줄·일�
  expect(row.draft.issued.lines.find(l=>l.text==='- 임시저장할 조직 소식').section).toBe('orgs');
  expect(row.draft.issued.lines.map(l=>l.text)).not.toContain('조직명');
  expect(row.draft.issued.from).toBe('generated');
- // [처음부터](맨 위 ⋯)는 묻고 서버 임시저장(고친 칸·일정)을 비운다. 이미 내준 초안 기록(issued)은 그 주 비교 기준이라 남는다. 칸은 바탕부터 다시.
- await topMore(page,'[data-hwpx-restart]');
- await answerAsk(page,true);
- await expect(hwpx(page).locator('[data-hwpx-status]')).toHaveText('임시저장본을 삭제했어요. 바탕부터 다시 만들어요.');
- expect(row.draft.rows).toEqual([]);expect(row.draft.titles).toEqual([]);expect(row.draft.issued.lines.map(l=>l.text)).toContain('- 임시저장할 조직 소식');
- await expect(cellLines(flowCell(page,'가상 노동조합'))).toHaveText(['- 지난주 조직 소식']);
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
  expect(f.writes).toEqual([]);expect(f.errors).toEqual([]);
 });
 // S47-58 E2E 안정화: 다음 주(빈 주)에서 바탕을 여는 중에 그 주 임시저장 읽기가 늦게 오면, 옛 열기가 돌아온 주의 새 열기를 밀어내고
-// [처음부터] 결과 줄을 빈 줄로 덮었다(간헐 실패의 원인). 주를 바꾸거나 상자를 닫으면 아직 여는 중인 열기도 멈춘다 — 늦은 응답을 붙잡아 두고 확인.
-test('[주간 정리] 다른 주에서 여는 중이던 바탕이 늦게 와도 돌아온 주의 바탕·[처음부터] 결과 줄을 덮지 않는다 1280',async({page})=>{
+// 결과 줄을 빈 줄로 덮었다(간헐 실패의 원인). 주를 바꾸거나 상자를 닫으면 아직 여는 중인 열기도 멈춘다 — 늦은 응답을 붙잡아 두고 확인.
+// (WEEKLY-일정정돈 C2: [처음부터]는 없앴다 — 돌아온 주는 [초안 받기]가 바탕을 연다.)
+test('[주간 정리] 다른 주에서 여는 중이던 바탕이 늦게 와도 돌아온 주의 바탕·상태 줄을 덮지 않는다 1280',async({page})=>{
  const f=await hwpxFixture(page,{width:1280});
  // 다음 주(10/12) 임시저장 읽기 가운데 두 번째(상자가 바탕을 열며 읽는 것)를 붙잡아 둔다. 첫 번째는 [주간 정리] 화면이 읽는 것.
  let n=0,release,held=new Promise(r=>{release=r;}),caught;const seen=new Promise(r=>{caught=r;});
@@ -2077,21 +2064,18 @@ test('[주간 정리] 다른 주에서 여는 중이던 바탕이 늦게 와도 
  await seen; // 다음 주 바탕 열기가 그 주 임시저장 읽기에서 기다리는 중
  await page.locator('#journalRoot [data-journal-prev]').click();
  await expect(cellLines(flowCell(page,'가상 노동조합'))).toHaveText(['- 지난주 조직 소식','- 임시저장할 조직 소식']);
- const row=f.exec.rows.find(r=>r.week_start==='2026-10-05');
- await topMore(page,'[data-hwpx-restart]');
- await answerAsk(page,true);
+ // 돌아온 주에서 [초안 받기]: 그 주 바탕을 다시 연다. 처음 1번 + 돌아온 주 1번 = 2번. 다음 주 열기는 읽기에서 멈춰 있어 보내지 않았다.
  const status=hwpx(page).locator('[data-hwpx-status]');
- await expect(status).toHaveText('임시저장본을 삭제했어요. 바탕부터 다시 만들어요.');
- await expect(cellLines(flowCell(page,'가상 노동조합'))).toHaveText(['- 지난주 조직 소식']);
- expect(row.draft.rows).toEqual([]);
- // 바탕 열기: 처음 1번 + [처음부터] 앞(돌아온 주는 아직 안 엶) 1번 + 지운 뒤 다시 1번 = 3번. 다음 주 열기는 읽기에서 멈춰 있어 보내지 않았다.
- await expect.poll(()=>f.sent.open.length).toBe(3);
- const opened=f.sent.open.length;
- // 붙잡아 둔 다음 주 읽기를 이제 보낸다: 멈춘 열기라 바탕을 다시 열지 않고, 결과 줄도 그대로.
+ await Promise.all([page.waitForEvent('download'),draftGet(page)]);
+ await expect(status).toContainText('내려받았어요');
+ await expect.poll(()=>f.sent.open.length).toBe(2);
+ const opened=f.sent.open.length,said=await status.textContent();
+ // 붙잡아 둔 다음 주 읽기를 이제 보낸다: 멈춘 열기라 바탕을 다시 열지 않고, 상태 줄·칸 줄도 그대로.
  const late=page.waitForResponse(r=>r.url().includes('week_start=eq.2026-10-12')&&r.request().method()==='GET');
  release();await late;
  await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(()=>setTimeout(r,0)))));
- await expect(status).toHaveText('임시저장본을 삭제했어요. 바탕부터 다시 만들어요.');
+ await expect(status).toHaveText(said);
+ await expect(cellLines(flowCell(page,'가상 노동조합'))).toHaveText(['- 지난주 조직 소식','- 임시저장할 조직 소식']);
  expect(f.sent.open.length).toBe(opened);
  await expect(page.locator('#journalRoot [data-journal-title]')).toHaveText('10월 5일 ~ 11일');
  // 다음 주에 다시 가면 그 주 바탕을 다시 연다(멈춘 열기를 '못 엶'으로 남기지 않음).
@@ -2164,9 +2148,11 @@ for(const width of [412,884,1280])test(`[주간 정리] 임시저장 줄은 맨 
   return {overlap:t.right>d.left+0.5,inside:d.left>=b.left&&d.right<=b.right+0.5,small:parseFloat(getComputedStyle(h.querySelector('[data-hwpx-draft-status]')).fontSize)<=parseFloat(getComputedStyle(h.querySelector('.weekly-flow-top-text')).fontSize)};
  });
  expect(await measure()).toEqual({overlap:false,inside:true,small:true});
- // WEEKLY-일정정돈 C(사용자 11/29 07:18): 맨 위 줄은 한 줄 높이, '저장 HH:MM'·⋮ 다 보임, 굵기 보통. 이름이 길어도 바탕 부분부터 말줄임.
- const one=()=>head.evaluate(h=>{const r=e=>e.getBoundingClientRect(),d=h.querySelector('[data-hwpx-draft-status]'),m=h.querySelector('.row-more'),date=h.querySelector('.weekly-flow-top-date');
-  return {oneLine:r(h.querySelector('.weekly-flow-top-text')).height<=r(date).height+2&&date.getClientRects().length===1,time:d.scrollWidth<=d.clientWidth+1&&r(d).right<=r(m).left+1&&r(m).right<=r(h).right+1,
+ // WEEKLY-일정정돈 C(사용자 11/29 07:18): 맨 위 줄은 한 줄 높이, '저장 HH:MM' 다 보이고 줄 오른쪽 끝 안, 굵기 보통. 이름이 길어도 바탕 부분부터 말줄임.
+ // C2(07:19~07:20): ⋮ 메뉴 없음.
+ await expect(head.locator('details.row-more, button')).toHaveCount(0);
+ const one=()=>head.evaluate(h=>{const r=e=>e.getBoundingClientRect(),d=h.querySelector('[data-hwpx-draft-status]'),date=h.querySelector('.weekly-flow-top-date');
+  return {oneLine:r(h.querySelector('.weekly-flow-top-text')).height<=r(date).height+2&&date.getClientRects().length===1,time:d.scrollWidth<=d.clientWidth+1&&r(d).right<=r(h).right+1,
    bold:[...h.querySelectorAll('.weekly-flow-top-text, .weekly-flow-top-text *, [data-hwpx-draft-status] *')].filter(e=>+getComputedStyle(e).fontWeight>400).length};});
  expect(await one()).toEqual({oneLine:true,time:true,bold:0});
  await expect(head.locator('.weekly-flow-top-text')).not.toContainText('■ 일시');await expect(head.locator('.weekly-flow-top-text')).not.toContainText('2026년');
@@ -3782,7 +3768,7 @@ for(const width of [390,1280])test(`[주간 정리] 자료 줄 수정·빼기: �
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
  expect(f.writes).toEqual([]);expect(f.errors).toEqual([]);
 });
-test('[주간 정리] 자료 줄 수정: 칸 줄 쓰기·[처음부터]가 docs를 삭제하지 않는다 1280',async({page})=>{
+test('[주간 정리] 자료 줄 수정: 칸 줄 쓰기가 docs를 삭제하지 않는다 1280',async({page})=>{
  const f=await fileFixture(page,{width:1280,box:true});
  // 다른 기기에서 이미 자료 줄을 고쳐 둔 주.
  f.exec.rows.push({id:'x0',workspace_id:'w',week_start:'2026-10-05',carried_at:null,updated_at:'2026-10-06T01:00:00Z',items:[],draft_saved_at:'2026-10-06T03:00:00.000Z',
@@ -3799,12 +3785,6 @@ test('[주간 정리] 자료 줄 수정: 칸 줄 쓰기·[처음부터]가 docs�
  await org.locator('[data-flow-input]').fill('- 칸에서 더한 줄');await org.locator('[data-flow-input]').press('Enter');
  const row=f.exec.rows[0];
  await expect.poll(()=>row.draft.rows?.length,{timeout:15000}).toBe(1);
- expect(row.draft.docs).toEqual([{id:DOCID(1),text:'다른 기기에서 수정한 자료 줄'}]);
- // [처음부터]도 칸 줄만 비우고 자료 줄 고침은 남긴다.
- await topMore(page,'[data-hwpx-restart]');
- await answerAsk(page,true);
- await expect(hwpx(page).locator('[data-hwpx-status]')).toHaveText('임시저장본을 삭제했어요. 바탕부터 다시 만들어요.');
- expect(row.draft.rows).toEqual([]);
  expect(row.draft.docs).toEqual([{id:DOCID(1),text:'다른 기기에서 수정한 자료 줄'}]);
  expect(f.errors).toEqual([]);
 });
