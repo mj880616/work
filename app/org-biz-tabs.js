@@ -26,7 +26,12 @@ const isPc = () => !!pcQuery?.matches;
 const shortQuery = typeof matchMedia === 'function' ? matchMedia(SHORT_TAB_QUERY) : null;
 const providers = new Map();
 const fallback = {team: () => 'list', meetings: () => globalThis.window?.KPTUViewPrefs?.get?.('report_view')};
-const viewNow = tabId => tabViewOf(tabId, (providers.get(tabId)?.current || fallback[tabId] || (() => ''))());
+const pending = new Map(); // 화면이 알려 주기 전에 고른 값(화면이 register할 때 가져간다). 그동안은 이 값이 지금 보기다.
+const viewNow = tabId => {
+  const p = providers.get(tabId);
+  if (p) return tabViewOf(tabId, p.current());
+  return tabViewOf(tabId, pending.has(tabId) ? pending.get(tabId) : (fallback[tabId] || (() => ''))());
+};
 const withMenu = (tab, current) => tab.id === current && isPc() && hasViewMenu(tab.id);
 // 보기 이름 자리는 가장 긴 보기 이름 폭으로 미리 잡는다(모든 이름을 한 칸에 겹쳐 두고 지금 것만 보임) — 보기를 바꿔도 탭 폭이 그대로.
 function viewHtml(tabId) {
@@ -87,7 +92,6 @@ function choose(tabId, value, slot = null) {
   refresh();
   slot?.querySelector('[data-orgbiz-menu]')?.focus({preventScroll: true}); // 다시 그린 탭으로 초점을 돌려준다
 }
-const pending = new Map(); // 화면이 알려 주기 전에 고른 값(화면이 register할 때 가져간다)
 function bindMenu(slot) {
   if (slot.dataset.orgbizMenuBound) return;
   slot.dataset.orgbizMenuBound = '1';

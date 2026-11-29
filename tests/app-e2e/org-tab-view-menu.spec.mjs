@@ -128,6 +128,28 @@ test('PC 1280 키보드: 켜진 탭에서 Enter로 열고 화살표로 골라 En
   await expect(tab(page, '#teamView', 'team').locator('[data-orgbiz-view-now]')).toHaveText('목록');
 });
 
+// 검증 판정(#3374)의 키보드 간헐 실패 원인: 조직 관리 보기 부품(org-overview.js)이 큰 탭에 register하기 전에 고르면 값이 대기로만 남아
+// 탭 글자가 그대로였고, 늦은 register가 탭 줄을 다시 그리며 탭의 초점이 문서 맨 앞으로 떨어졌다. 그 순서를 받기 붙잡기로 그대로 만든다.
+test('PC 1280: 보기 부품이 늦게 와도 고른 보기가 바로 탭 글자에 나오고, 늦게 다시 그려도 초점은 탭에 남는다', async ({ page }) => {
+  let release;
+  const held = new Promise(resolve => { release = resolve; });
+  await page.route(/\/app\/org-overview\.js(\?|$)/, async route => { await held; await route.continue(); });
+  await openTeam(page, 1280);
+  const team = tab(page, '#teamView', 'team'), menu = page.locator(MENU);
+  await team.focus();
+  await page.keyboard.press('Enter');
+  await expect(menu.locator('[aria-checked="true"]')).toBeFocused();
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('Enter');
+  await expect(menu).toBeHidden();
+  await expect(team.locator('[data-orgbiz-view-now]')).toHaveText('전체 표');
+  await expect(team).toBeFocused();
+  release();
+  await expect(page.locator('#soOverview')).toBeVisible();
+  await expect(team.locator('[data-orgbiz-view-now]')).toHaveText('전체 표');
+  await expect(team).toBeFocused();
+});
+
 test('PC 1280 사업 관리: 둘째 줄 없음 · [사업 관리 목록 ⌄] 메뉴 [목록|달력|사진] · 바꾸면 화면·탭 글자, 화면 열 때 탭 폭 그대로', async ({ page }) => {
   await openTeam(page, 1280);
   // 화면을 여는 동안 탭 줄 칸 폭이 바뀌지 않는지 매 그림마다 잰다.

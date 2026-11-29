@@ -105,7 +105,14 @@ export function planRecords({flaky, runId, runUrl, ledger, openIssues}) {
 
 // ---- GitHub 입출력 (gh api) ----
 function gh(args, input) {
-  return execFileSync('gh', ['api', ...args], {encoding: 'utf8', input, maxBuffer: 256 << 20});
+  return execFileSync('gh', ['api', ...args], {encoding: 'utf8', input, maxBuffer: 256 << 20, stdio: ['pipe', 'pipe', 'pipe']});
+}
+// 갈래 로그에는 화면 제어 글자(ESC)가 들어 있다. 새 gh(2.9x~)는 그대로 내보내기를 거절하므로 --allow-escape-sequences를 붙이고,
+// 그 깃발을 모르는 옛 gh에서는 깃발 없이 다시 부른다(옛 gh는 거절하지 않음).
+function jobLog(repo, id) {
+  const path = `repos/${repo}/actions/jobs/${id}/logs`;
+  try { return gh([path, '--allow-escape-sequences']); }
+  catch (e) { if (/unknown flag: --allow-escape-sequences/.test(String(e.stderr || e.message))) return gh([path]); throw e; }
 }
 const jsonLines = args => gh([...args, '--paginate', '--jq', '.[]?']).split('\n').filter(Boolean).map(l => JSON.parse(l));
 const attemptJobs = (repo, runId, attempt) => gh([`repos/${repo}/actions/runs/${runId}/attempts/${attempt}/jobs?per_page=100`, '--paginate', '--jq', '.jobs[]']).split('\n').filter(Boolean).map(l => JSON.parse(l));
@@ -113,7 +120,7 @@ const attemptJobs = (repo, runId, attempt) => gh([`repos/${repo}/actions/runs/${
 function loadAttempt(repo, runId, attempt, needLog) {
   const jobs = attemptJobs(repo, runId, attempt).filter(j => shardKey(j.name)).map(j => ({
     name: j.name, conclusion: j.conclusion,
-    failed: j.conclusion === 'failure' && needLog ? parseFailedTests(gh([`repos/${repo}/actions/jobs/${j.id}/logs`])) : [],
+    failed: j.conclusion === 'failure' && needLog ? parseFailedTests(jobLog(repo, j.id)) : [],
   }));
   return {attempt, jobs};
 }
