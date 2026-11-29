@@ -246,8 +246,14 @@
 .fx[data-fx-two] .fx-back { display:inline-block; }
 .fx-listcol.fx-drop-pane { outline:1.5px dashed var(--kptu-primary); outline-offset:-2px; background:none; }
 .fx-listcol.fx-drop-pane::after { content:'여기에 놓으면 → 복사 · 옮기기'; position:absolute; left:50%; top:min(40%, 200px); transform:translate(-50%,-50%); border:1px dashed var(--kptu-primary); background:var(--kptu-primary-soft); color:var(--kptu-primary-text); padding:8px 14px; border-radius:8px; font-size:12px; white-space:nowrap; pointer-events:none; }
-.fx-drop-ask { position:fixed; z-index:58; display:flex; align-items:center; gap:6px; padding:6px 6px 6px 10px; border:1px dashed var(--kptu-primary); background:var(--kptu-surface); color:var(--kptu-ink); border-radius:8px; box-shadow:var(--kptu-shadow-float); font-size:12px; max-width:calc(100vw - 16px); }
-.fx-drop-t { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:var(--kptu-muted); }
+.fx-drop-ask { position:fixed; z-index:58; box-sizing:border-box; display:flex; flex-wrap:nowrap; align-items:center; gap:4px; padding:2px 4px 2px 10px; border:1px dashed var(--kptu-primary); background:var(--kptu-surface); color:var(--kptu-ink); border-radius:8px; box-shadow:var(--kptu-shadow-float); font-size:var(--ds-text-meta); max-width:calc(100vw - 16px); }
+.fx-drop-t { flex:1 1 auto; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:var(--kptu-muted); }
+/* FILES-옮기기한도없앰 ⑥: [복사][옮기기]는 글자가 꺾이지 않는 한 줄(줄어들지 않음), 보이는 높이 28px·누르는 범위 44px, 주 동작 하나만 채움·다른 하나는 테두리 없는 글자. */
+.fx-drop-btn { position:relative; flex:none; white-space:nowrap; height:var(--ds-compact-height-sm); padding:0 10px; border:0; border-radius:var(--kptu-radius-sm); background:transparent; color:var(--kptu-primary-text); font:inherit; font-size:var(--ds-text-meta); cursor:pointer; }
+.fx-drop-btn::after { content:""; position:absolute; left:0; right:0; top:calc(50% - var(--kptu-touch-target) / 2); height:var(--kptu-touch-target); }
+.fx-drop-btn.fx-drop-main { background:var(--kptu-primary); color:var(--kptu-on-primary); }
+.fx-drop-btn:disabled { opacity:.45; cursor:default; }
+.fx-drop-ask .mini { flex:none; white-space:nowrap; }
 .fx-drop-t b { color:var(--kptu-primary-text); }
 .fx-ptop .fx-sort { background:var(--kptu-surface); border-color:var(--kptu-border); }
 /* S52-07 FILES-칸출처고르기(시안 morning-1107/4 1-A): 칸 머리 '원드라이브 ⌄' → 출처 네 줄. 목록은 칸 머리 아래 한 줄을 통째로 쓴다(칸이 짧아도 잘리지 않고 하단바에 가리지 않게).

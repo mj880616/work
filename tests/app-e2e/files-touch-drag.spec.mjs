@@ -192,3 +192,39 @@ test('폰 390 나무: 꾹 누르는 동안 나무가 다시 그려져도 손가�
   await expect(f).toHaveAttribute('aria-expanded', 'false');
   expect(errors).toEqual([]);
 });
+
+// FILES-옮기기한도없앰 ⑥(사용자 신고 11/29 "파일 메뉴 안에서 드래그시 나오는 창 버튼"): 끌어 놓은 뒤 고르기 창의 [복사][옮기기]는
+// 글자가 꺾이지 않는 한 줄, 창은 화면 안(오른쪽 끝 ≤ 화면 폭), 보이는 높이 28px, 주 동작 하나만 채움(같은 저장소 안 = [옮기기]).
+for (const width of [412, 880, 1280]) {
+  test(`${width} 끌어 놓기 고르기: [복사][옮기기] 한 줄 · 화면 안 · 28px · 같은 저장소 안은 [옮기기]만 채움`, async ({ page }) => {
+    test.setTimeout(60000);
+    const { errors } = await start(page, width);
+    await openFiles(page, width);
+    const from = tree(page).locator('[data-fx-fold="od:OD!2"]').first(), to = tree(page).locator('[data-fx-fold="od:OD!1"]').first();
+    await expect(from).toBeVisible();
+    await touchDrag(page, from, to);
+    await expect(ask(page)).toBeVisible();
+    const box = await ask(page).evaluate(el => {
+      const r = el.getBoundingClientRect();
+      const btn = [...el.querySelectorAll('[data-fx-drop-go]')].map(b => {
+        const q = b.getBoundingClientRect(), cs = getComputedStyle(b);
+        return { text: b.textContent, h: Math.round(q.height), right: q.right, ws: cs.whiteSpace, lines: Math.round(q.height / parseFloat(cs.lineHeight || '16')) || 1,
+          main: b.classList.contains('fx-drop-main'), border: cs.borderTopWidth, bg: cs.backgroundColor, top: q.top };
+      });
+      return { left: r.left, right: r.right, vw: innerWidth, btn };
+    });
+    expect(box.left).toBeGreaterThanOrEqual(0);
+    expect(box.right).toBeLessThanOrEqual(box.vw);
+    expect(box.btn.map(b => b.text)).toEqual(['복사', '옮기기']);
+    for (const b of box.btn) {
+      expect(b.ws).toBe('nowrap');
+      expect(b.h).toBe(28);
+      expect(b.right).toBeLessThanOrEqual(box.vw);
+      expect(b.border).toBe('0px');
+    }
+    expect(box.btn[0].top).toBe(box.btn[1].top);
+    expect(box.btn.map(b => b.main)).toEqual([false, true]);
+    expect(box.btn[0].bg).toBe('rgba(0, 0, 0, 0)');
+    expect(errors).toEqual([]);
+  });
+}
