@@ -1922,9 +1922,10 @@ body:has(.modal:not(.hidden):not([role="region"]), #appView .view-panel:not(.hid
    같은 상태를 폭마다 다른 한 부품이 맡는다). 조직 관리 ⋯·사업 관리 첫 줄(#reportTop)은 큰 탭 줄과 같은 한 줄에 놓는다(넘치면 아래로 접힘). */
 #appView .orgbiz-tabs > .ds-seg-btn[data-orgbiz-menu]{ display:inline-flex; align-items:center; gap:var(--kptu-space-1); }
 #appView .orgbiz-view{ display:inline-grid; }
-#appView .orgbiz-view > *{ grid-area:1 / 1; }
+/* 자리 잡는 이름들(.orgbiz-view-size)도 보이는 이름과 같은 글자 크기·굵기여야 폭이 맞는다. */
+#appView .orgbiz-view > *{ grid-area:1 / 1; font-size:var(--ds-text-meta); font-weight:var(--ds-weight-regular); }
 #appView .orgbiz-view > .orgbiz-view-size{ visibility:hidden; }
-#appView .orgbiz-view > .orgbiz-view-now{ font-size:var(--ds-text-meta); font-weight:var(--ds-weight-regular); opacity:var(--ds-pick-key-fade); }
+#appView .orgbiz-view > .orgbiz-view-now{ opacity:var(--ds-pick-key-fade); }
 #appView .orgbiz-chev{ flex:none; width:var(--ds-pick-chev-w); height:var(--ds-pick-chev-h); background:var(--ds-pick-chev) no-repeat center / contain; }
 .orgbiz-view-menu{ position:fixed; inset:auto; margin:0; box-sizing:border-box; padding:var(--kptu-space-1); border:var(--ds-line-width) solid var(--ds-line); border-radius:var(--ds-radius-control); background:var(--kptu-surface); color:var(--kptu-ink); box-shadow:var(--kptu-shadow-float); z-index:1600; overflow:auto; }
 .orgbiz-view-menu[hidden]{ display:none; }
