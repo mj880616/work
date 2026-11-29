@@ -59,12 +59,17 @@ function openPanel(){
   history.pushState({...history.state,[KEY]:open.id},'',location.href);
   [...bar.querySelectorAll('select')].find(shownSel)?.focus({preventScroll:true});
 }
-function close(fromBack=false,focusChip=true){
+// then: 창이 쓴 뒤로 가기 한 칸이 다 돌아온 뒤(popstate) 부를 일. 고른 값 반영은 여기서 한다 — 먼저 반영하면 화면이 고친 주소(?chip= 등)가
+// 창의 기록 칸에 적혀 뒤로 가기와 함께 사라졌다(공용 anchored-menu.js가 닫힌 뒤 onAction을 부르는 것과 같은 순서).
+function close(fromBack=false,focusChip=true,then=null){
   const was=open,bar=barEl(),chip=chipEl();if(!was)return;open=null;was.unfollow?.();
   if(bar){if(bar.matches(':popover-open'))bar.hidePopover();bar.removeAttribute('popover');bar.classList.remove('is-filter-panel');clearAnchored(bar)}
   chip?.setAttribute('aria-expanded','false');
-  if(!fromBack&&history.state?.[KEY]===was.id)history.back();
+  const back=!fromBack&&history.state?.[KEY]===was.id;
+  if(back&&then)window.addEventListener('popstate',()=>queueMicrotask(then),{once:true});
+  if(back)history.back();
   layout();if(focusChip&&chip&&!chip.hidden)chip.focus({preventScroll:true});
+  if(!back&&then)then();
 }
 
 function bind(){
@@ -75,8 +80,11 @@ function bind(){
   // FILTER-전체글자: 창 안 줄 왼쪽 이름 칸을 눌러도 그 줄 상자(바로 뒤 select, 기간은 그 안 select)의 공용 작은 목록이 열린다.
   bar.addEventListener('click',e=>{if(!open)return;const name=e.target instanceof Element?e.target.closest('.report-filter-name'):null;if(!name)return;const next=name.nextElementSibling,sel=next?.matches('select')?next:next?.querySelector('select');if(sel&&shownSel(sel))window.KPTUSelectMenu?.open?.(sel)});
   bar.addEventListener('keydown',e=>{if(open&&e.key==='Escape'&&!window.KPTUSelectMenu?.active){e.preventDefault();close()}});
-  // 고르면(상자의 change — team.js가 먼저 받아 반영) 창을 닫는다. select-menu는 제 목록을 닫은 뒤에 change를 보내므로 뒤로 가기 기록이 겹치지 않는다.
-  bar.addEventListener('change',()=>{if(open)queueMicrotask(()=>close())});
+  // 고르면 창을 먼저 닫고(뒤로 가기 한 칸이 돌아온 뒤) 그 change를 상자에 다시 보내 team.js가 반영한다 — 반영이 고친 주소가 창 기록 칸과 함께
+  // 사라지지 않게(close의 then). 잡기 단계에서 막으므로 team.js·기간 칸의 change는 창이 열린 동안 한 번도 먼저 돌지 않는다.
+  // select-menu는 제 목록을 닫은 뒤에 change를 보내므로 뒤로 가기 기록이 겹치지 않는다.
+  bar.addEventListener('change',e=>{if(!open||e.kptuAfterClose)return;e.stopImmediatePropagation();const target=e.target;
+    close(false,true,()=>{const again=new Event('change',{bubbles:true});again.kptuAfterClose=true;target.dispatchEvent(again)})},true);
   window.addEventListener('popstate',e=>{if(open&&e.state?.[KEY]!==open.id)close(true,false)});
   window.matchMedia('(min-width:761px)').addEventListener?.('change',()=>paintReportFilterChip()); // 폭에 따라 단추 글자 규칙도 바뀐다
   // 줄 폭이 바뀌거나(폴드 접기·펴기·창 크기) 사업 관리가 다시 보일 때 다시 잰다. 폭만 보고(높이 무시).
