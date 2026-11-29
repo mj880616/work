@@ -20,6 +20,8 @@ const E2E_JOBS = {
   'profile-single-render-check.yml': ['browser'],
   'public-workspace-auth-e2e.yml': ['anonymous-auth-gate'],
   'router-ready-e2e.yml': ['router-ready'],
+  // CI-흔들림막기 ①: 새·수정 시험 파일 20번 반복(결과 칸 spec-repeat-20은 대상이 없어도 건너뛰지 않고 성공).
+  'spec-repeat-check.yml': ['spec-repeat', 'spec-repeat-20'],
   'runtime-recovery-e2e.yml': ['runtime-recovery'],
   'suborganization-filters-e2e.yml': ['assigned-organizations'],
   'team-member-overview-e2e.yml': ['e2e'],
@@ -89,4 +91,21 @@ test('fast checks are not skipped on draft PRs', () => {
     if (!E2E_JOBS[name]) assert.doesNotMatch(onBlock(source), /ready_for_review/, `${name}: only E2E workflows add ready_for_review`);
   }
   assert.equal(jobIf(jobBlocks(workflow('profile-single-render-check.yml')).structure), undefined);
+});
+
+// CI-흔들림막기 ①: 반복 검사 workflow의 모양. 계산(plan)은 초안에서도 돌고, 반복 칸은 초안이면 건너뛰며, 결과 칸은 대상이 없어도 성공한다.
+test('spec-repeat-check plans on drafts, repeats 20 times without retries and reports one always-run result', () => {
+  const source = workflow('spec-repeat-check.yml');
+  const blocks = jobBlocks(source);
+  assert.deepEqual(Object.keys(blocks), ['plan', 'spec-repeat', 'spec-repeat-20']);
+  assert.equal(jobIf(blocks.plan), undefined);
+  assert.equal(jobIf(blocks['spec-repeat']), `needs.plan.outputs.repeat_count != '0' && (${DRAFT})`);
+  assert.equal(jobIf(blocks['spec-repeat-20']), `always() && (${DRAFT})`);
+  assert.match(blocks['spec-repeat-20'], /needs: \[plan, spec-repeat\]/);
+  assert.match(blocks['spec-repeat-20'], /대상 없음[\s\S]*exit 0/);
+  assert.match(blocks['spec-repeat-20'], /test "\$REPEAT_RESULT" = "success"/);
+  assert.match(blocks['spec-repeat'], /--repeat-each=20 --retries=0/);
+  assert.match(blocks['spec-repeat'], /fail-fast: false/);
+  assert.match(source, /^permissions:\n  contents: read\n/m);
+  assert.doesNotMatch(source, /continue-on-error|issues: write|actions: read/);
 });

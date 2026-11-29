@@ -175,6 +175,27 @@ export function specsFor(names, specs) {
   return hits;
 }
 
+// CI-흔들림막기 ①(2026-11-29 사용자 결정 '시험 병목 줄이기'): 이 PR이 새로 더하거나 고친 화면 시험 파일(tests/app-e2e/*.spec.mjs)만
+// 20번씩 반복해 돌려, 흔들리는 시험이 main에 들어오는 것을 막는다. 고르는 계산은 여기 한 곳(따로 목록을 만들지 않음).
+// 파일 하나가 길면(20번 × 시험 수) 시험 TESTS_PER_PART개 단위로 갈래를 나눠 한 칸이 오래 걸리지 않게 한다(반복 횟수는 줄이지 않음).
+// 지운 시험·기준 사진·helpers·fixture는 대상이 아니다(그 시험은 위 select가 평소처럼 한 번씩 돌린다).
+export const REPEAT_COUNT = 20;
+export const TESTS_PER_PART = 10;
+export const MAX_REPEAT_PARTS = 24;
+const REPEAT_SPEC = new RegExp(`^${SPEC_DIR}/[^/]+\\.spec\\.mjs$`);
+export function countTests(text) {
+  return (String(text).match(/^\s*(?:test|it)(?:\.(?:only|fixme|skip|fail|slow))?\s*\(/gm) || []).length;
+}
+export function repeatPlan(changed, testFiles) {
+  const out = [];
+  for (const spec of [...new Set(changed)].sort()) {
+    if (!REPEAT_SPEC.test(spec) || !testFiles.has(spec)) continue;
+    const total = Math.min(MAX_REPEAT_PARTS, Math.max(1, Math.ceil(countTests(testFiles.get(spec)) / TESTS_PER_PART)));
+    for (let shard = 1; shard <= total; shard++) out.push({spec, shard, total});
+  }
+  return out;
+}
+
 export function shardsFor(selection) {
   if (selection.mode === 'full') return MAX_SHARDS;
   if (selection.mode === 'none') return 0;
@@ -302,10 +323,12 @@ function main(argv) {
   const changed = parseChanged(readFileSync(listFile, 'utf8'));
   const {appFiles, testFiles} = loadRepo('.');
   const sel = select(changed, appFiles, testFiles);
+  sel.repeat = repeatPlan(changed, testFiles);
   writeFileSync(outFile, JSON.stringify(sel, null, 2));
   console.log(`mode=${sel.mode} specs=${sel.specs.length} shards=${sel.shards}`);
   for (const r of sel.reasons) console.log(`- ${r}`);
   for (const s of sel.specs) console.log(`  ${s}`);
+  console.log(`repeat(${REPEAT_COUNT}번)=${sel.repeat.length}칸: ${[...new Set(sel.repeat.map(r => r.spec))].join(' ') || '대상 없음'}`);
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) main(process.argv.slice(2));
