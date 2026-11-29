@@ -11,7 +11,7 @@ import {SOURCES, SOURCE_NAME, SHELVES, SHELF_NAME, SYNC_EVERY_MS, SHELF_LIMIT, F
   trashAsk, writeDoneText, writeErrorText, twinRows, TWIN_LIMIT, xferPlan, xferBig, sameNameRows, sameNameAsk, bigAsk, destTitle, destButton, destName,
   pushRecentDest, recentDestOf, xferLine, xferPercent, xferDoneText, XFER_BIG_HOW,
   jobsActive, jobReason, jobStatusText, jobLine, jobPercent, jobStrip, jobsTitle, jobAction, jobCancelable, jobsToCancel, dropJobs, mergeJobs, newlyDone, deviceJobOnReopen,
-  UPLOAD_BIG_HOW, UPLOAD_REOPEN_TEXT, upDropText, upStartText, uploadPlan, upBig, upSameName, sameUpFile, upPiece, deviceHint, upResultId,
+  UPLOAD_BIG_HOW, upDropText, upStartText, uploadPlan, upBig, upSameName, upPiece, upResultId,
   starWant, starLabel, applyStars, boxRows, MEDIA_PREVIEW_MAX, HWP_PREVIEW_MAX, HWP_PREVIEW_PAGES, mediaMime, stepFile, pathCopyText, treeFileSkipText, treeBigAsk, treeDoneText, TREE_MOVE_NOTE,
   TREE_DEV_MOVE_NOTE, treeDevKeptText, treeDevDoneText, LIB_TREE_MAX, LIB_TREE_BYTES, libTreeTooBigText, UPLOAD_MAX_BYTES} from './files-model.mjs';
 // FOLDER-나무새기준 ②(S51-12): 폰 나무는 노트·자료실·사진과 같은 공용 줄·상자. 두 손가락은 줄 크기(folder-pinch.js).
@@ -219,7 +219,7 @@ function install() {
   document.getElementById('appView')?.insertAdjacentHTML('beforeend', `<section id="filesView" class="view-panel hidden" aria-labelledby="fxTitle">
 <h2 id="fxTitle" class="screen-title">파일</h2>
 <div id="filesRoot" class="fx" data-fx-pane="list">
-<div class="fx-top"><button type="button" class="icon-btn fx-tree-tog" data-fx-tree-tog aria-pressed="false" aria-label="폴더 나무 열기" title="폴더 나무 열기" hidden>◫</button><nav class="fx-crumb" data-fx-crumb aria-label="위치"></nav>${sortSelectHtml({keys: SORTS, names: SORT_NAME, cur: null, className: 'fx-sort', attrs: 'data-fx-sort', descFirst: SORT_DESC_FIRST})}<button type="button" class="fx-btn fx-mkdir" data-fx-mkdir hidden>새 폴더</button><button type="button" class="fx-btn fx-upload up-clip-btn" data-fx-upload hidden>${uploadLabelHtml()}</button><input type="file" multiple hidden data-fx-file aria-hidden="true" tabindex="-1"><input type="file" hidden data-fx-refile aria-hidden="true" tabindex="-1"><span class="fx-srcs src-chips" data-fx-srcs role="group" aria-label="파일 출처" hidden>${odLinkButtonHtml('data-fx-src="od" data-src-chip aria-pressed="true"')}<button type="button" class="mini fx-src-btn" data-fx-src="gd" data-src-chip aria-pressed="true" aria-label="구글 드라이브" title="구글 드라이브" hidden>${GDRIVE_SVG}</button><button type="button" class="mini fx-src-btn" data-fx-src="ph" data-src-chip aria-pressed="false" aria-label="이 폰" title="이 폰" hidden>${PHONE_SVG}</button><button type="button" class="mini fx-src-btn" data-fx-src="pc" data-src-chip aria-pressed="false" aria-label="내 PC" title="내 PC" hidden>${PC_SVG}</button></span><span class="ds-seg fx-view-seg" data-fx-view-seg role="group" aria-label="파일 보기" hidden><button type="button" class="ds-seg-btn" data-fx-one aria-pressed="true" aria-label="한 칸 보기" title="한 칸 보기">${ONE_SVG}<span class="fx-seg-t">한 칸</span></button><button type="button" class="ds-seg-btn" data-fx-two aria-pressed="false" aria-label="두 칸 보기" title="두 칸 보기">${TWO_SVG}<span class="fx-seg-t">두 칸</span></button></span></div>
+<div class="fx-top"><button type="button" class="icon-btn fx-tree-tog" data-fx-tree-tog aria-pressed="false" aria-label="폴더 나무 열기" title="폴더 나무 열기" hidden>◫</button><nav class="fx-crumb" data-fx-crumb aria-label="위치"></nav>${sortSelectHtml({keys: SORTS, names: SORT_NAME, cur: null, className: 'fx-sort', attrs: 'data-fx-sort', descFirst: SORT_DESC_FIRST})}<button type="button" class="fx-btn fx-mkdir" data-fx-mkdir hidden>새 폴더</button><button type="button" class="fx-btn fx-upload up-clip-btn" data-fx-upload hidden>${uploadLabelHtml()}</button><input type="file" multiple hidden data-fx-file aria-hidden="true" tabindex="-1"><span class="fx-srcs src-chips" data-fx-srcs role="group" aria-label="파일 출처" hidden>${odLinkButtonHtml('data-fx-src="od" data-src-chip aria-pressed="true"')}<button type="button" class="mini fx-src-btn" data-fx-src="gd" data-src-chip aria-pressed="true" aria-label="구글 드라이브" title="구글 드라이브" hidden>${GDRIVE_SVG}</button><button type="button" class="mini fx-src-btn" data-fx-src="ph" data-src-chip aria-pressed="false" aria-label="이 폰" title="이 폰" hidden>${PHONE_SVG}</button><button type="button" class="mini fx-src-btn" data-fx-src="pc" data-src-chip aria-pressed="false" aria-label="내 PC" title="내 PC" hidden>${PC_SVG}</button></span><span class="ds-seg fx-view-seg" data-fx-view-seg role="group" aria-label="파일 보기" hidden><button type="button" class="ds-seg-btn" data-fx-one aria-pressed="true" aria-label="한 칸 보기" title="한 칸 보기">${ONE_SVG}<span class="fx-seg-t">한 칸</span></button><button type="button" class="ds-seg-btn" data-fx-two aria-pressed="false" aria-label="두 칸 보기" title="두 칸 보기">${TWO_SVG}<span class="fx-seg-t">두 칸</span></button></span></div>
 <div class="fx-bar" data-fx-bar role="toolbar" aria-label="선택한 것" hidden></div>
 <p class="fx-note" data-fx-note role="status" hidden></p><div class="fx-connect" data-fx-connect-box role="status" hidden></div>
 <div class="fx-up" data-fx-uprows hidden></div>
@@ -3414,7 +3414,7 @@ async function addJobs(mode, dest, items) {
 }
 async function jobsDo(action, ids) {
   const scope = state.scope;
-  // 올리기 줄을 멈추면 이 탭이 보내던 조각도 그 자리에서 멈춘다(파일은 쥐고 있어 [이어 올리기]는 다시 고르지 않음).
+  // 올리기 줄을 멈추면 이 탭이 보내던 조각도 그 자리에서 멈춘다(멈춘 기기 줄은 전송 목록에서 [취소]로 끝낸다 — 같은 파일 다시 선택하기 길은 없앰, FILES-전송취소).
   if (action === 'job_pause') {
     const hit = id => !ids || ids.includes(id);
     up.queue = up.queue.filter(q => !hit(q.id));
@@ -3460,13 +3460,13 @@ function openJobs() {
   $('[data-fx-jobs] [data-fx-jobs-close]')?.focus({preventScroll: true});
 }
 function closeJobs() { const l = jobsLayer; jobsLayer = null; state.jobsOpen = false; paintJobs(); paintXfer(); paintAsk(); l?.close(); }
-const JOB_BTN = {pause: '멈춤', resume: '이어 하기', retry: '다시', reup: '이어 업로드'};
+const JOB_BTN = {pause: '멈춤', resume: '이어 하기', retry: '다시'};
 function jobRowHtml(j) {
-  const act = jobAction(j), stop = jobCancelable(j), pc = jobPercent(j), hint = deviceHint(j, upFiles.has(j.id));
+  const act = jobAction(j), stop = jobCancelable(j), pc = jobPercent(j);
   const bar = j.status === 'running' || (j.status === 'paused' && j.sent_bytes > 0) ? `<span class="fx-job-pg" aria-hidden="true"><i style="width:${pc}%"></i></span>` : '';
   const kr = {is_folder: j.is_folder, name: j.name, mime: ''};
   return `<li class="fx-job fx-job-${esc(j.status)}" data-fx-job="${esc(j.id)}"><span class="fx-ico" data-kind="${kindOf(kr)}" aria-hidden="true">${kindIco(kr)}</span>`
-    + `<span class="fx-job-t"><span class="fx-job-nm">${esc(j.name)}</span><small>${esc([jobLine(j), hint].filter(Boolean).join(' · '))}</small>${bar}</span>`
+    + `<span class="fx-job-t"><span class="fx-job-nm">${esc(j.name)}</span><small>${esc(jobLine(j))}</small>${bar}</span>`
     + `<span class="fx-job-st">${esc(jobStatusText(j))}</span>`
     + (act || stop ? `<span class="row-acts">${act ? `<button type="button" class="row-act is-now" data-fx-job-act="${act}" data-fx-job-id="${esc(j.id)}">${JOB_BTN[act]}</button>` : ''}`
       + (stop ? `<button type="button" class="row-act is-danger" data-fx-job-cancel="${esc(j.id)}" aria-label="${esc(`'${j.name}' 전송 취소`)}">취소</button>` : '') + '</span>' : '') + '</li>';
@@ -3565,13 +3565,13 @@ async function sendToLibrary(rows) {
 // 파일마다 서버(upload_open)가 작업표 줄(기기 줄)과 그 클라우드의 이어 올리기 자리를 열어 주고, 이 화면이 그 자리로 5MB씩 직접 보낸다(파일이 서버를 거치지 않음).
 // 자리 주소는 그 한 건 응답에만 오고 이 탭 메모리에만 둔다. 조각마다 서버에 보낸 바이트를 알리고(전송 목록 진행), 끝나면 서버가 클라우드에 물어 맞춘 뒤 색인에 넣는다.
 // H-6: 올리는 중 화면을 숨기면 그 자리에서 멈추고(작업표 '일시 정지'), 다시 보이면 쥐고 있던 파일로 남은 조각부터. 탭을 닫으면 멈춤으로 남고,
-//   다시 연 화면에서는 [이어 올리기] → 같은 파일(이름·크기)을 다시 고르면 남은 조각부터(브라우저는 닫힌 화면의 파일을 기억하지 못한다).
+//   다시 연 화면에서는 그 줄을 [취소]로 끝낸다(2026-11-29 사용자 "걍 없애" — [이어 업로드]·같은 파일 다시 선택하기 길 없앰).
 // 파일 손잡이(upFiles)는 이 탭 메모리에만 — 기기 저장 없음.
 const upFiles = new Map();
 const up = {queue: [], cur: null, pumping: false, hiddenStop: false};
 // UI-올리기진행표시 ②: 이 탭이 보내는 기기 파일마다 공용 올리는 줄 하나(trackUpload). 맨 위 줄('올리는 중 n개 · 보낸 양/전체 · %')은
 // 이 화면 위쪽(data-fx-uprows), 다른 화면으로 가면 하단바 위 한 줄. %는 조각(5MB) 안에서도 브라우저가 실제로 보낸 양(upload-send.mjs).
-// ✕ = 그 줄 멈춤(전송 목록의 [멈춤]과 같은 서버 요청 — 받은 조각은 클라우드에 남아 [이어 올리기]로 잇는다).
+// ✕ = 그 줄 멈춤(전송 목록의 [멈춤]과 같은 서버 요청 — 멈춘 줄은 전송 목록 [취소]로 끝낸다).
 // 숨김·멈춤(작업표 '일시 정지')이 되면 표시만 내린다(다시 보이면 남은 조각부터 새 표시로).
 mountUploadRows(root?.querySelector('[data-fx-uprows]'), {compact: true, has: job => job.fxUp === true});
 function upJob(item) {
@@ -3589,7 +3589,6 @@ function upLetGo(item, how, why = '') {
   else if (how === 'failed') job.fail(why);
   else { item.letGo = true; job.cancel(); item.letGo = false; }
 }
-let refileFor = '';
 const upOurs = id => up.cur?.id === id || up.queue.some(q => q.id === id);
 // 클라우드 → 폰(3-③): 파일(폴더는 xferRun이 treeDev로 — S53-8, 구글 문서·크기 모름은 xferPlan이 거름). 같은 이름은 한 번 묻고 [그래도 하기]면 앱이 '이름 (2)'로 둘 다 둔다(덮어쓰기 없음).
 //   S53-8: 폰 안끼리도 같은 길(폰에서 읽어 받을 폴더에 새 파일로, 옮기기면 다 쓴 것만 원본을 폰 휴지통으로).
@@ -4095,28 +4094,6 @@ function upShow() {
   up.hiddenStop = false;
   if (up.queue.length) upPump();
 }
-// [이어 올리기]: 이 탭이 파일을 쥐고 있으면 바로, 아니면 같은 파일을 다시 고르게 한다.
-function reupload(id) {
-  const j = state.jobs.find(x => x.id === id);
-  if (!j || upOurs(id)) return;
-  const f = upFiles.get(id);
-  if (f && sameUpFile(j, f)) { up.queue.push({id, file: f}); upPump(); return; }
-  refileFor = id;
-  const inp = $('[data-fx-refile]');
-  if (!inp) return;
-  inp.value = '';
-  notify(UPLOAD_REOPEN_TEXT, {record: false});
-  inp.click();
-}
-function refilePicked(f) {
-  const id = refileFor; refileFor = '';
-  const j = state.jobs.find(x => x.id === id);
-  if (!j || !f) return;
-  if (!sameUpFile(j, f)) { notify(writeErrorText('file_mismatch'), {error: true, record: false}); return; }
-  upFiles.set(id, f);
-  up.queue.push({id, file: f});
-  upPump();
-}
 // 끌어 놓기 받을 곳: 폴더 줄이면 그 폴더, 아니면 그 칸의 지금 폴더(최근·찾기 칸은 없음).
 const upTarget = event => {
   if (drag || !Array.from(event.dataTransfer?.types || []).includes('Files')) return null;
@@ -4363,7 +4340,6 @@ root?.addEventListener('click', event => {
   if (b.matches('[data-fx-jobs-all]')) { jobsDo(b.dataset.fxJobsAll === 'pause' ? 'job_pause' : 'job_resume'); return; }
   if (b.matches('[data-fx-job-cancel]')) { jobsCancel([b.dataset.fxJobCancel], b); return; }
   if (b.matches('[data-fx-jobs-cancel]')) { jobsCancel(jobsToCancel(state.jobs), b); return; }
-  if (b.matches('[data-fx-job-act="reup"]')) { reupload(b.dataset.fxJobId); return; }
   if (b.matches('[data-fx-job-act]')) { jobsDo(b.dataset.fxJobAct === 'pause' ? 'job_pause' : 'job_resume', [b.dataset.fxJobId]); return; }
   if (b.matches('[data-fx-upload]')) { const inp = $('[data-fx-file]'); if (inp && hereDest()) { state.upTo = null; inp.value = ''; inp.click(); } return; }
   if (b.matches('[data-fx-star]')) { starRows(pickedRows()); return; }
@@ -4464,7 +4440,6 @@ root?.addEventListener('dblclick', event => {
 bindHeadSort(root, (key, b) => onHeadSort(key, b)); // 위 누르기 듣기(지금 칸 정하기) 다음에 단다
 root?.addEventListener('change', event => {
   if (event.target.matches('[data-fx-file]')) { const d = state.upTo || hereDest(), files = [...(event.target.files || [])]; state.upTo = null; event.target.value = ''; if (d && files.length) void uploadNewFiles(files, d); return; }
-  if (event.target.matches('[data-fx-refile]')) { const f = event.target.files?.[0]; event.target.value = ''; refilePicked(f); return; }
   if (!event.target.matches('[data-fx-sort]')) return;
   // 칸 위 줄의 정렬은 그 칸, 위 줄의 정렬은 지금 칸.
   const i = paneOfEl(event.target), p = i >= 0 ? state.panes[i] : P();

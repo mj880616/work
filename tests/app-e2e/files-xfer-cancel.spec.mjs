@@ -29,8 +29,16 @@ for (const width of [412, 1280]) {
     const jobs = root(page).locator('[data-fx-jobs]');
     await expect(jobs.locator('.fx-job')).toHaveCount(4);
     const line = n => jobs.locator(`[data-fx-job="${id(n)}"]`);
-    // 줄 끝 자리(.row-acts): [이어 업로드]/[이어 하기]/[다시] 다음에 빨간 글자 [취소]. 보내는 중 줄은 [멈춤]만.
-    await expect(line(1).locator('.row-acts button')).toHaveText(['이어 업로드', '취소']);
+    // 줄 끝 자리(.row-acts): 클라우드 사이 줄은 [이어 하기]/[다시] 다음에 빨간 글자 [취소]. 보내는 중 줄은 [멈춤]만.
+    // 기기 줄(멈춤)은 [취소]만 — [이어 업로드]·'같은 파일을 다시 선택' 안내·파일 선택 창 길은 없앰(2026-11-29 사용자 "걍 없애").
+    await expect(line(1).locator('.row-acts button')).toHaveText(['취소']);
+    await expect(line(1).locator('[data-fx-job-act]')).toHaveCount(0);
+    await expect(line(1)).not.toContainText('이어 업로드');
+    await expect(line(1)).not.toContainText('다시 선택');
+    await expect(root(page).locator('[data-fx-refile]')).toHaveCount(0);
+    let chooser = false;
+    page.on('filechooser', () => { chooser = true; });
+    await line(1).locator('.fx-job-t').click();
     await expect(line(2).locator('.row-acts button')).toHaveText(['이어 하기', '취소']);
     await expect(line(3).locator('.row-acts button')).toHaveText(['다시', '취소']);
     await expect(line(4).locator('.row-acts button')).toHaveText(['멈춤']);
@@ -56,6 +64,7 @@ for (const width of [412, 1280]) {
     expect(server.slotsClosed).toEqual([slot]);
     expect(server.slots[slot]).toBeUndefined();
     await expect(page.locator('.kptu-undo, [data-undo]')).toHaveCount(0);
+    expect(chooser, '기기 줄을 눌러도 취소해도 파일 선택 창은 열리지 않는다').toBe(false);
     // 다시 받아 와도(서버 목록) 취소한 줄은 없다.
     await expect.poll(() => edgeCalls(server, 'job_list').length).toBeGreaterThan(1);
     await expect(line(1)).toHaveCount(0);

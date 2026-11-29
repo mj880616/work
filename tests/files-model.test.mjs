@@ -381,7 +381,8 @@ test('전송 목록(2-②): 상태 글·까닭·줄 아래 글·전송 줄 묶�
   assert.equal(m.jobStrip([j({status: 'done'})]), null, 'all done: strip hidden');
   assert.equal(m.jobsTitle([]), '전송');
   assert.deepEqual(['queued', 'running', 'paused', 'failed', 'done', 'skipped'].map(s => m.jobAction(j({status: s}))), ['pause', 'pause', 'resume', 'retry', '', '']);
-  assert.equal(m.jobAction(j({origin: 'device', status: 'paused'})), 'reup', 'device rows are resumed by that device with the same file (2-④)');
+  assert.equal(m.jobAction(j({origin: 'device', status: 'paused'})), '', 'device rows: no resume button — [취소] only (FILES-전송취소 "걍 없애")');
+  assert.equal(m.jobCancelable(j({origin: 'device', status: 'paused'})), true);
   // 노트북(H-6): 기기가 낀 줄은 다시 열면 멈춤으로, 클라우드끼리는 그대로(서버가 계속).
   assert.equal(m.deviceJobOnReopen(j({origin: 'device', status: 'running'})).status, 'paused');
   assert.equal(m.deviceJobOnReopen(j({status: 'running'})).status, 'running');
@@ -407,8 +408,7 @@ test('upload plan: name rule, 2GB cap, count cap; same name; big; resume match; 
   assert.equal(m.upBig({size: m.XFER_BIG_BYTES + 1}), true);
   assert.equal(m.bigAsk({size_bytes: m.XFER_BIG_BYTES + 1}, 'up').endsWith('그래도 올릴까요?'), true);
   assert.equal(m.sameNameAsk('up'), '같은 이름이 있어요. 그래도 올릴까요?');
-  assert.equal(m.sameUpFile({name: 'a.txt', size_bytes: 3}, {name: 'a.txt', size: 3}), true);
-  assert.equal(m.sameUpFile({name: 'a.txt', size_bytes: 3}, {name: 'a.txt', size: 4}), false);
+  assert.equal(m.sameUpFile, undefined, 're-pick the same file path removed');
   assert.deepEqual(m.upPiece(0, 10, 4), {start: 0, end: 4});
   assert.deepEqual(m.upPiece(8, 10, 4), {start: 8, end: 10});
   assert.equal(m.upPiece(10, 10, 4), null);
@@ -416,17 +416,20 @@ test('upload plan: name rule, 2GB cap, count cap; same name; big; resume match; 
   assert.equal(m.upResultId({id: '../x'}), null);
   assert.equal(m.upDropText('가짜 문서함'), '여기 놓으면 가짜 문서함에 업로드');
 });
-test('upload rows in the transfer list: device rows show %, [이어 업로드], re-pick hint only without the file', async () => {
+test('upload rows in the transfer list: device rows show %; paused·failed have no [이어 업로드] and no re-pick hint — [취소] only', async () => {
   const m = await import('../app/files-model.mjs');
   const j = {origin: 'device', status: 'running', size_bytes: 10, sent_bytes: 4, src_source: 'dev', dest_source: 'od', name: 'a.txt'};
   assert.equal(m.jobStatusText(j), '40%');
   assert.equal(m.jobAction(j), 'pause');
-  assert.equal(m.jobAction({...j, status: 'paused'}), 'reup');
-  assert.equal(m.jobAction({...j, status: 'failed'}), 'reup');
+  assert.equal(m.jobAction({...j, status: 'paused'}), '');
+  assert.equal(m.jobAction({...j, status: 'failed'}), '');
+  assert.equal(m.jobCancelable({...j, status: 'paused'}), true);
+  assert.equal(m.jobCancelable({...j, status: 'failed'}), true);
+  assert.equal(m.jobAction({...j, origin: 'cloud', status: 'failed'}), 'retry', 'cloud rows keep [다시]');
   assert.equal(m.jobAction({...j, status: 'done'}), '');
-  assert.equal(m.deviceHint({...j, status: 'paused'}, false), '이어 올리려면 같은 파일을 다시 선택해 주세요');
-  assert.equal(m.deviceHint({...j, status: 'paused'}, true), '');
-  assert.equal(m.deviceHint({...j, origin: 'cloud', status: 'paused'}, false), '');
+  assert.equal(m.deviceHint, undefined);
+  assert.equal(m.UPLOAD_REOPEN_TEXT, undefined);
+  assert.doesNotMatch(m.jobLine({...j, status: 'paused'}), /다시 선택/);
   assert.match(m.jobLine(j), /^이 기기 → 원드라이브/);
   assert.equal(m.deviceJobOnReopen(j).status, 'paused');
 });
