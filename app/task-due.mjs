@@ -63,3 +63,22 @@ export function nextWeekDays(today = seoulDateKey(new Date())) {
     return {day, label:weekdayLabel(day), weekend:i >= 5};
   });
 }
+// TASK-기한창(2026-11-29 사용자 결정 "기한 창 C안"): ⋯ [기한 바꾸기] 목록 줄 한 곳(task-due-pick.js가 그린다).
+// 줄: 오늘 / 내일 / 모레 / 다음 주 월요일 — 줄마다 실제 날짜 '11.30 월'. current = 지금 기한('' = 없음)과 같은 줄.
+// '2026-11-30' → '11.30 월'(줄 오른쪽 흐린 날짜), monthDay → '11.30'(머리 줄 '지금 11.30').
+export function monthDayWeek(day) {
+  const [y, m, d] = String(day || '').slice(0, 10).split('-').map(Number);
+  return y && m && d ? `${m}.${d} ${WEEKDAYS[new Date(Date.UTC(y, m - 1, d)).getUTCDay()]}` : '';
+}
+export function monthDay(day) {
+  const [y, m, d] = String(day || '').slice(0, 10).split('-').map(Number);
+  return y && m && d ? `${m}.${d}` : '';
+}
+export function duePickRows(current = '', today = seoulDateKey(new Date())) {
+  const now = String(current || '').slice(0, 10), base = String(today).slice(0, 10);
+  const rows = [['today', '오늘', keyDays(base, 0)], ['tomorrow', '내일', keyDays(base, 1)], ['after', '모레', keyDays(base, 2)],
+    ['monday', '다음 주 월요일', nextWeekDays(base)[0].day]];
+  // 같은 날이 두 줄(모레 = 다음 주 월요일)이면 ✓는 앞줄 하나만.
+  let marked = false;
+  return rows.map(([key, label, day]) => { const current = !marked && !!now && now === day; if (current) marked = true; return {key, label, day, date:monthDayWeek(day), current}; });
+}

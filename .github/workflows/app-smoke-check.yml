@@ -1266,6 +1266,9 @@ jobs:
       - name: Check task due quick row and next-week day list (S46-30, 다음주 월~일 목록 one shared part, synthetic)
         run: node --test tests/task-week-pick.test.mjs
 
+      - name: Check task due change list (TASK-기한창, phone bottom sheet · PC menu one shared part, synthetic)
+        run: node --test tests/task-due-pick.test.mjs
+
       - name: Check new-task window quick due buttons change the due field (FIX-잊지말기할일기한, synthetic)
         run: node --test tests/task-new-due-quick.test.mjs
 
