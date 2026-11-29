@@ -126,7 +126,8 @@ test('폴더 고르기 창: [새 폴더]는 만들 수 있는 곳에만, 옛 작
     const text=await readFile(new URL(name,dir),'utf8');
     if(/createMovePicker\(/.test(text)&&name!=='library-move-picker.js')users.push(name);
   }
-  assert.deepEqual(users.sort(),['brief-room.js','outside-statements.js','report-library-pick.js'],'폴더 고르기는 folder-dest-sheet.js로(남은 셋은 자료·매체 고르기)');
+  // BOARD-파일바로: basket-notes.js는 노트 보드 [파일](올린 파일 고르기 — 폴더 고르기 아님)으로 같은 창을 쓴다.
+  assert.deepEqual(users.sort(),['basket-notes.js','brief-room.js','outside-statements.js','report-library-pick.js'],'폴더 고르기는 folder-dest-sheet.js로(남은 넷은 자료·매체·파일 고르기)');
   for(const name of ['library-folders.js','library-folder-pick.js','note-folder-pick.js','basket-notes.js','news-clipping.js','library-sort.js','photos.js']){
     const text=await readFile(new URL(name,dir),'utf8');
     assert.match(text,/openFolderSheet/,name);
