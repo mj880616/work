@@ -81,17 +81,20 @@ function syncLayer() {
   settling = true;
   try {
     if (cover) {
-      if (!box.open) { const was = document.activeElement; returnFocus = was && was !== document.body && !box.contains(was) ? was : null; }
+      // 겹이 덮인 채 저절로 닫혔다 다시 열릴 때(Esc 거듭 누름 등)는 브라우저가 초점을 아무 칸에나 돌려놓을 수 있다 — 처음 덮을 때 기억한 칸을 그대로 둔다(풀 때 비운다).
+      if (!box.open && !returnFocus) { const was = document.activeElement; returnFocus = was && was !== document.body && !box.contains(was) ? was : null; }
       if (host.parentNode !== box) box.append(host);
       if (!box.open) box.showModal();
       if (!box.contains(document.activeElement)) box.focus({preventScroll: true});
     } else {
       const back = box.open ? returnFocus : null;
+      // 닫기 전 초점이 겹 안(또는 몸통)이었으면 닫은 뒤 초점은 우리가 정한다 — 브라우저가 close() 때 저 나름대로 돌려놓은 칸(창의 다른 단추 등)을 덮어쓴다.
+      const before = document.activeElement;
+      const ours = !before || before === document.body || before === box || box.contains(before);
       if (box.open) box.close();
       returnFocus = null;
       if (host.parentNode !== section) section.prepend(host);
-      const now = document.activeElement;
-      if (back?.isConnected && (!now || now === document.body || now === box || box.contains(now))) back.focus({preventScroll: true});
+      if (back?.isConnected && ours) back.focus({preventScroll: true});
     }
   } finally { settling = false; }
 }

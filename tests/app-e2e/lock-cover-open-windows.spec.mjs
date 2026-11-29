@@ -98,8 +98,8 @@ const CASES = [
     },
     hidden: [WORDS],
     after: async page => { await expect(page.locator('#eventModal')).toBeVisible(); await expect(page.locator('#eventTitle')).toHaveValue(WORDS); } },
-  { name: '업데이트 쓰기 창', open: async page => {
-      await addMenu(page, 'update');
+  { name: '노트 쓰기 창', open: async page => {
+      await addMenu(page, 'note');
       const body = page.locator('#edWindow .ed-window-body .ProseMirror').first();
       await expect(body).toBeVisible();
       await body.click(); await page.keyboard.type(WORDS);
