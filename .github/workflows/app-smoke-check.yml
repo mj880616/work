@@ -1190,6 +1190,9 @@ jobs:
       - name: Check large photo view shows the opened photo at fractional slide widths (PHOTO-크게보기정렬, synthetic)
         run: node --test tests/photo-viewer-align.test.mjs
 
+      - name: Check photo info location line rules (PHOTO-정보위치, phone folder, OneDrive and Google Drive paths, synthetic)
+        run: node --test tests/photo-location-model.test.mjs
+
       - name: Check large photo view swipe left/right/down shares the photo-strip rules (PHOTO-크게보기밀기, fake stage, synthetic)
         run: node --test tests/photo-view-swipe.test.mjs
 

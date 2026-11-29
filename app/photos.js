@@ -68,6 +68,7 @@ import {createAnchoredMenu, keepMenus} from './anchored-menu.js';
 import {ACT_ICON, actInner} from './action-bar.mjs';
 import {sbCloseHtml} from './select-bar-model.mjs'; // UI-고르기막대(S69-85): 위 막대 '✕ N개 선택됨'은 공용 고르기 막대 모양(동작 단추는 아래 줄 그대로) // UI-고르기줄(S48-54): 아래 고르기 줄 공용 부품
 import {folderPathHtml} from './folder-path.mjs';
+import {phoneLocationParts, odLocationParts, gdLocationParts} from './photo-location-model.mjs';
 import {odFolderTree, odFolderCreate, odFolderRename, odFolderMove, odFolderDelete, odPhotosMove, odFolderToggle} from './diary-onedrive.js';
 import {readPhotoTags, createPhotoTag, renamePhotoTag, deletePhotoTag, addPhotoTagItems, removePhotoTagItems} from './photo-tags.js';
 import {folderLook} from './folder-prefs.js'; // FOLDER-순서·색 ③-2: 폴더 색·순서 읽기 사본 하나([파일]과 같이 씀)
@@ -1557,6 +1558,8 @@ function openViewer(index, own = null) {
     caption:item => { descFetch(item); return descOf(item); },
     info:item => [['찍은 때', whenText(item)], ['파일', item.name], ['크기', item.width && item.height ? `${item.width} × ${item.height}` : ''], ['길이', durationLabel(item.duration_ms)], ['출처', SOURCE_TEXT[item.source] || '원드라이브']],
     original:item => (item.kind === 'phone' ? {} : {download:true}), download:downloadOne,
+    // PHOTO-정보위치: [정보] '위치' 줄(폰 폴더·원드라이브 폴더·구글 드라이브 폴더), 누르면 [폴더]에서 그 폴더.
+    location:photoLocation,
     // PHOTO-전체화면확대: 확대할 때 원본 해상도(폰 = 앱 다리 원본, 구글 = 서버 중계 원본, 원드라이브 = 받기 주소). 못 받으면 큰 그림 그대로.
     hires:hiresOf,
     editable, edit:item => editOne(item),
@@ -1580,6 +1583,54 @@ function openViewer(index, own = null) {
     acts:{avail:(id, item) => (id === 'info' && item?.kind !== 'phone' ? {hidden:true} : actAvail(id, [item])), run:(id, item, btn) => runStripAct(id, item, btn)},
     errorText:error => (error?.message === 'phone_trash_refused' ? phoneTrashText(error.phoneTrash || '') : `삭제하지 못했어요: ${odErrorText(error)}`), onError:note,
     onClose:({starChanged, restore}) => { if (!own && starChanged && filter === 'star' && restore && shown === 'all') { setListFor('all', items.filter(isStarred)); paintList({full:true}); } }});
+}
+
+// ---- PHOTO-정보위치: 크게 보기 [정보] '위치' 줄 ----
+// 길은 이 화면이 이미 받은 자료로 만든다: 폰 = 사진의 relative_path, 원드라이브 = 폴더 나무(folders-tree, 없으면 한 번 읽음),
+// 구글 드라이브 = 폴더 층(folders, 모르는 위 폴더만 한 층씩 읽음). 모두 이 사람 연결로 이 사람 서버 함수만 부르고 메모리에만 둔다.
+function photoLocation(item) {
+  if (!item?.folder) return null;
+  if (item.kind === 'phone') {
+    const parts = phoneLocationParts(item.folder);
+    return parts.length ? {parts, open:() => openLocation(() => { if (phoneFolderOf(item.folder)) goPhoneFolder(item.folder); }, loadPhoneFolders())} : null;
+  }
+  if (item.kind === 'od') {
+    const make = t => { const parts = odLocationParts(t, item.folder, photoFolderTrail); return parts ? {parts, open:() => openLocation(() => goFolder(item.folder))} : {parts:[]}; };
+    return tree ? make(tree) : loadTree().then(t => (t ? make(t) : null));
+  }
+  if (item.kind === 'gdrive') return gdLocation(item.folder).then(chain => (chain ? {parts:gdLocationParts(chain.map(x => x.name)), open:() => openLocation(() => goGdFolder(item.folder), gdLoadChain(chain))} : null));
+  return null;
+}
+// 구글 드라이브 폴더 id → 맨 위 바로 아래부터 그 폴더까지 [{id, name}]. 맨 위 층을 먼저 알고, 그 층에 닿을 때까지 위로 한 층씩(최대 20층). 못 닿으면 null.
+const gdChains = new Map();
+function gdLocation(folderId) {
+  if (gdChains.has(folderId)) return gdChains.get(folderId);
+  const p = (async () => {
+    const top = await gdLoadLevel(GDRIVE_TOP);
+    if (!top) return null;
+    const inTop = id => top.folders.find(f => f.id === id) || null;
+    const chain = [];
+    for (let id = folderId, n = 0; id && n < 20; n++) {
+      const t = inTop(id);
+      if (t) { chain.unshift({id, name:t.name}); return chain; }
+      const lv = await gdLoadLevel(id);
+      if (!lv || !lv.up) return null;
+      chain.unshift({id, name:lv.name});
+      id = lv.up;
+    }
+    return null;
+  })().catch(() => null);
+  gdChains.set(folderId, p);
+  p.then(v => { if (!v) gdChains.delete(folderId); });
+  return p;
+}
+// 폴더를 열기 전 그 폴더의 위 층들을 읽어 둔다(나무가 그 폴더를 찾고 위 폴더를 펼칠 수 있게).
+const gdLoadChain = chain => Promise.all(chain.slice(0, -1).map(x => gdLoadLevel(x.id)));
+// 크게 보기는 photo-strip이 닫았다. [폴더] 칩으로 가서(필요한 자료를 기다린 뒤) 그 폴더를 연다.
+async function openLocation(go, ready = null) {
+  if (tab !== 'folders') setTab('folders');
+  try { await ready; } catch { /* 못 읽으면 폴더 목록 그대로 */ }
+  if (tab === 'folders') { if (!tree) await loadTree(); go(); }
 }
 
 // 확대용 원본 그림 주소(메모리에만). 구글 드라이브는 받은 바이트의 메모리 주소라 크게 보기가 다 쓰면 놓는다(revoke).
@@ -3946,12 +3997,13 @@ window.addEventListener('kptu:session-changed', () => {
   gd = {allowed:false, problem:'', foldersOn:0, checked:false}; gdItems = []; gdEnded = false; gdCursor = null; gdSyncAt = 0; gdLevels.clear(); gdLevelFailed.clear(); gdAt = null; gdFFor = null; gdFItems = []; gdClear();
   if (gdPlayUrl) { URL.revokeObjectURL(gdPlayUrl); gdPlayUrl = ''; }
   fxInline.clear(); fxOpen.clear(); coverWait.length = 0; // 폴더 안 처음 몇 장·표지 기억은 그 사람 것이라 사람이 바뀌면 비운다
+  gdChains.clear();
   tree = null; treeFailed = ''; at = null; fFor = null; fItems = []; openSet.clear(); tags = null; links = []; tagsFailed = ''; album = null; aFor = null; aItems = []; albumViewChosen = null; folderLayer = null; albumLayer = null; tabLayer = null; dayLayer = null; nameDone(null);
   h$('[data-photos-filter]').value = 'all'; body.replaceChildren(); odHost.replaceChildren();
 });
 window.KPTURouter?.on?.('photos', enter);
 // LOAD-끝있는불러오기: 앱이 다시 앞에 오거나 화면이 다시 보이면 실패한 [사진] 불러오기를 다시.
 onResume(() => { if (window.KPTURouter?.current === 'photos' && tab === 'all') retryStalled(); });
-window.KPTUPhotos = {refresh:() => { resetList(); trash = null; calData.clear(); tree = null; fFor = null; pFolders = null; pFor = null; tags = null; aFor = null; gdLevels.clear(); gdFFor = null; return Promise.all([ensureOd(true), ensureGd(true)]).then(() => { paintSources(); render(); }); }};
+window.KPTUPhotos = {refresh:() => { resetList(); trash = null; calData.clear(); tree = null; fFor = null; pFolders = null; pFor = null; tags = null; aFor = null; gdLevels.clear(); gdChains.clear(); gdFFor = null; return Promise.all([ensureOd(true), ensureGd(true)]).then(() => { paintSources(); render(); }); }};
 if (window.KPTURouter?.current === 'photos') enter();
 })();
