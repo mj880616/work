@@ -42,14 +42,11 @@ export async function clickView(page,view){
     await page.waitForFunction(v=>window.KPTURouter?.current===v&&!document.getElementById((window.KPTURouter.panelOf?.(v)?.id)||(v+'View'))?.classList.contains('hidden'),view);
     return;
   }
-  // NAV-파일·읽기합침(2026-11-29): [통화]·[텔레그램 소식]은 메뉴가 아니라 내 프로필(계정) 메뉴 안 줄이다. 사람처럼 계정 메뉴(폰은 [메뉴] 창)를 열어 누른다.
-  // 옛 판 화면(비교용 main 기준 페이지)에는 이 길이 없다 — 새 메뉴 표시([data-menu-id])가 있을 때만.
+  // NAV-프로필안수집(2026-11-29): [통화]·[텔레그램 소식]은 메뉴·계정 메뉴 줄이 아니라 내 프로필 화면 안 묶음 '소식'의 줄이다.
+  // 사람처럼 내 프로필(계정 메뉴 → [내 프로필])을 열고 그 줄을 누른다. 옛 판 화면(비교용 main 기준 페이지)에는 이 길이 없다 — 새 메뉴 표시([data-menu-id])가 있을 때만.
   const newMenu=await page.locator('#appView [data-menu-id]').count()>0;
   if(newMenu&&['calls','telegram'].includes(view)){
-    await accountButton(page).click();
-    await page.locator(`[data-account-view="${view}"]:visible`).click();
-    await page.waitForFunction(v=>window.KPTURouter?.current===v,view);
-    if(await page.locator('#mobileMenu').count())await page.locator('#mobileMenu').waitFor({state:'hidden'});
+    await openProfileRow(page,view);
     return;
   }
   // NAV-파일·읽기합침: [업무 자료](library)는 [파일] 아래, [읽을 거리]·[저장한 글]·[아스날]은 [읽기] 아래 하위 줄이다. PC는 왼쪽 메뉴 하위 줄(아래 direct),
@@ -131,6 +128,24 @@ export async function clickSheetItem(page,name){
   const sub={'저장한 글':'reading','읽을 거리':'outside','아스날':'arsenal','자료실':'library','업무 자료':'library'}[name];
   if(sub)return clickSheetSub(page,sub);
   const acct={'통화':'calls','텔레그램 소식':'telegram'}[name];
-  if(acct){await page.locator(`#mobileMenu [data-account-view="${acct}"]:visible`).click();await page.waitForFunction(v=>window.KPTURouter?.current===v,acct);return;}
+  if(acct){
+    await page.locator('#mobileMenu [data-profile-open]:visible').click();
+    await page.locator('#mobileMenu').waitFor({state:'hidden'});
+    await page.locator(`#psRoot [data-ps-goto="${acct}"]`).click();
+    await page.waitForFunction(v=>window.KPTURouter?.current===v,acct);
+    return;
+  }
   await page.locator('#mobileMenu nav button:visible',{hasText:name}).click();
+}
+
+// NAV-프로필안수집: 내 프로필 화면 '소식' 묶음의 줄([통화 ›]·[텔레그램 소식 ›])로 그 화면을 여는 사람의 길. 이미 내 프로필 첫 화면이면 줄만 누른다.
+export async function openProfileRow(page,view){
+  const row=page.locator(`#psRoot [data-ps-goto="${view}"]`);
+  if(!await row.isVisible().catch(()=>false)){
+    await accountButton(page).click();
+    await page.locator('[data-profile-open]:visible').first().click();
+    if(await page.locator('#mobileMenu').count())await page.locator('#mobileMenu').waitFor({state:'hidden'});
+  }
+  await row.click();
+  await page.waitForFunction(v=>window.KPTURouter?.current===v&&!document.getElementById(v+'View')?.classList.contains('hidden'),view);
 }
