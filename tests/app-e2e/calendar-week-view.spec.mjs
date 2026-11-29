@@ -197,7 +197,7 @@ test('overseas device keeps KST single-day events in columns and clips multi-day
     await expect(page.locator('.cwv-day[data-date="2026-10-15"] [data-google-event="single"]')).toBeVisible();
     await expect(page.locator('.cwv-day[data-date="2026-10-15"] [data-google-event="midnight"]')).toBeVisible();
     await expect(page.locator('.cwv-bands [data-google-event="single"],.cwv-bands [data-google-event="midnight"]')).toHaveCount(0);
-    await expect(page.locator('.cwv-bands [data-google-event="multi"]')).toHaveCSS('grid-column','3 / span 2');
+    await expect(page.locator('.cwv-bands [data-google-event="multi"]')).toHaveCSS('grid-column','4 / span 2');
   }finally{await context.close()}
 });
 // BUG-일정색표시 → S67-65 E1: 주간 시간 일정 칸도 종일 띠와 같은 일정별 꽉 찬 색을 쓴다.

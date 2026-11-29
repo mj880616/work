@@ -118,16 +118,16 @@ test('종일 띠: 옆으로 끌면 날짜, 오른쪽 끝을 끌면 기간',async
   const state=await open(page);const w=await colWidth(page);
   const band=page.locator('.cwv-bands [data-google-event="band"]');
   await expect(band).toHaveAttribute('data-drag','band');
-  let release=await drag(page,band,w*2,0);await release();
+  let release=await drag(page,band,w,0);await release(); // WEEK-일요일시작: 토요일(10/24)이 끝 칸이라 하루만 옮겨 오른쪽 끝을 늘릴 자리를 둔다
   await expect.poll(()=>state.writes.length).toBe(1);
-  expect(state.writes[0]).toMatchObject({all_day:true,start_date:'2026-10-24',end_date:'2026-10-24'});
+  expect(state.writes[0]).toMatchObject({all_day:true,start_date:'2026-10-23',end_date:'2026-10-23'});
   await page.locator('[data-undo-notice]').waitFor();
-  const moved=page.locator('.cwv-bands [data-google-event="band"]');await expect(moved).toHaveAttribute('data-date','2026-10-24');
+  const moved=page.locator('.cwv-bands [data-google-event="band"]');await expect(moved).toHaveAttribute('data-date','2026-10-23');
   const b=await moved.boundingBox();await page.mouse.move(b.x+b.width-2,b.y+b.height/2);await page.mouse.down();
   for(let i=1;i<=4;i++)await page.mouse.move(b.x+b.width-2+i*w/4,b.y+b.height/2);
   await page.mouse.up();
   await expect.poll(()=>state.writes.length).toBe(2);
-  expect(state.writes[1]).toMatchObject({all_day:true,start_date:'2026-10-24',end_date:'2026-10-25'});
+  expect(state.writes[1]).toMatchObject({all_day:true,start_date:'2026-10-23',end_date:'2026-10-24'});
 });
 test('월간: 다른 날로 끌면 시간은 그대로 날짜만 바뀜',async({page})=>{
   const state=await open(page,'month');
