@@ -4,7 +4,7 @@ import { openHome } from './helpers/home-entry.mjs';
 // NAV-파일·읽기합침(2026-11-28 19:54·19:55, 2026-11-29 07:21·07:22 사용자 결정):
 // - 메뉴 [파일] 한 칸, 그 아래 하위 줄 [업무 자료](옛 자료실). 메뉴 [읽기] 한 칸, 그 아래 [읽을 거리][저장한 글][아스날].
 // - PC는 왼쪽 메뉴 칸 아래 하위 줄(일정 아래 달력·할 일·하루 기록과 같은 부품), 폰은 그 화면 맨 위 하위 탭 줄(공용 보기 바꾸기).
-// - 통화·텔레그램 소식은 메뉴 칸이 아니라 내 프로필(계정) 메뉴 안 줄. 운영자 기능(읽을 거리·아스날·통화·텔레그램)은 서버 기능 목록에 있을 때만 줄이 있다.
+// - 통화·텔레그램 소식은 메뉴 칸이 아니라 내 프로필 화면 안 줄(NAV-프로필안수집). 운영자 기능(읽을 거리·아스날·통화·텔레그램)은 서버 기능 목록에 있을 때만 줄이 있다.
 // - 화면 내용·주소는 그대로이고 들어가는 길과 이름만 바뀌었다. 옛 주소·저장된 메뉴 구성(옛 칸)은 새 자리로 이어진다. 가짜 서버·합성 자료만 쓴다(openHome).
 
 const SHEET = '#mobileMenu .mobile-menu-panel nav[aria-label="더 보기"]';
@@ -101,25 +101,7 @@ for (const width of [412, 690, 1280]) test(`${width}: 메뉴 [파일](하위 업
   expect(errors).toEqual([]);
 });
 
-for (const width of [412, 1280]) test(`${width}: 통화·텔레그램 소식은 내 프로필 메뉴 안 줄(내 프로필 바로 아래), 누르면 그 화면`, async ({ page }) => {
-  await page.setViewportSize({ width, height: width > 760 ? 900 : 860 });
-  await openHome(page, { menuLayout: null });
-  for (const target of ['calls', 'telegram']) {
-    let rows;
-    if (width > 760) {
-      await page.locator('#appView>.app-topline [data-account-open]').click();
-      rows = page.locator('.account-panel:not([hidden]) .account-action:visible');
-    } else {
-      await page.locator('#mobileMenuTab').click();
-      rows = page.locator('#mobileAccountGroup .account-action:visible');
-    }
-    const names = await texts(rows);
-    expect(names.slice(0, 3)).toEqual(['내 프로필', '통화', '텔레그램 소식']);
-    await rows.filter({ hasText: target === 'calls' ? /^통화$/ : '텔레그램 소식' }).click();
-    await expectView(page, target);
-    await expect(page).toHaveURL(new RegExp(`[?&]view=${target}(?:&|$)`));
-  }
-});
+// NAV-프로필안수집: 통화·텔레그램 소식이 계정 메뉴가 아니라 내 프로필 화면 안 줄인 것은 tests/app-e2e/profile-holds-feeds.spec.mjs가 지킨다.
 
 for (const width of [412, 1280]) test(`${width}: 운영자 기능이 없는 계정 — [읽기]는 저장한 글을 열고 하위 줄은 저장한 글만, 내 프로필에 통화·텔레그램 없음`, async ({ page }) => {
   await page.setViewportSize({ width, height: width > 760 ? 900 : 860 });
@@ -155,7 +137,7 @@ for (const [query, v, group] of [
   ['?view=arsenal', 'arsenal', 'read'],
   ['?view=calls', 'calls', null],
   ['?view=telegram', 'telegram', null],
-]) test(`옛 주소 ${query} → 새 자리(${group || '내 프로필 줄'})에서 그 화면`, async ({ page }) => {
+]) test(`옛 주소 ${query} → 새 자리(${group || '내 프로필 화면 줄'})에서 그 화면`, async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
   await openHome(page, { menuLayout: null, query });
   await expectView(page, v);

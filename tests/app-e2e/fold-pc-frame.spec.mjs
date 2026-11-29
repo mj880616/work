@@ -5,6 +5,7 @@ import {appOrigin} from './helpers/test-origin.mjs';
 import {test,expect} from '@playwright/test';
 import {loginEntry} from './helpers/login-entry.mjs';
 import {signInWithSession} from './helpers/session-login.mjs';
+import {openProfileRow} from './helpers/shell-navigation.mjs';
 const app=`${appOrigin}/app/`;
 const SB='https://xmlkxfjeagycwttklxjw.supabase.co';
 async function open(page,url=app+'?view=home'){
@@ -85,10 +86,9 @@ for(const size of SIZES)test(`${size.width}×${size.height}: PC 틀 — 모든 �
     await page.waitForTimeout(150);
     const o=await overflow(page);if(o)bad.push(`${name}: ${o}`);
   }
-  // NAV-파일·읽기합침 D: 통화·텔레그램 소식도 위쪽 줄 [계정 ▾] 안.
+  // NAV-프로필안수집: 통화·텔레그램 소식은 위쪽 줄 [계정 ▾] → [내 프로필] 화면 안 '소식' 묶음 줄.
   for(const [name,view] of [['통화','calls'],['텔레그램 소식','telegram']]){
-    await topline.locator('[data-account-open]').click();
-    await page.locator(`[data-account-view="${view}"]:visible`).first().click();
+    await openProfileRow(page,view);
     await expect.poll(()=>page.evaluate(()=>window.KPTURouter?.current),{message:name}).toBe(view);
     await expect(page.locator(`#${view}View`),name).toBeVisible();
     await page.waitForTimeout(150);

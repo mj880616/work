@@ -6,6 +6,7 @@
 // 서버는 흉내(PATCH는 id·updated_at·ai_export_allowed·family_list·work_list 조건을 지킴), 글·이름은 모두 지어낸 것. 폰 412 · PC 1280.
 import {test,expect} from '@playwright/test';
 import {folderSheet,pickInSheet} from './helpers/folder-sheet.mjs';
+import {pressRowAct} from './helpers/nbx-act.mjs';
 import {openHome} from './helpers/home-entry.mjs';
 const SB='https://xmlkxfjeagycwttklxjw.supabase.co';
 const cid=n=>`c0000000-0000-4000-8000-${String(n).padStart(12,'0')}`;
@@ -75,16 +76,16 @@ for(const width of [412,1280])test(`가족 기능 없는 계정: [업무 노트�
   const f=await fixture(page,{width,features:[]});
   const row=line(page,`c:${cid(2)}`);
   await expect(row).toBeVisible();
-  // 폰에서도 줄에 바로 보인다(⋯ 안에 접지 않음). 가족 쪽 버튼·가족 표 읽기는 없다.
-  await expect(row.locator('[data-nbx-act="note-work"]')).toBeVisible();
-  await expect(row.locator('[data-nbx-act="note-work"]')).toHaveText('업무 노트에');
-  await expect(page.locator('#basketView [data-nbx-act="note-family"]')).toHaveCount(0);
-  await expect(page.locator('#basketView [data-nbx-act="note"]')).toHaveCount(0);
-  if(width<761)await expect(row.locator('.nbx-acts > button:visible')).toHaveText(['할 일로','업무 노트에','이미 함','참고함','⋯']);
+  // FORGET-줄단추정리: 줄에는 [이미 함][참고함][무시] ⋯, [업무 노트에]는 ⋯ 맨 위 [할 일로] 바로 아래. 가족 쪽 버튼·가족 표 읽기는 없다.
+  await expect(row.locator('.nbx-acts > button:visible')).toHaveText(['이미 함','참고함','무시','⋯']);
+  await row.locator('.nbx-more').click();
+  await expect(page.locator('#forgetRowMenu [data-nbx-menu-act]')).toHaveText(['할 일로','업무 노트에','일정으로','다른 노트에']);
+  await expect(page.locator('#forgetRowMenu [data-nbx-menu-act="note-family"]')).toHaveCount(0);
+  await page.keyboard.press('Escape');
   expect(f.famCalls).toBe(0);
   await expect(workBox(page)).toBeHidden(); // 업무 노트가 아직 없으면 칸 없음
   const sw=await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth);expect(sw).toBe(true);
-  await row.locator('[data-nbx-act="note-work"]').click();
+  await pressRowAct(page,row,'note-work');
   await expect(folderSheet(page)).toBeVisible();
   await pickInSheet(page,['01. 업무메모']);
   await expect.poll(()=>f.posts.length).toBe(1);
@@ -100,7 +101,7 @@ for(const width of [412,1280])test(`가족 기능 없는 계정: [업무 노트�
   await expect(workBox(page).locator('.nbx-head')).toContainText('업무 · 기억할 것');
   await expect(workBox(page).locator('.fam-remind-text')).toHaveText(['☐ 가짜 요청 2 (텔레그램 · 10/6)']);
   // 두 번째 줄: 고르기 창 없이 같은 노트 맨 아래(가족 노트 조건 없이).
-  await line(page,`c:${cid(1)}`).locator('[data-nbx-act="note-work"]').click();
+  await pressRowAct(page,line(page,`c:${cid(1)}`),'note-work');
   await expect.poll(()=>f.docPatches.length).toBe(1);
   await expect(folderSheet(page)).toHaveCount(0);
   expect(f.posts).toHaveLength(1);
@@ -116,27 +117,32 @@ for(const width of [412,1280])test(`가족 기능 없는 계정: [업무 노트�
 
 test('폴더 고르기를 닫으면 아무것도 쓰지 않고 줄은 그대로',async({page})=>{
   const f=await fixture(page,{features:[]});
-  await line(page,`c:${cid(1)}`).locator('[data-nbx-act="note-work"]').click();
+  await pressRowAct(page,line(page,`c:${cid(1)}`),'note-work');
   await expect(folderSheet(page)).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(folderSheet(page)).toHaveCount(0);
   await page.waitForTimeout(300);
   expect(f.posts).toHaveLength(0);expect(f.candPatches).toHaveLength(0);
   await expect(line(page,`c:${cid(1)}`)).toBeVisible();
-  await expect(line(page,`c:${cid(1)}`).locator('[data-nbx-act="note-work"]')).toBeEnabled();
+  await expect(line(page,`c:${cid(1)}`).locator('.nbx-more')).toBeEnabled();
 });
 
 for(const width of [412,1280])test(`가족 기능 계정: 가족 줄은 [가족 노트에]만 — 가족 '잊지 말기' 노트 맨 아래(AI 제외 노트에만), 업무 줄은 두 갈래 ${width}`,async({page})=>{
   const f=await fixture(page,{width,features:['telegram','family'],rows:[OTHER(),FAMLIST(),WORKLIST()]});
   const fam=line(page,`f:${famId}`);
   await expect(fam).toBeVisible();
-  await expect(fam.locator('[data-nbx-act="note-work"]')).toHaveCount(0);
-  await expect(fam.locator('[data-nbx-act="note-family"]')).toBeVisible();
-  await expect(line(page,`c:${cid(1)}`).locator('[data-nbx-act="note-work"],[data-nbx-act="note-family"]')).toHaveText(['업무 노트에','가족 노트에']);
-  if(width<761)await expect(fam.locator('.nbx-acts > button:visible')).toHaveText(['할 일로','가족 노트에','이미 함','참고함','⋯']);
-  if(width>=761)await line(page,`c:${cid(1)}`).locator('.nbx-body').hover();
+  // FORGET-줄단추정리: 노트 갈래는 ⋯ 맨 위. 가족 줄은 [가족 노트에]만, 업무 줄은 두 갈래.
+  await expect(fam.locator('.nbx-acts > button:visible')).toHaveText(['이미 함','참고함','무시','⋯']);
+  const menu=page.locator('#forgetRowMenu [data-nbx-menu-act]');
+  await fam.locator('.nbx-more').click();
+  await expect(menu).toHaveText(['할 일로','가족 노트에','일정으로','다른 노트에']);
+  await page.keyboard.press('Escape');
+  await line(page,`c:${cid(1)}`).locator('.nbx-more').click();
+  await expect(menu).toHaveText(['할 일로','업무 노트에','가족 노트에','일정으로','다른 노트에']);
+  await shot(page,`menu-${width}`);
+  await page.keyboard.press('Escape');
   await shot(page,`rows-${width}`);
-  await fam.locator('[data-nbx-act="note-family"]').click();
+  await pressRowAct(page,fam,'note-family');
   await expect.poll(()=>f.docPatches.length).toBe(1);
   expect(f.docPatches[0].query).toMatchObject({id:`eq.${N(2)}`,ai_export_allowed:'is.false'});
   expect(textOf(f.rows.find(r=>r.id===N(2)))).toEqual(['☐ 지어낸 예전 가족 줄','☐ 지어낸 약속 한 줄 (텔레그램 10/5)']);
@@ -145,7 +151,7 @@ for(const width of [412,1280])test(`가족 기능 계정: 가족 줄은 [가족 
   await expect(undo(page)).toContainText('가족 노트에 넣었어요');
   await expect(fam).toHaveCount(0);
   // 업무 줄 [가족 노트에]도 같은 가족 노트 맨 아래.
-  await line(page,`c:${cid(1)}`).locator('[data-nbx-act="note-family"]').click();
+  await pressRowAct(page,line(page,`c:${cid(1)}`),'note-family');
   await expect.poll(()=>f.docPatches.length).toBe(2);
   expect(f.docPatches[1].query).toMatchObject({id:`eq.${N(2)}`,ai_export_allowed:'is.false'});
   expect(f.posts).toHaveLength(0);
