@@ -16,7 +16,7 @@ export function mountHomeSummary({root, rt = window.KPTURuntime}) {
   let run = 0;
   const scope = () => { const c = rt.context.read(); return `${c?.user?.id || ''}:${c?.workspace?.id || ''}`; };
   // count: 처리 안 한 수(null = 모름 → 표시를 내린다).
-  // UI-앱안알림 3단계(A4): 같은 숫자로 메뉴 '홈' 표시(home-asks.js). 모르면 표시를 내린다.
+  // UI-앱안알림 3단계(A4): 같은 숫자로 메뉴 '홈' 표시와 홈 '잊지 말기 n ›' 한 줄(home-asks.js). 모르면 표시를 내린다.
   const paint = count => setHomeAsks(count);
   // 가족 잊지 말기 제안 줄: 운영자 기능 family(서버 app_my_features)일 때만 읽는다. 없거나 못 읽으면 null(0줄로 셈).
   async function familyRows() {
@@ -33,7 +33,8 @@ export function mountHomeSummary({root, rt = window.KPTURuntime}) {
     const [family, news] = await Promise.all([familyRows(), readNewsForCount(rt).catch(() => null)]);
     const count = await readForgetCount(rt, {taskTitles: titles, parts, family, news});
     if (mine !== run || owner !== scope()) return;
-    paint(count);
+    // HOME-잊지말기한줄: 셈이 실패해도 '받음(0)'으로 둔다 — 틀린 숫자 대신 줄 없음, 홈 할 일 칸이 숫자를 끝없이 기다리지 않게.
+    paint(Number.isInteger(count) ? count : 0);
   }
   // 옛 홈처럼 할 일 모듈을 처음부터 불러 둔다(달력 하루 목록·할 일 화면이 같은 KPTUGoogleTasks를 씀).
   let google = null;

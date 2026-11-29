@@ -11,3 +11,9 @@ export const SPLIT_QUERY = `(min-width:${SPLIT_MIN_WIDTH}px)`;
 export const NARROW_QUERY = `(max-width:${SPLIT_MIN_WIDTH - 1}px)`;
 // 폭 숫자 → 칸을 나누는가(화면 없이 시험).
 export const splitsAt = width => Number(width) >= SPLIT_MIN_WIDTH;
+// TASK-기한창(2026-11-29 06:23 사용자 결정 "ㅇ"): 아래에서 올라오는 판(bottom-sheet.js)과 떠 있는 목록 메뉴를 나누는 폭.
+// 1100px 미만(폰·접은 폴드·펼친 폴드 673~884px, '화면 크기 작게' 포함) = 판, 1100px 이상(PC) = 메뉴.
+// 앱 틀의 761px·칸 나누기의 600px과 다르다 — 펼친 폴드에서도 판을 쓰라는 결정이라 폴드의 가장 넓은 폭보다 위로 잡았다.
+export const SHEET_WIDE_MIN_WIDTH = 1100;
+export const SHEET_WIDE_QUERY = `(min-width:${SHEET_WIDE_MIN_WIDTH}px)`;
+export const sheetAt = width => Number(width) < SHEET_WIDE_MIN_WIDTH;
