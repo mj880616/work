@@ -58,6 +58,7 @@ for(const width of [412,1280]){
     const menu=page.locator('#luTopMenu');
     const open=menu.locator('[data-lu-top="drive-open"]');
     await expect(open).toHaveText('드라이브에서 열기');
+    await page.context().route('https://drive.google.com/**',r=>r.fulfill({status:200,contentType:'text/html',body:'drive'})); // 바깥 주소는 가짜로 받는다
     const [popup]=await Promise.all([page.context().waitForEvent('page'),open.click()]);
     await expect.poll(()=>popup.url()).toContain(PLACE.url);
     await popup.close();
