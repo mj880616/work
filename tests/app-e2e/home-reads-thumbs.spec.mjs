@@ -98,7 +98,7 @@ test('폰 412 홈: 밀면 맨 왼쪽 평가 칸 → [좋아요] 저장·다시 �
   await expect(cells.like).toHaveAttribute('aria-pressed', 'false');
   await expect(cells.dislike).toHaveAttribute('aria-pressed', 'false');
   const box = await cells.like.boundingBox(), down = await cells.dislike.boundingBox();
-  expect(box.width).toBeGreaterThanOrEqual(60); expect(down.y).toBeGreaterThan(box.y); // 위·아래로 포갠 한 칸
+  expect(box.width).toBeGreaterThanOrEqual(43); expect(down.y).toBeGreaterThan(box.y); // 위·아래로 포갠 한 칸(ROW-밀기칸작게: 한 칸 44px, 구분선 0.5px 뺌)
   expect(store.calls.filter(c => c.method !== 'GET')).toEqual([]); // 밀기만으로는 쓰지 않는다
 
   await touchTap(cells.like);

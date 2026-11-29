@@ -103,10 +103,11 @@ for (const width of [690, 740]) test(`${width} 두 칸: 노트 줄을 왼쪽으�
     const y = r.top + r.height / 2;
     // 밀린 줄은 화면 그리기에서 목록 칸 왼쪽 끝에서 잘린다: 목록 칸 바로 왼쪽(칸 사이)과 나무 오른쪽 안쪽 점에 줄이 보이지 않는다.
     const at = x => { const e = document.elementFromPoint(x, y); return !!e && el.contains(e); };
-    return { moved: r.left < pane.left, gap: at(pane.left - 2), tree: at(tree.right - 12), treeMid: at(tree.left + tree.width / 2) };
+    // ROW-밀기칸작게: 줄은 옆으로 밀려 나가지 않고 폭만 줄어든다 — 왼쪽 끝은 목록 칸 안 그대로, 폭은 줄었다.
+    return { moved: el.classList.contains('is-squeezed') && r.width < pane.width - 40, inPane: r.left >= pane.left - 1, gap: at(pane.left - 2), tree: at(tree.right - 12), treeMid: at(tree.left + tree.width / 2) };
   });
   expect(hit.moved).toBe(true); // 줄은 정말로 밀렸다(시험이 헛돌지 않음)
-  expect(hit).toEqual({ moved: true, gap: false, tree: false, treeMid: false });
+  expect(hit).toEqual({ moved: true, inPane: true, gap: false, tree: false, treeMid: false });
   // 나무의 폴더 줄은 그대로 눌린다(덮이지 않음).
   const folderRow = s.tree.locator(`[data-nx-folder="${U(1)}"]`).first();
   const fb = await folderRow.boundingBox();
