@@ -1,4 +1,4 @@
-// S69-20 ①: 자료실 목록 위 작은 한 줄 '구글 드라이브 · 웹2 › 자료실  열기 ↗'.
+// S69-20 ①: 자료실 저장 위치(드라이브 폴더). LIB-경로줄없앰부터 맨 위 경로 줄은 없고 머리 ⋯ [드라이브에서 열기]·밀렸을 때 [다시] 줄만.
 // 가짜 서버만(실제 Supabase·Drive 없음): workspace-drive GET ?action=drive-place. 가짜 자료, 390·1280.
 import { appOrigin } from './helpers/test-origin.mjs';
 import { test, expect } from '@playwright/test';
@@ -11,7 +11,7 @@ const DOC='e0000000-0000-4000-8000-000000000001';
 const FOLDER='libraryFolder0001';
 const PLACE={folder_id:FOLDER,url:`https://drive.google.com/drive/folders/${FOLDER}`,path:['웹2','자료실']};
 
-async function boot(page,{width,place,mirror=[],topFiles=null,}){
+async function boot(page,{width,place,mirror=[],topFiles=null,gate=null}){
   await page.setViewportSize({width,height:900});
   const state={user:{id:'user-1',email:'owner@example.org',user_metadata:{display_name:'자료실 관리자'}},workspace:{id:'workspace-1',slug:'team',name:'웹2'},asks:[],mirror,mirrorAsks:[]};
   await page.route(`${SB}/**`,async route=>{
@@ -22,7 +22,7 @@ async function boot(page,{width,place,mirror=[],topFiles=null,}){
     if(path==='/auth/v1/logout')return ok({});
     if(path==='/functions/v1/google-calendar')return ok({connected:false,enabled:false,selected:[],calendars:[],events:[],eventColors:{}});
     if(path==='/functions/v1/workspace-drive'&&url.searchParams.get('action')==='drive-mirror'){const b=(()=>{try{return req.postDataJSON()}catch{return null}})();state.mirrorAsks.push(b);return ok(state.mirror.length?state.mirror.shift():{ok:true,state:'aligned',folders_made:0,folders_fixed:0,files_moved:0,cant:0,pending:0,more:false,stopped:false})}
-    if(path==='/functions/v1/workspace-drive'){state.asks.push({method:req.method(),query:url.search,body:req.postData()});return ok(url.searchParams.get('action')==='drive-place'?{ok:true,place}:{error:'Unknown action'},url.searchParams.get('action')==='drive-place'?200:400)}
+    if(path==='/functions/v1/workspace-drive'){if(gate&&url.searchParams.get('action')==='drive-place')await gate;state.asks.push({method:req.method(),query:url.search,body:req.postData()});return ok(url.searchParams.get('action')==='drive-place'?{ok:true,place}:{error:'Unknown action'},url.searchParams.get('action')==='drive-place'?200:400)}
     if(path==='/functions/v1/library-files'&&/^\{"action":"drive-auto"\}$/.test(req.postData()||''))return ok({ok:true,added:0}); // S70-73: 자료실을 열 때 자동 등록 부탁(이 시험과 무관)
     if(path==='/functions/v1/library-files'&&topFiles&&req.method()==='POST'){const b=req.postDataJSON();state.topAsks=(state.topAsks||[]);state.topAsks.push(b);return ok(topFiles(b))}
     if(path.startsWith('/functions/v1/'))return ok({});
@@ -42,36 +42,50 @@ async function boot(page,{width,place,mirror=[],topFiles=null,}){
   return state;
 }
 
-for(const width of [390,1280]){
-  test(`자료실 위에 드라이브 저장 위치 한 줄과 [열기 ↗]가 보인다 (${width})`,async({page})=>{
+// LIB-경로줄없앰(2026-11-29 사용자 결정 "맨 위 상단 구글 드라이브 work on 자료실 열기 이거 없애 글자"):
+// 맨 위 '구글 드라이브 · (앱 폴더) › 자료실  열기 ↗' 줄은 지웠다. 드라이브에서 열기는 머리 ⋯ [드라이브에서 열기] 하나.
+for(const width of [412,1280]){
+  test(`업무 자료 맨 위에 드라이브 경로·[열기 ↗] 글자가 없고, 머리 ⋯ [드라이브에서 열기]로 연다 (${width})`,async({page})=>{
     const state=await boot(page,{width,place:PLACE});
-    const line=page.locator('#libraryDriveLine');
-    await expect(line).toBeVisible();
-    await expect(line.locator('.lu-drive-where')).toHaveText('구글 드라이브 · 웹2 › 자료실'); // 구글 드라이브 안 실제 폴더 이름(서버가 만든 이름)은 그대로
-    const open=line.locator('a.lu-drive-open');
-    await expect(open).toHaveText('열기 ↗');
-    await expect(open).toHaveAttribute('href',PLACE.url);
-    await expect(open).toHaveAttribute('target','_blank');
-    await expect(open).toHaveAttribute('rel',/noopener/);
-    // 서버에는 모양이 정해진 요청 하나만(폴더 id·이름은 서버가 정함).
-    expect(state.asks.length).toBeGreaterThan(0); // drive-place 읽기(맞추기 요청은 따로 센다)
+    await expect.poll(()=>state.asks.length).toBeGreaterThan(0); // drive-place 읽기는 그대로(메뉴 주소·[다시] 줄)
+    const card=page.locator('#libraryListCard');
+    await expect(card).not.toContainText('구글 드라이브');
+    await expect(card).not.toContainText('열기 ↗');
+    await expect(page.locator('#libraryDriveLine')).toBeHidden();
+    await expect(page.locator('#libraryDriveLine a')).toHaveCount(0);
     expect(state.asks.every(a=>a.method==='GET'&&a.query==='?action=drive-place')).toBe(true);
-    // S69-41: [앱 폴더 모으기]는 내 프로필 '구글 드라이브' 칸으로 옮겼다 — 이 줄에는 저장 위치와 [열기 ↗]만.
-    await expect(line.locator('button')).toHaveCount(0);
-    await expect(line).not.toContainText('모으기');
-    // 콤팩트: 한 줄 높이(글자 12px 안팎) — 큰 카드·안내문 없음.
-    const box=await line.boundingBox();
-    expect(box.height).toBeLessThan(width<500?44:24);
-    // 한 줄이 목록 위에 있다.
-    const list=await page.locator('#documentList').boundingBox();
-    expect(box.y).toBeLessThan(list.y);
+    await page.locator('#libraryTopMenuBtn').click();
+    const menu=page.locator('#luTopMenu');
+    const open=menu.locator('[data-lu-top="drive-open"]');
+    await expect(open).toHaveText('드라이브에서 열기');
+    await page.context().route('https://drive.google.com/**',r=>r.fulfill({status:200,contentType:'text/html',body:'drive'})); // 바깥 주소는 가짜로 받는다
+    const [popup]=await Promise.all([page.context().waitForEvent('page'),open.click()]);
+    await expect.poll(()=>popup.url()).toContain(PLACE.url);
+    await popup.close();
   });
 }
 
-test('저장 위치가 없으면(자료를 올린 적 없음·연결 없음) 줄을 그리지 않는다',async({page})=>{
-  await boot(page,{width:390,place:null});
+test('화면을 열 때 저장 위치를 늦게 받아도 목록 자리가 바뀌지 않는다',async({page})=>{
+  let release;const gate=new Promise(r=>{release=r});
+  const state=await boot(page,{width:412,place:PLACE,gate});
+  expect(state.asks.length).toBe(0); // 아직 답 전
+  const before=(await page.locator('#documentList').boundingBox()).y;
+  release();
+  await expect.poll(()=>state.asks.length).toBeGreaterThan(0);
+  await page.locator('#libraryTopMenuBtn').click();
+  await expect(page.locator('#luTopMenu [data-lu-top="drive-open"]')).toBeVisible(); // 답은 받았다
+  await page.keyboard.press('Escape');
+  expect((await page.locator('#documentList').boundingBox()).y).toBe(before);
+});
+
+test('저장 위치가 없으면(자료를 올린 적 없음·연결 없음) 줄도 ⋯ [드라이브에서 열기]도 없다',async({page})=>{
+  const state=await boot(page,{width:390,place:null});
+  await expect.poll(()=>state.asks.length).toBeGreaterThan(0);
   await expect(page.locator('#libraryDriveLine')).toBeHidden();
   await expect(page.locator('#libraryDriveLine a')).toHaveCount(0);
+  await page.locator('#libraryTopMenuBtn').click();
+  await expect(page.locator('#luTopMenu')).toBeVisible();
+  await expect(page.locator('#luTopMenu [data-lu-top="drive-open"]')).toHaveCount(0);
 });
 
 test('서버 답 주소가 드라이브 폴더 주소가 아니면 그리지 않는다',async({page})=>{
@@ -83,7 +97,6 @@ test('서버 답 주소가 드라이브 폴더 주소가 아니면 그리지 않
 // 드라이브 쪽이 밀리면 줄 끝에 '드라이브에 못 옮겼어요 [다시]' — 누르면 그 자리에서 다시. 가짜 서버만.
 test('자료실 표를 바꾸면 그 자리에서 드라이브도 같게 부탁, 밀리면 [다시]',async({page})=>{
   const state=await boot(page,{width:1280,place:PLACE,mirror:[{ok:true,state:'aligned',pending:0,more:false}]});
-  await expect(page.locator('#libraryDriveLine .lu-drive-where')).toBeVisible();
   await expect.poll(()=>state.mirrorAsks.length).toBe(1); // 처음 들어오면 한 번(드라이브에서 바꾼 것 따라가기·밀린 것 다시)
   expect(state.mirrorAsks[0]).toEqual({mode:'auto'});
   // 옮기기(자료 연결 줄 쓰기) 직후: 드라이브 쪽이 실패 → 줄 끝에 [다시]
@@ -105,7 +118,6 @@ test('자료실 표를 바꾸면 그 자리에서 드라이브도 같게 부탁,
 for(const width of [390,1280]){
   test(`자료실 ⋯에 한 번 정리 메뉴 넷·가져오기가 없다, 자동 맞추기는 그대로 (${width})`,async({page})=>{
     const state=await boot(page,{width,place:PLACE,mirror:[{ok:true,state:'not_aligned',folders_made:0,folders_fixed:0,files_moved:0,cant:0,pending:1,more:false,stopped:false}]});
-    await expect(page.locator('#libraryDriveLine .lu-drive-where')).toBeVisible();
     await expect.poll(()=>state.mirrorAsks.length).toBe(1); // 처음 들어오면 '앞으로 같게' 한 번
     expect(state.mirrorAsks[0]).toEqual({mode:'auto'});
     await expect(page.locator('#libraryDriveLine .lu-drive-note')).toHaveText('드라이브에 못 옮겼어요');
