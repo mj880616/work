@@ -150,3 +150,27 @@ test('실제 저장소: 기준 사진 → 그 시험, 화면 CSS → 기준 사�
   const css = select(['app/calendar-ui.css'], appFiles, testFiles);
   assert.ok(css.mode === 'full' || css.specs.includes(vb), `${css.mode} ${css.specs.length}`);
 });
+
+// CI-흔들림막기 ①: 추가·수정된 화면 시험 파일만 20번 반복 대상으로 고른다(지운 시험·기준 사진·helpers·앱 파일은 제외).
+test('repeatPlan: 추가·수정된 spec만 고르고 긴 파일은 갈래로 나눈다', async () => {
+  const {repeatPlan, countTests, REPEAT_COUNT, TESTS_PER_PART} = await import('../scripts/ci/e2e-select.mjs');
+  assert.equal(REPEAT_COUNT, 20);
+  const many = Array.from({length: TESTS_PER_PART * 2 + 1}, (_, i) => `test('t${i}', async () => {});`).join('\n');
+  const files = new Map([
+    ['tests/app-e2e/new-one.spec.mjs', "test('a', async () => {});\n  test.fixme('b', () => {});"],
+    ['tests/app-e2e/long.spec.mjs', many],
+    ['tests/app-e2e/untouched.spec.mjs', "test('x', () => {});"],
+    ['tests/app-e2e/helpers/h.mjs', 'export {}'],
+  ]);
+  assert.equal(countTests(many), TESTS_PER_PART * 2 + 1);
+  const plan = repeatPlan(
+    ['tests/app-e2e/new-one.spec.mjs', 'tests/app-e2e/long.spec.mjs', 'tests/app-e2e/gone.spec.mjs', 'tests/app-e2e/helpers/h.mjs',
+      'tests/app-e2e/new-one.spec.mjs-snapshots/a.png', 'app/calendar.js', 'docs/x.md'],
+    files,
+  );
+  assert.deepEqual(plan.map(p => `${p.spec}#${p.shard}/${p.total}`), [
+    'tests/app-e2e/long.spec.mjs#1/3', 'tests/app-e2e/long.spec.mjs#2/3', 'tests/app-e2e/long.spec.mjs#3/3',
+    'tests/app-e2e/new-one.spec.mjs#1/1',
+  ]);
+  assert.deepEqual(repeatPlan(['app/calendar.js', 'docs/x.md'], files), []);
+});
