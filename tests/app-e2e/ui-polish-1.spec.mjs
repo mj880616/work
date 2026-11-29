@@ -166,7 +166,7 @@ test('쓰기 메뉴 없음: PC 사이드바·폰 메뉴 창·☰ 메뉴에 [쓰�
  await expect(page.locator('#mobileMenuOpen')).toHaveCount(0);await expect(page.locator('#mobileMenu [data-menu-write]')).toHaveCount(0);
  await page.setViewportSize({width:390,height:844});
  await page.locator('#mobileMenuTab').click();
- await expect(page.locator('#mobileMenu nav[aria-label="더 보기"] button')).toHaveText(['잊지 말기','읽기','조직·사업','브리핑 룸']); // NAV-파일·읽기합침
+ await expect(page.locator('#mobileMenu nav[aria-label="더 보기"] button')).toHaveText(['잊지 말기','읽기','조직·사업']); // NAV-파일·읽기합침 · NAV-파일안브리핑
  await expect(page.locator('#mobileMenu [data-menu-write]')).toHaveCount(0);
 });
 
