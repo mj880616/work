@@ -67,6 +67,8 @@ export function createMovePicker({esc,id='luMovePicker',label='폴더로 옮기�
       }
       // 여러 개 고르기(multi): 줄을 누르면 고름·풀기만 하고, 아래 [넣기 n개]로 한 번에 넘긴다.
       if(s.multi&&b.dataset.luMoveFolder){const id=b.dataset.luMoveFolder;if(s.chosen.has(id))s.chosen.delete(id);else s.chosen.add(id);const top=list.scrollTop;paint();list.scrollTop=top;list.querySelector(`[data-lu-move-folder="${CSS.escape(id)}"]`)?.focus({preventScroll:true});return}
+      // 다른 길 단추는 누른 그 자리에서 바로 부른다(기기 파일 고르기 창은 누른 순간에만 열린다) — 그다음 창을 닫는다.
+      if(s.multi&&b.hasAttribute('data-lu-move-device')){const run=s.device?.run;if(typeof run==='function'){run();void close(false,false)}return}
       if(s.multi&&b.hasAttribute('data-lu-move-done')){const ids=[...s.chosen];if(ids.length)void finish(()=>s.onPickMany(ids));return}
       if(b.dataset.luMoveFolder)void finish(()=>s.onPick(b.dataset.luMoveFolder));
       // 값 없는 표시(data-lu-move-new·data-lu-move-out)는 dataset 값이 ''라 참/거짓으로 보면 안 된다: 있는지로 본다.
@@ -128,7 +130,9 @@ export function createMovePicker({esc,id='luMovePicker',label='폴더로 옮기�
     note.hidden=!reason;note.textContent=reason?`흐린 폴더는 ${reason}. 묶기를 ‘폴더’로 바꾸면 선택할 수 있어요.`:'';
     if(state.multi){
       const n=state.chosen.size;
-      foot.innerHTML=`<button type="button" class="primary lu-move-done" data-lu-move-done${n?'':' disabled'}>${esc(state.doneLabel?.(n)||`넣기 ${n}개`)}</button>`;
+      // BOARD-파일바로: device = {label, run} 이면 [넣기 n개] 아래 맨 끝 줄에 다른 길 단추 하나(예: [기기에서 업로드]).
+      foot.innerHTML=`<button type="button" class="primary lu-move-done" data-lu-move-done${n?'':' disabled'}>${esc(state.doneLabel?.(n)||`넣기 ${n}개`)}</button>`
+        +(state.device?.label&&typeof state.device.run==='function'?`<button type="button" class="secondary lu-move-device" data-lu-move-device>${esc(state.device.label)}</button>`:'');
       foot.hidden=false;position();return;
     }
     if(!withFoot){foot.replaceChildren();position();return}
@@ -212,6 +216,7 @@ export function createMovePicker({esc,id='luMovePicker',label='폴더로 옮기�
   // S67-41: views:[{id,label}]·view·onView(id) = 찾기 칸 아래 보기 단추, rows(query, view)의 둘째 값. width = 창 폭 한도(기본 248). onNav(id|null) = nav 줄.
   // 줄(rows): kind(형식 꼬리표)·meta(날짜)·nav(폴더로 들어가는 줄, back:true면 위로)·allLabel(아래 묶음 이름 바꾸기, data에).
   // okLabel(drill 실행 단추 글자, 기본 '여기로 옮기기' — 옮기지 않고 정하기만 하는 곳은 '선택').
+  // BOARD-파일바로: device:{label, run} = 여러 개 고르기 창 아래 맨 끝 단추 하나(누르면 run() 뒤 닫힘).
   // opts: {anchor, place:'side'|'below', rows(query)->{recent,all,total}, multi, doneLabel(n), onPickMany(ids), sections:{recent,all,found}, canOut, outLabel(기본 '폴더 밖으로'), canNew, history, onPick(id), onNew(), onOut(), onClosed()}
   function open(opts){
     ensure();
