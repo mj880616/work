@@ -59,7 +59,7 @@ const menu = createAnchoredMenu({id: MENU_ID, className: 'orgbiz-view-menu', lab
   key: trigger => trigger.dataset.orgbizMenu,
   render: tabId => {
     const now = viewNow(tabId);
-    return tabViews(tabId).map(o => `<button type="button" role="menuitemradio" aria-checked="${o.value === now}" data-orgbiz-pick="${esc(o.value)}"><span class="orgbiz-check" aria-hidden="true">${o.value === now ? '✓' : ''}</span>${esc(o.label)}</button>`).join('');
+    return tabViews(tabId).map(o => `<button type="button" class="row-act" role="menuitemradio" aria-checked="${o.value === now}" data-orgbiz-pick="${esc(o.value)}"><span class="orgbiz-check" aria-hidden="true">${o.value === now ? '✓' : ''}</span>${esc(o.label)}</button>`).join('');
   },
   onOpen: (trigger, panel) => { queueMicrotask(() => panel.querySelector('[aria-checked="true"]')?.focus({preventScroll: true})); },
   onAction: (button, {id, trigger}) => choose(id, button.dataset.orgbizPick, trigger.closest('[data-orgbiz-tabs]'))});
