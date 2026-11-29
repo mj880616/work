@@ -115,8 +115,9 @@ test('PC 1280: 한 줄 상자도 앞에 흐린 이름 + 값(\'종류: 전체\'),
   await open(page, 1280);
   await expect(page.locator(CHIP)).toBeHidden();
   const rows = await groupRows(page);
-  expect(rows.map(r => r.name)).toEqual(['종류', '사업영역', '기간', '보기']);
-  expect(rows.map(r => r.value)).toEqual(['전체', '전체', '이번 주', '목록']);
+  // ORG-탭안보기메뉴: PC는 보기 상자·이름 칸이 없다(큰 탭 [사업 관리 목록 ⌄] 안 메뉴).
+  expect(rows.map(r => r.name)).toEqual(['종류', '사업영역', '기간']);
+  expect(rows.map(r => r.value)).toEqual(['전체', '전체', '이번 주']);
   for (const r of rows) { expect(r.sameLine).toBe(true); expect(r.nameRight).toBeLessThanOrEqual(r.selLeft + 1); }
   if (process.env.FILTER_SHOT) await page.screenshot({ path: `${process.env.FILTER_SHOT}/pc-1280.png`, clip: { x: 0, y: 0, width: 1280, height: 240 } });
   await page.locator('#reportAreaSelect').click();

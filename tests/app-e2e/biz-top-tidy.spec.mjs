@@ -152,7 +152,9 @@ for (const width of [390, 884, 1280, 1440]) test(`${width}: 위쪽 세 줄(PC �
   const add = await page.locator('#newMeetingBtn').boundingBox();
   expect(add.y).toBeLessThan(vp.height / 3);
   // UI-보기탭드롭다운(11/10): 보기 [목록 ▾]는 위 줄 고르기 상자(아래 떠 있는 탭 줄 없음).
-  { const sel = await page.locator(inChip ? '#reportFilterChip' : '#reportViewSelect').boundingBox(); expect(sel.y).toBeLessThan(vp.height / 3); } // 폰 칩이면 보기도 칩 창 안
+  // ORG-탭안보기메뉴(2026-11-29): PC는 보기 상자 대신 큰 탭 [사업 관리 목록 ⌄] 안(같은 첫 줄).
+  { const sel = await page.locator(pc ? '#meetingsView [data-orgbiz-menu="meetings"]' : inChip ? '#reportFilterChip' : '#reportViewSelect').boundingBox(); expect(sel.y).toBeLessThan(vp.height / 3); } // 폰 칩이면 보기도 칩 창 안
+  if (pc) { await expect(page.locator('#reportViewSelect')).toBeHidden(); const t = await page.locator('#meetingsView [data-orgbiz-menu="meetings"]').boundingBox(); expect(Math.abs((t.y + t.height / 2) - line1[0].mid)).toBeLessThanOrEqual(3); }
   // 옆으로 넘치지 않는다.
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth <= 1)).toBe(true);
   expect(errors).toEqual([]);

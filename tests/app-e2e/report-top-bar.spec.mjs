@@ -100,7 +100,7 @@ for (const width of [412, 884, 1280, 1440]) test(`${width}: 맨 위 한 줄 + �
   // BIZ-머리한줄(S71-23): 첫 줄 = 고르기 · n건 ……… [+](주 넘기기는 아래 주간 보고 상자 제목 줄).
   const pcOne = width >= 761 ? ', #reportCount, #reportTop .report-head-actions > :not([hidden])' : '';
   const items = await lineCenters(page, '#reportFilterBar > select, #reportFilterBar #reportPeriodPick select' + pcOne).then(xs => xs.filter(x => x.mid < 300));
-  expect(items.length).toBeGreaterThanOrEqual(width >= 761 ? 5 : 2);
+  expect(items.length).toBeGreaterThanOrEqual(width >= 761 ? 4 : 2); // PC: 종류·기간 + n건 + [+](ORG-탭안보기메뉴: 보기 상자는 큰 탭 안)
   const mids = items.map(x => x.mid);
   expect(Math.max(...mids) - Math.min(...mids)).toBeLessThanOrEqual(3);
   const box = await bar.boundingBox();
@@ -121,6 +121,17 @@ for (const width of [412, 884, 1280, 1440]) test(`${width}: 맨 위 한 줄 + �
   await expect(page.locator('#reportCount .report-week-count')).toHaveText(/^\d+건/);
   const pmids = (await lineCenters(page, '#bizWeekBox .biz-week-title > *')).map(x => x.mid);
   expect(Math.max(...pmids) - Math.min(...pmids)).toBeLessThanOrEqual(3);
+  // ORG-탭안보기메뉴(2026-11-29): PC(761px~)는 보기 상자가 없고 큰 탭 [사업 관리 목록 ⌄] 안(같은 첫 줄, 같은 높이) — 값은 그 상자가 그대로 가진다.
+  if (width >= 761) {
+    await expect(page.locator('#reportViewSelect')).toBeHidden();
+    const tab = await page.locator('#meetingsView [data-orgbiz-menu="meetings"]').boundingBox(), kind = await page.locator('#reportKindSelect').boundingBox();
+    expect(Math.abs((tab.y + tab.height / 2) - (kind.y + kind.height / 2))).toBeLessThanOrEqual(2);
+    expect(Math.round(tab.height)).toBe(Math.round(kind.height));
+    await expect(page.locator('#reportViewSelect')).toHaveValue('list');
+    await expect(page.locator('#meetingsView [data-orgbiz-menu="meetings"] [data-orgbiz-view-now]')).toHaveText('목록');
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth <= 1)).toBe(true);
+    return;
+  }
   // UI-보기탭드롭다운(11/10): 보기는 탭 줄이 아니라 기간 [이번 주 ▾] 바로 옆 고르기 상자 [목록 ▾] — 모든 폭에서 같은 줄, 같은 높이, 떠 있지 않음.
   const viewBox = await page.locator('#reportViewSelect').boundingBox(), periodBox = await page.locator('#reportPeriodPick').boundingBox();
   if (inChip) { expect(Math.abs(viewBox.x - periodBox.x)).toBeLessThanOrEqual(1); expect(viewBox.y).toBeGreaterThanOrEqual(periodBox.y + periodBox.height - 0.5); }

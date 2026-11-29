@@ -23,6 +23,7 @@ import {SPLIT_QUERY} from './screen-width.mjs';
 import {waitHtml, emptyHtml} from './wait-state.js';
 import {flashRecord, orgRecordSelector} from './record-flash.js';
 import {word} from './brand/brand.mjs';
+import {register as registerTabView, refresh as refreshTabView} from './org-biz-tabs.js'; // ORG-탭안보기메뉴: PC 큰 탭 [조직 관리] 안 보기 메뉴
 
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
 const TEXT = {failed: '전체 표를 불러오지 못했어요.', copied: '복사했어요.', copyFail: '복사하지 못했어요.'};
@@ -37,6 +38,9 @@ export function syncOverview({orgs, workspaceId, rt}) {
     st = {section, orgs: [], workspaceId, rt, view: 'list', msg: {text: '', error: false}, loaded: false, wl: null, names: [], nameWeek: ''};
     st.wl = createRecordWindow({rt, workspaceId, week: thisWeek(), repaint: () => paint(), say, openSource: ({org, record}) => { openOrg(org); void flashRecord(orgRecordSelector(record)); }});
     install();
+    // ORG-탭안보기메뉴: PC는 [목록|전체 표] 줄 대신 큰 탭 [조직 관리 목록 ⌄]의 메뉴로 바꾼다(상태 주인은 그대로 st.view, 바꾸는 길은 setView 하나).
+    const first = registerTabView('team', {current: () => st?.view || 'list', choose: v => setView(v)});
+    if (first && first !== st.view) setView(first);
   }
   const same = st.orgs.length === orgs.length && st.orgs.every((o, i) => o.id === orgs[i].id);
   st.orgs = orgs; st.workspaceId = workspaceId; st.rt = rt; st.wl.rt = rt; st.wl.workspaceId = workspaceId;
@@ -88,6 +92,7 @@ function setView(view, {focus = false} = {}) {
   st.panel.hidden = !table;
   st.tabs.querySelectorAll('[data-so-view]').forEach(b => { const on = b.dataset.soView === st.view; b.setAttribute('aria-selected', String(on)); b.tabIndex = on ? 0 : -1; if (on && focus) b.focus({preventScroll: true}); });
   if (table) { fitOrgColumn(); void load(); }
+  refreshTabView();
 }
 
 async function load() {
