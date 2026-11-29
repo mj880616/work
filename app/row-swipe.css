@@ -13,6 +13,12 @@
    폭·높이는 row-swipe.js paint 한 곳이 정한다(밀기 전 줄 폭 − 민 거리). 오른쪽 밀기는 같은 폭 줄이기 + 왼쪽 띄우기. */
 .row-swipe-row{ position:relative; z-index:1; background:var(--kptu-surface); transition:transform .18s ease, width .18s ease; }
 .row-swipe-row.is-squeezed{ overflow:hidden; }
+/* 밀린 줄 안은 줄 수가 늘지 않는다(검증 판정 2026-11-29: 두 줄 줄의 아랫줄 단추 묶음이 세 번째 줄로 감겨 줄 경계에서 반쯤 잘렸다).
+   높이는 밀기 전 그대로 묶여 있으므로, 안쪽은 감기지 않고 한 줄씩 유지한다 — 넘치는 것은 줄 오른쪽 끝에서 가려지고(위 overflow),
+   글 줄(p·제목)은 남은 폭에서 말줄임(…). 목록마다 따로 두지 않고 이 부품 한 곳에서(row-swipe.js paint가 is-squeezed를 붙이고 뗀다).
+   목록마다 글 단추에 white-space:normal 같은 더 센 규칙이 있어(예: .nbx .row-act.nbx-body-btn) 밀린 동안만 !important로 이긴다(손을 떼고 닫으면 is-squeezed가 빠져 원래대로). */
+.row-swipe-row.is-squeezed *{ flex-wrap:nowrap !important; white-space:nowrap !important; }
+.row-swipe-row.is-squeezed :is(p,h1,h2,h3,h4,h5,h6){ overflow:hidden; text-overflow:ellipsis; }
 .row-swipe-row.is-drag{ transition:none; }
 .row-swipe-acts{ position:absolute; z-index:0; left:0; right:0; display:flex; justify-content:space-between; overflow:hidden; list-style:none; margin:0; padding:0; background:var(--kptu-surface); }
 .row-swipe-ends{ display:flex; height:100%; margin-left:auto; }

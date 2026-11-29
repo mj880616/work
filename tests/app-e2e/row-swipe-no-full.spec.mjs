@@ -424,3 +424,65 @@ test('ROW-밀기칸작게 노트 PC 1280: 줄 밀기 칸이 생기지 않고 줄
   expect(Math.abs(after.x - before.x)).toBeLessThanOrEqual(1);
   expect(Math.abs(after.width - before.width)).toBeLessThanOrEqual(1);
 });
+
+// ROW-밀기칸작게 남은 문제(검증 판정 2026-11-29): 두 줄 줄(아랫줄에 [할 일로][업무 노트에][이미 함][⋯] 단추 묶음)을 폰 412에서 왼쪽으로 밀면
+// 줄 높이는 그대로 묶인 채 폭만 줄어, 아랫줄 단추 묶음이 세 번째 줄로 감기고 줄 경계에서 반쯤 잘렸다.
+// 결정문("오른쪽 작은 칸이 먼저 줄어들거나 가려진다")대로: 줄 높이 전후 같음 · 줄 안 줄 수 그대로(아랫줄 1줄) · 줄 상자 위아래 밖으로 나간 글자 없음.
+// 공용 줄 밀기 부품(row-swipe.css '.is-squeezed') 한 곳이 지킨다 — 같은 부품의 다른 두 줄 목록(저장한 글)도 같은 검사.
+async function textOutside(row) {
+  // 줄 상자 위아래 밖으로 나간 글자(보이는 글자 조각만, 칸 묶음 제외). 가로로 가려진 것(오른쪽 끝에서 잘림)은 결정문의 '가려짐'이라 보지 않는다.
+  return row.evaluate(el => {
+    const box = el.getBoundingClientRect(), out = [];
+    const walk = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+    for (let n = walk.nextNode(); n; n = walk.nextNode()) {
+      if (!n.textContent.trim()) continue;
+      const p = n.parentElement, cs = getComputedStyle(p);
+      if (cs.visibility === 'hidden' || p.closest('[hidden],.a11y-only')) continue;
+      const range = document.createRange(); range.selectNodeContents(n);
+      for (const r of range.getClientRects()) {
+        if (!r.width || !r.height) continue;
+        if (r.left >= box.right - 1) continue; // 줄 오른쪽 끝 밖 = 가려진 것
+        if (r.top < box.top - 1 || r.bottom > box.bottom + 1) out.push(`${n.textContent.trim().slice(0, 12)} ${Math.round(r.top - box.top)}~${Math.round(r.bottom - box.top)}/${Math.round(box.height)}`);
+      }
+    }
+    return out;
+  });
+}
+async function lineCount(row, sel) {
+  // sel 안 보이는 자식·손자들의 줄 수: 위에서부터 놓으며, 앞 줄 아래 끝보다 아래에서 시작하면 새 줄.
+  return row.evaluate((el, s) => {
+    const host = el.querySelector(s); if (!host) return -1;
+    const rs = [...host.querySelectorAll(':scope > *, :scope > * > *')].map(c => c.getBoundingClientRect()).filter(r => r.width && r.height).sort((a, b) => a.top - b.top);
+    let n = 0, bottom = -Infinity;
+    for (const r of rs) { if (r.top >= bottom - 1) { n++; bottom = r.bottom; } else bottom = Math.max(bottom, r.bottom); }
+    return n;
+  }, sel);
+}
+const TWO_LINE = [
+  ['업데이트', updates, { swipeRow: '[data-basket-row-item]', line2: '.nbx-row2' }],
+  ['저장한 글', reading, {}],
+];
+for (const [name, open, o] of TWO_LINE) {
+  test(`ROW-밀기칸작게 ${name} 412 두 줄 줄: 밀어도 줄 높이 그대로·아랫줄 감김 없음·줄 밖 글자 없음`, async ({ page }) => {
+    test.setTimeout(120000);
+    await page.setViewportSize({ width: 412, height: H });
+    const errors = [];
+    page.on('pageerror', e => errors.push(e.message));
+    const s = await open(page);
+    await page.waitForTimeout(500);
+    const row = o.swipeRow ? s.row.locator(`xpath=ancestor-or-self::*[@${o.swipeRow.slice(1, -1)}][1]`) : s.row;
+    const before = await row.boundingBox();
+    const lines = o.line2 ? await lineCount(row, o.line2) : 0;
+    if (o.line2) expect(lines, '밀기 전 아랫줄 1줄').toBe(1);
+    expect(await textOutside(row)).toEqual([]);
+    await swipeOpen(s.row, -(412 + 40), s.list.locator('[data-row-swipe-act="end"]').first());
+    await page.waitForTimeout(500);
+    const after = await row.boundingBox();
+    expect(Math.abs(after.height - before.height), `줄 높이 ${before.height} → ${after.height}`).toBeLessThanOrEqual(1);
+    expect(after.width).toBeLessThan(before.width - 40);
+    if (o.line2) expect(await lineCount(row, o.line2), '밀린 뒤 아랫줄 1줄').toBe(1);
+    expect(await textOutside(row), '줄 상자 위아래 밖으로 나간 글자').toEqual([]);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    expect(errors).toEqual([]);
+  });
+}
