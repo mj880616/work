@@ -3,14 +3,13 @@
 //   [불러오기] = 그 회의에 회의 결과가 있을 때만 켜짐(없으면 흐린 꺼진 글자로 자리만, 누르면 아무 일 없음). 누르면 표 하나 + 모든 칸을 회의 결과에서.
 //   [넣기] = 표 하나(회의제목·일시/장소만). [빼기] = 이번 주 제안에서 뺌(되돌리기 알림). 답은 지금 길(동작 기록 칸 'details' take·drop·none) 그대로.
 // - 본문: 넣을 때마다 '(1) 제목', '(2) 제목'… + 바로 밑에 표(칸: 회의제목·일시/장소·참석자·내용·차기일정 — 서식 상자 칸 그대로, weekly-detail-tables.mjs).
-//   (n) 머리 = 초록((1) 단계 토큰) + ⋮([회의 결과 불러오기](넣은 회의에 결과가 있을 때)·[지우기]). 줄을 끌어 순서를 바꾸면 번호를 다시 매긴다(키보드 Alt+↑↓ — reorder-drag.js).
+//   (n) 머리 = 초록((1) 단계 토큰) + ⋮([회의 결과 불러오기](넣은 회의에 결과가 있을 때)·[삭제]). 줄을 끌어 순서를 바꾸면 번호를 다시 매긴다(키보드 Alt+↑↓ — reorder-drag.js).
 //   칸은 눌러 바로 쓴다(빈 칸은 흐린 칸 이름 자리표시). 칸을 떠나면 그 칸만 저장. 맨 아래 [+ 표 추가](빈 표).
 // - 저장: 그 주 주간보고 행 draft.hand.tables(weekly-hand.mjs) — 누름 한 번 = changeWeekDocs 한 번(다시 읽고 그 칸만, 동작 기록 picks 를 같은 쓰기에).
 // 자리 하나의 그리기 주인은 이 모듈 하나(journal.js 는 자리만 찾아 부른다). 브라우저 저장소에 아무것도 두지 않는다. 글은 로그에 쓰지 않는다.
 import {changeWeekDocs, draftHand, withHand, withLinePick, detailPick} from './weekly-draft-store.js';
 import {handTables, withHandTables, withDetailDrop} from './weekly-hand.mjs';
 import * as T from './weekly-detail-tables.mjs';
-import {shortDay} from './task-due.mjs';
 import {meetingName} from './journal-data.js';
 import {mountReorder} from './reorder-drag.js';
 import {rowMore} from './row-more.js';
@@ -47,7 +46,7 @@ export function paintDetailTables(slot, {model, meetings = [], start, rt = windo
   if (hand.missing) { const p = el('p', 'journal-muted', TEXT.missing); p.dataset.wdtMissing = ''; slot.replaceChildren(p); return; }
   if (hand.failed || !hand.editable) { const p = el('p', 'wait-fail journal-failed', TEXT.failed); slot.replaceChildren(p); return; }
   const tables = T.readTables(hand.tables), busy = ui.saving;
-  const raw = new Map((Array.isArray(meetings) ? meetings : []).filter(m => m?.id).map(m => [`meeting:${m.id}`, m]));
+  const raw = new Map((Array.isArray(meetings) ? meetings : []).filter(m => m?.id).map(m => [`meeting:${String(m.id).toLowerCase()}`, m]));
   const sugg = mt && !mt.loading ? T.suggestions(mt.items, tables) : [];
   // 다시 그리기 전에 쓰던 칸(아직 저장 안 한 글·커서)을 잡아 두었다가 새 칸에 되살린다(저장 뒤 화면 전체가 다시 그려져도 쓰던 글이 사라지지 않게).
   const active = slot.contains(doc.activeElement) && doc.activeElement?.dataset?.wdtCell ? {cell:doc.activeElement.dataset.wdtCell, value:doc.activeElement.value, at:[doc.activeElement.selectionStart, doc.activeElement.selectionEnd]} : null;
@@ -59,7 +58,7 @@ export function paintDetailTables(slot, {model, meetings = [], start, rt = windo
     const sum = el('summary', 'wdt-sugg-head', `제안 ${sugg.length}`); box.append(sum);
     const ul = el('ul', 'wdt-sugg-list');
     for (const item of sugg) {
-      const m = raw.get(item.ref), can = !!m && T.hasResult(m), text = `${item.day ? `${shortDay(item.day)} ` : ''}${item.text}`;
+      const m = raw.get(item.ref), can = !!m && T.hasResult(m), text = `${item.day ? `${T.dotDay(item.day)} ` : ''}${m ? meetingName(m) : item.text}`; // '날짜 제목'(시각 없이)
       const li = el('li', 'wdt-sugg-row'); li.dataset.wdtSuggRow = item.ref;
       const t = el('span', 'wdt-sugg-text', text); t.title = text;
       const acts = el('span', 'wdt-acts btn-row');
@@ -82,7 +81,7 @@ export function paintDetailTables(slot, {model, meetings = [], start, rt = windo
     const m = t.from ? raw.get(t.from) : null;
     const items = [];
     if (m && T.hasResult(m)) items.push({text:'회의 결과 불러오기', data:{wdtReload:t.id}, aria:`회의 결과 불러오기: (${i + 1}) ${t.title ?? ''}`});
-    items.push({text:'지우기', data:{wdtDel:t.id}, danger:true, aria:`표 지우기: (${i + 1}) ${t.title ?? ''}`});
+    items.push({text:'삭제', data:{wdtDel:t.id}, danger:true, aria:`표 삭제: (${i + 1}) ${t.title ?? ''}`});
     head.append(no, rowMore(doc, {label:`표 메뉴: (${i + 1}) ${t.title ?? ''}`, data:{wdtMore:t.id}, items}));
     const table = el('table', 'wdt-box'); const body = el('tbody');
     for (const f of T.FIELDS) {
@@ -100,7 +99,7 @@ export function paintDetailTables(slot, {model, meetings = [], start, rt = windo
   const say = el('p', 'journal-line-status', ui.status || ''); say.dataset.wdtStatus = ''; say.setAttribute('role', 'status'); say.setAttribute('aria-live', 'polite');
   if (ui.error) say.classList.add('journal-failed');
   parts.push(say);
-  const root = el('div', 'wdt'); root.dataset.wdt = ''; root.append(...parts);
+  const root = el('div', 'wdt'); root.dataset.wdt = ''; root.dataset.wdtSaved = String(hand.row?.saved_at ?? ''); root.append(...parts); // 그린 판(서버 저장 시각)
   slot.replaceChildren(root);
   if (active) {
     const back = root.querySelector(`[data-wdt-cell="${CSS.escape(active.cell)}"]`);
@@ -129,7 +128,7 @@ export function paintDetailTables(slot, {model, meetings = [], start, rt = windo
     if (d.wdtReload) { void reload(d.wdtReload, menu?.querySelector('summary') || b); return; }
     if (d.wdtDel) {
       const at = tables.findIndex(x => x.id === d.wdtDel), gone = tables[at]; if (!gone) return;
-      void save(l => T.withoutTable(l, gone.id), null, '[data-wdt-add]').then(ok => { if (ok) notify('표를 지웠어요.', {ms:5000, undo:() => { void save(l => { const back = T.withTable(l, gone); return back ? T.movedTable(back, gone.id, at) : null; }, '되돌렸어요.'); }}); });
+      void save(l => T.withoutTable(l, gone.id), null, '[data-wdt-add]').then(ok => { if (ok) notify('표를 삭제했어요.', {ms:5000, undo:() => { void save(l => { const back = T.withTable(l, gone); return back ? T.movedTable(back, gone.id, at) : null; }, '되돌렸어요.'); }}); });
     }
   }
   function onChange(event) {
@@ -161,7 +160,7 @@ export function paintDetailTables(slot, {model, meetings = [], start, rt = windo
   }
   async function insert(ref, full) {
     const item = itemOf(ref); if (!item) return;
-    ui.saving = true; ui.status = full ? '불러오는 중…' : '저장하는 중…'; ui.error = false; redraw();
+    ui.saving = true; ui.status = '저장하는 중…'; ui.error = false; redraw();
     let m;
     try { m = full ? await fullMeeting(ref) : raw.get(ref) ?? {id:T.meetingIdOf(ref), title:item.text}; }
     catch { ui.saving = false; ui.status = TEXT.loadFailed; ui.error = true; redraw(); return; }
@@ -173,7 +172,7 @@ export function paintDetailTables(slot, {model, meetings = [], start, rt = windo
   async function reload(id, anchor) {
     const t = tables.find(x => x.id === id); if (!t?.from) return;
     if (T.hasWritten(t) && !(await askConfirm(anchor, {text:TEXT.ask, ok:'불러오기'}))) return;
-    ui.saving = true; ui.status = '불러오는 중…'; ui.error = false; redraw();
+    ui.saving = true; ui.status = '저장하는 중…'; ui.error = false; redraw();
     let m;
     try { m = await fullMeeting(t.from); } catch { m = null; }
     ui.saving = false;

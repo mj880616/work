@@ -3029,6 +3029,121 @@ for(const width of [412,1280])test(`[주간 정리] 3. 투쟁 사업장 줄: 확
  expect(f.errors.filter(e=>!/400/.test(e))).toEqual([]);
 });
 
+// WEEKLY-세부내용표(2026-11-29 사용자 결정, docs/design/approved/weekly-tidy.md ⑦): 전환 주(11.9)부터 2) 세부 내용 = 제목만 제안 + 하나씩 넣는 회의 결과 표.
+// 머리 '2) 세부 내용'(뒤 설명 없음) · 제안 줄마다 [불러오기][넣기][빼기] 같은 자리 · 회의 결과 없는 줄 [불러오기] 꺼짐(누르면 요청 없음) · (1)(2) 차례 + 바로 밑 표 ·
+// [넣기] = 제목·일시·장소 · [불러오기] = 모든 칸 · [빼기] → 되돌리기 · [+ 표 추가] 빈 표 자리표시 · ⋮ [회의 결과 불러오기] 칸에 글이 있으면 묻기 · 끌어 순서(키보드 Alt+↑) ·
+// 새로고침 뒤 유지(그 주 임시저장 draft.hand.tables) · 한글 파일 = 같은 표(회의 결과 상자로 다시 읽힘) · (n) 초록·대비 4.5:1. 이름·글은 합성 값.
+const WDT={a:'aaaaaaaa-0000-4000-8000-000000000001',b:'aaaaaaaa-0000-4000-8000-000000000002',c:'aaaaaaaa-0000-4000-8000-000000000003'};
+for(const width of [412,884,1280])test(`[주간 정리] 2) 세부 내용(전환 주부터): 제목만 제안 [불러오기][넣기][빼기] · (n) 표 · 한글 파일 같은 상자 ${width}`,async({page})=>{
+ test.setTimeout(120000);
+ const f=await weekLinesFixture(page,{width,hwpx:true});
+ await page.route(u=>u.origin===SB&&u.pathname==='/rest/v1/app_report_line_marks',r=>r.request().method()==='GET'?r.fulfill({json:[]}):r.fulfill({status:405,json:{}}));
+ await page.route(u=>u.origin===SB&&u.pathname==='/rest/v1/app_report_snapshots',r=>r.request().method()==='GET'?r.fulfill({json:[]}):r.fulfill({status:201,json:[{week_start:'2026-11-16',confirmed_at:'2026-11-17T05:00:00Z'}]}));
+ const meet=(id,title,at,extra={})=>({id,workspace_id:'w',title,series_name:title,round_no:null,meeting_at:at,transcript_text:'',decisions:'',next_plan:null,...extra});
+ f.more.meetings.push(meet(WDT.a,'가상 교섭 회의','2026-11-17T05:00:00Z',{transcript_text:'1. 가상 안건 하나\n2. 가상 결정 둘',next_plan:'- 가상 다음 모임'}),
+  meet(WDT.b,'가상 간담회','2026-11-18T01:00:00Z'),meet(WDT.c,'가상 선전전','2026-11-19T06:00:00Z'));
+ const one=[];
+ await page.route(u=>u.origin===SB&&u.pathname==='/rest/v1/app_meetings'&&/^eq\./.test(u.searchParams.get('id')||''),r=>{const id=new URL(r.request().url()).searchParams.get('id').slice(3);one.push(id);const m=f.more.meetings.find(x=>x.id===id);return r.fulfill({json:m?[{...m,location:'가상 장소',attendees:'가상 참석 갑, 을'}]:[]});});
+ const go=async()=>{await openJournal(page,width);await openWeekly(page);for(let i=0;i<6;i++)await page.locator('#journalRoot [data-journal-next]').click();};
+ await go();
+ const part=weekly(page,'meetings'),rows=part.locator('[data-wdt-sugg-row]'),tables=part.locator('[data-wdt-table]');
+ const saved=()=>f.exec.rows.find(r=>r.week_start==='2026-11-16')?.draft?.hand?.tables??[];
+ await expect(part.locator(':scope > h5')).toHaveText('2) 세부 내용');
+ await expect(rows).toHaveCount(3);
+ await expect(part).not.toContainText('회의 결과 있음');
+ await expect(part).not.toContainText('다른 사업에 쓰기');
+ await expect(rows.first().locator('.wdt-sugg-text')).toHaveText(/가상 교섭 회의/);
+ // 줄마다 [불러오기][넣기][빼기] 같은 x 자리.
+ const xs=await rows.evaluateAll(rs=>rs.map(r=>[...r.querySelectorAll('.wdt-act')].map(b=>`${b.textContent}@${Math.round(b.getBoundingClientRect().left)}`).join(' ')));
+ expect(new Set(xs).size).toBe(1);
+ expect(xs[0].replace(/@\d+/g,'')).toBe('불러오기 넣기 빼기');
+ // 회의 결과 없는 줄: [불러오기] 꺼짐(자리는 그대로), 누르면 아무 요청 없음.
+ const rowB=rows.filter({hasText:'가상 간담회'}),loadB=rowB.locator('[data-wdt-load]');
+ await expect(loadB).toHaveAttribute('aria-disabled','true');
+ await expect(loadB).toHaveAccessibleName(/^회의 결과 없음/);
+ await expect(rowB.locator('.wdt-sugg-text')).toHaveText('11.18. 가상 간담회');
+ const calls=f.exec.calls.length;
+ await loadB.click({force:true}); // 꺼진 글자(aria-disabled)도 눌러 본다 — 아무 일 없음
+ await page.waitForTimeout(300);
+ expect(one).toEqual([]);expect(f.exec.calls.slice(calls).filter(c=>c.body?.draft?.hand)).toEqual([]); // 회의 읽기도 표 쓰기도 없음
+ // [넣기] → (1) 표, 회의제목·일시/장소만.
+ await rowB.locator('[data-wdt-put]').click();
+ await expect(tables).toHaveCount(1);
+ await expect(tables.first().locator('.wdt-no')).toHaveText('(1) 가상 간담회');
+ const cell=(t,k)=>t.locator(`[data-wdt-cell$=":${k}"]`);
+ await expect(cell(tables.first(),'title')).toHaveValue('가상 간담회');
+ await expect(cell(tables.first(),'when')).toHaveValue('11.18.(수) 10:00');
+ await expect(cell(tables.first(),'who')).toHaveValue('');
+ await expect(cell(tables.first(),'who')).toHaveAttribute('placeholder','참석자');
+ await expect(rows).toHaveCount(2);
+ // [불러오기](회의 결과 있음) → (2) 표, 모든 칸.
+ await rows.filter({hasText:'가상 교섭 회의'}).locator('[data-wdt-load]').click();
+ await expect(tables).toHaveCount(2);
+ const t2=tables.nth(1);
+ await expect(t2.locator('.wdt-no')).toHaveText('(2) 가상 교섭 회의');
+ await expect(cell(t2,'when')).toHaveValue('11.17.(화) 14:00 / 가상 장소');
+ await expect(cell(t2,'who')).toHaveValue('가상 참석 갑, 을');
+ await expect(cell(t2,'body')).toHaveValue('1. 가상 안건 하나\n2. 가상 결정 둘');
+ await expect(cell(t2,'next')).toHaveValue('- 가상 다음 모임');
+ expect(one).toEqual([WDT.a]);
+ // (n) 머리 바로 밑에 그 표.
+ expect(await t2.evaluate(li=>li.querySelector('.wdt-head').nextElementSibling?.matches('table.wdt-box'))).toBe(true);
+ // [빼기] → 제안에서 빠짐, 되돌리기로 다시.
+ await rows.filter({hasText:'가상 선전전'}).locator('[data-wdt-drop]').click();
+ await expect(rows).toHaveCount(0);
+ await page.locator('.kptu-notice-undo').click();
+ await expect(rows).toHaveCount(1);
+ // [+ 표 추가] → 빈 표(칸 이름 자리표시), 칸을 눌러 바로 쓰기.
+ await part.locator('[data-wdt-add]').click();
+ await expect(tables).toHaveCount(3);
+ const t3=tables.nth(2);
+ await expect(t3.locator('.wdt-no')).toHaveText('(3)');
+ expect(await t3.locator('textarea').evaluateAll(a=>a.map(x=>[x.placeholder,x.value]))).toEqual([['회의제목',''],['일시/장소',''],['참석자',''],['내용',''],['차기일정','']]);
+ await cell(t3,'title').fill('가상 손 회의');
+ await cell(t3,'body').click(); // 칸을 떠나면 그 칸만 저장
+ await expect(t3.locator('.wdt-no')).toHaveText('(3) 가상 손 회의');
+ // 끌어 순서 바꾸기(키보드 Alt+↑): (3) → (2), 번호 다시 매김.
+ await cell(t3,'body').fill('가상 손 내용');await cell(t3,'title').click();
+ await expect.poll(()=>saved().find(t=>t.title==='가상 손 회의')?.body).toBe('가상 손 내용');
+ const drawn=()=>part.locator('[data-wdt]').getAttribute('data-wdt-saved'),serverAt=()=>f.exec.rows.find(r=>r.week_start==='2026-11-16')?.draft_saved_at;
+ await expect.poll(async()=>(await drawn())===serverAt()).toBe(true); // 저장한 판이 다시 그려진 뒤
+ await t3.locator('[data-wdt-more] > summary').focus();
+ await page.keyboard.press('Alt+ArrowUp');
+ await expect(tables.locator('.wdt-no')).toHaveText(['(1) 가상 간담회','(2) 가상 손 회의','(3) 가상 교섭 회의']);
+ expect(saved().map(t=>t.title)).toEqual(['가상 간담회','가상 손 회의','가상 교섭 회의']);
+ // ⋮ [회의 결과 불러오기]: 칸에 글이 있으면 한 번 묻는다.
+ const tA=tables.filter({has:page.locator('.wdt-no',{hasText:'가상 교섭 회의'})});
+ await cell(tA,'who').fill('가상 고친 참석');await cell(tA,'title').click();
+ await expect.poll(()=>saved().find(t=>t.title==='가상 교섭 회의')?.who).toBe('가상 고친 참석');
+ await tA.locator('[data-wdt-more] > summary').click();
+ await tA.locator('[data-wdt-reload]').click();
+ await expect(page.locator('#kptuAskText')).toHaveText('칸에 쓴 글을 회의 결과로 바꿀까요?');
+ await page.locator('.kptu-ask-actions .primary').click();
+ await expect(cell(tA,'who')).toHaveValue('가상 참석 갑, 을');
+ // (n) 초록(작은 제목 토큰) · 대비 4.5:1 이상, 굵은 글자 없음.
+ const look=await tA.locator('.wdt-no').evaluate(el=>{const cs=getComputedStyle(el),tok=getComputedStyle(document.documentElement).getPropertyValue('--ds-weekly-h3-ink').trim();
+  const rgb=s=>s.match(/\d+(\.\d+)?/g).slice(0,3).map(Number),lum=c=>{const [r,g,b]=c.map(v=>{v/=255;return v<=.03928?v/12.92:((v+.055)/1.055)**2.4});return .2126*r+.7152*g+.0722*b;};
+  let n=el,bg='rgba(0, 0, 0, 0)';while(n&&(bg=getComputedStyle(n).backgroundColor)&&/rgba\(0, 0, 0, 0\)|transparent/.test(bg))n=n.parentElement;
+  const a=lum(rgb(cs.color)),b=lum(rgb(bg));const probe=document.createElement('span');probe.style.color=tok;document.body.append(probe);const want=getComputedStyle(probe).color;probe.remove();
+  return {color:cs.color,want,weight:Number(cs.fontWeight),ratio:(Math.max(a,b)+.05)/(Math.min(a,b)+.05)};});
+ expect(look.color).toBe(look.want);expect(look.weight).toBeLessThan(600);expect(look.ratio).toBeGreaterThanOrEqual(4.5);
+ expect(await part.locator('.wdt-label,.wdt-input,.wdt-sugg-text').evaluateAll(a=>a.filter(x=>Number(getComputedStyle(x).fontWeight)>=600).length)).toBe(0);
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
+ await page.screenshot({path:test.info().outputPath(`weekly-detail-tables-${width}.png`),fullPage:false});
+ // 새로고침 뒤에도 그대로(서버 저장).
+ await page.reload();await go();
+ await expect(tables.locator('.wdt-no')).toHaveText(['(1) 가상 간담회','(2) 가상 손 회의','(3) 가상 교섭 회의']);
+ await expect(rows).toHaveCount(1);
+ // 한글 파일 2. 2) = 같은 표(회의 결과 상자로 다시 읽힘).
+ const [download]=await Promise.all([page.waitForEvent('download'),draftGet(page)]);
+ const {report}=await savedHwpReport(download);
+ expect(report.details.map(d=>[d.heading,d.box.map(b=>b.label)])).toEqual([1,2,3].map(n=>[[`(1) 가상 간담회`,`(2) 가상 손 회의`,`(3) 가상 교섭 회의`][n-1],['회의제목','일시/장소','참석자','내용','차기일정']]));
+ const txt=b=>b.lines.map(l=>typeof l==='string'?l:l.text);
+ expect(report.details[1].box.map(txt)).toEqual([['가상 손 회의'],[],[],['가상 손 내용'],[]]);
+ expect(report.details[2].box.map(txt)).toEqual([['가상 교섭 회의'],['11.17.(화) 14:00 / 가상 장소'],['가상 참석 갑, 을'],['1. 가상 안건 하나','2. 가상 결정 둘'],['- 가상 다음 모임']]);
+ expect(f.errors.filter(e=>!/400/.test(e))).toEqual([]);
+});
+
 // BIZ-기록하나로 B-4 ①(설계 docs/design/record-one.md 4절 '한글 파일'): 전환 주(11.9)부터 한글 파일 2. 1) 요약 표의 내 줄 = 화면 2. 1) 사업요약 창
 // (지금 상황 + 담당) 그대로. 지난주 행 글이 이어 보이는 칸·이번 주 행 칸·화면에서 방금 고친 칸이 모두 파일에 같은 글로. 바탕(팀 확정본)의 지난 글은 깔지 않고,
 // 남의 줄은 개인본 규칙대로 빈 칸(표 틀 그대로), 남이 맡은 이름의 칸에 내 글이 있으면 그 묶음 맨 아래 내 줄. 폰 390·폴드 884·PC 1440. 이름·글은 합성 값.

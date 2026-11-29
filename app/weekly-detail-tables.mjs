@@ -79,7 +79,7 @@ export const hasResult = m => !!resultOf(m).trim();
 const bodyText = text => String(text ?? '').replace(/\r\n?/g, '\n').split('\n').map(cleanBody).filter(Boolean).join('\n');
 // [넣기]: 제목·일시·장소만. [불러오기]: 회의 결과에서 모든 칸. nameOf(meeting) = 회의 이름(journal-data.js meetingName).
 export function tableOf(m, {full = false, nameOf = x => String(x?.series_name || x?.title || '')} = {}) {
-  const out = {title: one(nameOf(m)), when: whenText(m?.meeting_at, m?.location), ...(m?.id ? {from: `meeting:${m.id}`} : {})};
+  const out = {title: one(nameOf(m)), when: whenText(m?.meeting_at, m?.location), ...(m?.id ? {from: `meeting:${String(m.id).toLowerCase()}`} : {})};
   if (!full) return out;
   return {...out, who: one(m?.attendees), body: bodyText(resultOf(m)), next: nextPlanLines(m?.next_plan).map(t => `- ${t}`).join('\n')};
 }
@@ -90,6 +90,8 @@ export function suggestions(items, tables) {
   const used = new Set(readTables(tables).map(t => t.from).filter(Boolean));
   return (Array.isArray(items) ? items : []).filter(i => i && !i.hand && typeof i.ref === 'string' && REF.test(i.ref) && !used.has(i.ref));
 }
+// 제안 줄 날짜 '11.18.'(그 주 안이라 요일·연도 없이 짧게).
+export const dotDay = day => { const m = /^\d{4}-(\d{2})-(\d{2})$/.exec(String(day ?? '')); return m ? `${Number(m[1])}.${Number(m[2])}.` : ''; };
 export const meetingIdOf = ref => (REF.test(String(ref ?? '')) ? String(ref).slice(8) : '');
 
 // ---- 한글 파일·[확정] 사진 ----
