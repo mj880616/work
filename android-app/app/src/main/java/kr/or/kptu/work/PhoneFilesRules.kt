@@ -250,7 +250,7 @@ object PhoneFilesRules {
 
     /**
      * 한 쪽: offset부터 limit줄. next = 다음 쪽 offset(끝이면 null), more = 뒤가 더 있음(옛 화면용, next와 같은 뜻).
-     * total·folders·files·images = 그 폴더 전체 개수(받은 줄 수가 아님 — 화면 머리 숫자는 이 값). images = 사진(image/*) 파일 수.
+     * total·folders·files·images = 그 폴더 전체 개수(받은 줄 수가 아님 — 화면 머리 숫자는 이 값). images = 사진(image 종류) 파일 수.
      */
     fun listJson(dir: String, entries: kotlin.collections.List<Entry>, offset: Int = 0, limit: Int = LIST_MAX, sort: String = "name", desc: Boolean = false): String {
         val sorted = sortEntries(entries, sort, desc)
