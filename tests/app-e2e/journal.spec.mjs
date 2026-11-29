@@ -998,6 +998,26 @@ async function openWeekly(page){
  await expectWeeklyTab(page);
  await expect(page.locator('#journalRoot [data-journal-weekly-root]')).toBeVisible();
 }
+// WEEKLY-일정머리줄(weekly-tidy.md ⑤ A3 '굵은 글자 없음', PR #3359 검증 남은 문제): 5. 주요 일정 머리 줄(날짜 범위)은 보통 굵기·--ds-text-meta·흐린 글자, 한 줄.
+// 장 제목(5. 주요 일정)과 다른 1) 제목(요청사항 표 제목 등)은 그대로 굵다.
+for(const width of [412,1280])test(`[주간 정리] 5. 주요 일정 머리 줄은 굵지 않은 작은 흐린 글자 한 줄 ${width}`,async({page},info)=>{
+ const f=await weeklyFixture(page,{width});
+ await openJournal(page,width);
+ await openWeekly(page);
+ const head=weekly(page,'calendar').locator('h5');
+ await expect(head).toHaveText('10월 12일(월) ~ 10월 25일(일)');
+ // 화면이 한 번 더 그려질 수 있어(떨어진 마디의 계산 값은 빈 글자) 값이 맞을 때까지 다시 잰다.
+ const measure=()=>head.evaluate(h=>{if(!h.isConnected)return null;const cs=getComputedStyle(h),root=getComputedStyle(document.documentElement);
+  const ask=document.querySelector('#journalRoot [data-journal-weekly="ask"] > .journal-weekly-sub'),chapter=h.closest('[data-journal-weekly-chapter]')?.querySelector(':scope > h4');
+  const r=document.createRange();r.selectNodeContents(h);
+  return {weight:cs.fontWeight,size:cs.fontSize,meta:root.getPropertyValue('--ds-text-meta').trim(),muted:!!ask&&cs.color!==getComputedStyle(ask).color,
+   oneLine:new Set([...r.getClientRects()].map(x=>Math.round(x.top))).size===1,askBold:!!ask&&+getComputedStyle(ask).fontWeight>=600,chapterBold:!!chapter&&+getComputedStyle(chapter).fontWeight>=600};}).catch(()=>null);
+ await expect.poll(measure).toEqual({weight:'400',size:'12px',meta:'12px',muted:true,oneLine:true,askBold:true,chapterBold:true});
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+ await head.evaluate(e=>e.scrollIntoView({block:'center'}));await page.screenshot({path:info.outputPath(`weekly-schedule-head-${width}.png`)});
+ expect(f.errors??[]).toEqual([]);
+});
+
 for(const width of [390,1440])test(`[주간 정리] 탭: 상집보고 순서(1. 요청사항 재료 없음·주요 일정 안내 → 2. 요약 표·회의 → 4. 조직 → 5. 주요 일정 2주 → 참고), 하루 카드로 돌아오기 ${width}`,async({page},info)=>{
  const f=await weeklyFixture(page,{width});
  await openJournal(page,width);
@@ -3546,12 +3566,13 @@ for(const width of [412,1280])test(`WEEKLY-아래칸파일만: 아래 칸 파일
   for(const e of root.querySelectorAll('*')){if(!e.getClientRects().length||e.closest('.row-more summary'))continue;if(![...e.childNodes].some(n=>n.nodeType===3&&n.textContent.trim()))continue;sizes.add(getComputedStyle(e).fontSize);}
   const fs=sel=>[...root.querySelectorAll(sel)].filter(e=>e.getClientRects().length).map(e=>getComputedStyle(e).fontSize);
   return {sizes:[...sizes],allowed:[px('--ds-weekly-h1-text'),px('--ds-weekly-h2-text'),px('--ds-weekly-h3-text'),px('--ds-text-row'),px('--ds-text-meta'),px('--ds-compact-text')],
-   heads:fs('[data-journal-weekly-chapter] > h4'),subs:fs('[data-journal-weekly-chapter] > .journal-weekly-part > .journal-weekly-sub'),siteName:fs('[data-weekly-flow-cells="sites"] .weekly-flow-label b'),
+   heads:fs('[data-journal-weekly-chapter] > h4'),subs:fs('[data-journal-weekly-chapter] > .journal-weekly-part > .journal-weekly-sub:not(.journal-weekly-range)'),range:fs('.journal-weekly-sub.journal-weekly-range'),meta:px('--ds-text-meta'),siteName:fs('[data-weekly-flow-cells="sites"] .weekly-flow-label b'),
    siteLine:fs('[data-weekly-flow-cells="sites"] .weekly-flow-text'),row:px('--ds-text-row'),h1:px('--ds-weekly-h1-text'),h2:px('--ds-weekly-h2-text'),h3:px('--ds-weekly-h3-text')};
  });
  for(const size of look.sizes)expect(look.allowed).toContain(size);
  expect(new Set(look.heads)).toEqual(new Set([look.h1]));
  expect(new Set(look.subs)).toEqual(new Set([look.h2]));
+ expect(new Set(look.range)).toEqual(new Set([look.meta])); // 날짜 범위 머리 줄은 1) 단계가 아닌 작은 글자(weekly-tidy.md ⑤ A3)
  expect(new Set(look.siteName)).toEqual(new Set([look.h3]));
  expect(new Set(look.siteLine)).toEqual(new Set([look.row]));
  // 줄 입력: 입력칸·[취소](글자 단추)·[저장](작은 버튼)이 한 줄.
@@ -3698,7 +3719,8 @@ async function headLook(page){
   const one=(sel,key)=>vis(sel).map(e=>{const c=getComputedStyle(e);return {key,size:parseFloat(c.fontSize),weight:Number(c.fontWeight),color:c.color,ratio:ratio(e),x:e.getBoundingClientRect().left};});
   return {
    h1:one('[data-journal-weekly-chapter] > h4.journal-heading','h1'),
-   h2:one('[data-journal-weekly-chapter] > .journal-weekly-part > .journal-weekly-sub','h2'),
+   // 날짜 범위 머리 줄(5. 주요 일정 '11월 30일(월) ~ …')은 1) 단계가 아니다(weekly-tidy.md ⑤ A3 '굵은 글자 없음' — 시험 'WEEKLY-일정머리줄'이 본다).
+   h2:one('[data-journal-weekly-chapter] > .journal-weekly-part > .journal-weekly-sub:not(.journal-weekly-range)','h2'),
    h3:[...one('[data-journal-weekly-chapter] [data-weekly-flow-cells="summary"] .weekly-flow-label','h3'),...one('[data-journal-weekly-chapter] .journal-weekly-table thead th','h3')],
    body:one('[data-journal-weekly-chapter] .weekly-flow-text','body'),
    chapters:vis('[data-journal-weekly-chapter]').map(e=>{const r=e.getBoundingClientRect();return {key:e.dataset.journalWeeklyChapter,x:r.left,w:r.width,top:r.top,bottom:r.bottom};}),
@@ -5340,7 +5362,7 @@ for(const [width,height] of [[360,800],[412,900]])test(`WEEKLY-일정수정한�
  await openJournal(page,width);await openWeekly(page);await openDraft(page);
  const cal=weekly(page,'calendar'),day=cal.locator('tr[data-journal-schedule-day="2026-10-13"]');
  await expect(day).toHaveCount(1);
- // 머리 줄('10월 12일(월) ~ 10월 25일(일)')은 한 줄(굵기·크기는 1) 소제목 단계 그대로 — WEEKLY-제목서식 시험이 지킴).
+ // 머리 줄('10월 12일(월) ~ 10월 25일(일)')은 한 줄(굵기·크기는 보통·--ds-text-meta — WEEKLY-일정머리줄 시험이 지킴).
  const head=await cal.locator(':scope > .journal-weekly-sub').evaluate(h=>{const range=document.createRange();range.selectNodeContents(h);return new Set([...range.getClientRects()].map(x=>Math.round(x.top))).size;});
  expect.soft(head,'머리 줄 한 줄').toBe(1);
  await day.evaluate(e=>e.scrollIntoView({block:'center'}));
