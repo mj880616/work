@@ -3063,7 +3063,9 @@ for(const width of [412,884,1280])test(`[주간 정리] 2) 세부 내용(전환 
  await expect(loadB).toHaveAccessibleName(/^회의 결과 없음/);
  await expect(rowB.locator('.wdt-sugg-text')).toHaveText('11.18. 가상 간담회');
  const calls=f.exec.calls.length;
- await loadB.click({force:true}); // 꺼진 글자(aria-disabled)도 눌러 본다 — 아무 일 없음
+ // 꺼진 글자(aria-disabled)도 눌러 본다 — 아무 일 없음. 좌표로 누르는 force 누르기는 위쪽 칸(1. 1) 요청 안내·2. 1) 사업요약표)이
+ // 늦게 자리를 바꾸는 동안 옆 줄 단추를 누를 수 있어(1280에서 12번 중 2번), 그 단추에 바로 누름을 보낸다(자리와 상관없이 같은 단추).
+ await loadB.dispatchEvent('click');
  await page.waitForTimeout(300);
  expect(one).toEqual([]);expect(f.exec.calls.slice(calls).filter(c=>c.body?.draft?.hand)).toEqual([]); // 회의 읽기도 표 쓰기도 없음
  // [넣기] → (1) 표, 회의제목·일시/장소만.
