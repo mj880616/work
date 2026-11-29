@@ -122,7 +122,8 @@ test('하루 화면은 [주간 정리] 전용 자료를 읽지 않고, [주간 �
   await openWeeklyTab(page);
   await expect(chapters(page)).toHaveCount(5);
   await expect.poll(() => weekOnly.filter(u => /app_weekly_exec_requests/.test(u)).length).toBeGreaterThan(0);
-  await expect.poll(() => events.length).toBe(dayEvents + 1);
+  // WEEK-일요일시작: [하루] 주(일~토)와 [주간 정리] 주(월~일)가 달라, 열 때 그 주(월~일) 일정 한 번 + 5. 주요 일정 두 주 한 번.
+  await expect.poll(() => events.length).toBe(dayEvents + 2);
   // S62-27(JOURNAL-다음주준비삭제): [주간 정리] 맨 위 '다음 주 준비' 칸은 없다(숨김 아님 — 칸 자체가 없음).
   await expect(page.locator('#journalRoot [data-journal-next-week], #journalRoot .journal-next-week')).toHaveCount(0);
   // 하루로 돌아갔다 다시 열어도 같은 주는 업무일지가 다시 읽지 않는다(미룬 읽기는 한 번). 임원 요청 표는 한글 파일 상자도 제 몫으로 읽으므로 뺀다.
@@ -134,7 +135,8 @@ test('하루 화면은 [주간 정리] 전용 자료를 읽지 않고, [주간 �
   await expect(chapters(page)).toHaveCount(5);
   await page.waitForTimeout(800);
   expect(mine()).toBe(after);
-  expect(events.length).toBe(eventsAfter);
+  // WEEK-일요일시작: 모드를 바꾸면 그 모드의 주로 다시 읽으므로 일정은 [하루](일~토) 1 + [주간 정리](월~일) 1 + 두 주 1 = 3번 더(기억·조직 요약은 다시 읽지 않음, 위 mine()).
+  await expect.poll(() => events.length).toBe(eventsAfter + 3);
   expect(errors).toEqual([]);
 });
 

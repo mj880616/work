@@ -1247,13 +1247,33 @@ html #appView > .app-nav :is(.nav-btn,.nav-sub-btn,.sidebar-brand):not(.active,[
 .task-inline-menu button:hover{ background:var(--kptu-surface-subtle); }
 .task-inline-menu .task-inline-danger{ color:var(--kptu-danger); }
 .task-inline-menu button:focus-visible{ outline:2px solid var(--kptu-primary); outline-offset:2px; }
-/* [기한 바꾸기]: ⋯ 바로 아래 작은 상자 하나(달력 날짜 칸 + [바꾸기][취소], 작은 버튼 32px). */
-.task-due-popup{ position:fixed; inset:auto; margin:0; box-sizing:border-box; padding:6px; border:1px solid var(--kptu-border); border-radius:var(--kptu-radius-md); background:var(--kptu-surface); color:var(--kptu-ink); box-shadow:var(--kptu-shadow-float); z-index:1600; overflow:visible; }
-.task-due-popup .task-due-form{ display:flex; flex-wrap:wrap; align-items:center; gap:4px; margin:0; }
-.task-due-popup .task-due-input{ box-sizing:border-box; flex:1 1 140px; min-width:0; height:var(--ds-compact-height); min-height:var(--ds-compact-height); width:auto; max-width:100%; margin:0; padding:0 8px; font-size:var(--kptu-text-body); }
-.task-due-popup button.mini{ position:relative; flex:0 0 auto; height:var(--ds-compact-height); min-height:var(--ds-compact-height); padding:0 var(--ds-compact-pad-x); font-size:var(--ds-compact-text); line-height:1; }
-/* S46-30: 날짜 칸 위 빠른 기한 줄(수정 창과 같은 다섯 개, 같은 작은 버튼). [다음주]는 아래 요일 목록을 연다. */
-.task-due-popup .task-due-quick{ display:flex; flex-wrap:wrap; gap:4px; margin:0 0 4px; }
+/* TASK-기한창(2026-11-29 사용자 결정 "기한 창 C안", task-due-pick.js): ⋯ [기한 바꾸기] 목록. 폰은 아래 판(.bottom-sheet), PC는 ⋯ 메뉴 상자(.task-inline-menu).
+   줄 = 이름(왼쪽) + 흐린 작은 실제 날짜(오른쪽), 테두리 없는 글자 줄. 지금 기한 줄은 ✓. 글자·높이는 기준값만, 누르는 범위 44px. */
+.task-due-pick .task-due-head{ display:flex; align-items:baseline; gap:var(--ds-button-gap); padding:2px 12px 6px; font-size:var(--ds-text-meta); line-height:1.4; color:var(--kptu-muted); }
+.task-due-pick .task-due-head-name{ flex:1 1 auto; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.task-due-pick .task-due-head-now{ flex:none; color:var(--kptu-muted); }
+.task-due-pick button.row-act.task-due-row{ display:flex; align-items:center; gap:var(--ds-button-gap); width:100%; box-sizing:border-box; height:var(--kptu-touch-target); min-height:var(--kptu-touch-target); margin:0; padding:0 12px; border:0; border-radius:var(--kptu-radius-md); background:transparent; box-shadow:none; color:var(--kptu-ink); font:inherit; font-size:var(--ds-text-row); font-weight:var(--ds-weight-regular); line-height:1.2; text-align:left; cursor:pointer; }
+.task-due-pick button.row-act.task-due-row:hover{ background:var(--kptu-surface-subtle); }
+.task-due-pick button.row-act.task-due-row:focus-visible{ outline:2px solid var(--kptu-primary); outline-offset:-2px; }
+.task-due-pick .task-due-row-name{ flex:1 1 auto; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.task-due-pick .task-due-row-date{ flex:none; font-size:var(--ds-text-meta); color:var(--kptu-muted); }
+.task-due-pick button.row-act.task-due-row[aria-current="date"]{ color:var(--kptu-primary-ink); font-weight:var(--ds-weight-medium); }
+.task-due-pick button.row-act.task-due-row[aria-current="date"] .task-due-row-date::after{ content:" ✓"; content:" ✓" / ""; color:var(--kptu-primary-ink); }
+.task-due-pick .task-due-icon{ flex:none; width:1.1em; height:1.1em; color:var(--kptu-muted); }
+.task-due-pick button.row-act.task-due-clear{ color:var(--kptu-muted); }
+.task-due-pick .task-due-line{ height:0; margin:4px 12px; border-top:var(--ds-line-width) solid var(--ds-line); }
+/* PC: ⋯ 메뉴 상자 그대로(.task-inline-menu). 줄은 공용 ③ 글자 버튼(row-act)에 위 목록 줄 모양(⋯ 메뉴 굵은 글자 규칙보다 앞선다). */
+.task-inline-menu.task-due-menu{ padding:6px 4px 4px; }
+/* [날짜 선택…]이 여는 기기 달력의 보이지 않는 날짜 칸(누른 ⋯ 자리, task-due-pick.js가 left·top을 정함). */
+.task-due-native{ position:fixed; width:1px; height:1px; margin:0; padding:0; border:0; opacity:0; pointer-events:none; }
+/* 공용 아래 판(bottom-sheet.js): 1100px 미만(폰·폴드)에서 화면 아래에서 올라온다. 폭은 --ds-sheet-width까지, 넓으면 가운데. 어두운 바탕은 하단바까지 덮고, 판은 하단바·전환 줄 바로 위에서 끝난다
+   (choice-sheet.css와 같은 자리 — BUG-내보내기탭이동). 맨 위 작은 손잡이, 아래로 밀면 따라 내려온다. */
+.bottom-sheet{ position:fixed; inset:auto 0 0; margin:0 auto; box-sizing:border-box; width:min(var(--ds-sheet-width),100%); max-width:100%; max-height:calc(100dvh - 16px); border:0; border-radius:var(--ds-radius-box) var(--ds-radius-box) 0 0; padding:6px 8px calc(8px + env(safe-area-inset-bottom)); background:var(--kptu-surface); color:var(--kptu-ink); box-shadow:var(--kptu-shadow-float); overflow:auto; overscroll-behavior:contain; touch-action:none; }
+.bottom-sheet[open]{ display:block; }
+.bottom-sheet::backdrop{ background:color-mix(in srgb,var(--kptu-ink) 40%,transparent); }
+.bottom-sheet .bottom-sheet-handle{ width:36px; height:4px; margin:2px auto 8px; border-radius:var(--ds-chip-radius); background:var(--kptu-border-strong); }
+html:has(body.kptu-workspace-shell):not(:has(body.kptu-mobile-keyboard)) .bottom-sheet{ bottom:calc(var(--kptu-mobile-tab-height,0px) + var(--kptu-switch-dock,0px) + env(safe-area-inset-bottom)); max-height:calc(100dvh - 16px - var(--kptu-mobile-tab-height,0px) - var(--kptu-switch-dock,0px) - env(safe-area-inset-bottom)); padding-bottom:8px; }
+@media (prefers-reduced-motion:no-preference){ .bottom-sheet[open]{ animation:bottom-sheet-rise .16s ease-out; } @keyframes bottom-sheet-rise{ from{ transform:translateY(100%); } to{ transform:translateY(0); } } }
 /* [다음주] 요일 목록: 메뉴 창은 .task-inline-menu 그대로, 토·일은 옅은 글자, 지금 기한인 날은 굵게. */
 .task-week-menu .task-week-end{ color:var(--kptu-muted); }
 .task-week-menu button[aria-current="date"]{ font-weight:700; }
@@ -1480,6 +1500,9 @@ select:not([multiple],[size]),#libraryView button.lu-cat-pick,#reportTop button.
 .date-field.is-empty::after{ color:var(--kptu-faint); }
 .date-field:has(>input:disabled)::after{ color:var(--kptu-muted); }
 .date-field:has(>input:disabled)>input[type="date"]{ cursor:default; }
+/* ⑤ 글만큼 옆으로 늘어나는 칸(app/fit-width.js, WEEKLY-일정수정한줄): 빈 칸은 자리표시 글자 폭, 글을 치면 글만큼, 지우면 다시 줄어든다.
+   최대 폭은 칸을 담은 상자 폭. 한 줄에 다 안 들어가면 내려가는 것은 칸을 담은 줄(flex-wrap)이 정한다. field-sizing 을 모르는 브라우저는 fit-width.js 가 폭을 적는다. */
+[data-fit-width]{ field-sizing:content; min-width:0; max-width:100%; }
 /* ⑤ 체크칸·라디오 줄(A1 내 프로필 담당 사업장에서 발견, 전수): 공용 label 기본(base-ui.css label{flex-direction:column})이 체크칸을 글자 위 가운데로
    올려놓지 않도록, 바로 안에 체크칸·라디오가 있는 label은 한 줄 '☐ 이름'이다. 강도는 label 기본과 같고(뒤에 와서 이김) 화면 규칙은 그대로 이긴다. */
 label:where(:has(> input:is([type="checkbox"],[type="radio"]))){ flex-direction:row; align-items:center; gap:6px; cursor:pointer; }
@@ -1657,7 +1680,7 @@ body.kptu-mobile-keyboard .modal:not(.ed-window) > .modal-card{ max-height:100% 
 /* UI-펼침표시(S48-30, 요청함 10/23 11:09 사이트 공통 규칙 ②): 고를 거리를 여는 버튼은 이름 뒤(오른쪽)에 작은 ▾ 하나.
    글자로 ▾를 쓴 버튼(사업영역 ▾·폴더 ▾ 등)과 같은 자리이며, 이름(글자·읽어 주는 이름)은 그대로 두고 그림 글자만 더한다(`/ ""`).
    ::after는 누르는 범위(44px)가 쓰는 버튼이 많아 ::before에 둔다(flex 버튼은 order, 그 밖은 float로 글자 뒤). */
-:is(#libraryListCard .lu-select-act[aria-haspopup], button[data-manual-task-day="week"], button[data-task-due-quick="week"], button[data-gt-due-quick="week"])::before{ content:"▾"; content:"▾" / ""; float:right; order:2; margin-left:4px; font-size:.85em; opacity:.7; }
+:is(#libraryListCard .lu-select-act[aria-haspopup], button[data-manual-task-day="week"], button[data-gt-due-quick="week"])::before{ content:"▾"; content:"▾" / ""; float:right; order:2; margin-left:4px; font-size:.85em; opacity:.7; }
 
 /* UI-줄버튼(S49-20, 요청함 11/04 00:10): 목록 줄 안의 작은 동작 버튼(숨기기·꺼내기·빼기·끊기 등)은 테두리·바탕 없는 작은 회색 글자 한 규칙.
    보이는 글자는 '고정' 꼬리표와 같은 크기이고, 누르는 범위는 줄 높이만큼(::after) 둔다. 새 줄 버튼은 class="row-act"만 붙인다(docs/design-decisions.md UI-버튼기준 '줄 안 동작 버튼'). */

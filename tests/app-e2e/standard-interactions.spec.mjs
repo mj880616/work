@@ -791,6 +791,32 @@ async function photoTiles(page, width) {
     countIs: n => expect(page.locator('#photosRoot [data-photos-sel-count]')).toHaveText(`${n}개 선택됨`),
     isPicked: l => expect(l).toHaveClass(/photo-picked/), tap: l => l.tap(), more: null, menu: null };
 }
+// PHOTO-폰폴더나무·꾹끌기 C(2026-11-29 사용자 "사진 폴더 꾹 눌러서 드래그해서 다른 폴더로 이동 안됨"): 사진 [폴더] 폴더 줄도 꾹 누르기 = 그 폴더 고르기.
+async function photoFolderRows(page, width) {
+  const errors = [];
+  page.on('pageerror', e => errors.push(e.message));
+  await page.setViewportSize({ width, height: 900 });
+  // [폴더]를 주소로 바로 연다(칩을 바꾸면 '이전 칩' 기록 칸이 생겨 S11의 '고르기가 아닐 때 뒤로가기 = 이 화면을 떠남'이 칩 되돌리기가 된다).
+  await openHome(page, { query: '?view=photos&tab=folders', beforeLoad: async () => {
+  await installViewPrefsServer(page);
+  await page.route(u => u.origin === SB && ['/rest/v1/app_diary_stars', '/rest/v1/app_photo_tags', '/rest/v1/app_photo_tag_items', '/rest/v1/app_folder_prefs'].includes(u.pathname), r => r.fulfill({ json: [] }));
+  await page.route(u => u.origin === SB && u.pathname === '/functions/v1/onedrive-photos', async r => {
+    const body = r.request().postDataJSON();
+    if (body.action === 'status') return r.fulfill({ json: { configured: true, connected: true, folder: { name: '가상 카메라' }, can_delete: true } });
+    if (body.action === 'sync') return r.fulfill({ json: { more: false, indexing: false } });
+    if (body.action === 'photo-urls') return r.fulfill({ json: { urls: {}, failed: {} } });
+    if (body.action === 'months') return r.fulfill({ json: { months: {}, total: 0 } });
+    if (body.action === 'library') return r.fulfill({ json: { items: [], next_cursor: null, indexing: false } });
+    if (body.action === 'folders-tree') return r.fulfill({ json: { top: { id: 'T', name: '가상 카메라', count: 0, total: 2 }, folders: [{ id: 'S1', name: '가상 가', parent_id: 'T', enabled: true, count: 1, total: 1 }, { id: 'S2', name: '가상 나', parent_id: 'T', enabled: true, count: 1, total: 1 }], indexing: false } });
+    return r.fulfill({ status: 400, json: { error: 'action_invalid' } });
+  });
+  } });
+  const row = id => page.locator(`#photosRoot [data-photos-folder="${id}"]`).first();
+  await expect(row('S2')).toBeVisible();
+  return { errors, first: row('S1'), second: row('S2'), bar: page.locator('#photosRoot [data-photos-fsel]'),
+    countIs: n => expect(page.locator('#photosRoot [data-photos-fsel-count]')).toHaveText(`${n}개 선택됨`),
+    isPicked: l => expect(l).toHaveClass(/ft-picked/), tap: l => l.locator('.ft-main').tap(), more: l => l.locator('.nx-more'), menu: page.locator('#photosFolderMenu') };
+}
 // [이름, 여는 함수(page, 폭), 폭들]. 폰 390·폴드 펼침 880·PC 1280(손가락 화면 노트북) — 폭이 아니라 손가락이냐 마우스냐로 같은 규칙.
 const HOLD_SCREENS = [
   ['자료실 목록 줄', libraryRows, [390, 880, 1280]],
@@ -799,6 +825,7 @@ const HOLD_SCREENS = [
   ['노트 목록 줄', notesRows, [880, 1280]],
   ['노트 왼쪽 나무 폴더 줄', (page, w) => notesRows(page, w, { tree: true }), [880, 1280]],
   ['사진 작은 그림', photoTiles, [390, 880, 1280]],
+  ['사진 폴더 줄', photoFolderRows, [390, 880, 1280]],
 ];
 const centerOf = l => l.evaluate(el => { el.scrollIntoView({ block: 'center', behavior: 'instant' }); const t = el.querySelector('h3,.lu-row-title') || el; const r = t.getBoundingClientRect(); return { x: r.left + Math.min(r.width / 2, 60), y: r.top + r.height / 2 }; });
 async function holdAt(page, l) {

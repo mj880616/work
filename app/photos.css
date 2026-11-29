@@ -278,6 +278,16 @@
 #appView #photosView .photos-fx-boxes.is-cards .photos-fx-card > .photos-fx-sw{ position:absolute; right:3px; bottom:0; height:36px; }
 #appView #photosView .photos-fx-boxes.is-cards .photos-fx-newcard{ display:grid; box-sizing:border-box; min-width:0; min-height:72px; border:1px dashed var(--ds-line); border-radius:var(--kptu-radius-md,10px); overflow:hidden; }
 #appView #photosView .photos-fx-boxes.is-cards .photos-fx-newcard > .photos-fx-new{ align-items:center; justify-content:center; width:100%; margin:0; }
+/* PHOTO-폰폴더나무 검증(1129): 펼친 카드의 안(하위 폴더·처음 몇 장·'n장 더 보기')은 카드 줄 바로 아래 한 판 — 펼친 카드와 같은 테두리, 위 꼭지가 그 카드 칸(fx-col-n)을 가리킨다.
+   판 안 줄 사이는 칸 간격을 지워 한 덩어리로. 첫 줄이 처음 몇 장 줄(평소 overflow:hidden)이어도 꼭지가 보이게 첫 줄만 넘침 보임(그림은 5장이라 넘치지 않음). 원드라이브·폰 공통(photos.js fxCardJoin). */
+#appView #photosView .photos-fx-boxes.is-cards .ft-box-body > .photos-fx-kid{ --fx-line:var(--kptu-primary); position:relative; margin-top:-8px; border-left:1px solid var(--fx-line); border-right:1px solid var(--fx-line); background:color-mix(in srgb,var(--kptu-primary) 5%,var(--kptu-surface)); }
+#appView #photosView .photos-fx-boxes.is-cards .ft-box-body > .photos-fx-kid.fx-kid-first{ margin-top:0; border-top:1px solid var(--fx-line); border-top-left-radius:var(--kptu-radius-md,10px); border-top-right-radius:var(--kptu-radius-md,10px); overflow:visible; }
+#appView #photosView .photos-fx-boxes.is-cards .ft-box-body > .photos-fx-kid.fx-kid-last{ border-bottom:1px solid var(--fx-line); border-bottom-left-radius:var(--kptu-radius-md,10px); border-bottom-right-radius:var(--kptu-radius-md,10px); }
+#appView #photosView .photos-fx-boxes.is-cards .ft-box-body > .photos-fx-kid.fx-kid-first::before{ content:""; position:absolute; top:-7px; left:calc((100% - 24px) / 4 * (var(--fx-col) + .5) + 8px * var(--fx-col) - 6px); width:12px; height:12px; box-sizing:border-box; border-left:1px solid var(--fx-line); border-top:1px solid var(--fx-line); background:inherit; transform:rotate(45deg); pointer-events:none; }
+#appView #photosView .photos-fx-kid.fx-col-0{ --fx-col:0; }
+#appView #photosView .photos-fx-kid.fx-col-1{ --fx-col:1; }
+#appView #photosView .photos-fx-kid.fx-col-2{ --fx-col:2; }
+#appView #photosView .photos-fx-kid.fx-col-3{ --fx-col:3; }
 #appView #photosView .photos-fx-boxes.is-cards .ft-box-body > .ft-trash{ margin:0 -8px -8px; }
 /* S51-24 '그 폴더만'(폰·폴드) = 나무와 같은 상자(folder-tree.css ft-focus): 그 폴더 줄이 상자 머리(열린 폴더 그림 + 굵은 이름 · 장수 · 스위치), 안은 하위 폴더·격자. */
 #appView #photosView .photos-fx-focus .photos-fx-here{ min-height:40px; margin:0; padding:0 12px 2px; font-size:var(--ds-compact-text,13px); }

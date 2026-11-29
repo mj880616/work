@@ -29,6 +29,22 @@ test('weeks run Monday to Sunday in Korea time and move by seven days', async ()
   assert.throws(() => m.weekStart('2026-02-30'), /날짜/);
 });
 
+// WEEK-일요일시작(사용자 결정 2026-11-29): 홈 [하루] 날짜 줄·달력 주간 보기의 주는 일요일~토요일, 주간보고의 주(weekStart)는 월요일 그대로.
+test('the screen week runs Sunday to Saturday; the report week stays Monday to Sunday (one shared calculation)', async () => {
+  const m = await mod, t = await import('../app/meeting-time.js');
+  assert.equal(m.viewWeekStart('2026-11-29'), '2026-11-29'); // 일요일 = 그 주 첫날
+  assert.deepEqual(m.weekDays(m.viewWeekStart('2026-11-29')).map(d => d.slice(5)), ['11-29', '11-30', '12-01', '12-02', '12-03', '12-04', '12-05']);
+  assert.equal(m.viewWeekStart('2026-12-02'), '2026-11-29'); // 수요일 → 그 주 일요일
+  assert.equal(m.viewWeekStart('2026-12-05'), '2026-11-29'); // 토요일 = 그 주 끝
+  assert.equal(m.viewWeekStart('2026-12-06'), '2026-12-06');
+  assert.equal(m.weekStart('2026-11-29'), '2026-11-23'); // 보고 주: 일요일은 앞 월요일 주
+  assert.equal(m.weekStart('2026-12-02'), '2026-11-30');
+  assert.equal(t.weekStartKey('2026-11-29'), m.viewWeekStart('2026-11-29'));
+  assert.equal(t.weekStartKey('2026-11-29', t.REPORT_WEEK_START), m.weekStart('2026-11-29'));
+  assert.equal(t.weekStartKey(new Date('2026-11-28T15:30:00Z')), '2026-11-29'); // KST 일요일 00:30
+  assert.throws(() => m.viewWeekStart('2026-02-30'), /날짜/);
+});
+
 test('the line is one line of 1~300 characters, counted like PostgreSQL length()', async () => {
   const m = await mod;
   assert.equal(m.validateWorkLine('  회의 정리  '), '회의 정리');
@@ -576,7 +592,7 @@ test('weekly draft with the hub groups: form order, project records in 요약, t
   const rows = text.split('\n');
   // Project records go to 2. 1) 요약 (a project outside the tree under its name), the rest under 참고 in the tab's order.
   assert.deepEqual(partOf(text, '2. 기본․영역․의제 사업'), ['1) 요약', '◦ 사업영역 밖 · 가상 사업', '- 10월 6일(화) 사업으로 보낸 메모', '- 10월 6일(화) 진행 기록',
-    '2) 세부 내용 — 회의·활동 결과', '(이 주 회의·활동 없음)']);
+    '2) 세부 내용', '(이 주 회의·활동 없음)']); // WEEKLY-세부내용표: 제목 뒤 '— 회의·활동 결과' 없앰
   assert.deepEqual(partOf(text, '참고'), ['◦ 한 줄', '- 10월 6일(화) 한 줄', '◦ 끝낸 할 일', '- 10월 6일(화) 끝낸 일',
     '◦ 할 일 예정', '- 10월 6일(화) 가 예정', '- 10월 6일(화) 나 예정', '- 10월 7일(수) 다음 날 예정',
     '◦ 업무 자료 새 자료', '- 10월 5일(월) [교육] 전날 23:59', '- 10월 6일(화) [교섭] 교섭 요구안', '- 10월 6일(화) [기타] 회의록.hwp · 회의자료', '- 10월 7일(수) [교육] 다음 날 0시',

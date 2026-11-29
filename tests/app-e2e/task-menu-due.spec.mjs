@@ -1,5 +1,5 @@
 // S69-18 TASK-메뉴기한(명진 11/24): 할 일 화면 줄의 ⋯·우클릭 메뉴 [수정] 바로 아래 [기한 바꾸기]. 메뉴 자리에 작은 기한 고르기
-// ([오늘][내일][모레][다음주][기한 없음] + 달력), 고르면 바로 같은 google-tasks action=update로 저장, 줄은 새 기한 묶음으로, 5초 [되돌리기].
+// (TASK-기한창 목록: 오늘·내일·모레·다음 주 월요일·날짜 선택·기한 없애기), 고르면 바로 같은 google-tasks action=update로 저장, 줄은 새 기한 묶음으로, 5초 [되돌리기].
 import {test,expect} from '@playwright/test';
 import {openEmphasisFixture} from './helpers/calendar-task-emphasis.mjs';
 
@@ -42,11 +42,13 @@ async function pickTomorrowAndUndo(page,calls){
   await expect(menu.locator('button').nth(1)).toHaveText('기한 바꾸기');await expect(menu.locator('button').first()).toHaveText('수정');
   await menu.getByRole('button',{name:'기한 바꾸기',exact:true}).click();
   await expect(menu).toBeHidden();
-  const box=page.locator('#taskDuePopup');
+  // TASK-기한창: 폰은 아래 판(#taskDueSheet), PC는 ⋯ 메뉴 모양 목록(#taskDueMenu). 줄은 오늘·내일·모레·다음 주 월요일 + 날짜 선택·기한 없애기.
+  const box=page.locator('#taskDueMenu:not([hidden]), #taskDueSheet[open]');
   await expect(box).toBeVisible();
-  await expect(box.locator('[data-task-due-quick]')).toHaveText(['오늘','내일','모레','다음주','기한 없음']);
-  await expect(box.locator('input[type="date"]')).toHaveValue('2026-10-08');
-  await box.getByRole('button',{name:'내일',exact:true}).click();
+  await expect(box.locator('[data-task-due-pick] .task-due-row-name')).toHaveText(['오늘','내일','모레','다음 주 월요일','날짜 선택…','기한 없애기']);
+  await expect(box.locator('.task-due-head-now')).toHaveText('지금 10.8');
+  await expect(box.locator('[data-task-due-pick="today"]')).toHaveAttribute('aria-current','date');
+  await box.locator('[data-task-due-pick="tomorrow"]').click();
   await expect(box).toHaveCount(0);
   // 저장 요청 1번, 제목·메모는 그대로 함께.
   await expect.poll(()=>updates(calls).length).toBe(1);

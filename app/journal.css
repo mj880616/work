@@ -338,7 +338,7 @@
 #appView #homeView table.journal-weekly-schedule tr:first-child > :is(th, td){ border-top:0; }
 #appView #homeView table.journal-weekly-schedule tr:has(+ tr > th) > :is(th, td),
 #appView #homeView table.journal-weekly-schedule tr:last-child > :is(th, td){ padding-bottom:5px; }
-#appView #homeView table.journal-weekly-schedule th.journal-weekly-area{ width:6.2em; padding-right:8px; font-size:var(--ds-text-meta); font-weight:var(--ds-weight-regular); color:var(--kptu-muted); white-space:normal; }
+#appView #homeView table.journal-weekly-schedule th.journal-weekly-area{ width:6.2em; min-width:6.2em; padding-right:8px; font-size:var(--ds-text-meta); font-weight:var(--ds-weight-regular); color:var(--kptu-muted); white-space:normal; }
 #appView #homeView table.journal-weekly-schedule th.journal-weekend-day{ display:table-cell; padding:5px 8px 2px 4px; border-radius:0; } /* 토·일 연회색 칸(WEEKLY-주말칸색)은 그대로, 폰 알약 모양만 칸 모양으로 */
 #appView #homeView .journal-sched-line{ display:grid; grid-template-columns:3.4em minmax(0,1fr); column-gap:6px; align-items:baseline; }
 #appView #homeView .journal-sched-time{ font-size:var(--ds-text-meta); color:var(--kptu-muted); font-variant-numeric:tabular-nums; white-space:nowrap; }
@@ -369,22 +369,44 @@
 /* WEEKLY-일정정돈 B(사용자 11/29 06:50~06:52 시안 A, weekly-tidy.md ⑤ B): 줄 고치기 칸(공용 dayRowForm — 1. 2) 주요 일정·5. 주요 일정 손 줄·5. 주요 일정 줄)은
    그 줄 자리의 얇은 강조 테두리 상자 하나, 3줄: [날짜][시간 종일][장소(남은 폭)][참석] / [내용](전체 폭) / 흐린 '원래: …'(말줄임) + [취소](글자) [저장](28px).
    칸 이름 줄 없음(빈 칸은 흐린 자리표시), 굵은 글자 없음, 칸 높이 작은 단계(--ds-compact-height-sm). 누르는 범위는 칸 위아래로 넓혀 44px(--kptu-touch-target). */
-#appView #homeView .journal-exec-form.journal-row-edit{ display:flex; flex-direction:column; align-items:stretch; gap:6px; margin:2px 0; } /* 상자 틀(테두리·여백·바탕)은 공용 base-ui.css .row-edit-box */
-#appView #homeView .journal-row-edit-line{ display:flex; flex-wrap:wrap; align-items:center; gap:6px; min-width:0; }
+/* WEEKLY-일정수정한줄 덧붙임(실기기 폴드 접힘 11:52 — 상자가 화면 밖으로 넘치고 날짜 칸이 한 글자 폭으로 눌림): 위 .journal-exec-form 의 flex-wrap:wrap 을 물려받으면
+   세로 묶음이 '여러 줄 세로 flex'가 되어 각 줄(칸 줄·단추 줄) 폭이 상자 폭이 아니라 글 길이가 되고(stretch가 상자가 아닌 그 줄 폭까지만), 그 폭이 표 칸을 밀었다.
+   한 줄 세로 묶음(nowrap)이라 줄마다 상자 폭에 맞고, 상자 폭은 글 길이로 넓어지지 않는다(contain:inline-size). */
+#appView #homeView .journal-exec-form.journal-row-edit{ display:flex; flex-direction:column; flex-wrap:nowrap; align-items:stretch; gap:6px; margin:2px 0; contain:inline-size; min-width:0; } /* 상자 틀(테두리·여백·바탕)은 공용 base-ui.css .row-edit-box */
+#appView #homeView .journal-row-edit-line{ display:flex; flex-wrap:wrap; align-items:center; gap:6px 4px; min-width:0; }
 #appView #homeView .journal-row-edit .journal-exec-field{ --row-edit-pad:calc((var(--kptu-touch-target,44px) - var(--ds-compact-height-sm)) / 2);
   display:flex; flex-direction:row; align-items:center; gap:0; padding-block:var(--row-edit-pad); margin-block:calc(-1 * var(--row-edit-pad)); font-weight:var(--ds-weight-regular); }
 #appView #homeView .journal-row-edit .journal-exec-day{ flex:0 0 auto; width:8.2em; }
 #appView #homeView .journal-row-edit .journal-exec-time{ flex:0 0 auto; }
-#appView #homeView .journal-row-edit .journal-exec-place{ flex:1 1 7em; }
-#appView #homeView .journal-row-edit .journal-exec-who{ flex:0 1 6em; }
+#appView #homeView .journal-row-edit :is(.journal-exec-place, .journal-exec-who){ flex:0 1 auto; min-width:0; max-width:100%; }
 #appView #homeView .journal-row-edit .journal-exec-what{ flex:none; width:100%; }
 #appView #homeView .journal-exec-form.journal-row-edit .journal-exec-field :is(input, textarea){ box-sizing:border-box; width:100%; min-height:var(--ds-compact-height-sm); font-size:var(--ds-text-row); font-weight:var(--ds-weight-regular); color:var(--kptu-ink); }
 #appView #homeView .journal-row-edit .journal-exec-field input:not([type="checkbox"],[type="radio"]){ height:var(--ds-compact-height-sm); padding-inline:6px; }
 #appView #homeView .journal-exec-form.journal-row-edit .journal-exec-field textarea{ padding-block:4px; line-height:1.4; }
 #appView #homeView .journal-row-edit .journal-exec-field :is(input, textarea)::placeholder{ color:var(--kptu-faint); font-weight:var(--ds-weight-regular); opacity:1; }
 #appView #homeView .journal-row-edit .date-field{ width:100%; }
-#appView #homeView .journal-row-edit .time-cell{ gap:2px; }
+#appView #homeView .journal-row-edit .time-cell{ gap:0; }
 #appView #homeView .journal-exec-form.journal-row-edit .journal-exec-field .time-cell > input{ flex:0 0 auto; width:4.6em; }
+/* WEEKLY-일정수정한줄(사용자 11/29 11:32~11:33 "나" + "칸이 글자가 늘어나면 반응형으로 늘어나", weekly-tidy.md ⑤ B2): 1줄 칸(시간·장소·참석)은 처음엔 자리표시 폭만큼 작게,
+   글만큼 옆으로 늘어난다(공용 '[data-fit-width]' — ui-standard.css ⑤). 한 줄에 다 안 들어가면 그 칸부터 아래 줄로(위 flex-wrap), 최대 폭은 상자 폭이고
+   그보다 긴 글은 칸 안에서 아래로 늘어난다(auto-grow.js). 상자 폭은 글 길이로 넓어지지 않는다(contain:inline-size — 표 칸을 밀지 않음). 조직 기록 줄 수정 상자는 이 규칙 밖. */
+#appView #homeView .journal-exec-form.journal-row-edit .journal-exec-field :is(input, textarea)[data-fit-width]{ width:auto; max-width:100%; }
+#appView #homeView .journal-exec-form.journal-row-edit .journal-exec-field .time-cell > input[data-fit-width]{ width:auto; }
+#appView #homeView .journal-exec-form.journal-row-edit .journal-exec-field textarea[data-fit-width]{ resize:none; overflow-wrap:anywhere; }
+#appView #homeView .journal-row-edit .journal-exec-field{ --fit-width-edge:10px; }
+/* 1줄 칸(시간·장소·참석)은 안쪽 여백 4px — 폰 412 표 칸(약 260px)에 한 줄로 들어가게(글꼴이 넓은 기기 여유 포함). */
+#appView #homeView .journal-exec-form.journal-row-edit .journal-exec-field :is(input, textarea)[data-fit-width]{ padding-inline:4px; }
+#appView #homeView .journal-row-edit .journal-exec-time{ max-width:100%; min-width:0; }
+#appView #homeView .journal-row-edit .journal-exec-time .time-cell{ max-width:100%; min-width:0; }
+#appView #homeView .journal-row-edit .journal-exec-time .time-cell > input{ min-width:0; }
+/* 폰·좁은 화면: 날짜 칸은 요일 없이 '12.3.▾'(공용 날짜 칸이 주는 짧은 글 data-date-short, 달력은 그대로) — 칸을 그만큼 좁게. */
+@media(max-width:760px){
+  #appView #homeView .journal-row-edit .journal-exec-day{ width:auto; }
+  #appView #homeView .journal-row-edit .journal-exec-day .date-field{ width:auto; }
+  #appView #homeView .journal-row-edit .journal-exec-day .date-field > input{ width:calc(var(--date-short-em, 3em) + 18px); padding-inline:4px; }
+  #appView #homeView .journal-row-edit .journal-exec-day .date-field::after{ content:attr(data-date-short); right:13px; text-overflow:clip; }
+  #appView #homeView .journal-row-edit .journal-exec-day .date-field::before{ background-position:right 5px center; }
+}
 /* 종일 = 글자 토글(공용 ③ 글자 단추 row-act — timeCell kind:'text'), 켜지면 강조 글자색 + 밑줄만(모양은 공용 규칙). */
 #appView #homeView .journal-row-edit button.time-all-day{ font-size:var(--ds-text-meta); }
 #appView #homeView .journal-row-edit button.time-all-day[aria-pressed="true"]{ color:var(--kptu-primary-ink); text-decoration:underline; text-underline-offset:3px; }
@@ -870,6 +892,42 @@
 .hrt-modal .ni-reason[open] > summary{ white-space:normal; overflow-wrap:anywhere; }
 .hrt-modal .ni-row input,.hrt-modal .ni-add input{ flex:1 1 auto; min-width:0; max-width:20em; height:var(--ds-compact-height); box-sizing:border-box; font-size:var(--ds-text-row); }
 .hrt-modal .ni-add{ display:flex; gap:6px; align-items:center; padding-top:4px; }
+/* HOME-잊지말기한줄(2026-11-29 사용자 결정 시안 B, docs/design/approved/home-forget-line.md): '오늘 할 일' 칸 맨 아래 가는 줄 하나 뒤 흐린 작은 한 줄.
+   왼쪽 작은 주황 점(하단바 '홈' 점과 같은 --kptu-warning) + '잊지 말기 n', 오른쪽 '›'. 줄 전체가 버튼, 누르는 범위 --kptu-touch-target(44px). 굵은 글자 없음. */
+#appView #homeView .journal-forget-line{ display:flex; align-items:center; gap:6px; box-sizing:border-box; width:100%; min-height:var(--kptu-touch-target); margin:6px 0 0; padding:0 2px; border:0; border-top:1px solid var(--kptu-border); border-radius:0; background:transparent; color:var(--kptu-muted); font:inherit; font-size:var(--ds-text-meta); font-weight:var(--ds-weight-regular); text-align:left; cursor:pointer; }
+#appView #homeView .journal-forget-line:hover{ color:var(--kptu-ink); }
+#appView #homeView .journal-forget-line:focus-visible{ outline:2px solid var(--kptu-primary-ink); outline-offset:-2px; }
+#appView #homeView .journal-forget-dot{ flex:0 0 auto; width:6px; height:6px; border-radius:50%; background:var(--kptu-warning); }
+#appView #homeView .journal-forget-name{ flex:1 1 auto; min-width:0; font-variant-numeric:tabular-nums; }
+#appView #homeView .journal-forget-go{ flex:0 0 auto; font-size:var(--ds-text-row); }
+
+/* WEEKLY-세부내용표(2026-11-29 사용자 결정, docs/design/approved/weekly-tidy.md ⑦): 2. 2) 세부 내용 = 제목만 제안 + 하나씩 넣는 회의 결과 표.
+   제안 줄: 왼쪽 '날짜 제목'(한 줄, 길면 말줄임) + 오른쪽 글자 단추 [불러오기][넣기][빼기](모든 줄 같은 자리 — 단추 칸 폭 고정). 설명 글자 없음.
+   (n) 머리 = (1) 단계 초록 토큰(--ds-weekly-h3-*) + ⋮. 표 = 왼쪽 칸 이름(흐린 작은 글자) | 오른쪽 바로 쓰는 칸(빈 칸은 흐린 칸 이름 자리표시). 굵은 글자 없음. 크기는 --ds-* 만. */
+#appView #homeView .wdt{ display:flex; flex-direction:column; gap:var(--ds-gap-bar); }
+#appView #homeView .wdt-sugg{ border:var(--ds-line-width) solid var(--ds-line); border-radius:var(--ds-radius-control); padding:2px 8px; }
+#appView #homeView .wdt-sugg-head{ cursor:pointer; min-height:var(--ds-compact-height); display:flex; align-items:center; font-size:var(--ds-text-meta); font-weight:var(--ds-weight-regular); color:var(--kptu-muted); }
+#appView #homeView .wdt-sugg-list{ margin:0; padding:0; list-style:none; display:flex; flex-direction:column; }
+#appView #homeView .wdt-sugg-row{ display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:var(--ds-button-gap); min-height:var(--ds-compact-height); border-top:var(--ds-line-width) solid var(--ds-line); }
+#appView #homeView .wdt-sugg-text{ min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:var(--ds-text-row); font-weight:var(--ds-weight-regular); color:var(--kptu-ink); }
+#appView #homeView .wdt-acts{ display:grid; grid-template-columns:repeat(3, auto); gap:var(--ds-button-gap); flex-wrap:nowrap; }
+#appView #homeView .wdt-act{ font-size:var(--ds-text-row); font-weight:var(--ds-weight-regular); }
+#appView #homeView .wdt-act.is-off{ color:var(--kptu-muted); opacity:.45; cursor:default; }
+#appView #homeView .wdt-list{ margin:0; padding:0; list-style:none; display:flex; flex-direction:column; gap:var(--ds-gap-pane); }
+#appView #homeView .wdt-item{ display:flex; flex-direction:column; gap:2px; }
+#appView #homeView .wdt-item.re-dragging{ opacity:.5; }
+#appView #homeView .wdt-item.re-drop-before{ box-shadow:0 -2px 0 var(--kptu-primary-ink); }
+#appView #homeView .wdt-head{ display:flex; align-items:center; justify-content:space-between; gap:var(--ds-button-gap); min-height:var(--ds-compact-height); cursor:grab; }
+#appView #homeView .wdt-no{ min-width:0; overflow-wrap:anywhere; font-size:var(--ds-weekly-h3-text); font-weight:var(--ds-weight-medium); color:var(--ds-weekly-h3-ink); }
+#appView #homeView .wdt-box{ width:100%; border-collapse:collapse; table-layout:fixed; }
+#appView #homeView .wdt-box th,#appView #homeView .wdt-box td{ border:var(--ds-line-width) solid var(--ds-line); padding:1px 6px; vertical-align:top; }
+#appView #homeView .wdt-box th.wdt-label{ padding-top:3px; }
+#appView #homeView .wdt-box th.wdt-label{ width:6.5em; text-align:left; font-size:var(--ds-text-meta); font-weight:var(--ds-weight-regular); color:var(--kptu-muted); background:var(--kptu-surface-muted, transparent); }
+#appView #homeView .wdt-input{ display:block; width:100%; min-height:0; box-sizing:border-box; border:0; border-radius:0; background:transparent; resize:none; padding:2px 0; font:inherit; font-size:var(--ds-text-row); font-weight:var(--ds-weight-regular); line-height:1.5; color:var(--kptu-ink); }
+#appView #homeView .wdt-input::placeholder{ color:var(--kptu-muted); opacity:.7; }
+#appView #homeView .wdt-input:focus{ outline:none; }
+#appView #homeView .wdt-cell:focus-within{ box-shadow:inset 0 0 0 1px var(--kptu-primary-ink); } /* 쓰는 칸 = 얇은 강조 테두리(칸 모양 그대로) */
+#appView #homeView .wdt-foot{ display:flex; }
 
 /* NAV-조직사업합침(2026-11-28): [조직·사업] › [주간 보고](라우터 weekly)는 이 칸의 주간 쪽. 폰 틀은 앱 머리줄('조직·사업')과 큰 탭 줄이 위에 있어
    머리줄 아이콘(홈 가기)·전체 검색 돋보기는 [하루](홈)에만 둔다 — 주간 쪽 머리줄은 그 주 범위 · ‹ › 이번 주. */
