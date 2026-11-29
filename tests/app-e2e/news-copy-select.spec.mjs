@@ -104,6 +104,9 @@ for (const width of [412, 884, 1440]) {
     expect(mb.x + mb.width).toBeLessThanOrEqual(hb.x + hb.width + 1);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 
+    // 글을 열 때의 예전 메모 노트 찾기(feed-shared.js readMemoNote: 이 글 것 → 없으면 메모 노트 목록)가 끝난 뒤부터 센다
+    // (늦게 오면 [복사]가 부른 요청처럼 섞여 아래 '추가 요청 없음' 검사가 흔들린다).
+    await expect.poll(() => s.calls.some(c => c.startsWith('app_notes?') && c.includes('=not.is.null'))).toBe(true);
     // [복사]: 제목 / 매체 · 날짜 / 문단 그대로(사진·캡션 빼고) / 원래 주소.
     const before = s.calls.length;
     await copy.click();
