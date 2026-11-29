@@ -30,7 +30,7 @@ for(const width of [390,884,1440])test(`자료실 ${width}: 찾기는 맨 위 �
   const {s,errors}=await bootLibrary(page,width,{folders:FOLDERS,items:ITEMS,docs:DOCS});
   await expect(pick(page)).toHaveAccessibleName('분류: 회의 빼고');
   // 없앤 것: 분류 칩 줄·줄 끝 [✎ 분류 수정]·묶기 칩 탭(⑤)·이름표. S70-54: 화면 안 찾기 칸·⌕·✕·화면 안 제목 줄도 없다(자리째).
-  await expect(page.locator('#libraryCategoryFilter,#manageLibraryBtn,#libraryView .library-filter-toolbar .ds-seg,#libraryView [data-lu-group-chip]')).toHaveCount(0);
+  await expect(page.locator('#libraryCategoryFilter,#manageLibraryBtn,#libraryView .library-filter-toolbar .ds-seg:not([data-menu-sub-tabs]),#libraryView [data-lu-group-chip]')).toHaveCount(0);
   await expect(page.locator('#documentSearch,#librarySearchOpen,#librarySearchClose,#libraryView .lu-top-title')).toHaveCount(0);
   await expect(page.locator('#libraryView .lu-filter-label:visible')).toHaveCount(0);
   await expect(page.locator('#libraryGroupBy option')).toHaveText(['폴더','사업영역','담당조직','분류','월별']);
@@ -52,7 +52,9 @@ for(const width of [390,884,1440])test(`자료실 ${width}: 찾기는 맨 위 �
   expect(m['#newDocumentBtn'].text).toBe('');await expect(page.locator('#newDocumentBtn')).toHaveAccessibleName('자료 등록');
   const same=(a,b)=>expect(Math.abs(m[a].mid-m[b].mid),`${a}·${b} 같은 줄`).toBeLessThan(3);
   // 본문 첫 줄 = [사업영역 ▾][분류 ▾](왼쪽 끝부터).
-  same('#libraryGroupBy','#libraryCategoryPick');expect(Math.abs(m['#libraryGroupBy'].x-m.bar.x)).toBeLessThan(2);expect(m['#libraryGroupBy'].right).toBeLessThanOrEqual(m['#libraryCategoryPick'].x);
+  // FILES-머리한줄(2026-11-29 사용자 결정): 폰은 [파일][업무 자료][브리핑 룸] 탭 줄 오른쪽 끝에 [사업영역 ▾][분류 ▾](같은 줄), PC는 왼쪽 끝부터.
+  same('#libraryGroupBy','#libraryCategoryPick');expect(m['#libraryGroupBy'].right).toBeLessThanOrEqual(m['#libraryCategoryPick'].x);
+  if(width<=760)expect(Math.abs(m['#libraryCategoryPick'].right-m.bar.right)).toBeLessThan(2);else expect(Math.abs(m['#libraryGroupBy'].x-m.bar.x)).toBeLessThan(2);
   if(width<=760){
     // 폰: 앱 머리 줄 = 제목 '자료실' ……… ⌕ + ⋯. 고르기 줄은 그 아래.
     await expect(page.locator('#appView > .mobile-shell-header')).toBeVisible();
