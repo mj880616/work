@@ -3345,7 +3345,7 @@ function paintXfer() {
     + `<span aria-hidden="true">↗</span><b>${esc(s.text)}</b>${s.name ? `<span class="fx-xfer-nm">${esc(s.name)}</span>` : '<span class="fx-xfer-nm"></span>'}`
     + `${s.paused || !s.percent ? '' : `<span class="fx-xfer-pc">${s.percent}%</span>`}<span class="fx-xfer-open">목록 ▸</span></button>`
     // 멈춤·못 보냄: 줄에서 바로 [다시 시도](서버가 잇는 줄만, 기기 줄은 목록에서 같은 파일을 다시 고름).
-    + (s.retry?.length ? `<button type="button" class="fx-xfer-retry" data-fx-xfer-retry>다시 시도</button>` : '');
+    + (s.retry?.length ? `<button type="button" class="fx-xfer-retry" data-fx-xfer-retry>다시</button>` : '');
 }
 
 // ---------- 전송 목록(서버 작업표) ----------

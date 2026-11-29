@@ -187,7 +187,7 @@ test('폰 412: 꾹 눌러 선택 → [복사] → 하단바 위 받을 곳 창, 
   await page.reload();
   await openFiles(page, 412);
   await expect(root(page).locator('[data-fx-xfer] b')).toHaveText(/개 멈춤$/);
-  // FILES-옮기기한도없앰 ②: 멈춘 전송 줄에서 바로 [다시 시도](서버가 잇는 줄만, 목록을 열지 않아도 됨). 한 줄은 실패로 만들어 까닭·[다시]를 본다.
+  // FILES-옮기기한도없앰 ②: 멈춘 전송 줄에서 바로 [다시](열린 목록 줄과 같은 이름)(서버가 잇는 줄만, 목록을 열지 않아도 됨). 한 줄은 실패로 만들어 까닭·[다시]를 본다.
   server.jobFail = 'no_space';
   const paused = server.jobs.filter(j => j.status === 'paused').map(j => j.id).sort();
   expect(paused.length).toBeGreaterThan(0);
