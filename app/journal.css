@@ -815,3 +815,11 @@
 .hrt-modal .ni-reason[open] > summary{ white-space:normal; overflow-wrap:anywhere; }
 .hrt-modal .ni-row input,.hrt-modal .ni-add input{ flex:1 1 auto; min-width:0; max-width:20em; height:var(--ds-compact-height); box-sizing:border-box; font-size:var(--ds-text-row); }
 .hrt-modal .ni-add{ display:flex; gap:6px; align-items:center; padding-top:4px; }
+/* HOME-잊지말기한줄(2026-11-29 사용자 결정 시안 B, docs/design/approved/home-forget-line.md): '오늘 할 일' 칸 맨 아래 가는 줄 하나 뒤 흐린 작은 한 줄.
+   왼쪽 작은 주황 점(하단바 '홈' 점과 같은 --kptu-warning) + '잊지 말기 n', 오른쪽 '›'. 줄 전체가 버튼, 누르는 범위 --kptu-touch-target(44px). 굵은 글자 없음. */
+#appView #homeView .journal-forget-line{ display:flex; align-items:center; gap:6px; box-sizing:border-box; width:100%; min-height:var(--kptu-touch-target); margin:6px 0 0; padding:0 2px; border:0; border-top:1px solid var(--kptu-border); border-radius:0; background:transparent; color:var(--kptu-muted); font:inherit; font-size:var(--ds-text-meta); font-weight:var(--ds-weight-regular); text-align:left; cursor:pointer; }
+#appView #homeView .journal-forget-line:hover{ color:var(--kptu-ink); }
+#appView #homeView .journal-forget-line:focus-visible{ outline:2px solid var(--kptu-primary-ink); outline-offset:-2px; }
+#appView #homeView .journal-forget-dot{ flex:0 0 auto; width:6px; height:6px; border-radius:50%; background:var(--kptu-warning); }
+#appView #homeView .journal-forget-name{ flex:1 1 auto; min-width:0; font-variant-numeric:tabular-nums; }
+#appView #homeView .journal-forget-go{ flex:0 0 auto; font-size:var(--ds-text-row); }

@@ -53,6 +53,8 @@ import {scopeKey, hasLines, keepLines} from './work-scope-model.mjs';
 import {requestLibraryDocument} from './basket-library-send.js';
 import {readKinds, changeKind} from './journal-meeting-kinds.js';
 import {mountHomeSummary} from './home-summary.js';
+import {homeAsks, homeAsksKnown, HOME_ASKS_EVENT} from './home-asks.js'; // HOME-잊지말기한줄: 할 일 칸 맨 아래 '잊지 말기 n ›'(숫자 주인 하나)
+import {forgetLine} from './home-forget-line.js';
 import {mountDayFill} from './home-day-fill.js'; // HOME-하루채우기: 오늘 사진·읽을 만한 글·이런 기록은 어때요?(세 칸의 renderer)
 import {readDayPicks, askDayPicks, markSuggestDone, setSuggestDone} from './home-day-picks-data.js'; // HOME-하루채우기 ②·③ 서버 결과(ai-assist·owner 표)
 import {homeCardOff, HOME_OFF_EVENT} from './home-off.js'; // S67-52 HOME-칸끄기: 끈 칸은 그리지도 AI에 묻지도 않는다(서버 화면 기억 view_prefs.home_off)
@@ -421,11 +423,14 @@ function renderTasksNow(card) {
   const box = document.createElement('section');
   box.className = 'journal-group journal-task-col'; box.dataset.journalGroup = 'todo';
   const head = document.createElement('div'); head.className = 'journal-schedule-head';
+  // HOME-잊지말기한줄: 칸 맨 아래 '잊지 말기 n ›' 줄은 숫자를 받은 뒤 칸과 함께 한 번에 그린다 — 숫자를 받기 전에는 칸 전체가 기다림 모양.
+  const waiting = part.loading || !homeAsksKnown();
+  if (!part.loading && waiting) box.dataset.journalWaitAsks = '';
   // HOME-기한지남펼침: 머리 숫자는 그날 할 일만 센다(기한 지난 것 수는 그 목록 자기 머리 줄에).
-  const count = part.loading ? '' : String((part.todo || []).length);
+  const count = waiting ? '' : String((part.todo || []).length);
   head.innerHTML = `<span class="journal-head-name"><h4 class="journal-heading">${selected === todayKey() ? '오늘 할 일' : '할 일'}</h4><small class="journal-head-count" data-journal-todo-count>${count}</small></span><button type="button" class="journal-schedule-cal" data-journal-tasks-open aria-label="할 일 화면 열기">할 일 ›</button>`;
   box.append(head);
-  if (part.loading) box.insertAdjacentHTML('beforeend', waitHtml({rows:2}));
+  if (waiting) box.insertAdjacentHTML('beforeend', waitHtml({rows:2}));
   else {
     const items = part.todo || [];
     if (items.length) { const ul = document.createElement('ul'); ul.className = 'journal-items'; ul.append(...items.map(item => taskRow(item, {pending:true}))); box.append(ul); }
@@ -440,6 +445,7 @@ function renderTasksNow(card) {
       const ul = document.createElement('ul'); ul.className = 'journal-items'; ul.append(...part.overdue.map(item => taskRow(item, {pending:true})));
       late.append(lateHead, ul); box.append(late);
     }
+    const forget = forgetLine(homeAsks()); if (forget) box.append(forget);
   }
   const after = document.createElement('div');
   partNotes(after, {...part, key:'tasks', label:'할 일', items:[...(part.todo || []), ...(part.done || [])]});
@@ -1467,6 +1473,15 @@ async function refreshTasks() {
   } catch { /* keep what is shown */ }
 }
 window.addEventListener('kptu:google-tasks-changed', () => { if (!selfBusy && window.KPTURouter?.current === 'home') void refreshTasks(); });
+// HOME-잊지말기한줄: 숫자가 바뀌면 — 칸이 숫자를 기다리던 중이면 칸을 한 번에 그리고, 이미 그린 칸이면 맨 아래 한 줄만 같은 부품으로 바꾼다(할 일 줄은 그대로).
+window.addEventListener(HOME_ASKS_EVENT, () => {
+  const box = $('[data-journal-tasks] > [data-journal-group="todo"]');
+  if (!box) return;
+  if (box.dataset.journalWaitAsks !== undefined) { renderTasks(currentCard()); return; }
+  if (!homeAsksKnown() || box.querySelector(':scope > [data-wait]')) return;
+  const line = forgetLine(homeAsks()), old = box.querySelector(':scope > [data-home-forget]');
+  if (old && line) old.replaceWith(line); else if (old) old.remove(); else if (line) box.append(line);
+});
 
 // MTG-기록겹침거르기 4단계: [주간 정리]를 열 때 이 주에 보이는 줄의 겹침 표를 읽고, 판정이 없고 이어질 만한 짝만 서버 AI(overlap_check)에 물은 뒤
 // (이번 주 포함 최근 WEEK_BACK_WEEKS주만, 한도·실패면 조용히 건너뜀) 표를 다시 읽어 모델에 넘긴다. 확인이 끝나기 전에는 아무것도 빼지 않는다(깜박임 방지).
