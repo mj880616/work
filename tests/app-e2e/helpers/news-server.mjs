@@ -2,6 +2,7 @@
 import { expect } from '@playwright/test';
 import { openHome } from './home-entry.mjs';
 import { pickNowGroup } from './now-tabs.mjs';
+import { clickSheetSub } from './shell-navigation.mjs';
 const SB = 'https://xmlkxfjeagycwttklxjw.supabase.co';
 const CATALOG = [
   { key: 'news-fake-a', name: '가짜노동신문', region: 'domestic', lang: 'ko' },
@@ -194,7 +195,7 @@ export async function start(page, width) {
 export async function openNews(page, width) {
   if (width <= 760) {
     await page.locator('#mobileMenuTab').click();
-    await page.locator('#mobileMenu nav button:visible', { hasText: '읽을 거리' }).click();
+    await clickSheetSub(page, 'outside'); // NAV-파일·읽기합침: [읽기] 칸 → 읽을 거리
   } else await page.locator('#appView>.app-nav').getByRole('link', { name: '읽을 거리', exact: true }).click();
   await expect(page.locator('#outsideView')).toBeVisible();
   await pickNowGroup(page, 'media');

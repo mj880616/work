@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { openHome } from './helpers/home-entry.mjs';
+import { clickSheetSub } from './helpers/shell-navigation.mjs';
 // S68-50(명진 11/23 12:46 "좌우 스와이프 제대로 작동 안함 점검"): 저장한 글 줄 밀기를 실제 손가락 입력(브라우저 터치 입력 — 터치 → 포인터·click 변환,
 // touch-action·세로 스크롤·pointercancel까지 브라우저가 처리)으로 확인한다. 합성 이벤트를 직접 쏘는 다른 시험(row-swipe-more.spec.mjs)과 달리
 // 손을 뗀 뒤 click이 따라오는지, 세로 스크롤과 섞일 때, 열린 칸 위에서 다시 밀 때를 브라우저가 실제로 판단한다.
@@ -32,7 +33,7 @@ async function openReading(page, width) {
   await openHome(page);
   const s = await readingServer(page);
   await page.locator('#mobileMenuTab').click();
-  await page.locator('#mobileMenu nav button:visible', { hasText: '저장한 글' }).click();
+  await clickSheetSub(page, 'reading'); // NAV-파일·읽기합침: [읽기] 칸 → 저장한 글
   const list = page.locator('#readingView [data-rd-list]');
   await list.locator('.rd-switch [data-filter-value="all"]').click();
   await expect(list.locator('.rd-row[data-rd-open]')).toHaveCount(24);

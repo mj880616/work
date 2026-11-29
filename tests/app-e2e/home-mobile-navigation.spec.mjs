@@ -8,7 +8,7 @@ const SB='https://xmlkxfjeagycwttklxjw.supabase.co';
 // 8-9e-2: 폰 하단 탭 6칸 중 화면 탭 다섯(메뉴 탭은 메뉴 창을 연다). 할 일은 [일정] 탭의 [할 일] 쪽.
 // MTG-프로젝트합치기 3단계: 사업영역 관리는 [사업 보고] 화면 ⋯ 안에서 연다.
 // MULTI-하단바기본노트·S68-37: 메뉴를 바꾸지 않은 계정의 하단바는 홈·노트·일정·자료실·사진. [노트] 칸은 화면 이름이 아니라 노트 쪽 열기(data-basket-kind-nav)라 아래에서 따로 본다.
-const tabs=['home','calendar','library','photos'];
+const tabs=['home','calendar','files','photos']; // NAV-파일·읽기합침: 하단바 자료실 자리는 [파일]
 async function open(page,url=app+'?view=home',{operator=false}={}){
   const user={id:'home-qa',email:'home-qa@example.org'};
   await page.route(`${SB}/**`,route=>{
@@ -43,7 +43,7 @@ for(const width of [390,760,761,1024,1440])test(`home and navigation at ${width}
   await expect(page.locator('#mobileMenuTab')).toBeVisible({visible:mobile});
   await expect(page.locator('#appView>.app-nav')).toBeVisible({visible:!mobile});
   if(mobile){
-    expect(await page.locator('.mobile-tabs > button:not(#mobileMenuTab)').evaluateAll(ns=>ns.map(n=>n.dataset.view||n.dataset.basketKindNav))).toEqual(['home','note','calendar','library','photos']);
+    expect(await page.locator('.mobile-tabs > button:not(#mobileMenuTab)').evaluateAll(ns=>ns.map(n=>n.dataset.view||n.dataset.basketKindNav))).toEqual(['home','note','calendar','files','photos']);
     const box=await page.locator('.mobile-tabs').boundingBox();expect(box.y+box.height).toBe(844);expect(box.height).toBe(48); // S48-6 하단바 44px → S49-8 UI-하단바위여백: 아이콘 위 4px 더해 48px
     for(const view of tabs){
       const tab=page.locator(`.mobile-tabs [data-view="${view}"]`),r=await tab.boundingBox();expect(r.width).toBeGreaterThanOrEqual(44);expect(r.height).toBeGreaterThanOrEqual(44);

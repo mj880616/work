@@ -2,6 +2,7 @@ import { test, expect } from '@playwright/test';
 import { openHome } from './helpers/home-entry.mjs';
 import { answerAsk } from './helpers/small-notice.mjs';
 import { pickNowGroup } from './helpers/now-tabs.mjs';
+import { clickSheetSub } from './helpers/shell-navigation.mjs';
 // MENU-자리나머지(S61-15) 묶음 A: 통합 검색 결과 줄 메뉴·원문 ⋯ 메뉴를 연 채 그 화면이 뒤에서 다시 그려져도(자료 바뀜 알림·같은 글 다시 열기)
 // (참고 묶음 ⋯ 시험은 ORG-참고묶음삭제 S71-22에서 화면과 함께 지움)
 // 메뉴는 같은 칸의 새 자리 옆에 그대로 붙어 있고(왼쪽 위로 튀지 않음), 항목을 누르면 그 칸에 대해 실행된다. 칸이 사라지면 메뉴는 닫힌다(공용 anchored-menu keepMenus).
@@ -104,7 +105,7 @@ for (const width of [412, 1280]) test(`원문 ⋯ 메뉴 ${width}: 연 채 상�
   await outsideServer(page);
   if (width <= 760) {
     await page.locator('#mobileMenuTab').click();
-    await page.locator('#mobileMenu nav button:visible', { hasText: '읽을 거리' }).click();
+    await clickSheetSub(page, 'outside'); // NAV-파일·읽기합침: [읽기] 칸 → 읽을 거리
   } else await page.locator('#appView>.app-nav').getByRole('link', { name: '읽을 거리', exact: true }).click();
   const root = page.locator('#outsideRoot');
   await pickNowGroup(page, 'movement');

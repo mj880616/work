@@ -111,3 +111,14 @@ export async function openHwpFromNote(page){
   await item.click();
   await page.waitForFunction(()=>!document.querySelector('#hwpView')?.classList.contains('hidden'));
 }
+
+// NAV-파일·읽기합침(2026-11-29): 폰 [메뉴] 창이 열린 채에서 [읽기]·[파일] 안 하위 화면으로 가는 사람의 길 — 창의 칸([읽기]·[파일])을 누르고,
+// 그 칸이 연 첫 화면이 원하는 화면이 아니면 화면 맨 위 하위 탭 줄을 누른다. 옛 [저장한 글]·[읽을 거리]·[아스날]·[자료실] 칸을 바로 누르던 시험이 쓴다.
+export async function clickSheetSub(page,view){
+  const group={library:'files',files:'files',outside:'read',reading:'read',arsenal:'read'}[view];
+  await page.locator(`#mobileMenu nav button[data-menu-id="${group}"]:visible`).click();
+  const views=group==='files'?['files','library']:['outside','reading','arsenal'];
+  await page.waitForFunction(list=>list.includes(window.KPTURouter?.current)&&document.querySelector('#mobileMenu')?.hidden!==false,views);
+  if(await page.evaluate(()=>window.KPTURouter?.current)!==view)await page.locator(`#appView [data-menu-sub-tabs] [data-view="${view}"]:visible`).click();
+  await page.waitForFunction(v=>window.KPTURouter?.current===v,view);
+}

@@ -5,7 +5,7 @@ import { expandLibraryTree, revealLibraryRow } from './helpers/library-tree.mjs'
 import { installViewPrefsServer } from './helpers/view-prefs-server.mjs';
 import { openHome } from './helpers/home-entry.mjs';
 import { chooseBasketKind } from './helpers/basket-kind.mjs';
-import { clickView } from './helpers/shell-navigation.mjs';
+import { clickView, clickSheetSub} from './helpers/shell-navigation.mjs';
 import { start as startFiles, openFiles, treeGo, enterRow } from './helpers/files-server.mjs';
 import { touchDrag } from './helpers/touch-drag.mjs';
 import { pinch } from './helpers/pinch.mjs';
@@ -1760,7 +1760,7 @@ async function readingSwipe(page) {
     return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(id ? s.rows.filter(x => x.id === id) : s.rows) });
   });
   await page.locator('#mobileMenuTab').click();
-  await page.locator('#mobileMenu nav button:visible', { hasText: '저장한 글' }).click();
+  await clickSheetSub(page, 'reading'); // NAV-파일·읽기합침: [읽기] 칸 → 저장한 글
   const list = page.locator('#readingView [data-rd-list]');
   await list.locator('.rd-switch [data-filter-value="all"]').click();
   await expect(list.locator('.rd-row[data-rd-open]')).toHaveCount(3);

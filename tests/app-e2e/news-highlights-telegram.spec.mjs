@@ -5,6 +5,7 @@ import { test, expect } from '@playwright/test';
 import { openHome } from './helpers/home-entry.mjs';
 import { noticeText } from './helpers/small-notice.mjs';
 import { installTgServer, telegramRows, T } from './helpers/tg-room-day-server.mjs';
+import { clickSheetSub } from './helpers/shell-navigation.mjs';
 const SB = 'https://xmlkxfjeagycwttklxjw.supabase.co';
 const QUOTE = '다음 주 화요일 두 시로 잡혔어요';
 // 긴 글(6줄 접힘) 맨 끝의 밑줄.
@@ -41,7 +42,7 @@ async function fixture(page, width, { locked = false } = {}) {
   } });
   if (width <= 760) {
     await page.locator('#mobileMenuTab').click();
-    await page.locator('#mobileMenu nav button:visible', { hasText: '읽을 거리' }).click();
+    await clickSheetSub(page, 'outside'); // NAV-파일·읽기합침: [읽기] 칸 → 읽을 거리
   } else await page.locator('#appView>.app-nav').getByRole('link', { name: '읽을 거리', exact: true }).click();
   await expect(page.locator('#outsideView')).toBeVisible();
   await page.locator('#outsideRoot').getByRole('tab', { name: '밑줄' }).click();
