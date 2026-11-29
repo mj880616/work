@@ -1,0 +1,113 @@
+import { test, expect } from '@playwright/test';
+import { openHome } from './helpers/home-entry.mjs';
+
+// WEEKLY-머리한줄(2026-11-29 20:25 사용자 결정 "폰에서 여기 파란색 부분 한줄화" → 시안 A "A안" · "폴드 펼침도요",
+// docs/design/approved/org-tab-view-menu.md 'D'): 폰·폴드(앱 폭 884px까지)의 [조직·사업] › [주간 보고]는 큰 탭 줄 한 줄 =
+// 왼쪽 큰 탭 · 오른쪽 끝 ‹ 날짜(짧은 꼴) › [이번 주](다른 주일 때만). 좁은 폭(폰 412·폴드 접힘 344)은 큰 탭 짧은 이름 '조직'·'사업'
+// (읽기 이름은 긴 이름), 폴드 펼침(884)은 긴 이름. PC 1280은 ORG-탭안보기메뉴 모양 그대로. 가짜 서버·합성 자료만(openHome).
+
+const strip = page => page.locator('#homeView [data-orgbiz-tabs]');
+const title = page => page.locator('#journalRoot [data-journal-title]');
+const thisWeek = page => page.locator('#journalRoot [data-journal-today]');
+const SHORT = /^\d{1,2}\.\d{1,2}–\d{1,2}(\.\d{1,2})?$/; // '11.23–29' · '11.30–12.6'
+
+async function openWeekly(page, width) {
+  await page.setViewportSize({ width, height: 860 });
+  await openHome(page, { menuLayout: null, query: '?view=weekly' });
+  await expect(strip(page).locator('[data-view="weekly"]')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('#journalRoot [data-journal-weekly-root]')).toBeVisible();
+}
+// 한 줄: 날짜 글자의 세로 가운데가 큰 탭 [주간 보고]와 같은 줄(3px 안), 날짜는 탭 오른쪽.
+async function expectOneLine(page) {
+  const tab = strip(page).locator('[data-view="weekly"]');
+  for (const other of [title(page), page.locator('#journalRoot [data-journal-prev]'), page.locator('#journalRoot [data-journal-next]')]) {
+    await expect.poll(async () => {
+      const [a, b] = [await tab.boundingBox(), await other.boundingBox()];
+      return a && b ? Math.abs((a.y + a.height / 2) - (b.y + b.height / 2)) : 999;
+    }).toBeLessThanOrEqual(3);
+  }
+  const [t, d] = [await tab.boundingBox(), await title(page).boundingBox()];
+  expect(d.x).toBeGreaterThan(t.x + t.width);
+  if (await thisWeek(page).isVisible()) {
+    const b = await thisWeek(page).boundingBox();
+    expect(Math.abs((t.y + t.height / 2) - (b.y + b.height / 2))).toBeLessThanOrEqual(3);
+  }
+}
+// 가로 넘침·글자 잘림 없음: 문서·큰 탭 줄(옆으로 굴러가는 칸)·날짜 글자 모두 제 폭 안.
+async function expectNoOverflow(page) {
+  const m = await page.evaluate(() => {
+    const doc = document.scrollingElement, s = document.querySelector('#homeView [data-orgbiz-tabs]'), t = document.querySelector('#journalRoot [data-journal-title]');
+    const nav = ['[data-journal-prev]', '[data-journal-title]', '[data-journal-next]', '[data-journal-today]']
+      .map(sel => document.querySelector(`#journalRoot ${sel}`)).filter(el => el && el.getClientRects().length);
+    const right = Math.max(...nav.map(el => el.getBoundingClientRect().right));
+    const panel = document.querySelector('#homeView').getBoundingClientRect();
+    return { doc: doc.scrollWidth - doc.clientWidth, strip: s.scrollWidth - s.clientWidth, title: t.scrollWidth - t.clientWidth, right: right - panel.right };
+  });
+  expect(m).toEqual({ doc: 0, strip: 0, title: 0, right: expect.any(Number) });
+  expect(m.right).toBeLessThanOrEqual(1);
+}
+
+for (const [width, short] of [[344, true], [412, true], [884, false]]) {
+  test(`${width}px 주간 보고 머리 한 줄: 큰 탭 · ‹ 짧은 날짜 › · 이번 주면 [이번 주] 없음 · 지난주로 가면 생기고 누르면 돌아옴`, async ({ page }) => {
+    const errors = [];
+    page.on('pageerror', e => errors.push(e.message));
+    await openWeekly(page, width);
+    const tabs = strip(page).locator('button');
+    await expect(tabs).toHaveText(short ? ['조직', '사업', '주간 보고'] : ['조직 관리', '사업 관리', '주간 보고']);
+    // 읽기 이름은 늘 긴 이름.
+    await expect(strip(page).getByRole('button', { name: '조직 관리', exact: true })).toHaveCount(1);
+    await expect(strip(page).getByRole('button', { name: '사업 관리', exact: true })).toHaveCount(1);
+
+    await expect(title(page)).toHaveText(SHORT);
+    const now = await title(page).textContent();
+    await expect(thisWeek(page)).toBeHidden();
+    await expectOneLine(page);
+    await expectNoOverflow(page);
+
+    // ‹ = 지난주(합성 오늘의 지난주는 달이 바뀌는 주라 가장 긴 꼴 '9.28–10.4'일 수 있다) — [이번 주]가 생겨도 한 줄·넘침 없음, 탭 자리 그대로.
+    const tabBox = await strip(page).boundingBox();
+    await page.locator('#journalRoot [data-journal-prev]').click();
+    await expect(title(page)).not.toHaveText(now);
+    await expect(title(page)).toHaveText(SHORT);
+    await expect(thisWeek(page)).toBeVisible();
+    await expect(thisWeek(page)).toHaveText('이번 주');
+    await expectOneLine(page);
+    await expectNoOverflow(page);
+    expect(await strip(page).boundingBox()).toEqual(tabBox);
+
+    await thisWeek(page).click();
+    await expect(title(page)).toHaveText(now);
+    await expect(thisWeek(page)).toBeHidden();
+    await expect(page.locator('#journalRoot [data-journal-prev]')).toBeFocused(); // 사라진 [이번 주] 대신 바로 옆 ‹에 초점
+    await expectOneLine(page);
+    expect(errors).toEqual([]);
+  });
+}
+
+test('1280px PC는 지금 모양 그대로: 큰 탭 긴 이름 · 그 아래 줄에 긴 날짜 제목 · [이번 주] 늘 있음', async ({ page }) => {
+  await openWeekly(page, 1280);
+  await expect(strip(page).locator('button')).toHaveText(['조직 관리', '사업 관리', '주간 보고']);
+  await expect(title(page)).toHaveText(/\d+월 \d+일 ~ /);
+  await expect(thisWeek(page)).toBeVisible();
+  const [t, d] = [await strip(page).locator('[data-view="weekly"]').boundingBox(), await title(page).boundingBox()];
+  expect(d.y).toBeGreaterThanOrEqual(t.y + t.height);
+});
+
+test('412px 처음 열 때 한 번에 최종 모양: 큰 탭 글자·날짜 글자·[이번 주] 없음이 처음부터 그대로', async ({ page }) => {
+  await page.setViewportSize({ width: 412, height: 860 });
+  await page.addInitScript(() => {
+    const seen = window.__weeklyHeadSeen = [];
+    const note = () => {
+      const panel = document.querySelector('#homeView');
+      if (!panel || panel.classList.contains('hidden')) return;
+      const t = document.querySelector('#journalRoot [data-journal-title]'), b = document.querySelector('#journalRoot [data-journal-today]');
+      const tabs = [...document.querySelectorAll('#homeView [data-orgbiz-tabs] button')].map(x => x.textContent).join('|');
+      if (t?.textContent) seen.push(`${tabs}/${t.textContent}/${b?.hidden ? 'no-today' : 'today'}`);
+    };
+    new MutationObserver(note).observe(document, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ['class', 'hidden'] });
+  });
+  await openWeekly(page, 412);
+  await expect(title(page)).toHaveText(SHORT);
+  const seen = await page.evaluate(() => [...new Set(window.__weeklyHeadSeen)]);
+  expect(seen).toEqual([`조직|사업|주간 보고/${await title(page).textContent()}/no-today`]);
+});

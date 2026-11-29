@@ -11,8 +11,8 @@
 //   글자는 word(글자, 'tab') 자리를 거쳐, 내가 고친 이름(custom-words-model.mjs의 menu_org·menu_biz 칸)이 있으면 그 이름이다.
 
 export const TABS = Object.freeze([
-  Object.freeze({id: 'team', view: 'team', text: '조직 관리'}),
-  Object.freeze({id: 'meetings', view: 'meetings', text: '사업 관리'}),
+  Object.freeze({id: 'team', view: 'team', text: '조직 관리', short: '조직'}),
+  Object.freeze({id: 'meetings', view: 'meetings', text: '사업 관리', short: '사업'}),
   Object.freeze({id: 'weekly', view: 'weekly', text: '주간 보고'})
 ]);
 /** 이 탭들이 맡는 라우터 화면 이름(별칭 포함 — 사업영역 관리 projects는 사업 관리 안의 창). */
@@ -70,3 +70,18 @@ export function tabViewOf(tabId, value) {
 }
 /** 지금 보기 이름(탭 안 흐린 글자). */
 export const tabViewLabel = (tabId, value) => tabViews(tabId).find(o => o.value === tabViewOf(tabId, value))?.label ?? '';
+
+// WEEKLY-머리한줄(2026-11-29 20:25 사용자 결정 "폰에서 여기 파란색 부분 한줄화" → 시안 A → "A안" · "폴드 펼침도요",
+// docs/design/approved/org-tab-view-menu.md 'D'): 폰·폴드(앱 폭 884px까지 — 폴드 펼침 '화면 크기 작게'까지)에서 [주간 보고] 탭일 때
+// 큰 탭 줄 한 줄 안에 왼쪽 큰 탭, 오른쪽 끝 ‹ 11.23–29 › [이번 주](다른 주일 때만). 그 아래 따로 있던 날짜 줄·‹ › 줄은 없다.
+// PC(885px~)는 ORG-탭안보기메뉴 모양 그대로(큰 탭 줄 아래 날짜 제목 줄). 폭 기준은 이 한 곳(그리는 곳: journal.js 날짜 글자·[이번 주], journal.css 자리).
+export const WEEK_HEAD_ONE_LINE_QUERY = '(max-width:884px)';
+// 큰 탭 짧은 이름: 한 줄에 다 안 들어가는 좁은 폭(폰 412·폴드 접힘 344)에서만 '조직 관리' → '조직', '사업 관리' → '사업'('주간 보고'는 그대로).
+// 폭 계산: 긴 이름 큰 탭 셋(약 236px) + 날짜 묶음(‹ › 각 32 + '11.30–12.6' 약 62 + [이번 주] 약 64 + 사이 4칸) + 사이 간격 + 앱 좌우 여백 32
+// = 약 470px. 여유를 두어 539px까지는 짧은 이름, 540px부터(폴드 펼침 673px~) 긴 이름. 읽기 이름(aria-label)은 늘 긴 이름이다.
+// 사람이 고친 이름(word()가 기본 이름과 다름)은 짧게 줄이지 않는다(그 사람이 정한 글자).
+export const SHORT_TAB_QUERY = '(max-width:539px)';
+/** 큰 탭에 보일 글자. long = 긴 이름(고친 이름 포함), narrow = 짧은 이름 폭인가. */
+export const tabText = (tab, long, narrow) => (narrow && tab.short && long === tab.text ? tab.short : long);
+/** 주 범위 짧은 꼴: 같은 달 '11.23–29', 달이 바뀌면 '11.30–12.6'. a·b = {month(0부터), day}. */
+export const weekRangeShort = (a, b) => `${a.month + 1}.${a.day}–${a.month === b.month ? b.day : `${b.month + 1}.${b.day}`}`;

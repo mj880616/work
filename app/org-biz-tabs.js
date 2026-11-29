@@ -5,7 +5,7 @@
 // loader-v2.js가 첫 화면을 열기 전에 부르므로(고친 이름·기능 답을 받은 뒤) 탭 줄은 칸이 처음 보일 때 이미 최종 모양이다.
 // [주간 보고]는 업무일지 칸(#homeView)의 주간 쪽이라 그 칸의 자리는 화면이 weekly일 때만 보인다(홈 [하루]에는 탭 줄이 없다).
 import {word} from './brand/brand.mjs';
-import {visibleTabs, stepTab, swipeStep, PC_TAB_MENU_QUERY, tabViews, hasViewMenu, tabViewOf, tabViewLabel} from './org-biz-tabs.mjs';
+import {visibleTabs, stepTab, swipeStep, PC_TAB_MENU_QUERY, SHORT_TAB_QUERY, tabText, tabViews, hasViewMenu, tabViewOf, tabViewLabel} from './org-biz-tabs.mjs';
 import {createAnchoredMenu} from './anchored-menu.js';
 
 // 서버 기능 목록(app_my_features 답). loader-v2.js의 고친 이름 약속이 같이 준다(기다려도 이미 끝나 있음). 없으면 null = 빼지 않음.
@@ -22,6 +22,8 @@ export const tabLabel = tab => word(tab.text, 'tab');
 // 화면이 아직 알려 주지 않았으면(첫 그림) 기본값: 조직 관리 '목록'(이번 접속만 기억), 사업 관리 서버 report_view(첫 화면 전에 받은 값).
 const pcQuery = typeof matchMedia === 'function' ? matchMedia(PC_TAB_MENU_QUERY) : null;
 const isPc = () => !!pcQuery?.matches;
+// WEEKLY-머리한줄: 좁은 폭(폰·폴드 접힘)은 큰 탭 짧은 이름('조직'·'사업'), 읽기 이름은 긴 이름. 폭이 바뀌면 다시 그린다(아래 change).
+const shortQuery = typeof matchMedia === 'function' ? matchMedia(SHORT_TAB_QUERY) : null;
 const providers = new Map();
 const fallback = {team: () => 'list', meetings: () => globalThis.window?.KPTUViewPrefs?.get?.('report_view')};
 const viewNow = tabId => tabViewOf(tabId, (providers.get(tabId)?.current || fallback[tabId] || (() => ''))());
@@ -34,9 +36,9 @@ function viewHtml(tabId) {
 /** 탭 줄 안쪽 단추들. current = 이 칸의 탭 id. */
 export function tabsHtml(current, list = visibleTabs(features)) {
   return list.map(tab => {
-    const on = tab.id === current, menu = withMenu(tab, current);
-    const attrs = `${on ? ' aria-current="page"' : ''}${menu ? ` aria-haspopup="menu" aria-expanded="false" data-orgbiz-menu="${esc(tab.id)}"` : ''}`;
-    const inner = menu ? `<span class="orgbiz-name">${esc(tabLabel(tab))}</span>${viewHtml(tab.id)}` : esc(tabLabel(tab));
+    const on = tab.id === current, menu = withMenu(tab, current), long = tabLabel(tab), text = tabText(tab, long, !!shortQuery?.matches);
+    const attrs = `${on ? ' aria-current="page"' : ''}${menu ? ` aria-haspopup="menu" aria-expanded="false" data-orgbiz-menu="${esc(tab.id)}"` : ''}${text !== long ? ` aria-label="${esc(long)}"` : ''}`;
+    const inner = menu ? `<span class="orgbiz-name">${esc(long)}</span>${viewHtml(tab.id)}` : esc(text);
     return `<button type="button" class="ds-seg-btn" data-view="${esc(tab.view)}" aria-pressed="${on}"${attrs}>${inner}</button>`;
   }).join('');
 }
@@ -155,6 +157,7 @@ paint();
 for (const slot of slots()) bindMenu(slot);
 placeHome();
 pcQuery?.addEventListener?.('change', () => { if (menu.active) void menu.close(() => {}); paint(); });
+shortQuery?.addEventListener?.('change', () => paint());
 window.addEventListener('kptu:view-prefs-ready', () => refresh());
 window.KPTUOrgBizTabs = {register, refresh};
 bindSwipe(document.querySelector('#teamView'), onView(['team']));

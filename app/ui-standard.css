@@ -2165,6 +2165,11 @@ button.icon-btn{ border-color:transparent; background:transparent; box-shadow:no
    그대로, 여기는 자리만 — 세 칸(조직 관리·사업 관리·주간 보고) 맨 위 첫 줄, 아래 화면 첫 줄과 단추 사이 간격(--ds-button-gap). 폰·PC 같은 자리(작은 탭 [목록|전체 표]는 폰 아래 전환 줄 그대로). */
 #appView .orgbiz-tabs{ margin-bottom:calc(var(--ds-seg-hit) * -1 + var(--ds-button-gap)); }
 #appView .orgbiz-tabs[hidden]{ display:none; }
+/* WEEKLY-머리한줄(2026-11-29 사용자 결정 A안): 좁은 폭(org-biz-tabs.mjs SHORT_TAB_QUERY — 폰 412·폴드 접힘 344)은 큰 탭 짧은 이름('조직'·'사업')이고
+   칸 안 여백도 좁게 — [주간 보고]에서 큰 탭 옆 ‹ 날짜 › [이번 주]가 한 줄에 들어가게. 세 칸(조직 관리·사업 관리·주간 보고) 같은 폭이라 탭을 옮겨도 탭 자리가 그대로. */
+@media (max-width:539px){
+  #appView .orgbiz-tabs > button.ds-seg-btn{ min-width:var(--ds-compact-height); padding:0 var(--kptu-space-2); }
+}
 /* NAV-파일·읽기합침(2026-11-28·11-29 사용자 결정): 폰 [파일]·[읽기] 칸 맨 위 하위 탭 줄(menu-sub-tabs.js가 폰에서만 그림 — PC는 왼쪽 메뉴 하위 줄).
    모양은 공용 ⑤ 보기 바꾸기(.ds-seg) 그대로, 자리만 [조직·사업] 큰 탭 줄과 같다. */
 #appView .menu-sub-tabs{ margin-bottom:calc(var(--ds-seg-hit) * -1 + var(--ds-button-gap)); }

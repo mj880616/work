@@ -67,6 +67,7 @@ import {googleLinkState, startGoogleLink, linkText} from './google-link.js'; // 
 import {photoBriefTargets} from './weekly-photo-material.mjs'; // WEEKLY-재료전체 ②: 설명이 없는 기록 사진
 import {requestPhotoBriefs, PHOTO_BRIEF_BATCH} from './photo-brief-request.js';
 import {word} from './brand/brand.mjs';
+import {WEEK_HEAD_ONE_LINE_QUERY, weekRangeShort} from './org-biz-tabs.mjs'; // WEEKLY-머리한줄: 폰·폴드 주간 보고 머리 한 줄(폭 기준 한 곳)
 
 // ORG-묶음순서: the shared organization order (window.KPTUOrganizationOrder) orders the 조직 소식 sections.
 await import('./organization-order.js').catch(() => {});
@@ -237,14 +238,23 @@ function fitTitle() {
 }
 // 화면 폭이 바뀌거나 홈이 다시 보일 때(숨어 있던 동안은 폭 0) 다시 잰다. 폰 틀은 날짜 칸 폭이 글자와 상관없어(journal.css 바탕 폭 0) 되풀이되지 않는다.
 if (window.ResizeObserver) new ResizeObserver(() => { if (titleText.full) fitTitle(); }).observe($('[data-journal-title]'));
+// WEEKLY-머리한줄(2026-11-29 사용자 결정 A안, docs/design/approved/org-tab-view-menu.md 'D'): 폰·폴드(앱 폭 884px까지)의 [주간 보고]는
+// 큰 탭 줄 한 줄 오른쪽 끝에 ‹ 11.23–29 › — 날짜는 늘 짧은 꼴(같은 달 '11.23–29', 달이 바뀌면 '11.30–12.6'), [이번 주]는 다른 주를 볼 때만 있다
+// (이번 주면 자리도 없음). 자리·글자 크기는 journal.css, 폭 기준은 org-biz-tabs.mjs 한 곳. PC(885px~)는 지금 모양(긴 날짜 · [이번 주] 늘 있음).
+const oneLineQuery = typeof matchMedia === 'function' ? matchMedia(WEEK_HEAD_ONE_LINE_QUERY) : null;
+const weekOneLine = () => mode === 'week' && !!oneLineQuery?.matches;
+oneLineQuery?.addEventListener?.('change', () => { if (mode === 'week') renderWeek(); });
 function renderWeek() {
   const list = weekDays(start), today = todayKey(), last = list[6];
   // HOME-업무일지홈: 머리줄 제목은 [하루]면 고른 날('10월 30일 금요일'), [주간 정리]면 그 주 범위.
-  const first = seoulParts(list[0]), end = seoulParts(last);
-  titleText = mode === 'week'
+  const first = seoulParts(list[0]), end = seoulParts(last), oneLine = weekOneLine();
+  titleText = oneLine ? {full: weekRangeShort(first, end), short: weekRangeShort(first, end)}
+    : mode === 'week'
     ? {full: `${monthDay(list[0])} ~ ${first.month === end.month ? `${end.day}일` : monthDay(last)}`, short: `${first.month + 1}.${first.day} ~ ${end.month + 1}.${end.day}`}
     : {full: longDay(selected), short: `${monthDay(selected)} (${formatSeoulTime(selected, {weekday:'short'})})`};
   fitTitle();
+  const thisWeekBtn = $('[data-journal-today]');
+  if (thisWeekBtn) thisWeekBtn.hidden = oneLine && start === weekStart(today);
   days.replaceChildren(...list.map((day, i) => {
     const button = document.createElement('button'), line = lines.get(day);
     button.type = 'button'; button.className = 'journal-date'; button.dataset.journalDate = day;
@@ -1768,7 +1778,8 @@ root.addEventListener('click', event => {
   if (button.matches('[data-journal-date]')) return selectDay(button.dataset.journalDate);
   if (button.matches('[data-journal-prev]')) return moveWeek(-1);
   if (button.matches('[data-journal-next]')) return moveWeek(1);
-  if (button.matches('[data-journal-today]')) return goThisWeek();
+  // WEEKLY-머리한줄: 한 줄 머리에서는 이번 주로 오면 [이번 주]가 없어지므로 초점을 바로 옆 ‹로 옮긴다(초점이 사라지지 않게).
+  if (button.matches('[data-journal-today]')) { goThisWeek(); if (button.hidden) $('[data-journal-prev]')?.focus({preventScroll:true}); return; }
   if (button.matches('[data-journal-connect]')) {
     button.disabled = true;
     void startGoogleLink(button.dataset.journalConnect, rt).catch(() => { button.disabled = false; button.textContent = '다시 눌러 주세요'; });
