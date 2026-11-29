@@ -119,14 +119,6 @@ function unwatch(el, at) {
 }
 function forget(el) { unwatch(el, panes.get(el)); panes.delete(el); }
 
-// FOLLOW-높이재는때(옛 PR 살리기 2026-11-29): 처음 재기는 부른 그 자리가 아니라 지금 하던 그리기(같은 일 안의 앞서 걸어 둔 작은 일 포함 —
-// 예: screen-find.js가 화면 첫 줄 단추 상자를 보이게 하는 맞춤)가 끝난 뒤, 화면에 그리기 전에 한 번 한다. 부른 바로 그때 재면 그 뒤 같은 그림 안에서
-// 칸 위쪽 줄이 커져(브리핑 룸 첫 줄 자리 0 → 40px) 칸이 밀리고 다음 틀에 다시 쟀다. 화면에 보이기 전이라 깜박임은 없다.
-const soon = new Set();
-function paintSoon(el) {
-  if (!soon.size) queueMicrotask(() => { const els = [...soon]; soon.clear(); for (const e of els) { const at = panes.get(e); if (at && e.isConnected) paint(e, at); } });
-  soon.add(el);
-}
 /** 칸 하나를 화면(위에서 top px)에 붙인다. 같은 칸을 다시 부르면 reset일 때 칸 안 스크롤을 맨 위로.
  *  under(요소를 돌려주는 함수, 선택): 칸 위끝을 그 요소(왼쪽 목록 머리 줄)의 아래 끝에 맞춘다(UI-두칸높이 윗선 맞춤, PC만). */
 export function followPane(el, { top = GAP, reset = true, narrow = false, bottom = null, under = null } = {}) {
@@ -137,7 +129,7 @@ export function followPane(el, { top = GAP, reset = true, narrow = false, bottom
   at.top = top; at.bottom = narrow ? (bottom || dockBottom) : null; at.under = narrow ? null : under;
   el.toggleAttribute('data-follow-under', !!at.under);
   if (!at.under) el.style.removeProperty('--follow-offset');
-  panes.set(el, at); listen(); watch(el, at); paintSoon(el);
+  panes.set(el, at); listen(); watch(el, at); paint(el, at);
   const stuck = Math.round(top + stickTop());
   if (reset) {
     el.scrollTop = 0;
