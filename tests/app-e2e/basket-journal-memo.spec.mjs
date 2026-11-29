@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { openWeeklyTab, openDayHome } from './helpers/weekly-tab.mjs';
 import { openHome } from './helpers/home-entry.mjs';
 import { openBasketUpdate } from './helpers/forget-view.mjs';
 

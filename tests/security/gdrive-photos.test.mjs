@@ -259,3 +259,21 @@ test('S54-16: access token kept per workspace+refresh fingerprint; gate and inde
  await w.call({action:'folder-toggle',id:'F1',enabled:false});
  assert.equal((await w.call({action:'thumb',id:'P1'})).body.error,'photo_not_in_index');
 });
+
+// PHOTO-정보위치: 사진 [정보] '위치' 줄은 모르는 위 폴더 이름을 folders(parent=그 폴더)로 한 층씩 읽는다(name·up).
+// 화면이 다른 작업공간·사용자 값을 실어 보내도 그 사람 자신의 작업공간 연결(갱신 토큰)로만 읽고, 다른 사람 Drive로 넘어가지 않는다.
+test('PHOTO-정보위치: folders(parent) answers that folder name and up, only with the caller own Drive connection',async()=>{
+ const w=world();
+ const r=await w.call({action:'folders',parent:'F1',workspace_id:WS2,user_id:OTHER});
+ assert.equal(r.status,200);assert.equal(r.body.name,'가상 사진');assert.equal(r.body.up,'root');
+ assert.deepEqual([...new Set(w.calls.filter(c=>c.path==='/rest/v1/app_drive_connections').map(c=>c.search.split('&')[0]))],[`?workspace_id=eq.${WS}`]);
+ assert.deepEqual(w.calls.filter(c=>c.host==='oauth2.googleapis.com').map(c=>new URLSearchParams(c.body).get('refresh_token')),['synthetic-refresh']);
+ // 다른 사람(JWT2)이 같은 폴더 id를 물어도 그 사람 연결로만 — 내 갱신 토큰은 실리지 않는다.
+ const o=world();await o.call({action:'folders',parent:'F1'},{jwt:JWT2});
+ assert.deepEqual(o.calls.filter(c=>c.host==='oauth2.googleapis.com').map(c=>new URLSearchParams(c.body).get('refresh_token')),['synthetic-refresh-other']);
+ // 연결이 없는 사람은 424 — 다른 연결로 읽지 않는다.
+ const none=world({refresh2:{v:null}});const n=await none.call({action:'folders',parent:'F1'},{jwt:JWT2});
+ assert.equal(n.status,424);assert.ok(!none.calls.some(c=>c.host==='www.googleapis.com'));
+ // 이상한 폴더 id는 Drive에 닿기 전에 거절
+ const bad=await w.call({action:'folders',parent:"x' or 1=1"});assert.equal(bad.status,400);assert.equal(bad.body.error,'parent_invalid');
+});
