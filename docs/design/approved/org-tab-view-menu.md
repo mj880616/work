@@ -56,5 +56,5 @@
 ### 구조
 
 - 그리는 주인은 그대로 둘: 큰 탭 줄 = `app/org-biz-tabs.js`(짧은 이름을 그릴 때 고름), 날짜·‹ ›·[이번 주] = `app/journal.js` 머리줄(짧은 날짜 꼴·[이번 주] 있음/없음을 그릴 때 고름). 폭이 바뀌면 두 곳 모두 다시 그린다(matchMedia change).
-- 자리는 `app/journal.css` 'WEEKLY-머리한줄' 묶음: 폰·폴드의 주간 보고일 때 칸(#homeView) 한 줄에 큰 탭 줄과 머리줄을 나란히 둔다(업무일지 칸은 상자 없이 그 안 줄들이 칸의 줄이 됨). 짧은 탭 여백은 `app/ui-standard.css` 큰 탭 묶음.
+- 자리는 `app/journal.css` 'WEEKLY-머리한줄' 묶음: 폰·폴드의 주간 보고일 때 칸(#homeView) 한 줄에 큰 탭 줄과 머리줄을 나란히 둔다(업무일지 칸은 상자 없이 그 안 줄들이 칸의 줄이 됨). 짧은 이름 폭의 좁은 탭 칸은 공용 ⑤ 보기 바꾸기의 좁은 판 `.ds-seg-tight`(`app/ui-standard.css` UI-버튼6가지 ⑤, 칸 높이 그대로·여백만 좁게)이고, 붙이는 때는 그리는 곳 `org-biz-tabs.js`가 정한다(화면 CSS는 탭 모양을 정하지 않음 — `tests/view-tabs-one-look.test.mjs`).
 - 시험: `tests/app-e2e/weekly-head-one-line.spec.mjs`(344·412·884 한 줄·넘침·잘림 없음·[이번 주]·짧은/긴 이름·읽기 이름, 1280 그대로, 처음 열 때 한 번에 최종 모양), 단위 `tests/org-biz-tabs.test.mjs`.
