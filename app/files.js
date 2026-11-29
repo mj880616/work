@@ -3428,14 +3428,14 @@ async function jobsDo(action, ids) {
   } catch (e) { if (state.scope === scope) notify(writeErrorText(codeOf(e)), {error: true, record: false}); }
 }
 // FILES-전송취소: 멈춘·실패한 줄을 끝내고 목록에서 뺀다. 되돌리기가 없어 K1 한 규칙(confirmDelete)으로 한 번 묻는다.
-//   서버(job_cancel)가 그 작업공간·그 사람 줄인지 다시 보고, 끝낸 줄 id만 돌려준다. 이미 보낸 파일·원본은 지우지 않는다.
+//   서버(job_cancel)가 그 작업공간·그 사람 줄인지 다시 보고, 끝낸 줄 id만 돌려준다. 이미 보낸 파일·원본은 그대로 둔다.
 async function jobsCancel(ids, anchor) {
   const list = state.jobs.filter(j => ids.includes(j.id) && jobCancelable(j));
   if (!list.length) return;
   const one = list.length === 1;
   const ok = await confirmDelete({undo: false, ask: () => askConfirm(anchor, {
     text: one ? `'${list[0].name}' 전송을 취소할까요?` : `멈춘 전송 ${list.length}개를 모두 취소할까요?`,
-    note: '이미 보낸 파일은 지우지 않고, 남은 전송만 끝내요', ok: '전송 취소', cancel: '닫기', danger: true})});
+    note: '이미 보낸 파일은 그대로 두고, 남은 전송만 끝내요', ok: '전송 취소', cancel: '닫기', danger: true})});
   if (!ok) return;
   const scope = state.scope, want = list.map(j => j.id);
   try {

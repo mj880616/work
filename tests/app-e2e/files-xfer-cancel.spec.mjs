@@ -45,7 +45,7 @@ for (const width of [412, 1280]) {
     await line(1).locator('[data-fx-job-cancel]').click();
     const ask = page.locator('.kptu-ask');
     await expect(ask.locator('.kptu-ask-text')).toHaveText("'가짜 붙여넣은 그림.png' 전송을 취소할까요?");
-    await expect(ask.locator('.kptu-ask-note')).toHaveText('이미 보낸 파일은 지우지 않고, 남은 전송만 끝내요');
+    await expect(ask.locator('.kptu-ask-note')).toHaveText('이미 보낸 파일은 그대로 두고, 남은 전송만 끝내요');
     await ask.getByRole('button', { name: '닫기' }).click();
     await expect(ask).toHaveCount(0);
     expect(edgeCalls(server, 'job_cancel')).toHaveLength(0);

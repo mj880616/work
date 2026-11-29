@@ -154,7 +154,7 @@ test('메뉴·화면 연결: [파일] 칸(하위 줄 업무 자료)은 하단바
   // 읽기: 색인 읽기 함수 3개 + Edge 읽기 동작. 쓰기(S48-45): Edge write()로 다섯 가지만(confirm:true를 붙임). 표에 직접 쓰지 않는다.
   assert.deepEqual([...new Set([...js.matchAll(/rpc\('(\w+)'/g)].map(m => m[1]))].sort(), ['app_cloud_find_in', 'app_cloud_list', 'app_cloud_trail']);
   // S51-20 ③: 같은 저장소 옮기기 알림의 [되돌리기]는 사람이 누른 것만 같은 move(confirm:true)로 원래 폴더에 보낸다.
-  assert.deepEqual([...new Set([...js.matchAll(/(?:edge\('|action: (?:kind === 'office' \? )?')([\w-]+)'/g)].map(m => m[1]))].sort(), ['folder', 'job_add', 'job_list', 'job_pause', 'media', 'mkdir', 'move', 'open-url', 'preview', 'rename', 'status', 'sync', 'thumb',
+  assert.deepEqual([...new Set([...js.matchAll(/(?:edge\('|action: (?:kind === 'office' \? )?')([\w-]+)'/g)].map(m => m[1]))].sort(), ['folder', 'job_add', 'job_cancel', 'job_list', 'job_pause', 'media', 'mkdir', 'move', 'open-url', 'preview', 'rename', 'status', 'sync', 'thumb',
     'upload_done', 'upload_open', 'upload_progress', 'upload_resume']);
   // S52-43 ②: 이름 바꾸기 [되돌리기](원래 이름으로 rename)·폴더째 다른 저장소로(받을 곳에 같은 폴더 모양 mkdir)도 사람이 누른 것만 confirm:true.
   assert.match(js, /body: \{action: 'rename', source: r\.source, id: r\.item_id, name: r\.name, confirm: true\}/);
@@ -166,6 +166,8 @@ test('메뉴·화면 연결: [파일] 칸(하위 줄 업무 자료)은 하단바
   // FILES-통합 2-②: 복사·다른 저장소로 옮기기는 서버 작업표(job_add, confirm:true)로, 화면이 직접 보내는 것은 같은 저장소 안 move만.
   //   멈춤·이어 하기(job_pause·job_resume)도 confirm:true. 작업표는 Edge로만(표 직접 읽기·쓰기 없음).
   assert.match(js, /action: 'job_add', confirm: true, kind: mode/);
+  // FILES-전송취소: 취소(job_cancel)도 confirm:true + 화면에 보이는 멈춤·실패 줄 id만(모두 취소도 id로 — 이 탭이 올리는 중인 줄은 넣지 않음).
+  assert.match(js, /body: \{action: 'job_cancel', confirm: true, ids: want\.slice\(i, i \+ 200\)\}/);
   assert.match(js, /body: \{action, confirm: true, \.\.\.\(ids \? \{ids\} : \{all: true\}\)\}/);
   assert.deepEqual([...new Set([...js.matchAll(/jobsDo\((b\.dataset[^,)]+)/g)].map(m => m[1]))].sort(), ["b.dataset.fxJobAct === 'pause' ? 'job_pause' : 'job_resume'", "b.dataset.fxJobsAll === 'pause' ? 'job_pause' : 'job_resume'"]);
   assert.deepEqual([...new Set([...js.matchAll(/await write\('(\w+)'/g)].map(m => m[1]))].sort(), ['mkdir', 'rename', 'star', 'trash']);
@@ -508,4 +510,21 @@ test('관리자마무리: 동영상·소리는 미리보기 재생, 재생 종�
   assert.equal(m.pathCopyText(r({name: '안내.pdf'}), '원드라이브 › 문서'), '원드라이브 › 문서 › 안내.pdf');
   assert.equal(m.pathCopyText({source: 'pc', item_id: 'C:\\문서\\a.txt', name: 'a.txt'}, 'C: › 문서'), 'C:\\문서\\a.txt');
   assert.equal(m.pathCopyText(null, 'x'), '');
+});
+
+test('FILES-전송취소: 멈춤·실패 줄만 [취소], 모두 취소는 화면에 멈춤·실패로 보이는 줄 id만, 끝낸 줄은 목록에서 빠짐', async () => {
+  const {jobCancelable, jobsToCancel, dropJobs, jobLine, jobStrip} = await import('../app/files-model.mjs');
+  const j = (id, status, o = {}) => ({id, status, origin: 'cloud', src_source: 'od', dest_source: 'gd', kind: 'copy', name: '가짜.pdf', created_at: '2026-11-29T00:00:0' + id + 'Z', ...o});
+  const list = [j('1', 'paused'), j('2', 'failed'), j('3', 'running'), j('4', 'queued'), j('5', 'done'), j('6', 'skipped'), j('7', 'paused', {origin: 'device', src_source: 'dev'})];
+  assert.deepEqual(list.filter(jobCancelable).map(x => x.id), ['1', '2', '7']);
+  assert.equal(jobCancelable(null), false);
+  assert.deepEqual(jobsToCancel(list), ['1', '2', '7']);
+  assert.deepEqual(dropJobs(list, ['1', '2', '7']).map(x => x.id), ['3', '4', '5', '6']);
+  assert.equal(dropJobs(list, []), list);
+  assert.match(jobLine(j('8', 'skipped', {error_code: 'cancelled'})), /취소함$/);
+  assert.match(jobLine(j('9', 'skipped')), /같은 이름이라 건너뜀$/);
+  // 멈춘 줄을 모두 빼면 아래 전송 줄이 없다.
+  const paused = [j('1', 'paused'), j('2', 'failed')];
+  assert.equal(jobStrip(paused).text, '1개 멈춤');
+  assert.equal(jobStrip(dropJobs(paused, jobsToCancel(paused))), null);
 });
