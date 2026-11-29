@@ -82,6 +82,6 @@ test('⋯ 메뉴 첫 줄 = [이 폴더로 들어가기] — 자료실·[파일]�
   const ph = src('photos.js');
   assert.match(ph, /const enter = !top \? menuBtn\('data-fm-enter', FOLDER_ENTER_LABEL\) : '';/);
   assert.match(ph, /return \[enter, sw, can \? menuBtn\('data-fm-new'/);
-  assert.match(ph, /const enter = f \? menuBtn\('data-pfm-enter', FOLDER_ENTER_LABEL\) : '';/);
+  assert.match(ph, /const enter = f && !f\.group \? menuBtn\('data-pfm-enter', FOLDER_ENTER_LABEL\) : '';/);
   assert.match(ph, /return \[enter, sw, can \? menuBtn\('data-pfm-new'/);
 });
