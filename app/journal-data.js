@@ -17,7 +17,7 @@
 // (meeting text, document text, share page blocks) is read.
 import { attachmentName } from './attachment-name.mjs';
 import { plainLines } from './note-preview.mjs';
-import {seoulParts, seoulDateKey, addSeoulDays, seoulClock, formatSeoulTime} from './meeting-time.js';
+import {seoulParts, seoulDateKey, addSeoulDays, seoulClock, formatSeoulTime, weekStartKey, VIEW_WEEK_START, REPORT_WEEK_START} from './meeting-time.js';
 import {eventColor, milestoneChips, ranges} from './home-read-model.js';
 import {readBasket, filedOrganizations, filedProjects} from './basket-data.js';
 import {categoryOf} from './document-categories.js';
@@ -47,8 +47,9 @@ export function checkDay(day) {
   if (typeof day !== 'string' || !dayKey.test(day) || seoulDateKey(day) !== day) throw new Error('날짜를 확인해 주세요.');
   return day;
 }
-// Weeks run Monday to Sunday in Korea time (the same week as the home screen and the weekly report).
-export function weekStart(day) { const weekday = seoulParts(checkDay(day)).weekday; return seoulDateKey(addSeoulDays(day, -((weekday + 6) % 7))); }
+// 주간보고의 주: 월요일~일요일(한국 시각). 홈 [하루] 날짜 줄은 일요일~토요일(viewWeekStart). 계산은 meeting-time.js weekStartKey 한 곳.
+export const weekStart = day => weekStartKey(checkDay(day), REPORT_WEEK_START);
+export const viewWeekStart = day => weekStartKey(checkDay(day), VIEW_WEEK_START);
 export const weekDays = start => Array.from({length:7}, (_, i) => seoulDateKey(addSeoulDays(checkDay(start), i)));
 export const shiftWeek = (start, step) => seoulDateKey(addSeoulDays(checkDay(start), step * 7));
 const dayStartIso = day => new Date(`${day}T00:00:00+09:00`).toISOString();

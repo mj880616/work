@@ -13,6 +13,10 @@ export function seoulParts(value=new Date()){
 export function seoulDateKey(value=new Date()){
   const p=seoulParts(value);return `${p.year}-${pad(p.month+1)}-${pad(p.day)}`;
 }
+// WEEK-일요일시작(사용자 결정 2026-11-29): 화면에 한 주를 보이는 곳(홈 [하루] 날짜 줄·일정 › 달력 주간 보기·월간 달력)은 일요일 시작,
+// 주간보고·보고 계산(ISO 주, 홈 '이번 주' 묶음)은 월요일 시작. 한 주의 첫날 계산은 이 한 곳(weekStartKey)에서만 한다.
+export const VIEW_WEEK_START=0,REPORT_WEEK_START=1;
+export const weekStartKey=(value,first=VIEW_WEEK_START)=>seoulDateKey(addSeoulDays(seoulDateKey(value),-((seoulParts(value).weekday-first+7)%7)));
 // month is zero-based, like Date; overflow is intentional for calendar navigation.
 export const seoulDate=(year,month,day=1,hour=0,minute=0)=>new Date(Date.UTC(year,month,day,hour,minute)-KST);
 export const seoulDayStart=value=>instant(seoulDateKey(value));
