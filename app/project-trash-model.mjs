@@ -6,7 +6,7 @@ import {word as brandWord} from './brand/brand.mjs';
 export const TRASH_KIND = 'project';
 export const TRASH_KINDS = Object.freeze(['project', 'organization', 'report', 'library_folder', 'note', 'share_page']);
 // 종류 이름(화면 글). 사업 보고는 화면 어디서나 '사업 보고'라고 부른다.
-export const TRASH_KIND_LABEL = Object.freeze({project: brandWord('사업영역'), organization: brandWord('담당조직'), report: brandWord('사업 보고'), library_folder: '자료실 폴더', note: '노트·업데이트', share_page: '공유 페이지'});
+export const TRASH_KIND_LABEL = Object.freeze({project: brandWord('사업영역'), organization: brandWord('담당조직'), report: brandWord('사업 보고'), library_folder: '자료실 폴더', note: '노트·잊지 말기', share_page: '공유 페이지'});
 
 // 판정은 목록 호출 결과 하나로 한다. ready = 목록을 받음(함수가 있음), missing = 함수 없음(DB 미적용), failed = 그 밖의 실패.
 export const TRASH_STATE = Object.freeze({ UNKNOWN: 'unknown', READY: 'ready', MISSING: 'missing', FAILED: 'failed' });
@@ -36,9 +36,9 @@ function reportTitle(row) {
 
 // 노트·업데이트 줄 이름: 제목, 없으면 본문 앞부분 미리보기, 둘 다 없으면 안내 이름.
 function noteTitle(row) {
-  return String(row.title || '').trim() || String(row.preview || '').trim() || (row.note_kind === 'note' ? '이름 없는 노트' : '내용 없는 업데이트');
+  return String(row.title || '').trim() || String(row.preview || '').trim() || (row.note_kind === 'note' ? '이름 없는 노트' : '내용 없는 글');
 }
-export const noteKindWord = (noteKind) => (noteKind === 'note' ? '노트' : '업데이트');
+export const noteKindWord = (noteKind) => (noteKind === 'note' ? '노트' : '잊지 말기');
 // 공유 페이지: 휴지통에 넣기 전 상태(초안·게시·보관) 이름. 모르는 값은 빈 글(표시 안 함).
 export const sharePrevWord = (prev) => (prev === 'published' ? '게시 중이던 페이지' : prev === 'archived' ? '보관함에 있던 페이지' : prev === 'draft' ? '초안' : '');
 

@@ -370,7 +370,7 @@ test('조직 소식: every update of the day (basket, organization record, proje
       {id:'n-file', raw_text:'', attachments:[{drive_file_id:'F1', file_name:'회의자료.pdf'}], occurred_at:'2026-10-06T00:40:00Z'},
       {id:'n-proj', raw_text:'사업 진행 메모', occurred_at:'2026-10-06T00:50:00Z'},
       {id:'n-none', raw_text:'아직 분류 안 함', occurred_at:'2026-10-06T14:59:59Z'},
-      {id:'n-kept', raw_text:'보류한 업데이트', occurred_at:'2026-10-06T01:00:00Z', archived_at:'2026-10-06T02:00:00Z'},
+      {id:'n-kept', raw_text:'보류한 글', occurred_at:'2026-10-06T01:00:00Z', archived_at:'2026-10-06T02:00:00Z'},
       {id:'n-next', raw_text:'다음 날 0시', occurred_at:'2026-10-06T15:00:00Z'},
       {id:'n-prev', raw_text:'전날 23:59', occurred_at:'2026-10-05T14:59:59Z'},
     ],
@@ -391,7 +391,7 @@ test('조직 소식: every update of the day (basket, organization record, proje
     {name:'가 조직', items:['안녕하세요, 위원장님.', '두 조직 공동 소식']},
     {name:'나 조직', items:['두 조직 공동 소식', '요약 한 줄', '첨부: 회의자료.pdf']},
     {name:'다 조직', items:['조직에 바로 쓴 업데이트']},
-    {name:'미분류', items:['보류한 업데이트', '아직 분류 안 함']},
+    {name:'미분류', items:['보류한 글', '아직 분류 안 함']},
   ]);
   // JOURNAL-주간보고허브: project records and updates sent only to a project are 프로젝트 소식, by project name, not 미분류.
   assert.deepEqual(m.projectNewsOn({basket, orgUpdates, projectUpdates}, day), [
@@ -417,7 +417,7 @@ test('one update, one line: the first non-empty line of any line break kind, cut
   assert.equal(m.firstLine('첫 줄 둘째'), '첫 줄');
   assert.equal(m.firstLine('가'.repeat(81)), '가'.repeat(80) + '…');
   assert.equal(m.memoLine({raw_text:'', attachments:[{file_name:'a.pdf'}, {file_name:'b.hwp'}]}), '첨부: a.pdf 외 1개');
-  assert.equal(m.memoLine({raw_text:''}), '(빈 업데이트)');
+  assert.equal(m.memoLine({raw_text:''}), '(빈 글)');
   // BASKET-드롭제목: a name cut by the old upload reader shows without the stray quote; nothing left → the count line.
   assert.equal(m.memoLine({raw_text:'', attachments:[{file_name:'"회의록'}]}), '첨부: 회의록');
   assert.equal(m.memoLine({raw_text:'', attachments:[{file_name:'"'}]}), '첨부 1개');

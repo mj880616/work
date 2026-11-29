@@ -194,7 +194,7 @@ function paint(host, where) {
   box.dataset.gsWhere = where;
   const statusLine = el('div', 'gs-status'); statusLine.setAttribute('role', 'status'); statusLine.setAttribute('aria-live', 'polite');
   if (state.phase === 'idle') {
-    statusLine.textContent = word('두 글자 이상 입력하면 업데이트·노트·할 일·자료실·사업 보고·일정을 함께 찾아요.');
+    statusLine.textContent = word('두 글자 이상 입력하면 잊지 말기·노트·할 일·자료실·사업 보고·일정을 함께 찾아요.');
     box.append(statusLine);
     const recent = recentNode(where); if (recent) box.append(recent);
     host.append(box); return;

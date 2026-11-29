@@ -223,7 +223,7 @@ test('FEAT-1029 ⑤ telegram candidates: one feed read adds the room; a failed r
   const feed=calls.find(c=>c.path.includes('app_feed_items')).path;
   assert.match(feed,/workspace_id=eq\.w&source=eq\.telegram&id=in\.\(c0000000-0000-4000-8000-000000000021\)&select=id,room_key,room_label/);
   assert.equal(mod.sourceText(r.rows[1]),'텔레그램 · 가상 간부방');
-  assert.equal(mod.sourceText(r.rows[0]),'업데이트');
+  assert.equal(mod.sourceText(r.rows[0]),'잊지 말기');
   assert.equal(mod.sourceText({source_kind:'telegram'}),'텔레그램');
   assert.equal(mod.validCandidate(tgRow),true);
   // no telegram row → no feed read
