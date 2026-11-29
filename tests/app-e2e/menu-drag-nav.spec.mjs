@@ -36,7 +36,10 @@ async function drag(page,from,x,y){
   await page.mouse.up();
 }
 // MULTI-하단바기본노트·S68-37: 새 계정(저장값 없음) PC 위 줄 = 하단바 기본(노트·일정·자료실·사진) 뒤 위 메뉴(잊지 말기부터). 다른 시험은 운영자 저장값(OPERATOR_MENU_LAYOUT)으로 연다.
-const DEFAULT_MAIN=['note','calendar','library','photos','basket','reading','team','meetings','files','brief','outside']; // S71-61: HWP 편집은 메뉴가 아님
+// NAV-조직사업합침: 운영자 저장값의 하단바 사업 관리·조직 관리 두 칸이 한 칸으로 합쳐져 한 칸이 빈다. '하단바가 가득 차면 거절'을 보는 시험은
+// 그 빈 칸에 [저장한 글]을 둔 가득 찬 하단바로 연다(나머지는 운영자 저장값 그대로).
+const FULL_BAR={bar:['home','basket','calendar','team','reading'],rest:['note','library','files','brief','hwp','pages','photos','outside','bottom','calls','telegram','arsenal']};
+const DEFAULT_MAIN=['note','calendar','library','photos','basket','reading','team','files','brief','outside']; // S71-61: HWP 편집은 메뉴가 아님
 const DEFAULT_TAIL=['calls','telegram','arsenal'];
 
 for(const width of [1280,1440]){
@@ -67,14 +70,14 @@ for(const width of [1280,1440]){
     await expect(photos).not.toHaveClass(/re-dragging/);
     await expect(nav(page).locator('.re-drop-before,.re-drop-end')).toHaveCount(0);
     // PC 위 줄은 메뉴 편집 창 미리보기와 같은 규칙(하단바 칸 메뉴가 위, 위 메뉴가 그 아래)이다. 위 메뉴 안 순서는 끌어 놓은 대로.
-    const main=['note','calendar','library','photos','basket','reading','team','meetings','brief','files','outside'];
+    const main=['note','calendar','library','photos','basket','reading','team','brief','files','outside'];
     await expect.poll(()=>pcOrder(page)).toEqual({main,tail:DEFAULT_TAIL});
     // 서버 저장 모양은 {bar, rest}뿐(DB 검사가 받는 모양 그대로)이고, 하단바 칸은 그대로다.
-    await expect.poll(()=>prefs.value?.menu_layout?.rest).toEqual(['basket','reading','team','meetings','brief','files','outside','bottom','calls','telegram','arsenal']);
+    await expect.poll(()=>prefs.value?.menu_layout?.rest).toEqual(['basket','reading','team','brief','files','outside','bottom','calls','telegram','arsenal']);
     expect(prefs.value.menu_layout.bar).toEqual(['home','note','calendar','library','photos']);
     expect(Object.keys(prefs.value.menu_layout).sort()).toEqual(['bar','rest']);
     // 폰 [메뉴] 창에도 같은 순서(같은 저장값).
-    await expect.poll(()=>sheetOrder(page)).toEqual(['basket','reading','team','meetings','brief','files','outside','LINE','calls','telegram','arsenal']);
+    await expect.poll(()=>sheetOrder(page)).toEqual(['basket','reading','team','brief','files','outside','LINE','calls','telegram','arsenal']);
 
     // 새로고침(다른 기기와 같은 길: 서버에서 다시 읽음)해도 그대로.
     await page.reload();
@@ -95,7 +98,7 @@ for(const width of [1280,1440]){
     const modal=page.locator('#menuEditModal');
     await expect(modal).toBeVisible();
     await expect.poll(()=>modal.locator('[data-reorder-list="rest"] [data-reorder-id]').evaluateAll(rows=>rows.map(row=>row.dataset.reorderId)))
-      .toEqual(['basket','reading','team','meetings','brief','files','outside']);
+      .toEqual(['basket','reading','team','brief','files','outside']);
     await modal.locator('[data-menu-edit-reset]').click();
     await expect.poll(()=>prefs.value?.menu_layout??null).toBeNull();
     await modal.locator('[data-close="menuEditModal"]').click();
@@ -107,24 +110,24 @@ test('PC 왼쪽 메뉴 끌기: 맨 아래 묶음으로 옮기고 다시 위 줄�
   test.setTimeout(90000);
   await page.setViewportSize({width:1280,height:900});
   const errors=[];page.on('pageerror',e=>errors.push(e.message));
-  const {prefs}=await openHome(page,{features:OPERATOR_MENU_FEATURES});
+  const {prefs}=await openHome(page,{features:OPERATOR_MENU_FEATURES,menuLayout:FULL_BAR});
   const spacer=nav(page).locator('.sidebar-spacer');
   // 빈 공간 아래쪽 반에 놓으면 맨 아래 묶음 맨 앞.
   const sb=await spacer.boundingBox();
   await drag(page,head(page,'photos'),sb.x+sb.width/2,sb.y+sb.height-2);
-  await expect.poll(()=>pcOrder(page)).toEqual({main:['basket','calendar','meetings','team','note','library','files','brief','outside','reading'],tail:['photos','calls','telegram','arsenal']});
+  await expect.poll(()=>pcOrder(page)).toEqual({main:['basket','calendar','team','reading','note','library','files','brief','outside'],tail:['photos','calls','telegram','arsenal']});
   await expect(head(page,'photos')).toHaveClass(/nav-feed-first/);
-  await expect.poll(()=>prefs.value?.menu_layout?.rest).toEqual(['note','library','files','brief','outside','reading','bottom','photos','calls','telegram','arsenal']);
+  await expect.poll(()=>prefs.value?.menu_layout?.rest).toEqual(['note','library','files','brief','outside','bottom','photos','calls','telegram','arsenal']);
   // 맨 아래 묶음의 [통화]를 위 줄 [자료실] 위쪽으로: 위 메뉴로 들어가고 하단바 칸은 그대로(하단바 칸은 메뉴들 사이에 놓을 때만 바뀐다).
   const library=await head(page,'library').boundingBox();
   await drag(page,head(page,'calls'),library.x+library.width/2,library.y+2);
-  await expect.poll(()=>pcOrder(page)).toEqual({main:['basket','calendar','meetings','team','note','calls','library','files','brief','outside','reading'],tail:['photos','telegram','arsenal']});
-  expect(prefs.value.menu_layout.bar).toEqual(['home','basket','calendar','meetings','team']);
+  await expect.poll(()=>pcOrder(page)).toEqual({main:['basket','calendar','team','reading','note','calls','library','files','brief','outside'],tail:['photos','telegram','arsenal']});
+  expect(prefs.value.menu_layout.bar).toEqual(['home','basket','calendar','team','reading']);
   // 하단바 칸(홈 포함 5칸)이 가득 찬 채 하단바 칸 메뉴들 사이로 [자료실]을 끌면 옮기지 않고 한 줄로 알려 준다.
   const calendar=await head(page,'calendar').boundingBox();
   await drag(page,head(page,'library'),calendar.x+calendar.width/2,calendar.y+2);
   await expect(page.locator('#toast')).toContainText('하단바');
-  expect((await pcOrder(page)).main).toEqual(['basket','calendar','meetings','team','note','calls','library','files','brief','outside','reading']);
+  expect((await pcOrder(page)).main).toEqual(['basket','calendar','team','reading','note','calls','library','files','brief','outside']);
   // 옮기기가 거절돼 줄이 그대로여도, 끌었다 놓은 줄의 화면은 열리지 않는다(끌기 뒤 따라오는 클릭은 문서 위임 클릭보다 먼저 삼킨다).
   await page.waitForTimeout(250);
   expect(await route(page)).toBe('home');
@@ -135,11 +138,11 @@ test('PC 왼쪽 메뉴 끌기: 맨 아래 묶음으로 옮기고 다시 위 줄�
   await page.mouse.up();
   await page.waitForTimeout(250);
   expect(await route(page)).toBe('home');
-  expect((await pcOrder(page)).main).toEqual(['basket','calendar','meetings','team','note','calls','library','files','brief','outside','reading']);
+  expect((await pcOrder(page)).main).toEqual(['basket','calendar','team','reading','note','calls','library','files','brief','outside']);
   // [일정]을 끌면 아래 달력·할 일·일기가 붙은 채 같이 움직인다(그 셋끼리 순서 바꾸기는 없다).
   const files=await head(page,'files').boundingBox();
   await drag(page,head(page,'calendar'),files.x+files.width/2,files.y+files.height-2);
-  await expect.poll(()=>prefs.value?.menu_layout?.bar).toEqual(['home','basket','meetings','team']);
+  await expect.poll(()=>prefs.value?.menu_layout?.bar).toEqual(['home','basket','team','reading']);
   const unit=await nav(page).evaluate(root=>{
     const h=root.querySelector('.nav-btn[data-reorder-id="calendar"]'),sub=h.nextElementSibling;
     return {sub:sub?.classList.contains('nav-sub'),labels:[...sub.querySelectorAll('a')].map(a=>a.textContent.trim())};
@@ -158,14 +161,14 @@ test('PC 왼쪽 메뉴: 키보드 Alt+↑·↓로 한 칸 옮기고 포커스는
   test.setTimeout(90000);
   await page.setViewportSize({width:1280,height:900});
   const errors=[];page.on('pageerror',e=>errors.push(e.message));
-  const {prefs}=await openHome(page,{features:OPERATOR_MENU_FEATURES});
+  const {prefs}=await openHome(page,{features:OPERATOR_MENU_FEATURES,menuLayout:FULL_BAR});
   const files=head(page,'files');
   await files.focus();
   await page.keyboard.press('Alt+ArrowDown');
-  await expect.poll(()=>prefs.value?.menu_layout?.rest).toEqual(['note','library','brief','files','photos','outside','reading','bottom','calls','telegram','arsenal']);
+  await expect.poll(()=>prefs.value?.menu_layout?.rest).toEqual(['note','library','brief','files','photos','outside','bottom','calls','telegram','arsenal']);
   await expect(files).toBeFocused();
   await page.keyboard.press('Alt+ArrowUp');await page.keyboard.press('Alt+ArrowUp');
-  await expect.poll(()=>prefs.value?.menu_layout?.rest).toEqual(['note','files','library','brief','photos','outside','reading','bottom','calls','telegram','arsenal']);
+  await expect.poll(()=>prefs.value?.menu_layout?.rest).toEqual(['note','files','library','brief','photos','outside','bottom','calls','telegram','arsenal']);
   await expect(files).toBeFocused();
   // 위 메뉴 맨 위 줄에서 위로 = 하단바 칸 끝으로 넘어가는데 하단바가 가득이라 옮기지 않고 한 줄로 알린다. 일반 화살표·다른 조합은 아무 일도 하지 않는다.
   const before=JSON.stringify(prefs.value);
@@ -178,8 +181,8 @@ test('PC 왼쪽 메뉴: 키보드 Alt+↑·↓로 한 칸 옮기고 포커스는
   await head(page,'arsenal').focus();await page.keyboard.press('Alt+ArrowDown');
   expect(JSON.stringify(prefs.value)).toBe(before);
   // 위 메뉴 끝 줄에서 아래로 = 맨 아래 묶음 맨 위, 맨 아래 묶음 첫 줄에서 위로 = 위 메뉴 맨 끝(메뉴 편집 창 화살표와 같은 규칙).
-  await head(page,'reading').focus();await page.keyboard.press('Alt+ArrowDown');
-  await expect.poll(()=>pcOrder(page)).toMatchObject({tail:['reading','calls','telegram','arsenal']});
+  await head(page,'outside').focus();await page.keyboard.press('Alt+ArrowDown');
+  await expect.poll(()=>pcOrder(page)).toMatchObject({tail:['outside','calls','telegram','arsenal']});
   await page.keyboard.press('Alt+ArrowUp');
   await expect.poll(()=>pcOrder(page)).toMatchObject({tail:DEFAULT_TAIL});
   expect(errors).toEqual([]);
@@ -234,7 +237,7 @@ test('폰 [메뉴] 창: 줄을 끌어 위 메뉴 순서를 바꾸고 아래 붙�
   await expect(page.locator('#mobileMenu')).toBeVisible();
   expect(await route(page)).toBe('home');
   await expect.poll(()=>prefs.value?.menu_layout?.rest).toEqual(['note','photos','library','files','brief','outside','reading','bottom','calls','telegram','arsenal']);
-  expect(prefs.value.menu_layout.bar).toEqual(['home','basket','calendar','meetings','team']);
+  expect(prefs.value.menu_layout.bar).toEqual(['home','basket','calendar','team']);
   // 선 아래(아래 붙는 메뉴 첫 줄 자리)로 [브리핑 룸]을 끌면 아래 붙는 메뉴로 옮겨진다.
   const calls=await steady(page,item('calls'));
   await drag(page,item('brief'),calls.x+6,calls.y+calls.height/2);

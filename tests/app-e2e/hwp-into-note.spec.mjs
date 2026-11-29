@@ -61,7 +61,7 @@ for(const width of [390,1280]){
     await expect(page.locator('#mobileMenu [data-view="hwp"], .mobile-tabs [data-view="hwp"]')).toHaveCount(0);
     // 저장값의 다른 순서는 그대로(hwp 자리만 빠짐).
     const nav=await page.locator('#appView>.app-nav .nav-btn[data-view],#appView>.app-nav .nav-btn[data-basket-kind-nav]').evaluateAll(rows=>rows.map(r=>r.dataset.view||r.dataset.basketKindNav).filter(v=>v!=='home'));
-    expect(nav.slice(0,10)).toEqual(['basket','calendar','meetings','team','note','library','files','brief','photos','outside']);
+    expect(nav.slice(0,9)).toEqual(['basket','calendar','team','note','library','files','brief','photos','outside']); // NAV-조직사업합침: 사업 관리·조직 관리 한 칸
     await accountButton(page).click();
     const panel=page.locator(width<=760?'#mobileMenu':'#sidebarAccountPanel');
     await expect(panel).toBeVisible();
