@@ -47,7 +47,7 @@ for (const width of [412, 690, 1280]) test(`${width}: 메뉴 [파일](하위 업
   expect(names.filter(t => t === '읽기')).toHaveLength(1);
   for (const gone of GONE) expect(names, `메뉴 칸에 '${gone}' 없음`).not.toContain(gone);
   if (width > 760) {
-    await expect(pcSubs(page, 'files')).toHaveText(['업무 자료']);
+    await expect(pcSubs(page, 'files')).toHaveText(['업무 자료', '브리핑 룸']); // NAV-파일안브리핑
     await expect(pcSubs(page, 'read')).toHaveText(['읽을 거리', '저장한 글', '아스날']);
     // 하위 줄 모양은 [일정] 아래 줄과 같은 부품(.nav-sub-btn).
     await expect(page.locator('#appView > .app-nav [data-nav-sub="read"]')).toHaveClass(/nav-sub/);
@@ -62,7 +62,7 @@ for (const width of [412, 690, 1280]) test(`${width}: 메뉴 [파일](하위 업
     await expect(pcHead(page, 'files')).toHaveClass(/active/);
     await pcSubs(page, 'files').filter({ hasText: '업무 자료' }).click();
   } else {
-    await expect(strip(page, 'files').locator('button')).toHaveText(['파일', '업무 자료']);
+    await expect(strip(page, 'files').locator('button')).toHaveText(['파일', '업무 자료', '브리핑 룸']); // NAV-파일안브리핑
     await expect(strip(page, 'files').locator('button').first()).toHaveAttribute('aria-pressed', 'true');
     await strip(page, 'files').locator('[data-view="library"]').click();
   }
@@ -73,7 +73,7 @@ for (const width of [412, 690, 1280]) test(`${width}: 메뉴 [파일](하위 업
     await expect(pcSubs(page, 'files').first()).toHaveAttribute('aria-current', 'page');
     await expect(page.locator('[data-topline-where]')).toHaveText(/파일\s*업무 자료/);
   } else {
-    await expect(strip(page, 'library').locator('button')).toHaveText(['파일', '업무 자료']);
+    await expect(strip(page, 'library').locator('button')).toHaveText(['파일', '업무 자료', '브리핑 룸']);
     await expect(strip(page, 'library').locator('[data-view="library"]')).toHaveAttribute('aria-pressed', 'true');
     await expect(page.locator('#appView .mobile-tabs > button[data-menu-id="files"]')).toHaveAttribute('aria-current', 'page');
     await expect(page.locator('#appView > .mobile-shell-header [data-mobile-view-name]')).toHaveText('업무 자료'); // 머리줄은 그 화면 이름(찾기 칸 '업무 자료에서 찾기'와 같게)
@@ -127,7 +127,7 @@ for (const width of [412, 1280]) test(`${width}: 운영자 기능이 없는 계�
   for (const gone of GONE) expect(names).not.toContain(gone);
   if (width > 760) {
     await expect(pcSubs(page, 'read')).toHaveText(['저장한 글']);
-    await expect(pcSubs(page, 'files')).toHaveText(['업무 자료']);
+    await expect(pcSubs(page, 'files')).toHaveText(['업무 자료', '브리핑 룸']);
   }
   await openMenuItem(page, width, 'read');
   await expectView(page, 'reading');
@@ -204,5 +204,5 @@ for (const features of [[], ['arsenal', 'calls', 'files', 'outside', 'telegram']
   await page.waitForTimeout(800);
   const seen = await page.evaluate(() => [...new Set(window.__menuSeen)]);
   expect(seen).toHaveLength(1);
-  expect(seen[0]).toBe(features.length ? '9:3:outside:4' : '9:1:reading:4');
+  expect(seen[0]).toBe(features.length ? '8:3:outside:3' : '8:1:reading:3'); // NAV-파일안브리핑: 브리핑 룸 칸 없음(메뉴 칸 8, [메뉴] 창 3)
 });
