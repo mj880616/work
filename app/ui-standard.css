@@ -1961,6 +1961,8 @@ body:has(.modal:not(.hidden):not([role="region"]), #appView .view-panel:not(.hid
   #appView :is(#teamView,#meetingsView):not(.hidden) > :is([data-orgbiz-tabs],.screen-line-slot){ flex:none; }
   #appView #teamView:not(.hidden) > .screen-line-slot{ margin-top:0; margin-right:0; margin-left:auto; }
   #appView #meetingsView:not(.hidden) > .report-top{ flex:1 0 auto; width:auto; }
+  /* ② 사업 관리 거르기 단추 하나(report-filter-chip.js가 PC에서 늘 단추 하나): 창 안 줄은 종류·사업영역·기간 — 보기 줄(이름 칸 포함)은 큰 탭 안 메뉴가 맡아 없다. */
+  #appView #reportTop #reportFilterBar > .report-filter-name[data-filter-name="view"]{ display:none; }
 }
 
 /* ===== UI-요청상자통일(S52-09, 요청함 11/07 10:52, 시안 docs/design/mockups/home-asks-box.html 명진 'ㅇ') =====

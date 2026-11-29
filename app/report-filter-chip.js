@@ -1,6 +1,7 @@
 // S67-75 UI-걸러보기칩하나(2026-11-21 명진 18:33 A안, 16:18 "사업영역 전체 박스 짤림" → PR 2847 흐림은 18:27 "이게 의도된 거라고?"로 걷어냄).
 // 폰(~760px) 사업 관리 윗줄(앱 머리 줄, BIZ-머리한줄 S71-23) = [아이콘][사업 관리][걸러보기 칩 하나 ▾] n건 … 찾기 [+]. 고르기 상자 네 개(종류·사업영역·기간·보기)가 그 줄에
-// 다 들어가지 않을 때만 칩 하나로 묶고, 다 들어가면(폴드 펼침 등) 지금처럼 네 개 그대로다. 넓은 화면(761px~)은 늘 네 개.
+// 다 들어가지 않을 때만 칩 하나로 묶고, 다 들어가면(폴드 펼침 등) 지금처럼 네 개 그대로다. 넓은 화면(761px~)은 늘 단추 하나(ORG-탭안보기메뉴 ②,
+// 큰 탭 줄 오른쪽 — 창 안은 종류·사업영역·기간, 보기는 큰 탭 안 메뉴가 맡음).
 // - 상태 주인은 그대로 team.js다: 값은 네 <select>(#reportKindSelect·#reportAreaSelect·#reportPeriodPick 안 [data-report-period]·#reportViewSelect)에
 //   있고, 고르면 그 상자의 change → team.js가 반영·저장한다. 이 모듈은 상자를 읽어 칩 글자를 쓰고(team.js가 상자를 그린 뒤 paint()를 부름),
 //   칩을 누르면 그 상자 줄(.report-kind-bar) 자체를 칩 바로 아래 작은 창으로 띄울 뿐이다(새 상태·복사한 상자 없음).
@@ -8,7 +9,7 @@
 //   하나를 고르면 바로 반영되고 창은 닫힌다(공용 고르기 창과 같음, [기간 정하기]·[주차 선택]이 아래 기간 줄에 여는 작은 창도 가리지 않음).
 //   바깥 누르기·Esc·뒤로 가기로도 닫히고, 상자의 작은 목록(select-menu.js)이 떠 있는 동안은 그 목록이 먼저다.
 import {isWide,placeAnchored,followAnchor,clearAnchored,bottomInset} from './anchored-popup.js';
-import {filterChipText,selectedLabel,periodFiltered,FILTER_CHIP_ALL} from './report-filter-chip-model.mjs';
+import {filterChipText,filterButtonText,selectedLabel,periodFiltered,FILTER_CHIP_ALL} from './report-filter-chip-model.mjs';
 
 const KEY='kptuReportFilter';
 const $=s=>document.querySelector(s);
@@ -31,7 +32,9 @@ function parts(){
 // 넘치면(긴 사업영역 이름 등) 칩 글자가 끝 말줄임(CSS, 칩 자리가 줄어듦). 예전 S71-10 단계(요일 빼기·건수 짧게)는 거뒀다.
 function layout(){
   const top=topEl(),bar=barEl(),chip=chipEl();if(!top||!bar||!chip)return;
-  if(open){if(isWide())close(false,false);else place();return}
+  if(open){place();return}
+  // ORG-탭안보기메뉴 ②(사용자 "B안"): PC(761px~)는 늘 단추 하나 — 큰 탭 줄 오른쪽(①에서 #reportTop이 탭과 한 줄). 상자는 단추가 여는 창 안.
+  if(isWide()){top.classList.add('is-filter-one');chip.hidden=false;return}
   // 기간 정하기·주차 고르기 창이 열려 있는 동안은 연 순간의 모양(칩 하나/상자 네 개, 줄인 단계)을 그대로 둔다 — 주 줄이 아래로 내려가
   // 고르기 자리가 넓어졌다고 칩이 상자 네 개로 바뀌면 누른 자리가 움직인다. 창이 닫히면(team.js가 다시 그림) 다시 잰다.
   if(panelOpen())return;
@@ -75,7 +78,7 @@ function bind(){
   // 고르면(상자의 change — team.js가 먼저 받아 반영) 창을 닫는다. select-menu는 제 목록을 닫은 뒤에 change를 보내므로 뒤로 가기 기록이 겹치지 않는다.
   bar.addEventListener('change',()=>{if(open)queueMicrotask(()=>close())});
   window.addEventListener('popstate',e=>{if(open&&e.state?.[KEY]!==open.id)close(true,false)});
-  window.matchMedia('(min-width:761px)').addEventListener?.('change',layout);
+  window.matchMedia('(min-width:761px)').addEventListener?.('change',()=>paintReportFilterChip()); // 폭에 따라 단추 글자 규칙도 바뀐다
   // 줄 폭이 바뀌거나(폴드 접기·펴기·창 크기) 사업 관리가 다시 보일 때 다시 잰다. 폭만 보고(높이 무시).
   // RULE-한번에그리기: 화면이 숨겨진 채 그려진 뒤(화면 불러오기가 끝나야 라우터가 보인다) 처음 보일 때 상자 네 개가 한 프레임 보였다가
   // 칩 하나로 바뀌지 않게, 다음 그림 차례(requestAnimationFrame)로 미루지 않고 ResizeObserver 알림 안에서 바로 잰다 —
@@ -90,7 +93,8 @@ export function paintReportFilterChip(){
   // 창 안 줄 앞 이름(사업영역은 사람마다 고친 이름)은 team.js renderReportSelects가 쓴다(FILTER-전체글자).
   // 이름 칸은 짝 상자(바로 뒤 select·기간 칸)와 같이 보이고 빠진다 — 상자를 그린 직후 같은 차례에 맞춘다.
   document.querySelectorAll('#reportFilterBar>.report-filter-name').forEach(n=>{const off=!!n.nextElementSibling?.hidden;if(n.hidden!==off)n.hidden=off});
-  const text=filterChipText(parts()),label=chip.querySelector('.report-filter-chip-text');
+  // PC는 보기를 큰 탭이 맡으므로 단추 글자에서 보기를 빼고 '첫 값 외 n'(filterButtonText). 폰·폴드는 지금처럼 ' · '로 잇는다.
+  const all=parts(),text=isWide()?filterButtonText(all.slice(0,3)):filterChipText(all),label=chip.querySelector('.report-filter-chip-text');
   if(label&&label.textContent!==text)label.textContent=text;
   chip.classList.toggle('is-on',text!==FILTER_CHIP_ALL);chip.setAttribute('aria-label',`걸러보기: ${text}`);
   layout();
