@@ -47,6 +47,7 @@ const slots = () => [...document.querySelectorAll('#appView [data-orgbiz-tabs]')
 function paint() {
   for (const slot of slots()) {
     slot.classList.add('orgbiz-tabs', 'ds-seg');
+    slot.classList.toggle('ds-seg-tight', !!shortQuery?.matches); // WEEKLY-머리한줄: 짧은 이름 폭은 공용 ⑤ 좁은 판(칸 여백만 좁게)
     slot.setAttribute('role', 'group');
     slot.setAttribute('aria-label', '조직·사업');
     const html = tabsHtml(slot.dataset.orgbizTabs);
