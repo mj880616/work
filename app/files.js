@@ -687,15 +687,20 @@ async function fillFolder(source, parent) {
   if (state.scope !== scope || directDone.has(dk) || !connected().includes(source)) return;
   directDone.add(dk);
   state.reading.add(key);
+  // 바로 읽기가 나무에서 바꾸는 것은 '읽는 중' 뼈대 줄(안이 아직 비어 보일 때만)과 이 폴더 개수 글자뿐이다.
+  // 그 둘이 그대로면 다시 그리지 않는다 — 열 때 그린 나무를 같은 모양으로 갈아 끼우면 누르던 줄이 사라졌다 생긴다(화면은 한 번에 최종 모양).
+  const look = () => `${state.reading.has(key) && waitShown(key)}|${countOf(source, parent)}`, was = look();
   try {
     const d = await edge('folder', {source, ...(parent ? {id: parent} : {})});
     readOk.add(dk);
     if (state.scope !== scope) return;
     state.reading.delete(key);
-    if (d?.added > 0 || d?.reload) await loadChildren(source, parent); else { recordCountsFor(source, parent, scope); paintTree(); }
+    if (d?.added > 0 || d?.reload) await loadChildren(source, parent); else { recordCountsFor(source, parent, scope); if (look() !== was) paintTree(); }
   } catch { /* 이번엔 색인 그대로. 다음 갱신이 이어 맞춘다 */ }
-  finally { if (state.reading.delete(key) && state.scope === scope) paintTree(); }
+  finally { if (state.reading.delete(key) && state.scope === scope && look() !== was) paintTree(); }
 }
+// 이 폴더 안이 아직 아무것도 없어 보이는가(그때만 바로 읽는 동안 뼈대 줄 — rootState·boxRows loading과 같은 판정).
+const waitShown = key => !state.children.get(key)?.length && !(state.files.get(key) || []).length;
 // FILES-빈폴더줄(S70-70) 원인: 나무의 저장소 맨 위는 색인(app_cloud_list)만 읽고 클라우드를 바로 읽지 않았다 — 칸이 기억한 하위 폴더로 열리면
 // 맨 위는 바로 읽기(directRead)를 거치지 않아, 색인이 아직 비었거나 읽기가 실패하면(전에는 실패도 []) 나무 상자에 '빈 폴더'만 남았다([맨 위]를 누르면 바로 읽어 다시 보임).
 // 이제 맨 위도 펼친 폴더와 같은 길(fillFolder: 색인 → 클라우드 바로 한 번)로 읽는다.
