@@ -687,9 +687,6 @@
 #appView #homeView .journal-part-has-add[data-journal-weekly="calendar"] > *,
 #appView #homeView .journal-part-has-add[data-journal-weekly="calendar"] > .journal-part-slot > *{ flex:1 1 100%; order:1; }
 #appView #homeView .journal-part-has-add[data-journal-weekly="calendar"] > .journal-weekly-sub{ flex:0 0 auto; max-width:100%; min-height:var(--ds-compact-height); display:flex; align-items:center; order:0; }
-/* WEEKLY-일정수정한줄 덧붙임(CC 11:53, weekly-tidy.md ⑤ A3 '굵은 글자 없음 · --ds-* 단계'): 5. 주요 일정 머리 줄 '11월 30일(월) ~ 12월 13일(일)'은
-   큰 굵은 소제목(2) 단계)이 아니라 줄 글자 단계·보통 굵기·흐린 색 — 폰에서 두 줄을 차지하지 않게. */
-#appView #homeView [data-journal-weekly-chapter] > .journal-part-has-add[data-journal-weekly="calendar"] > .journal-weekly-sub{ font-size:var(--ds-text-row); font-weight:var(--ds-weight-regular); color:var(--kptu-muted); line-height:1.4; }
 #appView #homeView .journal-part-has-add[data-journal-weekly="calendar"] > .journal-part-slot > .journal-part-add{ flex:0 0 auto; margin-left:auto; order:0; }
 #appView #homeView .journal-part-add-button{ position:relative; box-sizing:border-box; display:inline-flex; align-items:center; justify-content:center; height:var(--ds-compact-height); min-height:var(--ds-compact-height);
   margin:0; padding:0 8px; border:0; border-radius:var(--kptu-radius-sm); background:transparent; box-shadow:none; color:var(--kptu-primary-ink); font-size:var(--ds-compact-text); font-weight:var(--ds-weight-medium); line-height:1; white-space:nowrap; }

@@ -5145,7 +5145,7 @@ for(const [width,height] of [[412,900],[1280,900]])test(`WEEKLY-일정수정한�
 
 // WEEKLY-일정수정한줄 덧붙임(CC 11:53 — 실기기 갤럭시 폴드 접힘 11:52 캡처): 수정 상자를 열면 상자가 화면 오른쪽 밖으로 나가 [참석]·[저장]이 잘리고
 // 목록 전체의 날짜 칸이 한 글자 폭으로 눌려 세로로 감기던 것. 폰 360·412에서 긴 참석·장소가 든 줄을 열어도 가로 넘침 없음 · 날짜 칸 글자 한 줄 ·
-// [저장]·[참석]이 화면 안 · 머리 줄('11월 30일(월) ~ …')은 굵지 않은 작은 단계 글자(weekly-tidy.md ⑤ A3). 이름·글은 모두 합성.
+// [저장]·[참석]이 화면 안 · 머리 줄('11월 30일(월) ~ …')은 한 줄. 이름·글은 모두 합성.
 for(const [width,height] of [[360,800],[412,900]])test(`WEEKLY-일정수정한줄: 수정 상자를 열어도 가로 넘침 없음 · 날짜 칸 한 줄 ${width}`,async({page},info)=>{
  const f=await memoryFixture(page,{width,height,events:[
   {id:'am',title:'가상 아침 회의',location:'가상 회의실',start:'2026-10-12T09:00:00+09:00',end:'2026-10-12T10:00:00+09:00',calendarId:'c'},
@@ -5156,8 +5156,9 @@ for(const [width,height] of [[360,800],[412,900]])test(`WEEKLY-일정수정한�
  await openJournal(page,width);await openWeekly(page);await openDraft(page);
  const cal=weekly(page,'calendar'),day=cal.locator('tr[data-journal-schedule-day="2026-10-13"]');
  await expect(day).toHaveCount(1);
- const head=await cal.locator(':scope > .journal-weekly-sub').evaluate(h=>{const cs=getComputedStyle(h);return {weight:+cs.fontWeight,size:parseFloat(cs.fontSize),body:parseFloat(getComputedStyle(h.closest('[data-journal-weekly="calendar"]').querySelector('.journal-sched-title')).fontSize)};});
- expect.soft(head.weight).toBeLessThanOrEqual(400);expect.soft(head.size).toBeLessThanOrEqual(head.body); // 머리 줄은 굵지 않은 줄 글자 단계
+ // 머리 줄('10월 12일(월) ~ 10월 25일(일)')은 한 줄(굵기·크기는 1) 소제목 단계 그대로 — WEEKLY-제목서식 시험이 지킴).
+ const head=await cal.locator(':scope > .journal-weekly-sub').evaluate(h=>{const range=document.createRange();range.selectNodeContents(h);return new Set([...range.getClientRects()].map(x=>Math.round(x.top))).size;});
+ expect.soft(head,'머리 줄 한 줄').toBe(1);
  await day.evaluate(e=>e.scrollIntoView({block:'center'}));
  await pressMore(day,'[data-journal-schedule-fix]');
  const form=schedForm(page);await expect(form).toBeVisible();
