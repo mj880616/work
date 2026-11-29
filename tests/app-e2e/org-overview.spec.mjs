@@ -5,7 +5,7 @@ import {installViewPrefsServer} from './helpers/view-prefs-server.mjs';
 import {answerAsk} from './helpers/small-notice.mjs';
 // ORG-기록하나로 O-4(설계 docs/design/record-one.md 2-5~2-9·4절): 담당조직 [전체 표] '이번 주 조직보고' = 조직보고 창(record-window-view.js).
 // 조직 칸 = 지난 3주~앞 2주의 조직 기록 줄 + 그 조직과 연결된 구글 캘린더 일정 줄(작은 '일정'), 조직당 7줄·'지난 기록 n' 접기·[넣기],
-// 줄 ⋯ [보고용으로 수정]·[보고에서 빼기](뺀 줄 n·되돌리기, 다음 주에도 빠짐)·[기록 열기], [+ 쓰기] = 그 조직 기록 한 줄.
+// 줄 ⋯ [수정](보고용 글)·[보고에서 빼기](뺀 줄 n·되돌리기, 다음 주에도 빠짐)·[기록 열기], [+ 쓰기] = 그 조직 기록 한 줄.
 // 확정한 주 = 개인 확정본 사진 + 흐린 '확정 뒤 추가'. 전환 주(11.9) 앞 = 옛 주별 조직보고 표 읽기 전용. 서버는 가짜, 이름은 모두 합성 값.
 // 시계는 2026-11-17(화) → 이번 주 = 11.16~11.22(옛 주 시험만 2026-10-06).
 const SB='https://xmlkxfjeagycwttklxjw.supabase.co',stamp='2026-09-15T01:00:00Z',owner='home-test',W='2026-11-16',NOW='2026-11-17T01:00:00Z';
@@ -31,6 +31,7 @@ async function fixture(page,{width,records=[],marks=[],snaps=[],events=[],calFai
   const req=route.request(),q=new URL(req.url()).searchParams;
   if(req.method()==='POST'){const b=req.postDataJSON();db.posts.push(b);const row={id:uid(),created_at:'2026-11-17T01:00:05Z',detail_text:null,doc:null,end_day:null,source_kind:null,...b};db.records.push(row);return json(route,[row],201)}
   if(req.method()==='DELETE'){const id=(q.get('id')||'').replace(/^eq\./,''),org=(q.get('organization_id')||'').replace(/^eq\./,'');db.deletes.push({id,org,select:q.get('select'),prefer:req.headers()['prefer']||''});const hit=db.records.filter(r=>r.id===id&&r.organization_id===org);db.records=db.records.filter(r=>!hit.includes(r));return json(route,hit.map(r=>({id:r.id})))}
+  if(req.method()==='PATCH'&&db.failPatch)return json(route,{message:'down'},500);
   if(req.method()==='PATCH'){const b=req.postDataJSON(),id=(q.get('id')||'').replace(/^eq\./,'');db.patches=[...(db.patches||[]),{id,...b}];const hit=db.records.filter(r=>r.id===id);hit.forEach(r=>Object.assign(r,b));return json(route,hit)}
   if(dayNoneOff&&(q.get('select')||'').includes('day_none'))return json(route,{code:'42703',message:'column app_suborganization_updates.day_none does not exist'},400);
   const org=q.get('organization_id')||'',ids=org.startsWith('eq.')?[org.slice(3)]:org.replace(/^in\.\(|\)$/g,'').split(',');
@@ -40,6 +41,7 @@ async function fixture(page,{width,records=[],marks=[],snaps=[],events=[],calFai
  await page.route(u=>u.origin===SB&&u.pathname==='/rest/v1/app_report_line_marks',async route=>{
   const req=route.request(),q=new URL(req.url()).searchParams,m=req.method(),eq=k=>(q.get(k)||'').replace(/^eq\./,'');
   if(m==='GET'){const lte=(q.get('week_start')||'').replace(/^lte\./,'');return json(route,db.marks.filter(r=>r.week_start<=lte))}
+  if(db.failMarks)return json(route,{message:'down'},500);
   if(m==='POST'){const b=req.postDataJSON();db.markWrites.push({m,...b});const row={id:uid(),report_body:null,choice:null,detail:null,updated_at:NOW,...b};db.marks.push(row);return json(route,[row],201)}
   if(m==='PATCH'){const b=req.postDataJSON();db.markWrites.push({m,id:eq('id'),...b});const hit=db.marks.filter(r=>r.id===eq('id'));hit.forEach(r=>Object.assign(r,b));return json(route,hit)}
   if(m==='DELETE'){db.markWrites.push({m,id:eq('id')});db.marks=db.marks.filter(r=>r.id!==eq('id'));return route.fulfill({status:204,body:''})}
@@ -144,8 +146,8 @@ for(const width of [390,884,1280])test(`[전체 표] 조직보고 창: 쓰기 �
  expect(db.markWrites.at(-1)).toMatchObject({m:'DELETE'});
  await expect(shown(oa(page))).toHaveCount(3);
  await expect(oa(page).locator('[data-rw-fold="out"]')).toHaveCount(0);
- // 보고용으로 수정 → 보고용 글이 보이고(✓ 표시는 없음, 명진 11/10 22:30), 원래 기록은 그대로.
- await menu(page,oa(page),'합성 교섭 상견례','보고용으로 수정');
+ // [수정](보고용 글) → 보고용 글이 보이고(✓ 표시는 없음, 명진 11/10 22:30), 원래 기록은 그대로.
+ await menu(page,oa(page),'합성 교섭 상견례','수정');
  await expect(body).toBeFocused();
  await body.fill('합성 교섭 상견례(보고용)');await body.press('Enter');
  await expect(status(page)).toHaveText('저장했어요.');
@@ -210,7 +212,7 @@ test('[전체 표] 일정을 못 읽어도 기록 줄은 보임',async({page})=>
  expect(errors).toEqual([]);
 });
 
-// S67-30 B(요청함 11/20 13:07 '투쟁사업장 현황 내용 수정이 안되네'): 확정한 주도 줄 ⋯([보고용으로 수정]·[보고에서 빼기]·[원문 보기] 등)과 [+ 쓰기]가 있다.
+// S67-30 B(요청함 11/20 13:07 '투쟁사업장 현황 내용 수정이 안되네'): 확정한 주도 줄 ⋯([수정](보고용 글)·[보고에서 빼기]·[원문 보기] 등)과 [+ 쓰기]가 있다.
 // 확정 뒤 바꾼 보고용 글·뺀 줄은 사진 줄 위에 보이고(사진 원본은 그대로), 확정 뒤 쓴 기록은 흐린 '확정 뒤 추가'. 옛 주만 읽기 전용(아래 시험).
 test('[전체 표] 확정한 주 = 개인 확정본 사진 + 흐린 확정 뒤 추가, 확정 뒤에도 고치기·더하기·빼기',async({page})=>{
  const a=U(OA,'2026-11-11','합성 확정 전 줄',{created_at:'2026-11-10T00:00:00Z'}),b=U(OA,'2026-11-12','합성 확정 뒤 줄',{created_at:'2026-11-14T00:00:00Z'});
@@ -224,8 +226,8 @@ test('[전체 표] 확정한 주 = 개인 확정본 사진 + 흐린 확정 뒤 �
  await expect(oa(page).locator('.rw-after')).toContainText('합성 확정 뒤 줄');
  await expect(oa(page).locator('.rw-after .rw-after-tag')).toHaveText('확정 뒤 추가');
  await expect(page.locator('#soOverview [data-rw-add]')).toHaveCount(2); // 조직마다 [+ 쓰기]
- // 사진 줄 ⋯ [보고용으로 수정] → 그 주 표시 한 행, 사진 줄 자리에 고친 글.
- await menu(page,oa(page),'합성 보고한 글','보고용으로 수정');
+ // 사진 줄 ⋯ [수정](보고용 글) → 그 주 표시 한 행, 사진 줄 자리에 고친 글.
+ await menu(page,oa(page),'합성 보고한 글','수정');
  await oa(page).locator('[data-rw-field="body"]').fill('합성 확정 뒤 고친 글');
  await oa(page).locator('[data-rw-save]').click();
  await expect(oa(page).locator('.wl-cell > .rw-line:not(.rw-after)')).toHaveText([/합성 확정 뒤 고친 글/]);
@@ -351,83 +353,195 @@ for(const width of [390,1280])test(`[전체 표] 줄 ⋯ [기록 열기] → 조
  expect(errors).toEqual([]);
 });
 
-// RECORD-한줄 ①: 긴 기록(붙여 넣은 회의록·마크다운·표 기호)은 표에 한 줄만, 기호 없이. ⋯ [원문 보기] = 원문 그대로(작은 창, 읽기만).
-// RECORD-한줄AI요약(11/09 A안): 서버 AI 한 줄(one_line)이 있으면 표 한 줄은 그 값(제목·첫 줄이 아님), [원문 보기]는 원문 그대로. 없으면 임시 한 줄.
-for(const width of [412,1280])test(`[전체 표] AI 한 줄이 있으면 요약 한 줄, 원문은 그대로 ${width}px`,async({page})=>{
+// RECORD-한줄 ① → RECORD-수정한상자(사용자 결정 2026-11-29 07:16 "원문보기 빼"): 긴 기록(붙여 넣은 회의록·마크다운·표 기호)은 표에 한 줄만, 기호 없이.
+// 줄 ⋯에 [원문 보기]는 없고, 줄 글을 누르면 그 자리에서 원문 전체(표시 기호만 걷음, 줄바꿈 그대로)로 펼친다 — 다시 누르면 한 줄.
+// RECORD-한줄AI요약(11/09 A안): 서버 AI 한 줄(one_line)이 있으면 표 한 줄은 그 값('…'로 끝나지 않음)이고, 그 줄도 글을 누르면 원문 전체로 펼친다.
+for(const width of [412,1280])test(`[전체 표] AI 한 줄이 있으면 요약 한 줄, 글을 누르면 원문 전체 ${width}px`,async({page})=>{
  const RAW='[합성 공영화 투쟁 경과 공유 및 감사 인사]\n\n안녕하십니까. 합성 지부입니다.\n합성시는 공영화 연구용역을 직접 추진하기로 했고 내년 공영화를 위해 노력하겠다고 서약했습니다.\n연대해 주신 동지들께 감사드립니다.';
  const rec=U(OA,'2026-11-17',RAW,{one_line:'합성시 공영화 연구용역 직접 추진·내년 공영화 노력 서약, 연대 감사'}),rec2=U(OB,'2026-11-18',RAW);
- const {errors}=await fixture(page,{width,records:[rec,rec2]});
+ const {db,errors}=await fixture(page,{width,records:[rec,rec2]});
  await openTable(page);
- await expect(shown(oa(page)).locator('.wl-text')).toHaveText('합성시 공영화 연구용역 직접 추진·내년 공영화 노력 서약, 연대 감사');
+ const text=shown(oa(page)).locator('.wl-text');
+ await expect(text).toHaveText('합성시 공영화 연구용역 직접 추진·내년 공영화 노력 서약, 연대 감사');
  await expect(shown(ob(page)).locator('.wl-text')).toHaveText('[합성 공영화 투쟁 경과 공유 및 감사 인사]…');
- await menu(page,oa(page),'합성시 공영화','원문 보기');
- const sheet=page.locator('#kptuRecordSheet');
- await expect(sheet.locator('[data-record-sheet-text]')).toContainText('연대해 주신 동지들께 감사드립니다.');
+ const line=shown(oa(page));
+ await line.locator('summary').click();
+ await expect(line.locator('.row-more')).not.toContainText('원문 보기');
+ await page.keyboard.press('Escape');
+ await text.click();
+ await expect(text).toHaveAttribute('aria-expanded','true');
+ await expect(text).toContainText('연대해 주신 동지들께 감사드립니다.');
+ await expect(text).toContainText('안녕하십니까. 합성 지부입니다.');
+ await text.click();
+ await expect(text).toHaveText('합성시 공영화 연구용역 직접 추진·내년 공영화 노력 서약, 연대 감사');
+ expect(db.posts).toEqual([]);expect(db.markWrites).toEqual([]);
  expect(errors).toEqual([]);
 });
 
-// ORG-기록날짜고치기(요청함 11/10, 시안 org-record-day-edit.html): 날짜 누름·줄 ⋯ [날짜 수정] → [하루|기간|없음] + 달력 → 원래 기록 날짜만 고침(글·보고용 표시 그대로).
-for(const width of [412,1280])test(`[전체 표] 날짜 수정: 하루 11.17→11.18, 기간, 없음은 '-'만 ${width}px`,async({page})=>{
+// RECORD-수정한상자(사용자 결정 2026-11-29 06:54 "수정 하면 날짜 내용 모두 수정 가능하게 … 메뉴에서 날짜 수정은 없앰", 시안 weekly-tidy.md ⑥):
+// 줄 ⋯ = [수정][보고에서 빼기][기록 열기][기록 삭제] — [날짜 수정]·[원문 보기]·[원래 글로] 없음. [수정]·날짜 누름 = 그 줄 자리 한 상자
+// ([하루|기간|없음] + 날짜 / 보고용 글 / 흐린 안내 + [원래 글로] [취소] [저장]). [저장] 한 번에 날짜(원래 기록)·보고용 글(그 주 표시) 둘 다.
+const box=page=>page.locator('#soOverview [data-rw-edit-box]');
+const lineTop=loc=>loc.evaluate(e=>e.getBoundingClientRect().top);
+// 굵은 글자 없음: 글·칸·안내는 400 이하, 단추는 앱 공용 단추 굵기(ui-standard.css --ds-weight-medium 500, 표의 다른 [저장]과 같음)를 넘지 않는다.
+// 고른 [하루|기간|없음] 한 칸만 공용 ⑤ 보기 바꾸기 모양(ui-standard.css .ds-seg 고른 칸 --ds-weight-strong) 그대로 — 앱 어디서나 같은 고른 표시.
+const boldIn=loc=>loc.evaluate(b=>{return [b,...b.querySelectorAll('*')].filter(e=>e.textContent.trim()||e.matches('textarea,input')).filter(e=>!e.matches('.ds-seg-btn[aria-pressed="true"]')).filter(e=>Number(getComputedStyle(e).fontWeight)>(e.closest('button')?500:400)).map(e=>`${e.tagName}.${e.className}:${getComputedStyle(e).fontWeight}`)});
+for(const width of [412,884,1280])test(`[전체 표] [수정] 상자: 날짜와 글을 한 번에, 날짜만·글만, 원래 글로, 새로고침 뒤 그대로 ${width}px`,async({page})=>{
  const rec=U(OA,'2026-11-17','합성 3차 간담회 진행',{occurred_at:'2026-11-17T15:30:00+09:00',created_at:'2026-11-17T01:00:00Z'}),rec2=U(OB,'2026-11-18','합성 지회 점검 회의');
  const marks=[{id:'m-1',workspace_id:'w',week_start:W,section:'org',ref_kind:'org_update',ref_key:rec.id,report_body:'합성 3차 간담회(보고용)',choice:null,detail:null,updated_at:NOW}];
  const {db,errors}=await fixture(page,{width,records:[rec,rec2],marks});
- await openTable(page);
+ await openTable(page);await tableDrawn(page);
  const line=()=>shown(oa(page)).first();
- // ① 날짜 누름 → 하루(기본) → 11.18 저장
+ // 줄 ⋯ 구성: [수정][보고에서 빼기][기록 열기][기록 삭제] 차례, [날짜 수정]·[원문 보기]·[원래 글로] 없음
+ await line().locator('summary').click();
+ const items=line().locator('.row-more [role="menuitem"], .row-more .row-more-menu button');
+ await expect(line().locator('.row-more')).not.toContainText('날짜 수정');
+ await expect(line().locator('.row-more')).not.toContainText('원문 보기');
+ await expect(line().locator('.row-more')).not.toContainText('원래 글로');
+ const names=await line().locator('.row-more').evaluate(m=>[...m.querySelectorAll('button')].map(b=>b.textContent.trim()).filter(Boolean));
+ expect(names).toEqual(['수정','보고에서 빼기','기록 열기','기록 삭제']);
+ await page.keyboard.press('Escape');
+ // ① 날짜 누름 → 그 줄 자리 상자(날짜에 초점) → 하루 11.18만 저장(보고용 글 쓰기 없음)
+ const top=await lineTop(line());
  await line().locator('.rw-day-btn').click();
- const form=oa(page).locator('[data-rw-day-form]');
- await expect(form).toBeVisible();
- await expect(form.locator('[data-rw-mode="day"]')).toHaveAttribute('aria-pressed','true');
- await expect(form.locator('[data-rw-field="day"]')).toHaveValue('2026-11-17');
- await form.locator('[data-rw-field="day"]').fill('2026-11-18');
- await form.locator('[data-rw-save]').click();
+ await expect(box(page)).toBeVisible();
+ expect(Math.abs(await lineTop(box(page))-top)).toBeLessThanOrEqual(4);
+ // 상자 틀은 주간보고 줄 수정 칸과 한 부품(base-ui.css .row-edit-box): 1px 강조 테두리.
+ await expect(box(page)).toHaveClass(/\brow-edit-box\b/);await expect(box(page)).toHaveCSS('border-top-width','1px');
+ await expect(box(page).locator('[data-rw-mode]')).toHaveText(['하루','기간','없음']);
+ await expect(box(page).locator('[data-rw-mode="day"]')).toHaveAttribute('aria-pressed','true');
+ await expect(box(page).locator('[data-rw-mode="day"]')).toBeFocused();
+ await expect(box(page).locator('[data-rw-field="day"]')).toHaveValue('2026-11-17');
+ await expect(box(page).locator('[data-rw-field="body"]')).toHaveValue('합성 3차 간담회(보고용)');
+ await expect(box(page)).toContainText('원래 기록은 그대로 · 보고용 글만 바뀜');
+ await expect(box(page).getByRole('button',{name:'원래 글로'})).toBeVisible();
+ expect(await boldIn(box(page))).toEqual([]);
+ expect(await box(page).locator('[data-rw-save]').evaluate(b=>Math.round(b.getBoundingClientRect().height))).toBe(28);
+ await page.screenshot({path:`test-results/record-edit-box-${width}.png`});
+ await box(page).locator('[data-rw-field="day"]').fill('2026-11-18');
+ await box(page).locator('[data-rw-save]').click();
  await expect(status(page)).toHaveText('날짜를 바꿨어요.');
+ await expect(box(page)).toHaveCount(0);
  expect(db.patches.at(-1)).toEqual({id:rec.id,occurred_at:'2026-11-18T15:30:00+09:00',end_day:null,day_none:false});
+ expect(db.markWrites).toEqual([]);
  await expect(line().locator('.wl-day')).toHaveText('- 11.18.');
- await expect(line().locator('.wl-text')).toHaveText('합성 3차 간담회(보고용)'); // 보고용 글 그대로
- expect(db.records.find(r=>r.id===rec.id).raw_text).toBe('합성 3차 간담회 진행'); // 글 그대로
- // ② 줄 ⋯ [날짜 수정] → 기간 11.16~11.19
- await menu(page,oa(page),'합성 3차 간담회','날짜 수정');
- await form.locator('[data-rw-mode="range"]').click();
- await expect(form.locator('[data-rw-mode="range"]')).toHaveAttribute('aria-pressed','true');
- await form.locator('[data-rw-field="day"]').fill('2026-11-16');
- await form.locator('[data-rw-field="end_day"]').fill('2026-11-19');
- await form.locator('[data-rw-save]').click();
- await expect(line().locator('.wl-day')).toHaveText('- 11.16.~11.19.');
+ await expect(line().locator('.wl-text')).toHaveText('합성 3차 간담회(보고용)');
+ expect(db.records.find(r=>r.id===rec.id).raw_text).toBe('합성 3차 간담회 진행');
+ // ② 줄 ⋯ [수정](글에 초점) → 기간 11.16~11.19 + 글 고침 → [저장] 한 번에 둘 다
+ await menu(page,oa(page),'합성 3차 간담회','수정');
+ await expect(box(page).locator('[data-rw-field="body"]')).toBeFocused();
+ await box(page).locator('[data-rw-mode="range"]').click();
+ await box(page).locator('[data-rw-field="day"]').fill('2026-11-16');
+ await box(page).locator('[data-rw-field="end_day"]').fill('2026-11-19');
+ await box(page).locator('[data-rw-field="body"]').fill('합성 3차 간담회 결과 공유');
+ await box(page).locator('[data-rw-save]').click();
+ await expect(status(page)).toHaveText('저장했어요.');
  expect(db.patches.at(-1)).toMatchObject({occurred_at:'2026-11-16T15:30:00+09:00',end_day:'2026-11-19',day_none:false});
- // ③ 없음 → 쓴 날(11.17)에 두고 줄에는 '-'만
+ expect(db.markWrites.at(-1)).toMatchObject({m:'PATCH',id:'m-1',report_body:'합성 3차 간담회 결과 공유'});
+ await expect(line().locator('.wl-day')).toHaveText('- 11.16.~11.19.');
+ await expect(line().locator('.wl-text')).toHaveText('합성 3차 간담회 결과 공유');
+ // ③ 글만: 날짜 PATCH 없이 보고용 글만
+ const nPatch=db.patches.length;
+ await menu(page,oa(page),'합성 3차 간담회','수정');
+ await box(page).locator('[data-rw-field="body"]').fill('합성 3차 간담회 결과 공유(정리)');
+ await box(page).locator('[data-rw-field="body"]').press('Enter');
+ await expect(line().locator('.wl-text')).toHaveText('합성 3차 간담회 결과 공유(정리)');
+ expect(db.patches.length).toBe(nPatch);
+ // ④ 새로고침 뒤에도 날짜·글 그대로(서버 값)
+ await page.reload();await openTable(page);
+ await expect(line().locator('.wl-day')).toHaveText('- 11.16.~11.19.');
+ await expect(line().locator('.wl-text')).toHaveText('합성 3차 간담회 결과 공유(정리)');
+ // ⑤ [원래 글로](상자 안) → 글 칸이 원래 글로, [저장]하면 보고용 표시를 지움(원래 기록 한 줄로)
+ await menu(page,oa(page),'합성 3차 간담회','수정');
+ await box(page).getByRole('button',{name:'원래 글로'}).click();
+ await expect(box(page).locator('[data-rw-field="body"]')).toHaveValue('합성 3차 간담회 진행');
+ await expect(box(page).getByRole('button',{name:'원래 글로'})).toHaveCount(0);
+ await box(page).locator('[data-rw-save]').click();
+ await expect(line().locator('.wl-text')).toHaveText('합성 3차 간담회 진행');
+ expect(db.marks.find(m=>m.id==='m-1')?.report_body??null).toBeNull();
+ // ⑥ 없음 → 쓴 날(11.17)에 두고 줄에는 '-'만
  await line().locator('.rw-day-btn').click();
- await form.locator('[data-rw-mode="none"]').click();
- await expect(form).toContainText('날짜 없이 보고에 넣어요. 쓴 주에 보여요.');
- await form.locator('[data-rw-save]').click();
+ await box(page).locator('[data-rw-mode="none"]').click();
+ await expect(box(page)).toContainText('날짜 없이 보고에 넣어요. 쓴 주에 보여요.');
+ await box(page).locator('[data-rw-save]').click();
  await expect(line().locator('.wl-day')).toHaveText('-');
  expect(db.patches.at(-1)).toMatchObject({occurred_at:'2026-11-17T15:30:00+09:00',end_day:null,day_none:true});
- // ④ 취소는 아무것도 안 씀, 초점은 날짜로
- const n=db.patches.length;
+ // ⑦ [취소]는 아무것도 안 씀, 날짜에서 열었으면 초점은 날짜로
+ const n=db.patches.length,m=db.markWrites.length;
  await line().locator('.rw-day-btn').click();
- await form.locator('[data-rw-cancel]').click();
- await expect(form).toHaveCount(0);
+ await box(page).locator('[data-rw-field="body"]').fill('안 남길 글');
+ await box(page).locator('[data-rw-cancel]').click();
+ await expect(box(page)).toHaveCount(0);
  await expect(line().locator('.rw-day-btn')).toBeFocused();
- expect(db.patches.length).toBe(n);
+ expect(db.patches.length).toBe(n);expect(db.markWrites.length).toBe(m);
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1)).toBe(true);
  expect(errors).toEqual([]);
 });
-test('[전체 표] 날짜 수정: DB 적용 전(day_none 칸 없음)이면 없음만 감추고 하루 수정은 됨',async({page})=>{
+// 반쪽 저장 금지: 보고용 글 쓰기가 실패하면 먼저 고친 날짜를 원래대로 되돌린다(둘 다 그대로 + 한 줄 안내). 날짜 쓰기가 실패하면 글은 아예 쓰지 않는다.
+test('[전체 표] [수정] 상자: 둘 중 하나가 서버에서 실패하면 둘 다 그대로·안내',async({page})=>{
+ const rec=U(OA,'2026-11-17','합성 3차 간담회 진행',{occurred_at:'2026-11-17T15:30:00+09:00'});
+ const {db,errors}=await fixture(page,{width:412,records:[rec]});
+ await openTable(page);
+ const line=()=>shown(oa(page)).first();
+ // 글 쓰기 실패 → 날짜 PATCH 두 번(고침 → 되돌림), 기록은 처음 날짜, 상자는 열린 채 고친 글 그대로
+ db.failMarks=true;
+ await menu(page,oa(page),'합성 3차 간담회','수정');
+ await box(page).locator('[data-rw-field="day"]').fill('2026-11-18');
+ await box(page).locator('[data-rw-field="body"]').fill('합성 간담회(보고용)');
+ await box(page).locator('[data-rw-save]').click();
+ await expect(status(page)).toHaveText('저장하지 못했어요. 다시 눌러 주세요.');
+ expect(db.patches.map(p=>p.occurred_at)).toEqual(['2026-11-18T15:30:00+09:00','2026-11-17T15:30:00+09:00']);
+ expect(db.records[0].occurred_at).toBe('2026-11-17T15:30:00+09:00');
+ expect(db.marks).toEqual([]);
+ await expect(box(page).locator('[data-rw-field="body"]')).toHaveValue('합성 간담회(보고용)');
+ await box(page).locator('[data-rw-cancel]').click();
+ await expect(line().locator('.wl-day')).toHaveText('- 11.17.');
+ await expect(line().locator('.wl-text')).toHaveText('합성 3차 간담회 진행');
+ // 날짜 쓰기 실패 → 글은 쓰지 않음
+ db.failMarks=false;db.failPatch=true;
+ await menu(page,oa(page),'합성 3차 간담회','수정');
+ await box(page).locator('[data-rw-field="day"]').fill('2026-11-19');
+ await box(page).locator('[data-rw-field="body"]').fill('합성 간담회(보고용)');
+ await box(page).locator('[data-rw-save]').click();
+ await expect(status(page)).toHaveText('저장하지 못했어요. 다시 눌러 주세요.');
+ expect(db.markWrites).toEqual([]);
+ expect(db.records[0].occurred_at).toBe('2026-11-17T15:30:00+09:00');
+ expect(errors).toEqual([]);
+});
+// 일정 줄(kind=event): [수정] 상자에 날짜 칸이 없다(일정 원본은 달력), 보고용 글만.
+test('[전체 표] [수정] 상자: 일정 줄은 날짜 칸 없이 보고용 글만',async({page})=>{
+ const events=[EV('ev1','2026-11-19','합성 가 지부 대의원대회')];
+ const {db,errors}=await fixture(page,{width:412,records:[],events});
+ await openTable(page);
+ const ev=oa(page).locator('.rw-line[data-rw-kind="event"]');
+ await expect(ev).toBeVisible();
+ await expect(ev.locator('.rw-day-btn')).toHaveCount(0);
+ await menu(page,oa(page),'합성 가 지부 대의원대회','수정');
+ await expect(box(page)).toBeVisible();
+ await expect(box(page).locator('[data-rw-mode]')).toHaveCount(0);
+ await expect(box(page).locator('[data-rw-field="day"]')).toHaveCount(0);
+ await box(page).locator('[data-rw-field="body"]').fill('합성 가 지부 대의원대회(보고용)');
+ await box(page).locator('[data-rw-save]').click();
+ await expect(oa(page).locator('.rw-line[data-rw-kind="event"] .wl-text')).toHaveText('합성 가 지부 대의원대회(보고용)');
+ expect(db.markWrites.at(-1)).toMatchObject({m:'POST',ref_kind:'event',report_body:'합성 가 지부 대의원대회(보고용)'});
+ expect(db.patches||[]).toEqual([]);
+ expect(errors).toEqual([]);
+});
+test('[전체 표] [수정] 상자: DB 적용 전(day_none 칸 없음)이면 없음만 감추고 하루 수정은 됨',async({page})=>{
  const rec=U(OA,'2026-11-17','합성 3차 간담회 진행');
  const {db,errors}=await fixture(page,{width:412,records:[rec],dayNoneOff:true});
  await openTable(page);
  await expect(shown(oa(page))).toHaveCount(1);
  await shown(oa(page)).first().locator('.rw-day-btn').click();
- const form=oa(page).locator('[data-rw-day-form]');
- await expect(form.locator('[data-rw-mode]')).toHaveText(['하루','기간']);
- await form.locator('[data-rw-field="day"]').fill('2026-11-18');
- await form.locator('[data-rw-save]').click();
+ await expect(box(page).locator('[data-rw-mode]')).toHaveText(['하루','기간']);
+ await box(page).locator('[data-rw-field="day"]').fill('2026-11-18');
+ await box(page).locator('[data-rw-save]').click();
  await expect(shown(oa(page)).first().locator('.wl-day')).toHaveText('- 11.18.');
  expect(db.patches.at(-1)).toEqual({id:rec.id,occurred_at:'2026-11-18T12:00:00+09:00',end_day:null});
  expect(errors).toEqual([]);
 });
 
-// RECORD-보고용글잘림(요청함 11/10 ★급★): 직접 쓴 보고용 글은 60자로 자르지 않고 끝까지, [보고용으로 수정]을 다시 열면 글 전체가 칸에(잘린 글 아님).
+// RECORD-보고용글잘림(요청함 11/10 ★급★): 직접 쓴 보고용 글은 60자로 자르지 않고 끝까지, [수정](보고용 글)을 다시 열면 글 전체가 칸에(잘린 글 아님).
 for(const width of [412,1280])test(`[전체 표] 보고용 글은 끝까지 보이고 다시 열면 칸에 글 전체 ${width}px`,async({page})=>{
  const RAW='합성 임금교섭 결과 공유 회의를 열었다. '+'합성 원문 문장 '.repeat(12)+'원문 끝.';
  const LONG='합성 임금교섭 1차 결과: 기본급 인상안과 근속승진 기준을 지부와 함께 정리했고, 다음 교섭 전까지 조합원 설명회를 두 번 열기로 함. 마지막 문장까지 보고용.';
@@ -439,7 +553,7 @@ for(const width of [412,1280])test(`[전체 표] 보고용 글은 끝까지 보�
  await expect(line.locator('.wl-text')).toHaveText(LONG);
  await expect(line.locator('.rw-ok')).toHaveCount(0);
  // 다시 열면 칸에 보고용 글 전체 → 그대로 저장해도 뒷부분이 사라지지 않음(쓰기 없음)
- await menu(page,oa(page),'합성 임금교섭 1차 결과','보고용으로 수정');
+ await menu(page,oa(page),'합성 임금교섭 1차 결과','수정');
  const body=page.locator('#soOverview [data-rw-field="body"]');
  await expect(body).toHaveValue(LONG);
  await body.press('Enter');
@@ -447,7 +561,7 @@ for(const width of [412,1280])test(`[전체 표] 보고용 글은 끝까지 보�
  expect(db.markWrites).toEqual([]);
  // 보고용 글이 없는 긴 원문 줄: 표에는 한 줄(…), 칸에는 원문 전체(… 없음)
  await expect(shown(ob(page)).locator('.wl-text')).toHaveText(/…$/);
- await menu(page,ob(page),'합성 원문','보고용으로 수정');
+ await menu(page,ob(page),'합성 원문','수정');
  await expect(body).toHaveValue(/둘째 원문 끝\.$/);
  await body.fill('합성 둘째 줄 보고용 '+'긴 글 '.repeat(20)+'끝까지');await body.press('Enter');
  await expect(status(page)).toHaveText('저장했어요.');
@@ -457,24 +571,28 @@ for(const width of [412,1280])test(`[전체 표] 보고용 글은 끝까지 보�
  expect(errors).toEqual([]);
 });
 
-for(const width of [390,1280])test(`[전체 표] 긴 기록은 한 줄 + ⋯ [원문 보기] ${width}px`,async({page})=>{
- const RAW='## 합성 쟁의대책회의 결과 요약 (11.16)\n\n### 1. 핵심 회의 결과\n- 합성 경고파업 추진 방향으로 의견을 모음&#x20;\n\n| 구분 | 내용 |\n|---|---|\n| 교섭 | 합성 근속승진 |\n'+'합성 문장 '.repeat(30);
+for(const width of [390,1280])test(`[전체 표] 긴 기록은 한 줄 + 글을 누르면 그 자리에서 원문 전체 ${width}px`,async({page})=>{
+ const RAW='## 합성 쟁의대책회의 결과 요약 (11.16)\n\n### 1. 핵심 회의 결과\n- 합성 경고파업 추진 방향으로 의견을 모음&#x20;\n\n| 구분 | 내용 |\n|---|---|\n| 교섭 | 합성 근속승진 |\n'+'합성 문장 '.repeat(30)+'합성 원문 끝.';
  const rec=U(OA,'2026-11-17',RAW);
  const {db,errors}=await fixture(page,{width,records:[rec]});
  await openTable(page);
  const line=shown(oa(page));
  await expect(line).toHaveCount(1);
- await expect(line.locator('.wl-text')).toHaveText('합성 쟁의대책회의 결과 요약 (11.16)…');
+ const text=line.locator('.wl-text');
+ await expect(text).toHaveText('합성 쟁의대책회의 결과 요약 (11.16)…');
  expect((await oa(page).locator('.wl-cell').textContent())||'').not.toMatch(/##|\||&#x20;|합성 근속승진/);
- await menu(page,oa(page),'합성 쟁의대책회의','원문 보기');
- const sheet=page.locator('#kptuRecordSheet');
- await expect(sheet).toBeVisible();
- await expect(sheet.locator('[data-record-sheet-title]')).toHaveText('원문');
- await expect(sheet.locator('[data-record-sheet-meta]')).toContainText('합성 가 지부');
- await expect(sheet.locator('[data-record-sheet-text]')).toContainText('합성 근속승진');
- await expect(sheet.locator('[data-record-sheet-full]')).toBeHidden();
+ await line.locator('summary').click();
+ await expect(line.locator('.row-more')).not.toContainText('원문 보기');
  await page.keyboard.press('Escape');
- await expect(sheet).toBeHidden();
+ await text.click();
+ await expect(text).toHaveAttribute('aria-expanded','true');
+ await expect(text).toContainText('합성 근속승진');
+ await expect(text).toContainText('합성 경고파업 추진 방향으로 의견을 모음');
+ await expect(text).toContainText('합성 원문 끝.'); // 끝까지(자르지 않음)
+ expect(await text.textContent()).not.toMatch(/##|\|---|&#x20;/);
+ await expect(page.locator('#kptuRecordSheet')).toBeHidden(); // 작은 창은 열지 않음
+ await text.click();
+ await expect(text).toHaveText('합성 쟁의대책회의 결과 요약 (11.16)…');
  expect(db.records[0].raw_text).toBe(RAW); // 원문은 그대로
  expect(db.posts).toEqual([]);expect(db.markWrites).toEqual([]);
  expect(errors).toEqual([]);
@@ -685,7 +803,7 @@ for(const width of [412,1280])test(`[전체 표] 뺀 줄·지난 기록 줄 ⋯ 
  await expect(oa(page).locator('.rw-fold .wl-btns')).toHaveCount(0);
  await expect(oa(page).locator('.rw-fold .rw-line > .row-more')).toHaveCount(3);
  const base=(await menuTexts(shown(oa(page)).first())).filter(t=>t!=='보고에서 빼기');
- expect(base).toContain('보고용으로 수정');expect(base.at(-1)).toBe('기록 삭제');
+ expect(base).toContain('수정');expect(base).not.toContain('보고용으로 수정');expect(base.at(-1)).toBe('기록 삭제'); // WORD-수정(11/29)
  const fold1=oa(page).locator('[data-rw-fold-box="folded"] .rw-line').first(),out1=oa(page).locator('[data-rw-fold-box="out"] .rw-line').first();
  await expect(fold1.locator('.row-more')).toHaveCount(1);
  if(SHOTS)await page.screenshot({path:`${SHOTS}/org-row-more-${width}.png`});
@@ -702,12 +820,12 @@ for(const width of [412,1280])test(`[전체 표] 뺀 줄·지난 기록 줄 ⋯ 
  for(const i of [0,1,2]){const b=await lines.nth(i).boundingBox();expect(b.x+b.width).toBeLessThanOrEqual(width+1)}
  expect(errors).toEqual([]);
 });
-test('[전체 표] 뺀 줄 ⋯ [되돌리기]·지난 기록 줄 ⋯ [넣기]는 예전 단추와 같은 길(보고 표시 한 행), 뺀 줄에서도 [보고용으로 수정]',async({page})=>{
+test('[전체 표] 뺀 줄 ⋯ [되돌리기]·지난 기록 줄 ⋯ [넣기]는 예전 단추와 같은 길(보고 표시 한 행), 뺀 줄에서도 [수정](보고용 글)',async({page})=>{
  const {records,marks,outRec}=rowsFixture();
  const {db,errors}=await fixture(page,{width:1280,records,marks});
  await openTable(page);
  await oa(page).locator('[data-rw-fold="out"]').click();
- await foldMenu(oa(page),'합성 뺀 줄 하나','보고용으로 수정');
+ await foldMenu(oa(page),'합성 뺀 줄 하나','수정');
  const body=page.locator('#soOverview [data-rw-field="body"]');
  await expect(body).toBeFocused();
  await body.fill('합성 뺀 줄(보고용)');await body.press('Enter');

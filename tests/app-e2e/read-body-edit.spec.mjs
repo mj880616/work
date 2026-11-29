@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { start, openNews } from './helpers/news-server.mjs';
+import { pickNowGroup } from './helpers/now-tabs.mjs';
 // S71-68 ② READ-원문고치기(사용자 결정 2026-11-26 "읽을 거리에서 불필요한 글자 가져온 거 직접 수정 가능하게 수정 버튼 추가"),
 // READ-수정한창(사용자 요청 2026-11-28 "문단별로 창을 구분하지 말고 걍 원문 전체를 노트처럼"):
 // 글 보기 '원문 전체' ⋯ [수정] → 같은 자리에 원문 전체 한 창(노트와 같은 공용 편집기, 문단 상자·선택 칸·× 없음) → 글을 지우면 문단 삭제,
@@ -245,7 +246,7 @@ for (const width of [390, 1280]) {
       await page.locator('#mobileMenuTab').click();
       await page.locator('#mobileMenu nav button:visible', { hasText: '읽을 거리' }).click();
     } else await page.locator('#appView>.app-nav').getByRole('link', { name: '읽을 거리', exact: true }).click();
-    await page.locator('#outsideRoot').getByRole('tab', { name: '사회운동' }).click();
+    await pickNowGroup(page, 'movement');
     await page.locator(`#outsideRoot [data-os-list] [data-nw-key="outside:${P1}"] .now-open`).click();
     const nd = detail(page);
     await expect(nd.locator('[data-nd-prose] p')).toHaveCount(BLOCKS.length);

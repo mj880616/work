@@ -4,17 +4,26 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 
 globalThis.window ??= {KPTURuntime: null, addEventListener() {}};
-const {forgetCount} = await import('../app/home-summary.js');
+const {forgetOpenCount} = await import('../app/inbox-count.js');
+await import('../app/home-summary.js');
 const read = rel => readFileSync(new URL('../app/' + rel, import.meta.url), 'utf8');
 
-test('잊지 말기 한 줄 숫자(S52-20): 업데이트 미분류 + 처리 전 후보(요청 포함) + 가족 제안; 모르면 숨김', () => {
-  assert.equal(forgetCount({update: 4, todo: 2}), 6);
-  assert.equal(forgetCount({update: 0, todo: 5, family: 2}), 7);
-  // FORGET-소식합치기(명진 '넣어'): 처리 전 소식도 센다. 모르면 0.
-  assert.equal(forgetCount({update: 1, todo: 1, family: 1, news: 2}), 5);
-  assert.equal(forgetCount({update: 1, todo: 1, news: null}), 2);
-  assert.equal(forgetCount({update: null, todo: 1}), null);
-  assert.equal(forgetCount({}), null);
+test('HOME-점잊지말기만: 홈 숫자 = 잊지 말기 목록 처리 전 줄 수(공용 forgetOpenCount 한 곳); 모르면 숨김', () => {
+  const c = (n, status = 'open') => ({id: `c${n}`, status, summary: `가짜 요청 ${n}`});
+  assert.equal(forgetOpenCount({updates: 4, candidates: [c(1), c(2)]}), 6);
+  assert.equal(forgetOpenCount({updates: 0, candidates: [c(1), c(2, 'dismissed'), c(3, 'tasked')], family: [{}, {}]}), 3);
+  // 처리 전 소식(새 기준 줄만, 상대 약속 제외)도 센다. 기능이 없으면(null) 0.
+  const news = [{status: 'suggested', kind: 'ask'}, {status: 'suggested', kind: 'promise'}, {status: 'kept', kind: 'ask'}];
+  assert.equal(forgetOpenCount({updates: 1, candidates: [c(1)], family: [{}], news}), 4);
+  assert.equal(forgetOpenCount({updates: 1, candidates: [c(1)], news: null}), 2);
+  // 이미 할 일로 만든 제목은 뺀다(목록과 같은 거르기).
+  assert.equal(forgetOpenCount({updates: 0, candidates: [c(1)], taskTitles: ['가짜 요청 1']}), 0);
+  assert.equal(forgetOpenCount({updates: null, candidates: [c(1)]}), null);
+  assert.equal(forgetOpenCount({}), null);
+  // 홈과 목록이 같은 함수를 쓴다(옛 forgetCount·readInboxCount 따로 세기 없음).
+  assert.match(read('home-summary.js'), /readForgetCount\(rt,/);
+  assert.match(read('forget-list.js'), /openCount: count => forgetOpenCount\(/);
+  assert.doesNotMatch(read('home-summary.js') + read('forget-list.js') + read('inbox-count.js'), /forgetCount\(|readInboxCount|openTodos|inboxCount\(/);
 });
 
 test('홈 순서: 날짜 줄 → [하루] 카드(아래 고정 입력 막대 없음, QUICK-입력정리) → [그날 일정 | 할 일] → 오늘 한 일 → 주간 보고 재료', () => {

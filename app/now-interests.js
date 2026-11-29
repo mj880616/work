@@ -2,7 +2,7 @@ import {waitHtml, failHtml, emptyHtml} from './wait-state.js';
 import {cleanTopic, confirmedTopics, candidateRows} from './now-model.mjs';
 import {sortByName} from './name-order.mjs';
 // OUTSIDE-글상세·관심환류 ④(설계 docs/design/outside-statements.md 12.6절): '관심 주제' 칸(Now ⋯ → 관심 주제, 또는 후보가 있으면 같은 ⋯ 안 '관심 주제 후보 n' — S69-70에서 목록 위 줄을 메뉴 안으로).
-// 후보(AI가 서버에서 만듦, state='candidate', origin='ai')마다 [ㅇ 확정] [고치기] [빼기], 확정한 주제마다 [고치기] [빼기], 끝에 [+ 더하기].
+// 후보(AI가 서버에서 만듦, state='candidate', origin='ai')마다 [확정] [수정] [빼기], 확정한 주제마다 [고치기] [빼기], 끝에 [+ 더하기].
 // 주간보고 규칙과 같은 후보 → 확정(수용·수정·삭제·추가). 뺀 것은 지우지 않고 'dropped'로 남겨 서버가 같은 후보를 다시 만들지 않게 한다.
 // 저장은 모두 서버 app_now_interests(작업공간 소유자 RLS, 화면 권한: 넣기 workspace_id·topic·state·decided_at / 고치기 topic·state·decided_at·updated_at).
 // 이 칸(box)의 유일한 그리기 주인. 확정 주제 목록은 상세 '나와의 연관'과 목록 작은 표시가 읽는다(topics()).
@@ -89,11 +89,15 @@ export function createNowInterests({box, onChanged, defaults = []} = {}) {
     box?.querySelector('[data-ni-add-input]')?.focus({preventScroll: true});
   }
 
+  // UI-반복단추줄이기(2026-11-28 사용자 결정 "여러 번 반복될 때는 이런 방식의 버튼은 지양", 11-29 신고 '관심 주제 창 단추'):
+  // 줄마다 붙는 [확정]·[수정]·[빼기]는 줄 오른쪽 끝 공용 자리(.row-acts) 안 글자 단추(row-act) — 테두리 단추 아님, 줄마다 같은 자리.
+  // 주제 이름 아래 한 줄은 AI가 붙인 까닭(흐린 글자, 길면 말줄임 — 눌러 펼침, 네이티브 <details>). '기본'은 흐린 상태 글자.
   function rowHtml(r, kind) {
     const dis = busy.has(r.id) ? ' disabled' : '';
-    if (editing === r.id) return `<form class="ni-row" data-ni-edit-form="${esc(r.id)}"><input type="text" data-ni-edit-input maxlength="30" value="${esc(r.topic)}" aria-label="주제 수정"><button type="submit" class="secondary">저장</button><button type="button" class="secondary" data-ni-edit-cancel>취소</button></form>`;
-    const yes = kind === 'candidate' ? `<button type="button" class="ni-btn" data-ni-confirm="${esc(r.id)}"${dis}>ㅇ 확정</button>` : '';
-    return `<div class="ni-row" data-ni-row="${esc(r.id)}" data-state="${esc(r.state)}"${r.isDefault ? ' data-ni-default' : ''}><span class="ni-topic">${esc(r.topic)}</span>${r.isDefault ? '<small class="ni-reason">기본</small>' : ''}${r.reason && kind === 'candidate' ? `<span class="ni-reason">${esc(r.reason)}</span>` : ''}<span class="ni-acts">${yes}<button type="button" class="ni-btn" data-ni-edit="${esc(r.id)}"${dis}>수정</button><button type="button" class="ni-btn" data-ni-drop="${esc(r.id)}"${dis}>빼기</button></span></div>`;
+    if (editing === r.id) return `<form class="ni-row" data-ni-edit-form="${esc(r.id)}"><input type="text" data-ni-edit-input maxlength="30" value="${esc(r.topic)}" aria-label="주제 수정"><span class="row-acts"><button type="button" class="row-act" data-ni-edit-cancel>취소</button><button type="submit" class="row-act is-now">저장</button></span></form>`;
+    const yes = kind === 'candidate' ? `<button type="button" class="row-act is-now" data-ni-confirm="${esc(r.id)}"${dis}>확정</button>` : '';
+    const reason = r.reason && kind === 'candidate' ? `<details class="ni-reason"><summary>${esc(r.reason)}</summary></details>` : '';
+    return `<div class="ni-row" data-ni-row="${esc(r.id)}" data-state="${esc(r.state)}"${r.isDefault ? ' data-ni-default' : ''}><span class="ni-main"><span class="ni-title"><span class="ni-topic">${esc(r.topic)}</span>${r.isDefault ? '<small class="ni-tag">기본</small>' : ''}</span>${reason}</span><span class="row-acts">${yes}<button type="button" class="row-act" data-ni-edit="${esc(r.id)}"${dis}>수정</button><button type="button" class="row-act" data-ni-drop="${esc(r.id)}"${dis}>빼기</button></span></div>`;
   }
   function paint() {
     if (!box) return;

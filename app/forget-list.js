@@ -24,6 +24,7 @@
 // 이 파일이 이 목록 자리의 유일한 renderer다. 기기 저장 없음.
 import {createAnchoredMenu, keepMenus} from './anchored-menu.js';
 import {setHomeAsks} from './home-asks.js';
+import {openCandidates, forgetOpenCount} from './inbox-count.js';
 import {lockedLineHtml} from './locked-line.mjs';
 import {esc, rowHtml, groupHtml, foldActs, openFromMeta, plainText, NB_NOTE_ACTS} from './notice-box.mjs';
 import {listLine} from './family-note-send.mjs';
@@ -34,7 +35,7 @@ import {seoulDateKey} from './meeting-time.js';
 import {compileFind} from './find-match-model.mjs'; // S70-67 SEARCH-비슷한것찾기: 공용 판정(화면에서는 screen-find.js findFor, 순수 시험에서는 같은 규칙 그대로)
 import {dueLabel} from './task-due.mjs';
 import {readInboxCandidates, dismissCandidate, reopenCandidate, markDone, markTasked, markNotMine, undoNotMine,
-  notPlanned, radarScope, RADAR_SOURCE_LABEL, logFeedback, dropFeedback, ledgerRequestText, unlinkCandidate, taskLinks, sourceText, starredCandidate, bundleDay} from './todo-radar-data.js';
+  radarScope, RADAR_SOURCE_LABEL, logFeedback, dropFeedback, ledgerRequestText, unlinkCandidate, taskLinks, sourceText, starredCandidate, bundleDay} from './todo-radar-data.js';
 import {FIRM_LABEL, draftOf, metaLine, noteLine} from './family-notes-model.mjs';
 import {decide as decideFamily, hasFamily, readNotes} from './family-notes-data.js';
 import {newsOn, readNews, pickTodayNews, decideNews, openNews, promiseNews, newsText, matchOrg, openNewsSource, NEWS_SOURCE_TAG} from './forget-news-data.js';
@@ -69,7 +70,8 @@ export function candidateMeta(c) {
 export const candidateDraft = c => ({title: cut(plainText(c?.summary), 100), // S59-20: 제목에는 마크다운 기호(`**`)를 넣지 않는다
   memo: [c?.source_kind === 'telegram' ? '텔레그램' : RADAR_SOURCE_LABEL[c?.source_kind] || '', c?.tg?.room_label || '', shortDay(c?.source_day)].filter(Boolean).join(' · ')});
 // 처리 전 후보(새 것이 위, 만든 때). 이미 할 일 목록에 같은 제목이 있는 줄은 뺀다(notPlanned).
-export const openCandidates = (rows, taskTitles = []) => notPlanned((rows || []).filter(r => r.status === 'open'), taskTitles);
+// 처리 전 제안 줄 거르기·처리 전 줄 수는 공용 한 곳(inbox-count.js)이 정한다 — 홈 점·PC 숫자와 같은 함수(HOME-점잊지말기만).
+export {openCandidates};
 // 여러 출처의 줄을 새 것이 위로 하나로(같은 때는 들어온 순서 그대로).
 export const newestFirst = items => items.map((x, i) => [x, i]).sort((a, b) => String(b[0].at || '').localeCompare(String(a[0].at || '')) || a[1] - b[1]).map(([x]) => x);
 const taskTitles = () => (window.KPTUGoogleTasks?.peekTasks?.()?.tasks || []).filter(t => t?.status !== 'completed').map(t => t.title);
@@ -560,9 +562,8 @@ export function mountForgetList(host, {rt = window.KPTURuntime, win = window, st
   const api = {refresh, paint,
     // S70-57: 맨 위 칸 '잊지 말기에서 찾기'(basket.js registerScreenFind)가 부른다. 같은 글자면 다시 그리지 않는다.
     query: () => query, setQuery: (raw, {again} = {}) => { const next = String(raw ?? ''); if (next === query && !again) return; query = next; paint(); },
-    // 처리 안 한 줄 수(연결 안 된 업데이트 포함, 홈 한 줄과 같은 기준 — 상대 약속은 세지 않음). 모르면 null.
-    // FORGET-소식합치기(명진 '넣어'): 처리 전 소식도 센다.
-    openCount: count => cState === 'ok' && Number.isInteger(count) ? openCandidates(rows, taskTitles()).length + (fOn ? notes.length : 0) + (nOn ? openNews(news, nPicks).length : 0) + count : null};
+    // 처리 전 줄 수(HOME-점잊지말기만): 홈 점·PC 숫자와 같은 공용 forgetOpenCount(inbox-count.js) — 이 목록이 그리는 처리 전 줄의 출처만. 모르면 null.
+    openCount: count => forgetOpenCount({candidates: cState === 'ok' ? rows : null, taskTitles: taskTitles(), family: fOn ? notes : null, news: nOn ? news : null, newsPicks: nPicks, updates: count})};
   paint();
   return api;
 }
