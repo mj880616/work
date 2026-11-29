@@ -14,8 +14,20 @@ const SB = 'https://xmlkxfjeagycwttklxjw.supabase.co';
 const BID = 'bmind001';
 const MAP = ['parent_id', 'ord', 'side', 'kind', 'color', 'shape', 'font', 'w', 'collapsed', 'h', 'pinned'];
 const DEF = { parent_id: null, ord: 0, side: null, kind: 'topic', color: null, shape: 'round', font: 2, w: null, collapsed: false, h: null, pinned: false };
+// STAB-main간헐 1129b: 보드는 상자·선 저장 답이 오면 다시 그리며(relink) 하던 글 상자 끌기를 그만둔다(note-board.js relink — 바뀐 목록에
+// 기대는 끌기라서). 접기·놓기 저장 답이 끌기 도중에 오면 끌기가 끊겨 상자가 움직이지 않았다(CI 간헐: 끄는 상자 30px 그대로).
+// 그래서 끌기는 보드 저장 요청이 모두 끝나고 그 답으로 다시 그린 뒤에 시작한다(사람이 저장이 끝난 판을 끄는 것과 같다).
+const boardSaves = new WeakMap();
+const BOARD_PATHS = ['/rest/v1/app_note_board_texts', '/rest/v1/app_note_board_links', '/rest/v1/app_notes'];
+async function saved(page) {
+  await expect.poll(() => boardSaves.get(page)?.size ?? 0).toBe(0);
+  await page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))));
+}
 async function fixture(page, width, { legacy = false, seed = [] } = {}) {
   await page.setViewportSize({ width, height: 860 });
+  const inflight = new Set(); boardSaves.set(page, inflight);
+  page.on('request', req => { if (req.method() !== 'GET' && BOARD_PATHS.includes(new URL(req.url()).pathname)) inflight.add(req); });
+  for (const done of ['requestfinished', 'requestfailed']) page.on(done, req => inflight.delete(req));
   const errors = [], linkCalls = [], linkRows = [], textCalls = [], textRows = seed.map(t => ({ ...DEF, ...t }));
   page.on('pageerror', e => errors.push(e.message));
   await installViewPrefsServer(page, { note_boards: [{ id: BID, name: '생각 지도' }], note_board: BID });
@@ -92,7 +104,7 @@ const touch = (cdp, type, pts) => cdp.send('Input.dispatchTouchEvent', { type, t
 async function swipe(cdp, from, to, steps = 10) { for (let i = 1; i <= steps; i++) await touch(cdp, 'touchMove', [{ x: from.x + (to.x - from.x) * i / steps, y: from.y + (to.y - from.y) * i / steps }]); }
 const noOverflow = page => page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth);
 const meet = (a, b) => a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
-async function drag(page, from, to, steps = 10) { await page.mouse.move(from.x, from.y); await page.mouse.down(); await page.mouse.move(to.x, to.y, { steps }); await page.mouse.up(); }
+async function drag(page, from, to, steps = 10) { await saved(page); await page.mouse.move(from.x, from.y); await page.mouse.down(); await page.mouse.move(to.x, to.y, { steps }); await page.mouse.up(); }
 
 test('PC: 주제 → Tab 하위·Enter 형제, 가로 글·자동 배치(양쪽·겹침 없음), 접기, 가지째 끌어 옮겨 붙이기·떼기 (1440)', async ({ page }) => {
   const { errors, textCalls, textRows } = await fixture(page, 1440);
@@ -145,6 +157,7 @@ test('PC: 주제 → Tab 하위·Enter 형제, 가로 글·자동 배치(양쪽�
   await expect(node(page, '더 아래')).toHaveCount(1);
   // 가지째 끌기: '가지 둘'을 끄는 동안 '더 아래'도 같이 움직이고, '가지 하나' 가운데에 놓으면 그 아래로.
   const g2 = node(page, '가지 둘'), low = node(page, '더 아래'), g1 = node(page, '가지 하나');
+  await saved(page);
   const lowBefore = await box(low), g2Before = await box(g2), from = await center(g2), to = await center(g1);
   await page.mouse.move(from.x, from.y); await page.mouse.down();
   await page.mouse.move(from.x + 30, from.y + 30, { steps: 4 });
@@ -288,6 +301,7 @@ test('폰: [+ 상자]·막대 [+ 하위]·[+ 형제], 누르면 고르기·다�
   await page.keyboard.press('Escape');
   await expect(editor(page)).toHaveCount(0);
   // 꾹 누른 뒤 끌어 '폰 가지' 위에 놓기 = 그 아래로.
+  await saved(page);
   const from = await center(node(page, '폰 형제')), to = await center(node(page, '폰 가지'));
   await touch(cdp, 'touchStart', [from]); await page.waitForTimeout(700); await swipe(cdp, from, to, 10); await touch(cdp, 'touchEnd', []);
   await expect.poll(() => rowBy(textRows, '폰 형제').parent_id).toBe(rowBy(textRows, '폰 가지').id);
