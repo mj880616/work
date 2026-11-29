@@ -12,8 +12,11 @@ test('모든 메뉴가 쓰는 법에 한 줄씩 있고, 이름은 메뉴 이름 
   assert.equal(new Set(listed).size, listed.length, '같은 줄이 두 번 나오지 않는다');
   for (const item of ITEMS) {
     assert.ok(listed.includes(item.id), `${item.label}(${item.id}) 줄이 목차에 있다`);
-    assert.equal(topic(item.id).label, item.label, `${item.id} 이름은 menu-model.mjs label`);
+    // NAV-조직사업합침: [조직·사업](team) 줄은 맨 앞 큰 탭 이름 '조직 관리', 큰 탭 [사업 관리](meetings)도 따로 한 줄.
+    if (item.id === 'team') assert.equal(topic('team').label, '조직 관리');
+    else assert.equal(topic(item.id).label, item.label, `${item.id} 이름은 menu-model.mjs label`);
   }
+  assert.equal(topic('meetings').label, '사업 관리');
   for (const id of listed) assert.ok(TOPIC_IDS.includes(id), `${id} 글이 있다`);
 });
 
