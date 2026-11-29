@@ -78,6 +78,7 @@ import {reportLines as weekReportLines} from './weekly-org-lines-model.mjs';
 import {inSites, SITE_REF_LINE, sameName} from './weekly-cell-names.mjs'; // S52-25: 3장에 든 조직은 4장 '참고' 한 줄
 import {isOldWeek} from './record-window-model.mjs'; // ORG-기록하나로 O-6: 전환 주(RECORD_ONE_FROM)부터 4. 1)·3. 2)는 조직보고 창 결과
 import {saveReportSnapshot} from './report-snapshot-save.js'; // ORG-기록하나로 O-6: [확정] 성공 직후 그 창 결과 사진
+import {fileDetails as detailFileRows, snapshotRows as detailSnapRows} from './weekly-detail-tables.mjs'; // WEEKLY-세부내용표: 2. 2) 회의 결과 표 → 파일 상자·사진
 import {sortPicks, droppedOf, keptOf, withPick, pickKey, reviewDue, withReview} from './weekly-picks.mjs'; // S46-22 제안 [×]·학습
 import {learnFor} from './weekly-picks.js';
 import {word} from './brand/brand.mjs';
@@ -1049,7 +1050,7 @@ export function mountWeeklyHwpx(host, {getWeek, onCarry, onMemory, onDraft, onFl
     const n = hqFileLines().length;
     const k = discussFileLines().length, docs = (state.discuss ?? []).filter(r => r.file).length;
     const t = titles();
-    p.textContent = `${t.requests}: ${t.hq} ${n ? `${n}줄` : '빈 칸'}, ${t.discuss} ${k ? `${k}줄` : '빈 칸'}${docs ? `(붙인 한글 파일 ${docs}개는 그 안건 아래에 그대로)` : ''}을 넣어요(아래 표에서 수정해요). ${isRecordWeek(state.start) ? `${t.atDetails}은 주요 사업 그대로(상세 포함은 결과 본문까지) 넣고, 집회 표는 비워요.` : '세부 내용·집회 표는 비워요.'} 바탕과 다른 줄은 파란 글씨가 돼요.`;
+    p.textContent = `${t.requests}: ${t.hq} ${n ? `${n}줄` : '빈 칸'}, ${t.discuss} ${k ? `${k}줄` : '빈 칸'}${docs ? `(붙인 한글 파일 ${docs}개는 그 안건 아래에 그대로)` : ''}을 넣어요(아래 표에서 수정해요). ${isRecordWeek(state.start) ? `${t.atDetails}은 화면 표 그대로 넣고, 집회 표는 비워요.` : '세부 내용·집회 표는 비워요.'} 바탕과 다른 줄은 파란 글씨가 돼요.`;
   }
   // ---- 3. 2) 투쟁 사업장 현황 구성 ----
   const siteRows = s => s.sites.map(r => ({index:r.index, org:r.org}));
@@ -1142,14 +1143,15 @@ export function mountWeeklyHwpx(host, {getWeek, onCarry, onMemory, onDraft, onFl
     const biz = fresh ? (getWeek().biz?.() ?? {status:'loading'}) : null;
     if (biz && biz.status !== 'ready') throw Object.assign(new Error(biz.status === 'error' ? '사업요약표 지금 상황을 불러오지 못했어요. 잠시 뒤 다시 눌러 주세요.' : biz.status === 'missing' ? '사업요약표 저장 칸이 아직 준비되지 않아 파일을 만들 수 없어요.' : '사업요약표가 아직 다 나오지 않았어요. 잠시 뒤 다시 눌러 주세요.'), {code:'wait'});
     const bizRows = biz?.status === 'ready' ? biz.rows : null;
-    // BIZ-기록하나로 B-4 ③: 전환 주부터 2. 2) 세부 내용 = 화면 2. 2) 주요 사업 창 결과(사업별 '(1) 사업' + 줄, 상세 포함은 본문 번호 한 단계 내림). 다 나오기 전엔 만들지 않는다.
+    // WEEKLY-세부내용표(2026-11-29): 전환 주부터 2. 2) 세부 내용 = 화면 2. 2) 회의 결과 표(그 주 임시저장 draft.hand.tables) — 표마다 '(n) 회의제목' + 회의 결과 상자.
     const det = fresh ? (getWeek().detail?.() ?? {status:'loading'}) : null;
-    if (det && det.status !== 'ready') throw Object.assign(new Error(det.status === 'error' ? '주요 사업을 불러오지 못했어요. 잠시 뒤 다시 눌러 주세요.' : '주요 사업이 아직 다 나오지 않았어요. 잠시 뒤 다시 눌러 주세요.'), {code:'wait'});
+    if (det && det.status !== 'ready') throw Object.assign(new Error(det.status === 'error' ? '세부 내용 표를 불러오지 못했어요. 잠시 뒤 다시 눌러 주세요.' : '세부 내용 표가 아직 다 나오지 않았어요. 잠시 뒤 다시 눌러 주세요.'), {code:'wait'});
+    const detDetails = det ? detailFileRows(det.tables, state.profile?.boxLabels) : null;
     const weekRows = !fresh && orgs0.length ? await readWeekLines({rt, workspaceId:rt.context.read()?.workspace?.id, week:s0.start, orgIds:orgs0.map(o => o.id)}).then(r => r.missing ? null : r.rows).catch(() => s0.context.weekRows ?? null) : null;
     if (state !== s0) throw Object.assign(new Error('주가 바뀌었어요. 다시 눌러 주세요.'), {code:'stale'});
     const siteNames = arrangeSites(siteRows(state), state.layout).shown.map(r => r.org); // S52-25: 3장 구성이 바뀌면 다시 만든다
     // S67-29: 상집 논의 요청 줄에 붙인 한글 문서(자료실 원본) — 줄이 바뀌면 다시 만든다.
-    const weekKey = JSON.stringify(state.discuss ?? []) + (win ? JSON.stringify([[...win.orgs], [...win.sites]]) : weekRows ? JSON.stringify([...weekRows].map(([id, rows]) => [id, weekReportLines(rows)])) : '') + JSON.stringify(siteNames) + (bizRows ? JSON.stringify(bizRows) : '') + (det ? JSON.stringify(det.details) : '') + JSON.stringify(placesOf(state) ?? null);
+    const weekKey = JSON.stringify(state.discuss ?? []) + (win ? JSON.stringify([[...win.orgs], [...win.sites]]) : weekRows ? JSON.stringify([...weekRows].map(([id, rows]) => [id, weekReportLines(rows)])) : '') + JSON.stringify(siteNames) + (bizRows ? JSON.stringify(bizRows) : '') + (detDetails ? JSON.stringify(detDetails) : '') + JSON.stringify(placesOf(state) ?? null);
     if (state.built && state.weekKey === weekKey) return state.built;
     state.weekKey = weekKey;
     const week = win ? applyWindow(state, {orgs:[...state.edits.orgs], sites:[...state.edits.sites]}, win) : applyWeekRows(state, {orgs:[...state.edits.orgs], sites:[...state.edits.sites]}, weekRows);
@@ -1165,11 +1167,11 @@ export function mountWeeklyHwpx(host, {getWeek, onCarry, onMemory, onDraft, onFl
     const data = draft.assembleDraft({...sum.base, date:state.date, requests:formRequests(requestRows().items), schedule:hqFileLines(), discuss:discussFileItems(state.discuss ?? [], docs), ...scheduleForm(shownCalendar(), state.me, state.titles)}, {...state.edits, summary:sum.summary, orgs:week.orgs, sites:week.sites, owners:sum.owners});
     // 3. 2) 투쟁 사업장 현황: 들어간 사업장만, 구성 순서로(뺀 사업장의 글은 칸에 남아 있고 파일에만 없다).
     data.sites = layoutSiteData(data.sites ?? [], siteRows(state), state.layout);
-    if (det) data.details = det.details;
+    if (detDetails) data.details = detDetails;
     const {bytes, embedded} = await draft.buildHwpxReport(state.template, data, undefined, {profile:state.profile});
     // 파일 이름: 주간보고_보고일8자리_이름.hwpx — 이름은 로그인 사용자의 표시 이름(프로필 이름, 없으면 로그인 정보의 표시 이름; readContext).
     // 확정 사진(O-6): 이 파일을 만든 바로 그 창 결과. B-4 ④: 2. 1) 사업요약 창 결과(파일에 넣은 지금 상황·담당)도 같은 사진에(section 'biz_summary'), B-4 ④ 2. 2) 주요 사업 창 결과도(section 'biz_detail'). 3장에 들어가 4. 1)이 '참고' 한 줄인 조직도 사진에는 창 줄 그대로 둔다(화면 4. 칸은 3장 칸이 보여 줌).
-    state.built = {bytes, changed:draft.changedCount(data), docNote:embedNote(embedded, docs), name:draft.fileNameFor(reportDay(state.start), state.context.me), snapRows:win || bizRows || det ? [...(win ? win.snapshot() : []), ...(bizRows ? bizRows.map(r => draft.summarySnapshotRow(r)).filter(Boolean) : []), ...(det ? det.snapRows : [])] : null};
+    state.built = {bytes, changed:draft.changedCount(data), docNote:embedNote(embedded, docs), name:draft.fileNameFor(reportDay(state.start), state.context.me), snapRows:win || bizRows || det ? [...(win ? win.snapshot() : []), ...(bizRows ? bizRows.map(r => draft.summarySnapshotRow(r)).filter(Boolean) : []), ...(det ? detailSnapRows(det.tables) : [])] : null};
     return state.built;
   }
   // WEEKLY-기본HWP ⑤: 만든 .hwpx → .hwp(숨은 칸막이 엔진, 이 기기 안). 바꾸지 못하면 .hwpx 그대로 돌려준다(파일은 꼭 받게) — fell = 까닭 짧은 말.
@@ -1238,7 +1240,9 @@ export function mountWeeklyHwpx(host, {getWeek, onCarry, onMemory, onDraft, onFl
     if (!s.store) return;
     recordFeedback(s);
     // WEEKLY-환류전칸(S48-35): 2) 세부 내용에서 고치지도 빼지도 않은 원래 기록 줄 = 그대로 넣음(칸별 '그대로 쓴 비율'에 들어감).
-    const taken = withDetailTakes(s.store.extras?.picks, getWeek().model?.meetings?.items);
+    // WEEKLY-세부내용표: 전환 주부터는 제안 가운데 표로 넣은 회의만(넣지도 빼지도 않은 제안은 답이 없다 — [넣기]·[불러오기] 때 이미 take로 남음).
+    const detNow = isRecordWeek(s.start) ? getWeek().detail?.() : null, usedRefs = new Set((detNow?.tables ?? []).map(t => t.from).filter(Boolean));
+    const taken = withDetailTakes(s.store.extras?.picks, (getWeek().model?.meetings?.items ?? []).filter(i => !detNow || usedRefs.has(i.ref)));
     if (taken) s.store.extras = {...s.store.extras, picks:taken};
     // WEEKLY-환류전칸(S48-43): 1) 임원 배정 요청에서 손대지 않고 남은 '지난주에서' 줄 = 그대로 넣음. 요청 표를 못 읽은 주(준비 전·실패)는 남기지 않는다.
     const req = getWeek().model?.requests;

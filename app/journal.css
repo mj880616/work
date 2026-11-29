@@ -901,6 +901,34 @@
 #appView #homeView .journal-forget-name{ flex:1 1 auto; min-width:0; font-variant-numeric:tabular-nums; }
 #appView #homeView .journal-forget-go{ flex:0 0 auto; font-size:var(--ds-text-row); }
 
+/* WEEKLY-세부내용표(2026-11-29 사용자 결정, docs/design/approved/weekly-tidy.md ⑦): 2. 2) 세부 내용 = 제목만 제안 + 하나씩 넣는 회의 결과 표.
+   제안 줄: 왼쪽 '날짜 제목'(한 줄, 길면 말줄임) + 오른쪽 글자 단추 [불러오기][넣기][빼기](모든 줄 같은 자리 — 단추 칸 폭 고정). 설명 글자 없음.
+   (n) 머리 = (1) 단계 초록 토큰(--ds-weekly-h3-*) + ⋮. 표 = 왼쪽 칸 이름(흐린 작은 글자) | 오른쪽 바로 쓰는 칸(빈 칸은 흐린 칸 이름 자리표시). 굵은 글자 없음. 크기는 --ds-* 만. */
+#appView #homeView .wdt{ display:flex; flex-direction:column; gap:var(--ds-gap-bar); }
+#appView #homeView .wdt-sugg{ border:var(--ds-line-width) solid var(--ds-line); border-radius:var(--ds-radius-control); padding:2px 8px; }
+#appView #homeView .wdt-sugg-head{ cursor:pointer; min-height:var(--ds-compact-height); display:flex; align-items:center; font-size:var(--ds-text-meta); font-weight:var(--ds-weight-regular); color:var(--kptu-muted); }
+#appView #homeView .wdt-sugg-list{ margin:0; padding:0; list-style:none; display:flex; flex-direction:column; }
+#appView #homeView .wdt-sugg-row{ display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:var(--ds-button-gap); min-height:var(--ds-compact-height); border-top:var(--ds-line-width) solid var(--ds-line); }
+#appView #homeView .wdt-sugg-text{ min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:var(--ds-text-row); font-weight:var(--ds-weight-regular); color:var(--kptu-ink); }
+#appView #homeView .wdt-acts{ display:grid; grid-template-columns:repeat(3, auto); gap:var(--ds-button-gap); flex-wrap:nowrap; }
+#appView #homeView .wdt-act{ font-size:var(--ds-text-row); font-weight:var(--ds-weight-regular); }
+#appView #homeView .wdt-act.is-off{ color:var(--kptu-muted); opacity:.45; cursor:default; }
+#appView #homeView .wdt-list{ margin:0; padding:0; list-style:none; display:flex; flex-direction:column; gap:var(--ds-gap-pane); }
+#appView #homeView .wdt-item{ display:flex; flex-direction:column; gap:2px; }
+#appView #homeView .wdt-item.re-dragging{ opacity:.5; }
+#appView #homeView .wdt-item.re-drop-before{ box-shadow:0 -2px 0 var(--kptu-primary-ink); }
+#appView #homeView .wdt-head{ display:flex; align-items:center; justify-content:space-between; gap:var(--ds-button-gap); min-height:var(--ds-compact-height); cursor:grab; }
+#appView #homeView .wdt-no{ min-width:0; overflow-wrap:anywhere; font-size:var(--ds-weekly-h3-text); font-weight:var(--ds-weight-medium); color:var(--ds-weekly-h3-ink); }
+#appView #homeView .wdt-box{ width:100%; border-collapse:collapse; table-layout:fixed; }
+#appView #homeView .wdt-box th,#appView #homeView .wdt-box td{ border:var(--ds-line-width) solid var(--ds-line); padding:1px 6px; vertical-align:top; }
+#appView #homeView .wdt-box th.wdt-label{ padding-top:3px; }
+#appView #homeView .wdt-box th.wdt-label{ width:6.5em; text-align:left; font-size:var(--ds-text-meta); font-weight:var(--ds-weight-regular); color:var(--kptu-muted); background:var(--kptu-surface-muted, transparent); }
+#appView #homeView .wdt-input{ display:block; width:100%; min-height:0; box-sizing:border-box; border:0; border-radius:0; background:transparent; resize:none; padding:2px 0; font:inherit; font-size:var(--ds-text-row); font-weight:var(--ds-weight-regular); line-height:1.5; color:var(--kptu-ink); }
+#appView #homeView .wdt-input::placeholder{ color:var(--kptu-muted); opacity:.7; }
+#appView #homeView .wdt-input:focus{ outline:none; }
+#appView #homeView .wdt-cell:focus-within{ box-shadow:inset 0 0 0 1px var(--kptu-primary-ink); } /* 쓰는 칸 = 얇은 강조 테두리(칸 모양 그대로) */
+#appView #homeView .wdt-foot{ display:flex; }
+
 /* NAV-조직사업합침(2026-11-28): [조직·사업] › [주간 보고](라우터 weekly)는 이 칸의 주간 쪽. 폰 틀은 앱 머리줄('조직·사업')과 큰 탭 줄이 위에 있어
    머리줄 아이콘(홈 가기)·전체 검색 돋보기는 [하루](홈)에만 둔다 — 주간 쪽 머리줄은 그 주 범위 · ‹ › 이번 주. */
 #appView #homeView .journal[data-journal-mode="week"] .journal-head :is(.head-mark,.journal-find){ display:none; }
