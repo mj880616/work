@@ -179,8 +179,8 @@ test('phone sideways swipe does not leave the week list; the bottom tabs keep it
   await expect(page.locator('#calendarView')).toBeVisible();
   // MTG-프로젝트합치기 3단계: 하단바 [일정] 다음 칸은 [사업 보고].
   await expect(page.locator('#meetingsView')).toBeHidden();
-  await page.locator('.mobile-tabs [data-view="meetings"]').click();
-  await expect(page.locator('#meetingsView')).toBeVisible();
+  await page.locator('.mobile-tabs [data-view="team"]').click(); // NAV-조직사업합침: 하단바 [조직·사업]
+  await expect(page.locator('#teamView')).toBeVisible();
   await page.evaluate(()=>window.KPTURouter.go('calendar',{source:'test'}));
   await expect(page.locator('#monthTitle')).toHaveText(before);
 });

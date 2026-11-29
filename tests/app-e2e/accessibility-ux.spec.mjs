@@ -203,7 +203,8 @@ for(const c of [
 ]){
   test(`${c.name} dialog focuses its first field and restores its trigger`,async({page})=>{
     await boot(page,{width:1024,height:768});
-    await page.locator(c.view==='team'?'#teamManageTop':`.app-nav [data-view="${c.view}"]`).click();
+    if(c.view==='meetings')await clickView(page,'meetings'); // NAV-조직사업합침: [조직·사업] → 큰 탭 [사업 관리]
+    else await page.locator(c.view==='team'?'#teamManageTop':`.app-nav [data-view="${c.view}"]`).click();
     const trigger=page.locator(c.trigger);
     await trigger.focus();
     await trigger.click();

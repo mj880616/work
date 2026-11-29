@@ -1554,6 +1554,9 @@ function luMenuFind(spot){
 }
 function luFollowMenus(doc,folder){
   if(folder&&luFolderUi?.menuTrigger===folder.trigger)luFolderUi.follow(()=>luMenuFind(folder));
+  // STAB-main간헐 1129: 빈 자리 메뉴를 연 두 칸 중 한 칸(data-lu-pane-i)이 다시 그려지면(올린 뒤 다시 읽기 등) 메뉴는 남는데 주인 칸이 떨어져,
+  // [파일 업로드]·[새 폴더]를 눌러도 아무 일이 없었다(공용 메뉴는 떨어진 주인의 항목을 실행하지 않는다). 같은 번호의 새 칸으로 옮긴다(없으면 닫힘).
+  luAreaMenu?.follow((id,old)=>{const i=old?.dataset?.luPaneI;return i!==undefined?document.querySelector(`#documentList [data-lu-pane-i="${CSS.escape(i)}"]`):(old?.id?document.getElementById(old.id):null)});
   const active=luActiveMenu;if(!doc||!active||active.trigger!==doc.trigger||active.trigger.isConnected)return;
   const next=luMenuFind(doc);
   if(!next||!next.getClientRects().length){luCloseMenu();return}

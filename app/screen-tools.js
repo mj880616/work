@@ -64,8 +64,10 @@ export function lineSlot(view) {
     s.dataset.screenLineMode = 'grid'; anchor.dataset.screenLineAnchor = '';
     if (anchor.nextElementSibling !== s) anchor.after(s);
   } else {
+    // NAV-조직사업합침: [조직·사업] 칸 맨 위 큰 탭 줄(org-biz-tabs.js)은 메뉴의 줄이라 그 아래가 화면 맨 위다(탭 줄이 밀려 내려왔다 올라가지 않게).
     s.dataset.screenLineMode = 'own';
-    if (panel.firstElementChild !== s) panel.prepend(s);
+    const strip = panel.querySelector(':scope > [data-orgbiz-tabs]');
+    if (strip ? strip.nextElementSibling !== s : panel.firstElementChild !== s) { if (strip) strip.after(s); else panel.prepend(s); }
   }
   return s;
 }

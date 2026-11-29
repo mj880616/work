@@ -66,9 +66,10 @@ test('내가 바꾼 이름은 첫 화면부터 메뉴·앱 바탕에 보이고, 
   await page.goto(testOrigin+'/app/?view=calendar');
   await signIn(page);
   // 앱 바탕(index.html) 메뉴 글자도 첫 공개 때 이미 내 이름이다.
-  await expect(page.locator('.app-nav [data-view="meetings"]').first()).toHaveText('활동 일지');
+  // NAV-조직사업합침: 메뉴 이름은 모든 사람 같은 '조직·사업', 고친 이름(menu_biz)은 그 안 큰 탭 [사업 관리] 자리.
+  await expect(page.locator('#meetingsView [data-orgbiz-tabs] [data-view="meetings"]')).toHaveText('활동 일지');
   await expect(page.locator('#areaWindowTitle')).toHaveText('캠페인 관리');
-  await expect(page.locator('.app-nav [data-view="team"]').first()).toHaveText('조직 관리');
+  await expect(page.locator('.app-nav [data-view="team"]').first()).toHaveText('조직·사업');
   expect(state.wordReads).toBe(1);
 
   await page.goto(testOrigin+'/app/?view=profile');
@@ -88,13 +89,14 @@ test('시작 때 고친 이름 읽기가 늦어도(4.5초) 하단바·메뉴는 
   const state=await mockApp(page,{words:{menu_org:'우리 조직',menu_biz:'우리 사업'},wordsDelay:4500,menuLayout:layout});
   await page.goto(testOrigin+'/app/?view=profile');
   await signIn(page);
-  const tabs=page.locator('#appView .mobile-tabs');
-  await expect(tabs.locator('[data-view="team"]')).toHaveText('우리 조직');
-  await expect(tabs.locator('[data-view="meetings"]')).toHaveText('우리 사업');
+  // NAV-조직사업합침: 하단바 두 칸(조직·사업)은 [조직·사업] 한 칸, 고친 이름은 그 안 큰 탭 이름.
+  const tabs=page.locator('#appView .mobile-tabs'),big=page.locator('#teamView [data-orgbiz-tabs]');
+  await expect(tabs.locator('[data-view="team"]')).toHaveText('조직·사업');
+  await expect(tabs.locator('[data-view="meetings"]')).toHaveCount(0);
+  await expect(big.locator('button')).toHaveText(['우리 조직','우리 사업','주간 보고']);
   await expect(page.locator('#profileView')).toBeVisible({timeout:20000});
   await page.waitForLoadState('networkidle');
-  await expect(tabs.locator('[data-view="team"]')).toHaveText('우리 조직');
-  await expect(tabs.locator('[data-view="meetings"]')).toHaveText('우리 사업');
+  await expect(big.locator('button')).toHaveText(['우리 조직','우리 사업','주간 보고']);
   expect(state.wordReads).toBe(1);
 });
 
@@ -109,7 +111,7 @@ test('바꾼 이름이 없으면 글자 그대로, 서버에 칸이 아직 없�
   await page.locator('#mobileMenu [data-menu-edit-open]').click();
   const modal=page.locator('#menuEditModal');
   await expect(modal).toBeVisible();
-  await expect(modal.locator('[data-reorder-id="team"] .me-name')).toHaveText('조직 관리');
+  await expect(modal.locator('[data-reorder-id="team"] .me-name')).toHaveText('조직·사업');
   await page.waitForLoadState('networkidle');
   await expect(modal.locator('input[data-menu-edit-word]')).toHaveCount(0);
   await expect(modal.locator('details.me-more')).toHaveCount(0);
