@@ -61,7 +61,7 @@ export function apply(next, {announce = true} = {}) {
   if (announce) window.dispatchEvent(new CustomEvent('kptu:menu-layout-applied', {detail: {layout: structuredClone(layout)}}));
 }
 export const current = () => structuredClone(layout);
-/** 서버 기능 목록(null = 아직 모름). 내 프로필 메뉴의 통화·텔레그램 줄(topbar-actions.js)이 같은 답을 쓴다. */
+/** 서버 기능 목록(null = 아직 모름). [읽기] 머리 이름(topbar-actions.js)이 같은 답을 쓴다. */
 export const currentFeatures = () => features ? [...features] : null;
 // 운영자 기능 답을 받으면 한 번 다시 그린다(로그인·작업공간이 바뀌면 다시 묻는다). 못 읽으면 아무것도 빼지 않는다(지금 메뉴 그대로).
 async function loadFeatures() {
@@ -71,7 +71,7 @@ async function loadFeatures() {
   if (!got) return;
   if (features && got.length === features.length && got.every((f, i) => f === features[i])) return;
   features = [...got].sort();
-  // NAV-파일·읽기합침 D: 내 프로필 메뉴의 통화·텔레그램 줄(topbar-actions.js)이 같은 답으로 다시 맞춘다(메뉴 칸은 그대로여도).
+  // 기능 목록을 쓰는 다른 곳이 같은 답으로 다시 맞춘다(메뉴 칸은 그대로여도).
   window.dispatchEvent(new CustomEvent('kptu:menu-features', {detail: {features: [...features]}}));
   // 뺄 메뉴가 그대로면(운영자 계정은 언제나 빈 목록) 다시 그리지 않는다 — 운영자 화면은 한 번도 다시 그려지지 않는다.
   const next = withFeatures(base, features);

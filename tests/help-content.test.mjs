@@ -3,9 +3,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync, readdirSync, statSync} from 'node:fs';
-import {ITEMS, ACCOUNT_VIEWS, featureOfView} from '../app/menu-model.mjs';
-// NAV-파일·읽기합침: 메뉴 칸 화면 + 하위 줄 화면(업무 자료·읽을 거리·저장한 글·아스날) + 내 프로필 줄 화면(통화·텔레그램 소식). [읽기] 칸은 첫 하위 화면을 열어 자기 줄이 없다.
-const SCREENS = [...ITEMS.filter(i => !i.firstSub).map(i => ({id: i.id, label: i.label})), ...ITEMS.flatMap(i => (i.sub || []).map(s => ({id: s.view, label: s.label}))), ...ACCOUNT_VIEWS.map(v => ({id: v.view, label: v.label}))];
+import {ITEMS, PROFILE_VIEWS, featureOfView} from '../app/menu-model.mjs';
+// NAV-파일·읽기합침: 메뉴 칸 화면 + 하위 줄 화면(업무 자료·읽을 거리·저장한 글·아스날) + 내 프로필 화면 소식 줄 화면(통화·텔레그램 소식). [읽기] 칸은 첫 하위 화면을 열어 자기 줄이 없다.
+const SCREENS = [...ITEMS.filter(i => !i.firstSub).map(i => ({id: i.id, label: i.label})), ...ITEMS.flatMap(i => (i.sub || []).map(s => ({id: s.view, label: s.label}))), ...PROFILE_VIEWS.map(v => ({id: v.view, label: v.label}))];
 import {GROUPS, TOPIC_IDS, topic, helpGroups, matchTopic, notesFor, FIRST_USE, APP_GUIDE, DEVICES, deviceOf, PRIVACY_LINES} from '../app/help-content.mjs';
 import {OPERATOR_ORG_ORDER} from './org-order-fixture.mjs';
 

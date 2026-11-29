@@ -100,7 +100,7 @@ for (const width of [390, 1280]) test(`첫 화면은 묶음별 한 줄 메뉴만
   await page.setViewportSize({width, height: 900});
   const state = await boot(page);
   const r = root(page);
-  await expect(r.locator('.sl-group-title')).toHaveText(['앱', '자료']);
+  await expect(r.locator('.sl-group-title')).toHaveText(['앱', '자료', '소식']); // NAV-프로필안수집: 통화·텔레그램 기능이 있는 사람은 '소식' 묶음(profile-holds-feeds.spec.mjs)
   await expect(r.locator('[data-ps-open]')).toHaveText([/이름\s*처음 이름/, /홈 칸.*켜짐/, /탭·거르기 바탕색.*기본 회색/, /알림 설정.*폰 없음 · 조용한 시간 22–07/, /내 기록 백업.*마지막 11\/20/, /구글 드라이브.*WORK ON\+ 폴더/, /Claude 연결.*꺼짐/, /계정/, /사용 현황/]);
   // 첫 화면에 입력칸·스위치·큰 단추가 없다(한 줄 메뉴만).
   await expect(page.locator('#profileView :is(input, button.primary, .save-row):visible')).toHaveCount(0);
@@ -261,6 +261,7 @@ test('이름·홈 칸: 바꾸면 바로 서버 저장(저장 단추 없음), 첫
 test('운영자 아닌 사람: 사용 현황 줄 없음, 주소로 열어도 첫 화면 · Claude 연결 행이 없으면 그 줄도 없음', async ({page}) => {
   await boot(page, {features: [], mcp: false});
   await expect(root(page).locator('[data-ps-open="backup"]')).toBeVisible();
+  await expect(root(page).locator('[data-ps-goto]')).toHaveCount(0);
   await expect(root(page).locator('[data-ps-open="status"]')).toHaveCount(0);
   await expect(root(page).locator('[data-ps-open="mcp"]')).toHaveCount(0);
   await page.goto(appOrigin + '/app/?view=profile&pane=status');

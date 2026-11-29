@@ -37,8 +37,8 @@ for(const width of [390,412]){
 
       // 설정 링크 묶음(이 기기에서만 붙는 앱 설치·내려받기 줄은 빼고 본다).
       const shown=(await names(settings.locator('.account-action'))).filter(n=>!/앱 설치|내려받기/.test(n));
-      // NAV-파일·읽기합침 D: 운영자(통화·텔레그램 기능)는 [내 프로필] 바로 아래 [통화]·[텔레그램 소식] 줄.
-      expect(shown).toEqual(operator?[SETTINGS[0],'통화','텔레그램 소식',...SETTINGS.slice(1)]:SETTINGS);
+      // NAV-프로필안수집: 운영자(통화·텔레그램 기능)도 [통화]·[텔레그램 소식] 칩이 없다 — 내 프로필 화면 안 줄로만 있다.
+      expect(shown).toEqual(SETTINGS);
       // 운영 줄: 운영자는 가입자 현황·받은 의견 + 로그아웃(UPDATE-기록숨김: 업데이트 기록 줄은 뺐다), 일반 사용자는 로그아웃만.
       await expect.poll(()=>names(ops.locator('.account-action'))).toEqual(operator?['가입자 현황','받은 의견','로그아웃']:['로그아웃']);
       // 로그아웃은 운영 줄 맨 오른쪽 끝.
