@@ -120,6 +120,11 @@ test('S69-01 body fingerprint: content only (whitespace·case ignored), none whe
   assert.equal(B.bodyChanged(item,{...made,body_key:null},k),true,'지문 없는 옛 저장본만 시각 비교');
   assert.equal(B.bodyChanged({...item,bodyAt:'2026-11-19T00:00:00Z'},{...made,body_key:null},k),false);
   assert.equal(B.bodyChanged(item,null,k),false);
+  // S73-01 NEWS-본문하루: 본문을 비운 지난 기사(지금 지문 none) — 본문으로 만든 저장본은 그대로, 본문 없이 만든 저장본은 그대로 none.
+  assert.equal(B.bodyChanged(item,{...made,body_key:k},'none'),false,'본문이 비워져도 본문으로 만든 저장본은 그대로');
+  assert.equal(B.bodyChanged(item,{...made,body_key:'none'},'none'),false);
+  assert.equal(B.madeFromBody({body_key:k}),true);
+  assert.equal(B.madeFromBody({body_key:'none'}),false);assert.equal(B.madeFromBody({body_key:null}),false);assert.equal(B.madeFromBody(null),false);
 });
 
 test('stored row shapes match the app_now_details columns',()=>{
@@ -142,4 +147,36 @@ test('ai-assist re-exports the moved names (one source, no copy)',()=>{
   const nd=readFileSync('supabase/functions/ai-assist/now-detail.ts','utf8');
   for(const k of ['function cleanCore','function cleanContext','function loadItem','function relatedCandidates','function bodyKey','NOW_BASIC_INSTRUCTIONS = ['])
     assert.ok(!nd.includes(k),`${k} lives only in the shared module`);
+});
+
+// READ-수정늘있음(사용자 요청 2026-11-28): 공용 본문이 재료가 못 되는 글(지난 기사라 비운 본문·못 읽은 글·짧은 본문)은 이 작업공간 직접 수정본을 재료로.
+// 읽기는 부른 사람 로그인(표 RLS 주인만)이고 주소에 내 작업공간·글 id를 건다. 공용 본문이 재료인 글은 직접 수정본을 읽지도 않는다.
+test('withOwnEdit: own edit becomes material only when the shared body is not; own workspace and article in the read; failures keep the item',async()=>{
+  const base={type:'news',id:id(30),oldId:null,title:'가상 지난 기사',titleKo:'',lang:'ko',source:'가상일보',sourceKey:'',kind:'news',author:'',url:'https://www.example.org/n30',summary:'',keySentences:[],body:'',fromFeed:false,bodyAt:null};
+  const edit=[{blocks:[{t:'p',text:'붙여 넣은 가상 본문 첫 문단이다. 충분히 길게 적는다.'},{t:'img',src:'https://img.example.org/a.png'},{t:'p',text:'둘째 문단.'}]}];
+  const a=deps({rows:{app_feed_body_edits:edit}});
+  const got=await B.withOwnEdit(a.deps,base);
+  assert.equal(got.body,'붙여 넣은 가상 본문 첫 문단이다. 충분히 길게 적는다.\n둘째 문단.');
+  assert.equal(got.fromFeed,true);
+  assert.equal(B.itemHasMaterial(got),true);
+  assert.deepEqual(a.reads,[`app_feed_body_edits?workspace_id=eq.${WS}&news_article_id=eq.${id(30)}&select=blocks&limit=1`]);
+  // 사회운동 글은 outside_article_id 칸
+  const o=deps({rows:{app_feed_body_edits:edit}});
+  await B.withOwnEdit(o.deps,{...base,type:'outside'});
+  assert.match(o.reads[0],new RegExp(`&outside_article_id=eq\\.${id(30)}&`));
+  // 공용 본문이 재료면 읽지 않는다
+  const c=deps({rows:{app_feed_body_edits:edit}});
+  const full={...base,body:'공용 본문이 이미 충분히 긴 가상 기사 본문이다. 요약 재료가 된다.'};
+  assert.equal(await B.withOwnEdit(c.deps,full),full);
+  assert.deepEqual(c.reads,[]);
+  // 직접 수정본이 없거나 짧거나 못 읽으면 글 그대로(422 no_material 판단은 이어서 그대로)
+  for(const rows of [{app_feed_body_edits:[]},{app_feed_body_edits:[{blocks:[{t:'p',text:'짧음.'}]}]},{}]){
+    const d=deps({rows});
+    assert.equal(await B.withOwnEdit(d.deps,base),base);
+  }
+  // 모양이 틀린 id는 읽지 않는다
+  const e=deps({rows:{app_feed_body_edits:edit}});
+  const bad={...base,id:'x;drop'};
+  assert.equal(await B.withOwnEdit(e.deps,bad),bad);
+  assert.deepEqual(e.reads,[]);
 });

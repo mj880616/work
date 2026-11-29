@@ -1,7 +1,7 @@
 // TODO-이미함·환류 5절: 챙길 것 결과 기록(app_todo_feedback)으로 만드는 '주 1회 비율' 한 줄. 순수 함수만 둔다(읽기는 todo-radar-data.js).
 // 주는 한국 날짜 월~일. 지난주와 그 전 주를 세고, 가장 많이 바뀐 결과 하나만 '+n%p / −n%p'로 비교한다(5%p 미만이면 '비슷').
-export const OUTCOME_ORDER = Object.freeze(['tasked', 'already_tasked', 'done', 'dismissed', 'not_mine']);
-export const OUTCOME_LABEL = Object.freeze({tasked:'할 일로', already_tasked:'이미 할 일에 있음', done:'이미 함', dismissed:'무시', not_mine:'내 일 아님'});
+export const OUTCOME_ORDER = Object.freeze(['tasked', 'already_tasked', 'done', 'noted', 'dismissed', 'not_mine']);
+export const OUTCOME_LABEL = Object.freeze({tasked:'할 일로', already_tasked:'이미 할 일에 있음', done:'이미 함', noted:'참고함', dismissed:'무시', not_mine:'내 일 아님'});
 export const CHANGE_MIN = 5;
 const DAY_MS = 86400000, KST_MS = 9 * 3600000;
 

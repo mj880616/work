@@ -5,7 +5,8 @@
 //   html 화면 코드(app/*.js·*.mjs·*.html)의 <button> 중 6가지 클래스가 하나도 없는 것의 수
 import {readFileSync, readdirSync} from 'node:fs';
 
-export const KIND_CLASSES = ['primary', 'secondary', 'ghost', 'danger', 'row-act', 'ds-chip', 'ds-seg-btn', 'icon-btn'];
+// VIEW-탭거르기통일(2026-11-28): ▾ 거르기 상자 ds-pick은 ⑤ 보기 바꾸기의 짝(같은 높이·글자·바탕, ui-standard.css 같은 묶음 안).
+export const KIND_CLASSES = ['primary', 'secondary', 'ghost', 'danger', 'row-act', 'ds-chip', 'ds-seg-btn', 'icon-btn', 'ds-pick'];
 const KIND = new RegExp(`(^|[\\s"'\`])(${KIND_CLASSES.join('|')})(?=[\\s"'\`$]|$)`);
 const COMMON = new Set(['theme-tokens.css', 'base-ui.css']);
 const BTN = /(^|[\s>+~(,:])button\b|\[role="?button"?\]|\.(primary|secondary|ghost|danger|mini|icon-btn|row-act)\b/;

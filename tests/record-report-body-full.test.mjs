@@ -1,5 +1,5 @@
 // RECORD-보고용글잘림(요청함 11/10 ★급★): 명진이 직접 쓴 보고용 글(report_body)은 60자 한 줄 규칙으로 자르지 않는다.
-// 표 줄·[보고용으로 수정] 칸·복사·한글 파일·확정 사진이 모두 글 전체를 쓴다. 이름·글은 모두 가짜.
+// 표 줄·[수정](보고용 글) 칸·복사·한글 파일·확정 사진이 모두 글 전체를 쓴다. 이름·글은 모두 가짜.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
@@ -34,7 +34,7 @@ test('보고용 글의 줄바꿈은 표·복사에서 한 칸 띄어쓰기, 고�
   assert.equal(M.editBase(line), body);
 });
 
-test('[보고용으로 수정] 칸: 보고용 글 전체, 없으면 원문 전체(…로 잘린 한 줄은 넣지 않음)', () => {
+test('[수정](보고용 글) 칸: 보고용 글 전체, 없으면 원문 전체(…로 잘린 한 줄은 넣지 않음)', () => {
   const plain = M.orgCell({org: ORG, week: W, records: [item]}).shown[0];
   assert.ok(plain.text.endsWith('…'));          // 표에는 원문 한 줄
   assert.equal(M.editBase(plain), RAW.trim());   // 칸에는 원문 전체
@@ -103,7 +103,13 @@ test('화면 연결: 고치기 칸·저장이 잘린 줄 글(l.text) 대신 edit
     assert.ok(!src.includes('ctl.draft = {body: l.text}'), file);
     assert.ok(!src.includes('d.body ?? l.text'), file);
     assert.ok(src.includes(`d.body ?? ${ns}.editBase(l)`), file);
-    assert.ok(src.includes(`ctl.draft = {body: ${ns}.editBase(l)}`), file);
-    assert.ok(src.includes(`${ns}.reportChange(hit.line, ctl.draft?.body)`), file);
+    if (ns === 'D') {
+      assert.ok(src.includes(`ctl.draft = {body: ${ns}.editBase(l)}`), file);
+      assert.ok(src.includes(`${ns}.reportChange(hit.line, ctl.draft?.body)`), file);
+    }
   }
+  // RECORD-수정한상자: 조직보고 창은 [수정] 상자(날짜+글) — 칸 처음 글은 editBase, 저장 값은 reportChange(원래 글로면 표시 없는 줄 기준)
+  const view = read('app/record-window-view.js');
+  assert.ok(view.includes('const editDraft = l => ({body: M.editBase(l)'));
+  assert.ok(view.includes('M.reportChange(draft.fromOrig ? {...l, report: null, edited: false} : l, draft.body)'));
 });

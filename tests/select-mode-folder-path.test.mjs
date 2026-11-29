@@ -84,7 +84,7 @@ test('folder path: trail from the top, loops and broken parents stop', () => {
 
 test('the library and the note screen draw the path with the shared part and one style', () => {
   const lib = readFileSync('app/library-upload.js', 'utf8'), notes = readFileSync('app/basket-notes.js', 'utf8');
-  assert.match(lib, /folderPathHtml\(\{rootLabel:'자료실',trail:folderTrail\(luFolders_,luInFolder\),attr:'data-lu-path'/);
+  assert.match(lib, /folderPathHtml\(\{rootLabel:'업무 자료',trail:folderTrail\(luFolders_,luInFolder\),attr:'data-lu-path'/);
   assert.match(notes, /folderPathHtml\(\{rootLabel:'노트', trail:path, attr:'data-nx-at'/);
   assert.match(readFileSync('app/base-ui.css', 'utf8'), /\.fp-path\{display:flex/);
   assert.doesNotMatch(readFileSync('app/library-upload.css', 'utf8'), /\.lu-path/);
@@ -98,8 +98,8 @@ test('a long path keeps the first step and the last two, with one … in the mid
   const c = collapseSteps(steps);
   assert.deepEqual([c.head, c.hidden, c.tail].map(x => x.map(s => s.id)), [['r'], ['a', 'b'], ['c', 'd']]);
   assert.deepEqual(collapseSteps(steps, {max: 3, tail: 1}).hidden.map(s => s.id), ['a', 'b', 'c']);
-  const html = folderPathHtml({rootLabel: '자료실', trail: steps.slice(1).map(s => ({id: s.id, name: s.name})), attr: 'data-lu-path', esc});
-  assert.match(html, /^<button type="button" class="fp-step" data-lu-path="">자료실<\/button><span class="fp-sep" aria-hidden="true">›<\/span><button type="button" class="icon-btn fp-more" data-fp-more /);
+  const html = folderPathHtml({rootLabel: '업무 자료', trail: steps.slice(1).map(s => ({id: s.id, name: s.name})), attr: 'data-lu-path', esc});
+  assert.match(html, /^<button type="button" class="fp-step" data-lu-path="">업무 자료<\/button><span class="fp-sep" aria-hidden="true">›<\/span><button type="button" class="icon-btn fp-more" data-fp-more /);
   assert.match(html, /<button type="button" class="row-act fp-step" data-lu-path="a" data-fp-hidden hidden>A<\/button>/);
   assert.match(html, /<button type="button" class="fp-step" data-lu-path="c">C<\/button><span class="fp-sep" aria-hidden="true">›<\/span><span class="fp-here" aria-current="location">D<\/span>$/);
 });

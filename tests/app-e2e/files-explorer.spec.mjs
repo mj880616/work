@@ -144,9 +144,9 @@ for (const width of [884, 1440]) {
     // 찾기: 이름 + 자료실이 이미 읽은 글자(F7), 두 클라우드 함께, 경로 함께.
     await (await screenFind(page)).fill('협약');
     await expect(rows(page)).toHaveCount(1);
-    await expect(row(page, 'gd:gdDoc1').locator('.fx-tag')).toHaveText('자료실 · 글자 맞음');
+    await expect(row(page, 'gd:gdDoc1').locator('.fx-tag')).toHaveText('업무 자료 · 글자 맞음');
     await expect(row(page, 'gd:gdDoc1').locator('.fx-path')).toHaveText('구글 드라이브 › 가짜 업무 공간');
-    await expect(root(page).locator(':is(.fx-crumb-now, .ft-focus-name)')).toHaveText('찾은 것 1 · 이름 0 · 자료실 글자 1');
+    await expect(root(page).locator(':is(.fx-crumb-now, .ft-focus-name)')).toHaveText('찾은 것 1 · 이름 0 · 업무 자료 글자 1');
     expect(server.calls.filter(c => c.what === 'app_cloud_find_in').at(-1).body).toEqual({ p_sources: ['od', 'gd'], p_query: '협약', p_shelf: null, p_limit: 200 });
     expect(await noWideScroll(page)).toBe(true);
     expect(errors).toEqual([]);

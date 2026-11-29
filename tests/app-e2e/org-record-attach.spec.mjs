@@ -5,7 +5,7 @@ import {clickView} from './helpers/shell-navigation.mjs';
 // 글 없이 파일만이면 서버 AI 한 줄(library-files mode=record_line)이 연결 요약이 되고, AI가 안 되면 파일 이름 줄. 글이 있으면 글이 기록.
 // 기록 목록에는 연결 줄 아래 그림(작게)·파일(이름)이 보인다.
 // BIZ-저장먼저닫기 2차(S59-10): [저장]은 글 저장·연결만 기다린다(글이 있으면 그 글이 먼저 업데이트로). 입력칸은 바로 비고, 그림·파일은 뒤에서
-// 그 업데이트로 올라간 뒤(글이 없으면 첫 파일이 업데이트를 만든 뒤) AI 한 줄로 기록이 이어지고 조직 자료로 들어간다.
+// 그 업데이트로 올라간 뒤(글이 없으면 첫 파일이 글를 만든 뒤) AI 한 줄로 기록이 이어지고 조직 자료로 들어간다.
 test.use({hasTouch:true});
 const SB='https://xmlkxfjeagycwttklxjw.supabase.co';
 const pasteInto=(locator,files)=>locator.evaluate((el,files)=>{const dt=new DataTransfer();for(const f of files)dt.items.add(new File([new Uint8Array([137,80,78,71,13,10])],f.name,{type:f.type}));el.focus();const ev=new ClipboardEvent('paste',{clipboardData:dt,bubbles:true,cancelable:true});el.dispatchEvent(ev);return ev.defaultPrevented},files);

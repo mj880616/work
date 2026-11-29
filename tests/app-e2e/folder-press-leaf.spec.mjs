@@ -199,15 +199,15 @@ test('자료실 두 칸 884: 칸 안 폴더 누르기 = 늘 그 자리 펼침(�
   await expect(right.locator('[data-lu-nav="fa"]')).toBeVisible();
   await right.locator('[data-lu-nav="fa"]').click(); // 하위 있음 = 그 칸 안 펼치기
   await expect(right.locator('[data-lu-nav="fc"]')).toBeVisible();
-  await expect(right.locator('.lu-pane-here')).toHaveText('자료실');
+  await expect(right.locator('.lu-pane-here')).toHaveText('업무 자료');
   await shot(page, 'library-884-two-1-expand');
   await right.locator('[data-lu-nav="fc"]').click(); // 자료만 든 폴더 = 그 칸 안 펼침(펼친 폴더 안 놓기 그대로)
   await expect(right.locator('[data-lu-pane-sub="fc"]')).toBeVisible();
-  await expect(right.locator('.lu-pane-here')).toHaveText('자료실');
+  await expect(right.locator('.lu-pane-here')).toHaveText('업무 자료');
   await right.locator('[data-lu-nav="fn"]').click(); // 빈 폴더 = 그 칸 안 펼침(안에 '빈 폴더' 한 줄)
   await expect(right.locator('[data-lu-nav="fn"]')).toHaveAttribute('aria-expanded', 'true');
   await expect(right.locator('.lu-pane-empty[data-lu-pane-sub="fn"]')).toContainText('빈 폴더');
-  await expect(right.locator('.lu-pane-here')).toHaveText('자료실');
+  await expect(right.locator('.lu-pane-here')).toHaveText('업무 자료');
   await shot(page, 'library-884-two-2-empty-expand');
   await right.locator('[data-lu-nav="fn"]').click(); // 다시 누르면 접힘
   await expect(right.locator('.lu-pane-empty[data-lu-pane-sub="fn"]')).toHaveCount(0);

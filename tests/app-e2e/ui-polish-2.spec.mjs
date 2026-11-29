@@ -38,12 +38,12 @@ test('PC 1280: 사업 보고 칸·고른 보고가 주소에 적히고 새로고
   await expect(page).toHaveURL(/[?&]report=p-2(?:&|$)/);
   // 위쪽 줄: 사업 관리 › 언론 › 합성 두번째 기자회견
   const where=page.locator('.app-topline [data-topline-where]');
-  await expect(where.locator('li')).toHaveText(['사업 관리','언론','합성 두번째 기자회견']);
+  await expect(where.locator('li')).toHaveText(['조직·사업','사업 관리','언론','합성 두번째 기자회견']); // NAV-조직사업합침: 메뉴 [조직·사업] › 큰 탭 [사업 관리]
   await page.reload();await page.waitForFunction(()=>window.KPTUViewLoader?.isLoaded('meetings'));
   await expect.poll(()=>pickedReportKind(page)).toBe('언론');
   await expect(page).toHaveURL(/[?&]report=p-2(?:&|$)/);
   await expect(page.locator('#meetingList [data-meeting-round="p-2"]').first()).toHaveAttribute('aria-current',/true|page/);
-  await expect(where.locator('li')).toHaveText(['사업 관리','언론','합성 두번째 기자회견']);
+  await expect(where.locator('li')).toHaveText(['조직·사업','사업 관리','언론','합성 두번째 기자회견']); // NAV-조직사업합침: 메뉴 [조직·사업] › 큰 탭 [사업 관리]
   // 중간 단계 '언론'은 그 칸으로 가는 버튼이다(같은 칸이면 [종류 ▾] 상자에 초점).
   await where.getByRole('button',{name:'언론',exact:true}).click();
   // S52-22 → BIZ-위쪽정돈PC(11/09): 모든 폭에서 [종류 ▾] 상자에 초점(PC 칩 줄 없앰).
@@ -63,9 +63,12 @@ test('폰 390: 하단바에 칸이 없는 화면(사업 관리·파일)에서는
   // S68-37: 저장된 메뉴 순서가 없는 계정은 사업 관리가 [메뉴] 창 화면이라 아무 칸도 칠하지 않는다. 하단바 칸 화면(자료실)은 그 칸 하나.
   await expect(tabs.locator('[aria-current="page"]')).toHaveCount(0);
   await page.evaluate(()=>window.KPTURouter.go('library'));await expect(page.locator('#libraryView')).toBeVisible();
-  await expect(tabs.locator('[aria-current="page"]')).toHaveCount(1);await expect(tabs.locator('[aria-current="page"]')).toContainText('자료실');
+  // NAV-파일·읽기합침: 하단바 [파일] 칸(옛 자료실 자리)은 파일·업무 자료 두 화면을 맡는다. 칸이 없는 화면은 브리핑 룸으로 본다.
+  await expect(tabs.locator('[aria-current="page"]')).toHaveCount(1);await expect(tabs.locator('[aria-current="page"]')).toContainText('파일');
   await page.evaluate(()=>window.KPTURouter.go('files'));await expect(page.locator('#filesView')).toBeVisible();
-  await expect(tabs.locator('[aria-current="page"]')).toHaveCount(0);
+  await expect(tabs.locator('[aria-current="page"]')).toHaveCount(1);await expect(tabs.locator('[aria-current="page"]')).toContainText('파일');
   await expect(page.locator('[data-mobile-view-name]')).toHaveText('파일');
+  await page.evaluate(()=>window.KPTURouter.go('brief'));await expect(page.locator('#briefView')).toBeVisible();
+  await expect(tabs.locator('[aria-current="page"]')).toHaveCount(0);
   expect(errors).toEqual([]);
 });

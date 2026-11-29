@@ -128,7 +128,7 @@ function failure(e) {
   // 다 보내기 전에 끊김·한도: 서버는 파일을 받지 못했으므로 다시 보내도 겹치지 않는다(결과 불명이 아님).
   if (e.code === 'upload_not_sent' || e.code === 'upload_timeout_sending') return uploadError('연결이 끊겨 다 보내지 못했어요. 연결을 확인하고 다시 올려 주세요.', e.code);
   if (e.code === 'file_read_failed') return uploadError('파일을 읽지 못했어요. 파일을 다시 선택해 주세요.', e.code);
-  if (e.code === 'note_changed') return uploadError('업데이트가 변경되었습니다. 업데이트를 다시 불러온 후 첨부를 확인해 주세요.', e.code, e.status);
+  if (e.code === 'note_changed') return uploadError('글이 변경되었습니다. 글을 다시 불러온 후 첨부를 확인해 주세요.', e.code, e.status);
   if (e.code === 'note_save_result_unknown' || !e.status || e.status >= 500) return uploadError(UNKNOWN, 'note_save_result_unknown', e.status);
   if (e.status === 401) return uploadError('로그인이 필요합니다. 다시 로그인한 후 시도해 주세요.', e.code, e.status);
   if (e.status === 413) return uploadError('파일은 100MiB까지 첨부할 수 있습니다.', e.code, e.status);
@@ -141,7 +141,7 @@ export function validateBatch(batch, raw_text = '') {
   if (batch.blocked) throw batch.blocked;
   if (!batch.note_id && [...raw_text.replace(/\r\n|\r|\n/g, '\r\n')].length > 20000) throw Error('글은 20,000자까지 저장할 수 있습니다.');
   const pending = batch.entries.filter(e => e.kind !== 'success');
-  if (batch.attachments.length + pending.length > 20) throw Error('업데이트에는 파일을 20개까지 첨부할 수 있습니다.');
+  if (batch.attachments.length + pending.length > 20) throw Error('글에는 파일을 20개까지 첨부할 수 있습니다.');
   for (const {file} of pending) {
     if (!file?.size) throw Error('빈 파일은 첨부할 수 없어요.');
     if (file.size > MAX_BYTES) throw Error('파일은 100MiB까지 첨부할 수 있습니다.');
@@ -266,7 +266,7 @@ function readNotePhotos(noteId, batch, originalIds, {rt, ocr}) {
 }
 export async function uploadNoteFiles(noteId, batch, {rt = window.KPTURuntime, isCurrent = () => true, onChange = () => {}, request, ocr, photoText = 'later'} = {}) {
   if (batch.blocked) throw batch.blocked;
-  if (batch.note_id && batch.note_id !== noteId) throw uploadError('앞선 업데이트의 첨부 저장 결과를 먼저 확인해 주세요.', 'batch_other_row');
+  if (batch.note_id && batch.note_id !== noteId) throw uploadError('앞선 글의 첨부 저장 결과를 먼저 확인해 주세요.', 'batch_other_row');
   batch.note_id = noteId;
   const options = {rt, isCurrent, onChange, request, ocr, photoText};
   let originalIds = null, result;

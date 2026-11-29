@@ -8,6 +8,7 @@ export const dueDay = task => { const key = String(task?.due || '').slice(0, 10)
 // S50-35(2026-11-05 명진 결정): 홈에서 새로 넣는 할 일의 기한 — 고른 날이 있으면 그날, 고르지 않았으면 오늘(한국 날짜).
 // 넣자마자 홈 [할 일](그날 기한) 칸에 보이게 한다. 새로 만들 때만 쓴다(이미 있는 할 일을 고칠 때는 그 할 일의 기한을 그대로 둔다).
 export const newTaskDue = (picked, today = seoulDateKey(new Date())) => { const key = String(picked || '').slice(0, 10); return DAY.test(key) ? key : today; };
+export const todayDueKey = () => seoulDateKey(new Date());
 export const tomorrowKey = (today = seoulDateKey(new Date())) => seoulDateKey(addSeoulDays(today, 1));
 export const shortDay = day => `${formatSeoulTime(day, {month:'long', day:'numeric'})}(${formatSeoulTime(day, {weekday:'short'})})`;
 // [내일로]·[기한 바꾸기]: the due date becomes the given day through the same google-tasks action=update the task editor sends
@@ -61,4 +62,23 @@ export function nextWeekDays(today = seoulDateKey(new Date())) {
     const day = keyDays(monday, i);
     return {day, label:weekdayLabel(day), weekend:i >= 5};
   });
+}
+// TASK-기한창(2026-11-29 사용자 결정 "기한 창 C안"): ⋯ [기한 바꾸기] 목록 줄 한 곳(task-due-pick.js가 그린다).
+// 줄: 오늘 / 내일 / 모레 / 다음 주 월요일 — 줄마다 실제 날짜 '11.30 월'. current = 지금 기한('' = 없음)과 같은 줄.
+// '2026-11-30' → '11.30 월'(줄 오른쪽 흐린 날짜), monthDay → '11.30'(머리 줄 '지금 11.30').
+export function monthDayWeek(day) {
+  const [y, m, d] = String(day || '').slice(0, 10).split('-').map(Number);
+  return y && m && d ? `${m}.${d} ${WEEKDAYS[new Date(Date.UTC(y, m - 1, d)).getUTCDay()]}` : '';
+}
+export function monthDay(day) {
+  const [y, m, d] = String(day || '').slice(0, 10).split('-').map(Number);
+  return y && m && d ? `${m}.${d}` : '';
+}
+export function duePickRows(current = '', today = seoulDateKey(new Date())) {
+  const now = String(current || '').slice(0, 10), base = String(today).slice(0, 10);
+  const rows = [['today', '오늘', keyDays(base, 0)], ['tomorrow', '내일', keyDays(base, 1)], ['after', '모레', keyDays(base, 2)],
+    ['monday', '다음 주 월요일', nextWeekDays(base)[0].day]];
+  // 같은 날이 두 줄(모레 = 다음 주 월요일)이면 ✓는 앞줄 하나만.
+  let marked = false;
+  return rows.map(([key, label, day]) => { const current = !marked && !!now && now === day; if (current) marked = true; return {key, label, day, date:monthDayWeek(day), current}; });
 }

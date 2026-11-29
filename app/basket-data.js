@@ -46,10 +46,10 @@ export async function attachNoteDoc(id, doc, rt = window.KPTURuntime) {
 export async function saveUpdateDoc(id, {raw_text, doc, version}, rt = window.KPTURuntime) {
   validateNoteText(raw_text);
   if (!doc || typeof doc !== 'object') throw new Error('서식을 확인해 주세요.');
-  if (typeof version !== 'string' || !Number.isFinite(Date.parse(version))) throw Object.assign(new Error('업데이트를 다시 불러온 뒤 저장해 주세요.'), {code:'note_changed'});
+  if (typeof version !== 'string' || !Number.isFinite(Date.parse(version))) throw Object.assign(new Error('글을 다시 불러온 뒤 저장해 주세요.'), {code:'note_changed'});
   const where = `/rest/v1/app_notes?id=eq.${encodeURIComponent(id)}&workspace_id=eq.${workspace(rt)}&kind=eq.basket&updated_at=eq.${encodeURIComponent(version)}`;
   const saved = await rt.api(where, {method:'PATCH', prefer:'return=representation', body:{raw_text, doc, updated_at:new Date().toISOString()}});
-  if (!Array.isArray(saved) || saved.length !== 1) throw Object.assign(new Error('업데이트가 그사이 바뀌었어요. 다시 불러온 뒤 저장해 주세요.'), {code:'note_changed'});
+  if (!Array.isArray(saved) || saved.length !== 1) throw Object.assign(new Error('글이 그사이 바뀌었어요. 다시 불러온 뒤 저장해 주세요.'), {code:'note_changed'});
   return saved[0];
 }
 export async function updateNote(id, changes, rt = window.KPTURuntime) {
@@ -148,7 +148,7 @@ export async function readNoteDoc(id, rt = window.KPTURuntime) {
 // BUG-업데이트첨부연결: one basket update again (after its files went up, for its version and saved files). null when it is gone.
 export async function readBasketNote(id, rt = window.KPTURuntime) {
   const rows = await rt.api(`/rest/v1/app_notes?id=eq.${encodeURIComponent(id)}&workspace_id=eq.${workspace(rt)}&kind=eq.basket&select=id,raw_text,doc,occurred_at,created_at,updated_at,archived_at,ai_export_allowed,attachments,metadata`, {singleFlight:false});
-  if (!Array.isArray(rows)) throw new Error('업데이트를 확인하지 못했어요.');
+  if (!Array.isArray(rows)) throw new Error('글을 확인하지 못했어요.');
   return rows.find(row => row?.id === id) || null;
 }
 // NOTE-파일붙이기 [빼기]: the file leaves this note only; the Drive file is never touched (no delete, no trash, no move).
@@ -202,13 +202,15 @@ export function noteTitleFromText(text) {
 // S51-26 FAMILY-노트로: folder(optional, 폴더 표의 {id, name}) = 처음부터 그 폴더에(setNoteFolderRef와 같은 metadata.folder_id·folder),
 // family_list:true(optional) = 홈 '잊지 말기'가 한 줄씩 더하는 노트 표시(metadata.family_list). 다른 값은 보내지 않는다.
 // FAMILY-기억알림: family_past:true(optional) = 가족 '잊지 말기' 노트에서 [과거 기록으로] 옮긴 줄을 받는 '과거 기록' 노트 표시(metadata.family_past).
+// FORGET-업무노트: work_list:true / work_past:true(optional) = 같은 일을 하는 업무 쪽 노트 표시(metadata.work_list·work_past, 일반 노트 — AI 설정은 보내는 값 그대로).
 // NOTE-주소로 가져오기 2단계: source(optional, 원문 정보 객체 — note-import-model.mjs makeSource가 만든 모양) = 주소로 가져온 노트(metadata.source). 다른 값은 보내지 않는다.
-export async function createNoteDoc({title, raw_text, markdown, doc, ai_export_allowed, news_item_id, outside_post_id, folder, family_list, family_past, source, block_edit}, rt = window.KPTURuntime) {
+export async function createNoteDoc({title, raw_text, markdown, doc, ai_export_allowed, news_item_id, outside_post_id, folder, family_list, family_past, work_list, work_past, source, block_edit}, rt = window.KPTURuntime) {
   const uuid = v => typeof v === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v) ? v : null;
   const newsId = uuid(news_item_id), postId = newsId ? null : uuid(outside_post_id);
   const folderId = uuid(folder?.id), folderName = folderId ? String(folder.name || '').trim() : '';
   const metadata = {...(typeof markdown === 'boolean' ? {markdown} : {}), ...(newsId ? {news_item_id:newsId} : {}), ...(postId ? {outside_post_id:postId} : {}),
     ...(folderId && folderName ? {folder_id:folderId, folder:folderName} : {}), ...(family_list === true ? {family_list:true} : {}), ...(family_past === true && family_list !== true ? {family_past:true} : {}),
+    ...(family_list !== true && family_past !== true ? {...(work_list === true ? {work_list:true} : {}), ...(work_past === true && work_list !== true ? {work_past:true} : {})} : {}),
     ...(plainObject(source) && typeof source.url === 'string' ? {source} : {}),
     // NOTE-블록모드찾기: 새 노트 큰 창의 [블록 모드] 값을 그 노트에 기억(setNoteBlockEdit과 같은 metadata.block_edit, 새 칸·DB 변경 없음).
     ...(typeof block_edit === 'boolean' ? {block_edit} : {})};
@@ -254,7 +256,7 @@ export async function moveToNote(id, title, rt = window.KPTURuntime, now = new D
   const checked = validateNoteTitle(title);
   const base = `/rest/v1/app_notes?id=eq.${encodeURIComponent(id)}&workspace_id=eq.${workspace(rt)}&kind=eq.basket`;
   const rows = await rt.api(`${base}&select=id,updated_at,metadata,raw_text`, {singleFlight:false});
-  if (!Array.isArray(rows) || rows.length !== 1 || !rows[0]?.updated_at) throw Object.assign(new Error('업데이트를 찾지 못했어요.'), {code:'note_missing'});
+  if (!Array.isArray(rows) || rows.length !== 1 || !rows[0]?.updated_at) throw Object.assign(new Error('글을 찾지 못했어요.'), {code:'note_missing'});
   const fresh = rows[0], old = plainObject(fresh.metadata) ? fresh.metadata : {};
   const guard = `updated_at=eq.${encodeURIComponent(fresh.updated_at)}${metaGuardValue(MOVED_KEY, old[MOVED_KEY])}${journalGuard(old)}${othersGuard(old)}`;
   // NOTE-마크다운선택 (날짜 두 번): a first line that starts with a date and became the title is not kept again in the body.
@@ -262,7 +264,7 @@ export async function moveToNote(id, title, rt = window.KPTURuntime, now = new D
   // unless it already uses markdown marks (the same guess as an old note: metadata.markdown is left unset).
   const text = typeof fresh.raw_text === 'string' ? fresh.raw_text : null, body = text == null ? text : bodyWithoutTitleLine(text, checked);
   const saved = await rt.api(`${base}&${guard}&select=id,updated_at,metadata`, {method:'PATCH', prefer:'return=representation', body:{kind:'note', title:checked, ...(body != null && body !== text.replace(/\r\n?/g, '\n') ? {raw_text:body} : {}), metadata:{...old, [MOVED_KEY]:now.toISOString()}, updated_at:new Date().toISOString()}});
-  if (!Array.isArray(saved) || saved.length !== 1) throw Object.assign(new Error('업데이트가 그사이 바뀌었어요. 다시 불러온 뒤 눌러 주세요.'), {code:'note_changed'});
+  if (!Array.isArray(saved) || saved.length !== 1) throw Object.assign(new Error('글이 그사이 바뀌었어요. 다시 불러온 뒤 눌러 주세요.'), {code:'note_changed'});
   return saved[0];
 }
 // UI-노트고정: a pinned note keeps the time it was pinned in its existing metadata jsonb (metadata.pinned_at, an ISO time;
@@ -370,10 +372,11 @@ export async function saveImportedNote(id, {title, raw_text, doc, source, check 
   return saved[0];
 }
 // FAMILY-기억알림: 가족 '잊지 말기' 노트의 줄을 언제 보여 줬는지(metadata.remind = {day, picks, seen}, 모양은 family-remind-model.mjs readRemind).
+// FORGET-업무노트: 업무 노트(metadata.work_list)도 같은 칸·같은 길.
 // 고치기가 아니라 updated_at(고친 날·목록 순서)은 그대로, 다른 metadata 칸도 그대로(고정·폴더·포스트잇 자리와 같은 읽고-지키며-쓰기).
 export function setNoteRemind(note, remind, rt = window.KPTURuntime) {
   return patchNoteMetadata(note, metadata => {
-    if (!plainObject(remind) || metadata.family_list !== true) return null;
+    if (!plainObject(remind) || (metadata.family_list !== true && metadata.work_list !== true)) return null;
     metadata.remind = remind;
     return metadata;
   }, rt);
@@ -448,7 +451,7 @@ export function setNoteOrder(note, order, rt = window.KPTURuntime) {
 export function moveToBasket(note, rt = window.KPTURuntime) {
   const text = String(note?.raw_text || '');
   if (!text.trim() && !note?.attachments?.length) throw new Error('본문과 첨부가 없는 노트는 잊지 말기로 돌릴 수 없어요. 본문을 먼저 써 주세요.');
-  if ([...text].length > 20000) throw new Error('잊지 말기 업데이트는 20,000자까지라 이 노트는 돌릴 수 없어요. 본문을 줄여 주세요.');
+  if ([...text].length > 20000) throw new Error('잊지 말기 글은 20,000자까지라 이 노트는 돌릴 수 없어요. 본문을 줄여 주세요.');
   if (!plainObject(note?.metadata) || (!Object.hasOwn(note.metadata, 'folder') && !Object.hasOwn(note.metadata, 'folder_id'))) return patchKind(note.id, 'note', {kind:'basket', title:null}, rt);
   return moveFolderNoteToBasket(note, rt);
 }
@@ -466,7 +469,7 @@ async function moveFolderNoteToBasket(note, rt) {
 // A memo counts as classified when it has a confirmed link or its files are a project's documents ([자료로 넣기]).
 // REF-참고묶음: a link to a reference bundle (bundle_id, app_reference_bundles) is a place too — "참고: 묶음 이름". It is never
 // report material (journal-data.js basketPlaces keeps it apart), but the update has gone somewhere, so it is '확정'.
-export const LINK_KINDS = Object.freeze([['project',word('사업영역')], ['organization',word('담당조직')], ['meeting',word('사업 보고')], ['document','자료실'], ['bundle','참고']]);
+export const LINK_KINDS = Object.freeze([['project',word('사업영역')], ['organization',word('담당조직')], ['meeting',word('사업 보고')], ['document','업무 자료'], ['bundle','참고']]);
 export function noteState(note, links, docs = []) {
   const confirmed = links.filter(l => l.note_id === note.id && l.status === 'confirmed');
   const destinations = confirmed.map(link => {
@@ -487,7 +490,7 @@ export function noteState(note, links, docs = []) {
 // mark (metadata.journal_at, update-journal.js; place 'journal' = [업무일지]).
 // ORG-참고묶음삭제(S71-22, 2026-11-26 사용자 "참고 묶음 기능 삭제 안씀"): [분류] 칩에 [참고]는 두지 않는다. 이미 참고 묶음에 붙은 업데이트는
 // 그대로 '분류됨'이고 [전체]에 보인다(notePlaces·placeSubOptions의 'reference' 읽기는 남김 — 데이터 보존).
-export const BASKET_PLACES = Object.freeze([['all','전체'], ['organization',word('담당조직')], ['project',word('사업영역')], ['library','자료실'], ['task','할 일'], ['journal','업무일지']]);
+export const BASKET_PLACES = Object.freeze([['all','전체'], ['organization',word('담당조직')], ['project',word('사업영역')], ['library','업무 자료'], ['task','할 일'], ['journal','업무일지']]);
 export function notePlaces(note, links, docs = []) {
   const places = new Set();
   for (const link of links) {

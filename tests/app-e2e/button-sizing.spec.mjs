@@ -94,7 +94,7 @@ for(const width of [390,1440])test('D-button list sizes and compact exclusions '
  const original=await browser.newPage({viewport:{width,height:900}});await baseline(original);await boot(original);
  for(const [name,selectors]of Object.entries(listButtons)){
   await view(page,name);await view(original,name);
-  if(name==='calendar')for(const p of [page,original])await p.locator('.calendar-google-panel').evaluate(el=>el.open=true);
+  if(name==='calendar')for(const p of [page,original])await p.locator('.calendar-google-panel').evaluate(el=>{el.hidden=false;el.open=true}); // CAL-머리한줄: 지금은 hidden 하나, 옛 판(original)은 details
   for(const selector of selectors){
    if(selector==='#ps3ArchiveBtn'){
     const el=page.locator(selector);await expect(el).toHaveText('보관 1');const after=await size(el);
@@ -110,7 +110,7 @@ for(const width of [390,1440])test('D-button list sizes and compact exclusions '
   }
   expect(await page.locator('#'+name+'View').evaluate(el=>({overflow:el.scrollWidth>el.clientWidth,clipped:[...el.querySelectorAll('button.primary,button.secondary')].filter(b=>b.checkVisibility()&&!(innerWidth<=760&&['newEventBtn','newTaskBtn','newProjectBtn','newDocumentBtn','newMeetingBtn'].includes(b.id))&&b.scrollWidth>b.clientWidth+1).map(b=>b.id||b.className)}))).toEqual({overflow:false,clipped:[]});
  }
- for(const [name,selectors]of Object.entries({calendar:['#prevMonthBtn','#nextMonthBtn'],library:['#newDocumentBtn'],menu:['.app-nav [data-view="meetings"]','#appView [data-account-open]']})){
+ for(const [name,selectors]of Object.entries({calendar:['#prevMonthBtn','#nextMonthBtn'],library:['#newDocumentBtn'],menu:['.app-nav [data-view="team"]','#appView [data-account-open]']})){
   if(name!=='menu')for(const p of [page,original])await view(p,name);
   if(name==='library'){await phoneFab(page,'#newDocumentBtn');continue}// LIB-위쪽한줄: 폰·PC 모두 위 줄 작은 아이콘(phoneFab의 사업 보고·자료실 갈래)
   if(name==='calendar'){for(const selector of selectors){const s=await size(page.locator(selector));expect(s,selector).toMatchObject({height:32,font:'24px',paddingLeft:'0px',paddingRight:'0px',color:await muted(page),background:'rgba(0, 0, 0, 0)'})}continue}
@@ -177,6 +177,7 @@ for(const width of [390,1440])test('D-button project and organization detail and
  await page.locator('#ps3Menu .ps3-more>summary').click();
  // ⋯ 메뉴 안 항목은 버튼 모양이 아닌 메뉴(옛 크기 그대로). 창 안 [저장]·[삭제]는 새 기준.
  for(const selector of ['[data-ps3-toggle-done]','[data-ps3-edit-project]','[data-ps3-archive-project]','[data-ps3-delete-project]'])await standard(page,selector);
+ await page.keyboard.press('Escape');await expect(page.locator('#ps3Menu .ps3-more')).not.toHaveAttribute('open','');// STD-메뉴바깥닫기: 메뉴를 연 채 바깥(아래 탭)을 누르면 닫기만 하므로 먼저 닫는다
  await closeProjectDetail(page);
  await view(page,'team');await page.locator('[data-ps-workplace-org="type-org"]').click();await dsStandard(page,'#wdInboxSave',32);/* ORG-PC상세정리 → UI-전수디자인점검 F08: 담당조직 상세 [저장]은 PC 칸·폰 창 모두 작은 버튼 32px */
  await closeOrganizationDetail(page);
@@ -198,7 +199,7 @@ for(const width of [390,1440])test('D-button Google event editor delete and save
  await page.clock.setFixedTime(new Date('2026-10-05T03:00:00Z'));await page.setViewportSize({width,height:900});
  await boot(page,[],[{id:'size-event',calendarId:'primary',title:'Fixture event',start:'2026-10-05',end:'2026-10-06',allDay:true,color:'#7986cb'}]);
  await view(page,'calendar');const chip=page.locator('.cp-event[data-google-event="size-event"]').first();await expect(chip).toBeVisible();await chip.click();
- await expect(page.locator('#ciGoogleDelete')).toBeEnabled();await page.locator('#ciGoogleMore').click();await expect(page.locator('#ciGoogleDelete')).toBeVisible();expect((await page.locator('#ciGoogleDelete').boundingBox()).height).toBe(44);await page.keyboard.press('Escape');await expect(page.locator('#ciGoogleDelete')).toBeHidden();await expect(page.locator('#ciGoogleModal')).toBeVisible();await dsStandard(page,'#ciGoogleSave',36);
+ await expect(page.locator('#ciGoogleDelete')).toBeEnabled();await page.locator('#ciGoogleMore').click();await expect(page.locator('#ciGoogleDelete')).toBeVisible();expect((await page.locator('#ciGoogleDelete').boundingBox()).height).toBe(44);await page.keyboard.press('Escape');await expect(page.locator('#ciGoogleDelete')).toBeHidden();await expect(page.locator('#ciGoogleModal')).toBeVisible();await dsStandard(page,'#ciGoogleSave',28);/* DESIGN-단추정리 ③: 창 아래 버튼 줄 28px */
  expect(await page.locator('#ciGoogleModal .modal-card').evaluate(el=>el.scrollWidth<=el.clientWidth)).toBe(true);
 });
 

@@ -20,7 +20,7 @@ function doc(n,over={}){
     extracted_text:null,extraction_status:'ready',previous_files:[],reclassify_needed:false,...over};
 }
 function baseState({docs,role='owner',categories=WITH_PRESS,htmlMode='ok'}={}){
-  return {user:{id:'user-1',email:'owner@example.org',user_metadata:{display_name:'자료실 관리자'}},workspace:{id:'workspace-1',slug:'team',name:'웹2'},
+  return {user:{id:'user-1',email:'owner@example.org',user_metadata:{display_name:'업무 자료 관리자'}},workspace:{id:'workspace-1',slug:'team',name:'웹2'},
     role,categories,htmlMode,docs:docs||[doc(1)],patches:[],htmlCalls:[],ai:[]};
 }
 async function mockApp(page,state){
@@ -44,7 +44,7 @@ async function mockApp(page,state){
     if(path.startsWith('/functions/v1/'))return ok({});
     if(path.startsWith('/rest/v1/rpc/'))return ok(null);
     if(path==='/rest/v1/app_workspace_members')return ok([{workspace_id:'workspace-1',user_id:state.user.id,role:state.role,workspace:state.workspace,created_at:now()}]);
-    if(path==='/rest/v1/app_profiles')return ok([{user_id:state.user.id,display_name:'자료실 관리자',document_categories:state.categories}]);
+    if(path==='/rest/v1/app_profiles')return ok([{user_id:state.user.id,display_name:'업무 자료 관리자',document_categories:state.categories}]);
     if(path==='/rest/v1/app_workspaces')return ok([state.workspace]);
     if(path==='/rest/v1/app_meetings')return ok([]);
     if(path==='/rest/v1/app_library_classify_attempts')return ok([]);
