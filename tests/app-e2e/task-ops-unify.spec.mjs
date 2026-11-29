@@ -3,6 +3,7 @@ import { openHome } from './helpers/home-entry.mjs';
 import { loginEntry } from './helpers/login-entry.mjs';
 import { signInWithSession } from './helpers/session-login.mjs';
 import { answerAsk } from './helpers/small-notice.mjs';
+import { dueBox } from './helpers/task-due-pick.mjs';
 
 // UI-할일조작통일: (1) a home task row (HOME-업무일지홈: the home is the work journal; its 할 일 칸) opens the task screen's editor and saves through the same Edge call,
 // (2) the calendar date list has a ⋯ menu per task — TASK-바로처리통일: the shared task line (내일로 · 기한 바꾸기 · 고치기 · 지우기,
@@ -164,16 +165,17 @@ for (const width of [412, 1280]) {
     await expect(chip(page, 'cell')).toHaveCount(0);
     await expect(chip(page, 'other')).toBeVisible();
     await expect.poll(() => page.evaluate(() => KPTUCalendarMonthView.dayEvents('2026-10-16').filter((e) => e.source === 'task').map((e) => e.id))).toEqual(['cell']);
-    // 기한 바꾸기: the small date box under the ⋯, inside the date list's window.
+    // 기한 바꾸기(TASK-기한창): 목록과 [날짜 선택…]의 날짜 칸은 날짜 목록 창 안에 놓인다(그 창의 초점·바깥 누르기 규칙).
     await line(page, 'other').hover();
     await menuButton(page, 'other').click();
     await page.locator('#calendarTaskMenu').getByRole('button', { name: '기한 바꾸기' }).click();
-    const input = page.locator('#taskDuePopup [data-task-due-input]');
-    await expect(input).toBeVisible();
+    await expect(dueBox(page)).toBeVisible();
+    expect(await dueBox(page).evaluate((el) => !!el.closest('#calendarDayModal'))).toBe(true);
+    await dueBox(page).locator('[data-task-due-pick="pick"]').click();
+    const input = page.locator('[data-task-due-native]');
     await expect(input).toHaveValue('2026-10-20');
     expect(await input.evaluate((el) => !!el.closest('#calendarDayModal'))).toBe(true);
-    await input.fill('2026-10-22');
-    await page.locator('#taskDuePopup').getByRole('button', { name: '바꾸기' }).click();
+    await input.evaluate((el) => { el.value = '2026-10-22'; el.dispatchEvent(new Event('change', { bubbles: true })); });
     await expect.poll(() => actions(calls, 'update').length).toBe(2);
     expect(actions(calls, 'update')[1].body.due).toBe('2026-10-22');
     await expect(page.locator('#toast')).toHaveText("'둘' 기한을 10월 22일(목)로 바꿨어요.");

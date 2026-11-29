@@ -24,7 +24,7 @@ test('PC 1280: 맨 위 "홈" 줄이 홈 메뉴이고 고른 표시를 가진다;
  await expect(brand).toHaveClass(/active/);
  const box=await brand.boundingBox();expect(box.height).toBeGreaterThanOrEqual(44);
  // 키보드로도 홈으로 간다.
- await nav(page).locator('.nav-btn[data-view="meetings"]').click();await expect(page.locator('#meetingsView')).toBeVisible();
+ await nav(page).locator('.nav-btn[data-view="team"]').click();await expect(page.locator('#teamView')).toBeVisible();
  await brand.focus();await page.keyboard.press('Enter');await expect(page.locator('#homeView')).toBeVisible();
  expect(errors).toEqual([]);
 });
@@ -34,8 +34,8 @@ test('PC 1280: [정리함]은 하위 줄 없는 한 줄, [노트]는 [일정] �
  await expect(basketRow).toHaveText('잊지 말기');await expect(nav(page).locator('.nav-sub[aria-label="정리함"]')).toHaveCount(0);
  await expect(nav(page).locator('.nav-sub[aria-label="일정"] .nav-sub-btn')).toHaveText(['달력','할 일','하루 기록']);
  await expect(noteRow).toBeVisible();await expect(noteRow).toHaveText('노트');
- // 순서(MULTI-하단바기본노트·S68-37, 하단바 기본과 같음): 노트 / 일정 / 달력…일기 / 자료실 / 사진 / 잊지 말기 / 읽을 거리 / 조직 관리 / 사업 관리.
- const ys=[];for(const l of [noteRow,nav(page).locator('.nav-btn[data-view="calendar"]'),nav(page).locator('.nav-sub[aria-label="일정"] [data-goto="calendar"]'),nav(page).locator('.nav-btn[data-view="library"]'),nav(page).locator('.nav-btn[data-view="photos"]'),basketRow,nav(page).locator('.nav-btn[data-view="reading"]'),nav(page).locator('.nav-btn[data-view="team"]'),nav(page).locator('.nav-btn[data-view="meetings"]')])ys.push((await l.boundingBox()).y);
+ // 순서(MULTI-하단바기본노트·S68-37, 하단바 기본과 같음): 노트 / 일정 / 달력…일기 / 자료실 / 사진 / 잊지 말기 / 읽을 거리 / 조직·사업(NAV-조직사업합침: 조직 관리·사업 관리 한 줄).
+ const ys=[];for(const l of [noteRow,nav(page).locator('.nav-btn[data-view="calendar"]'),nav(page).locator('.nav-sub[aria-label="일정"] [data-goto="calendar"]'),nav(page).locator('.nav-btn[data-view="library"]'),nav(page).locator('.nav-btn[data-view="photos"]'),basketRow,nav(page).locator('.nav-btn[data-view="reading"]'),nav(page).locator('.nav-btn[data-view="team"]')])ys.push((await l.boundingBox()).y);
  expect([...ys].sort((a,b)=>a-b)).toEqual(ys);
  const n=await noteRow.boundingBox(),b=await basketRow.boundingBox();expect(Math.abs(n.x-b.x)).toBeLessThan(2);
  await noteRow.click();
@@ -126,7 +126,7 @@ test('PC 1280: [일정] 아래 [달력]·[할 일]·[하루 기록], 상위는 �
  const look=await shape(item('달력'));expect(look.weight).toBe('500');
  expect(await shape(item('하루 기록'))).toMatchObject({weight:'400'});
  // 다른 화면으로 가면 [일정] 묶음의 표시는 모두 꺼진다.
- await nav(page).locator('.nav-btn[data-view="meetings"]').click();await expect(page.locator('#meetingsView')).toBeVisible();
+ await nav(page).locator('.nav-btn[data-view="team"]').click();await expect(page.locator('#teamView')).toBeVisible();
  await expect(head).not.toHaveClass(/active/);await expect(sub.locator('[aria-current],.active')).toHaveCount(0);
  // 키보드로도 연다.
  await item('하루 기록').focus();await page.keyboard.press('Enter');await expect(page.locator('#diaryView')).toBeVisible();
@@ -142,7 +142,7 @@ for(const view of ['calendar','tasks','diary'])test(`옛 주소 ?view=${view}: �
  await expect(sub.locator('[aria-current]')).toHaveText(label);
  await expect(nav(page).locator('.nav-btn[data-view="calendar"]')).toHaveClass(/active/);
  // 뒤로 가기·앞으로 가기에도 표시가 따라온다.
- await nav(page).locator('.nav-btn[data-view="meetings"]').click();await expect(page.locator('#meetingsView')).toBeVisible();
+ await nav(page).locator('.nav-btn[data-view="team"]').click();await expect(page.locator('#teamView')).toBeVisible();
  await page.goBack();await expect(page.locator(`#${view}View`)).toBeVisible();await expect(sub.locator('[aria-current]')).toHaveText(label);
  expect(errors).toEqual([]);
 });
@@ -168,7 +168,7 @@ test('업무일지 = 홈: 옛 ?view=journal은 홈, 사이드바·폰 전환 줄
  await expect(page.locator('.schedule-switch [data-view="journal"]')).toHaveCount(0);
  expect(await bare()).toBe(0);
  // 폰: 하단 탭 6칸·메뉴 판 항목은 그대로, 홈 탭이 고른 칸.
- await expect(page.locator('.mobile-tabs > button')).toHaveText(['홈','잊지 말기','일정','사업 관리','조직 관리','메뉴']);
+ await expect(page.locator('.mobile-tabs > button')).toHaveText(['홈','잊지 말기','일정','조직·사업','메뉴']);
  await expect(page.locator('.mobile-tabs [data-view="home"]')).toHaveAttribute('aria-current','page');
  await page.locator('#mobileMenuTab').click();
  expect(await page.locator('#mobileMenu nav button:visible').allTextContents()).toEqual(['노트','자료실','파일','브리핑 룸','사진','읽을 거리','저장한 글','통화','텔레그램 소식','아스날']);

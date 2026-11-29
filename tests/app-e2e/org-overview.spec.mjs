@@ -406,6 +406,8 @@ for(const width of [412,884,1280])test(`[전체 표] [수정] 상자: 날짜와 
  await line().locator('.rw-day-btn').click();
  await expect(box(page)).toBeVisible();
  expect(Math.abs(await lineTop(box(page))-top)).toBeLessThanOrEqual(4);
+ // 상자 틀은 주간보고 줄 수정 칸과 한 부품(base-ui.css .row-edit-box): 1px 강조 테두리.
+ await expect(box(page)).toHaveClass(/\brow-edit-box\b/);await expect(box(page)).toHaveCSS('border-top-width','1px');
  await expect(box(page).locator('[data-rw-mode]')).toHaveText(['하루','기간','없음']);
  await expect(box(page).locator('[data-rw-mode="day"]')).toHaveAttribute('aria-pressed','true');
  await expect(box(page).locator('[data-rw-mode="day"]')).toBeFocused();

@@ -49,6 +49,13 @@ import {lineField, fitAll} from './auto-grow.js'; // UI-줄입력늘어나기: �
 import {word} from './brand/brand.mjs';
 // 화면·복사용 '시간 / 제목 / 장소'(WEEKLY-장소칸: 한 줄 모양 제목은 나눠 읽음 — '종일 / 10:30 / …'가 되지 않게).
 const lineWhat = f => { const x = splitScheduleFields(f); return [x.time, x.title, x.place].filter(Boolean).join(' / '); };
+// WEEKLY-일정정돈 A: 5. 주요 일정 줄 하나의 화면 칸 값 {time, title, place}. 고침·기억이 정한 값(item.shown)이 있으면 그것, 없으면 달력(손 줄) 칸을
+// what 과 같은 규칙(lineWhat — 한 줄 모양 제목 나눠 읽기)으로. what('시간 / 내용 / 장소')은 복사·한글 파일 글 그대로 둔다.
+export const schedParts = item => {
+  if (item?.shown) return item.shown;
+  const x = splitScheduleFields({time:item?.time, title:item?.title, place:item?.place}) ?? {};
+  return {time:x.time || '', title:x.title || item?.what || '', place:x.place || ''};
+};
 
 // The reads behind each part (journal.js materials keys; 'lines' is the journal's own lines read).
 // 'upcoming' is the two-week calendar read of 5. 주요 일정 (journal-data.js readScheduleEvents).
@@ -228,7 +235,7 @@ export function withTitleEdits(calendar, titles) {
       // 고친 값이 지금 보이는 값(기억 포함)과 같으면 그대로 둔다(기억 표시가 남게).
       if (what === item.what && !move) return [item];
       // changed: 달력 원래 값(시간·제목·장소·날짜)과 다르다 — 줄 ⋯ [원래 값 보기]·[이번 주만 원래대로]는 이때만(기억 대신 원래대로 한 줄은 아님).
-      const next = {...item, edited:true, what, changed:move || what !== [item.time, item.title, item.place].filter(Boolean).join(' / ')};
+      const next = {...item, edited:true, what, shown:{time:t.time || item.time || '', title:t.title || item.title || '', place:t.place || ''}, changed:move || what !== [item.time, item.title, item.place].filter(Boolean).join(' / ')};
       if (move) { moved.push(next); return []; }
       return [next];
     })}));
@@ -545,7 +552,8 @@ export const HAND_NOTES_LABEL = '내 메모';
 export const NOTE_PARTS = Object.freeze([['lines', '한 줄'], ['tasks', '끝낸 할 일'], ['due', '할 일 예정'], ['docs', '자료실 새 자료'], ['shares', '공유 페이지'], ['memos', '기타 메모']]);
 // 1. 2) 주요 일정: 기준은 weekly-major-schedule.mjs 한 곳(WEEKLY-주요일정기준, 명진 11/01 확정). 화면 안내 문구는 두지 않는다 — 적는 칸·기준 제안은
 // 수기 표(weekly-hq-schedule.js)가 그린다.
-const rangeTitle = calendar => `${shortDay(calendar.days[0])} ~ ${shortDay(calendar.days.at(-1))} · 다음 주 월요일부터 2주`;
+// 머리 줄은 날짜 범위만(사용자 11/29 06:46 "· 다음 주 월요일부터 2주 문구는 불필요", weekly-tidy.md ⑤ A-3). 한글 파일 글은 따로(scheduleForm).
+const rangeTitle = calendar => `${shortDay(calendar.days[0])} ~ ${shortDay(calendar.days.at(-1))}`;
 // orgUi (journal.js keeps it): 4. 산하 조직 현황 화면 상태(P6부터 AI 요약 칸 없음).
 // execUi (WEEKLY-임원요청정리, journal.js keeps it): {editing:null | 'new' | row id, draft:{day, until, time, what, place, who},
 // status, error, invalid (field name), saving}.
@@ -766,8 +774,10 @@ export function renderWeekly(host, model, esc, orgUi = {}, execUi = {}, memoryUi
   const handSlot = slotEl('journal-hand-slot journal-part-slot', 'data-journal-hand-slot', 'calendar');
   if (!status(cal, c, '달력 일정') && !c.failed.length) {
     if (c.rows.length) {
-      const table = el('table', 'journal-weekly-table journal-weekly-schedule'); table.dataset.wkCols = 'cal';
-      table.innerHTML = `<thead><tr><th scope="col">일${colGripHtml('cal', 1)}</th><th scope="col">시간/내용/장소</th><th scope="col">참석자</th></tr></thead>`;
+      // WEEKLY-일정정돈 A(사용자 11/29 07:02 "주요 일정 목록 시안 이대로", weekly-tidy.md ⑤): 머리줄 없는 날짜별 묶음 — 왼쪽 고정 폭 칸에 흐린 날짜 한 번,
+      //   오른쪽에 그날 일정들(줄마다 [시간] [내용 + '기억'] [⋮], 장소는 내용 아래 둘째 줄). 한글 파일 칸('시간 / 내용 / 장소' 한 줄)은 그대로(scheduleForm).
+      const table = el('table', 'journal-weekly-table journal-weekly-schedule');
+      table.setAttribute('aria-label', '주요 일정 — 날짜 · 시간 · 내용 · 장소');
       const body = el('tbody');
       // S52-31 WEEKLY-주요일정제자리고치기: 줄 ⋯ [고치기]를 누르면 그 줄 자리(일 칸 옆)에 고치기 칸(journal-hwpx.js 가 만든 마디, 아래 [취소][저장]). 한 번에 한 줄.
       const sv = model.scheduleView ?? null, editKey = sv?.edit?.key ?? '';
@@ -780,13 +790,20 @@ export function renderWeekly(host, model, esc, orgUi = {}, execUi = {}, memoryUi
           const td = el('td'); td.colSpan = 2; td.append(sv.edit.form); tr.append(td); body.append(tr); return;
         }
         // HOME-줄누르기 ⑦: 칸의 글을 누르면 달력의 그 일정 수정 창(업무일지 그날 일정 줄과 같은 열기).
+        // WEEKLY-일정정돈 A: 칸 안은 [시간] [내용(+ '손'·'기억' 작은 표시, 같은 줄 끝) / 장소(둘째 줄, '/' 없이)]. 보이는 값은 item.shown(고침·기억) → 달력 칸 그대로.
+        const p = schedParts(item);
         const what = el('td', 'journal-weekly-what');
-        if (item.hand) { what.append(item.what, ' '); const tag = el('span', 'journal-exec-carried', HAND_TAG); tag.title = '손으로 더한 줄 — 한글 파일 표에도 들어가요'; tag.dataset.journalScheduleHand = ''; what.append(tag); }
-        else if (item.open?.id) { const b = el('button', 'journal-weekly-open', item.what); b.type = 'button'; b.dataset.journalWeeklyEvent = item.open.id; b.dataset.journalWeeklyCalendar = item.open.calendarId || 'primary'; b.setAttribute('aria-label', `${item.what} (일정 열기)`); what.append(b); }
-        else what.append(item.what);
+        const when = el('span', 'journal-sched-time', p.time || ''); when.dataset.journalScheduleTime = '';
+        const main = el('span', 'journal-sched-main'), line = el('span', 'journal-sched-title');
+        if (item.open?.id && !item.hand) { const b = el('button', 'journal-weekly-open', p.title); b.type = 'button'; b.dataset.journalWeeklyEvent = item.open.id; b.dataset.journalWeeklyCalendar = item.open.calendarId || 'primary'; b.setAttribute('aria-label', `${item.what} (일정 열기)`); line.append(b); }
+        else line.append(p.title);
+        if (item.hand) { const tag = el('span', 'journal-exec-carried', HAND_TAG); tag.title = '손으로 더한 줄 — 한글 파일 표에도 들어가요'; tag.dataset.journalScheduleHand = ''; line.append(' ', tag); }
         // S53-1 WEEKLY-고침표시빼기: 고친 줄은 '고침' 꼬리표 없이 고친 값만(줄 높이 가지런히). 원래 값은 줄 ⋯ [원래 값 보기]·[이번 주만 원래대로].
         if (item.edited) tr.dataset.journalScheduleEdited = '';
-        else if (item.memo?.title) { const tag = el('span', 'journal-exec-carried', MEMORY_TAG); tag.title = `원래 제목: ${item.title}`; tag.dataset.journalScheduleMemory = ''; what.append(' ', tag); }
+        else if (item.memo?.title && !item.hand) { const tag = el('span', 'journal-exec-carried', MEMORY_TAG); tag.title = `원래 제목: ${item.title}`; tag.dataset.journalScheduleMemory = ''; line.append(' ', tag); }
+        main.append(line);
+        if (p.place) { const where = el('span', 'journal-sched-place', p.place); where.dataset.journalSchedulePlace = ''; main.append(where); }
+        const grid = el('div', 'journal-sched-line'); grid.append(when, main); what.append(grid);
         // WEEKLY-환류전칸 ⑤(요청함 11/01 01:20): 줄 끝 작은 ⋯ → [고치기](날짜·시간·제목·장소·참석 칸)·[빼기](이번 주 파일에서). 값은 한글 파일 칸 고치기와 같은 임시저장.
         //   ⋯ 는 줄 끝(참석자 칸 — 화면에서는 비어 있고 한글 파일에서 내 이름으로 채움) 오른쪽에 둔다.
         const owner = el('td', 'journal-weekly-owner');
