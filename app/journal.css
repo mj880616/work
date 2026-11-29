@@ -953,5 +953,5 @@
   #appView #homeView .journal[data-journal-mode="week"] .journal-head [data-journal-prev]{ order:1; flex:none; }
   #appView #homeView .journal[data-journal-mode="week"] .journal-head > .journal-day-title{ order:2; flex:0 1 auto; min-width:0; font-size:var(--ds-text-meta); font-weight:var(--ds-weight-regular); color:var(--kptu-muted); font-variant-numeric:tabular-nums; }
   #appView #homeView .journal[data-journal-mode="week"] .journal-head [data-journal-next]{ order:3; flex:none; }
-  #appView #homeView .journal[data-journal-mode="week"] .journal-head [data-journal-today]{ order:4; flex:none; height:var(--ds-compact-height-sm); min-height:0; padding:0 calc(var(--ds-seg-inset) * 2); font-size:var(--ds-text-meta); font-weight:var(--ds-weight-regular); }
+  #appView #homeView .journal[data-journal-mode="week"] .journal-head [data-journal-today]{ order:4; flex:none; height:var(--ds-compact-height-sm); min-height:0; margin-left:var(--kptu-space-1); padding:0 calc(var(--ds-seg-inset) * 2); font-size:var(--ds-text-meta); font-weight:var(--ds-weight-regular); }
 }
