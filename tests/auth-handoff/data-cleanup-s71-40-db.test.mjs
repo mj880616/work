@@ -1,7 +1,7 @@
 // Fresh local PostgreSQL only. No Supabase, Google or production credentials. All data synthetic (no real organization, person or title).
 // S71-40 DATA-정리두가지:
 //  (가) 20261126201000_org_others_to_trash — 운영자 작업공간의 '그 외' 조직(활성·휴지통 밖·담당 아님)을 기록이 붙어 있어도 모두 휴지통으로(백업 표에 사본).
-//      S71-44(사용자 결정 "다 삭제"): 기록 줄은 지우지도 바꾸지도 않음 — 같은 transaction 사후 확인이 기록 표 23곳을 본다.
+//      S71-44(사용자 결정 "다 삭제"): 기록 줄은 지우지도 바꾸지도 않음 — 같은 transaction 사후 확인이 기록 표 24곳을 본다.
 //  (나) 20261126202000_profile_affiliation_clear — 모든 프로필의 소속·부서·직책 비우기(이름 그대로, 백업 표에 옛 값).
 // 승인형 DB workflow 실행기로 plan·dry-run·apply를 시험하고, 기록 붙은 조직도 휴지통에 가는지·기록 줄은 그대로인지, 담당 조직·비활성·남의 작업공간 조직은 안 바뀌는지,
 // 조직 갱신이 기록 줄을 바꾸거나 지우면 멈추는지, 모르는 외래 키·운영자 작업공간 둘·78곳 넘음·프로필 트리거가 담당 표를 바꾸면 멈추는지, 백업 표가 닫혀 있는지, rollback으로 돌아오는지 본다.
@@ -26,7 +26,7 @@ const id=n=>`24000000-0000-4000-8000-${String(n).padStart(12,'0')}`;
 // 조직(작업공간 A = 운영자): 담당 둘(1: 담당자 표, 2: 프로필 담당 표), 그 외 참조 없음 셋(3·4·5), 그 외 참조 있음 둘(6: 조직 기록, 7: 텔레그램 기억할 일 이름),
 // 비활성 그 외 하나(8), 이미 휴지통 하나(9). 작업공간 B(운영자 아님): 그 외 참조 없음 하나(10).
 const ORGS={assignee:id(1),workplace:id(2),free1:id(3),free2:id(4),free3:id(5),withUpdate:id(6),withMemorable:id(7),inactive:id(8),trashed:id(9),otherWs:id(10)};
-// 운영 app_suborganizations를 가리키는 외래 키 22곳(표.칸). 모양만(칸은 최소).
+// 운영 app_suborganizations를 가리키는 외래 키 23곳(표.칸). 23곳째 app_project_suborganizations는 2026-11-29 운영 dry-run fk count 23으로 더함. 모양만(칸은 최소).
 const REF_TABLES=[
  ['app_suborganization_assignees','organization_id','cascade',', user_id uuid'],['app_profile_workplaces','organization_id','set null',', user_id uuid'],
  ['app_suborganization_updates','organization_id','cascade',''],['app_suborganization_timeline','organization_id','cascade',''],
@@ -39,6 +39,7 @@ const REF_TABLES=[
  ['app_org_key_people','organization_id','cascade',''],['app_org_key_people_briefs','organization_id','cascade',''],
  ['app_pre_meeting_sheets','organization_id','cascade',''],['app_org_status_rows','organization_id','cascade',''],
  ['app_weekly_org_lines','organization_id','cascade',''],['app_library_folders','organization_id','set null',''],
+ ['app_project_suborganizations','organization_id','cascade',''],
 ];
 const THIRD='20000000-0000-4000-8000-000000000003';
 const shapes=`
@@ -72,6 +73,7 @@ const shapes=`
   insert into public.app_suborganization_assignees(organization_id,user_id) values ('${ORGS.assignee}','${OWNER}');
   insert into public.app_profile_workplaces(organization_id,user_id) values ('${ORGS.workplace}','${OWNER}');
   insert into public.app_suborganization_updates(organization_id) values ('${ORGS.withUpdate}'),('${ORGS.assignee}');
+  insert into public.app_project_suborganizations(organization_id) values ('${ORGS.withUpdate}');
   insert into public.app_journal_memorable(workspace_id,org_name) values ('${WS_A}','예시 이름 연결'),('${WS_B}','예시 그 외 하나');
   insert into public.app_profiles(user_id,display_name,job_title,union_name,department_name,view_prefs) values
     ('${OWNER}','예시 소유자','예시 직책','예시 소속','예시 부서','{"a":1}'),('${STRANGER}','예시 남',' 예시 직책 둘',null,null,null),('${THIRD}','예시 셋',null,null,null,null);
@@ -103,16 +105,16 @@ test('S71-40 DATA-정리두가지: (가) 그 외 조직 휴지통 · (나) 프�
    const run=(mode,rid)=>runMigrationPlan(plan(mode,rid),query,{saveSnapshot:async()=>{}});
    const state=async()=>(await pool.query('select id,workspace_id,name,active,deleted_at from public.app_suborganizations order by id')).rows;
    const refRows=async()=>(await pool.query(`select ${REF_TABLES.map(([t])=>`(select count(*) from public.${t})`).join('||\':\'||')}||':'||(select count(*) from public.app_journal_memorable) v`)).rows[0].v;
-   // 기록 표 23곳 줄 전체(내용·xmin까지): 적용·rollback이 기록 줄을 하나도 바꾸지 않았는지 본다.
+   // 기록 표 24곳 줄 전체(내용·xmin까지): 적용·rollback이 기록 줄을 하나도 바꾸지 않았는지 본다.
    const refDump=async()=>(await pool.query(`select ${[...REF_TABLES.map(([t])=>t),'app_journal_memorable'].map(t=>`(select coalesce(jsonb_agg(to_jsonb(x)||jsonb_build_object('xmin',x.xmin::text) order by x.id),'[]') from public.${t} x)`).join('||')} v`)).rows[0].v;
    const beforeOrgs=await state(),beforeRefs=await refRows(),beforeDump=await refDump(),before=(await pool.query(snapshot)).rows,beforeCheck=(await pool.query(precheck)).rows,pre=items(beforeCheck);
 
    await t2.test('precheck: yes/no items as expected, counts only',()=>{
     assert.equal(pre['prerequisite recorded'],'예');assert.equal(pre['new migration absent'],'예');assert.equal(pre['backup table absent'],'예');
     assert.equal(pre['RLS enabled'],'예');assert.equal(pre['anon or public table privilege'],'아니오');assert.equal(pre['operator workspace one owner'],'예');
-    assert.equal(pre['fk list as expected'],'예');assert.equal(pre['fk count'],'22');
+    assert.equal(pre['fk list as expected'],'예');assert.equal(pre['fk count'],'23');
     assert.equal(pre['other orgs'],'5');assert.equal(pre['other orgs to trash'],'5');assert.equal(pre['other orgs with records'],'2');
-    assert.equal(pre['ref rows total'],'2');assert.equal(pre['ref rows in suborganization_updates'],'1');assert.equal(pre['ref rows in journal_memorable names'],'1');
+    assert.equal(pre['ref rows total'],'3');assert.equal(pre['ref rows in suborganization_updates'],'1');assert.equal(pre['ref rows in project_suborganizations'],'1');assert.equal(pre['ref rows in journal_memorable names'],'1');
     assert.equal(pre['ref rows in documents'],'0');
     assert.equal(pre['other orgs inactive untouched'],'1');assert.equal(pre['assigned orgs'],'2');assert.equal(pre['orgs in trash'],'1');
     assert.ok(beforeCheck.length<=64);
@@ -161,7 +163,7 @@ test('S71-40 DATA-정리두가지: (가) 그 외 조직 휴지통 · (나) 프�
     assert.deepEqual(await refDump(),beforeDump,'기록 줄 내용·xmin 그대로(이번에 바뀐 줄 없음)');
     assert.equal((await one(`select count(*)::int n from public.app_suborganization_updates where organization_id='${ORGS.withUpdate}'`)).n,1,'휴지통 조직을 계속 가리킴');
     const backup=(await pool.query('select organization_id,workspace_id,ref_rows::int ref_rows,row_data from public.app_cleanup_s71_40_orgs order by organization_id')).rows;
-    assert.deepEqual(backup.map(b=>[b.organization_id,b.ref_rows]),[[ORGS.free1,0],[ORGS.free2,0],[ORGS.free3,0],[ORGS.withUpdate,1],[ORGS.withMemorable,1]]);
+    assert.deepEqual(backup.map(b=>[b.organization_id,b.ref_rows]),[[ORGS.free1,0],[ORGS.free2,0],[ORGS.free3,0],[ORGS.withUpdate,2],[ORGS.withMemorable,1]]);
     assert.ok(backup.every(b=>b.workspace_id===WS_A&&b.row_data.deleted_at===null&&b.row_data.id===b.organization_id));
     await closed('app_cleanup_s71_40_orgs');
     const post=items((await pool.query(postcheck)).rows);

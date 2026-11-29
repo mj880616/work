@@ -8,11 +8,11 @@ begin;
 -- 지우는 방법 = 앱의 [삭제]와 같은 휴지통 옮기기(app_suborganizations.deleted_at = now(), 20261025100000 trash_org_report_db).
 --   조직 줄은 지우지 않으므로 외래 키 cascade·set null이 일어나지 않고, 앱 휴지통에서 하나씩 되살릴 수 있다. 영구 삭제(행 delete)는 이 파일에서 하지 않는다
 --   (영구 삭제하면 cascade로 주요 인물·분쟁 단계·주간 요약 등이 지워지고 set null 칸이 비워진다).
--- 조직을 가리키는 기록 줄(아래 외래 키 22곳 + 이름으로 잇는 텔레그램 기억할 일 1곳)은 지우지도 바꾸지도 않는다:
---   표를 share 잠금으로 막고, 같은 transaction 사후 확인이 23곳 모두 '이번 transaction이 바꾼 줄(xmin) 없음'을 본다. 하나라도 있으면 전체 취소.
---   운영의 app_suborganizations 외래 키 목록이 이 파일이 아는 22곳과 하나라도 다르면 아무것도 바꾸지 않고 멈춘다(모르는 표의 기록이 바뀌는지 볼 수 없게 되지 않도록).
+-- 조직을 가리키는 기록 줄(아래 외래 키 23곳 + 이름으로 잇는 텔레그램 기억할 일 1곳)은 지우지도 바꾸지도 않는다:
+--   표를 share 잠금으로 막고, 같은 transaction 사후 확인이 24곳 모두 '이번 transaction이 바꾼 줄(xmin) 없음'을 본다. 하나라도 있으면 전체 취소.
+--   운영의 app_suborganizations 외래 키 목록이 이 파일이 아는 23곳과 하나라도 다르면 아무것도 바꾸지 않고 멈춘다(모르는 표의 기록이 바뀌는지 볼 수 없게 되지 않도록).
 --   멈추면 snapshot artifact의 'fk' 줄(표·칸 이름, 카탈로그만)을 보고 목록을 더한 새 PR로 다시 한다.
--- 백업 표의 ref_rows = 옮길 때 그 조직을 가리키는 기록 줄 수(23곳 합, 개수만 — 기록 내용은 복사하지 않음). 사후 확인이 같은 수를 다시 세어
+-- 백업 표의 ref_rows = 옮길 때 그 조직을 가리키는 기록 줄 수(24곳 합, 개수만 — 기록 내용은 복사하지 않음). 사후 확인이 같은 수를 다시 세어
 --   이번에 지워진 기록 줄이 없는지 본다(지운 줄은 xmin으로 안 보이므로).
 -- 작업공간 id는 파일에 쓰지 않는다: 서버 운영자 허용 표(app_operator_features, feature 'telegram')의 작업공간이 정확히 하나이고 주인이 한 명일 때만 진행한다.
 -- 옮기기 전 같은 transaction 안에서 옮길 조직 줄 전체(jsonb)를 백업 표 public.app_cleanup_s71_40_orgs에 복사한다(RLS 켬·정책 없음·API 역할 권한 없음).
@@ -31,7 +31,7 @@ lock table public.app_suborganization_assignees, public.app_profile_workplaces, 
   public.app_record_links, public.app_documents, public.app_todo_candidates, public.app_ledger_organizations,
   public.app_weekly_org_summaries, public.app_feed_items, public.app_calendar_work_refs, public.app_org_key_people,
   public.app_org_key_people_briefs, public.app_pre_meeting_sheets, public.app_org_status_rows, public.app_weekly_org_lines,
-  public.app_library_folders, public.app_journal_memorable in share mode;
+  public.app_library_folders, public.app_project_suborganizations, public.app_journal_memorable in share mode;
 
 do $$
 begin
@@ -50,10 +50,11 @@ begin
      or (select count(distinct f.workspace_id) from public.app_operator_features f where f.feature = 'telegram') <> 1
      or (select count(*) from public.app_workspace_members m
          where m.role = 'owner' and m.workspace_id in (select f.workspace_id from public.app_operator_features f where f.feature = 'telegram')) <> 1
-     -- app_suborganizations를 가리키는 외래 키가 정확히 이 22곳(표.칸).
+     -- app_suborganizations를 가리키는 외래 키가 정확히 이 23곳(표.칸).
+     -- 23곳째 app_project_suborganizations(프로젝트↔조직 연결, 기본 스키마 표 — 저장소 migration에 없음, 2026-11-29 dry-run fk count 23).
      or (select count(*) from pg_constraint k
          join pg_attribute a on a.attrelid = k.conrelid and a.attnum = any (k.conkey)
-         where k.contype = 'f' and k.confrelid = 'public.app_suborganizations'::regclass) <> 22
+         where k.contype = 'f' and k.confrelid = 'public.app_suborganizations'::regclass) <> 23
      or exists (select 1 from pg_constraint k
          join pg_class c on c.oid = k.conrelid
          join pg_attribute a on a.attrelid = k.conrelid and a.attnum = any (k.conkey)
@@ -69,7 +70,8 @@ begin
              'app_feed_items.organization_id', 'app_calendar_work_refs.organization_id',
              'app_org_key_people.organization_id', 'app_org_key_people_briefs.organization_id',
              'app_pre_meeting_sheets.organization_id', 'app_org_status_rows.organization_id',
-             'app_weekly_org_lines.organization_id', 'app_library_folders.organization_id'])))
+             'app_weekly_org_lines.organization_id', 'app_library_folders.organization_id',
+             'app_project_suborganizations.organization_id'])))
      -- 그 외 조직이 화면 기준(78곳)보다 많으면 멈춘다.
      or (select count(*) from public.app_suborganizations o
          where o.workspace_id in (select f.workspace_id from public.app_operator_features f where f.feature = 'telegram')
@@ -114,6 +116,7 @@ select o.id, o.workspace_id,
        (select count(*) from public.app_org_status_rows x where x.organization_id = o.id) +
        (select count(*) from public.app_weekly_org_lines x where x.organization_id = o.id) +
        (select count(*) from public.app_library_folders x where x.organization_id = o.id) +
+       (select count(*) from public.app_project_suborganizations x where x.organization_id = o.id) +
        (select count(*) from public.app_journal_memorable x where x.workspace_id = o.workspace_id and x.org_name = o.name),
        to_jsonb(o)
   from public.app_suborganizations o
@@ -130,7 +133,7 @@ update public.app_suborganizations o
    and o.id in (select b.organization_id from public.app_cleanup_s71_40_orgs b);
 
 -- 사후 확인(같은 transaction): 백업한 조직은 모두 휴지통에, 이번에 바뀐 조직 줄 수 = 백업 줄 수, 담당 조직·담당 표·프로필 줄은 이번에 바뀌지 않음,
--- 조직을 가리키는 기록 표 23곳(외래 키 22곳 + 기억할 일)의 줄이 이번에 하나도 바뀌지 않음(xmin = 이번 transaction인 줄 없음, 지운 줄은 조직마다 ref_rows를 다시 세어),
+-- 조직을 가리키는 기록 표 24곳(외래 키 23곳 + 기억할 일)의 줄이 이번에 하나도 바뀌지 않음(xmin = 이번 transaction인 줄 없음, 지운 줄은 조직마다 ref_rows를 다시 세어),
 -- 백업 표 RLS 켜짐·API 역할 권한 없음. 다르면 전체 취소.
 do $$
 begin
@@ -157,6 +160,7 @@ begin
                   (select count(*) from public.app_org_status_rows x where x.organization_id = o.id) +
                   (select count(*) from public.app_weekly_org_lines x where x.organization_id = o.id) +
                   (select count(*) from public.app_library_folders x where x.organization_id = o.id) +
+                  (select count(*) from public.app_project_suborganizations x where x.organization_id = o.id) +
                   (select count(*) from public.app_journal_memorable x where x.workspace_id = o.workspace_id and x.org_name = o.name))
      or (select count(*) from public.app_suborganizations o where o.xmin = pg_catalog.pg_current_xact_id()::xid)
         <> (select count(*) from public.app_cleanup_s71_40_orgs)
@@ -186,6 +190,7 @@ begin
      or exists (select 1 from public.app_org_status_rows x where x.xmin = pg_catalog.pg_current_xact_id()::xid)
      or exists (select 1 from public.app_weekly_org_lines x where x.xmin = pg_catalog.pg_current_xact_id()::xid)
      or exists (select 1 from public.app_library_folders x where x.xmin = pg_catalog.pg_current_xact_id()::xid)
+     or exists (select 1 from public.app_project_suborganizations x where x.xmin = pg_catalog.pg_current_xact_id()::xid)
      or exists (select 1 from public.app_journal_memorable x where x.xmin = pg_catalog.pg_current_xact_id()::xid)
      or exists (select 1 from public.app_profiles x where x.xmin = pg_catalog.pg_current_xact_id()::xid)
      or exists (select 1 from pg_class where oid = 'public.app_cleanup_s71_40_orgs'::regclass and not relrowsecurity)
@@ -199,5 +204,5 @@ end
 $$;
 
 insert into supabase_migrations.schema_migrations (version, name, statements)
-values ('20261126201000', 'org_others_to_trash', array['S71-40 DATA (a), S71-44 revision: all operator workspace organizations that are active, not in trash and not assigned (assignees/profile_workplaces), with or without records, are copied to public.app_cleanup_s71_40_orgs (RLS on, no policy, no API grants) and moved to trash (deleted_at = now()); stops if the FK list differs, more than 78 such organizations, or any row of the 22 FK tables, journal memorable, assignee or profile tables changes in this transaction; no row deleted, no other table, grant, policy, function or trigger change']);
+values ('20261126201000', 'org_others_to_trash', array['S71-40 DATA (a), S71-44 revision: all operator workspace organizations that are active, not in trash and not assigned (assignees/profile_workplaces), with or without records, are copied to public.app_cleanup_s71_40_orgs (RLS on, no policy, no API grants) and moved to trash (deleted_at = now()); stops if the FK list differs, more than 78 such organizations, or any row of the 23 FK tables, journal memorable, assignee or profile tables changes in this transaction; no row deleted, no other table, grant, policy, function or trigger change']);
 commit;

@@ -54,9 +54,10 @@ refs as (
     (select count(*) from public.app_org_status_rows x where x.organization_id = o.id) as org_status_rows,
     (select count(*) from public.app_weekly_org_lines x where x.organization_id = o.id) as weekly_org_lines,
     (select count(*) from public.app_library_folders x where x.organization_id = o.id) as library_folders,
+    (select count(*) from public.app_project_suborganizations x where x.organization_id = o.id) as project_suborganizations,
     (select count(*) from public.app_journal_memorable x where x.workspace_id = o.workspace_id and x.org_name = o.name) as journal_memorable_names
   from other o),
-flag as (select r.*, (suborganization_updates + suborganization_timeline + suborganization_weekly_reports + suborganization_status_items + suborganization_affiliations + suborganization_dispute_stages + event_suborganizations + record_links + documents + todo_candidates + ledger_organizations + weekly_org_summaries + feed_items + calendar_work_refs + org_key_people + org_key_people_briefs + pre_meeting_sheets + org_status_rows + weekly_org_lines + library_folders + journal_memorable_names) as total from refs r),
+flag as (select r.*, (suborganization_updates + suborganization_timeline + suborganization_weekly_reports + suborganization_status_items + suborganization_affiliations + suborganization_dispute_stages + event_suborganizations + record_links + documents + todo_candidates + ledger_organizations + weekly_org_summaries + feed_items + calendar_work_refs + org_key_people + org_key_people_briefs + pre_meeting_sheets + org_status_rows + weekly_org_lines + library_folders + project_suborganizations + journal_memorable_names) as total from refs r),
 assigned as (
   select o.id from public.app_suborganizations o
    where o.workspace_id in (select workspace_id from ws) and o.deleted_at is null
@@ -75,7 +76,7 @@ union all select 'anon or public table privilege', case when has_table_privilege
   or exists (select 1 from pg_class where oid = to_regclass('public.app_suborganizations') and relacl::text ~ '(^|[{,])(anon)?=') then '예' else '아니오' end
 union all select 'operator workspace one owner', case when (select count(distinct workspace_id) from ws) = 1
   and (select count(*) from public.app_workspace_members m where m.role = 'owner' and m.workspace_id in (select workspace_id from ws)) = 1 then '예' else '아니오' end
-union all select 'fk list as expected', case when (select count(*) from fk) = 22 and not exists (select 1 from fk where relnamespace <> 'public'::regnamespace or col <> all (array[
+union all select 'fk list as expected', case when (select count(*) from fk) = 23 and not exists (select 1 from fk where relnamespace <> 'public'::regnamespace or col <> all (array[
     'app_suborganization_assignees.organization_id', 'app_profile_workplaces.organization_id',
     'app_suborganization_updates.organization_id', 'app_suborganization_timeline.organization_id',
     'app_suborganization_weekly_reports.organization_id', 'app_suborganization_status_items.organization_id',
@@ -86,7 +87,8 @@ union all select 'fk list as expected', case when (select count(*) from fk) = 22
     'app_feed_items.organization_id', 'app_calendar_work_refs.organization_id',
     'app_org_key_people.organization_id', 'app_org_key_people_briefs.organization_id',
     'app_pre_meeting_sheets.organization_id', 'app_org_status_rows.organization_id',
-    'app_weekly_org_lines.organization_id', 'app_library_folders.organization_id'])) then '예' else '아니오' end
+    'app_weekly_org_lines.organization_id', 'app_library_folders.organization_id',
+    'app_project_suborganizations.organization_id'])) then '예' else '아니오' end
 union all select 'fk count', (select count(*) from fk)::text
 union all select 'other orgs', (select count(*) from other)::text
 union all select 'other orgs to trash', (select count(*) from flag)::text
@@ -112,6 +114,7 @@ union all select 'ref rows in pre_meeting_sheets', coalesce((select sum(pre_meet
 union all select 'ref rows in org_status_rows', coalesce((select sum(org_status_rows) from flag), 0)::text
 union all select 'ref rows in weekly_org_lines', coalesce((select sum(weekly_org_lines) from flag), 0)::text
 union all select 'ref rows in library_folders', coalesce((select sum(library_folders) from flag), 0)::text
+union all select 'ref rows in project_suborganizations', coalesce((select sum(project_suborganizations) from flag), 0)::text
 union all select 'ref rows in journal_memorable names', coalesce((select sum(journal_memorable_names) from flag), 0)::text
 union all select 'other orgs inactive untouched', (select count(*) from public.app_suborganizations o
    where o.workspace_id in (select workspace_id from ws) and o.deleted_at is null and not coalesce(o.active, true)
