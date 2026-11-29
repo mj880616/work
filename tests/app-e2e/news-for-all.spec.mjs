@@ -1,6 +1,7 @@
 import { test, expect } from '@playwright/test';
 import { openHome } from './helpers/home-entry.mjs';
 import { newsServer, openNews, ITEMS } from './helpers/news-server.mjs';
+import { pickNowGroup } from './helpers/now-tabs.mjs';
 // NEWS-모두에게열기 ③ 화면(설계 docs/design/news-for-all.md 13·14절): 두 작업공간(w = 운영자, w2 = 다른 사람)이 같은 공용 기사 목록을 보고,
 // 별표·읽음은 사람마다 따로 둔다. 가짜 서버는 공용 기사 한 벌 + 작업공간별 표시·읽음을 들고, 작업공간 주인 정책처럼 '부른 사람 작업공간' 줄만 준다.
 // 화면이 다른 작업공간 id로 표시·읽음을 묻거나 쓰면 위반으로 적고 거절한다(403). 기사·주소는 모두 가짜(example.org).
@@ -127,7 +128,7 @@ for (const width of [412, 1280]) {
     await b.page.goBack();
     await expect(b.page.locator('#outsideView')).toBeVisible();
     // B가 k1을 숨겨도 A 목록에는 그대로.
-    await b.page.locator('#outsideRoot [data-os-tab="media"]').click();
+    await pickNowGroup(b.page, 'media');
     await expect(items(b.page)).toHaveCount(5);
     await item(b.page, 'k1').locator('[data-nc-open="k1"]').click();
     await b.page.locator('#nowDetail [data-nd-act="dismiss"]').click();

@@ -61,6 +61,7 @@ import { openRowMenu, appMenuPoint, ROW_MENU_ICON } from './row-menu.js';
 import { swatchHtml, setSwatchOn } from './color-swatch.mjs';
 import { iconSvg } from './tree-icons.js';
 import { slotLoading, slotImg, slotFailed } from './img-slot.js';
+import { splitDropped, fileCellHtml, pendingCellHtml, FILE_BOX } from './note-board-file-model.mjs'; // BOARD-파일바로
 import { unionBounds } from './note-board-export-model.mjs';
 import { clampCoord, wheelPan } from './note-board-coord.mjs';
 import { bottomInset, keepInside } from './anchored-popup.js';
@@ -90,6 +91,8 @@ let uid = 0;
 
 // onCardLabel(id, 단추): 고른 카드 막대 [수정] = 이 보드에 보일 글자(별명) 고치기(basket-notes.js → note-boards.js relabel).
 export const BOARD_ZOOMS = Object.freeze([80, 90, 100, 110, 120]);
+// BOARD-파일바로 [파일]: 종이 한 장(접힌 귀) 모양.
+const FILE_ICON = '<svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true" focusable="false"><path d="M4 1.75h5.2L12.75 5.3v8.95H4z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/><path d="M9 1.9v3.6h3.6" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/></svg>';
 const IMAGE_ICON = '<svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true" focusable="false"><rect x="1.75" y="2.75" width="12.5" height="10.5" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.4"/><circle cx="5.5" cy="6.2" r="1.2" fill="currentColor"/><path d="M2.5 12l3.6-3.4 2.4 2.2 2.2-2 3 3" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/></svg>'; // S70-32 ② [이미지]
 const FULL_ICON = '<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false"><path d="M2.5 6V2.5H6M10 2.5h3.5V6M13.5 10v3.5H10M6 13.5H2.5V10" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 const FULL_OFF_ICON = '<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false"><path d="M6 2.5V6H2.5M13.5 6H10V2.5M10 13.5V10h3.5M2.5 10H6v3.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>';
@@ -139,10 +142,11 @@ const insertHtml = () => `<div class="nb-insert" data-nb-insert="shape" role="gr
 // fullHost(): 전체 화면으로 키울 칸(없으면 판 칸 자신). hasSide(): 지금 왼쪽 노트 목록이 있나(전체 화면 안 [노트 목록] 단추). onRemove(ids): 고른 카드 함께 빼기(이름 붙은 보드).
 export function mountNoteBoard(box, {esc, cardText, onMenu = () => {}, onCardLabel = null, onBackgroundMenu = null, onMove = () => {}, onDrop = null, onRemove = null, fullHost = () => null, hasSide = () => false,
   onLinkAdd = () => {}, onLinkChange = () => {}, onLinkRemove = () => {}, onTextAdd = () => null, onTextChange = () => {}, onTextsChange = () => {}, onTextRemove = () => {}, onRemoveItems = null, onPlaceCards = null, onPlaceBack = null, idNow = id => id,
-  onTextToNote = null, canText = () => true, mapReady = () => true, canMap = () => true, frameReady = () => true, decorReady = () => true, canDecor = () => true, branchReady = () => true, canBranch = () => true, linesReady = () => true, canLines = () => true, toast = () => {}, onImages = null, photoUrl = null, onPhotoView = null}) {
+  onTextToNote = null, canText = () => true, mapReady = () => true, canMap = () => true, frameReady = () => true, decorReady = () => true, canDecor = () => true, branchReady = () => true, canBranch = () => true, linesReady = () => true, canLines = () => true, toast = () => {}, onImages = null, photoUrl = null, onPhotoView = null, onFiles = null, onFilePick = null, onFileView = null}) {
   const mark = `nb${++uid}`;
-  box.innerHTML = `<div class="nb-selbar" data-nb-selbar role="toolbar" aria-label="선택한 카드" hidden><span data-nb-sel-count></span><button type="button" class="icon-btn" data-nb-sel-remove>보드에서 빼기</button><button type="button" class="icon-btn nb-sel-x" data-nb-sel-clear aria-label="선택 해제" title="선택 해제 (Esc)">✕</button></div><div class="nb-tools" role="group" aria-label="보드 도구"><button type="button" class="icon-btn nb-side-btn" data-nb-side-toggle aria-pressed="false" hidden>노트 목록</button><button type="button" class="icon-btn nb-add-text" data-nb-add-text title="상자 더하기">+ 상자</button><button type="button" class="icon-btn nb-add-text" data-nb-add-label title="글자 넣기 (배경 없는 글)">글자</button><button type="button" class="icon-btn nb-add-text" data-nb-insert-open="shape" aria-expanded="false" title="도형 넣기">도형▾</button><button type="button" class="icon-btn nb-add-text" data-nb-insert-open="line" aria-expanded="false" title="선 넣기">선▾</button>${onImages ? '<button type="button" class="icon-btn nb-img-btn" data-nb-add-image aria-label="이미지 넣기" title="이미지 넣기">' + IMAGE_ICON + '</button>' : ''}<button type="button" class="icon-btn" data-nb-zoom="-1" aria-label="작게">－</button><button type="button" class="icon-btn nb-pct" data-nb-zoom-pct data-zoom-pct-key="board">100%</button><button type="button" class="icon-btn" data-nb-zoom="1" aria-label="크게">＋</button><button type="button" class="icon-btn nb-fit" data-nb-fit aria-label="맞추기 — 카드가 모두 보이게" title="맞추기 — 카드가 모두 보이게">맞추기</button><button type="button" class="icon-btn nb-full-btn" data-nb-full aria-pressed="false" aria-label="전체 화면" title="전체 화면">${FULL_ICON}</button></div>${insertHtml()}${onImages ? '<input type="file" accept="image/*" multiple hidden data-nb-image-input tabindex="-1" aria-hidden="true">' : ''}<div class="nb-scroll" data-nb-scroll><div class="nb-board" data-nb-board role="group" aria-label="노트 보드"><svg class="nb-links" data-nb-links width="1" height="1" focusable="false"><defs><marker id="${mark}-a" class="nb-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z"/></marker><marker id="${mark}-s" class="nb-arrow nb-arrow-sel" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z"/></marker></defs><g class="nb-branches" data-nb-branches></g><g data-nb-lines></g><path class="nb-temp" data-nb-temp d="" hidden/><g class="nb-guides" data-nb-guides></g></svg><div class="nb-texts" data-nb-texts></div><div class="nb-cards" data-nb-cards></div></div><p class="nb-empty" data-nb-empty hidden></p>${barHtml()}</div>`;
+  box.innerHTML = `<div class="nb-selbar" data-nb-selbar role="toolbar" aria-label="선택한 카드" hidden><span data-nb-sel-count></span><button type="button" class="icon-btn" data-nb-sel-remove>보드에서 빼기</button><button type="button" class="icon-btn nb-sel-x" data-nb-sel-clear aria-label="선택 해제" title="선택 해제 (Esc)">✕</button></div><div class="nb-tools" role="group" aria-label="보드 도구"><button type="button" class="icon-btn nb-side-btn" data-nb-side-toggle aria-pressed="false" hidden>노트 목록</button><button type="button" class="icon-btn nb-add-text" data-nb-add-text title="상자 더하기">+ 상자</button><button type="button" class="icon-btn nb-add-text" data-nb-add-label title="글자 넣기 (배경 없는 글)">글자</button><button type="button" class="icon-btn nb-add-text" data-nb-insert-open="shape" aria-expanded="false" title="도형 넣기">도형▾</button><button type="button" class="icon-btn nb-add-text" data-nb-insert-open="line" aria-expanded="false" title="선 넣기">선▾</button>${onImages ? '<button type="button" class="icon-btn nb-img-btn" data-nb-add-image aria-label="이미지 넣기" title="이미지 넣기">' + IMAGE_ICON + '</button>' : ''}${onFilePick ? '<button type="button" class="icon-btn nb-img-btn" data-nb-add-file aria-label="파일 넣기" title="파일 넣기" aria-haspopup="dialog" aria-expanded="false">' + FILE_ICON + '</button>' : ''}<button type="button" class="icon-btn" data-nb-zoom="-1" aria-label="작게">－</button><button type="button" class="icon-btn nb-pct" data-nb-zoom-pct data-zoom-pct-key="board">100%</button><button type="button" class="icon-btn" data-nb-zoom="1" aria-label="크게">＋</button><button type="button" class="icon-btn nb-fit" data-nb-fit aria-label="맞추기 — 카드가 모두 보이게" title="맞추기 — 카드가 모두 보이게">맞추기</button><button type="button" class="icon-btn nb-full-btn" data-nb-full aria-pressed="false" aria-label="전체 화면" title="전체 화면">${FULL_ICON}</button></div>${insertHtml()}${onImages ? '<input type="file" accept="image/*" multiple hidden data-nb-image-input tabindex="-1" aria-hidden="true">' : ''}${onFiles ? '<input type="file" multiple hidden data-nb-file-input tabindex="-1" aria-hidden="true">' : ''}<div class="nb-scroll" data-nb-scroll><div class="nb-board" data-nb-board role="group" aria-label="노트 보드"><svg class="nb-links" data-nb-links width="1" height="1" focusable="false"><defs><marker id="${mark}-a" class="nb-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z"/></marker><marker id="${mark}-s" class="nb-arrow nb-arrow-sel" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z"/></marker></defs><g class="nb-branches" data-nb-branches></g><g data-nb-lines></g><path class="nb-temp" data-nb-temp d="" hidden/><g class="nb-guides" data-nb-guides></g></svg><div class="nb-texts" data-nb-texts></div><div class="nb-cards" data-nb-cards></div><div class="nb-pending" data-nb-pending></div></div><p class="nb-empty" data-nb-empty hidden></p>${barHtml()}</div>`;
   const empty = box.querySelector('[data-nb-empty]'), scroll = box.querySelector('[data-nb-scroll]'), board = box.querySelector('[data-nb-board]');
+  const pendingBox = box.querySelector('[data-nb-pending]'); // BOARD-파일바로: 올리는 중 칸 층
   const cardsBox = box.querySelector('[data-nb-cards]'), textsBox = box.querySelector('[data-nb-texts]'), linesBox = box.querySelector('[data-nb-lines]'), temp = box.querySelector('[data-nb-temp]');
   const branchesBox = box.querySelector('[data-nb-branches]'), bar = box.querySelector('[data-nb-bar]'), guidesBox = box.querySelector('[data-nb-guides]');
   const views = new Map(); // 보드마다 보던 자리(이번 접속만)
@@ -311,7 +315,7 @@ export function mountNoteBoard(box, {esc, cardText, onMenu = () => {}, onCardLab
     // BOARD-칸한종류: 카드도 글 상자와 같은 모양 표시·꾸미기(lookAttrs·decorStyle). 색을 정하지 않았으면 폴더 색. 빼기·메뉴는 고른 뒤 같은 막대(placeBar).
     const tone = Number.isInteger(p.color) ? (p.color >= 0 && p.color <= 7 ? ` data-tone="${p.color}"` : '') : ` data-tone="${folderTone(info.folderId)}"${info.color ? ` data-fc="${info.color}"` : ''}`;
     const look = decorStyle(p);
-    return `<div class="nb-card${info.photo && !info.locked ? ' nb-card-photo' : ''}${info.picked ? ' nb-picked' : ''}${sel ? ' nb-sel' : ''}${multi.has(note.id) ? ' nb-multi' : ''}${info.locked ? ' nb-locked' : ''}"${info.locked ? ' data-nb-locked' : ''}${alias ? ' data-nb-alias' : ''}${p.w || p.h ? ' data-nb-sized' : ''} data-nb-card="${esc(note.id)}"${lookAttrs(p)}${tone} style="left:${p.x}px;top:${p.y}px;z-index:${p.z + 1}${size}${look ? ';' + look : ''}"><button type="button" class="nb-open" data-note-row="${esc(note.id)}"${opts.pickActive ? ` aria-pressed="${!!info.picked}"` : ''} aria-roledescription="노트 카드" title="${esc(tip)}"${alias ? ` aria-description="${esc(`보드에 보일 글자 — 노트: ${info.title}`)}"` : ''}>${info.locked ? `<span class="nb-title nb-lock">${LOCK_ICON}<span class="a11y-only">${esc(info.title)}</span></span>` : info.photo ? `<span class="nb-photo" data-nb-photo="${esc(info.photo.drive_file_id)}"></span><span class="a11y-only">${esc(shown)}</span>` : `<span class="nb-title">${esc(shown)}</span>`}</button>${opts.pickActive ? '' : SIDES.map(s => `<span class="nb-h nb-h-${s}" data-nb-handle="${s}" aria-hidden="true"></span>`).join('') + resizeHtml()}</div>`;
+    return `<div class="nb-card${info.photo && !info.locked ? ' nb-card-photo' : ''}${info.file && !info.locked ? ' nb-card-file' : ''}${info.picked ? ' nb-picked' : ''}${sel ? ' nb-sel' : ''}${multi.has(note.id) ? ' nb-multi' : ''}${info.locked ? ' nb-locked' : ''}"${info.locked ? ' data-nb-locked' : ''}${alias ? ' data-nb-alias' : ''}${p.w || p.h ? ' data-nb-sized' : ''} data-nb-card="${esc(note.id)}"${lookAttrs(p)}${tone} style="left:${p.x}px;top:${p.y}px;z-index:${p.z + 1}${size}${look ? ';' + look : ''}"><button type="button" class="nb-open" data-note-row="${esc(note.id)}"${opts.pickActive ? ` aria-pressed="${!!info.picked}"` : ''} aria-roledescription="노트 카드" title="${esc(tip)}"${alias ? ` aria-description="${esc(`보드에 보일 글자 — 노트: ${info.title}`)}"` : ''}>${info.locked ? `<span class="nb-title nb-lock">${LOCK_ICON}<span class="a11y-only">${esc(info.title)}</span></span>` : info.photo ? `<span class="nb-photo" data-nb-photo="${esc(info.photo.drive_file_id)}"></span><span class="a11y-only">${esc(shown)}</span>` : info.file ? fileCellHtml(info.file, esc, alias) : `<span class="nb-title">${esc(shown)}</span>`}</button>${opts.pickActive ? '' : SIDES.map(s => `<span class="nb-h nb-h-${s}" data-nb-handle="${s}" aria-hidden="true"></span>`).join('') + resizeHtml()}</div>`;
   };
   function addCard(id) {
     const note = byId.get(id), p = places.get(id), info = infoOf.get(id); if (!note || !p || !info) return;
@@ -590,6 +594,7 @@ export function mountNoteBoard(box, {esc, cardText, onMenu = () => {}, onCardLab
     const focusText = document.activeElement?.closest?.('.nb-tx') ? document.activeElement.closest('[data-nb-text]')?.dataset.nbText : null;
     opts = {visible, pickActive, removable};
     key = boardKey;
+    pendingBox?.querySelectorAll('[data-nb-pend]').forEach(el => { el.hidden = el.dataset.nbPendKey !== key; }); // BOARD-파일바로: 올리는 칸은 그 보드에서만
     texts = textList; textById = new Map(textList.map(t => [t.id, t])); shadowTexts(textList);
     if (textSel && !textById.has(textSel)) textSel = null;
     places = layoutBoard(notes, folderOf, placeOf); shadowPlaces(); shown = notes; byId = new Map(notes.map(n => [n.id, n]));
@@ -679,7 +684,7 @@ export function mountNoteBoard(box, {esc, cardText, onMenu = () => {}, onCardLab
     if (textSel) { const el = textEls.get(textSel), t = textById.get(textSel); return el && t ? {card:false, id:textSel, el, t} : null; }
     if (!selected) return null;
     const el = cardEls.get(selected), p = places.get(selected), info = infoOf.get(selected);
-    return el && p && info ? {card:true, id:selected, el, t:{...p, kind:CARD_KIND, font:p.font ?? FONT_DEFAULT}, locked:!!info.locked, photo:!!info.photo && !info.locked} : null;
+    return el && p && info ? {card:true, id:selected, el, t:{...p, kind:CARD_KIND, font:p.font ?? FONT_DEFAULT}, locked:!!info.locked, photo:!!(info.photo || info.file) && !info.locked} : null; // BOARD-파일바로: 파일 칸도 사진 칸처럼 글 꾸미기 없음
   }
   function placeBar() {
     if (!bar) return;
@@ -1551,7 +1556,7 @@ export function mountNoteBoard(box, {esc, cardText, onMenu = () => {}, onCardLab
     if (card) {
       const id = card.dataset.nbCard, place = places.get(id); if (!place) return;
       if (drag) cancelDrag();
-      photoTap = card.classList.contains('nb-card-photo') ? {id, was:selected === id && !multi.size, touch:e.pointerType !== 'mouse'} : null;
+      photoTap = card.matches('.nb-card-photo, .nb-card-file') ? {id, was:selected === id && !multi.size, touch:e.pointerType !== 'mouse'} : null;
       // S69-33: Shift·Ctrl(맥 ⌘)+클릭 = 여러 장 고르기에 더하기·빼기(열지 않음).
       if (e.pointerType === 'mouse' && (e.shiftKey || e.ctrlKey || e.metaKey) && !opts.pickActive) { e.preventDefault(); suppressUntil = Date.now() + 400; toggleMulti(id); return; }
       // 고른 카드 하나를 끌면 고른 카드들이 함께 움직인다(각자 끌기 전 자리에서 같은 만큼).
@@ -1773,14 +1778,21 @@ export function mountNoteBoard(box, {esc, cardText, onMenu = () => {}, onCardLab
   // S71-49 [나](사용자 결정 2026-11-26 "나는 보드위에서 이 사진을 보고싶을 뿐"): 사진 카드 누르기는 노트 화면으로 가지 않는다.
   // 한 번 누름 = 그 카드 고르기(옮기기·크기 손잡이), PC 두 번 누름(dblclick)·폰 고른 사진 한 번 더 누름·키보드 Enter = 보드 위 크게 보기(공용 photo-view.js).
   // 노트 화면은 카드 ⋯(우클릭) 메뉴 [수정]으로 간다(메뉴는 그대로). 고르기 중(pickActive)·잠긴 카드는 지금 그대로.
-  const photoCardOf = t => { const c = t?.closest?.('[data-nb-card].nb-card-photo'); return c && !c.hasAttribute('data-nb-locked') && infoOf.get(c.dataset.nbCard)?.photo ? c : null; };
+  // BOARD-파일바로: 파일 칸(사진 아닌 파일 하나뿐인 노트)도 사진 칸과 같은 누르기 — 한 번 = 고르기, PC 두 번 누름·폰 고른 칸 한 번 더·Enter = 보드 위 미리보기(onFileView).
+  const mediaCardOf = t => {
+    const c = t?.closest?.('[data-nb-card]:is(.nb-card-photo, .nb-card-file)'); if (!c || c.hasAttribute('data-nb-locked')) return null;
+    const info = infoOf.get(c.dataset.nbCard);
+    return (c.classList.contains('nb-card-photo') ? info?.photo && onPhotoView : info?.file && onFileView) ? c : null;
+  };
   function viewPhoto(card) {
-    const id = card.dataset.nbCard, info = infoOf.get(id); if (!info?.photo || info.locked || !onPhotoView) return;
-    select(id); onPhotoView(id, info.photo, card.querySelector('.nb-open') || card);
+    const id = card.dataset.nbCard, info = infoOf.get(id); if (!info || info.locked) return;
+    const trigger = card.querySelector('.nb-open') || card;
+    if (info.photo && onPhotoView) { select(id); onPhotoView(id, info.photo, trigger); }
+    else if (info.file && onFileView) { select(id); onFileView(id, info.file, trigger); }
   }
   box.addEventListener('click', e => {
-    if (!onPhotoView || opts.pickActive || !e.target.closest?.('.nb-open')) return;
-    const card = photoCardOf(e.target); if (!card) return;
+    if ((!onPhotoView && !onFileView) || opts.pickActive || !e.target.closest?.('.nb-open')) return;
+    const card = mediaCardOf(e.target); if (!card) return;
     e.preventDefault(); e.stopPropagation();
     const tap = photoTap; photoTap = null;
     if (Date.now() < suppressUntil || e.shiftKey || e.ctrlKey || e.metaKey) return;
@@ -1788,8 +1800,8 @@ export function mountNoteBoard(box, {esc, cardText, onMenu = () => {}, onCardLab
     clearMulti(); select(card.dataset.nbCard);
   }, true);
   box.addEventListener('dblclick', e => {
-    if (!onPhotoView || opts.pickActive || lastPointer === 'touch' || e.target.closest?.('[data-nb-handle],[data-nb-resize]')) return;
-    const card = photoCardOf(e.target); if (!card) return;
+    if ((!onPhotoView && !onFileView) || opts.pickActive || lastPointer === 'touch' || e.target.closest?.('[data-nb-handle],[data-nb-resize]')) return;
+    const card = mediaCardOf(e.target); if (!card) return;
     e.preventDefault(); viewPhoto(card);
   });
   box.addEventListener('contextmenu', e => { if (drag?.touch || tdrag?.touch || wire || rz || pinch || Date.now() < suppressUntil) { e.preventDefault(); return; } const card = e.target.closest?.('[data-nb-card]'); if (card) select(card.dataset.nbCard); }, true);
@@ -1869,6 +1881,8 @@ export function mountNoteBoard(box, {esc, cardText, onMenu = () => {}, onCardLab
     if (e.target.closest?.('[data-nb-add-text]')) { closeInsert(); const {w, h} = size(); newText(freeSpot(toBoard(view, w / 2 - 60, h / 2 - 18))); return; }
     if (e.target.closest?.('[data-nb-add-label]')) { closeInsert(); newLabel(viewCenter()); return; }
     if (e.target.closest?.('[data-nb-add-image]')) { closeInsert(); box.querySelector('[data-nb-image-input]')?.click(); return; }
+    // BOARD-파일바로 [파일]: 고르기 창(있는 파일 · 맨 아래 [기기에서 업로드])은 부른 쪽(basket-notes.js)이 연다. 넣을 자리 = 보이는 판 가운데.
+    const filePick = e.target.closest?.('[data-nb-add-file]'); if (filePick && onFilePick) { closeInsert(); onFilePick(filePick, viewCenter()); return; }
     const ins = e.target.closest?.('[data-nb-insert-open]'); if (ins) { toggleInsert(ins.dataset.nbInsertOpen); return; }
     const addShape = e.target.closest?.('[data-nb-add-shape]'); if (addShape) { closeInsert(); void newShape(addShape.dataset.nbAddShape, viewCenter()); return; }
     const addLine = e.target.closest?.('[data-nb-add-line]'); if (addLine) { closeInsert(); newLine(addLine.dataset.nbAddLine, viewCenter()); return; }
@@ -1940,12 +1954,21 @@ export function mountNoteBoard(box, {esc, cardText, onMenu = () => {}, onCardLab
   // PC: 왼쪽 목록의 노트를 끌어 판에 놓기(브라우저 끌어 놓기). 다른 끌기(파일 등)는 받지 않는다.
   // S70-32 ②: 기기의 사진 파일을 판에 끌어 놓으면 놓은 자리에 이미지(사진 한 장뿐인 노트, note-board-image.js). 사진이 아닌 파일은 넣지 않는다고 알린다.
   const noteDrag = e => !!onDrop && [...(e.dataTransfer?.types || [])].includes(NOTE_DRAG);
-  const fileDrag = e => !!onImages && !noteDrag(e) && [...(e.dataTransfer?.types || [])].includes('Files');
-  scroll.addEventListener('dragover', e => { if (!noteDrag(e) && !fileDrag(e)) return; e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; box.classList.add('nb-drop'); });
+  // BOARD-파일바로(사용자 2026-11-28 "그 파일이 노트에 바로 삽입되는 거임"): 사진 아닌 파일은 창 없이 놓은 자리에 파일 칸(onFiles). 사진은 지금처럼 사진 칸.
+  //   이 판이 받은 끌어 놓기는 preventDefault로 끝낸다 — 문서 전체에서 듣는 노트 목록 파일 놓기(note-file-drop.js)는 그 끌기를 받지 않는다.
+  const fileDrag = e => (!!onImages || !!onFiles) && !noteDrag(e) && [...(e.dataTransfer?.types || [])].includes('Files');
+  function dropFiles(files, at) {
+    const {pics, others} = splitDropped(files);
+    if (others.length && onFiles) onFiles(others, at);
+    if (pics.length && onImages) onImages(pics, others.length && onFiles ? {x:at.x, y:at.y + FILE_BOX.h + 16} : at);
+    if (others.length && !onFiles && onImages) onImages(others, at); // 파일 칸을 못 받는 화면: 지금처럼 '사진 파일만' 안내
+  }
+  const takeDrag = e => { if (!noteDrag(e) && !fileDrag(e)) return; e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; box.classList.add('nb-drop'); };
+  scroll.addEventListener('dragenter', takeDrag); scroll.addEventListener('dragover', takeDrag);
   scroll.addEventListener('dragleave', e => { if (!scroll.contains(e.relatedTarget)) box.classList.remove('nb-drop'); });
   scroll.addEventListener('drop', e => {
     box.classList.remove('nb-drop');
-    if (fileDrag(e)) { e.preventDefault(); if (!opts.pickActive) onImages([...(e.dataTransfer.files || [])], pointOf(e)); return; }
+    if (fileDrag(e)) { e.preventDefault(); if (!opts.pickActive) dropFiles([...(e.dataTransfer.files || [])], pointOf(e)); return; }
     if (!noteDrag(e)) return;
     e.preventDefault();
     const id = e.dataTransfer.getData(NOTE_DRAG); if (id) onDrop(id, pointOf(e), new Map(places));
@@ -1955,6 +1978,10 @@ export function mountNoteBoard(box, {esc, cardText, onMenu = () => {}, onCardLab
   // S71-49 [가]: PC에서 빈 곳을 왼쪽 클릭해 두었으면 그 자리, 아니면(또는 그 자리가 화면 밖이면) 보이는 판 가운데.
   // 사진이 있으면 사진만(사진 카드), 사진이 없고 글자만 있으면 배경 없는 글자 칸 하나(줄바꿈 그대로, TEXT_MAX자까지). 폰 손가락 화면은 사진만(지금 그대로).
   box.querySelector('[data-nb-image-input]')?.addEventListener('change', e => { const files = [...(e.target.files || [])]; e.target.value = ''; if (files.length) onImages(files, viewCenter()); });
+  // BOARD-파일바로 [파일] › [기기에서 업로드]: 아무 파일이나 고르기 → 끌어 놓기와 같은 길(사진은 사진 칸, 그 밖은 파일 칸). 자리 = [파일]을 누를 때 정한 곳.
+  let deviceAt = null;
+  box.querySelector('[data-nb-file-input]')?.addEventListener('change', e => { const files = [...(e.target.files || [])]; e.target.value = ''; if (files.length) dropFiles(files, deviceAt || viewCenter()); deviceAt = null; });
+  function pickDeviceFiles(at) { const input = box.querySelector('[data-nb-file-input]'); if (!input) return; deviceAt = at || null; input.click(); }
   function pastePoint() {
     const at = pasteAt?.key === key ? pastePlace(pasteAt, (() => { const {w, h} = seenSize(); return visibleArea(view, w, h, 0); })()) : null;
     if (!at) return viewCenter();
@@ -2074,10 +2101,11 @@ export function mountNoteBoard(box, {esc, cardText, onMenu = () => {}, onCardLab
     if (!boardShown() || typing(e.target)) return;
     const clip = !otherPopup(e.target) ? readClip(e.clipboardData?.getData?.(BOARD_CLIP) || '') : null;
     if (clip) { e.preventDefault(); void pasteBoxes(clip); return; }
-    if (!onImages) return;
+    if (!onImages && !onFiles) return;
     const files = [...(e.clipboardData?.files || [])].length ? [...e.clipboardData.files] : [...(e.clipboardData?.items || [])].filter(it => it.kind === 'file').map(it => it.getAsFile()).filter(Boolean);
     const pics = files.filter(f => /^image\//.test(f.type || ''));
-    if (pics.length) { e.preventDefault(); onImages(pics, pastePoint()); return; }
+    if (pics.length && onImages) { e.preventDefault(); onImages(pics, pastePoint()); return; }
+    if (files.length && onFiles) { e.preventDefault(); onFiles(files, pastePoint()); return; } // BOARD-파일바로: 복사해 둔 파일(사진 아님)도 파일 칸
     if (lastPointer === 'touch' || !key) return;
     const text = e.clipboardData?.getData?.('text/plain') || '';
     if (!pastedText(text)) return;
@@ -2249,7 +2277,31 @@ export function mountNoteBoard(box, {esc, cardText, onMenu = () => {}, onCardLab
   }
   // 다시 그린 뒤 열려 있던 선 메뉴: 그 선이 남아 있으면 새 값으로 다시, 없으면 닫는다.
   function keepMenu(id) { if (id && links.some(l => l.id === id)) { lineSel = id; const l = links.find(k => k.id === id); if (lineEls.has(id)) paintLine(l); refreshMenu(); } else closeLineMenu(); }
+  // BOARD-파일바로: 올리는 동안 놓은 자리에 미리 잡아 두는 칸(진행 막대). 실패하면 그 칸에 까닭 한 줄 + [다시 업로드]·[빼기].
+  // 판 좌표 그대로(카드와 같은 판 안 층) — 화면 이동·확대에도 같이 따라간다. 서버에 아무것도 쓰지 않는 표시일 뿐이다.
+  function pendingFile(at, file) {
+    const el = document.createElement('div');
+    el.className = 'nb-pend'; el.dataset.nbPend = ''; el.dataset.nbPendKey = key || ''; el.setAttribute('role', 'group'); el.setAttribute('aria-label', `올리는 중: ${file?.name || '파일'}`);
+    el.style.cssText = `left:${Math.round((at?.x || 0) - FILE_BOX.w / 2)}px;top:${Math.round((at?.y || 0) - FILE_BOX.h / 2)}px;width:${FILE_BOX.w}px;height:${FILE_BOX.h}px`;
+    el.innerHTML = pendingCellHtml(file, esc);
+    let retry = null;
+    el.addEventListener('pointerdown', e => e.stopPropagation());
+    el.addEventListener('click', e => {
+      e.stopPropagation();
+      if (e.target.closest('[data-nb-pend-retry]') && retry) { const run = retry; retry = null; el.classList.remove('nb-pend-fail'); el.querySelector('[data-nb-pend-note]').textContent = '올리는 중…'; run(); }
+      else if (e.target.closest('[data-nb-pend-drop]')) el.remove();
+    });
+    pendingBox.append(el);
+    const bar = el.querySelector('[data-nb-pend-bar]'), note = el.querySelector('[data-nb-pend-note]');
+    return {
+      progress(pct) { const v = Math.max(0, Math.min(100, Math.round(pct || 0))); bar.style.width = `${v}%`; bar.parentElement.setAttribute('aria-valuenow', String(v)); },
+      fail(text, again) { retry = typeof again === 'function' ? again : null; el.classList.add('nb-pend-fail'); el.setAttribute('aria-label', `올리지 못함: ${file?.name || '파일'}`); note.textContent = text || '올리지 못했어요.'; el.querySelector('[data-nb-pend-retry]').hidden = !retry; },
+      remove() { el.remove(); },
+      get alive() { return el.isConnected; },
+    };
+  }
   return {
+    pendingFile, pickDeviceFiles,
     paint(args) { const id = menu?.id; paint(args); keepMenu(id); },
     setBg: bg => applyBg(bg),
     relink(args) { const id = menu?.id; relink(args); keepMenu(id); },

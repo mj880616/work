@@ -866,6 +866,8 @@ jobs:
         run: node --test tests/note-board-decor-model.test.mjs
       - name: Check note board images (S70-32 ② 사진 정보 지우기·칸 크기)
         run: node --test tests/note-board-image-model.test.mjs
+      - name: Check note board files (BOARD-파일바로 파일 칸·고르기 줄)
+        run: node --test tests/note-board-file-model.test.mjs
       - name: Check note board paste (S71-49 누른 자리 붙여넣기·글자 칸 한도)
         run: node --test tests/note-board-paste-model.test.mjs
       - name: Check note board export (S70-32 ③ 범위·PDF 한 쪽)
@@ -1356,6 +1358,8 @@ jobs:
         run: node --test tests/update-news-model.test.mjs
       - name: Check day record screen words (DIARY-이름하루기록)
         run: node --test tests/ui-words-day-record.test.mjs
+      - name: Check report line menu word (WORD-수정)
+        run: node --test tests/ui-words-report-edit.test.mjs
 
       - name: Check release notes checks label words (UPD-확인할것)
         run: node --test tests/ui-words-checks-label.test.mjs
@@ -1368,6 +1372,9 @@ jobs:
 
       - name: Check view tabs one look (UI-보기탭한모양)
         run: node --test tests/view-tabs-one-look.test.mjs
+
+      - name: VIEW-탭거르기통일 바탕색 이름·색·글자 대비
+        run: node --test tests/pick-tone.test.mjs
 
       - name: Check sheet footer button family (UI-창아래버튼통일)
         run: node --test tests/sheet-footer-buttons.test.mjs
