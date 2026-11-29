@@ -40,6 +40,30 @@ export function phoneRow(e) {
 }
 export const phoneRows = list => (Array.isArray(list) ? list : []).map(phoneRow).filter(Boolean);
 
+// FILES-폰목록전부: 폴더 목록은 쪽으로 받는다(0.5.34+ 앱 page). 첫 쪽 PHONE_PAGE줄(빨리 한 번에 그림), 굴려 이어 받는 쪽과 전체 읽기(옮기기·삭제·이름 겹침·정렬)는
+// 앱 한도 PHONE_LIST_MAX줄씩(다시 그리는 횟수를 줄인다).
+export const PHONE_PAGE = 1000;
+export const PHONE_LIST_MAX = 3000;
+const count = v => (Number.isInteger(v) && v >= 0 ? v : null);
+// 다리 답 한 쪽 → {rows, next, counts, more}. counts = 그 폴더 전체 개수 {folders, files, images}(받은 줄 수가 아님), 옛 앱(전체 개수 없음)은 null.
+// next = 다음 쪽 offset(끝이면 null). more = 뒤가 더 있다(옛 앱은 앞 3000줄만 주고 more만 붙인다 — 이어 받을 길이 없다).
+export function phoneListPage(body) {
+  const rows = phoneRows(body?.items);
+  const folders = count(body?.folders), files = count(body?.files), images = count(body?.images);
+  const counts = folders !== null && files !== null && images !== null ? {folders, files, images} : null;
+  const next = counts && count(body?.next) !== null && body.next > 0 ? body.next : null;
+  return {rows, next, counts, more: next !== null || body?.more === true};
+}
+// 머리 숫자(사진 n·폴더 n · 파일 m): 전체 개수가 있으면 그 값, 옛 앱이 앞 줄만 줬으면 받은 수 + '+'(끝이 아님), 아니면 받은 수.
+// 앱은 폴더를 먼저 주므로 옛 앱이라도 폴더 수는 받은 수 그대로(파일·사진만 '+').
+export function phoneCountOf(meta, shown, what) {
+  if (meta?.counts) return meta.counts[what];
+  return meta?.more && what !== 'folders' ? `${shown}+` : shown;
+}
+export const PHONE_OLD_LIST_TEXT = '앱을 새로 받으면 모두 보여요';
+// 이어 받을 줄 수(전체 − 받은 줄). 모르면 0.
+export const phoneRest = (meta, got) => (meta?.counts && meta.next !== null ? Math.max(0, meta.counts.folders + meta.counts.files - got) : 0);
+
 // 위치 줄(app_cloud_trail과 같은 모양): 지금 폴더가 depth 0, 위로 갈수록 depth가 크다.
 export function phoneTrail(path) {
   if (!path || !phonePathOk(path)) return [];
@@ -58,7 +82,8 @@ export function phoneState(text) {
   // write = 앱이 받기·새 폴더·이름·휴지통을 안다(앱 3-③ 판부터).
   // del(S53-7, 폰 앱 0.5.4+) = 휴지통이 문서·PDF까지 되고 못 한 이유를 알려 준다.
   // mv·rmdir(FILES-옮기기한도없앰, 폰 앱 0.5.33+) = 폰 안 옮기기가 이름 바꾸기 한 번(폴더째, 개수 한도 없음) · 빈 폴더 지우기(빈 것만).
-  return {known: true, can: v.can === true, all, key: all ? v.key : '', write: v.write === true, del: v.del === true, mv: v.mv === true, rmdir: v.rmdir === true};
+  // page(FILES-폰목록전부, 폰 앱 0.5.34+) = 폴더 목록을 쪽(offset·limit)으로 주고 전체 개수(total·folders·files·images)를 붙인다.
+  return {known: true, can: v.can === true, all, key: all ? v.key : '', write: v.write === true, del: v.del === true, mv: v.mv === true, rmdir: v.rmdir === true, page: v.page === true};
 }
 
 // 실패 글(앱 다리 {error}) → 화면 한 줄.
