@@ -3093,6 +3093,8 @@ for(const width of [412,884,1280])test(`[주간 정리] 2) 세부 내용(전환 
  await expect(rows).toHaveCount(0);
  await page.locator('.kptu-notice-undo').click();
  await expect(rows).toHaveCount(1);
+ await page.locator('.kptu-notice-close:visible').first().click({timeout:1000}).catch(()=>{});
+ await part.screenshot({path:test.info().outputPath(`weekly-detail-tables-part-${width}.png`)});
  // [+ 표 추가] → 빈 표(칸 이름 자리표시), 칸을 눌러 바로 쓰기.
  await part.locator('[data-wdt-add]').click();
  await expect(tables).toHaveCount(3);
