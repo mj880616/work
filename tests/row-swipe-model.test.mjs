@@ -44,7 +44,7 @@ test('Raindrop식: 왼쪽 밀기 칸은 최대 3개, 삭제는 늘 맨 오른쪽
   assert.equal(isDanger({key:'delete'}), true); assert.equal(isDanger({key:'x', tone:'danger'}), true); assert.equal(isDanger(share), false);
 });
 test('칸 여러 개: 멈춘 자리는 칸 수만큼, 밀수록 칸이 함께 넓어진다', () => {
-  assert.equal(openOffset('end', 3), -3 * SWIPE_BTN); assert.equal(openOffset('end', 2), -128); assert.equal(openOffset('start', 3), SWIPE_BTN);
+  assert.equal(openOffset('end', 3), -3 * SWIPE_BTN); assert.equal(openOffset('end', 2), -88); assert.equal(openOffset('start', 3), SWIPE_BTN);
   assert.equal(cellWidth(-100, 3), SWIPE_BTN); assert.equal(cellWidth(-300, 3), 100); assert.equal(cellWidth(0, 2), SWIPE_BTN);
   assert.equal(pickedLabel(3), '3개 선택됨');
 });
@@ -98,7 +98,7 @@ test('S68-50: 줄 밀기 중 터치 움직임은 막고(다음 누름이 삼켜�
   assert.match(swipe, /addEventListener\('touchmove', e => \{ if \(drag\?\.on && e\.cancelable\) e\.preventDefault\(\); \}, \{passive:false\}\)/);
   assert.match(swipe, /const onCell = !!open && open\.el\.isConnected && open\.layer\.contains\(e\.target\);/);
   assert.match(swipe, /close\(\); swallow = shown;/);
-  assert.match(swipe, /rowSettle\(d\.state\.x, d\.has, d\.el\.offsetWidth, d\.from\)/);
+  assert.match(swipe, /rowSettle\(d\.state\.x, d\.has, d\.state\.w, d\.from\)/);
   assert.match(read('row-swipe.css'), /\.row-swipe-acts,\.row-swipe-act\{ touch-action:pan-y; \}/);
 });
 test('목록마다 공용 부품을 붙이고, 오른쪽 밀기는 [고르기], 지우기는 휴지통 길(묻지 않음 + 되돌리기)만 쓴다', () => {

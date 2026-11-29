@@ -1,6 +1,7 @@
 import { test, expect } from '@playwright/test';
 import { openHome } from './helpers/home-entry.mjs';
 import {screenFind} from './helpers/screen-find.mjs';
+import { clickSheetSub } from './helpers/shell-navigation.mjs';
 // S69-70(명진 11/24 20:43~20:45): 읽을 거리 [메모] 탭 = 메모 있는 글(글에 [메모]로 남긴 노트, 저장하지 않은 글도).
 // - 줄 = 글 줄 + 메모 첫 줄(작게). 관심 없음으로 목록에서 빠진 글·[전체]에 없는 기사도 id로 다시 읽어 보인다. 글을 못 찾으면 메모만 한 줄 → 노트로.
 // - 종류마다 1000줄씩 읽고 넘으면 [더 보기]. 서버 읽기는 내 작업공간 노트만(workspace_id=eq.w, kind=eq.note, 보관 노트 빼고).
@@ -78,8 +79,8 @@ async function start(page, width, opts) {
   const server = await memoServer(page, opts);
   if (width <= 760) {
     await page.locator('#mobileMenuTab').click();
-    await page.locator('#mobileMenu nav button:visible', { hasText: '읽을 거리' }).click();
-  } else await page.locator('#appView>.app-nav').getByRole('link', { name: '읽을 거리', exact: true }).click();
+    await clickSheetSub(page, 'outside'); // NAV-파일·읽기합침: [읽기] 칸 → 읽을 거리
+  } else await page.locator('#appView>.app-nav').locator('.nav-btn[data-menu-id="read"]').click(); // NAV-파일·읽기합침: [읽기] 칸 = 첫 하위 [읽을 거리](좁은 PC 칸에서는 하위 줄 [읽을 거리]가 칸 머리와 같은 곳이라 안 보임)
   await expect(page.locator('#outsideView')).toBeVisible();
   return { errors, server };
 }

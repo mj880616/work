@@ -221,7 +221,7 @@ for(const width of [390,1280])test(`${width}: 상세 창 - 정리함 담기·안
   const modal=page.locator('#meetingRoundDetailModal');await expect(modal).toBeVisible();
   await expect(modal.locator('#mrdResultSection')).toBeHidden();await expect(modal.locator('#mrdTextHead')).toBeHidden();
   await expect(modal.locator('#mrdToBasket,#mrdBasketStatus,#mrdEdit,#mrdKind,#mrdDelete')).toHaveCount(0);
-  await expect(modal).not.toContainText('정리함에 담기');await expect(modal).not.toContainText('글을 길게 눌러 선택하면');await expect(modal).not.toContainText('자료실 올리기 창이 열리고');
+  await expect(modal).not.toContainText('정리함에 담기');await expect(modal).not.toContainText('글을 길게 눌러 선택하면');await expect(modal).not.toContainText('업무 자료 올리기 창이 열리고');
   expect(await noSideScroll(page)).toBe(true);
   // ⋯ 하나에 [수정][종류 바꾸기][삭제], 제목 줄 오른쪽(×의 왼쪽)에 있다.
   const more=modal.locator('#mrdMore'),close=modal.locator('#mrdClose');

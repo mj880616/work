@@ -105,7 +105,7 @@ export function detailView(detail) {
     related,
   };
 }
-export const RELATED_LABEL = Object.freeze({outside: '사회운동', news: '언론', update: '잊지 말기', library: '자료실'});
+export const RELATED_LABEL = Object.freeze({outside: '사회운동', news: '언론', update: '잊지 말기', library: '업무 자료'});
 // '함께 볼 것'을 누르면 갈 곳: 같은 Now 안의 글은 상세로, 내 기록은 그 화면으로(라우터 이름).
 export const relatedTarget = r => (r.kind === 'outside' || r.kind === 'news' ? {detail: {type: r.kind, id: r.id}} : {view: {update: 'home', library: 'library'}[r.kind]});
 // 뉴스 기사 읽기(S48-66): 본문·요약이 없는 줄은 상세 전에 먼저 읽는다. 읽고도 재료가 없으면 AI를 부르지 않는다.
@@ -659,7 +659,7 @@ export function handError(e) {
   if (e?.status === 409 && /URL_TAKEN/.test(code)) return '그 주소의 기사가 이미 있어요 · 그 주소로 다시 저장해 주세요';
   if (e?.status === 413 && /PHOTO_TOO_LARGE/.test(code)) return '사진은 한 장 10MB까지';
   if (e?.status === 415) return 'jpg·png·webp·gif 사진만 넣을 수 있어요';
-  if (e?.status === 424) return '구글 드라이브 연결이 필요해요 · 자료실에서 연결';
+  if (e?.status === 424) return '구글 드라이브 연결이 필요해요 · 업무 자료에서 연결';
   if (e?.status === 409 && /DRIVE_FOLDER_SHARED/.test(code)) return "구글 드라이브 '뉴스 사진' 폴더가 공유돼 있어 올리지 않았어요";
   if (e?.status === 409 && /DRIVE_FOLDER_MISSING/.test(code)) return '구글 드라이브 노트 첨부 폴더가 아직 없어요 · 노트에 파일을 한 번 붙인 뒤 다시';
   if (e?.status === 400 || e?.status === 413) return '넣은 값이 너무 길거나 모양이 달라요';

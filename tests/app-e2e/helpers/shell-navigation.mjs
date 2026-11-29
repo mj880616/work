@@ -42,6 +42,35 @@ export async function clickView(page,view){
     await page.waitForFunction(v=>window.KPTURouter?.current===v&&!document.getElementById((window.KPTURouter.panelOf?.(v)?.id)||(v+'View'))?.classList.contains('hidden'),view);
     return;
   }
+  // NAV-파일·읽기합침(2026-11-29): [통화]·[텔레그램 소식]은 메뉴가 아니라 내 프로필(계정) 메뉴 안 줄이다. 사람처럼 계정 메뉴(폰은 [메뉴] 창)를 열어 누른다.
+  // 옛 판 화면(비교용 main 기준 페이지)에는 이 길이 없다 — 새 메뉴 표시([data-menu-id])가 있을 때만.
+  const newMenu=await page.locator('#appView [data-menu-id]').count()>0;
+  if(newMenu&&['calls','telegram'].includes(view)){
+    await accountButton(page).click();
+    await page.locator(`[data-account-view="${view}"]:visible`).click();
+    await page.waitForFunction(v=>window.KPTURouter?.current===v,view);
+    if(await page.locator('#mobileMenu').count())await page.locator('#mobileMenu').waitFor({state:'hidden'});
+    return;
+  }
+  // NAV-파일·읽기합침: [업무 자료](library)는 [파일] 아래, [읽을 거리]·[저장한 글]·[아스날]은 [읽기] 아래 하위 줄이다. PC는 왼쪽 메뉴 하위 줄(아래 direct),
+  // 폰은 사람처럼 메뉴 칸([파일]·[읽기])을 누른 뒤 그 화면 맨 위 하위 탭 줄을 누른다(이미 그 묶음 화면이면 탭 줄만).
+  const SUB_GROUP={library:'files',outside:'read',reading:'read',arsenal:'read'};
+  if(newMenu&&SUB_GROUP[view]&&!await navigationButton(page,view).count()){
+    const tab=()=>page.locator(`#appView [data-menu-sub-tabs] [data-view="${view}"]:visible`);
+    if(!await tab().count()){
+      const cell=page.locator(`.mobile-tabs [data-menu-id="${SUB_GROUP[view]}"]:visible`);
+      if(await cell.count())await cell.click();
+      else{
+        await accountButton(page).click();
+        await page.locator(`#mobileMenu [data-menu-id="${SUB_GROUP[view]}"]:visible`).click();
+        await page.locator('#mobileMenu').waitFor({state:'hidden'});
+      }
+      await page.waitForFunction(g=>({files:['files','library'],read:['outside','reading','arsenal']})[g].includes(window.KPTURouter?.current),SUB_GROUP[view]);
+    }
+    if(await page.evaluate(()=>window.KPTURouter?.current)!==view)await tab().click();
+    await page.waitForFunction(v=>window.KPTURouter?.current===v&&!document.getElementById(v+'View')?.classList.contains('hidden'),view);
+    return;
+  }
   const direct=navigationButton(page,view);
   if(await direct.count()){
     await direct.click();
@@ -83,4 +112,25 @@ export async function openHwpFromNote(page){
   await more.click();
   await item.click();
   await page.waitForFunction(()=>!document.querySelector('#hwpView')?.classList.contains('hidden'));
+}
+
+// NAV-파일·읽기합침(2026-11-29): 폰 [메뉴] 창이 열린 채에서 [읽기]·[파일] 안 하위 화면으로 가는 사람의 길 — 창의 칸([읽기]·[파일])을 누르고,
+// 그 칸이 연 첫 화면이 원하는 화면이 아니면 화면 맨 위 하위 탭 줄을 누른다. 옛 [저장한 글]·[읽을 거리]·[아스날]·[자료실] 칸을 바로 누르던 시험이 쓴다.
+export async function clickSheetSub(page,view){
+  const group={library:'files',files:'files',outside:'read',reading:'read',arsenal:'read'}[view];
+  await page.locator(`#mobileMenu nav button[data-menu-id="${group}"]:visible`).click();
+  const views=group==='files'?['files','library']:['outside','reading','arsenal'];
+  await page.waitForFunction(list=>list.includes(window.KPTURouter?.current)&&document.querySelector('#mobileMenu')?.hidden!==false,views);
+  if(await page.evaluate(()=>window.KPTURouter?.current)!==view)await page.locator(`#appView [data-menu-sub-tabs] [data-view="${view}"]:visible`).click();
+  await page.waitForFunction(v=>window.KPTURouter?.current===v,view);
+}
+
+// NAV-파일·읽기합침: 폰 [메뉴] 창이 열린 채 옛 메뉴 칸 이름으로 화면을 여는 시험의 한 길. 옛 칸(저장한 글·읽을 거리·아스날·자료실)은 [읽기]·[파일] 칸 → 하위 탭,
+// 통화·텔레그램 소식은 같은 창 위 계정 칸 줄, 나머지는 창의 그 이름 칸.
+export async function clickSheetItem(page,name){
+  const sub={'저장한 글':'reading','읽을 거리':'outside','아스날':'arsenal','자료실':'library','업무 자료':'library'}[name];
+  if(sub)return clickSheetSub(page,sub);
+  const acct={'통화':'calls','텔레그램 소식':'telegram'}[name];
+  if(acct){await page.locator(`#mobileMenu [data-account-view="${acct}"]:visible`).click();await page.waitForFunction(v=>window.KPTURouter?.current===v,acct);return;}
+  await page.locator('#mobileMenu nav button:visible',{hasText:name}).click();
 }

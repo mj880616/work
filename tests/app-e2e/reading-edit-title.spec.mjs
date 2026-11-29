@@ -1,6 +1,7 @@
 import { test, expect } from '@playwright/test';
 import { openHome } from './helpers/home-entry.mjs';
 import { noticeText } from './helpers/small-notice.mjs';
+import { clickSheetSub } from './helpers/shell-navigation.mjs';
 // S69 READ-제목하나·READ-첨부본문·저장한 글 [수정](명진 11/24 "제목이 점점 힘들어지는.. 이건데 목록에서 이상한 제목이 보임" ·
 // "그리고 목록에서 ... 안에 수정 버튼도 있어야"):
 // ① 제목의 주인 하나: News에서 온 줄의 기사를 사람이 고쳤으면(손으로 넣은 기사) 목록도 그 제목 — 사본을 서버에서 맞춘다(글 보기와 같은 제목).
@@ -77,7 +78,7 @@ async function start(page, width) {
   const s = await server(page);
   if (width <= 760) {
     await page.locator('#mobileMenuTab').click();
-    await page.locator('#mobileMenu nav button:visible', { hasText: '저장한 글' }).click();
+    await clickSheetSub(page, 'reading'); // NAV-파일·읽기합침: [읽기] 칸 → 저장한 글
   } else await page.locator('#appView>.app-nav').getByRole('link', { name: '저장한 글', exact: true }).click();
   await expect(page.locator('#readingView')).toBeVisible();
   await rlist(page).locator('.rd-switch [data-filter-value="all"]').click();

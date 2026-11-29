@@ -107,7 +107,7 @@ test('위치 줄·나무 줄: 맨 위부터, 펼친 폴더만, 묶음 2개 먼�
   const trail = [{item_id: 'C!1', name: '2026', depth: 0}, {item_id: 'B!1', name: '문서', depth: 1}];
   assert.deepEqual(trailNames('od', trail), ['원드라이브', '문서', '2026']);
   assert.deepEqual(trailIds(trail), ['B!1', 'C!1']);
-  assert.equal(pathText('gd', '업무 › 자료실'), '구글 드라이브 › 업무 › 자료실');
+  assert.equal(pathText('gd', '업무 › 업무 자료'), '구글 드라이브 › 업무 › 업무 자료');
   const children = new Map([[folderKey('od', null), [{item_id: 'B!1', name: '문서', child_count: 3}]], [folderKey('od', 'B!1'), []]]);
   const closed = treeRows({sources: ['od', 'gd'], children, open: new Set()});
   assert.deepEqual(closed.map(r => r.type), ['shelf', 'shelf', 'root', 'root']);
@@ -131,21 +131,19 @@ test('주소 자리(새로고침 제자리): 원드라이브 id의 !는 :로 적
 test('찾기 글·오류 한 줄', () => {
   assert.equal(cleanQuery('  계획\u0000안  '), '계획 안');
   assert.equal(cleanQuery('가'.repeat(300)).length, 200);
-  assert.equal(findSummary([{match_in: 'name'}, {match_in: 'name'}, {match_in: 'text'}]), '찾은 것 3 · 이름 2 · 자료실 글자 1');
+  assert.equal(findSummary([{match_in: 'name'}, {match_in: 'name'}, {match_in: 'text'}]), '찾은 것 3 · 이름 2 · 업무 자료 글자 1');
   assert.equal(findSummary([{match_in: 'name'}]), '찾은 것 1');
   assert.equal(errorText('feature_required'), '이 작업공간에서는 쓰지 않는 기능입니다');
   assert.equal(errorText('od_reconnect_needed'), '클라우드 연결을 다시 해야 합니다');
   assert.equal(errorText('preview_unsupported'), '미리보기가 없는 파일입니다');
 });
 
-test('메뉴·화면 연결: [파일]은 자료실 바로 아래(F5), 화면은 열 때만 불러오고, 기기 저장 없음, 쓰기는 Edge 다섯 가지만', () => {
+test('메뉴·화면 연결: [파일] 칸(하위 줄 업무 자료)은 하단바 기본 칸, 화면은 열 때만 불러오고, 기기 저장 없음, 쓰기는 Edge 다섯 가지만', () => {
   assert.ok(ITEMS.some(i => i.id === 'files' && i.view === 'files' && i.label === '파일'));
-  // S68-37: 새 계정은 자료실이 하단바 칸이라 [파일]은 위 메뉴의 조직 관리·사업 관리 다음. 저장값이 있는 사람에게 빠진 [파일]이 자료실 바로 아래로
-  // 들어가는 규칙(F5)은 그대로다(menu-model.test.mjs 'FILES-클라우드탐색기 ④'·'MULTI-하단바기본노트').
-  const {bar, rest} = defaultLayout();
-  // NAV-조직사업합침: 조직 관리·사업 관리 두 칸은 [조직·사업](team) 한 칸이다.
-  assert.ok(bar.includes('library')); assert.equal(rest[rest.indexOf('team') + 1], 'files');
-  assert.match(read('app/index.html'), /data-view="team" data-nav-group="team meetings projects weekly" href="\.\/\?view=team">조직·사업<\/a>\n\s*<a class="nav-btn" data-view="files" href="\.\/\?view=files">파일<\/a>/);
+  // NAV-파일·읽기합침(2026-11-28 사용자 결정): 옛 [자료실]은 [파일] 아래 하위 줄 [업무 자료]. 새 계정 하단바의 자료실 자리가 [파일].
+  const {bar} = defaultLayout();
+  assert.deepEqual(bar.slice(3), ['files', 'photos']);
+  assert.match(read('app/index.html'), /<a class="nav-btn" data-view="files" data-menu-id="files" data-nav-group="files library" data-nav-head-page href="\.\/\?view=files">파일<\/a>\n\s*<div class="nav-sub" role="group" aria-label="파일" data-nav-sub="files"><a class="nav-sub-btn" data-view="library" href="\.\/\?view=library">업무 자료<\/a><\/div>/);
   // S69-62: '옮길 곳' 창 모양은 공용 folder-dest-sheet.css(자료실·노트·사진 폴더 고르기 창과 같은 파일).
   assert.match(read('app/view-loader.js'), /files:\['\.\/od-link\.css','\.\/folder-tree\.css','\.\/source-chips\.css','\.\/folder-dest-sheet\.css','\.\/files\.css'/);
   assert.match(read('app/view-loader.js'), /async function files\(\)\{ await screen\('\.\/files\.js','__KPTU_FILES_READY__'\)/);

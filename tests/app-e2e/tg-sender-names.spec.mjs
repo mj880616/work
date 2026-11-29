@@ -3,6 +3,7 @@
 import {test,expect} from '@playwright/test';
 import {openHome} from './helpers/home-entry.mjs';
 import {installTgServer,telegramRows,T} from './helpers/tg-room-day-server.mjs';
+import {clickView} from './helpers/shell-navigation.mjs';
 const T1=T.a1,T2=T.b1,T3=T.a0;
 test.use({hasTouch:true});
 const SB='https://xmlkxfjeagycwttklxjw.supabase.co';
@@ -65,14 +66,9 @@ async function fixture(page,{width=1280,senderTables='empty'}={}){
  }});
  return {items,writes,errors,names,calls};
 }
+// NAV-파일·읽기합침 D(2026-11-29): [텔레그램 소식]·[통화]는 메뉴 칸이 아니라 내 프로필(계정) 메뉴 안 줄(이동 도우미 clickView가 사람의 길로 연다).
 async function openMenu(page,width,label){
- if(width>=761){
-  const item=page.locator('#appView>.app-nav').getByRole('link',{name:label,exact:true});
-  await expect(item).toBeVisible();await item.click();
- }else{
-  await page.locator('#mobileMenuTab').click();
-  await page.locator('#mobileMenu nav').getByRole('button',{name:label,exact:true}).click();
- }
+ await clickView(page,{'통화':'calls','텔레그램 소식':'telegram'}[label]||label);
 }
 // 폰은 손가락 탭(locator.tap): 누르기 전에 보이는지·자리가 멈췄는지·그 자리에서 눌리는지(다른 것에 덮이지 않았는지)를 시험 도구가 확인한다.
 // 좌표를 먼저 재고 따로 누르면 카드가 비켜서는 중(.18s)·목록이 다시 그려지는 중의 옛 자리를 누를 수 있다.

@@ -98,20 +98,20 @@ for(const width of [390,1280])test(`paste a text, make it in the union form, che
   // The server got the type and the pasted text only, and the form for 공문 was opened by its document ID.
   expect(f.sent.ai).toEqual([{kind:'hwp_convert',doc_type:'letter',text:PASTED.trim()}]);
   expect(f.sent.open).toEqual([{action:'hwp-open',document_id:'tpl-letter'}]);
-  await expect(page.locator('#hwpLabStatus')).toHaveText(/^공문_\d{4}\.hwp · \d+쪽 · 5문단을 넣었어요\. 확인하고 수정한 뒤 \[내려받기\] 또는 \[자료실에 저장\]을 누르세요\./,{timeout:60000});
+  await expect(page.locator('#hwpLabStatus')).toHaveText(/^공문_\d{4}\.hwp · \d+쪽 · 5문단을 넣었어요\. 확인하고 수정한 뒤 \[내려받기\] 또는 \[업무 자료에 저장\]을 누르세요\./,{timeout:60000});
   // Top line: the file name and, on the right, [내려받기] [자료실에 저장].
   if(width<761){
     // 폰: 만든 문서 이름은 위 얇은 줄에, [내려받기]·[자료실에 저장]은 [저장 ▾] 안에.
     await expect(page.locator('#hwpConvBar')).toBeHidden();
     await expect(page.locator('#hwpLabName')).toHaveText(/^공문_\d{4}\.hwp$/);
     await openHwpMenu(page,'hwpConvDownload',{tap:true});
-    await expect(page.locator('#hwpBarMenu button')).toHaveText(['내려받기','자료실에 저장']);
+    await expect(page.locator('#hwpBarMenu button')).toHaveText(['내려받기','업무 자료에 저장']);
     await page.keyboard.press('Escape');
     await expect(page.locator('#hwpBarMenu')).toBeHidden();
   }else{
     await expect(page.locator('#hwpConvBar')).toBeVisible();
     await expect(page.locator('#hwpConvName')).toHaveText(/^공문_\d{4}\.hwp$/);
-    await expect(page.locator('#hwpConvBar button')).toHaveText(['내려받기','자료실에 저장']);
+    await expect(page.locator('#hwpConvBar button')).toHaveText(['내려받기','업무 자료에 저장']);
   }
   await expect(page.locator('#hwpLabSave')).toBeHidden();
   await expect(page.locator('#hwpLabUpload')).toBeHidden();
@@ -129,7 +129,7 @@ for(const width of [390,1280])test(`paste a text, make it in the union form, che
   expect(text.indexOf('1)가상회의진행.')).toBeLessThan(text.indexOf('2)가상협의완료.'));
 
   await press(page,'hwpConvLibrary',width);
-  await expect(page.locator('#hwpLabStatus')).toHaveText('자료실에 새 문서로 저장했어요. 분류·사업영역은 자료실에서 정해 주세요.',{timeout:30000});
+  await expect(page.locator('#hwpLabStatus')).toHaveText('업무 자료에 새 문서로 저장했어요. 분류·사업영역은 업무 자료에서 정해 주세요.',{timeout:30000});
   expect(f.sent.library).toHaveLength(1);
   expect(Object.keys(f.sent.library[0]).sort()).toEqual(['file','title']);
   expect(f.sent.library[0].file.file).toMatch(/^공문_\d{4}\.hwp$/);
@@ -164,7 +164,7 @@ test('a missing form for the type says what to register; no AI call is made',asy
   await dialog(page).locator('[data-doc-type="letter"]').click();
   await dialog(page).locator('#hwpConvertText').fill(PASTED);
   await dialog(page).locator('[data-hwp-convert-make]').click();
-  await expect(dialog(page).locator('#hwpConvertStatus')).toContainText("자료실 '노조 서식'에 공문 빈 서식(.hwp)이 없어요");
+  await expect(dialog(page).locator('#hwpConvertStatus')).toContainText("업무 자료 '노조 서식'에 공문 빈 서식(.hwp)이 없어요");
   expect(f.sent.ai).toEqual([]);
   expect(f.sent.open).toEqual([]);
 });
@@ -214,7 +214,7 @@ const body=multipart(route.request());f.sent.library.push(body);docs=[{id:'tpl-n
   expect(f.sent.library[0].title).toBe('보고서');
   expect(f.sent.library[0].file.file).toBe('보고서.hwp');
   expect(f.sent.library[0].file.bytes).toEqual([0xd0,0xcf,0x11,0xe0]);
-  await expect(page.locator('#hwpLabStatus')).toContainText("자료실 '노조 서식'에 올렸어요");
+  await expect(page.locator('#hwpLabStatus')).toContainText("업무 자료 '노조 서식'에 올렸어요");
   // 이제 서식이 있으니 다시 누르면 글 창이 바로 열린다.
   await dialog(page).locator('[data-hwp-convert-cancel]').click();
   await press(page,'hwpLabConvert',width);

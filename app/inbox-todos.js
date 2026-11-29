@@ -72,7 +72,7 @@ export function mountInboxTodos(host, {rt, esc, chips, onCount = () => {}, read,
   }
   function doneLabel(c) {
     if (c.outcome === 'already_tasked' && (c.status === 'tasked' || c.status === 'dismissed')) { const day = c.decided_at && Number.isFinite(Date.parse(c.decided_at)) ? dotDay(seoulDateKey(new Date(c.decided_at))) : ''; return day ? `이미 할 일에 있음 · ${day}` : '이미 할 일에 있음'; }
-    if (c.status === 'dismissed') return c.outcome === 'not_mine' ? '내 일 아님' : '무시함';
+    if (c.status === 'dismissed') return c.outcome === 'not_mine' ? '내 일 아님' : c.outcome === 'noted' ? '참고함' : '무시함';
     if (c.status === 'done') { const day = c.decided_at && Number.isFinite(Date.parse(c.decided_at)) ? dotDay(seoulDateKey(new Date(c.decided_at))) : ''; return day ? `이미 함 · ${day}` : '이미 함'; }
     const task = (window.KPTUGoogleTasks?.peekTasks?.()?.tasks || []).find(t => t?.id === c.task_id);
     const due = c.task_due ? dotDay(c.task_due) : task ? dotDay(task.due || '') : '';
