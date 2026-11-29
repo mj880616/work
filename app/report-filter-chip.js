@@ -35,8 +35,11 @@ function layout(){
   // 기간 정하기·주차 고르기 창이 열려 있는 동안은 연 순간의 모양(칩 하나/상자 네 개, 줄인 단계)을 그대로 둔다 — 주 줄이 아래로 내려가
   // 고르기 자리가 넓어졌다고 칩이 상자 네 개로 바뀌면 누른 자리가 움직인다. 창이 닫히면(team.js가 다시 그림) 다시 잰다.
   if(panelOpen())return;
+  // 재려고 칩을 잠깐 숨기면 칩에 있던 초점이 body로 빠진다 — 다 잰 뒤 칩이 그대로 보이면 초점을 돌려준다(FILTER-전체글자에서 칩 글자 폭이 바뀌며 드러남).
+  const focused=document.activeElement===chip;
   top.classList.remove('is-filter-one');chip.hidden=true;
   if(!isWide()&&bar.getClientRects().length&&bar.scrollWidth>bar.clientWidth+1){top.classList.add('is-filter-one');chip.hidden=false}
+  if(focused&&!chip.hidden&&document.activeElement!==chip)chip.focus({preventScroll:true});
 }
 // S71-75 BIZ-걸러보기창좁게(사용자 2026-11-26 "이거 너무 좌우로 길지 않니"): 창 폭은 내용만큼 — 줄 글자 폭을 재어(max-content) 그 폭으로,
 // 최대 FIT_MAX·최소 FIT_MIN. 자리는 공용 placeAnchored 그대로(칩 아래 왼쪽 끝 맞춤, 화면 밖이면 안으로).
@@ -66,6 +69,8 @@ function bind(){
   chip.addEventListener('click',()=>{if(open)close();else openPanel()});
   // 고르는 동안 뜨는 상자 목록(select-menu.js #kptuSelectMenu)이 떠 있으면 그 목록이 바깥 누르기를 먼저 받는다(목록만 닫힘).
   document.addEventListener('pointerdown',e=>{if(!open||window.KPTUSelectMenu?.active)return;const t=e.target instanceof Element?e.target:null;if(t&&(bar.contains(t)||chip.contains(t)||t.closest('#kptuSelectMenu')))return;close(false,false)},true);
+  // FILTER-전체글자: 창 안 줄 왼쪽 이름 칸을 눌러도 그 줄 상자(바로 뒤 select, 기간은 그 안 select)의 공용 작은 목록이 열린다.
+  bar.addEventListener('click',e=>{if(!open)return;const name=e.target instanceof Element?e.target.closest('.report-filter-name'):null;if(!name)return;const next=name.nextElementSibling,sel=next?.matches('select')?next:next?.querySelector('select');if(sel&&shownSel(sel))window.KPTUSelectMenu?.open?.(sel)});
   bar.addEventListener('keydown',e=>{if(open&&e.key==='Escape'&&!window.KPTUSelectMenu?.active){e.preventDefault();close()}});
   // 고르면(상자의 change — team.js가 먼저 받아 반영) 창을 닫는다. select-menu는 제 목록을 닫은 뒤에 change를 보내므로 뒤로 가기 기록이 겹치지 않는다.
   bar.addEventListener('change',()=>{if(open)queueMicrotask(()=>close())});

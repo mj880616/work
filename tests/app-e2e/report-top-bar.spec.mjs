@@ -127,7 +127,10 @@ for (const width of [412, 884, 1280, 1440]) test(`${width}: 맨 위 한 줄 + �
   else {
   expect(Math.abs((viewBox.y + viewBox.height / 2) - (periodBox.y + periodBox.height / 2))).toBeLessThanOrEqual(2);
   expect(viewBox.x).toBeGreaterThanOrEqual(periodBox.x + periodBox.width - 0.5);
-  expect(viewBox.x - (periodBox.x + periodBox.width)).toBeLessThanOrEqual(12);
+  // FILTER-전체글자: 사이에 흐린 이름 '보기:'가 선다 — 기간 상자 → 이름 → 보기 상자가 붙어 있다.
+  const viewName = await page.locator('#reportFilterBar [data-filter-name=view]').boundingBox();
+  expect(viewName.x - (periodBox.x + periodBox.width)).toBeLessThanOrEqual(12);
+  expect(viewBox.x - (viewName.x + viewName.width)).toBeLessThanOrEqual(12);
   }
   expect(Math.round(viewBox.height)).toBe(Math.round((await page.locator('#reportKindSelect').boundingBox()).height));
   await expect(page.locator('#reportViewSelect')).toHaveValue('list');
@@ -143,7 +146,7 @@ test('412: [종류 ▾]로 선택하면 그 칸만 보이고 글자가 진해지
   const state = makeState();
   await open(page, state, 412);
   const kind = page.locator('#reportKindSelect');
-  await expect(kind.locator('option').first()).toHaveText('종류');
+  await expect(kind.locator('option').first()).toHaveText('전체'); // FILTER-전체글자: 거르지 않는 줄은 '전체'(이름은 앞 이름 칸)
   // MTG-기본종류전체(11/15 명진): 처음은 [종류 전체](진하지 않음, 회의명 묶음 없음). [회의]를 고르면 회의명도 같은 상자에.
   await expect(kind).toHaveValue('kind:all');
   await expect(kind).not.toHaveClass(/is-on/);
