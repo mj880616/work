@@ -77,7 +77,12 @@ function place(view = window.KPTURouter?.current) {
   if (slot) { if (slot.firstElementChild !== strip) slot.prepend(strip); }
   else if (panel.firstElementChild !== strip) panel.prepend(strip);
   paint(strip, tabsHtml(group, view));
-  if (slot && group.tabs.some(tab => tab.short) && strip.getClientRects().length && !fits(slot, strip)) paint(strip, tabsHtml(group, view, true), true);
+  // 셋째 단계(짧은 이름으로도 안 들어갈 때): 자리에 data-sub-tabs-tight — 화면 CSS가 같은 줄 단추의 안쪽 여백을 좁힌다(글자·단추는 그대로).
+  slot?.removeAttribute('data-sub-tabs-tight');
+  if (slot && group.tabs.some(tab => tab.short) && strip.getClientRects().length && !fits(slot, strip)) {
+    paint(strip, tabsHtml(group, view, true), true);
+    if (!fits(slot, strip)) slot.setAttribute('data-sub-tabs-tight', '');
+  }
   if (slot) slot.querySelectorAll('[data-sub-tabs-line]').forEach(el => lineSize?.observe(el));
 }
 
