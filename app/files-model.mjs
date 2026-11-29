@@ -307,7 +307,7 @@ export function cleanQuery(v) {
 // 찾기 결과 머리: '찾은 것 4 · 이름 3 · 자료실 글자 1'.
 export function findSummary(rows) {
   const list = rows || [], name = list.filter(r => r.match_in === 'name').length, text = list.filter(r => r.match_in === 'text').length;
-  return `찾은 것 ${list.length}${text ? ` · 이름 ${name} · 자료실 글자 ${text}` : ''}`;
+  return `찾은 것 ${list.length}${text ? ` · 이름 ${name} · 업무 자료 글자 ${text}` : ''}`;
 }
 // 서버 오류 코드 → 한 줄.
 export function errorText(code) {
@@ -444,7 +444,7 @@ export const TREE_DEV_MOVE_NOTE = '안의 파일이 모두 복사된 뒤에만 �
 export const treeDevKeptText = where => `복사하지 못한 파일이 있어 ${where} 원본은 그대로 두었어요`;
 // 폴더째 자료실로(S53-8 ②): 안의 파일을 한 번에 50개·합쳐 1GB까지(화면 메모리로 받아 등록 창에 넣음). 넘으면 자르지 않고 한 줄로 알림.
 export const LIB_TREE_MAX = 50, LIB_TREE_BYTES = 1024 * 1024 * 1024;
-export const libTreeTooBigText = name => `${name}: 폴더 안 파일이 많아요(자료실로는 한 번에 ${LIB_TREE_MAX}개·합쳐 1GB까지). 안쪽 폴더를 나눠 보내 주세요`;
+export const libTreeTooBigText = name => `${name}: 폴더 안 파일이 많아요(업무 자료로는 한 번에 ${LIB_TREE_MAX}개·합쳐 1GB까지). 안쪽 폴더를 나눠 보내 주세요`;
 // 폴더 받을 곳이 그 폴더 자신이나 그 안인가(같은 기기 안 폴더째 복사·옮기기 막기). 내 PC = '\'(대소문자 무시), 이 폰 = '/'.
 export function treeInside(source, folderId, destParent) {
   const a = String(folderId ?? ''), b = String(destParent ?? '');

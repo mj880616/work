@@ -145,10 +145,10 @@ export function openConvertDialog({onMake,docType='report',text=''}){
 // 올리기가 끝나면 창을 닫고 onDone()으로 글 입력 창을 연다. 파일은 이 창 안(메모리)에서만 다루고 기기 저장소에 두지 않는다.
 const UPLOAD_ID='hwpFormUploadModal';
 export const FORM_UPLOAD_TEXT=Object.freeze({
-  lead:word("서식 파일을 먼저 올려 주세요. 올린 한글 파일은 자료실 '노조 서식'에 들어가고, 그 서식 모양으로 문서를 만들어요."),
+  lead:word("서식 파일을 먼저 올려 주세요. 올린 한글 파일은 업무 자료 '노조 서식'에 들어가고, 그 서식 모양으로 문서를 만들어요."),
   drop:'한글(.hwp) 서식 파일을 여기에 끌어 놓거나',
   pick:'파일 선택',
-  sending:'자료실에 올리는 중…',
+  sending:'업무 자료에 올리는 중…',
 });
 let uploadModal=null,uploadRun=0;
 function uploadMarkup(){

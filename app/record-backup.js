@@ -22,8 +22,8 @@ const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '
 export const DEFAULT_FOLDER = 'WORK ON+ 백업';
 export const folderName = name => typeof name === 'string' && name.trim() && name.length <= 100 ? name.trim() : DEFAULT_FOLDER;
 const ERRORS = {
-  DRIVE_NOT_CONNECTED: '구글 드라이브가 아직 연결되지 않았어요. 자료실에서 드라이브를 연결해 주세요.',
-  DRIVE_AUTH_EXPIRED: '구글 드라이브 연결이 끝났어요. 자료실에서 다시 연결해 주세요.',
+  DRIVE_NOT_CONNECTED: '구글 드라이브가 아직 연결되지 않았어요. 업무 자료에서 드라이브를 연결해 주세요.',
+  DRIVE_AUTH_EXPIRED: '구글 드라이브 연결이 끝났어요. 업무 자료에서 다시 연결해 주세요.',
   DRIVE_PUBLIC_SHARING_FOUND: "'WORK ON+ 백업' 폴더가 공유돼 있어 백업하지 않았어요. 드라이브에서 공유를 끈 뒤 다시 해 주세요.",
   RECORD_READ_LIMIT: '기록이 너무 많아 한 번에 받지 못했어요. 종류를 나눠 백업해 주세요.',
 };
@@ -94,7 +94,7 @@ export function mountRecordBackup(host, {rt = window.KPTURuntime, onSummary} = {
       : navRow({label: '드라이브 연결', desc: '구글 드라이브를 먼저 연결해 주세요', attrs: {'data-rb-connect': true}});
     const open = status.connected && SAFE_URL.test(folderUrl || '') ? linkRow({label: '백업 폴더 열기', desc: `내 드라이브 › ${folderName(status.folder_name)}`, href: folderUrl, attrs: {'data-rb-folder': true}}) : '';
     const done = result ? `<p class="sl-status rb-done" role="status">${esc(doneText(result))}</p>` : '';
-    host.innerHTML = `${auto}${list}${done}${error ? `<p class="sl-status sl-error rb-error" role="alert">${esc(error)}</p>` : ''}${groupHtml([run, open])}${noteHtml('일정·할 일은 구글에, 자료실 파일은 내 드라이브에 이미 있어요')}`;
+    host.innerHTML = `${auto}${list}${done}${error ? `<p class="sl-status sl-error rb-error" role="alert">${esc(error)}</p>` : ''}${groupHtml([run, open])}${noteHtml('일정·할 일은 구글에, 업무 자료 파일은 내 드라이브에 이미 있어요')}`;
   }
   host.addEventListener('change', e => {
     const kind = e.target.closest?.('[data-rb-kind]');

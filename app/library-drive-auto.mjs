@@ -10,7 +10,7 @@ const HALT = new Set(['scope_missing', 'library_missing']);
 
 export const addedLine = n => `드라이브 자료실 폴더에서 새 자료 ${n}개가 들어왔어요`;
 // S70-73c: 드라이브에서 다른 폴더로 옮긴 자료는 서버가 자료실 폴더도 따라 옮긴다(followed). 들어온 것·옮긴 것을 한 줄로.
-export const movedLine = m => `드라이브에서 옮긴 자료 ${m}개를 자료실에서도 같은 폴더로 옮겼어요`;
+export const movedLine = m => `드라이브에서 옮긴 자료 ${m}개를 업무 자료에서도 같은 폴더로 옮겼어요`;
 export const changedLine = (n, m) => n && m ? `${addedLine(n)} · ${movedLine(m)}` : n ? addedLine(n) : movedLine(m);
 
 // api(path,{method,body,timeoutMs,singleFlight}), onAdded(n, moved): 목록 다시 읽기·한 줄(새로 들어온 수, 드라이브 따라 옮긴 수),

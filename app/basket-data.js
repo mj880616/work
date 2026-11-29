@@ -469,7 +469,7 @@ async function moveFolderNoteToBasket(note, rt) {
 // A memo counts as classified when it has a confirmed link or its files are a project's documents ([자료로 넣기]).
 // REF-참고묶음: a link to a reference bundle (bundle_id, app_reference_bundles) is a place too — "참고: 묶음 이름". It is never
 // report material (journal-data.js basketPlaces keeps it apart), but the update has gone somewhere, so it is '확정'.
-export const LINK_KINDS = Object.freeze([['project',word('사업영역')], ['organization',word('담당조직')], ['meeting',word('사업 보고')], ['document','자료실'], ['bundle','참고']]);
+export const LINK_KINDS = Object.freeze([['project',word('사업영역')], ['organization',word('담당조직')], ['meeting',word('사업 보고')], ['document','업무 자료'], ['bundle','참고']]);
 export function noteState(note, links, docs = []) {
   const confirmed = links.filter(l => l.note_id === note.id && l.status === 'confirmed');
   const destinations = confirmed.map(link => {
@@ -490,7 +490,7 @@ export function noteState(note, links, docs = []) {
 // mark (metadata.journal_at, update-journal.js; place 'journal' = [업무일지]).
 // ORG-참고묶음삭제(S71-22, 2026-11-26 사용자 "참고 묶음 기능 삭제 안씀"): [분류] 칩에 [참고]는 두지 않는다. 이미 참고 묶음에 붙은 업데이트는
 // 그대로 '분류됨'이고 [전체]에 보인다(notePlaces·placeSubOptions의 'reference' 읽기는 남김 — 데이터 보존).
-export const BASKET_PLACES = Object.freeze([['all','전체'], ['organization',word('담당조직')], ['project',word('사업영역')], ['library','자료실'], ['task','할 일'], ['journal','업무일지']]);
+export const BASKET_PLACES = Object.freeze([['all','전체'], ['organization',word('담당조직')], ['project',word('사업영역')], ['library','업무 자료'], ['task','할 일'], ['journal','업무일지']]);
 export function notePlaces(note, links, docs = []) {
   const places = new Set();
   for (const link of links) {

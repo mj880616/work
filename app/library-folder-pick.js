@@ -35,7 +35,7 @@ export async function loadLibraryFolders(ids, rt = window.KPTURuntime) {
 // S69-62: 고르기 창 [새 폴더] — 고른 폴더 안(맨 위 줄이면 폴더 밖)에 자료실 폴더 하나를 만든다(자료실 화면 폴더 묶기와 같은 쓰기 createLibraryFolder).
 // 이름은 창이 묻고 여기로 넘긴다. 만든 폴더는 loaded.folders 끝에 더한다. 잘못된 이름·실패는 Error(창이 한 줄 알림).
 export async function makeLibraryFolderIn(loaded, parentId, typed, {rt = window.KPTURuntime} = {}) {
-  if (!loaded?.workspace || typeof rt?.api !== 'function') throw new Error('자료실 폴더를 읽지 못했어요.');
+  if (!loaded?.workspace || typeof rt?.api !== 'function') throw new Error('업무 자료 폴더를 읽지 못했어요.');
   const name = cleanFolderName(typed);
   if (!name) throw new Error('폴더 이름은 1~40자로 써 주세요.');
   try {
@@ -53,7 +53,7 @@ export async function makeLibraryFolderIn(loaded, parentId, typed, {rt = window.
 export function openLibraryFolderPicker({anchor, folders, itemFolder = new Map(), docs = [], onPick, loaded = null, onClosed = null, title = '', goLabel = '', choose = false, recent = [], start}) {
   const places = new Set(docs.map(id => itemFolder.get(id) || null));
   const current = docs.length && places.size === 1 ? [...places][0] : undefined;
-  return openFolderSheet({anchor, title: title || sheetTitle(docs.length || 0, '옮길 곳'), rootName: '자료실', folders, recent, current,
+  return openFolderSheet({anchor, title: title || sheetTitle(docs.length || 0, '옮길 곳'), rootName: '업무 자료', folders, recent, current,
     start: start !== undefined && folders.some(f => f.id === start) ? start : current, allowRoot: !choose, rootReason: '폴더를 하나 선택해 주세요',
     goLabel: goLabel || (choose ? '이 폴더로 정하기' : '여기에 옮기기'),
     mkdir: loaded?.workspace ? (parent, name) => makeLibraryFolderIn(loaded, parent, name) : null,

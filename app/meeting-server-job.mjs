@@ -61,7 +61,7 @@ const FAIL_TEXT={
   gemini_rejected:`전사 서비스가 소리 파일을 받지 않았어요. ${KEEP}`,
   bad_format:`소리 파일이 깨져 읽지 못했어요. ${KEEP}`,
   drive_failed:`Drive에서 소리를 읽지 못했어요. ${KEEP} ${AGAIN}`,
-  drive_not_connected:'Google Drive 연결이 끊겼어요. 자료실에서 Drive를 연결한 뒤 [다시]를 누르세요.',
+  drive_not_connected:'Google Drive 연결이 끊겼어요. 업무 자료에서 Drive를 연결한 뒤 [다시]를 누르세요.',
   usage_unavailable:`이번 달 사용량을 확인하지 못했어요. ${AGAIN}`,
   // REC-한회의로잇기(PR-2): 잇기·합치기 작업이 멈춘 이유(Edge meeting-transcribe join_*). 어느 경우에도 보고는 그대로다. 쓰는 화면은 meeting-join.js(joinFailText).
   report_changed:'그 사이 보고를 수정해서 잇지 않았어요. [다시]를 누르면 수정한 글로 처음부터 이어요.',
@@ -74,7 +74,7 @@ const FAIL_TEXT={
   not_applied:'되돌릴 내용을 찾지 못했어요.',
   text_too_long:'글이 너무 길어 이어 붙일 수 없어요.',
   // S61-5 REC-전사삭제: 배포 때 돌던 서버 정리가 다음 단계에서 멈춘 이유 · 저장할 녹음이 없음.
-  transcribe_off:`회의 녹음 전사는 이제 하지 않아요. 녹음 파일은 자료실 '회의 녹음' 폴더에 있어요.`,
+  transcribe_off:`회의 녹음 전사는 이제 하지 않아요. 녹음 파일은 업무 자료 '회의 녹음' 폴더에 있어요.`,
   no_recording:'저장할 녹음 파일을 찾지 못했어요.',
 };
 // REC-정리상태확인못함(S60-3): 정리 입구(job_start·job_retry·job_read)가 요청을 거절한 이유 → 띠 글. 작업 행의 실패 코드(위 표)와
@@ -143,7 +143,7 @@ export const SERVER_TEXT=Object.freeze({
   not_found:'전사 작업을 찾지 못했어요.',
   not_done:'전사가 끝난 녹음만 붙일 수 있어요.',
   drive_failed:'녹음 파일을 Drive에서 읽거나 저장하지 못했어요.',
-  drive_not_connected:'Google Drive가 아직 연결되지 않았어요. 자료실에서 Drive를 연결해 주세요.',
+  drive_not_connected:'Google Drive가 아직 연결되지 않았어요. 업무 자료에서 Drive를 연결해 주세요.',
   gemini_failed:'전사 서비스(Gemini)가 실패했어요. 녹음은 그대로 있어요. 잠시 뒤 다시 눌러 주세요.',
   gemini_upload:'전사 서비스(Gemini)에 녹음을 올리지 못했어요. 녹음은 그대로 있어요. 잠시 뒤 다시 눌러 주세요.',
   gemini_timeout:'전사 서비스(Gemini) 응답이 늦어 멈췄어요. 녹음은 그대로 있어요. 잠시 뒤 다시 눌러 주세요.',
@@ -173,7 +173,7 @@ export const SERVER_TEXT=Object.freeze({
   bad_target:'[회의] 보고에만 이어 붙일 수 있어요.',
   not_applied:'되돌릴 내용을 찾지 못했어요.',
   text_too_long:'글이 너무 길어 이어 붙일 수 없어요.',
-  transcribe_off:'회의 녹음 전사는 이제 하지 않아요. 녹음 파일은 자료실 \'회의 녹음\' 폴더에 있어요.',
+  transcribe_off:'회의 녹음 전사는 이제 하지 않아요. 녹음 파일은 업무 자료 \'회의 녹음\' 폴더에 있어요.',
   no_recording:'저장할 녹음 파일을 찾지 못했어요.',
 });
 export const JOIN_SERVER_TEXT=SERVER_TEXT;

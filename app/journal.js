@@ -735,8 +735,8 @@ function paintBlank(host, weekModel) {
           const file = pendingFile; pendingFile = null;
           try {
             const up = await (await import('./hwp-drive.js')).saveUnionForm(file, {}, {rt});
-            if (up.kind === 'created') { sourceFileId = uploadedId = up.document.id; upCategory = up.document.category; } else { sourceFileId = null; upNote = ` 원본 파일은 자료실에 올리지 못했어요. ${up.message}`; }
-          } catch { sourceFileId = null; upNote = ' 원본 파일은 자료실에 올리지 못했어요.'; }
+            if (up.kind === 'created') { sourceFileId = uploadedId = up.document.id; upCategory = up.document.category; } else { sourceFileId = null; upNote = ` 원본 파일은 업무 자료에 올리지 못했어요. ${up.message}`; }
+          } catch { sourceFileId = null; upNote = ' 원본 파일은 업무 자료에 올리지 못했어요.'; }
         }
         let saved;
         try { saved = await store.saveOwnForm({known, name, sourceName, sourceFileId, form:next}); }
@@ -745,7 +745,7 @@ function paintBlank(host, weekModel) {
         if (saved.conflict) { known = saved.row; return {ok:false, text:store.OWN_FORM_TEXT.conflict}; }
         known = saved.row; loaded = true; editing = false; uploadedId = undefined; paintSaved();
         // S68-21: 원본이 들어간 실제 분류 이름(hwp-drive.js saveUnionForm 답 — WORK ON+ 기본 '서식', 명진 화면 '노조 서식', 전에 만든 분류면 그 이름).
-        note.textContent = store.OWN_FORM_TEXT.saved + (sourceFileId ? (upCategory ? ` 원본 파일은 자료실 '${upCategory}'에 두었어요.` : ' 원본 파일은 자료실에 두었어요.') : upNote);
+        note.textContent = store.OWN_FORM_TEXT.saved + (sourceFileId ? (upCategory ? ` 원본 파일은 업무 자료 '${upCategory}'에 두었어요.` : ' 원본 파일은 업무 자료에 두었어요.') : upNote);
         return {ok:true, text:''};
       }});
   }

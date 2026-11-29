@@ -194,7 +194,7 @@ function paint(host, where) {
   box.dataset.gsWhere = where;
   const statusLine = el('div', 'gs-status'); statusLine.setAttribute('role', 'status'); statusLine.setAttribute('aria-live', 'polite');
   if (state.phase === 'idle') {
-    statusLine.textContent = word('두 글자 이상 입력하면 업데이트·노트·할 일·자료실·사업 보고·일정을 함께 찾아요.');
+    statusLine.textContent = word('두 글자 이상 입력하면 업데이트·노트·할 일·업무 자료·사업 보고·일정을 함께 찾아요.');
     box.append(statusLine);
     const recent = recentNode(where); if (recent) box.append(recent);
     host.append(box); return;
@@ -695,10 +695,10 @@ function gsRowMenu() {
     render: key => {
       const host = resultsHost(key), docs = docKeys(host), notes = noteKeys(host);
       if (isNoteDoc(key)) {
-        return `<button type="button" data-gs-act="note-move">폴더로 옮기기 ›</button>${notes.length > 1 ? `<button type="button" data-gs-act="note-all">노트 결과 ${notes.length}개 폴더로 옮기기 ›</button>` : ''}${docs.length ? `<button type="button" data-gs-act="all">자료실 결과 ${docs.length}개 모두 선택</button>` : ''}<button type="button" data-gs-act="open">열기</button>`;
+        return `<button type="button" data-gs-act="note-move">폴더로 옮기기 ›</button>${notes.length > 1 ? `<button type="button" data-gs-act="note-all">노트 결과 ${notes.length}개 폴더로 옮기기 ›</button>` : ''}${docs.length ? `<button type="button" data-gs-act="all">업무 자료 결과 ${docs.length}개 모두 선택</button>` : ''}<button type="button" data-gs-act="open">열기</button>`;
       }
       // 빠짐11: 자료실 자료도 검색 결과 안에서 바로 폴더로(자료실 화면으로 넘어가지 않음) — 이 자료 하나, 또는 자료실 결과 모두.
-      return `<button type="button" data-gs-act="pick">선택</button><button type="button" data-gs-act="doc-move">폴더로 옮기기 ›</button>${docs.length > 1 ? `<button type="button" data-gs-act="doc-all">자료실 결과 ${docs.length}개 폴더로 옮기기 ›</button><button type="button" data-gs-act="all">자료실 결과 ${docs.length}개 모두 선택</button>` : ''}<button type="button" data-gs-act="open">열기</button>`;
+      return `<button type="button" data-gs-act="pick">선택</button><button type="button" data-gs-act="doc-move">폴더로 옮기기 ›</button>${docs.length > 1 ? `<button type="button" data-gs-act="doc-all">업무 자료 결과 ${docs.length}개 폴더로 옮기기 ›</button><button type="button" data-gs-act="all">업무 자료 결과 ${docs.length}개 모두 선택</button>` : ''}<button type="button" data-gs-act="open">열기</button>`;
     },
     onAction: (button, active) => {
       const act = button.dataset.gsAct, option = active.trigger, item = rowsByKey.get(active.id);
@@ -745,7 +745,7 @@ async function moveDocResults(anchor, ids) {
   const {loadLibraryFolders, openLibraryFolderPicker, moveLibraryDocsToFolder} = await import('./library-folder-pick.js');
   const loaded = await loadLibraryFolders(ids, rt);
   if (owner !== rt?.session?.read?.()?.user?.id || !anchor.isConnected) return;
-  if (!loaded.ready) { notify('자료실 폴더를 읽지 못했어요. 잠시 뒤 다시 해 주세요.', {error: true}); return; }
+  if (!loaded.ready) { notify('업무 자료 폴더를 읽지 못했어요. 잠시 뒤 다시 해 주세요.', {error: true}); return; }
   const changed = () => { window.dispatchEvent(new CustomEvent('kptu:library-folders-changed')); window.dispatchEvent(new CustomEvent('kptu:documents-changed')); };
   // S69-62: 고르기 창은 [파일] '옮길 곳' 창과 같은 창 — [새 폴더]는 고른 폴더 안에 만들고 그 폴더를 고른다(옮기기는 [여기에 옮기기]로만).
   const put = async folder => {

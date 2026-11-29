@@ -17,7 +17,7 @@ export const GROUPS = Object.freeze([
   {key: 'note', label: '노트', icon: 'note', chip: true},
   {key: 'reading', label: '저장한 글', icon: 'reading', chip: false},
   {key: 'task', label: '할 일', icon: 'task', chip: true},
-  {key: 'document', label: '자료실', icon: 'document', chip: true},
+  {key: 'document', label: '업무 자료', icon: 'document', chip: true},
   {key: 'meeting', label: word('사업 보고'), icon: 'meeting', chip: true},
   {key: 'schedule', label: '일정', icon: 'schedule', chip: true},
   // 칩 없이 '전체'에만(결정 1: 업무일지 한 줄. 프로젝트·담당조직도 요청 칩에 없어 같은 규칙).

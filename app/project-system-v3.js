@@ -868,7 +868,7 @@ async function delMilestone(){
 }
 async function ensureFeature(view){const loader=window.KPTUViewLoader;if(loader?.isLoaded?.(view))return true;if(loader?.load){try{await loader.load(view);return true}catch(e){console.error('project feature load failed',view,e);return false}}return false}
 async function openGlobal(kind){if(!current)return;if(kind==='task'){const g=window.KPTUGoogleTasks;if(!g)return toast('할 일 기능을 불러오지 못했어요.');g.openEditor(null,{links:[{project_id:current.id}]});return}if(kind==='meeting'){if(!(await ensureFeature('meetings'))||!window.KPTUReportEntry)return toast('기능을 불러오지 못했어요.');await window.KPTUReportEntry.open({targets:[{kind:'project',id:current.id}],trigger:document.activeElement});return}if(kind!=='document')return;if(!(await ensureFeature('library')))return toast('기능을 불러오지 못했어요.');if(!current)return;if(!window.KPTULibrary?.startUploadForProject?.({id:current.id,name:current.name}))toast('자료 업로드를 열지 못했어요. 잠시 후 다시 눌러 주세요.')}
-async function goLibrary(){const project=current;if(!project||!closeDetail())return;if(!(await ensureFeature('library')))return toast('자료실을 불러오지 못했어요.');const filter=$('#documentProject');if(filter){filter.value=project.id;window.KPTULibrary?.render?.()}window.KPTURouter?.go?.('library')}
+async function goLibrary(){const project=current;if(!project||!closeDetail())return;if(!(await ensureFeature('library')))return toast('업무 자료를 불러오지 못했어요.');const filter=$('#documentProject');if(filter){filter.value=project.id;window.KPTULibrary?.render?.()}window.KPTURouter?.go?.('library')}
 
 // TRASH-삭제휴지통 2단계: 휴지통을 쓸 수 있는지는 refreshTrash 결과(trash.state) 한 곳에서만 정한다.
 // 쓸 수 있을 때만 삭제 창·알림이 휴지통 문구를 쓰고, 아니면 바로 지우는 지금 문구를 쓴다.
@@ -934,7 +934,7 @@ function paintArchive(){
  tabs.querySelectorAll('[data-ps3-archive-tab]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.ps3ArchiveTab===tab)));
  head.textContent=tab==='trash'?'휴지통':word('보관한 사업영역');
  hint.hidden=tab==='trash'&&trash.merged!==TRASH_STATE.READY;
- hint.textContent=tab==='trash'?word('삭제한 사업영역·담당조직·사업 보고·자료실 폴더·노트·업데이트·공유 페이지입니다. 자동으로 비우지 않으며, 영구 삭제는 직접 누를 때만 됩니다.'):word('삭제하지 않고 목록에서만 숨긴 사업영역입니다.');
+ hint.textContent=tab==='trash'?word('삭제한 사업영역·담당조직·사업 보고·업무 자료 폴더·노트·업데이트·공유 페이지입니다. 자동으로 비우지 않으며, 영구 삭제는 직접 누를 때만 됩니다.'):word('삭제하지 않고 목록에서만 숨긴 사업영역입니다.');
  if(tab==='trash')paintTrashList(box);else{trashSwipe?.stopPicking();void renderArchiveList()}
 }
 async function refreshTrash(){
