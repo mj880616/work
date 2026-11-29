@@ -9,6 +9,10 @@
 // - ORG-줄순서: 표 [⋯] 맨 위 '줄 순서'(오래된 것 위로 ✓ / 최신 위로) = 서버 화면 설정 org_row_order(view-prefs.js). 칸 안 줄·펼친 '지난 기록'·'뺀 줄'이 모두 같은 순서를 따르고,
 //   복사·한글 파일 글(lineTexts)은 주간보고 원칙대로 늘 날짜 오름차순이다.
 // - ORG-뺀줄지난줄메뉴: 보이는 줄·'지난 기록'·'뺀 줄' 모두 줄 끝 작은 ⋯ 하나. 지난 기록·뺀 줄은 메뉴 맨 위가 [넣기]·[되돌리기], 그 아래는 보이는 줄 메뉴와 같다.
+// - RECORD-수정한상자(사용자 결정 2026-11-29 06:54·07:16, docs/design/approved/weekly-tidy.md ⑥): 줄 ⋯ = [수정][보고에서 빼기][기록 열기][기록 삭제].
+//   [수정](날짜를 눌러도 같은 상자, 초점만 날짜) = 그 줄 자리 한 상자: [하루|기간|없음] + 날짜(조직 기록 줄만) / 보고용 글 / 흐린 안내 + [원래 글로] [취소] [저장].
+//   [저장] 한 번에 날짜(원래 조직 기록)·보고용 글(그 주 표시)을 함께 — 둘 중 하나가 실패하면 앞서 고친 날짜를 원래대로 되돌려 둘 다 그대로 둔다(saveLine).
+//   [날짜 수정]·[원문 보기] 메뉴는 없다. 원문은 줄 글을 누르면 그 자리에서 펼친다(rw-expand).
 //   조직 기록 줄 ⋯ 맨 아래 [기록 삭제](빨강) = 조직 창과 같은 서버 길(org-row-delete.js) + 한 번 묻기, 지우면 표·조직 창 둘 다에서 사라진다. 일정 줄은 삭제 없이 [일정 열기].
 //   PC 우클릭은 공용 context-menu.js가 그 줄의 ⋯를 연다(줄마다 ⋯가 하나라 따로 붙일 것 없음).
 // - 다른 화면과는 같은 탭 이벤트 kptu:record-window-changed, 다른 기기와는 화면이 다시 보일 때 다시 읽는다.
@@ -201,47 +205,54 @@ export function createRecordWindow({rt, workspaceId, week = thisWeek(), repaint 
     const items = [];
     if (where === 'folded') items.push({text: '넣기', data: {rwIn: l.id}, aria: `보고에 넣기: ${l.text}`});
     if (where === 'out') items.push({text: '되돌리기', data: {rwBack: l.id}, aria: `보고에 되돌리기: ${l.text}`});
-    if (ctl.marksOn) {
-      items.push({text: '수정', data: {rwEdit: l.id}, aria: `수정: ${l.text}`}); // WORD-수정: 보고용 글만 고치는 칸(원래 기록은 그대로)
-      if (l.edited) items.push({text: '원래 글로', data: {rwOrig: l.id}});
-      if (where === 'shown') items.push({text: '보고에서 빼기', data: {rwOut: l.id}, danger: true, aria: `보고에서 빼기: ${l.text}`});
-    }
+    // RECORD-수정한상자: [수정] = 날짜(조직 기록 줄)와 보고용 글 한 상자. [원래 글로]는 상자 안, [날짜 수정]·[원문 보기]는 없음(원문은 줄 글 펼침).
+    if (ctl.marksOn || l.kind === 'org_update') items.push({text: '수정', data: {rwEdit: l.id}, aria: `수정: ${l.text}`});
+    if (ctl.marksOn && where === 'shown') items.push({text: '보고에서 빼기', data: {rwOut: l.id}, danger: true, aria: `보고에서 빼기: ${l.text}`});
     if (l.kind === 'event') { items.push({text: '기록으로 남기기', data: {rwKeep: l.id}}); items.push({text: '일정 열기', data: {rwEvent: l.id}}); } // 일정 줄 = 삭제 없음(원래 주인은 달력)
     else {
-      if (l.kind === 'org_update') items.push({text: '날짜 수정', data: {rwDay: l.id}, aria: `날짜 수정: ${l.text}`}); // ORG-기록날짜고치기: 날짜 누름과 같은 칸
-      if (l.full) items.push({text: '원문 보기', data: {rwRaw: l.id}}); // RECORD-한줄: 표는 한 줄, 원문은 작은 창에 그대로
       if (typeof ctl.openSource === 'function') items.push({text: '기록 열기', data: {rwOpen: l.id}});
       if (l.kind === 'org_update') items.push({text: '기록 삭제', data: {rwDel: l.id}, danger: true, aria: `기록 삭제: ${l.text}`}); // 조직 창 [삭제]와 같은 서버 길 + 한 번 묻기
     }
     return items.length ? moreSlot({label: `줄 메뉴: ${l.text}`, data: {rwMore: l.id}, items}) : '';
   };
-  // S67-30 B: 한 줄로 줄인 글('…')은 글을 누르면 그 자리에서 원문 전체로 펼친다(다시 누르면 접음, 화면 세션 메모리만).
-  const cut = l => !!l.full && /…$/.test(String(l.text)) && M.plainLines(l.full).join(' ') !== String(l.text);
+  // S67-30 B → RECORD-수정한상자: 줄 글이 원문과 다르면(한 줄로 줄인 '…'·AI 한 줄·보고용 글) 글을 누르면 그 자리에서 원문 전체로 펼친다(다시 누르면 접음, 화면 세션 메모리만).
+  // [원문 보기] 메뉴가 없으므로 원문에 닿는 길은 이것 하나 — 원문 줄은 자르지 않고 줄바꿈 그대로(표시 기호만 걷음).
+  const fullLines = l => M.plainLines(l.full);
+  const cut = l => {
+    if (!l.full) return false;
+    const joined = fullLines(l).join(' '), text = String(l.text);
+    return !!joined && joined !== text && M.dropLineDay(joined, l) !== text;
+  };
   const textHtml = l => {
     if (!cut(l)) return `<span class="wl-text">${esc(l.text)}</span>`;
     const open = ctl.expanded.has(l.id);
-    return `<button type="button" class="row-act wl-text rw-expand" data-rw-expand="${esc(l.id)}" aria-expanded="${open}" aria-label="${esc(`${open ? '접기' : '펼쳐 보기'}: ${l.text}`)}">${esc(open ? M.plainLines(l.full).join(' ') : l.text)}</button>`;
+    return `<button type="button" class="row-act wl-text rw-expand${open ? ' is-open' : ''}" data-rw-expand="${esc(l.id)}" aria-expanded="${open}" aria-label="${esc(`${open ? '접기' : '원문 펼쳐 보기'}: ${l.text}`)}">${esc(open ? fullLines(l).join('\n') : l.text)}</button>`;
   };
   const lineHtml = (orgId, l, where = 'shown') => {
-    if (ctl.editing?.id === l.id && !ctl.editing.day) return reportForm(l);
+    if (ctl.editing?.id === l.id) return editBox(l);
     const faint = where !== 'shown' ? ' is-last' : '';
     const ro = ctl.readOnly() || ctl.disabled();
-    const dayOpen = ctl.editing?.id === l.id && ctl.editing.day;
-    // 날짜: 조직 기록 줄은 눌러서 날짜 수정(시안 org-record-day-edit.html ①). 일정·읽기 전용·다른 칸 쓰는 중이면 글자만.
+    // 날짜: 조직 기록 줄은 누르면 [수정] 상자를 날짜에 초점 두고 연다(RECORD-수정한상자). 일정·읽기 전용·다른 칸 쓰는 중이면 글자만.
     const dayLabel = `- ${M.lineDay(l)}`.trimEnd();
-    const dayHtml = l.kind === 'org_update' && where !== 'after' && (dayOpen || !ro)
-      ? `<button type="button" class="row-act wl-day rw-day-btn${dayOpen ? ' is-on' : ''}" data-rw-day="${esc(l.id)}" aria-label="날짜 수정: ${esc(M.lineDay(l) || '날짜 없음')}" aria-expanded="${dayOpen ? 'true' : 'false'}"${dayOpen ? ' disabled' : ''}>${esc(dayLabel)}</button>`
+    const dayHtml = l.kind === 'org_update' && where !== 'after' && !ro
+      ? `<button type="button" class="row-act wl-day rw-day-btn" data-rw-day="${esc(l.id)}" aria-label="날짜 수정: ${esc(M.lineDay(l) || '날짜 없음')}">${esc(dayLabel)}</button>`
       : `<span class="wl-day">${esc(dayLabel)}</span>`;
     const act = where === 'shown' || where === 'folded' || where === 'out' ? (ro ? '' : lineMore(l, where))
       : where === 'after' ? `<span class="rw-after-tag">확정 뒤 추가</span>${ro ? '' : lineMore(l, 'shown')}` : '';
-    return `<div class="wl-line rw-line${faint}${where === 'after' ? ' rw-after' : ''}" data-rw-line="${esc(l.id)}" data-rw-kind="${esc(l.kind)}">${dayHtml}<span class="wl-body">${textHtml(l)}${where === 'shown' || where === 'after' ? tags(l) : l.kind === 'event' ? '<span class="rw-tag">일정</span>' : ''}</span>${dayOpen ? '' : act}</div>${dayOpen ? dayForm(l) : ''}`;
+    return `<div class="wl-line rw-line${faint}${where === 'after' ? ' rw-after' : ''}" data-rw-line="${esc(l.id)}" data-rw-kind="${esc(l.kind)}">${dayHtml}<span class="wl-body">${textHtml(l)}${where === 'shown' || where === 'after' ? tags(l) : l.kind === 'event' ? '<span class="rw-tag">일정</span>' : ''}</span>${act}</div>`;
   };
-  // 날짜 수정 칸(시안 ②~④): 줄 바로 아래 [하루|기간|없음] + 달력 + [취소][저장] — 모양은 record-day-edit.js 하나. 없음은 서버에 칸이 있을 때만.
-  const dayForm = l => DE.dayFormHtml(ctl.draft || M.dayDraft(l), {prefix: 'rw', id: l.id, noneOn: ctl.cols.day_none === true, busy: ctl.busy, invalid: ctl.invalid});
-  const reportForm = l => {
-    const dis = ctl.busy ? ' disabled' : '', d = ctl.draft || {};
-    return `<div class="wl-form" data-rw-form="${esc(l.id)}"><textarea rows="1" class="wl-f-body" data-rw-field="body" data-autogrow data-enter-field="single" aria-label="보고용 글" maxlength="${M.BODY_MAX}" autocomplete="off"${ctl.invalid === 'body' ? ' aria-invalid="true"' : ''}${dis}>${esc(d.body ?? M.editBase(l))}</textarea>`
-      + `<span class="row-act wl-btns btn-row"><button type="button" class="row-act wl-btn" data-rw-cancel${dis}>취소</button><button type="button" class="row-act wl-btn is-main" data-rw-save${dis}>저장</button></span></div>`;
+  // RECORD-수정한상자(시안 weekly-tidy.md ⑥): 그 줄 자리 한 상자. 1줄 [하루|기간|없음] + 달력(record-day-edit.js dayFormHtml bare — 조직 기록 줄만, 없음은 서버 칸이 있을 때만),
+  // 2줄 보고용 글(그 주 표시가 있을 때만), 3줄 흐린 안내 + [원래 글로](고친 적 있을 때만) [취소](둘 다 공용 ① 줄 글자 단추 row-act, 테두리 없음) [저장]. 일정 줄은 날짜 칸 없음(일정 원본은 달력).
+  const dated = l => l.kind === 'org_update';
+  const editDraft = l => ({body: M.editBase(l), ...(dated(l) ? M.dayDraft(l) : {})});
+  const EDIT_HINT = '원래 기록은 그대로 · 보고용 글만 바뀜';
+  const editBox = l => {
+    const dis = ctl.busy ? ' disabled' : '', d = ctl.draft || editDraft(l);
+    const day = dated(l) ? DE.dayFormHtml(d, {prefix: 'rw', id: `${l.id}:day`, noneOn: ctl.cols.day_none === true, busy: ctl.busy, invalid: ['day', 'end_day'].includes(ctl.invalid) ? ctl.invalid : '', bare: true}) : '';
+    const body = ctl.marksOn ? `<textarea rows="1" class="wl-f-body" data-rw-field="body" data-autogrow data-enter-field="single" aria-label="보고용 글" placeholder="보고용 글" maxlength="${M.BODY_MAX}" autocomplete="off"${ctl.invalid === 'body' ? ' aria-invalid="true"' : ''}${dis}>${esc(d.body ?? M.editBase(l))}</textarea>` : '';
+    const orig = ctl.marksOn && l.edited && !d.fromOrig ? `<button type="button" class="row-act rw-orig" data-rw-orig="${esc(l.id)}"${dis}>원래 글로</button>` : '';
+    return `<div class="wl-form rw-edit-box" data-rw-form="${esc(l.id)}" data-rw-edit-box data-rw-line="${esc(l.id)}" data-rw-kind="${esc(l.kind)}">${day}${body}`
+      + `<span class="rw-edit-foot"><span class="rw-edit-hint">${EDIT_HINT}</span><span class="row-act wl-btns btn-row">${orig}<button type="button" class="row-act" data-rw-cancel${dis}>취소</button><button type="button" class="row-act wl-btn is-main" data-rw-save${dis}>저장</button></span></span></div>`;
   };
   // ORG-기록입력날짜(11/14): 날짜는 글 아래 버튼 줄 왼쪽 작은 [오늘 ▾] 칩 — 누르면 수정 칸과 같은 [하루|기간|없음] + 달력 칸(record-day-edit.js)이 그 아래에.
   const newDay = () => ({mode: 'day', ...(ctl.draft || {})});
@@ -331,7 +342,8 @@ export function createRecordWindow({rt, workspaceId, week = thisWeek(), repaint 
     return ok;
   };
   // 그 주 표시 바꾸기(모델 nextMark가 넣기·고치기·지우기 중 하나를 정함).
-  const mark = (l, change, done) => work(async () => {
+  const mark = (l, change, done) => work(() => writeMark(l, change), done);
+  async function writeMark(l, change) {
     const p = M.nextMark(ctl.marks, {section: ctl.section, kind: l.kind, key: l.key, week: ctl.week}, change);
     if (p.op === 'insert') {
       const rows = await ctl.rt.api(`${MARKS}?select=${MARK_COLS}`, {method: 'POST', prefer: 'return=representation', singleFlight: false, body: {workspace_id: ctl.workspaceId, ...p.row}});
@@ -345,7 +357,7 @@ export function createRecordWindow({rt, workspaceId, week = thisWeek(), repaint 
       await ctl.rt.api(`${MARKS}?id=eq.${enc(p.id)}&workspace_id=eq.${enc(ctl.workspaceId)}`, {method: 'DELETE', singleFlight: false});
       ctl.marks = ctl.marks.filter(m => m.id !== p.id);
     }
-  }, done);
+  }
   ctl.save = async () => {
     const e = ctl.editing; if (!e || ctl.busy) return;
     if (e.id === 'new') {
@@ -365,22 +377,45 @@ export function createRecordWindow({rt, workspaceId, week = thisWeek(), repaint 
       return;
     }
     const hit = findLine(e.id); if (!hit) return;
-    if (e.day) { await saveDay(hit.line); return; }
-    const v = M.reportChange(hit.line, ctl.draft?.body);
-    if (!v.ok) { ctl.invalid = 'body'; say(TEXT.noBody, true); ctl.focus = '[data-rw-field="body"]'; redraw(); return; }
-    await mark(hit.line, {report_body: v.value}, TEXT.saved);
+    await saveLine(hit.line);
   };
-  // 날짜 수정 저장: 원래 조직 기록의 occurred_at(서울 시각 그대로 날짜만)·end_day·day_none만 고친다(기존 owner RLS 길, 글은 그대로).
-  // 보고용 글·빼기 표시는 줄 열쇠(기록 id)에 붙어 있어 그대로 따라간다. 그 주 창 밖으로 가면 그 주에서 빠진다(창 규칙).
-  async function saveDay(l) {
-    const v = M.checkDayEdit(l, ctl.draft || M.dayDraft(l), {noneOn: ctl.cols.day_none === true, today: seoulDateKey(Date.now())});
-    if (!v.ok) { ctl.invalid = v.field; say(v.field === 'end_day' ? TEXT.badEnd : TEXT.badDay, true); ctl.focus = `[data-rw-form="${CSS.escape(l.id)}"] [data-rw-field="${v.field === 'mode' ? 'day' : v.field}"]`; redraw(); return; }
-    if (!v.value) { ctl.cancel(); return; }
+  // RECORD-수정한상자 [저장]: 날짜(원래 조직 기록 occurred_at(서울 시각 그대로 날짜만)·end_day·day_none — 기존 owner RLS 길 DE.patchRecordDay, 글은 그대로)와
+  // 보고용 글(그 주 표시 app_report_line_marks — 기존 writeMark 길)을 한 번에. 서버 길이 둘이라 순서를 정해 반쪽 저장을 막는다:
+  // ① 날짜 PATCH → ② 보고용 글 쓰기. ②가 실패하면 ①을 원래 값(그 기록의 처음 occurred_at·end_day·day_none)으로 다시 PATCH해 되돌리고 실패로 알린다.
+  // 되돌리기마저 실패하면(드묾) 서버 그대로 다시 읽어 화면을 서버와 맞춘다. 화면 기록 목록은 둘 다 된 뒤에만 바꾼다. 바뀐 것이 없으면 그냥 닫는다.
+  async function saveLine(l) {
+    const draft = ctl.draft || editDraft(l), noneOn = ctl.cols.day_none === true;
+    let day = null;
+    if (dated(l)) {
+      const v = M.checkDayEdit(l, draft, {noneOn, today: seoulDateKey(Date.now())});
+      if (!v.ok) { const f = v.field === 'mode' ? 'day' : v.field; ctl.invalid = f; say(f === 'end_day' ? TEXT.badEnd : TEXT.badDay, true); ctl.focus = `[data-rw-form="${CSS.escape(l.id)}"] [data-rw-field="${f}"]`; redraw(); return; }
+      day = v.value;
+    }
+    let body = {changed: false, value: null};
+    if (ctl.marksOn) {
+      const v = M.reportChange(draft.fromOrig ? {...l, report: null, edited: false} : l, draft.body);
+      if (!v.ok) { ctl.invalid = 'body'; say(TEXT.noBody, true); ctl.focus = '[data-rw-field="body"]'; redraw(); return; }
+      body = {changed: (v.value ?? null) !== (l.report ?? null), value: v.value};
+    }
+    if (!day && !body.changed) { ctl.cancel(); return; }
+    let resync = false;
     await work(async () => {
-      const row = await DE.patchRecordDay(ctl.rt, {id: l.key, org: l.org, value: v.value, cols: DE.colsOf(UPD_COLS, ctl.cols)});
-      const item = M.recordItem(row);
-      ctl.records = ctl.records.filter(r => !(r.kind === 'org_update' && r.key === l.key)).concat(item ? [item] : []);
-    }, TEXT.daySaved);
+      const cols = DE.colsOf(UPD_COLS, ctl.cols);
+      let row = null;
+      if (day) row = await DE.patchRecordDay(ctl.rt, {id: l.key, org: l.org, value: day, cols});
+      if (body.changed) {
+        try { await writeMark(l, {report_body: body.value}); } catch (err) {
+          if (row) {
+            const back = {occurred_at: l.at, end_day: l.none ? null : l.end_day || null};
+            if (noneOn) back.day_none = !!l.none;
+            try { await DE.patchRecordDay(ctl.rt, {id: l.key, org: l.org, value: back, cols}); } catch { resync = true; }
+          }
+          throw err;
+        }
+      }
+      if (row) { const item = M.recordItem(row); ctl.records = ctl.records.filter(r => !(r.kind === 'org_update' && r.key === l.key)).concat(item ? [item] : []); }
+    }, day && !body.changed ? TEXT.daySaved : TEXT.saved);
+    if (resync) void ctl.load(ctl.orgs, {quiet: true});
   }
   // 조직 기록 줄 삭제(조직 창 wdDelRow와 같은 서버 길, org-row-delete.js): 한 번 묻고 → 그 조직의 그 기록 한 행 DELETE(owner RLS) → 표에서 빼고 다른 화면(조직 창 등)은 같은 탭 알림으로 다시 읽는다.
   // 보고용 표시(app_report_line_marks)는 줄 열쇠만 붙어 있어 기록이 없어지면 저절로 쓰이지 않는다(조직 창 삭제도 마찬가지, 새로 지우는 길을 만들지 않는다).
@@ -394,8 +429,14 @@ export function createRecordWindow({rt, workspaceId, week = thisWeek(), repaint 
       ctl.focus = `[data-rw-add="${CSS.escape(org)}"]`; // 줄이 없어졌으니 초점은 그 칸의 [+ 쓰기]로
     }, TEXT.deleted, TEXT.delFailed);
   }
-  const openDay = (orgId, l) => { ctl.editing = {orgId, id: l.id, day: true}; ctl.draft = M.dayDraft(l); ctl.invalid = ''; ctl.focus = `[data-rw-form="${CSS.escape(l.id)}"] [aria-pressed="true"]`; say(''); redraw(); };
-  ctl.cancel = () => { const e = ctl.editing; ctl.editing = null; ctl.draft = null; ctl.invalid = ''; ctl.focus = e ? (e.id === 'new' ? `[data-rw-add="${e.orgId}"]` : e.day ? `[data-rw-day="${CSS.escape(e.id)}"]` : '') : ''; say(''); redraw(); };
+  // [수정]·날짜 누름 → 같은 상자. from 'day'면 초점은 날짜 종류(고른 것), 아니면 보고용 글(없으면 날짜).
+  const openEdit = (orgId, l, from = 'menu') => {
+    ctl.editing = {orgId, id: l.id, from}; ctl.draft = editDraft(l); ctl.invalid = ''; say('');
+    const box = `[data-rw-form="${CSS.escape(l.id)}"]`;
+    ctl.focus = from === 'day' || !ctl.marksOn ? `${box} [aria-pressed="true"]` : `${box} [data-rw-field="body"]`;
+    redraw();
+  };
+  ctl.cancel = () => { const e = ctl.editing; ctl.editing = null; ctl.draft = null; ctl.invalid = ''; ctl.focus = e ? (e.id === 'new' ? `[data-rw-add="${e.orgId}"]` : e.from === 'day' ? `[data-rw-day="${CSS.escape(e.id)}"]` : '') : ''; say(''); redraw(); };
   const openAdd = (orgId, d = null) => {
     const today = seoulDateKey(Date.now());
     ctl.editing = {orgId, id: 'new'}; ctl.draft = d || {...DE.newDayDraft(today), body: ''}; ctl.dayPick = false; ctl.invalid = ''; ctl.focus = '[data-rw-field="body"]'; say(''); redraw();
@@ -426,9 +467,11 @@ export function createRecordWindow({rt, workspaceId, week = thisWeek(), repaint 
       if ('rwDayChip' in d && ctl.editing?.id === 'new') { ctl.dayPick = !ctl.dayPick; ctl.focus = ctl.dayPick ? '[data-rw-form="new-day"] [aria-pressed="true"]' : '[data-rw-day-chip]'; redraw(); return; }
       if ('rwDayClose' in d && ctl.editing?.id === 'new') { ctl.dayPick = false; if (['day', 'end_day'].includes(ctl.invalid)) ctl.invalid = ''; ctl.focus = '[data-rw-day-chip]'; redraw(); return; }
       if (d.rwMode && ctl.editing?.id === 'new') { ctl.draft = DE.withMode(newDay(), d.rwMode); ctl.invalid = ''; ctl.focus = `[data-rw-form="new-day"] [data-rw-mode="${d.rwMode}"]`; redraw(); return; }
-      if (d.rwMode && ctl.editing?.day) { const hit = findLine(ctl.editing.id); ctl.draft = DE.withMode(ctl.draft || (hit ? M.dayDraft(hit.line) : {}), d.rwMode); ctl.invalid = ''; ctl.focus = `[data-rw-mode="${d.rwMode}"]`; redraw(); return; }
+      if (d.rwMode && ctl.editing && ctl.editing.id !== 'new') { const hit = findLine(ctl.editing.id); ctl.draft = DE.withMode(ctl.draft || (hit ? editDraft(hit.line) : {}), d.rwMode); ctl.invalid = ''; ctl.focus = `[data-rw-form="${CSS.escape(ctl.editing.id)}"] [data-rw-mode="${d.rwMode}"]`; redraw(); return; }
+      // [원래 글로](상자 안): 글 칸을 원래 글로 채운다 — 저장은 [저장] 한 번(날짜와 함께), 보고용 글 표시를 지운다.
+      if (d.rwOrig && ctl.editing?.id === d.rwOrig) { const hit = findLine(d.rwOrig); if (!hit) return; ctl.draft = {...(ctl.draft || editDraft(hit.line)), body: M.editBase({...hit.line, report: null}), fromOrig: true}; ctl.invalid = ''; ctl.focus = `[data-rw-form="${CSS.escape(d.rwOrig)}"] [data-rw-field="body"]`; redraw(); return; }
       if (d.rwFold) { const set = d.rwFold === 'out' ? ctl.outOpen : ctl.foldOpen, org = d.rwOrg; if (set.has(org)) set.delete(org); else set.add(org); ctl.focus = `[data-rw-fold="${d.rwFold}"][data-rw-org="${CSS.escape(org)}"]`; redraw(); return; }
-      const id = d.rwEdit || d.rwOrig || d.rwOut || d.rwIn || d.rwBack || d.rwOpen || d.rwKeep || d.rwEvent || d.rwRaw || d.rwDay || d.rwDel;
+      const id = d.rwEdit || d.rwOut || d.rwIn || d.rwBack || d.rwOpen || d.rwKeep || d.rwEvent || d.rwDay || d.rwDel;
       if (!id || ctl.disabled()) return;
       const hit = findLine(id); if (!hit) return;
       const l = hit.line;
@@ -436,20 +479,13 @@ export function createRecordWindow({rt, workspaceId, week = thisWeek(), repaint 
       // [기록 열기]: 메뉴 항목 누름(작은 메뉴 겹 닫기 → 다시 누름, details-menu-back.js) 처리가 다 끝난 다음 차례에 연다.
       // 같은 누름 안에서 열면 폰에서 막 연 조직 상세가 그 누름의 뒷정리와 겹쳐 열리지 않는다(E2E 412px로 확인).
       if (d.rwOpen) { if (typeof ctl.openSource === 'function' && l.kind === 'org_update') setTimeout(() => ctl.openSource({org: hit.org, record: `up:${l.key}`}, b), 0); return; }
-      // [원문 보기]: 기록 열기와 같은 까닭으로 다음 차례에 연다. 닫으면 초점은 그 줄 ⋯로.
-      if (d.rwRaw) {
-        const back = box?.querySelector('summary') || b, place = ctl.orgs.find(o => String(o.id) === hit.org)?.name || '';
-        setTimeout(() => void import('./record-raw-view.js').then(m => m.openRawRecord({text: l.full, day: M.lineDay(l), line: l.text, place, trigger: back})).catch(() => say('원문을 열지 못했어요.', true)), 0);
-        return;
-      }
       if (d.rwEvent) { void import('./event-open.js').then(m => m.openGoogleEvent(l.key, l.cal)).catch(() => say('일정을 열지 못했어요.', true)); return; }
       if (ctl.readOnly()) return;
       if (d.rwDel) { if (l.kind === 'org_update') void deleteLine(hit, box?.querySelector('summary') || b); return; }
       if (d.rwKeep) { openAdd(hit.org, {mode: l.end_day ? 'range' : 'day', day: l.day, end_day: l.end_day || '', body: l.full || l.orig || l.text}); return; }
-      if (d.rwDay) { if (l.kind === 'org_update') openDay(hit.org, l); return; }
-      if (d.rwEdit) { ctl.editing = {orgId: hit.org, id}; ctl.draft = {body: M.editBase(l)}; ctl.invalid = ''; ctl.focus = '[data-rw-field="body"]'; say(''); redraw(); return; }
-      if (d.rwOrig) void mark(l, {report_body: null}, TEXT.orig);
-      else if (d.rwOut) void mark(l, {choice: 'out'}, TEXT.out);
+      if (d.rwDay) { if (dated(l)) openEdit(hit.org, l, 'day'); return; }
+      if (d.rwEdit) { openEdit(hit.org, l); return; }
+      if (d.rwOut) void mark(l, {choice: 'out'}, TEXT.out);
       else if (d.rwIn) void mark(l, {choice: 'in'}, TEXT.placed);
       else if (d.rwBack) void mark(l, {choice: null}, TEXT.back);
     });
