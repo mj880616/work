@@ -3134,7 +3134,8 @@ for(const width of [412,884,1280])test(`[주간 정리] 2) 세부 내용(전환 
  await page.reload();await go();
  await expect(tables.locator('.wdt-no')).toHaveText(['(1) 가상 간담회','(2) 가상 손 회의','(3) 가상 교섭 회의']);
  await expect(rows).toHaveCount(1);
- // 한글 파일 2. 2) = 같은 표(회의 결과 상자로 다시 읽힘).
+ // 한글 파일 2. 2) = 같은 표(회의 결과 상자로 다시 읽힘). 사업요약 창이 다 그려진 뒤(그 전엔 파일을 만들지 않고 '아직' 한 줄 — 다른 전환 주 시험과 같음).
+ await expect(page.locator('#journalRoot [data-biz-summary-box] table').first()).toBeVisible();
  const [download]=await Promise.all([page.waitForEvent('download'),draftGet(page)]);
  const {report}=await savedHwpReport(download);
  expect(report.details.map(d=>[d.heading,d.box.map(b=>b.label)])).toEqual([1,2,3].map(n=>[[`(1) 가상 간담회`,`(2) 가상 손 회의`,`(3) 가상 교섭 회의`][n-1],['회의제목','일시/장소','참석자','내용','차기일정']]));
