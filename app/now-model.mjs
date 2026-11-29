@@ -105,7 +105,7 @@ export function detailView(detail) {
     related,
   };
 }
-export const RELATED_LABEL = Object.freeze({outside: '사회운동', news: '언론', update: '업데이트', library: '자료실'});
+export const RELATED_LABEL = Object.freeze({outside: '사회운동', news: '언론', update: '잊지 말기', library: '자료실'});
 // '함께 볼 것'을 누르면 갈 곳: 같은 Now 안의 글은 상세로, 내 기록은 그 화면으로(라우터 이름).
 export const relatedTarget = r => (r.kind === 'outside' || r.kind === 'news' ? {detail: {type: r.kind, id: r.id}} : {view: {update: 'home', library: 'library'}[r.kind]});
 // 뉴스 기사 읽기(S48-66): 본문·요약이 없는 줄은 상세 전에 먼저 읽는다. 읽고도 재료가 없으면 AI를 부르지 않는다.

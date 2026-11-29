@@ -46,10 +46,10 @@ export async function attachNoteDoc(id, doc, rt = window.KPTURuntime) {
 export async function saveUpdateDoc(id, {raw_text, doc, version}, rt = window.KPTURuntime) {
   validateNoteText(raw_text);
   if (!doc || typeof doc !== 'object') throw new Error('서식을 확인해 주세요.');
-  if (typeof version !== 'string' || !Number.isFinite(Date.parse(version))) throw Object.assign(new Error('업데이트를 다시 불러온 뒤 저장해 주세요.'), {code:'note_changed'});
+  if (typeof version !== 'string' || !Number.isFinite(Date.parse(version))) throw Object.assign(new Error('글을 다시 불러온 뒤 저장해 주세요.'), {code:'note_changed'});
   const where = `/rest/v1/app_notes?id=eq.${encodeURIComponent(id)}&workspace_id=eq.${workspace(rt)}&kind=eq.basket&updated_at=eq.${encodeURIComponent(version)}`;
   const saved = await rt.api(where, {method:'PATCH', prefer:'return=representation', body:{raw_text, doc, updated_at:new Date().toISOString()}});
-  if (!Array.isArray(saved) || saved.length !== 1) throw Object.assign(new Error('업데이트가 그사이 바뀌었어요. 다시 불러온 뒤 저장해 주세요.'), {code:'note_changed'});
+  if (!Array.isArray(saved) || saved.length !== 1) throw Object.assign(new Error('글이 그사이 바뀌었어요. 다시 불러온 뒤 저장해 주세요.'), {code:'note_changed'});
   return saved[0];
 }
 export async function updateNote(id, changes, rt = window.KPTURuntime) {
@@ -148,7 +148,7 @@ export async function readNoteDoc(id, rt = window.KPTURuntime) {
 // BUG-업데이트첨부연결: one basket update again (after its files went up, for its version and saved files). null when it is gone.
 export async function readBasketNote(id, rt = window.KPTURuntime) {
   const rows = await rt.api(`/rest/v1/app_notes?id=eq.${encodeURIComponent(id)}&workspace_id=eq.${workspace(rt)}&kind=eq.basket&select=id,raw_text,doc,occurred_at,created_at,updated_at,archived_at,ai_export_allowed,attachments,metadata`, {singleFlight:false});
-  if (!Array.isArray(rows)) throw new Error('업데이트를 확인하지 못했어요.');
+  if (!Array.isArray(rows)) throw new Error('글을 확인하지 못했어요.');
   return rows.find(row => row?.id === id) || null;
 }
 // NOTE-파일붙이기 [빼기]: the file leaves this note only; the Drive file is never touched (no delete, no trash, no move).
@@ -256,7 +256,7 @@ export async function moveToNote(id, title, rt = window.KPTURuntime, now = new D
   const checked = validateNoteTitle(title);
   const base = `/rest/v1/app_notes?id=eq.${encodeURIComponent(id)}&workspace_id=eq.${workspace(rt)}&kind=eq.basket`;
   const rows = await rt.api(`${base}&select=id,updated_at,metadata,raw_text`, {singleFlight:false});
-  if (!Array.isArray(rows) || rows.length !== 1 || !rows[0]?.updated_at) throw Object.assign(new Error('업데이트를 찾지 못했어요.'), {code:'note_missing'});
+  if (!Array.isArray(rows) || rows.length !== 1 || !rows[0]?.updated_at) throw Object.assign(new Error('글을 찾지 못했어요.'), {code:'note_missing'});
   const fresh = rows[0], old = plainObject(fresh.metadata) ? fresh.metadata : {};
   const guard = `updated_at=eq.${encodeURIComponent(fresh.updated_at)}${metaGuardValue(MOVED_KEY, old[MOVED_KEY])}${journalGuard(old)}${othersGuard(old)}`;
   // NOTE-마크다운선택 (날짜 두 번): a first line that starts with a date and became the title is not kept again in the body.
@@ -264,7 +264,7 @@ export async function moveToNote(id, title, rt = window.KPTURuntime, now = new D
   // unless it already uses markdown marks (the same guess as an old note: metadata.markdown is left unset).
   const text = typeof fresh.raw_text === 'string' ? fresh.raw_text : null, body = text == null ? text : bodyWithoutTitleLine(text, checked);
   const saved = await rt.api(`${base}&${guard}&select=id,updated_at,metadata`, {method:'PATCH', prefer:'return=representation', body:{kind:'note', title:checked, ...(body != null && body !== text.replace(/\r\n?/g, '\n') ? {raw_text:body} : {}), metadata:{...old, [MOVED_KEY]:now.toISOString()}, updated_at:new Date().toISOString()}});
-  if (!Array.isArray(saved) || saved.length !== 1) throw Object.assign(new Error('업데이트가 그사이 바뀌었어요. 다시 불러온 뒤 눌러 주세요.'), {code:'note_changed'});
+  if (!Array.isArray(saved) || saved.length !== 1) throw Object.assign(new Error('글이 그사이 바뀌었어요. 다시 불러온 뒤 눌러 주세요.'), {code:'note_changed'});
   return saved[0];
 }
 // UI-노트고정: a pinned note keeps the time it was pinned in its existing metadata jsonb (metadata.pinned_at, an ISO time;
@@ -451,7 +451,7 @@ export function setNoteOrder(note, order, rt = window.KPTURuntime) {
 export function moveToBasket(note, rt = window.KPTURuntime) {
   const text = String(note?.raw_text || '');
   if (!text.trim() && !note?.attachments?.length) throw new Error('본문과 첨부가 없는 노트는 잊지 말기로 돌릴 수 없어요. 본문을 먼저 써 주세요.');
-  if ([...text].length > 20000) throw new Error('잊지 말기 업데이트는 20,000자까지라 이 노트는 돌릴 수 없어요. 본문을 줄여 주세요.');
+  if ([...text].length > 20000) throw new Error('잊지 말기 글은 20,000자까지라 이 노트는 돌릴 수 없어요. 본문을 줄여 주세요.');
   if (!plainObject(note?.metadata) || (!Object.hasOwn(note.metadata, 'folder') && !Object.hasOwn(note.metadata, 'folder_id'))) return patchKind(note.id, 'note', {kind:'basket', title:null}, rt);
   return moveFolderNoteToBasket(note, rt);
 }

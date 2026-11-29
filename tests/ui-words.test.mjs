@@ -37,6 +37,17 @@ test('검사기: 주석·코드 이름은 빼고 화면 글자만 센다', () =>
   assert.deepEqual(countFile('app/project-system-v3.js', "a = '보관'"), []);
 });
 
+// WORD-잊지말기로(2026-11-29 사용자 "이제 잊지 말기 밖에 없어"): 사라진 이름 '정리함'·'챙길 것'·기록 종류 '업데이트'는 화면 코드·폰 앱에 0곳.
+test("검사기: '정리함'·'챙길 것'·기록 종류 '업데이트'를 세고, 앱 새 판·업데이트 소식·주석은 뺀다", () => {
+  const src = "a = '‹ 정리함'; b = '선택한 챙길 것'; c = '업데이트를 삭제했어요'; d = {basket: '업데이트'}; // 정리함 업데이트 주석";
+  assert.deepEqual(countFile('app/x.js', src).map(h => h.word), ['정리함', '챙길 것', '업데이트', '업데이트']);
+  const keep = "a = '업데이트 소식'; b = '업데이트 기록'; c = '앱을 업데이트해 주세요'; d = '업데이트 확인'; e = '최종업데이트일'; f = '한 줄 업데이트'; g = '업데이트는 저절로 돼요'; h = '업데이트ID'";
+  assert.deepEqual(countFile('app/x.js', keep), []);
+  assert.deepEqual(countFile('android-app/app/src/main/java/kr/or/kptu/work/AppUpdater.kt', 'val a = "업데이트"'), []);
+  assert.deepEqual(countFile('android-app/app/src/main/res/values/strings.xml', '<string name="a">정리함</string>').map(h => h.word), ['정리함']);
+  assert.deepEqual(countFile('app/release-notes/20261129-0900-x.json', '{"changes":["정리함에서 업데이트를 봐요"]}'), []);
+});
+
 test('재발 방지: 고치기·편집·지우기·버리기 등 바꾸기로 한 말이 기준표보다 늘지 않는다', () => {
   const baseline = JSON.parse(readFileSync(new URL('./ui-words-baseline.json', import.meta.url), 'utf8'));
   const {grown, reduced} = compare(scan(), baseline);

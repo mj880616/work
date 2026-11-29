@@ -172,11 +172,11 @@ for (const width of [390, 1280]) {
     await choose(page, A, '삭제', width);
     asked.push(await answerAsk(page, true));
     await expect(page.locator(`[data-basket-row="${A}"]`)).toHaveCount(0);
-    const DELETE = '업데이트를 휴지통으로 옮길까요?\n첨부 파일 1개는 Drive에 그대로 남습니다.\n휴지통에서 되돌릴 수 있습니다.';
+    const DELETE = '잊지 말기를 휴지통으로 옮길까요?\n첨부 파일 1개는 Drive에 그대로 남습니다.\n휴지통에서 되돌릴 수 있습니다.';
     expect(asked).toEqual(['‘합성 둘째 업데이트’을(를) 노트로 옮길까요?', '‘합성 둘째 업데이트’을(를) 노트로 옮길까요?', DELETE, DELETE]);
     expect(f.posts).toEqual([]);
     expect(f.writes.filter(w => w.method === 'DELETE').map(w => w.query.id)).toEqual(['eq.' + A]);
-    await expect(page.locator('[data-undo-notice]')).toContainText('업데이트를 휴지통으로 옮겼어요.');
+    await expect(page.locator('[data-undo-notice]')).toContainText('잊지 말기를 휴지통으로 옮겼어요.');
     await expect(detail(page)).toBeHidden(); await expect(page.locator(`[data-basket-row="${C}"]`)).toBeVisible();
     expect(f.errors).toEqual([]);
   });
