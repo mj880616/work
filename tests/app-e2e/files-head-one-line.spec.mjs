@@ -47,10 +47,14 @@ const headLine = (page, panel) => page.evaluate(panel => {
 }, panel);
 
 // 화면이 처음 보일 때부터 매 그림마다 머리 줄 모양(탭 글자·줄 높이·단추 수)을 적는다 — 열 때 줄 수·폭이 바뀌지 않는지.
+// 재는 때는 그 그림을 그린 바로 뒤(requestAnimationFrame 안에서 보낸 메시지 = 그리기 다음 일). rAF 안에서 바로 재면 그리기 전 크기 알림
+// (ResizeObserver — 화면에 나오기 전 마지막 맞춤)보다 앞이라 화면에 나오지 않은 중간 모양을 잴 수 있다.
 async function recordOpen(page, panel) {
   await page.evaluate(panel => {
     window.__headFrames = [];
-    const tick = () => {
+    const ch = new MessageChannel();
+    const tick = () => ch.port2.postMessage(0);
+    ch.port1.onmessage = () => {
       const p = document.querySelector(panel), slot = p?.querySelector('[data-sub-tabs-slot]');
       if (p && !p.classList.contains('hidden') && p.getClientRects().length && slot?.getClientRects().length) {
         const strip = slot.querySelector('[data-menu-sub-tabs]');

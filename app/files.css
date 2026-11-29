@@ -217,8 +217,8 @@
 .fx-view-tog svg { grid-area:1 / 1; flex:none; }
 .fx-view-tog[data-fx-view="one"] .fx-two-ic, .fx-view-tog[data-fx-view="two"] .fx-one-ic { display:none; }
 @media (min-width:600px) { .fx-two-ic { transform:rotate(90deg); } }
-/* 폴드 접힘~폰 틀 끝(600~760px): 탭이 같은 줄에 서면 위치 길이 남은 폭만 쓴다(줄어들며 … — 정렬·[새 폴더]·[올리기]·출처·보기는 그대로). */
-@media (min-width:600px) and (max-width:760px) { #appView #filesView .fx-top:has(> .menu-sub-tabs) > .fx-crumb { flex:1 1 0; } }
+/* 폰 틀 폴드(600px~, 탭 줄은 폰 틀에서만 이 줄에 있다): 탭이 같은 줄에 서면 위치 길이 남은 폭만 쓴다(줄어들며 … — 정렬·[새 폴더]·[올리기]·출처·보기는 그대로). */
+@media (min-width:600px) { #appView #filesView .fx-top:has(> .menu-sub-tabs) > .fx-crumb { flex:1 1 0; } }
 .fx-listcol { position:relative; }
 .fx[data-fx-two] .fx-main { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); align-items:stretch; }
 /* LIB-두칸아래여백 같은 종류(S60-13): [파일] 두 칸도 두 칸 높이를 긴 쪽에 맞추고 목록 아래 줄 두 개쯤(60px) 비운다(칸 상자는 그대로 블록 — 칸 안 스크롤 길 files-pane-scroll 유지). 빈 자리는 칸 상자라 반대 칸에서 끌어 놓으면 그 칸의 지금 폴더. */

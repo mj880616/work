@@ -49,7 +49,9 @@ function fits(slot, strip) {
   });
 }
 // 단추를 갈아 끼울 때 초점이 이 줄의 탭에 있었으면 같은 탭에 돌려준다(폭이 바뀌어 짧은/긴 이름으로 다시 그려도 초점이 빠지지 않게).
-function paint(strip, html) {
+function paint(strip, html, short = false) {
+  // 짧은 이름 표시(좁은 칸 여백, ui-standard.css)는 글자와 같이 바꾼다 — 긴 이름을 좁은 여백으로 재면 들어간다고 잘못 잰다.
+  strip.toggleAttribute('data-sub-tabs-short', short);
   if (strip.innerHTML === html) return;
   const had = strip.contains(document.activeElement) ? document.activeElement.closest('[data-view]')?.dataset.view : null;
   strip.innerHTML = html;
@@ -75,9 +77,8 @@ function place(view = window.KPTURouter?.current) {
   if (slot) { if (slot.firstElementChild !== strip) slot.prepend(strip); }
   else if (panel.firstElementChild !== strip) panel.prepend(strip);
   paint(strip, tabsHtml(group, view));
-  if (slot && group.tabs.some(tab => tab.short) && strip.getClientRects().length && !fits(slot, strip)) paint(strip, tabsHtml(group, view, true));
+  if (slot && group.tabs.some(tab => tab.short) && strip.getClientRects().length && !fits(slot, strip)) paint(strip, tabsHtml(group, view, true), true);
   if (slot) slot.querySelectorAll('[data-sub-tabs-line]').forEach(el => lineSize?.observe(el));
-  strip.toggleAttribute('data-sub-tabs-short', strip.querySelector('[aria-label]') !== null);
 }
 
 window.addEventListener('kptu:view-changed', event => place(event.detail?.view));
