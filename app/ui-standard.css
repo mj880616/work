@@ -1954,6 +1954,8 @@ body:has(.modal:not(.hidden):not([role="region"]), #appView .view-panel:not(.hid
 .orgbiz-view-menu .orgbiz-check{ display:inline-block; flex:none; width:1em; text-align:center; }
 @media (min-width:761px){
   #appView #teamView > #soTeamSection > #soTeamTabs, #appView #reportViewSelect{ display:none; }
+  /* 보기 상자 앞 흐린 이름 칸('보기:', FILTER-전체글자)도 같이 없다 — 보기는 큰 탭 안 메뉴가 맡는다. */
+  #appView #reportTop #reportFilterBar > .report-filter-name[data-filter-name="view"]{ display:none; }
   /* 줄 칸은 위에 맞춘다: 큰 탭 줄(.ds-seg)은 누르는 범위 여백만큼 위로 나가 있어(margin-top 음수) 보이는 탭 윗선 = 줄 윗선 = 옆 칸 윗선 —
      높이가 같은 단추들(탭·▾ 상자·⋯·＋)의 세로 가운데가 맞고, 사업 관리 첫 줄 아래 기간 줄이 열려도 탭이 따라 내려가지 않는다. */
   #appView :is(#teamView,#meetingsView):not(.hidden){ display:flex; flex-wrap:wrap; align-items:flex-start; align-content:flex-start; column-gap:var(--ds-button-gap); }
