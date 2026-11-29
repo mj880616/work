@@ -66,7 +66,8 @@ export function lineSlot(view) {
   } else {
     // NAV-조직사업합침: [조직·사업] 칸 맨 위 큰 탭 줄(org-biz-tabs.js)은 메뉴의 줄이라 그 아래가 화면 맨 위다(탭 줄이 밀려 내려왔다 올라가지 않게).
     s.dataset.screenLineMode = 'own';
-    const strip = panel.querySelector(':scope > [data-orgbiz-tabs]');
+    // NAV-파일·읽기합침: 폰 [파일]·[읽기] 칸 맨 위 하위 탭 줄(menu-sub-tabs.js)도 같은 메뉴의 줄이다.
+    const strip = panel.querySelector(':scope > :is([data-orgbiz-tabs],[data-menu-sub-tabs])');
     if (strip ? strip.nextElementSibling !== s : panel.firstElementChild !== s) { if (strip) strip.after(s); else panel.prepend(s); }
   }
   return s;

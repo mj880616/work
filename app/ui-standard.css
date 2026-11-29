@@ -2101,6 +2101,9 @@ button.icon-btn{ border-color:transparent; background:transparent; box-shadow:no
    그대로, 여기는 자리만 — 세 칸(조직 관리·사업 관리·주간 보고) 맨 위 첫 줄, 아래 화면 첫 줄과 단추 사이 간격(--ds-button-gap). 폰·PC 같은 자리(작은 탭 [목록|전체 표]는 폰 아래 전환 줄 그대로). */
 #appView .orgbiz-tabs{ margin-bottom:calc(var(--ds-seg-hit) * -1 + var(--ds-button-gap)); }
 #appView .orgbiz-tabs[hidden]{ display:none; }
+/* NAV-파일·읽기합침(2026-11-28·11-29 사용자 결정): 폰 [파일]·[읽기] 칸 맨 위 하위 탭 줄(menu-sub-tabs.js가 폰에서만 그림 — PC는 왼쪽 메뉴 하위 줄).
+   모양은 공용 ⑤ 보기 바꾸기(.ds-seg) 그대로, 자리만 [조직·사업] 큰 탭 줄과 같다. */
+#appView .menu-sub-tabs{ margin-bottom:calc(var(--ds-seg-hit) * -1 + var(--ds-button-gap)); }
 
 /* LIST-정렬꺾쇠(사용자 결정 2026-11-28 시안 A, docs/design/approved/list-sort-chevron.md): 머리 줄 있는 모든 목록(노트 [목록]·[폴더] 오른쪽, [파일], 브리핑 룸 등)의 머리 칸 정렬 표시 — 공용 한 곳.
    머리 칸(head-sort.mjs headCellHtml) = 칸 이름 + 지금 정렬 중이면 오른쪽에 작은 선 꺾쇠 그림(내림 ⌄ · 오름 ⌃, 선 1.4, currentColor). 글자 기호(▼▲)는 쓰지 않는다.

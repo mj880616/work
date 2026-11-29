@@ -3,7 +3,7 @@
 // (app-download-guide.js)가 모두 여기서 읽는다(두 벌 쓰지 않음). DOM·네트워크 없음.
 // 메뉴 이름은 menu-model.mjs의 label을 그대로 읽어, 메뉴 이름이 바뀌면 쓰는 법 글도 같이 바뀐다(tests/help-content.test.mjs가 묶음).
 // 화면 그림(shots)은 지어낸 자료로 띄운 화면이다(공개 저장소 — 실제 사람·노조 이름·업무 내용 금지, tests/app-e2e/help-shots/capture.mjs).
-import {ITEMS, labelOf} from './menu-model.mjs';
+import {labelOf, viewLabel, featureOfView} from './menu-model.mjs';
 import {word} from './brand/brand.mjs';
 import {TABS} from './org-biz-tabs.mjs';
 
@@ -194,8 +194,9 @@ const TOPICS = {
   },
 };
 
-const FEATURE = new Map(ITEMS.filter(item => item.feature).map(item => [item.id, item.feature]));
-export const topicLabel = id => OWN_LABELS[id] || labelOf(id);
+// NAV-파일·읽기합침: 하위 줄(업무 자료·읽을 거리·저장한 글·아스날)·내 프로필 줄(통화·텔레그램 소식) 화면은 메뉴 칸이 아니라 그 줄 이름(viewLabel)·기능 키(featureOfView).
+const FEATURE = {get: id => featureOfView(id)};
+export const topicLabel = id => OWN_LABELS[id] || labelOf(id) || viewLabel(id);
 /** 쓰는 법 줄 하나(없는 이름이면 null). */
 export function topic(id) {
   const t = TOPICS[id];

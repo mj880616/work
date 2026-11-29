@@ -33,18 +33,16 @@ test("화면 글자에 'Now'가 남지 않았다(업데이트 기록 폴더 제�
 });
 
 // S68-34(11/23 명진 'News -> 읽을 거리 / 읽을 거리 -> 저장한 글'): 메뉴·제목·찾기 칸 등 화면 글자의 이름이 '읽을 거리'. id·주소(?view=news)·기능 키 outside는 그대로.
-test("메뉴 이름은 '읽을 거리', id는 그대로 outside · 옛 읽을 거리 화면(reading)은 '저장한 글'", () => {
-  const item = MENU_ITEMS.find(m => m.id === 'outside');
-  assert.equal(item?.label, '읽을 거리');
-  assert.equal(item?.view, 'outside');
-  assert.equal(item?.feature, 'outside');
-  assert.equal(MENU_ITEMS.find(m => m.id === 'reading')?.label, '저장한 글');
+test("화면 이름은 '읽을 거리'(라우터 outside·기능 키 outside 그대로) · 옛 읽을 거리 화면(reading)은 '저장한 글' — 둘 다 [읽기] 칸 안 하위 줄", () => {
+  // NAV-파일·읽기합침(2026-11-28 사용자 결정): 메뉴 칸은 [읽기] 하나(id read), 그 아래 하위 줄 [읽을 거리][저장한 글][아스날].
+  const read = MENU_ITEMS.find(m => m.id === 'read');
+  assert.equal(read?.label, '읽기');
+  assert.deepEqual(read.sub.map(s => [s.view, s.label, s.feature || '']), [['outside', '읽을 거리', 'outside'], ['reading', '저장한 글', ''], ['arsenal', '아스날', 'arsenal']]);
   const html = readFileSync(join(APP, 'index.html'), 'utf8');
-  assert.match(html, /data-view="outside" href="\.\/\?view=news">읽을 거리</);
-  assert.match(html, /data-view="outside">[^]*?<span>읽을 거리<\/span>/);
+  assert.match(html, /data-goto="outside" href="\.\/\?view=news">읽을 거리</);
   assert.match(html, /data-view="reading" href="\.\/\?view=reading">저장한 글</);
   const top = readFileSync(join(APP, 'topbar-actions.js'), 'utf8');
-  assert.equal((top.match(/outside:'읽을 거리'/g) || []).length, 2);
+  assert.equal((top.match(/outside:'읽을 거리'/g) || []).length, 1, '위쪽 줄 화면 이름(폰 머리줄은 메뉴 칸 이름 읽기)');
   assert.match(top, /reading:'저장한 글'/);
 });
 

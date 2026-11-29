@@ -138,14 +138,12 @@ test('찾기 글·오류 한 줄', () => {
   assert.equal(errorText('preview_unsupported'), '미리보기가 없는 파일입니다');
 });
 
-test('메뉴·화면 연결: [파일]은 자료실 바로 아래(F5), 화면은 열 때만 불러오고, 기기 저장 없음, 쓰기는 Edge 다섯 가지만', () => {
+test('메뉴·화면 연결: [파일] 칸(하위 줄 업무 자료)은 하단바 기본 칸, 화면은 열 때만 불러오고, 기기 저장 없음, 쓰기는 Edge 다섯 가지만', () => {
   assert.ok(ITEMS.some(i => i.id === 'files' && i.view === 'files' && i.label === '파일'));
-  // S68-37: 새 계정은 자료실이 하단바 칸이라 [파일]은 위 메뉴의 조직 관리·사업 관리 다음. 저장값이 있는 사람에게 빠진 [파일]이 자료실 바로 아래로
-  // 들어가는 규칙(F5)은 그대로다(menu-model.test.mjs 'FILES-클라우드탐색기 ④'·'MULTI-하단바기본노트').
-  const {bar, rest} = defaultLayout();
-  // NAV-조직사업합침: 조직 관리·사업 관리 두 칸은 [조직·사업](team) 한 칸이다.
-  assert.ok(bar.includes('library')); assert.equal(rest[rest.indexOf('team') + 1], 'files');
-  assert.match(read('app/index.html'), /data-view="team" data-nav-group="team meetings projects weekly" href="\.\/\?view=team">조직·사업<\/a>\n\s*<a class="nav-btn" data-view="files" href="\.\/\?view=files">파일<\/a>/);
+  // NAV-파일·읽기합침(2026-11-28 사용자 결정): 옛 [자료실]은 [파일] 아래 하위 줄 [업무 자료]. 새 계정 하단바의 자료실 자리가 [파일].
+  const {bar} = defaultLayout();
+  assert.deepEqual(bar.slice(3), ['files', 'photos']);
+  assert.match(read('app/index.html'), /<a class="nav-btn" data-view="files" data-menu-id="files" data-nav-group="files library" href="\.\/\?view=files">파일<\/a>\n\s*<div class="nav-sub" role="group" aria-label="파일" data-nav-sub="files"><a class="nav-sub-btn" data-view="library" href="\.\/\?view=library">업무 자료<\/a><\/div>/);
   // S69-62: '옮길 곳' 창 모양은 공용 folder-dest-sheet.css(자료실·노트·사진 폴더 고르기 창과 같은 파일).
   assert.match(read('app/view-loader.js'), /files:\['\.\/od-link\.css','\.\/folder-tree\.css','\.\/source-chips\.css','\.\/folder-dest-sheet\.css','\.\/files\.css'/);
   assert.match(read('app/view-loader.js'), /async function files\(\)\{ await screen\('\.\/files\.js','__KPTU_FILES_READY__'\)/);
