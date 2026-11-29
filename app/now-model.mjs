@@ -28,10 +28,18 @@ export function startTab(newsTab, oldTab) {
   if (Object.hasOwn(OLD_TAB, oldTab)) return {tab: OLD_TAB[oldTab], migrate: true};
   return {tab: DEFAULT_NOW_TAB, migrate: false};
 }
-// 좌우 밀기·←→: 끝에서 멈춘다(돌지 않음). 못 가면 null.
-export function nowTabAt(tab, step) {
-  const i = NOW_TAB_IDS.indexOf(keepNowTab(tab)) + step;
-  return i >= 0 && i < NOW_TAB_IDS.length ? NOW_TAB_IDS[i] : null;
+// VIEW-탭거르기통일(2026-11-28 사용자 결정 A안, docs/design/approved/view-filter-unify.md): 탭 줄은 보는 방식 세 칸 [글|밑줄|메모]뿐이다.
+// 묶음(사회운동·언론)은 보는 방식이 아니라 거르기라 ▾ [매체: …] 상자 맨 위 줄로 옮겼다. 안쪽 칸은 그대로 다섯(NOW_TABS — 전체·사회운동·언론은 '글' 탭의 세 칸).
+// 마지막 칸 기억(news_tab)도 그대로 all·movement·media(DB 검사 값 그대로).
+export const VIEW_TABS = Object.freeze([{id: 'text', label: '글'}, {id: 'marks', label: '밑줄'}, {id: 'memos', label: '메모'}]);
+export const TEXT_TABS = Object.freeze(['all', 'movement', 'media']);
+export const viewTabOf = tab => (tab === 'marks' || tab === 'memos' ? tab : 'text');
+// 탭 칸 → 안쪽 칸. '글'은 마지막으로 본 글 칸(textTab: 전체·사회운동·언론)으로.
+export const tabFromView = (view, textTab = DEFAULT_NOW_TAB) => (view === 'text' ? (TEXT_TABS.includes(textTab) ? textTab : DEFAULT_NOW_TAB) : keepNowTab(view));
+// 좌우 밀기·←→: 보이는 탭 세 칸 사이로, 끝에서 멈춘다(돌지 않음). 못 가면 null. '글'로 오면 마지막 글 칸.
+export function nowTabAt(tab, step, textTab = DEFAULT_NOW_TAB) {
+  const ids = VIEW_TABS.map(t => t.id), i = ids.indexOf(viewTabOf(keepNowTab(tab))) + step;
+  return i >= 0 && i < ids.length ? tabFromView(ids[i], textTab) : null;
 }
 // 위 찾기 칸의 제목 거르기(화면 목록에서): 띄어쓰기·대소문자 무시, 찾는 말이 없으면 모두 통과.
 const squash = v => String(v ?? '').replace(/\s+/g, '').toLowerCase();
@@ -329,6 +337,21 @@ export function mediaRows({tab, oc = [], on = [], nc = [], non = [], pick = MEDI
   if (!q) return {recent: [], all: out, total: out.length};
   return {recent: [], all: out.filter(r => r.label.replace(/\s+/g, '').toLowerCase().includes(q)).map(r => ({...r, depth: 0})), total: out.length};
 }
+// ▾ [매체: …] 창 줄(VIEW-탭거르기통일): 맨 위 묶음 줄 셋(전체 글·사회운동 묶음·언론 묶음 — 늘 보임, 고르면 그 글 칸으로) + 그 글 칸의 매체 줄(mediaRows에서 '전체' 줄 뺌).
+// 묶음 줄 id = 't:' + 글 칸. 찾는 말이 있으면 이름에 든 것만.
+export const TEXT_GROUP_LABEL = Object.freeze({all: '전체 글', movement: '사회운동 묶음', media: '언론 묶음'});
+export function pickRows({tab, pick = MEDIA_ALL, query = '', dot = () => '', ...rest}) {
+  const text = TEXT_TABS.includes(tab) ? tab : DEFAULT_NOW_TAB;
+  const media = mediaRows({tab: text, pick, query, dot, ...rest});
+  const q = String(query || '').replace(/\s+/g, '').toLowerCase();
+  const groups = TEXT_TABS.map(t => ({id: 't:' + t, name: TEXT_GROUP_LABEL[t], label: TEXT_GROUP_LABEL[t], depth: 0, enabled: true, current: t === text && pick === MEDIA_ALL}))
+    .filter(r => !q || r.label.replace(/\s+/g, '').toLowerCase().includes(q));
+  const rows = media.all.filter(r => r.id !== MEDIA_ALL);
+  return {recent: [], all: [...groups, ...rows], total: groups.length + rows.length};
+}
+// 단추 글자 '매체: 전체 글 ▾'(VIEW-탭거르기통일): 매체를 고르면 그 이름, 아니면 지금 글 칸 묶음 이름.
+export const pickName = (tab, pick, catalogs) => (pick && pick !== MEDIA_ALL ? mediaName(pick, catalogs) : TEXT_GROUP_LABEL[TEXT_TABS.includes(tab) ? tab : DEFAULT_NOW_TAB]);
+export const pickIsSet = (tab, pick) => (!!pick && pick !== MEDIA_ALL) || (TEXT_TABS.includes(tab) && tab !== DEFAULT_NOW_TAB);
 // 단추 글자 '매체: 전체 ▾'의 이름 부분.
 export function mediaName(pick, {oc = [], nc = []} = {}) {
   if (!pick || pick === MEDIA_ALL) return '전체';

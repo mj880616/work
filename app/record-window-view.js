@@ -251,7 +251,7 @@ export function createRecordWindow({rt, workspaceId, week = thisWeek(), repaint 
     const day = dated(l) ? DE.dayFormHtml(d, {prefix: 'rw', id: `${l.id}:day`, noneOn: ctl.cols.day_none === true, busy: ctl.busy, invalid: ['day', 'end_day'].includes(ctl.invalid) ? ctl.invalid : '', bare: true}) : '';
     const body = ctl.marksOn ? `<textarea rows="1" class="wl-f-body" data-rw-field="body" data-autogrow data-enter-field="single" aria-label="보고용 글" placeholder="보고용 글" maxlength="${M.BODY_MAX}" autocomplete="off"${ctl.invalid === 'body' ? ' aria-invalid="true"' : ''}${dis}>${esc(d.body ?? M.editBase(l))}</textarea>` : '';
     const orig = ctl.marksOn && l.edited && !d.fromOrig ? `<button type="button" class="row-act rw-orig" data-rw-orig="${esc(l.id)}"${dis}>원래 글로</button>` : '';
-    return `<div class="wl-form rw-edit-box" data-rw-form="${esc(l.id)}" data-rw-edit-box data-rw-line="${esc(l.id)}" data-rw-kind="${esc(l.kind)}">${day}${body}`
+    return `<div class="wl-form rw-edit-box row-edit-box" data-rw-form="${esc(l.id)}" data-rw-edit-box data-rw-line="${esc(l.id)}" data-rw-kind="${esc(l.kind)}">${day}${body}`
       + `<span class="rw-edit-foot"><span class="rw-edit-hint">${EDIT_HINT}</span><span class="row-act wl-btns btn-row">${orig}<button type="button" class="row-act" data-rw-cancel${dis}>취소</button><button type="button" class="row-act wl-btn is-main" data-rw-save${dis}>저장</button></span></span></div>`;
   };
   // ORG-기록입력날짜(11/14): 날짜는 글 아래 버튼 줄 왼쪽 작은 [오늘 ▾] 칩 — 누르면 수정 칸과 같은 [하루|기간|없음] + 달력 칸(record-day-edit.js)이 그 아래에.

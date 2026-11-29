@@ -65,7 +65,7 @@ object PhoneFiles {
         }
         return try {
             when (req) {
-                is PhoneFilesRules.Request.List -> list(req.dir)
+                is PhoneFilesRules.Request.List -> list(req)
                 is PhoneFilesRules.Request.Recent -> json(PhoneFilesRules.recentJson(recent(context, req.limit), req.limit))
                 is PhoneFilesRules.Request.Raw -> raw(req.path)
                 is PhoneFilesRules.Request.Thumb -> thumb(req.path, req.large)
@@ -80,7 +80,8 @@ object PhoneFiles {
         }
     }
 
-    private fun list(dir: String): WebResourceResponse {
+    private fun list(req: PhoneFilesRules.Request.List): WebResourceResponse {
+        val dir = req.dir
         val base = root()
         val folder = PhoneFilesRules.resolve(base, dir, dir = true) ?: return fail(PhoneFilesRules.Fail.BLOCKED, "list", "")
         if (!folder.isDirectory) return fail(PhoneFilesRules.Fail.NOT_FOUND, "list", "")
@@ -94,7 +95,7 @@ object PhoneFiles {
             val isDir = c.isDirectory
             out.add(PhoneFilesRules.Entry(rel, name, isDir, if (isDir) 0L else c.length(), c.lastModified(), if (isDir) "" else PhoneFilesRules.mimeOf(name)))
         }
-        return json(PhoneFilesRules.listJson(dir, out))
+        return json(PhoneFilesRules.listJson(dir, out, req.offset, req.limit, req.sort, req.desc))
     }
 
     /**

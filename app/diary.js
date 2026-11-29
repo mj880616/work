@@ -40,6 +40,7 @@ import {phonePhotos} from './phone-photos.js';
 import {readDeviceSources} from './photo-sources-device.js';
 import {phoneHideList} from './phone-folders-sync.js';
 import {dayEndMs, phoneDayItems} from './time-photos-model.mjs';
+import {phoneLocationParts} from './photo-location-model.mjs';
 // S70-57 UI-검색창하나로(명진 11/26 "메뉴별 검색창은 그 메뉴에서 찾기로 통일 / 검색창은 하나로만"): 목록 보기의 찾기는 맨 위 칸 '하루 기록에서 찾기'.
 import {registerScreenFind, refreshScreenFind} from './screen-find.js';
 
@@ -520,6 +521,9 @@ function openViewer(index) {
     caption:item => [item.kind === 'upload' ? (photoComments(item.row)[item.file.drive_file_id] || '') : '', contextLine(item)].filter(Boolean).join(' · '),
     info:item => [['찍은 때', whenText(item)], ['파일', item.kind === 'upload' ? (item.file?.file_name || '') : item.name], ['출처', item.kind === 'od' ? '원드라이브' : item.kind === 'phone' ? '폰' : '직접 올린 사진']],
     // [원본 내려받기]: 직접 올린 사진은 Drive 원본(Drive 로그인 필요). 원드라이브 사진은 원본을 넘기는 서버 동작이 아직 없어 원드라이브 앱에서 받는다.
+    // PHOTO-정보위치: '위치' 줄 규칙은 사진 화면과 같은 한 곳(photo-location-model). 폰 사진은 폰 폴더 길(relative_path).
+    // 원드라이브 사진은 이 화면 달 목록 답에 폴더 id가 없어 줄을 그리지 않는다(사진 화면은 그린다). 직접 올린 사진도 줄 없음.
+    location:item => { const parts = item.kind === 'phone' ? phoneLocationParts(item.folder) : []; return parts.length ? {parts} : null; },
     original:item => { const href = item.kind === 'upload' ? originalHref(item.file?.drive_file_id) : ''; return href ? {href} : {text:item.kind === 'phone' ? '폰 갤러리에 있어요' : '원드라이브 앱에서 받아 주세요'}; },
     // PHOTO-전체화면확대: 원드라이브 사진은 확대할 때 원본 해상도(받기 주소, 메모리에만). 직접 올린 사진은 큰 그림 그대로 확대.
     hires:item => (item.kind === 'od' && !item.video ? odMediaUrl(rt, item.id, 'download').then(r => r.url) : item.kind === 'phone' && !item.video ? Promise.resolve(phone.mediaUrl(item) || null) : null),
