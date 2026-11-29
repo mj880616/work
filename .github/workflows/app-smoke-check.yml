@@ -1258,7 +1258,7 @@ jobs:
         run: node --test tests/ai-usage-model.test.mjs
 
       - name: Check shared date field and button rules (UI-날짜칸·UI-버튼통일, '10.6 (화)'·no device storage, synthetic)
-        run: node --test tests/date-field.test.mjs
+        run: node --test tests/date-field.test.mjs tests/fit-width.test.mjs
 
       - name: Check task due groups (TASK-내일칸, 지남·오늘·내일·일주일 안·나중·기한 없음 one shared rule, synthetic)
         run: node --test tests/task-due-group.test.mjs tests/task-new-due.test.mjs
