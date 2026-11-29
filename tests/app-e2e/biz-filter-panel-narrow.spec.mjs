@@ -136,7 +136,7 @@ test('PC 1280: no filter window — the four boxes stay on the one line, each on
       span: (() => { const r = [...bar.children].filter(shown).map(e => e.getBoundingClientRect()); return Math.max(...r.map(x => x.right)) - Math.min(...r.map(x => x.left)); })(),
       names: [...bar.querySelectorAll('.report-filter-name')].filter(shown).length };
   }, BAR);
-  expect(s.names).toBe(4); // FILTER-전체글자: 한 줄 상자도 앞에 흐린 이름('종류: 전체')
+  expect(s.names).toBe(3); // FILTER-전체글자: 한 줄 상자도 앞에 흐린 이름('종류: 전체') — ORG-탭안보기메뉴: PC 보기 상자·이름은 큰 탭 안이라 셋
   expect(s.span).toBeLessThan(s.vw * 0.7);
   for (const x of s.rows) expect(x.w).toBeLessThanOrEqual(12 * 16);
   await page.locator('#reportAreaSelect').click();
