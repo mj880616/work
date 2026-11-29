@@ -1,0 +1,167 @@
+import { test, expect } from '@playwright/test';
+import { openHome } from './helpers/home-entry.mjs';
+
+// ORG-탭안보기메뉴(2026-11-29 사용자 결정 "PC만 이 시안대로"·"B안", docs/design/approved/org-tab-view-menu.md):
+// PC(앱 틀 761px~)만 — 큰 탭 아래 보기 줄([목록|전체 표])·보기 상자([목록 ▾])가 없고, 켜진 큰 탭 안에 지금 보기 이름 + 꺾쇠.
+// 켜진 탭을 다시 누르면 탭 바로 아래 작은 메뉴(✓), 고르면 닫히고 화면·탭 글자가 바뀐다. 폰·폴드는 지금 모양 그대로. 가짜 서버·합성 자료만(openHome).
+
+const strip = (page, panel) => page.locator(`${panel} [data-orgbiz-tabs]`);
+const tab = (page, panel, view) => strip(page, panel).locator(`[data-view="${view}"]`);
+const MENU = '#orgbizViewMenu';
+
+async function openTeam(page, width) {
+  await page.setViewportSize({ width, height: width > 760 ? 900 : 860 });
+  await openHome(page, { menuLayout: null });
+  if (width > 760) await page.locator('#appView > .app-nav .nav-btn[data-view="team"]').click();
+  else {
+    await page.locator('#mobileMenuTab').click();
+    await page.locator('#mobileMenu .mobile-menu-panel nav[aria-label="더 보기"] button[data-view="team"]').click();
+  }
+  await expect(page.locator('#teamView')).toBeVisible();
+  await expect(page.locator('#soOrganizationList [data-so-org]').first()).toBeVisible();
+}
+// 두 상자의 세로 가운데가 같은 줄인가(2px 안).
+async function sameLine(a, b) {
+  await expect.poll(async () => {
+    const [ra, rb] = [await a.boundingBox(), await b.boundingBox()];
+    return ra && rb ? Math.abs((ra.y + ra.height / 2) - (rb.y + rb.height / 2)) : 999;
+  }).toBeLessThanOrEqual(2);
+}
+
+test('PC 1280 조직 관리: 둘째 줄 없음 · 탭 안 [조직 관리 목록 ⌄] · 다시 누르면 메뉴(✓) · 바꾸면 화면·글자 · 다른 탭 갔다 와도 마지막 보기', async ({ page }) => {
+  const errors = [];
+  page.on('pageerror', e => errors.push(e.message));
+  await openTeam(page, 1280);
+  const team = tab(page, '#teamView', 'team');
+  // 한 줄: [목록|전체 표] 줄은 없고, ⋯는 큰 탭 줄과 같은 줄, 목록은 그 바로 아래.
+  await expect(page.locator('#soTeamTabs')).toBeHidden();
+  await expect(team).toHaveAttribute('aria-current', 'page');
+  await expect(team).toHaveAttribute('aria-haspopup', 'menu');
+  await expect(team).toHaveAttribute('aria-expanded', 'false');
+  await expect(team.locator('.orgbiz-name')).toHaveText('조직 관리');
+  await expect(team.locator('[data-orgbiz-view-now]')).toHaveText('목록');
+  await expect(team.locator('.orgbiz-chev')).toBeVisible();
+  await sameLine(team, page.locator('#soTeamMore'));
+  const stripBox = await strip(page, '#teamView').boundingBox(), listBox = await page.locator('#soOrganizationList').boundingBox();
+  expect(listBox.y - (stripBox.y + stripBox.height)).toBeLessThan(24);
+  // 켜지지 않은 탭에는 꺾쇠·메뉴 없음.
+  for (const other of ['meetings', 'weekly']) {
+    await expect(tab(page, '#teamView', other)).not.toHaveAttribute('aria-haspopup', /.+/);
+    await expect(tab(page, '#teamView', other).locator('.orgbiz-chev')).toHaveCount(0);
+  }
+  const width0 = (await team.boundingBox()).width;
+
+  // 다시 누르면 메뉴: 목록에 ✓, 탭 바로 아래.
+  await team.click();
+  const menu = page.locator(MENU);
+  await expect(menu).toBeVisible();
+  await expect(team).toHaveAttribute('aria-expanded', 'true');
+  await expect(menu).toHaveAttribute('role', 'menu');
+  await expect(menu.locator('[role="menuitemradio"]')).toHaveText(['✓목록', '전체 표']);
+  await expect(menu.locator('[aria-checked="true"]')).toHaveText('✓목록');
+  const t = await team.boundingBox(), m = await menu.boundingBox();
+  expect(m.y).toBeGreaterThanOrEqual(t.y + t.height - 1);
+  expect(m.y - (t.y + t.height)).toBeLessThan(12);
+  // 고르면 닫히고 전체 표가 보이며 탭 글자가 바뀐다(탭 폭 그대로 — 보기 이름 자리를 미리 잡음).
+  await menu.getByRole('menuitemradio', { name: '전체 표' }).click();
+  await expect(menu).toBeHidden();
+  await expect(page.locator('#soOverview')).toBeVisible();
+  await expect(team.locator('[data-orgbiz-view-now]')).toHaveText('전체 표');
+  expect(Math.abs((await team.boundingBox()).width - width0)).toBeLessThanOrEqual(1);
+  // 다른 탭(사업 관리)에 갔다가 돌아오면 마지막 보기(전체 표).
+  await tab(page, '#teamView', 'meetings').click();
+  await expect(page.locator('#meetingsView')).toBeVisible();
+  await tab(page, '#meetingsView', 'team').click();
+  await expect(page.locator('#teamView')).toBeVisible();
+  await expect(team.locator('[data-orgbiz-view-now]')).toHaveText('전체 표');
+  await expect(page.locator('#soOverview')).toBeVisible();
+  // 바깥 누르기·Esc로 닫힘.
+  await team.click();
+  await expect(menu).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(menu).toBeHidden();
+  await team.click();
+  await expect(menu).toBeVisible();
+  await page.mouse.click(700, 600);
+  await expect(menu).toBeHidden();
+  expect(errors).toEqual([]);
+});
+
+test('PC 1280 키보드: 켜진 탭에서 Enter로 열고 화살표로 골라 Enter, 초점은 탭으로', async ({ page }) => {
+  await openTeam(page, 1280);
+  const team = tab(page, '#teamView', 'team'), menu = page.locator(MENU);
+  await team.focus();
+  await page.keyboard.press('Enter');
+  await expect(menu).toBeVisible();
+  await expect(menu.locator('[aria-checked="true"]')).toBeFocused();
+  await page.keyboard.press('ArrowDown');
+  await expect(menu.getByRole('menuitemradio', { name: '전체 표' })).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(menu).toBeHidden();
+  await expect(page.locator('#soOverview')).toBeVisible();
+  await expect(tab(page, '#teamView', 'team')).toBeFocused();
+  // 아래 화살표로도 열린다. 위 화살표로 목록에 돌아가 Space.
+  await page.keyboard.press('ArrowDown');
+  await expect(menu).toBeVisible();
+  await page.keyboard.press('ArrowUp');
+  await expect(menu.getByRole('menuitemradio', { name: '목록' })).toBeFocused();
+  await page.keyboard.press(' ');
+  await expect(menu).toBeHidden();
+  await expect(page.locator('#soOverview')).toBeHidden();
+  await expect(tab(page, '#teamView', 'team').locator('[data-orgbiz-view-now]')).toHaveText('목록');
+});
+
+test('PC 1280 사업 관리: 둘째 줄 없음 · [사업 관리 목록 ⌄] 메뉴 [목록|달력|사진] · 바꾸면 화면·탭 글자, 화면 열 때 탭 폭 그대로', async ({ page }) => {
+  await openTeam(page, 1280);
+  // 화면을 여는 동안 탭 줄 칸 폭이 바뀌지 않는지 매 그림마다 잰다.
+  await page.evaluate(() => {
+    window.__orgbizWidths = [];
+    const tick = () => {
+      const s = document.querySelector('#meetingsView [data-orgbiz-tabs]');
+      if (s && s.getClientRects().length) window.__orgbizWidths.push([...s.children].map(b => Math.round(b.getBoundingClientRect().width)).join(','));
+      if (window.__orgbizWidths.length < 40) requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  });
+  await tab(page, '#teamView', 'meetings').click();
+  await expect(page.locator('#meetingsView')).toBeVisible();
+  await page.waitForFunction(() => window.__orgbizWidths.length >= 40);
+  expect(new Set(await page.evaluate(() => window.__orgbizWidths)).size).toBe(1);
+  const biz = tab(page, '#meetingsView', 'meetings');
+  await expect(page.locator('#reportViewSelect')).toBeHidden();
+  await expect(biz.locator('.orgbiz-name')).toHaveText('사업 관리');
+  await expect(biz.locator('[data-orgbiz-view-now]')).toHaveText('목록');
+  // 한 줄: 화면 첫 줄(거르기·건수·＋)이 큰 탭 줄과 같은 줄.
+  await sameLine(biz, page.locator('#reportKindSelect'));
+  await biz.click();
+  const menu = page.locator(MENU);
+  await expect(menu.locator('[role="menuitemradio"]')).toHaveText(['✓목록', '달력', '사진']);
+  await menu.getByRole('menuitemradio', { name: '달력' }).click();
+  await expect(menu).toBeHidden();
+  await expect(page.locator('#meetingList')).toHaveAttribute('data-report-view', 'calendar');
+  await expect(biz.locator('[data-orgbiz-view-now]')).toHaveText('달력');
+  await biz.click();
+  await expect(menu.locator('[aria-checked="true"]')).toHaveText('✓달력');
+  await menu.getByRole('menuitemradio', { name: '목록' }).click();
+  await expect(page.locator('#meetingList')).toHaveAttribute('data-report-view', 'list');
+  await expect(biz.locator('[data-orgbiz-view-now]')).toHaveText('목록');
+  // 주간 보고는 보기가 하나라 꺾쇠·메뉴 없음.
+  await tab(page, '#meetingsView', 'weekly').click();
+  const weekly = tab(page, '#homeView', 'weekly');
+  await expect(weekly).toHaveAttribute('aria-pressed', 'true');
+  await expect(weekly).not.toHaveAttribute('aria-haspopup', /.+/);
+  await weekly.click();
+  await expect(menu).toBeHidden();
+});
+
+test('폰 412: 지금 모양 그대로 — [목록|전체 표] 줄 있고, 큰 탭 안 보기 이름·메뉴 없음', async ({ page }) => {
+  await openTeam(page, 412);
+  const team = tab(page, '#teamView', 'team');
+  await expect(page.locator('#soTeamTabs')).toBeVisible();
+  await expect(team).toHaveText('조직 관리');
+  await expect(team).not.toHaveAttribute('aria-haspopup', /.+/);
+  await team.click();
+  await expect(page.locator(MENU)).toBeHidden();
+  await page.locator('#soTeamTabs [data-so-view="table"]').click();
+  await expect(page.locator('#soOverview')).toBeVisible();
+});

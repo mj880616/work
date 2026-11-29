@@ -2147,7 +2147,9 @@ button.icon-btn{ border-color:transparent; background:transparent; box-shadow:no
   #appView :is(#teamView,#meetingsView):not(.hidden){ display:flex; flex-wrap:wrap; align-items:center; column-gap:var(--ds-button-gap); }
   #appView :is(#teamView,#meetingsView):not(.hidden) > *{ flex:1 0 100%; min-width:0; }
   #appView :is(#teamView,#meetingsView):not(.hidden) > :is([data-orgbiz-tabs],.screen-line-slot){ flex:none; }
-  #appView #teamView:not(.hidden) > .screen-line-slot{ margin:0 0 0 auto; }
+  /* 같은 줄 칸들은 큰 탭 줄(.ds-seg)과 같은 위·아래 여백(누르는 범위 여백만큼 바깥으로)을 갖고 줄 높이만큼 늘어나 그 안 가운데 — 세로 가운데가 탭 글자와 맞는다. */
+  #appView :is(#teamView,#meetingsView):not(.hidden) > :is(.screen-line-slot,.report-top){ align-self:stretch; justify-content:center; margin-top:calc((var(--kptu-touch-target,44px) - var(--ds-compact-height)) / -2); margin-bottom:calc((var(--kptu-touch-target,44px) - var(--ds-compact-height)) / -2 + var(--ds-button-gap)); }
+  #appView #teamView:not(.hidden) > .screen-line-slot{ margin-right:0; margin-left:auto; }
   #appView #meetingsView:not(.hidden) > .report-top{ flex:1 0 auto; width:auto; }
 }
 
