@@ -3025,6 +3025,7 @@ async function treeMkdir(at, name) {
 async function treeAcross(mode, folders, dest, {numbered = new Set(), destRows = [], extra = 0} = {}) {
   const scope = state.scope, taken = destRows.filter(d => d && !d.trashed).map(d => String(d.name));
   let doneFolders = 0, doneFiles = 0, skipped = 0;
+  const hugeNotes = [];
   for (const f of folders) {
     let tree;
     state.busy = `'${f.name}' 폴더 안 파일 모으는 중`; paintBar();
@@ -3036,7 +3037,8 @@ async function treeAcross(mode, folders, dest, {numbered = new Set(), destRows =
     // 한 파일 2GB(서버 작업표 상한, BIG_MAX_BYTES)를 넘는 것만 그 파일 이름으로 한 줄 알리고 나머지는 보낸다.
     const plan = xferPlan(tree.files, {source: dest.source, parent: '_'}, 'copy');
     const huge = plan.ok.filter(r => Number(r.size_bytes) > UPLOAD_MAX_BYTES);
-    if (huge.length) notify(treeFileSkipText(f.name, huge, '2GB'), {error: true, record: false});
+    // 알림이 차례로 덮이지 않게 끝 한 줄의 덧말로 모은다.
+    if (huge.length) hugeNotes.push(treeFileSkipText(f.name, huge, '2GB'));
     skipped += plan.blocked.length + huge.length;
     plan.ok = plan.ok.filter(r => !huge.includes(r));
     const bigs = plan.ok.filter(r => xferBig(r, dest));
@@ -3076,7 +3078,8 @@ async function treeAcross(mode, folders, dest, {numbered = new Set(), destRows =
   await applyWrite({changed: [], removed: []}, [folderKey(dest.source, dest.parent)]);
   for (const p of panesOn()) if (p.where?.source === dest.source && (p.where.parent || null) === (dest.parent || null) && !p.query) await loadList(p, {quiet: true});
   if (!doneFolders) return;
-  notify(treeDoneText(mode, {folders: doneFolders, files: doneFiles + extra, skipped}), {record: false, ...(mode === 'move' ? {note: TREE_MOVE_NOTE} : {})});
+  const note = [...hugeNotes, mode === 'move' ? TREE_MOVE_NOTE : ''].filter(Boolean).join(' · ');
+  notify(treeDoneText(mode, {folders: doneFolders, files: doneFiles + extra, skipped}), {record: false, ...(note ? {note, error: !!hugeNotes.length} : {})});
 }
 // ---------- 폴더째 내 PC·이 폰과(S53-8 FILES-폴더째PC폰, S52-43 ② 저장소사이와 같은 방식) ----------
 // 받는 쪽에 같은 폴더 모양을 먼저 만들고(클라우드 = mkdir, 내 PC = 바구니 문 mkdir(0.5.0+), 이 폰 = 앱 mkdir) 안의 파일을 차례로 보낸다.
@@ -3200,8 +3203,8 @@ async function treeDev(mode, folders, dest, {asked = null} = {}) {
     // 보낼 수 없는 파일(구글 문서·크기 모름)·한 파일 1GB 넘는 것은 건너뛰고 한 줄로 알린다(몰래 자르지 않음).
     const plan = xferPlan(tree.files, {source: dest.source, parent: '_'}, 'copy');
     const big = plan.ok.filter(r => !sameDev && Number(r.size_bytes) > PC_FILE_MAX);
-    if (big.length) notify(treeFileSkipText(f.name, big, '1GB'), {error: true, record: false});
-    if (plan.blocked.length) notify(`${f.name}: ${plan.blocked[0].reason} (${plan.blocked.length}개 건너뜀)`, {error: true, record: false});
+    // 알림이 차례로 덮이지 않게 이 폴더 끝 한 줄의 덧말로 모은다.
+    const skipNote = [big.length ? treeFileSkipText(f.name, big, '1GB') : '', plan.blocked.length ? `${plan.blocked[0].reason} (${plan.blocked.length}개 건너뜀)` : ''].filter(Boolean).join(' · ');
     const send = plan.ok.filter(r => !big.includes(r)), fileSkip = plan.blocked.length + big.length;
     const name = pick.numbered.has(rowKey(f)) ? numberedName(f.name, taken) : f.name;
     taken.push(name);
@@ -3244,7 +3247,7 @@ async function treeDev(mode, folders, dest, {asked = null} = {}) {
     const why = code ? (code.startsWith('w:') ? phoneWriteText(code.slice(2), {del: phone.state.del === true}) : errorText(code)) : '';
     const note = keptAll ? treeDevKeptText(devWhere(f.source)) : kept ? `${kept}개는 받았지만 원본을 휴지통으로 보내지 못해 그대로 있어요` : failed ? why : mode === 'move' ? TREE_DEV_MOVE_NOTE : '';
     notify(`${name}: ${treeDevDoneText(keptAll ? 'copy' : mode, {folders: 1 + tree.folders.length, files: landed.length, failed, skipped: fileSkip})}`,
-      {error: !!failed || !!kept, note: [why && keptAll ? why : '', note].filter(Boolean).join(' · '), record: false});
+      {error: !!failed || !!kept || !!skipNote, note: [skipNote, why && keptAll ? why : '', note].filter(Boolean).join(' · '), record: false});
   }
   if (pick.skipped && !pick.go.length) notify(xferDoneText(mode, {skipped: pick.skipped}), {record: false});
 }
@@ -3260,6 +3263,7 @@ async function treeUp(mode, folders, dest) {
   if (!pick) return;
   const scope = state.scope, taken = destRows.filter(d => d && !d.trashed).map(d => String(d.name));
   let doneFolders = 0, doneFiles = 0, skipped = pick.skipped;
+  const skipNotes = [];
   for (const f of pick.go) {
     const drop = f.source === DROP, tree = await treeRead(f, scope);
     if (state.scope !== scope) return;
@@ -3267,7 +3271,10 @@ async function treeUp(mode, folders, dest) {
     // 보낼 수 없는 파일: 크기 모름·쓸 수 없는 이름·한 파일 한도(기기에서 읽는 것 1GB, 끌어 놓은 파일 2GB). 건너뛰고 한 줄로.
     const max = drop ? UPLOAD_MAX_BYTES : PC_FILE_MAX;
     const bad = tree.files.filter(r => !Number.isSafeInteger(Number(r.size_bytes ?? NaN)) || Number(r.size_bytes) > max || !checkFileBase(String(r.name || '')).ok);
-    if (bad.length) notify(`${f.name}: ${bad.length}개는 보내지 않아요(크기를 모르거나 한 파일 ${drop ? '2GB' : '1GB'}가 넘거나 쓸 수 없는 이름)`, {error: true, record: false});
+    // 한 파일 크기 한도에 걸린 것은 그 이름으로, 나머지(크기 모름·쓸 수 없는 이름)는 개수로 — 끝 한 줄의 덧말로 모은다(알림이 차례로 덮이지 않게).
+    const tooBig = bad.filter(r => Number.isSafeInteger(Number(r.size_bytes ?? NaN)) && Number(r.size_bytes) > max), odd = bad.length - tooBig.length;
+    if (tooBig.length) skipNotes.push(treeFileSkipText(f.name, tooBig, drop ? '2GB' : '1GB'));
+    if (odd) skipNotes.push(`${f.name}: ${odd}개는 크기를 모르거나 쓸 수 없는 이름이라 보내지 않아요`);
     skipped += bad.length;
     let send = tree.files.filter(r => !bad.includes(r));
     const bigs = send.filter(r => upBig({size: r.size_bytes}));
@@ -3304,7 +3311,9 @@ async function treeUp(mode, folders, dest) {
   if (state.scope !== scope) return;
   await applyWrite({changed: [], removed: []}, [folderKey(dest.source, dest.parent)]);
   for (const p of panesOn()) if (p.where?.source === dest.source && (p.where.parent || null) === (dest.parent || null) && !p.query) await loadList(p, {quiet: true});
-  if (doneFolders) notify(treeDoneText(mode, {folders: doneFolders, files: doneFiles, skipped}), {record: false, ...(mode === 'move' ? {note: TREE_DEV_MOVE_NOTE} : {})});
+  const upNote = [...skipNotes, mode === 'move' ? TREE_DEV_MOVE_NOTE : ''].filter(Boolean).join(' · ');
+  if (doneFolders) notify(treeDoneText(mode, {folders: doneFolders, files: doneFiles, skipped}), {record: false, ...(upNote ? {note: upNote, error: !!skipNotes.length} : {})});
+  else if (skipNotes.length) notify(skipNotes.join(' · '), {error: true, record: false});
   else if (skipped && !pick.go.length) notify(xferDoneText(mode, {skipped}), {record: false});
   if (doneFiles) upPump();
 }
