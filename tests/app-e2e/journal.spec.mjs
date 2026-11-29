@@ -256,11 +256,11 @@ for(const width of [390,1280]){
   const row=page.locator('#journalRoot [data-journal-date]');
   await expect(row).toHaveCount(7);
   // HOME-업무일지홈 → FOLD-넓은화면 ④(S57-16): 머리줄 ‹ › 사이 날짜 칸은 요일·날짜 한 줄('수 11'). 400px 미만 접은 폰만 자리가 모자라 요일 글자를 숨긴다(읽기 이름에는 있음).
-  await expect(row.locator('.journal-weekday')).toHaveText(['월','화','수','목','금','토','일']);
+  await expect(row.locator('.journal-weekday')).toHaveText(['일','월','화','수','목','금','토']);
   // HOME-날짜줄고른날(S60-2): 요일은 날짜 위 두 줄이라 접은 폰(<400)에서도 숨기지 않는다.
   for(const w of await row.locator('.journal-weekday').all())await expect(w).toBeVisible();
   expect(await page.evaluate(()=>{const d=document.querySelector('#journalRoot [data-journal-days]');return d.previousElementSibling?.matches('[data-journal-prev]')&&d.nextElementSibling?.matches('[data-journal-next]');})).toBe(true);
-  await expect(row.locator('.journal-num')).toHaveText(['5','6','7','8','9','10','11']);
+  await expect(row.locator('.journal-num')).toHaveText(['4','5','6','7','8','9','10']); // WEEK-일요일시작: 일~토
   // 7칸이 한 줄(폰에서도).
   const ys=await row.evaluateAll(els=>els.map(e=>Math.round(e.getBoundingClientRect().y)));expect(new Set(ys).size).toBe(1);
   await expect(date(page,'2026-10-06')).toHaveAttribute('aria-current','date');
@@ -564,7 +564,7 @@ test('주 단위 넘기기: › 다음 주, ‹‹ 지난주(그 주 한 줄 점
  await expect(page.locator('#journalRoot [data-journal-dot]')).toHaveCount(0);
  await expect(page.locator('#journalRoot [aria-current="date"]')).toHaveCount(0);
  // 제목·선택은 누르자마자 바뀌고 그 주 읽기 요청은 그 뒤에 도착한다: 요청이 온 것을 기다린다.
- await expect.poll(()=>f.reads.some(q=>q.kind==='eq.work'&&q.journal_day==='gte.2026-10-12&lte.2026-10-18')).toBe(true);
+ await expect.poll(()=>f.reads.some(q=>q.kind==='eq.work'&&q.journal_day==='gte.2026-10-11&lte.2026-10-17')).toBe(true);
  await page.locator('#journalRoot [data-journal-prev]').click();await page.locator('#journalRoot [data-journal-prev]').click();
  await expect(page.locator('#journalRoot [data-journal-title]')).toHaveText('9월 29일 화요일');
  await expect(date(page,'2026-09-30').locator('[data-journal-dot]')).toBeVisible();

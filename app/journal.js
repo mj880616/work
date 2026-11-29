@@ -1180,7 +1180,8 @@ function loadWeek({shared = false, quiet = false} = {}) {
   if (changedOwner) hwpx?.close(); else if (mode === 'week') hwpx?.setWeek(start);
   const allKeys = shared ? Object.keys(readers) : ['events', 'calls', 'journalDrafts', 'upcoming', 'orgUpdates', 'projectUpdates', 'meetings', 'documents', 'sharePages', 'execRequests', 'weekDraft'];
   // 하루 화면: [주간 정리] 전용 읽기는 미뤄 둔다(startWeekReads). 주를 넘겨도 기억 읽기는 방문(sharedEpoch)에 묶여 있으므로 함께 넘긴다.
-  const defer = mode !== 'week', memoryRead = shared || changedOwner || (!!weekReads?.memory && weekReads.sharedRun === sharedRun);
+  const pendingMemory = !!weekReads?.memory && weekReads.sharedRun === sharedRun;
+  const defer = mode !== 'week', memoryRead = shared || changedOwner || pendingMemory;
   const keys = defer ? allKeys.filter(key => !WEEK_READS.includes(key)) : allKeys;
   weekReads = defer ? {run, sharedRun, scope, quiet, memory:memoryRead} : null;
   refreshing = quiet ? new Set([...keys, 'lines', ...(shared ? ['kinds'] : [])]) : new Set(); markRefreshing();
@@ -1192,7 +1193,7 @@ function loadWeek({shared = false, quiet = false} = {}) {
     loadKinds(sharedRun, scope, quiet);
     if (!defer) loadMemory(sharedRun, scope, quiet); else if (!quiet) memory = {status:'loading'};
     if (!quiet) memoryUi = {open:false, busy:false, status:'', error:false, undo:null, shown:memoryUi.shown};
-  }
+  } else if (!defer && pendingMemory) loadMemory(sharedRun, scope, quiet); // [하루]에서 미뤄 둔 기억 읽기: [주간 보고]로 와서 주가 바뀌어도(일요일 → 월요일 시작) 읽는다
   render();
   loadLines(run, scope, quiet);
   for (const key of keys) loadGroup(key, SHARED_KEYS.has(key) ? sharedRun : run, scope, quiet);
