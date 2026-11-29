@@ -48,7 +48,8 @@ test('자리·주인: 세 칸 맨 위 자리는 index.html에, 그리는 주인�
   assert.match(html, /<section id="teamView" class="view-panel hidden"><div data-orgbiz-tabs="team"><\/div><\/section>/);
   assert.match(html, /<section id="meetingsView" class="view-panel hidden">\s*<div data-orgbiz-tabs="meetings"><\/div>/);
   assert.match(html, /<div data-orgbiz-tabs="weekly" hidden><\/div>\s*<div id="journalRoot" class="journal"><\/div>/, '주간 보고는 업무일지 칸의 주간 쪽');
-  assert.match(read('app/loader-v2.js'), /import\('\.\/team\.js'\),[\s\S]{0,200}import\('\.\/org-biz-tabs\.js'\)\n  \]\);/);
+  // NAV-파일·읽기합침: 그 뒤에 폰 [파일]·[읽기] 하위 탭 줄 주인(menu-sub-tabs.js)이 같은 묶음으로 붙는다.
+  assert.match(read('app/loader-v2.js'), /import\('\.\/team\.js'\),[\s\S]{0,200}import\('\.\/org-biz-tabs\.js'\),[\s\S]{0,200}import\('\.\/menu-sub-tabs\.js'\)\n  \]\);/);
   const dom = read('app/org-biz-tabs.js');
   assert.match(dom, /if \(slot\) slot\.hidden = view !== 'weekly';/, '업무일지 칸의 탭 줄은 [주간 보고]일 때만');
   assert.match(dom, /window\.addEventListener\('kptu:view-changed', event => placeHome\(event\.detail\?\.view\)\);/);

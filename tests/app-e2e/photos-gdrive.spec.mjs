@@ -361,7 +361,8 @@ for (const width of [412, 840, 1280]) {
   test(`새 작업공간 ${width}px: 구글 드라이브 칩 '연결 전' + [연결], 메뉴에 [파일]`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
     const { state } = await fixture(page, { features: [], status: { ok: false, error: 'drive_not_connected' }, statusCode: 424, prefs: { photo_sources_pc: { onedrive: true, gdrive: true, phone: true } } });
-    const files = width <= 760 ? page.locator('#mobileMenu nav').getByRole('button', { name: '파일', exact: true }) : page.locator('#appView>.app-nav').getByRole('link', { name: '파일', exact: true });
+    // NAV-파일·읽기합침: 새 작업공간 폰은 [파일]이 하단바 칸(옛 자료실 자리)이다.
+    const files = width <= 760 ? page.locator('#appView .mobile-tabs').getByRole('button', { name: '파일', exact: true }) : page.locator('#appView>.app-nav').getByRole('link', { name: '파일', exact: true });
     if (width > 760) await expect(files).toBeVisible();
     await openPhotos(page, width);
     await expect.poll(() => ids(page)).toEqual(['O1', 'O2', 'O3']);
@@ -370,8 +371,8 @@ for (const width of [412, 840, 1280]) {
     await expect(noteEl.getByRole('button', { name: '구글 드라이브 연결', exact: true })).toBeVisible();
     if (process.env.SHOT_DIR) await page.screenshot({ path: `${process.env.SHOT_DIR}/photos-new-${width}.png` });
     if (width <= 760) {
-      await page.locator('#mobileMenuTab').click();
       await expect(files).toBeVisible();
+      await page.locator('#mobileMenuTab').click();
       if (process.env.SHOT_DIR) await page.screenshot({ path: `${process.env.SHOT_DIR}/menu-new-${width}.png` });
     }
     expect(state.gd.map(b => b.action)).toEqual(['status']);

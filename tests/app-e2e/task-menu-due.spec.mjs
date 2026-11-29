@@ -84,9 +84,9 @@ test('폰 412: ⋯ → [기한 바꾸기] → [내일], 줄 밀기 칸은 [완�
   // S70-65 UI-밀기메뉴통일(명진 11/26 08:16 가안): 줄 밀기 왼쪽 칸은 [완료][수정][삭제] — [기한]은 밀기에서 빠지고 ⋯ [기한 바꾸기](위)로만.
   const line=page.locator('#gtTaskBody [data-google-task="a"]');
   await swipe(line,-90);
-  const ends=page.locator('#gtTaskBody .row-swipe-acts [data-row-swipe-act="end"]'); // 칸은 줄 바로 앞 형제(row-swipe.js)
+  const ends=page.locator('#gtTaskBody .row-swipe-acts [data-row-swipe-act="end"]'); // 칸은 줄 바로 뒤 형제(row-swipe.js, ROW-밀기칸작게)
   await expect(ends).toHaveCount(3);
-  await expect(ends).toHaveText(['완료','수정','삭제']);
+  await expect.poll(()=>ends.evaluateAll(els=>els.map(e=>e.getAttribute('aria-label')))).toEqual(['완료','수정','삭제']); // ROW-밀기칸작게: 그림만
   await expect(page.locator('#gtTaskBody [data-row-swipe-key="due"]')).toHaveCount(0);
   await swipe(line,60); await expect(ends).toHaveCount(0);
   await page.evaluate(()=>document.querySelectorAll('#gtTaskBody details').forEach(d=>{d.open=true}));

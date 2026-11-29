@@ -46,9 +46,9 @@ test('붙이기 결과 글', () => {
 
 test('빼기 글: 사진·자료, 원본은 그대로라고 말한다', () => {
   assert.equal(detachAsk('현장.jpg', 'photo').text, '“현장.jpg”을(를) 이 보고에서 뺄까요?');
-  assert.equal(detachAsk('a.pdf').note, '자료와 파일은 자료실·Drive에 그대로 있고, 이 보고에 붙은 표시만 풀려요.');
+  assert.equal(detachAsk('a.pdf').note, '자료와 파일은 업무 자료·Drive에 그대로 있고, 이 보고에 붙은 표시만 풀려요.');
   assert.match(detachAsk('a', 'photo').note, /^사진과 파일은/);
-  assert.equal(detachDone('photo'), '이 보고에서 뺐어요. 사진은 자료실에 그대로 있어요.');
+  assert.equal(detachDone('photo'), '이 보고에서 뺐어요. 사진은 업무 자료에 그대로 있어요.');
 });
 
 test('붙이기는 내 작업공간 + 아직 안 붙은 줄만 바꾸고 파일을 올리지 않는다(화면 코드 모양)', () => {

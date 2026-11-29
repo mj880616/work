@@ -293,8 +293,14 @@ export async function start(page, width, opts) {
 // S51-18: 폴드 칸은 600px부터(공용 판정 screen-width.mjs). 앱 틀(하단바 메뉴)은 지금처럼 760px 이하라 600~760은 폰 틀 메뉴로 연다.
 export async function openFiles(page, width, { two = false } = {}) {
   if (width <= 760) {
-    await page.locator('#mobileMenuTab').click();
-    await page.locator('#mobileMenu nav button:visible', { hasText: '파일' }).click();
+    // NAV-파일·읽기합침: [파일]은 새 계정 하단바 칸(옛 자료실 자리), 메뉴 구성을 저장한 계정은 [메뉴] 창 칸.
+    await expect(page.locator('#appView')).toHaveClass(/kptu-ui-ready/, { timeout: 20000 }); // 새로고침 직후에도 메뉴 구성이 다 그려진 뒤 칸을 고른다
+    const tab = page.locator('#appView .mobile-tabs [data-menu-id="files"]:visible');
+    if (await tab.count()) await tab.click();
+    else {
+      await page.locator('#mobileMenuTab').click();
+      await page.locator('#mobileMenu nav button:visible', { hasText: '파일' }).click();
+    }
   } else await page.locator('#appView>.app-nav').getByRole('link', { name: '파일', exact: true }).click();
   await expect(page.locator('#filesView')).toBeVisible();
   await expect.poll(() => new URL(page.url()).searchParams.get('view')).toBe('files');

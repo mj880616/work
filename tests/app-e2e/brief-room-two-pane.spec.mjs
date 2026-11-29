@@ -236,7 +236,7 @@ for (const [label, width, height] of [['phone-390', 390, 844], ['fold-690', 690,
     // ② [+] 작은 메뉴 두 항목.
     await briefAdd(page).click();
     await expect(briefAddMenu(page)).toBeVisible();
-    await expect(briefAddMenu(page).getByRole('button')).toHaveText(['자료실에서 선택', '파일 업로드']);
+    await expect(briefAddMenu(page).getByRole('button')).toHaveText(['업무 자료에서 선택', '파일 업로드']);
     await page.keyboard.press('Escape');
     await expect(briefAddMenu(page)).toBeHidden();
     // ③ [⋯]: 폰은 정렬 + 글자 크기, 두 칸 폭(보기가 오른쪽에 열림)은 글자 크기 없음(보기 머리 줄 하나).
@@ -296,7 +296,7 @@ test('BRIEF-밀기메뉴 폰 390: 브리핑 룸 줄 왼쪽 밀기 = 메뉴 칸 [
   const ends = list(page).locator('[data-row-swipe-act="end"]');
   // 끝까지 밀어도 칸만 펼쳐진다.
   await expect(async () => { await swipeRow(row(page, 2), -430); await expect(ends.first()).toBeVisible({ timeout: 1000 }); }).toPass({ timeout: 15000 });
-  await expect(ends.locator('.row-swipe-tx')).toHaveText(['수정', '삭제']);
+  await expect.poll(() => ends.evaluateAll(els => els.filter(e => !e.classList.contains('row-swipe-half')).map(e => e.getAttribute('aria-label')))).toEqual(['수정', '삭제']);
   await page.waitForTimeout(400);
   await expect(page.locator('.kptu-ask')).toHaveCount(0);
   expect(briefDeletes).toEqual([]);

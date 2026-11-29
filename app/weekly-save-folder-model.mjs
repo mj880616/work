@@ -114,11 +114,11 @@ const topic = kind => NAME[kind] + (batchim(NAME[kind]) ? '은' : '는');
 const object = kind => NAME[kind] + (batchim(NAME[kind]) ? '을' : '를');
 export const WEEKLY_FOLDER_TEXT = Object.freeze({
   ask: path => `주간 보고 파일을 ‘${path}’ 폴더에 모을까요?`,
-  askPick: '주간 보고 파일을 모을 자료실 폴더를 선택할까요?',
+  askPick: '주간 보고 파일을 모을 업무 자료 폴더를 선택할까요?',
   put: path => `주간 보고 파일을 ‘${path}’ 폴더에 넣었어요.`,
   chosen: path => `앞으로 주간 보고 파일은 ‘${path}’ 폴더에 넣어요.`,
   askKind: (kind, path) => `앞으로 ${topic(kind)} ‘${path}’ 폴더에 넣을까요?`,
-  askPickKind: kind => `${object(kind)} 넣을 자료실 폴더를 선택할까요?`,
+  askPickKind: kind => `${object(kind)} 넣을 업무 자료 폴더를 선택할까요?`,
   putKind: (kind, path) => `${object(kind)} ‘${path}’ 폴더에 넣었어요.`,
   chosenKind: (kind, path) => `앞으로 ${topic(kind)} ‘${path}’ 폴더에 넣어요.`,
   menu: kind => `${NAME[kind]} 저장 폴더`,
@@ -126,5 +126,5 @@ export const WEEKLY_FOLDER_TEXT = Object.freeze({
   menuOff: (kind, name) => `‘${name}’ 폴더가 더 이상 ${NAME[kind]} 저장 폴더가 아니에요. 다음 저장 때 다시 물어요 ·`,
   menuFailed: '저장 폴더를 바꾸지 못했어요. 잠시 뒤 다시 해 주세요.',
   saveFailed: '저장 폴더를 저장하지 못했어요. 다시 시도해 주세요.',
-  putFailed: '주간 보고 파일을 폴더에 넣지 못했어요. 자료실에서 옮겨 주세요.',
+  putFailed: '주간 보고 파일을 폴더에 넣지 못했어요. 업무 자료에서 옮겨 주세요.',
 });

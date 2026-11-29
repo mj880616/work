@@ -195,7 +195,7 @@ async function mrdDetachDocumentById(id,docs,{button=null,anchor=null}={}){
   const changed=()=>window.dispatchEvent(new CustomEvent('kptu:documents-changed',{detail:{project_id:meeting.project_id||null,meeting_id:meeting.id}}));
   try{
     const rows=await mrdApi(at(meeting.id,'eq.'+encodeURIComponent(meeting.id)),{method:'PATCH',body:{meeting_id:null,updated_at:new Date().toISOString()},prefer:'return=representation'});
-    if(!Array.isArray(rows)||rows.length!==1||rows[0]?.id!==id||rows[0]?.meeting_id!==null)throw new Error('뺀 결과를 확인하지 못했어요. 자료실에서 확인해 주세요.');
+    if(!Array.isArray(rows)||rows.length!==1||rows[0]?.id!==id||rows[0]?.meeting_id!==null)throw new Error('뺀 결과를 확인하지 못했어요. 업무 자료에서 확인해 주세요.');
     changed();
     offerUndoNotice({text:detachDone(kind),onUndo:async()=>{
       if(mrdDeleteScope()?.workspace!==scope.workspace)return {status:'stale'};
@@ -205,7 +205,7 @@ async function mrdDetachDocumentById(id,docs,{button=null,anchor=null}={}){
       catch{return {status:'failed',message:'되돌리지 못했어요. 보고를 다시 열어 확인해 주세요.'}}
     }});
     return true;
-  }catch(e){notify(e?.message||'자료를 빼지 못했어요.',{error:true,note:'아무것도 바뀌지 않았을 수 있어요. 자료실에서 확인해 주세요.'});return false}
+  }catch(e){notify(e?.message||'자료를 빼지 못했어요.',{error:true,note:'아무것도 바뀌지 않았을 수 있어요. 업무 자료에서 확인해 주세요.'});return false}
   finally{mrdDetaching=false;if(button)button.disabled=false}
 }
 // S67-39 요청 A: 자료 칸 [+] = 작은 메뉴 [기기에서 올리기](지금까지의 자료실 올리기 창)·[자료실에서 선택](이미 있는 자료를 이 보고에 붙임, 다시 올리기 없음).
@@ -246,7 +246,7 @@ function mrdRenderPhotos(photos,allDocs){
 }
 async function mrdEnsureLibrary(fail){
   const loader=window.KPTUViewLoader;
-  try{if(!loader?.load)throw new Error('no loader');if(!loader.isLoaded?.('library'))await loader.load('library');if(!(await window.__KPTU_LIBRARY_UPLOAD_READY__))throw new Error('not ready')}catch{fail('자료실을 불러오지 못했어요.');return false}
+  try{if(!loader?.load)throw new Error('no loader');if(!loader.isLoaded?.('library'))await loader.load('library');if(!(await window.__KPTU_LIBRARY_UPLOAD_READY__))throw new Error('not ready')}catch{fail('업무 자료를 불러오지 못했어요.');return false}
   return true;
 }
 let mrdPhotoBusy=false,mrdPhotoChain=Promise.resolve();
@@ -542,7 +542,7 @@ function mrdDropReport(ev){
   if(ev.type==='queued'){mrdDropNote(job,null);for(const f of job.files)mrdDropOwner.set(f,t.id);mrdPaintDropRows();mrdDropStatus(t,ev.ahead?`앞서 놓은 파일 다음에 올려요(${job.files.length}개).`:'');return}
   if(ev.type==='uploading'){mrdDropStatus(t,'');return} // 진행은 회의자료 칸 올리기 줄(막대·%) 하나
   if(ev.type==='reading'){mrdDropStatus(t,'','status',`결과 파일 본문 ${waitInlineHtml()}`);return}
-  if(ev.type==='blocked'){mrdDropNote(job,{text:`파일 ${job.files.length}개 못 올렸어요`,note:'자료실을 불러오지 못했어요. 잠시 후 다시 올려 주세요.',error:true,ms:0,actions:[{label:'다시 업로드',aria:'못 올린 파일 다시 업로드',run:()=>mrdDropQueue().retry(job)}]});mrdDropStatus(t,'');return}
+  if(ev.type==='blocked'){mrdDropNote(job,{text:`파일 ${job.files.length}개 못 올렸어요`,note:'업무 자료를 불러오지 못했어요. 잠시 후 다시 올려 주세요.',error:true,ms:0,actions:[{label:'다시 업로드',aria:'못 올린 파일 다시 업로드',run:()=>mrdDropQueue().retry(job)}]});mrdDropStatus(t,'');return}
   if(ev.type!=='done')return;
   if(ev.sent){if(t.project_id)window.KPTUDriveSummary?.saved?.();window.dispatchEvent(new CustomEvent('kptu:documents-changed',{detail:{project_id:t.project_id||null,meeting_id:t.id}}))}
   for(const f of job.failed.keys())setUploadRetry(f,()=>mrdDropQueue().retry(job));

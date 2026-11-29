@@ -373,7 +373,7 @@ ${done?`<p class="basket-manual-hint">이미 연결된 곳 ${done}곳은 선택�
     let filed=null;
     if(filing){
       setBusy(true);link.status='자료로 넣는 중…';paint();
-      try{filed=await fileDocs.put({projectId:into.project?.id||null,organizationId:into.organization?.id||null,projectName:into.project?.name||'',organizationName:into.organization?.name||''},current);}catch{filed={ok:false,kind:'unknown',message:'자료로 넣었는지 확인하지 못했어요. 자료실에서 먼저 확인해 주세요.'};}
+      try{filed=await fileDocs.put({projectId:into.project?.id||null,organizationId:into.organization?.id||null,projectName:into.project?.name||'',organizationName:into.organization?.name||''},current);}catch{filed={ok:false,kind:'unknown',message:'자료로 넣었는지 확인하지 못했어요. 업무 자료에서 먼저 확인해 주세요.'};}
       setBusy(false);
       if(!current())return;
       // Nothing linked and the files did not go in: keep the panel so the person can try again (sending is idempotent).

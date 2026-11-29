@@ -551,7 +551,7 @@ export function weeklyReportText(model) {
 // ---- screen (called by journal.js only) ----
 export const FILE_TAG = '자료';
 export const HAND_NOTES_LABEL = '내 메모';
-export const NOTE_PARTS = Object.freeze([['lines', '한 줄'], ['tasks', '끝낸 할 일'], ['due', '할 일 예정'], ['docs', '자료실 새 자료'], ['shares', '공유 페이지'], ['memos', '기타 메모']]);
+export const NOTE_PARTS = Object.freeze([['lines', '한 줄'], ['tasks', '끝낸 할 일'], ['due', '할 일 예정'], ['docs', '업무 자료 새 자료'], ['shares', '공유 페이지'], ['memos', '기타 메모']]);
 // 1. 2) 주요 일정: 기준은 weekly-major-schedule.mjs 한 곳(WEEKLY-주요일정기준, 명진 11/01 확정). 화면 안내 문구는 두지 않는다 — 적는 칸·기준 제안은
 // 수기 표(weekly-hq-schedule.js)가 그린다.
 // 머리 줄은 날짜 범위만(사용자 11/29 06:46 "· 다음 주 월요일부터 2주 문구는 불필요", weekly-tidy.md ⑤ A-3). 한글 파일 글은 따로(scheduleForm).
@@ -597,7 +597,7 @@ export function renderWeekly(host, model, esc, orgUi = {}, execUi = {}, memoryUi
     const tag = el('span', 'journal-file-tag', FILE_TAG); tag.dataset.journalFileTag = ''; li.append(tag, ' ');
     if (fileUi.editing === item.file.id) { li.append(fileEditForm(item)); return; }
     const open = el('button', 'journal-file-open', text); open.type = 'button'; open.dataset.journalWeeklyFileOpen = item.file.id;
-    open.setAttribute('aria-label', `${text} (자료실에서 열기)`); li.append(open);
+    open.setAttribute('aria-label', `${text} (업무 자료에서 열기)`); li.append(open);
     if (item.file.same > 1) { const n = el('span', 'journal-file-note', `같은 파일 ${item.file.same}번`); n.dataset.journalFileSame = ''; li.append(' ', n); }
     if (item.file.verdict === 'similar') { const n = el('span', 'journal-file-note', '비슷한 기록 있음'); n.dataset.journalFileSimilar = ''; li.append(' ', n); }
     if (item.file.kept) { const n = el('span', 'journal-file-note', '넣음'); n.dataset.journalFileKept = ''; li.append(' ', n); }
@@ -650,7 +650,8 @@ export function renderWeekly(host, model, esc, orgUi = {}, execUi = {}, memoryUi
   // 절 제목 = '내 양식' 글(model.titles, ⑤-3b). 양식을 아직 못 읽었으면 제목은 비고(aria-busy) 읽히면 다시 그려진다.
   const T = model.titles ?? null, title = key => T?.[key] ?? '';
   const heading = (level, cls, text) => { const h = el(level, cls, text); if (!text) h.setAttribute('aria-busy', 'true'); return h; };
-  const block = (key, title, level = 'h5', add = false) => { const box = el('section', add ? 'journal-weekly-part journal-part-has-add' : 'journal-weekly-part'); box.dataset.journalWeekly = key; box.append(heading(level, 'journal-weekly-sub', title)); return box; };
+  // WEEKLY-일정머리줄(weekly-tidy.md ⑤ A3 '굵은 글자 없음'): 제목이 날짜 범위인 묶음(range)은 1) 제목 단계가 아니라 흐린 보통 굵기 작은 글자 — 모양은 journal.css .journal-weekly-range 한 곳.
+  const block = (key, title, level = 'h5', add = false, range = false) => { const box = el('section', add ? 'journal-weekly-part journal-part-has-add' : 'journal-weekly-part'); box.dataset.journalWeekly = key; box.append(heading(level, range ? 'journal-weekly-sub journal-weekly-range' : 'journal-weekly-sub', title)); return box; };
   const chapter = (key, title) => { const box = el('section', 'journal-weekly-chapter'); box.dataset.journalWeeklyChapter = key; box.append(heading('h4', 'journal-heading', title)); return box; };
   const empty = (text = '없음') => emptyEl(text, {attrs: 'data-journal-weekly-empty'});
 
@@ -773,7 +774,7 @@ export function renderWeekly(host, model, esc, orgUi = {}, execUi = {}, memoryUi
   // 5. 주요 일정: the two weeks from the next Monday in the form's cells; vacations as one line under the table.
   const five = chapter('calendar', title('calendar'));
   const c = model.calendarView ?? model.calendar;
-  const cal = block('calendar', c.days?.length ? rangeTitle(c) : '다음 주 월요일부터 2주', 'h5', true);
+  const cal = block('calendar', c.days?.length ? rangeTitle(c) : '다음 주 월요일부터 2주', 'h5', true, true);
   // 손으로 더한 줄 자리([+ 추가]·고치기 칸 — weekly-hand-lines.js, journal.js가 붙임). node 시험에서는 빈 자리.
   const handSlot = slotEl('journal-hand-slot journal-part-slot', 'data-journal-hand-slot', 'calendar');
   if (!status(cal, c, '달력 일정') && !c.failed.length) {

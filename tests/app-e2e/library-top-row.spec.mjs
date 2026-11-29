@@ -57,13 +57,13 @@ for(const width of [390,884,1440])test(`자료실 ${width}: 찾기는 맨 위 �
     // 폰: 앱 머리 줄 = 제목 '자료실' ……… ⌕ + ⋯. 고르기 줄은 그 아래.
     await expect(page.locator('#appView > .mobile-shell-header')).toBeVisible();
     const head='.mobile-shell-header [data-mobile-view-name]',open='.mobile-shell-header .sf-open';
-    expect(m[head].text).toBe('자료실');
+    expect(m[head].text).toBe('업무 자료');
     for(const sel of [open,'#newDocumentBtn','#libraryTopMenuBtn'])same(head,sel);
     expect(m[open].right).toBeLessThanOrEqual(m['#newDocumentBtn'].x);expect(m['#newDocumentBtn'].right).toBeLessThanOrEqual(m['#libraryTopMenuBtn'].x);
     expect(m['#libraryGroupBy'].mid).toBeGreaterThan(m[head].mid+16);
     // ⌕ → 머리 줄에 '자료실에서 찾기' 칸. 쓰는 글자로 목록을 거르고, Esc는 글자를 비운다.
     const find=await screenFind(page);
-    await expect(find).toBeVisible();await expect(find).toBeFocused();await expect(find).toHaveAttribute('placeholder','자료실에서 찾기');
+    await expect(find).toBeVisible();await expect(find).toBeFocused();await expect(find).toHaveAttribute('placeholder','업무 자료에서 찾기');
     const fb=await find.boundingBox(),mb=await page.locator('#libraryTopMenuBtn').boundingBox();expect(Math.abs((fb.y+fb.height/2)-(mb.y+mb.height/2))).toBeLessThan(3);expect(fb.x+fb.width).toBeLessThanOrEqual(mb.x);
     expect(await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(1);
     await find.fill('결의');expect(await shownDocs(page)).toEqual(['a-2']);
@@ -71,7 +71,7 @@ for(const width of [390,884,1440])test(`자료실 ${width}: 찾기는 맨 위 �
     expect(await shownDocs(page)).toEqual(['a-1','a-2','n-1']);
   }else{
     // PC 틀(S71-59 UI-화면메뉴안으로): 찾기는 상단 줄 칸, [+][⋯]는 맨 위 줄이 아니라 본문 첫 줄 [사업영역 ▾][분류 ▾] …… [+][⋯] 오른쪽 끝.
-    const find=await screenFind(page);await expect(find).toHaveAttribute('placeholder','자료실에서 찾기');
+    const find=await screenFind(page);await expect(find).toHaveAttribute('placeholder','업무 자료에서 찾기');
     for(const sel of ['#newDocumentBtn','#libraryTopMenuBtn'])same('#libraryGroupBy',sel);
     await expect(page.locator('#appView>.app-topline :is(#newDocumentBtn,#libraryTopMenuBtn)')).toHaveCount(0);
     expect(m['#libraryCategoryPick'].right).toBeLessThanOrEqual(m['#newDocumentBtn'].x);expect(m['#newDocumentBtn'].right).toBeLessThanOrEqual(m['#libraryTopMenuBtn'].x);
@@ -140,7 +140,7 @@ test('자료실 폰 390: 머리 줄 ⌕로 찾기 칸을 펼치고, 비운 채 E
   test.setTimeout(60000);
   const {errors}=await bootLibrary(page,390,{folders:FOLDERS,items:ITEMS,docs:DOCS});
   const head=page.locator('#appView > .mobile-shell-header'),open=head.locator('.sf-open'),name=head.locator('[data-mobile-view-name]');
-  await expect(page.locator('#gsScreenInput')).toBeHidden();await expect(name).toHaveText('자료실');
+  await expect(page.locator('#gsScreenInput')).toBeHidden();await expect(name).toHaveText('업무 자료');
   let find=await screenFind(page);await find.fill('요구');
   expect(await shownDocs(page)).toEqual(['a-1']);await expect(name).toBeHidden();
   // 글자를 지워도 칸에 있는 동안은 펼친 채.

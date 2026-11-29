@@ -32,7 +32,7 @@ test('⑤ PC 1280: 왼쪽 메뉴 줄은 화면 주소 링크 — 그냥 누르�
  await expect(nav(page).getByRole('link',{name:'노트',exact:true})).toHaveAttribute('href','./?view=basket&pane=note');
  // 그냥 누르기: 같은 탭에서 화면만 바뀐다(페이지를 새로 읽지 않음).
  await page.evaluate(()=>{window.__samePage=1});
- await nav(page).getByRole('link',{name:'자료실',exact:true}).click();
+ await nav(page).getByRole('link',{name:'업무 자료',exact:true}).click();
  await expect(page.locator('#libraryView')).toBeVisible();await expect(page).toHaveURL(/view=library/);
  expect(await page.evaluate(()=>window.__samePage)).toBe(1);
  // Ctrl+누르기: 새 탭에 그 화면 주소, 이 탭은 자료실 그대로.
@@ -64,7 +64,7 @@ test('② PC 1280: Ctrl+K와 / 는 상단 줄 검색칸으로, 글 쓰는 칸 �
 
 test('② PC 1280: 첫 Tab은 [본문으로 가기], Enter면 지금 화면으로 커서',async({page})=>{
  const errors=await open(page);
- await nav(page).getByRole('link',{name:'자료실',exact:true}).click();await expect(page.locator('#libraryView')).toBeVisible();
+ await nav(page).getByRole('link',{name:'업무 자료',exact:true}).click();await expect(page.locator('#libraryView')).toBeVisible();
  const skip=page.locator('[data-skip-main]');
  // 문서에서 맨 처음 누를 수 있는 것이 [본문으로 가기]다(첫 Tab).
  expect(await page.evaluate(()=>document.querySelector('body a[href],body button,body input,body [tabindex]')?.hasAttribute('data-skip-main'))).toBe(true);
@@ -82,9 +82,10 @@ test('② PC 1280: 첫 Tab은 [본문으로 가기], Enter면 지금 화면으�
 test('② PC 1280: 목록 ↑↓는 위·아래 줄로, role="button" 줄의 Enter는 그 줄을 연다; 옆으로 놓인 단추는 ↑↓로 옮기지 않는다',async({page})=>{
  const errors=await open(page);
  // 왼쪽 메뉴도 목록이다.
- const lib=nav(page).getByRole('link',{name:'자료실',exact:true});
+ // NAV-파일·읽기합침: 운영자 저장 구성의 위 메뉴 [브리핑 룸] 바로 아래 줄은 [사진].
+ const lib=nav(page).getByRole('link',{name:'브리핑 룸',exact:true});
  await lib.focus();await page.keyboard.press('ArrowDown');
- await expect(nav(page).getByRole('link',{name:'파일',exact:true})).toBeFocused();
+ await expect(nav(page).getByRole('link',{name:'사진',exact:true})).toBeFocused();
  await page.keyboard.press('ArrowUp');await expect(lib).toBeFocused();
  // 화면 안 목록(누를 수 있는 줄, 줄 안 단추)과 옆으로 놓인 단추 한 줄.
  await page.evaluate(()=>{

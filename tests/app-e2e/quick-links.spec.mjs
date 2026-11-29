@@ -47,7 +47,8 @@ for(const width of [1280,1440]){
   await expect(row(page)).toBeVisible();await expect(row(page)).toHaveText(/자주 가는 링크\s*›/);
   // UI-사이드바링크아래: the row sits at the very bottom of the sidebar, after the spacer, with empty space between the menu and it.
   // CALL·TG: [통화]·[텔레그램 소식]·[아스날](주소 개편 ②)이 빈 공간과 이 줄 사이에 있다(맨 아래 묶음).
-  expect(await row(page).evaluate(el=>{const a=el.previousElementSibling,b=a?.previousElementSibling,c=b?.previousElementSibling;return [c?.dataset.view,b?.dataset.view,a?.dataset.view,c?.previousElementSibling?.classList.contains('sidebar-spacer')]})).toEqual(['calls','telegram','arsenal',true]);
+  // NAV-파일·읽기합침: 처음 구성의 맨 아래 묶음은 비어(통화·텔레그램은 계정 메뉴, 아스날은 [읽기] 안) 빈 공간 바로 다음이 이 줄이다.
+  expect(await row(page).evaluate(el=>el.previousElementSibling?.classList.contains('sidebar-spacer'))).toBe(true);
   const hwp0=await page.locator('#appView>.app-nav [data-view="brief"]').boundingBox(),nav0=await page.locator('#appView>.app-nav').boundingBox();
   const r=await row(page).boundingBox();
   expect(r.y).toBeGreaterThan(hwp0.y+hwp0.height+40);

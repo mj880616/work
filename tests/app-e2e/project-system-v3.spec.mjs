@@ -1151,7 +1151,7 @@ test('TRASH 줄 밀기 412: 왼쪽 밀기 [되살리기]·[영구 삭제] 칸, �
   await expect(ends).toHaveCount(2);
   await expect(ends.nth(0)).toHaveAttribute('data-row-swipe-key','restore');
   await expect(ends.nth(1)).toHaveAttribute('data-row-swipe-key','purge');
-  await expect(ends.locator('.row-swipe-tx')).toHaveText(['되살리기','영구 삭제']);
+  await expect.poll(() => ends.evaluateAll(els => els.filter(e => !e.classList.contains('row-swipe-half')).map(e => e.getAttribute('aria-label')))).toEqual(['되살리기','영구 삭제']);
   await expect(list.locator('[data-ps3-trash-row="solo-1"] [data-ps3-trash-restore]')).toHaveText('되살리기');
   expect(state.trash.items.some(x=>x.id==='solo-1')).toBe(true);
   await tap(list.locator('[data-row-swipe-key="purge"]'));
@@ -1221,9 +1221,9 @@ test('TRASH-다른삭제 3단계: 휴지통 탭에 자료실 폴더가 프로젝
   await expect(button).toHaveText('휴지통 2');
   await button.click();
   await expect(page.locator('#ps3ArchiveHeading')).toHaveText('휴지통');
-  await expect(page.locator('[data-ps3-archive-hint]')).toContainText('자료실 폴더');
+  await expect(page.locator('[data-ps3-archive-hint]')).toContainText('업무 자료 폴더');
   const first=page.locator('[data-ps3-trash-row="lf-t1"]'),second=page.locator('[data-ps3-trash-row="lf-t2"]');
-  await expect(first).toContainText('합성 폴더');await expect(first).toContainText('자료실 폴더');await expect(first).toContainText('합성 사업');await expect(first).toContainText('하위 2개');await expect(first).toContainText('자료 5개');
+  await expect(first).toContainText('합성 폴더');await expect(first).toContainText('업무 자료 폴더');await expect(first).toContainText('합성 사업');await expect(first).toContainText('하위 2개');await expect(first).toContainText('자료 5개');
   await expect(second).toContainText('사업영역 없음');
   // 위 폴더가 아직 휴지통이면 먼저 되돌리라고 안내하고 [되돌리기]는 막힌다.
   await expect(second).toContainText('상위 폴더를 먼저 되돌려 주세요');await expect(second.locator('[data-ps3-trash-restore]')).toBeDisabled();
@@ -1284,7 +1284,7 @@ test('TRASH-화면2: 프로젝트 휴지통만 준비되고 담당조직·사업
   await clickView(page,'projects');
   await page.locator('#ps3ArchiveBtn').click();
   await expect(page.locator('[data-ps3-trash-row="main-1"]')).toBeVisible();
-  await expect(page.locator('[data-ps3-trash-pending]')).toHaveText('담당조직·사업 보고·자료실 폴더·노트·잊지 말기·공유 페이지 휴지통은 준비 중입니다.');
+  await expect(page.locator('[data-ps3-trash-pending]')).toHaveText('담당조직·사업 보고·업무 자료 폴더·노트·잊지 말기·공유 페이지 휴지통은 준비 중입니다.');
 });
 
 test('TRASH 2단계: 휴지통 함수가 아직 없으면 삭제는 지금 문구로 바로 지워지고 휴지통 자리에는 준비 중만 보인다',async({page})=>{

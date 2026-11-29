@@ -199,7 +199,7 @@ test('내 기록 백업: 자동 백업 스위치는 서버 저장(다시 열어�
   await expect(p.locator('.sl-group-title')).toHaveText('백업할 것');
   await expect(p.locator('label:has([data-rb-auto]) .sl-desc')).toHaveText('앱을 열 때 · 최근 4주만 남겨요');
   await expect(p.locator('[data-rb-folder]')).toHaveAttribute('href', FOLDER);
-  await expect(p.locator('.sl-note')).toHaveText('일정·할 일은 구글에, 자료실 파일은 내 드라이브에 이미 있어요');
+  await expect(p.locator('.sl-note')).toHaveText('일정·할 일은 구글에, 업무 자료 파일은 내 드라이브에 이미 있어요');
   await p.locator('label:has([data-rb-auto])').click();
   await expect.poll(() => state.viewPrefs?.record_backup?.auto).toBe(true);
   await p.locator('label:has([data-rb-kind="reports"])').click();

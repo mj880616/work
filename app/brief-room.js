@@ -245,7 +245,7 @@ tools.innerHTML='<button type="button" class="icon-btn br-tool br-top-more" data
   +'<button type="button" class="icon-btn br-tool br-top-add" data-br-top-add aria-haspopup="true" aria-expanded="false" aria-controls="brAddMenu" aria-label="자료 넣기" title="자료 넣기"></button>';
 const addButton=()=>tools.querySelector('[data-br-top-add]');
 // [+] 작은 메뉴: 자료실에서 선택(공용 고르기 창 — 다시 올리지 않고 연결만) · 파일 업로드(자료실 등록 창, '브리핑 요청함' 폴더). 메뉴 줄 글자는 클립 없이(ui-words 업로드).
-const ADD_ITEMS=Object.freeze([{act:'lib',label:'자료실에서 선택'},{act:'file',label:'파일 업로드'}]);
+const ADD_ITEMS=Object.freeze([{act:'lib',label:'업무 자료에서 선택'},{act:'file',label:'파일 업로드'}]);
 const addMenu=createAnchoredMenu({id:'brAddMenu',className:'topline-add-menu br-add-menu',label:'자료 넣기',historyKey:'kptuBriefAddMenu',key:()=>'add',boxWidth:180,
   render:()=>ADD_ITEMS.map(i=>`<button type="button" class="row-act" data-br-add-act="${i.act}"${i.act==='lib'?' aria-haspopup="dialog"':''}>${i.label}</button>`).join(''),
   onAction:button=>{const a=button.dataset.brAddAct,at=addButton();if(a==='lib'&&at)void openLibraryPick(at);else if(a==='file')void add()}});
@@ -573,7 +573,7 @@ async function moveDocs(ids,to,anchor=null){
   // 브리핑 폴더 밖 자료(자료실 ⋯에서 받았거나 [자료실에서 선택]으로 고른 것) 중 자료실의 다른 폴더에 든 것만 센다.
   const outside=now.filter(id=>!state.itemFolder.has(id));let elsewhere=0;
   try{if(outside.length){const got=await api(`/rest/v1/app_library_folder_items?workspace_id=eq.${enc(ws())}&document_id=in.(${outside.slice(0,100).map(enc).join(',')})&select=document_id`);elsewhere=Array.isArray(got)?got.length:0}}catch{}
-  if(elsewhere&&!(await askConfirm(anchor,{text:`자료실의 다른 폴더에 든 자료 ${elsewhere}개도 '${folderName(target)}'(으)로 옮길까요? 자료실에서도 이 폴더로 옮겨져요.`,ok:'옮기기'})))return false;
+  if(elsewhere&&!(await askConfirm(anchor,{text:`업무 자료의 다른 폴더에 든 자료 ${elsewhere}개도 '${folderName(target)}'(으)로 옮길까요? 업무 자료에서도 이 폴더로 옮겨져요.`,ok:'옮기기'})))return false;
   state.busy=true;let done=0;
   try{
     const root=await ensureFolder();
@@ -814,7 +814,7 @@ function loadLibraryFolders(){
   ]).then(([folders,,items])=>{
     libFolders=Array.isArray(folders)?folders:[];
     libItems=new Map((Array.isArray(items)?items:[]).map(r=>[r.document_id,r.folder_id]));
-  }).catch(()=>{libFolderLoad=null;libFolders=null;libFolderFailed=true;toast('자료실 폴더를 읽지 못했어요. 잠시 뒤 다시 눌러 주세요.',true)});
+  }).catch(()=>{libFolderLoad=null;libFolders=null;libFolderFailed=true;toast('업무 자료 폴더를 읽지 못했어요. 잠시 뒤 다시 눌러 주세요.',true)});
 }
 async function openLibraryPick(anchor){
   if(state.busy||anchor.disabled)return;
@@ -823,10 +823,10 @@ async function openLibraryPick(anchor){
   try{
     const rows=await api(`/rest/v1/app_documents?workspace_id=eq.${enc(ws())}&select=id,title,file_name,mime_type,created_at&order=created_at.desc&limit=${LIB_PICK_CAP}`);
     libDocs=Array.isArray(rows)?rows:[];
-  }catch{toast('자료실 자료를 읽지 못했어요. 잠시 뒤 다시 눌러 주세요.',true);return}
+  }catch{toast('업무 자료 자료를 읽지 못했어요. 잠시 뒤 다시 눌러 주세요.',true);return}
   finally{anchor.disabled=false}
   if(!anchor.isConnected)return;
-  libPicker??=createMovePicker({esc:v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])),id:'brLibPicker',label:'자료실에서 선택',findLabel:'자료 이름 찾기',foot:false,currentTag:'이미 있음',folderIcons:false});
+  libPicker??=createMovePicker({esc:v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])),id:'brLibPicker',label:'업무 자료에서 선택',findLabel:'자료 이름 찾기',foot:false,currentTag:'이미 있음',folderIcons:false});
   const inRoom=new Set(roomRows().map(r=>r.doc.id));
   libFolder=null;libFolderLoad=null;libFolders=null;libFolderFailed=false;
   anchor.setAttribute('aria-expanded','true');

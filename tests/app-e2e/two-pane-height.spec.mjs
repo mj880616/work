@@ -39,7 +39,7 @@ const SCREENS = [
       for (const path of ['app_tg_senders', 'app_tg_day_senders']) await page.route(u => u.origin === SB && u.pathname === '/rest/v1/' + path, r => r.fulfill({ json: [] }));
       await installTgServer(page, { items: telegramRows() });
     } });
-    await page.locator('#appView>.app-nav').getByRole('link', { name: '텔레그램 소식', exact: true }).click();
+    await clickView(page, 'telegram'); // NAV-파일·읽기합침 D: 내 프로필 메뉴 안 줄
     await page.locator('#telegramView [data-tg-rd] .feed-rdb').first().click();
     await expect(page.locator('#tgDetail [data-tg-daybox]')).toBeVisible();
     return { pane: '#tgDetail', line: { sel: '#tgList > .feed-head', edge: 'bottom' } };

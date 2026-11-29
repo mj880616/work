@@ -2,6 +2,7 @@
 import { expect } from '@playwright/test';
 import { openHome } from './home-entry.mjs';
 import { pickNowGroup } from './now-tabs.mjs';
+import { clickSheetSub } from './shell-navigation.mjs';
 const SB = 'https://xmlkxfjeagycwttklxjw.supabase.co';
 const CATALOG = [
   { key: 'news-fake-a', name: '가짜노동신문', region: 'domestic', lang: 'ko' },
@@ -194,8 +195,8 @@ export async function start(page, width) {
 export async function openNews(page, width) {
   if (width <= 760) {
     await page.locator('#mobileMenuTab').click();
-    await page.locator('#mobileMenu nav button:visible', { hasText: '읽을 거리' }).click();
-  } else await page.locator('#appView>.app-nav').getByRole('link', { name: '읽을 거리', exact: true }).click();
+    await clickSheetSub(page, 'outside'); // NAV-파일·읽기합침: [읽기] 칸 → 읽을 거리
+  } else await page.locator('#appView>.app-nav').locator('.nav-btn[data-menu-id="read"]').click(); // NAV-파일·읽기합침: [읽기] 칸 = 첫 하위 [읽을 거리](좁은 PC 칸에서는 하위 줄 [읽을 거리]가 칸 머리와 같은 곳이라 안 보임)
   await expect(page.locator('#outsideView')).toBeVisible();
   await pickNowGroup(page, 'media');
   await expect(page.locator('#nowPanelNews')).toBeVisible();

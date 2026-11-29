@@ -134,6 +134,8 @@ for(const width of [390,1280])test.describe(`native library transport ${width}px
     const result=await page.evaluate(baseline=>({message:baseline?document.querySelector('#documentStatus').textContent:document.querySelector('#uploadDock .up-dock-text').textContent,state:baseline?document.querySelector('[data-lu-upload-state]').textContent:'',errors:window.__errors.map(({code,status,retryable})=>({code,status,retryable})),saved:window.__saved.length,changed:window.__changed}),baseline);
     // UI-PC손맛묶음 ⑩(S56-52): 실패·없음 글귀만 해요체로 바꿨다 — 옛 화면 글자도 같은 말투로 맞춰 나머지(분류·상태·전송)를 비교한다.
     if(baseline)result.message=String(result.message).replace(/못했습니다/g,'못했어요').replace(/없습니다/g,'없어요');
+    // NAV-파일·읽기합침(2026-11-28): 화면 이름 '자료실'은 '업무 자료'로 바꿨다 — 옛 화면 글자도 같은 이름으로 맞춰 나머지를 비교한다.
+    if(baseline)result.message=String(result.message).replace(/자료실은/g,'업무 자료는').replace(/자료실/g,'업무 자료');
     expect(result.saved).toBe(0);expect(result.changed).toBe(0);
     // STAB-E2E간헐1104: 시간 초과 시험의 짧은 제한(150ms)이 다시 보내는 성공 요청에도 남아, 느린 실행에서 성공 응답이 150ms를 넘으면 또 시간 초과가 났다(CI shard 5/8, 1280 timeout). 실패 확인이 끝나면 짧은 제한을 끄고 다시 보낸다.
     await page.evaluate(()=>{window.__shortTimeout=false});

@@ -92,7 +92,7 @@ for(const width of WIDTHS)test.describe(`검색 칸 하나 ${width}`,()=>{
     await expect(page.locator('#documentSearch,#librarySearchOpen,#librarySearchClose,#libraryView input[type="search"]')).toHaveCount(0);
     await expect(screenTools(page).locator('#newDocumentBtn')).toBeVisible();await expect(screenTools(page).locator('#libraryTopMenuBtn')).toBeVisible();
     const find=await screenFind(page);
-    await expect(find).toHaveAttribute('placeholder','자료실에서 찾기');
+    await expect(find).toHaveAttribute('placeholder','업무 자료에서 찾기');
     await find.fill('결의');
     await page.locator('#documentList details[data-lu-node]').evaluateAll(xs=>xs.forEach(x=>x.open=true));
     await expect(rows).toHaveCount(1);await expect(page.locator('#documentList [data-lu-document="d2"]')).toBeAttached();

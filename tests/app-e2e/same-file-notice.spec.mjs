@@ -43,7 +43,7 @@ for (const width of [412, 1280]) test(`이미 있는 파일 알림 · [할 일] 
   const ask = page.locator('.kptu-ask.same-file-ask');
   await expect(ask).toBeVisible();
   await expect(ask.locator('.kptu-ask-text')).toHaveText('이미 있는 자료예요');
-  await expect(ask.locator('.kptu-ask-lines li')).toHaveText(['자료실 › 예시 폴더 › 예시 보도자료.hwp · 11/11']);
+  await expect(ask.locator('.kptu-ask-lines li')).toHaveText(['업무 자료 › 예시 폴더 › 예시 보도자료.hwp · 11/11']);
   await expect(ask.locator('.kptu-ask-note')).toHaveText('나머지 1개는 바로 올려요');
   expect(reads.every(u => /workspace_id=eq\./.test(u))).toBe(true);
   // 확인창은 하단바·화면 밖으로 나가지 않는다.

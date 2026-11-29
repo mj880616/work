@@ -5,6 +5,7 @@
 import { test, expect } from '@playwright/test';
 import { openHome } from './helpers/home-entry.mjs';
 import { pickNowGroup } from './helpers/now-tabs.mjs';
+import { clickSheetSub } from './helpers/shell-navigation.mjs';
 
 const SB = 'https://xmlkxfjeagycwttklxjw.supabase.co';
 const A = 'a6833000-0000-4000-8000-000000000001';
@@ -59,7 +60,7 @@ async function readingServer(page) {
 async function go(page, width, name) {
   if (width <= 760) {
     await page.locator('#mobileMenuTab').click();
-    await page.locator('#mobileMenu nav button:visible', { hasText: name }).click();
+    await clickSheetSub(page, {'저장한 글': 'reading', '읽을 거리': 'outside'}[name]); // NAV-파일·읽기합침: [읽기] 칸 → 하위 탭
   } else await page.locator('#appView>.app-nav').getByRole('link', { name, exact: true }).click();
 }
 const detail = page => page.locator('#readingView [data-rd-detail]');

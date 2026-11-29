@@ -34,8 +34,8 @@ test('PC 1280: [정리함]은 하위 줄 없는 한 줄, [노트]는 [일정] �
  await expect(basketRow).toHaveText('잊지 말기');await expect(nav(page).locator('.nav-sub[aria-label="정리함"]')).toHaveCount(0);
  await expect(nav(page).locator('.nav-sub[aria-label="일정"] .nav-sub-btn')).toHaveText(['달력','할 일','하루 기록']);
  await expect(noteRow).toBeVisible();await expect(noteRow).toHaveText('노트');
- // 순서(MULTI-하단바기본노트·S68-37, 하단바 기본과 같음): 노트 / 일정 / 달력…일기 / 자료실 / 사진 / 잊지 말기 / 읽을 거리 / 조직·사업(NAV-조직사업합침: 조직 관리·사업 관리 한 줄).
- const ys=[];for(const l of [noteRow,nav(page).locator('.nav-btn[data-view="calendar"]'),nav(page).locator('.nav-sub[aria-label="일정"] [data-goto="calendar"]'),nav(page).locator('.nav-btn[data-view="library"]'),nav(page).locator('.nav-btn[data-view="photos"]'),basketRow,nav(page).locator('.nav-btn[data-view="reading"]'),nav(page).locator('.nav-btn[data-view="team"]')])ys.push((await l.boundingBox()).y);
+ // 순서(MULTI-하단바기본노트·S68-37, 하단바 기본과 같음): 노트 / 일정 / 달력…일기 / 파일 / 업무 자료 / 사진 / 잊지 말기 / 읽기 / 조직·사업(NAV-파일·읽기합침)(NAV-조직사업합침: 조직 관리·사업 관리 한 줄).
+ const ys=[];for(const l of [noteRow,nav(page).locator('.nav-btn[data-view="calendar"]'),nav(page).locator('.nav-sub[aria-label="일정"] [data-goto="calendar"]'),nav(page).locator('.nav-btn[data-menu-id="files"]'),nav(page).locator('.nav-sub[aria-label="파일"] [data-view="library"]'),nav(page).locator('.nav-btn[data-view="photos"]'),basketRow,nav(page).locator('.nav-btn[data-menu-id="read"]'),nav(page).locator('.nav-btn[data-view="team"]')])ys.push((await l.boundingBox()).y);
  expect([...ys].sort((a,b)=>a-b)).toEqual(ys);
  const n=await noteRow.boundingBox(),b=await basketRow.boundingBox();expect(Math.abs(n.x-b.x)).toBeLessThan(2);
  await noteRow.click();
@@ -171,7 +171,7 @@ test('업무일지 = 홈: 옛 ?view=journal은 홈, 사이드바·폰 전환 줄
  await expect(page.locator('.mobile-tabs > button')).toHaveText(['홈','잊지 말기','일정','조직·사업','메뉴']);
  await expect(page.locator('.mobile-tabs [data-view="home"]')).toHaveAttribute('aria-current','page');
  await page.locator('#mobileMenuTab').click();
- expect(await page.locator('#mobileMenu nav button:visible').allTextContents()).toEqual(['노트','자료실','파일','브리핑 룸','사진','읽을 거리','저장한 글','통화','텔레그램 소식','아스날']);
+ expect(await page.locator('#mobileMenu nav button:visible').allTextContents()).toEqual(['노트','파일','브리핑 룸','사진','읽기']); // NAV-파일·읽기합침: 옛 칸은 합친 칸, 통화·텔레그램은 내 프로필 줄
  await expect(nav(page)).toBeHidden();
  expect(errors).toEqual([]);
 });

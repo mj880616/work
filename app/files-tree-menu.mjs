@@ -18,7 +18,7 @@
 export const TREE_MENU_LABEL = Object.freeze({
   goto: GOTO_FOLDER_LABEL, select: '선택', open: '열기', only: '이 폴더로 들어가기', mkdir: '새 폴더', upload: '업로드', copy: '복사', move: '옮기기', tocloud: '클라우드에 복사',
   rename: '이름 바꾸기', color: '색', up: '위로', down: '아래로', star: '별표', unstar: '별표 빼기', trash: '휴지통',
-  tolib: '자료실로 보내기', libview: '자료실에서 보기', pin: '위에 고정', unpin: '고정 풀기', path: '경로 복사', zip: '여러 개 받기',
+  tolib: '업무 자료로 보내기', libview: '업무 자료에서 보기', pin: '위에 고정', unpin: '고정 풀기', path: '경로 복사', zip: '여러 개 받기',
   ext: '새 창에서 열기', pcopen: '이 PC에서 열기', reveal: '탐색기에서 위치', save: '받기', share: '공유'
 });
 import {GOTO_FOLDER_LABEL} from './goto-folder.mjs';

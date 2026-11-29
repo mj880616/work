@@ -50,7 +50,7 @@ export async function deleteInChunks(ids, send, { isCurrent = () => true, onProg
 export function confirmNote(docs) {
   const list = Array.isArray(docs) ? docs : [];
   const linked = list.filter(isLinkedOriginal).length, other = list.filter(d => d?.file_id && !isLinkedOriginal(d)).length;
-  if (linked && !other) return '드라이브 원본은 그대로 둬요. 자료실 목록에서만 빼요.';
+  if (linked && !other) return '드라이브 원본은 그대로 둬요. 업무 자료 목록에서만 빼요.';
   if (linked) return `드라이브에서 가져온 ${linked}개는 드라이브 원본을 그대로 둬요. 나머지 ${other}개는 드라이브 휴지통으로 가요.`;
   return other ? '드라이브 파일은 휴지통으로 가요(30일 뒤 사라짐).' : '';
 }
