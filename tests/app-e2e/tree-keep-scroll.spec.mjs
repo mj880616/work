@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { mkdirSync } from 'node:fs';
-import { start, openFiles } from './helpers/files-server.mjs';
+import { start, openFiles, setFilesView } from './helpers/files-server.mjs';
 import { bootLibrary, libFolder } from './helpers/library-folder-server.mjs';
 import { installViewPrefsServer } from './helpers/view-prefs-server.mjs';
 import { openHome } from './helpers/home-entry.mjs';
@@ -111,8 +111,7 @@ test('[파일] 두 칸 884: 칸 안을 내려 폴더를 펼치고 접어도 그 
   const { errors, server } = await start(page, 884);
   manyFolders(server, 'OD!1');
   await openFiles(page, 884, { two: true });
-  const b = page.locator('#filesRoot [data-fx-two]');
-  if ((await b.getAttribute('aria-pressed')) !== 'true') await b.click();
+  await setFilesView(page, 'two');
   const col = page.locator('#filesRoot [data-fx-pane-i="0"]');
   await col.locator('[data-fx-row="od:OD!1"]').click({ button: 'right' });
   await page.locator('#rowMenu').getByRole('button', { name: '이 폴더로 들어가기' }).click();

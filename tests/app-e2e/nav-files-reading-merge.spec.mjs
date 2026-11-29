@@ -14,7 +14,7 @@ const view = page => page.evaluate(() => window.KPTURouter?.current);
 const texts = async loc => (await loc.allTextContents()).map(t => t.trim());
 const pcHead = (page, id) => page.locator(`#appView > .app-nav .nav-btn[data-menu-id="${id}"]`);
 const pcSubs = (page, id) => page.locator(`#appView > .app-nav [data-nav-sub="${id}"] .nav-sub-btn`);
-const strip = (page, v) => page.locator(`${PANEL[v]} > [data-menu-sub-tabs]`);
+const strip = (page, v) => page.locator(`${PANEL[v]} [data-menu-sub-tabs]`);
 
 async function expectView(page, v) {
   await expect.poll(() => view(page), { timeout: 15000 }).toBe(v);

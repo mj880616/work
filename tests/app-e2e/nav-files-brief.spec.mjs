@@ -14,7 +14,7 @@ const view = page => page.evaluate(() => window.KPTURouter?.current);
 const texts = async loc => (await loc.allTextContents()).map(t => t.trim());
 const pcHead = page => page.locator('#appView > .app-nav .nav-btn[data-menu-id="files"]');
 const pcSubs = page => page.locator('#appView > .app-nav [data-nav-sub="files"] .nav-sub-btn');
-const strip = (page, v) => page.locator(`${PANEL[v]} > [data-menu-sub-tabs]`);
+const strip = (page, v) => page.locator(`${PANEL[v]} [data-menu-sub-tabs]`);
 
 async function expectView(page, v) {
   await expect.poll(() => view(page), { timeout: 15000 }).toBe(v);
@@ -32,7 +32,7 @@ async function menuNames(page, width) {
 // 한 손가락 좌우 밀기(손 떼기까지). 탭 줄 바로 아래(화면 칸 안)에서 시작한다.
 async function swipe(page, v, dx) {
   await page.evaluate(({ sel, dx }) => {
-    const box = document.querySelector(`${sel} > [data-menu-sub-tabs]`).getBoundingClientRect();
+    const box = document.querySelector(`${sel} [data-menu-sub-tabs]`).getBoundingClientRect();
     const x = Math.round(innerWidth / 2), y = Math.round(box.bottom + 2), target = document.elementFromPoint(x, y) || document.querySelector(sel);
     const touch = cx => new Touch({ identifier: 7, target, clientX: cx, clientY: y });
     target.dispatchEvent(new TouchEvent('touchstart', { bubbles: true, cancelable: true, touches: [touch(x)], changedTouches: [touch(x)] }));

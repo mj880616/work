@@ -21,7 +21,7 @@ import {hiddenCategories,activeSubcategory,chipOrder,categoryCounts} from './cat
 import {createChoiceSheet} from './choice-sheet.js';
 // S52-01 ③c UI-사업영역조직고르기창: 자료 올리기·정보 수정의 사업영역, 여러 개 바꾸기의 사업영역·담당조직은 모든 화면과 같은 고르기 창.
 import {openAreaOrgPicker,usedKeysNow,catalogAreas,orderedOrgGroups,areaTree,areaChipText} from './area-org-picker.js';
-import {pickedFrom,offFrom,togglePick,isPicked,pickLabel,pickCount} from './library-category-pick.mjs';
+import {pickedFrom,offFrom,togglePick,isPicked,pickLabel,pickValue,pickCount} from './library-category-pick.mjs';
 import {nodeDocumentIds,toggleAll,allSelected,someSelected,pruneSelected,deleteSequentially} from './library-select.js';
 import {deleteInChunks,confirmNote as luDeleteNote,progressText as luDeleteProgress,resultLine as luDeleteResult,preservedNote as luPreservedNote,isLinkedOriginal} from './library-delete-many.mjs';
 import {isLibraryPhoto,hydrateLibraryThumbs} from './library-photo.js';
@@ -280,13 +280,13 @@ async function luWeeklySet(kind,id){
   luWeekly={...luWeekly,[kind==='personal'?'personal':'team']:id};return true;
 }
 // LIB-위쪽한줄(11/09 명진 B·가안): 자료실 분류는 폰·폴드·PC 모두 위 줄 [분류: … ▾] 하나다(칩 줄·줄 끝 '✎ 분류 수정'은 없앴다).
-// 단추 글자는 지금 상태(luCategoryOff·luCategorySub)에서 만들고, 분류마다 자료 수(LIB-맨위다듬기 S53-18: 찾기·사업영역·담당조직으로 거른 자료 중
+// 단추 글자는 지금 상태(luCategoryOff·luCategorySub)에서 만들고(FILES-머리한줄: 보이는 글자는 '분류:' 없이 실제 걸린 값 — '전체'·'정책'·'회의 빼고', 읽기 이름은 '분류: …'), 분류마다 자료 수(LIB-맨위다듬기 S53-18: 찾기·사업영역·담당조직으로 거른 자료 중
 // 그 큰 분류(소분류 포함)의 수, 분류로 거르기 전 숫자라 꺼 둔 분류도 켜면 몇 개가 보일지 안다. 0도 보인다)는 [분류 ▾] 창 줄 끝에 작게 보인다.
 let luCatCounts=null;
 function luRenderCategoryFilter(counts=null){
   luCatCounts=counts;
   const pick=document.querySelector('#libraryCategoryPick');
-  if(pick){const names=topDocumentCategories(),sub=activeSubcategory(names,luCategoryOff,luCategorySub);const text=pickLabel(names,luCategoryOff,sub?categoryLabel(sub):'');if(pick.dataset.label!==text){pick.dataset.label=text;pick.innerHTML=`<span class="lu-cat-pick-text">${luEsc(text)}</span>`;}}
+  if(pick){const names=topDocumentCategories(),sub=activeSubcategory(names,luCategoryOff,luCategorySub);const text=pickLabel(names,luCategoryOff,sub?categoryLabel(sub):'');if(pick.dataset.label!==text){pick.dataset.label=text;pick.setAttribute('aria-label',text);pick.innerHTML=`<span class="lu-cat-pick-text">${luEsc(pickValue(text))}</span>`;}}
 }
 // [분류 ▾] 고르기 창: 공용 고르기 창(choice-sheet.js — 폰은 아래에서 올라오는 판, 폴드 펼침·PC 폭은 단추 아래 작은 창) 하나.
 // 줄을 누르면 창 안에서만 바뀌고 [적용]을 눌러야 자료실에 걸린다(기억은 지금처럼 서버 library_view.categories_off). [✎ 분류 수정]은 분류 수정 창.

@@ -23,6 +23,8 @@ export function isPicked({picked,sub},value){
 }
 // 위 한 줄 단추 글자: '분류: 전체' · '분류: 정책' · '분류: 정책 외 3' · '분류: 회의 빼고'(1~2개만 끈 처음 상태) · '분류: 없음'.
 // subLabel = 고른 소분류의 보이는 이름('주간보고 › 확정본').
+// FILES-머리한줄(2026-11-29 사용자 결정): 단추에 보이는 글자는 앞말 '분류:' 없이 값만(pickValue — '전체'·'정책'·'회의 빼고'), 읽기 이름은 pickLabel('분류: …').
+export const pickValue=label=>String(label).replace(/^분류: /,'');
 export function pickLabel(names,off,subLabel=''){
   if(subLabel)return `분류: ${subLabel}`;
   const on=names.filter(name=>!off.has(name)),hid=names.filter(name=>off.has(name));

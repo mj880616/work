@@ -305,13 +305,17 @@ export async function openFiles(page, width, { two = false } = {}) {
   await expect(page.locator('#filesView')).toBeVisible();
   await expect.poll(() => new URL(page.url()).searchParams.get('view')).toBe('files');
   if (width >= 600 && width < 1200 && !two) {
-    const btn = page.locator('#filesRoot [data-fx-two]');
-    await expect(btn).toBeVisible();
-    // 서버에 '끔'이 이미 기억돼 있으면(다시 열기) 그대로 둔다.
-    if ((await btn.getAttribute('aria-pressed')) === 'true') await page.locator('#filesRoot [data-fx-one]').click(); // S69-38: 붙은 [한 칸 | 두 칸]
-    await expect(btn).toHaveAttribute('aria-pressed', 'false');
+    await setFilesView(page, 'one');
     await expect(page.locator('#filesRoot [data-fx-pane-i="1"]')).toHaveCount(0);
   }
+}
+// FILES-머리한줄: 보기 바꾸기는 단추 하나(data-fx-view = 지금 보기 one|two, 누르면 다른 보기). want와 다르면 한 번 누른다.
+export const filesViewButton = page => page.locator('#filesRoot [data-fx-view]');
+export async function setFilesView(page, want) {
+  const btn = filesViewButton(page);
+  await expect(btn).toBeVisible();
+  if ((await btn.getAttribute('data-fx-view')) !== want) await btn.click();
+  await expect(btn).toHaveAttribute('data-fx-view', want);
 }
 
 // 폰 나무는 그 자리 펼치기라 폴더 목록(그 폴더만)은 ⋯ 첫 줄 [이 폴더로 들어가기]로 연다(UI-폴더줄크기 S69-99: 두 손가락은 줄 크기).
