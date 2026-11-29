@@ -11,6 +11,10 @@ async function boot(page,width,height,query=''){
  await page.setViewportSize({width,height});
  const errors=[];page.on('pageerror',e=>errors.push(e.message));
  await openHome(page,{query});
+ // 홈은 그날 일정·할 일·다가오는 일을 받는 동안 회색 빈 줄(data-wait)로 자리를 잡았다가 받은 만큼 늘어난다(약 1초에 3번).
+ // 그 사이에 칸을 누르면 올린 뒤에 위 칸이 늘어 칸이 다시 아래로 밀린다(STAB-main간헐 1129b: CI 1줄 차이의 원인).
+ // 사람이 다 그려진 홈에서 누르는 것과 같게, 홈의 기다림 표시가 모두 없어진 뒤에 시작한다.
+ if(!query)await expect(page.locator('#homeView [data-wait]')).toHaveCount(0,{timeout:15000});
  return errors;
 }
 // 앱의 자판: 레이아웃이 줄어든다(폰 앱·삼성 인터넷).
