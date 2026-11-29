@@ -156,7 +156,7 @@ test('empty files are flagged before the window closes; non-retryable size failu
   await page.locator('[data-lu-remove-file]').nth(1).click();
   await expect(page.locator('[data-lu-upload-file]')).toHaveCount(1);
   await save.click();
-  await expect(noticeLine(page)).toHaveText('현재 자료실은 파일당 100MB까지 지원합니다.');
+  await expect(noticeLine(page)).toHaveText('현재 업무 자료는 파일당 100MB까지 지원합니다.');
   await expectFailureSettled(page,{retry:false});
   await page.waitForTimeout(300);
   expect(await calls(page)).toEqual(['big.pdf']);

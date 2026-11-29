@@ -59,7 +59,7 @@ for(const width of [1280,1440]){
   expect(calls.at(-1)).toEqual({p_query:'교섭',p_kinds:['update','note','work','document','meeting','project','organization','milestone','reading'],p_per_kind:3,p_offset:0,p_kind:null});
   // 칩: 전체·업데이트·노트·할 일·자료실·사업 보고·일정(+건수). 업무일지 칩 없음, 일기 없음.
   const chips=panel(page).locator('.gs-chips [data-filter-value]');
-  await expect(chips).toHaveText([/^전체 \d+$/,'업데이트 5','노트 1',/^할 일 \d+$/,'자료실 1','사업 보고 0',/^일정 \d+$/]);
+  await expect(chips).toHaveText([/^전체 \d+$/,'업데이트 5','노트 1',/^할 일 \d+$/,'업무 자료 1','사업 보고 0',/^일정 \d+$/]);
   await expect(panel(page)).not.toContainText('하루 기록');
   // 업데이트 묶음: 띠(아이콘+굵은 이름+오른쪽 건수), 3줄 + "5건 모두 보기".
   const upd=panel(page).locator('[data-gs-group="update"]');
@@ -305,10 +305,10 @@ test('PC 1280: 자료실 결과 우클릭 [폴더로 옮기기 ›] → 그 자�
   await expect(sheet.locator('#fdSheetTitle')).toHaveText('1개 옮길 곳');
   await expect(sheetRow(page,'회의자료')).toHaveAttribute('aria-current','true');
   await expect(sheetGo(page)).toBeDisabled();
-  await expect(sheetRow(page,'자료실')).toBeVisible();
+  await expect(sheetRow(page,'업무 자료')).toBeVisible();
   await pickInSheet(page,['교섭 자료'],{go:false});
   expect(writes).toEqual([]); // 고르기만으로는 옮기지 않는다
-  await expect(sheet.locator('.fx-dest-at')).toHaveText('자료실 › 교섭 자료');
+  await expect(sheet.locator('.fx-dest-at')).toHaveText('업무 자료 › 교섭 자료');
   await sheetGo(page).click();
   await expect.poll(()=>writes.length).toBe(1);
   expect(writes[0]).toEqual({method:'PATCH',body:{folder_id:F2}});
@@ -344,7 +344,7 @@ test('PC 1280: 노트 결과 우클릭 [폴더로 옮기기 ›] → 노트 폴�
   await panel(page).locator('[data-gs-group="note"] .gs-row').first().click({button:'right'});
   const menu=page.locator('#gsRowMenu');
   await expect(menu).toBeVisible();
-  await expect(menu.getByRole('button')).toHaveText(['폴더로 옮기기 ›','자료실 결과 1개 모두 선택','열기']);
+  await expect(menu.getByRole('button')).toHaveText(['폴더로 옮기기 ›','업무 자료 결과 1개 모두 선택','열기']);
   await menu.getByRole('button',{name:'폴더로 옮기기 ›'}).click();
   // S69-62: [파일] '옮길 곳' 창과 같은 창 — 맨 위 줄 '노트'(= 폴더 밖), 하위 폴더는 위 폴더를 눌러 펼쳐야 보인다.
   const sheet=folderSheet(page);
@@ -423,13 +423,13 @@ test('PC 1280: 자료실 결과 [폴더로 옮기기 ›] → [+ 새 폴더 만�
   await row.click({button:'right'});
   await page.locator('#gsRowMenu').getByRole('button',{name:'폴더로 옮기기 ›'}).click();
   // S69-62: 폴더에 들지 않은 자료라 맨 위 줄 '자료실'이 '지금 여기'. [새 폴더]는 고른 곳 안에 만들고 그 폴더를 고른다.
-  await expect(sheetRow(page,'자료실')).toHaveAttribute('aria-current','true');
+  await expect(sheetRow(page,'업무 자료')).toHaveAttribute('aria-current','true');
   await folderSheet(page).locator('[data-fx-dest-mkdir]').click();
   await page.locator('.kptu-ask-field').fill('교섭 새 폴더');
   await page.locator('.kptu-ask-actions .primary').click();
   await expect.poll(()=>made.length).toBe(1);
   expect(made[0]).toMatchObject({name:'교섭 새 폴더',project_id:null,parent_id:null,sort_order:2048});
-  await expect(folderSheet(page).locator('.fx-dest-at')).toHaveText('자료실 › 교섭 새 폴더');
+  await expect(folderSheet(page).locator('.fx-dest-at')).toHaveText('업무 자료 › 교섭 새 폴더');
   await sheetGo(page).click();
   await expect.poll(()=>writes.length).toBe(1);
   expect(writes[0]).toMatchObject({method:'POST',body:{document_id:D,folder_id:NEW}});

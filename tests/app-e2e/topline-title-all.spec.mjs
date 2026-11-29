@@ -20,9 +20,9 @@ test('PC 1280: 홈(업무일지)은 상단 줄에 ‘홈’만(고른 날은 본
   await send(page, 'library', '합성 자료');
   await expect(where(page).locator('li')).toHaveText(['홈']);
   await page.evaluate(() => window.KPTURouter.go('library'));
-  await expect(where(page).locator('li')).toHaveText(['자료실', '합성 자료']);
+  await expect(where(page).locator('li')).toHaveText(['업무 자료', '합성 자료']);
   await send(page, 'files', '합성 파일 자리');
-  await expect(where(page).locator('li')).toHaveText(['자료실', '합성 자료']);
+  await expect(where(page).locator('li')).toHaveText(['업무 자료', '합성 자료']);
   await clickView(page, 'home');
   await expect(where(page).locator('li')).toHaveText(['홈']);
   await page.evaluate(() => window.KPTURouter.go('files'));

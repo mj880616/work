@@ -517,7 +517,7 @@ for(const width of [412,1280])test(`보고 자료 ⋯ [빼기]: 한 번 묻고 �
   if(process.env.CAPTURE_DIR)await page.screenshot({path:`${process.env.CAPTURE_DIR}/report-file-menu-${width}.png`});
   // 아니오: 아무 요청 없음
   await panel.locator('[data-mrd-detach-document]').click();
-  await expect(page.locator('.kptu-ask .kptu-ask-note')).toHaveText('자료와 파일은 자료실·Drive에 그대로 있고, 이 보고에 붙은 표시만 풀려요.');
+  await expect(page.locator('.kptu-ask .kptu-ask-note')).toHaveText('자료와 파일은 업무 자료·Drive에 그대로 있고, 이 보고에 붙은 표시만 풀려요.');
   expect(await answerAsk(page,false)).toBe('“first.pdf”을(를) 이 보고에서 뺄까요?');
   expect(state.docPatches||[]).toEqual([]);await expect(rows).toHaveCount(2);
   await mrdMore(page);await panel.locator('[data-mrd-detach-document]').click();await answerAsk(page,true);
@@ -528,7 +528,7 @@ for(const width of [412,1280])test(`보고 자료 ⋯ [빼기]: 한 번 묻고 �
   expect(state.deletes).toEqual([]);expect(state.docs.map(d=>d.id)).toEqual(['doc-0','doc-1']);
   // S67-39: 뺀 뒤 [되돌리기] 작은 알림(연결 해제와 같은 공용). 누르면 아직 어느 보고에도 안 붙은 그 줄만 다시 이 보고에.
   const undo=page.locator('[data-undo-notice]');
-  await expect(undo.locator('[data-undo-text]')).toHaveText('이 보고에서 뺐어요. 자료는 자료실에 그대로 있어요.');
+  await expect(undo.locator('[data-undo-text]')).toHaveText('이 보고에서 뺐어요. 자료는 업무 자료에 그대로 있어요.');
   await undo.locator('[data-undo-action]').click();
   await expect(rows).toHaveCount(2);
   expect(state.docPatches).toHaveLength(2);

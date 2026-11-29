@@ -323,7 +323,7 @@ test.describe('폰 앱 412', () => {
     const menu = page.locator('#rowMenu'), sheet = root(page).locator('[data-fx-dest]');
     // ① 원드라이브 '가짜 문서함'(안에 파일 3개 + 하위 폴더 '가짜 2026'에 1개) ⋯ [복사] → 이 폰 Download.
     await tree(page).locator('[data-fx-fold="od:OD!1"] [data-fx-tmenu]').click();
-    await expect(menu.getByRole('button', { name: '자료실로 보내기' })).toBeVisible();
+    await expect(menu.getByRole('button', { name: '업무 자료로 보내기' })).toBeVisible();
     await menu.getByRole('button', { name: '복사', exact: true }).click();
     await sheet.locator('[data-fx-dest-twist="ph:"]').click();
     await expect(sheet.locator('[data-fx-dest-twist="ph:"]')).toHaveAttribute('aria-expanded', 'true');

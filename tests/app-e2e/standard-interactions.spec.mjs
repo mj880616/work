@@ -569,7 +569,7 @@ test('T6 자료실 1280 두 칸: 칸마다 펼침·들어가기가 따로', asyn
   await row(1, 'w2').click({ button: 'right' });
   await page.locator('#luFolderMenu [data-lu-folder-action="enter"]').click();
   await expect(page.locator(`${lp(1)} .lu-pane-here`)).toHaveText('가상 칸 폴더 02');
-  await expect(page.locator(`${lp(0)} .lu-pane-here`)).toHaveText('자료실');
+  await expect(page.locator(`${lp(0)} .lu-pane-here`)).toHaveText('업무 자료');
   await expect(row(0, 'w0')).toHaveAttribute('aria-expanded', 'true');
   expect(errors).toEqual([]);
 });

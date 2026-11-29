@@ -74,7 +74,7 @@ test.describe('폰 390',()=>{
     await expect(page.locator('#documentModal')).toBeHidden();
     await press(page,menuButton(page,'f:fa'),390);await press(page,folderMenuItem(page,'이 폴더로 들어가기'),390);
     // S69-28 LIB-한칸탐색기: 폰 '그 폴더만'도 탐색기 칸 — 위치 줄 끝에 지금 폴더 이름(머리 줄 대신 한 번), 목록은 그 폴더 바로 안 폴더 줄 + 자료 줄.
-    await expect(page.locator('#libraryPath')).toHaveText('‹자료실›가상 A');
+    await expect(page.locator('#libraryPath')).toHaveText('‹업무 자료›가상 A');
     await expect(page.locator('#documentList details[data-lu-node="f:fa"]')).toHaveCount(0);
     await press(page,page.locator('#newDocumentBtn'),390);
     await expect(folderLabel(page)).toHaveText('‘가상 A’ 폴더에 넣어요');
