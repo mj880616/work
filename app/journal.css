@@ -954,5 +954,7 @@
   #appView #homeView .journal[data-journal-mode="week"] .journal-head [data-journal-prev]{ order:1; flex:none; }
   #appView #homeView .journal[data-journal-mode="week"] .journal-head > .journal-day-title{ order:2; flex:0 1 auto; min-width:0; font-size:var(--ds-text-meta); font-weight:var(--ds-weight-regular); color:var(--kptu-muted); font-variant-numeric:tabular-nums; }
   #appView #homeView .journal[data-journal-mode="week"] .journal-head [data-journal-next]{ order:3; flex:none; }
+  /* [이번 주]가 없으면 ›가 줄 맨 끝: 보이는 칸을 누르는 범위(44px)만큼 넓혀 그 범위가 화면 밖으로 나가 가로 넘침을 만들지 않게(그 자리는 [이번 주] 자리라 비어 있음). */
+  #appView #homeView .journal[data-journal-mode="week"] .journal-head:has([data-journal-today][hidden]) [data-journal-next]{ min-width:var(--kptu-touch-target,44px); }
   #appView #homeView .journal[data-journal-mode="week"] .journal-head [data-journal-today]{ order:4; flex:none; height:var(--ds-compact-height-sm); min-height:0; margin-left:var(--kptu-space-1); padding:0 calc(var(--ds-seg-inset) * 2); font-size:var(--ds-text-meta); font-weight:var(--ds-weight-regular); }
 }

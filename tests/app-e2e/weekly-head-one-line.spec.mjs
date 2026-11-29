@@ -41,10 +41,13 @@ async function expectNoOverflow(page) {
       .map(sel => document.querySelector(`#journalRoot ${sel}`)).filter(el => el && el.getClientRects().length);
     const right = Math.max(...nav.map(el => el.getBoundingClientRect().right));
     const panel = document.querySelector('#homeView').getBoundingClientRect();
-    return { doc: doc.scrollWidth - doc.clientWidth, strip: s.scrollWidth - s.clientWidth, title: t.scrollWidth - t.clientWidth, right: right - panel.right };
+    // 누르는 범위 44px(공용 ::after, 보이는 칸 가운데)도 화면 안 — 글꼴 폭이 조금 달라도 가로 넘침이 생기지 않게.
+    const hit = Math.max(...nav.filter(el => el.matches('button')).map(el => { const r = el.getBoundingClientRect(); return r.right + Math.max(0, (44 - r.width) / 2); }));
+    return { doc: doc.scrollWidth - doc.clientWidth, strip: s.scrollWidth - s.clientWidth, title: t.scrollWidth - t.clientWidth, right: right - panel.right, hit: hit - innerWidth };
   });
-  expect(m).toEqual({ doc: 0, strip: 0, title: 0, right: expect.any(Number) });
+  expect(m).toEqual({ doc: 0, strip: 0, title: 0, right: expect.any(Number), hit: expect.any(Number) });
   expect(m.right).toBeLessThanOrEqual(1);
+  expect(m.hit).toBeLessThanOrEqual(0);
 }
 
 for (const [width, short] of [[344, true], [412, true], [884, false]]) {
