@@ -21,6 +21,15 @@ export function sideways(dx, dy) {
   return ax > ay;
 }
 
+// GESTURE-꾹끌기고르기(2026-11-29 사용자 "꾹 눌러서 아래로 스와이프 하면 드래그 여러개 선택을 기대했는데 앱 새로고침으로 동작해서 당황함.
+// 꾹 누른 뒤 손을 땠다가 드래그해야 정상 작동함 지금은"): 꾹 누른 손가락은 당기기가 아니다. 맨 위에서 칸을 꾹 누르면(사진·파일·자료실·노트 등
+// 어느 화면이든 — 꾹 누르기 = 고르기 또는 끌기, select-mode.js holdPick·touch-drag.js) 그 손가락은 이어서 끌어 고르기·끌어 옮기기를 한다.
+// 앱 껍데기는 웹이 그 손가락에 pull:on을 보냈으면 아래로 끄는 순간 '당기기'로 가져갔다(웹에는 pointercancel, 화면 고르기가 끊김).
+// 손가락이 HOLD_PX 안에서 HOLD_MS 동안 머물면 그 손가락은 'pull:off'로 바꾼다 — 옆으로 미는 손가락(S68-59)과 같은 길·같은 곳.
+// 화면마다 따로 알리지 않는다: 꾹 누르기를 쓰는 모든 화면이 여기 한 곳으로 풀린다. 껍데기는 움직이는 순간(MOVE)마다 pull:on을 다시 보므로
+// (ShellRules.pullBlocked) 옛 앱에서도 바로 듣는다. HOLD_MS는 앱에서 가장 짧은 꾹 누르기(touch-drag.js 380ms)보다 짧게 둔다.
+export const HOLD_PX = 10, HOLD_MS = 350;
+
 const shown = el => !!el && !el.hidden && !el.closest?.('.hidden,[hidden]') && el.getClientRects?.().length > 0;
 
 /** 이 손가락(target)에 당겨서 새로고침을 켜도 되는지. */
@@ -46,21 +55,33 @@ export function startPullRefresh(win = window) {
   const doc = win.document;
   // 지금 손가락: pull:on을 보냈을 때만 시작점을 적고, 갈래(옆·위아래)를 한 번 정한다.
   let finger = null;
+  // 꾹 누르기 판정(GESTURE-꾹끌기고르기): pull:on을 보낸 손가락만. 시작점과 타이머.
+  let still = null;
+  const off = () => { try { bridge.postMessage('pull:off'); } catch { /* 다리가 사라진 화면 */ } };
+  const dropStill = () => { if (still) { (win.clearTimeout || clearTimeout)(still.timer); still = null; } };
   doc.addEventListener('touchstart', event => {
+    dropStill();
     let on = false;
     try { on = event.touches?.length === 1 && pullAllowed(event.target, doc, win); } catch { on = false; }
     const t = event.touches?.[0];
     finger = on && t ? {x: t.clientX, y: t.clientY} : null;
     try { bridge.postMessage(on ? 'pull:on' : 'pull:off'); } catch { /* 다리가 사라진 화면 */ }
+    if (finger) {
+      const me = {x: finger.x, y: finger.y, timer: 0};
+      me.timer = (win.setTimeout || setTimeout)(() => { if (still !== me) return; still = null; finger = null; off(); }, HOLD_MS);
+      still = me;
+    }
   }, {capture: true, passive: true});
   doc.addEventListener('touchmove', event => {
     const t = event.touches?.[0];
+    if (still && (!t || event.touches.length > 1 || Math.hypot(t.clientX - still.x, t.clientY - still.y) > HOLD_PX)) dropStill();
     if (!finger || !t) return;
     const side = sideways(t.clientX - finger.x, t.clientY - finger.y);
     if (side === null) return;
     finger = null;
-    if (side) { try { bridge.postMessage('pull:off'); } catch { /* 다리가 사라진 화면 */ } }
+    if (side) off();
   }, {capture: true, passive: true});
+  for (const name of ['touchend', 'touchcancel']) doc.addEventListener(name, dropStill, {capture: true, passive: true});
   win.KPTUPullRefresh = {
     run() {
       const guard = win.KPTUReloadGuard?.allow;

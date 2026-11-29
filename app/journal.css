@@ -465,8 +465,7 @@
 /* PC hover/focus 때만 ⋯, [기한 바꾸기] 날짜 칸, ⋯ 메뉴 창은 모든 할 일 줄이 같이 쓰는 ui-standard.css TASK-바로처리통일 칸에 있다. */
 /* 기한 지난 것: 할 일 아래 한 줄로 접힘 */
 #appView #homeView .journal-overdue{ margin-top:2px; }
-#appView #homeView .journal-overdue > summary{ display:flex; align-items:center; min-height:32px; cursor:pointer; color:var(--kptu-danger); font-size:var(--kptu-text-body); }
-#appView #homeView .journal-overdue > summary:focus-visible{ outline:2px solid var(--kptu-primary-ink); outline-offset:2px; }
+#appView #homeView .journal-overdue-head{ display:flex; align-items:center; min-height:32px; margin:0; color:var(--kptu-danger); font-size:var(--kptu-text-body); }
 /* 주간보고 재료: 제목 하나 아래 세 칸이 보고서 순서대로(PC도 위아래 한 줄씩 — 순서가 곧 보고서 순서). */
 #appView #homeView .journal-report > h4.journal-report-title{ margin:0; font-size:var(--ds-text-read); font-weight:700; line-height:1.4; color:var(--kptu-ink); }
 #appView #homeView .journal-report{ display:flex; flex-direction:column; gap:6px; padding-top:10px; border-top:var(--ds-line-width) solid var(--ds-line); }

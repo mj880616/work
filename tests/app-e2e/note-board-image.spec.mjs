@@ -183,7 +183,7 @@ test('폰: 도구 줄 [이미지] → 사진 고르기 → 사진 칸, 가로 �
   expect(errors).toEqual([]);
 });
 
-test('남의 작업공간 노트의 사진은 보이지 않는다(서버 owner 확인 404 → 빈 칸·↻), 사진 아닌 파일은 넣지 않음 (1280)', async ({ page }) => {
+test('남의 작업공간 노트의 사진은 보이지 않는다(서버 owner 확인 404 → 빈 칸·↻), 사진 아닌 파일은 사진 칸이 아니라 파일 칸 (1280)', async ({ page }) => {
   // 보드에 남의 노트 사진을 가리키는 카드가 있어도(지어낸 상황) 서버가 404를 주면 그림은 뜨지 않는다.
   const seed = [{ id: '30000000-0000-4000-8000-000000000003', title: '남의 사진', raw_text: '', workspace_id: 'other', attachments: [{ drive_file_id: 'ox1', mime_type: 'image/png', file_name: 'o.png', size_bytes: 3 }] }];
   const { photoGets, uploads, created } = await fixture(page, 1280, { seed });
@@ -192,13 +192,15 @@ test('남의 작업공간 노트의 사진은 보이지 않는다(서버 owner �
   await expect.poll(() => photoGets.length).toBeGreaterThan(0);
   await expect(card.locator('[data-nb-photo]')).toHaveAttribute('data-img-state', 'failed');
   await expect(card.locator('img.nb-photo-img')).toHaveCount(0);
-  // 사진이 아닌 파일을 끌어 놓으면 올리지 않는다.
+  // BOARD-파일바로(사용자 결정 2026-11-28): 사진이 아닌 파일을 끌어 놓으면 사진 칸이 아니라 파일 칸(사진 정보 지우기 없이 그대로 올림, 자세한 것은 note-board-file.spec.mjs).
   await page.evaluate(() => {
     const dt = new DataTransfer(); dt.items.add(new File(['%PDF-1.4'], 'a.pdf', { type: 'application/pdf' }));
     const el = document.querySelector('[data-nb-scroll]'), r = el.getBoundingClientRect();
     const init = { dataTransfer: dt, clientX: r.left + 300, clientY: r.top + 200, bubbles: true, cancelable: true };
     el.dispatchEvent(new DragEvent('dragover', init)); el.dispatchEvent(new DragEvent('drop', init));
   });
-  await page.waitForTimeout(300);
-  expect(uploads).toHaveLength(0); expect(created).toHaveLength(0);
+  await expect(page.locator('[data-nb-card].nb-card-file')).toHaveCount(1);
+  await expect(photoCards(page)).toHaveCount(1);
+  expect(uploads).toHaveLength(1); expect(uploads[0].mime).not.toMatch(/^image\//);
+  expect(created).toHaveLength(1); expect(created[0].title).toBe('a.pdf');
 });

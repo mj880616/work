@@ -1,6 +1,7 @@
 package kr.or.kptu.work
 
 import java.io.File
+import java.nio.file.Files
 import java.net.URI
 import java.net.URLDecoder
 import java.security.MessageDigest
@@ -243,7 +244,8 @@ object PhoneFilesRules {
     fun stateMessage(all: Boolean, can: Boolean, key: String): String {
         // v2(3-③): write = 받기·새 폴더·이름·휴지통(pfiles:op·pfiles:save)을 안다.
         // del(S53-7, 0.5.4): 휴지통이 문서·PDF까지 되고, 못 한 이유(refused·direct·missing)를 답에 붙인다.
-        val sb = StringBuilder("pfiles:state:{\"v\":2,\"write\":true,\"del\":true,\"can\":").append(can).append(",\"all\":").append(all && can)
+        // mv·rmdir(FILES-옮기기한도없앰, 0.5.33): 폰 안 옮기기 = 이름 바꾸기 한 번(폴더째, 개수 한도 없음), 빈 폴더 지우기(빈 것만 — 파일은 지우지 않음).
+        val sb = StringBuilder("pfiles:state:{\"v\":2,\"write\":true,\"del\":true,\"mv\":true,\"rmdir\":true,\"can\":").append(can).append(",\"all\":").append(all && can)
         if (all && can) sb.append(",\"key\":").append(ShellRules.jsonString(key))
         return sb.append('}').toString()
     }
@@ -265,6 +267,10 @@ object PhoneFilesRules {
         data class Mkdir(val dir: String, val name: String) : Write()
         data class Rename(val path: String, val name: String) : Write()
         data class Trash(val paths: kotlin.collections.List<String>) : Write()
+        /** 폰 안 옮기기(FILES-옮기기한도없앰): path를 dir 폴더 안으로. numbered = 같은 이름이면 '이름 (2)'(아니면 exists). */
+        data class Move(val path: String, val dir: String, val numbered: Boolean) : Write()
+        /** 빈 폴더 지우기: 각 폴더 안의 빈 하위 폴더부터 지우고, 그 폴더도 비었을 때만 지운다. 파일은 하나도 지우지 않는다. */
+        data class Rmdir(val paths: kotlin.collections.List<String>) : Write()
         data class Begin(val dir: String, val name: String, val size: Long) : Write()
         data class Part(val base64: String) : Write()
         object End : Write()
@@ -321,6 +327,20 @@ object PhoneFilesRules {
                 val paths = list.map { (it as? String)?.takeIf { p -> segments(p) != null } ?: return null }.distinct()
                 Write.Trash(paths)
             }
+            "move" -> {
+                val path = MiniJson.str(o["path"]) ?: return null
+                val dir = MiniJson.str(o["dir"]) ?: ""
+                if (segments(path) == null || !dirOk(dir)) return null
+                // 자기 안으로는 옮기지 않는다(앱이 실제 위치로 다시 본다).
+                if (dir == path || dir.startsWith("$path/")) return null
+                Write.Move(path, dir, o["numbered"] == true)
+            }
+            "rmdir" -> {
+                val list = MiniJson.list(o["paths"]) ?: return null
+                if (list.isEmpty() || list.size > TRASH_MAX) return null
+                val paths = list.map { (it as? String)?.takeIf { p -> segments(p) != null && !keepDir(p) } ?: return null }.distinct()
+                Write.Rmdir(paths)
+            }
             else -> null
         }
     }
@@ -368,6 +388,40 @@ object PhoneFilesRules {
             i++
         }
         return "$base (${System.currentTimeMillis()})$ext"
+    }
+
+    // ── 빈 폴더 지우기(FILES-옮기기한도없앰, 0.5.33) ──
+    // 사용자 결정 2026-11-29 "삭제가 내 의도": 이 폰 폴더 [삭제] = 안 파일은 안드로이드 휴지통(영구 삭제 없음, H-3), 그 뒤 빈 폴더는 폴더 자체를 지운다.
+    // 파일은 하나도 지우지 않는다: 빈 디렉터리만 File.delete(운영체제가 비어 있지 않으면 거절 — 지우는 사이 새 파일이 생겨도 잃지 않음).
+    // 바로 가기(심볼릭 링크)는 따라가지도 지우지도 않는다. 안드로이드 휴지통에 든 파일(.trashed-…)은 30일 동안 그 폴더에 숨어 있으므로 폴더는 남는다(trashed).
+
+    /** 맨 위 표준 폴더(DCIM·Download 등)는 비어도 지우지 않는다(앱·시스템이 쓰는 자리). */
+    private val KEEP_TOP = setOf("android", "dcim", "download", "documents", "pictures", "movies", "music", "alarms", "notifications",
+        "podcasts", "ringtones", "audiobooks", "recordings")
+    fun keepDir(rel: String): Boolean = !rel.contains('/') && rel.lowercase() in KEEP_TOP
+
+    class Removed(val gone: Boolean, val folders: Int, val why: String)
+
+    /** dir 안의 빈 하위 폴더부터 지우고, dir도 비면 지운다. gone = dir이 사라졌나, folders = 지운 폴더 수(dir 포함), why = 남은 까닭(not_empty·trashed·write). */
+    fun removeEmpty(dir: File): Removed {
+        if (Files.isSymbolicLink(dir.toPath()) || !dir.isDirectory) return Removed(false, 0, "not_empty")
+        var folders = 0
+        var why = ""
+        val kids = dir.listFiles() ?: return Removed(false, 0, "write")
+        for (k in kids) {
+            if (k.isDirectory && !Files.isSymbolicLink(k.toPath())) {
+                val r = removeEmpty(k)
+                folders += r.folders
+                if (!r.gone && why.isEmpty()) why = r.why
+            }
+        }
+        val left = dir.list() ?: return Removed(false, folders, "write")
+        if (left.isNotEmpty()) {
+            val trashedOnly = left.all { it.startsWith(".trashed-") }
+            return Removed(false, folders, if (why.isNotEmpty()) why else if (trashedOnly) "trashed" else "not_empty")
+        }
+        if (!dir.delete()) return Removed(false, folders, if (dir.exists() && (dir.list()?.isNotEmpty() == true)) "not_empty" else "write")
+        return Removed(true, folders + 1, why)
     }
 
     fun doneMessage(ok: Boolean, op: String, path: String? = null, count: Int = 0, error: String = ""): String {

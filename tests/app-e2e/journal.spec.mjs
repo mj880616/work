@@ -327,10 +327,10 @@ for(const width of [390,1280]){
   await expect(eventTexts(page)).toHaveText(['종일 여러 날 일정']);
   await expect(page.locator('#journalRoot [data-journal-report-empty][data-wait-empty]')).toHaveText('없음');
   await expect(group(page,'orgs')).toHaveCount(0);await expect(group(page,'activities')).toHaveCount(0);
-  // 목요일: 회의 결과(차수까지). 마감이 목요일 전(수)인 남은 할 일은 '기한 지난 것' 한 줄로 접힌다.
+  // 목요일: 회의 결과(차수까지). 마감이 목요일 전(수)인 남은 할 일은 '기한 지난 것' 목록(늘 펼침, HOME-기한지남펼침)으로 간다.
   await date(page,'2026-10-08').click();await expect(itemTexts(page,'activities')).toHaveText(['10:00 운영위원회 3차']);
   const overdue=group(page,'todo').locator('[data-journal-overdue]');
-  await expect(overdue.locator(':scope > summary')).toHaveText('기한 지난 것 2');await expect(overdue).toHaveJSProperty('open',false);
+  await expect(overdue.locator('[data-journal-overdue-head]')).toHaveText('기한 지난 것 2');await expect(overdue.locator('summary')).toHaveCount(0);await expect(overdue.locator('li')).toHaveCount(2);
   // 수요일 0시(한국 시간)의 조직 기록은 화요일이 아니라 수요일. 마감이 수요일인 할 일은 수요일 할 일.
   await date(page,'2026-10-07').click();await expect(itemTexts(page,'orgs')).toHaveText(['수요일 0시 기록']);
   await expectTodo(page,['남은 할 일']);
@@ -2788,11 +2788,11 @@ for(const width of [390,1280])test(`[업무일지] 줄 ⋯ 내일로·기한 바
  await page.keyboard.press('Escape');await page.keyboard.press('Escape');await expect(page.locator('#taskDuePopup')).toHaveCount(0);
  await expect(taskRowOf(page,'todo','t-open').locator('.journal-more-btn')).toBeFocused();
  expect(m.calls.update.length).toBe(2);
- // 기한 지난 것(10/5): 접힌 줄 안의 줄에도 같은 ⋯.
+ // 기한 지난 것(10/5): 늘 펼친 목록의 줄에도 같은 ⋯.
  await date(page,'2026-10-06').click();
  const overdue=group(page,'todo').locator('[data-journal-overdue]');
- await expect(overdue.locator(':scope > summary')).toHaveText('기한 지난 것 1');await expect(overdue.locator('li').first()).toBeHidden();
- await overdue.locator(':scope > summary').click();await expect(overdue.locator('.journal-item-open')).toHaveText(['기한 지난 일']);
+ await expect(overdue.locator('[data-journal-overdue-head]')).toHaveText('기한 지난 것 1');await expect(overdue.locator('li').first()).toBeVisible();
+ await expect(overdue.locator('.journal-item-open')).toHaveText(['기한 지난 일']);
  await expect(overdue.locator('[data-journal-task-due]')).toHaveText(['지남 10.5']);
  await overdue.locator('li').first().locator('.journal-check').click();
  await expect(itemTexts(page,'done')).toHaveText(['보도자료 배포','기한 지난 일']);
@@ -2975,7 +2975,7 @@ for(const width of [390,1280])test(`[주간 정리] 4. 조직보고(전환 주�
  expect(f.errors.filter(e=>!/400/.test(e))).toEqual([]);
 });
 
-// S67-30 B(요청함 11/20 13:07 '투쟁사업장 현황 내용 수정이 안되네;?'): 3. 투쟁 사업장 칸 줄은 확정한 주에도 그 자리에서 고치기(줄 ⋯ [보고용으로 수정])·
+// S67-30 B(요청함 11/20 13:07 '투쟁사업장 현황 내용 수정이 안되네;?'): 3. 투쟁 사업장 칸 줄은 확정한 주에도 그 자리에서 고치기(줄 ⋯ [수정](보고용 글))·
 // 더하기([+ 쓰기] = 그 조직 기록 한 줄)·빼기([보고에서 빼기] → 뺀 줄 n·[되돌리기]). 원래 기록은 그대로, 보고에만 다른 것은 그 주 표시(app_report_line_marks, section site).
 // 한 줄로 줄인 긴 글('…')은 글을 누르면 그 자리에서 펼친다. 한글 파일 3. 2)도 같은 줄. 이름·글은 합성 값.
 for(const width of [412,1280])test(`[주간 정리] 3. 투쟁 사업장 줄: 확정한 주에도 수정·추가·빼기, '…' 펼치기, 한글 파일 같음 ${width}`,async({page})=>{
@@ -3010,9 +3010,9 @@ for(const width of [412,1280])test(`[주간 정리] 3. 투쟁 사업장 줄: 확
  await expect(cut).toHaveText(long.trim());
  await page.screenshot({path:`docs/design/screens/s67-30/b-sites-${width}.png`});
  await cut.click();await expect(cut).toHaveText(/…$/);
- // 고치기: 줄 ⋯ [보고용으로 수정] → 그 자리 칸 → 저장하면 그 줄 글이 바뀐다(원래 기록은 그대로).
+ // 고치기: 줄 ⋯ [수정](보고용 글) → 그 자리 칸 → 저장하면 그 줄 글이 바뀐다(원래 기록은 그대로).
  const press=async(text,item)=>{const l=line(text);await l.locator('summary').click();await l.locator('.row-more').getByText(item,{exact:true}).click();};
- await press('가상 파업 찬반투표','보고용으로 수정');
+ await press('가상 파업 찬반투표','수정');
  const field=cell.locator('[data-rw-field="body"]');
  await expect(field).toHaveValue('가상 파업 찬반투표');
  await field.fill('가상 파업 찬반투표 가결(87%)');
@@ -4308,6 +4308,11 @@ for(const width of [412,1440])test(`[주간 정리] 투쟁 사업장 현황: ⋯
  const site=name=>siteCell(page,name),sites=page.locator('#journalRoot [data-weekly-flow-cells="sites"]');
  const writes=()=>f.exec.calls.filter(c=>c.method==='PATCH').length;
  let n=writes();
+ // WORD-사업장빼기(2026-11-29 사용자 결정): 칸 ⋯ 메뉴 글자는 '이번 주' 없이 칸 이름 그대로 '투쟁 사업장 현황에서 빼기'(뺀 곳은 다음 주에도 빠짐).
+ const hide=site('나 지역 모임').locator('[data-flow-site-hide]');
+ await expect(hide).toHaveText('투쟁 사업장 현황에서 빼기');
+ await expect(hide).toHaveAttribute('aria-label','투쟁 사업장 현황에서 빼기: 나 지역 모임');
+ await expect(sites.getByText('이번 주 보고에서 빼기')).toHaveCount(0);
  await pressMore(site('나 지역 모임'),'[data-flow-site-hide]');
  await expect(siteNames(page)).toHaveText(['가상 노동조합']);
  expect(writes()).toBe(n+1); // 누름 한 번 = 서버 쓰기 한 번(site_layout)
