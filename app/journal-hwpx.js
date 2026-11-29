@@ -878,7 +878,7 @@ export function mountWeeklyHwpx(host, {getWeek, onCarry, onMemory, onDraft, onFl
     state.titleItems = items.filter(i => !isDropped(i, state.drops));
   }
   // ---- 5. 주요 일정 줄 제자리 고치기(S52-31 WEEKLY-주요일정제자리고치기) ----
-  // 칸은 2) 주요 일정 고치기와 같은 공용 줄(dayRowForm: 날짜·시간(+종일)·장소·참석 / 내용 / '원래: …'·'기억' + [취소][저장] — WEEKLY-일정정돈 B).
+  // 칸은 2) 주요 일정 고치기와 같은 공용 줄(dayRowForm: 날짜·시간(+종일) / 내용 / 장소·참석 / '원래: …'·'기억' + [취소][저장] — WEEKLY-일정정돈 B).
   // 칸 마디는 열린 동안 이 모듈이 들고 있어 표를 다시 그려도 쓰던 글·초점이 그대로다. [저장] = 그 주 임시저장에 바로 한 번 쓰기 → 줄이 닫히고 표 아래 잠깐 '저장됨'.
   const schedItem = key => scheduleItems(fullCalendar()).find(i => i.key === key) ?? null;
   function schedEditForm(item, titles = state.titles, me = state.me) {
