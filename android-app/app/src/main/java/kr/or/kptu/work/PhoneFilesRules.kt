@@ -310,7 +310,8 @@ object PhoneFilesRules {
         // v2(3-③): write = 받기·새 폴더·이름·휴지통(pfiles:op·pfiles:save)을 안다.
         // del(S53-7, 0.5.4): 휴지통이 문서·PDF까지 되고, 못 한 이유(refused·direct·missing)를 답에 붙인다.
         // mv·rmdir(FILES-옮기기한도없앰, 0.5.33): 폰 안 옮기기 = 이름 바꾸기 한 번(폴더째, 개수 한도 없음), 빈 폴더 지우기(빈 것만 — 파일은 지우지 않음).
-        val sb = StringBuilder("pfiles:state:{\"v\":2,\"write\":true,\"del\":true,\"mv\":true,\"rmdir\":true,\"can\":").append(can).append(",\"all\":").append(all && can)
+        // page(FILES-폰목록전부, 0.5.34): 폴더 목록 쪽 나눔(offset·limit·sort·order)과 전체 개수(total·folders·files·images)를 안다.
+        val sb = StringBuilder("pfiles:state:{\"v\":2,\"write\":true,\"del\":true,\"mv\":true,\"rmdir\":true,\"page\":true,\"can\":").append(can).append(",\"all\":").append(all && can)
         if (all && can) sb.append(",\"key\":").append(ShellRules.jsonString(key))
         return sb.append('}').toString()
     }
