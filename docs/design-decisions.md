@@ -434,7 +434,7 @@ UI-버튼기준의 값(32px 작은 버튼·36px 채운 버튼·누르는 범위 
 | ② 작은 버튼 | `button.secondary`(지우기만 `button.danger`) | 흰 바탕·얇은 회색 선, `--ds-compact-height`. 지우기만 빨강 |
 | ③ 글자 버튼 | `button.row-act` | 선·바탕 없는 작은 회색 글자(UI-줄버튼) |
 | ④ 칩 | `button.ds-chip` | 알약, `--ds-compact-height-sm`, 고른 것만 선택 표시 색(연한 바탕 + 선) |
-| ⑤ 보기 바꾸기 | `.ds-seg` 안의 `button.ds-seg-btn`(한 알약처럼 붙는 두 칸은 `.ds-seg-group`) | 연한 알약 바탕 안 칸들, `--ds-compact-height`, 고른 칸만 흰 알약 + 굵게, 선·밑줄 없음(아래 UI-보기탭한모양) |
+| ⑤ 보기 바꾸기 | `.ds-seg` 안의 `button.ds-seg-btn`(한 칸처럼 붙는 두 칸은 `.ds-seg-group`) | 붙은 네모 칸 한 묶음(얇은 회색 선), `--ds-compact-height`, 고른 칸만 사람별 바탕색 + 굵게(아래 VIEW-탭거르기통일 — 옛 UI-보기탭한모양 알약을 바꿈). 짝: ▾ 거르기 상자 `.ds-pick`(같은 높이·글자·바탕) |
 | ⑥ 아이콘 | `button.icon-btn` | ⋯ ✕ ‹ › ⤢, 선·바탕 없음(마우스를 올리면 옅은 바탕) |
 
 - 모두 같은 것: 모서리 `--ds-radius-control`(칩만 알약), 색은 주 색 하나 + 회색 선 하나 + 빨강은 지우기만, 누르는 범위 44px(`::after`), 눌림은 UI-누름움직임(공용 눌림 규칙), 꺼짐은 흐리게만. 숫자는 `--ds-*`·`--kptu-*` 토큰만 쓰고 새로 정하지 않는다.
@@ -443,6 +443,8 @@ UI-버튼기준의 값(32px 작은 버튼·36px 채운 버튼·누르는 범위 
 - 이 PR에서 바로 바뀐 것: `button.icon-btn`의 기본 회색 상자(선·바탕)를 없앴다. 화면 규칙이 따로 상자를 그린 아이콘은 화면별 PR에서 정리한다.
 
 ### UI-보기탭한모양 (S52-17, 2026-11-07 사용자 요청 13:26 '하단 탭 디자인 통일', 시안 `docs/design/mockups/bottom-view-tabs.html` 승인 'ㅇ' 13:28): 보기 탭은 한 모양
+
+> 2026-11-28 VIEW-탭거르기통일로 **모양이 바뀌었다**(연한 알약 → 각진 묶음 칸, 고른 칸 바탕은 사람별 바탕색 `--ds-pick-bg`). 아래 '모양' 줄의 `--ds-seg-track`·`--ds-seg-on`은 지웠다. 한 모양·한 부품·자리 규칙·재발 방지는 그대로다. 지금 모양은 아래 VIEW-탭거르기통일 절.
 
 화면 안에서 보기를 바꾸는 탭(일정 [달력|할 일|일기]·[☰|▦], 노트 [폴더|목록|포스트잇|태그|댓글], 홈 [하루|주간 정리] 등)은 공용 ⑤ 보기 바꾸기 하나로 그린다. 모양은 `app/ui-standard.css` "UI-버튼6가지"의 ⑤ 한 곳, 값은 `theme-tokens.css`의 `--ds-seg-*`.
 
@@ -1545,4 +1547,20 @@ PC(1024px~) 담당조직 상세 칸만 바꾼다. 왼쪽 조직 목록과 폰·7
 - S71-59(UI-화면메뉴안으로, PC 화면 전용 단추는 화면 안 첫 줄)의 예외로 `screen-tools.js` 자리 표에 `calendar: {top: true}`: 요청이 '맨 윗줄'이고, 화면 안 첫 줄(‹ 11월 › 줄)은 761px에서 이미 꽉 차 단추를 더하면 옆으로 넘친다.
 - 시험: `calendar-head-one-line.spec.mjs`(390·690·1280 — 이름 줄 안 한 줄, 펼침·접힘, 상자 안 구글 캘린더 줄 없음, 할 일 화면에선 단추 없음).
 
+
+## NOTE-보드배경색 (S71-50, 2026-11-26 19:51 사용자 "보드 배경색상도 지정가능하게 해줘요")
+- 노트 보드마다 바탕색 하나: **기본**(지금 바탕 `--kptu-surface-subtle`) + 모래(sand)·쑥(sage)·하늘(sky)·연보라(lilac)·살구(peach)·민트(mint)·장미(rose)·회색(gray) 여덟 가지. 값은 `app/theme-tokens.css` `--ds-board-bg-*`(밝은·어두운 화면 각각) 한 곳, 포스트잇 종이보다 연하게, 진한 글자와 4.5:1 이상(`tests/note-board-bg.test.mjs`). 점 무늬·선 글자 테두리는 그 색 위에 그대로.
+- 고르는 곳: 보드 칸 메뉴(PC 우클릭·폰 꾹 누르기) [이름 바꾸기] 아래 [배경색], 빈 판 우클릭 메뉴·보드 보기의 화면 ⋯ 메뉴(폰) 맨 위 [배경색]. [배경색]을 누르면 폴더 [색 고르기…]처럼 같은 메뉴 자리에 색 칸(공용 color-swatch.mjs, 고른 색에 ✓)이 나오고, 하나 누르면 바로 바뀌고 메뉴가 닫힌다(메뉴가 길어져 판을 가리지 않게).
+- 저장은 서버 화면 기억 `view_prefs.note_board_bg = {보드 id: 색 이름}`(목록 밖 이름은 DB 검사가 거절), PDF·HTML 내보내기에도 그 바탕색이 나간다(점 무늬는 빠짐).
+
+## VIEW-탭거르기통일 (2026-11-28 사용자 결정: A안 · 모양 '탭 1번 + ▾ 가번' · 바탕색 고르기 · 22:26 시안 보고 "ㄱ")
+
+승인 기록 `docs/design/approved/view-filter-unify.md`, 시안 `docs/design/mockups/view-filter-unify.html`, 전수 표 `docs/design/view-filter-audit.md`.
+
+- 뜻으로 나눈다: **⑤ 탭** = 같은 자료를 다르게 보는 방식(고정 2~5칸) / **▾ 거르기 상자** = 사용자가 만들어 늘어나는 분류로 거르기, 글자 '이름: 지금 고른 것' / **④ 칩** = 고정 몇 개 상태 거르기만.
+- ⑤ 탭 모양(1번 각진 묶음 칸): 칸마다 얇은 선(`--ds-line`), 이웃 칸은 선 하나로 겹침, 묶음 바깥 모서리만 `--ds-pick-radius`. 고른 칸만 `--ds-pick-bg`·`--ds-pick-ink` + 굵게. 높이 `--ds-compact-height`, 글자 `--ds-compact-text`. 공용 `.ds-seg` 한 곳(`app/ui-standard.css`).
+- ▾ 상자 모양(가번 연한 바탕): `:is(button,select).ds-pick` 한 규칙. 선 없음, 바탕·글자 = 탭 고른 칸과 같음, 높이·글자 = 탭과 같음, 끝에 가는 꺾쇠(`--ds-pick-chev`). 이름은 `.ds-pick-k`(조금 흐리게), 값은 `.ds-pick-v`. 전체가 아닌 값을 고르면 `.is-set`(굵게 + 안쪽 얇은 선).
+- 바탕색: 내 프로필 '탭·거르기 바탕색'에서 15가지 중 하나(공용 색 고르기 `color-swatch.mjs`). 서버 `view_prefs.pick_tone`(기본 회색은 칸을 지움), 화면 공개 전에 `loader-v2.js`가 html `data-pick-tone`을 붙인다(한 번에 최종 모양). 색 값은 `theme-tokens.css` 한 곳, 글자 색은 바탕 밝기로 정한 대비 4.5:1 이상(`app/pick-tone-model.mjs`). 화면 CSS는 이 색을 정하지 않는다.
+- 재발 방지: `tests/view-tabs-one-look.test.mjs`(⑤ 모양·▾ 같은 기준값), `tests/pick-tone.test.mjs`(15가지 이름·색·대비가 표·CSS·DB 검사에서 같음), `tests/button-six-kinds.test.mjs`(`ds-pick`은 ⑤의 짝으로 공용 클래스).
+- 화면 적용: 읽을 거리 탭 [글|밑줄|메모] + ▾ [매체: …](맨 위 늘 '전체 글·사회운동 묶음·언론 묶음'). 나머지 '바뀜' 화면은 전수 표 순서대로 이 공용 부품으로 옮긴다.
 

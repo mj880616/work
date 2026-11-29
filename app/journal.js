@@ -802,7 +802,7 @@ function prepareFlow() {
   const week = start;
   Object.assign(flowBase, {start:week, status:'opening', note:''});
   // 그사이 다른 주로 갔으면(상자가 그 열기를 멈춤) 결과를 적지 않고 잊는다 — 그 주에 다시 오면 다시 연다.
-  void hwpx.prepare().then(s => { if (flowBase.start !== week) return; if (start !== week) { flowBase.start = ''; return; } flowBase.status = s ? 'open' : 'failed'; flowBase.note = s ? '' : '바탕을 열지 못해 칸을 만들지 못했어요. 아래 상태 줄과 맨 위 ⋯ → [바탕 바꾸기(기기 파일)]를 봐 주세요.'; renderWeekly_({refreshBox:false}); },
+  void hwpx.prepare().then(s => { if (flowBase.start !== week) return; if (start !== week) { flowBase.start = ''; return; } flowBase.status = s ? 'open' : 'failed'; flowBase.note = s ? '' : '바탕을 열지 못해 칸을 만들지 못했어요. 아래 상태 줄을 보고, 아래 파일 칸에서 지난 수정본을 [바꾸기]로 올려 주세요.'; renderWeekly_({refreshBox:false}); },
     () => { if (flowBase.start === week) { flowBase.status = 'failed'; flowBase.note = '바탕을 열지 못했어요.'; renderWeekly_({refreshBox:false}); } });
 }
 function paintFlowSection(host, model, section, {row, status, team}) {
@@ -972,7 +972,7 @@ const mountHwpx = () => W.mountWeeklyHwpx(hwpxHost, {rt, onCarry: (week, items) 
   onDraft: (week, row) => { if (week !== start || !row) return; materials.weekDraft = {status:'ok', items:{missing:false, row}}; renderWeekly_({refreshBox:false}); },
   // 바탕을 연 뒤 팀 확정본과 견준 결과('확정본에서 바뀜')가 왔다: 칸 줄만 다시.
   // [처음부터]: 그 주 임시저장을 지웠으니 그 주 행을 다시 읽고, 칸이 비면 바탕을 다시 연다(prepareFlow 를 그 주에 한 번 더).
-  onFlow: ({restart = ''} = {}) => { if (restart && restart === start) { flowBase.start = ''; prepareFlow(); void loadGroup('weekDraft'); return; } redrawFlow(); },
+  onFlow: () => redrawFlow(),
   getWeek: () => ({start, row:weekRow(), projects:projectNames(), requested:execRecordTexts(), win:fileWindow, biz:bizFile, detail:bizDetailFile, model:W.weeklySummary({start, ...reportLines(), materials, doneDays, kinds, memory})})});
 // 묶음을 한 번 부른다. 하루 화면(첫 화면)에서는 앱이 보인 뒤까지 기다려 첫 화면 받기와 겹치지 않게 한다.
 function weeklyKit() {

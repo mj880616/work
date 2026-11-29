@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { openHome } from './helpers/home-entry.mjs';
+import { pickNowGroup } from './helpers/now-tabs.mjs';
 // S69-01(명진 11/24 06:40·06:46): 읽을 거리·저장한 글 글 보기에서 요약·시사점을 "매번 다시 만들고", "무한 로딩만 반복".
 // ① 내 저장본(요약·시사점)이 있으면 서버 답을 기다리지 않고 바로 그린다 — '만드는 중' 없음.
 // ② 같은 글에 요약 요청이 겹쳐 나가지 않는다(열었다 닫았다 다시 열어도 한 번), 받은 답은 다시 열면 바로.
@@ -61,7 +62,7 @@ async function start(page, width, opts) {
     await page.locator('#mobileMenu nav button:visible', { hasText: '읽을 거리' }).click();
   } else await page.locator('#appView>.app-nav').getByRole('link', { name: '읽을 거리', exact: true }).click();
   await expect(page.locator('#outsideView')).toBeVisible();
-  await root(page).getByRole('tab', { name: '사회운동' }).click();
+  await pickNowGroup(page, 'movement');
   await expect(root(page).locator('[data-os-list] [data-nw-key]')).toHaveCount(2);
   return { errors, s };
 }

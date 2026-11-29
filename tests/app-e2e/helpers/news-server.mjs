@@ -1,6 +1,7 @@
 // NEWS-클리핑 E2E 공용 흉내 서버(뉴스 클리핑 화면 C1·C2). 기사·매체·주소·폴더·메모는 모두 가짜(example.org).
 import { expect } from '@playwright/test';
 import { openHome } from './home-entry.mjs';
+import { pickNowGroup } from './now-tabs.mjs';
 const SB = 'https://xmlkxfjeagycwttklxjw.supabase.co';
 const CATALOG = [
   { key: 'news-fake-a', name: '가짜노동신문', region: 'domestic', lang: 'ko' },
@@ -196,7 +197,7 @@ export async function openNews(page, width) {
     await page.locator('#mobileMenu nav button:visible', { hasText: '읽을 거리' }).click();
   } else await page.locator('#appView>.app-nav').getByRole('link', { name: '읽을 거리', exact: true }).click();
   await expect(page.locator('#outsideView')).toBeVisible();
-  await page.locator('#outsideRoot [data-os-tab="media"]').click();
+  await pickNowGroup(page, 'media');
   await expect(page.locator('#nowPanelNews')).toBeVisible();
   await expect.poll(() => new URL(page.url()).searchParams.get('view')).toBe('news');
 }

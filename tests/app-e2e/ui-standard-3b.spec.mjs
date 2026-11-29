@@ -87,14 +87,14 @@ test('[일정] 탭: [달력 | 할 일] 전환, 누르면 늘 달력, 옛 ?view=t
  await expect(schedule).toHaveAttribute('aria-current','page');await expect(name).toHaveText('할 일'); // UI-화면정리 B ①: 일정 하위 화면은 머리줄에 제 이름
  const toTasks=page.locator('#tasksView .schedule-switch [data-view="tasks"]'),toCalendar=page.locator('#tasksView .schedule-switch [data-view="calendar"]');
  await expect(toTasks).toHaveAttribute('aria-pressed','true');await expect(toCalendar).toHaveAttribute('aria-pressed','false');
- // UI-보기탭한모양(S52-17): 고른 칸은 흰 알약(--ds-seg-on) + 진한 글자(공용 ⑤ 보기 바꾸기).
+ // VIEW-탭거르기통일: 고른 칸은 사람별 바탕색(--ds-pick-bg) + 그 글자 색(--ds-pick-ink)(공용 ⑤ 보기 바꾸기).
  const pressed=await toTasks.evaluate(el=>({fg:getComputedStyle(el).color,bg:getComputedStyle(el).backgroundColor}));
- expect(pressed).toEqual({fg:await token(page,'--kptu-ink'),bg:await page.evaluate(()=>{const e=document.createElement('span');e.style.backgroundColor='var(--ds-seg-on)';document.body.append(e);const c=getComputedStyle(e).backgroundColor;e.remove();return c;})});
+ expect(pressed).toEqual({fg:await token(page,'--ds-pick-ink'),bg:await page.evaluate(()=>{const e=document.createElement('span');e.style.backgroundColor='var(--ds-pick-bg)';document.body.append(e);const c=getComputedStyle(e).backgroundColor;e.remove();return c;})});
  await toCalendar.click();await loaded(page,'calendar');await expect(schedule).toHaveAttribute('aria-current','page');await expect(name).toHaveText('일정');
  await expect(page.locator('#calendarView .schedule-switch [data-view="calendar"]')).toHaveAttribute('aria-pressed','true');
- // 고른 [달력]도 [할 일]과 같은 흰 알약, 안 고른 [할 일]은 바탕을 칠하지 않는다(연한 알약 바탕이 비침).
+ // 고른 [달력]도 [할 일]과 같은 바탕색, 안 고른 [할 일]은 흰 바탕(--kptu-surface).
  expect(await page.locator('#calendarView .schedule-switch [data-view="calendar"]').evaluate(el=>({fg:getComputedStyle(el).color,bg:getComputedStyle(el).backgroundColor}))).toEqual(pressed);
- expect(await page.locator('#calendarView .schedule-switch [data-view="tasks"]').evaluate(el=>getComputedStyle(el).backgroundColor)).toBe('rgba(0, 0, 0, 0)');
+ expect(await page.locator('#calendarView .schedule-switch [data-view="tasks"]').evaluate(el=>getComputedStyle(el).backgroundColor)).toBe(await page.evaluate(()=>{const e=document.createElement('span');e.style.backgroundColor='var(--kptu-surface)';document.body.append(e);const c=getComputedStyle(e).backgroundColor;e.remove();return c;}));
  // UI-일정탭달력기본(11/20): 탭은 마지막으로 본 쪽이 아니라 늘 달력을 연다(할 일을 보다 나가도 [일정] = 달력).
  await page.locator('.mobile-tabs [data-view="home"]').click();await loaded(page,'home');await schedule.click();await loaded(page,'calendar');
  await page.locator('#calendarView .schedule-switch [data-view="tasks"]').click();await loaded(page,'tasks');

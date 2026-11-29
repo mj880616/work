@@ -204,6 +204,9 @@
   ]);
   const savedTheme=viewPrefs?.get('theme');
   if(savedTheme){document.documentElement.setAttribute('data-theme',savedTheme);window.dispatchEvent(new CustomEvent('kptu:theme-applied'))}
+  // VIEW-탭거르기통일: 탭의 고른 칸·거르기 ▾ 바탕색(view_prefs.pick_tone)도 화면 공개 전에 한 번 붙인다. 기본(회색)은 속성 없음(색 값은 theme-tokens.css).
+  const savedTone=viewPrefs?.get('pick_tone');
+  if(savedTone&&savedTone!=='gray')document.documentElement.setAttribute('data-pick-tone',savedTone);
 
   const context=window.KPTURuntime.context?.read?.()||window.__KPTU_BOOT_CONTEXT__;
   if(context)window.KPTUCapabilities.setContext({user:context.user,membership:context.membership});

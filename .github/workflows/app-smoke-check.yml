@@ -1375,6 +1375,9 @@ jobs:
       - name: Check view tabs one look (UI-보기탭한모양)
         run: node --test tests/view-tabs-one-look.test.mjs
 
+      - name: VIEW-탭거르기통일 바탕색 이름·색·글자 대비
+        run: node --test tests/pick-tone.test.mjs
+
       - name: Check sheet footer button family (UI-창아래버튼통일)
         run: node --test tests/sheet-footer-buttons.test.mjs
 
