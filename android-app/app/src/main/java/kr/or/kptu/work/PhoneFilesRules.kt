@@ -538,6 +538,7 @@ object PhoneFilesRules {
 
     private fun sameKey(a: String, b: String): Boolean = MessageDigest.isEqual(a.toByteArray(), b.toByteArray())
 
+    // FILES-폰목록전부: 목록 쪽 나눔 offset·sort·order도 받는다(값은 request()가 다시 본다 — 숫자·정해진 낱말만).
     private fun query(raw: String?): Map<String, String>? {
         if (raw.isNullOrEmpty()) return emptyMap()
         val out = LinkedHashMap<String, String>()
@@ -548,7 +549,7 @@ object PhoneFilesRules {
             val v = if (i < 0) "" else part.substring(i + 1)
             val key = try { URLDecoder.decode(k, "UTF-8") } catch (_: Exception) { return null }
             val value = try { URLDecoder.decode(v, "UTF-8") } catch (_: Exception) { return null }
-            if (key !in setOf("dir", "path", "limit", "s") || out.containsKey(key)) return null
+            if (key !in setOf("dir", "path", "limit", "s", "offset", "sort", "order") || out.containsKey(key)) return null
             out[key] = value
         }
         return out
