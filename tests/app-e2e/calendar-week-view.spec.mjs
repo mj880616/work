@@ -12,16 +12,16 @@ async function open(page,width=1280,view='default',events){
   const result=await openEmphasisFixture(page,{view,...(events?{events}:{})});
   return result;
 }
-test('PC default week has Monday through Sunday and one KST seven-day request',async({page})=>{
+test('PC default week has Sunday through Saturday and one KST seven-day request (WEEK-일요일시작)',async({page})=>{
   const {calls}=await open(page);
   await expect(page.locator('#calendarWeek')).toBeVisible();
   await expect(page.locator('.cwv-day')).toHaveCount(7);
-  expect(await page.locator('.cwv-date').allTextContents()).toEqual(['월 12','화 13','수 14','목 15','금 16','토 17','일 18']);
-  await expect(page.locator('#monthTitle .calendar-title-full')).toHaveText('10월 12일 – 18일');
+  expect(await page.locator('.cwv-date').allTextContents()).toEqual(['일 11','월 12','화 13','수 14','목 15','금 16','토 17']);
+  await expect(page.locator('#monthTitle .calendar-title-full')).toHaveText('10월 11일 – 17일');
   await expect.poll(()=>calls.filter(c=>c.action==='events').length).toBe(1);
   const request=calls.find(c=>c.action==='events');
-  expect(request.min).toBe('2026-10-11T15:00:00.000Z');
-  expect(request.max).toBe('2026-10-18T15:00:00.000Z');
+  expect(request.min).toBe('2026-10-10T15:00:00.000Z');
+  expect(request.max).toBe('2026-10-17T15:00:00.000Z');
   await expect(page.locator('#calendarListMore')).not.toBeVisible();
   const current=page.locator('.cwv-day[data-date="2026-10-15"]');
   await expect(current).toHaveClass(/cwv-today/);
@@ -64,14 +64,14 @@ for(const [width,view,expected] of [[1280,'week','Week'],[360,'month','Grid'],[1
 }
 test('760 ↔ 761 restores week, recalculates defaults and respects explicit choices',async({page})=>{
   const {prefs}=await open(page,761,'week');await page.locator('#nextMonthBtn').click();
-  await expect(page.locator('.cwv-day').first()).toHaveAttribute('data-date','2026-10-19');
+  await expect(page.locator('.cwv-day').first()).toHaveAttribute('data-date','2026-10-18');
   await page.setViewportSize({width:760,height:844});await expect(page.locator('#calendarList')).toBeVisible();
   await expect(page.locator('[data-calendar-view]:visible')).toHaveCount(2);
   expect(saved(prefs)).toBe('week');
   await page.waitForFunction(()=>window.KPTUCalendarTasks);await page.evaluate(()=>window.KPTUCalendarTasks.refresh()); // 할 일 칸은 화면이 보인 뒤 늦게 불러온다(view-loader.js) — 불러온 뒤에 부른다
   await page.setViewportSize({width:761,height:844});await expect(page.locator('#calendarWeek')).toBeVisible();
   await expect(page.locator('[data-calendar-view]:visible')).toHaveCount(3);
-  await expect(page.locator('.cwv-day').first()).toHaveAttribute('data-date','2026-10-19');
+  await expect(page.locator('.cwv-day').first()).toHaveAttribute('data-date','2026-10-18');
   await page.setViewportSize({width:760,height:844});await page.getByRole('button',{name:'목록 보기',exact:true}).click();
   await page.setViewportSize({width:761,height:844});await expect(page.locator('#calendarList')).toBeVisible();
   await page.setViewportSize({width:760,height:844});await page.getByRole('button',{name:'월간 보기',exact:true}).click();
@@ -85,15 +85,15 @@ test('unsaved default responds to boundary changes without writing the server',a
 test('week arrows move seven days, titles truncate across months and today resets to this week',async({page})=>{
   const {calls}=await open(page,1280,'week');
   await page.locator('#nextMonthBtn').click();
-  await expect(page.locator('.cwv-day').first()).toHaveAttribute('data-date','2026-10-19');
+  await expect(page.locator('.cwv-day').first()).toHaveAttribute('data-date','2026-10-18');
   await expect.poll(()=>calls.filter(c=>c.action==='events').length).toBe(2);
   for(let i=0;i<3;i++)await page.locator('#prevMonthBtn').click();
-  await expect(page.locator('#monthTitle .calendar-title-full')).toHaveText('9월 28일 – 10월 4일');
-  await expect(page.locator('#monthTitle')).toHaveAccessibleName('2026년 9월 28일 – 2026년 10월 4일');
+  await expect(page.locator('#monthTitle .calendar-title-full')).toHaveText('9월 27일 – 10월 3일');
+  await expect(page.locator('#monthTitle')).toHaveAccessibleName('2026년 9월 27일 – 2026년 10월 3일');
   const title=await page.locator('#monthTitle').evaluate(el=>({height:el.getBoundingClientRect().height,line:parseFloat(getComputedStyle(el).lineHeight),space:getComputedStyle(el).whiteSpace,overflow:getComputedStyle(el).textOverflow}));
   expect(title.height).toBeLessThanOrEqual(title.line+0.5);expect(title.space).toBe('nowrap');expect(title.overflow).toBe('ellipsis');
   await page.locator('#calendarTodayBtn').click();
-  await expect(page.locator('.cwv-day').first()).toHaveAttribute('data-date','2026-10-12');
+  await expect(page.locator('.cwv-day').first()).toHaveAttribute('data-date','2026-10-11');
 });
 for(const width of [1024,1280,1440])test(`week bands, timed order, tasks and dialogs at ${width}`,async({page})=>{
   const ev=(id,start,end,allDay=false)=>({id,title:'QA event',calendarId:'qa-cal',start,end,allDay,color:'#4285f4'});
@@ -107,7 +107,7 @@ for(const width of [1024,1280,1440])test(`week bands, timed order, tasks and dia
   await expect(day.locator('[data-google-event]')).toHaveCount(2);
   expect(await day.locator('[data-google-event]').evaluateAll(rows=>rows.map(r=>r.dataset.googleEvent))).toEqual(['early','late']);
   const span=page.locator('#calendarWeek .cwv-bands [data-google-event="span"]');
-  await expect(span).toHaveCount(1);await expect(span).toHaveCSS('grid-column','4 / span 2');
+  await expect(span).toHaveCount(1);await expect(span).toHaveCSS('grid-column','5 / span 2');
   const {band,first,last}=await page.evaluate(()=>{const r=sel=>document.querySelector(sel).getBoundingClientRect().toJSON();return {band:r('#calendarWeek .cwv-bands [data-google-event="span"]'),first:r('.cwv-day[data-date="2026-10-15"]'),last:r('.cwv-day[data-date="2026-10-16"]')}});
   expect(band.width).toBeGreaterThan(first.width*1.8);expect(band.x).toBeGreaterThanOrEqual(first.x);expect(band.x+band.width).toBeLessThanOrEqual(last.x+last.width);
   const geometry=await page.evaluate(()=>{const el=document.querySelector('.cwv-day[data-date="2026-10-15"] .clv-event');return {height:el.getBoundingClientRect().height,title:getComputedStyle(el.querySelector('.clv-title')).fontSize,time:getComputedStyle(el.querySelector('.clv-time')).fontSize,ellipsis:getComputedStyle(el.querySelector('.clv-title')).textOverflow}});
@@ -136,7 +136,7 @@ for(const width of [1024,1280,1440])test(`week bands, timed order, tasks and dia
 });
 test('KST week start agrees with home on an overseas device',async({browser})=>{
   const context=await browser.newContext({timezoneId:'America/Los_Angeles',viewport:{width:1280,height:844}}),page=await context.newPage();
-  try{const {calls}=await openEmphasisFixture(page,{view:'week'});await expect(page.locator('.cwv-day').first()).toHaveAttribute('data-date','2026-10-12');expect(calls.find(c=>c.action==='events').min).toBe('2026-10-11T15:00:00.000Z')}finally{await context.close()}
+  try{const {calls}=await openEmphasisFixture(page,{view:'week'});await expect(page.locator('.cwv-day').first()).toHaveAttribute('data-date','2026-10-11');expect(calls.find(c=>c.action==='events').min).toBe('2026-10-10T15:00:00.000Z')}finally{await context.close()}
 });
 
 test('week keeps keyboard focus during task refresh',async({page})=>{
@@ -157,9 +157,9 @@ test('late previous-week response cannot replace the latest week',async({page})=
   await page.locator('#nextMonthBtn').click();await expect.poll(()=>count).toBe(1);
   await page.locator('#nextMonthBtn').click();
   await expect(page.locator('#calendarWeek [data-google-event="latest-week"]')).toBeVisible();
-  const oldResponse=page.waitForResponse(response=>response.url().includes('action=events')&&new URL(response.url()).searchParams.get('timeMin')==='2026-10-18T15:00:00.000Z');
+  const oldResponse=page.waitForResponse(response=>response.url().includes('action=events')&&new URL(response.url()).searchParams.get('timeMin')==='2026-10-17T15:00:00.000Z');
   release();await (await oldResponse).finished();
-  await expect(page.locator('.cwv-day').first()).toHaveAttribute('data-date','2026-10-26');
+  await expect(page.locator('.cwv-day').first()).toHaveAttribute('data-date','2026-10-25');
   await expect(page.locator('#calendarWeek [data-google-event="latest-week"]')).toHaveCount(1);
   await expect(page.locator('#calendarWeek [data-google-event="old-week"]')).toHaveCount(0);
 });
@@ -197,7 +197,7 @@ test('overseas device keeps KST single-day events in columns and clips multi-day
     await expect(page.locator('.cwv-day[data-date="2026-10-15"] [data-google-event="single"]')).toBeVisible();
     await expect(page.locator('.cwv-day[data-date="2026-10-15"] [data-google-event="midnight"]')).toBeVisible();
     await expect(page.locator('.cwv-bands [data-google-event="single"],.cwv-bands [data-google-event="midnight"]')).toHaveCount(0);
-    await expect(page.locator('.cwv-bands [data-google-event="multi"]')).toHaveCSS('grid-column','3 / span 2');
+    await expect(page.locator('.cwv-bands [data-google-event="multi"]')).toHaveCSS('grid-column','4 / span 2');
   }finally{await context.close()}
 });
 // BUG-일정색표시 → S67-65 E1: 주간 시간 일정 칸도 종일 띠와 같은 일정별 꽉 찬 색을 쓴다.

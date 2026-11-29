@@ -33,7 +33,7 @@ import {HEAD_MARK_HTML} from './head-mark.mjs'; // S67-64 UI-윗줄한줄: 폰 �
 import {rowMore} from './row-more.js';
 import {fitAll, fitHeight} from './auto-grow.js'; // UI-줄입력늘어나기: 글만큼 늘어나는 공용 칸
 import './enter-save.js'; // UI-엔터저장: shared Enter-to-save rule for the data-enter-save roots below
-import {weekStart, weekDays, shiftWeek, todayKey, ownerScope, readWorkWeek, changeWorkDay, validateWorkLine, WORK_LINE_MAX,
+import {weekStart, viewWeekStart, weekDays, shiftWeek, todayKey, ownerScope, readWorkWeek, changeWorkDay, validateWorkLine, WORK_LINE_MAX,
   workLines, addLine, editLine, removeLine, restoreLine, readWeekScheduleEvents, readDoneTasksWindow, readBasketUpdates, readOrgUpdates, readProjectUpdates,
   readWeekMeetings, readWeekDocuments, readWeekSharePages, readScheduleEvents, DONE_TASK_DAYS, WEEK_READ_CAP,
   dayCard, DAY_SOURCES, dueDay, dayRangeNote, readWeekDrafts, requestDayDraft, readWeekCalls, readTaskMeetingNames, readUpcomingMilestones} from './journal-data.js';
@@ -90,7 +90,7 @@ const rt = window.KPTURuntime;
 const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const monthDay = day => formatSeoulTime(day, {month:'long', day:'numeric'});
 const longDay = day => formatSeoulTime(day, {month:'long', day:'numeric', weekday:'long'});
-const WEEKDAYS = ['월', '화', '수', '목', '금', '토', '일'];
+const WEEKDAYS = ['일', '월', '화', '수', '목', '금', '토']; // seoulParts().weekday 순서(일=0)
 const length = text => [...String(text ?? '')].length;
 
 // HOME-업무일지홈(2026-10-30 명진 시안 v2 확정): 이 화면이 홈이다(#homeView, 라우터 이름 home). 위에서부터
@@ -163,7 +163,9 @@ const dayFill = mountDayFill($('[data-journal-fill]'), {rt, owner:() => ownerSco
 window.addEventListener(HOME_OFF_EVENT, () => { if (!fillReady) return; if (dayPicks.askedSlot && !homeCardOff('suggests')) dayPicks.askedSlot = ''; renderFill(); });
 
 let owner = ownerScope(rt), epoch = 0, sharedEpoch = 0;
-let start = weekStart(todayKey()), selected = todayKey();
+// start = 지금 보는 주의 첫날. [하루] 날짜 줄은 일요일~토요일(viewWeekStart), [주간 정리]는 보고 주 월요일~일요일(weekStart) — WEEK-일요일시작.
+// 주를 정하는 곳은 weekOf 하나(홈 ↔ 주간 보고로 들어올 때 enter가 고른 날의 그 쪽 주로 옮긴다).
+let start = viewWeekStart(todayKey()), selected = todayKey();
 let lines = new Map(), linesState = 'loading';
 // JOURNAL-오늘한일업무개인: [주간 정리](화면·초안 복사·한글 파일 상자)에 넣는 '한 줄'은 업무 줄만. 서버 AI(ai-assist work_scope)가 그 주 줄을
 // 가르고 업무라고 답한 줄만 남긴다(애매하면 빼기). 판단은 저장하지 않고 이 메모리에만 둔다 — 줄이 바뀌면(열쇠가 바뀜) 다시 묻는다.
@@ -209,6 +211,7 @@ let editing = null;
 let taskMeetings = new Map();
 // 'day' (the day card) or 'week' ([주간 정리]); memory only.
 let mode = 'day';
+const weekOf = (day, m = mode) => (m === 'week' ? weekStart(day) : viewWeekStart(day));
 // [주간 정리] 4. 산하 조직 현황 화면 상태(WEEKLY-메뉴짝짓기 P6: AI 요약 버튼·고치기는 없앰 — 줄은 주별 조직보고 표).
 let orgUi = {busy:false, status:'', error:false, editing:null, open:new Set()};
 // WEEKLY-임원요청정리: the request table's edit row (memory only; the rows themselves are saved on the server).
@@ -245,11 +248,12 @@ function renderWeek() {
   days.replaceChildren(...list.map((day, i) => {
     const button = document.createElement('button'), line = lines.get(day);
     button.type = 'button'; button.className = 'journal-date'; button.dataset.journalDate = day;
-    if (i >= 5) button.classList.add(i === 6 ? 'sunday' : 'saturday');
+    const weekday = seoulParts(day).weekday;
+    if (weekday === 0 || weekday === 6) button.classList.add(weekday === 0 ? 'sunday' : 'saturday');
     if (day === today) { button.setAttribute('aria-current', 'date'); button.classList.add('ds-today'); }
     button.setAttribute('aria-pressed', String(day === selected)); button.classList.toggle('ds-day-sel', day === selected);
     button.setAttribute('aria-label', `${longDay(day)}${line ? ', 한 줄 있음' : ''}`);
-    button.innerHTML = `<span class="journal-weekday" aria-hidden="true">${WEEKDAYS[i]}</span><span class="journal-num ds-day-num${day === today ? ' ds-today-num' : ''}" aria-hidden="true">${seoulParts(day).day}</span>${line ? '<span class="journal-dot" data-journal-dot aria-hidden="true"></span>' : ''}`;
+    button.innerHTML = `<span class="journal-weekday" aria-hidden="true">${WEEKDAYS[weekday]}</span><span class="journal-num ds-day-num${day === today ? ' ds-today-num' : ''}" aria-hidden="true">${seoulParts(day).day}</span>${line ? '<span class="journal-dot" data-journal-dot aria-hidden="true"></span>' : ''}`;
     return button;
   }));
 }
@@ -520,7 +524,7 @@ function renderDay() {
   const host = $('[data-journal-materials]');
   // ORG/BIZ-기록하나로 O-4 ②(JOURNAL-이번주보고표 결정 11/09): 전환 주(RECORD_ONE_FROM)부터는 [하루]에 ④ 주간보고 재료를 그리지 않는다
   // (보고는 [주간 정리]·담당조직 전체 표·사업 보고에서). 그 앞 주(옛 보고)는 예전 주간보고 재료 그대로.
-  const report = isRecordWeek(start) ? null : dayReportBlock(card);
+  const report = isRecordWeek(weekStart(selected)) ? null : dayReportBlock(card);
   // JOURNAL-그밖의기록삭제(11/08): ⑤ 그 밖의 기록(자료실 새 자료·공유 페이지·기타 메모·참고·어디에도 안 보낸 업데이트)은 없앴다 — 모두 원래 자리가 있다.
   // LEDGER-화면에서빼기(2026-11-25 명진 결정): 원장은 AI가 쓰는 뒤쪽 자료라 하루 카드에 '새로 기록된 약속' 줄을 두지 않는다.
   const blocks = report ? [report] : [];
@@ -1176,10 +1180,11 @@ function loadWeek({shared = false, quiet = false} = {}) {
   if (!quiet) {
     lines = new Map(); status.textContent = ''; editing = null; orgUi = {busy:false, status:'', error:false, editing:null, open:new Set()}; execUi = freshExec(); fileUi = freshFileUi();
   }
-  if (changedOwner) hwpx?.close(); else hwpx?.setWeek(start);
+  if (changedOwner) hwpx?.close(); else if (mode === 'week') hwpx?.setWeek(start);
   const allKeys = shared ? Object.keys(readers) : ['events', 'calls', 'journalDrafts', 'upcoming', 'orgUpdates', 'projectUpdates', 'meetings', 'documents', 'sharePages', 'execRequests', 'weekDraft'];
   // 하루 화면: [주간 정리] 전용 읽기는 미뤄 둔다(startWeekReads). 주를 넘겨도 기억 읽기는 방문(sharedEpoch)에 묶여 있으므로 함께 넘긴다.
-  const defer = mode !== 'week', memoryRead = shared || changedOwner || (!!weekReads?.memory && weekReads.sharedRun === sharedRun);
+  const pendingMemory = !!weekReads?.memory && weekReads.sharedRun === sharedRun;
+  const defer = mode !== 'week', memoryRead = shared || changedOwner || pendingMemory;
   const keys = defer ? allKeys.filter(key => !WEEK_READS.includes(key)) : allKeys;
   weekReads = defer ? {run, sharedRun, scope, quiet, memory:memoryRead} : null;
   refreshing = quiet ? new Set([...keys, 'lines', ...(shared ? ['kinds'] : [])]) : new Set(); markRefreshing();
@@ -1191,7 +1196,7 @@ function loadWeek({shared = false, quiet = false} = {}) {
     loadKinds(sharedRun, scope, quiet);
     if (!defer) loadMemory(sharedRun, scope, quiet); else if (!quiet) memory = {status:'loading'};
     if (!quiet) memoryUi = {open:false, busy:false, status:'', error:false, undo:null, shown:memoryUi.shown};
-  }
+  } else if (!defer && pendingMemory) loadMemory(sharedRun, scope, quiet); // [하루]에서 미뤄 둔 기억 읽기: [주간 보고]로 와서 주가 바뀌어도(일요일 → 월요일 시작) 읽는다
   render();
   loadLines(run, scope, quiet);
   for (const key of keys) loadGroup(key, SHARED_KEYS.has(key) ? sharedRun : run, scope, quiet);
@@ -1202,7 +1207,7 @@ function moveWeek(step) {
   loadWeek();
 }
 function goThisWeek() {
-  const today = todayKey(), week = weekStart(today);
+  const today = todayKey(), week = weekOf(today);
   if (week === start) { selectDay(today); return; }
   start = week; selected = today; loadWeek();
 }
@@ -1849,7 +1854,7 @@ window.addEventListener('kptu:session-changed', () => {
   owner = ownerScope(rt); epoch++; sharedEpoch++;
   kinds = {status:'loading'}; memory = {status:'loading'}; memoryUi = {open:false, busy:false, status:'', error:false, undo:null}; pickUi = {busy:false, undo:null, status:'', error:false}; fileUi = freshFileUi(); overlapFor = -1; drafts = new Map(); lines = new Map(); lineScope = {key:'', status:'idle', drop:null}; materials = {}; orgUi = {busy:false, status:'', error:false, editing:null, open:new Set()}; execUi = freshExec(); doneDays = DONE_TASK_DAYS; saving = false; editing = null; mode = 'day';
   pendingReturn = null; taskLine.close(); selfBusy = 0; taskMeetings = new Map();
-  start = weekStart(todayKey()); selected = todayKey();
+  start = weekOf(todayKey()); selected = todayKey();
   enterShown();
 });
 // Each visit reads again from the week and day last seen in this sign-in (this week on the first visit) — except a return by
@@ -1878,12 +1883,16 @@ function enter(detail, want = 'day') {
     return;
   }
   const place = window.KPTURouter?.place?.(view) || {}, shownStart = start;
-  if (/^\d{4}-\d{2}-\d{2}$/.test(place.day || '')) { selected = place.day; start = weekStart(place.day); }
+  if (/^\d{4}-\d{2}-\d{2}$/.test(place.day || '')) selected = place.day;
   // HOME-업무일지홈: 홈 메뉴·로고·하단 탭으로 들어오면(주소에 날짜 없음) 오늘(주간 보고는 이번 주). 뒤로 가기로 돌아올 때는 보던 날 그대로.
   // NAV-조직사업합침: 홈 ↔ 주간 보고 사이 전환 단추가 없어졌으므로 주간 보고에서 [홈]으로 와도 오늘이다. 고른 주로 여는 길(사업 보고 [주간 보고에서 보기]·검색)은
   // showWeek·showDay가 들어온 뒤 그 주를 연다.
-  else if (!['popstate', 'back'].includes(detail?.source)) { selected = todayKey(); start = weekStart(selected); }
-  if (switched && fromSide && start === shownStart && owner === ownerScope(rt) && linesState === 'ok') {
+  else if (!['popstate', 'back'].includes(detail?.source)) selected = todayKey();
+  // WEEK-일요일시작: 쪽마다 주 첫날이 달라([하루] 일요일·[주간 보고] 월요일) 고른 날로 그 쪽의 주를 다시 잡는다(뒤로 가기로 쪽만 바뀐 때도).
+  start = weekOf(selected);
+  if (switched && fromSide && owner === ownerScope(rt) && linesState === 'ok') {
+    // 쪽만 바뀌고 주 첫날만 달라졌으면(일요일 ↔ 월요일) 그 주만 다시 읽는다 — 방문 몫(회의 종류·기억·할 일·기록함·사업 나무)은 다시 읽지 않는다(주 넘기기와 같음).
+    if (start !== shownStart) { loadWeek(); return; }
     startWeekReads(); writePlace(); renderMode();
     if (mode === 'week') { renderWeek(); renderWeekly_(); void checkOverlaps(); } else { renderWeek(); renderLine({keepStatus:true}); renderDay(); }
     return;
@@ -1905,7 +1914,7 @@ function showDay(day) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(String(day || ''))) return;
   // 전체 검색은 홈(journal)을 연 뒤 부른다(그때 [하루]). 다른 화면이면 홈을 먼저 연다.
   if (mode !== 'day' && !window.KPTURouter?.go?.('home', {source:'delegated'})) return;
-  const week = weekStart(day);
+  const week = viewWeekStart(day); // [하루]의 주(일~토)
   if (week === start) { selectDay(day); return; }
   start = week; selected = day; loadWeek();
 }

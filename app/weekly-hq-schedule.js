@@ -21,6 +21,7 @@ import {lineIn} from './weekly-cell-names.mjs';
 import {learnFor} from './weekly-picks.js';
 import {colGripHtml} from './weekly-cols.js'; // WEEKLY-조직이름한줄 덧붙임: 칸 폭 끌기 손잡이
 import {lineField, fitAll} from './auto-grow.js'; // UI-줄입력늘어나기
+import {fitWidthField} from './fit-width.js'; // WEEKLY-일정수정한줄: 글만큼 옆으로 늘어나는 칸
 
 // ⑤-3b: 절 이름은 '내 양식' 제목(model.titles.hq, weekly-screen-titles.mjs) — 코드에 박지 않는다.
 const named = (title, rest) => `${title ? `${title} ` : ''}${rest}`;
@@ -251,8 +252,10 @@ export function dayRowForm(doc, {values = {}, busy = false, invalid = '', idBase
   const fields = [['day', '날짜', 'date'], ['time', '시간', 'text', 5], ['place', '장소', 'text', PLACE_MAX], ...(who ? [['who', '참석', 'text', WHO_MAX]] : []), ['title', '내용', 'text', TITLE_MAX]];
   for (const [name, label, type, maxLen] of fields) {
     const wrap = el('label', `journal-exec-field journal-exec-${name === 'title' ? 'what' : name}`);
-    // UI-줄입력늘어나기: 내용·참석(긴 글)은 글만큼 늘어나는 공용 칸(auto-grow.js), 날짜·시간·장소는 한 줄 그대로.
-    const grow = name === 'title' || name === 'who';
+    // UI-줄입력늘어나기: 내용·장소·참석(긴 글)은 글만큼 아래로 늘어나는 공용 칸(auto-grow.js), 날짜·시간은 한 줄 그대로.
+    // WEEKLY-일정수정한줄(weekly-tidy.md ⑤ B2): 1줄 칸(시간·장소·참석)은 처음엔 자리표시 폭만큼 작게, 글만큼 옆으로 늘어나는 공용 칸(fit-width.js) —
+    //   한 줄에 다 안 들어가면 그 칸부터 아래 줄로(줄 배치 journal.css), 상자 폭을 넘으면 장소·참석은 글이 아래로 늘어난다(잘리지 않음).
+    const grow = name === 'title' || name === 'who' || name === 'place';
     const input = grow ? lineField(doc, {value: values[name] ?? '', maxLength: maxLen}) : el('input'); if (!grow) { input.type = type; input.value = values[name] ?? ''; } input.dataset[field] = name; input.id = `${idBase}-${name}`;
     input.setAttribute('aria-label', label);
     if (type !== 'date') input.placeholder = label;
@@ -260,6 +263,7 @@ export function dayRowForm(doc, {values = {}, busy = false, invalid = '', idBase
     if (type === 'date') { if (min) input.min = min; if (max) input.max = max; }
     if (invalid === name) input.setAttribute('aria-invalid', 'true');
     if (busy) input.disabled = true;
+    if (name === 'time' || name === 'place' || name === 'who') fitWidthField(input);
     wrap.append(name === 'time' ? timeCell(input, {label:'시간', allDay:true, kind:'text'}) : input);
     if (name === 'title') form.append(top, wrap); else top.append(wrap);
   }
