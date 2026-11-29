@@ -2142,6 +2142,8 @@ button.icon-btn{ border-color:transparent; background:transparent; box-shadow:no
    단추가 다 들어가지 않으면 글자를 자르지 않고 다음 줄로(flex-wrap) — 그 전에 탭 글자를 짧은 이름으로 바꿔 보는 일은 menu-sub-tabs.js가 폭을 재어 한다. */
 #appView [data-sub-tabs-slot]{ flex-wrap:wrap; }
 #appView [data-sub-tabs-slot] > .menu-sub-tabs{ order:-1; flex:none; margin-bottom:calc(var(--ds-seg-hit) * -1); }
+/* 짧은 이름일 때(좁은 폭)는 칸 안 여백도 좁게 — 글자 폭만큼(누르는 폭은 공용 최소 44px 그대로). 폴드 접힘 344에서 [업무 자료] 탭 [폴더 ▾][분류: 회의 빼고 ▾]까지 한 줄. */
+#appView [data-sub-tabs-slot] > .menu-sub-tabs[data-sub-tabs-short] > button.ds-seg-btn{ padding:0 calc(var(--ds-seg-inset) * 2); }
 
 /* LIST-정렬꺾쇠(사용자 결정 2026-11-28 시안 A, docs/design/approved/list-sort-chevron.md): 머리 줄 있는 모든 목록(노트 [목록]·[폴더] 오른쪽, [파일], 브리핑 룸 등)의 머리 칸 정렬 표시 — 공용 한 곳.
    머리 칸(head-sort.mjs headCellHtml) = 칸 이름 + 지금 정렬 중이면 오른쪽에 작은 선 꺾쇠 그림(내림 ⌄ · 오름 ⌃, 선 1.4, currentColor). 글자 기호(▼▲)는 쓰지 않는다.

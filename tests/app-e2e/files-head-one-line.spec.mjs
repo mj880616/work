@@ -129,6 +129,9 @@ for (const width of [412, 344]) test(`폰 ${width}: [업무 자료] 탭 머리 �
   // 처음 상태는 회의만 꺼 둔 기본 — 글자는 앞말 없이 실제 걸린 값, 읽기 이름은 '분류: …'.
   await expect(pick).toHaveText('회의 빼고');
   await expect(pick).toHaveAccessibleName('분류: 회의 빼고');
+  const m0 = await headLine(page, '#libraryView'); // 가장 긴 처음 글자에서도 한 줄(344는 짧은 이름 + 좁은 칸 여백)
+  for (const d of m0.partTops) expect(Math.abs(d)).toBeLessThanOrEqual(2);
+  expect(m0.clipped).toEqual([]);
   await pickLibraryCategories(page, []);
   await expect(pick).toHaveText('전체');
   await expect(pick).toHaveAccessibleName('분류: 전체');
