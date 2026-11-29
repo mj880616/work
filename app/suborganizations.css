@@ -93,10 +93,9 @@
 .oa-name:hover{text-decoration:underline}
 .oa-name:focus-visible{outline:2px solid var(--kptu-info);outline-offset:1px}
 /* PC 좌우 격자: 소탭 줄([목록|전체 표])이 맨 위 한 줄, 목록·상세 칸·(목록 보기의) ⋯는 아래 한 줄(⋯가 첫 묶음 줄 오른쪽 끝에 놓이는 모양 그대로), 전체 표에서는 ⋯가 소탭 줄 오른쪽(전에는 소탭이 목록 아래 새 줄을 만들어 상세 칸이 따라오는 범위가 달라졌다). 전체 표는 두 칸 폭을 다 쓴다. */
+/* ORG-탭안보기메뉴(2026-11-29): PC는 [목록|전체 표] 줄이 없고(큰 탭 [조직 관리 목록 ⌄] 메뉴, ui-standard.css) 목록·상세·전체 표가 격자 첫 줄이다. ⋯는 큰 탭 줄 끝(screen-tools.js). */
 @media(min-width:761px){
-  #appView #teamView #soTeamSection.so-has-tabs>#soTeamTabs{grid-column:1 / -1;grid-row:1;margin-left:0;margin-right:0;margin-bottom:calc(8px - var(--ds-seg-hit))}
-  #appView #teamView #soTeamSection.so-has-tabs>#soOrganizationList,#appView #teamView #soTeamSection.so-has-tabs>#wdDetailPane{grid-row:2}
-  #appView #teamView #soTeamSection.so-has-tabs.so-view-table>#soOverview{grid-column:1 / -1;grid-row:2}
+  #appView #teamView #soTeamSection.so-has-tabs.so-view-table>#soOverview{grid-column:1 / -1;grid-row:1}
 }
 /* UI-PC손맛묶음 ⑦: 조직 줄 우클릭 메뉴 [열기] ─ [쟁의 단계 관리] 사이 줄(자료실·원장 메뉴 구분선과 같은 모양) */
 .so-team-menu .so-menu-label{padding:4px 10px 2px;color:var(--kptu-muted);font-size:var(--ds-text-meta)}
@@ -116,12 +115,10 @@
 #soOrganizationList .so-row.is-excluded>.kptu-list-row .kptu-list-name{color:var(--kptu-muted);font-weight:var(--ds-weight-medium,500)}
 #soOrganizationList .so-excluded-group .so-dot{opacity:.5}
 /* PC [목록] 머리줄 자리 하나(MULTI-다른담당자맞춤 ①·②): 목록 칸 위 한 줄. 오른쪽 상세 칸은 목록과 같은 줄에서 시작(왼쪽 첫 카드 윗선 = 상세 칸 윗선).
-   소탭 [목록|전체 표]가 있으면 한 줄씩 아래로. */
+   ORG-탭안보기메뉴: PC에는 소탭 줄이 없어 늘 첫 줄. */
 @media(min-width:761px){
   #appView #teamView #soTeamSection:not(.so-view-table)>#soOrganizationList{grid-row:1}
   #appView #teamView #soTeamSection:not(.so-view-table)>#wdDetailPane{grid-row:1}
-  #appView #teamView #soTeamSection.so-has-tabs:not(.so-view-table)>#soOrganizationList{grid-row:2}
-  #appView #teamView #soTeamSection.so-has-tabs:not(.so-view-table)>#wdDetailPane{grid-row:2}
 }
 /* MULTI-다른담당자맞춤 ②(시안 #2522): 묶음 칸 손잡이 ⋮⋮·묶음 ⋯·빈 묶음·놓을 자리 줄. 모양은 공용 .icon-btn, 여기는 자리만. */
 #appView #teamView #soOrganizationList .so-group-card>.so-group-heading:has(.so-grip){justify-content:flex-start;align-items:center;gap:var(--kptu-space-2)}

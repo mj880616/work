@@ -68,16 +68,17 @@ test('노트 폰 412: \'최근\' 상자 접기·펼치기, 서버에 기억', as
   await page.route(SB + '/rest/v1/app_record_links?**', r => { const q = new URL(r.request().url()).searchParams; return q.has('note_id') ? r.fulfill({ json: [] }) : r.fallback(); });
   await page.evaluate(() => window.KPTURouter.go('basket'));
   await chooseBasketKind(page, 'note');
-  const box = page.locator('[data-nx-recent] .ft-box');
+  // NOTE-머리한줄(docs/design/approved/notes-head-one-line.md): 노트 '최근 ⌄'은 상자 머리가 아니라 노트 머리 줄 왼쪽(같은 data-nx-recent-fold).
+  const box = page.locator('[data-nx-recent]'), head = page.locator('[data-nl-ph]');
   await expect(box.locator('[data-note-row]')).toHaveCount(5);
-  await expectChev(box, true, '[data-nx-recent-fold]');
+  await expectChev(head, true, '[data-nx-recent-fold]');
   await expect(box.locator('[data-nx-recent-more]')).toHaveText('펼치기 ›');
-  await box.locator('[data-nx-recent-fold]').click();
+  await head.locator('[data-nx-recent-fold]').click();
   await expect(box.locator('[data-note-row]')).toHaveCount(0);
-  await expectChev(box, false, '[data-nx-recent-fold]');
+  await expectChev(head, false, '[data-nx-recent-fold]');
   await expect(box.locator('[data-nx-recent-more]')).toHaveCount(0);
   await expect.poll(() => prefs.value?.recent_folded).toEqual(['notes']);
-  await page.locator('[data-nx-recent] [data-nx-recent-fold]').click();
+  await head.locator('[data-nx-recent-fold]').click();
   await expect(page.locator('[data-nx-recent] [data-note-row]')).toHaveCount(5);
   await expect.poll(() => prefs.value?.recent_folded).toEqual([]);
   expect(errors).toEqual([]);

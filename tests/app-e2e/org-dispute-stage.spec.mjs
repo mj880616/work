@@ -299,7 +299,7 @@ for(const width of [390,1280])test(`끝 날짜 칸이 아직 없을 때(DB 적�
 // S71-35 ORG-조직관리로모으기: 맨 위 [+ 담당조직]은 없앴다(추가는 ⋯ 안 '새 담당조직') — 화면 단추는 ⋯ 하나.
 // ORG-머리줄한줄(S70-53, 2026-11-25 사용자 폴드 사진): 폰·폴드(~760px)는 ⋯가 앱 머리 줄(이름·찾기 오른쪽) 끝 — 목록 위에 따로 한 줄을 차지하지 않는다.
 // S71-59 UI-화면메뉴안으로(2026-11-26 사용자 "위치가 더 '조직관리' 화면 내로 들어와야. 지금은 전체 시스템 메뉴에 있는 느낌"): PC 틀(761px~)은
-// 맨 위 줄이 아니라 화면 안 첫 줄(목록·전체 표 탭 줄) 오른쪽 끝(공용 screen-tools.js lineSlot). 목록 HTML 안에는 없다.
+// 맨 위 줄이 아니라 화면 안 첫 줄(ORG-탭안보기메뉴 뒤로는 [조직·사업] 큰 탭 줄) 오른쪽 끝(공용 screen-tools.js lineSlot). 목록 HTML 안에는 없다.
 // 단계 칩은 모든 폭에서 보인다(예전 ORG-담당조직버튼자리폴드 ② '폴드 펼침에서는 칩을 그리지 않음'은 거둠) — 좁으면 이름이 먼저 '…'.
 const S70_53=process.env.S70_53_SHOTS;
 for(const width of [390,412,690,884,900,1280])test(`조직 관리 ⋯ 자리(폰: 화면 이름 줄 끝, PC: 탭 줄 끝)·[+ 담당조직] 없음·단계 칩 보임 ${width}px`,async({page})=>{
@@ -324,14 +324,15 @@ for(const width of [390,412,690,884,900,1280])test(`조직 관리 ⋯ 자리(폰
   expect(list.y-(T.y+T.height)).toBeLessThanOrEqual(16);
   if(width>=600){const pane=await page.locator('#wdDetailPane').boundingBox();expect(Math.abs(pane.y-list.y)).toBeLessThanOrEqual(1)}
  }else{
-  // 맨 위 줄에는 없고, 탭 줄(목록·전체 표)과 같은 줄 오른쪽 끝. 탭 줄 아래 바로 목록·상세 칸.
+  // 맨 위 줄에는 없고, 탭 줄과 같은 줄 오른쪽 끝. 탭 줄 아래 바로 목록·상세 칸.
+  // ORG-탭안보기메뉴(2026-11-29): PC에는 [목록|전체 표] 줄이 없다 — 그 줄 = [조직·사업] 큰 탭 줄(조직 관리 탭 안 보기 메뉴).
   await expect(page.locator('#appView>.app-topline #soTeamMore')).toHaveCount(0);
   await expect(page.locator('#teamView [data-screen-tools="line"] #soTeamMore')).toHaveCount(1);
-  const tabs=await page.locator('#soTeamTabs').boundingBox(),view=await page.locator('#teamView').boundingBox();
+  const tabs=await page.locator('#teamView [data-orgbiz-tabs] [data-view="team"]').boundingBox(),view=await page.locator('#teamView').boundingBox();
   expect(Math.abs((m.y+m.height/2)-(tabs.y+tabs.height/2))).toBeLessThanOrEqual(6);
   expect(view.x+view.width-(m.x+m.width)).toBeLessThanOrEqual(12);
   expect(m.x).toBeGreaterThan(tabs.x+tabs.width);
-  expect(list.y-(tabs.y+tabs.height)).toBeLessThanOrEqual(12);
+  expect(list.y-(tabs.y+tabs.height)).toBeLessThanOrEqual(16);
   const pane=await page.locator('#wdDetailPane').boundingBox();expect(Math.abs(pane.y-list.y)).toBeLessThanOrEqual(1);
  }
  // 칩 · › 는 줄 안, 이름은 '…'로 줄어도 칩은 남는다.
