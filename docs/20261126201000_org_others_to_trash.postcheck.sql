@@ -34,9 +34,10 @@ moved as (
     (select count(*) from public.app_org_status_rows x where x.organization_id = o.id) as org_status_rows,
     (select count(*) from public.app_weekly_org_lines x where x.organization_id = o.id) as weekly_org_lines,
     (select count(*) from public.app_library_folders x where x.organization_id = o.id) as library_folders,
+    (select count(*) from public.app_project_suborganizations x where x.organization_id = o.id) as project_suborganizations,
     (select count(*) from public.app_journal_memorable x where x.workspace_id = o.workspace_id and x.org_name = o.name) as journal_memorable_names
   from public.app_cleanup_s71_40_orgs b join public.app_suborganizations o on o.id = b.organization_id),
-flag as (select m.*, (suborganization_updates + suborganization_timeline + suborganization_weekly_reports + suborganization_status_items + suborganization_affiliations + suborganization_dispute_stages + event_suborganizations + record_links + documents + todo_candidates + ledger_organizations + weekly_org_summaries + feed_items + calendar_work_refs + org_key_people + org_key_people_briefs + pre_meeting_sheets + org_status_rows + weekly_org_lines + library_folders + journal_memorable_names) as total from moved m)
+flag as (select m.*, (suborganization_updates + suborganization_timeline + suborganization_weekly_reports + suborganization_status_items + suborganization_affiliations + suborganization_dispute_stages + event_suborganizations + record_links + documents + todo_candidates + ledger_organizations + weekly_org_summaries + feed_items + calendar_work_refs + org_key_people + org_key_people_briefs + pre_meeting_sheets + org_status_rows + weekly_org_lines + library_folders + project_suborganizations + journal_memorable_names) as total from moved m)
 select 'move agrees with history' as item, case
   when h.n = 1 and h.named = 1 then case
     when to_regclass('public.app_cleanup_s71_40_orgs') is null then '아니오'
@@ -82,6 +83,7 @@ union all select 'ref rows in pre_meeting_sheets', coalesce((select sum(pre_meet
 union all select 'ref rows in org_status_rows', coalesce((select sum(org_status_rows) from flag), 0)::text
 union all select 'ref rows in weekly_org_lines', coalesce((select sum(weekly_org_lines) from flag), 0)::text
 union all select 'ref rows in library_folders', coalesce((select sum(library_folders) from flag), 0)::text
+union all select 'ref rows in project_suborganizations', coalesce((select sum(project_suborganizations) from flag), 0)::text
 union all select 'ref rows in journal_memorable names', coalesce((select sum(journal_memorable_names) from flag), 0)::text
 union all select 'assigned orgs', (select count(*) from assigned)::text
 union all select 'org rows', (select count(*) from public.app_suborganizations)::text
