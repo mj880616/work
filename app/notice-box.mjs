@@ -5,18 +5,15 @@
 // - 줄 아래 흐린 한 줄(foot, 상자마다 있을 때만), 맨 아래 상태 줄(5초 되돌리기 포함).
 // 순수 HTML 조각만 만든다(DOM·네트워크 없음). 글은 모두 esc()로 글자로만. 상자를 그리는 쪽(잊지 말기 상자·asks-box.js)이 이 조각만 쓴다.
 import {telegramInline} from './md-telegram.mjs';
-import {word} from './brand/brand.mjs';
 export const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
 // S59-20 잊지 말기 `**` 표시: 줄에 보이는 글(내용·이유)에서 굵게(`**글**`)·기울임·코드 같은 마크다운 기호를 뺀 글자만 보인다.
 // 새 파서 없이 기존 공용 함수(md-telegram.mjs telegramInline = 앱의 [텔레그램용 복사]가 쓰는 같은 규칙)를 그대로 쓴다. 글자 굵기는 목록 줄 규칙(400·500)이 정하므로
 // 줄 안에서 굵게를 따로 그리지 않는다. 읽을 글·할 일 제목·읽기 프로그램 이름은 모두 이 함수 하나를 거친다.
 export const plainText = v => telegramInline(String(v ?? ''));
-// 줄 버튼 4개 + ×. 순서·이름은 모든 줄이 같다(명진 10:52 '노트로 버튼도 넣어', S52-20 시안 forget-one-list.html: [할 일로][일정으로][노트로][이미 함] ×).
-export const NB_ACTS = Object.freeze([['task', '할 일로'], ['event', '일정으로'], ['note', '노트로'], ['done', '이미 함']]);
-// FORGET-소식바로잡기(요청함 11/09 01:45, 시안 docs/design/mockups/forget-news-fix.html, 명진 'ㅇ'): 잊지 말기 줄은 원래 다섯(위 넷 + ×) 그대로에
-// [조직][사업] 두 개만 더한 일곱 — [할 일로][일정으로][노트로][조직][사업][이미 함] ×. 출처(텔레그램 요청·챙길 것·업데이트·소식)와 상관없이 같은 순서.
-// 가족 줄은 보고 길을 막아 두므로 위 NB_ACTS(다섯) 그대로다.
-export const NB_REPORT_ACTS = Object.freeze([['task', '할 일로'], ['event', '일정으로'], ['note', '노트로'], ['org', word('조직')], ['area', '사업'], ['done', '이미 함']]);
+// 줄 버튼 + ×. 순서·이름은 모든 줄이 같다(명진 10:52 '노트로 버튼도 넣어', S52-20 시안 forget-one-list.html: [할 일로][일정으로][노트로][이미 함] ×).
+// FORGET-참고함(2026-11-29 사용자 결정 "참고함은 무시와 구분하기 위한 개념. 도움은 됐다는 소리. 무시는 도움도 안 됐다는 소리. 조직 사업 삭제 잘 안 씀"):
+// [이미 함] 옆에 [참고함] — 할 일·일정·노트로 옮기진 않지만 알려 준 게 도움이 됨([무시] = 도움 안 됨과 다른 값으로 저장). 옛 [조직][사업](NB_REPORT_ACTS)은 없앴다.
+export const NB_ACTS = Object.freeze([['task', '할 일로'], ['event', '일정으로'], ['note', '노트로'], ['done', '이미 함'], ['noted', '참고함']]);
 // list = 상자 바탕·테두리 없이 화면 목록으로 쓰는 같은 줄(S52-20 '잊지 말기' 한 목록, 정리함 화면 안).
 export const NB_TONES = Object.freeze(['ask', 'forget', 'list']);
 export const NB_UNDO_MS = 5000;
@@ -38,7 +35,6 @@ export function headHtml({title, count = 0, faint = '', open = null, countAttr =
 // 줄 하나. id는 줄 표시(data-nbx-row), prefix는 내용 앞 작은 꼬리표(HTML, 이미 esc된 것), meta는 아래 작은 줄 왼쪽 글.
 // S52-20 HOME-잊지말기한목록(시안 docs/design/mockups/forget-one-list.html): 들어오는 곳이 달라도 같은 줄 하나.
 // - src: 아래 작은 줄 맨 앞 흐린 출처 꼬리표('텔레그램'·'가족'·'업데이트'·'챙길 것').
-// - report: 버튼을 NB_REPORT_ACTS(조직·사업 포함 여섯 + ×)로(잊지 말기 줄, 가족 줄 빼고).
 // - hint: AI가 고른 맞는 버튼 하나(act 이름)를 굵게(누르는 건 사람 — 자동 처리 없음). why: 내용 아래 흐린 이유 한 줄('조직보고 · ○○').
 // - done: 처리한 줄(처리 전이 아닌 보기)은 버튼 대신 오른쪽 작은 상태 글('할 일로 보냄 · 11/7' 등).
 // - open: {attrs, label} 내용 줄을 누르면 원래 기록을 여는 글자 버튼(업데이트 줄). attrs는 이미 esc된 속성 글.
@@ -47,26 +43,28 @@ export function headHtml({title, count = 0, faint = '', open = null, countAttr =
 // - tail: 줄이 제 ⋯를 따로 가진 경우(업데이트 줄 — basket.js 메뉴) 그 ⋯ HTML. 있으면 위 more ⋯는 그리지 않는다(줄마다 ⋯ 하나).
 // - acts: 버튼 목록과 × 대신 쓸 버튼 목록(같은 ③ 글자 버튼, 없앨 수 없는 줄만 — 상대 약속 [원장으로]).
 // UI-잊지말기줄단추(요청함 11/10 11:23, 명진 '추천대로' — 11/7 HOME-잊지말기한목록의 줄 단추 결정을 바꿈):
-//   폰·폴드(좁은 창 또는 마우스 없음)는 줄에 [할 일로][이미 함] ⋯ 만 — [일정으로][노트로][조직][사업]·×는 .nbx-fold로 접혀 ⋯ 메뉴 안에 같은 이름으로 있다.
+//   폰·폴드(좁은 창 또는 마우스 없음)는 줄에 [할 일로](노트 갈래 버튼)[이미 함][참고함] ⋯ 만 — [일정으로][노트로]·×는 .nbx-fold로 접혀 ⋯ 메뉴 안에 같은 이름으로 있다.
+//   380px 이하(폴드 접힘 화면)는 [참고함]도 .nbx-fold-narrow로 접혀 ⋯ 메뉴 맨 위에만 있다(FORGET-참고함 '넘치면 ⋯ 안 맨 위').
 //   PC(761px~ 마우스)는 마우스를 올린 줄·키보드 초점이 있는 줄(메뉴가 열린 줄 포함)에만 버튼 전부 + ⋯(할 일 줄 task-inline과 같은 방식).
 //   모양 규칙은 ui-standard.css 'UI-잊지말기줄단추' 한 곳. 접힌 동작은 foldActs()의 같은 이름으로 ⋯ 메뉴에 둔다(이름 하나).
-export const NB_FOLD = Object.freeze(['event', 'note', 'org', 'area']);
-const NB_LABEL = Object.fromEntries(NB_REPORT_ACTS);
+export const NB_FOLD = Object.freeze(['event', 'note']);
+const NB_LABEL = Object.fromEntries(NB_ACTS);
 // FORGET-업무노트(2026-11-28 사용자 결정 "아예 업무 노트로·가정 노트로 나눠 달라"): 잊지 말기 줄의 [노트로](고르기 창)를 노트 갈래 버튼으로 나눈다.
 // 줄 버튼은 고르기 창 없이 그 노트 맨 아래 한 줄([업무 노트에]·[가족 노트에]), 폰에서도 줄에 보인다(접지 않음 — 한 번 누르기).
 // 노트를 직접 고르는 옛 길은 ⋯ 메뉴 [다른 노트에]로 남는다(같은 act 'note').
 export const NB_NOTE_ACTS = Object.freeze({work: ['note-work', '업무 노트에'], family: ['note-family', '가족 노트에']});
 export const NB_NOTE_OTHER = '다른 노트에';
-// ⋯ 메뉴 안에 둘 접힌 동작(줄 버튼과 같은 이름) + × 자리 [무시]. report=false(가족 줄)면 조직·사업 없음.
+// ⋯ 메뉴: 맨 위 [참고함](줄에도 보이는 같은 이름·같은 길 — 아주 좁은 화면에서는 줄에서 접혀 여기만, FORGET-참고함) + 접힌 동작(줄 버튼과 같은 이름) + × 자리 [무시].
 // notes=true(줄에 노트 갈래 버튼이 있는 줄): [노트로] 자리는 [다른 노트에].
-export function foldActs({report = false, notes = false} = {}) {
-  return [...NB_FOLD.filter(a => report || (a !== 'org' && a !== 'area')).map(a => [a, a === 'note' && notes ? NB_NOTE_OTHER : NB_LABEL[a]]), ['dismissed', '무시']];
+export function foldActs({notes = false} = {}) {
+  return [['noted', NB_LABEL.noted], ...NB_FOLD.map(a => [a, a === 'note' && notes ? NB_NOTE_OTHER : NB_LABEL[a]]), ['dismissed', '무시']];
 }
 // notes: [[act, 이름], …] — 주면 줄 버튼 [노트로] 자리에 이 버튼들을 둔다(NB_NOTE_ACTS, 접지 않음).
-export function rowHtml({id, body: rawBody, meta = '', prefix = '', busy = false, src = '', report = false, hint = '', why: rawWhy = '', done = '', open = null, attrs = '', tail = '', more = '', below = '', acts = null, notes = null}) {
+export function rowHtml({id, body: rawBody, meta = '', prefix = '', busy = false, src = '', hint = '', why: rawWhy = '', done = '', open = null, attrs = '', tail = '', more = '', below = '', acts = null, notes = null}) {
   const body = plainText(rawBody), why = plainText(rawWhy), dis = busy ? ' disabled' : '';
-  const fold = act => !acts && NB_FOLD.includes(act) ? ' nbx-fold' : '';
-  const list = acts || (report ? NB_REPORT_ACTS : NB_ACTS).flatMap(a => (a[0] === 'note' && Array.isArray(notes) ? notes : [a]));
+  // FORGET-참고함: 아주 좁은 화면(폴드 접힘 등, ui-standard.css 'nbx-fold-narrow')에서는 [참고함]도 ⋯ 메뉴 맨 위로 접는다 — 단추 묶음이 앞 글을 다 밀어내지 않게.
+  const fold = act => acts ? '' : NB_FOLD.includes(act) ? ' nbx-fold' : act === 'noted' ? ' nbx-fold-narrow' : '';
+  const list = acts || NB_ACTS.flatMap(a => (a[0] === 'note' && Array.isArray(notes) ? notes : [a]));
   const btn = ([act, label]) => act === hint
     ? `<button type="button" class="row-act nbx-act nbx-hint${fold(act)}" data-nbx-act="${act}" data-nbx-hint${dis}>${esc(label)}</button>`
     : `<button type="button" class="row-act nbx-act${fold(act)}" data-nbx-act="${act}"${dis}>${esc(label)}</button>`;

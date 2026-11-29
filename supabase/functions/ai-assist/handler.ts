@@ -1523,7 +1523,7 @@ async function readRadarFeedback(ctx: Ctx, started: number): Promise<{ feedback:
   ]);
   const split = splitFeedback(Array.isArray(rows) ? rows as Record<string, unknown>[] : []);
   const ruleLines = (Array.isArray(rules) ? rules : []).map((r) => (r as Record<string, unknown>)?.text).filter((v): v is string => typeof v === "string");
-  return { feedback: { notMine, dismissed: split.dismissed, taken: split.taken, done: split.done, rules: ruleLines }, seen: split.seen };
+  return { feedback: { notMine, dismissed: split.dismissed, taken: split.taken, done: split.done, noted: split.noted, rules: ruleLines }, seen: split.seen };
 }
 
 type RadarDeps = { env: Env; now: () => number; sleep: (ms: number) => Promise<void>; log: Log; doFetch: typeof fetch };
@@ -3807,7 +3807,7 @@ async function memorableContext(ctx: Ctx, day: string, skip: Set<string> = new S
   const from = new Date(Date.parse(`${day}T00:00:00Z`) - 14 * 86400000).toISOString().slice(0, 10);
   const [cands, recent, orgs, assigned, areas] = await Promise.all([
     soft(`app_todo_candidates?workspace_id=eq.${ws}&status=eq.open&select=source_kind,source_id,summary&order=created_at.desc&limit=60`),
-    soft(`app_journal_memorable?workspace_id=eq.${ws}&day=gte.${from}&status=in.(suggested,kept)&select=id,org_name,line&order=picked_at.desc&limit=${40 + skip.size}`),
+    soft(`app_journal_memorable?workspace_id=eq.${ws}&day=gte.${from}&status=in.(suggested,kept,noted)&select=id,org_name,line&order=picked_at.desc&limit=${40 + skip.size}`),
     soft(`app_suborganizations?workspace_id=eq.${ws}&active=eq.true&select=id,name&order=name.asc&limit=200`),
     soft(`app_suborganization_assignees?user_id=eq.${encodeURIComponent(ctx.userId)}&select=organization_id&limit=500`),
     soft(`app_spaces?workspace_id=eq.${ws}&status=eq.active&select=name&order=name.asc&limit=200`),
