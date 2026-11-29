@@ -37,10 +37,10 @@ test('위치 줄: 지금 폴더가 depth 0, 이름은 "이 폰 › …"', () => 
 });
 
 test('상태 글: 열쇠는 켜져 있을 때만, 모양이 틀리면 null', () => {
-  assert.deepEqual(phoneState(`pfiles:state:{"v":1,"can":true,"all":true,"key":"${KEY}"}`), {known: true, can: true, all: true, key: KEY, write: false, del: false});
-  assert.deepEqual(phoneState(`pfiles:state:{"v":2,"write":true,"can":true,"all":true,"key":"${KEY}"}`), {known: true, can: true, all: true, key: KEY, write: true, del: false});
-  assert.deepEqual(phoneState('pfiles:state:{"v":1,"can":true,"all":false}'), {known: true, can: true, all: false, key: '', write: false, del: false});
-  assert.deepEqual(phoneState('pfiles:state:{"all":true,"key":"short"}'), {known: true, can: false, all: false, key: '', write: false, del: false});
+  assert.deepEqual(phoneState(`pfiles:state:{"v":1,"can":true,"all":true,"key":"${KEY}"}`), {known: true, can: true, all: true, key: KEY, write: false, del: false, mv: false, rmdir: false, page: false});
+  assert.deepEqual(phoneState(`pfiles:state:{"v":2,"write":true,"can":true,"all":true,"key":"${KEY}"}`), {known: true, can: true, all: true, key: KEY, write: true, del: false, mv: false, rmdir: false, page: false});
+  assert.deepEqual(phoneState('pfiles:state:{"v":1,"can":true,"all":false}'), {known: true, can: true, all: false, key: '', write: false, del: false, mv: false, rmdir: false, page: false});
+  assert.deepEqual(phoneState('pfiles:state:{"all":true,"key":"short"}'), {known: true, can: false, all: false, key: '', write: false, del: false, mv: false, rmdir: false, page: false});
   assert.equal(phoneState('photos:state:{}'), null);
   assert.equal(phoneState('pfiles:state:nope'), null);
 });
@@ -95,7 +95,7 @@ test('쓰기 답 모양: 정해 둔 짧은 글만, 경로는 검사한 것만', 
 
 // S53-7 FILES-이폰지우기: 폰 앱 0.5.4(del)는 휴지통이 문서까지 되고 못 한 이유를 준다. 막연한 '폰에 쓰지 못했어요'만 보이지 않게.
 test('휴지통 못 한 이유: 앱이 준 이유마다 할 일 한 줄, 옛 앱은 새 판 안내', () => {
-  assert.deepEqual(phoneState(`pfiles:state:{"v":2,"write":true,"del":true,"can":true,"all":true,"key":"${KEY}"}`), {known: true, can: true, all: true, key: KEY, write: true, del: true});
+  assert.deepEqual(phoneState(`pfiles:state:{"v":2,"write":true,"del":true,"can":true,"all":true,"key":"${KEY}"}`), {known: true, can: true, all: true, key: KEY, write: true, del: true, mv: false, rmdir: false, page: false});
   assert.match(phoneWriteText('refused'), /확인 창에서 그만둬서/);
   assert.match(phoneWriteText('direct'), /내 파일' 앱에서 삭제해/);
   assert.match(phoneWriteText('missing'), /잠시 뒤 다시/);
@@ -153,4 +153,85 @@ test('S53-10 이 폰 폴더 휴지통: 안 파일을 휴지통으로, 폴더는 
   assert.ok(one.note.includes(PHONE_FOLDER_LEFT_NOTE));
   assert.match(phoneTrashAsk({files: 120, folders: ['a', 'b']}).text, /^폴더 2개를 포함해 파일 120개/);
   assert.match(phoneTrashAsk({files: 120, folders: ['a']}).note, /50개마다 확인 창/);
+});
+
+// FILES-옮기기한도없앰(0.5.33 다리 mv·rmdir): 상태·문구.
+test('0.5.33 다리: mv·rmdir 상태 · 폴더 지우기 묻는 글 · 끝 알림 한 줄', async () => {
+  const {phoneTrashAsk, phoneFolderDoneText, PHONE_FOLDER_LEFT_NOTE, PHONE_FOLDER_KEPT_TEXT, PHONE_FOLDER_TRASHED_TEXT} = await import('../app/phone-files-model.mjs');
+  assert.deepEqual(phoneState(`pfiles:state:{"v":2,"write":true,"del":true,"mv":true,"rmdir":true,"can":true,"all":true,"key":"${KEY}"}`),
+    {known: true, can: true, all: true, key: KEY, write: true, del: true, mv: true, rmdir: true, page: false});
+  assert.deepEqual(phoneTrashAsk({files: 0, folders: ['가짜 빈'], rmdir: true}), {text: "빈 '가짜 빈' 폴더를 삭제할까요?", note: '안에 파일이 없는 폴더만 삭제해요'});
+  const one = phoneTrashAsk({files: 3, folders: ['가짜'], rmdir: true});
+  assert.equal(one.text, "'가짜' 폴더를 삭제할까요? 안 파일 3개는 휴지통으로 가요");
+  assert.doesNotMatch(one.note, /빈 채로/);
+  assert.ok(phoneTrashAsk({files: 3, folders: ['가짜']}).note.includes(PHONE_FOLDER_LEFT_NOTE)); // 옛 앱은 그대로
+  assert.equal(phoneFolderDoneText({trashed: 3, gone: 1, folders: 1}), '3개 휴지통으로 · 폴더 삭제');
+  assert.equal(phoneFolderDoneText({gone: 1, folders: 1}), '폴더 삭제');
+  assert.equal(phoneFolderDoneText({gone: 0, folders: 1}), '폴더 남음');
+  assert.equal(phoneFolderDoneText({trashed: 2, failed: 1, folders: 0}), '2개 휴지통으로 · 1개 못 함');
+  assert.equal(phoneWriteText('not_empty'), PHONE_FOLDER_KEPT_TEXT);
+  assert.equal(phoneWriteText('trashed'), PHONE_FOLDER_TRASHED_TEXT);
+  assert.equal(phoneWriteText('into_self'), '폴더를 자기 안으로는 옮길 수 없어요');
+});
+
+// FILES-폰목록전부: 0.5.34+ 앱은 폴더 목록을 쪽으로 주고 전체 개수를 붙인다. 머리 숫자는 전체 개수, 옛 앱은 받은 수 + '+'.
+test('0.5.34 다리: 목록 쪽(next·전체 개수) · 머리 숫자 · 옛 앱 3000+', async () => {
+  const {phoneListPage, phoneCountOf, phoneRest, PHONE_OLD_LIST_TEXT} = await import('../app/phone-files-model.mjs');
+  assert.equal(phoneState(`pfiles:state:{"v":2,"write":true,"page":true,"can":true,"all":true,"key":"${KEY}"}`).page, true);
+  const item = i => ({p: `DCIM/Camera/가짜_${i}.jpg`, n: `가짜_${i}.jpg`, d: false, s: 1, m: 1, t: 'image/jpeg'});
+  const pg = phoneListPage({dir: 'DCIM/Camera', items: [item(1), item(2)], more: true, next: 1000, total: 14410, folders: 0, files: 14410, images: 14410});
+  assert.equal(pg.rows.length, 2);
+  assert.deepEqual([pg.next, pg.more, pg.counts], [1000, true, {folders: 0, files: 14410, images: 14410}]);
+  const meta = {...pg, got: 1000};
+  assert.equal(phoneCountOf(meta, 1000, 'images'), 14410);
+  assert.equal(phoneCountOf(meta, 1000, 'files'), 14410);
+  assert.equal(phoneRest(meta, 1000), 13410);
+  // 끝 쪽: next null → 더 받을 것 없음.
+  const last = phoneListPage({items: [item(3)], more: false, next: null, total: 14410, folders: 0, files: 14410, images: 14410});
+  assert.deepEqual([last.next, last.more], [null, false]);
+  assert.equal(phoneRest({...last, got: 14410}, 14410), 0);
+  // 옛 앱: 전체 개수·next 없이 앞 3000줄 + more → 숫자 뒤 '+', 이어 받을 자리 없음, 폴더 수는 그대로.
+  const old = phoneListPage({dir: 'DCIM/Camera', items: [item(1)], more: true});
+  assert.deepEqual([old.next, old.counts, old.more], [null, null, true]);
+  assert.equal(phoneCountOf(old, 3000, 'images'), '3000+');
+  assert.equal(phoneCountOf(old, 2, 'folders'), 2);
+  assert.equal(phoneRest(old, 3000), 0);
+  assert.equal(phoneCountOf(phoneListPage({items: [], more: false}), 5, 'images'), 5);
+  assert.match(PHONE_OLD_LIST_TEXT, /새로 받으면/);
+  // 모양이 틀린 개수는 믿지 않는다(옛 앱처럼).
+  assert.equal(phoneListPage({items: [], more: true, next: 3000, folders: -1, files: 2, images: 0}).counts, null);
+});
+
+test('0.5.34 다리: list()는 쪽을 끝까지 이어 받는다(폴더째 옮기기·삭제가 안 받은 줄을 빠뜨리지 않게) · 옛 앱은 offset을 보내지 않음', async () => {
+  const {createPhoneFiles} = await import('../app/phone-files.js');
+  const N = 7300;
+  for (const paged of [true, false]) {
+    const listeners = [], urls = [];
+    const win = {
+      navigator: {userAgent: 'KPTUAndroid/0.5.34'}, document: {baseURI: 'https://work.example/work/app/'}, location: {href: 'https://work.example/work/app/'},
+      KPTUAppShell: {postMessage(m) { if (m === 'pfiles:hello') setTimeout(() => listeners.forEach(fn => fn({data: `pfiles:state:{"v":2,"write":true,${paged ? '"page":true,' : ''}"can":true,"all":true,"key":"${KEY}"}`})), 0); }, addEventListener(t, fn) { listeners.push(fn); }},
+      fetch: async href => {
+        const u = new URL(href); urls.push(u.search);
+        const off = Number(u.searchParams.get('offset') || 0), lim = Number(u.searchParams.get('limit') || 3000);
+        const end = Math.min(N, off + lim), items = [];
+        for (let i = off; i < end; i++) items.push({p: `DCIM/가짜_${i}.jpg`, n: `가짜_${i}.jpg`, d: false, s: 1, m: 1, t: 'image/jpeg'});
+        const body = paged ? {dir: 'DCIM', items, more: end < N, next: end < N ? end : null, total: N, folders: 0, files: N, images: N} : {dir: 'DCIM', items: items.slice(0, 3000), more: true};
+        return {ok: true, json: async () => body};
+      },
+    };
+    const ph = createPhoneFiles(win);
+    await ph.hello();
+    const rows = await ph.list('DCIM');
+    if (paged) {
+      assert.equal(rows.length, N);
+      assert.equal(new Set(rows.map(r => r.item_id)).size, N);
+      assert.deepEqual(urls, ['?dir=DCIM&offset=0&limit=3000', '?dir=DCIM&offset=3000&limit=3000', '?dir=DCIM&offset=6000&limit=3000']);
+      const first = await ph.page('DCIM');
+      assert.equal(first.rows.length, 1000);
+      assert.deepEqual([first.next, first.counts.images], [1000, N]);
+    } else {
+      assert.equal(rows.length, 3000);
+      assert.deepEqual(urls, ['?dir=DCIM']);
+    }
+  }
 });

@@ -29,9 +29,10 @@ test('읽을 거리 390: 줄 밀기 [수정][저장][숨기기] — [수정]은 
   const { errors } = await start(page, 390);
   await openNews(page, 390);
   await swipe(item(page, 'c1'), -50);
-  const cells = page.locator('#newsRoot [data-row-swipe-act="end"]');
+  // HOME-읽을거리평가(W4): 세 칸 왼쪽에 평가 칸(그림만 [좋아요]·[별로예요])이 따로 하나 — 세 칸 글자·순서는 그대로.
+  const cells = page.locator('#newsRoot [data-row-swipe-act="end"]:not(.row-swipe-half)');
   await expect(cells).toHaveCount(3);
-  await expect(cells).toHaveText(['수정', '저장', '숨기기']);
+  await expect.poll(() => cells.evaluateAll(els => els.filter(e => !e.classList.contains('row-swipe-half')).map(e => e.getAttribute('aria-label')))).toEqual(['수정', '저장', '숨기기']); // ROW-밀기칸작게: 칸은 그림만, 이름은 aria-label
   await expect(cells.nth(0)).toHaveAttribute('data-row-swipe-key', 'edit');
   await noKeep(page);
   await touchTap(page.locator('#newsRoot [data-row-swipe-key="edit"]'));
@@ -67,7 +68,7 @@ test('읽을 거리 390: 숨긴 글은 머리 ⋯ [숨긴 글]에서 밀어 [다
   // 왼쪽으로 밀면 [다시 보이기] 한 칸 → 누르면 숨김을 끄고(hidden_at = null) 칸에서 빠진다. 알림 '다시 보이게 했어요' + [되돌리기].
   await swipe(row, -50);
   const cell = panel.locator('[data-row-swipe-key="unhide"]');
-  await expect(cell).toHaveText('다시 보이기');
+  await expect(cell).toHaveAttribute('aria-label', '다시 보이기');
   await touchTap(cell);
   await expect(row).toHaveCount(0);
   await expect.poll(() => server.items.find(i => i.id === 'c1').hidden_at ?? null).toBeNull();

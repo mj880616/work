@@ -44,8 +44,9 @@ export const passed = (a, b, t = THRESHOLD) => Math.abs(b.x - a.x) > t || Math.a
 // live(el): 화면이 다시 그려져 시작 칸이 문서에서 빠졌을 때 같은 자리의 새 칸(없으면 화면). 고르면서 선택 모드가 켜져 목록이 다시 그려질 수 있다.
 // anchor(target): 화면(문서)이 굴러가는 경우 시작점을 붙여 둘 요소(그 요소와 함께 움직인다. 없으면 area). 칸이 따로 굴러가면 그 칸에 붙인다.
 //   시작점은 이 요소 기준으로 기억해, 선택 막대가 나타나 목록이 밀려 내려가도 처음 누른 줄에 붙어 있다.
+// enabled(e): 이 누름으로 사각형을 시작해도 되나(e = mousedown). additiveOf(e): 앞서 고른 것에 더하나(기본 Ctrl·⌘·Shift — 노트 보드는 Shift만, Ctrl+끌기 = 판 이동).
 // begin(additive): 사각형이 막 시작됨 → 처음 고른 것(Set 또는 배열)을 돌려준다. onChange(Set, additive): 고른 것이 바뀜. end(): 끝남.
-export function bindMarquee(area, {enabled = () => true, blank = () => false, items = () => [], keyOf = el => el?.dataset?.key, live = () => null, anchor = () => null, begin = () => [], onChange = () => {}, end = () => {}, win = typeof window === 'undefined' ? null : window} = {}) {
+export function bindMarquee(area, {enabled = () => true, blank = () => false, items = () => [], keyOf = el => el?.dataset?.key, live = () => null, anchor = () => null, begin = () => [], onChange = () => {}, end = () => {}, additiveOf = e => !!(e.ctrlKey || e.metaKey || e.shiftKey), win = typeof window === 'undefined' ? null : window} = {}) {
   if (!area || !win) return {stop() {}, get active() { return false; }};
   const doc = win.document;
   let s = null;
@@ -119,7 +120,7 @@ export function bindMarquee(area, {enabled = () => true, blank = () => false, it
   const onBlur = () => finish();
   const onScrollAny = () => { if (s?.on) draw(); };
   area.addEventListener('mousedown', e => {
-    if (s || e.button !== 0 || e.altKey || !enabled()) return;
+    if (s || e.button !== 0 || e.altKey || !enabled(e)) return;
     const t = e.target;
     if (!(t instanceof win.Element) || !blank(t, e.clientX, e.clientY)) return;
     e.preventDefault(); // 빈 곳: 글자 고르기·HTML 끌기를 시작하지 않는다(클릭은 그대로 온다)
@@ -131,7 +132,7 @@ export function bindMarquee(area, {enabled = () => true, blank = () => false, it
     const ref = box === page() ? (anchor(t) || area) : box;
     s = {ref, r0: {x: 0, y: 0},
       x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY, start: t, box, sy0: scrollY(box), on: false, sig: null,
-      additive: !!(e.ctrlKey || e.metaKey || e.shiftKey), base: [],
+      additive: !!additiveOf(e), base: [],
     };
     s.r0 = refAt();
     win.addEventListener('mousemove', onMove, true);

@@ -5,7 +5,7 @@ import {onlyLibraryCategories,showAllLibraryCategories,libraryCategoryNames} fro
 import {mkdirSync} from 'node:fs';
 import {openHome} from './helpers/home-entry.mjs';
 import {clickView} from './helpers/shell-navigation.mjs';
-import {showBasketRow} from './helpers/basket-more.mjs';
+import {openBasketNote} from './helpers/basket-more.mjs';
 import {answerAsk} from './helpers/small-notice.mjs';
 import {screenFind} from './helpers/screen-find.mjs';
 
@@ -127,8 +127,7 @@ async function fixture(page,{width=390,scheme='light',docs=seedDocs(),categories
 }
 async function tap(page,locator,width){await expect(locator).toBeVisible();if(width<761){await locator.tap();}else await locator.click();}
 async function openNote(page,id,width){
- await page.evaluate(()=>window.KPTURouter.go('basket'));await showBasketRow(page,id);
- await tap(page,page.locator(`[data-basket-row="${id}"]`),width);
+ await page.evaluate(()=>window.KPTURouter.go('basket'));await openBasketNote(page,id,width<761?l=>l.tap():null); // S71-58: 자료로 넣은(처리한) 메모는 주소로
  const detail=page.locator('[data-basket-detail]');await expect(detail.locator('[data-basket-attachments]')).not.toBeEmpty();return detail;
 }
 async function pick(page,detail,kind,name,width){
@@ -274,9 +273,9 @@ test('leaving the library lifts the organization filter, and a document can be t
  const row=section.locator('[data-wd-doc="od2"]');
  await row.locator('summary').click();
  await row.getByRole('button',{name:'조직에서 빼기'}).click();
- await expect(page.locator('.kptu-ask .kptu-ask-note')).toContainText('자료와 파일은 자료실에 그대로 있고');await answerAsk(page,true);
+ await expect(page.locator('.kptu-ask .kptu-ask-note')).toContainText('자료와 파일은 업무 자료에 그대로 있고');await answerAsk(page,true);
  await expect(section.locator('.wd-doc-row')).toHaveCount(3);await expect(section.locator('[data-wd-doc-count]')).toHaveText('3');
- await expect(section.locator('[data-wd-doc-state]')).toHaveText('조직에서 뺐어요. 자료는 자료실에 그대로 있어요.');
+ await expect(section.locator('[data-wd-doc-state]')).toHaveText('조직에서 뺐어요. 자료는 업무 자료에 그대로 있어요.');
  const patches=f.calls('app_documents','PATCH');
  expect(patches).toHaveLength(1);expect(patches[0].body).toMatchObject({organization_id:null});expect(patches[0].query.id).toBe('eq.od2');expect(patches[0].query.organization_id).toBe('eq.'+O);
  expect(f.tables.app_documents.find(d=>d.id==='od2')).toMatchObject({organization_id:null,title:'합성 집회 계획'});

@@ -1,5 +1,7 @@
 import { test, expect } from '@playwright/test';
 import { openHome } from './helpers/home-entry.mjs';
+import { pickNowGroup } from './helpers/now-tabs.mjs';
+import { clickSheetSub } from './helpers/shell-navigation.mjs';
 // S68-43(명진 요청 11/23 '옛 보관 글 원문 다시 불러오기'): 읽을 거리 사회운동 글 상세에서 원문 칸이 '사이트가 자동 읽기를 막아 둠'(예전 robots 실패)이면
 // 까닭 줄 끝에 [원문 다시 가져오기]. 누르면 outside-feed reread(글 id만)를 한 번 부르고 원문 줄을 다시 읽어 본문을 그린다.
 // 본문이 없는 동안 요약 칸은 '원문을 가져오면 요약해요 · 까닭' 한 줄(서버 no_material — 제목만으로 만든 요약·'material' 같은 내부 말을 보이지 않음),
@@ -52,10 +54,10 @@ async function start(page, width, opts) {
   const s = await server(page, opts);
   if (width <= 760) {
     await page.locator('#mobileMenuTab').click();
-    await page.locator('#mobileMenu nav button:visible', { hasText: '읽을 거리' }).click();
-  } else await page.locator('#appView>.app-nav').getByRole('link', { name: '읽을 거리', exact: true }).click();
+    await clickSheetSub(page, 'outside'); // NAV-파일·읽기합침: [읽기] 칸 → 읽을 거리
+  } else await page.locator('#appView>.app-nav').locator('.nav-btn[data-menu-id="read"]').click(); // NAV-파일·읽기합침: [읽기] 칸 = 첫 하위 [읽을 거리](좁은 PC 칸에서는 하위 줄 [읽을 거리]가 칸 머리와 같은 곳이라 안 보임)
   await expect(page.locator('#outsideView')).toBeVisible();
-  await page.locator('#outsideRoot').getByRole('tab', { name: '사회운동' }).click();
+  await pickNowGroup(page, 'movement');
   await expect(page.locator('#outsideRoot [data-os-list] [data-nw-key]')).toHaveCount(1);
   return { errors, s };
 }

@@ -57,7 +57,7 @@ test('PC 1280: 상세 칸에 동작 단추 없음 · 줄 우클릭으로 열기�
   await file.click({ button: 'right' });
   await expect(menu(page)).toBeVisible();
   const names = await menu(page).locator('button').allTextContents();
-  for (const n of ['열기', '새 창에서 열기', '받기', '공유', '자료실로 보내기', '복사', '옮기기', '이름 바꾸기', '별표', '휴지통']) expect(names, n).toContain(n);
+  for (const n of ['열기', '새 창에서 열기', '받기', '공유', '업무 자료로 보내기', '복사', '옮기기', '이름 바꾸기', '별표', '휴지통']) expect(names, n).toContain(n);
   expect(names.slice(0, 5)).toEqual(['선택', '열기', '새 창에서 열기', '받기', '공유']);
   // [받기] = 내려받기.
   const dl = page.waitForEvent('download');
@@ -138,7 +138,7 @@ test('폰 390: 상세 칸은 그대로 — 아래 동작 줄 있음, 접기 단�
   const acts = prev(page).locator('.fx-pv-acts button');
   await expect(acts.filter({ hasText: '받기' })).toHaveCount(1);
   await expect(acts.filter({ hasText: '공유' })).toHaveCount(1);
-  await expect(acts.filter({ hasText: '자료실로 보내기' })).toHaveCount(1);
+  await expect(acts.filter({ hasText: '업무 자료로 보내기' })).toHaveCount(1);
   await expect(prev(page).locator('[data-fx-pv-fold]')).toHaveCount(0);
   await expect(root(page)).not.toHaveAttribute('data-fx-prev-shut', /.*/);
   expect(errors).toEqual([]);

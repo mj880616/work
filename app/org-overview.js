@@ -3,7 +3,7 @@
 //   조직 순서 = 주간보고(개인본) 순서(weekly-org-order-model.mjs: 그 주 임시저장 바탕의 산하조직 칸 순서, 바탕이 없으면 앱 조직 순서). 쟁의 단계는 조직 이름 밑 작은 글.
 // - ORG-기록하나로 O-4(설계 docs/design/record-one.md 2-6~2-9): 칸은 조직보고 '창' 공용 부품 record-window-view.js가 그린다 —
 //   지난 3주~앞 2주의 조직 기록 줄 + 그 조직과 연결된 구글 캘린더 일정 줄(작은 '일정'), 조직당 7줄, 넘친 지난 줄은 접기·[넣기],
-//   줄 ⋯ [보고용으로 수정]·[보고에서 빼기](다음 주에도 빠짐)·[기록 열기], [+ 쓰기] = 그 조직 기록에 한 줄. 예전 주별 줄·제안 줄은 쓰지 않는다.
+//   줄 ⋯ [수정](보고용 글)·[보고에서 빼기](다음 주에도 빠짐)·[기록 열기], [+ 쓰기] = 그 조직 기록에 한 줄. 예전 주별 줄·제안 줄은 쓰지 않는다.
 // - 표 위 한 줄: 주 고르기(week-pick.js, 월~일) + [복사](보이는 줄). 확정한 주는 개인 확정본 사진 + 흐린 '확정 뒤 추가', 전환 주 앞은 옛 보고(읽기 전용).
 // - 쟁의 단계는 org-dispute-stage.js 읽기만 한다. 조직 이름을 누르면 [목록]으로 돌아가 그 조직 상세를 연다.
 //   줄 끝 [↗](S50-25 ⑨)도 같은 길로 그 조직 상세를 열고, 줄이 나온 기록(담당조직 기록·연결된 업데이트)을 밝힌다(record-flash.js).
@@ -55,6 +55,8 @@ function install() {
   // PC 좌우 격자에서 소탭 줄이 맨 위 한 줄을 갖고 목록·상세 칸은 그 아래 같은 줄에 머문다(suborganizations.css .so-has-tabs).
   section.classList.add('so-has-tabs');
   st.tabs = section.querySelector('#soTeamTabs');
+  // S71-59 UI-화면메뉴안으로: 탭 줄이 생겼으니 PC 틀 화면 단추(⋯)를 이 줄 오른쪽 끝으로(자리 표·옮기기는 공용 screen-tools.js).
+  import('./screen-tools.js').then(m => m.placeScreenTools()).catch(err => console.error('screen tools', err?.name || 'Error'));
   st.panel = section.querySelector('#soOverview');
   st.tabs.addEventListener('click', e => { const b = e.target.closest?.('[data-so-view]'); if (b) setView(b.dataset.soView, {focus: false}); });
   st.tabs.addEventListener('keydown', e => {

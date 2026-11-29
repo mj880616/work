@@ -53,7 +53,10 @@ test('Now 뉴스 412: 왼쪽 끝까지 밀어도 칸만 열림(S70-60), [숨기�
 
   // UI-스와이프메뉴만(S70-60): 끝까지 밀어도 숨기지 않고 [수정][저장][숨기기] 칸만 펼쳐진다.
   await swipe(item(page, 'c1'), -320);
-  await expect(page.locator('#newsRoot [data-row-swipe-act="end"]')).toHaveText(['수정', '저장', '숨기기']);
+  // HOME-읽을거리평가(W4): 맨 왼쪽 평가 칸(그림만 — 글자 없음 [좋아요]·[별로예요]) + [수정][저장][숨기기].
+  // ROW-밀기칸작게: 모든 칸이 그림만 — 글자는 없고 이름은 aria-label.
+  await expect(page.locator('#newsRoot [data-row-swipe-act="end"]')).toHaveText(['', '', '', '', '']);
+  await expect.poll(() => page.locator('#newsRoot [data-row-swipe-act="end"]:not(.row-swipe-half)').evaluateAll(els => els.map(e => e.getAttribute('aria-label')))).toEqual(['수정', '저장', '숨기기']);
   await page.waitForTimeout(500);
   await expect(item(page, 'c1')).toHaveCount(1);
   expect(server.calls.filter(c => c.what === 'app_news_marks' && c.method !== 'GET')).toHaveLength(0);
@@ -89,11 +92,12 @@ test('Now 뉴스 412: 왼쪽으로 조금 밀면 칸 [보관][숨기기](줄 높
   const { errors, server } = await start(page, 412);
   await openNews(page, 412);
   await expect(item(page, 'c1')).toBeVisible();
-  // 왼쪽 조금: 오른쪽 끝에 칸 세 개 [수정][저장][숨기기](S70-62), 맨 오른쪽이 [숨기기], 칸 높이 = 줄 높이.
+  // 왼쪽 조금: 오른쪽 끝에 칸 세 개 [수정][저장][숨기기](S70-62) + 그 왼쪽 평가 칸 하나(W4), 맨 오른쪽이 [숨기기], 칸 높이 = 줄 높이.
   await swipe(item(page, 'c1'), -50);
-  const cells = page.locator('#newsRoot [data-row-swipe-act="end"]');
+  const cells = page.locator('#newsRoot [data-row-swipe-act="end"]:not(.row-swipe-half)');
   await expect(cells).toHaveCount(3);
-  await expect(cells).toHaveText(['수정', '저장', '숨기기']);
+  await expect.poll(() => cells.evaluateAll(els => els.map(e => e.getAttribute('aria-label')))).toEqual(['수정', '저장', '숨기기']);
+  await expect(page.locator('#newsRoot .row-swipe-ends > :first-child [data-row-swipe-key="like"]')).toHaveAttribute('aria-label', '좋아요');
   const rowBox = await item(page, 'c1').boundingBox(), cellBox = await cells.nth(2).boundingBox();
   expect(Math.abs(cellBox.height - rowBox.height)).toBeLessThan(2);
   expect(cellBox.x + cellBox.width).toBeGreaterThan(rowBox.x + rowBox.width - 2);
@@ -135,7 +139,7 @@ test('Now 뉴스 412: 글 줄 위 좌우 밀기는 탭을 옮기지 않는다', 
     const t = (type, x) => { const p = new Touch({ identifier: 1, target: el, clientX: x, clientY: 300 }); el.dispatchEvent(new TouchEvent(type, { bubbles: true, cancelable: true, touches: type === 'touchend' ? [] : [p], changedTouches: [p] })); };
     t('touchstart', 300); t('touchmove', 150); t('touchend', 150);
   });
-  await expect(page.locator('#outsideRoot [data-os-tab="media"]')).toHaveAttribute('aria-selected', 'true');
+  await expect(page.locator('#outsideRoot')).toHaveAttribute('data-tab', 'media');
   expect(errors).toEqual([]);
 });
 
@@ -161,19 +165,19 @@ test('Now 뉴스 412: 실제 손가락처럼(포인터 + 터치 함께) 글 줄 
     await expect(page.locator('#newsRoot .row-swipe-pickbar')).toBeVisible({ timeout: 1000 });
   }).toPass({ timeout: 15000 });
   await expect(page.locator('[data-row-swipe-key="select"]')).toHaveCount(0);
-  await expect(page.locator('#outsideRoot [data-os-tab="media"]')).toHaveAttribute('aria-selected', 'true');
+  await expect(page.locator('#outsideRoot')).toHaveAttribute('data-tab', 'media');
   await page.keyboard.press('Escape'); // S70-64b: [✕] 없음 — Esc로 끝
   // 글 줄 위 왼쪽 조금: 칸만 열리고 탭은 그대로.
   await page.clock.setFixedTime(await page.evaluate(() => Date.now() + 1000));
   await both(item(page, 'k1'), -60);
-  await expect(page.locator('#newsRoot [data-row-swipe-act="end"]')).toHaveCount(3);
-  await expect(page.locator('#outsideRoot [data-os-tab="media"]')).toHaveAttribute('aria-selected', 'true');
+  await expect(page.locator('#newsRoot [data-row-swipe-act="end"]:not(.row-swipe-half)')).toHaveCount(3);
+  await expect(page.locator('#outsideRoot')).toHaveAttribute('data-tab', 'media');
   // 줄 밖(탭 줄)에서 밀면 탭이 넘어간다.
   const tabs = page.locator('#outsideRoot [data-os-tabs]');
   // 시험은 시계를 멈춰 두므로(home-entry.mjs) 실제처럼 1초 흐르게 한 뒤 민다(줄 밀기 시각보다 뒤에 시작한 손동작).
   await page.clock.setFixedTime(await page.evaluate(() => Date.now() + 1000));
   await both(tabs, -120, false);
-  await expect(page.locator('#outsideRoot [data-os-tab="media"]')).toHaveAttribute('aria-selected', 'false');
+  await expect(page.locator('#outsideRoot')).not.toHaveAttribute('data-tab', 'media');
   expect(errors).toEqual([]);
 });
 

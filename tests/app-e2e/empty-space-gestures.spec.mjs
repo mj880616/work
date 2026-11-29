@@ -5,22 +5,26 @@
 import { test, expect } from '@playwright/test';
 import { openHome } from './helpers/home-entry.mjs';
 import { chooseBasketKind } from './helpers/basket-kind.mjs';
-import { pinchAt, swipeAt, emptySpot, spotIn } from './helpers/pinch.mjs';
+import { pinchAt, swipeAt, settledEmptySpot, spotIn } from './helpers/pinch.mjs';
 
 test.use({ hasTouch: true });
 const SB = 'https://xmlkxfjeagycwttklxjw.supabase.co';
 const rowSize = page => page.evaluate(() => document.documentElement.dataset.rowSize || 'm');
 // 빈 곳: 내용 끝 아래, 아래 바보다 위(목록이 짧은 상태여야 시험이 뜻이 있다).
+// 화면 그림이 멈춘 같은 틀에서 재고 확인한다(helpers/pinch.mjs settledEmptySpot — 따로 재면 그 사이 그림이 바뀌어 흔들렸다).
 async function emptyIn(page, items, host) {
-  const spot = await emptySpot(page, items);
+  const { inside, ...spot } = await settledEmptySpot(page, items, host);
   expect(spot.y).toBeLessThan(spot.barTop - 8);
-  expect(await spotIn(page, spot, host)).toBe(true);
+  expect(inside).toBe(true);
   return spot;
 }
 
 test('파일 폰 412: 그 폴더만 아래 빈 곳에서 오므리기 = 줄 크기 한 단계 작게(나무로 가지 않음), 나무 아래 빈 곳도 손짓 칸', async ({ page }) => {
   const { start, openFiles, phoneFolder } = await import('./helpers/files-server.mjs');
   const { errors } = await start(page, 412);
+  // NAV-파일·읽기합침: 폰 [파일] 화면 맨 위에 하위 탭 줄([파일 | 업무 자료])이 생겨 나무가 그만큼 내려온다. 이 시험은 '목록이 짧아 아래 빈 곳이 있는' 상태가 뜻이라
+  // 그 줄 높이만큼 큰 화면(412×960)으로 연다.
+  await page.setViewportSize({ width: 412, height: 960 });
   await openFiles(page, 412);
   const tree = page.locator('#filesRoot [data-fx-tree]');
   await expect(tree.locator('[data-fx-fold="od:OD!2"]')).toBeVisible();

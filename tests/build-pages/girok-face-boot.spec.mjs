@@ -54,9 +54,13 @@ async function shownTexts(page, scope = 'body') {
     return seen;
   }, scope);
 }
+// NAV-조직사업합침(2026-11-28 사용자 결정 "조직·사업으로 하고 운영자 외 사용자에게도 그렇게 해줘 거래처 활동 말고"): [조직·사업] 메뉴 이름과
+// 그 안 큰 탭 이름(조직 관리·사업 관리)은 WORK ON+ 기본에서도 이 글자다(scripts/girok-words-allow.mjs NAV_ORGBIZ, 쓰는 법 줄 이름 포함). 그 글자를 뺀 나머지만 본다.
+const NAV_KEEP = new Set(['조직·사업', '조직 관리', '사업 관리']);
+const unionOutsideNav = t => FORBIDDEN.test([...NAV_KEEP].reduce((out, k) => out.split(k).join(''), t));
 async function noUnionWords(page, where) {
   const text = await shownTexts(page);
-  const bad = text.filter(t => FORBIDDEN.test(t));
+  const bad = text.filter(unionOutsideNav);
   expect(bad, `${where}: 기록+ 화면에 노조 색 글자`).toEqual([]);
 }
 
@@ -68,19 +72,21 @@ test('girok 빌드: 이름·manifest·아이콘은 WORK ON+, 메뉴 이름은 �
   await boot(page);
   await expect(page.locator('.topbar .brand span')).toHaveText('WORK ON+');
   await expect(page).toHaveTitle('홈 · WORK ON+');
-  await expect(page.locator('#appNav .nav-btn[data-view="meetings"]')).toContainText('활동 기록');
-  await expect(page.locator('#appNav .nav-btn[data-view="team"]')).toContainText('거래처·직원');
+  // NAV-조직사업합침: 메뉴는 [조직·사업] 하나, 안의 큰 탭은 [조직 관리][사업 관리][주간 보고](모든 사람 같은 이름).
+  await expect(page.locator('#appNav .nav-btn[data-view="meetings"]')).toHaveCount(0);
+  await expect(page.locator('#appNav .nav-btn[data-view="team"]')).toContainText('조직·사업');
   await page.evaluate(() => window.KPTURouter.go('meetings'));
-  await expect(page).toHaveTitle('활동 기록 · WORK ON+');
-  await expect(page.locator('[data-topline-where] li').first()).toHaveText('활동 기록');
+  await expect(page).toHaveTitle('사업 관리 · WORK ON+');
+  await expect(page.locator('[data-topline-where] li').first()).toHaveText('조직·사업');
+  await expect(page.locator('#meetingsView [data-orgbiz-tabs] button')).toHaveText(['조직 관리', '사업 관리', '주간 보고']);
   await page.evaluate(() => window.KPTURouter.go('team'));
-  await expect(page).toHaveTitle('거래처·부서·직원 · WORK ON+');
+  await expect(page).toHaveTitle('조직 관리 · WORK ON+');
   const manifest = await (await page.request.get(origin + '/app/windows-manifest.json')).json();
   expect(manifest).toMatchObject({ name: 'WORK ON+', short_name: 'WORK ON+' });
   const icon = await (await page.request.get(origin + '/app/app-icon.svg')).text();
   expect(icon).toContain('aria-label="WORK ON+"');
   const body = await page.locator('body').innerText();
-  for (const word of ['노동조합+', '사업 관리', '조직 관리']) expect(body, word).not.toContain(word);
+  for (const word of ['노동조합+']) expect(body, word).not.toContain(word);
   for (const view of ['home', 'meetings', 'team', 'calendar', 'help']) {
     await page.evaluate(v => window.KPTURouter.go(v), view);
     await settle(page, view);
@@ -122,8 +128,8 @@ test('girok 빌드 + 고친 이름(지금 화면 이름 15칸): 앱 바탕·메�
   await boot(page, { customWords: OPERATOR });
   await expect(page.locator('.topbar .brand span')).toHaveText('WORK ON+');
   // 앱 바탕(index.html, 빌드가 girok 글자로 바꾼 자리): 메뉴·아래 막대·사업영역 창·자료실 걸러보기.
-  await expect(page.locator('#appNav .nav-btn[data-view="meetings"]')).toHaveText('사업 관리');
-  await expect(page.locator('#appNav .nav-btn[data-view="team"]')).toHaveText('조직 관리');
+  await expect(page.locator('#appNav .nav-btn[data-view="team"]')).toHaveText('조직·사업'); // NAV-조직사업합침
+  await expect(page.locator('#teamView [data-orgbiz-tabs] button')).toHaveText(['조직 관리', '사업 관리', '주간 보고']);
   await expect(page.locator('#areaWindowTitle')).toHaveText('사업영역 관리');
   await expect(page.locator('.area-window-back')).toHaveAttribute('aria-label', '사업 관리로 돌아가기');
   await expect(page.locator('#projectsView')).toHaveAttribute('aria-label', '사업영역 목록');
@@ -143,19 +149,20 @@ test('girok 빌드 + 고친 이름(지금 화면 이름 15칸): 앱 바탕·메�
     const bad = (await shownTexts(page)).filter(t => SLOT_DEFAULTS.has(t));
     expect(bad, `${view}: 고친 이름 대신 기본 이름`).toEqual([]);
   }
-  await expect(page.locator('[data-topline-where] li').first()).toHaveText('조직 관리');
+  await expect(page.locator('[data-topline-where] li').first()).toHaveText('조직·사업');
+  await expect(page.locator('[data-topline-where] li').nth(1)).toHaveText('조직 관리');
   expect(errors).toEqual([]);
 });
 
 test('girok 빌드 + 고친 이름 없음: 메뉴·화면 이름이 WORK ON+ 기본 단어다', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
   await boot(page);
-  await expect(page.locator('#appNav .nav-btn[data-view="meetings"]')).toHaveText('활동 기록');
-  await expect(page.locator('#appNav .nav-btn[data-view="team"]')).toHaveText('거래처·직원');
+  await expect(page.locator('#appNav .nav-btn[data-view="team"]')).toHaveText('조직·사업'); // NAV-조직사업합침: 메뉴·큰 탭 이름은 모든 사람 같은 글자
   await expect(page.locator('#areaWindowTitle')).toHaveText('프로젝트 관리');
   await page.evaluate(() => window.KPTURouter.go('team'));
   await settle(page, 'team');
-  await expect(page).toHaveTitle('거래처·부서·직원 · WORK ON+');
+  await expect(page).toHaveTitle('조직 관리 · WORK ON+');
+  await expect(page.locator('#teamView [data-orgbiz-tabs] button')).toHaveText(['조직 관리', '사업 관리', '주간 보고']);
   await noUnionWords(page, 'PC team (고친 이름 없음)');
 });
 
@@ -246,66 +253,82 @@ test('girok 빌드 + 바탕 없음(기본 사용자) + 고친 이름 없음: 화
   for (const view of VIEWS.filter(v => v !== 'library')) {
     await page.evaluate(v => window.KPTURouter.go(v), view);
     await settle(page, view);
-    const found = (await shownTexts(page)).filter(t => FORBIDDEN.test(t));
+    const found = (await shownTexts(page)).filter(unionOutsideNav);
     if (found.length) bad[view] = found;
   }
   expect(bad).toEqual({});
 });
 
-// S67-57: 내 프로필의 기본 정보·담당 칸·주간 캘린더 칸·내 묶음(명진 캡처의 칸들). 칸이 모두 그려질 때까지 기다린다.
-const PROFILE_PANELS = '#profileView .ps-panel:first-child, #psWorkplacePanel, #psReportPanel, #psCollabPanel';
+// S67-57: 내 프로필의 기본 정보 칸(사용자 캡처의 칸들). S71-34: 주간 캘린더 칸은 없앴다.
+// S71-35 ORG-조직관리로모으기: '담당조직 현황'·'내 묶음' 칸은 내 프로필에서 없앴다 — 내 묶음은 조직 관리 목록 아래 접힌 칸, 만들기는 조직 관리 ⋯ 안.
+// S71-36 PROFILE-설정화면: 첫 화면은 한 줄 메뉴, 이름 칸은 '이름' 장 안 — 첫 화면과 이름 장에 보이는 글자를 본다.
 async function openProfile(page) {
   await page.evaluate(() => window.KPTURouter.go('profile'));
-  await expect(page.locator('#profileView')).toBeVisible();
-  await expect(page.locator('#psReportPanel h3')).toBeVisible();
-  await expect(page.locator('#psCollabPanel [data-cg="new"][data-kind="union"]')).toBeVisible();
-  await expect(page.locator('#psWorkplacePanel h3')).toBeVisible();
+  await expect(page.locator('#psRoot [data-ps-open="name"]')).toBeVisible();
   await page.waitForLoadState('networkidle');
 }
+async function profileTexts(page) {
+  const all = [...await shownTexts(page, '#psRoot')];
+  await page.locator('#psRoot [data-ps-open="name"]').click();
+  await expect(page.locator('#psName')).toBeVisible();
+  all.push(...await shownTexts(page, '#profileView [data-ps-page="name"]'));
+  return all;
+}
+const COLLAB = '#soOrganizationList details.so-collab';
+async function openCollab(page) {
+  await page.evaluate(() => window.KPTURouter.go('team'));
+  await expect(page.locator(COLLAB)).toHaveCount(1);
+  await page.waitForLoadState('networkidle');
+}
+async function menuCreate(page, kindText) {
+  await page.locator('#soTeamMore').click();
+  const menu = page.locator('#soTeamMenu');
+  await expect(menu).toBeVisible();
+  await menu.getByRole('button', { name: kindText, exact: true }).click();
+  await expect(page.locator(`${COLLAB}[open] .cg-form-title`)).toBeVisible();
+}
 
-test('girok 빌드 + 고친 이름 없음: 내 프로필 기본 정보·담당 칸·주간 캘린더·내 묶음에 노조 색 글자가 없다', async ({ page }, testInfo) => {
+test('girok 빌드 + 고친 이름 없음: 내 프로필 기본 정보·조직 관리 내 묶음에 노조 색 글자가 없다', async ({ page }, testInfo) => {
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));
   await page.setViewportSize({ width: 412, height: 915 });
   await boot(page);
   await openProfile(page);
-  await expect(page.locator('#psUnion')).toHaveAttribute('placeholder', '소속명 (예: ○○회사·○○단체)');
-  await expect(page.locator('#psDept')).toHaveAttribute('placeholder', '부서명 (예: ○○팀)');
-  await expect(page.locator('#psTitle')).toHaveAttribute('placeholder', '직책 (예: 팀장)');
-  await expect(page.locator('#psReportPanel h3')).toHaveText('주간 정리 일정 캘린더');
-  await expect(page.locator('#psCollabPanel [data-cg="new"][data-kind="union"]')).toHaveText('+ 소속 묶음 만들기');
-  const bad = (await shownTexts(page, PROFILE_PANELS)).filter(t => FORBIDDEN.test(t));
+  await expect(page.locator('#profileView [data-ps-page="name"] input')).toHaveCount(1);
+  await expect(page.locator('#profileView [data-ps-page="name"] .sl-note')).toHaveText('닉네임 써도 돼요');
+  await expect(page.locator('#psReportPanel, #psWorkplacePanel, #psCollabPanel')).toHaveCount(0);
+  const bad = (await profileTexts(page)).filter(t => FORBIDDEN.test(t));
   expect(bad, '내 프로필: 기록+ 화면에 노조 색 글자').toEqual([]);
-  await page.locator('#psCollabPanel [data-cg="new"][data-kind="union"]').click();
-  await expect(page.locator('#psCollabPanel .cg-form-title')).toHaveText('소속 묶음 만들기');
-  await expect(page.locator('#psCollabPanel .cg-field span').first()).toHaveText('소속명');
-  const badForm = (await shownTexts(page, '#psCollabPanel')).filter(t => FORBIDDEN.test(t));
-  expect(badForm, '묶음 만들기 창').toEqual([]);
-  await page.screenshot({ path: testInfo.outputPath('girok-phone-profile.png'), fullPage: true });
+  await openCollab(page);
+  await menuCreate(page, '소속 묶음 만들기');
+  await expect(page.locator(`${COLLAB} .cg-form-title`)).toHaveText('소속 묶음 만들기');
+  await expect(page.locator(`${COLLAB} .cg-field span`).first()).toHaveText('소속명');
+  const badForm = (await shownTexts(page, COLLAB)).filter(t => FORBIDDEN.test(t));
+  expect(badForm, '묶음 만들기 칸').toEqual([]);
+  await page.screenshot({ path: testInfo.outputPath('girok-phone-team-collab.png'), fullPage: true });
   expect(errors).toEqual([]);
 });
 
-// 명진(바탕 nojo + 15칸): 소속·주간 칸 이름은 이름 바꾸기 칸이 아니라 바탕 낱말 묶음으로 지금 글자 그대로다(DB 변경 없음).
-test('girok 빌드 + 명진(바탕 nojo + 15칸): 내 프로필 글자가 지금 화면 그대로다', async ({ page }) => {
+// 사용자(바탕 nojo + 15칸): 소속 칸 이름은 이름 바꾸기 칸이 아니라 바탕 낱말 묶음으로 지금 글자 그대로다(DB 변경 없음).
+test('girok 빌드 + 사용자(바탕 nojo + 15칸): 내 프로필·내 묶음 글자가 지금 화면 그대로다', async ({ page }) => {
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));
   await page.setViewportSize({ width: 1280, height: 900 });
   await boot(page, MINJIN);
   await openProfile(page);
-  await expect(page.locator('#psUnion')).toHaveAttribute('placeholder', '노조명 (예: ○○노동조합 ○○지부)');
-  await expect(page.locator('#psUnion')).toHaveAttribute('aria-label', '노조명');
-  await expect(page.locator('#psDept')).toHaveAttribute('placeholder', '부서명 (예: ○○사업팀)');
-  await expect(page.locator('#psTitle')).toHaveAttribute('placeholder', '직책 (예: 국장)');
-  await expect(page.locator('#psReportPanel')).toHaveAttribute('aria-label', '주간 보고 일정 캘린더');
-  await expect(page.locator('#psReportPanel h3')).toHaveText('주간 보고 일정 캘린더');
-  await expect(page.locator('#psReportPanel small')).toHaveText("주간 보고 '주요 일정'에 넣을 일정이 있는 구글 캘린더");
-  await expect(page.locator('#psWorkplacePanel h3')).toHaveText('담당조직 현황');
-  await expect(page.locator('#psCollabPanel .cg-muted').first()).toHaveText('같은 부서·같은 노조 사람과 일정·자료·조직·사업을 선택해서 나눠 볼 수 있어요. 나누는 건 항목마다 직접 켜요.');
-  await expect(page.locator('#psCollabPanel [data-cg="new"][data-kind="dept"]')).toHaveText('+ 부서 묶음 만들기');
-  await expect(page.locator('#psCollabPanel [data-cg="new"][data-kind="union"]')).toHaveText('+ 노조 묶음 만들기');
-  await page.locator('#psCollabPanel [data-cg="new"][data-kind="union"]').click();
-  await expect(page.locator('#psCollabPanel .cg-form-title')).toHaveText('노조 묶음 만들기');
-  await expect(page.locator('#psCollabPanel .cg-field span').first()).toHaveText('노조명');
-  await expect(page.locator('#psCollabPanel [data-cg-in="union"]')).toHaveAttribute('placeholder', '노조명');
+  await expect(page.locator('#profileView [data-ps-page="name"] input')).toHaveCount(1);
+  await expect(page.locator('#psName')).toHaveAttribute('aria-label', '이름');
+  await expect(page.locator('#psReportPanel, #psWorkplacePanel, #psCollabPanel')).toHaveCount(0);
+  await openCollab(page);
+  await page.locator(`${COLLAB} > summary`).click();
+  await expect(page.locator(`${COLLAB} .cg-muted`).first()).toHaveText('같은 부서·노조 사람과 나눠 봐요. ⋯에서 만들거나 받은 초대 링크를 눌러요.');
+  await page.locator('#soTeamMore').click();
+  await expect(page.locator('#soTeamMenu').getByRole('button', { name: '부서 묶음 만들기', exact: true })).toBeVisible();
+  await expect(page.locator('#soTeamMenu').getByRole('button', { name: '노조 묶음 만들기', exact: true })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await menuCreate(page, '노조 묶음 만들기');
+  await expect(page.locator(`${COLLAB} .cg-form-title`)).toHaveText('노조 묶음 만들기');
+  await expect(page.locator(`${COLLAB} .cg-field span`).first()).toHaveText('노조명');
+  await expect(page.locator(`${COLLAB} [data-cg-in="union"]`)).toHaveAttribute('placeholder', '노조명');
   expect(errors).toEqual([]);
 });

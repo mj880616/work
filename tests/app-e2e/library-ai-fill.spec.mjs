@@ -18,7 +18,7 @@ const AI={title:'2026년 임금교섭 요구안',document_date:'2026-10-20',sour
 
 function baseState(){
   return {
-    user:{id:'user-1',email:'owner@example.org',user_metadata:{display_name:'자료실 관리자'}},
+    user:{id:'user-1',email:'owner@example.org',user_metadata:{display_name:'업무 자료 관리자'}},
     workspace:{id:'workspace-1',slug:'team',name:'웹2'},
     docs:[{id:DOC_ID(90),workspace_id:'workspace-1',project_id:null,title:'기존 자료',category:'정책',source:'기존 출처',document_date:'2026-09-01',
       // Links marked as the person's (LIB-AI분류보완: an old document with an empty link would otherwise go to the background sweep).
@@ -64,7 +64,7 @@ async function mockApp(page,state){
     if(path.startsWith('/functions/v1/'))return ok({});
     if(path.startsWith('/rest/v1/rpc/'))return ok(null);
     if(path==='/rest/v1/app_workspace_members')return ok([{workspace_id:'workspace-1',user_id:state.user.id,role:'owner',workspace:state.workspace,created_at:now()}]);
-    if(path==='/rest/v1/app_profiles')return ok([{user_id:state.user.id,display_name:'자료실 관리자',document_categories:['교섭','투쟁','교육','선전','정책','회의','기타']}]);
+    if(path==='/rest/v1/app_profiles')return ok([{user_id:state.user.id,display_name:'업무 자료 관리자',document_categories:['교섭','투쟁','교육','선전','정책','회의','기타']}]);
     if(path==='/rest/v1/app_workspaces')return ok([state.workspace]);
     if(path==='/rest/v1/app_meetings')return ok([]);
     if(path==='/rest/v1/app_documents'){

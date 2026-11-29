@@ -1,4 +1,4 @@
-import {showBasketRow} from './helpers/basket-more.mjs';
+import {openBasketNote} from './helpers/basket-more.mjs';
 import {test,expect} from '@playwright/test';
 import {openHome} from './helpers/home-entry.mjs';
 // UI-폰저장버튼튐: on a phone, tapping a save button below a focused field blurs the field
@@ -20,8 +20,8 @@ async function fixture(page,{width,height}){
   if(q.get('metadata'))return r.fulfill({json:[]});
   return r.fulfill({json:[note].slice(Number(q.get('offset')||0))});
  });
- await page.evaluate(()=>window.KPTURouter.go('basket'));await showBasketRow(page,n);
- const row=page.locator(`[data-basket-row="${n}"]`);if(width<761)await row.tap();else await row.click();
+ await page.evaluate(()=>window.KPTURouter.go('basket'));await openBasketNote(page,n,width<761?l=>l.tap():null);
+ 
  await expect(page.locator('[data-basket-read-text]')).toBeVisible();
  const detail=page.locator('[data-basket-detail]'),open=detail.getByRole('button',{name:'할 일 만들기'});
  if(width<761)await open.tap();else await open.click();
@@ -30,7 +30,7 @@ async function fixture(page,{width,height}){
 }
 // Records where each phase of the next tap lands.
 const watch=page=>page.evaluate(()=>{window.__tap=[];for(const type of ['touchstart','mousedown','click'])document.addEventListener(type,e=>__tap.push([type,e.target.closest?.('[data-manual-task-save],.mobile-tabs button')?.dataset?.view??(e.target.closest?.('[data-manual-task-save]')?'save':e.target.tagName)]),{capture:true});});
-const done='Google 할 일을 만들었어요. 이 업데이트에 기록했어요.';
+const done='Google 할 일을 만들었어요. 이 글에 기록했어요.';
 
 test('390 keyboard that shrinks the layout: a scrolled save tap stays on the save button',async({page})=>{
  const f=await fixture(page,{width:390,height:844});

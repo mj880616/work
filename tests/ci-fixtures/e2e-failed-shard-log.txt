@@ -1,0 +1,7 @@
+      82 |  await expect(page.locator('body')).not.toHaveClass(/kptu-mobile-keyboard/);
+        at /home/runner/work/work/work/tests/app-e2e/ui-keyboard-cover.spec.mjs:79:60
+2026-11-29T08:20:10.7316822Z ##[notice]  2 failed
+    [chromium] › tests/app-e2e/biz-week-current.spec.mjs:66:39 › 884: 월요일에 열면 이번 주(0건)이고 주간보고 칸에 [쓰기] — 지난주는 읽기만, [전체 기간]은 이번 주 접힌 한 줄 
+    [chromium] › tests/app-e2e/ui-keyboard-cover.spec.mjs:107:57 › 홈 412: 업무일지 칸을 누르면 아래 탭이 숨고 칸이 자판 위로, 자판을 내리면 돌아옴 
+  283 passed (6.9m)
+2026-11-29T08:20:10.7873690Z ##[error]Process completed with exit code 1.

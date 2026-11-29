@@ -266,7 +266,7 @@ for(const width of [390,1440])test('D-3c shell owns account and orders its actio
  await expect(nav.locator(':scope > [data-theme-open], :scope > [data-kptu-logout]')).toHaveCount(0);
  await account.click();
  const panel=page.locator(width<=760?'#mobileMenu':'#sidebarAccountPanel');await expect(panel).toBeVisible();
- expect(await panel.locator(width<=760?'#mobileAccountGroup button':'button').allTextContents()).toEqual(['내 프로필','업데이트 소식','앱 정보','쓰는 법','PC에 앱 설치','앱 내려받기','메뉴 수정','화면 색','잠금','의견 보내기','업데이트 기록','가입자 현황','받은 의견','로그아웃']);
+ expect(await panel.locator(width<=760?'#mobileAccountGroup button':'button').allTextContents()).toEqual(['내 프로필','업데이트 소식','앱 정보','쓰는 법','PC에 앱 설치','앱 내려받기','메뉴 수정','화면 색','잠금','의견 보내기','가입자 현황','받은 의견','로그아웃']);
  await page.keyboard.press('Escape');await expect(panel).toBeHidden();await expect(account).toBeFocused();
  await account.click();await page.goBack();await expect(panel).toBeHidden();
 });
@@ -286,7 +286,7 @@ for(const width of [390,1440])test('D-3c painted buttons and real 44px pointer t
  // UI-버튼전수조사(2026-10-24): 일정 머리줄 버튼은 보이는 높이 32px(--ds-compact-height, 누르는 범위 44px).
  await check('#prevMonthBtn',32);await check('#nextMonthBtn',32);await check('#newEventBtn',32); // S48-6: phone [+] in the switch row paints 32px (was the 36px round one); UI-PC다듬기묶음: PC(≥1024)는 같은 줄 [오늘]·보기 전환과 같은 32px
  await page.locator('#newEventBtn').click();await expect(page.locator('#eventModal')).toBeVisible();
- await check('#eventModal .icon-btn',32);await check('#saveEventBtn',36);/* UI-버튼줄이기 *//* 8-9e-3: 창 버튼도 높이 하나 */
+ await check('#eventModal .icon-btn',32);await check('#saveEventBtn',28);/* UI-버튼줄이기 *//* 8-9e-3: 창 버튼도 높이 하나 */
  const close=page.locator('#eventModal .icon-btn');await close.scrollIntoViewIfNeeded();const r=await close.boundingBox();
  await page.mouse.click(r.x+r.width/2,r.y-4);await expect(page.locator('#eventModal')).toBeHidden();
  await clickView(page,'tasks');
@@ -347,7 +347,7 @@ for(const width of [390,760,761,1023,1024,1280,1439,1440])test('D-3c account mat
  if(width<=760){await accountButton(page).click();await expect(page.locator('#mobileMenu [data-theme-open]')).toHaveCSS('font-size','13px');/* 8-9e-3: 메뉴 줄 13px */await expect(page.locator('.mobile-tabs [data-mobile-schedule-tab]')).toHaveCSS('font-size','12px');return;}
  const styles=await page.evaluate(()=>{
   /* BASKET-PC메뉴: 좁은 한 줄 메뉴(761px)는 [업데이트]·[챙길 것]이 늘어 [사업 보고]가 [메뉴] 창으로 넘어갈 수 있으므로, 줄에 남은 고르지 않은 항목([홈])으로 비교한다(MTG-프로젝트합치기 3단계: [프로젝트] 줄은 없다). */
-  const nav=getComputedStyle(document.querySelector('.app-nav [data-view="meetings"]')||document.querySelector('.app-nav [data-view="home"]')),account=getComputedStyle(document.querySelector('.app-topline [data-account-open]'));
+  const nav=getComputedStyle(document.querySelector('.app-nav [data-view="team"]')||document.querySelector('.app-nav [data-view="home"]')),account=getComputedStyle(document.querySelector('.app-topline [data-account-open]'));
   const keys=['fontSize','fontWeight','color'];return {nav:keys.map(k=>nav[k]),account:keys.map(k=>account[k])};
  });expect(styles.account).toEqual(styles.nav);
 });

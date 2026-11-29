@@ -64,7 +64,7 @@ for(const {width,two,name} of CASES)test(`자료실 ${name}: 최근 줄 메뉴 �
   // 2. 폴더 밖 파일 → '폴더 밖'(두 칸은 맨 위 = 폴더 밖 자료가 보이는 곳).
   await rowMenu(page,recentRow('loose'),width);
   await panel(page).getByRole('button',{name:'폴더로 가기'}).click();
-  await expect.poll(here).toBe(two?'자료실':'x:out');
+  await expect.poll(here).toBe(two?'업무 자료':'x:out');
   await expect(shown('loose')).toHaveClass(/lu-flash/);
   if(!two)await page.goBack();
   // 3. 최근 사진(작은 그림 칸 ⋯)도 → 그 폴더의 [사진 n]이 펼쳐지고 그 칸 강조.

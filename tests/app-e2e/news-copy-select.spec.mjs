@@ -1,6 +1,8 @@
 import { test, expect } from '@playwright/test';
 import { openHome } from './helpers/home-entry.mjs';
 import { noticeText } from './helpers/small-notice.mjs';
+import { pickNowGroup } from './helpers/now-tabs.mjs';
+import { clickSheetSub } from './helpers/shell-navigation.mjs';
 // S52-39 NEWS-원문복사선택(시안 docs/design/mockups/news-copy-select.html, 명진 11/08 01:39 'ㅇ'):
 // 원문 칸 머리 줄 [복사][번역(외국어 글만)][−][+] ⋯. [복사] = 제목 / 매체·날짜 / 본문 전체(문단 그대로) / 원래 주소를 한 번에(번역해서 보는 중이면 한국어 본문),
 // 위쪽 작은 알림 '복사했어요'. ⋯ = [모두 선택](원문 본문 전체가 선택된 상태)·[복사]·[공유](폰 공유 창 — 제목·주소만, 공유 창이 없는 화면엔 없음).
@@ -66,10 +68,10 @@ async function start(page, width) {
   const s = await server(page);
   if (width <= 760) {
     await page.locator('#mobileMenuTab').click();
-    await page.locator('#mobileMenu nav button:visible', { hasText: '읽을 거리' }).click();
-  } else await page.locator('#appView>.app-nav').getByRole('link', { name: '읽을 거리', exact: true }).click();
+    await clickSheetSub(page, 'outside'); // NAV-파일·읽기합침: [읽기] 칸 → 읽을 거리
+  } else await page.locator('#appView>.app-nav').locator('.nav-btn[data-menu-id="read"]').click(); // NAV-파일·읽기합침: [읽기] 칸 = 첫 하위 [읽을 거리](좁은 PC 칸에서는 하위 줄 [읽을 거리]가 칸 머리와 같은 곳이라 안 보임)
   await expect(page.locator('#outsideView')).toBeVisible();
-  await page.locator('#outsideRoot').getByRole('tab', { name: '사회운동' }).click();
+  await pickNowGroup(page, 'movement');
   // S63-11: 국제(Jacobin) 글은 아래 접힌 '국제' 묶음 — 펼쳐서 두 줄 모두.
   await page.locator('#outsideRoot [data-os-list] details[data-os-intl] > summary').click();
   await expect(page.locator('#outsideRoot [data-os-list] [data-nw-key]')).toHaveCount(2);
@@ -103,6 +105,9 @@ for (const width of [412, 884, 1440]) {
     expect(mb.x + mb.width).toBeLessThanOrEqual(hb.x + hb.width + 1);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 
+    // 글을 열 때의 예전 메모 노트 찾기(feed-shared.js readMemoNote: 이 글 것 → 없으면 메모 노트 목록)가 끝난 뒤부터 센다
+    // (늦게 오면 [복사]가 부른 요청처럼 섞여 아래 '추가 요청 없음' 검사가 흔들린다).
+    await expect.poll(() => s.calls.some(c => c.startsWith('app_notes?') && c.includes('=not.is.null'))).toBe(true);
     // [복사]: 제목 / 매체 · 날짜 / 문단 그대로(사진·캡션 빼고) / 원래 주소.
     const before = s.calls.length;
     await copy.click();
@@ -124,10 +129,10 @@ for (const width of [412, 884, 1440]) {
     const extra = s.calls.slice(before).filter(c => !c.startsWith('app_outside_articles?') || !c.includes('select=body_ko'));
     expect(extra.filter(c => !/^(app_now_signals|app_feed_reads|app_news_highlights|app_outside_now_signals|app_outside_reads|app_outside_article_marks|app_outside_marks|rpc\/app_outside_article_of)/.test(c))).toEqual([]);
 
-    // ⋯ 작은 메뉴: [모두 선택][복사][공유][원문 다시 가져오기](S69-02 — 다 읽은 글도 메뉴에) 차례.
+    // ⋯ 작은 메뉴: [모두 선택][복사][공유][원문 다시 가져오기](S69-02 — 다 읽은 글도 메뉴에)[수정](S71-68 ② — 사회운동 글에도) 차례.
     await d.locator('[data-nd-ob-more]').click();
     await expect(menuBox(page)).toBeVisible();
-    await expect(menuBox(page).locator('button')).toHaveText(['모두 선택', '복사', '공유', '원문 다시 가져오기']);
+    await expect(menuBox(page).locator('button')).toHaveText(['모두 선택', '복사', '공유', '원문 다시 가져오기', '수정']);
     await expect(menuBox(page).locator('button').first()).toHaveClass(/row-act/);
     await menuBox(page).getByRole('button', { name: '모두 선택' }).click();
     await expect(menuBox(page)).toBeHidden();
@@ -148,7 +153,7 @@ for (const width of [412, 884, 1440]) {
     // 공유 창이 없는 화면(폰 앱 WebView 등)에는 [공유]를 두지 않는다.
     await page.evaluate(() => { navigator.share = undefined; });
     await d.locator('[data-nd-ob-more]').click();
-    await expect(menuBox(page).locator('button')).toHaveText(['모두 선택', '복사', '원문 다시 가져오기']);
+    await expect(menuBox(page).locator('button')).toHaveText(['모두 선택', '복사', '원문 다시 가져오기', '수정']);
     await page.keyboard.press('Escape');
     await expect(menuBox(page)).toBeHidden();
 

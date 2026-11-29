@@ -15,11 +15,12 @@
 // - S68-33 READ-글자크기(명진 11/23 02:30 "+ - 버튼 텍스트 크기"): 글 보기 머리 단추줄 끝 [−][+] — 공용 text-size.js(News 글 상세와 같은 다섯 단계·서버 값 news_font).
 import {DEFAULT_FILTER, keepFilter, filterEntries, filterOptions, nextFilter, entriesOf, linkOf, emptyText, lineOf, stateLine, canRetry, requestLine, paragraphs, sourceOf, readingUrl, isId, refetchBatches, stopsAuto, readingNote} from './reading-model.mjs';
 import {CHANGED, listItems, getItem, addItem, removeItem, setRead, setArea, setTitle, fixLinkedTitles, fetchBody, fetching} from './reading-data.js';
-import {loadHighlights, highlightsNow, sourceHighlights, highlightById, onHighlights, paintMarks, bindMarks, saveFromSelection, noteFromSelection, noteWithNotice, revealMark, openMarkMenu} from './text-highlights.js';
+import {loadHighlights, highlightsNow, sourceHighlights, sourceMarks, highlightById, onHighlights, paintMarks, bindMarks, saveFromSelection, noteFromSelection, noteWithNotice, revealMark, openMarkMenu, markActions} from './text-highlights.js';
 import {highlightRowHtml} from './now-highlights.js';
 import {sourceTag} from './text-highlights-model.mjs';
 import {visibleMarks, marksNewsOn} from './note-news-marks-model.mjs';
 import {requestNewsOpen} from './news-request.mjs';
+import {openOnScreen} from './source-open.js';
 import {requestBasketNote, requestNoteDocOpen} from './basket-note-tasks.js';
 import {createNoteDoc} from './basket-data.js';
 import {bindSelectZone} from './text-select-bar.js';
@@ -42,7 +43,7 @@ import {openMemoSource} from './memo-open.js';
 import {SPLIT_QUERY} from './screen-width.mjs';
 import {mountSplitResize} from './split-resize.js';
 import {followPane} from './follow-pane.js';
-import {registerScreenFind, refreshScreenFind, finderOf} from './screen-find.js';
+import {registerScreenFind, refreshScreenFind, finderOf, toolsBox} from './screen-find.js';
 
 const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; };
 const btn = (cls, text, data) => { const b = el('button', cls, text); b.type = 'button'; for (const [k, v] of Object.entries(data || {})) b.dataset[k] = v; return b; };
@@ -148,6 +149,11 @@ const areaText = id => (id && areaNames ? areaNames(id) : '');
 
 // ---------- 목록 ----------
 let switchHost = null;
+// S71-26: 화면 이름 줄의 ＋(글 추가). 그리기는 여기 한 번, 누르기는 bind()의 누르기 처리(상자에도 같은 처리를 붙인다).
+const tools = toolsBox('reading', 'reading');
+const addBtn = btn('rd-add icon-btn', '＋', {rdAdd: '1', ctxScreenItem: '글 추가'}); // S70-28: 빈 곳 우클릭 메뉴에도(context-menu.js — data-screen-tools-for로 찾음)
+addBtn.setAttribute('aria-label', '글 추가'); addBtn.title = '글 추가';
+tools.append(addBtn);
 function rowEl(e) {
   const row = e.row, l = lineOf(row);
   const r = el('div', 'rd-row');
@@ -173,14 +179,11 @@ function rowEl(e) {
 function drawList() {
   const box = view()?.querySelector('[data-rd-list]');
   if (!box) return;
-  const head = el('div', 'rd-head');
-  // S70-40b ④ READ-목록머리(docs/design/reading-screens.md 5절 ② (가), 명진 11/25 16:16 "추천대로"): 머리 줄 제목은 그리지 않는다 — 머리 줄은 보기 탭 + ＋ 아이콘만.
-  // 화면 이름 '저장한 글'은 PC 틀(761px~) 위 줄(app-topline), 폰 틀(~760px)은 앱 머리 줄(S70-57부터 이 화면에도 이름이 보인다)에 한 번만 있다.
-  const add = btn('rd-add icon-btn', '＋', {rdAdd: '1', ctxScreenItem: '글 추가'}); // S70-28: 빈 곳 우클릭 메뉴에도(context-menu.js)
-  add.setAttribute('aria-label', '글 추가'); add.title = '글 추가';
-  add.setAttribute('aria-expanded', String(state.adding));
-  head.append(add);
-  const parts = [head];
+  // S71-26 SAVED-머리한줄(명진 11/26 "+ 를 돋보기 우측으로"): ＋는 목록 머리 줄이 아니라 화면 이름 줄 찾기 오른쪽(공용 단추 상자 screen-find.js toolsBox —
+  // 폰·폴드 앱 머리 줄 [W 저장한 글 · 찾기 · ＋], PC 맨 위 줄 검색 칸 오른쪽). ＋ 하나만 있던 폰 목록 머리 줄(.rd-head)은 없앴다.
+  // 목록 첫 줄은 보기 탭(.rd-switch)뿐 — 폰은 하단바 위 공용 전환 줄, PC 틀은 목록 맨 위. 화면 이름은 앱 머리 줄·PC 위 줄 한 곳(S70-40b·S70-57).
+  addBtn.setAttribute('aria-expanded', String(state.adding));
+  const parts = [];
   if (state.adding) {
     const form = el('form', 'rd-form');
     form.dataset.rdForm = '1';
@@ -217,7 +220,7 @@ function drawList() {
   switchHost ||= el('div', 'rd-switch');
   renderFilterChips(switchHost, {options: filterOptions(entries, marks ? marks.length : null, memoState().ready ? myMemos().length : null), value: keepFilter(state.filter), label: '저장한 글 보기', seg: true,
     onChange: v => { setFilter(v); drawList(); }});
-  head.insertBefore(switchHost, add);
+  parts.unshift(switchHost);
   if (keepFilter(state.filter) === 'marks') { parts.push(marksEl(marks && ranked(marks, h => [h.quote, h.memo, h.source_title]))); box.replaceChildren(...parts); return; }
   if (keepFilter(state.filter) === 'memos') { parts.push(memosEl()); box.replaceChildren(...parts); return; }
   const shown = ranked(filterEntries(entries, state.filter, state.open || ''), e => { const l = lineOf(e.row); return [l.title, l.site]; });
@@ -226,7 +229,11 @@ function drawList() {
   for (const e of shown) list.append(rowEl(e));
   if (!shown.length) list.append(emptyEl(emptyText(keepFilter(state.filter), entries.length)));
   parts.push(list);
+  // 다시 그려도(다시 들어와 새로 읽은 목록) 자판 초점이 있던 줄은 같은 글 줄에 그대로 둔다 — 위 주소 칸과 같은 규칙.
+  // 그러지 않으면 초점이 화면 밖(body)으로 빠져 바로 누른 Enter가 사라진다(같은 줄을 그대로 다시 그리는 것뿐이라 다른 동작은 없다).
+  const focusedId = box.contains(document.activeElement) ? document.activeElement.closest?.('[data-rd-open]')?.dataset.rdOpen : '';
   box.replaceChildren(...parts);
+  if (focusedId) [...list.querySelectorAll('[data-rd-open]')].find(r => r.dataset.rdOpen === focusedId)?.focus({preventScroll: true});
   if (!state.open && shown.length && split()) queueMicrotask(autoOpenTop);
 }
 
@@ -275,14 +282,14 @@ function openMark(h) {
     return;
   }
   if (h.source_type === 'note') { requestBasketNote(h.source_id); void window.KPTURouter?.openFrom?.('basket')?.catch?.(() => {}); return; }
-  if (h.source_type === 'brief') { window.KPTUBriefOpen = {id: h.source_id, highlight: h.id}; window.KPTURouter?.go?.('brief', {source: 'delegated'}); return; }
-  if (requestNewsOpen({type: h.source_type, id: h.source_id, highlight: h.id})) window.KPTURouter?.go?.('news', {source: 'delegated'});
+  if (h.source_type === 'brief') { window.KPTUBriefOpen = {id: h.source_id, highlight: h.id}; void openOnScreen('brief'); return; }
+  if (requestNewsOpen({type: h.source_type, id: h.source_id, highlight: h.id})) void openOnScreen('outside');
 }
 
 // ---------- 보기 ----------
 let detailBox = null;
 function closeDetail({fromBack = false} = {}) {
-  state.open = null; state.body = null; state.bodyFor = null; state.editing = null; state.editNote = ''; state.editBusy = false;
+  state.open = null; state.reveal = null; state.body = null; state.bodyFor = null; state.editing = null; state.editNote = ''; state.editBusy = false;
   if (!fromBack && layer) { const l = layer; layer = null; void l.close(); }
   layer = null;
   draw();
@@ -294,7 +301,7 @@ function openLayer(id) {
 async function openItem(id, {highlight = null, auto = false} = {}) {
   if (!isId(id)) return;
   if (state.editing !== id) { state.editing = null; state.editNote = ''; state.editBusy = false; }
-  state.open = id; state.body = null; state.bodyFor = null;
+  state.open = id; state.body = null; state.bodyFor = null; state.reveal = highlight; state.revealing = false; // HL-밑줄위치로: 본문·밑줄이 그려진 뒤 drawDetail 끝에서 한 번 옮긴다(여기서 미리 부르지 않는다)
   openLayer(id);
   draw();
   if (!auto) void markOpened(id);
@@ -303,7 +310,6 @@ async function openItem(id, {highlight = null, auto = false} = {}) {
   draw();
   const cur = rowOf(id);
   if (cur && cur.body_state === 'pending' && !fetching(id)) void startFetch(cur);
-  if (highlight) queueMicrotask(() => revealMark(detailBox?.querySelector('[data-rd-prose]'), highlight));
 }
 function drawDetail() {
   detailBox ||= view()?.querySelector('[data-rd-detail]');
@@ -347,7 +353,7 @@ function drawDetail() {
   }
   // News에서 온 줄은 그 기사·성명에 News에서 그은 밑줄도 같이 칠한다(같은 원문 사본 — 글자로 찾아 칠함).
   const lk = linkOf(row);
-  const marks = [...sourceHighlights('reading', row.id), ...(lk ? sourceHighlights(lk.type, lk.id) : [])];
+  const marks = [...sourceMarks('reading', row.id), ...(lk ? sourceMarks(lk.type, lk.id) : [])]; // S70-80: 밑줄 + 형광펜(글 안 표시)
   const prose = el('div', 'rd-prose');
   prose.dataset.rdProse = '1';
   prose.dataset.textSizeTarget = '';
@@ -366,7 +372,21 @@ function drawDetail() {
   box.hidden = false;
   if (split()) { followPane(box, {narrow: !wide(), reset: followed !== row.id}); followed = row.id; }
   paintTextSize(box);
-  if (state.bodyFor === row.id) paintMarks(prose, marks);
+  if (state.bodyFor === row.id) { paintMarks(prose, marks); settleReveal(prose, row); }
+}
+// HL-밑줄위치로: 밑줄 줄에서 연 글은 본문을 그리고 밑줄을 칠한 바로 이 자리에서 한 번 그 밑줄로 옮긴다(공용 revealMark). 본문·밑줄 목록이 아직 안 왔으면 다음 그리기에서 다시.
+function settleReveal(prose, row) {
+  const id = state.reveal;
+  if (!id || state.revealing || state.open !== row.id) return;
+  const final = !!highlightsNow() && row.body_state !== 'pending' && !fetching(row.id);
+  state.revealing = true;
+  void revealMark(prose, id, {final}).then(r => {
+    state.revealing = false;
+    if (state.reveal !== id) return;
+    if (r || (final && r === false)) { state.reveal = null; return; }
+    const again = detailBox?.querySelector('[data-rd-prose]'); // 기다리는 사이 다시 그려졌으면 새 칸에서 한 번 더
+    if (r === null && again && again !== prose && state.open === row.id) settleReveal(again, row);
+  });
 }
 
 // 직접 넣은 줄 [수정] 칸: 제목·매체(사이트) 두 칸 + [취소][저장]. 칸 글자는 다시 그려도 그대로(쓰던 값·초점 유지).
@@ -534,7 +554,7 @@ async function makeNote(id) {
   if (!note?.id) return;
   const router = window.KPTURouter;
   notify(made.cut ? '노트로 만들었어요 · 긴 글이라 앞부분만 넣었어요' : '노트로 만들었어요', {record: false,
-    actions: [{label: '열기', run: ({close}) => { close(); requestNoteDocOpen(note.id); router?.go?.('basket', {source: 'delegated'}); }}]});
+    actions: [{label: '열기', run: ({close}) => { close(); requestNoteDocOpen(note.id); void openOnScreen('basket'); }}]});
 }
 async function marksToNote(id) {
   const marks = sourceHighlights('reading', id);
@@ -642,9 +662,10 @@ const menu = createAnchoredMenu({id: 'rdRowMenu', className: 'feed-menu', label:
 
 // 좌우 밀기: 목록 칸에서 옆으로 밀면 옆 칩으로(세로 스크롤과 구분: 가로 이동이 세로의 2배 이상·60px 이상).
 // UI-줄밀기 Raindrop식(S68-26 2/2): 줄 위에서 시작한 밀기는 줄 밀기가 먼저다(claimedSince) — 그때는 칩을 넘기지 않는다.
+// S71-26: 줄 밖 밀기 자리였던 목록 머리 줄(＋만 있던 줄)이 없어져, 화면 칸 전체(목록 아래 빈 곳 포함)에서 받는다. 글 보기 칸에서 시작한 밀기는 넘기지 않는다.
 function bindSwipe(box) {
   let x0 = null, y0 = 0, t0 = 0;
-  box.addEventListener('touchstart', e => { if (e.touches.length !== 1 || e.target.closest?.('input,textarea,.rd-switch')) { x0 = null; return; } x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; t0 = Date.now(); }, {passive: true});
+  box.addEventListener('touchstart', e => { if (e.touches.length !== 1 || e.target.closest?.('input,textarea,.rd-switch,[data-rd-detail]')) { x0 = null; return; } x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; t0 = Date.now(); }, {passive: true});
   box.addEventListener('touchend', e => {
     if (x0 === null) return;
     const t = e.changedTouches[0], dx = t.clientX - x0, dy = t.clientY - y0;
@@ -697,7 +718,6 @@ function bind() {
     if (mo) { openMemoLine(mo.dataset.memoOpen); return; }
     const more = t.closest?.('[data-rd-more]');
     if (more) { headMenu = more.dataset.rdHeadMore === '1'; menu.open(more); return; }
-    if (t.closest?.('[data-rd-add]')) { state.adding = !state.adding; state.addError = ''; drawList(); return; }
     if (t.closest?.('[data-rd-add-close]')) { state.adding = false; state.addError = ''; drawList(); return; }
     if (t.closest?.('[data-rd-bm-link]')) { e.preventDefault(); notify('즐겨찾기 막대로 끌어 놓아 쓰세요', {record: false}); return; }
     if (t.closest?.('[data-rd-bm-copy]')) { void copyText(bookmarklet()).then(ok => notify(ok ? '한 줄 복사했어요 · 즐겨찾기 막대 오른쪽 클릭 → 페이지 추가 → URL에 붙여 넣기' : '복사하지 못했어요', {record: false, error: !ok})); return; }
@@ -725,11 +745,13 @@ function bind() {
     e.preventDefault();
     void addUrl(form.querySelector('input')?.value || '');
   });
+  // S71-26: ＋는 화면 이름 줄 상자(이 화면 칸 밖)에 있어 같은 동작을 상자에도 붙인다(목록 안 [닫기]와 같은 상태·같은 그리기).
+  tools.addEventListener('click', e => { if (e.target.closest?.('[data-rd-add]')) { state.adding = !state.adding; state.addError = ''; drawList(); } });
   const listBox = v.querySelector('[data-rd-list]');
-  if (listBox) { bindSwipe(listBox); bindRows(listBox); }
+  if (listBox) { bindSwipe(v); bindRows(listBox); }
   detailBox = v.querySelector('[data-rd-detail]');
   bindMarks(detailBox);
-  bindSelectZone(detailBox, {zone: '[data-rd-prose]', source: () => sourceOf(rowOf(state.open)), onSave: saveFromSelection, onNote: noteFromSelection});
+  bindSelectZone(detailBox, {zone: '[data-rd-prose]', source: () => sourceOf(rowOf(state.open)), onSave: saveFromSelection, onNote: noteFromSelection, marks: markActions}); // S70-80: 형광펜 켬
   onHighlights(() => { if (window.KPTURouter?.current === 'reading') draw(); });
   // 노트 폴더 잠금이 풀리거나 잠기면 [밑줄] 탭의 노트 밑줄이 바뀐다(노트 › 밑줄과 같게).
   window.addEventListener('kptu:feature-lock-changed', () => { if (window.KPTURouter?.current === 'reading') drawList(); });
@@ -763,6 +785,17 @@ function takeAsked() {
 
 install(); bind();
 state.filter = filterFromUrl();
-window.KPTURouter?.on?.('reading', () => { state.filter = filterFromUrl(); if (state.loaded) drawList(); void refresh().then(takeAsked); });
-void refresh().then(takeAsked);
-window.KPTUReading = {refresh, open: (id, opts) => { window.KPTUReadingOpen = {id, ...(opts || {})}; if (window.KPTURouter?.current === 'reading') takeAsked(); else window.KPTURouter?.go?.('reading'); }};
+// RULE-한번에그리기: 첫 읽기·그리기(보기 탭 줄·목록)를 마친 약속을 화면 불러오기 도구(view-loader.js screen)가 기다린 뒤 화면을 보인다.
+// 처음 보일 때는 그 약속을 같이 쓰고(다시 읽지 않음), 그다음 들어올 때부터 다시 읽는다.
+// 두 칸 폭 맨 위 글 저절로 열기(autoOpenTop)·옛 실패 줄 자동 다시 가져오기(autoRefetch)는 이 화면이 지금 화면일 때만이라,
+// 처음 보이는 그 자리(라우터 진입)에서 한 번 부른다.
+const firstDraw = refresh();
+let firstShown = false;
+window.KPTURouter?.on?.('reading', () => {
+  const filter = filterFromUrl(), changed = filter !== state.filter;
+  state.filter = filter;
+  if (!firstShown) { firstShown = true; if (changed && state.loaded) drawList(); autoOpenTop(); if (state.loaded && !state.failed) void autoRefetch(); void firstDraw.then(takeAsked, takeAsked); return; }
+  if (state.loaded) drawList(); void refresh().then(takeAsked);
+});
+window.__KPTU_READING_READY__ = firstDraw.then(takeAsked);
+window.KPTUReading = {refresh, open: (id, opts) => { window.KPTUReadingOpen = {id, ...(opts || {})}; if (window.KPTURouter?.current === 'reading') takeAsked(); else void openOnScreen('reading'); }};

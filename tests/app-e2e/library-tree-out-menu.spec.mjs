@@ -25,7 +25,7 @@ for(const width of [1440,884])test.describe(`자료실 ${width}`,()=>{
     test.setTimeout(90000);
     const {s,errors}=await bootLibrary(page,width,{folders:FOLDERS,items:ITEMS,group:'폴더'});
     await expect(navRoot(page)).toBeVisible();
-    expect((await navNames(page)).slice(0,3)).toEqual(['자료실 전체','폴더 밖','가상 A']);
+    expect((await navNames(page)).slice(0,3)).toEqual(['업무 자료 전체','폴더 밖','가상 A']);
     // 맨 위(자료실 전체) 오른쪽 = 맨 위 폴더 줄 + 폴더 밖 자료. 나무 '폴더 밖 n'은 그 자료 수.
     await expect.poll(()=>tops(page)).toEqual(['f:fa','f:fn']);expect(await rowsHere(page)).toEqual(['a-2','a1-1']);
     await expect(page.locator(nav('x:out')+' .ft-num')).toHaveText('2');

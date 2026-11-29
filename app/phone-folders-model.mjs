@@ -54,7 +54,8 @@ export const movedPhonePath = (from, into) => { const p = into + phoneLeaf(from)
 // 고르는 창 줄: 폴더 목록(+ DCIM·Pictures 맨 위). kind 'folder'면 자기·자기 아래·지금 부모를 막는다, 'photos'면 지금 보는 폴더를 막는다.
 export function phonePickRows(folders, {moving = null, here = null} = {}) {
   const paths = new Set(PHONE_TOPS);
-  for (const f of folders || []) if (isPhoneTarget(f.id)) paths.add(f.id);
+  // 경로 중간 폴더(예: 'Pictures/A/' — 사진이 직접 없어 목록에 없음)도 나무(PHOTO-폰폴더나무)에 보이는 폴더라 옮길 곳이 된다.
+  for (const f of folders || []) if (isPhoneTarget(f?.id)) for (let p = f.id; p && !PHONE_TOPS.includes(p); p = phoneParent(p)) if (isPhoneTarget(p)) paths.add(p);
   return [...paths].sort((a, b) => a.localeCompare(b)).map(p => {
     const depth = p.slice(0, -1).split('/').length - 1;
     const off = moving ? under(p, moving) || p === phoneParent(moving) || !movedPhonePath(moving, p) : p === here;
@@ -156,3 +157,29 @@ export function knownWith(known, path, off) {
   return phoneKnownValue(new Set([...known, phoneFolderKey(path)]));
 }
 export const sameKnown = (a, b) => Array.isArray(a) && Array.isArray(b) && sameList([...a].sort(), [...b].sort());
+
+// PHOTO-폰폴더나무(2026-11-29 사용자 "트리 모양 ㄱ"): 앱이 주는 폰 폴더는 사진이 든 폴더마다 평평한 목록(id = relative_path 'DCIM/Camera/')이다.
+// 경로로 나무를 만들어 원드라이브 나무와 같은 모양 {src:'ph', top, folders:[{id, name, parent_id, count, group}]}으로 돌려준다(photos-model.mjs photoSubfolders·
+// walkFolderTree가 그대로 걷는다 — 폰 전용 걷기 없음). 사진이 직접 없는 중간 폴더(경로에서 만든 묶음, 예: 'DCIM/')는 group:true·count:null(장수 비움).
+// 순서는 앱이 준 순서 그대로(최근 사진 순) — 묶음 줄은 그 안 첫 폴더 자리. 경로 모양이 아닌 id(끝 '/'가 없음, 옛 앱)·빈 id는 맨 위 한 층에 그대로 둔다.
+export const PHONE_TREE_TOP = '//phone-top';
+const segsOf = id => (typeof id === 'string' && id.endsWith('/') && id.length > 1 ? id.slice(0, -1).split('/') : null);
+export function phoneFolderTree(folders) {
+  const list = (folders || []).filter(f => f && typeof f.id === 'string');
+  const real = new Map(list.map(f => [f.id, f]));
+  const out = [], have = new Set();
+  const put = node => { if (!have.has(node.id)) { have.add(node.id); out.push(node); } };
+  for (const f of list) {
+    const segs = segsOf(f.id);
+    if (!segs || segs.some(s => s === '')) { put({...f, parent_id:PHONE_TREE_TOP, group:false}); continue; }
+    let parent = PHONE_TREE_TOP;
+    for (let i = 0; i < segs.length; i++) {
+      const id = segs.slice(0, i + 1).join('/') + '/', own = real.get(id);
+      put(own ? {...own, parent_id:parent, group:false} : {id, name:segs[i], parent_id:parent, count:null, group:true});
+      parent = id;
+    }
+  }
+  return {src:'ph', top:{id:PHONE_TREE_TOP, name:'폰', count:0}, folders:out};
+}
+// 그 폰 폴더(묶음 포함)와 그 아래 사진 장수 합(지우기 확인 글).
+export const phoneTreeTotal = (folders, id) => (folders || []).reduce((n, f) => n + (typeof f?.id === 'string' && under(f.id, id) && Number.isInteger(f.count) ? f.count : 0), 0);

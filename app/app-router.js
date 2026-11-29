@@ -2,8 +2,7 @@
   if(window.KPTURouter)return;
   const hooks=new Map();
   const VIEW_PARAM='view';
-  // REF-참고묶음: the 참고 묶음 screen is entered from the organization list, so the 담당조직 menu item stays marked there.
-  const NAV_ALIAS={messages:'home',myspace:'home',reference:'team'};
+  const NAV_ALIAS={messages:'home',myspace:'home'};
   // Retired addresses that now open another view (HWP 편집기 시험판 ?view=hwp-lab → ?view=hwp).
   // MTG-프로젝트합치기 ①: 사업영역 관리(옛 ?view=projects)는 화면이 아니라 사업 보고 위의 창이다. go('projects')·옛 주소는 사업 보고를 열고
   // kptu:view-changed의 detail.areas로 창(area-window.js)을 띄운다.
@@ -12,7 +11,11 @@
   // 옛 ?view=outside·?view=now와 go('news')도 같은 화면을 연다(주소는 ?view=news로 고쳐 쓴다). 탭은 화면이 정한다(마지막 탭).
   // NOTE-게시 ③: 옛 [공유 페이지] 화면(?view=pages, go('pages'))은 없앴다 — 노트(정리함의 노트 쪽, ALIAS_SUB)를 연다. 주소는 ?view=basket&pane=note로 고쳐 쓴다.
   // LEDGER-화면에서빼기(2026-11-25 명진 결정): 원장 화면은 없앴다. 옛 ?view=ledger·go('ledger')는 홈을 연다.
-  const VIEW_ALIAS={ledger:'home','hwp-lab':'hwp',reports:'meetings',media:'library',projects:'meetings',news:'outside',now:'outside',journal:'home',pages:'basket'};
+  // ORG-참고묶음삭제(S71-22, 2026-11-26 사용자 "참고 묶음 기능 삭제 안씀"): 참고 묶음 화면은 없앴다. 옛 ?view=reference·go('reference')는 조직 관리를 연다.
+  // UPDATE-기록숨김(2026-11-28 사용자 결정 "업데이트 기록 별도로 불필요. 업데이트 소식이면 족함. 일단 숨겨놔요"): 운영자 '업데이트 기록' 화면 입구를 뺐다.
+  //   옛 ?view=updates·go('updates')는 홈을 연다. 화면 코드(release-notes-ui.js)·서버·기록 파일·자동 보내기는 그대로다.
+  //   다시 켤 때: 아래와 view-loader.js VIEW_ALIAS의 updates:'home'을 지우고 topbar-actions.js의 UPDATES_LOG_ENTRY를 true로.
+  const VIEW_ALIAS={updates:'home',ledger:'home',reference:'team','hwp-lab':'hwp',reports:'meetings',media:'library',projects:'meetings',news:'outside',now:'outside',journal:'home',pages:'basket'};
   const ALIAS_SUB={pages:'note'};
   // PRESS-자료실편입: 옛 ?view=media(성명·보도자료 메뉴)는 자료실을 종류 '성명·보도자료' 하나만 켠 모아보기로 연다.
   // 옛 주소가 가리킨 화면에 한 번만 건네는 요청이고(takeEntry), 거르는 일은 자료실이 한다. 새 저장소 없음.
@@ -23,6 +26,11 @@
   // MTG-사업보고: the 회의 screen (#meetingsView) is written as ?view=reports in the address; the old ?view=meetings still opens it.
   // S51-17 NEWS P5: the News screen (#outsideView) is written as ?view=news; the old ?view=outside still opens it.
   const URL_NAME={meetings:'reports',outside:'news'};
+  // NAV-조직사업합침(2026-11-28 사용자 결정): [조직·사업] 메뉴의 세 번째 큰 탭 [주간 보고](라우터 이름 weekly, 주소 ?view=weekly)는
+  // 업무일지 칸(#homeView · journal.js #journalRoot)의 주간 쪽을 그대로 쓴다 — 화면 이름은 따로, 그리는 칸과 주인(journal.js)은 하나.
+  // 화면 → 칸이 다른 것은 이 표뿐이다(나머지는 '<이름>View'). 옛 홈 주간 주소(?view=home&mode=week·?mode=week)는 weekly로 연다(viewFromUrl).
+  const PANEL_OF={weekly:'home'};
+  const panelOf=view=>view?document.getElementById((PANEL_OF[view]||view)+'View'):null;
   const urlName=view=>URL_NAME[view]||view;
   // A screen's own sides that are not screens are written to the address as one more parameter (?view=basket&pane=note), like the 일정
   // sub screens are written as their own ?view=. The default side has no parameter. BASKET-정리함한화면: the old ?pane=todo still arrives
@@ -30,14 +38,17 @@
   // The router owns the address and the history entries of it; the screen (basket.js) owns what is drawn and is told through the view hook
   // (detail.sub) and, for a back/forward step inside the same screen, kptu:sub-changed.
   // NAV-새로고침제자리: [노트] is a side of the same screen too (?view=basket&pane=note), so a reload on the note side stays there.
-  const SUB_PARAMS={basket:{param:'pane',values:['todo','note']}};
+  // S71-36 PROFILE-설정화면: 내 프로필의 장(이름·홈 칸·알림 설정 …)도 한 겹 아래 쪽이다(?view=profile&pane=push). 뒤로가기 = 내 프로필.
+  const SUB_PARAMS={basket:{param:'pane',values:['todo','note']},profile:{param:'pane',values:['name','home','tone','push','backup','drive','mcp','account','status']}};
   // NAV-새로고침제자리: the place inside a screen (an open note, the folder entered, the day picked) is written to the address as
   // the screen's own parameters, so a reload (pull-to-refresh) opens the same place. Each screen lists its keys here and writes them
   // with setPlace (replaceState: no history entry of its own, so Back still goes to the previous screen); the screen reads them back
   // with place(view) when it is entered. A step to another screen or side drops them (each screen starts fresh), a reload keeps them.
   // Nothing is stored anywhere else (no device storage, no new server state).
-  const PLACE_PARAMS={lock:['for','renew'],meetings:['areas','chip','report'],basket:['note','doc','folder'],library:['folder'],diary:['day'],home:['day','mode'],calendar:['date'],tasks:['task'],team:['org'],calls:['box','call'],photos:['tab','pf'],telegram:['by','room','rday'],files:['at','shelf'],arsenal:['match'],outside:['item'],help:['topic'],reading:['tab']};
-  const PLACE_KEYS=[...new Set(Object.values(PLACE_PARAMS).flat())];
+  const PLACE_PARAMS={lock:['for','renew'],meetings:['areas','chip','report'],basket:['note','doc','folder'],library:['folder'],diary:['day'],home:['day'],weekly:['day'],calendar:['date'],tasks:['task'],team:['org'],calls:['box','call'],photos:['tab','pf'],telegram:['by','room','rday'],files:['at','shelf'],arsenal:['match'],outside:['item'],help:['topic'],reading:['tab']};
+  // 옛 자리 칸: 이제 어느 화면도 쓰지 않지만 옛 주소에 남아 있을 수 있는 이름(화면을 바꿀 때 지운다). mode = 옛 홈 [주간 정리](NAV-조직사업합침).
+  const RETIRED_PLACE_KEYS=['mode'];
+  const PLACE_KEYS=[...new Set([...Object.values(PLACE_PARAMS).flat(),...RETIRED_PLACE_KEYS])];
   const PLACE_VALUE=/^[A-Za-z0-9_.:-]{1,80}$/;
   const subName=(view,sub)=>SUB_PARAMS[view]?.values.includes(sub)?sub:null;
   const viewName=view=>VIEW_ALIAS[view]||view;
@@ -75,13 +86,15 @@
   }
 
   function viewExists(view){
-    return !!view&&!!document.getElementById(view+'View');
+    return !!panelOf(view);
   }
 
   function viewFromUrl(){
     if(!authenticatedShellReady())return null;
     const params=new URLSearchParams(location.search);
     const requested=params.get(VIEW_PARAM)&&viewName(params.get(VIEW_PARAM));
+    // NAV-조직사업합침: 옛 홈 [주간 정리] 주소(?view=home&mode=week, ?view=journal&mode=week, ?mode=week)는 [조직·사업] › [주간 보고].
+    if((!requested||requested==='home')&&params.get('mode')==='week'&&!params.get('project')&&viewExists('weekly'))return 'weekly';
     if(viewExists(requested))return requested;
     if(requested)return viewExists('home')?'home':null;
     if(params.get('project')&&viewExists('meetings'))return 'meetings';
@@ -124,6 +137,7 @@
     else u.searchParams.set(VIEW_PARAM,urlName(view));
     for(const rule of Object.values(SUB_PARAMS))u.searchParams.delete(rule.param);
     if(!keepPlace)for(const key of PLACE_KEYS)u.searchParams.delete(key);
+    else for(const key of RETIRED_PLACE_KEYS)u.searchParams.delete(key);
     if(subName(view,sub))u.searchParams.set(SUB_PARAMS[view].param,sub);
     const next=u.pathname+(u.search||'')+u.hash;
     const current=location.pathname+location.search+location.hash;
@@ -305,6 +319,10 @@
     const top=topOf(history.state);
     if(top&&!layers.some(layer=>layer.name===top)){
       if(traverseDelta>0&&reopenHere(top))return;
+      // S71-76 NAV-뒤로가기직전화면: Back onto the entry a line was pressed on before openFrom stepped to another screen (kept in
+      // returns) opens that entry's layer again (its owner's reopen — e.g. the phone note folder '저장한 글'), not passed over:
+      // the screen before is the layer the line was on, not the one under it.
+      if(traverseDelta<0&&returns.has(here()?.key)&&reopenHere(top))return;
       if(traverseDelta<0)history.back();else history.forward();
       return;
     }
@@ -485,15 +503,17 @@
     await new Promise(done=>requestAnimationFrame(done));
     return here()?.key!==from&&(w.classList.contains('hidden')||getComputedStyle(w).display==='none');
   }
+  // Every entry a line stepped away from is kept (S71-76: skipStaleLayer reopens its layer on Back); back (a window's reopener) is optional.
   function keepReturn(key,view,back){
-    if(!key||typeof back!=='function')return;
-    returns.delete(key);returns.set(key,{view,back});
+    if(!key)return;
+    returns.delete(key);returns.set(key,{view,back:typeof back==='function'?back:null});
     while(returns.size>50)returns.delete(returns.keys().next().value);
   }
   function returnHere(){
     const key=here()?.key,kept=key&&returns.get(key);
     if(!kept||api.current!==kept.view)return;
     returns.delete(key);
+    if(!kept.back)return;
     // After every popstate listener (a window opened inside the dispatch would be taken by a later listener for one Back closes).
     requestAnimationFrame(()=>{if(here()?.key!==key||api.current!==kept.view)return;try{kept.back()}catch(err){console.error('return reopen',err)}});
   }
@@ -541,7 +561,7 @@
     scrollWatch?.();scrollWatch=null;
     const y=scrollAt.get(here()?.key);
     if(!y)return;
-    const panel=document.getElementById(view+'View');
+    const panel=panelOf(view);
     const apply=()=>window.scrollTo({top:y,behavior:'instant'});
     const settled=()=>Math.abs(window.scrollY-y)<2;
     // Counted in frames, not timers (route restoration is never a delayed overwrite): it ends once the position is reached and the
@@ -644,15 +664,17 @@
     // BASKET-정리함이름: [노트] is its own menu item but lives on the basket panel (basket.js writes the side it shows to
     // #basketView[data-kind]). On that side [정리함] is not the current page and [노트] is; on every other screen [노트] is not marked.
     const noteMode=target==='basket'&&document.getElementById('basketView')?.dataset.kind==='note';
+    // S71-61 HWP-노트안으로: HWP 편집(hwp)은 노트 안 화면이라 메뉴 칸이 없다. 그 화면에서는 [노트] 칸이 묶음 머리처럼 켜진다(현재 쪽 표시는 아님).
+    const inNote=noteMode||target==='hwp';
     document.querySelectorAll('.app-nav .nav-btn,.app-nav .nav-sub-btn:is([data-view],[data-goto]),.mobile-menu-panel :is([data-view],[data-basket-kind-nav])').forEach(btn=>{
       const own=btn.dataset.basketKindNav?noteMode:(btn.dataset.view||btn.dataset.goto)===target&&!(noteMode&&btn.dataset.view==='basket');
-      btn.classList.toggle('active',own||!!btn.dataset.navGroup?.split(' ').includes(target));
+      btn.classList.toggle('active',own||(!!btn.dataset.basketKindNav&&inNote)||!!btn.dataset.navGroup?.split(' ').includes(target));
       if(own)btn.setAttribute('aria-current',btn.dataset.goto&&!btn.dataset.view?'true':'page');
       else btn.removeAttribute('aria-current');
     });
     // UI-모바일메뉴순서: the phone bottom tabs are marked in one place (mobile-tab-selection.mjs): exactly one is current —
     // [메뉴] while its sheet is open, else the tab of this screen ([메뉴] for screens reached through the sheet).
-    window.KPTUMobileTabs?.paint(document,{view:target,noteMode});
+    window.KPTUMobileTabs?.paint(document,{view:target,noteMode:inNote});
     // UI-PC사이드바: on the PC sidebar the top line (icon + 홈) is the home menu, so it carries the home selection.
     document.querySelectorAll('.app-nav .sidebar-brand').forEach(brand=>{
       const current=(NAV_ALIAS[view]||view)==='home';
@@ -696,7 +718,7 @@
       }).catch(err=>console.error('view lazy load',view,err));
       return false;
     }
-    const target=document.getElementById(view+'View');
+    const target=panelOf(view);
     if(!target)return false;
     const entry=window.navigation?.currentEntry;
     const canRestoreHistory=!!(routeEntry&&entry&&Number.isInteger(entry.index)&&routeEntry.index!==entry.index);
@@ -754,8 +776,8 @@
     if(!view)return false;
     const written=new URLSearchParams(location.search).get(VIEW_PARAM);
     const sub=subFromUrl(view)||subName(view,ALIAS_SUB[written]);
-    if(written!==null&&written!==view&&written!==urlName(view))syncUrl(view,{replace:true,sub,keepPlace:true});
-    const target=document.getElementById(view+'View');
+    if((written!==null&&written!==view&&written!==urlName(view))||(view==='weekly'&&written!=='weekly'))syncUrl(view,{replace:true,sub,keepPlace:true});
+    const target=panelOf(view);
     if(api.current===view&&target&&!target.classList.contains('hidden')){
       // A back/forward step inside one screen can only change its side (?pane=): the screen is told, the rest stays.
       if((api.sub||null)!==sub){api.sub=sub;window.dispatchEvent(new CustomEvent('kptu:sub-changed',{detail:{view,sub}}));}
@@ -777,6 +799,8 @@
 
   function detect(){
     const panel=[...document.querySelectorAll('#appView .view-panel')].find(x=>!x.classList.contains('hidden'));
+    // 칸 하나를 두 화면이 쓰면(PANEL_OF, 주간 보고 = 업무일지 칸) 지금 화면이 그 칸의 것일 때 그대로 둔다.
+    if(panel&&api.current&&panelOf(api.current)===panel)return api.current;
     return panel?.id?.replace(/View$/,'')||null;
   }
 
@@ -851,7 +875,7 @@
   // go() was asked meanwhile (then the late press must not take the screen back from it).
   const askGo=()=>++goSeq;
   const stillLatest=token=>token===goSeq;
-  const api={current:null,sub:null,go,leaveToBrowser,askGo,stillLatest,setSub,place,setPlace,dropPlaces,on,noteAlias,takeEntry,detect,bind,restoreFromUrl,keepActiveNavigationVisible,back,forward,canBack,canForward,openFrom,adoptSourceWindow,layer:{open:openLayer},pick:{record:recordPick,on:onPick},syncNavigation:()=>{if(api.current)syncNavigationState(api.current)}};
+  const api={current:null,sub:null,panelOf,go,leaveToBrowser,askGo,stillLatest,setSub,place,setPlace,dropPlaces,on,noteAlias,takeEntry,detect,bind,restoreFromUrl,keepActiveNavigationVisible,back,forward,canBack,canForward,openFrom,adoptSourceWindow,layer:{open:openLayer},pick:{record:recordPick,on:onPick},syncNavigation:()=>{if(api.current)syncNavigationState(api.current)}};
   window.KPTURouter=api;
   // NAV-PC앞뒤통일: one notice after the history position or the screen changed, so the top line repaints ‹ › from canBack/canForward.
   let moveQueued=false;

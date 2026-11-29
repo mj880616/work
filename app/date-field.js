@@ -27,6 +27,12 @@ export function dateLabel(value, {year = false, today = ''} = {}) {
   return `${year || (thisYear && thisYear !== y) ? `${y}.` : ''}${mo}.${d} (${WEEKDAYS[day.getUTCDay()]})`;
 }
 
+// 'YYYY-MM-DD' → 짧은 글 '10.6.'(요일 없음 — 좁은 칸용, WEEKLY-일정수정한줄). 올해가 아니면 연도를 앞에. 읽을 수 없는 값은 ''.
+export function dateShortLabel(value, {today = ''} = {}) {
+  const full = dateLabel(value, {today});
+  return full ? full.replace(/ \(.\)$/, '.') : '';
+}
+
 // 공용 칸에 붙이지 않는 날짜 input.
 export function skipDateInput(input) {
   if (!input || input.type !== 'date') return true;
@@ -40,6 +46,8 @@ export function skipDateInput(input) {
 function paint(box, input, empty) {
   const value = NATIVE_VALUE ? NATIVE_VALUE.get.call(input) : input.value, label = dateLabel(value);
   box.dataset.dateText = label || empty;
+  box.dataset.dateShort = label ? dateShortLabel(value) : empty; // 좁은 칸이 요일 없이 그릴 때(그 화면 CSS가 attr(data-date-short)로 고름)
+  box.style.setProperty('--date-short-em', `${box.dataset.dateShort.length * (label ? 0.5 : 1.1)}em`); // 그 짧은 글의 어림 폭(숫자·점 0.5em, 빈 칸 글 '날짜' 1.1em) — 좁은 칸 폭을 글에 맞출 때
   box.classList.toggle('is-empty', !label);
   // 글자는 input 자기 칸(테두리·높이·여백은 화면 규칙 그대로) 안쪽 왼쪽에 겹친다. 글자 크기도 input을 따른다.
   try {

@@ -2,6 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {KEYS, validValue, parsePrefs, applyChanges, createViewPrefs} from '../app/view-prefs.js';
+import {PICK_TONE_IDS} from '../app/pick-tone-model.mjs';
 
 const read = path => readFileSync(new URL('../' + path, import.meta.url), 'utf8');
 // MENU-HOME-편집: 메뉴 순서(menu_layout)·홈 칸(home_cards)을 서버 칸으로 두는 규칙. 화면 쪽 모양 검사는 DB 검사와 같아야 한다.
@@ -25,12 +26,35 @@ const read = path => readFileSync(new URL('../' + path, import.meta.url), 'utf8'
 // S70-35 NOTE-목록표머리 ①-2: DB(20261125100000, 같은 PR) note_list_sort를 화면 허용 목록에도 더했다(적용 전에는 정렬 기억만 이번 접속). DB에만 있는 칸은 없다.
 // S70-35 NOTE-목록표머리 ②: DB(20261125110000, 같은 PR) note_cols를 화면 허용 목록에도 더했다(적용 전에는 보일 칸 기억만 이번 접속). DB에만 있는 칸은 없다.
 // S70-72 FILES-상세칸정리: DB(20261126090000, 같은 PR, #3124 reading_split 뒤) files_prev_shut을 화면 허용 목록에도 더했다(적용 전에는 접음 기억만 이번 접속). DB에만 있는 칸은 없다.
-const DB_ONLY = [];
-test('허용 칸이 DB 검사(마지막 migration, UI-폴더줄크기 row_size·NOTE-목록표머리 note_list_sort 판 위에 NOTE-목록표머리 note_cols·READ-두칸보기 reading·FILES-상세칸정리 files_prev_shut)와 같다', () => {
-  const sql = read('supabase/migrations/20261126090000_profile_view_prefs_files_prev_shut.sql');
+// S70-84 BRIEF-두칸폴더: DB(20261126120000, 같은 PR, #3138 files_prev_shut 뒤) brief_sort·split_ratio.brief를 화면 허용 목록에도 더했다(적용 전에는 정렬·폭 기억만 이번 접속). DB에만 있는 칸은 없다.
+// S71-50 NOTE-보드배경색: DB(20261126220000, 같은 PR, brief_room 뒤) note_board_bg를 화면 허용 목록에도 더했다(적용 전에는 바탕색 저장만 거절, 기본 바탕). DB에만 있는 칸은 없다.
+// SHARE-노트로: DB(20261128190000, #3316, brief_lens 뒤) share_folder를 화면 허용 목록에도 더했다(적용 전에는 공유 폴더 기억만 거절, 공유 노트는 폴더 밖).
+// VIEW-탭거르기통일: DB(20261128230000, share_folder 뒤) pick_tone을 화면 허용 목록에도 더했다(적용 전에는 바탕색 저장만 거절, 원래 색).
+// brief_lens(20261128130100)는 DB에만 있다 — 화면 쪽은 BRIEF-품질올리기 PR(#3307)이 더한다. 그 PR이 들어오면 이 목록을 비운다.
+const DB_ONLY = ['brief_lens'];
+test('허용 칸이 DB 검사(마지막 migration, VIEW-탭거르기통일 pick_tone 판, UI-폴더줄크기 row_size·NOTE-목록표머리 note_list_sort 판 위에 NOTE-목록표머리 note_cols·READ-두칸보기 reading·FILES-상세칸정리 files_prev_shut·BRIEF-두칸폴더 brief_sort·NOTE-보드배경색 note_board_bg·SHARE-노트로 share_folder)와 같다', () => {
+  const sql = read('supabase/migrations/20261128230000_profile_view_prefs_pick_tone.sql');
   const listed = [...sql.match(/strict \$\.keyvalue\(\) \? \(!\(([^)]*)\)\)/)[1].matchAll(/@\.key == "([a-z_]+)"/g)].map(m => m[1]);
   assert.deepEqual([...KEYS, ...DB_ONLY].sort(), listed.sort());
-  assert.equal(KEYS.length, 64);
+  assert.equal(KEYS.length, 68);
+  for (const v of ['0b1c2d3e-4f50-4a6b-8c7d-9e0f1a2b3c4d']) assert.equal(validValue('share_folder', v), true, v);
+  for (const v of ['0B1C2D3E-4F50-4A6B-8C7D-9E0F1A2B3C4D', '', 'abc', ' 0b1c2d3e-4f50-4a6b-8c7d-9e0f1a2b3c4d', null, 1, {}]) assert.equal(validValue('share_folder', v), false, JSON.stringify(v));
+  // VIEW-탭거르기통일: pick_tone 이름이 DB 검사 목록·화면 목록(pick-tone-model.mjs PICK_TONE_IDS)과 같다.
+  const tones = [...sql.match(/view_prefs ->> 'pick_tone' in \(([^)]*)\)/)[1].matchAll(/'([a-z]+)'/g)].map(m => m[1]);
+  assert.deepEqual(tones, PICK_TONE_IDS);
+  for (const t of tones) assert.equal(validValue('pick_tone', t), true, t);
+  for (const v of [null, '', 'Navy', 'red', '#e6e4df', 1, ['navy'], {tone: 'navy'}]) assert.equal(validValue('pick_tone', v), false, JSON.stringify(v));
+  // note_board_bg 색 이름이 DB 검사 목록·화면 목록(view-prefs.js NOTE_BOARD_BGS)과 같다.
+  const bgNames = [...sql.match(/@\.value\.type\(\) != "string" \|\| !\(([^)]*)\)\)/)[1].matchAll(/@\.value == "([a-z]+)"/g)].map(m => m[1]);
+  assert.deepEqual(bgNames, ['sand', 'sage', 'sky', 'lilac', 'peach', 'mint', 'rose', 'gray']);
+  for (const c of bgNames) assert.equal(validValue('note_board_bg', {b1a2b3c4: c}), true, c);
+  for (const v of [null, {}, 'sand', ['sand'], {b1a2b3c4: 'red'}, {b1a2b3c4: '#ffffff'}, {b1a2b3c4: 1}, {B1a2b3c4: 'sand'}, {all: 'sand'}]) assert.equal(validValue('note_board_bg', v), false, JSON.stringify(v));
+  // brief_sort 허용 칸(key)이 DB 검사 목록과 같다(files_sort와 같은 네 칸). split_ratio 화면 이름 brief도 DB가 안다.
+  const briefKeys = [...sql.match(/view_prefs -> 'brief_sort' ->> 'key'\) in \(([^)]*)\)/)[1].matchAll(/'([a-z]+)'/g)].map(m => m[1]);
+  assert.deepEqual(briefKeys, ['name', 'modified', 'size', 'kind']);
+  for (const key of briefKeys) for (const dir of ['asc', 'desc']) assert.equal(validValue('brief_sort', {key, dir}), true, key + dir);
+  for (const v of [null, {}, 'name', {key: 'name'}, {key: 'path', dir: 'asc'}, {key: 'name', dir: 'up'}, {key: 'name', dir: 'asc', x: 1}]) assert.equal(validValue('brief_sort', v), false, JSON.stringify(v));
+  assert.match(sql, /@\.key == "reading" \|\| @\.key == "brief"\)\)/);
   assert.match(sql, /jsonb_typeof\(view_prefs -> 'files_prev_shut'\) = 'boolean'/);
   for (const v of [true, false]) assert.equal(validValue('files_prev_shut', v), true);
   for (const v of [null, 'true', 1, 0, {}, [true]]) assert.equal(validValue('files_prev_shut', v), false, JSON.stringify(v));
@@ -208,15 +232,18 @@ test('메뉴 목록은 한 곳(menu-model.mjs)에서 정의하고 폰 하단바�
   assert.match(read('app/menu-edit.js'), /from '\.\/menu-model\.mjs'/);
   assert.match(read('app/index.html'), /id="menuEditModal"/);
 });
-test('MENU-세칸: 편집 창은 세 칸 + PC 왼쪽 메뉴 미리보기, 맨 아래 묶음은 저장된 아래 칸(숨은 feed 규칙 아님)', () => {
+test('MENU-세칸 · S71-32: 수정 창은 하단바·위 메뉴를 목록 하나로(여기까지 폰 하단바 줄), PC 미리보기 없음, 맨 아래 묶음은 저장된 아래 칸', () => {
   const edit = read('app/menu-edit.js');
-  for (const name of ['bar', 'rest', 'tail']) assert.match(edit, new RegExp(`group\\('${name}'`), name);
-  assert.match(edit, /pcSplit\(full\)/); assert.match(edit, /data-menu-edit-preview/);
+  for (const name of ['bar', 'rest', 'tail', 'hidden']) assert.match(edit, new RegExp(`list\\('${name}'`), name);
+  assert.match(edit, /여기까지 폰 하단바/);
+  assert.doesNotMatch(edit, /pcSplit|data-menu-edit-preview|me-pv/, 'PC 왼쪽 메뉴 미리보기 상자 없음');
   const top = read('app/topbar-actions.js');
   assert.doesNotMatch(top, /\['calls','telegram','arsenal'\]\.forEach/, 'PC 맨 아래 묶음 표시를 세 메뉴 이름에 묶어 두지 않는다');
   assert.doesNotMatch(read('app/menu-model.mjs').split('export function pcSplit')[1].split('\n}')[0], /\.feed/, 'pcSplit은 저장값(아래 칸)만 본다');
   const html = read('app/index.html'), nav = html.slice(html.indexOf('<nav aria-label="더 보기">'), html.indexOf('</nav>', html.indexOf('<nav aria-label="더 보기">')));
-  assert.ok(nav.indexOf('data-menu-tail-line') > 0 && nav.indexOf('data-menu-tail-line') < nav.indexOf('data-view="calls"'), '처음 모양의 [메뉴] 창도 아래 칸 앞에 선');
+  // NAV-파일·읽기합침: 처음 구성은 아래 칸이 비어(통화·텔레그램은 내 프로필 줄, 아스날은 [읽기] 안) 처음 모양의 [메뉴] 창에도 선이 없다. 선은 아래 칸이 생기면 menu-layout.js가 그린다.
+  assert.equal(nav.indexOf('data-menu-tail-line'), -1, '처음 모양의 [메뉴] 창: 아래 칸이 비어 선 없음');
+  assert.match(read('app/menu-layout.js'), /layout\.tail\.length \? SHEET_TAIL_LINE/);
   assert.match(read('app/menu-layout.js'), /layout\.tail/);
 });
 test('note_sort는 changed·manual 글자만(S49-38 FOLDER-순서·색, DB 20261104201000과 같음)', () => {

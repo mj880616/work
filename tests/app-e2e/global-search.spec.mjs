@@ -59,11 +59,11 @@ for(const width of [1280,1440]){
   expect(calls.at(-1)).toEqual({p_query:'교섭',p_kinds:['update','note','work','document','meeting','project','organization','milestone','reading'],p_per_kind:3,p_offset:0,p_kind:null});
   // 칩: 전체·업데이트·노트·할 일·자료실·사업 보고·일정(+건수). 업무일지 칩 없음, 일기 없음.
   const chips=panel(page).locator('.gs-chips [data-filter-value]');
-  await expect(chips).toHaveText([/^전체 \d+$/,'업데이트 5','노트 1',/^할 일 \d+$/,'자료실 1','사업 보고 0',/^일정 \d+$/]);
+  await expect(chips).toHaveText([/^전체 \d+$/,'잊지 말기 5','노트 1',/^할 일 \d+$/,'업무 자료 1','사업 보고 0',/^일정 \d+$/]);
   await expect(panel(page)).not.toContainText('하루 기록');
   // 업데이트 묶음: 띠(아이콘+굵은 이름+오른쪽 건수), 3줄 + "5건 모두 보기".
   const upd=panel(page).locator('[data-gs-group="update"]');
-  await expect(upd.locator('.gs-band .gs-band-name')).toHaveText('업데이트');
+  await expect(upd.locator('.gs-band .gs-band-name')).toHaveText('잊지 말기');
   await expect(upd.locator('.gs-band .gs-band-count')).toHaveText('5');
   await expect(upd.locator('.gs-row')).toHaveCount(3);
   await expect(upd.locator('.gs-more')).toHaveText('5건 모두 보기');
@@ -184,21 +184,23 @@ test('PC: a query that looks like HTML is shown as text, never injected; server 
  expect(alerted).toBe(false);expect(errors).toEqual([]);
 });
 
-test('Phone 390: the home header has the one search field (not the menu sheet); tapping it opens the full-screen search in the same field (S71-07)',async({page})=>{
+test('Phone 390: the home date line ends with the one search magnifier (not the menu sheet); tapping it opens the full-screen search field in that first line (S71-07·S71-41)',async({page})=>{
  await page.setViewportSize({width:390,height:844});
  const calls=[];
  await openHome(page,{beforeLoad:()=>routeSearch(page,calls)});
  await expect(page.locator('#homeView input[type="search"]')).toHaveCount(0);
  await expect(page.locator('[data-search-slot]')).toBeHidden();
- // S70-57(명진 11/26 "전체 검색은 홈에만"): 입구는 홈 앱 머리 줄 하나. 메뉴 창에는 없다.
- const entry=page.locator('#appView > .mobile-shell-header .gs-menu-entry');
+ // S70-57(사용자 11/26 "전체 검색은 홈에만"): 입구는 홈 하나. 메뉴 창에는 없다.
+ // S71-41 HOME-머리한줄: 입구는 따로 된 칸 줄이 아니라 날짜 머리줄 끝 돋보기.
+ const entry=page.locator('#homeView [data-journal-find]');
  await expect(entry).toBeVisible();
+ await expect(page.locator('#appView > .mobile-shell-header')).toBeHidden();
  await page.locator('#mobileMenuTab').click();
  await expect(page.locator('#mobileMenu .gs-menu-entry')).toHaveCount(0);
  await page.keyboard.press('Escape');await expect(page.locator('#mobileMenu')).toBeHidden();
  await entry.click();
  await expect(page.locator('#searchView')).toBeVisible();
- // S71-07 SEARCH-누른자리그대로: 화면 안 두 번째 칸 없이, 누른 머리 줄 칸 그대로 입력.
+ // S71-07 SEARCH-누른자리그대로: 화면 안 두 번째 칸 없이, 머리 줄 칸 그대로 입력(S71-41: 돋보기를 누른 그 첫 줄 자리).
  const input=page.locator('#gsHeadInput');
  await expect(input).toBeFocused();
  await expect(page.locator('#searchView input')).toHaveCount(0);
@@ -222,6 +224,7 @@ test('Phone 390: the home header has the one search field (not the menu sheet); 
  await expect(page.locator('#homeView')).toBeVisible();
  await expect(input).toHaveValue('');
  await expect(input).not.toBeFocused();
+ await expect(input).toBeHidden();
 });
 
 // LIB-후속1 ② / SEARCH-선택옮기기(1차): 자료실 결과 줄 우클릭 = 작은 메뉴(맨 위 [선택], [열기]). [선택]은 결과 창을 닫고 자료실 화면의 같은 선택 모드로 넘긴다.
@@ -302,10 +305,10 @@ test('PC 1280: 자료실 결과 우클릭 [폴더로 옮기기 ›] → 그 자�
   await expect(sheet.locator('#fdSheetTitle')).toHaveText('1개 옮길 곳');
   await expect(sheetRow(page,'회의자료')).toHaveAttribute('aria-current','true');
   await expect(sheetGo(page)).toBeDisabled();
-  await expect(sheetRow(page,'자료실')).toBeVisible();
+  await expect(sheetRow(page,'업무 자료')).toBeVisible();
   await pickInSheet(page,['교섭 자료'],{go:false});
   expect(writes).toEqual([]); // 고르기만으로는 옮기지 않는다
-  await expect(sheet.locator('.fx-dest-at')).toHaveText('자료실 › 교섭 자료');
+  await expect(sheet.locator('.fx-dest-at')).toHaveText('업무 자료 › 교섭 자료');
   await sheetGo(page).click();
   await expect.poll(()=>writes.length).toBe(1);
   expect(writes[0]).toEqual({method:'PATCH',body:{folder_id:F2}});
@@ -341,7 +344,7 @@ test('PC 1280: 노트 결과 우클릭 [폴더로 옮기기 ›] → 노트 폴�
   await panel(page).locator('[data-gs-group="note"] .gs-row').first().click({button:'right'});
   const menu=page.locator('#gsRowMenu');
   await expect(menu).toBeVisible();
-  await expect(menu.getByRole('button')).toHaveText(['폴더로 옮기기 ›','자료실 결과 1개 모두 선택','열기']);
+  await expect(menu.getByRole('button')).toHaveText(['폴더로 옮기기 ›','업무 자료 결과 1개 모두 선택','열기']);
   await menu.getByRole('button',{name:'폴더로 옮기기 ›'}).click();
   // S69-62: [파일] '옮길 곳' 창과 같은 창 — 맨 위 줄 '노트'(= 폴더 밖), 하위 폴더는 위 폴더를 눌러 펼쳐야 보인다.
   const sheet=folderSheet(page);
@@ -420,13 +423,13 @@ test('PC 1280: 자료실 결과 [폴더로 옮기기 ›] → [+ 새 폴더 만�
   await row.click({button:'right'});
   await page.locator('#gsRowMenu').getByRole('button',{name:'폴더로 옮기기 ›'}).click();
   // S69-62: 폴더에 들지 않은 자료라 맨 위 줄 '자료실'이 '지금 여기'. [새 폴더]는 고른 곳 안에 만들고 그 폴더를 고른다.
-  await expect(sheetRow(page,'자료실')).toHaveAttribute('aria-current','true');
+  await expect(sheetRow(page,'업무 자료')).toHaveAttribute('aria-current','true');
   await folderSheet(page).locator('[data-fx-dest-mkdir]').click();
   await page.locator('.kptu-ask-field').fill('교섭 새 폴더');
   await page.locator('.kptu-ask-actions .primary').click();
   await expect.poll(()=>made.length).toBe(1);
   expect(made[0]).toMatchObject({name:'교섭 새 폴더',project_id:null,parent_id:null,sort_order:2048});
-  await expect(folderSheet(page).locator('.fx-dest-at')).toHaveText('자료실 › 교섭 새 폴더');
+  await expect(folderSheet(page).locator('.fx-dest-at')).toHaveText('업무 자료 › 교섭 새 폴더');
   await sheetGo(page).click();
   await expect.poll(()=>writes.length).toBe(1);
   expect(writes[0]).toMatchObject({method:'POST',body:{document_id:D,folder_id:NEW}});

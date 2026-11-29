@@ -14,7 +14,7 @@ export const WEEKLY_COLS = Object.freeze({
   hq: [{key:'hq_day', col:2, label:'일', cells:'tbody tr[data-journal-hq-row] > th'}],
   discuss: [{key:'disc_title', col:2, label:'안건', cells:'tbody tr[data-journal-discuss-row] > th'},
     {key:'disc_org', col:4, label:word('관련 조직'), dir:-1, cells:'tbody tr[data-journal-discuss-row] > td.journal-discuss-org'}],
-  cal: [{key:'cal_day', col:1, label:'일', cells:'tbody th.journal-weekly-area'}],
+  // cal(5. 주요 일정 [일] 칸)은 없앴다 — WEEKLY-일정정돈 A: 머리줄 없는 날짜별 묶음, 날짜 칸은 고정 폭(사용자 11/29 07:02 시안 '이대로').
   org: [{key:'org', col:1, label:word('조직'), cells:'tbody .wl-org-line'}],
 });
 // 칸 이름 → CSS 변수(화면 CSS가 var(--wk-w-…, 기본값)으로 받는다).

@@ -1,6 +1,7 @@
 package kr.or.kptu.work
 
 import java.io.File
+import java.nio.file.Files
 import java.net.URI
 import java.net.URLDecoder
 import java.security.MessageDigest
@@ -20,8 +21,14 @@ object PhoneFilesRules {
     const val SEG_MAX = 255
     const val PATH_MAX = 1024
     const val DEPTH_MAX = 40
-    /** 한 폴더 목록 줄 한도(넘으면 more=true). */
+    /**
+     * 한 번에 주는 목록 줄 한도(성능). FILES-폰목록전부: 넘는 폴더도 끝이 아니다 — 답에 전체 개수(total·folders·files·images)와
+     * 다음 자리(next)를 함께 주고, 화면이 offset·limit로 나머지 쪽을 이어 받는다(사진 메뉴 PhoneMediaRules.page와 같은 방식).
+     * offset·limit를 안 보내는 옛 화면은 지금처럼 앞 LIST_MAX줄 + more=true.
+     */
     const val LIST_MAX = 3000
+    /** 목록 정렬 기준(화면 files-model SORTS 중 다리가 같은 차례로 줄 수 있는 것). 폴더 먼저는 늘 같다. */
+    val LIST_SORTS = setOf("name", "modified", "size")
     /** [최근] 줄 한도. */
     const val RECENT_MAX = 300
     const val RECENT_DEFAULT = 200
@@ -30,7 +37,7 @@ object PhoneFilesRules {
 
     sealed class Request {
         /** dir = 뿌리에서의 상대 경로(빈 글 = 뿌리). */
-        data class List(val dir: String) : Request()
+        data class List(val dir: String, val offset: Int = 0, val limit: Int = LIST_MAX, val sort: String = "name", val desc: Boolean = false) : Request()
         data class Recent(val limit: Int) : Request()
         data class Raw(val path: String) : Request()
         data class Thumb(val path: String, val large: Boolean) : Request()
@@ -74,10 +81,16 @@ object PhoneFilesRules {
         val q = query(u.rawQuery) ?: return Request.Bad
         return when (m.groupValues[2]) {
             "list" -> {
-                if (q.keys.any { it != "dir" }) return Request.Bad
+                if (q.keys.any { it !in setOf("dir", "offset", "limit", "sort", "order") }) return Request.Bad
                 val dir = q["dir"] ?: ""
                 if (dir.isNotEmpty() && segments(dir) == null) return Request.Bad
-                Request.List(dir)
+                val num = { k: String, d: Int -> q[k]?.let { if (Regex("^[0-9]{1,7}$").matches(it)) it.toInt() else -1 } ?: d }
+                val offset = num("offset", 0)
+                val limit = num("limit", LIST_MAX)
+                val sort = q["sort"] ?: "name"
+                val order = q["order"] ?: "asc"
+                if (offset < 0 || limit !in 1..LIST_MAX || sort !in LIST_SORTS || (order != "asc" && order != "desc")) return Request.Bad
+                Request.List(dir, offset, limit, sort, order == "desc")
             }
             "recent" -> {
                 if (q.keys.any { it != "limit" }) return Request.Bad
@@ -178,9 +191,52 @@ object PhoneFilesRules {
     /** 목록 한 줄. path = 뿌리 기준 상대 경로(폴더 안 목록에서는 이름만으로도 되지만 [최근]과 모양을 같게). */
     data class Entry(val path: String, val name: String, val dir: Boolean, val size: Long, val modifiedMs: Long, val mime: String)
 
-    /** 폴더 먼저, 그다음 이름 순(대소문자 무시). 화면이 다시 정렬하지만 처음 그림이 흔들리지 않게. */
-    fun sortEntries(list: kotlin.collections.List<Entry>): kotlin.collections.List<Entry> =
-        list.sortedWith(compareBy<Entry>({ !it.dir }, { it.name.lowercase() }, { it.name }))
+    /**
+     * 폴더 먼저, 그다음 기준(이름·바뀐 날·크기) 순. 화면(files-model sortRows)과 같은 차례여야 쪽을 이어 붙여도 줄이 섞이지 않는다:
+     * 이름은 숫자 덩어리를 수로 비교·대소문자 무시(화면 Intl.Collator numeric), 같으면 이름 그대로·경로. 바뀐 날·크기가 같으면 이름 순.
+     * desc는 기준만 뒤집는다(폴더 먼저는 그대로, 화면과 같음).
+     */
+    fun sortEntries(list: kotlin.collections.List<Entry>, sort: String = "name", desc: Boolean = false): kotlin.collections.List<Entry> {
+        val sign = if (desc) -1 else 1
+        val byName = Comparator<Entry> { a, b -> naturalCompare(a.name, b.name).let { if (it != 0) it else a.path.compareTo(b.path) } }
+        return list.sortedWith { a, b ->
+            if (a.dir != b.dir) return@sortedWith if (a.dir) -1 else 1
+            when (sort) {
+                "modified" -> maxOf(0L, a.modifiedMs).compareTo(maxOf(0L, b.modifiedMs)).let { if (it != 0) sign * it else byName.compare(a, b) }
+                "size" -> (if (a.dir || a.size < 0) -1L else a.size).compareTo(if (b.dir || b.size < 0) -1L else b.size).let { if (it != 0) sign * it else byName.compare(a, b) }
+                else -> sign * byName.compare(a, b)
+            }
+        }
+    }
+
+    /** 숫자 덩어리는 수로(앞 0 무시), 글자는 대소문자 무시로 비교. */
+    fun naturalCompare(a: String, b: String): Int {
+        var i = 0
+        var j = 0
+        while (i < a.length && j < b.length) {
+            val ca = a[i]
+            val cb = b[j]
+            if (ca.isDigit() && cb.isDigit()) {
+                var ie = i
+                while (ie < a.length && a[ie].isDigit()) ie++
+                var je = j
+                while (je < b.length && b[je].isDigit()) je++
+                val na = a.substring(i, ie).trimStart('0')
+                val nb = b.substring(j, je).trimStart('0')
+                if (na.length != nb.length) return na.length.compareTo(nb.length)
+                val c = na.compareTo(nb)
+                if (c != 0) return c
+                i = ie
+                j = je
+            } else {
+                val c = ca.lowercaseChar().compareTo(cb.lowercaseChar())
+                if (c != 0) return c
+                i++
+                j++
+            }
+        }
+        return (a.length - i).compareTo(b.length - j)
+    }
 
     fun entryJson(e: Entry): String = buildString {
         append("{\"p\":").append(ShellRules.jsonString(e.path))
@@ -192,10 +248,20 @@ object PhoneFilesRules {
         append('}')
     }
 
-    fun listJson(dir: String, entries: kotlin.collections.List<Entry>): String {
-        val sorted = sortEntries(entries)
-        val shown = sorted.take(LIST_MAX)
-        return "{\"dir\":" + ShellRules.jsonString(dir) + ",\"items\":[" + shown.joinToString(",", transform = ::entryJson) + "],\"more\":" + (sorted.size > LIST_MAX) + "}"
+    /**
+     * 한 쪽: offset부터 limit줄. next = 다음 쪽 offset(끝이면 null), more = 뒤가 더 있음(옛 화면용, next와 같은 뜻).
+     * total·folders·files·images = 그 폴더 전체 개수(받은 줄 수가 아님 — 화면 머리 숫자는 이 값). images = 사진(image 종류) 파일 수.
+     */
+    fun listJson(dir: String, entries: kotlin.collections.List<Entry>, offset: Int = 0, limit: Int = LIST_MAX, sort: String = "name", desc: Boolean = false): String {
+        val sorted = sortEntries(entries, sort, desc)
+        val from = offset.coerceIn(0, sorted.size)
+        val to = minOf(sorted.size, from + limit.coerceIn(1, LIST_MAX))
+        val shown = sorted.subList(from, to)
+        val folders = sorted.count { it.dir }
+        val images = sorted.count { !it.dir && isImage(it.mime) }
+        val next = if (to < sorted.size) to.toString() else "null"
+        return "{\"dir\":" + ShellRules.jsonString(dir) + ",\"items\":[" + shown.joinToString(",", transform = ::entryJson) + "],\"more\":" + (to < sorted.size) +
+            ",\"next\":" + next + ",\"total\":" + sorted.size + ",\"folders\":" + folders + ",\"files\":" + (sorted.size - folders) + ",\"images\":" + images + "}"
     }
 
     /** [최근]: 파일만, 바뀐 시각 새것부터, 숨김·막힌 곳 빼고 limit까지. */
@@ -243,7 +309,9 @@ object PhoneFilesRules {
     fun stateMessage(all: Boolean, can: Boolean, key: String): String {
         // v2(3-③): write = 받기·새 폴더·이름·휴지통(pfiles:op·pfiles:save)을 안다.
         // del(S53-7, 0.5.4): 휴지통이 문서·PDF까지 되고, 못 한 이유(refused·direct·missing)를 답에 붙인다.
-        val sb = StringBuilder("pfiles:state:{\"v\":2,\"write\":true,\"del\":true,\"can\":").append(can).append(",\"all\":").append(all && can)
+        // mv·rmdir(FILES-옮기기한도없앰, 0.5.33): 폰 안 옮기기 = 이름 바꾸기 한 번(폴더째, 개수 한도 없음), 빈 폴더 지우기(빈 것만 — 파일은 지우지 않음).
+        // page(FILES-폰목록전부, 0.5.34): 폴더 목록 쪽 나눔(offset·limit·sort·order)과 전체 개수(total·folders·files·images)를 안다.
+        val sb = StringBuilder("pfiles:state:{\"v\":2,\"write\":true,\"del\":true,\"mv\":true,\"rmdir\":true,\"page\":true,\"can\":").append(can).append(",\"all\":").append(all && can)
         if (all && can) sb.append(",\"key\":").append(ShellRules.jsonString(key))
         return sb.append('}').toString()
     }
@@ -265,6 +333,10 @@ object PhoneFilesRules {
         data class Mkdir(val dir: String, val name: String) : Write()
         data class Rename(val path: String, val name: String) : Write()
         data class Trash(val paths: kotlin.collections.List<String>) : Write()
+        /** 폰 안 옮기기(FILES-옮기기한도없앰): path를 dir 폴더 안으로. numbered = 같은 이름이면 '이름 (2)'(아니면 exists). */
+        data class Move(val path: String, val dir: String, val numbered: Boolean) : Write()
+        /** 빈 폴더 지우기: 각 폴더 안의 빈 하위 폴더부터 지우고, 그 폴더도 비었을 때만 지운다. 파일은 하나도 지우지 않는다. */
+        data class Rmdir(val paths: kotlin.collections.List<String>) : Write()
         data class Begin(val dir: String, val name: String, val size: Long) : Write()
         data class Part(val base64: String) : Write()
         object End : Write()
@@ -321,6 +393,20 @@ object PhoneFilesRules {
                 val paths = list.map { (it as? String)?.takeIf { p -> segments(p) != null } ?: return null }.distinct()
                 Write.Trash(paths)
             }
+            "move" -> {
+                val path = MiniJson.str(o["path"]) ?: return null
+                val dir = MiniJson.str(o["dir"]) ?: ""
+                if (segments(path) == null || !dirOk(dir)) return null
+                // 자기 안으로는 옮기지 않는다(앱이 실제 위치로 다시 본다).
+                if (dir == path || dir.startsWith("$path/")) return null
+                Write.Move(path, dir, o["numbered"] == true)
+            }
+            "rmdir" -> {
+                val list = MiniJson.list(o["paths"]) ?: return null
+                if (list.isEmpty() || list.size > TRASH_MAX) return null
+                val paths = list.map { (it as? String)?.takeIf { p -> segments(p) != null && !keepDir(p) } ?: return null }.distinct()
+                Write.Rmdir(paths)
+            }
             else -> null
         }
     }
@@ -368,6 +454,40 @@ object PhoneFilesRules {
             i++
         }
         return "$base (${System.currentTimeMillis()})$ext"
+    }
+
+    // ── 빈 폴더 지우기(FILES-옮기기한도없앰, 0.5.33) ──
+    // 사용자 결정 2026-11-29 "삭제가 내 의도": 이 폰 폴더 [삭제] = 안 파일은 안드로이드 휴지통(영구 삭제 없음, H-3), 그 뒤 빈 폴더는 폴더 자체를 지운다.
+    // 파일은 하나도 지우지 않는다: 빈 디렉터리만 File.delete(운영체제가 비어 있지 않으면 거절 — 지우는 사이 새 파일이 생겨도 잃지 않음).
+    // 바로 가기(심볼릭 링크)는 따라가지도 지우지도 않는다. 안드로이드 휴지통에 든 파일(.trashed-…)은 30일 동안 그 폴더에 숨어 있으므로 폴더는 남는다(trashed).
+
+    /** 맨 위 표준 폴더(DCIM·Download 등)는 비어도 지우지 않는다(앱·시스템이 쓰는 자리). */
+    private val KEEP_TOP = setOf("android", "dcim", "download", "documents", "pictures", "movies", "music", "alarms", "notifications",
+        "podcasts", "ringtones", "audiobooks", "recordings")
+    fun keepDir(rel: String): Boolean = !rel.contains('/') && rel.lowercase() in KEEP_TOP
+
+    class Removed(val gone: Boolean, val folders: Int, val why: String)
+
+    /** dir 안의 빈 하위 폴더부터 지우고, dir도 비면 지운다. gone = dir이 사라졌나, folders = 지운 폴더 수(dir 포함), why = 남은 까닭(not_empty·trashed·write). */
+    fun removeEmpty(dir: File): Removed {
+        if (Files.isSymbolicLink(dir.toPath()) || !dir.isDirectory) return Removed(false, 0, "not_empty")
+        var folders = 0
+        var why = ""
+        val kids = dir.listFiles() ?: return Removed(false, 0, "write")
+        for (k in kids) {
+            if (k.isDirectory && !Files.isSymbolicLink(k.toPath())) {
+                val r = removeEmpty(k)
+                folders += r.folders
+                if (!r.gone && why.isEmpty()) why = r.why
+            }
+        }
+        val left = dir.list() ?: return Removed(false, folders, "write")
+        if (left.isNotEmpty()) {
+            val trashedOnly = left.all { it.startsWith(".trashed-") }
+            return Removed(false, folders, if (why.isNotEmpty()) why else if (trashedOnly) "trashed" else "not_empty")
+        }
+        if (!dir.delete()) return Removed(false, folders, if (dir.exists() && (dir.list()?.isNotEmpty() == true)) "not_empty" else "write")
+        return Removed(true, folders + 1, why)
     }
 
     fun doneMessage(ok: Boolean, op: String, path: String? = null, count: Int = 0, error: String = ""): String {
@@ -418,6 +538,7 @@ object PhoneFilesRules {
 
     private fun sameKey(a: String, b: String): Boolean = MessageDigest.isEqual(a.toByteArray(), b.toByteArray())
 
+    // FILES-폰목록전부: 목록 쪽 나눔 offset·sort·order도 받는다(값은 request()가 다시 본다 — 숫자·정해진 낱말만).
     private fun query(raw: String?): Map<String, String>? {
         if (raw.isNullOrEmpty()) return emptyMap()
         val out = LinkedHashMap<String, String>()
@@ -428,7 +549,7 @@ object PhoneFilesRules {
             val v = if (i < 0) "" else part.substring(i + 1)
             val key = try { URLDecoder.decode(k, "UTF-8") } catch (_: Exception) { return null }
             val value = try { URLDecoder.decode(v, "UTF-8") } catch (_: Exception) { return null }
-            if (key !in setOf("dir", "path", "limit", "s") || out.containsKey(key)) return null
+            if (key !in setOf("dir", "path", "limit", "s", "offset", "sort", "order") || out.containsKey(key)) return null
             out[key] = value
         }
         return out

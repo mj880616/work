@@ -102,6 +102,20 @@ S69-98 NOTE-에버노트 ④(노트 사진 글자 읽기): OCR(`ocr-read`·`ocr-
 사진의 부모가 최상위 폴더이면(업데이트에서 옮겨 온 노트) 예전처럼 최상위에서 읽는다. 그 밖의 곳에 있는 사진은 기존 비공개 부모 검사가 거절한다.
 DB·JWT 정책(verify_jwt=false 유지, 코드 인증) 변경 없음.
 
+## 노트 첨부 새 자리(NOTE-첨부폴더) — 배포 대기
+
+사용자 결정(2026-11-28): 노트(`kind=note`)에 붙이는 새 파일은 **맨 위 앱 폴더**(`app_drive_settings.root_folder_id`, 새 사용자 이름 'WORK ON+',
+서버가 그 작업공간 것만 읽음) 바로 아래 **노트 첨부** 폴더에 올린다. 찾기·만들기는 `_shared/drive-upload.ts`의 `noteFilesFolder`
+(보드 사진 `boardPhotoFolder`와 같은 도우미 `appRootChildFolder` — 새 상태 저장소·새 DB 칸 없음)이고, 비공개 검사는 `ensurePrivateChildFolder` 그대로다.
+새 자리를 쓸 수 없으면(맨 위 앱 폴더를 모름·없음·휴지통·내 것 아님, 새 '노트 첨부'가 공유됨·공유 상태를 못 읽음) 예전 자리(바구니 안 **노트 첨부**)에 올리고,
+예전 자리도 공유돼 있으면 올리기 전에 409로 거절한다. 맨 위 앱 폴더는 여기서 만들지 않는다. 폴더는 저장된 행의 `kind`로만 정하고 요청 값은 읽지 않는다.
+Claude 첨부(`mcp-attach`)도 같은 `attachmentFolder`를 쓴다. 자료실 목록(`app_documents`)에는 넣지 않는다.
+이미 예전 자리에 있는 파일은 옮기지 않는다(옮기기는 화면 단추 없이 CC가 따로 — PR 댓글). 파일 id가 그대로라 어느 자리에 있든
+열기·사진 보기(`photo`, 폴더를 보지 않음)는 같고, OCR은 새 자리 → 예전 자리 → 보드 사진 → 바구니 맨 위 순서로 찾기만 한다.
+`note-delete`·사진 정리(`photo-prune`)는 예전처럼 바구니 맨 위 바로 아래 파일만 다루므로 두 자리의 노트 첨부를 지우지 않는다.
+검사: `tests/security/basket-files-note-top-folder.test.mjs`, `basket-ocr.test.mjs` 'note photo in the top app folder …',
+`basket-photo.test.mjs`·`basket-note-delete.test.mjs`·`basket-photo-prune.test.mjs`의 '노트 첨부' 두 자리 시험. DB·JWT 정책 변경 없음.
+
 ## 메모 삭제(note-delete) — 배포 대기
 
 `POST ?action=note-delete`, JSON `{action:"note-delete",note_id,note_updated_at}`(정확히 이 3개 키, 4096 bytes까지).
@@ -215,3 +229,23 @@ CORS는 기존과 같고 공개 주소·새 권한은 없다. 이 동작을 모�
 `POST ?action=photo-orphans` `{action, dry_run:true}`: 읽기 전용. 바구니 폴더의 이미지 중 어떤 기록도 두지 않는 **정리 후보** 목록(1시간 안에 올린 파일 제외, 500개까지)을 돌려준다. 아무것도 쓰지 않는다.
 후보를 실제로 휴지통에 보내는 일은 사람이 목록을 확인한 뒤 같은 `photo-prune`에 id를 넘겨 한다(서버가 다시 한 번 참조를 확인).
 휴지통 이동 코드는 `_shared/drive-trash.ts` 한 곳을 `note-delete.ts`와 함께 쓴다. 원드라이브 사진은 이 동작과 무관하다.
+
+## 보드 사진 폴더(S71-49 NOTE-보드사진) — 배포 대기
+
+노트 보드에 넣는 사진은 화면이 업로드 양식에 `place=board`를 더해 보낸다(폴더 id는 보내지 않는다). 서버는 `note_id` 행의 `kind`가
+`note`이고 `place=board`일 때만, 이 작업공간의 `app_drive_settings.root_folder_id`(맨 위 앱 폴더, 서버 키로 이 작업공간 행만 읽음)를
+Drive에서 확인하고(내 것·휴지통 아님·폴더) 그 바로 아래 **보드 사진** 폴더를 `ensurePrivateChildFolder`로 찾거나 만든다(이름 상수
+`_shared/brand-folders.mjs` `BOARD_PHOTO_FOLDER_NAME`, 같은 이름 폴더가 있으면 그것). 요청에 든 `folder_id`·`parent` 같은 값은 읽지 않는다.
+맨 위 앱 폴더 id가 없거나(아직 자료실을 안 쓴 사람), 없어졌거나, 휴지통·남의 것이거나, '보드 사진'이 공유돼 있거나 공유 상태를 못 읽으면
+예전처럼 **노트 첨부**에 올린다(맨 위 앱 폴더를 여기서 만들지 않는다 — `app-folders.mjs` 규칙). `place`가 `board`가 아닌 값이면 400 `place_invalid`.
+업데이트·일기 행은 `place=board`여도 지금처럼 바구니 맨 위. 권한은 만들거나 지우지 않는다. 사진 글자 읽기(OCR)는 사진이 '노트 첨부'에 없을 때만
+'보드 사진'을 찾기만 해서(만들지 않음) 거기서 읽는다. 이미 올린 보드 사진은 옮기지 않는다. DB·JWT 정책(verify_jwt=false 유지, 코드 인증) 변경 없음.
+검사: `tests/security/basket-files-board-photo.test.mjs`, `tests/security/basket-ocr.test.mjs` 'board photo …'.
+
+## 보드에서 올린 파일 폴더(BOARD-파일바로) — 배포 대기
+
+노트 보드에 끌어 놓거나 [파일] › [기기에서 올리기]로 넣는 사진 아닌 파일은 화면이 `place=board_file`을 더해 보낸다(폴더 id는 보내지 않는다).
+규칙은 위 보드 사진과 같고 폴더 이름만 **보드에서 올린 파일**(`BOARD_FILES_FOLDER_NAME`)이다: `kind=note` 행일 때만, 맨 위 앱 폴더 바로 아래를
+같은 도우미(`appRootChildFolder` → `boardFilesFolder`)로 찾거나 만들고, 못 쓰면(앱 폴더를 모름·없음·휴지통·남의 것, 그 폴더가 공유됨·공유 상태를 못 읽음)
+노트 첨부 자리에 올린다. 요청의 폴더 id는 읽지 않는다. 업데이트·일기 행은 바구니 맨 위 그대로. 권한을 만들거나 지우지 않는다. DB·JWT 정책 변경 없음.
+검사: `tests/security/basket-files-board-file.test.mjs`.

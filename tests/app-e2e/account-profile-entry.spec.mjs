@@ -54,7 +54,7 @@ for(const [name,width] of [['PC',1440],['mid',900],['phone',390]]){
     const entries=panel.locator(phoneLike?'#mobileAccountGroup button':'button');
     await accountButton(page).click();
     await expect(panel).toBeVisible();
-    expect(await entries.allTextContents()).toEqual(['내 프로필','업데이트 소식','앱 정보','쓰는 법','PC에 앱 설치','앱 내려받기','메뉴 수정','화면 색','잠금','의견 보내기','업데이트 기록','가입자 현황','받은 의견','로그아웃']);
+    expect(await entries.allTextContents()).toEqual(['내 프로필','업데이트 소식','앱 정보','쓰는 법','PC에 앱 설치','앱 내려받기','메뉴 수정','화면 색','잠금','의견 보내기','가입자 현황','받은 의견','로그아웃']);
     const profile=panel.locator('[data-profile-open]');
     await expect(profile).toHaveClass(/account-action/);
     await profile.click();
@@ -63,9 +63,11 @@ for(const [name,width] of [['PC',1440],['mid',900],['phone',390]]){
     await expect(page.locator('#profileView')).toBeVisible({timeout:15000});
     await expect(page.locator('#calendarView')).toBeHidden();
     await expect(page).toHaveURL(/view=profile/);
+    // S71-36 PROFILE-설정화면: 첫 화면은 한 줄 메뉴만 — 이름은 '이름' 줄 요약, 담당조직 현황은 줄 하나.
+    await expect(page.locator('#psRoot [data-ps-open="name"] .sl-sum')).toHaveText('Entry QA');
     await expect(page.locator('#psName')).toHaveValue('Entry QA');
-    await expect(page.locator('#psTitle')).toHaveValue('Entry Title');
-    await expect(page.locator('#psWorkplacePanel')).toBeVisible();
+    await expect(page.locator('#psTitle')).toHaveCount(0);
+    await expect(page.locator('#psWorkplacePanel,#psCollabPanel,#psRoot [data-ps-open="org"]')).toHaveCount(0); // S71-35: 담당조직 현황·내 묶음 칸은 조직 관리로 옮김
 
     // 새로고침해도 프로필 화면이 유지된다(주소의 view=profile을 시작 로더가 같은 방식으로 불러온다).
     await page.reload();
@@ -118,7 +120,7 @@ for(const [name,width] of [['PC',1440],['mid',900],['phone',390]]){
     const panel=page.locator(phoneLike?'#mobileMenu':'#sidebarAccountPanel');
     await accountButton(page).click();
     await expect(panel).toBeVisible();
-    await expect(panel.locator(phoneLike?'#mobileAccountGroup button':'button')).toHaveText(['내 프로필','업데이트 소식','앱 정보','쓰는 법','PC에 앱 설치','앱 내려받기','메뉴 수정','화면 색','잠금','의견 보내기','업데이트 기록','가입자 현황','받은 의견','로그아웃']);
+    await expect(panel.locator(phoneLike?'#mobileAccountGroup button':'button')).toHaveText(['내 프로필','업데이트 소식','앱 정보','쓰는 법','PC에 앱 설치','앱 내려받기','메뉴 수정','화면 색','잠금','의견 보내기','가입자 현황','받은 의견','로그아웃']);
     await expect(panel.locator('[data-drive-summary-refresh],[data-drive-summary-status],[data-account-drive-slot],.drive-summary-time,.drive-summary-links')).toHaveCount(0);
     await expect(panel).not.toContainText('사본');
     await expect(page.locator('body')).not.toContainText('사본 갱신');

@@ -101,6 +101,18 @@ export function takeHwpEditRequest(rt=window.KPTURuntime){
   return value&&value.scope===scopeOf(rt)&&Date.now()-value.at<REQUEST_MS?value.target:null;
 }
 export function hasHwpEditRequest(){return !!pending}
+// S71-61 HWP-노트안으로: 노트 ⋯ [이 노트를 HWP로] → HWP 편집의 [노조 서식으로 만들기] 글 칸에 그 노트 글을 넣어 여는 한 번짜리 넘김.
+// 위 넘김과 같은 규칙(로그인한 사람·작업공간에 묶임, 1분, 이 탭 메모리만 — 기기 저장소 없음). 글자만 넘기고 노트는 바꾸지 않는다.
+let convertPending=null;
+export function requestHwpConvert(text,rt=window.KPTURuntime){
+  const scope=scopeOf(rt),value=String(text??'');
+  convertPending=scope&&value.trim()?{text:value,scope,at:Date.now()}:null;
+  return !!convertPending;
+}
+export function takeHwpConvertRequest(rt=window.KPTURuntime){
+  const value=convertPending;convertPending=null;
+  return value&&value.scope===scopeOf(rt)&&Date.now()-value.at<REQUEST_MS?value.text:null;
+}
 
 const failure=(kind,message,extra={})=>Object.assign(new Error(message),{kind,...extra});
 async function session(rt){
@@ -189,10 +201,10 @@ export async function saveLibraryCopy(target,bytes,{rt=window.KPTURuntime,fetche
     if(Array.isArray(doc.tags)&&doc.tags.length)form.append('tags',doc.tags.join(','));
   }
   let response;
-  try{response=await send(rt,'/functions/v1/library-files',form,{fetcher})}catch(error){return newFileOutcome({error},'자료실')}
+  try{response=await send(rt,'/functions/v1/library-files',form,{fetcher})}catch(error){return newFileOutcome({error},'업무 자료')}
   const data=await readJson(response);
-  if(response.ok&&data?.ok===true&&typeof data.document?.id==='string'){readTextLater(data.document,{rt});return {kind:'created',document:{id:data.document.id,title:String(data.document.title||'')},message:'자료실에 새 문서로 등록했어요. 원본은 그대로예요.'};}
-  return newFileOutcome(response.ok?{status:0}:{status:response.status,data},'자료실');
+  if(response.ok&&data?.ok===true&&typeof data.document?.id==='string'){readTextLater(data.document,{rt});return {kind:'created',document:{id:data.document.id,title:String(data.document.title||'')},message:'업무 자료에 새 문서로 등록했어요. 원본은 그대로예요.'};}
+  return newFileOutcome(response.ok?{status:0}:{status:response.status,data},'업무 자료');
 }
 
 // HWP-서식변환 [자료실에 저장]: [노조 서식으로 만들기]로 만든 한글 파일을 자료실에 새 자료로 등록한다(library-files).
@@ -203,10 +215,10 @@ export async function saveConvertedCopy(bytes,{fileName,title},{rt=window.KPTURu
   form.append('file',new File([bytes],newDocumentFileName(String(fileName||'').replace(/\.hwpx?$/i,'')||title),{type:'application/x-hwp'}));
   form.append('title',String(title||'').trim()||'새 문서');
   let response;
-  try{response=await send(rt,'/functions/v1/library-files',form,{fetcher})}catch(error){return newFileOutcome({error},'자료실')}
+  try{response=await send(rt,'/functions/v1/library-files',form,{fetcher})}catch(error){return newFileOutcome({error},'업무 자료')}
   const data=await readJson(response);
-  if(response.ok&&data?.ok===true&&typeof data.document?.id==='string'){readTextLater(data.document,{rt});return {kind:'created',document:{id:data.document.id,title:String(data.document.title||'')},message:word('자료실에 새 문서로 저장했어요. 분류·사업영역은 자료실에서 정해 주세요.')};}
-  return newFileOutcome(response.ok?{status:0}:{status:response.status,data},'자료실');
+  if(response.ok&&data?.ok===true&&typeof data.document?.id==='string'){readTextLater(data.document,{rt});return {kind:'created',document:{id:data.document.id,title:String(data.document.title||'')},message:word('업무 자료에 새 문서로 저장했어요. 분류·사업영역은 업무 자료에서 정해 주세요.')};}
+  return newFileOutcome(response.ok?{status:0}:{status:response.status,data},'업무 자료');
 }
 
 // HWP-노조서식분류: 자료실 분류 '노조 서식'이 내 분류 목록에 없으면 기존 분류 추가 함수(app_document_category_add)로 한 번 더한다("폴더 없으면 만들고").
@@ -242,13 +254,13 @@ export async function saveUnionForm(file,{title}={},{rt=window.KPTURuntime,fetch
   form.append('title',String(title||'').trim()||name.replace(/\.hwpx?$/i,'').trim()||category);
   form.append('category',category);
   let response;
-  try{response=await send(rt,'/functions/v1/library-files',form,{fetcher})}catch(error){return newFileOutcome({error},'자료실')}
+  try{response=await send(rt,'/functions/v1/library-files',form,{fetcher})}catch(error){return newFileOutcome({error},'업무 자료')}
   const data=await readJson(response);
   if(response.ok&&data?.ok===true&&typeof data.document?.id==='string'){
     try{window.dispatchEvent(new CustomEvent('kptu:documents-changed'))}catch{/* 목록 새로 고침 알림만 */}
-    return {kind:'created',document:{id:data.document.id,title:String(data.document.title||''),file_name:String(data.document.file_name||name),category},message:`자료실 '${category}'에 올렸어요.`};
+    return {kind:'created',document:{id:data.document.id,title:String(data.document.title||''),file_name:String(data.document.file_name||name),category},message:`업무 자료 '${category}'에 올렸어요.`};
   }
-  return newFileOutcome(response.ok?{status:0}:{status:response.status,data},'자료실');
+  return newFileOutcome(response.ok?{status:0}:{status:response.status,data},'업무 자료');
 }
 
 // S67-29 상집 논의 요청 문서: 줄에 붙인 한글 파일 원본을 자료실에 새 자료로 등록한다(기존 library-files — 내 Drive 자료실 폴더, owner 전용 자료 1행).
@@ -259,14 +271,14 @@ export async function saveDiscussDoc(file,{rt=window.KPTURuntime,fetcher}={}){
   form.append('file',file instanceof File?file:new File([file],name,{type:/\.hwpx$/i.test(name)?'application/hwp+zip':'application/x-hwp'}));
   form.append('title',name.replace(/\.hwpx?$/i,'').trim()||'논의 요청');
   let response;
-  try{response=await send(rt,'/functions/v1/library-files',form,{fetcher})}catch(error){return newFileOutcome({error},'자료실')}
+  try{response=await send(rt,'/functions/v1/library-files',form,{fetcher})}catch(error){return newFileOutcome({error},'업무 자료')}
   const data=await readJson(response);
   if(response.ok&&data?.ok===true&&typeof data.document?.id==='string'){
     readTextLater(data.document,{rt});
     try{window.dispatchEvent(new CustomEvent('kptu:documents-changed'))}catch{/* 목록 새로 고침 알림만 */}
-    return {kind:'created',document:{id:data.document.id,file_name:String(data.document.file_name||name)},message:'자료실에 올렸어요.'};
+    return {kind:'created',document:{id:data.document.id,file_name:String(data.document.file_name||name)},message:'업무 자료에 올렸어요.'};
   }
-  return newFileOutcome(response.ok?{status:0}:{status:response.status,data},'자료실');
+  return newFileOutcome(response.ok?{status:0}:{status:response.status,data},'업무 자료');
 }
 
 // WEEKLY-한글초안 2단계 [확정]: the weekly report file made in the browser goes to the library like any upload (library-files:
@@ -294,10 +306,10 @@ export async function saveWeeklyReport(bytes,{fileName,title,documentDate},{rt=w
   form.append('category',category);
   if(documentDate)form.append('document_date',documentDate);
   let response;
-  try{response=await send(rt,'/functions/v1/library-files',form,{fetcher})}catch(error){return newFileOutcome({error},'자료실')}
+  try{response=await send(rt,'/functions/v1/library-files',form,{fetcher})}catch(error){return newFileOutcome({error},'업무 자료')}
   const data=await readJson(response);
-  if(response.ok&&data?.ok===true&&typeof data.document?.id==='string'){readTextLater(data.document,{rt});return {kind:'created',document:{id:data.document.id,title:String(data.document.title||'')},message:`자료실에 "${weeklyCategoryLabel('personal')}" 분류로 저장했어요(Drive 자료실 폴더).`};}
-  return newFileOutcome(response.ok?{status:0}:{status:response.status,data},'자료실');
+  if(response.ok&&data?.ok===true&&typeof data.document?.id==='string'){readTextLater(data.document,{rt});return {kind:'created',document:{id:data.document.id,title:String(data.document.title||'')},message:`업무 자료에 "${weeklyCategoryLabel('personal')}" 분류로 저장했어요(Drive 자료실 폴더).`};}
+  return newFileOutcome(response.ok?{status:0}:{status:response.status,data},'업무 자료');
 }
 
 // WEEKLY-한흐름확정 ②(명진 결정 ②): 같은 주를 다시 확정하면 그 주 개인본 자료의 파일만 새 판으로 바꾼다(library-files replace_document_id —
@@ -307,11 +319,11 @@ export async function replaceWeeklyReport(bytes,{fileName,documentId},{rt=window
   form.append('file',new File([bytes],fileName,{type:/\.hwpx$/i.test(fileName)?'application/hwp+zip':'application/x-hwp'}));
   form.append('replace_document_id',documentId);
   let response;
-  try{response=await send(rt,'/functions/v1/library-files',form,{fetcher})}catch(error){return newFileOutcome({error},'자료실')}
+  try{response=await send(rt,'/functions/v1/library-files',form,{fetcher})}catch(error){return newFileOutcome({error},'업무 자료')}
   const data=await readJson(response);
-  if(response.ok&&data?.ok===true&&data.document?.id===documentId){readTextLater(data.document,{rt});return {kind:'replaced',document:{id:documentId,title:String(data.document.title||'')},message:'자료실 개인 확정본을 새 판으로 바꿨어요. 옛 판은 30일 동안 [이전 파일]에 있어요.'};}
-  if(response.status===404)return {kind:'gone',message:'바꿀 개인 확정본이 자료실에 없어요.'};
-  return newFileOutcome(response.ok?{status:0}:{status:response.status,data},'자료실');
+  if(response.ok&&data?.ok===true&&data.document?.id===documentId){readTextLater(data.document,{rt});return {kind:'replaced',document:{id:documentId,title:String(data.document.title||'')},message:'업무 자료 개인 확정본을 새 판으로 바꿨어요. 옛 판은 30일 동안 [이전 파일]에 있어요.'};}
+  if(response.status===404)return {kind:'gone',message:'바꿀 개인 확정본이 업무 자료에 없어요.'};
+  return newFileOutcome(response.ok?{status:0}:{status:response.status,data},'업무 자료');
 }
 
 // 바구니: the HWP is added to the same note as a new attachment (basket-files). The note decides the workspace.
@@ -320,14 +332,14 @@ export async function saveBasketCopy(target,bytes,{rt=window.KPTURuntime,fetcher
   form.append('file',new File([bytes],editedName(target.fileName),{type:'application/x-hwp'}));
   form.append('note_id',target.noteId);
   let response;
-  try{response=await send(rt,'/functions/v1/basket-files',form,{fetcher})}catch(error){return newFileOutcome({error},'잊지 말기 업데이트')}
+  try{response=await send(rt,'/functions/v1/basket-files',form,{fetcher})}catch(error){return newFileOutcome({error},'잊지 말기 글')}
   const data=await readJson(response);
   if(response.ok&&data?.ok===true&&data.note_id===target.noteId&&Array.isArray(data.attachments)){
     try{window.dispatchEvent(new CustomEvent('kptu:api-saved',{detail:{path:'/functions/v1/basket-files',method:'POST',fields:['attachments'],action:'',projectLinked:false}}))}catch{/* A listener cannot undo a saved attachment. */}
-    return {kind:'created',message:'같은 업데이트에 새 첨부로 추가했어요. 원본은 그대로예요.'};
+    return {kind:'created',message:'같은 글에 새 첨부로 추가했어요. 원본은 그대로예요.'};
   }
-  if(response.status===409&&data?.code==='note_changed')return {kind:'refused',message:'업데이트가 그사이 바뀌어 첨부하지 않았어요. 아무것도 바뀌지 않았어요.'};
-  return newFileOutcome(response.ok?{status:0}:{status:response.status,data},'잊지 말기 업데이트');
+  if(response.status===409&&data?.code==='note_changed')return {kind:'refused',message:'글이 그사이 바뀌어 첨부하지 않았어요. 아무것도 바뀌지 않았어요.'};
+  return newFileOutcome(response.ok?{status:0}:{status:response.status,data},'잊지 말기 글');
 }
 
 export async function overwriteHwp(target,bytes,info,{confirmShared=false,rt=window.KPTURuntime,fetcher}={}){
@@ -346,7 +358,7 @@ export async function overwriteHwp(target,bytes,info,{confirmShared=false,rt=win
     return {kind:'overwritten',revision:data.revision,md5:data.md5,message:`원본에 덮어썼어요. 수정 전 사본은 Drive "${backupFolderName(data.backup.folder)}" 폴더에 "${data.backup.name}"으로 보관했어요.`};
   if(response.status===401)return {kind:'session',message:HWP_TEXT.session};
   if(response.status===409&&data?.code==='VERSION_CHANGED')return {kind:'changed',message:'연 뒤에 Drive의 원본이 바뀌어 덮어쓰지 않았어요. [새 파일로 저장]을 써 주세요.'};
-  if(response.status===409&&data?.code==='SHARED_CONFIRM_REQUIRED')return {kind:'shared',message:'잊지 말기와 자료실이 같은 원본을 써요. 다시 [원본에 덮어쓰기]를 눌러 확인해 주세요. 아무것도 바뀌지 않았어요.'};
+  if(response.status===409&&data?.code==='SHARED_CONFIRM_REQUIRED')return {kind:'shared',message:'잊지 말기와 업무 자료가 같은 원본을 써요. 다시 [원본에 덮어쓰기]를 눌러 확인해 주세요. 아무것도 바뀌지 않았어요.'};
   if(response.status===400&&OLD_SERVER.has(String(data?.error||'')))return {kind:'refused',message:HWP_TEXT.notReady};
   if([400,403,404,405,409].includes(response.status))return {kind:'refused',message:[HWP_TEXT.refused,data?.error].filter(Boolean).join(' ')};
   return {kind:'unknown',message:HWP_TEXT.overwriteUnknown};

@@ -1,6 +1,6 @@
 import {test,expect} from '@playwright/test';
 import {showReportsOf} from './helpers/meeting-open.mjs';
-import {pickBasketView} from './helpers/forget-view.mjs';
+import {openBasketUpdate} from './helpers/forget-view.mjs';
 import {openHome} from './helpers/home-entry.mjs';
 import {clickView} from './helpers/shell-navigation.mjs';
 // MTG-사업보고 2단계(화면만): '회의' 화면의 이름을 '사업 보고'로 바꾸고, 주소 ?view=reports(옛 ?view=meetings도 열림), PC 사이드바는 [프로젝트] 바로 아래.
@@ -14,8 +14,9 @@ test('PC 1280: new account sidebar shows 사업 보고 right under 조직 보고
  const errors=[];page.on('pageerror',e=>errors.push(e.message));
  await openHome(page,{menuLayout:null});
  const names=await page.locator('#appView>.app-nav :is(.nav-btn,.nav-sub-btn[data-view]):not(#mobileMenuOpen)').allTextContents();
- const i=names.indexOf('조직 관리');
- expect(i).toBeGreaterThanOrEqual(0);expect(names[i+1]).toBe('사업 관리');expect(names).not.toContain('회의');expect(names).not.toContain('프로젝트');
+ // NAV-조직사업합침: 조직 관리·사업 관리는 [조직·사업] 한 줄(사업 관리는 그 안 큰 탭).
+ const i=names.indexOf('조직·사업');
+ expect(i).toBeGreaterThanOrEqual(0);expect(names).not.toContain('사업 관리');expect(names).not.toContain('조직 관리');expect(names).not.toContain('회의');expect(names).not.toContain('프로젝트');
  await clickView(page,'meetings');
  await expect(page.locator('#meetingsView')).toBeVisible();
  await expect(page).toHaveURL(/[?&]view=reports(?:&|$)/);
@@ -28,14 +29,16 @@ test('PC 1280: new account sidebar shows 사업 보고 right under 조직 보고
 test('폰 390: 사업 보고 is the 4th bottom tab, not in the [메뉴] window; no sideways scroll',async({page})=>{
  await page.setViewportSize({width:390,height:800});
  await openHome(page);
- await expect(page.locator('.mobile-tabs > button').nth(3)).toHaveText('사업 관리');
+ await expect(page.locator('.mobile-tabs > button').nth(3)).toHaveText('조직·사업'); // NAV-조직사업합침: 사업 관리는 [조직·사업] 안 큰 탭
  await page.locator('#mobileMenuTab:visible').click();
  const items=await page.locator('#mobileMenu nav button:visible').allTextContents();
- expect(items[0]).toBe('노트');expect(items).not.toContain('사업 관리');expect(items).not.toContain('회의');
+ expect(items[0]).toBe('노트');expect(items).not.toContain('사업 관리');expect(items).not.toContain('조직·사업');expect(items).not.toContain('회의');
  await page.keyboard.press('Escape');await expect(page.locator('#mobileMenu')).toBeHidden();
- await page.locator('.mobile-tabs [data-view="meetings"]').click();
+ await page.locator('.mobile-tabs [data-view="team"]').click();
+ await page.locator('#teamView [data-orgbiz-tabs] [data-view="meetings"]').click();
  await expect(page.locator('#meetingsView')).toBeVisible();
- await expect(page.locator('[data-mobile-view-name]')).toHaveText('사업 관리');
+ await expect(page.locator('[data-mobile-view-name]')).toHaveText('조직·사업');
+ await expect(page.locator('#meetingsView [data-orgbiz-tabs] [data-view="meetings"]')).toHaveText('사업 관리');
  await expect(page.locator('#meetingsView [data-report-lead]')).toHaveCount(0);
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
 });
@@ -77,7 +80,7 @@ for(const width of [390,1280])test(`basket list opens with the meeting link chip
  });
  await page.evaluate(async()=>{await KPTUViewLoader.load('basket');KPTURouter.go('basket')});
  await expect(page.locator('#basketView')).toBeVisible();
- await pickBasketView(page,'classified'); // S52-20: 연결 완료 보기([처리 전 ▾])
+ await openBasketUpdate(page,n); // S71-58 FORGET-처리전만: 연결된 업데이트는 처리 전 목록에 없다 — 상세 칩으로 본다
  const chip=page.locator('#basketView .basket-chip[data-chip-kind="meeting"]').first();
  await expect(chip).toContainText('합성 정기 회의');
  await expect(chip.locator('.a11y-only')).toHaveText('사업 보고: ');

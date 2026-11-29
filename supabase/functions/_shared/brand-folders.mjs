@@ -45,6 +45,21 @@ export const FOLDER_NAMES = Object.freeze({
   photo_trash: Object.freeze({ old: '.노조+ 휴지통', now: `.${DRIVE_BRAND} 휴지통`, olds: without(['.노조+ 휴지통', '.Web2 휴지통', ...pastBrand(' 휴지통').map(n => `.${n}`)], `.${DRIVE_BRAND} 휴지통`), drive: false }),
 });
 
+// S71-49 NOTE-보드사진(사용자 결정 2026-11-26 "보드 위에 붙여넣은 사진은 WORK ON + 폴더 안에 보드 사진 관련 폴더를 만들어서 자동으로 거기"):
+// 노트 보드에 넣은 사진 파일이 들어가는 폴더 이름. 맨 위 앱 폴더(app_drive_settings.root_folder_id) 바로 아래에 서버가 찾거나 만든다
+// (_shared/drive-upload.ts boardPhotoFolder). 앱 이름이 붙지 않는 이름이라 브랜드가 바뀌어도 그대로다.
+export const BOARD_PHOTO_FOLDER_NAME = '보드 사진';
+
+// NOTE-첨부폴더(사용자 결정 2026-11-28 "Work on + 폴더 … 안에 노트 첨부 폴더를 만들고 거기다 모아"): 노트에 붙인 파일이 들어가는 폴더 이름.
+// 맨 위 앱 폴더(root_folder_id) 바로 아래에 서버가 찾거나 만든다(_shared/drive-upload.ts noteFilesFolder). 맨 위 앱 폴더를 모르거나 못 쓰면
+// 예전 자리(바구니 폴더 안 같은 이름 폴더). 앱 이름이 붙지 않는 이름이라 브랜드가 바뀌어도 그대로다.
+export const NOTE_FILES_FOLDER_NAME = '노트 첨부';
+
+// BOARD-파일바로(사용자 결정 2026-11-28 "첨부된 파일은 '보드에서 올린 파일'이나 '잡동사니'로 자동으로 올라가"): 노트 보드에 끌어 놓거나
+// [파일] › [기기에서 올리기]로 올린 사진 아닌 파일이 들어가는 폴더 이름. 보드 사진과 같은 규칙으로 맨 위 앱 폴더(root_folder_id) 바로 아래에
+// 서버가 찾거나 만든다(_shared/drive-upload.ts boardFilesFolder). 두 후보 중 무엇이 든 폴더인지 뜻이 분명한 쪽.
+export const BOARD_FILES_FOLDER_NAME = '보드에서 올린 파일';
+
 /** 이 종류 폴더로 알아볼 이름 전부(옛 이름들 + 지금 이름). 표식 없는 옛 폴더 찾기·이름 거절에 쓴다. */
 export const knownFolderNames = kind => Object.freeze([...FOLDER_NAMES[kind].olds, FOLDER_NAMES[kind].now]);
 

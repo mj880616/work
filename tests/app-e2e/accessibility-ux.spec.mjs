@@ -94,7 +94,7 @@ test('library toolbar exposes accessible navigation; the share page screen is go
   await boot(page,{width:1024,height:768});
   await clickView(page,'library');
   // S70-54: 자료실 찾기 칸은 맨 위 칸(이름표 '자료실에서 찾기')이 겸한다.
-  await expect(page.locator('label[for="gsTopInput"]')).toHaveText('자료실에서 찾기');
+  await expect(page.locator('label[for="gsTopInput"]')).toHaveText('업무 자료에서 찾기');
   await expect(page.locator('#documentProject')).toHaveAttribute('aria-label','사업영역 필터');
   // NOTE-게시 ③: 공유 페이지 화면은 화면째 지웠다(옛 Web1 카드도 DOMAIN-④ E2에서 없음).
   await expect(page.locator('#pagesView,#sharePagesRoot,.w1b-card,#web1BoardLegacy,#web1BoardDetailModal')).toHaveCount(0);
@@ -199,15 +199,16 @@ test('task detail stays inside a 390px mobile viewport',async({page})=>{
 for(const c of [
   {name:'event',view:'calendar',trigger:'#newEventBtn',modal:'#eventModal',initial:'#eventTitle'},
   {name:'document',view:'library',trigger:'#newDocumentBtn',modal:'#documentModal',initial:'#docTitle'},
-  {name:'meeting',view:'meetings',trigger:'#newMeetingBtn',modal:'#meetingModal',initial:'#meetingTitle',pick:'#reportKindSheet [data-sheet-value="meeting"]'} // MTG-더하기늘고르기: [+]는 늘 종류 고르기 창부터
+  {name:'meeting',view:'meetings',trigger:'#newMeetingBtn',modal:'#meetingModal',initial:'#meetingTitle',pick:['#bizAddMenu [data-report-new]','#reportKindSheet [data-sheet-value="meeting"]']} // MTG-더하기늘고르기: [+]는 늘 종류 고르기 창부터(BIZ-머리한줄: [+] 메뉴 › 새 사업 보고)
 ]){
   test(`${c.name} dialog focuses its first field and restores its trigger`,async({page})=>{
     await boot(page,{width:1024,height:768});
-    await page.locator(c.view==='team'?'#teamManageTop':`.app-nav [data-view="${c.view}"]`).click();
+    if(c.view==='meetings')await clickView(page,'meetings'); // NAV-조직사업합침: [조직·사업] → 큰 탭 [사업 관리]
+    else await page.locator(c.view==='team'?'#teamManageTop':`.app-nav [data-view="${c.view}"]`).click();
     const trigger=page.locator(c.trigger);
     await trigger.focus();
     await trigger.click();
-    if(c.pick)await page.locator(c.pick).click();
+    for(const pick of [c.pick||[]].flat())await page.locator(pick).click();
     await expect(page.locator(c.modal)).toBeVisible();
     await expect(page.locator(c.initial)).toBeFocused();
     await page.keyboard.press('Escape');
