@@ -100,7 +100,7 @@ for (const width of [412, 884, 1280, 1440]) test(`${width}: 맨 위 한 줄 + �
   // BIZ-머리한줄(S71-23): 첫 줄 = 고르기 · n건 ……… [+](주 넘기기는 아래 주간 보고 상자 제목 줄).
   const pcOne = width >= 761 ? ', #reportCount, #reportTop .report-head-actions > :not([hidden])' : '';
   const items = await lineCenters(page, '#reportFilterBar > select, #reportFilterBar #reportPeriodPick select' + pcOne).then(xs => xs.filter(x => x.mid < 300));
-  expect(items.length).toBeGreaterThanOrEqual(width >= 761 ? 5 : 2);
+  expect(items.length).toBeGreaterThanOrEqual(width >= 761 ? 4 : 2); // PC: 종류·기간 + n건 + [+](ORG-탭안보기메뉴: 보기 상자는 큰 탭 안)
   const mids = items.map(x => x.mid);
   expect(Math.max(...mids) - Math.min(...mids)).toBeLessThanOrEqual(3);
   const box = await bar.boundingBox();

@@ -50,6 +50,21 @@ test('PC 1280 조직 관리: 둘째 줄 없음 · 탭 안 [조직 관리 목록 
     await expect(tab(page, '#teamView', other).locator('.orgbiz-chev')).toHaveCount(0);
   }
   const width0 = (await team.boundingBox()).width;
+  // 한 줄 아래 빈 자리 없음: 화면 칸이 길어도(줄이 둘 — 탭 줄·화면) 남는 높이를 줄 사이에 나누지 않는다(align-content). 목록은 탭 줄 바로 아래.
+  await page.locator('#appView > .app-nav .nav-btn[data-view="calendar"]').click();
+  await expect(page.locator('#calendarView')).toBeVisible();
+  await page.evaluate(() => {
+    window.__gaps = [];
+    const tick = () => {
+      const l = document.querySelector('#teamView:not(.hidden) #soOrganizationList'), s = document.querySelector('#teamView [data-orgbiz-tabs] [data-view="team"]');
+      if (l && s && l.getClientRects().length) window.__gaps.push(Math.round(l.getBoundingClientRect().top - s.getBoundingClientRect().bottom));
+      if (window.__gaps.length < 40) requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  });
+  await page.locator('#appView > .app-nav .nav-btn[data-view="team"]').click();
+  await page.waitForFunction(() => window.__gaps.length >= 40);
+  expect(Math.max(...await page.evaluate(() => window.__gaps))).toBeLessThan(24);
 
   // 다시 누르면 메뉴: 목록에 ✓, 탭 바로 아래.
   await team.click();
@@ -68,6 +83,8 @@ test('PC 1280 조직 관리: 둘째 줄 없음 · 탭 안 [조직 관리 목록 
   await expect(page.locator('#soOverview')).toBeVisible();
   await expect(team.locator('[data-orgbiz-view-now]')).toHaveText('전체 표');
   expect(Math.abs((await team.boundingBox()).width - width0)).toBeLessThanOrEqual(1);
+  // 짧은 전체 표도 탭 줄 바로 아래(화면 칸의 남는 높이를 줄 사이에 나누지 않음).
+  { const [o, b] = [await page.locator('#soOverview').boundingBox(), await team.boundingBox()]; expect(o.y - (b.y + b.height)).toBeLessThan(24); }
   // 다른 탭(사업 관리)에 갔다가 돌아오면 마지막 보기(전체 표).
   await tab(page, '#teamView', 'meetings').click();
   await expect(page.locator('#meetingsView')).toBeVisible();

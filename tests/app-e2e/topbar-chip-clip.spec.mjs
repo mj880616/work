@@ -172,14 +172,15 @@ for (const width of [320, 360, 412]) {
 }
 
 // BIZ-머리한줄(S71-23): 폴드 펼침(700)은 고르기·건수·[+]가 앱 머리 줄 안에서 찾기 칸과 폭을 나눠, 다 안 들어가면 칩 하나(넘침 없음).
-// PC 틀(880)은 화면 안 첫 줄이라 네 개 그대로.
+// PC 틀(880)은 화면 안 첫 줄이라 칩 없이 상자 그대로(보기는 큰 탭 안).
 for (const width of [700, 880]) {
   test(`fold open ${width}: the boxes stay on one line — four when they fit (PC frame 880), one chip otherwise, never overflowing`, async ({ page }) => {
     await open(page, makeState(), width);
     await expect(page.locator('#reportAreaSelect:visible, #reportFilterChip:visible').first()).toBeVisible({ timeout: 10000 });
     await page.waitForTimeout(150);
     const s = await chipState(page);
-    if (width >= 761) { expect(s.chip).toBeNull(); expect(s.selects.length).toBe(4); }
+    // ORG-탭안보기메뉴(2026-11-29): PC 틀은 보기 [목록 ▾]가 큰 탭 [사업 관리 목록 ⌄] 안이라 상자는 셋(종류·사업영역·기간).
+    if (width >= 761) { expect(s.chip).toBeNull(); expect(s.selects.length).toBe(3); }
     if (!s.chip) {
       expect(s.bar.sw).toBeLessThanOrEqual(s.bar.cw + 1);
       for (const c of s.selects) { expect(c.left).toBeGreaterThanOrEqual(s.bar.left - 0.5); expect(c.right).toBeLessThanOrEqual(s.bar.right + 1); }

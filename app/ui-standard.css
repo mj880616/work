@@ -1932,7 +1932,7 @@ body:has(.modal:not(.hidden):not([role="region"]), #appView .view-panel:not(.hid
   #appView #teamView > #soTeamSection > #soTeamTabs, #appView #reportViewSelect{ display:none; }
   /* 줄 칸은 위에 맞춘다: 큰 탭 줄(.ds-seg)은 누르는 범위 여백만큼 위로 나가 있어(margin-top 음수) 보이는 탭 윗선 = 줄 윗선 = 옆 칸 윗선 —
      높이가 같은 단추들(탭·▾ 상자·⋯·＋)의 세로 가운데가 맞고, 사업 관리 첫 줄 아래 기간 줄이 열려도 탭이 따라 내려가지 않는다. */
-  #appView :is(#teamView,#meetingsView):not(.hidden){ display:flex; flex-wrap:wrap; align-items:flex-start; column-gap:var(--ds-button-gap); }
+  #appView :is(#teamView,#meetingsView):not(.hidden){ display:flex; flex-wrap:wrap; align-items:flex-start; align-content:flex-start; column-gap:var(--ds-button-gap); }
   #appView :is(#teamView,#meetingsView):not(.hidden) > *{ flex:1 0 100%; min-width:0; }
   #appView :is(#teamView,#meetingsView):not(.hidden) > :is([data-orgbiz-tabs],.screen-line-slot){ flex:none; }
   #appView #teamView:not(.hidden) > .screen-line-slot{ margin-top:0; margin-right:0; margin-left:auto; }
