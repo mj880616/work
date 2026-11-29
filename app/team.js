@@ -327,7 +327,7 @@ function renderAreaChips(){loadAreaTree();const options=areaTree?areaChipOptions
 // 상자를 그리는 곳은 이 함수 하나이고, 상태 주인은 그대로 reportChip·meetingType·areaChip이다.
 const KIND_PICK='kind:',NAME_PICK='name:';
 function fillSelect(sel,{groups,value,on,show=true}){if(!sel)return;sel.hidden=!show;if(!show)return;const sig=JSON.stringify(groups);if(sel._pickSig!==sig){const opt=o=>`<option value="${esc(o.value)}">${esc(o.label)}</option>`;sel.innerHTML=groups.map(g=>g.title?`<optgroup label="${esc(g.title)}">${g.options.map(opt).join('')}</optgroup>`:g.options.map(opt).join('')).join('');sel._pickSig=sig}sel.value=value;sel.classList.toggle('is-on',!!on)}
-const firstLabel=(options,label)=>options.map((o,i)=>i===0&&o.value==='all'?{...o,label}:o);
+// FILTER-전체글자(2026-11-29 사용자 "사업영역이 전체여야 하는 거 아냐?"): 거르지 않는 줄은 묶음 이름이 아니라 '전체'(모형이 준 글자 그대로). 묶음 이름은 상자 앞 이름 칸(.report-filter-name)이 맡는다.
 function nameChoices(){return meetingTypeOptions().filter(o=>o.value!=='all').map(o=>({value:o.value,label:o.label}))}
 // S56-36 MTG-회의목록조직묶기: 회의명을 고르기 창과 같은 조직 머리글로 묶는다(값 = 내 프로필 meeting_name_sorts, 묶는 함수 = meeting-name-sorts.mjs orgSections 하나).
 // 조직으로 묶지 않는 정리·읽기 전·읽기 실패면 null → 지금처럼 묶음 없이. 처음 한 번만 읽고(읽으면 다시 그림), 정리를 고치면 kptu:meeting-name-sorts 알림으로 다시 그린다.
@@ -337,9 +337,10 @@ window.addEventListener('kptu:meeting-name-sorts',()=>{if(workspace?.id&&teamVie
 // [회의 ▾] 상자의 회의명: 조직으로 묶이면 조직마다 머리글 묶음(조직 순서, 묶음 안은 가나다), 아니면 지금처럼 '회의명' 묶음 하나.
 function nameGroups(names){const opt=o=>({value:NAME_PICK+o.value,label:o.label});if(!names.length)return [];const sections=nameSections(names,o=>o.value==='__none__'?'':o.value);return sections?sections.map(g=>({title:g.label,options:g.items.map(opt)})):[{title:'회의명',options:names.map(opt)}]}
 function renderReportSelects(){renderMeetingTypeOptions();const nameOn=nameFilterOn(),names=nameOn?nameChoices():[];
-  const kinds=firstLabel(reportKindChips(meetings),'종류').map(o=>({value:KIND_PICK+o.value,label:o.label}));
+  const kinds=reportKindChips(meetings).map(o=>({value:KIND_PICK+o.value,label:o.label}));
   fillSelect($('#reportKindSelect'),{groups:[{options:kinds},...nameGroups(names)],value:nameOn&&meetingType!=='all'?NAME_PICK+meetingType:KIND_PICK+reportChip,on:reportChip!==ALL_KINDS});
-  fillSelect($('#reportAreaSelect'),{groups:[{options:firstLabel(areaOptions,word('사업영역'))}],value:areaChip,on:areaChip!=='all',show:areaOptions.length>0});paintReportFilterChip()}
+  const areaSel=$('#reportAreaSelect'),areaName=word('사업영역'),areaTag=$('#reportFilterBar [data-filter-name=area]');if(areaTag&&areaTag.textContent!==areaName)areaTag.textContent=areaName;if(areaSel&&areaSel.getAttribute('aria-label')!==areaName)areaSel.setAttribute('aria-label',areaName);
+  fillSelect(areaSel,{groups:[{options:areaOptions}],value:areaChip,on:areaChip!=='all',show:areaOptions.length>0});paintReportFilterChip()}
 function reportSelectChange(e){const sel=e.target;if(sel.id==='reportViewSelect'){selectReportView(sel.value);return}if(sel.id==='reportAreaSelect'){selectAreaChip(sel.value);return}if(sel.id!=='reportKindSelect')return;const v=sel.value;
   if(v.startsWith(NAME_PICK)){selectMeetingType(v.slice(NAME_PICK.length));return}const kind=v.slice(KIND_PICK.length);
   if(kind===reportChip&&meetingType!=='all'){selectMeetingType('all');return}selectReportChip(kind)}

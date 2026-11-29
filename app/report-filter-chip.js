@@ -8,7 +8,7 @@
 //   하나를 고르면 바로 반영되고 창은 닫힌다(공용 고르기 창과 같음, [기간 정하기]·[주차 선택]이 아래 기간 줄에 여는 작은 창도 가리지 않음).
 //   바깥 누르기·Esc·뒤로 가기로도 닫히고, 상자의 작은 목록(select-menu.js)이 떠 있는 동안은 그 목록이 먼저다.
 import {isWide,placeAnchored,followAnchor,clearAnchored,bottomInset} from './anchored-popup.js';
-import {filterChipText,selectedLabel,FILTER_CHIP_ALL} from './report-filter-chip-model.mjs';
+import {filterChipText,selectedLabel,periodFiltered,FILTER_CHIP_ALL} from './report-filter-chip-model.mjs';
 
 const KEY='kptuReportFilter';
 const $=s=>document.querySelector(s);
@@ -19,8 +19,11 @@ let open=null,seq=0,lastWidth=-1;
 const shownSel=s=>!!s&&!s.hidden&&!s.closest('[hidden]');
 function parts(){
   const view=$('#reportViewSelect');
-  return [$('#reportKindSelect'),$('#reportAreaSelect'),$('#reportPeriodPick [data-report-period]')].map(s=>({label:selectedLabel(s),on:!!s?.classList.contains('is-on'),shown:shownSel(s)}))
-    .concat([{label:selectedLabel(view),on:!!view&&view.value!=='list',shown:shownSel(view)}]);
+  // FILTER-전체글자(2026-11-29): 기간은 굵게 표시(is-on, 이번 주가 아닌 때)와 따로, '전체 기간'이 아니면 걸린 것으로 센다 —
+  // 이번 주로 걸러 놓고 칩이 '전체'라고 말하지 않게(periodFiltered).
+  const period=$('#reportPeriodPick [data-report-period]');
+  return [$('#reportKindSelect'),$('#reportAreaSelect')].map(s=>({label:selectedLabel(s),on:!!s?.classList.contains('is-on'),shown:shownSel(s)}))
+    .concat([{label:selectedLabel(period),on:periodFiltered(period?.value),shown:shownSel(period)},{label:selectedLabel(view),on:!!view&&view.value!=='list',shown:shownSel(view)}]);
 }
 
 // 상자 네 개가 이 줄에 다 들어가는지 실제로 재고(칩을 숨기고 네 개를 놓아 봄) 칩 하나 / 네 개를 정한다. 같은 틀 안 계산이라 깜빡임 없음.
@@ -79,8 +82,7 @@ function bind(){
 // team.js가 상자(종류·사업영역·기간·보기)를 그린 뒤 부른다.
 export function paintReportFilterChip(){
   const chip=chipEl();if(!chip)return;bind();
-  // 창 안 고른 줄 앞 이름: 사업영역은 사람마다 고친 이름(상자 첫 줄 글자 = team.js word('사업영역')).
-  const areaName=$('#reportAreaSelect')?.options?.[0]?.label,areaTag=$('#reportFilterBar [data-filter-name=area]');if(areaName&&areaTag&&areaTag.textContent!==areaName)areaTag.textContent=areaName;
+  // 창 안 줄 앞 이름(사업영역은 사람마다 고친 이름)은 team.js renderReportSelects가 쓴다(FILTER-전체글자).
   const text=filterChipText(parts()),label=chip.querySelector('.report-filter-chip-text');
   if(label&&label.textContent!==text)label.textContent=text;
   chip.classList.toggle('is-on',text!==FILTER_CHIP_ALL);chip.setAttribute('aria-label',`걸러보기: ${text}`);

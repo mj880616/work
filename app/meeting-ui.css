@@ -253,19 +253,25 @@
 #appView #reportTop button.report-filter-chip::after{content:"";position:absolute;left:0;right:0;top:calc(50% - var(--kptu-touch-target,44px) / 2);height:var(--kptu-touch-target,44px)}
 #appView #reportTop button.report-filter-chip:focus-visible{outline:2px solid var(--kptu-primary-ink);outline-offset:2px}
 /* S71-75 BIZ-걸러보기창좁게(사용자 2026-11-26 "이거 너무 좌우로 길지 않니"): 창 폭은 내용만큼(report-filter-chip.js가 재어 최대 260px), 칩 아래 왼쪽 끝 맞춤.
-   상자는 큰 테두리 상자 대신 메뉴 줄(테두리·바탕 없음, 끝에 작은 ▸) — 누르면 그 자리에 공용 작은 목록(select-menu.js). 고른 줄(is-on)은 앞에 회색 이름('종류 · 회의 ▸').
-   이름 칸(.report-filter-name)은 이 창 안에서만 보인다(넓은 화면 한 줄의 상자는 그대로). */
+   상자는 큰 테두리 상자 대신 메뉴 줄(테두리·바탕 없음, 끝에 작은 ▸) — 누르면 그 자리에 공용 작은 목록(select-menu.js). */
 #appView #reportTop>.report-kind-bar.is-filter-panel{position:fixed;display:grid;grid-template-columns:max-content minmax(0,1fr);align-items:center;column-gap:4px;row-gap:0;box-sizing:border-box;margin:0;padding:4px;overflow:auto;overscroll-behavior:contain;border:var(--ds-line-width,1px) solid var(--ds-line,var(--kptu-border-strong));border-radius:var(--kptu-radius-md);background:var(--kptu-surface);color:var(--kptu-ink);box-shadow:var(--kptu-shadow-float)}
+/* FILTER-전체글자(2026-11-29 사용자): 창 안 줄은 모두 같은 꼴 — 왼쪽 묶음 이름(종류·사업영역·기간·보기) + 오른쪽 흐린 작은 글자로 지금 값('전체'·'이번 주'…) ▸.
+   상자(select)가 줄 전체를 덮고(누르는 자리 = 줄 전체), 이름은 같은 칸 왼쪽 위에 얹힌다(누름은 상자로 지나감). 묶음마다 줄 번호를 정해 둔다. */
 #appView #reportTop .report-kind-bar.is-filter-panel>:is(select.report-top-select,.report-period-host){grid-column:1/-1;flex:none;width:100%;min-width:0;max-width:none}
-#appView #reportTop .report-kind-bar.is-filter-panel>.report-filter-name:has(+select.is-on:not([hidden]))+select.report-top-select{grid-column:2}
-#appView #reportTop .report-kind-bar.is-filter-panel :is(select.report-top-select){width:100%;max-width:none;border-color:transparent;background-color:transparent;text-align:left;padding:0 18px 0 8px;border-radius:var(--kptu-radius-sm,6px);
+#appView #reportTop .report-kind-bar.is-filter-panel :is(select.report-top-select){width:100%;max-width:none;border-color:transparent;background-color:transparent;text-align:right;text-align-last:right;padding:0 18px 0 8px;border-radius:var(--kptu-radius-sm,6px);font-size:var(--ds-text-meta,13px);color:var(--kptu-muted);
   background-image:linear-gradient(to top right,var(--kptu-muted) 50%,transparent 50%),linear-gradient(to bottom right,var(--kptu-muted) 50%,transparent 50%);
   background-position:calc(100% - 9px) calc(50% - 2px),calc(100% - 9px) calc(50% + 2px);background-size:4px 4px,4px 4px;background-repeat:no-repeat}
 #appView #reportTop .report-kind-bar.is-filter-panel select.report-top-select:is(:hover,:focus-visible){background-color:var(--kptu-surface-subtle)}
-#appView #reportTop .report-kind-bar.is-filter-panel select.report-top-select.is-on{border-color:transparent}
-#appView #reportTop .report-kind-bar>.report-filter-name{display:none}
-#appView #reportTop .report-kind-bar.is-filter-panel>.report-filter-name:has(+select.is-on:not([hidden])){display:block;grid-column:1;padding-left:8px;font-size:var(--ds-compact-text,13px);color:var(--kptu-muted);white-space:nowrap}
-#appView #reportTop .report-kind-bar.is-filter-panel>.report-filter-name:has(+select.is-on:not([hidden]))::after{content:" ·"}
+#appView #reportTop .report-kind-bar.is-filter-panel select.report-top-select.is-on{border-color:transparent;color:var(--kptu-ink)}
+#appView #reportTop .report-kind-bar.is-filter-panel>.report-filter-name{display:block;grid-column:1;z-index:1;pointer-events:none;padding:0 6px 0 8px;font-size:var(--ds-compact-text,13px);color:var(--kptu-ink);white-space:nowrap}
+#appView #reportTop .report-kind-bar.is-filter-panel>:is([data-filter-name=kind],#reportKindSelect){grid-row:1}
+#appView #reportTop .report-kind-bar.is-filter-panel>:is([data-filter-name=area],#reportAreaSelect){grid-row:2}
+#appView #reportTop .report-kind-bar.is-filter-panel>:is([data-filter-name=period],#reportPeriodPick){grid-row:3}
+#appView #reportTop .report-kind-bar.is-filter-panel>:is([data-filter-name=view],#reportViewSelect){grid-row:4}
+/* 넓은 화면 한 줄(창이 아닐 때)은 상자 앞에 흐린 이름('종류 [전체 ▾]') — '이름: 값'(VIEW-탭거르기통일 규칙 2) */
+#appView #reportTop .report-kind-bar:not(.is-filter-panel)>.report-filter-name{display:inline-flex;align-items:center;flex:none;font-size:var(--ds-compact-text,13px);color:var(--kptu-muted);white-space:nowrap}
+#appView #reportTop .report-kind-bar:not(.is-filter-panel)>.report-filter-name::after{content:":"}
+#appView #reportTop .report-kind-bar>.report-filter-name:has(+[hidden]){display:none}
 #appView #reportTop .report-kind-bar.is-filter-panel>[hidden]{display:none}
 #meetingModal .report-kind-pick{display:flex;align-items:center;gap:var(--kptu-space-2);min-width:0;margin:0 0 var(--kptu-space-2)}
 #meetingModal .report-kind-pick>#meetingKindPick{flex:0 1 auto;min-width:0;max-width:100%}
