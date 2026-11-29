@@ -167,7 +167,7 @@ export function createNowDetail({box, topics = () => [], onClose, onChanged, onS
       // 내가 올린 사진: 서버(hand_photo)에서 받아 그린다. 받기 전에는 자리만. S68-40: 못 받으면 칸을 감추지 않고 '사진을 불러오지 못함 [다시]'
       // (잠깐의 오류로 사진이 '없어진' 것처럼 보이지 않게 — 사진은 본문에 그대로 있다).
       const cap = b.cap ? `<figcaption>${esc(b.cap)}</figcaption>` : '';
-      return `<figure class="nd-fig" data-nd-own-fig><img class="nd-img" data-nd-own="${esc(own.id)}" alt="${esc(b.alt || b.cap || '')}" hidden><p class="nd-faint" data-nd-own-fail role="status" hidden>사진을 불러오지 못함 <button type="button" class="nd-act" data-nd-own-retry>다시</button></p>${cap}</figure>`;
+      return `<figure class="nd-fig" data-nd-own-fig><img class="nd-img" data-nd-own="${esc(own.id)}" alt="${esc(b.alt || b.cap || '')}" hidden><p class="nd-faint" data-nd-own-fail role="status" hidden>사진을 불러오지 못함 <button type="button" class="row-act is-now" data-nd-own-retry>다시</button></p>${cap}</figure>`;
     }
     if (b.t === 'img') {
       const cap = b.cap ? `<figcaption>${esc(b.cap)}</figcaption>` : '';

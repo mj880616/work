@@ -158,8 +158,8 @@
       "buttonHeight": 1
     },
     "app/now.css": {
-      "fontSize": 32,
-      "buttonHeight": 2
+      "fontSize": 31,
+      "buttonHeight": 1
     },
     "app/od-link.css": {
       "fontSize": 4,
