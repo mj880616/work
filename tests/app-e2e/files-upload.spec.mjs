@@ -67,7 +67,7 @@ test('PC 1440: 바탕화면 파일 끌어 놓기 → 점선 안내 → 같은 �
   expect(errors).toEqual([]);
 });
 
-test('PC 1440 H-6: 올리는 중 화면을 숨기면 일시 정지(서버 줄) → 다시 보이면 남은 조각부터 / 다시 연 화면은 같은 파일을 선택해야 이어 올림', async ({ page }) => {
+test('PC 1440 H-6: 올리는 중 화면을 숨기면 일시 정지(서버 줄) → 다시 보이면 남은 조각부터 / 다시 연 화면의 멈춘 줄은 [취소]만', async ({ page }) => {
   test.setTimeout(90000);
   const { errors, server } = await begin(page, 1440);
   await intoDocs(page, 1440);
