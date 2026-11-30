@@ -54,10 +54,9 @@ test('the allowed color list is one list of nine that the screen, the pick windo
   assert.doesNotMatch(topbar,/'olive'\s*,\s*'navy'/);
 });
 
-// 보조 글자는 4.5:1을 목표로 하되 0.05 여유를 둔다(산뜻한 다섯은 모두 4.5 이상, 아래 별도 시험).
+// 보조 글자는 4.5:1을 목표로 하되 0.05 여유를 둔다(흙빛 다섯은 모두 4.5 이상, 아래 별도 시험).
 const MUTED_MIN=4.45;
-// 레몬은 산뜻한 노랑이라 강조색(버튼 바탕)이 밝은 바탕과 3:1이 될 수 없다(견본 #F5CC00은 약 1.5:1, 지금 버터·겨자 #e3c25a는 약 1.6:1). 그래서 글자 쪽에서 보장한다:
-// 버튼·선택 표시 글자는 진한 갈색(7:1 이상), 글자·링크·구역 제목·탭 글자는 진한 노랑(--kptu-primary-text). 그림 요소(고른 줄 막대 등)는 레몬만 1.3:1로 낮추고 나머지는 3:1을 지킨다.
+// 그림 요소(고른 줄 막대 등)는 모든 색에서 바탕과 3:1(THEME-흙빛·탭색으로 레몬 예외가 없어졌다).
 const NONTEXT_MIN=()=>3;
 const EARTHY=['khaki','army','beige','sage','mocha'];
 const RETIRED=['lavender','sky','mint','coral','lemon','red'];
