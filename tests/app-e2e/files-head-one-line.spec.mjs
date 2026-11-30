@@ -81,7 +81,9 @@ for (const width of [412, 344]) test.describe(`폰 앱 ${width}`, () => {
     await expect(root.locator('[data-fx-src="ph"]')).toBeVisible();
     const m = await headLine(page, '#filesView');
     expect(m.names).toEqual(TABS); // 읽기 이름은 늘 긴 이름
-    expect(m.texts).toEqual(width === 344 ? ['파일', '업무', '브리핑'] : TABS);
+    // 탭 글자는 잰 폭으로 정한다: 412는 긴 이름. 344는 #3398(좁은 폭 ⑤ 칸 여백 축소, ≤380px) 뒤로 [파일] 줄(그림 단추 넷)은 긴 이름도 들어가 긴 이름이고,
+    // 글꼴이 넓은 기기에서는 짧은 이름일 수 있다 — 둘 중 하나이고 어느 쪽이든 한 줄·잘림 없음(아래). 짧은 이름 바뀜은 [업무 자료] 344 시험이 본다.
+    if (width === 344) expect([TABS, ['파일', '업무', '브리핑']]).toContainEqual(m.texts); else expect(m.texts).toEqual(TABS);
     expect(m.parts).toBe(4); // 원드라이브·구글 드라이브·이 폰·보기
     for (const d of m.partTops) expect(Math.abs(d)).toBeLessThanOrEqual(2); // 탭과 같은 줄(세로 가운데가 같음)
     expect(m.tabsLeft).toBe(true);
