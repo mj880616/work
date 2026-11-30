@@ -90,6 +90,10 @@ test('PC 1440 H-6: 올리는 중 화면을 숨기면 일시 정지(서버 줄) �
   await expect.poll(() => edgeCalls(server, 'upload_resume').length).toBeGreaterThan(before);
   await expect.poll(() => j().status, { timeout: 15000 }).toBe('done');
   expect(edgeCalls(server, 'job_cancel'), '이 탭이 쥔 기기 줄(숨김 멈춤)은 끝내지 않고 이어 올린다').toHaveLength(0);
+  // 숨김 흉내(visibilityState 덮어쓰기)를 걷어 낸다. 남겨 두면 아래 새로 고침 때 사라지는 화면이 'visible'로 읽혀
+  //   upShow가 쥐고 있던 줄을 다시 잇고(upload_resume → 서버 '보내는 중'), 다시 연 화면은 그 줄을 다른 탭 것으로 보아 끝내지 않는다.
+  await page.evaluate(() => { delete document.visibilityState; });
+  expect(await page.evaluate(() => document.visibilityState)).toBe('visible');
   // 다시 연 화면(파일을 잊음): 멈춘 기기 줄은 목록에 남기지 않는다 — 서버에서 끝내고 한 번만 알림(FILES-기기멈춤줄없앰, 2026-11-30 사용자 결정).
   server.slotHold = true;
   const dt2 = await dropFiles(page, pane, [{ name: '가짜 둘째.txt', text: '0123456789' }]);
@@ -99,10 +103,11 @@ test('PC 1440 H-6: 올리는 중 화면을 숨기면 일시 정지(서버 줄) �
   await page.reload();
   server.slotHold = false;
   await openFiles(page, 1440);
-  // 전송 목록은 들어온 폴더 목록을 그린 다음에 읽는다(enter 끝). 그 목록(지난번 폴더)이 보인 뒤에 끝냄 요청을 본다 —
-  //   openFiles는 화면 틀만 기다려, 붐비는 CI에서는 그 사이 목록·전송 목록을 아직 읽기 전일 수 있다.
+  // 전송 목록은 들어온 폴더 목록을 그린 다음에 읽는다(enter 끝). 그 목록(지난번 폴더)이 보인 뒤에 끝냄 요청을 본다.
   await expect(row(page, 'od:OD!U01')).toBeVisible();
-  await expect.poll(() => edgeCalls(server, 'job_cancel').length).toBe(1);
+  try { await expect.poll(() => edgeCalls(server, 'job_cancel').length).toBe(1); } catch (e) {
+    throw new Error(`${e.message}\n줄 상태: ${server.jobs.map(x => x.status).join(',')} · 요청: ${server.calls.filter(c => c.what === 'edge').slice(-14).map(c => c.action).join(',')}`);
+  }
   expect(edgeCalls(server, 'job_cancel')[0].body).toEqual({ action: 'job_cancel', confirm: true, ids: [server.jobs[1].id] });
   await expect(page.locator('.kptu-notice-text', { hasText: '올리다 멈춘 1개는 목록에서 뺐어요' })).toHaveCount(1);
   await expect(root(page).locator('[data-fx-xfer]')).toBeHidden();
