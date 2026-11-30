@@ -22,7 +22,7 @@
 /* THEME-흙빛·탭색(사용자 2026-11-30 "버튼 색상 고르는 거는 메뉴 색상 고르는 메뉴 안에다"): 화면 색 목록 아래 '버튼·탭 색' 칸 — 작은 견본 줄(공용 color-swatch) + 미리 보기 한 줄(공용 ⑤ 탭·▾ 상자). 모양은 공용 부품, 여기는 자리만. */
 .theme-panel{max-height:calc(100dvh - 24px);overflow:auto}
 .theme-tone{margin-top:12px;padding-top:10px;border-top:1px solid var(--kptu-border)}
-.theme-tone h3{margin:0 0 8px;font-size:var(--ds-text-section);font-weight:var(--ds-weight-medium);color:var(--kptu-muted)}
+.theme-tone h3{margin:0 0 8px} /* 글자 크기·색·굵기는 공용 창 칸 제목 규칙(D-6b) 그대로 */
 .theme-tone .pt-swatches{gap:var(--ds-chip-row-gap)}
 .theme-tone .pt-preview{display:flex;flex-wrap:wrap;align-items:center;gap:var(--ds-button-gap);margin-top:10px}
 .theme-swatch{display:flex;gap:4px;flex-shrink:0}
