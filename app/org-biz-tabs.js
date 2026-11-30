@@ -1,4 +1,4 @@
-// NAV-조직사업합침(2026-11-28 사용자 결정): [조직·사업] 큰 탭 줄 [조직 관리][사업 관리][주간 보고]의 유일한 renderer.
+// NAV-조직사업합침(2026-11-28 사용자 결정): [조직·사업] 큰 탭 줄 [조직 관리][사업 관리][주간 보고]의 유일한 renderer(폰·폴드 — PC는 켜진 탭 보기 메뉴만, 아래 stripTabs).
 // 뜻(탭 목록·보일 탭·밀기 판정)은 org-biz-tabs.mjs 한 곳. 이 모듈은 세 칸 맨 위 자리(index.html [data-orgbiz-tabs])에 같은 줄을 그리고
 // 좌우 밀기를 붙이기만 한다. 탭 단추는 [일정] 칸 위 [달력|할 일|하루 기록]과 같은 공용 ⑤ 보기 바꾸기(.ds-seg)이고 data-view라서,
 // 누르기·처음 받기 기다림·주소·뒤로가기는 라우터(app-router.js)와 loader-v2.js의 [data-view] 길 그대로다(뒤로가기 = 이전 탭).
@@ -16,6 +16,12 @@ const features = Array.isArray(got?.features) ? got.features : null;
 
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
 export const tabLabel = tab => word(tab.text, 'tab');
+// NAV-조직사업하위줄(사용자 요청 "pc화면에서 조직 사업도 … 다른데처럼 트리 메뉴"): PC(PC_TAB_MENU_QUERY)에서 큰 탭 바꾸기는 왼쪽 메뉴 하위 줄
+// [조직 관리][사업 관리][주간 보고](menu-model.mjs → topbar-actions.js)가 맡는다 — [일정]·[파일]처럼 화면 위 전환 줄은 그리지 않는다.
+// 남는 것은 켜진 탭 안 보기 메뉴(ORG-탭안보기메뉴: '조직 관리 목록 ⌄'·'사업 관리 목록 ⌄') 하나뿐이고, 보기가 하나뿐인 탭(주간 보고)은 줄에 아무것도 없다.
+// 폰·폴드(760px까지)는 지금처럼 큰 탭 셋 + 좌우 밀기.
+/** 이 칸 줄에 그릴 탭 목록. PC는 보기 메뉴가 있는 켜진 탭 하나(또는 없음), 폰은 보일 탭 모두. */
+export const stripTabs = (current, pc = isPc(), list = visibleTabs(features)) => (pc ? list.filter(tab => tab.id === current && hasViewMenu(tab.id)) : list);
 
 // ORG-탭안보기메뉴(docs/design/approved/org-tab-view-menu.md): PC(앱 틀 넓은 폭)만 켜진 큰 탭 안에 지금 보기 이름 + 꺾쇠.
 // 보기 상태 주인은 그대로 각 화면(조직 관리 = org-overview.js, 사업 관리 = team.js)이다. 화면은 register(탭, {current, choose})로
@@ -40,7 +46,7 @@ function viewHtml(tabId) {
   return `<span class="orgbiz-view">${sizers}<span class="orgbiz-view-now" data-orgbiz-view-now>${esc(tabViewLabel(tabId, now))}</span></span><span class="orgbiz-chev" aria-hidden="true"></span>`;
 }
 /** 탭 줄 안쪽 단추들. current = 이 칸의 탭 id. */
-export function tabsHtml(current, list = visibleTabs(features)) {
+export function tabsHtml(current, list = stripTabs(current)) {
   return list.map(tab => {
     const on = tab.id === current, menu = withMenu(tab, current), long = tabLabel(tab), text = tabText(tab, long, !!shortQuery?.matches);
     const attrs = `${on ? ' aria-current="page"' : ''}${menu ? ` aria-haspopup="menu" aria-expanded="false" data-orgbiz-menu="${esc(tab.id)}"` : ''}${text !== long ? ` aria-label="${esc(long)}"` : ''}`;
@@ -52,11 +58,13 @@ export function tabsHtml(current, list = visibleTabs(features)) {
 const slots = () => [...document.querySelectorAll('#appView [data-orgbiz-tabs]')];
 function paint() {
   for (const slot of slots()) {
-    slot.classList.add('orgbiz-tabs', 'ds-seg');
-    slot.classList.toggle('ds-seg-tight', !!shortQuery?.matches); // WEEKLY-머리한줄: 짧은 이름 폭은 공용 ⑤ 좁은 판(칸 여백만 좁게)
-    slot.setAttribute('role', 'group');
-    slot.setAttribute('aria-label', '조직·사업');
     const html = tabsHtml(slot.dataset.orgbizTabs);
+    // NAV-조직사업하위줄: 그릴 탭이 없으면(PC 주간 보고) 줄 모양도 없다 — 빈 자리(높이 0)만 남고 아래 화면이 칸 맨 위다.
+    const drawn = !!html;
+    slot.classList.toggle('orgbiz-tabs', drawn); slot.classList.toggle('ds-seg', drawn);
+    slot.classList.toggle('ds-seg-tight', drawn && !!shortQuery?.matches); // WEEKLY-머리한줄: 짧은 이름 폭은 공용 ⑤ 좁은 판(칸 여백만 좁게)
+    if (drawn) { slot.setAttribute('role', 'group'); slot.setAttribute('aria-label', isPc() ? '보기' : '조직·사업'); }
+    else { slot.removeAttribute('role'); slot.removeAttribute('aria-label'); }
     if (slot.dataset.orgbizPainted === html) continue;
     // 단추를 갈아 끼울 때 초점이 이 줄의 탭에 있었으면 같은 탭에 돌려준다(화면 보기가 늦게 정해져 다시 그리거나, 폭이 바뀌어 짧은/긴 이름으로
     // 다시 그려도 초점이 문서 맨 위로 빠지지 않게 — WEEKLY-머리한줄에서 찾은 ORG-탭안보기메뉴 키보드 시험 흔들림의 원인).

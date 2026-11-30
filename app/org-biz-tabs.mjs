@@ -1,22 +1,25 @@
 // NAV-조직사업합침(2026-11-28 사용자 결정 10:22~10:55): [조직·사업] 메뉴 하나 안의 큰 탭 목록. 뜻은 이 파일 한 곳이다.
 // DOM·네트워크·기기 저장소 없음(단위 시험 대상). 그리는 곳은 org-biz-tabs.js 하나(조직 관리·사업 관리·주간 보고 칸 맨 위 탭 줄).
+// NAV-조직사업하위줄: 탭 목록 자체는 menu-model.mjs의 [조직·사업] 하위 줄이 원본이다(PC는 왼쪽 메뉴 하위 줄이 탭 바꾸기를 맡고, 칸 위 줄은 보기 메뉴만 — PC_TAB_MENU_QUERY).
 //
 // - 큰 탭 셋: [조직 관리](라우터 team) [사업 관리](meetings) [주간 보고](weekly — 업무일지 칸의 주간 쪽, app-router.js PANEL_OF).
 //   탭 안 화면 내용은 그대로이고 들어가는 길만 하나로 모았다.
 // - 메뉴로 들어가면 늘 맨 앞 [조직 관리](menu-model.mjs 'team' 항목의 view). 마지막에 본 탭은 기억하지 않는다(기기 저장 금지).
 // - 보일 탭은 visibleTabs() 하나가 정한다. feature가 있는 탭은 서버 허용 표(app_operator_features → app_my_features 답)에 그 키가
 //   있을 때만 목록에 남는다(화면 숨김이 아니라 목록에서 빼기 — 데이터는 서버가 막는다). 지금은 세 탭 모두 feature가 없어 모두에게 보인다.
-//   주간 보고를 운영자 전용으로 바꾸는 다음 작업(WEEKLY-운영자전용)은 그 탭에 feature 키를 적고 서버 쪽 막기를 더하면 된다.
+//   주간 보고를 운영자 전용으로 바꾸는 다음 작업(WEEKLY-운영자전용)은 menu-model.mjs 그 하위 줄에 feature 키를 적고 서버 쪽 막기를 더하면 된다
+//   (PC 왼쪽 메뉴 하위 줄·폰 큰 탭 줄이 같이 빠진다).
 // - 이름: '조직 관리'·'사업 관리'·'주간 보고'는 모든 사람의 기본 이름이다(WORK ON+ 기본 단어 '거래처'·'활동' 계열을 이 메뉴에는 쓰지 않음).
 //   글자는 word(글자, 'tab') 자리를 거쳐, 내가 고친 이름(custom-words-model.mjs의 menu_org·menu_biz 칸)이 있으면 그 이름이다.
 
 import {isoWeekOf} from './business-area-model.mjs';
+import {ITEMS, subsOf} from './menu-model.mjs';
 
-export const TABS = Object.freeze([
-  Object.freeze({id: 'team', view: 'team', text: '조직 관리', short: '조직'}),
-  Object.freeze({id: 'meetings', view: 'meetings', text: '사업 관리', short: '사업'}),
-  Object.freeze({id: 'weekly', view: 'weekly', text: '주간 보고'})
-]);
+// NAV-조직사업하위줄: 큰 탭 목록의 원본은 메뉴 뜻(menu-model.mjs [조직·사업] 칸의 하위 줄 sub) 한 곳이다. 여기는 그 줄을 탭 모양 이름으로 읽기만 한다
+// (PC 왼쪽 메뉴 하위 줄과 폰 큰 탭 줄이 같은 목록·같은 순서·같은 기능 키 거르기). id = 라우터 화면 이름.
+export const ORG_BIZ_MENU_ID = 'team';
+const asTab = s => Object.freeze({id: s.view, view: s.view, text: s.label, ...(s.short ? {short: s.short} : {}), ...(s.feature ? {feature: s.feature} : {})});
+export const TABS = Object.freeze((ITEMS.find(item => item.id === ORG_BIZ_MENU_ID)?.sub || []).map(asTab));
 /** 이 탭들이 맡는 라우터 화면 이름(별칭 포함 — 사업영역 관리 projects는 사업 관리 안의 창). */
 export const TAB_VIEWS = Object.freeze(['team', 'meetings', 'projects', 'weekly']);
 const VIEW_TAB = Object.freeze({team: 'team', meetings: 'meetings', projects: 'meetings', reports: 'meetings', weekly: 'weekly'});
@@ -26,9 +29,9 @@ export const tabOfView = view => VIEW_TAB[view] || null;
 
 /** 보일 탭 목록. features: 서버 기능 목록(null = 아직 모름 → 빼지 않음, 운영자 화면이 답을 기다리는 동안 탭이 빠졌다 생기지 않게). */
 export function visibleTabs(features = null) {
-  if (!Array.isArray(features)) return [...TABS];
-  const have = new Set(features);
-  return TABS.filter(tab => !tab.feature || have.has(tab.feature));
+  // 기능 키 거르기도 메뉴 뜻 한 곳(subsOf) — PC 왼쪽 메뉴 하위 줄과 같은 규칙.
+  const keep = new Set(subsOf(ORG_BIZ_MENU_ID, features).map(s => s.view));
+  return TABS.filter(tab => keep.has(tab.view));
 }
 
 /** 좌우 밀기: 지금 탭에서 dir(+1 = 다음, -1 = 앞) 쪽 탭의 화면 이름. 끝이면 null(넘어가 돌지 않는다). */

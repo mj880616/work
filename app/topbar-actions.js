@@ -169,18 +169,23 @@ iconRows.forEach(decorate);
 // NAV-파일·읽기합침: [파일]·[읽기] 아래 하위 줄은 메뉴 뜻(menu-model.mjs subsOf·viewOf) 그대로 — 서버 기능 목록에 없는 운영자 줄(읽을 거리·아스날)은 목록에서 빼고,
 // 칸을 누르면 여는 화면(보이는 첫 하위 화면)을 칸 머리에 둔다. 머리와 같은 화면인 줄은 [일정]의 [달력]처럼 data-goto(같은 화면 두 번째 칸이 아님).
 // 처음 모양(index.html)과 같으면 다시 그리지 않는다. 기능 목록은 첫 그리기 전에 받아 둔 답이라(menu-layout.js) 화면이 처음 보일 때 이미 최종 모양이다.
+// NAV-조직사업하위줄: [조직·사업] 아래 하위 줄(조직 관리·사업 관리·주간 보고)도 같은 길. 이름은 고친 이름 칸을 거친 글자(word(이름, wordSlot) — 큰 탭과 같은 이름)라
+// index.html에는 빈 상자만 두고(빌드 얼굴 단어가 그 글자를 다른 자리 이름으로 바꾸지 않게) 여기서 처음 그린다. 같은지는 화면 이름 + 보이는 이름으로 본다.
+// 메뉴 순서 답(layout)이 아직 없으면 기능 목록을 모르는 것(null = 빼지 않음)으로 같은 목록을 그린다.
+const subLabel=s=>s.wordSlot?word(s.label,s.wordSlot):s.label;
 function paintNavSubs(layout){
-  if(!appNav||!layout?.views)return;
+  if(!appNav)return;
   for(const item of ITEMS.filter(x=>x.sub)){
     const head=appNav.querySelector(`.nav-btn[data-menu-id="${item.id}"]`),box=appNav.querySelector(`[data-nav-sub="${item.id}"]`);
     if(!head||!box)continue;
-    const entry=layout.views[item.id]||item.view,subs=subsOf(item.id,null).filter(s=>(layout.subs?.[item.id]||[]).includes(s.view));
-    const want=subs.map(s=>`${s.view===entry?'g':'v'}:${s.view}`).join(),have=[...box.querySelectorAll('.nav-sub-btn')].map(b=>b.dataset.goto?`g:${b.dataset.goto}`:`v:${b.dataset.view}`).join();
+    const entry=layout?.views?.[item.id]||viewOf(item.id,null),shown=layout?.subs?.[item.id];
+    const subs=subsOf(item.id,null).filter(s=>!Array.isArray(shown)||shown.includes(s.view));
+    const want=subs.map(s=>`${s.view===entry?'g':'v'}:${s.view}:${subLabel(s)}`).join(),have=[...box.querySelectorAll('.nav-sub-btn')].map(b=>`${b.dataset.goto?`g:${b.dataset.goto}`:`v:${b.dataset.view}`}:${(b.querySelector('.nav-label')||b).textContent}`).join();
     if(head.dataset.view!==entry){head.dataset.view=entry;head.setAttribute('href',`./?view=${entry}`)}
     head.toggleAttribute('data-nav-head-page',!subs.some(s=>s.view===entry)); // 하위 줄에 머리와 같은 화면 줄이 없으면 머리가 그 화면의 표시(ui-standard.css)
     if(want===have)continue;
     box.replaceChildren(...subs.map(s=>{
-      const a=document.createElement('a');a.className='nav-sub-btn';a.href=`./?view=${s.view}`;a.textContent=s.label;
+      const a=document.createElement('a');a.className='nav-sub-btn';a.href=`./?view=${s.view}`;a.textContent=subLabel(s);
       if(s.view===entry)a.dataset.goto=s.view;else a.dataset.view=s.view;
       decorate([a,s.icon]);return a;
     }));

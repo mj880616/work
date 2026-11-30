@@ -371,17 +371,17 @@ test('MULTI-처음쓰는사람 ④ → NAV-파일·읽기합침: withFeatures �
   assert.equal(ITEMS.some(i => i.feature), false, '메뉴 칸 자체에는 운영자 기능 키가 없다');
   const before = withFeatures(d, null);
   assert.deepEqual(before.off, []); assert.deepEqual(before.rest, d.rest); assert.deepEqual(before.tail, d.tail);
-  assert.deepEqual(before.subs, {read: ['outside', 'reading', 'arsenal'], files: ['library', 'brief']}, '답 전(null)에는 빼지 않는다');
-  assert.deepEqual(before.views, {read: 'outside', files: 'files'}); assert.equal(before.trimmed, false);
+  assert.deepEqual(before.subs, {read: ['outside', 'reading', 'arsenal'], files: ['library', 'brief'], team: ['team', 'meetings', 'weekly']}, '답 전(null)에는 빼지 않는다');
+  assert.deepEqual(before.views, {read: 'outside', files: 'files', team: 'team'}); assert.equal(before.trimmed, false);
   const none = withFeatures(d, []);
   assert.deepEqual(none.off, []);
   assert.deepEqual({bar: none.bar, rest: none.rest, tail: none.tail, hidden: none.hidden}, d, '기능 키 없는 새 계정도 메뉴 칸은 같다');
-  assert.deepEqual(none.subs, {read: ['reading'], files: ['library', 'brief']}, 'NAV-파일안브리핑: 브리핑 룸은 운영자 기능 키가 없어 모두에게');
-  assert.deepEqual(none.views, {read: 'reading', files: 'files'}, '[읽기]를 누르면 보이는 첫 하위 화면(저장한 글)');
+  assert.deepEqual(none.subs, {read: ['reading'], files: ['library', 'brief'], team: ['team', 'meetings', 'weekly']}, 'NAV-파일안브리핑: 브리핑 룸은 운영자 기능 키가 없어 모두에게 · NAV-조직사업하위줄: [조직·사업] 하위 줄도 모두에게');
+  assert.deepEqual(none.views, {read: 'reading', files: 'files', team: 'team'}, '[읽기]를 누르면 보이는 첫 하위 화면(저장한 글)');
   assert.equal(none.trimmed, true);
   const op = withFeatures(d, ['calls', 'telegram', 'files', 'gdrive_photos', 'arsenal', 'outside', 'family']);
   assert.deepEqual(op.off, []); assert.deepEqual({bar: op.bar, rest: op.rest, tail: op.tail, hidden: op.hidden}, d);
-  assert.deepEqual(op.views, {read: 'outside', files: 'files'}); assert.equal(op.trimmed, false);
+  assert.deepEqual(op.views, {read: 'outside', files: 'files', team: 'team'}); assert.equal(op.trimmed, false);
   // 일부만(예: 아스날 키만 있는 계정): 아스날 줄만 남고 [읽기]는 저장한 글을 먼저 연다.
   assert.deepEqual(withFeatures(d, ['arsenal']).subs.read, ['reading', 'arsenal']);
   assert.equal(withFeatures(d, ['arsenal']).views.read, 'reading');

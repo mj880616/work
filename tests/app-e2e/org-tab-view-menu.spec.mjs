@@ -8,6 +8,8 @@ import { openHome } from './helpers/home-entry.mjs';
 const strip = (page, panel) => page.locator(`${panel} [data-orgbiz-tabs]`);
 const tab = (page, panel, view) => strip(page, panel).locator(`[data-view="${view}"]`);
 const MENU = '#orgbizViewMenu';
+// NAV-조직사업하위줄: PC(761px~)에서 큰 탭 사이 옮기기는 왼쪽 메뉴 [조직·사업] 하위 줄이다(칸 위 줄에는 켜진 탭 보기 메뉴 하나만).
+const sub = (page, view) => page.locator(`#appView > .app-nav [data-nav-sub="team"] .nav-sub-btn:is([data-view="${view}"],[data-goto="${view}"])`);
 
 async function openTeam(page, width) {
   await page.setViewportSize({ width, height: width > 760 ? 900 : 860 });
@@ -44,11 +46,9 @@ test('PC 1280 조직 관리: 둘째 줄 없음 · 탭 안 [조직 관리 목록 
   await sameLine(team, page.locator('#soTeamMore'));
   const stripBox = await strip(page, '#teamView').boundingBox(), listBox = await page.locator('#soOrganizationList').boundingBox();
   expect(listBox.y - (stripBox.y + stripBox.height)).toBeLessThan(24);
-  // 켜지지 않은 탭에는 꺾쇠·메뉴 없음.
-  for (const other of ['meetings', 'weekly']) {
-    await expect(tab(page, '#teamView', other)).not.toHaveAttribute('aria-haspopup', /.+/);
-    await expect(tab(page, '#teamView', other).locator('.orgbiz-chev')).toHaveCount(0);
-  }
+  // NAV-조직사업하위줄: 켜지지 않은 탭은 칸 위 줄에 없다(왼쪽 메뉴 하위 줄이 맡음).
+  for (const other of ['meetings', 'weekly']) await expect(tab(page, '#teamView', other)).toHaveCount(0);
+  await expect(strip(page, '#teamView').locator('button')).toHaveCount(1);
   const width0 = (await team.boundingBox()).width;
   // 한 줄 아래 빈 자리 없음: 화면 칸이 길어도(줄이 둘 — 탭 줄·화면) 남는 높이를 줄 사이에 나누지 않는다(align-content). 목록은 탭 줄 바로 아래.
   await page.locator('#appView > .app-nav .nav-btn[data-view="calendar"]').click();
@@ -86,9 +86,9 @@ test('PC 1280 조직 관리: 둘째 줄 없음 · 탭 안 [조직 관리 목록 
   // 짧은 전체 표도 탭 줄 바로 아래(화면 칸의 남는 높이를 줄 사이에 나누지 않음).
   { const [o, b] = [await page.locator('#soOverview').boundingBox(), await team.boundingBox()]; expect(o.y - (b.y + b.height)).toBeLessThan(24); }
   // 다른 탭(사업 관리)에 갔다가 돌아오면 마지막 보기(전체 표).
-  await tab(page, '#teamView', 'meetings').click();
+  await sub(page, 'meetings').click();
   await expect(page.locator('#meetingsView')).toBeVisible();
-  await tab(page, '#meetingsView', 'team').click();
+  await sub(page, 'team').click();
   await expect(page.locator('#teamView')).toBeVisible();
   await expect(team.locator('[data-orgbiz-view-now]')).toHaveText('전체 표');
   await expect(page.locator('#soOverview')).toBeVisible();
@@ -162,7 +162,7 @@ test('PC 1280 사업 관리: 둘째 줄 없음 · [사업 관리 목록 ⌄] 메
     };
     requestAnimationFrame(tick);
   });
-  await tab(page, '#teamView', 'meetings').click();
+  await sub(page, 'meetings').click();
   await expect(page.locator('#meetingsView')).toBeVisible();
   await page.waitForFunction(() => window.__orgbizWidths.length >= 40);
   expect(new Set(await page.evaluate(() => window.__orgbizWidths)).size).toBe(1);
@@ -184,12 +184,11 @@ test('PC 1280 사업 관리: 둘째 줄 없음 · [사업 관리 목록 ⌄] 메
   await menu.getByRole('menuitemradio', { name: '목록' }).click();
   await expect(page.locator('#meetingList')).toHaveAttribute('data-report-view', 'list');
   await expect(biz.locator('[data-orgbiz-view-now]')).toHaveText('목록');
-  // 주간 보고는 보기가 하나라 꺾쇠·메뉴 없음.
-  await tab(page, '#meetingsView', 'weekly').click();
-  const weekly = tab(page, '#homeView', 'weekly');
-  await expect(weekly).toHaveAttribute('aria-pressed', 'true');
-  await expect(weekly).not.toHaveAttribute('aria-haspopup', /.+/);
-  await weekly.click();
+  // 주간 보고는 보기가 하나라 꺾쇠·메뉴 없음 — NAV-조직사업하위줄: PC 칸 위 줄에 그릴 것이 없다(빈 자리).
+  await sub(page, 'weekly').click();
+  await expect(page.locator('#journalRoot')).toHaveAttribute('data-journal-mode', 'week');
+  await expect(sub(page, 'weekly')).toHaveAttribute('aria-current', 'page');
+  await expect(strip(page, '#homeView').locator('button')).toHaveCount(0);
   await expect(menu).toBeHidden();
 });
 

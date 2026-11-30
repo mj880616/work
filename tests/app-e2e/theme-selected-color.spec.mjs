@@ -45,8 +45,11 @@ for(const theme of THEMES){
   const modes=page.locator('#teamView [data-orgbiz-tabs] .ds-seg-btn[aria-pressed="true"]');
   await expect(modes).toBeVisible();
   expect(await segPill(modes)).toEqual({bg:segOn,fg:segInk,line:true});
-  const unsel=page.locator('#teamView [data-orgbiz-tabs] .ds-seg-btn[aria-pressed="false"]').first();
-  expect(await bg(unsel)).not.toBe(segOn);
+  // NAV-조직사업하위줄: PC 칸 위 줄은 켜진 탭(보기 메뉴) 하나뿐 — 다른 큰 탭은 왼쪽 메뉴 하위 줄이고, 그 줄은 사이드바 규칙(연한 바탕 + 얇은 선)을 따른다.
+  await expect(page.locator('#teamView [data-orgbiz-tabs] .ds-seg-btn')).toHaveCount(1);
+  const sub=nav(page).locator('[data-nav-sub="team"] .nav-sub-btn[data-goto="team"]');
+  expect(await bg(sub)).toBe(soft);expect(await shadow(sub)).toContain(line);
+  expect(await bg(nav(page).locator('[data-nav-sub="team"] .nav-sub-btn[data-view="meetings"]'))).not.toBe(soft);
   expect(errors).toEqual([]);
  });
 }
@@ -62,15 +65,16 @@ test('PC 1280: 이동 뒤에도 사이드바에 채워진 항목은 지금 화�
  await expect(nav(page).locator('[aria-current]')).toHaveCount(1);
  // 일정 → 사업 보고: [일정] 머리와 [달력]이 둘 다 채워지지 않는다(MTG-프로젝트합치기 3단계: [프로젝트] 줄은 없다).
  await nav(page).locator('.nav-btn[data-view="calendar"]').click();await expect(page.locator('#calendarView')).toBeVisible();await seen('달력');
- await nav(page).locator('.nav-btn[data-view="team"]').click();await expect(page.locator('#teamView')).toBeVisible();await seen('조직·사업');
- await page.locator('#teamView [data-orgbiz-tabs] [data-view="meetings"]').click();await expect(page.locator('#meetingsView')).toBeVisible();await seen('조직·사업'); // NAV-조직사업합침: 큰 탭 [사업 관리]도 [조직·사업] 줄
+ // NAV-조직사업하위줄: [조직·사업] 아래 하위 줄이 생겨 [일정]·[달력]처럼 채워지는 것은 지금 화면 하위 줄 하나(머리 줄은 채우지 않음).
+ await nav(page).locator('.nav-btn[data-view="team"]').click();await expect(page.locator('#teamView')).toBeVisible();await seen('조직 관리');
+ await nav(page).locator('[data-nav-sub="team"] [data-view="meetings"]').click();await expect(page.locator('#meetingsView')).toBeVisible();await seen('사업 관리');
  await expect(nav(page).locator('.nav-btn.active')).toHaveCount(1);
- // 사업영역 관리(라우터 이름 projects)는 사업 보고 아래 화면이라 [사업 보고] 줄 하나가 채워진다.
- await page.evaluate(()=>window.KPTURouter.go('projects'));await expect(page.locator('#projectsView')).toBeVisible();await seen('조직·사업');
+ // 사업영역 관리(라우터 이름 projects)는 사업 관리 위 창이라 [사업 관리] 줄 하나가 채워진다.
+ await page.evaluate(()=>window.KPTURouter.go('projects'));await expect(page.locator('#projectsView')).toBeVisible();await seen('사업 관리');
  await expect(nav(page).locator('.nav-btn.active')).toHaveCount(1);
  // 바구니 [노트] → 다른 화면.
  await nav(page).locator('.nav-btn[data-basket-kind-nav="note"]').click();await expect(page.locator('#basketView')).toBeVisible();await seen('노트');
- await nav(page).locator('.nav-btn[data-view="team"]').click();await expect(page.locator('#teamView')).toBeVisible();await seen('조직·사업');
+ await nav(page).locator('.nav-btn[data-view="team"]').click();await expect(page.locator('#teamView')).toBeVisible();await seen('조직 관리'); // NAV-조직사업하위줄: 채워지는 것은 하위 줄 [조직 관리]
  expect(errors).toEqual([]);
 });
 

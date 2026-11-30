@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {TABS, TAB_VIEWS, tabOfView, visibleTabs, stepTab, swipeStep, SWIPE_MIN, EDGE_SKIP, PC_TAB_MENU_QUERY, TAB_VIEW_OPTIONS, tabViews, hasViewMenu, tabViewOf, tabViewLabel,
   WEEK_HEAD_ONE_LINE_QUERY, SHORT_TAB_QUERY, tabText, weekRangeShort, weekNumberShort} from '../app/org-biz-tabs.mjs';
-import {itemOf} from '../app/menu-model.mjs';
+import {itemOf, subsOf, viewOf} from '../app/menu-model.mjs';
 
 // NAV-조직사업합침(2026-11-28 사용자 결정 10:22~10:55): [조직·사업] 메뉴 하나 안의 큰 탭 [조직 관리][사업 관리][주간 보고].
 const read = file => readFileSync(new URL(`../${file}`, import.meta.url), 'utf8');
@@ -23,10 +23,12 @@ test('보일 탭은 목록 하나(visibleTabs): 지금은 모두에게 셋, feat
   const pick = features => withKey.filter(tab => !tab.feature || (!Array.isArray(features) || features.includes(tab.feature)));
   assert.deepEqual(pick(null).map(t => t.id), ['team', 'meetings', 'weekly']);
   assert.deepEqual(pick([]).map(t => t.id), ['team', 'meetings']);
-  assert.match(read('app/org-biz-tabs.mjs'), /return TABS\.filter\(tab => !tab\.feature \|\| have\.has\(tab\.feature\)\);/);
-  // 그리는 곳은 이 목록만 쓴다(탭을 화면에서 숨기는 길 없음).
+  // NAV-조직사업하위줄: 기능 키 거르기는 메뉴 뜻(menu-model.mjs subsOf) 한 곳 — PC 왼쪽 메뉴 하위 줄과 같은 규칙.
+  assert.match(read('app/org-biz-tabs.mjs'), /const keep = new Set\(subsOf\(ORG_BIZ_MENU_ID, features\)\.map\(s => s\.view\)\);\n  return TABS\.filter\(tab => keep\.has\(tab\.view\)\);/);
+  // 그리는 곳은 이 목록만 쓴다(탭을 화면에서 숨기는 길 없음). PC는 그중 켜진 탭의 보기 메뉴 하나만(stripTabs).
   const dom = read('app/org-biz-tabs.js');
-  assert.match(dom, /export function tabsHtml\(current, list = visibleTabs\(features\)\)/);
+  assert.match(dom, /export const stripTabs = \(current, pc = isPc\(\), list = visibleTabs\(features\)\) => \(pc \? list\.filter\(tab => tab\.id === current && hasViewMenu\(tab\.id\)\) : list\);/);
+  assert.match(dom, /export function tabsHtml\(current, list = stripTabs\(current\)\)/);
   assert.doesNotMatch(dom, /display\s*=\s*['"]none|style\.display/);
 });
 
@@ -160,4 +162,26 @@ test('주간 보고 머리 한 줄 ②: 안 들어가면 [이번 주] 그림 단
   assert.match(journal, /button\.setAttribute\('aria-label', '이번 주'\)/, '그림 단추의 읽는 이름은 이번 주');
   assert.match(body, /<span class="a11y-only">\$\{esc\(titleText\.full\)\}<\/span>/, '주차 꼴이어도 읽는 글은 날짜 범위');
   assert.match(journal, /if \(titleText\.oneLine\) \{ fitWeekHead\(title\); return; \}/, '한 줄 머리 날짜는 fitWeekHead만 그린다');
+});
+
+// NAV-조직사업하위줄(사용자 요청 "pc화면에서 조직 사업도 조직 관리 / 사업 관리 / 주간 보고 다른데처럼 트리 메뉴 해줘"):
+// 큰 탭 목록의 원본은 메뉴 뜻(menu-model.mjs [조직·사업] 칸의 하위 줄) 하나다. 탭 목록을 따로 적은 표가 다시 생기지 않게 지킨다.
+test('NAV-조직사업하위줄: 큰 탭 = [조직·사업] 메뉴 하위 줄(목록 하나) — 순서·이름·짧은 이름·이름 자리·기능 키가 같다', () => {
+  const item = itemOf('team');
+  assert.equal(item.firstSub, true, '칸을 누르면 첫 하위 줄 [조직 관리]');
+  assert.equal(item.ownTabs, true, '폰 큰 탭 줄은 org-biz-tabs.js가 그린다(menu-sub-tabs.js가 같은 줄을 또 그리지 않음)');
+  assert.deepEqual(subsOf('team').map(s => [s.view, s.label, s.short || null, s.wordSlot]), [['team', '조직 관리', '조직', 'tab'], ['meetings', '사업 관리', '사업', 'tab'], ['weekly', '주간 보고', null, 'tab']]);
+  assert.deepEqual(TABS.map(t => [t.id, t.view, t.text, t.short || null]), subsOf('team').map(s => [s.view, s.view, s.label, s.short || null]));
+  assert.equal(viewOf('team', null), 'team'); assert.equal(viewOf('team', []), 'team');
+  for (const s of subsOf('team')) assert.ok(s.icon, `${s.view} 줄 그림`);
+  // 표가 하나뿐: org-biz-tabs.mjs에 탭 글자를 다시 적지 않는다.
+  const model = read('app/org-biz-tabs.mjs');
+  assert.doesNotMatch(model, /\{id: 'team', view: 'team', text: '조직 관리'/);
+  assert.match(model, /import \{ITEMS, subsOf\} from '\.\/menu-model\.mjs';/);
+  // 폰 하위 탭 줄(menu-sub-tabs.js)은 ownTabs 칸을 빼고, PC 왼쪽 메뉴(index.html)는 빈 상자를 topbar-actions.js가 고친 이름 그대로 그린다.
+  assert.match(read('app/menu-sub-tabs.js'), /ITEMS\.filter\(item => item\.sub && !item\.ownTabs\)/);
+  const html = read('app/index.html');
+  assert.match(html, /<a class="nav-btn" data-view="team" data-menu-id="team" data-nav-group="team meetings projects weekly" href="\.\/\?view=team">조직·사업<\/a>/);
+  assert.match(html, /<div class="nav-sub" role="group" aria-label="조직·사업" data-nav-sub="team"><\/div>/);
+  assert.match(read('app/topbar-actions.js'), /const subLabel=s=>s\.wordSlot\?word\(s\.label,s\.wordSlot\):s\.label;/);
 });
