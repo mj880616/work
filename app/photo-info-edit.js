@@ -245,8 +245,8 @@ function wordsComposeEnd(e) {
   const el = e.target.closest?.('[data-pi-word-input]');
   if (!el || !el.dataset.piEnterWait) return;
   delete el.dataset.piEnterWait;
-  // 지은 글자가 칸 값에 들어간 뒤에 읽는다.
-  setTimeout(() => { if (el.isConnected && !el.dataset.piDone) wordsEnter(el); }, 0);
+  // 짓기 끝(compositionend) 때 칸 값은 이미 지은 글자까지 들어 있다 — 바로 처리해야 뒤따르는 진짜 Enter를 한 번으로 묶는다.
+  if (el.isConnected && !el.dataset.piDone) wordsEnter(el);
 }
 function wordsBlur(e) {
   const el = e.target.closest?.('[data-pi-word-input]');

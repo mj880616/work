@@ -178,7 +178,12 @@ async function openInfoMany(page) {
   return dlg;
 }
 // 알림이 창(모달) 위에 실제로 보이는지: 알림 한가운데 점의 맨 위 요소가 알림 안이어야 한다.
-const noticeOnTop = page => page.locator('.kptu-notice:not([hidden])').evaluate(n => { const r = n.getBoundingClientRect(); const t = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return !!t && n.contains(t); });
+// 알림 글은 누르기를 통과시키므로(pointer-events:none) 재는 동안만 잠깐 켠다.
+const noticeOnTop = page => page.locator('.kptu-notice:not([hidden])').evaluate(n => {
+  n.style.pointerEvents = 'auto';
+  try { const r = n.getBoundingClientRect(); const t = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return !!t && n.contains(t); }
+  finally { n.style.pointerEvents = ''; }
+});
 
 for (const [name, viewport, mobile] of [['폰 412', { width: 412, height: 915 }, true], ['PC 1280', { width: 1280, height: 860 }, false]]) {
   test.describe(name, () => {
