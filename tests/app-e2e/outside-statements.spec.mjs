@@ -597,9 +597,12 @@ for (const width of [412, 690, 1280]) test(`VIEW-탭거르기통일 ${width}: �
   expect(await text.evaluate(new Function(`return ${CONTRAST}`)())).toBeGreaterThanOrEqual(4.5);
   expect(await page.locator('[data-nw-media]:visible').evaluate(new Function(`return ${CONTRAST}`)())).toBeGreaterThanOrEqual(4.5);
   await page.emulateMedia({ colorScheme: 'light' });
-  // 기본 회색으로 돌리면 서버 칸을 지우고 html 속성도 없다.
+  // 기본 회색으로 돌리면 서버 칸을 지우고 html 속성도 없다. 화면 바꾸기가 끝난 뒤(읽을 거리 탭이 보이고 앱이 준비된 상태) 메뉴를 연다.
+  await expect(text).toBeVisible(); await expect(page.locator('#appView')).toHaveClass(/kptu-ui-ready/);
   await page.locator('#appView>.app-topline [data-account-open]:visible,#mobileMenuTab:visible').click();
-  await page.locator(width <= 760 ? '#mobileMenu [data-theme-open]' : '#sidebarThemeBtn').click();
+  const themeOpen = page.locator(width <= 760 ? '#mobileMenu [data-theme-open]' : '#sidebarThemeBtn');
+  await expect(themeOpen).toBeVisible();
+  await themeOpen.click();
   await page.locator('#themeModal [data-pick-tone-choice="gray"]').click();
   await expect(page.locator('html')).not.toHaveAttribute('data-pick-tone', /./);
   await expect.poll(() => server.prefs.value?.pick_tone ?? null).toBe(null);
