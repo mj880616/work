@@ -103,7 +103,9 @@ for (const width of [390, 700]) {
         // NAV-조직사업합침: 머리 줄 바로 아래 큰 탭 줄 [조직 관리][사업 관리][주간 보고] 한 줄, 이 화면 탭이 켜짐. 주간 보고 날짜 머리줄에는 아이콘·찾기가 없다.
         const tabs = page.locator(`${s.panel} [data-orgbiz-tabs]`);
         await expect(tabs).toBeVisible();
-        await expect(tabs.locator('button')).toHaveText(['조직 관리', '사업 관리', '주간 보고']);
+        // WEEKLY-머리한줄: 좁은 폭(539px까지)은 짧은 이름 '조직'·'사업', 읽기 이름은 긴 이름.
+        await expect(tabs.locator('button')).toHaveText(width <= 539 ? ['조직', '사업', '주간 보고'] : ['조직 관리', '사업 관리', '주간 보고']);
+        await expect(tabs.locator('button').first()).toHaveAccessibleName('조직 관리');
         await expect(tabs.locator(`[data-view="${s.key}"]`)).toHaveAttribute('aria-pressed', 'true');
         const t = await box(tabs);
         expect(t.top).toBeGreaterThanOrEqual(n.bottom - 1);

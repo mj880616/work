@@ -67,6 +67,7 @@ import {googleLinkState, startGoogleLink, linkText} from './google-link.js'; // 
 import {photoBriefTargets} from './weekly-photo-material.mjs'; // WEEKLY-재료전체 ②: 설명이 없는 기록 사진
 import {requestPhotoBriefs, PHOTO_BRIEF_BATCH} from './photo-brief-request.js';
 import {word} from './brand/brand.mjs';
+import {WEEK_HEAD_ONE_LINE_QUERY, weekRangeShort, weekNumberShort} from './org-biz-tabs.mjs'; // WEEKLY-머리한줄: 폰·폴드 주간 보고 머리 한 줄(폭 기준 한 곳)
 
 // ORG-묶음순서: the shared organization order (window.KPTUOrganizationOrder) orders the 조직 소식 sections.
 await import('./organization-order.js').catch(() => {});
@@ -232,18 +233,51 @@ const markRefreshing = () => root?.toggleAttribute('data-journal-refreshing', re
 let titleText = {full: '', short: ''};
 function fitTitle() {
   const title = $('[data-journal-title]'); if (!title) return;
+  if (titleText.oneLine) { fitWeekHead(title); return; }
   title.textContent = titleText.full;
   if (title.clientWidth && title.scrollWidth > title.clientWidth) title.textContent = titleText.short;
 }
 // 화면 폭이 바뀌거나 홈이 다시 보일 때(숨어 있던 동안은 폭 0) 다시 잰다. 폰 틀은 날짜 칸 폭이 글자와 상관없어(journal.css 바탕 폭 0) 되풀이되지 않는다.
-if (window.ResizeObserver) new ResizeObserver(() => { if (titleText.full) fitTitle(); }).observe($('[data-journal-title]'));
+// 머리줄 자체도 본다: 한 줄 모양에서 날짜가 줄어든 꼴로 멈춘 뒤 폭이 넓어지면(날짜 칸 크기는 그대로) 넓은 꼴로 되돌린다.
+if (window.ResizeObserver) { const watch = new ResizeObserver(() => { if (titleText.full) fitTitle(); }); watch.observe($('[data-journal-title]')); watch.observe($('.journal-head')); }
+// WEEKLY-머리한줄(2026-11-29 사용자 결정 A안, docs/design/approved/org-tab-view-menu.md 'D'): 폰·폴드(앱 폭 884px까지)의 [주간 보고]는
+// 큰 탭 줄 한 줄 오른쪽 끝에 ‹ 11.23–29 › — 날짜는 늘 짧은 꼴(같은 달 '11.23–29', 달이 바뀌면 '11.30–12.6'), [이번 주]는 다른 주를 볼 때만 있다
+// (이번 주면 자리도 없음). 자리·글자 크기는 journal.css, 폭 기준은 org-biz-tabs.mjs 한 곳. PC(885px~)는 지금 모양(긴 날짜 · [이번 주] 늘 있음).
+const oneLineQuery = typeof matchMedia === 'function' ? matchMedia(WEEK_HEAD_ONE_LINE_QUERY) : null;
+const weekOneLine = () => mode === 'week' && !!oneLineQuery?.matches;
+// WEEKLY-머리한줄 ②(검증 '남은 문제' — 폴드 접힘 344 + 큰 글자 + 달이 바뀌는 주 + [이번 주]에서 날짜가 '9…'로 잘림): 한 줄에 다 안 들어가면
+// 이 한 곳에서 차례로 줄인다. 큰 탭 짧은 이름(org-biz-tabs.js, 폭 기준)은 이미 앞 단계이고, 그래도 날짜가 잘리면
+//   ① [이번 주]를 글자 대신 작은 그림 단추(읽는 이름 '이번 주')로 → ② 그래도 잘리면 날짜를 주차 꼴 '40주차'(읽는 글은 날짜 범위 그대로).
+// 주차 꼴은 사업 관리 기간 고르기 '46주차 (11.09~11.15)'와 같은 말이다(날짜를 '9.28–'처럼 자르거나 두 줄로 꺾지 않는다).
+// 매번 넓은 꼴부터 그려 재고 들어가는 첫 꼴에 멈춘다(같은 일 안 — 화면에는 최종 꼴만 보임). 말줄임(…)으로 끝나는 일이 없다.
+const TODAY_ICON = '<svg class="journal-today-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 6h14v13H5zM5 10h14M9 4v4M15 4v4"/><circle cx="12" cy="14.5" r="1.8"/></svg>';
+function setTodayIcon(button, icon) {
+  if (button.hasAttribute('data-journal-today-icon') === icon) return;
+  button.toggleAttribute('data-journal-today-icon', icon);
+  if (icon) { button.innerHTML = TODAY_ICON; button.setAttribute('aria-label', '이번 주'); button.title = '이번 주'; }
+  else { button.textContent = '이번 주'; button.removeAttribute('aria-label'); button.removeAttribute('title'); }
+}
+function fitWeekHead(title) {
+  const button = $('[data-journal-today]'), head = title.closest('.journal-head');
+  const fits = () => title.scrollWidth <= title.clientWidth
+    && (!button || button.hidden || button.getBoundingClientRect().right <= head.getBoundingClientRect().right + 0.5);
+  if (button) setTodayIcon(button, false);
+  title.textContent = titleText.full;
+  if (fits()) return;
+  if (button && !button.hidden) { setTodayIcon(button, true); if (fits()) return; }
+  title.innerHTML = `<span aria-hidden="true">${esc(titleText.week)}</span><span class="a11y-only">${esc(titleText.full)}</span>`;
+}
+oneLineQuery?.addEventListener?.('change', () => { if (mode === 'week') renderWeek(); });
 function renderWeek() {
   const list = weekDays(start), today = todayKey(), last = list[6];
   // HOME-업무일지홈: 머리줄 제목은 [하루]면 고른 날('10월 30일 금요일'), [주간 정리]면 그 주 범위.
-  const first = seoulParts(list[0]), end = seoulParts(last);
-  titleText = mode === 'week'
+  const first = seoulParts(list[0]), end = seoulParts(last), oneLine = weekOneLine();
+  titleText = oneLine ? {full: weekRangeShort(first, end), short: weekRangeShort(first, end), week: weekNumberShort(list[0]), oneLine: true}
+    : mode === 'week'
     ? {full: `${monthDay(list[0])} ~ ${first.month === end.month ? `${end.day}일` : monthDay(last)}`, short: `${first.month + 1}.${first.day} ~ ${end.month + 1}.${end.day}`}
     : {full: longDay(selected), short: `${monthDay(selected)} (${formatSeoulTime(selected, {weekday:'short'})})`};
+  const thisWeekBtn = $('[data-journal-today]');
+  if (thisWeekBtn) { thisWeekBtn.hidden = oneLine && start === weekStart(today); if (!oneLine) setTodayIcon(thisWeekBtn, false); }
   fitTitle();
   days.replaceChildren(...list.map((day, i) => {
     const button = document.createElement('button'), line = lines.get(day);
@@ -1768,7 +1802,8 @@ root.addEventListener('click', event => {
   if (button.matches('[data-journal-date]')) return selectDay(button.dataset.journalDate);
   if (button.matches('[data-journal-prev]')) return moveWeek(-1);
   if (button.matches('[data-journal-next]')) return moveWeek(1);
-  if (button.matches('[data-journal-today]')) return goThisWeek();
+  // WEEKLY-머리한줄: 한 줄 머리에서는 이번 주로 오면 [이번 주]가 없어지므로 초점을 바로 옆 ‹로 옮긴다(초점이 사라지지 않게).
+  if (button.matches('[data-journal-today]')) { goThisWeek(); if (button.hidden) $('[data-journal-prev]')?.focus({preventScroll:true}); return; }
   if (button.matches('[data-journal-connect]')) {
     button.disabled = true;
     void startGoogleLink(button.dataset.journalConnect, rt).catch(() => { button.disabled = false; button.textContent = '다시 눌러 주세요'; });
@@ -1882,7 +1917,9 @@ function enter(detail, want = 'day') {
   else if (!['popstate', 'back'].includes(detail?.source)) selected = todayKey();
   // WEEK-일요일시작: 쪽마다 주 첫날이 달라([하루] 일요일·[주간 보고] 월요일) 고른 날로 그 쪽의 주를 다시 잡는다(뒤로 가기로 쪽만 바뀐 때도).
   start = weekOf(selected);
-  if (switched && fromSide && owner === ownerScope(rt) && linesState === 'ok') {
+  // STAB-흔들림공통 1130: 그 주 한 줄 읽기가 아직 오는 중('loading')이어도 쪽만 바꾼다. 전에는 'ok'만 받아, 읽기가 끝나기 전에 쪽을 바꾸면
+  // 처음 열기(shared)로 떨어져 방문 몫(기억 등)을 다시 읽었다(바쁠 때만 생기는 두 번 읽기). 읽기에 실패한 때만 처음부터 다시 읽는다.
+  if (switched && fromSide && owner === ownerScope(rt) && linesState !== 'failed') {
     // 쪽만 바뀌고 주 첫날만 달라졌으면(일요일 ↔ 월요일) 그 주만 다시 읽는다 — 방문 몫(회의 종류·기억·할 일·기록함·사업 나무)은 다시 읽지 않는다(주 넘기기와 같음).
     if (start !== shownStart) { loadWeek(); return; }
     startWeekReads(); writePlace(); renderMode();

@@ -34,6 +34,22 @@ const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 // The size/name checks and the folder choice live in attach-common.ts so the Claude attach path (mcp-attach.ts) uses the same ones.
 export {NOTE_FILES_FOLDER};
 const characters = (text: string) => [...text].length;
+// PC-끌어놓기세칸 ①(사용자 결정 2026-11-30, docs/design/approved/pc-drop-three-slots.md): 새 행(note_id 없음)을 만들 때만 "dest"로 보낼 곳을 고른다.
+// 허용 목록: forget(잊지 말기 — kind 기본값 basket, 칸이 없을 때와 같음) · note(새 노트 kind=note, 파일은 '노트 첨부').
+// '잡동사니'(자료실 받는 폴더)는 이 함수가 아니라 자료실 길(library-files receive=required)이 받는다. 그 밖의 값·note_id·place와 함께 오면 거절.
+const DESTS = new Set(["forget", "note"]);
+const NOTE_TITLE_MAX = 200;
+// 노트 제목: 보낸 제목(한 줄 1~200자)이 있으면 그대로, 없으면 글 첫 줄(머리표 '#' 뺌) → 첫 파일 이름(app/basket-data.js noteTitleFromText와 같은 규칙).
+export function dropNoteTitle(title: FormDataEntryValue | null, rawText: string, files: File[]): string | null {
+  if (title !== null) {
+    if (typeof title !== "string" || /[\r\n]/.test(title) || !title.trim() || characters(title) > NOTE_TITLE_MAX) return null;
+    return title;
+  }
+  const line = rawText.split(/\r?\n/).map((v) => v.trim()).find(Boolean)?.replace(/^#{1,6}\s+/, "") ||
+    files[0]?.name || "";
+  const cut = [...line].slice(0, NOTE_TITLE_MAX).join("").trim();
+  return cut || null;
+}
 
 export function createBasketHandler(
   admin: UploadAdmin,
@@ -124,6 +140,13 @@ export function createBasketHandler(
       if (place !== null && place !== "board" && place !== "board_file") {
         throw new UploadError(400, "place_invalid", "validate");
       }
+      const destRaw = form.get("dest");
+      if (
+        destRaw !== null &&
+        (typeof destRaw !== "string" || !DESTS.has(destRaw) || noteId !== null || place !== null)
+      ) throw new UploadError(400, "dest_invalid", "validate");
+      const dest = destRaw === "note" ? "note" : "forget";
+      let newTitle: string | null = null;
       let rawText = "";
       let previous: Attachment[] = [];
       let updatedAt = "";
@@ -158,6 +181,11 @@ export function createBasketHandler(
         rawText = raw || "";
         if (characters(rawText) > 20000) {
           throw new UploadError(400, "raw_text_too_long", "validate");
+        }
+        if (dest === "note") {
+          newTitle = dropNoteTitle(form.get("title"), rawText, files);
+          if (!newTitle) throw new UploadError(400, "title_invalid", "validate");
+          noteKind = "note";
         }
       }
       if (previous.length + files.length > MAX_ATTACHMENTS) {
@@ -218,6 +246,7 @@ export function createBasketHandler(
           workspace_id: member.workspace_id,
           raw_text: rawText,
           attachments,
+          ...(newTitle ? { kind: "note", title: newTitle } : {}),
         })
           .select("id").single();
       if (result.error) {

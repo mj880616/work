@@ -38,7 +38,8 @@ test('폰 390: 사업 보고 is the 4th bottom tab, not in the [메뉴] window; 
  await page.locator('#teamView [data-orgbiz-tabs] [data-view="meetings"]').click();
  await expect(page.locator('#meetingsView')).toBeVisible();
  await expect(page.locator('[data-mobile-view-name]')).toHaveText('조직·사업');
- await expect(page.locator('#meetingsView [data-orgbiz-tabs] [data-view="meetings"]')).toHaveText('사업 관리');
+ await expect(page.locator('#meetingsView [data-orgbiz-tabs] [data-view="meetings"]')).toHaveText('사업'); // WEEKLY-머리한줄: 좁은 폭은 짧은 이름
+ await expect(page.locator('#meetingsView [data-orgbiz-tabs] [data-view="meetings"]')).toHaveAccessibleName('사업 관리');
  await expect(page.locator('#meetingsView [data-report-lead]')).toHaveCount(0);
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
 });

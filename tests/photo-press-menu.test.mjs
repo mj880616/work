@@ -169,7 +169,7 @@ test('메뉴 목록: 꾹 누르기 메뉴는 PC 공유 메뉴와 같은 항목([
 });
 
 test('정보수정: 이름 하나, ⋯ 없음, 선 아이콘 공용 부품에 있음, 보이는 조건 그대로(폰 사진·앱 meta·휴지통 아님)', () => {
-  assert.equal(PHOTO_ACT_TEXT.info, '정보수정');
+  assert.equal(PHOTO_ACT_TEXT.info, '정보 수정');
   // PHOTO-아래줄정돈(S49-34): 걸친 아이콘은 버렸다. 정보수정은 아래 줄 [편집 ▾]·[더보기] 안 글자 항목, 우클릭 메뉴는 지금처럼 펼친 목록.
   assert.ok(PHOTO_BAR_MENUS.selectBar.more.includes('info') && PHOTO_BAR_MENUS.viewBar.edit.includes('info') && PHOTO_MENUS.context.includes('info'));
   assert.equal(ACT_ICON.infoEdit, undefined);
