@@ -10,7 +10,7 @@ import {SOURCES, SOURCE_NAME, SHELVES, SHELF_NAME, SYNC_EVERY_MS, SHELF_LIMIT, F
   placeOf, whereOf, cleanQuery, findSummary, errorText, failReason, moveCheck, pickRange, groupBySource, touchedFolders, moveTargetOk,
   trashAsk, writeDoneText, writeErrorText, twinRows, TWIN_LIMIT, xferPlan, xferBig, sameNameRows, sameNameAsk, bigAsk, destTitle, destButton, destName,
   pushRecentDest, recentDestOf, xferLine, xferPercent, xferDoneText, XFER_BIG_HOW,
-  jobsActive, jobReason, jobStatusText, jobLine, jobPercent, jobStrip, jobsTitle, jobAction, jobCancelable, jobsToCancel, dropJobs, mergeJobs, newlyDone, deviceJobOnReopen,
+  jobsActive, jobReason, jobStatusText, jobLine, jobPercent, jobStrip, jobsTitle, jobAction, jobCancelable, jobsToCancel, dropJobs, mergeJobs, newlyDone, deviceStalled, deviceDroppedText, DEVICE_DROPPED_NOTE,
   UPLOAD_BIG_HOW, upDropText, upStartText, uploadPlan, upBig, upSameName, upPiece, upResultId,
   starWant, starLabel, applyStars, boxRows, MEDIA_PREVIEW_MAX, HWP_PREVIEW_MAX, HWP_PREVIEW_PAGES, mediaMime, stepFile, pathCopyText, treeFileSkipText, treeBigAsk, treeDoneText, TREE_MOVE_NOTE,
   TREE_DEV_MOVE_NOTE, treeDevKeptText, treeDevDoneText, LIB_TREE_MAX, LIB_TREE_BYTES, libTreeTooBigText, UPLOAD_MAX_BYTES} from './files-model.mjs';
@@ -111,7 +111,8 @@ installDragEdgeScroll();
 // FILES-통합 2-② 전송 목록(S49-28, 명진 결정 H-4·H-6, 시안 ⑤⑧): 복사와 다른 저장소로 옮기기는 서버 작업표(Edge job_add → app_cloud_jobs)에 한 건 = 한 줄로 넣고
 //   서버가 화면을 닫아도 차례로 잇는다(200MB 넘는 것은 [그래도 보내기]를 누른 것만 10MB 조각씩). 같은 저장소 안 옮기기는 지금처럼 move 한 번.
 //   하단바 위 전송 줄을 누르면 전송 목록(폰: 하단바 위 칸, PC: 오른쪽 아래 작은 칸) — 줄마다 진행 막대·[멈춤]/[이어 하기]/[다시], '모두 멈춤'.
-//   멈춘·실패한 줄은 [취소](확인 한 번, 되돌리기 없음 — 남은 전송만 끝내고 보낸 파일은 그대로), 머리 '멈춘 것 모두 취소'(FILES-전송취소).
+//   멈춘·실패한 줄은 [취소](확인 한 번, 되돌리기 없음 — 남은 전송만 끝내고 보낸 파일은 그대로), 머리 '멈춘 것 모두 취소'(FILES-전송취소, 클라우드 사이 줄만).
+//   기기에서 올리다 멈춘 줄은 목록에 남기지 않는다 — 서버에서 끝내고 한 번만 알림(FILES-기기멈춤줄없앰, deviceStalled).
 //   목록은 서버(job_list)에서 읽어 그린다. 보내는 것이 있는 동안만 2초마다 다시 읽고(화면이 보일 때만), 다시 열면 서버 목록으로 이어 보인다. 기기 저장 없음.
 // FILES-통합 2-③ 두 칸(S49-30, 명진 결정 H-2, 시안 ⑥⑧): 폴드 펼침(600~1199, S51-18 전에는 761~)·PC(1200~)에서 위 줄 [두 칸]. 폴드 펼침은 기본 두 칸, PC는 기본 한 칸(나무·목록·미리보기),
 //   폰(600px 미만)은 늘 한 칸. 켬은 서버 view_prefs.files_two(기기 종류별 · 폭 종류별, files-panes-model.mjs). 상태는 '칸 2개'(state.panes) — 한 칸 화면은 같은 코드로 칸 0 하나만 그린다.
@@ -3345,7 +3346,7 @@ function paintXfer() {
   box.innerHTML = `<span class="fx-xfer-bar" style="width:${s.percent}%"></span><button type="button" class="fx-xfer-go" data-fx-jobs-open aria-haspopup="dialog">`
     + `<span aria-hidden="true">↗</span><b>${esc(s.text)}</b>${s.name ? `<span class="fx-xfer-nm">${esc(s.name)}</span>` : '<span class="fx-xfer-nm"></span>'}`
     + `${s.paused || !s.percent ? '' : `<span class="fx-xfer-pc">${s.percent}%</span>`}<span class="fx-xfer-open">목록 ▸</span></button>`
-    // 멈춤·못 보냄: 줄에서 바로 [다시 시도](서버가 잇는 줄만, 기기 줄은 목록에서 같은 파일을 다시 고름).
+    // 멈춤·못 보냄: 줄에서 바로 [다시 시도](서버가 잇는 줄만 — 멈춘 기기 줄은 목록에 없다).
     + (s.retry?.length ? `<button type="button" class="fx-xfer-retry" data-fx-xfer-retry>다시</button>` : '');
 }
 
@@ -3364,9 +3365,15 @@ function scheduleJobs() {
   clearTimeout(jobTimer);
   if (jobsActive(state.jobs) && visible()) jobTimer = setTimeout(loadJobs, JOB_POLL_MS);
 }
-function setJobs(list) {
-  // 기기 줄(올리기)은 이 탭이 보내는 것만 '보내는 중·기다림'. 다른 탭·닫힌 화면 것은 멈춤으로 본다(H-6, 다시 고르면 이어 올림).
-  list = list.map(j => (j?.origin === 'device' && !upOurs(j.id) ? deviceJobOnReopen(j) : j));
+function setJobs(full) {
+  // FILES-기기멈춤줄없앰: 기기 줄(올리기)은 이 탭이 올리는 것만 목록에 둔다. 이 탭이 쥐지 않은 멈춤·실패 줄은 서버에서 끝내고(devDrop) 빼고,
+  //   기다림·보내는 중 줄(다른 탭일 수 있음)은 끝내지 않고 보이지만 않는다(deviceStalled).
+  const drop = [];
+  const list = full.filter(j => {
+    const how = deviceStalled(j, upOurs(j?.id));
+    if (how === 'drop' && !devDropping.has(j.id)) drop.push(j);
+    return !how;
+  });
   const finished = newlyDone(state.jobs, list), wasActive = state.jobsWere;
   state.jobs = list;
   state.jobsWere = jobsActive(list);
@@ -3374,16 +3381,42 @@ function setJobs(list) {
   for (const j of list) if (j.status === 'queued' || j.status === 'running') jobsSeen.add(j.id);
   paintXfer(); paintJobs();
   scheduleJobs();
+  if (drop.length) devDrop(drop);
   if (finished.length) jobsLanded(finished);
   if (wasActive && !state.jobsWere) {
-    const s = list.filter(j => jobsSeen.has(j.id));
+    // 이 탭에서 올리다 못 보낸 기기 줄도 센다(목록에서는 빠지지만 묶음 끝 알림에는 든다).
+    const s = full.filter(j => jobsSeen.has(j.id));
     jobsSeen.clear();
     const done = s.filter(j => j.status === 'done').length, failed = s.filter(j => j.status === 'failed').length;
+    const failedCloud = s.filter(j => j.status === 'failed' && j.origin !== 'device').length;
     // UX-알림하나로(S59-21): 묶음의 끝은 하단바 위 한 줄 하나(올리는 중 진행과 같은 자리). 기기에서 올린 파일을 맡아(files) 위쪽 올리는 줄은
-    // 그 파일의 '실패'를 따로 그리지 않는다. 까닭과 [다시]는 전송 목록에 있다([전송 목록]으로 연다).
-    if (done || failed) announceDock({text: failed ? `${done ? done + '개 보냄 · ' : ''}${failed}개 못 보냄` : `${done}개 보냄`, note: failed ? '전송 목록에서 까닭을 보고 [다시]를 누를 수 있어요' : '',
-      error: !!failed, ms: failed ? 0 : undefined, files: s.map(j => upFiles.get(j.id)).filter(Boolean), actions: failed ? [{label: '전송 목록', aria: '전송 목록 열기', run: openJobs}] : []});
+    // 그 파일의 '실패'를 따로 그리지 않는다. 클라우드 사이 줄의 까닭과 [다시]는 전송 목록에 있다([전송 목록]으로 연다).
+    if (done || failed) announceDock({text: failed ? `${done ? done + '개 보냄 · ' : ''}${failed}개 못 보냄` : `${done}개 보냄`,
+      note: failed ? (failedCloud ? '전송 목록에서 까닭을 보고 [다시]를 누를 수 있어요' : DEVICE_DROPPED_NOTE) : '',
+      error: !!failed, ms: failed ? 0 : undefined, files: s.map(j => upFiles.get(j.id)).filter(Boolean), actions: failedCloud ? [{label: '전송 목록', aria: '전송 목록 열기', run: openJobs}] : []});
   }
+}
+// FILES-기기멈춤줄없앰: 이 탭이 쥐지 않은 멈춘 기기 줄을 서버에서 끝낸다(이미 있는 job_cancel — 서버가 그 작업공간·그 사람 줄인지 다시 본다).
+//   묻지 않는다(목록에 줄도 단추도 남기지 않음, 되돌리기 없음). 끝낸 줄은 job_list에 다시 오지 않아, 다시 열어도 알리지 않는다.
+//   알림은 한 번: '올리다 멈춘 n개는 목록에서 뺐어요'. 이 탭에서 올리다 못 보낸 줄은 묶음 끝 알림이 이미 알렸으니 세지 않는다.
+//   실패하면(잠시 끊김) 다음에 목록을 읽을 때 다시 보낸다.
+const devDropping = new Set();
+const upHere = new Set(); // 이 탭이 연 기기 줄 id(메모리에만)
+async function devDrop(rows) {
+  const scope = state.scope, ids = rows.map(j => j.id);
+  for (const id of ids) devDropping.add(id);
+  const tell = new Set(rows.filter(j => !(upHere.has(j.id) && j.status === 'failed')).map(j => j.id));
+  try {
+    let gone = [];
+    for (let i = 0; i < ids.length; i += 200) {
+      const d = await rt().api(FN, {method: 'POST', body: {action: 'job_cancel', confirm: true, ids: ids.slice(i, i + 200)}, singleFlight: false, timeoutMs: 30000});
+      gone = gone.concat(Array.isArray(d?.cancelled) ? d.cancelled : []);
+    }
+    for (const id of gone) upFiles.delete(id);
+    if (state.scope !== scope) return;
+    const n = gone.filter(id => tell.has(id)).length;
+    if (n) notify(deviceDroppedText(n), {note: DEVICE_DROPPED_NOTE, record: false});
+  } catch { for (const id of ids) devDropping.delete(id); }
 }
 // 끝난 줄: 받은 곳(·옮기기면 원래 곳) 폴더를 색인에서 다시 읽는다(서버가 끝낼 때 색인에 넣었다).
 async function jobsLanded(list) {
@@ -3414,7 +3447,7 @@ async function addJobs(mode, dest, items) {
 }
 async function jobsDo(action, ids) {
   const scope = state.scope;
-  // 올리기 줄을 멈추면 이 탭이 보내던 조각도 그 자리에서 멈춘다(멈춘 기기 줄은 전송 목록에서 [취소]로 끝낸다 — 같은 파일 다시 선택하기 길은 없앰, FILES-전송취소).
+  // 올리기 줄을 멈추면 이 탭이 보내던 조각도 그 자리에서 멈춘다(멈춘 기기 줄은 이어 갈 수 없어 목록에서 빠진다 — FILES-기기멈춤줄없앰).
   if (action === 'job_pause') {
     const hit = id => !ids || ids.includes(id);
     up.queue = up.queue.filter(q => !hit(q.id));
@@ -3445,8 +3478,6 @@ async function jobsCancel(ids, anchor) {
       gone = gone.concat(Array.isArray(d?.cancelled) ? d.cancelled : []);
     }
     if (state.scope !== scope) return;
-    for (const id of gone) upFiles.delete(id);
-    up.queue = up.queue.filter(q => !gone.includes(q.id));
     setJobs(dropJobs(state.jobs, gone));
     if (gone.length < want.length) loadJobs();
     if (gone.length) notify(one ? '전송을 취소했어요' : `전송 ${gone.length}개를 취소했어요`, {record: false});
@@ -3565,13 +3596,13 @@ async function sendToLibrary(rows) {
 // 파일마다 서버(upload_open)가 작업표 줄(기기 줄)과 그 클라우드의 이어 올리기 자리를 열어 주고, 이 화면이 그 자리로 5MB씩 직접 보낸다(파일이 서버를 거치지 않음).
 // 자리 주소는 그 한 건 응답에만 오고 이 탭 메모리에만 둔다. 조각마다 서버에 보낸 바이트를 알리고(전송 목록 진행), 끝나면 서버가 클라우드에 물어 맞춘 뒤 색인에 넣는다.
 // H-6: 올리는 중 화면을 숨기면 그 자리에서 멈추고(작업표 '일시 정지'), 다시 보이면 쥐고 있던 파일로 남은 조각부터. 탭을 닫으면 멈춤으로 남고,
-//   다시 연 화면에서는 그 줄을 [취소]로 끝낸다(2026-11-29 사용자 "걍 없애" — [이어 업로드]·같은 파일 다시 선택하기 길 없앰).
+//   다시 연 화면은 그 줄을 서버에서 끝내고 목록에 두지 않는다(한 번만 알림 — FILES-기기멈춤줄없앰 2026-11-30, [이어 업로드]는 11-29 "걍 없애").
 // 파일 손잡이(upFiles)는 이 탭 메모리에만 — 기기 저장 없음.
 const upFiles = new Map();
 const up = {queue: [], cur: null, pumping: false, hiddenStop: false};
 // UI-올리기진행표시 ②: 이 탭이 보내는 기기 파일마다 공용 올리는 줄 하나(trackUpload). 맨 위 줄('올리는 중 n개 · 보낸 양/전체 · %')은
 // 이 화면 위쪽(data-fx-uprows), 다른 화면으로 가면 하단바 위 한 줄. %는 조각(5MB) 안에서도 브라우저가 실제로 보낸 양(upload-send.mjs).
-// ✕ = 그 줄 멈춤(전송 목록의 [멈춤]과 같은 서버 요청 — 멈춘 줄은 전송 목록 [취소]로 끝낸다).
+// ✕ = 그 줄 멈춤(전송 목록의 [멈춤]과 같은 서버 요청 — 멈춘 기기 줄은 이어 갈 수 없어 서버에서 끝내고 목록에서 뺀다, devDrop).
 // 숨김·멈춤(작업표 '일시 정지')이 되면 표시만 내린다(다시 보이면 남은 조각부터 새 표시로).
 mountUploadRows(root?.querySelector('[data-fx-uprows]'), {compact: true, has: job => job.fxUp === true});
 function upJob(item) {
@@ -3970,12 +4001,13 @@ async function openUploads(go, dest, {devMove = null, group = null, rows = null}
       if (state.scope !== scope) return opened;
       if (!d?.job?.id) { if (group) group.failed = true; continue; }
       opened++;
+      upHere.add(d.job.id);
+      // 줄을 목록에 그리기 전에 이 탭 큐에 넣는다(이 탭이 쥔 기기 줄만 목록에 남는다 — deviceStalled).
+      if (d.job.status !== 'done') { upFiles.set(d.job.id, f); up.queue.push({id: d.job.id, file: f}); }
       setJobs(mergeJobs(state.jobs, [d.job]));
       if (devMove?.has(f)) upDevMove.set(d.job.id, devMove.get(f));
       if (group) { group.left.add(d.job.id); group.rows.push(rows[i]); upDevMove.set(d.job.id, {group}); }
       if (d.job.status === 'done') { applyWrite(d); devGone(d.job.id); continue; }
-      upFiles.set(d.job.id, f);
-      up.queue.push({id: d.job.id, file: f});
     }
   } finally { if (state.scope === scope) { state.jobsBusy = false; paintBar(); } }
   return opened;

@@ -572,7 +572,7 @@ export function jobLine(j) {
 // 하단바 위 전송 줄: 지금 묶음(가장 오래된 기다림·보내는 중·멈춤 줄 이후에 시작한 것) 기준 'n/N 보내는 중 · 48%'.
 //   보내는 것이 없고 멈춘 것만 있으면 'N개 멈춤', 실패만 남았으면 'N개 못 보냄'. 아무것도 없으면 null(줄 숨김).
 // batch(FILES-옮기기한도없앰 ②) = 서버가 센 이번 묶음 {total, ended}. 폴더째 보내기로 줄이 서버 목록 한도(JOB_LIST_MAX)를 넘으면 받은 줄만으로는
-//   전체를 모르니 그 숫자로 'n/전체'를 쓴다(없으면 받은 줄로 센다). retry = 줄에서 바로 [다시 시도]할 줄 id(서버가 잇는 줄만 — 기기 줄은 목록에서 같은 파일을 다시 고름).
+//   전체를 모르니 그 숫자로 'n/전체'를 쓴다(없으면 받은 줄로 센다). retry = 줄에서 바로 [다시 시도]할 줄 id(서버가 잇는 줄만 — 기기 줄은 잇지 않는다, FILES-기기멈춤줄없앰).
 export function jobStrip(jobs, batch = null) {
   const list = (jobs || []).filter(Boolean);
   const open = list.filter(j => jobActive(j) || j.status === 'paused');
@@ -597,8 +597,8 @@ export function jobsTitle(jobs, batch = null) {
   const m = s && /^(\d+\/\d+)/.exec(s.text);
   return m ? `전송 · ${m[1]}` : '전송';
 }
-// 줄 단추: 기다림·보내는 중 = [멈춤], 멈춤 = [이어 하기], 실패 = [다시]. 기기가 낀 줄(origin device)의 멈춤·실패는 [취소]만(jobCancelable) —
-//   FILES-전송취소 2026-11-29 사용자 결정 "걍 없애": [이어 업로드]·같은 파일 다시 선택하기 길은 없앴다(클라우드 사이 줄의 [이어 하기]·[다시]는 그대로).
+// 줄 단추: 기다림·보내는 중 = [멈춤], 멈춤 = [이어 하기], 실패 = [다시]. 기기가 낀 줄(origin device)은 이 탭이 올리는 동안의 [멈춤]만 —
+//   FILES-전송취소 2026-11-29 사용자 결정 "걍 없애"([이어 업로드] 없앰), FILES-기기멈춤줄없앰 2026-11-30(멈춘 기기 줄은 목록에 남기지 않음, deviceStalled).
 export function jobAction(j) {
   if (!j) return '';
   if (jobActive(j)) return 'pause';
@@ -607,18 +607,29 @@ export function jobAction(j) {
   if (j.status === 'failed') return 'retry';
   return '';
 }
-// FILES-전송취소: 줄 [취소] — 멈춤·실패 줄(이 화면에 그렇게 보이는 줄, 다른 탭의 기기 줄 포함)만. 보내는 중·기다림은 먼저 [멈춤].
-export const jobCancelable = j => !!j && (j.status === 'paused' || j.status === 'failed');
-// 머리 '멈춘 것 모두 취소'가 보낼 줄 id(화면에 멈춤·실패로 보이는 것만 — 이 탭이 올리는 중인 줄은 넣지 않는다).
+// FILES-전송취소: 줄 [취소] — 클라우드 사이(서버가 잇는) 멈춤·실패 줄만. 보내는 중·기다림은 먼저 [멈춤].
+//   기기 줄은 [취소]가 없다(FILES-기기멈춤줄없앰 — 멈추면 목록에서 빠진다).
+export const jobCancelable = j => !!j && j.origin !== 'device' && (j.status === 'paused' || j.status === 'failed');
+// 머리 '멈춘 것 모두 취소'가 보낼 줄 id(화면에 멈춤·실패로 보이는 클라우드 사이 줄만).
 export const jobsToCancel = jobs => (jobs || []).filter(jobCancelable).map(j => j.id);
 // 서버가 끝낸(취소한) 줄을 목록에서 뺀다.
 export function dropJobs(jobs, ids) {
   const gone = new Set(ids || []);
   return gone.size ? (jobs || []).filter(j => !gone.has(j?.id)) : (jobs || []);
 }
-// 노트북·PC(H-6): 기기가 낀 전송(origin device — PC에서 올리기, 2-④)은 화면을 닫으면 '일시 정지'로 남고 다시 열면 남은 조각부터.
-//   다시 열었을 때 그 줄을 어떻게 볼지: 보내는 중이었던 것은 멈춤으로(이 기기가 다시 시작해야 함), 나머지는 그대로.
-export const deviceJobOnReopen = j => j && j.origin === 'device' && jobActive(j) ? {...j, status: 'paused'} : j;
+// FILES-기기멈춤줄없앰(2026-11-30 사용자 결정 "파일을 다시 선택하는 방식이면은 의미가 없다"): 기기에서 올리던 줄(origin device)은
+//   올리던 화면(탭)이 쥔 파일로만 이어 갈 수 있다. 이 탭이 쥐고 있지 않은 기기 줄(ours=false)은 전송 목록·아래 전송 줄에 두지 않는다.
+//   'drop' = 멈춤·실패(서버가 멈췄다고 정한 줄) — 서버에 끝냄(job_cancel, 그 사람·그 작업공간 줄만)을 보내고 목록에서 뺀다(한 번만 알림).
+//   'hide' = 기다림·보내는 중 — 다른 탭이 아직 올리는 중일 수 있어 끝내지 않고 보이지만 않는다
+//     (화면이 닫혔으면 서버 job_list가 3분 뒤 멈춤으로 바꾸고, 그때 'drop').
+//   '' = 그대로(이 탭이 올리는 줄·끝난 줄·클라우드 사이 줄).
+export function deviceStalled(j, ours) {
+  if (!j || j.origin !== 'device' || ours) return '';
+  if (j.status === 'paused' || j.status === 'failed') return 'drop';
+  return jobActive(j) ? 'hide' : '';
+}
+export const deviceDroppedText = n => `올리다 멈춘 ${n}개는 목록에서 뺐어요`;
+export const DEVICE_DROPPED_NOTE = '다시 올리려면 파일을 다시 골라 주세요';
 // 서버 목록을 새것 → 옛것 순서로(서버도 같은 순서로 준다). 같은 id는 새 줄이 이긴다.
 export function mergeJobs(old, fresh) {
   const m = new Map((old || []).map(j => [j.id, j]));
