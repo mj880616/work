@@ -5,7 +5,8 @@ namespace BasketDrop.App;
 /// <summary>
 /// The small drop box that the hot corner opens. It never takes focus (so typing elsewhere is not interrupted), stays
 /// above other windows while open, and accepts files, text and pictures dragged onto it. A click opens the Windows
-/// file picker (<see cref="TrayApp.PickFiles"/>); a double click opens the input window (<see cref="TrayApp.OpenPaste"/>, S69-35). Everything dropped goes through <see cref="DropData.Send"/> and so <see cref="TrayApp.Submit"/>, the same gate as every other entry.
+/// file picker (<see cref="TrayApp.PickFiles"/>); PC-끌어놓기세칸: a drag over it splits it into [노트] [잡동사니] [잊지 말기] and the
+/// row it is dropped on is where it goes; a double click opens the input window (<see cref="TrayApp.OpenPaste"/>, S69-35). Everything dropped goes through <see cref="DropData.Send"/> and so <see cref="TrayApp.Submit"/>, the same gate as every other entry.
 /// Sizes are physical pixels worked out from the monitor's own scale, so it looks the same at 100%, 125% and 150%.
 /// </summary>
 internal sealed class CornerDropForm : Form
@@ -22,6 +23,8 @@ internal sealed class CornerDropForm : Form
     private int _dpi = 96;
     private bool _dragOver;
     private bool _busy;
+    // PC-끌어놓기세칸: the three rows shown while a drag is over the box; the row it is dropped on is where it goes.
+    private readonly DropSlotState _slots = new();
     private readonly System.Windows.Forms.Timer _clickTimer = new();
     private bool _clickPending;
     private Point _clickAt;
@@ -69,6 +72,7 @@ internal sealed class CornerDropForm : Form
         _target = bounds;
         _dpi = dpi;
         _dragOver = false;
+        _slots.Leave();
         _busy = false;
         Bounds = bounds;
         if (!Visible) Visible = true; // ShowWithoutActivation: shown with SW_SHOWNOACTIVATE
@@ -79,6 +83,7 @@ internal sealed class CornerDropForm : Form
     public void HideBox()
     {
         _dragOver = false;
+        _slots.Leave();
         if (_busy) return;
         if (Visible) Visible = false;
     }
@@ -110,6 +115,11 @@ internal sealed class CornerDropForm : Form
         var g = e.Graphics;
         g.SmoothingMode = SmoothingMode.AntiAlias;
         g.Clear(_dragOver ? InkOver : Ink);
+        if (_slots.Split && !_busy)
+        {
+            PaintRows(g);
+            return;
+        }
 
         var inner = new Rectangle(S(8), S(8), Width - S(16), Height - S(16));
         using (var pen = new Pen(_dragOver ? Paper : PaperMuted, Math.Max(1, S(2))) { DashStyle = DashStyle.Dash })
@@ -125,6 +135,31 @@ internal sealed class CornerDropForm : Form
         const TextFormatFlags centered = TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine | TextFormatFlags.EndEllipsis;
         TextRenderer.DrawText(g, title, big, titleBox, Paper, centered);
         if (sub.Length > 0) TextRenderer.DrawText(g, sub, small, subBox, PaperMuted, centered);
+    }
+
+    /// <summary>
+    /// The three rows over the whole box (the same rows <see cref="DropSlots.At"/> hits): the row under the mouse is paper with
+    /// charcoal letters, the others charcoal with paper letters, a thin line between.
+    /// </summary>
+    private void PaintRows(Graphics g)
+    {
+        using var font = new Font("Malgun Gothic", S(15), FontStyle.Regular, GraphicsUnit.Pixel);
+        using var bold = new Font("Malgun Gothic", S(15), FontStyle.Bold, GraphicsUnit.Pixel);
+        using var line = new Pen(PaperMuted, Math.Max(1, S(1)));
+        const TextFormatFlags centered = TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine | TextFormatFlags.EndEllipsis;
+        foreach (var dest in DropSlots.Order)
+        {
+            var (top, height) = DropSlots.Row(dest, Height);
+            var row = new Rectangle(0, top, Width, height);
+            var on = _slots.Hover == dest;
+            if (on)
+            {
+                using var brush = new SolidBrush(Paper);
+                g.FillRectangle(brush, row);
+            }
+            TextRenderer.DrawText(g, SlotWords.Label(dest, _app.JunkLabel), on ? bold : font, row, on ? Ink : Paper, centered);
+            if (dest != DropSlots.Order[^1]) g.DrawLine(line, S(8), row.Bottom - 1, Width - S(8), row.Bottom - 1);
+        }
     }
 
     // ---- click: pick files; double click: the input window ----
@@ -174,11 +209,15 @@ internal sealed class CornerDropForm : Form
 
     // ---- drag and drop ----
 
+    /// <summary>The drag's height inside the box (drag events give screen coordinates).</summary>
+    private int DragY(DragEventArgs e) => PointToClient(new Point(e.X, e.Y)).Y;
+
     protected override void OnDragEnter(DragEventArgs e)
     {
         base.OnDragEnter(e);
         e.Effect = !_busy && DropData.Accepts(e.Data) ? DragDropEffects.Copy : DragDropEffects.None;
         _dragOver = e.Effect != DragDropEffects.None;
+        _slots.Enter(_dragOver, DragY(e), Height);
         Invalidate();
     }
 
@@ -186,12 +225,14 @@ internal sealed class CornerDropForm : Form
     {
         base.OnDragOver(e);
         e.Effect = !_busy && DropData.Accepts(e.Data) ? DragDropEffects.Copy : DragDropEffects.None;
+        if (_slots.Move(DragY(e), Height)) Invalidate();
     }
 
     protected override void OnDragLeave(EventArgs e)
     {
         base.OnDragLeave(e);
         _dragOver = false;
+        _slots.Leave();
         Invalidate();
     }
 
@@ -199,6 +240,7 @@ internal sealed class CornerDropForm : Form
     {
         base.OnDragDrop(e);
         _dragOver = false;
+        var slot = _slots.Drop(DragY(e), Height);
         // Copy what was dropped now, then answer the program it came from at once; any question is asked afterwards
         // so the other program (e.g. Explorer) is not left waiting while a message box is open.
         var items = DropData.Read(e.Data);
@@ -210,14 +252,14 @@ internal sealed class CornerDropForm : Form
         }
         _busy = true;
         Invalidate();
-        BeginInvoke(new Action(() => Send(items)));
+        BeginInvoke(new Action(() => Send(items, slot)));
     }
 
-    private void Send(DroppedItems items)
+    private void Send(DroppedItems items, DropDest? slot)
     {
         try
         {
-            DropData.Send(_app, items, this);
+            DropData.Send(_app, items, this, slot: slot);
         }
         finally
         {
