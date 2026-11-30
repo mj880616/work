@@ -199,9 +199,9 @@ class PhoneFilesRulesTest {
         assertNull(PhoneFilesRules.message("pfiles:write:x"))
         assertNull(PhoneFilesRules.message(null))
         // 열쇠는 켜져 있을 때만.
-        assertEquals("pfiles:state:{\"v\":2,\"write\":true,\"del\":true,\"mv\":true,\"rmdir\":true,\"page\":true,\"can\":true,\"all\":false}", PhoneFilesRules.stateMessage(false, true, key))
-        assertEquals("pfiles:state:{\"v\":2,\"write\":true,\"del\":true,\"mv\":true,\"rmdir\":true,\"page\":true,\"can\":false,\"all\":false}", PhoneFilesRules.stateMessage(true, false, key))
-        assertEquals("pfiles:state:{\"v\":2,\"write\":true,\"del\":true,\"mv\":true,\"rmdir\":true,\"page\":true,\"can\":true,\"all\":true,\"key\":\"$key\"}", PhoneFilesRules.stateMessage(true, true, key))
+        assertEquals("pfiles:state:{\"v\":2,\"write\":true,\"del\":true,\"mv\":true,\"rmdir\":true,\"page\":true,\"apptrash\":true,\"can\":true,\"all\":false}", PhoneFilesRules.stateMessage(false, true, key))
+        assertEquals("pfiles:state:{\"v\":2,\"write\":true,\"del\":true,\"mv\":true,\"rmdir\":true,\"page\":true,\"apptrash\":true,\"can\":false,\"all\":false}", PhoneFilesRules.stateMessage(true, false, key))
+        assertEquals("pfiles:state:{\"v\":2,\"write\":true,\"del\":true,\"mv\":true,\"rmdir\":true,\"page\":true,\"apptrash\":true,\"can\":true,\"all\":true,\"key\":\"$key\"}", PhoneFilesRules.stateMessage(true, true, key))
     }
 
     @Test

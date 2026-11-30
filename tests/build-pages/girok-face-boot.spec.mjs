@@ -57,7 +57,10 @@ async function shownTexts(page, scope = 'body') {
 // NAV-조직사업합침(2026-11-28 사용자 결정 "조직·사업으로 하고 운영자 외 사용자에게도 그렇게 해줘 거래처 활동 말고"): [조직·사업] 메뉴 이름과
 // 그 안 큰 탭 이름(조직 관리·사업 관리)은 WORK ON+ 기본에서도 이 글자다(scripts/girok-words-allow.mjs NAV_ORGBIZ, 쓰는 법 줄 이름 포함). 그 글자를 뺀 나머지만 본다.
 const NAV_KEEP = new Set(['조직·사업', '조직 관리', '사업 관리']);
-const unionOutsideNav = t => FORBIDDEN.test([...NAV_KEEP].reduce((out, k) => out.split(k).join(''), t));
+// WEEKLY-머리한줄(2026-11-29 사용자 결정 A안): 좁은 폭 큰 탭 짧은 이름 '조직'·'사업'(같은 결정의 큰 탭 글자, 읽기 이름은 긴 이름).
+// 글자 전체가 그 이름일 때만 뺀다(다른 글 속 '조직'은 그대로 잡는다).
+const NAV_SHORT = new Set(['조직', '사업']);
+const unionOutsideNav = t => !NAV_SHORT.has(t) && FORBIDDEN.test([...NAV_KEEP].reduce((out, k) => out.split(k).join(''), t));
 async function noUnionWords(page, where) {
   const text = await shownTexts(page);
   const bad = text.filter(unionOutsideNav);

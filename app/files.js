@@ -69,7 +69,7 @@ import {SOURCES_OFF_TEXT} from './source-flags.mjs';
 import {checkFileBase, splitFileName, numberedName, FILE_BASE_MAX} from './file-rename-name.mjs';
 import {bindPaste} from './paste-files.mjs';
 import {createPhoneFiles} from './phone-files.js';
-import {PHONE_SOURCE as PH, phoneTrail, phoneParent, phoneWriteText, PHONE_PAGE, PHONE_LIST_MAX, PHONE_OLD_LIST_TEXT, phoneCountOf, phoneRest, PHONE_SAVE_MAX, PHONE_OLD_APP_TEXT, PHONE_MOVE_TEXT, PHONE_ASK_TEXT, PHONE_CANNOT_TEXT, PHONE_TRASH_BATCH, PHONE_FOLDER_LEFT_NOTE, phoneTrashAsk, phoneFolderDoneText} from './phone-files-model.mjs';
+import {PHONE_SOURCE as PH, phoneTrail, phoneParent, phoneWriteText, PHONE_PAGE, PHONE_LIST_MAX, PHONE_OLD_LIST_TEXT, phoneCountOf, phoneRest, PHONE_SAVE_MAX, PHONE_OLD_APP_TEXT, PHONE_MOVE_TEXT, PHONE_ASK_TEXT, PHONE_CANNOT_TEXT, PHONE_TRASH_BATCH, PHONE_FOLDER_LEFT_NOTE, phoneTrashAsk, phoneFolderDoneText, phoneAppTrashAsk, phoneAppTrashDoneText} from './phone-files-model.mjs';
 import {createPcFiles} from './pc-files.js';
 import {PC_SOURCE as PC, pcTrail, pcStateText, pcOffRowName, pcDeviceOk, pcParent, pcXferWhy, PC_READONLY_TEXT, PC_PREVIEW_TEXT, PC_PREVIEW_BIG_TEXT, PC_PREVIEW_MAX, PC_WRITE_LATER_TEXT, PC_XFER_MAX, PC_FILE_MAX} from './pc-files-model.mjs';
 import {NARROW_QUERY, SPLIT_QUERY} from './screen-width.mjs';
@@ -261,6 +261,8 @@ const fresh = () => ({scope: '', status: null, statusFailed: '', statusWhy: '', 
   photoOpen: new Set(),
   // FILES-폰목록전부: 이 폰 폴더마다 받은 쪽 상태 {counts: 전체 개수 {folders, files, images}|null(옛 앱), next: 다음 쪽 자리|null, more, got: 받은 줄 수}. 화면 메모리만.
   phonePages: new Map(),
+  // PHONE-폴더휴지통(폰 앱 0.5.35+): 이 폰 앱 휴지통 목록 {days, items}|null(옛 앱·아직 모름). 실제 휴지통이 원본(앱이 칸 안 기록을 읽어 줌), 화면 메모리만.
+  phoneTrash: null,
   // FILES-폰폴더위로: 폰 '그 폴더만'에서 들어온 폴더부터 한 단계씩 내려온 길(folder-walk.mjs). ‹·뒤로 키·왼쪽 끝 밀기가 이 길로 한 단계씩 나온다.
   walk: [],
   // S51-22 나무 ⋯ 메뉴: 색을 바꿀 폴더·올릴 폴더(그 메뉴에서 고른 것, 화면 메모리만).
@@ -671,8 +673,11 @@ async function directRead(p, where, scope) {
 async function loadChildren(source, parent) {
   const key = folderKey(source, parent), scope = state.scope;
   try {
-    const rows = source === PH ? await phoneRead(parent) : source === PC ? await pc.list(parent) : await rpc('app_cloud_list', {p_source: source, p_parent_id: parent});
+    // PHONE-폴더휴지통: 이 폰 맨 위를 읽을 때 앱 휴지통 목록도 함께 받아 상자를 한 번에 그린다('휴지통 n' 줄이 늦게 끼어들지 않게).
+    const [rows, ptrash] = await Promise.all([source === PH ? phoneRead(parent) : source === PC ? pc.list(parent) : rpc('app_cloud_list', {p_source: source, p_parent_id: parent}),
+      source === PH && !parent ? phone.trashList() : null]);
     if (state.scope !== scope) return;
+    if (source === PH && !parent) state.phoneTrash = ptrash;
     const all = Array.isArray(rows) ? rows : [];
     state.children.set(key, all.filter(r => r.is_folder));
     state.files.set(key, all.filter(r => !r.is_folder && !isLockedItem(r)));
@@ -1231,7 +1236,27 @@ function pcFolderRowHtml(r, curKey) {
     more: full ? {attrs: {'data-fx-tmenu': r.key, 'data-fx-tin': folderKey(r.source, r.parentId)}, label: `${r.name} 폴더 메뉴`} : null});
 }
 // S69-62 휴지통 보기: 구글 드라이브·원드라이브 상자 맨 아래 회색 '휴지통' 줄(공용 ftTrashRowHtml). 누르면 그 클라우드 휴지통 창(files-trash.js).
-const trashRowHtml = source => (SOURCES.includes(source) ? ftTrashRowHtml({attrs: {'data-fx-cloud-trash': source, 'aria-haspopup': 'dialog'}, label: '휴지통'}) : '');
+// PHONE-폴더휴지통: 이 폰 상자 맨 아래 '휴지통 n'(앱 휴지통, 비어 있으면 줄 없음). 누르면 이 폰 휴지통 창(files-trash.js openPhoneTrash).
+const phoneTrashN = () => (state.phoneTrash?.items || []).length;
+const trashRowHtml = source => (SOURCES.includes(source) ? ftTrashRowHtml({attrs: {'data-fx-cloud-trash': source, 'aria-haspopup': 'dialog'}, label: '휴지통'})
+  : source === PH && phoneTrashN() ? ftTrashRowHtml({attrs: {'data-fx-phone-trash': '', 'aria-haspopup': 'dialog'}, label: '휴지통', count: phoneTrashN(), countLabel: `${phoneTrashN()}개`}) : '');
+// 앱 휴지통 목록을 다시 받아 나무를 다시 그린다(폴더 [삭제]·복구·영구 삭제 뒤).
+async function reloadPhoneTrash() {
+  const scope = state.scope, d = await phone.trashList();
+  if (state.scope !== scope) return d;
+  state.phoneTrash = d;
+  paintTree();
+  return d;
+}
+async function openPhoneTrashSheet(anchor) {
+  let mod;
+  try { mod = await import('./files-trash.js'); } catch { notify('휴지통을 열지 못했어요. 다시 해 주세요.', {error: true, record: false}); return; }
+  mod.openPhoneTrash({anchor, phone, data: state.phoneTrash, errorText: code => phoneWriteText(code),
+    onChanged: async ({restored = [], list = null} = {}) => {
+      if (list) { state.phoneTrash = list; paintTree(); } else await reloadPhoneTrash();
+      if (restored.length) await phoneRefresh([...new Set(restored.map(p => phoneParent(p)))]);
+    }});
+}
 async function openTrash(source, anchor) {
   let mod;
   try { mod = await import('./files-trash.js'); } catch { notify('휴지통을 열지 못했어요. 다시 해 주세요.', {error: true, record: false}); return; }
@@ -2624,6 +2649,8 @@ async function trashRows(rows, anchor) {
     if (list.some(r => r.source !== PH)) { notify('폰 파일과 클라우드 파일은 따로 휴지통으로 보내 주세요', {record: false}); return; }
     const rmdir = phone.state.rmdir === true;
     const folders = list.filter(r => r.is_folder), files = list.filter(r => !r.is_folder), dirs = new Set(files.map(r => phoneParent(r.item_id)));
+    // PHONE-폴더휴지통(사용자 결정 2026-11-30, 폰 앱 0.5.35+): 폴더는 폴더째 앱 휴지통(이름 바꾸기 한 번 — 안을 읽지 않는다). 파일은 지금처럼 안드로이드 휴지통.
+    if (folders.length && phone.state.apptrash === true) { await phoneAppTrashRows(folders, files, anchor); return; }
     if (folders.length) {
       const scope = state.scope;
       state.busy = '폴더 안 파일을 세는 중'; paintBar();
@@ -2684,6 +2711,45 @@ async function trashRows(rows, anchor) {
     }
   }
   notify(writeDoneText('trash', {done, failed}), {error: !!failed, record: false});
+}
+// PHONE-폴더휴지통: 확인 한 번 → 고른 파일은 안드로이드 휴지통(지금 길), 고른 폴더는 폴더째 앱 휴지통 → 나무에서 바로 빠짐 + 알림 [되돌리기](원래 자리로).
+async function phoneAppTrashRows(folders, files, anchor) {
+  const ask = phoneAppTrashAsk({folders: folders.map(r => r.name), files: files.length});
+  if (!(await confirmDelete({undo: false, ask: () => askConfirm(anchor, {text: ask.text, note: ask.note, ok: '삭제', danger: true})}))) return;
+  let fileDone = 0, stopped = false;
+  for (let i = 0; i < files.length; i += PHONE_TRASH_BATCH) {
+    const part = files.slice(i, i + PHONE_TRASH_BATCH);
+    const d = await phoneOp({op: 'trash', paths: part.map(r => r.item_id)}, `휴지통으로 보내는 중 (${fileDone}/${files.length})`);
+    if (!d) { stopped = true; break; }
+    fileDone += d.count;
+    if (d.error) { stopped = true; break; }
+  }
+  if (stopped) { if (fileDone) await phoneRefresh([...new Set(files.map(r => phoneParent(r.item_id)))], {gone: files.map(rowKey)}); return; }
+  const ids = [], moved = [];
+  let why = '';
+  for (let i = 0; i < folders.length; i += PHONE_TRASH_BATCH) {
+    const part = folders.slice(i, i + PHONE_TRASH_BATCH);
+    const d = await phoneOp({op: 'apptrash', paths: part.map(r => r.item_id)}, '휴지통으로 보내는 중', {quiet: true});
+    if (!d) break;
+    why ||= d.error || '';
+    ids.push(...d.ids);
+    moved.push(...part);
+  }
+  // 못 옮긴 폴더가 있으면 어느 것인지는 다시 읽은 폴더 목록이 맞춘다(사라진 줄 표시는 다 옮겼을 때만 먼저).
+  const all = ids.length >= folders.length;
+  const dirs = new Set([...files, ...folders].map(r => phoneParent(r.item_id)));
+  await phoneRefresh([...dirs], {gone: [...files, ...(all ? folders : [])].map(rowKey)});
+  if (all) for (const f of folders) state.children.delete(folderKey(PH, f.item_id));
+  await reloadPhoneTrash();
+  if (!ids.length) { notify(phoneWriteText(why || 'write'), {error: true, record: false}); return; }
+  const names = moved.slice(0, ids.length).map(r => r.name);
+  const text = phoneAppTrashDoneText({names, failed: folders.length - ids.length}) + (fileDone ? ` · 파일 ${fileDone}개 폰 휴지통으로` : '');
+  notify(text, {error: !all, note: !all && why ? phoneWriteText(why) : '', label: text, undo: async () => {
+    const d = await phone.op({op: 'restore', ids});
+    await reloadPhoneTrash();
+    await phoneRefresh([...dirs]);
+    if (!d.ok) notify(phoneWriteText(d.error), {error: true, record: false});
+  }});
 }
 // 잘라 붙이기·복사해 붙이기(PC Ctrl+X·Ctrl+C → 폴더를 열고 Ctrl+V / [여기로 옮기기·여기에 복사]).
 function cutRows(rows, mode = 'move') {
@@ -4387,6 +4453,7 @@ root?.addEventListener('click', event => {
     return;
   }
   if (b.matches('[data-fx-cloud-trash]')) { void openTrash(b.dataset.fxCloudTrash, b); return; } // S69-62 휴지통 보기
+  if (b.matches('[data-fx-phone-trash]')) { void openPhoneTrashSheet(b); return; } // PHONE-폴더휴지통 이 폰 앱 휴지통
   if (b.matches('[data-fx-box-tog]')) { toggleBoxShut('files', b.dataset.fxBoxTog); paintTree(); return; } // S52-14: 상자 접힘은 서버 view_prefs.box_shut(기기 종류별, box-fold.js)
   if (b.matches('[data-fx-tmore]')) { state.more.add(b.dataset.fxTmore); paintTree(); return; }
   if (b.matches('[data-fx-recent-more]')) { state.recentAll = !state.recentAll; paintTree(); return; }

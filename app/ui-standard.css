@@ -2107,6 +2107,9 @@ button.ds-chip:is([aria-pressed="true"],[aria-checked="true"]){ color:var(--ds-s
    묶음 모양·고른 칸 색·굵기는 위 기본 그대로, 누르는 범위(::after·--ds-seg-hit)도 그대로. 이 클래스를 단 곳만 바뀐다. */
 .ds-seg.ds-seg-sm{ --ds-seg-hit:calc((var(--kptu-touch-target,44px) - var(--ds-compact-height-sm)) / 2); height:calc(var(--ds-compact-height-sm) + var(--ds-seg-hit) * 2); }
 .ds-seg.ds-seg-sm button.ds-seg-btn{ min-width:var(--ds-compact-height-sm); height:var(--ds-compact-height-sm); padding:0 calc(var(--ds-seg-inset) * 2); }
+/* 좁은 판(.ds-seg-tight, WEEKLY-머리한줄 2026-11-29): 칸 높이는 그대로, 칸 안 좌우 여백·최소 폭만 좁게 — 좁은 폰에서 큰 탭 옆에 다른 줄 묶음(주간 보고 ‹ 날짜 ›)을
+   한 줄에 두는 곳. 언제 붙이는지는 그리는 곳이 정한다(org-biz-tabs.js — 짧은 이름 폭 SHORT_TAB_QUERY일 때). */
+.ds-seg.ds-seg-tight button.ds-seg-btn{ min-width:var(--ds-compact-height); padding:0 var(--kptu-space-2); }
 /* 붙은 두 칸(.ds-seg-group, 예: 홈 [업데이트 ▾])은 한 칸처럼: 앞 칸을 고르면 두 칸을 함께 고른 바탕으로. */
 .ds-seg-group{ display:flex; align-items:center; flex:none; }
 .ds-seg button.ds-seg-btn:is([aria-pressed="true"],[aria-selected="true"],[aria-checked="true"]),.ds-seg-group:has(> button.ds-seg-btn:is([aria-pressed="true"],[aria-checked="true"])) > button.ds-seg-btn{ z-index:1; background:var(--ds-pick-bg); color:var(--ds-pick-ink); }

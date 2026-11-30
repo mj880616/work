@@ -44,7 +44,8 @@ test.describe('비슷한 것 찾기 폰 390',()=>{
     await expect(more.locator('.cfm-row')).toContainText('가상 국토부 협의'); // 이제 10월 것이 다른 날
     await find.fill('');
     await expect(more).toBeHidden();
-    expect(await marked(page)).toEqual([]);
+    // 칠하기는 그리기가 끝난 다음 틀에서 한 번(screen-find.js schedulePaint): 칸을 비운 뒤 지워진 모양이 될 때까지 본다(STAB-흔들림공통 1130).
+    await expect.poll(()=>marked(page)).toEqual([]);
     expect(await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(1);
     expect(errors).toEqual([]);
   });
