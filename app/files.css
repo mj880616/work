@@ -230,8 +230,17 @@
 .fx-view-tog svg { grid-area:1 / 1; flex:none; }
 .fx-view-tog[data-fx-view="one"] .fx-two-ic, .fx-view-tog[data-fx-view="two"] .fx-one-ic { display:none; }
 @media (min-width:600px) { .fx-two-ic { transform:rotate(90deg); } }
-/* 폰 틀 폴드(600px~, 탭 줄은 폰 틀에서만 이 줄에 있다): 탭이 같은 줄에 서면 위치 길이 남은 폭만 쓴다(줄어들며 … — 정렬·[새 폴더]·[올리기]·출처·보기는 그대로). */
-@media (min-width:600px) { #appView #filesView .fx-top:has(> .menu-sub-tabs) > .fx-crumb { flex:1 1 0; } }
+/* 폰 틀 폴드(600px~, 탭 줄은 폰 틀에서만 이 줄에 있다): 폰(~599px)과 같은 두 줄 — 첫 줄 = 탭 · (두 칸이면 ◫) · 출처 그림 단추 · 보기 단추,
+   둘째 줄 = 위치 길 · 정렬 · [새 폴더] · [올리기]. 위치 길을 탭 옆에 끼우면 '원드라이브'가 32px로 눌려 글자가 잘렸다(LAYOUT-폭별검사 WL 파일 600). */
+@media (min-width:600px) {
+  #appView #filesView .fx-top:has(> .menu-sub-tabs) { row-gap:6px; }
+  #appView #filesView .fx-top:has(> .menu-sub-tabs)::before { content:""; order:3; flex:0 0 100%; height:0; }
+  #appView #filesView .fx-top:has(> .menu-sub-tabs) > :is(.fx-tree-tog, .fx-srcs, .fx-view-tog) { order:2; }
+  #appView #filesView .fx-top:has(> .menu-sub-tabs) > .fx-srcs { margin-left:auto; }
+  #appView #filesView .fx-top:has(> .menu-sub-tabs) > .fx-crumb { order:3; flex:1 1 120px; }
+  #appView #filesView .fx-top:has(> .menu-sub-tabs) > .fx-sort { order:4; margin-left:auto; }
+  #appView #filesView .fx-top:has(> .menu-sub-tabs) > :is(.fx-mkdir, .fx-upload) { order:5; }
+}
 .fx-listcol { position:relative; }
 .fx[data-fx-two] .fx-main { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); align-items:stretch; }
 /* LIB-두칸아래여백 같은 종류(S60-13): [파일] 두 칸도 두 칸 높이를 긴 쪽에 맞추고 목록 아래 줄 두 개쯤(60px) 비운다(칸 상자는 그대로 블록 — 칸 안 스크롤 길 files-pane-scroll 유지). 빈 자리는 칸 상자라 반대 칸에서 끌어 놓으면 그 칸의 지금 폴더. */
