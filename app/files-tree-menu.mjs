@@ -37,7 +37,9 @@ const SECOND = ['pin', 'unpin', 'star', 'unstar', 'color', 'up', 'down']; // 둘
 //   그 칸에만 있던 동작을 파일 줄 메뉴로 옮긴다 — 첫 묶음 [열기] 다음에 클라우드 파일은 [새 창에서 열기]·[받기]·(share면)[공유], 이 폰 파일은 [받기]·(share면)[공유],
 //   내 PC 파일은 [이 PC에서 열기]·[탐색기에서 위치]. 폴더 줄에는 없다. share = 화면이 공유 창을 띄울 수 있나.
 // goto(S61-12 LIB-최근폴더로가기): '최근' 상자 파일 줄이면 맨 위 [폴더로 가기](그 파일이 든 폴더로 들어가 그 줄 강조). 폴더 줄에는 없다.
-export function treeMenuItems(row, {phoneWrite = false, pcWrite = false, pcEdit = false, sibIndex = -1, sibCount = 0, pinned = null, copyPath = false, zip = false, goto = false, select = false, detail = false, share = false} = {}) {
+// direct(S73-121 FILES-누르면열기, 명진 11/30 "옆에 ...도 있으니 아예 저런게 안떴으면 함"): 상세 창이 없는 곳(폰·폴드·좁은 PC·두 칸)은 [열기]가 곧 새 창·이 PC에서 열기라
+//   [새 창에서 열기]·[이 PC에서 열기]를 되풀이하지 않는다(받기·공유·탐색기에서 위치는 그대로).
+export function treeMenuItems(row, {phoneWrite = false, pcWrite = false, pcEdit = false, sibIndex = -1, sibCount = 0, pinned = null, copyPath = false, zip = false, goto = false, select = false, detail = false, share = false, direct = false} = {}) {
   if (!row || !row.source) return [];
   const folder = !!row.is_folder, ids = goto && !folder ? ['goto'] : [];
   let off = '';
@@ -67,7 +69,7 @@ export function treeMenuItems(row, {phoneWrite = false, pcWrite = false, pcEdit 
     ids.push(row.starred ? 'unstar' : 'star', 'trash');
   }
   if (detail && !folder && ids.includes('open')) {
-    const extra = row.source === 'pc' ? ['pcopen', 'reveal'] : [...(CLOUD.includes(row.source) ? ['ext'] : []), 'save', ...(share ? ['share'] : [])];
+    const extra = row.source === 'pc' ? [...(direct ? [] : ['pcopen']), 'reveal'] : [...(CLOUD.includes(row.source) && !direct ? ['ext'] : []), 'save', ...(share ? ['share'] : [])];
     ids.splice(ids.indexOf('open') + 1, 0, ...extra);
   }
   // 폴더는 첫 줄 [이 폴더로 들어가기](T5) 바로 다음, 파일은 맨 위([폴더로 가기]가 있으면 그다음).
@@ -80,4 +82,8 @@ export function treeMenuItems(row, {phoneWrite = false, pcWrite = false, pcEdit 
   const sorted = ids.map((id, i) => ({id, i})).sort((a, b) => group(a.id) - group(b.id) || rank(a.id, a.i) - rank(b.id, b.i)).map(x => x.id);
   return sorted.map((id, i) => ({id, label: TREE_MENU_LABEL[id], ...(DETAIL_ICON[id] ? {icon: DETAIL_ICON[id]} : {}), ...(id === 'trash' ? {last: true, ...(off ? {off} : {})} : {}), ...(id === 'color' ? {popup: true} : {}),
     ...(i && group(id) === 2 && group(sorted[i - 1]) !== 2 ? {sep: true} : {})}));
+}
+// S73-121: 파일 줄 ⋯ 메뉴 맨 위 작은 회색 한 줄 — 위치 · 크기 · 바뀐 날(예전 상세 창의 정보 줄). 빈 값은 빼고 잇는다.
+export function fileInfoLine({where = '', size = '', time = ''} = {}) {
+  return [where, size, time].map(x => String(x || '').trim()).filter(x => x && x !== '-' && x !== '—').join(' · ');
 }

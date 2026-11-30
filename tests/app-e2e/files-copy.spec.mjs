@@ -241,10 +241,10 @@ test('폴드 884: [옮기기] → 받을 곳 창, 같은 이름이 둘이면 한
   await expect(page.locator('body')).toContainText('3개 옮김');
   expect(server.items.filter(i => i.parent_id === 'OD!1' && !i.trashed).map(i => i.name).sort())
     .toEqual(['가짜 2026', '가짜 계획안.hwpx', '가짜 메모 (2).txt', '가짜 메모.txt', '가짜 안내문 (2).pdf', '가짜 안내문.pdf', '가짜 예산표.xlsx'].sort());
-  // 미리보기 [복사] 단추도 같은 창.
+  // 줄 우클릭 메뉴 [복사]도 같은 창(S73-121: 폴드 상세 창은 없어지고 그 동작은 줄 메뉴에).
   await treeGo(page, 'od', 'OD!1');
-  await row(page, 'od:OD!12').click();
-  await root(page).locator('[data-fx-prev] [data-fx-copy-one]').click();
+  await row(page, 'od:OD!12').click({ button: 'right' });
+  await page.locator('#rowMenu').getByRole('button', { name: '복사', exact: true }).click();
   await expect(sheet(page).locator('#fxDestTitle')).toHaveText('1개 복사할 곳');
   await shot(page, 'files-copy-sheet-884');
   await sheet(page).locator('[data-fx-dest-close]').click();

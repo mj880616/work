@@ -98,7 +98,7 @@ const addPhoto = server => {
   server.items.push({ ...base, item_id: 'OD!33', parent_id: 'OD!1', name: '가짜 회견.png', mime: 'image/png', size_bytes: 2048, modified_at: '2026-10-07T01:00:00Z', starred: true });
 };
 
-test('파일 412: 폰 나무 \'최근\' 상자의 사진은 맨 아래 [사진 2], 누르면 그 자리에 작은 그림', async ({page}) => {
+test('파일 412: 폰 나무 \'최근\' 상자의 사진은 맨 아래 [사진 2], 누르면 그 자리에 작은 그림', async ({page, context}) => {
   test.setTimeout(90000);
   const { errors, server } = await start(page, 412);
   addPhoto(server);
@@ -116,9 +116,13 @@ test('파일 412: 폰 나무 \'최근\' 상자의 사진은 맨 아래 [사진 2
   const tile = box.locator('[data-photo-tile="od:OD!33"]');
   await expect(tile.locator('img')).toBeVisible();
   await shot(page, 'files-recent-open-412');
-  // 그림 누르기 = 미리보기.
+  // 그림 누르기 = 바로 열기(S73-121 FILES-누르면열기 — 상세 창 없이 클라우드 보기 주소를 새 창으로).
+  await context.route('https://example.org/**', r => r.fulfill({ status: 200, contentType: 'text/html', body: '<p>가짜</p>' }));
+  const popup = context.waitForEvent('page');
   await tile.locator('[data-fx-tfile]').click();
-  await expect(page.locator('#filesRoot [data-fx-prev] .fx-pv-imgbox')).toHaveAttribute('data-img-state', 'shown');
+  await expect.poll(async () => (await popup).url()).toBe('https://example.org/fake-open');
+  expect(server.calls.filter(c => c.action === 'open-url').at(-1).body).toEqual({ action: 'open-url', source: 'od', id: 'OD!33' });
+  await expect(page.locator('#filesRoot [data-fx-prev]')).toBeHidden();
   expect(await noWideScroll(page)).toBe(true);
   expect(errors).toEqual([]);
 });

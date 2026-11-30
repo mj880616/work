@@ -38,7 +38,7 @@ import {createAnchoredMenu, keepMenus} from './anchored-menu.js';
 import {openRowMenu, appMenuPoint, rowMenuFollower} from './row-menu.js';
 import {sbActHtml, sbCloseHtml} from './select-bar-model.mjs';
 import {fitSelectBar} from './select-bar.js'; // UI-고르기막대(S69-85): 고르기 막대 한 줄 맞추기
-import {treeMenuItems} from './files-tree-menu.mjs';
+import {treeMenuItems, fileInfoLine} from './files-tree-menu.mjs';
 import {flashRow} from './goto-folder.mjs'; // LIB-최근폴더로가기(S61-12): '최근' 줄 [폴더로 가기] 뒤 그 줄 강조
 import {lastClean, lastPut, lastStart} from './files-last-model.mjs';
 import {zipPlan, zipName, zipBusyText, zipDoneText} from './files-zip-model.mjs';
@@ -1540,8 +1540,8 @@ function treeMenu(b) {
   const sib = r.is_folder && SOURCES.includes(r.source) ? treeSibs(r.source, inKey) : [];
   // S70-30: 고를 수 있는 나무 줄(한 칸 화면의 나무 — 꾹 누르기·Ctrl+클릭으로 고르는 그 줄)이면 [선택] = 그 줄을 고른 채 고르기 막대.
   const pick = treePickKey(b.closest('.ft-row')?.querySelector('[data-fx-tog], [data-fx-tfile], .ft-main[data-fx-go]'));
-  const items = treeMenuItems(r, {phoneWrite: phoneWrite(), pcWrite: pcWrite(), pcEdit: pcEdit(), copyPath: canCopyPath(), sibIndex: sib.indexOf(r.item_id), sibCount: sib.length, pinned: pinState(r), goto: inKey === 'recent', select: !!pick, detail: menuDetail(), share: canShare()});
-  openRowMenu(b, {key, label: r.name, items, note: r.source === PC && !pcWrite() ? PC_READONLY_TEXT : '', run: id => { if (id === 'select') { holdPickRow(pick); return; } if (!offStop(items, id)) treeAct(id, r, inKey, liveMenuButton(key, b)); }});
+  const items = treeMenuItems(r, {phoneWrite: phoneWrite(), pcWrite: pcWrite(), pcEdit: pcEdit(), copyPath: canCopyPath(), sibIndex: sib.indexOf(r.item_id), sibCount: sib.length, pinned: pinState(r), goto: inKey === 'recent', select: !!pick, detail: true, direct: menuDirect(), share: canShare()});
+  openRowMenu(b, {key, label: r.name, info: rowInfo(r), items, note: r.source === PC && !pcWrite() ? PC_READONLY_TEXT : '', run: id => { if (id === 'select') { holdPickRow(pick); return; } if (!offStop(items, id)) treeAct(id, r, inKey, liveMenuButton(key, b)); }});
 }
 // S53-10 메뉴 모양 통일: 흐린 항목(off — 지금은 지울 수 없는 줄의 [휴지통])을 누르면 지우지 않고 이유·할 일 한 줄만.
 function offText(code) {
@@ -1567,7 +1567,7 @@ async function copyPath(r) {
 const liveMenuButton = (key, b) => (b?.isConnected ? b : root?.querySelector(`[data-fx-tmenu="${CSS.escape(key)}"]`) || b);
 async function treeAct(id, r, inKey, anchor) {
   const key = rowKey(r), here = {source: r.source, parent: r.item_id};
-  if (id === 'open') { openPreview(r); return; }
+  if (id === 'open') { openFile(r); return; }
   if (id === 'goto') { await gotoFolder(r); return; }
   // S70-72: PC 넓은 폭 상세 칸에서 옮겨 온 동작(상세 칸의 [열기]·[이 PC에서 열기]·[탐색기에서 위치]·[받기]·[공유]와 같은 함수).
   if (id === 'ext' || id === 'pcopen') { await openCloud(r); return; }
@@ -1992,8 +1992,31 @@ const overlayPreview = () => !WIDE.matches || two();
 // S70-72: PC 넓은 폭 한 칸 보기의 오른쪽에 붙은 상세 칸(덮지 않는 칸). 접힘은 서버 view_prefs.files_prev_shut(적용 전에는 이번 접속만).
 const dockedPreview = () => !overlayPreview() && !PHONE.matches;
 const prevShut = () => !!viewPrefs.getFilesPrevShut?.();
-// 마우스 PC(폰·손가락 화면이 아닌 곳)의 줄 우클릭·⋯ 메뉴에는 상세 칸에만 있던 [새 창에서 열기]·[받기]·[공유]·[이 PC에서 열기]·[탐색기에서 위치]를 더한다. 폰은 지금 그대로(상세 칸 동작 줄이 있다).
-const menuDetail = () => !PHONE.matches && !TOUCH.matches;
+// S73-121 FILES-누르면열기(명진 11/30 "옆에 ...도 있으니 아예 저런게 안떴으면 함"): 덮는 상세 창(폰·폴드·좁은 PC·두 칸)은 없앴다.
+//   파일 줄 누르기 = [열기](openFile) — 손가락 화면은 한 번 누르기, 마우스 화면은 두 번 누르기(한 번은 고르기만). 폴더 줄은 그대로 들어가기·펼치기.
+//   상세 창에 있던 동작(받기·공유·업무 자료로·이름·복사·옮기기·휴지통·별표)은 모두 줄 ⋯·우클릭 메뉴에, 정보(위치·크기·바뀐 날)는 그 메뉴 맨 위 회색 한 줄.
+//   PC 넓은 폭 한 칸 보기의 오른쪽 정보 칸(dockedPreview, S70-72 명진 결정)은 그대로 둔다 — 누르면 고르고 오른쪽에 정보·보기만.
+//   이 폰 파일은 밖에서 여는 길이 없어 [열기] = 보기 칸(이름·보기만, 정보·단추 줄 없음)이다.
+const tapOpens = () => PHONE.matches || TOUCH.matches;
+const menuDirect = () => !dockedPreview();
+function openFile(r) {
+  if (!r || r.is_folder) return;
+  if (dockedPreview() || r.source === PH) { void openPreview(r); return; }
+  void openCloud(r);
+}
+// 줄을 눌렀을 때: PC 넓은 폭은 오른쪽 정보 칸, 손가락 화면은 바로 열기, 마우스 덮는 칸 화면은 고르기만(두 번 누르기가 열기).
+function fileTap(r) { if (dockedPreview() || tapOpens()) openFile(r); }
+// ⋯ 메뉴 맨 위 정보 한 줄(위치 · 크기 · 바뀐 날).
+function rowWhere(r) {
+  const at = state.panes.find(q => q.where?.source === r.source && !q.query && !q.where?.shelf && (q.rows || []).some(x => rowKey(x) === rowKey(r)));
+  if (at) return trailNames(r.source, at.trail).join(' › ');
+  if (r.folder_path) return pathText(r.source, r.folder_path);
+  // 나무 줄은 위치 글이 없을 수 있어 읽어 둔 부모 폴더 이름을 따라 올라간다(40단계까지).
+  const names = [];
+  for (let id = r.parent_id, n = 0; id && n < 40; n++) { const f = state.treeRows.get(`${r.source}:${id}`); if (!f) break; names.unshift(f.name); id = f.parent_id; }
+  return pathText(r.source, names.join(' › '));
+}
+const rowInfo = r => (r && !r.is_folder ? fileInfoLine({where: rowWhere(r), size: sizeText(r.size_bytes), time: fullTime(r.modified_at)}) : '');
 const PV_FOLD_HTML = '<button type="button" class="fx-pv-fold" data-fx-pv-fold aria-expanded="true" aria-label="상세 칸 접기" title="상세 칸 접기">›</button>';
 const PV_UNFOLD_HTML = '<button type="button" class="fx-pv-fold fx-pv-unfold" data-fx-pv-fold aria-expanded="false" aria-label="상세 칸 펼치기" title="상세 칸 펼치기">‹</button>';
 function setPrevShut(on) {
@@ -2015,7 +2038,7 @@ function selectRow(key, {show = true} = {}) {
   const p = P();
   p.sel = key;
   for (const b of paneEl(p)?.querySelectorAll('[data-fx-row]') || []) b.setAttribute('aria-selected', String(b.dataset.fxRow === key || p.picked.has(b.dataset.fxRow)));
-  if (show && !r.is_folder) openPreview(r);
+  if (show && !r.is_folder) fileTap(r);
 }
 // 줄 바이트: 클라우드는 Edge(thumb·media·preview), 이 폰은 앱 다리(폰 안에서 읽음). range = 앞 몇 바이트만(글 미리보기).
 async function rowBlob(r, what, {range = 0} = {}) {
@@ -2187,7 +2210,7 @@ function paintPreview() {
   // S70-72 FILES-상세칸정리(명진 11/26 08:50 "우클릭하면 메뉴가 나오기 때문에 … 오른쪽 상세화면에서 메뉴가 불필요" · "펼쳤다 닫았다할 수있게"):
   // PC 넓은 폭 한 칸 보기의 오른쪽 상세 칸(dockedPreview)은 정보만(이름·★·보기·위치·크기·바뀐 날·종류) — 동작은 줄 우클릭·⋯ 메뉴(listMenu)가 맡는다.
   // 칸 머리 [›]로 접으면 얇은 띠에 [‹](펼치기)만 그리고 목록이 넓어진다. 접힘은 서버 view_prefs.files_prev_shut(모든 기기 같음, 기기 저장 없음).
-  // 덮는 칸(폰·폴드·좁은 PC·두 칸)은 목록이 가려 우클릭할 줄이 없으니 지금처럼 아래 동작 줄을 둔다.
+  // S73-121: 덮는 칸(폰·폴드·좁은 PC·두 칸)은 이 폰 파일 보기만 연다 — 이름·보기만(정보·같은 파일·동작 줄 없음, 모두 줄 ⋯ 메뉴에).
   const dock = dockedPreview(), shut = dock && prevShut(), look = shut ? 'shut' : dock ? 'dock' : 'over';
   if (shut) root.dataset.fxPrevShut = '1'; else delete root.dataset.fxPrevShut;
   if (shut) {
@@ -2196,8 +2219,7 @@ function paintPreview() {
     return;
   }
   const foldBtn = dock ? PV_FOLD_HTML : '';
-  const r = p.row, at = state.panes.find(q => q.where?.source === r.source && !q.query && !q.where?.shelf && q.rows.some(x => rowKey(x) === p.key));
-  const where = at ? trailNames(r.source, at.trail).join(' › ') : pathText(r.source, r.folder_path);
+  const r = p.row, where = rowWhere(r);
   let view = '';
   if (p.kind === 'image') view = '<div class="fx-pv-imgbox" data-fx-img></div>';
   else if (p.status === 'wait') view = barHtml(); // 미리보기 칸 맨 위 가는 줄(칸 한가운데 회색 막대가 아니라)
@@ -2216,14 +2238,11 @@ function paintPreview() {
   box.dataset.fxKey = p.key; box.dataset.fxLook = look;
   if (r.source === PC) {
     // 내 PC 미리보기(S52-43 ① FILES-내PC쓰기): 사진·PDF·글은 클라우드와 같은 보기 칸(바구니 문에서 화면 메모리로 읽음), 그 밖은 이름·크기만.
-    //   아래 줄: [이 PC에서 열기][탐색기에서 위치] + (0.4.0+) [복사][옮기기] + (0.5.0+) [이름][휴지통] — 클라우드와 같은 항목.
+    //   동작([이 PC에서 열기]·[탐색기에서 위치]·복사·옮기기·이름·휴지통)은 줄 ⋯·우클릭 메뉴(S70-72·S73-121).
     const big = p.big || (p.kind === 'none' && ['image', 'pdf'].includes(previewKind(r)) && Number(r.size_bytes) > PC_PREVIEW_MAX && pc.canXfer);
     box.innerHTML = `<div class="fx-pv-head"><button type="button" class="fx-back" data-fx-close aria-label="미리보기 닫기">‹</button><span class="fx-pv-nm">${esc(r.name)}</span>${foldBtn}</div>`
       + `<div class="fx-pv-view">${p.kind === 'none' ? `<p class="fx-pv-note">${esc(p.big ? p.bigText : big ? PC_PREVIEW_BIG_TEXT : PC_PREVIEW_TEXT)}</p>` : view}</div>`
-      + `<dl class="fx-pv-meta"><dt>위치</dt><dd>${esc(where)}</dd><dt>크기</dt><dd>${esc(sizeText(r.size_bytes))}</dd><dt>바뀐 날</dt><dd>${esc(fullTime(r.modified_at))}</dd><dt>종류</dt><dd>${esc(kindLabel(r))}</dd></dl>`
-      + (dock ? '' : '<div class="fx-pv-acts"><button type="button" class="secondary" data-fx-open>이 PC에서 열기</button><button type="button" class="secondary" data-fx-pc-reveal>탐색기에서 위치</button>'
-      + (pcWrite() ? '<button type="button" class="secondary" data-fx-copy-one>복사</button><button type="button" class="secondary" data-fx-cut-one>옮기기</button><button type="button" class="secondary" data-fx-tolib-one>업무 자료로 보내기</button>' : '')
-      + (pcEdit() ? '<button type="button" class="secondary" data-fx-rename-one>이름</button><button type="button" class="danger" data-fx-trash-one>휴지통</button>' : trashOff(PV_TRASH_HTML, 'pc')) + '</div>');
+      + (dock ? metaHtml(r, where) : '');
     if (p.doc) { p.host = null; drawPages(p, Math.max(PDF_FIRST_PAGES, p.want || 0)); }
     const pcImg = box.querySelector('[data-fx-img]');
     if (pcImg) {
@@ -2235,11 +2254,9 @@ function paintPreview() {
   }
   const mine = r.source === PH;
   box.innerHTML = `<div class="fx-pv-head"><button type="button" class="fx-back" data-fx-close aria-label="미리보기 닫기">‹</button><span class="fx-pv-nm">${esc(r.name)}</span>`
-    + (mine ? '' : `<button type="button" class="mini fx-star-btn${r.starred ? ' on' : ''}" data-fx-star-one aria-pressed="${!!r.starred}" aria-label="${r.starred ? '별표 빼기' : '별표'}" title="${r.starred ? '별표 빼기' : '별표'}">${starFace(r.starred)}</button>`) + foldBtn + '</div>'
+    + (mine || !dock ? '' : `<button type="button" class="mini fx-star-btn${r.starred ? ' on' : ''}" data-fx-star-one aria-pressed="${!!r.starred}" aria-label="${r.starred ? '별표 빼기' : '별표'}" title="${r.starred ? '별표 빼기' : '별표'}">${starFace(r.starred)}</button>`) + foldBtn + '</div>'
     + `<div class="fx-pv-view">${view}</div>`
-    + `<dl class="fx-pv-meta"><dt>위치</dt><dd>${esc(where)}</dd><dt>크기</dt><dd>${esc(sizeText(r.size_bytes))}</dd><dt>바뀐 날</dt><dd>${esc(fullTime(r.modified_at))}</dd><dt>종류</dt><dd>${esc(kindLabel(r))}</dd></dl>`
-    + '<div class="fx-pv-twins" data-fx-twins hidden></div>'
-    + (dock ? '' : previewActsHtml(r, mine));
+    + (dock ? metaHtml(r, where) + '<div class="fx-pv-twins" data-fx-twins hidden></div>' : '');
   paintTwins();
   if (p.doc) { p.host = null; drawPages(p, Math.max(PDF_FIRST_PAGES, p.want || 0)); }
   // 사진: 공용 그림 칸(img-slot.js) — 받는 중 회색, 못 받으면 ↻(그 사진만 다시 받기).
@@ -2250,18 +2267,8 @@ function paintPreview() {
     else if (p.status === 'fail') slotFailed(imgBox, () => { if (state.preview === p) { dropPreview(); openPreview(r); } }, p.err);
   }
 }
-// 덮는 상세 칸(폰·폴드·좁은 PC·두 칸)의 아래 동작 줄. PC 넓은 폭 오른쪽 칸(dockedPreview)에는 그리지 않는다 — 같은 동작이 줄 우클릭·⋯ 메뉴에 있다(S70-72).
-function previewActsHtml(r, mine) {
-  return `<div class="fx-pv-acts">${mine ? '' : '<button type="button" class="secondary" data-fx-open>열기</button>'}<button type="button" class="secondary" data-fx-down>받기</button>`
-    + (canShare() ? '<button type="button" class="secondary fx-share" data-fx-share>공유</button>' : '')
-    + (r.library_doc_id ? `<button type="button" class="secondary" data-fx-library="${esc(r.library_doc_id)}">업무 자료에서 보기</button>` : '<button type="button" class="secondary" data-fx-tolib-one>업무 자료로 보내기</button>')
-    // 폰 파일: [클라우드에 복사] + (앱 3-③ 판이면) 옮기기·이름·휴지통. 폰에 쓸 수 있으면 받을 곳에 이 폰도 있어 [복사](S53-8).
-    + (mine ? `<button type="button" class="secondary" data-fx-copy-one>${phoneWrite() ? '복사' : '클라우드에 복사'}</button>`
-      + (phoneWrite() ? '<button type="button" class="secondary" data-fx-cut-one>옮기기</button>' : '')
-      + (phoneWrite() ? '<button type="button" class="secondary" data-fx-rename-one>이름</button>' + PV_TRASH_HTML : trashOff(PV_TRASH_HTML, 'ph')) + '</div>'
-      : `<button type="button" class="secondary" data-fx-rename-one>이름</button><button type="button" class="secondary" data-fx-copy-one>복사</button><button type="button" class="secondary" data-fx-cut-one>옮기기</button>`
-      + PV_TRASH_HTML + '</div>');
-}
+// PC 넓은 폭 오른쪽 정보 칸의 정보 줄(위치·크기·바뀐 날·종류).
+const metaHtml = (r, where) => `<dl class="fx-pv-meta"><dt>위치</dt><dd>${esc(where)}</dd><dt>크기</dt><dd>${esc(sizeText(r.size_bytes))}</dd><dt>바뀐 날</dt><dd>${esc(fullTime(r.modified_at))}</dd><dt>종류</dt><dd>${esc(kindLabel(r))}</dd></dl>`;
 // ⑦ 같은 파일(같은 해시): 색인 표를 로그인 토큰으로 읽는다(owner + files일 때만 읽히는 RLS). 미리보기 아래 작은 줄, 누르면 그 폴더로.
 async function loadTwins(p) {
   const r = p.row;
@@ -2391,13 +2398,18 @@ const UNPICK_HTML = sbCloseHtml('data-fx-unpick');
 const renameHtml = keys => sbActHtml({attrs: 'data-fx-rename', icon: 'rename', label: `이름${keys ? ' (F2)' : ''}`, rank: 40});
 const starHtml = p => sbActHtml({attrs: 'data-fx-star', icon: 'star', label: starLabel(pickedRows(p)).replace(/^[☆★]\s*/, ''), rank: 20}); // 별 모양은 아이콘이 맡는다
 const countHtml = (text, title = '') => `<span class="fx-bar-t kptu-sb-count"${title ? ` title="${esc(title)}"` : ''}>${esc(text)}</span>`;
-// S53-12 메뉴 모양 통일(⋯ 메뉴와 같은 규칙): 고르기 막대·미리보기 아래 줄의 [휴지통]도 지금 못 보내면(폰에 쓸 수 없음 'ph' · 바구니 PC 앱이 휴지통을 모름 'pc')
+// S53-12 메뉴 모양 통일(⋯ 메뉴와 같은 규칙): 고르기 막대의 [휴지통]도(S73-121: 미리보기 아래 줄은 없앰) 지금 못 보내면(폰에 쓸 수 없음 'ph' · 바구니 PC 앱이 휴지통을 모름 'pc')
 // 숨기지 않고 흐리게(aria-disabled) 두고, 누르면 이유·할 일 한 줄(offText — ⋯ 메뉴의 흐린 [휴지통]과 같은 글). 실제로 막는 것은 지금처럼 앱·바구니 문이다.
 //   흐린 단추는 같은 자리의 켜진 [휴지통] 글을 그대로 쓰고 표시만 더한다(모양을 새로 만들지 않음).
 const trashHtml = (keys = false) => sbActHtml({attrs: 'data-fx-trash', icon: 'trash', label: `휴지통${keys ? ' (Del)' : ''}`, danger: true});
 const PH_TRASH_HTML = trashHtml();
-const PV_TRASH_HTML = '<button type="button" class="danger" data-fx-trash-one>휴지통</button>';
-const trashOff = (html, code) => html.replace(/data-fx-trash(?:-one)?(?=[\s>])/, m => `${m} aria-disabled="true" data-fx-off="${code}"`);
+const trashOff = (html, code) => html.replace(/data-fx-trash(?=[\s>])/, m => `${m} aria-disabled="true" data-fx-off="${code}"`);
+// S73-121: 손가락 화면의 목록 줄(⋯가 없는 줄 — 폰·폴드 두 칸·찾기 결과)은 상세 창이 없어졌으니, 파일 하나를 고르면 막대 ⋯ 안에 [받기]·[공유](상세 창에 있던 것).
+const oneFileHtml = p => {
+  const rows = tapOpens() ? pickedRows(p) : [];
+  if (rows.length !== 1 || rows[0].is_folder || rows[0].source === PC) return '';
+  return sbActHtml({attrs: 'data-fx-save-one', label: '받기', more: true}) + (canShare() ? sbActHtml({attrs: 'data-fx-share-one', label: '공유', more: true}) : '');
+};
 const sendButtonsHtml = (i, off, keys) => ['copy', 'move'].map(m => sbActHtml({attrs: `data-fx-send="${m}"${off}`, icon: m === 'copy' ? 'copy' : 'send', label: `${sendLabel(i, m, VERT())}${keys ? (m === 'copy' ? ' (F5)' : ' (F6)') : ''}`, rank: m === 'copy' ? 5 : 10})).join('');
 // S69-89 UI-고르기모드통일(명진 11/25): 고른 줄이 있으면(= 고르기 모드) 폰·브라우저 뒤로가기 한 번 = 고른 것을 모두 풀고 이 화면에 그대로(공용 select-mode.js createBackLayer).
 // 열린 메뉴·창은 라우터 겹 차례대로 먼저 닫힌다. 옮기는 중(state.busy)에는 풀지 않고 겹으로 돌아간다.
@@ -2447,7 +2459,7 @@ function paintBarNow() {
     bar.innerHTML = UNPICK_HTML + countHtml(`${n}개 · ${SOURCE_NAME[PH]}`)
       + (two() ? sbActHtml({attrs: `data-fx-send="copy"${off}`, icon: 'copy', label: sendLabel(i, 'copy', VERT()), rank: 5})
         + (phoneWrite() ? sbActHtml({attrs: `data-fx-send="move"${off}`, icon: 'send', label: sendLabel(i, 'move', VERT()), rank: 10}) : '')
-        : sbActHtml({attrs: 'data-fx-copy', icon: 'copy', label: phoneWrite() ? '복사' : '클라우드에 복사', rank: 5}) + (phoneWrite() ? sbActHtml({attrs: 'data-fx-cut', icon: 'move', label: '옮기기', rank: 10}) : '')) + TOLIB_BTN
+        : sbActHtml({attrs: 'data-fx-copy', icon: 'copy', label: phoneWrite() ? '복사' : '클라우드에 복사', rank: 5}) + (phoneWrite() ? sbActHtml({attrs: 'data-fx-cut', icon: 'move', label: '옮기기', rank: 10}) : '')) + TOLIB_BTN + oneFileHtml(p)
       + (phoneWrite() ? (n === 1 ? renameHtml(false) : '') + PH_TRASH_HTML : trashOff(PH_TRASH_HTML, 'ph'));
     return;
   }
@@ -2458,12 +2470,12 @@ function paintBarNow() {
     const why = dest ? pcWhy(pickedRows(p), dest) : `${side(i ^ 1)} 칸에서 받을 폴더를 여세요`;
     const off = why ? ` disabled title="${esc(why)}"` : '';
     bar.innerHTML = UNPICK_HTML + countHtml(`${n}개 (${side(i)})`) + enterPickedHtml(p) + sendButtonsHtml(i, off, keys)
-      + TOLIB_BTN + (n === 1 ? renameHtml(keys) : '') + lookButtonsHtml(p) + starHtml(p) + trashHtml(keys);
+      + TOLIB_BTN + (n === 1 ? renameHtml(keys) : '') + lookButtonsHtml(p) + starHtml(p) + oneFileHtml(p) + trashHtml(keys);
     return;
   }
   // 시안 ③: '✕ N개 · [복사] [옮기기] [자료실로] [이름] [별표] [휴지통]'(쓰지 않는 ⋯는 두지 않는다 — ⋯는 폭이 모자랄 때만).
   bar.innerHTML = UNPICK_HTML + countHtml(`${n}개`) + enterPickedHtml(p) + COPY_CUT_HTML + TOLIB_BTN
-    + (n === 1 ? renameHtml(false) : '') + lookButtonsHtml(p) + starHtml(p) + PH_TRASH_HTML;
+    + (n === 1 ? renameHtml(false) : '') + lookButtonsHtml(p) + starHtml(p) + oneFileHtml(p) + PH_TRASH_HTML;
 }
 // UI-폴더줄크기(S69-99): 손가락 화면·좁은 폭 목록 칸(⋯가 없는 줄 — 폰 두 칸·좁은 폴드)에서 폴더 하나를 꾹 눌러(마우스는 Ctrl+누르기·우클릭) 고르면 막대 첫 단추 [들어가기](전의 두 손가락 벌리기 대신).
 // ⋯가 있는 줄(나무·'그 폴더만')은 ⋯ 첫 줄 [이 폴더로 들어가기], PC는 우클릭 같은 메뉴.
@@ -4532,7 +4544,7 @@ root?.addEventListener('click', event => {
   if (b.matches('[data-fx-cut]')) { openDest('move', pickedRows()); return; }
   if (b.matches('[data-fx-rename]')) { renameRow(pickedRows()[0], b); return; }
   if (b.matches('[data-fx-look]')) { lookDo(b.dataset.fxLook, b); return; }
-  if (b.matches('[data-fx-trash],[data-fx-trash-one]') && b.dataset.fxOff) { notify(offText(b.dataset.fxOff) || '지금은 할 수 없어요', {record: false}); return; }
+  if (b.matches('[data-fx-trash]') && b.dataset.fxOff) { notify(offText(b.dataset.fxOff) || '지금은 할 수 없어요', {record: false}); return; }
   if (b.matches('[data-fx-trash]')) { trashRows(pickedRows(), b); return; }
   if (b.matches('[data-fx-unpick]')) { unpick(); return; }
   if (b.matches('[data-fx-paste]')) { const d = hereDest(); if (state.clip && d) pasteClip(d, b); return; }
@@ -4555,7 +4567,7 @@ root?.addEventListener('click', event => {
   if (b.matches('[data-fx-tmore]')) { state.more.add(b.dataset.fxTmore); paintTree(); return; }
   if (b.matches('[data-fx-recent-more]')) { state.recentAll = !state.recentAll; paintTree(); return; }
   if (b.matches('[data-fx-recent-fold]')) { toggleRecentFolded('files'); paintTree(); root?.querySelector('[data-fx-recent-fold]')?.focus({preventScroll: true}); return; }
-  if (b.matches('[data-fx-tfile]')) { const r = state.treeRows.get(b.dataset.fxTfile); if (r) openPreview(r); return; }
+  if (b.matches('[data-fx-tfile]')) { const r = state.treeRows.get(b.dataset.fxTfile); if (r) fileTap(r); return; }
   if (b.matches('[data-fx-tmenu]')) { treeMenu(b); return; }
   if (b.matches('[data-fx-boxmenu]')) { boxMenu(b); return; }
   if (b.matches('[data-fx-enter-picked]')) { const q = P(), r = pickedRows(q)[0]; if (r?.is_folder) { unpick(q); goFolder(r.source, r.item_id, q, {down: focusBox(q)}); } return; }
@@ -4579,19 +4591,8 @@ root?.addEventListener('click', event => {
   if (b.matches('[data-fx-close]')) { closePreview(); return; }
   if (b.matches('[data-fx-pv-fold]')) { setPrevShut(b.getAttribute('aria-expanded') === 'true'); return; }
   if (b.matches('[data-fx-more-pages]')) { const p = state.preview; if (p?.doc) drawPages(p, p.shown + PDF_FIRST_PAGES); return; }
-  const p = state.preview;
-  if (b.matches('[data-fx-open]') && p) { openCloud(p.row); return; }
-  if (b.matches('[data-fx-pc-reveal]') && p?.row?.source === PC) { pcOpen(p.row, {reveal: true}); return; }
-  if (b.matches('[data-fx-down]') && p) { download(p.row); return; }
-  if (b.matches('[data-fx-share]') && p) { download(p.row, {share: true}); return; }
-  if (b.matches('[data-fx-rename-one]') && p) { renameRow(p.row, b); return; }
-  // 미리보기 [복사]·[옮기기]: 두 칸이고 반대 칸이 폴더를 열었으면 그리로 바로, 아니면 받을 곳 창.
-  if (b.matches('[data-fx-cut-one]') && p) { const d = oppDest(); if (d) { closePreview(); moveRows([p.row], d, b); } else openDest('move', [p.row]); return; }
-  if (b.matches('[data-fx-copy-one]') && p) { const d = oppDest(); if (d) { closePreview(); xferRun('copy', [p.row], d); } else openDest('copy', [p.row]); return; }
-  if (b.matches('[data-fx-trash-one]') && p) { trashRows([p.row], b); return; }
-  if (b.matches('[data-fx-library]')) { openLibraryDoc(b.dataset.fxLibrary); return; }
-  if (b.matches('[data-fx-tolib-one]') && state.preview) { sendToLibrary([state.preview.row]); return; }
   if (b.matches('[data-fx-tolib]')) { sendToLibrary(pickedRows()); return; }
+  if (b.matches('[data-fx-save-one], [data-fx-share-one]')) { const r = pickedRows()[0]; if (r && !r.is_folder) void download(r, {share: b.matches('[data-fx-share-one]')}); return; }
   // FILES-빈폴더줄(S70-70): 나무 안 '불러오지 못했어요 [다시]' — 그 폴더 안만 다시 읽는다(맨 위면 클라우드 바로 읽기까지).
   if (b.matches('[data-fx-tree-retry]')) {
     const key = b.closest('[data-fx-fail-key]')?.dataset.fxFailKey || '';
@@ -4627,9 +4628,11 @@ if (root) bindFolderPinch(root, {enabled: () => !state.xfer && !lookPinch});
 if (root) bindEdgeBack(root.closest('.view-panel') || root, {
   enabled: () => solo() && state.panes[0].pane === 'list' && !!state.panes[0].where && !state.preview && !state.xfer && !state.panes[0].picked.size,
   onBack: () => focusUp()});
+// 두 번 누르기 = 새 창·이 PC에서 열기(마우스 화면). 손가락 화면은 한 번 누르기가 이미 열었으니 두 번 열지 않는다.
 root?.addEventListener('dblclick', event => {
-  const b = event.target.closest('[data-fx-row]');
-  const r = b && rowByKey(b.dataset.fxRow);
+  if (tapOpens()) return;
+  const b = event.target.closest('[data-fx-row], [data-fx-tfile]');
+  const r = b && (b.dataset.fxRow ? rowByKey(b.dataset.fxRow) : state.treeRows.get(b.dataset.fxTfile));
   if (r && !r.is_folder) openCloud(r);
 });
 bindHeadSort(root, (key, b) => onHeadSort(key, b)); // 위 누르기 듣기(지금 칸 정하기) 다음에 단다
@@ -4770,8 +4773,8 @@ function listMenu(b, event) {
   // S52-44 ⑤: 이 줄을 포함해 여러 개 골랐으면 [여러 개 받기](파일만 zip 하나로).
   const p = P(), many = p.picked.has(key) && p.picked.size > 1 ? pickedRows(p) : [];
   // S70-30 FILES-선택드래그(명진 11/24 "파일에 선택 만들어줘"): 첫 묶음 맨 위 [선택] = 이 줄을 고른 채 고르기 막대(공용 holdPick — 이미 골랐으면 그대로).
-  const items = treeMenuItems(r, {phoneWrite: phoneWrite(), pcWrite: pcWrite(), pcEdit: pcEdit(), copyPath: canCopyPath(), pinned: pinState(r), zip: many.some(x => !x.is_folder), select: true, detail: menuDetail(), share: canShare()}).map(it => (it.id === 'only' ? {...it, id: 'go', label: FOLDER_ENTER_LABEL} : it));
-  return openRowMenu(b, {key: 'list:' + key, title: r.name, items, at, note: r.source === PC && !pcWrite() ? PC_READONLY_TEXT : '',
+  const items = treeMenuItems(r, {phoneWrite: phoneWrite(), pcWrite: pcWrite(), pcEdit: pcEdit(), copyPath: canCopyPath(), pinned: pinState(r), zip: many.some(x => !x.is_folder), select: true, detail: true, direct: menuDirect(), share: canShare()}).map(it => (it.id === 'only' ? {...it, id: 'go', label: FOLDER_ENTER_LABEL} : it));
+  return openRowMenu(b, {key: 'list:' + key, title: r.name, info: rowInfo(r), items, at, note: r.source === PC && !pcWrite() ? PC_READONLY_TEXT : '',
     run: id => { if (offStop(items, id)) return; if (id === 'select') { if (i >= 0) setCur(i); holdPickRow(key); return; } if (id === 'go') goFolder(r.source, r.item_id, P(), {down: focusBox(P())}); else if (id === 'zip') void zipDownload(many); else void treeAct(id, r, '', b.isConnected ? b : root?.querySelector(`[data-fx-row="${CSS.escape(key)}"]`) || b); }});
 }
 // PC: 줄을 폴더(목록의 폴더 줄·나무의 폴더)로 끌어 놓아 옮기기. 끈 줄이 고른 것 안이면 고른 것 모두.
