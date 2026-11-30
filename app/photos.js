@@ -1307,8 +1307,9 @@ function paintStars() {
 // ---- 빠른 이동 막대(오른쪽 끝, [사진]에서 달이 둘 이상일 때) ----
 // PHOTO-연도막대겹침(S49-45): 막대는 위 두 줄(보기 칩·출처 버튼 줄) 아래부터 시작하고, 연도 글자는 겹치지 않는 해만 보인다.
 // 삼성·아이폰 갤러리처럼 스크롤하면 손잡이가 나타나 잠시 뒤 사라지고(PC는 마우스를 대면), 끌면 옆에 '2025년 10월' 말풍선이 뜨며 놓으면 그 달로 간다.
-// 손잡이·막대는 누르는 폭 44px 이상(CSS), 이 막대 위에서는 아래 사진이 열리지 않는다(막대가 위에서 받는다).
-const RAIL_THUMB_H = 44, RAIL_AWAKE_MS = 1800;
+// S73-128 PHOTO-막대누르기통과(표준 J4): 누르기를 받는 것은 깨어 있는 손잡이(누르는 영역 폭 64px·높이 44px+위아래 12px)와 그 말풍선·가로 줄뿐이다.
+// 막대 빈 곳·연도 글자·숨은 막대는 누르기를 받지 않아 아래 사진이 열린다(삼성·아이폰 갤러리). 손잡이도 끌어야 건너뛰고, 한 번 누르기만으로는 건너뛰지 않는다.
+const RAIL_THUMB_H = 44, RAIL_AWAKE_MS = 1800, RAIL_MOVE_PX = 6;
 let railSleepT = 0, railHover = false;
 function railWake(ms = RAIL_AWAKE_MS) {
   if (rail.hidden) return;
@@ -1332,7 +1333,7 @@ function paintRail() {
   const on = tab === 'all' && level === 'day' && anyUse() && bar.length > 1 && !select.active && listSort() === DEFAULT_SORT;
   rail.hidden = !on;
   rail.querySelectorAll('.photos-rail-year').forEach(el => el.remove());
-  if (!on) { railStop(); rail.classList.remove('is-awake'); markOff(); return; }
+  if (!on) { railStop(); railHover = false; rail.classList.remove('is-awake'); markOff(); return; }
   if (!railDrag) placeRail(); // 잡고 있는 동안은 막대 자리도 손가락 아래 그대로(놓은 뒤 다시 그릴 때 맞춘다)
   // PHOTO-연월이동 A: 막대 옆 연도 눈금(해마다 한 번, 그 해 가장 최근 달 자리). 눈금은 읽어 주는 말에서 뺀다. 겹치는 해는 생략(yearLabels).
   const h = rail.getBoundingClientRect().height;
@@ -1341,7 +1342,7 @@ function paintRail() {
   const at = bar.find(m => m.key === top) || bar[0];
   // 잡고 있는 동안 목록이 다시 그려져도(더 받기·달 눈금 도착·창 크기) 손잡이·말풍선은 손가락 자리 그대로 — 놓은 뒤에만 지금 달로.
   if (railDrag) railPoint({clientY:railDrag.y}); else railAt(bar.indexOf(at));
-  railWake(RAIL_AWAKE_MS + 700);
+  // 다시 그리기만으로는 손잡이를 깨우지 않는다(S73-128: 열자마자·더 받을 때마다 깨면 넘기기 전 오른쪽 줄 사진 누르기를 손잡이가 가로챘다).
 }
 // 손잡이를 막대 위 y(px)에 둔다(위·아래 끝에서 삐져나오지 않게). 위치 줄·연월 이름표는 손잡이 가운데 높이.
 const thumbTo = px => {
@@ -1379,12 +1380,14 @@ function showBubble(m, y) {
 const railPoint = e => {
   const m = railMonth(e.clientY); if (!m || !railDrag) return;
   if (m.key !== railDrag.key && railDrag.key) navigator.vibrate?.(6);
+  if (Math.abs(e.clientY - railDrag.y0) > RAIL_MOVE_PX) railDrag.moved = true;
   railDrag.key = m.key; railDrag.y = e.clientY; showBubble(m, e.clientY);
 };
 rail.addEventListener('pointerdown', e => {
-  if (e.button > 0) return;
+  if (e.button > 0 || e.target === rail) return; // 막대 자체는 누르기를 받지 않는다(CSS pointer-events:none) — 손잡이·말풍선·가로 줄만
+  if (!rail.classList.contains('is-awake') && !rail.matches(':focus-visible')) return;
   e.preventDefault(); rail.setPointerCapture?.(e.pointerId);
-  railDrag = {key:'', y:e.clientY, id:e.pointerId};
+  railDrag = {key:'', y:e.clientY, y0:e.clientY, moved:false, id:e.pointerId};
   rail.classList.add('is-drag'); railPoint(e); railWake();
 });
 rail.addEventListener('pointermove', e => { if (railDrag && e.pointerId === railDrag.id) railPoint(e); });
@@ -1394,15 +1397,22 @@ function railStop(jump = false) {
   railDrag = null; rail.classList.remove('is-drag');
   if (!rail.hidden) placeRail();
   if (rail.hasPointerCapture?.(m.id)) rail.releasePointerCapture(m.id);
-  markOn(); if (jump && m.key) jumpMonth(m.key); railWake();
+  markOn(); if (jump && m.moved && m.key) jumpMonth(m.key); railWake();
 }
 const railOwn = e => railDrag && e.pointerId === railDrag.id;
 rail.addEventListener('pointerup', e => { if (railOwn(e)) railStop(true); });
 rail.addEventListener('pointercancel', e => { if (railOwn(e)) railStop(); });
 rail.addEventListener('lostpointercapture', e => { if (railOwn(e)) railStop(); });
-rail.addEventListener('click', e => { e.preventDefault(); e.stopPropagation(); }); // 막대 위 누르기는 아래 사진을 열지 않는다
-rail.addEventListener('pointerenter', e => { if (e.pointerType !== 'mouse') return; railHover = true; railWake(); });
-rail.addEventListener('pointerleave', () => { railHover = false; railWake(); });
+rail.addEventListener('click', e => { e.preventDefault(); e.stopPropagation(); }); // 손잡이를 누른 뒤의 click은 아래 사진으로 가지 않는다
+// PC(마우스): 막대 자리(잠들면 오른쪽 16px, 깨면 64px)에 마우스를 대면 깨어 있다. 막대가 누르기를 받지 않으므로 창 전체의 마우스 움직임으로 잰다.
+const railFine = matchMedia('(hover:hover) and (pointer:fine)');
+const railHoverSet = on => { if (on === railHover) return; railHover = on; railWake(); };
+window.addEventListener('pointermove', e => {
+  if (e.pointerType !== 'mouse' || rail.hidden || railDrag || !railFine.matches) return;
+  const r = rail.getBoundingClientRect();
+  railHoverSet(e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top - 12 && e.clientY <= r.bottom + 12);
+}, {passive:true});
+document.documentElement.addEventListener('mouseleave', () => railHoverSet(false));
 rail.addEventListener('focus', () => railWake(6000));
 // 스크롤하면 손잡이가 나타나고 지금 보는 달 자리로 간다.
 let railScrollRaf = 0;
