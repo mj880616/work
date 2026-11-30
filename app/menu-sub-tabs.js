@@ -95,6 +95,8 @@ function place(view = window.KPTURouter?.current) {
 }
 
 window.addEventListener('kptu:view-changed', event => place(event.detail?.view));
+// FILES-폴드한줄: 화면이 머리 줄 부품을 바꿔 그렸을 때(위치 길 글자, 단추 보이기·숨기기 — 크기 알림이 오지 않는 바뀜) 그 화면 줄을 다시 잰다. 같은 일 안.
+window.addEventListener('kptu:sub-tabs-line-changed', event => { if (PHONE.matches) place(event.detail?.view); });
 PHONE.addEventListener?.('change', () => place());
 // 같은 줄 단추의 크기가 바뀌면(화면이 처음 그려 출처 단추가 생김·분류 단추 글자가 바뀜) 다시 잰다. 크기 알림은 그림을 그리기 바로 전에 오므로
 // 화면이 처음 보이는 그림부터 최종 모양이다. 단추들은 줄어들지 않는 칸(flex:none)이라 탭 글자를 바꿔도 그 크기는 그대로 — 알림이 되풀이되지 않는다.

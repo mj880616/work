@@ -1085,6 +1085,8 @@ function paintTop() {
   // S62-40 UI-파일검색줄 → FILES-머리한줄: 맨 위 줄 [출처 그림 단추][보기 단추 하나](폰은 [파일] 탭 줄과 같은 줄).
   paintViewButton(twoNow);
   paintSrcs();
+  // FILES-폴드한줄: 머리 줄 부품(위치 길·정렬·[새 폴더]·[올리기]·◫·보기·출처)이 바뀌었으니 폰 틀에서 탭 줄과 한 줄에 드는지 다시 잰다(같은 일 안 — 그리기 전 최종 모양).
+  window.dispatchEvent(new CustomEvent('kptu:sub-tabs-line-changed', {detail: {view: 'files'}}));
   const note = $('[data-fx-note]');
   // S62-16 FILES-구글드라이브아이콘연결전: 연결 안내는 공용 부품(글 한 줄 → 아래 버튼). 둘 다 연결 전이면 두 연결 버튼, 아이콘을 누른 출처면 그 연결 버튼.
   const ask = state.statusFailed ? '' : connectBoxHtml();
