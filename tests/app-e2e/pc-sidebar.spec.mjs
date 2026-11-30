@@ -170,7 +170,7 @@ test('업무일지 = 홈: 옛 ?view=journal은 홈, 사이드바·폰 전환 줄
  await expect(page.locator('.schedule-switch [data-view="journal"]')).toHaveCount(0);
  expect(await bare()).toBe(0);
  // 폰: 하단 탭 6칸·메뉴 판 항목은 그대로, 홈 탭이 고른 칸.
- await expect(page.locator('.mobile-tabs > button')).toHaveText(['홈','잊지 말기','일정','조직·사업','메뉴']);
+ await expect(page.locator('.mobile-tabs > button')).toHaveText(['홈','일정','조직·사업','메뉴']); // NAV-잊지말기메뉴뺌: 저장값의 잊지 말기 칸은 건너뜀
  await expect(page.locator('.mobile-tabs [data-view="home"]')).toHaveAttribute('aria-current','page');
  await page.locator('#mobileMenuTab').click();
  expect(await page.locator('#mobileMenu nav button:visible').allTextContents()).toEqual(['노트','파일','사진','읽기']); // NAV-파일안브리핑: 저장값의 브리핑 룸 칸은 [파일]로. NAV-파일·읽기합침: 옛 칸은 합친 칸, 통화·텔레그램은 내 프로필 줄
