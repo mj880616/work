@@ -1,4 +1,5 @@
 import { viewPrefs } from './view-prefs.js';
+import { isDoubleTap } from './col-widths-model.mjs';
 // UI-칸폭조절(2026-10-22 사용자 요청·승인): the draggable boundaries between the columns of a PC screen (a left list and its right detail pane).
 // Shared part: the 할 일·프로젝트·담당조직 screens mount it now, and later screens (공유 페이지 편집 폭) reuse it as is.
 // MTG-3칸폭끌기(2026-10-26): the same part now takes any number of columns (`columns`), one boundary between each pair; the 사업 보고
@@ -12,21 +13,29 @@ import { viewPrefs } from './view-prefs.js';
 // - The chosen ratio is remembered per screen on the server (view-prefs.js, profile view_prefs.split_ratio.<name>; SET-보기선택서버저장).
 //   An unread or missing value only means the default ratio. The server accepts one number per screen name, so a three-column screen
 //   keeps its two boundaries in that one number (pair codec below); no new name or device storage is used.
-// - Mouse/pen drag, double click (double tap) returns that boundary to its default, keyboard: focus a boundary, ←/→ (Home/End = ends).
+// - Mouse/pen/finger drag, double click or double tap returns that boundary to its default, keyboard: focus a boundary, ←/→ (Home/End = ends).
 //   role=separator with aria-valuenow (the share left of the boundary, in %).
-const DEFAULT_RATIO=1/3,STEP=0.02;
+// S73-119 칸폭끌기 폴드 손가락(사용자 요청 "업무 자료에 그 손으로 드래그해서 폭 조절하는 게 안 되네 … 조절 안 되는 곳도 있는지 확인해서"):
+//   손가락 기준을 표 머리 칸 손잡이(col-resize.js, 짝 부품)와 같게 맞춘다 — 화면마다 따로 고치지 않고 여기 한 곳에서.
+//   ① 잡는 범위 24px(손가락 크기). 예전에는 칸 사이 틈(8~12px)만큼이라 손가락 끝이 조금만 비껴도 칸 안 글을 눌렀다.
+//   ② 손가락 화면(hover 없음)에서는 경계 금이 늘 옅게 보인다(마우스 화면은 지금처럼 올렸을 때만). 어디를 잡을지 보여야 잡는다.
+//   ③ 손가락 두 번 톡 = 기본 자리를 이 부품이 직접 센다(dblclick에 기대지 않음 — 표 머리 칸·높이 손잡이와 같은 방식). 3px 안 떨림은 끌기가 아니라 톡.
+//   ④ 손잡이를 잡은 손가락은 다른 손짓이 가져가지 않는다. 원인(사실): [파일] 하위 탭 줄(업무 자료·브리핑 룸, 폴드 펼침 폰 틀)과
+//      조직·사업 탭 줄(담당조직·사업 보고·사업영역)은 칸 안 어디서든 옆으로 밀면 옆 화면으로 넘기는데(tab-swipe.js), 손잡이를 옆으로 끄는
+//      손가락도 그 밀기로 잡혀 업무 자료에서 끌면 [파일] 화면으로 넘어갔다(노트는 탭 밀기가 없어 됐다). 손잡이에 data-no-tab-swipe를 둔다.
+//      폰 앱 '당겨서 새로고침'도 마찬가지로 가져가지 않게 data-no-pull(phone-pull-refresh.js — 가져가면 웹에는 pointercancel이라 끌기가 끊긴다).
+//   ⑤ 손잡이를 보일지는 화면의 active()(지금 두 칸 이상이 보이는가) 하나가 정한다. 예전에는 화면이 o.query를 빠뜨리면 760px 이하에서
+//      CSS가 손잡이를 숨겨, 폴드 펼침에서 두 칸이 보이는데도 끌 수 없는 화면이 생길 수 있었다.
+const DEFAULT_RATIO=1/3,STEP=0.02,GRIP=24,SLOP=3;
 const mounted=new WeakMap();
-// Screens asked to mount while not in the multi-column layout; retried when the window reaches the screen's width (o.query).
-// S51-13 TODO-폴드목록상세: a screen may start its columns below PC width (e.g. the unfolded Fold, '(min-width:600px)'); the
-// default stays the PC width. One listener per width rule.
-const PC_QUERY='(min-width:761px)';
-const pending=new Map(),queries=new Map();
-function waitForPc(o){
+// Screens asked to mount while not in the multi-column layout; retried when the window size changes (the screen's own active()
+// decides, so a screen that starts its columns below PC width — the unfolded Fold — needs no width rule here). One listener.
+const pending=new Map();let waiting=false;
+function waitForColumns(o){
   pending.set(o.container,o);
-  const rule=o.query||PC_QUERY;
-  if(queries.has(rule)||!window.matchMedia)return;
-  const mq=window.matchMedia(rule);queries.set(rule,mq);
-  mq.addEventListener?.('change',()=>{if(!mq.matches)return;requestAnimationFrame(()=>{for(const [c,cfg] of [...pending]){if(!c.isConnected){pending.delete(c);continue}if((cfg.query||PC_QUERY)===rule)mountSplitResize(cfg)}})});
+  if(waiting)return;waiting=true;
+  let frame=0;
+  window.addEventListener('resize',()=>{if(frame)return;frame=requestAnimationFrame(()=>{frame=0;for(const [c,cfg] of [...pending]){if(!c.isConnected){pending.delete(c);continue}if(cfg.active?.())mountSplitResize(cfg)}})});
 }
 let sheet=false;
 
@@ -92,10 +101,10 @@ const px=(el,prop,fallback)=>{const v=parseFloat(getComputedStyle(el).getPropert
 function ensureStyle(){
   if(sheet)return;sheet=true;
   const style=document.createElement('style');style.dataset.kptuSplitResize='';
-  style.textContent=`.split-resize-handle{position:absolute;z-index:3;box-sizing:border-box;margin:0;padding:0;border:0;background:transparent;cursor:col-resize;touch-action:none;outline:none}
+  style.textContent=`.split-resize-handle{position:absolute;z-index:3;box-sizing:border-box;margin:0;padding:0;border:0;background:transparent;cursor:col-resize;touch-action:none;outline:none;-webkit-tap-highlight-color:transparent}
 .split-resize-handle[hidden]{display:none}
-@media(max-width:760px){.split-resize-handle:not([data-split-narrow]){display:none!important}}
 .split-resize-handle::before{content:"";position:absolute;top:0;bottom:0;left:50%;width:2px;margin-left:-1px;border-radius:2px;background:transparent;transition:background-color .12s}
+@media(hover:none){.split-resize-handle::before{background:var(--kptu-border)}}
 .split-resize-handle:hover::before,.split-resize-handle.is-dragging::before{background:var(--kptu-border-strong)}
 .split-resize-handle:focus-visible::before{background:var(--kptu-info);width:3px;margin-left:-1.5px}
 html.split-resizing,html.split-resizing *{cursor:col-resize!important;user-select:none!important}`;
@@ -117,8 +126,7 @@ html.split-resizing,html.split-resizing *{cursor:col-resize!important;user-selec
  * @param {() => boolean} o.active true while the multi-column layout is shown
  * @param {string} [o.label] accessible name
  * @param {string} [o.controls] id of the left column, for aria-controls (two columns)
- * @param {string} [o.query] media query from which the screen shows its columns (default PC width, '(min-width:761px)'); a narrower
- *   rule (the unfolded Fold) also shows the boundaries below PC width
+ * @param {string} [o.query] old option, no longer read: whether the boundaries show is decided by o.active alone (S73-119 ⑤)
  * @param {{width:() => number, left:() => number, apply:(shares:number[], width:number) => void}} [o.layout] S69-29: a screen whose
  *   columns are not grid columns (the 자료실 한 칸 tree is a float beside the list) gives the shared width in px, the page x where the
  *   first column starts, and draws the shares itself; without it the grid variables above are set.
@@ -132,9 +140,9 @@ export function mountSplitResize(o){
     if(known.handles[0].isConnected&&known.handles[0].parentElement===container){known.update();return known.api}
     known.dispose();
   }
-  // Nothing is added to the page until the multi-column layout is shown (phones and middle widths stay untouched); a later
-  // widening to the screen's width (o.query, default PC) mounts it then.
-  if(!o.active?.()){waitForPc(o);return null}
+  // Nothing is added to the page until the multi-column layout is shown (phones stay untouched); a later size change that
+  // makes the screen's active() true mounts it then.
+  if(!o.active?.()){waitForColumns(o);return null}
   pending.delete(container);
   ensureStyle();
   const cols=o.columns||[
@@ -146,7 +154,7 @@ export function mountSplitResize(o){
   const handles=[];
   for(let i=0;i<n-1;i++){
     const handle=document.createElement('div');
-    handle.className='split-resize-handle';handle.tabIndex=0;handle.hidden=true;if(o.query&&o.query!==PC_QUERY)handle.dataset.splitNarrow='';
+    handle.className='split-resize-handle';handle.tabIndex=0;handle.hidden=true;handle.dataset.noPull='';handle.dataset.noTabSwipe='';
     handle.setAttribute('role','separator');handle.setAttribute('aria-orientation','vertical');
     handle.setAttribute('aria-label',n===2?(o.label||'목록과 상세 칸 폭 조절'):`${o.label||'칸 폭 조절'} ${i+1}`);
     handle.setAttribute('aria-valuemin','0');handle.setAttribute('aria-valuemax','100');
@@ -174,7 +182,7 @@ export function mountSplitResize(o){
   }
   function position(){
     const on=!!o.active?.();handles.forEach(h=>{h.hidden=!on});if(!on)return;
-    const box=container.getBoundingClientRect(),g=gap(),w=Math.max(g,12);
+    const box=container.getBoundingClientRect(),g=gap(),w=Math.max(g,GRIP);
     handles.forEach((h,i)=>{
       const right=cols[i+1].el?.(),left=cols[i].el?.();if(!right)return;
       const p=right.getBoundingClientRect();
@@ -203,24 +211,30 @@ export function mountSplitResize(o){
     update();if(save)write(r==null?null:shares);
   }
 
+  let lastTap=null;
   handles.forEach((handle,i)=>{
     handle.addEventListener('pointerdown',e=>{
-      if(e.button!==0||handle.hidden)return;e.preventDefault();
+      if((e.pointerType==='mouse'&&e.button!==0)||handle.hidden)return;e.preventDefault();
       const box=container.getBoundingClientRect(),s=getComputedStyle(container);
-      drag={id:e.pointerId,left:lay?lay.left():box.left+(parseFloat(s.paddingLeft)||0),moved:false};
+      drag={id:e.pointerId,left:lay?lay.left():box.left+(parseFloat(s.paddingLeft)||0),x:e.clientX,type:e.pointerType,moved:false};
       try{handle.setPointerCapture(e.pointerId)}catch{}
       handle.classList.add('is-dragging');document.documentElement.classList.add('split-resizing');handle.focus({preventScroll:true});
     });
     handle.addEventListener('pointermove',e=>{
       if(!drag||e.pointerId!==drag.id)return;
       const w=width();if(!(w>0))return;
+      if(!drag.moved&&Math.abs(e.clientX-drag.x)<SLOP)return; // 손가락 떨림은 톡으로 본다
       drag.moved=true;move(i,(e.clientX-drag.left-gap()*(i+0.5))/w);
     });
     const end=e=>{
       if(!drag||(e&&e.pointerId!==drag.id))return;
-      const moved=drag.moved;drag=null;
+      const {moved,type}=drag;drag=null;
       handle.classList.remove('is-dragging');document.documentElement.classList.remove('split-resizing');
-      if(moved)persist();
+      if(moved){lastTap=null;persist();return}
+      // 손가락·펜 두 번 톡 = 기본 자리(마우스는 아래 dblclick).
+      if(e?.type!=='pointerup'||type==='mouse')return;
+      const now={key:i,at:Date.now()};
+      if(isDoubleTap(lastTap,now)){lastTap=null;resetBoundary(i);persist()}else lastTap=now;
     };
     handle.addEventListener('pointerup',end);handle.addEventListener('pointercancel',end);handle.addEventListener('lostpointercapture',end);
     // Double click: this boundary goes back to its default place (the others stay).
