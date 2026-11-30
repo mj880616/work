@@ -1753,6 +1753,9 @@ test('[주간 정리] 한글 파일: [주간보고 초안 받기](.hwp)·자료�
  await expect(hwpx(page).locator('[data-hwpx-status]')).toHaveText('"주간보고_20261012_가상담당.hwp"을(를) 내려받았어요. 다음 주 바탕으로 업무 자료에도 저장했어요.');
  await expect.poll(()=>f.sent.library.length).toBe(1);
  expect([f.sent.library[0].file.file,[...f.sent.library[0].file.bytes.subarray(0,4)]]).toEqual(['주간보고_20261012_가상담당.hwp',[0xd0,0xcf,0x11,0xe0]]);
+ // 새로고침 전에 '그 주 개인본 = doc-new'가 서버(그 주 행 draft.confirmed)에 닿을 때까지 기다린다. 앱은 안내 글을 먼저 바꾸고
+ // 그 주 행 저장(PATCH)은 뒤따라 보내므로, 기다리지 않고 새로고침하면 저장이 끊겨 다시 받기가 새 자료로 저장되고(replace_document_id 없음) 흔들렸다.
+ await expect.poll(()=>f.exec.rows.find(r=>r.week_start==='2026-10-05')?.draft?.confirmed?.document_id,{timeout:15000}).toBe('doc-new');
  // 자료실 바탕이 HWP(.hwp)면: 새로 연 화면에서 [초안 받기]가 바탕을 열며 엔진으로 .hwpx로 바꾼 뒤 같은 칸(칸 줄은 그 주 draft 그대로).
  baseOverride.bytes=hwpBytes;
  const opened=f.sent.open.length;
