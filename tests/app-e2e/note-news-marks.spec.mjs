@@ -73,58 +73,61 @@ async function fixture(page, width, opts = {}) {
 const press = async (page, l, width) => { await expect(l).toBeVisible(); if (width < 761) await l.tap(); else await l.click(); };
 const navRow = (page, id, width) => page.locator(`${width < 600 ? '#noteRows' : '[data-nx-tree]'} [data-nx-news-item="${id}"] .ft-main`);
 const box = page => page.locator('#basketView [data-nnm]');
+// NOTE-밑줄탭(2026-11-30 사용자 "밑줄도 메모처럼 따로 탭을 만들어 주는 게 어때요? 그리고 폴더에서는 밑줄이랑 메모를 빼는 거죠"):
+// 밑줄 목록은 노트 보기 [밑줄](폴더 아래 '밑줄' 줄은 없음). 줄 모양·메뉴·누르면 원문 그 자리는 그대로("밑줄은 지금이 좋아 유지").
+const hlView = (page, width) => press(page, page.locator('.nv-switch [data-note-view="highlight"]'), width);
 
 for (const width of [412, 880, 1280]) {
-  test(`${width}: 폴더 목록 맨 아래 얇은 줄(글자 없음) + 두 줄 → 밑줄 목록(⋯ 메뉴에 원문에서 보기) · 내 작업공간 자료만 읽음`, async ({ page }) => {
+  test(`${width}: 폴더 아래는 저장한 글·휴지통만(밑줄·메모 줄 없음) · 보기 [밑줄] = 밑줄 목록(출처 칩·⋯ 메뉴에 원문에서 보기) · 내 작업공간 자료만 읽음`, async ({ page }) => {
     const { s, errors, ws } = await fixture(page, width);
     const list = width < 600 ? page.locator('#noteRows') : page.locator('[data-nx-tree]');
-    // NOTE-News에서글자빼기: 구분 줄은 글자 없는 얇은 줄만. 노트 화면 어디에도 'News에서' 글자가 없다(줄마다 출처 꼬리표는 그대로).
-    // S70-82 NOTE-폴더디자인통일: 폴드·PC 왼쪽 나무는 [파일] 나무처럼 상자로 나눈다 — 구분 줄 대신 따로 선 상자(폴더 상자 | 밑줄·메모·저장한 글 상자).
+    // 폰: 폴더 상자 안 얇은 구분 줄(글자 없음) 뒤 '저장한 글'. 폴드·PC 왼쪽 나무: 따로 선 상자(저장한 글·휴지통). 'News에서' 글자 없음.
     if (width < 600) {
       await expect(list.locator('.nnm-sep')).toHaveCount(1);
       await expect(list.locator('.nnm-sep')).toHaveText('');
       expect(await list.locator('.nnm-sep').evaluate(el => parseFloat(getComputedStyle(el).borderTopWidth) > 0 && el.getBoundingClientRect().height <= 2)).toBeTruthy();
     } else {
       await expect(list.locator('.nnm-sep')).toHaveCount(0);
-      await expect(list.locator('[data-nx-box="more"] .nx-news-item')).toHaveCount(3);
+      await expect(list.locator('[data-nx-box="more"] .nx-news-item')).toHaveCount(1);
+      await expect(list.locator('[data-nx-box="more"]')).toHaveAttribute('aria-label', '저장한 글·휴지통');
       await expect(list.locator('[data-nx-box="folders"] .nx-news-item')).toHaveCount(0);
     }
     await expect(page.locator('#basketView')).not.toContainText('News에서');
     expect(await page.locator('#basketView [aria-label*="News"]').count()).toBe(0);
-    await expect(navRow(page, 'news-hl', width)).toContainText('밑줄');
-    await expect(navRow(page, 'news-hl', width).locator('.ft-num')).toHaveText('2');
+    await expect(list.locator('[data-nx-news-item="news-hl"], [data-nx-memo-item], [data-nx-memos]')).toHaveCount(0);
     await expect(navRow(page, 'news-saved', width).locator('.ft-num')).toHaveText('3');
-    // 구분 줄과 줄들(밑줄·메모·저장한 글)은 '폴더 없음' 아래, [+ 새 폴더] 위.
-    const order = await list.evaluate(el => [...el.querySelectorAll('.nx-outside, .nnm-sep, .nx-news-item, .nx-new-folder')].map(x => x.className.includes('nx-outside') ? 'out' : x.className.includes('nnm-sep') ? 'sep' : x.className.includes('nx-new-folder') ? 'new' : x.dataset.nxMemoItem !== undefined ? 'memo' : x.dataset.nxNewsItem));
-    // S69-94: 밑줄 바로 아래 '메모' 한 줄(노트 [메모] 보기로 감).
-    expect(order.filter(x => x !== 'new')).toEqual(width < 600 ? ['out', 'sep', 'news-hl', 'memo', 'news-saved'] : ['out', 'news-hl', 'memo', 'news-saved']);
+    const order = await list.evaluate(el => [...el.querySelectorAll('.nx-outside, .nnm-sep, .nx-news-item, .nx-new-folder')].map(x => x.className.includes('nx-outside') ? 'out' : x.className.includes('nnm-sep') ? 'sep' : x.className.includes('nx-new-folder') ? 'new' : x.dataset.nxNewsItem));
+    expect(order.filter(x => x !== 'new')).toEqual(width < 600 ? ['out', 'sep', 'news-saved'] : ['out', 'news-saved']);
     if (SHOTS && width === 412) await page.screenshot({ path: SHOTS + '412-1-folder-list.png' });
     if (SHOTS24) await page.screenshot({ path: SHOTS24 + `note-folder-list-${width}.png` });
     // 읽기는 내 작업공간 것만(서버 RLS 그대로 + 작업공간 조건): 밑줄·보관 읽기가 모두 workspace_id=eq.<내 것>.
     for (const c of s.calls.filter(x => / GET /.test(x))) expect(c).toContain(`workspace_id=eq.${ws}`);
-    await press(page, navRow(page, 'news-hl', width), width);
+    await hlView(page, width);
+    await expect(page.locator('.nv-switch [data-note-view="highlight"]')).toHaveAttribute('aria-pressed', 'true');
+    // 위 출처 칩([메모] 보기와 같은 칩 꼴·개수), 있는 출처만.
+    await expect(page.locator('[data-nt-chips] [data-hl-group]')).toHaveText(['전체 2', '읽을 거리 2']);
     const b = box(page);
     await expect(b.locator('.nh-row')).toHaveCount(2);
     await expect(b.locator('.nh-row').first().locator('.nh-q')).toHaveText(s.hl[0].quote);
     await expect(b.locator('.nh-row').first().locator('.nh-memo')).toContainText('자료에 넣기');
-    // S62-17: 머리 줄 [News에서 보기 ↗]는 뺐다(줄마다 원문으로 감). 머리 아이콘은 폴더가 아니라 밑줄 띠 하나(글 없이 따로 붙은 띠 없음).
-    await expect(b.locator('[data-nnm-news]')).toHaveCount(0);
-    await expect(b.locator('.nnm-hlico')).toHaveCount(1);
-    await expect(b.locator('.nnm-bar')).toHaveCount(0);
-    if (width < 600) { await expect(b.locator('[data-nnm-focus]')).toBeVisible(); await expect(b.locator('.ft-focus-head .nnm-hlico')).toBeVisible(); await expect(b.locator('.ft-focus-head .ft-ico:not(.nnm-hlico)')).toHaveCount(0); }
+    // 머리 줄·'그 폴더만' 상자 없이 목록만(보기 단추가 자리 이름).
+    await expect(b.locator('[data-nnm-news], .nnm-head, [data-nnm-focus], .nnm-bar')).toHaveCount(0);
     await expect(b.locator('.nh-row').first().locator('.nh-src')).toHaveText('읽을 거리');
     await press(page, b.locator('.nh-row').first().locator('[data-nh-more]'), width);
     const menu = page.locator('#hlMarkMenu');
     await expect(menu.locator('button')).toHaveText(['메모 수정', '원문에서 보기', '노트로', '복사', '삭제']);
     if (SHOTS) await page.screenshot({ path: SHOTS + `${width}-2-highlights-menu.png` });
     await page.keyboard.press('Escape');
+    // [폴더]로 돌아가면 밑줄 목록은 사라진다.
+    await press(page, page.locator('.nv-switch [data-note-view="folder"]'), width);
+    await expect(b).toBeHidden();
     expect(errors).toEqual([]);
   });
 }
 
 test('412: 노트에서 메모를 고치고 밑줄을 지우면 같은 서버 자료가 바뀌고(복사본 없음) News [밑줄] 탭도 같다', async ({ page }) => {
   const { s, errors } = await fixture(page, 412);
-  await navRow(page, 'news-hl', 412).tap();
+  await hlView(page, 412);
   const b = box(page);
   await b.locator('.nh-row').nth(1).locator('[data-nh-more]').tap();
   await page.locator('#hlMarkMenu [data-hl-menu="memo"]').tap();
@@ -137,7 +140,7 @@ test('412: 노트에서 메모를 고치고 밑줄을 지우면 같은 서버 �
   await page.locator('.kptu-ask .kptu-ask-actions button').nth(1).tap();
   await expect(b.locator('.nh-row')).toHaveCount(1);
   expect(s.deletes).toEqual([HL1]);
-  await expect(b.locator('.ft-focus-head')).toContainText('1');
+  await expect(page.locator('[data-hl-group]')).toHaveText(['전체 1', '읽을 거리 1']);
   // News [밑줄] 탭: 같은 밑줄 하나, 같은 메모.
   await page.evaluate(() => window.KPTURouter.go('news'));
   await page.locator('#outsideRoot').getByRole('tab', { name: '밑줄' }).click();
@@ -198,7 +201,7 @@ test('1280: 노트 검색이 노트·밑줄·보관을 함께 찾는다(꼬리�
 
 test('1280: 밑줄 줄을 누르면 News [밑줄] 탭에서 그 글이 열린다', async ({ page }) => {
   const { errors } = await fixture(page, 1280);
-  await navRow(page, 'news-hl', 1280).click();
+  await hlView(page, 1280);
   await box(page).locator('.nh-row').first().locator('[data-nh-open]').click();
   await expect.poll(() => page.evaluate(() => window.KPTURouter.current)).toBe('outside');
   await expect(page.locator('#outsideRoot').getByRole('tab', { name: '밑줄' })).toHaveAttribute('aria-selected', 'true');
@@ -215,14 +218,20 @@ const pickInNote = (page, t) => page.evaluate(t => {
   const sel = getSelection(); sel.removeAllRanges(); sel.addRange(r);
 }, t);
 for (const width of [412, 880, 1280]) {
-  test(`${width}: 노트 본문에서 밑줄 저장 → 노트 › 밑줄(노트 꼬리표·원문이 바뀌었어요) → 누르면 그 노트 그 자리, News [밑줄] 탭에는 노트 밑줄 없음`, async ({ page }) => {
+  test(`${width}: 노트 본문에서 밑줄 저장 → 노트 [밑줄] 보기(노트 꼬리표·출처 칩·원문이 바뀌었어요) → 누르면 그 노트 그 자리, News [밑줄] 탭에는 노트 밑줄 없음`, async ({ page }) => {
     test.setTimeout(90000);
     const { s, errors } = await fixture(page, width, { noteHl: true });
     // 노트 › 밑줄: 새 것이 위, 출처 꼬리표 노트·News, 노트를 고쳐 없어진 글은 '원문이 바뀌었어요'(밑줄은 그대로).
-    await press(page, navRow(page, 'news-hl', width), width);
+    await hlView(page, width);
     const b = box(page);
     await expect(b.locator('.nh-row')).toHaveCount(4);
     await expect(b.locator('.nh-row .nh-src')).toHaveText(['노트', '노트', '읽을 거리', '읽을 거리']);
+    // 출처 칩으로 거르기(개수 = 그 출처 밑줄 수).
+    await expect(page.locator('[data-hl-group]')).toHaveText(['전체 4', '노트 2', '읽을 거리 2']);
+    await press(page, page.locator('[data-hl-group="note"]'), width);
+    await expect(b.locator('.nh-row .nh-src')).toHaveText(['노트', '노트']);
+    await press(page, page.locator('[data-hl-group=""]'), width);
+    await expect(b.locator('.nh-row')).toHaveCount(4);
     await expect(b.locator(`[data-nh-row="${HL3}"] .nh-meta`)).toHaveText(/^노트10\/06/);
     await expect(b.locator(`[data-nh-row="${HL3}"] [data-nh-gone]`)).toHaveCount(0);
     await expect(b.locator(`[data-nh-row="${HL4}"] [data-nh-gone]`)).toHaveText('원문이 바뀌었어요');
@@ -250,8 +259,8 @@ for (const width of [412, 880, 1280]) {
     // 바뀐 원문 밑줄을 누르면: 노트는 열리고 작은 알림(밑줄은 지우지 않음).
     await page.goBack(); // 뒤로가기 한 번 = 노트 목록(밑줄 칸)
     await expect(read).toBeHidden();
-    // 폰은 뒤로가기 한 번에 밑줄 칸으로 돌아온다(그 칸이 없으면 왼쪽 줄에서 다시 연다).
-    if (!(await box(page).locator(`[data-nh-row="${HL4}"]`).isVisible())) await press(page, navRow(page, 'news-hl', width), width);
+    // 뒤로가기 한 번에 [밑줄] 보기 그대로 돌아온다.
+    await expect(box(page).locator(`[data-nh-row="${HL4}"]`)).toBeVisible();
     await press(page, box(page).locator(`[data-nh-row="${HL4}"] [data-nh-open]`), width);
     await expect(read).toBeVisible();
     await expect(page.locator('#kptuNotice .kptu-notice-text')).toContainText('원문이 바뀌었어요');
@@ -270,13 +279,13 @@ for (const width of [412, 880, 1280]) {
 // 폴드 펼침·PC 왼쪽 나무에는 '폴더 없음' 줄이 하나 있다(오른쪽 칸이 그 노트를 보임). '최근'은 폭과 상관없이 없다.
 // 폰은 [밑줄]·[보관한 글] 두 줄 상자만, 폴드·PC는 '폴더 없음' 아래 글자 없는 얇은 줄 + 두 줄. 'News에서' 글자 없음.
 for (const width of [412, 880, 1280]) {
-  test(`${width}: 폴더 없는 새 계정 — '최근' 없음(폰은 '폴더 없음'·구분 줄도 없음) + 밑줄·보관한 글 두 줄, 'News에서' 글자 없음`, async ({ page }) => {
+  test(`${width}: 폴더 없는 새 계정 — '최근' 없음(폰은 '폴더 없음'·구분 줄도 없음) + 저장한 글 줄, 'News에서' 글자 없음`, async ({ page }) => {
     await fixture(page, width, { fresh: true });
     const list = width < 600 ? page.locator('#noteRows') : page.locator('[data-nx-tree]');
     // 폰: 두 줄은 따로 선 상자라 구분 줄 없음(상자 맨 위 줄 두 겹 없음). 폴드·PC 나무도 S70-82부터 [파일] 나무처럼 따로 선 상자(구분 줄 없음).
     await expect(list.locator('.nnm-sep')).toHaveCount(0);
-    if (width >= 600) await expect(list.locator('[data-nx-box="more"] [data-nx-news-item]')).toHaveCount(2);
-    await expect(list.locator('[data-nx-news-item]')).toHaveCount(2);
+    if (width >= 600) await expect(list.locator('[data-nx-box="more"] [data-nx-news-item]')).toHaveCount(1);
+    await expect(list.locator('[data-nx-news-item]')).toHaveCount(1); // NOTE-밑줄탭: '저장한 글'만(밑줄은 보기 [밑줄])
     await expect(page.locator('#basketView')).not.toContainText('News에서');
     // 폰(한 화면씩): 폴더가 없으면 노트 목록 그대로라 '폴더 없음' 줄 없음. 폴드 펼침·PC 나무: '폴더 없음' 줄 하나(오른쪽 칸에 그 노트).
     await expect(list.locator('.nx-outside')).toHaveCount(width < 600 ? 0 : 1);

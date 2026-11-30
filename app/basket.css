@@ -656,9 +656,6 @@ html.nb-drag-on, html.nb-drag-on body { overscroll-behavior:none; }
 #basketView .nx-tags { flex:0 1 auto; min-width:0; max-width:38%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:11px; color:var(--kptu-muted); }
 /* 폴드 접은 폭(~380px)에서는 보기 단추 다섯 개가 검색 칸을 밀어내지 않게 둘째 줄로. */
 @media (max-width:380px) { #basketView .note-list-head { flex-wrap:wrap; } #basketView .note-list-head > .nv-switch { order:3; } }
-/* NOTE-밑줄탭 ④: 보기 단추 7개(폴더·목록·보드·태그·메모·밑줄·달력)가 접은 폴드(344px)에서도 한 줄에 들도록 좁은 폭에서는 단추 안 좌우 여백만 줄인다
-   (글자 크기·단추 높이·누르는 칸 44px는 그대로 — 기본 여백이면 7칸 폭이 약 350px라 화면 폭 376px 아래에서 넘친다). */
-@media (max-width:380px) { #appView #basketView .nv-switch > button.ds-seg-btn { padding:0 calc(var(--ds-seg-inset) * 2); } }
 /* NOTE-주소로 가져오기 2단계(시안 docs/design/mockups/note-import-by-url.html): 열린 노트 맨 위 원문 칸(그리는 곳 note-import-view.js 한 곳).
    원문 링크는 작은 한 줄, 가져오는 중·실패 안내도 색 상자 없이 작은 글 한 줄(UI-기다림표시통일). 버튼 모양은 공용 6가지 그대로(자리만 정한다). */
 #basketView .ni { display:grid; gap:4px; margin:8px 0 0; min-width:0; }
