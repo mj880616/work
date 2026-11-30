@@ -10,6 +10,7 @@ import { openHome } from './helpers/home-entry.mjs';
 const SHEET = '#mobileMenu .mobile-menu-panel nav[aria-label="더 보기"]';
 const tabs = (page, panel) => page.locator(`${panel} [data-orgbiz-tabs]`);
 const NAMES = ['조직 관리', '사업 관리', '주간 보고'];
+const SHORT = ['조직', '사업', '주간 보고'];
 const PANEL = { team: '#teamView', meetings: '#meetingsView', weekly: '#homeView' };
 const view = page => page.evaluate(() => window.KPTURouter?.current);
 
@@ -18,8 +19,11 @@ async function expectTab(page, id) {
   await expect(page.locator(PANEL[id])).toBeVisible();
   await expect(strip).toBeVisible();
   // ORG-탭안보기메뉴: PC에서 켜진 조직 관리·사업 관리 탭은 이름 뒤에 지금 보기 이름(예 '조직 관리목록')이 붙는다.
-  await expect(strip.locator('button')).toHaveText(NAMES.map(n => new RegExp(`^${n}`)));
-  await expect(strip.locator(':is(button:not([data-orgbiz-menu]),[data-orgbiz-menu] .orgbiz-name)')).toHaveText(NAMES);
+  // WEEKLY-머리한줄: 좁은 폭(539px까지)은 짧은 이름 '조직'·'사업'(읽기 이름은 긴 이름).
+  const shown = (page.viewportSize()?.width ?? 0) <= 539 ? SHORT : NAMES;
+  await expect(strip.locator('button')).toHaveText(shown.map(n => new RegExp(`^${n}`)));
+  await expect(strip.locator(':is(button:not([data-orgbiz-menu]),[data-orgbiz-menu] .orgbiz-name)')).toHaveText(shown);
+  for (const [i, name] of NAMES.entries()) await expect(strip.locator('button').nth(i)).toHaveAccessibleName(new RegExp(`^${name}`));
   for (const [i, other] of ['team', 'meetings', 'weekly'].entries()) await expect(strip.locator('button').nth(i)).toHaveAttribute('aria-pressed', String(other === id));
   expect(await view(page)).toBe(id);
   if (id === 'weekly') {
