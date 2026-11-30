@@ -14,7 +14,7 @@ const NOJO_MENU_LABELS = Object.freeze({
   // NAV-조직사업합침(2026-11-28 사용자 결정): 옛 [사업 관리]·[조직 관리] 두 메뉴는 [조직·사업] 하나(id team)다.
   // NAV-파일·읽기합침(2026-11-28·11-29 사용자 결정): [파일](하위 업무 자료) · [읽기](하위 읽을 거리·저장한 글·아스날), 통화·텔레그램은 내 프로필 줄.
   home: '홈', basket: '잊지 말기', read: '읽기', calendar: '일정', note: '노트', files: '파일',
-  brief: '브리핑 룸', team: '조직·사업', photos: '사진'
+  team: '조직·사업', photos: '사진' // NAV-파일안브리핑(2026-11-29): [브리핑 룸]은 [파일] 안 하위 줄(메뉴 칸 아님)
 });
 
 test('저장소의 얼굴은 nojo(지금 운영) 한 줄이고, 단어표가 비어 모든 글자가 그대로다', () => {
@@ -44,9 +44,9 @@ test('얼굴 두 벌은 같은 칸을 모두 갖고, 켜진 메뉴·화면은 �
   }
   const menuIds = ITEMS.map(item => item.id);
   assert.deepEqual([...FACES.nojo.menu].sort(), [...menuIds].sort(), '노동조합+는 모든 메뉴가 켜져 있다');
-  // 화면 이름 표(topbar-actions.js VIEW_NAMES) + 이름 없는 브리핑 룸 = 지금 있는 화면 전부.
+  // 화면 이름 표(topbar-actions.js VIEW_NAMES) = 지금 있는 화면 전부(NAV-파일안브리핑: 브리핑 룸도 이름이 있다 — '파일 › 브리핑 룸').
   const viewNames = [...read('app/topbar-actions.js').match(/const VIEW_NAMES=\{([^}]*)\}/)[1].matchAll(/(?:^|,)(\w+):/g)].map(m => m[1]);
-  assert.deepEqual([...FACES.nojo.views].sort(), [...viewNames, 'brief'].sort());
+  assert.deepEqual([...FACES.nojo.views].sort(), [...viewNames].sort());
   for (const id of FACES.girok.menu) assert.ok(menuIds.includes(id), `기록+ 메뉴 ${id}`);
   for (const view of FACES.girok.views) assert.ok(FACES.nojo.views.includes(view), `기록+ 화면 ${view}`);
   for (const off of ['outside', 'brief', 'arsenal', 'calls', 'telegram']) {

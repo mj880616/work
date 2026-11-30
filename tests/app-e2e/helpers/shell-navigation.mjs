@@ -55,8 +55,10 @@ export async function clickView(page,view){
   }
   // NAV-파일·읽기합침: [업무 자료](library)는 [파일] 아래, [읽을 거리]·[저장한 글]·[아스날]은 [읽기] 아래 하위 줄이다. PC는 왼쪽 메뉴 하위 줄(아래 direct),
   // 폰은 사람처럼 메뉴 칸([파일]·[읽기])을 누른 뒤 그 화면 맨 위 하위 탭 줄을 누른다(이미 그 묶음 화면이면 탭 줄만).
-  const SUB_GROUP={library:'files',outside:'read',reading:'read',arsenal:'read'};
-  if(newMenu&&SUB_GROUP[view]&&!await navigationButton(page,view).count()){
+  // NAV-파일안브리핑(2026-11-29): [브리핑 룸](brief)도 [파일] 아래 하위 줄 셋째. 옛 판 화면([메뉴] 창에 브리핑 룸 칸이 있는 main 기준 페이지)은 아래 [메뉴] 창 길 그대로.
+  const SUB_GROUP={library:'files',brief:'files',outside:'read',reading:'read',arsenal:'read'};
+  const oldBrief=view==='brief'&&await page.locator('#mobileMenu nav [data-view="brief"]').count()>0;
+  if(newMenu&&SUB_GROUP[view]&&!oldBrief&&!await navigationButton(page,view).count()){
     const tab=()=>page.locator(`#appView [data-menu-sub-tabs] [data-view="${view}"]:visible`);
     if(!await tab().count()){
       const cell=page.locator(`.mobile-tabs [data-menu-id="${SUB_GROUP[view]}"]:visible`);
@@ -66,7 +68,7 @@ export async function clickView(page,view){
         await page.locator(`#mobileMenu [data-menu-id="${SUB_GROUP[view]}"]:visible`).click();
         await page.locator('#mobileMenu').waitFor({state:'hidden'});
       }
-      await page.waitForFunction(g=>({files:['files','library'],read:['outside','reading','arsenal']})[g].includes(window.KPTURouter?.current),SUB_GROUP[view]);
+      await page.waitForFunction(g=>({files:['files','library','brief'],read:['outside','reading','arsenal']})[g].includes(window.KPTURouter?.current),SUB_GROUP[view]);
     }
     if(await page.evaluate(()=>window.KPTURouter?.current)!==view)await tab().click();
     await page.waitForFunction(v=>window.KPTURouter?.current===v&&!document.getElementById(v+'View')?.classList.contains('hidden'),view);

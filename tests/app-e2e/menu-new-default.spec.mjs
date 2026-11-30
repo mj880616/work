@@ -28,7 +28,7 @@ for(const width of [360,412]){
     // [메뉴] 창: 잊지 말기가 맨 앞, 노트는 없다(하단바에 있음). 운영자 기능이 없는 계정이라 통화·텔레그램 소식·아스날·News는 없다. [파일]은 모두에게(S62-11 명진 결정).
     await page.locator('#mobileMenuTab').click();
     await expect(page.locator('#mobileMenu')).toBeVisible();
-    await expect.poll(()=>sheetIds(page)).toEqual(['basket','read','team','brief']); // S71-61: HWP 편집은 메뉴가 아님. NAV-파일·읽기합침: [읽기] 칸
+    await expect.poll(()=>sheetIds(page)).toEqual(['basket','read','team']); // NAV-파일안브리핑: 브리핑 룸은 [파일] 안. S71-61: HWP 편집은 메뉴가 아님. NAV-파일·읽기합침: [읽기] 칸
     await page.waitForTimeout(400);
     await shot(page,`${width}-2-menu`);
     await page.locator('#mobileMenu [data-view="basket"]').click();
@@ -44,7 +44,7 @@ for(const width of [840,1280]){
     const errors=[];page.on('pageerror',e=>errors.push(e.message));
     await openHome(page,{features:[],menuLayout:null});
     // 홈은 왼쪽 메뉴 맨 위 이름 줄(홈 줄은 폭에 따라 숨음)이라 비교에서 뺀다.
-    await expect.poll(async()=>(await pcMain(page)).filter(id=>id!=='home')).toEqual(['note','calendar','files','photos','basket','read','team','brief']);
+    await expect.poll(async()=>(await pcMain(page)).filter(id=>id!=='home')).toEqual(['note','calendar','files','photos','basket','read','team']);
     await shot(page,`${width}-1-side`);
     expect(errors).toEqual([]);
   });
@@ -55,7 +55,7 @@ test('메뉴 순서를 저장해 둔 사람(운영자)은 그대로: 하단바 �
   const {prefs}=await openHome(page,{features:OPERATOR_MENU_FEATURES});
   await expect.poll(()=>tabLabels(page)).toEqual(['홈','잊지 말기','일정','조직·사업','메뉴']);
   await page.locator('#mobileMenuTab').click();
-  await expect.poll(()=>sheetIds(page)).toEqual(['note','files','brief','photos','read']) // NAV-파일·읽기합침: 옛 칸은 합쳐 먼저 나온 자리, 통화·텔레그램은 내 프로필 줄(아래 칸이 비어 선도 없음);
+  await expect.poll(()=>sheetIds(page)).toEqual(['note','files','photos','read']) // NAV-파일안브리핑: 저장값 brief는 [파일]로. NAV-파일·읽기합침: 옛 칸은 합쳐 먼저 나온 자리, 통화·텔레그램은 내 프로필 줄(아래 칸이 비어 선도 없음);
   await shot(page,'412-3-saved-operator');
   expect(prefs.patches).toEqual([]);
 });
