@@ -1,6 +1,6 @@
 import {test,expect} from '@playwright/test';
 import {openHome} from './helpers/home-entry.mjs';
-import { chooseBasketKind } from './helpers/basket-kind.mjs';
+import { chooseBasketKind, openForget } from './helpers/basket-kind.mjs';
 // UI-PC사이드바 + UI-PC메모노트(BASKET-업데이트통합 PR 3): PC 사이드바 맨 위 아이콘+"홈" 줄이 홈 메뉴(고른 표시도 그 줄),
 // 아래 따로 있던 [홈]은 PC 사이드바에서 없음. [바구니] 아래 하위 메뉴 [업데이트]·[노트](항상 펼침). 옛 "게시판"(공유 페이지) 메뉴는 NOTE-게시 ③에서 없앴다.
 // 폰 하단 탭 [홈]은 그대로. 761~1023px(UI-폴드PC틀)는 좁은 그림 메뉴이고 맨 위 줄이 홈.
@@ -29,22 +29,24 @@ test('PC 1280: 맨 위 "홈" 줄이 홈 메뉴이고 고른 표시를 가진다;
  expect(errors).toEqual([]);
 });
 
-test('PC 1280: [정리함]은 하위 줄 없는 한 줄, [노트]는 [일정] 앞 독립 줄, 누르면 노트 쪽을 연다',async({page})=>{
- const errors=await open(page,1280),basketRow=nav(page).locator('.nav-btn[data-view="basket"]'),noteRow=nav(page).locator('.nav-btn[data-basket-kind-nav="note"]');
- await expect(basketRow).toHaveText('잊지 말기');await expect(nav(page).locator('.nav-sub[aria-label="정리함"]')).toHaveCount(0);
+// NAV-잊지말기메뉴뺌(2026-11-30): [잊지 말기] 줄은 왼쪽 메뉴에 없다(홈 줄로만 들어감). 잊지 말기 화면에서는 [노트] 줄이 켜지지 않는다.
+test('PC 1280: 잊지 말기 줄은 없고, [노트]는 [일정] 앞 독립 줄, 누르면 노트 쪽을 연다',async({page})=>{
+ const errors=await open(page,1280),noteRow=nav(page).locator('.nav-btn[data-basket-kind-nav="note"]');
+ await expect(nav(page).locator('.nav-btn[data-view="basket"]')).toHaveCount(0);await expect(nav(page).locator('.nav-sub[aria-label="정리함"]')).toHaveCount(0);
  await expect(nav(page).locator('.nav-sub[aria-label="일정"] .nav-sub-btn')).toHaveText(['달력','할 일','하루 기록']);
  await expect(noteRow).toBeVisible();await expect(noteRow).toHaveText('노트');
- // 순서(MULTI-하단바기본노트·S68-37, 하단바 기본과 같음): 노트 / 일정 / 달력…일기 / 파일 / 업무 자료 / 사진 / 잊지 말기 / 읽기 / 조직·사업(NAV-파일·읽기합침)(NAV-조직사업합침: 조직 관리·사업 관리 한 줄).
- const ys=[];for(const l of [noteRow,nav(page).locator('.nav-btn[data-view="calendar"]'),nav(page).locator('.nav-sub[aria-label="일정"] [data-goto="calendar"]'),nav(page).locator('.nav-btn[data-menu-id="files"]'),nav(page).locator('.nav-sub[aria-label="파일"] [data-view="library"]'),nav(page).locator('.nav-btn[data-view="photos"]'),basketRow,nav(page).locator('.nav-btn[data-menu-id="read"]'),nav(page).locator('.nav-btn[data-view="team"]')])ys.push((await l.boundingBox()).y);
+ // 순서(MULTI-하단바기본노트·S68-37, 하단바 기본과 같음): 노트 / 일정 / 달력…일기 / 파일 / 업무 자료 / 사진 / 읽기 / 조직·사업(NAV-파일·읽기합침)(NAV-조직사업합침: 조직 관리·사업 관리 한 줄).
+ const readRow=nav(page).locator('.nav-btn[data-menu-id="read"]');
+ const ys=[];for(const l of [noteRow,nav(page).locator('.nav-btn[data-view="calendar"]'),nav(page).locator('.nav-sub[aria-label="일정"] [data-goto="calendar"]'),nav(page).locator('.nav-btn[data-menu-id="files"]'),nav(page).locator('.nav-sub[aria-label="파일"] [data-view="library"]'),nav(page).locator('.nav-btn[data-view="photos"]'),readRow,nav(page).locator('.nav-btn[data-view="team"]')])ys.push((await l.boundingBox()).y);
  expect([...ys].sort((a,b)=>a-b)).toEqual(ys);
- const n=await noteRow.boundingBox(),b=await basketRow.boundingBox();expect(Math.abs(n.x-b.x)).toBeLessThan(2);
+ const n=await noteRow.boundingBox(),b=await readRow.boundingBox();expect(Math.abs(n.x-b.x)).toBeLessThan(2);
  await noteRow.click();
  await expect(page.locator('#basketView')).toBeVisible();
  await expect(page.locator('#basketView')).toHaveAttribute('data-kind','note');await expect(page.locator('[data-note-host]')).toBeVisible();
- await expect(noteRow).toHaveAttribute('aria-current','page');await expect(basketRow).not.toHaveAttribute('aria-current','page');
- await basketRow.click();
+ await expect(noteRow).toHaveAttribute('aria-current','page');
+ await openForget(page);
  await expect(page.locator('#basketView')).toHaveAttribute('data-kind','memo');await expect(page.locator('[data-basket-list]')).toBeVisible();
- await expect(basketRow).toHaveAttribute('aria-current','page');await expect(noteRow).not.toHaveAttribute('aria-current','page');
+ await expect(noteRow).not.toHaveAttribute('aria-current','page');
  await chooseBasketKind(page,'note');await expect(noteRow).toHaveAttribute('aria-current','page');
  // Leaving the basket clears the mark.
  await nav(page).locator('.nav-btn[data-view="calendar"]').click();await expect(page.locator('#calendarView')).toBeVisible();
@@ -58,7 +60,7 @@ test('PC 1280: [정리함]은 하위 줄 없는 한 줄, [노트]는 [일정] �
 // S71-29 FORGET-머리한줄 + S71-59 UI-화면메뉴안으로 + S71-58 FORGET-처리전만: 최신화(↻)는 PC 틀에서 화면 안 첫 줄(.basket-head) 오른쪽 끝 단추 상자 — 맨 위 줄에는 없고, 따로 된 둘째 줄·보기 단추도 없음.
 test('PC 1280: 정리함 한 화면 — 화면 안 첫 줄 최신화, 그 아래 한 목록(칸 나눔 없음), 옛 ?pane=todo 주소도 같은 목록',async({page})=>{
  const errors=await open(page,1280),basket=page.locator('#basketView');
- await nav(page).locator('.nav-btn[data-view="basket"]').click();await expect(basket).toBeVisible();
+ await openForget(page);await expect(basket).toBeVisible();
  const head=basket.locator('.basket-head [data-sf-tools="forget"]'),list=basket.locator('[data-forget-section]');
  await expect(page.locator('.app-topline [data-sf-tools="forget"]')).toHaveCount(0);
  await expect(head.locator('[data-inbox-find]')).toBeVisible();await expect(head.locator('[data-inbox-find]')).toHaveAttribute('aria-label','최신화');
@@ -168,10 +170,10 @@ test('업무일지 = 홈: 옛 ?view=journal은 홈, 사이드바·폰 전환 줄
  await expect(page.locator('.schedule-switch [data-view="journal"]')).toHaveCount(0);
  expect(await bare()).toBe(0);
  // 폰: 하단 탭 6칸·메뉴 판 항목은 그대로, 홈 탭이 고른 칸.
- await expect(page.locator('.mobile-tabs > button')).toHaveText(['홈','잊지 말기','일정','조직·사업','메뉴']);
+ await expect(page.locator('.mobile-tabs > button')).toHaveText(['홈','노트','일정','조직·사업','메뉴']); // NAV-잊지말기메뉴뺌: 저장값의 하단바 잊지 말기 자리에는 다른 기본 칸(노트)이 선다
  await expect(page.locator('.mobile-tabs [data-view="home"]')).toHaveAttribute('aria-current','page');
  await page.locator('#mobileMenuTab').click();
- expect(await page.locator('#mobileMenu nav button:visible').allTextContents()).toEqual(['노트','파일','사진','읽기']); // NAV-파일안브리핑: 저장값의 브리핑 룸 칸은 [파일]로. NAV-파일·읽기합침: 옛 칸은 합친 칸, 통화·텔레그램은 내 프로필 줄
+ expect(await page.locator('#mobileMenu nav button:visible').allTextContents()).toEqual(['파일','사진','읽기']); // NAV-파일안브리핑: 저장값의 브리핑 룸 칸은 [파일]로. NAV-파일·읽기합침: 옛 칸은 합친 칸, 통화·텔레그램은 내 프로필 줄
  await expect(nav(page)).toBeHidden();
  expect(errors).toEqual([]);
 });

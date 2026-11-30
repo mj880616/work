@@ -32,7 +32,8 @@ test('폰 390: 사업 보고 is the 4th bottom tab, not in the [메뉴] window; 
  await expect(page.locator('.mobile-tabs > button').nth(3)).toHaveText('조직·사업'); // NAV-조직사업합침: 사업 관리는 [조직·사업] 안 큰 탭
  await page.locator('#mobileMenuTab:visible').click();
  const items=await page.locator('#mobileMenu nav button:visible').allTextContents();
- expect(items[0]).toBe('노트');expect(items).not.toContain('사업 관리');expect(items).not.toContain('조직·사업');expect(items).not.toContain('회의');
+ expect(items).not.toContain('잊지 말기');expect(items).not.toContain('사업 관리'); // NAV-잊지말기홈맨아래: 운영자 하단바의 잊지 말기 자리에는 [노트]가 선다
+expect(items).not.toContain('조직·사업');expect(items).not.toContain('회의');
  await page.keyboard.press('Escape');await expect(page.locator('#mobileMenu')).toBeHidden();
  await page.locator('.mobile-tabs [data-view="team"]').click();
  await page.locator('#teamView [data-orgbiz-tabs] [data-view="meetings"]').click();

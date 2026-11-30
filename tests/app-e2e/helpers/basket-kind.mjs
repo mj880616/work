@@ -22,7 +22,19 @@ export const basketPaneButton = (page, pane) => page.locator('[data-sf-tools="fo
 // 창을 닫는 뒤로가기가 끝난 뒤에 다시 눌리므로(topbar-actions.js) 누르기가 끝나도 아직 바뀌지 않았을 수 있다. 바뀌지 않으면 여기서
 // 깨져, '목록 줄이 0개'와 '화면이 노트로 가지 않음'이 구별된다.
 export async function chooseBasketKind(page, kind) {
+  // NAV-잊지말기메뉴뺌: 잊지 말기 쪽은 메뉴 칸이 없다 — 홈 줄을 누른 것과 같은 한 걸음 길(openForget). 옛 판 화면(메뉴 칸이 있는 기준 페이지)은 그 칸.
+  if (kind !== 'note' && !await page.locator(`#appView > .app-nav ${kindSel(kind)}, #appView .mobile-tabs ${kindSel(kind)}, #mobileMenu ${kindSel(kind)}`).count()) return openForget(page);
   await openKindMenu(page, kind);
   await basketKindButton(page, kind).click();
   await expect(page.locator('#basketView')).toHaveAttribute('data-kind', kind === 'note' ? 'note' : 'memo');
+}
+
+// NAV-잊지말기메뉴뺌(2026-11-30 사용자 결정): [잊지 말기]는 메뉴 칸이 아니다(PC 왼쪽 메뉴·폰 하단바·[메뉴] 창 어디에도 없음). 들어가는 길은 홈의
+// '잊지 말기 n ›' 줄 하나(있을 때만)라, 시험은 그 줄을 누른 것과 같은 한 걸음 길(라우터 go — 옛 주소·알림·홈 줄이 쓰는 길)로 연다.
+// 홈 줄 → 잊지 말기 길과 메뉴에 칸이 없는 것은 home-forget-line.spec.mjs·menu-drop-forget.spec.mjs가 지킨다.
+export async function openForget(page) {
+  if (await page.locator('#mobileMenu:not([hidden])').count()) await page.keyboard.press('Escape');
+  await page.evaluate(() => window.KPTURouter.go('basket', {source: 'delegated'}));
+  await expect(page.locator('#basketView')).toBeVisible();
+  await expect(page.locator('#basketView')).toHaveAttribute('data-kind', 'memo');
 }

@@ -37,9 +37,11 @@ const ICON = Object.freeze({
 const sub = (view, label, feature, short) => Object.freeze({view, label, icon: ICON[view], ...(feature ? {feature} : {}), ...(short ? {short} : {})});
 export const ITEMS = Object.freeze([
   {id: 'home', label: '홈', view: 'home', icon: 'M3 10 12 3l9 7M5 9v12h5v-7h4v7h5V9'},
-  {id: 'basket', label: '잊지 말기', view: 'basket', icon: 'M3 10h18l-2 10H5zM8 10l3-6m5 6-3-6M9 14v3m6-3v3'},
+  // NAV-잊지말기메뉴뺌(2026-11-30 16:45 사용자 결정 "메뉴에 잊지 말기는 아예 없애주고 … 그 소식이 있을 때마다 보이는 그걸로만 하자"): [잊지 말기]는 메뉴 칸이 아니다
+  // (PC 왼쪽 메뉴·폰 하단바·[메뉴] 창·메뉴 수정 어디에도 없음). 들어가는 길은 홈 맨 아래 늘 있는 입구 + 폰 하단 탭 위 띠(있을 때만) — 둘 다 home-forget-line.js(NAV-잊지말기홈맨아래, 23:41 사용자 결정). 화면·주소 ?view=basket·서버 자료는 그대로다.
+  // 저장된 메뉴 순서의 'basket'은 메뉴 이름이 아니다(normalizeLayout — 저장값은 손대지 않음): 하단바에 있었으면 그 자리에 다른 기본 하단바 칸이 서고(barFill), 다른 칸이면 버려진다.
   // S68-09 READ-읽을거리함: 저장한 글은 모든 사람. NEWS-운영자만(S63-03): 읽을 거리(id outside 시절)는 운영자 기능 키 'outside'. 주소 개편 ② E1: 아스날은 키 'arsenal'.
-  // NAV-파일·읽기합침: 셋을 [읽기] 한 칸으로. 자리는 옛 저장한 글 자리(위 메뉴 잊지 말기 다음), 옛 reading·outside·news·arsenal 칸은 OLD_IDS가 read로 읽는다.
+  // NAV-파일·읽기합침: 셋을 [읽기] 한 칸으로. 자리는 옛 저장한 글 자리(위 메뉴 맨 앞), 옛 reading·outside·news·arsenal 칸은 OLD_IDS가 read로 읽는다.
   {id: 'read', label: '읽기', view: 'outside', firstSub: true, group: ['outside', 'reading', 'arsenal'], icon: ICON.reading,
     sub: Object.freeze([sub('outside', '읽을 거리', 'outside'), sub('reading', '저장한 글'), sub('arsenal', '아스날', 'arsenal')])},
   {id: 'calendar', label: '일정', view: 'calendar', group: ['calendar', 'tasks', 'diary'], icon: 'M5 5h14v16H5zM8 3v4m8-4v4M5 10h14', pc: ['tasks', 'diary']},
@@ -83,11 +85,12 @@ export const BAR_MAX = 5;
 export const DEFAULT_BAR = Object.freeze(['home', 'note', 'calendar', 'files', 'photos']);
 // NAV-조직사업합침: 위 메뉴의 [조직 관리]·[사업 관리] 두 칸 자리는 [조직·사업] 한 칸(team)이다.
 // NAV-파일안브리핑: 위 메뉴 끝의 [브리핑 룸] 칸은 [파일] 안으로 들어가 없다.
-export const DEFAULT_REST = Object.freeze(['basket', 'read', 'team']);
+// NAV-잊지말기메뉴뺌: 위 메뉴 맨 앞이던 잊지 말기는 메뉴에서 빠졌다.
+export const DEFAULT_REST = Object.freeze(['read', 'team']);
 export const DEFAULT_TAIL = Object.freeze([]);
 // 저장된 순서에 빠진 항목을 끼워 넣을 자리의 기준(placeMissing). S68-37 전 기본 위 메뉴 순서 그대로 둔다:
 // 처음 구성(DEFAULT_BAR·DEFAULT_REST)이 바뀌어도 저장값이 있는 사람의 메뉴 모양은 한 칸도 달라지지 않게(파일 = 자료실 바로 아래 F5 등).
-const PLACE_ORDER = Object.freeze(['basket', 'read', 'files', 'photos']);
+const PLACE_ORDER = Object.freeze(['read', 'files', 'photos']); // NAV-잊지말기메뉴뺌: 맨 앞 basket은 메뉴가 아니라 뺐다(읽기는 기준 맨 앞 = 칸 끝, 전과 같은 결과)
 // 서버 저장 모양은 그대로 {bar, rest}(DB 검사가 다른 칸 이름을 받지 않는다). 아래 칸은 rest 안 이 표시 뒤에 이어 담는다:
 // rest = [...위 메뉴, 'bottom', ...아래 칸]. 이 표시가 없는 옛 저장값은 rest 끝에 이어진 통화·텔레그램·아스날(feed)을 아래 칸으로 읽어
 // 지금까지 보이던 모양 그대로 옮겨 담는다. 'bottom'은 메뉴 항목 이름이 아니라서 옛 화면은 그냥 버리고 읽는다.
@@ -150,6 +153,21 @@ const unique = list => [...new Set(list)];
 
 // 저장된 값(또는 아무 값) → 언제나 올바른 {bar, rest, tail}. 홈은 맨 앞 고정, 하단바는 BAR_MAX칸까지(넘친 칸은 위 메뉴 맨 앞으로),
 // 모르는 이름·겹친 이름은 버리고 빠진 항목은 기본 자리의 칸(위 메뉴 또는 아래 칸) 끝에 붙인다.
+// NAV-잊지말기홈맨아래(지시 "하단바에 잊지 말기를 둔 저장값은 읽을 때 빼고 다른 기본 칸으로"): 저장된 하단바의 옛 basket 자리에는
+// 기본 하단바(DEFAULT_BAR) 중 그 하단바에 아직 없고 숨기지 않은 첫 칸이 선다(위 메뉴·아래 칸에 있던 칸이면 그 칸에서 하단바로 올라온다).
+// 남은 기본 칸이 없으면 그 자리만 빠진다. 서버 저장값은 고치지 않는다(다음에 메뉴를 고쳐 저장할 때 이 모양으로 남는다).
+const BAR_FILL_IDS = Object.freeze(['basket']);
+function barFill(rawBar, rawHidden) {
+  if (!Array.isArray(rawBar) || !rawBar.some(id => BAR_FILL_IDS.includes(id))) return rawBar;
+  const taken = new Set([FIXED_ID, ...known(rawBar), ...known(rawHidden)]);
+  return rawBar.map(id => {
+    if (!BAR_FILL_IDS.includes(id)) return id;
+    const next = DEFAULT_BAR.find(d => !taken.has(d));
+    if (!next) return null;
+    taken.add(next);
+    return next;
+  });
+}
 export function normalizeLayout(raw) {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return defaultLayout();
   let rawRest = Array.isArray(raw.rest) ? raw.rest : [], rawTail = Array.isArray(raw.tail) ? raw.tail : null, rawHidden = Array.isArray(raw.hidden) ? raw.hidden : [];
@@ -157,8 +175,9 @@ export function normalizeLayout(raw) {
   if (hmark >= 0) { rawHidden = [...rawRest.slice(hmark + 1), ...rawHidden]; rawRest = rawRest.slice(0, hmark); }
   const mark = rawRest.indexOf(TAIL_MARK);
   if (!rawTail && mark >= 0) { rawTail = rawRest.slice(mark + 1); rawRest = rawRest.slice(0, mark); }
-  if (!known(raw.bar).length && !known(rawRest).length && !known(rawTail).length && !known(rawHidden).length) return defaultLayout();
-  let bar = unique(known(raw.bar)).filter(id => id !== FIXED_ID);
+  const rawBar = barFill(raw.bar, rawHidden);
+  if (!known(rawBar).length && !known(rawRest).length && !known(rawTail).length && !known(rawHidden).length) return defaultLayout();
+  let bar = unique(known(rawBar)).filter(id => id !== FIXED_ID);
   const inBar = new Set(bar);
   const rest = unique(known(rawRest)).filter(id => id !== FIXED_ID && !inBar.has(id));
   // 숨긴 메뉴: 홈은 숨길 수 없고, 다른 칸에 이미 있는 이름은 그 칸이 이긴다.

@@ -32,7 +32,7 @@ export const GROUPS = Object.freeze([
 // 메뉴가 아닌 쓰는 법 줄(계정 칸)의 이름. 메뉴 줄 이름은 menu-model.mjs에서 읽는다.
 // NAV-조직사업합침(2026-11-28): 조직 관리·사업 관리는 메뉴가 아니라 [조직·사업] 안 큰 탭이라 줄 이름은 큰 탭 이름(org-biz-tabs.mjs, 고친 이름 이어짐).
 const tabName = id => word(TABS.find(tab => tab.id === id).text, 'tab');
-const OWN_LABELS = Object.freeze({team: tabName('team'), meetings: tabName('meetings'), basics: '공통 동작', hwp: 'HWP 편집', profile: '내 프로필', appdl: '앱 내려받기', privacy: '내 기록은 누가 보나'}); // hwp: S71-61부터 메뉴가 아님(노트 안)
+const OWN_LABELS = Object.freeze({basket: '잊지 말기', team: tabName('team'), meetings: tabName('meetings'), basics: '공통 동작', hwp: 'HWP 편집', profile: '내 프로필', appdl: '앱 내려받기', privacy: '내 기록은 누가 보나'}); // hwp: S71-61부터 메뉴가 아님(노트 안). basket: NAV-잊지말기메뉴뺌부터 메뉴가 아님(홈 줄)
 
 // 줄마다: short(목차 한 줄) · lead(한 문장) · when(이럴 때 쓰세요) · steps(따라하기 1~4줄) · notes(알아 둘 것) · extra(서버 기능 목록에 그 기능이 있을 때만 보이는 알아 둘 것)
 // · links(다른 메뉴와 이어지는 곳) · shots(화면 그림: app/help-shots/<file>, alt, h=그림 높이(폭은 390)) · open(이 메뉴 열기 — 라우터 화면 이름, note는 노트 쪽).
@@ -98,7 +98,7 @@ const TOPICS = {
     short: '떠오른 것을 바로 적어 두는 곳',
     lead: '떠오른 것·받은 연락·잊지 말 것을 바로 적어 두는 곳이에요.',
     steps: ['아래 입력칸에 한 줄로 적고 [추가]를 눌러요. 사진·파일도 붙일 수 있어요.', word('줄 ⋯에서 할 일로·노트로·사업 보고로 옮기기를 눌러 다른 곳으로 보내요.'), '맨 윗줄 [처리 전 ▾]에서 처리 전·보냄·이미 함·무시를 바꿔 봐요.', '↻(최신화)를 누르면 AI가 최근 기록에서 잊지 말 것을 다시 찾아요.'],
-    notes: [word('담당조직이나 사업영역을 선택하면 그 기록에도 같이 쌓여요.'), '폰에서 줄을 왼쪽으로 밀면 [보류로]·[수정]·[삭제], 오른쪽으로 밀면 여러 개를 선택해요.'],
+    notes: ['메뉴에는 없어요. 홈 맨 아래 [잊지 말기 ›] 줄로 들어가요(폰은 잊지 말기가 있을 때 아래 메뉴 바로 위 얇은 줄도 생겨요).', word('담당조직이나 사업영역을 선택하면 그 기록에도 같이 쌓여요.'), '폰에서 줄을 왼쪽으로 밀면 [보류로]·[수정]·[삭제], 오른쪽으로 밀면 여러 개를 선택해요.'],
     shots: [shot('basket.webp', '잊지 말기 화면: 맨 윗줄 [처리 전 ▾]·최신화, 예시 메모 세 줄, 아래 입력칸')],
     open: 'basket',
   },

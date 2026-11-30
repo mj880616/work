@@ -910,9 +910,19 @@
    홈 내용 끝 여백은 줄 높이(26px)만큼만 더 비운다: 원래 끝 여백 22px가 위로 넓힌 누르는 범위(18px)를 덮어, 맨 아래까지 내려도 마지막 줄이 가리지도 눌리지도 않는다(빈 띠 없음).
    자판이 열리면 하단 탭과 함께 숨는다(ui-standard.css UI-자판가림 목록). PC 틀(761px~, 하단 탭 없음)은 위 칸 맨 아래 한 줄 그대로. */
 @media(max-width:760px){
-  #appView #homeView .journal-forget-line{ position:fixed; z-index:28; left:0; right:0; bottom:calc(var(--kptu-mobile-tab-height,0px) + var(--kptu-switch-dock,0px) + env(safe-area-inset-bottom)); width:auto; height:var(--ds-chip-row-height); min-height:0; margin:0; padding:0 calc(var(--ds-compact-pad-x) + env(safe-area-inset-right)) 0 calc(var(--ds-compact-pad-x) + env(safe-area-inset-left)); background:var(--kptu-surface); }
-  #appView #homeView .journal-forget-line::before{ content:""; position:absolute; left:0; right:0; bottom:100%; height:calc(var(--kptu-touch-target) - var(--ds-chip-row-height)); }
-  #appView #homeView.view-panel:has(.journal-forget-line){ padding-bottom:calc(var(--ds-chip-row-height) + var(--kptu-switch-dock,0px) + 22px + env(safe-area-inset-bottom))!important; }
+  #appView #homeView .journal-forget-line:not(.journal-forget-end){ position:fixed; z-index:28; left:0; right:0; bottom:calc(var(--kptu-mobile-tab-height,0px) + var(--kptu-switch-dock,0px) + env(safe-area-inset-bottom)); width:auto; height:var(--ds-chip-row-height); min-height:0; margin:0; padding:0 calc(var(--ds-compact-pad-x) + env(safe-area-inset-right)) 0 calc(var(--ds-compact-pad-x) + env(safe-area-inset-left)); background:var(--kptu-surface); }
+  #appView #homeView .journal-forget-line:not(.journal-forget-end)::before{ content:""; position:absolute; left:0; right:0; bottom:100%; height:calc(var(--kptu-touch-target) - var(--ds-chip-row-height)); }
+  #appView #homeView.view-panel:has(.journal-forget-line:not(.journal-forget-end)){ padding-bottom:calc(var(--ds-chip-row-height) + var(--kptu-switch-dock,0px) + 22px + env(safe-area-inset-bottom))!important; }
+}
+
+/* NAV-잊지말기홈맨아래(2026-11-30 23:41 사용자 결정 "잊지말기를 홈 최하단에 옮기고, 알람 있을 땐 하단바 위 얇은 바로 만들고 메뉴에선 없애기로"):
+   메뉴에 잊지 말기 칸이 없으므로 홈 내용 맨 아래(하루 쪽 마지막 줄)에 늘 있는 입구 하나 — 위 '잊지 말기 n ›' 줄과 같은 모양(.journal-forget-line), 0이면 점 없이 '잊지 말기 ›'.
+   자리는 처음부터 잡는다(숫자를 받기 전에도 칸 높이 그대로 — 받은 뒤 채워도 아래 내용이 밀리지 않음). 폰 틀에서는 제자리 흐름(하단 탭 위 띠는 따로, 알림).
+   PC 틀(761px~)은 하단 탭 위 띠가 없고 이 입구가 같은 길이라 '오늘 할 일' 칸 맨 아래 '있을 때만' 줄은 두지 않는다(같은 길을 한 화면에 둘 두지 않음). */
+#appView #homeView .journal-forget-end-slot{ min-height:var(--kptu-touch-target); margin-top:var(--ds-gap-pane); }
+#appView #homeView .journal-forget-end-slot > .journal-forget-line{ margin:0; }
+@media(min-width:761px){
+  #appView #homeView [data-journal-tasks] .journal-forget-line:not(.journal-forget-end){ display:none; }
 }
 
 /* WEEKLY-세부내용표(2026-11-29 사용자 결정, docs/design/approved/weekly-tidy.md ⑦): 2. 2) 세부 내용 = 제목만 제안 + 하나씩 넣는 회의 결과 표.

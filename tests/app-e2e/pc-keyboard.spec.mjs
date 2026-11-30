@@ -82,10 +82,11 @@ test('② PC 1280: 첫 Tab은 [본문으로 가기], Enter면 지금 화면으�
 test('② PC 1280: 목록 ↑↓는 위·아래 줄로, role="button" 줄의 Enter는 그 줄을 연다; 옆으로 놓인 단추는 ↑↓로 옮기지 않는다',async({page})=>{
  const errors=await open(page);
  // 왼쪽 메뉴도 목록이다.
- // NAV-파일안브리핑: 운영자 저장 구성의 위 메뉴 [노트] 바로 아래 줄은 [파일](브리핑 룸은 [파일] 아래 하위 줄).
- const lib=nav(page).getByRole('link',{name:'노트',exact:true});
+ // NAV-파일안브리핑: 운영자 저장 구성의 위 메뉴 [파일] 바로 아래 줄은 [사진](브리핑 룸은 [파일] 아래 하위 줄).
+ // NAV-잊지말기메뉴뺌: 저장값의 하단바 잊지 말기 자리에 [노트]가 서서 위 메뉴는 [파일]부터.
+ const lib=nav(page).getByRole('link',{name:'파일',exact:true});
  await lib.focus();await page.keyboard.press('ArrowDown');
- await expect(nav(page).getByRole('link',{name:'파일',exact:true})).toBeFocused();
+ await expect(nav(page).getByRole('link',{name:'사진',exact:true})).toBeFocused();
  await page.keyboard.press('ArrowUp');await expect(lib).toBeFocused();
  // 화면 안 목록(누를 수 있는 줄, 줄 안 단추)과 옆으로 놓인 단추 한 줄.
  await page.evaluate(()=>{

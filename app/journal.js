@@ -118,6 +118,7 @@ root.innerHTML = `<div class="journal-head">${HEAD_MARK_HTML}<b class="journal-d
 <div class="journal-fill" data-journal-fill hidden></div>
 <div class="journal-materials" data-journal-materials></div>
 </div>
+<div class="journal-forget-end-slot" data-journal-forget-end></div>
 </section>
 <section class="journal-weekly" data-journal-weekly-root aria-labelledby="journalWeeklyTitle" hidden><h3 id="journalWeeklyTitle" class="a11y-only" tabindex="-1" data-journal-weekly-title></h3><div class="journal-weekly-body" data-journal-weekly></div></section>`;
 const $ = selector => root.querySelector(selector);
@@ -1504,6 +1505,17 @@ async function refreshTasks() {
   } catch { /* keep what is shown */ }
 }
 window.addEventListener('kptu:google-tasks-changed', () => { if (!selfBusy && window.KPTURouter?.current === 'home') void refreshTasks(); });
+// NAV-잊지말기홈맨아래: 홈 내용 맨 아래 늘 있는 입구 '잊지 말기 n ›'(0이면 '잊지 말기 ›'). 자리(칸 높이)는 처음부터 잡혀 있고(journal.css),
+// 숫자를 받은 뒤 한 번에 채운다. 숫자가 바뀌면 같은 부품으로 바꾼다. 그리는 곳은 여기 하나, 숫자 주인은 home-asks.js 하나.
+function paintForgetEnd() {
+  const slot = $('[data-journal-forget-end]');
+  if (!slot) return;
+  const line = homeAsksKnown() ? forgetLine(homeAsks(), {end:true}) : null, old = slot.firstElementChild;
+  if (old && line && old.dataset.homeForgetEnd === line.dataset.homeForgetEnd) return;
+  slot.replaceChildren(...(line ? [line] : []));
+}
+paintForgetEnd();
+window.addEventListener(HOME_ASKS_EVENT, paintForgetEnd);
 // HOME-잊지말기한줄: 숫자가 바뀌면 — 칸이 숫자를 기다리던 중이면 칸을 한 번에 그리고, 이미 그린 칸이면 맨 아래 한 줄만 같은 부품으로 바꾼다(할 일 줄은 그대로).
 window.addEventListener(HOME_ASKS_EVENT, () => {
   const box = $('[data-journal-tasks] > [data-journal-group="todo"]');
