@@ -70,8 +70,8 @@ test('폰 하단 탭 6칸: 탭 아이콘 색, [메뉴] 탭이 메뉴 창을 열�
  await expect(page.locator('#mobileMenuOpen')).toHaveCount(0);
  const menuTab=page.locator('#mobileMenuTab');await expect(menuTab).toHaveAttribute('aria-expanded','false');
  await menuTab.click();await expect(page.locator('#mobileMenu')).toBeVisible();await expect(menuTab).toHaveAttribute('aria-expanded','true');
- // MULTI-하단바기본노트: 잊지 말기는 [메뉴] 창 맨 앞, 노트는 하단바로. S68-37: 조직 관리·사업 관리는 읽을 거리 다음.
- await expect(page.locator('#mobileMenu nav button:visible')).toHaveText(['잊지 말기','읽기','조직·사업']); // NAV-파일안브리핑 · NAV-파일·읽기합침
+ // MULTI-하단바기본노트: 노트는 하단바로. NAV-잊지말기메뉴맨아래: 잊지 말기는 [메뉴] 창 맨 아래. S68-37: 조직 관리·사업 관리는 읽을 거리 다음.
+ await expect(page.locator('#mobileMenu nav button:visible')).toHaveText(['읽기','조직·사업','잊지 말기']); // NAV-파일안브리핑 · NAV-파일·읽기합침
  await page.keyboard.press('Escape');await expect(page.locator('#mobileMenu')).toBeHidden();await expect(menuTab).toBeFocused();await expect(menuTab).toHaveAttribute('aria-expanded','false');
  await menuTab.click();await page.locator('#mobileMenu [data-view="team"]').click();await loaded(page,'team');await expect(page.locator('#mobileMenu')).toBeHidden();
  await menuTab.click();await page.locator('#mobileMenu [data-view="basket"]').click();await loaded(page,'basket');await expect(page.locator('.mobile-tabs [aria-current="page"]')).toHaveCount(0);

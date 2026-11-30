@@ -35,15 +35,16 @@ async function drag(page,from,x,y){
   await page.mouse.move(x,y,{steps:8});
   await page.mouse.up();
 }
-// MULTI-하단바기본노트·S68-37: 새 계정(저장값 없음) PC 위 줄 = 하단바 기본(노트·일정·자료실·사진) 뒤 위 메뉴(잊지 말기부터). 다른 시험은 운영자 저장값(OPERATOR_MENU_LAYOUT)으로 연다.
+// MULTI-하단바기본노트·S68-37: 새 계정(저장값 없음) PC 위 줄 = 하단바 기본(노트·일정·자료실·사진) 뒤 위 메뉴(읽기부터), 잊지 말기는 맨 아래 묶음. 다른 시험은 운영자 저장값(OPERATOR_MENU_LAYOUT)으로 연다.
 // NAV-조직사업합침: 운영자 저장값의 하단바 사업 관리·조직 관리 두 칸이 한 칸으로 합쳐져 한 칸이 빈다. '하단바가 가득 차면 거절'을 보는 시험은
 // 그 빈 칸에 [저장한 글]을 둔 가득 찬 하단바로 연다(나머지는 운영자 저장값 그대로).
 // NAV-파일·읽기합침(2026-11-29): 옛 자료실·파일은 [파일], 저장한 글·읽을 거리·아스날은 [읽기] 한 칸, 통화·텔레그램은 내 프로필 줄이라 처음 구성의 아래 칸은 비었다.
 // 맨 아래 묶음을 보는 시험은 [사진]을 아래 칸에 둔 가득 찬 하단바 저장값으로 연다.
 const FULL_BAR={bar:['home','basket','calendar','team','read'],rest:['note','files','brief','hwp','pages','bottom','photos']};
 // NAV-파일안브리핑: [브리핑 룸]은 [파일] 안 하위 줄이라 메뉴 칸이 아니다(FULL_BAR의 옛 brief 칸은 [파일]이 앞에 있어 빠진다).
-const DEFAULT_MAIN=['note','calendar','files','photos','basket','read','team']; // S71-61: HWP 편집은 메뉴가 아님
-const DEFAULT_TAIL=[];
+// NAV-잊지말기메뉴맨아래(2026-11-30): 처음 구성의 맨 아래 묶음(아래 칸)은 [잊지 말기] 하나.
+const DEFAULT_MAIN=['note','calendar','files','photos','read','team']; // S71-61: HWP 편집은 메뉴가 아님
+const DEFAULT_TAIL=['basket'];
 
 for(const width of [1280,1440]){
   test(`PC 왼쪽 메뉴 끌기 (${width}px): 위 줄 안에서 옮기고 새로고침에도 그대로, 짧게 누르기는 화면 열기`,async({page})=>{
@@ -73,14 +74,14 @@ for(const width of [1280,1440]){
     await expect(photos).not.toHaveClass(/re-dragging/);
     await expect(nav(page).locator('.re-drop-before,.re-drop-end')).toHaveCount(0);
     // PC 위 줄은 메뉴 편집 창 미리보기와 같은 규칙(하단바 칸 메뉴가 위, 위 메뉴가 그 아래)이다. 위 메뉴 안 순서는 끌어 놓은 대로.
-    const main=['note','calendar','files','photos','basket','team','read'];
+    const main=['note','calendar','files','photos','team','read'];
     await expect.poll(()=>pcOrder(page)).toEqual({main,tail:DEFAULT_TAIL});
     // 서버 저장 모양은 {bar, rest}뿐(DB 검사가 받는 모양 그대로)이고, 하단바 칸은 그대로다.
-    await expect.poll(()=>prefs.value?.menu_layout?.rest).toEqual(['basket','team','read','bottom']);
+    await expect.poll(()=>prefs.value?.menu_layout?.rest).toEqual(['team','read','bottom','basket']);
     expect(prefs.value.menu_layout.bar).toEqual(['home','note','calendar','files','photos']);
     expect(Object.keys(prefs.value.menu_layout).sort()).toEqual(['bar','rest']);
     // 폰 [메뉴] 창에도 같은 순서(같은 저장값).
-    await expect.poll(()=>sheetOrder(page)).toEqual(['basket','team','read']);
+    await expect.poll(()=>sheetOrder(page)).toEqual(['team','read','LINE','basket']);
 
     // 새로고침(다른 기기와 같은 길: 서버에서 다시 읽음)해도 그대로.
     await page.reload();
@@ -101,7 +102,7 @@ for(const width of [1280,1440]){
     const modal=page.locator('#menuEditModal');
     await expect(modal).toBeVisible();
     await expect.poll(()=>modal.locator('[data-reorder-list="rest"] [data-reorder-id]').evaluateAll(rows=>rows.map(row=>row.dataset.reorderId)))
-      .toEqual(['basket','team','read']);
+      .toEqual(['team','read']);
     await modal.locator('[data-menu-edit-reset]').click();
     await expect.poll(()=>prefs.value?.menu_layout??null).toBeNull();
     await modal.locator('[data-close="menuEditModal"]').click();
