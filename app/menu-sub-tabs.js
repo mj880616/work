@@ -76,13 +76,21 @@ function place(view = window.KPTURouter?.current) {
   const slot = panel.querySelector('[data-sub-tabs-slot]');
   if (slot) { if (slot.firstElementChild !== strip) slot.prepend(strip); }
   else if (panel.firstElementChild !== strip) panel.prepend(strip);
-  paint(strip, tabsHtml(group, view));
   // 셋째 단계(짧은 이름으로도 안 들어갈 때): 자리에 data-sub-tabs-tight — 화면 CSS가 같은 줄 단추의 안쪽 여백을 좁힌다(글자·단추는 그대로).
-  slot?.removeAttribute('data-sub-tabs-tight');
-  if (slot && group.tabs.some(tab => tab.short) && strip.getClientRects().length && !fits(slot, strip)) {
+  // 넷째 단계(FILES-폴드한줄 S73-120): 그래도 안 들어가고 화면이 두 줄 모양을 갖고 있으면(자리에 data-sub-tabs-can-wrap) 자리에 data-sub-tabs-wrap —
+  //   화면 CSS가 정한 두 줄(첫 줄 = 탭 · 같은 줄 단추, 둘째 줄 = 나머지)로 놓고 첫 줄을 처음부터(긴 이름부터) 다시 잰다. 모두 같은 일 안의 계산이라 깜박임이 없다.
+  const short = group.tabs.some(tab => tab.short);
+  const settle = () => {
+    paint(strip, tabsHtml(group, view));
+    slot?.removeAttribute('data-sub-tabs-tight');
+    if (!slot || !short || !strip.getClientRects().length || fits(slot, strip)) return true;
     paint(strip, tabsHtml(group, view, true), true);
-    if (!fits(slot, strip)) slot.setAttribute('data-sub-tabs-tight', '');
-  }
+    if (fits(slot, strip)) return true;
+    slot.setAttribute('data-sub-tabs-tight', '');
+    return fits(slot, strip);
+  };
+  slot?.removeAttribute('data-sub-tabs-wrap');
+  if (!settle() && slot?.hasAttribute('data-sub-tabs-can-wrap')) { slot.setAttribute('data-sub-tabs-wrap', ''); settle(); }
   if (slot) slot.querySelectorAll('[data-sub-tabs-line]').forEach(el => lineSize?.observe(el));
 }
 
