@@ -1,7 +1,7 @@
 // OPS-시험줄(S70-39): PR마다 고친 파일과 관련된 화면 시험만 고르는 계산(scripts/ci/e2e-select.mjs)을 본다.
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
-import {select, parseChanged, shardsFor, loadRepo} from '../scripts/ci/e2e-select.mjs';
+import {select, parseChanged, shardsFor, loadRepo, routeStylesOf} from '../scripts/ci/e2e-select.mjs';
 
 const app = new Map([
   ['app/index.html', '<link href="./base-ui.css"><script src="./app.js"></script>'],
@@ -138,6 +138,63 @@ test('실제 저장소: 화면 파일 → 공용 동작 기준표·사각형 고
   }
 });
 
+// TEST-시험고르기보강(S71-79, #3232 범위 밖 발견사항 ①): 기준표(standard-interactions) 화면 표의 화면 파일은 모두 그 시험을 고른다.
+// 노트 화면 본체(basket-notes.js)를 고친 PR에서 노트 줄(D3·W 등)이 있는 기준표 시험이 빠졌다. 같은 종류로 빠져 있던 화면 파일도 함께 본다.
+test('실제 저장소: 기준표 화면 표의 화면 파일 전부 → 기준표 시험', () => {
+  const {appFiles, testFiles} = loadRepo('.');
+  const std = 'tests/app-e2e/standard-interactions.spec.mjs';
+  const screens = {
+    노트: ['app/basket-notes.js', 'app/basket.css', 'app/note-window.js', 'app/note-board.js'],
+    자료실: ['app/library-upload.js', 'app/library-two-pane.js'],
+    파일: ['app/files.js', 'app/files.css'],
+    사진: ['app/photos.js', 'app/gdrive-photos.js', 'app/phone-photos.js'],
+    '브리핑 룸': ['app/brief-room.js', 'app/brief-room.css'],
+    '저장한 글': ['app/reading.js', 'app/reading.css'],
+    '읽을 거리': ['app/outside-statements.js', 'app/outside-statements.css', 'app/now.css', 'app/news-clipping.js'],
+    '할 일': ['app/google-tasks.js', 'app/task-layout.css'],
+    '조직 묶음': ['app/suborganizations.js', 'app/organization-order.js'],
+    '나무·목록 줄 공용 모양': ['app/folder-tree.css', 'app/list-row.css', 'app/row-swipe.css'],
+  };
+  for (const [screen, files] of Object.entries(screens)) for (const f of files) {
+    assert.ok(appFiles.has(f), `${f} 없음`);
+    const sel = select([f], appFiles, testFiles);
+    assert.ok(sel.mode === 'full' || sel.specs.includes(std), `${screen} ${f}: ${sel.mode} ${sel.specs.length}개에 기준표 시험 없음`);
+  }
+});
+
+test('화면 파일이 바로 부르는 파일 → 그 화면 시험, 시험이 주소로 여는 fixture HTML이 부르는 파일 → 그 시험', () => {
+  const app2 = new Map([...app,
+    ['app/files.js', "import './files-part.mjs';"],
+    ['app/files-part.mjs', 'export const p = 1;'],
+    ['app/lone-helper.mjs', 'export const h = 1;'],
+    ['app/screen-x.js', "import './lone-helper.mjs';"],
+    ['app/org-thing.js', 'export const o = 1;'],
+  ]);
+  const tests2 = new Map([...tests,
+    ['tests/app-e2e/standard-interactions.spec.mjs', "await page.goto(`${appOrigin}/tests/app-e2e/org-fixture.html?x=1`);"],
+    ['tests/app-e2e/org-fixture.html', '<script type=module src="/app/org-thing.js"></script>'],
+    ['tests/app-e2e/screen-x.spec.mjs', "test('x', () => {});"],
+  ]);
+  const std = 'tests/app-e2e/standard-interactions.spec.mjs';
+  // lone-helper.mjs는 화면 파일(files*)이 부르지 않으므로 기준표 시험이 아니고, 이름 규칙으로 screen-x 시험만.
+  assert.deepEqual(select(['app/lone-helper.mjs'], app2, tests2).specs, ['tests/app-e2e/screen-x.spec.mjs']);
+  // files.js가 바로 부르는 파일은 [파일] 화면 파일과 같이 기준표 시험.
+  assert.ok(select(['app/files-part.mjs'], app2, tests2).specs.includes(std));
+  // 기준표 시험이 주소로 여는 fixture가 부르는 파일.
+  assert.deepEqual(select(['app/org-thing.js'], app2, tests2).specs, [std]);
+});
+
+test('화면 모양 파일(view-loader routeStyles의 기준표 화면 줄) → 기준표 시험, 다른 화면 모양 파일은 아님', () => {
+  const loader = "const routeStyles={\n  basket:['./shelf.css','./shared.css'],\n  calendar:['./calendar-ui.css'],\n};\nconst routes={}";
+  assert.deepEqual(routeStylesOf(loader).get('basket'), ['app/shelf.css', 'app/shared.css']);
+  const app3 = new Map([...app, ['app/view-loader.js', loader], ['app/shelf.css', 'a{}'], ['app/shared.css', 'b{}'], ['app/calendar-ui.css', 'c{}']]);
+  const tests3 = new Map([...tests, ['tests/app-e2e/standard-interactions.spec.mjs', "test('x', () => {});"], ['tests/app-e2e/calendar-ui.spec.mjs', "test('y', () => {});"]]);
+  const std = 'tests/app-e2e/standard-interactions.spec.mjs';
+  assert.deepEqual(select(['app/shelf.css'], app3, tests3).specs, [std]);
+  assert.deepEqual(select(['app/shared.css'], app3, tests3).specs, [std]);
+  assert.deepEqual(select(['app/calendar-ui.css'], app3, tests3).specs, ['tests/app-e2e/calendar-ui.spec.mjs']);
+});
+
 // DESIGN-검증하네스 ③(S73-04): 기준 사진 파일만 고친 PR은 그 시험만(예전에는 '부르는 시험을 못 찾음'으로 전체),
 // 화면 CSS를 고친 PR은 기준 사진 시험도 함께.
 test('실제 저장소: 기준 사진 → 그 시험, 화면 CSS → 기준 사진 시험도 함께', () => {
@@ -152,25 +209,79 @@ test('실제 저장소: 기준 사진 → 그 시험, 화면 CSS → 기준 사�
 });
 
 // CI-흔들림막기 ①: 추가·수정된 화면 시험 파일만 20번 반복 대상으로 고른다(지운 시험·기준 사진·helpers·앱 파일은 제외).
+// CI-반복갈래실제수: 갈래 수는 playwright --list가 센 실제 시험 수로 정한다(가짜 목록 결과를 넣어 본다).
+const listReport = counts => ({
+  suites: Object.entries(counts).map(([file, n]) => ({
+    title: file, file, specs: [],
+    // 반복문으로 만든 시험처럼 describe 안에 여러 겹으로 들어 있어도 센다.
+    suites: [{title: '묶음', file, specs: Array.from({length: n}, (_, i) => ({id: `${file}-${i}`, title: `t${i}`, file, tests: [{projectName: ''}]})), suites: []}],
+  })),
+  errors: [],
+});
+const okLister = counts => specs => ({status: 0, stdout: JSON.stringify(listReport(Object.fromEntries(specs.map(s => [s, counts[s]])))), stderr: ''});
+
 test('repeatPlan: 추가·수정된 spec만 고르고 긴 파일은 갈래로 나눈다', async () => {
-  const {repeatPlan, countTests, REPEAT_COUNT, TESTS_PER_PART} = await import('../scripts/ci/e2e-select.mjs');
+  const {planRepeat, REPEAT_COUNT, TESTS_PER_PART} = await import('../scripts/ci/e2e-select.mjs');
   assert.equal(REPEAT_COUNT, 20);
-  const many = Array.from({length: TESTS_PER_PART * 2 + 1}, (_, i) => `test('t${i}', async () => {});`).join('\n');
   const files = new Map([
     ['tests/app-e2e/new-one.spec.mjs', "test('a', async () => {});\n  test.fixme('b', () => {});"],
-    ['tests/app-e2e/long.spec.mjs', many],
+    ['tests/app-e2e/long.spec.mjs', 'x'],
     ['tests/app-e2e/untouched.spec.mjs', "test('x', () => {});"],
     ['tests/app-e2e/helpers/h.mjs', 'export {}'],
   ]);
-  assert.equal(countTests(many), TESTS_PER_PART * 2 + 1);
-  const plan = repeatPlan(
+  const lister = okLister({'tests/app-e2e/new-one.spec.mjs': 2, 'tests/app-e2e/long.spec.mjs': TESTS_PER_PART * 2 + 1});
+  const {repeat} = planRepeat(
     ['tests/app-e2e/new-one.spec.mjs', 'tests/app-e2e/long.spec.mjs', 'tests/app-e2e/gone.spec.mjs', 'tests/app-e2e/helpers/h.mjs',
       'tests/app-e2e/new-one.spec.mjs-snapshots/a.png', 'app/calendar.js', 'docs/x.md'],
-    files,
+    files, lister,
   );
-  assert.deepEqual(plan.map(p => `${p.spec}#${p.shard}/${p.total}`), [
+  assert.deepEqual(repeat.map(p => `${p.spec}#${p.shard}/${p.total}`), [
     'tests/app-e2e/long.spec.mjs#1/3', 'tests/app-e2e/long.spec.mjs#2/3', 'tests/app-e2e/long.spec.mjs#3/3',
     'tests/app-e2e/new-one.spec.mjs#1/1',
   ]);
-  assert.deepEqual(repeatPlan(['app/calendar.js', 'docs/x.md'], files), []);
+  assert.ok(repeat.every(p => p.timeout === 30));
+  // 대상이 없으면 목록을 부르지도 않는다.
+  assert.deepEqual(planRepeat(['app/calendar.js', 'docs/x.md'], files, () => { throw new Error('부르면 안 됨'); }).repeat, []);
+});
+
+test('repeatPlan: 반복문으로 만든 시험이 많은 파일은 실제 수로 갈래가 늘어난다', async () => {
+  const {planRepeat, countTests, MAX_REPEAT_PARTS} = await import('../scripts/ci/e2e-select.mjs');
+  // 줄 맨 앞 test( 는 3개뿐이지만 화면 폭 3개 × 반복문으로 실제 시험은 245개(journal.spec.mjs와 같은 꼴).
+  const text = "for (const w of [390, 1280, 412]) {\n  test(`a ${w}`, () => {});\n}\ntest('b', () => {});\ntest('c', () => {});";
+  assert.equal(countTests(text), 3);
+  const spec = 'tests/app-e2e/loop-heavy.spec.mjs';
+  const {repeat, notes} = planRepeat([spec], new Map([[spec, text]]), okLister({[spec]: 245}));
+  assert.equal(notes[0].tests, 245);
+  assert.equal(repeat.length, MAX_REPEAT_PARTS);
+  assert.ok(notes[0].runs <= 205, `${notes[0].runs}`);
+  assert.equal(notes[0].over, false);
+});
+
+test('repeatPlan: --list 실패면 plan 실패(옛 정규식 수로 떨어지지 않음)', async () => {
+  const {planRepeat, repeatPlan} = await import('../scripts/ci/e2e-select.mjs');
+  const spec = 'tests/app-e2e/broken.spec.mjs';
+  const files = new Map([[spec, "test('a', () => {});"]]);
+  assert.throws(() => planRepeat([spec], files, () => ({status: 1, stdout: '', stderr: 'Error: boom'})), /--list 실패/);
+  assert.throws(() => planRepeat([spec], files, () => ({status: 0, stdout: 'not json', stderr: ''})), /JSON/);
+  assert.throws(() => planRepeat([spec], files, () => ({status: 0, stdout: JSON.stringify({suites: [], errors: [{message: 'SyntaxError: x'}]}), stderr: ''})), /목록 오류/);
+  // 목록에 그 파일이 없으면(0개) 실패.
+  assert.throws(() => planRepeat([spec], files, okLister({})), /실제 시험 수를 셀 수 없음/);
+  assert.throws(() => repeatPlan([spec], new Map()), /실제 시험 수를 셀 수 없음/);
+});
+
+test('repeatPlan: 24갈래로도 목표 시간을 넘으면 요약에 적고 시간 제한을 늘리며, 너무 크면 실패', async () => {
+  const {planRepeat, repeatSummary, BASE_PART_TIMEOUT_MINUTES} = await import('../scripts/ci/e2e-select.mjs');
+  const spec = 'tests/app-e2e/huge.spec.mjs';
+  const files = new Map([[spec, '']]);
+  const plan = planRepeat([spec], files, okLister({[spec]: 800}));
+  assert.equal(plan.notes[0].over, true);
+  assert.ok(plan.repeat[0].timeout > BASE_PART_TIMEOUT_MINUTES, `${plan.repeat[0].timeout}`);
+  assert.match(repeatSummary(plan, files), /넘음/);
+  assert.throws(() => planRepeat([spec], files, okLister({[spec]: 5000})), /시간 제한 120분을 넘음/);
+});
+
+test('실제 저장소: 고르기 기본 출력은 목록 없이 돈다(app-e2e-check의 changes job은 Playwright를 설치하지 않음)', () => {
+  const {appFiles, testFiles} = loadRepo('.');
+  const sel = select(['tests/app-e2e/journal.spec.mjs'], appFiles, testFiles);
+  assert.equal(sel.repeat, undefined);
 });

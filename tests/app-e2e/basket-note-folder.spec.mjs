@@ -102,10 +102,12 @@ for (const width of [390, 1280]) test(`folder tree: old folder by name, 폴더 �
     await expect(noteRow(page, 'n1')).toBeVisible(); await expect(noteRow(page, 'n3')).toBeVisible();
     await expect(noteRow(page, 'n2')).toHaveCount(0);
   } else {
-    // Phone first screen: '최근' (latest changed notes, every folder) above the folder list; the list itself has no note rows, 폴더 없음 last, then [+ 새 폴더].
+    // Phone first screen: '최근' (latest changed notes, every folder) above the folder list; the list itself has no note rows.
+    // NOTE-머리한줄: [+ 새 폴더] is at the right end of the note head line, not a row under the list.
     await expect(page.locator('[data-nx-recent] [data-note-row]')).toHaveCount(3);
     await expect(page.locator('#noteRows [data-note-row]')).toHaveCount(0);
-    await expect(page.locator('#noteRows > *').last()).toHaveText('+ 새 폴더');
+    await expect(page.locator('#noteRows [data-nx-new-top]')).toHaveCount(0);
+    await expect(page.locator('[data-nl-ph] [data-nx-new-top]')).toHaveText('+ 새 폴더');
     await expect(here(page)).toBeHidden();
   }
   await showFolder(page, width, U(1));
@@ -239,7 +241,7 @@ for (const width of [390, 1280]) test(`entered folder head ⋯ [이 폴더 삭�
 for (const width of [390, 1280]) test(`before the folder table exists: folders by name, read only ${width}`, async ({ page }) => {
   const f = await fixture(page, width, { table: false });
   await expect(page.locator('[data-nx-folder="name:회의"]').first()).toContainText('회의');
-  await expect(page.locator('[data-nx-new-top]')).toHaveCount(0);
+  await expect(page.locator('[data-nx-new-top]:visible')).toHaveCount(0);
   await showOutside(page, width);
   await press(page, page.locator('[data-note-row-more="n1"]'), width);
   await press(page, page.locator('#noteDocMenu [data-note-folder-move]'), width);

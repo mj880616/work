@@ -85,7 +85,8 @@ for (const width of [412, 884, 1280, 1440]) test(`${width}: 맨 위 한 줄 + �
   await open(page, state, width);
   const bar = page.locator('#reportFilterBar');
   // S67-75 UI-걸러보기칩하나(명진 A안): 폰(412)은 고르기 상자들이 줄에 다 안 들어가 칩 하나 — 칩이 윗줄 [+]와 같은 줄, 상자는 칩이 여는 창 안(한 줄에 하나씩).
-  const inChip = width < 761 && await reportBoxesInChip(page);
+  // ORG-탭안보기메뉴 ②(사용자 "B안"): PC(761px~)는 늘 거르기 단추 하나(큰 탭 줄 오른쪽), 상자는 단추가 여는 창 안.
+  const inChip = width >= 761 || await reportBoxesInChip(page);
   if (inChip) {
     const [c, add] = await Promise.all([page.locator('#reportFilterChip').boundingBox(), page.locator('#newMeetingBtn').boundingBox()]);
     expect(Math.abs((c.y + c.height / 2) - (add.y + add.height / 2))).toBeLessThanOrEqual(2);
@@ -124,7 +125,7 @@ for (const width of [412, 884, 1280, 1440]) test(`${width}: 맨 위 한 줄 + �
   // ORG-탭안보기메뉴(2026-11-29): PC(761px~)는 보기 상자가 없고 큰 탭 [사업 관리 목록 ⌄] 안(같은 첫 줄, 같은 높이) — 값은 그 상자가 그대로 가진다.
   if (width >= 761) {
     await expect(page.locator('#reportViewSelect')).toBeHidden();
-    const tab = await page.locator('#meetingsView [data-orgbiz-menu="meetings"]').boundingBox(), kind = await page.locator('#reportKindSelect').boundingBox();
+    const tab = await page.locator('#meetingsView [data-orgbiz-menu="meetings"]').boundingBox(), kind = await page.locator('#reportFilterChip').boundingBox();
     expect(Math.abs((tab.y + tab.height / 2) - (kind.y + kind.height / 2))).toBeLessThanOrEqual(2);
     expect(Math.round(tab.height)).toBe(Math.round(kind.height));
     await expect(page.locator('#reportViewSelect')).toHaveValue('list');
