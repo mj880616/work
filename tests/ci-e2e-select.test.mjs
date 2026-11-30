@@ -152,25 +152,79 @@ test('실제 저장소: 기준 사진 → 그 시험, 화면 CSS → 기준 사�
 });
 
 // CI-흔들림막기 ①: 추가·수정된 화면 시험 파일만 20번 반복 대상으로 고른다(지운 시험·기준 사진·helpers·앱 파일은 제외).
+// CI-반복갈래실제수: 갈래 수는 playwright --list가 센 실제 시험 수로 정한다(가짜 목록 결과를 넣어 본다).
+const listReport = counts => ({
+  suites: Object.entries(counts).map(([file, n]) => ({
+    title: file, file, specs: [],
+    // 반복문으로 만든 시험처럼 describe 안에 여러 겹으로 들어 있어도 센다.
+    suites: [{title: '묶음', file, specs: Array.from({length: n}, (_, i) => ({id: `${file}-${i}`, title: `t${i}`, file, tests: [{projectName: ''}]})), suites: []}],
+  })),
+  errors: [],
+});
+const okLister = counts => specs => ({status: 0, stdout: JSON.stringify(listReport(Object.fromEntries(specs.map(s => [s, counts[s]])))), stderr: ''});
+
 test('repeatPlan: 추가·수정된 spec만 고르고 긴 파일은 갈래로 나눈다', async () => {
-  const {repeatPlan, countTests, REPEAT_COUNT, TESTS_PER_PART} = await import('../scripts/ci/e2e-select.mjs');
+  const {planRepeat, REPEAT_COUNT, TESTS_PER_PART} = await import('../scripts/ci/e2e-select.mjs');
   assert.equal(REPEAT_COUNT, 20);
-  const many = Array.from({length: TESTS_PER_PART * 2 + 1}, (_, i) => `test('t${i}', async () => {});`).join('\n');
   const files = new Map([
     ['tests/app-e2e/new-one.spec.mjs', "test('a', async () => {});\n  test.fixme('b', () => {});"],
-    ['tests/app-e2e/long.spec.mjs', many],
+    ['tests/app-e2e/long.spec.mjs', 'x'],
     ['tests/app-e2e/untouched.spec.mjs', "test('x', () => {});"],
     ['tests/app-e2e/helpers/h.mjs', 'export {}'],
   ]);
-  assert.equal(countTests(many), TESTS_PER_PART * 2 + 1);
-  const plan = repeatPlan(
+  const lister = okLister({'tests/app-e2e/new-one.spec.mjs': 2, 'tests/app-e2e/long.spec.mjs': TESTS_PER_PART * 2 + 1});
+  const {repeat} = planRepeat(
     ['tests/app-e2e/new-one.spec.mjs', 'tests/app-e2e/long.spec.mjs', 'tests/app-e2e/gone.spec.mjs', 'tests/app-e2e/helpers/h.mjs',
       'tests/app-e2e/new-one.spec.mjs-snapshots/a.png', 'app/calendar.js', 'docs/x.md'],
-    files,
+    files, lister,
   );
-  assert.deepEqual(plan.map(p => `${p.spec}#${p.shard}/${p.total}`), [
+  assert.deepEqual(repeat.map(p => `${p.spec}#${p.shard}/${p.total}`), [
     'tests/app-e2e/long.spec.mjs#1/3', 'tests/app-e2e/long.spec.mjs#2/3', 'tests/app-e2e/long.spec.mjs#3/3',
     'tests/app-e2e/new-one.spec.mjs#1/1',
   ]);
-  assert.deepEqual(repeatPlan(['app/calendar.js', 'docs/x.md'], files), []);
+  assert.ok(repeat.every(p => p.timeout === 30));
+  // 대상이 없으면 목록을 부르지도 않는다.
+  assert.deepEqual(planRepeat(['app/calendar.js', 'docs/x.md'], files, () => { throw new Error('부르면 안 됨'); }).repeat, []);
+});
+
+test('repeatPlan: 반복문으로 만든 시험이 많은 파일은 실제 수로 갈래가 늘어난다', async () => {
+  const {planRepeat, countTests, MAX_REPEAT_PARTS} = await import('../scripts/ci/e2e-select.mjs');
+  // 줄 맨 앞 test( 는 3개뿐이지만 화면 폭 3개 × 반복문으로 실제 시험은 245개(journal.spec.mjs와 같은 꼴).
+  const text = "for (const w of [390, 1280, 412]) {\n  test(`a ${w}`, () => {});\n}\ntest('b', () => {});\ntest('c', () => {});";
+  assert.equal(countTests(text), 3);
+  const spec = 'tests/app-e2e/loop-heavy.spec.mjs';
+  const {repeat, notes} = planRepeat([spec], new Map([[spec, text]]), okLister({[spec]: 245}));
+  assert.equal(notes[0].tests, 245);
+  assert.equal(repeat.length, MAX_REPEAT_PARTS);
+  assert.ok(notes[0].runs <= 205, `${notes[0].runs}`);
+  assert.equal(notes[0].over, false);
+});
+
+test('repeatPlan: --list 실패면 plan 실패(옛 정규식 수로 떨어지지 않음)', async () => {
+  const {planRepeat, repeatPlan} = await import('../scripts/ci/e2e-select.mjs');
+  const spec = 'tests/app-e2e/broken.spec.mjs';
+  const files = new Map([[spec, "test('a', () => {});"]]);
+  assert.throws(() => planRepeat([spec], files, () => ({status: 1, stdout: '', stderr: 'Error: boom'})), /--list 실패/);
+  assert.throws(() => planRepeat([spec], files, () => ({status: 0, stdout: 'not json', stderr: ''})), /JSON/);
+  assert.throws(() => planRepeat([spec], files, () => ({status: 0, stdout: JSON.stringify({suites: [], errors: [{message: 'SyntaxError: x'}]}), stderr: ''})), /목록 오류/);
+  // 목록에 그 파일이 없으면(0개) 실패.
+  assert.throws(() => planRepeat([spec], files, okLister({})), /실제 시험 수를 셀 수 없음/);
+  assert.throws(() => repeatPlan([spec], new Map()), /실제 시험 수를 셀 수 없음/);
+});
+
+test('repeatPlan: 24갈래로도 목표 시간을 넘으면 요약에 적고 시간 제한을 늘리며, 너무 크면 실패', async () => {
+  const {planRepeat, repeatSummary, BASE_PART_TIMEOUT_MINUTES} = await import('../scripts/ci/e2e-select.mjs');
+  const spec = 'tests/app-e2e/huge.spec.mjs';
+  const files = new Map([[spec, '']]);
+  const plan = planRepeat([spec], files, okLister({[spec]: 800}));
+  assert.equal(plan.notes[0].over, true);
+  assert.ok(plan.repeat[0].timeout > BASE_PART_TIMEOUT_MINUTES, `${plan.repeat[0].timeout}`);
+  assert.match(repeatSummary(plan, files), /넘음/);
+  assert.throws(() => planRepeat([spec], files, okLister({[spec]: 5000})), /시간 제한 120분을 넘음/);
+});
+
+test('실제 저장소: 고르기 기본 출력은 목록 없이 돈다(app-e2e-check의 changes job은 Playwright를 설치하지 않음)', () => {
+  const {appFiles, testFiles} = loadRepo('.');
+  const sel = select(['tests/app-e2e/journal.spec.mjs'], appFiles, testFiles);
+  assert.equal(sel.repeat, undefined);
 });
