@@ -1,6 +1,9 @@
 // HOME-잊지말기한줄(2026-11-29 사용자 결정 시안 B, docs/design/approved/home-forget-line.md): 홈 '오늘 할 일' 칸 맨 아래 흐린 작은 한 줄
 // '잊지 말기 n ›'(작은 주황 점 + 글자). 줄 전체가 눌리고 누르면 잊지 말기 화면. 0이면 줄도 자리도 없다.
 // 숫자는 하단바 점·PC 메뉴 숫자와 같은 주인(home-asks.js). 화면을 열 때 숫자를 받은 뒤 칸을 한 번에 그린다(줄이 늦게 붙거나 빠지는 깜박임 없음).
+// HOME-잊지말기줄하단(2026-11-30 사용자 결정): 폰 틀(760px 이하 — 하단 탭이 있는 폭: 폰 412·접은 폴드 344·펼친 폴드 기본 폭 690)에서는
+// 같은 줄이 하단 탭 바로 위 얇은 줄(보이는 높이 26px)로 자리를 옮기고, 할 일 칸 안에는 남지 않는다. 자판이 올라오면 하단 탭과 함께 숨고, 다른 화면에는 없다.
+// PC 틀(761px~ — 하단 탭 없음: '화면 크기 작게' 펼친 폴드 884·PC 1280)은 칸 맨 아래 한 줄 그대로.
 // 서버는 흉내, 글은 모두 지어낸 것.
 import {test,expect} from '@playwright/test';
 import {openHome} from './helpers/home-entry.mjs';
@@ -45,45 +48,117 @@ async function fixture(page,{width,cands,notes}){
   }});
   await expect(page.locator('#homeView [data-journal-day]')).toBeVisible();
 }
-// 할 일 칸이 기다림이 아닌 모양으로 그려질 때마다 '잊지 말기' 줄이 있었는지 적는다(화면 열 때 줄 수가 바뀌는지 보려고).
+// 할 일 칸이 기다림이 아닌 모양으로 그려질 때마다 '잊지 말기' 줄이 있었는지·어디 붙었는지 적는다(화면 열 때 줄이 바뀌거나 자리가 옮겨 가는지 보려고).
 const watchBox=page=>page.addInitScript(()=>{
   window.__forgetSeen=[];
   const look=()=>{const box=document.querySelector('#homeView [data-journal-tasks] > [data-journal-group="todo"]');
     if(!box||box.querySelector(':scope > [data-wait]'))return;
-    const v=box.querySelector(':scope > [data-home-forget]')?.textContent||'';
+    const el=box.querySelector(':scope > [data-home-forget]');
+    const v=el?el.textContent+'|'+getComputedStyle(el).position:'';
     if(window.__forgetSeen[window.__forgetSeen.length-1]!==v)window.__forgetSeen.push(v);};
   new MutationObserver(look).observe(document,{subtree:true,childList:true,characterData:true});
 });
-const line=page=>page.locator('#homeView [data-journal-tasks] > [data-journal-group="todo"] > [data-home-forget]');
+const line=page=>page.locator('#homeView [data-home-forget]');
 const box=page=>page.locator('#homeView [data-journal-tasks] > [data-journal-group="todo"]');
+const two=()=>({cands:[cand(1),cand(2,{status:'dismissed',decided_at:'2026-10-06T05:00:00Z'})],notes:[note(4)]});
+const none=()=>({cands:[cand(1,{status:'tasked',decided_at:'2026-10-06T05:00:00Z'})],notes:[note(1,{archived_at:'2026-10-06T06:00:00Z'})]});
+// 폰에서 자판이 올라온 모양(대부분의 안드로이드 브라우저: 보이는 창 높이만 줄어든다 — ui-keyboard-tabbar.spec.mjs와 같은 흉내).
+const keyboard=(page,open)=>page.evaluate(open=>{if(open)Object.defineProperty(window.visualViewport,'height',{configurable:true,value:444});else delete window.visualViewport.height;visualViewport.dispatchEvent(new Event('resize'));},open);
+const padBottom=page=>page.locator('#homeView').evaluate(el=>parseFloat(getComputedStyle(el).paddingBottom));
 
-for(const width of [412,1280]){
-  test(`${width}px: 잊지 말기 2 → 칸 맨 아래 '잊지 말기 2 ›' 한 줄, 누르면 잊지 말기 화면`,async({page})=>{
+// 폰 틀: 하단 탭 바로 위 얇은 줄.
+for(const width of [412,344,690]){
+  test(`${width}px 폰 틀: 잊지 말기 2 → 하단 탭 바로 위 얇은 줄 '잊지 말기 2 ›', 칸 안에는 없음, 누르면 잊지 말기 화면`,async({page})=>{
     await watchBox(page);
-    await fixture(page,{width,cands:[cand(1),cand(2,{status:'dismissed',decided_at:'2026-10-06T05:00:00Z'})],notes:[note(4)]});
+    await fixture(page,{width,...two()});
     await expect(line(page)).toBeVisible();
     await expect(line(page)).toHaveText('잊지 말기 2›');
-    // 칸 맨 아래(마지막 자식), 흐린 작은 글자·굵지 않음, 누르는 범위 44px 이상, 주황 점.
+    const tabs=page.locator('.mobile-tabs');await expect(tabs).toBeVisible();
+    const pos=await page.evaluate(()=>{const el=document.querySelector('#homeView [data-home-forget]'),t=document.querySelector('.mobile-tabs').getBoundingClientRect(),r=el.getBoundingClientRect(),b=document.querySelector('#homeView [data-journal-tasks] > [data-journal-group="todo"]').getBoundingClientRect();
+      const s=getComputedStyle(el),hit=getComputedStyle(el,'::before');const cx=r.left+r.width/2,cy=r.top+r.height/2,top=document.elementFromPoint(cx,cy);
+      return {bottom:r.bottom,tabTop:t.top,h:r.height,left:r.left,right:r.right,vw:innerWidth,pos:s.position,size:parseFloat(s.fontSize),w:Number(s.fontWeight),hit:parseFloat(hit.height),boxBottom:b.bottom,lineTop:r.top,onTop:!!top&&el.contains(top),dot:getComputedStyle(el.querySelector('.journal-forget-dot')).backgroundColor};});
+    // 줄 아래끝 = 하단 탭 위끝(±1px), 보이는 높이 약 26px, 화면 폭 가득, 흐린 작은 글자·굵지 않음, 주황 점.
+    expect(Math.abs(pos.bottom-pos.tabTop)).toBeLessThanOrEqual(1);
+    expect(Math.abs(pos.h-26)).toBeLessThanOrEqual(1);
+    expect(pos.left).toBe(0);expect(pos.right).toBe(pos.vw);
+    expect(pos.pos).toBe('fixed');
+    expect(pos.size).toBeLessThanOrEqual(13);expect(pos.w).toBeLessThan(600);
+    expect(pos.dot).not.toBe('rgba(0, 0, 0, 0)');
+    // 누르는 범위 44px: 보이는 26px + 위쪽으로만 18px(하단 탭 쪽으로 넘지 않음).
+    expect(Math.round(pos.h+pos.hit)).toBeGreaterThanOrEqual(44);
+    expect(pos.onTop).toBe(true);
+    // 할 일 칸 안에는 없다(칸 아래끝보다 아래, 칸 높이에 들지 않음).
+    expect(pos.lineTop).toBeGreaterThanOrEqual(pos.boxBottom);
+    // 홈 내용 끝 여백이 누르는 범위만큼 더 잡힌다(맨 아래까지 내려도 마지막 줄이 가리지 않음).
+    expect(await padBottom(page)).toBeGreaterThanOrEqual(22+44);
+    // 하단바 점과 같은 값.
+    expect(await page.evaluate(()=>document.getElementById('appView').dataset.homeAsks)).toBe('2');
+    // 화면 열 때 줄이 늦게 붙거나 숫자·자리가 바뀌지 않았다(칸이 그려진 첫 모양부터 하단 고정 '잊지 말기 2').
+    expect(await page.evaluate(()=>window.__forgetSeen)).toEqual(['잊지 말기 2›|fixed']);
+    await line(page).click();
+    await expect(page.locator('#basketView [data-forget-section]')).toBeVisible();
+    await expect(page.locator('#basketView [data-forget-section] .nbx-list [data-nbx-row]')).toHaveCount(2);
+    // 다른 화면(잊지 말기·일정)에는 줄이 없다(하단 탭 위 자리에 다른 줄만).
+    await expect(line(page)).toBeHidden();
+    await page.evaluate(()=>window.KPTURouter.go('calendar'));
+    await expect.poll(()=>page.evaluate(()=>window.KPTURouter.current)).toBe('calendar');
+    await expect(page.locator('#calendarView')).toBeVisible();
+    await expect(line(page)).toBeHidden();
+  });
+
+  test(`${width}px 폰 틀: 자판이 올라오면 하단 탭과 함께 줄도 숨고, 내리면 돌아온다`,async({page})=>{
+    await fixture(page,{width,...two()});
+    await expect(line(page)).toBeVisible();
+    // 홈에서 입력칸에 쓰는 중(자판 감지는 accessibility-dialog.js 한 곳 — 쓰는 칸이 포커스를 가지면 됨).
+    await page.evaluate(()=>{const i=document.createElement('input');i.id='kbProbe';document.querySelector('#homeView').prepend(i);});
+    await page.locator('#kbProbe').focus();
+    await keyboard(page,true);
+    await expect(page.locator('body')).toHaveClass(/kptu-mobile-keyboard/);
+    await expect(page.locator('.mobile-tabs')).toBeHidden();
+    await expect(line(page)).toBeHidden();
+    await keyboard(page,false);
+    await expect(page.locator('.mobile-tabs')).toBeVisible();
+    await expect(line(page)).toBeVisible();
+  });
+
+  test(`${width}px 폰 틀: 잊지 말기 0 → 줄도 자리도 없음, 홈 아래 여백 그대로`,async({page})=>{
+    await watchBox(page);
+    await fixture(page,{width,...none()});
+    await expect(box(page).locator(':scope > [data-wait]')).toHaveCount(0);
+    await page.waitForLoadState('networkidle');
+    await expect(line(page)).toHaveCount(0);
+    expect(await padBottom(page)).toBe(22);
+    expect(await page.evaluate(()=>window.__forgetSeen)).toEqual(['']);
+  });
+}
+
+// PC 틀(하단 탭 없음): 칸 맨 아래 한 줄 그대로(바꾸지 않음).
+for(const width of [884,1280]){
+  test(`${width}px PC 틀: 잊지 말기 2 → 칸 맨 아래 '잊지 말기 2 ›' 한 줄, 누르면 잊지 말기 화면`,async({page})=>{
+    await watchBox(page);
+    await fixture(page,{width,...two()});
+    await expect(page.locator('.mobile-tabs')).toBeHidden();
+    await expect(line(page)).toBeVisible();
+    await expect(line(page)).toHaveText('잊지 말기 2›');
     expect(await box(page).evaluate(b=>b.lastElementChild?.matches('[data-home-forget]'))).toBe(true);
     const look=await line(page).evaluate(el=>{const s=getComputedStyle(el),dot=getComputedStyle(el.querySelector('.journal-forget-dot'));
-      return {h:el.getBoundingClientRect().height,w:Number(s.fontWeight),size:parseFloat(s.fontSize),border:s.borderTopStyle,dot:dot.backgroundColor,warn:getComputedStyle(document.body).getPropertyValue('--kptu-warning').trim()};});
+      return {h:el.getBoundingClientRect().height,pos:s.position,w:Number(s.fontWeight),size:parseFloat(s.fontSize),border:s.borderTopStyle,dot:dot.backgroundColor};});
+    expect(look.pos).toBe('static');
     expect(look.h).toBeGreaterThanOrEqual(44);
     expect(look.w).toBeLessThan(600);
     expect(look.size).toBeLessThanOrEqual(13);
     expect(look.border).toBe('solid');
     expect(look.dot).not.toBe('rgba(0, 0, 0, 0)');
-    // 하단바 점·PC 메뉴 숫자와 같은 값.
     expect(await page.evaluate(()=>document.getElementById('appView').dataset.homeAsks)).toBe('2');
-    // 화면 열 때 줄이 늦게 붙거나 숫자가 바뀌지 않았다(칸이 그려진 첫 모양부터 '잊지 말기 2').
-    expect(await page.evaluate(()=>window.__forgetSeen)).toEqual(['잊지 말기 2›']);
+    expect(await page.evaluate(()=>window.__forgetSeen)).toEqual(['잊지 말기 2›|static']);
     await line(page).click();
     await expect(page.locator('#basketView [data-forget-section]')).toBeVisible();
     await expect(page.locator('#basketView [data-forget-section] .nbx-list [data-nbx-row]')).toHaveCount(2);
   });
 
-  test(`${width}px: 잊지 말기 0 → 줄도 자리도 없음, 화면 열 때 줄이 생겼다 사라지지 않음`,async({page})=>{
+  test(`${width}px PC 틀: 잊지 말기 0 → 줄도 자리도 없음, 화면 열 때 줄이 생겼다 사라지지 않음`,async({page})=>{
     await watchBox(page);
-    await fixture(page,{width,cands:[cand(1,{status:'tasked',decided_at:'2026-10-06T05:00:00Z'})],notes:[note(1,{archived_at:'2026-10-06T06:00:00Z'})]});
+    await fixture(page,{width,...none()});
     await expect(box(page).locator(':scope > [data-wait]')).toHaveCount(0);
     await page.waitForLoadState('networkidle');
     await expect(line(page)).toHaveCount(0);
