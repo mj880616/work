@@ -64,6 +64,37 @@ async function notes(page) {
   await expect(page.locator('[data-nx-count]')).toHaveText('노트 · 3');
 }
 const line = (page, text) => page.locator('#noteRows [data-memo-line]').filter({ hasText: text });
+// NOTE-밑줄탭 ①(2026-11-30 사용자 '메모 보기는 1번 좋아'): 메모 줄 = 테두리 상자 없이 가는 선, 두 줄 왼쪽 정렬(첫 줄 메모 글, 둘째 줄 꼬리표·제목·날짜),
+// 누르는 범위 44px 이상. chips가 있으면 칩 줄과 첫 줄 사이 간격 ≥ 기준값(--ds-gap-pane). 원인: 노트 화면 넓은 단추 규칙이 줄 단추를 상자·가운데 정렬로 그렸다.
+async function expectMemoLines(page, box, chips = '') {
+  const got = await page.evaluate(([box, chips]) => {
+    const rows = [...document.querySelectorAll(`${box} [data-memo-line]`)].filter(r => r.getClientRects().length);
+    const px = v => parseFloat(v) || 0;
+    const gapStep = px(getComputedStyle(document.documentElement).getPropertyValue('--ds-gap-pane'));
+    const c = chips && document.querySelector(chips);
+    return {
+      gapStep, gap: c ? rows[0].getBoundingClientRect().top - c.getBoundingClientRect().bottom : null,
+      rows: rows.map(r => {
+        const o = r.querySelector('.memo-line-open'), cs = getComputedStyle(o), t = r.querySelector('.memo-line-text'), m = r.querySelector('.memo-line-meta');
+        const rr = o.getBoundingClientRect(), tr = t.getBoundingClientRect(), mr = m.getBoundingClientRect();
+        return { border: px(cs.borderTopWidth) + px(cs.borderLeftWidth), bg: cs.backgroundColor, align: cs.textAlign, h: rr.height,
+          textLeft: tr.left - rr.left, metaBelow: mr.top >= tr.bottom - 1, metaLeft: mr.left - rr.left, metaHasSrc: !!m.querySelector('.memo-src') && !!m.querySelector('.memo-title') && !!m.querySelector('time') };
+      }),
+    };
+  }, [box, chips]);
+  expect(got.rows.length).toBeGreaterThan(0);
+  if (chips) { expect(got.gapStep).toBeGreaterThan(0); expect(got.gap).toBeGreaterThanOrEqual(got.gapStep - 0.5); }
+  for (const r of got.rows) {
+    expect(r.border, '줄에 테두리 상자 없음').toBe(0);
+    expect(r.bg, '줄 바탕 없음').toBe('rgba(0, 0, 0, 0)');
+    expect(r.align).toBe('left');
+    expect(r.textLeft, '메모 글은 줄 왼쪽에 붙음').toBeLessThanOrEqual(8);
+    expect(r.metaLeft, '둘째 줄도 왼쪽').toBeLessThanOrEqual(8);
+    expect(r.metaBelow, '두 줄').toBe(true);
+    expect(r.metaHasSrc).toBe(true);
+    expect(r.h, '누르는 범위 44px').toBeGreaterThanOrEqual(44);
+  }
+}
 
 for (const width of [390, 1280]) {
   test(`저장한 글에 메모 남기기 → 노트 [메모]에 출처·제목 → 누르면 그 글 그 메모로, 노트 메모도 같은 길, 지운 원문은 링크만 꺼짐 (${width})`, async ({ page }) => {
@@ -86,13 +117,17 @@ for (const width of [390, 1280]) {
     await memoTab.click();
     await expect(page.locator('#readingView [data-rd-memo-list] [data-memo-line]')).toHaveCount(2);
     await expect(page.locator('#readingView [data-rd-memo-list] .memo-line-off')).toContainText('원래 기록이 없어요');
+    // 같은 메모 줄 부품(memoRowHtml)을 쓰는 다른 화면(저장한 글 [메모] 탭)도 같은 모양 — 상자 없음·왼쪽 정렬·두 줄.
+    await expectMemoLines(page, '#readingView [data-rd-memo-list]');
 
     // 노트 › [메모] 보기(옛 [댓글]): 탭 이름 '메모', 생각·질문·인용 칩 없음, 출처 칩.
     await notes(page);
     await expect(view(page)).toHaveText('메모');
     await expect(page.locator('.nv-switch')).not.toContainText('댓글');
     await tap(page, view(page), width);
-    await expect(page.locator('[data-memo-group]')).toHaveText(['전체', '노트', '저장한 글']);
+    // NOTE-밑줄탭 ①: 칩마다 개수.
+    await expect(page.locator('[data-memo-group]')).toHaveText(['전체 5', '노트 3', '저장한 글 2']);
+    await expectMemoLines(page, '#noteRows', '[data-nt-chips]');
     await expect(page.locator('#basketView')).not.toContainText('생각');
     await expect(page.locator('[data-nt-kind]')).toHaveCount(0);
     const rows = page.locator('#noteRows [data-memo-line]');
@@ -157,15 +192,18 @@ for (const width of [390, 1280]) {
   });
 }
 
-test('폴더 목록 밑줄 아래 메모 줄 = [메모] 보기, [태그] 모아 보기는 그대로 (390)', async ({ page }) => {
+// NOTE-밑줄탭(2026-11-30 사용자 "폴더에서는 밑줄이랑 메모를 빼는 거죠" · "폴더보기 ㅇ"): [폴더] 아래 상자에 '메모'·'밑줄' 줄 없음 — [메모] 보기 단추로 간다.
+test('[폴더]에는 메모·밑줄 줄이 없고 [메모] 보기 단추로 모아 보기(칩 개수), [태그] 모아 보기는 그대로 (390)', async ({ page }) => {
   const { errors } = await fixture(page, 390);
   await notes(page);
-  const memoRow = page.locator('#noteRows [data-nx-memo-item]');
-  await expect(memoRow).toContainText('메모');
-  await expect(memoRow.locator('.ft-num')).toHaveText('4');
-  await memoRow.locator('[data-nx-memos]').tap();
+  await expect(page.locator('#noteRows [data-nx-trash-item]')).toBeVisible();
+  await expect(page.locator('#noteRows [data-nx-memo-item], #noteRows [data-nx-memos], #noteRows [data-nx-news-item="news-hl"]')).toHaveCount(0);
+  await view(page).tap();
   await expect(view(page)).toHaveAttribute('aria-pressed', 'true');
   await expect(page.locator('#noteRows [data-memo-line]')).toHaveCount(4);
+  await expect(page.locator('[data-memo-group]')).toHaveText(['전체 4', '노트 3', '저장한 글 1']);
+  await page.locator('[data-memo-group="note"]').tap();
+  await expect(page.locator('#noteRows [data-memo-line]')).toHaveCount(3);
   await page.locator('.nv-switch [data-note-view="tag"]').tap();
   await expect(page.locator('[data-nt-tag]')).toHaveText(['#읽기2', '#바다1', '#회의1']);
   expect(errors).toEqual([]);

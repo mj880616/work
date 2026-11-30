@@ -61,3 +61,24 @@ export function newsSearch({highlights, saved, query, nameOf} = {}) {
 
 // 찾은 것 머리 글: '노트 2 · 밑줄 2 · 보관 1'.
 export const searchHead = (notes, hl, sv) => `노트 ${notes} · 밑줄 ${hl} · 저장한 글 ${sv}`;
+
+// NOTE-밑줄탭(2026-11-30 사용자 "밑줄도 메모처럼 따로 탭을 만들어 주는 게 어때요?"): 노트 [밑줄] 보기 위 출처 칩 — [메모] 보기와 같은 꼴.
+// 묶음 = 줄 앞 출처 꼬리표(sourceTag)와 같은 이름. 전체 + 밑줄이 있는 묶음만(정한 차례), 칩마다 개수(전체 = 모두).
+export const HL_GROUPS = Object.freeze([
+  Object.freeze({key: '', label: '전체'}),
+  Object.freeze({key: 'note', label: '노트'}),
+  Object.freeze({key: 'feed', label: '읽을 거리'}),
+  Object.freeze({key: 'reading', label: '저장한 글'}),
+  Object.freeze({key: 'brief', label: '브리핑'}),
+  Object.freeze({key: 'telegram', label: '텔레그램'}),
+]);
+// 밑줄 하나의 묶음: 노트·저장한 글·브리핑·텔레그램은 그 종류, 그 밖(News 기사·성명)은 '읽을 거리'(꼬리표 sourceTag와 같은 나눔).
+export const hlGroup = h => (['note', 'reading', 'brief', 'telegram'].includes(h?.source_type) ? h.source_type : 'feed');
+export function hlGroupsPresent(list) {
+  const all = list || [], n = new Map();
+  for (const g of all.map(hlGroup)) n.set(g, (n.get(g) || 0) + 1);
+  return HL_GROUPS.filter(g => !g.key || n.has(g.key)).map(g => ({...g, count: g.key ? n.get(g.key) : all.length}));
+}
+export const keepHlGroup = (key, list) => (hlGroupsPresent(list).some(g => g.key === key) ? key : '');
+// [밑줄] 보기 줄: 묶음(''=전체)·찾는 말(밑줄 글·메모·제목·매체 — News [밑줄]과 같은 hlHit)로 거른다. 차례는 원본 그대로(새 것이 위).
+export const hlRowsOf = (list, {group = '', query = ''} = {}) => (list || []).filter(h => (!group || hlGroup(h) === group) && hlHit(h, query));

@@ -142,7 +142,7 @@
       "buttonHeight": 6
     },
     "app/memo-thread.css": {
-      "fontSize": 7,
+      "fontSize": 5,
       "buttonHeight": 0
     },
     "app/news-clipping.css": {
@@ -150,7 +150,7 @@
       "buttonHeight": 0
     },
     "app/news-mark-rows.css": {
-      "fontSize": 14,
+      "fontSize": 13,
       "buttonHeight": 1
     },
     "app/notice-bar.css": {

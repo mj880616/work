@@ -18,6 +18,7 @@
 // 화면 색 허용 목록은 여기 한 곳이다(UI-화면색10, 2026-10-27 재정리로 열 가지: 수수한 다섯 → 산뜻한 다섯 차례). 고르는 창·저장 확인·시험이 이 목록을 읽는다. DB 검사(app_profiles_view_prefs_check)와 같은 값이어야 한다.
 // 빠진 색(terracotta·sand·mugwort·rose·mustard) 이름이 서버에 남아 있으면 parsePrefs가 그 칸만 버려 기본(ink, 먹)으로 보이고, 다른 칸을 저장할 때 다시 쓰지 않는다.
 import {PICK_TONE_IDS} from './pick-tone-model.mjs';
+import {noteOpenOk} from './note-open-model.mjs';
 export const THEMES = Object.freeze(['olive', 'navy', 'ink', 'lavender', 'teal', 'sky', 'mint', 'coral', 'lemon', 'red']);
 export const DEFAULT_THEME = 'ink'; // S67-64: 기본 색은 먹(명진 2026-11-21)
 export const CALENDAR_VIEWS = Object.freeze(['list', 'week', 'month']);
@@ -184,7 +185,7 @@ const NOTE_BOARD_ID_RE = /^b[0-9a-z]{6,12}$/;
 // 보드 바탕색 이름(note-boards-model.mjs BOARD_BGS와 같음 — tests/note-board-bg.test.mjs가 둘과 DB 검사를 맞춘다).
 export const NOTE_BOARD_BGS = Object.freeze(['sand', 'sage', 'sky', 'lilac', 'peach', 'mint', 'rose', 'gray']);
 const noteBoardName = v => typeof v === 'string' && v.length > 0 && [...v].length <= 20 && !/[\p{Cc}]/u.test(v);
-export const KEYS = Object.freeze(['theme', 'nav_collapsed', 'calendar_view', 'home_quick_mode', 'note_folder', 'split_ratio', 'collect_hidden_on', 'report_view', 'menu_layout', 'home_cards', 'photo_cols', 'photo_cols_wide', 'diary_view', 'diary_onedrive', 'photo_view', 'quiet_weeks', 'note_view', 'note_boards', 'note_board', 'photo_hint', 'photo_sources', 'org_tab', 'tg_view', 'phone_folders_off', 'album_view', 'link_hidden_on', 'ed_more', 'phone_folders_known', 'now_tab', 'photo_sources_phone', 'photo_sources_pc', 'photo_level', 'col_widths', 'report_period', 'files_sources', 'files_dest_recent', 'files_two', 'note_sort', 'photo_zoom', 'org_order', 'report_calendar', 'news_tab', 'news_font', 'files_look', 'recent_folded', 'files_panes', 'box_shut', 'files_tree', 'files_pins', 'files_last', 'category_roles', 'org_row_order', 'library_two', 'biz_week_open', 'note_zoom', 'record_backup', 'home_off', 'drive_import_folder', 'files_sort', 'note_blocks', 'row_size', 'note_list_sort', 'note_cols', 'files_prev_shut', 'brief_sort', 'note_board_bg', 'share_folder', 'pick_tone']);
+export const KEYS = Object.freeze(['theme', 'nav_collapsed', 'calendar_view', 'home_quick_mode', 'note_folder', 'split_ratio', 'collect_hidden_on', 'report_view', 'menu_layout', 'home_cards', 'photo_cols', 'photo_cols_wide', 'diary_view', 'diary_onedrive', 'photo_view', 'quiet_weeks', 'note_view', 'note_boards', 'note_board', 'photo_hint', 'photo_sources', 'org_tab', 'tg_view', 'phone_folders_off', 'album_view', 'link_hidden_on', 'ed_more', 'phone_folders_known', 'now_tab', 'photo_sources_phone', 'photo_sources_pc', 'photo_level', 'col_widths', 'report_period', 'files_sources', 'files_dest_recent', 'files_two', 'note_sort', 'photo_zoom', 'org_order', 'report_calendar', 'news_tab', 'news_font', 'files_look', 'recent_folded', 'files_panes', 'box_shut', 'files_tree', 'files_pins', 'files_last', 'category_roles', 'org_row_order', 'library_two', 'biz_week_open', 'note_zoom', 'record_backup', 'home_off', 'drive_import_folder', 'files_sort', 'note_blocks', 'row_size', 'note_list_sort', 'note_cols', 'files_prev_shut', 'brief_sort', 'note_board_bg', 'share_folder', 'pick_tone', 'note_open']);
 export const ID_RE = /^[a-z][a-z0-9_-]{0,29}$/;
 // S51-22 '최근' 상자 접기: recent_folded = 접은 화면 이름 배열(4개까지, 값은 아래 셋). migration 20261106233000. 적용 전에는 쓰기가 400이라 rejectable로 보내 이번 접속만 접힌다(알림 없음).
 export const RECENT_FOLD_SCREENS = Object.freeze(['files', 'notes', 'library']);
@@ -252,6 +253,9 @@ export function validValue(key, value) {
     // VIEW-탭거르기통일: pick_tone = 탭의 고른 칸·거르기 ▾ 상자 바탕색 이름(pick-tone-model.mjs 열다섯 가지, 기본 회색은 칸을 지움). migration 20261128230000.
     // 적용 전에는 쓰기가 400이라 rejectable로 보내 원래 색으로 되돌리고 알린다(pick-tone.js).
     case 'pick_tone': return PICK_TONE_IDS.includes(value);
+    // NOTE-펼침기억: note_open = 노트 [폴더] 보기에서 펼친 폴더 {tree?: 왼쪽·폰 나무, pane?: 오른쪽 칸}(칸마다 소문자 uuid 1~12개, 겹침 없음, note-open-model.mjs).
+    // migration 20261130110000. 비면 칸을 지운다(null). 적용 전에는 쓰기가 400이라 rejectable로 보내 이번 접속만 기억한다(알림 없음, 기기 저장 없음).
+    case 'note_open': return noteOpenOk(value);
     case 'diary_onedrive':
     case 'ed_more': return typeof value === 'boolean';
     case 'library_two': return typeof value === 'boolean';
@@ -575,6 +579,9 @@ export function createViewPrefs({ runtime = () => globalThis.window?.KPTURuntime
     getLibraryTwo: () => prefs.library_two !== false,
     setLibraryTwo: on => set('library_two', !!on, {rejectable: true}),
     // FILES-상세칸정리: 적용 전에는 쓰기가 400이라 rejectable로 이번 접속만 접힌다(기기 저장 없음). 펼침(거짓)은 칸을 지운다.
+    // NOTE-펼침기억: 노트 폴더 펼침(모든 기기 같음). 통째로 쓴다(files_pins처럼). 적용 전에는 쓰기가 400이라 rejectable로 이번 접속만.
+    getNoteOpen: () => prefs.note_open ?? null,
+    setNoteOpen: value => set('note_open', value || null, {rejectable: true}),
     getFilesPrevShut: () => prefs.files_prev_shut === true,
     setFilesPrevShut: on => set('files_prev_shut', on ? true : null, {rejectable: true}),
     getFilesSort: () => prefs.files_sort ?? null,
