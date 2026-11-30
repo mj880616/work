@@ -14,7 +14,7 @@ export const PHOTO_ACT_TEXT = Object.freeze({
   download: '받기',
   native: '다른 앱으로 공유…',
   // PHOTO-정보수정버튼(S49-18): 사진 정보(찍은 시각·위치) 고치기 — 아래 줄·우클릭 메뉴·크게 보기 모두 이 이름 하나.
-  info: '정보수정',
+  info: '정보 수정',
   // PHOTO-크게보기메뉴통일(S49-23): 고르기 아래 줄과 크게 보기 아래 줄이 같은 버튼 목록(PHOTO_MENUS.selectBar·viewBar)을 이 이름으로 그린다.
   down: '받기',
   move: '옮기기',
