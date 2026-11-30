@@ -39,7 +39,9 @@ async function fixture(page){
   }
   if(req.method()==='POST'){
    const body=req.postDataJSON();writes.push({method:'POST',body});
-   const at='2026-10-17T05:00:00Z',row={id:body.kind==='note'?'n-created':'m-created',kind:'basket',title:null,occurred_at:at,created_at:at,updated_at:at,archived_at:null,ai_export_allowed:true,attachments:[],metadata:{},...body};
+   // NOTE-바로보이기: 새 노트는 서버 답의 줄을 목록에 넣으므로(목록 다시 읽기 없음) 만들 때마다 다른 id(진짜 서버처럼). 첫 줄은 전과 같은 id.
+   const made=rows.filter(x=>/^[nm]-created/.test(x.id)).length;
+   const at='2026-10-17T05:00:00Z',row={id:(body.kind==='note'?'n-created':'m-created')+(made?'-'+(made+1):''),kind:'basket',title:null,occurred_at:at,created_at:at,updated_at:at,archived_at:null,ai_export_allowed:true,attachments:[],metadata:{},...body};
    if(row.kind==='note'?!String(row.title||'').trim():row.title!==null||!row.raw_text)return r.fulfill({status:400,json:{code:'23514'}});
    rows.push(row);return r.fulfill({status:201,json:[row]});
   }
