@@ -144,3 +144,42 @@ public static class SlotWords
     /// <summary>"노트에 넣었어요" · "잡동사니에 넣었어요" · "잊지 말기에 넣었어요".</summary>
     public static string Placed(DropDest dest, string? junkName) => Label(dest, junkName) + "에 넣었어요";
 }
+
+/// <summary>
+/// PC-끌어놓기세칸(사용자 결정 2026-11-30 "누를 때마다 고르기"): a click on a drop box (file-pick window) and a double click
+/// (input window) also choose the place with three small buttons [노트] [잡동사니] [잊지 말기], the same places, server paths and
+/// notices as the drop rows. The button chosen first is the one used last (kept in <see cref="AppSettings.LastDest"/>), or
+/// [잊지 말기] (what a click and the input window sent before) when nothing was chosen yet.
+/// </summary>
+public static class DestChoice
+{
+    /// <summary>The button chosen first.</summary>
+    public static DropDest Initial(string? saved) =>
+        saved is "Note" ? DropDest.Note : saved is "Junk" ? DropDest.Junk : DropDest.Forget;
+
+    /// <summary>Keeps <paramref name="dest"/> as the last place. Returns true when the settings changed and must be saved.</summary>
+    public static bool Remember(AppSettings settings, DropDest dest)
+    {
+        var value = dest.ToString();
+        if (settings.LastDest == value) return false;
+        settings.LastDest = value;
+        return true;
+    }
+
+    /// <summary>
+    /// Keys on the three buttons: Enter or Space sends to the button that has the focus, Left/Right move the focus (Tab and
+    /// Shift+Tab move it too, by the usual tab order). Null when the key is not one of these.
+    /// </summary>
+    public static DestKey? Key(DestKeyName key, DropDest focused) => key switch
+    {
+        DestKeyName.Enter or DestKeyName.Space => new DestKey(true, focused),
+        DestKeyName.Right => new DestKey(false, DropSlots.Order[Math.Min(DropSlots.Index(focused) + 1, 2)]),
+        DestKeyName.Left => new DestKey(false, DropSlots.Order[Math.Max(DropSlots.Index(focused) - 1, 0)]),
+        _ => null,
+    };
+}
+
+public enum DestKeyName { Other, Enter, Space, Left, Right }
+
+/// <summary><see cref="Send"/>: send to <see cref="Dest"/>; otherwise move the focus to <see cref="Dest"/>.</summary>
+public readonly record struct DestKey(bool Send, DropDest Dest);

@@ -218,7 +218,7 @@ internal sealed class DesktopTileForm : Form
     private void SingleClick()
     {
         CancelClick();
-        if (!_busy && !IsDisposed) _app.PickFiles(this);
+        if (!_busy && !IsDisposed) _app.PickFiles(this, _dpi);
     }
 
     private void CancelClick()

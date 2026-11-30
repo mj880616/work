@@ -192,7 +192,7 @@ internal sealed class CornerDropForm : Form
         CancelClick();
         if (_busy || IsDisposed) return;
         Dropped?.Invoke();
-        _app.PickFiles(null);
+        _app.PickFiles(null, _dpi);
     }
 
     private void CancelClick()

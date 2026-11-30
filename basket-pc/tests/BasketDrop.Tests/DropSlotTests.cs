@@ -1,4 +1,5 @@
 using System.Text;
+using BasketDrop.App;
 using Xunit;
 
 namespace BasketDrop.Tests;
@@ -316,5 +317,123 @@ public class DropSlotTests
         File.WriteAllText(Path.Combine(store.ItemDir(id), "item.json"),
             "{\"Id\":\"" + id + "\",\"CreatedAt\":\"2026-11-29T10:00:00+09:00\",\"RawText\":\"옛 글\",\"Files\":[],\"State\":\"Pending\",\"NoteId\":\"" + Guid.NewGuid() + "\"}");
         Assert.Equal(DropDest.Forget, store.List().Single().Dest);
+    }
+
+    // ---- the file-pick window and the input window choose the place too (사용자 결정 2026-11-30 "누를 때마다 고르기") ----
+
+    [Theory]
+    [InlineData(null, DropDest.Forget)]
+    [InlineData("Note", DropDest.Note)]
+    [InlineData("Junk", DropDest.Junk)]
+    [InlineData("Forget", DropDest.Forget)]
+    [InlineData("1", DropDest.Forget)]
+    [InlineData("note", DropDest.Forget)]
+    public void The_button_chosen_first_is_the_place_used_last_or_forget(string? saved, DropDest expected)
+    {
+        Assert.Equal(expected, DestChoice.Initial(saved));
+    }
+
+    [Fact]
+    public void The_place_used_last_is_kept_in_the_pc_settings_across_a_restart()
+    {
+        using var dir = new TempDir();
+        var store = new SettingsStore(dir.Sub("settings.json"));
+        var s = store.Load();
+        Assert.Null(s.LastDest);
+        Assert.True(DestChoice.Remember(s, DropDest.Junk));
+        store.Save(s);
+        var again = new SettingsStore(dir.Sub("settings.json")).Load();
+        Assert.Equal(DropDest.Junk, DestChoice.Initial(again.LastDest));
+        Assert.False(DestChoice.Remember(again, DropDest.Junk)); // nothing to save
+        Assert.True(DestChoice.Remember(again, DropDest.Note));
+        Assert.Equal(DropDest.Note, DestChoice.Initial(again.LastDest));
+    }
+
+    [Theory]
+    [InlineData(DestKeyName.Enter, DropDest.Junk, true, DropDest.Junk)]
+    [InlineData(DestKeyName.Space, DropDest.Note, true, DropDest.Note)]
+    [InlineData(DestKeyName.Right, DropDest.Note, false, DropDest.Junk)]
+    [InlineData(DestKeyName.Right, DropDest.Forget, false, DropDest.Forget)]
+    [InlineData(DestKeyName.Left, DropDest.Junk, false, DropDest.Note)]
+    [InlineData(DestKeyName.Left, DropDest.Note, false, DropDest.Note)]
+    public void Keys_on_the_buttons_send_or_move(DestKeyName key, DropDest focused, bool send, DropDest dest)
+    {
+        Assert.Equal(new DestKey(send, dest), DestChoice.Key(key, focused));
+    }
+
+    [Fact]
+    public void Other_keys_do_nothing_on_the_buttons()
+    {
+        Assert.Null(DestChoice.Key(DestKeyName.Other, DropDest.Junk));
+    }
+
+    [Fact]
+    public void The_three_buttons_are_real_buttons_in_tab_order_with_the_drop_row_names()
+    {
+        using var picker = new DestPicker(DropDest.Junk, "받은 것");
+        var buttons = picker.Buttons;
+        Assert.Equal(new[] { "노트", "받은 것", "잊지 말기" }, buttons.Select(b => b.Text));
+        Assert.Equal(new[] { 0, 1, 2 }, buttons.Select(b => b.TabIndex));
+        Assert.All(buttons, b => Assert.True(b.TabStop)); // Tab and Shift+Tab move between them
+        Assert.All(buttons, b => Assert.IsAssignableFrom<System.Windows.Forms.IButtonControl>(b)); // Space and Enter press them
+        Assert.Equal(DropDest.Junk, picker.Chosen);
+        Assert.Equal(TileArt.Navy, picker.ButtonOf(DropDest.Junk).BackColor); // the chosen one is filled
+        Assert.Equal(TileArt.Paper, picker.ButtonOf(DropDest.Note).BackColor);
+        Assert.Equal("노트로 보내기", buttons[0].AccessibleName);
+        picker.Relabel(null);
+        Assert.Equal(SlotWords.JunkDefault, picker.ButtonOf(DropDest.Junk).Text);
+        var height = picker.Arrange(300, 144);
+        Assert.Equal(CornerGeometry.Scale(24, 144), height);
+        Assert.Equal(300, buttons[2].Right); // one row, the three cover the width
+    }
+
+    [Theory]
+    [InlineData("pick", DropDest.Note)]
+    [InlineData("pick", DropDest.Junk)]
+    [InlineData("pick", DropDest.Forget)]
+    [InlineData("paste", DropDest.Note)]
+    [InlineData("paste", DropDest.Junk)]
+    [InlineData("paste", DropDest.Forget)]
+    public async Task The_button_pressed_in_either_window_is_where_the_server_request_goes(string window, DropDest dest)
+    {
+        using var r = new Rig();
+        using var picker = new DestPicker(DropDest.Forget, null);
+        // Both windows send what their pressed button says, through the same gate (Submit → Commit(plan, slot)).
+        picker.Picked += d =>
+        {
+            if (window == "pick") r.Enqueue(d, "", "a.pdf");
+            else r.Enqueue(d, "붙여 넣은 글\n둘째 줄");
+        };
+        picker.Press(dest);
+        Assert.Equal(dest, picker.Chosen);
+        var done = await r.Run();
+        Assert.Equal(dest, Assert.Single(done).Dest); // the same notice words as a drop on that row
+        var (line, body) = Assert.Single(r.Writes());
+        switch (window, dest)
+        {
+            case ("pick", DropDest.Note):
+                Assert.StartsWith("POST /functions/v1/basket-files ", line);
+                Assert.Contains("name=dest", body);
+                Assert.Contains("note", body);
+                break;
+            case ("pick", DropDest.Junk):
+            case ("paste", DropDest.Junk):
+                Assert.StartsWith("POST /functions/v1/library-files ", line);
+                Assert.Contains("name=receive", body);
+                break;
+            case ("pick", DropDest.Forget):
+                Assert.StartsWith("POST /functions/v1/basket-files ", line);
+                Assert.DoesNotContain("name=dest", body);
+                Assert.Contains("a.pdf", body); // the 잊지 말기 line is the file name, the file is on it
+                break;
+            case ("paste", DropDest.Note):
+                Assert.StartsWith("POST /rest/v1/app_notes ", line);
+                Assert.Contains("\"kind\":\"note\"", body);
+                break;
+            default:
+                Assert.StartsWith("POST /rest/v1/app_notes ", line);
+                Assert.DoesNotContain("\"kind\"", body);
+                break;
+        }
     }
 }

@@ -436,13 +436,32 @@ internal sealed class TrayApp : ApplicationContext
 
     // ---- the drop boxes ----
 
-    /// <summary>A click on a drop box: pick files with the usual Windows window, then the same gate as a drop.</summary>
-    public void PickFiles(IWin32Window? owner)
+    /// <summary>
+    /// A click on a drop box: pick files with the usual Windows window, then choose the place in a small window with the three
+    /// buttons (<see cref="DestChoiceForm"/>, PC-끌어놓기세칸 사용자 결정 2026-11-30 "누를 때마다 고르기"), then the same gate as a
+    /// drop. Esc or closing the small window sends nothing.
+    /// </summary>
+    public void PickFiles(IWin32Window? owner, int dpi = 96)
     {
         using var dialog = new OpenFileDialog { Multiselect = true, Title = "WORK ON+로 올릴 파일 선택", CheckFileExists = true };
         if (dialog.ShowDialog(owner) != DialogResult.OK || dialog.FileNames.Length == 0) return;
-        if (Submit(dialog.FileNames.Select(DropSource.FromPath).ToList(), "", owner))
-            ShowQueued($"파일 {dialog.FileNames.Length}개");
+        var what = $"파일 {dialog.FileNames.Length}개";
+        if (DestChoiceForm.Ask(owner, LastDest, JunkLabel, what, dpi) is not { } dest) return;
+        if (!Submit(dialog.FileNames.Select(DropSource.FromPath).ToList(), "", owner, dest)) return;
+        RememberDest(dest);
+        ShowQueued(what);
+    }
+
+    /// <summary>The button chosen first in the file-pick and input windows: the place used last, or 잊지 말기.</summary>
+    public DropDest LastDest => DestChoice.Initial(_settings.Load().LastDest);
+
+    /// <summary>Keeps the place just used for the next click or input window (the PC settings file).</summary>
+    public void RememberDest(DropDest dest)
+    {
+        var s = _settings.Load();
+        if (!DestChoice.Remember(s, dest)) return;
+        try { _settings.Save(s); }
+        catch (IOException) { _log.Write(LogCode.Error); }
     }
 
     /// <summary>
@@ -488,7 +507,7 @@ internal sealed class TrayApp : ApplicationContext
 
     /// <summary>
     /// The one gate both drop boxes use. Returns true when something was queued. <paramref name="slot"/> is the row it was
-    /// dropped on (PC-끌어놓기세칸); null (a click, the input window) sends where it always did.
+    /// dropped on or the button chosen in the file-pick or input window (PC-끌어놓기세칸); null sends where it always did.
     /// </summary>
     public bool Submit(IReadOnlyList<DropSource> sources, string text, IWin32Window? owner, DropDest? slot = null)
     {
