@@ -16,6 +16,7 @@
 .fx-note { margin:4px 0; font-size:12px; color:var(--kptu-muted); }
 /* S62-16: 연결 전·권한 빠짐 아이콘은 원드라이브 연결 전과 같이 회색조로 엷게(od-link.css data-state=off와 같은 값). */
 .fx-srcs .fx-src-off svg { filter:grayscale(1); opacity:.45; }
+.fx-srcs .fx-src-wait { visibility:hidden; } /* FILES-머리한줄: 연결 상태를 받기 전 자리만(files.js reserveSrcs) */
 .fx-connect[hidden] { display:none; }
 .fx-cols { display:flex; min-width:0; align-items:flex-start; }
 .fx-tree { flex:0 0 260px; width:260px; padding:0 10px 8px 0; }
@@ -148,9 +149,8 @@
      둘째 줄은 그대로 위치 길(‹ 원드라이브 › Pictures)·정렬·[새 폴더]·[올리기] — 줄 나눔(::before, 높이 0)이 두 줄을 가른다. */
   .fx-top { flex-wrap:wrap; row-gap:6px; min-height:0; padding:0 0 3px; } /* row-gap 6px: 첫 줄 출처 칩의 누르는 범위(44px)가 둘째 줄 위치 길 [‹]를 덮지 않게(위 여백 4px를 줄 사이로 옮겨 높이는 그대로) */
   .fx-top::before { content:""; order:3; flex:0 0 100%; height:0; }
-  #appView #filesView .fx-view-seg { margin-left:auto; }
-  #appView #filesView .fx-view-seg .ds-seg-btn { min-width:34px; width:34px; }
-  .fx-srcs { order:2; }
+  /* FILES-머리한줄: 첫 줄 = [파일][업무 자료][브리핑 룸] 탭(menu-sub-tabs.js가 이 줄 맨 앞에 넣음) …… 출처 그림 단추 · 보기 단추 하나(오른쪽 끝). */
+  .fx-srcs { order:2; margin-left:auto; }
   #appView #filesView .fx-srcs [data-src-chip] { min-width:28px; width:28px; height:28px; min-height:28px; padding:0; }
   .fx-crumb { order:3; flex:1 1 120px; }
   /* FILES-폰폴더위로 ②: 정렬·[새 폴더]·[올리기]는 둘째 줄 오른쪽에 작게. */
@@ -220,13 +220,27 @@
 /* FILES-통합 2-③ 두 칸(S49-30, 명진 결정 H-2, 시안 ⑥ 폴드 884 · ⑧ PC 1440). 칸 둘은 같은 칸 모양(.fx-listcol)을 나란히.
    칸 위 줄(위치 줄 + 정렬, 폴드는 ▾ 나무)은 밑선 2px, 지금 칸은 강조색 밑선(시안 pane-top.cur). 폴드 두 칸은 왼쪽 나무 대신 칸 위 ▾ 나무.
    미리보기는 두 칸이면 덮는 칸. 칸 사이로 끌면 받는 칸에 '여기에 놓으면 → 복사 · 옮기기' 점선 안내, 놓으면 작은 고르기(fx-drop-ask). */
-.fx-crumb[hidden], .fx-sort[hidden], .fx-ptop[hidden], .fx-ptree[hidden], .fx-drop-ask[hidden], .fx-view-seg[hidden] { display:none; }
-/* S69-38 FILES-보기두칸: [한 칸 | 두 칸]은 공용 ⑤ 보기 바꾸기(ds-seg) 모양 그대로(자료실 #libraryViewSeg와 같음). 여기는 자리만.
-   두 칸 그림은 폰(위·아래 두 칸) 가로 선, 600px~(왼쪽·오른쪽 두 칸)는 돌려서 세로 선. 폰은 그림만(글자는 이름표로). */
-.fx-view-seg { flex:none; white-space:nowrap; }
-.fx-view-seg svg { flex:none; }
+.fx-crumb[hidden], .fx-sort[hidden], .fx-ptop[hidden], .fx-ptree[hidden], .fx-drop-ask[hidden] { display:none; }
+/* FILES-머리한줄(2026-11-29 사용자 결정, docs/design/approved/files-head-one-line.md): 보기 바꾸기는 공용 ⑥ 아이콘 단추 하나(--ds-compact-height 네모, 선 없음).
+   지금 보기의 그림 하나만 보인다(data-fx-view = one|two, files.js paintViewButton). 누르면 다른 보기. 폰·폴드·PC 같은 단추.
+   두 칸 그림은 폰(위·아래 두 칸) 가로 선, 600px~(왼쪽·오른쪽 두 칸)는 돌려서 세로 선. */
+#appView #filesView .fx-view-tog { position:relative; flex:none; display:inline-grid; place-items:center; box-sizing:border-box; width:var(--ds-compact-height); min-width:var(--ds-compact-height); height:var(--ds-compact-height); min-height:0; margin:0; padding:0; border:0; border-radius:var(--ds-pick-radius); background:transparent; box-shadow:none; color:var(--kptu-muted); }
+#appView #filesView .fx-view-tog:hover { background:var(--kptu-surface-subtle); color:var(--kptu-ink); }
+#appView #filesView .fx-view-tog::after { content:""; position:absolute; left:0; right:0; top:calc(50% - var(--kptu-touch-target,44px) / 2); height:var(--kptu-touch-target,44px); }
+.fx-view-tog svg { grid-area:1 / 1; flex:none; }
+.fx-view-tog[data-fx-view="one"] .fx-two-ic, .fx-view-tog[data-fx-view="two"] .fx-one-ic { display:none; }
 @media (min-width:600px) { .fx-two-ic { transform:rotate(90deg); } }
-@media (max-width:599px) { .fx-view-seg .fx-seg-t { display:none; } }
+/* 폰 틀 폴드(600px~, 탭 줄은 폰 틀에서만 이 줄에 있다): 폰(~599px)과 같은 두 줄 — 첫 줄 = 탭 · (두 칸이면 ◫) · 출처 그림 단추 · 보기 단추,
+   둘째 줄 = 위치 길 · 정렬 · [새 폴더] · [올리기]. 위치 길을 탭 옆에 끼우면 '원드라이브'가 32px로 눌려 글자가 잘렸다(LAYOUT-폭별검사 WL 파일 600). */
+@media (min-width:600px) {
+  #appView #filesView .fx-top:has(> .menu-sub-tabs) { row-gap:6px; }
+  #appView #filesView .fx-top:has(> .menu-sub-tabs)::before { content:""; order:3; flex:0 0 100%; height:0; }
+  #appView #filesView .fx-top:has(> .menu-sub-tabs) > :is(.fx-tree-tog, .fx-srcs, .fx-view-tog) { order:2; }
+  #appView #filesView .fx-top:has(> .menu-sub-tabs) > .fx-srcs { margin-left:auto; }
+  #appView #filesView .fx-top:has(> .menu-sub-tabs) > .fx-crumb { order:3; flex:1 1 120px; }
+  #appView #filesView .fx-top:has(> .menu-sub-tabs) > .fx-sort { order:4; margin-left:auto; }
+  #appView #filesView .fx-top:has(> .menu-sub-tabs) > :is(.fx-mkdir, .fx-upload) { order:5; }
+}
 .fx-listcol { position:relative; }
 .fx[data-fx-two] .fx-main { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); align-items:stretch; }
 /* LIB-두칸아래여백 같은 종류(S60-13): [파일] 두 칸도 두 칸 높이를 긴 쪽에 맞추고 목록 아래 줄 두 개쯤(60px) 비운다(칸 상자는 그대로 블록 — 칸 안 스크롤 길 files-pane-scroll 유지). 빈 자리는 칸 상자라 반대 칸에서 끌어 놓으면 그 칸의 지금 폴더. */
@@ -327,7 +341,7 @@
 /* S51-20 FILES-폰보기끌기 ②(시안 files-phone-grid-two-drag.html ②): 폰 [두 칸 보기] = 위·아래 두 칸. 칸마다 칸 위 줄(▾ 나무·위치·정렬)과 따로 굴러가는 목록,
    누른 칸이 지금 칸(옅은 보라 바탕 + 칸 위 줄 강조 밑선). 줄 모양은 폰 두 줄 그대로. */
 @media (max-width:599px) {
-  .fx-view-seg { order:2; }
+  .fx-view-tog { order:2; }
   .fx[data-fx-two="phone"] .fx-main { grid-template-columns:minmax(0,1fr); }
   .fx[data-fx-two="phone"] .fx-listcol { height:calc((100dvh - var(--kptu-mobile-tab-height, 56px) - 150px) / 2); min-height:180px; overflow:auto; overscroll-behavior:contain; }
   .fx[data-fx-two="phone"] .fx-listcol + .fx-listcol { border-left:0; border-top:2px solid var(--kptu-border-strong, var(--kptu-border)); }

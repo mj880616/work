@@ -48,7 +48,7 @@ export async function toggleLibraryCategory(page,name,{tap=false}={}){
 export async function showAllLibraryCategories(page){
   await libraryCategoriesReady(page);
   if((await pickOf(page).textContent()).trim()!=='분류: 전체')await pickLibraryCategories(page,[]);
-  await expect(pickOf(page)).toHaveText('분류: 전체');
+  await expect(pickOf(page)).toHaveAccessibleName('분류: 전체');
 }
 // 분류 수정 창 열기: 폰·폴드·PC 모두 [분류 ▾] 창 아래 '✎ 분류 수정'.
 export async function openLibraryCategoryEditor(page,{tap=false}={}){

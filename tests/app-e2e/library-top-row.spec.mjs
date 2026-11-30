@@ -28,9 +28,9 @@ const measure=page=>page.evaluate(sels=>{
 for(const width of [390,884,1440])test(`자료실 ${width}: 찾기는 맨 위 칸 하나, [+]·⋯는 폰 머리 줄·PC 본문 첫 줄 끝, 본문 첫 줄은 [사업영역 ▾][분류 ▾] · 칩 줄·알약·떠 있는 [+] 없음`,async({page})=>{
   test.setTimeout(90000);
   const {s,errors}=await bootLibrary(page,width,{folders:FOLDERS,items:ITEMS,docs:DOCS});
-  await expect(pick(page)).toHaveText('분류: 회의 빼고');
+  await expect(pick(page)).toHaveAccessibleName('분류: 회의 빼고');
   // 없앤 것: 분류 칩 줄·줄 끝 [✎ 분류 수정]·묶기 칩 탭(⑤)·이름표. S70-54: 화면 안 찾기 칸·⌕·✕·화면 안 제목 줄도 없다(자리째).
-  await expect(page.locator('#libraryCategoryFilter,#manageLibraryBtn,#libraryView .library-filter-toolbar .ds-seg,#libraryView [data-lu-group-chip]')).toHaveCount(0);
+  await expect(page.locator('#libraryCategoryFilter,#manageLibraryBtn,#libraryView .library-filter-toolbar .ds-seg:not([data-menu-sub-tabs]),#libraryView [data-lu-group-chip]')).toHaveCount(0);
   await expect(page.locator('#documentSearch,#librarySearchOpen,#librarySearchClose,#libraryView .lu-top-title')).toHaveCount(0);
   await expect(page.locator('#libraryView .lu-filter-label:visible')).toHaveCount(0);
   await expect(page.locator('#libraryGroupBy option')).toHaveText(['폴더','사업영역','담당조직','분류','월별']);
@@ -52,7 +52,9 @@ for(const width of [390,884,1440])test(`자료실 ${width}: 찾기는 맨 위 �
   expect(m['#newDocumentBtn'].text).toBe('');await expect(page.locator('#newDocumentBtn')).toHaveAccessibleName('자료 등록');
   const same=(a,b)=>expect(Math.abs(m[a].mid-m[b].mid),`${a}·${b} 같은 줄`).toBeLessThan(3);
   // 본문 첫 줄 = [사업영역 ▾][분류 ▾](왼쪽 끝부터).
-  same('#libraryGroupBy','#libraryCategoryPick');expect(Math.abs(m['#libraryGroupBy'].x-m.bar.x)).toBeLessThan(2);expect(m['#libraryGroupBy'].right).toBeLessThanOrEqual(m['#libraryCategoryPick'].x);
+  // FILES-머리한줄(2026-11-29 사용자 결정): 폰은 [파일][업무 자료][브리핑 룸] 탭 줄 오른쪽 끝에 [사업영역 ▾][분류 ▾](같은 줄), PC는 왼쪽 끝부터.
+  same('#libraryGroupBy','#libraryCategoryPick');expect(m['#libraryGroupBy'].right).toBeLessThanOrEqual(m['#libraryCategoryPick'].x);
+  if(width<=760)expect(Math.abs(m['#libraryCategoryPick'].right-m.bar.right)).toBeLessThan(2);else expect(Math.abs(m['#libraryGroupBy'].x-m.bar.x)).toBeLessThan(2);
   if(width<=760){
     // 폰: 앱 머리 줄 = 제목 '자료실' ……… ⌕ + ⋯. 고르기 줄은 그 아래.
     await expect(page.locator('#appView > .mobile-shell-header')).toBeVisible();
@@ -99,15 +101,15 @@ for(const width of [390,884,1440])test(`자료실 ${width}: 찾기는 맨 위 �
   if(width<=760){const tabs=await page.locator('.mobile-tabs').boundingBox(),now=await sheet(page).boundingBox();expect(now.y+now.height).toBeLessThanOrEqual(tabs.y+1)}
   await sheet(page).locator('[data-sheet-save]').click();
   await expect(sheet(page)).toBeHidden();
-  await expect(pick(page)).toHaveText('분류: 투쟁 외 1');
+  await expect(pick(page)).toHaveAccessibleName('분류: 투쟁 외 1');
   expect(await shownDocs(page)).toEqual(['a-1','a-2']);
   await expect.poll(()=>s.libraryView?.categories_off?.length).toBeGreaterThan(0);
   expect(s.libraryView.categories_off).not.toContain('정책');expect(s.libraryView.categories_off).not.toContain('투쟁');expect(s.libraryView.categories_off).toContain('회의');
   // [취소]는 바꾸지 않는다. [전체] 줄 = 모두.
   await pick(page).click();await row(page,'all').click();await sheet(page).locator('[data-sheet-cancel]').click();
-  await expect(pick(page)).toHaveText('분류: 투쟁 외 1');
+  await expect(pick(page)).toHaveAccessibleName('분류: 투쟁 외 1');
   await pick(page).click();await row(page,'all').click();await sheet(page).locator('[data-sheet-save]').click();
-  await expect(pick(page)).toHaveText('분류: 전체');
+  await expect(pick(page)).toHaveAccessibleName('분류: 전체');
   await expect.poll(()=>s.libraryView?.categories_off).toEqual([]);
   // '✎ 분류 수정' = 분류 수정 창(창 아래 줄 하나뿐).
   await pick(page).click();await expect(sheet(page).getByRole('button',{name:'분류 수정',exact:true})).toHaveCount(1);
@@ -131,7 +133,7 @@ test('자료실 폰 412: [분류 ▾] 창 소분류는 들여 쓴 줄, 선택하
   await sub.click();
   await expect(row(page,'주간보고')).toHaveAttribute('aria-pressed','true');await expect(row(page,'정책')).toHaveAttribute('aria-pressed','false');
   await sheet(page).locator('[data-sheet-save]').click();
-  await expect(pick(page)).toHaveText('분류: 주간보고 › 확정본');
+  await expect(pick(page)).toHaveAccessibleName('분류: 주간보고 › 확정본');
   expect(await shownDocs(page)).toEqual(['w-1']);
   expect(errors).toEqual([]);
 });

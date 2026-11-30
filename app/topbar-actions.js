@@ -1,5 +1,6 @@
 import {holdToast as kptuHoldToast,notify as kptuNotify} from './small-notice.js'; // UI-작은알림자리: #toast도 위쪽·2초·올려 두면 멈춤(시계 하나)
 import {viewPrefs,THEMES,DEFAULT_THEME} from './view-prefs.js';
+import {mountPickToneSettings} from './pick-tone.js'; // THEME-흙빛·탭색: 화면 색 창 아래 '버튼·탭 색' 칸(같은 저장 문 view_prefs.pick_tone)
 import {repaintMobileTabs} from './mobile-tab-selection.mjs';
 import {pcSplit,itemOf,isDefaultLayout,pcMoveFor,hideItem,BAR_MAX,subsOf,viewOf,iconOfView,ITEMS} from './menu-model.mjs';
 import {APP_NAME,word} from './brand/brand.mjs';
@@ -754,6 +755,7 @@ accounts.forEach(account=>account.menuEdit.addEventListener('click',()=>closeAcc
 const themeButtons=accounts.map(account=>account.theme);
 window.dispatchEvent(new CustomEvent('kptu:account-ready'));
 const modal=document.querySelector('#themeModal');
+{const host=modal?.querySelector('[data-pick-tone-host]');if(host)mountPickToneSettings(host)}
 let restoreAfterBack=null;
 // UI-버튼크기: 폰 위 상태줄·아래 버튼줄은 앱 바탕(--kptu-bg)과 같은 색. 지금 켜진 쪽(밝게/어둡게) meta를 계정 테마의 바탕 값으로 맞춘다(manifest background_color·theme_color는 밝은 바탕 고정, 테마별 값 불가).
 const darkScheme=window.matchMedia?.('(prefers-color-scheme: dark)');

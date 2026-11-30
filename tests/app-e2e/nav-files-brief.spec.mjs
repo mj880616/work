@@ -14,7 +14,9 @@ const view = page => page.evaluate(() => window.KPTURouter?.current);
 const texts = async loc => (await loc.allTextContents()).map(t => t.trim());
 const pcHead = page => page.locator('#appView > .app-nav .nav-btn[data-menu-id="files"]');
 const pcSubs = page => page.locator('#appView > .app-nav [data-nav-sub="files"] .nav-sub-btn');
-const strip = (page, v) => page.locator(`${PANEL[v]} > [data-menu-sub-tabs]`);
+const strip = (page, v) => page.locator(`${PANEL[v]} [data-menu-sub-tabs]`);
+// FILES-머리한줄: [파일]·[업무 자료] 탭 줄은 좁으면 짧은 이름('업무'·'브리핑')을 보이고 읽기 이름은 긴 이름 — 이름은 읽기 이름으로 본다(글꼴 폭에 따라 다름).
+const tabNames = loc => loc.locator('button').evaluateAll(xs => xs.map(x => x.getAttribute('aria-label') || x.textContent.trim()));
 
 async function expectView(page, v) {
   await expect.poll(() => view(page), { timeout: 15000 }).toBe(v);
@@ -32,7 +34,7 @@ async function menuNames(page, width) {
 // 한 손가락 좌우 밀기(손 떼기까지). 탭 줄 바로 아래(화면 칸 안)에서 시작한다.
 async function swipe(page, v, dx) {
   await page.evaluate(({ sel, dx }) => {
-    const box = document.querySelector(`${sel} > [data-menu-sub-tabs]`).getBoundingClientRect();
+    const box = document.querySelector(`${sel} [data-menu-sub-tabs]`).getBoundingClientRect();
     const x = Math.round(innerWidth / 2), y = Math.round(box.bottom + 2), target = document.elementFromPoint(x, y) || document.querySelector(sel);
     const touch = cx => new Touch({ identifier: 7, target, clientX: cx, clientY: y });
     target.dispatchEvent(new TouchEvent('touchstart', { bubbles: true, cancelable: true, touches: [touch(x)], changedTouches: [touch(x)] }));
@@ -55,7 +57,7 @@ for (const width of [412, 1280]) test(`${width}: 메뉴에 [브리핑 룸] 칸 �
     await expect(pcSubs(page)).toHaveText(['업무 자료', '브리핑 룸']);
     await pcSubs(page).filter({ hasText: '브리핑 룸' }).click();
   } else {
-    await expect(strip(page, 'files').locator('button')).toHaveText(TABS);
+    await expect.poll(() => tabNames(strip(page, 'files'))).toEqual(TABS);
     await strip(page, 'files').locator('[data-view="brief"]').click();
   }
   await expectView(page, 'brief');

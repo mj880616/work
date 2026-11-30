@@ -2,7 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync,readdirSync} from 'node:fs';
 import {THEMES,DEFAULT_THEME,validValue} from '../app/view-prefs.js';
-// UI-화면색10(2026-10-27 15:35 재정리: 수수한 다섯 + 산뜻한 다섯): 화면 색 10가지의 일관성과 글자 대비. 허용 목록은 view-prefs.js THEMES 한 곳이고, 아래는 모두 그 목록을 읽는다.
+// THEME-흙빛·탭색(2026-11-30 사용자 결정: 오트밀·올리브·카키·국방색·베이지·세이지·모카·남색·먹·청록 아홉 가지, 산뜻한 여섯은 뺌): 화면 색의 일관성과 글자 대비. 허용 목록은 view-prefs.js THEMES 한 곳이고, 아래는 모두 그 목록을 읽는다.
 const css=readFileSync('app/theme-tokens.css','utf8');
 const indexHtml=readFileSync('app/index.html','utf8');
 const topbar=readFileSync('app/topbar-actions.js','utf8');
@@ -28,8 +28,10 @@ const luminance=hex=>{const [r,g,b]=rgb(hex).map(channel);return 0.2126*r+0.7152
 const ratio=(a,b)=>{const x=luminance(a),y=luminance(b);return (Math.max(x,y)+0.05)/(Math.min(x,y)+0.05)};
 const need=(label,a,b,min)=>assert.ok(ratio(a,b)>=min,`${label}: ${a} on ${b} = ${ratio(a,b).toFixed(2)} (need ${min})`);
 
-test('the allowed color list is one list of ten that the screen, the pick window and the CSS all follow',()=>{
-  assert.equal(THEMES.length,10);
+test('the allowed color list is one list of nine that the screen, the pick window and the CSS all follow',()=>{
+  assert.equal(THEMES.length,9);
+  assert.deepEqual([...THEMES],['olive','khaki','army','beige','sage','mocha','navy','ink','teal'],'the order of the pick window');
+  for(const gone of RETIRED){assert.ok(!THEMES.includes(gone),gone);assert.doesNotMatch(css,new RegExp(`data-theme="${gone}"`),gone+' CSS removed');assert.doesNotMatch(indexHtml,new RegExp(`data-theme-choice="${gone}"`),gone+' choice removed')}
   // S67-64: 기본은 먹(ink). 목록 차례는 DB 검사(migration)와 같은 차례 그대로 두고, 고르는 창 이름에 '(기본)'을 붙인다.
   assert.equal(DEFAULT_THEME,'ink');assert.ok(THEMES.includes(DEFAULT_THEME));
   for(const name of THEMES)assert.ok(validValue('theme',name),name);
@@ -52,12 +54,12 @@ test('the allowed color list is one list of ten that the screen, the pick window
   assert.doesNotMatch(topbar,/'olive'\s*,\s*'navy'/);
 });
 
-// 보조 글자는 4.5:1을 목표로 하되 0.05 여유를 둔다(산뜻한 다섯은 모두 4.5 이상, 아래 별도 시험).
+// 보조 글자는 4.5:1을 목표로 하되 0.05 여유를 둔다(흙빛 다섯은 모두 4.5 이상, 아래 별도 시험).
 const MUTED_MIN=4.45;
-// 레몬은 산뜻한 노랑이라 강조색(버튼 바탕)이 밝은 바탕과 3:1이 될 수 없다(견본 #F5CC00은 약 1.5:1, 지금 버터·겨자 #e3c25a는 약 1.6:1). 그래서 글자 쪽에서 보장한다:
-// 버튼·선택 표시 글자는 진한 갈색(7:1 이상), 글자·링크·구역 제목·탭 글자는 진한 노랑(--kptu-primary-text). 그림 요소(고른 줄 막대 등)는 레몬만 1.3:1로 낮추고 나머지는 3:1을 지킨다.
-const NONTEXT_MIN=name=>name==='lemon'?1.3:3;
-const VIVID=['sky','mint','coral','lemon','red'];
+// 그림 요소(고른 줄 막대 등)는 모든 색에서 바탕과 3:1(THEME-흙빛·탭색으로 레몬 예외가 없어졌다).
+const NONTEXT_MIN=()=>3;
+const EARTHY=['khaki','army','beige','sage','mocha'];
+const RETIRED=['lavender','sky','mint','coral','lemon','red'];
 const LIGHT_KEYS=['--kptu-bg','--kptu-surface','--kptu-surface-subtle','--kptu-ink','--kptu-muted','--kptu-faint','--kptu-border','--kptu-border-strong','--kptu-primary','--kptu-primary-hover','--kptu-primary-ink','--kptu-primary-soft','--kptu-on-primary','--kptu-link'];
 for(const name of THEMES){
   test(`${name}: light colors are complete and readable`,()=>{
@@ -127,33 +129,24 @@ test('a refused color goes back and tells the person',()=>{
   assert.match(handler,/themeToast\('/);
 });
 
-test('the five vivid colors: muted text 4.5:1 in both modes, white (dark brown on lemon) button text, readable accent text',()=>{
-  assert.deepEqual(THEMES.slice(5),VIVID,'vivid colors come after the five quiet ones');
-  for(const name of VIVID){
+test('the five earthy colors: muted text 4.5:1 in both modes, white button text, a very light page color of the same family',()=>{
+  assert.deepEqual(THEMES.slice(1,6),EARTHY,'earthy colors come right after oatmeal-olive');
+  for(const name of EARTHY){
     for(const surface of ['--kptu-bg','--kptu-surface','--kptu-surface-subtle']){
       need(name+' light muted',light(name)['--kptu-muted'],light(name)[surface],4.5);
       need(name+' dark muted',dark(name)['--kptu-muted'],dark(name)[surface],4.5);
     }
-    // 글자로 쓰는 강조색(--kptu-primary-text)은 산뜻한 다섯 모두 읽히는 글자색(--kptu-primary-ink)을 따른다. 어두운 화면도 같은 선언이 쓰인다.
-    assert.match(css.slice(css.indexOf('[data-theme="'+name+'"]{')).split('}')[0],/--kptu-primary-text:var\(--kptu-primary-ink\);/,name);
     for(const [mode,c] of [['light',light(name)],['dark',dark(name)]])
       for(const surface of ['--kptu-bg','--kptu-surface','--kptu-surface-subtle','--kptu-primary-soft'])need(`${name} ${mode} accent text`,c['--kptu-primary-ink'],c[surface],4.5);
-    // 버튼 글자: 밝은 화면은 흰 글자(레몬만 진한 갈색 7:1 이상), 어두운 화면은 어두운 글자.
-    if(name==='lemon'){
-      assert.equal(light(name)['--kptu-on-primary'].toLowerCase(),'#3d3100');
-      need('lemon light button text',light(name)['--kptu-on-primary'],light(name)['--kptu-primary'],7);
-      need('lemon light button text (hover)',light(name)['--kptu-on-primary'],light(name)['--kptu-primary-hover'],7);
-      need('lemon dark button text',dark(name)['--kptu-on-primary'],dark(name)['--kptu-primary'],7);
-    }else assert.equal(light(name)['--kptu-on-primary'].toLowerCase(),'#ffffff',name);
-    // 바탕은 같은 색을 아주 연하게: 밝은 화면 페이지 바탕이 거의 흰색(가장 어두운 채널이 220 이상)이고 강조색보다 훨씬 밝다.
+    assert.equal(light(name)['--kptu-on-primary'].toLowerCase(),'#ffffff',name);
     const bgRgb=rgb(light(name)['--kptu-bg']).map(v=>v*255);
     assert.ok(Math.min(...bgRgb)>=220,name+' page color is very light');
-    assert.ok(ratio(light(name)['--kptu-bg'],light(name)['--kptu-primary'])>=1.4,name);
+    assert.ok(ratio(light(name)['--kptu-bg'],light(name)['--kptu-primary'])>=3,name);
   }
 });
-test('the text accent token: default follows the main color, only the vivid five switch to the readable one; text uses the token',()=>{
+test('the text accent token follows the main color; text uses the token',()=>{
   assert.match(css.slice(0,css.indexOf('[data-theme="navy"]{')),/--kptu-primary-text:var\(--kptu-primary\);/,'default declared once in the first block');
-  assert.equal((css.match(/--kptu-primary-text:/g)||[]).length,1+VIVID.length,'declared only for the default and the vivid five');
+  assert.equal((css.match(/--kptu-primary-text:/g)||[]).length,1,'declared only once for every color (the vivid five that switched are gone)');
   // 강조색을 글자 색으로 쓰던 규칙은 모두 토큰을 읽는다(레몬에서 노란 글자가 되지 않게). 배경·테두리·accent-color 쓰임은 대상 아님.
   const textUse=[];
   for(const file of readdirSync('app').filter(name=>name.endsWith('.css')&&name!=='theme-tokens.css')){
@@ -162,19 +155,11 @@ test('the text accent token: default follows the main color, only the vivid five
   assert.deepEqual(textUse,[],'use var(--kptu-primary-text) for text');
 });
 
-// 빨강 테마: 강조색(빨강)과 경고색이 같은 계열이라 위험 동작에는 색 말고 모양(이중 테두리·삼각 느낌표)을 더한다. 다른 테마는 건드리지 않는다.
-test('red theme marks dangerous actions with a shape, not only a color',()=>{
-  const ui=readFileSync('app/ui-standard.css','utf8');
-  const at=ui.indexOf(':root[data-theme="red"] :is(');
-  assert.ok(at>0,'red rules exist');
-  const rules=ui.slice(at);
-  assert.equal((rules.match(/\[data-theme="/g)||[]).length,2,'only the red theme is named');
-  assert.match(rules,/box-shadow:inset 0 0 0 1px currentColor;/);
-  assert.match(rules,/::before\{[^}]*mask:var\(--ds-warn-icon\)/);
-  assert.doesNotMatch(rules,/#[0-9a-f]{3,8}\b|rgba?\(/i,'colors follow the text color, no new color values');
-  assert.match(css,/--ds-warn-icon:url\("data:image\/svg\+xml,/);
-  // 이미 있는 위험 동작 이름을 모두 덮는다: 버튼(.danger·.ci-delete·.ps-danger·.ps3-danger-btn)과 삭제 메뉴 줄.
-  for(const name of ['button.danger','.ci-delete','.ps-danger','.ps3-danger-btn','.gt-menu-danger','.ps3-record-danger','.basket-menu-danger','.task-inline-danger','.lu-menu-danger','.rb-menu-danger','.tl-danger','.wd-danger'])assert.ok(rules.includes(name),name);
+// THEME-흙빛·탭색: 빨강 테마를 빼면서 빨강 전용 위험 동작 모양(이중 테두리·삼각 느낌표)도 지웠다. 남은 색 이름 규칙이 없어야 한다.
+test('no rules for a removed color remain in any app CSS',()=>{
+  for(const file of readdirSync('app').filter(name=>name.endsWith('.css')))
+    for(const gone of RETIRED)assert.doesNotMatch(readFileSync('app/'+file,'utf8'),new RegExp(`\\[data-theme="${gone}"\\]`),file+' '+gone);
+  assert.ok(!css.includes('--ds-warn-icon'),'the red-only warning icon token is gone');
 });
 
 test('the database check allows exactly the colors in THEMES (same names, same order) and resets only the colors taken out',()=>{
@@ -182,13 +167,20 @@ test('the database check allows exactly the colors in THEMES (same names, same o
   const lists=[...sql.matchAll(/view_prefs ->> 'theme' in \(([^)]*)\)/g)].map(m=>[...m[1].matchAll(/'([a-z]+)'/g)].map(x=>x[1]));
   // 같은 목록이 세 곳: 바꾸는 행 고르기(뺀 색), 새 검사(허용 색), 사후 확인(뺀 색).
   const removed=['terracotta','sand','mugwort','rose','mustard'];
-  assert.deepEqual(lists.filter(l=>l.length===10),[[...THEMES]],'the new check allows exactly THEMES');
+  const TEN=['olive','navy','ink','lavender','teal','sky','mint','coral','lemon','red'];
+  assert.deepEqual(lists.filter(l=>l.length===10),[TEN],'that check allowed the ten of then');
   assert.deepEqual(lists.filter(l=>l.length===5),[removed,removed]);
   for(const name of removed)assert.ok(!THEMES.includes(name),name+' is no longer allowed');
+  // THEME-흙빛·탭색 판(20261130130000): 지금 THEMES를 모두 받고, 그 밖에는 이번에 뺀 여섯(옛 저장값 읽기)만 더 받는다. 행은 바꾸지 않는다.
+  const now=readFileSync('supabase/migrations/20261130130000_profile_view_prefs_theme_earthy.sql','utf8').replace(/--.*$/gm,'');
+  const nowList=[...now.match(/view_prefs ->> 'theme' in \(([^)]*)\)/)[1].matchAll(/'([a-z]+)'/g)].map(x=>x[1]);
+  assert.deepEqual(nowList.filter(name=>!RETIRED.includes(name)),[...THEMES]);
+  for(const name of RETIRED)assert.ok(nowList.includes(name),name);
+  assert.doesNotMatch(now,/update public\.app_profiles/,'no bulk row change: old values change on the next save');
   // 직전 열 가지(이전 migration)에서 빠진 색 = 뺀 색, 새로 생긴 색 = 산뜻한 다섯.
   const before=[...readFileSync('supabase/migrations/20261027040000_profile_view_prefs_theme10.sql','utf8').replace(/--.*$/gm,'').match(/view_prefs ->> 'theme' in \(([^)]*)\)/)[1].matchAll(/'([a-z]+)'/g)].map(x=>x[1]);
-  assert.deepEqual(before.filter(name=>!THEMES.includes(name)),removed);
-  assert.deepEqual(THEMES.filter(name=>!before.includes(name)),VIVID);
+  assert.deepEqual(before.filter(name=>!TEN.includes(name)),removed);
+  assert.deepEqual(TEN.filter(name=>!before.includes(name)),['sky','mint','coral','lemon','red'],'the vivid five of then');
   // 행 바꾸기는 WHERE가 있는 theme 한 칸 바꾸기뿐이다.
   const updates=sql.match(/update public\.app_profiles[^;]*;/g)||[];
   assert.equal(updates.length,1);
@@ -201,7 +193,7 @@ test('the browser-test helper reads the same list',async()=>{
 });
 
 // MTG-3칸정리 ① → UI-선택표시톤다운: 고른 줄 표시(공용 .kptu-pick-row) = 연한 강조 바탕 + 왼쪽 얇은 선 + 보통 글자. 값은 선택 표시 토큰.
-test('고른 줄 표시: 바탕·왼쪽 줄·글자가 열 가지 색 모두에서 보인다',()=>{
+test('고른 줄 표시: 바탕·왼쪽 줄·글자가 모든 화면 색에서 보인다',()=>{
   const rule=readFileSync('app/ui-standard.css','utf8').match(/#appView \.kptu-pick-row\[aria-current="true"\]\{([^}]*)\}/);
   assert.ok(rule,'shared selected-row rule');
   assert.match(rule[1],/background:var\(--ds-select-bg\)/);assert.match(rule[1],/box-shadow:var\(--kptu-shadow-select\)/);assert.match(rule[1],/color:var\(--ds-select-ink\)/);
@@ -213,8 +205,8 @@ test('고른 줄 표시: 바탕·왼쪽 줄·글자가 열 가지 색 모두에�
 
 // UI-선택표시톤다운(명진 2026-10-28 18:40): 선택 표시 규칙 — 고른 메뉴·탭·전환·필터는 연한 바탕 + 얇은 선, 꽉 칠한 주 색은 누르는 주 버튼에만, 오늘 표시는 동그라미 테두리.
 const tokenBlock=css.slice(css.indexOf('--ds-select-bg:'),css.indexOf('--ds-today-ink:'));
-// 글자로 쓰는 강조색(--kptu-primary-text): 수수한 다섯은 주 버튼 색, 산뜻한 다섯은 읽히는 글자색.
-const accentText=(name,c)=>VIVID.includes(name)?c['--kptu-primary-ink']:c['--kptu-primary'];
+// 글자로 쓰는 강조색(--kptu-primary-text): 모든 색이 주 버튼 색.
+const accentText=(name,c)=>c['--kptu-primary'];
 test('선택 표시 토큰: 연한 바탕·보통 글자·강조 글자색의 얇은 선, 오늘은 테두리(값은 theme-tokens.css 한 곳)',()=>{
   const v=vars(css.slice(css.indexOf('--ds-select-bg:')-2,css.indexOf('--ds-today-ink:')+200));
   assert.equal(v['--ds-select-bg'],'var(--kptu-primary-soft)');
@@ -250,17 +242,6 @@ test('선택 표시 규칙: 고른 상태·오늘 표시는 주 색으로 꽉 �
   }
   assert.deepEqual(bad,[],'use --ds-select-bg + --ds-select-line (today: .ds-today frame)');
 });
-test('선택 표시 규칙: 색별 조정(레몬은 버터·겨자, 빨강은 벽돌색, 코랄은 주 버튼만 살짝 낮춤)',()=>{
-  assert.equal(light('lemon')['--kptu-primary'],'#e3c25a');assert.equal(light('lemon')['--kptu-bg'],'#fbf8ec');
-  assert.equal(light('red')['--kptu-primary'],'#b23a2e');
-  assert.equal(light('coral')['--kptu-primary'],'#b8553a');assert.equal(light('coral')['--kptu-primary-ink'],'#a83a1f','coral: only the button color moves');
-  // 레몬 바탕은 덜 노랗게: 파랑 채널이 230 이상(예전 #fffbe0은 224).
-  assert.ok(rgb(light('lemon')['--kptu-bg'])[2]*255>=230);
-  // 레몬 강조색은 형광이 아니다: 채도를 예전(#f5cc00, 100%)보다 낮게.
-  const sat=hex=>{const v=rgb(hex),mx=Math.max(...v),mn=Math.min(...v),l=(mx+mn)/2;return mx===mn?0:(mx-mn)/(1-Math.abs(2*l-1))};
-  assert.ok(sat(light('lemon')['--kptu-primary'])<0.8&&sat(dark('lemon')['--kptu-primary'])<0.7);
-});
-
 // UI-오늘표시통일(명진 2026-10-29 16:33, 일기 달력 방식): 앱의 모든 달력 '오늘'은 공용 규칙 하나(ui-standard.css .ds-today·.ds-today-num).
 test('오늘 표시 토큰: 칸 둘레 선은 진한 강조 글자색, 모든 색·밝은/어두운 화면에서 칸 바탕 위 3:1 이상',()=>{
   const v=vars(css);

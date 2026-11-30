@@ -186,7 +186,7 @@ test('dark screen: ink turns over — accent #f3f1ea with #22262b on it', async 
 });
 
 test('a color the person picked stays (only the default changed)', async ({ page }) => {
-  await open(page, 'view=home', { theme: 'sky' });
-  expect(await page.evaluate(() => document.documentElement.dataset.theme)).toBe('sky');
-  expect(await cssVar(page, '--kptu-primary')).toBe('#2c77c4');
+  await open(page, 'view=home', { theme: 'mocha' });
+  expect(await page.evaluate(() => document.documentElement.dataset.theme)).toBe('mocha');
+  expect(await cssVar(page, '--kptu-primary')).toBe('#6b5b45');
 });

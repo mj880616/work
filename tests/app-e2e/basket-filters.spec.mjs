@@ -85,11 +85,11 @@ for(const width of [390,1280])for(const scheme of ['light','dark'])test(`library
  await expect(page.locator('[data-lu-document="meeting-doc"]')).toHaveCount(0);await expandLibraryTree(page);await expect(docRows.first()).toBeVisible();
  await capture(page,info,`library-all-${width}-${scheme}`);
  // S51-28: 폰·폴드는 칩 줄 대신 [분류 ▾] 창(같은 상태). 칩 하나 누름과 같은 결과를 공용 도우미로 만든다.
- const pick=page.locator('#libraryCategoryPick');await expect(pick).toHaveText('분류: 회의 빼고');
- await toggleLibraryCategory(page,'회의');await expect(pick).toHaveText('분류: 전체');
+ const pick=page.locator('#libraryCategoryPick');await expect(pick).toHaveAccessibleName('분류: 회의 빼고');
+ await toggleLibraryCategory(page,'회의');await expect(pick).toHaveAccessibleName('분류: 전체');
  await expect(page.locator('[data-lu-document="meeting-doc"]')).toBeVisible();await expect(page.locator('[data-lu-document="meeting-doc-2"]')).toBeVisible();
  // 다른 분류를 모두 끄면 회의 자료만 남는다.
- await onlyLibraryCategories(page,['회의']);await expect(pick).toHaveText('분류: 회의');
+ await onlyLibraryCategories(page,['회의']);await expect(pick).toHaveAccessibleName('분류: 회의');
  await expect.poll(()=>docRows.evaluateAll(els=>els.map(el=>el.dataset.luDocument).sort())).toEqual(['meeting-doc','meeting-doc-2']);
  await capture(page,info,`library-meeting-${width}-${scheme}`);
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);expect(errors).toEqual([]);

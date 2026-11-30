@@ -1412,23 +1412,6 @@ html .doc-kind-pick > select.cc-kind-select.is-on{ color:var(--kptu-ink); font-w
    (자료실 폴더 목록, 노트·사진 폴더 나무, 파일 왼쪽 나무)에만. 입력칸(이름 바꾸기)은 그대로 글자를 고를 수 있다. */
 #appView :is(#libraryView #documentList .lu-node,.nx-tree,.fx-tree){ -webkit-user-select:none; user-select:none; }
 #appView :is(#libraryView #documentList .lu-node,.nx-tree,.fx-tree) :is(input,textarea,[contenteditable="true"]){ -webkit-user-select:text; user-select:text; }
-/* UI-화면색재정리(2026-10-27): 빨강 테마에서는 강조색(주 버튼·구역 제목·링크)과 경고색(삭제 같은 위험 동작)이 같은 계열이라 색만으로는 구분이 안 된다.
-   그래서 이 테마에서만 위험 동작에 색 말고 모양을 더한다: 버튼은 안쪽에 한 줄 더한 이중 테두리, 버튼·삭제 메뉴 글자 앞에는 삼각 느낌표(--ds-warn-icon).
-   다른 테마는 그대로다. 색은 글자 색(currentColor)을 따라가 밝은·어두운 화면 모두 맞고, 새 색 값은 쓰지 않는다. */
-:root[data-theme="red"] :is(
-  #appView #basketView button.danger,
-  #ps3DetailModal button:is(.ps3-danger,.ps3-danger-btn,.danger),
-  .modal button:is(.danger,.wd-danger,.tl-danger,.ps3-danger,.ps3-danger-btn,.ps3-record-danger,.ps-danger,.ci-delete),
-  button.danger,.ps-danger,.ci-delete,.ps3-danger-btn
-){ box-shadow:inset 0 0 0 1px currentColor; }
-:root[data-theme="red"] :is(
-  #appView #basketView button.danger,
-  #ps3DetailModal button:is(.ps3-danger,.ps3-danger-btn,.danger),
-  .modal button:is(.danger,.wd-danger,.tl-danger,.ps3-danger,.ps3-danger-btn,.ps3-record-danger,.ps-danger,.ci-delete),
-  button.danger,.ps-danger,.ci-delete,.ps3-danger-btn,
-  .gt-menu-danger,.ps3-record-danger,.basket-menu-danger,.task-inline-danger,.lu-menu-danger,.rb-menu-danger,.stg-link.danger,.tl-danger,.wd-danger,.ci-menu-danger
-)::before{ content:""; display:inline-block; flex:none; width:1.05em; height:1.05em; margin-right:.35em; vertical-align:-.15em; background:currentColor;
-  -webkit-mask:var(--ds-warn-icon) center/contain no-repeat; mask:var(--ds-warn-icon) center/contain no-repeat; }
 /* UI-눌림느낌(2026-10-27 명진 요청, 사이트 전체): 누를 수 있는 모든 것이 누르는 순간 살짝 작아지고(scale) 바탕이 조금 진해진다.
    정의는 여기 한 곳이다. 화면마다 :active 모양을 새로 만들지 않는다(예전 달력 일정·회의 카드의 개별 :active 크기 규칙은 이 규칙으로 합쳤다).
    - 누르는 중인 것: ① 진짜 버튼류(button·summary·role=button 등·링크·제출 버튼)는 :active로, ② 버튼이 아닌데 눌리는 줄·카드·칩·라벨 등
@@ -2188,6 +2171,13 @@ button.icon-btn{ border-color:transparent; background:transparent; box-shadow:no
 /* NAV-파일·읽기합침(2026-11-28·11-29 사용자 결정): 폰 [파일]·[읽기] 칸 맨 위 하위 탭 줄(menu-sub-tabs.js가 폰에서만 그림 — PC는 왼쪽 메뉴 하위 줄).
    모양은 공용 ⑤ 보기 바꾸기(.ds-seg) 그대로, 자리만 [조직·사업] 큰 탭 줄과 같다. */
 #appView .menu-sub-tabs{ margin-bottom:calc(var(--ds-seg-hit) * -1 + var(--ds-button-gap)); }
+/* FILES-머리한줄(2026-11-29 사용자 결정, docs/design/approved/files-head-one-line.md): 화면이 머리 줄에 data-sub-tabs-slot을 달면 탭 줄은 그 줄 맨 앞(menu-sub-tabs.js).
+   한 줄 = 왼쪽 탭 · 오른쪽 그 화면 단추(오른쪽으로 미는 자리는 화면 CSS — 줄마다 순서가 달라서). 탭 줄 아래 간격은 머리 줄 자기 것이라 여기서는 위아래 누르는 범위만 뺀다.
+   단추가 다 들어가지 않으면 글자를 자르지 않고 다음 줄로(flex-wrap) — 그 전에 탭 글자를 짧은 이름으로 바꿔 보는 일은 menu-sub-tabs.js가 폭을 재어 한다. */
+#appView [data-sub-tabs-slot]{ flex-wrap:wrap; }
+#appView [data-sub-tabs-slot] > .menu-sub-tabs{ order:-1; flex:none; margin-bottom:calc(var(--ds-seg-hit) * -1); }
+/* 짧은 이름일 때(좁은 폭)는 칸 안 여백도 좁게 — 글자 폭만큼(누르는 폭은 공용 최소 폭 그대로). 폴드 접힘 344에서 [업무 자료] 탭 [폴더 ▾][분류: 회의 빼고 ▾]까지 한 줄. */
+#appView [data-sub-tabs-slot] > .menu-sub-tabs[data-sub-tabs-short] > button.ds-seg-btn{ padding:0 calc(var(--ds-seg-inset) * 2); }
 
 
 /* LIST-정렬꺾쇠(사용자 결정 2026-11-28 시안 A, docs/design/approved/list-sort-chevron.md): 머리 줄 있는 모든 목록(노트 [목록]·[폴더] 오른쪽, [파일], 브리핑 룸 등)의 머리 칸 정렬 표시 — 공용 한 곳.
