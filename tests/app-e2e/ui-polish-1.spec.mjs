@@ -83,10 +83,10 @@ for(const dark of [false,true])test(`메뉴 판(폰${dark?'·어두운 화면':'
  { const nav=await rect(page.locator('#mobileMenu nav')),bar=await rect(page.locator('.mobile-tabs'));expect(bar.top-nav.bottom).toBeGreaterThanOrEqual(0);expect(bar.top-nav.bottom).toBeLessThanOrEqual(24); }
  // 메뉴 줄 2열(MULTI-하단바기본노트: 노트는 하단바, 잊지 말기가 맨 앞. S68-37: 자료실·사진은 하단바, 조직·사업(NAV-조직사업합침: 조직 관리·사업 관리 한 칸)은 읽을 거리 다음): 잊지 말기·읽을 거리 / 조직 관리·사업 관리 / 파일·브리핑 룸 / HWP 편집·News(원장 메뉴 빠짐, MULTI-처음쓰는사람 ④), 선 아래 통화·텔레그램 소식 / 아스날(MENU-세칸 tail) = 6줄(BRIEF-브리핑룸 ③).
  const tiles=page.locator('#mobileMenu nav button:visible');
- // NAV-파일·읽기합침: 위 메뉴 4칸(잊지 말기·읽기 / 조직·사업·브리핑 룸), 아래 칸 없음(통화·텔레그램은 계정 줄, 아스날은 [읽기] 안) = 2줄.
- await expect(tiles).toHaveText(['잊지 말기','읽기','조직·사업']); // NAV-파일안브리핑: 브리핑 룸은 [파일] 안(3칸 = 2줄)
+ // NAV-파일·읽기합침·NAV-파일안브리핑: 위 메뉴 [읽기·조직·사업] 한 줄. NAV-잊지말기메뉴맨아래: 선 아래 아래 칸 [잊지 말기] 한 줄(메뉴 맨 아래) = 2줄.
+ await expect(tiles).toHaveText(['읽기','조직·사업','잊지 말기']);
  const boxes=await tiles.evaluateAll(els=>els.map(el=>{const r=el.getBoundingClientRect(),a=getComputedStyle(el,'::after');return {x:Math.round(r.left),y:Math.round(r.top),h:r.height,touch:r.height-parseFloat(a.top)-parseFloat(a.bottom)};}));
- expect(new Set(boxes.map(b=>b.y)).size).toBe(2); // 위 메뉴 3칸(2줄, NAV-파일안브리핑)
+ expect(new Set(boxes.map(b=>b.y)).size).toBe(2); // 위 메뉴 2칸 한 줄 + 선 아래 잊지 말기 한 줄
  expect(new Set(boxes.map(b=>b.x)).size).toBe(2);
  // 보이는 줄 36px, 누르는 범위 44px(줄 사이 8px라 이웃 줄과 겹치지 않음).
  for(const b of boxes){expect(Math.round(b.h)).toBe(36);expect(Math.round(b.touch)).toBe(44);}
@@ -159,14 +159,14 @@ test('쓰기 메뉴 없음: PC 사이드바·폰 메뉴 창·☰ 메뉴에 [쓰�
  await expect(page.locator('#appView>.app-nav .nav-sub[aria-label="일정"] .nav-sub-btn:visible')).toHaveText(['달력','할 일','하루 기록']);
  // BASKET-PC메뉴: [정리함] 아래 하위 줄 없음. MULTI-하단바기본노트·S68-37: 새 계정 PC 왼쪽 메뉴는 하단바 기본(노트·일정·자료실·사진) 뒤 잊지 말기.
  await expect(page.locator('#appView>.app-nav .nav-sub[aria-label="정리함"]')).toHaveCount(0);
- await expect(page.locator('#appView>.app-nav .nav-btn:visible')).toHaveText(['노트','일정','파일','사진','잊지 말기','읽기','조직·사업',/^자주 가는 링크/]); // NAV-파일·읽기합침 · NAV-파일안브리핑
+ await expect(page.locator('#appView>.app-nav .nav-btn:visible')).toHaveText(['노트','일정','파일','사진','읽기','조직·사업','잊지 말기',/^자주 가는 링크/]); // NAV-잊지말기메뉴맨아래: 잊지 말기는 맨 아래 묶음 // NAV-파일·읽기합침 · NAV-파일안브리핑
  await openWriteFromEntry(page,1280);await expect(page.locator('#edWindow')).toBeVisible();
  await page.keyboard.press('Escape');await expect(page.locator('#edWindow')).toHaveCount(0);
  await page.setViewportSize({width:900,height:900});
  await expect(page.locator('#mobileMenuOpen')).toHaveCount(0);await expect(page.locator('#mobileMenu [data-menu-write]')).toHaveCount(0);
  await page.setViewportSize({width:390,height:844});
  await page.locator('#mobileMenuTab').click();
- await expect(page.locator('#mobileMenu nav[aria-label="더 보기"] button')).toHaveText(['잊지 말기','읽기','조직·사업']); // NAV-파일·읽기합침 · NAV-파일안브리핑
+ await expect(page.locator('#mobileMenu nav[aria-label="더 보기"] button')).toHaveText(['읽기','조직·사업','잊지 말기']); // NAV-파일·읽기합침 · NAV-파일안브리핑 · NAV-잊지말기메뉴맨아래
  await expect(page.locator('#mobileMenu [data-menu-write]')).toHaveCount(0);
 });
 

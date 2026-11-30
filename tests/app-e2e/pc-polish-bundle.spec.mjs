@@ -68,8 +68,8 @@ test('UI-PC다듬기묶음 ① PC 1280: 사이드바 맨 아래 쪽은 [HWP 편�
  // UI-자주가는링크: '자주 가는 링크 ›' 줄이 맨 끝. CALL·TG: 그 바로 위(빈 공간 아래)에 [통화]·[텔레그램 소식].
  // S69-71: '쓰는 법'은 계정 메뉴 안이라 맨 끝은 자주 가는 링크.
  // S68-37: [사진]은 새 계정 하단바 칸이라 PC 왼쪽 메뉴 위쪽(자료실 다음)에 있다.
- // NAV-파일·읽기합침: 맨 아래 묶음(통화·텔레그램 소식·아스날)은 없다 — 통화·텔레그램은 계정 메뉴, 아스날은 [읽기] 아래 하위 줄. 위 줄 끝은 [조직·사업](NAV-파일안브리핑: 브리핑 룸은 [파일] 아래 하위 줄), 그 다음 자주 가는 링크.
- expect(items.at(-2)).toBe('조직·사업');expect(items).not.toContain('브리핑 룸');expect(items).not.toContain('HWP 편집');/* S71-61: HWP 편집은 노트 안 */expect(items).not.toContain('공유 페이지');expect(items).not.toContain('원장');expect(items.indexOf('사진')).toBe(items.indexOf('파일')+1);for(const gone of ['통화','텔레그램 소식','아스날','읽을 거리','자료실'])expect(items).not.toContain(gone);expect(items.at(-1)).toMatch(/^자주 가는 링크/);expect(items).not.toContain('쓰는 법');expect(items).not.toContain('쓰기');
+ // NAV-파일·읽기합침: 맨 아래 묶음(통화·텔레그램 소식·아스날)은 없다 — 통화·텔레그램은 계정 메뉴, 아스날은 [읽기] 아래 하위 줄. 위 줄 끝은 [조직·사업](NAV-파일안브리핑: 브리핑 룸은 [파일] 아래 하위 줄). NAV-잊지말기메뉴맨아래: 빈 공간 아래 맨 아래 묶음은 [잊지 말기], 그 다음 자주 가는 링크.
+ expect(items.at(-3)).toBe('조직·사업');expect(items.at(-2)).toBe('잊지 말기');expect(items).not.toContain('브리핑 룸');expect(items).not.toContain('HWP 편집');/* S71-61: HWP 편집은 노트 안 */expect(items).not.toContain('공유 페이지');expect(items).not.toContain('원장');expect(items.indexOf('사진')).toBe(items.indexOf('파일')+1);for(const gone of ['통화','텔레그램 소식','아스날','읽을 거리','자료실'])expect(items).not.toContain(gone);expect(items.at(-1)).toMatch(/^자주 가는 링크/);expect(items).not.toContain('쓰는 법');expect(items).not.toContain('쓰기');
  await expect(page.locator('[data-menu-write]')).toHaveCount(0);
  await openWriteFromEntry(page,1280);
  await expect(page.locator('#edWindow')).toBeVisible({timeout:10000});
@@ -79,7 +79,7 @@ test('UI-PC다듬기묶음 ① PC 1280: 사이드바 맨 아래 쪽은 [HWP 편�
 test('UI-PC다듬기묶음 ① 폰 390: ☰ 메뉴에 [쓰기]가 없고 회의부터 시작',async({page})=>{
  await boot(page,390);
  await page.locator('#mobileMenuTab').click();
- expect(await page.locator('#mobileMenu nav button:visible').allTextContents()).toEqual(['잊지 말기','읽기','조직·사업']); // NAV-파일안브리핑 · S68-37 · S71-61 · NAV-파일·읽기합침
+ expect(await page.locator('#mobileMenu nav button:visible').allTextContents()).toEqual(['읽기','조직·사업','잊지 말기']); // NAV-잊지말기메뉴맨아래 · NAV-파일안브리핑 · S68-37 · S71-61 · NAV-파일·읽기합침
 });
 
 for(const width of [1024,1280,1440,1920])test(`UI-PC다듬기묶음 ② PC ${width}: [+ 일정 등록]은 같은 줄 [오늘]·보기 전환과 같은 높이, 누르는 범위 44`,async({page})=>{

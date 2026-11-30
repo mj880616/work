@@ -20,7 +20,7 @@ for (const width of [412, 1280]) {
     const errors = [];
     page.on('pageerror', e => errors.push(e.message));
     await openHome(page, { features: [], menuLayout: null });
-    await expect.poll(async () => (await menuViews(page)).sheet).toEqual(['basket', 'reading', 'team']); // NAV-파일안브리핑: 브리핑 룸은 [파일] 안 // NAV-파일·읽기합침: [읽기] 칸은 기능 없는 계정에서 저장한 글을 연다 // NAV-조직사업합침 // S71-61: HWP 편집은 메뉴가 아님
+    await expect.poll(async () => (await menuViews(page)).sheet).toEqual(['reading', 'team', 'basket']); // NAV-잊지말기메뉴맨아래: 잊지 말기는 맨 아래 // NAV-파일안브리핑: 브리핑 룸은 [파일] 안 // NAV-파일·읽기합침: [읽기] 칸은 기능 없는 계정에서 저장한 글을 연다 // NAV-조직사업합침 // S71-61: HWP 편집은 메뉴가 아님
     const v = await menuViews(page);
     expect([...v.sheet, ...v.pc, ...v.bar]).not.toContain('outside');
     for (const where of ['#appNav', '#mobileMenu']) await expect(page.locator(where)).not.toContainText('읽을 거리');
