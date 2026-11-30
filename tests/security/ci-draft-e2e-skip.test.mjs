@@ -27,7 +27,8 @@ const E2E_JOBS = {
   'team-member-overview-e2e.yml': ['e2e'],
 };
 // 브라우저를 쓰지만 초안이어도 도는 PR 검사: Pages 빌드 검사(빌드 결과 확인이 주 목적인 한 job).
-const KEEP_ON_DRAFT = { 'pages-build-check.yml': ['build-output'] };
+// 반복 검사 plan: 반복 대상이 있으면 Playwright를 설치해 --list로 실제 시험 수만 센다(브라우저를 띄우지 않음, CI-반복갈래실제수).
+const KEEP_ON_DRAFT = { 'pages-build-check.yml': ['build-output'], 'spec-repeat-check.yml': ['plan'] };
 
 const jobBlocks = source => {
   const jobs = source.slice(source.indexOf('\njobs:\n'));
@@ -106,6 +107,9 @@ test('spec-repeat-check plans on drafts, repeats 20 times without retries and re
   assert.match(blocks['spec-repeat-20'], /test "\$REPEAT_RESULT" = "success"/);
   assert.match(blocks['spec-repeat'], /--repeat-each=20 --retries=0/);
   assert.match(blocks['spec-repeat'], /fail-fast: false/);
+  // CI-반복갈래실제수: 갈래 수·시간 제한은 plan이 실제 시험 수(--list)로 정한다.
+  assert.match(blocks.plan, /e2e-select\.mjs --repeat /);
+  assert.match(blocks['spec-repeat'], /timeout-minutes: \$\{\{ matrix\.timeout \}\}/);
   assert.match(source, /^permissions:\n  contents: read\n/m);
   assert.doesNotMatch(source, /continue-on-error|issues: write|actions: read/);
 });
