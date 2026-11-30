@@ -47,8 +47,8 @@ for(const width of [390,412]){
 
       // 메뉴 칸: 운영자는 저장한 메뉴 순서 그대로(저장값 맨 앞의 옛 공유 페이지는 없어진 메뉴라 빠지고 자료실이 맨 앞), 일반 사용자는 기본 순서(운영자 메뉴 없음).
       const tiles=await page.locator('#mobileMenu nav button').evaluateAll(list=>list.filter(el=>el.getClientRects().length).map(el=>el.dataset.menuId||el.dataset.view||el.dataset.basketKindNav));
-      if(operator)expect(tiles).toEqual(['files','read','photos']); // NAV-잊지말기메뉴뺌: 저장값의 잊지 말기 칸은 건너뜀. // NAV-파일안브리핑: 저장값 brief는 [파일]이 앞에 있어 빠짐. // S71-61: 저장값의 hwp는 건너뜀. NAV-파일·읽기합침: 옛 칸은 합친 칸 한 자리, 통화·텔레그램은 내 프로필 줄
-      else{expect(tiles).toEqual(['read','team']); /* S68-37: 새 기본에서 파일·사진은 하단바 칸 */}
+      if(operator)expect(tiles).toEqual(['files','basket','read','photos']); // NAV-파일안브리핑: 저장값 brief는 [파일]이 앞에 있어 빠짐. // S71-61: 저장값의 hwp는 건너뜀. NAV-파일·읽기합침: 옛 칸은 합친 칸 한 자리, 통화·텔레그램은 내 프로필 줄
+      else{expect(tiles).toEqual(['basket','read','team']); /* S68-37: 새 기본에서 파일·사진은 하단바 칸 */}
 
       // 가로 넘침 없음(화면도 창도).
       expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);

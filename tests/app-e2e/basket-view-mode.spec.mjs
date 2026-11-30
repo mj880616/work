@@ -3,7 +3,6 @@ import { test, expect } from '@playwright/test';
 import { openHome } from './helpers/home-entry.mjs';
 import {noteAction} from './helpers/basket-more.mjs';
 import {answerAsk} from './helpers/small-notice.mjs';
-import {openForget} from './helpers/basket-kind.mjs';
 const SB='https://xmlkxfjeagycwttklxjw.supabase.co';
 test.use({hasTouch:true});
 const LONG='첫 줄 제목\n\n'+'아주 긴 둘째 문단입니다. '.repeat(20)+'\n마지막 줄';
@@ -31,7 +30,7 @@ async function press(page,locator,width){
  // The formatted reading view can be taller than the screen: bring the target above the fixed bottom tabs first.
  if(width<761){await locator.evaluate(el=>el.scrollIntoView({block:'center'}));const b=await locator.boundingBox();await page.touchscreen.tap(b.x+b.width/2,b.y+b.height/2);}else await locator.click();
 }
-async function enterBasket(page,width){await openForget(page);await expect(page.locator('[data-basket-row]')).toHaveCount(1);}
+async function enterBasket(page,width){await press(page,page.locator('.app-nav [data-view="basket"]:visible,.mobile-tabs [data-view="basket"]:visible').first(),width);await expect(page.locator('[data-basket-row]')).toHaveCount(1);}
 const editableFocused=page=>page.evaluate(()=>!!document.activeElement?.matches('input:not([type=button]),textarea,[contenteditable="true"]'));
 
 for(const width of [390,1280]){

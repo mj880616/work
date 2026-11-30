@@ -63,6 +63,8 @@
     <div class="nav-sub" role="group" aria-label="읽기" data-nav-sub="read"><a class="nav-sub-btn" data-goto="outside" href="./?view=news">읽을 거리</a><a class="nav-sub-btn" data-view="reading" href="./?view=reading">저장한 글</a><a class="nav-sub-btn" data-view="arsenal" href="./?view=arsenal">아스날</a></div>
     <a class="nav-btn" data-view="team" data-nav-group="team meetings projects weekly" href="./?view=team">조직·사업</a>
     <div class="sidebar-spacer" aria-hidden="true"></div>
+    <!-- NAV-잊지말기메뉴맨아래: 처음 구성의 아래 칸(맨 아래 묶음)은 [잊지 말기] 하나(menu-model.mjs DEFAULT_TAIL). -->
+    <a class="nav-btn nav-feed nav-feed-first" data-view="basket" href="./?view=basket">잊지 말기</a>
     <button class="nav-btn nav-quick-links" data-quick-links type="button" aria-haspopup="dialog" aria-expanded="false" aria-controls="quickLinksPanel">자주 가는 링크 <span aria-hidden="true">›</span></button>
     <button id="sidebarLogoutBtn" class="sidebar-utility hidden" type="button" data-kptu-logout>로그아웃</button>
   </nav>
@@ -96,6 +98,8 @@
       <nav aria-label="더 보기">
         <button type="button" data-view="outside" data-nav-group="outside reading arsenal" data-menu-id="read"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12v18l-6-4-6 4zM9 8h6M9 11h4"/></svg><span>읽기</span></button>
         <button type="button" data-view="team"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6Zm-6 9v-2a6 6 0 0 1 12 0v2M17 5a3 3 0 0 1 0 6m1 3a5 5 0 0 1 3 4v2"/></svg><span>조직·사업</span></button>
+        <span class="mobile-menu-tail-line" role="separator" data-menu-tail-line></span>
+        <button type="button" data-view="basket"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10h18l-2 10H5zM8 10l3-6m5 6-3-6M9 14v3m6-3v3"/></svg><span>잊지 말기</span></button>
       </nav>
     </aside>
   </div>

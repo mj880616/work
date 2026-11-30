@@ -241,8 +241,9 @@ test('MENU-세칸 · S71-32: 수정 창은 하단바·위 메뉴를 목록 하�
   assert.doesNotMatch(top, /\['calls','telegram','arsenal'\]\.forEach/, 'PC 맨 아래 묶음 표시를 세 메뉴 이름에 묶어 두지 않는다');
   assert.doesNotMatch(read('app/menu-model.mjs').split('export function pcSplit')[1].split('\n}')[0], /\.feed/, 'pcSplit은 저장값(아래 칸)만 본다');
   const html = read('app/index.html'), nav = html.slice(html.indexOf('<nav aria-label="더 보기">'), html.indexOf('</nav>', html.indexOf('<nav aria-label="더 보기">')));
-  // NAV-파일·읽기합침: 처음 구성은 아래 칸이 비어(통화·텔레그램은 내 프로필 줄, 아스날은 [읽기] 안) 처음 모양의 [메뉴] 창에도 선이 없다. 선은 아래 칸이 생기면 menu-layout.js가 그린다.
-  assert.equal(nav.indexOf('data-menu-tail-line'), -1, '처음 모양의 [메뉴] 창: 아래 칸이 비어 선 없음');
+  // NAV-잊지말기메뉴맨아래: 처음 구성의 아래 칸은 [잊지 말기] 하나라 처음 모양의 [메뉴] 창에도 선 하나 아래 잊지 말기가 마지막 줄이다(그 밖의 아래 칸 선은 menu-layout.js가 그린다).
+  assert.ok(nav.indexOf('data-menu-tail-line') > 0 && nav.indexOf('data-menu-tail-line') < nav.indexOf('data-view="basket"'), '처음 모양의 [메뉴] 창: 선 아래 잊지 말기');
+  assert.equal(nav.slice(nav.indexOf('data-view="basket"')).match(/<button /g), null, '잊지 말기 뒤에 다른 칸 없음');
   assert.match(read('app/menu-layout.js'), /layout\.tail\.length \? SHEET_TAIL_LINE/);
   assert.match(read('app/menu-layout.js'), /layout\.tail/);
 });

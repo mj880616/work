@@ -4,7 +4,6 @@ import {noteAction} from './helpers/basket-more.mjs';
 import {answerAsk} from './helpers/small-notice.mjs';
 import { openHome } from './helpers/home-entry.mjs';
 import { pickBasketView, expectBasketView, openBasketUpdate } from './helpers/forget-view.mjs';
-import {openForget} from './helpers/basket-kind.mjs';
 const SB='https://xmlkxfjeagycwttklxjw.supabase.co';
 test.use({hasTouch:true});
 async function fixture(page){
@@ -27,7 +26,7 @@ async function fixture(page){
  });
  return {...home,notes,writes,errors,setDenied:v=>denied=v,setEmpty:v=>empty=v,setLinksDenied:v=>linksDenied=v};
 }
-async function enter(page,width,count=2){await openForget(page);await expect(page.locator('#basketView')).toBeVisible();await expect(page.locator('[data-basket-row]')).toHaveCount(count);}
+async function enter(page,width,count=2){if(width<761){await page.locator('.mobile-tabs [data-view="basket"]').click();}else await page.locator('.app-nav [data-view="basket"]').click();await expect(page.locator('#basketView')).toBeVisible();await expect(page.locator('[data-basket-row]')).toHaveCount(count);}
 for(const width of [390,1280]){
 }
 test('basket links failure shows error and retry rather than false unclassified list',async({page})=>{const f=await fixture(page);f.setLinksDenied(true);await page.evaluate(()=>window.KPTURouter.go('basket'));await expect(page.locator('[data-basket-list-status]')).toHaveText('글을 불러오지 못했어요. 다시 시도해 주세요.');await expect(page.locator('[data-basket-row]')).toHaveCount(0);f.setLinksDenied(false);await page.locator('[data-basket-retry]').click();await expect(page.locator('[data-basket-row]')).toHaveCount(2);});
@@ -39,14 +38,14 @@ test('session scope change clears basket content and prevents a delayed response
  await expect(page.locator('[data-basket-row]')).toHaveCount(0);await expect(page.locator('#basketView')).not.toContainText('BASKET_STALE_PRIVATE');
 });
 test('unsaved detail survives canceled list/Escape dismissal and navigation until explicit discard',async({page})=>{
- await fixture(page);await openForget(page);await pickBasketView(page,'unclassified');await page.locator('[data-basket-row="n"]').click();await noteAction(page,'[data-basket-edit]');const input=page.locator('[data-basket-text]');await input.fill('수정 중인 원문');
+ await fixture(page);await page.locator('.app-nav [data-view="basket"]:visible,.mobile-tabs [data-view="basket"]:visible').first().click();await pickBasketView(page,'unclassified');await page.locator('[data-basket-row="n"]').click();await noteAction(page,'[data-basket-edit]');const input=page.locator('[data-basket-text]');await input.fill('수정 중인 원문');
  await page.locator('[data-basket-close]').click();await answerAsk(page,false);await expect(input).toHaveValue('수정 중인 원문');
  await input.press('Escape');await answerAsk(page,false);await expect(input).toHaveValue('수정 중인 원문');
  const address=page.url();await page.evaluate(()=>window.KPTURouter.go('home'));await answerAsk(page,false);await expect(page.locator('#basketView')).toBeVisible();expect(page.url()).toBe(address);await expect(input).toHaveValue('수정 중인 원문');
  await page.locator('[data-basket-close]').click();await answerAsk(page,true);await expect(page.locator('[data-basket-row="n"]')).toBeFocused();await expectBasketView(page,'unclassified');await expect(page.locator('[data-basket-row]')).toHaveCount(2);await page.locator('[data-basket-row="n"]').click();await expect(page.locator('[data-basket-read-text]')).toHaveText(' 첫 줄\n\n둘째 줄  ');await expect(input).toBeHidden();await expect(input).toHaveValue(' 첫 줄\n\n둘째 줄  ');
 });
 test('opening and saving unchanged CRLF text does not rewrite original or create a false dirty draft',async({page})=>{
- const f=await fixture(page);f.notes.find(n=>n.id==='n').raw_text=' first\r\n\r\nlast \r';await openForget(page);await page.locator('[data-basket-row="n"]').click();await noteAction(page,'[data-basket-edit]');await expect(page.locator('[data-basket-text]')).toHaveValue(' first\n\nlast \n');
+ const f=await fixture(page);f.notes.find(n=>n.id==='n').raw_text=' first\r\n\r\nlast \r';await page.locator('.app-nav [data-view="basket"]:visible,.mobile-tabs [data-view="basket"]:visible').first().click();await page.locator('[data-basket-row="n"]').click();await noteAction(page,'[data-basket-edit]');await expect(page.locator('[data-basket-text]')).toHaveValue(' first\n\nlast \n');
  expect(await page.evaluate(()=>{const detail={otherDraft:false};window.dispatchEvent(new CustomEvent('kptu:before-reload',{cancelable:true,detail}));return detail.otherDraft;})).toBe(false);
  await page.locator('[data-basket-save]').click();await expect(page.locator('#toast')).toContainText('저장');expect(f.writes).toHaveLength(0);expect(f.notes.find(n=>n.id==='n').raw_text).toBe(' first\r\n\r\nlast \r');
 });
@@ -71,19 +70,19 @@ for(const width of [390,1280]){
 // BIZ-저장먼저닫기 2차(S59-10): 글은 쓴 그대로(앞뒤 빈칸·줄바꿈 포함) 먼저 저장되고, 파일은 그 업데이트로 올라간다. 결과를 모르는 실패(503)는
 // 하단바 위 한 줄에 남되 다시 보내지 않는다. 입력칸은 잠그지 않으므로 바로 새 업데이트를 쓸 수 있다(옛 잠금·[새 업데이트 입력]은 없앰).
 test('basket detail 409 reload preserves existing AI setting and unsaved text until explicit confirmation',async({page})=>{
- const f=await fixture(page),u=await basketUploadFixture(page,f);await openForget(page);await page.locator('[data-basket-row="n"]').click();await noteAction(page,'[data-basket-edit]');await page.locator('[data-basket-text]').fill('미저장 수정');await page.locator('#detailBasketFiles').setInputFiles(uploadFiles(['one.txt']));await page.locator('[data-basket-upload]').click();await expect(page.locator('#uploadDock:not([hidden]) .up-dock-text')).toContainText('잊지 말기에');await expect(page.locator('[data-basket-text]')).toHaveValue('미저장 수정');expect(f.notes.find(n=>n.id==='n').ai_export_allowed).toBe(false);
+ const f=await fixture(page),u=await basketUploadFixture(page,f);await page.locator('.app-nav [data-view="basket"]:visible,.mobile-tabs [data-view="basket"]:visible').first().click();await page.locator('[data-basket-row="n"]').click();await noteAction(page,'[data-basket-edit]');await page.locator('[data-basket-text]').fill('미저장 수정');await page.locator('#detailBasketFiles').setInputFiles(uploadFiles(['one.txt']));await page.locator('[data-basket-upload]').click();await expect(page.locator('#uploadDock:not([hidden]) .up-dock-text')).toContainText('잊지 말기에');await expect(page.locator('[data-basket-text]')).toHaveValue('미저장 수정');expect(f.notes.find(n=>n.id==='n').ai_export_allowed).toBe(false);
  u.setError({status:409,code:'note_changed'});await page.locator('#detailBasketFiles').setInputFiles(uploadFiles(['conflict.txt']));await page.locator('[data-basket-upload]').click();await expect(page.locator('#uploadDock:not([hidden])')).toContainText('글을 다시 불러');await expect(page.locator('[data-basket-reload]')).toBeVisible();await page.locator('[data-basket-upload]').click();expect(u.calls).toHaveLength(2);
  f.notes.find(n=>n.id==='n').raw_text='외부에서 바뀐 원문';await page.locator('[data-basket-reload]').click();await answerAsk(page,false);await expect(page.locator('[data-basket-text]')).toHaveValue('미저장 수정');await page.locator('[data-basket-reload]').click();await answerAsk(page,true);await expect(page.locator('[data-basket-text]')).toHaveValue('외부에서 바뀐 원문');await expect(page.locator('[data-basket-attachments] a')).toHaveCount(1);await expect(page.locator('[data-basket-file]')).toHaveCount(0);expect(u.calls).toHaveLength(2);expect(f.writes).toHaveLength(0);
 });
 test('basket attachment save invalidates an earlier list read and keeps counts when reopened',async({page})=>{
- const f=await fixture(page),u=await basketUploadFixture(page,f);await openForget(page);await page.locator('[data-basket-row="n"]').click();await page.locator('[data-basket-close]').click();
+ const f=await fixture(page),u=await basketUploadFixture(page,f);await page.locator('.app-nav [data-view="basket"]:visible,.mobile-tabs [data-view="basket"]:visible').first().click();await page.locator('[data-basket-row="n"]').click();await page.locator('[data-basket-close]').click();
  let release;const pending=new Promise(r=>release=r),old=structuredClone(f.notes);
  await page.route(SB+'/rest/v1/app_notes?**',async r=>{await pending;return r.fulfill({json:old});});await page.evaluate(()=>window.KPTURouter.go('basket'));await expect(page.locator('[data-basket-list-status] [data-wait]')).toHaveCount(1);
  await page.locator('[data-basket-row="n"]').click();await noteAction(page,'[data-basket-edit]');await page.locator('#detailBasketFiles').setInputFiles(uploadFiles(['fresh.txt']));await page.locator('[data-basket-upload]').click();await expect(page.locator('[data-basket-attachments] a')).toHaveCount(1);const linksDone=page.waitForResponse(r=>r.url().includes('app_record_links')&&r.url().includes('note_id'));release();await linksDone;await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
  await expect(page.locator('[data-basket-row-item="n"]')).toContainText('첨부 1개');await page.locator('[data-basket-close]').click();await page.locator('[data-basket-row="n"]').click();await expect(page.locator('[data-basket-attachments] a')).toHaveCount(1);expect(u.calls).toHaveLength(1);expect(f.errors).toEqual([]);
 });
 test('basket opening detail invalidates older reads that finish before attachment save',async({page})=>{
- const f=await fixture(page),u=await basketUploadFixture(page,f);await openForget(page);await page.locator('[data-basket-row="n"]').click();await page.locator('[data-basket-close]').click();
+ const f=await fixture(page),u=await basketUploadFixture(page,f);await page.locator('.app-nav [data-view="basket"]:visible,.mobile-tabs [data-view="basket"]:visible').first().click();await page.locator('[data-basket-row="n"]').click();await page.locator('[data-basket-close]').click();
  let release;const pending=new Promise(r=>release=r),old=structuredClone(f.notes);
  await page.route(SB+'/rest/v1/app_notes?**',async r=>{await pending;return r.fulfill({json:old});});await page.evaluate(()=>window.KPTURouter.go('basket'));await expect(page.locator('[data-basket-list-status] [data-wait]')).toHaveCount(1);await page.locator('[data-basket-row="n"]').click();await noteAction(page,'[data-basket-edit]');
  const linksDone=page.waitForResponse(r=>r.url().includes('app_record_links')&&r.url().includes('note_id'));release();await linksDone;await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
@@ -100,7 +99,7 @@ for(const width of [390,1280])test(`basket original link opens the exact suggest
  await page.goto(testOrigin+'/app/?view=basket&note=foreign');await expect(page.locator('[data-basket-list-status]')).toContainText('글을 찾을 수 없어요');expect(f.writes).toHaveLength(0);
 });
 // UX-먼저묻고뒤에처리 3차 (2): [첨부 저장]한 파일은 그 업데이트 id로 뒤에서 올라간다. 예전에는 다 올라갈 때까지 상세의 모든 단추·입력과 뒤로가기를 잠갔다.
-const toBasket=page=>openForget(page);
+const toBasket=page=>page.locator('.app-nav [data-view="basket"]:visible,.mobile-tabs [data-view="basket"]:visible').first().click();
 const fileOf=raw=>raw.match(/filename="([^"]+)"/)?.[1],noteOf=raw=>raw.match(/name="note_id"\r\n\r\n([^\r]+)/)?.[1];
 for(const width of [412,1280]){
  test(`basket attachment goes up behind the screen: nothing is locked, the update closes, another opens, the file goes to its own update ${width}`,async({page})=>{

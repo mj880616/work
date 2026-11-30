@@ -234,21 +234,20 @@ test.describe('PC 1280: 앱 메뉴 누르기', () => {
     await start(page, {width: 1280, text: LINES});
     await win(page).locator('.ed-input').click();
     await page.keyboard.type('수정');
-    // NAV-잊지말기메뉴뺌: 왼쪽 메뉴에 [잊지 말기] 줄이 없어 [일정] 줄을 누른다.
-    await page.locator('#appView>.app-nav .nav-btn[data-view="calendar"]').first().click();
+    await page.locator('#appView>.app-nav [data-view="basket"]').first().click();
     await expect(page.locator('#edwCloseSheet')).toBeVisible();
     await expect(win(page)).toBeVisible();
     await sheetPick(page, '#edwCloseSheet', '저장하지 않고 닫기');
     await expect(win(page)).toHaveCount(0);
-    await expect.poll(() => page.evaluate(() => window.KPTURouter.current)).toBe('calendar');
+    await expect.poll(() => page.evaluate(() => window.KPTURouter.current)).toBe('basket');
     expect(await saves(page)).toEqual([]);
   });
 
   test('수정하지 않았으면 묻지 않고 바로 그 화면으로 감', async ({page}) => {
     await start(page, {width: 1280, text: LINES});
-    await page.locator('#appView>.app-nav .nav-btn[data-view="calendar"]').first().click();
+    await page.locator('#appView>.app-nav [data-view="basket"]').first().click();
     await expect(win(page)).toHaveCount(0);
-    await expect.poll(() => page.evaluate(() => window.KPTURouter.current)).toBe('calendar');
+    await expect.poll(() => page.evaluate(() => window.KPTURouter.current)).toBe('basket');
   });
 });
 

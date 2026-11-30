@@ -6,7 +6,7 @@ const texts=(page,selector)=>page.locator(selector).evaluateAll(els=>els.map(el=
 const settle=async page=>{await expect(page.locator('#appView')).toHaveClass(/kptu-ui-ready/,{timeout:20000});await page.waitForTimeout(300);};
 // NAV-조직사업합침(2026-11-28): 조직 관리·사업 관리 두 메뉴는 [조직·사업] 하나(id team).
 // NAV-파일·읽기합침(2026-11-29): [파일]·[읽기] 칸(칸 이름 data-menu-id), 통화·텔레그램은 내 프로필 줄.
-const PC_LABELS={home:'홈',calendar:'일정',team:'조직·사업',files:'파일',read:'읽기',photos:'사진'}; // NAV-파일안브리핑: 브리핑 룸은 [파일] 하위 줄(메뉴 칸 아님)
+const PC_LABELS={home:'홈',calendar:'일정',team:'조직·사업',basket:'잊지 말기',files:'파일',read:'읽기',photos:'사진'}; // NAV-파일안브리핑: 브리핑 룸은 [파일] 하위 줄(메뉴 칸 아님)
 
 test('WORK ON+ PC 1280: 메뉴 이름·상단 줄·탭 제목이 그대로다',async({page})=>{
   await page.setViewportSize({width:1280,height:900});
@@ -33,8 +33,7 @@ test('WORK ON+ 폰 412: 하단바·[메뉴] 창·머리줄 이름이 그대로�
   await openHome(page,{menuLayout:null});await settle(page);
   expect(await texts(page,'#appView .mobile-tabs button[data-view] span, #appView .mobile-tabs button[data-basket-kind-nav] span')).toEqual(['홈','노트','일정','파일','사진']); // S68-37: 새 계정 하단바(NAV-파일·읽기합침: 자료실 자리는 [파일])
   const sheet=await texts(page,'#mobileMenu nav[aria-label="더 보기"] button span');
-  expect(sheet).toEqual(expect.arrayContaining(['조직·사업','읽기']));
-  expect(sheet).not.toContain('잊지 말기'); // NAV-잊지말기메뉴뺌: 메뉴 칸 아님(홈 줄로만)
+  expect(sheet).toEqual(expect.arrayContaining(['잊지 말기','조직·사업','읽기']));
   expect(sheet).not.toContain('브리핑 룸'); // NAV-파일안브리핑: [파일] 안 탭
   expect(sheet).not.toContain('사업 관리');
   expect(sheet).not.toContain('HWP 편집'); // S71-61: 노트 안 화면

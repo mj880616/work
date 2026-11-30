@@ -3,7 +3,7 @@ import {pickReportKind} from './helpers/report-filter.mjs';
 import {enterLogin} from './helpers/login-entry.mjs';
 import {testOrigin} from './helpers/test-origin.mjs';
 import { signInWithSession } from './helpers/session-login.mjs';
-import { chooseBasketKind, openForget } from './helpers/basket-kind.mjs';
+import { chooseBasketKind } from './helpers/basket-kind.mjs';
 import { clickView } from './helpers/shell-navigation.mjs';
 import { segBox } from './helpers/seg-box.mjs';
 import {openReportBoxes} from './helpers/report-boxes.mjs';
@@ -70,11 +70,11 @@ test('폰 하단 탭 6칸: 탭 아이콘 색, [메뉴] 탭이 메뉴 창을 열�
  await expect(page.locator('#mobileMenuOpen')).toHaveCount(0);
  const menuTab=page.locator('#mobileMenuTab');await expect(menuTab).toHaveAttribute('aria-expanded','false');
  await menuTab.click();await expect(page.locator('#mobileMenu')).toBeVisible();await expect(menuTab).toHaveAttribute('aria-expanded','true');
- // MULTI-하단바기본노트: 노트는 하단바로. NAV-잊지말기메뉴뺌: [잊지 말기] 칸은 없다(홈 줄로만).
- await expect(page.locator('#mobileMenu nav button:visible')).toHaveText(['읽기','조직·사업']); // NAV-파일안브리핑 · NAV-파일·읽기합침
+ // MULTI-하단바기본노트: 잊지 말기는 [메뉴] 창 맨 앞, 노트는 하단바로. S68-37: 조직 관리·사업 관리는 읽을 거리 다음.
+ await expect(page.locator('#mobileMenu nav button:visible')).toHaveText(['잊지 말기','읽기','조직·사업']); // NAV-파일안브리핑 · NAV-파일·읽기합침
  await page.keyboard.press('Escape');await expect(page.locator('#mobileMenu')).toBeHidden();await expect(menuTab).toBeFocused();await expect(menuTab).toHaveAttribute('aria-expanded','false');
  await menuTab.click();await page.locator('#mobileMenu [data-view="team"]').click();await loaded(page,'team');await expect(page.locator('#mobileMenu')).toBeHidden();
- await openForget(page);await loaded(page,'basket');await expect(page.locator('.mobile-tabs [aria-current="page"]')).toHaveCount(0);
+ await menuTab.click();await page.locator('#mobileMenu [data-view="basket"]').click();await loaded(page,'basket');await expect(page.locator('.mobile-tabs [aria-current="page"]')).toHaveCount(0);
  await page.locator('.mobile-tabs [data-basket-kind-nav="note"]').click();await expect(page.locator('.mobile-tabs [data-basket-kind-nav="note"]')).toHaveAttribute('aria-current','page');
  expect(errors).toEqual([]);
 });
@@ -216,7 +216,7 @@ test('홈: 입력 막대 없음, 끝까지 내리면 마지막 카드가 하단 
 
 test('정리함: 처리할 것이 없으면 회색 한 줄 "없음"(공용 없음 부품, S52-20 한 목록)',async({page})=>{
  const {errors}=await boot(page,390,{notes:[]});
- await openForget(page);await loaded(page,'basket');
+ await page.locator('#mobileMenuTab').click();await page.locator('#mobileMenu [data-view="basket"]').click();await loaded(page,'basket');
  const empty=page.locator('#basketView [data-forget-empty]');await expect(empty).toHaveText('없음');
  await expect(empty).toHaveCSS('text-align',/^(start|left)$/);
  await expect(page.locator('[data-forget-view-open]')).toHaveCount(0); // S71-58 FORGET-처리전만: 보기 단추 없음

@@ -74,13 +74,6 @@ export async function clickView(page,view){
     await page.waitForFunction(v=>window.KPTURouter?.current===v&&!document.getElementById(v+'View')?.classList.contains('hidden'),view);
     return;
   }
-  // NAV-잊지말기메뉴뺌(2026-11-30): [잊지 말기]는 메뉴 칸이 아니다. 홈 '잊지 말기 n ›' 줄을 누른 것과 같은 한 걸음 길로 연다(basket-kind.mjs openForget).
-  // 옛 판 화면(메뉴 칸이 있는 기준 페이지)은 아래 그 칸.
-  if(view==='basket'&&!await page.locator('#appView>.app-nav [data-view="basket"],#appView .mobile-tabs [data-view="basket"],#mobileMenu nav [data-view="basket"]').count()){
-    const {openForget}=await import('./basket-kind.mjs');
-    await openForget(page);
-    return;
-  }
   const direct=navigationButton(page,view);
   if(await direct.count()){
     await direct.click();

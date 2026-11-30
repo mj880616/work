@@ -1,7 +1,7 @@
 import {test,expect} from '@playwright/test';
 import {openHome} from './helpers/home-entry.mjs';
 import {noteMenuAction} from './helpers/note-menu.mjs';
-import { chooseBasketKind, basketPaneButton, openForget } from './helpers/basket-kind.mjs';
+import { chooseBasketKind, basketPaneButton } from './helpers/basket-kind.mjs';
 import { closeNote } from './helpers/note-close.mjs';
 import {screenFind} from './helpers/screen-find.mjs';
 // UI-일기손질: ① the shared round [+] never moves when a button is pressed (it used to jump while the finger was down,
@@ -90,7 +90,7 @@ test('① the shared [+] stays at the bottom right whatever is pressed (calendar
   expect(seen.during,target).toEqual(home);expect(seen.after,target).toEqual(home);
  }
  // UI-밀기탭이동삭제: 탭 이동은 하단 탭 누르기뿐이다.
- await openForget(page);
+ await page.locator('.mobile-tabs [data-view="basket"]').click();
  await chooseBasketKind(page,'note');
  await expect(page.locator('[data-note-row="n1"]')).toBeVisible();
  // BASKET-노트입력창: notes have no [+] any more; the note input docked above the tabs stays put the same way.
