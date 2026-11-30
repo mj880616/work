@@ -475,7 +475,8 @@ for(const width of [390,1280])test('D-6b all 16 rules preserve main font-size an
   // 모두 옮겼다(앱에 .empty 요소 0곳). 그 둘은 양쪽에서 빼고, main 줄이 빈 칸 글자만 덮던 경우는 아래 '덮음' 검사에서 뺀다.
   const emptyText=el=>el.class==='empty'||el.class==='empty compact'||el.class==='wait-empty';
   const emptyOnlyRows=new Set(before.map((row,i)=>row.elements.length&&row.elements.every(emptyText)?i:-1).filter(i=>i>=0));
-  const generic=el=>!(String(el.class||'').startsWith('okp-')||String(el.class||'').startsWith('aop-')||el.class==='gt-links-legend'||el.class==='gt-links-hint'||el.class==='ps3-rec-empty'||el.class==='mtg-note'||el.class==='mtg-empty'||emptyText(el)||el.id==='ps3Summary');
+  // THEME-흙빛·탭색(2026-11-30): 화면 색 창 아래 '버튼·탭 색' 칸 제목(h3#themeToneTitle)은 main에 없던 새 요소라 양쪽 비교에서 뺀다(모양은 공용 창 h3 규칙 그대로 — theme.spec 확인).
+  const generic=el=>!(String(el.class||'').startsWith('okp-')||String(el.class||'').startsWith('aop-')||el.class==='gt-links-legend'||el.class==='gt-links-hint'||el.class==='ps3-rec-empty'||el.class==='mtg-note'||el.class==='mtg-empty'||emptyText(el)||el.id==='ps3Summary'||el.id==='themeToneTitle');
   for(const rows of [before,after])rows.forEach((row,i)=>{if(i!==d6bSelectors.indexOf(d6bProgressLine))row.elements=row.elements.filter(generic)});
   // UI-디자인기준 3/3 3부(8-9e-3): 창 제목(h2)만 새 기준 18px. 나머지 15개 규칙과 색은 그대로 비교한다.
   for(const row of before)for(const el of row.elements)if(el.tag==='H2')el.fontSize='18px';

@@ -3605,7 +3605,7 @@ for(const width of [412,1280])test(`WEEKLY-아래칸파일만: 아래 칸 파일
 //   동작은 그림 + 짧은 글자, 테두리·바탕 없음, 두 줄 모두 동작은 줄 오른쪽 끝 같은 자리, 누르는 범위 44px. 긴 단추 글자('주간 보고 초안 받기' 등) 없음.
 //   폰(360·412·412 큰 글자)은 위아래 두 줄, 폴드 펼침 884·PC 1280은 옆으로 두 칸 + 가운데 가는 세로 선. 가로 밀기 없음, 아래 메뉴 막대와 안 겹침.
 //   글자는 테마 10가지 × 밝은·어두운 화면에서 카드 바탕과 대비 4.5:1 이상.
-const BAR_THEMES=['ink','olive','navy','lavender','teal','sky','mint','coral','lemon','red'];
+const BAR_THEMES=['ink','olive','khaki','army','beige','sage','mocha','navy','teal'];
 async function barLook(page){
  return page.evaluate(()=>{
   const bar=document.querySelector('#journalRoot [data-weekly-confirm-bar]'),z=parseFloat(getComputedStyle(document.documentElement).zoom)||1;

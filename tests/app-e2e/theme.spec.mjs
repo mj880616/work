@@ -44,13 +44,13 @@ async function signIn(page){
 
 
 // SET-보기선택서버저장: 화면 색은 서버(프로필 view_prefs.theme)에 저장된다. 로그인 전 화면은 늘 기본(S67-64부터 먹, 전에는 올리브)이고, 로그인 뒤 첫 화면을 공개하기 전에 저장된 색이 적용된다.
-const primary={olive:'#5c6a35',navy:'#263f5f',ink:'#22262b',lavender:'#61537f',teal:'#36676f',sky:'#2c77c4',mint:'#14846e',coral:'#b8553a',lemon:'#e3c25a',red:'#b23a2e'};
-const pageColor={olive:'#f3f1ea',navy:'#f5f6f7',ink:'#f3f1ea',lavender:'#f5f3f8',teal:'#f1f6f7',sky:'#eef6fd',mint:'#eaf8f4',coral:'#fff2ec',lemon:'#fbf8ec',red:'#fff1f0'};
-test('this list follows the one allowed list of ten colors',()=>{expect(Object.keys(primary)).toEqual([...THEMES]);expect(Object.keys(pageColor)).toEqual([...THEMES])});
+const primary={olive:'#5c6a35',khaki:'#6f6238',army:'#3f4a2b',beige:'#765f43',sage:'#56685a',mocha:'#6b5b45',navy:'#263f5f',ink:'#22262b',teal:'#36676f'};
+const pageColor={olive:'#f3f1ea',khaki:'#f2efe4',army:'#eef0e8',beige:'#f6f1e6',sage:'#eff2ed',mocha:'#f2f0ea',navy:'#f5f6f7',ink:'#f3f1ea',teal:'#f1f6f7'};
+test('this list follows the one allowed list of colors',()=>{expect(Object.keys(primary)).toEqual([...THEMES]);expect(Object.keys(pageColor)).toEqual([...THEMES])});
 // 아래 D-3b 시험의 카드 바탕(surface)도 같은 열 가지: 값은 theme-tokens.css의 --kptu-surface.
 const readPrimary=page=>page.evaluate(()=>getComputedStyle(document.documentElement).getPropertyValue('--kptu-primary').trim());
 // 서버에 남아 있을 수 있는 뺀 색(terracotta·sand·mugwort·rose·mustard)도 기본(먹)으로 열린다.
-for(const stored of [null,...THEMES,'invalid','terracotta','sand','mugwort','rose','mustard']){
+for(const stored of [null,...THEMES,'invalid','terracotta','sand','mugwort','rose','mustard','lavender','sky','mint','coral','lemon','red']){
  test('login is ink (default); the saved color is applied before the app opens and after reload: '+stored,async({page})=>{
   await installViewPrefsServer(page,stored===null?null:{theme:stored});
   await page.goto(`${appOrigin}/app/login/`);
@@ -113,30 +113,30 @@ test('direct color guard and its regression cases pass',async()=>{
 
 test('a color the server refuses goes back to the old color, tells the person, and old colors still save',async({page})=>{
  await page.setViewportSize({width:1440,height:900});
- const prefs=await installViewPrefsServer(page,{theme:'navy'},{denyThemes:THEMES.slice(5)});await mockApp(page);
+ const prefs=await installViewPrefsServer(page,{theme:'navy'},{denyThemes:THEMES.slice(1,6)});await mockApp(page);
  await page.goto(`${appOrigin}/app/?view=calendar`);await signIn(page);
  await expect(page.locator('#appView')).toHaveClass(/kptu-ui-ready/);
  expect(await readPrimary(page)).toBe(primary.navy);
  await accountButton(page).click();await page.locator('#sidebarThemeBtn').click();
- await page.locator('[data-theme-choice="sky"]').click();
+ await page.locator('[data-theme-choice="khaki"]').click();
  await expect.poll(()=>readPrimary(page)).toBe(primary.navy);
  await expect(page.locator('#toast')).toContainText('원래 색으로 되돌렸어요');
  await expect(page.locator('[data-theme-choice="navy"]')).toHaveAttribute('aria-pressed','true');
- await expect(page.locator('[data-theme-choice="sky"]')).toHaveAttribute('aria-pressed','false');
+ await expect(page.locator('[data-theme-choice="khaki"]')).toHaveAttribute('aria-pressed','false');
  expect(prefs.value).toEqual({theme:'navy'});
  await page.locator('[data-theme-choice="ink"]').click();
  await expect.poll(()=>prefs.value?.theme).toBe('ink');expect(await readPrimary(page)).toBe(primary.ink);
 });
 
 test('the phone status bar color follows the picked color, light and dark',async({page})=>{
- await page.setViewportSize({width:390,height:844});await installViewPrefsServer(page,{theme:'lemon'});await mockApp(page);
+ await page.setViewportSize({width:390,height:844});await installViewPrefsServer(page,{theme:'mocha'});await mockApp(page);
  await page.goto(`${appOrigin}/app/?view=calendar`);await signIn(page);
  const meta=scheme=>page.locator(`meta[name="theme-color"][media="(prefers-color-scheme: ${scheme})"]`);
  // 저장된 색을 적용한 직후에 맞춰진다.
- await expect(meta('light')).toHaveAttribute('content',pageColor.lemon);
+ await expect(meta('light')).toHaveAttribute('content',pageColor.mocha);
  await page.locator('#mobileMenuTab').click();await page.locator('#mobileMenu [data-theme-open]').click();
- await page.locator('[data-theme-choice="lavender"]').click();
- await expect(meta('light')).toHaveAttribute('content',pageColor.lavender);
+ await page.locator('[data-theme-choice="army"]').click();
+ await expect(meta('light')).toHaveAttribute('content',pageColor.army);
  await page.emulateMedia({colorScheme:'dark'});
  await expect(meta('dark')).toHaveAttribute('content','#161613');
 });
@@ -193,7 +193,7 @@ for(const width of [390,1440])for(const [theme,color] of Object.entries(primary)
   await page.route('https://raw.githubusercontent.com/**',route=>route.fulfill({status:200,body:'<p>Fixture</p>'}));
   await page.goto(`${appOrigin}/app/?view=calendar`);await signIn(page);
   const rgb=hex=>'rgb('+hex.slice(1).match(/../g).map(v=>parseInt(v,16)).join(', ')+')';
-  const surface={olive:'#fffefa',navy:'#ffffff',ink:'#fffefa',lavender:'#fefdfe',teal:'#fdfefe',sky:'#fcfeff',mint:'#fbfffd',coral:'#fffdfb',lemon:'#fffef5',red:'#fffcfc'};
+  const surface={olive:'#fffefa',khaki:'#fffdf7',army:'#fdfefb',beige:'#fffdf8',sage:'#fdfefc',mocha:'#fffefb',navy:'#ffffff',ink:'#fffefa',teal:'#fdfefe'};
   const textColor=await page.evaluate(()=>getComputedStyle(document.documentElement).getPropertyValue('--kptu-primary-text').trim());
   const matches=async(selector,property,hex)=>{
    const element=page.locator(selector).first();await expect(element).toBeVisible();
@@ -413,3 +413,68 @@ for(const width of [390,1440])for(const nativePopover of [true,false]){
   expect(errors).toEqual([]);
  });
 }
+
+// THEME-흙빛·탭색(사용자 2026-11-30 12:53~12:55): 화면 색 창 = 아홉 가지(오트밀·올리브·카키·국방색·베이지·세이지·모카·남색·먹(기본)·청록) 이 차례,
+// 뺀 여섯(라벤더·하늘·민트·코랄·레몬·빨강) 없음. 새 다섯 색은 고르면 바로 칠해지고 서버에 저장, 새로고침 뒤 그대로.
+// 창 아래 '버튼·탭 색' 견본(옛 내 프로필 장) → 일정 보기 탭 켜진 칸 바탕 = 고른 색, 글자 대비 4.5:1 이상. 화면 열 때 색이 바뀌지 않는다. 폰 412·PC 1280.
+const EARTHY=['khaki','army','beige','sage','mocha'];
+const tonesHex={khaki:'#e5dfc6',mocha:'#e3dbd0',army:'#dadfcb'};
+const rgbOf=hex=>'rgb('+hex.slice(1).match(/../g).map(v=>parseInt(v,16)).join(', ')+')';
+const contrastOf=el=>el.evaluate(node=>{const lum=c=>{const [r,g,b]=c.match(/\d+(\.\d+)?/g).slice(0,3).map(Number).map(v=>{v/=255;return v<=0.03928?v/12.92:((v+0.055)/1.055)**2.4});return 0.2126*r+0.7152*g+0.0722*b};const s=getComputedStyle(node),[a,b]=[lum(s.backgroundColor),lum(s.color)].sort((x,y)=>y-x);return (a+0.05)/(b+0.05)});
+for(const width of [412,1280]){
+ test(`THEME-흙빛·탭색 ${width}: 아홉 가지 차례 · 새 다섯 색 서버 저장·새로고침 · 창 아래 버튼·탭 색이 모든 탭에`,async({page})=>{
+  const errors=[];page.on('pageerror',e=>errors.push(e.message));
+  await page.setViewportSize({width,height:900});const prefs=await installViewPrefsServer(page);await mockApp(page);
+  await page.goto(`${appOrigin}/app/?view=calendar`);await signIn(page);
+  const openTheme=async()=>{await accountButton(page).click();await page.locator(width<=760?'#mobileMenu [data-theme-open]':'#sidebarThemeBtn').click();await expect(page.locator('#themeModal')).toBeVisible()};
+  await openTheme();
+  const choices=page.locator('#themeModal [data-theme-choice]');
+  expect(await choices.evaluateAll(els=>els.map(e=>e.dataset.themeChoice))).toEqual(['olive',...EARTHY,'navy','ink','teal']);
+  await expect(choices).toHaveText([/오트밀·올리브/,/카키/,/국방색/,/베이지/,/세이지/,/모카/,/남색/,/먹\(기본\)/,/청록/]);
+  for(const gone of ['lavender','sky','mint','coral','lemon','red'])await expect(page.locator(`[data-theme-choice="${gone}"]`)).toHaveCount(0);
+  for(const name of EARTHY){
+   await page.locator(`#themeModal [data-theme-choice="${name}"]`).click();
+   await expect(page.locator('html')).toHaveAttribute('data-theme',name);
+   await expect.poll(()=>readPrimary(page)).toBe(primary[name]);
+   await expect(page.locator(`#themeModal [data-theme-choice="${name}"]`)).toHaveAttribute('aria-pressed','true');
+   await expect.poll(()=>prefs.value?.theme).toBe(name);
+  }
+  // 창 아래 '버튼·탭 색': 작은 견본 열네 칸 + 미리 보기 탭. 카키를 고르면 미리 보기·일정 탭 켜진 칸이 그 색.
+  const tone=page.locator('#themeModal [data-pick-tone-host]');
+  await expect(page.locator('#themeToneTitle')).toHaveText('버튼·탭 색');
+  await expect(tone.locator('[data-pick-tone-choice]')).toHaveCount(14);
+  for(const gone of ['lilac','lavender','sky','mint'])await expect(tone.locator(`[data-pick-tone-choice="${gone}"]`)).toHaveCount(0);
+  await tone.locator('[data-pick-tone-choice="khaki"]').click();
+  await expect(page.locator('html')).toHaveAttribute('data-pick-tone','khaki');
+  await expect.poll(()=>prefs.value?.pick_tone).toBe('khaki');
+  const preview=tone.locator('.pt-preview .ds-seg-btn[aria-pressed="true"]');
+  await expect(preview).toHaveCSS('background-color',rgbOf(tonesHex.khaki));expect(await contrastOf(preview)).toBeGreaterThanOrEqual(4.5);
+  await page.screenshot({path:`test-results/theme-earthy-modal-${width}.png`});
+  await page.locator('#themeModal [data-close="themeModal"]').click();await expect(page.locator('#themeModal')).toBeHidden();
+  const calTab=page.locator('#calendarView .calendar-view-switch [aria-pressed="true"]:visible').first();
+  await expect(calTab).toHaveCSS('background-color',rgbOf(tonesHex.khaki));expect(await contrastOf(calTab)).toBeGreaterThanOrEqual(4.5);
+  // 새로고침: 화면을 공개하는 순간 이미 고른 색(모카)·버튼·탭 색(카키) — 기본색이 보였다가 바뀌지 않는다.
+  await page.addInitScript(()=>{
+   window.__themeSeen=[];
+   new MutationObserver(()=>{const app=document.querySelector('#appView');if(!app?.classList.contains('kptu-ui-ready')||window.__themeSeen.length)return;
+    const h=document.documentElement;window.__themeSeen.push(`${h.getAttribute('data-theme')}|${h.getAttribute('data-pick-tone')}`)}).observe(document,{subtree:true,attributes:true,attributeFilter:['class']});
+  });
+  await page.reload();await expect(page.locator('#appView')).toHaveClass(/kptu-ui-ready/,{timeout:20000});
+  expect(await page.evaluate(()=>window.__themeSeen)).toEqual(['mocha|khaki']);
+  expect(await readPrimary(page)).toBe(primary.mocha);
+  await expect(page.locator('#calendarView .calendar-view-switch [aria-pressed="true"]:visible').first()).toHaveCSS('background-color',rgbOf(tonesHex.khaki));
+  // 어두운 화면에서도 켜진 칸 글자 대비 4.5:1 이상.
+  await page.emulateMedia({colorScheme:'dark'});
+  expect(await contrastOf(page.locator('#calendarView .calendar-view-switch [aria-pressed="true"]:visible').first())).toBeGreaterThanOrEqual(4.5);
+  expect(errors).toEqual([]);
+ });
+}
+test('THEME-흙빛·탭색: 뺀 색·뺀 버튼·탭 색을 저장한 사람은 기본(먹·회색)으로 보이고 오류가 없다',async({page})=>{
+ const errors=[];page.on('pageerror',e=>errors.push(e.message));
+ await page.setViewportSize({width:412,height:900});await installViewPrefsServer(page,{theme:'lavender',pick_tone:'sky'});await mockApp(page);
+ await page.goto(`${appOrigin}/app/?view=calendar`);await signIn(page);
+ expect(await readPrimary(page)).toBe(primary.ink);
+ await expect(page.locator('html')).not.toHaveAttribute('data-pick-tone',/./);
+ await expect(page.locator('#calendarView .calendar-view-switch [aria-pressed="true"]:visible').first()).toHaveCSS('background-color','rgb(230, 228, 223)');
+ expect(errors).toEqual([]);
+});

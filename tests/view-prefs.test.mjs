@@ -31,14 +31,14 @@ test('reads the server value; a missing column or failure means defaults and kee
     assert.equal(b.api.status(),status===400?'pending':'error');assert.equal(b.api.get('theme'),undefined);assert.equal(b.store.get('kptu-theme'),'ink');assert.equal(b.calls.filter(c=>c.method==='PATCH').length,0)}
 });
 test('device values move once to the server, then are removed; the server wins when it has a value',async()=>{
-  const e=env({server:{calendar_view:'list'},legacy:{'kptu-theme':'lavender','kptu-calendar-view':'month','kptu-nav-collapsed':'1','kptu-split-ratio:tasks':'0.4','kptu-split-ratio:projects':'7','kptu_owner_cache:note-folder-v1:u1':'f:자료','kptu_owner_cache:collect-alert-hidden-v1:u1':'2026-10-23','kptu-home-quick-mode':'basket'}});
+  const e=env({server:{calendar_view:'list'},legacy:{'kptu-theme':'teal','kptu-calendar-view':'month','kptu-nav-collapsed':'1','kptu-split-ratio:tasks':'0.4','kptu-split-ratio:projects':'7','kptu_owner_cache:note-folder-v1:u1':'f:자료','kptu_owner_cache:collect-alert-hidden-v1:u1':'2026-10-23','kptu-home-quick-mode':'basket'}});
   await e.api.load();
-  assert.equal(e.api.get('theme'),'lavender');assert.equal(e.api.get('calendar_view'),'list');
+  assert.equal(e.api.get('theme'),'teal');assert.equal(e.api.get('calendar_view'),'list');
   assert.equal(e.store.has('kptu-calendar-view'),false,'server value wins and device value is removed');
   assert.equal(e.store.has('kptu-home-quick-mode'),false,'unusable device value removed');assert.equal(e.store.has('kptu-split-ratio:projects'),false);
-  assert.equal(e.store.get('kptu-theme'),'lavender','kept until the server has it');
+  assert.equal(e.store.get('kptu-theme'),'teal','kept until the server has it');
   await e.fire();await e.api.flush();
-  assert.deepEqual(e.row,{calendar_view:'list',theme:'lavender',nav_collapsed:true,split_ratio:{tasks:0.4},note_folder:'f:자료',collect_hidden_on:'2026-10-23'});
+  assert.deepEqual(e.row,{calendar_view:'list',theme:'teal',nav_collapsed:true,split_ratio:{tasks:0.4},note_folder:'f:자료',collect_hidden_on:'2026-10-23'});
   assert.deepEqual([...e.store.keys()],[],'every moved key removed after the write');
   assert.equal(e.calls.filter(c=>c.method==='PATCH').length,1);
 });
@@ -67,16 +67,23 @@ test('leaving the page sends pending changes at once on top of the last known se
 });
 
 // UI-화면색10·재정리: 허용 목록은 THEMES 한 곳, 서버 검사가 새 색을 거절하면(DB 적용 전) 그 칸만 되돌리고 알린다.
-test('all ten colors are accepted, anything else is not',()=>{
-  assert.equal(THEMES.length,10);assert.equal(new Set(THEMES).size,10);
+// THEME-흙빛·탭색(사용자 2026-11-30): 아홉 가지(오트밀·올리브·카키·국방색·베이지·세이지·모카·남색·먹·청록), 라벤더·하늘·민트·코랄·레몬·빨강은 뺐다.
+test('all nine colors are accepted, anything else is not',()=>{
+  assert.equal(THEMES.length,9);assert.equal(new Set(THEMES).size,9);
   for(const t of THEMES){assert.ok(validValue('theme',t),t);assert.deepEqual(parsePrefs({theme:t}),{theme:t})}
   for(const t of ['dark','Olive','','red ',null,5,['red']])assert.equal(validValue('theme',t),false,String(t));
 });
 test('colors taken out in the refresh are not allowed; a server value with one shows the default and the other fields are kept',()=>{
-  assert.deepEqual([...THEMES],['olive','navy','ink','lavender','teal','sky','mint','coral','lemon','red']);
-  for(const t of ['terracotta','sand','mugwort','rose','mustard']){assert.equal(validValue('theme',t),false,t);assert.deepEqual(parsePrefs({theme:t,calendar_view:'month'}),{calendar_view:'month'},t)}
+  assert.deepEqual([...THEMES],['olive','khaki','army','beige','sage','mocha','navy','ink','teal']);
+  for(const t of ['terracotta','sand','mugwort','rose','mustard','lavender','sky','mint','coral','lemon','red']){assert.equal(validValue('theme',t),false,t);assert.deepEqual(parsePrefs({theme:t,calendar_view:'month'}),{calendar_view:'month'},t)}
 });
 test('a saved removed color does not come back when another field is saved',async()=>{
+  for(const old of ['lavender','sky','mint','coral','lemon','red']){
+    const r=env({server:{theme:old,pick_tone:'mint',nav_collapsed:true}});await r.api.load();
+    assert.equal(r.api.get('theme'),undefined,old+' shows the default color');assert.equal(r.api.get('pick_tone'),undefined,'retired tone shows the default gray');
+    r.api.set('calendar_view','week');await r.api.flush();
+    assert.deepEqual(r.row,{nav_collapsed:true,calendar_view:'week'},old+' is replaced on the next save');
+  }
   const e=env({server:{theme:'rose',nav_collapsed:true}});await e.api.load();
   assert.equal(e.api.get('theme'),undefined,'default color');
   e.api.set('calendar_view','week');await e.api.flush();
@@ -87,8 +94,8 @@ test('a color the server check refuses goes back to the old value and is announc
   globalThis.window={dispatchEvent:event=>{heard.push([event.type,event.detail]);return true}};
   try{
     const e=env({server:{theme:'navy'},oldCheck:true});await e.api.load();heard.length=0;
-    e.api.set('theme','sky',{rejectable:true});e.api.set('nav_collapsed',true);
-    assert.equal(e.api.get('theme'),'sky','the screen shows the new color first');
+    e.api.set('theme','khaki',{rejectable:true});e.api.set('nav_collapsed',true);
+    assert.equal(e.api.get('theme'),'khaki','the screen shows the new color first');
     await e.api.flush();
     assert.equal(e.api.get('theme'),'navy','back to the value the server knows');
     assert.deepEqual(heard.find(h=>h[0]==='kptu:view-prefs-rejected')?.[1],{paths:['theme']});
@@ -98,8 +105,8 @@ test('a color the server check refuses goes back to the old value and is announc
     assert.equal(e.api.get('theme'),'ink');assert.deepEqual(e.row,{theme:'ink',nav_collapsed:true});
     // A refusal for a field that did not ask for the notice keeps the old quiet behavior (no revert, no announcement).
     heard.length=0;const q=env({server:{},oldCheck:true});await q.api.load();
-    q.api.set('theme','mint');await q.api.flush();
-    assert.equal(q.api.get('theme'),'mint');assert.equal(q.api.status(),'pending');assert.equal(heard.some(h=>h[0]==='kptu:view-prefs-rejected'),false);
+    q.api.set('theme','mocha');await q.api.flush();
+    assert.equal(q.api.get('theme'),'mocha');assert.equal(q.api.status(),'pending');assert.equal(heard.some(h=>h[0]==='kptu:view-prefs-rejected'),false);
   }finally{if(had===undefined)delete globalThis.window;else globalThis.window=had}
 });
 test('a newer choice made while the refusal was on its way is not undone',async()=>{
@@ -107,7 +114,7 @@ test('a newer choice made while the refusal was on its way is not undone',async(
   globalThis.window={dispatchEvent:event=>{heard.push(event.type);return true}};
   try{
     const e=env({server:{theme:'navy'},oldCheck:true});await e.api.load();heard.length=0;
-    e.api.set('theme','sky',{rejectable:true});
+    e.api.set('theme','khaki',{rejectable:true});
     const sending=e.api.flush();
     e.api.set('theme','ink',{rejectable:true});
     await sending;await e.api.flush();

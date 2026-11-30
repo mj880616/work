@@ -34,8 +34,8 @@ const read = path => readFileSync(new URL('../' + path, import.meta.url), 'utf8'
 // NOTE-펼침기억: DB(20261130110000, pick_tone 뒤) note_open을 화면 허용 목록에도 더했다(적용 전에는 폴더 펼침 기억만 이번 접속, 알림 없음).
 // brief_lens(20261128130100)는 DB에만 있다 — 화면 쪽은 BRIEF-품질올리기 PR(#3307)이 더한다. 그 PR이 들어오면 이 목록을 비운다.
 const DB_ONLY = ['brief_lens'];
-test('허용 칸이 DB 검사(마지막 migration, NOTE-펼침기억 note_open 판, VIEW-탭거르기통일 pick_tone, UI-폴더줄크기 row_size·NOTE-목록표머리 note_list_sort 판 위에 NOTE-목록표머리 note_cols·READ-두칸보기 reading·FILES-상세칸정리 files_prev_shut·BRIEF-두칸폴더 brief_sort·NOTE-보드배경색 note_board_bg·SHARE-노트로 share_folder)와 같다', () => {
-  const sql = read('supabase/migrations/20261130110000_profile_view_prefs_note_open.sql');
+test('허용 칸이 DB 검사(마지막 migration, THEME-흙빛·탭색 판 = NOTE-펼침기억 note_open 판, VIEW-탭거르기통일 pick_tone, UI-폴더줄크기 row_size·NOTE-목록표머리 note_list_sort 판 위에 NOTE-목록표머리 note_cols·READ-두칸보기 reading·FILES-상세칸정리 files_prev_shut·BRIEF-두칸폴더 brief_sort·NOTE-보드배경색 note_board_bg·SHARE-노트로 share_folder)와 같다', () => {
+  const sql = read('supabase/migrations/20261130130000_profile_view_prefs_theme_earthy.sql');
   const listed = [...sql.match(/strict \$\.keyvalue\(\) \? \(!\(([^)]*)\)\)/)[1].matchAll(/@\.key == "([a-z_]+)"/g)].map(m => m[1]);
   assert.deepEqual([...KEYS, ...DB_ONLY].sort(), listed.sort());
   assert.equal(KEYS.length, 69);
@@ -48,8 +48,11 @@ test('허용 칸이 DB 검사(마지막 migration, NOTE-펼침기억 note_open �
   for (const v of ['0B1C2D3E-4F50-4A6B-8C7D-9E0F1A2B3C4D', '', 'abc', ' 0b1c2d3e-4f50-4a6b-8c7d-9e0f1a2b3c4d', null, 1, {}]) assert.equal(validValue('share_folder', v), false, JSON.stringify(v));
   // VIEW-탭거르기통일: pick_tone 이름이 DB 검사 목록·화면 목록(pick-tone-model.mjs PICK_TONE_IDS)과 같다.
   const tones = [...sql.match(/view_prefs ->> 'pick_tone' in \(([^)]*)\)/)[1].matchAll(/'([a-z]+)'/g)].map(m => m[1]);
-  assert.deepEqual(tones, PICK_TONE_IDS);
-  for (const t of tones) assert.equal(validValue('pick_tone', t), true, t);
+  // THEME-흙빛·탭색: 화면에서 뺀 이름(lilac·lavender·sky·mint)은 옛 저장값 때문에 DB만 계속 받고, 화면은 받지 않는다(기본 회색으로 보임).
+  const RETIRED_TONES = ['lilac', 'lavender', 'sky', 'mint'];
+  assert.deepEqual(tones.filter(t => !RETIRED_TONES.includes(t)).sort(), [...PICK_TONE_IDS].sort());
+  for (const t of PICK_TONE_IDS) assert.equal(validValue('pick_tone', t), true, t);
+  for (const t of RETIRED_TONES) assert.equal(validValue('pick_tone', t), false, t);
   for (const v of [null, '', 'Navy', 'red', '#e6e4df', 1, ['navy'], {tone: 'navy'}]) assert.equal(validValue('pick_tone', v), false, JSON.stringify(v));
   // note_board_bg 색 이름이 DB 검사 목록·화면 목록(view-prefs.js NOTE_BOARD_BGS)과 같다.
   const bgNames = [...sql.match(/@\.value\.type\(\) != "string" \|\| !\(([^)]*)\)\)/)[1].matchAll(/@\.value == "([a-z]+)"/g)].map(m => m[1]);

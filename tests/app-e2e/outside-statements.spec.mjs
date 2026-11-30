@@ -526,7 +526,7 @@ for (const width of [344, 390, 690, 1280]) {
 }
 
 // VIEW-탭거르기통일(2026-11-28 사용자 결정, docs/design/approved/view-filter-unify.md): 탭 [글|밑줄|메모]와 ▾ [매체: …]는 같은 높이·글자·바탕,
-// ▾ 맨 위 묶음 줄로 사회운동만 → 목록이 걸러지고 새로고침해도 그대로(서버 view_prefs.news_tab), 내 프로필 '탭·거르기 바탕색'을 바꾸면
+// ▾ 맨 위 묶음 줄로 사회운동만 → 목록이 걸러지고 새로고침해도 그대로(서버 view_prefs.news_tab), 화면 색 창 아래 '버튼·탭 색'을 바꾸면
 // 모든 화면 탭·▾가 함께 바뀌고 서버(view_prefs.pick_tone)에 저장, 글자 대비 4.5:1 이상(밝은·어두운 화면). 폰 412·폴드 690·PC 1280.
 // 내 프로필을 여는 시험이라 '내 기록 백업' 장이 읽는 상태 답만 흉내 낸다(이 화면 시험 서버는 그 답이 없다).
 const backupStub = page => page.route('https://xmlkxfjeagycwttklxjw.supabase.co/functions/v1/record-backup**', r => r.fulfill({ json: { ok: true, connected: false, last_at: null, kinds: [] } }));
@@ -562,18 +562,21 @@ for (const width of [412, 690, 1280]) test(`VIEW-탭거르기통일 ${width}: �
   await expect(page.locator('[data-nw-media]:visible')).toHaveText('매체: 사회운동 묶음');
   await page.waitForTimeout(800);
   expect(await page.evaluate(() => window.__vfSeen)).toEqual(['매체: 사회운동 묶음|3|true']);
-  // 내 프로필 '탭·거르기 바탕색': 열다섯 칸, 기본 회색 → 남색.
-  await page.evaluate(() => window.KPTURouter.go('profile'));
-  await page.locator('#psRoot [data-ps-open="tone"]').click();
-  const sw = page.locator('#psPickTonePanel [data-pick-tone-choice]');
-  await expect(sw).toHaveCount(15);
+  // THEME-흙빛·탭색: 메뉴 › 화면 색 창 아래 '버튼·탭 색'(옛 내 프로필 장): 열네 칸, 기본 회색 → 남색.
+  await page.locator('#appView>.app-topline [data-account-open]:visible,#mobileMenuTab:visible').click();
+  await page.locator(width <= 760 ? '#mobileMenu [data-theme-open]' : '#sidebarThemeBtn').click();
+  const tone = page.locator('#themeModal [data-pick-tone-host]');
+  const sw = tone.locator('[data-pick-tone-choice]');
+  await expect(sw).toHaveCount(14);
   await expect(sw.first()).toHaveAttribute('aria-checked', 'true');
-  await page.locator('#psPickTonePanel [data-pick-tone-choice="navy"]').click();
+  await tone.locator('[data-pick-tone-choice="navy"]').click();
   await expect(page.locator('html')).toHaveAttribute('data-pick-tone', 'navy');
-  await expect(page.locator('#psPickTonePanel [data-pick-tone-choice="navy"]')).toHaveAttribute('aria-checked', 'true');
+  await expect(tone.locator('[data-pick-tone-choice="navy"]')).toHaveAttribute('aria-checked', 'true');
   await expect.poll(() => server.prefs.value?.pick_tone).toBe('navy');
-  for (const el of [page.locator('#psPickTonePanel .pt-preview .ds-pick').first(), page.locator('#psPickTonePanel .pt-preview .ds-seg-btn[aria-pressed="true"]')])
+  for (const el of [tone.locator('.pt-preview .ds-pick').first(), tone.locator('.pt-preview .ds-seg-btn[aria-pressed="true"]')])
     expect(await el.evaluate(new Function(`return ${CONTRAST}`)())).toBeGreaterThanOrEqual(4.5);
+  await page.locator('#themeModal [data-close="themeModal"]').click();
+  await expect(page.locator('#themeModal')).toBeHidden();
   // 다른 화면(읽을 거리·일정 보기 탭)도 같은 바탕색.
   await page.evaluate(() => window.KPTURouter.go('outside'));
   await expect(text).toHaveCSS('background-color', 'rgb(59, 74, 99)');
@@ -594,10 +597,13 @@ for (const width of [412, 690, 1280]) test(`VIEW-탭거르기통일 ${width}: �
   expect(await text.evaluate(new Function(`return ${CONTRAST}`)())).toBeGreaterThanOrEqual(4.5);
   expect(await page.locator('[data-nw-media]:visible').evaluate(new Function(`return ${CONTRAST}`)())).toBeGreaterThanOrEqual(4.5);
   await page.emulateMedia({ colorScheme: 'light' });
-  // 기본 회색으로 돌리면 서버 칸을 지우고 html 속성도 없다.
-  await page.evaluate(() => window.KPTURouter.go('profile'));
-  await page.locator('#psRoot [data-ps-open="tone"]').click();
-  await page.locator('#psPickTonePanel [data-pick-tone-choice="gray"]').click();
+  // 기본 회색으로 돌리면 서버 칸을 지우고 html 속성도 없다. 화면 바꾸기가 끝난 뒤(읽을 거리 탭이 보이고 앱이 준비된 상태) 메뉴를 연다.
+  await expect(text).toBeVisible(); await expect(page.locator('#appView')).toHaveClass(/kptu-ui-ready/);
+  await page.locator('#appView>.app-topline [data-account-open]:visible,#mobileMenuTab:visible').click();
+  const themeOpen = page.locator(width <= 760 ? '#mobileMenu [data-theme-open]' : '#sidebarThemeBtn');
+  await expect(themeOpen).toBeVisible();
+  await themeOpen.click();
+  await page.locator('#themeModal [data-pick-tone-choice="gray"]').click();
   await expect(page.locator('html')).not.toHaveAttribute('data-pick-tone', /./);
   await expect.poll(() => server.prefs.value?.pick_tone ?? null).toBe(null);
   expect(errors).toEqual([]);
@@ -607,11 +613,11 @@ test('VIEW-탭거르기통일: 서버가 아직 바탕색 칸을 모르면(DB �
   await installViewPrefsServer(page, null, { denyKeys: ['pick_tone'] });
   const { errors } = await start(page, 412);
   await backupStub(page);
-  await page.evaluate(() => window.KPTURouter.go('profile'));
-  await page.locator('#psRoot [data-ps-open="tone"]').click();
-  await page.locator('#psPickTonePanel [data-pick-tone-choice="forest"]').click();
+  await page.locator('#appView>.app-topline [data-account-open]:visible,#mobileMenuTab:visible').click();
+  await page.locator(true ? '#mobileMenu [data-theme-open]' : '#sidebarThemeBtn').click();
+  await page.locator('#themeModal [data-pick-tone-choice="forest"]').click();
   await expect(page.locator('html')).not.toHaveAttribute('data-pick-tone', /./);
-  await expect(page.locator('#psPickTonePanel [data-pick-tone-choice="gray"]')).toHaveAttribute('aria-checked', 'true');
+  await expect(page.locator('#themeModal [data-pick-tone-choice="gray"]')).toHaveAttribute('aria-checked', 'true');
   await expect(page.getByText('서버가 아직 받지 못해')).toBeVisible();
   expect(errors).toEqual([]);
 });
