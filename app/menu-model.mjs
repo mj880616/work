@@ -36,9 +36,11 @@ const ICON = Object.freeze({
 const sub = (view, label, feature) => Object.freeze({view, label, icon: ICON[view], ...(feature ? {feature} : {})});
 export const ITEMS = Object.freeze([
   {id: 'home', label: '홈', view: 'home', icon: 'M3 10 12 3l9 7M5 9v12h5v-7h4v7h5V9'},
-  {id: 'basket', label: '잊지 말기', view: 'basket', icon: 'M3 10h18l-2 10H5zM8 10l3-6m5 6-3-6M9 14v3m6-3v3'},
+  // NAV-잊지말기메뉴뺌(2026-11-30 16:45 사용자 결정 "메뉴에 잊지 말기는 아예 없애주고 … 그 소식이 있을 때마다 보이는 그걸로만 하자"): [잊지 말기]는 메뉴 칸이 아니다
+  // (PC 왼쪽 메뉴·폰 하단바·[메뉴] 창·메뉴 수정 어디에도 없음). 들어가는 길은 홈 잊지 말기 줄(home-forget-line.js, 있을 때만) 하나. 화면·주소 ?view=basket·서버 자료는 그대로다.
+  // 저장된 메뉴 순서의 'basket'은 모르는 이름이라 버려진다(normalizeLayout — 저장값은 손대지 않음, 하단바였으면 그 칸만큼 짧아진다).
   // S68-09 READ-읽을거리함: 저장한 글은 모든 사람. NEWS-운영자만(S63-03): 읽을 거리(id outside 시절)는 운영자 기능 키 'outside'. 주소 개편 ② E1: 아스날은 키 'arsenal'.
-  // NAV-파일·읽기합침: 셋을 [읽기] 한 칸으로. 자리는 옛 저장한 글 자리(위 메뉴 잊지 말기 다음), 옛 reading·outside·news·arsenal 칸은 OLD_IDS가 read로 읽는다.
+  // NAV-파일·읽기합침: 셋을 [읽기] 한 칸으로. 자리는 옛 저장한 글 자리(위 메뉴 맨 앞), 옛 reading·outside·news·arsenal 칸은 OLD_IDS가 read로 읽는다.
   {id: 'read', label: '읽기', view: 'outside', firstSub: true, group: ['outside', 'reading', 'arsenal'], icon: ICON.reading,
     sub: Object.freeze([sub('outside', '읽을 거리', 'outside'), sub('reading', '저장한 글'), sub('arsenal', '아스날', 'arsenal')])},
   {id: 'calendar', label: '일정', view: 'calendar', group: ['calendar', 'tasks', 'diary'], icon: 'M5 5h14v16H5zM8 3v4m8-4v4M5 10h14', pc: ['tasks', 'diary']},
@@ -82,11 +84,12 @@ export const BAR_MAX = 5;
 export const DEFAULT_BAR = Object.freeze(['home', 'note', 'calendar', 'files', 'photos']);
 // NAV-조직사업합침: 위 메뉴의 [조직 관리]·[사업 관리] 두 칸 자리는 [조직·사업] 한 칸(team)이다.
 // NAV-파일안브리핑: 위 메뉴 끝의 [브리핑 룸] 칸은 [파일] 안으로 들어가 없다.
-export const DEFAULT_REST = Object.freeze(['basket', 'read', 'team']);
+// NAV-잊지말기메뉴뺌: 위 메뉴 맨 앞이던 잊지 말기는 메뉴에서 빠졌다.
+export const DEFAULT_REST = Object.freeze(['read', 'team']);
 export const DEFAULT_TAIL = Object.freeze([]);
 // 저장된 순서에 빠진 항목을 끼워 넣을 자리의 기준(placeMissing). S68-37 전 기본 위 메뉴 순서 그대로 둔다:
 // 처음 구성(DEFAULT_BAR·DEFAULT_REST)이 바뀌어도 저장값이 있는 사람의 메뉴 모양은 한 칸도 달라지지 않게(파일 = 자료실 바로 아래 F5 등).
-const PLACE_ORDER = Object.freeze(['basket', 'read', 'files', 'photos']);
+const PLACE_ORDER = Object.freeze(['read', 'files', 'photos']); // NAV-잊지말기메뉴뺌: 맨 앞 basket은 메뉴가 아니라 뺐다(읽기는 기준 맨 앞 = 칸 끝, 전과 같은 결과)
 // 서버 저장 모양은 그대로 {bar, rest}(DB 검사가 다른 칸 이름을 받지 않는다). 아래 칸은 rest 안 이 표시 뒤에 이어 담는다:
 // rest = [...위 메뉴, 'bottom', ...아래 칸]. 이 표시가 없는 옛 저장값은 rest 끝에 이어진 통화·텔레그램·아스날(feed)을 아래 칸으로 읽어
 // 지금까지 보이던 모양 그대로 옮겨 담는다. 'bottom'은 메뉴 항목 이름이 아니라서 옛 화면은 그냥 버리고 읽는다.
