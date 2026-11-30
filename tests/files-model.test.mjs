@@ -381,11 +381,16 @@ test('전송 목록(2-②): 상태 글·까닭·줄 아래 글·전송 줄 묶�
   assert.equal(m.jobStrip([j({status: 'done'})]), null, 'all done: strip hidden');
   assert.equal(m.jobsTitle([]), '전송');
   assert.deepEqual(['queued', 'running', 'paused', 'failed', 'done', 'skipped'].map(s => m.jobAction(j({status: s}))), ['pause', 'pause', 'resume', 'retry', '', '']);
-  assert.equal(m.jobAction(j({origin: 'device', status: 'paused'})), '', 'device rows: no resume button — [취소] only (FILES-전송취소 "걍 없애")');
-  assert.equal(m.jobCancelable(j({origin: 'device', status: 'paused'})), true);
-  // 노트북(H-6): 기기가 낀 줄은 다시 열면 멈춤으로, 클라우드끼리는 그대로(서버가 계속).
-  assert.equal(m.deviceJobOnReopen(j({origin: 'device', status: 'running'})).status, 'paused');
-  assert.equal(m.deviceJobOnReopen(j({status: 'running'})).status, 'running');
+  assert.equal(m.jobAction(j({origin: 'device', status: 'paused'})), '', 'device rows: no resume button (FILES-전송취소 "걍 없애")');
+  assert.equal(m.jobCancelable(j({origin: 'device', status: 'paused'})), false, 'device rows: no [취소] (FILES-기기멈춤줄없앰)');
+  // FILES-기기멈춤줄없앰: 이 탭이 쥐지 않은 기기 줄 — 멈춤·실패는 끝내고 뺌(drop), 기다림·보내는 중은 끝내지 않고 숨김(hide). 클라우드 줄·이 탭 줄은 그대로.
+  assert.deepEqual(['queued', 'running', 'paused', 'failed', 'done', 'skipped'].map(s => m.deviceStalled(j({origin: 'device', status: s}), false)), ['hide', 'hide', 'drop', 'drop', '', '']);
+  assert.deepEqual(['queued', 'running', 'paused', 'failed'].map(s => m.deviceStalled(j({origin: 'device', status: s}), true)), ['', '', '', '']);
+  assert.deepEqual(['running', 'paused', 'failed'].map(s => m.deviceStalled(j({status: s}), false)), ['', '', '']);
+  assert.equal(m.deviceStalled(null, false), '');
+  assert.equal(m.deviceDroppedText(2), '올리다 멈춘 2개는 목록에서 뺐어요');
+  assert.equal(m.DEVICE_DROPPED_NOTE, '다시 올리려면 파일을 다시 선택해 주세요');
+  assert.equal(m.deviceJobOnReopen, undefined);
   const merged = m.mergeJobs([j({id: 'a', status: 'running'}), j({id: 'b', created_at: '2026-11-04T02:00:00Z'})], [j({id: 'a', status: 'done'})]);
   assert.deepEqual(merged.map(x => x.id + ':' + x.status), ['b:queued', 'a:done']);
   assert.deepEqual(m.newlyDone([j({id: 'a', status: 'running'}), j({id: 'b', status: 'done'})], [j({id: 'a', status: 'done'}), j({id: 'b', status: 'done'}), j({id: 'n', status: 'done'})]).map(x => x.id), ['a']);
@@ -416,22 +421,22 @@ test('upload plan: name rule, 2GB cap, count cap; same name; big; resume match; 
   assert.equal(m.upResultId({id: '../x'}), null);
   assert.equal(m.upDropText('가짜 문서함'), '여기 놓으면 가짜 문서함에 업로드');
 });
-test('upload rows in the transfer list: device rows show %; paused·failed have no [이어 업로드] and no re-pick hint — [취소] only', async () => {
+test('upload rows in the transfer list: device rows show %; paused·failed have no [이어 업로드]·[취소] and no re-pick hint', async () => {
   const m = await import('../app/files-model.mjs');
   const j = {origin: 'device', status: 'running', size_bytes: 10, sent_bytes: 4, src_source: 'dev', dest_source: 'od', name: 'a.txt'};
   assert.equal(m.jobStatusText(j), '40%');
   assert.equal(m.jobAction(j), 'pause');
   assert.equal(m.jobAction({...j, status: 'paused'}), '');
   assert.equal(m.jobAction({...j, status: 'failed'}), '');
-  assert.equal(m.jobCancelable({...j, status: 'paused'}), true);
-  assert.equal(m.jobCancelable({...j, status: 'failed'}), true);
+  assert.equal(m.jobCancelable({...j, status: 'paused'}), false);
+  assert.equal(m.jobCancelable({...j, status: 'failed'}), false);
   assert.equal(m.jobAction({...j, origin: 'cloud', status: 'failed'}), 'retry', 'cloud rows keep [다시]');
   assert.equal(m.jobAction({...j, status: 'done'}), '');
   assert.equal(m.deviceHint, undefined);
   assert.equal(m.UPLOAD_REOPEN_TEXT, undefined);
   assert.doesNotMatch(m.jobLine({...j, status: 'paused'}), /다시 선택/);
   assert.match(m.jobLine(j), /^이 기기 → 원드라이브/);
-  assert.equal(m.deviceJobOnReopen(j).status, 'paused');
+  assert.equal(m.deviceStalled(j, false), 'hide');
 });
 test('stars: want/label and apply', async () => {
   const m = await import('../app/files-model.mjs');
@@ -519,9 +524,9 @@ test('FILES-전송취소: 멈춤·실패 줄만 [취소], 모두 취소는 화�
   const {jobCancelable, jobsToCancel, dropJobs, jobLine, jobStrip} = await import('../app/files-model.mjs');
   const j = (id, status, o = {}) => ({id, status, origin: 'cloud', src_source: 'od', dest_source: 'gd', kind: 'copy', name: '가짜.pdf', created_at: '2026-11-29T00:00:0' + id + 'Z', ...o});
   const list = [j('1', 'paused'), j('2', 'failed'), j('3', 'running'), j('4', 'queued'), j('5', 'done'), j('6', 'skipped'), j('7', 'paused', {origin: 'device', src_source: 'dev'})];
-  assert.deepEqual(list.filter(jobCancelable).map(x => x.id), ['1', '2', '7']);
+  assert.deepEqual(list.filter(jobCancelable).map(x => x.id), ['1', '2'], '기기 줄(7)은 [취소] 없음 — FILES-기기멈춤줄없앰');
   assert.equal(jobCancelable(null), false);
-  assert.deepEqual(jobsToCancel(list), ['1', '2', '7']);
+  assert.deepEqual(jobsToCancel(list), ['1', '2']);
   assert.deepEqual(dropJobs(list, ['1', '2', '7']).map(x => x.id), ['3', '4', '5', '6']);
   assert.equal(dropJobs(list, []), list);
   assert.match(jobLine(j('8', 'skipped', {error_code: 'cancelled'})), /취소함$/);

@@ -86,6 +86,9 @@ test('모아 보기: 최근 쓴 순, 출처 묶음 칩·거르기, 찾기는 글
   assert.deepEqual(memoRows(ms, {query: '바다', hidden: m => m.target_type === 'note'}), [], '잠긴 노트 메모는 글로 찾지 않음');
   assert.deepEqual(memoGroupsPresent(ms).map(g => g.label), ['전체', '노트', '읽을 거리', '저장한 글']);
   assert.deepEqual(memoGroupsPresent([]).map(g => g.label), ['전체']);
+  // NOTE-밑줄탭: 칩마다 개수(전체 = 모두).
+  assert.deepEqual(memoGroupsPresent(ms).map(g => g.count), [ms.length, ...['note', 'feed', 'reading'].map(k => memoRows(ms, {group: k}).length)]);
+  assert.deepEqual(memoGroupsPresent([]).map(g => g.count), [0]);
   assert.equal(keepMemoGroup('brief', ms), '', '메모 없는 묶음은 전체로');
   assert.equal(keepMemoGroup('reading', ms), 'reading');
 });

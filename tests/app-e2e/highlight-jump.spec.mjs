@@ -53,14 +53,13 @@ async function server(page, { bodyDelay = 0 } = {}) {
   return s;
 }
 
-// 노트 › 폴더 › 밑줄 목록을 연다(폰은 누르면 그 줄만 상자로 바뀌고, 노트 화면이 마지막 자리를 기억한다).
+// 노트 보기 [밑줄] 밑줄 목록을 연다(NOTE-밑줄탭 — 옛 폴더 '밑줄' 줄 자리. 노트 화면이 지금 보기를 기억한다).
 async function openNoteMarks(page, width) {
   await page.evaluate(() => window.KPTURouter.go('basket'));
   await chooseBasketKind(page, 'note');
-  const nav = page.locator(`${width < 600 ? '#noteRows' : '[data-nx-tree]'} [data-nx-news-item="news-hl"]`);
-  const focus = page.locator('#basketView [data-nnm-focus="news-hl"]');
-  await expect(nav.or(focus).first()).toBeVisible();
-  if (!(await focus.isVisible())) await nav.locator('.ft-main').click();
+  const tab = page.locator('.nv-switch [data-note-view="highlight"]');
+  await expect(tab).toBeVisible();
+  if ((await tab.getAttribute('aria-pressed')) !== 'true') await tab.click();
   await expect(page.locator('#basketView [data-nnm] .nh-row').first()).toBeVisible();
 }
 const noteRow = (page, n) => page.locator(`#basketView [data-nnm] [data-nh-row="${H(n)}"]`);
