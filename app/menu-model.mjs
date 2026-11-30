@@ -30,11 +30,15 @@ const ICON = Object.freeze({
   reading: 'M6 3h12v18l-6-4-6 4zM9 8h6M9 11h4',
   brief: 'M6 3h9l4 4v14H6zM14 3v5h5M9 12h7M9 16h4M16 15l2 2-2 2',
   arsenal: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 7l3.5 2.5-1.3 4h-4.4l-1.3-4zM12 3v4m3.5 2.5 4.6-1.5m-5.9 5.5 2.8 3.8m-7.2-3.8L7 17.3m1.5-7.8L3.9 8',
+  team: 'M9 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6Zm-6 9v-2a6 6 0 0 1 12 0v2M17 5a3 3 0 0 1 0 6m1 3a5 5 0 0 1 3 4v2',
+  meetings: 'M4 7h16v12H4zM9 7V5h6v2M4 12h16M11 12v2h2v-2',
+  weekly: 'M5 5h14v16H5zM8 3v4m8-4v4M5 10h14M8 14h8M8 17h5',
   calls: 'M5 4h4l2 5-3 2a11 11 0 0 0 5 5l2-3 5 2v4a2 2 0 0 1-2 2A17 17 0 0 1 3 6a2 2 0 0 1 2-2z',
   telegram: 'M21 4 3 11l6 2 2 6 3-4 5 4z'
 });
 // short: 좁은 폭에서 한 줄에 안 들어갈 때만 쓰는 짧은 이름(FILES-머리한줄 — 읽기 이름은 늘 긴 이름, menu-sub-tabs.js가 폭을 재어 고른다).
-const sub = (view, label, feature, short) => Object.freeze({view, label, icon: ICON[view], ...(feature ? {feature} : {}), ...(short ? {short} : {})});
+// wordSlot: 이름을 word(이름, 자리)로 그리는 줄(사람이 고친 이름 칸이 있는 줄 — [조직·사업]의 '조직 관리#tab'·'사업 관리#tab', custom-words-model.mjs).
+const sub = (view, label, feature, short, wordSlot) => Object.freeze({view, label, icon: ICON[view], ...(feature ? {feature} : {}), ...(short ? {short} : {}), ...(wordSlot ? {wordSlot} : {})});
 export const ITEMS = Object.freeze([
   {id: 'home', label: '홈', view: 'home', icon: 'M3 10 12 3l9 7M5 9v12h5v-7h4v7h5V9'},
   // NAV-잊지말기메뉴뺌(2026-11-30 16:45 사용자 결정 "메뉴에 잊지 말기는 아예 없애주고 … 그 소식이 있을 때마다 보이는 그걸로만 하자"): [잊지 말기]는 메뉴 칸이 아니다
@@ -58,7 +62,12 @@ export const ITEMS = Object.freeze([
   // 안은 큰 탭 [조직 관리][사업 관리][주간 보고](org-biz-tabs.mjs). 누르면 늘 맨 앞 [조직 관리](view team), 묶음은 세 탭 화면 + 사업영역 관리 창.
   // 이름은 모든 사람의 기본 '조직·사업'(WORK ON+ 기본 단어 '거래처'·'활동' 계열을 이 메뉴에는 쓰지 않음 — 얼굴 단어표를 거치지 않는 글자).
   // id는 team 그대로라 저장된 메뉴 순서의 team 자리가 이어지고, 옛 meetings는 아래 OLD_IDS가 team으로 읽는다(둘 다 있으면 먼저 나온 자리).
-  {id: 'team', label: '조직·사업', view: 'team', group: ['team', 'meetings', 'projects', 'weekly'], icon: 'M9 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6Zm-6 9v-2a6 6 0 0 1 12 0v2M17 5a3 3 0 0 1 0 6m1 3a5 5 0 0 1 3 4v2'},
+  // NAV-조직사업하위줄(사용자 요청 "pc화면에서 조직 사업도 조직 관리 / 사업 관리 / 주간 보고 다른데처럼 트리 메뉴 해줘"): 큰 탭 셋은 이 칸의 하위 줄(sub)이다 —
+  // 큰 탭 목록의 원본은 여기 하나(org-biz-tabs.mjs TABS가 이 줄을 읽는다). PC는 왼쪽 메뉴 하위 줄(.nav-sub, topbar-actions.js), 폰·폴드는 칸 맨 위 큰 탭 줄
+  // (ownTabs: 그 줄의 renderer는 org-biz-tabs.js — 짧은 이름·주간 보고 한 줄 머리·보기 메뉴를 그 줄이 맡아 menu-sub-tabs.js는 그리지 않는다).
+  // firstSub: 칸을 누르면 첫 하위 줄 [조직 관리](view team) — 전과 같다. 이름은 고친 이름 칸(word(…, 'tab'))을 거친다.
+  {id: 'team', label: '조직·사업', view: 'team', firstSub: true, ownTabs: true, group: ['team', 'meetings', 'projects', 'weekly'], icon: ICON.team,
+    sub: Object.freeze([sub('team', '조직 관리', null, '조직', 'tab'), sub('meetings', '사업 관리', null, '사업', 'tab'), sub('weekly', '주간 보고', null, null, 'tab')])},
   // S71-61 HWP-노트안으로(2026-11-26 사용자 결정 "노트 안에서만 열게 하자"): [HWP 편집]은 메뉴 항목이 아니다(PC 왼쪽 메뉴·폰 하단바·[메뉴] 창·메뉴 수정 어디에도 없음).
   // 노트 화면 ⋯ [HWP 편집]·노트 ⋯ [이 노트를 HWP로]와 업무 자료·파일의 한글 [편집]으로만 연다. 화면·주소 ?view=hwp는 그대로다.
   // 저장된 메뉴 순서의 'hwp'는 모르는 이름이라 버려진다(normalizeLayout — 저장값은 손대지 않음).

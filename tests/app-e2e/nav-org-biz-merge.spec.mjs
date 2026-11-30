@@ -14,9 +14,30 @@ const SHORT = ['조직', '사업', '주간 보고'];
 const PANEL = { team: '#teamView', meetings: '#meetingsView', weekly: '#homeView' };
 const view = page => page.evaluate(() => window.KPTURouter?.current);
 
+// NAV-조직사업하위줄: PC(761px~)는 큰 탭 바꾸기가 왼쪽 메뉴 [조직·사업] 아래 하위 줄이다 — 칸 위 줄은 켜진 탭의 보기 메뉴 하나(주간 보고는 없음).
+const isPc = page => (page.viewportSize()?.width ?? 0) > 760;
+const navSub = page => page.locator('#appView > .app-nav [data-nav-sub="team"] .nav-sub-btn');
+/** 큰 탭 하나로 가는 단추: PC는 왼쪽 메뉴 하위 줄, 폰은 칸 위 큰 탭. */
+const tabButton = (page, panel, id) => (isPc(page) ? navSub(page).and(page.locator(`[data-view="${id}"],[data-goto="${id}"]`)) : tabs(page, panel).locator(`[data-view="${id}"]`));
 async function expectTab(page, id) {
   const strip = tabs(page, PANEL[id]);
   await expect(page.locator(PANEL[id])).toBeVisible();
+  if (isPc(page)) {
+    await expect(navSub(page)).toHaveText(NAMES);
+    for (const [i, other] of ['team', 'meetings', 'weekly'].entries()) {
+      if (other === id) await expect(navSub(page).nth(i)).toHaveAttribute('aria-current', /^(page|true)$/);
+      else await expect(navSub(page).nth(i)).not.toHaveAttribute('aria-current', /.+/);
+    }
+    // 칸 위 줄: 다른 큰 탭으로 가는 단추는 없다. 켜진 탭의 보기 메뉴(조직 관리·사업 관리)만.
+    await expect(strip.locator('button')).toHaveCount(id === 'weekly' ? 0 : 1);
+    if (id !== 'weekly') {
+      await expect(strip.locator(`[data-orgbiz-menu="${id}"] .orgbiz-name`)).toHaveText(NAMES[['team', 'meetings'].indexOf(id)]);
+      await expect(strip.locator('button')).toHaveAttribute('data-view', id);
+    }
+    expect(await view(page)).toBe(id);
+    if (id === 'weekly') await expect(page.locator('#journalRoot')).toHaveAttribute('data-journal-mode', 'week');
+    return;
+  }
   await expect(strip).toBeVisible();
   // ORG-탭안보기메뉴: PC에서 켜진 조직 관리·사업 관리 탭은 이름 뒤에 지금 보기 이름(예 '조직 관리목록')이 붙는다.
   // WEEKLY-머리한줄: 좁은 폭(539px까지)은 짧은 이름 '조직'·'사업'(읽기 이름은 긴 이름).
@@ -73,10 +94,10 @@ for (const width of [412, 690, 1280]) test(`${width}: 메뉴 [조직·사업] �
   const small = page.locator('#soTeamTabs');
   if (await small.count()) await expect(small.locator('button')).toHaveText(['목록', '전체 표']);
   // 누르기: 사업 관리 → 주간 보고.
-  await tabs(page, '#teamView').locator('[data-view="meetings"]').click();
+  await tabButton(page, '#teamView', 'meetings').click();
   await expectTab(page, 'meetings');
   await expect(page).toHaveURL(/[?&]view=reports(?:&|$)/);
-  await tabs(page, '#meetingsView').locator('[data-view="weekly"]').click();
+  await tabButton(page, '#meetingsView', 'weekly').click();
   await expectTab(page, 'weekly');
   await expect(page).toHaveURL(/[?&]view=weekly(?:&|$)/);
   await expect(page).not.toHaveURL(/[?&]mode=/);
@@ -193,7 +214,9 @@ test('고친 이름은 큰 탭 이름으로 이어진다(옛 메뉴 이름 칸 m
     }),
   });
   const strip = tabs(page, '#meetingsView');
-  await expect(strip.locator(':is(button:not([data-orgbiz-menu]),[data-orgbiz-menu] .orgbiz-name)')).toHaveText(['가상 거래처', '가상 활동', '주간 보고']); // ORG-탭안보기메뉴: PC 켜진 탭은 이름 + 지금 보기
+  // NAV-조직사업하위줄: PC는 왼쪽 메뉴 하위 줄이 고친 이름 그대로, 칸 위 줄은 켜진 탭 보기 메뉴 하나(같은 고친 이름).
+  await expect(navSub(page)).toHaveText(['가상 거래처', '가상 활동', '주간 보고']);
+  await expect(strip.locator('[data-orgbiz-menu] .orgbiz-name')).toHaveText(['가상 활동']); // ORG-탭안보기메뉴: PC 켜진 탭은 이름 + 지금 보기
   await expect(strip.locator('[data-view="meetings"]')).toHaveAttribute('aria-pressed', 'true');
   // 메뉴 이름은 모든 사람 같은 '조직·사업'.
   await expect(page.locator('#appView > .app-nav .nav-btn[data-view="team"]')).toHaveText(/조직·사업/);

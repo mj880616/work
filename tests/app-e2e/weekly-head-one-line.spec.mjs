@@ -14,7 +14,9 @@ const SHORT = /^\d{1,2}\.\d{1,2}–\d{1,2}(\.\d{1,2})?$/; // '11.23–29' · '11
 async function openWeekly(page, width) {
   await page.setViewportSize({ width, height: 860 });
   await openHome(page, { menuLayout: null, query: '?view=weekly' });
-  await expect(strip(page).locator('[data-view="weekly"]')).toHaveAttribute('aria-pressed', 'true');
+  // NAV-조직사업하위줄: PC 틀(761px~)은 큰 탭 바꾸기가 왼쪽 메뉴 하위 줄 — 칸 위 줄에 그린 탭이 없다.
+  if (width > 760) await expect(page.locator('#appView > .app-nav [data-nav-sub="team"] [data-view="weekly"]')).toHaveAttribute('aria-current', 'page');
+  else await expect(strip(page).locator('[data-view="weekly"]')).toHaveAttribute('aria-pressed', 'true');
   await expect(page.locator('#journalRoot [data-journal-weekly-root]')).toBeVisible();
 }
 // 한 줄: 날짜 글자의 세로 가운데가 큰 탭 [주간 보고]와 같은 줄(3px 안), 날짜는 탭 오른쪽.
@@ -50,7 +52,7 @@ async function expectNoOverflow(page) {
   expect(m.hit).toBeLessThanOrEqual(0);
 }
 
-for (const [width, short] of [[344, true], [412, true], [884, false]]) {
+for (const [width, short] of [[344, true], [412, true], [690, false]]) {
   test(`${width}px 주간 보고 머리 한 줄: 큰 탭 · ‹ 짧은 날짜 › · 이번 주면 [이번 주] 없음 · 지난주로 가면 생기고 누르면 돌아옴`, async ({ page }) => {
     const errors = [];
     page.on('pageerror', e => errors.push(e.message));
@@ -87,13 +89,29 @@ for (const [width, short] of [[344, true], [412, true], [884, false]]) {
   });
 }
 
-test('1280px PC는 지금 모양 그대로: 큰 탭 긴 이름 · 그 아래 줄에 긴 날짜 제목 · [이번 주] 늘 있음', async ({ page }) => {
+// NAV-조직사업하위줄: PC 틀(761px~ — 폴드 펼침 '화면 크기 작게' 884 포함)은 칸 위 큰 탭 줄이 없고(왼쪽 메뉴 하위 줄), 날짜 묶음은 그대로 한 줄·왼쪽부터.
+test('884px PC 틀: 큰 탭 줄 없음 · ‹ 짧은 날짜 › 한 줄 · 줄 왼쪽부터 · 넘침 없음', async ({ page }) => {
+  await openWeekly(page, 884);
+  await expect(strip(page).locator('button')).toHaveCount(0);
+  await expect(title(page)).toHaveText(SHORT);
+  const prev = page.locator('#journalRoot [data-journal-prev]'), next = page.locator('#journalRoot [data-journal-next]');
+  for (const other of [title(page), next]) {
+    await expect.poll(async () => {
+      const [a, b] = [await prev.boundingBox(), await other.boundingBox()];
+      return a && b ? Math.abs((a.y + a.height / 2) - (b.y + b.height / 2)) : 999;
+    }).toBeLessThanOrEqual(3);
+  }
+  const [p, panel] = [await prev.boundingBox(), await page.locator('#homeView').boundingBox()];
+  expect(p.x - panel.x).toBeLessThan(40); // 탭이 없으니 날짜 묶음이 오른쪽 끝에 홀로 붙지 않는다
+  await expectNoOverflow(page);
+});
+
+test('1280px PC: 큰 탭 줄 없음(왼쪽 메뉴 하위 줄) · 긴 날짜 제목 · [이번 주] 늘 있음', async ({ page }) => {
   await openWeekly(page, 1280);
-  await expect(strip(page).locator('button')).toHaveText(['조직 관리', '사업 관리', '주간 보고']);
+  await expect(strip(page).locator('button')).toHaveCount(0);
+  await expect(page.locator('#appView > .app-nav [data-nav-sub="team"] .nav-sub-btn')).toHaveText(['조직 관리', '사업 관리', '주간 보고']);
   await expect(title(page)).toHaveText(/\d+월 \d+일 ~ /);
   await expect(thisWeek(page)).toBeVisible();
-  const [t, d] = [await strip(page).locator('[data-view="weekly"]').boundingBox(), await title(page).boundingBox()];
-  expect(d.y).toBeGreaterThanOrEqual(t.y + t.height);
 });
 
 test('412px 처음 열 때 한 번에 최종 모양: 큰 탭 글자·날짜 글자·[이번 주] 없음이 처음부터 그대로', async ({ page }) => {

@@ -156,7 +156,11 @@ for(const width of [1440,390]){
     await expect(page.locator('#appView')).toHaveClass(/kptu-ui-ready/,{timeout:20000});
     await expect(menuText(page,'team',width)).toContainText('조직·사업',{timeout:20000});
     await page.evaluate(()=>window.KPTURouter.go('team',{source:'delegated'}));
-    await expect(page.locator('#teamView [data-orgbiz-tabs] :is(button:not([data-orgbiz-menu]),[data-orgbiz-menu] .orgbiz-name)')).toHaveText(['거래처·직원',width<=539?'사업':'사업 관리','주간 보고']); // ORG-탭안보기메뉴: PC 켜진 탭은 이름 + 지금 보기 · WEEKLY-머리한줄: 좁은 폭 기본 이름은 짧게(고친 이름은 그대로)
+    // NAV-조직사업하위줄: PC(761px~)는 왼쪽 메뉴 [조직·사업] 하위 줄이 큰 탭 이름(고친 이름 그대로), 칸 위 줄은 켜진 탭 보기 메뉴 하나.
+    if(width>760){
+      await expect(page.locator('#appView>.app-nav [data-nav-sub="team"] .nav-sub-btn')).toHaveText(['거래처·직원','사업 관리','주간 보고']);
+      await expect(page.locator('#teamView [data-orgbiz-tabs] [data-orgbiz-menu] .orgbiz-name')).toHaveText(['거래처·직원']); // ORG-탭안보기메뉴: PC 켜진 탭은 이름 + 지금 보기
+    }else await expect(page.locator('#teamView [data-orgbiz-tabs] button')).toHaveText(['거래처·직원',width<=539?'사업':'사업 관리','주간 보고']); // WEEKLY-머리한줄: 좁은 폭 기본 이름은 짧게(고친 이름은 그대로)
     expect(errors).toEqual([]);
   });
 }

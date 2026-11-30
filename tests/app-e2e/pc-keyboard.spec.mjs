@@ -15,7 +15,7 @@ test('⑤ PC 1280: 브라우저 탭 제목은 지금 화면 이름',async({page}
  // NAV-조직사업합침: [조직·사업] → 큰 탭 [사업 관리]. 탭 제목은 그 탭(화면) 이름.
  await nav(page).getByRole('link',{name:'조직·사업',exact:true}).click();await expect(page.locator('#teamView')).toBeVisible();
  await expect(page).toHaveTitle('조직 관리 · WORK ON+');
- await page.locator('#teamView [data-orgbiz-tabs] [data-view="meetings"]').click();await expect(page.locator('#meetingsView')).toBeVisible();
+ await nav(page).locator('[data-nav-sub="team"] [data-view="meetings"]').click();await expect(page.locator('#meetingsView')).toBeVisible(); // NAV-조직사업하위줄: PC는 왼쪽 메뉴 하위 줄
  await expect(page).toHaveTitle('사업 관리 · WORK ON+');
  await nav(page).getByRole('link',{name:'할 일',exact:true}).click();await expect(page.locator('#tasksView')).toBeVisible();
  await expect(page).toHaveTitle('할 일 · WORK ON+');
