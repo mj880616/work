@@ -45,7 +45,7 @@ const PAGE_BODY={
   backup:'<div id="psBackupPanel"></div>',
   drive:'<div id="psDriveFoldersPanel"></div>',
   mcp:'<div id="psMcpReadPanel"></div>',
-  account:'<div id="psAccountPanel"><div class="ps-account-actions" data-ps-account-rows></div><div data-ps-widget></div><div data-ps-account-delete></div></div>',
+  account:'<div id="psAccountPanel"><div class="ps-account-actions" data-ps-account-rows></div><div data-ps-widget></div><div data-ps-phone-words></div><div data-ps-account-delete></div></div>',
   status:'<div class="ps-status" id="psStatusPanel"></div>',
 };
 function installView(){
@@ -172,8 +172,8 @@ window.addEventListener('beforeunload',e=>{if($('#profileView')&&!$('#profileVie
 function renderAccountRows(allowed=window.__KPTU_MYSPACE_ALLOWED__){const box=$('#profileView [data-ps-account-rows]');if(!box||!sl)return;box.innerHTML=allowed?sl.groupHtml([sl.navRow({label:'내 공간',attrs:{id:'psMySpaceEntry','data-goto':'myspace'}})]):''}
 window.addEventListener('kptu:myspace-access',event=>renderAccountRows(event.detail?.allowed));
 // UI-업데이트기록입구: 업데이트 기록은 계정 메뉴 [업데이트 기록] 화면(release-notes-ui.js) 한 곳이다. 내 프로필에는 두지 않는다.
-// APP-폰앱새로 ③: 폰 앱에서만 '계정' 장에 폰 위젯 줄(phone-widget-line.js). 웹 브라우저에서는 아무것도 붙지 않는다.
-function installWidgetLine(){if(!/KPTUAndroid/i.test(navigator.userAgent||''))return;import('./phone-widget-line.js').then(m=>m.mountWidgetLine($('#profileView [data-ps-widget]'))).catch(()=>{})}
+// APP-폰앱새로 ③: 폰 앱에서만 '계정' 장에 폰 위젯 줄(phone-widget-line.js). S73-132: 같은 장에 '폰 사진 찾는 말 만들기' 스위치(phone-photo-words-line.js). 웹 브라우저에서는 아무것도 붙지 않는다.
+function installWidgetLine(){if(!/KPTUAndroid/i.test(navigator.userAgent||''))return;import('./phone-widget-line.js').then(m=>m.mountWidgetLine($('#profileView [data-ps-widget]'))).catch(()=>{});import('./phone-photo-words-line.js').then(m=>m.mountPhotoWordsLine($('#profileView [data-ps-phone-words]'))).catch(()=>{})}
 // HOME-업무일지홈: 마지막 수집 시각·AI 사용량(+ 글자 읽기 끝남 줄)은 '사용 현황' 장(profile-status.js, MULTI-다른담당자맞춤 ⑥).
 // 보일 줄이 하나도 없으면(운영자 기능이 없는 사람 — 서버 허용 표가 정함) 첫 화면에 '사용 현황' 줄이 없다.
 let statusMount=null;
