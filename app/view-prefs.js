@@ -19,7 +19,8 @@
 // 빠진 색(terracotta·sand·mugwort·rose·mustard) 이름이 서버에 남아 있으면 parsePrefs가 그 칸만 버려 기본(ink, 먹)으로 보이고, 다른 칸을 저장할 때 다시 쓰지 않는다.
 import {PICK_TONE_IDS} from './pick-tone-model.mjs';
 import {noteOpenOk} from './note-open-model.mjs';
-export const THEMES = Object.freeze(['olive', 'navy', 'ink', 'lavender', 'teal', 'sky', 'mint', 'coral', 'lemon', 'red']);
+// THEME-흙빛·탭색(사용자 2026-11-30): 고르는 창 차례 그대로. 뺀 이름(lavender·sky·mint·coral·lemon·red)은 parsePrefs가 버려 기본(먹)으로 보이고 다음 저장 때 서버 값이 바뀐다.
+export const THEMES = Object.freeze(['olive', 'khaki', 'army', 'beige', 'sage', 'mocha', 'navy', 'ink', 'teal']);
 export const DEFAULT_THEME = 'ink'; // S67-64: 기본 색은 먹(명진 2026-11-21)
 export const CALENDAR_VIEWS = Object.freeze(['list', 'week', 'month']);
 export const QUICK_MODES = Object.freeze(['update', 'task']);

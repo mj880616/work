@@ -32,7 +32,3 @@
 .account-delete-dialog .acd-foot{border-top:1px solid var(--kptu-border)}
 .account-delete-dialog .acd-foot .status{margin:0;font-size:12px;flex:1;min-width:0}
 .account-delete-dialog .acd-foot .status.error{color:var(--kptu-danger)}
-/* VIEW-탭거르기통일: '탭·거르기 바탕색' 장 — 미리 보기 한 줄(공용 ⑤ 탭 + ▾ 상자)과 색 칸 줄. 모양은 공용 부품, 여기는 자리만. */
-#profileView .pt-row{flex-wrap:wrap}
-#profileView .pt-preview{display:flex;flex-wrap:wrap;align-items:center;gap:var(--ds-button-gap)}
-#profileView .pt-swatches{gap:var(--ds-chip-row-gap)}
