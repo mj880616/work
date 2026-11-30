@@ -236,14 +236,15 @@
 .photo-info-dialog .pi-words[hidden]{display:none}
 .photo-info-dialog .pi-words-lab{margin:0;font-size:var(--ds-text-meta);font-weight:var(--ds-weight-regular);color:var(--kptu-muted)}
 .photo-info-dialog .pi-chips{display:flex;flex-wrap:wrap;align-items:center;gap:var(--ds-chip-row-gap)}
-.photo-info-dialog .pi-chip{display:inline-flex;align-items:center;min-height:var(--ds-chip-row-height);border-radius:var(--ds-chip-radius);font-size:var(--ds-text-meta);overflow:hidden}
+.photo-info-dialog .pi-chip{display:inline-flex;align-items:center;height:var(--ds-chip-row-height);border-radius:var(--ds-chip-radius);font-size:var(--ds-text-meta);overflow:hidden}
 .photo-info-dialog .pi-chip.me{background:var(--kptu-primary-soft);border:1px solid color-mix(in srgb,var(--kptu-primary) 35%,transparent);color:var(--kptu-primary-ink,var(--kptu-ink))}
 .photo-info-dialog .pi-chip.auto{background:transparent;border:1px dashed color-mix(in srgb,var(--kptu-primary) 45%,transparent);color:var(--kptu-ink)}
-.photo-info-dialog .pi-chip button{border:0;background:none;color:inherit;font:inherit;padding:0 2px;min-height:var(--ds-chip-row-height);cursor:pointer}
+/* 칩 안 단추는 공용 ⑥ 아이콘 단추(선·바탕 없음). 높이는 칩(span)이 정하고 넘치는 위아래는 칩이 자른다(글자는 가운데). */
+.photo-info-dialog .pi-chips .icon-btn{width:auto;display:inline-flex;align-items:center;padding:0 2px;font-size:var(--ds-text-meta);color:inherit;cursor:pointer}
 .photo-info-dialog .pi-chip .pi-chip-word{padding-left:var(--ds-chip-row-pad-x)}
 .photo-info-dialog .pi-chip .pi-chip-word em{font-style:normal;font-size:var(--ds-text-meta);color:var(--kptu-muted);margin-right:3px;opacity:.85}
 .photo-info-dialog .pi-chip .pi-chip-x{padding-right:var(--ds-chip-row-pad-x);color:var(--kptu-muted)}
-.photo-info-dialog .pi-chip-add{border:0;background:none;color:var(--kptu-primary-text,var(--kptu-primary));font-size:var(--ds-text-meta);padding:0 4px;min-height:var(--ds-chip-row-height);cursor:pointer}
+.photo-info-dialog .pi-chips .pi-chip-add{padding:0 4px;color:var(--kptu-primary-text,var(--kptu-primary))}
 .photo-info-dialog .pi-chip-input{font-size:var(--ds-text-meta);min-height:var(--ds-chip-row-height);padding:0 var(--ds-chip-row-pad-x);border:1px solid var(--kptu-primary);border-radius:var(--ds-chip-radius);background:var(--kptu-surface);color:var(--kptu-ink);width:9em;max-width:100%}
 .photo-info-dialog .pi-words-hint{margin:0;font-size:var(--ds-text-meta);color:var(--kptu-muted)}
 .photo-info-dialog .pi-words-hint:empty{display:none}

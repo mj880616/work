@@ -105,8 +105,8 @@ function paintWords() {
   if (w.failed) { box.innerHTML = `<span class="pi-no">${esc(w.failed)}</span>`; hint.textContent = ''; return; }
   const input = (id, value = '') => `<input type="text" class="pi-chip-input" data-pi-word-input="${esc(id)}" value="${esc(value)}" maxlength="${id === 'new' ? 200 : 30}" autocomplete="off" enterkeyhint="done" aria-label="${id === 'new' ? (w.many ? '모든 사진에 추가할 찾는 말' : '추가할 찾는 말') : '찾는 말 수정'}">`;
   const chips = w.many ? '' : chipsOf(w.rows).map(r => (w.edit === r.id ? input(r.id, r.word)
-    : `<span class="pi-chip ${r.origin === 'auto' ? 'auto' : 'me'}"><button type="button" class="pi-chip-word" data-pi-word-edit="${esc(r.id)}" aria-label="${esc(chipName(r))}, 수정">${r.origin === 'auto' ? '<em>자동</em>' : ''}${esc(r.word)}</button><button type="button" class="pi-chip-x" data-pi-word-del="${esc(r.id)}" aria-label="${esc(chipName(r))}, 삭제">×</button></span>`)).join('');
-  box.innerHTML = chips + (w.edit === 'new' ? input('new') : `<button type="button" class="pi-chip-add" data-pi-word-add>+ ${w.many ? '모두에 추가' : '추가'}</button>`);
+    : `<span class="pi-chip ${r.origin === 'auto' ? 'auto' : 'me'}"><button type="button" class="icon-btn pi-chip-word" data-pi-word-edit="${esc(r.id)}" aria-label="${esc(chipName(r))}, 수정">${r.origin === 'auto' ? '<em>자동</em>' : ''}${esc(r.word)}</button><button type="button" class="icon-btn pi-chip-x" data-pi-word-del="${esc(r.id)}" aria-label="${esc(chipName(r))}, 삭제">×</button></span>`)).join('');
+  box.innerHTML = chips + (w.edit === 'new' ? input('new') : `<button type="button" class="icon-btn pi-chip-add" data-pi-word-add>+ ${w.many ? '모두에 추가' : '추가'}</button>`);
   hint.textContent = w.many ? `선택한 ${w.items.length}장 모두에 추가해요 · 삭제·수정은 한 장씩`
     : w.rows.some(r => r.origin === 'auto') ? '칩을 누르면 수정 · × 삭제 · 삭제한 자동 말은 다시 붙지 않아요'
       : '아직 자동으로 찾은 말이 없어요 · 칩을 누르면 수정 · × 삭제';
