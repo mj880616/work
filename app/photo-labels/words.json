@@ -1,0 +1,641 @@
+{
+ "version": 1,
+ "note": "ML Kit 이미지 라벨링 기본 모델의 영어 라벨 → 한국어 찾는 말. 표에 없는 라벨은 붙이지 않는다. 설계 docs/design/photo-search-index.md 4-3절.",
+ "minScore": 0.7,
+ "maxPerPhoto": 5,
+ "labels": [
+  {
+   "en": "Dog",
+   "ko": "개",
+   "also": [
+    "강아지",
+    "멍멍이"
+   ]
+  },
+  {
+   "en": "Cat",
+   "ko": "고양이",
+   "also": [
+    "냥이"
+   ]
+  },
+  {
+   "en": "Bird",
+   "ko": "새"
+  },
+  {
+   "en": "Fish",
+   "ko": "물고기",
+   "also": [
+    "생선"
+   ]
+  },
+  {
+   "en": "Horse",
+   "ko": "말"
+  },
+  {
+   "en": "Butterfly",
+   "ko": "나비"
+  },
+  {
+   "en": "Insect",
+   "ko": "곤충",
+   "also": [
+    "벌레"
+   ]
+  },
+  {
+   "en": "Pet",
+   "ko": "반려동물"
+  },
+  {
+   "en": "Flower",
+   "ko": "꽃"
+  },
+  {
+   "en": "Plant",
+   "ko": "식물"
+  },
+  {
+   "en": "Tree",
+   "ko": "나무"
+  },
+  {
+   "en": "Leaf",
+   "ko": "나뭇잎",
+   "also": [
+    "잎"
+   ]
+  },
+  {
+   "en": "Grass",
+   "ko": "풀",
+   "also": [
+    "잔디"
+   ]
+  },
+  {
+   "en": "Garden",
+   "ko": "정원"
+  },
+  {
+   "en": "Forest",
+   "ko": "숲"
+  },
+  {
+   "en": "Mountain",
+   "ko": "산"
+  },
+  {
+   "en": "Sky",
+   "ko": "하늘"
+  },
+  {
+   "en": "Cloud",
+   "ko": "구름"
+  },
+  {
+   "en": "Sunset",
+   "ko": "노을",
+   "also": [
+    "해질녘"
+   ]
+  },
+  {
+   "en": "Rainbow",
+   "ko": "무지개"
+  },
+  {
+   "en": "Moon",
+   "ko": "달"
+  },
+  {
+   "en": "Night",
+   "ko": "밤",
+   "also": [
+    "야경"
+   ]
+  },
+  {
+   "en": "Snow",
+   "ko": "눈"
+  },
+  {
+   "en": "Ice",
+   "ko": "얼음"
+  },
+  {
+   "en": "Beach",
+   "ko": "해변",
+   "also": [
+    "바닷가"
+   ]
+  },
+  {
+   "en": "Sea",
+   "ko": "바다"
+  },
+  {
+   "en": "Lake",
+   "ko": "호수"
+  },
+  {
+   "en": "River",
+   "ko": "강"
+  },
+  {
+   "en": "Waterfall",
+   "ko": "폭포"
+  },
+  {
+   "en": "Desert",
+   "ko": "사막"
+  },
+  {
+   "en": "Food",
+   "ko": "음식"
+  },
+  {
+   "en": "Lunch",
+   "ko": "점심"
+  },
+  {
+   "en": "Cake",
+   "ko": "케이크"
+  },
+  {
+   "en": "Bread",
+   "ko": "빵"
+  },
+  {
+   "en": "Pizza",
+   "ko": "피자"
+  },
+  {
+   "en": "Sushi",
+   "ko": "초밥",
+   "also": [
+    "스시"
+   ]
+  },
+  {
+   "en": "Noodle",
+   "ko": "국수",
+   "also": [
+    "면"
+   ]
+  },
+  {
+   "en": "Cheeseburger",
+   "ko": "햄버거",
+   "also": [
+    "버거"
+   ]
+  },
+  {
+   "en": "Bento",
+   "ko": "도시락"
+  },
+  {
+   "en": "Coffee",
+   "ko": "커피"
+  },
+  {
+   "en": "Juice",
+   "ko": "주스"
+  },
+  {
+   "en": "Wine",
+   "ko": "와인",
+   "also": [
+    "포도주"
+   ]
+  },
+  {
+   "en": "Cookie",
+   "ko": "쿠키",
+   "also": [
+    "과자"
+   ]
+  },
+  {
+   "en": "Dessert",
+   "ko": "디저트",
+   "also": [
+    "후식"
+   ]
+  },
+  {
+   "en": "Candy",
+   "ko": "사탕"
+  },
+  {
+   "en": "Fruit",
+   "ko": "과일"
+  },
+  {
+   "en": "Vegetable",
+   "ko": "채소",
+   "also": [
+    "야채"
+   ]
+  },
+  {
+   "en": "Cup",
+   "ko": "컵"
+  },
+  {
+   "en": "Baby",
+   "ko": "아기"
+  },
+  {
+   "en": "Smile",
+   "ko": "웃음"
+  },
+  {
+   "en": "Selfie",
+   "ko": "셀카"
+  },
+  {
+   "en": "Crowd",
+   "ko": "사람들",
+   "also": [
+    "군중"
+   ]
+  },
+  {
+   "en": "Team",
+   "ko": "단체",
+   "also": [
+    "팀"
+   ]
+  },
+  {
+   "en": "Event",
+   "ko": "행사"
+  },
+  {
+   "en": "Concert",
+   "ko": "공연",
+   "also": [
+    "콘서트"
+   ]
+  },
+  {
+   "en": "Stadium",
+   "ko": "경기장"
+  },
+  {
+   "en": "Graduation",
+   "ko": "졸업"
+  },
+  {
+   "en": "Wedding",
+   "ko": "결혼식"
+  },
+  {
+   "en": "Christmas",
+   "ko": "크리스마스"
+  },
+  {
+   "en": "Fireworks",
+   "ko": "불꽃놀이"
+  },
+  {
+   "en": "Bonfire",
+   "ko": "모닥불"
+  },
+  {
+   "en": "Balloon",
+   "ko": "풍선"
+  },
+  {
+   "en": "Circus",
+   "ko": "서커스"
+  },
+  {
+   "en": "Building",
+   "ko": "건물"
+  },
+  {
+   "en": "Skyscraper",
+   "ko": "고층 건물",
+   "also": [
+    "빌딩"
+   ]
+  },
+  {
+   "en": "Church",
+   "ko": "교회"
+  },
+  {
+   "en": "Temple",
+   "ko": "절",
+   "also": [
+    "사찰"
+   ]
+  },
+  {
+   "en": "Bridge",
+   "ko": "다리"
+  },
+  {
+   "en": "Tower",
+   "ko": "탑"
+  },
+  {
+   "en": "Castle",
+   "ko": "성"
+  },
+  {
+   "en": "Factory",
+   "ko": "공장"
+  },
+  {
+   "en": "Park",
+   "ko": "공원"
+  },
+  {
+   "en": "Road",
+   "ko": "도로",
+   "also": [
+    "길"
+   ]
+  },
+  {
+   "en": "Car",
+   "ko": "자동차",
+   "also": [
+    "차"
+   ]
+  },
+  {
+   "en": "Bus",
+   "ko": "버스"
+  },
+  {
+   "en": "Train",
+   "ko": "기차",
+   "also": [
+    "열차"
+   ]
+  },
+  {
+   "en": "Bicycle",
+   "ko": "자전거"
+  },
+  {
+   "en": "Motorcycle",
+   "ko": "오토바이"
+  },
+  {
+   "en": "Boat",
+   "ko": "배",
+   "also": [
+    "보트"
+   ]
+  },
+  {
+   "en": "Airplane",
+   "ko": "비행기"
+  },
+  {
+   "en": "Tractor",
+   "ko": "트랙터"
+  },
+  {
+   "en": "Room",
+   "ko": "방"
+  },
+  {
+   "en": "Bedroom",
+   "ko": "침실"
+  },
+  {
+   "en": "Kitchen",
+   "ko": "부엌",
+   "also": [
+    "주방"
+   ]
+  },
+  {
+   "en": "Bathroom",
+   "ko": "욕실",
+   "also": [
+    "화장실"
+   ]
+  },
+  {
+   "en": "Desk",
+   "ko": "책상"
+  },
+  {
+   "en": "Chair",
+   "ko": "의자"
+  },
+  {
+   "en": "Couch",
+   "ko": "소파"
+  },
+  {
+   "en": "Bench",
+   "ko": "벤치"
+  },
+  {
+   "en": "Sink",
+   "ko": "싱크대",
+   "also": [
+    "세면대"
+   ]
+  },
+  {
+   "en": "Aquarium",
+   "ko": "수족관"
+  },
+  {
+   "en": "Statue",
+   "ko": "동상",
+   "also": [
+    "조각상"
+   ]
+  },
+  {
+   "en": "Porcelain",
+   "ko": "도자기"
+  },
+  {
+   "en": "Toy",
+   "ko": "장난감"
+  },
+  {
+   "en": "Comics",
+   "ko": "만화"
+  },
+  {
+   "en": "Book",
+   "ko": "책"
+  },
+  {
+   "en": "Paper",
+   "ko": "종이",
+   "also": [
+    "문서"
+   ]
+  },
+  {
+   "en": "Poster",
+   "ko": "포스터"
+  },
+  {
+   "en": "Screenshot",
+   "ko": "화면 캡처",
+   "also": [
+    "스크린샷"
+   ]
+  },
+  {
+   "en": "Computer",
+   "ko": "컴퓨터"
+  },
+  {
+   "en": "Mobile phone",
+   "ko": "휴대폰",
+   "also": [
+    "핸드폰"
+   ]
+  },
+  {
+   "en": "Television",
+   "ko": "텔레비전",
+   "also": [
+    "티비"
+   ]
+  },
+  {
+   "en": "Camera",
+   "ko": "카메라"
+  },
+  {
+   "en": "Clock",
+   "ko": "시계"
+  },
+  {
+   "en": "Flag",
+   "ko": "깃발"
+  },
+  {
+   "en": "Map",
+   "ko": "지도"
+  },
+  {
+   "en": "Umbrella",
+   "ko": "우산"
+  },
+  {
+   "en": "Bag",
+   "ko": "가방"
+  },
+  {
+   "en": "Handbag",
+   "ko": "핸드백"
+  },
+  {
+   "en": "Hat",
+   "ko": "모자"
+  },
+  {
+   "en": "Jacket",
+   "ko": "재킷",
+   "also": [
+    "외투"
+   ]
+  },
+  {
+   "en": "Jeans",
+   "ko": "청바지"
+  },
+  {
+   "en": "Dress",
+   "ko": "원피스",
+   "also": [
+    "드레스"
+   ]
+  },
+  {
+   "en": "Shoe",
+   "ko": "신발"
+  },
+  {
+   "en": "Sunglasses",
+   "ko": "선글라스"
+  },
+  {
+   "en": "Glasses",
+   "ko": "안경"
+  },
+  {
+   "en": "Beard",
+   "ko": "수염"
+  },
+  {
+   "en": "Tights",
+   "ko": "스타킹"
+  },
+  {
+   "en": "Swimwear",
+   "ko": "수영복"
+  },
+  {
+   "en": "Musical instrument",
+   "ko": "악기"
+  },
+  {
+   "en": "Guitar",
+   "ko": "기타"
+  },
+  {
+   "en": "Piano",
+   "ko": "피아노"
+  },
+  {
+   "en": "Sports",
+   "ko": "운동",
+   "also": [
+    "스포츠"
+   ]
+  },
+  {
+   "en": "Soccer",
+   "ko": "축구"
+  },
+  {
+   "en": "Swimming",
+   "ko": "수영"
+  },
+  {
+   "en": "Pool",
+   "ko": "수영장"
+  },
+  {
+   "en": "Rafting",
+   "ko": "래프팅"
+  },
+  {
+   "en": "Skiing",
+   "ko": "스키"
+  },
+  {
+   "en": "Sled",
+   "ko": "썰매"
+  },
+  {
+   "en": "Iceberg",
+   "ko": "빙산"
+  },
+  {
+   "en": "Shipwreck",
+   "ko": "난파선"
+  }
+ ]
+}
