@@ -18,7 +18,8 @@ import { claimGesture } from './gesture-claim.js';
 //   role=separator with aria-valuenow (the share left of the boundary, in %).
 // S73-119 칸폭끌기 폴드 손가락(사용자 요청 "업무 자료에 그 손으로 드래그해서 폭 조절하는 게 안 되네 … 조절 안 되는 곳도 있는지 확인해서"):
 //   손가락 기준을 표 머리 칸 손잡이(col-resize.js, 짝 부품)와 같게 맞춘다 — 화면마다 따로 고치지 않고 여기 한 곳에서.
-//   ① 잡는 범위 24px(손가락 크기). 예전에는 칸 사이 틈(8~12px)만큼이라 손가락 끝이 조금만 비껴도 칸 안 글을 눌렀다.
+//   ① 손가락 화면(pointer:coarse)에서 잡는 범위 24px(손가락 크기). 예전에는 칸 사이 틈(8~12px)만큼이라 손가락 끝이 조금만 비껴도 칸 안 글을 눌렀다.
+//      마우스 화면은 그대로 12px — 넓히면 칸 끝에 대고 끌어 굴리기(drag-edge-scroll.js, 결정 D3)의 끝 자리를 손잡이가 가렸다.
 //   ② 손가락 화면(hover 없음)에서는 경계 금이 늘 옅게 보인다(마우스 화면은 지금처럼 올렸을 때만). 어디를 잡을지 보여야 잡는다.
 //   ③ 손가락 두 번 톡 = 기본 자리를 이 부품이 직접 센다(dblclick에 기대지 않음 — 표 머리 칸·높이 손잡이와 같은 방식). 3px 안 떨림은 끌기가 아니라 톡.
 //   ④ 손잡이를 잡은 손가락은 다른 손짓이 가져가지 않는다. 원인(사실): [파일] 하위 탭 줄(업무 자료·브리핑 룸, 폴드 펼침 폰 틀)과
@@ -36,7 +37,8 @@ import { claimGesture } from './gesture-claim.js';
 //      (읽을 거리 탭·저장한 글 칩·노트 보기)는 경계를 끌어도 탭을 넘겼다(사실: 폴드 700·884 읽을 거리). 그 밀기들은 모두 손을 뗄 때
 //      claimedSince를 물으므로 여기 한 줄로 함께 막힌다. 칸 너비·높이 손잡이(col-resize.js·height-resize.js)도 같은 표에 적는다.
 //   ⑧ 끌기는 잡은 자리를 유지한다(손잡이가 넓어져 경계에서 몇 px 떨어진 곳을 잡아도 첫 움직임에 경계가 손가락으로 튀지 않음).
-const DEFAULT_RATIO=1/3,STEP=0.02,GRIP=24,SLOP=3;
+const DEFAULT_RATIO=1/3,STEP=0.02,GRIP=12,GRIP_TOUCH=24,SLOP=3;
+const coarse=()=>!!window.matchMedia?.('(pointer:coarse)').matches;
 const mounted=new WeakMap();
 // Screens asked to mount while not in the multi-column layout; retried when the window size changes (the screen's own active()
 // decides, so a screen that starts its columns below PC width — the unfolded Fold — needs no width rule here). One listener.
@@ -200,11 +202,11 @@ export function mountSplitResize(o){
   }
   function position(){
     const on=!!o.active?.();if(!on){handles.forEach(h=>{h.hidden=true});return}
-    const box=container.getBoundingClientRect();
+    const box=container.getBoundingClientRect(),least=coarse()?GRIP_TOUCH:GRIP;
     handles.forEach((h,i)=>{
       const left=cols[i].el?.(),right=cols[i+1].el?.(),edge=left&&right?boundaryOf(left.getBoundingClientRect(),right.getBoundingClientRect()):null;
       h.hidden=!edge;if(!edge)return; // ⑥ 두 칸이 나란할 때만
-      const w=Math.max(GRIP,edge.span),top=Math.max(0,edge.top-box.top);
+      const w=Math.max(least,edge.span),top=Math.max(0,edge.top-box.top);
       // Left as a share of the grid width, so a position left over from a wider layout (before the next frame hides it) can never
       // reach past the grid's right edge and make the page scroll sideways.
       const share=box.width>0?Math.min(0.98,Math.max(0,(edge.mid-box.left)/box.width)):0;
