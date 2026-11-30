@@ -1,6 +1,6 @@
 import {test,expect} from '@playwright/test';
 import {openHome} from './helpers/home-entry.mjs';
-import {basketKindButton} from './helpers/basket-kind.mjs';
+import {basketKindButton, openForget } from './helpers/basket-kind.mjs';
 
 // INBOX-상대약속(S52-20: 정리함 한 목록 처리 전 맨 아래): 정리함 shows the counterpart promise the radar's finding returned, with [원장으로] (same text as the PC home card's
 // [원장으로 복사]). It is not counted in [챙길 것 n] and nothing is written. Supabase REST and ai-assist are the only synthetic parts.
@@ -24,7 +24,7 @@ for(const width of [390,1280])test(`상대 약속 줄 and [원장으로] in 정�
   return route.fulfill({json:{ok:true,kind:'todo_radar',added:0,found:0,partial:false,checked_at:'2026-10-06T01:00:00Z',promises:[promise]}});
  });
  await page.reload();await expect(page.locator('#appView')).toHaveClass(/kptu-ui-ready/,{timeout:20000});
- await basketKindButton(page,'memo').click();
+ await openForget(page);
  await expect(page.locator('#basketView')).toBeVisible();
  // S52-20: 정리함 한 목록의 처리 전 맨 아래, 같은 줄 부품(출처 꼬리표 '상대 약속 · AI 제안'(S61-11), 버튼은 [원장으로] 하나).
  const row=page.locator('#basketView [data-inbox-promise]');
