@@ -197,7 +197,8 @@ test('폰 412: 지금 모양 그대로 — [목록|전체 표] 줄 있고, 큰 �
   await openTeam(page, 412);
   const team = tab(page, '#teamView', 'team');
   await expect(page.locator('#soTeamTabs')).toBeVisible();
-  await expect(team).toHaveText('조직 관리');
+  await expect(team).toHaveText('조직'); // WEEKLY-머리한줄: 좁은 폭은 짧은 이름, 읽기 이름은 긴 이름
+  await expect(team).toHaveAccessibleName('조직 관리');
   await expect(team).not.toHaveAttribute('aria-haspopup', /.+/);
   await team.click();
   await expect(page.locator(MENU)).toBeHidden();
