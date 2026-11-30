@@ -269,6 +269,8 @@ class MainActivity : ComponentActivity() {
         RecordHub.changed = { AppUpdater.poke(applicationContext) }
         AppUpdater.listener = updateListener
         BackUpload.listener = upListener
+        // S73-132 PHOTO-찾는말 ④: 폰 사진 찾는 말 만들기(기본 켬) 주기 작업을 맞춘다(켜져 있으면 걸고, 꺼져 있으면 지움).
+        WidgetGuard.run { PhotoWords.sync(applicationContext) }
 
         // targetSdk 35부터 화면 끝까지 그린다. 바 자리는 앱이 비우고 웹 바탕색으로 칠한다.
         WindowCompat.setDecorFitsSystemWindows(window, false)
@@ -351,6 +353,7 @@ class MainActivity : ComponentActivity() {
                 else if (data == "pull:on" || data == "pull:off") pullOn = data == "pull:on"
                 else if (data.startsWith("reopen:")) onReopenMessage(data, reply)
                 else if (data.startsWith("update:")) onUpdateMessage(data, reply)
+                else if (data.startsWith("words:")) onPhotoWordsMessage(data, reply)
             }
         }
 
@@ -742,6 +745,30 @@ class MainActivity : ComponentActivity() {
                 }.apply { isDaemon = true }.start()
             }
         }
+    }
+
+    /**
+     * S73-132: 내 프로필 '폰 사진 찾는 말 만들기' 줄(app/phone-photo-words-line.js)과 주고받는다. 허용 Origin 최상위 화면만 이 다리를 본다.
+     * words:state → 상태 글, words:on / words:off → 스위치를 바꾸고 상태 글. 상태 글에는 켬·준비·장수만 있다(사진·낱말 없음).
+     */
+    private fun onPhotoWordsMessage(data: String, reply: JavaScriptReplyProxy) {
+        val on = when (data) {
+            "words:state" -> null
+            "words:on" -> true
+            "words:off" -> false
+            else -> return
+        }
+        val app = applicationContext
+        Thread {
+            if (on != null && PhotoWords.available) WidgetGuard.run { PhotoWords.setOn(app, on) }
+            val text = WidgetGuard.get { PhotoWords.stateMessage(app) } ?: PhotoWordsRules.NONE_MESSAGE
+            runOnUiThread {
+                if (alive) try {
+                    reply.postMessage(text)
+                } catch (_: Exception) {
+                }
+            }
+        }.apply { isDaemon = true }.start()
     }
 
     private fun notifyWidgetStatus() {

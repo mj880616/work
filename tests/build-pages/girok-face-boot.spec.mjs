@@ -81,7 +81,9 @@ test('girok 빌드: 이름·manifest·아이콘은 WORK ON+, 메뉴 이름은 �
   await page.evaluate(() => window.KPTURouter.go('meetings'));
   await expect(page).toHaveTitle('사업 관리 · WORK ON+');
   await expect(page.locator('[data-topline-where] li').first()).toHaveText('조직·사업');
-  await expect(page.locator('#meetingsView [data-orgbiz-tabs] :is(button:not([data-orgbiz-menu]),[data-orgbiz-menu] .orgbiz-name)')).toHaveText(['조직 관리', '사업 관리', '주간 보고']); // ORG-탭안보기메뉴: PC 켜진 탭은 이름 + 지금 보기
+  // NAV-조직사업하위줄: PC는 왼쪽 메뉴 [조직·사업] 하위 줄이 큰 탭 이름(girok 빌드에서도 '#tab' 자리 이름), 칸 위 줄은 켜진 탭 보기 메뉴 하나.
+  await expect(page.locator('#appNav [data-nav-sub="team"] .nav-sub-btn')).toHaveText(['조직 관리', '사업 관리', '주간 보고']);
+  await expect(page.locator('#meetingsView [data-orgbiz-tabs] [data-orgbiz-menu] .orgbiz-name')).toHaveText(['사업 관리']); // ORG-탭안보기메뉴: PC 켜진 탭은 이름 + 지금 보기
   await page.evaluate(() => window.KPTURouter.go('team'));
   await expect(page).toHaveTitle('조직 관리 · WORK ON+');
   const manifest = await (await page.request.get(origin + '/app/windows-manifest.json')).json();
@@ -132,7 +134,9 @@ test('girok 빌드 + 고친 이름(지금 화면 이름 15칸): 앱 바탕·메�
   await expect(page.locator('.topbar .brand span')).toHaveText('WORK ON+');
   // 앱 바탕(index.html, 빌드가 girok 글자로 바꾼 자리): 메뉴·아래 막대·사업영역 창·자료실 걸러보기.
   await expect(page.locator('#appNav .nav-btn[data-view="team"]')).toHaveText('조직·사업'); // NAV-조직사업합침
-  await expect(page.locator('#teamView [data-orgbiz-tabs] :is(button:not([data-orgbiz-menu]),[data-orgbiz-menu] .orgbiz-name)')).toHaveText(['조직 관리', '사업 관리', '주간 보고']); // ORG-탭안보기메뉴: PC 켜진 탭은 이름 + 지금 보기
+  // NAV-조직사업하위줄: PC는 왼쪽 메뉴 [조직·사업] 하위 줄이 큰 탭 이름(girok 빌드에서도 '#tab' 자리 이름), 칸 위 줄은 켜진 탭 보기 메뉴 하나.
+  await expect(page.locator('#appNav [data-nav-sub="team"] .nav-sub-btn')).toHaveText(['조직 관리', '사업 관리', '주간 보고']);
+  await expect(page.locator('#teamView [data-orgbiz-tabs] [data-orgbiz-menu] .orgbiz-name')).toHaveText(['조직 관리']); // ORG-탭안보기메뉴: PC 켜진 탭은 이름 + 지금 보기
   await expect(page.locator('#areaWindowTitle')).toHaveText('사업영역 관리');
   await expect(page.locator('.area-window-back')).toHaveAttribute('aria-label', '사업 관리로 돌아가기');
   await expect(page.locator('#projectsView')).toHaveAttribute('aria-label', '사업영역 목록');
@@ -165,7 +169,9 @@ test('girok 빌드 + 고친 이름 없음: 메뉴·화면 이름이 WORK ON+ 기
   await page.evaluate(() => window.KPTURouter.go('team'));
   await settle(page, 'team');
   await expect(page).toHaveTitle('조직 관리 · WORK ON+');
-  await expect(page.locator('#teamView [data-orgbiz-tabs] :is(button:not([data-orgbiz-menu]),[data-orgbiz-menu] .orgbiz-name)')).toHaveText(['조직 관리', '사업 관리', '주간 보고']); // ORG-탭안보기메뉴: PC 켜진 탭은 이름 + 지금 보기
+  // NAV-조직사업하위줄: PC는 왼쪽 메뉴 [조직·사업] 하위 줄이 큰 탭 이름(girok 빌드에서도 '#tab' 자리 이름), 칸 위 줄은 켜진 탭 보기 메뉴 하나.
+  await expect(page.locator('#appNav [data-nav-sub="team"] .nav-sub-btn')).toHaveText(['조직 관리', '사업 관리', '주간 보고']);
+  await expect(page.locator('#teamView [data-orgbiz-tabs] [data-orgbiz-menu] .orgbiz-name')).toHaveText(['조직 관리']); // ORG-탭안보기메뉴: PC 켜진 탭은 이름 + 지금 보기
   await noUnionWords(page, 'PC team (고친 이름 없음)');
 });
 

@@ -5,6 +5,10 @@ import { expect } from '@playwright/test';
 
 // 홈과 주간 보고 사이에는 전환 단추가 없다. 메뉴로 들어가면 홈은 오늘·주간 보고는 이번 주다(journal.js enter). 보던 날을 이어 가야 하는 시험은
 // 앱의 '그 주/그날로 열기' 길(사업 보고 [주간 보고에서 보기]·검색 결과 줄과 같은 화면 열기 → KPTUJournal.showWeek·show)로 오간다 — 주소에 적힌 날(day)이 있을 때만.
+// NAV-조직사업하위줄: PC 틀(761px~)은 큰 탭 바꾸기가 왼쪽 메뉴 [조직·사업] 하위 줄이라 칸 위에 [주간 보고] 탭이 없다 — 켜진 표시는 그 하위 줄에서 본다.
+const weeklyMark = async page => (await page.evaluate(() => matchMedia('(min-width:761px)').matches)
+  ? expect(page.locator('#appView > .app-nav [data-nav-sub="team"] [data-view="weekly"]')).toHaveAttribute('aria-current', 'page')
+  : expect(page.locator('#homeView [data-orgbiz-tabs] [data-view="weekly"]')).toHaveAttribute('aria-pressed', 'true'));
 const shownDay = page => page.evaluate(() => new URL(location.href).searchParams.get('day'));
 
 /** [조직·사업] › [주간 보고]를 연다(이미 그 화면이면 그대로). 홈에서 다른 날을 보던 중이면 그 주로(showWeek), 아니면 메뉴와 같은 라우터 길(이번 주). */
@@ -21,7 +25,7 @@ export async function openWeeklyTab(page) {
     const at = new Date(`${day}T00:00:00Z`); at.setUTCDate(at.getUTCDate() - ((at.getUTCDay() + 6) % 7));
     await expect(page.locator('#journalRoot [data-journal-weekly-title]')).toContainText(`${at.getUTCMonth() + 1}월 ${at.getUTCDate()}일`);
   }
-  await expect(page.locator('#homeView [data-orgbiz-tabs] [data-view="weekly"]')).toHaveAttribute('aria-pressed', 'true');
+  await weeklyMark(page);
   await expect(page.locator('#journalRoot')).toHaveAttribute('data-journal-mode', 'week');
 }
 
@@ -41,6 +45,6 @@ export async function openDayHome(page) {
 
 /** 주간 보고 탭이 켜졌는지(옛 '[주간 보고] 단추 aria-pressed=true' 자리). */
 export async function expectWeeklyTab(page) {
-  await expect(page.locator('#homeView [data-orgbiz-tabs] [data-view="weekly"]')).toHaveAttribute('aria-pressed', 'true');
+  await weeklyMark(page);
   await expect(page.locator('#journalRoot')).toHaveAttribute('data-journal-mode', 'week');
 }
