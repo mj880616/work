@@ -2076,7 +2076,7 @@ button.ds-chip:is([aria-pressed="true"],[aria-checked="true"]){ color:var(--ds-s
   padding:var(--ds-seg-hit) 0; border:0; border-radius:0; outline:0; box-shadow:none; background:transparent;
   overflow-x:auto; overflow-y:hidden; overscroll-behavior-x:contain; scrollbar-width:none; }
 .ds-seg button.ds-seg-btn{ position:relative; box-sizing:border-box; display:inline-flex; align-items:center; justify-content:center; gap:var(--ds-chip-row-gap); flex:none;
-  width:auto; min-width:var(--kptu-touch-target,44px); height:var(--ds-compact-height); min-height:0; margin:0; padding:0 var(--ds-compact-pad-x);
+  width:auto; min-width:var(--kptu-touch-target,44px); height:var(--ds-compact-height); min-height:0; margin:0; padding:0 var(--ds-seg-pad-x);
   border:0; border-radius:0; background:var(--kptu-surface); box-shadow:inset 0 0 0 var(--ds-line-width) var(--ds-line);
   color:var(--kptu-muted); font-size:var(--ds-compact-text); font-weight:var(--ds-weight-medium); line-height:1; white-space:nowrap; cursor:pointer; }
 /* 이웃 칸은 선 하나로 겹친다(앞 칸 선 위에 겹쳐 그림). 붙은 두 칸(.ds-seg-group) 안도 같다. */

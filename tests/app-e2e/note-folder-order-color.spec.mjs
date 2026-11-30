@@ -50,9 +50,9 @@ async function fixture(page, width, { child = false } = {}) {
   });
   await page.route(SB + '/rest/v1/app_record_links?**', r => { const q = new URL(r.request().url()).searchParams; return q.has('note_id') ? r.fulfill({ json: [] }) : r.fallback(); });
   const show = async () => { await expect(page.locator('#appView')).toHaveClass(/kptu-ui-ready/, { timeout: 20000 }); await page.waitForFunction(() => window.KPTURouter?.go); await page.evaluate(() => window.KPTURouter.go('basket')); await chooseBasketKind(page, 'note'); await expect(page.locator('[data-nx-count]')).toHaveText('노트 · 4');
-    // 다 그려짐: 노트 목록이 먼저 그려지고, 'News에서' 두 줄(밑줄·보관한 글)의 수가 늦게 와서 목록을 한 번 더 그린다(note-news-marks.js onChange).
-    // 그 수가 둘 다 나온 뒤에야 줄 자리가 더 바뀌지 않는다 — 그 전에 줄 위치를 읽으면 다시 그려져 떨어진 줄(boundingBox null)을 읽는다(STAB-노트폴더끌기시험).
-    await expect(page.locator('[data-nx-news-item] .ft-num')).toHaveCount(2); };
+    // 다 그려짐: 폴더 아래 특별 줄(휴지통 — NOTE-밑줄탭 뒤 '밑줄'·'메모' 줄은 없음)의 수가 나온 뒤에야 줄 자리가 더 바뀌지 않는다 —
+    // 그 전에 줄 위치를 읽으면 다시 그려져 떨어진 줄(boundingBox null)을 읽는다(STAB-노트폴더끌기시험).
+    await expect(page.locator('[data-nx-trash-item] .ft-num')).toHaveCount(1); };
   await show();
   return { rows, folders, writes, rpc, errors, server, show };
 }
