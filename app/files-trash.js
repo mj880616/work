@@ -17,6 +17,7 @@ import {waitHtml, failHtml, emptyHtml} from './wait-state.js';
 import {partStyles} from './part-styles.js';
 import {trashRowHtml, trashListOpen, trashPickHeadHtml, trashPickBarHtml, bindTrashPick} from './trash-row.js';
 import {phoneTrashSub} from './phone-files-model.mjs';
+import {ftMoreButtonHtml} from './folder-tree-ui.mjs';
 await partStyles('folder-dest-sheet');
 
 const FN = '/functions/v1/cloud-files';
@@ -69,21 +70,24 @@ function footHtml() {
 }
 // 이 폰 휴지통 줄(시안 ②): 이름 + 흐린 둘째 줄 + [복구] + ⋯. ⋯를 누르면 그 줄 바로 아래 작은 메뉴(시안 ③ [원래 자리로 복구]·[영구 삭제]).
 // 메뉴는 이 시트(맨 위 겹 dialog) 안에 그린다 — 바깥 공용 줄 메뉴(#rowMenu)는 시트 아래 겹이라 누를 수 없다.
+// 단추 크기(검증 판정 남은 문제 2026-11-30): ⋯는 폴더 줄 공용 ⋯(folder-tree-ui ftMoreButtonHtml, 누르는 범위 44px), [복구]·[모두 비우기]·메뉴 줄은
+//   공용 글자 버튼(row-act, 누르는 범위 44px)에 폴더 줄 글자 크기(folder-tree.css --ft-font — 줄 크기 단계를 따라감)를 쓴다(folder-dest-sheet.css .fx-ptr-btn).
 function phoneMenuHtml(it) {
   return `<div class="fx-ptr-menu" role="menu" aria-label="${esc(it.name)} 메뉴" data-ptr-menu="${esc(it.id)}">`
-    + `<button type="button" role="menuitem" class="row-act nxt-q tr-text-btn" data-ptr-restore="${esc(it.id)}">${PHONE_RESTORE_MENU}</button>`
-    + `<button type="button" role="menuitem" class="row-act nxt-q tr-text-btn fx-ptr-danger" data-ptr-purge="${esc(it.id)}">영구 삭제</button></div>`;
+    + `<button type="button" role="menuitem" class="row-act fx-ptr-btn" data-ptr-restore="${esc(it.id)}">${PHONE_RESTORE_MENU}</button>`
+    + `<button type="button" role="menuitem" class="row-act fx-ptr-btn fx-ptr-danger" data-ptr-purge="${esc(it.id)}">영구 삭제</button></div>`;
 }
 function phoneRowHtml(it) {
   const off = st.busy ? ' disabled' : '', open = st.menu === it.id;
   return `<div class="tr-row fx-ptr-row" role="listitem" data-tr-row="${esc(it.id)}"><span class="tr-main fx-ptr-main"><span class="tr-name">${esc(it.name)}</span>`
     + `<span class="fx-ptr-sub" data-fx-ptr-sub>${esc(phoneTrashSub(it))}</span></span>`
-    + `<button type="button" class="row-act nxt-q tr-text-btn" data-ptr-restore="${esc(it.id)}"${off}>${PHONE_RESTORE_LABEL}</button>`
-    + `<button type="button" class="row-act nxt-q tr-ico fx-ptr-more" data-ptr-more="${esc(it.id)}" aria-label="${esc(it.name)} 메뉴" aria-haspopup="menu" aria-expanded="${open}" data-ctx="off"${off}><span class="more-dots" aria-hidden="true">⋯</span></button></div>` + (open && !st.busy ? phoneMenuHtml(it) : '');
+    + `<button type="button" class="row-act fx-ptr-btn" data-ptr-restore="${esc(it.id)}"${off}>${PHONE_RESTORE_LABEL}</button>`
+    + ftMoreButtonHtml({attrs: {'data-ptr-more': it.id, 'data-ctx': 'off', disabled: !!st.busy}, label: `${it.name} 메뉴`, className: 'fx-ptr-more', expanded: open})
+    + '</div>' + (open && !st.busy ? phoneMenuHtml(it) : '');
 }
 function paintPhone() {
   const items = st.items || [];
-  const empty = items.length ? `<button type="button" class="row-act nxt-q tr-text-btn fx-ptr-empty" data-ptr-empty${st.busy ? ' disabled' : ''}>${PHONE_EMPTY_LABEL}</button>` : '';
+  const empty = items.length ? `<button type="button" class="row-act fx-ptr-btn fx-ptr-empty" data-ptr-empty${st.busy ? ' disabled' : ''}>${PHONE_EMPTY_LABEL}</button>` : '';
   const head = `<div class="fx-dest-h"><span id="fxTrashTitle">${esc(NAME.ph)} 휴지통</span>${empty}<button type="button" class="mini" data-fx-trash-close aria-label="닫기">✕</button></div>`;
   const list = st.failed ? failHtml({retry: 'data-fx-trash-retry', text: st.failed}) : !st.items ? waitHtml({rows: 3})
     : items.length ? trashListOpen('이 폰 휴지통', false) + items.map(phoneRowHtml).join('') + '</div>' : emptyHtml('휴지통이 비어 있어요');

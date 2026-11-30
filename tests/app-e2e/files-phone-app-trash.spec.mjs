@@ -193,3 +193,41 @@ for (const [label, width, vp] of [['폰 412', 412, { width: 412, height: 915 }],
     });
   });
 }
+
+// 검증 판정 남은 문제(2026-11-30): 휴지통 목록의 [복구]·⋯·[모두 비우기]가 폰 412에서 28×15px·11px로 작고 큰 줄 단계에서도 그대로였다.
+// 고친 뒤: ⋯는 폴더 줄 공용 ⋯(.ft-dots), 글자 단추는 폴더 줄 글자(--ft-font)를 따른다. 누르는 범위(단추 가운데에서 위아래·좌우 22px)가 그 단추로 잡혀야 한다.
+test.describe('폰 412 · 휴지통 목록 단추 크기', () => {
+  test.use({ viewport: { width: 412, height: 915 }, userAgent: UA('0.5.35'), hasTouch: true, isMobile: true });
+  test('[복구]·⋯·[모두 비우기] 누르는 범위 44px 이상 · 글자는 줄 크기 단계를 따라 커짐', async ({ page }) => {
+    test.setTimeout(120000);
+    const trash = [{ id: `${T0}-33333333`, n: '가짜크기', from: '', at: T0, c: 1, left: 30 }];
+    const { errors } = await openPhone(page, 412, { trash });
+    await trashRow(page).click();
+    const row = sheet(page).locator('.fx-ptr-row').first();
+    await expect(row).toBeVisible();
+    const sel = { restore: '.fx-ptr-row [data-ptr-restore]', more: '.fx-ptr-row [data-ptr-more]', empty: '[data-ptr-empty]' };
+    const measure = () => page.evaluate(sel => {
+      const out = {};
+      for (const [k, s] of Object.entries(sel)) {
+        const b = document.querySelector(`[data-fx-trash-sheet] ${s}`);
+        const r = b.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+        const hit = (x, y) => { const el = document.elementFromPoint(x, y); return !!el && (el === b || b.contains(el)); };
+        out[k] = { font: parseFloat(getComputedStyle(b).fontSize), h: r.height, reach: hit(cx, cy - 21) && hit(cx, cy + 21) && hit(cx - 21, cy) && hit(cx + 21, cy), dots: b.classList.contains('ft-dots') };
+      }
+      return out;
+    }, sel);
+    const m = await measure();
+    for (const k of Object.keys(sel)) expect(m[k].reach, `${k} 누르는 범위 44px`).toBe(true);
+    expect(m.more.dots, '⋯는 폴더 줄 공용 ⋯').toBe(true);
+    const ftFont = await page.evaluate(() => parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--ft-font')));
+    expect(m.restore.font).toBe(ftFont);
+    expect(m.empty.font).toBe(ftFont);
+    expect(m.restore.font).toBeGreaterThanOrEqual(13);
+    await page.evaluate(() => { document.documentElement.dataset.rowSize = 'l'; });
+    const big = await measure();
+    expect(big.restore.font, '큰 줄 단계에서 글자가 커짐').toBeGreaterThan(m.restore.font);
+    expect(big.empty.font).toBeGreaterThan(m.empty.font);
+    for (const k of Object.keys(sel)) expect(big[k].reach).toBe(true);
+    expect(errors).toEqual([]);
+  });
+});
