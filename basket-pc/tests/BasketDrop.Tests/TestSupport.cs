@@ -86,36 +86,19 @@ public sealed class FakeApi : IBasketApi
         OwnerHook?.Invoke(ct);
         return Task.FromResult(Owner);
     }
-    public int Calls => Uploads.Count + Notes.Count + LibraryUploads.Count;
-    /// <summary>PC-끌어놓기세칸: the destination of each basket-files upload / note insert, in call order.</summary>
-    public List<DropDest> UploadDests { get; } = new();
-    public List<DropDest> NoteDests { get; } = new();
-    /// <summary>Files sent to 자료실's receive folder (잡동사니), with their bytes.</summary>
-    public List<(string File, byte[] Bytes)> LibraryUploads { get; } = new();
-    public string? ReceiveName { get; set; } = "잡동사니";
+    public int Calls => Uploads.Count + Notes.Count;
 
-    public Task<ApiResult> UploadFileAsync(string token, string filePath, QueueFile file, string? rawText, Guid? noteId, CancellationToken ct, DropDest dest = DropDest.Forget)
+    public Task<ApiResult> UploadFileAsync(string token, string filePath, QueueFile file, string? rawText, Guid? noteId, CancellationToken ct)
     {
         Uploads.Add((file.DisplayName, rawText, noteId));
-        UploadDests.Add(dest);
         var r = Script.Count > 0 ? Script.Dequeue() : Default;
         if (r.Outcome == ApiOutcome.Ok) r = r with { NoteId = noteId ?? NoteToReturn };
         return Task.FromResult(r);
     }
 
-    public Task<ApiResult> UploadLibraryAsync(string token, string filePath, QueueFile file, CancellationToken ct)
-    {
-        LibraryUploads.Add((file.DisplayName, File.ReadAllBytes(filePath)));
-        var r = Script.Count > 0 ? Script.Dequeue() : Default;
-        return Task.FromResult(r with { NoteId = null });
-    }
-
-    public Task<string?> ReceiveFolderNameAsync(string token, CancellationToken ct) => Task.FromResult(ReceiveName);
-
-    public Task<ApiResult> CreateNoteAsync(string token, Guid id, string rawText, CancellationToken ct, DropDest dest = DropDest.Forget)
+    public Task<ApiResult> CreateNoteAsync(string token, Guid id, string rawText, CancellationToken ct)
     {
         Notes.Add((id, rawText));
-        NoteDests.Add(dest);
         var r = Script.Count > 0 ? Script.Dequeue() : Default;
         return Task.FromResult(r with { NoteId = id });
     }

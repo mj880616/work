@@ -63,15 +63,14 @@ internal static class DropData
     /// <summary>
     /// Files as file items, pictures as PNG file items, text as a text item, all through <see cref="TrayApp.Submit"/>.
     /// Returns true when something was queued. <paramref name="namePrefix"/> names the pictures ("끌어놓기", "붙여넣기").
-    /// <paramref name="slot"/> is the row of a drop box it was dropped on (PC-끌어놓기세칸); null sends where it always did.
     /// </summary>
-    public static bool Send(TrayApp app, DroppedItems items, IWin32Window owner, string namePrefix = "끌어놓기", DropDest? slot = null)
+    public static bool Send(TrayApp app, DroppedItems items, IWin32Window owner, string namePrefix = "끌어놓기")
     {
         var sources = items.Files.Select(DropSource.FromPath).ToList();
         var stamp = DateTime.Now.ToString("yyyyMMdd-HHmmss");
         for (var i = 0; i < items.Pngs.Count; i++)
             sources.Add(DropSource.FromBytes(items.Pngs[i], items.Pngs.Count == 1 ? $"{namePrefix}-{stamp}.png" : $"{namePrefix}-{stamp}-{i + 1}.png"));
-        if (!app.Submit(sources, items.Text ?? "", owner, slot)) return false;
+        if (!app.Submit(sources, items.Text ?? "", owner)) return false;
         app.ShowQueued(DropWords.What(items.Files.Count, items.Pngs.Count, items.Text != null));
         return true;
     }
