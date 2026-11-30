@@ -156,7 +156,8 @@ test('저장된 메뉴 구성의 옛 칸은 합쳐 먼저 나온 자리를 지�
   await page.locator('#mobileMenuTab').click();
   const sheet = page.locator(`${SHEET} > :is(button,[data-menu-tail-line])`);
   const items = await sheet.evaluateAll(list => list.map(el => el.matches('[data-menu-tail-line]') ? 'LINE' : el.textContent.trim()));
-  expect(items.slice(0, 2)).toEqual(['노트', '잊지 말기']);
+  expect(items[0]).toBe('노트');
+  expect(items).not.toContain('잊지 말기'); // NAV-잊지말기홈맨아래: 저장값의 잊지 말기 칸은 빠진다
   expect(items).toContain('LINE');
   expect(items[items.indexOf('LINE') + 1]).toBe('사진');
   for (const gone of GONE) expect(items).not.toContain(gone);
