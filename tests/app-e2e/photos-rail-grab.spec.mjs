@@ -62,7 +62,8 @@ const box = async loc => (await loc.boundingBox());
 
 
 
-const railShown = rail => rail.evaluate(el => !el.hidden && el.classList.contains('is-awake') && getComputedStyle(el).pointerEvents !== 'none');
+// S73-128(J4): 막대 자체는 누르기를 받지 않으므로 손잡이가 누르기를 받는지로 본다.
+const railShown = rail => rail.evaluate(el => !el.hidden && el.classList.contains('is-awake') && getComputedStyle(el.querySelector('[data-photos-rail-thumb]')).pointerEvents !== 'none');
 const W = 412;
 async function setup(page) {
   await fixture(page, { width: W, years: 10 });
@@ -100,14 +101,15 @@ test.describe('사진 빠른 이동 손잡이 잡기 넓힘 412', () => {
     await expect.poll(() => railShown(rail), { timeout: 6000 }).toBe(false);
   });
 
-  test('② 손잡이 옆 20px·막대 위 끝 바깥 12px을 눌러도 잡힌다', async ({ page }) => {
+  // S73-128(J4): 잡히는 곳은 손잡이 둘레뿐(막대 빈 곳은 아래 사진으로). 그래서 높이는 막대가 아니라 손잡이 기준이다.
+  test('② 손잡이 옆 20px·손잡이 위 끝 바깥 10px을 눌러도 잡힌다', async ({ page }) => {
     const { rail, wake, touch } = await setup(page);
     const r0 = async () => box(rail);
-    for (const [dx, dy] of [[10, -12], [31, 0.5], [60, 0.5]]) {
+    for (const [dx, dy] of [[10, -10], [31, 0.5], [60, 0.5]]) {
       await wake();
-      const r = await r0();
+      const r = await r0(), t = await box(rail.locator('[data-photos-rail-thumb]'));
       // 보이는 손잡이(오른쪽 끝에서 3~11px)의 왼쪽 가장자리에서 dx만큼 떨어진 자리(dx=31 → 손잡이 왼쪽 20px 옆).
-      const x = r.x + r.width - dx, y = dy < 0 ? r.y + dy : r.y + r.height * dy;
+      const x = r.x + r.width - dx, y = dy < 0 ? t.y + dy : t.y + t.height * dy;
       await touch('touchStart', x, y);
       await expect.poll(() => isDrag(rail), { message: `dx=${dx} dy=${dy}` }).toBe(true);
       await touch('touchEnd');

@@ -63,7 +63,8 @@ const box = async loc => (await loc.boundingBox());
 
 
 // 막대가 눈에 보이는가(투명도까지 — Playwright toBeVisible은 opacity 0도 보인다고 본다).
-const railShown = rail => rail.evaluate(el => !el.hidden && el.classList.contains('is-awake') && getComputedStyle(el).pointerEvents !== 'none');
+// S73-128(J4): 막대 자체는 누르기를 받지 않으므로 손잡이가 누르기를 받는지로 본다.
+const railShown = rail => rail.evaluate(el => !el.hidden && el.classList.contains('is-awake') && getComputedStyle(el.querySelector('[data-photos-rail-thumb]')).pointerEvents !== 'none');
 async function expectHeld(rail, chip, y) {
   expect(await railShown(rail)).toBe(true);
   await expect(chip).toBeVisible();
