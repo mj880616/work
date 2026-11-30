@@ -72,8 +72,10 @@ test('앱 다리: 앱에 닿지 않으면 unreached, 답이 JSON이 아니면 an
 
 test('전수: 이유를 만들어 놓고 공용 글만 보이던 곳이 이유를 넘긴다', () => {
   const photos = read('app/photos.js');
-  assert.match(photos, /failHtml\(\{retry: 'data-photos-more', reason: failed\}\)/, '[사진] 아래 실패');
-  assert.match(photos, /failHtml\(\{retry:'data-photos-fx-again', reason:fFailed\}\)/, '[폴더] 격자 실패');
+  // S73-124: 사진 격자 밑 줄은 gridFootHtml 한 곳이 그린다 — 실패면 받은 이유를 그대로 failHtml에 넘긴다.
+  assert.match(photos, /function gridFootHtml\(\{failed, retry,[^)]*\}\) \{\n  if \(failed\) return failHtml\(\{retry, reason:failed\}\);/, '밑 줄 실패는 이유를 넘김');
+  assert.match(photos, /gridFootHtml\(\{failed, retry:'data-photos-more',/, '[사진] 아래 실패');
+  assert.match(photos, /gridFootHtml\(\{failed:mine \? fFailed : '', retry:'data-photos-fx-again',/, '[폴더] 격자 실패');
   assert.match(photos, /failed = phoneErrorText\(error\)/, '폰 실패는 앱이 준 이유');
   assert.doesNotMatch(photos, /failed = '폰 사진을 읽지 못했어요\.'/);
   assert.match(photos, /사진을 읽지 못했어요: \$\{esc\(readErrorText\(error\)\)\}/, '[달력] 실패도 폰 이유');

@@ -165,13 +165,15 @@ export function memoRowHtml(m, {titleOf = x => x.target_title || '', exists = ()
   const src = `<span class="memo-src" data-memo-src="${esc(m.target_type)}">${esc(memoSource(m))}</span>`;
   const tail = `<span class="row-tail memo-title"><span class="a11y-only">원문: </span>${esc(title)}</span>${link.gone ? `<span class="row-tail memo-gone" data-memo-gone>${esc(GONE_LINE)}</span>` : ''}`;
   const day = `<time class="row-tail" datetime="${esc(m.created_at || '')}">${esc(noteLineDate(m.created_at))}</time>`;
-  const inner = `${src}<span class="memo-line-text">${text}</span>${tail}${day}`;
+  // NOTE-밑줄탭 ①(2026-11-30 사용자 '메모 보기는 1번 좋아'): 두 줄 왼쪽 정렬 — 첫 줄 메모 글(인용이 있으면 흐린 인용 + 글), 둘째 줄 흐린 작은 글자
+  // [출처 꼬리표] 원문 제목 … 날짜(제목이 먼저 '…'로 줄어듦). 줄 사이는 가는 선만(테두리 상자 없음) — 모양은 memo-thread.css 한 곳.
+  const inner = `<span class="memo-line-text">${text}</span><span class="memo-line-meta">${src}${tail}${day}</span>`;
   return link.open
     ? `<div class="memo-line" data-memo-line="${esc(m.id)}"${lockHere}><button type="button" class="ghost memo-line-open" data-memo-open="${esc(m.id)}">${inner}</button></div>`
     : `<div class="memo-line memo-line-off" data-memo-line="${esc(m.id)}"${lockHere}><div class="memo-line-open" aria-disabled="true">${inner}</div></div>`;
 }
-// 모아 보기 칩(출처 묶음) 줄.
-export const memoChipsHtml = (groups, current) => groups.map(g => `<button type="button" class="ds-chip nt-chip" data-memo-group="${esc(g.key)}" aria-pressed="${(current || '') === g.key}">${esc(g.label)}</button>`).join('');
+// 모아 보기 칩(출처 묶음) 줄. NOTE-밑줄탭: 칩마다 개수(groups[].count — '전체 3'), 노트 [밑줄] 보기도 같은 꼴(attr = 'data-hl-group').
+export const memoChipsHtml = (groups, current, {attr = 'data-memo-group'} = {}) => groups.map(g => `<button type="button" class="ds-chip nt-chip" ${attr}="${esc(g.key)}" aria-pressed="${(current || '') === g.key}">${esc(g.label)}${g.count === undefined ? '' : ` <span class="nt-num">${esc(g.count)}</span>`}</button>`).join('');
 
 // S69-95 NOTE-메모넓히기: 다시 그려지는 목록 안 원문마다(텔레그램 소식 줄처럼 펼친 것만) 메모 칸을 끼우는 손잡이. 같은 메모 칸 부품(createMemoThread)을
 // 원문마다 하나씩 두고, 칸 요소는 다시 그려도 같은 것을 끼운다(쓰던 글·초점 유지). 목록이 그 자리를 더는 그리지 않으면 그 칸을 버린다.

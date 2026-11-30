@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {KEYS, validValue, parsePrefs, applyChanges, createViewPrefs} from '../app/view-prefs.js';
 import {PICK_TONE_IDS} from '../app/pick-tone-model.mjs';
+import {NOTE_OPEN_MAX} from '../app/note-open-model.mjs';
 
 const read = path => readFileSync(new URL('../' + path, import.meta.url), 'utf8');
 // MENU-HOME-편집: 메뉴 순서(menu_layout)·홈 칸(home_cards)을 서버 칸으로 두는 규칙. 화면 쪽 모양 검사는 DB 검사와 같아야 한다.
@@ -30,13 +31,19 @@ const read = path => readFileSync(new URL('../' + path, import.meta.url), 'utf8'
 // S71-50 NOTE-보드배경색: DB(20261126220000, 같은 PR, brief_room 뒤) note_board_bg를 화면 허용 목록에도 더했다(적용 전에는 바탕색 저장만 거절, 기본 바탕). DB에만 있는 칸은 없다.
 // SHARE-노트로: DB(20261128190000, #3316, brief_lens 뒤) share_folder를 화면 허용 목록에도 더했다(적용 전에는 공유 폴더 기억만 거절, 공유 노트는 폴더 밖).
 // VIEW-탭거르기통일: DB(20261128230000, share_folder 뒤) pick_tone을 화면 허용 목록에도 더했다(적용 전에는 바탕색 저장만 거절, 원래 색).
+// NOTE-펼침기억: DB(20261130110000, pick_tone 뒤) note_open을 화면 허용 목록에도 더했다(적용 전에는 폴더 펼침 기억만 이번 접속, 알림 없음).
 // brief_lens(20261128130100)는 DB에만 있다 — 화면 쪽은 BRIEF-품질올리기 PR(#3307)이 더한다. 그 PR이 들어오면 이 목록을 비운다.
 const DB_ONLY = ['brief_lens'];
-test('허용 칸이 DB 검사(마지막 migration, VIEW-탭거르기통일 pick_tone 판, UI-폴더줄크기 row_size·NOTE-목록표머리 note_list_sort 판 위에 NOTE-목록표머리 note_cols·READ-두칸보기 reading·FILES-상세칸정리 files_prev_shut·BRIEF-두칸폴더 brief_sort·NOTE-보드배경색 note_board_bg·SHARE-노트로 share_folder)와 같다', () => {
-  const sql = read('supabase/migrations/20261128230000_profile_view_prefs_pick_tone.sql');
+test('허용 칸이 DB 검사(마지막 migration, NOTE-펼침기억 note_open 판, VIEW-탭거르기통일 pick_tone, UI-폴더줄크기 row_size·NOTE-목록표머리 note_list_sort 판 위에 NOTE-목록표머리 note_cols·READ-두칸보기 reading·FILES-상세칸정리 files_prev_shut·BRIEF-두칸폴더 brief_sort·NOTE-보드배경색 note_board_bg·SHARE-노트로 share_folder)와 같다', () => {
+  const sql = read('supabase/migrations/20261130110000_profile_view_prefs_note_open.sql');
   const listed = [...sql.match(/strict \$\.keyvalue\(\) \? \(!\(([^)]*)\)\)/)[1].matchAll(/@\.key == "([a-z_]+)"/g)].map(m => m[1]);
   assert.deepEqual([...KEYS, ...DB_ONLY].sort(), listed.sort());
-  assert.equal(KEYS.length, 68);
+  assert.equal(KEYS.length, 69);
+  // NOTE-펼침기억: note_open = {tree?, pane?} — 칸마다 소문자 uuid 1~NOTE_OPEN_MAX개(DB 검사 크기 한도와 같은 수).
+  assert.match(sql, /@\.size\(\) > 12\)/); assert.equal(NOTE_OPEN_MAX, 12);
+  const F = '0b1c2d3e-4f50-4a6b-8c7d-9e0f1a2b3c4d', many = Array.from({length: 12}, (_, i) => `00000000-0000-4000-8000-${String(i + 1).padStart(12, '0')}`);
+  for (const v of [{tree: [F]}, {pane: [F]}, {tree: [F], pane: [F]}, {tree: many, pane: many}]) assert.equal(validValue('note_open', v), true, JSON.stringify(v));
+  for (const v of [null, {}, [], [F], F, {tree: []}, {tree: F}, {tree: [F.toUpperCase()]}, {tree: ['abc']}, {tree: [1]}, {wide: [F]}, {tree: [...many, F]}, {tree: [F], phone: [F]}]) assert.equal(validValue('note_open', v), false, JSON.stringify(v));
   for (const v of ['0b1c2d3e-4f50-4a6b-8c7d-9e0f1a2b3c4d']) assert.equal(validValue('share_folder', v), true, v);
   for (const v of ['0B1C2D3E-4F50-4A6B-8C7D-9E0F1A2B3C4D', '', 'abc', ' 0b1c2d3e-4f50-4a6b-8c7d-9e0f1a2b3c4d', null, 1, {}]) assert.equal(validValue('share_folder', v), false, JSON.stringify(v));
   // VIEW-탭거르기통일: pick_tone 이름이 DB 검사 목록·화면 목록(pick-tone-model.mjs PICK_TONE_IDS)과 같다.

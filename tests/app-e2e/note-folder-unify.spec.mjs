@@ -76,13 +76,13 @@ test('PC 1280: 노트 [폴더] 나무·[보드] 왼쪽 목록 폴더 줄 = [파�
   const files = await filesLook(browser, 1280, p => p.locator('#filesRoot [data-fx-tree] .ft-row.ft-folder.ft-has-tog').first());
   expect(files.cls && files.boxed).toBe(true);
   const { errors } = await notesServer(page2, 1280);
-  // [폴더] 왼쪽 나무: 상자 셋('최근' · 폴더 · 밑줄·메모·휴지통), 줄은 공용 줄.
+  // [폴더] 왼쪽 나무: 상자 셋('최근' · 폴더 · 저장한 글·휴지통), 줄은 공용 줄. NOTE-밑줄탭: 아래 상자에 '밑줄'·'메모' 줄 없음.
   const tree = page2.locator('[data-nx-tree]');
   await expect(tree.locator(':scope > .ft-box')).toHaveCount(3);
   await expect(tree.locator('[data-nx-box="recent"] [data-nx-recent-item]')).toHaveCount(1);
   await expect(tree.locator('[data-nx-box="folders"] [data-nx-outside]')).toHaveCount(1);
-  await expect(tree.locator('[data-nx-box="more"] [data-nx-news-item]').first()).toBeVisible();
-  await expect(tree.locator('[data-nx-box="more"] [data-nx-memo-item]')).toHaveCount(1);
+  await expect(tree.locator('[data-nx-box="more"] [data-nx-trash-item]')).toBeVisible();
+  await expect(tree.locator('[data-nx-box="more"] [data-nx-news-item="news-hl"], [data-nx-box="more"] [data-nx-memo-item]')).toHaveCount(0);
   const folderTab = await look(tree.locator(`[data-nx-folder="${F3}"]`));
   // 폴더 색 그대로(색을 고른 폴더 그림).
   await expect(tree.locator(`[data-nx-folder="${F3}"] .ft-ico[data-fc="3"]`)).toHaveCount(1);
