@@ -6,8 +6,9 @@ namespace BasketDrop.App;
 /// <summary>
 /// S69-35 (명진 11/24 "더블클릭하면 입력창 나오고 거기엔 텍스트든 그림이든 복붙 가능"): the small input window a double
 /// click on a drop box opens. Several lines of text, Ctrl+V of text, pictures (screenshots, copied pictures) and copied
-/// files, and drag and drop. Pictures and files show as small previews with an X to take them out. [보내기] (Ctrl+Enter)
-/// sends through <see cref="DropData.Send"/> → <see cref="TrayApp.Submit"/>, the same gate and queue as a drop: text as a
+/// files, and drag and drop. Pictures and files show as small previews with an X to take them out. One of the three buttons
+/// [노트] [잡동사니] [잊지 말기] (<see cref="DestPicker"/>, PC-끌어놓기세칸 사용자 결정 2026-11-30 "누를 때마다 고르기"), or Ctrl+Enter
+/// for the filled one (the place used last), sends there through <see cref="DropData.Send"/> → <see cref="TrayApp.Submit"/>, the same gate and queue as a drop: text as a
 /// text item, pictures as PNG file items, files as file items. Esc or a click elsewhere closes it; what was typed stays in
 /// this window in memory only (never written to disk) until it is sent or the program quits.
 /// </summary>
@@ -27,7 +28,7 @@ internal sealed class PasteForm : Form
     private readonly Panel _box = new();
     private readonly TextBox _text = new() { Multiline = true, AcceptsReturn = true, BorderStyle = BorderStyle.None, ScrollBars = ScrollBars.Vertical };
     private readonly Label _hint = new() { AutoEllipsis = true, TextAlign = ContentAlignment.MiddleLeft };
-    private readonly Button _send = new() { Text = "보내기", FlatStyle = FlatStyle.Flat, UseVisualStyleBackColor = false };
+    private readonly DestPicker _picker;
     private readonly ToolTip _tips = new();
     private int _dpi = 96;
     private bool _sending;
@@ -58,17 +59,14 @@ internal sealed class PasteForm : Form
         _box.Controls.Add(_text);
         _hint.ForeColor = Muted;
         _hint.Text = Hint;
-        _send.BackColor = Navy;
-        _send.ForeColor = Paper;
-        _send.FlatAppearance.BorderSize = 0;
-        _send.Cursor = Cursors.Hand;
-        _send.Click += (_, _) => Send();
+        _picker = new DestPicker(app.LastDest, app.JunkLabel);
+        _picker.Picked += Send;
         _strip.BackColor = Paper;
         _strip.Visible = false;
         Controls.Add(_strip);
         Controls.Add(_box);
         Controls.Add(_hint);
-        Controls.Add(_send);
+        Controls.Add(_picker);
 
         foreach (Control c in new Control[] { this, _box, _text, _strip, _hint })
         {
@@ -89,6 +87,7 @@ internal sealed class PasteForm : Form
         _dpi = dpi;
         _hint.ForeColor = Muted;
         _hint.Text = Hint;
+        _picker.Relabel(_app.JunkLabel);
         Relayout();
         Bounds = PastePlacement.Near(anchor, Size, Screen.FromRectangle(anchor).WorkingArea, S(8));
         if (!Visible) Show();
@@ -140,11 +139,11 @@ internal sealed class PasteForm : Form
         _text.Font = new Font("Malgun Gothic", S(13), GraphicsUnit.Pixel);
         _text.Bounds = new Rectangle(S(6), S(6), _box.Width - S(12), _box.Height - S(12));
         y = _box.Bottom + S(6);
-        var row = S(26);
-        _send.Font = new Font("Malgun Gothic", S(12), FontStyle.Bold, GraphicsUnit.Pixel);
-        _send.Bounds = new Rectangle(width - pad - S(64), y, S(64), row);
         _hint.Font = new Font("Malgun Gothic", S(11), GraphicsUnit.Pixel);
-        _hint.Bounds = new Rectangle(pad, y, _send.Left - pad - S(6), row);
+        _hint.Bounds = new Rectangle(pad, y, width - 2 * pad, S(18));
+        y = _hint.Bottom + S(4);
+        var row = _picker.Arrange(width - 2 * pad, _dpi);
+        _picker.Location = new Point(pad, y);
         ClientSize = new Size(width, y + row + pad);
         ResumeLayout(true);
         Invalidate();
@@ -178,7 +177,10 @@ internal sealed class PasteForm : Form
                 Hide();
                 return true;
             case Keys.Control | Keys.Enter:
-                Send();
+                Send(_picker.Chosen);
+                return true;
+            case Keys.Enter when _picker.FocusedDest is { } focused:
+                _picker.Press(focused);
                 return true;
             case Keys.Control | Keys.A when _text.Focused:
                 _text.SelectAll();
@@ -297,7 +299,7 @@ internal sealed class PasteForm : Form
 
     // ---- sending ----
 
-    private void Send()
+    private void Send(DropDest dest)
     {
         if (_sending) return;
         var text = _text.Text;
@@ -307,9 +309,10 @@ internal sealed class PasteForm : Form
         var pngs = _items.Where(i => i.Png != null).Select(i => i.Png!).ToList();
         bool sent;
         _sending = true;
-        try { sent = DropData.Send(_app, new DroppedItems(files, hasText ? text : null, pngs), this, "붙여넣기"); }
+        try { sent = DropData.Send(_app, new DroppedItems(files, hasText ? text : null, pngs), this, "붙여넣기", dest); }
         finally { _sending = false; }
         if (!sent) { Activate(); _text.Focus(); return; }
+        _app.RememberDest(dest);
         ClearAll();
         Hide();
     }

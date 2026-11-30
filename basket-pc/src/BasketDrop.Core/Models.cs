@@ -17,6 +17,12 @@ public enum ItemState
 
 public enum FileState { Pending, Done }
 
+/// <summary>
+/// PC-끌어놓기세칸: where a queued item goes (the slot it was dropped on). Forget is 0 so items queued by older versions
+/// (no value in item.json) keep going where they always went: a 잊지 말기 line (app_notes kind left to its default).
+/// </summary>
+public enum DropDest { Forget, Note, Junk }
+
 public sealed class QueueFile
 {
     public string StoredName { get; set; } = "";
@@ -40,6 +46,8 @@ public sealed class QueueItem
     /// <summary>For text-only items: client-made id so a repeated insert is rejected as a duplicate.
     /// For file items: the note id returned by the first successful upload.</summary>
     public Guid? NoteId { get; set; }
+    /// <summary>The slot it was dropped on; a retry from the waiting list goes to the same place.</summary>
+    public DropDest Dest { get; set; } = DropDest.Forget;
     public bool TextOnly => Files.Count == 0;
 }
 

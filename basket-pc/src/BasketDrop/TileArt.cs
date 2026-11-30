@@ -4,8 +4,14 @@ using System.Runtime.InteropServices;
 
 namespace BasketDrop.App;
 
-/// <summary>What the desktop tile shows right now.</summary>
-internal readonly record struct TileLook(bool DragOver, bool Busy);
+/// <summary>
+/// What the desktop tile shows right now. PC-끌어놓기세칸: while a drag is over it (<paramref name="Hover"/> set) it shows the
+/// three rows [노트] [잡동사니] [잊지 말기] with the row under the mouse highlighted; <paramref name="JunkLabel"/> names the 잡동사니 row.
+/// </summary>
+internal readonly record struct TileLook(bool DragOver, bool Busy, DropDest? Hover = null, string? JunkLabel = null)
+{
+    public bool Split => DragOver && Hover != null && !Busy;
+}
 
 /// <summary>
 /// S69-35: draws the desktop tile ("WORK ON+로" card) as one picture with see-through edges, for <see cref="LayeredWindow"/>.
@@ -59,30 +65,68 @@ internal static class TileArt
                 g.DrawPath(pen, dash);
             }
 
-            // Icon 32, gap 4, title 20, gap 2, line 16 = 74 at 100%, centred in the card.
-            var top = (int)Math.Round(card.Top + (card.Height - 74 * k) / 2);
-            var iconSize = Math.Max(8, S(32));
-            var frame = FrameFor(iconSize);
-            var iconRect = new Rectangle((int)Math.Round(card.Left + (card.Width - iconSize) / 2), top, iconSize, iconSize);
-            g.DrawImage(frame, iconRect);
+            if (look.Split)
+            {
+                DrawRows(g, card, h, k, look);
+            }
+            else
+            {
+                // Icon 32, gap 4, title 20, gap 2, line 16 = 74 at 100%, centred in the card.
+                var top = (int)Math.Round(card.Top + (card.Height - 74 * k) / 2);
+                var iconSize = Math.Max(8, S(32));
+                var frame = FrameFor(iconSize);
+                var iconRect = new Rectangle((int)Math.Round(card.Left + (card.Width - iconSize) / 2), top, iconSize, iconSize);
+                g.DrawImage(frame, iconRect);
 
-            var title = look.Busy ? "담는 중…" : "WORK ON+로";
-            using var big = new Font("Malgun Gothic", Math.Max(6, S(13)), FontStyle.Bold, GraphicsUnit.Pixel);
-            using var small = new Font("Malgun Gothic", Math.Max(6, S(10)), GraphicsUnit.Pixel);
-            const TextFormatFlags centered = TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine
-                                             | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPadding;
-            var left = (int)Math.Round(card.Left) + S(4);
-            var width = (int)Math.Round(card.Width) - S(8);
-            var titleBox = new Rectangle(left, iconRect.Bottom + S(4), width, S(20));
-            var subBox = new Rectangle(left, titleBox.Bottom + S(2), width, S(16));
-            var ground2 = look.DragOver ? PaperOver : Paper;
-            TextRenderer.DrawText(g, title, big, titleBox, Navy, ground2, centered);
-            if (!look.Busy) TextRenderer.DrawText(g, look.DragOver ? "놓으면 올려요" : "끌어 놓기", small, subBox, Muted, ground2, centered);
+                var title = look.Busy ? "담는 중…" : "WORK ON+로";
+                using var big = new Font("Malgun Gothic", Math.Max(6, S(13)), FontStyle.Bold, GraphicsUnit.Pixel);
+                using var small = new Font("Malgun Gothic", Math.Max(6, S(10)), GraphicsUnit.Pixel);
+                const TextFormatFlags centered = TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine
+                                                 | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPadding;
+                var left = (int)Math.Round(card.Left) + S(4);
+                var width = (int)Math.Round(card.Width) - S(8);
+                var titleBox = new Rectangle(left, iconRect.Bottom + S(4), width, S(20));
+                var subBox = new Rectangle(left, titleBox.Bottom + S(2), width, S(16));
+                var ground2 = look.DragOver ? PaperOver : Paper;
+                TextRenderer.DrawText(g, title, big, titleBox, Navy, ground2, centered);
+                if (!look.Busy) TextRenderer.DrawText(g, look.DragOver ? "놓으면 올려요" : "끌어 놓기", small, subBox, Muted, ground2, centered);
+            }
         }
 
         var shape = Mask(w, h, card, radius);
         var shadow = Blur(Mask(w, h, new RectangleF(card.X, card.Y + Math.Max(1, m / 2f), card.Width, card.Height), radius), w, h, m);
         return Compose(face, shape, shadow, w, h);
+    }
+
+    /// <summary>
+    /// The three rows, top to bottom, over the whole window height (the same rows <see cref="DropSlots.At"/> hits), kept inside the
+    /// card: the row under the mouse is charcoal with paper letters, the others paper with charcoal letters, a thin line between.
+    /// </summary>
+    private static void DrawRows(Graphics g, RectangleF card, int h, float k, TileLook look)
+    {
+        int S(float v) => (int)Math.Round(v * k);
+        using var font = new Font("Malgun Gothic", Math.Max(6, S(12)), FontStyle.Regular, GraphicsUnit.Pixel);
+        using var bold = new Font("Malgun Gothic", Math.Max(6, S(12)), FontStyle.Bold, GraphicsUnit.Pixel);
+        const TextFormatFlags centered = TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine
+                                         | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPadding;
+        var inside = RectangleF.Inflate(card, -Math.Max(1f, (float)Math.Round(k)), -Math.Max(1f, (float)Math.Round(k)));
+        foreach (var dest in DropSlots.Order)
+        {
+            var (top, height) = DropSlots.Row(dest, h);
+            var row = RectangleF.Intersect(inside, new RectangleF(inside.Left, top, inside.Width, height));
+            if (row.Height <= 0) continue;
+            var on = look.Hover == dest;
+            var ground = on ? Navy : Paper;
+            using (var brush = new SolidBrush(ground)) g.FillRectangle(brush, row);
+            var box = Rectangle.Round(new RectangleF(row.Left + S(4), row.Top, row.Width - S(8), row.Height));
+            TextRenderer.DrawText(g, SlotWords.Label(dest, look.JunkLabel), on ? bold : font, box, on ? Paper : Navy, ground, centered);
+            if (dest != DropSlots.Order[^1])
+            {
+                using var pen = new Pen(Edge, Math.Max(1f, (float)Math.Round(k)));
+                var y = row.Bottom - 0.5f;
+                g.DrawLine(pen, row.Left, y, row.Right, y);
+            }
+        }
     }
 
     private static Bitmap FrameFor(int pixels)
