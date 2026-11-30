@@ -134,8 +134,9 @@ test('UI-고르기막대 폭이 모자라면: 아이콘만 → 덜 쓰는 것부
   // [이름] 단추와 같은 일: 이름 바꾸기 칸이 열린다.
   await expect(page.locator('.kptu-ask .kptu-ask-field')).toBeVisible();
   await page.keyboard.press('Escape');
-  // 폭을 되돌리면 다시 글자와 함께 펼쳐진다.
+  // 폭을 되돌리면 다시 글자와 함께 펼쳐진다. 늘 ⋯ 안에 두는 항목(data-sb-more — S73-121 폰 파일 하나의 [받기]·[공유])만 ⋯에 남는다.
   await bar.evaluate(el => { el.style.width = ''; });
-  await expect.poll(() => bar.evaluate(el => el.querySelectorAll('.kptu-sb-folded').length)).toBe(0);
+  await expect.poll(() => bar.evaluate(el => el.querySelectorAll('.kptu-sb-folded:not([data-sb-more])').length)).toBe(0);
+  await expect(bar.locator('[data-fx-save-one]')).toHaveClass(/kptu-sb-folded/);
   expect(errors).toEqual([]);
 });
