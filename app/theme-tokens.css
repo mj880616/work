@@ -53,7 +53,7 @@
   --kptu-bg:#f6f1e6;--kptu-surface:#fffdf8;--kptu-surface-subtle:#faf6ee;
   --kptu-ink:#2c261d;--kptu-muted:#6d6252;--ds-select-arrow:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 4'%3E%3Cpath d='M0 0h8L4 4z' fill='%236d6252'/%3E%3C/svg%3E");--kptu-faint:#938874;
   --kptu-border:#e7dfce;--kptu-border-strong:#d5c9b1;
-  --kptu-primary:#7d6649;--kptu-primary-hover:#6d5940;--kptu-primary-ink:#6d5940;
+  --kptu-primary:#765f43;--kptu-primary-hover:#6d5940;--kptu-primary-ink:#6d5940;
   --kptu-primary-soft:#efe6d5;--kptu-on-primary:#ffffff;--kptu-link:#6d5940;
 }
 [data-theme="sage"]{

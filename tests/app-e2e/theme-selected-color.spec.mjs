@@ -74,10 +74,10 @@ test('PC 1280: 이동 뒤에도 사이드바에 채워진 항목은 지금 화�
  expect(errors).toEqual([]);
 });
 
-for(const theme of ['olive','sky','lemon']){
+for(const theme of ['olive','khaki','army']){
  test(`폰 390 ${theme}: 하단 탭 지금 화면은 연한 동그라미 + 강조색 아이콘, 메뉴 화면에서는 칠하지 않음`,async({page})=>{
   const errors=await open(page,390,theme);
-  // 글자로 쓰는 강조색은 --kptu-primary-text(레몬은 진한 노랑, 나머지는 주 버튼 색과 같거나 읽히는 변형). 동그라미 바탕은 연한 선택 바탕.
+  // 글자로 쓰는 강조색은 --kptu-primary-text(주 버튼 색). 동그라미 바탕은 연한 선택 바탕.
   const soft=await rgb(page,'var(--ds-select-bg)'),text=await rgb(page,'var(--kptu-primary-text)');
   const tabs=page.locator('#appView>.mobile-tabs');
   const cur=tabs.locator('[aria-current="page"]');
