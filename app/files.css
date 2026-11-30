@@ -110,7 +110,6 @@
 .fx-pv-meta { display:grid; grid-template-columns:52px minmax(0,1fr); gap:2px 8px; margin:6px 0; font-size:12px; }
 .fx-pv-meta dt { color:var(--kptu-faint); }
 .fx-pv-meta dd { margin:0; color:var(--kptu-muted); word-break:break-all; }
-.fx-pv-acts { display:flex; gap:4px; flex-wrap:wrap; }
 .fx-btn { height:26px; padding:0 8px; border:.5px solid var(--kptu-border-strong); border-radius:var(--kptu-radius-sm); background:var(--kptu-surface); color:var(--kptu-ink); font:inherit; font-size:12px; cursor:pointer; }
 .fx-btn:hover { background:var(--kptu-surface-subtle); }
 /* S48-45 쓰기: 고른 것 한 줄 막대 · 고른 줄 · 옮기는 중인 줄(흐리게) · 끌어 놓을 폴더 · 휴지통 버튼 */

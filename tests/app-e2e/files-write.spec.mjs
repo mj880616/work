@@ -115,7 +115,7 @@ test('PC 1440: 잘라 붙이기·끌어 놓기로 옮기기, 다른 클라우드
   expect(errors).toEqual([]);
 });
 
-test('폰 412: 꾹 눌러 선택 → 막대에서 휴지통, 미리보기에서 이름 바꾸기, 가로 넘침 없음', async ({ page }) => {
+test('폰 412: 꾹 눌러 선택 → 막대에서 휴지통, 막대에서 이름 바꾸기, 가로 넘침 없음', async ({ page }) => {
   test.setTimeout(90000);
   const { errors, server } = await start(page, 412);
   await intoDocs(page, 412);
@@ -130,11 +130,12 @@ test('폰 412: 꾹 눌러 선택 → 막대에서 휴지통, 미리보기에서 
   await ask(page).getByRole('button', { name: '휴지통으로' }).click();
   await expect.poll(() => names(page)).toEqual(['가짜 2026', '가짜 메모.txt']);
   expect(edgeCalls(server, 'trash')[0].body.ids).toEqual(['OD!11', 'OD!12']);
-  await row(page, 'od:OD!13').click();
-  await root(page).locator('[data-fx-prev] [data-fx-rename-one]').click();
+  // S73-121: 상세 창이 없어 이름 바꾸기는 꾹 눌러 고른 뒤 막대 [이름].
+  await row(page, 'od:OD!13').dispatchEvent('contextmenu');
+  await bar(page).locator('[data-fx-rename]').click();
   await ask(page).locator('.kptu-ask-field').fill('가짜 폰 메모');
   await ask(page).getByRole('button', { name: '바꾸기' }).click();
-  await expect(root(page).locator('[data-fx-prev] .fx-pv-nm')).toHaveText('가짜 폰 메모.txt');
+  await expect.poll(() => names(page)).toEqual(['가짜 2026', '가짜 폰 메모.txt']);
   expect(errors).toEqual([]);
 });
 

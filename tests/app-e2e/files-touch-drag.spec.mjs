@@ -134,9 +134,12 @@ test('폰 412 나무: 파일 줄 꾹 누르기 = 선택, 선택 모드에서 폴
   await expect(barText(page)).toHaveText('1개');
   await tfile(page, 'od:OD!11').click();
   await expect(bar).toBeHidden();
-  // 고르지 않은 상태의 파일 줄 누르기는 그대로 미리보기.
+  // 고르지 않은 상태의 파일 줄 누르기 = 바로 열기(S73-121 — 상세 창 없음).
+  await page.context().route('https://example.org/**', r => r.fulfill({ status: 200, contentType: 'text/html', body: '<p>가짜</p>' }));
+  const popup = page.context().waitForEvent('page');
   await tfile(page, 'od:OD!13').click();
-  await expect(root(page).locator('[data-fx-prev]')).toBeVisible();
+  await expect.poll(async () => (await popup).url()).toBe('https://example.org/fake-open');
+  await expect(root(page).locator('[data-fx-prev]')).toBeHidden();
   expect(errors).toEqual([]);
 });
 

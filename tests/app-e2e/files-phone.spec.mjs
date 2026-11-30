@@ -163,22 +163,25 @@ test.describe('폰 앱 412', () => {
     await expect(root(page).locator('[data-fx-upload]')).toBeHidden();
     await shot(page, 'files-phone-folder-412');
 
-    // 미리보기: 글은 폰 안에서 읽는다(Edge media를 부르지 않음). 폰 파일은 [받기]·[클라우드에 복사]만(이름·휴지통 없음).
+    // 누르기 = 열기(S73-121 FILES-누르면열기): 이 폰 파일은 밖에서 여는 길이 없어 보기 칸 — 이름·보기만(정보·동작 줄 없음, 동작은 고르기 막대·⋯).
+    // 글은 폰 안에서 읽는다(Edge media를 부르지 않음).
     await list(page).locator('[data-fx-row="ph:Download/가짜 메모장.txt"]').click();
     const prev = root(page).locator('[data-fx-prev]');
     await expect(prev.locator('.fx-pv-text')).toHaveText(TEXT);
     expect(edgeCalls(server, 'media')).toEqual([]);
     expect(st.reads).toContain('files/raw?path=Download%2F%EA%B0%80%EC%A7%9C+%EB%A9%94%EB%AA%A8%EC%9E%A5.txt');
-    await expect(prev.locator('[data-fx-rename-one]')).toHaveCount(0);
-    // S53-12: [휴지통]은 숨기지 않고 흐리게(폰에 쓸 수 없는 판) — 누르면 이유 한 줄만, 폰 앱에 지우기를 보내지 않는다.
-    await expect(prev.locator('[data-fx-trash-one]')).toHaveAttribute('aria-disabled', 'true');
-    await expect(prev.locator('[data-fx-trash-one]')).toHaveAttribute('data-fx-off', 'ph');
-    await expect(prev.locator('[data-fx-open]')).toHaveCount(0);
-    await expect(prev.locator('[data-fx-star-one]')).toHaveCount(0);
+    await expect(prev.locator('.fx-pv-meta, .fx-pv-acts, [data-fx-twins], [data-fx-star-one]')).toHaveCount(0);
+    await expect(prev.locator('.fx-pv-head button')).toHaveCount(1); // [‹] 닫기만
     await shot(page, 'files-phone-preview-412');
+    await prev.locator('[data-fx-close]').click();
+    await expect(prev).toBeHidden();
 
-    // 폰 → 원드라이브 복사: 받을 곳 창에는 클라우드만, 고른 폴더에 upload_open(같은 이름 묻기·전송 목록은 올리기 길 그대로).
-    await prev.locator('[data-fx-copy-one]').click();
+    // 폰 → 원드라이브 복사: 고르기 막대 [클라우드에 복사](폰에 쓸 수 없는 판이라 [휴지통]은 흐리게 — 누르면 이유 한 줄만).
+    await list(page).locator('[data-fx-row="ph:Download/가짜 메모장.txt"]').click({ modifiers: ['Control'] });
+    const pbar = root(page).locator('[data-fx-bar]');
+    await expect(pbar.locator('[data-fx-trash]')).toHaveAttribute('data-fx-off', 'ph');
+    await expect(pbar.locator('[data-fx-rename]')).toHaveCount(0);
+    await pbar.locator('[data-fx-copy]').click();
     const sheet = root(page).locator('[data-fx-dest]');
     await expect(sheet).toBeVisible();
     await expect(sheet.locator('[data-fx-dest-pick^="ph:"]')).toHaveCount(0);
@@ -192,8 +195,7 @@ test.describe('폰 앱 412', () => {
     expect(server.puts.every(p => !p.auth)).toBe(true);
 
     // [이 폰] 끄기(이번 접속): 보던 폰 폴더는 닫히고 나무로, 나무에서 빠진다.
-    await prev.locator('[data-fx-close]').click();
-    await expect(prev).toBeHidden();
+    if (await pbar.isVisible()) await pbar.locator('[data-fx-unpick]').click();
     await chip(page, 'ph').click();
     await expect(chip(page, 'ph')).toHaveAttribute('aria-pressed', 'false');
     await expect(tree(page)).toBeVisible();
@@ -218,18 +220,19 @@ test.describe('폰 앱 412', () => {
     await ask.getByRole('button', { name: '만들기' }).click();
     await expect(list(page).locator('[data-fx-row="ph:Download/가짜 새 폴더"]')).toBeVisible();
     expect(st.ops[0]).toBe('pfiles:op:{"op":"mkdir","dir":"Download","name":"가짜 새 폴더","confirm":true}');
-    // 이름 바꾸기(미리보기 [이름]).
-    await list(page).locator('[data-fx-row="ph:Download/가짜 메모장.txt"]').click();
-    const prev = root(page).locator('[data-fx-prev]');
-    await prev.locator('[data-fx-rename-one]').click();
+    // 이름 바꾸기(고르기 막대 [이름] — S73-121부터 상세 창 없음).
+    const pbar = root(page).locator('[data-fx-bar]');
+    const unpick = async () => { if (await pbar.isVisible()) await pbar.locator('[data-fx-unpick]').click(); };
+    await list(page).locator('[data-fx-row="ph:Download/가짜 메모장.txt"]').click({ modifiers: ['Control'] });
+    await pbar.locator('[data-fx-rename]').click();
     await ask.locator('.kptu-ask-field').fill('가짜 새 메모');
     await ask.getByRole('button', { name: '바꾸기' }).click();
     await expect(list(page).locator('[data-fx-row="ph:Download/가짜 새 메모.txt"]')).toBeVisible();
-    await expect(prev).toBeHidden();
+    await unpick();
     expect(st.ops[1]).toBe('pfiles:op:{"op":"rename","path":"Download/가짜 메모장.txt","name":"가짜 새 메모.txt","confirm":true}');
     // 휴지통: 확인 한 번(폰 휴지통 안내) → 앱 휴지통 요청.
-    await list(page).locator('[data-fx-row="ph:Download/가짜 회의자료.hwp"]').click();
-    await prev.locator('[data-fx-trash-one]').click();
+    await list(page).locator('[data-fx-row="ph:Download/가짜 회의자료.hwp"]').click({ modifiers: ['Control'] });
+    await pbar.locator('[data-fx-trash]').click();
     await expect(ask).toContainText("'가짜 회의자료.hwp'을(를) 휴지통으로 보낼까요?");
     await expect(ask).toContainText('폰 휴지통');
     await ask.getByRole('button', { name: '휴지통으로' }).click();
@@ -244,8 +247,9 @@ test.describe('폰 앱 412', () => {
       await expect(tree(page)).toBeVisible();
       await phoneFolder(page, 'od');
       await enterRow(page, list(page).locator('[data-fx-row="od:OD!1"]'));
-      await list(page).locator('[data-fx-row="od:OD!13"]').click();
-      await prev.locator('[data-fx-copy-one]').click();
+      await unpick();
+      await list(page).locator('[data-fx-row="od:OD!13"]').click({ modifiers: ['Control'] });
+      await pbar.locator('[data-fx-copy]').click();
       const sheet = root(page).locator('[data-fx-dest]');
       await expect(sheet.locator('[data-fx-dest-pick="ph:"]')).toBeVisible();
       // S54-07: 받을 곳 창은 접힌 채 열린다 — 이 폰 로고(펼치기 단추)를 눌러 펼친 뒤 폴더를 고른다.
@@ -260,10 +264,10 @@ test.describe('폰 앱 412', () => {
         await box.getByRole('button', { name: '그래도 하기' }).click();
       }
       await expect.poll(() => Object.keys(st.saved).length).toBe(round);
-      await prev.locator('[data-fx-close]').click();
+      await unpick();
     }
     expect(st.saved).toEqual({ 'Download/가짜 메모.txt': '가짜 메모 첫 줄\n둘째 줄', 'Download/가짜 메모 (2).txt': '가짜 메모 첫 줄\n둘째 줄' });
-    expect(edgeCalls(server, 'media').length).toBe(4); // 미리보기(글 앞부분) 2번 + 받기 2번
+    expect(edgeCalls(server, 'media').length).toBe(2); // 받기 2번(S73-121부터 고르기만 하면 미리보기를 받지 않음)
     // 폰 폴더 경로는 서버에 기억하지 않는다('최근 보낸 곳'은 클라우드만), 클라우드 쓰기도 없음.
     expect(JSON.stringify(server.calls)).not.toContain('Download');
     expect(edgeCalls(server, 'job_add')).toEqual([]);
@@ -282,10 +286,11 @@ test.describe('폰 앱 412', () => {
     await page.reload();
     await openFiles(page, 412);
     await phoneFolder(page, 'ph', 'Download');
-    await list(page).locator('[data-fx-row="ph:Download/가짜 메모장.txt"]').click();
-    const prev = root(page).locator('[data-fx-prev]');
-    await expect(prev.locator('[data-fx-cut-one]')).toHaveText('옮기기');
-    await prev.locator('[data-fx-cut-one]').click();
+    // S73-121: 상세 창이 없어 고르기 막대 [옮기기]로.
+    const pbar = root(page).locator('[data-fx-bar]');
+    await list(page).locator('[data-fx-row="ph:Download/가짜 메모장.txt"]').click({ modifiers: ['Control'] });
+    await expect(pbar.locator('[data-fx-cut]')).toHaveText(/옮기기/);
+    await pbar.locator('[data-fx-cut]').click();
     const sheet = root(page).locator('[data-fx-dest]');
     // S53-8: 폰에 쓸 수 있으면 받을 곳에 이 폰도(폰 안끼리 옮기기). 여기서는 원드라이브로.
     await expect(sheet.locator('[data-fx-dest-pick="ph:"]')).toBeVisible();
@@ -298,8 +303,9 @@ test.describe('폰 앱 412', () => {
     for (let i = 0; i < 4 && !(await tree(page).isVisible()); i++) await root(page).locator('[data-fx-up]').click();
     await phoneFolder(page, 'od');
     await enterRow(page, list(page).locator('[data-fx-row="od:OD!1"]'));
-    await list(page).locator('[data-fx-row="od:OD!13"]').click();
-    await prev.locator('[data-fx-cut-one]').click();
+    if (await pbar.isVisible()) await pbar.locator('[data-fx-unpick]').click();
+    await list(page).locator('[data-fx-row="od:OD!13"]').click({ modifiers: ['Control'] });
+    await pbar.locator('[data-fx-cut]').click();
     await sheet.locator('[data-fx-dest-twist="ph:"]').click();
     await expect(sheet.locator('[data-fx-dest-twist="ph:"]')).toHaveAttribute('aria-expanded', 'true');
     await sheet.locator('[data-fx-dest-pick="ph:Download"]').click();

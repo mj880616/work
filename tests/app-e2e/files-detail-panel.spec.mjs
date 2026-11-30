@@ -6,7 +6,7 @@ import { installViewPrefsServer } from './helpers/view-prefs-server.mjs';
 // - PC 넓은 폭 [파일] 오른쪽 상세 칸 = 정보만(이름·★·보기·위치·크기·바뀐 날·종류). 아래 동작 줄 두 줄은 그리지 않는다.
 // - 상세 칸에만 있던 [열기](새 창)·[받기]·[공유]는 줄 우클릭 메뉴로 옮겨 빠지는 동작이 없다.
 // - 칸 머리 [›]로 접으면 얇은 띠 + [‹], 목록이 넓어진다. 접힘은 서버 view_prefs.files_prev_shut — 새로 열어도 접힌 채, [‹]로 펼침.
-// - 폰 390은 그대로(상세 칸 아래 동작 줄 있음, 접기 단추 없음).
+// - 폰·폴드는 S73-121부터 상세 창이 없다 — 누르면 바로 열기(files-tap-opens.spec.mjs).
 // 서버는 흉내(파일·폴더 이름은 모두 가짜).
 const root = page => page.locator('#filesRoot');
 const row = (page, key) => root(page).locator(`[data-fx-row="${key}"]`);
@@ -125,21 +125,5 @@ test('PC 1280: DB 적용 전(서버가 files_prev_shut을 모름)이면 이번 �
   await page.waitForTimeout(400);
   await prev(page).locator('[data-fx-pv-fold]').click();
   await expect(prev(page).locator('.fx-pv-meta')).toBeVisible();
-  expect(errors).toEqual([]);
-});
-
-test('폰 390: 상세 칸은 그대로 — 아래 동작 줄 있음, 접기 단추 없음', async ({ page }) => {
-  test.setTimeout(90000);
-  const { errors } = await begin(page, 390);
-  await openFiles(page, 390);
-  await treeGo(page, 'od', 'OD!1');
-  await row(page, 'od:OD!11').click();
-  await expect(prev(page)).toBeVisible();
-  const acts = prev(page).locator('.fx-pv-acts button');
-  await expect(acts.filter({ hasText: '받기' })).toHaveCount(1);
-  await expect(acts.filter({ hasText: '공유' })).toHaveCount(1);
-  await expect(acts.filter({ hasText: '업무 자료로 보내기' })).toHaveCount(1);
-  await expect(prev(page).locator('[data-fx-pv-fold]')).toHaveCount(0);
-  await expect(root(page)).not.toHaveAttribute('data-fx-prev-shut', /.*/);
   expect(errors).toEqual([]);
 });

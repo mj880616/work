@@ -10,7 +10,7 @@ const rows = page => root(page).locator('[data-fx-list] [data-fx-row]');
 const noWideScroll = page => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
 const names = page => rows(page).locator(':is(.fx-name, .ft-name)').allTextContents();
 
-test('폰 412(S51-12 FOLDER-나무새기준): 첫 화면은 상자 나무 — 최근·별표·큰 파일·저장소 상자, 폴더는 그 자리 펼치기, ⋯ 그 폴더만(위치 길), 뒤로가기는 나무로', async ({ page }) => {
+test('폰 412(S51-12 FOLDER-나무새기준): 첫 화면은 상자 나무 — 최근·별표·큰 파일·저장소 상자, 폴더는 그 자리 펼치기, ⋯ 그 폴더만(위치 길), 뒤로가기는 나무로', async ({ page, context }) => {
   test.setTimeout(90000);
   const { errors, server } = await start(page, 412);
   await openFiles(page, 412);
@@ -45,15 +45,13 @@ test('폰 412(S51-12 FOLDER-나무새기준): 첫 화면은 상자 나무 — �
   await expect(tree.locator('[data-fx-fold="od:OD!10"]')).toBeVisible();
   await expect(tree.locator('[data-ft-parent="od:OD!1"] [data-fx-tfile]')).toHaveCount(3);
   await expect(tree).toBeVisible();
-  // 파일 줄을 누르면 미리보기.
+  // 파일 줄을 누르면 상세 창 없이 바로 열기(S73-121 FILES-누르면열기 — 클라우드 보기 주소를 새 창으로).
+  await context.route('https://example.org/**', r => r.fulfill({ status: 200, contentType: 'text/html', body: '<p>가짜</p>' }));
+  const popup = context.waitForEvent('page');
   await tree.locator('[data-fx-box="od"] [data-fx-tfile="od:OD!11"]').click();
-  const prev = root(page).locator('[data-fx-prev]');
-  await expect(prev).toBeVisible();
-  await expect(prev.locator('.fx-pv-nm')).toHaveText('가짜 안내문.pdf');
-  await expect(prev.locator('canvas.fx-page')).toHaveCount(1, { timeout: 20000 });
-  expect(server.calls.find(c => c.action === 'media')?.body).toMatchObject({ source: 'od', id: 'OD!11' });
-  await page.goBack();
-  await expect(prev).toBeHidden();
+  await expect.poll(async () => (await popup).url()).toBe('https://example.org/fake-open');
+  expect(server.calls.find(c => c.action === 'open-url')?.body).toEqual({ action: 'open-url', source: 'od', id: 'OD!11' });
+  await expect(root(page).locator('[data-fx-prev]')).toBeHidden();
   await expect(tree).toBeVisible();
   // ⋯ [이 폴더로 들어가기] → 그 폴더만(같은 자리에 목록 + 위치 길 ‹ 원드라이브 › 가짜 문서함). S69-99: 두 손가락은 줄 크기.
   await folder.locator('[data-fx-tmenu]').click();
@@ -112,13 +110,13 @@ for (const width of [884, 1440]) {
     // 정렬: 크기(큰 것부터), 폴더는 늘 위.
     await root(page).locator('[data-fx-sort]').selectOption('size:desc'); // UI-머리눌러정렬: 칸과 방향을 함께 고른다
     await expect.poll(() => names(page)).toEqual(['가짜 2026', '가짜 안내문.pdf', '가짜 예산표.xlsx', '가짜 메모.txt']);
-    // 오피스(F4): 서버가 PDF로 바꾼 것(preview)을 그린다.
+    // 오피스(F4): PC 넓은 폭 오른쪽 칸은 서버가 PDF로 바꾼 것(preview)을 그린다. 폴드(마우스)는 S73-121부터 한 번 누르기 = 고르기만(상세 창 없음).
     await row(page, 'od:OD!12').click();
     const prev = root(page).locator('[data-fx-prev]');
-    await expect(prev).toBeVisible();
-    await expect(prev.locator('canvas.fx-page')).toHaveCount(1, { timeout: 20000 });
-    expect(server.calls.find(c => c.action === 'preview')?.body).toMatchObject({ source: 'od', id: 'OD!12' });
     if (width >= 1200) {
+      await expect(prev).toBeVisible();
+      await expect(prev.locator('canvas.fx-page')).toHaveCount(1, { timeout: 20000 });
+      expect(server.calls.find(c => c.action === 'preview')?.body).toMatchObject({ source: 'od', id: 'OD!12' });
       // PC: 미리보기는 목록 옆 칸(목록이 그대로 보인다). 키보드 ↑↓로 고르면 옆 칸이 바뀐다.
       await expect(rows(page).first()).toBeVisible();
       await row(page, 'od:OD!12').focus();
@@ -127,7 +125,7 @@ for (const width of [884, 1440]) {
       await expect(prev.locator('.fx-pv-text')).toHaveText('가짜 메모 첫 줄\n둘째 줄');
       expect(server.calls.find(c => c.action === 'media' && c.body.id === 'OD!13').range).toBe('bytes=0-204799');
     } else {
-      await page.goBack();
+      await expect(row(page, 'od:OD!12')).toHaveAttribute('aria-selected', 'true');
       await expect(prev).toBeHidden();
     }
     // 갱신: 서버가 돌려준 바뀐 줄만 입힌다(이름 바뀜·새 파일·지운 파일). 목록을 다시 읽지 않는다.
