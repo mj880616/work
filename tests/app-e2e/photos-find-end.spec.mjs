@@ -6,7 +6,9 @@ import { screenFind } from './helpers/screen-find.mjs';
 // 맞는 칸이 없으면 밑 줄(기다림)이 늘 화면에 있어 다음 쪽 받기가 끝없이 이어지고 기다림만 보였다.
 // 지어낸 원드라이브 서버(사진이 끝없이 이어짐 = 많은 사진), 폰 412.
 // 지킬 것: [사진]·[달력]·월 보기·[폴더] 어디서 찾아도 맞는 칸이 보이거나 '맞는 사진이 없어요'가 보이고 기다림은 사라진다.
-// 찾는 중에는 저절로 다음 쪽을 받지 않는다(더 옛날 사진은 [더 찾기]로 한 쪽씩). 내용 찾기 서버가 느림·실패·403이어도, 비슷한 말 응답 뒤에도 같다.
+// 찾는 중에는 저절로 다음 쪽을 받지 않는다. 내용 찾기 서버가 느림·실패·403이어도, 비슷한 말 응답 뒤에도 같다.
+// S73-129 PHOTO-찾는말 ③(결정 장부 Q7): [사진]은 사진 전체에서 서버가 찾으므로 [더 찾기]·'받은 N장'이 없다(밑 줄 '찾은 사진 N장').
+// [폴더] 안 격자는 서버 찾기에 폴더 범위가 없어 아직 [더 찾기] 그대로(photos-words.spec.mjs가 서버 찾기를 본다).
 const SB = 'https://xmlkxfjeagycwttklxjw.supabase.co';
 const CDN = 'https://od-thumb.example.test';
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DwHwAFAAH/q842iQAAAABJRU5ErkJggg==', 'base64');
@@ -87,7 +89,7 @@ async function settled(page, calls) {
 test.describe('폰 412', () => {
   test.use({ viewport: { width: 412, height: 915 }, hasTouch: true, isMobile: true });
 
-  test('[사진]: 맞는 칸 없음 → 기다림이 끝나고 빈 글 · 저절로 다음 쪽을 받지 않음 · [더 찾기]는 한 쪽만', async ({ page }) => {
+  test('[사진]: 맞는 칸 없음 → 기다림이 끝나고 빈 글 · 저절로 다음 쪽을 받지 않음 · [더 찾기] 없음(Q7)', async ({ page }) => {
     const { state } = await fixture(page);
     await openPhotos(page);
     await expect(cells(page).first()).toBeVisible();
@@ -102,12 +104,9 @@ test.describe('폰 412', () => {
     await expect(page.locator('#sfAlso')).toHaveText('비슷한 말로도 찾았어요: 반려견 · 개');
     await expect(foot).toContainText('맞는 사진이 없어요');
     await settled(page, () => state.lib);
-    // [더 찾기] = 한 쪽 더 받고 다시 끝남.
-    const before = state.lib.length;
-    await foot.getByRole('button', { name: '더 찾기' }).click();
-    await expect.poll(() => state.lib.length).toBe(before + 1);
-    await expect(foot).toContainText('맞는 사진이 없어요');
-    await settled(page, () => state.lib);
+    // Q7: 사진 전체에서 찾았으므로 [더 찾기]·'받은 N장'이 없다.
+    await expect(foot.getByRole('button', { name: '더 찾기' })).toHaveCount(0);
+    await expect(foot).not.toContainText('받은');
     // 지우면 전부 다시, 밑으로 넘기면 이어 받기(찾기 아닐 때는 그대로).
     await box.fill('');
     await expect(cells(page).first()).toBeVisible();
@@ -123,7 +122,8 @@ test.describe('폰 412', () => {
     await expect(cells(page)).toHaveCount(1);
     await expect(cells(page).first()).toHaveAttribute('data-photos-id', 'P2');
     await settled(page, () => state.lib);
-    await expect(page.locator('#photosRoot [data-photos-foot]').getByRole('button', { name: '더 찾기' })).toBeVisible();
+    await expect(page.locator('#photosRoot [data-photos-foot]')).toHaveText('찾은 사진 1장');
+    await expect(page.locator('#photosRoot [data-photos-foot]').getByRole('button', { name: '더 찾기' })).toHaveCount(0);
     expect(state.errors).toEqual([]);
   });
 

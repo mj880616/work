@@ -116,11 +116,23 @@ async function openPhotos(page) {
 }
 const cells = page => page.locator('#photosRoot [data-photos-list] [data-photos-open]');
 const foot = page => page.locator('#photosRoot [data-photos-foot]');
+// PC = 우클릭 메뉴, 폰 = 꾹 눌러 고른 뒤 아래 줄 [메뉴] 안 [정보 수정](폰 앱이 아니어도 '찾는 말'은 연다).
 async function openInfo(page, id) {
-  await page.locator(`#photosRoot [data-photos-list] [data-photos-id="${id}"]`).click({ button: 'right' });
-  const menu = page.locator('#photosPhotoMenu');
-  await expect(menu).toBeVisible();
-  await menu.getByRole('button', { name: '정보 수정', exact: true }).click();
+  const cell = page.locator(`#photosRoot [data-photos-list] [data-photos-id="${id}"]`);
+  if ((page.viewportSize()?.width || 1280) > 760) {
+    await cell.click({ button: 'right' });
+    const menu = page.locator('#photosPhotoMenu');
+    await expect(menu).toBeVisible();
+    await menu.getByRole('button', { name: '정보 수정', exact: true }).click();
+  } else {
+    const off = page.locator('#photosRoot [data-photos-sel-off]');
+    if (await off.isVisible()) await off.click(); // 앞에서 고른 채 남았으면 끝내고 다시 고른다
+    const b = await cell.boundingBox();
+    await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2); await page.mouse.down(); await page.waitForTimeout(700); await page.mouse.up();
+    await expect(page.locator('#photosRoot [data-photos-sel-count]')).toHaveText('1개 선택됨');
+    await page.locator('#photosRoot [data-photos-act-more]').click();
+    await page.locator('#photoBarMenu').getByRole('button', { name: '정보 수정', exact: true }).click();
+  }
   const dlg = page.locator('#photoInfoDialog');
   await expect(dlg).toBeVisible();
   return dlg;
@@ -188,11 +200,11 @@ for (const [name, viewport, mobile] of [['폰 412', { width: 412, height: 915 },
       await edit.fill('가짜한강');
       await edit.press('Enter');
       await expect.poll(() => state.patches.some(p => p.word === '가짜한강')).toBe(true);
-      await expect.poll(() => chipTexts(dlg)).toEqual(['자동가짜개×', '가짜바다×', '가짜한강×']);
+      await expect.poll(() => chipTexts(dlg)).toEqual(['자동가짜개×', '가짜한강×', '가짜바다×']); // 고친 칩은 제자리
       // 자동 말 삭제(×) = 숨김(줄은 남음) + 알림.
       await words.getByRole('button', { name: '자동 찾는 말 가짜개, 삭제' }).click();
       await expect.poll(() => state.patches.some(p => typeof p.hidden_at === 'string')).toBe(true);
-      await expect.poll(() => chipTexts(dlg)).toEqual(['가짜바다×', '가짜한강×']);
+      await expect.poll(() => chipTexts(dlg)).toEqual(['가짜한강×', '가짜바다×']);
       await expect(page.locator('.kptu-notice')).toContainText('찾는 말을 삭제했어요');
       expect(state.words.rows.find(r => r.word === '가짜개')?.hidden_at).toBeTruthy();
       // 내 말 삭제 = 줄 삭제.
