@@ -17,7 +17,8 @@ import { isDoubleTap } from './col-widths-model.mjs';
 //   role=separator with aria-valuenow (the share left of the boundary, in %).
 // S73-119 칸폭끌기 폴드 손가락(사용자 요청 "업무 자료에 그 손으로 드래그해서 폭 조절하는 게 안 되네 … 조절 안 되는 곳도 있는지 확인해서"):
 //   손가락 기준을 표 머리 칸 손잡이(col-resize.js, 짝 부품)와 같게 맞춘다 — 화면마다 따로 고치지 않고 여기 한 곳에서.
-//   ① 잡는 범위 24px(손가락 크기). 예전에는 칸 사이 틈(8~12px)만큼이라 손가락 끝이 조금만 비껴도 칸 안 글을 눌렀다.
+//   ① 손가락 화면(pointer:coarse)에서 잡는 범위 24px(손가락 크기). 예전에는 칸 사이 틈(8~12px)만큼이라 손가락 끝이 조금만 비껴도 칸 안 글을 눌렀다.
+//      마우스 화면은 그대로 12px — 넓히면 칸 끝에 대고 끌어 굴리기(drag-edge-scroll.js, 결정 D3)의 끝 자리를 손잡이가 가렸다.
 //   ② 손가락 화면(hover 없음)에서는 경계 금이 늘 옅게 보인다(마우스 화면은 지금처럼 올렸을 때만). 어디를 잡을지 보여야 잡는다.
 //   ③ 손가락 두 번 톡 = 기본 자리를 이 부품이 직접 센다(dblclick에 기대지 않음 — 표 머리 칸·높이 손잡이와 같은 방식). 3px 안 떨림은 끌기가 아니라 톡.
 //   ④ 손잡이를 잡은 손가락은 다른 손짓이 가져가지 않는다. 원인(사실): [파일] 하위 탭 줄(업무 자료·브리핑 룸, 폴드 펼침 폰 틀)과
@@ -26,7 +27,8 @@ import { isDoubleTap } from './col-widths-model.mjs';
 //      폰 앱 '당겨서 새로고침'도 마찬가지로 가져가지 않게 data-no-pull(phone-pull-refresh.js — 가져가면 웹에는 pointercancel이라 끌기가 끊긴다).
 //   ⑤ 손잡이를 보일지는 화면의 active()(지금 두 칸 이상이 보이는가) 하나가 정한다. 예전에는 화면이 o.query를 빠뜨리면 760px 이하에서
 //      CSS가 손잡이를 숨겨, 폴드 펼침에서 두 칸이 보이는데도 끌 수 없는 화면이 생길 수 있었다.
-const DEFAULT_RATIO=1/3,STEP=0.02,GRIP=24,SLOP=3;
+const DEFAULT_RATIO=1/3,STEP=0.02,GRIP=12,GRIP_TOUCH=24,SLOP=3;
+const coarse=()=>!!window.matchMedia?.('(pointer:coarse)').matches;
 const mounted=new WeakMap();
 // Screens asked to mount while not in the multi-column layout; retried when the window size changes (the screen's own active()
 // decides, so a screen that starts its columns below PC width — the unfolded Fold — needs no width rule here). One listener.
@@ -182,7 +184,7 @@ export function mountSplitResize(o){
   }
   function position(){
     const on=!!o.active?.();handles.forEach(h=>{h.hidden=!on});if(!on)return;
-    const box=container.getBoundingClientRect(),g=gap(),w=Math.max(g,GRIP);
+    const box=container.getBoundingClientRect(),g=gap(),w=Math.max(g,coarse()?GRIP_TOUCH:GRIP);
     handles.forEach((h,i)=>{
       const right=cols[i+1].el?.(),left=cols[i].el?.();if(!right)return;
       const p=right.getBoundingClientRect();
