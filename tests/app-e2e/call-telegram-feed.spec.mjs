@@ -107,7 +107,7 @@ test('PC 1280: [통화]·[텔레그램 소식]은 왼쪽 메뉴·계정 메뉴�
  await page.keyboard.press('Escape');
  // 하단 탭은 늘지 않는다.
  await page.setViewportSize({width:390,height:860});
- await expect(page.locator('.mobile-tabs > button')).toHaveText(['홈','일정','조직·사업','메뉴']); // NAV-잊지말기메뉴뺌: 저장값의 잊지 말기 칸은 건너뜀; // NAV-조직사업합침: 저장된 두 칸은 한 칸으로
+ await expect(page.locator('.mobile-tabs > button')).toHaveText(['홈','노트','일정','조직·사업','메뉴']); // NAV-잊지말기메뉴뺌: 저장값의 하단바 잊지 말기 자리에는 다른 기본 칸(노트)이 선다; // NAV-조직사업합침: 저장된 두 칸은 한 칸으로
  expect(f.errors).toEqual([]);
 });
 

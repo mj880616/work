@@ -50,12 +50,12 @@ for(const width of [840,1280]){
   });
 }
 
-test('메뉴 순서를 저장해 둔 사람(운영자)은 그대로: 하단바 홈·일정·조직·사업(저장값의 잊지 말기 칸은 NAV-잊지말기메뉴뺌으로 빠짐)',async({page})=>{
+test('메뉴 순서를 저장해 둔 사람(운영자)은 그대로: 하단바 홈·노트·일정·조직·사업(저장값의 잊지 말기 자리는 NAV-잊지말기메뉴뺌으로 다른 기본 칸 노트)',async({page})=>{
   await page.setViewportSize({width:412,height:900});
   const {prefs}=await openHome(page,{features:OPERATOR_MENU_FEATURES});
-  await expect.poll(()=>tabLabels(page)).toEqual(['홈','일정','조직·사업','메뉴']);
+  await expect.poll(()=>tabLabels(page)).toEqual(['홈','노트','일정','조직·사업','메뉴']);
   await page.locator('#mobileMenuTab').click();
-  await expect.poll(()=>sheetIds(page)).toEqual(['note','files','photos','read']) // NAV-파일안브리핑: 저장값 brief는 [파일]로. NAV-파일·읽기합침: 옛 칸은 합쳐 먼저 나온 자리, 통화·텔레그램은 내 프로필 줄(아래 칸이 비어 선도 없음);
+  await expect.poll(()=>sheetIds(page)).toEqual(['files','photos','read']) // NAV-파일안브리핑: 저장값 brief는 [파일]로. NAV-파일·읽기합침: 옛 칸은 합쳐 먼저 나온 자리, 통화·텔레그램은 내 프로필 줄(아래 칸이 비어 선도 없음);
   await shot(page,'412-3-saved-operator');
   expect(prefs.patches).toEqual([]);
 });

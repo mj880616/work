@@ -52,10 +52,10 @@ for(const width of [1280,760,412]){
     await openHome(page,{features:OPERATOR_MENU_FEATURES});await settle(page);
     const p=await placed(page);
     // NAV-파일·읽기합침: 저장값의 옛 자료실·파일은 [파일] 한 칸, 읽을 거리·저장한 글·아스날은 [읽기] 한 칸, 통화·텔레그램은 내 프로필 줄이라 빠진다.
-    expect(p.sheet).toEqual(['note','files','photos','read']); // NAV-파일안브리핑: 저장값 brief는 [파일]로 읽음. // S71-61: 저장값의 hwp는 건너뜀
+    expect(p.sheet).toEqual(['files','photos','read']); // NAV-파일안브리핑: 저장값 brief는 [파일]로 읽음. // S71-61: 저장값의 hwp는 건너뜀
     // 운영자는 메뉴 순서를 저장해 둔 사람(OPERATOR_MENU_LAYOUT)이라 PC 왼쪽 메뉴도 그 저장 순서(하단바 칸 → 위 메뉴 → 아래 칸)다.
-    expect(p.pc).toEqual(['home','calendar','team','note','files','photos','read']); // NAV-잊지말기메뉴뺌: 저장값의 basket 칸은 건너뜀. // S69-71: '쓰는 법'은 계정 메뉴 안
-    expect(p.bar).toEqual(['home','calendar','team']);
+    expect(p.pc).toEqual(['home','note','calendar','team','files','photos','read']); // NAV-잊지말기메뉴뺌: 저장값의 하단바 잊지 말기 자리에는 다른 기본 칸(노트)이 선다. // S69-71: '쓰는 법'은 계정 메뉴 안
+    expect(p.bar).toEqual(['home','note','calendar','team']);
     await page.screenshot({path:`docs/design/screens/s61-41/menu-operator-${width}.png`});
     expect(errors).toEqual([]);
   });
