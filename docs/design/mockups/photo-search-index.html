@@ -1,0 +1,102 @@
+<!doctype html><html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>사진 찾는 말 시안</title>
+<style>
+:root{--bg:#e9e8ee;--pane:#fbfbfd;--line:#eceaf2;--ink:#222;--sub:#888;--acc:#5b4f8a;--chip:#efedf8;--chipb:#cfc8ec;--chipt:#4a3f80;--ph:#d9d6e2}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#1b1a20;--pane:#24232b;--line:#34323d;--ink:#e6e4ec;--sub:#9a97a6;--acc:#a99be0;--chip:#2f2b44;--chipb:#4b4470;--chipt:#cfc6f5;--ph:#3a3846}}
+:root[data-theme="dark"]{--bg:#1b1a20;--pane:#24232b;--line:#34323d;--ink:#e6e4ec;--sub:#9a97a6;--acc:#a99be0;--chip:#2f2b44;--chipb:#4b4470;--chipt:#cfc6f5;--ph:#3a3846}
+*{box-sizing:border-box}
+body{margin:0;padding:14px 16px;background:var(--bg);color:var(--ink);font-family:"Noto Sans KR",system-ui,sans-serif;font-size:13px}
+h1{font-size:15px;margin:0 0 4px}.lead{color:var(--sub);margin:0 0 12px;font-size:12px}
+.row{display:flex;gap:14px;flex-wrap:wrap;align-items:flex-start}
+.cap{font-size:12.5px;font-weight:700;margin:0 0 6px 2px}
+.pane{width:340px;max-width:100%;background:var(--pane);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.hd{display:flex;align-items:center;gap:6px;padding:8px 12px;border-bottom:1px solid var(--line);font-weight:600}
+.hd .x{margin-left:auto;color:var(--sub);font-weight:400}
+.find{margin:8px 10px;height:30px;border:1px solid var(--line);border-radius:7px;display:flex;align-items:center;padding:0 9px;gap:6px}
+.find b{font-weight:500}
+.day{padding:4px 12px;font-size:12px;color:var(--sub)}
+.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:2px;padding:0 2px}
+.grid i{aspect-ratio:1;background:var(--ph);display:block;position:relative}
+.grid i.w::after{content:"찾는 말";position:absolute;left:3px;bottom:2px;font-size:9px;font-style:normal;color:#fff;background:#0007;border-radius:3px;padding:0 3px}
+.foot{padding:9px 12px;font-size:12px;color:var(--sub);border-top:1px solid var(--line)}
+.bad{color:#a33}.mini{border:1px solid var(--line);border-radius:6px;padding:1px 7px;margin-left:4px;color:var(--ink)}
+.sec{padding:8px 12px;border-bottom:1px solid var(--line)}
+.lab{font-size:12px;color:var(--sub);margin-bottom:5px}
+.chips{display:flex;flex-wrap:wrap;gap:5px;align-items:center}
+.chip{font-size:12px;border-radius:12px;padding:2px 8px;white-space:nowrap;display:inline-flex;align-items:center;gap:3px}
+.chip.me{background:var(--chip);border:1px solid var(--chipb);color:var(--chipt)}
+.chip.auto{background:transparent;border:1px dashed var(--chipb);color:var(--ink)}
+.chip.auto em{font-style:normal;font-size:10px;color:var(--sub)}
+.chip .del{color:var(--sub);margin-left:2px}
+.chip.edit{border:1px solid var(--acc);background:var(--pane);padding:1px 6px;min-width:70px}
+.add{font-size:12px;color:var(--acc)}
+.hint{font-size:11px;color:var(--sub);margin-top:5px}
+.desc{border:1px solid var(--line);border-radius:7px;padding:6px 8px;font-size:12px;min-height:34px}
+.opt{display:flex;gap:6px;align-items:center;padding:5px 0;font-size:12px}
+.radio{width:12px;height:12px;border:1.5px solid var(--sub);border-radius:50%}
+.btn{margin-left:auto;font-size:12px;background:var(--acc);color:#fff;border-radius:7px;padding:4px 12px}
+.legend{width:300px;max-width:100%;background:var(--pane);border:1px solid var(--line);border-radius:12px;padding:10px 12px;font-size:12px;line-height:1.65}
+.legend b{color:var(--acc)}
+.tog{margin-left:auto;width:30px;height:16px;border-radius:9px;background:var(--acc);position:relative}.tog::after{content:"";position:absolute;right:2px;top:2px;width:12px;height:12px;border-radius:50%;background:#fff}
+.set{display:flex;align-items:center;gap:8px;padding:9px 12px;border-bottom:1px solid var(--line)}
+.set small{display:block;color:var(--sub);font-size:11px}
+@media (max-width:420px){body{padding:12px 16px}.pane,.legend{width:100%}}
+</style>
+<body>
+<h1>사진 '찾는 말' 시안</h1>
+<p class="lead">설계 docs/design/photo-search-index.md · 그림 칸은 회색 상자(실제 사진 없음) · 폰 412 폭 기준</p>
+
+<div class="row">
+<div><div class="cap">① 지금 — 받아 둔 사진 안에서만 찾음</div>
+<div class="pane"><div class="hd">사진</div>
+<div class="find">⌕ <b>강아지</b></div>
+<div class="foot bad">받은 2760장에는 맞는 사진이 없어요 <span class="mini">더 찾기</span></div>
+<div class="foot">누를 때마다 120장씩 더 받아 거름</div></div></div>
+
+<div><div class="cap">② 바뀐 뒤 — 사진 전체에서 한 번에</div>
+<div class="pane"><div class="hd">사진</div>
+<div class="find">⌕ <b>강아지</b></div>
+<div class="day">2026년 11월 28일</div>
+<div class="grid"><i class="w"></i><i class="w"></i><i></i><i class="w"></i></div>
+<div class="day">2026년 10월 3일</div>
+<div class="grid"><i class="w"></i><i class="w"></i><i class="w"></i><i></i><i class="w"></i><i class="w"></i></div>
+<div class="foot">찾은 사진 132장</div>
+<div class="foot">(아직 다 못 훑었을 때) 폰 사진 1,240/5,600장에 찾는 말을 붙였어요 · 충전 중에 이어서 해요</div></div></div>
+
+<div class="legend"><b>바뀌는 점</b><br>· [더 찾기]·'받은 N장' 없음<br>· 찾는 말·날짜('2024년 5월')·앨범 이름·파일 이름을 서버와 폰이 사진 전체에서 찾음<br>· '강아지'를 치면 '개'로 붙은 사진도(비슷한 말 표)<br>· 이름이 아니라 찾는 말로 걸린 칸에 작은 '찾는 말' 표시<br>· 사진은 폰 밖으로 안 나가고, 낱말만 내 작업공간 서버에</div>
+</div>
+
+<h1 style="margin-top:18px">사진 ⋯ [정보 수정] 안 — 고를 것 ①</h1>
+<div class="row">
+<div><div class="cap">시안 A (추천) — 설명은 그대로, 찾는 말 칩 따로</div>
+<div class="pane"><div class="hd">정보 수정 <span class="x">×</span></div>
+<div class="sec"><div class="lab">찾는 말</div>
+<div class="chips">
+<span class="chip auto"><em>자동</em>개<span class="del">×</span></span>
+<span class="chip auto"><em>자동</em>잔디<span class="del">×</span></span>
+<span class="chip auto"><em>자동</em>하늘<span class="del">×</span></span>
+<span class="chip me">산책<span class="del">×</span></span>
+<span class="chip me">우리 집<span class="del">×</span></span>
+<span class="chip edit">한강|</span>
+<span class="add">+ 추가</span></div>
+<div class="hint">칩을 누르면 고치기 · × 삭제 · 지운 자동 말은 다시 붙지 않아요</div></div>
+<div class="sec"><div class="lab">설명 (구글 드라이브 사진만, 지금과 같음)</div><div class="desc">가을 산책</div></div>
+<div class="sec"><div class="lab">찍은 날·위치 (지금과 같음)</div><div class="opt"><span class="radio"></span>모두 + 0시간 0분 밀기</div><div class="opt"><span class="radio"></span>모두 이 날짜로</div></div>
+<div class="sec" style="display:flex"><span class="btn">저장</span></div></div></div>
+
+<div><div class="cap">시안 B — 사람이 넣는 말은 설명 하나로</div>
+<div class="pane"><div class="hd">정보 수정 <span class="x">×</span></div>
+<div class="sec"><div class="lab">설명 (모든 사진 — 폰·원드라이브는 서버에 저장)</div><div class="desc">산책 우리 집 한강</div>
+<div class="lab" style="margin-top:7px">자동으로 찾은 말</div>
+<div class="chips"><span class="chip auto">개<span class="del">×</span></span><span class="chip auto">잔디<span class="del">×</span></span><span class="chip auto">하늘<span class="del">×</span></span></div>
+<div class="hint">자동 말은 삭제만 · 고치려면 설명에 쓰기</div></div>
+<div class="sec"><div class="lab">찍은 날·위치 (지금과 같음)</div><div class="opt"><span class="radio"></span>모두 + 0시간 0분 밀기</div></div>
+<div class="sec" style="display:flex"><span class="btn">저장</span></div></div></div>
+
+<div class="legend"><b>A</b> 낱말 하나씩 보고 고치기 쉬움. 칩은 누르는 즉시 저장(창 [저장]은 날짜·위치용). 11/26 결정 '태그 칸 없음'을 '찾는 말 칩은 둔다(목록 관리 화면은 없음)'로 바꿈.<br><b>B</b> 칸이 하나라 단순. 대신 설명 저장 자리가 출처마다 둘(구글 드라이브 파일 / 서버)로 갈리고, 사람이 넣은 말을 낱말 하나씩 지우기 어려움.</div>
+</div>
+
+<h1 style="margin-top:18px">폰 앱 설정 줄 — 고를 것 ③ (기본 켬/끔)</h1>
+<div class="row"><div class="pane">
+<div class="set"><div>폰 사진 찾는 말 만들기<small>충전 중이고 폰을 쓰지 않을 때만 · 사진은 폰 밖으로 안 나가요</small></div><span class="tog"></span></div>
+<div class="set"><div>진행<small>1,240 / 5,600장</small></div></div></div></div>
+</body></html>

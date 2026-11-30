@@ -121,6 +121,12 @@ export function lastById<T extends Record<string, unknown>>(list: T[]): T[] {
   return [...m.values()];
 }
 
+// 사진 목록 한 줄 → 화면 칸 정보(list·content-find·drive-find 같은 모양).
+const listItem = (r: Record<string, unknown>) => ({
+  id: r.item_id, folder: r.parent_id, name: r.name, video: r.video === true, size_bytes: r.size_bytes ?? null,
+  taken_at: r.taken_at, approx: r.approx === true, day: r.taken_day,
+});
+
 // ---- 사진 설명 색인(S71-21) — 순수 함수(네트워크 없음) ----
 // 찾는 글자: 1~50자, 제어문자 없음. NFC·소문자·빈칸 하나로. 아니면 null.
 export function cleanQuery(v: unknown): string | null {
@@ -583,6 +589,21 @@ export function createGdriveHandler(options: GdriveOptions) {
     }
     return { ids: found.filter((id) => known.has(id)), more: !complete };
   }
+  // S73-126 PHOTO-색인바로보이기: 걸린 id의 사진 정보(목록 list와 같은 모양)를 한 번에. 켠 폴더 안 사진만, 찍은 시각 새것부터.
+  // 화면이 아직 받지 않은 사진도 찾기 결과에 바로 그리려고(받은 칸에만 표시하던 원인). 설명 글은 싣지 않는다.
+  async function hitItems(workspaceId: string, ids: string[]) {
+    if (!ids.length) return [];
+    const on = new Set(await enabledIds(workspaceId));
+    if (!on.size) return [];
+    const got: Record<string, unknown>[] = [];
+    for (let i = 0; i < ids.length; i += FIND_PICK) {
+      got.push(...await rows("photos_hits", `app_gdrive_photos?workspace_id=eq.${workspaceId}&item_id=${inList(ids.slice(i, i + FIND_PICK))}` +
+        `&select=item_id,parent_id,name,video,size_bytes,taken_at,approx,taken_day`));
+    }
+    return got.filter((r) => on.has(r.parent_id as string))
+      .sort((a, b2) => String(b2.taken_at).localeCompare(String(a.taken_at)) || (String(a.item_id) < String(b2.item_id) ? 1 : -1))
+      .map(listItem);
+  }
   const mergeIds = (a: string[], b: string[]) => {
     const all = [...new Set([...a, ...b])];
     return { ids: all.slice(0, INDEX_HITS), more: all.length > INDEX_HITS };
@@ -610,7 +631,7 @@ export function createGdriveHandler(options: GdriveOptions) {
       const [entries, found] = await Promise.all([photoIndex(workspaceId, token), driveHits(workspaceId, token, text)]);
       const sheet = entries ? matchIndex(entries, text) : { ids: [] as string[], more: false };
       const m = mergeIds(sheet.ids, found.ids);
-      return json({ ok: true, index: !!entries, ids: m.ids, more: m.more || sheet.more || found.more });
+      return json({ ok: true, index: !!entries, ids: m.ids, items: await hitItems(workspaceId, m.ids), more: m.more || sheet.more || found.more });
     },
     // S71-62 드라이브 글자 찾기만(운영자 기능 photo_content가 없는 사람). 드라이브 전체 권한이 있어야 하고, 색인에 든 사진 id만 돌려준다.
     async "drive-find"({ workspaceId, body: b }) {
@@ -619,7 +640,7 @@ export function createGdriveHandler(options: GdriveOptions) {
       const token = await fullToken(workspaceId);
       const found = await driveHits(workspaceId, token, text);
       const m = mergeIds(found.ids, []);
-      return json({ ok: true, ids: m.ids, more: m.more || found.more });
+      return json({ ok: true, ids: m.ids, items: await hitItems(workspaceId, m.ids), more: m.more || found.more });
     },
     // S71-62 사진 설명 읽기(한 장). 색인(켠 폴더) 안 사진만 — 남의 파일 id·목록 밖 id는 드라이브를 부르기 전에 404.
     async "desc-get"({ workspaceId, body: b }) {
@@ -756,10 +777,7 @@ export function createGdriveHandler(options: GdriveOptions) {
       }
       const got = await rows("list", `app_gdrive_photos?workspace_id=eq.${workspaceId}&parent_id=${inList(on)}${filter}` +
         `&select=item_id,parent_id,name,video,size_bytes,taken_at,approx,taken_day&order=taken_at.desc,item_id.desc&limit=${limit + 1}`);
-      const items = got.slice(0, limit).map((r) => ({
-        id: r.item_id, folder: r.parent_id, name: r.name, video: r.video === true, size_bytes: r.size_bytes ?? null,
-        taken_at: r.taken_at, approx: r.approx === true, day: r.taken_day,
-      }));
+      const items = got.slice(0, limit).map(listItem);
       return json({ ok: true, items, more: got.length > limit });
     },
     // 썸네일(서버 중계). 켠 폴더 목록 안 사진만.
