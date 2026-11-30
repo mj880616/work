@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test';
 import { openHome } from './helpers/home-entry.mjs';
 import {noteAction} from './helpers/basket-more.mjs';
-import { chooseBasketKind } from './helpers/basket-kind.mjs';
+import { chooseBasketKind, openForget } from './helpers/basket-kind.mjs';
 import { closeNote } from './helpers/note-close.mjs';
 import { pickBasketView } from './helpers/forget-view.mjs';
 const SB='https://xmlkxfjeagycwttklxjw.supabase.co';
@@ -20,7 +20,7 @@ async function fixture(page,{query=''}={}){
  return errors;
 }
 async function enterBasket(page){
- await page.locator('.mobile-tabs [data-view="basket"]').click();await expect(page.locator('#basketView')).toBeVisible();
+ await openForget(page);await expect(page.locator('#basketView')).toBeVisible();
  await pickBasketView(page,'unclassified');await expect(page.locator('[data-basket-row]')).toHaveCount(notes.length);
 }
 const view=page=>page.evaluate(()=>KPTURouter.current);

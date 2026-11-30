@@ -6,6 +6,8 @@ import { test, expect } from '@playwright/test';
 import { openHome } from './helpers/home-entry.mjs';
 import { chooseBasketKind } from './helpers/basket-kind.mjs';
 
+// NAV-잊지말기홈맨아래: [메뉴] 창에 [노트] 줄이 있는 저장 순서(운영자 저장값의 잊지 말기 자리에는 이제 [노트]가 하단바로 올라가므로 이 시험은 노트를 위 메뉴에 둔 순서로 연다).
+const NOTE_IN_SHEET = { bar: ['home', 'calendar', 'team'], rest: ['note', 'files', 'photos', 'read', 'bottom'] };
 const SB = 'https://xmlkxfjeagycwttklxjw.supabase.co';
 const NOTE = 'd7090000-0000-4000-8000-000000000001';
 
@@ -25,7 +27,7 @@ test('폰 390: [메뉴] › [노트]의 뒤로가기가 늦게 와도, 그 사�
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));
   await page.setViewportSize({ width: 390, height: 900 });
-  await openHome(page);
+  await openHome(page, { menuLayout: NOTE_IN_SHEET });
   await noteServer(page);
   await page.evaluate(() => window.KPTURouter.go('basket'));
   await chooseBasketKind(page, 'note');

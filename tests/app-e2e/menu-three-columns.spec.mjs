@@ -21,50 +21,51 @@ const pcSide=page=>page.evaluate(()=>{
   const nav=document.querySelector('#appNav'),spacer=nav.querySelector('.sidebar-spacer');
   const below=id=>!!(spacer.compareDocumentPosition(nav.querySelector(`.nav-btn[data-menu-id="${id}"],.nav-btn[data-view="${id}"]`))&Node.DOCUMENT_POSITION_FOLLOWING);
   const feed=[...nav.querySelectorAll('.nav-btn.nav-feed')].map(el=>el.dataset.menuId||el.dataset.view);
-  return {moved:below('basket'),team:below('team'),feed,first:nav.querySelector('.nav-feed-first')?.dataset.view||''};
+  const first=nav.querySelector('.nav-feed-first');
+  return {moved:below('read'),team:below('team'),feed,first:first?.dataset.menuId||first?.dataset.view||''};
 });
 
 for(const width of [1440,884,412]){
   // NAV-파일·읽기합침(2026-11-29): 처음 구성의 아래 칸은 비었다(통화·텔레그램은 내 프로필 줄, 아스날은 [읽기] 안). 빈 아래 칸으로도 끌어 넣는다.
-  test(`메뉴 편집 세 칸 (${width}px): 잊지 말기를 빈 아래 칸으로 끌고(NAV-파일안브리핑: 브리핑 룸은 메뉴 칸이 아님. S71-61: HWP 편집은 메뉴가 아님) 조직·사업을 키보드로 오가며, 새로고침에도 그대로, [처음대로]`,async({page})=>{
+  test(`메뉴 편집 세 칸 (${width}px): 읽기를 빈 아래 칸으로 끌고(NAV-잊지말기메뉴뺌: 잊지 말기는 메뉴 칸이 아님. NAV-파일안브리핑: 브리핑 룸은 메뉴 칸이 아님. S71-61: HWP 편집은 메뉴가 아님) 조직·사업을 키보드로 오가며, 새로고침에도 그대로, [처음대로]`,async({page})=>{
     test.setTimeout(90000);
     await page.setViewportSize({width,height:900});
     const errors=[];page.on('pageerror',e=>errors.push(e.message));
     // MULTI-하단바기본노트: 저장값 없는 새 계정으로 연다(처음대로가 새 기본 구성으로 돌아가는지까지 본다).
     const {prefs}=await openHome(page,{features:OPERATOR_MENU_FEATURES,menuLayout:null});
     // 처음 모양: 폰 [메뉴] 창에 선이 없다(아래 칸이 비었다).
-    expect(await sheetOrder(page)).toEqual(['basket','read','team']);
+    expect(await sheetOrder(page)).toEqual(['read','team']);
     await openEdit(page,width);
     await expect(modal(page).locator('.me-bar-line')).toContainText('여기까지 폰 하단바');await expect(modal(page).locator('.me-one > .me-sub')).toHaveText([/^아래 붙는 메뉴/,/^숨긴 메뉴/]);
     expect(await ids(page,'tail')).toEqual([]);
     await expect(modal(page).locator('[data-menu-edit-preview]')).toHaveCount(0); // S71-32: PC 왼쪽 메뉴 미리보기 상자 없음(같은 순서라 겹쳤다)
 
-    // 끌기: 위 메뉴 [잊지 말기]의 ⠿을 잡아 빈 아래 칸으로.
-    const handle=list(page,'rest').locator('[data-reorder-id="basket"] [data-reorder-handle]');
+    // 끌기: 위 메뉴 [읽기]의 ⠿을 잡아 빈 아래 칸으로.
+    const handle=list(page,'rest').locator('[data-reorder-id="read"] [data-reorder-handle]');
     await handle.scrollIntoViewIfNeeded();
     const from=await handle.boundingBox(),to=await list(page,'tail').boundingBox();
     await page.mouse.move(from.x+from.width/2,from.y+from.height/2);await page.mouse.down();
     await page.mouse.move(from.x+from.width/2,from.y+from.height/2+10,{steps:3});
     await page.mouse.move(from.x+from.width/2,to.y+Math.max(2,to.height/2),{steps:6});await page.mouse.up();
-    await expect.poll(()=>ids(page,'tail')).toEqual(['basket']);
+    await expect.poll(()=>ids(page,'tail')).toEqual(['read']);
 
     // 키보드: 위 메뉴 맨 아래 [조직·사업] ⠿에서 아래 화살표 = 아래 칸 맨 위, 위 화살표 = 다시 위 메뉴 맨 아래.
     const team=()=>modal(page).locator('[data-reorder-id="team"] [data-reorder-handle]');
     await team().focus();await page.keyboard.press('ArrowDown');
-    await expect.poll(()=>ids(page,'tail')).toEqual(['team','basket']);
+    await expect.poll(()=>ids(page,'tail')).toEqual(['team','read']);
     await team().focus();await page.keyboard.press('ArrowUp');
-    await expect.poll(()=>ids(page,'tail')).toEqual(['basket']);
+    await expect.poll(()=>ids(page,'tail')).toEqual(['read']);
     expect((await ids(page,'rest')).at(-1)).toBe('team');
 
     // 서버 저장 모양은 {bar, rest}뿐이고 아래 칸은 rest 안 'bottom' 표시 뒤(DB 검사가 받는 모양 그대로).
-    await expect.poll(()=>prefs.value?.menu_layout?.rest).toEqual(['read','team','bottom','basket']);
+    await expect.poll(()=>prefs.value?.menu_layout?.rest).toEqual(['team','bottom','read']);
     expect(Object.keys(prefs.value.menu_layout).sort()).toEqual(['bar','rest']);
     await modal(page).locator('[data-close="menuEditModal"]').click();
     await expect(modal(page)).toBeHidden();
 
     const check=async()=>{
-      await expect.poll(()=>sheetOrder(page)).toEqual(['read','team','LINE','basket']);
-      await expect.poll(()=>pcSide(page)).toEqual({moved:true,team:false,feed:['basket'],first:'basket'});
+      await expect.poll(()=>sheetOrder(page)).toEqual(['team','LINE','read']);
+      await expect.poll(()=>pcSide(page)).toEqual({moved:true,team:false,feed:['read'],first:'read'});
     };
     await check();
     // 새로고침(다른 기기와 같은 길: 서버에서 다시 읽음)해도 그대로.
@@ -76,11 +77,11 @@ for(const width of [1440,884,412]){
     await openEdit(page,width);
     await modal(page).locator('[data-menu-edit-reset]').click();
     await expect.poll(()=>ids(page,'tail')).toEqual([]);
-    expect(await ids(page,'rest')).toEqual(['basket','read','team']);
+    expect(await ids(page,'rest')).toEqual(['read','team']);
     await expect.poll(()=>prefs.value?.menu_layout??null).toBeNull();
     await modal(page).locator('[data-close="menuEditModal"]').click();
     await expect.poll(()=>pcSide(page)).toEqual({moved:false,team:false,feed:[],first:''});
-    expect(await sheetOrder(page)).toEqual(['basket','read','team']);
+    expect(await sheetOrder(page)).toEqual(['read','team']);
     expect(errors).toEqual([]);
   });
 }

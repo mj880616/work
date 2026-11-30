@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { openHome } from './helpers/home-entry.mjs';
-import { chooseBasketKind } from './helpers/basket-kind.mjs';
+import { chooseBasketKind, openForget } from './helpers/basket-kind.mjs';
 import { noteMenuAction } from './helpers/note-menu.mjs';
 import { clickView } from './helpers/shell-navigation.mjs';
 import { closeNote } from './helpers/note-close.mjs';
@@ -78,7 +78,7 @@ for (const width of [1280, 1440]) test(`PC ${width}: 노트를 열면 상단 줄
   const fit = await last.evaluate(el => ({ clipped: el.scrollWidth > el.clientWidth, ellipsis: getComputedStyle(el).textOverflow, h: document.querySelector('.app-topline').getBoundingClientRect().height }));
   expect(fit.clipped).toBe(true); expect(fit.ellipsis).toBe('ellipsis'); expect(fit.h).toBeLessThan(60);
   // Going to 정리함 closes the note and clears the place.
-  await page.locator('#appView > .app-nav [data-view="basket"]:visible').first().click();
+  await openForget(page);
   await expect(where(page).locator('li')).toHaveText(['잊지 말기']);
   expect(f.errors).toEqual([]);
 });

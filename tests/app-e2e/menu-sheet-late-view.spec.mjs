@@ -8,6 +8,8 @@ import { basketKindButton } from './helpers/basket-kind.mjs';
 // 이제 창을 연 것은 '기다리는 동안 연 것'으로 보아 늦게 온 화면으로 바꾸지 않는다(app-router.js, 앞선 STAB-노트폴더시험 규칙과 같은 뜻).
 // 화면 프로그램 도착을 시험이 붙잡았다가 놓아, 늘 같은 순서로 재현한다.
 test.use({ hasTouch: true });
+// NAV-잊지말기홈맨아래: [메뉴] 창에 [노트] 줄이 있는 저장 순서(운영자 저장값의 잊지 말기 자리에는 이제 [노트]가 하단바로 올라가므로 이 시험은 노트를 위 메뉴에 둔 순서로 연다).
+const NOTE_IN_SHEET = { bar: ['home', 'calendar', 'team'], rest: ['note', 'files', 'photos', 'read', 'bottom'] };
 
 test('폰: 화면이 오기 전에 연 [메뉴] 창 — 늦게 온 화면이 창 밑에서 바뀌지 않고, 창의 [노트]가 노트를 연다. 뒤로가기는 앞 화면으로 (390)', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 900 });
@@ -15,7 +17,7 @@ test('폰: 화면이 오기 전에 연 [메뉴] 창 — 늦게 온 화면이 창
   page.on('pageerror', e => errors.push(e.message));
   let release;
   const held = new Promise(r => { release = r; });
-  await openHome(page, { beforeLoad: async () => {
+  await openHome(page, { menuLayout: NOTE_IN_SHEET, beforeLoad: async () => {
     await page.route(u => u.pathname === '/app/basket.js', async r => { await held; await r.fallback(); });
   } });
   await expect(page.locator('#homeView')).toBeVisible();
