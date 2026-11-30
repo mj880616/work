@@ -99,6 +99,9 @@ test('PC 1440 H-6: 올리는 중 화면을 숨기면 일시 정지(서버 줄) �
   await page.reload();
   server.slotHold = false;
   await openFiles(page, 1440);
+  // 전송 목록은 들어온 폴더 목록을 그린 다음에 읽는다(enter 끝). 그 목록(지난번 폴더)이 보인 뒤에 끝냄 요청을 본다 —
+  //   openFiles는 화면 틀만 기다려, 붐비는 CI에서는 그 사이 목록·전송 목록을 아직 읽기 전일 수 있다.
+  await expect(row(page, 'od:OD!U01')).toBeVisible();
   await expect.poll(() => edgeCalls(server, 'job_cancel').length).toBe(1);
   expect(edgeCalls(server, 'job_cancel')[0].body).toEqual({ action: 'job_cancel', confirm: true, ids: [server.jobs[1].id] });
   await expect(page.locator('.kptu-notice-text', { hasText: '올리다 멈춘 1개는 목록에서 뺐어요' })).toHaveCount(1);
