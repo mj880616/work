@@ -73,8 +73,15 @@ export function tabViewOf(tabId, value) {
   const list = tabViews(tabId);
   return list.some(o => o.value === value) ? value : (list[0]?.value ?? '');
 }
-/** 지금 보기 이름(탭 안 흐린 글자). */
+/** 지금 보기 이름(PC 칸 위 보기 메뉴 단추의 글자). */
 export const tabViewLabel = (tabId, value) => tabViews(tabId).find(o => o.value === tabViewOf(tabId, value))?.label ?? '';
+// ORGBIZ-보기단추짧게(2026-12-01 사용자 결정, 시안 '나' — "통일감이 중요해", docs/design/approved/org-tab-view-menu.md E절):
+// PC 칸 위 보기 메뉴 단추에 보이는 글자는 보기 이름만('목록 ⌄', 고르면 '전체 표 ⌄'). 화면 이름은 왼쪽 메뉴 하위 줄이 보여 준다
+// ([일정]·[파일]·[읽기] 칸 위에도 화면 이름을 되풀이하는 단추가 없다). 읽기 이름(aria-label)은 화면 이름 + 지금 보기:
+// 화면 읽기 프로그램은 왼쪽 메뉴를 거치지 않고 이 단추에 바로 올 수 있어 '목록'만으로는 무엇의 보기인지 모른다.
+// 보이는 글자('목록')가 읽기 이름 끝에 그대로 들어 있어 말로 누르기(보이는 글자로 부르기)도 된다(WCAG 2.5.3 Label in Name).
+/** PC 보기 메뉴 단추의 읽기 이름. long = 화면 이름(고친 이름 포함), label = 지금 보기 이름. */
+export const viewButtonName = (long, label) => `${long} 보기: ${label}`;
 
 // WEEKLY-머리한줄(2026-11-29 20:25 사용자 결정 "폰에서 여기 파란색 부분 한줄화" → 시안 A → "A안" · "폴드 펼침도요",
 // docs/design/approved/org-tab-view-menu.md 'D'): 폰·폴드(앱 폭 884px까지 — 폴드 펼침 '화면 크기 작게'까지)에서 [주간 보고] 탭일 때

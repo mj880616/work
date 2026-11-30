@@ -31,7 +31,7 @@ async function expectTab(page, id) {
     // 칸 위 줄: 다른 큰 탭으로 가는 단추는 없다. 켜진 탭의 보기 메뉴(조직 관리·사업 관리)만.
     await expect(strip.locator('button')).toHaveCount(id === 'weekly' ? 0 : 1);
     if (id !== 'weekly') {
-      await expect(strip.locator(`[data-orgbiz-menu="${id}"] .orgbiz-name`)).toHaveText(NAMES[['team', 'meetings'].indexOf(id)]);
+      await expect(strip.locator(`[data-orgbiz-menu="${id}"]`)).toHaveAccessibleName(new RegExp(`^${NAMES[['team', 'meetings'].indexOf(id)]} 보기: `));
       await expect(strip.locator('button')).toHaveAttribute('data-view', id);
     }
     expect(await view(page)).toBe(id);
@@ -39,11 +39,9 @@ async function expectTab(page, id) {
     return;
   }
   await expect(strip).toBeVisible();
-  // ORG-탭안보기메뉴: PC에서 켜진 조직 관리·사업 관리 탭은 이름 뒤에 지금 보기 이름(예 '조직 관리목록')이 붙는다.
   // WEEKLY-머리한줄: 좁은 폭(539px까지)은 짧은 이름 '조직'·'사업'(읽기 이름은 긴 이름).
   const shown = (page.viewportSize()?.width ?? 0) <= 539 ? SHORT : NAMES;
-  await expect(strip.locator('button')).toHaveText(shown.map(n => new RegExp(`^${n}`)));
-  await expect(strip.locator(':is(button:not([data-orgbiz-menu]),[data-orgbiz-menu] .orgbiz-name)')).toHaveText(shown);
+  await expect(strip.locator('button')).toHaveText(shown);
   for (const [i, name] of NAMES.entries()) await expect(strip.locator('button').nth(i)).toHaveAccessibleName(new RegExp(`^${name}`));
   for (const [i, other] of ['team', 'meetings', 'weekly'].entries()) await expect(strip.locator('button').nth(i)).toHaveAttribute('aria-pressed', String(other === id));
   expect(await view(page)).toBe(id);
@@ -216,7 +214,7 @@ test('고친 이름은 큰 탭 이름으로 이어진다(옛 메뉴 이름 칸 m
   const strip = tabs(page, '#meetingsView');
   // NAV-조직사업하위줄: PC는 왼쪽 메뉴 하위 줄이 고친 이름 그대로, 칸 위 줄은 켜진 탭 보기 메뉴 하나(같은 고친 이름).
   await expect(navSub(page)).toHaveText(['가상 거래처', '가상 활동', '주간 보고']);
-  await expect(strip.locator('[data-orgbiz-menu] .orgbiz-name')).toHaveText(['가상 활동']); // ORG-탭안보기메뉴: PC 켜진 탭은 이름 + 지금 보기
+  await expect(strip.locator('[data-orgbiz-menu]')).toHaveAccessibleName(/^가상 활동 보기: /); // ORGBIZ-보기단추짧게: PC 보기 단추 글자는 보기 이름만, 읽기 이름이 화면 이름 + 보기
   await expect(strip.locator('[data-view="meetings"]')).toHaveAttribute('aria-pressed', 'true');
   // 메뉴 이름은 모든 사람 같은 '조직·사업'.
   await expect(page.locator('#appView > .app-nav .nav-btn[data-view="team"]')).toHaveText(/조직·사업/);

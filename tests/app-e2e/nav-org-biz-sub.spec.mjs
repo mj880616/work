@@ -26,7 +26,7 @@ async function expectOn(page, id) {
   const strip = page.locator(`${PANEL[id]} [data-orgbiz-tabs]`);
   for (const other of VIEWS.filter(v => v !== id)) await expect(strip.locator(`[data-view="${other}"]`)).toHaveCount(0);
   await expect(strip.locator('button')).toHaveCount(id === 'weekly' ? 0 : 1);
-  if (id !== 'weekly') await expect(strip.locator(`[data-orgbiz-menu="${id}"] .orgbiz-name`)).toHaveText(NAMES[VIEWS.indexOf(id)]);
+  if (id !== 'weekly') await expect(strip.locator(`[data-orgbiz-menu="${id}"]`)).toHaveAccessibleName(new RegExp(`^${NAMES[VIEWS.indexOf(id)]} 보기: `));
 }
 
 test('PC 1280: [조직·사업] 아래 하위 줄 셋(순서·그림) → 누르면 그 화면·지금 화면 표시·주소·뒤로가기, 화면 위 중복 탭 없음', async ({ page }) => {
