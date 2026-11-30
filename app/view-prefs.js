@@ -253,7 +253,7 @@ export function validValue(key, value) {
     // VIEW-탭거르기통일: pick_tone = 탭의 고른 칸·거르기 ▾ 상자 바탕색 이름(pick-tone-model.mjs 열다섯 가지, 기본 회색은 칸을 지움). migration 20261128230000.
     // 적용 전에는 쓰기가 400이라 rejectable로 보내 원래 색으로 되돌리고 알린다(pick-tone.js).
     case 'pick_tone': return PICK_TONE_IDS.includes(value);
-    // NOTE-펼침기억: note_open = 노트 [폴더] 보기에서 펼친 폴더 {tree?: 왼쪽·폰 나무, pane?: 오른쪽 칸}(칸마다 소문자 uuid 1~16개, 겹침 없음, note-open-model.mjs).
+    // NOTE-펼침기억: note_open = 노트 [폴더] 보기에서 펼친 폴더 {tree?: 왼쪽·폰 나무, pane?: 오른쪽 칸}(칸마다 소문자 uuid 1~12개, 겹침 없음, note-open-model.mjs).
     // migration 20261130110000. 비면 칸을 지운다(null). 적용 전에는 쓰기가 400이라 rejectable로 보내 이번 접속만 기억한다(알림 없음, 기기 저장 없음).
     case 'note_open': return noteOpenOk(value);
     case 'diary_onedrive':

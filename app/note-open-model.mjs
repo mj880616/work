@@ -2,13 +2,13 @@
 // view_prefs.note_open = {tree?: [폴더 id], pane?: [폴더 id]}에 둔다(모든 기기 같음, 기기 저장 없음).
 //   tree = 왼쪽 나무(폰 나무도 같은 펼침), pane = PC·폴드 오른쪽 칸 안 하위 폴더 펼침. 칸마다 NOTE_OPEN_MAX개까지(나중에 펼친 것을 남김).
 // 폴더 id는 소문자 uuid(DB 검사 20261130110000과 같은 모양). 읽을 때 지금 없는 폴더(지운 폴더)는 버린다.
-export const NOTE_OPEN_MAX = 16;
+export const NOTE_OPEN_MAX = 12;
 export const NOTE_OPEN_ID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const KINDS = ['tree', 'pane'];
 const plain = v => !!v && typeof v === 'object' && !Array.isArray(v);
-const idsOk = v => Array.isArray(v) && v.length > 0 && v.length <= NOTE_OPEN_MAX && new Set(v).size === v.length && v.every(id => typeof id === 'string' && NOTE_OPEN_ID_RE.test(id));
+const idsOk = v => Array.isArray(v) && v.length > 0 && v.length <= NOTE_OPEN_MAX && v.every(id => typeof id === 'string' && NOTE_OPEN_ID_RE.test(id));
 
-// 서버 값의 모양 검사(view-prefs.js validValue와 DB 검사가 같은 규칙).
+// 서버 값의 모양 검사(view-prefs.js validValue와 DB 검사가 같은 규칙 — 겹침 검사는 DB 검사가 못 하므로 두지 않는다. 보내는 값은 늘 묶음(Set)에서 나와 겹치지 않는다).
 export function noteOpenOk(value) {
   if (!plain(value)) return false;
   const keys = Object.keys(value);
