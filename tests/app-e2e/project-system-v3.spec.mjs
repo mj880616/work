@@ -564,6 +564,8 @@ test.describe('project milestone Korea timezone',()=>{
     await page.locator('#ps3MilestoneTitle').fill('한국시간 검증 일정');
     await fillDateTime(page,'#ps3MilestoneAt','2026-10-02T15:00');
     await page.locator('#ps3MilestoneSave').click();
+    // 저장은 눌린 뒤 비동기로 나간다: 요청이 도착할 때까지 본 뒤 읽는다(눌러 놓고 바로 한 번 읽지 않음 — STAB-흔들림공통 1130).
+    await expect.poll(()=>state.googleCalls.some(x=>x.action==='create-event')).toBe(true);
     const create=state.googleCalls.find(x=>x.action==='create-event');
     expect(create.start_iso).toBe('2026-10-02T06:00:00.000Z');
     expect(create.end_iso).toBe('2026-10-02T07:00:00.000Z');
