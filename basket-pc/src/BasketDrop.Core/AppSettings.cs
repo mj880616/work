@@ -43,6 +43,12 @@ public sealed class AppSettings
     /// <summary>'Web2에서 이 PC 보기': the 127.0.0.1 door for the Web2 [파일] screen. Off by default (decision D1); only the tray menu turns it on.</summary>
     public bool WebDoor { get; set; }
 
+    /// <summary>
+    /// PC-끌어놓기세칸(사용자 결정 2026-11-30 "누를 때마다 고르기"): the place last chosen in the file-pick window or the input
+    /// window ("Note", "Junk", "Forget"). Null until something was sent: then [잊지 말기] is chosen first. See <see cref="DestChoice"/>.
+    /// </summary>
+    public string? LastDest { get; set; }
+
     /// <summary>The program picture revision whose shortcut pictures this PC has refreshed (0 = never). See <see cref="IconRefresh"/>.</summary>
     public int IconRevision { get; set; }
 }
