@@ -38,3 +38,10 @@ dialog.fd-sheet::backdrop { background:color-mix(in srgb,var(--kptu-ink) 28%,tra
 .fx-trash .tr-bar { margin:0 8px; }
 .fx-trash-od { justify-content:flex-end; }
 .fx-dest a.fx-btn { display:inline-flex; align-items:center; text-decoration:none; }
+/* PHONE-폴더휴지통: 이 폰 휴지통 줄 = 이름 + 흐린 둘째 줄('원래 자리 · n개 · n일 남음') + [복구] + ⋯. 머리 [모두 비우기]는 닫기 앞. */
+.fx-trash-list .fx-ptr-row { padding-top:var(--ds-gap-bar); padding-bottom:var(--ds-gap-bar); }
+.fx-ptr-main { flex-direction:column; align-items:stretch; gap:0; }
+.fx-ptr-sub { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:var(--ds-text-meta); color:var(--kptu-muted); }
+.fx-trash .fx-ptr-empty { margin-left:auto; }
+.fx-ptr-menu { display:flex; justify-content:flex-end; gap:var(--ds-button-gap); padding:0 var(--ds-row-pad-x) var(--ds-gap-bar); }
+.fx-ptr-menu .fx-ptr-danger { color:var(--kptu-danger); }

@@ -83,7 +83,9 @@ export function phoneState(text) {
   // del(S53-7, 폰 앱 0.5.4+) = 휴지통이 문서·PDF까지 되고 못 한 이유를 알려 준다.
   // mv·rmdir(FILES-옮기기한도없앰, 폰 앱 0.5.33+) = 폰 안 옮기기가 이름 바꾸기 한 번(폴더째, 개수 한도 없음) · 빈 폴더 지우기(빈 것만).
   // page(FILES-폰목록전부, 폰 앱 0.5.34+) = 폴더 목록을 쪽(offset·limit)으로 주고 전체 개수(total·folders·files·images)를 붙인다.
-  return {known: true, can: v.can === true, all, key: all ? v.key : '', write: v.write === true, del: v.del === true, mv: v.mv === true, rmdir: v.rmdir === true, page: v.page === true};
+  // apptrash(PHONE-폴더휴지통, 폰 앱 0.5.35+) = 폴더 [삭제]가 폴더째 앱 휴지통(복구·영구 삭제·30일 뒤 비움, 목록 pfiles:trash).
+  return {known: true, can: v.can === true, all, key: all ? v.key : '', write: v.write === true, del: v.del === true, mv: v.mv === true, rmdir: v.rmdir === true, page: v.page === true,
+    apptrash: v.apptrash === true};
 }
 
 // 실패 글(앱 다리 {error}) → 화면 한 줄.
@@ -103,7 +105,46 @@ const code = v => (typeof v === 'string' && /^[a-z_]{1,20}$/.test(v) ? v : '');
 export function phoneDone(text) {
   if (typeof text !== 'string' || !text.startsWith('pfiles:done:')) return null;
   let v = null; try { v = JSON.parse(text.slice('pfiles:done:'.length)); } catch { return null; }
-  return {ok: v?.ok === true, op: code(v?.op), path: typeof v?.path === 'string' && phonePathOk(v.path) ? v.path : '', count: Number.isInteger(v?.count) ? v.count : 0, error: code(v?.error)};
+  return {ok: v?.ok === true, op: code(v?.op), path: typeof v?.path === 'string' && phonePathOk(v.path) ? v.path : '', count: Number.isInteger(v?.count) ? v.count : 0, error: code(v?.error),
+    ids: Array.isArray(v?.ids) ? v.ids.filter(phoneTrashIdOk) : []};
+}
+// ---------- PHONE-폴더휴지통(사용자 결정 2026-11-30, 폰 앱 0.5.35+): 이 폰 폴더 [삭제] = 폴더째 앱 휴지통 ----------
+// 앱 휴지통 칸 id(앱 PhoneAppTrash: 지운 시각 ms 13자리 + '-' + 16진 8자리). 화면은 경로가 아니라 id만 앱에 보낸다(영구 삭제는 휴지통 칸만).
+export const phoneTrashIdOk = v => typeof v === 'string' && /^[0-9]{13}-[0-9a-f]{8}$/.test(v);
+export const PHONE_TRASH_DAYS = 30;
+// 다리 답 'pfiles:trash:{days, items:[{id, n, from, c, at, left}]}' → {days, items:[{id, name, from, count, at, left}]}. 모양이 틀린 줄은 뺀다.
+export function phoneTrashList(text) {
+  if (typeof text !== 'string' || !text.startsWith('pfiles:trash:')) return null;
+  let v = null; try { v = JSON.parse(text.slice('pfiles:trash:'.length)); } catch { return null; }
+  if (!v || typeof v !== 'object') return null;
+  const items = (Array.isArray(v.items) ? v.items : []).map(x => {
+    if (!x || !phoneTrashIdOk(x.id) || typeof x.n !== 'string' || !x.n || x.n.length > 255 || x.n.includes('/')) return null;
+    const from = typeof x.from === 'string' && (x.from === '' || phonePathOk(x.from)) ? x.from : '';
+    const int = (n, d) => (Number.isInteger(n) && n >= 0 ? n : d);
+    return {id: x.id, name: x.n, from, count: int(x.c, 0), at: int(x.at, 0), left: Math.min(PHONE_TRASH_DAYS, int(x.left, 0))};
+  }).filter(Boolean);
+  return {days: Number.isInteger(v.days) && v.days > 0 ? v.days : PHONE_TRASH_DAYS, items};
+}
+// 원래 자리 글: 맨 위면 '맨 위', 아니면 'Download › 모음'.
+export const phoneTrashFrom = from => (from ? String(from).split('/').join(' › ') : '맨 위');
+// 휴지통 줄 둘째 줄(흐림): '원래 자리 · n개 · n일 남음'. 오늘 비울 것은 '오늘 비움'.
+export const phoneTrashSub = it => `${phoneTrashFrom(it?.from)} · ${Number(it?.count) || 0}개 · ${it?.left > 0 ? `${it.left}일 남음` : '오늘 비움'}`;
+export const PHONE_TRASH_EMPTY_LATER = '30일 뒤 비움';
+export const PHONE_TRASH_NOTE = "[파일] › 이 폰 › 휴지통에서 30일 안에 원래 자리로 복구할 수 있어요";
+// 폴더 [삭제] 묻는 글(폴더째 앱 휴지통). files = 함께 고른 파일 수(파일은 그대로 안드로이드 휴지통).
+export function phoneAppTrashAsk({folders = [], files = 0} = {}) {
+  const f = (folders || []).filter(Boolean), n = Number(files) || 0;
+  const what = f.length === 1 ? `'${f[0]}' 폴더` : `폴더 ${f.length}개`;
+  const text = n ? `${what}와 파일 ${n}개를 삭제할까요?` : `${what}를 삭제할까요?`;
+  const note = `폴더는 폴더째 휴지통으로 가요 · ${PHONE_TRASH_NOTE}` + (n ? ' · 파일은 폰 휴지통(갤러리·내 파일 앱의 휴지통)으로 가요' : '');
+  return {text, note};
+}
+// 폴더 [삭제] 끝 알림: "'이름' 폴더를 휴지통으로 · 30일 뒤 비움" (여럿이면 '폴더 n개를'). failed = 못 옮긴 폴더 수.
+export function phoneAppTrashDoneText({names = [], failed = 0} = {}) {
+  const list = (names || []).filter(Boolean);
+  if (!list.length) return '';
+  const what = list.length === 1 ? `'${list[0]}' 폴더를` : `폴더 ${list.length}개를`;
+  return `${what} 휴지통으로 · ${PHONE_TRASH_EMPTY_LATER}` + (failed ? ` · ${failed}개 못 함` : '');
 }
 export function phoneSaved(text) {
   if (typeof text !== 'string' || !text.startsWith('pfiles:save:')) return null;
@@ -122,6 +163,8 @@ export function phoneWriteText(code, {del = true} = {}) {
     case 'direct': return "문서·PDF 일부를 폰 휴지통에 넣지 못했어요. 폰 '내 파일' 앱에서 삭제해 주세요";
     case 'unsupported': return '이 폰에서는 휴지통으로 보낼 수 없어요';
     case 'into_self': return '폴더를 자기 안으로는 옮길 수 없어요';
+    case 'not_dir': return '폴더만 폴더째 휴지통으로 보낼 수 있어요';
+    case 'keep': return '폰 기본 폴더(DCIM·Download 등)는 삭제하지 않아요';
     case 'not_empty': return PHONE_FOLDER_KEPT_TEXT;
     case 'trashed': return PHONE_FOLDER_TRASHED_TEXT;
     case 'permission': return phoneErrorText('permission');
@@ -134,7 +177,7 @@ export function phoneWriteText(code, {del = true} = {}) {
 // S53-10 FILES-이폰지우기 덧붙임: 이 폰 폴더 ⋯ [휴지통] = 안 파일(하위 폴더 포함)을 모두 안드로이드 휴지통으로.
 // 안드로이드는 폴더째 휴지통이 없고 영구 삭제는 쓰지 않으므로(H-3) 폴더는 빈 채로 남는다. 폰 앱은 한 번에 50개까지 받는다(PhoneFilesRules.TRASH_MAX).
 export const PHONE_TRASH_BATCH = 50;
-// 옛 앱(빈 폴더 지우기 다리 rmdir 없음)에서만 쓰는 글. 0.5.33+ 앱은 휴지통 뒤 비게 된 폴더를 지운다(FILES-옮기기한도없앰, 사용자 결정 "삭제가 내 의도").
+// 옛 앱(폴더째 앱 휴지통 apptrash·빈 폴더 지우기 rmdir 없음)에서만 쓰는 글. 0.5.35+ 앱은 폴더째 앱 휴지통(PHONE-폴더휴지통). 0.5.33+ 앱은 휴지통 뒤 비게 된 폴더를 지운다(FILES-옮기기한도없앰, 사용자 결정 "삭제가 내 의도").
 export const PHONE_FOLDER_LEFT_NOTE = '폴더는 빈 채로 남아요(안드로이드에는 폴더째 휴지통이 없어요)';
 export const PHONE_FOLDER_GONE = '폴더 삭제';
 export const PHONE_FOLDER_KEPT_TEXT = '폴더 안에 아직 파일이 있어 폴더는 남겨 뒀어요';
