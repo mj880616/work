@@ -2,8 +2,7 @@ namespace BasketDrop;
 
 public enum FinishKind { Sent, NeedsCheck, Rejected }
 
-/// <param name="Dest">Where it went (PC-끌어놓기세칸), for the notice after it.</param>
-public sealed record ItemFinished(FinishKind Kind, int FileCount, string Code, DropDest Dest = DropDest.Forget);
+public sealed record ItemFinished(FinishKind Kind, int FileCount, string Code);
 
 /// <summary>
 /// Sends queued memos one file at a time. Rules (design 7.1):
@@ -105,7 +104,7 @@ public sealed class QueueProcessor
         if (item.TextOnly)
         {
             Persist(item, ItemState.Sending, "");
-            var r = await CallAsync(() => _api.CreateNoteAsync(token, item.NoteId!.Value, item.RawText, ct, item.Dest), ct).ConfigureAwait(false);
+            var r = await CallAsync(() => _api.CreateNoteAsync(token, item.NoteId!.Value, item.RawText, ct), ct).ConfigureAwait(false);
             if (r.Outcome is ApiOutcome.Ok or ApiOutcome.AlreadySaved) { Complete(item, 0); return Step.Next; }
             return Handle(item, r);
         }
@@ -115,12 +114,9 @@ public sealed class QueueProcessor
             Persist(item, ItemState.Sending, "");
             var path = _store.FilePath(item, file);
             var text = item.NoteId == null ? item.RawText : null;
-            // 잡동사니: each file is its own 자료실 entry (no note); the others put every file of the item on one row.
-            var r = item.Dest == DropDest.Junk
-                ? await CallAsync(() => _api.UploadLibraryAsync(token, path, file, ct), ct).ConfigureAwait(false)
-                : await CallAsync(() => _api.UploadFileAsync(token, path, file, text, item.NoteId, ct, item.Dest), ct).ConfigureAwait(false);
+            var r = await CallAsync(() => _api.UploadFileAsync(token, path, file, text, item.NoteId, ct), ct).ConfigureAwait(false);
             if (r.Outcome != ApiOutcome.Ok) return Handle(item, r);
-            if (item.Dest != DropDest.Junk) item.NoteId = r.NoteId;
+            item.NoteId = r.NoteId;
             file.State = FileState.Done;
             TryDelete(path);
             _store.Save(item);
@@ -158,12 +154,12 @@ public sealed class QueueProcessor
             case ApiOutcome.Unknown:
                 Persist(item, ItemState.Unknown, r.Code);
                 _log.Write(LogCode.SendUnknown);
-                Finished?.Invoke(new ItemFinished(FinishKind.NeedsCheck, item.Files.Count, r.Code, item.Dest));
+                Finished?.Invoke(new ItemFinished(FinishKind.NeedsCheck, item.Files.Count, r.Code));
                 return Step.Next;
             default:
                 Persist(item, ItemState.Rejected, r.Code);
                 _log.Write(LogCode.SendRejected);
-                Finished?.Invoke(new ItemFinished(FinishKind.Rejected, item.Files.Count, r.Code, item.Dest));
+                Finished?.Invoke(new ItemFinished(FinishKind.Rejected, item.Files.Count, r.Code));
                 return Step.Next;
         }
     }
@@ -188,7 +184,7 @@ public sealed class QueueProcessor
         });
         _store.Remove(item.Id);
         _log.Write(LogCode.SendOk, fileCount);
-        Finished?.Invoke(new ItemFinished(FinishKind.Sent, fileCount, "ok", item.Dest));
+        Finished?.Invoke(new ItemFinished(FinishKind.Sent, fileCount, "ok"));
         Changed?.Invoke();
     }
 
