@@ -1,3 +1,4 @@
+// CI-반복갈래실제수 확인용 한 줄(검증 뒤 이 PR은 닫음, merge 안 함).
 import { test, expect } from '@playwright/test';
 import { openWeeklyTab, openDayHome, expectWeeklyTab } from './helpers/weekly-tab.mjs';
 import { openHome, defaultStageRows } from './helpers/home-entry.mjs';
