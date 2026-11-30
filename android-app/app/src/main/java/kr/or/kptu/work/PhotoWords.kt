@@ -31,7 +31,7 @@ object PhotoWords {
     private const val PREFS = "photo_words"
     private const val KEY_ON = "on"
     private const val KEY_PROGRESS = "progress"
-    private const val TAG = "PhotoWords"
+    const val TAG = "PhotoWords"
 
     /** 이 판에 기능이 있는지(플레이 판은 폰 사진 보기가 없어 사진 권한도 없다). */
     val available: Boolean get() = BuildConfig.PHONE_GALLERY
@@ -141,7 +141,7 @@ class PhotoWordsWorker(context: Context, params: WorkerParameters) : Worker(cont
                     // 로그인이 풀렸거나 서버·인터넷이 안 되면 멈추고 다음 주기에 이어 한다(진행 위치는 받은 데까지).
                     PhotoWordsRules.Sent.SignedOut -> return Result.success()
                     is PhotoWordsRules.Sent.Failed -> {
-                        Log.w(TAG, "send " + sent.reason)
+                        Log.w(PhotoWords.TAG, "send " + sent.reason)
                         return Result.success()
                     }
                 }
