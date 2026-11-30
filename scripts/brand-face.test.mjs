@@ -88,7 +88,9 @@ test('girok 앱 바탕: 바꾼 글자마다 원래 글자를 남기고, 다른 H
   const index = girok['app/index.html'];
   assert.match(index, /<html data-word-faced lang="ko">/);
   // NAV-조직사업합침: 메뉴 이름 '조직·사업'은 모든 사람 같은 글자라 얼굴 입히기가 바꾸지 않는다(원래 글자 남길 일 없음).
-  assert.match(index, /data-view="team" data-nav-group="team meetings projects weekly" href="\.\/\?view=team">조직·사업<\/a>/);
+  assert.match(index, /data-view="team" data-menu-id="team" data-nav-group="team meetings projects weekly" href="\.\/\?view=team">조직·사업<\/a>/);
+  // NAV-조직사업하위줄: [조직·사업] 하위 줄 상자는 비어 있다 — 이름(조직 관리·사업 관리·주간 보고)은 topbar-actions.js가 word(…, 'tab')로 그려 얼굴 입히기가 다른 자리 이름으로 바꾸지 않는다.
+  assert.match(index, /<div class="nav-sub" role="group" aria-label="조직·사업" data-nav-sub="team"><\/div>/);
   assert.match(index, /<span>조직·사업<\/span>/);
   assert.match(index, /aria-label="활동 기록으로 돌아가기" data-word-aria-label="사업 관리로 돌아가기"/);
   // 이름 칸 밖 낱말(서식 등)도 남긴다(S67-62).
