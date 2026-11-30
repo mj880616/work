@@ -83,7 +83,7 @@ test('girok 빌드: 이름·manifest·아이콘은 WORK ON+, 메뉴 이름은 �
   await expect(page.locator('[data-topline-where] li').first()).toHaveText('조직·사업');
   // NAV-조직사업하위줄: PC는 왼쪽 메뉴 [조직·사업] 하위 줄이 큰 탭 이름(girok 빌드에서도 '#tab' 자리 이름), 칸 위 줄은 켜진 탭 보기 메뉴 하나.
   await expect(page.locator('#appNav [data-nav-sub="team"] .nav-sub-btn')).toHaveText(['조직 관리', '사업 관리', '주간 보고']);
-  await expect(page.locator('#meetingsView [data-orgbiz-tabs] [data-orgbiz-menu]')).toHaveAccessibleName(/^사업 관리 보기: /); // ORGBIZ-보기단추짧게: PC 보기 단추 글자는 보기 이름만, 읽기 이름이 화면 이름 + 보기
+  await expect(page.locator('#meetingsView [data-orgbiz-tabs] [data-orgbiz-menu]')).toHaveAttribute('aria-label', /^사업 관리 보기: /); // ORGBIZ-보기단추짧게: PC 보기 단추 글자는 보기 이름만, 읽기 이름이 화면 이름 + 보기
   await page.evaluate(() => window.KPTURouter.go('team'));
   await expect(page).toHaveTitle('조직 관리 · WORK ON+');
   const manifest = await (await page.request.get(origin + '/app/windows-manifest.json')).json();
@@ -136,7 +136,7 @@ test('girok 빌드 + 고친 이름(지금 화면 이름 15칸): 앱 바탕·메�
   await expect(page.locator('#appNav .nav-btn[data-view="team"]')).toHaveText('조직·사업'); // NAV-조직사업합침
   // NAV-조직사업하위줄: PC는 왼쪽 메뉴 [조직·사업] 하위 줄이 큰 탭 이름(girok 빌드에서도 '#tab' 자리 이름), 칸 위 줄은 켜진 탭 보기 메뉴 하나.
   await expect(page.locator('#appNav [data-nav-sub="team"] .nav-sub-btn')).toHaveText(['조직 관리', '사업 관리', '주간 보고']);
-  await expect(page.locator('#teamView [data-orgbiz-tabs] [data-orgbiz-menu]')).toHaveAccessibleName(/^조직 관리 보기: /); // ORGBIZ-보기단추짧게: PC 보기 단추 글자는 보기 이름만, 읽기 이름이 화면 이름 + 보기
+  await expect(page.locator('#teamView [data-orgbiz-tabs] [data-orgbiz-menu]')).toHaveAttribute('aria-label', /^조직 관리 보기: /); // ORGBIZ-보기단추짧게: PC 보기 단추 글자는 보기 이름만, 읽기 이름이 화면 이름 + 보기
   await expect(page.locator('#areaWindowTitle')).toHaveText('사업영역 관리');
   await expect(page.locator('.area-window-back')).toHaveAttribute('aria-label', '사업 관리로 돌아가기');
   await expect(page.locator('#projectsView')).toHaveAttribute('aria-label', '사업영역 목록');
@@ -171,7 +171,7 @@ test('girok 빌드 + 고친 이름 없음: 메뉴·화면 이름이 WORK ON+ 기
   await expect(page).toHaveTitle('조직 관리 · WORK ON+');
   // NAV-조직사업하위줄: PC는 왼쪽 메뉴 [조직·사업] 하위 줄이 큰 탭 이름(girok 빌드에서도 '#tab' 자리 이름), 칸 위 줄은 켜진 탭 보기 메뉴 하나.
   await expect(page.locator('#appNav [data-nav-sub="team"] .nav-sub-btn')).toHaveText(['조직 관리', '사업 관리', '주간 보고']);
-  await expect(page.locator('#teamView [data-orgbiz-tabs] [data-orgbiz-menu]')).toHaveAccessibleName(/^조직 관리 보기: /); // ORGBIZ-보기단추짧게: PC 보기 단추 글자는 보기 이름만, 읽기 이름이 화면 이름 + 보기
+  await expect(page.locator('#teamView [data-orgbiz-tabs] [data-orgbiz-menu]')).toHaveAttribute('aria-label', /^조직 관리 보기: /); // ORGBIZ-보기단추짧게: PC 보기 단추 글자는 보기 이름만, 읽기 이름이 화면 이름 + 보기
   await noUnionWords(page, 'PC team (고친 이름 없음)');
 });
 

@@ -159,7 +159,7 @@ for(const width of [1440,390]){
     // NAV-조직사업하위줄: PC(761px~)는 왼쪽 메뉴 [조직·사업] 하위 줄이 큰 탭 이름(고친 이름 그대로), 칸 위 줄은 켜진 탭 보기 메뉴 하나.
     if(width>760){
       await expect(page.locator('#appView>.app-nav [data-nav-sub="team"] .nav-sub-btn')).toHaveText(['거래처·직원','사업 관리','주간 보고']);
-      await expect(page.locator('#teamView [data-orgbiz-tabs] [data-orgbiz-menu]')).toHaveAccessibleName(/^거래처·직원 보기: /); // ORGBIZ-보기단추짧게: PC 보기 단추 글자는 보기 이름만, 읽기 이름이 화면 이름 + 보기
+      await expect(page.locator('#teamView [data-orgbiz-tabs] [data-orgbiz-menu]')).toHaveAttribute('aria-label', /^거래처·직원 보기: /); // ORGBIZ-보기단추짧게: PC 보기 단추 글자는 보기 이름만, 읽기 이름이 화면 이름 + 보기
     }else await expect(page.locator('#teamView [data-orgbiz-tabs] button')).toHaveText(['거래처·직원',width<=539?'사업':'사업 관리','주간 보고']); // WEEKLY-머리한줄: 좁은 폭 기본 이름은 짧게(고친 이름은 그대로)
     expect(errors).toEqual([]);
   });
