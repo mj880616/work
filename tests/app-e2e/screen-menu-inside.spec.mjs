@@ -20,7 +20,7 @@ const SCREENS = [
   // 잊지 말기(S71-29 둘째 줄 없앰)는 노트와 같은 화면 칸(#basketView)이라 첫 줄 자리를 같이 쓴다 — 지금 보이는 쪽의 첫 줄(.basket-head)로 간다.
   // S71-58 FORGET-처리전만: [처리 전 ▾] 걸러 보기 단추는 없앴다 — 남은 단추는 ↻(gone: 어디에도 없어야 하는 것).
   { key: '잊지 말기', view: 'basket', kind: 'memo', tool: '[data-inbox-find]', line: '#basketView > .basket-head', gone: ['[data-forget-view-open]'] },
-  { key: '조직 관리', view: 'team', tool: '#soTeamMore', line: '#teamView [data-orgbiz-tabs] [data-view="team"]' }, // ORG-탭안보기메뉴: PC 첫 줄 = [조직·사업] 큰 탭 줄
+  { key: '조직 관리', view: 'team', tool: '#soTeamMore', line: '#teamView [data-orgbiz-tabs] [data-orgbiz-menu]' }, // NAV-조직사업하위줄: PC 첫 줄 = 보기 단추('목록 ⌄') 줄(큰 탭은 왼쪽 메뉴 하위 줄) — ORG-탭안보기메뉴: PC 첫 줄 = [조직·사업] 큰 탭 줄
   { key: '자료실', view: 'library', tool: '#libraryTopMenuBtn', line: '#libraryView .lu-search-row', also: ['#newDocumentBtn'] },
   { key: '읽을 거리', view: 'outside', tool: '[data-os-more]', line: '#outsideRoot > .os-tabs', also: ['[data-nw-media]'] },
   { key: '브리핑 룸', view: 'brief', tool: '[data-br-top-add]', line: null, also: ['[data-br-top-more]'] }, // [+]가 맨 오른쪽(S71-30)

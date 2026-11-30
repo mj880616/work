@@ -241,9 +241,9 @@ function fitTitle() {
 // 화면 폭이 바뀌거나 홈이 다시 보일 때(숨어 있던 동안은 폭 0) 다시 잰다. 폰 틀은 날짜 칸 폭이 글자와 상관없어(journal.css 바탕 폭 0) 되풀이되지 않는다.
 // 머리줄 자체도 본다: 한 줄 모양에서 날짜가 줄어든 꼴로 멈춘 뒤 폭이 넓어지면(날짜 칸 크기는 그대로) 넓은 꼴로 되돌린다.
 if (window.ResizeObserver) { const watch = new ResizeObserver(() => { if (titleText.full) fitTitle(); }); watch.observe($('[data-journal-title]')); watch.observe($('.journal-head')); }
-// WEEKLY-머리한줄(2026-11-29 사용자 결정 A안, docs/design/approved/org-tab-view-menu.md 'D'): 폰·폴드(앱 폭 884px까지)의 [주간 보고]는
+// WEEKLY-머리한줄(2026-11-29 사용자 결정 A안, docs/design/approved/org-tab-view-menu.md 'D'): 폰·폴드(앱 폭 760px까지 — NAV-조직사업하위줄로 PC 틀에는 큰 탭 줄이 없다)의 [주간 보고]는
 // 큰 탭 줄 한 줄 오른쪽 끝에 ‹ 11.23–29 › — 날짜는 늘 짧은 꼴(같은 달 '11.23–29', 달이 바뀌면 '11.30–12.6'), [이번 주]는 다른 주를 볼 때만 있다
-// (이번 주면 자리도 없음). 자리·글자 크기는 journal.css, 폭 기준은 org-biz-tabs.mjs 한 곳. PC(885px~)는 지금 모양(긴 날짜 · [이번 주] 늘 있음).
+// (이번 주면 자리도 없음). 자리·글자 크기는 journal.css, 폭 기준은 org-biz-tabs.mjs 한 곳. PC 틀(761px~)은 지금 모양(긴 날짜 · [이번 주] 늘 있음).
 const oneLineQuery = typeof matchMedia === 'function' ? matchMedia(WEEK_HEAD_ONE_LINE_QUERY) : null;
 const weekOneLine = () => mode === 'week' && !!oneLineQuery?.matches;
 // WEEKLY-머리한줄 ②(검증 '남은 문제' — 폴드 접힘 344 + 큰 글자 + 달이 바뀌는 주 + [이번 주]에서 날짜가 '9…'로 잘림): 한 줄에 다 안 들어가면

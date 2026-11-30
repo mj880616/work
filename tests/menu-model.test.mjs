@@ -371,17 +371,17 @@ test('MULTI-처음쓰는사람 ④ → NAV-파일·읽기합침: withFeatures �
   assert.equal(ITEMS.some(i => i.feature), false, '메뉴 칸 자체에는 운영자 기능 키가 없다');
   const before = withFeatures(d, null);
   assert.deepEqual(before.off, []); assert.deepEqual(before.rest, d.rest); assert.deepEqual(before.tail, d.tail);
-  assert.deepEqual(before.subs, {read: ['outside', 'reading', 'arsenal'], files: ['library', 'brief']}, '답 전(null)에는 빼지 않는다');
-  assert.deepEqual(before.views, {read: 'outside', files: 'files'}); assert.equal(before.trimmed, false);
+  assert.deepEqual(before.subs, {read: ['outside', 'reading', 'arsenal'], files: ['library', 'brief'], team: ['team', 'meetings', 'weekly']}, '답 전(null)에는 빼지 않는다');
+  assert.deepEqual(before.views, {read: 'outside', files: 'files', team: 'team'}); assert.equal(before.trimmed, false);
   const none = withFeatures(d, []);
   assert.deepEqual(none.off, []);
   assert.deepEqual({bar: none.bar, rest: none.rest, tail: none.tail, hidden: none.hidden}, d, '기능 키 없는 새 계정도 메뉴 칸은 같다');
-  assert.deepEqual(none.subs, {read: ['reading'], files: ['library', 'brief']}, 'NAV-파일안브리핑: 브리핑 룸은 운영자 기능 키가 없어 모두에게');
-  assert.deepEqual(none.views, {read: 'reading', files: 'files'}, '[읽기]를 누르면 보이는 첫 하위 화면(저장한 글)');
+  assert.deepEqual(none.subs, {read: ['reading'], files: ['library', 'brief'], team: ['team', 'meetings', 'weekly']}, 'NAV-파일안브리핑: 브리핑 룸은 운영자 기능 키가 없어 모두에게(NAV-조직사업하위줄: 조직·사업 하위 줄도 모두에게)');
+  assert.deepEqual(none.views, {read: 'reading', files: 'files', team: 'team'}, '[읽기]를 누르면 보이는 첫 하위 화면(저장한 글)');
   assert.equal(none.trimmed, true);
   const op = withFeatures(d, ['calls', 'telegram', 'files', 'gdrive_photos', 'arsenal', 'outside', 'family']);
   assert.deepEqual(op.off, []); assert.deepEqual({bar: op.bar, rest: op.rest, tail: op.tail, hidden: op.hidden}, d);
-  assert.deepEqual(op.views, {read: 'outside', files: 'files'}); assert.equal(op.trimmed, false);
+  assert.deepEqual(op.views, {read: 'outside', files: 'files', team: 'team'}); assert.equal(op.trimmed, false);
   // 일부만(예: 아스날 키만 있는 계정): 아스날 줄만 남고 [읽기]는 저장한 글을 먼저 연다.
   assert.deepEqual(withFeatures(d, ['arsenal']).subs.read, ['reading', 'arsenal']);
   assert.equal(withFeatures(d, ['arsenal']).views.read, 'reading');
@@ -545,4 +545,24 @@ test('NAV-잊지말기메뉴뺌: 잊지 말기는 메뉴 칸이 아니고, 저�
   assert.deepEqual(normalizeLayout({bar: ['home', 'basket', 'note', 'calendar'], rest: ['read', TAIL_MARK, HIDDEN_MARK, 'files', 'photos']}).bar, ['home', 'note', 'calendar']);
   const full = normalizeLayout({bar: ['home', 'basket', 'note'], rest: ['read', TAIL_MARK, HIDDEN_MARK, 'calendar']});
   assert.deepEqual(full.bar, ['home', 'files', 'note'], '숨긴 기본 칸(일정)은 건너뛰고 다음 기본 칸'); assert.deepEqual(full.hidden, ['calendar']);
+});
+
+// NAV-조직사업하위줄(2026-11-30 사용자 요청 "pc화면에서 조직 사업도 조직 관리 / 사업 관리 / 주간 보고 다른데처럼 트리 메뉴 해줘"):
+// [조직·사업] 하위 줄의 뜻은 메뉴 모델 한 곳이고, 큰 탭 목록(org-biz-tabs.mjs)은 그 목록을 읽는다(두 목록을 나란히 두지 않음).
+test('NAV-조직사업하위줄: [조직·사업] 아래 하위 줄 셋(순서·이름·그림·짧은 이름), 누르면 맨 앞 [조직 관리]', async () => {
+  const team = ITEMS.find(i => i.id === 'team');
+  assert.equal(team.label, '조직·사업'); assert.equal(team.firstSub, true); assert.equal(team.subWord, 'tab');
+  assert.deepEqual(subsOf('team').map(s => [s.view, s.label, s.short || '']), [['team', '조직 관리', '조직'], ['meetings', '사업 관리', '사업'], ['weekly', '주간 보고', '']]);
+  assert.deepEqual(subsOf('team', []).map(s => s.view), ['team', 'meetings', 'weekly'], '운영자 기능 키 없는 계정도 셋');
+  for (const s of subsOf('team')) { assert.ok(iconOfView(s.view), `${s.view} 그림`); assert.ok(team.group.includes(s.view), `${s.view}는 [조직·사업] 묶음`); }
+  assert.equal(viewOf('team'), 'team'); assert.equal(viewOf('team', []), 'team');
+  const {TABS, visibleTabs, stripTabs} = await import('../app/org-biz-tabs.mjs');
+  assert.deepEqual(TABS.map(t => [t.view, t.text, t.short || '']), subsOf('team').map(s => [s.view, s.label, s.short || '']), '큰 탭 목록 = 메뉴 하위 줄');
+  assert.deepEqual(visibleTabs([]).map(t => t.view), subsOf('team', []).map(s => s.view));
+  assert.deepEqual(stripTabs(null, true), [], 'PC: 큰 탭은 왼쪽 메뉴 하위 줄이 맡아 칸 위 줄에 그리지 않는다');
+  assert.deepEqual(stripTabs(null, false).map(t => t.view), ['team', 'meetings', 'weekly'], '폰·폴드 접힘: 칸 위 큰 탭 그대로');
+  // 메뉴 칸 구성(하단바·위 메뉴·메뉴 수정)은 그대로: 하위 줄은 메뉴 칸이 아니다.
+  assert.deepEqual(defaultLayout().rest, ['read', 'team']);
+  assert.ok(!ITEMS.some(i => ['meetings', 'weekly'].includes(i.id)));
+  assert.equal(barItemForView({bar: ['home', 'team'], rest: []}, 'weekly'), 'team');
 });

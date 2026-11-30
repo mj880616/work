@@ -326,9 +326,10 @@ for(const width of [390,412,690,884,900,1280])test(`조직 관리 ⋯ 자리(폰
  }else{
   // 맨 위 줄에는 없고, 탭 줄과 같은 줄 오른쪽 끝. 탭 줄 아래 바로 목록·상세 칸.
   // ORG-탭안보기메뉴(2026-11-29): PC에는 [목록|전체 표] 줄이 없다 — 그 줄 = [조직·사업] 큰 탭 줄(조직 관리 탭 안 보기 메뉴).
+  // NAV-조직사업하위줄: PC 큰 탭은 왼쪽 메뉴 하위 줄이고, 이 줄에는 보기 단추 하나('목록 ⌄')가 남는다.
   await expect(page.locator('#appView>.app-topline #soTeamMore')).toHaveCount(0);
   await expect(page.locator('#teamView [data-screen-tools="line"] #soTeamMore')).toHaveCount(1);
-  const tabs=await page.locator('#teamView [data-orgbiz-tabs] [data-view="team"]').boundingBox(),view=await page.locator('#teamView').boundingBox();
+  const tabs=await page.locator('#teamView [data-orgbiz-tabs] [data-orgbiz-menu]').boundingBox(),view=await page.locator('#teamView').boundingBox();
   expect(Math.abs((m.y+m.height/2)-(tabs.y+tabs.height/2))).toBeLessThanOrEqual(6);
   expect(view.x+view.width-(m.x+m.width)).toBeLessThanOrEqual(12);
   expect(m.x).toBeGreaterThan(tabs.x+tabs.width);

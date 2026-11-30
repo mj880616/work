@@ -7,6 +7,10 @@ import { openHome } from './helpers/home-entry.mjs';
 
 const strip = (page, panel) => page.locator(`${panel} [data-orgbiz-tabs]`);
 const tab = (page, panel, view) => strip(page, panel).locator(`[data-view="${view}"]`);
+// NAV-조직사업하위줄(2026-11-30 사용자 요청 "pc화면에서 조직 사업도 … 다른데처럼 트리 메뉴"): PC는 큰 탭을 왼쪽 메뉴 하위 줄이 맡아 칸 위에 큰 탭이 없고,
+// 탭 안 보기 메뉴는 같은 자리의 보기 단추 하나('목록 ⌄')가 맡는다(같은 작은 메뉴·같은 상태 주인). 탭을 옮기는 길은 왼쪽 메뉴 하위 줄.
+const viewBtn = (page, panel) => strip(page, panel).locator('[data-orgbiz-menu]');
+const side = (page, view) => page.locator(`#appView > .app-nav [data-nav-sub="team"] .nav-sub-btn:is([data-view="${view}"],[data-goto="${view}"])`);
 const MENU = '#orgbizViewMenu';
 
 async function openTeam(page, width) {
@@ -28,27 +32,24 @@ async function sameLine(a, b) {
   }).toBeLessThanOrEqual(2);
 }
 
-test('PC 1280 조직 관리: 둘째 줄 없음 · 탭 안 [조직 관리 목록 ⌄] · 다시 누르면 메뉴(✓) · 바꾸면 화면·글자 · 다른 탭 갔다 와도 마지막 보기', async ({ page }) => {
+test('PC 1280 조직 관리: 둘째 줄 없음 · 큰 탭 없이 보기 단추 [목록 ⌄] · 누르면 메뉴(✓) · 바꾸면 화면·글자 · 다른 탭 갔다 와도 마지막 보기', async ({ page }) => {
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));
   await openTeam(page, 1280);
-  const team = tab(page, '#teamView', 'team');
-  // 한 줄: [목록|전체 표] 줄은 없고, ⋯는 큰 탭 줄과 같은 줄, 목록은 그 바로 아래.
+  const team = viewBtn(page, '#teamView');
+  // 한 줄: [목록|전체 표] 줄은 없고, ⋯는 보기 단추와 같은 줄, 목록은 그 바로 아래. 큰 탭(조직 관리·사업 관리·주간 보고)은 칸 위에 없다.
   await expect(page.locator('#soTeamTabs')).toBeHidden();
-  await expect(team).toHaveAttribute('aria-current', 'page');
+  await expect(strip(page, '#teamView').locator('[data-view]')).toHaveCount(0);
+  await expect(strip(page, '#teamView').locator('button')).toHaveCount(1);
+  await expect(side(page, 'team')).toHaveAttribute('aria-current', 'true');
   await expect(team).toHaveAttribute('aria-haspopup', 'menu');
   await expect(team).toHaveAttribute('aria-expanded', 'false');
-  await expect(team.locator('.orgbiz-name')).toHaveText('조직 관리');
+  await expect(team).toHaveAccessibleName('보기: 목록');
   await expect(team.locator('[data-orgbiz-view-now]')).toHaveText('목록');
   await expect(team.locator('.orgbiz-chev')).toBeVisible();
   await sameLine(team, page.locator('#soTeamMore'));
   const stripBox = await strip(page, '#teamView').boundingBox(), listBox = await page.locator('#soOrganizationList').boundingBox();
   expect(listBox.y - (stripBox.y + stripBox.height)).toBeLessThan(24);
-  // 켜지지 않은 탭에는 꺾쇠·메뉴 없음.
-  for (const other of ['meetings', 'weekly']) {
-    await expect(tab(page, '#teamView', other)).not.toHaveAttribute('aria-haspopup', /.+/);
-    await expect(tab(page, '#teamView', other).locator('.orgbiz-chev')).toHaveCount(0);
-  }
   const width0 = (await team.boundingBox()).width;
   // 한 줄 아래 빈 자리 없음: 화면 칸이 길어도(줄이 둘 — 탭 줄·화면) 남는 높이를 줄 사이에 나누지 않는다(align-content). 목록은 탭 줄 바로 아래.
   await page.locator('#appView > .app-nav .nav-btn[data-view="calendar"]').click();
@@ -56,7 +57,7 @@ test('PC 1280 조직 관리: 둘째 줄 없음 · 탭 안 [조직 관리 목록 
   await page.evaluate(() => {
     window.__gaps = [];
     const tick = () => {
-      const l = document.querySelector('#teamView:not(.hidden) #soOrganizationList'), s = document.querySelector('#teamView [data-orgbiz-tabs] [data-view="team"]');
+      const l = document.querySelector('#teamView:not(.hidden) #soOrganizationList'), s = document.querySelector('#teamView [data-orgbiz-tabs] [data-orgbiz-menu]');
       if (l && s && l.getClientRects().length) window.__gaps.push(Math.round(l.getBoundingClientRect().top - s.getBoundingClientRect().bottom));
       if (window.__gaps.length < 40) requestAnimationFrame(tick);
     };
@@ -85,10 +86,10 @@ test('PC 1280 조직 관리: 둘째 줄 없음 · 탭 안 [조직 관리 목록 
   expect(Math.abs((await team.boundingBox()).width - width0)).toBeLessThanOrEqual(1);
   // 짧은 전체 표도 탭 줄 바로 아래(화면 칸의 남는 높이를 줄 사이에 나누지 않음).
   { const [o, b] = [await page.locator('#soOverview').boundingBox(), await team.boundingBox()]; expect(o.y - (b.y + b.height)).toBeLessThan(24); }
-  // 다른 탭(사업 관리)에 갔다가 돌아오면 마지막 보기(전체 표).
-  await tab(page, '#teamView', 'meetings').click();
+  // 다른 탭(사업 관리)에 갔다가 돌아오면 마지막 보기(전체 표). 탭 옮기기는 왼쪽 메뉴 하위 줄.
+  await side(page, 'meetings').click();
   await expect(page.locator('#meetingsView')).toBeVisible();
-  await tab(page, '#meetingsView', 'team').click();
+  await side(page, 'team').click();
   await expect(page.locator('#teamView')).toBeVisible();
   await expect(team.locator('[data-orgbiz-view-now]')).toHaveText('전체 표');
   await expect(page.locator('#soOverview')).toBeVisible();
@@ -104,9 +105,9 @@ test('PC 1280 조직 관리: 둘째 줄 없음 · 탭 안 [조직 관리 목록 
   expect(errors).toEqual([]);
 });
 
-test('PC 1280 키보드: 켜진 탭에서 Enter로 열고 화살표로 골라 Enter, 초점은 탭으로', async ({ page }) => {
+test('PC 1280 키보드: 보기 단추에서 Enter로 열고 화살표로 골라 Enter, 초점은 보기 단추로', async ({ page }) => {
   await openTeam(page, 1280);
-  const team = tab(page, '#teamView', 'team'), menu = page.locator(MENU);
+  const team = viewBtn(page, '#teamView'), menu = page.locator(MENU);
   await team.focus();
   await page.keyboard.press('Enter');
   await expect(menu).toBeVisible();
@@ -116,7 +117,7 @@ test('PC 1280 키보드: 켜진 탭에서 Enter로 열고 화살표로 골라 En
   await page.keyboard.press('Enter');
   await expect(menu).toBeHidden();
   await expect(page.locator('#soOverview')).toBeVisible();
-  await expect(tab(page, '#teamView', 'team')).toBeFocused();
+  await expect(viewBtn(page, '#teamView')).toBeFocused();
   // 아래 화살표로도 열린다. 위 화살표로 목록에 돌아가 Space.
   await page.keyboard.press('ArrowDown');
   await expect(menu).toBeVisible();
@@ -125,17 +126,17 @@ test('PC 1280 키보드: 켜진 탭에서 Enter로 열고 화살표로 골라 En
   await page.keyboard.press(' ');
   await expect(menu).toBeHidden();
   await expect(page.locator('#soOverview')).toBeHidden();
-  await expect(tab(page, '#teamView', 'team').locator('[data-orgbiz-view-now]')).toHaveText('목록');
+  await expect(viewBtn(page, '#teamView').locator('[data-orgbiz-view-now]')).toHaveText('목록');
 });
 
 // 검증 판정(#3374)의 키보드 간헐 실패 원인: 조직 관리 보기 부품(org-overview.js)이 큰 탭에 register하기 전에 고르면 값이 대기로만 남아
 // 탭 글자가 그대로였고, 늦은 register가 탭 줄을 다시 그리며 탭의 초점이 문서 맨 앞으로 떨어졌다. 그 순서를 받기 붙잡기로 그대로 만든다.
-test('PC 1280: 보기 부품이 늦게 와도 고른 보기가 바로 탭 글자에 나오고, 늦게 다시 그려도 초점은 탭에 남는다', async ({ page }) => {
+test('PC 1280: 보기 부품이 늦게 와도 고른 보기가 바로 보기 단추 글자에 나오고, 늦게 다시 그려도 초점은 보기 단추에 남는다', async ({ page }) => {
   let release;
   const held = new Promise(resolve => { release = resolve; });
   await page.route(/\/app\/org-overview\.js(\?|$)/, async route => { await held; await route.continue(); });
   await openTeam(page, 1280);
-  const team = tab(page, '#teamView', 'team'), menu = page.locator(MENU);
+  const team = viewBtn(page, '#teamView'), menu = page.locator(MENU);
   await team.focus();
   await page.keyboard.press('Enter');
   await expect(menu.locator('[aria-checked="true"]')).toBeFocused();
@@ -150,7 +151,7 @@ test('PC 1280: 보기 부품이 늦게 와도 고른 보기가 바로 탭 글자
   await expect(team).toBeFocused();
 });
 
-test('PC 1280 사업 관리: 둘째 줄 없음 · [사업 관리 목록 ⌄] 메뉴 [목록|달력|사진] · 바꾸면 화면·탭 글자, 화면 열 때 탭 폭 그대로', async ({ page }) => {
+test('PC 1280 사업 관리: 둘째 줄 없음 · 보기 단추 [목록 ⌄] 메뉴 [목록|달력|사진] · 바꾸면 화면·단추 글자, 화면 열 때 단추 폭 그대로', async ({ page }) => {
   await openTeam(page, 1280);
   // 화면을 여는 동안 탭 줄 칸 폭이 바뀌지 않는지 매 그림마다 잰다.
   await page.evaluate(() => {
@@ -162,13 +163,13 @@ test('PC 1280 사업 관리: 둘째 줄 없음 · [사업 관리 목록 ⌄] 메
     };
     requestAnimationFrame(tick);
   });
-  await tab(page, '#teamView', 'meetings').click();
+  await side(page, 'meetings').click();
   await expect(page.locator('#meetingsView')).toBeVisible();
   await page.waitForFunction(() => window.__orgbizWidths.length >= 40);
   expect(new Set(await page.evaluate(() => window.__orgbizWidths)).size).toBe(1);
-  const biz = tab(page, '#meetingsView', 'meetings');
+  const biz = viewBtn(page, '#meetingsView');
   await expect(page.locator('#reportViewSelect')).toBeHidden();
-  await expect(biz.locator('.orgbiz-name')).toHaveText('사업 관리');
+  await expect(strip(page, '#meetingsView').locator('[data-view]')).toHaveCount(0);
   await expect(biz.locator('[data-orgbiz-view-now]')).toHaveText('목록');
   // 한 줄: 화면 첫 줄(거르기 단추·건수·＋)이 큰 탭 줄과 같은 줄.
   await sameLine(biz, page.locator('#reportFilterChip')); // ②: PC 거르기는 단추 하나(큰 탭 줄 오른쪽)
@@ -184,12 +185,12 @@ test('PC 1280 사업 관리: 둘째 줄 없음 · [사업 관리 목록 ⌄] 메
   await menu.getByRole('menuitemradio', { name: '목록' }).click();
   await expect(page.locator('#meetingList')).toHaveAttribute('data-report-view', 'list');
   await expect(biz.locator('[data-orgbiz-view-now]')).toHaveText('목록');
-  // 주간 보고는 보기가 하나라 꺾쇠·메뉴 없음.
-  await tab(page, '#meetingsView', 'weekly').click();
-  const weekly = tab(page, '#homeView', 'weekly');
-  await expect(weekly).toHaveAttribute('aria-pressed', 'true');
-  await expect(weekly).not.toHaveAttribute('aria-haspopup', /.+/);
-  await weekly.click();
+  // 주간 보고는 보기가 하나라 보기 단추도 없다(칸 위 자리가 비어 자리도 차지하지 않음).
+  await side(page, 'weekly').click();
+  await expect(page.locator('#journalRoot')).toHaveAttribute('data-journal-mode', 'week');
+  await expect(side(page, 'weekly')).toHaveAttribute('aria-current', 'page');
+  await expect(strip(page, '#homeView').locator('button')).toHaveCount(0);
+  expect((await strip(page, '#homeView').boundingBox())?.height ?? 0).toBe(0);
   await expect(menu).toBeHidden();
 });
 

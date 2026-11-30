@@ -1927,6 +1927,10 @@ body:has(.modal:not(.hidden):not([role="region"]), #appView .view-panel:not(.hid
 #appView .orgbiz-view > *{ grid-area:1 / 1; font-size:var(--ds-text-meta); font-weight:var(--ds-weight-regular); }
 #appView .orgbiz-view > .orgbiz-view-size{ visibility:hidden; }
 #appView .orgbiz-view > .orgbiz-view-now{ opacity:var(--ds-pick-key-fade); }
+/* NAV-조직사업하위줄(2026-11-30): PC는 큰 탭이 왼쪽 메뉴 하위 줄이라 이 자리에는 보기 단추 하나('목록 ⌄', .orgbiz-view-btn)만 남는다.
+   탭 이름 옆 덧붙인 흐린 글자가 아니라 단추의 글자이므로 보기 이름은 단추 글자 크기·진하기 그대로(흐리게·작게 하지 않음). */
+#appView .orgbiz-tabs > .orgbiz-view-btn .orgbiz-view > *{ font-size:inherit; }
+#appView .orgbiz-tabs > .orgbiz-view-btn .orgbiz-view > .orgbiz-view-now{ opacity:1; }
 #appView .orgbiz-chev{ flex:none; width:var(--ds-pick-chev-w); height:var(--ds-pick-chev-h); background:var(--ds-pick-chev) no-repeat center / contain; }
 .orgbiz-view-menu{ position:fixed; inset:auto; margin:0; box-sizing:border-box; padding:var(--kptu-space-1); border:var(--ds-line-width) solid var(--ds-line); border-radius:var(--ds-radius-control); background:var(--kptu-surface); color:var(--kptu-ink); box-shadow:var(--kptu-shadow-float); z-index:1600; overflow:auto; }
 .orgbiz-view-menu[hidden]{ display:none; }

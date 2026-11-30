@@ -116,7 +116,8 @@ test('phone 412: ▾ 메뉴 [종류]·[사업영역] 첫 줄은 \'전체\', 묶�
 // 단추 글자: 아무것도 안 걸림 '전체' · 하나면 그 값 · 둘 이상 '첫 값 외 n'. 단추 오른쪽 흐린 'n건'.
 test('PC 1280: 거르기는 큰 탭 줄 오른쪽 단추 하나 · 창 안 [종류][사업영역][기간] · 단추 글자는 실제 걸린 상태 · n건', async ({ page }) => {
   await open(page, 1280);
-  const chip = page.locator(CHIP), tab = page.locator('#meetingsView [data-orgbiz-tabs] [data-view="meetings"]');
+  // NAV-조직사업하위줄: PC 큰 탭은 왼쪽 메뉴 하위 줄이고, 이 줄 맨 앞은 보기 단추 하나('목록 ⌄').
+  const chip = page.locator(CHIP), tab = page.locator('#meetingsView [data-orgbiz-tabs] [data-orgbiz-menu]');
   await expect(chip).toBeVisible();
   await expect(page.locator('#reportKindSelect')).toBeHidden();
   await expect(page.locator('#reportAreaSelect')).toBeHidden();

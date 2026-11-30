@@ -50,7 +50,8 @@ async function expectNoOverflow(page) {
   expect(m.hit).toBeLessThanOrEqual(0);
 }
 
-for (const [width, short] of [[344, true], [412, true], [884, false]]) {
+// NAV-조직사업하위줄(2026-11-30): 한 줄 머리는 큰 탭 줄이 있는 폰 틀(760px까지)만 — 폴드 펼침 기본(690)이 긴 이름 한 줄. PC 틀(884·1280)은 아래 PC 모양.
+for (const [width, short] of [[344, true], [412, true], [690, false]]) {
   test(`${width}px 주간 보고 머리 한 줄: 큰 탭 · ‹ 짧은 날짜 › · 이번 주면 [이번 주] 없음 · 지난주로 가면 생기고 누르면 돌아옴`, async ({ page }) => {
     const errors = [];
     page.on('pageerror', e => errors.push(e.message));
@@ -87,13 +88,19 @@ for (const [width, short] of [[344, true], [412, true], [884, false]]) {
   });
 }
 
-test('1280px PC는 지금 모양 그대로: 큰 탭 긴 이름 · 그 아래 줄에 긴 날짜 제목 · [이번 주] 늘 있음', async ({ page }) => {
-  await openWeekly(page, 1280);
-  await expect(strip(page).locator('button')).toHaveText(['조직 관리', '사업 관리', '주간 보고']);
+// NAV-조직사업하위줄(2026-11-30): PC 틀(761px~ — '화면 크기 작게' 폴드 펼침 884 포함)은 큰 탭이 왼쪽 메뉴 [조직·사업] 아래 하위 줄이라 칸 위 큰 탭 줄이 없고,
+// 날짜 머리는 PC 모양(긴 날짜 제목 · ‹ › · [이번 주] 늘 있음)이 칸 맨 위 첫 줄이다.
+for (const width of [884, 1280]) test(`${width}px PC 틀: 큰 탭은 왼쪽 메뉴 하위 줄 · 칸 위 큰 탭 줄 없음 · 긴 날짜 제목 · [이번 주] 늘 있음`, async ({ page }) => {
+  await page.setViewportSize({ width, height: 860 });
+  await openHome(page, { menuLayout: null, query: '?view=weekly' });
+  await expect(page.locator('#journalRoot [data-journal-weekly-root]')).toBeVisible();
+  await expect(page.locator('#appView > .app-nav [data-nav-sub="team"] .nav-sub-btn[data-view="weekly"]')).toHaveAttribute('aria-current', 'page');
+  await expect(strip(page).locator('button')).toHaveCount(0);
   await expect(title(page)).toHaveText(/\d+월 \d+일 ~ /);
   await expect(thisWeek(page)).toBeVisible();
-  const [t, d] = [await strip(page).locator('[data-view="weekly"]').boundingBox(), await title(page).boundingBox()];
-  expect(d.y).toBeGreaterThanOrEqual(t.y + t.height);
+  const [panel, d] = [await page.locator('#homeView').boundingBox(), await title(page).boundingBox()];
+  expect(d.y - panel.y).toBeLessThan(40); // 빈 큰 탭 자리가 위에 줄을 차지하지 않는다
+  expect(d.x - panel.x).toBeLessThan(40); // 날짜는 왼쪽부터(한 줄 머리의 오른쪽 맞춤이 아님)
 });
 
 test('412px 처음 열 때 한 번에 최종 모양: 큰 탭 글자·날짜 글자·[이번 주] 없음이 처음부터 그대로', async ({ page }) => {

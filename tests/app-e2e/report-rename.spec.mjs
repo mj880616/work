@@ -13,10 +13,11 @@ test('PC 1280: new account sidebar shows 사업 보고 right under 조직 보고
  await page.setViewportSize({width:1280,height:800});
  const errors=[];page.on('pageerror',e=>errors.push(e.message));
  await openHome(page,{menuLayout:null});
- const names=await page.locator('#appView>.app-nav :is(.nav-btn,.nav-sub-btn[data-view]):not(#mobileMenuOpen)').allTextContents();
- // NAV-조직사업합침: 조직 관리·사업 관리는 [조직·사업] 한 줄(사업 관리는 그 안 큰 탭).
+ const names=await page.locator('#appView>.app-nav .nav-btn:not(#mobileMenuOpen)').allTextContents();
+ // NAV-조직사업합침: 조직 관리·사업 관리는 [조직·사업] 한 칸. NAV-조직사업하위줄: PC는 그 칸 아래 하위 줄 [조직 관리][사업 관리][주간 보고].
  const i=names.indexOf('조직·사업');
  expect(i).toBeGreaterThanOrEqual(0);expect(names).not.toContain('사업 관리');expect(names).not.toContain('조직 관리');expect(names).not.toContain('회의');expect(names).not.toContain('프로젝트');
+ await expect(page.locator('#appView>.app-nav [data-nav-sub="team"] .nav-sub-btn')).toHaveText(['조직 관리','사업 관리','주간 보고']);
  await clickView(page,'meetings');
  await expect(page.locator('#meetingsView')).toBeVisible();
  await expect(page).toHaveURL(/[?&]view=reports(?:&|$)/);

@@ -169,6 +169,8 @@ iconRows.forEach(decorate);
 // NAV-파일·읽기합침: [파일]·[읽기] 아래 하위 줄은 메뉴 뜻(menu-model.mjs subsOf·viewOf) 그대로 — 서버 기능 목록에 없는 운영자 줄(읽을 거리·아스날)은 목록에서 빼고,
 // 칸을 누르면 여는 화면(보이는 첫 하위 화면)을 칸 머리에 둔다. 머리와 같은 화면인 줄은 [일정]의 [달력]처럼 data-goto(같은 화면 두 번째 칸이 아님).
 // 처음 모양(index.html)과 같으면 다시 그리지 않는다. 기능 목록은 첫 그리기 전에 받아 둔 답이라(menu-layout.js) 화면이 처음 보일 때 이미 최종 모양이다.
+// NAV-조직사업하위줄: [조직·사업] 아래 [조직 관리][사업 관리][주간 보고]도 같은 길. 그 이름은 고칠 수 있는 큰 탭 이름(subWord 'tab')이라
+// index.html에는 빈 자리만 두고(빌드 얼굴 단어표가 큰 탭 이름을 화면 글자 쪽 단어로 바꾸지 않게) 이 모듈이 처음 그리기 전에 word()로 채운다.
 function paintNavSubs(layout){
   if(!appNav||!layout?.views)return;
   for(const item of ITEMS.filter(x=>x.sub)){
@@ -180,7 +182,7 @@ function paintNavSubs(layout){
     head.toggleAttribute('data-nav-head-page',!subs.some(s=>s.view===entry)); // 하위 줄에 머리와 같은 화면 줄이 없으면 머리가 그 화면의 표시(ui-standard.css)
     if(want===have)continue;
     box.replaceChildren(...subs.map(s=>{
-      const a=document.createElement('a');a.className='nav-sub-btn';a.href=`./?view=${s.view}`;a.textContent=s.label;
+      const a=document.createElement('a');a.className='nav-sub-btn';a.href=`./?view=${s.view}`;a.textContent=item.subWord?word(s.label,item.subWord):s.label;
       if(s.view===entry)a.dataset.goto=s.view;else a.dataset.view=s.view;
       decorate([a,s.icon]);return a;
     }));

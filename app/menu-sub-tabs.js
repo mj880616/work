@@ -21,7 +21,10 @@ const features = Array.isArray(got?.features) ? got.features : null;
 const PHONE = window.matchMedia('(max-width:760px)');
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
 // 화면 이름 → 그 화면이 속한 메뉴 칸(하위 줄이 둘 이상인 칸만 — 하위 줄 하나뿐인 [파일]은 칸 화면 + 그 하위 화면을 함께 오간다).
-const GROUPS = ITEMS.filter(item => item.sub).map(item => {
+// NAV-조직사업하위줄: [조직·사업](team)도 하위 줄(조직 관리·사업 관리·주간 보고)이 있지만 폰 큰 탭 줄은 org-biz-tabs.js가 그린다
+// (짧은 이름·주간 보고 한 줄 머리·탭 안 보기 메뉴). 한 칸에 줄 주인이 둘이 되지 않게 여기서는 뺀다.
+const OWN_STRIP = new Set(['team']);
+const GROUPS = ITEMS.filter(item => item.sub && !OWN_STRIP.has(item.id)).map(item => {
   const list = subsOf(item.id, features);
   const tabs = item.firstSub ? list : [{view: item.view, label: item.label}, ...list];
   return {id: item.id, label: item.label, tabs};

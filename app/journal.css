@@ -957,12 +957,12 @@
    머리줄 아이콘(홈 가기)·전체 검색 돋보기는 [하루](홈)에만 둔다 — 주간 쪽 머리줄은 그 주 범위 · ‹ › 이번 주. */
 #appView #homeView .journal[data-journal-mode="week"] .journal-head :is(.head-mark,.journal-find){ display:none; }
 /* WEEKLY-머리한줄(2026-11-29 20:25 사용자 결정 "폰에서 여기 파란색 부분 한줄화" → 시안 A "A안" · "폴드 펼침도요", docs/design/approved/org-tab-view-menu.md 'D'):
-   폰·폴드(앱 폭 884px까지 = org-biz-tabs.mjs WEEK_HEAD_ONE_LINE_QUERY)의 [주간 보고]는 큰 탭 줄 한 줄 = 왼쪽 큰 탭 · 오른쪽 끝 ‹ 11.23–29 › [이번 주].
+   폰·폴드(앱 폭 760px까지 = org-biz-tabs.mjs WEEK_HEAD_ONE_LINE_QUERY — NAV-조직사업하위줄로 884→760: PC 틀에는 큰 탭 줄이 없다)의 [주간 보고]는 큰 탭 줄 한 줄 = 왼쪽 큰 탭 · 오른쪽 끝 ‹ 11.23–29 › [이번 주].
    큰 탭 줄(org-biz-tabs.js)과 머리줄(journal.js)은 그리는 주인이 그대로 둘이고, 여기서는 자리만 — 칸(#homeView) 한 줄에 두 주인의 줄을 나란히 놓는다
    (업무일지 칸 #journalRoot는 이때 상자 없이 그 안 줄들이 칸의 줄이 된다: 머리줄은 탭 옆, 나머지는 한 줄씩 아래). 날짜 글자(짧은 꼴)·[이번 주] 있음/없음은
    journal.js가 처음 그릴 때 정한다(늦게 덮어쓰기 없음). 탭은 왼쪽에 붙고 날짜 묶음은 오른쪽 맞춤이라 [이번 주]가 생겨도 탭 자리는 그대로다.
-   ‹ ›·[이번 주]의 누르는 범위 44px은 공용 단추 ::after(base-ui.css). PC(885px~)는 아래 규칙이 없어 지금 모양 그대로(큰 탭 줄 아래 날짜 제목 줄). */
-@media (max-width:884px){
+   ‹ ›·[이번 주]의 누르는 범위 44px은 공용 단추 ::after(base-ui.css). PC 틀(761px~)은 아래 규칙이 없어 PC 모양 그대로(긴 날짜 제목 줄). */
+@media (max-width:760px){
   #appView #homeView:has(> .journal[data-journal-mode="week"]){ display:flex; flex-wrap:wrap; align-items:center; align-content:flex-start; column-gap:var(--ds-button-gap); row-gap:10px; }
   #appView #homeView:has(> .journal[data-journal-mode="week"]) > *,
   #appView #homeView > .journal[data-journal-mode="week"] > *{ flex:1 0 100%; min-width:0; } /* 상자 없는 업무일지 칸의 줄들도 칸의 줄 — 폭은 칸 폭 안(긴 글이 칸을 넓히지 않음) */

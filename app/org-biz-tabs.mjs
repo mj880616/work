@@ -10,13 +10,15 @@
 // - 이름: '조직 관리'·'사업 관리'·'주간 보고'는 모든 사람의 기본 이름이다(WORK ON+ 기본 단어 '거래처'·'활동' 계열을 이 메뉴에는 쓰지 않음).
 //   글자는 word(글자, 'tab') 자리를 거쳐, 내가 고친 이름(custom-words-model.mjs의 menu_org·menu_biz 칸)이 있으면 그 이름이다.
 
-import {isoWeekOf} from './business-area-model.mjs';
+// NAV-조직사업하위줄(2026-11-30 사용자 요청): 큰 탭 목록의 원본은 메뉴 뜻 menu-model.mjs의 [조직·사업](id team) 하위 줄(sub) 한 곳이다.
+//   PC 왼쪽 메뉴 하위 줄과 폰 큰 탭 줄이 같은 목록·같은 순서·같은 운영자 기능 거르기(subsOf)를 쓴다. 여기 TABS는 그 목록을 탭 모양({id, view, text, short})으로 읽은 것.
+// - PC(앱 틀 761px~)에서는 큰 탭을 그리지 않는다(stripTabs — 왼쪽 메뉴 하위 줄이 맡음, [일정]·[파일]처럼). 탭 안 보기 메뉴(목록·전체 표 / 목록·달력·사진)만 남는다.
 
-export const TABS = Object.freeze([
-  Object.freeze({id: 'team', view: 'team', text: '조직 관리', short: '조직'}),
-  Object.freeze({id: 'meetings', view: 'meetings', text: '사업 관리', short: '사업'}),
-  Object.freeze({id: 'weekly', view: 'weekly', text: '주간 보고'})
-]);
+import {isoWeekOf} from './business-area-model.mjs';
+import {itemOf, subsOf} from './menu-model.mjs';
+
+const asTab = s => Object.freeze({id: s.view, view: s.view, text: s.label, ...(s.short ? {short: s.short} : {}), ...(s.feature ? {feature: s.feature} : {})});
+export const TABS = Object.freeze((itemOf('team')?.sub || []).map(asTab));
 /** 이 탭들이 맡는 라우터 화면 이름(별칭 포함 — 사업영역 관리 projects는 사업 관리 안의 창). */
 export const TAB_VIEWS = Object.freeze(['team', 'meetings', 'projects', 'weekly']);
 const VIEW_TAB = Object.freeze({team: 'team', meetings: 'meetings', projects: 'meetings', reports: 'meetings', weekly: 'weekly'});
@@ -26,10 +28,11 @@ export const tabOfView = view => VIEW_TAB[view] || null;
 
 /** 보일 탭 목록. features: 서버 기능 목록(null = 아직 모름 → 빼지 않음, 운영자 화면이 답을 기다리는 동안 탭이 빠졌다 생기지 않게). */
 export function visibleTabs(features = null) {
-  if (!Array.isArray(features)) return [...TABS];
-  const have = new Set(features);
-  return TABS.filter(tab => !tab.feature || have.has(tab.feature));
+  const keep = new Set(subsOf('team', features).map(s => s.view));
+  return TABS.filter(tab => keep.has(tab.view));
 }
+/** 칸 맨 위 큰 탭 줄에 그릴 탭. pc = 앱 틀 넓은 폭(PC_TAB_MENU_QUERY): 왼쪽 메뉴 하위 줄이 탭을 맡으므로 빈 목록(그리지 않음 — 숨김이 아님). */
+export const stripTabs = (features = null, pc = false) => (pc ? [] : visibleTabs(features));
 
 /** 좌우 밀기: 지금 탭에서 dir(+1 = 다음, -1 = 앞) 쪽 탭의 화면 이름. 끝이면 null(넘어가 돌지 않는다). */
 export function stepTab(view, dir, features = null) {
@@ -77,7 +80,9 @@ export const tabViewLabel = (tabId, value) => tabViews(tabId).find(o => o.value 
 // docs/design/approved/org-tab-view-menu.md 'D'): 폰·폴드(앱 폭 884px까지 — 폴드 펼침 '화면 크기 작게'까지)에서 [주간 보고] 탭일 때
 // 큰 탭 줄 한 줄 안에 왼쪽 큰 탭, 오른쪽 끝 ‹ 11.23–29 › [이번 주](다른 주일 때만). 그 아래 따로 있던 날짜 줄·‹ › 줄은 없다.
 // PC(885px~)는 ORG-탭안보기메뉴 모양 그대로(큰 탭 줄 아래 날짜 제목 줄). 폭 기준은 이 한 곳(그리는 곳: journal.js 날짜 글자·[이번 주], journal.css 자리).
-export const WEEK_HEAD_ONE_LINE_QUERY = '(max-width:884px)';
+// NAV-조직사업하위줄(2026-11-30): 한 줄 머리는 '큰 탭 줄 옆 자리'라 큰 탭 줄이 있는 폭(폰 틀, 760px까지 — 폴드 접힘·폴드 펼침 기본 673~707px)만이다.
+//   PC 틀(761px~, '화면 크기 작게' 폴드 펼침 884px 포함)은 큰 탭이 왼쪽 메뉴 하위 줄이라 칸 위 큰 탭 줄이 없고, 날짜 머리는 PC 모양(긴 날짜 · ‹ › · [이번 주]) 한 줄이다.
+export const WEEK_HEAD_ONE_LINE_QUERY = '(max-width:760px)';
 // 큰 탭 짧은 이름: 한 줄에 다 안 들어가는 좁은 폭(폰 412·폴드 접힘 344)에서만 '조직 관리' → '조직', '사업 관리' → '사업'('주간 보고'는 그대로).
 // 폭 계산: 긴 이름 큰 탭 셋(약 236px) + 날짜 묶음(‹ › 각 32 + '11.30–12.6' 약 62 + [이번 주] 약 64 + 사이 4칸) + 사이 간격 + 앱 좌우 여백 32
 // = 약 470px. 여유를 두어 539px까지는 짧은 이름, 540px부터(폴드 펼침 673px~) 긴 이름. 읽기 이름(aria-label)은 늘 긴 이름이다.

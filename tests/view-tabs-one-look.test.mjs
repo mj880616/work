@@ -17,7 +17,7 @@ const MORE = [
   // UI-보기탭드롭다운(11/10): 사진 [사진 ▾]·사업 보고 [목록 ▾]는 보기 탭이 아니라 위 줄 고르기 상자(select)라 ⑤ 탭이 아니다 — 탭으로 다시 그리지 않는다.
   // LIB-위쪽한줄(11/09): 자료실 묶기는 보기 탭이 아니라 위 줄 고르기 상자 [폴더 ▾](select)라 ⑤ 탭이 아니다 — 탭으로 다시 그리지 않는다.
   // NAV-조직사업합침: [조직·사업] 큰 탭 줄은 자리(index.html [data-orgbiz-tabs])에 ⑤ 묶음 클래스를 붙이고 칸은 ds-seg-btn.
-  ['app/org-biz-tabs.js', /slot\.classList\.add\('orgbiz-tabs', 'ds-seg'\)/],
+  ['app/org-biz-tabs.js', /slot\.classList\.toggle\('ds-seg', !!html\)/], // NAV-조직사업하위줄: 그릴 것이 없는 자리(PC 주간 보고)에는 줄 모양을 붙이지 않는다
   ['app/org-biz-tabs.js', /<button type="button" class="ds-seg-btn" data-view=/],
 ];
 

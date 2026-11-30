@@ -23,10 +23,11 @@ test('보일 탭은 목록 하나(visibleTabs): 지금은 모두에게 셋, feat
   const pick = features => withKey.filter(tab => !tab.feature || (!Array.isArray(features) || features.includes(tab.feature)));
   assert.deepEqual(pick(null).map(t => t.id), ['team', 'meetings', 'weekly']);
   assert.deepEqual(pick([]).map(t => t.id), ['team', 'meetings']);
-  assert.match(read('app/org-biz-tabs.mjs'), /return TABS\.filter\(tab => !tab\.feature \|\| have\.has\(tab\.feature\)\);/);
-  // 그리는 곳은 이 목록만 쓴다(탭을 화면에서 숨기는 길 없음).
+  // NAV-조직사업하위줄: 거르기는 메뉴 모델 subsOf 한 곳(메뉴 하위 줄과 같은 규칙).
+  assert.match(read('app/org-biz-tabs.mjs'), /const keep = new Set\(subsOf\('team', features\)\.map\(s => s\.view\)\);/);
+  // 그리는 곳은 이 목록만 쓴다(탭을 화면에서 숨기는 길 없음). PC는 왼쪽 메뉴 하위 줄이 맡아 그리지 않는다(stripTabs).
   const dom = read('app/org-biz-tabs.js');
-  assert.match(dom, /export function tabsHtml\(current, list = visibleTabs\(features\)\)/);
+  assert.match(dom, /export function tabsHtml\(current, list = stripTabs\(features, isPc\(\)\)\)/);
   assert.doesNotMatch(dom, /display\s*=\s*['"]none|style\.display/);
 });
 
@@ -122,7 +123,7 @@ test('탭 안 보기 메뉴 주인: 상태는 각 화면, 탭은 읽고 그 화�
 
 // WEEKLY-머리한줄(2026-11-29 사용자 결정 A안 · "폴드 펼침도요", docs/design/approved/org-tab-view-menu.md D).
 test('주간 보고 머리 한 줄: 폭 기준 한 곳 · 짧은 날짜 꼴 · 좁은 폭 짧은 탭 이름(고친 이름은 그대로)', () => {
-  assert.equal(WEEK_HEAD_ONE_LINE_QUERY, '(max-width:884px)', '폰·폴드(폴드 펼침 화면 크기 작게 884px까지), PC 885px~는 그대로');
+  assert.equal(WEEK_HEAD_ONE_LINE_QUERY, '(max-width:760px)', 'NAV-조직사업하위줄: 큰 탭 줄이 있는 폰 틀(폴드 펼침 기본 포함 760px까지)만, PC 틀 761px~는 PC 모양');
   assert.equal(SHORT_TAB_QUERY, '(max-width:539px)', '폰 412·폴드 접힘 344는 짧은 이름, 폴드 펼침 673px~는 긴 이름');
   assert.equal(weekRangeShort({month: 10, day: 23}, {month: 10, day: 29}), '11.23–29');
   assert.equal(weekRangeShort({month: 10, day: 30}, {month: 11, day: 6}), '11.30–12.6', '달이 바뀌면 끝에도 달');
@@ -145,7 +146,7 @@ test('주간 보고 머리 한 줄: 폭 기준 한 곳 · 짧은 날짜 꼴 · �
   // [이번 주] 있음/없음을 정한 뒤에 폭을 잰다(fitTitle → fitWeekHead).
   assert.ok(journal.indexOf('thisWeekBtn.hidden = oneLine') < journal.indexOf('fitTitle();\n  days.replaceChildren'), '[이번 주] 상태를 먼저 정하고 잰다');
   assert.match(journal, /oneLineQuery\?\.addEventListener\?\.\('change', \(\) => \{ if \(mode === 'week'\) renderWeek\(\); \}\);/);
-  assert.ok(read('app/journal.css').includes('@media (max-width:884px){\n  #appView #homeView:has(> .journal[data-journal-mode="week"]){ display:flex;'), '자리는 journal.css 한 묶음(폭 기준 = WEEK_HEAD_ONE_LINE_QUERY)');
+  assert.ok(read('app/journal.css').includes('@media (max-width:760px){\n  #appView #homeView:has(> .journal[data-journal-mode="week"]){ display:flex;'), '자리는 journal.css 한 묶음(폭 기준 = WEEK_HEAD_ONE_LINE_QUERY)');
 });
 
 // WEEKLY-머리한줄 ②(검증 '남은 문제': 344 + 큰 글자 + 달이 바뀌는 주 + [이번 주]에서 날짜 '9…' 잘림): 줄이는 차례는 journal.js fitWeekHead 한 곳 —

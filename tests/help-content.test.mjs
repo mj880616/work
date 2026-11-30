@@ -5,7 +5,10 @@ import assert from 'node:assert/strict';
 import {readFileSync, readdirSync, statSync} from 'node:fs';
 import {ITEMS, PROFILE_VIEWS, featureOfView} from '../app/menu-model.mjs';
 // NAV-파일·읽기합침: 메뉴 칸 화면 + 하위 줄 화면(업무 자료·읽을 거리·저장한 글·아스날) + 내 프로필 화면 소식 줄 화면(통화·텔레그램 소식). [읽기] 칸은 첫 하위 화면을 열어 자기 줄이 없다.
-const SCREENS = [...ITEMS.filter(i => !i.firstSub).map(i => ({id: i.id, label: i.label})), ...ITEMS.flatMap(i => (i.sub || []).map(s => ({id: s.view, label: s.label}))), ...PROFILE_VIEWS.map(v => ({id: v.view, label: v.label}))];
+// NAV-조직사업하위줄: [조직·사업]도 하위 줄(조직 관리·사업 관리·주간 보고) 칸이 됐다. 주간 보고(weekly)는 쓰는 법 줄이 아직 없다(그 글은 홈·사업 관리 줄 안에 있다 —
+// 줄을 새로 쓰는 일은 이 작업 범위 밖, PR '범위 밖 발견사항'). 그 하나만 빼고 나머지는 전처럼 모두 묶는다.
+const NO_TOPIC_YET = new Set(['weekly']);
+const SCREENS = [...ITEMS.filter(i => !i.firstSub).map(i => ({id: i.id, label: i.label})), ...ITEMS.flatMap(i => (i.sub || []).map(s => ({id: s.view, label: s.label}))), ...PROFILE_VIEWS.map(v => ({id: v.view, label: v.label}))].filter(s => !NO_TOPIC_YET.has(s.id));
 import {GROUPS, TOPIC_IDS, topic, helpGroups, matchTopic, notesFor, FIRST_USE, APP_GUIDE, DEVICES, deviceOf, PRIVACY_LINES} from '../app/help-content.mjs';
 import {OPERATOR_ORG_ORDER} from './org-order-fixture.mjs';
 

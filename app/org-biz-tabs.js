@@ -5,7 +5,7 @@
 // loader-v2.js가 첫 화면을 열기 전에 부르므로(고친 이름·기능 답을 받은 뒤) 탭 줄은 칸이 처음 보일 때 이미 최종 모양이다.
 // [주간 보고]는 업무일지 칸(#homeView)의 주간 쪽이라 그 칸의 자리는 화면이 weekly일 때만 보인다(홈 [하루]에는 탭 줄이 없다).
 import {word} from './brand/brand.mjs';
-import {visibleTabs, stepTab, PC_TAB_MENU_QUERY, SHORT_TAB_QUERY, tabText, tabViews, hasViewMenu, tabViewOf, tabViewLabel} from './org-biz-tabs.mjs';
+import {stripTabs, stepTab, PC_TAB_MENU_QUERY, SHORT_TAB_QUERY, tabText, tabViews, hasViewMenu, tabViewOf, tabViewLabel} from './org-biz-tabs.mjs';
 import {bindTabSwipe} from './tab-swipe.js';
 import {createAnchoredMenu} from './anchored-menu.js';
 
@@ -39,8 +39,17 @@ function viewHtml(tabId) {
   const now = viewNow(tabId), sizers = tabViews(tabId).map(o => `<span class="orgbiz-view-size" aria-hidden="true">${esc(o.label)}</span>`).join('');
   return `<span class="orgbiz-view">${sizers}<span class="orgbiz-view-now" data-orgbiz-view-now>${esc(tabViewLabel(tabId, now))}</span></span><span class="orgbiz-chev" aria-hidden="true"></span>`;
 }
+// NAV-조직사업하위줄(2026-11-30 사용자 요청 "pc화면에서 조직 사업도 … 다른데처럼 트리 메뉴"): PC는 큰 탭을 왼쪽 메뉴 하위 줄이 맡아
+// 이 줄에 탭을 그리지 않는다(stripTabs — [일정]·[파일]처럼, 숨김이 아니라 그리지 않음). 탭 안 보기 메뉴(ORG-탭안보기메뉴)는 그대로 쓰도록
+// 보기가 둘 이상인 칸(조직 관리·사업 관리)만 지금 보기 단추 하나('목록 ⌄')를 같은 자리에 둔다 — 누르면 같은 작은 메뉴. 주간 보고는 줄이 비어 자리도 없다.
+function pcViewHtml(current) {
+  if (!hasViewMenu(current)) return '';
+  const name = `보기: ${tabViewLabel(current, viewNow(current))}`;
+  return `<button type="button" class="ds-seg-btn orgbiz-view-btn" aria-haspopup="menu" aria-expanded="false" data-orgbiz-menu="${esc(current)}" aria-label="${esc(name)}">${viewHtml(current)}</button>`;
+}
 /** 탭 줄 안쪽 단추들. current = 이 칸의 탭 id. */
-export function tabsHtml(current, list = visibleTabs(features)) {
+export function tabsHtml(current, list = stripTabs(features, isPc())) {
+  if (isPc()) return pcViewHtml(current);
   return list.map(tab => {
     const on = tab.id === current, menu = withMenu(tab, current), long = tabLabel(tab), text = tabText(tab, long, !!shortQuery?.matches);
     const attrs = `${on ? ' aria-current="page"' : ''}${menu ? ` aria-haspopup="menu" aria-expanded="false" data-orgbiz-menu="${esc(tab.id)}"` : ''}${text !== long ? ` aria-label="${esc(long)}"` : ''}`;
@@ -52,17 +61,21 @@ export function tabsHtml(current, list = visibleTabs(features)) {
 const slots = () => [...document.querySelectorAll('#appView [data-orgbiz-tabs]')];
 function paint() {
   for (const slot of slots()) {
-    slot.classList.add('orgbiz-tabs', 'ds-seg');
-    slot.classList.toggle('ds-seg-tight', !!shortQuery?.matches); // WEEKLY-머리한줄: 짧은 이름 폭은 공용 ⑤ 좁은 판(칸 여백만 좁게)
-    slot.setAttribute('role', 'group');
-    slot.setAttribute('aria-label', '조직·사업');
-    const html = tabsHtml(slot.dataset.orgbizTabs);
+    const html = tabsHtml(slot.dataset.orgbizTabs), pc = isPc();
+    // 그릴 것이 없으면(PC 주간 보고) 빈 자리 — 줄 모양(.ds-seg)·이름도 붙이지 않는다(빈 줄이 자리·간격을 차지하지 않게).
+    slot.classList.toggle('orgbiz-tabs', !!html);
+    slot.classList.toggle('ds-seg', !!html);
+    slot.classList.toggle('ds-seg-tight', !!html && !pc && !!shortQuery?.matches); // WEEKLY-머리한줄: 짧은 이름 폭은 공용 ⑤ 좁은 판(칸 여백만 좁게)
+    if (html) { slot.setAttribute('role', 'group'); slot.setAttribute('aria-label', pc ? '보기' : '조직·사업'); }
+    else { slot.removeAttribute('role'); slot.removeAttribute('aria-label'); }
     if (slot.dataset.orgbizPainted === html) continue;
     // 단추를 갈아 끼울 때 초점이 이 줄의 탭에 있었으면 같은 탭에 돌려준다(화면 보기가 늦게 정해져 다시 그리거나, 폭이 바뀌어 짧은/긴 이름으로
     // 다시 그려도 초점이 문서 맨 위로 빠지지 않게 — WEEKLY-머리한줄에서 찾은 ORG-탭안보기메뉴 키보드 시험 흔들림의 원인).
-    const had = slot.contains(document.activeElement) ? document.activeElement.closest('[data-view]')?.dataset.view : null;
+    // PC 보기 단추(data-view 없음)는 data-orgbiz-menu로 찾는다.
+    const on = slot.contains(document.activeElement) ? document.activeElement.closest('[data-view],[data-orgbiz-menu]') : null;
+    const had = on ? (on.dataset.view ? `[data-view="${CSS.escape(on.dataset.view)}"]` : '[data-orgbiz-menu]') : null;
     slot.dataset.orgbizPainted = html; slot.innerHTML = html;
-    if (had) slot.querySelector(`[data-view="${CSS.escape(had)}"]`)?.focus({preventScroll: true});
+    if (had) slot.querySelector(had)?.focus({preventScroll: true});
   }
 }
 
