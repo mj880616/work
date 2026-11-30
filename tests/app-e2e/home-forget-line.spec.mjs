@@ -89,8 +89,13 @@ for(const width of [412,344,690]){
     expect(pos.onTop).toBe(true);
     // 할 일 칸 안에는 없다(칸 아래끝보다 아래, 칸 높이에 들지 않음).
     expect(pos.lineTop).toBeGreaterThanOrEqual(pos.boxBottom);
-    // 홈 내용 끝 여백이 누르는 범위만큼 더 잡힌다(맨 아래까지 내려도 마지막 줄이 가리지 않음).
-    expect(await padBottom(page)).toBeGreaterThanOrEqual(22+44);
+    // 홈 내용 끝 여백이 줄 높이만큼 더 잡힌다(22 + 26). 원래 끝 여백 22px가 위로 넓힌 누르는 범위(18px)를 덮는다.
+    expect(Math.abs(await padBottom(page)-(22+26))).toBeLessThanOrEqual(1);
+    // 맨 아래까지 내리면 홈 마지막 칸이 줄의 누르는 범위(줄 위 18px)보다 위에서 끝난다(가리지도 눌리지도 않음).
+    await page.evaluate(()=>window.scrollTo({top:document.documentElement.scrollHeight,behavior:'instant'}));
+    const end=await page.evaluate(()=>{const v=document.querySelector('#homeView'),kids=[...v.querySelectorAll(':scope > *')].filter(e=>e.getClientRects().length&&getComputedStyle(e).position!=='fixed');
+      const last=Math.max(...kids.map(e=>e.getBoundingClientRect().bottom)),r=document.querySelector('#homeView [data-home-forget]').getBoundingClientRect();return {last,hitTop:r.top-18};});
+    expect(end.last).toBeLessThanOrEqual(end.hitTop+1);
     // 하단바 점과 같은 값.
     expect(await page.evaluate(()=>document.getElementById('appView').dataset.homeAsks)).toBe('2');
     // 화면 열 때 줄이 늦게 붙거나 숫자·자리가 바뀌지 않았다(칸이 그려진 첫 모양부터 하단 고정 '잊지 말기 2').
