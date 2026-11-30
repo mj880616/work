@@ -36,6 +36,13 @@ export function refreshScreenFind() {
   queued = true;
   queueMicrotask(() => { queued = false; sync(); });
 }
+// 걸어 둔 맞춤이 있으면 지금 바로 한다. 화면이 자기 그리기를 다 마친 뒤, 칸 위치를 재기(follow-pane 등) 전에 부른다 —
+// 단추 상자가 화면 안 첫 줄 자리(screen-tools.js lineSlot)에 들어가 그 줄 높이가 정해진 뒤 재게(FOLLOW-높이재는때, 브리핑 룸 첫 줄 0 → 40px).
+// 그리기 도중에 부르지 않는다(상자가 다 그리기 전 모양으로 먼저 보인다 — 사업 관리 폰 머리 줄 두 번 그려짐).
+export function settleScreenFind() {
+  if (!queued) return;
+  queued = false; sync();
+}
 // 화면의 단추 상자(처음 부를 때 만든다). 화면은 여기에 자기 단추를 넣고, 누르기는 그 화면이 상자에 직접 붙인다.
 // view: 라우터 화면 이름(빈 곳 우클릭 context-menu.js가 data-screen-tools-for로 이 화면 ⋯를 찾는다 — screen-tools.js와 같은 표시).
 export function toolsBox(key, view) {

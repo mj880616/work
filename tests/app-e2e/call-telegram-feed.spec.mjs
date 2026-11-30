@@ -69,7 +69,7 @@ async function fixture(page,{width=1280,missing=false,empty=false,many=0}={}){
    }
    if(action==='status'){const at=pull.reported;const beat=at?{last_at:at,state:'ok',reported_at:at}:null;
     return r.fulfill({json:{ok:true,checked_at:'2026-10-06T01:00:00Z',copy:{state:'none',last_success_at:null,last_failure_at:null,last_failure_code:null},
-     collectors:{telegram:null,transcript:at?{last_at:'2026-10-06T00:55:00Z',count:null,reported_at:at}:null,telegram_send:beat,call_send:beat},text_backfill:null,ai_usage:null}});}
+     collectors:{telegram:null,transcript:at?{last_at:'2026-10-06T00:55:00Z',count:null,reported_at:at}:null,telegram_send:beat,call_send:beat},ai_usage:null}});}
    return r.fulfill({status:404,json:{ok:false}});
   });
   await page.route(u=>u.origin===SB&&u.pathname==='/rest/v1/app_call_edits',r=>r.fulfill({json:[]}));
@@ -97,13 +97,13 @@ async function openMenu(page,width,label){
 async function tap(page,locator,width){await expect(locator).toBeVisible();if(width<761)await locator.tap();else await locator.click();}
 const noWideScroll=page=>page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth);
 
-test('PC 1280: [통화]·[텔레그램 소식]은 왼쪽 메뉴가 아니라 계정 메뉴 [내 프로필] 바로 아래 줄(NAV-파일·읽기합침 D)',async({page})=>{
+test('PC 1280: [통화]·[텔레그램 소식]은 왼쪽 메뉴·계정 메뉴가 아니라 내 프로필 화면 안 줄(NAV-프로필안수집 — profile-holds-feeds.spec.mjs)',async({page})=>{
  const f=await fixture(page,{width:1280});
  const items=await page.locator('#appView>.app-nav .nav-btn:visible').allTextContents();
  for(const gone of ['통화','텔레그램 소식','아스날'])expect(items).not.toContain(gone);expect(items).not.toContain('쓰는 법'); // S69-71: '쓰는 법'은 계정 메뉴 안
  await page.locator('#appView>.app-topline [data-account-open]').click();
  const rows=(await page.locator('.account-panel:not([hidden]) .account-action:visible').allTextContents()).map(t=>t.trim());
- expect(rows.slice(0,3)).toEqual(['내 프로필','통화','텔레그램 소식']);
+ expect(rows[0]).toBe('내 프로필');for(const gone of ['통화','텔레그램 소식'])expect(rows).not.toContain(gone);
  await page.keyboard.press('Escape');
  // 하단 탭은 늘지 않는다.
  await page.setViewportSize({width:390,height:860});

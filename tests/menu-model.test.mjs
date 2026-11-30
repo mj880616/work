@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {ITEMS, BAR_MAX, DEFAULT_BAR, DEFAULT_REST, DEFAULT_TAIL, TAIL_MARK, defaultLayout, normalizeLayout, isDefaultLayout, layoutToPrefs, moveItem, stepItem, pcOrder, pcSplit, pcMoveFor, barItemForView, menuSheetViews, withFeatures, subsOf, viewOf, viewLabel, iconOfView, ACCOUNT_VIEWS, accountViews} from '../app/menu-model.mjs';
+import {ITEMS, BAR_MAX, DEFAULT_BAR, DEFAULT_REST, DEFAULT_TAIL, TAIL_MARK, defaultLayout, normalizeLayout, isDefaultLayout, layoutToPrefs, moveItem, stepItem, pcOrder, pcSplit, pcMoveFor, barItemForView, menuSheetViews, withFeatures, subsOf, viewOf, viewLabel, iconOfView, PROFILE_VIEWS, profileViews} from '../app/menu-model.mjs';
 import {dropIndex, dropIndexGrid} from '../app/reorder-drag.js';
 import {validValue} from '../app/view-prefs.js';
 
@@ -389,11 +389,11 @@ test('NAV-파일·읽기합침: 하위 줄·누르면 여는 화면·내 프로�
   assert.equal(viewLabel('library'), '업무 자료'); assert.equal(viewLabel('reading'), '저장한 글'); assert.equal(viewLabel('outside'), '읽을 거리');
   assert.equal(viewLabel('calls'), '통화'); assert.equal(viewLabel('telegram'), '텔레그램 소식'); assert.equal(viewLabel('files'), '파일');
   assert.ok(iconOfView('calls') && iconOfView('telegram') && iconOfView('library'));
-  assert.deepEqual(ACCOUNT_VIEWS.map(v => [v.view, v.feature]), [['calls', 'calls'], ['telegram', 'telegram']]);
-  assert.deepEqual(accountViews(null), [], '서버 답 전에는 내 프로필 줄이 없다');
-  assert.deepEqual(accountViews([]), []);
-  assert.deepEqual(accountViews(['telegram']).map(v => v.view), ['telegram']);
-  assert.deepEqual(accountViews(['calls', 'telegram', 'outside']).map(v => v.view), ['calls', 'telegram']);
+  assert.deepEqual(PROFILE_VIEWS.map(v => [v.view, v.feature]), [['calls', 'calls'], ['telegram', 'telegram']]);
+  assert.deepEqual(profileViews(null), [], '서버 답 전에는 내 프로필 소식 줄이 없다');
+  assert.deepEqual(profileViews([]), []);
+  assert.deepEqual(profileViews(['telegram']).map(v => v.view), ['telegram']);
+  assert.deepEqual(profileViews(['calls', 'telegram', 'outside']).map(v => v.view), ['calls', 'telegram']);
 });
 
 // MULTI-하단바기본노트: 메뉴를 한 번도 바꾸지 않은 사람은 index.html의 처음 모양을 그대로 본다(menu-layout.js·topbar-actions.js가 다시 그리지 않음).

@@ -62,7 +62,7 @@ test("PC: 원드라이브 사진 우클릭 [정보수정] → '−8시간' → �
   await cell.click({ button: 'right' });
   const menu = page.locator('#photosPhotoMenu');
   await expect(menu).toBeVisible();
-  await menu.getByRole('button', { name: '정보수정', exact: true }).click();
+  await menu.getByRole('button', { name: '정보 수정', exact: true }).click();
   const dlg = page.locator('#photoInfoDialog');
   await expect(dlg).toBeVisible();
   await expect(dlg.locator('[data-pi-count]')).toHaveText('1장');

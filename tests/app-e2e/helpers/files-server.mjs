@@ -118,13 +118,14 @@ export async function filesServer(page, { connected = { od: true, gd: true }, pr
         server.gdTrash = (server.gdTrash || []).filter(t => !gone.includes(t.id));
         return ok({ ok: true, changed: [], removed: gone.map(id => ({ source: 'gd', id })), failed: body.ids.filter(id => !gone.includes(id)).map(id => ({ id, error: 'not_in_trash' })), left: [] });
       }
-      if (['job_add', 'job_list', 'job_pause', 'job_resume'].includes(a)) {
+      if (['job_add', 'job_list', 'job_pause', 'job_resume', 'job_cancel'].includes(a)) {
         if (a !== 'job_list' && body.confirm !== true) return ok({ ok: false, error: 'confirm_required' }, 400);
         const find = (src, id) => server.items.find(i => i.source === src && i.item_id === id && !i.trashed);
         const taken = (src, parent) => server.items.filter(i => i.source === src && (i.parent_id ?? null) === (parent ?? null) && !i.trashed).map(i => i.name);
         const numbered = (name, list) => { if (!list.some(n => n.toLowerCase() === name.toLowerCase())) return name; const m = /^(.*?)(\.[A-Za-z0-9]{1,10})?$/.exec(name); for (let i = 2; ; i++) { const n = `${m[1]} (${i})${m[2] || ''}`; if (!list.some(x => x.toLowerCase() === n.toLowerCase())) return n; } };
         const view = j => { const { _failed, ...v } = j; return v; };
-        const list = () => [...server.jobs].reverse().map(view);
+        // FILES-전송취소: 취소한 줄(건너뜀 + cancelled)은 목록에 싣지 않는다(서버와 같음).
+        const list = () => [...server.jobs].reverse().filter(x => !(x.status === 'skipped' && x.error_code === 'cancelled')).map(view);
         if (a === 'job_add') {
           const made = body.items.map(it => {
             const src = find(it.source, it.id), seq = ++server.jobSeq;
@@ -155,6 +156,18 @@ export async function filesServer(page, { connected = { od: true, gd: true }, pr
           return ok({ ok: true, jobs: list() });
         }
         const pick = x => body.all === true || (body.ids || []).includes(x.id);
+        if (a === 'job_cancel') {
+          const cancelled = [];
+          for (const x of server.jobs) {
+            if (!pick(x)) continue;
+            if (['paused', 'failed'].includes(x.status) || (x.origin === 'device' && body.all !== true && ['queued', 'running'].includes(x.status))) {
+              Object.assign(x, { status: 'skipped', error_code: 'cancelled', finished_at: '2026-10-06T01:02:00Z' });
+              if (x._slot) { delete server.slots[x._slot]; (server.slotsClosed ||= []).push(x._slot); }
+              cancelled.push(x.id);
+            }
+          }
+          return ok({ ok: true, cancelled });
+        }
         const changed = [];
         for (const x of server.jobs) {
           if (!pick(x)) continue;
