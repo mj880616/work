@@ -10,14 +10,14 @@ import {SOURCES, SOURCE_NAME, SHELVES, SHELF_NAME, SYNC_EVERY_MS, SHELF_LIMIT, F
   placeOf, whereOf, cleanQuery, findSummary, errorText, failReason, moveCheck, pickRange, groupBySource, touchedFolders, moveTargetOk,
   trashAsk, writeDoneText, writeErrorText, twinRows, TWIN_LIMIT, xferPlan, xferBig, sameNameRows, sameNameAsk, bigAsk, destTitle, destButton, destName,
   pushRecentDest, recentDestOf, xferLine, xferPercent, xferDoneText, XFER_BIG_HOW,
-  jobsActive, jobReason, jobStatusText, jobLine, jobPercent, jobStrip, jobsTitle, jobAction, jobCancelable, jobsToCancel, dropJobs, mergeJobs, newlyDone, deviceJobOnReopen,
+  jobsActive, jobReason, jobStatusText, jobLine, jobPercent, jobStrip, jobsTitle, jobAction, jobCancelable, jobsToCancel, dropJobs, mergeJobs, newlyDone, deviceStalled, deviceDroppedText, DEVICE_DROPPED_NOTE,
   UPLOAD_BIG_HOW, upDropText, upStartText, uploadPlan, upBig, upSameName, upPiece, upResultId,
   starWant, starLabel, applyStars, boxRows, MEDIA_PREVIEW_MAX, HWP_PREVIEW_MAX, HWP_PREVIEW_PAGES, mediaMime, stepFile, pathCopyText, treeFileSkipText, treeBigAsk, treeDoneText, TREE_MOVE_NOTE,
   TREE_DEV_MOVE_NOTE, treeDevKeptText, treeDevDoneText, LIB_TREE_MAX, LIB_TREE_BYTES, libTreeTooBigText, UPLOAD_MAX_BYTES} from './files-model.mjs';
 // FOLDER-나무새기준 ②(S51-12): 폰 나무는 노트·자료실·사진과 같은 공용 줄·상자. 두 손가락은 줄 크기(folder-pinch.js).
 import {ftKeepPlace, ftBindTreeArrows, ftExplorePress, ftHoverExpander, FOLDER_ENTER_LABEL} from './folder-tree-press.mjs';
 import {destSheetHtml} from './folder-dest-sheet.mjs'; // S69-62 폴더 고르기 창 하나(모양 공용)
-import {ftFolderRowHtml, ftMoreRowHtml, ftBoxHtml, ftMoreButtonHtml, ftFocusHtml, ftFocusCount, ftTrashRowHtml, ftEmptyRowHtml, FT_PREVIEW} from './folder-tree-ui.mjs';
+import {ftFolderRowHtml, ftMoreRowHtml, ftBoxHtml, ftMoreButtonHtml, ftFocusHtml, ftFocusCount, ftTrashRowHtml, ftEmptyRowHtml, ftWaitRowHtml, ftFailRowHtml, FOLDER_EMPTY_TEXT, FT_PREVIEW} from './folder-tree-ui.mjs';
 import {boxShut, toggleBoxShut} from './box-fold.js';
 import {riseFromRow, sinkToRow, topOf} from './folder-focus-motion.js';
 import {followPane} from './follow-pane.js';
@@ -111,7 +111,8 @@ installDragEdgeScroll();
 // FILES-통합 2-② 전송 목록(S49-28, 명진 결정 H-4·H-6, 시안 ⑤⑧): 복사와 다른 저장소로 옮기기는 서버 작업표(Edge job_add → app_cloud_jobs)에 한 건 = 한 줄로 넣고
 //   서버가 화면을 닫아도 차례로 잇는다(200MB 넘는 것은 [그래도 보내기]를 누른 것만 10MB 조각씩). 같은 저장소 안 옮기기는 지금처럼 move 한 번.
 //   하단바 위 전송 줄을 누르면 전송 목록(폰: 하단바 위 칸, PC: 오른쪽 아래 작은 칸) — 줄마다 진행 막대·[멈춤]/[이어 하기]/[다시], '모두 멈춤'.
-//   멈춘·실패한 줄은 [취소](확인 한 번, 되돌리기 없음 — 남은 전송만 끝내고 보낸 파일은 그대로), 머리 '멈춘 것 모두 취소'(FILES-전송취소).
+//   멈춘·실패한 줄은 [취소](확인 한 번, 되돌리기 없음 — 남은 전송만 끝내고 보낸 파일은 그대로), 머리 '멈춘 것 모두 취소'(FILES-전송취소, 클라우드 사이 줄만).
+//   기기에서 올리다 멈춘 줄은 목록에 남기지 않는다 — 서버에서 끝내고 한 번만 알림(FILES-기기멈춤줄없앰, deviceStalled).
 //   목록은 서버(job_list)에서 읽어 그린다. 보내는 것이 있는 동안만 2초마다 다시 읽고(화면이 보일 때만), 다시 열면 서버 목록으로 이어 보인다. 기기 저장 없음.
 // FILES-통합 2-③ 두 칸(S49-30, 명진 결정 H-2, 시안 ⑥⑧): 폴드 펼침(600~1199, S51-18 전에는 761~)·PC(1200~)에서 위 줄 [두 칸]. 폴드 펼침은 기본 두 칸, PC는 기본 한 칸(나무·목록·미리보기),
 //   폰(600px 미만)은 늘 한 칸. 켬은 서버 view_prefs.files_two(기기 종류별 · 폭 종류별, files-panes-model.mjs). 상태는 '칸 2개'(state.panes) — 한 칸 화면은 같은 코드로 칸 0 하나만 그린다.
@@ -254,6 +255,8 @@ const fresh = () => ({scope: '', status: null, statusFailed: '', statusWhy: '', 
   // S62-16: 연결 안내를 띄운 출처('od'|'gd', 아이콘을 누름)와 이번 접속에서 구글 드라이브 읽기가 권한 문제로 실패한 코드(gd_scope_missing 등).
   connectAsk: '', gdProblem: '',
   children: new Map(), open: new Set(), stars: null, syncing: false, syncTry: null, syncFails: 0,
+  // FILES-빈폴더줄(S70-70): 나무가 폴더 안을 못 읽은 곳(folderKey → {code, why})과 클라우드에서 바로 읽는 중인 곳(folderKey). 못 읽음을 '빈 폴더'로 보이지 않게. 화면 메모리만.
+  childFail: new Map(), reading: new Set(),
   // FOLDER-나무새기준 ②: 폴더 안 파일(폰 나무 그 자리 펼치기), 접은 저장소 상자, 'n개 더 보기'를 누른 폴더, '최근' 상자(서버 p_shelf 'recent'),
   // 두 손가락으로 그 폴더만 보기 전 나무 화면 위치. 모두 화면 메모리만(기기 저장 없음).
   files: new Map(), more: new Set(), recent: null, recentAll: false, treeBack: null, treeRows: new Map(),
@@ -541,7 +544,12 @@ async function loadList(p, {quiet = false} = {}) {
       state.files.set(folderKey(where.source, where.parent), p.rows.filter(r => !r.is_folder && !isLockedItem(r)));
       // 위치 줄의 폴더(맨 위부터 지금 폴더까지)는 나무에서 펼쳐 둔다(나무가 칠하는 지금 칸만).
       // TREE-탐색기꺾쇠(T10): 나무 이름 누르기로 들어간 폴더(p.shutSelf) 자신은 펼치지 않는다(펼치기는 꺾쇠·두 번 누르기·→).
-      if (p === P()) for (const id of [null, ...trailIds(p.trail)]) { const k = folderKey(where.source, id); if (!id || id !== where.parent || p.shutSelf !== k) state.open.add(k); }
+      // FILES-빈폴더줄(S70-70): 펼쳐 둔 위 단계 폴더 안도 읽어 둔다(전에는 펼친 그림만 있고 안 줄이 없어 지금 폴더가 나무에 안 보였다 — 읽는 중·못 읽음 줄도 남지 않게).
+      if (p === P()) for (const id of [null, ...trailIds(p.trail)]) {
+        const k = folderKey(where.source, id);
+        if (!id || id !== where.parent || p.shutSelf !== k) state.open.add(k);
+        if (id !== where.parent && !state.children.has(k) && !state.childFail.has(k)) void loadChildren(where.source, id);
+      }
     }
   } catch (e) {
     if (seq !== p.seq || state.scope !== scope) return;
@@ -681,7 +689,11 @@ async function loadChildren(source, parent) {
     const all = Array.isArray(rows) ? rows : [];
     state.children.set(key, all.filter(r => r.is_folder));
     state.files.set(key, all.filter(r => !r.is_folder && !isLockedItem(r)));
-  } catch { if (state.scope === scope) state.children.set(key, []); }
+    state.childFail.delete(key);
+  } catch (e) {
+    // FILES-빈폴더줄(S70-70): 못 읽었으면 빈 목록으로 두지 않는다(전에는 [] → 나무에 '빈 폴더'). 전에 읽은 줄이 있으면 그대로 두고, 없으면 '불러오지 못했어요 [다시]'.
+    if (state.scope === scope && !state.children.has(key)) state.childFail.set(key, {code: codeOf(e), why: failReason(e)});
+  }
   paintTree();
   // OPS-빠진일2차 1: 목록 칸에서 그 자리에 펼친 폴더면 그 칸도 다시 그린다(초점은 같은 줄로).
   for (const q of panesOn()) if (q.xopen?.has(key)) paintListKeep(q);
@@ -693,13 +705,25 @@ async function fillFolder(source, parent) {
   if (!state.children.has(key)) await loadChildren(source, parent);
   if (state.scope !== scope || directDone.has(dk) || !connected().includes(source)) return;
   directDone.add(dk);
+  state.reading.add(key);
+  // 바로 읽기가 나무에서 바꾸는 것은 '읽는 중' 뼈대 줄(안이 아직 비어 보일 때만)과 이 폴더 개수 글자뿐이다.
+  // 그 둘이 그대로면 다시 그리지 않는다 — 열 때 그린 나무를 같은 모양으로 갈아 끼우면 누르던 줄이 사라졌다 생긴다(화면은 한 번에 최종 모양).
+  const look = () => `${state.reading.has(key) && waitShown(key)}|${countOf(source, parent)}`, was = look();
   try {
     const d = await edge('folder', {source, ...(parent ? {id: parent} : {})});
     readOk.add(dk);
     if (state.scope !== scope) return;
-    if (d?.added > 0 || d?.reload) await loadChildren(source, parent); else { recordCountsFor(source, parent, scope); paintTree(); }
+    state.reading.delete(key);
+    if (d?.added > 0 || d?.reload) await loadChildren(source, parent); else { recordCountsFor(source, parent, scope); if (look() !== was) paintTree(); }
   } catch { /* 이번엔 색인 그대로. 다음 갱신이 이어 맞춘다 */ }
+  finally { if (state.reading.delete(key) && state.scope === scope && look() !== was) paintTree(); }
 }
+// 이 폴더 안이 아직 아무것도 없어 보이는가(그때만 바로 읽는 동안 뼈대 줄 — rootState·boxRows loading과 같은 판정).
+const waitShown = key => !state.children.get(key)?.length && !(state.files.get(key) || []).length;
+// FILES-빈폴더줄(S70-70) 원인: 나무의 저장소 맨 위는 색인(app_cloud_list)만 읽고 클라우드를 바로 읽지 않았다 — 칸이 기억한 하위 폴더로 열리면
+// 맨 위는 바로 읽기(directRead)를 거치지 않아, 색인이 아직 비었거나 읽기가 실패하면(전에는 실패도 []) 나무 상자에 '빈 폴더'만 남았다([맨 위]를 누르면 바로 읽어 다시 보임).
+// 이제 맨 위도 펼친 폴더와 같은 길(fillFolder: 색인 → 클라우드 바로 한 번)로 읽는다.
+const fillRoots = sources => { for (const s of sources) void fillFolder(s, null); };
 function recordCountsFor(source, parent, scope) {
   for (const p of panesOn()) { const w = p.where; if (w?.source === source && (w.parent || null) === (parent || null)) recordCounts(p, scope); }
 }
@@ -762,7 +786,7 @@ function toTree({release = false} = {}) {
   // 나무 화면은 주소 자리가 없다(새로고침하면 나무). 보던 곳(p.where)은 나무 칠하기·앞으로 가기(reopen)용으로 둔다.
   window.KPTURouter?.setPlace?.('files', {at: null, shelf: null});
   if (release) { const l = listLayer; listLayer = null; l?.close(); }
-  for (const src of onSources()) if (!state.children.has(folderKey(src, null))) loadChildren(src, null);
+  fillRoots(onSources());
   paint();
 }
 
@@ -1202,7 +1226,7 @@ function sourcesChanged() {
     if (p.query) find(p, p.query);
   }
   if (!painted) paint();
-  for (const s of on) if (!state.children.has(folderKey(s, null))) loadChildren(s, null);
+  fillRoots(on);
   loadStars();
 }
 // 첫 화면: 폰 칸 0은 나무, 그 밖(PC·폴드·오른쪽 칸)은 켜진 첫 저장소 맨 위(없으면 빈 칸).
@@ -1266,6 +1290,37 @@ async function openTrash(source, anchor) {
     // 되살린 파일은 원래 폴더로 돌아온다: 그 폴더(읽어 둔 곳만)와 지금 보는 목록을 다시 그린다.
     onRestored: d => applyWrite(d, [...new Set((d?.changed || []).map(x => folderKey(x.source, x.parent_id || null)))])});
 }
+// FILES-빈폴더줄(S70-70): 저장소 상자 맨 위 상태 — 'wait'(읽는 중: 색인을 아직 못 받았거나, 색인이 비어 클라우드를 바로 읽는 중) · 'fail'(못 읽음) · 'ok'.
+// 빈 폴더 안내는 'ok'이고 정말 비었을 때만. 접힌 상자는 'ok'(안을 그리지 않음).
+function rootState(source, shut) {
+  if (shut) return 'ok';
+  const key = folderKey(source, null), kids = state.children.get(key);
+  if (!kids) return state.childFail.has(key) ? 'fail' : 'wait';
+  if (!kids.length && !(state.files.get(key) || []).length && state.reading.has(key)) return 'wait';
+  return 'ok';
+}
+const treeFailText = key => { const f = state.childFail.get(key); return {text: errorText(f?.code), reason: f?.why || ''}; };
+const rootFailHtml = source => { const key = folderKey(source, null); return ftFailRowHtml({depth: 0, attrs: {'data-fx-fail-key': key}, retry: 'data-fx-tree-retry', ...treeFailText(key)}); };
+// 펼친 하위 폴더를 못 읽었을 때 그 아래 한 줄(PC 나무 depth는 r.depth - 1, 폰 나무는 boxRows의 depth).
+const subFailHtml = (key, open, depth) => (open && state.childFail.has(key)
+  ? ftFailRowHtml({depth, attrs: {'data-fx-fail-key': key}, retry: 'data-fx-tree-retry', ...treeFailText(key)}) : '');
+// 상자 머리 위치: 칸 p가 이 저장소의 하위 폴더를 보고 있으면 '› 지금 폴더'(위 단계가 있으면 '› … › 지금 폴더', 전체 경로는 title, 누르면 그 폴더). 맨 위·다른 저장소·묶음·찾기면 없음.
+const BOX_PATH_STEPS = 1;
+function boxPathHtml(p, source) {
+  const w = p?.where;
+  if (!w || w.shelf || p.query || w.source !== source || !w.parent) return '';
+  const {names, ids} = focusTrail(p);
+  const steps = names.slice(1).map((name, i) => ({name, id: ids[i + 1] || ''}));
+  if (!steps.length) return '';
+  const shown = steps.slice(-BOX_PATH_STEPS), cut = steps.length > shown.length;
+  const full = [SOURCE_NAME[source] || '', ...steps.map(t => t.name)].join(' › ');
+  const step = (t, last) => `<button type="button" class="fx-box-step" data-fx-box-go="${esc(source)}" data-fx-box-id="${esc(t.id)}"${last ? ' aria-current="location"' : ''} title="${esc(full)}">${esc(t.name)}</button>`;
+  // 줄인 앞 단계는 '…' 단추 하나 = 바로 위 폴더(누르면 한 단계 위).
+  const up = cut ? steps[steps.length - shown.length - 1] : null;
+  const upHtml = up ? `<span class="fx-box-sep" aria-hidden="true">›</span><button type="button" class="fx-box-step fx-box-cut" data-fx-box-go="${esc(source)}" data-fx-box-id="${esc(up.id)}" aria-label="위 폴더 ${esc(up.name)}" title="${esc(full)}">…</button>` : '';
+  return `<span class="fx-box-path" data-fx-box-path="${esc(source)}" aria-label="지금 위치 ${esc(full)}">${upHtml}`
+    + shown.map((t, i) => `<span class="fx-box-sep" aria-hidden="true">›</span>${step(t, i === shown.length - 1)}`).join('') + '</span>';
+}
 function treeHtml(p) {
   state.treeRows = new Map();
   const w = p.where, curKey = !p.query && w ? (w.shelf ? 'shelf:' + w.shelf : folderKey(w.source, w.parent)) : '';
@@ -1283,11 +1338,16 @@ function treeHtml(p) {
   for (const source of sources) {
     const shut = boxShut('files', source);
     const mine = shut ? [] : rows.filter(r => r.type === 'folder' && r.source === source).map(r => { parents[r.depth] = r.id; return {...r, parentId: r.depth > 1 ? parents[r.depth - 1] : null}; });
-    const loading = !shut && !state.children.has(folderKey(source, null));
-    const body = (loading ? waitHtml({rows: 2}) : mine.length ? mine.map(r => pcFolderRowHtml(r, curKey)).join('') : emptyHtml('빈 폴더')) + (shut || loading ? '' : trashRowHtml(source));
+    const state0 = rootState(source, shut);
+    const body = (state0 === 'wait' ? waitHtml({rows: 2}) : state0 === 'fail' ? rootFailHtml(source)
+      : mine.length ? mine.map(r => pcFolderRowHtml(r, curKey) + subFailHtml(r.key, r.open, r.depth)).join('') : ftEmptyRowHtml({depth: 0, attrs: {'data-ft-parent': folderKey(source, null)}}))
+      + (shut || state0 !== 'ok' ? '' : trashRowHtml(source));
+    // FILES-빈폴더줄(S70-70): 상자 머리 = 저장소 이름 + 지금 칸이 그 저장소 하위 폴더면 위치(› 폴더 이름, 누르면 그 단계) + [맨 위].
+    // [맨 위]는 지금 맨 위면 흐린 '여기'(aria-current), 아니면 누를 수 있는 색(전에는 맨 위일 때 굵게 — 거꾸로 보였다).
     const here = curKey === folderKey(source, null);
+    const top = `<button type="button" class="ft-btn ft-box-more fx-box-top${here ? ' fx-here' : ''}" data-fx-go="${esc(source)}" data-fx-id=""${here ? ' aria-current="true"' : ''} aria-label="${esc(SOURCE_NAME[source])} 맨 위 열기">맨 위</button>`;
     html += ftBoxHtml({head: `${treeIconHtml(source, {className: 'ft-box-ico'})}<span>${esc(SOURCE_NAME[source])}</span>`, collapsible: true, open: !shut,
-      tail: `<button type="button" class="ft-btn ft-box-more fx-box-top${here ? ' fx-here' : ''}" data-fx-go="${esc(source)}" data-fx-id=""${here ? ' aria-current="true"' : ''} aria-label="${esc(SOURCE_NAME[source])} 맨 위 열기">맨 위</button>`,
+      tail: `<span class="fx-box-tail">${boxPathHtml(p, source)}${top}</span>`,
       toggleAttrs: {'data-fx-box-tog': source}, attrs: {'data-fx-box': source, 'data-fx-drop': source === PC ? null : folderKey(source, null)}, label: SOURCE_NAME[source], body});
   }
   return html + pcOffRowHtml();
@@ -1387,15 +1447,18 @@ function phoneTreeHtml() {
   for (const source of onSources()) {
     const shut = boxShut('files', source);
     const rows = shut ? [] : boxRows({source, children: state.children, files: state.files, open: state.open, more: state.more, order: lookOrder, limit: FT_PREVIEW, isPhoto: isFxPhoto,
-      pending: source === PH ? key => { const m = phoneMeta(key); return !m ? 0 : m.next !== null ? phoneRestShown(key) : m.more && !m.counts && state.phoneNewApp ? 'old' : 0; } : null});
-    const loading = !shut && !state.children.has(folderKey(source, null));
-    const body = (loading ? waitHtml({rows: 2}) : rows.length ? rows.map(r => r.type === 'folder' ? treeFolderHtml(r) : r.type === 'photos'
+      pending: source === PH ? key => { const m = phoneMeta(key); return !m ? 0 : m.next !== null ? phoneRestShown(key) : m.more && !m.counts && state.phoneNewApp ? 'old' : 0; } : null,
+      loading: true, failed: new Set(state.childFail.keys())});
+    const state0 = rootState(source, shut);
+    const body = (state0 === 'wait' ? waitHtml({rows: 2}) : state0 === 'fail' ? rootFailHtml(source) : rows.length ? rows.map(r => r.type === 'folder' ? treeFolderHtml(r) : r.type === 'photos'
       ? `<div class="ft-row ft-item fx-photo-fold" style="--ft-depth:${r.depth}" data-ft-parent="${esc(r.parent)}"${r.depth ? dropIn(r.parent) : ''}>${photoToggleHtml(phonePhotoCount(r.key, r.rows.length), {open: state.photoOpen.has(r.key), attrs: ` data-fx-photos="${esc(r.key)}"`})}</div>` + fxTreePhotosHtml(r.rows, r.key, r.depth, r.parent)
       : r.type === 'pending' ? phoneMoreHtml(r.key, r.depth)
       : r.type === 'empty' ? ftEmptyRowHtml({depth: r.depth, attrs: {'data-ft-parent': r.parent, 'data-fx-drop': destOf(r.parent) ? r.parent : null}})
+      : r.type === 'wait' ? ftWaitRowHtml({depth: r.depth, attrs: {'data-ft-parent': r.parent}})
+      : r.type === 'fail' ? subFailHtml(r.key, true, r.depth)
       : r.type === 'more'
-      ? ftMoreRowHtml({rest: r.rest, depth: r.depth, attrs: {'data-fx-tmore': r.key, 'data-ft-parent': r.key}}) : treeFileHtml(r.row, r.depth, r.parent)).join('') : emptyHtml('빈 폴더'))
-      + (shut || loading ? '' : trashRowHtml(source));
+      ? ftMoreRowHtml({rest: r.rest, depth: r.depth, attrs: {'data-fx-tmore': r.key, 'data-ft-parent': r.key}}) : treeFileHtml(r.row, r.depth, r.parent)).join('') : ftEmptyRowHtml({depth: 0, attrs: {'data-ft-parent': folderKey(source, null)}}))
+      + (shut || state0 !== 'ok' ? '' : trashRowHtml(source));
     // UI-폴더줄크기(S69-99): 저장소 맨 위로 들어가기(전의 상자 머리 위 두 손가락 벌리기)는 상자 머리 ⋯ 첫 줄 [이 폴더로 들어가기].
     const boxMore = ftMoreButtonHtml({attrs: {'data-fx-boxmenu': source}, label: `${SOURCE_NAME[source]} 메뉴`});
     html += ftBoxHtml({head: `${treeIconHtml(source, {className: 'ft-box-ico'})}<span>${esc(SOURCE_NAME[source])}</span>`, collapsible: true, open: !shut, tail: `<span class="fx-box-tail">${boxMore}</span>`,
@@ -1722,7 +1785,7 @@ function paintListNow(p) {
   list.dataset.fxMode = w.shelf || 'folder';
   // 불러오는 동안(처음 목록 맞추는 중 포함)에는 '별표 없음'·'빈 폴더'를 보이지 않는다. 다 읽은 뒤에만.
   if (!rows.length && scanningNow()) { list.innerHTML = waitHtml({rows: 4}); return; }
-  if (!rows.length) { list.innerHTML = emptyHtml(w.shelf ? `${SHELF_NAME[w.shelf]} 없음` : '빈 폴더'); return; }
+  if (!rows.length) { list.innerHTML = emptyHtml(w.shelf ? `${SHELF_NAME[w.shelf]} 없음` : FOLDER_EMPTY_TEXT); return; }
   const look = lookNow(), cols = lookCols(look, roomy());
   list.dataset.fxLook = look;
   // S52-44 ⑤: 수천 개 폴더도 끊김 없이 — 줄이 많으면 화면 밖 줄은 브라우저가 그리지 않는다(content-visibility, 줄·단추·키·끌기는 그대로).
@@ -1786,7 +1849,7 @@ function paintFocus(p, list, drawn = '') {
   const name = names[names.length - 1] || SOURCE_NAME[w.source] || '';
   let body;
   if (!rows) body = waitHtml({rows: 4});
-  else if (!rows.length) body = p.loaded && !scanningNow() ? emptyHtml('빈 폴더') : waitHtml({rows: 4});
+  else if (!rows.length) body = p.loaded && !scanningNow() ? emptyHtml(FOLDER_EMPTY_TEXT) : waitHtml({rows: 4});
   else {
     const look = lookNow(), cols = lookCols(look, roomy());
     list.dataset.fxLook = look;
@@ -1837,7 +1900,7 @@ function xListHtml(p, rows, {withPath = false, depth = 0, xof = ''} = {}) {
     if (!open || depth >= 40) continue;
     const kids = xKids(p, r), fk = folderKey(r.source, r.item_id);
     html += kids === null ? xNoteHtml(depth + 1, waitHtml({rows: 1}), fk)
-      : kids.length ? xListHtml(p, kids, {withPath, depth: depth + 1, xof: fk}) : xNoteHtml(depth + 1, emptyHtml('빈 폴더'), fk);
+      : kids.length ? xListHtml(p, kids, {withPath, depth: depth + 1, xof: fk}) : xNoteHtml(depth + 1, emptyHtml(FOLDER_EMPTY_TEXT), fk);
   }
   if (photos.length) html += fxPhotoToggle(pk, photos.length, depth, depth ? xof : '') + fxPhotoGridHtml(p, photos, pk, depth, xof);
   return html + phoneMoreHtml(pk, depth);
@@ -1853,7 +1916,7 @@ function xGridHtml(p, rows, cols, depth = 0, xof = '') {
     html += cellHtml(p, r, {open, xof});
     if (!open || depth >= 40) continue;
     const kids = xKids(p, r), fk = folderKey(r.source, r.item_id), local = r.source === PC && !pcWrite();
-    const inner = kids === null ? waitHtml({rows: 1}) : kids.length ? `<div class="fx-rows fx-grid" role="list" data-fx-cols="${cols}" style="--fx-cols:${cols}">${xGridHtml(p, kids, cols, depth + 1, fk)}</div>` : emptyHtml('빈 폴더');
+    const inner = kids === null ? waitHtml({rows: 1}) : kids.length ? `<div class="fx-rows fx-grid" role="list" data-fx-cols="${cols}" style="--fx-cols:${cols}">${xGridHtml(p, kids, cols, depth + 1, fk)}</div>` : emptyHtml(FOLDER_EMPTY_TEXT);
     html += `<div class="fx-xsub" role="group" aria-label="${esc(r.name)} 안" data-fx-xof="${esc(fk)}"${local ? '' : ` data-fx-drop="${esc(fk)}"`}>${inner}</div>`;
   }
   // 격자 보기: [사진 n]은 칸 너비 전체 한 줄, 펼치면 사진 칸이 그 아래 같은 격자로 이어진다.
@@ -1874,7 +1937,7 @@ function xFocusHtml(p, rows, parent, depth = 0) {
     if (!xable(p) || !p.xopen.has(fk) || depth >= 40) continue;
     const kids = xKids(p, r);
     html += kids === null ? `<div class="ft-row ft-item" style="--ft-depth:${depth + 1}" data-fx-xof="${esc(fk)}"${dropIn(fk)}>${waitHtml({rows: 1})}</div>`
-      : kids.length ? xFocusHtml(p, kids, fk, depth + 1) : `<div class="ft-row ft-item fx-xnote" style="--ft-depth:${depth + 1}" data-fx-xof="${esc(fk)}"${dropIn(fk)}>${emptyHtml('빈 폴더')}</div>`;
+      : kids.length ? xFocusHtml(p, kids, fk, depth + 1) : `<div class="ft-row ft-item fx-xnote" style="--ft-depth:${depth + 1}" data-fx-xof="${esc(fk)}"${dropIn(fk)}>${emptyHtml(FOLDER_EMPTY_TEXT)}</div>`;
   }
   if (photos.length) {
     if (depth) for (const r of photos) p.inline.set(rowKey(r), r);
@@ -3433,7 +3496,7 @@ function paintXfer() {
   box.innerHTML = `<span class="fx-xfer-bar" style="width:${s.percent}%"></span><button type="button" class="fx-xfer-go" data-fx-jobs-open aria-haspopup="dialog">`
     + `<span aria-hidden="true">↗</span><b>${esc(s.text)}</b>${s.name ? `<span class="fx-xfer-nm">${esc(s.name)}</span>` : '<span class="fx-xfer-nm"></span>'}`
     + `${s.paused || !s.percent ? '' : `<span class="fx-xfer-pc">${s.percent}%</span>`}<span class="fx-xfer-open">목록 ▸</span></button>`
-    // 멈춤·못 보냄: 줄에서 바로 [다시 시도](서버가 잇는 줄만, 기기 줄은 목록에서 같은 파일을 다시 고름).
+    // 멈춤·못 보냄: 줄에서 바로 [다시 시도](서버가 잇는 줄만 — 멈춘 기기 줄은 목록에 없다).
     + (s.retry?.length ? `<button type="button" class="fx-xfer-retry" data-fx-xfer-retry>다시</button>` : '');
 }
 
@@ -3452,9 +3515,15 @@ function scheduleJobs() {
   clearTimeout(jobTimer);
   if (jobsActive(state.jobs) && visible()) jobTimer = setTimeout(loadJobs, JOB_POLL_MS);
 }
-function setJobs(list) {
-  // 기기 줄(올리기)은 이 탭이 보내는 것만 '보내는 중·기다림'. 다른 탭·닫힌 화면 것은 멈춤으로 본다(H-6, 다시 고르면 이어 올림).
-  list = list.map(j => (j?.origin === 'device' && !upOurs(j.id) ? deviceJobOnReopen(j) : j));
+function setJobs(full) {
+  // FILES-기기멈춤줄없앰: 기기 줄(올리기)은 이 탭이 올리는 것만 목록에 둔다. 이 탭이 쥐지 않은 멈춤·실패 줄은 서버에서 끝내고(devDrop) 빼고,
+  //   기다림·보내는 중 줄(다른 탭일 수 있음)은 끝내지 않고 보이지만 않는다(deviceStalled).
+  const drop = [];
+  const list = full.filter(j => {
+    const how = deviceStalled(j, upOurs(j?.id));
+    if (how === 'drop' && !devDropping.has(j.id)) drop.push(j);
+    return !how;
+  });
   const finished = newlyDone(state.jobs, list), wasActive = state.jobsWere;
   state.jobs = list;
   state.jobsWere = jobsActive(list);
@@ -3462,16 +3531,42 @@ function setJobs(list) {
   for (const j of list) if (j.status === 'queued' || j.status === 'running') jobsSeen.add(j.id);
   paintXfer(); paintJobs();
   scheduleJobs();
+  if (drop.length) devDrop(drop);
   if (finished.length) jobsLanded(finished);
   if (wasActive && !state.jobsWere) {
-    const s = list.filter(j => jobsSeen.has(j.id));
+    // 이 탭에서 올리다 못 보낸 기기 줄도 센다(목록에서는 빠지지만 묶음 끝 알림에는 든다).
+    const s = full.filter(j => jobsSeen.has(j.id));
     jobsSeen.clear();
     const done = s.filter(j => j.status === 'done').length, failed = s.filter(j => j.status === 'failed').length;
+    const failedCloud = s.filter(j => j.status === 'failed' && j.origin !== 'device').length;
     // UX-알림하나로(S59-21): 묶음의 끝은 하단바 위 한 줄 하나(올리는 중 진행과 같은 자리). 기기에서 올린 파일을 맡아(files) 위쪽 올리는 줄은
-    // 그 파일의 '실패'를 따로 그리지 않는다. 까닭과 [다시]는 전송 목록에 있다([전송 목록]으로 연다).
-    if (done || failed) announceDock({text: failed ? `${done ? done + '개 보냄 · ' : ''}${failed}개 못 보냄` : `${done}개 보냄`, note: failed ? '전송 목록에서 까닭을 보고 [다시]를 누를 수 있어요' : '',
-      error: !!failed, ms: failed ? 0 : undefined, files: s.map(j => upFiles.get(j.id)).filter(Boolean), actions: failed ? [{label: '전송 목록', aria: '전송 목록 열기', run: openJobs}] : []});
+    // 그 파일의 '실패'를 따로 그리지 않는다. 클라우드 사이 줄의 까닭과 [다시]는 전송 목록에 있다([전송 목록]으로 연다).
+    if (done || failed) announceDock({text: failed ? `${done ? done + '개 보냄 · ' : ''}${failed}개 못 보냄` : `${done}개 보냄`,
+      note: failed ? (failedCloud ? '전송 목록에서 까닭을 보고 [다시]를 누를 수 있어요' : DEVICE_DROPPED_NOTE) : '',
+      error: !!failed, ms: failed ? 0 : undefined, files: s.map(j => upFiles.get(j.id)).filter(Boolean), actions: failedCloud ? [{label: '전송 목록', aria: '전송 목록 열기', run: openJobs}] : []});
   }
+}
+// FILES-기기멈춤줄없앰: 이 탭이 쥐지 않은 멈춘 기기 줄을 서버에서 끝낸다(이미 있는 job_cancel — 서버가 그 작업공간·그 사람 줄인지 다시 본다).
+//   묻지 않는다(목록에 줄도 단추도 남기지 않음, 되돌리기 없음). 끝낸 줄은 job_list에 다시 오지 않아, 다시 열어도 알리지 않는다.
+//   알림은 한 번: '올리다 멈춘 n개는 목록에서 뺐어요'. 이 탭에서 올리다 못 보낸 줄은 묶음 끝 알림이 이미 알렸으니 세지 않는다.
+//   실패하면(잠시 끊김) 다음에 목록을 읽을 때 다시 보낸다.
+const devDropping = new Set();
+const upHere = new Set(); // 이 탭이 연 기기 줄 id(메모리에만)
+async function devDrop(rows) {
+  const scope = state.scope, ids = rows.map(j => j.id);
+  for (const id of ids) devDropping.add(id);
+  const tell = new Set(rows.filter(j => !(upHere.has(j.id) && j.status === 'failed')).map(j => j.id));
+  try {
+    let gone = [];
+    for (let i = 0; i < ids.length; i += 200) {
+      const d = await rt().api(FN, {method: 'POST', body: {action: 'job_cancel', confirm: true, ids: ids.slice(i, i + 200)}, singleFlight: false, timeoutMs: 30000});
+      gone = gone.concat(Array.isArray(d?.cancelled) ? d.cancelled : []);
+    }
+    for (const id of gone) upFiles.delete(id);
+    if (state.scope !== scope) return;
+    const n = gone.filter(id => tell.has(id)).length;
+    if (n) notify(deviceDroppedText(n), {note: DEVICE_DROPPED_NOTE, record: false});
+  } catch { for (const id of ids) devDropping.delete(id); }
 }
 // 끝난 줄: 받은 곳(·옮기기면 원래 곳) 폴더를 색인에서 다시 읽는다(서버가 끝낼 때 색인에 넣었다).
 async function jobsLanded(list) {
@@ -3502,7 +3597,7 @@ async function addJobs(mode, dest, items) {
 }
 async function jobsDo(action, ids) {
   const scope = state.scope;
-  // 올리기 줄을 멈추면 이 탭이 보내던 조각도 그 자리에서 멈춘다(멈춘 기기 줄은 전송 목록에서 [취소]로 끝낸다 — 같은 파일 다시 선택하기 길은 없앰, FILES-전송취소).
+  // 올리기 줄을 멈추면 이 탭이 보내던 조각도 그 자리에서 멈춘다(멈춘 기기 줄은 이어 갈 수 없어 목록에서 빠진다 — FILES-기기멈춤줄없앰).
   if (action === 'job_pause') {
     const hit = id => !ids || ids.includes(id);
     up.queue = up.queue.filter(q => !hit(q.id));
@@ -3533,8 +3628,6 @@ async function jobsCancel(ids, anchor) {
       gone = gone.concat(Array.isArray(d?.cancelled) ? d.cancelled : []);
     }
     if (state.scope !== scope) return;
-    for (const id of gone) upFiles.delete(id);
-    up.queue = up.queue.filter(q => !gone.includes(q.id));
     setJobs(dropJobs(state.jobs, gone));
     if (gone.length < want.length) loadJobs();
     if (gone.length) notify(one ? '전송을 취소했어요' : `전송 ${gone.length}개를 취소했어요`, {record: false});
@@ -3653,13 +3746,13 @@ async function sendToLibrary(rows) {
 // 파일마다 서버(upload_open)가 작업표 줄(기기 줄)과 그 클라우드의 이어 올리기 자리를 열어 주고, 이 화면이 그 자리로 5MB씩 직접 보낸다(파일이 서버를 거치지 않음).
 // 자리 주소는 그 한 건 응답에만 오고 이 탭 메모리에만 둔다. 조각마다 서버에 보낸 바이트를 알리고(전송 목록 진행), 끝나면 서버가 클라우드에 물어 맞춘 뒤 색인에 넣는다.
 // H-6: 올리는 중 화면을 숨기면 그 자리에서 멈추고(작업표 '일시 정지'), 다시 보이면 쥐고 있던 파일로 남은 조각부터. 탭을 닫으면 멈춤으로 남고,
-//   다시 연 화면에서는 그 줄을 [취소]로 끝낸다(2026-11-29 사용자 "걍 없애" — [이어 업로드]·같은 파일 다시 선택하기 길 없앰).
+//   다시 연 화면은 그 줄을 서버에서 끝내고 목록에 두지 않는다(한 번만 알림 — FILES-기기멈춤줄없앰 2026-11-30, [이어 업로드]는 11-29 "걍 없애").
 // 파일 손잡이(upFiles)는 이 탭 메모리에만 — 기기 저장 없음.
 const upFiles = new Map();
 const up = {queue: [], cur: null, pumping: false, hiddenStop: false};
 // UI-올리기진행표시 ②: 이 탭이 보내는 기기 파일마다 공용 올리는 줄 하나(trackUpload). 맨 위 줄('올리는 중 n개 · 보낸 양/전체 · %')은
 // 이 화면 위쪽(data-fx-uprows), 다른 화면으로 가면 하단바 위 한 줄. %는 조각(5MB) 안에서도 브라우저가 실제로 보낸 양(upload-send.mjs).
-// ✕ = 그 줄 멈춤(전송 목록의 [멈춤]과 같은 서버 요청 — 멈춘 줄은 전송 목록 [취소]로 끝낸다).
+// ✕ = 그 줄 멈춤(전송 목록의 [멈춤]과 같은 서버 요청 — 멈춘 기기 줄은 이어 갈 수 없어 서버에서 끝내고 목록에서 뺀다, devDrop).
 // 숨김·멈춤(작업표 '일시 정지')이 되면 표시만 내린다(다시 보이면 남은 조각부터 새 표시로).
 mountUploadRows(root?.querySelector('[data-fx-uprows]'), {compact: true, has: job => job.fxUp === true});
 function upJob(item) {
@@ -4058,12 +4151,13 @@ async function openUploads(go, dest, {devMove = null, group = null, rows = null}
       if (state.scope !== scope) return opened;
       if (!d?.job?.id) { if (group) group.failed = true; continue; }
       opened++;
+      upHere.add(d.job.id);
+      // 줄을 목록에 그리기 전에 이 탭 큐에 넣는다(이 탭이 쥔 기기 줄만 목록에 남는다 — deviceStalled).
+      if (d.job.status !== 'done') { upFiles.set(d.job.id, f); up.queue.push({id: d.job.id, file: f}); }
       setJobs(mergeJobs(state.jobs, [d.job]));
       if (devMove?.has(f)) upDevMove.set(d.job.id, devMove.get(f));
       if (group) { group.left.add(d.job.id); group.rows.push(rows[i]); upDevMove.set(d.job.id, {group}); }
       if (d.job.status === 'done') { applyWrite(d); devGone(d.job.id); continue; }
-      upFiles.set(d.job.id, f);
-      up.queue.push({id: d.job.id, file: f});
     }
   } finally { if (state.scope === scope) { state.jobsBusy = false; paintBar(); } }
   return opened;
@@ -4462,6 +4556,8 @@ root?.addEventListener('click', event => {
   if (b.matches('[data-fx-tmenu]')) { treeMenu(b); return; }
   if (b.matches('[data-fx-boxmenu]')) { boxMenu(b); return; }
   if (b.matches('[data-fx-enter-picked]')) { const q = P(), r = pickedRows(q)[0]; if (r?.is_folder) { unpick(q); goFolder(r.source, r.item_id, q, {down: focusBox(q)}); } return; }
+  // FILES-빈폴더줄(S70-70): 상자 머리 위치 단계(… · 지금 폴더) = 그 폴더로(나무 줄의 data-fx-go와 겹치지 않게 따로 표시).
+  if (b.matches('[data-fx-box-go]')) { goFolder(b.dataset.fxBoxGo, b.dataset.fxBoxId || null); return; }
   // 위치 줄·상자 머리 [맨 위]·같은 이름 폴더 줄처럼 나무 줄이 아닌 [data-fx-go]는 그 폴더로 들어간다.
   // 두 칸 ▾ 선택 창 나무([data-fx-ptree])는 '이 칸에 열 폴더 고르기'라 눌러 고르면 그 폴더가 열리고 창이 닫힌다(그대로).
   // S69-38 UI-탐색기나무누르기(명진 11/24 '상위폴더를 눌러도 오른쪽에 내용이 보이게'): PC·폴드 왼쪽 나무 폴더 이름 누르기 = 지금 칸을 그 폴더로(하위 폴더가 있어도),
@@ -4493,6 +4589,13 @@ root?.addEventListener('click', event => {
   if (b.matches('[data-fx-library]')) { openLibraryDoc(b.dataset.fxLibrary); return; }
   if (b.matches('[data-fx-tolib-one]') && state.preview) { sendToLibrary([state.preview.row]); return; }
   if (b.matches('[data-fx-tolib]')) { sendToLibrary(pickedRows()); return; }
+  // FILES-빈폴더줄(S70-70): 나무 안 '불러오지 못했어요 [다시]' — 그 폴더 안만 다시 읽는다(맨 위면 클라우드 바로 읽기까지).
+  if (b.matches('[data-fx-tree-retry]')) {
+    const key = b.closest('[data-fx-fail-key]')?.dataset.fxFailKey || '';
+    const [source, ...rest] = key.split(':');
+    if (source) { state.childFail.delete(key); paintTree(); void (rest.join(':') ? loadChildren(source, rest.join(':')) : fillFolder(source, null)); }
+    return;
+  }
   if (b.matches('[data-fx-retry]')) { const q = P(); if (!state.status) enter(true); else if (q.query) refind(q); else loadList(q); }
 });
 // 두 손가락 손짓(부품 folder-pinch.js). UI-폴더줄크기(S69-99, 명진 11/25 08:23 "오므리기 벌리기로 폴더 크기 다르게 보기 폴더 안으로 들어가기가 아니라"):
@@ -4850,7 +4953,7 @@ async function enter(force = false) {
       else { const start = paneStart(1, viewPrefs.getFilesPanes?.(DEVICE), first, a.where); if (start) await setWhere(b, startAt(b, start), {keepPreview: true}); }
     }
     paint();
-    for (const s of first) if (!state.children.has(folderKey(s, null))) loadChildren(s, null);
+    fillRoots(first);
     loadStars();
     startTimer();
     sync({reason: 'enter'});

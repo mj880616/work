@@ -305,9 +305,11 @@ export async function start(page, width, opts) {
 // S50-33: 폴드 펼침도 기본은 한 칸(PC처럼 나무 + 목록). 서버에 '두 칸'이 기억돼 있으면 한 칸 시험은 [한 칸 보기]를 눌러 끈 뒤 시작한다({two: true}면 그대로).
 // S51-18: 폴드 칸은 600px부터(공용 판정 screen-width.mjs). 앱 틀(하단바 메뉴)은 지금처럼 760px 이하라 600~760은 폰 틀 메뉴로 연다.
 export async function openFiles(page, width, { two = false } = {}) {
+  // 새로고침 직후에도 앱 시작(메뉴 구성·화면 전환 준비)이 끝난 뒤 칸을 고른다. PC 쪽도 같다 — 시작이 끝나기 전에 누른 왼쪽 메뉴 [파일]은
+  // 화면을 열지 못해 #filesView가 끝내 없었던 것으로 본다(추정, 옛 PR 살리기 #3144: files-pc '두 칸 … 이름 (2)' 20번 반복 중 1번, begin()의 reload 바로 뒤).
+  await expect(page.locator('#appView')).toHaveClass(/kptu-ui-ready/, { timeout: 20000 });
   if (width <= 760) {
     // NAV-파일·읽기합침: [파일]은 새 계정 하단바 칸(옛 자료실 자리), 메뉴 구성을 저장한 계정은 [메뉴] 창 칸.
-    await expect(page.locator('#appView')).toHaveClass(/kptu-ui-ready/, { timeout: 20000 }); // 새로고침 직후에도 메뉴 구성이 다 그려진 뒤 칸을 고른다
     const tab = page.locator('#appView .mobile-tabs [data-menu-id="files"]:visible');
     if (await tab.count()) await tab.click();
     else {

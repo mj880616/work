@@ -31,6 +31,7 @@ import { ROOT_FOLDER_NAME } from '../_shared/brand-folders.mjs';
 import { gatherIntoNewRoot } from '../_shared/gather-folders.mjs';
 // S69-20 ③: 새로 만드는 '자료실' 폴더는 처음부터 앱 폴더와 같게 맞추는 표시(기존 자료가 없으니 바로 '앞으로 같게').
 import { MIRROR_MARK } from '../_shared/library-mirror.mjs';
+import { liveReceiveFolder, receiveWish } from '../_shared/receive-folder.mjs';
 
 const SB=Deno.env.get('SUPABASE_URL')!;
 const SERVICE=Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
@@ -279,6 +280,15 @@ Deno.serve(withWebCors(async(req:Request)=>{
     if(file.size>100*1024*1024)throw new UploadError('현재 자료실 파일은 100MB까지 지원합니다.',{status:413,code:'file_too_large',stage:'validate'});
 
     const wm=await workspaceFor(user.id);
+    // PC-끌어놓기세칸 ①: receive=required(PC 도우미 '잡동사니' 칸)는 받는 폴더가 지금 켜져 있을 때만 받는다. 꺼져 있으면 Drive·자료 행 전에 거절(409).
+    // 폴더를 정하는 일은 지금처럼 넣기 뒤 트리거가 한다(같은 규칙으로 다시 찾음). 요청의 폴더 id는 읽지 않는다.
+    const wish=receiveWish(form);
+    if(!wish.ok)throw new UploadError('보낼 곳을 확인할 수 없습니다.',{code:'receive_invalid',stage:'validate'});
+    if(wish.wish==='required'){
+      const live=await liveReceiveFolder(admin,user.id,wm.workspace_id);
+      if(live.status==='error')throw new UploadError(GENERIC_FAILURE,{status:503,code:'receive_folder_unavailable',stage:'receive',retryable:true});
+      if(live.status!=='on')throw new UploadError('받는 폴더가 꺼져 있어요.',{status:409,code:'receive_folder_off',stage:'receive'});
+    }
     // ORG-기록첨부(S50-22): mode=record_line은 한 줄 제안만 돌려준다(Drive·자료 행 만들지 않음). AI가 실패해도 200 + line:null(화면이 파일 이름 줄로).
     if(String(form.get('mode')||'')==='record_line'){
       const meter=aiMeter();
