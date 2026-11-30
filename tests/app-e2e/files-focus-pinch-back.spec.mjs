@@ -2,7 +2,7 @@
 // 몇 번을 되풀이해도 같고, 두 칸 → 한 칸처럼 다른 길로 들어온 목록도 같다.
 // UI-폴더줄크기(S69-99, 명진 11/25 08:23 "폴더 안으로 들어가기가 아니라"): 두 손가락은 더는 들어가기·나무로 돌아가기가 아니다 — 목록 칸 위 오므리기는 그 자리 그대로.
 import { test, expect } from '@playwright/test';
-import { start, openFiles, phoneFolder } from './helpers/files-server.mjs';
+import { start, openFiles, phoneFolder, filesViewButton } from './helpers/files-server.mjs';
 import { pinchAt } from './helpers/pinch.mjs';
 
 test.use({ hasTouch: true });
@@ -44,7 +44,7 @@ test('파일 폰 412: 다른 길(두 칸 → 한 칸)로 들어온 목록도 [�
   await tree(page).locator('[data-fx-fold="od:OD!1"] .ft-main').tap();
   await phoneFolder(page, 'od', 'OD!10');
   await expect(list(page).first().locator('[data-fx-row="od:OD!14"]')).toBeVisible();
-  const two = page.locator('#filesRoot [data-fx-two]'), one = page.locator('#filesRoot [data-fx-one]'); // S69-38: 붙은 [한 칸 | 두 칸]
+  const two = filesViewButton(page), one = two; // FILES-머리한줄: 보기 단추 하나(누를 때마다 다른 보기)
   for (const leave of ['up', 'back']) {
     await two.click();
     await expect(page.locator('#filesRoot [data-fx-pane-i="1"]')).toHaveCount(1);

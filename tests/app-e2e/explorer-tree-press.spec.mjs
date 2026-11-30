@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { start, openFiles } from './helpers/files-server.mjs';
+import { start, openFiles, filesViewButton } from './helpers/files-server.mjs';
 import { bootLibrary, libFolder, libDoc } from './helpers/library-folder-server.mjs';
 import { openHome } from './helpers/home-entry.mjs';
 import { chooseBasketKind } from './helpers/basket-kind.mjs';
@@ -76,14 +76,13 @@ test('[파일] PC 1280: 하위 있는 상위 폴더를 눌러도 오른쪽 = 그
   await page.keyboard.press('Backspace');
   await expect.poll(() => listNames(page)).toEqual(['PowerShell', '가짜 목록.txt']);
   await expect(fxTreeRow(page, 'od:OD!D')).toHaveClass(/ft-current/);
-  // [한 칸 | 두 칸] 붙은 단추(자료실과 같은 ds-seg).
-  const seg = fx(page).locator('[data-fx-view-seg]');
-  await expect(seg).toHaveClass(/ds-seg/);
-  await expect(seg.locator('[data-fx-one]')).toHaveAttribute('aria-pressed', 'true');
-  await seg.locator('[data-fx-two]').click();
+  // FILES-머리한줄: 보기 단추 하나(지금 보기 그림, 누르면 다른 보기).
+  const view = filesViewButton(page);
+  await expect(view).toHaveAttribute('aria-label', '보기: 한 칸');
+  await view.click();
   await expect(fx(page).locator('[data-fx-pane-i="1"]')).toHaveCount(1);
-  await expect(seg.locator('[data-fx-two]')).toHaveAttribute('aria-pressed', 'true');
-  await seg.locator('[data-fx-one]').click();
+  await expect(view).toHaveAttribute('aria-label', '보기: 두 칸');
+  await view.click();
   await expect(fx(page).locator('[data-fx-pane-i="1"]')).toHaveCount(0);
   expect(errors).toEqual([]);
 });

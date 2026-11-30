@@ -207,6 +207,17 @@ const PC_SVG = '<svg class="fx-src-ic" width="16" height="16" viewBox="0 0 16 16
 // S69-38 FILES-보기두칸(명진 11/24 '오른쪽 위 두 칸 아이콘을 자료실과 같은 붙은 버튼으로'): [한 칸 | 두 칸] 붙은 단추(공용 ⑤ 보기 바꾸기 ds-seg, 자료실과 같은 그림).
 const ONE_SVG = '<svg class="fx-one-ic" width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><rect x="2" y="2" width="12" height="12" rx="1.6" fill="none" stroke="currentColor" stroke-width="1.4"/></svg>';
 const TWO_SVG = '<svg class="fx-two-ic" width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><rect x="2" y="2" width="12" height="12" rx="1.6" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M2 8h12" stroke="currentColor" stroke-width="1.4"/></svg>';
+// FILES-머리한줄(2026-11-29 사용자 결정, docs/design/approved/files-head-one-line.md): 보기 바꾸기는 단추 하나 — 지금 보기의 그림 하나만 보이고 누르면 다른 보기.
+// 읽기 이름은 '보기: 한 칸'/'보기: 두 칸'(지금 보기), 모양은 공용 ⑥ 아이콘 단추. 폰·폴드·PC 같은 단추(옛 붙은 [한 칸 | 두 칸] 둘은 없앴다).
+// 그림·이름은 칸 배치(data-fx-two)를 정하는 같은 그리기(paintTop)에서 맞춘다 — 보기 단추와 칸 모양이 늘 같은 때 바뀐다.
+const viewButtonHtml = on => `<button type="button" class="icon-btn fx-view-tog" data-fx-view="${on ? 'two' : 'one'}" data-sub-tabs-line aria-label="보기: ${on ? '두 칸' : '한 칸'}" title="보기: ${on ? '두 칸' : '한 칸'}">${ONE_SVG}${TWO_SVG}</button>`;
+function paintViewButton(on) {
+  const b = $('[data-fx-view]');
+  if (!b) return;
+  const now = on ? 'two' : 'one', label = `보기: ${on ? '두 칸' : '한 칸'}`;
+  if (b.dataset.fxView !== now) b.dataset.fxView = now;
+  if (b.getAttribute('aria-label') !== label) { b.setAttribute('aria-label', label); b.title = label; }
+}
 const PHONE_SVG = '<svg class="fx-src-ic" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><rect x="4" y="1.5" width="8" height="13" rx="1.6" fill="none" stroke="currentColor" stroke-width="1.4"/><circle cx="8" cy="12.2" r=".8" fill="currentColor"/></svg>';
 
 // S52-07 칸 머리 출처 그림(위 줄 출처 아이콘과 같은 그림).
@@ -220,7 +231,7 @@ function install() {
   document.getElementById('appView')?.insertAdjacentHTML('beforeend', `<section id="filesView" class="view-panel hidden" aria-labelledby="fxTitle">
 <h2 id="fxTitle" class="screen-title">파일</h2>
 <div id="filesRoot" class="fx" data-fx-pane="list">
-<div class="fx-top"><button type="button" class="icon-btn fx-tree-tog" data-fx-tree-tog aria-pressed="false" aria-label="폴더 나무 열기" title="폴더 나무 열기" hidden>◫</button><nav class="fx-crumb" data-fx-crumb aria-label="위치"></nav>${sortSelectHtml({keys: SORTS, names: SORT_NAME, cur: null, className: 'fx-sort', attrs: 'data-fx-sort', descFirst: SORT_DESC_FIRST})}<button type="button" class="fx-btn fx-mkdir" data-fx-mkdir hidden>새 폴더</button><button type="button" class="fx-btn fx-upload up-clip-btn" data-fx-upload hidden>${uploadLabelHtml()}</button><input type="file" multiple hidden data-fx-file aria-hidden="true" tabindex="-1"><span class="fx-srcs src-chips" data-fx-srcs role="group" aria-label="파일 출처" hidden>${odLinkButtonHtml('data-fx-src="od" data-src-chip aria-pressed="true"')}<button type="button" class="mini fx-src-btn" data-fx-src="gd" data-src-chip aria-pressed="true" aria-label="구글 드라이브" title="구글 드라이브" hidden>${GDRIVE_SVG}</button><button type="button" class="mini fx-src-btn" data-fx-src="ph" data-src-chip aria-pressed="false" aria-label="이 폰" title="이 폰" hidden>${PHONE_SVG}</button><button type="button" class="mini fx-src-btn" data-fx-src="pc" data-src-chip aria-pressed="false" aria-label="내 PC" title="내 PC" hidden>${PC_SVG}</button></span><span class="ds-seg fx-view-seg" data-fx-view-seg role="group" aria-label="파일 보기" hidden><button type="button" class="ds-seg-btn" data-fx-one aria-pressed="true" aria-label="한 칸 보기" title="한 칸 보기">${ONE_SVG}<span class="fx-seg-t">한 칸</span></button><button type="button" class="ds-seg-btn" data-fx-two aria-pressed="false" aria-label="두 칸 보기" title="두 칸 보기">${TWO_SVG}<span class="fx-seg-t">두 칸</span></button></span></div>
+<div class="fx-top" data-sub-tabs-slot><button type="button" class="icon-btn fx-tree-tog" data-fx-tree-tog aria-pressed="false" aria-label="폴더 나무 열기" title="폴더 나무 열기" hidden>◫</button><nav class="fx-crumb" data-fx-crumb aria-label="위치"></nav>${sortSelectHtml({keys: SORTS, names: SORT_NAME, cur: null, className: 'fx-sort', attrs: 'data-fx-sort', descFirst: SORT_DESC_FIRST})}<button type="button" class="fx-btn fx-mkdir" data-fx-mkdir hidden>새 폴더</button><button type="button" class="fx-btn fx-upload up-clip-btn" data-fx-upload hidden>${uploadLabelHtml()}</button><input type="file" multiple hidden data-fx-file aria-hidden="true" tabindex="-1"><span class="fx-srcs src-chips" data-fx-srcs data-sub-tabs-line role="group" aria-label="파일 출처" hidden>${odLinkButtonHtml('data-fx-src="od" data-src-chip aria-pressed="true"')}<button type="button" class="mini fx-src-btn" data-fx-src="gd" data-src-chip aria-pressed="true" aria-label="구글 드라이브" title="구글 드라이브" hidden>${GDRIVE_SVG}</button><button type="button" class="mini fx-src-btn" data-fx-src="ph" data-src-chip aria-pressed="false" aria-label="이 폰" title="이 폰" hidden>${PHONE_SVG}</button><button type="button" class="mini fx-src-btn" data-fx-src="pc" data-src-chip aria-pressed="false" aria-label="내 PC" title="내 PC" hidden>${PC_SVG}</button></span>${viewButtonHtml(false)}</div>
 <div class="fx-bar" data-fx-bar role="toolbar" aria-label="선택한 것" hidden></div>
 <p class="fx-note" data-fx-note role="status" hidden></p><div class="fx-connect" data-fx-connect-box role="status" hidden></div>
 <div class="fx-up" data-fx-uprows hidden></div>
@@ -263,6 +274,7 @@ const fresh = () => ({scope: '', status: null, statusFailed: '', statusWhy: '', 
   jobs: [], jobsBatch: null, jobsOpen: false, jobsBusy: false, jobsWere: false});
 const jobsSeen = new Set();
 let state = fresh(), syncTimer = 0, layer = null, entering = null, jobTimer = 0, jobsLayer = null;
+{ const box = $('[data-fx-srcs]'); if (box) reserveSrcs(box); } // FILES-머리한줄: 출처 단추 자리는 모듈을 불러올 때부터(아래 paintSrcs)
 // 지금 칸 · 두 칸인가(폰은 늘 한 칸) · 그려지는 칸들 · 반대 칸 · 칸 번호.
 const P = () => state.panes[state.cur];
 // S70-57(명진 11/26 "메뉴별 검색창은 '<메뉴>에서 찾기'로 통일 / 검색창은 하나로만"): 화면 안 찾기 칸은 없고 맨 위 칸이 '파일에서 찾기'(지금 칸의 setQuery 그대로 —
@@ -1069,9 +1081,8 @@ function paintTop() {
     tt.hidden = !show; tt.setAttribute('aria-pressed', String(open));
     const t = open ? '폴더 나무 닫기' : '폴더 나무 열기'; tt.title = t; tt.setAttribute('aria-label', t);
   }
-  // S62-40 UI-파일검색줄: 폰 맨 위 줄 [찾기][출처][보기] 한 줄. S69-38: 보기는 붙은 [한 칸 | 두 칸](지금 보기 쪽이 눌린 표시, 폰은 그림만).
-  const seg = $('[data-fx-view-seg]');
-  if (seg) { seg.hidden = false; seg.querySelector('[data-fx-one]')?.setAttribute('aria-pressed', String(!twoNow)); seg.querySelector('[data-fx-two]')?.setAttribute('aria-pressed', String(!!twoNow)); }
+  // S62-40 UI-파일검색줄 → FILES-머리한줄: 맨 위 줄 [출처 그림 단추][보기 단추 하나](폰은 [파일] 탭 줄과 같은 줄).
+  paintViewButton(twoNow);
   paintSrcs();
   const note = $('[data-fx-note]');
   // S62-16 FILES-구글드라이브아이콘연결전: 연결 안내는 공용 부품(글 한 줄 → 아래 버튼). 둘 다 연결 전이면 두 연결 버튼, 아이콘을 누른 출처면 그 연결 버튼.
@@ -1106,10 +1117,21 @@ async function connectGo(name) {
   } catch { notify(`${SOURCE_NAME[name] || ''} 연결을 시작하지 못했어요.`, {error: true}); }
 }
 // 출처 아이콘(사진 화면과 같은 부품). 원드라이브·구글 드라이브 모두 연결 전에도 흐리게 보이고, 누르면 연결 안내 한 줄 + [○○ 연결](S62-16, 사진 칩과 같은 규칙).
+// FILES-머리한줄 결정 6(화면 열 때 한 번에 최종 모양): 연결 상태를 받기 전에는 출처 단추 자리만 잡아 둔다(보이지 않는 같은 크기 단추 —
+// 원드라이브·구글 드라이브, 폰 앱이면 이 폰, 윈도우 PC면 내 PC). 그래야 [파일] 탭 줄이 같은 줄에 들어가는지(짧은 이름) 처음부터 최종 폭으로 잰다.
+function reserveSrcs(box) {
+  box.hidden = false;
+  for (const b of box.querySelectorAll('[data-src-chip]')) {
+    const n = b.dataset.fxSrc, keep = n === 'od' || n === 'gd' || (n === PH && phone.usable) || (n === PC && pc.usable);
+    b.hidden = !keep; b.classList.toggle('fx-src-wait', keep);
+  }
+}
 function paintSrcs() {
   const box = $('[data-fx-srcs]');
   if (!box) return;
-  box.hidden = !state.status;
+  if (!state.status) { reserveSrcs(box); return; }
+  box.hidden = false;
+  box.querySelectorAll('.fx-src-wait').forEach(b => b.classList.remove('fx-src-wait'));
   const link = connected();
   for (const name of FILES_SRC) {
     const b = box.querySelector(`[data-fx-src="${name}"]`);
@@ -4472,7 +4494,7 @@ root?.addEventListener('click', event => {
     root.querySelector(`[data-fx-photos="${CSS.escape(key)}"]`)?.focus({preventScroll: true});
     return;
   }
-  if (b.matches('[data-fx-two],[data-fx-one]')) { const want = b.matches('[data-fx-two]'); if (two() !== want) setTwo(want); return; }
+  if (b.matches('[data-fx-view]')) { setTwo(!two()); $('[data-fx-view]')?.focus({preventScroll: true}); return; }
   if (b.matches('[data-fx-fscope]')) { const p = P(); p.ff = filterSet(p.ff, 'scope', b.dataset.fxFscope); paint(); inPane(p, `[data-fx-fscope="${p.ff.scope}"]`)?.focus({preventScroll: true}); return; }
   if (b.matches('[data-fx-fdim]')) { findDimMenu(b); return; }
   if (b.matches('[data-fx-tree-tog]')) { toggleTree(); return; }

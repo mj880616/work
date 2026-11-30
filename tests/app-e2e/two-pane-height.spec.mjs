@@ -12,7 +12,7 @@ import { openSavedDoc, openNewsDoc } from './helpers/doc-view.mjs';
 import { fixture as callFixture, openCalls } from './helpers/call-feed-server.mjs';
 import { installTgServer, telegramRows } from './helpers/tg-room-day-server.mjs';
 import { bootLibrary, libFolder } from './helpers/library-folder-server.mjs';
-import { start as startFiles, openFiles } from './helpers/files-server.mjs';
+import { start as startFiles, openFiles, setFilesView } from './helpers/files-server.mjs';
 import { installViewPrefsServer } from './helpers/view-prefs-server.mjs';
 import { openBriefRoom, openBrief } from './helpers/select-text-bar.mjs';
 
@@ -180,8 +180,7 @@ const FIRST_SCREENS = [...SCREENS.filter(([name]) => name !== '사업 관리'),
   ['파일 두 칸', async (page, width) => {
     await startFiles(page, width);
     await openFiles(page, width, { two: true });
-    const two = page.locator('#filesRoot [data-fx-two]');
-    if ((await two.getAttribute('aria-pressed')) !== 'true') await two.click();
+    await setFilesView(page, 'two'); // FILES-머리한줄: 보기 단추 하나
     await expect(page.locator('#filesRoot [data-fx-pane-i="1"].kptu-follow-pane')).toBeVisible();
     return { pane: '#filesRoot [data-fx-pane-i="1"]' };
   }],
