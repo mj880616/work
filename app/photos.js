@@ -71,6 +71,9 @@ import {sbCloseHtml} from './select-bar-model.mjs'; // UI-고르기막대(S69-85
 import {folderPathHtml} from './folder-path.mjs';
 import {phoneLocationParts, odLocationParts, gdLocationParts} from './photo-location-model.mjs';
 import {odFolderTree, odFolderCreate, odFolderRename, odFolderMove, odFolderDelete, odPhotosMove, odFolderToggle} from './diary-onedrive.js';
+import {findQueries, mergeFound, keysBySource, foundText} from './photo-find-query.mjs'; // S73-129 PHOTO-찾는말 ③: 사진 전체에서 서버 한 번에 찾기
+import {findPhotoWords} from './photo-words.js';
+import {wordTarget} from './photo-words-model.mjs';
 import {readPhotoTags, createPhotoTag, renamePhotoTag, deletePhotoTag, addPhotoTagItems, removePhotoTagItems} from './photo-tags.js';
 import {folderLook} from './folder-prefs.js'; // FOLDER-순서·색 ③-2: 폴더 색·순서 읽기 사본 하나([파일]과 같이 씀)
 import {applyAlbumLook} from './folder-prefs-data.js';
@@ -175,8 +178,52 @@ const byContent = item => !!photoQ && ((contentQ === photoQ && !!item?.gdId && c
 const descById = new Map();
 const descOf = item => (item?.kind === 'gdrive' && item.gdId ? descById.get(item.gdId) || '' : '');
 const byDesc = item => { const d = descOf(item); return !!d && hitText(d); };
-const photoHit = item => hitText(item?.name) || byContent(item);
-const contentOnly = item => byContent(item) && !hitText(item?.name);
+// S73-129 PHOTO-찾는말 ③(사용자 11/30 "애초에 내 폰에 있는 파일을 뭘 받고 말고 하는지 모르겠음", 설계 docs/design/photo-search-index.md 5절, 결정 장부 Q7):
+// 찾기는 받아 둔 칸이 아니라 사진 전체에서 서버가 한 번에 — app_photo_find(찾는 말·앨범 이름, 주인 RLS) + 구글 드라이브 글자 찾기(content-find·drive-find).
+// 걸린 사진만 받아(원드라이브 = library 고른 id, 폰 = 앱 다리 ids) 받은 칸에 더해 그린다(withHits). 다음 쪽 받기·[더 찾기] 없음, 밑 줄 '찾은 사진 N장'.
+// 이름으로 거르기(hitText)는 아직 받은 칸에만 남는다: 폰 사진 이름은 폰 앱에 '찾기' 요청이 없고(설계 ③-앱, 앱 새 판),
+// 원드라이브·구글 드라이브 이름 찾기 문(설계 5-1 ②-b, Edge)도 아직 없어서다 — 서버 찾기와 겹치는 일이 아니라 그 사이 메우기.
+// wordKeys = 찾는 말·앨범으로 걸린 (출처, 열쇠), wordHits = 그 사진 칸. 이 화면 메모리만.
+let wordSig = '', wordHits = [], wordKeys = new Set(), wordRun = 0, wordTimer = 0, wordBusy = false, wordMore = false;
+const wordKeyOf = item => `${item?.source}\u0000${item?.key}`;
+const byWord = item => !!photoQ && wordKeys.has(wordKeyOf(item));
+const photoHit = item => hitText(item?.name) || byContent(item) || byWord(item);
+const wordOnly = item => byWord(item) && !hitText(item?.name);
+const contentOnly = item => !wordOnly(item) && byContent(item) && !hitText(item?.name);
+// 찾는 글(비슷한 말 포함)이 바뀌면 한 번 묻는다. 답이 오면 그 사진만 받아 더하고 다시 그린다. 실패하면 이름·설명 찾기만 남는다.
+function askWords({force = false} = {}) {
+  clearTimeout(wordTimer);
+  const q = photoQ, f = photoFinder(), also = f.also || [], period = f.period || null;
+  const sig = q ? `${q}\u0000${also.join('\u0001')}\u0000${period?.from || ''}~${period?.to || ''}` : '';
+  if (wordSig !== sig || force) { wordSig = ''; wordHits = []; wordKeys = new Set(); wordMore = false; }
+  const my = ++wordRun;
+  if (!q || !anyUse()) { wordBusy = false; return; }
+  wordBusy = true;
+  wordTimer = setTimeout(async () => {
+    let got = [], keys = new Set(), more = false;
+    try {
+      const answers = await Promise.all(findQueries(photoQRaw, {also, period}).map(x => findPhotoWords(rt, x).catch(() => null)));
+      if (my !== wordRun) return;
+      const found = mergeFound(answers);
+      more = found.more;
+      keys = new Set(found.list.map(wordKeyOf));
+      got = await wordItems(found.list, () => my !== wordRun);
+    } catch { /* 서버 찾기를 못 하면 이름·설명 찾기만 */ }
+    if (my !== wordRun) return;
+    wordSig = sig; wordHits = got; wordKeys = keys; wordMore = more; wordBusy = false;
+    remerge(); repaintShown();
+  }, CONTENT_WAIT_MS);
+}
+// 걸린 열쇠 → 사진 칸. 원드라이브·폰은 앨범과 같은 길(itemsByKeys), 구글 드라이브는 이 화면이 이미 아는 칸(목록·글자 찾기 답)에서.
+async function wordItems(list, gone) {
+  const by = keysBySource(list);
+  const out = await itemsByKeys({onedrive:by.onedrive, phone:by.phone}, {sort:listSort(), gone});
+  if (by.gdrive.length && gdUsable()) {
+    const known = new Map([...gdItems, ...contentHits].map(x => [x.key, x]));
+    for (const k of by.gdrive) { const it = known.get(k); if (it) out.push(it); }
+  }
+  return out;
+}
 // 친 글이 바뀌면 지난 결과는 바로 버리고, 손을 잠깐 멈춘 뒤 한 번 묻는다. 답이 왔을 때 글이 그대로면 그때 다시 그린다.
 function askContent() {
   clearTimeout(contentTimer);
@@ -191,6 +238,7 @@ function askContent() {
       contentHits = Array.isArray(d?.items) ? d.items.map(gdriveToItem).filter(it => it && contentIds.has(it.gdId)) : [];
       if (contentHits.length) remerge();
       if (contentIds.size) repaintShown();
+      if (wordKeys.size && contentHits.length) askWords({force:true}); // 걸린 구글 드라이브 사진 칸을 이제 안다
     } catch (e) {
       if (Number(e?.status) === 403) contentOff = true; // 서버가 이 작업공간을 허용하지 않음 — 이 화면에서는 다시 묻지 않는다.
     }
@@ -204,6 +252,7 @@ registerScreenFind('photos', {label:'사진에서 찾기', active:() => window.K
     if (q === photoQ && !again) return;
     photoQ = q;
     askContent();
+    askWords();
     remerge(); // 지난 찾기로 더한 칸(withHits)을 버린다
     if (q && tab === 'calendar') { level = 'day'; setTab('all'); return; }
     if (q && tab === 'all' && level !== 'day') { level = 'day'; render(); return; }
@@ -531,12 +580,19 @@ function remerge() {
 // 찾는 동안 그 칸을 받은 칸에 더해 정렬 자리에 그린다(같은 id·원드라이브에 같은 사진이 있으면 빼고, 지운 칸 hidden도 뺌). 다음 쪽 받기는 늘지 않는다.
 // 출처 칩이 꺼져 있어도 더한다: 결정 장부 Q6의 찾기 범위는 '사진 목록(켠 폴더 안 내 사진)'이라 칩과 무관 — 켠 폴더 거르기는 서버가 한다.
 // 구글 드라이브를 쓸 수 없거나(권한 문제) 거르기가 별표·스크린샷이면(구글 드라이브를 섞지 않는 거르기) 더하지 않는다.
+// S73-129: 서버 찾기(찾는 말·앨범)로 걸린 사진(wordHits)도 같은 자리에서 더한다(거르기 ★·동영상·스크린샷은 칸마다 맞춰 봄).
+const passFilter = it => filter === 'all' || (filter === 'video' && it.video) || (filter === 'star' && isStarred(it)) || (filter === 'shot' && it.screenshot === true);
 function withHits(list) {
   hitsAdded = 0;
-  if (!photoQ || contentQ !== photoQ || !contentHits.length || !gdUsable() || !gdFilterOk()) return list;
+  if (!photoQ) return list;
+  const extra = [];
+  if (contentQ === photoQ && contentHits.length && gdUsable() && gdFilterOk()) extra.push(...contentHits.filter(it => filter !== 'video' || it.video));
+  if (wordHits.length) extra.push(...wordHits.filter(it => passFilter(it) && (it.source !== 'gdrive' || (gdUsable() && gdFilterOk()))));
+  if (!extra.length) return list;
   const have = new Set(list.map(x => x.id)), od = list.filter(x => x.source === 'onedrive');
   const odDup = od.length ? dupFinder(od) : () => false;
-  const add = contentHits.filter(it => !have.has(it.id) && !hidden.has(it.id) && (filter !== 'video' || it.video) && !odDup(it));
+  const add = [];
+  for (const it of extra) if (!have.has(it.id) && !hidden.has(it.id) && (it.source === 'onedrive' || !odDup(it))) { have.add(it.id); add.push(it); }
   if (!add.length) return list;
   hitsAdded = add.length;
   return [...list, ...add].sort(sortCompare(listSort()));
@@ -733,7 +789,8 @@ function srcNotes() {
   else { if (odNeed) out.push(gate()); out.push(gdLine); }
   return out.join('');
 }
-const cellLabel = (item, on) => `${dayHead(item.day)} ${item.video ? '동영상' : '사진'}${on ? ', 별표' : ''}${marks() && item.source !== 'onedrive' ? `, ${SOURCE_TEXT[item.source]}` : ''}${contentOnly(item) ? `, ${CONTENT_MARK_TEXT}` : ''}`;
+const cellLabel = (item, on) => `${dayHead(item.day)} ${item.video ? '동영상' : '사진'}${on ? ', 별표' : ''}${marks() && item.source !== 'onedrive' ? `, ${SOURCE_TEXT[item.source]}` : ''}${wordOnly(item) ? `, ${WORD_MARK_TEXT}` : contentOnly(item) ? `, ${CONTENT_MARK_TEXT}` : ''}`;
+const WORD_MARK_TEXT = '찾는 말로 찾음';
 const CONTENT_MARK_TEXT = '설명으로 찾음';
 const photoEl = (item, size, opts = {}) => (item.kind === 'phone' ? phone.element(item, size, opts)
   : item.kind === 'gdrive' ? gdPhotoElement(item, size, {...opts, rt, owner}) : odPhotoElement(item, size, {...opts, rt}));
@@ -750,7 +807,8 @@ function cell(item, i) {
   if (item.kept) b.dataset.photosKept = '';
   if (marks() || item.kept) { const m = document.createElement('span'); m.className = 'photos-src-mark'; m.dataset.src = item.source; m.setAttribute('aria-hidden', 'true'); m.innerHTML = MARK_SVG[item.source] || ''; b.append(m); b.classList.add('has-src'); }
   // S71-21: 이름이 아니라 설명 낱말로만 걸린 칸. 화면 읽기 프로그램은 칸 이름(cellLabel)으로 듣는다.
-  if (contentOnly(item)) { const c = document.createElement('span'); c.className = 'photos-content-mark'; c.dataset.photosContentMark = ''; c.setAttribute('aria-hidden', 'true'); c.title = CONTENT_MARK_TEXT; c.textContent = '설명'; b.append(c); }
+  if (wordOnly(item)) { const c = document.createElement('span'); c.className = 'photos-content-mark photos-word-mark'; c.dataset.photosWordMark = ''; c.setAttribute('aria-hidden', 'true'); c.title = WORD_MARK_TEXT; c.textContent = '찾는 말'; b.append(c); }
+  else if (contentOnly(item)) { const c = document.createElement('span'); c.className = 'photos-content-mark'; c.dataset.photosContentMark = ''; c.setAttribute('aria-hidden', 'true'); c.title = CONTENT_MARK_TEXT; c.textContent = '설명'; b.append(c); }
   return b;
 }
 function newGrid() {
@@ -852,7 +910,7 @@ function paintListEnd(list) {
   rendered = items.length; renderedIds = items.map(x => x.id);
   list.querySelectorAll('[data-photos-day]').forEach(h => { const n = h.querySelector('[data-photos-day-n]'); if (n) n.textContent = `· ${counts.get(h.dataset.photosDay) || 0}장`; });
   const foot = body.querySelector('[data-photos-foot]');
-  foot.innerHTML = gridFootHtml({failed, retry:'data-photos-more', loading:!!loading, ended, got:items.length - hitsAdded, shown, more:'data-photos-find-more',
+  foot.innerHTML = gridFootHtml({failed, retry:'data-photos-more', loading:!!loading, ended, got:items.length - hitsAdded, shown, found:{busy:wordBusy, more:wordMore},
     nothing: filter === 'all' ? '사진이 없어요.' : `${FILTER_TEXT[filter]} 사진이 없어요.`});
   paintSize(); paintSelect(); paintRail(); paintNewest();
   const upEl = body.querySelector('[data-photos-up]');
@@ -868,9 +926,15 @@ function paintListEnd(list) {
 // 더 옛날 사진은 [더 찾기]로 한 쪽씩(누른 동안만 기다림). 받다가 실패하면 실패 줄([다시]).
 const FIND_NONE = '맞는 사진이 없어요.';
 // nothing = 폴더·목록이 비었을 때 원래 글(이 고침 전과 같은 글, 밑 줄 안 글자라 공용 없음 부품의 <p>를 겹치지 않는다).
-function gridFootHtml({failed, retry, loading, ended, got, shown, nothing, more}) {
+// S73-129 Q7: [사진] 목록(found 있음)은 사진 전체에서 찾은 결과라 '받은 N장'·[더 찾기] 없이 서버 답을 기다리는 동안만 기다림, 그 뒤 '찾은 사진 N장'.
+// [폴더] 안 격자(found 없음)는 서버 찾기에 폴더 범위가 없어 아직 받은 칸 거르기 + [더 찾기] 그대로(설계 8절 밖, PR 범위 밖 발견사항).
+function gridFootHtml({failed, retry, loading, ended, got, shown, nothing, more, found = null}) {
   if (failed) return failHtml({retry, reason:failed});
-  if (ended && !got && !shown) return nothing; // 찾기로 더한 칸(S73-126)만 보여도 '없음'이 아니다
+  if (ended && !got && !shown && !(photoQ && found?.busy)) return nothing; // 찾기로 더한 칸(S73-126)만 보여도 '없음'이 아니다
+  if (photoQ && found) {
+    if (found.busy) return waitHtml({rows:1, h:72});
+    return shown ? esc(foundText(shown, found.more)) : FIND_NONE;
+  }
   if (photoQ && !loading) {
     const btn = ended ? '' : ` <button type="button" class="mini" ${more}>더 찾기</button>`;
     if (shown) return btn ? `받은 ${got}장에서 찾았어요${btn}` : '';
@@ -3377,7 +3441,28 @@ function loadTags(force = false) {
 // PHOTO-출처모든칩: 켜진 출처 사진만 세고 보인다(앨범 이름·담긴 항목은 그대로).
 const cards = () => albumCards(tags || [], links).map(c => albumForSources(c, useSrc()));
 const cardOf = id => cards().find(c => c.id === id) || null;
-// 앨범 사진: 그 앨범 사진 id를 서버 library(고른 id만, 500개씩)에 보내 색인에 있는 것만 최신순으로.
+// 고른 열쇠의 사진 칸(앨범·찾기 결과가 같이 씀): 원드라이브 = 서버 library(고른 id만, 500개씩) 색인에 있는 것, 폰 = 앱 다리 ids(이 폰에 있는 것만 —
+// 다른 폰·지운 사진은 빠진다). S53-3: 두 출처를 함께 받는다(차례로 기다리지 않음). gone() = 받는 중 화면이 바뀌어 버릴 때.
+async function itemsByKeys({onedrive = [], phone:phoneIds = []}, {sort:order = DEFAULT_SORT, gone = () => false} = {}) {
+  const odJob = (async () => {
+    const out = [];
+    for (const ids of chunks(ready() ? onedrive : [], STAR_CHUNK)) {
+      let cursor = null;
+      for (let guard = 0; guard < 50; guard++) {
+        const page = await odLibrary(rt, {filter:'star', starIds:ids, cursor, limit:200, sort:order});
+        if (gone()) return out;
+        out.push(...page.items); cursor = page.next;
+        if (!cursor) break;
+      }
+    }
+    return out;
+  })();
+  const phJob = (async () => (phoneUsable() && phoneIds.length ? phone.byIds(phoneIds, await hideArg()) : []))();
+  phJob.catch(() => {});
+  const [all, ph] = await Promise.all([odJob, phJob]);
+  return [...all.map(toItem), ...ph];
+}
+// 앨범 사진: 그 앨범 사진 id로 itemsByKeys, 최신순으로.
 async function loadAlbum(id) {
   const c = cardOf(id); if (!c) return;
   const r = run; aFor = id; aItems = []; aFailed = '';
@@ -3385,26 +3470,9 @@ async function loadAlbum(id) {
   const gone = () => { if (!current(r) || aFor !== id) { if (aFor === id) aFor = null; return true; } return false; };
   const mine = (async () => {
     try {
-      // S53-3: 원드라이브·폰 사진을 함께 받는다(차례로 기다리지 않음).
-      const odJob = (async () => {
-        const out = [];
-        for (const ids of chunks(ready() ? c.keys : [], STAR_CHUNK)) {
-          let cursor = null;
-          for (let guard = 0; guard < 50; guard++) {
-            const page = await odLibrary(rt, {filter:'star', starIds:ids, cursor, limit:200, sort});
-            if (gone()) return out;
-            out.push(...page.items); cursor = page.next;
-            if (!cursor) break;
-          }
-        }
-        return out;
-      })();
-      // 폰 사진(이 폰에 있는 것만 — 다른 폰·지운 사진은 빠진다).
-      const phJob = (async () => (phoneUsable() && c.phoneKeys.length ? phone.byIds(c.phoneKeys.map(phoneIdOfKey), await hideArg()) : []))();
-      phJob.catch(() => {});
-      const [all, ph] = await Promise.all([odJob, phJob]);
+      const got = await itemsByKeys({onedrive:c.keys, phone:c.phoneKeys.map(phoneIdOfKey)}, {sort, gone});
       if (gone()) return;
-      aItems = [...all.map(toItem), ...ph].sort(sortCompare(sort));
+      aItems = got.sort(sortCompare(sort));
     } catch (error) { if (current(r) && aFor === id) aFailed = readErrorText(error); }
     finally { if (aLoading === mine) aLoading = null; }
     if (current(r) && tab === 'albums' && album === id) renderAlbums();
@@ -3682,7 +3750,8 @@ const photoMenu = createAnchoredMenu({id:'photosPhotoMenu', className:'od-link-m
 // S48-60 PHOTO-정보고치기 → S49-18 PHOTO-정보수정버튼: 고른 사진 아래 줄 [정보수정](폰 사진, 앱 0.4.15+; ⋯ 메뉴는 없앰). PC 우클릭 사진 메뉴에도 같은 항목.
 // 고친 뒤 폰 목록을 새로 읽는다(찍은 시각이 바뀌면 순서가 바뀜).
 // S50-31 ②: 원드라이브(쓰기 권한 있을 때)·구글 드라이브(쓸 수 있을 때) 사진도 — PC에서도 보인다(폰 사진은 폰 앱 0.4.15+에서만). JPEG만 고치는 판단은 서버가 한다.
-const canInfo = list => tab !== 'trash' && list.some(x => (x.kind === 'phone' && phone.canMeta()) || (x.kind === 'od' && od.canDelete) || (x.kind === 'gdrive' && gdUsable()));
+// S73-129: '찾는 말'은 서버 표라 폰 앱 판·원드라이브 지우기 권한과 상관없이 모든 출처 사진에 연다(찍은 날·위치 줄만 그 조건).
+const canInfo = list => tab !== 'trash' && list.some(x => !!wordTarget(x) || (x.kind === 'phone' && phone.canMeta()) || (x.kind === 'od' && od.canDelete) || (x.kind === 'gdrive' && gdUsable()));
 // ---- S71-62 PHOTO-설명 ----
 const descAsked = new Set();
 // 크게 보기에서 처음 보는 구글 드라이브 사진의 설명을 한 번 읽는다(이 화면 메모리, 실패하면 다음에 다시).
@@ -3710,7 +3779,7 @@ function openDesc(trigger, group, mode) {
     .catch(() => notify('설명 창을 열지 못했어요. 잠시 뒤 다시 해 주세요.', {error:true}));
 }
 function openInfo(trigger, group) {
-  return void import('./photo-info-edit.js').then(m => m.openPhotoInfo(trigger, group, {phone, rt, onDone:() => {
+  return void import('./photo-info-edit.js').then(m => m.openPhotoInfo(trigger, group, {phone, rt, onWords:() => { if (photoQ) askWords({force:true}); }, onDone:() => {
     closePhotoStrip({restore:false}); // 크게 보기에서 고쳤으면 찍은 시각이 바뀌어 목록이 다시 읽히므로 닫는다(그림 편집과 같은 길)
     select.stop(); pFor = null; pItems = []; resetList(); calData.clear(); phStarItems = null; aFor = null; if (tab === 'folders') renderFolders(); else render();
   }}));
@@ -4083,7 +4152,6 @@ root.addEventListener('click', event => {
   if (b.matches('[data-photos-up-retry]')) { if (up) up.failed = ''; paintList(); return loadUp(); }
   if (b.matches('[data-photos-more]')) { failed = ''; paintList(); return loadMore(); }
   // 찾기 밑 줄 [더 찾기]: 한 쪽 더(누른 동안만 기다림)
-  if (b.matches('[data-photos-find-more]')) { const job = loadMore(); paintList(); return job; }
   if (b.matches('[data-photos-connect]')) return connectFromNone('onedrive');
   if (b.matches('[data-photos-folder]')) return settings.run(settings.startBrowse);
   if (b.matches('[data-photos-retry]')) return ensureOd(true).then(render);
