@@ -468,6 +468,13 @@ for (const [name, open] of PRESS_SCREENS) test(`T8 ${name} 폰 390: 폴더 두 �
 // 고른 단계는 서버(view_prefs.row_size)에 남아 새로고침해도 그대로. 들어가기는 ⋯ 첫 줄로만(T8). 화면 표는 PRESS_SCREENS(폰 390 터치).
 const rowSizeNow = page => page.evaluate(() => document.documentElement.dataset.rowSize || 'm');
 const rowH = l => l.evaluate(el => Math.round(el.getBoundingClientRect().height));
+// 처음 줄 높이: 화면이 나무를 한 번 더 그리는 사이(사진 폴더 보기는 고른 직후 나무를 두 번 그림)에 잡은 줄은 떨어져 나가 높이 0으로 잰다.
+// 붙어 있는 줄을 잴 때까지 기다린다(옛 PR 살리기 #3144: 20번 반복에서 h0=0 → '작게' 높이 36 < 0 실패 2번).
+async function firstRowH(l) {
+  let h = 0;
+  await expect.poll(async () => (h = await rowH(l))).toBeGreaterThan(0);
+  return h;
+}
 for (const [name, open] of PRESS_SCREENS) test(`T9 ${name} 폰 390: 두 손가락 벌리기·오므리기 = 줄 크기 한 단계(들어가지 않음), 새로고침해도 그대로`, async ({ page }) => {
   test.setTimeout(120000);
   const s = await open(page, 390);
@@ -476,7 +483,7 @@ for (const [name, open] of PRESS_SCREENS) test(`T9 ${name} 폰 390: 두 손가�
   const where = s.where || (async () => page.url());
   const url0 = page.url(), at0 = await where(), open0 = await s.open();
   expect(await rowSizeNow(page)).toBe('m');
-  const h0 = await rowH(s.row);
+  const h0 = await firstRowH(s.row);
   await pinch(page, s.row, 'out');
   await expect.poll(() => rowSizeNow(page)).toBe('l');
   await expect.poll(() => rowH(s.row)).toBeGreaterThan(h0);
