@@ -154,7 +154,8 @@ test('저장된 메뉴 구성의 옛 칸은 합쳐 먼저 나온 자리를 지�
   await page.locator('#mobileMenuTab').click();
   const sheet = page.locator(`${SHEET} > :is(button,[data-menu-tail-line])`);
   const items = await sheet.evaluateAll(list => list.map(el => el.matches('[data-menu-tail-line]') ? 'LINE' : el.textContent.trim()));
-  expect(items.slice(0, 2)).toEqual(['노트', '잊지 말기']);
+  expect(items[0]).toBe('노트');
+  expect(items).not.toContain('잊지 말기'); // NAV-잊지말기메뉴뺌: 저장값의 basket 칸은 건너뜀
   expect(items).toContain('LINE');
   expect(items[items.indexOf('LINE') + 1]).toBe('사진');
   for (const gone of GONE) expect(items).not.toContain(gone);
@@ -186,5 +187,5 @@ for (const features of [[], ['arsenal', 'calls', 'files', 'outside', 'telegram']
   await page.waitForTimeout(800);
   const seen = await page.evaluate(() => [...new Set(window.__menuSeen)]);
   expect(seen).toHaveLength(1);
-  expect(seen[0]).toBe(features.length ? '8:3:outside:3' : '8:1:reading:3'); // NAV-파일안브리핑: 브리핑 룸 칸 없음(메뉴 칸 8, [메뉴] 창 3)
+  expect(seen[0]).toBe(features.length ? '7:3:outside:2' : '7:1:reading:2'); // NAV-파일안브리핑: 브리핑 룸 칸 없음. NAV-잊지말기메뉴뺌: 잊지 말기 칸 없음(메뉴 칸 7, [메뉴] 창 2)
 });

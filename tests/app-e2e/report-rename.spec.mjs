@@ -26,10 +26,10 @@ test('PC 1280: new account sidebar shows 사업 보고 right under 조직 보고
  expect(errors).toEqual([]);
 });
 
-test('폰 390: 사업 보고 is the 4th bottom tab, not in the [메뉴] window; no sideways scroll',async({page})=>{
+test('폰 390: 사업 보고 is the 3rd bottom tab (NAV-잊지말기메뉴뺌: saved 잊지 말기 cell skipped), not in the [메뉴] window; no sideways scroll',async({page})=>{
  await page.setViewportSize({width:390,height:800});
  await openHome(page);
- await expect(page.locator('.mobile-tabs > button').nth(3)).toHaveText('조직·사업'); // NAV-조직사업합침: 사업 관리는 [조직·사업] 안 큰 탭
+ await expect(page.locator('.mobile-tabs > button').nth(2)).toHaveText('조직·사업'); // NAV-조직사업합침: 사업 관리는 [조직·사업] 안 큰 탭
  await page.locator('#mobileMenuTab:visible').click();
  const items=await page.locator('#mobileMenu nav button:visible').allTextContents();
  expect(items[0]).toBe('노트');expect(items).not.toContain('사업 관리');expect(items).not.toContain('조직·사업');expect(items).not.toContain('회의');
