@@ -84,3 +84,98 @@ test('PC 1280: 오른쪽 칸에서 펼친 하위 폴더에 새 노트를 만들�
   await expect(pane(page).locator('[data-nx-note="n1"]')).toBeVisible(); // 펼친 그대로
   expect(f.errors).toEqual([]);
 });
+
+test('PC 1280: 빠른 입력칸 [추가]도 목록을 다시 읽지 않고 그 자리에 새 줄 · 개수 +1', async ({ page }) => {
+  const f = await fixture(page, 1280);
+  let listReads = 0;
+  page.on('request', r => { const u = new URL(r.url()); if (u.origin === SB && u.pathname === '/rest/v1/app_notes' && r.method() === 'GET' && !u.searchParams.get('id')) listReads++; });
+  await f.go();
+  await treeEnter(tree(page).locator(`[data-nx-folder="${A}"] .ft-main`));
+  await pane(page).locator(`[data-nx-folder="${B}"] [data-nx-open]`).first().click();
+  await expect(pane(page).locator('[data-nx-note="n1"]')).toBeVisible();
+  const before = listReads;
+  await page.locator('[data-note-list] [data-quick-input]').fill('빠른 가상 노트');
+  await page.locator('[data-note-list] [data-quick-save]').click();
+  await expect(pane(page).locator('[data-nx-note="n-new1"]')).toBeVisible();
+  await expect(page.locator('[data-nx-count]')).toHaveText('노트 · 4');
+  await expect(pane(page).locator('[data-nx-note="n1"]')).toBeVisible(); // 펼친 하위 폴더 그대로
+  expect(f.rows.find(r => r.id === 'n-new1').metadata.folder_id).toBe(A);
+  expect(listReads).toBe(before); // 목록 전체 다시 읽기 없음
+  expect(f.errors).toEqual([]);
+});
+
+// 그리는 동안 접힌 모양이 한 번이라도 보였는지(새로고침 직후부터): 펼친 폴더 줄은 있는데 그 안 줄이 없는 순간을 센다.
+async function watchCollapsed(page, box, parent, child) {
+  await page.addInitScript(({ box, parent, child }) => {
+    window.__collapsedSeen = 0;
+    const look = () => { const b = document.querySelector(box); if (b && b.querySelector(`[data-nx-folder="${parent}"]`) && !b.querySelector(child)) window.__collapsedSeen++; };
+    new MutationObserver(look).observe(document, { subtree: true, childList: true, attributes: true });
+  }, { box, parent, child });
+}
+
+test('PC 1280: 왼쪽 나무·오른쪽 칸 펼침은 서버에 기억되고, 새로고침하면 처음부터 펼친 채 그려진다', async ({ page }) => {
+  const f = await fixture(page, 1280);
+  await f.go();
+  // 왼쪽 나무: 맨 위 폴더를 꺾쇠로 펼침 → 하위 폴더 줄.
+  await tree(page).locator(`[data-nx-folder="${A}"] > .ft-tog, [data-nx-folder="${A}"] .ft-tog`).first().click();
+  await expect(tree(page).locator(`[data-nx-folder="${B}"]`)).toBeVisible();
+  await expect.poll(() => f.prefs.value?.note_open?.tree).toEqual([A]);
+  await watchCollapsed(page, '[data-nx-tree]', A, `[data-nx-folder="${B}"]`);
+  await page.reload();
+  await expect(page.locator('[data-nx-count]')).toHaveText(/노트 · 3/); // 새로고침은 노트 화면 그대로 연다
+  await expect(tree(page).locator(`[data-nx-folder="${B}"]`)).toBeVisible();
+  expect(await page.evaluate(() => window.__collapsedSeen)).toBe(0);
+  // 오른쪽 칸: 그 폴더에 들어가 하위 폴더를 펼침 → 새로고침해도 펼친 채(왼쪽과 따로).
+  await treeEnter(tree(page).locator(`[data-nx-folder="${A}"] .ft-main`));
+  await pane(page).locator(`[data-nx-folder="${B}"] [data-nx-open]`).first().click();
+  await expect(pane(page).locator('[data-nx-note="n1"]')).toBeVisible();
+  await expect.poll(() => f.prefs.value?.note_open?.pane).toEqual([B]);
+  await watchCollapsed(page, '#noteRows', B, '[data-nx-note="n1"]');
+  await page.reload();
+  await expect(page.locator('[data-nx-count]')).toHaveText(/노트 · 3/); // 새로고침은 노트 화면 그대로 연다
+  await expect(pane(page).locator('[data-nx-note="n1"]')).toBeVisible();
+  expect(await page.evaluate(() => window.__collapsedSeen)).toBe(0);
+  // 접으면 그 칸에서 빠진다.
+  await pane(page).locator(`[data-nx-folder="${B}"] [data-nx-open]`).first().click();
+  await expect(pane(page).locator('[data-nx-note="n1"]')).toHaveCount(0);
+  await expect.poll(() => f.prefs.value?.note_open?.pane).toBeUndefined();
+  expect(f.errors).toEqual([]);
+});
+
+test('폰 412: 나무 펼침도 새로고침 뒤 그대로', async ({ page }) => {
+  const f = await fixture(page, 412);
+  await f.go();
+  await pane(page).locator(`[data-nx-folder="${C}"] [data-nx-open]`).first().tap();
+  await expect(pane(page).locator('[data-nx-note="n3"]')).toBeVisible();
+  await expect.poll(() => f.prefs.value?.note_open?.tree).toEqual([C]);
+  await watchCollapsed(page, '#noteRows', C, '[data-nx-note="n3"]');
+  await page.reload();
+  await expect(page.locator('[data-nx-count]')).toHaveText(/노트 · 3/); // 새로고침은 노트 화면 그대로 연다
+  await expect(pane(page).locator('[data-nx-note="n3"]')).toBeVisible();
+  expect(await page.evaluate(() => window.__collapsedSeen)).toBe(0);
+  expect(f.errors).toEqual([]);
+});
+
+test('PC 1280: 서버에 남은 지운 폴더 id는 읽을 때 버린다', async ({ page }) => {
+  const f = await fixture(page, 1280, { prefs: { note_open: { tree: [GONE, A] } } });
+  await f.go();
+  await expect(tree(page).locator(`[data-nx-folder="${B}"]`)).toBeVisible(); // A는 펼친 채
+  await expect(tree(page).locator(`[data-nx-folder="${GONE}"]`)).toHaveCount(0);
+  // 접으면 지운 폴더 id 없이 빈 값(칸 지움)으로.
+  await tree(page).locator(`[data-nx-folder="${A}"] .ft-tog`).first().click();
+  await expect(tree(page).locator(`[data-nx-folder="${B}"]`)).toHaveCount(0);
+  await expect.poll(() => f.prefs.value?.note_open).toBeUndefined();
+  expect(f.errors).toEqual([]);
+});
+
+test('PC 1280: 서버 검사가 note_open을 아직 모르면(DB 적용 전) 펼침은 이번 접속만, 알림·오류 없음', async ({ page }) => {
+  const f = await fixture(page, 1280, { denyKeys: ['note_open'] });
+  await f.go();
+  await tree(page).locator(`[data-nx-folder="${A}"] .ft-tog`).first().click();
+  await expect(tree(page).locator(`[data-nx-folder="${B}"]`)).toBeVisible();
+  await page.waitForTimeout(900); // 보내기 묶음(0.4초) 뒤
+  await tree(page).locator(`[data-nx-folder="${C}"] .ft-tog`).first().click().catch(() => {});
+  await expect(tree(page).locator(`[data-nx-folder="${B}"]`)).toBeVisible(); // 되돌려 접지 않는다
+  expect(f.prefs.value?.note_open).toBeUndefined();
+  expect(f.errors).toEqual([]);
+});
