@@ -47,8 +47,8 @@ for(const width of [390,412]){
 
       // 메뉴 칸: 운영자는 저장한 메뉴 순서 그대로(저장값 맨 앞의 옛 공유 페이지는 없어진 메뉴라 빠지고 자료실이 맨 앞), 일반 사용자는 기본 순서(운영자 메뉴 없음).
       const tiles=await page.locator('#mobileMenu nav button').evaluateAll(list=>list.filter(el=>el.getClientRects().length).map(el=>el.dataset.menuId||el.dataset.view||el.dataset.basketKindNav));
-      if(operator)expect(tiles).toEqual(['files','basket','read','brief','photos']); // S71-61: 저장값의 hwp는 건너뜀. NAV-파일·읽기합침: 옛 칸은 합친 칸 한 자리, 통화·텔레그램은 내 프로필 줄
-      else{expect(tiles).toEqual(['basket','read','team','brief']); /* S68-37: 새 기본에서 파일·사진은 하단바 칸 */}
+      if(operator)expect(tiles).toEqual(['files','basket','read','photos']); // NAV-파일안브리핑: 저장값 brief는 [파일]이 앞에 있어 빠짐. // S71-61: 저장값의 hwp는 건너뜀. NAV-파일·읽기합침: 옛 칸은 합친 칸 한 자리, 통화·텔레그램은 내 프로필 줄
+      else{expect(tiles).toEqual(['basket','read','team']); /* S68-37: 새 기본에서 파일·사진은 하단바 칸 */}
 
       // 가로 넘침 없음(화면도 창도).
       expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
@@ -70,7 +70,7 @@ for(const width of [390,412]){
 test('메뉴 창 (390px · 낮은 화면): 아래 끝에 맞춰 열려 메뉴 칸이 먼저 보이고, 위로 밀면 설정 묶음이 보인다',async({page})=>{
   await page.setViewportSize({width:390,height:844});
   await openHome(page,{features:OPERATOR,menuLayout:LAYOUT});
-  await page.setViewportSize({width:390,height:460});
+  await page.setViewportSize({width:390,height:410}); // NAV-파일안브리핑: 메뉴 칸 한 줄이 줄어 넘치는 높이도 한 줄만큼 낮춤
   const panel=await openSheet(page);
   expect(await panel.evaluate(el=>el.scrollHeight>el.clientHeight+1&&Math.abs(el.scrollHeight-el.clientHeight-el.scrollTop)<=1)).toBe(true);
   const last=await rect(page.locator('#mobileMenu nav button:visible').last()),bar=await rect(page.locator('.mobile-tabs'));

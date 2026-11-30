@@ -294,11 +294,14 @@ object PhoneFilesRules {
     sealed class Message {
         object Hello : Message()
         object Ask : Message()
+        /** PHONE-폴더휴지통: 앱 휴지통 목록(읽기, 30일 지난 칸은 이때 비운다) → pfiles:trash:{days,items}. */
+        object TrashList : Message()
     }
 
     fun message(data: String?): Message? = when (data) {
         "pfiles:hello" -> Message.Hello
         "pfiles:ask" -> Message.Ask
+        "pfiles:trash" -> Message.TrashList
         else -> null
     }
 
@@ -311,7 +314,8 @@ object PhoneFilesRules {
         // del(S53-7, 0.5.4): 휴지통이 문서·PDF까지 되고, 못 한 이유(refused·direct·missing)를 답에 붙인다.
         // mv·rmdir(FILES-옮기기한도없앰, 0.5.33): 폰 안 옮기기 = 이름 바꾸기 한 번(폴더째, 개수 한도 없음), 빈 폴더 지우기(빈 것만 — 파일은 지우지 않음).
         // page(FILES-폰목록전부, 0.5.34): 폴더 목록 쪽 나눔(offset·limit·sort·order)과 전체 개수(total·folders·files·images)를 안다.
-        val sb = StringBuilder("pfiles:state:{\"v\":2,\"write\":true,\"del\":true,\"mv\":true,\"rmdir\":true,\"page\":true,\"can\":").append(can).append(",\"all\":").append(all && can)
+        // apptrash(PHONE-폴더휴지통, 0.5.35): 폴더 [삭제] = 폴더째 앱 휴지통(apptrash), 복구(restore)·영구 삭제(purge), 목록(pfiles:trash), 30일 뒤 비움.
+        val sb = StringBuilder("pfiles:state:{\"v\":2,\"write\":true,\"del\":true,\"mv\":true,\"rmdir\":true,\"page\":true,\"apptrash\":true,\"can\":").append(can).append(",\"all\":").append(all && can)
         if (all && can) sb.append(",\"key\":").append(ShellRules.jsonString(key))
         return sb.append('}').toString()
     }
@@ -337,6 +341,12 @@ object PhoneFilesRules {
         data class Move(val path: String, val dir: String, val numbered: Boolean) : Write()
         /** 빈 폴더 지우기: 각 폴더 안의 빈 하위 폴더부터 지우고, 그 폴더도 비었을 때만 지운다. 파일은 하나도 지우지 않는다. */
         data class Rmdir(val paths: kotlin.collections.List<String>) : Write()
+        /** PHONE-폴더휴지통: 폴더째 앱 휴지통(폴더만, 맨 위 표준 폴더는 안 됨). */
+        data class AppTrash(val paths: kotlin.collections.List<String>) : Write()
+        /** 앱 휴지통 칸(id)을 원래 자리로. */
+        data class Restore(val ids: kotlin.collections.List<String>) : Write()
+        /** 앱 휴지통 칸(id) 영구 삭제. all = 모두 비우기(ids는 비어 있음). 경로는 받지 않는다. */
+        data class Purge(val ids: kotlin.collections.List<String>, val all: Boolean) : Write()
         data class Begin(val dir: String, val name: String, val size: Long) : Write()
         data class Part(val base64: String) : Write()
         object End : Write()
@@ -407,8 +417,26 @@ object PhoneFilesRules {
                 val paths = list.map { (it as? String)?.takeIf { p -> segments(p) != null && !keepDir(p) } ?: return null }.distinct()
                 Write.Rmdir(paths)
             }
+            "apptrash" -> {
+                val list = MiniJson.list(o["paths"]) ?: return null
+                if (list.isEmpty() || list.size > PhoneAppTrash.MAX) return null
+                val paths = list.map { (it as? String)?.takeIf { p -> segments(p) != null && !keepDir(p) } ?: return null }.distinct()
+                Write.AppTrash(paths)
+            }
+            "restore" -> ids(o["ids"])?.let { Write.Restore(it) }
+            "purge" -> when {
+                o["all"] == true -> if (o["ids"] == null) Write.Purge(emptyList(), true) else null
+                else -> ids(o["ids"])?.let { Write.Purge(it, false) }
+            }
             else -> null
         }
+    }
+
+    /** 앱 휴지통 칸 목록: 1~50개, 모양이 맞는 id만(경로는 받지 않는다). */
+    private fun ids(raw: Any?): kotlin.collections.List<String>? {
+        val list = MiniJson.list(raw) ?: return null
+        if (list.isEmpty() || list.size > PhoneAppTrash.MAX) return null
+        return list.map { (it as? String)?.takeIf { s -> PhoneAppTrash.isId(s) } ?: return null }.distinct()
     }
 
     private fun begin(raw: String): Write.Begin? {
@@ -490,10 +518,11 @@ object PhoneFilesRules {
         return Removed(true, folders + 1, why)
     }
 
-    fun doneMessage(ok: Boolean, op: String, path: String? = null, count: Int = 0, error: String = ""): String {
+    fun doneMessage(ok: Boolean, op: String, path: String? = null, count: Int = 0, error: String = "", ids: kotlin.collections.List<String>? = null): String {
         val sb = StringBuilder("pfiles:done:{\"ok\":").append(ok).append(",\"op\":").append(ShellRules.jsonString(op))
         if (path != null) sb.append(",\"path\":").append(ShellRules.jsonString(path))
         sb.append(",\"count\":").append(count)
+        if (ids != null) sb.append(",\"ids\":[").append(ids.joinToString(",") { ShellRules.jsonString(it) }).append(']')
         if (error.isNotEmpty()) sb.append(",\"error\":").append(ShellRules.jsonString(error))
         return sb.append('}').toString()
     }
