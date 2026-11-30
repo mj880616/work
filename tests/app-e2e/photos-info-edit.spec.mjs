@@ -113,7 +113,7 @@ test("12장 '모두 −8시간' → 앱에 한 번, 순서 바뀜, 기록 12줄 
   expect(fit.onePerRow).toBe(1);
   console.log('act-bar fit', JSON.stringify(fit));
   await moreBtn.click();
-  await page.locator('#photoBarMenu').getByRole('button', { name: '정보수정', exact: true }).click();
+  await page.locator('#photoBarMenu').getByRole('button', { name: '정보 수정', exact: true }).click();
   const dlg = page.locator('#photoInfoDialog');
   await expect(dlg).toBeVisible();
   await expect(dlg.locator('[data-pi-count]')).toHaveText('12장');
