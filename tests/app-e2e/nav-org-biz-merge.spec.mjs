@@ -17,7 +17,9 @@ async function expectTab(page, id) {
   const strip = tabs(page, PANEL[id]);
   await expect(page.locator(PANEL[id])).toBeVisible();
   await expect(strip).toBeVisible();
-  await expect(strip.locator('button')).toHaveText(NAMES);
+  // ORG-탭안보기메뉴: PC에서 켜진 조직 관리·사업 관리 탭은 이름 뒤에 지금 보기 이름(예 '조직 관리목록')이 붙는다.
+  await expect(strip.locator('button')).toHaveText(NAMES.map(n => new RegExp(`^${n}`)));
+  await expect(strip.locator(':is(button:not([data-orgbiz-menu]),[data-orgbiz-menu] .orgbiz-name)')).toHaveText(NAMES);
   for (const [i, other] of ['team', 'meetings', 'weekly'].entries()) await expect(strip.locator('button').nth(i)).toHaveAttribute('aria-pressed', String(other === id));
   expect(await view(page)).toBe(id);
   if (id === 'weekly') {
@@ -187,7 +189,7 @@ test('고친 이름은 큰 탭 이름으로 이어진다(옛 메뉴 이름 칸 m
     }),
   });
   const strip = tabs(page, '#meetingsView');
-  await expect(strip.locator('button')).toHaveText(['가상 거래처', '가상 활동', '주간 보고']);
+  await expect(strip.locator(':is(button:not([data-orgbiz-menu]),[data-orgbiz-menu] .orgbiz-name)')).toHaveText(['가상 거래처', '가상 활동', '주간 보고']); // ORG-탭안보기메뉴: PC 켜진 탭은 이름 + 지금 보기
   await expect(strip.locator('[data-view="meetings"]')).toHaveAttribute('aria-pressed', 'true');
   // 메뉴 이름은 모든 사람 같은 '조직·사업'.
   await expect(page.locator('#appView > .app-nav .nav-btn[data-view="team"]')).toHaveText(/조직·사업/);

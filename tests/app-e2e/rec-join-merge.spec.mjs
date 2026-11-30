@@ -7,6 +7,7 @@
 // 실제 서버는 쓰지 않는다(가짜 Supabase, helpers/rec-join-server.mjs). KPTU_SHOTS=1이면 docs/design/screens/s59-16/에 화면 사진을 남긴다(PR 첨부용).
 import {test,expect} from '@playwright/test';
 import {M1,M2,M4,JJ,RESULT,BEFORE_RESULT,FIRST_NOTES,LATER_RESULT,LATER_NOTES,makeState,signIn,calls,joinLine} from './helpers/rec-join-server.mjs';
+import {pickReportViewLabel} from './helpers/tab-view.mjs'; // ORG-탭안보기메뉴: PC는 큰 탭 안 보기 메뉴
 
 test.use({timezoneId:'Asia/Seoul'});
 const SHOTS=process.env.KPTU_SHOTS==='1';
@@ -30,13 +31,13 @@ test('① PC: 보고 ⋯ [다른 보고에 합치기]는 세 곳에 같고, 고�
   await expect(more(page).locator('button')).toHaveText(['수정','종류 바꾸기','다른 보고에 합치기','삭제']);
   await page.keyboard.press('Escape');await expect(more(page)).toBeHidden();
   // 달력 우클릭(창 밖 메뉴 — 같은 항목).
-  await page.locator('#reportViewSelect').selectOption({label:'달력'});
+  await pickReportViewLabel(page,'달력');
   const title=page.locator(`#meetingList .rv-cal .rv-cell.rv-now [data-mrd-meeting="${M4}"]`);
   await title.click({button:'right'});
   await expect(more(page)).toBeVisible();
   await expect(more(page).locator('button')).toHaveText(['수정','종류 바꾸기','다른 보고에 합치기','삭제']);
   await page.keyboard.press('Escape');await expect(more(page)).toBeHidden();
-  await page.locator('#reportViewSelect').selectOption({label:'목록'});
+  await pickReportViewLabel(page,'목록');
   // 상세 ⋯(시안 ④): 11:05 보고를 연 채 [다른 보고에 합치기].
   await openM4();
   await detail.locator('#mrdMore').click();
@@ -134,7 +135,7 @@ test('③ 서버가 잇기를 모르면 메뉴에 [다른 보고에 합치기]�
   await detail.locator('#mrdMore').click();
   await expect(more(page).locator('button')).toHaveText(['수정','종류 바꾸기','삭제']);
   await page.keyboard.press('Escape');
-  await page.locator('#reportViewSelect').selectOption({label:'달력'});
+  await pickReportViewLabel(page,'달력');
   await page.locator(`#meetingList .rv-cal .rv-cell.rv-now [data-mrd-meeting="${M4}"]`).click({button:'right'});
   await expect(more(page)).toBeVisible();
   await expect(more(page).locator('button')).toHaveText(['수정','종류 바꾸기','삭제']);

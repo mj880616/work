@@ -3,6 +3,8 @@ name: Spec repeat check
 # CI-흔들림막기 ①(2026-11-29 사용자 결정 '시험 병목 줄이기'): 이 PR이 새로 더하거나 고친 화면 시험 파일(tests/app-e2e/*.spec.mjs)만
 # 20번씩 반복해 돌린다. 한 번이라도 실패하면 빨간색(merge 막음). 시험 개수·내용·재시도(0)는 그대로이고 횟수만 늘린 별도 칸이다.
 # 고르기·갈래 나누기는 scripts/ci/e2e-select.mjs의 repeatPlan 한 곳(긴 파일은 시험 10개 단위 갈래로 나누며 반복 횟수는 줄이지 않음).
+# 갈래 수는 plan job에서 `playwright test --list`로 센 실제 시험 수로 정하고(반복문으로 만든 시험 포함), 목록을 못 얻으면 plan이 실패한다.
+# 갈래 시간 제한도 같은 계산이 정한다(matrix.timeout, 기본 30분, 예상 시간이 길면 늘림 — CI-반복갈래실제수).
 # 왜 app-e2e-check.yml 밖인가: 그 파일은 --repeat-each·--retries를 쓰지 않는다는 지킴 시험(sec-workflow-boundary)이 있어,
 # 그 보호를 풀지 않고 반복 검사는 따로 둔다. 전체 시험 갈래(24개)와 러너를 따로 쓰므로 서로 기다리지 않는다.
 # 초안 PR은 화면 시험이라 반복 칸을 건너뛰고, 초안을 풀면(ready_for_review) 돈다. 대상이 없으면 건너뛰지 않고 '대상 없음'으로 성공한다.
@@ -21,10 +23,10 @@ permissions:
   contents: read
 
 jobs:
-  # 반복 대상 계산(브라우저 없음, 초안에서도 돈다).
+  # 반복 대상 계산(초안에서도 돈다). 대상이 있으면 Playwright를 설치해 --list로 실제 시험 수만 센다(브라우저를 띄우지 않음).
   plan:
     runs-on: ubuntu-24.04
-    timeout-minutes: 5
+    timeout-minutes: 10
     outputs:
       repeat: ${{ steps.plan.outputs.repeat }}
       repeat_count: ${{ steps.plan.outputs.repeat_count }}
@@ -39,17 +41,30 @@ jobs:
           package-manager-cache: false
 
       - name: Pick new or changed spec files
-        id: plan
+        id: targets
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
           set -euo pipefail
           git diff --no-renames --name-only -z "$BASE_SHA...$HEAD_SHA" > /tmp/e2e-changed-files
-          node scripts/ci/e2e-select.mjs /tmp/e2e-changed-files /tmp/e2e-select.json | tee -a "$GITHUB_STEP_SUMMARY"
+          node scripts/ci/e2e-select.mjs --repeat-targets /tmp/e2e-changed-files > /tmp/e2e-repeat-targets
+          cat /tmp/e2e-repeat-targets
+          if [ -s /tmp/e2e-repeat-targets ]; then echo "any=true" >> "$GITHUB_OUTPUT"; else echo "any=false" >> "$GITHUB_OUTPUT"; fi
+
+      - name: Install Playwright
+        if: steps.targets.outputs.any == 'true'
+        uses: ./.github/actions/setup-playwright
+
+      # 실제 시험 수(playwright --list)로 갈래·시간 제한을 정한다. 목록을 못 얻으면 여기서 실패(옛 정규식 수로 떨어지지 않음).
+      - name: Plan parts from the real test count
+        id: plan
+        run: |
+          set -euo pipefail
+          node scripts/ci/e2e-select.mjs --repeat /tmp/e2e-changed-files /tmp/e2e-repeat.json | tee -a "$GITHUB_STEP_SUMMARY"
           {
-            echo "repeat=$(jq -c '{include: .repeat}' /tmp/e2e-select.json)"
-            echo "repeat_count=$(jq '.repeat | length' /tmp/e2e-select.json)"
+            echo "repeat=$(jq -c '{include: .repeat}' /tmp/e2e-repeat.json)"
+            echo "repeat_count=$(jq '.repeat | length' /tmp/e2e-repeat.json)"
           } >> "$GITHUB_OUTPUT"
 
   spec-repeat:
@@ -57,7 +72,8 @@ jobs:
     needs: plan
     if: needs.plan.outputs.repeat_count != '0' && (github.event_name != 'pull_request' || github.event.pull_request.draft == false)
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    # 갈래마다 plan이 정한 시간 제한(기본 30분, 예상 시간 × 1.5 + 준비 5분이 더 길면 그 값).
+    timeout-minutes: ${{ matrix.timeout }}
     strategy:
       fail-fast: false
       matrix: ${{ fromJSON(needs.plan.outputs.repeat) }}

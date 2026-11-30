@@ -28,7 +28,7 @@ import {
   ACTIVE as JOB_ACTIVE, BIG_BYTES, BIG_MAX_BYTES, JOB_ADD_MAX, JOB_COLUMNS, JOB_LIST_HOURS, JOB_LIST_MAX, JOB_STEP_MS, LEASE_MS, MAX_ATTEMPTS,
   TICK_HEADER, TICK_TTL_MS, gdOffset, jobCode, jobView, needsKick, nextRange, odOffset, parseAdd, parseIds, rangeOk, tickCheck, tickSign,
   CRON_HEADER, CRON_SCAN_MAX, CRON_WS_MAX, CRON_SECRET_NAME, FOREIGN_SECRET_HEADERS, cronSecretMatches, isUuid,
-  DEVICE_CHUNK, DEVICE_STALE_MS, deviceStale, parseDeviceRef, parseStar, parseUpload,
+  DEVICE_CHUNK, DEVICE_STALE_MS, deviceStale, parseDeviceRef, parseStar, parseUpload, JOB_CANCELLED, CANCELABLE,
 } from "./jobs.mjs";
 import { WEB2_ORIGINS } from "../_shared/web-cors.ts";
 
@@ -1964,7 +1964,9 @@ export function createCloudFilesHandler(options: CloudFilesOptions) {
       const since = new Date(now() - JOB_LIST_HOURS * 3600 * 1000).toISOString();
       const open = await rows("job_list", `${JOBS}?workspace_id=eq.${ws}&status=in.(queued,running,paused)` +
         `&select=${JOB_COLUMNS}&order=created_at.asc&limit=${JOB_LIST_MAX}`);
+      // 취소한 줄(건너뜀 + cancelled, FILES-전송취소)은 목록에 싣지 않는다 — 사람이 끝내고 목록에서 뺀 것.
       const ended = await rows("job_list_ended", `${JOBS}?workspace_id=eq.${ws}&status=in.(done,failed,skipped)&created_at=gt.${since}` +
+        `&or=(error_code.is.null,error_code.neq.${JOB_CANCELLED})` +
         `&select=${JOB_COLUMNS}&order=created_at.desc&limit=${JOB_LIST_MAX}`);
       const list = [...open, ...ended].sort((a, b) => String(b.created_at || "").localeCompare(String(a.created_at || "")));
       let batch: { total: number; ended: number } | null = null;
@@ -2009,6 +2011,36 @@ export function createCloudFilesHandler(options: CloudFilesOptions) {
       const jobs = Array.isArray(v) ? v as Record<string, unknown>[] : [];
       if (jobs.length) await kickTick(ws);
       return json({ ok: true, jobs: jobs.map(jobView) });
+    },
+    // 취소(FILES-전송취소): 멈춤·실패 줄만 끝낸다 — 상태 '건너뜀' + 까닭 cancelled(이미 있는 끝난 상태, 표 바꿈 없음).
+    //   끝난 줄은 서버 실행(runJobs)·예약 깨우기·이어 올리기(upload_resume·upload_done)가 다시 잡지 않고, job_list에도 싣지 않는다.
+    //   그 작업공간(로그인에서 정함)·그 사람이 만든 줄만 — 화면이 준 id는 그 안에서만 찾는다. 기기 줄(origin device)도 같은 길.
+    //   클라우드 사이 줄의 보내는 중·기다림은 바꾸지 않는다(먼저 [멈춤] — 서버 실행이 잡고 있을 수 있음). 이미 다 보낸 파일·원본은 건드리지 않는다(지우는 요청 없음).
+    //   이어 올리기 자리(app_cloud_job_uploads)는 지운다. 원드라이브 자리는 취소 요청(DELETE 자리 주소 — Graph 'Cancel the upload session')을
+    //   보내고, 구글은 자리 취소 길이 문서에 없어 보내지 않는다(끝내지 않은 자리는 파일이 되지 않고 기한(1주) 뒤 사라짐).
+    async job_cancel({ workspaceId: ws, userId, body: b }) {
+      mustConfirm(b);
+      const ids = parseIds(b);
+      if (!ids) throw new Fail(400, "jobs_invalid");
+      const end = { method: "PATCH", body: JSON.stringify({ status: "skipped", error_code: JOB_CANCELLED, lease_until: null, finished_at: at(), updated_at: at() }) };
+      const mine = `${jobsIn(ws, ids)}&created_by=eq.${encodeURIComponent(userId)}`;
+      const v = await db("job_cancel", `${mine}&status=in.(${CANCELABLE.join(",")})&select=id,dest_source`, end, "return=representation");
+      // 기기 줄은 그 기기 화면이 잇는다 — 다른 탭·닫힌 화면의 줄은 화면에 '멈춤'으로 보이지만(H-6) 서버에는 아직 보내는 중일 수 있어,
+      //   화면이 그 줄 id를 집어 보냈을 때만 함께 끝낸다(all:true는 멈춤·실패만 — 이 탭이 올리는 중인 줄은 그대로).
+      const d = ids.all ? [] : await db("job_cancel_device", `${mine}&origin=eq.device&status=in.(${JOB_ACTIVE.join(",")})&select=id,dest_source`, end, "return=representation");
+      const gone = [...(Array.isArray(v) ? v : []), ...(Array.isArray(d) ? d : [])] as Record<string, unknown>[];
+      for (let i = 0; i < gone.length; i += 100) {
+        const part = gone.slice(i, i + 100), dest = new Map(part.map((j) => [String(j.id), j.dest_source as Source]));
+        const slots = await rows("job_cancel_slots", `${UPLOADS}?job_id=${inList([...dest.keys()])}&select=job_id,upload_url`);
+        for (const s of slots) {
+          const url = dest.get(String(s.job_id)) === "od" ? safeUploadUrl("od", s.upload_url) : null;
+          if (!url) continue;
+          try { await drop(await call("od_up_cancel", url, { method: "DELETE" }, 15000)); } catch { /* 자리는 기한 뒤 사라짐 */ }
+        }
+        await db("job_cancel_drop", `${UPLOADS}?job_id=${inList([...dest.keys()])}`, { method: "DELETE" }, "return=minimal")
+          .catch(() => log("job_cancel_drop_failed"));
+      }
+      return json({ ok: true, cancelled: gone.map((j) => String(j.id)) });
     },
     // ---- 올리기(FILES-통합 2-④, S49-33): 기기 → 클라우드. 파일은 Edge를 거치지 않는다. ----
     // 열기: 받을 폴더(색인 안)·이름 규칙·크기(200MB 넘으면 big:true, 2GB까지)를 본 뒤 작업표 한 줄(origin device)을 만들고

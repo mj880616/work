@@ -1839,7 +1839,9 @@ body:has(.modal:not(.hidden):not([role="region"]), #appView .view-panel:not(.hid
   @media(min-width:600px){ #appView > .mobile-shell-header:has(> .screen-tools-slot > #reportTop) > .mobile-shell-find{ flex:1 1 120px; min-width:120px; } } /* 폴드 펼침: 찾기 칸이 펼쳐진 폭 — 고르기 상자들이 먼저 자리를 쓰고(다 들어가면 네 개 그대로) 찾기 칸은 남은 폭(120px 이상) */
   /* 이름은 거의 줄지 않는다(#reportTop이 20배 먼저 줄어 고르기 칩 글자가 먼저 …). 사람이 고친 아주 긴 이름만 칩 최소 폭·찾기·[+]를 지키고 남은 만큼 … */
   #appView > .mobile-shell-header:has(> .screen-tools-slot > #reportTop) > [data-mobile-view-name]{ flex:0 1 auto; }
-  #appView > .mobile-shell-header.sf-open > .screen-tools-slot > #reportTop{ flex:none; }
+  /* FILTER-전체글자: 찾기 칸이 펴진 동안 #reportTop은 글자만큼에서 시작해 먼저 줄어든다(flex:none이면 폭 제한이 없어 고르기 상자 네 개가 다 들어간다고 재어져
+     칩으로 묶이지 않고 줄을 밀어냈다 — 상자 앞 이름이 붙으며 드러남). 최소 폭은 위 96px(칩 + 건수). */
+  #appView > .mobile-shell-header.sf-open > .screen-tools-slot > #reportTop{ flex:0 20 auto; }
   #appView > .mobile-shell-header.sf-open:has(> .screen-tools-slot > #reportTop) > .mobile-shell-find{ flex:1 1 auto; }
   /* 홈: 날짜 머리줄 첫 줄 = [아이콘] [날짜 글자(화면 이름 자리)] … [하루|주간 보고]. 날짜 7칸 줄은 그 아래 그대로. */
   #appView #homeView .journal-head > .head-mark{ order:-3; }
@@ -1929,6 +1931,39 @@ body:has(.modal:not(.hidden):not([role="region"]), #appView .view-panel:not(.hid
 /* 줄 안의 작은 입력(이름 칸·시각 칸): 공용 칸 모양 그대로, 자리만. */
 .sl-group .sl-row > input:not(.sl-switch){flex:1 1 auto;min-width:0;height:var(--ds-compact-height);min-height:var(--ds-compact-height);font-size:var(--ds-text-row,13px)}
 .sl-group .sl-row > input[type=time]{flex:0 1 7.5em}
+
+/* ===== ORG-탭안보기메뉴(2026-11-29 사용자 결정 "PC만 이 시안대로"·"B안", docs/design/approved/org-tab-view-menu.md): PC(앱 틀 761px~)만.
+   켜진 큰 탭 안 = 탭 이름 + 지금 보기 이름(흐린 작은 글자, 굵지 않게) + 가는 꺾쇠(▾ 거르기 상자와 같은 --ds-pick-chev). 보기 이름 자리는
+   보기 이름들을 한 칸에 겹쳐 가장 긴 폭으로 미리 잡는다(보기를 바꿔도 탭 폭 그대로). 큰 탭 줄 모양·자리(NAV-조직사업합침)는 아래 UI-버튼6가지 묶음 안 .orgbiz-tabs 규칙. 그리는 곳은 org-biz-tabs.js 하나, 보기 상태 주인은 각 화면.
+   큰 탭 아래 보기 줄(조직 관리 [목록|전체 표] #soTeamTabs)·보기 상자(사업 관리 [목록 ▾] #reportViewSelect)는 PC에서 없다(폰·폴드는 그대로 —
+   같은 상태를 폭마다 다른 한 부품이 맡는다). 조직 관리 ⋯·사업 관리 첫 줄(#reportTop)은 큰 탭 줄과 같은 한 줄에 놓는다(넘치면 아래로 접힘). */
+#appView .orgbiz-tabs > .ds-seg-btn[data-orgbiz-menu]{ display:inline-flex; align-items:center; gap:var(--kptu-space-1); }
+#appView .orgbiz-view{ display:inline-grid; }
+/* 자리 잡는 이름들(.orgbiz-view-size)도 보이는 이름과 같은 글자 크기·굵기여야 폭이 맞는다. */
+#appView .orgbiz-view > *{ grid-area:1 / 1; font-size:var(--ds-text-meta); font-weight:var(--ds-weight-regular); }
+#appView .orgbiz-view > .orgbiz-view-size{ visibility:hidden; }
+#appView .orgbiz-view > .orgbiz-view-now{ opacity:var(--ds-pick-key-fade); }
+#appView .orgbiz-chev{ flex:none; width:var(--ds-pick-chev-w); height:var(--ds-pick-chev-h); background:var(--ds-pick-chev) no-repeat center / contain; }
+.orgbiz-view-menu{ position:fixed; inset:auto; margin:0; box-sizing:border-box; padding:var(--kptu-space-1); border:var(--ds-line-width) solid var(--ds-line); border-radius:var(--ds-radius-control); background:var(--kptu-surface); color:var(--kptu-ink); box-shadow:var(--kptu-shadow-float); z-index:1600; overflow:auto; }
+.orgbiz-view-menu[hidden]{ display:none; }
+/* 메뉴 줄은 ③ 글자 버튼(button.row-act)을 메뉴 줄 크기로 — 줄이 붙어 있어 누르는 범위(::after)는 줄 높이 그대로. */
+.orgbiz-view-menu > button.row-act{ display:flex; align-items:center; gap:var(--kptu-space-1); width:100%; min-height:var(--ds-compact-height); margin:0; padding:0 var(--ds-compact-pad-x) 0 var(--kptu-space-1); border:0; border-radius:var(--ds-radius-control); background:transparent; color:var(--kptu-ink); font:inherit; font-size:var(--ds-compact-text); font-weight:var(--ds-weight-regular); text-align:left; cursor:pointer; }
+.orgbiz-view-menu > button.row-act::after{ content:none; }
+.orgbiz-view-menu > button.row-act[aria-checked="true"]{ font-weight:var(--ds-weight-strong); }
+.orgbiz-view-menu > button.row-act:is(:hover,:focus-visible){ background:var(--ds-pick-bg); color:var(--ds-pick-ink); outline:none; }
+.orgbiz-view-menu .orgbiz-check{ display:inline-block; flex:none; width:1em; text-align:center; }
+@media (min-width:761px){
+  #appView #teamView > #soTeamSection > #soTeamTabs, #appView #reportViewSelect{ display:none; }
+  /* 보기 상자 앞 흐린 이름 칸('보기:', FILTER-전체글자)도 같이 없다 — 보기는 큰 탭 안 메뉴가 맡는다(② 거르기 단추 창 안 줄도 종류·사업영역·기간뿐). */
+  #appView #reportTop #reportFilterBar > .report-filter-name[data-filter-name="view"]{ display:none; }
+  /* 줄 칸은 위에 맞춘다: 큰 탭 줄(.ds-seg)은 누르는 범위 여백만큼 위로 나가 있어(margin-top 음수) 보이는 탭 윗선 = 줄 윗선 = 옆 칸 윗선 —
+     높이가 같은 단추들(탭·▾ 상자·⋯·＋)의 세로 가운데가 맞고, 사업 관리 첫 줄 아래 기간 줄이 열려도 탭이 따라 내려가지 않는다. */
+  #appView :is(#teamView,#meetingsView):not(.hidden){ display:flex; flex-wrap:wrap; align-items:flex-start; align-content:flex-start; column-gap:var(--ds-button-gap); }
+  #appView :is(#teamView,#meetingsView):not(.hidden) > *{ flex:1 0 100%; min-width:0; }
+  #appView :is(#teamView,#meetingsView):not(.hidden) > :is([data-orgbiz-tabs],.screen-line-slot){ flex:none; }
+  #appView #teamView:not(.hidden) > .screen-line-slot{ margin-top:0; margin-right:0; margin-left:auto; }
+  #appView #meetingsView:not(.hidden) > .report-top{ flex:1 0 auto; width:auto; }
+}
 
 /* ===== UI-요청상자통일(S52-09, 요청함 11/07 10:52, 시안 docs/design/mockups/home-asks-box.html 명진 'ㅇ') =====
    홈 '나한테 온 요청'·'잊지 말기' 상자와 정리함 '나한테 온 요청' 상자가 함께 쓰는 공용 부품(app/notice-box.mjs) 한 곳의 모양.
@@ -2029,6 +2064,7 @@ button.ds-chip[data-dot-toggle][aria-pressed="false"] > .ui-color-dot{ backgroun
 .ds-doc-icons > .ds-doc-icon:last-child::after{ left:auto; right:0; }
 .ds-doc-title{ margin:0; font-size:var(--ds-text-title); line-height:1.4; font-weight:var(--ds-weight-medium); color:var(--kptu-ink); overflow-wrap:anywhere; white-space:normal; outline:none; }
 .ds-doc-fail{ margin:0; color:var(--kptu-muted); font-size:var(--ds-text-meta); }
+
 
 /* ===== UI-버튼6가지(2026-11-06 명진 요청 23:23 '버튼 모양 크기 색깔 테두리 등 전수조사 통일감', 시안 docs/design/mockups/button-six-kinds.html 승인 'ㅇ') =====
    사이트 버튼은 이 6가지뿐이고 모양(높이·모서리·바탕·테두리·글자)은 여기 한 곳이 정한다. 화면 CSS는 자리(간격·순서)만 정한다.
@@ -2155,6 +2191,7 @@ button.icon-btn{ border-color:transparent; background:transparent; box-shadow:no
 #appView [data-sub-tabs-slot] > .menu-sub-tabs{ order:-1; flex:none; margin-bottom:calc(var(--ds-seg-hit) * -1); }
 /* 짧은 이름일 때(좁은 폭)는 칸 안 여백도 좁게 — 글자 폭만큼(누르는 폭은 공용 최소 폭 그대로). 폴드 접힘 344에서 [업무 자료] 탭 [폴더 ▾][분류: 회의 빼고 ▾]까지 한 줄. */
 #appView [data-sub-tabs-slot] > .menu-sub-tabs[data-sub-tabs-short] > button.ds-seg-btn{ padding:0 calc(var(--ds-seg-inset) * 2); }
+
 
 /* LIST-정렬꺾쇠(사용자 결정 2026-11-28 시안 A, docs/design/approved/list-sort-chevron.md): 머리 줄 있는 모든 목록(노트 [목록]·[폴더] 오른쪽, [파일], 브리핑 룸 등)의 머리 칸 정렬 표시 — 공용 한 곳.
    머리 칸(head-sort.mjs headCellHtml) = 칸 이름 + 지금 정렬 중이면 오른쪽에 작은 선 꺾쇠 그림(내림 ⌄ · 오름 ⌃, 선 1.4, currentColor). 글자 기호(▼▲)는 쓰지 않는다.

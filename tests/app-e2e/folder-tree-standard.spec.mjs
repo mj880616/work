@@ -45,7 +45,9 @@ async function noDots(page, scope) {
 test('노트 폰 412: 최근 상자 + 폴더 상자, 그 자리 펼치기 · n개 더 보기 · ⋯ 그 폴더만 · 뒤로 키 = 펼친 자리 그대로', async ({ page }) => {
   const f = await notesFixture(page, 412);
   // ① 상자 두 개: '최근'(5줄, [더보기]) + 폴더 상자.
-  await expect(page.locator('[data-nx-recent] .ft-box .ft-box-toggle')).toHaveText('최근');
+  // NOTE-머리한줄: '최근 ⌄'은 상자 머리가 아니라 노트 머리 줄 왼쪽, 상자는 머리 없이 그 아래.
+  await expect(page.locator('[data-nl-ph] [data-nx-recent-fold]')).toHaveText('최근');
+  await expect(page.locator('[data-nx-recent] .ft-box-head')).toHaveCount(0);
   await expect(page.locator('[data-nx-recent] [data-note-row]')).toHaveCount(5);
   await page.locator('[data-nx-recent] [data-nx-recent-more]').tap();
   await expect(page.locator('[data-nx-recent] [data-note-row]')).toHaveCount(11);

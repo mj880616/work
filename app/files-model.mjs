@@ -564,7 +564,7 @@ export function jobLine(j) {
   const parts = [`${from} → ${to}${j.kind === 'move' ? ' 옮기기' : ''}`];
   if (j.size_bytes) parts.push(sizeText(j.size_bytes));
   if (j.status === 'failed') parts.push(jobReason(j.error_code));
-  else if (j.status === 'skipped') parts.push('같은 이름이라 건너뜀');
+  else if (j.status === 'skipped') parts.push(j.error_code === 'cancelled' ? '취소함' : '같은 이름이라 건너뜀');
   else if (j.status === 'done' && j.result_name && j.result_name !== j.name) parts.push(`'${j.result_name}'로`);
   else if (j.status === 'done' && j.kept_original) parts.push('원본은 남겼어요');
   return parts.join(' · ');
@@ -597,15 +597,24 @@ export function jobsTitle(jobs, batch = null) {
   const m = s && /^(\d+\/\d+)/.exec(s.text);
   return m ? `전송 · ${m[1]}` : '전송';
 }
-// 줄 단추: 기다림·보내는 중 = [멈춤], 멈춤 = [이어 하기], 실패 = [다시]. 기기가 낀 줄(origin device)은 그 기기 화면이 잇는다(서버는 잇지 않음).
+// 줄 단추: 기다림·보내는 중 = [멈춤], 멈춤 = [이어 하기], 실패 = [다시]. 기기가 낀 줄(origin device)의 멈춤·실패는 [취소]만(jobCancelable) —
+//   FILES-전송취소 2026-11-29 사용자 결정 "걍 없애": [이어 업로드]·같은 파일 다시 선택하기 길은 없앴다(클라우드 사이 줄의 [이어 하기]·[다시]는 그대로).
 export function jobAction(j) {
   if (!j) return '';
   if (jobActive(j)) return 'pause';
-  // 올리기(2-④): 멈춤·실패는 이 기기가 같은 파일로 잇는다([이어 올리기]).
-  if (j.origin === 'device') return j.status === 'paused' || j.status === 'failed' ? 'reup' : '';
+  if (j.origin === 'device') return '';
   if (j.status === 'paused') return 'resume';
   if (j.status === 'failed') return 'retry';
   return '';
+}
+// FILES-전송취소: 줄 [취소] — 멈춤·실패 줄(이 화면에 그렇게 보이는 줄, 다른 탭의 기기 줄 포함)만. 보내는 중·기다림은 먼저 [멈춤].
+export const jobCancelable = j => !!j && (j.status === 'paused' || j.status === 'failed');
+// 머리 '멈춘 것 모두 취소'가 보낼 줄 id(화면에 멈춤·실패로 보이는 것만 — 이 탭이 올리는 중인 줄은 넣지 않는다).
+export const jobsToCancel = jobs => (jobs || []).filter(jobCancelable).map(j => j.id);
+// 서버가 끝낸(취소한) 줄을 목록에서 뺀다.
+export function dropJobs(jobs, ids) {
+  const gone = new Set(ids || []);
+  return gone.size ? (jobs || []).filter(j => !gone.has(j?.id)) : (jobs || []);
 }
 // 노트북·PC(H-6): 기기가 낀 전송(origin device — PC에서 올리기, 2-④)은 화면을 닫으면 '일시 정지'로 남고 다시 열면 남은 조각부터.
 //   다시 열었을 때 그 줄을 어떻게 볼지: 보내는 중이었던 것은 멈춤으로(이 기기가 다시 시작해야 함), 나머지는 그대로.
@@ -627,9 +636,7 @@ export function newlyDone(old, fresh) {
 // 서버(Edge upload_open)가 받을 클라우드의 이어 올리기 자리를 열어 주고 브라우저가 그 자리로 5MB씩 직접 보낸다(파일이 서버를 거치지 않음).
 export const UPLOAD_MAX = 200;                              // 한 번에 올리는 파일 수(고르기 상한과 같음)
 export const UPLOAD_MAX_BYTES = 2 * 1024 * 1024 * 1024;     // 한 파일 2GB까지(H-4 추천 상한, 서버도 같음)
-export const UPLOAD_BIG_HOW = '이 기기가 5MB씩 올려요. 화면을 닫으면 멈추고, 다시 열어 같은 파일을 선택하면 남은 조각부터 올려요.';
-// 브라우저 제약(H-6): 다시 연 화면은 파일을 기억하지 못한다.
-export const UPLOAD_REOPEN_TEXT = '브라우저는 화면을 닫으면 파일을 잊어요. 같은 파일을 다시 선택하면 남은 조각부터 올려요.';
+export const UPLOAD_BIG_HOW = '이 기기가 5MB씩 올려요. 화면을 닫으면 멈추고, 멈춘 줄은 전송 목록에서 [취소]로 끝내요.';
 export const upDropText = name => `여기 놓으면 ${name || '이 폴더'}에 업로드`;
 export const upStartText = n => `${n}개 업로드 시작 · 아래 전송 줄을 누르면 목록`;
 // 고른 파일({name,size}) 거르기: 이름 규칙(공용 checkFileBase는 화면이 넘김)·2GB·수 상한. {ok, blocked:[{file, reason}], reason}.
@@ -652,17 +659,10 @@ export function upSameName(files, destRows) {
   const names = new Set((destRows || []).filter(d => d && !d.trashed).map(d => String(d.name).toLowerCase()));
   return (files || []).filter(f => f && names.has(String(f.name).toLowerCase()));
 }
-// 이어 올리기: 다시 고른 파일이 그 줄과 같은가(이름·크기 — 서버도 다시 본다).
-export const sameUpFile = (j, f) => !!j && !!f && String(f.name) === String(j.name) && Number(f.size) === Number(j.size_bytes);
 // 이어 올릴 조각: [start, end) — 끝 조각은 짧다. size 0이면 없음.
 export function upPiece(offset, size, chunk) {
   if (!(size > offset) || !(chunk > 0)) return null;
   return {start: offset, end: Math.min(size, offset + chunk)};
-}
-// 기기 줄 아래 작은 글 덧붙임: 이 화면이 그 파일을 쥐고 있지 않으면 다시 고르라는 한 줄.
-export function deviceHint(j, hasFile) {
-  if (!j || j.origin !== 'device' || hasFile) return '';
-  return j.status === 'paused' || j.status === 'failed' ? '이어 올리려면 같은 파일을 다시 선택해 주세요' : '';
 }
 // 클라우드가 마지막 조각 응답으로 준 새 파일 id(원드라이브 id·구글 id). 모양이 다르면 null(서버가 이름으로 찾음).
 export function upResultId(d) {

@@ -270,6 +270,7 @@ body.kptu-mobile-keyboard #basketView .basket-approval-footer { position:static;
 #appView #basketView [data-note-list] .nx-here button.nx-back { min-width:32px; justify-content:center; font-size:15px; color:var(--kptu-ink); }
 /* NOTE-최근5개 → FOLDER-나무새기준 ①: 폰 첫 화면 맨 위 '최근' 상자(공용 .ft-box, 자료실 '최근 올린 파일'과 같은 상자). */
 .nx-recent:not([hidden]) { display:block; }
+.nx-recent-foot { display:flex; justify-content:flex-end; }
 /* NEWS-클리핑 C2: 기사 메모 노트의 [기사로 가기] — 메타 줄 안 작은 글자 링크(테두리 없음, 누르는 범위 44px). */
 #appView #basketView .basket-note-meta .note-meta-news{ position:relative; min-height:0; height:auto; margin:0; padding:0; font:inherit; font-size:12px; color:var(--kptu-muted); background:transparent; border:0; box-shadow:none; text-decoration:underline; text-underline-offset:2px; cursor:pointer; }
 #appView #basketView .basket-note-meta .note-meta-news::after{ content:""; position:absolute; inset:-14px -6px; }
@@ -802,10 +803,17 @@ html.nb-drag-on, html.nb-drag-on body { overscroll-behavior:none; }
 .nl-ph { display:none; }
 @media (max-width:599px) {
   #basketView .note-list-head { margin:0; }
-  #basketView [data-note-list]:is([data-notes-view="list"],[data-notes-view="folder"]) .note-list-head { position:sticky; top:calc(var(--kptu-stick-top,0px) + var(--nx-bar-h,0px)); z-index:2; background:var(--kptu-bg); border-bottom:var(--ds-line-width,.5px) solid var(--ds-line,var(--kptu-border)); }
+  #basketView [data-note-list]:is([data-notes-view="list"],[data-notes-view="folder"]) .note-list-head:has(> .nl-ph:not([hidden])) { position:sticky; top:calc(var(--kptu-stick-top,0px) + var(--nx-bar-h,0px)); z-index:2; background:var(--kptu-bg); border-bottom:var(--ds-line-width,.5px) solid var(--ds-line,var(--kptu-border)); }
   #basketView [data-note-list]:is([data-notes-view="list"],[data-notes-view="folder"]) .nl-ph { display:flex; flex:1; min-width:0; align-items:center; justify-content:space-between; gap:8px; box-sizing:border-box; height:var(--ds-compact-height-sm); padding:0 var(--ds-row-pad-x); font-size:var(--ds-text-meta); line-height:1; color:var(--kptu-muted); }
-  .nl-ph-count { flex:none; min-width:4.5em; white-space:nowrap; font-variant-numeric:tabular-nums; }
+  /* NOTE-머리한줄(docs/design/approved/notes-head-one-line.md): 왼쪽 '최근 ⌄'+'· 노트 N'(목록만), 오른쪽 정렬·칸(목록만)·'+ 새 폴더'(폴더 첫 화면).
+     넘치면 '노트 N'이 먼저 줄어든다(말줄임) — 단추는 줄이지 않는다. */
+  .nl-ph-lead { display:flex; flex:1 1 auto; align-items:center; gap:6px; min-width:0; }
+  .nl-ph-count { flex:0 1 auto; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-variant-numeric:tabular-nums; }
   .nl-ph-acts { display:flex; flex:none; align-items:center; gap:12px; min-width:0; }
+  #appView #basketView [data-note-list] .nl-ph[hidden], #appView #basketView [data-note-list] .nl-ph .nl-ph-btn[hidden] { display:none; }
+  #appView #basketView [data-note-list] .nl-ph .nl-ph-recent { flex:none; gap:2px; }
+  .nl-ph-recent:not([hidden]) + .nl-ph-count::before { content:"· "; }
+  #appView #basketView [data-note-list] .nl-ph .nl-ph-recent .ft-box-caret { margin:0; }
   #appView #basketView [data-note-list] .nl-ph .nl-ph-btn { position:relative; display:inline-flex; align-items:center; box-sizing:border-box; height:auto; min-height:0; margin:0; padding:0; border:0; border-radius:0; background:none; box-shadow:none; font:inherit; color:inherit; white-space:nowrap; cursor:pointer; }
   #appView #basketView [data-note-list] .nl-ph .nl-ph-btn::after { content:""; position:absolute; inset:-6px -6px; height:auto; }
   #appView #basketView [data-note-list] .nl-ph .nl-ph-btn:is(:hover,[aria-expanded="true"]) { color:var(--kptu-ink); }

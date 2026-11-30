@@ -67,7 +67,7 @@ test('내가 바꾼 이름은 첫 화면부터 메뉴·앱 바탕에 보이고, 
   await signIn(page);
   // 앱 바탕(index.html) 메뉴 글자도 첫 공개 때 이미 내 이름이다.
   // NAV-조직사업합침: 메뉴 이름은 모든 사람 같은 '조직·사업', 고친 이름(menu_biz)은 그 안 큰 탭 [사업 관리] 자리.
-  await expect(page.locator('#meetingsView [data-orgbiz-tabs] [data-view="meetings"]')).toHaveText('활동 일지');
+  await expect(page.locator('#meetingsView [data-orgbiz-tabs] [data-view="meetings"] .orgbiz-name')).toHaveText('활동 일지'); // ORG-탭안보기메뉴: PC 켜진 탭은 이름 + 지금 보기
   await expect(page.locator('#areaWindowTitle')).toHaveText('캠페인 관리');
   await expect(page.locator('.app-nav [data-view="team"]').first()).toHaveText('조직·사업');
   expect(state.wordReads).toBe(1);
