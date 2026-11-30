@@ -97,12 +97,12 @@ for (const [width, touch] of [[412, true], [884, false], [1440, false]]) {
         if (touch) expect((await box(rail)).width).toBeGreaterThanOrEqual(44);
       });
     }
-    test('스크롤하면 손잡이가 나타났다 사라지고, 끌면 말풍선·놓으면 이동, 누르면 점프, 막대 위에서는 사진이 열리지 않음', async ({ page }) => {
+    test('스크롤하면 손잡이가 나타났다 사라지고, 끌면 말풍선·놓으면 이동, 막대 빈 곳은 누르기를 받지 않음(J4)', async ({ page }) => {
       await fixture(page, { width, years: 10 });
       await openPhotos(page, width);
       const rail = railOf(page), dayEls = root(page).locator('[data-photos-day]');
       await expect(dayEls.first()).toBeVisible();
-      // 처음에 잠깐 보였다가 사라진다.
+      // 처음에는 숨어 있다(S73-128: 다시 그리기만으로는 깨우지 않는다).
       await expect(rail).not.toHaveClass(/is-awake/, { timeout: 6000 });
       // 스크롤하면 나타난다.
       await page.mouse.move(width / 2, 500);
@@ -129,12 +129,13 @@ for (const [width, touch] of [[412, true], [884, false], [1440, false]]) {
       await expect(root(page).locator(`[data-photos-day^="${key}"]`).first()).toBeInViewport();
       // 아래 사진은 열리지 않았다.
       await expect(page.locator('[data-diary-viewer]')).toHaveCount(0);
-      // 막대 아무 곳이나 누르면 그 자리로 점프(맨 위 가까이 = 최신 해).
+      // S73-128(J4): 막대 빈 곳(손잡이가 아닌 자리)은 누르기를 받지 않는다 — 건너뛰지 않고 아래(사진)로 간다.
       await wake();
-      const r2 = await box(rail);
-      await page.mouse.click(r2.x + r2.width - 10, r2.y + 6);
-      await expect(root(page).locator('[data-photos-day^="2026-"]').first()).toBeInViewport();
-      await expect(page.locator('[data-diary-viewer]')).toHaveCount(0);
+      const r2 = await box(rail), th2 = await box(rail.locator('[data-photos-rail-thumb]'));
+      const emptyY = th2.y > r2.y + 80 ? r2.y + 20 : r2.y + r2.height - 20;
+      const hit = await page.evaluate(([x, y]) => !!document.elementFromPoint(x, y)?.closest('[data-photos-rail]'), [r2.x + r2.width - 10, emptyY]);
+      expect(hit).toBe(false);
+      await expect(root(page).locator(`[data-photos-day^="${key}"]`).first()).toBeInViewport();
       // 가만히 두면 잠시 뒤 사라진다.
       await page.mouse.move(width / 2, 300);
       await expect(rail).not.toHaveClass(/is-awake/, { timeout: 6000 });
