@@ -129,7 +129,8 @@ test('PC 1280: 종류는 [종류 ▾] 상자 하나(칩 줄 없음) / [회의] 3
   const errors=[];page.on('pageerror',e=>errors.push(e.message));
   const s=kindState();await open(page,s,1280);
   await expect(chips(page)).toHaveCount(0);
-  const kind=page.locator('#reportKindSelect');await expect(kind).toBeVisible();
+  // ORG-탭안보기메뉴 ②: PC는 [종류]가 거르기 단추 창 안 상자 — 단추를 열어 본다.
+  const kind=page.locator('#reportKindSelect');await openReportBoxes(page,kind);await expect(kind).toBeVisible();
   await expect(kind.locator(':scope > option')).toHaveText(CHIPS);
   expect(await noSideScroll(page)).toBe(true);
   // MTG-기본종류전체: 처음은 [종류 전체] 2단. [회의]를 고르면 지금 3단 그대로(회의 칸 행만).

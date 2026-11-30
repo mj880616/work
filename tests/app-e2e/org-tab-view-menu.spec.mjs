@@ -170,8 +170,8 @@ test('PC 1280 사업 관리: 둘째 줄 없음 · [사업 관리 목록 ⌄] 메
   await expect(page.locator('#reportViewSelect')).toBeHidden();
   await expect(biz.locator('.orgbiz-name')).toHaveText('사업 관리');
   await expect(biz.locator('[data-orgbiz-view-now]')).toHaveText('목록');
-  // 한 줄: 화면 첫 줄(거르기·건수·＋)이 큰 탭 줄과 같은 줄.
-  await sameLine(biz, page.locator('#reportKindSelect'));
+  // 한 줄: 화면 첫 줄(거르기 단추·건수·＋)이 큰 탭 줄과 같은 줄.
+  await sameLine(biz, page.locator('#reportFilterChip')); // ②: PC 거르기는 단추 하나(큰 탭 줄 오른쪽)
   await biz.click();
   const menu = page.locator(MENU);
   await expect(menu.locator('[role="menuitemradio"]')).toHaveText(['✓목록', '달력', '사진']);

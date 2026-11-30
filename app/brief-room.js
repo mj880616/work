@@ -58,7 +58,7 @@ import {followPane} from './follow-pane.js';
 import {openFolderSheet} from './folder-dest-sheet.js';
 import {askText} from './small-notice.js';
 import {createLibraryFolder,putDocumentInFolder} from './library-folder-data.js';
-import {registerScreenFind,refreshScreenFind,finderOf,toolsBox} from './screen-find.js';
+import {registerScreenFind,refreshScreenFind,settleScreenFind,finderOf,toolsBox} from './screen-find.js';
 import {bindRowSwipe,PICK,EDIT,DELETE} from './row-swipe.js';
 import {stepTextSize} from './text-size-model.mjs';
 
@@ -490,7 +490,8 @@ function mountSplit(){
     {el:()=>wrap.querySelector('[data-br-detail]'),varName:'--ds-split-detail',minVar:'--ds-split-detail-min',minFallback:320,share:3},
   ],active:()=>split()&&!!view()?.classList.contains('br-split')&&!view()?.classList.contains('hidden')});
   const box=wrap.querySelector('[data-br-detail]');
-  if(split()&&box&&!box.hidden){followPane(box,{narrow:!wide(),reset:followed!==state.open});followed=state.open||''}
+  // FOLLOW-높이재는때: 오른쪽 칸 높이를 재기 전에 맨 위 단추 상자(PC는 화면 안 첫 줄 자리)를 최종으로 — 뒤에 첫 줄이 생겨 칸이 40px 밀리지 않게.
+  if(split()&&box&&!box.hidden){settleScreenFind();followPane(box,{narrow:!wide(),reset:followed!==state.open});followed=state.open||''}
 }
 // 한 칸 폭(폰·접은 폴드)에서 보기를 열면 뒤로가기 한 겹(공용 라우터 layer) — 뒤로 = 목록(표준 P2). 두 칸에서는 겹 없이 오른쪽만 바뀐다.
 let layer=null;

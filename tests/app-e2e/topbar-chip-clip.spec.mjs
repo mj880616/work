@@ -172,7 +172,7 @@ for (const width of [320, 360, 412]) {
 }
 
 // BIZ-머리한줄(S71-23): 폴드 펼침(700)은 고르기·건수·[+]가 앱 머리 줄 안에서 찾기 칸과 폭을 나눠, 다 안 들어가면 칩 하나(넘침 없음).
-// PC 틀(880)은 화면 안 첫 줄이라 칩 없이 상자 그대로(보기는 큰 탭 안).
+// PC 틀(880)은 ORG-탭안보기메뉴 ②(사용자 "B안")로 늘 단추 하나(큰 탭 줄 오른쪽, 보기는 큰 탭 안) — 단추 글자가 잘리지 않는다.
 for (const width of [700, 880]) {
   test(`fold open ${width}: the boxes stay on one line — four when they fit (PC frame 880), one chip otherwise, never overflowing`, async ({ page }) => {
     await open(page, makeState(), width);
@@ -180,7 +180,7 @@ for (const width of [700, 880]) {
     await page.waitForTimeout(150);
     const s = await chipState(page);
     // ORG-탭안보기메뉴(2026-11-29): PC 틀은 보기 [목록 ▾]가 큰 탭 [사업 관리 목록 ⌄] 안이라 상자는 셋(종류·사업영역·기간).
-    if (width >= 761) { expect(s.chip).toBeNull(); expect(s.selects.length).toBe(3); }
+    if (width >= 761) expect(s.chip).not.toBeNull();
     if (!s.chip) {
       expect(s.bar.sw).toBeLessThanOrEqual(s.bar.cw + 1);
       for (const c of s.selects) { expect(c.left).toBeGreaterThanOrEqual(s.bar.left - 0.5); expect(c.right).toBeLessThanOrEqual(s.bar.right + 1); }
@@ -190,16 +190,22 @@ for (const width of [700, 880]) {
   });
 }
 
-test('phone 360 → wide: folding the window open while the chip window is open closes it and shows the four boxes', async ({ page }) => {
+// ORG-탭안보기메뉴 ②: 넓은 폭(PC 틀)도 단추 하나라 창은 열린 채 단추 아래로 다시 놓인다(보기 줄은 큰 탭 메뉴가 맡아 창에서 빠짐).
+test('phone 360 → wide: folding the window open while the chip window is open keeps the one button and its window (without the view row)', async ({ page }) => {
   await open(page, makeState(), 360);
   const chip = page.locator(CHIP);
   await expect(chip).toBeVisible({ timeout: 10000 });
   await chip.click();
   await expect(page.locator('#reportAreaSelect')).toBeVisible();
   await page.setViewportSize({ width: 880, height: 800 });
-  await expect(chip).toBeHidden();
-  await expect.poll(async () => (await chipState(page)).open).toBe(false);
+  await expect(chip).toBeVisible();
   await expect(page.locator('#reportAreaSelect')).toBeVisible();
+  await expect(page.locator('#reportFilterBar [data-filter-name=view]')).toBeHidden();
+  const [c, b] = [await chip.boundingBox(), await page.locator('#reportFilterBar').boundingBox()];
+  expect(b.y).toBeGreaterThanOrEqual(c.y + c.height - 1);
+  await chip.click(); // 폭이 바뀌며 첫 줄이 머리 줄 → 화면 안으로 옮겨져 초점은 창 밖 — 단추를 다시 눌러 닫는다
+  await expect(chip).toHaveAttribute('aria-expanded', 'false');
+  await expect(page.locator('#reportAreaSelect')).toBeHidden();
   await page.setViewportSize({ width: 360, height: 800 });
   await expect(chip).toBeVisible();
   await expect(page.locator('#reportAreaSelect')).toBeHidden();
