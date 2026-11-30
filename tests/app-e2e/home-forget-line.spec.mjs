@@ -4,6 +4,8 @@
 // HOME-잊지말기줄하단(2026-11-30 사용자 결정): 폰 틀(760px 이하 — 하단 탭이 있는 폭: 폰 412·접은 폴드 344·펼친 폴드 기본 폭 690)에서는
 // 같은 줄이 하단 탭 바로 위 얇은 줄(보이는 높이 26px)로 자리를 옮기고, 할 일 칸 안에는 남지 않는다. 자판이 올라오면 하단 탭과 함께 숨고, 다른 화면에는 없다.
 // PC 틀(761px~ — 하단 탭 없음: '화면 크기 작게' 펼친 폴드 884·PC 1280)은 칸 맨 아래 한 줄 그대로.
+// NAV-잊지말기홈맨아래(2026-11-30 23:41 사용자 결정): 메뉴에서 잊지 말기를 뺀 대신 홈 내용 맨 아래 늘 있는 입구(같은 부품). PC 틀은 그 입구가 같은 길이라
+// 칸 맨 아래 줄은 보이지 않고 맨 아래 입구 하나다(폰 틀 띠는 그대로 — menu-drop-forget.spec.mjs).
 // 서버는 흉내, 글은 모두 지어낸 것.
 import {test,expect} from '@playwright/test';
 import {openHome} from './helpers/home-entry.mjs';
@@ -136,16 +138,17 @@ for(const width of [412,344,690]){
   });
 }
 
-// PC 틀(하단 탭 없음): 칸 맨 아래 한 줄 그대로(바꾸지 않음).
+// PC 틀(하단 탭 없음): NAV-잊지말기홈맨아래 — 칸 맨 아래 줄 대신 홈 맨 아래 늘 있는 입구 하나(같은 모양).
+const end=page=>page.locator('#homeView [data-home-forget-end]');
 for(const width of [884,1280]){
-  test(`${width}px PC 틀: 잊지 말기 2 → 칸 맨 아래 '잊지 말기 2 ›' 한 줄, 누르면 잊지 말기 화면`,async({page})=>{
+  test(`${width}px PC 틀: 잊지 말기 2 → 칸 맨 아래 줄은 보이지 않고 홈 맨 아래 '잊지 말기 2 ›' 한 줄, 누르면 잊지 말기 화면`,async({page})=>{
     await watchBox(page);
     await fixture(page,{width,...two()});
     await expect(page.locator('.mobile-tabs')).toBeHidden();
-    await expect(line(page)).toBeVisible();
-    await expect(line(page)).toHaveText('잊지 말기 2›');
-    expect(await box(page).evaluate(b=>b.lastElementChild?.matches('[data-home-forget]'))).toBe(true);
-    const look=await line(page).evaluate(el=>{const s=getComputedStyle(el),dot=getComputedStyle(el.querySelector('.journal-forget-dot'));
+    await expect(line(page)).toBeHidden();
+    await expect(end(page)).toBeVisible();
+    await expect(end(page)).toHaveText('잊지 말기 2›');
+    const look=await end(page).evaluate(el=>{const s=getComputedStyle(el),dot=getComputedStyle(el.querySelector('.journal-forget-dot'));
       return {h:el.getBoundingClientRect().height,pos:s.position,w:Number(s.fontWeight),size:parseFloat(s.fontSize),border:s.borderTopStyle,dot:dot.backgroundColor};});
     expect(look.pos).toBe('static');
     expect(look.h).toBeGreaterThanOrEqual(44);
@@ -154,8 +157,8 @@ for(const width of [884,1280]){
     expect(look.border).toBe('solid');
     expect(look.dot).not.toBe('rgba(0, 0, 0, 0)');
     expect(await page.evaluate(()=>document.getElementById('appView').dataset.homeAsks)).toBe('2');
-    expect(await page.evaluate(()=>window.__forgetSeen)).toEqual(['잊지 말기 2›|static']);
-    await line(page).click();
+    await end(page).scrollIntoViewIfNeeded();
+    await end(page).click();
     await expect(page.locator('#basketView [data-forget-section]')).toBeVisible();
     await expect(page.locator('#basketView [data-forget-section] .nbx-list [data-nbx-row]')).toHaveCount(2);
   });

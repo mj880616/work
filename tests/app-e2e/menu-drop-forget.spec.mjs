@@ -1,6 +1,6 @@
-// NAV-잊지말기메뉴뺌(2026-11-30 16:45 사용자 결정 "메뉴에 잊지 말기는 아예 없애주고 홈 위에 하단바에 얇게 만들 거잖아. 그 소식이 있을 때마다 보이는 그걸로만 하자.
-// 소식이 있을 때만 들어갈 수 있어도 돼"): [잊지 말기]는 메뉴 칸이 아니다 — 폰 [메뉴] 창·하단바·PC 왼쪽 메뉴·메뉴 수정 목록 어디에도 없다(메뉴 모델 한 곳에서 뺌).
-// 들어가는 길은 홈 '잊지 말기 n ›' 줄 하나(폰 = 하단 탭 바로 위 얇은 줄, PC = '오늘 할 일' 칸 맨 아래, HOME-잊지말기줄하단). 0이면 길이 없다.
+// NAV-잊지말기홈맨아래(2026-11-30 23:41 사용자 결정 "잊지말기를 홈 최하단에 옮기고, 알람 있을 땐 하단바 위 얇은 바로 만들고 메뉴에선 없애기로"):
+// [잊지 말기]는 메뉴 칸이 아니다 — 폰 [메뉴] 창·하단바·PC 왼쪽 메뉴·메뉴 수정 목록 어디에도 없다(메뉴 모델 한 곳에서 뺌).
+// 들어가는 길: 홈 내용 맨 아래 늘 있는 입구 '잊지 말기 n ›'(0이면 '잊지 말기 ›', 폰·PC 모두) + 폰 하단 탭 바로 위 얇은 띠(있을 때만, HOME-잊지말기줄하단).
 // 옛 주소 ?view=basket은 그대로 잊지 말기 화면. 하단바에 잊지 말기를 둔 저장값(서버 값은 그대로)은 그 칸 없이 그려지고, 화면을 열 때 칸 수가 바뀌지 않는다.
 // 서버는 흉내, 글은 모두 지어낸 것.
 import {test,expect} from '@playwright/test';
@@ -48,6 +48,7 @@ async function fixture(page,{width,cands,notes,query='',menuLayout}){
   return got;
 }
 const line=page=>page.locator('#homeView [data-home-forget]');
+const end=page=>page.locator('#homeView [data-home-forget-end]');
 // 메뉴 어디든(하단바·[메뉴] 창·PC 왼쪽 메뉴) 잊지 말기 칸이 있는지: 칸 표시(data-view="basket") 또는 글자 '잊지 말기'.
 const menuForget=page=>page.evaluate(()=>{
   const roots=[document.querySelector('#appView .mobile-tabs'),document.querySelector('#mobileMenu nav[aria-label="더 보기"]'),document.querySelector('#appNav')];
@@ -84,31 +85,53 @@ for(const width of [412,1280]){
     });
   }
 
-  test(`${width}px: 잊지 말기 2 → 홈 잊지 말기 줄로 들어간다(${width<=760?'하단 탭 바로 위':'오늘 할 일 칸 아래'})`,async({page})=>{
+  test(`${width}px: 잊지 말기 2 → 홈 맨 아래 입구${width<=760?'·하단 탭 위 띠':''}로 들어가고, 맨 아래 입구는 한 번에 채워진다`,async({page})=>{
+    await page.addInitScript(()=>{
+      window.__endSeen=[];
+      new MutationObserver(()=>{
+        const slot=document.querySelector('[data-journal-forget-end]');if(!slot)return;
+        const v=slot.firstElementChild?.dataset.homeForgetEnd??'';
+        if(window.__endSeen[window.__endSeen.length-1]!==v)window.__endSeen.push(v);
+      }).observe(document,{subtree:true,childList:true});
+    });
     await fixture(page,{width,...two()});
-    await expect(line(page)).toBeVisible();
-    await expect(line(page)).toHaveText('잊지 말기 2›');
-    const pos=await line(page).evaluate(el=>getComputedStyle(el).position);
-    expect(pos).toBe(width<=760?'fixed':'static');
+    await expect(end(page)).toBeVisible();
+    await expect(end(page)).toHaveText('잊지 말기 2›');
+    expect(await end(page).evaluate(el=>el.parentElement.matches('[data-journal-day] > :last-child'))).toBe(true);
+    if(width<=760){
+      await expect(line(page)).toBeVisible();
+      expect(await line(page).evaluate(el=>getComputedStyle(el).position)).toBe('fixed');
+      expect(await end(page).evaluate(el=>getComputedStyle(el).position)).toBe('static');
+    }else await expect(line(page)).toBeHidden(); // PC 틀은 맨 아래 입구 하나(같은 길을 둘 두지 않음)
     expect(await menuForget(page)).toEqual([]);
-    await line(page).click();
+    await page.waitForLoadState('networkidle');
+    expect(await page.evaluate(()=>window.__endSeen.filter(Boolean))).toEqual(['2']);
+    await end(page).scrollIntoViewIfNeeded();
+    await end(page).click();
     await expect.poll(()=>page.evaluate(()=>window.KPTURouter.current)).toBe('basket');
     await expect(page.locator('#basketView')).toHaveAttribute('data-kind','memo');
     await expect(page.locator('#basketView [data-forget-section]')).toBeVisible();
     await expect(page.locator('#basketView [data-forget-section] .nbx-list [data-nbx-row]')).toHaveCount(2);
   });
 
-  test(`${width}px: 잊지 말기 0 → 메뉴에도 홈에도 들어가는 길이 없다`,async({page})=>{
+  test(`${width}px: 잊지 말기 0 → 띠는 없고 홈 맨 아래 '잊지 말기 ›'로 들어간다(메뉴에는 없음)`,async({page})=>{
     await fixture(page,{width,...none()});
     await page.waitForLoadState('networkidle');
     await expect(page.locator('#homeView [data-journal-tasks] > [data-journal-group="todo"] > [data-wait]')).toHaveCount(0);
     await expect(line(page)).toHaveCount(0);
+    await expect(end(page)).toHaveText('잊지 말기›');
+    await expect(end(page).locator('.journal-forget-dot')).toHaveCount(0);
     expect(await menuForget(page)).toEqual([]);
     if(width<=760){
       await page.locator('#mobileMenuTab').click();
       await expect(page.locator('#mobileMenu')).toBeVisible();
       expect(await menuForget(page)).toEqual([]);
+      await page.keyboard.press('Escape');await expect(page.locator('#mobileMenu')).toBeHidden();
     }
+    await end(page).scrollIntoViewIfNeeded();
+    await end(page).click();
+    await expect.poll(()=>page.evaluate(()=>window.KPTURouter.current)).toBe('basket');
+    await expect(page.locator('#basketView [data-forget-section]')).toBeVisible();
   });
 
   test(`${width}px: 옛 주소 ?view=basket으로 열면 잊지 말기 화면`,async({page})=>{
