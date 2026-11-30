@@ -1,0 +1,59 @@
+// S73-129 PHOTO-찾는말 ③: 사진 '찾는 말' 서버 읽기·쓰기 한 곳(DB 20261130150000 app_photo_words, 찾기 20261130150100 app_photo_find).
+// 권한은 서버가 지킨다: 표는 작업공간 주인만(RLS), 찾기 함수는 SECURITY INVOKER라 같은 주인 RLS가 그대로 걸린다.
+// 화면이 보내는 작업공간 id는 RLS가 다시 보는 값일 뿐(권한 판단 아님). 기기 저장 없음. 칩 계산은 photo-words-model.mjs.
+import {wordTarget} from './photo-words-model.mjs';
+
+const TABLE = '/rest/v1/app_photo_words';
+const enc = encodeURIComponent;
+function workspace(rt) {
+  const id = rt?.context?.read?.()?.workspace?.id;
+  if (!id) throw new Error('작업공간을 확인하지 못했어요.');
+  return id;
+}
+const COLS = 'id,source,item_key,word,origin,hidden_at,created_at';
+
+// 서버 한 번에 찾기. q = photo-find-query.mjs findQueries의 한 물음. 답 {items:[{s,k,d,w}], more}.
+export const findPhotoWords = (rt, q) => rt.api('/rest/v1/rpc/app_photo_find', {method: 'POST', body: q, singleFlight: false});
+
+// 사진 한 장의 찾는 말(숨긴 자동 말 포함 — 다시 넣을 때 되살리려고).
+export async function readPhotoWords(rt, item) {
+  const t = wordTarget(item);
+  if (!t) return [];
+  const rows = await rt.api(`${TABLE}?workspace_id=eq.${enc(workspace(rt))}&source=eq.${t.source}&item_key=eq.${enc(t.key)}&select=${COLS}&order=created_at.asc&limit=200`);
+  return Array.isArray(rows) ? rows : [];
+}
+
+// 한 걸음 하기(photo-words-model.mjs plan* 답). 답: 바뀐 줄(넣기·되살리기·이름 바꾸기) 또는 null(숨김·삭제).
+export async function applyWordOp(rt, item, op) {
+  const ws = workspace(rt);
+  const one = rows => (Array.isArray(rows) ? rows[0] : rows) || null;
+  const byId = id => `${TABLE}?workspace_id=eq.${enc(ws)}&id=eq.${enc(id)}`;
+  const now = new Date().toISOString();
+  if (op.op === 'insert') {
+    const t = wordTarget(item);
+    if (!t) throw new Error('target');
+    return one(await rt.api(`${TABLE}?select=${COLS}`, {method: 'POST', prefer: 'return=representation',
+      body: {workspace_id: ws, source: t.source, item_key: t.key, word: op.word, origin: 'me', taken_day: t.day}}));
+  }
+  if (op.op === 'revive') return one(await rt.api(`${byId(op.id)}&select=${COLS}`, {method: 'PATCH', prefer: 'return=representation', body: {hidden_at: null, origin: 'me', updated_at: now}}));
+  if (op.op === 'unhide') return one(await rt.api(`${byId(op.id)}&select=${COLS}`, {method: 'PATCH', prefer: 'return=representation', body: {hidden_at: null, updated_at: now}}));
+  if (op.op === 'rename') return one(await rt.api(`${byId(op.id)}&select=${COLS}`, {method: 'PATCH', prefer: 'return=representation', body: {word: op.word, updated_at: now}}));
+  if (op.op === 'hide') { await rt.api(byId(op.id), {method: 'PATCH', prefer: 'return=minimal', body: {hidden_at: now, updated_at: now}}); return null; }
+  if (op.op === 'delete') { await rt.api(byId(op.id), {method: 'DELETE', prefer: 'return=minimal'}); return null; }
+  return null;
+}
+
+// 여러 장에 같은 말 더하기(설계 6절 '모두에 더하기'). 이미 있는 말은 그대로(겹침 무시), 숨긴 자동 말은 되살리지 않는다(한 장씩 하는 일).
+export async function addWordsToMany(rt, items, words) {
+  const ws = workspace(rt);
+  const rows = [];
+  for (const it of items) {
+    const t = wordTarget(it);
+    if (!t) continue;
+    for (const w of words) rows.push({workspace_id: ws, source: t.source, item_key: t.key, word: w, origin: 'me', taken_day: t.day});
+  }
+  for (let i = 0; i < rows.length; i += 200) {
+    await rt.api(`${TABLE}?on_conflict=workspace_id,source,item_key,word`, {method: 'POST', prefer: 'resolution=ignore-duplicates,return=minimal', body: rows.slice(i, i + 200)});
+  }
+  return rows.length;
+}

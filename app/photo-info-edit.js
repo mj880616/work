@@ -10,6 +10,8 @@
 import {INFO_MAX, infoRows, cameraLine, planRows, writeItems, undoItems, recordRows, writeErrorText, doneText, takenText, placeText, parsePlace,
   localValue, fromLocalValue, shiftMs, sourceOf, cloudInfo, cloudWhyText, cloudWriteItems, splitBySource, chunked} from './photo-info-model.mjs';
 import {notify} from './small-notice.js';
+import {chipsOf, chipName, splitWords, planAdd, planRemove, planRestore, planEdit, wordTarget} from './photo-words-model.mjs';
+import {readPhotoWords, applyWordOp, addWordsToMany} from './photo-words.js';
 import {waitInlineHtml} from './wait-state.js';
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
@@ -29,7 +31,8 @@ function ensureDialog() {
   dialog = document.createElement('dialog');
   dialog.id = 'photoInfoDialog'; dialog.className = 'photo-info-dialog'; dialog.setAttribute('aria-labelledby', 'photoInfoTitle');
   dialog.innerHTML = `<header class="pi-head"><h2 id="photoInfoTitle">정보 수정 <span data-pi-count></span></h2><button type="button" class="icon-btn" data-pi-close aria-label="닫기">×</button></header>
-<div class="pi-body"><p class="pi-cam" data-pi-cam></p>
+<div class="pi-body"><section class="pi-words" data-pi-words aria-labelledby="piWordsLab"><h3 class="pi-words-lab" id="piWordsLab">찾는 말</h3><div class="pi-chips" data-pi-chips></div><p class="pi-words-hint" data-pi-words-hint></p></section>
+<p class="pi-cam" data-pi-cam></p>
 <fieldset class="pi-how" data-pi-how><legend class="sr-only">수정하는 방법</legend>
 <label class="pi-opt"><input type="radio" name="piHow" value="shift" checked> 모두 <select data-pi-sign aria-label="앞으로 또는 뒤로"><option value="-1">−</option><option value="1">+</option></select>
 <input type="number" inputmode="numeric" min="0" max="87840" value="0" data-pi-h aria-label="시간"> 시간 <input type="number" inputmode="numeric" min="0" max="59" value="0" data-pi-m aria-label="분"> 분 밀기</label>
@@ -42,19 +45,23 @@ function ensureDialog() {
 <p class="pi-last" data-pi-last hidden></p></div>
 <footer class="pi-foot"><p class="status" data-pi-status role="status" aria-live="polite"></p><button type="button" class="primary" data-pi-save disabled>저장</button></footer>`;
   document.body.append(dialog);
-  dialog.addEventListener('cancel', e => { e.preventDefault(); if (!state?.saving) close(); });
+  dialog.addEventListener('cancel', e => { e.preventDefault(); if (wordsEditing()) return; if (!state?.saving) close(); });
   dialog.addEventListener('click', e => {
     if (e.target === dialog || e.target.closest('[data-pi-close]')) { if (!state?.saving) close(); return; }
+    if (wordsClick(e)) return;
     if (e.target.closest('[data-pi-save]')) return void save();
     if (e.target.closest('[data-pi-undo]')) return void undoLast();
   });
+  dialog.addEventListener('keydown', wordsKey);
+  dialog.addEventListener('focusout', wordsBlur);
   dialog.addEventListener('input', e => {
+    if (e.target.closest?.('[data-pi-words]')) return;
     // 칸을 고치면 그 방법을 고른 것으로 본다.
     const opt = e.target.closest?.('.pi-opt')?.querySelector('input[type=radio]');
     if (opt && e.target !== opt) opt.checked = true;
     paint();
   });
-  dialog.addEventListener('change', () => paint());
+  dialog.addEventListener('change', e => { if (!e.target.closest?.('[data-pi-words]')) paint(); });
   return dialog;
 }
 const say = (text, error = false) => { const el = $('[data-pi-status]'); el.textContent = text || ''; el.className = 'status' + (error ? ' error' : ''); };
@@ -82,6 +89,141 @@ function paint() {
   const n = state.plan.filter(r => r.changed).length;
   $('[data-pi-save]').disabled = !n || state.saving;
   if (!state.saving) say(n ? `${n}장을 수정해요` : '바꿀 값을 넣어 주세요');
+}
+
+// ---- S73-129 PHOTO-찾는말 ③ '찾는 말' 칩(시안 A, 결정 원문 docs/design/approved/photo-search-index.md) ----
+// 한 장: 자동 말(점선 칩 + '자동')·내 말(색 칩), 칩 누르기 = 그 자리 수정(Enter 저장·Esc 취소), × = 삭제(알림 [되돌리기]), [+ 추가].
+// 여러 장: '모두에 추가'만(자동 말이 사진마다 달라 삭제·수정은 한 장씩). 칩은 누르는 즉시 서버 저장 — 창 [저장](찍은 날·위치)과 섞지 않는다.
+// 저장 자리는 서버 표 app_photo_words(photo-words.js 한 곳). 실패하면 칩을 되돌리고 알림.
+const W_FAIL = '찾는 말을 저장하지 못했어요';
+const wordsEditing = () => !!dialog?.querySelector('[data-pi-word-input]');
+function paintWords() {
+  const s = state, box = $('[data-pi-chips]'), hint = $('[data-pi-words-hint]');
+  if (!s?.words) return;
+  const w = s.words;
+  if (w.loading) { box.innerHTML = waitInlineHtml(); hint.textContent = ''; return; }
+  if (w.failed) { box.innerHTML = `<span class="pi-no">${esc(w.failed)}</span>`; hint.textContent = ''; return; }
+  const input = (id, value = '') => `<input type="text" class="pi-chip-input" data-pi-word-input="${esc(id)}" value="${esc(value)}" maxlength="${id === 'new' ? 200 : 30}" autocomplete="off" enterkeyhint="done" aria-label="${id === 'new' ? (w.many ? '모든 사진에 추가할 찾는 말' : '추가할 찾는 말') : '찾는 말 수정'}">`;
+  const chips = w.many ? '' : chipsOf(w.rows).map(r => (w.edit === r.id ? input(r.id, r.word)
+    : `<span class="pi-chip ${r.origin === 'auto' ? 'auto' : 'me'}"><button type="button" class="icon-btn pi-chip-word" data-pi-word-edit="${esc(r.id)}" aria-label="${esc(chipName(r))}, 수정">${r.origin === 'auto' ? '<em>자동</em>' : ''}${esc(r.word)}</button><button type="button" class="icon-btn pi-chip-x" data-pi-word-del="${esc(r.id)}" aria-label="${esc(chipName(r))}, 삭제">×</button></span>`)).join('');
+  box.innerHTML = chips + (w.edit === 'new' ? input('new') : `<button type="button" class="icon-btn pi-chip-add" data-pi-word-add>+ ${w.many ? '모두에 추가' : '추가'}</button>`);
+  hint.textContent = w.many ? `선택한 ${w.items.length}장 모두에 추가해요 · 삭제·수정은 한 장씩`
+    : w.rows.some(r => r.origin === 'auto') ? '칩을 누르면 수정 · × 삭제 · 삭제한 자동 말은 다시 붙지 않아요'
+      : '아직 자동으로 찾은 말이 없어요 · 칩을 누르면 수정 · × 삭제';
+  const el = dialog.querySelector('[data-pi-word-input]');
+  if (el && w.focus) { w.focus = false; el.focus(); el.select?.(); }
+}
+async function loadWords(s, list) {
+  const items = list.filter(it => wordTarget(it));
+  s.words = {items, many: items.length > 1, rows: [], loading: items.length === 1, failed: items.length ? '' : '이 사진에는 찾는 말을 붙일 수 없어요', edit: null, busy: false};
+  $('[data-pi-words]').hidden = !items.length;
+  paintWords();
+  if (items.length !== 1) return;
+  try { s.words.rows = await readPhotoWords(s.rt, items[0]); }
+  catch { s.words.failed = '찾는 말을 불러오지 못했어요'; }
+  if (s !== state) return;
+  s.words.loading = false;
+  paintWords();
+}
+// 한 장에 걸음들(plan*)을 차례로 서버에 — 끝나면 서버 답으로 줄을 맞춘다. 실패하면 앞 줄로 되돌린다.
+async function runWordOps(ops, {undo = null} = {}) {
+  const s = state, w = s?.words;
+  if (!w || w.many || !ops.length) return false;
+  const item = w.items[0], before = w.rows.slice();
+  w.busy = true;
+  try {
+    for (const op of ops) {
+      const row = await applyWordOp(s.rt, item, op);
+      if (op.op === 'hide') w.rows = w.rows.map(r => (r.id === op.id ? {...r, hidden_at: new Date().toISOString()} : r));
+      else if (op.op === 'delete') w.rows = w.rows.filter(r => r.id !== op.id);
+      else if (row) w.rows = [...w.rows.filter(r => r.id !== row.id), row];
+    }
+  } catch {
+    w.rows = before;
+    w.busy = false;
+    if (s === state) paintWords();
+    notify(W_FAIL, {error: true});
+    return false;
+  }
+  w.busy = false;
+  if (s === state) paintWords();
+  undo?.();
+  s.onWords?.();
+  return true;
+}
+async function addWords(text) {
+  const s = state, w = s?.words;
+  const words = splitWords(text);
+  if (!w || !words.length) return;
+  if (w.many) {
+    try { await addWordsToMany(s.rt, w.items, words); notify(`찾는 말을 ${w.items.length}장에 추가했어요`); s.onWords?.(); }
+    catch { notify(W_FAIL, {error: true}); }
+    return;
+  }
+  const ops = [];
+  let rows = w.rows.slice();
+  for (const word of words) {
+    const op = planAdd(rows, word);
+    if (op.op === 'none') continue;
+    ops.push(op);
+    rows = op.op === 'revive' ? rows.map(r => (r.id === op.id ? {...r, hidden_at: null, origin: 'me'} : r)) : [...rows, {id: `new:${word}`, word, origin: 'me'}];
+  }
+  await runWordOps(ops);
+}
+async function removeWord(id) {
+  const w = state?.words, row = w?.rows.find(r => r.id === id);
+  if (!row) return;
+  const op = planRemove(row);
+  const rt = state.rt;
+  await runWordOps([op], {undo: () => {
+    const s = state;
+    notify('찾는 말을 삭제했어요', {ms: 6000, undo: async () => {
+      if (s !== state || !s.words) { try { await applyWordOp(rt, w.items[0], planRestore(row, op)); s.onWords?.(); } catch { notify(W_FAIL, {error: true}); } return; }
+      await runWordOps([planRestore(row, op)]);
+    }});
+  }});
+}
+async function finishInput(el, {cancel = false} = {}) {
+  const w = state?.words;
+  if (!w || !el?.isConnected || el.dataset.piDone) return;
+  el.dataset.piDone = '1';
+  const id = el.dataset.piWordInput, value = el.value;
+  w.edit = null;
+  if (cancel) { paintWords(); return; }
+  if (id === 'new') { paintWords(); await addWords(value); return; }
+  const row = w.rows.find(r => r.id === id);
+  paintWords();
+  if (row) await runWordOps(planEdit(w.rows, row, value));
+}
+function wordsClick(e) {
+  const w = state?.words;
+  const t = e.target.closest?.('[data-pi-word-edit],[data-pi-word-del],[data-pi-word-add]');
+  if (!t || !w) return false;
+  if (w.busy) return true;
+  if (t.matches('[data-pi-word-del]')) { void removeWord(t.dataset.piWordDel); return true; }
+  w.edit = t.matches('[data-pi-word-add]') ? 'new' : t.dataset.piWordEdit;
+  w.focus = true;
+  paintWords();
+  return true;
+}
+function wordsKey(e) {
+  const el = e.target.closest?.('[data-pi-word-input]');
+  if (!el) return;
+  if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); void finishInput(el, {cancel: true}); return; }
+  if (e.key === 'Enter' && !e.isComposing) {
+    e.preventDefault();
+    if (el.dataset.piWordInput === 'new' && el.value.trim()) {
+      // 추가 칸은 열어 둔 채 이어서 넣는다.
+      const value = el.value; el.value = '';
+      void addWords(value).then(() => { const w = state?.words; if (w && !w.many) { w.edit = 'new'; w.focus = true; paintWords(); } });
+      return;
+    }
+    void finishInput(el);
+  }
+}
+function wordsBlur(e) {
+  const el = e.target.closest?.('[data-pi-word-input]');
+  if (el) setTimeout(() => { if (el.isConnected && dialog.contains(el) && document.activeElement !== el) void finishInput(el); }, 0);
 }
 
 // ---- 서버 기록(되돌리기) ----
@@ -221,15 +363,15 @@ async function readAll({phone, rt}, list) {
 
 // trigger: 누른 버튼(닫힌 뒤 초점). items: 고른 사진(화면 항목). phone: phonePhotos(). rt: KPTURuntime. onDone(): 고친 뒤 목록 다시 읽기.
 // 고칠 수 있는 출처: 폰(앱 0.4.15+), 원드라이브, 구글 드라이브. 그 밖의 사진만 골랐으면 열지 않는다.
-export async function openPhotoInfo(trigger, items, {phone, rt = window.KPTURuntime, onDone = null} = {}) {
-  const all = (items || []).filter(it => sourceOf(it));
+// S73-129: '찾는 말'은 서버 표라 폰 앱이 없어도(PC의 폰 사진도) 연다 — 찍은 날·위치 줄만 '폰 앱에서만'으로 빠진다. onWords(): 찾는 말이 바뀐 뒤(찾기 다시).
+export async function openPhotoInfo(trigger, items, {phone, rt = window.KPTURuntime, onDone = null, onWords = null} = {}) {
+  const all = (items || []).filter(it => sourceOf(it) || wordTarget(it));
   const canPhone = !!phone?.canMeta?.();
-  const usable = all.filter(it => it.kind !== 'phone' || canPhone);
-  if (!usable.length) { notify(all.length ? '폰 사진 정보는 폰 앱 새 판(0.4.15)에서 수정해요.' : '이 사진은 정보를 수정할 수 없어요.'); return; }
+  if (!all.length) { notify('이 사진은 정보를 수정할 수 없어요.'); return; }
   if (all.length > INFO_MAX) notify(`한 번에 ${INFO_MAX}장까지 수정해요. 앞 ${INFO_MAX}장만 열어요.`);
   ensureDialog();
   const list = all.slice(0, INFO_MAX);
-  state = {trigger, phone, rt, onDone, run: ++seq, saving: false, rows: null, plan: null, last: null};
+  state = {trigger, phone, rt, onDone, onWords, run: ++seq, saving: false, rows: null, plan: null, last: null, words: null};
   $('[data-pi-count]').textContent = `${list.length}장`;
   $('[data-pi-cam]').textContent = '';
   $('[data-pi-cloud]').hidden = !list.some(it => it.kind !== 'phone');
@@ -240,11 +382,12 @@ export async function openPhotoInfo(trigger, items, {phone, rt = window.KPTURunt
   if (!dialog.open) dialog.showModal();
   if (!layer) layer = window.KPTURouter?.layer?.open('photo-info', {close: () => { if (state?.saving) return false; layer = null; close(); return true; }}) || null;
   void paintLast();
+  void loadWords(state, list);
   const run = state.run;
-  const r = await readAll(state, list);
+  const r = await readAll(state, list.filter(it => sourceOf(it)));
   if (!state || state.run !== run) return;
   state.rows = infoRows(list, r.info, {noPhone: canPhone ? '' : '폰 앱에서만'});
-  if (!state.rows.some(x => x.can)) { paint(); say(r.phoneError || '수정할 수 있는 사진이 없어요', true); return; }
+  if (!state.rows.some(x => x.can)) { paint(); say(r.phoneError || (canPhone ? '수정할 수 있는 사진이 없어요' : '찍은 날·위치는 폰 앱에서만 수정해요'), true); return; }
   $('[data-pi-cam]').textContent = cameraLine(state.rows);
   const first = state.rows.find(x => Number.isFinite(x.taken));
   $('[data-pi-date]').value = first ? localValue(first.taken) : '';

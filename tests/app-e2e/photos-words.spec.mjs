@@ -1,0 +1,229 @@
+import { test, expect } from '@playwright/test';
+import { openHome } from './helpers/home-entry.mjs';
+import { installViewPrefsServer } from './helpers/view-prefs-server.mjs';
+import { screenFind } from './helpers/screen-find.mjs';
+// S73-129 PHOTO-찾는말 ③(설계 docs/design/photo-search-index.md, 결정 원문 docs/design/approved/photo-search-index.md 시안 A, 결정 장부 Q7·E2).
+// 지어낸 서버(네트워크 없음): 찾는 말 표 app_photo_words(주인 한 작업공간, 메모리 줄)와 찾기 함수 app_photo_find(숨김 아닌 낱말 앞부분 맞춤),
+// 원드라이브 목록(처음 쪽에는 없는 옛 사진 OLD1 — 고른 id 받기 star_ids로만 나옴). 시험 자료는 가짜 낱말·가짜 열쇠만.
+// 지킬 것: ① 찾는 말로 찾으면 받아 두지 않은 사진이 바로 보이고, 다음 쪽 받기·[더 찾기]·'받은 N장'이 없다(밑 줄 '찾은 사진 N장', 칸에 '찾는 말').
+// ② 정보 수정 '찾는 말' 칩: 더하기·수정·삭제가 누르는 즉시 서버로 가고, 창을 새로 열어도 그대로. 삭제한 자동 말은 폰이 다시 넣어도 안 보인다.
+// 남의 작업공간 거절은 서버(RLS·INVOKER) 몫이라 tests/security 정적·PostgreSQL 시험이 지킨다.
+const SB = 'https://xmlkxfjeagycwttklxjw.supabase.co';
+const CDN = 'https://od-thumb.example.test';
+const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DwHwAFAAH/q842iQAAAABJRU5ErkJggg==', 'base64');
+const photo = (id, name, at) => ({ id, name, day: at.slice(0, 10), taken_at: at, uploaded_at: at, size_bytes: 100 + id.length, approx: false, kind: 'photo', screenshot: false, duration_ms: null });
+const PAGE = [photo('O1', 'a.jpg', '2026-10-30T03:00:00.000Z'), photo('O2', 'b.jpg', '2026-10-28T03:00:00.000Z')];
+const OLD = photo('OLD1', 'c.jpg', '2019-05-04T03:00:00.000Z');
+const ALL = [...PAGE, OLD];
+
+function wordsServer() {
+  let n = 0;
+  const rows = [];
+  const at = () => new Date(Date.UTC(2026, 10, 30, 0, 0, n)).toISOString();
+  const add = (r, { ignore = false } = {}) => {
+    const dup = rows.find(x => x.source === r.source && x.item_key === r.item_key && x.word === r.word);
+    if (dup) { if (ignore) return null; throw Object.assign(new Error('dup'), { code: '23505' }); }
+    const row = { id: `w${++n}`, hidden_at: null, created_at: at(), label: null, ...r };
+    rows.push(row);
+    return row;
+  };
+  return { rows, add };
+}
+
+async function fixture(page) {
+  const state = { errors: [], lib: [], picks: [], posts: [], patches: [], deletes: [], finds: [] };
+  const words = wordsServer();
+  words.add({ workspace_id: 'w', source: 'onedrive', item_key: 'OLD1', word: '가짜말', origin: 'me' });
+  words.add({ workspace_id: 'w', source: 'onedrive', item_key: 'O1', word: '가짜개', origin: 'auto', label: 'mlkit:1' });
+  words.add({ workspace_id: 'w', source: 'onedrive', item_key: 'O1', word: '가짜산책', origin: 'me' });
+  state.words = words;
+  page.on('pageerror', e => state.errors.push(e.message));
+  await page.addInitScript(() => { window.KPTUOdWarm = { run: () => null }; });
+  await installViewPrefsServer(page, { photo_sources_phone: { onedrive: true, gdrive: false, phone: false }, photo_sources_pc: { onedrive: true, gdrive: false, phone: false } });
+  await openHome(page, { beforeLoad: async () => {
+    await page.route(u => u.origin === SB && u.pathname === '/rest/v1/app_diary_stars', r => r.fulfill({ json: [] }));
+    await page.route(u => u.origin === SB && u.pathname === '/rest/v1/app_photo_tags', r => r.fulfill({ json: [] }));
+    await page.route(u => u.origin === SB && u.pathname === '/rest/v1/app_photo_info_edits', r => r.fulfill({ json: [] }));
+    await page.route(u => u.origin === SB && u.pathname === '/rest/v1/rpc/app_my_features', r => r.fulfill({ json: [] }));
+    await page.route(u => u.origin === CDN, r => r.fulfill({ status: 200, contentType: 'image/png', headers: { 'access-control-allow-origin': '*' }, body: PNG }));
+    // 찾기 함수: 낱말마다 숨김 아닌 찾는 말 앞부분 맞춤, 모두 걸린 사진만.
+    await page.route(u => u.origin === SB && u.pathname === '/rest/v1/rpc/app_photo_find', r => {
+      const b = r.request().postDataJSON();
+      state.finds.push(b);
+      const keys = new Map();
+      for (const w of words.rows.filter(x => !x.hidden_at)) {
+        const k = `${w.source}|${w.item_key}`;
+        if (!keys.has(k)) keys.set(k, { s: w.source, k: w.item_key, set: new Set() });
+        for (const q of b.p_words) if (w.word.toLowerCase().startsWith(q.toLowerCase())) keys.get(k).set.add(q);
+      }
+      const items = [...keys.values()].filter(x => x.set.size === b.p_words.length).map(x => ({ s: x.s, k: x.k, d: ALL.find(p => p.id === x.k)?.day || null, w: 'word' }));
+      return r.fulfill({ json: { items, more: false } });
+    });
+    await page.route(u => u.origin === SB && u.pathname === '/rest/v1/app_photo_words', async r => {
+      const req = r.request(), u = new URL(req.url()), m = req.method();
+      const eq = name => (u.searchParams.get(name) || '').replace(/^eq\./, '');
+      if (m === 'GET') {
+        return r.fulfill({ json: words.rows.filter(x => x.workspace_id === eq('workspace_id') && x.source === eq('source') && x.item_key === eq('item_key')) });
+      }
+      if (m === 'POST') {
+        const body = req.postDataJSON();
+        state.posts.push(body);
+        const list = Array.isArray(body) ? body : [body];
+        const ignore = /ignore-duplicates/.test(req.headers().prefer || '');
+        const made = list.map(x => words.add(x, { ignore })).filter(Boolean);
+        return r.fulfill({ status: 201, json: made });
+      }
+      const row = words.rows.find(x => x.id === eq('id') && x.workspace_id === eq('workspace_id'));
+      if (m === 'PATCH') {
+        const body = req.postDataJSON();
+        state.patches.push(body);
+        if (row) Object.assign(row, body);
+        return r.fulfill({ json: row ? [row] : [] });
+      }
+      if (m === 'DELETE') {
+        state.deletes.push(eq('id'));
+        if (row) words.rows.splice(words.rows.indexOf(row), 1);
+        return r.fulfill({ status: 204, body: '' });
+      }
+      return r.fulfill({ status: 405, body: '' });
+    });
+    await page.route(u => u.origin === SB && u.pathname === '/functions/v1/onedrive-photos', async r => {
+      const body = r.request().postDataJSON();
+      if (body.action === 'status') return r.fulfill({ json: { configured: true, connected: true, folder: { name: '카메라' }, can_delete: true, whole: true } });
+      if (body.action === 'sync') return r.fulfill({ json: { more: false, indexing: false, changed: 0 } });
+      if (body.action === 'photo-urls') return r.fulfill({ json: { urls: Object.fromEntries(body.ids.map(id => [id, `${CDN}/${body.size}/${id}.png`])), failed: {} } });
+      if (body.action === 'library') {
+        if (Array.isArray(body.star_ids)) { state.picks.push(body.star_ids); return r.fulfill({ json: { items: ALL.filter(p => body.star_ids.includes(p.id)), next_cursor: null, indexing: false } }); }
+        state.lib.push(body.cursor || null);
+        // 처음 쪽 뒤에도 다음 쪽이 있는 척(받기가 늘면 시험이 안다) — 둘째 쪽부터는 빈 쪽.
+        return r.fulfill({ json: { items: body.cursor ? [] : PAGE, next_cursor: body.cursor ? null : { t: PAGE[1].taken_at, id: 'c1' }, indexing: false } });
+      }
+      if (body.action === 'months') return r.fulfill({ json: { months: { '2026-10': 2, '2019-05': 1 }, total: 3 } });
+      if (body.action === 'folders-tree') return r.fulfill({ json: { top: { id: 'T', name: '카메라', count: 3, total: 3, enabled: true }, folders: [], indexing: false, whole: true } });
+      if (body.action === 'calendar') return r.fulfill({ json: { days: {}, covers: {} } });
+      if (body.action === 'photos-meta-read') return r.fulfill({ json: { items: body.ids.map(id => ({ id, can: true, taken: ALL.find(p => p.id === id)?.taken_at, lat: null, lon: null })) } });
+      return r.fulfill({ status: 400, json: { error: 'action_invalid' } });
+    });
+  } });
+  return state;
+}
+async function openPhotos(page) {
+  const wide = (page.viewportSize()?.width || 1280) > 760;
+  if (wide) await page.locator('#appView>.app-nav').getByRole('link', { name: '사진', exact: true }).click();
+  else if (await page.locator('.mobile-tabs [data-view="photos"]').isVisible()) await page.locator('.mobile-tabs [data-view="photos"]').click();
+  else { await page.locator('#mobileMenuTab').click(); await page.locator('#mobileMenu nav').getByRole('button', { name: '사진', exact: true }).click(); }
+  await expect(page.locator('#photosView')).toBeVisible();
+}
+const cells = page => page.locator('#photosRoot [data-photos-list] [data-photos-open]');
+const foot = page => page.locator('#photosRoot [data-photos-foot]');
+// PC = 우클릭 메뉴, 폰 = 꾹 눌러 고른 뒤 아래 줄 [메뉴] 안 [정보 수정](폰 앱이 아니어도 '찾는 말'은 연다).
+async function openInfo(page, id) {
+  const cell = page.locator(`#photosRoot [data-photos-list] [data-photos-id="${id}"]`);
+  if ((page.viewportSize()?.width || 1280) > 760) {
+    await cell.click({ button: 'right' });
+    const menu = page.locator('#photosPhotoMenu');
+    await expect(menu).toBeVisible();
+    await menu.getByRole('button', { name: '정보 수정', exact: true }).click();
+  } else {
+    const off = page.locator('#photosRoot [data-photos-sel-off]');
+    if (await off.isVisible()) await off.click(); // 앞에서 고른 채 남았으면 끝내고 다시 고른다
+    const b = await cell.boundingBox();
+    await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2); await page.mouse.down(); await page.waitForTimeout(700); await page.mouse.up();
+    await expect(page.locator('#photosRoot [data-photos-sel-count]')).toHaveText('1개 선택됨');
+    await page.locator('#photosRoot [data-photos-act-more]').click();
+    await page.locator('#photoBarMenu').getByRole('button', { name: '정보 수정', exact: true }).click();
+  }
+  const dlg = page.locator('#photoInfoDialog');
+  await expect(dlg).toBeVisible();
+  return dlg;
+}
+const chipTexts = dlg => dlg.locator('[data-pi-chips] .pi-chip').allTextContents();
+
+for (const [name, viewport, mobile] of [['폰 412', { width: 412, height: 915 }, true], ['PC 1280', { width: 1280, height: 860 }, false]]) {
+  test.describe(name, () => {
+    test.use({ viewport, hasTouch: mobile, isMobile: mobile });
+
+    test('Q7 찾는 말로 찾기: 받아 두지 않은 사진이 바로 보임 · 다음 쪽 받기 없음 · [더 찾기]·받은 N장 없음', async ({ page }) => {
+      const state = await fixture(page);
+      await openPhotos(page);
+      await expect(cells(page).first()).toBeVisible();
+      let last = -1;
+      await expect.poll(async () => { const n = state.lib.length, same = n === last; last = n; await page.waitForTimeout(300); return same; }).toBe(true);
+      const before = state.lib.length;
+      const box = await screenFind(page);
+      await box.fill('가짜말');
+      await expect.poll(() => state.finds.map(f => f.p_words.join(' '))).toContain('가짜말');
+      await expect(cells(page)).toHaveCount(1);
+      const hit = cells(page).first();
+      await expect(hit).toHaveAttribute('data-photos-id', 'OLD1');
+      await expect(hit.locator('[data-photos-word-mark]')).toHaveText('찾는 말');
+      await expect(foot(page)).toHaveText('찾은 사진 1장');
+      await expect(foot(page).getByRole('button', { name: '더 찾기' })).toHaveCount(0);
+      await expect(foot(page)).not.toContainText('받은');
+      await page.waitForTimeout(600);
+      expect(state.lib.length).toBe(before); // 다음 쪽 받기 없음(걸린 사진만 고른 id로 받음)
+      expect(state.picks.flat()).toEqual(['OLD1']);
+      // 아무것도 안 걸리면 '맞는 사진이 없어요'(기다림 없음, [더 찾기] 없음).
+      await box.fill('없는말');
+      await expect(foot(page)).toHaveText('맞는 사진이 없어요.');
+      await expect(page.locator('#photosRoot [data-wait]')).toHaveCount(0);
+      await expect(foot(page).getByRole('button', { name: '더 찾기' })).toHaveCount(0);
+      expect(state.lib.length).toBe(before);
+      expect(state.errors).toEqual([]);
+    });
+
+    test('E2 정보 수정 찾는 말 칩: 더하기·수정·삭제 → 서버 요청 · 새로 열어도 그대로 · 삭제한 자동 말은 다시 안 보임', async ({ page }) => {
+      const state = await fixture(page);
+      await openPhotos(page);
+      await expect(cells(page).first()).toBeVisible();
+      let dlg = await openInfo(page, 'O1');
+      const words = dlg.locator('[data-pi-words]');
+      await expect(words.getByRole('heading', { name: '찾는 말' })).toBeVisible();
+      await expect.poll(() => chipTexts(dlg)).toEqual(['자동가짜개×', '가짜산책×']);
+      await expect(dlg.locator('.pi-chip.auto')).toHaveCount(1);
+      await expect(dlg.locator('[data-pi-words-hint]')).toContainText('삭제한 자동 말은 다시 붙지 않아요');
+      // 더하기(+ 추가 → 입력 → Enter). 칩은 누르는 즉시 서버로(창 [저장]과 따로).
+      await words.getByRole('button', { name: '+ 추가' }).click();
+      const input = dlg.locator('[data-pi-word-input="new"]');
+      await expect(input).toBeFocused();
+      await input.fill('가짜바다');
+      await input.press('Enter');
+      await expect.poll(() => state.posts.length).toBe(1);
+      expect(state.posts[0]).toMatchObject({ workspace_id: 'w', source: 'onedrive', item_key: 'O1', word: '가짜바다', origin: 'me' });
+      await expect.poll(() => chipTexts(dlg)).toEqual(['자동가짜개×', '가짜산책×', '가짜바다×']);
+      await dlg.locator('[data-pi-word-input="new"]').press('Escape');
+      await expect(dlg).toBeVisible(); // Esc는 입력만 닫고 창은 그대로
+      // 수정(칩 누르기 → 글 바꾸기 → Enter) = 낱말 바꾸기 PATCH.
+      await words.getByRole('button', { name: '찾는 말 가짜산책, 수정' }).click();
+      const edit = dlg.locator('[data-pi-word-input]');
+      await expect(edit).toHaveValue('가짜산책');
+      await edit.fill('가짜한강');
+      await edit.press('Enter');
+      await expect.poll(() => state.patches.some(p => p.word === '가짜한강')).toBe(true);
+      await expect.poll(() => chipTexts(dlg)).toEqual(['자동가짜개×', '가짜한강×', '가짜바다×']); // 고친 칩은 제자리
+      // 자동 말 삭제(×) = 숨김(줄은 남음) + 알림.
+      await words.getByRole('button', { name: '자동 찾는 말 가짜개, 삭제' }).click();
+      await expect.poll(() => state.patches.some(p => typeof p.hidden_at === 'string')).toBe(true);
+      await expect.poll(() => chipTexts(dlg)).toEqual(['가짜한강×', '가짜바다×']);
+      await expect(page.locator('.kptu-notice')).toContainText('찾는 말을 삭제했어요');
+      expect(state.words.rows.find(r => r.word === '가짜개')?.hidden_at).toBeTruthy();
+      // 내 말 삭제 = 줄 삭제.
+      await words.getByRole('button', { name: '찾는 말 가짜바다, 삭제' }).click();
+      await expect.poll(() => state.deletes.length).toBe(1);
+      await expect.poll(() => chipTexts(dlg)).toEqual(['가짜한강×']);
+      // 닫고 다시 열어도 그대로(서버 줄에서 읽음).
+      await dlg.locator('[data-pi-close]').click();
+      await expect(dlg).toBeHidden();
+      // 폰이 같은 자동 말을 다시 넣으려 해도(겹침 무시) 숨긴 줄은 살아나지 않는다.
+      state.words.add({ workspace_id: 'w', source: 'onedrive', item_key: 'O1', word: '가짜개', origin: 'auto', label: 'mlkit:1' }, { ignore: true });
+      dlg = await openInfo(page, 'O1');
+      await expect.poll(() => chipTexts(dlg)).toEqual(['가짜한강×']);
+      // 지운 자동 말은 찾기에도 안 걸린다.
+      await dlg.locator('[data-pi-close]').click();
+      const box = await screenFind(page);
+      await box.fill('가짜개');
+      await expect(foot(page)).toHaveText('맞는 사진이 없어요.');
+      expect(state.errors).toEqual([]);
+    });
+  });
+}

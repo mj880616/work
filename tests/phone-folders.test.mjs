@@ -99,7 +99,9 @@ test('사진 화면: 폰 폴더 스위치·⋯ 메뉴·바꾸기·원드라이�
   assert.match(s, /phone\.months\(want, await hideArg\(\)\)/);
   assert.match(s, /phone\.days\(key, \{filter:want, prefer:phoneStarIds\(\), \.\.\.\(await hideArg\(\)\)\}\)/);
   assert.match(s, /phone\.byIds\(phoneStarIds\(\), await hideArg\(\)\)/);
-  assert.match(s, /phone\.byIds\(c\.phoneKeys\.map\(phoneIdOfKey\), await hideArg\(\)\)/);
+  // S73-129: 앨범·찾기 결과는 고른 열쇠 받기 한 곳(itemsByKeys)이 폰 사진을 읽는다 — 거기서도 끈 폴더를 붙인다.
+  assert.match(s, /phone\.byIds\(phoneIds, await hideArg\(\)\)/);
+  assert.match(s, /itemsByKeys\(\{onedrive:c\.keys, phone:c\.phoneKeys\.map\(phoneIdOfKey\)\}/);
   // 폴더 줄: 원드라이브와 같은 스위치·⋯ 모양(앱 0.4.1+만), 꺼지면 흐림.
   const row = s.slice(s.indexOf('function phoneFolderRowHtml'), s.indexOf('// 폰 묶음 줄들'));
   assert.match(row, /sw = phoneSw\(\) && !f\.pending/);

@@ -122,7 +122,10 @@ test('연결: 사진 ⋯ 메뉴에 [정보 수정…](폰 사진·앱 meta), 폰
   // S50-31 ②: 구글 드라이브 우클릭 메뉴에도, [정보수정] 보이기 규칙은 폰·원드라이브·드라이브.
   // S53-12: [삭제]는 줄 맨 아래 같은 자리(del = delBtn — 못 삭제하면 흐리게·이유 한 줄).
   assert.match(photos, /menuBtn\('data-pm-move', '폴더로 옮기기…'\), menuBtn\('data-pm-info', PHOTO_ACT_TEXT\.info\)\]\.join\(''\) : '<p class="od-link-status">구글 드라이브 · <span class="photos-gd-state">권한 없음<\/span><\/p>', del\]/);
-  assert.match(photos, /const canInfo = list => tab !== 'trash' && list\.some\(x => \(x\.kind === 'phone' && phone\.canMeta\(\)\) \|\| \(x\.kind === 'od' && od\.canDelete\) \|\| \(x\.kind === 'gdrive' && gdUsable\(\)\)\)/);
+  // S73-129: '찾는 말'(서버 표)은 모든 출처 사진에 열리므로 wordTarget이 앞에 선다. 찍은 날·위치 조건은 그대로.
+  assert.match(photos, /const canInfo = list => tab !== 'trash' && list\.some\(x => !!wordTarget\(x\) \|\| \(x\.kind === 'phone' && phone\.canMeta\(\)\) \|\| \(x\.kind === 'od' && od\.canDelete\) \|\| \(x\.kind === 'gdrive' && gdUsable\(\)\)\)/);
+  // 크게 보기 [정보 수정]은 예전대로 폰 앱 meta 폰 사진만.
+  assert.match(photos, /id === 'info' && \(item\?\.kind !== 'phone' \|\| !phone\.canMeta\(\)\) \? \{hidden:true\}/);
   assert.doesNotMatch(photos, /photosSelMenu/);
   assert.match(photos, /data-photos-act-more/); // PHOTO-아래줄정돈(S49-34): 정보수정은 [더보기] 안 글자 항목
   assert.match(photos, /import\('\.\/photo-info-edit\.js'\)/);
