@@ -110,18 +110,22 @@ test.describe('사진 빠른 이동 손잡이 잡기 넓힘 412', () => {
   test('② 손잡이 옆 20px·손잡이 위 끝 바깥 10px을 꾹 눌러도 잡힌다(짧은 누르기는 사진 — photos-rail-tap-through)', async ({ page }) => {
     const { rail, wake, touch } = await setup(page);
     const r0 = async () => box(rail);
+    // 넘겨서 깨우기는 처음 한 번만 한다. 반복마다 넘기면 넘긴 자리에서 목록 더 받기·손잡이 따라가기·가로 줄 숨김(1초)이 누르기와 겹쳐
+    // 잰 자리와 누르는 순간의 모양이 달라질 수 있다(CI 묶음 실행 1회 실패). 이 시험은 '잡히는 범위'만 본다 — 넘겨서 깨우기는 ①·photo-year-bar·photos-rail-hold.
+    await wake();
     for (const [dx, dy] of [[10, -10], [31, 0.5], [60, 0.5]]) {
-      await wake();
-      const t = await stillBox(rail.locator('[data-photos-rail-thumb]')), r = await r0();
       expect(await keepAwake(rail)).toBe(true);
+      const t = await stillBox(rail.locator('[data-photos-rail-thumb]')), r = await r0();
       // 보이는 손잡이(오른쪽 끝에서 3~11px)의 왼쪽 가장자리에서 dx만큼 떨어진 자리(dx=31 → 손잡이 왼쪽 20px 옆).
       const x = r.x + r.width - dx, y = dy < 0 ? t.y + dy : t.y + t.height * dy;
+      // 누르기 직전 그 자리가 막대(손잡이·가로 줄)인지 — 아니면 무엇이 받는지 적어 실패 까닭을 바로 알게 한다.
+      const hit = await page.evaluate(([px, py]) => { const el = document.elementFromPoint(px, py); const rl = document.querySelector('#photosRoot [data-photos-rail]'); return { inRail: !!el?.closest('[data-photos-rail]'), el: el ? `${el.tagName}.${el.className}` : '', rail: rl.className, hidden: rl.hidden }; }, [x, y]);
+      expect(hit.inRail, `dx=${dx} dy=${dy} 누를 자리: ${JSON.stringify(hit)}`).toBe(true);
       await touch('touchStart', x, y);
       expect(await isDrag(rail), '누르는 순간에는 아직 잡지 않는다(꾹 누르기 전)').toBe(false);
       await expect.poll(() => isDrag(rail), { message: `dx=${dx} dy=${dy}` }).toBe(true); // 꾹 누르기(사진 꾹 누르기와 같은 시간)가 지나면 잡힌다
       await touch('touchEnd');
       await expect(rail).not.toHaveClass(/is-drag/);
-      await rail.evaluate(el => el.blur());
     }
     expect((await r0()).width).toBeGreaterThanOrEqual(44);
   });
