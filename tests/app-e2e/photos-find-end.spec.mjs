@@ -11,7 +11,7 @@ const SB = 'https://xmlkxfjeagycwttklxjw.supabase.co';
 const CDN = 'https://od-thumb.example.test';
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DwHwAFAAH/q842iQAAAABJRU5ErkJggg==', 'base64');
 const PAGE = 40;
-// 끝없는 쪽: cursor 'cN' = N쪽. 첫 쪽 셋째 칸만 이름이 'dog_walk.jpg'.
+// 끝없는 쪽: cursor {t, id:'cN'} = N쪽(한 쪽 받는 데 150ms). 첫 쪽 셋째 칸만 이름이 'dog_walk.jpg'.
 function pageOf(n, prefix = '') {
   const t0 = Date.parse('2026-10-30T12:00:00Z');
   return Array.from({ length: PAGE }, (_, k) => {
@@ -35,9 +35,11 @@ async function fixture(page, { content = 'ok', features = ['calls'], prefs = {} 
       if (body.action === 'sync') return r.fulfill({ json: { more: false, indexing: false, changed: 0 } });
       if (body.action === 'photo-urls') return r.fulfill({ json: { urls: Object.fromEntries(body.ids.map(id => [id, `${CDN}/${body.size}/${id}.png`])), failed: {} } });
       if (body.action === 'library') {
-        const n = body.cursor ? Number(String(body.cursor).slice(1)) : 0;
+        const n = body.cursor?.id ? Number(String(body.cursor.id).slice(1)) : 0;
         (body.folder_id ? state.folderLib : state.lib).push(n);
-        return r.fulfill({ json: { items: pageOf(n, body.folder_id ? 'F' : ''), next_cursor: `c${n + 1}`, indexing: false } });
+        const items = pageOf(n, body.folder_id ? 'F' : '');
+        await new Promise(ok => setTimeout(ok, 150));
+        return r.fulfill({ json: { items, next_cursor: { t: items[items.length - 1].taken_at, id: `c${n + 1}` }, indexing: false } });
       }
       if (body.action === 'months') return r.fulfill({ json: { months: { '2026-10': 5000, '2026-09': 5000 }, total: 10000 } });
       if (body.action === 'folders-tree') return r.fulfill({ json: { top: { id: 'T', name: '카메라', count: 10000, total: 10000, enabled: true }, folders: [], indexing: false, whole: true } });
@@ -129,7 +131,7 @@ test.describe('폰 412', () => {
     const { state } = await fixture(page);
     await openPhotos(page);
     await expect(cells(page).first()).toBeVisible();
-    await page.locator('#photosView [data-photos-view]').selectOption('calendar');
+    await page.locator('[data-sf-tools="photos"] [data-photos-view]').selectOption('calendar');
     const box = await screenFind(page);
     await box.fill('강아지');
     await expect(page.locator('#photosRoot [data-photos-foot]')).toContainText('맞는 사진이 없어요');
@@ -151,7 +153,9 @@ test.describe('폰 412', () => {
   test('[폴더] 폴더 안에서 찾기 → 끝남(빈 글) · 저절로 다음 쪽을 받지 않음', async ({ page }) => {
     const { state } = await fixture(page);
     await openPhotos(page);
-    await page.locator('#photosView [data-photos-view]').selectOption('folders');
+    await page.locator('[data-sf-tools="photos"] [data-photos-view]').selectOption('folders');
+    // 폰: 맨 위 폴더 줄 아래 미리 보기 → '…장 더 보기'로 그 폴더 사진 격자.
+    await page.locator('#photosRoot').getByRole('button', { name: /장 더 보기$/ }).click();
     await expect(page.locator('#photosRoot [data-photos-fx-grid] [data-photos-open]').first()).toBeVisible();
     const box = await screenFind(page);
     await box.fill('강아지');
