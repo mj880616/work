@@ -629,7 +629,7 @@ export function deviceStalled(j, ours) {
   return jobActive(j) ? 'hide' : '';
 }
 export const deviceDroppedText = n => `올리다 멈춘 ${n}개는 목록에서 뺐어요`;
-export const DEVICE_DROPPED_NOTE = '다시 올리려면 파일을 다시 골라 주세요';
+export const DEVICE_DROPPED_NOTE = '다시 올리려면 파일을 다시 선택해 주세요';
 // 서버 목록을 새것 → 옛것 순서로(서버도 같은 순서로 준다). 같은 id는 새 줄이 이긴다.
 export function mergeJobs(old, fresh) {
   const m = new Map((old || []).map(j => [j.id, j]));

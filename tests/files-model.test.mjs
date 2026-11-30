@@ -389,7 +389,7 @@ test('전송 목록(2-②): 상태 글·까닭·줄 아래 글·전송 줄 묶�
   assert.deepEqual(['running', 'paused', 'failed'].map(s => m.deviceStalled(j({status: s}), false)), ['', '', '']);
   assert.equal(m.deviceStalled(null, false), '');
   assert.equal(m.deviceDroppedText(2), '올리다 멈춘 2개는 목록에서 뺐어요');
-  assert.equal(m.DEVICE_DROPPED_NOTE, '다시 올리려면 파일을 다시 골라 주세요');
+  assert.equal(m.DEVICE_DROPPED_NOTE, '다시 올리려면 파일을 다시 선택해 주세요');
   assert.equal(m.deviceJobOnReopen, undefined);
   const merged = m.mergeJobs([j({id: 'a', status: 'running'}), j({id: 'b', created_at: '2026-11-04T02:00:00Z'})], [j({id: 'a', status: 'done'})]);
   assert.deepEqual(merged.map(x => x.id + ':' + x.status), ['b:queued', 'a:done']);
