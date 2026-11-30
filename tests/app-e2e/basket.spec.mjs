@@ -185,8 +185,7 @@ test('basket row button [업무 노트에] also waits while that update\'s attac
  await page.locator('#detailBasketFiles').setInputFiles(uploadFiles(['one.txt']));await page.locator('[data-basket-upload]').click();
  await expect.poll(()=>u.calls.length).toBe(1);
  await page.locator('[data-basket-cancel]').click();await page.locator('[data-basket-close]').click();
- // 줄 단추 [노트로]는 마우스가 있는 PC에서만 줄에 보인다(ui-standard.css: 좁은 창·마우스 없음이면 ⋯ 안). 이 시험 브라우저는 마우스 없음으로 잡히므로 그 단추의 누름을 직접 보낸다.
- await page.locator('[data-nbx-row="u:n"] [data-nbx-act="note-work"]').dispatchEvent('click');
+ await page.locator('[data-nbx-row="u:n"] .nbx-more').click();await page.locator('#basketRowMenu [data-basket-row-act="note-work"]').click(); // FORGET-줄단추정리: ⋯ 맨 위
  await expect(page.locator('[data-basket-list-status]')).toContainText('첨부를 올리는 중이에요');
  await expect(page.locator('.kptu-ask')).toHaveCount(0);await expect(page.locator('[data-basket-row="n"]')).toBeVisible();
  open();

@@ -14,10 +14,16 @@
 //   node scripts/ci/e2e-select.mjs <changed-list-file> <out.json>
 //       changed-list-file = `git diff --name-only -z base...head` 결과(NUL 또는 줄바꿈 구분).
 //       out.json = {mode:'none'|'some'|'full', specs:[…], reasons:[…], shards:n}
+//   node scripts/ci/e2e-select.mjs --repeat-targets <changed-list-file>
+//       20번 반복 대상 시험 파일(줄마다 하나, 없으면 빈 글).
+//   node scripts/ci/e2e-select.mjs --repeat <changed-list-file> <out.json>
+//       반복 대상의 실제 시험 수(playwright --list)로 갈래를 정한다. out.json = {repeat:[{spec,shard,total,timeout}], notes:[…]}.
+//       목록을 못 얻으면 실패(종료 코드 1).
 //   node scripts/ci/e2e-select.mjs --has <out.json> <spec>...
 //       고른 결과에 주어진 시험 파일 중 하나라도 들어가면(또는 전체면) 'true', 아니면 'false'를 찍는다.
 import {existsSync, readdirSync, readFileSync, statSync, writeFileSync} from 'node:fs';
 import {basename, join, posix} from 'node:path';
+import {spawnSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 
 export const SPEC_DIR = 'tests/app-e2e';
@@ -214,24 +220,92 @@ export function specsFor(names, specs) {
 // 20번씩 반복해 돌려, 흔들리는 시험이 main에 들어오는 것을 막는다. 고르는 계산은 여기 한 곳(따로 목록을 만들지 않음).
 // 파일 하나가 길면(20번 × 시험 수) 시험 TESTS_PER_PART개 단위로 갈래를 나눠 한 칸이 오래 걸리지 않게 한다(반복 횟수는 줄이지 않음).
 // 지운 시험·기준 사진·helpers·fixture는 대상이 아니다(그 시험은 위 select가 평소처럼 한 번씩 돌린다).
+//
+// CI-반복갈래실제수(2026-11-30): 갈래 수는 `playwright test --list`가 센 실제 시험 수로 정한다. 줄 맨 앞 test( 만 세던
+// 옛 방식(countTests)은 반복문으로 만드는 시험(화면 폭마다 같은 시험 등)을 못 세, journal.spec.mjs를 67개(실제 245개)로 보고
+// 7갈래만 만들었다. 갈래마다 700번(35개 × 20) → 약 29분이라 30분 제한에 6갈래가 끊겼다(실행 46321940752).
+// 목록을 못 얻으면 옛 계산으로 떨어지지 않고 계획을 실패시킨다(조용히 덜 돌리지 않음).
 export const REPEAT_COUNT = 20;
 export const TESTS_PER_PART = 10;
 export const MAX_REPEAT_PARTS = 24;
+// 시험 한 번(반복 1회) 평균 걸린 시간(workers 2, 초). 근거: 실행 46321940752의 journal.spec.mjs 3/7 갈래가
+// 700번을 28.9분에 끝냄 → 1734초 / 700 ≈ 2.48초. 넉넉히 2.5초로 본다.
+export const SECONDS_PER_RUN = 2.5;
+// 반복 단계 목표 시간(분). 갈래 하나가 이보다 길 것으로 보이면 계획 요약에 '목표 넘음'을 적고 그 갈래 시간 제한을 늘린다.
+export const PART_BUDGET_MINUTES = 20;
+// 갈래 시간 제한(분) = max(기본, 올림(예상 분 × 1.5 + 준비 분)). 준비 = checkout·설치·서버(지난 실행 약 1~2분, 넉넉히 5분).
+export const BASE_PART_TIMEOUT_MINUTES = 30;
+export const SETUP_MINUTES = 5;
+// 이보다 긴 시간 제한이 필요한 크기(24갈래로도 너무 큼)면 계획을 실패시켜 알린다(시험 파일을 나누는 것이 맞다).
+export const MAX_PART_TIMEOUT_MINUTES = 120;
 const REPEAT_SPEC = new RegExp(`^${SPEC_DIR}/[^/]+\\.spec\\.mjs$`);
+// 옛 정규식 수(요약에 비교로만 적는다. 갈래 계산에는 쓰지 않는다).
 export function countTests(text) {
   return (String(text).match(/^\s*(?:test|it)(?:\.(?:only|fixme|skip|fail|slow))?\s*\(/gm) || []).length;
 }
-export function repeatPlan(changed, testFiles) {
+// 반복 대상: 이 PR이 더하거나 고친 화면 시험 파일(지금 head에 있는 것만).
+export function repeatTargets(changed, testFiles) {
+  return [...new Set(changed)].filter(spec => REPEAT_SPEC.test(spec) && testFiles.has(spec)).sort();
+}
+// `playwright test --list --reporter=json` 보고서 → 파일마다 실제 시험 수. 목록 오류가 있으면 실패.
+export function countListed(report) {
+  if (!report || !Array.isArray(report.suites)) throw new Error('playwright 목록 보고서 모양이 아님');
+  if (report.errors?.length) throw new Error(`playwright 목록 오류 ${report.errors.length}개: ${String(report.errors[0]?.message || '').split('\n')[0]}`);
+  const counts = new Map();
+  const walk = (suite, file) => {
+    const f = suite.file || file;
+    for (const spec of suite.specs || []) {
+      const key = String(spec.file || f).split('\\').join('/');
+      counts.set(key, (counts.get(key) || 0) + (spec.tests || []).length);
+    }
+    for (const child of suite.suites || []) walk(child, f);
+  };
+  for (const suite of report.suites) walk(suite, suite.file);
+  return counts;
+}
+// counts: Map<spec, 실제 시험 수>. 대상마다 실제 수가 없거나 0이면 실패(덜 돌리지 않음).
+export function repeatPlan(targets, counts) {
   const out = [];
-  for (const spec of [...new Set(changed)].sort()) {
-    if (!REPEAT_SPEC.test(spec) || !testFiles.has(spec)) continue;
-    // 반복문으로 시험을 만드는 파일(폭 표 × 화면 표 등)은 글자로 센 수가 실제보다 훨씬 적다. 시험 수가 많다고 적어 둔 파일(SPEC_WEIGHT)은
-    // 그 무게만큼 갈래를 나눈다(옛 PR 살리기: width-layout 시험 약 480개 × 20번을 한 칸에 몰면 30분 상한을 넘는다).
-    const parts = Math.max(Math.ceil(countTests(testFiles.get(spec)) / TESTS_PER_PART), SPEC_WEIGHT.get(basename(spec)) || 0);
-    const total = Math.min(MAX_REPEAT_PARTS, Math.max(1, parts));
-    for (let shard = 1; shard <= total; shard++) out.push({spec, shard, total});
+  const notes = [];
+  for (const spec of targets) {
+    const tests = counts.get(spec);
+    if (!Number.isInteger(tests) || tests < 1) throw new Error(`${spec}: 실제 시험 수를 셀 수 없음(목록에 없음)`);
+    const total = Math.min(MAX_REPEAT_PARTS, Math.max(1, Math.ceil(tests / TESTS_PER_PART)));
+    const runs = Math.ceil((tests * REPEAT_COUNT) / total);
+    const minutes = (runs * SECONDS_PER_RUN) / 60;
+    const timeout = Math.max(BASE_PART_TIMEOUT_MINUTES, Math.ceil(minutes * 1.5 + SETUP_MINUTES));
+    if (timeout > MAX_PART_TIMEOUT_MINUTES) {
+      throw new Error(`${spec}: 시험 ${tests}개 × ${REPEAT_COUNT}번을 ${total}갈래로 나눠도 갈래마다 약 ${minutes.toFixed(1)}분 — 시간 제한 ${MAX_PART_TIMEOUT_MINUTES}분을 넘음(시험 파일을 나눠야 함)`);
+    }
+    const over = minutes > PART_BUDGET_MINUTES;
+    notes.push({spec, tests, total, runs, minutes: Math.round(minutes * 10) / 10, timeout, over});
+    for (let shard = 1; shard <= total; shard++) out.push({spec, shard, total, timeout});
   }
-  return out;
+  return {repeat: out, notes};
+}
+// 실제 목록 얻기(기본: 같은 설정·chromium으로 playwright --list). 시험에서는 lister를 바꿔 끼운다.
+export function listWithPlaywright(specs) {
+  const r = spawnSync('npx', ['playwright', 'test', ...specs, '--browser=chromium', '--list', '--reporter=json'], {encoding: 'utf8', maxBuffer: 256 * 1024 * 1024});
+  return {status: r.status, stdout: r.stdout || '', stderr: r.stderr || String(r.error || '')};
+}
+export function planRepeat(changed, testFiles, lister = listWithPlaywright) {
+  const targets = repeatTargets(changed, testFiles);
+  if (!targets.length) return {repeat: [], notes: []};
+  const res = lister(targets);
+  if (res.status !== 0) throw new Error(`playwright --list 실패(종료 ${res.status}): ${String(res.stderr).trim().split('\n').slice(-3).join(' / ')}`);
+  let report;
+  try { report = JSON.parse(res.stdout); } catch { throw new Error('playwright --list 결과를 JSON으로 읽지 못함'); }
+  return repeatPlan(targets, countListed(report));
+}
+export function repeatSummary({repeat, notes}, testFiles) {
+  const lines = [`repeat(${REPEAT_COUNT}번)=${repeat.length}칸`];
+  if (!notes.length) return [...lines, '대상 없음'].join('\n');
+  lines.push('', '| 시험 파일 | 실제 시험 수 | 옛 정규식 수 | 갈래 | 갈래당 실행 | 예상(분) | 시간 제한(분) | 목표 20분 |', '|---|---|---|---|---|---|---|---|');
+  for (const n of notes) {
+    lines.push(`| ${n.spec} | ${n.tests} | ${countTests(testFiles.get(n.spec) || '')} | ${n.total} | ${n.runs} | ${n.minutes} | ${n.timeout} | ${n.over ? '넘음(시간 제한을 늘림)' : '안 넘음'} |`);
+  }
+  lines.push('', `근거: 시험 한 번 평균 ${SECONDS_PER_RUN}초(workers 2, 실행 46321940752 journal 3/7 갈래 700번 28.9분), 갈래당 시험 ${TESTS_PER_PART}개·최대 ${MAX_REPEAT_PARTS}갈래, 시간 제한 = max(${BASE_PART_TIMEOUT_MINUTES}, 올림(예상 × 1.5 + ${SETUP_MINUTES}))`);
+  return lines.join('\n');
 }
 
 export function shardsFor(selection) {
@@ -352,6 +426,19 @@ export function loadRepo(root = '.') {
 }
 
 function main(argv) {
+  if (argv[0] === '--repeat-targets') {
+    const {testFiles} = loadRepo('.');
+    process.stdout.write(repeatTargets(parseChanged(readFileSync(argv[1], 'utf8')), testFiles).join('\n'));
+    return;
+  }
+  if (argv[0] === '--repeat') {
+    const [, listFile, outFile] = argv;
+    const {testFiles} = loadRepo('.');
+    const plan = planRepeat(parseChanged(readFileSync(listFile, 'utf8')), testFiles);
+    writeFileSync(outFile, JSON.stringify(plan, null, 2));
+    console.log(repeatSummary(plan, testFiles));
+    return;
+  }
   if (argv[0] === '--has') {
     const sel = JSON.parse(readFileSync(argv[1], 'utf8'));
     const wanted = argv.slice(2);
@@ -359,16 +446,14 @@ function main(argv) {
     return;
   }
   const [listFile, outFile] = argv;
-  if (!listFile || !outFile) throw new Error('usage: e2e-select.mjs <changed-list-file> <out.json> | --has <out.json> <spec>...');
+  if (!listFile || !outFile) throw new Error('usage: e2e-select.mjs <changed-list-file> <out.json> | --has <out.json> <spec>... | --repeat-targets <changed-list-file> | --repeat <changed-list-file> <out.json>');
   const changed = parseChanged(readFileSync(listFile, 'utf8'));
   const {appFiles, testFiles} = loadRepo('.');
   const sel = select(changed, appFiles, testFiles);
-  sel.repeat = repeatPlan(changed, testFiles);
   writeFileSync(outFile, JSON.stringify(sel, null, 2));
   console.log(`mode=${sel.mode} specs=${sel.specs.length} shards=${sel.shards}`);
   for (const r of sel.reasons) console.log(`- ${r}`);
   for (const s of sel.specs) console.log(`  ${s}`);
-  console.log(`repeat(${REPEAT_COUNT}번)=${sel.repeat.length}칸: ${[...new Set(sel.repeat.map(r => r.spec))].join(' ') || '대상 없음'}`);
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) main(process.argv.slice(2));

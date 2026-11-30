@@ -1,7 +1,7 @@
 import {holdToast as kptuHoldToast,notify as kptuNotify} from './small-notice.js'; // UI-작은알림자리: #toast도 위쪽·2초·올려 두면 멈춤(시계 하나)
 import {viewPrefs,THEMES,DEFAULT_THEME} from './view-prefs.js';
 import {repaintMobileTabs} from './mobile-tab-selection.mjs';
-import {pcSplit,itemOf,isDefaultLayout,pcMoveFor,hideItem,BAR_MAX,subsOf,viewOf,iconOfView,ITEMS,ACCOUNT_VIEWS,accountViews} from './menu-model.mjs';
+import {pcSplit,itemOf,isDefaultLayout,pcMoveFor,hideItem,BAR_MAX,subsOf,viewOf,iconOfView,ITEMS} from './menu-model.mjs';
 import {APP_NAME,word} from './brand/brand.mjs';
 import {mountReorder,dropIndex,dropIndexGrid} from './reorder-drag.js'; // MENU-왼쪽메뉴바로끌기: 메뉴 편집 창과 같은 끌기 부품
 import {openRowMenu,appMenuPoint} from './row-menu.js'; // 왼쪽 메뉴 우클릭: 공용 줄 메뉴(UI-PC우클릭과 같은 모양)
@@ -21,8 +21,6 @@ if(window.__KPTU_TOPBAR_ACTIONS__)return;
 window.__KPTU_TOPBAR_ACTIONS__=true;
 const logoutButtons=[...document.querySelectorAll('[data-kptu-logout]')];
 if(!logoutButtons.length)return;
-// NAV-파일·읽기합침 D: 내 프로필 메뉴의 [통화]·[텔레그램 소식] 줄이 있는 화면 이름들(서버 기능 목록 → accountViews). 답 전(null)에는 없음.
-let feedAllowed=new Set(accountViews(currentFeatures()).map(v=>v.view));
 logoutButtons.forEach(button=>button.addEventListener('click',()=>closeAccount(()=>window.KPTUTeamAuth?.logout?.())));
 // The shell owns each account menu; feature modules only fill its slots.
 const accounts=logoutButtons.map(logout=>{
@@ -35,9 +33,8 @@ const accounts=logoutButtons.map(logout=>{
   let nativePopover=typeof panel.showPopover==='function'&&typeof panel.hidePopover==='function'&&'popover' in panel;
   if(nativePopover)panel.setAttribute('popover','manual');
   const profile=document.createElement('button');profile.type='button';profile.className='account-action';profile.dataset.profileOpen='';profile.textContent='내 프로필';
-  // NAV-파일·읽기합침 D(2026-11-29 사용자 결정 "통화 텔레그램은 내 프로필 메뉴 내 메뉴로"): [내 프로필] 바로 아래 [통화]·[텔레그램 소식] 줄.
-  // 서버 허용 표(app_my_features)에 그 키가 있는 사람에게만 줄이 있다(paintAccountViews — 숨김이 아니라 목록에서 빼기, 화면·데이터는 서버가 같은 표로 거절).
-  const feedRows=ACCOUNT_VIEWS.map(v=>{const row=document.createElement('button');row.type='button';row.className='account-action';row.dataset.accountView=v.view;row.textContent=v.label;return row});
+  // NAV-프로필안수집(2026-11-29 19:59 사용자 "통화 텔레그램 소식은 아예 내 프로필을 누르면 나오게 하라는 말"): [통화]·[텔레그램 소식]은 계정 메뉴(폰 [메뉴] 창 칩 줄·PC 계정 메뉴) 줄이 아니다.
+  // 내 프로필 화면 안 묶음 '소식'의 줄로만 있다(profile-settings.js, menu-model.mjs PROFILE_VIEWS).
   // UI-업데이트기록입구: [내 프로필] 바로 아래 [업데이트 기록] 줄, 오른쪽에 지금 판 이름을 작게(메뉴를 처음 열 때 기록 파일에서 채움).
   const updates=document.createElement('button');updates.type='button';updates.className='account-action account-updates';updates.dataset.updatesOpen='';
   updates.innerHTML='<span class="account-action-name">업데이트 기록</span>'; // 명진 11/23: 이름 옆 '현재 판' 글자는 빼고 이름만
@@ -67,13 +64,13 @@ const accounts=logoutButtons.map(logout=>{
   const lockRow=document.createElement('button');lockRow.type='button';lockRow.className='account-action';lockRow.dataset.lockOpen='';lockRow.textContent='잠금';
   const theme=document.createElement('button');theme.type='button';theme.className='account-action';theme.dataset.themeOpen='';
   if(sidebar)theme.id='sidebarThemeBtn';theme.textContent='화면 색';theme.setAttribute('aria-haspopup','dialog');theme.setAttribute('aria-controls','themeModal');
-  logout.before(host);host.append(trigger);panel.append(...settingsRows({profile,feedRows,whatsnew,appInfo,help,appInstall,appDl,menuEdit,theme,lockRow,feedback}),...opsRows({updates,signups,inbox}),logout);document.body.append(panel);
+  logout.before(host);host.append(trigger);panel.append(...settingsRows({profile,whatsnew,appInfo,help,appInstall,appDl,menuEdit,theme,lockRow,feedback}),...opsRows({updates,signups,inbox}),logout);document.body.append(panel);
   logout.classList.remove('ghost','sidebar-utility','hidden');logout.classList.add('account-action');
-  return {host,trigger,panel,profile,feedRows,updates,whatsnew,appInfo,help,appInstall,appDl,menuEdit,theme,lockRow,signups,inbox,feedback,nativePopover};
+  return {host,trigger,panel,profile,updates,whatsnew,appInfo,help,appInstall,appDl,menuEdit,theme,lockRow,signups,inbox,feedback,nativePopover};
 });
 // S68-36 메뉴 창 정리(명진 11/23 확정): 계정 줄은 두 묶음 — 자주 안 쓰는 설정 링크(내 프로필 · 업데이트 소식 · 앱 정보 · 쓰는 법(S69-71) · 메뉴 수정 · 화면 색 · 잠금 · 의견 보내기)
 // 다음에 운영자 줄(업데이트 기록 · 가입자 현황 · 받은 의견 — 보이는 조건은 그대로 서버 기능 확인 결과), 맨 끝 로그아웃. PC 계정 메뉴도 같은 순서.
-function settingsRows(a){return [a.profile,...(a.feedRows||[]).filter(row=>feedAllowed.has(row.dataset.accountView)),a.whatsnew,a.appInfo,a.help,a.appInstall,a.appDl,a.menuEdit,a.theme,a.lockRow,a.feedback].filter(Boolean)}
+function settingsRows(a){return [a.profile,a.whatsnew,a.appInfo,a.help,a.appInstall,a.appDl,a.menuEdit,a.theme,a.lockRow,a.feedback].filter(Boolean)}
 function opsRows(a){return [UPDATES_LOG_ENTRY?a.updates:null,a.signups,a.inbox].filter(Boolean)}
 // APP-앱내려받기버튼: 계정 메뉴의 '앱 내려받기' 줄 하나(사이드바·위쪽 계정 메뉴가 같은 모양). 주소는 배포 때 정한 최신 폰 앱 판(app/phone-app.json)을 읽어 채운다.
 // BASKET-노조플러스업로드: 윈도우 PC 브라우저에서는 같은 줄이 최신 PC 보조 프로그램(WORK ON+ 파일 올리기) 설치 파일(app/pc-app.json), 누르면 설명·경고 안내.
@@ -732,24 +729,6 @@ accounts.forEach(account=>account.whatsnew.addEventListener('click',()=>closeAcc
 accounts.forEach(account=>account.lockRow.addEventListener('click',()=>closeAccount(()=>window.KPTURouter?.go('lock',{source:'delegated'}))));
 accounts.forEach(account=>account.inbox.addEventListener('click',()=>closeAccount(()=>window.KPTURouter?.go('feedback',{source:'delegated'}))));
 accounts.forEach(account=>account.signups.addEventListener('click',()=>closeAccount(()=>window.KPTURouter?.go('signups',{source:'delegated'}))));
-// NAV-파일·읽기합침 D: [통화]·[텔레그램 소식] 줄 — 메뉴를 닫은 뒤 메뉴 칸과 같은 길(처음 받기 기다림 줄·실패 줄 [다시], loader-v2.js openView)로 그 화면을 연다.
-accounts.forEach(account=>account.feedRows.forEach(row=>row.addEventListener('click',()=>closeAccount(()=>{
-  const view=row.dataset.accountView,open=window.KPTUDeferredFeatures?.openView;
-  if(open)void open(view);else window.KPTURouter?.go(view,{source:'delegated'});
-}))));
-// 서버 기능 목록이 바뀌면(로그인·작업공간이 바뀌어 다시 받은 답) 줄을 다시 맞춘다: 있는 줄은 [내 프로필] 바로 아래 순서대로, 없는 줄은 목록에서 뺀다.
-function paintAccountViews(features){
-  const next=new Set(accountViews(features).map(v=>v.view));
-  if([...next].join()===[...feedAllowed].join())return;
-  feedAllowed=next;
-  accounts.forEach(account=>{
-    const keep=account.feedRows.filter(row=>feedAllowed.has(row.dataset.accountView));
-    account.feedRows.forEach(row=>{if(!keep.includes(row))row.remove()});
-    if(account.profile.isConnected)account.profile.after(...keep);
-  });
-}
-window.addEventListener('kptu:menu-features',()=>paintAccountViews(currentFeatures()));
-window.addEventListener('kptu:session-changed',()=>paintAccountViews(null));
 // 의견 보내기 창: 처음 열 때 모양 파일 둘(작은 입력 창·의견 칸)을 받고 모듈을 불러온다.
 const FEEDBACK_CSS=['./small-form-modal.css','./feedback.css'];
 const feedbackStyles=()=>Promise.all(FEEDBACK_CSS.map(path=>new Promise(resolve=>{

@@ -67,7 +67,7 @@ test('② 새 사용자 맨 위 폴더 이름은 WORK ON+ — 노조·팀 이름
 });
 
 test('화면 한 줄(app/library-drive-line.js): 드라이브 폴더 주소만, 글자는 막아서', async () => {
-  const { cleanPlace, driveLineHtml, mountLibraryDriveLine } = await import('../app/library-drive-line.js');
+  const { cleanPlace, driveLineHtml, driveFolderUrl, mountLibraryDriveLine } = await import('../app/library-drive-line.js');
   const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const url = 'https://drive.google.com/drive/folders/libraryFolder0001';
   assert.deepEqual(cleanPlace({ url, path: [' 웹2 ', '자료실', ''] }), { url, path: ['웹2', '자료실'], pairs: {} });
@@ -75,9 +75,10 @@ test('화면 한 줄(app/library-drive-line.js): 드라이브 폴더 주소만, 
   assert.equal(cleanPlace({ url: 'javascript:alert(1)', path: ['a'] }), null);
   assert.equal(cleanPlace({ url, path: [] }), null);
   assert.equal(cleanPlace(null), null);
-  const html = driveLineHtml({ url, path: ['<b>웹2</b>', '자료실'] }, esc);
-  assert.match(html, /구글 드라이브 · &lt;b&gt;웹2&lt;\/b&gt; › 자료실/);
-  assert.match(html, /href="https:\/\/drive\.google\.com\/drive\/folders\/libraryFolder0001" target="_blank" rel="noopener noreferrer"/);
+  // LIB-경로줄없앰(2026-11-29): 맨 위 줄에는 경로 글자·[열기 ↗]가 없다(상태 글이 없으면 빈 줄 = 숨김). 주소는 머리 ⋯ [드라이브에서 열기]로.
+  assert.equal(driveLineHtml({ url, path: ['<b>웹2</b>', '자료실'] }, esc), '');
+  assert.equal(driveFolderUrl({ url, path: ['웹2', '자료실'] }), url);
+  assert.equal(driveFolderUrl(null), null);
   assert.equal(driveLineHtml(null, esc), '');
   // 겹친 요청은 마지막 답만 그린다.
   const box = { innerHTML: '', hidden: true };
@@ -89,8 +90,9 @@ test('화면 한 줄(app/library-drive-line.js): 드라이브 폴더 주소만, 
   await second;
   answers[0]({ ok: true, place: null });
   await first;
-  assert.equal(box.hidden, false);
-  assert.match(box.innerHTML, /웹2 › 자료실/);
+  assert.equal(box.hidden, true, '경로 줄 없음');
+  assert.equal(box.innerHTML, '');
+  assert.equal(line.openUrl(), url, '마지막 답의 주소로 ⋯ [드라이브에서 열기]');
 });
 
 test('③ 폴더 안이면 짝 드라이브 폴더로 열고, 드라이브 쪽이 밀리면 줄 끝에 \'드라이브에 못 옮겼어요 [다시]\'(S70-76)', async () => {

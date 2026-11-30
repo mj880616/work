@@ -59,4 +59,27 @@ for (const [width, height] of [[390, 844], [1280, 800]]) test.describe(`${width}
     await expect.poll(() => box(page, 'prefilled').then(r => r.inner)).toBeLessThanOrEqual(1);
     expect((await box(page, 'prefilled')).h).toBeGreaterThan(150);
   });
+
+  // STAB-main간헐 1129b: 칸을 다시 맞출 때(초점이 다시 들어옴·폭 바뀜) 재려고 높이를 잠깐 비워도, 그 칸을 품은 스크롤 상자를
+  // 끝까지 내려 둔 자리는 그대로다(전에는 비운 높이만큼 상자가 짧아져 자리가 위로 당겨진 채 남았다 — 사업 보고 창 1px 간헐 실패의 원인).
+  test('끝까지 내려 둔 스크롤 상자 안 칸에 다시 초점이 와도 내려 둔 자리 그대로', async ({page}) => {
+    const at = await page.evaluate(async text => {
+      const frame = () => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+      const scroller = document.createElement('div');
+      scroller.style.cssText = 'height:200px;overflow:auto';
+      scroller.innerHTML = '<textarea id="inbox" rows="2" data-autogrow></textarea><div style="height:120px"></div>';
+      document.body.prepend(scroller);
+      const field = scroller.querySelector('textarea');
+      field.focus(); field.value = text; field.dispatchEvent(new Event('input', {bubbles: true}));
+      await frame();
+      scroller.scrollTop = scroller.scrollHeight;
+      await frame();
+      const before = scroller.scrollTop;
+      field.blur(); field.focus({preventScroll: true});
+      await frame();
+      return {before, after: scroller.scrollTop, max: scroller.scrollHeight - scroller.clientHeight};
+    }, lines(8));
+    expect(at.before, JSON.stringify(at)).toBeGreaterThan(100);
+    expect(at.after, JSON.stringify(at)).toBe(at.before);
+  });
 });

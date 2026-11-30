@@ -218,19 +218,22 @@ test('PC 1280 사업 보고: (스스로 연 상집 46) → 상집 45 → [집행
  await pickReportKind(page,'회의');
  // 화면이 스스로 연 첫 보고(가장 최근 상집 46)는 한 칸이 아니다.
  await reportAt(page,'m-a');
- const start=await page.evaluate(()=>history.length);
+ // ORG-탭안보기메뉴 ②: PC도 [종류]는 거르기 단추 창에서 고른다 — 창이 쓴 기록 칸은 닫을 때 되돌려 '앞으로' 쪽에 남으므로
+ // history.length가 아니라 지금 칸 번호(navigation.currentEntry.index)로 센다.
+ const at=()=>page.evaluate(()=>navigation.currentEntry.index);
+ const start=await at();
  await roundBtn(page,'m-c').click();await reportAt(page,'m-c');
  // 회의 칸을 바꾸면 그 칸의 보고가 열린다 — 사람이 누른 것이라 한 칸.
  await kindBtn(page,'합성 집행위').click();await reportAt(page,'m-b');
- expect(await page.evaluate(()=>history.length)).toBe(start+1);
+ expect(await at()).toBe(start+1);
  await expect(page).toHaveURL(/[?&]report=m-b(?:&|$)/);
  await topBack(page).click();await reportAt(page,'m-c');await shot(page,'5-report-back-45');await expect(page).toHaveURL(/[?&]report=m-c(?:&|$)/);
  await page.goBack();await expect(page.locator('#calendarView')).toBeVisible();
  await topForward(page).click();await expect(page.locator('#meetingsView')).toBeVisible();await reportAt(page,'m-c');
  await topForward(page).click();await reportAt(page,'m-b');
  // 같은 보고를 다시 누르면 기록이 늘지 않는다.
- const now=await page.evaluate(()=>history.length);
- await roundBtn(page,'m-b').click();expect(await page.evaluate(()=>history.length)).toBe(now);
+ const now=await at();
+ await roundBtn(page,'m-b').click();expect(await at()).toBe(now);
  expect(errors).toEqual([]);
 });
 });

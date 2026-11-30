@@ -76,7 +76,7 @@ for(const width of [412,1280]){
     // 제안 줄 [이미 함] → 목록에서 빠지고 점 숫자도 바로 1(홈 다시 읽기 없이 같은 셈).
     const row=page.locator(`#basketView [data-nbx-row="c:${cid(1)}"]`);
     const done=row.locator('[data-nbx-act="done"]');
-    if(await done.isVisible())await done.click();else{await row.locator('.nbx-more').click();await page.locator('#forgetRowMenu [data-nbx-menu-act="done"]').click();}
+    await done.click(); // FORGET-줄단추정리: [이미 함]은 모든 폭에서 줄에 있다
     await expect(row).toHaveCount(0);
     await expect.poll(async()=>(await mark(page)).attr).toBe('1');
     await expect(rows(page)).toHaveCount(1);

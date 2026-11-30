@@ -25,6 +25,17 @@ const titleOf=key=>PAGE_TITLE[key];
 const summaries={drive:{show:false,text:'',known:false},mcp:{show:false,text:'',known:false},status:{show:false,text:'',known:false}};
 let sl=null,page='',entered=false;
 const slReady=import('./settings-list.mjs').then(m=>(sl=m));
+// NAV-프로필안수집(2026-11-29 19:59 사용자 "통화 텔레그램 소식은 아예 내 프로필을 누르면 나오게 하라는 말"): 묶음 '소식' 안 줄 [통화 ›][텔레그램 소식 ›].
+// 계정 메뉴(폰 [메뉴] 창·PC 계정 메뉴)에는 없고 여기에만 있다. 줄 목록은 메뉴 모델 한 곳(menu-model.mjs PROFILE_VIEWS)이 정하고,
+// 서버 허용 표(app_my_features)에 그 키가 있는 사람에게만 줄이 있다(숨김이 아니라 목록에서 빼기 — 화면·데이터는 서버가 같은 표로 거절).
+// feeds=null: 아직 기능 목록을 못 받음. 그동안 첫 화면을 그리지 않는다(받은 뒤 한 번에 — 묶음이 나중에 끼어들지 않게). 못 읽으면 빈 목록으로 그린다.
+let feeds=null;
+async function loadFeeds(){
+  try{
+    const [model,mine]=await Promise.all([import('./menu-model.mjs'),import('./my-features.js')]);
+    feeds=model.profileViews(await mine.myFeaturesOrNull(rt));
+  }catch{feeds=[]}
+}
 const pageHtml=key=>`<div class="sl-page ps-page" data-ps-page="${key}" hidden aria-label="${titleOf(key)}"><div class="sl-page-head"><button type="button" class="icon-btn sl-back" data-ps-back aria-label="뒤로">‹</button><h2 class="sl-page-title">${titleOf(key)}</h2></div>${pageBody(key)}</div>`;
 const pageBody=key=>PAGE_BODY[key]||'';
 const PAGE_BODY={
@@ -44,13 +55,14 @@ function installView(){
 }
 // 첫 화면: 묶음별 한 줄 메뉴만. 요약은 각 모듈이 읽은 서버 값(onSummary).
 function renderRoot(){
-  const root=$('#psRoot');if(!root||!sl)return;
+  const root=$('#psRoot');if(!root||!sl||feeds===null)return;
   const nav=(key,sum)=>sl.navRow({label:titleOf(key),sum,attrs:{'data-ps-open':key}});
   const show=key=>summaries[key]?.show!==false;
   const text=key=>summaries[key]?.text||'';
   root.innerHTML=sl.groupHtml([nav('name',saved.name)])
     +sl.groupHtml([nav('home',text('home')),nav('tone',text('tone')),nav('push',text('push'))],{title:'앱'})
     +sl.groupHtml([nav('backup',text('backup')),show('drive')&&nav('drive',text('drive')),show('mcp')&&nav('mcp',text('mcp'))],{title:'자료'})
+    +sl.groupHtml(feeds.map(v=>sl.navRow({label:v.label,attrs:{'data-ps-goto':v.view}})),{title:'소식'})
     +sl.groupHtml([nav('account',''),show('status')&&nav('status','')]);
 }
 function setSummary(key,next){summaries[key]={show:next?.show!==false,text:String(next?.text||''),known:true};renderRoot();if(page===key&&summaries[key].show===false&&['drive','mcp','status'].includes(key))leavePage()}
@@ -83,7 +95,7 @@ const nameValue=()=>($('#psName')?.value||'').trim();
 const FIELDS=[['#psName','name']];
 async function load(){
   if(!user&&!(await context()))return false;
-  const profile=await api(`/rest/v1/app_profiles?user_id=eq.${user.id}&select=user_id,display_name&limit=1`);
+  const [profile]=await Promise.all([api(`/rest/v1/app_profiles?user_id=eq.${user.id}&select=user_id,display_name&limit=1`),loadFeeds()]);
   const p=profile?.[0]||{},next={name:p.display_name||user.user_metadata?.display_name||''};
   // 고치던 칸(서버 값과 달라진 칸)은 덮어쓰지 않는다. 고치지 않은 칸만 서버 값으로 맞춘다.
   for(const [id,key] of FIELDS){const el=$(id);if(el&&el.value.trim()===saved[key])el.value=next[key]}
@@ -146,6 +158,9 @@ function bind(){
   view?.addEventListener('click',e=>{
     const open=e.target.closest?.('[data-ps-open]');
     if(open){openPage(open.dataset.psOpen);return}
+    // 소식 줄: 메뉴 칸과 같은 길(처음 받기 기다림 줄·실패 줄 [다시], loader-v2.js openView)로 그 화면. 라우터가 한 걸음 쌓으므로 뒤로가기는 내 프로필.
+    const go=e.target.closest?.('[data-ps-goto]');
+    if(go){const view=go.dataset.psGoto,openView=window.KPTUDeferredFeatures?.openView;if(openView)void openView(view);else window.KPTURouter?.go(view,{source:'delegated'});return}
     if(e.target.closest?.('[data-ps-back]'))leavePage();
   });
   view?.addEventListener('change',e=>{if(e.target.matches?.('#psName'))void saveName()});
@@ -179,6 +194,6 @@ async function boot(){
   // 사용 현황은 로그인·작업공간을 안 뒤에 붙인다(그 전 첫 읽기는 운영자 기능을 '없음'으로 잘못 알아 장을 닫을 수 있다).
   installStatus();bind();await load();window.KPTUProfileSettings={reload:load};return true;
 }
-window.addEventListener('kptu:session-changed',async()=>{user=null;workspaceId=null;saved={...EMPTY_SAVED};for(const [id] of FIELDS){const el=$(id);if(el)el.value=''}renderRoot();if(await context()){bind();await load()}});
+window.addEventListener('kptu:session-changed',async()=>{user=null;workspaceId=null;saved={...EMPTY_SAVED};feeds=null;$('#psRoot')?.replaceChildren();for(const [id] of FIELDS){const el=$(id);if(el)el.value=''}renderRoot();if(await context()){bind();await load()}});
 window.__KPTU_PROFILE_SETTINGS_READY__=boot().catch(err=>{console.error('profile settings init',err);return false});
 })();

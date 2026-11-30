@@ -67,7 +67,7 @@ test('PC 1440: 바탕화면 파일 끌어 놓기 → 점선 안내 → 같은 �
   expect(errors).toEqual([]);
 });
 
-test('PC 1440 H-6: 올리는 중 화면을 숨기면 일시 정지(서버 줄) → 다시 보이면 남은 조각부터 / 다시 연 화면은 같은 파일을 선택해야 이어 올림', async ({ page }) => {
+test('PC 1440 H-6: 올리는 중 화면을 숨기면 일시 정지(서버 줄) → 다시 보이면 남은 조각부터 / 다시 연 화면의 멈춘 줄은 [취소]만', async ({ page }) => {
   test.setTimeout(90000);
   const { errors, server } = await begin(page, 1440);
   await intoDocs(page, 1440);
@@ -89,7 +89,7 @@ test('PC 1440 H-6: 올리는 중 화면을 숨기면 일시 정지(서버 줄) �
   await page.evaluate(() => { Object.defineProperty(document, 'visibilityState', { value: 'visible', configurable: true }); document.dispatchEvent(new Event('visibilitychange')); });
   await expect.poll(() => edgeCalls(server, 'upload_resume').length).toBeGreaterThan(before);
   await expect.poll(() => j().status, { timeout: 15000 }).toBe('done');
-  // 다시 연 화면(파일을 잊음): 멈춘 줄은 [이어 올리기] + '같은 파일을 다시 골라 주세요', 다른 파일이면 거절, 같은 파일이면 남은 조각부터.
+  // 다시 연 화면(파일을 잊음): 멈춘 기기 줄은 [취소]만 — [이어 업로드]·'같은 파일을 다시 선택' 안내·파일 선택 창 길은 없앰(FILES-전송취소, 사용자 "걍 없애").
   server.slotHold = true;
   const dt2 = await dropFiles(page, pane, [{ name: '가짜 둘째.txt', text: '0123456789' }]);
   await pane.dispatchEvent('drop', { dataTransfer: dt2 });
@@ -100,18 +100,11 @@ test('PC 1440 H-6: 올리는 중 화면을 숨기면 일시 정지(서버 줄) �
   await openFiles(page, 1440);
   await root(page).locator('[data-fx-xfer] [data-fx-jobs-open]').click();
   const line = jobsBox(page).locator('.fx-job', { hasText: '가짜 둘째.txt' });
-  await expect(line.locator('small')).toContainText('이어 올리려면 같은 파일을 다시 선택해 주세요');
+  await expect(line.locator('.row-acts button')).toHaveText(['취소']);
+  await expect(line.locator('[data-fx-job-act]')).toHaveCount(0);
+  await expect(line).not.toContainText('다시 선택');
+  await expect(root(page).locator('[data-fx-refile]')).toHaveCount(0);
   await shot(page, 'files-upload-reopen-1440');
-  let chooser = page.waitForEvent('filechooser');
-  await line.locator('[data-fx-job-act="reup"]').click();
-  await (await chooser).setFiles(file('가짜 둘째.txt', '다른 내용 길이'));
-  await expect(page.locator('#kptuNotice')).toContainText('같은 파일이 아니에요');
-  chooser = page.waitForEvent('filechooser');
-  await line.locator('[data-fx-job-act="reup"]').click();
-  await (await chooser).setFiles(file('가짜 둘째.txt', '0123456789'));
-  await expect.poll(() => server.jobs[1].status, { timeout: 15000 }).toBe('done');
-  // 남은 조각부터(처음 4바이트는 다시 보내지 않음).
-  expect(server.puts.filter(p => p.url.endsWith('/slot/2')).map(p => p.range).filter(r => r === 'bytes 0-3/10')).toHaveLength(1);
   expect(errors).toEqual([]);
 });
 
