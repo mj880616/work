@@ -95,6 +95,9 @@ for (const [name, viewport, mobile] of [['폰 412', { width: 412, height: 915 },
         const state = await fixture(page, { gdChip });
         await openPhotos(page, viewport.width);
         await expect(cells(page).first()).toBeVisible();
+        // 처음 받기(화면을 채우는 몇 쪽)가 멈춘 뒤 센다.
+        let last = -1;
+        await expect.poll(async () => { const n = state.lib.length, same = n === last; last = n; await page.waitForTimeout(400); return same; }).toBe(true);
         const before = state.lib.length;
         const box = await screenFind(page);
         await box.fill(WORD);
