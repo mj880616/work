@@ -21,6 +21,10 @@ android {
         targetSdk 36
         versionCode 93
         versionName '0.5.36'
+        // S73-132: ML Kit 묶음 모델의 기계어 조각이 CPU 종류마다 들어가 앱이 커진다. 이 앱은 안드로이드 폰(갤럭시) 전용이라 폰 CPU 두 종류만 담는다(x86 에뮬레이터·크롬북 빼기).
+        ndk {
+            abiFilters 'arm64-v8a', 'armeabi-v7a'
+        }
 
         // APP-폰알림 N4(설계 docs/design/phone-notifications.md 4.3절): Firebase 앱 설정 4개는 빌드 변수로만 받는다.
         // release workflow(phone-app-release.yml)가 environment phone-app-release의 변수(vars.WEB2_FCM_*)를 넘긴다.
