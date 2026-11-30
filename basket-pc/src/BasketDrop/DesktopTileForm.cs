@@ -3,7 +3,8 @@ namespace BasketDrop.App;
 /// <summary>
 /// The small "WORK ON+로" tile on the desktop (paper ground, charcoal text and the WORK ON+ icon, S69-30 colours). It is an ordinary,
 /// never-topmost window: other windows cover it, and <see cref="DesktopTile"/> keeps it above the desktop so it stays
-/// after Win+D. It never takes focus. Files, text and pictures dropped on it go through <see cref="DropData.Send"/>
+/// after Win+D. It never takes focus. PC-끌어놓기세칸: a drag over it splits it into [노트] [잡동사니] [잊지 말기] and the row it is
+/// dropped on is where it goes. Files, text and pictures dropped on it go through <see cref="DropData.Send"/>
 /// (and so <see cref="TrayApp.Submit"/>); a click opens the file picker; a double click opens the input window
 /// (<see cref="TrayApp.OpenPaste"/>, S69-35); pressing and dragging the inside moves it; dragging an edge or corner resizes it.
 /// S69-35: it is a layered window drawn by <see cref="TileArt"/> (smooth corners, sharp at every scale and size).
@@ -21,6 +22,8 @@ internal sealed class DesktopTileForm : Form
     private Size _at96 = DesktopTileGeometry.SizeAt96;
     private bool _dragOver;
     private bool _busy;
+    // PC-끌어놓기세칸: the three rows shown while a drag is over the tile; the row it is dropped on is where it goes.
+    private readonly DropSlotState _slots = new();
     private bool _pressed;
     private bool _moving;
     private Point _downAt;
@@ -121,7 +124,7 @@ internal sealed class DesktopTileForm : Form
     private void Redraw()
     {
         if (!IsHandleCreated || IsDisposed || Width <= 0 || Height <= 0) return;
-        using var picture = TileArt.Render(Size, _dpi, new TileLook(_dragOver, _busy));
+        using var picture = TileArt.Render(Size, _dpi, new TileLook(_dragOver, _busy, _slots.Hover, _app.JunkLabel));
         LayeredWindow.Show(Handle, picture);
     }
 
@@ -215,7 +218,7 @@ internal sealed class DesktopTileForm : Form
     private void SingleClick()
     {
         CancelClick();
-        if (!_busy && !IsDisposed) _app.PickFiles(this);
+        if (!_busy && !IsDisposed) _app.PickFiles(this, _dpi);
     }
 
     private void CancelClick()
@@ -243,11 +246,15 @@ internal sealed class DesktopTileForm : Form
 
     // ---- drag and drop ----
 
+    /// <summary>The drag's height inside the tile (drag events give screen coordinates).</summary>
+    private int DragY(DragEventArgs e) => PointToClient(new Point(e.X, e.Y)).Y;
+
     protected override void OnDragEnter(DragEventArgs e)
     {
         base.OnDragEnter(e);
         e.Effect = !_busy && DropData.Accepts(e.Data) ? DragDropEffects.Copy : DragDropEffects.None;
         _dragOver = e.Effect != DragDropEffects.None;
+        _slots.Enter(_dragOver, DragY(e), Height);
         Redraw();
     }
 
@@ -255,12 +262,14 @@ internal sealed class DesktopTileForm : Form
     {
         base.OnDragOver(e);
         e.Effect = !_busy && DropData.Accepts(e.Data) ? DragDropEffects.Copy : DragDropEffects.None;
+        if (_slots.Move(DragY(e), Height)) Redraw();
     }
 
     protected override void OnDragLeave(EventArgs e)
     {
         base.OnDragLeave(e);
         _dragOver = false;
+        _slots.Leave();
         Redraw();
     }
 
@@ -268,6 +277,7 @@ internal sealed class DesktopTileForm : Form
     {
         base.OnDragDrop(e);
         _dragOver = false;
+        var slot = _slots.Drop(DragY(e), Height);
         CancelClick();
         // Copy what was dropped now and answer the other program at once; questions come afterwards (same as the corner box).
         var items = DropData.Read(e.Data);
@@ -279,14 +289,14 @@ internal sealed class DesktopTileForm : Form
         }
         _busy = true;
         Redraw();
-        BeginInvoke(new Action(() => Send(items)));
+        BeginInvoke(new Action(() => Send(items, slot)));
     }
 
-    private void Send(DroppedItems items)
+    private void Send(DroppedItems items, DropDest? slot)
     {
         try
         {
-            DropData.Send(_app, items, this);
+            DropData.Send(_app, items, this, slot: slot);
         }
         finally
         {
