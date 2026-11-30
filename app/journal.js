@@ -1917,7 +1917,9 @@ function enter(detail, want = 'day') {
   else if (!['popstate', 'back'].includes(detail?.source)) selected = todayKey();
   // WEEK-일요일시작: 쪽마다 주 첫날이 달라([하루] 일요일·[주간 보고] 월요일) 고른 날로 그 쪽의 주를 다시 잡는다(뒤로 가기로 쪽만 바뀐 때도).
   start = weekOf(selected);
-  if (switched && fromSide && owner === ownerScope(rt) && linesState === 'ok') {
+  // STAB-흔들림공통 1130: 그 주 한 줄 읽기가 아직 오는 중('loading')이어도 쪽만 바꾼다. 전에는 'ok'만 받아, 읽기가 끝나기 전에 쪽을 바꾸면
+  // 처음 열기(shared)로 떨어져 방문 몫(기억 등)을 다시 읽었다(바쁠 때만 생기는 두 번 읽기). 읽기에 실패한 때만 처음부터 다시 읽는다.
+  if (switched && fromSide && owner === ownerScope(rt) && linesState !== 'failed') {
     // 쪽만 바뀌고 주 첫날만 달라졌으면(일요일 ↔ 월요일) 그 주만 다시 읽는다 — 방문 몫(회의 종류·기억·할 일·기록함·사업 나무)은 다시 읽지 않는다(주 넘기기와 같음).
     if (start !== shownStart) { loadWeek(); return; }
     startWeekReads(); writePlace(); renderMode();

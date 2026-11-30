@@ -11,6 +11,8 @@
 | `file` | 같은 키로 1~20개 파일. 빈 파일 거절, 파일당 104857600 bytes까지. |
 | `raw_text` | 새 메모에만 선택 입력, 20,000자까지, 수신된 공백·개행 보존. 파일만 저장 가능. |
 | `note_id` | 기존 메모에 추가할 때 UUID. 서버 owner workspace에 속한 메모만 조회·갱신. 기존 글·AI 설정은 보존. |
+| `dest` | 새 행에만 선택(PC-끌어놓기세칸): `forget`(잊지 말기 — 칸 없음과 같음, `kind` 기본값 `basket`) · `note`(새 노트 `kind=note`, 파일은 '노트 첨부'). 그 밖의 값·`note_id`·`place`와 함께 오면 400 `dest_invalid`. |
+| `title` | `dest=note`에만 선택. 한 줄 1~200자(아니면 400 `title_invalid`). 없으면 글 첫 줄(머리표 `#` 뺌) → 첫 파일 이름. |
 
 파일 이름은 `req.formData()` 대신 `../_shared/multipart.ts`가 읽는다(library-files·meeting-files·workspace-drive 업로드도 같은 모듈 사용)(Deno 기본 해석기는 따옴표 안의 `;`·`=`에서 이름을 자름).
 따옴표 문자열·`\"` 이스케이프·UTF-8 원문을 그대로 읽고, `filename*=UTF-8''…`가 올바르면 그것을 우선한다.

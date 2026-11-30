@@ -154,3 +154,34 @@ for (const width of [412, 880, 1280]) test(`[주간 정리] 맨 위에 다음 �
   await page.screenshot({ path: `docs/design/screens/s62-27/weekly-${width}.png` });
   expect(errors).toEqual([]);
 });
+
+// STAB-흔들림공통 1130: [주간 정리]를 연 직후, 그 주 업무일지 줄을 아직 받는 중에 [하루]로 돌아가도(바쁜 CI·느린 망) 쪽만 바꾼다.
+// 전에는 줄 읽기가 끝난('ok') 때만 쪽만 바꿔, 받는 중이면 처음 열기로 떨어져 방문에 한 번인 주간보고 기억을 다시 읽었다(위 시험이 바쁠 때만 2번으로 흔들린 원인).
+test('[주간 정리] 줄을 받는 중에 [하루]로 갔다 다시 와도 방문 몫(주간보고 기억)은 다시 읽지 않는다', async ({ page }) => {
+  const errors = [];
+  page.on('pageerror', e => errors.push(e.message));
+  const memory = [];
+  page.on('request', request => { if (request.method() === 'GET' && /app_profiles\?.*select=weekly_schedule_memory/.test(decodeURIComponent(request.url()))) memory.push(request.url()); });
+  await openHome(page);
+  await expect(page.locator('#journalRoot [data-journal-day]')).toBeVisible();
+  await page.waitForFunction(() => window.KPTUJournal);
+  // 이제부터 그 주 업무일지 줄 읽기는 시험이 놓아 줄 때까지 답하지 않는다.
+  let release; const held = new Promise(r => { release = r; });
+  let heldReads = 0;
+  await page.route(u => u.pathname === '/rest/v1/app_notes' && u.searchParams.get('kind') === 'eq.work' && u.searchParams.has('journal_day'), async route => {
+    if (route.request().method() !== 'GET') return route.fallback();
+    heldReads++; await held; return route.fallback();
+  });
+  await openWeeklyTab(page);
+  await expect(chapters(page)).toHaveCount(5);
+  await expect.poll(() => memory.length).toBe(1);
+  expect(heldReads).toBeGreaterThan(0); // 줄을 아직 받는 중
+  await openDayHome(page);
+  await openWeeklyTab(page);
+  await expect(chapters(page)).toHaveCount(5);
+  release();
+  await expect(page.locator('#journalRoot [data-journal-weekly-retry]')).toHaveCount(0);
+  await page.waitForTimeout(800); // 늦게 붙는 읽기가 없는지 보는 창(다시 읽으면 이 사이에 나간다)
+  expect(memory.length).toBe(1);
+  expect(errors).toEqual([]);
+});

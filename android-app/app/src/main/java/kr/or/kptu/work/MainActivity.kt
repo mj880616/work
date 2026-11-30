@@ -1461,7 +1461,22 @@ class MainActivity : ComponentActivity() {
         val m = PhoneFilesRules.message(data) ?: return
         filesReply = reply
         when (m) {
-            PhoneFilesRules.Message.Hello -> postFiles(PhoneFiles.stateMessage())
+            PhoneFilesRules.Message.Hello -> {
+                postFiles(PhoneFiles.stateMessage())
+                // PHONE-폴더휴지통: 파일 화면을 열 때 30일 지난 앱 휴지통 칸을 비운다.
+                val app = applicationContext
+                PhoneFilesWrite.worker.execute { PhoneFilesWrite.sweep(app) }
+            }
+            PhoneFilesRules.Message.TrashList -> {
+                val app = applicationContext
+                PhoneFilesWrite.worker.execute {
+                    val text = try { PhoneFilesWrite.trashList(app) } catch (e: Exception) {
+                        PhoneFilesWrite.log("apptrash-list", e)
+                        PhoneAppTrash.listMessage(emptyList(), System.currentTimeMillis())
+                    }
+                    ui.post { if (alive) postFiles(text) }
+                }
+            }
             PhoneFilesRules.Message.Ask -> {
                 if (!PhoneFiles.can()) {
                     postFiles(PhoneFiles.stateMessage())
@@ -1510,6 +1525,24 @@ class MainActivity : ComponentActivity() {
                     PhoneFilesRules.doneMessage(gone > 0, "rmdir", count = gone, error = if (gone > 0) why else why.ifEmpty { "write" })
                 } catch (e: Exception) {
                     PhoneFilesRules.doneMessage(false, "rmdir", error = code(e, "rmdir"))
+                })
+                is PhoneFilesRules.Write.AppTrash -> answer(try {
+                    val (ids, why) = PhoneFilesWrite.appTrash(app, w)
+                    PhoneFilesRules.doneMessage(ids.isNotEmpty(), "apptrash", count = ids.size, error = if (ids.isNotEmpty()) why else why.ifEmpty { "write" }, ids = ids)
+                } catch (e: Exception) {
+                    PhoneFilesRules.doneMessage(false, "apptrash", error = code(e, "apptrash"), ids = emptyList())
+                })
+                is PhoneFilesRules.Write.Restore -> answer(try {
+                    val (paths, why) = PhoneFilesWrite.restore(app, w)
+                    PhoneFilesRules.doneMessage(paths.isNotEmpty(), "restore", paths.firstOrNull(), paths.size, if (paths.isNotEmpty()) why else why.ifEmpty { "write" })
+                } catch (e: Exception) {
+                    PhoneFilesRules.doneMessage(false, "restore", error = code(e, "restore"))
+                })
+                is PhoneFilesRules.Write.Purge -> answer(try {
+                    val (n, why) = PhoneFilesWrite.purge(app, w)
+                    PhoneFilesRules.doneMessage(n > 0 || (w.all && why.isEmpty()), "purge", count = n, error = why)
+                } catch (e: Exception) {
+                    PhoneFilesRules.doneMessage(false, "purge", error = code(e, "purge"))
                 })
                 is PhoneFilesRules.Write.Trash -> try {
                     if (Build.VERSION.SDK_INT < 30) throw PhoneFilesWrite.Failed("unsupported")
