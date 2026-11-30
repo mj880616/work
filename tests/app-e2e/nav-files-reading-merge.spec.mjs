@@ -188,5 +188,5 @@ for (const features of [[], ['arsenal', 'calls', 'files', 'outside', 'telegram']
   await page.waitForTimeout(800);
   const seen = await page.evaluate(() => [...new Set(window.__menuSeen)]);
   expect(seen).toHaveLength(1);
-  expect(seen[0]).toBe(features.length ? '8:3:outside:3' : '8:1:reading:3'); // NAV-파일안브리핑: 브리핑 룸 칸 없음(메뉴 칸 8, [메뉴] 창 3)
+  expect(seen[0]).toBe(features.length ? '7:3:outside:2' : '7:1:reading:2'); // NAV-파일안브리핑: 브리핑 룸 칸 없음 · NAV-잊지말기홈맨아래: 잊지 말기 칸 없음(메뉴 칸 7, [메뉴] 창 2)
 });
