@@ -14,6 +14,7 @@ import java.util.concurrent.Executors
 /**
  * FILES-통합 3-③(S49-51, 명진 결정 H-1·H-3): [파일] '이 폰' 쓰기(규칙은 PhoneFilesRules 쓰기 절). 화면이 사람이 누른 것만 confirm:true로 보낸다.
  * - 새 폴더·이름 바꾸기: 뿌리 안·막힌 곳 밖만. 같은 이름이 있으면 하지 않는다(exists).
+ * - 폴더 [삭제](PHONE-폴더휴지통, 0.5.35): 폴더째 앱 휴지통(PhoneAppTrash, renameTo 한 번)·복구·영구 삭제(휴지통 칸만)·30일 뒤 비움.
  * - 휴지통: 파일만, 안드로이드 휴지통. 사진·동영상·음악은 그 모음 주소로 MediaStore.createTrashRequest(시스템 확인 창, '미디어 관리 허용'이면 바로),
  *   문서·PDF 같은 나머지는 '모든 파일 접근'으로 IS_TRASHED=1(S53-7, 0.5.4 — 확인 창이 Files 주소를 받지 않음). 영구 삭제는 없다.
  * - 클라우드 → 폰 받기: 받을 폴더의 숨긴 임시 파일에 쓰고, 크기가 맞으면 번호 붙인 이름(덮어쓰기 없음)으로 바꾼다. 실패·그만두기 = 임시 파일 지움.
@@ -127,6 +128,95 @@ object PhoneFilesWrite {
             if (r.gone) gone++ else if (why.isEmpty()) why = r.why
         }
         return gone to why
+    }
+
+    // ── 앱 휴지통(PHONE-폴더휴지통, 0.5.35): 폴더째 옮기기·복구·영구 삭제. 규칙은 PhoneAppTrash(JVM 시험). ──
+
+    private fun tag(): String = ByteArray(4).also(random::nextBytes).joinToString("") { "%02x".format(it) }
+
+    /** 고른 폴더마다 폴더째 앱 휴지통으로(renameTo 한 번). 답 = 옮긴 칸 id들, 못 한 까닭(첫 하나). */
+    fun appTrash(context: Context, op: PhoneFilesRules.Write.AppTrash): Pair<List<String>, String> {
+        need()
+        val ids = ArrayList<String>()
+        var why = ""
+        for (p in op.paths) {
+            try {
+                val f = PhoneFilesRules.resolve(root(), p) ?: throw PhoneAppTrash.Failed("blocked")
+                if (!f.exists()) throw PhoneAppTrash.Failed("not_found")
+                val item = PhoneAppTrash.put(root(), f, System.currentTimeMillis(), tag())
+                ids.add(item.id)
+                rescan(context, f, File(File(PhoneAppTrash.home(root()), item.id), item.name))
+            } catch (e: PhoneAppTrash.Failed) {
+                if (why.isEmpty()) why = e.code
+            }
+        }
+        return ids to why
+    }
+
+    /** 앱 휴지통 칸을 원래 자리로. 답 = 복구한 경로들, 못 한 까닭(첫 하나). */
+    fun restore(context: Context, op: PhoneFilesRules.Write.Restore): Pair<List<String>, String> {
+        need()
+        val done = ArrayList<String>()
+        var why = ""
+        for (id in op.ids) {
+            try {
+                val e = PhoneAppTrash.entryOf(root(), id) ?: throw PhoneAppTrash.Failed("not_found")
+                val before = PhoneAppTrash.read(root(), id) ?: throw PhoneAppTrash.Failed("not_found")
+                val from = File(e, before.name)
+                val rel = PhoneAppTrash.restore(root(), id)
+                done.add(rel)
+                rescan(context, from, File(root().canonicalFile, rel))
+            } catch (e: PhoneAppTrash.Failed) {
+                if (why.isEmpty()) why = e.code
+            }
+        }
+        return done to why
+    }
+
+    /** 영구 삭제(휴지통 칸만, 사람이 확인한 것만). all = 모두 비우기. 답 = 지운 칸 수, 못 한 까닭. */
+    fun purge(context: Context, op: PhoneFilesRules.Write.Purge): Pair<Int, String> {
+        need()
+        val ids = if (op.all) PhoneAppTrash.list(root()).map { it.id } else op.ids
+        var n = 0
+        var why = ""
+        val gone = ArrayList<String>()
+        for (id in ids) {
+            try {
+                gone.addAll(PhoneAppTrash.purge(root(), id))
+                n++
+            } catch (e: PhoneAppTrash.Failed) {
+                if (why.isEmpty()) why = e.code
+            }
+        }
+        scanPaths(context, gone)
+        return n to why
+    }
+
+    /** 휴지통 목록. 먼저 30일 지난 칸을 비운다(사용자 결정 '30일 뒤 자동 비움'). 권한이 없으면 빈 목록. */
+    fun trashList(context: Context): String {
+        val now = System.currentTimeMillis()
+        if (!PhoneFiles.granted()) return PhoneAppTrash.listMessage(emptyList(), now)
+        scanPaths(context, PhoneAppTrash.sweep(root(), now))
+        return PhoneAppTrash.listMessage(PhoneAppTrash.list(root()), now)
+    }
+
+    /** 앱이 켜질 때·파일 화면을 열 때: 30일 지난 칸만 비운다(답 없음). */
+    fun sweep(context: Context) {
+        if (!PhoneFiles.granted()) return
+        try {
+            scanPaths(context, PhoneAppTrash.sweep(root(), System.currentTimeMillis()))
+        } catch (e: Exception) {
+            log("apptrash-sweep", e)
+        }
+    }
+
+    private fun scanPaths(context: Context, paths: List<String>) {
+        for (part in paths.chunked(500)) {
+            try {
+                MediaScannerConnection.scanFile(context.applicationContext, part.toTypedArray(), null, null)
+            } catch (_: Exception) {
+            }
+        }
     }
 
     /**

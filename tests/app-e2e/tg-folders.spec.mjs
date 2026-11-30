@@ -30,6 +30,9 @@ async function openTelegram(page,width){
 }
 const rd=(view,key)=>view.locator(`[data-tg-rd="${key}"]`);
 const keys=view=>view.locator('[data-tg-rd]').evaluateAll(els=>els.map(e=>e.dataset.tgRd));
+// 누르거나 저장한 뒤 목록은 서버 답을 받은 다음 다시 그려진다. 바뀐 뒤 목록은 한 번 읽지 않고 그 모양이 될 때까지 본다
+// (요청이 나간 것만 보고 바로 읽으면 바쁜 CI에서 답 전 목록을 읽는다 — STAB-흔들림공통 1130).
+const expectKeys=(view,want)=>expect.poll(()=>keys(view)).toEqual(want);
 // 손가락 움직임은 터치 포인터 이벤트로 흉내 낸다(옛 카드 밀기 시험과 같은 방식). fromX: 줄 왼쪽에서의 가로 위치.
 async function drag(page,locator,fromX,dx,dy=0,{steps=8,startAt=null}={}){
  const box=await locator.boundingBox();const hx=box.x+fromX,y=box.y+box.height/2,x=startAt??hx;
@@ -56,10 +59,10 @@ test('폴더 칸 줄: [전체][폴더][+ 폴더][보관함 n], 모든 방 선택
  await expect(row.locator('[data-tg-folder=""]')).toHaveAttribute('aria-pressed','true');
  expect(await keys(view)).toEqual([A6,B6,A5,B3]);
  await row.getByRole('button',{name:'가상 업무'}).tap();
- expect(await keys(view)).toEqual([B6,B3]);
+ await expectKeys(view,[B6,B3]);
  await expect(row.getByRole('button',{name:'가상 업무'})).toHaveAttribute('aria-pressed','true');
  await row.locator('[data-tg-folder=""]').tap();
- expect(await keys(view)).toEqual([A6,B6,A5,B3]);
+ await expectKeys(view,[A6,B6,A5,B3]);
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
  expect(f.errors).toEqual([]);
 });
@@ -139,7 +142,7 @@ test('[폴더로]: 폴더 목록·새 폴더, 선택하면 그 방이 폴더로 
  expect(rpc(f,'app_feed_room_set')[0].body).toEqual({p_room_key:'room-a',p_folder:F.work,p_archived:false});
  await expect(view.locator('[data-tg-undobar]')).toContainText("'가상 업무'에 넣었어요");
  await view.locator('.feed-chiprow').getByRole('button',{name:'가상 업무'}).tap();
- expect(await keys(view)).toEqual([A6,B6,A5,B3]);
+ await expectKeys(view,[A6,B6,A5,B3]);
  // 이미 들어 있으면 체크와 [폴더에서 빼기].
  await openLeft(page,view,A6);
  await cellOf(view,'folder').tap();
@@ -264,7 +267,7 @@ test('PC 1280: 줄 위에 올리면 ⋯, ⋯와 오른쪽 클릭 모두 [폴더�
  await rd(view,A6).hover();await more.click();
  await menu.getByRole('button',{name:'보관',exact:true}).click();
  await expect.poll(()=>rpc(f,'app_feed_room_set').length).toBe(1);
- expect(await keys(view)).toEqual([B6,B3]);
+ await expectKeys(view,[B6,B3]);
  expect(f.errors).toEqual([]);
 });
 });

@@ -17,7 +17,7 @@
 
 import {GIROK_WORDS} from './girok-words.mjs';
 
-const ALL_MENU = Object.freeze(['home', 'basket', 'read', 'calendar', 'note', 'files', 'brief', 'team', 'photos']); // S71-61: 'hwp'는 메뉴가 아니다(노트 안 화면, views에는 그대로). NAV-조직사업합침: 'meetings'는 메뉴가 아니다([조직·사업] 'team' 안 큰 탭). NAV-파일·읽기합침: 자료실·저장한 글·읽을 거리·아스날은 [파일]·[읽기] 안 하위 줄, 통화·텔레그램은 내 프로필 줄(views에는 그대로)
+const ALL_MENU = Object.freeze(['home', 'basket', 'read', 'calendar', 'note', 'files', 'team', 'photos']); // NAV-파일안브리핑: 'brief'는 메뉴가 아니다([파일] 안 하위 줄, views에는 그대로). S71-61: 'hwp'는 메뉴가 아니다(노트 안 화면, views에는 그대로). NAV-조직사업합침: 'meetings'는 메뉴가 아니다([조직·사업] 'team' 안 큰 탭). NAV-파일·읽기합침: 자료실·저장한 글·읽을 거리·아스날은 [파일]·[읽기] 안 하위 줄, 통화·텔레그램은 내 프로필 줄(views에는 그대로)
 const ALL_VIEWS = Object.freeze(['home', 'basket', 'reading', 'calendar', 'tasks', 'diary', 'projects', 'library', 'files', 'meetings', 'team', 'weekly', 'hwp', 'profile', 'updates', 'whatsnew', 'help', 'lock', 'feedback', 'signups', 'search', 'photos', 'brief', 'calls', 'telegram', 'arsenal', 'outside']);
 // 기록+에서 빠지는 것(계획 '남기는 것 / 빼는 것'): News·브리핑 룸·아스날, 통화·텔레그램(원래 운영자 전용).
 const GIROK_OFF = Object.freeze(['outside', 'brief', 'arsenal', 'calls', 'telegram']);

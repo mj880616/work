@@ -92,8 +92,8 @@ const newStandard=p=>p.evaluate(()=>{
   const s=getComputedStyle(e),text=[...e.childNodes].some(n=>n.nodeType===3&&n.textContent.trim());
   // LIB-목록간격(2026-10-23 사용자 확정 11:02): 자료실 트리의 맨 위 단 이름(프로젝트·'프로젝트 없음')만 굵게(700) — 두 가지 굵기 기준의 유일한 예외.
   // UI-보기탭한모양(S52-17, 시안 승인): 보기 바꾸기 탭의 고른 칸만 굵게(--ds-weight-strong) — 두 번째 예외.
-  // ORG-탭안보기메뉴(2026-11-29): PC 켜진 큰 탭은 이름 칸(.orgbiz-name)이 그 굵은 글자이고, 옆 지금 보기 이름은 굵지 않게(400).
-  if(text&&!['400','500'].includes(s.fontWeight)&&!(s.fontWeight==='700'&&e.matches('summary[data-lu-top] > .lu-node-name'))&&!(s.fontWeight==='600'&&e.matches('.ds-seg button.ds-seg-btn:is([aria-pressed="true"],[aria-selected="true"],[aria-checked="true"]), .ds-seg button.ds-seg-btn[aria-pressed="true"] > .orgbiz-name')))bad.push([e.tagName,e.className,s.fontWeight].join(' '));
+  // ORG-탭안보기메뉴(#3374): PC 큰 탭은 고른 칸 글자가 칸 안 span(탭 이름·보기 이름 폭 잡기)에 있다 — 고른 칸 안 글자도 같은 예외(보기 이름 자체는 보통 굵기).
+  if(text&&!['400','500'].includes(s.fontWeight)&&!(s.fontWeight==='700'&&e.matches('summary[data-lu-top] > .lu-node-name'))&&!(s.fontWeight==='600'&&e.closest('.ds-seg button.ds-seg-btn:is([aria-pressed="true"],[aria-selected="true"],[aria-checked="true"])')))bad.push([e.tagName,e.className,s.fontWeight].join(' '));
   if(e.matches('button.primary,button.secondary,button.mini,.filter-chips button')&&!e.matches('.icon-btn,.chip-rows-more,#newEventBtn,#newTaskBtn,#newProjectBtn,#newDocumentBtn,#newMeetingBtn,#reportRecordBtn,#phoneRecordBtn,.calendar-toolbar *')&&(innerWidth>760||!e.matches('.so-add-link,[data-sp-new],.lb-add'))/* BIZ-위쪽정돈PC(11/09): 사업 보고 [+]·[녹음]은 모든 폭 작은 아이콘(글자 없음) */){
    // UI-버튼크기: 필터 칩·보조 버튼([분류 수정])은 32px. UI-버튼전수조사: 채운 버튼은 36px, 나머지 버튼도 32px.
    // UI-칩줄두줄(2026-10-31): 칩 줄의 칩은 26px·12px.
