@@ -109,9 +109,8 @@ for(const width of [412,344,690]){
   test(`${width}px 폰 틀: 자판이 올라오면 하단 탭과 함께 줄도 숨고, 내리면 돌아온다`,async({page})=>{
     await fixture(page,{width,...two()});
     await expect(line(page)).toBeVisible();
-    // 홈에서 입력칸에 쓰는 중(자판 감지는 accessibility-dialog.js 한 곳 — 쓰는 칸이 포커스를 가지면 됨).
-    await page.evaluate(()=>{const i=document.createElement('input');i.id='kbProbe';document.querySelector('#homeView').prepend(i);});
-    await page.locator('#kbProbe').focus();
+    // 홈 '오늘 한 일' 입력칸에 쓰는 중(자판 감지는 accessibility-dialog.js 한 곳).
+    await page.locator('#homeView #journalLineInput').focus();
     await keyboard(page,true);
     await expect(page.locator('body')).toHaveClass(/kptu-mobile-keyboard/);
     await expect(page.locator('.mobile-tabs')).toBeHidden();
