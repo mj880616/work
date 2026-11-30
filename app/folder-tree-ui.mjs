@@ -35,8 +35,9 @@ export function ftIconHtml({color = null, open = false, className = 'ft-ico'} = 
 export const ftDepth = depth => folderIndent(depth);
 
 // ⋯ 버튼(줄 오른쪽). attr: 그 화면이 메뉴를 여는 data 이름과 값({'data-nx-folder-more': id}), label: 읽기 프로그램 이름.
-export function ftMoreButtonHtml({attrs = {}, label = '메뉴', className = ''} = {}) {
-  return `<button type="button" class="ft-btn ft-dots${className ? ' ' + className : ''}"${attrsHtml(attrs)} aria-label="${esc(label)}" aria-haspopup="true" aria-expanded="false">${MORE_DOTS}</button>`;
+// expanded: 그 화면이 메뉴를 자기 안에 그려 열림 상태를 아는 경우(이 폰 휴지통 시트)만 true.
+export function ftMoreButtonHtml({attrs = {}, label = '메뉴', className = '', expanded = false} = {}) {
+  return `<button type="button" class="ft-btn ft-dots${className ? ' ' + className : ''}"${attrsHtml(attrs)} aria-label="${esc(label)}" aria-haspopup="true" aria-expanded="${expanded ? 'true' : 'false'}">${MORE_DOTS}</button>`;
 }
 
 // 줄 단추(.ft-main) 하나 — 폴더 줄·항목 줄이 같이 쓴다(모양은 folder-tree.css .ft-main 한 곳). attrs: 이미 만든 속성 글자, inner: 안 HTML.

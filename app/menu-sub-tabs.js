@@ -6,6 +6,7 @@
 // 라우터가 칸을 보이는 바로 그 일 안(kptu:view-changed)에서 줄을 맞추므로 칸이 보일 때 줄은 이미 최종 모양이다(늦게 생기거나 항목 수가 바뀌지 않음).
 // 서버 기능 목록은 loader-v2.js가 첫 그리기 전에 받아 둔 답(고친 이름 약속과 같은 답)을 쓴다. 없으면 null = 빼지 않음(org-biz-tabs.js와 같은 규칙).
 import {ITEMS, subsOf} from './menu-model.mjs';
+import {bindTabSwipe} from './tab-swipe.js';
 
 const boot = globalThis.__KPTU_CUSTOM_WORDS__;
 const got = boot && typeof boot.then === 'function' ? await boot.catch(() => null) : null;
@@ -20,7 +21,11 @@ const GROUPS = ITEMS.filter(item => item.sub).map(item => {
   return {id: item.id, label: item.label, tabs};
 }).filter(group => group.tabs.length > 1);
 const groupOf = view => GROUPS.find(group => group.tabs.some(tab => tab.view === view)) || null;
-const PANEL = {files: 'filesView', library: 'libraryView', outside: 'outsideView', reading: 'readingView', arsenal: 'arsenalView'};
+// NAV-파일안브리핑: [브리핑 룸](brief) 칸 #briefView는 brief-room.js가 처음 열 때 만든다 — 라우터가 그 칸을 보이는 일 안에서 줄을 맞추므로 그때는 이미 있다.
+const PANEL = {files: 'filesView', library: 'libraryView', brief: 'briefView', outside: 'outsideView', reading: 'readingView', arsenal: 'arsenalView'};
+// 좌우 밀기로 옆 하위 탭(NAV-파일안브리핑 "좌우 스와이프로 탭 이동"): [파일] 칸만. [읽기]의 읽을 거리·저장한 글은 화면 자기 보기 줄 밀기가 이미 있어 겹치므로 붙이지 않는다.
+const SWIPE_GROUPS = new Set(['files']);
+const stepIn = (view, dir) => { const tabs = groupOf(view)?.tabs || [], at = tabs.findIndex(tab => tab.view === view); return at < 0 ? null : tabs[at + dir]?.view || null; };
 
 /** 줄 안쪽 단추들(시험이 같은 글자를 본다). */
 export const tabsHtml = (group, current) => group.tabs.map(tab => `<button type="button" class="ds-seg-btn" data-view="${esc(tab.view)}" aria-pressed="${tab.view === current}">${esc(tab.label)}</button>`).join('');
@@ -30,6 +35,7 @@ function place(view = window.KPTURouter?.current) {
   if (!PHONE.matches) { document.querySelectorAll('#appView [data-menu-sub-tabs]').forEach(el => el.remove()); return; }
   const group = groupOf(view), panel = document.getElementById(PANEL[view] || '');
   if (!group || !panel) return;
+  if (SWIPE_GROUPS.has(group.id)) bindTabSwipe(panel, () => (window.KPTURouter?.current === view && PHONE.matches ? view : null), stepIn);
   let strip = panel.querySelector(':scope > [data-menu-sub-tabs]');
   if (!strip) {
     strip = document.createElement('div');

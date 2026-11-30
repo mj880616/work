@@ -8,15 +8,24 @@
 //  - 원드라이브: 개인 계정 휴지통 목록을 주는 Graph API가 없어 목록 대신 [원드라이브 휴지통 열기](원드라이브 웹, 새 창) 한 줄.
 //    사진에서 지운 사진은 원드라이브 '.WORK ON+ 휴지통' 폴더에 있으므로 그 폴더가 보이면 [그 폴더 열기].
 //  - 휴지통 비우기(통째로)와 원드라이브 영구 삭제는 없다(서버 함수에 그 길이 없음 — 시험이 문자열로 막음). 기기 저장 없음.
+//  - 이 폰(PHONE-폴더휴지통, 사용자 결정 2026-11-30 시안 ②③, 폰 앱 0.5.35+): 이 폰 상자 맨 아래 '휴지통 n' → 같은 아래 시트에 앱 휴지통 목록.
+//    줄 = 폴더 이름 + 흐린 둘째 줄 '원래 자리 · n개 · n일 남음' + [복구] + ⋯([원래 자리로 복구]·[영구 삭제] 확인 한 번), 머리 [모두 비우기](확인 한 번).
+//    목록·복구·영구 삭제는 폰 앱 다리(phone-files.js)만 — 서버로 나가지 않는다. 앱이 30일 지난 칸을 비운 뒤 목록을 준다.
 import {sizeText, dayText} from './files-model.mjs';
 import {notify, askConfirm} from './small-notice.js';
 import {waitHtml, failHtml, emptyHtml} from './wait-state.js';
 import {partStyles} from './part-styles.js';
 import {trashRowHtml, trashListOpen, trashPickHeadHtml, trashPickBarHtml, bindTrashPick} from './trash-row.js';
+import {phoneTrashSub} from './phone-files-model.mjs';
+import {ftMoreButtonHtml} from './folder-tree-ui.mjs';
 await partStyles('folder-dest-sheet');
 
 const FN = '/functions/v1/cloud-files';
-const NAME = {gd: '구글 드라이브', od: '원드라이브'};
+const NAME = {gd: '구글 드라이브', od: '원드라이브', ph: '이 폰'};
+export const PHONE_TRASH_HEAD_NOTE = '삭제한 폴더는 30일 뒤 비워요.';
+export const PHONE_EMPTY_LABEL = '모두 비우기';
+export const PHONE_RESTORE_LABEL = '복구';
+export const PHONE_RESTORE_MENU = '원래 자리로 복구';
 const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
 export const GD_TRASH_NOTE = '내 드라이브에서 직접 삭제한 것만 보여요. 폴더째 삭제한 파일은 그 폴더 줄 하나로 보여요.';
 export const OD_TRASH_NOTE = '원드라이브 휴지통 목록은 원드라이브 웹에서만 볼 수 있어요.';
@@ -40,7 +49,7 @@ function ensure() {
   box.setAttribute('data-fx-trash-sheet', '');
   box.setAttribute('aria-labelledby', 'fxTrashTitle');
   document.body.append(box);
-  pick = bindTrashPick(box, {order: () => (st?.items || []).map(x => x.id), onChange: () => paint(), layer: 'files-trash-pick', enabled: () => !!st && !st.busy});
+  pick = bindTrashPick(box, {order: () => (st?.items || []).map(x => x.id), onChange: () => paint(), layer: 'files-trash-pick', enabled: () => !!st && !st.busy && st.source !== 'ph'});
   box.addEventListener('cancel', e => { e.preventDefault(); if (pick?.select.active) { pick.select.stop(); paint(); return; } close(); });
   box.addEventListener('pointerdown', e => {
     if (e.target !== box) return;
@@ -59,8 +68,34 @@ function footHtml() {
   if (st.source !== 'gd') return '';
   return st.next ? `<button type="button" class="fx-btn" data-fx-trash-more${st.loading ? ' disabled' : ''}>더 보기</button>` : '';
 }
+// 이 폰 휴지통 줄(시안 ②): 이름 + 흐린 둘째 줄 + [복구] + ⋯. ⋯를 누르면 그 줄 바로 아래 작은 메뉴(시안 ③ [원래 자리로 복구]·[영구 삭제]).
+// 메뉴는 이 시트(맨 위 겹 dialog) 안에 그린다 — 바깥 공용 줄 메뉴(#rowMenu)는 시트 아래 겹이라 누를 수 없다.
+// 단추 크기(검증 판정 남은 문제 2026-11-30): ⋯는 폴더 줄 공용 ⋯(folder-tree-ui ftMoreButtonHtml, 누르는 범위 44px), [복구]·[모두 비우기]·메뉴 줄은
+//   공용 글자 버튼(row-act, 누르는 범위 44px)에 폴더 줄 글자 크기(folder-tree.css --ft-font — 줄 크기 단계를 따라감)를 쓴다(folder-dest-sheet.css .fx-ptr-btn).
+function phoneMenuHtml(it) {
+  return `<div class="fx-ptr-menu" role="menu" aria-label="${esc(it.name)} 메뉴" data-ptr-menu="${esc(it.id)}">`
+    + `<button type="button" role="menuitem" class="row-act fx-ptr-btn" data-ptr-restore="${esc(it.id)}">${PHONE_RESTORE_MENU}</button>`
+    + `<button type="button" role="menuitem" class="row-act fx-ptr-btn fx-ptr-danger" data-ptr-purge="${esc(it.id)}">영구 삭제</button></div>`;
+}
+function phoneRowHtml(it) {
+  const off = st.busy ? ' disabled' : '', open = st.menu === it.id;
+  return `<div class="tr-row fx-ptr-row" role="listitem" data-tr-row="${esc(it.id)}"><span class="tr-main fx-ptr-main"><span class="tr-name">${esc(it.name)}</span>`
+    + `<span class="fx-ptr-sub" data-fx-ptr-sub>${esc(phoneTrashSub(it))}</span></span>`
+    + `<button type="button" class="row-act fx-ptr-btn" data-ptr-restore="${esc(it.id)}"${off}>${PHONE_RESTORE_LABEL}</button>`
+    + ftMoreButtonHtml({attrs: {'data-ptr-more': it.id, 'data-ctx': 'off', disabled: !!st.busy}, label: `${it.name} 메뉴`, className: 'fx-ptr-more', expanded: open})
+    + '</div>' + (open && !st.busy ? phoneMenuHtml(it) : '');
+}
+function paintPhone() {
+  const items = st.items || [];
+  const empty = items.length ? `<button type="button" class="row-act fx-ptr-btn fx-ptr-empty" data-ptr-empty${st.busy ? ' disabled' : ''}>${PHONE_EMPTY_LABEL}</button>` : '';
+  const head = `<div class="fx-dest-h"><span id="fxTrashTitle">${esc(NAME.ph)} 휴지통</span>${empty}<button type="button" class="mini" data-fx-trash-close aria-label="닫기">✕</button></div>`;
+  const list = st.failed ? failHtml({retry: 'data-fx-trash-retry', text: st.failed}) : !st.items ? waitHtml({rows: 3})
+    : items.length ? trashListOpen('이 폰 휴지통', false) + items.map(phoneRowHtml).join('') + '</div>' : emptyHtml('휴지통이 비어 있어요');
+  box.innerHTML = head + `<p class="fx-dest-note">${esc(PHONE_TRASH_HEAD_NOTE)}</p><div class="fx-dest-tree fx-trash-list">${list}</div>`;
+}
 function paint() {
   if (!st || !box) return;
+  if (st.source === 'ph') { paintPhone(); return; }
   const head = `<div class="fx-dest-h"><span id="fxTrashTitle">${esc(NAME[st.source])} 휴지통</span><button type="button" class="mini" data-fx-trash-close aria-label="닫기">✕</button></div>`;
   if (st.source === 'od') {
     const photo = st.odPhotoTrash ? `<button type="button" class="fx-btn" data-fx-trash-odfolder>${esc(OD_PHOTO_TRASH)} 폴더 열기</button>` : '';
@@ -144,11 +179,70 @@ async function purge(ids, anchor) {
   else notify(`영구 삭제하지 못했어요: ${error || '휴지통에서 이미 빠졌거나 삭제할 수 없는 항목이에요'}`, {error: true, record: false});
   paint();
 }
+// ---------- 이 폰 앱 휴지통(폰 앱 다리) ----------
+async function phoneLoad() {
+  const s = st;
+  if (!s || s.loading) return;
+  s.loading = true; s.failed = ''; paint();
+  const d = await s.phone.trashList();
+  if (st !== s) return;
+  s.loading = false;
+  if (d) { s.items = d.items; void s.onChanged?.({list: d}); } else s.failed = '폰 휴지통을 읽지 못했어요';
+  paint();
+}
+// 원래 자리로 복구(같은 이름이 있으면 앱이 '이름 (2)'). 목록·나무·그 폴더를 다시 그린다.
+async function phoneRestore(id) {
+  const s = st;
+  if (!s || s.busy) return;
+  const it = (s.items || []).find(x => x.id === id);
+  if (!it) return;
+  s.busy = true; paint();
+  const d = await s.phone.op({op: 'restore', ids: [id]});
+  if (st !== s) return;
+  s.busy = false;
+  if (d.ok) {
+    s.items = (s.items || []).filter(x => x.id !== id);
+    notify(`'${d.path ? d.path.slice(d.path.lastIndexOf('/') + 1) : it.name}' 폴더를 원래 자리로 복구했어요`, {record: false});
+    try { await s.onChanged?.({restored: d.path ? [d.path] : []}); } catch { /* 다음 읽기가 맞춘다 */ }
+  } else notify(`복구하지 못했어요: ${s.errorText?.(d.error) || '다시 해 주세요'}`, {error: true, record: false});
+  paint();
+}
+// 영구 삭제(칸 하나 또는 모두 비우기): '되돌릴 수 없어요' 확인 한 번 뒤에만. 앱은 휴지통 칸(id)만 지운다.
+async function phonePurge(ids, anchor, {all = false} = {}) {
+  const s = st;
+  if (!s || s.busy) return;
+  const picked = all ? s.items || [] : ids.map(id => (s.items || []).find(x => x.id === id)).filter(Boolean);
+  if (!picked.length) return;
+  const ask = all ? {text: `휴지통 ${picked.length}개를 모두 비울까요?`, note: `폴더 안 파일도 함께 삭제돼요. ${PURGE_NOTE}`} : purgeAskText(picked.map(x => ({...x, is_folder: true})));
+  if (!(await askConfirm(anchor, {text: ask.text, note: ask.note, ok: all ? PHONE_EMPTY_LABEL : '영구 삭제', danger: true})) || st !== s || s.busy) return;
+  s.busy = true; paint();
+  const d = await s.phone.op(all ? {op: 'purge', all: true} : {op: 'purge', ids: picked.map(x => x.id)});
+  if (st !== s) return;
+  s.busy = false;
+  if (d.ok || d.count) notify(`${d.count}개를 영구 삭제했어요${d.error ? ' · 일부는 못 했어요' : ''}`, {error: !!d.error, record: false});
+  else notify(`영구 삭제하지 못했어요: ${s.errorText?.(d.error) || '다시 해 주세요'}`, {error: true, record: false});
+  paint();
+  await phoneLoad();
+}
+function phoneMenu(b) {
+  const id = b.dataset.ptrMore;
+  st.menu = st.menu === id ? null : id;
+  paint();
+  box.querySelector(`[data-ptr-menu="${CSS.escape(id)}"] button`)?.focus({preventScroll: true});
+}
 function onClick(e) {
   const b = e.target.closest?.('button,a');
   if (!b || !st) return;
   if (b.disabled) return;
   if (b.matches('[data-fx-trash-close]')) { close(); return; }
+  if (st.source === 'ph') {
+    if (b.matches('[data-fx-trash-retry]')) { void phoneLoad(); return; }
+    if (b.matches('[data-ptr-restore]')) { st.menu = null; void phoneRestore(b.dataset.ptrRestore); return; }
+    if (b.matches('[data-ptr-purge]')) { const id = b.dataset.ptrPurge; st.menu = null; paint(); void phonePurge([id], box.querySelector(`[data-ptr-more="${CSS.escape(id)}"]`)); return; }
+    if (b.matches('[data-ptr-more]')) { phoneMenu(b); return; }
+    if (b.matches('[data-ptr-empty]')) { void phonePurge([], b, {all: true}); return; }
+    return;
+  }
   if (b.matches('[data-fx-trash-retry]')) { void load(); return; }
   if (b.matches('[data-fx-trash-more]')) { void load(true); return; }
   if (b.matches('[data-tr-restore]')) { void restore([b.dataset.trRestore]); return; }
@@ -169,6 +263,19 @@ export function openCloudTrash({source, anchor = null, onRestored = null, errorT
   try { if (!box.open) box.showModal(); } catch { box.setAttribute('open', ''); }
   layer ||= window.KPTURouter?.layer?.open('files-trash', {reopen: () => paint(), close: () => { layer = null; close({fromBack: true}); return true; }}) || null;
   void load();
+  box.querySelector('[data-fx-trash-close]')?.focus({preventScroll: true});
+}
+// 이 폰 앱 휴지통 창. phone: phone-files.js 다리, data: 나무가 이미 받은 목록 {days, items}(있으면 바로 그림 — 화면 열 때 한 번에),
+// onChanged({list}|{restored}): 나무 '휴지통 n'·복구한 폴더 다시 그리기, errorText(code): 다리 실패 글.
+export function openPhoneTrash({anchor = null, phone, data = null, onChanged = null, errorText = null}) {
+  if (!phone) return;
+  if (st) close({silent: true});
+  ensure();
+  st = {source: 'ph', anchor, phone, onChanged, errorText, items: data?.items ? [...data.items] : null, busy: false, loading: false, failed: '', menu: null};
+  paint();
+  try { if (!box.open) box.showModal(); } catch { box.setAttribute('open', ''); }
+  layer ||= window.KPTURouter?.layer?.open('files-trash', {reopen: () => paint(), close: () => { layer = null; close({fromBack: true}); return true; }}) || null;
+  void phoneLoad(); // 나무가 받아 둔 목록을 먼저 그리고, 남은 날을 다시 맞춘다(줄 수가 같으면 모양은 그대로)
   box.querySelector('[data-fx-trash-close]')?.focus({preventScroll: true});
 }
 export const cloudTrashOpen = () => !!st;
