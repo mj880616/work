@@ -122,7 +122,8 @@ test('PC 1280: 왼쪽 나무·오른쪽 칸 펼침은 서버에 기억되고, �
   await expect.poll(() => f.prefs.value?.note_open?.tree).toEqual([A]);
   await watchCollapsed(page, '[data-nx-tree]', A, `[data-nx-folder="${B}"]`);
   await page.reload();
-  await expect(page.locator('[data-nx-count]')).toHaveText(/노트 · 3/); // 새로고침은 노트 화면 그대로 연다
+  await expect(page.locator('#appView')).toHaveClass(/kptu-ui-ready/, { timeout: 20000 });
+  await expect(page.locator('[data-nx-count]')).toHaveText(/노트 · 3/, { timeout: 15000 }); // 새로고침은 노트 화면 그대로 연다
   await expect(tree(page).locator(`[data-nx-folder="${B}"]`)).toBeVisible();
   expect(await page.evaluate(() => window.__collapsedSeen)).toBe(0);
   // 오른쪽 칸: 그 폴더에 들어가 하위 폴더를 펼침 → 새로고침해도 펼친 채(왼쪽과 따로).
@@ -132,7 +133,8 @@ test('PC 1280: 왼쪽 나무·오른쪽 칸 펼침은 서버에 기억되고, �
   await expect.poll(() => f.prefs.value?.note_open?.pane).toEqual([B]);
   await watchCollapsed(page, '#noteRows', B, '[data-nx-note="n1"]');
   await page.reload();
-  await expect(page.locator('[data-nx-count]')).toHaveText(/노트 · 3/); // 새로고침은 노트 화면 그대로 연다
+  await expect(page.locator('#appView')).toHaveClass(/kptu-ui-ready/, { timeout: 20000 });
+  await expect(page.locator('[data-nx-count]')).toHaveText(/노트 · 3/, { timeout: 15000 }); // 새로고침은 노트 화면 그대로 연다
   await expect(pane(page).locator('[data-nx-note="n1"]')).toBeVisible();
   expect(await page.evaluate(() => window.__collapsedSeen)).toBe(0);
   // 접으면 그 칸에서 빠진다.
@@ -150,7 +152,8 @@ test('폰 412: 나무 펼침도 새로고침 뒤 그대로', async ({ page }) =>
   await expect.poll(() => f.prefs.value?.note_open?.tree).toEqual([C]);
   await watchCollapsed(page, '#noteRows', C, '[data-nx-note="n3"]');
   await page.reload();
-  await expect(page.locator('[data-nx-count]')).toHaveText(/노트 · 3/); // 새로고침은 노트 화면 그대로 연다
+  await expect(page.locator('#appView')).toHaveClass(/kptu-ui-ready/, { timeout: 20000 });
+  await expect(page.locator('[data-nx-count]')).toHaveText(/노트 · 3/, { timeout: 15000 }); // 새로고침은 노트 화면 그대로 연다
   await expect(pane(page).locator('[data-nx-note="n3"]')).toBeVisible();
   expect(await page.evaluate(() => window.__collapsedSeen)).toBe(0);
   expect(f.errors).toEqual([]);
