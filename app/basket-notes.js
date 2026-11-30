@@ -93,6 +93,7 @@ import { diaryPhotoUrl } from './diary-data.js';
 // S70-21 NOTE-보드탭자리(명진 11/25 "왼쪽은 노트목록이잖아"): 보드 칸 줄은 오른쪽 보드 칸(nbw-main)의 머리 — 판 바로 위, 판과 같은 왼쪽 끝.
 //   왼쪽 노트 목록 칸 위에는 아무것도 없다(목록은 '노트 목록' 머리부터). 전체 화면에서도 보드 칸 줄은 판 위에 함께 있다.
 import { createNoteBoards } from './note-boards.js';
+import { readNoteOpen, noteOpenValue } from './note-open-model.mjs'; // NOTE-펼침기억
 // S68-38 노트 '보드'(생각 지도): 보드 위 노트 → 노트 연결선(서버 표 app_note_board_links). 읽기·쓰기·화면 모음은 note-board-links-data.js 한 곳.
 import { createBoardLinks } from './note-board-links-data.js';
 import { onBoard } from './note-boards-model.mjs';
@@ -168,6 +169,11 @@ export function mountNotes(host, {esc, rt = window.KPTURuntime, onOpenChange = (
   let folders = [], foldersReady = false, foldersMissing = false, at = null, openSet = new Set(), folderLayer = null;
   // S69-68 UI-오른쪽목록펼치기: PC·폴드 오른쪽 칸(그 폴더 안 하위 폴더 줄)의 펼침은 왼쪽 나무(openSet)와 따로 — 오른쪽에서 펼쳐도 왼쪽은 그대로, 반대도.
   let paneOpen = new Set();
+  // NOTE-펼침기억(2026-11-30 사용자 "새로고침 시 폴더 펼침 여부를 기억하고 그대로였으면 함"): openSet·paneOpen은 서버 view_prefs.note_open에 둔다.
+  // 처음 읽을 때(폴더 표를 받은 뒤, 첫 목록 그리기 전) 받은 설정으로 채워 한 번에 펼친 채 그리고, 그 뒤로는 renderList 끝(keepOpen)이 바뀐 때만 보낸다.
+  // 서버가 아직 이 칸을 모르면(DB 적용 전, 400) 이번 접속만 기억한다(openRefused — 알림 없음, 기기 저장 없음).
+  let openSeeded = false, openSent = '', openRefused = false;
+  window.addEventListener('kptu:view-prefs-rejected', e => { if ((e.detail?.paths || []).includes('note_open')) openRefused = true; });
   // FOLDER-나무새기준(S51-12): 폰 나무에서 'n개 더 보기'를 누른 폴더(OUTSIDE 포함), '최근' 상자 [더보기], 그 폴더만 보기로 가기 전 화면 위치(돌아올 때 그대로).
   // 모두 이번 접속 화면 메모리만(기기에 저장하지 않음).
   let moreSet = new Set(), recentAll = false, treeScroll = null;
@@ -701,7 +707,7 @@ export function mountNotes(host, {esc, rt = window.KPTURuntime, onOpenChange = (
         const title = [...lines[first].trim()].slice(0, 200).join(''), rest = lines.slice(first + 1).join('\n').trim();
         let row;
         try { row = await createNoteDoc({title, raw_text:rest}, rt); } catch (e) { showToast(e?.message || '노트를 만들지 못했어요.'); return; }
-        notes = [...notes.filter(n => n.id !== row.id), row];
+        takeNote(row);
         if (boards.current() !== boardId) { showToast('노트를 만들었어요.'); return; }
         boards.attach([row.id], at);
         const touching = boardLinks.forBoard(boardId).filter(l => !l.pending && (l.from_text === id || l.to_text === id));
@@ -856,6 +862,22 @@ export function mountNotes(host, {esc, rt = window.KPTURuntime, onOpenChange = (
     // 아직 남아 나무 위치를 그만큼 아래로 보고 높이를 짧게 정했고, 바로 뒤 빈 줄을 치워 나무가 올라가도 높이는 다음 그림 틀까지 짧았다
     // (그 사이 나무 아래 끝에 대고 끌면 끝이 아닌 자리라 저절로 굴러가지 않았다 — D3).
     if (followTree) followPane(tree, {top:8, reset:false});
+    keepOpen();
+  }
+  // NOTE-펼침기억: 펼침이 바뀌었으면 서버 보기 설정에 둔다(펼치기·접기·들어가기·옮기기 모두 renderList를 거치므로 여기 한 곳). 보내기 묶음은 view-prefs.js 규칙 그대로.
+  const isFolderId = id => !!folderById(id);
+  function seedOpen() {
+    openSeeded = true;
+    const got = readNoteOpen(viewPrefs.getNoteOpen?.(), isFolderId); // 지운 폴더 id는 여기서 버린다
+    for (const id of got.tree) openSet.add(id);
+    for (const id of got.pane) paneOpen.add(id);
+    openSent = JSON.stringify(noteOpenValue(openSet, paneOpen, isFolderId));
+  }
+  function keepOpen() {
+    if (!loaded || !openSeeded || !foldersReady || openRefused) return;
+    const value = noteOpenValue(openSet, paneOpen, isFolderId), text = JSON.stringify(value);
+    if (text === openSent) return;
+    openSent = text; viewPrefs.setNoteOpen?.(value);
   }
   // NOTE-읽생기아이디어 ② [태그]: 위에 태그 칩(노트 수 많은 순), 아래 고른 태그의 노트(목록 보기와 같은 한 줄). 처음은 가장 많은 태그.
   // S67-48: 칩은 눌러 켜고 끈다 — 여러 개를 켜면 그 태그가 모두 붙은 노트만(그리고). 다 끄면 태그가 하나라도 있는 노트 전부. 폴더와 상관없이 모은다.
@@ -999,6 +1021,7 @@ export function mountNotes(host, {esc, rt = window.KPTURuntime, onOpenChange = (
   async function refresh() {
     if (busy) return;
     const run = ++epoch, owner = scope();
+    if (!loaded) openSeeded = false; // 처음 읽기(또는 계정·작업공간을 바꾼 뒤) — 받은 펼침 설정으로 다시 채운다
     // S71-74 UI-덮어쓰기땜질없애기(사용자 11/26 "노트 탭 누르면 화면 깜빡임 / 옛 화면 위를 현재 화면이 덮어씀"): 읽는 동안 목록 위에
     // '…' 한 줄(글줄 기다림)을 두지 않는다. 그 줄이 최근·폴더 목록을 한 줄 밀었다가 다 읽으면 사라져 목록이 위로 올라붙었다(PR 610 '불러오는 중…' 줄 → PR 1447 '…').
     // 이미 그린 목록이 있으면 그대로 두고 맨 위 막대만(높이 0 — barHtml), 처음 읽을 때는 목록 자리에 회색 빈 줄(waitHtml) — 다 읽으면 그 자리에 목록이 한 번 그려진다.
@@ -1012,6 +1035,7 @@ export function mountNotes(host, {esc, rt = window.KPTURuntime, onOpenChange = (
       notes = result.notes; links = result.links; loaded = true;
       for (const [id, text] of [...lateSent]) if (notes.some(n => n.id === id)) { lateSent.delete(id); void rereadSent(id, text); }
       foldersReady = fold.ready; foldersMissing = !!fold.missing; folders = fold.ready ? fold.folders : foldersFromNames(notes);
+      if (!openSeeded && foldersReady) seedOpen(); // NOTE-펼침기억: 그리기 전에 펼침을 채워 접힌 모양이 한 번도 보이지 않게
       // NAV-새로고침제자리: the folder entered before a reload (?folder=) is entered again once the folders are read.
       if (pendingFolder) { const id = pendingFolder; pendingFolder = null; if (id === OUTSIDE || isPaneAt(id) || folderById(id)) enter(id, {focus:false, picked:false}); else renderList(); } else renderList();
       if (pendingOpen) { const id = pendingOpen; pendingOpen = null; if (notes.some(n => n.id === id)) open(id); }
@@ -1421,11 +1445,10 @@ export function mountNotes(host, {esc, rt = window.KPTURuntime, onOpenChange = (
   // A new note (input [추가] or the write window) goes into the folder named on the input's [폴더 ▾] (addTarget): the folder chip
   // that is shown, unless another one was picked there; the list is read again.
   // From the write window it then opens; from the input the list stays (like an update added in the basket).
+  // NOTE-바로보이기(2026-11-30 사용자 "새로고침 안 해도 방금 추가한 노트가 보였으면 함"): 목록 전체를 다시 읽지 않고 서버가 돌려준 새 줄을
+  // 목록 자료에 넣어(takeNote) 한 번 그린다. 그 노트가 든 폴더는 왼쪽 나무·오른쪽 칸에서 펼쳐 새 줄이 바로 보인다.
   function noteAdded(saved, {open}) {
-    const into = addTarget(), owner = scope();
-    if (into) { void putNewNote(saved, into, owner, open); return; }
-    if (open) pendingOpen = saved.id;
-    void refresh();
+    void putNewNote(saved, addTarget(), scope(), open);
   }
   const closeText = () => textDirty() ? '수정하던 노트를 저장하지 않고 목록으로 돌아갈까요?' : manual.hasDraft() ? '작성 중인 연결 입력을 삭제하고 목록으로 돌아갈까요?' : '';
   // S48-28: 화면 안 버튼·Esc로 닫을 때는 공용 작은 확인창으로 묻는다. 기다리는 사이 다른 노트가 열렸거나 작업이 시작됐으면 그대로 둔다.
@@ -1806,8 +1829,7 @@ export function mountNotes(host, {esc, rt = window.KPTURuntime, onOpenChange = (
     let row = null;
     try { row = await readNoteDoc(id, rt); } catch { repaint(); return; }
     if (owner !== scope() || !loaded) return;
-    if (row) notes = notes.some(n => n.id === id) ? notes.map(n => n.id === id ? {...n, ...row} : n) : [row, ...notes];
-    if (selected?.id === id) selected = notes.find(n => n.id === id) || selected;
+    if (row) takeNote(row, {reveal:!notes.some(n => n.id === id)});
     repaint();
   }
   window.addEventListener(NOTE_IMPORT_EVENT, e => { void syncImported(e.detail?.id, e.detail?.phase); });
@@ -1953,14 +1975,35 @@ export function mountNotes(host, {esc, rt = window.KPTURuntime, onOpenChange = (
     finally { busy = false; renderList(); }
   }
   // A new note written while a folder is entered (or picked on [폴더 ▾]) goes into it (one more metadata write after the save).
-  async function putNewNote(saved, into, owner, open = true) {
+  // 빠른 입력칸 [추가]는 만든 줄 전체를, 큰 창은 id만 넘긴다 — id만 왔으면 그 한 줄만 서버에서 읽는다. 목록을 아직 못 읽었거나 줄을 못 읽으면 전처럼 다시 읽는다.
+  async function putNewNote(saved, into, owner, openIt = true) {
+    let row = saved?.workspace_id ? saved : null, failed = false;
     busy = true;
-    try { await setNoteFolderRef(saved, folderById(into), rt); }
-    catch { if (owner === scope()) folderSay(`노트는 저장했지만 '${folderName(into) || ''}' 폴더에 넣지 못했어요. 노트 ⋯의 [폴더로 옮기기]로 옮겨 주세요.`); }
-    finally { busy = false; }
+    try {
+      if (into) {
+        try { const meta = await setNoteFolderRef(saved, folderById(into), rt); if (row && meta) row = {...row, metadata:meta.metadata, updated_at:meta.updated_at}; }
+        catch { failed = true; }
+      }
+      if (!row && owner === scope()) row = await readNoteDoc(saved.id, rt).catch(() => null);
+    } finally { busy = false; }
     if (owner !== scope()) return;
-    if (open) pendingOpen = saved.id;
-    void refresh();
+    if (failed) folderSay(`노트는 저장했지만 '${folderName(into) || ''}' 폴더에 넣지 못했어요. 노트 ⋯의 [폴더로 옮기기]로 옮겨 주세요.`);
+    if (!row || !loaded) { if (openIt) pendingOpen = saved.id; void refresh(); return; }
+    takeNote(row, {reveal:true});
+    if (openIt) open(row.id);
+    if (!(openIt && selected?.id === row.id && splitOpen())) renderList(); // 두 칸에서 열었으면 open이 이미 한 번 그렸다
+  }
+  // 목록 자료(notes)에 서버 줄 하나를 넣거나 바꾼다 — 새 노트를 목록에 올리는 길은 모두 이것 하나(그리기는 부른 쪽이 한 번).
+  // reveal: 그 노트가 든 폴더까지 왼쪽 나무(openSet)를 펼치고, 오른쪽 칸이 그 위 폴더 안이면 그 사이 하위 폴더(paneOpen)도 펼친다.
+  function takeNote(row, {reveal = false} = {}) {
+    notes = notes.some(n => n.id === row.id) ? notes.map(n => n.id === row.id ? {...n, ...row} : n) : [row, ...notes];
+    if (selected?.id === row.id) selected = notes.find(n => n.id === row.id) || selected;
+    if (lateSent.has(row.id)) { const text = lateSent.get(row.id); lateSent.delete(row.id); void rereadSent(row.id, text); }
+    if (!reveal) return;
+    const fid = folderOf(row), path = fid && fid !== OUTSIDE ? folderPath(folders, fid) : [];
+    for (const f of path) openSet.add(f.id);
+    const below = at && at !== OUTSIDE ? path.findIndex(f => f.id === at) : -1;
+    if (below >= 0) for (const f of path.slice(below + 1)) paneOpen.add(f.id);
   }
   // ---- 선택 모드: [선택]으로 켜고(그 줄이 골라짐), 줄을 누르면 고르기·풀기, Esc·뒤로가기·✕로 끝. ----
   function startSelect(key) {

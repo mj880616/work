@@ -199,6 +199,8 @@ on:
       - '.github/workflows/play-bundle.yml'
       - '.github/workflows/phone-app-release.yml'
       - 'tests/menu-home-prefs.test.mjs'
+      - 'tests/note-open-model.test.mjs'
+      - 'app/note-open-model.mjs'
       - 'tests/record-backup-model.test.mjs'
       - 'tests/mcp-read-model.test.mjs'
       - 'tests/org-order-setting.test.mjs'
@@ -524,6 +526,8 @@ on:
       - '.github/workflows/play-bundle.yml'
       - '.github/workflows/phone-app-release.yml'
       - 'tests/menu-home-prefs.test.mjs'
+      - 'tests/note-open-model.test.mjs'
+      - 'app/note-open-model.mjs'
       - 'tests/record-backup-model.test.mjs'
       - 'tests/mcp-read-model.test.mjs'
       - 'tests/org-order-setting.test.mjs'
@@ -1398,6 +1402,9 @@ jobs:
 
       - name: VIEW-탭거르기통일 바탕색 이름·색·글자 대비
         run: node --test tests/pick-tone.test.mjs
+
+      - name: NOTE-펼침기억 노트 폴더 펼침 읽기·쓰기 계산
+        run: node --test tests/note-open-model.test.mjs
 
       - name: Check sheet footer button family (UI-창아래버튼통일)
         run: node --test tests/sheet-footer-buttons.test.mjs
