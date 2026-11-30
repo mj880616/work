@@ -2188,6 +2188,13 @@ button.icon-btn{ border-color:transparent; background:transparent; box-shadow:no
 /* NAV-파일·읽기합침(2026-11-28·11-29 사용자 결정): 폰 [파일]·[읽기] 칸 맨 위 하위 탭 줄(menu-sub-tabs.js가 폰에서만 그림 — PC는 왼쪽 메뉴 하위 줄).
    모양은 공용 ⑤ 보기 바꾸기(.ds-seg) 그대로, 자리만 [조직·사업] 큰 탭 줄과 같다. */
 #appView .menu-sub-tabs{ margin-bottom:calc(var(--ds-seg-hit) * -1 + var(--ds-button-gap)); }
+/* FILES-머리한줄(2026-11-29 사용자 결정, docs/design/approved/files-head-one-line.md): 화면이 머리 줄에 data-sub-tabs-slot을 달면 탭 줄은 그 줄 맨 앞(menu-sub-tabs.js).
+   한 줄 = 왼쪽 탭 · 오른쪽 그 화면 단추(오른쪽으로 미는 자리는 화면 CSS — 줄마다 순서가 달라서). 탭 줄 아래 간격은 머리 줄 자기 것이라 여기서는 위아래 누르는 범위만 뺀다.
+   단추가 다 들어가지 않으면 글자를 자르지 않고 다음 줄로(flex-wrap) — 그 전에 탭 글자를 짧은 이름으로 바꿔 보는 일은 menu-sub-tabs.js가 폭을 재어 한다. */
+#appView [data-sub-tabs-slot]{ flex-wrap:wrap; }
+#appView [data-sub-tabs-slot] > .menu-sub-tabs{ order:-1; flex:none; margin-bottom:calc(var(--ds-seg-hit) * -1); }
+/* 짧은 이름일 때(좁은 폭)는 칸 안 여백도 좁게 — 글자 폭만큼(누르는 폭은 공용 최소 폭 그대로). 폴드 접힘 344에서 [업무 자료] 탭 [폴더 ▾][분류: 회의 빼고 ▾]까지 한 줄. */
+#appView [data-sub-tabs-slot] > .menu-sub-tabs[data-sub-tabs-short] > button.ds-seg-btn{ padding:0 calc(var(--ds-seg-inset) * 2); }
 
 
 /* LIST-정렬꺾쇠(사용자 결정 2026-11-28 시안 A, docs/design/approved/list-sort-chevron.md): 머리 줄 있는 모든 목록(노트 [목록]·[폴더] 오른쪽, [파일], 브리핑 룸 등)의 머리 칸 정렬 표시 — 공용 한 곳.
