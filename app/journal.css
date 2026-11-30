@@ -903,6 +903,17 @@
 #appView #homeView .journal-forget-dot{ flex:0 0 auto; width:6px; height:6px; border-radius:50%; background:var(--kptu-warning); }
 #appView #homeView .journal-forget-name{ flex:1 1 auto; min-width:0; font-variant-numeric:tabular-nums; }
 #appView #homeView .journal-forget-go{ flex:0 0 auto; font-size:var(--ds-text-row); }
+/* HOME-잊지말기줄하단(2026-11-30 사용자 결정, docs/design/approved/home-forget-line.md '하단 탭 위 얇은 줄'): 폰 틀(760px 이하 — 하단 탭이 있는 폭,
+   접은 폴드·펼친 폴드 기본 폭 포함)에서는 같은 줄(같은 요소, 그리는 곳은 칸 주인 journal.js 하나)의 자리만 하단 탭 바로 위 화면 기준 고정 얇은 줄로 옮긴다
+   (일정 전환 줄 .schedule-switch와 같은 방식 — 다른 곳에 따로 그리지 않는다). 할 일 칸 안에는 남지 않는다. 0이면 요소가 없어 줄도 자리도 없다.
+   보이는 높이 --ds-chip-row-height(26px). 누르는 범위 44px는 위쪽으로만 넓힌다(::before — 하단 탭 쪽으로 넘지 않음).
+   홈 내용 끝 여백은 줄 높이(26px)만큼만 더 비운다: 원래 끝 여백 22px가 위로 넓힌 누르는 범위(18px)를 덮어, 맨 아래까지 내려도 마지막 줄이 가리지도 눌리지도 않는다(빈 띠 없음).
+   자판이 열리면 하단 탭과 함께 숨는다(ui-standard.css UI-자판가림 목록). PC 틀(761px~, 하단 탭 없음)은 위 칸 맨 아래 한 줄 그대로. */
+@media(max-width:760px){
+  #appView #homeView .journal-forget-line{ position:fixed; z-index:28; left:0; right:0; bottom:calc(var(--kptu-mobile-tab-height,0px) + var(--kptu-switch-dock,0px) + env(safe-area-inset-bottom)); width:auto; height:var(--ds-chip-row-height); min-height:0; margin:0; padding:0 calc(var(--ds-compact-pad-x) + env(safe-area-inset-right)) 0 calc(var(--ds-compact-pad-x) + env(safe-area-inset-left)); background:var(--kptu-surface); }
+  #appView #homeView .journal-forget-line::before{ content:""; position:absolute; left:0; right:0; bottom:100%; height:calc(var(--kptu-touch-target) - var(--ds-chip-row-height)); }
+  #appView #homeView.view-panel:has(.journal-forget-line){ padding-bottom:calc(var(--ds-chip-row-height) + var(--kptu-switch-dock,0px) + 22px + env(safe-area-inset-bottom))!important; }
+}
 
 /* WEEKLY-세부내용표(2026-11-29 사용자 결정, docs/design/approved/weekly-tidy.md ⑦): 2. 2) 세부 내용 = 제목만 제안 + 하나씩 넣는 회의 결과 표.
    제안 줄: 왼쪽 '날짜 제목'(한 줄, 길면 말줄임) + 오른쪽 글자 단추 [불러오기][넣기][빼기](모든 줄 같은 자리 — 단추 칸 폭 고정). 설명 글자 없음.
