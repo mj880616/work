@@ -56,6 +56,8 @@ async function openPhotos(page, width) {
 const root = page => page.locator('#photosRoot');
 const railOf = page => root(page).locator('[data-photos-rail]');
 const box = async loc => (await loc.boundingBox());
+// 손잡이가 멈출 때까지(휠 넘기기가 이어지는 동안 손잡이가 따라 움직인다) 기다린 뒤 그 자리 — 움직이는 손잡이 자리를 재고 누르면 빗나간다.
+const stillBox = async loc => { let a = await box(loc); await expect.poll(async () => { const b = await box(loc); const same = Math.abs(b.y - a.y) < 0.5; a = b; return same; }, { intervals: [120] }).toBe(true); return a; };
 const thumbOf = page => railOf(page).locator('[data-photos-rail-thumb]');
 const viewer = page => root(page).locator('[data-diary-viewer]');
 const scrollY = page => page.evaluate(() => Math.round(window.scrollY));
@@ -70,7 +72,7 @@ const rightCell = (page, { near = null, avoid = null, gap = 50 } = {}) => page.e
 }, [near, avoid, gap]);
 const hitAt = (page, x, y) => page.evaluate(([x, y]) => { const el = document.elementFromPoint(x, y); return { inRail: !!el?.closest('[data-photos-rail]'), photo: !!el?.closest('[data-photos-open]') }; }, [x, y]);
 // 손잡이 눈에 보이는 가운데 높이.
-const thumbMid = async page => { const t = await box(thumbOf(page)); return t.y + t.height / 2; };
+const thumbMid = async page => { const t = await stillBox(thumbOf(page)); return t.y + t.height / 2; };
 
 // S73-128 PHOTO-막대누르기통과(사용자 11/30 "사진 목록에서 화면 우측 열에 있는 사진 클릭하면 옛날로 감. 연도, 월이 인식되는 듯", 표준 J4):
 // 빠른 이동 막대는 손잡이(와 깨어 있을 때 그 말풍선·가로 줄)만 누르기를 받는다. 막대 빈 곳·연도 글자·숨은 막대는 아래 사진이 받는다.

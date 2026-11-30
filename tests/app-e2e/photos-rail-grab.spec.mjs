@@ -59,6 +59,8 @@ async function openPhotos(page, width) {
 const root = page => page.locator('#photosRoot');
 const railOf = page => root(page).locator('[data-photos-rail]');
 const box = async loc => (await loc.boundingBox());
+// 손잡이가 멈출 때까지(휠 넘기기가 이어지는 동안 손잡이가 따라 움직인다) 기다린 뒤 그 자리 — 움직이는 손잡이 자리를 재고 누르면 빗나간다.
+const stillBox = async loc => { let a = await box(loc); await expect.poll(async () => { const b = await box(loc); const same = Math.abs(b.y - a.y) < 0.5; a = b; return same; }, { intervals: [120] }).toBe(true); return a; };
 
 
 
@@ -107,7 +109,7 @@ test.describe('사진 빠른 이동 손잡이 잡기 넓힘 412', () => {
     const r0 = async () => box(rail);
     for (const [dx, dy] of [[10, -10], [31, 0.5], [60, 0.5]]) {
       await wake();
-      const r = await r0(), t = await box(rail.locator('[data-photos-rail-thumb]'));
+      const t = await stillBox(rail.locator('[data-photos-rail-thumb]')), r = await r0();
       // 보이는 손잡이(오른쪽 끝에서 3~11px)의 왼쪽 가장자리에서 dx만큼 떨어진 자리(dx=31 → 손잡이 왼쪽 20px 옆).
       const x = r.x + r.width - dx, y = dy < 0 ? t.y + dy : t.y + t.height * dy;
       await touch('touchStart', x, y);
