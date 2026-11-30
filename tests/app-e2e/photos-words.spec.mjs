@@ -14,7 +14,9 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
 const photo = (id, name, at) => ({ id, name, day: at.slice(0, 10), taken_at: at, uploaded_at: at, size_bytes: 100 + id.length, approx: false, kind: 'photo', screenshot: false, duration_ms: null });
 const PAGE = [photo('O1', 'a.jpg', '2026-10-30T03:00:00.000Z'), photo('O2', 'b.jpg', '2026-10-28T03:00:00.000Z')];
 const OLD = photo('OLD1', 'c.jpg', '2019-05-04T03:00:00.000Z');
-const ALL = [...PAGE, OLD];
+// S73-133: 여러 장(27장) 같은 날 — 그날 '모두 선택'으로 한 번에 고른다.
+const MANY = Array.from({ length: 27 }, (_, i) => photo(`M${String(i + 1).padStart(2, '0')}`, `m${i + 1}.jpg`, `2026-10-29T0${Math.floor(i / 10)}:${String(i % 60).padStart(2, '0')}:00.000Z`));
+const ALL = [...PAGE, ...MANY, OLD];
 
 function wordsServer() {
   let n = 0;
@@ -30,8 +32,9 @@ function wordsServer() {
   return { rows, add };
 }
 
-async function fixture(page) {
-  const state = { errors: [], lib: [], picks: [], posts: [], patches: [], deletes: [], finds: [] };
+async function fixture(page, { many = false } = {}) {
+  const state = { errors: [], lib: [], picks: [], posts: [], patches: [], deletes: [], finds: [], failPost: false };
+  const first = many ? [PAGE[0], ...MANY, PAGE[1]] : PAGE;
   const words = wordsServer();
   words.add({ workspace_id: 'w', source: 'onedrive', item_key: 'OLD1', word: '가짜말', origin: 'me' });
   words.add({ workspace_id: 'w', source: 'onedrive', item_key: 'O1', word: '가짜개', origin: 'auto', label: 'mlkit:1' });
@@ -63,9 +66,14 @@ async function fixture(page) {
       const req = r.request(), u = new URL(req.url()), m = req.method();
       const eq = name => (u.searchParams.get(name) || '').replace(/^eq\./, '');
       if (m === 'GET') {
-        return r.fulfill({ json: words.rows.filter(x => x.workspace_id === eq('workspace_id') && x.source === eq('source') && x.item_key === eq('item_key')) });
+        const keyQ = u.searchParams.get('item_key') || '';
+        // item_key=in.("a","b") — 여러 장 공통 말 읽기.
+        const keys = keyQ.startsWith('in.(') ? [...keyQ.slice(4, -1).matchAll(/"((?:[^"\\]|\\.)*)"/g)].map(x => x[1].replace(/\\(.)/g, '$1')) : [eq('item_key')];
+        const live = u.searchParams.get('hidden_at') === 'is.null';
+        return r.fulfill({ json: words.rows.filter(x => x.workspace_id === eq('workspace_id') && x.source === eq('source') && keys.includes(x.item_key) && (!live || !x.hidden_at)) });
       }
       if (m === 'POST') {
+        if (state.failPost) return r.fulfill({ status: 403, json: { code: '42501', message: 'permission denied' } });
         const body = req.postDataJSON();
         state.posts.push(body);
         const list = Array.isArray(body) ? body : [body];
@@ -96,9 +104,9 @@ async function fixture(page) {
         if (Array.isArray(body.star_ids)) { state.picks.push(body.star_ids); return r.fulfill({ json: { items: ALL.filter(p => body.star_ids.includes(p.id)), next_cursor: null, indexing: false } }); }
         state.lib.push(body.cursor || null);
         // 처음 쪽 뒤에도 다음 쪽이 있는 척(받기가 늘면 시험이 안다) — 둘째 쪽부터는 빈 쪽.
-        return r.fulfill({ json: { items: body.cursor ? [] : PAGE, next_cursor: body.cursor ? null : { t: PAGE[1].taken_at, id: 'c1' }, indexing: false } });
+        return r.fulfill({ json: { items: body.cursor ? [] : first, next_cursor: body.cursor ? null : { t: first.at(-1).taken_at, id: 'c1' }, indexing: false } });
       }
-      if (body.action === 'months') return r.fulfill({ json: { months: { '2026-10': 2, '2019-05': 1 }, total: 3 } });
+      if (body.action === 'months') return r.fulfill({ json: { months: { '2026-10': first.length, '2019-05': 1 }, total: first.length + 1 } });
       if (body.action === 'folders-tree') return r.fulfill({ json: { top: { id: 'T', name: '카메라', count: 3, total: 3, enabled: true }, folders: [], indexing: false, whole: true } });
       if (body.action === 'calendar') return r.fulfill({ json: { days: {}, covers: {} } });
       if (body.action === 'photos-meta-read') return r.fulfill({ json: { items: body.ids.map(id => ({ id, can: true, taken: ALL.find(p => p.id === id)?.taken_at, lat: null, lon: null })) } });
@@ -138,6 +146,39 @@ async function openInfo(page, id) {
   return dlg;
 }
 const chipTexts = dlg => dlg.locator('[data-pi-chips] .pi-chip').allTextContents();
+// S73-133: 한글 자판 흉내 — 글자를 짓는 중(compositionstart/update) Enter(keyCode 229, isComposing) 뒤 짓기 끝(compositionend),
+// 이어서 자판이 보내는 진짜 Enter 한 번(keyCode 13). 삼성 자판 [완료]가 이렇게 온다.
+async function typeKorean(input, text, { trailingEnter = true } = {}) {
+  await input.evaluate((el, { text, trailingEnter }) => {
+    el.focus();
+    el.dispatchEvent(new CompositionEvent('compositionstart', { bubbles: true, data: '' }));
+    el.value = text;
+    el.dispatchEvent(new CompositionEvent('compositionupdate', { bubbles: true, data: text }));
+    el.dispatchEvent(new InputEvent('input', { bubbles: true, isComposing: true, data: text, inputType: 'insertCompositionText' }));
+    el.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, cancelable: true, key: 'Enter', code: 'Enter', keyCode: 229, which: 229, isComposing: true }));
+    el.dispatchEvent(new CompositionEvent('compositionend', { bubbles: true, data: text }));
+    if (trailingEnter) el.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, cancelable: true, key: 'Enter', code: 'Enter', keyCode: 13, which: 13 }));
+  }, { text, trailingEnter });
+}
+// 같은 날 27장을 한 번에 고르고 아래 줄 [메뉴] → [정보 수정].
+async function openInfoMany(page) {
+  const cell = page.locator('#photosRoot [data-photos-list] [data-photos-id="M01"]');
+  await expect(cell).toBeVisible();
+  const off = page.locator('#photosRoot [data-photos-sel-off]');
+  if (await off.isVisible()) await off.click();
+  const b = await cell.boundingBox();
+  await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2); await page.mouse.down(); await page.waitForTimeout(700); await page.mouse.up();
+  await expect(page.locator('#photosRoot [data-photos-sel-count]')).toHaveText('1개 선택됨');
+  await page.locator('#photosRoot [data-photos-day-pick="2026-10-29"]').click();
+  await expect(page.locator('#photosRoot [data-photos-sel-count]')).toHaveText('27개 선택됨');
+  await page.locator('#photosRoot [data-photos-act-more]').click();
+  await page.locator('#photoBarMenu').getByRole('button', { name: '정보 수정', exact: true }).click();
+  const dlg = page.locator('#photoInfoDialog');
+  await expect(dlg).toBeVisible();
+  return dlg;
+}
+// 알림이 창(모달) 위에 실제로 보이는지: 알림 한가운데 점의 맨 위 요소가 알림 안이어야 한다.
+const noticeOnTop = page => page.locator('.kptu-notice:not([hidden])').evaluate(n => { const r = n.getBoundingClientRect(); const t = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return !!t && n.contains(t); });
 
 for (const [name, viewport, mobile] of [['폰 412', { width: 412, height: 915 }, true], ['PC 1280', { width: 1280, height: 860 }, false]]) {
   test.describe(name, () => {
@@ -223,6 +264,67 @@ for (const [name, viewport, mobile] of [['폰 412', { width: 412, height: 915 },
       const box = await screenFind(page);
       await box.fill('가짜개');
       await expect(foot(page)).toHaveText('맞는 사진이 없어요.');
+      expect(state.errors).toEqual([]);
+    });
+    test('S73-133 여러 장(27장) 한글로 모두에 추가: 서버 27줄 · 공통 칩 보임 · 다시 열어도 보임 · 실패 알림은 창 위에', async ({ page }) => {
+      const state = await fixture(page, { many: true });
+      state.words.add({ workspace_id: 'w', source: 'onedrive', item_key: 'M01', word: '가짜하나', origin: 'me' }); // 한 장에만 — 공통 아님
+      await openPhotos(page);
+      let dlg = await openInfoMany(page);
+      const words = dlg.locator('[data-pi-words]');
+      await expect(dlg.locator('[data-pi-words-hint]')).toContainText('27장');
+      await expect(words.locator('[data-wait]')).toHaveCount(0);
+      expect(await chipTexts(dlg)).toEqual([]); // 한 장에만 있는 말은 공통 칩이 아니다
+      await words.getByRole('button', { name: '+ 모두에 추가' }).click();
+      const input = dlg.locator('[data-pi-word-input="new"]');
+      await expect(input).toBeFocused();
+      await typeKorean(input, '가짜숲');
+      await expect.poll(() => state.posts.length).toBe(1);
+      expect(state.posts[0]).toHaveLength(27);
+      expect(new Set(state.posts[0].map(x => x.item_key)).size).toBe(27);
+      expect(state.posts[0].every(x => x.word === '가짜숲' && x.origin === 'me' && x.source === 'onedrive')).toBe(true);
+      await expect.poll(() => chipTexts(dlg)).toEqual(['가짜숲']);
+      await expect(dlg.locator('[data-pi-word-input="new"]')).toBeVisible(); // 칸은 열린 채 이어서 넣는다
+      await expect(page.locator('.kptu-notice')).toContainText('찾는 말을 27장에 추가했어요');
+      expect(await noticeOnTop(page)).toBe(true);
+      await new Promise(r => setTimeout(r, 500));
+      expect(state.posts.length).toBe(1); // 짓기 끝 Enter + 진짜 Enter = 한 번
+      // 닫고 다시 열어도 공통 칩(서버에서 읽음).
+      await dlg.locator('[data-pi-close]').click();
+      await expect(dlg).toBeHidden();
+      dlg = await openInfoMany(page);
+      await expect.poll(() => chipTexts(dlg)).toEqual(['가짜숲']);
+      // 저장 실패면 창 위에 보이는 실패 알림.
+      state.failPost = true;
+      await dlg.locator('[data-pi-words]').getByRole('button', { name: '+ 모두에 추가' }).click();
+      await typeKorean(dlg.locator('[data-pi-word-input="new"]'), '가짜실패');
+      const fail = page.locator('.kptu-notice.error');
+      await expect(fail).toBeVisible();
+      await expect(fail).toContainText('찾는 말을 저장하지 못했어요');
+      expect(await noticeOnTop(page)).toBe(true);
+      expect(await chipTexts(dlg)).toEqual(['가짜숲']);
+      expect(state.errors).toEqual([]);
+    });
+
+    test('S73-133 한 장 한글 Enter 한 번에 저장 · 고치기도 한글 Enter로', async ({ page }) => {
+      const state = await fixture(page);
+      await openPhotos(page);
+      await expect(cells(page).first()).toBeVisible();
+      const dlg = await openInfo(page, 'O1');
+      const words = dlg.locator('[data-pi-words]');
+      await expect.poll(() => chipTexts(dlg)).toEqual(['자동가짜개×', '가짜산책×']);
+      await words.getByRole('button', { name: '+ 추가' }).click();
+      await typeKorean(dlg.locator('[data-pi-word-input="new"]'), '가짜숲');
+      await expect.poll(() => state.posts.length).toBe(1);
+      await expect.poll(() => chipTexts(dlg)).toEqual(['자동가짜개×', '가짜산책×', '가짜숲×']);
+      await expect(dlg.locator('[data-pi-word-input="new"]')).toBeFocused();
+      await new Promise(r => setTimeout(r, 500));
+      expect(state.posts.length).toBe(1);
+      await dlg.locator('[data-pi-word-input="new"]').press('Escape');
+      await words.getByRole('button', { name: '찾는 말 가짜산책, 수정' }).click();
+      await typeKorean(dlg.locator('[data-pi-word-input]'), '가짜강', { trailingEnter: false });
+      await expect.poll(() => state.patches.some(p => p.word === '가짜강')).toBe(true);
+      await expect.poll(() => chipTexts(dlg)).toEqual(['자동가짜개×', '가짜강×', '가짜숲×']);
       expect(state.errors).toEqual([]);
     });
   });

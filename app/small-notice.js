@@ -171,11 +171,25 @@ export function hideSmallNotices(doc=globalThis.document){
   const shared=doc?.getElementById?.('toast');if(shared&&!shared.classList.contains('hidden')){toastClock?.stop();toastClock=null;shared.classList.add('hidden')}
   if(host&&!host.hidden){clock?.stop();clock=null;host.hidden=true;host.replaceChildren()}
 }
+// S73-133: 알림 자리는 그때 맨 위에 열린 모달 창(<dialog> showModal) 안, 없으면 body. 모달 창이 열려 있으면 body 쪽은 창·뒷막 밑에 깔리고
+// 누를 수도 없어(정보 수정 창에서 '찾는 말을 저장하지 못했어요'가 안 보이던 원인) 알릴 때마다 자리를 다시 고른다. 위치(fixed)는 같다.
+function topModal(doc){
+  const list=[...(doc.querySelectorAll?.('dialog[open]')||[])];
+  for(let i=list.length-1;i>=0;i--){try{if(list[i].matches(':modal'))return list[i]}catch{return null}}
+  return null;
+}
 function ensureHost(doc){
-  if(host?.isConnected)return host;
-  host=doc.createElement('div');host.id='kptuNotice';host.className='kptu-notice';host.hidden=true;
-  host.setAttribute('role','status');host.setAttribute('aria-live','polite');
-  doc.body.append(host);return host;
+  if(!host?.isConnected){
+    host=doc.createElement('div');host.id='kptuNotice';host.className='kptu-notice';host.hidden=true;
+    host.setAttribute('role','status');host.setAttribute('aria-live','polite');
+  }
+  const parent=topModal(doc)||doc.body;
+  if(host.parentNode!==parent){
+    parent.append(host);
+    // 알린 뒤 그 창이 닫히면 떠 있던 알림은 body로 옮겨 마저 보인다(닫힌 창 안에 묻히지 않게).
+    if(parent!==doc.body)parent.addEventListener('close',()=>{if(host?.parentNode===parent)(topModal(doc)||doc.body).append(host)},{once:true});
+  }
+  return host;
 }
 const VIEW_GRACE_MS=500;
 let noticeView=null,noticeAt=0;

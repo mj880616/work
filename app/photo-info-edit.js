@@ -11,7 +11,7 @@ import {INFO_MAX, infoRows, cameraLine, planRows, writeItems, undoItems, recordR
   localValue, fromLocalValue, shiftMs, sourceOf, cloudInfo, cloudWhyText, cloudWriteItems, splitBySource, chunked} from './photo-info-model.mjs';
 import {notify} from './small-notice.js';
 import {chipsOf, chipName, splitWords, planAdd, planRemove, planRestore, planEdit, wordTarget} from './photo-words-model.mjs';
-import {readPhotoWords, applyWordOp, addWordsToMany} from './photo-words.js';
+import {readPhotoWords, applyWordOp, addWordsToMany, readCommonWords} from './photo-words.js';
 import {waitInlineHtml} from './wait-state.js';
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
@@ -53,6 +53,7 @@ function ensureDialog() {
     if (e.target.closest('[data-pi-undo]')) return void undoLast();
   });
   dialog.addEventListener('keydown', wordsKey);
+  dialog.addEventListener('compositionend', wordsComposeEnd);
   dialog.addEventListener('focusout', wordsBlur);
   dialog.addEventListener('input', e => {
     if (e.target.closest?.('[data-pi-words]')) return;
@@ -104,7 +105,8 @@ function paintWords() {
   if (w.loading) { box.innerHTML = waitInlineHtml(); hint.textContent = ''; return; }
   if (w.failed) { box.innerHTML = `<span class="pi-no">${esc(w.failed)}</span>`; hint.textContent = ''; return; }
   const input = (id, value = '') => `<input type="text" class="pi-chip-input" data-pi-word-input="${esc(id)}" value="${esc(value)}" maxlength="${id === 'new' ? 200 : 30}" autocomplete="off" enterkeyhint="done" aria-label="${id === 'new' ? (w.many ? '모든 사진에 추가할 찾는 말' : '추가할 찾는 말') : '찾는 말 수정'}">`;
-  const chips = w.many ? '' : chipsOf(w.rows).map(r => (w.edit === r.id ? input(r.id, r.word)
+  // 여러 장: 고른 사진 모두에 붙은 말만 보기 칩(누르기·× 없음 — 삭제·수정은 한 장씩, 결정 원문 6절). 방금 넣은 말도 여기 보인다.
+  const chips = w.many ? w.common.map(word => `<span class="pi-chip me" data-pi-word-common><span class="pi-chip-word">${esc(word)}</span></span>`).join('') : chipsOf(w.rows).map(r => (w.edit === r.id ? input(r.id, r.word)
     : `<span class="pi-chip ${r.origin === 'auto' ? 'auto' : 'me'}"><button type="button" class="icon-btn pi-chip-word" data-pi-word-edit="${esc(r.id)}" aria-label="${esc(chipName(r))}, 수정">${r.origin === 'auto' ? '<em>자동</em>' : ''}${esc(r.word)}</button><button type="button" class="icon-btn pi-chip-x" data-pi-word-del="${esc(r.id)}" aria-label="${esc(chipName(r))}, 삭제">×</button></span>`)).join('');
   box.innerHTML = chips + (w.edit === 'new' ? input('new') : `<button type="button" class="icon-btn pi-chip-add" data-pi-word-add>+ ${w.many ? '모두에 추가' : '추가'}</button>`);
   hint.textContent = w.many ? `선택한 ${w.items.length}장 모두에 추가해요 · 삭제·수정은 한 장씩`
@@ -115,11 +117,14 @@ function paintWords() {
 }
 async function loadWords(s, list) {
   const items = list.filter(it => wordTarget(it));
-  s.words = {items, many: items.length > 1, rows: [], loading: items.length === 1, failed: items.length ? '' : '이 사진에는 찾는 말을 붙일 수 없어요', edit: null, busy: false};
+  s.words = {items, many: items.length > 1, rows: [], common: [], loading: items.length > 0, failed: items.length ? '' : '이 사진에는 찾는 말을 붙일 수 없어요', edit: null, busy: false};
   $('[data-pi-words]').hidden = !items.length;
   paintWords();
-  if (items.length !== 1) return;
-  try { s.words.rows = await readPhotoWords(s.rt, items[0]); }
+  if (!items.length) return;
+  try {
+    if (s.words.many) s.words.common = await readCommonWords(s.rt, items);
+    else s.words.rows = await readPhotoWords(s.rt, items[0]);
+  }
   catch { s.words.failed = '찾는 말을 불러오지 못했어요'; }
   if (s !== state) return;
   s.words.loading = false;
@@ -156,8 +161,15 @@ async function addWords(text) {
   const words = splitWords(text);
   if (!w || !words.length) return;
   if (w.many) {
-    try { await addWordsToMany(s.rt, w.items, words); notify(`찾는 말을 ${w.items.length}장에 추가했어요`); s.onWords?.(); }
-    catch { notify(W_FAIL, {error: true}); }
+    w.busy = true;
+    try { await addWordsToMany(s.rt, w.items, words); }
+    catch { w.busy = false; notify(W_FAIL, {error: true}); return; }
+    w.busy = false;
+    // 이제 고른 사진 모두에 있는 말 — 칩으로 보인다(다시 열어도 서버에서 같은 칩).
+    for (const word of words) if (!w.common.some(x => x.toLowerCase() === word.toLowerCase())) w.common.push(word);
+    if (s === state && !wordsEditing()) paintWords();
+    notify(`찾는 말을 ${w.items.length}장에 추가했어요`);
+    s.onWords?.();
     return;
   }
   const ops = [];
@@ -206,20 +218,35 @@ function wordsClick(e) {
   paintWords();
   return true;
 }
+// S73-133: 한글 자판(삼성 자판 등)은 글자를 짓는 중에 Enter·[완료]를 누르면 keydown이 isComposing(keyCode 229)으로 온다.
+// 그때는 버리지 않고 글자 짓기가 끝난 뒤(compositionend) 한 번 처리한다. 짓기 끝과 함께 오는 두 번째 Enter는 한 번으로 본다.
+const ENTER_TWICE_MS = 400;
+function wordsEnter(el) {
+  el.dataset.piEnterAt = String(Date.now());
+  if (el.dataset.piWordInput === 'new' && el.value.trim()) {
+    // 추가 칸은 열어 둔 채 이어서 넣는다(여러 장도 같게).
+    const value = el.value; el.value = '';
+    void addWords(value).then(() => { const w = state?.words; if (w && w.edit === 'new') { w.focus = true; paintWords(); } });
+    return;
+  }
+  void finishInput(el);
+}
 function wordsKey(e) {
   const el = e.target.closest?.('[data-pi-word-input]');
   if (!el) return;
   if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); void finishInput(el, {cancel: true}); return; }
-  if (e.key === 'Enter' && !e.isComposing) {
-    e.preventDefault();
-    if (el.dataset.piWordInput === 'new' && el.value.trim()) {
-      // 추가 칸은 열어 둔 채 이어서 넣는다.
-      const value = el.value; el.value = '';
-      void addWords(value).then(() => { const w = state?.words; if (w && !w.many) { w.edit = 'new'; w.focus = true; paintWords(); } });
-      return;
-    }
-    void finishInput(el);
-  }
+  if (e.key !== 'Enter') return;
+  e.preventDefault();
+  if (e.isComposing || e.keyCode === 229) { el.dataset.piEnterWait = '1'; return; }
+  if (Date.now() - Number(el.dataset.piEnterAt || 0) < ENTER_TWICE_MS) return;
+  wordsEnter(el);
+}
+function wordsComposeEnd(e) {
+  const el = e.target.closest?.('[data-pi-word-input]');
+  if (!el || !el.dataset.piEnterWait) return;
+  delete el.dataset.piEnterWait;
+  // 지은 글자가 칸 값에 들어간 뒤에 읽는다.
+  setTimeout(() => { if (el.isConnected && !el.dataset.piDone) wordsEnter(el); }, 0);
 }
 function wordsBlur(e) {
   const el = e.target.closest?.('[data-pi-word-input]');
