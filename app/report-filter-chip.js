@@ -92,6 +92,11 @@ function bind(){
   // 칩 하나로 바뀌지 않게, 다음 그림 차례(requestAnimationFrame)로 미루지 않고 ResizeObserver 알림 안에서 바로 잰다 —
   // 이 알림은 배치 계산 뒤·화면에 그리기 전에 오므로 보이는 첫 그림부터 칩/네 개가 맞다.
   new ResizeObserver(([entry])=>{const w=Math.round(entry.contentRect.width);if(w===lastWidth)return;lastWidth=w;layout()}).observe(top);
+  // STAB-main간헐(S73-131): 위 ResizeObserver 알림은 '다음 그림 차례'에 온다. 라우터가 화면을 보이게 한 일(task)과 그 그림 차례 사이에
+  // 다른 일이 끼면, 그 사이 DOM은 숨겨진 채 잰 모양(상자 네 개)이 보이는 화면에 붙은 상태다(화면 열기 시험이 30번 중 1~2번 그 틈을 봄).
+  // 화면을 보이게 한 바로 그 일 안에서 잰다 — 라우터의 kptu:view-changed는 패널을 보이게 한 직후 같은 일 안에서 오고, 머리 줄 자리 옮기기
+  // (screen-tools.js, 같은 신호)가 리스너 순서와 상관없이 끝난 뒤 재도록 같은 일의 끝(microtask)에서 잰다. 폭 변화 맞춤은 위 알림 그대로.
+  window.addEventListener('kptu:view-changed',e=>{if(e.detail?.view==='meetings')queueMicrotask(layout)});
   document.fonts?.ready?.then(()=>layout(),()=>{});
 }
 
