@@ -60,6 +60,7 @@ async function openPhotos(page, width) {
 const root = page => page.locator('#photosRoot');
 const railOf = page => root(page).locator('[data-photos-rail]');
 const box = async loc => (await loc.boundingBox());
+const stillBox = async loc => { let a = await box(loc); await expect.poll(async () => { const b = await box(loc); const same = Math.abs(b.y - a.y) < 0.5; a = b; return same; }, { intervals: [120] }).toBe(true); return a; };
 
 
 // 막대가 눈에 보이는가(투명도까지 — Playwright toBeVisible은 opacity 0도 보인다고 본다).
@@ -85,13 +86,17 @@ for (const [width, touch] of [[412, true], [1280, false]]) {
       await page.mouse.move(width / 2, 500);
       await page.mouse.wheel(0, 300);
       await expect(rail).toHaveClass(/is-awake/);
-      const r = await box(rail), t = await box(rail.locator('[data-photos-rail-thumb]'));
+      // 손잡이가 멈춘 뒤 그 자리를, 깨워 둔 채로(막대 초점 6초) 누른다 — 움직이는 중이거나 1.8초 뒤 숨은 손잡이를 누르면 빗나간다(S73-128 CI 반복 실패 원인).
+      const t = await stillBox(rail.locator('[data-photos-rail-thumb]')), r = await box(rail);
+      expect(await rail.evaluate(el => { el.focus({ preventScroll: true }); return el.classList.contains('is-awake'); })).toBe(true);
       const x = r.x + r.width - 10;
       const ys = [0.3, 0.7, 0.15, 0.85, 0.5].map(f => r.y + r.height * f);
       let cdp = null;
       if (touch) {
         cdp = await page.context().newCDPSession(page);
         await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y: t.y + t.height / 2 }] });
+        // 폰은 꾹 눌러야 잡힌다(사용자 결정 11/30 23:28 — 짧은 누르기는 아래 사진).
+        await expect(rail).toHaveClass(/is-drag/);
       } else {
         await page.mouse.move(x, t.y + t.height / 2);
         await page.mouse.down();
@@ -125,6 +130,7 @@ for (const [width, touch] of [[412, true], [1280, false]]) {
       expect(await rail.evaluate(el => el.classList.contains('is-drag'))).toBe(true);
       if (touch) await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
       else { await page.mouse.up(); await page.mouse.move(width / 2, 500); }
+      await rail.evaluate(el => el.blur());
       // 놓은 뒤에는 기존 규칙대로: 말풍선 1초쯤, 손잡이 1.8초쯤 뒤 숨는다(PC는 막대에서 마우스를 뗀 뒤).
       await expect(rail).not.toHaveClass(/is-drag/);
       await expect(chip).toBeHidden({ timeout: 4000 });

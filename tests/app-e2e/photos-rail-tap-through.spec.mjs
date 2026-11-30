@@ -123,7 +123,8 @@ test.describe('사진 오른쪽 줄 누르기는 사진으로 412 터치', () =>
     }
   });
 
-  test('J4 손잡이를 끌면 달 이동은 그대로, 손잡이를 한 번 누르기만 하면 건너뛰지 않는다', async ({ page }) => {
+  // 사용자 결정(11/30 23:28, PR #3416 댓글): "우측 월 바를 꾹 눌러 잡고 이동해야 이동하고 한번 툭 터치한 건 우측 열 사진 누른 걸로 인식해야".
+  test('J4 손잡이 위 짧은 누르기 = 그 아래 사진 열림, 꾹 누르지 않고 바로 끌기 = 잡지 않음, 꾹 눌러 끌기 = 그 달로 이동', async ({ page }) => {
     await fixture(page, { width: 412, years: 10 });
     await openPhotos(page, 412);
     const rail = railOf(page), chip = rail.locator('[data-photos-rail-bubble]');
@@ -132,23 +133,43 @@ test.describe('사진 오른쪽 줄 누르기는 사진으로 412 터치', () =>
     const touch = (type, x, y) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y }] });
     await page.mouse.move(206, 500); await page.mouse.wheel(0, 200);
     await expect(rail).toHaveClass(/is-awake/);
-    // 한 번 누르기(움직이지 않음): 건너뛰지 않는다.
-    const r = await box(rail);
+    // 누르는 가로 자리: 오른쪽 줄 사진 칸 오른쪽 끝 근처(막대 64px 안 — 손잡이 누르는 영역이면서 아래에 사진이 있는 곳).
+    const r = await box(rail), x = (await rightCell(page, { near: await thumbMid(page) })).x;
+    // ① 손잡이 위 짧은 누르기: 손잡이가 받지만(깨어 있음) 건너뛰지 않고 그 아래 오른쪽 줄 사진이 열린다.
     let mid = await thumbMid(page);
     expect(await keepAwake(rail)).toBe(true);
+    // 손잡이 자리(손잡이 또는 그 가운데 높이의 가로 줄·말풍선 — 같은 끌기로 잡히는 손잡이 일부, 표준 J3).
+    expect(await page.evaluate(([x, y]) => { const el = document.elementFromPoint(x, y); return !!el?.closest('[data-photos-rail]') && !el.matches('[data-photos-rail]'); }, [x, mid]), '손잡이 위를 누른다').toBe(true);
+    const under = await page.evaluate(([x, y]) => !!document.elementsFromPoint(x, y).find(e => !e.closest('[data-photos-rail]'))?.closest('[data-photos-open]'), [x, mid]);
+    expect(under, '손잡이 아래에 오른쪽 줄 사진이 있어야 한다').toBe(true);
     const y0 = await scrollY(page);
-    await touch('touchStart', r.x + r.width - 8, mid); await touch('touchEnd');
+    await touch('touchStart', x, mid); await touch('touchEnd');
+    await expect(viewer(page)).toBeVisible();
     await expect(rail).not.toHaveClass(/is-drag/);
-    await page.waitForTimeout(300);
     expect(await scrollY(page)).toBe(y0);
+    await page.goBack();
     await expect(viewer(page)).toHaveCount(0);
-    // 끌기: 그 달로 간다.
     await rail.evaluate(el => el.blur());
+    // ② 꾹 누르지 않고 바로 끌기: 손잡이를 잡지 않는다(말풍선 달도, 목록 자리도 그대로).
     await page.mouse.wheel(0, 1); await expect(rail).toHaveClass(/is-awake/);
     mid = await thumbMid(page);
     expect(await keepAwake(rail)).toBe(true);
-    const x = r.x + r.width - 8;
+    const y1 = await scrollY(page), v1 = await rail.getAttribute('aria-valuetext');
     await touch('touchStart', x, mid);
+    for (let i = 1; i <= 6; i++) await touch('touchMove', x, mid + i * 30);
+    await touch('touchEnd');
+    await expect(rail).not.toHaveClass(/is-drag/);
+    await page.waitForTimeout(300);
+    expect(await scrollY(page)).toBe(y1);
+    await expect(rail).toHaveAttribute('aria-valuetext', v1);
+    await expect(viewer(page)).toHaveCount(0);
+    await rail.evaluate(el => el.blur());
+    // ③ 꾹 눌러 잡은 뒤 끌기: 그 달로 간다(사진은 열리지 않는다).
+    await page.mouse.wheel(0, 1); await expect(rail).toHaveClass(/is-awake/);
+    mid = await thumbMid(page);
+    expect(await keepAwake(rail)).toBe(true);
+    await touch('touchStart', x, mid);
+    await expect(rail).toHaveClass(/is-drag/); // 꾹 누르기(사진 꾹 누르기와 같은 시간)가 지나면 잡힌다
     for (let i = 1; i <= 8; i++) { await touch('touchMove', x, mid + (r.y + r.height * 0.7 - mid) * i / 8); await page.waitForTimeout(30); }
     const text = (await chip.textContent()).trim();
     const [, yy, mm] = text.match(/^(\d{4})년 (\d{1,2})월$/);
@@ -183,5 +204,18 @@ test.describe('사진 오른쪽 줄 누르기는 사진으로 PC 1280', () => {
     expect(await hitAt(page, c.x, c.y)).toEqual({ inRail: false, photo: true });
     await page.mouse.click(c.x, c.y);
     await expect(viewer(page)).toBeVisible();
+    await page.goBack();
+    await expect(viewer(page)).toHaveCount(0);
+    // 손잡이 위 짧은 클릭도 그 아래 사진을 연다(사용자 결정 11/30 23:28).
+    await page.mouse.move(640, 500); await page.mouse.wheel(0, 1);
+    await expect(rail).toHaveClass(/is-awake/);
+    const tm = await thumbMid(page), tx = (await rightCell(page, { near: tm })).x; // 손잡이 높이, 오른쪽 줄 사진 칸 오른쪽 끝 근처(막대 64px 안)
+    await page.mouse.move(tx, tm);
+    expect(await page.evaluate(([x, y]) => { const el = document.elementFromPoint(x, y); return !!el?.closest('[data-photos-rail]') && !el.matches('[data-photos-rail]'); }, [tx, tm]), '손잡이 위를 누른다').toBe(true);
+    expect(await page.evaluate(([x, y]) => !!document.elementsFromPoint(x, y).find(e => !e.closest('[data-photos-rail]'))?.closest('[data-photos-open]'), [tx, tm]), '손잡이 아래에 오른쪽 줄 사진').toBe(true);
+    const y0 = await scrollY(page);
+    await page.mouse.click(tx, tm);
+    await expect(viewer(page)).toBeVisible();
+    expect(await scrollY(page)).toBe(y0);
   });
 });

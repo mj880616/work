@@ -91,7 +91,7 @@ test.describe('사진 빠른 이동 손잡이 잡기 넓힘 412', () => {
     const c = await box(chip);
     const x = c.x + c.width / 2, y = c.y + c.height / 2;
     await touch('touchStart', x, y);
-    await expect.poll(() => isDrag(rail)).toBe(true);
+    await expect.poll(() => isDrag(rail)).toBe(true); // 꾹 누르면 잡힌다
     for (let i = 1; i <= 8; i++) { await touch('touchMove', x, y + i * 40); await page.waitForTimeout(40); }
     await expect(chip).toBeVisible();
     await expect(chip).not.toHaveText(before);
@@ -107,7 +107,7 @@ test.describe('사진 빠른 이동 손잡이 잡기 넓힘 412', () => {
   });
 
   // S73-128(J4): 잡히는 곳은 손잡이 둘레뿐(막대 빈 곳은 아래 사진으로). 그래서 높이는 막대가 아니라 손잡이 기준이다.
-  test('② 손잡이 옆 20px·손잡이 위 끝 바깥 10px을 눌러도 잡힌다', async ({ page }) => {
+  test('② 손잡이 옆 20px·손잡이 위 끝 바깥 10px을 꾹 눌러도 잡힌다(짧은 누르기는 사진 — photos-rail-tap-through)', async ({ page }) => {
     const { rail, wake, touch } = await setup(page);
     const r0 = async () => box(rail);
     for (const [dx, dy] of [[10, -10], [31, 0.5], [60, 0.5]]) {
@@ -117,7 +117,8 @@ test.describe('사진 빠른 이동 손잡이 잡기 넓힘 412', () => {
       // 보이는 손잡이(오른쪽 끝에서 3~11px)의 왼쪽 가장자리에서 dx만큼 떨어진 자리(dx=31 → 손잡이 왼쪽 20px 옆).
       const x = r.x + r.width - dx, y = dy < 0 ? t.y + dy : t.y + t.height * dy;
       await touch('touchStart', x, y);
-      await expect.poll(() => isDrag(rail), { message: `dx=${dx} dy=${dy}` }).toBe(true);
+      expect(await isDrag(rail), '누르는 순간에는 아직 잡지 않는다(꾹 누르기 전)').toBe(false);
+      await expect.poll(() => isDrag(rail), { message: `dx=${dx} dy=${dy}` }).toBe(true); // 꾹 누르기(사진 꾹 누르기와 같은 시간)가 지나면 잡힌다
       await touch('touchEnd');
       await expect(rail).not.toHaveClass(/is-drag/);
       await rail.evaluate(el => el.blur());
