@@ -1646,7 +1646,7 @@ button.report-filter-chip.is-on{ border-color:var(--ds-select-line,var(--kptu-bo
    폰에서 자판이 열리면(accessibility-dialog.js 공용 감지 하나: body.kptu-mobile-keyboard, 쓰는 칸에 data-keyboard-field)
    화면 아래에 붙은 줄은 모두 숨는다. 그 줄 안의 칸에 쓰는 중일 때만 그 줄이 남는다(홈 빠른 입력에 쓰면 빠른 입력은 자판 위에).
    자판을 내리면 돌아온다. 아래에 붙는 줄을 새로 만들면 이 목록에 더한다(tests/ui-keyboard-cover.test.mjs가 CSS 전체를 보고 막는다).
-   목록: 아래 탭, 일정·일기 [+](전환 줄 안), 빠른 입력(홈·정리함·할 일), 전환 줄([달력·할 일·업무일지·일기]·노트 보기·조직 보고 [목록|전체 표]·저장한 글 [안 읽음|전체|밑줄]), 긴 글 저장 줄, 사진 도구줄·빠른 넘김 막대, 되돌리기 알림, [파일] 전송 줄, 원문 고른 글 줄(S53-5 .hl-bar). 주간 보고 아래 파일 칸은 고정을 풀어(WEEKLY-파일칸고정풀기) 목록에서 뺐다. */
+   목록: 아래 탭, 일정·일기 [+](전환 줄 안), 빠른 입력(홈·정리함·할 일), 전환 줄([달력·할 일·업무일지·일기]·노트 보기·조직 보고 [목록|전체 표]·저장한 글 [안 읽음|전체|밑줄]), 긴 글 저장 줄, 사진 도구줄·빠른 넘김 막대, 되돌리기 알림, [파일] 전송 줄, 원문 고른 글 줄(S53-5 .hl-bar), 홈 잊지 말기 줄(HOME-잊지말기줄하단). 주간 보고 아래 파일 칸은 고정을 풀어(WEEKLY-파일칸고정풀기) 목록에서 뺐다. */
 body.kptu-mobile-keyboard :is(
   .mobile-tabs,
   #appView :is(#calendarView .calendar-toolbar #newEventBtn,#diaryView #newDiaryBtn),
@@ -1659,7 +1659,8 @@ body.kptu-mobile-keyboard :is(
   #appView #filesView .fx-xfer,
   #appView #filesView .fx-jobs,
   #uploadDock,
-  .hl-bar
+  .hl-bar,
+  #appView #homeView .journal-forget-line
 ):not(:has([data-keyboard-field])){ display:none !important; }
 /* 팝업·시트 아래 버튼 줄은 숨기지 않고 글 끝에 붙여(제자리 흐름) 칸을 덮지 않게 한다. 팝업 창은 자판 위에서 끝난다(자판이 화면만 덮는 브라우저). */
 body.kptu-mobile-keyboard :is(.modal-foot,#reportAreaTagSheet .area-tag-foot,#gtDetailPane #gtTaskModal.gt-docked .modal-action-footer){ position:static; }
@@ -2170,6 +2171,13 @@ button.icon-btn{ border-color:transparent; background:transparent; box-shadow:no
 /* NAV-파일·읽기합침(2026-11-28·11-29 사용자 결정): 폰 [파일]·[읽기] 칸 맨 위 하위 탭 줄(menu-sub-tabs.js가 폰에서만 그림 — PC는 왼쪽 메뉴 하위 줄).
    모양은 공용 ⑤ 보기 바꾸기(.ds-seg) 그대로, 자리만 [조직·사업] 큰 탭 줄과 같다. */
 #appView .menu-sub-tabs{ margin-bottom:calc(var(--ds-seg-hit) * -1 + var(--ds-button-gap)); }
+/* FILES-머리한줄(2026-11-29 사용자 결정, docs/design/approved/files-head-one-line.md): 화면이 머리 줄에 data-sub-tabs-slot을 달면 탭 줄은 그 줄 맨 앞(menu-sub-tabs.js).
+   한 줄 = 왼쪽 탭 · 오른쪽 그 화면 단추(오른쪽으로 미는 자리는 화면 CSS — 줄마다 순서가 달라서). 탭 줄 아래 간격은 머리 줄 자기 것이라 여기서는 위아래 누르는 범위만 뺀다.
+   단추가 다 들어가지 않으면 글자를 자르지 않고 다음 줄로(flex-wrap) — 그 전에 탭 글자를 짧은 이름으로 바꿔 보는 일은 menu-sub-tabs.js가 폭을 재어 한다. */
+#appView [data-sub-tabs-slot]{ flex-wrap:wrap; }
+#appView [data-sub-tabs-slot] > .menu-sub-tabs{ order:-1; flex:none; margin-bottom:calc(var(--ds-seg-hit) * -1); }
+/* 짧은 이름일 때(좁은 폭)는 칸 안 여백도 좁게 — 글자 폭만큼(누르는 폭은 공용 최소 폭 그대로). 폴드 접힘 344에서 [업무 자료] 탭 [폴더 ▾][분류: 회의 빼고 ▾]까지 한 줄. */
+#appView [data-sub-tabs-slot] > .menu-sub-tabs[data-sub-tabs-short] > button.ds-seg-btn{ padding:0 calc(var(--ds-seg-inset) * 2); }
 
 
 /* LIST-정렬꺾쇠(사용자 결정 2026-11-28 시안 A, docs/design/approved/list-sort-chevron.md): 머리 줄 있는 모든 목록(노트 [목록]·[폴더] 오른쪽, [파일], 브리핑 룸 등)의 머리 칸 정렬 표시 — 공용 한 곳.

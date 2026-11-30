@@ -158,7 +158,7 @@ for(const width of [390,1440]){
     else{await expect(title).toHaveCSS('white-space','nowrap');await expect(title).toHaveCSS('text-overflow','ellipsis');expect(await title.evaluate(el=>el.scrollWidth>el.clientWidth)).toBe(true)}
     expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
     await expect(page.locator('#libraryView>.section-head.actions-only')).toHaveCount(0);
-    expect(await page.locator('#libraryListCard .add-list-head button').evaluateAll(xs=>xs.map(x=>x.id))).toEqual([]);expect(await page.locator('#libraryView .lu-search-row .lu-pick-row button').evaluateAll(xs=>xs.map(x=>x.id))).toEqual(['libraryCategoryPick']);expect(await page.locator('.sf-tools[data-sf-tools="library"] button').evaluateAll(xs=>xs.map(x=>x.id))).toEqual(['newDocumentBtn','libraryTopMenuBtn']);// LIB-위쪽한줄 → S70-54: 본문 첫 줄 [분류 ▾], [+]·⋯는 단추 자리(폰 머리 줄, PC는 S71-59부터 같은 첫 줄 오른쪽 끝), 분류 수정은 [분류 ▾] 창 안.
+    expect(await page.locator('#libraryListCard .add-list-head button').evaluateAll(xs=>xs.map(x=>x.id))).toEqual([]);expect(await page.locator('#libraryView .lu-search-row .lu-pick-row > button').evaluateAll(xs=>xs.map(x=>x.id))).toEqual(['libraryCategoryPick']);expect(await page.locator('.sf-tools[data-sf-tools="library"] button').evaluateAll(xs=>xs.map(x=>x.id))).toEqual(['newDocumentBtn','libraryTopMenuBtn']);// LIB-위쪽한줄 → S70-54: 본문 첫 줄 [분류 ▾], [+]·⋯는 단추 자리(폰 머리 줄, PC는 S71-59부터 같은 첫 줄 오른쪽 끝), 분류 수정은 [분류 ▾] 창 안.
     await expect(page.locator('#manageLibraryBtn')).toHaveCount(0);
     await openLibraryCategoryEditor(page);await expect(page.locator('#libraryManageModal')).toBeVisible();
     await page.locator('#libraryManageClose').click();await expect(page.locator('#libraryManageModal')).toBeHidden();
@@ -189,7 +189,7 @@ for(const width of [390,1440]){
     const panel=await page.locator('.lu-more-panel').boundingBox();expect(panel.x).toBeGreaterThanOrEqual(0);expect(panel.x+panel.width).toBeLessThanOrEqual(width);expect(panel.y+panel.height).toBeLessThanOrEqual(900);
     await page.keyboard.press('Escape');await expect(page.locator('.lu-more-panel')).toBeHidden();
     await expect.poll(()=>page.evaluate(()=>history.state?.kptuLibraryMenu||null)).toBe(null);
-    await menu(page);/* 메뉴 밖 누르기: LIB-위쪽한줄로 폰은 찾기 칸이 접혀 있어 위 줄 왼쪽 빈 곳을 누른다 */await page.locator('#libraryView .lu-search-row').click({position:{x:1,y:1}});await expect(page.locator('.lu-more-panel')).toBeHidden();
+    await menu(page);/* 메뉴 밖 누르기: LIB-위쪽한줄로 폰은 찾기 칸이 접혀 있어 위 줄 왼쪽 빈 곳을 누른다 */{/* FILES-머리한줄: 폰은 그 줄 왼쪽에 [파일] 탭 줄이 있어 탭과 [폴더 ▾] 사이 빈 곳을 누른다 */const tabs=await page.locator('#libraryView .lu-search-row').evaluate(row=>{const t=row.querySelector('[data-menu-sub-tabs]');return t?t.getBoundingClientRect().right-row.getBoundingClientRect().left:0});await page.locator('#libraryView .lu-search-row').click({position:{x:tabs?tabs+3:1,y:1}});}await expect(page.locator('.lu-more-panel')).toBeHidden();
     await expect.poll(()=>page.evaluate(()=>history.state?.kptuLibraryMenu||null)).toBe(null);
     await menu(page);await page.goBack();await expect(page.locator('.lu-more-panel')).toBeHidden();await expect(page).toHaveURL(url);
     // D-3c pseudo-element: click 4px outside the visible 32px icon.
@@ -280,19 +280,19 @@ for(const width of [390,1280]){
       // UI-바구니거르기: no [일반 자료|회의자료만] row; meeting-linked documents list with the rest by their category.
       await expect(page.locator('#libraryViewFilter')).toHaveCount(0);await expect(page.getByRole('radiogroup',{name:'자료 종류',exact:true})).toHaveCount(0);
       expect(await ids()).toEqual(['ordinary-a','meeting-a','ordinary-b']);
-      await expect(category).toHaveText('분류: 회의 빼고');
+      await expect(category).toHaveAccessibleName('분류: 회의 빼고');
       await expect(page.locator('#libraryMeetingToggle')).toHaveCount(0);
       // The group-by row (LIB-토글트리, in place of the project chip row) and the category chip row stay; meeting documents are the [회의] category (회의자료·회의결과).
       await expect(page.locator('#libraryGroupBy')).toBeVisible();await expect(page.locator('#libraryGroupBy')).toHaveAttribute('aria-controls','documentList');
       await toggleLibraryCategory(page,'회의',{tap:width===390});
-      await expect(category).toHaveText('분류: 전체');
+      await expect(category).toHaveAccessibleName('분류: 전체');
       // LIB-토글트리: 줄 차례는 트리 차례(프로젝트 차례, 그 안은 날짜 최신순).
       expect(await ids()).toEqual(['ordinary-a','category-only','meeting-a','ordinary-b','meeting-b']);
       await onlyLibraryCategories(page,['회의'],{tap:width===390});expect(await ids()).toEqual(['category-only','meeting-b']);
       await page.screenshot({path:`/tmp/library-two-meetings-${width}.png`,fullPage:true});
       // [전체] turns every category on (the [분류 ▾] sheet); [회의] off returns to the default.
       await showAllLibraryCategories(page);await expect(rows).toHaveCount(5);
-      await toggleLibraryCategory(page,'회의',{tap:width===390});await expect(rows).toHaveCount(3);await expect(category).toHaveText('분류: 회의 빼고');
+      await toggleLibraryCategory(page,'회의',{tap:width===390});await expect(rows).toHaveCount(3);await expect(category).toHaveAccessibleName('분류: 회의 빼고');
       await focusLibraryProject(page,'top-a');
       // LIB-위쪽한줄 가안: 폰은 ⌕를 눌러 찾기 칸을 연다
       await (await screenFind(page)).fill('철도');
@@ -301,7 +301,7 @@ for(const width of [390,1280]){
       await onlyLibraryCategories(page,['회의'],{tap:width===390});await expect(rows).toHaveCount(1);await expect(page.locator('[data-lu-document="category-only"]')).toBeVisible();
       await expect(page.locator('.lu-off-hint')).toHaveText('정책·기타 분류 2건은 꺼져 있어요 켜기');
       await (await screenFind(page)).fill('회의 연결');await expect(rows).toHaveCount(0);await expect(page.locator('.lu-off-hint')).toHaveText('기타 분류 1건은 꺼져 있어요 켜기');
-      await page.locator('.lu-off-hint button').click();await expect(rows).toHaveCount(1);await expect(page.locator('[data-lu-document="meeting-a"]')).toBeVisible();await expect(category).toHaveText('분류: 회의 외 1');
+      await page.locator('.lu-off-hint button').click();await expect(rows).toHaveCount(1);await expect(page.locator('[data-lu-document="meeting-a"]')).toBeVisible();await expect(category).toHaveAccessibleName('분류: 회의 외 1');
       await (await screenFind(page)).fill('');await expect(page.locator('.lu-off-hint')).toHaveCount(0);await focusLibraryProject(page,'all');
       expect(await ids()).toEqual(['category-only','meeting-a','meeting-b']);
       await showAllLibraryCategories(page);await expect(rows).toHaveCount(5);
@@ -318,10 +318,10 @@ for(const width of [390,1280]){
       // 이 가짜 서버는 프로필의 library_view를 저장하지 않으므로 서버에 기억된 것이 없다 → 들어올 때마다 기본: only [회의] off. (기억 동작은 library-list-filters.spec.mjs)
       await page.evaluate(()=>window.KPTURouter.go('home'));await expect(page.locator('#homeView')).toBeVisible();
       await page.evaluate(()=>window.KPTURouter.go('library'));
-      await expect.poll(ids).toEqual(['ordinary-a','meeting-a','ordinary-b']);await expect(category).toHaveText('분류: 회의 빼고');// 서버 읽기가 끝나면(기억 없음) 기본.
+      await expect.poll(ids).toEqual(['ordinary-a','meeting-a','ordinary-b']);await expect(category).toHaveAccessibleName('분류: 회의 빼고');// 서버 읽기가 끝나면(기억 없음) 기본.
       // An old address or remembered view (?view=library) lands on the default list.
       await page.reload();await page.waitForFunction(()=>window.KPTUViewLoader?.isLoaded('library'));
-      await expect(rows).toHaveCount(3);await expect(category).toHaveText('분류: 회의 빼고');await expect(page.locator('#libraryViewFilter')).toHaveCount(0);
+      await expect(rows).toHaveCount(3);await expect(category).toHaveAccessibleName('분류: 회의 빼고');await expect(page.locator('#libraryViewFilter')).toHaveCount(0);
       expect(documentQueries.length).toBeGreaterThan(0);
       for(const params of documentQueries)expect(params.has('meeting_id')).toBe(false);
       expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);

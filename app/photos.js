@@ -37,7 +37,7 @@ import {within, isLoadTimeout, onResume} from './load-deadline.js';
 import {keptText, COPY_BATCH, LOG_BATCH, copyPairs, copyCheckPair} from './photo-keep-model.mjs';
 import {parsePhoneOff, phoneOffValue, remapPhoneOff, knownAfterOff, remapPhoneKnown, knownWith, cleanPhoneName, isPhoneMovable, isPhoneTrashable, newPhonePath, renamedPhonePath, movedPhonePath, phonePickRows, phoneOpText, phoneTrashText, phoneFolderTree, phoneTreeTotal, PHONE_TREE_TOP, phoneParent, phoneLeaf, under as phoneUnder, isPhoneTarget} from './phone-folders-model.mjs';
 import {syncPhoneFolders, quickPhoneFolders, onPhoneFoldersLateAdded, savePhoneKnown, currentPhoneKnown} from './phone-folders-sync.js';
-import {parseSources, sourcesValue, toggleSource, sourceButtons, activeSources, activeCount, mergeSources, mergeDays, mergeMonths, daysFromItems, phoneIdOfKey, phoneErrorText, SOURCE_TEXT,
+import {parseSources, sourcesValue, toggleSource, sourceButtons, activeSources, activeCount, mergeSources, dupFinder, mergeDays, mergeMonths, daysFromItems, phoneIdOfKey, phoneErrorText, SOURCE_TEXT,
   gdriveToItem, gdriveBefore, gdriveFrom, gdriveKey, gdriveErrorText, gdriveCode, gdriveNeedsReconnect, gdriveState, GDRIVE_RECONNECT, gdriveLinkMode} from './photo-sources-model.mjs';
 import {connectNoteFor, connectText, cloudNoneHtml} from './connect-note.mjs'; // S62-16: 연결 안내 공용 부품(처음 = 연결, 권한 빠짐 = 다시 연결)
 // S46-24 ④ 구글 드라이브 칸(운영자 기능 gdrive_photos가 있는 작업공간만, 서버가 네 겹으로 다시 막음). 같은 사진 한 장 규칙·출처 표시는 원드라이브·폰과 같다.
@@ -168,7 +168,7 @@ const hitText = text => !photoQ || !!photoFinder().hit(String(text ?? ''));
 // S71-21 PHOTO-내용찾기 ②(설계 docs/design/photo-content-search.md 6절 ③): 이름 || 사진 설명 색인. 색인은 서버 content-find(운영자 기능 photo_content만,
 // 서버가 다시 막음)가 걸린 구글 드라이브 파일 id만 돌려준다(설명 글은 화면에 오지 않음). contentIds = 지금 찾는 글(contentQ)에 걸린 id, 이 화면 메모리만.
 // 기능 키가 없으면 부르지 않는다 = 지금과 같이 이름만. 설명으로만 걸린 칸에는 작은 '설명으로 찾음' 표시(cell·cellLabel).
-let contentQ = '', contentIds = new Set(), contentTimer = 0, contentRun = 0, contentOff = false;
+let contentQ = '', contentIds = new Set(), contentHits = [], contentTimer = 0, contentRun = 0, contentOff = false, hitsAdded = 0;
 const CONTENT_WAIT_MS = 400;
 const byContent = item => !!photoQ && ((contentQ === photoQ && !!item?.gdId && contentIds.has(item.gdId)) || byDesc(item));
 // S71-62 PHOTO-설명: 이 화면에서 읽거나 저장한 설명(드라이브 id → 글, 화면 메모리만). 저장 직후 드라이브 색인을 기다리지 않고 바로 찾기에 잡히게.
@@ -181,13 +181,15 @@ const contentOnly = item => byContent(item) && !hitText(item?.name);
 function askContent() {
   clearTimeout(contentTimer);
   const q = photoQ, my = ++contentRun;
-  if (contentQ !== q) { contentQ = ''; contentIds = new Set(); }
+  if (contentQ !== q) { contentQ = ''; contentIds = new Set(); contentHits = []; }
   if (!q || contentOff) return;
   contentTimer = setTimeout(async () => {
     try {
       const d = await gdContentFind(rt, q, {drive:gdUsable()}); // 기능 키가 없고 구글 드라이브를 못 쓰면 null(서버에 묻지 않음)
       if (!d || my !== contentRun || q !== photoQ) return;
       contentQ = q; contentIds = new Set(Array.isArray(d?.ids) ? d.ids.filter(id => typeof id === 'string') : []);
+      contentHits = Array.isArray(d?.items) ? d.items.map(gdriveToItem).filter(it => it && contentIds.has(it.gdId)) : [];
+      if (contentHits.length) remerge();
       if (contentIds.size) repaintShown();
     } catch (e) {
       if (Number(e?.status) === 403) contentOff = true; // 서버가 이 작업공간을 허용하지 않음 — 이 화면에서는 다시 묻지 않는다.
@@ -202,6 +204,7 @@ registerScreenFind('photos', {label:'사진에서 찾기', active:() => window.K
     if (q === photoQ && !again) return;
     photoQ = q;
     askContent();
+    remerge(); // 지난 찾기로 더한 칸(withHits)을 버린다
     if (q && tab === 'calendar') { level = 'day'; setTab('all'); return; }
     if (q && tab === 'all' && level !== 'day') { level = 'day'; render(); return; }
     repaintShown();
@@ -518,9 +521,25 @@ function streamsNow() {
 function remerge() {
   const st = streamsNow();
   const m = mergeSources(st, listSort(), {floor:edge});
-  items = m.items.filter(it => !hidden.has(it.id)); ended = m.ended;
+  items = withHits(m.items.filter(it => !hidden.has(it.id))); ended = m.ended;
   if (m.items.length) edge = m.items[m.items.length - 1];
   return {...m, streams:st};
+}
+// S73-126 PHOTO-색인바로보이기(사용자 11/30 "이상한게 왜 안나올까"): 색인에 적힌 낱말로 찾아도 '받은 N장에는 맞는 사진이 없어요'.
+// 원인: 설명 색인(content-find)이 돌려준 구글 드라이브 사진 id를 받아 둔 칸(items)에만 표시했다 — 받은 칸은 최신부터 한 쪽씩이라
+// 옛 사진·아직 안 받은 구글 드라이브 사진은 색인에 걸려도 보이지 않았다. 고침: 서버가 걸린 사진 정보(items, 목록과 같은 모양)를 함께 주면
+// 찾는 동안 그 칸을 받은 칸에 더해 정렬 자리에 그린다(같은 id·원드라이브에 같은 사진이 있으면 빼고, 지운 칸 hidden도 뺌). 다음 쪽 받기는 늘지 않는다.
+// 출처 칩이 꺼져 있어도 더한다: 결정 장부 Q6의 찾기 범위는 '사진 목록(켠 폴더 안 내 사진)'이라 칩과 무관 — 켠 폴더 거르기는 서버가 한다.
+// 구글 드라이브를 쓸 수 없거나(권한 문제) 거르기가 별표·스크린샷이면(구글 드라이브를 섞지 않는 거르기) 더하지 않는다.
+function withHits(list) {
+  hitsAdded = 0;
+  if (!photoQ || contentQ !== photoQ || !contentHits.length || !gdUsable() || !gdFilterOk()) return list;
+  const have = new Set(list.map(x => x.id)), od = list.filter(x => x.source === 'onedrive');
+  const odDup = od.length ? dupFinder(od) : () => false;
+  const add = contentHits.filter(it => !have.has(it.id) && !hidden.has(it.id) && (filter !== 'video' || it.video) && !odDup(it));
+  if (!add.length) return list;
+  hitsAdded = add.length;
+  return [...list, ...add].sort(sortCompare(listSort()));
 }
 // 한 출처의 다음 쪽.
 async function loadStream(source, alive) {
@@ -833,7 +852,7 @@ function paintListEnd(list) {
   rendered = items.length; renderedIds = items.map(x => x.id);
   list.querySelectorAll('[data-photos-day]').forEach(h => { const n = h.querySelector('[data-photos-day-n]'); if (n) n.textContent = `· ${counts.get(h.dataset.photosDay) || 0}장`; });
   const foot = body.querySelector('[data-photos-foot]');
-  foot.innerHTML = gridFootHtml({failed, retry:'data-photos-more', loading:!!loading, ended, got:items.length, shown, more:'data-photos-find-more',
+  foot.innerHTML = gridFootHtml({failed, retry:'data-photos-more', loading:!!loading, ended, got:items.length - hitsAdded, shown, more:'data-photos-find-more',
     nothing: filter === 'all' ? '사진이 없어요.' : `${FILTER_TEXT[filter]} 사진이 없어요.`});
   paintSize(); paintSelect(); paintRail(); paintNewest();
   const upEl = body.querySelector('[data-photos-up]');
@@ -842,7 +861,7 @@ function paintListEnd(list) {
   watchFoot(foot); watchTop();
 }
 // S73-124 PHOTO-찾기끝(사용자 11/30 "사진 키워드 검색 안됨 무한 웨이팅"): 사진 격자 밑 줄은 모두 이 한 곳이 정한다([사진]·[폴더] 세 출처).
-// 찾기(photoQ)는 받아 둔 사진 안에서 거른다(새 서버 찾기 없음 — 설명 색인 content-find도 받아 둔 칸에만 표시).
+// 찾기(photoQ)는 받아 둔 사진 안에서 거른다. 설명 색인 content-find에 걸린 사진은 받지 않았어도 더해 보인다(S73-126 withHits).
 // 원인: 밑 줄의 '기다림'·'없음'과 밑 줄이 보이면 다음 쪽 받기(IntersectionObserver)가 거르기 전 목록 기준이었다. 맞는 칸이 없으면 밑 줄이
 // 늘 화면 안이라 다음 쪽 받기가 끝없이 이어지며(사진 전체를 다 받을 때까지) 기다림만 보였고, 다 받아도 빈 칸(없음 글 없음)이었다.
 // 고침: 찾는 중에는 밑 줄이 보여도 저절로 받지 않고(watchFoot·watchTop·폴더 IO), 받은 장수 안 결과로 바로 끝낸다 — 맞는 칸이 없으면 '맞는 사진이 없어요'.
@@ -851,7 +870,7 @@ const FIND_NONE = '맞는 사진이 없어요.';
 // nothing = 폴더·목록이 비었을 때 원래 글(이 고침 전과 같은 글, 밑 줄 안 글자라 공용 없음 부품의 <p>를 겹치지 않는다).
 function gridFootHtml({failed, retry, loading, ended, got, shown, nothing, more}) {
   if (failed) return failHtml({retry, reason:failed});
-  if (ended && !got) return nothing;
+  if (ended && !got && !shown) return nothing; // 찾기로 더한 칸(S73-126)만 보여도 '없음'이 아니다
   if (photoQ && !loading) {
     const btn = ended ? '' : ` <button type="button" class="mini" ${more}>더 찾기</button>`;
     if (shown) return btn ? `받은 ${got}장에서 찾았어요${btn}` : '';

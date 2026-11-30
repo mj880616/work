@@ -206,7 +206,9 @@ test('홈: 입력 막대 없음, 끝까지 내리면 마지막 카드가 하단 
  const m=await page.evaluate(()=>({scroll:document.documentElement.scrollHeight>innerHeight+1,end:document.querySelector('#homeView').getBoundingClientRect().bottom,
   pad:parseFloat(getComputedStyle(document.querySelector('#homeView')).paddingBottom),dock:parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--kptu-switch-dock'))||0}));
  // 아래 여백은 전환 줄 몫 + 22px뿐(옛 입력칸 높이 몫 없음). 끝까지 내리면 본문(여백 포함)이 하단 탭 위에서 끝나고, 그 사이에 빈 띠가 없다.
- expect(m.pad).toBeLessThanOrEqual(m.dock+22+1);
+ // 잊지 말기가 있으면 하단 탭 위 얇은 줄 몫(26px, HOME-잊지말기줄하단)만 더한다 — 그 자리는 줄이 차지하므로 빈 띠가 아니다.
+ const line=await page.locator('#homeView [data-home-forget]').count()?26:0;
+ expect(m.pad).toBeLessThanOrEqual(m.dock+22+line+1);
  expect(m.end).toBeLessThanOrEqual(t.top+1);
  if(m.scroll)expect(t.top-m.end).toBeLessThanOrEqual(40); // 옛 입력칸 몫(약 56~120px)보다 훨씬 작다
  expect(errors).toEqual([]);

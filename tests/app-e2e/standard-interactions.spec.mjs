@@ -6,7 +6,7 @@ import { installViewPrefsServer } from './helpers/view-prefs-server.mjs';
 import { openHome } from './helpers/home-entry.mjs';
 import { chooseBasketKind } from './helpers/basket-kind.mjs';
 import { clickView, clickSheetSub} from './helpers/shell-navigation.mjs';
-import { start as startFiles, openFiles, treeGo, enterRow } from './helpers/files-server.mjs';
+import { start as startFiles, openFiles, treeGo, enterRow, setFilesView } from './helpers/files-server.mjs';
 import { touchDrag } from './helpers/touch-drag.mjs';
 import { pinch } from './helpers/pinch.mjs';
 import { boardFixture, nbNode, nbBox, nbCenter, nbBlank } from './helpers/note-board-fixture.mjs';
@@ -584,8 +584,7 @@ test('T6 파일 1280 두 칸: 칸마다 펼침·들어가기가 따로', async (
   test.setTimeout(90000);
   const { errors } = await startFiles(page, 1280);
   await openFiles(page, 1280, { two: true });
-  const two = page.locator('#filesRoot [data-fx-two]');
-  if ((await two.getAttribute('aria-pressed')) !== 'true') await two.click();
+  await setFilesView(page, 'two');
   await expect(page.locator('#filesRoot [data-fx-pane-i="1"]')).toHaveCount(1);
   const pane = i => page.locator(`#filesRoot [data-fx-pane-i="${i}"] [data-fx-list]`);
   await expect(pane(0).locator('[data-fx-row="od:OD!1"]')).toBeVisible();
@@ -1483,8 +1482,7 @@ for (const [name, open] of CTX_SCREENS) test(`C7 ${name} PC 1280: 글 줄 오른
 async function filesPick(page, width, two) {
   const { errors, server } = await startFiles(page, width);
   await openFiles(page, width, { two });
-  const t = page.locator('#filesRoot [data-fx-two]');
-  if (two && (await t.getAttribute('aria-pressed')) !== 'true') await t.click();
+  if (two) await setFilesView(page, 'two');
   if (two) {
     await expect(page.locator('#filesRoot [data-fx-pane-i="1"]')).toHaveCount(1);
     await page.locator('#filesRoot [data-fx-pane-i="0"] [data-fx-list] [data-fx-row="od:OD!1"]').click(); // 그 자리 펼치기
@@ -1996,7 +1994,7 @@ async function t10Files(page, width, two) {
   await openFiles(page, width);
   const fx = page.locator('#filesRoot');
   if (two) {
-    await fx.locator('[data-fx-view-seg] [data-fx-two]').click();
+    await setFilesView(page, 'two');
     await expect(fx.locator('[data-fx-pane-i="1"]')).toHaveCount(1);
     if (await fx.locator('[data-fx-tree]').isHidden()) await fx.locator('[data-fx-tree-tog]').click();
     await expect(fx.locator('[data-fx-tree]')).toBeVisible();
@@ -2274,8 +2272,7 @@ async function filesDragScroll(page, width) {
   await openFiles(page, width, { two: wide });
   let root = '#filesRoot';
   if (wide) {
-    const t = page.locator('#filesRoot [data-fx-two]');
-    if ((await t.getAttribute('aria-pressed')) !== 'true') await t.click();
+    await setFilesView(page, 'two');
     root = '#filesRoot [data-fx-pane-i="0"]';
   } else await phoneFolder(page, 'od');
   // 이름순이라 '가상 폴더 00'이 맨 위, '가짜 사진함'(OD!2)이 맨 아래.

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {pickedFrom,offFrom,togglePick,isPicked,pickLabel,pickCount} from '../app/library-category-pick.mjs';
+import {pickedFrom,offFrom,togglePick,isPicked,pickLabel,pickValue,pickCount} from '../app/library-category-pick.mjs';
 // S51-28 LIB-화면정리 ①: 폰·폴드 [분류 ▾] 창 규칙. 체크 = 보일 분류, 아무것도 안 선택하면 전체(꺼 둔 분류 없음).
 const names=['교섭','투쟁','정책','회의','기타'];
 const parentOf=n=>n.split('›')[0];
@@ -30,4 +30,13 @@ test('위 한 줄 글자와 창 아래 셈',()=>{
   assert.equal(pickLabel(names,new Set(names)),'분류: 없음');
   assert.equal(pickLabel(names,new Set(),'주간보고 › 확정본'),'분류: 주간보고 › 확정본');
   assert.equal(pickCount({picked:[],sub:''}),'전체');assert.equal(pickCount({picked:['a','b'],sub:''}),'2개 선택됨');assert.equal(pickCount({picked:['a'],sub:'a›b'}),'소분류 1개 선택됨');
+});
+
+// FILES-머리한줄(2026-11-29 사용자 결정): 단추에 보이는 글자는 앞말 '분류:' 없이 실제 걸린 값만, 읽기 이름은 pickLabel 그대로.
+test('pickValue: 보이는 글자는 값만(전체·고른 이름·빼고·소분류)',()=>{
+  const names=['교섭','투쟁','정책','회의','기타'];
+  assert.equal(pickValue(pickLabel(names,new Set())),'전체');
+  assert.equal(pickValue(pickLabel(names,new Set(['교섭','투쟁','회의','기타']))),'정책');
+  assert.equal(pickValue(pickLabel(names,new Set(['회의']))),'회의 빼고');
+  assert.equal(pickValue(pickLabel(names,new Set(),'주간보고 › 확정본')),'주간보고 › 확정본');
 });
