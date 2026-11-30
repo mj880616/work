@@ -111,18 +111,48 @@ test('phone 412: ▾ 메뉴 [종류]·[사업영역] 첫 줄은 \'전체\', 묶�
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
 
-test('PC 1280: 한 줄 상자도 앞에 흐린 이름 + 값(\'종류: 전체\'), 목록 첫 줄은 \'전체\'', async ({ page }) => {
+// ORG-탭안보기메뉴 ②(2026-11-29 사용자 "B안"): PC는 거르기 상자 셋(종류·사업영역·기간)이 큰 탭 줄 오른쪽 단추 하나로 묶이고,
+// 단추가 여는 창 안 묶음 줄은 폰과 같은 꼴(이름 + 값, 첫 줄 '전체'). 보기는 큰 탭 안 메뉴가 맡아 창에 없다.
+// 단추 글자: 아무것도 안 걸림 '전체' · 하나면 그 값 · 둘 이상 '첫 값 외 n'. 단추 오른쪽 흐린 'n건'.
+test('PC 1280: 거르기는 큰 탭 줄 오른쪽 단추 하나 · 창 안 [종류][사업영역][기간] · 단추 글자는 실제 걸린 상태 · n건', async ({ page }) => {
   await open(page, 1280);
-  await expect(page.locator(CHIP)).toBeHidden();
+  const chip = page.locator(CHIP), tab = page.locator('#meetingsView [data-orgbiz-tabs] [data-view="meetings"]');
+  await expect(chip).toBeVisible();
+  await expect(page.locator('#reportKindSelect')).toBeHidden();
+  await expect(page.locator('#reportAreaSelect')).toBeHidden();
+  // 한 줄: 큰 탭과 같은 줄, 탭보다 오른쪽. 그 오른쪽 흐린 'n건'.
+  const [tb, cb, nb] = [await tab.boundingBox(), await chip.boundingBox(), await page.locator('#reportCount').boundingBox()];
+  expect(Math.abs((tb.y + tb.height / 2) - (cb.y + cb.height / 2))).toBeLessThanOrEqual(2);
+  expect(cb.x).toBeGreaterThan(tb.x + tb.width - 1);
+  expect(nb.x).toBeGreaterThan(cb.x + cb.width - 1);
+  await expect(page.locator('#reportCount')).toHaveText(/^\d+건$/);
+  // 처음은 기간 '이번 주'만 걸림 → 단추 '이번 주'.
+  await expect(chip).toHaveText('이번 주');
+  await chip.click();
+  await expect(chip).toHaveAttribute('aria-expanded', 'true');
   const rows = await groupRows(page);
-  // ORG-탭안보기메뉴: PC는 보기 상자·이름 칸이 없다(큰 탭 [사업 관리 목록 ⌄] 안 메뉴).
   expect(rows.map(r => r.name)).toEqual(['종류', '사업영역', '기간']);
   expect(rows.map(r => r.value)).toEqual(['전체', '전체', '이번 주']);
   for (const r of rows) { expect(r.sameLine).toBe(true); expect(r.nameRight).toBeLessThanOrEqual(r.selLeft + 1); }
-  if (process.env.FILTER_SHOT) await page.screenshot({ path: `${process.env.FILTER_SHOT}/pc-1280.png`, clip: { x: 0, y: 0, width: 1280, height: 240 } });
+  if (process.env.FILTER_SHOT) await page.screenshot({ path: `${process.env.FILTER_SHOT}/pc-1280-panel.png`, clip: { x: 0, y: 0, width: 1280, height: 320 } });
   await page.locator('#reportAreaSelect').click();
   await expect(firstRow(page)).toHaveText(/^전체/);
+  // 둘 걸림 → '이번 주 외 1'.
+  await page.locator(MENU, { hasText: '합성 사업' }).first().click();
+  await expect(chip).toHaveText('합성 사업 외 1');
+  // 기간 '전체 기간' → 사업영역 하나만 → 그 값.
+  await chip.click();
+  await pickIn(page, '#reportPeriodPick [data-report-period]', '전체 기간');
+  await expect(chip).toHaveText('합성 사업');
+  // 사업영역도 전체 → 아무것도 안 걸림일 때만 '전체'. 보기를 바꿔도(큰 탭 메뉴) 단추 글자는 거르기만 말한다.
+  await chip.click();
+  await pickIn(page, '#reportAreaSelect', '전체');
+  await expect(chip).toHaveText('전체');
+  await expect(page.locator('#meetingList')).toContainText('△△ 옛 회의');
+  // Esc로 창이 닫히고 단추로 초점.
+  await chip.click();
+  await expect(page.locator(BAR)).toBeVisible();
   await page.keyboard.press('Escape');
-  await page.locator('#reportKindSelect').click();
-  await expect(firstRow(page)).toHaveText(/^전체/);
+  await expect(chip).toHaveAttribute('aria-expanded', 'false');
+  await expect(chip).toBeFocused();
 });

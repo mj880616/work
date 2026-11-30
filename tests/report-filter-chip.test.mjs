@@ -37,3 +37,15 @@ test('period counts as filtered unless it is 전체 기간', () => {
   assert.equal(filterChipText([{label: '전체', on: false, shown: true}, {label: '전체', on: false, shown: true}, {label: '이번 주', on: periodFiltered('week'), shown: true}, {label: '목록', on: false, shown: true}]), '이번 주');
   assert.equal(filterChipText([{label: '전체', on: false, shown: true}, {label: '전체 기간', on: periodFiltered('all'), shown: true}]), '전체');
 });
+
+// ORG-탭안보기메뉴 ②(2026-11-29 사용자 "B안"): PC 거르기 단추 하나의 글자 — 안 걸림 '전체', 하나 그 값, 둘 이상 '첫 값 외 n'.
+import {filterButtonText} from '../app/report-filter-chip-model.mjs';
+test('PC filter button text: 전체 / one value / first 외 n', () => {
+  const p = (label, on, shown = true) => ({label, on, shown});
+  assert.equal(filterButtonText([p('전체', false), p('전체', false), p('전체 기간', false)]), '전체');
+  assert.equal(filterButtonText([p('전체', false), p('전체', false), p('이번 주', true)]), '이번 주');
+  assert.equal(filterButtonText([p('회의', true), p('전체', false), p('이번 주', true)]), '회의 외 1');
+  assert.equal(filterButtonText([p('회의', true), p('합성 사업', true), p('이번 주', true)]), '회의 외 2');
+  assert.equal(filterButtonText([p('회의', true), p('합성 사업', true, false), p('이번 주', false)]), '회의'); // 빠진 상자는 세지 않음
+  assert.equal(filterButtonText([]), '전체');
+});
