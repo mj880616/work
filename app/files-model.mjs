@@ -702,7 +702,9 @@ export function applyStars(rows, source, ids, on) {
 // LIB-사진숨김(S60-10): isPhoto를 주면 그 폴더 사진은 파일 줄에서 빼고(처음 n개·'더 보기'도 사진 뺀 줄 기준) 맨 끝에 {type:'photos', rows} 한 줄.
 // FILES-폰목록전부: pending(폴더 열쇠) = 아직 안 받은 줄 수(이 폰 폴더는 쪽으로 받는다). 받은 파일 줄이 다 보일 때(처음 n개로 접히지 않았을 때)
 // 그 폴더 맨 끝에 {type:'pending', rest} 한 줄 — 화면이 그 줄('n개 더 보기')에 닿으면 다음 쪽을 받는다. rest가 숫자가 아니면(옛 앱 안내 등) 화면이 그 줄을 정한다.
-export function boxRows({source, children = new Map(), files = new Map(), open = new Set(), more = new Set(), order = (s, rows) => rows, limit = 5, isPhoto = null, pending = null} = {}) {
+// FILES-빈폴더줄(S70-70): loading이면 펼쳤는데 아직 못 읽은 폴더 안에 {type:'wait'}(뼈대 줄), failed(folderKey 묶음)에 든 폴더는 {type:'fail'}(불러오지 못했어요 [다시]).
+// '빈 폴더'({type:'empty'})는 다 읽었고 정말 비었을 때만 — 셋은 섞이지 않는다.
+export function boxRows({source, children = new Map(), files = new Map(), open = new Set(), more = new Set(), order = (s, rows) => rows, limit = 5, isPhoto = null, pending = null, loading = false, failed = new Set()} = {}) {
   const out = [];
   const fileRows = (parent, depth) => {
     const key = folderKey(source, parent), all = files.get(key) || [], cap = more.has(key) ? Infinity : limit;
@@ -723,6 +725,7 @@ export function boxRows({source, children = new Map(), files = new Map(), open =
       if (o) { walk(f.item_id, depth + 1); fileRows(f.item_id, depth + 1); }
       // UI-폴더이름펼치기(명진 11/24 18:09): 펼친 빈 폴더는 안에 '빈 폴더' 한 줄(누르면 들어가지 않고 그 자리에서 펼쳐 보인다).
       if (o && known && !has) out.push({type: 'empty', source, key, parent: key, depth: depth + 1});
+      else if (o && !known && (loading || failed.has(key))) out.push({type: failed.has(key) ? 'fail' : 'wait', source, key, parent: key, depth: depth + 1});
     }
   };
   walk(null, 0);
