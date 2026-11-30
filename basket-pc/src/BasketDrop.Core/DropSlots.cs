@@ -16,8 +16,14 @@ public static class DropSlots
     public static DropDest At(int y, int height)
     {
         if (height <= 0) return Order[0];
-        var row = (int)Math.Floor(Math.Clamp(y, 0, height - 1) * 3.0 / height);
-        return Order[Math.Clamp(row, 0, 2)];
+        var at = Math.Clamp(y, 0, height - 1);
+        // Same bounds as Row, so the hit row and the drawn row never differ by a rounding pixel.
+        foreach (var dest in Order)
+        {
+            var (top, h) = Row(dest, height);
+            if (at < top + h) return dest;
+        }
+        return Order[^1];
     }
 
     /// <summary>Top and height of a row (the last row takes the rounding rest, so the three cover the area exactly).</summary>
