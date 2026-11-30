@@ -2,6 +2,7 @@ import {test,expect} from '@playwright/test';
 import {openHome, openQuickBox } from './helpers/home-entry.mjs';
 import {clickView} from './helpers/shell-navigation.mjs';
 import {installViewPrefsServer} from './helpers/view-prefs-server.mjs';
+import {openForget} from './helpers/basket-kind.mjs';
 // UI-상단줄(2026-10-22 요청함 07:53·07:54): PC(≥1024) 모든 화면 위 얇은 줄
 // [사이드바 숨김] [‹][›] [지금 위치] [검색칸 자리] [+ 추가] [계정 ▾]. 사이드바를 숨기면 본문이 넓어지고 이 기기에 기억한다.
 // NAV-PC앞뒤통일: ‹ ›는 라우터의 뒤로/앞으로(브라우저·폰 뒤로가기와 같은 길)이다. 폰·중간 폭은 그대로. 이름은 모두 합성 값.
@@ -169,7 +170,7 @@ test('PC: where shows group › screen and the group word opens the group',async
  await expect(page.locator('#meetingsView')).toBeVisible();
  await page.locator('#appView>.app-nav [data-basket-kind-nav="note"]').click();
  await expect(where(page).locator('li')).toHaveText(['노트']);
- await page.locator('#appView>.app-nav .nav-btn[data-view="basket"]').click();
+ await openForget(page);
  await expect(where(page).locator('li')).toHaveText(['잊지 말기']);
 });
 

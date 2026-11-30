@@ -3,7 +3,7 @@ import {test,expect} from '@playwright/test';
 import {pressName} from './helpers/area-org-picker.mjs';
 import {openHome} from './helpers/home-entry.mjs';
 import {noteMenuAction} from './helpers/note-menu.mjs';
-import { chooseBasketKind, basketKindButton, openKindMenu } from './helpers/basket-kind.mjs';
+import { chooseBasketKind, basketKindButton, openKindMenu, openForget } from './helpers/basket-kind.mjs';
 import {openWriteFromEntry} from './helpers/write-opener.mjs';
 import { closeNote } from './helpers/note-close.mjs';
 import { segBox } from './helpers/seg-box.mjs';
@@ -84,7 +84,7 @@ for(const width of [390,1280]){
   await tap(page,page.locator('[data-note-cancel]'),width);await expect(page.locator('[data-note-more]')).toBeVisible();
   await closeNote(page);
   // 메모: [연결하기][할 일 만들기][노트로 옮기기] — 같은 규칙, 세 버튼 모두 같은 모양(UI-바구니상세버튼색).
-  await tap(page,basketKindButton(page,'memo'),width);
+  await openForget(page);
   await showBasketRow(page,'m1');
   await tap(page,page.locator('[data-basket-row="m1"]'),width);
   const memoRow=page.locator('[data-basket-read-actions]');
@@ -146,7 +146,7 @@ test('③ 폰: 일정·정리함 전환은 아래 탭 바로 위 한 줄(알약 
  expect(await page.locator('#tasksView').evaluate(el=>getComputedStyle(el).paddingBottom)).toBe(`${quickH+44+16}px`);
  await go(page,'calendar');
  // BASKET-정리함한화면: 정리함은 한 화면(위 챙길 것 칸·아래 업데이트 칸)이라 아래 탭 위 전환 줄이 없다. [노트]는 [메뉴] 안 독립 메뉴.
- await page.locator('.mobile-tabs [data-view="basket"]').tap();
+ await openForget(page);
  await expect(page.locator('#basketView .basket-kind-switch')).toHaveCount(0);await expect(page.locator('.inbox-pane-switch')).toHaveCount(0);
  await expect(page.locator('#basketView')).toBeVisible();await expect(page.locator('#calendarView')).toBeHidden();
  await expect.poll(()=>page.evaluate(()=>getComputedStyle(document.documentElement).getPropertyValue('--kptu-switch-dock').trim()||'0px')).toBe('0px');
@@ -165,7 +165,7 @@ test('③ 폰: 일정·정리함 전환은 아래 탭 바로 위 한 줄(알약 
  await page.locator('[data-note-row="n1"]').tap();await expect(page.locator('[data-note-more]')).toBeVisible();
  await closeNote(page);await expect(page.locator('[data-note-row="n1"]')).toBeVisible();
  // The same for an opened memo.
- await basketKindButton(page,'memo').tap();await showBasketRow(page,'m1');
+ await openForget(page);await showBasketRow(page,'m1');
  await page.locator('[data-basket-row="m1"]').tap();await expect(page.locator('[data-basket-close]')).toBeVisible();
  await expect(page.locator('[data-sf-tools="forget"]')).toBeHidden();
  await page.locator('[data-basket-close]').tap();await expect(page.locator('[data-sf-tools="forget"]')).toBeVisible();
@@ -180,7 +180,7 @@ test('③ 폰: 자판이 뜨면 전환 줄·아래 탭이 함께 숨고, 내려�
  const f=await fixture(page);
  const tabs=page.locator('#appView > .mobile-tabs');
  // [할 일] 빠른 입력칸에 초점 → 자판(QUICK-입력정리: 잊지 말기 손 입력칸은 지움).
- await page.locator('.mobile-tabs [data-view="basket"]').tap();
+ await openForget(page);
  const sw=page.locator('#appView > .mobile-tabs');await expect(sw).toBeVisible();
  await page.evaluate(()=>window.KPTURouter.go('tasks'));await page.locator('#tasksView .home-quick [data-quick-input]').focus();await keyboard(page,true);
  await expect(page.locator('body')).toHaveClass(/kptu-mobile-keyboard/);
@@ -244,11 +244,12 @@ test('③ PC 1280: 정리함 화면 위에 [업데이트|노트] 전환 없음([
  const f=await fixture(page,{width:1280,height:900});
  await go(page,'basket');
  const sw=page.locator('#basketView .basket-kind-switch');await expect(sw).toHaveCount(0);
- const sub=page.locator('#appView > .app-nav :is([data-view="basket"],[data-basket-kind-nav])');await expect(sub).toHaveText(['잊지 말기','노트']);
+ // NAV-잊지말기메뉴뺌: 왼쪽 메뉴에 [잊지 말기] 줄은 없고 [노트]만(잊지 말기는 홈 줄로).
+ const sub=page.locator('#appView > .app-nav :is([data-view="basket"],[data-basket-kind-nav])');await expect(sub).toHaveText(['노트']);
  const filter=await page.locator('[data-sf-tools="forget"] [data-inbox-find]').boundingBox(),rows=await page.locator('#basketView [data-basket-rows]').boundingBox();
  expect(filter.y+filter.height).toBeLessThanOrEqual(rows.y);
- await sub.nth(1).click();await expect(page.locator('[data-note-row="n1"]')).toBeVisible();
- await sub.nth(0).click();await expect(page.locator('#basketView [data-basket-list]')).toBeVisible();
+ await sub.nth(0).click();await expect(page.locator('[data-note-row="n1"]')).toBeVisible();
+ await openForget(page);await expect(page.locator('#basketView [data-basket-list]')).toBeVisible();
  await expect(page.locator('.mobile-tabs')).toBeHidden();
  for(const v of ['calendar','tasks']){await go(page,v);await expect(page.locator(`#${v}View .schedule-switch`)).toBeHidden();}
  expect(await page.evaluate(()=>getComputedStyle(document.documentElement).getPropertyValue('--kptu-switch-dock').trim()||'0px')).toBe('0px');

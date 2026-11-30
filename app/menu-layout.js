@@ -28,7 +28,6 @@ export function itemButtonHtml(item, where, list = features) {
   if (item.sub && where === 'sheet') attrs.push(`data-nav-group="${esc(item.group.join(' '))}"`);
   if (item.sub) attrs.push(`data-menu-id="${esc(item.id)}"`);
   if (where === 'bar' && item.id === 'calendar') attrs.push('data-mobile-schedule-tab');
-  if (where === 'bar' && item.id === 'basket') attrs.push('class="mobile-tab-basket"');
   if (where === 'sheet') attrs.push('data-sheet-item', `data-reorder-id="${esc(item.id)}"`); // MENU-왼쪽메뉴바로끌기: [메뉴] 창 줄 끌기(topbar-actions.js)가 읽는 이름
   return `<button type="button" ${attrs.join(' ')}>${svg(item.icon)}<span>${esc(item.label)}</span></button>`;
 }

@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { openHome } from './helpers/home-entry.mjs';
-import { basketKindButton, openKindMenu } from './helpers/basket-kind.mjs';
+import { basketKindButton, openKindMenu, openForget } from './helpers/basket-kind.mjs';
 import { expectNoteTitle } from './helpers/note-title.mjs';
 import { noteTrash } from './helpers/note-trash.mjs';
 import { closeNote } from './helpers/note-close.mjs';
@@ -165,7 +165,7 @@ for (const width of [390, 1280]) {
     expect(f.writes).toHaveLength(1);
     expect(f.writes[0].query).toMatchObject({ id: 'eq.' + B, kind: 'eq.basket' }); expect(f.writes[0].body).toMatchObject({ kind: 'note', title: '합성 둘째 업데이트' });
     await closeNote(page);
-    await press(page, basketKindButton(page,'memo'), width);
+    await openForget(page);
     await expect(page.locator(`[data-basket-row="${B}"]`)).toHaveCount(0);
     // 삭제: cancel keeps everything and returns focus to the ⋯.
     await choose(page, A, '삭제', width);
