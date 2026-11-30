@@ -27,7 +27,7 @@ test('화면 안 찾기 칸 없음 · 맨 위 칸 \'파일에서 찾기\' = 지�
 });
 
 test('폰 맨 위 줄: 탭 줄 자리(data-sub-tabs-slot) · 출처·보기 단추는 같은 줄 오른쪽', () => {
-  assert.match(js, /<div class="fx-top" data-sub-tabs-slot>/);
+  assert.match(js, /<div class="fx-top" data-sub-tabs-slot data-sub-tabs-can-wrap>/); // FILES-폴드한줄: 안 들어가면 두 줄(넷째 단계)
   assert.match(js, /data-fx-srcs data-sub-tabs-line/);
   assert.match(css, /\.fx-srcs \{ order:2; margin-left:auto; \}/);
   assert.match(css, /\.fx-view-tog \{ order:2; \}/);

@@ -50,7 +50,7 @@ for(const width of [840,1280]){
   });
 }
 
-test('메뉴 순서를 저장해 둔 사람(운영자)은 그대로: 하단바 홈·노트·일정·조직·사업(저장값의 잊지 말기 자리는 NAV-잊지말기홈맨아래로 다른 기본 칸 [노트])',async({page})=>{
+test('메뉴 순서를 저장해 둔 사람(운영자)은 그대로: 하단바 홈·노트·일정·조직·사업(저장값의 잊지 말기 자리는 NAV-잊지말기메뉴뺌으로 다른 기본 칸 노트)',async({page})=>{
   await page.setViewportSize({width:412,height:900});
   const {prefs}=await openHome(page,{features:OPERATOR_MENU_FEATURES});
   await expect.poll(()=>tabLabels(page)).toEqual(['홈','노트','일정','조직·사업','메뉴']);
