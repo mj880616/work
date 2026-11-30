@@ -275,7 +275,9 @@ class PhotoWordsTest {
         assertTrue(src.contains("getBoolean(KEY_ON, true)"))
         assertTrue(src.contains("loadThumbnail"))
         assertFalse(src.contains("openInputStream"))
-        assertFalse(Regex("Log\\.[a-z]\\([^)]*(word|text|label)", RegexOption.IGNORE_CASE).containsMatchIn(src))
+        val logs = Regex("Log\\.[a-z]\\([^,]*,([^)]*)\\)").findAll(src).map { it.groupValues[1] }.toList()
+        assertTrue(logs.isNotEmpty())
+        for (m in logs) assertFalse(m, Regex("\\b(word|words|text|label|labels|rows|found)\\b").containsMatchIn(m))
     }
 
     @Test
