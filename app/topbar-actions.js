@@ -610,11 +610,11 @@ paintSteps();
 // S71-61 HWP-노트안으로: HWP 편집은 노트 안 화면이다(노트 › HWP 편집, [노트]를 누르면 노트로).
 // NAV-조직사업합침: [조직·사업] 안 큰 탭 셋(조직 관리·사업 관리·주간 보고)은 '조직·사업 › 탭 이름'(머리 글자를 누르면 맨 앞 [조직 관리]).
 // 폰 머리줄 이름은 세 탭 모두 메뉴 이름 '조직·사업'(탭 이름은 바로 아래 큰 탭 줄이 보여 준다).
-// NAV-파일·읽기합침: [파일] 아래 [업무 자료]는 '파일 › 업무 자료', [읽기] 안 세 화면은 '읽기 › 읽을 거리|저장한 글|아스날'(머리 글자를 누르면 [읽기]가 여는 첫 화면).
+// NAV-파일·읽기합침: [파일] 아래 [업무 자료]는 '파일 › 업무 자료'(NAV-파일안브리핑: [브리핑 룸]은 '파일 › 브리핑 룸'), [읽기] 안 세 화면은 '읽기 › 읽을 거리|저장한 글|아스날'(머리 글자를 누르면 [읽기]가 여는 첫 화면).
 // 폰 머리줄 이름은 그 화면 이름([일정]의 '할 일'처럼 — 머리줄 찾기 칸 '<화면 이름>에서 찾기'와 같은 이름, 메뉴 칸은 바로 아래 하위 탭 줄이 보여 준다, menu-sub-tabs.js).
-const GROUPS={calendar:'schedule',tasks:'schedule',diary:'schedule',projects:'reports',hwp:'note',team:'orgbiz',meetings:'orgbiz',weekly:'orgbiz',library:'files',outside:'read',reading:'read',arsenal:'read'};
+const GROUPS={calendar:'schedule',tasks:'schedule',diary:'schedule',projects:'reports',hwp:'note',team:'orgbiz',meetings:'orgbiz',weekly:'orgbiz',library:'files',brief:'files',outside:'read',reading:'read',arsenal:'read'};
 const GROUP_HEAD={schedule:{name:'일정',view:'calendar'},orgbiz:{name:'조직·사업',view:'team'},reports:{name:word('사업 관리','tab'),view:'meetings'},note:{name:'노트',view:'note'},files:{name:'파일',view:'files'},read:{name:'읽기',get view(){return viewOf('read',currentFeatures())}}};
-const VIEW_NAMES={home:'홈',basket:'잊지 말기',reading:'저장한 글',calendar:'달력',tasks:'할 일',diary:'하루 기록',projects:word('사업영역 관리'),library:'업무 자료',files:'파일',meetings:word('사업 관리','tab'),team:word('조직 관리','tab'),weekly:word('주간 보고','tab'),hwp:'HWP 편집',profile:'내 프로필',updates:'업데이트 기록',whatsnew:'업데이트 소식',help:'쓰는 법',lock:'잠금',feedback:'받은 의견',signups:'가입자 현황',search:'검색',photos:'사진',calls:'통화',telegram:'텔레그램 소식',arsenal:'아스날',outside:'읽을 거리'};
+const VIEW_NAMES={home:'홈',basket:'잊지 말기',reading:'저장한 글',calendar:'달력',tasks:'할 일',diary:'하루 기록',projects:word('사업영역 관리'),library:'업무 자료',files:'파일',meetings:word('사업 관리','tab'),team:word('조직 관리','tab'),weekly:word('주간 보고','tab'),hwp:'HWP 편집',profile:'내 프로필',updates:'업데이트 기록',whatsnew:'업데이트 소식',help:'쓰는 법',lock:'잠금',feedback:'받은 의견',signups:'가입자 현황',search:'검색',photos:'사진',calls:'통화',telegram:'텔레그램 소식',arsenal:'아스날',outside:'읽을 거리',brief:'브리핑 룸'};
 const whereList=topline?.querySelector('[data-topline-where]');
 // APP-올인원다이어리 단계 2: 앱 이름·노조 색 화면 이름은 얼굴(app/brand/brand.mjs)에서. WORK ON+ 얼굴은 글자 그대로.
 const APP_TITLE=APP_NAME;
