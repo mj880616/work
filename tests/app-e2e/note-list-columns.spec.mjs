@@ -377,7 +377,7 @@ for (const width of [412, 344]) {
     expect(stuck.y).toBeLessThan(80);
     // 다른 보기에는 머리 줄이 없다.
     await page.evaluate(() => window.scrollTo(0, 0));
-    for (const v of ['board', 'tag', 'comment', 'calendar']) {
+    for (const v of ['board', 'tag', 'comment', 'highlight', 'calendar']) {
       await page.locator(`#basketView [data-note-view="${v}"]`).click(); await settle(page);
       await expect(ph(page)).toBeHidden();
     }

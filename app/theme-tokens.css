@@ -432,6 +432,10 @@
   }
 }
 @media (hover:hover) and (pointer:fine){:root{--ds-scrollbar-size:14px;--ds-scrollbar-inset-rest:10px;--ds-scrollbar-inset-hover:4px}}
+/* NOTE-밑줄탭 ④(2026-11-30): 보기 바꾸기(⑤ .ds-seg-btn) 칸 안 좌우 여백. 기본은 작은 버튼과 같은 값, 좁은 폭(접은 폴드 344px 등)에서는 여백만 줄여
+   노트 보기 7칸(폴더·목록·보드·태그·메모·밑줄·달력)이 한 줄에 든다(글자 크기·높이·누르는 칸 44px는 그대로 — 기본 여백이면 약 350px라 376px 아래에서 넘쳤다). */
+:root{--ds-seg-pad-x:var(--ds-compact-pad-x)}
+@media (max-width:380px){:root{--ds-seg-pad-x:calc(var(--ds-seg-inset) * 2)}}
 /* VIEW-탭거르기통일(2026-11-28 사용자 결정, docs/design/approved/view-filter-unify.md): 탭의 고른 칸·거르기 ▾ 상자 바탕(--ds-pick-bg)·글자(--ds-pick-ink)·꺾쇠(--ds-pick-chev).
    사람별 설정(내 프로필 '탭·거르기 바탕색', view_prefs.pick_tone)이 html의 data-pick-tone만 바꾸고, 색 값은 여기 한 곳. 글자 색은 바탕 밝기로 정한 대비 4.5:1 이상(app/pick-tone-model.mjs, tests/pick-tone.test.mjs). */
 :root{

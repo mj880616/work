@@ -621,7 +621,7 @@ html.nb-drag-on, html.nb-drag-on body { overscroll-behavior:none; }
 
 
 /* NOTE-읽생기아이디어 1단계: [태그]·[댓글] 모아 보기 칩 줄(공용 filter-chips 알약, 고른 칩만 연한 바탕), 노트 읽기의 #태그·댓글 칸. 작고 촘촘하게. */
-#appView #basketView .nt-chips:not([hidden]) { margin:0 0 6px; }
+#appView #basketView .nt-chips:not([hidden]) { margin:0 0 var(--ds-gap-pane,10px); } /* NOTE-밑줄탭 ①: 칩 줄과 목록 사이 한 단계 띄움(태그·메모·밑줄 보기 같은 값) */
 #appView #basketView .nt-chips button[aria-pressed="true"] { color:var(--ds-kind-other-ink); background:var(--ds-kind-other-soft); border-color:var(--ds-kind-other-soft); }
 #basketView .nt-num { font-size:11px; color:var(--kptu-muted); }
 /* NOTE-달력보기(S67-42): [달력] 칸의 그날 노트 수 — 작은 흐린 숫자(점 대신, 칸 모양은 month-cal.css). PC 칸이 넓어도 같은 크기. */
