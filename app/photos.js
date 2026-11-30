@@ -828,22 +828,43 @@ function insertCells(list) {
 }
 function paintListEnd(list) {
   const counts = new Map();
-  for (const it of items) if (photoHit(it)) counts.set(it.day, (counts.get(it.day) || 0) + 1);
+  let shown = 0;
+  for (const it of items) if (photoHit(it)) { shown++; counts.set(it.day, (counts.get(it.day) || 0) + 1); }
   rendered = items.length; renderedIds = items.map(x => x.id);
   list.querySelectorAll('[data-photos-day]').forEach(h => { const n = h.querySelector('[data-photos-day-n]'); if (n) n.textContent = `· ${counts.get(h.dataset.photosDay) || 0}장`; });
   const foot = body.querySelector('[data-photos-foot]');
-  foot.innerHTML = failed ? failHtml({retry: 'data-photos-more', reason: failed})
-    : ended ? (items.length ? '' : filter === 'all' ? '사진이 없어요.' : `${FILTER_TEXT[filter]} 사진이 없어요.`) : waitHtml({rows:2, h:72});
+  foot.innerHTML = gridFootHtml({failed, retry:'data-photos-more', loading:!!loading, ended, got:items.length, shown, more:'data-photos-find-more',
+    nothing: filter === 'all' ? '사진이 없어요.' : `${FILTER_TEXT[filter]} 사진이 없어요.`});
   paintSize(); paintSelect(); paintRail(); paintNewest();
   const upEl = body.querySelector('[data-photos-up]');
   if (upEl && (!up || up.ended)) upEl.remove();
   else if (upEl) upEl.innerHTML = up.failed ? failHtml({retry:'data-photos-up-retry', reason:up.failed}) : '';
   watchFoot(foot); watchTop();
 }
+// S73-124 PHOTO-찾기끝(사용자 11/30 "사진 키워드 검색 안됨 무한 웨이팅"): 사진 격자 밑 줄은 모두 이 한 곳이 정한다([사진]·[폴더] 세 출처).
+// 찾기(photoQ)는 받아 둔 사진 안에서 거른다(새 서버 찾기 없음 — 설명 색인 content-find도 받아 둔 칸에만 표시).
+// 원인: 밑 줄의 '기다림'·'없음'과 밑 줄이 보이면 다음 쪽 받기(IntersectionObserver)가 거르기 전 목록 기준이었다. 맞는 칸이 없으면 밑 줄이
+// 늘 화면 안이라 다음 쪽 받기가 끝없이 이어지며(사진 전체를 다 받을 때까지) 기다림만 보였고, 다 받아도 빈 칸(없음 글 없음)이었다.
+// 고침: 찾는 중에는 밑 줄이 보여도 저절로 받지 않고(watchFoot·watchTop·폴더 IO), 받은 장수 안 결과로 바로 끝낸다 — 맞는 칸이 없으면 '맞는 사진이 없어요'.
+// 더 옛날 사진은 [더 찾기]로 한 쪽씩(누른 동안만 기다림). 받다가 실패하면 실패 줄([다시]).
+const FIND_NONE = '맞는 사진이 없어요.';
+// nothing = 폴더·목록이 비었을 때 원래 글(이 고침 전과 같은 글, 밑 줄 안 글자라 공용 없음 부품의 <p>를 겹치지 않는다).
+function gridFootHtml({failed, retry, loading, ended, got, shown, nothing, more}) {
+  if (failed) return failHtml({retry, reason:failed});
+  if (ended && !got) return nothing;
+  if (photoQ && !loading) {
+    const btn = ended ? '' : ` <button type="button" class="mini" ${more}>더 찾기</button>`;
+    if (shown) return btn ? `받은 ${got}장에서 찾았어요${btn}` : '';
+    return ended ? FIND_NONE : `받은 ${got}장에는 맞는 사진이 없어요${btn}`;
+  }
+  return ended ? '' : waitHtml({rows:2, h:72});
+}
+// 밑 줄 없이 한 번에 받는 격자(앨범 안·휴지통·앨범 목록): 찾는데 맞는 것이 없으면 한 줄.
+const findNoneHtml = (text = FIND_NONE) => emptyHtml(text, {attrs:'data-photos-find-none'});
 let io = null;
 function watchFoot(foot) {
   io?.disconnect();
-  if (ended || failed || tab !== 'all') return;
+  if (ended || failed || tab !== 'all' || photoQ) return;
   if (!('IntersectionObserver' in window)) { loadMore(); return; }
   io = new IntersectionObserver(entries => { if (entries.some(e => e.isIntersecting)) loadMore(); }, {rootMargin:'600px 0px'});
   io.observe(foot);
@@ -857,7 +878,7 @@ const UP_PAGES = 100; // 걸음 하나는 LOAD_STEP_MS 안(within)
 function watchTop() {
   upIo?.disconnect(); upIo = null;
   const el = body.querySelector('[data-photos-up]');
-  if (!el || !up || up.ended || !up.ready || up.failed || up.loading || tab !== 'all' || level !== 'day') return;
+  if (!el || !up || up.ended || !up.ready || up.failed || up.loading || tab !== 'all' || level !== 'day' || photoQ) return;
   if (!('IntersectionObserver' in window)) { loadUp(); return; }
   upIo = new IntersectionObserver(entries => { if (entries.some(e => e.isIntersecting)) loadUp(); }, {rootMargin:'600px 0px'});
   upIo.observe(el);
@@ -1145,7 +1166,7 @@ async function renderTrash({reload = false} = {}) {
   }
   if (!trash) { body.innerHTML = `${phoneLine}<p class="photos-muted">휴지통을 읽지 못했어요: ${esc(trashFailed)} <button type="button" class="mini" data-photos-trash-retry>다시</button></p>`; return; }
   body.innerHTML = `${phoneLine}<p class="photos-muted photos-top">30일 뒤 원드라이브 휴지통으로 가요${trash.length ? ' · <button type="button" class="mini" data-photos-purge-all>모두 비우기</button>' : ''}</p>${trash.length ? '' : emptyHtml()}`;
-  if (trash.length) { const grid = newGrid(); trash.forEach((item, i) => { if (!photoHit(item)) return; const b = cell(item, i); b.dataset.photosTrash = ''; grid.append(b); }); body.append(grid); }
+  if (trash.length) { const grid = newGrid(); trash.forEach((item, i) => { if (!photoHit(item)) return; const b = cell(item, i); b.dataset.photosTrash = ''; grid.append(b); }); body.append(grid); if (!grid.childElementCount) body.insertAdjacentHTML('beforeend', findNoneHtml()); }
   paintSize(); paintSelect();
 }
 // FILES-다시그리기메뉴자리: 뒤에서 목록·폴더·앨범을 다시 그려도 열린 ⋯ 메뉴(폴더·폰 폴더·구글 드라이브 폴더·사진·앨범)는 닫지 않고
@@ -2666,11 +2687,14 @@ function paintPhoneFolderGridNow() {
   if (pFor !== pAt) loadPhoneFolder(pAt);
   box.replaceChildren();
   const list = pFor === pAt ? pItems : [];
-  if (list.length) { const grid = newGrid(); list.forEach((item, i) => { if (photoHit(item)) grid.append(cell(item, i)); }); box.append(grid); }
-  foot.innerHTML = pFor === pAt && pFailed ? failHtml({retry:'data-photos-pf-again', reason:pFailed}) : pFor === pAt && pEnded ? (list.length ? '' : '이 폴더에 사진이 없어요.') : waitHtml({rows:2, h:72});
+  let shown = 0;
+  if (list.length) { const grid = newGrid(); list.forEach((item, i) => { if (photoHit(item)) { shown++; grid.append(cell(item, i)); } }); box.append(grid); }
+  const mine = pFor === pAt;
+  foot.innerHTML = gridFootHtml({failed:mine ? pFailed : '', retry:'data-photos-pf-again', loading:!mine || !!pLoading, ended:mine && pEnded, got:list.length, shown,
+    nothing:'이 폴더에 사진이 없어요.', more:'data-photos-pf-find-more'});
   paintSize(); paintSelect();
   io?.disconnect();
-  if (pFor === pAt && !pEnded && !pFailed && !pLoading && 'IntersectionObserver' in window) {
+  if (mine && !pEnded && !pFailed && !pLoading && !photoQ && 'IntersectionObserver' in window) {
     io = new IntersectionObserver(entries => { if (entries.some(e => e.isIntersecting)) loadPhoneFolder(pAt); }, {rootMargin:'600px 0px'});
     io.observe(foot);
   }
@@ -2709,11 +2733,14 @@ function paintFolderGridNow() {
   if (!box) return;
   box.replaceChildren();
   const list = fFor === at ? fItems : [];
-  if (list.length) { const grid = newGrid(); list.forEach((item, i) => { if (!photoHit(item)) return; const c = cell(item, i); c.draggable = treeWide(); grid.append(c); }); box.append(grid); }
-  foot.innerHTML = fFor === at && fFailed ? failHtml({retry:'data-photos-fx-again', reason:fFailed}) : fFor === at && fEnded ? (list.length ? '' : '이 폴더에 바로 든 사진이 없어요.') : waitHtml({rows:2, h:72});
+  let shown = 0;
+  if (list.length) { const grid = newGrid(); list.forEach((item, i) => { if (!photoHit(item)) return; shown++; const c = cell(item, i); c.draggable = treeWide(); grid.append(c); }); box.append(grid); }
+  const mine = fFor === at;
+  foot.innerHTML = gridFootHtml({failed:mine ? fFailed : '', retry:'data-photos-fx-again', loading:!mine || !!fLoading, ended:mine && fEnded, got:list.length, shown,
+    nothing:'이 폴더에 바로 든 사진이 없어요.', more:'data-photos-fx-find-more'});
   paintSize(); paintSelect();
   io?.disconnect();
-  if (fFor === at && !fEnded && !fFailed && 'IntersectionObserver' in window) {
+  if (mine && !fEnded && !fFailed && !photoQ && 'IntersectionObserver' in window) {
     io = new IntersectionObserver(entries => { if (entries.some(e => e.isIntersecting)) loadFolder(at); }, {rootMargin:'600px 0px'});
     io.observe(foot);
   }
@@ -2978,6 +3005,7 @@ function folderClick(b) {
   if (b.matches('[data-photos-fx-new]')) { newFolder(treeWide() ? at || tree?.top?.id : at || tree?.top?.id); return true; }
   if (b.matches('[data-photos-fx-retry]')) { treeFailed = ''; renderFolders(); return true; }
   if (b.matches('[data-photos-fx-again]')) { fFailed = ''; paintFolderGrid(); loadFolder(at); return true; }
+  if (b.matches('[data-photos-fx-find-more]')) { loadFolder(at); paintFolderGrid(); return true; }
   if (b.matches('[data-photos-pf-open]')) { goPhoneFolder(b.dataset.photosPfOpen); return true; } // PC 나무 폰 저장소 폴더 줄 = 그 폴더(탐색기 나무 — S69-38)
   if (b.matches('[data-photos-pf-sw]')) { togglePhoneFolder(b.dataset.photosPfSw.slice(3)); return true; }
   if (b.matches('[data-photos-pf-more]')) { phoneFolderMenu.open(b); return true; }
@@ -2985,6 +3013,7 @@ function folderClick(b) {
   if (b.matches('[data-photos-pf-at]')) { select.stop(); pAt = null; renderFolders(); return true; }
   if (b.matches('[data-photos-pf-retry]')) { pFoldersFailed = ''; renderFolders(); return true; }
   if (b.matches('[data-photos-pf-again]')) { pFailed = ''; paintPhoneFolderGrid(); loadPhoneFolder(pAt); return true; }
+  if (b.matches('[data-photos-pf-find-more]')) { loadPhoneFolder(pAt); paintPhoneFolderGrid(); return true; }
   return false;
 }
 
@@ -3169,8 +3198,11 @@ function paintGdFolderGridNow() {
   if (gdAt === GDRIVE_TOP || !f?.enabled) { foot.textContent = ''; paintSelect(); return; }
   if (gdFFor !== gdAt) gdLoadFolderPhotos(gdAt);
   const list = gdFFor === gdAt ? gdFItems : [];
-  if (list.length) { const grid = newGrid(); list.forEach((item, i) => { if (photoHit(item)) grid.append(cell(item, i)); }); box.append(grid); }
-  foot.innerHTML = gdFFor === gdAt && gdFFailed ? failHtml({retry:'data-photos-gf-again', reason:gdFFailed}) : gdFFor === gdAt && !gdFLoading ? (list.length ? '' : '이 폴더에 바로 든 사진이 없어요.') : waitHtml({rows:2, h:72});
+  let shown = 0;
+  if (list.length) { const grid = newGrid(); list.forEach((item, i) => { if (photoHit(item)) { shown++; grid.append(cell(item, i)); } }); box.append(grid); }
+  const mine = gdFFor === gdAt; // 구글 드라이브 폴더는 한 번에 다 받는다(더 찾기 없음)
+  foot.innerHTML = gridFootHtml({failed:mine ? gdFFailed : '', retry:'data-photos-gf-again', loading:!mine || !!gdFLoading, ended:mine && !gdFLoading, got:list.length, shown,
+    nothing:'이 폴더에 바로 든 사진이 없어요.', more:''});
   paintSize(); paintSelect();
 }
 // 폴더 고르기(PC: 오른쪽 칸, 폰: 그 폴더 한 화면). 위 폴더들은 나무에서 펼친다. 'root' = 맨 위('구글 드라이브').
@@ -3351,7 +3383,7 @@ function renderAlbumsNow() {
   if (!album) {
     const list = cards().filter(c => hitText(c.name)), view = albumView();
     paintTools();
-    body.innerHTML = `<div class="photos-albums" data-photos-albums data-view="${view}">${list.map(c => albumRowHtml(c, view)).join('')}</div>`;
+    body.innerHTML = `<div class="photos-albums" data-photos-albums data-view="${view}">${list.map(c => albumRowHtml(c, view)).join('')}</div>${photoQ && !list.length && cards().length ? findNoneHtml('맞는 앨범이 없어요.') : ''}`;
     for (const c of list) {
       const slot = body.querySelector(`[data-photos-album="${CSS.escape(c.id)}"] [data-photos-al-cover]`);
       if (slot && c.cover) slot.append(odPhotoElement({kind:'od', source:'onedrive', key:c.cover, id:c.cover, day:''}, 'small', {label:'', rt, retry:false}));
@@ -3368,6 +3400,7 @@ function renderAlbumsNow() {
   if (aFailed) { body.insertAdjacentHTML('beforeend', `<p class="photos-muted">사진을 읽지 못했어요: ${esc(aFailed)} <button type="button" class="mini" data-photos-al-retry>다시</button></p>`); return; }
   if (!aItems.length) { body.insertAdjacentHTML('beforeend', emptyHtml()); paintSelect(); return; }
   const grid = newGrid(); aItems.forEach((item, i) => { if (photoHit(item)) grid.append(cell(item, i)); }); body.append(grid);
+  if (!grid.childElementCount) body.insertAdjacentHTML('beforeend', findNoneHtml());
   paintSize(); paintSelect();
 }
 function syncAlbumLayer() {
@@ -3992,6 +4025,8 @@ root.addEventListener('click', event => {
   if (b.matches('[data-photos-name-cancel]')) return nameDone(null);
   if (b.matches('[data-photos-up-retry]')) { if (up) up.failed = ''; paintList(); return loadUp(); }
   if (b.matches('[data-photos-more]')) { failed = ''; paintList(); return loadMore(); }
+  // 찾기 밑 줄 [더 찾기]: 한 쪽 더(누른 동안만 기다림)
+  if (b.matches('[data-photos-find-more]')) { const job = loadMore(); paintList(); return job; }
   if (b.matches('[data-photos-connect]')) return connectFromNone('onedrive');
   if (b.matches('[data-photos-folder]')) return settings.run(settings.startBrowse);
   if (b.matches('[data-photos-retry]')) return ensureOd(true).then(render);
