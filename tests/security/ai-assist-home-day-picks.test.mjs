@@ -20,7 +20,7 @@ function harness({features=['calls','outside'],items=[],picks=[],notes=[],meetin
   const calls={openai:[],rest:[],logs:[]};
   const db={app_workspace_members:[{workspace_id:WS,user_id:OWNER,role:'owner'}],app_home_day_picks:structuredClone(picks),app_news_items:structuredClone(items),
     app_notes:structuredClone(notes),app_meetings:structuredClone(meetings),app_feed_items:structuredClone(feeds),app_suborganizations:structuredClone(orgs),app_call_edits:structuredClone(edits),
-    app_suborganization_assignees:structuredClone(assignees),app_spaces:structuredClone(spaces),app_ai_daily_usage:structuredClone(usage),app_now_interests:structuredClone(interests),
+    app_suborganization_assignees:structuredClone(assignees),app_spaces:structuredClone(spaces),app_ai_daily_usage:structuredClone(usage),app_now_interests:structuredClone(interests).map(r=>({place:'read',side:'like',...r})), // DB 20261201170000 기본값(read·like)
     app_read_ratings:structuredClone(ratings),app_news_articles:structuredClone(articles),app_outside_articles:structuredClone(outsides)};
   const cmp=(v,op,val)=>{
     if(op==='eq')return String(v)===val;
@@ -360,7 +360,9 @@ test('handler: 관심 주제·묶음 꼬리표가 재료에, 속보·지난 이�
   const prev=[{workspace_id:WS,day:'2026-11-05',reads:[{id:N4,title:'지난주에 본 글'}],reads_at:null,reads_slot:'am',news_seen_at:null,suggests:[],suggests_at:null,suggests_done:[],run_at:null},
     {workspace_id:WS,day:'2026-10-30',reads:[{id:N2,title:'여드레 전에 본 글'}],reads_at:null,reads_slot:'am',news_seen_at:null,suggests:[],suggests_at:null,suggests_done:[],run_at:null}];
   const {handler,calls,db}=harness({picks:prev,
-    interests:[{workspace_id:WS,topic:'기후 위기',state:'confirmed'},{workspace_id:WS,topic:'아스날',state:'dropped'},{workspace_id:OTHER_WS,topic:'남의 주제',state:'confirmed'}],
+    interests:[{workspace_id:WS,topic:'기후 위기',state:'confirmed'},{workspace_id:WS,topic:'아스날',state:'dropped'},{workspace_id:OTHER_WS,topic:'남의 주제',state:'confirmed'},
+      // READ-추천 ①: 같은 표의 제외 키워드(side avoid)·다른 곳 규칙(place brief)은 관심 주제가 아니다.
+      {workspace_id:WS,topic:'연예 가십',state:'confirmed',side:'avoid'},{workspace_id:WS,topic:'숫자는 표로',state:'confirmed',place:'brief',side:'rule'}],
     items:[news(N1,'공공기관 경영평가 칼럼: 숫자가 놓친 것','2026-11-08T22:00:00.000Z',{source_key:'news-khan-opinion',lang:'ko',state:'ok'}),
       news(N2,'여드레 전에 본 글','2026-11-08T21:00:00.000Z',{source_key:'news-khan',lang:'ko'}),
       news(N3,'[속보] 철도 파업 시작','2026-11-08T21:30:00.000Z',{source_key:'news-khan',lang:'ko'}),
@@ -371,6 +373,8 @@ test('handler: 관심 주제·묶음 꼬리표가 재료에, 속보·지난 이�
   const m=calls.openai[0].input[1].content;
   assert.ok(m.includes('내 관심 주제: 기후 위기, 공공기관 정책'),'확정 주제 먼저 + 기본 주제');
   assert.ok(!m.includes('아스날')&&!m.includes('남의 주제'),'뺀 주제·남의 작업공간 줄은 안 씀');
+  assert.ok(!m.includes('연예 가십')&&!m.includes('숫자는 표로'),'제외 키워드·다른 곳 규칙은 관심 주제로 안 씀');
+  assert.ok(calls.rest.some(c=>c.table==='app_now_interests'&&c.query.includes('place=eq.read')&&c.query.includes('side=eq.like')),'읽기 관심 줄만 묻는다');
   assert.ok(m.includes('[사설·칼럼] 공공기관 경영평가 칼럼')&&m.includes('(관심: 공공기관 정책)'));
   assert.ok(m.includes('[PSI] [외국] Rail workers'),'외국 글 꼬리표');
   assert.ok(!m.includes('[속보]'),'속보 빠짐');assert.ok(!m.includes('지난주에 본 글'),'이레 안 본 글 빠짐');assert.ok(m.includes('여드레 전에 본 글'),'이레 밖은 다시 됨');

@@ -88,6 +88,8 @@ async function fixture(page, { app = false } = {}) {
       if (u.pathname.endsWith('/months')) return r.fulfill({ json: { months: { '2026-10': PHONE.length } } });
       if (u.pathname.endsWith('/days')) return r.fulfill({ json: { days: {} } });
       if (u.pathname.includes('/thumb/')) return r.fulfill({ status: 200, contentType: 'image/jpeg', body: PNG });
+      // PHOTO-폰사진선명빨리(앱 0.5.37): 크게 보기는 원본(media/<번호>)을 바로 받는다.
+      if (/\/media\/\d+$/.test(u.pathname)) return r.fulfill({ status: 200, contentType: 'image/jpeg', body: PNG });
       return r.fulfill({ status: 404, body: '' });
     });
   } });
@@ -156,7 +158,9 @@ test.describe('폰 앱 412', () => {
     const viewer = page.locator('[data-diary-viewer]');
     await expect(viewer).toBeVisible();
     await expect(viewer.locator('[data-diary-viewer-count]')).toHaveText('1 / 6');
-    expect(state.phoneReads.some(p => /thumb\/1\?s=large/.test(p))).toBe(true);
+    // PHOTO-폰사진선명빨리(S73-139): 첫 그림부터 원본(다시 만든 큰 그림을 거치지 않음).
+    await expect.poll(() => state.phoneReads.some(p => /media\/1$/.test(p))).toBe(true);
+    expect(state.phoneReads.some(p => /thumb\/1\?s=large/.test(p))).toBe(false);
     expect(state.errors).toEqual([]);
   });
 });
