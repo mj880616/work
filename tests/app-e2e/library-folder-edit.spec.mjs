@@ -54,10 +54,10 @@ async function boot(page,width,{folders=[],items=[],trashMode='ready'}={}){
   return {s,errors};
 }
 // S73-137(C11): 손가락 기기는 머리 줄 ⋯, 마우스 기기는 ⋯ 없이 머리 줄 자체가 메뉴 자리(우클릭). 자료 줄도 같다.
-const menuOf=(page,key)=>page.locator(`#documentList details[data-lu-node="${key}"] > summary [data-lu-node-menu], #documentList details[data-lu-node="${key}"] > summary[data-lu-head-menu]:not(:has([data-lu-node-menu]))`);
-const docMenuOf=(page,id)=>page.locator(`[data-lu-menu="${id}"], #documentList .lu-row[data-lu-document="${id}"]:not(:has([data-lu-menu]))`);
+const menuOf=(page,key)=>Object.assign(page.locator(`#documentList details[data-lu-node="${key}"] > summary [data-lu-node-menu], #documentList details[data-lu-node="${key}"] > summary[data-lu-head-menu]:not(:has([data-lu-node-menu]))`),{rowMenu:true});
+const docMenuOf=(page,id)=>Object.assign(page.locator(`[data-lu-menu="${id}"], #documentList .lu-row[data-lu-document="${id}"]:not(:has([data-lu-menu]))`),{rowMenu:true});
 const action=(page,name)=>page.locator('#luFolderMenu').getByRole('button',{name,exact:true});
-async function press(page,locator,width){if(width<761)await locator.tap();else if(await locator.evaluate(el=>el.matches('summary,.lu-row')))await locator.click({button:'right',position:{x:12,y:6}});else await locator.click()}
+async function press(page,locator,width){if(width<761)await locator.tap();else if(locator.rowMenu&&await locator.evaluate(el=>el.matches('summary,.lu-row')))await locator.click({button:'right',position:{x:12,y:6}});else await locator.click()}
 // S69-62: 폴더 고르기는 [파일] '옮길 곳' 창과 같은 창(app/folder-dest-sheet.js) — 줄 누르기 = 고르기·펼치기, [여기에 옮기기]로만 옮김.
 const sheetRowId=(page,id)=>folderSheet(page).locator(`.fx-dest-tree [data-fx-dest-pick="${id}"]`);
 const sheetGo=page=>folderSheet(page).locator('[data-fx-dest-go]');
