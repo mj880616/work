@@ -1,12 +1,13 @@
 import { test, expect } from '@playwright/test';
 import { openHome } from './helpers/home-entry.mjs';
 import { installViewPrefsServer } from './helpers/view-prefs-server.mjs';
-import { screenFind } from './helpers/screen-find.mjs';
+import { screenFind, screenFindLocator } from './helpers/screen-find.mjs';
 // S73-129 PHOTO-찾는말 ③(설계 docs/design/photo-search-index.md, 결정 원문 docs/design/approved/photo-search-index.md 시안 A, 결정 장부 Q7·E2).
 // 지어낸 서버(네트워크 없음): 찾는 말 표 app_photo_words(주인 한 작업공간, 메모리 줄)와 찾기 함수 app_photo_find(숨김 아닌 낱말 앞부분 맞춤),
 // 원드라이브 목록(처음 쪽에는 없는 옛 사진 OLD1 — 고른 id 받기 star_ids로만 나옴). 시험 자료는 가짜 낱말·가짜 열쇠만.
 // 지킬 것: ① 찾는 말로 찾으면 받아 두지 않은 사진이 바로 보이고, 다음 쪽 받기·[더 찾기]·'받은 N장'이 없다(밑 줄 '찾은 사진 N장', 칸에 '찾는 말').
 // ② 정보 수정 '찾는 말' 칩: 더하기·수정·삭제가 누르는 즉시 서버로 가고, 창을 새로 열어도 그대로. 삭제한 자동 말은 폰이 다시 넣어도 안 보인다.
+// ③ S73-140 크게 보기 [정보] 칸 '찾는 말' 줄: 자동(점선+'자동')·직접(색) 칩, 말이 없으면 줄 없음, 정보 수정에서 더하면 보임, 칩 누르면 그 낱말로 사진 찾기.
 // 남의 작업공간 거절은 서버(RLS·INVOKER) 몫이라 tests/security 정적·PostgreSQL 시험이 지킨다.
 const SB = 'https://xmlkxfjeagycwttklxjw.supabase.co';
 const CDN = 'https://od-thumb.example.test';
@@ -185,6 +186,19 @@ const noticeOnTop = page => page.locator('.kptu-notice:not([hidden])').evaluate(
   finally { n.style.pointerEvents = ''; }
 });
 
+// S73-140: 크게 보기 [정보] 칸(아래 줄 [더보기] 안 [정보]).
+const viewer = page => page.locator('[data-diary-viewer]');
+const infoPanel = page => viewer(page).locator('[data-diary-viewer-info]');
+async function openViewerInfo(page, id) {
+  await page.locator(`#photosRoot [data-photos-list] [data-photos-id="${id}"]`).click();
+  await expect(viewer(page)).toBeVisible();
+  await viewer(page).locator('.diary-viewer-actions [data-strip-act="more"]').click();
+  await page.locator('#photoBarMenu').getByRole('button', { name: '정보', exact: true }).click();
+  await expect(infoPanel(page)).toBeVisible();
+}
+const infoNames = page => infoPanel(page).evaluate(dl => [...dl.querySelectorAll('dt')].map(dt => dt.textContent));
+const infoChips = page => infoPanel(page).locator('dd[data-strip-words] .pi-chip');
+
 for (const [name, viewport, mobile] of [['폰 412', { width: 412, height: 915 }, true], ['PC 1280', { width: 1280, height: 860 }, false]]) {
   test.describe(name, () => {
     test.use({ viewport, hasTouch: mobile, isMobile: mobile });
@@ -330,6 +344,75 @@ for (const [name, viewport, mobile] of [['폰 412', { width: 412, height: 915 },
       await typeKorean(dlg.locator('[data-pi-word-input]'), '가짜강', { trailingEnter: false });
       await expect.poll(() => state.patches.some(p => p.word === '가짜강')).toBe(true);
       await expect.poll(() => chipTexts(dlg)).toEqual(['자동가짜개×', '가짜강×', '가짜숲×']);
+      expect(state.errors).toEqual([]);
+    });
+    test('S73-140 크게 보기 정보 칸 찾는 말 줄: 자동·직접 칩 구분 · 위치 자리 다음 · 없는 사진은 줄 없음 · 칩 누르면 그 말로 사진 찾기', async ({ page }) => {
+      const state = await fixture(page);
+      await openPhotos(page);
+      await expect(cells(page).first()).toBeVisible();
+      await openViewerInfo(page, 'O1');
+      await expect(infoChips(page)).toHaveCount(2);
+      // 줄 순서: 출처 다음(위치 줄이 있으면 위치 다음), 원본 앞 — 한 번에 그려져 칸 이름 목록이 바로 이 모양이다.
+      const names = await infoNames(page);
+      expect(names.indexOf('찾는 말')).toBe(names.indexOf('출처') + (names.includes('위치') ? 2 : 1));
+      const auto = infoChips(page).nth(0), me = infoChips(page).nth(1);
+      await expect(auto).toHaveText('자동가짜개');
+      await expect(auto).toHaveClass(/\bauto\b/);
+      await expect(me).toHaveText('가짜산책');
+      await expect(me).toHaveClass(/\bme\b/);
+      // 모양 구분: 자동 = 점선 테두리·바탕 없음, 직접 = 실선·색 바탕.
+      const look = el => el.evaluate(n => { const c = getComputedStyle(n); return { border: c.borderTopStyle, bg: c.backgroundColor }; });
+      const a = await look(auto), m = await look(me);
+      expect(a.border).toBe('dashed');
+      expect(m.border).toBe('solid');
+      expect(a.bg).not.toBe(m.bg);
+      // 칩 높이는 정보 수정 창 칩과 같은 기준값(--ds-chip-row-height).
+      const h = await me.evaluate(n => [n.getBoundingClientRect().height, parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--ds-chip-row-height')) || 0]);
+      if (h[1]) expect(Math.abs(h[0] - h[1])).toBeLessThan(1.5);
+      // 찾는 말이 없는 사진(O2)으로 넘기면 줄 자체가 없다(빈 안내 없음).
+      await viewer(page).locator('[data-diary-viewer-close]').click();
+      await expect(viewer(page)).toBeHidden();
+      await openViewerInfo(page, 'O2');
+      await expect(infoPanel(page).locator('dt', { hasText: '파일' })).toBeVisible();
+      expect(await infoNames(page)).not.toContain('찾는 말');
+      await expect(infoPanel(page).locator('[data-strip-words]')).toHaveCount(0);
+      await viewer(page).locator('[data-diary-viewer-close]').click();
+      // 칩 누르기 = 크게 보기를 닫고 그 낱말로 사진 찾기(맨 위 '사진에서 찾기' 칸에 그 말, 서버 찾기 한 번).
+      await openViewerInfo(page, 'O1');
+      const finds = state.finds.length;
+      await infoChips(page).nth(0).click();
+      await expect(viewer(page)).toBeHidden();
+      await expect(screenFindLocator(page)).toBeVisible();
+      await expect(screenFindLocator(page)).toHaveValue('가짜개');
+      await expect.poll(() => state.finds.length).toBeGreaterThan(finds);
+      expect(state.finds.at(-1).p_words).toEqual(['가짜개']);
+      await expect(cells(page)).toHaveCount(1);
+      await expect(cells(page).first()).toHaveAttribute('data-photos-id', 'O1');
+      expect(state.errors).toEqual([]);
+    });
+
+    test('S73-140 정보 수정에서 찾는 말을 더한 뒤 닫으면 크게 보기 정보 칸에 보임', async ({ page }) => {
+      const state = await fixture(page);
+      await openPhotos(page);
+      await expect(cells(page).first()).toBeVisible();
+      await openViewerInfo(page, 'O2');
+      await expect(infoPanel(page).locator('dt', { hasText: '파일' })).toBeVisible();
+      await expect(infoPanel(page).locator('[data-strip-words]')).toHaveCount(0);
+      await viewer(page).locator('[data-diary-viewer-close]').click();
+      await expect(viewer(page)).toBeHidden();
+      const dlg = await openInfo(page, 'O2');
+      await dlg.locator('[data-pi-words]').getByRole('button', { name: '+ 추가' }).click();
+      await typeKorean(dlg.locator('[data-pi-word-input="new"]'), '가짜바다');
+      await expect.poll(() => state.posts.length).toBe(1);
+      await dlg.locator('[data-pi-word-input="new"]').press('Escape');
+      await dlg.locator('[data-pi-close]').click();
+      await expect(dlg).toBeHidden();
+      const off = page.locator('#photosRoot [data-photos-sel-off]');
+      if (await off.isVisible()) await off.click();
+      await openViewerInfo(page, 'O2');
+      await expect(infoChips(page)).toHaveCount(1);
+      await expect(infoChips(page).first()).toHaveText('가짜바다');
+      await expect(infoChips(page).first()).toHaveClass(/\bme\b/);
       expect(state.errors).toEqual([]);
     });
   });
