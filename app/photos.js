@@ -2946,7 +2946,7 @@ async function toggleFolder(id) {
   if (tab === 'folders') renderFolders();
   try { await odFolderToggle(rt, id, next); resetList(); calData.clear(); aFor = null; }
   catch (error) { setTreeEnabled(id, !next); folderFail(error, '스위치를 바꾸지 못했어요'); }
-  finally { swBusy.delete(id); if (tab === 'folders') renderFolders(); }
+  finally { swBusy.delete(id); if (tab === 'folders') renderFolders(); else render(); } // S73-142: 답 전에 다른 탭으로 옮겼으면 그 탭을 새로
 }
 // PHOTO-폴더스위치 ②: 폰 폴더 스위치 = 끈 폴더 목록(view_prefs.phone_folders_off) 저장. 바로 칠하고, 서버가 거절하면 되돌리고 알린다.
 function phoneOffChanged() { resetList(); calData.clear(); phStarItems = null; aFor = null; monthsFor = ''; }
@@ -3394,7 +3394,8 @@ async function gdToggleFolder(id) {
     resetList(); gdFFor = null;
     notify(next ? `'${f.name}' 폴더 사진 ${Number.isInteger(res?.indexed) ? res.indexed : 0}장을 보여요` : `'${f.name}' 폴더를 사진에서 뺐어요(드라이브 파일은 그대로)`);
   } catch (error) { gdSetEnabled(id, !next); gdProblemFrom(error); notify(`스위치를 바꾸지 못했어요: ${gdriveErrorText(error)}`, {error:true}); }
-  finally { gdSwBusy.delete(id); if (tab === 'folders') renderFolders(); }
+  // S73-142: 서버 답 전에 다른 탭([사진]·[달력])으로 옮겼으면 그 탭을 새로 그린다(resetList만 하고 그리지 않으면 옛 목록·'켠 폴더 없음'이 남았다).
+  finally { gdSwBusy.delete(id); if (tab === 'folders') renderFolders(); else render(); }
 }
 async function gdNewFolder(parent) {
   if (busy || !gdUsable()) return;

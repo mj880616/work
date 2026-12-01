@@ -24,7 +24,7 @@ const GD = [
   { id: 'G3', folder: 'GF1', name: 'IMG_3.jpg', day: '2026-10-27', taken_at: '2026-10-27T03:00:00+00:00', size_bytes: 30 },
 ].map(m => ({ ...m, video: false, approx: false }));
 
-async function fixture(page, { features = ['calls', 'gdrive_photos'], status = { ok: true, scope: true, folders_on: 0, synced_at: null }, statusCode = 200, prefs = null, counts = true, od = true, content = null, odOff = false } = {}) {
+async function fixture(page, { features = ['calls', 'gdrive_photos'], status = { ok: true, scope: true, folders_on: 0, synced_at: null }, statusCode = 200, prefs = null, counts = true, od = true, content = null, odOff = false, toggleDelay = 0 } = {}) {
   const state = { errors: [], gd: [], od: [], folders: { root: [{ id: 'GF1', name: '카메라 백업', enabled: false }, { id: 'GF2', name: '업무', enabled: false }], GF1: [{ id: 'GF11', name: '2026', enabled: false }] }, photos: GD.slice() };
   page.on('pageerror', e => state.errors.push(e.message));
   await page.addInitScript(() => { window.KPTUOdWarm = { run: () => null }; });
@@ -68,6 +68,7 @@ async function fixture(page, { features = ['calls', 'gdrive_photos'], status = {
         return r.fulfill({ json: { ok: true, parent, name: parent === 'root' ? '' : '카메라 백업', up: null, folders, complete: true, ...(counts ? { total } : {}) } });
       }
       if (body.action === 'folder-toggle') {
+        if (toggleDelay) await new Promise(ok => setTimeout(ok, toggleDelay)); // 서버 답이 늦을 때(답 전에 [사진]으로 옮김)
         for (const f of Object.values(state.folders).flat()) if (f.id === body.id) f.enabled = body.enabled;
         return r.fulfill({ json: { ok: true, id: body.id, enabled: body.enabled, indexed: state.photos.filter(p => p.folder === body.id).length, complete: true } });
       }
@@ -439,7 +440,7 @@ for (const [label, width] of [['PC 1280', 1280], ['폰 412', 412]]) {
       });
     }
     test('구글 드라이브만 · 켠 폴더 없음: \'사진이 없어요\' 대신 \'켠 폴더가 없어요 · [폴더 켜기]\'(목록을 부르지 않음) → [폴더 켜기] = [폴더] 보기', async ({ page }) => {
-      const { state } = await fixture(page, { status: status(0), prefs: { photo_sources_pc: { onedrive: false, gdrive: true, phone: false } } });
+      const { state } = await fixture(page, { status: status(0), toggleDelay: 1500, prefs: { photo_sources_pc: { onedrive: false, gdrive: true, phone: false } } });
       await openPhotos(page, width);
       const note = page.locator('#photosRoot [data-photos-nofolder="gdrive"]');
       await expect(note).toContainText('구글 드라이브에 켠 폴더가 없어요.');
@@ -452,7 +453,7 @@ for (const [label, width] of [['PC 1280', 1280], ['폰 412', 412]]) {
       await note.getByRole('button', { name: '폴더 켜기', exact: true }).click();
       await expect(page.locator('[data-sf-tools="photos"] [data-photos-view]')).toHaveValue('folders');
       await expect(page.locator('#photosRoot [data-photos-nofolder="gdrive"]')).toHaveCount(0);
-      // 폴더 스위치를 켜고 [사진]으로 돌아오면 그 폴더 사진.
+      // 폴더 스위치를 켜고 서버 답이 오기 전에 [사진]으로 돌아와도, 답이 오면 그 폴더 사진(옛 '켠 폴더 없음'이 남지 않음).
       const bodyEl = page.locator('#photosRoot [data-photos-body]');
       await bodyEl.locator('[data-photos-gf-sw="GF1"]').click();
       await expect(bodyEl.locator('[data-photos-gf-sw="GF1"]')).toHaveAttribute('aria-checked', 'true');
