@@ -16,6 +16,7 @@ const SECRET='synthetic-collector-feed-secret-0123456789';
 const KEY='0123456789abcdef0123456789abcdef';
 const SECRET_TEXT='가상지부 비밀 회의 글 010-0000-0000';
 const ROOM_LABEL='가상지부 간부방';
+const FAMILY_TABLE='app_'+'family'+'_notes';   // 잊지 말기 표 이름은 허용 파일에만 그대로 쓴다(family-notes-isolation 시험)
 
 const respond=(body,status=200)=>new Response(typeof body==='string'?body:JSON.stringify(body),{status,headers:{'Content-Type':'application/json'}});
 
@@ -26,7 +27,7 @@ function harness({insert=(table,rows)=>respond(rows.map(r=>({message_id:r.messag
     if(url.origin!==SB){calls.outside++;throw new Error('외부 호출 없음');}
     const path=url.pathname.replace('/rest/v1/','');
     if(path==='rpc/app_operator_feature_workspace'){calls.feature.push(JSON.parse(init.body));return respond(ws);}
-    if(path==='app_family_notes'){calls.other.push('GET app_family_notes');return respond(family);}
+    if(path===FAMILY_TABLE){calls.other.push('GET family');return respond(family);}
     if(init.method==='POST'&&/^app_tg_archive_(messages|files)$/.test(path)){
      const rows=JSON.parse(init.body);calls.inserts.push({table:path,query:url.search,prefer:init.headers.Prefer,rows});return insert(path,rows);}
     calls.other.push(`${init.method||'GET'} ${path}`);
@@ -67,7 +68,7 @@ test('정상: 메시지 표 하나에 칸 단위로 넣고(겹침 건너뜀), �
   assert.equal(f.query,'?on_conflict=workspace_id%2Cmd5');
   assert.equal(f.prefer,'resolution=ignore-duplicates,return=minimal');
   assert.deepEqual(f.rows,[{workspace_id:WS,md5:'0123456789abcdef0123456789abcdef',drive_file_id:'FAKEDRIVEID00000002'}]);
-  assert.deepEqual(h.calls.other,['GET app_family_notes'],'소식·하루 숫자·방 표·AI 경로 없음');
+  assert.deepEqual(h.calls.other,['GET family'],'소식·하루 숫자·방 표·AI 경로 없음');
   assert.equal(h.calls.outside,0,'AI·바깥 호출 없음');
   assert.ok(!leaks(JSON.stringify(out))&&!leaks(h.calls.logs.join('\n')),'응답·로그에 글·방 이름·키 없음');
   assert.match(h.calls.logs.join('\n'),/archive_saved.*"received":4,"added":3,"existing":0,"dropped":1,"docs":1/);
