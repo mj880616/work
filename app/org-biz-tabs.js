@@ -5,7 +5,7 @@
 // loader-v2.js가 첫 화면을 열기 전에 부르므로(고친 이름·기능 답을 받은 뒤) 탭 줄은 칸이 처음 보일 때 이미 최종 모양이다.
 // [주간 보고]는 업무일지 칸(#homeView)의 주간 쪽이라 그 칸의 자리는 화면이 weekly일 때만 보인다(홈 [하루]에는 탭 줄이 없다).
 import {word} from './brand/brand.mjs';
-import {visibleTabs, stepTab, PC_TAB_MENU_QUERY, SHORT_TAB_QUERY, tabText, tabViews, hasViewMenu, tabViewOf, tabViewLabel} from './org-biz-tabs.mjs';
+import {visibleTabs, stepTab, PC_TAB_MENU_QUERY, SHORT_TAB_QUERY, tabText, tabViews, hasViewMenu, tabViewOf, tabViewLabel, viewButtonName} from './org-biz-tabs.mjs';
 import {bindTabSwipe} from './tab-swipe.js';
 import {createAnchoredMenu} from './anchored-menu.js';
 
@@ -18,7 +18,8 @@ const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '
 export const tabLabel = tab => word(tab.text, 'tab');
 // NAV-조직사업하위줄(사용자 요청 "pc화면에서 조직 사업도 … 다른데처럼 트리 메뉴"): PC(PC_TAB_MENU_QUERY)에서 큰 탭 바꾸기는 왼쪽 메뉴 하위 줄
 // [조직 관리][사업 관리][주간 보고](menu-model.mjs → topbar-actions.js)가 맡는다 — [일정]·[파일]처럼 화면 위 전환 줄은 그리지 않는다.
-// 남는 것은 켜진 탭 안 보기 메뉴(ORG-탭안보기메뉴: '조직 관리 목록 ⌄'·'사업 관리 목록 ⌄') 하나뿐이고, 보기가 하나뿐인 탭(주간 보고)은 줄에 아무것도 없다.
+// 남는 것은 켜진 탭의 보기 메뉴 단추(ORG-탭안보기메뉴) 하나뿐이고, 보기가 하나뿐인 탭(주간 보고)은 줄에 아무것도 없다.
+// ORGBIZ-보기단추짧게: 그 단추 글자는 보기 이름만('목록 ⌄') — 화면 이름은 왼쪽 메뉴가 보여 준다. 읽기 이름은 viewButtonName(화면 이름 + 보기).
 // 폰·폴드(760px까지)는 지금처럼 큰 탭 셋 + 좌우 밀기.
 /** 이 칸 줄에 그릴 탭 목록. PC는 보기 메뉴가 있는 켜진 탭 하나(또는 없음), 폰은 보일 탭 모두. */
 export const stripTabs = (current, pc = isPc(), list = visibleTabs(features)) => (pc ? list.filter(tab => tab.id === current && hasViewMenu(tab.id)) : list);
@@ -49,8 +50,9 @@ function viewHtml(tabId) {
 export function tabsHtml(current, list = stripTabs(current)) {
   return list.map(tab => {
     const on = tab.id === current, menu = withMenu(tab, current), long = tabLabel(tab), text = tabText(tab, long, !!shortQuery?.matches);
-    const attrs = `${on ? ' aria-current="page"' : ''}${menu ? ` aria-haspopup="menu" aria-expanded="false" data-orgbiz-menu="${esc(tab.id)}"` : ''}${text !== long ? ` aria-label="${esc(long)}"` : ''}`;
-    const inner = menu ? `<span class="orgbiz-name">${esc(long)}</span>${viewHtml(tab.id)}` : esc(text);
+    const name = menu ? viewButtonName(long, tabViewLabel(tab.id, viewNow(tab.id))) : text !== long ? long : '';
+    const attrs = `${on ? ' aria-current="page"' : ''}${menu ? ` aria-haspopup="menu" aria-expanded="false" data-orgbiz-menu="${esc(tab.id)}"` : ''}${name ? ` aria-label="${esc(name)}"` : ''}`;
+    const inner = menu ? viewHtml(tab.id) : esc(text);
     return `<button type="button" class="ds-seg-btn" data-view="${esc(tab.view)}" aria-pressed="${on}"${attrs}>${inner}</button>`;
   }).join('');
 }
