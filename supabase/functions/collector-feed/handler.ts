@@ -82,7 +82,7 @@ import {
 } from "./call-analysis.ts";
 import { buildContext, CONTEXT_LIMITS, CONTEXT_PEOPLE_FN, CONTEXT_PEOPLE_ROWS } from "./context.ts";
 import {
-  FAMILY_INSTRUCTIONS, FAMILY_LIMITS, FAMILY_NAME_ENV, FAMILY_SCHEMA, familyCallBox, familyCallMaterial, familyNameFrom, familyNamed, familySpouseNamed, familyTelegramMaterial, familyUnname,
+  FAMILY_INSTRUCTIONS, FAMILY_LIMITS, FAMILY_NAME_ENV, FAMILY_SCHEMA, familyCallBox, familyCallMaterial, familyNameFrom, familyNamed, familySpouseNamed, familyTelegramMaterial, familyUnname, familyDropSelfOnly,
   type FamilyMessage, type FamilyRecent, parseFamily,
 } from "./family.ts";
 import {
@@ -1083,7 +1083,10 @@ async function runFamilyTg(db: Db, ws: string, input: FamilyTgInput, nowMs: numb
     throw new Fail(out.status, out.code);
   }
   if (out.notes.dropped || out.notes.repeated) deps.log("family_notes_adjusted", { dropped: out.notes.dropped, repeated: out.notes.repeated });
-  const saved = await saveFamilyNotes(db, ws, out.notes.notes, "telegram", input.day, null, prefix, out.model, deps.log);
+  // S73-145: 내 메시지뿐인 묶음에서 나온 '상대 부탁'·'잊지 마'는 저장하지 않는다(보낸 사람 표시로 정함). 수만 로그에.
+  const own = familyDropSelfOnly(out.notes.notes, messages);
+  if (own.dropped) deps.log("family_self_only_dropped", { count: own.dropped });
+  const saved = await saveFamilyNotes(db, ws, own.notes, "telegram", input.day, null, prefix, out.model, deps.log);
   deps.log("family_saved", { origin: "telegram", saved });
   return callResult({ kept: saved });
 }

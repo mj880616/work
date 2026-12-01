@@ -15,16 +15,17 @@ const feed=(id,source,title,updated,extra={})=>({id,workspace_id:WS,day:DAY,sour
 const respond=(body,status=200)=>new Response(typeof body==='string'?body:JSON.stringify(body),{status,headers:{'Content-Type':'application/json'}});
 const answer=items=>({status:'completed',output:[{type:'message',content:[{type:'output_text',text:JSON.stringify({items})}]}],usage:{input_tokens:600,output_tokens:80}});
 
-function harness({features=['calls','telegram'],feeds=[],runs=[],memo=[],picks=[],cands=[],orgs=[],assignees=[],spaces=[],now=T0,openai=null}={}){
+function harness({features=['calls','telegram'],feeds=[],runs=[],memo=[],picks=[],cands=[],orgs=[],assignees=[],spaces=[],daySenders=[],senders=[],now=T0,openai=null}={}){
   const calls={openai:[],rest:[],logs:[]};
   const db={app_workspace_members:[{workspace_id:WS,user_id:OWNER,role:'owner'}],app_feed_items:structuredClone(feeds),app_journal_memorable:structuredClone(memo),
     app_journal_memorable_runs:structuredClone(runs),app_ai_daily_usage:[],app_journal_memorable_picks:structuredClone(picks),app_todo_candidates:structuredClone(cands),
-    app_suborganizations:structuredClone(orgs),app_suborganization_assignees:structuredClone(assignees),app_spaces:structuredClone(spaces)};
+    app_suborganizations:structuredClone(orgs),app_suborganization_assignees:structuredClone(assignees),app_spaces:structuredClone(spaces),
+    app_tg_day_senders:structuredClone(daySenders),app_tg_senders:structuredClone(senders)};
   const cmp=(v,op,val)=>{
     if(op==='eq')return String(v)===val;
     if(op==='gt')return v!=null&&Date.parse(v)>Date.parse(val);
     if(op==='is')return val==='null'?v==null:String(v)===val;
-    if(op==='in')return val.slice(1,-1).split(',').includes(String(v));
+    if(op==='in')return val.slice(1,-1).split(',').map(x=>x.replace(/^"|"$/g,'')).includes(String(v));
     if(op==='gte')return v!=null&&String(v)>=val;
     if(op==='lt')return v!=null&&String(v)<val;
     throw new Error('op '+op);
@@ -184,4 +185,56 @@ test('pure rules: due after one hour, answers re-checked, secrets dropped from m
   const m=jm.memorableMaterial(DAY,rows,{orgs:['가상지부','가상지부'],areas:[],known:['010-1234-5678 회신','비밀번호: abc12345 입니다'],max:9});
   assert.match(m,/내 담당조직: 가상지부\n내 사업: \(없음\)/);assert.match(m,/최대 5개/);assert.match(m,/- \[전화\] 회신/);assert.ok(!m.includes('abc12345'));
   assert.equal(jm.parseMemorable('not json',rows),null);
+});
+
+// S73-145 FORGET-내요청빼기(사용자 2026-12-01 "내가한 요청을 요청 받은걸로 잊지말기에 띄우지마"): 내가 보낸 텔레그램 부탁은
+// 원문 줄의 보낸 사람(이름표 '나' 표시)으로 먼저 거른다. AI가 from_me를 틀려도(요약이 '요청을 받음'이어도) 할 일(처리 전)로 뜨지 않는다.
+// 같은 글을 다른 사람이 보냈으면 그대로 할 일 하나. 글·이름은 모두 지어낸 것이다.
+const SELF='e0000000-0000-4000-8000-000000000001',PEER='e0000000-0000-4000-8000-000000000002',ROOM='100200300';
+const ownAsk=(id,label,updated)=>feed(id,'telegram','가상 토론회 자료',updated,{summary:'토론회 당일 자료를 한 부 출력해 지참해 달라는 요청을 받음.',room_key:ROOM,
+  raw_text:`09:10 ${label}: 토론회 당일 이 자료도 한 부 출력해서 지참해 주실 수 있을까요`});
+const people={senders:[{id:SELF,workspace_id:WS,name:null,is_self:true},{id:PEER,workspace_id:WS,name:'가상상대',is_self:false}],
+  daySenders:[{workspace_id:WS,room_key:ROOM,day:DAY,label:'A',sender_id:SELF},{workspace_id:WS,room_key:ROOM,day:DAY,label:'B',sender_id:PEER}]};
+// AI는 일부러 틀리게 답한다: 둘 다 '나에게 온 할 일'(from_me=false).
+const wrongAi=()=>respond(answer([{n:1,kind:'task',org:'',line:'토론회 자료 출력해 지참하기.',why:'자료 지참 요청',from_me:false}]));
+const openTasks=db=>db.app_journal_memorable_picks.filter(p=>p.kind==='task').length;
+
+test('S73-145: 내가 보낸 부탁(원문 보낸 사람이 모두 나)은 잊지 말기 할 일 후보 0, 같은 글을 상대가 보냈으면 1',async()=>{
+  const mine=harness({...people,feeds:[ownAsk(F1,'A','2026-11-03T03:00:00Z')],openai:wrongAi});
+  assert.equal((await post(mine.handler,ask)).status,200);
+  assert.equal(openTasks(mine.db),0,'내가 보낸 부탁은 할 일 후보가 아니다');
+  assert.deepEqual(mine.db.app_journal_memorable_picks.map(p=>p.kind),['promise'],'이미 정한 규칙대로 상대 약속(맨 아래)으로만');
+  // AI 재료에 서버가 정한 보낸 쪽이 들어간다(원문·이름·라벨은 가지 않는다).
+  const m=mine.calls.openai[0].input[1].content;
+  assert.match(m,/보낸 이: 모두 나\(이 사용자\)/);
+  assert.doesNotMatch(m,/09:10|가상상대|지참해 주실/);
+  // 이름표 읽기는 내 작업공간·GET만.
+  assert.ok(mine.calls.rest.filter(c=>['app_tg_day_senders','app_tg_senders'].includes(c.table)).every(c=>c.method==='GET'&&c.query.includes(`workspace_id=eq.${WS}`)));
+
+  const theirs=harness({...people,feeds:[ownAsk(F1,'B','2026-11-03T03:00:00Z')],openai:wrongAi});
+  await post(theirs.handler,ask);
+  assert.equal(openTasks(theirs.db),1,'상대가 보낸 같은 부탁은 할 일 후보 하나');
+  assert.match(theirs.calls.openai[0].input[1].content,/보낸 이: 다른 사람\(나 없음\)/);
+});
+
+test("S73-145: '나' 표시를 모르거나 이름표 읽기가 실패하면 이전과 같다(보낸 이 줄 없음, 고르기는 계속)",async()=>{
+  const none=harness({feeds:[ownAsk(F1,'A','2026-11-03T03:00:00Z')],openai:wrongAi});
+  await post(none.handler,ask);
+  assert.doesNotMatch(none.calls.openai[0].input[1].content,/보낸 이:/);
+  assert.equal(openTasks(none.db),1);
+});
+
+test('S73-145: 순수 규칙 — 보낸 쪽 판정과 from_me와 상관없는 할 일 막기',async()=>{
+  const raw=await import('../../supabase/functions/ai-assist/tg-raw.ts');
+  const me=new Set(['A']);
+  assert.equal(raw.tgSentBy('09:00 A: 부탁\n09:01 A (전달): 자료',me),'me');
+  assert.equal(raw.tgSentBy('09:00 A: 부탁\n09:01 B: 네',me),'mixed');
+  assert.equal(raw.tgSentBy('09:00 B: 부탁',me),'others');
+  assert.equal(raw.tgSentBy('09:00 A: 부탁',new Set()),null,'모르면 null');
+  assert.equal(raw.tgSentBy(null,me),null);
+  const maps=raw.tgSelfMaps(people.daySenders,people.senders);
+  assert.deepEqual([...maps.get(`${ROOM}|${DAY}`)],['A']);
+  assert.equal(jm.askedByMe('task',false,'me'),true);
+  assert.equal(jm.askedByMe('task',false,'mixed'),false);
+  assert.equal(jm.askedByMe('event',false,'me'),false,'일정·기억할 것은 그대로');
 });
