@@ -4,6 +4,7 @@
 import {test,expect} from '@playwright/test';
 import {openHome} from './helpers/home-entry.mjs';
 import {installTgServer,telegramRows,F} from './helpers/tg-room-day-server.mjs';
+import {clickView} from './helpers/shell-navigation.mjs';
 const SB='https://xmlkxfjeagycwttklxjw.supabase.co';
 const A6='room-a|2026-10-06',B6='room-b|2026-10-06',A5='room-a|2026-10-05',B3='room-b|2026-10-03',Z='room-z|2026-09-15';
 const oldRoom={workspace_id:'w',drive_url:null,pinned_at:null,hidden_at:null,archived_at:null,project_id:null,organization_id:null,counterpart:null,speaker_split:false,points:[],updated_at:'2026-09-15T00:00:00Z',
@@ -21,8 +22,7 @@ async function fixture(page,{width=1440,roomPins=true,rooms=[{room_key:'room-b',
  return {items,errors,writes,server,shared};
 }
 async function openTelegram(page,width){
- if(width>=761){const item=page.locator('#appView>.app-nav').getByRole('link',{name:'텔레그램 소식',exact:true});await expect(item).toBeVisible();await item.click();}
- else if(width<760){await page.locator('#mobileMenuTab').click();await page.locator('#mobileMenu nav').getByRole('button',{name:'텔레그램 소식',exact:true}).click();}
+ if(width>=761||width<760)await clickView(page,'telegram'); // NAV-파일·읽기합침 D: 내 프로필 메뉴 안 줄
  // 884(폴드 펼침)는 아래 메뉴 탭이 없는 폭이라 라우터로 연다.
  else{await page.waitForFunction(()=>!!window.KPTURouter?.go);await page.evaluate(()=>window.KPTURouter.go('telegram'));}
  await expect(page.locator('#telegramView')).toBeVisible();

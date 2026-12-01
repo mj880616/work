@@ -5,8 +5,8 @@ import { expandLibraryTree, revealLibraryRow } from './helpers/library-tree.mjs'
 import { installViewPrefsServer } from './helpers/view-prefs-server.mjs';
 import { openHome } from './helpers/home-entry.mjs';
 import { chooseBasketKind } from './helpers/basket-kind.mjs';
-import { clickView } from './helpers/shell-navigation.mjs';
-import { start as startFiles, openFiles, treeGo, enterRow } from './helpers/files-server.mjs';
+import { clickView, clickSheetSub} from './helpers/shell-navigation.mjs';
+import { start as startFiles, openFiles, treeGo, enterRow, setFilesView } from './helpers/files-server.mjs';
 import { touchDrag } from './helpers/touch-drag.mjs';
 import { pinch } from './helpers/pinch.mjs';
 import { boardFixture, nbNode, nbBox, nbCenter, nbBlank } from './helpers/note-board-fixture.mjs';
@@ -181,7 +181,7 @@ test('D4 조직 1280: 조직을 끄는 중 Esc를 누르면 놓아도 옮겨지�
 });
 
 // ---------- H. 머리 줄이 있는 목록(UI-머리눌러정렬, 명진 11/24 15:47) ----------
-// H1: 머리 칸(이름·바뀐 날·크기·종류)을 누르면 그 칸 오름차순 → 다시 누르면 내림차순. 지금 칸에 ▲/▼·aria-sort, Enter·Space로도.
+// H1: 머리 칸(이름·바뀐 날·크기·종류)을 누르면 그 칸 오름차순 → 다시 누르면 내림차순. 지금 칸에 선 꺾쇠 그림(SVG)·aria-sort, Enter·Space로도.
 // 폴더는 늘 위. 너비 손잡이를 눌러도 정렬되지 않는다. 정렬 고르기(오른쪽 위)와 같은 값. 서버(view_prefs.files_sort)에 기억해 다시 열어도 그대로.
 // 폰(600 미만)은 머리 줄이 없는 두 줄 목록이라(예전 결정) 같은 값을 정렬 고르기로 바꾼다.
 // 새 머리 줄 목록이 생기면 HEAD_SCREENS에 한 줄 더한다(전수 조사: docs/design/standard-interactions.md 9절).
@@ -222,12 +222,12 @@ for (const [name, open] of HEAD_SCREENS) test(`H1 ${name} PC 1280: 머리 칸 �
     await s.head(key).click();
     await expect.poll(s.names).toEqual(s.order[key]);
     await expect(cell).toHaveAttribute('aria-sort', 'ascending');
-    await expect(s.head(key)).toContainText('▲');
+    await expect(s.head(key).locator('svg[data-sort-mark="asc"]')).toHaveCount(1);
     await expect(s.select).toHaveValue(key + ':asc');
     await s.head(key).click();
     await expect.poll(s.names).toEqual(flip(s.order[key]));
     await expect(cell).toHaveAttribute('aria-sort', 'descending');
-    await expect(s.head(key)).toContainText('▼');
+    await expect(s.head(key).locator('svg[data-sort-mark="desc"]')).toHaveCount(1);
     await expect(s.select).toHaveValue(key + ':desc');
     await expect(page.locator('#filesRoot [data-fx-list] .fx-head [aria-sort="none"]')).toHaveCount(3);
   }
@@ -370,7 +370,7 @@ for (const [name, open] of PRESS_SCREENS) test(`T5 ${name} 폰 390: 폴더 이�
   const url0 = page.url();
   await s.press();
   await expect.poll(s.open).toBe(true);
-  await expect(s.empty).toContainText('빈 폴더');
+  await expect(s.empty).toContainText('이 폴더는 비어 있어요');
   expect(page.url()).toBe(url0);
   await s.press();
   await expect.poll(s.open).toBe(false);
@@ -468,6 +468,13 @@ for (const [name, open] of PRESS_SCREENS) test(`T8 ${name} 폰 390: 폴더 두 �
 // 고른 단계는 서버(view_prefs.row_size)에 남아 새로고침해도 그대로. 들어가기는 ⋯ 첫 줄로만(T8). 화면 표는 PRESS_SCREENS(폰 390 터치).
 const rowSizeNow = page => page.evaluate(() => document.documentElement.dataset.rowSize || 'm');
 const rowH = l => l.evaluate(el => Math.round(el.getBoundingClientRect().height));
+// 처음 줄 높이: 화면이 나무를 한 번 더 그리는 사이(사진 폴더 보기는 고른 직후 나무를 두 번 그림)에 잡은 줄은 떨어져 나가 높이 0으로 잰다.
+// 붙어 있는 줄을 잴 때까지 기다린다(옛 PR 살리기 #3144: 20번 반복에서 h0=0 → '작게' 높이 36 < 0 실패 2번).
+async function firstRowH(l) {
+  let h = 0;
+  await expect.poll(async () => (h = await rowH(l))).toBeGreaterThan(0);
+  return h;
+}
 for (const [name, open] of PRESS_SCREENS) test(`T9 ${name} 폰 390: 두 손가락 벌리기·오므리기 = 줄 크기 한 단계(들어가지 않음), 새로고침해도 그대로`, async ({ page }) => {
   test.setTimeout(120000);
   const s = await open(page, 390);
@@ -476,7 +483,7 @@ for (const [name, open] of PRESS_SCREENS) test(`T9 ${name} 폰 390: 두 손가�
   const where = s.where || (async () => page.url());
   const url0 = page.url(), at0 = await where(), open0 = await s.open();
   expect(await rowSizeNow(page)).toBe('m');
-  const h0 = await rowH(s.row);
+  const h0 = await firstRowH(s.row);
   await pinch(page, s.row, 'out');
   await expect.poll(() => rowSizeNow(page)).toBe('l');
   await expect.poll(() => rowH(s.row)).toBeGreaterThan(h0);
@@ -569,7 +576,7 @@ test('T6 자료실 1280 두 칸: 칸마다 펼침·들어가기가 따로', asyn
   await row(1, 'w2').click({ button: 'right' });
   await page.locator('#luFolderMenu [data-lu-folder-action="enter"]').click();
   await expect(page.locator(`${lp(1)} .lu-pane-here`)).toHaveText('가상 칸 폴더 02');
-  await expect(page.locator(`${lp(0)} .lu-pane-here`)).toHaveText('자료실');
+  await expect(page.locator(`${lp(0)} .lu-pane-here`)).toHaveText('업무 자료');
   await expect(row(0, 'w0')).toHaveAttribute('aria-expanded', 'true');
   expect(errors).toEqual([]);
 });
@@ -577,8 +584,7 @@ test('T6 파일 1280 두 칸: 칸마다 펼침·들어가기가 따로', async (
   test.setTimeout(90000);
   const { errors } = await startFiles(page, 1280);
   await openFiles(page, 1280, { two: true });
-  const two = page.locator('#filesRoot [data-fx-two]');
-  if ((await two.getAttribute('aria-pressed')) !== 'true') await two.click();
+  await setFilesView(page, 'two');
   await expect(page.locator('#filesRoot [data-fx-pane-i="1"]')).toHaveCount(1);
   const pane = i => page.locator(`#filesRoot [data-fx-pane-i="${i}"] [data-fx-list]`);
   await expect(pane(0).locator('[data-fx-row="od:OD!1"]')).toBeVisible();
@@ -791,6 +797,32 @@ async function photoTiles(page, width) {
     countIs: n => expect(page.locator('#photosRoot [data-photos-sel-count]')).toHaveText(`${n}개 선택됨`),
     isPicked: l => expect(l).toHaveClass(/photo-picked/), tap: l => l.tap(), more: null, menu: null };
 }
+// PHOTO-폰폴더나무·꾹끌기 C(2026-11-29 사용자 "사진 폴더 꾹 눌러서 드래그해서 다른 폴더로 이동 안됨"): 사진 [폴더] 폴더 줄도 꾹 누르기 = 그 폴더 고르기.
+async function photoFolderRows(page, width) {
+  const errors = [];
+  page.on('pageerror', e => errors.push(e.message));
+  await page.setViewportSize({ width, height: 900 });
+  // [폴더]를 주소로 바로 연다(칩을 바꾸면 '이전 칩' 기록 칸이 생겨 S11의 '고르기가 아닐 때 뒤로가기 = 이 화면을 떠남'이 칩 되돌리기가 된다).
+  await openHome(page, { query: '?view=photos&tab=folders', beforeLoad: async () => {
+  await installViewPrefsServer(page);
+  await page.route(u => u.origin === SB && ['/rest/v1/app_diary_stars', '/rest/v1/app_photo_tags', '/rest/v1/app_photo_tag_items', '/rest/v1/app_folder_prefs'].includes(u.pathname), r => r.fulfill({ json: [] }));
+  await page.route(u => u.origin === SB && u.pathname === '/functions/v1/onedrive-photos', async r => {
+    const body = r.request().postDataJSON();
+    if (body.action === 'status') return r.fulfill({ json: { configured: true, connected: true, folder: { name: '가상 카메라' }, can_delete: true } });
+    if (body.action === 'sync') return r.fulfill({ json: { more: false, indexing: false } });
+    if (body.action === 'photo-urls') return r.fulfill({ json: { urls: {}, failed: {} } });
+    if (body.action === 'months') return r.fulfill({ json: { months: {}, total: 0 } });
+    if (body.action === 'library') return r.fulfill({ json: { items: [], next_cursor: null, indexing: false } });
+    if (body.action === 'folders-tree') return r.fulfill({ json: { top: { id: 'T', name: '가상 카메라', count: 0, total: 2 }, folders: [{ id: 'S1', name: '가상 가', parent_id: 'T', enabled: true, count: 1, total: 1 }, { id: 'S2', name: '가상 나', parent_id: 'T', enabled: true, count: 1, total: 1 }], indexing: false } });
+    return r.fulfill({ status: 400, json: { error: 'action_invalid' } });
+  });
+  } });
+  const row = id => page.locator(`#photosRoot [data-photos-folder="${id}"]`).first();
+  await expect(row('S2')).toBeVisible();
+  return { errors, first: row('S1'), second: row('S2'), bar: page.locator('#photosRoot [data-photos-fsel]'),
+    countIs: n => expect(page.locator('#photosRoot [data-photos-fsel-count]')).toHaveText(`${n}개 선택됨`),
+    isPicked: l => expect(l).toHaveClass(/ft-picked/), tap: l => l.locator('.ft-main').tap(), more: l => l.locator('.nx-more'), menu: page.locator('#photosFolderMenu') };
+}
 // [이름, 여는 함수(page, 폭), 폭들]. 폰 390·폴드 펼침 880·PC 1280(손가락 화면 노트북) — 폭이 아니라 손가락이냐 마우스냐로 같은 규칙.
 const HOLD_SCREENS = [
   ['자료실 목록 줄', libraryRows, [390, 880, 1280]],
@@ -799,6 +831,7 @@ const HOLD_SCREENS = [
   ['노트 목록 줄', notesRows, [880, 1280]],
   ['노트 왼쪽 나무 폴더 줄', (page, w) => notesRows(page, w, { tree: true }), [880, 1280]],
   ['사진 작은 그림', photoTiles, [390, 880, 1280]],
+  ['사진 폴더 줄', photoFolderRows, [390, 880, 1280]],
 ];
 const centerOf = l => l.evaluate(el => { el.scrollIntoView({ block: 'center', behavior: 'instant' }); const t = el.querySelector('h3,.lu-row-title') || el; const r = t.getBoundingClientRect(); return { x: r.left + Math.min(r.width / 2, 60), y: r.top + r.height / 2 }; });
 async function holdAt(page, l) {
@@ -1449,8 +1482,7 @@ for (const [name, open] of CTX_SCREENS) test(`C7 ${name} PC 1280: 글 줄 오른
 async function filesPick(page, width, two) {
   const { errors, server } = await startFiles(page, width);
   await openFiles(page, width, { two });
-  const t = page.locator('#filesRoot [data-fx-two]');
-  if (two && (await t.getAttribute('aria-pressed')) !== 'true') await t.click();
+  if (two) await setFilesView(page, 'two');
   if (two) {
     await expect(page.locator('#filesRoot [data-fx-pane-i="1"]')).toHaveCount(1);
     await page.locator('#filesRoot [data-fx-pane-i="0"] [data-fx-list] [data-fx-row="od:OD!1"]').click(); // 그 자리 펼치기
@@ -1760,7 +1792,7 @@ async function readingSwipe(page) {
     return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(id ? s.rows.filter(x => x.id === id) : s.rows) });
   });
   await page.locator('#mobileMenuTab').click();
-  await page.locator('#mobileMenu nav button:visible', { hasText: '저장한 글' }).click();
+  await clickSheetSub(page, 'reading'); // NAV-파일·읽기합침: [읽기] 칸 → 저장한 글
   const list = page.locator('#readingView [data-rd-list]');
   await list.locator('.rd-switch [data-filter-value="all"]').click();
   await expect(list.locator('.rd-row[data-rd-open]')).toHaveCount(3);
@@ -1962,7 +1994,7 @@ async function t10Files(page, width, two) {
   await openFiles(page, width);
   const fx = page.locator('#filesRoot');
   if (two) {
-    await fx.locator('[data-fx-view-seg] [data-fx-two]').click();
+    await setFilesView(page, 'two');
     await expect(fx.locator('[data-fx-pane-i="1"]')).toHaveCount(1);
     if (await fx.locator('[data-fx-tree]').isHidden()) await fx.locator('[data-fx-tree-tog]').click();
     await expect(fx.locator('[data-fx-tree]')).toBeVisible();
@@ -2240,8 +2272,7 @@ async function filesDragScroll(page, width) {
   await openFiles(page, width, { two: wide });
   let root = '#filesRoot';
   if (wide) {
-    const t = page.locator('#filesRoot [data-fx-two]');
-    if ((await t.getAttribute('aria-pressed')) !== 'true') await t.click();
+    await setFilesView(page, 'two');
     root = '#filesRoot [data-fx-pane-i="0"]';
   } else await phoneFolder(page, 'od');
   // 이름순이라 '가상 폴더 00'이 맨 위, '가짜 사진함'(OD!2)이 맨 아래.
@@ -2267,7 +2298,7 @@ async function notesDragScroll(page, width) {
   const folders = Array.from({ length: 40 }, (_, i) => ({ id: U(100 + i), workspace_id: 'w', parent_id: null, name: '가상 폴더 ' + String(i).padStart(2, '0'), sort_order: 1024 * (i + 1), created_at: '2026-10-01T00:00:00Z' }));
   await page.route(u => u.origin === SB && u.pathname === '/rest/v1/app_notes', r => {
     const req = r.request(), q = new URL(req.url()).searchParams;
-    if (q.has('metadata->>family_list')) return r.fulfill({ json: [] });
+    if (q.has('metadata->>family_list') || q.has('metadata->>work_list')) return r.fulfill({ json: [] }); // 가족·업무 기억할 것 칸 읽기(목록 아님)
     const pick = x => !q.get('id') || 'eq.' + x.id === q.get('id');
     if (req.method() === 'GET') return r.fulfill({ json: structuredClone(rows.filter(pick)).slice(Number(q.get('offset') || 0)) });
     if (req.method() === 'PATCH') { const hit = rows.filter(x => 'eq.' + x.id === q.get('id')); hit.forEach(x => Object.assign(x, structuredClone(req.postDataJSON()))); return r.fulfill({ json: structuredClone(hit) }); }
@@ -2418,4 +2449,47 @@ test.describe('S13 휴지통 줄 그림 단추·꾹 눌러 고르기', () => {
     expect(s.writes()).toBe(0);
     expect(s.errors).toEqual([]);
   });
+});
+
+// ---------- P1 한 화면(메뉴) 안의 보기 전환은 좌우로 밀어 옮긴다 ----------
+// NAV-조직사업합침(2026-11-28): [조직·사업] 큰 탭 [조직 관리][사업 관리][주간 보고]. 새 보기 전환 화면은 이 표에 한 줄 더한다.
+// 화면을 열 때 큰 탭 줄이 칸과 함께 최종 모양(탭 셋)으로 나오고 그 뒤 바뀌지 않는지도 같이 본다(깜박임 없음).
+async function orgBizTabs(page) {
+  await openHome(page, { menuLayout: null, query: '?view=team' });
+  const strip = view => page.locator(`${{ team: '#teamView', meetings: '#meetingsView', weekly: '#homeView' }[view]} [data-orgbiz-tabs]`);
+  return {
+    views: ['team', 'meetings', 'weekly'],
+    strip,
+    async swipe(view, dx) {
+      const panel = { team: '#teamView', meetings: '#meetingsView', weekly: '#homeView' }[view];
+      await page.evaluate(({ panel, dx }) => {
+        const box = document.querySelector(`${panel} [data-orgbiz-tabs]`).getBoundingClientRect();
+        const x = Math.round(innerWidth / 2), y = Math.round(box.bottom + 2), target = document.elementFromPoint(x, y) || document.querySelector(panel);
+        const t = cx => new Touch({ identifier: 3, target, clientX: cx, clientY: y });
+        target.dispatchEvent(new TouchEvent('touchstart', { bubbles: true, cancelable: true, touches: [t(x)], changedTouches: [t(x)] }));
+        target.dispatchEvent(new TouchEvent('touchend', { bubbles: true, cancelable: true, touches: [], changedTouches: [t(x + dx)] }));
+      }, { panel, dx });
+    },
+  };
+}
+const VIEW_SWIPE_SCREENS = [['조직·사업 큰 탭', orgBizTabs]];
+for (const [name, open] of VIEW_SWIPE_SCREENS) test(`P1 ${name} 폰 412: 왼쪽으로 밀면 다음 보기, 오른쪽이면 앞 보기, 끝에서는 그대로, 뒤로가기 = 앞 보기`, async ({ page }) => {
+  const errors = []; page.on('pageerror', e => errors.push(e.message));
+  await page.setViewportSize({ width: 412, height: 860 });
+  const s = await open(page);
+  const current = () => page.evaluate(() => window.KPTURouter?.current);
+  for (const [i, view] of s.views.entries()) {
+    await expect.poll(current).toBe(view);
+    await expect(s.strip(view).locator('button').nth(i)).toHaveAttribute('aria-pressed', 'true');
+    await expect(s.strip(view).locator('button')).toHaveCount(s.views.length);
+    if (i < s.views.length - 1) await s.swipe(view, -140);
+  }
+  await s.swipe(s.views.at(-1), -140);
+  await page.waitForTimeout(300);
+  expect(await current()).toBe(s.views.at(-1));
+  await s.swipe(s.views.at(-1), 140);
+  await expect.poll(current).toBe(s.views.at(-2));
+  await page.goBack();
+  await expect.poll(current).toBe(s.views.at(-1));
+  expect(errors).toEqual([]);
 });

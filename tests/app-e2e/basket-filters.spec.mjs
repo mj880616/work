@@ -5,6 +5,7 @@ import {mkdirSync} from 'node:fs';
 import {openHome} from './helpers/home-entry.mjs';
 import {baseState,mockApp,signIn} from './helpers/filter-chip-fixture.mjs';
 import {testOrigin} from './helpers/test-origin.mjs';
+import {openForget} from './helpers/basket-kind.mjs';
 
 // UI-바구니거르기 → S52-20: 정리함 보기는 [처리 전 ▾] 하나(처리 전 = 미분류, 연결 완료 = 분류, 무시 = 보류) + 연결 완료 아래 분류된 곳 칩 [전체][담당조직][프로젝트][자료실][할 일].
 // 분류된 곳은 이미 읽는 것만으로 정한다: 확정 연결 기록(app_record_links)의 대상 종류, [자료로 넣기](app_documents.project_id,
@@ -60,7 +61,7 @@ async function capture(page,info,name){
  await page.screenshot({path,fullPage:false});
 }
 async function enter(page,width){
- await tap(page,page.locator('.mobile-tabs [data-view="basket"]:visible,.app-nav [data-view="basket"]:visible'),width);
+ await openForget(page);
  await expect(page.locator('#basketView')).toBeVisible();await expect(page.locator('#basketView [data-basket-row]').first()).toBeVisible();await expect(page.locator('[data-basket-list-status]')).toHaveText('');
 }
 
@@ -85,11 +86,11 @@ for(const width of [390,1280])for(const scheme of ['light','dark'])test(`library
  await expect(page.locator('[data-lu-document="meeting-doc"]')).toHaveCount(0);await expandLibraryTree(page);await expect(docRows.first()).toBeVisible();
  await capture(page,info,`library-all-${width}-${scheme}`);
  // S51-28: 폰·폴드는 칩 줄 대신 [분류 ▾] 창(같은 상태). 칩 하나 누름과 같은 결과를 공용 도우미로 만든다.
- const pick=page.locator('#libraryCategoryPick');await expect(pick).toHaveText('분류: 회의 빼고');
- await toggleLibraryCategory(page,'회의');await expect(pick).toHaveText('분류: 전체');
+ const pick=page.locator('#libraryCategoryPick');await expect(pick).toHaveAccessibleName('분류: 회의 빼고');
+ await toggleLibraryCategory(page,'회의');await expect(pick).toHaveAccessibleName('분류: 전체');
  await expect(page.locator('[data-lu-document="meeting-doc"]')).toBeVisible();await expect(page.locator('[data-lu-document="meeting-doc-2"]')).toBeVisible();
  // 다른 분류를 모두 끄면 회의 자료만 남는다.
- await onlyLibraryCategories(page,['회의']);await expect(pick).toHaveText('분류: 회의');
+ await onlyLibraryCategories(page,['회의']);await expect(pick).toHaveAccessibleName('분류: 회의');
  await expect.poll(()=>docRows.evaluateAll(els=>els.map(el=>el.dataset.luDocument).sort())).toEqual(['meeting-doc','meeting-doc-2']);
  await capture(page,info,`library-meeting-${width}-${scheme}`);
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);expect(errors).toEqual([]);

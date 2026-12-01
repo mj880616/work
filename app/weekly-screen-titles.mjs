@@ -1,7 +1,7 @@
 // WEEKLY-내양식자유변형 ⑤-3b: [주간 정리]·한글 파일 상자의 절 제목을 엔진과 같은 '내 양식' profile 제목에서 만든다.
 // 코드에 박힌 절 제목은 없다 — 글자는 profile.titles(form-profile.mjs profileOf, '내 양식' 또는 바탕 파일에서 읽은 글 그대로).
 //  - screenTitles(profile) → 화면 제목 묶음. profile 이 없으면 null(부르는 쪽은 제목을 비우고 양식이 읽히면 다시 그린다).
-//  - 화면이 덧붙이는 설명('— 회의·활동 결과')·화면 묶음('3. 투쟁 사업장 현황' = 큰 항목 번호 + 작은 항목 글)은 profile 글로 조립한다.
+//  - 화면 묶음('3. 투쟁 사업장 현황' = 큰 항목 번호 + 작은 항목 글)은 profile 글로 조립한다.
 // 화면·서버 없는 순수 함수(node 시험이 부른다).
 
 import {groupNames} from './weekly-group-names.mjs';
@@ -24,7 +24,7 @@ export function screenTitles(profile) {
     discuss: t.discuss,              // 3) 상집 논의 요청
     work: t.work,                    // 2. 기본·영역·의제 사업
     summary: t.summaryTable,         // 1) 요약
-    details: join(t.details, '— 회의·활동 결과'), // 2) 세부 내용 — 회의·활동 결과
+    details: t.details,              // 2) 세부 내용 (WEEKLY-세부내용표 2026-11-29: 뒤 '— 회의·활동 결과' 설명은 없앰 — 화면·한글 파일 모두 양식 제목 그대로)
     sites: join(big('struggle'), headBare(t.siteTable)), // 3. 투쟁 사업장 현황
     orgs: t.orgs,                    // 4. 산하 조직 현황
     orgSummary: t.orgTable,          // 1) 요약

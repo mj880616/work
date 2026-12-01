@@ -142,7 +142,7 @@ test('[3] 폰 업데이트 줄(Raindrop식): 왼쪽으로 끝까지 밀어도 �
   page.on('dialog', d => { throw new Error('묻지 않아야 함: ' + d.message()); });
   await swipe(page.locator(`[data-basket-row="${B}"]`), -320);
   const cells = page.locator('#basketRows [data-row-swipe-act="end"]');
-  await expect(cells).toHaveText(['보류로', '수정', '삭제']); // S70-65 가안
+  await expect.poll(() => cells.evaluateAll(els => els.filter(e => !e.classList.contains('row-swipe-half')).map(e => e.getAttribute('aria-label')))).toEqual(['보류로', '수정', '삭제']); // ROW-밀기칸작게: 칸은 그림만, 이름은 aria-label // S70-65 가안
   await expect(page.locator(`[data-basket-row="${B}"]`)).toBeVisible();
   expect(f.writes.filter(w => w.method === 'DELETE')).toHaveLength(0); // 끝까지 밀어도 바로 지우지 않는다
   await page.locator('#basketRows [data-row-swipe-key="delete"]').tap();
@@ -157,7 +157,7 @@ test('[3] 폰 업데이트 줄(Raindrop식): 왼쪽으로 끝까지 밀어도 �
   // 왼쪽으로 조금: 칸 [보류로][삭제]가 보이고 멈춘다. [보류로]를 누르면 보류.
   await swipe(page.locator(`[data-basket-row="${A}"]`), -50);
   const hold = page.locator('#basketRows [data-row-swipe-key="hold"]');
-  await expect(hold).toHaveText('보류로');
+  await expect(hold).toHaveAttribute('aria-label', '보류로');
   await expect(page.locator(`[data-basket-row="${A}"]`)).toBeVisible();
   expect(f.writes.filter(w => w.method === 'PATCH')).toHaveLength(0);
   await hold.tap();
@@ -196,15 +196,15 @@ test('[3] 폰 노트 줄: 왼쪽으로 조금 밀면 [옮기기][수정][삭제]
   await swipe(page.locator('[data-note-row="n-two"]'), -50);
   const cells = page.locator('[data-note-list] [data-row-swipe-act="end"]');
   await expect(cells).toHaveCount(3);
-  await expect(cells.last()).toHaveText('삭제');
-  await expect(cells).toHaveText(['옮기기', '수정', '삭제']);
+  await expect(cells.last()).toHaveAttribute('aria-label', '삭제');
+  await expect.poll(() => cells.evaluateAll(els => els.filter(e => !e.classList.contains('row-swipe-half')).map(e => e.getAttribute('aria-label')))).toEqual(['옮기기', '수정', '삭제']); // ROW-밀기칸작게: 칸은 그림만, 이름은 aria-label
   await swipe(page.locator('[data-note-row="n-two"]'), 50); // 열린 칸은 반대로 조금 밀어 닫는다(S68-50)
   await expect(cells).toHaveCount(0);
   // 노트 보기 전환(좌우 밀기)은 일어나지 않는다: 목록 보기 그대로.
   await expect(page.locator('[data-note-row]')).toHaveCount(2);
   await swipe(page.locator('[data-note-row="n-one"]'), -50);
   const del = page.locator('[data-note-list] [data-row-swipe-key="delete"]');
-  await expect(del).toHaveText('삭제');
+  await expect(del).toHaveAttribute('aria-label', '삭제');
   await del.tap();
   await expect(page.locator('[data-note-row="n-one"]')).toHaveCount(0);
   const undo = page.locator('[data-undo-notice] [data-undo-action]');

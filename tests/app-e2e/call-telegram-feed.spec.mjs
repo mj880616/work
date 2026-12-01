@@ -4,6 +4,7 @@ import {SHEET,pressName} from './helpers/area-org-picker.mjs';
 import {test,expect} from '@playwright/test';
 import {openHome} from './helpers/home-entry.mjs';
 import {innerScrollers,docScroll} from './helpers/one-scroll.mjs';
+import {clickView} from './helpers/shell-navigation.mjs';
 test.use({hasTouch:true});
 const SB='https://xmlkxfjeagycwttklxjw.supabase.co';
 const ORG='30000000-0000-4000-8000-0000000000c1';
@@ -68,7 +69,7 @@ async function fixture(page,{width=1280,missing=false,empty=false,many=0}={}){
    }
    if(action==='status'){const at=pull.reported;const beat=at?{last_at:at,state:'ok',reported_at:at}:null;
     return r.fulfill({json:{ok:true,checked_at:'2026-10-06T01:00:00Z',copy:{state:'none',last_success_at:null,last_failure_at:null,last_failure_code:null},
-     collectors:{telegram:null,transcript:at?{last_at:'2026-10-06T00:55:00Z',count:null,reported_at:at}:null,telegram_send:beat,call_send:beat},text_backfill:null,ai_usage:null}});}
+     collectors:{telegram:null,transcript:at?{last_at:'2026-10-06T00:55:00Z',count:null,reported_at:at}:null,telegram_send:beat,call_send:beat},ai_usage:null}});}
    return r.fulfill({status:404,json:{ok:false}});
   });
   await page.route(u=>u.origin===SB&&u.pathname==='/rest/v1/app_call_edits',r=>r.fulfill({json:[]}));
@@ -87,30 +88,26 @@ async function fixture(page,{width=1280,missing=false,empty=false,many=0}={}){
  }});
  return {items,writes,errors,pulls,pull};
 }
+// NAV-파일·읽기합침 D(2026-11-29): [통화]·[텔레그램 소식]은 메뉴 칸이 아니라 내 프로필(계정) 메뉴 안 줄이다(이동 도우미 clickView가 사람의 길로 연다).
 async function openMenu(page,width,label){
- if(width>=761){
-  const item=page.locator('#appView>.app-nav').getByRole('link',{name:label,exact:true});
-  await expect(item).toBeVisible();await item.click();
- }else{
-  await page.locator('#mobileMenuTab').click();
-  await page.locator('#mobileMenu nav').getByRole('button',{name:label,exact:true}).click();
- }
+ await clickView(page,{'통화':'calls','텔레그램 소식':'telegram'}[label]);
 }
 // 폰은 손가락 탭(locator.tap): 누르기 전에 보이는지·자리가 멈췄는지·그 자리에서 눌리는지(다른 것에 덮이지 않았는지)를 시험 도구가 확인한다.
 // 좌표를 먼저 재고 따로 누르면 카드가 비켜서는 중(.18s)·목록이 다시 그려지는 중의 옛 자리를 누를 수 있다.
 async function tap(page,locator,width){await expect(locator).toBeVisible();if(width<761)await locator.tap();else await locator.click();}
 const noWideScroll=page=>page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth);
 
-test('PC 1280: 사이드바 맨 아래 [통화]·[텔레그램 소식], 자주 가는 링크 바로 위',async({page})=>{
+test('PC 1280: [통화]·[텔레그램 소식]은 왼쪽 메뉴·계정 메뉴가 아니라 내 프로필 화면 안 줄(NAV-프로필안수집 — profile-holds-feeds.spec.mjs)',async({page})=>{
  const f=await fixture(page,{width:1280});
  const items=await page.locator('#appView>.app-nav .nav-btn:visible').allTextContents();
- expect(items.slice(-4,-2)).toEqual(['통화','텔레그램 소식']);expect(items.at(-2)).toBe('아스날');expect(items).not.toContain('쓰는 법'); // S69-71: '쓰는 법'은 계정 메뉴 안 // 주소 개편 ②: 맨 아래 묶음 끝에 [아스날]
- // 빈 공간(.sidebar-spacer) 아래에 있다: 사이드바 맨 아래 묶음.
- const below=await page.evaluate(()=>{const s=document.querySelector('#appView>.app-nav .sidebar-spacer').getBoundingClientRect(),c=document.querySelector('#appView>.app-nav [data-view="calls"]').getBoundingClientRect();return c.top>=s.bottom-1});
- expect(below).toBe(true);
+ for(const gone of ['통화','텔레그램 소식','아스날'])expect(items).not.toContain(gone);expect(items).not.toContain('쓰는 법'); // S69-71: '쓰는 법'은 계정 메뉴 안
+ await page.locator('#appView>.app-topline [data-account-open]').click();
+ const rows=(await page.locator('.account-panel:not([hidden]) .account-action:visible').allTextContents()).map(t=>t.trim());
+ expect(rows[0]).toBe('내 프로필');for(const gone of ['통화','텔레그램 소식'])expect(rows).not.toContain(gone);
+ await page.keyboard.press('Escape');
  // 하단 탭은 늘지 않는다.
  await page.setViewportSize({width:390,height:860});
- await expect(page.locator('.mobile-tabs > button')).toHaveText(['홈','잊지 말기','일정','사업 관리','조직 관리','메뉴']);
+ await expect(page.locator('.mobile-tabs > button')).toHaveText(['홈','노트','일정','조직·사업','메뉴']); // NAV-잊지말기메뉴뺌: 저장값의 하단바 잊지 말기 자리에는 다른 기본 칸(노트)이 선다; // NAV-조직사업합침: 저장된 두 칸은 한 칸으로
  expect(f.errors).toEqual([]);
 });
 

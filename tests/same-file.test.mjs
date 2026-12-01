@@ -32,13 +32,13 @@ test('서버 읽기 조각: 쉼표·괄호·따옴표가 든 이름도 한 값',
 
 test('위치 한 줄', () => {
   assert.equal(shortDay('2026-11-11T09:00:00Z'), '11/11');
-  assert.equal(placeLine({area: '자료실', where: '예시 폴더', name: '예시 보도자료.hwp', at: '2026-11-11'}), '자료실 › 예시 폴더 › 예시 보도자료.hwp · 11/11');
+  assert.equal(placeLine({area: '업무 자료', where: '예시 폴더', name: '예시 보도자료.hwp', at: '2026-11-11'}), '업무 자료 › 예시 폴더 › 예시 보도자료.hwp · 11/11');
   const names = {folders: new Map([['d1', '예시 폴더']]), meetings: new Map([['m1', '정기 회의']]), orgs: new Map([['o1', '예시 지부']])};
-  assert.equal(docHit({id: 'd1', file_name: 'a.hwp', file_size: 3, created_at: '2026-11-11'}, names).line, '자료실 › 예시 폴더 › a.hwp · 11/11');
+  assert.equal(docHit({id: 'd1', file_name: 'a.hwp', file_size: 3, created_at: '2026-11-11'}, names).line, '업무 자료 › 예시 폴더 › a.hwp · 11/11');
   assert.equal(docHit({id: 'd2', file_name: 'a.hwp', file_size: 3, meeting_id: 'm1'}, names).line, '사업 보고 › 정기 회의 › a.hwp');
   assert.equal(docHit({id: 'd3', file_name: 'a.hwp', file_size: 3, organization_id: 'o1'}, names).line, '담당조직 › 예시 지부 › a.hwp');
-  assert.equal(docHit({id: 'd4', file_name: 'a.hwp', file_size: 3}, {}).line, '자료실 › a.hwp');
-  assert.equal(noteHits({kind: 'basket', created_at: '2026-11-02'}, {key: 'k', name: 'a.hwp'}).line, '정리함 › a.hwp · 11/2');
+  assert.equal(docHit({id: 'd4', file_name: 'a.hwp', file_size: 3}, {}).line, '업무 자료 › a.hwp');
+  assert.equal(noteHits({kind: 'basket', created_at: '2026-11-02'}, {key: 'k', name: 'a.hwp'}).line, '잊지 말기 › a.hwp · 11/2');
   assert.equal(noteHits({kind: 'note', title: '회의 메모'}, {key: 'k', name: 'a.hwp'}).line, '노트 › 회의 메모 › a.hwp');
   assert.equal(taskHit({file_name: 'a.hwp', size_bytes: 3}).line, '할 일 첨부 › a.hwp');
 });
@@ -47,7 +47,7 @@ test('파일마다 찾은 곳 · 답에 따라 나누기(닫으면 그대로 올
   const a = file('a.hwp', 3), b = file('b.pdf', 4), c = file('c.png', 5);
   const found = matchFiles([a, b, c], [docHit({id: 'd', file_name: 'a.hwp', file_size: 3}), taskHit({file_name: 'a.hwp', size_bytes: 3}), taskHit({file_name: 'c.png', size_bytes: 9})]);
   assert.equal(found.size, 1);
-  assert.deepEqual(askLines(found), ['자료실 › a.hwp 외 1곳']);
+  assert.deepEqual(askLines(found), ['업무 자료 › a.hwp 외 1곳']);
   assert.deepEqual(splitByAnswer([a, b], found, 'skip'), {files: [b], used: [], skipped: [a]});
   assert.deepEqual(splitByAnswer([a, b], found, 'upload').files, [a, b]);
   assert.deepEqual(splitByAnswer([a, b], found, null).files, [a, b]);
@@ -81,7 +81,7 @@ function fakeRt(tables, calls = []) {
   };
 }
 
-test('찾기: 자료실·노트·할 일 첨부를 내 작업공간 안에서만, 남의 작업공간 자료는 안 찾힘', async () => {
+test('찾기: 업무 자료·노트·할 일 첨부를 내 작업공간 안에서만, 남의 작업공간 자료는 안 찾힘', async () => {
   const calls = [];
   const rt = fakeRt({
     app_documents: [
@@ -96,7 +96,7 @@ test('찾기: 자료실·노트·할 일 첨부를 내 작업공간 안에서만
   const mine = file('예시 보도자료.hwp', 1234), other = file('남의 자료.hwp', 77), fresh = file('새 파일.pdf', 5);
   const found = await findSameFiles([mine, other, fresh], {rt});
   assert.deepEqual([...found.keys()], [mine]);
-  assert.deepEqual(found.get(mine).map(h => h.line), ['자료실 › 예시 폴더 › 예시 보도자료.hwp · 11/11', '노트 › 메모 › 예시 보도자료.hwp']);
+  assert.deepEqual(found.get(mine).map(h => h.line), ['업무 자료 › 예시 폴더 › 예시 보도자료.hwp · 11/11', '노트 › 메모 › 예시 보도자료.hwp']);
   assert.ok(calls.length >= 4);
   for (const c of calls) assert.match(c, new RegExp(`workspace_id=eq\\.${WS}`), '모든 읽기에 내 작업공간 조건');
   for (const c of calls) assert.ok(!/method|rpc/.test(c), '읽기만');
@@ -116,10 +116,10 @@ test('찾기 실패·로그인 없음·오래 걸림 → 묻지 않고 그대로
 test('묻기: 같은 것만 모아 한 번, 나머지는 바로', async () => {
   const a = file('a.hwp', 3), b = file('b.pdf', 4);
   let seen = null;
-  const find = async files => new Map([[files[0], [{line: '자료실 › 예시 폴더 › a.hwp · 11/11'}]]]);
+  const find = async files => new Map([[files[0], [{line: '업무 자료 › 예시 폴더 › a.hwp · 11/11'}]]]);
   const r = await screenSameFiles([a, b], {find, ask: async (anchor, o) => { seen = o; return 'skip'; }});
   assert.equal(seen.text, '이미 있는 자료예요');
-  assert.deepEqual(seen.lines, ['자료실 › 예시 폴더 › a.hwp · 11/11']);
+  assert.deepEqual(seen.lines, ['업무 자료 › 예시 폴더 › a.hwp · 11/11']);
   assert.equal(seen.note, '나머지 1개는 바로 올려요');
   assert.deepEqual(seen.actions.map(x => x.label), ['올리지 않기', '그래도 업로드']);
   assert.deepEqual(r.files, [b]);

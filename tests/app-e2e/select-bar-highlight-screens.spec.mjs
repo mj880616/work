@@ -13,6 +13,7 @@ import { chooseBasketKind } from './helpers/basket-kind.mjs';
 import { openSavedDoc, READ_ID } from './helpers/doc-view.mjs';
 import { newsServer, openNews } from './helpers/news-server.mjs';
 import { openBriefRoom, openBrief, LINE1 as BRIEF_LINE, DOC as BRIEF_DOC } from './helpers/select-text-bar.mjs';
+import { pickNowGroup } from './helpers/now-tabs.mjs';
 
 const SB = 'https://xmlkxfjeagycwttklxjw.supabase.co';
 const NOTE = 'd7080000-0000-4000-8000-000000000001', NEWS = 'a7080000-0000-4000-8000-000000000001';
@@ -83,8 +84,7 @@ const SCREENS = [
       await expect.poll(async () => (await prose.isVisible()) || (await page.locator('#outsideRoot [data-nc-item]').first().isVisible()) || (await page.locator('#homeView').isVisible())).toBe(true);
       if (await prose.isVisible()) return;
       if (!(await page.locator('#outsideView').isVisible())) return reopen();
-      const tab = page.locator('#outsideRoot [data-os-tab="media"]');
-      if (await tab.isVisible()) await tab.click();
+      if ((await page.locator('#outsideRoot').getAttribute('data-tab')) !== 'media' && await page.locator('[data-nw-media]:visible').count()) await pickNowGroup(page, 'media');
       await page.locator('#outsideRoot [data-nc-item]').first().click({ position: { x: 60, y: 12 } });
       await expect(prose).toBeVisible();
     };

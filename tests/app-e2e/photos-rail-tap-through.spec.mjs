@@ -1,0 +1,221 @@
+import { test, expect } from '@playwright/test';
+import { openHome } from './helpers/home-entry.mjs';
+import { installViewPrefsServer } from './helpers/view-prefs-server.mjs';
+// S73-128 PHOTO-막대누르기통과: 빠른 이동 막대는 손잡이만 누르기를 받는다(표준 J4). 도우미는 photos-rail-grab.spec.mjs와 같다.
+const SB = 'https://xmlkxfjeagycwttklxjw.supabase.co';
+const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DwHwAFAAH/q842iQAAAABJRU5ErkJggg==', 'base64');
+const pad = n => String(n).padStart(2, '0');
+const newest = (a, b) => b.taken_at.localeCompare(a.taken_at) || (a.id < b.id ? 1 : a.id > b.id ? -1 : 0);
+// years해 동안, 해마다 1·6·12월 10일에 사진 8장(한 날에 두 줄 — 오른쪽 끝 줄 칸이 생기게).
+function makeMedia(years) {
+  const out = [];
+  for (let y = 0; y < years; y++) {
+    const year = 2026 - y;
+    for (const m of [12, 6, 1]) {
+      if (year === 2026 && m > 10) continue;
+      const day = `${year}-${pad(m)}-10`;
+      for (let i = 0; i < 8; i++) out.push({ id: `P${year}${pad(m)}${i}`, name: 'p.jpg', day, taken_at: `${day}T${pad(i + 1)}:00:00.000Z`, approx: false, kind: 'photo', screenshot: false, duration_ms: null });
+    }
+  }
+  return out;
+}
+async function fixture(page, { width, years }) {
+  const media = makeMedia(years);
+  await page.setViewportSize({ width, height: 900 });
+  await page.addInitScript(() => { window.KPTUOdWarm = { run: () => null }; });
+  await openHome(page);
+  await installViewPrefsServer(page);
+  await page.route(u => u.origin === SB && u.pathname === '/rest/v1/app_diary_stars', r => r.fulfill({ json: [] }));
+  await page.route(u => u.origin === SB && u.pathname === '/functions/v1/onedrive-photos', async r => {
+    const body = r.request().postDataJSON();
+    if (body.action === 'photo') return r.fulfill({ status: 200, contentType: 'image/png', body: PNG });
+    if (body.action === 'status') return r.fulfill({ json: { configured: true, connected: true, folder: { name: '카메라' }, can_delete: true } });
+    if (body.action === 'sync') return r.fulfill({ json: { more: false, indexing: false } });
+    if (body.action === 'library') {
+      const c = body.cursor;
+      const list = media.filter(m => !c || m.taken_at < c.t || (m.taken_at === c.t && m.id < c.id)).sort(newest);
+      const items = list.slice(0, body.limit), more = list.length > body.limit;
+      return r.fulfill({ json: { items, next_cursor: more ? { t: items.at(-1).taken_at, id: items.at(-1).id } : null, indexing: false } });
+    }
+    if (body.action === 'months') {
+      const months = {};
+      for (const m of media) months[m.day.slice(0, 7)] = (months[m.day.slice(0, 7)] || 0) + 1;
+      return r.fulfill({ json: { months, total: media.length } });
+    }
+    return r.fulfill({ status: 400, json: { error: 'action_invalid' } });
+  });
+}
+async function openPhotos(page, width) {
+  if (width <= 760) {
+    // S68-37: 저장된 메뉴 순서가 없는 계정은 [사진]이 기본 하단바 칸, 순서를 저장한 계정은 [메뉴] 창 칸이다.
+    if (await page.locator('.mobile-tabs [data-view="photos"]').isVisible()) await page.locator('.mobile-tabs [data-view="photos"]').click();
+    else { await page.locator('#mobileMenuTab').click(); await page.locator('#mobileMenu nav').getByRole('button', { name: '사진', exact: true }).click(); }
+  } else await page.locator('#appView>.app-nav').getByRole('link', { name: '사진', exact: true }).click();
+  await expect(page.locator('#photosView')).toBeVisible();
+}
+const root = page => page.locator('#photosRoot');
+const railOf = page => root(page).locator('[data-photos-rail]');
+const box = async loc => (await loc.boundingBox());
+// 손잡이가 멈출 때까지(휠 넘기기가 이어지는 동안 손잡이가 따라 움직인다) 기다린 뒤 그 자리 — 움직이는 손잡이 자리를 재고 누르면 빗나간다.
+const stillBox = async loc => { let a = await box(loc); await expect.poll(async () => { const b = await box(loc); const same = Math.abs(b.y - a.y) < 0.5; a = b; return same; }, { intervals: [120] }).toBe(true); return a; };
+// 손잡이를 깨워 둔 채로(막대 초점 = 6초 깨움, 기존 키보드 동작) 누른다. 넘긴 뒤 1.8초면 숨으므로 느린 CI에서는 자리를 재는 사이 숨어
+// 누르기가 빗나갔다(CI 반복 실패, 마지막 넘기기에서 누르기까지 1.8~2.8초). 넘겨서 깨우는 동작은 photo-year-bar·photos-rail-hold가 지킨다.
+const keepAwake = rail => rail.evaluate(el => { el.blur(); el.focus({ preventScroll: true }); return el.classList.contains('is-awake'); });
+const thumbOf = page => railOf(page).locator('[data-photos-rail-thumb]');
+const viewer = page => root(page).locator('[data-diary-viewer]');
+const scrollY = page => page.evaluate(() => Math.round(window.scrollY));
+// 오른쪽 줄(화면 오른쪽 끝에 붙은 칸) 사진 가운데 — 세로 자리 y 근처에 있는 칸. avoid: 이 높이 ±gap 안의 칸은 건너뛴다(손잡이 자리).
+const rightCell = (page, { near = null, avoid = null, gap = 50 } = {}) => page.evaluate(([near, avoid, gap]) => {
+  const cells = [...document.querySelectorAll('#photosRoot [data-photos-open]')].map(e => e.getBoundingClientRect())
+    .filter(r => r.width > 0 && r.right > innerWidth - 64 && r.top >= 0 && r.bottom <= innerHeight - 80 && r.top > 120)
+    .map(r => ({ x: Math.round(r.right - 14), y: Math.round(r.top + r.height / 2) }))
+    .filter(c => avoid == null || Math.abs(c.y - avoid) > gap);
+  if (near != null) cells.sort((a, b) => Math.abs(a.y - near) - Math.abs(b.y - near));
+  return cells[0] || null;
+}, [near, avoid, gap]);
+const hitAt = (page, x, y) => page.evaluate(([x, y]) => { const el = document.elementFromPoint(x, y); return { inRail: !!el?.closest('[data-photos-rail]'), photo: !!el?.closest('[data-photos-open]') }; }, [x, y]);
+// 손잡이 눈에 보이는 가운데 높이.
+const thumbMid = async page => { const t = await stillBox(thumbOf(page)); return t.y + t.height / 2; };
+
+// S73-128 PHOTO-막대누르기통과(사용자 11/30 "사진 목록에서 화면 우측 열에 있는 사진 클릭하면 옛날로 감. 연도, 월이 인식되는 듯", 표준 J4):
+// 빠른 이동 막대는 손잡이(와 깨어 있을 때 그 말풍선·가로 줄)만 누르기를 받는다. 막대 빈 곳·연도 글자·숨은 막대는 아래 사진이 받는다.
+test.describe('사진 오른쪽 줄 누르기는 사진으로 412 터치', () => {
+  test.use({ hasTouch: true, isMobile: true });
+  test('J4 스크롤 없이 오른쪽 줄 사진을 누르면 사진 보기가 열리고 자리는 그대로', async ({ page }) => {
+    await fixture(page, { width: 412, years: 10 });
+    await openPhotos(page, 412);
+    await expect(root(page).locator('[data-photos-day]').first()).toBeVisible();
+    await expect(railOf(page)).not.toHaveClass(/is-awake/); // 열자마자 손잡이를 깨우지 않는다(넘기기 전)
+    const y0 = await scrollY(page);
+    const c = await rightCell(page, { near: await thumbMid(page) });
+    expect(c, '오른쪽 줄 사진').not.toBeNull();
+    expect(await hitAt(page, c.x, c.y)).toEqual({ inRail: false, photo: true });
+    await page.touchscreen.tap(c.x, c.y);
+    await expect(viewer(page)).toBeVisible();
+    expect(await scrollY(page)).toBe(y0);
+  });
+
+  test('J4 넘긴 뒤 손잡이가 깨어 있어도 손잡이가 아닌 오른쪽 줄 사진·연도 글자 자리를 누르면 사진이 열린다', async ({ page }) => {
+    await fixture(page, { width: 412, years: 10 });
+    await openPhotos(page, 412);
+    const rail = railOf(page);
+    await expect(root(page).locator('[data-photos-day]').first()).toBeVisible();
+    for (const kind of ['cell', 'year']) {
+      await page.mouse.move(206, 500); await page.mouse.wheel(0, 200);
+      await expect(rail).toHaveClass(/is-awake/);
+      const mid = await thumbMid(page);
+      expect(await keepAwake(rail)).toBe(true); // 깨어 있는 채로 확인한다(숨어서 통과하는 일 없게)
+      let c;
+      if (kind === 'cell') c = await rightCell(page, { avoid: mid, gap: 70 });
+      else {
+        const ys = await rail.locator('.photos-rail-year').evaluateAll(els => els.map(e => { const r = e.getBoundingClientRect(); return { x: Math.round(r.x + r.width / 2), y: Math.round(r.y + r.height / 2) }; }));
+        c = ys.find(p => Math.abs(p.y - mid) > 70 && p.y < 760);
+      }
+      expect(c, kind).toBeTruthy();
+      expect(await hitAt(page, c.x, c.y), kind).toEqual({ inRail: false, photo: true });
+      const y0 = await scrollY(page);
+      await page.touchscreen.tap(c.x, c.y);
+      await expect(viewer(page)).toBeVisible();
+      expect(await scrollY(page)).toBe(y0);
+      await page.goBack();
+      await expect(viewer(page)).toHaveCount(0);
+      await rail.evaluate(el => el.blur());
+    }
+  });
+
+  // 사용자 결정(11/30 23:28, PR #3416 댓글): "우측 월 바를 꾹 눌러 잡고 이동해야 이동하고 한번 툭 터치한 건 우측 열 사진 누른 걸로 인식해야".
+  test('J4 손잡이 위 짧은 누르기 = 그 아래 사진 열림, 꾹 누르지 않고 바로 끌기 = 잡지 않음, 꾹 눌러 끌기 = 그 달로 이동', async ({ page }) => {
+    await fixture(page, { width: 412, years: 10 });
+    await openPhotos(page, 412);
+    const rail = railOf(page), chip = rail.locator('[data-photos-rail-bubble]');
+    await expect(root(page).locator('[data-photos-day]').first()).toBeVisible();
+    const cdp = await page.context().newCDPSession(page);
+    const touch = (type, x, y) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y }] });
+    await page.mouse.move(206, 500); await page.mouse.wheel(0, 200);
+    await expect(rail).toHaveClass(/is-awake/);
+    // 누르는 가로 자리: 오른쪽 줄 사진 칸 오른쪽 끝 근처(막대 64px 안 — 손잡이 누르는 영역이면서 아래에 사진이 있는 곳).
+    const r = await box(rail), x = (await rightCell(page, { near: await thumbMid(page) })).x;
+    // ① 손잡이 위 짧은 누르기: 손잡이가 받지만(깨어 있음) 건너뛰지 않고 그 아래 오른쪽 줄 사진이 열린다.
+    let mid = await thumbMid(page);
+    expect(await keepAwake(rail)).toBe(true);
+    // 손잡이 자리(손잡이 또는 그 가운데 높이의 가로 줄·말풍선 — 같은 끌기로 잡히는 손잡이 일부, 표준 J3).
+    expect(await page.evaluate(([x, y]) => { const el = document.elementFromPoint(x, y); return !!el?.closest('[data-photos-rail]') && !el.matches('[data-photos-rail]'); }, [x, mid]), '손잡이 위를 누른다').toBe(true);
+    const under = await page.evaluate(([x, y]) => !!document.elementsFromPoint(x, y).find(e => !e.closest('[data-photos-rail]'))?.closest('[data-photos-open]'), [x, mid]);
+    expect(under, '손잡이 아래에 오른쪽 줄 사진이 있어야 한다').toBe(true);
+    const y0 = await scrollY(page);
+    await touch('touchStart', x, mid); await touch('touchEnd');
+    await expect(viewer(page)).toBeVisible();
+    await expect(rail).not.toHaveClass(/is-drag/);
+    expect(await scrollY(page)).toBe(y0);
+    await page.goBack();
+    await expect(viewer(page)).toHaveCount(0);
+    await rail.evaluate(el => el.blur());
+    // ② 꾹 누르지 않고 바로 끌기: 손잡이를 잡지 않는다(말풍선 달도, 목록 자리도 그대로).
+    await page.mouse.wheel(0, 1); await expect(rail).toHaveClass(/is-awake/);
+    mid = await thumbMid(page);
+    expect(await keepAwake(rail)).toBe(true);
+    const y1 = await scrollY(page), v1 = await rail.getAttribute('aria-valuetext');
+    await touch('touchStart', x, mid);
+    for (let i = 1; i <= 6; i++) await touch('touchMove', x, mid + i * 30);
+    await touch('touchEnd');
+    await expect(rail).not.toHaveClass(/is-drag/);
+    await page.waitForTimeout(300);
+    expect(await scrollY(page)).toBe(y1);
+    await expect(rail).toHaveAttribute('aria-valuetext', v1);
+    await expect(viewer(page)).toHaveCount(0);
+    await rail.evaluate(el => el.blur());
+    // ③ 꾹 눌러 잡은 뒤 끌기: 그 달로 간다(사진은 열리지 않는다).
+    await page.mouse.wheel(0, 1); await expect(rail).toHaveClass(/is-awake/);
+    mid = await thumbMid(page);
+    expect(await keepAwake(rail)).toBe(true);
+    await touch('touchStart', x, mid);
+    await expect(rail).toHaveClass(/is-drag/); // 꾹 누르기(사진 꾹 누르기와 같은 시간)가 지나면 잡힌다
+    for (let i = 1; i <= 8; i++) { await touch('touchMove', x, mid + (r.y + r.height * 0.7 - mid) * i / 8); await page.waitForTimeout(30); }
+    const text = (await chip.textContent()).trim();
+    const [, yy, mm] = text.match(/^(\d{4})년 (\d{1,2})월$/);
+    await touch('touchEnd');
+    await expect(root(page).locator(`[data-photos-day^="${yy}-${pad(Number(mm))}"]`).first()).toBeInViewport();
+    await expect(viewer(page)).toHaveCount(0);
+  });
+});
+
+test.describe('사진 오른쪽 줄 누르기는 사진으로 PC 1280', () => {
+  test('J4 마우스: 막대를 깨운 채로도 손잡이가 아닌 오른쪽 줄 사진을 누르면 열리고, 손잡이 끌기는 그대로', async ({ page }) => {
+    await fixture(page, { width: 1280, years: 10 });
+    await openPhotos(page, 1280);
+    const rail = railOf(page);
+    await expect(root(page).locator('[data-photos-day]').first()).toBeVisible();
+    // 넘기기 전, 손잡이 높이의 오른쪽 줄 사진 오른쪽 끝(깨어 있으면 막대 64px 안쪽인 자리).
+    let c = await rightCell(page, { near: await thumbMid(page) });
+    expect(c).not.toBeNull();
+    expect(await hitAt(page, c.x, c.y)).toEqual({ inRail: false, photo: true });
+    await page.mouse.click(c.x, c.y);
+    await expect(viewer(page)).toBeVisible();
+    await page.goBack();
+    await expect(viewer(page)).toHaveCount(0);
+    // 마우스를 막대에 대어 깨운 채, 손잡이가 아닌 높이의 오른쪽 줄 사진.
+    await page.mouse.move(640, 500); await page.mouse.wheel(0, 200);
+    await expect(rail).toHaveClass(/is-awake/);
+    const mid = await thumbMid(page);
+    c = await rightCell(page, { avoid: mid, gap: 70 });
+    expect(c).not.toBeNull();
+    await page.mouse.move(c.x, c.y);
+    await expect(rail).toHaveClass(/is-awake/);
+    expect(await hitAt(page, c.x, c.y)).toEqual({ inRail: false, photo: true });
+    await page.mouse.click(c.x, c.y);
+    await expect(viewer(page)).toBeVisible();
+    await page.goBack();
+    await expect(viewer(page)).toHaveCount(0);
+    // 손잡이 위 짧은 클릭도 그 아래 사진을 연다(사용자 결정 11/30 23:28).
+    await page.mouse.move(640, 500); await page.mouse.wheel(0, 1);
+    await expect(rail).toHaveClass(/is-awake/);
+    const tm = await thumbMid(page), tx = (await rightCell(page, { near: tm })).x; // 손잡이 높이, 오른쪽 줄 사진 칸 오른쪽 끝 근처(막대 64px 안)
+    await page.mouse.move(tx, tm);
+    expect(await page.evaluate(([x, y]) => { const el = document.elementFromPoint(x, y); return !!el?.closest('[data-photos-rail]') && !el.matches('[data-photos-rail]'); }, [tx, tm]), '손잡이 위를 누른다').toBe(true);
+    expect(await page.evaluate(([x, y]) => !!document.elementsFromPoint(x, y).find(e => !e.closest('[data-photos-rail]'))?.closest('[data-photos-open]'), [tx, tm]), '손잡이 아래에 오른쪽 줄 사진').toBe(true);
+    const y0 = await scrollY(page);
+    await page.mouse.click(tx, tm);
+    await expect(viewer(page)).toBeVisible();
+    expect(await scrollY(page)).toBe(y0);
+  });
+});

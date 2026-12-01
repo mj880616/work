@@ -3,7 +3,7 @@
 //   조직 순서 = 주간보고(개인본) 순서(weekly-org-order-model.mjs: 그 주 임시저장 바탕의 산하조직 칸 순서, 바탕이 없으면 앱 조직 순서). 쟁의 단계는 조직 이름 밑 작은 글.
 // - ORG-기록하나로 O-4(설계 docs/design/record-one.md 2-6~2-9): 칸은 조직보고 '창' 공용 부품 record-window-view.js가 그린다 —
 //   지난 3주~앞 2주의 조직 기록 줄 + 그 조직과 연결된 구글 캘린더 일정 줄(작은 '일정'), 조직당 7줄, 넘친 지난 줄은 접기·[넣기],
-//   줄 ⋯ [보고용으로 수정]·[보고에서 빼기](다음 주에도 빠짐)·[기록 열기], [+ 쓰기] = 그 조직 기록에 한 줄. 예전 주별 줄·제안 줄은 쓰지 않는다.
+//   줄 ⋯ [수정](보고용 글)·[보고에서 빼기](다음 주에도 빠짐)·[기록 열기], [+ 쓰기] = 그 조직 기록에 한 줄. 예전 주별 줄·제안 줄은 쓰지 않는다.
 // - 표 위 한 줄: 주 고르기(week-pick.js, 월~일) + [복사](보이는 줄). 확정한 주는 개인 확정본 사진 + 흐린 '확정 뒤 추가', 전환 주 앞은 옛 보고(읽기 전용).
 // - 쟁의 단계는 org-dispute-stage.js 읽기만 한다. 조직 이름을 누르면 [목록]으로 돌아가 그 조직 상세를 연다.
 //   줄 끝 [↗](S50-25 ⑨)도 같은 길로 그 조직 상세를 열고, 줄이 나온 기록(담당조직 기록·연결된 업데이트)을 밝힌다(record-flash.js).
@@ -23,6 +23,7 @@ import {SPLIT_QUERY} from './screen-width.mjs';
 import {waitHtml, emptyHtml} from './wait-state.js';
 import {flashRecord, orgRecordSelector} from './record-flash.js';
 import {word} from './brand/brand.mjs';
+import {register as registerTabView, refresh as refreshTabView} from './org-biz-tabs.js'; // ORG-탭안보기메뉴: PC 큰 탭 [조직 관리] 안 보기 메뉴
 
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
 const TEXT = {failed: '전체 표를 불러오지 못했어요.', copied: '복사했어요.', copyFail: '복사하지 못했어요.'};
@@ -37,6 +38,9 @@ export function syncOverview({orgs, workspaceId, rt}) {
     st = {section, orgs: [], workspaceId, rt, view: 'list', msg: {text: '', error: false}, loaded: false, wl: null, names: [], nameWeek: ''};
     st.wl = createRecordWindow({rt, workspaceId, week: thisWeek(), repaint: () => paint(), say, openSource: ({org, record}) => { openOrg(org); void flashRecord(orgRecordSelector(record)); }});
     install();
+    // ORG-탭안보기메뉴: PC는 [목록|전체 표] 줄 대신 큰 탭 [조직 관리 목록 ⌄]의 메뉴로 바꾼다(상태 주인은 그대로 st.view, 바꾸는 길은 setView 하나).
+    const first = registerTabView('team', {current: () => st?.view || 'list', choose: v => setView(v)});
+    if (first && first !== st.view) setView(first);
   }
   const same = st.orgs.length === orgs.length && st.orgs.every((o, i) => o.id === orgs[i].id);
   st.orgs = orgs; st.workspaceId = workspaceId; st.rt = rt; st.wl.rt = rt; st.wl.workspaceId = workspaceId;
@@ -88,6 +92,7 @@ function setView(view, {focus = false} = {}) {
   st.panel.hidden = !table;
   st.tabs.querySelectorAll('[data-so-view]').forEach(b => { const on = b.dataset.soView === st.view; b.setAttribute('aria-selected', String(on)); b.tabIndex = on ? 0 : -1; if (on && focus) b.focus({preventScroll: true}); });
   if (table) { fitOrgColumn(); void load(); }
+  refreshTabView();
 }
 
 async function load() {

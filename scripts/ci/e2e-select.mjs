@@ -14,10 +14,16 @@
 //   node scripts/ci/e2e-select.mjs <changed-list-file> <out.json>
 //       changed-list-file = `git diff --name-only -z base...head` 결과(NUL 또는 줄바꿈 구분).
 //       out.json = {mode:'none'|'some'|'full', specs:[…], reasons:[…], shards:n}
+//   node scripts/ci/e2e-select.mjs --repeat-targets <changed-list-file>
+//       20번 반복 대상 시험 파일(줄마다 하나, 없으면 빈 글).
+//   node scripts/ci/e2e-select.mjs --repeat <changed-list-file> <out.json>
+//       반복 대상의 실제 시험 수(playwright --list)로 갈래를 정한다. out.json = {repeat:[{spec,shard,total,timeout}], notes:[…]}.
+//       목록을 못 얻으면 실패(종료 코드 1).
 //   node scripts/ci/e2e-select.mjs --has <out.json> <spec>...
 //       고른 결과에 주어진 시험 파일 중 하나라도 들어가면(또는 전체면) 'true', 아니면 'false'를 찍는다.
 import {existsSync, readdirSync, readFileSync, statSync, writeFileSync} from 'node:fs';
 import {basename, join, posix} from 'node:path';
+import {spawnSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 
 export const SPEC_DIR = 'tests/app-e2e';
@@ -50,19 +56,46 @@ export const IGNORE_PATTERNS = [
 // 화면 파일 → 이름으로는 찾지 못하는 그 화면의 공용 동작 시험(STAB-파일끌기회귀 S70-80, 명진 11/26 "잘 되던게 자꾸 안됨").
 // standard-interactions.spec.mjs(목록·나무·고르기·끌기 기준표)와 자료실 사각형 고르기 시험은 화면 파일 이름을 부르지 않아(가짜 서버 helper로 화면을 연다)
 // 자동 계산으로는 [파일]·자료실·노트·사진 화면 파일을 고친 PR에서 빠졌다. 그 화면을 고치면 이 시험들을 꼭 함께 돌린다. 새 화면을 기준표에 더하면 여기에도 한 줄.
+// TEST-시험고르기보강(S71-79): 기준표 화면 표(SCREENS·…·DRAG_SCROLL_SCREENS)의 화면을 모두 적는다. 노트 화면 본체(basket-notes.js)가 빠져 있었다(#3232).
+// 화면 파일이 바로 부르는 파일도 그 화면 시험을 함께 돌린다(아래 select의 names). 화면 모양 파일은 SCREEN_VIEWS, 조직 묶음 화면은 시험이 여는
+// fixture HTML이 부르는 파일로 찾는다(specTexts).
 export const SCREEN_SPECS = [
   [/^app\/files[^/]*\.(m?js|css)$/, ['standard-interactions.spec.mjs']],
   [/^app\/(library-[^/]+\.(m?js|css)|marquee-select\.(js|css))$/, ['standard-interactions.spec.mjs', 'library-marquee-anywhere.spec.mjs', 'library-marquee-select.spec.mjs']],
-  [/^app\/(note|notes)[^/]*\.(m?js|css)$/, ['standard-interactions.spec.mjs']],
+  [/^app\/(notes?|basket-notes)[^/]*\.(m?js|css)$/, ['standard-interactions.spec.mjs']], // 노트·노트 보드
   [/^app\/photos?[^/]*\.(m?js|css)$/, ['standard-interactions.spec.mjs']],
+  [/^app\/brief-[^/]+\.(m?js|css)$/, ['standard-interactions.spec.mjs']], // 브리핑 룸
+  [/^app\/reading[^/]*\.(m?js|css)$/, ['standard-interactions.spec.mjs']], // 저장한 글
+  [/^app\/(outside-statements|news-clipping)[^/]*\.(m?js|css)$/, ['standard-interactions.spec.mjs']], // 읽을 거리
+  [/^app\/google-tasks[^/]*\.(m?js|css)$/, ['standard-interactions.spec.mjs']], // 할 일
   // RULE-한번에그리기: 화면을 열 때 머리 줄 구성이 한 번에 최종 모양인지(공통 시험 화면 표). 표에 화면을 더하면 그 화면 파일도 여기에.
   [/^app\/(team|files|report-filter-chip)[^/]*\.(m?js|css)$/, ['screen-open-once.spec.mjs']],
   // DESIGN-검증하네스 ③(S73-04): 화면 CSS를 고치면 주요 화면 기준 사진도 함께(공용 CSS는 위 FULL_PATTERNS로 이미 전체).
   [/^app\/[^/]+\.css$/, ['visual-baseline.spec.mjs']],
+  // LAYOUT-폭별검사(사용자 2026-11-28 "폴드 펼친 화면에서 노트 화면 완전 깨져 있던 부분 이런 게 또 있는지"): 화면 CSS나 폭에 따라 모양을 바꾸는
+  // 공용 부품(폭 판정·두 칸 전환·줄 밀기·목록 줄·폴더 나무)을 고치면 폭별 모양 검사(폭 표 × 화면 표)를 함께 돈다. 노트 목록 깨짐(#3239·#3277 뒤)은
+  // 노트 CSS만 고친 PR이라 이 시험이 없었으면 고르기에서 빠졌다. 공용 CSS·첫 화면 사슬은 위 FULL_PATTERNS로 이미 전체.
+  [/^app\/([^/]+\.css|(screen-width|row-swipe|row-swipe-model|list-row|folder-tree|split-[^/]+|[^/]+-split|[^/]+-layout)\.m?js)$/, ['width-layout.spec.mjs']],
 ];
-export function screenSpecsFor(file, testFiles) {
+// 시험 수가 많은 시험 파일: 갈래 수를 셀 때 파일 하나가 아니라 이 값만큼 센다(width-layout = 폭 13 × 화면·동작 약 37칸 ≈ 480개 — 한 갈래에 몰면 60분을 넘는다).
+export const SPEC_WEIGHT = new Map([['width-layout.spec.mjs', 48]]);
+// 기준표 화면의 주소(?view=). 그 화면이 여는 모양 파일(app/view-loader.js routeStyles의 그 화면 줄 — 노트 모양 basket.css·나무 folder-tree.css 등)을
+// 고쳐도 기준표 시험을 돌린다(모양 파일은 화면 파일이 import로 부르지 않아 위 표·부르는 관계로는 찾지 못한다).
+export const SCREEN_VIEWS = new Map([
+  ['standard-interactions.spec.mjs', ['basket', 'library', 'files', 'photos', 'brief', 'reading', 'outside', 'tasks']],
+]);
+// app/view-loader.js의 routeStyles 표에서 화면 이름 → 그 화면 모양 파일들.
+export function routeStylesOf(text = '') {
+  const block = text.match(/const routeStyles\s*=\s*\{([\s\S]*?)\n\};/)?.[1] || '';
+  const out = new Map();
+  for (const m of block.matchAll(/^\s*(\w+)\s*:\s*\[([^\]]*)\]/gm)) out.set(m[1], [...m[2].matchAll(/'\.\/([^']+\.css)'/g)].map(x => 'app/' + x[1]));
+  return out;
+}
+export function screenSpecsFor(file, testFiles, routeStyles = new Map()) {
   const out = new Set();
-  for (const [re, names] of SCREEN_SPECS) if (re.test(file)) for (const n of names) if (testFiles.has(`${SPEC_DIR}/${n}`)) out.add(`${SPEC_DIR}/${n}`);
+  const add = n => { if (testFiles.has(`${SPEC_DIR}/${n}`)) out.add(`${SPEC_DIR}/${n}`); };
+  for (const [re, names] of SCREEN_SPECS) if (re.test(file)) names.forEach(add);
+  for (const [n, views] of SCREEN_VIEWS) if (views.some(v => routeStyles.get(v)?.includes(file))) add(n);
   return out;
 }
 // 이 파일이 부르는 쪽을 따라 올라갈 때 멈추는 첫 화면 사슬(모든 화면을 부르므로 따라가면 늘 전체가 된다).
@@ -149,6 +182,14 @@ export function specTexts(testFiles) {
         stack.push(target);
         all += '\n' + testFiles.get(target);
       }
+      // 시험이 주소로 여는 fixture 화면(`${appOrigin}/tests/app-e2e/x-fixture.html`)도 그 시험이 부르는 파일이다(TEST-시험고르기보강).
+      for (const m of (testFiles.get(cur) || '').matchAll(/\/(tests\/app-e2e\/[\w.\-/]+\.html)/g)) {
+        const target = posix.normalize(m[1]);
+        if (!testFiles.has(target) || seen.has(target)) continue;
+        seen.add(target);
+        stack.push(target);
+        all += '\n' + testFiles.get(target);
+      }
     }
     out.set(file, all);
   }
@@ -175,10 +216,103 @@ export function specsFor(names, specs) {
   return hits;
 }
 
+// CI-흔들림막기 ①(2026-11-29 사용자 결정 '시험 병목 줄이기'): 이 PR이 새로 더하거나 고친 화면 시험 파일(tests/app-e2e/*.spec.mjs)만
+// 20번씩 반복해 돌려, 흔들리는 시험이 main에 들어오는 것을 막는다. 고르는 계산은 여기 한 곳(따로 목록을 만들지 않음).
+// 파일 하나가 길면(20번 × 시험 수) 시험 TESTS_PER_PART개 단위로 갈래를 나눠 한 칸이 오래 걸리지 않게 한다(반복 횟수는 줄이지 않음).
+// 지운 시험·기준 사진·helpers·fixture는 대상이 아니다(그 시험은 위 select가 평소처럼 한 번씩 돌린다).
+//
+// CI-반복갈래실제수(2026-11-30): 갈래 수는 `playwright test --list`가 센 실제 시험 수로 정한다. 줄 맨 앞 test( 만 세던
+// 옛 방식(countTests)은 반복문으로 만드는 시험(화면 폭마다 같은 시험 등)을 못 세, journal.spec.mjs를 67개(실제 245개)로 보고
+// 7갈래만 만들었다. 갈래마다 700번(35개 × 20) → 약 29분이라 30분 제한에 6갈래가 끊겼다(실행 46321940752).
+// 목록을 못 얻으면 옛 계산으로 떨어지지 않고 계획을 실패시킨다(조용히 덜 돌리지 않음).
+export const REPEAT_COUNT = 20;
+export const TESTS_PER_PART = 10;
+export const MAX_REPEAT_PARTS = 24;
+// 시험 한 번(반복 1회) 평균 걸린 시간(workers 2, 초). 근거: 실행 46321940752의 journal.spec.mjs 3/7 갈래가
+// 700번을 28.9분에 끝냄 → 1734초 / 700 ≈ 2.48초. 넉넉히 2.5초로 본다.
+export const SECONDS_PER_RUN = 2.5;
+// 반복 단계 목표 시간(분). 갈래 하나가 이보다 길 것으로 보이면 계획 요약에 '목표 넘음'을 적고 그 갈래 시간 제한을 늘린다.
+export const PART_BUDGET_MINUTES = 20;
+// 갈래 시간 제한(분) = max(기본, 올림(예상 분 × 1.5 + 준비 분)). 준비 = checkout·설치·서버(지난 실행 약 1~2분, 넉넉히 5분).
+export const BASE_PART_TIMEOUT_MINUTES = 30;
+export const SETUP_MINUTES = 5;
+// 이보다 긴 시간 제한이 필요한 크기(24갈래로도 너무 큼)면 계획을 실패시켜 알린다(시험 파일을 나누는 것이 맞다).
+export const MAX_PART_TIMEOUT_MINUTES = 120;
+const REPEAT_SPEC = new RegExp(`^${SPEC_DIR}/[^/]+\\.spec\\.mjs$`);
+// 옛 정규식 수(요약에 비교로만 적는다. 갈래 계산에는 쓰지 않는다).
+export function countTests(text) {
+  return (String(text).match(/^\s*(?:test|it)(?:\.(?:only|fixme|skip|fail|slow))?\s*\(/gm) || []).length;
+}
+// 반복 대상: 이 PR이 더하거나 고친 화면 시험 파일(지금 head에 있는 것만).
+export function repeatTargets(changed, testFiles) {
+  return [...new Set(changed)].filter(spec => REPEAT_SPEC.test(spec) && testFiles.has(spec)).sort();
+}
+// `playwright test --list --reporter=json` 보고서 → 파일마다 실제 시험 수. 목록 오류가 있으면 실패.
+export function countListed(report) {
+  if (!report || !Array.isArray(report.suites)) throw new Error('playwright 목록 보고서 모양이 아님');
+  if (report.errors?.length) throw new Error(`playwright 목록 오류 ${report.errors.length}개: ${String(report.errors[0]?.message || '').split('\n')[0]}`);
+  const counts = new Map();
+  const walk = (suite, file) => {
+    const f = suite.file || file;
+    for (const spec of suite.specs || []) {
+      const key = String(spec.file || f).split('\\').join('/');
+      counts.set(key, (counts.get(key) || 0) + (spec.tests || []).length);
+    }
+    for (const child of suite.suites || []) walk(child, f);
+  };
+  for (const suite of report.suites) walk(suite, suite.file);
+  return counts;
+}
+// counts: Map<spec, 실제 시험 수>. 대상마다 실제 수가 없거나 0이면 실패(덜 돌리지 않음).
+export function repeatPlan(targets, counts) {
+  const out = [];
+  const notes = [];
+  for (const spec of targets) {
+    const tests = counts.get(spec);
+    if (!Number.isInteger(tests) || tests < 1) throw new Error(`${spec}: 실제 시험 수를 셀 수 없음(목록에 없음)`);
+    const total = Math.min(MAX_REPEAT_PARTS, Math.max(1, Math.ceil(tests / TESTS_PER_PART)));
+    const runs = Math.ceil((tests * REPEAT_COUNT) / total);
+    const minutes = (runs * SECONDS_PER_RUN) / 60;
+    const timeout = Math.max(BASE_PART_TIMEOUT_MINUTES, Math.ceil(minutes * 1.5 + SETUP_MINUTES));
+    if (timeout > MAX_PART_TIMEOUT_MINUTES) {
+      throw new Error(`${spec}: 시험 ${tests}개 × ${REPEAT_COUNT}번을 ${total}갈래로 나눠도 갈래마다 약 ${minutes.toFixed(1)}분 — 시간 제한 ${MAX_PART_TIMEOUT_MINUTES}분을 넘음(시험 파일을 나눠야 함)`);
+    }
+    const over = minutes > PART_BUDGET_MINUTES;
+    notes.push({spec, tests, total, runs, minutes: Math.round(minutes * 10) / 10, timeout, over});
+    for (let shard = 1; shard <= total; shard++) out.push({spec, shard, total, timeout});
+  }
+  return {repeat: out, notes};
+}
+// 실제 목록 얻기(기본: 같은 설정·chromium으로 playwright --list). 시험에서는 lister를 바꿔 끼운다.
+export function listWithPlaywright(specs) {
+  const r = spawnSync('npx', ['playwright', 'test', ...specs, '--browser=chromium', '--list', '--reporter=json'], {encoding: 'utf8', maxBuffer: 256 * 1024 * 1024});
+  return {status: r.status, stdout: r.stdout || '', stderr: r.stderr || String(r.error || '')};
+}
+export function planRepeat(changed, testFiles, lister = listWithPlaywright) {
+  const targets = repeatTargets(changed, testFiles);
+  if (!targets.length) return {repeat: [], notes: []};
+  const res = lister(targets);
+  if (res.status !== 0) throw new Error(`playwright --list 실패(종료 ${res.status}): ${String(res.stderr).trim().split('\n').slice(-3).join(' / ')}`);
+  let report;
+  try { report = JSON.parse(res.stdout); } catch { throw new Error('playwright --list 결과를 JSON으로 읽지 못함'); }
+  return repeatPlan(targets, countListed(report));
+}
+export function repeatSummary({repeat, notes}, testFiles) {
+  const lines = [`repeat(${REPEAT_COUNT}번)=${repeat.length}칸`];
+  if (!notes.length) return [...lines, '대상 없음'].join('\n');
+  lines.push('', '| 시험 파일 | 실제 시험 수 | 옛 정규식 수 | 갈래 | 갈래당 실행 | 예상(분) | 시간 제한(분) | 목표 20분 |', '|---|---|---|---|---|---|---|---|');
+  for (const n of notes) {
+    lines.push(`| ${n.spec} | ${n.tests} | ${countTests(testFiles.get(n.spec) || '')} | ${n.total} | ${n.runs} | ${n.minutes} | ${n.timeout} | ${n.over ? '넘음(시간 제한을 늘림)' : '안 넘음'} |`);
+  }
+  lines.push('', `근거: 시험 한 번 평균 ${SECONDS_PER_RUN}초(workers 2, 실행 46321940752 journal 3/7 갈래 700번 28.9분), 갈래당 시험 ${TESTS_PER_PART}개·최대 ${MAX_REPEAT_PARTS}갈래, 시간 제한 = max(${BASE_PART_TIMEOUT_MINUTES}, 올림(예상 × 1.5 + ${SETUP_MINUTES}))`);
+  return lines.join('\n');
+}
+
 export function shardsFor(selection) {
   if (selection.mode === 'full') return MAX_SHARDS;
   if (selection.mode === 'none') return 0;
-  return Math.min(MAX_SHARDS, Math.max(1, Math.ceil(selection.specs.length / SPECS_PER_SHARD)));
+  const weight = selection.specs.reduce((n, spec) => n + (SPEC_WEIGHT.get(basename(spec)) || 1), 0);
+  return Math.min(MAX_SHARDS, Math.max(1, Math.ceil(weight / SPECS_PER_SHARD)));
 }
 
 // changed: 고친 파일 목록. appFiles·testFiles: Map<경로, 내용>(지금 PR head 기준).
@@ -192,6 +326,7 @@ export function select(changed, appFiles, testFiles) {
   const importers = buildImporters(appFiles);
   const staticImporters = buildStaticImporters(appFiles);
   const specs = specTexts(testFiles);
+  const routeStyles = routeStylesOf(appFiles.get('app/view-loader.js'));
   const indexRefs = new Set([...importers].filter(([, by]) => by.has('app/index.html')).map(([f]) => f));
   const startupRefs = new Set([...importers].filter(([f, by]) => !ROOTS.has(f) && [...by].some(p => STARTUP.has(p))).map(([f]) => f));
   // 첫 화면 사슬·첫 화면이 바로 부르는 파일·공용 부품(FULL 목록)에서는 위로 따라가지 않는다
@@ -259,7 +394,7 @@ export function select(changed, appFiles, testFiles) {
     const hits = specsFor(names, specs);
     const dir = file.split('/').length > 2 ? file.split('/')[1] + '/' : '';
     if (dir) for (const [s, text] of specs) if (text.includes(dir)) hits.add(s);
-    for (const s of screenSpecsFor(file, testFiles)) hits.add(s);
+    for (const name of names) for (const s of screenSpecsFor(name, testFiles, routeStyles)) hits.add(s);
     if (!hits.size) return full(`${file}: 관련 시험을 못 찾음`);
     hits.forEach(s => picked.add(s));
     reasons.push(`${file}: 시험 ${hits.size}개`);
@@ -291,6 +426,19 @@ export function loadRepo(root = '.') {
 }
 
 function main(argv) {
+  if (argv[0] === '--repeat-targets') {
+    const {testFiles} = loadRepo('.');
+    process.stdout.write(repeatTargets(parseChanged(readFileSync(argv[1], 'utf8')), testFiles).join('\n'));
+    return;
+  }
+  if (argv[0] === '--repeat') {
+    const [, listFile, outFile] = argv;
+    const {testFiles} = loadRepo('.');
+    const plan = planRepeat(parseChanged(readFileSync(listFile, 'utf8')), testFiles);
+    writeFileSync(outFile, JSON.stringify(plan, null, 2));
+    console.log(repeatSummary(plan, testFiles));
+    return;
+  }
   if (argv[0] === '--has') {
     const sel = JSON.parse(readFileSync(argv[1], 'utf8'));
     const wanted = argv.slice(2);
@@ -298,7 +446,7 @@ function main(argv) {
     return;
   }
   const [listFile, outFile] = argv;
-  if (!listFile || !outFile) throw new Error('usage: e2e-select.mjs <changed-list-file> <out.json> | --has <out.json> <spec>...');
+  if (!listFile || !outFile) throw new Error('usage: e2e-select.mjs <changed-list-file> <out.json> | --has <out.json> <spec>... | --repeat-targets <changed-list-file> | --repeat <changed-list-file> <out.json>');
   const changed = parseChanged(readFileSync(listFile, 'utf8'));
   const {appFiles, testFiles} = loadRepo('.');
   const sel = select(changed, appFiles, testFiles);

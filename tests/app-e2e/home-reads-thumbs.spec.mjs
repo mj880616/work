@@ -98,7 +98,7 @@ test('폰 412 홈: 밀면 맨 왼쪽 평가 칸 → [좋아요] 저장·다시 �
   await expect(cells.like).toHaveAttribute('aria-pressed', 'false');
   await expect(cells.dislike).toHaveAttribute('aria-pressed', 'false');
   const box = await cells.like.boundingBox(), down = await cells.dislike.boundingBox();
-  expect(box.width).toBeGreaterThanOrEqual(60); expect(down.y).toBeGreaterThan(box.y); // 위·아래로 포갠 한 칸
+  expect(box.width).toBeGreaterThanOrEqual(43); expect(down.y).toBeGreaterThan(box.y); // 위·아래로 포갠 한 칸(ROW-밀기칸작게: 한 칸 44px, 구분선 0.5px 뺌)
   expect(store.calls.filter(c => c.method !== 'GET')).toEqual([]); // 밀기만으로는 쓰지 않는다
 
   await touchTap(cells.like);
@@ -185,7 +185,7 @@ test('폰 412 읽을 거리: 같은 평가 칸(맨 왼쪽) + [수정][저장][�
   await expect(row).toBeVisible();
   let cells = await openRate(page, root, row);
   await expect(root.locator('.row-swipe-ends > *')).toHaveCount(4);
-  await expect(root.locator('[data-row-swipe-act="end"] .row-swipe-tx')).toHaveText(['수정', '저장', '숨기기']);
+  await expect.poll(() => root.locator('[data-row-swipe-act="end"]:not(.row-swipe-half)').evaluateAll(els => els.map(e => e.getAttribute('aria-label')))).toEqual(['수정', '저장', '숨기기']);
   await touchTap(cells.dislike);
   await expect.poll(() => store.rows.get('news_article_id:c1')?.rating).toBe(-1);
   await expect(row).toBeVisible();

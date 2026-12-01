@@ -29,13 +29,13 @@ export const TASK_LIMITS=Object.freeze({title:1024,notes:8192});
 // MTG-프로젝트합치기 2단계: 바구니에서 프로젝트 고르기 버튼·창 이름은 '사업영역 꼬리표 달기'(저장은 같은 연결 줄, 주간보고 ②에 그대로 — 결정 ⑦). 나머지 글자는 3단계에서.
 const KIND_NAME={organization:word('담당조직'),project:word('사업영역')};
 const MANUAL_ERROR_TEXT=Object.freeze({
-  NOTE_CHANGED:'업데이트가 그사이 바뀌었어요. 최신 업데이트를 다시 불러왔어요. 원문을 확인하고 다시 [연결]을 눌러 주세요.',
-  NOTE_ARCHIVED:'보류한 업데이트는 연결할 수 없어요. 보류를 해제한 뒤 연결해 주세요.',
-  AI_EXCLUDED:'AI 제외로 표시된 업데이트라 지금은 연결할 수 없어요.',
+  NOTE_CHANGED:'글이 그사이 바뀌었어요. 최신 글을 다시 불러왔어요. 원문을 확인하고 다시 [연결]을 눌러 주세요.',
+  NOTE_ARCHIVED:'보류한 글은 연결할 수 없어요. 보류를 해제한 뒤 연결해 주세요.',
+  AI_EXCLUDED:'AI 제외로 표시된 글이라 지금은 연결할 수 없어요.',
   ALREADY_CONFIRMED:'이미 연결된 곳이 있어요. 선택한 곳을 확인해 주세요.',
   SUGGESTED_EXISTS:'이미 제안된 연결이 있어요. 선택한 곳을 확인해 주세요.',
   INVALID_TARGETS:'연결할 곳과 요약을 다시 확인해 주세요.',
-  INVALID_INPUT:'업데이트 정보가 맞지 않아요. 업데이트를 다시 불러와 주세요.',
+  INVALID_INPUT:'글 정보가 맞지 않아요. 글을 다시 불러와 주세요.',
 });
 export const manualErrorText=code=>MANUAL_ERROR_TEXT[code]||ERROR_TEXT[code]||'연결하지 못했어요. 다시 시도해 주세요.';
 const linkKey=(kind,id)=>kind+':'+id;
@@ -245,8 +245,8 @@ export function mountManualLink({esc,rt=window.KPTURuntime,getNote,getLinks,isBu
 ${only?'':`<details data-manual-original><summary>원문 전체 보기</summary><div class="basket-classification-original">${esc(n.raw_text||'')}</div></details>`}
 <div class="basket-actions"><button type="button" data-manual-pick="organization" aria-haspopup="dialog" aria-expanded="false">담당조직 선택 ▾</button><button type="button" data-manual-pick="project" aria-haspopup="dialog" aria-expanded="false">사업영역 꼬리표 달기 ▾</button></div>
 ${done?`<p class="basket-manual-hint">이미 연결된 곳 ${done}곳은 선택할 수 없어요.</p>`:''}
-<p class="basket-manual-hint">${only?word('담당조직이나 사업영역을 선택하면 파일을 그 자료로 넣어요. 진행상황과 기록에는 남지 않아요.'):'선택한 곳마다 요약을 직접 쓸 수 있어요(선택). 비워 두면 업데이트 본문이 기록에 보여요.'}</p>
-<div data-manual-targets>${link.targets.map(t=>{const key=linkKey(t.kind,t.id);return `<div class="basket-manual-target" data-manual-target="${esc(key)}"><div class="basket-manual-target-head"><b>${esc(KIND_NAME[t.kind]+' · '+t.name)}</b><button type="button" class="row-act" data-manual-remove="${esc(key)}" aria-label="${esc(t.name)} 빼기">빼기</button></div>${targetFiles(t)}${only?`<button type="button" class="basket-manual-record-toggle" data-manual-record="${esc(key)}" aria-pressed="${t.record}">기록도 남기기</button>`:''}${t.record?`<label class="basket-text-label basket-manual-summary">기록 요약 (선택 · 비우면 업데이트 본문이 기록에 보여요)<textarea data-autogrow data-manual-summary="${esc(key)}" rows="3" maxlength="2000" spellcheck="false" placeholder="일시·장소·누가·숫자를 빠짐없이">${esc(t.summary)}</textarea></label>${aiSummaryAllowed(n)?aiSummaryMarkup(t.ai,key,'data-manual',esc):''}`:''}${filesMarkup(n,t,key)}</div>`;}).join('')}</div>
+<p class="basket-manual-hint">${only?word('담당조직이나 사업영역을 선택하면 파일을 그 자료로 넣어요. 진행상황과 기록에는 남지 않아요.'):'선택한 곳마다 요약을 직접 쓸 수 있어요(선택). 비워 두면 글 본문이 기록에 보여요.'}</p>
+<div data-manual-targets>${link.targets.map(t=>{const key=linkKey(t.kind,t.id);return `<div class="basket-manual-target" data-manual-target="${esc(key)}"><div class="basket-manual-target-head"><b>${esc(KIND_NAME[t.kind]+' · '+t.name)}</b><button type="button" class="row-act" data-manual-remove="${esc(key)}" aria-label="${esc(t.name)} 빼기">빼기</button></div>${targetFiles(t)}${only?`<button type="button" class="basket-manual-record-toggle" data-manual-record="${esc(key)}" aria-pressed="${t.record}">기록도 남기기</button>`:''}${t.record?`<label class="basket-text-label basket-manual-summary">기록 요약 (선택 · 비우면 글 본문이 기록에 보여요)<textarea data-autogrow data-manual-summary="${esc(key)}" rows="3" maxlength="2000" spellcheck="false" placeholder="일시·장소·누가·숫자를 빠짐없이">${esc(t.summary)}</textarea></label>${aiSummaryAllowed(n)?aiSummaryMarkup(t.ai,key,'data-manual',esc):''}`:''}${filesMarkup(n,t,key)}</div>`;}).join('')}</div>
 <p data-manual-status role="status">${statusHtml(link.status)}</p>
 <div class="basket-actions save-row"><button type="button" class="secondary" data-manual-cancel>취소</button><button type="button" class="primary" data-manual-confirm data-enter-save-submit>${confirmLabel(n)}</button></div></section>`;
   }
@@ -373,7 +373,7 @@ ${done?`<p class="basket-manual-hint">이미 연결된 곳 ${done}곳은 선택�
     let filed=null;
     if(filing){
       setBusy(true);link.status='자료로 넣는 중…';paint();
-      try{filed=await fileDocs.put({projectId:into.project?.id||null,organizationId:into.organization?.id||null,projectName:into.project?.name||'',organizationName:into.organization?.name||''},current);}catch{filed={ok:false,kind:'unknown',message:'자료로 넣었는지 확인하지 못했어요. 자료실에서 먼저 확인해 주세요.'};}
+      try{filed=await fileDocs.put({projectId:into.project?.id||null,organizationId:into.organization?.id||null,projectName:into.project?.name||'',organizationName:into.organization?.name||''},current);}catch{filed={ok:false,kind:'unknown',message:'자료로 넣었는지 확인하지 못했어요. 업무 자료에서 먼저 확인해 주세요.'};}
       setBusy(false);
       if(!current())return;
       // Nothing linked and the files did not go in: keep the panel so the person can try again (sending is idempotent).
@@ -396,7 +396,7 @@ ${done?`<p class="basket-manual-hint">이미 연결된 곳 ${done}곳은 선택�
       const fresh=await onLinked(id,[]).catch(()=>({ok:false}));if(!current())return null;
       const now=linkedDestinations(id,getLinks());
       if(fresh.ok&&targets.every(t=>now.get(linkKey(t.kind,t.target_id))==='confirmed'))return {created:targets.length,existing:0,warning:''};
-      link.status=!fresh.ok?'연결 결과를 확인하지 못했어요. [업데이트 최신화]로 실제 연결을 확인해 주세요.':'연결되지 않았어요. 다시 [연결]을 눌러 주세요.';paint();return null;
+      link.status=!fresh.ok?'연결 결과를 확인하지 못했어요. [최신화]로 실제 연결을 확인해 주세요.':'연결되지 않았어요. 다시 [연결]을 눌러 주세요.';paint();return null;
     }
     if(!result.ok){
       if(result.error==='NOTE_CHANGED'){link.status=manualErrorText('NOTE_CHANGED');await onNoteChanged();if(note()?.id===id&&mode==='link'){link.status=manualErrorText('NOTE_CHANGED');paint();}return null;}
@@ -437,7 +437,7 @@ ${done?`<p class="basket-manual-hint">이미 연결된 곳 ${done}곳은 선택�
     if(!error&&result?.ok===true&&taskIdentity(result.task)&&taskBodyMatches(result.task,body)){
       const linkMissing=body.links.length&&(result.link_error||!(result.links||[]).some(l=>l.project_id===task.project&&l.status==='confirmed'));
       // BASKET-할일출처: the task exists now, so a failed record is only reported, never retried by making another task.
-      task.status='할 일을 만들었어요. 업데이트에 기록하는 중…';paint();
+      task.status='할 일을 만들었어요. 글에 기록하는 중…';paint();
       // BIZ-저장먼저닫기 3차(S59-18): 할 일이 생기면 고른 파일은 그 할 일의 뒤 줄로 넘긴다(task-files.js sendTaskFilesBehind — 기다리지 않음,
       // 진행·끝·못 올림·[다시 올리기]는 하단바 위 한 줄 하나. 그래서 파일이 있으면 위쪽 '할 일을 만들었어요' 알림은 띄우지 않는다).
       const handed=files.length>0;if(handed){taskFilesMod.sendTaskFilesBehind({task:result.task,files,count:0,rt});taskFilesPick?.clear?.();}
@@ -448,7 +448,7 @@ ${done?`<p class="basket-manual-hint">이미 연결된 곳 ${done}곳은 선택�
       if(!current())return;
       if(recorded?.ok)onTaskRecorded?.(recorded.note);
       reset();paint();
-      const message=[recorded?.ok?'Google 할 일을 만들었어요. 이 업데이트에 기록했어요.':'할 일은 만들었지만 업데이트에 기록하지 못했어요.',linkMissing?word('사업영역 연결은 할 일 화면에서 확인해 주세요.'):''].filter(Boolean).join(' ');
+      const message=[recorded?.ok?'Google 할 일을 만들었어요. 이 글에 기록했어요.':'할 일은 만들었지만 글에 기록하지 못했어요.',linkMissing?word('사업영역 연결은 할 일 화면에서 확인해 주세요.'):''].filter(Boolean).join(' ');
       document.querySelector('[data-basket-status]')?.replaceChildren(message);if(!handed)showToast('Google 할 일을 만들었어요.');
       window.KPTUGoogleTasks?.invalidateAfterCreate?.();window.dispatchEvent(new CustomEvent('kptu:google-tasks-changed'));
       document.querySelector('[data-basket-task-open]')?.focus();return;

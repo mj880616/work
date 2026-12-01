@@ -163,11 +163,11 @@ export function deleteConfirm(kind, n, name = '', { keep = 0 } = {}) {
   const what = n > 1 ? `${n}개` : `“${String(name || '이름 없는 자료')}”`;
   // 밀기 [삭제]: 브리핑과 자료를 함께 삭제한다. 자료실에 이미 있던 자료(keep)는 자료를 남기고 브리핑만 삭제한다.
   if (kind === 'auto') {
-    if (keep >= n) return { text: `${what} 브리핑을 삭제할까요?`, note: '자료실에 있던 자료라 자료는 삭제하지 않고 그대로 남아요.', ok: '삭제', danger: true };
-    return { text: `${what} 브리핑과 자료를 삭제할까요?`, note: keep ? `자료실에 있던 자료 ${keep}개는 삭제하지 않아요. 나머지는 자료실에서도 빠지고 Drive 파일은 휴지통으로 옮겨요(30일 뒤 사라짐).` : '자료실에서도 빠지고 Drive 파일은 휴지통으로 옮겨요(30일 뒤 사라짐).', ok: '삭제', danger: true };
+    if (keep >= n) return { text: `${what} 브리핑을 삭제할까요?`, note: '업무 자료에 있던 자료라 자료는 삭제하지 않고 그대로 남아요.', ok: '삭제', danger: true };
+    return { text: `${what} 브리핑과 자료를 삭제할까요?`, note: keep ? `업무 자료에 있던 자료 ${keep}개는 삭제하지 않아요. 나머지는 업무 자료에서도 빠지고 Drive 파일은 휴지통으로 옮겨요(30일 뒤 사라짐).` : '업무 자료에서도 빠지고 Drive 파일은 휴지통으로 옮겨요(30일 뒤 사라짐).', ok: '삭제', danger: true };
   }
-  if (kind === 'doc') return { text: `${what} 자료까지 삭제할까요?`, note: '자료실에서도 빠지고 Drive 파일은 휴지통으로 옮겨요(30일 뒤 사라짐).', ok: '삭제', danger: true };
-  return { text: `${what} 브리핑만 삭제할까요?`, note: '자료는 자료실에 그대로 남아요. 만드는 중이면 멈춰요.', ok: '삭제', danger: true };
+  if (kind === 'doc') return { text: `${what} 자료까지 삭제할까요?`, note: '업무 자료에서도 빠지고 Drive 파일은 휴지통으로 옮겨요(30일 뒤 사라짐).', ok: '삭제', danger: true };
+  return { text: `${what} 브리핑만 삭제할까요?`, note: '자료는 업무 자료에 그대로 남아요. 만드는 중이면 멈춰요.', ok: '삭제', danger: true };
 }
 export function deleteResult(kind, { done = 0, failed = 0, skipped = 0 } = {}) {
   const bad = failed + skipped, what = kind === 'doc' ? '자료를' : '브리핑을';
@@ -241,7 +241,7 @@ export function libraryPickRows({ docs, inRoom = new Set(), query = '', view = '
   const count = new Map();
   for (const [, f] of itemFolder) count.set(f, (count.get(f) || 0) + 1);
   const rows = [];
-  if (here) { const up = here.parent_id && byId.has(here.parent_id) ? byId.get(here.parent_id) : null; rows.push({ nav: up?.id || '', back: true, name: up ? up.name : '자료실 맨 위', label: up ? up.name : '자료실 맨 위' }); }
+  if (here) { const up = here.parent_id && byId.has(here.parent_id) ? byId.get(here.parent_id) : null; rows.push({ nav: up?.id || '', back: true, name: up ? up.name : '업무 자료 맨 위', label: up ? up.name : '업무 자료 맨 위' }); }
   for (const f of kids) rows.push({ nav: f.id, id: f.id, name: f.name || '이름 없는 폴더', label: f.name || '이름 없는 폴더', color: f.color, meta: count.get(f.id) ? `${count.get(f.id)}` : '' });
   let shown = 0;
   for (const d of list) {
@@ -249,7 +249,7 @@ export function libraryPickRows({ docs, inRoom = new Set(), query = '', view = '
     if (shown++ >= PICK_FOLDER) break;
     rows.push(docRow(d, inRoom, now));
   }
-  return { recent: [], all: rows, total: list.length, allLabel: here ? here.name || '이름 없는 폴더' : '자료실' };
+  return { recent: [], all: rows, total: list.length, allLabel: here ? here.name || '이름 없는 폴더' : '업무 자료' };
 }
 /** 넣은 뒤 한 줄. added = 폴더에 넣은 수, kept = 다른 폴더에 있어 그대로 두고 목록에만 보인 수, failed = 못 넣은 수. */
 export function pickResult({ added = 0, kept = 0, failed = 0 } = {}) {

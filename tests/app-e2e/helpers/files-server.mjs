@@ -118,13 +118,14 @@ export async function filesServer(page, { connected = { od: true, gd: true }, pr
         server.gdTrash = (server.gdTrash || []).filter(t => !gone.includes(t.id));
         return ok({ ok: true, changed: [], removed: gone.map(id => ({ source: 'gd', id })), failed: body.ids.filter(id => !gone.includes(id)).map(id => ({ id, error: 'not_in_trash' })), left: [] });
       }
-      if (['job_add', 'job_list', 'job_pause', 'job_resume'].includes(a)) {
+      if (['job_add', 'job_list', 'job_pause', 'job_resume', 'job_cancel'].includes(a)) {
         if (a !== 'job_list' && body.confirm !== true) return ok({ ok: false, error: 'confirm_required' }, 400);
         const find = (src, id) => server.items.find(i => i.source === src && i.item_id === id && !i.trashed);
         const taken = (src, parent) => server.items.filter(i => i.source === src && (i.parent_id ?? null) === (parent ?? null) && !i.trashed).map(i => i.name);
         const numbered = (name, list) => { if (!list.some(n => n.toLowerCase() === name.toLowerCase())) return name; const m = /^(.*?)(\.[A-Za-z0-9]{1,10})?$/.exec(name); for (let i = 2; ; i++) { const n = `${m[1]} (${i})${m[2] || ''}`; if (!list.some(x => x.toLowerCase() === n.toLowerCase())) return n; } };
         const view = j => { const { _failed, ...v } = j; return v; };
-        const list = () => [...server.jobs].reverse().map(view);
+        // FILES-전송취소: 취소한 줄(건너뜀 + cancelled)은 목록에 싣지 않는다(서버와 같음).
+        const list = () => [...server.jobs].reverse().filter(x => !(x.status === 'skipped' && x.error_code === 'cancelled')).map(view);
         if (a === 'job_add') {
           const made = body.items.map(it => {
             const src = find(it.source, it.id), seq = ++server.jobSeq;
@@ -155,6 +156,18 @@ export async function filesServer(page, { connected = { od: true, gd: true }, pr
           return ok({ ok: true, jobs: list() });
         }
         const pick = x => body.all === true || (body.ids || []).includes(x.id);
+        if (a === 'job_cancel') {
+          const cancelled = [];
+          for (const x of server.jobs) {
+            if (!pick(x)) continue;
+            if (['paused', 'failed'].includes(x.status) || (x.origin === 'device' && body.all !== true && ['queued', 'running'].includes(x.status))) {
+              Object.assign(x, { status: 'skipped', error_code: 'cancelled', finished_at: '2026-10-06T01:02:00Z' });
+              if (x._slot) { delete server.slots[x._slot]; (server.slotsClosed ||= []).push(x._slot); }
+              cancelled.push(x.id);
+            }
+          }
+          return ok({ ok: true, cancelled });
+        }
         const changed = [];
         for (const x of server.jobs) {
           if (!pick(x)) continue;
@@ -292,20 +305,32 @@ export async function start(page, width, opts) {
 // S50-33: 폴드 펼침도 기본은 한 칸(PC처럼 나무 + 목록). 서버에 '두 칸'이 기억돼 있으면 한 칸 시험은 [한 칸 보기]를 눌러 끈 뒤 시작한다({two: true}면 그대로).
 // S51-18: 폴드 칸은 600px부터(공용 판정 screen-width.mjs). 앱 틀(하단바 메뉴)은 지금처럼 760px 이하라 600~760은 폰 틀 메뉴로 연다.
 export async function openFiles(page, width, { two = false } = {}) {
+  // 새로고침 직후에도 앱 시작(메뉴 구성·화면 전환 준비)이 끝난 뒤 칸을 고른다. PC 쪽도 같다 — 시작이 끝나기 전에 누른 왼쪽 메뉴 [파일]은
+  // 화면을 열지 못해 #filesView가 끝내 없었던 것으로 본다(추정, 옛 PR 살리기 #3144: files-pc '두 칸 … 이름 (2)' 20번 반복 중 1번, begin()의 reload 바로 뒤).
+  await expect(page.locator('#appView')).toHaveClass(/kptu-ui-ready/, { timeout: 20000 });
   if (width <= 760) {
-    await page.locator('#mobileMenuTab').click();
-    await page.locator('#mobileMenu nav button:visible', { hasText: '파일' }).click();
+    // NAV-파일·읽기합침: [파일]은 새 계정 하단바 칸(옛 자료실 자리), 메뉴 구성을 저장한 계정은 [메뉴] 창 칸.
+    const tab = page.locator('#appView .mobile-tabs [data-menu-id="files"]:visible');
+    if (await tab.count()) await tab.click();
+    else {
+      await page.locator('#mobileMenuTab').click();
+      await page.locator('#mobileMenu nav button:visible', { hasText: '파일' }).click();
+    }
   } else await page.locator('#appView>.app-nav').getByRole('link', { name: '파일', exact: true }).click();
   await expect(page.locator('#filesView')).toBeVisible();
   await expect.poll(() => new URL(page.url()).searchParams.get('view')).toBe('files');
   if (width >= 600 && width < 1200 && !two) {
-    const btn = page.locator('#filesRoot [data-fx-two]');
-    await expect(btn).toBeVisible();
-    // 서버에 '끔'이 이미 기억돼 있으면(다시 열기) 그대로 둔다.
-    if ((await btn.getAttribute('aria-pressed')) === 'true') await page.locator('#filesRoot [data-fx-one]').click(); // S69-38: 붙은 [한 칸 | 두 칸]
-    await expect(btn).toHaveAttribute('aria-pressed', 'false');
+    await setFilesView(page, 'one');
     await expect(page.locator('#filesRoot [data-fx-pane-i="1"]')).toHaveCount(0);
   }
+}
+// FILES-머리한줄: 보기 바꾸기는 단추 하나(data-fx-view = 지금 보기 one|two, 누르면 다른 보기). want와 다르면 한 번 누른다.
+export const filesViewButton = page => page.locator('#filesRoot [data-fx-view]');
+export async function setFilesView(page, want) {
+  const btn = filesViewButton(page);
+  await expect(btn).toBeVisible();
+  if ((await btn.getAttribute('data-fx-view')) !== want) await btn.click();
+  await expect(btn).toHaveAttribute('data-fx-view', want);
 }
 
 // 폰 나무는 그 자리 펼치기라 폴더 목록(그 폴더만)은 ⋯ 첫 줄 [이 폴더로 들어가기]로 연다(UI-폴더줄크기 S69-99: 두 손가락은 줄 크기).

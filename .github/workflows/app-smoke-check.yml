@@ -186,6 +186,7 @@ on:
       - 'tests/home-read-model.test.mjs'
       - 'tests/event-color.test.mjs'
       - 'tests/menu-model.test.mjs'
+      - 'tests/org-biz-tabs.test.mjs'
       - 'tests/help-content.test.mjs'
       - 'tests/phone-app-download.test.mjs'
       - 'tests/app-info-model.test.mjs'
@@ -198,6 +199,8 @@ on:
       - '.github/workflows/play-bundle.yml'
       - '.github/workflows/phone-app-release.yml'
       - 'tests/menu-home-prefs.test.mjs'
+      - 'tests/note-open-model.test.mjs'
+      - 'app/note-open-model.mjs'
       - 'tests/record-backup-model.test.mjs'
       - 'tests/mcp-read-model.test.mjs'
       - 'tests/org-order-setting.test.mjs'
@@ -264,6 +267,9 @@ on:
       - 'tests/ci-e2e-shard.test.mjs'
       - 'scripts/ci/e2e-select.mjs'
       - 'tests/ci-e2e-select.test.mjs'
+      - 'scripts/ci/e2e-flaky.mjs'
+      - 'tests/ci-e2e-flaky.test.mjs'
+      - 'tests/ci-fixtures/**'
       - 'tests/files-search-row.test.mjs'
       - 'tests/outside-statements-model.test.mjs'
       - 'tests/outside-search-model.test.mjs'
@@ -283,6 +289,7 @@ on:
       - 'tests/now-hidden-model.test.mjs'
       - 'tests/text-highlights-model.test.mjs'
       - 'tests/body-edit-model.test.mjs'
+      - 'tests/body-edit-doc.test.mjs'
       - 'tests/select-bar-place-model.test.mjs'
       - 'tests/reading-model.test.mjs'
       - 'tests/reading-fail-reason.test.mjs'
@@ -310,6 +317,7 @@ on:
       - 'tests/drag-edge-scroll.test.mjs'
       - 'tests/marquee-select.test.mjs'
       - 'tests/phone-files-model.test.mjs'
+      - 'tests/phone-app-trash-model.test.mjs'
       - 'tests/pc-files-model.test.mjs'
       - 'tests/files-pins-model.test.mjs'
       - 'tests/files-last-model.test.mjs'
@@ -507,6 +515,7 @@ on:
       - 'tests/home-read-model.test.mjs'
       - 'tests/event-color.test.mjs'
       - 'tests/menu-model.test.mjs'
+      - 'tests/org-biz-tabs.test.mjs'
       - 'tests/help-content.test.mjs'
       - 'tests/phone-app-download.test.mjs'
       - 'tests/app-info-model.test.mjs'
@@ -519,6 +528,8 @@ on:
       - '.github/workflows/play-bundle.yml'
       - '.github/workflows/phone-app-release.yml'
       - 'tests/menu-home-prefs.test.mjs'
+      - 'tests/note-open-model.test.mjs'
+      - 'app/note-open-model.mjs'
       - 'tests/record-backup-model.test.mjs'
       - 'tests/mcp-read-model.test.mjs'
       - 'tests/org-order-setting.test.mjs'
@@ -585,6 +596,9 @@ on:
       - 'tests/ci-e2e-shard.test.mjs'
       - 'scripts/ci/e2e-select.mjs'
       - 'tests/ci-e2e-select.test.mjs'
+      - 'scripts/ci/e2e-flaky.mjs'
+      - 'tests/ci-e2e-flaky.test.mjs'
+      - 'tests/ci-fixtures/**'
       - 'tests/files-search-row.test.mjs'
       - 'tests/outside-statements-model.test.mjs'
       - 'tests/outside-search-model.test.mjs'
@@ -604,6 +618,7 @@ on:
       - 'tests/now-hidden-model.test.mjs'
       - 'tests/text-highlights-model.test.mjs'
       - 'tests/body-edit-model.test.mjs'
+      - 'tests/body-edit-doc.test.mjs'
       - 'tests/select-bar-place-model.test.mjs'
       - 'tests/reading-model.test.mjs'
       - 'tests/reading-fail-reason.test.mjs'
@@ -631,6 +646,7 @@ on:
       - 'tests/drag-edge-scroll.test.mjs'
       - 'tests/marquee-select.test.mjs'
       - 'tests/phone-files-model.test.mjs'
+      - 'tests/phone-app-trash-model.test.mjs'
       - 'tests/pc-files-model.test.mjs'
       - 'tests/files-pins-model.test.mjs'
       - 'tests/files-last-model.test.mjs'
@@ -842,6 +858,8 @@ jobs:
 
       - name: Check business summary window model (BIZ-기록하나로 B-3)
         run: node --test tests/business-now-model.test.mjs
+      - name: Check weekly area cell lines (WEEKLY-화면정돈 ② 0순위)
+        run: node --test tests/weekly-area-cell.test.mjs
       - name: Check business detail window model (BIZ-기록하나로 B-4 ②)
         run: node --test tests/biz-detail-model.test.mjs
 
@@ -866,12 +884,20 @@ jobs:
         run: node --test tests/note-board-decor-model.test.mjs
       - name: Check note board images (S70-32 ② 사진 정보 지우기·칸 크기)
         run: node --test tests/note-board-image-model.test.mjs
+      - name: Check note board files (BOARD-파일바로 파일 칸·고르기 줄)
+        run: node --test tests/note-board-file-model.test.mjs
       - name: Check note board paste (S71-49 누른 자리 붙여넣기·글자 칸 한도)
         run: node --test tests/note-board-paste-model.test.mjs
       - name: Check note board export (S70-32 ③ 범위·PDF 한 쪽)
         run: node --test tests/note-board-export-model.test.mjs
       - name: Check note board background (S71-50 색 목록·대비·고르기)
         run: node --test tests/note-board-bg.test.mjs
+      - name: Check big board coordinates and tree speed (S71-52 NOTE-큰생각지도)
+        run: node --test tests/note-board-big-map.test.mjs
+      - name: Check board wheel pan — Shift+wheel sideways (BOARD-화면이동)
+        run: node --test tests/note-board-wheel-pan.test.mjs
+      - name: Check board boxes are one kind (BOARD-칸한종류 기본값·카드 꾸미기·안내선)
+        run: node --test tests/note-board-one-kind.test.mjs
       - name: Check note hashtags and memos (NOTE-읽생기아이디어, S69-94 NOTE-메모통일)
         run: node --test tests/note-tags-comments.test.mjs tests/memo-model.test.mjs
       - name: Check note tag field add/remove on the text (S67-48)
@@ -898,14 +924,16 @@ jobs:
 
       - name: Check related browser E2E selection (OPS-시험줄)
         run: node --test tests/ci-e2e-select.test.mjs
+      - name: Check flaky test detection (CI-흔들림막기)
+        run: node --test tests/ci-e2e-flaky.test.mjs
       - name: Check files top row two-pane icon button (UI-파일검색줄)
         run: node --test tests/files-search-row.test.mjs
       - name: Check news daily limits count only what a person used (S69-72 등록)
         run: node --test tests/news-limit-count.test.mjs
       - name: Check outside statements and news clipping models (S47-9·S47-48 등록)
-        run: node --test tests/outside-statements-model.test.mjs tests/news-clipping-model.test.mjs tests/news-feed-script.test.mjs tests/news-feed-date-source.test.mjs tests/news-feed-text.test.mjs tests/news-feed-keyword-take.test.mjs tests/news-rank.test.mjs tests/news-rank-fill.test.mjs tests/news-feed-keep-hours.test.mjs tests/news-feed-default-on.test.mjs tests/news-more-sources.test.mjs tests/outside-search-model.test.mjs tests/feed-shared-model.test.mjs tests/now-model.test.mjs tests/now-memos-model.test.mjs tests/now-hidden-model.test.mjs tests/news-colors.test.mjs tests/news-name.test.mjs tests/news-fold.test.mjs tests/news-find-model.test.mjs tests/text-highlights-model.test.mjs tests/body-edit-model.test.mjs tests/select-bar-place-model.test.mjs tests/text-size-model.test.mjs tests/name-order.test.mjs
+        run: node --test tests/outside-statements-model.test.mjs tests/news-clipping-model.test.mjs tests/news-feed-script.test.mjs tests/news-feed-date-source.test.mjs tests/news-feed-text.test.mjs tests/news-feed-keyword-take.test.mjs tests/news-rank.test.mjs tests/news-rank-fill.test.mjs tests/news-feed-keep-hours.test.mjs tests/news-feed-default-on.test.mjs tests/news-more-sources.test.mjs tests/outside-search-model.test.mjs tests/feed-shared-model.test.mjs tests/now-model.test.mjs tests/now-memos-model.test.mjs tests/now-hidden-model.test.mjs tests/news-colors.test.mjs tests/news-name.test.mjs tests/news-fold.test.mjs tests/news-find-model.test.mjs tests/text-highlights-model.test.mjs tests/body-edit-model.test.mjs tests/body-edit-doc.test.mjs tests/select-bar-place-model.test.mjs tests/text-size-model.test.mjs tests/name-order.test.mjs
       - name: Check cloud files explorer model (FILES-클라우드탐색기 ④)
-        run: node --test tests/files-model.test.mjs tests/folder-dest-sheet.test.mjs tests/files-trash.test.mjs tests/trash-row.test.mjs tests/head-sort.test.mjs tests/files-sources-model.test.mjs tests/files-panes-model.test.mjs tests/library-two-pane-model.test.mjs tests/files-look-model.test.mjs tests/touch-drag.test.mjs tests/drag-edge-scroll.test.mjs tests/marquee-select.test.mjs tests/phone-files-model.test.mjs tests/pc-files-model.test.mjs tests/files-pins-model.test.mjs tests/files-last-model.test.mjs tests/files-find-model.test.mjs tests/files-zip-model.test.mjs
+        run: node --test tests/files-model.test.mjs tests/folder-dest-sheet.test.mjs tests/files-trash.test.mjs tests/trash-row.test.mjs tests/head-sort.test.mjs tests/files-sources-model.test.mjs tests/files-panes-model.test.mjs tests/library-two-pane-model.test.mjs tests/files-look-model.test.mjs tests/touch-drag.test.mjs tests/drag-edge-scroll.test.mjs tests/marquee-select.test.mjs tests/phone-files-model.test.mjs tests/phone-app-trash-model.test.mjs tests/pc-files-model.test.mjs tests/files-pins-model.test.mjs tests/files-last-model.test.mjs tests/files-find-model.test.mjs tests/files-zip-model.test.mjs
 
       - name: Check meeting draft parser
         run: node --test tests/meeting-draft-parser.test.mjs
@@ -924,6 +952,9 @@ jobs:
 
       - name: Check journal memorable calls/telegram block (rows, as-of label, edit rule, server-saved only)
         run: node --test tests/forget-news-data.test.mjs
+
+      - name: Check forget-list noted act (saved apart from dismissed, AI feedback signal, no org/area)
+        run: node --test tests/forget-noted.test.mjs
 
       - name: Check forget promise route (asked-by-me lines go to 상대 약속, recheck of reversed task lines)
         run: node --test tests/forget-promise-route.test.mjs
@@ -959,7 +990,7 @@ jobs:
         run: node --test tests/report-library-pick-model.test.mjs
 
       - name: Check phone bottom tab selection rule
-        run: node --test tests/mobile-tab-selection.test.mjs tests/menu-model.test.mjs tests/menu-home-prefs.test.mjs tests/record-backup-model.test.mjs tests/mcp-read-model.test.mjs tests/help-content.test.mjs
+        run: node --test tests/mobile-tab-selection.test.mjs tests/menu-model.test.mjs tests/org-biz-tabs.test.mjs tests/menu-home-prefs.test.mjs tests/record-backup-model.test.mjs tests/mcp-read-model.test.mjs tests/help-content.test.mjs
 
       - name: Check basket data and sequential file uploads
         run: node --test tests/basket-data.test.mjs tests/upload-done-model.test.mjs tests/upload-done-open.test.mjs tests/basket-upload.test.mjs tests/paste-files.test.mjs tests/record-attach.test.mjs tests/basket-ocr-text.test.mjs tests/basket-ocr.test.mjs tests/basket-ocr-runtime.test.mjs tests/basket-classification.test.mjs tests/basket-link-records.test.mjs tests/basket-record-delete.test.mjs tests/basket-manual-link.test.mjs tests/basket-ai-summary.test.mjs tests/todo-radar-data.test.mjs tests/todo-feedback-model.test.mjs tests/basket-note-tasks.test.mjs tests/basket-kind-filter.test.mjs tests/basket-library-send.test.mjs tests/diary-data.test.mjs tests/journal-data.test.mjs tests/google-link.test.mjs tests/connect-note.test.mjs tests/journal-weekly.test.mjs tests/weekly-file-lines.test.mjs tests/journal-org-summary.test.mjs tests/journal-meeting-kinds.test.mjs tests/project-order.test.mjs tests/basket-file-docs.test.mjs tests/document-categories.test.mjs tests/basket-note-pin.test.mjs tests/update-requests.test.mjs tests/update-journal.test.mjs tests/task-files.test.mjs tests/task-note-files.test.mjs tests/file-actions.test.mjs tests/chip-no-ellipsis.test.mjs tests/color-swatch.test.mjs tests/grid-fr-guard.test.mjs tests/library-ai-fill.test.mjs tests/library-drop.test.mjs tests/open-window.test.mjs tests/quick-links.test.mjs tests/feed-model.test.mjs tests/call-row-tag.test.mjs tests/org-write-in.test.mjs tests/call-personal-screen.test.mjs tests/call-user-edit.test.mjs tests/project-trash-model.test.mjs tests/summary-part-unify.test.mjs tests/tg-sender-model.test.mjs tests/tg-day-model.test.mjs tests/tg-mark-model.test.mjs tests/ai-tone.test.mjs tests/quick-links-groups.test.mjs tests/tg-summary-edit-model.test.mjs
@@ -1137,6 +1168,9 @@ jobs:
       - name: Check photo description sheet (S71-62 PHOTO-설명, synthetic)
         run: node --test tests/photo-desc.test.mjs
 
+      - name: Check photo find words chips and server find query (S73-129 PHOTO-찾는말 ③, synthetic)
+        run: node --test tests/photo-words-model.test.mjs
+
       - name: Check send to diary (S48-56 노트·업데이트·사진 → 일기, synthetic)
         run: node --test tests/diary-send.test.mjs
 
@@ -1182,6 +1216,9 @@ jobs:
       - name: Check large photo view shows the opened photo at fractional slide widths (PHOTO-크게보기정렬, synthetic)
         run: node --test tests/photo-viewer-align.test.mjs
 
+      - name: Check photo info location line rules (PHOTO-정보위치, phone folder, OneDrive and Google Drive paths, synthetic)
+        run: node --test tests/photo-location-model.test.mjs
+
       - name: Check large photo view swipe left/right/down shares the photo-strip rules (PHOTO-크게보기밀기, fake stage, synthetic)
         run: node --test tests/photo-view-swipe.test.mjs
 
@@ -1207,6 +1244,8 @@ jobs:
         run: node --test tests/obvious-hints-removed.test.mjs
       - name: "Phone folders (PHOTO-폴더스위치 ②·③: 폰 폴더 스위치·폰 폴더 바꾸기·원드라이브 사진 든 폴더 지우기, synthetic)"
         run: node --test tests/phone-folders.test.mjs
+      - name: "Phone folder tree (PHOTO-폰폴더나무: 폰 폴더 경로 → 원드라이브와 같은 나무 모양·묶음 줄·옛 앱 한 층, synthetic)"
+        run: node --test tests/phone-folder-tree.test.mjs
       - name: "Photo delete two ways (S48-17 PHOTO-지우기두갈래: 폰 공간만 비우기·완전히 지우기·비운 사진 목록·폰으로 되돌리기, synthetic)"
         run: node --test tests/photo-keep.test.mjs
       - name: "Photo info edit (S48-60 PHOTO-정보고치기: 시각 밀기·이 날짜로·이 장소로·되돌리기·폰 다리 meta, synthetic)"
@@ -1245,13 +1284,16 @@ jobs:
         run: node --test tests/ai-usage-model.test.mjs
 
       - name: Check shared date field and button rules (UI-날짜칸·UI-버튼통일, '10.6 (화)'·no device storage, synthetic)
-        run: node --test tests/date-field.test.mjs
+        run: node --test tests/date-field.test.mjs tests/fit-width.test.mjs
 
       - name: Check task due groups (TASK-내일칸, 지남·오늘·내일·일주일 안·나중·기한 없음 one shared rule, synthetic)
         run: node --test tests/task-due-group.test.mjs tests/task-new-due.test.mjs
 
       - name: Check task due quick row and next-week day list (S46-30, 다음주 월~일 목록 one shared part, synthetic)
         run: node --test tests/task-week-pick.test.mjs
+
+      - name: Check task due change list (TASK-기한창, phone bottom sheet · PC menu one shared part, synthetic)
+        run: node --test tests/task-due-pick.test.mjs
 
       - name: Check new-task window quick due buttons change the due field (FIX-잊지말기할일기한, synthetic)
         run: node --test tests/task-new-due-quick.test.mjs
@@ -1284,13 +1326,16 @@ jobs:
         run: node --test tests/basket-note-folder.test.mjs tests/note-window-folder.test.mjs tests/video-embed.test.mjs tests/chatgpt-html.test.mjs tests/diary-doc.test.mjs tests/diary-onedrive.test.mjs tests/ed-table-colbuttons.test.mjs tests/ed-table-resize.test.mjs tests/note-files.test.mjs tests/preview-text.test.mjs tests/report-words.test.mjs tests/report-modal-fields.test.mjs tests/report-default-at.test.mjs tests/doc-scan-model.test.mjs tests/note-related-model.test.mjs tests/note-link-model.test.mjs
 
       - name: Check phone share intake model (APP-폰앱새로 ②, APP-공유노트할일)
-        run: node --test tests/share-intake-model.test.mjs tests/share-target-model.test.mjs tests/share-news-source.test.mjs tests/reading-model.test.mjs tests/reading-fail-reason.test.mjs tests/reading-folders-model.test.mjs tests/save-bookmarklet-model.test.mjs
+        run: node --test tests/share-intake-model.test.mjs tests/share-target-model.test.mjs tests/share-folder.test.mjs tests/share-news-source.test.mjs tests/reading-model.test.mjs tests/reading-fail-reason.test.mjs tests/reading-folders-model.test.mjs tests/save-bookmarklet-model.test.mjs
 
       - name: Check share goes straight into the basket (SHARE-바로넣기, 확인 줄 없음·메모 달기·되돌리기·다시)
         run: node --test tests/share-auto-put.test.mjs
 
       - name: Check phone widget logout line (APP-폰앱새로 ③)
         run: node --test tests/phone-widget-line.test.mjs
+
+      - name: Check phone photo words switch line (PHOTO-찾는말 ④)
+        run: node --test tests/phone-photo-words-line.test.mjs
 
       - name: Check shared settings rows (UI-설정줄, S71-36 PROFILE-설정화면)
         run: node --test tests/settings-list.test.mjs
@@ -1337,13 +1382,21 @@ jobs:
       - name: Check six button kinds rule and debt ratchet (UI-버튼6가지)
         run: node --test tests/button-six-kinds.test.mjs
 
+      - name: Check repeated-row bordered buttons ratchet (UI-반복단추줄이기)
+        run: node --test tests/repeat-row-buttons.test.mjs
+
+      - name: Check test login helper navigates after evaluate returns (STAB-로그인이동경합)
+        run: node --test tests/session-login-helper.test.mjs
+
       - name: Check UI words standard ratchet (UI-용어통일)
-        run: node --test tests/ui-words.test.mjs tests/ui-words-upload.test.mjs
+        run: node --test tests/ui-words.test.mjs tests/ui-words-upload.test.mjs tests/ui-words-work-files.test.mjs
 
       - name: UPDATE-운영자전용기록업데이트소식 업데이트 소식 계산(묶기·확인할 것 빼기·시작 날짜)
         run: node --test tests/update-news-model.test.mjs
       - name: Check day record screen words (DIARY-이름하루기록)
         run: node --test tests/ui-words-day-record.test.mjs
+      - name: Check report line menu word (WORD-수정)
+        run: node --test tests/ui-words-report-edit.test.mjs
 
       - name: Check release notes checks label words (UPD-확인할것)
         run: node --test tests/ui-words-checks-label.test.mjs
@@ -1356,6 +1409,12 @@ jobs:
 
       - name: Check view tabs one look (UI-보기탭한모양)
         run: node --test tests/view-tabs-one-look.test.mjs
+
+      - name: VIEW-탭거르기통일 바탕색 이름·색·글자 대비
+        run: node --test tests/pick-tone.test.mjs
+
+      - name: NOTE-펼침기억 노트 폴더 펼침 읽기·쓰기 계산
+        run: node --test tests/note-open-model.test.mjs
 
       - name: Check sheet footer button family (UI-창아래버튼통일)
         run: node --test tests/sheet-footer-buttons.test.mjs
@@ -1371,12 +1430,14 @@ jobs:
 
       - name: Check small notice place, 2-second hold and Ctrl+Z undo history (UI-작은알림자리)
         run: node --test tests/small-notice-undo.test.mjs
+      - name: Check redo history — Ctrl+Y·Ctrl+Shift+Z, cleared by new work, runs in turn (BOARD-다시실행)
+        run: node --test tests/small-notice-redo.test.mjs
 
       - name: Check browser dialog sweep baseline (UI-알림창정리)
         run: node --test tests/notice-sweep.test.mjs
 
       - name: Check library, project, share and upload units (STAB-단위시험등록)
-        run: node --test tests/library-prev-model.test.mjs tests/library-select.test.mjs tests/project-fold.test.mjs tests/share-pages-label.test.mjs tests/note-publish-model.test.mjs tests/share-photos.test.mjs tests/summary-copy-model.test.mjs tests/text-backfill-notice.test.mjs tests/upload-file-copy.test.mjs
+        run: node --test tests/library-prev-model.test.mjs tests/library-select.test.mjs tests/project-fold.test.mjs tests/share-pages-label.test.mjs tests/note-publish-model.test.mjs tests/share-photos.test.mjs tests/summary-copy-model.test.mjs tests/upload-file-copy.test.mjs
 
       - name: Check business report area tag and next plan (MTG-프로젝트합치기 2단계)
         run: node --test tests/business-area-model.test.mjs

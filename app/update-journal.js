@@ -44,13 +44,13 @@ function workspaceId(rt) {
 export async function setNoteJournal(noteId, on, rt = window.KPTURuntime, now = new Date()) {
   const base = `/rest/v1/app_notes?id=eq.${encodeURIComponent(noteId)}&workspace_id=eq.${workspaceId(rt)}&kind=eq.basket`;
   const rows = await rt.api(`${base}&select=id,updated_at,metadata`, {singleFlight:false});
-  if (!Array.isArray(rows) || rows.length !== 1 || !rows[0]?.updated_at) throw Object.assign(new Error('업데이트를 찾지 못했어요.'), {code:'note_missing'});
+  if (!Array.isArray(rows) || rows.length !== 1 || !rows[0]?.updated_at) throw Object.assign(new Error('글을 찾지 못했어요.'), {code:'note_missing'});
   const fresh = rows[0], old = plainObject(fresh.metadata) ? fresh.metadata : {};
   if (!!noteJournalAt(fresh) === !!on && (on || !Object.hasOwn(old, 'journal_at'))) return fresh;
   const metadata = {...old};
   if (on) metadata.journal_at = now.toISOString(); else delete metadata.journal_at;
   const guard = `updated_at=eq.${encodeURIComponent(fresh.updated_at)}${journalGuard(old)}${othersGuard(old)}`;
   const saved = await rt.api(`${base}&${guard}&select=id,updated_at,metadata`, {method:'PATCH', prefer:'return=representation', body:{metadata}});
-  if (!Array.isArray(saved) || saved.length !== 1) throw Object.assign(new Error('업데이트가 그사이 바뀌었어요. 다시 불러온 뒤 눌러 주세요.'), {code:'note_changed'});
+  if (!Array.isArray(saved) || saved.length !== 1) throw Object.assign(new Error('글이 그사이 바뀌었어요. 다시 불러온 뒤 눌러 주세요.'), {code:'note_changed'});
   return saved[0];
 }

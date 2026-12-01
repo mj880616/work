@@ -69,7 +69,7 @@ test('폰 412: ⋯ 단추 없음 · 왼쪽 밀기 = [수정][삭제] 두 칸만 
   await open(page);
   await expect(page.locator('#briefView .br-row [data-br-more], #briefView .br-row .br-more')).toHaveCount(0);
   await swipeLeft(page, row(page, D(2)));
-  await expect(page.locator('#briefView [data-row-swipe-act="end"] .row-swipe-tx')).toHaveText(['수정', '삭제']);
+  await expect.poll(() => page.locator('#briefView [data-row-swipe-act="end"]:not(.row-swipe-half)').evaluateAll(els => els.map(e => e.getAttribute('aria-label')))).toEqual(['수정', '삭제']);
   await expect(page.locator('.kptu-ask')).toHaveCount(0); // 끝까지 밀어도 바로 하지 않음
   await page.screenshot({ path: 'docs/design/screens/brief-swipe-menu/phone-412-swipe.png', fullPage: false });
   await page.locator('[data-row-swipe-key="edit"]').click();
@@ -81,7 +81,7 @@ test('폰 412: 만드는 중 줄은 [삭제]만, 삭제 = 브리핑 + 자료(자
   await page.setViewportSize({ width: 412, height: 915 });
   const calls = await open(page);
   await swipeLeft(page, row(page, D(1)));
-  await expect(page.locator('#briefView [data-row-swipe-act="end"] .row-swipe-tx')).toHaveText(['삭제']);
+  await expect.poll(() => page.locator('#briefView [data-row-swipe-act="end"]:not(.row-swipe-half)').evaluateAll(els => els.map(e => e.getAttribute('aria-label')))).toEqual(['삭제']);
   await page.locator('[data-row-swipe-key="delete"]').click();
   await expect(page.locator('.kptu-ask-text')).toHaveText('“예시 계획 자료” 브리핑과 자료를 삭제할까요?');
   await expect(page.locator('.kptu-ask-note')).toContainText('휴지통');

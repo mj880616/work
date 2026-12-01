@@ -23,7 +23,7 @@ import {waitHtml, waitInlineHtml, failHtml, emptyHtml} from './wait-state.js';
 // 사진 메뉴 ②(2026-10-29 08:07 요청): [폴더]·[앨범] 칩.
 // - [폴더]: 원드라이브 폴더 그대로(서버 folders-tree·library folder_id). PC(1200px~, FOLD-넓은화면 C — 폴드 펼침 600~1199px은 표지 그림 카드 4칸)는 왼쪽 폴더 나무(노트·자료실과 같은 모양: 노란 폴더·들여쓰기·▸/▾·
 //   폴더마다 장수·맨 아래 + 새 폴더) + 오른쪽 위치 줄(folder-path.mjs 공용 부품)·고른 폴더 사진 격자. 폰은 노트처럼 한 화면씩 들어가고(위 하위 폴더 줄,
-//   아래 그 폴더 사진) 위치 줄·뒤로가기로 올라간다. 폴더 ⋯(PC 우클릭 = 폰 꾹 누르기, context-menu.js 공용 부품) = 새 하위 폴더·이름 바꾸기·옮기기·지우기(빈 폴더만).
+//   아래 그 폴더 사진) 위치 줄·뒤로가기로 올라간다. 폴더 ⋯(PC 우클릭도 같은 메뉴, context-menu.js 공용 부품 — 폰 꾹 누르기는 그 폴더 고르기·꾹 눌러 끌기는 옮기기, PHOTO-폰폴더나무·꾹끌기 C) = 새 하위 폴더·이름 바꾸기·옮기기·지우기(빈 폴더만).
 // - 여러 장 고른 뒤 [📁 옮기기] → 폴더 나무에서 고름(PC는 고른 사진을 왼쪽 폴더로 끌어 놓기도). 원드라이브에서도 실제 이동, 위쪽 '옮겼어요 · 되돌리기'.
 // - 사진 우클릭(PC) = [선택] [폴더로 옮기기] [앨범에 넣기] [지우기]. 폰 꾹 누르기는 ①처럼 바로 여러 장 고르기.
 // - [앨범]: #태그(app_photo_tags·app_photo_tag_items, owner RLS, 원드라이브 파일은 그대로). 카드(대표 사진·#이름·장수)·+ 새 앨범, 카드 ⋯ = 이름 바꾸기·지우기.
@@ -35,9 +35,9 @@ import {keptItems, keptFilter, keptInFolder, keptMerge, deletePlan, deleteChoice
 import {phonePhotos} from './phone-photos.js';
 import {within, isLoadTimeout, onResume} from './load-deadline.js';
 import {keptText, COPY_BATCH, LOG_BATCH, copyPairs, copyCheckPair} from './photo-keep-model.mjs';
-import {parsePhoneOff, phoneOffValue, remapPhoneOff, knownAfterOff, remapPhoneKnown, knownWith, cleanPhoneName, isPhoneMovable, isPhoneTrashable, newPhonePath, renamedPhonePath, movedPhonePath, phonePickRows, phoneOpText, phoneTrashText} from './phone-folders-model.mjs';
+import {parsePhoneOff, phoneOffValue, remapPhoneOff, knownAfterOff, remapPhoneKnown, knownWith, cleanPhoneName, isPhoneMovable, isPhoneTrashable, newPhonePath, renamedPhonePath, movedPhonePath, phonePickRows, phoneOpText, phoneTrashText, phoneFolderTree, phoneTreeTotal, PHONE_TREE_TOP, phoneParent, phoneLeaf, under as phoneUnder, isPhoneTarget} from './phone-folders-model.mjs';
 import {syncPhoneFolders, quickPhoneFolders, onPhoneFoldersLateAdded, savePhoneKnown, currentPhoneKnown} from './phone-folders-sync.js';
-import {parseSources, sourcesValue, toggleSource, sourceButtons, activeSources, activeCount, mergeSources, mergeDays, mergeMonths, daysFromItems, phoneIdOfKey, phoneErrorText, SOURCE_TEXT,
+import {parseSources, sourcesValue, toggleSource, sourceButtons, activeSources, activeCount, mergeSources, dupFinder, mergeDays, mergeMonths, daysFromItems, phoneIdOfKey, phoneErrorText, SOURCE_TEXT,
   gdriveToItem, gdriveBefore, gdriveFrom, gdriveKey, gdriveErrorText, gdriveCode, gdriveNeedsReconnect, gdriveState, GDRIVE_RECONNECT, gdriveLinkMode} from './photo-sources-model.mjs';
 import {connectNoteFor, connectText, cloudNoneHtml} from './connect-note.mjs'; // S62-16: 연결 안내 공용 부품(처음 = 연결, 권한 빠짐 = 다시 연결)
 // S46-24 ④ 구글 드라이브 칸(운영자 기능 gdrive_photos가 있는 작업공간만, 서버가 네 겹으로 다시 막음). 같은 사진 한 장 규칙·출처 표시는 원드라이브·폰과 같다.
@@ -55,7 +55,7 @@ import {openPhotoStrip, closePhotoStrip, photoStripOpen, photoStripNote, photoSt
 import {UNDO_MS, shareFileName} from './photo-viewer-model.mjs';
 import {photoFile} from './photo-share.js';
 import {shareFrom, wideShare} from './share-menu.js';
-import {PHOTO_ACT_TEXT, PHOTO_MENUS, PHOTO_BAR_MENUS, SEND_NOTE, diaryDoneText, basketDoneText, releaseAfter, FOLDER_DELETE_OFF, folderDeleteOff, photoOffWhy} from './photo-menu-items.mjs';
+import {PHOTO_ACT_TEXT, PHOTO_MENUS, PHOTO_BAR_MENUS, SEND_NOTE, diaryDoneText, releaseAfter, FOLDER_DELETE_OFF, folderDeleteOff, photoOffWhy} from './photo-menu-items.mjs';
 import {openBarMenu} from './photo-bar-menu.js'; // PHOTO-아래줄정돈(S49-34): [더보기] 글자 메뉴
 import {photoActButtons} from './photo-act-bar.mjs'; // PHOTO-크게보기메뉴통일(S49-23): 아래 버튼줄 그리기 하나(고르기·크게 보기)
 import {appShare} from './app-share.js';
@@ -64,17 +64,22 @@ import {brandIconSvg} from './brand-icons.js';
 import {treeIconHtml} from './tree-icons.js';
 import {createOdSettings} from './od-settings.js';
 import {createSelectMode} from './select-mode.js';
+import {bindTouchDrag} from './touch-drag.js';
 import {createAnchoredMenu, keepMenus} from './anchored-menu.js';
 import {ACT_ICON, actInner} from './action-bar.mjs';
 import {sbCloseHtml} from './select-bar-model.mjs'; // UI-고르기막대(S69-85): 위 막대 '✕ N개 선택됨'은 공용 고르기 막대 모양(동작 단추는 아래 줄 그대로) // UI-고르기줄(S48-54): 아래 고르기 줄 공용 부품
 import {folderPathHtml} from './folder-path.mjs';
+import {phoneLocationParts, odLocationParts, gdLocationParts} from './photo-location-model.mjs';
 import {odFolderTree, odFolderCreate, odFolderRename, odFolderMove, odFolderDelete, odPhotosMove, odFolderToggle} from './diary-onedrive.js';
+import {findQueries, mergeFound, keysBySource, foundText} from './photo-find-query.mjs'; // S73-129 PHOTO-찾는말 ③: 사진 전체에서 서버 한 번에 찾기
+import {findPhotoWords} from './photo-words.js';
+import {wordTarget} from './photo-words-model.mjs';
 import {readPhotoTags, createPhotoTag, renamePhotoTag, deletePhotoTag, addPhotoTagItems, removePhotoTagItems} from './photo-tags.js';
 import {folderLook} from './folder-prefs.js'; // FOLDER-순서·색 ③-2: 폴더 색·순서 읽기 사본 하나([파일]과 같이 씀)
 import {applyAlbumLook} from './folder-prefs-data.js';
 import {folderIconHtml, colorChoiceHtml, createColorMode} from './folder-look.js';
 import {albumStepPlan, albumOrderOf} from './folder-look-model.mjs';
-import {setFolderOrderLook, photoFolderRows, photoFolderTrail, photoSubfolders, photoFolderById, photoFolderSubtree, photoMoveTargets, cleanPhotoFolderName, moveUndoGroups, folderErrorText,
+import {setFolderOrderLook, photoFolderRows, photoFolderTrail, photoSubfolders, walkFolderTree, firstCoverFolder, photoFolderById, photoFolderSubtree, photoMoveTargets, cleanPhotoFolderName, moveUndoGroups, folderErrorText,
   cleanTagName, sameTag, albumCards, albumForSources, folderPlaceLabels, odFolderPlace, phoneFolderPlace,
   validAlbumView, stepAlbumView, albumPeriod, ALBUM_VIEW_TEXT, gdriveFolderTree, folderCountText, GDRIVE_TOP} from './photos-model.mjs';
 import {notify, askConfirm, askChoice} from './small-notice.js';
@@ -148,7 +153,7 @@ srcBox.innerHTML = `<select class="photos-view-select" data-photos-view aria-lab
   + `<button type="button" class="photos-head-ic photos-head-more" data-photos-head-more data-ctx="screen" aria-haspopup="true" aria-expanded="false" aria-label="사진 메뉴" title="사진 메뉴"><span class="more-dots" aria-hidden="true">⋯</span></button>`;
 const h$ = sel => srcBox.querySelector(sel);
 let srcMenu = null, headMenu = null; // 가져올 곳·⋯ 메뉴는 아래(다른 작은 메뉴들 뒤)에서 만든다. 그 전 처음 그리기에서는 건너뛴다.
-root.innerHTML = `<div class="photos-sel kptu-selbar" data-photos-sel role="toolbar" aria-label="선택한 사진" hidden>${sbCloseHtml('data-photos-sel-off', '선택 끝내기')}<span class="kptu-sb-count" data-photos-sel-count>0개 선택됨</span></div><form class="photos-name" data-photos-name hidden><input type="text" data-photos-name-input autocomplete="off" enterkeyhint="done" maxlength="200"><button type="submit" class="mini" data-photos-name-ok>만들기</button><button type="button" class="mini photos-name-x" data-photos-name-cancel aria-label="닫기">×</button></form><p class="photos-note" data-photos-note role="status"></p><div class="photos-od" data-photos-od></div><div class="photos-body" data-photos-body></div><div class="photos-rail" data-photos-rail role="slider" tabindex="0" aria-label="달 빠른 이동" aria-orientation="vertical" aria-valuemin="0" aria-valuemax="0" aria-valuenow="0" aria-valuetext="" hidden><span class="photos-rail-thumb" data-photos-rail-thumb></span><span class="photos-rail-mark" data-photos-rail-mark aria-hidden="true" hidden></span><span class="photos-rail-bubble" data-photos-rail-bubble aria-hidden="true" hidden></span></div><div class="photos-act kptu-actbar kptu-actbar-icon" data-photos-act role="group" aria-label="선택한 사진" hidden>${photoActButtons(PHOTO_MENUS.selectBar, id => `data-photos-act-${id}`)}</div><div class="photos-act kptu-actbar kptu-actbar-icon" data-photos-trash-act role="group" aria-label="선택한 휴지통 사진" hidden><button type="button" class="kptu-act" data-photos-restore>${actInner(ACT_ICON.restore,'되살리기')}</button><button type="button" class="kptu-act kptu-act-danger" data-photos-purge>${actInner(ACT_ICON.delete,'바로 삭제')}</button></div>`;
+root.innerHTML = `<div class="photos-sel kptu-selbar" data-photos-sel role="toolbar" aria-label="선택한 사진" hidden>${sbCloseHtml('data-photos-sel-off', '선택 끝내기')}<span class="kptu-sb-count" data-photos-sel-count>0개 선택됨</span></div><div class="photos-sel kptu-selbar" data-photos-fsel role="toolbar" aria-label="선택한 폴더" hidden>${sbCloseHtml('data-photos-fsel-off', '선택 끝내기')}<span class="kptu-sb-count" data-photos-fsel-count>0개 선택됨</span></div><form class="photos-name" data-photos-name hidden><input type="text" data-photos-name-input autocomplete="off" enterkeyhint="done" maxlength="200"><button type="submit" class="mini" data-photos-name-ok>만들기</button><button type="button" class="mini photos-name-x" data-photos-name-cancel aria-label="닫기">×</button></form><p class="photos-note" data-photos-note role="status"></p><div class="photos-od" data-photos-od></div><div class="photos-body" data-photos-body></div><div class="photos-rail" data-photos-rail role="slider" tabindex="0" aria-label="달 빠른 이동" aria-orientation="vertical" aria-valuemin="0" aria-valuemax="0" aria-valuenow="0" aria-valuetext="" hidden><span class="photos-rail-thumb" data-photos-rail-thumb></span><span class="photos-rail-mark" data-photos-rail-mark aria-hidden="true" hidden></span><span class="photos-rail-bubble" data-photos-rail-bubble aria-hidden="true" hidden></span></div><div class="photos-act kptu-actbar kptu-actbar-icon" data-photos-act role="group" aria-label="선택한 사진" hidden>${photoActButtons(PHOTO_MENUS.selectBar, id => `data-photos-act-${id}`)}</div><div class="photos-act kptu-actbar" data-photos-fact role="group" aria-label="선택한 폴더" hidden><button type="button" class="kptu-act" data-photos-fact-enter>들어가기</button><button type="button" class="kptu-act" data-photos-fact-move>${actInner(ACT_ICON.move,'옮기기')}</button><button type="button" class="kptu-act" data-photos-fact-sw>끄기</button><button type="button" class="kptu-act" data-photos-fact-more aria-label="폴더 메뉴">${actInner(ACT_ICON.more,'메뉴')}</button></div><div class="photos-act kptu-actbar kptu-actbar-icon" data-photos-trash-act role="group" aria-label="선택한 휴지통 사진" hidden><button type="button" class="kptu-act" data-photos-restore>${actInner(ACT_ICON.restore,'되살리기')}</button><button type="button" class="kptu-act kptu-act-danger" data-photos-purge>${actInner(ACT_ICON.delete,'바로 삭제')}</button></div>`;
 const $ = sel => root.querySelector(sel);
 const body = $('[data-photos-body]'), noteEl = $('[data-photos-note]'), odHost = $('[data-photos-od]');
 const rail = $('[data-photos-rail]'), bubble = $('[data-photos-rail-bubble]'), thumb = $('[data-photos-rail-thumb]'), railMark = $('[data-photos-rail-mark]');
@@ -166,27 +171,74 @@ const hitText = text => !photoQ || !!photoFinder().hit(String(text ?? ''));
 // S71-21 PHOTO-내용찾기 ②(설계 docs/design/photo-content-search.md 6절 ③): 이름 || 사진 설명 색인. 색인은 서버 content-find(운영자 기능 photo_content만,
 // 서버가 다시 막음)가 걸린 구글 드라이브 파일 id만 돌려준다(설명 글은 화면에 오지 않음). contentIds = 지금 찾는 글(contentQ)에 걸린 id, 이 화면 메모리만.
 // 기능 키가 없으면 부르지 않는다 = 지금과 같이 이름만. 설명으로만 걸린 칸에는 작은 '설명으로 찾음' 표시(cell·cellLabel).
-let contentQ = '', contentIds = new Set(), contentTimer = 0, contentRun = 0, contentOff = false;
+let contentQ = '', contentIds = new Set(), contentHits = [], contentTimer = 0, contentRun = 0, contentOff = false, hitsAdded = 0;
 const CONTENT_WAIT_MS = 400;
 const byContent = item => !!photoQ && ((contentQ === photoQ && !!item?.gdId && contentIds.has(item.gdId)) || byDesc(item));
 // S71-62 PHOTO-설명: 이 화면에서 읽거나 저장한 설명(드라이브 id → 글, 화면 메모리만). 저장 직후 드라이브 색인을 기다리지 않고 바로 찾기에 잡히게.
 const descById = new Map();
 const descOf = item => (item?.kind === 'gdrive' && item.gdId ? descById.get(item.gdId) || '' : '');
 const byDesc = item => { const d = descOf(item); return !!d && hitText(d); };
-const photoHit = item => hitText(item?.name) || byContent(item);
-const contentOnly = item => byContent(item) && !hitText(item?.name);
+// S73-129 PHOTO-찾는말 ③(사용자 11/30 "애초에 내 폰에 있는 파일을 뭘 받고 말고 하는지 모르겠음", 설계 docs/design/photo-search-index.md 5절, 결정 장부 Q7):
+// 찾기는 받아 둔 칸이 아니라 사진 전체에서 서버가 한 번에 — app_photo_find(찾는 말·앨범 이름, 주인 RLS) + 구글 드라이브 글자 찾기(content-find·drive-find).
+// 걸린 사진만 받아(원드라이브 = library 고른 id, 폰 = 앱 다리 ids) 받은 칸에 더해 그린다(withHits). 다음 쪽 받기·[더 찾기] 없음, 밑 줄 '찾은 사진 N장'.
+// 이름으로 거르기(hitText)는 아직 받은 칸에만 남는다: 폰 사진 이름은 폰 앱에 '찾기' 요청이 없고(설계 ③-앱, 앱 새 판),
+// 원드라이브·구글 드라이브 이름 찾기 문(설계 5-1 ②-b, Edge)도 아직 없어서다 — 서버 찾기와 겹치는 일이 아니라 그 사이 메우기.
+// wordKeys = 찾는 말·앨범으로 걸린 (출처, 열쇠), wordHits = 그 사진 칸. 이 화면 메모리만.
+let wordSig = '', wordHits = [], wordKeys = new Set(), wordRun = 0, wordTimer = 0, wordBusy = false, wordMore = false;
+const wordKeyOf = item => `${item?.source}\u0000${item?.key}`;
+const byWord = item => !!photoQ && wordKeys.has(wordKeyOf(item));
+const photoHit = item => hitText(item?.name) || byContent(item) || byWord(item);
+const wordOnly = item => byWord(item) && !hitText(item?.name);
+const contentOnly = item => !wordOnly(item) && byContent(item) && !hitText(item?.name);
+// 찾는 글(비슷한 말 포함)이 바뀌면 한 번 묻는다. 답이 오면 그 사진만 받아 더하고 다시 그린다. 실패하면 이름·설명 찾기만 남는다.
+function askWords({force = false} = {}) {
+  clearTimeout(wordTimer);
+  const q = photoQ, f = photoFinder(), also = f.also || [], period = f.period || null;
+  const sig = q ? `${q}\u0000${also.join('\u0001')}\u0000${period?.from || ''}~${period?.to || ''}` : '';
+  if (wordSig !== sig || force) { wordSig = ''; wordHits = []; wordKeys = new Set(); wordMore = false; }
+  const my = ++wordRun;
+  if (!q || !anyUse()) { wordBusy = false; return; }
+  wordBusy = true;
+  wordTimer = setTimeout(async () => {
+    let got = [], keys = new Set(), more = false;
+    try {
+      const answers = await Promise.all(findQueries(photoQRaw, {also, period}).map(x => findPhotoWords(rt, x).catch(() => null)));
+      if (my !== wordRun) return;
+      const found = mergeFound(answers);
+      more = found.more;
+      keys = new Set(found.list.map(wordKeyOf));
+      got = await wordItems(found.list, () => my !== wordRun);
+    } catch { /* 서버 찾기를 못 하면 이름·설명 찾기만 */ }
+    if (my !== wordRun) return;
+    wordSig = sig; wordHits = got; wordKeys = keys; wordMore = more; wordBusy = false;
+    remerge(); repaintShown();
+  }, CONTENT_WAIT_MS);
+}
+// 걸린 열쇠 → 사진 칸. 원드라이브·폰은 앨범과 같은 길(itemsByKeys), 구글 드라이브는 이 화면이 이미 아는 칸(목록·글자 찾기 답)에서.
+async function wordItems(list, gone) {
+  const by = keysBySource(list);
+  const out = await itemsByKeys({onedrive:by.onedrive, phone:by.phone}, {sort:listSort(), gone});
+  if (by.gdrive.length && gdUsable()) {
+    const known = new Map([...gdItems, ...contentHits].map(x => [x.key, x]));
+    for (const k of by.gdrive) { const it = known.get(k); if (it) out.push(it); }
+  }
+  return out;
+}
 // 친 글이 바뀌면 지난 결과는 바로 버리고, 손을 잠깐 멈춘 뒤 한 번 묻는다. 답이 왔을 때 글이 그대로면 그때 다시 그린다.
 function askContent() {
   clearTimeout(contentTimer);
   const q = photoQ, my = ++contentRun;
-  if (contentQ !== q) { contentQ = ''; contentIds = new Set(); }
+  if (contentQ !== q) { contentQ = ''; contentIds = new Set(); contentHits = []; }
   if (!q || contentOff) return;
   contentTimer = setTimeout(async () => {
     try {
       const d = await gdContentFind(rt, q, {drive:gdUsable()}); // 기능 키가 없고 구글 드라이브를 못 쓰면 null(서버에 묻지 않음)
       if (!d || my !== contentRun || q !== photoQ) return;
       contentQ = q; contentIds = new Set(Array.isArray(d?.ids) ? d.ids.filter(id => typeof id === 'string') : []);
+      contentHits = Array.isArray(d?.items) ? d.items.map(gdriveToItem).filter(it => it && contentIds.has(it.gdId)) : [];
+      if (contentHits.length) remerge();
       if (contentIds.size) repaintShown();
+      if (wordKeys.size && contentHits.length) askWords({force:true}); // 걸린 구글 드라이브 사진 칸을 이제 안다
     } catch (e) {
       if (Number(e?.status) === 403) contentOff = true; // 서버가 이 작업공간을 허용하지 않음 — 이 화면에서는 다시 묻지 않는다.
     }
@@ -200,6 +252,8 @@ registerScreenFind('photos', {label:'사진에서 찾기', active:() => window.K
     if (q === photoQ && !again) return;
     photoQ = q;
     askContent();
+    askWords();
+    remerge(); // 지난 찾기로 더한 칸(withHits)을 버린다
     if (q && tab === 'calendar') { level = 'day'; setTab('all'); return; }
     if (q && tab === 'all' && level !== 'day') { level = 'day'; render(); return; }
     repaintShown();
@@ -238,6 +292,8 @@ const openSet = new Set();
 // FOLDER-나무새기준 ③: 폰 [폴더] 첫 화면 나무 — 펼친 폴더(열쇠 'o:원드라이브 id'·'p:폰 폴더 id'), 접은 상자, 폴더 안 처음 몇 장(열쇠 → {items, state}),
 // 맨 위 폴더만 보기(fxTopFocus), 두 손가락으로 그 폴더만 보기 전 화면 위치(fxBack). 모두 화면 메모리만(기기 저장 없음).
 const fxOpen = new Set(), fxInline = new Map();
+// PHOTO-폰폴더나무: 폰 경로 묶음 줄(사진이 직접 없는 중간 폴더)은 펼친 채 시작한다(안에 폴더만 있어 접혀 있으면 한 번 더 눌러야 지금까지 보이던 폴더가 보임). 접은 묶음만 기억(화면 메모리).
+const fxGroupShut = new Set();
 let fxTopFocus = false, fxBack = null;
 // [폴더] 폰 묶음(PHOTO-출처모든칩): pFolders(앱 folders 읽기, null = 아직, false = 옛 앱이라 없음), pAt(보는 폰 폴더 relative_path 또는 null), 그 폴더 사진 pItems.
 let pFolders = null, pFoldersFailed = '', pFoldersLoading = null, pAt = null, pFor = null, pItems = [], pNext = 0, pEnded = false, pLoading = null, pFailed = '';
@@ -254,6 +310,8 @@ const starSet = new Set(), starDay = new Map(), starBusy = new Set();
 let starsReady = null;
 const isStarred = item => starSet.has(starKey(item.source, item.key));
 const select = createSelectMode({layer:'photos-select', onBack:() => paintSelect()});
+// PHOTO-폰폴더나무·꾹끌기 C(P4): 사진 폴더 줄 꾹 누르기 = 그 폴더 고르기(메뉴는 ⋮로만). 열쇠 = fxKey('o'|'p'|'g', id). 사진 고르기와 따로(한쪽을 켜면 다른 쪽은 끔).
+const fsel = createSelectMode({layer:'photos-folder-select', onBack:() => paintFolderPick()});
 const thisMonth = () => { const p = seoulParts(new Date()); return {year:p.year, month:p.month}; };
 const current = r => r === run && owner === ownerScope(rt);
 const note = text => { noteEl.textContent = text || ''; };
@@ -512,9 +570,32 @@ function streamsNow() {
 function remerge() {
   const st = streamsNow();
   const m = mergeSources(st, listSort(), {floor:edge});
-  items = m.items.filter(it => !hidden.has(it.id)); ended = m.ended;
+  items = withHits(m.items.filter(it => !hidden.has(it.id))); ended = m.ended;
   if (m.items.length) edge = m.items[m.items.length - 1];
   return {...m, streams:st};
+}
+// S73-126 PHOTO-색인바로보이기(사용자 11/30 "이상한게 왜 안나올까"): 색인에 적힌 낱말로 찾아도 '받은 N장에는 맞는 사진이 없어요'.
+// 원인: 설명 색인(content-find)이 돌려준 구글 드라이브 사진 id를 받아 둔 칸(items)에만 표시했다 — 받은 칸은 최신부터 한 쪽씩이라
+// 옛 사진·아직 안 받은 구글 드라이브 사진은 색인에 걸려도 보이지 않았다. 고침: 서버가 걸린 사진 정보(items, 목록과 같은 모양)를 함께 주면
+// 찾는 동안 그 칸을 받은 칸에 더해 정렬 자리에 그린다(같은 id·원드라이브에 같은 사진이 있으면 빼고, 지운 칸 hidden도 뺌). 다음 쪽 받기는 늘지 않는다.
+// 출처 칩이 꺼져 있어도 더한다: 결정 장부 Q6의 찾기 범위는 '사진 목록(켠 폴더 안 내 사진)'이라 칩과 무관 — 켠 폴더 거르기는 서버가 한다.
+// 구글 드라이브를 쓸 수 없거나(권한 문제) 거르기가 별표·스크린샷이면(구글 드라이브를 섞지 않는 거르기) 더하지 않는다.
+// S73-129: 서버 찾기(찾는 말·앨범)로 걸린 사진(wordHits)도 같은 자리에서 더한다(거르기 ★·동영상·스크린샷은 칸마다 맞춰 봄).
+const passFilter = it => filter === 'all' || (filter === 'video' && it.video) || (filter === 'star' && isStarred(it)) || (filter === 'shot' && it.screenshot === true);
+function withHits(list) {
+  hitsAdded = 0;
+  if (!photoQ) return list;
+  const extra = [];
+  if (contentQ === photoQ && contentHits.length && gdUsable() && gdFilterOk()) extra.push(...contentHits.filter(it => filter !== 'video' || it.video));
+  if (wordHits.length) extra.push(...wordHits.filter(it => passFilter(it) && (it.source !== 'gdrive' || (gdUsable() && gdFilterOk()))));
+  if (!extra.length) return list;
+  const have = new Set(list.map(x => x.id)), od = list.filter(x => x.source === 'onedrive');
+  const odDup = od.length ? dupFinder(od) : () => false;
+  const add = [];
+  for (const it of extra) if (!have.has(it.id) && !hidden.has(it.id) && (it.source === 'onedrive' || !odDup(it))) { have.add(it.id); add.push(it); }
+  if (!add.length) return list;
+  hitsAdded = add.length;
+  return [...list, ...add].sort(sortCompare(listSort()));
 }
 // 한 출처의 다음 쪽.
 async function loadStream(source, alive) {
@@ -708,7 +789,8 @@ function srcNotes() {
   else { if (odNeed) out.push(gate()); out.push(gdLine); }
   return out.join('');
 }
-const cellLabel = (item, on) => `${dayHead(item.day)} ${item.video ? '동영상' : '사진'}${on ? ', 별표' : ''}${marks() && item.source !== 'onedrive' ? `, ${SOURCE_TEXT[item.source]}` : ''}${contentOnly(item) ? `, ${CONTENT_MARK_TEXT}` : ''}`;
+const cellLabel = (item, on) => `${dayHead(item.day)} ${item.video ? '동영상' : '사진'}${on ? ', 별표' : ''}${marks() && item.source !== 'onedrive' ? `, ${SOURCE_TEXT[item.source]}` : ''}${wordOnly(item) ? `, ${WORD_MARK_TEXT}` : contentOnly(item) ? `, ${CONTENT_MARK_TEXT}` : ''}`;
+const WORD_MARK_TEXT = '찾는 말로 찾음';
 const CONTENT_MARK_TEXT = '설명으로 찾음';
 const photoEl = (item, size, opts = {}) => (item.kind === 'phone' ? phone.element(item, size, opts)
   : item.kind === 'gdrive' ? gdPhotoElement(item, size, {...opts, rt, owner}) : odPhotoElement(item, size, {...opts, rt}));
@@ -725,7 +807,8 @@ function cell(item, i) {
   if (item.kept) b.dataset.photosKept = '';
   if (marks() || item.kept) { const m = document.createElement('span'); m.className = 'photos-src-mark'; m.dataset.src = item.source; m.setAttribute('aria-hidden', 'true'); m.innerHTML = MARK_SVG[item.source] || ''; b.append(m); b.classList.add('has-src'); }
   // S71-21: 이름이 아니라 설명 낱말로만 걸린 칸. 화면 읽기 프로그램은 칸 이름(cellLabel)으로 듣는다.
-  if (contentOnly(item)) { const c = document.createElement('span'); c.className = 'photos-content-mark'; c.dataset.photosContentMark = ''; c.setAttribute('aria-hidden', 'true'); c.title = CONTENT_MARK_TEXT; c.textContent = '설명'; b.append(c); }
+  if (wordOnly(item)) { const c = document.createElement('span'); c.className = 'photos-content-mark photos-word-mark'; c.dataset.photosWordMark = ''; c.setAttribute('aria-hidden', 'true'); c.title = WORD_MARK_TEXT; c.textContent = '찾는 말'; b.append(c); }
+  else if (contentOnly(item)) { const c = document.createElement('span'); c.className = 'photos-content-mark'; c.dataset.photosContentMark = ''; c.setAttribute('aria-hidden', 'true'); c.title = CONTENT_MARK_TEXT; c.textContent = '설명'; b.append(c); }
   return b;
 }
 function newGrid() {
@@ -822,22 +905,49 @@ function insertCells(list) {
 }
 function paintListEnd(list) {
   const counts = new Map();
-  for (const it of items) if (photoHit(it)) counts.set(it.day, (counts.get(it.day) || 0) + 1);
+  let shown = 0;
+  for (const it of items) if (photoHit(it)) { shown++; counts.set(it.day, (counts.get(it.day) || 0) + 1); }
   rendered = items.length; renderedIds = items.map(x => x.id);
   list.querySelectorAll('[data-photos-day]').forEach(h => { const n = h.querySelector('[data-photos-day-n]'); if (n) n.textContent = `· ${counts.get(h.dataset.photosDay) || 0}장`; });
   const foot = body.querySelector('[data-photos-foot]');
-  foot.innerHTML = failed ? failHtml({retry: 'data-photos-more', reason: failed})
-    : ended ? (items.length ? '' : filter === 'all' ? '사진이 없어요.' : `${FILTER_TEXT[filter]} 사진이 없어요.`) : waitHtml({rows:2, h:72});
+  foot.innerHTML = gridFootHtml({failed, retry:'data-photos-more', loading:!!loading, ended, got:items.length - hitsAdded, shown, found:{busy:wordBusy, more:wordMore},
+    nothing: filter === 'all' ? '사진이 없어요.' : `${FILTER_TEXT[filter]} 사진이 없어요.`});
   paintSize(); paintSelect(); paintRail(); paintNewest();
   const upEl = body.querySelector('[data-photos-up]');
   if (upEl && (!up || up.ended)) upEl.remove();
   else if (upEl) upEl.innerHTML = up.failed ? failHtml({retry:'data-photos-up-retry', reason:up.failed}) : '';
   watchFoot(foot); watchTop();
 }
+// S73-124 PHOTO-찾기끝(사용자 11/30 "사진 키워드 검색 안됨 무한 웨이팅"): 사진 격자 밑 줄은 모두 이 한 곳이 정한다([사진]·[폴더] 세 출처).
+// 찾기(photoQ)는 받아 둔 사진 안에서 거른다. 설명 색인 content-find에 걸린 사진은 받지 않았어도 더해 보인다(S73-126 withHits).
+// 원인: 밑 줄의 '기다림'·'없음'과 밑 줄이 보이면 다음 쪽 받기(IntersectionObserver)가 거르기 전 목록 기준이었다. 맞는 칸이 없으면 밑 줄이
+// 늘 화면 안이라 다음 쪽 받기가 끝없이 이어지며(사진 전체를 다 받을 때까지) 기다림만 보였고, 다 받아도 빈 칸(없음 글 없음)이었다.
+// 고침: 찾는 중에는 밑 줄이 보여도 저절로 받지 않고(watchFoot·watchTop·폴더 IO), 받은 장수 안 결과로 바로 끝낸다 — 맞는 칸이 없으면 '맞는 사진이 없어요'.
+// 더 옛날 사진은 [더 찾기]로 한 쪽씩(누른 동안만 기다림). 받다가 실패하면 실패 줄([다시]).
+const FIND_NONE = '맞는 사진이 없어요.';
+// nothing = 폴더·목록이 비었을 때 원래 글(이 고침 전과 같은 글, 밑 줄 안 글자라 공용 없음 부품의 <p>를 겹치지 않는다).
+// S73-129 Q7: [사진] 목록(found 있음)은 사진 전체에서 찾은 결과라 '받은 N장'·[더 찾기] 없이 서버 답을 기다리는 동안만 기다림, 그 뒤 '찾은 사진 N장'.
+// [폴더] 안 격자(found 없음)는 서버 찾기에 폴더 범위가 없어 아직 받은 칸 거르기 + [더 찾기] 그대로(설계 8절 밖, PR 범위 밖 발견사항).
+function gridFootHtml({failed, retry, loading, ended, got, shown, nothing, more, found = null}) {
+  if (failed) return failHtml({retry, reason:failed});
+  if (ended && !got && !shown && !(photoQ && found?.busy)) return nothing; // 찾기로 더한 칸(S73-126)만 보여도 '없음'이 아니다
+  if (photoQ && found) {
+    if (found.busy) return waitHtml({rows:1, h:72});
+    return shown ? esc(foundText(shown, found.more)) : FIND_NONE;
+  }
+  if (photoQ && !loading) {
+    const btn = ended ? '' : ` <button type="button" class="mini" ${more}>더 찾기</button>`;
+    if (shown) return btn ? `받은 ${got}장에서 찾았어요${btn}` : '';
+    return ended ? FIND_NONE : `받은 ${got}장에는 맞는 사진이 없어요${btn}`;
+  }
+  return ended ? '' : waitHtml({rows:2, h:72});
+}
+// 밑 줄 없이 한 번에 받는 격자(앨범 안·휴지통·앨범 목록): 찾는데 맞는 것이 없으면 한 줄.
+const findNoneHtml = (text = FIND_NONE) => emptyHtml(text, {attrs:'data-photos-find-none'});
 let io = null;
 function watchFoot(foot) {
   io?.disconnect();
-  if (ended || failed || tab !== 'all') return;
+  if (ended || failed || tab !== 'all' || photoQ) return;
   if (!('IntersectionObserver' in window)) { loadMore(); return; }
   io = new IntersectionObserver(entries => { if (entries.some(e => e.isIntersecting)) loadMore(); }, {rootMargin:'600px 0px'});
   io.observe(foot);
@@ -851,7 +961,7 @@ const UP_PAGES = 100; // 걸음 하나는 LOAD_STEP_MS 안(within)
 function watchTop() {
   upIo?.disconnect(); upIo = null;
   const el = body.querySelector('[data-photos-up]');
-  if (!el || !up || up.ended || !up.ready || up.failed || up.loading || tab !== 'all' || level !== 'day') return;
+  if (!el || !up || up.ended || !up.ready || up.failed || up.loading || tab !== 'all' || level !== 'day' || photoQ) return;
   if (!('IntersectionObserver' in window)) { loadUp(); return; }
   upIo = new IntersectionObserver(entries => { if (entries.some(e => e.isIntersecting)) loadUp(); }, {rootMargin:'600px 0px'});
   upIo.observe(el);
@@ -1139,7 +1249,7 @@ async function renderTrash({reload = false} = {}) {
   }
   if (!trash) { body.innerHTML = `${phoneLine}<p class="photos-muted">휴지통을 읽지 못했어요: ${esc(trashFailed)} <button type="button" class="mini" data-photos-trash-retry>다시</button></p>`; return; }
   body.innerHTML = `${phoneLine}<p class="photos-muted photos-top">30일 뒤 원드라이브 휴지통으로 가요${trash.length ? ' · <button type="button" class="mini" data-photos-purge-all>모두 비우기</button>' : ''}</p>${trash.length ? '' : emptyHtml()}`;
-  if (trash.length) { const grid = newGrid(); trash.forEach((item, i) => { if (!photoHit(item)) return; const b = cell(item, i); b.dataset.photosTrash = ''; grid.append(b); }); body.append(grid); }
+  if (trash.length) { const grid = newGrid(); trash.forEach((item, i) => { if (!photoHit(item)) return; const b = cell(item, i); b.dataset.photosTrash = ''; grid.append(b); }); body.append(grid); if (!grid.childElementCount) body.insertAdjacentHTML('beforeend', findNoneHtml()); }
   paintSize(); paintSelect();
 }
 // FILES-다시그리기메뉴자리: 뒤에서 목록·폴더·앨범을 다시 그려도 열린 ⋯ 메뉴(폴더·폰 폴더·구글 드라이브 폴더·사진·앨범)는 닫지 않고
@@ -1261,8 +1371,9 @@ function paintStars() {
 // ---- 빠른 이동 막대(오른쪽 끝, [사진]에서 달이 둘 이상일 때) ----
 // PHOTO-연도막대겹침(S49-45): 막대는 위 두 줄(보기 칩·출처 버튼 줄) 아래부터 시작하고, 연도 글자는 겹치지 않는 해만 보인다.
 // 삼성·아이폰 갤러리처럼 스크롤하면 손잡이가 나타나 잠시 뒤 사라지고(PC는 마우스를 대면), 끌면 옆에 '2025년 10월' 말풍선이 뜨며 놓으면 그 달로 간다.
-// 손잡이·막대는 누르는 폭 44px 이상(CSS), 이 막대 위에서는 아래 사진이 열리지 않는다(막대가 위에서 받는다).
-const RAIL_THUMB_H = 44, RAIL_AWAKE_MS = 1800;
+// S73-128 PHOTO-막대누르기통과(표준 J4): 누르기를 받는 것은 깨어 있는 손잡이(누르는 영역 폭 64px·높이 44px+위아래 12px)와 그 말풍선·가로 줄뿐이다.
+// 막대 빈 곳·연도 글자·숨은 막대는 누르기를 받지 않아 아래 사진이 열린다(삼성·아이폰 갤러리). 손잡이는 꾹 눌러 잡고 끌어야 건너뛰고, 짧게 한 번 누르면 그 아래 사진이 열린다.
+const RAIL_THUMB_H = 44, RAIL_AWAKE_MS = 1800, RAIL_MOVE_PX = 6;
 let railSleepT = 0, railHover = false;
 function railWake(ms = RAIL_AWAKE_MS) {
   if (rail.hidden) return;
@@ -1286,7 +1397,7 @@ function paintRail() {
   const on = tab === 'all' && level === 'day' && anyUse() && bar.length > 1 && !select.active && listSort() === DEFAULT_SORT;
   rail.hidden = !on;
   rail.querySelectorAll('.photos-rail-year').forEach(el => el.remove());
-  if (!on) { railStop(); rail.classList.remove('is-awake'); markOff(); return; }
+  if (!on) { railStop(); railHover = false; rail.classList.remove('is-awake'); markOff(); return; }
   if (!railDrag) placeRail(); // 잡고 있는 동안은 막대 자리도 손가락 아래 그대로(놓은 뒤 다시 그릴 때 맞춘다)
   // PHOTO-연월이동 A: 막대 옆 연도 눈금(해마다 한 번, 그 해 가장 최근 달 자리). 눈금은 읽어 주는 말에서 뺀다. 겹치는 해는 생략(yearLabels).
   const h = rail.getBoundingClientRect().height;
@@ -1295,7 +1406,7 @@ function paintRail() {
   const at = bar.find(m => m.key === top) || bar[0];
   // 잡고 있는 동안 목록이 다시 그려져도(더 받기·달 눈금 도착·창 크기) 손잡이·말풍선은 손가락 자리 그대로 — 놓은 뒤에만 지금 달로.
   if (railDrag) railPoint({clientY:railDrag.y}); else railAt(bar.indexOf(at));
-  railWake(RAIL_AWAKE_MS + 700);
+  // 다시 그리기만으로는 손잡이를 깨우지 않는다(S73-128: 열자마자·더 받을 때마다 깨면 넘기기 전 오른쪽 줄 사진 누르기를 손잡이가 가로챘다).
 }
 // 손잡이를 막대 위 y(px)에 둔다(위·아래 끝에서 삐져나오지 않게). 위치 줄·연월 이름표는 손잡이 가운데 높이.
 const thumbTo = px => {
@@ -1333,30 +1444,67 @@ function showBubble(m, y) {
 const railPoint = e => {
   const m = railMonth(e.clientY); if (!m || !railDrag) return;
   if (m.key !== railDrag.key && railDrag.key) navigator.vibrate?.(6);
+  if (Math.abs(e.clientY - railDrag.y0) > RAIL_MOVE_PX) railDrag.moved = true;
   railDrag.key = m.key; railDrag.y = e.clientY; showBubble(m, e.clientY);
 };
+// S73-128 사용자 결정(11/30 23:28 "우측 월 바를 꾹 눌러 잡고 이동해야 이동하고 한번 툭 터치한 건 우측 열 사진 누른 걸로 인식해야", 표준 J4):
+// 손잡이(와 말풍선·가로 줄)는 누르는 순간 잡지 않는다. 사진 꾹 누르기와 같은 HOLD_MS 동안 누르고 있으면 그때 잡히고(railDrag), 그 뒤 끌어야 건너뛴다.
+// 그 전에 떼면(짧게 한 번 누르기) 그 자리 아래 사진을 누른 것으로 넘긴다(railTapThrough). 손가락이 그 전에 움직이면 잡지 않는다.
+// PC 마우스는 누른 채 끌기 시작(HOLD_MOVE 넘게)도 잡기로 본다 — 마우스로는 넘기기와 헷갈릴 일이 없다.
+let railPend = null, railAte = false;
+function railGrab(e) {
+  const p = railPend; railPend = null; if (p) clearTimeout(p.timer);
+  railAte = true; rail.setPointerCapture?.(e.pointerId);
+  railDrag = {key:'', y:e.clientY, y0:e.clientY, moved:false, id:e.pointerId};
+  rail.classList.add('is-drag'); navigator.vibrate?.(15); railPoint(e); railWake();
+}
+const railPendOff = () => { if (railPend) { clearTimeout(railPend.timer); railPend = null; } };
 rail.addEventListener('pointerdown', e => {
-  if (e.button > 0) return;
-  e.preventDefault(); rail.setPointerCapture?.(e.pointerId);
-  railDrag = {key:'', y:e.clientY, id:e.pointerId};
-  rail.classList.add('is-drag'); railPoint(e); railWake();
+  if (e.button > 0 || e.target === rail || railDrag) return; // 막대 자체는 누르기를 받지 않는다(CSS pointer-events:none) — 손잡이·말풍선·가로 줄만
+  if (!rail.classList.contains('is-awake') && !rail.matches(':focus-visible')) return;
+  railPendOff(); railAte = false; railWake();
+  const at = {pointerId:e.pointerId, clientX:e.clientX, clientY:e.clientY};
+  railPend = {id:e.pointerId, x:e.clientX, y:e.clientY, mouse:e.pointerType === 'mouse', timer:setTimeout(() => { if (railPend?.id === at.pointerId) railGrab(at); }, HOLD_MS)};
 });
 rail.addEventListener('pointermove', e => { if (railDrag && e.pointerId === railDrag.id) railPoint(e); });
+// 잡기 전(railPend)에는 포인터를 붙잡지 않으므로(짧은 누르기의 click이 손잡이에 오게) 움직임·떼기는 창에서 본다 — 마우스는 손잡이 밖으로 나가도 이어진다.
+window.addEventListener('pointermove', e => {
+  const p = railPend; if (!p || e.pointerId !== p.id || Math.hypot(e.clientX - p.x, e.clientY - p.y) <= HOLD_MOVE) return;
+  if (p.mouse) { railGrab({pointerId:p.id, clientX:p.x, clientY:p.y}); railPoint(e); } else railPendOff();
+}, {passive:true});
+for (const t of ['pointerup', 'pointercancel']) window.addEventListener(t, e => { if (railPend?.id === e.pointerId) railPendOff(); }, {passive:true});
+// 짧게 한 번 누르기: 손잡이 아래(막대 밖) 맨 위 것에 같은 자리 click을 넘긴다 — 사진 칸이면 그 사진이 열린다.
+function railTapThrough(e) {
+  const under = document.elementsFromPoint(e.clientX, e.clientY).find(el => !rail.contains(el));
+  under?.dispatchEvent(new MouseEvent('click', {bubbles:true, cancelable:true, view:window, clientX:e.clientX, clientY:e.clientY, screenX:e.screenX, screenY:e.screenY}));
+}
 // 놓으면(jump) 그 달로, 취소·잡기 풀림이면 그대로. 둘 다 그 뒤에야 기존 규칙대로 숨김 예약.
 function railStop(jump = false) {
   const m = railDrag; if (!m) return;
   railDrag = null; rail.classList.remove('is-drag');
   if (!rail.hidden) placeRail();
   if (rail.hasPointerCapture?.(m.id)) rail.releasePointerCapture(m.id);
-  markOn(); if (jump && m.key) jumpMonth(m.key); railWake();
+  markOn(); if (jump && m.moved && m.key) jumpMonth(m.key); railWake();
 }
 const railOwn = e => railDrag && e.pointerId === railDrag.id;
 rail.addEventListener('pointerup', e => { if (railOwn(e)) railStop(true); });
 rail.addEventListener('pointercancel', e => { if (railOwn(e)) railStop(); });
 rail.addEventListener('lostpointercapture', e => { if (railOwn(e)) railStop(); });
-rail.addEventListener('click', e => { e.preventDefault(); e.stopPropagation(); }); // 막대 위 누르기는 아래 사진을 열지 않는다
-rail.addEventListener('pointerenter', e => { if (e.pointerType !== 'mouse') return; railHover = true; railWake(); });
-rail.addEventListener('pointerleave', () => { railHover = false; railWake(); });
+rail.addEventListener('click', e => {
+  e.preventDefault(); e.stopPropagation();
+  if (railAte) { railAte = false; return; } // 꾹 눌러 잡았다 놓은 뒤의 click은 사진으로 가지 않는다
+  if (e.detail === 0) return; // 키보드(Enter·Space)로 막대를 누른 것은 넘기지 않는다
+  railTapThrough(e);
+});
+// PC(마우스): 막대 자리(잠들면 오른쪽 16px, 깨면 64px)에 마우스를 대면 깨어 있다. 막대가 누르기를 받지 않으므로 창 전체의 마우스 움직임으로 잰다.
+const railFine = matchMedia('(hover:hover) and (pointer:fine)');
+const railHoverSet = on => { if (on === railHover) return; railHover = on; railWake(); };
+window.addEventListener('pointermove', e => {
+  if (e.pointerType !== 'mouse' || rail.hidden || railDrag || !railFine.matches) return;
+  const r = rail.getBoundingClientRect();
+  railHoverSet(e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top - 12 && e.clientY <= r.bottom + 12);
+}, {passive:true});
+document.documentElement.addEventListener('mouseleave', () => railHoverSet(false));
 rail.addEventListener('focus', () => railWake(6000));
 // 스크롤하면 손잡이가 나타나고 지금 보는 달 자리로 간다.
 let railScrollRaf = 0;
@@ -1536,7 +1684,7 @@ function phoneEdited() {
 function runStripAct(id, item, btn) {
   switch (id) {
     case 'down': return downloadOne(item);
-    case 'diary': case 'basket': return sendItemsTo(id, [item], btn);
+    case 'diary': return sendItemsTo(id, [item], btn);
     case 'move': return openPick(btn, {kind:'photos', ids:[item.id]});
     case 'tag': return openPick(btn, {kind:'tag', items:[item]});
     case 'untag': return untagPicked([item]);
@@ -1557,6 +1705,8 @@ function openViewer(index, own = null) {
     caption:item => { descFetch(item); return descOf(item); },
     info:item => [['찍은 때', whenText(item)], ['파일', item.name], ['크기', item.width && item.height ? `${item.width} × ${item.height}` : ''], ['길이', durationLabel(item.duration_ms)], ['출처', SOURCE_TEXT[item.source] || '원드라이브']],
     original:item => (item.kind === 'phone' ? {} : {download:true}), download:downloadOne,
+    // PHOTO-정보위치: [정보] '위치' 줄(폰 폴더·원드라이브 폴더·구글 드라이브 폴더), 누르면 [폴더]에서 그 폴더.
+    location:photoLocation,
     // PHOTO-전체화면확대: 확대할 때 원본 해상도(폰 = 앱 다리 원본, 구글 = 서버 중계 원본, 원드라이브 = 받기 주소). 못 받으면 큰 그림 그대로.
     hires:hiresOf,
     editable, edit:item => editOne(item),
@@ -1577,9 +1727,58 @@ function openViewer(index, own = null) {
     },
     // PHOTO-크게보기메뉴통일(S49-23): 아래 줄 버튼은 고르기 줄과 같은 목록·같은 보이는 규칙(actAvail). 크게 보기에서는 지금 보는 1장을 고른 것으로 같은 동작을 부른다.
     // S50-31: 크게 보기 [편집 ▾]의 [정보수정]은 지금처럼 폰 사진만(원드라이브·드라이브 사진은 고르기 줄 [더보기]·우클릭 메뉴에서 — 크게 보기 칸을 늘리지 않음).
-    acts:{avail:(id, item) => (id === 'info' && item?.kind !== 'phone' ? {hidden:true} : actAvail(id, [item])), run:(id, item, btn) => runStripAct(id, item, btn)},
+    // S73-129: 크게 보기 [정보 수정]은 지금처럼 폰 앱 0.4.15(meta) 폰 사진만 — '찾는 말'은 고르기 줄 [메뉴]·우클릭의 [정보 수정]에서(크게 보기 칸을 늘리지 않음).
+    acts:{avail:(id, item) => (id === 'info' && (item?.kind !== 'phone' || !phone.canMeta()) ? {hidden:true} : actAvail(id, [item])), run:(id, item, btn) => runStripAct(id, item, btn)},
     errorText:error => (error?.message === 'phone_trash_refused' ? phoneTrashText(error.phoneTrash || '') : `삭제하지 못했어요: ${odErrorText(error)}`), onError:note,
     onClose:({starChanged, restore}) => { if (!own && starChanged && filter === 'star' && restore && shown === 'all') { setListFor('all', items.filter(isStarred)); paintList({full:true}); } }});
+}
+
+// ---- PHOTO-정보위치: 크게 보기 [정보] '위치' 줄 ----
+// 길은 이 화면이 이미 받은 자료로 만든다: 폰 = 사진의 relative_path, 원드라이브 = 폴더 나무(folders-tree, 없으면 한 번 읽음),
+// 구글 드라이브 = 폴더 층(folders, 모르는 위 폴더만 한 층씩 읽음). 모두 이 사람 연결로 이 사람 서버 함수만 부르고 메모리에만 둔다.
+function photoLocation(item) {
+  if (!item?.folder) return null;
+  if (item.kind === 'phone') {
+    const parts = phoneLocationParts(item.folder);
+    return parts.length ? {parts, open:() => openLocation(() => { if (phoneFolderOf(item.folder)) goPhoneFolder(item.folder); }, loadPhoneFolders())} : null;
+  }
+  if (item.kind === 'od') {
+    const make = t => { const parts = odLocationParts(t, item.folder, photoFolderTrail); return parts ? {parts, open:() => openLocation(() => goFolder(item.folder))} : {parts:[]}; };
+    return tree ? make(tree) : loadTree().then(t => (t ? make(t) : null));
+  }
+  if (item.kind === 'gdrive') return gdLocation(item.folder).then(chain => (chain ? {parts:gdLocationParts(chain.map(x => x.name)), open:() => openLocation(() => goGdFolder(item.folder), gdLoadChain(chain))} : null));
+  return null;
+}
+// 구글 드라이브 폴더 id → 맨 위 바로 아래부터 그 폴더까지 [{id, name}]. 맨 위 층을 먼저 알고, 그 층에 닿을 때까지 위로 한 층씩(최대 20층). 못 닿으면 null.
+const gdChains = new Map();
+function gdLocation(folderId) {
+  if (gdChains.has(folderId)) return gdChains.get(folderId);
+  const p = (async () => {
+    const top = await gdLoadLevel(GDRIVE_TOP);
+    if (!top) return null;
+    const inTop = id => top.folders.find(f => f.id === id) || null;
+    const chain = [];
+    for (let id = folderId, n = 0; id && n < 20; n++) {
+      const t = inTop(id);
+      if (t) { chain.unshift({id, name:t.name}); return chain; }
+      const lv = await gdLoadLevel(id);
+      if (!lv || !lv.up) return null;
+      chain.unshift({id, name:lv.name});
+      id = lv.up;
+    }
+    return null;
+  })().catch(() => null);
+  gdChains.set(folderId, p);
+  p.then(v => { if (!v) gdChains.delete(folderId); });
+  return p;
+}
+// 폴더를 열기 전 그 폴더의 위 층들을 읽어 둔다(나무가 그 폴더를 찾고 위 폴더를 펼칠 수 있게).
+const gdLoadChain = chain => Promise.all(chain.slice(0, -1).map(x => gdLoadLevel(x.id)));
+// 크게 보기는 photo-strip이 닫았다. [폴더] 칩으로 가서(필요한 자료를 기다린 뒤) 그 폴더를 연다.
+async function openLocation(go, ready = null) {
+  if (tab !== 'folders') setTab('folders');
+  try { await ready; } catch { /* 못 읽으면 폴더 목록 그대로 */ }
+  if (tab === 'folders') { if (!tree) await loadTree(); go(); }
 }
 
 // 확대용 원본 그림 주소(메모리에만). 구글 드라이브는 받은 바이트의 메모리 주소라 크게 보기가 다 쓰면 놓는다(revoke).
@@ -1615,7 +1814,7 @@ function actAvail(id, group, on = true) {
     case 'restore': return {hidden: !(on && !inTrash && phone.canRestore() && group.some(x => x.kept)), disabled: busy || restoring};
     case 'rename': return {hidden: !(on && group.length === 1 && group[0].kind === 'gdrive'), disabled: busy || !gdUsable(), ...off('rename', !gdUsable())};
     case 'star': case 'down': return {disabled: none};
-    case 'share': return {disabled: none}; // PHOTO-아래줄정돈: [공유 ▾] 메뉴에 받기·일기·업데이트가 있어 늘 보인다
+    case 'share': return {disabled: none}; // PHOTO-아래줄정돈: [공유 ▾] 메뉴에 받기·일기가 있어 늘 보인다
     case 'move': { const blocked = !group.some(ownable); return {disabled: none || busy || blocked, ...off('move', blocked)}; }
     case 'tag': return {disabled: none || busy};
     case 'info': return {hidden: !(on && canInfo(group)), disabled: none || busy};
@@ -1677,7 +1876,7 @@ function paintSelect() {
   if (rail) paintRail();
 }
 const pickedItems = () => shownList().filter(x => select.has(x.id));
-function startSelect(item) { select.start([item.id], item.id); paintSelect(); }
+function startSelect(item) { if (fsel.stop()) paintFolderPick(); select.start([item.id], item.id); paintSelect(); }
 async function starPicked() {
   const all = pickedItems(), can = all.filter(x => x.kind !== 'gdrive');
   if (!can.length) { notify('구글 드라이브 사진은 아직 별표를 못 해요.'); return; }
@@ -1721,18 +1920,14 @@ async function itemFile(item) {
   const blob = item.kind === 'phone' ? await phone.blob(item, 'large') : item.kind === 'gdrive' ? await gdThumbBlob(rt, item.gdId, 'large') : await odPhotoBlob(rt, item.id, 'large');
   return blob ? photoFile(blob, shareFileName(item, blob.type)) : null;
 }
-// S48-56 PHOTO-업데이트·일기로(요청함 11/03 00:36·10:46): 사진(동영상 빼고 20장까지) → [일기에 넣기] 찍은 날 일기(여러 날이면 날별로, 먼저 표로 묻기)
-// 또는 [업데이트로 보내기] 사진만 든 업데이트 하나. 사진 원본·이 화면은 그대로(복사). 저장 길은 일기(diary-send.js)·정리함(share-menu.js putInBasket) 것 그대로.
+// S48-56 PHOTO-업데이트·일기로(요청함 11/03 00:36·10:46): 사진(동영상 빼고 20장까지) → [일기에 넣기] 찍은 날 일기(여러 날이면 날별로, 먼저 표로 묻기).
+// 사진 원본·이 화면은 그대로(복사). 저장 길은 일기(diary-send.js). SHARE-노트로(2026-11-28): 옛 [업데이트로 보내기](잊지 말기)는 없앴다.
 // S49-9 PHOTO-보낸뒤선택풀기(요청함 11/03 17:07): 고른 사진에서 보냈으면(fromPick) 다 들어간 뒤 고르기를 끝내고 알림 한 줄
-// ('11.3 일기에 넣었어요 [일기 보기]' / '업데이트로 보냈어요'). 하나라도 못 넣으면 고른 것을 그대로 두고 [다시](못 넣은 장만 다시).
+// ('11.3 일기에 넣었어요 [일기 보기]'). 하나라도 못 넣으면 고른 것을 그대로 두고 [다시](못 넣은 장만 다시).
 // 크게 보기 한 장의 [공유] 메뉴도 같은 함수(그 한 장, 고르기와 상관없음).
 let sendBusy = false;
 const sendablePicked = () => pickedItems().filter(x => !x.video).slice(0, SHARE_MAX);
 function sendPickedTo(where, trigger) { return sendItemsTo(where, sendablePicked(), trigger, {fromPick:true}); }
-function openBasketView() {
-  if (photoStripOpen()) closePhotoStrip({restore:false});
-  window.KPTURouter?.go?.('basket', {source:'delegated'});
-}
 function openDiaryDay(day) {
   if (!day) return;
   requestDiaryDay(day);
@@ -1751,19 +1946,6 @@ async function sendItemsTo(where, list, trigger, {fromPick = false, ask = true} 
   sendBusy = true;
   try {
     notify('사진 받는 중…', {ms:30000});
-    if (where === 'basket') {
-      const got = await Promise.all(list.map(item => itemFile(item).catch(() => null)));
-      const files = got.filter(Boolean), missed = list.filter((_, i) => !got[i]);
-      if (!files.length) { notify('사진을 받지 못했어요. 잠시 뒤 다시 해 주세요.', {error:true, actions:[retry(list)]}); return; }
-      notify(SEND_NOTE.basketBusy, {ms:30000});
-      const {putInBasket} = await import('./share-menu.js');
-      try { await putInBasket(files); }
-      catch (error) { notify(error?.message || SEND_NOTE.basketFail, {error:true, ms:8000, actions:[retry(list)]}); return; }
-      if (missed.length) { notify(basketDoneText(files.length, list.length), {error:true, ms:8000, actions:[retry(missed)]}); return; }
-      release();
-      notify(basketDoneText(files.length), {ms:6000, actions:[{label:SEND_NOTE.basketOpen, run:({close}) => { close(); openBasketView(); }}]});
-      return;
-    }
     const done = [], missed = [], failedItems = [];
     for (const g of groups) {
       const got = await Promise.all(g.items.map(item => itemFile(item).catch(() => null)));
@@ -1785,10 +1967,10 @@ async function sendItemsTo(where, list, trigger, {fromPick = false, ask = true} 
 // [⇪ 공유]: 넓은 화면은 누른 자리 작은 메뉴(share-menu.js — 한 장이면 [사진 복사]도), 좁은 화면은 지금처럼 기기 공유 창.
 function shareButton(trigger) {
   const list = sendablePicked();
-  // PHOTO-아래줄정돈: [공유 ▾]는 좁은 화면(폰)도 항상 작은 메뉴(받기·일기에 넣기·업데이트로 보내기·다른 앱으로 공유). 동영상만 골랐으면 받기만.
+  // PHOTO-아래줄정돈: [공유 ▾]는 좁은 화면(폰)도 항상 작은 메뉴(받기·일기에 넣기·다른 앱으로 공유). 동영상만 골랐으면 받기만.
   if (!list.length) { if (pickedItems().length) shareFrom(trigger, {video:true, count:0, download:downloadPicked}, {wide:true}); return; }
   shareFrom(trigger, {count:list.length, getFiles:() => pickedFiles(list), native:canShare() ? sharePicked : null, download:downloadPicked,
-    diary:() => sendItemsTo('diary', list, trigger, {fromPick:true}), basket:() => sendItemsTo('basket', list, trigger, {fromPick:true})}, {wide:true});
+    diary:() => sendItemsTo('diary', list, trigger, {fromPick:true})}, {wide:true});
 }
 async function sharePicked() {
   const list = pickedItems().filter(x => !x.video).slice(0, SHARE_MAX);
@@ -2285,6 +2467,8 @@ function loadPhoneFolder(id) {
 // 폰 폴더 + 아직 사진을 옮겨 넣지 않은 새 폴더(이 화면 메모리만, 장수 0).
 const phoneFolderList = () => [...(pFolders || []), ...pPending.filter(x => !(pFolders || []).some(f => f.id === x.id))];
 const phoneFolderOf = id => phoneFolderList().find(f => f.id === id) || null;
+// 폰 나무 줄 하나(사진이 든 폴더 또는 경로에서 만든 묶음 줄 — PHOTO-폰폴더나무). ⋯ 메뉴·지우기·이름 바꾸기가 쓴다.
+const phoneNodeOf = id => phoneFolderOf(id) || (typeof id === 'string' && id !== PHONE_TREE_TOP ? phoneFolderTree(phoneFolderList()).folders.find(f => f.id === id) || null : null);
 // PHOTO-폴더스위치: 폰 폴더 줄도 원드라이브 줄과 같은 모양 [📁 이름 | 장수 | 스위치 | ⋯](스위치·⋯는 앱 0.4.1+).
 const phoneSwHtml = f => switchHtml('ph:' + f.id, f.name, !phoneOff.has(f.id)).replace('data-photos-fx-sw=', 'data-photos-pf-sw=');
 function phoneFolderRowHtml(f, {wide}) {
@@ -2359,6 +2543,25 @@ function fxInlineLoad(key, {quiet = false} = {}) {
 // 표지 = 그 폴더 처음 사진(펼쳤을 때 쓰는 '처음 몇 장'과 같은 읽기·같은 기억 fxInline). 한 번에 3개씩만 읽고, 읽은 뒤에는 그 카드의 표지 칸만 채운다.
 // 꺼 둔 폴더(흐리게)·빈 폴더는 읽지 않는다(회색 칸). 기기 저장 없음.
 const coverHtml = (key, load) => `<span class="photos-fx-cover" data-photos-cover="${esc(key)}"${load ? ' data-photos-cover-load="1"' : ''} aria-hidden="true"></span>`;
+// 사진이 직접 없는 카드(묶음·하위만 있는 폴더)의 표지 = 그 아래 첫 사진 있는 폴더의 처음 사진(같은 읽기·같은 기억). 그런 폴더도 없으면 회색 칸.
+function cardCoverHtml(kind, t, f, ok) {
+  const key = fxKey(kind, f.id);
+  if (!f.group && f.count !== 0) return coverHtml(key, ok(f)); // 장수를 모르는 폴더(null)도 지금처럼 직접 읽는다
+  const sub = firstCoverFolder(t, f.id, ok);
+  return sub ? coverHtml(fxKey(kind, sub.id), true) : coverHtml(key, false);
+}
+// 펼친 카드의 안(하위 폴더·처음 몇 장·'n장 더 보기')은 그 카드에 붙은 한 판(PHOTO-폰폴더나무 검증 1129, 원드라이브·폰 공통).
+// 카드 줄 아래 폭 전체 판이 그 카드 칸을 가리키는 꼭지(fx-col-n)와 같은 테두리로 묶인다. 줄은 그대로 상자 바로 아래 형제라 누르기·⋯·키보드 길은 같다.
+// rows: 문자열(카드·판 밖 줄) 또는 {h, g, col}(g = 카드 번호, col = 카드 칸 0~3).
+function fxCardJoin(rows) {
+  return rows.map((r, i) => {
+    if (typeof r === 'string') return r;
+    const prev = rows[i - 1], next = rows[i + 1];
+    const first = !(prev && typeof prev !== 'string' && prev.g === r.g), last = !(next && typeof next !== 'string' && next.g === r.g);
+    const cls = `photos-fx-kid fx-col-${r.col}${first ? ' fx-kid-first' : ''}${last ? ' fx-kid-last' : ''}`;
+    return /^<\w+[^>]*?\sclass="/.test(r.h) ? r.h.replace(/^(<\w+[^>]*?\sclass=")/, `$1${cls} `) : r.h.replace(/^<(\w+)/, `<$1 class="${cls}"`);
+  }).join('');
+}
 const cardWithSwitch = (row, sw) => (sw ? row.replace(/<\/div>$/, `${sw}</div>`) : row);
 // 마지막 칸 [+ 새 폴더]: 점선 칸(.photos-fx-newcard)은 틀이고, 그 안 단추는 줄 목록과 같은 단추 그대로다(단추 모양을 화면마다 따로 정하지 않음, UI-버튼6가지).
 const newCardHtml = html => (cardWide() && html ? `<div class="photos-fx-newcard">${html}</div>` : html);
@@ -2412,28 +2615,29 @@ function fxFillStrips() {
   }
 }
 function fxOdRowsHtml() {
-  const out = [], seen = new Set(), whole = !!tree?.whole, cards = cardWide();
-  const walk = (parent, depth) => {
-    for (const f of photoSubfolders(tree, parent)) {
-      if (seen.has(f.id) || depth > 200) continue;
-      seen.add(f.id);
-      const key = fxKey('o', f.id), kids = photoSubfolders(tree, f.id).length > 0, open = fxOpen.has(key);
-      // FOLD-넓은화면 C: 맨 위 단계 폴더는 카드(표지 칸 + 카드 안 스위치). 꺼 둔 폴더는 흐리게(스위치가 상태를 보여 '끔' 글자는 두지 않음).
-      const card = cards && depth === 0, isOff = whole && f.enabled === false;
-      // UI-폴더이름펼치기(명진 11/24 18:09): 빈 폴더도 그 자리에서 펼친다 — 펼친 표시 + 안에 '빈 폴더' 한 줄(들어가지 않음).
-      const empty = !kids && f.count === 0;
-      const row = ftFolderRowHtml({name:f.name, count:fxCount(f.count), countLabel:Number.isInteger(f.count) ? `사진 ${f.count}장` : '', depth, open, hasContent:kids || f.count !== 0 || open,
-        color:folderLook.color('od', f.id), off:card ? false : isOff, rowAttrs:{'data-photos-folder':f.id, 'data-ft-key':key}, mainAttrs:{'data-photos-ftog':key},
-        className:card ? `photos-fx-card${isOff ? ' ft-off' : ''}${whole ? ' has-sw' : ''}` : '', lead:card ? coverHtml(key, !isOff && f.count !== 0) : '',
-        more:{attrs:{'data-photos-fx-more':f.id}, label:`${f.name} 폴더 메뉴`, className:'nx-more'}});
-      out.push(card && whole ? cardWithSwitch(row, switchHtml(f.id, f.name, !isOff)) : row);
-      if (open && empty) out.push(ftEmptyRowHtml({depth:depth + 1, attrs:{'data-ft-parent':key}}));
-      else if (open) { walk(f.id, depth + 1); out.push(fxStripHtml(key, depth + 1, f.count)); }
-    }
-  };
-  walk(tree.top.id, 0);
-  return out.join('');
+  const rows = [], whole = !!tree?.whole, cards = cardWide();
+  let grp = null, nCard = 0;
+  const out = {push:h => rows.push(grp ? {h, ...grp} : h)};
+  walkFolderTree(tree, tree.top.id, (f, depth, kids) => {
+    const key = fxKey('o', f.id), open = fxOpen.has(key);
+    if (depth === 0) grp = null;
+    // FOLD-넓은화면 C: 맨 위 단계 폴더는 카드(표지 칸 + 카드 안 스위치). 꺼 둔 폴더는 흐리게(스위치가 상태를 보여 '끔' 글자는 두지 않음).
+    const card = cards && depth === 0, isOff = whole && f.enabled === false;
+    // UI-폴더이름펼치기(명진 11/24 18:09): 빈 폴더도 그 자리에서 펼친다 — 펼친 표시 + 안에 '빈 폴더' 한 줄(들어가지 않음).
+    const empty = !kids && f.count === 0;
+    const row = ftFolderRowHtml({name:f.name, count:fxCount(f.count), countLabel:Number.isInteger(f.count) ? `사진 ${f.count}장` : '', depth, open, hasContent:kids || f.count !== 0 || open,
+      color:folderLook.color('od', f.id), off:card ? false : isOff, rowAttrs:{'data-photos-folder':f.id, 'data-ft-key':key}, mainAttrs:{'data-photos-ftog':key},
+      className:card ? `photos-fx-card${isOff ? ' ft-off' : ''}${whole ? ' has-sw' : ''}` : '', lead:card ? cardCoverHtml('o', tree, f, x => !(whole && x.enabled === false)) : '',
+      more:{attrs:{'data-photos-fx-more':f.id}, label:`${f.name} 폴더 메뉴`, className:'nx-more'}});
+    out.push(card && whole ? cardWithSwitch(row, switchHtml(f.id, f.name, !isOff)) : row);
+    if (card) { if (open) grp = {g:nCard, col:nCard % 4}; nCard++; }
+    if (open && empty) { out.push(ftEmptyRowHtml({depth:depth + 1, attrs:{'data-ft-parent':key}})); return false; }
+    return open && (() => out.push(fxStripHtml(key, depth + 1, f.count)));
+  });
+  return fxCardJoin(rows);
 }
+// PHOTO-폰폴더나무(2026-11-29 사용자 "트리 모양 ㄱ"): 폰 폴더도 경로(relative_path)로 만든 나무를 원드라이브와 같은 걷기(walkFolderTree)·같은 줄로 그린다.
+// 사진이 직접 없는 중간 폴더(예: DCIM)는 경로에서 만든 묶음 줄 — 장수 비움, 펼치면 하위 폴더만(처음 몇 장 줄 없음), 스위치 없음. 옛 앱(경로 없는 id)은 한 층 그대로.
 function fxPhoneRowsHtml() {
   if (pFolders === false) return '';
   if (!pFolders) {
@@ -2441,17 +2645,25 @@ function fxPhoneRowsHtml() {
     const r = run; loadPhoneFolders().then(() => { if (current(r) && tab === 'folders') renderFolders(); });
     return waitHtml({rows:2, h:36});
   }
-  const list = phoneFolderList(), sw = phoneSw(), cards = cardWide();
+  const list = phoneFolderList(), sw = phoneSw(), cards = cardWide(), rows = [], ptree = phoneFolderTree(list);
+  let grp = null, nCard = 0;
+  const out = {push:h => rows.push(grp ? {h, ...grp} : h)};
   if (!list.length) return emptyHtml('폰 폴더 없음');
-  return list.map(f => {
-    const key = fxKey('p', f.id), open = fxOpen.has(key), more = true; // ⋯ 첫 줄 [이 폴더로 들어가기] — 폴더 이름 누르기는 펼치기·접기만(UI-폴더이름펼치기)
-    const canSw = sw && !f.pending, isOff = canSw && phoneOff.has(f.id);
-    const row = ftFolderRowHtml({name:f.name, count:fxCount(f.count), countLabel:Number.isInteger(f.count) ? `사진 ${f.count}장` : '', depth:0, open, hasContent:f.count !== 0 || open,
-      off:cards ? false : isOff, rowAttrs:{'data-photos-pf':f.id, 'data-ft-key':key}, mainAttrs:{'data-photos-ftog':key},
-      className:cards ? `photos-fx-card${isOff ? ' ft-off' : ''}${canSw ? ' has-sw' : ''}` : '', lead:cards ? coverHtml(key, !isOff && f.count !== 0 && !f.pending) : '',
-      more:more ? {attrs:{'data-photos-pf-more':f.id}, label:`${f.name} 폴더 메뉴`, className:'nx-more'} : null});
-    return (cards && canSw ? cardWithSwitch(row, phoneSwHtml(f)) : row) + (!open ? '' : f.count === 0 ? ftEmptyRowHtml({depth:1, attrs:{'data-ft-parent':key}}) : fxStripHtml(key, 1, f.count));
-  }).join('') + newCardHtml(phoneNewHtml());
+  walkFolderTree(ptree, PHONE_TREE_TOP, (f, depth, kids) => {
+    const key = fxKey('p', f.id), open = f.group ? !fxGroupShut.has(key) : fxOpen.has(key), card = cards && depth === 0;
+    if (depth === 0) grp = null; // ⋯ 첫 줄 [이 폴더로 들어가기] — 폴더 이름 누르기는 펼치기·접기만(UI-폴더이름펼치기)
+    const canSw = sw && !f.pending && !f.group, isOff = canSw && phoneOff.has(f.id);
+    const row = ftFolderRowHtml({name:f.name, count:f.group ? null : fxCount(f.count), countLabel:Number.isInteger(f.count) ? `사진 ${f.count}장` : '', depth, open, hasContent:kids || f.count !== 0 || open,
+      off:card ? false : isOff, rowAttrs:{'data-photos-pf':f.id, 'data-ft-key':key, ...(f.group ? {'data-photos-pf-group':'1'} : {})}, mainAttrs:{'data-photos-ftog':key},
+      className:card ? `photos-fx-card${isOff ? ' ft-off' : ''}${canSw ? ' has-sw' : ''}` : '', lead:card ? cardCoverHtml('p', ptree, f, x => !x.pending && !(sw && phoneOff.has(x.id))) : '',
+      more:{attrs:{'data-photos-pf-more':f.id}, label:`${f.name} 폴더 메뉴`, className:'nx-more'}});
+    out.push(card && canSw ? cardWithSwitch(row, phoneSwHtml(f)) : row);
+    if (card) { if (open) grp = {g:nCard, col:nCard % 4}; nCard++; }
+    if (!open) return false;
+    if (!kids && !f.group && f.count === 0) { out.push(ftEmptyRowHtml({depth:depth + 1, attrs:{'data-ft-parent':key}})); return false; }
+    return f.group ? true : () => out.push(fxStripHtml(key, depth + 1, f.count));
+  });
+  return fxCardJoin(rows) + newCardHtml(phoneNewHtml());
 }
 const fxBox = (src, head, body, tail = '') => ftBoxHtml({head, body, tail, collapsible:true, open:!boxShut('photos', src), toggleAttrs:{'data-photos-fxbox':src}, attrs:{'data-photos-box':src}, label:head.replace(/<[^>]+>/g, '')});
 function fxBoxesHtml(u) {
@@ -2509,7 +2721,7 @@ function fxFocusBox({steps = [], head, body}) {
 }
 const phoneFocusHtml = (f, rest) => fxFocusBox({steps:[{attr:'data-photos-pf-at', id:'phone', name:'폰'}], head:phoneHeadHtml(f), body:rest});
 // UI-폴더펼치면위로(S61-7): 폴더 화면은 통째로 다시 그린다 — PC 나무를 내려 둔 자리는 공용 부품(ftKeepPlace)이 지킨다.
-function renderFolders() { return keepPhotoMenus(() => ftKeepPlace(body, () => renderFoldersNow())); }
+function renderFolders() { const out = keepPhotoMenus(() => ftKeepPlace(body, () => renderFoldersNow())); paintFolderPick(); return out; }
 function renderFoldersNow() {
   io?.disconnect();
   const g = listGate();
@@ -2597,11 +2809,14 @@ function paintPhoneFolderGridNow() {
   if (pFor !== pAt) loadPhoneFolder(pAt);
   box.replaceChildren();
   const list = pFor === pAt ? pItems : [];
-  if (list.length) { const grid = newGrid(); list.forEach((item, i) => { if (photoHit(item)) grid.append(cell(item, i)); }); box.append(grid); }
-  foot.innerHTML = pFor === pAt && pFailed ? failHtml({retry:'data-photos-pf-again', reason:pFailed}) : pFor === pAt && pEnded ? (list.length ? '' : '이 폴더에 사진이 없어요.') : waitHtml({rows:2, h:72});
+  let shown = 0;
+  if (list.length) { const grid = newGrid(); list.forEach((item, i) => { if (photoHit(item)) { shown++; grid.append(cell(item, i)); } }); box.append(grid); }
+  const mine = pFor === pAt;
+  foot.innerHTML = gridFootHtml({failed:mine ? pFailed : '', retry:'data-photos-pf-again', loading:!mine || !!pLoading, ended:mine && pEnded, got:list.length, shown,
+    nothing:'이 폴더에 사진이 없어요.', more:'data-photos-pf-find-more'});
   paintSize(); paintSelect();
   io?.disconnect();
-  if (pFor === pAt && !pEnded && !pFailed && !pLoading && 'IntersectionObserver' in window) {
+  if (mine && !pEnded && !pFailed && !pLoading && !photoQ && 'IntersectionObserver' in window) {
     io = new IntersectionObserver(entries => { if (entries.some(e => e.isIntersecting)) loadPhoneFolder(pAt); }, {rootMargin:'600px 0px'});
     io.observe(foot);
   }
@@ -2640,11 +2855,14 @@ function paintFolderGridNow() {
   if (!box) return;
   box.replaceChildren();
   const list = fFor === at ? fItems : [];
-  if (list.length) { const grid = newGrid(); list.forEach((item, i) => { if (!photoHit(item)) return; const c = cell(item, i); c.draggable = treeWide(); grid.append(c); }); box.append(grid); }
-  foot.innerHTML = fFor === at && fFailed ? failHtml({retry:'data-photos-fx-again', reason:fFailed}) : fFor === at && fEnded ? (list.length ? '' : '이 폴더에 바로 든 사진이 없어요.') : waitHtml({rows:2, h:72});
+  let shown = 0;
+  if (list.length) { const grid = newGrid(); list.forEach((item, i) => { if (!photoHit(item)) return; shown++; const c = cell(item, i); c.draggable = treeWide(); grid.append(c); }); box.append(grid); }
+  const mine = fFor === at;
+  foot.innerHTML = gridFootHtml({failed:mine ? fFailed : '', retry:'data-photos-fx-again', loading:!mine || !!fLoading, ended:mine && fEnded, got:list.length, shown,
+    nothing:'이 폴더에 바로 든 사진이 없어요.', more:'data-photos-fx-find-more'});
   paintSize(); paintSelect();
   io?.disconnect();
-  if (fFor === at && !fEnded && !fFailed && 'IntersectionObserver' in window) {
+  if (mine && !fEnded && !fFailed && !photoQ && 'IntersectionObserver' in window) {
     io = new IntersectionObserver(entries => { if (entries.some(e => e.isIntersecting)) loadFolder(at); }, {rootMargin:'600px 0px'});
     io.observe(foot);
   }
@@ -2716,7 +2934,7 @@ function togglePhoneFolder(id) {
   if (tab === 'folders') renderFolders();
 }
 // PHOTO-폴더스위치 ③: 폰 폴더 바꾸기(앱 0.4.1+). 처음 한 번 '미디어 관리 허용' 안내(켜 두면 매번 묻지 않음, 안 켜면 바꿀 때마다 폰이 확인 창).
-async function phoneOpGo(anchor, op, done, after = null) {
+async function phoneOpGo(anchor, op, done, after = null, undo = null) {
   if (busy || !phoneOps()) return null;
   if (!phone.state().manage && !manageAsked) {
     manageAsked = true;
@@ -2725,7 +2943,8 @@ async function phoneOpGo(anchor, op, done, after = null) {
   busy = true; paintSelect();
   let res;
   try { res = await phone.folderOp(op); } finally { busy = false; }
-  notify(phoneOpText(res, done(res)), {error:!res.ok});
+  const back = res.ok && undo ? undo(res) : null;
+  notify(phoneOpText(res, done(res)), {error:!res.ok, ...(back ? {ms:UNDO_MS, ...back} : {})});
   if (res.ok) after?.(res);
   if (res.ok) { pFolders = null; pFor = null; pItems = []; resetList(); calData.clear(); phStarItems = null; aFor = null; await loadPhoneFolders(true); }
   if (tab === 'folders') renderFolders(); else render();
@@ -2750,7 +2969,7 @@ function followPhone(from, to) {
   else if (known) savePhoneKnown(known);
 }
 async function renamePhoneFolder(anchor, id) {
-  const f = phoneFolderOf(id); if (!f || !isPhoneMovable(id)) return notify('이 폴더는 이름을 바꿀 수 없어요(DCIM·Pictures 아래만).', {error:true});
+  const f = phoneNodeOf(id); if (!f || !isPhoneMovable(id)) return notify('이 폴더는 이름을 바꿀 수 없어요(DCIM·Pictures 아래만).', {error:true});
   const raw = await askName('폰 폴더 이름', f.name); if (raw === null) return;
   const name = cleanPhoneName(raw), to = name ? renamedPhonePath(id, name) : '';
   if (!to) return notify('폴더 이름을 확인해 주세요(1~60자, / \\ 없이).', {error:true});
@@ -2760,17 +2979,26 @@ async function renamePhoneFolder(anchor, id) {
 }
 async function movePhoneFolder(anchor, id, into) {
   const to = movedPhonePath(id, into); if (!to || !isPhoneMovable(id)) return;
-  await phoneOpGo(anchor, {op:'movefolder', from:id, into}, r => `폴더를 옮겼어요(${r.count}장)`, r => followPhone(id, r.path || to));
+  // 되돌리기 알림은 원드라이브 폴더 옮기기와 같게: 새 자리 폴더를 원래 상위로 같은 길(movefolder)로 다시 옮긴다(폰이 다시 확인 창을 띄울 수 있음).
+  const from = phoneParent(id), name = phoneNodeOf(id)?.name || phoneLeaf(id);
+  await phoneOpGo(anchor, {op:'movefolder', from:id, into}, r => `폴더를 옮겼어요(${r.count}장)`, r => followPhone(id, r.path || to),
+    r => ({label:`폴더 옮기기 '${name}'`, undo:async () => {
+      const now = r.path || to, res = await phone.folderOp({op:'movefolder', from:now, into:from});
+      if (!res.ok) return {status:'failed', message:phoneOpText(res, '')};
+      followPhone(now, movedPhonePath(now, from) || id);
+      pFolders = null; pFor = null; pItems = []; resetList(); await loadPhoneFolders(true); if (tab === 'folders') renderFolders();
+      return {status:'restored'};
+    }}));
 }
 async function trashPhoneFolder(anchor, id) {
-  const f = phoneFolderOf(id); if (!f) return;
+  const f = phoneNodeOf(id); if (!f) return;
   if (f.pending) { pPending = pPending.filter(x => x.id !== id); if (pAt === id) pAt = null; return renderFolders(); }
   if (!isPhoneTrashable(id)) return notify('이 폴더는 삭제할 수 없어요.', {error:true});
   // S52-06: 폴더째 지우기는 한 장씩 고를 수 없고 폴더 안 사진의 원드라이브 백업을 미리 확인하지 않으므로, 늘 체크해야만 지운다.
   // (S71-25 PHOTO-정리삭제: 예전에는 [정리]가 읽어 둔 폰 사진으로 백업 없음 수를 셌다 — 그 기능을 지워 여기서는 늘 '확인하지 못함'.)
   const check = {label:'백업을 확인하지 못한 채로 삭제', checked:false};
   const how = '원드라이브 백업 여부를 확인하지 못했어요';
-  if (!await askConfirm(anchor, {text:`'${f.name}' 폴더를 삭제할까요?`, note:`안의 사진 ${f.count}장(하위 폴더 포함)이 폰 휴지통으로 가요(갤러리 앱에서 30일 안에 되살림) · ${how}`, ok:'삭제', danger:true, check, needCheck:true})) return;
+  if (!await askConfirm(anchor, {text:`'${f.name}' 폴더를 삭제할까요?`, note:`안의 사진 ${phoneTreeTotal(phoneFolderList(), id)}장(하위 폴더 포함)이 폰 휴지통으로 가요(갤러리 앱에서 30일 안에 되살림) · ${how}`, ok:'삭제', danger:true, check, needCheck:true})) return;
   await phoneOpGo(anchor, {op:'trashfolder', from:id}, r => `폴더를 삭제했어요(${r.count}장 폰 휴지통)`, () => followPhone(id, null));
 }
 async function movePhonePhotos(anchor, list, to) {
@@ -2866,13 +3094,17 @@ function afterMove(ids, target) {
   if (tab === 'folders') renderFolders(); else if (tab === 'albums') renderAlbums(); else render();
 }
 function folderClick(b) {
+  // P4: 폴더 고르기 중 폴더 줄 누르기 = 그 폴더 고르기·풀기(펼치기·들어가기 아님). ⋮·스위치는 그대로.
+  if (fsel.active && b.matches('.ft-main')) { const key = folderRowKey(b.closest(FOLDER_ROW)); if (key) { fsel.toggle([key]); if (!fsel.size) fsel.stop(); paintFolderPick(); return true; } }
   // FOLDER-나무새기준 ③: 폰 나무 — 펼치기·접기(줄 어디든), 상자 접기, 'n장 더 보기'(그 폴더만), [‹](나무로), 펼친 폴더의 작은 그림(크게 보기).
   if (b.matches('[data-photos-fx-inline-retry]')) { const k = b.closest('[data-photos-strip]')?.dataset.photosStrip; if (k) { fxInline.delete(k); renderFolders(); } return true; }
   if (b.matches('[data-photos-ftog]')) {
     // UI-폴더이름펼치기(명진 11/24 18:09): 폴더 이름 누르기 = 늘 그 자리 펼치기·접기(빈 폴더도 펼쳐 '빈 폴더' 한 줄). 그 폴더만 보기는 ⋯ 첫 줄 [이 폴더로 들어가기]만
     //  (전의 OPS-빠진일2차 1 '하위 없는 폴더 = 한 번에 그 폴더만'은 없앴다).
-    const k = b.dataset.photosFtog;
-    if (fxOpen.has(k)) fxOpen.delete(k); else fxOpen.add(k); renderFolders(); return true;
+    const k = b.dataset.photosFtog, shut = b.closest('[data-photos-pf-group]') ? fxGroupShut : null;
+    if (shut) { if (shut.has(k)) shut.delete(k); else shut.add(k); }
+    else if (fxOpen.has(k)) fxOpen.delete(k); else fxOpen.add(k);
+    renderFolders(); return true;
   }
   if (b.matches('[data-photos-fxbox]')) { toggleBoxShut('photos', b.dataset.photosFxbox); renderFolders(); return true; } // S52-14: 상자 접힘은 서버 view_prefs.box_shut(box-fold.js)
   if (b.matches('[data-photos-fx-focus]')) { fxFocus(b.dataset.photosFxFocus); return true; }
@@ -2895,6 +3127,7 @@ function folderClick(b) {
   if (b.matches('[data-photos-fx-new]')) { newFolder(treeWide() ? at || tree?.top?.id : at || tree?.top?.id); return true; }
   if (b.matches('[data-photos-fx-retry]')) { treeFailed = ''; renderFolders(); return true; }
   if (b.matches('[data-photos-fx-again]')) { fFailed = ''; paintFolderGrid(); loadFolder(at); return true; }
+  if (b.matches('[data-photos-fx-find-more]')) { loadFolder(at); paintFolderGrid(); return true; }
   if (b.matches('[data-photos-pf-open]')) { goPhoneFolder(b.dataset.photosPfOpen); return true; } // PC 나무 폰 저장소 폴더 줄 = 그 폴더(탐색기 나무 — S69-38)
   if (b.matches('[data-photos-pf-sw]')) { togglePhoneFolder(b.dataset.photosPfSw.slice(3)); return true; }
   if (b.matches('[data-photos-pf-more]')) { phoneFolderMenu.open(b); return true; }
@@ -2902,6 +3135,7 @@ function folderClick(b) {
   if (b.matches('[data-photos-pf-at]')) { select.stop(); pAt = null; renderFolders(); return true; }
   if (b.matches('[data-photos-pf-retry]')) { pFoldersFailed = ''; renderFolders(); return true; }
   if (b.matches('[data-photos-pf-again]')) { pFailed = ''; paintPhoneFolderGrid(); loadPhoneFolder(pAt); return true; }
+  if (b.matches('[data-photos-pf-find-more]')) { loadPhoneFolder(pAt); paintPhoneFolderGrid(); return true; }
   return false;
 }
 
@@ -3086,8 +3320,11 @@ function paintGdFolderGridNow() {
   if (gdAt === GDRIVE_TOP || !f?.enabled) { foot.textContent = ''; paintSelect(); return; }
   if (gdFFor !== gdAt) gdLoadFolderPhotos(gdAt);
   const list = gdFFor === gdAt ? gdFItems : [];
-  if (list.length) { const grid = newGrid(); list.forEach((item, i) => { if (photoHit(item)) grid.append(cell(item, i)); }); box.append(grid); }
-  foot.innerHTML = gdFFor === gdAt && gdFFailed ? failHtml({retry:'data-photos-gf-again', reason:gdFFailed}) : gdFFor === gdAt && !gdFLoading ? (list.length ? '' : '이 폴더에 바로 든 사진이 없어요.') : waitHtml({rows:2, h:72});
+  let shown = 0;
+  if (list.length) { const grid = newGrid(); list.forEach((item, i) => { if (photoHit(item)) { shown++; grid.append(cell(item, i)); } }); box.append(grid); }
+  const mine = gdFFor === gdAt; // 구글 드라이브 폴더는 한 번에 다 받는다(더 찾기 없음)
+  foot.innerHTML = gridFootHtml({failed:mine ? gdFFailed : '', retry:'data-photos-gf-again', loading:!mine || !!gdFLoading, ended:mine && !gdFLoading, got:list.length, shown,
+    nothing:'이 폴더에 바로 든 사진이 없어요.', more:''});
   paintSize(); paintSelect();
 }
 // 폴더 고르기(PC: 오른쪽 칸, 폰: 그 폴더 한 화면). 위 폴더들은 나무에서 펼친다. 'root' = 맨 위('구글 드라이브').
@@ -3205,7 +3442,28 @@ function loadTags(force = false) {
 // PHOTO-출처모든칩: 켜진 출처 사진만 세고 보인다(앨범 이름·담긴 항목은 그대로).
 const cards = () => albumCards(tags || [], links).map(c => albumForSources(c, useSrc()));
 const cardOf = id => cards().find(c => c.id === id) || null;
-// 앨범 사진: 그 앨범 사진 id를 서버 library(고른 id만, 500개씩)에 보내 색인에 있는 것만 최신순으로.
+// 고른 열쇠의 사진 칸(앨범·찾기 결과가 같이 씀): 원드라이브 = 서버 library(고른 id만, 500개씩) 색인에 있는 것, 폰 = 앱 다리 ids(이 폰에 있는 것만 —
+// 다른 폰·지운 사진은 빠진다). S53-3: 두 출처를 함께 받는다(차례로 기다리지 않음). gone() = 받는 중 화면이 바뀌어 버릴 때.
+async function itemsByKeys({onedrive = [], phone:phoneIds = []}, {sort:order = DEFAULT_SORT, gone = () => false} = {}) {
+  const odJob = (async () => {
+    const out = [];
+    for (const ids of chunks(ready() ? onedrive : [], STAR_CHUNK)) {
+      let cursor = null;
+      for (let guard = 0; guard < 50; guard++) {
+        const page = await odLibrary(rt, {filter:'star', starIds:ids, cursor, limit:200, sort:order});
+        if (gone()) return out;
+        out.push(...page.items); cursor = page.next;
+        if (!cursor) break;
+      }
+    }
+    return out;
+  })();
+  const phJob = (async () => (phoneUsable() && phoneIds.length ? phone.byIds(phoneIds, await hideArg()) : []))();
+  phJob.catch(() => {});
+  const [all, ph] = await Promise.all([odJob, phJob]);
+  return [...all.map(toItem), ...ph];
+}
+// 앨범 사진: 그 앨범 사진 id로 itemsByKeys, 최신순으로.
 async function loadAlbum(id) {
   const c = cardOf(id); if (!c) return;
   const r = run; aFor = id; aItems = []; aFailed = '';
@@ -3213,26 +3471,9 @@ async function loadAlbum(id) {
   const gone = () => { if (!current(r) || aFor !== id) { if (aFor === id) aFor = null; return true; } return false; };
   const mine = (async () => {
     try {
-      // S53-3: 원드라이브·폰 사진을 함께 받는다(차례로 기다리지 않음).
-      const odJob = (async () => {
-        const out = [];
-        for (const ids of chunks(ready() ? c.keys : [], STAR_CHUNK)) {
-          let cursor = null;
-          for (let guard = 0; guard < 50; guard++) {
-            const page = await odLibrary(rt, {filter:'star', starIds:ids, cursor, limit:200, sort});
-            if (gone()) return out;
-            out.push(...page.items); cursor = page.next;
-            if (!cursor) break;
-          }
-        }
-        return out;
-      })();
-      // 폰 사진(이 폰에 있는 것만 — 다른 폰·지운 사진은 빠진다).
-      const phJob = (async () => (phoneUsable() && c.phoneKeys.length ? phone.byIds(c.phoneKeys.map(phoneIdOfKey), await hideArg()) : []))();
-      phJob.catch(() => {});
-      const [all, ph] = await Promise.all([odJob, phJob]);
+      const got = await itemsByKeys({onedrive:c.keys, phone:c.phoneKeys.map(phoneIdOfKey)}, {sort, gone});
       if (gone()) return;
-      aItems = [...all.map(toItem), ...ph].sort(sortCompare(sort));
+      aItems = got.sort(sortCompare(sort));
     } catch (error) { if (current(r) && aFor === id) aFailed = readErrorText(error); }
     finally { if (aLoading === mine) aLoading = null; }
     if (current(r) && tab === 'albums' && album === id) renderAlbums();
@@ -3268,7 +3509,7 @@ function renderAlbumsNow() {
   if (!album) {
     const list = cards().filter(c => hitText(c.name)), view = albumView();
     paintTools();
-    body.innerHTML = `<div class="photos-albums" data-photos-albums data-view="${view}">${list.map(c => albumRowHtml(c, view)).join('')}</div>`;
+    body.innerHTML = `<div class="photos-albums" data-photos-albums data-view="${view}">${list.map(c => albumRowHtml(c, view)).join('')}</div>${photoQ && !list.length && cards().length ? findNoneHtml('맞는 앨범이 없어요.') : ''}`;
     for (const c of list) {
       const slot = body.querySelector(`[data-photos-album="${CSS.escape(c.id)}"] [data-photos-al-cover]`);
       if (slot && c.cover) slot.append(odPhotoElement({kind:'od', source:'onedrive', key:c.cover, id:c.cover, day:''}, 'small', {label:'', rt, retry:false}));
@@ -3285,6 +3526,7 @@ function renderAlbumsNow() {
   if (aFailed) { body.insertAdjacentHTML('beforeend', `<p class="photos-muted">사진을 읽지 못했어요: ${esc(aFailed)} <button type="button" class="mini" data-photos-al-retry>다시</button></p>`); return; }
   if (!aItems.length) { body.insertAdjacentHTML('beforeend', emptyHtml()); paintSelect(); return; }
   const grid = newGrid(); aItems.forEach((item, i) => { if (photoHit(item)) grid.append(cell(item, i)); }); body.append(grid);
+  if (!grid.childElementCount) body.insertAdjacentHTML('beforeend', findNoneHtml());
   paintSize(); paintSelect();
 }
 function syncAlbumLayer() {
@@ -3427,10 +3669,11 @@ const menuEnter = (kind, id, go) => (!treeWide() && fxTreeShown() ? fxFocus(fxKe
 const phoneFolderMenu = createAnchoredMenu({id:'photosPhoneFolderMenu', className:'od-link-menu', label:'폰 폴더 메뉴', historyKey:'kptuPhotosPhoneFolderMenu',
   key:t => t.dataset.photosPfMore || '',
   render:id => {
-    const f = phoneFolderOf(id), can = phoneOps() && !!f, mov = can && isPhoneMovable(id);
-    const sw = phoneSw() && f && !f.pending && !treeWide() ? menuBtn('data-pfm-sw', phoneOff.has(id) ? '켜기(사진에 보이기)' : '끄기(사진에 안 보이기)') : '';
+    const f = phoneNodeOf(id), can = phoneOps() && !!f, mov = can && isPhoneMovable(id);
+    const sw = phoneSw() && f && !f.pending && !f.group && !treeWide() ? menuBtn('data-pfm-sw', phoneOff.has(id) ? '켜기(사진에 보이기)' : '끄기(사진에 안 보이기)') : '';
     // UI-폴더누르기한규칙·UI-폴더이름펼치기(11/24): 폴더 줄에는 ⋯가 늘 있고 첫 줄이 들어가기(앱이 옛 판이면 이 항목 + 켜기·끄기뿐).
-    const enter = f ? menuBtn('data-pfm-enter', FOLDER_ENTER_LABEL) : '';
+    // 경로에서 만든 묶음 줄(사진이 직접 없음)은 들어갈 사진이 없어 들어가기·켜기·끄기가 없다(PHOTO-폰폴더나무).
+    const enter = f && !f.group ? menuBtn('data-pfm-enter', FOLDER_ENTER_LABEL) : '';
     if (!phoneOps()) return enter + sw;
     return [enter, sw, can ? menuBtn('data-pfm-new', '새 하위 폴더') : '', mov ? menuBtn('data-pfm-rename', '이름 바꾸기') : '', mov && !f.pending ? menuBtn('data-pfm-move', '옮기기…') : '',
       f ? delBtn('data-pfm-delete', folderDeleteOff('phone', {ops: phoneOps(), trashable: !!f.pending || isPhoneTrashable(id)})) : '', mov || !can ? '' : '<p class="od-link-status">DCIM·Pictures 아래 폴더만 이름·위치를 바꿀 수 있어요</p>'].join('');
@@ -3467,11 +3710,11 @@ const gdMenu = createAnchoredMenu({id:'photosGdMenu', className:'od-link-menu', 
     if (b.matches('[data-gdm-retry]')) return gdRetry();
     if (b.matches('[data-gdm-off]')) return toggleSourceName('gdrive');
   }});
-// S48-56: 사진 우클릭 메뉴의 [별표]·[공유]·[일기에 넣기]·[업데이트로 보내기](휴지통·동영상은 없음). 이름은 공용 목록(photo-menu-items.mjs) 하나.
+// S48-56: 사진 우클릭 메뉴의 [별표]·[공유]·[일기에 넣기](휴지통·동영상은 없음). 이름은 공용 목록(photo-menu-items.mjs) 하나.
 function sendMenuBtns(id) {
   const it = (shownList() || []).find(x => x.id === id);
   if (tab === 'trash' || !it || it.video) return [];
-  return [String(id).startsWith('gd:') ? '' : menuBtn('data-pm-star', PHOTO_ACT_TEXT.star), canShare() || wideShare() ? menuBtn('data-pm-share', PHOTO_ACT_TEXT.share) : '', menuBtn('data-pm-diary', PHOTO_ACT_TEXT.diary), menuBtn('data-pm-basket', PHOTO_ACT_TEXT.basket)];
+  return [String(id).startsWith('gd:') ? '' : menuBtn('data-pm-star', PHOTO_ACT_TEXT.star), canShare() || wideShare() ? menuBtn('data-pm-share', PHOTO_ACT_TEXT.share) : '', menuBtn('data-pm-diary', PHOTO_ACT_TEXT.diary)];
 }
 const photoMenu = createAnchoredMenu({id:'photosPhotoMenu', className:'od-link-menu', label:'사진 메뉴', historyKey:'kptuPhotosPhotoMenu',
   key:t => t.dataset.photosId || '',
@@ -3490,12 +3733,13 @@ const photoMenu = createAnchoredMenu({id:'photosPhotoMenu', className:'od-link-m
     // 고른 사진 위에서 연 메뉴는 고른 것 모두, 아니면 그 사진 하나.
     const group = select.active && select.has(it.id) ? pickedItems() : [it];
     if (b.matches('[data-pm-select]')) { if (!select.active) startSelect(it); else { select.add(it.id); paintSelect(); } return; }
-    // S48-56: 우클릭 [별표]·[공유]·[일기에 넣기]·[업데이트로 보내기] = 고른 사진 아래 줄과 같은 동작(고르지 않은 사진이면 그 한 장만 골라서).
-    if (b.matches('[data-pm-star],[data-pm-share],[data-pm-diary],[data-pm-basket]')) {
+    // S48-56: 우클릭 [별표]·[공유]·[일기에 넣기] = 고른 사진 아래 줄과 같은 동작(고르지 않은 사진이면 그 한 장만 골라서).
+    // SHARE-노트로(2026-11-28 사용자 결정): 사진 '업데이트로 보내기'(잊지 말기로 보냄)는 없앴다.
+    if (b.matches('[data-pm-star],[data-pm-share],[data-pm-diary]')) {
       if (!select.active || !select.has(it.id)) { select.stop(); select.start([it.id], it.id); paintSelect(); }
       if (b.matches('[data-pm-star]')) return starPicked();
       if (b.matches('[data-pm-share]')) return shareButton(trigger);
-      return sendPickedTo(b.matches('[data-pm-diary]') ? 'diary' : 'basket', trigger);
+      return sendPickedTo('diary', trigger);
     }
     if (b.matches('[data-pm-rename]')) return gdRenamePhoto(it);
     if (b.matches('[data-pm-move]')) return openPick(trigger, {kind:'photos', ids:group.map(x => x.id)});
@@ -3507,7 +3751,8 @@ const photoMenu = createAnchoredMenu({id:'photosPhotoMenu', className:'od-link-m
 // S48-60 PHOTO-정보고치기 → S49-18 PHOTO-정보수정버튼: 고른 사진 아래 줄 [정보수정](폰 사진, 앱 0.4.15+; ⋯ 메뉴는 없앰). PC 우클릭 사진 메뉴에도 같은 항목.
 // 고친 뒤 폰 목록을 새로 읽는다(찍은 시각이 바뀌면 순서가 바뀜).
 // S50-31 ②: 원드라이브(쓰기 권한 있을 때)·구글 드라이브(쓸 수 있을 때) 사진도 — PC에서도 보인다(폰 사진은 폰 앱 0.4.15+에서만). JPEG만 고치는 판단은 서버가 한다.
-const canInfo = list => tab !== 'trash' && list.some(x => (x.kind === 'phone' && phone.canMeta()) || (x.kind === 'od' && od.canDelete) || (x.kind === 'gdrive' && gdUsable()));
+// S73-129: '찾는 말'은 서버 표라 폰 앱 판·원드라이브 지우기 권한과 상관없이 모든 출처 사진에 연다(찍은 날·위치 줄만 그 조건).
+const canInfo = list => tab !== 'trash' && list.some(x => !!wordTarget(x) || (x.kind === 'phone' && phone.canMeta()) || (x.kind === 'od' && od.canDelete) || (x.kind === 'gdrive' && gdUsable()));
 // ---- S71-62 PHOTO-설명 ----
 const descAsked = new Set();
 // 크게 보기에서 처음 보는 구글 드라이브 사진의 설명을 한 번 읽는다(이 화면 메모리, 실패하면 다음에 다시).
@@ -3535,7 +3780,7 @@ function openDesc(trigger, group, mode) {
     .catch(() => notify('설명 창을 열지 못했어요. 잠시 뒤 다시 해 주세요.', {error:true}));
 }
 function openInfo(trigger, group) {
-  return void import('./photo-info-edit.js').then(m => m.openPhotoInfo(trigger, group, {phone, rt, onDone:() => {
+  return void import('./photo-info-edit.js').then(m => m.openPhotoInfo(trigger, group, {phone, rt, onWords:() => { if (photoQ) askWords({force:true}); }, onDone:() => {
     closePhotoStrip({restore:false}); // 크게 보기에서 고쳤으면 찍은 시각이 바뀌어 목록이 다시 읽히므로 닫는다(그림 편집과 같은 길)
     select.stop(); pFor = null; pItems = []; resetList(); calData.clear(); phStarItems = null; aFor = null; if (tab === 'folders') renderFolders(); else render();
   }}));
@@ -3698,22 +3943,126 @@ body.addEventListener('drop', e => {
   try { ids = JSON.parse(e.dataTransfer.getData(DRAG_TYPE) || '[]').filter(x => typeof x === 'string'); } catch { /* 모양이 다르면 놓지 않음 */ }
   if (ids.length) movePhotos(ids, row.dataset.photosFolder);
 });
-// 폰: 폴더 줄·앨범 카드를 꾹 누르면 그 ⋯ 메뉴(PC 우클릭과 같은 메뉴).
+// 폰: 앨범 카드를 꾹 누르면 그 ⋯ 메뉴(PC 우클릭과 같은 메뉴). 폴더 줄은 아래 folderTouch(고르기·끌어 옮기기).
 body.addEventListener('pointerdown', e => {
   if (e.pointerType !== 'touch' || !e.isPrimary || multiTouchActive()) return;
-  const row = e.target.closest?.('[data-photos-folder],[data-photos-pf],[data-photos-gf],[data-photos-album]'); if (!row || e.target.closest('.nx-more,.photos-album-more,.photos-fx-sw')) return;
+  // 폴더 줄 꾹 누르기는 고르기(P4, 아래 folderTouch) — 이 꾹 누르기 메뉴는 앨범 카드만 남는다.
+  const row = e.target.closest?.('[data-photos-album]'); if (!row || e.target.closest('.nx-more,.photos-album-more,.photos-fx-sw')) return;
   clearTimeout(rowHold?.timer);
   rowHold = {x:e.clientX, y:e.clientY, timer:setTimeout(() => {
     rowHold = null;
     const more = row.querySelector('.nx-more,.photos-album-more'); if (!more) return;
     ateClick = true; navigator.vibrate?.(12);
     const r = row.getBoundingClientRect(); window.KPTUContextMenu?.pinAt?.(more, r.left + Math.min(r.width / 2, 48), r.top + r.height / 2);
-    (row.dataset.photosFolder ? folderMenu : row.dataset.photosPf !== undefined ? phoneFolderMenu : row.dataset.photosGf !== undefined ? gdFolderMenu : albumMenu).open(more);
+    albumMenu.open(more);
   }, HOLD_MS)};
 });
 body.addEventListener('pointermove', e => { if (rowHold && Math.hypot(e.clientX - rowHold.x, e.clientY - rowHold.y) > HOLD_MOVE) { clearTimeout(rowHold.timer); rowHold = null; } });
 for (const t of ['pointerup', 'pointercancel']) body.addEventListener(t, () => { if (rowHold) { clearTimeout(rowHold.timer); rowHold = null; } });
 body.addEventListener('click', e => { if (ateClick && e.target.closest?.('[data-photos-folder],[data-photos-pf],[data-photos-gf],[data-photos-album]')) { ateClick = false; e.preventDefault(); e.stopPropagation(); } }, true);
+// ---- PHOTO-폰폴더나무·꾹끌기 C: 사진 폴더 줄(원드라이브·폰·구글 드라이브) 꾹 누르기 = 고르기(P4), 꾹 눌러 끌어 다른 폴더 줄에 놓기 = 그 안으로 옮기기(D5) ----
+// 손가락 부품은 [파일]·자료실과 같은 touch-drag.js(가장자리 굴림 D3·당겨서 새로고침 막기 P4a는 그 부품·phone-pull-refresh.js 한 곳).
+// 옮기기 저장은 지금 ⋮ '옮기기…'와 같은 길(moveFolder = 서버 folder-move, movePhoneFolder = 앱 다리 movefolder). 같은 출처 안에서만, 구글 드라이브 폴더는 옮기기가 없다.
+const FOLDER_ROW = '[data-photos-folder],[data-photos-pf],[data-photos-gf]';
+function folderRowKey(row) {
+  if (!row) return '';
+  if (row.dataset.photosFolder !== undefined) return fxKey('o', row.dataset.photosFolder);
+  if (row.dataset.photosPf !== undefined) return fxKey('p', row.dataset.photosPf);
+  if (row.dataset.photosGf !== undefined) return fxKey('g', row.dataset.photosGf);
+  return '';
+}
+const splitKey = key => { const i = key.indexOf(':'); return [key.slice(0, i), key.slice(i + 1)]; };
+const folderKeyName = key => {
+  const [k, id] = splitKey(key);
+  return (k === 'o' ? photoFolderById(tree, id)?.name : k === 'p' ? phoneNodeOf(id)?.name : gdFolderInfo(id)?.name) || '폴더';
+};
+// 그 폴더를 놓을 곳이 될 수 있나(같은 출처·자기와 자기 아래 아님·지금 상위 아님·그 출처가 폴더 옮기기를 함). 아니면 까닭 한 줄.
+function folderDropWhy(from, to) {
+  const [a, fid] = splitKey(from), [b, tid] = splitKey(to);
+  if (a !== b) return '같은 곳(원드라이브·폰·구글 드라이브) 안에서만 옮길 수 있어요.';
+  if (a === 'g') return '구글 드라이브 폴더는 여기서 옮길 수 없어요.';
+  if (fid === tid) return 'same';
+  if (a === 'o') {
+    if (!od.canDelete) return '바꾸려면 원드라이브를 다시 연결해 주세요.';
+    const f = photoFolderById(tree, fid); if (!f || fid === tree?.top?.id) return '이 폴더는 옮길 수 없어요.';
+    if (photoFolderSubtree(tree, fid).has(tid)) return '폴더를 자기 안으로 옮길 수 없어요.';
+    return f.parent_id === tid ? 'same' : '';
+  }
+  if (!phoneOps()) return '폰 폴더를 바꾸려면 앱 새 판이 필요해요.';
+  if (!isPhoneMovable(fid)) return '이 폴더는 옮길 수 없어요(DCIM·Pictures 아래만).';
+  if (phoneUnder(tid, fid)) return '폴더를 자기 안으로 옮길 수 없어요.';
+  if (phoneParent(fid) === tid) return 'same';
+  return isPhoneTarget(tid) && movedPhonePath(fid, tid) ? '' : '그 폴더로는 옮길 수 없어요(DCIM·Pictures 아래만).';
+}
+function paintFolderPick() {
+  const on = fsel.active && tab === 'folders';
+  if (fsel.active && tab !== 'folders') fsel.stop();
+  $('[data-photos-fsel]').hidden = !on; $('[data-photos-fact]').hidden = !on;
+  root.classList.toggle('is-folder-selecting', on);
+  body.querySelectorAll(FOLDER_ROW).forEach(r => { const k = folderRowKey(r); r.classList.toggle('ft-picked', on && fsel.has(k)); if (on) r.setAttribute('aria-selected', String(fsel.has(k))); else r.removeAttribute('aria-selected'); });
+  if (!on) return;
+  $('[data-photos-fsel-count]').textContent = `${fsel.size}개 선택됨`;
+  const keys = [...(fsel.items || [])], one = keys.length === 1 ? keys[0] : '', [k, id] = one ? splitKey(one) : ['', ''];
+  const node = k === 'p' ? phoneNodeOf(id) : null;
+  const enter = $('[data-photos-fact-enter]'), move = $('[data-photos-fact-move]'), sw = $('[data-photos-fact-sw]'), more = $('[data-photos-fact-more]');
+  enter.hidden = !one || (k === 'p' && node?.group);
+  move.hidden = !one || k === 'g' || (k === 'o' ? !od.canDelete || id === tree?.top?.id : !(phoneOps() && isPhoneMovable(id) && !node?.pending));
+  const swOn = k === 'o' ? tree?.whole && photoFolderById(tree, id)?.enabled !== false : k === 'p' ? !phoneOff.has(id) : gdFolderInfo(id)?.enabled !== false;
+  sw.hidden = !one || (k === 'o' ? !tree?.whole : k === 'p' ? !phoneSw() || !node || node.group || node.pending : !gdUsable());
+  sw.textContent = swOn ? '끄기' : '켜기';
+  more.hidden = !one;
+}
+function holdFolder(key) {
+  if (!key) return;
+  if (select.stop()) paintSelect();
+  fsel.hold([key]); paintFolderPick();
+}
+function folderActRun(b) {
+  const keys = [...(fsel.items || [])]; if (keys.length !== 1) return;
+  const [k, id] = splitKey(keys[0]);
+  const row = body.querySelector(`[data-photos-${k === 'o' ? 'folder' : k === 'p' ? 'pf' : 'gf'}="${CSS.escape(id)}"]`);
+  if (b.matches('[data-photos-fact-more]')) { const m = row?.querySelector('.nx-more'); if (m) (k === 'o' ? folderMenu : k === 'p' ? phoneFolderMenu : gdFolderMenu).open(m); return; }
+  fsel.stop(); paintFolderPick();
+  if (b.matches('[data-photos-fact-enter]')) return k === 'o' ? menuEnter('o', id, goFolder) : k === 'p' ? menuEnter('p', id, goPhoneFolder) : goGdFolder(id);
+  if (b.matches('[data-photos-fact-move]')) return openPick(b, {kind:k === 'o' ? 'folder' : 'phfolder', id});
+  if (b.matches('[data-photos-fact-sw]')) return k === 'o' ? toggleFolder(id) : k === 'p' ? togglePhoneFolder(id) : gdToggleFolder(id);
+}
+root.addEventListener('click', e => {
+  const b = e.target.closest?.('[data-photos-fsel-off],[data-photos-fact] button'); if (!b) return;
+  e.preventDefault(); e.stopPropagation();
+  if (b.matches('[data-photos-fsel-off]')) { fsel.stop(); paintFolderPick(); return; }
+  folderActRun(b);
+}, true);
+const dropMark = el => { body.querySelectorAll('.nx-drop').forEach(x => { if (x !== el) x.classList.remove('nx-drop'); }); el?.classList.add('nx-drop'); };
+const folderTouch = bindTouchDrag(body, {
+  enabled: () => tab === 'folders' && !busy,
+  pick: target => {
+    if (!target?.closest || target.closest('.nx-more,.photos-fx-sw,[role="switch"],.ft-tog')) return null;
+    const key = folderRowKey(target.closest(FOLDER_ROW));
+    if (!key) return null;
+    const [k, id] = splitKey(key);
+    if (k === 'o' && id === tree?.top?.id) return null;
+    ateClick = true;
+    return {key, label:folderKeyName(key)};
+  },
+  hold: item => holdFolder(item.key),
+  over: (item, el) => { const row = el?.closest?.(FOLDER_ROW), to = folderRowKey(row); dropMark(to && !folderDropWhy(item.key, to) ? row : null); },
+  drop: (item, el) => {
+    dropMark(null);
+    const to = folderRowKey(el?.closest?.(FOLDER_ROW)); if (!to) return;
+    const why = folderDropWhy(item.key, to);
+    if (why === 'same') return;
+    if (why) { notify(why); return; }
+    if (fsel.stop()) paintFolderPick();
+    const [k, fid] = splitKey(item.key), tid = splitKey(to)[1];
+    if (k === 'o') { fxOpen.add(fxKey('o', tid)); return moveFolder(fid, tid); }
+    fxOpen.add(fxKey('p', tid)); fxGroupShut.delete(fxKey('p', tid));
+    return movePhoneFolder(el.closest(FOLDER_ROW), fid, tid);
+  },
+  cancel: () => dropMark(null),
+});
+// 꾹 누르는 동안 폰 브라우저의 길게 누르기 메뉴(글자 고르기 등)를 막는다.
+body.addEventListener('contextmenu', e => { if (folderTouch.holding() && e.target.closest?.(FOLDER_ROW)) e.preventDefault(); });
 TREE_WIDE?.addEventListener?.('change', () => { if (tab === 'folders') renderFolders(); });
 CARD_WIDE?.addEventListener?.('change', () => { if (tab === 'folders') renderFolders(); }); // FOLD-넓은화면 C: 폴드를 접고 펼 때 줄 ↔ 카드
 
@@ -3725,7 +4074,7 @@ function closeSubLayers() {
 function setTab(nextTab, {fromBack = false} = {}) {
   nextTab = validTab(nextTab);
   if (nextTab === tab) return;
-  select.stop(); nameDone(null); closeZoomLayer();
+  select.stop(); if (fsel.stop()) paintFolderPick(); nameDone(null); closeZoomLayer();
   if (!fromBack) closeSubLayers(); else { folderLayer = null; albumLayer = null; }
   // [달력] → 날짜로 들어간 '그날 사진' 겹이 열린 채 다른 칩으로 가면 그 겹부터 닫는다(남은 기록 없이 [달력] 겹 위로).
   if (dayLayer && !fromBack) { const l = dayLayer; dayLayer = null; l.close(); }
@@ -3803,6 +4152,7 @@ root.addEventListener('click', event => {
   if (b.matches('[data-photos-name-cancel]')) return nameDone(null);
   if (b.matches('[data-photos-up-retry]')) { if (up) up.failed = ''; paintList(); return loadUp(); }
   if (b.matches('[data-photos-more]')) { failed = ''; paintList(); return loadMore(); }
+  // 찾기 밑 줄 [더 찾기]: 한 쪽 더(누른 동안만 기다림)
   if (b.matches('[data-photos-connect]')) return connectFromNone('onedrive');
   if (b.matches('[data-photos-folder]')) return settings.run(settings.startBrowse);
   if (b.matches('[data-photos-retry]')) return ensureOd(true).then(render);
@@ -3961,13 +4311,14 @@ window.addEventListener('kptu:session-changed', () => {
   descById.clear(); descAsked.clear();
   gd = {allowed:false, problem:'', foldersOn:0, checked:false}; gdItems = []; gdEnded = false; gdCursor = null; gdSyncAt = 0; gdLevels.clear(); gdLevelFailed.clear(); gdAt = null; gdFFor = null; gdFItems = []; gdClear();
   if (gdPlayUrl) { URL.revokeObjectURL(gdPlayUrl); gdPlayUrl = ''; }
-  fxInline.clear(); fxOpen.clear(); coverWait.length = 0; // 폴더 안 처음 몇 장·표지 기억은 그 사람 것이라 사람이 바뀌면 비운다
+  fxInline.clear(); fxOpen.clear(); fxGroupShut.clear(); coverWait.length = 0; // 폴더 안 처음 몇 장·표지 기억은 그 사람 것이라 사람이 바뀌면 비운다
+  gdChains.clear();
   tree = null; treeFailed = ''; at = null; fFor = null; fItems = []; openSet.clear(); tags = null; links = []; tagsFailed = ''; album = null; aFor = null; aItems = []; albumViewChosen = null; folderLayer = null; albumLayer = null; tabLayer = null; dayLayer = null; nameDone(null);
   h$('[data-photos-filter]').value = 'all'; body.replaceChildren(); odHost.replaceChildren();
 });
 window.KPTURouter?.on?.('photos', enter);
 // LOAD-끝있는불러오기: 앱이 다시 앞에 오거나 화면이 다시 보이면 실패한 [사진] 불러오기를 다시.
 onResume(() => { if (window.KPTURouter?.current === 'photos' && tab === 'all') retryStalled(); });
-window.KPTUPhotos = {refresh:() => { resetList(); trash = null; calData.clear(); tree = null; fFor = null; pFolders = null; pFor = null; tags = null; aFor = null; gdLevels.clear(); gdFFor = null; return Promise.all([ensureOd(true), ensureGd(true)]).then(() => { paintSources(); render(); }); }};
+window.KPTUPhotos = {refresh:() => { resetList(); trash = null; calData.clear(); tree = null; fFor = null; pFolders = null; pFor = null; tags = null; aFor = null; gdLevels.clear(); gdChains.clear(); gdFFor = null; return Promise.all([ensureOd(true), ensureGd(true)]).then(() => { paintSources(); render(); }); }};
 if (window.KPTURouter?.current === 'photos') enter();
 })();

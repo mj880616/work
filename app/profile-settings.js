@@ -18,13 +18,24 @@ const $=sel=>document.querySelector(sel);
 // 화면 하나에 한 장(data-ps-page)만 보이고, 어떤 장이 보일지는 이 파일의 show() 하나가 정한다(라우터의 sub와 같음).
 // 각 장 안은 지금처럼 각 모듈이 그리고 바로 서버에 저장한다(아래 load*). 맨 아래 큰 [저장]은 없다: 이름도 바꾸면 바로 저장.
 const PAGES=['name','home','push','backup','drive','mcp','account','status'];
-const PAGE_TITLE={name:'이름',home:'홈 칸',push:'알림 설정',backup:'내 기록 백업',drive:'구글 드라이브',mcp:'Claude 읽기 연결',account:'계정',status:'사용 현황'};
+const PAGE_TITLE={name:'이름',home:'홈 칸',push:'알림 설정',backup:'내 기록 백업',drive:'구글 드라이브',mcp:'Claude 연결',account:'계정',status:'사용 현황'};
 const titleOf=key=>PAGE_TITLE[key];
 // 모듈이 알려 주는 첫 화면 요약(오른쪽 회색 글). show=false면 그 줄을 그리지 않는다(드라이브 연결 없음·Claude 연결 행 없음·사용 현황 줄 없음 — 서버 답이 정함).
 // known=false: 아직 서버 답을 못 받음(그동안은 주소로 바로 연 그 장을 닫지 않는다).
 const summaries={drive:{show:false,text:'',known:false},mcp:{show:false,text:'',known:false},status:{show:false,text:'',known:false}};
 let sl=null,page='',entered=false;
 const slReady=import('./settings-list.mjs').then(m=>(sl=m));
+// NAV-프로필안수집(2026-11-29 19:59 사용자 "통화 텔레그램 소식은 아예 내 프로필을 누르면 나오게 하라는 말"): 묶음 '소식' 안 줄 [통화 ›][텔레그램 소식 ›].
+// 계정 메뉴(폰 [메뉴] 창·PC 계정 메뉴)에는 없고 여기에만 있다. 줄 목록은 메뉴 모델 한 곳(menu-model.mjs PROFILE_VIEWS)이 정하고,
+// 서버 허용 표(app_my_features)에 그 키가 있는 사람에게만 줄이 있다(숨김이 아니라 목록에서 빼기 — 화면·데이터는 서버가 같은 표로 거절).
+// feeds=null: 아직 기능 목록을 못 받음. 그동안 첫 화면을 그리지 않는다(받은 뒤 한 번에 — 묶음이 나중에 끼어들지 않게). 못 읽으면 빈 목록으로 그린다.
+let feeds=null;
+async function loadFeeds(){
+  try{
+    const [model,mine]=await Promise.all([import('./menu-model.mjs'),import('./my-features.js')]);
+    feeds=model.profileViews(await mine.myFeaturesOrNull(rt));
+  }catch{feeds=[]}
+}
 const pageHtml=key=>`<div class="sl-page ps-page" data-ps-page="${key}" hidden aria-label="${titleOf(key)}"><div class="sl-page-head"><button type="button" class="icon-btn sl-back" data-ps-back aria-label="뒤로">‹</button><h2 class="sl-page-title">${titleOf(key)}</h2></div>${pageBody(key)}</div>`;
 const pageBody=key=>PAGE_BODY[key]||'';
 const PAGE_BODY={
@@ -34,7 +45,7 @@ const PAGE_BODY={
   backup:'<div id="psBackupPanel"></div>',
   drive:'<div id="psDriveFoldersPanel"></div>',
   mcp:'<div id="psMcpReadPanel"></div>',
-  account:'<div id="psAccountPanel"><div class="ps-account-actions" data-ps-account-rows></div><div data-ps-widget></div><div data-ps-account-delete></div></div>',
+  account:'<div id="psAccountPanel"><div class="ps-account-actions" data-ps-account-rows></div><div data-ps-widget></div><div data-ps-phone-words></div><div data-ps-account-delete></div></div>',
   status:'<div class="ps-status" id="psStatusPanel"></div>',
 };
 function installView(){
@@ -43,13 +54,14 @@ function installView(){
 }
 // 첫 화면: 묶음별 한 줄 메뉴만. 요약은 각 모듈이 읽은 서버 값(onSummary).
 function renderRoot(){
-  const root=$('#psRoot');if(!root||!sl)return;
+  const root=$('#psRoot');if(!root||!sl||feeds===null)return;
   const nav=(key,sum)=>sl.navRow({label:titleOf(key),sum,attrs:{'data-ps-open':key}});
   const show=key=>summaries[key]?.show!==false;
   const text=key=>summaries[key]?.text||'';
   root.innerHTML=sl.groupHtml([nav('name',saved.name)])
     +sl.groupHtml([nav('home',text('home')),nav('push',text('push'))],{title:'앱'})
     +sl.groupHtml([nav('backup',text('backup')),show('drive')&&nav('drive',text('drive')),show('mcp')&&nav('mcp',text('mcp'))],{title:'자료'})
+    +sl.groupHtml(feeds.map(v=>sl.navRow({label:v.label,attrs:{'data-ps-goto':v.view}})),{title:'소식'})
     +sl.groupHtml([nav('account',''),show('status')&&nav('status','')]);
 }
 function setSummary(key,next){summaries[key]={show:next?.show!==false,text:String(next?.text||''),known:true};renderRoot();if(page===key&&summaries[key].show===false&&['drive','mcp','status'].includes(key))leavePage()}
@@ -82,7 +94,7 @@ const nameValue=()=>($('#psName')?.value||'').trim();
 const FIELDS=[['#psName','name']];
 async function load(){
   if(!user&&!(await context()))return false;
-  const profile=await api(`/rest/v1/app_profiles?user_id=eq.${user.id}&select=user_id,display_name&limit=1`);
+  const [profile]=await Promise.all([api(`/rest/v1/app_profiles?user_id=eq.${user.id}&select=user_id,display_name&limit=1`),loadFeeds()]);
   const p=profile?.[0]||{},next={name:p.display_name||user.user_metadata?.display_name||''};
   // 고치던 칸(서버 값과 달라진 칸)은 덮어쓰지 않는다. 고치지 않은 칸만 서버 값으로 맞춘다.
   for(const [id,key] of FIELDS){const el=$(id);if(el&&el.value.trim()===saved[key])el.value=next[key]}
@@ -116,10 +128,11 @@ const loadPush=()=>loadPart('push','#psPushPanel',host=>import('./phone-push-set
 const loadBackup=()=>loadPart('backup','#psBackupPanel',host=>import('./record-backup.js').then(m=>m.mountRecordBackup(host,{rt,onSummary:summaryTo('backup')})));
 // S69-41: '구글 드라이브' 장(앱이 쓰는 드라이브 폴더 + 열기 ↗)은 drive-folders-panel.js. 드라이브 연결이 없거나 읽기가 실패하면 첫 화면 줄이 없다.
 const loadDriveFolders=()=>loadPart('drive','#psDriveFoldersPanel',host=>import('./drive-folders-panel.js').then(m=>m.mountDriveFolders(host,{rt,account:()=>user?.email||'',onSummary:summaryTo('drive')})));
-// MCP-Claude읽기 M-5: 'Claude 읽기 연결' 장은 mcp-read-settings.js. 설정 행이 있는 작업공간에서만 첫 화면 줄이 있다(행은 SQL로만, 설계 7.6).
+// MCP-Claude읽기 M-5: 'Claude 연결' 장(2026-11-28 옛 이름 'Claude 읽기 연결')은 mcp-read-settings.js. 설정 행이 있는 작업공간에서만 첫 화면 줄이 있다(행은 SQL로만, 설계 7.6).
 const loadMcpRead=()=>loadPart('mcp','#psMcpReadPanel',host=>import('./mcp-read-settings.js').then(m=>m.mountMcpReadSettings(host,{rt,onSummary:summaryTo('mcp')})));
 // S67-52 HOME-칸끄기: '홈 칸' 장(끌 수 있는 칸마다 스위치 — 서버 화면 기억 view_prefs.home_off에 바로 저장)은 home-off.js.
 const loadHomeOff=()=>loadPart('home','#psHomeOffPanel',host=>import('./home-off.js').then(m=>m.mountHomeOffSettings(host,{onSummary:summaryTo('home')})));
+// THEME-흙빛·탭색(사용자 2026-11-30): 옛 탭·거르기 바탕색 장은 없앴다. 같은 설정(view_prefs.pick_tone)은 메뉴 › 화면 색 창 아래 '버튼·탭 색' 칸에서 고른다(pick-tone.js).
 function emitProfileChange(){window.dispatchEvent(new CustomEvent('kptu:profile-updated'));window.__KPTU_RELOAD_TEAM_MEMBERS__?.()}
 // 이름: 바꾸면 바로 저장(칸을 벗어날 때·Enter·장을 떠날 때). 빈 이름은 저장하지 않고 저장된 이름으로 되돌린다. 저장은 한 줄로 세운다.
 let nameChain=Promise.resolve(),nameSaving=false,nameTimer=null;
@@ -142,6 +155,9 @@ function bind(){
   view?.addEventListener('click',e=>{
     const open=e.target.closest?.('[data-ps-open]');
     if(open){openPage(open.dataset.psOpen);return}
+    // 소식 줄: 메뉴 칸과 같은 길(처음 받기 기다림 줄·실패 줄 [다시], loader-v2.js openView)로 그 화면. 라우터가 한 걸음 쌓으므로 뒤로가기는 내 프로필.
+    const go=e.target.closest?.('[data-ps-goto]');
+    if(go){const view=go.dataset.psGoto,openView=window.KPTUDeferredFeatures?.openView;if(openView)void openView(view);else window.KPTURouter?.go(view,{source:'delegated'});return}
     if(e.target.closest?.('[data-ps-back]'))leavePage();
   });
   view?.addEventListener('change',e=>{if(e.target.matches?.('#psName'))void saveName()});
@@ -156,8 +172,8 @@ window.addEventListener('beforeunload',e=>{if($('#profileView')&&!$('#profileVie
 function renderAccountRows(allowed=window.__KPTU_MYSPACE_ALLOWED__){const box=$('#profileView [data-ps-account-rows]');if(!box||!sl)return;box.innerHTML=allowed?sl.groupHtml([sl.navRow({label:'내 공간',attrs:{id:'psMySpaceEntry','data-goto':'myspace'}})]):''}
 window.addEventListener('kptu:myspace-access',event=>renderAccountRows(event.detail?.allowed));
 // UI-업데이트기록입구: 업데이트 기록은 계정 메뉴 [업데이트 기록] 화면(release-notes-ui.js) 한 곳이다. 내 프로필에는 두지 않는다.
-// APP-폰앱새로 ③: 폰 앱에서만 '계정' 장에 폰 위젯 줄(phone-widget-line.js). 웹 브라우저에서는 아무것도 붙지 않는다.
-function installWidgetLine(){if(!/KPTUAndroid/i.test(navigator.userAgent||''))return;import('./phone-widget-line.js').then(m=>m.mountWidgetLine($('#profileView [data-ps-widget]'))).catch(()=>{})}
+// APP-폰앱새로 ③: 폰 앱에서만 '계정' 장에 폰 위젯 줄(phone-widget-line.js). S73-132: 같은 장에 '폰 사진 찾는 말 만들기' 스위치(phone-photo-words-line.js). 웹 브라우저에서는 아무것도 붙지 않는다.
+function installWidgetLine(){if(!/KPTUAndroid/i.test(navigator.userAgent||''))return;import('./phone-widget-line.js').then(m=>m.mountWidgetLine($('#profileView [data-ps-widget]'))).catch(()=>{});import('./phone-photo-words-line.js').then(m=>m.mountPhotoWordsLine($('#profileView [data-ps-phone-words]'))).catch(()=>{})}
 // HOME-업무일지홈: 마지막 수집 시각·AI 사용량(+ 글자 읽기 끝남 줄)은 '사용 현황' 장(profile-status.js, MULTI-다른담당자맞춤 ⑥).
 // 보일 줄이 하나도 없으면(운영자 기능이 없는 사람 — 서버 허용 표가 정함) 첫 화면에 '사용 현황' 줄이 없다.
 let statusMount=null;
@@ -175,6 +191,6 @@ async function boot(){
   // 사용 현황은 로그인·작업공간을 안 뒤에 붙인다(그 전 첫 읽기는 운영자 기능을 '없음'으로 잘못 알아 장을 닫을 수 있다).
   installStatus();bind();await load();window.KPTUProfileSettings={reload:load};return true;
 }
-window.addEventListener('kptu:session-changed',async()=>{user=null;workspaceId=null;saved={...EMPTY_SAVED};for(const [id] of FIELDS){const el=$(id);if(el)el.value=''}renderRoot();if(await context()){bind();await load()}});
+window.addEventListener('kptu:session-changed',async()=>{user=null;workspaceId=null;saved={...EMPTY_SAVED};feeds=null;$('#psRoot')?.replaceChildren();for(const [id] of FIELDS){const el=$(id);if(el)el.value=''}renderRoot();if(await context()){bind();await load()}});
 window.__KPTU_PROFILE_SETTINGS_READY__=boot().catch(err=>{console.error('profile settings init',err);return false});
 })();

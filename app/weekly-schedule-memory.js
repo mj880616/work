@@ -61,7 +61,7 @@ export function annotateCalendar(calendar, memory) {
     if (memo.drop) { dropped++; return {...item, memo}; }
     const place = memo.place ?? item.place;
     const x = splitScheduleFields({time:item.time, title:memo.title, place});
-    return {...item, memo, what:[x.time, x.title, x.place].filter(Boolean).join(' / ')};
+    return {...item, memo, what:[x.time, x.title, x.place].filter(Boolean).join(' / '), shown:{time:x.time || '', title:x.title || '', place:x.place || ''}}; // shown: 화면 칸 값(WEEKLY-일정정돈 A)
   })}));
   const rows = allRows.map(row => ({...row, items:row.items.filter(i => !i.memo?.drop)})).filter(row => row.items.length);
   return {...calendar, rows, allRows, memoryDropped:dropped};

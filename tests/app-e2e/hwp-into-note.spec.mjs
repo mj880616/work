@@ -60,15 +60,16 @@ for(const width of [390,1280]){
     await expect(page.locator('#appView [data-view="hwp"]')).toHaveCount(0);
     await expect(page.locator('#mobileMenu [data-view="hwp"], .mobile-tabs [data-view="hwp"]')).toHaveCount(0);
     // 저장값의 다른 순서는 그대로(hwp 자리만 빠짐).
-    const nav=await page.locator('#appView>.app-nav .nav-btn[data-view],#appView>.app-nav .nav-btn[data-basket-kind-nav]').evaluateAll(rows=>rows.map(r=>r.dataset.view||r.dataset.basketKindNav).filter(v=>v!=='home'));
-    expect(nav.slice(0,10)).toEqual(['basket','calendar','meetings','team','note','library','files','brief','photos','outside']);
+    const nav=await page.locator('#appView>.app-nav .nav-btn[data-view],#appView>.app-nav .nav-btn[data-basket-kind-nav]').evaluateAll(rows=>rows.map(r=>r.dataset.menuId||r.dataset.view||r.dataset.basketKindNav).filter(v=>v!=='home'));
+    expect(nav.slice(0,6)).toEqual(['note','calendar','team','files','photos','read']); // NAV-잊지말기메뉴뺌: 저장값의 하단바 잊지 말기 자리에는 다른 기본 칸(노트)이 선다. // NAV-파일안브리핑: 저장값의 brief 칸은 [파일]이 이미 앞에 있어 빠짐. NAV-조직사업합침: 사업 관리·조직 관리 한 칸. NAV-파일·읽기합침: 자료실·파일 → [파일], 읽을 거리 → [읽기]
     await accountButton(page).click();
     const panel=page.locator(width<=760?'#mobileMenu':'#sidebarAccountPanel');
     await expect(panel).toBeVisible();
     if(width<=760)await expect(page.locator('#mobileMenu nav[aria-label="더 보기"]')).not.toContainText('HWP 편집');
     await panel.locator('[data-menu-edit-open]').click();
     await expect(page.locator('#menuEditModal')).toBeVisible();
-    await expect(page.locator('#menuEditModal [data-reorder-id="brief"]')).toBeVisible();
+    await expect(page.locator('#menuEditModal [data-reorder-id="photos"]')).toBeVisible();
+    await expect(page.locator('#menuEditModal [data-reorder-id="brief"]')).toHaveCount(0); // NAV-파일안브리핑
     await expect(page.locator('#menuEditModal [data-reorder-id="hwp"]')).toHaveCount(0);
     await expect(page.locator('#menuEditModal')).not.toContainText('HWP 편집');
     expect(f.errors).toEqual([]);

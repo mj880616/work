@@ -46,8 +46,8 @@ test('PC 1440: a question shows the ask line first; Enter asks once; lines carry
   await expect(box.locator('.gs-ask-text')).toHaveCount(2);
   expect(asks).toEqual([{kind:'ask_web2',question:Q}]);
   await expect(box.locator('.gs-ask-text').first()).toContainText('3차 교섭에서 성과급 기준이 쟁점임.');
-  await expect(box.locator('.gs-ask-text').nth(1).locator('.gs-ask-tag')).toHaveText(['업데이트 10/5','통화 10/4']);
-  await expect(box.locator('.gs-ask-src summary')).toHaveText('근거 3건 — 업데이트 1 · 통화 1 · 원장 1');
+  await expect(box.locator('.gs-ask-text').nth(1).locator('.gs-ask-tag')).toHaveText(['잊지 말기 10/5','통화 10/4']);
+  await expect(box.locator('.gs-ask-src summary')).toHaveText('근거 3건 — 잊지 말기 1 · 통화 1 · 원장 1');
   await expect(box.locator('.gs-ask-foot')).toHaveText('AI가 찾은 기록을 요약한 것임. 원본을 눌러 확인할 것.');
   await box.locator('.gs-ask-src summary').click();
   await expect(box.locator('.gs-ask-src')).toHaveAttribute('open','');

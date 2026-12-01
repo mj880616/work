@@ -39,7 +39,9 @@ async function fixture(page){
   }
   if(req.method()==='POST'){
    const body=req.postDataJSON();writes.push({method:'POST',body});
-   const at='2026-10-17T05:00:00Z',row={id:body.kind==='note'?'n-created':'m-created',kind:'basket',title:null,occurred_at:at,created_at:at,updated_at:at,archived_at:null,ai_export_allowed:true,attachments:[],metadata:{},...body};
+   // NOTE-바로보이기: 새 노트는 서버 답의 줄을 목록에 넣으므로(목록 다시 읽기 없음) 만들 때마다 다른 id(진짜 서버처럼). 첫 줄은 전과 같은 id.
+   const made=rows.filter(x=>/^[nm]-created/.test(x.id)).length;
+   const at='2026-10-17T05:00:00Z',row={id:(body.kind==='note'?'n-created':'m-created')+(made?'-'+(made+1):''),kind:'basket',title:null,occurred_at:at,created_at:at,updated_at:at,archived_at:null,ai_export_allowed:true,attachments:[],metadata:{},...body};
    if(row.kind==='note'?!String(row.title||'').trim():row.title!==null||!row.raw_text)return r.fulfill({status:400,json:{code:'23514'}});
    rows.push(row);return r.fulfill({status:201,json:[row]});
   }
@@ -346,7 +348,7 @@ for(const width of [360,390,412,870,1280]){
    const b=bar.getByRole('button',{name,exact:true});await expect(b).toBeVisible();
    // UI-창아래버튼통일(11/07): 창 아래 줄 버튼은 한 가족 — 셋 다 36px, 누르는 범위(::after)는 44px.
    const m=await b.evaluate(el=>{const r=el.getBoundingClientRect(),a=getComputedStyle(el,'::after');return {top:r.top+r.height/2,left:r.left,right:r.right,height:r.height,touch:a.content==='none'?r.height:Math.max(r.height,parseFloat(a.height)||0,parseFloat(a.minHeight)||0),cut:el.scrollWidth>el.clientWidth+1};});
-   expect(m.cut,name).toBe(false);expect(m.height,name).toBe(36);expect(m.touch,name).toBeGreaterThanOrEqual(44);boxes.push(m);
+   expect(m.cut,name).toBe(false);expect(m.height,name).toBe(28);/* DESIGN-단추정리 ③: 28px */expect(m.touch,name).toBeGreaterThanOrEqual(44);boxes.push(m);
   }
   expect(boxes[1].top).toBe(boxes[0].top);expect(boxes[2].top).toBe(boxes[0].top);
   expect(boxes[0].left).toBeLessThan(boxes[1].left);expect(boxes[1].left).toBeLessThan(boxes[2].left);
@@ -359,7 +361,7 @@ for(const width of [360,390,412,870,1280]){
 }
 
 // UI-노트편집버튼 ② (BASKET-업데이트통합 PR 2): the big window's one save icon sits right beside [닫기] and runs the opening screen's own [저장] (저장하고 닫기).
-// ED③ 노트·업데이트: a note's and an update's big window is the new one (#edWindow, data-edw-save).
+// ED③ 노트·잊지 말기: a note's and an update's big window is the new one (#edWindow, data-edw-save).
 const EDW_SAVE='[data-edw-save]';
 async function headBox(locator){return locator.evaluate(el=>{const r=el.getBoundingClientRect();return {left:r.left,right:r.right,top:r.top,height:r.height,after:getComputedStyle(el,'::after').height};});}
 // UI-저장자리(2026-10-27): 큰 창의 [저장]은 머리줄 아이콘이 아니라 창 맨 아래 줄 오른쪽 아래, 그 왼쪽에 [취소].
@@ -434,7 +436,7 @@ for(const width of [390,1280]){
   await detail.locator('[data-basket-big-write]').click();
   // ED③ 업데이트: an update's big window is the new one too. Letters and the saved form go in one PATCH that applies only to the version read.
   const editor=edWin(page);await expect(editor).toBeVisible();
-  await expectIconNextToClose(editor,'업데이트 저장');
+  await expectIconNextToClose(editor,'저장');
   await typeInto(page,edWinText(page),'큰 창에서 수정한 메모');
   await editor.locator(EDW_SAVE).click();
   await expect(edWin(page)).toHaveCount(0);

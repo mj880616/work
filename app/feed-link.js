@@ -33,8 +33,8 @@ export function linkBoxHtml(box, orgs, prefix) {
 // S52-01 ③c UI-사업영역조직고르기창: the sheet is the shared picker (area-org-picker.js), one choice: '연결 안 함' first, the groups
 // folded (a press opens one), search and the most used. onPick(id | '') as before.
 let pick = null;
-// top·title(FORGET-소식바로잡기, 잊지 말기 [조직]): 창 맨 위 한 번에 고르는 줄(예 '조직 › ○○에 넣기')과 창 이름. top이 있으면 '연결 안 함' 줄은 없다.
-export async function openOrgPicker(trigger, {orgs, mine, selected, onPick, top = null, title = word('연결할 조직')}) {
+// FORGET-참고함: 잊지 말기 [조직]만 쓰던 맨 위 한 번에 넣기 줄(top)·창 이름 바꾸기(title)는 그 단추를 없애며 지웠다.
+export async function openOrgPicker(trigger, {orgs, mine, selected, onPick}) {
   pick = {orgs, mine, selected, onPick};
   const order = window.KPTUOrganizationOrder, sel = selected || '';
   const offered = (orgs || []).filter(o => (o.active !== false && mine?.has(o.id)) || o.id === sel);
@@ -45,7 +45,7 @@ export async function openOrgPicker(trigger, {orgs, mine, selected, onPick, top 
   const mineNow = pick;
   // CALL-상대표시정리 ④: 맨 아래 [직접 쓰기](orgWriteInFor). 새로 만들면 그 조직을 이 화면의 조직 목록·내 담당에 더한 뒤 고른 것으로 한다(onPick).
   const create = orgWriteInFor({orgs, mine});
-  return openAreaOrgPicker({kind:'org', trigger, used, multi:false, none:'연결 안 함', top, title, orgGroups:orderedOrgGroups(groups), selected:sel ? ['o:' + sel] : [], create,
+  return openAreaOrgPicker({kind:'org', trigger, used, multi:false, none:'연결 안 함', title:word('연결할 조직'), orgGroups:orderedOrgGroups(groups), selected:sel ? ['o:' + sel] : [], create,
     onCommit:keys => { if (pick !== mineNow) return; const k = [...keys][0] || ''; mineNow.onPick(k.startsWith('o:') ? k.slice(2) : ''); }});
 }
 

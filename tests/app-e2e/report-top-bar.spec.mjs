@@ -85,7 +85,8 @@ for (const width of [412, 884, 1280, 1440]) test(`${width}: 맨 위 한 줄 + �
   await open(page, state, width);
   const bar = page.locator('#reportFilterBar');
   // S67-75 UI-걸러보기칩하나(명진 A안): 폰(412)은 고르기 상자들이 줄에 다 안 들어가 칩 하나 — 칩이 윗줄 [+]와 같은 줄, 상자는 칩이 여는 창 안(한 줄에 하나씩).
-  const inChip = width < 761 && await reportBoxesInChip(page);
+  // ORG-탭안보기메뉴 ②(사용자 "B안"): PC(761px~)는 늘 거르기 단추 하나(큰 탭 줄 오른쪽), 상자는 단추가 여는 창 안.
+  const inChip = width >= 761 || await reportBoxesInChip(page);
   if (inChip) {
     const [c, add] = await Promise.all([page.locator('#reportFilterChip').boundingBox(), page.locator('#newMeetingBtn').boundingBox()]);
     expect(Math.abs((c.y + c.height / 2) - (add.y + add.height / 2))).toBeLessThanOrEqual(2);
@@ -100,7 +101,7 @@ for (const width of [412, 884, 1280, 1440]) test(`${width}: 맨 위 한 줄 + �
   // BIZ-머리한줄(S71-23): 첫 줄 = 고르기 · n건 ……… [+](주 넘기기는 아래 주간 보고 상자 제목 줄).
   const pcOne = width >= 761 ? ', #reportCount, #reportTop .report-head-actions > :not([hidden])' : '';
   const items = await lineCenters(page, '#reportFilterBar > select, #reportFilterBar #reportPeriodPick select' + pcOne).then(xs => xs.filter(x => x.mid < 300));
-  expect(items.length).toBeGreaterThanOrEqual(width >= 761 ? 5 : 2);
+  expect(items.length).toBeGreaterThanOrEqual(width >= 761 ? 4 : 2); // PC: 종류·기간 + n건 + [+](ORG-탭안보기메뉴: 보기 상자는 큰 탭 안)
   const mids = items.map(x => x.mid);
   expect(Math.max(...mids) - Math.min(...mids)).toBeLessThanOrEqual(3);
   const box = await bar.boundingBox();
@@ -121,13 +122,27 @@ for (const width of [412, 884, 1280, 1440]) test(`${width}: 맨 위 한 줄 + �
   await expect(page.locator('#reportCount .report-week-count')).toHaveText(/^\d+건/);
   const pmids = (await lineCenters(page, '#bizWeekBox .biz-week-title > *')).map(x => x.mid);
   expect(Math.max(...pmids) - Math.min(...pmids)).toBeLessThanOrEqual(3);
+  // ORG-탭안보기메뉴(2026-11-29): PC(761px~)는 보기 상자가 없고 큰 탭 [사업 관리 목록 ⌄] 안(같은 첫 줄, 같은 높이) — 값은 그 상자가 그대로 가진다.
+  if (width >= 761) {
+    await expect(page.locator('#reportViewSelect')).toBeHidden();
+    const tab = await page.locator('#meetingsView [data-orgbiz-menu="meetings"]').boundingBox(), kind = await page.locator('#reportFilterChip').boundingBox();
+    expect(Math.abs((tab.y + tab.height / 2) - (kind.y + kind.height / 2))).toBeLessThanOrEqual(2);
+    expect(Math.round(tab.height)).toBe(Math.round(kind.height));
+    await expect(page.locator('#reportViewSelect')).toHaveValue('list');
+    await expect(page.locator('#meetingsView [data-orgbiz-menu="meetings"] [data-orgbiz-view-now]')).toHaveText('목록');
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth <= 1)).toBe(true);
+    return;
+  }
   // UI-보기탭드롭다운(11/10): 보기는 탭 줄이 아니라 기간 [이번 주 ▾] 바로 옆 고르기 상자 [목록 ▾] — 모든 폭에서 같은 줄, 같은 높이, 떠 있지 않음.
   const viewBox = await page.locator('#reportViewSelect').boundingBox(), periodBox = await page.locator('#reportPeriodPick').boundingBox();
   if (inChip) { expect(Math.abs(viewBox.x - periodBox.x)).toBeLessThanOrEqual(1); expect(viewBox.y).toBeGreaterThanOrEqual(periodBox.y + periodBox.height - 0.5); }
   else {
   expect(Math.abs((viewBox.y + viewBox.height / 2) - (periodBox.y + periodBox.height / 2))).toBeLessThanOrEqual(2);
   expect(viewBox.x).toBeGreaterThanOrEqual(periodBox.x + periodBox.width - 0.5);
-  expect(viewBox.x - (periodBox.x + periodBox.width)).toBeLessThanOrEqual(12);
+  // FILTER-전체글자: 사이에 흐린 이름 '보기:'가 선다 — 기간 상자 → 이름 → 보기 상자가 붙어 있다.
+  const viewName = await page.locator('#reportFilterBar [data-filter-name=view]').boundingBox();
+  expect(viewName.x - (periodBox.x + periodBox.width)).toBeLessThanOrEqual(12);
+  expect(viewBox.x - (viewName.x + viewName.width)).toBeLessThanOrEqual(12);
   }
   expect(Math.round(viewBox.height)).toBe(Math.round((await page.locator('#reportKindSelect').boundingBox()).height));
   await expect(page.locator('#reportViewSelect')).toHaveValue('list');
@@ -143,7 +158,7 @@ test('412: [종류 ▾]로 선택하면 그 칸만 보이고 글자가 진해지
   const state = makeState();
   await open(page, state, 412);
   const kind = page.locator('#reportKindSelect');
-  await expect(kind.locator('option').first()).toHaveText('종류');
+  await expect(kind.locator('option').first()).toHaveText('전체'); // FILTER-전체글자: 거르지 않는 줄은 '전체'(이름은 앞 이름 칸)
   // MTG-기본종류전체(11/15 명진): 처음은 [종류 전체](진하지 않음, 회의명 묶음 없음). [회의]를 고르면 회의명도 같은 상자에.
   await expect(kind).toHaveValue('kind:all');
   await expect(kind).not.toHaveClass(/is-on/);

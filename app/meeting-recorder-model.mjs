@@ -106,9 +106,9 @@ export function savedFiles(res){
 export function saveFailText(e,step=''){
   const code=e?.code||'';
   if(code==='session_required'||e?.status===401)return '로그인이 만료됐어요. 다시 로그인한 뒤 [다시]를 누르세요.';
-  if(code==='drive_not_connected')return 'Google Drive가 아직 연결되지 않았어요. 자료실에서 Drive를 연결해 주세요.';
+  if(code==='drive_not_connected')return 'Google Drive가 아직 연결되지 않았어요. 업무 자료에서 Drive를 연결해 주세요.';
   if(code==='no_recording')return '녹음에서 저장할 소리를 찾지 못했어요.';
-  return step==='저장'?'자료실에 저장하지 못했어요. 녹음은 Drive에 그대로 있어요. [다시]를 누르세요.':'녹음을 합치지 못했어요. 올린 소리는 Drive에 그대로 있어요. [다시]를 누르세요.';
+  return step==='저장'?'업무 자료에 저장하지 못했어요. 녹음은 Drive에 그대로 있어요. [다시]를 누르세요.':'녹음을 합치지 못했어요. 올린 소리는 Drive에 그대로 있어요. [다시]를 누르세요.';
 }
 
 // 저장 끝 띠의 파일 줄(노트북·폰 같은 모양). 파일마다 이름 · [내려받기] · [Drive에서 열기]. attr = 버튼 data 속성 머리(노트북 'rec', 폰 'prec').

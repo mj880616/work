@@ -18,7 +18,7 @@ export const MEMO_TARGETS = Object.freeze({
   outside: Object.freeze({label: '읽을 거리', group: 'feed'}),
   reading: Object.freeze({label: '저장한 글', group: 'reading'}),
   brief: Object.freeze({label: '브리핑', group: 'brief'}),
-  document: Object.freeze({label: '자료실', group: 'document'}),
+  document: Object.freeze({label: '업무 자료', group: 'document'}),
   meeting: Object.freeze({label: word('사업 보고'), group: 'meeting'}),
   org_record: Object.freeze({label: word('담당조직'), group: 'org'}),
   telegram: Object.freeze({label: '텔레그램', group: 'telegram'}),
@@ -33,7 +33,7 @@ export const MEMO_GROUPS = Object.freeze([
   Object.freeze({key: 'feed', label: '읽을 거리'}),
   Object.freeze({key: 'reading', label: '저장한 글'}),
   Object.freeze({key: 'brief', label: '브리핑'}),
-  Object.freeze({key: 'document', label: '자료실'}),
+  Object.freeze({key: 'document', label: '업무 자료'}),
   Object.freeze({key: 'meeting', label: word('사업 보고')}),
   Object.freeze({key: 'org', label: word('담당조직')}),
   Object.freeze({key: 'telegram', label: '텔레그램'}),
@@ -97,9 +97,11 @@ export function latestByTarget(memos, types = MEMO_TYPES) {
 }
 
 // 모아 보기 칩: 전체 + 메모가 있는 묶음만(정한 차례).
+// NOTE-밑줄탭(2026-11-30 사용자 '메모 보기는 1번 좋아'): 칩마다 그 묶음 메모 수(count, 전체 = 모두) — 칩 글자 '전체 3'·'노트 2'.
 export function memoGroupsPresent(memos) {
-  const have = new Set((memos || []).map(memoGroup).filter(Boolean));
-  return MEMO_GROUPS.filter(g => !g.key || have.has(g.key));
+  const list = memos || [], n = new Map();
+  for (const g of list.map(memoGroup).filter(Boolean)) n.set(g, (n.get(g) || 0) + 1);
+  return MEMO_GROUPS.filter(g => !g.key || n.has(g.key)).map(g => ({...g, count: g.key ? n.get(g.key) : list.length}));
 }
 export const keepMemoGroup = (key, memos) => (memoGroupsPresent(memos).some(g => g.key === key) ? key : '');
 

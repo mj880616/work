@@ -5,22 +5,29 @@
 // 저장은 view-prefs.js(서버)뿐이다. 서버가 새 칸을 아직 모르면(DB 적용 전) 거절 알림으로 원래 순서로 돌아가고 안내한다.
 import {holdToast as kptuHoldToast} from './small-notice.js'; // UI-작은알림자리: #toast도 위쪽·2초·올려 두면 멈춤(시계 하나)
 import {viewPrefs} from './view-prefs.js';
-import {ITEMS, MENU_ICON, itemOf, normalizeLayout, layoutToPrefs, isDefaultLayout, defaultLayout, moveItem, stepItem, sameLayout, withFeatures} from './menu-model.mjs';
+import {ITEMS, MENU_ICON, itemOf, viewOf, normalizeLayout, layoutToPrefs, isDefaultLayout, defaultLayout, moveItem, stepItem, sameLayout, withFeatures} from './menu-model.mjs';
 import {myFeaturesOrNull} from './my-features.js';
 
 // base = 저장되는 전체 순서, layout = 화면에 그리는 순서(운영자 기능이 없는 메뉴를 뺀 것, off = 뺀 이름). MULTI-처음쓰는사람 ④.
 // features는 서버 app_my_features 답(null = 아직 모름 → 빼지 않음). 옮기기·숨기기는 base에 하고 저장한 뒤 다시 뺀다.
-let base = defaultLayout(), features = null, layout = withFeatures(base, features), rendered = false;
+// NAV-파일·읽기합침: 시작할 때 loader-v2.js가 첫 그리기 전에 받아 둔 서버 기능 목록(고친 이름 약속과 같은 답)을 먼저 쓴다 —
+// [읽기] 칸이 여는 화면·하위 줄이 화면이 처음 보일 때 이미 최종 모양이게(나중에 바뀌는 깜박임 없음). 없으면 null = 빼지 않음(지금처럼 뒤에 묻는다).
+const bootWords = globalThis.__KPTU_CUSTOM_WORDS__;
+const bootGot = bootWords && typeof bootWords.then === 'function' ? await bootWords.catch(() => null) : null;
+let base = defaultLayout(), features = Array.isArray(bootGot?.features) ? [...bootGot.features].filter(x => typeof x === 'string').sort() : null;
+let layout = withFeatures(base, features), rendered = false;
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
 const svg = d => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`;
 
 // 폰 하단바 칸 / [메뉴] 창 안 한 줄. 같은 모양(그림 + 이름)이고 어느 쪽이든 같은 data 표시로 라우터·선택 표시가 읽는다.
-export function itemButtonHtml(item, where) {
+export function itemButtonHtml(item, where, list = features) {
   const attrs = [];
   if (item.kind === 'note') attrs.push('data-basket-kind-nav="note"');
-  else attrs.push(`data-view="${esc(item.view)}"`);
+  else attrs.push(`data-view="${esc(viewOf(item.id, list))}"`);
+  // 하위 줄이 있는 칸([파일]·[읽기]): 누른 화면이 그 칸 묶음이면 그 칸이 켜진다(라우터 data-nav-group). 칸 이름은 data-menu-id로도 찾는다.
+  if (item.sub && where === 'sheet') attrs.push(`data-nav-group="${esc(item.group.join(' '))}"`);
+  if (item.sub) attrs.push(`data-menu-id="${esc(item.id)}"`);
   if (where === 'bar' && item.id === 'calendar') attrs.push('data-mobile-schedule-tab');
-  if (where === 'bar' && item.id === 'basket') attrs.push('class="mobile-tab-basket"');
   if (where === 'sheet') attrs.push('data-sheet-item', `data-reorder-id="${esc(item.id)}"`); // MENU-왼쪽메뉴바로끌기: [메뉴] 창 줄 끌기(topbar-actions.js)가 읽는 이름
   return `<button type="button" ${attrs.join(' ')}>${svg(item.icon)}<span>${esc(item.label)}</span></button>`;
 }
@@ -48,11 +55,13 @@ function paintPhone() {
 export function apply(next, {announce = true} = {}) {
   base = normalizeLayout(next);
   layout = withFeatures(base, features);
-  if (rendered || !isDefaultLayout(base) || layout.off.length) { paintPhone(); rendered = true; }
+  if (rendered || !isDefaultLayout(base) || layout.off.length || layout.trimmed) { paintPhone(); rendered = true; }
   window.KPTURouter?.syncNavigation?.();
   if (announce) window.dispatchEvent(new CustomEvent('kptu:menu-layout-applied', {detail: {layout: structuredClone(layout)}}));
 }
 export const current = () => structuredClone(layout);
+/** 서버 기능 목록(null = 아직 모름). [읽기] 머리 이름(topbar-actions.js)이 같은 답을 쓴다. */
+export const currentFeatures = () => features ? [...features] : null;
 // 운영자 기능 답을 받으면 한 번 다시 그린다(로그인·작업공간이 바뀌면 다시 묻는다). 못 읽으면 아무것도 빼지 않는다(지금 메뉴 그대로).
 async function loadFeatures() {
   const rt = window.KPTURuntime;
@@ -61,9 +70,11 @@ async function loadFeatures() {
   if (!got) return;
   if (features && got.length === features.length && got.every((f, i) => f === features[i])) return;
   features = [...got].sort();
+  // 기능 목록을 쓰는 다른 곳이 같은 답으로 다시 맞춘다(메뉴 칸은 그대로여도).
+  window.dispatchEvent(new CustomEvent('kptu:menu-features', {detail: {features: [...features]}}));
   // 뺄 메뉴가 그대로면(운영자 계정은 언제나 빈 목록) 다시 그리지 않는다 — 운영자 화면은 한 번도 다시 그려지지 않는다.
   const next = withFeatures(base, features);
-  if (next.off.join() === layout.off.join()) { layout = next; return; }
+  if (next.off.join() === layout.off.join() && JSON.stringify(next.views) === JSON.stringify(layout.views) && JSON.stringify(next.subs) === JSON.stringify(layout.subs)) { layout = next; return; }
   apply(base);
 }
 const fromPrefs = () => normalizeLayout(viewPrefs.get('menu_layout'));
@@ -94,9 +105,10 @@ export function step(id, dir) {
   return result;
 }
 
-window.KPTUMenuLayout = {current, apply, setLayout, resetLayout, move, step, items: ITEMS, menuIcon: MENU_ICON, sameLayout};
+window.KPTUMenuLayout = {current, currentFeatures, apply, setLayout, resetLayout, move, step, items: ITEMS, menuIcon: MENU_ICON, sameLayout};
 
-const first = () => { const saved = fromPrefs(); if (!sameLayout(saved, base) || !isDefaultLayout(saved)) apply(saved); void loadFeatures(); };
+// 처음 구성이어도 시작 때 받은 기능 답으로 빠질 줄·바뀔 칸(운영자 기능 없는 [읽기] → 저장한 글)이 있으면 그 자리에서 한 번 그린다(첫 그리기 전).
+const first = () => { const saved = fromPrefs(); if (!sameLayout(saved, base) || !isDefaultLayout(saved) || layout.trimmed || layout.off.length) apply(saved); void loadFeatures(); };
 window.addEventListener('kptu:session-changed', () => { features = null; void Promise.resolve().then(loadFeatures); });
 window.addEventListener('kptu:view-prefs-ready', first, {once: true});
 if (viewPrefs.status() === 'ok') first();

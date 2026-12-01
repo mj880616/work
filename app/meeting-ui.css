@@ -253,19 +253,21 @@
 #appView #reportTop button.report-filter-chip::after{content:"";position:absolute;left:0;right:0;top:calc(50% - var(--kptu-touch-target,44px) / 2);height:var(--kptu-touch-target,44px)}
 #appView #reportTop button.report-filter-chip:focus-visible{outline:2px solid var(--kptu-primary-ink);outline-offset:2px}
 /* S71-75 BIZ-걸러보기창좁게(사용자 2026-11-26 "이거 너무 좌우로 길지 않니"): 창 폭은 내용만큼(report-filter-chip.js가 재어 최대 260px), 칩 아래 왼쪽 끝 맞춤.
-   상자는 큰 테두리 상자 대신 메뉴 줄(테두리·바탕 없음, 끝에 작은 ▸) — 누르면 그 자리에 공용 작은 목록(select-menu.js). 고른 줄(is-on)은 앞에 회색 이름('종류 · 회의 ▸').
-   이름 칸(.report-filter-name)은 이 창 안에서만 보인다(넓은 화면 한 줄의 상자는 그대로). */
+   상자는 큰 테두리 상자 대신 메뉴 줄(테두리·바탕 없음, 끝에 작은 ▸) — 누르면 그 자리에 공용 작은 목록(select-menu.js). */
 #appView #reportTop>.report-kind-bar.is-filter-panel{position:fixed;display:grid;grid-template-columns:max-content minmax(0,1fr);align-items:center;column-gap:4px;row-gap:0;box-sizing:border-box;margin:0;padding:4px;overflow:auto;overscroll-behavior:contain;border:var(--ds-line-width,1px) solid var(--ds-line,var(--kptu-border-strong));border-radius:var(--kptu-radius-md);background:var(--kptu-surface);color:var(--kptu-ink);box-shadow:var(--kptu-shadow-float)}
-#appView #reportTop .report-kind-bar.is-filter-panel>:is(select.report-top-select,.report-period-host){grid-column:1/-1;flex:none;width:100%;min-width:0;max-width:none}
-#appView #reportTop .report-kind-bar.is-filter-panel>.report-filter-name:has(+select.is-on:not([hidden]))+select.report-top-select{grid-column:2}
-#appView #reportTop .report-kind-bar.is-filter-panel :is(select.report-top-select){width:100%;max-width:none;border-color:transparent;background-color:transparent;text-align:left;padding:0 18px 0 8px;border-radius:var(--kptu-radius-sm,6px);
+/* FILTER-전체글자(2026-11-29 사용자): 창 안 줄은 모두 같은 꼴 — 왼쪽 묶음 이름(종류·사업영역·기간·보기) + 오른쪽 흐린 작은 글자로 지금 값('전체'·'이번 주'…) ▸.
+   이름 칸을 눌러도 그 줄 상자의 작은 목록이 열린다(report-filter-chip.js). */
+#appView #reportTop .report-kind-bar.is-filter-panel>:is(select.report-top-select,.report-period-host){grid-column:2;flex:none;width:100%;min-width:0;max-width:none}
+#appView #reportTop .report-kind-bar.is-filter-panel :is(select.report-top-select){width:100%;max-width:none;border-color:transparent;background-color:transparent;text-align:right;text-align-last:right;padding:0 18px 0 8px;border-radius:var(--kptu-radius-sm,6px);font-size:var(--ds-text-meta,13px);color:var(--kptu-muted);
   background-image:linear-gradient(to top right,var(--kptu-muted) 50%,transparent 50%),linear-gradient(to bottom right,var(--kptu-muted) 50%,transparent 50%);
   background-position:calc(100% - 9px) calc(50% - 2px),calc(100% - 9px) calc(50% + 2px);background-size:4px 4px,4px 4px;background-repeat:no-repeat}
 #appView #reportTop .report-kind-bar.is-filter-panel select.report-top-select:is(:hover,:focus-visible){background-color:var(--kptu-surface-subtle)}
-#appView #reportTop .report-kind-bar.is-filter-panel select.report-top-select.is-on{border-color:transparent}
-#appView #reportTop .report-kind-bar>.report-filter-name{display:none}
-#appView #reportTop .report-kind-bar.is-filter-panel>.report-filter-name:has(+select.is-on:not([hidden])){display:block;grid-column:1;padding-left:8px;font-size:var(--ds-compact-text,13px);color:var(--kptu-muted);white-space:nowrap}
-#appView #reportTop .report-kind-bar.is-filter-panel>.report-filter-name:has(+select.is-on:not([hidden]))::after{content:" ·"}
+#appView #reportTop .report-kind-bar.is-filter-panel select.report-top-select.is-on{border-color:transparent;color:var(--kptu-ink)}
+#appView #reportTop .report-kind-bar.is-filter-panel>.report-filter-name{display:block;grid-column:1;padding-left:8px;font-size:var(--ds-compact-text,13px);color:var(--kptu-ink);white-space:nowrap;cursor:pointer}
+/* 넓은 화면 한 줄(창이 아닐 때)은 상자 앞에 흐린 이름('종류 [전체 ▾]') — '이름: 값'(VIEW-탭거르기통일 규칙 2) */
+#appView #reportTop .report-kind-bar:not(.is-filter-panel)>.report-filter-name{display:inline-flex;align-items:center;flex:none;font-size:var(--ds-compact-text,13px);color:var(--kptu-muted);white-space:nowrap}
+#appView #reportTop .report-kind-bar:not(.is-filter-panel)>.report-filter-name::after{content:":"}
+#appView #reportTop .report-kind-bar>.report-filter-name[hidden]{display:none} /* 이름 칸은 짝 상자가 빠지면 함께 빠진다(report-filter-chip.js paint가 hidden을 맞춤) */
 #appView #reportTop .report-kind-bar.is-filter-panel>[hidden]{display:none}
 #meetingModal .report-kind-pick{display:flex;align-items:center;gap:var(--kptu-space-2);min-width:0;margin:0 0 var(--kptu-space-2)}
 #meetingModal .report-kind-pick>#meetingKindPick{flex:0 1 auto;min-width:0;max-width:100%}
@@ -317,15 +319,14 @@
 #meetingRoundDetailModal .mrd-todo-cand .inbox-todo-summary{font-size:14px;line-height:1.5;color:var(--kptu-ink);overflow-wrap:anywhere}
 #meetingRoundDetailModal .mrd-todo-cand :is(.inbox-todo-meta,.inbox-todo-status,.inbox-todo-empty,.inbox-todo-done){margin:0;font-size:var(--ds-text-meta,12px);line-height:1.5;color:var(--kptu-muted);overflow-wrap:anywhere}
 #meetingRoundDetailModal .mrd-todo-cand .inbox-todo-status:empty{display:none}
-#meetingRoundDetailModal .mrd-todo-cand .inbox-todo-actions{display:inline-flex;flex:0 0 auto;gap:8px;margin-left:auto}
+#meetingRoundDetailModal .mrd-todo-cand .inbox-todo-actions{gap:8px}
 #meetingRoundDetailModal .mrd-todo-cand .inbox-todo-below{display:flex;gap:8px;margin-top:2px}
 #meetingRoundDetailModal .mrd-todo-cand .inbox-todo-edit{display:flex;flex-wrap:wrap;align-items:center;gap:6px;width:100%}
 #meetingRoundDetailModal .mrd-todo-cand :is(.inbox-todo-edit-title,.inbox-todo-edit-due){height:var(--ds-compact-height);padding:0 6px;font:inherit;font-size:var(--ds-compact-text);border:var(--ds-line-width) solid var(--ds-line);border-radius:var(--kptu-radius-md);background:var(--kptu-surface);color:var(--kptu-ink)}
 #meetingRoundDetailModal .mrd-todo-cand .inbox-todo-edit-title{flex:1 1 12em;min-width:0}
 #meetingRoundDetailModal .mrd-todo-cand textarea.inbox-todo-edit-title{padding:6px;line-height:1.35} /* UI-줄입력늘어나기: 한 줄 높이에서 시작해 글만큼 */
-#meetingRoundDetailModal .mrd-todo-cand button.inbox-todo-btn{position:relative;box-sizing:border-box;width:auto;min-width:0;height:var(--ds-compact-height,32px);min-height:0;margin:0;padding:0 var(--ds-compact-pad-x,12px);font:inherit;font-size:var(--ds-compact-text,13px);line-height:1;white-space:nowrap;color:var(--kptu-ink);background:var(--kptu-surface);border:var(--ds-line-width,1px) solid var(--ds-line,var(--kptu-border));border-radius:var(--kptu-radius-md);cursor:pointer}
-#meetingRoundDetailModal .mrd-todo-cand button.inbox-todo-btn:disabled{opacity:.6;cursor:default}
-#meetingRoundDetailModal .mrd-todo-cand button.inbox-todo-btn::after{content:"";position:absolute;left:0;right:0;top:calc(50% - var(--kptu-touch-target,44px) / 2);height:var(--kptu-touch-target,44px)}
+/* DESIGN-단추정리 ①: 후보 줄 단추 모양은 공용 ③ 글자 버튼(row-act) 한 곳 — 여기는 글자 크기만(줄 끝 .row-acts 밖의 아래 줄 단추도 같게). */
+#meetingRoundDetailModal .mrd-todo-cand button.row-act{font-size:var(--ds-text-meta)}
 
 /* ACT-사진 6단계: 사업 보고 [목록|달력|사진] 보기(report-views.js).
    UI-보기탭드롭다운(11/10 명진 'ㅇㅋㅇㅋ', 시안 docs/design/mockups/photos-top-dropdown.html): 보기는 탭 줄이 아니라 위 줄 기간 [주 단위 ▾] 옆 고르기 상자 [목록 ▾]
@@ -592,6 +593,6 @@ button.record-big-write,:is(#meetingModal,#meetingRoundDetailModal) .record-big-
 .mrd-special-fold>summary::-webkit-details-marker{display:none}
 .mrd-special-fold:not([open])>summary{margin-bottom:0}
 .mrd-special-size{margin-right:auto;margin-left:var(--kptu-space-2,8px);color:var(--kptu-muted);font-size:12px}
-/* BIZ-주간칸밀림(11/09): 표가 그려지기 전 자리(biz-week-skeleton.mjs) — 진짜 표와 같은 머리글·칸 폭, 줄 높이는 칸마다 [쓰기] 누름 자리(50px)와 같고 칸은 흐린 회색(0.4초 안에 끝나면 보이지 않음). */
-.biz-skel tbody td,.biz-skel tbody th{height:50px;background:color-mix(in srgb,var(--kptu-border) 35%,transparent);animation:wait-show 0s linear .4s both}
+/* BIZ-주간칸밀림(11/09): 표가 그려지기 전 자리(biz-week-skeleton.mjs) — 진짜 표와 같은 머리글·칸 폭, 줄 높이는 진짜 표 한 줄(29px — WEEKLY-화면정돈 ② 뒤 칸마다 [쓰기] 단추가 없어 글 한 줄 + 위아래 여백)과 같고 칸은 흐린 회색(0.4초 안에 끝나면 보이지 않음). */
+.biz-skel tbody td,.biz-skel tbody th{height:29px;background:color-mix(in srgb,var(--kptu-border) 35%,transparent);animation:wait-show 0s linear .4s both}
 .biz-skel-line{margin:4px 0;height:18px}

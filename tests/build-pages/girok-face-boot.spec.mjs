@@ -54,9 +54,16 @@ async function shownTexts(page, scope = 'body') {
     return seen;
   }, scope);
 }
+// NAV-조직사업합침(2026-11-28 사용자 결정 "조직·사업으로 하고 운영자 외 사용자에게도 그렇게 해줘 거래처 활동 말고"): [조직·사업] 메뉴 이름과
+// 그 안 큰 탭 이름(조직 관리·사업 관리)은 WORK ON+ 기본에서도 이 글자다(scripts/girok-words-allow.mjs NAV_ORGBIZ, 쓰는 법 줄 이름 포함). 그 글자를 뺀 나머지만 본다.
+const NAV_KEEP = new Set(['조직·사업', '조직 관리', '사업 관리']);
+// WEEKLY-머리한줄(2026-11-29 사용자 결정 A안): 좁은 폭 큰 탭 짧은 이름 '조직'·'사업'(같은 결정의 큰 탭 글자, 읽기 이름은 긴 이름).
+// 글자 전체가 그 이름일 때만 뺀다(다른 글 속 '조직'은 그대로 잡는다).
+const NAV_SHORT = new Set(['조직', '사업']);
+const unionOutsideNav = t => !NAV_SHORT.has(t) && FORBIDDEN.test([...NAV_KEEP].reduce((out, k) => out.split(k).join(''), t));
 async function noUnionWords(page, where) {
   const text = await shownTexts(page);
-  const bad = text.filter(t => FORBIDDEN.test(t));
+  const bad = text.filter(unionOutsideNav);
   expect(bad, `${where}: 기록+ 화면에 노조 색 글자`).toEqual([]);
 }
 
@@ -68,19 +75,23 @@ test('girok 빌드: 이름·manifest·아이콘은 WORK ON+, 메뉴 이름은 �
   await boot(page);
   await expect(page.locator('.topbar .brand span')).toHaveText('WORK ON+');
   await expect(page).toHaveTitle('홈 · WORK ON+');
-  await expect(page.locator('#appNav .nav-btn[data-view="meetings"]')).toContainText('활동 기록');
-  await expect(page.locator('#appNav .nav-btn[data-view="team"]')).toContainText('거래처·직원');
+  // NAV-조직사업합침: 메뉴는 [조직·사업] 하나, 안의 큰 탭은 [조직 관리][사업 관리][주간 보고](모든 사람 같은 이름).
+  await expect(page.locator('#appNav .nav-btn[data-view="meetings"]')).toHaveCount(0);
+  await expect(page.locator('#appNav .nav-btn[data-view="team"]')).toContainText('조직·사업');
   await page.evaluate(() => window.KPTURouter.go('meetings'));
-  await expect(page).toHaveTitle('활동 기록 · WORK ON+');
-  await expect(page.locator('[data-topline-where] li').first()).toHaveText('활동 기록');
+  await expect(page).toHaveTitle('사업 관리 · WORK ON+');
+  await expect(page.locator('[data-topline-where] li').first()).toHaveText('조직·사업');
+  // NAV-조직사업하위줄: PC는 왼쪽 메뉴 [조직·사업] 하위 줄이 큰 탭 이름(girok 빌드에서도 '#tab' 자리 이름), 칸 위 줄은 켜진 탭 보기 메뉴 하나.
+  await expect(page.locator('#appNav [data-nav-sub="team"] .nav-sub-btn')).toHaveText(['조직 관리', '사업 관리', '주간 보고']);
+  await expect(page.locator('#meetingsView [data-orgbiz-tabs] [data-orgbiz-menu] .orgbiz-name')).toHaveText(['사업 관리']); // ORG-탭안보기메뉴: PC 켜진 탭은 이름 + 지금 보기
   await page.evaluate(() => window.KPTURouter.go('team'));
-  await expect(page).toHaveTitle('거래처·부서·직원 · WORK ON+');
+  await expect(page).toHaveTitle('조직 관리 · WORK ON+');
   const manifest = await (await page.request.get(origin + '/app/windows-manifest.json')).json();
   expect(manifest).toMatchObject({ name: 'WORK ON+', short_name: 'WORK ON+' });
   const icon = await (await page.request.get(origin + '/app/app-icon.svg')).text();
   expect(icon).toContain('aria-label="WORK ON+"');
   const body = await page.locator('body').innerText();
-  for (const word of ['노동조합+', '사업 관리', '조직 관리']) expect(body, word).not.toContain(word);
+  for (const word of ['노동조합+']) expect(body, word).not.toContain(word);
   for (const view of ['home', 'meetings', 'team', 'calendar', 'help']) {
     await page.evaluate(v => window.KPTURouter.go(v), view);
     await settle(page, view);
@@ -122,8 +133,10 @@ test('girok 빌드 + 고친 이름(지금 화면 이름 15칸): 앱 바탕·메�
   await boot(page, { customWords: OPERATOR });
   await expect(page.locator('.topbar .brand span')).toHaveText('WORK ON+');
   // 앱 바탕(index.html, 빌드가 girok 글자로 바꾼 자리): 메뉴·아래 막대·사업영역 창·자료실 걸러보기.
-  await expect(page.locator('#appNav .nav-btn[data-view="meetings"]')).toHaveText('사업 관리');
-  await expect(page.locator('#appNav .nav-btn[data-view="team"]')).toHaveText('조직 관리');
+  await expect(page.locator('#appNav .nav-btn[data-view="team"]')).toHaveText('조직·사업'); // NAV-조직사업합침
+  // NAV-조직사업하위줄: PC는 왼쪽 메뉴 [조직·사업] 하위 줄이 큰 탭 이름(girok 빌드에서도 '#tab' 자리 이름), 칸 위 줄은 켜진 탭 보기 메뉴 하나.
+  await expect(page.locator('#appNav [data-nav-sub="team"] .nav-sub-btn')).toHaveText(['조직 관리', '사업 관리', '주간 보고']);
+  await expect(page.locator('#teamView [data-orgbiz-tabs] [data-orgbiz-menu] .orgbiz-name')).toHaveText(['조직 관리']); // ORG-탭안보기메뉴: PC 켜진 탭은 이름 + 지금 보기
   await expect(page.locator('#areaWindowTitle')).toHaveText('사업영역 관리');
   await expect(page.locator('.area-window-back')).toHaveAttribute('aria-label', '사업 관리로 돌아가기');
   await expect(page.locator('#projectsView')).toHaveAttribute('aria-label', '사업영역 목록');
@@ -143,19 +156,22 @@ test('girok 빌드 + 고친 이름(지금 화면 이름 15칸): 앱 바탕·메�
     const bad = (await shownTexts(page)).filter(t => SLOT_DEFAULTS.has(t));
     expect(bad, `${view}: 고친 이름 대신 기본 이름`).toEqual([]);
   }
-  await expect(page.locator('[data-topline-where] li').first()).toHaveText('조직 관리');
+  await expect(page.locator('[data-topline-where] li').first()).toHaveText('조직·사업');
+  await expect(page.locator('[data-topline-where] li').nth(1)).toHaveText('조직 관리');
   expect(errors).toEqual([]);
 });
 
 test('girok 빌드 + 고친 이름 없음: 메뉴·화면 이름이 WORK ON+ 기본 단어다', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
   await boot(page);
-  await expect(page.locator('#appNav .nav-btn[data-view="meetings"]')).toHaveText('활동 기록');
-  await expect(page.locator('#appNav .nav-btn[data-view="team"]')).toHaveText('거래처·직원');
+  await expect(page.locator('#appNav .nav-btn[data-view="team"]')).toHaveText('조직·사업'); // NAV-조직사업합침: 메뉴·큰 탭 이름은 모든 사람 같은 글자
   await expect(page.locator('#areaWindowTitle')).toHaveText('프로젝트 관리');
   await page.evaluate(() => window.KPTURouter.go('team'));
   await settle(page, 'team');
-  await expect(page).toHaveTitle('거래처·부서·직원 · WORK ON+');
+  await expect(page).toHaveTitle('조직 관리 · WORK ON+');
+  // NAV-조직사업하위줄: PC는 왼쪽 메뉴 [조직·사업] 하위 줄이 큰 탭 이름(girok 빌드에서도 '#tab' 자리 이름), 칸 위 줄은 켜진 탭 보기 메뉴 하나.
+  await expect(page.locator('#appNav [data-nav-sub="team"] .nav-sub-btn')).toHaveText(['조직 관리', '사업 관리', '주간 보고']);
+  await expect(page.locator('#teamView [data-orgbiz-tabs] [data-orgbiz-menu] .orgbiz-name')).toHaveText(['조직 관리']); // ORG-탭안보기메뉴: PC 켜진 탭은 이름 + 지금 보기
   await noUnionWords(page, 'PC team (고친 이름 없음)');
 });
 
@@ -246,7 +262,7 @@ test('girok 빌드 + 바탕 없음(기본 사용자) + 고친 이름 없음: 화
   for (const view of VIEWS.filter(v => v !== 'library')) {
     await page.evaluate(v => window.KPTURouter.go(v), view);
     await settle(page, view);
-    const found = (await shownTexts(page)).filter(t => FORBIDDEN.test(t));
+    const found = (await shownTexts(page)).filter(unionOutsideNav);
     if (found.length) bad[view] = found;
   }
   expect(bad).toEqual({});

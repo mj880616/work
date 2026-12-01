@@ -433,7 +433,7 @@ test('화면: 자료실 위 줄·내 프로필 장 모두 [한곳으로 모으�
   assert.doesNotMatch(code('library-drive-line.js'), /lu-drive-gather|앱 폴더 모으기|gather-folders/);
   const { driveLineHtml } = await import('../app/library-drive-line.js');
   const html = driveLineHtml({ url: 'https://drive.google.com/drive/folders/abcdefghij12', path: ['웹2', '자료실'] }, v => String(v));
-  assert.match(html, /열기 ↗/);
+  assert.doesNotMatch(html, /열기 ↗|구글 드라이브/, 'LIB-경로줄없앰(2026-11-29): 자료실 맨 위 경로 줄 없음');
   assert.doesNotMatch(html, /<button/);
   const mod = await import('../app/drive-folders-panel.js');
   for (const name of ['gatherAppFolders', 'gatherAskText', 'gatherResultText']) assert.equal(mod[name], undefined, name);

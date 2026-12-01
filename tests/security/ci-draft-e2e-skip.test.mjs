@@ -20,12 +20,15 @@ const E2E_JOBS = {
   'profile-single-render-check.yml': ['browser'],
   'public-workspace-auth-e2e.yml': ['anonymous-auth-gate'],
   'router-ready-e2e.yml': ['router-ready'],
+  // CI-흔들림막기 ①: 새·수정 시험 파일 20번 반복(결과 칸 spec-repeat-20은 대상이 없어도 건너뛰지 않고 성공).
+  'spec-repeat-check.yml': ['spec-repeat', 'spec-repeat-20'],
   'runtime-recovery-e2e.yml': ['runtime-recovery'],
   'suborganization-filters-e2e.yml': ['assigned-organizations'],
   'team-member-overview-e2e.yml': ['e2e'],
 };
 // 브라우저를 쓰지만 초안이어도 도는 PR 검사: Pages 빌드 검사(빌드 결과 확인이 주 목적인 한 job).
-const KEEP_ON_DRAFT = { 'pages-build-check.yml': ['build-output'] };
+// 반복 검사 plan: 반복 대상이 있으면 Playwright를 설치해 --list로 실제 시험 수만 센다(브라우저를 띄우지 않음, CI-반복갈래실제수).
+const KEEP_ON_DRAFT = { 'pages-build-check.yml': ['build-output'], 'spec-repeat-check.yml': ['plan'] };
 
 const jobBlocks = source => {
   const jobs = source.slice(source.indexOf('\njobs:\n'));
@@ -89,4 +92,35 @@ test('fast checks are not skipped on draft PRs', () => {
     if (!E2E_JOBS[name]) assert.doesNotMatch(onBlock(source), /ready_for_review/, `${name}: only E2E workflows add ready_for_review`);
   }
   assert.equal(jobIf(jobBlocks(workflow('profile-single-render-check.yml')).structure), undefined);
+});
+
+// CI-흔들림막기 ①: 반복 검사 workflow의 모양. 계산(plan)은 초안에서도 돌고, 반복 칸은 초안이면 건너뛰며, 결과 칸은 대상이 없어도 성공한다.
+test('spec-repeat-check plans on drafts, repeats 20 times without retries and reports one always-run result', () => {
+  const source = workflow('spec-repeat-check.yml');
+  const blocks = jobBlocks(source);
+  assert.deepEqual(Object.keys(blocks), ['plan', 'spec-repeat', 'spec-repeat-20']);
+  assert.equal(jobIf(blocks.plan), undefined);
+  assert.equal(jobIf(blocks['spec-repeat']), `needs.plan.outputs.repeat_count != '0' && (${DRAFT})`);
+  assert.equal(jobIf(blocks['spec-repeat-20']), `always() && (${DRAFT})`);
+  assert.match(blocks['spec-repeat-20'], /needs: \[plan, spec-repeat\]/);
+  assert.match(blocks['spec-repeat-20'], /대상 없음[\s\S]*exit 0/);
+  assert.match(blocks['spec-repeat-20'], /test "\$REPEAT_RESULT" = "success"/);
+  assert.match(blocks['spec-repeat'], /--repeat-each=20 --retries=0/);
+  assert.match(blocks['spec-repeat'], /fail-fast: false/);
+  // CI-반복갈래실제수: 갈래 수·시간 제한은 plan이 실제 시험 수(--list)로 정한다.
+  assert.match(blocks.plan, /e2e-select\.mjs --repeat /);
+  assert.match(blocks['spec-repeat'], /timeout-minutes: \$\{\{ matrix\.timeout \}\}/);
+  assert.match(source, /^permissions:\n  contents: read\n/m);
+  assert.doesNotMatch(source, /continue-on-error|issues: write|actions: read/);
+});
+
+// CI-흔들림막기 ②: 흔들림 기록 workflow는 workflow_run(main의 파일·main 코드)으로만 돌고, 이슈 쓰기는 이 workflow 하나, 재시도·건너뛰기는 쓰지 않는다.
+test('flaky-record runs from main via workflow_run, writes only issues and never retries or skips tests', () => {
+  const source = workflow('flaky-record.yml');
+  assert.match(source, /workflow_run:\n    workflows: \['App browser E2E check'\]\n    types: \[completed\]/);
+  assert.doesNotMatch(source, /pull_request|pull_request_target|continue-on-error|--retries|test\.skip|--grep-invert/);
+  assert.match(source, /^permissions:\n  contents: read\n  actions: read\n  issues: write\n/m);
+  assert.match(source, /ref: main\n          persist-credentials: false/);
+  assert.match(source, /run_attempt > 1/);
+  assert.match(source, /e2e-flaky\.mjs --run/);
 });

@@ -10,7 +10,7 @@ import {expectProjectTitle} from './helpers/screen-title.mjs';
 // 돌아오기는 노트에서 이은 기록 줄로 본다(같은 돌아오기 길 basket-note-tasks.js).
 // 이름은 모두 합성 값이다.
 const SB='https://xmlkxfjeagycwttklxjw.supabase.co',stamp='2026-09-15T01:00:00Z';
-const note={id:'10000000-0000-4000-8000-0000000000aa',workspace_id:'w',kind:'note',title:'합성 연결 노트',metadata:{},occurred_at:stamp,updated_at:stamp,raw_text:'합성 정리함 원문',ai_export_allowed:true,archived_at:null,attachments:[]};
+const note={id:'10000000-0000-4000-8000-0000000000aa',workspace_id:'w',kind:'note',title:'합성 연결 노트',metadata:{},occurred_at:stamp,updated_at:stamp,raw_text:'합성 잊지 말기 원문',ai_export_allowed:true,archived_at:null,attachments:[]};
 const spaces=[
  {id:'pa',workspace_id:'w',owner_id:'home-test',name:'합성 정책 사업',status:'active',sort_order:10,metadata:{project_system:'v2',color:'green'}},
  {id:'pc',workspace_id:'w',owner_id:'home-test',name:'합성 하위 토론회',parent_id:'pa',status:'active',sort_order:20,metadata:{project_system:'v2'}},

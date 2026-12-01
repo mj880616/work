@@ -38,7 +38,7 @@ test('④ 화면 칸 전체의 버튼 기본 모양(#화면 button)이 글 편�
   // NOTE-유튜브보기(S67-04): 글 속 영상 칸(.ed-video)의 ▶도 뺀다(모양은 ed-doc.css 한 곳).
   // S69-82: 노트 보드 생각 지도 상자 안·선택한 상자 막대(.nb-node-bar·.nb-text)도 뺀다(모양은 공용 icon-btn·ds-chip·ui-swatch).
   // S71-59 UI-화면메뉴안으로: PC 틀 보기 탭 줄 끝 화면 단추 자리(.screen-line-slot)의 ⋯도 뺀다(맨 위 줄에 있을 때와 같은 공용 icon-btn).
-  assert.match(read('basket.css'), /#basketView button:not\(\.ed-editor \*(?:, \.ft-btn)?(?:, \.nbx \*)?(?:, \.nb-node-bar \*, \.nb-text \*(?:, \.nbb-bg \*)?)?(?:, \.up-rows \*)?(?:, \.ds-seg-btn)?(?:, \.screen-line-slot \*)?(?:, \.ed-video \*)?(?:, \.rv-cal-head \*, \.rv-table \*)?(?:, \.nxt-q)?(?:, \.fr-edit)?(?:, \.fr-acts \*)?\) \{/);
+  assert.match(read('basket.css'), /#basketView button:not\(\.ed-editor \*(?:, \.ft-btn)?(?:, \.nbx \*)?(?:, \.nb-node-bar \*, \.nb-text \*(?:, \.nbb-bg \*)?)?(?:, \.up-rows \*)?(?:, \.ds-seg-btn)?(?:, \.screen-line-slot \*)?(?:, \.ed-video \*)?(?:, \.rv-cal-head \*, \.rv-table \*)?(?:, \.nxt-q)?(?:, \.hs-btn)?(?:, \.fr-edit)?(?:, \.fr-acts \*)?(?:, \.row-swipe-acts \*)?\) \{/);
 });
 
 test('④ 편집 도구줄은 폰·PC 같은 [· ▾] 한 칸(따로 떨어진 [·][▾] 두 칸 없음)', () => {
@@ -109,10 +109,12 @@ test('C2 정리함은 PC에서 다른 화면처럼 본문 칸을 꽉 쓴다(예�
   assert.match(css, /@media\(min-width:761px\)\{\s*#basketView\s*\{\s*max-width:none;/);
 });
 
-test('C4 업데이트 줄: 복사 아이콘 없이 ⋯ 하나, [복사]는 폰·PC 모두 ⋯ 메뉴 맨 위, 줄에 미분류를 또 쓰지 않음', () => {
+test('C4 업데이트 줄: 복사 아이콘 없이 ⋯ 하나, [복사]는 ⋯ 메뉴 맨 위(잊지 말기 처리 전 줄은 [할 일로] 노트 갈래 · 가는 줄 다음), 줄에 미분류를 또 쓰지 않음', () => {
   const js = read('basket.js');
   assert.doesNotMatch(js, /data-basket-row-copy/);
-  assert.match(js, /function rowMenuItems\(note,acts=false\)\{\s*return \[\.\.\.\(String\(note\.raw_text\|\|''\)\.trim\(\)\?\[\['copy','복사'\]\]:\[\]\)/);
+  // FORGET-줄단추정리(2026-11-29 사용자 결정): 잊지 말기 처리 전 줄(acts)만 맨 위 [할 일로][업무 노트에][가족 노트에] · 가는 줄, 그 아래 첫 항목이 [복사].
+  assert.match(js, /function rowMenuItems\(note,acts=false\)\{\s*const rest=\[\.\.\.\(String\(note\.raw_text\|\|''\)\.trim\(\)\?\[\['copy','복사'\]\]:\[\]\)/);
+  assert.match(js, /return acts\?\[\['task','할 일로'\],\.\.\.\(forget\?\.noteActs\?\.\('u'\)\|\|\[\]\),ROW_MENU_SEP,\.\.\.rest\]:rest;/);
   // S52-20 HOME-잊지말기한목록: 업데이트 줄도 한 목록의 공용 줄(notice-box rowHtml)이고 ⋯은 줄 끝 ⑥ 아이콘(늘 보임).
   // FORGET-처리전만(S71-58): 목록은 늘 처리 전(미분류)이라 '미분류'는 쓰지 않는다.
   assert.match(js, /label !== '미분류' \? label : ''/);

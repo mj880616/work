@@ -2,6 +2,9 @@ import { isDelegatedToken } from "../_shared/delegated-token-guard.mjs";
 import { createDriveUpload, UploadError } from "../_shared/drive-upload.ts";
 import type { UploadAdmin, UploadLog } from "../_shared/drive-upload.ts";
 import {createOcrHandler, NOTE_FILES_FOLDER} from "./ocr.ts";
+import { attachmentFolder, MAX_ATTACHMENTS, validateFiles } from "./attach-common.ts";
+import { createMcpAttachHandler } from "./mcp-attach.ts";
+import type { McpAttachEnv } from "./mcp-attach.ts";
 import { createNoteDeleteHandler } from "./note-delete.ts";
 import { createPhotoHandler } from "./photo.ts";
 import { createPhotoPruneHandler } from "./photo-prune.ts";
@@ -25,40 +28,32 @@ type Attachment = {
   size_bytes: number;
 };
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const MAX_FILE = 100 * 1024 * 1024;
-const MAX_ATTACHMENTS = 20;
 // NOTE-파일붙이기: files attached to a note (kind=note) go into this folder inside the private "Web2 바구니" root, not into
 // 자료실 (the library list reads app_documents only, so these files never show there). The folder is chosen here from the
 // stored row's kind, never from the request. A shared folder is refused before any upload (ensurePrivateChildFolder).
+// The size/name checks and the folder choice live in attach-common.ts so the Claude attach path (mcp-attach.ts) uses the same ones.
 export {NOTE_FILES_FOLDER};
 const characters = (text: string) => [...text].length;
-function validateFiles(files: FormDataEntryValue[]): File[] {
-  if (!files.length || files.some((f) => !(f instanceof File))) {
-    throw new UploadError(400, "file_missing", "validate");
+// PC-끌어놓기세칸 ①(사용자 결정 2026-11-30, docs/design/approved/pc-drop-three-slots.md): 새 행(note_id 없음)을 만들 때만 "dest"로 보낼 곳을 고른다.
+// 허용 목록: forget(잊지 말기 — kind 기본값 basket, 칸이 없을 때와 같음) · note(새 노트 kind=note, 파일은 '노트 첨부').
+// '잡동사니'(자료실 받는 폴더)는 이 함수가 아니라 자료실 길(library-files receive=required)이 받는다. 그 밖의 값·note_id·place와 함께 오면 거절.
+const DESTS = new Set(["forget", "note"]);
+const NOTE_TITLE_MAX = 200;
+// 노트 제목: 보낸 제목(한 줄 1~200자)이 있으면 그대로, 없으면 글 첫 줄(머리표 '#' 뺌) → 첫 파일 이름(app/basket-data.js noteTitleFromText와 같은 규칙).
+export function dropNoteTitle(title: FormDataEntryValue | null, rawText: string, files: File[]): string | null {
+  if (title !== null) {
+    if (typeof title !== "string" || /[\r\n]/.test(title) || !title.trim() || characters(title) > NOTE_TITLE_MAX) return null;
+    return title;
   }
-  if (files.length > MAX_ATTACHMENTS) {
-    throw new UploadError(400, "too_many_attachments", "validate");
-  }
-  for (const f of files as File[]) {
-    if (f.size <= 0) throw new UploadError(400, "file_empty", "validate");
-    if (f.size > MAX_FILE) {
-      throw new UploadError(413, "file_too_large", "validate");
-    }
-    if (
-      characters(f.name) < 1 || characters(f.name) > 255 ||
-      !/^[^/\s]{1,127}\/[^/\s]{1,127}$/.test(
-        f.type || "application/octet-stream",
-      )
-    ) {
-      throw new UploadError(400, "file_metadata_invalid", "validate");
-    }
-  }
-  return files as File[];
+  const line = rawText.split(/\r?\n/).map((v) => v.trim()).find(Boolean)?.replace(/^#{1,6}\s+/, "") ||
+    files[0]?.name || "";
+  const cut = [...line].slice(0, NOTE_TITLE_MAX).join("").trim();
+  return cut || null;
 }
 
 export function createBasketHandler(
   admin: UploadAdmin,
-  options: { fetch?: typeof fetch; log?: UploadLog; userClient?:(authorization:string)=>OcrUser } = {},
+  options: { fetch?: typeof fetch; log?: UploadLog; userClient?:(authorization:string)=>OcrUser; env?: McpAttachEnv } = {},
 ) {
   const log = options.log ?? ((code: string) => console.error(code));
   const drive = createDriveUpload(admin, { ...options, log });
@@ -66,6 +61,7 @@ export function createBasketHandler(
   const noteDelete = createNoteDeleteHandler(admin, { ...options, log });
   const photo = createPhotoHandler(admin, { ...options, log });
   const photoPrune = createPhotoPruneHandler(admin, { ...options, log });
+  const mcpAttach = createMcpAttachHandler(admin, { fetch: options.fetch, log, env: options.env });
   return async (req: Request): Promise<Response> => {
     if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
     let token = "";
@@ -76,6 +72,9 @@ export function createBasketHandler(
     let workspaceId = "";
     let saveFailureConfirmed = false;
     try {
+      // MCP-Claude쓰기 ③: the only path that takes a delegated (Claude) key. It does its own checks (delegated key only →
+      // Auth userinfo → DB gate with the same key) before any service-key or Drive request; every other action below still refuses it.
+      if (new URL(req.url).searchParams.get("action") === "mcp-attach") return await mcpAttach(req);
       // Same Web2 authentication path as library-files: JWT verified by Supabase Auth, not decoded locally.
       const match = (req.headers.get("Authorization") || "").match(
         /^Bearer\s+(\S+)$/i,
@@ -137,9 +136,17 @@ export function createBasketHandler(
       // S71-49 NOTE-보드사진: "place=board" asks for the board photo folder. It is only a wish about which of this caller's own
       // app folders to use; the folder itself is found by the server (boardPhotoFolder), and any folder id in the request is never read.
       const place = form.get("place");
-      if (place !== null && place !== "board") {
+      // BOARD-파일바로: "place=board_file" is the same wish for a board file that is not a photo ("보드에서 올린 파일").
+      if (place !== null && place !== "board" && place !== "board_file") {
         throw new UploadError(400, "place_invalid", "validate");
       }
+      const destRaw = form.get("dest");
+      if (
+        destRaw !== null &&
+        (typeof destRaw !== "string" || !DESTS.has(destRaw) || noteId !== null || place !== null)
+      ) throw new UploadError(400, "dest_invalid", "validate");
+      const dest = destRaw === "note" ? "note" : "forget";
+      let newTitle: string | null = null;
       let rawText = "";
       let previous: Attachment[] = [];
       let updatedAt = "";
@@ -175,6 +182,11 @@ export function createBasketHandler(
         if (characters(rawText) > 20000) {
           throw new UploadError(400, "raw_text_too_long", "validate");
         }
+        if (dest === "note") {
+          newTitle = dropNoteTitle(form.get("title"), rawText, files);
+          if (!newTitle) throw new UploadError(400, "title_invalid", "validate");
+          noteKind = "note";
+        }
       }
       if (previous.length + files.length > MAX_ATTACHMENTS) {
         throw new UploadError(400, "too_many_attachments", "validate");
@@ -186,19 +198,10 @@ export function createBasketHandler(
       stage = "drive_token";
       token = await drive.driveToken(member.workspace_id);
       stage = "drive_folder";
-      const root = await drive.ensurePrivateRootFolder(
-        member.workspace_id,
-        token,
-      );
       // The update CAS below (updated_at + attachments) refuses the save if the row changed kind after this read.
       // A board photo (place=board on a note) goes to "보드 사진" inside the top app folder; when that folder cannot be used
       // (top app folder not known yet, gone, or not private) it stays in "노트 첨부" as before.
-      const board = noteKind === "note" && place === "board"
-        ? await drive.boardPhotoFolder(member.workspace_id, token)
-        : null;
-      const folder = board ?? (noteKind === "note"
-        ? await drive.ensurePrivateChildFolder(root, NOTE_FILES_FOLDER, token)
-        : root);
+      const folder = await attachmentFolder(drive, member.workspace_id, token, noteKind, place as string | null);
       const attachments = [...previous];
       for (const file of files) {
         stage = "drive_upload";
@@ -243,6 +246,7 @@ export function createBasketHandler(
           workspace_id: member.workspace_id,
           raw_text: rawText,
           attachments,
+          ...(newTitle ? { kind: "note", title: newTitle } : {}),
         })
           .select("id").single();
       if (result.error) {

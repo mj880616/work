@@ -17,7 +17,7 @@
 // (meeting text, document text, share page blocks) is read.
 import { attachmentName } from './attachment-name.mjs';
 import { plainLines } from './note-preview.mjs';
-import {seoulParts, seoulDateKey, addSeoulDays, seoulClock, formatSeoulTime} from './meeting-time.js';
+import {seoulParts, seoulDateKey, addSeoulDays, seoulClock, formatSeoulTime, weekStartKey, VIEW_WEEK_START, REPORT_WEEK_START} from './meeting-time.js';
 import {eventColor, milestoneChips, ranges} from './home-read-model.js';
 import {readBasket, filedOrganizations, filedProjects} from './basket-data.js';
 import {categoryOf} from './document-categories.js';
@@ -47,8 +47,9 @@ export function checkDay(day) {
   if (typeof day !== 'string' || !dayKey.test(day) || seoulDateKey(day) !== day) throw new Error('날짜를 확인해 주세요.');
   return day;
 }
-// Weeks run Monday to Sunday in Korea time (the same week as the home screen and the weekly report).
-export function weekStart(day) { const weekday = seoulParts(checkDay(day)).weekday; return seoulDateKey(addSeoulDays(day, -((weekday + 6) % 7))); }
+// 주간보고의 주: 월요일~일요일(한국 시각). 홈 [하루] 날짜 줄은 일요일~토요일(viewWeekStart). 계산은 meeting-time.js weekStartKey 한 곳.
+export const weekStart = day => weekStartKey(checkDay(day), REPORT_WEEK_START);
+export const viewWeekStart = day => weekStartKey(checkDay(day), VIEW_WEEK_START);
 export const weekDays = start => Array.from({length:7}, (_, i) => seoulDateKey(addSeoulDays(checkDay(start), i)));
 export const shiftWeek = (start, step) => seoulDateKey(addSeoulDays(checkDay(start), step * 7));
 const dayStartIso = day => new Date(`${day}T00:00:00+09:00`).toISOString();
@@ -405,7 +406,7 @@ export function memoLine(memo) {
   const first = firstLine(memo?.raw_text);
   if (first) return first;
   const files = Array.isArray(memo?.attachments) ? memo.attachments : [];
-  if (!files.length) return '(빈 업데이트)';
+  if (!files.length) return '(빈 글)';
   const name = attachmentName(files[0], '');
   return name ? (files.length > 1 ? `첨부: ${name} 외 ${files.length - 1}개` : `첨부: ${name}`) : `첨부 ${files.length}개`;
 }
@@ -489,7 +490,7 @@ export function orgNewsOn({basket, orgUpdates} = {}, day, {open = false, unsorte
     else if (unsorted && !projects.length && !refs.length && !journal) add(null, UNSORTED, memo.occurred_at, line, requests, {type:'note', note:memo.id}, body ? fullText(line, raw) : '');
   }
   for (const row of orgUpdates || []) if (onDay(row?.occurred_at, day)) {
-    const text = firstLine(row.raw_text) || firstLine(row.detail_text) || '(빈 업데이트)';
+    const text = firstLine(row.raw_text) || firstLine(row.detail_text) || '(빈 글)';
     add(row.organization_id, row.organization?.name, row.occurred_at, text, undefined, orgOpen(row.organization_id, `up:${row.id}`), body ? fullText(text, row.raw_text, row.detail_text) : '');
   }
   return sectionsOf(entries, orgCompare, {open, body});
@@ -505,7 +506,7 @@ export function projectRecordsOn({basket, projectUpdates} = {}, day) {
   for (const {memo, orgs, projects, line, raw, requests} of basketPlaces(basket, day))
     if (!orgs.length) for (const project of projects) { const text = project.summary || line; add(project.id, project.name, memo.occurred_at, text, requests, projectOpen(project.id, project.link ? `link:${project.link}` : null, memo.id), fullText(text, raw)); }
   for (const row of projectUpdates || []) if (row?.effective_on === day) {
-    const text = firstLine(row.summary) || '(빈 업데이트)';
+    const text = firstLine(row.summary) || '(빈 글)';
     add(row.project_id, row.project?.name, row.created_at || `${day}T23:59:59+09:00`, text, undefined, projectOpen(row.project_id, `progress:${row.id}`), fullText(text, row.summary));
   }
   return entries;

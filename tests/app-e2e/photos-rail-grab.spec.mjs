@@ -59,10 +59,16 @@ async function openPhotos(page, width) {
 const root = page => page.locator('#photosRoot');
 const railOf = page => root(page).locator('[data-photos-rail]');
 const box = async loc => (await loc.boundingBox());
+// 손잡이가 멈출 때까지(휠 넘기기가 이어지는 동안 손잡이가 따라 움직인다) 기다린 뒤 그 자리 — 움직이는 손잡이 자리를 재고 누르면 빗나간다.
+const stillBox = async loc => { let a = await box(loc); await expect.poll(async () => { const b = await box(loc); const same = Math.abs(b.y - a.y) < 0.5; a = b; return same; }, { intervals: [120] }).toBe(true); return a; };
+// 손잡이를 깨워 둔 채로(막대 초점 = 6초 깨움, 기존 키보드 동작) 누른다. 넘긴 뒤 1.8초면 숨으므로 느린 CI에서는 자리를 재는 사이 숨어
+// 누르기가 빗나갔다(CI 반복 실패, 마지막 넘기기에서 누르기까지 1.8~2.8초). 넘겨서 깨우는 동작은 photo-year-bar·photos-rail-hold가 지킨다.
+const keepAwake = rail => rail.evaluate(el => { el.blur(); el.focus({ preventScroll: true }); return el.classList.contains('is-awake'); });
 
 
 
-const railShown = rail => rail.evaluate(el => !el.hidden && el.classList.contains('is-awake') && getComputedStyle(el).pointerEvents !== 'none');
+// S73-128(J4): 막대 자체는 누르기를 받지 않으므로 손잡이가 누르기를 받는지로 본다.
+const railShown = rail => rail.evaluate(el => !el.hidden && el.classList.contains('is-awake') && getComputedStyle(el.querySelector('[data-photos-rail-thumb]')).pointerEvents !== 'none');
 const W = 412;
 async function setup(page) {
   await fixture(page, { width: W, years: 10 });
@@ -85,7 +91,7 @@ test.describe('사진 빠른 이동 손잡이 잡기 넓힘 412', () => {
     const c = await box(chip);
     const x = c.x + c.width / 2, y = c.y + c.height / 2;
     await touch('touchStart', x, y);
-    await expect.poll(() => isDrag(rail)).toBe(true);
+    await expect.poll(() => isDrag(rail)).toBe(true); // 꾹 누르면 잡힌다
     for (let i = 1; i <= 8; i++) { await touch('touchMove', x, y + i * 40); await page.waitForTimeout(40); }
     await expect(chip).toBeVisible();
     await expect(chip).not.toHaveText(before);
@@ -100,16 +106,24 @@ test.describe('사진 빠른 이동 손잡이 잡기 넓힘 412', () => {
     await expect.poll(() => railShown(rail), { timeout: 6000 }).toBe(false);
   });
 
-  test('② 손잡이 옆 20px·막대 위 끝 바깥 12px을 눌러도 잡힌다', async ({ page }) => {
+  // S73-128(J4): 잡히는 곳은 손잡이 둘레뿐(막대 빈 곳은 아래 사진으로). 그래서 높이는 막대가 아니라 손잡이 기준이다.
+  test('② 손잡이 옆 20px·손잡이 위 끝 바깥 10px을 꾹 눌러도 잡힌다(짧은 누르기는 사진 — photos-rail-tap-through)', async ({ page }) => {
     const { rail, wake, touch } = await setup(page);
     const r0 = async () => box(rail);
-    for (const [dx, dy] of [[10, -12], [31, 0.5], [60, 0.5]]) {
-      await wake();
-      const r = await r0();
+    // 넘겨서 깨우기는 처음 한 번만 한다. 반복마다 넘기면 넘긴 자리에서 목록 더 받기·손잡이 따라가기·가로 줄 숨김(1초)이 누르기와 겹쳐
+    // 잰 자리와 누르는 순간의 모양이 달라질 수 있다(CI 묶음 실행 1회 실패). 이 시험은 '잡히는 범위'만 본다 — 넘겨서 깨우기는 ①·photo-year-bar·photos-rail-hold.
+    await wake();
+    for (const [dx, dy] of [[10, -10], [31, 0.5], [60, 0.5]]) {
+      expect(await keepAwake(rail)).toBe(true);
+      const t = await stillBox(rail.locator('[data-photos-rail-thumb]')), r = await r0();
       // 보이는 손잡이(오른쪽 끝에서 3~11px)의 왼쪽 가장자리에서 dx만큼 떨어진 자리(dx=31 → 손잡이 왼쪽 20px 옆).
-      const x = r.x + r.width - dx, y = dy < 0 ? r.y + dy : r.y + r.height * dy;
+      const x = r.x + r.width - dx, y = dy < 0 ? t.y + dy : t.y + t.height * dy;
+      // 누르기 직전 그 자리가 막대(손잡이·가로 줄)인지 — 아니면 무엇이 받는지 적어 실패 까닭을 바로 알게 한다.
+      const hit = await page.evaluate(([px, py]) => { const el = document.elementFromPoint(px, py); const rl = document.querySelector('#photosRoot [data-photos-rail]'); return { inRail: !!el?.closest('[data-photos-rail]'), el: el ? `${el.tagName}.${el.className}` : '', rail: rl.className, hidden: rl.hidden }; }, [x, y]);
+      expect(hit.inRail, `dx=${dx} dy=${dy} 누를 자리: ${JSON.stringify(hit)}`).toBe(true);
       await touch('touchStart', x, y);
-      await expect.poll(() => isDrag(rail), { message: `dx=${dx} dy=${dy}` }).toBe(true);
+      expect(await isDrag(rail), '누르는 순간에는 아직 잡지 않는다(꾹 누르기 전)').toBe(false);
+      await expect.poll(() => isDrag(rail), { message: `dx=${dx} dy=${dy}` }).toBe(true); // 꾹 누르기(사진 꾹 누르기와 같은 시간)가 지나면 잡힌다
       await touch('touchEnd');
       await expect(rail).not.toHaveClass(/is-drag/);
     }

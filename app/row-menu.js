@@ -39,9 +39,11 @@ function mark(el) {
   owner?.classList.add('row-menu-owner');
 }
 
-export function rowMenuHtml({title = '', items = [], note = ''} = {}) {
+// info(S73-121): 머리 아래 작은 회색 한 줄(파일 줄의 위치 · 크기 · 바뀐 날). 머리 글자와 같은 모양.
+export function rowMenuHtml({title = '', info = '', items = [], note = ''} = {}) {
   const list = (items || []).filter(Boolean), icons = list.some(it => it.icon || ROW_MENU_ICON[it.id]);
   return (title ? `<p class="row-menu-title">${esc(title)}</p>` : '')
+    + (info ? `<p class="row-menu-title row-menu-info">${esc(info)}</p>` : '')
     + list.map((it, i) => {
       const cls = [it.last ? 'row-menu-last' : '', it.sep && i && !it.last ? 'row-menu-sep' : '', it.off ? 'row-menu-off' : ''].filter(Boolean).join(' ');
       return `<button type="button" data-row-item="${esc(it.id)}"${cls ? ` class="${cls}"` : ''}${it.disabled ? ' disabled' : ''}${it.off ? ' aria-disabled="true"' : ''}${it.popup ? ' aria-haspopup="true"' : ''}>`
@@ -67,10 +69,10 @@ function ensure() {
 // trigger: 누른 ⋯(우클릭이면 그 줄·칸), key: 그 줄 이름(같은 ⋯를 다시 누르면 닫힘), items: [{id, label, icon?, sep?, last?, disabled?, off?, popup?}], run(id, trigger),
 // at: {x, y} = 누른 자리(appMenuPoint 결과). 없으면 ⋯ 바로 아래. row: 연보라로 표시할 줄(없으면 ⋯가 든 줄, 우클릭이면 누른 칸).
 // title: 메뉴 머리 글자(달력 날짜 칸처럼 누른 자리만으로 무엇인지 모를 때만). 줄이 표시되면 이름을 되풀이하지 않는다. 읽기 프로그램용 이름은 늘 붙는다.
-export function openRowMenu(trigger, {key = '', title = '', label = '', items = [], note = '', run, at = null, row = null} = {}) {
+export function openRowMenu(trigger, {key = '', title = '', info = '', label = '', items = [], note = '', run, at = null, row = null} = {}) {
   const list = (items || []).filter(Boolean);
   if (!trigger || !list.length || typeof run !== 'function') return false;
-  const next = {key: key || 'row', title, label, items: list, note, run, row: row || (at ? trigger : null)};
+  const next = {key: key || 'row', title, info, label, items: list, note, run, row: row || (at ? trigger : null)};
   if (!partStylesReady('row-menu')) {
     void partStyles('row-menu').then(() => { if (trigger.isConnected) { ctx = next; ensure().open(trigger, {at}); } });
     return true;
