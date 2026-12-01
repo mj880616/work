@@ -344,8 +344,8 @@ export function createPhonePhotos(win = globalThis.window) {
       const h = handle = originals.want(key, prio);
       h.promise.then(src => {
         if (handle !== h) return;
-        handle = null; mode = 'shown';
-        slotImg(box, img, src, {retry:again, onShown:settle, onFailed:() => { originals.forget(key); thumb(); }});
+        handle = null; ready = src;
+        if (prio < 0) paint(); else mode = 'ready';
       }, error => {
         if (handle !== h) return;
         handle = null;
@@ -353,13 +353,20 @@ export function createPhonePhotos(win = globalThis.window) {
         thumb();
       });
     };
+    // 메모리 아끼기: 원본(1200만 화소면 풀었을 때 약 48MB)은 보는 장·넘기는 쪽 다음 장(prio < 0)에만 그림으로 붙인다.
+    // 나머지 미리 받은 장은 바이트만 보관함에 두고, 그 장이 가까워지면(photo-prio) 바로 붙인다(다시 받지 않음).
+    let ready = '';
+    function paint() {
+      if (!originals.has(key)) { mode = 'idle'; load(); return; } // 보관함 한도로 이미 놓였으면 다시 받는다
+      mode = 'shown'; slotImg(box, img, ready, {retry:again, onShown:settle, onFailed:() => { originals.forget(key); thumb(); }});
+    }
     function again() { mode = 'idle'; load(); }
     box.addEventListener('photo-prio', e => {
       const p = Number(e.detail);
       if (!Number.isFinite(p)) return;
       prio = p;
       if (p >= ORIGINAL_IDLE) { if (mode === 'loading' && handle) { const h = handle; handle = null; mode = 'idle'; h.drop(); } return; }
-      if (mode === 'idle') load(); else handle?.prio(p);
+      if (mode === 'idle') load(); else if (mode === 'ready' && p < 0) paint(); else handle?.prio(p);
     });
     if (prio < ORIGINAL_IDLE) load(); else slotBox(box);
     // [공유]·넓은 화면 메뉴: 받아 둔 원본 바이트를 그대로(없으면 예전 큰 그림).
