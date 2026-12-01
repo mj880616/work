@@ -767,8 +767,14 @@ function cloudNone(cls = '') {
   if (!odReady || od.failed || od.connected || !gd.checked || gdriveLinkMode(gd.problem) !== 'none') return '';
   return cloudNoneHtml([od.configured && {service:'onedrive', attrs:{'data-photos-connect':''}}, {service:'gdrive', attrs:{'data-photos-gd-connect':''}}].filter(Boolean), {cls});
 }
+// S73-142 PHOTO-구글드라이브만빈화면(사용자 12/01 "pc에서 왜 구글드라이브 사진이 안보이지?"): 구글 드라이브 [사진]은 [폴더]에서 켠 폴더 사진만이다
+// (서버 list = 켠 폴더 색인). 켠 폴더가 하나도 없으면 서버는 빈 목록을 주고 화면은 '사진이 없어요.'만 보여 이유를 알 수 없었다.
+// 고침: 켠 폴더 수(서버 status folders_on, 스위치마다 맞춤)가 0이면 사실대로 한 줄 + [폴더 켜기]([폴더] 보기로). 구글 드라이브만 쓰면 목록 대신, 다른 출처와 함께면 목록 위에.
+const gdNoFolders = () => useSrc().gdrive && gd.foldersOn === 0;
+const gdNoFolderHtml = (cls = '') => `<p class="photos-muted${cls ? ` ${cls}` : ''}" data-photos-gd-nofolder>구글 드라이브에 켠 폴더가 없어요. <button type="button" class="mini" data-photos-gd-folders>폴더 켜기</button></p>`;
+const gdOnlyUse = () => { const u = useSrc(); return u.gdrive && !u.onedrive && !u.phone; };
 function listGate() {
-  if (anyUse()) return '';
+  if (anyUse()) return (tab === 'all' || tab === 'calendar') && gdOnlyUse() && gdNoFolders() ? gdNoFolderHtml() : ''; // [폴더]는 그 폴더 스위치가 있는 곳, [앨범]은 켠 폴더와 무관
   if (noSource()) return NO_SOURCE_HTML;
   if (!odReady) return waitHtml({rows:4, h:72});
   const none = sources.onedrive || gdOn() ? cloudNone() : '';
@@ -787,6 +793,7 @@ function srcNotes() {
   const none = odNeed || gdLine ? cloudNone('photos-top') : '';
   if (none) out.push(none);
   else { if (odNeed) out.push(gate()); out.push(gdLine); }
+  if (tab === 'all' && gdNoFolders()) out.push(gdNoFolderHtml('photos-top'));
   return out.join('');
 }
 const cellLabel = (item, on) => `${dayHead(item.day)} ${item.video ? '동영상' : '사진'}${on ? ', 별표' : ''}${marks() && item.source !== 'onedrive' ? `, ${SOURCE_TEXT[item.source]}` : ''}${wordOnly(item) ? `, ${WORD_MARK_TEXT}` : contentOnly(item) ? `, ${CONTENT_MARK_TEXT}` : ''}`;
@@ -1146,7 +1153,9 @@ async function renderZoom({focusYear = 0} = {}) {
   await loadBar(r);
   if (!current(r) || tab !== 'all' || level !== lv || filter !== want) return;
   const groups = groupMonths(bar);
-  if (!groups.length) { body.innerHTML = emptyHtml(); return; }
+  // S73-142: 월·연 보기의 달 장수는 원드라이브·폰만 센다(구글 드라이브는 서버 달 장수가 아직 없음 — [달력]과 같은 사실 안내 한 줄). 구글 드라이브만 쓰면 '없음' 대신 이 줄.
+  const gdZoom = useSrc().gdrive ? '<p class="photos-muted photos-top" data-photos-gd-zoom>구글 드라이브 사진은 월·연 보기에 아직 안 나와요</p>' : '';
+  if (!groups.length) { body.innerHTML = gdZoom || emptyHtml(); return; }
   const wide = isWide(), per = stripCount(lv, wide);
   const wrap = document.createElement('div');
   wrap.className = 'photos-zoom'; wrap.dataset.photosZoom = lv; wrap.style.setProperty('--zn', String(per));
@@ -1169,7 +1178,7 @@ async function renderZoom({focusYear = 0} = {}) {
       wrap.append(row(String(gr.year), gr.n, `year:${gr.year}`, `${gr.year}년`, yearSampleMonths(gr.months, per).map(m => m.key)));
     }
   }
-  body.innerHTML = ''; body.append(wrap);
+  body.innerHTML = gdZoom; body.append(wrap);
   const fill = async el => {
     if (el._zdone) return;
     el._zdone = true;
@@ -3427,6 +3436,7 @@ function gdFolderClick(b) {
   if (b.matches('[data-photos-gd-reconnect]')) { gdReconnectGo(); return true; }
   if (b.matches('[data-photos-gd-connect]')) { connectFromNone('gdrive'); return true; }
   if (b.matches('[data-photos-gd-retry]')) { gdRetry(); return true; }
+  if (b.matches('[data-photos-gd-folders]')) { setTab('folders'); return true; }
   return false;
 }
 
