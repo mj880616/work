@@ -16,10 +16,14 @@
 // S61-11 FORGET-요청방향 2단계(명진 11/13 05:19): 버리지 않고 종류 'promise'(상대 약속)로 저장한다(DB 20261112221000이 종류 표에 promise를 더함).
 //   AI가 고르는 다섯 종류는 그대로이고, 서버가 from_me=true인 할 일(task)만 promise로 바꾼다(AI가 promise를 직접 고르지 않음).
 //   promise 줄은 잊지 말기 '처리 전' 할 일 줄·빨간 숫자에 들지 않고 맨 아래 '상대 약속' 줄에 보인다(app/forget-list.js).
+// S73-145 FORGET-내요청빼기(사용자 2026-12-01 "내가한 요청을 요청 받은걸로 잊지말기에 띄우지마"): 방향을 AI 글 해석에만 맡기지 않는다.
+//   텔레그램 기록은 원문 줄의 보낸 사람(이름표의 '나' 표시)으로 sentBy를 먼저 정해(tg-raw.ts tgSentBy) 재료에 '보낸 이'로 적고,
+//   모든 메시지를 '나'가 보낸 기록(sentBy=me)은 AI 답의 from_me와 상관없이 할 일(task)로 받지 않는다(위 S61-11 규칙대로 상대 약속).
 //   S70-29(2026-11-25): 쌓인 줄 한 번 다시 판정(④ journal_memorable_recheck)은 일회용이라 지웠다(화면 줄·서버 갈래).
 // - AI는 고르기·종류·이유까지만. 할 일·일정·보고를 대신 만들지 않는다(외부 입력 분석과 행동 분리 — 누르는 건 사람).
 import { AI_TONE_RULE } from "../_shared/ai-model.ts";
 import { looksSecret } from "./note-title.ts";
+import type { TgSentBy } from "./tg-raw.ts";
 
 export const MEMORABLE_REFRESH_MS = 60 * 60 * 1000; // 마지막 실행에서 1시간 지난 뒤에만 다시 고른다.
 export const MEMORABLE_MAX_ITEMS = 30; // 한 번에 보내는 기록 수 상한(새 것만).
@@ -66,6 +70,7 @@ export function memorableDue(lastRunAt: string | null, nowMs: number): boolean {
 export type FeedRow = {
   id: string; source: "call" | "telegram"; title: string; summary: string; points: string[]; room: string; counterpart: string;
   day?: string; // 여러 날을 한 번에 보낼 때(④ 다시 판정)만 줄마다 날짜를 붙인다.
+  sentBy?: TgSentBy | null; // S73-145: 텔레그램 원문 보낸 쪽(me·mixed·others). 모르면 없음.
 };
 const short = (v: unknown, n: number) => typeof v === "string" ? [...v.replace(/\s+/g, " ").trim()].slice(0, n).join("") : "";
 
@@ -104,15 +109,20 @@ export function memorableMaterial(day: string, rows: FeedRow[], ctx: MemorableCo
   const body = rows.map((r, i) => {
     const d = r.day && DAY.test(r.day) ? ` 날짜: ${r.day}` : "";
     const h = `${i + 1}. [${r.source === "call" ? "통화" : "텔레그램"}]${d}${r.room ? ` 방: ${r.room}` : ""}`;
-    return [h, r.title && `제목: ${r.title}`, r.summary && `요약: ${r.summary}`, ...r.points.map((p) => `점: ${p}`)].filter(Boolean).join("\n");
+    const by = r.source === "telegram" && r.sentBy ? `보낸 이: ${SENT_BY_TEXT[r.sentBy]}` : "";
+    return [h, by, r.title && `제목: ${r.title}`, r.summary && `요약: ${r.summary}`, ...r.points.map((p) => `점: ${p}`)].filter(Boolean).join("\n");
   });
   return [head, "기록:", ...body].join("\n\n");
 }
+
+// S73-145: 재료의 '보낸 이' 줄(텔레그램, 서버가 원문 보낸 사람으로 정함).
+export const SENT_BY_TEXT: Readonly<Record<TgSentBy, string>> = Object.freeze({ me: "모두 나(이 사용자)", mixed: "나와 다른 사람", others: "다른 사람(나 없음)" });
 
 export const MEMORABLE_INSTRUCTIONS = [
   "너는 노동조합 상근자 한 사람(이 사용자 본인)의 업무 비서다. 아래는 그날 업무 통화와 텔레그램 소식 기록이다. 번호가 붙은 기록 중 이 사용자 본인에게 해당하는 것만 고른다.",
   "기록마다 kind를 다섯 중 하나로 정할 수 있을 때만 고른다. task = 이 사용자가 해야 할 일(부탁·요청·준비·회신). event = 날짜나 시각이 있고 이 사용자가 가거나 알아야 할 일정. note = 이 사용자가 나중에 기억해야 할 사실·약속·결정. org = '내 담당조직' 중 한 곳의 소식(조직보고에 넣을 것). area = '내 사업' 중 하나의 소식(사업보고에 넣을 것).",
   "방향: '나'(이 사용자)가 다른 사람·조직에게 부탁·요청·지시·문의한 일은 그 사람이 할 일이다. 이 사용자의 task로 고르지 않는다. 상대의 '네'·'알겠습니다'·'보내겠습니다' 같은 답도 상대가 할 일이다. 이 사용자에게 온 부탁·요청(상대 → 나)만 task다. 통화 점 끝의 '(상대가 할 일)'은 상대가 할 일, '(우리가 할 일)'은 이 사용자 쪽이 할 일이다.",
+  "기록에 '보낸 이: 모두 나(이 사용자)'가 있으면 그 기록의 메시지는 모두 이 사용자가 보낸 것이다. 요약에 '요청을 받음'처럼 쓰여 있어도 이 사용자가 남에게 한 말이므로 task로 고르지 않고, 부탁이면 from_me를 true로 쓴다.",
   "고른 기록마다 from_me를 쓴다: 그 일이 이 사용자가 남에게 부탁·요청·지시한 일(상대가 할 일)이면 true, 이 사용자에게 온 일이거나 부탁과 상관없으면 false. 누가 누구에게 부탁했는지 재료에서 분명하지 않으면 task로 고르지 않는다.",
   "고르지 않을 것: 다섯 어디에도 안 드는 것, 남의 단체 성명·보도자료·기사 단순 공유, 안부·잡담·단순 연락·광고성 글, 이 사용자와 상관없는 다른 조직 일, '이미 있는 것' 목록과 같은 내용. 애매하면 고르지 않는다. '고를 수 있는 수'를 넘기지 않는다. 없으면 items를 빈 배열로 둔다.",
   "org·area는 '내 담당조직'·'내 사업' 목록에 있는 것과 맞을 때만 쓴다. 목록이 비었거나 맞는 곳이 없으면 org·area로 고르지 않는다.",
@@ -153,7 +163,7 @@ export type Pick = { feed_item_id: string; source: "call" | "telegram"; org_name
 // S61-9: 이 사용자가 남에게 부탁한 일(from_me=true)을 이 사용자의 할 일(task)로 고른 항목은 할 일이 아니다(상대가 할 일).
 // S61-11: 그 항목은 버리지 않고 종류 promise(상대 약속)로 받는다(이유 = '상대 약속 · why').
 // from_me가 없던 옛 답 형식은 false로 본다(이 검사 전과 같음). task가 아닌 종류(일정·기억할 것·조직·사업)는 방향과 상관없이 받는다.
-export const askedByMe = (kind: unknown, fromMe: unknown) => kind === "task" && fromMe === true;
+export const askedByMe = (kind: unknown, fromMe: unknown, sentBy: TgSentBy | null = null) => kind === "task" && (fromMe === true || sentBy === "me");
 // AI 답 검사. 보낸 번호만 받고, 같은 번호는 한 번만, 종류가 다섯 밖이거나 줄·이유가 틀리면 그 항목만 버린다. max개까지. 전체가 깨졌으면 null.
 // 저장할 이유 = '종류 이름 · why'(why가 비면 종류 이름만, 60자 안).
 export function parseMemorable(raw: string, sent: FeedRow[], max = MEMORABLE_MAX_PICKS): Pick[] | null {
@@ -170,7 +180,8 @@ export function parseMemorable(raw: string, sent: FeedRow[], max = MEMORABLE_MAX
     const { n, org, line, kind, why, from_me } = it as Record<string, unknown>;
     if (typeof n !== "number" || !Number.isInteger(n) || n < 1 || n > sent.length || seen.has(n)) continue;
     if (typeof kind !== "string" || !(MEMORABLE_KINDS as readonly string[]).includes(kind)) continue;
-    const k: MemorableKind = askedByMe(kind, from_me) ? "promise" : kind as MemorableKind;
+    // S73-145: 모든 메시지를 '나'가 보낸 텔레그램 기록은 AI의 from_me와 상관없이 할 일이 아니다(서버가 원문 보낸 사람으로 정함).
+    const k: MemorableKind = askedByMe(kind, from_me, sent[n - 1].sentBy ?? null) ? "promise" : kind as MemorableKind;
     const l = cleanLine(line, MEMORABLE_LINE_CHARS), o = cleanLine(org, MEMORABLE_ORG_CHARS), w = cleanLine(why, MEMORABLE_WHY_CHARS);
     if (!l || o === null || w === null) continue;
     seen.add(n);
