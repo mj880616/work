@@ -2021,7 +2021,7 @@ function luOnRowContext(e){
   const t=e.target;if(!(t instanceof Element)||t.closest('a[href],[data-lu-expand]'))return;
   const row=t.closest('#documentList .lu-row[data-lu-document]'),head=!row&&t.closest('#documentList summary.lu-node-head[data-lu-head-menu]'),own=row||head;
   if(!own||own.querySelector(row?'[data-lu-menu]':'[data-lu-node-menu]'))return;
-  const at=appMenuPoint(e,own);if(!at)return;
+  const at=appMenuPoint(e,own,{rowOnly:true});if(!at)return;
   e.preventDefault();
   if(head){luCloseMenu(()=>luFolders().openAt(own,at.x,at.y));return}
   own.setAttribute('aria-controls','luMorePanel');window.KPTUContextMenu?.pinAt?.(own,at.x,at.y);luOpenMenu(own);

@@ -99,14 +99,15 @@ export const rowMenuFollower = {
 };
 
 // S51-27 PC 우클릭 공용 규칙: 앱 메뉴를 열 자리 {x, y}를 돌려주고, 브라우저 기본 메뉴를 그대로 둘 때는 null.
-// 기본 메뉴 그대로: 폰 폭(761px 미만, 마우스 기기 빼고)·손가락 꾹 누르기, 글자 칸(입력·메모·본문) 안, 글을 골라 둔 때, 마우스 우클릭에 Shift·Ctrl·Alt·Meta.
+// 기본 메뉴 그대로: 폰 폭(761px 미만, ⋯ 없는 줄의 마우스 우클릭 빼고)·손가락 꾹 누르기, 글자 칸(입력·메모·본문) 안, 글을 골라 둔 때, 마우스 우클릭에 Shift·Ctrl·Alt·Meta.
 // 키보드(Shift+F10·메뉴 키)는 마우스 단추가 아니므로(button≠2) 받아서, 포커스 받은 줄(el) 왼쪽 아래에 연다.
 // 자료실 고르기 네모 칸(.lu-pick)은 줄 위에 보이지 않게 덮인 줄의 일부라 글 칸이 아니다(공용 context-menu.js와 같은 규칙).
 const EDITABLE = 'input:not(.lu-pick),textarea,select,[contenteditable=""],[contenteditable="true"],[contenteditable="plaintext-only"]';
-export function appMenuPoint(e, el = e?.target) {
+// rowOnly(S73-137): ⋯를 그리지 않은 줄(마우스 기기)의 메뉴 — 그 줄은 우클릭이 유일한 길이라 좁은 창에서도 연다.
+export function appMenuPoint(e, el = e?.target, {rowOnly = false} = {}) {
   if (!e || e.defaultPrevented || e.pointerType === 'touch') return null;
-  // UI-PC줄⋯없앰(S73-137): 마우스 기기는 좁은 창에서도 앱 메뉴 — 줄 ⋯를 그리지 않으니(input-kind.mjs) 우클릭이 그 줄 메뉴의 길이다.
-  if (!window.matchMedia('(min-width:761px)').matches && !mouseOnly()) return null;
+  // UI-PC줄⋯없앰(S73-137): ⋯를 그리지 않은 줄(rowOnly)은 마우스 기기면 좁은 창에서도 앱 메뉴 — 우클릭이 그 줄 메뉴의 길이다.
+  if (!window.matchMedia('(min-width:761px)').matches && !(rowOnly && mouseOnly())) return null;
   const target = e.target instanceof Element ? e.target : null;
   if (!target || target.closest(EDITABLE)) return null;
   const keyboard = e.button !== 2;

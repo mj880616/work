@@ -4720,7 +4720,7 @@ function rowOnlyMenu(event) {
   if (!row || !root.contains(row) || row.querySelector('[data-fx-tmenu],[data-fx-pin-menu]')) return false;
   const menu = row.dataset.fxRmenu !== undefined ? treeMenu : row.closest('[data-fx-rpin]') ? pinMenu : null;
   if (!menu || event.target.closest('[data-fx-row]')) return false; // '그 폴더만' 줄은 목록 줄 메뉴(listMenu) 그대로
-  const at = appMenuPoint(event, row);
+  const at = appMenuPoint(event, row, {rowOnly: true});
   if (!at) return false;
   event.preventDefault();
   menu(row.dataset.fxRmenu !== undefined ? row : row.closest('[data-fx-rpin]'), at);
