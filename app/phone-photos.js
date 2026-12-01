@@ -14,9 +14,10 @@
 // - S48-60 PHOTO-정보고치기(앱 0.4.15+, 상태에 meta): 'photos:meta:read:[번호]' → 'photos:meta:{ok,items,error}'(찍은 시각·위치·카메라·렌즈),
 //   'photos:meta:write:{items:[{id,taken?,loc?}]}' → 수정 허락 창 한 번 → 'photos:metadone:{ok,count,failed,error}'(파일 EXIF + 사진첩 DATE_TAKEN).
 import {phoneToItem, phoneFailure} from './photo-sources-model.mjs';
-import {slotImg} from './img-slot.js';
+import {slotImg, slotBox, slotLoading} from './img-slot.js';
 import {holdPhotoMaker} from './photo-share.js';
 import {within, isLoadTimeout} from './load-deadline.js';
+import {createOriginalCache, canShowOriginal, originalKey, ORIGINAL_IDLE} from './phone-original-model.mjs';
 
 const BRIDGE = 'KPTUAppShell';
 // LOAD-끝있는불러오기(S51-29): 앱이 __phone 읽기에 답하지 않으면 끝없이 기다렸다(회색 빈 줄만 남음). 목록·그림 읽기 한 번은 이 시간 안에 끝낸다.
@@ -108,6 +109,20 @@ export function createPhonePhotos(win = globalThis.window) {
     });
   }
   const items = list => (Array.isArray(list) ? list : []).map(phoneToItem).filter(Boolean);
+  // PHOTO-폰사진선명빨리(S73-139): 크게 보기 원본 보관함(이 화면 메모리만). 앱이 media/<번호>로 원본 파일 바이트를 그대로 흘려 준다(다시 압축 없음, 서버 안 거침).
+  // 같은 사진을 다시 열면 다시 받지 않고, 앞뒤 사진은 크게 보기(photo-strip.js)가 미리 칸을 만들 때 이 보관함으로 받는다(넘기면 취소).
+  const originals = createOriginalCache({fetchBlob:(key, signal) => {
+    const id = key.split(':')[0];
+    if (!state.key || !/^\d{1,18}$/.test(id)) return Promise.reject(new Error('phone_no_access'));
+    return bounded(async limit => {
+      const both = signal && limit && typeof globalThis.AbortSignal?.any === 'function' ? globalThis.AbortSignal.any([signal, limit]) : (signal || limit);
+      const r = await read(url(`media/${id}`), both);
+      if (!r.ok) throw await refuse(r);
+      const blob = await r.blob();
+      if (!/^image\//.test(blob.type || '')) throw failure(phoneFailure(r.status, '', {error:'answer'}));
+      return blob;
+    });
+  }});
   // 끈 폰 폴더(앱 0.4.1+만). 빈 목록이면 붙이지 않는다.
   const hideOf = hide => (state.hide && Array.isArray(hide) ? hide.filter(x => typeof x === 'string' && x.length <= 255).slice(0, HIDE_MAX) : []);
   const withHide = (q, hide) => { const h = hideOf(hide); if (h.length) q.set('hide', JSON.stringify(h)); return q; };
@@ -293,12 +308,13 @@ export function createPhonePhotos(win = globalThis.window) {
     // '미디어 관리 허용' 설정 화면 열기(돌아오면 앱이 상태를 다시 알린다).
     manage: () => (usable && state.ops ? send('photos:manage') : false),
     // 사진 칸 하나(odPhotoElement와 같은 모양: span.diary-photo > img, 회색 칸 → 그림 → 못 받으면 ↻).
-    element(item, size = 'small', {label = ''} = {}) {
+    element(item, size = 'small', {label = '', prio = -2} = {}) {
       const doc = win.document;
       const box = doc.createElement('span');
       box.className = 'diary-photo'; box.dataset.diaryPhoto = 'ph:' + item.phoneId;
       const img = doc.createElement('img');
       img.alt = label || '사진'; img.decoding = 'async'; img.referrerPolicy = 'no-referrer';
+      if (size === 'large' && canShowOriginal(item)) return originalElement(box, img, item, prio);
       if (size !== 'large') img.loading = 'lazy';
       const load = () => slotImg(box, img, api.thumbUrl(item, size), {retry:load});
       load();
@@ -307,7 +323,46 @@ export function createPhonePhotos(win = globalThis.window) {
       holdPhotoMaker(box, () => api.blob(item, size === 'large' ? 'large' : 'small'));
       return box;
     },
+    // 이 사진의 크게 보기가 원본을 띄우나(그러면 확대용 원본을 따로 받지 않는다 — photos.js hiresOf).
+    showsOriginal: item => !!state.key && canShowOriginal(item),
+    // 시험·진단용: 보관함 숫자(받은 수·다시 쓴 수·취소 수·보관 장수). 사진 내용·번호는 없다.
+    originalStats: () => originals.stats(),
   };
+  // 원본 칸: 회색 칸 → 원본(첫 그림부터 원본, 작은 그림을 거치지 않음). 원본을 못 받거나 못 그리면 예전 큰 그림(thumb large)으로 한 번 더.
+  // photo-strip.js가 넘길 때마다 'photo-prio'(순서)를 보낸다: ORIGINAL_IDLE 이상(이제 안 볼 칸)이면 받기를 취소하고, 다시 가까워지면 다시 받는다.
+  function originalElement(box, img, item, firstPrio) {
+    const key = originalKey(item);
+    let prio = Number.isFinite(firstPrio) ? firstPrio : -2, handle = null, mode = 'idle';
+    box.dataset.phoneOriginal = '';
+    const thumb = () => { mode = 'thumb'; delete box.dataset.phoneOriginal; slotImg(box, img, api.thumbUrl(item, 'large'), {retry:thumb}); };
+    const load = () => {
+      if (mode !== 'idle') return;
+      mode = 'loading'; slotLoading(box);
+      const h = handle = originals.want(key, prio);
+      h.promise.then(src => {
+        if (handle !== h) return;
+        handle = null; mode = 'shown';
+        slotImg(box, img, src, {retry:again, onFailed:() => { originals.forget(key); thumb(); }});
+      }, error => {
+        if (handle !== h) return;
+        handle = null;
+        if (error?.dropped) { mode = 'idle'; return; }
+        thumb();
+      });
+    };
+    function again() { mode = 'idle'; load(); }
+    box.addEventListener('photo-prio', e => {
+      const p = Number(e.detail);
+      if (!Number.isFinite(p)) return;
+      prio = p;
+      if (p >= ORIGINAL_IDLE) { if (mode === 'loading' && handle) { const h = handle; handle = null; mode = 'idle'; h.drop(); } return; }
+      if (mode === 'idle') load(); else handle?.prio(p);
+    });
+    if (prio < ORIGINAL_IDLE) load(); else slotBox(box);
+    // [공유]·넓은 화면 메뉴: 받아 둔 원본 바이트를 그대로(없으면 예전 큰 그림).
+    holdPhotoMaker(box, () => originals.blob(key) || api.blob(item, 'large'));
+    return box;
+  }
   return api;
 }
 // S48-60: 앱 정보 답 한 장씩 모양 맞추기(번호·시각 없거나 이상하면 버림, 글은 80자).
