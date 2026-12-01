@@ -334,7 +334,10 @@ export function createPhonePhotos(win = globalThis.window) {
     const key = originalKey(item);
     let prio = Number.isFinite(firstPrio) ? firstPrio : -2, handle = null, mode = 'idle';
     box.dataset.phoneOriginal = '';
-    const thumb = () => { mode = 'thumb'; delete box.dataset.phoneOriginal; slotImg(box, img, api.thumbUrl(item, 'large'), {retry:thumb}); };
+    // 원본이 떴거나 큰 그림 길로 바뀌면 풀린다([공유] 바이트 준비가 이것을 기다린다 — 원본을 받는 동안 큰 그림을 따로 만들게 하지 않음).
+    let settle = null;
+    const settled = new Promise(resolve => { settle = resolve; });
+    const thumb = () => { mode = 'thumb'; delete box.dataset.phoneOriginal; settle(); slotImg(box, img, api.thumbUrl(item, 'large'), {retry:thumb}); };
     const load = () => {
       if (mode !== 'idle') return;
       mode = 'loading'; slotLoading(box);
@@ -342,7 +345,7 @@ export function createPhonePhotos(win = globalThis.window) {
       h.promise.then(src => {
         if (handle !== h) return;
         handle = null; mode = 'shown';
-        slotImg(box, img, src, {retry:again, onFailed:() => { originals.forget(key); thumb(); }});
+        slotImg(box, img, src, {retry:again, onShown:settle, onFailed:() => { originals.forget(key); thumb(); }});
       }, error => {
         if (handle !== h) return;
         handle = null;
@@ -360,7 +363,7 @@ export function createPhonePhotos(win = globalThis.window) {
     });
     if (prio < ORIGINAL_IDLE) load(); else slotBox(box);
     // [공유]·넓은 화면 메뉴: 받아 둔 원본 바이트를 그대로(없으면 예전 큰 그림).
-    holdPhotoMaker(box, () => originals.blob(key) || api.blob(item, 'large'));
+    holdPhotoMaker(box, () => settled.then(() => originals.blob(key) || api.blob(item, 'large')));
     return box;
   }
   return api;

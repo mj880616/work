@@ -136,7 +136,7 @@ object PhoneMedia {
      * WebView 요청 가로채기. __phone 주소가 아니면 null.
      * PHOTO-폰사진못읽음: 실패를 빈 404 하나로 뭉개지 않고 종류(PhoneMediaRules.Fail)와 예외 클래스 이름을 JSON으로 돌려준다.
      */
-    fun serve(url: String?, method: String?, context: Context): WebResourceResponse? {
+    fun serve(url: String?, method: String?, context: Context, rangeHeader: String? = null): WebResourceResponse? {
         val req = PhoneMediaRules.request(url, method, key) ?: return null
         if (req is PhoneMediaRules.Request.Bad) return fail(PhoneMediaRules.Fail.BAD_REQUEST, "", "request")
         if (req is PhoneMediaRules.Request.WrongKey) return fail(PhoneMediaRules.Fail.KEY, "", "request")
@@ -150,7 +150,7 @@ object PhoneMedia {
                 is PhoneMediaRules.Request.Months -> json(PhoneMediaRules.monthsJson(PhoneMediaRules.filter(PhoneMediaRules.visible(all(context), req.hide), req.filter)))
                 is PhoneMediaRules.Request.Days -> json(PhoneMediaRules.daysJson(PhoneMediaRules.filter(PhoneMediaRules.visible(all(context), req.hide), req.filter), req.month, req.prefer))
                 is PhoneMediaRules.Request.Thumb -> thumb(context, req)
-                is PhoneMediaRules.Request.Original -> original(context, req.id)
+                is PhoneMediaRules.Request.Original -> original(context, req.id, rangeHeader)
                 PhoneMediaRules.Request.Bad, PhoneMediaRules.Request.WrongKey -> fail(PhoneMediaRules.Fail.BAD_REQUEST, "", "request")
             }
         } catch (e: ListFailed) {
@@ -250,10 +250,19 @@ object PhoneMedia {
         return WebResourceResponse("image/jpeg", null, 200, "OK", headers(), ByteArrayInputStream(bytes))
     }
 
-    private fun original(context: Context, id: Long): WebResourceResponse {
+    /**
+     * PHOTO-폰사진선명빨리(S73-139): 원본 파일 바이트를 그대로 흘려 보낸다(줄이기·다시 압축 없음). 크게 보기·확대·동영상 재생이 쓴다.
+     * 범위 요청(Range)은 한 구간만(PhoneMediaRules.range). 사진첩 번호로만 찾으므로 허락 밖 파일·다른 경로는 읽지 않는다.
+     */
+    private fun original(context: Context, id: Long, rangeHeader: String?): WebResourceResponse {
         val m = find(context, id) ?: return fail(PhoneMediaRules.Fail.NOT_FOUND, "", "original")
-        val stream = context.contentResolver.openInputStream(uriOf(m)) ?: return fail(PhoneMediaRules.Fail.NOT_FOUND, "", "original")
-        return WebResourceResponse(m.mime, null, 200, "OK", headers(), stream)
+        val r = PhoneMediaRules.range(rangeHeader, m.size)
+        val status = PhoneMediaRules.mediaStatus(r)
+        val head = PhoneMediaRules.mediaHeaders(m.size, r)
+        if (r is PhoneMediaRules.Range.Unsatisfiable) return WebResourceResponse("application/json", "utf-8", status, PhoneMediaRules.reasonOf(status), head, ByteArrayInputStream(ByteArray(0)))
+        val raw = context.contentResolver.openInputStream(uriOf(m)) ?: return fail(PhoneMediaRules.Fail.NOT_FOUND, "", "original")
+        val stream = if (r is PhoneMediaRules.Range.Part) PhoneMediaRules.slice(raw, r.start, r.length) else raw
+        return WebResourceResponse(PhoneMediaRules.safeMime(m.mime), null, status, PhoneMediaRules.reasonOf(status), head, stream)
     }
 
     private fun headers() = mapOf("Cache-Control" to "no-store", "X-Content-Type-Options" to "nosniff")
