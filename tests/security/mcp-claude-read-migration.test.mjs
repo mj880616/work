@@ -96,6 +96,8 @@ test('excluded forever: no function names diary, basket, work journal, call, tra
     && f !== '20261127120000_mcp_claude_read_areas.sql' && f !== '20261128100000_mcp_claude_write.sql'
     // ③ 첨부(20261128120000_mcp_claude_attach, 설계 11절 — 시험은 tests/security/mcp-claude-attach-migration.test.mjs·DB 시험 ③ 절).
     && f !== '20261128120000_mcp_claude_attach.sql'
+    // TG-수집함찾기 ②(20261201153000_tg_archive, 설계 docs/design/telegram-archive-search.md — 시험은 tests/auth-handoff/tg-archive-db.test.mjs).
+    && f !== '20261201153000_tg_archive.sql'
     && /function (public|private)\.app_mcp_/.test(readFileSync(`supabase/migrations/${f}`, 'utf8')));
   assert.deepEqual(others, []);
 });

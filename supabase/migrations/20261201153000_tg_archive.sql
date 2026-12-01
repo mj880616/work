@@ -436,11 +436,15 @@ begin
       from base b
   ), top as (
     select f.* from found f where f.hit is not null order by f.sent_at desc, f.id limit v_limit
-  ), named as (
-    select t.*, coalesce(nullif(s.name, ''), nullif(s.auto_name, '')) as named, coalesce(s.is_self, false) as is_self,
-           pg_catalog.dense_rank() over (order by t.sender_key) as letter
+  ), known as (
+    select t.*, coalesce(nullif(s.name, ''), nullif(s.auto_name, '')) as named, coalesce(s.is_self, false) as is_self
       from top t
       left join public.app_tg_senders s on s.workspace_id = v_ws and s.sender_key = t.sender_key
+  ), letters as (
+    select k.sender_key, pg_catalog.row_number() over (order by pg_catalog.min(k.sent_at), k.sender_key) as letter
+      from known k where k.named is null and not k.is_self and k.sender_key is not null group by k.sender_key
+  ), named as (
+    select k.*, l.letter from known k left join letters l on l.sender_key = k.sender_key
   )
   select (select pg_catalog.count(*)::integer from found f where f.hit is not null),
          coalesce((select pg_catalog.jsonb_agg(pg_catalog.jsonb_build_object(
@@ -450,7 +454,7 @@ begin
              'time', pg_catalog.to_char(n.sent_at at time zone 'Asia/Seoul', 'HH24:MI'),
              'room', private.app_mcp_clip(n.room_label, 80),
              'sender', case when n.is_self then '나' when n.named is not null then private.app_mcp_clip(n.named, 40)
-                            when n.sender_key is null or n.letter > 26 then '보낸 이' else '보낸 이 ' || pg_catalog.chr(64 + n.letter::integer) end,
+                            when n.letter is null or n.letter > 26 then '보낸 이' else '보낸 이 ' || pg_catalog.chr(64 + n.letter::integer) end,
              'hit', n.hit,
              'excerpt', case n.hit
                  when 'doc_text' then '[문서 안] ' || coalesce((select private.app_mcp_tg_excerpt(f.text, v_rx, 150) from public.app_tg_archive_files f
@@ -513,23 +517,27 @@ begin
           where m.workspace_id = v_ws and m.room_key = v_m.room_key and m.message_id < v_m.message_id
           order by m.message_id desc limit v_around)
         union all
-        select v_m.*
+        select m.* from public.app_tg_archive_messages m where m.id = v_m.id and m.workspace_id = v_ws
         union all
         (select m.* from public.app_tg_archive_messages m
           where m.workspace_id = v_ws and m.room_key = v_m.room_key and m.message_id > v_m.message_id
           order by m.message_id limit v_around)
-      ), named as (
-        select w.*, coalesce(nullif(s.name, ''), nullif(s.auto_name, '')) as named, coalesce(s.is_self, false) as is_self,
-               pg_catalog.dense_rank() over (order by w.sender_key) as letter
+      ), known as (
+        select w.*, coalesce(nullif(s.name, ''), nullif(s.auto_name, '')) as named, coalesce(s.is_self, false) as is_self
           from win w
           left join public.app_tg_senders s on s.workspace_id = v_ws and s.sender_key = w.sender_key
+      ), letters as (
+        select k.sender_key, pg_catalog.row_number() over (order by pg_catalog.min(k.message_id), k.sender_key) as letter
+          from known k where k.named is null and not k.is_self and k.sender_key is not null group by k.sender_key
+      ), named as (
+        select k.*, l.letter from known k left join letters l on l.sender_key = k.sender_key
       )
       select coalesce(pg_catalog.jsonb_agg(pg_catalog.jsonb_strip_nulls(pg_catalog.jsonb_build_object(
           'message_ref', 'tg_' || pg_catalog.replace(n.id::text, '-', ''),
           'date', pg_catalog.to_char(n.sent_at at time zone 'Asia/Seoul', 'YYYY-MM-DD'),
           'time', pg_catalog.to_char(n.sent_at at time zone 'Asia/Seoul', 'HH24:MI'),
           'sender', case when n.is_self then '나' when n.named is not null then private.app_mcp_clip(n.named, 40)
-                         when n.sender_key is null or n.letter > 26 then '보낸 이' else '보낸 이 ' || pg_catalog.chr(64 + n.letter::integer) end,
+                         when n.letter is null or n.letter > 26 then '보낸 이' else '보낸 이 ' || pg_catalog.chr(64 + n.letter::integer) end,
           'text', coalesce(private.app_mcp_text(private.app_mcp_tg_mask(n.body), 1000), ''),
           'file_name', private.app_mcp_tg_mask(private.app_mcp_clip(n.file_name, 200)),
           'has_doc_text', case when n.md5 is not null then true end,
