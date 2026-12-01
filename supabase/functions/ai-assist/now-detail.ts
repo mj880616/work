@@ -376,7 +376,8 @@ export async function runNowInterests(kit: NowKit) {
       .map((r): Record<string, unknown> => ({ ...r, tag }));
     signals = [...await read("app_outside_now_signals", "o"), ...await read("app_news_now_signals", "n")]
       .sort((a, b) => String(b.created_at).localeCompare(String(a.created_at))).slice(0, 500);
-    interests = await readRows(kit, `app_now_interests?workspace_id=eq.${ws}&select=id,topic,state,origin,created_at,updated_at&limit=200`);
+    // READ-추천 ①: 이 후보 만들기는 읽기 곳(place read)만 본다. 제외 키워드(side avoid)도 '이미 있는 낱말'로 넣어 같은 낱말을 관심 후보로 다시 만들지 않는다.
+    interests = await readRows(kit, `app_now_interests?workspace_id=eq.${ws}&place=eq.read&select=id,topic,state,origin,created_at,updated_at&limit=200`);
   } catch {
     throw kit.fail(503, "read_unavailable");
   }
@@ -413,6 +414,7 @@ export async function runNowInterests(kit: NowKit) {
   const usable = items.filter((i) => i.title && i.actions);
   if (!usable.length) return { ok: true, kind: "now_interests", ran: false, added: 0 };
 
+  // existing = 지시문의 '이미 있거나 뺀 주제'. 제외 키워드(side avoid)도 여기 들어가 같은 낱말이 관심 후보로 다시 나오지 않는다.
   const existing = interests.map((r) => oneLine(r.topic)).filter(Boolean);
   const material = JSON.stringify({ signals: usable, existing, work: await workNames(nowDeps(kit)) });
   const answer = await askAi(kit, "now_interests", "now_interests", NOW_INTERESTS_INSTRUCTIONS, material, NOW_INTERESTS_SCHEMA, INTERESTS_OUT);
@@ -420,14 +422,15 @@ export async function runNowInterests(kit: NowKit) {
   const picked = cleanCandidates(answer, existing);
   let added = 0;
   if (picked.length) {
-    const rows = await svc(kit, "POST", "app_now_interests", "on_conflict=workspace_id,topic&select=id",
-      picked.map((c) => ({ workspace_id: ws, topic: c.topic, state: "candidate", origin: "ai", reason: c.reason, created_at: nowIso, updated_at: nowIso })),
+    // 같은 낱말 막기는 (작업공간, 곳, 낱말) — DB 20261201170000_read_recs. 후보는 읽기 곳의 관심 쪽.
+    const rows = await svc(kit, "POST", "app_now_interests", "on_conflict=workspace_id,place,topic&select=id",
+      picked.map((c) => ({ workspace_id: ws, place: "read", side: "like", topic: c.topic, state: "candidate", origin: "ai", reason: c.reason, created_at: nowIso, updated_at: nowIso })),
       "resolution=ignore-duplicates,return=representation");
     added = rows.length;
   }
   // 이번 실행 표시: 남아 있는 AI 후보의 updated_at을 지금으로(새 기록 수를 다시 세는 기준).
   if (!added && aiRows.some((r) => r.state === "candidate")) {
-    await svc(kit, "PATCH", "app_now_interests", `workspace_id=eq.${ws}&origin=eq.ai&state=eq.candidate`, { updated_at: nowIso }, "return=minimal");
+    await svc(kit, "PATCH", "app_now_interests", `workspace_id=eq.${ws}&place=eq.read&origin=eq.ai&state=eq.candidate`, { updated_at: nowIso }, "return=minimal");
   }
   // 180일 지난 환류 기록 정리(내 작업공간만). 새 표 둘 + 옮기는 동안 옛 표.
   const cutoff = encodeURIComponent(new Date(nowMs - NOW_SIGNAL_KEEP_DAYS * DAY_MS).toISOString());

@@ -4078,7 +4078,8 @@ async function runHomeDayPicks(ctx: Ctx, input: HomeDayPicksInput, deps: RadarDe
         soft(`app_suborganizations?workspace_id=eq.${ws}&active=eq.true&select=id,name&order=name.asc&limit=200`),
         soft(`app_suborganization_assignees?user_id=eq.${encodeURIComponent(ctx.userId)}&select=organization_id&limit=500`),
         soft(`app_spaces?workspace_id=eq.${ws}&status=eq.active&select=name&order=name.asc&limit=200`),
-        soft(`app_now_interests?workspace_id=eq.${ws}&state=in.(confirmed,dropped)&select=workspace_id,topic,state&limit=200`),
+        // READ-추천 ①: 같은 표의 제외 키워드(side avoid)·다른 곳 규칙(place brief·basket…)은 관심 주제가 아니다 — 읽기 관심 줄만.
+        soft(`app_now_interests?workspace_id=eq.${ws}&place=eq.read&side=eq.like&state=in.(confirmed,dropped)&select=workspace_id,topic,state&limit=200`),
         soft(`app_home_day_picks?workspace_id=eq.${ws}&day=gte.${seenFrom}&day=lt.${day}&select=workspace_id,day,reads&limit=${DAY_SEEN_BACK_DAYS + 1}`),
         // HOME-읽을거리평가: 내 최근 👍·👎(owner RLS, 글 id·평가만). 표가 없거나 못 읽으면 평가 없이 예전처럼 고른다.
         soft(`app_read_ratings?workspace_id=eq.${ws}&select=workspace_id,news_article_id,outside_article_id,rating&order=rated_at.desc&limit=${DAY_RATINGS_READ_MAX}`),
