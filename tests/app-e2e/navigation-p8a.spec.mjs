@@ -9,7 +9,8 @@ const app=`${appOrigin}/app/`;
 // MTG-프로젝트합치기 3단계: [프로젝트] 메뉴 줄은 없다(사업영역 관리는 사업 보고 ⋯ 안에서 연다).
 // HOME-업무일지홈: 업무일지는 홈이라 [일정] 아래에 없다.
 // MULTI-하단바기본노트: 메뉴를 바꾸지 않은 계정의 PC 왼쪽 메뉴는 하단바 기본(S68-37: 홈·노트·일정·자료실·사진) 뒤 위 메뉴(잊지 말기부터). 노트 줄은 data-view가 없다.
-const views=['home','calendar','tasks','diary','library','photos','basket','reading','team','meetings','files','brief','outside','calls','telegram','arsenal']; // S71-61: HWP 편집은 메뉴가 아님(노트 안)  // S69-71: '쓰는 법'은 왼쪽 메뉴가 아니라 계정 메뉴 안
+// NAV-잊지말기홈맨아래: 잊지 말기는 메뉴 칸이 아니다(홈 맨 아래 입구)
+const views=['home','calendar','tasks','diary','files','library','brief','photos','outside','reading','arsenal','team','meetings','weekly']; // NAV-조직사업하위줄: [조직·사업] 아래 하위 줄(조직 관리는 머리와 같은 화면 data-goto, 사업 관리·주간 보고는 data-view) // NAV-파일안브리핑: 브리핑 룸은 [파일] 아래 하위 줄(업무 자료 다음) // S71-61: HWP 편집은 메뉴가 아님(노트 안)  // S69-71: '쓰는 법'은 왼쪽 메뉴가 아니라 계정 메뉴 안 // NAV-파일·읽기합침: [파일](업무 자료)·[읽기](머리 = 읽을 거리, 저장한 글·아스날 — 읽을 거리 하위 줄은 data-goto), 통화·텔레그램은 내 프로필 줄
 const user={id:'p8a-user',email:'p8a@example.org',user_metadata:{display_name:'내비게이션 QA'}};
 const event={id:'p8a-event',title:'현장 일정',start_at:'2026-09-18T09:00:00+09:00',event_type:'meeting',location:'현장'};
 

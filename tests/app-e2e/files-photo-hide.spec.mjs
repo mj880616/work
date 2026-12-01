@@ -29,9 +29,13 @@ for (const width of [1280, 884]) test(`파일 ${width}: 폴더 목록의 사진�
   await expect(cell).toBeVisible();
   await expect(cell.locator('.fx-cell-pic img')).toBeVisible();
   await shot(page, `files-photo-open-${width}`);
-  // 누르면 미리보기(줄과 같은 길).
+  // 누르면 줄과 같은 길: PC 넓은 폭은 오른쪽 칸 미리보기, 폴드(마우스)는 S73-121부터 고르기만(상세 창 없음, 두 번 누르기 = 열기).
   await cell.click();
-  await expect(root(page).locator('[data-fx-prev] .fx-pv-imgbox')).toHaveAttribute('data-img-state', 'shown');
+  if (width >= 1200) await expect(root(page).locator('[data-fx-prev] .fx-pv-imgbox')).toHaveAttribute('data-img-state', 'shown');
+  else {
+    await expect(cell).toHaveAttribute('aria-selected', 'true');
+    await expect(root(page).locator('[data-fx-prev]')).toBeHidden();
+  }
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
   expect(errors).toEqual([]);
 });

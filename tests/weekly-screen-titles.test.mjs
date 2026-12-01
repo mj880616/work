@@ -11,7 +11,7 @@ import {LEGACY_FORM, TITLES} from './fixtures/weekly-screen-titles.mjs';
 test('고정 양식 → 화면 제목: ⑤-3b 전 화면 글자와 같다(두 곳은 한글 파일 글 그대로)', () => {
   // ⑤-3b 전 화면에 박혀 있던 글자.
   const before = {requests:'1. 요청사항', ask:'1) 임원 배정 요청', hq:'2) 주요 일정', discuss:'3) 상집 논의 요청', summary:'1) 요약',
-    details:'2) 세부 내용 — 회의·활동 결과', sites:'3. 투쟁 사업장 현황', orgSummary:'1) 요약', calendar:'5. 주요 일정',
+    details:'2) 세부 내용', sites:'3. 투쟁 사업장 현황', orgSummary:'1) 요약', calendar:'5. 주요 일정',
     atHq:'1. 2) 주요 일정', atDiscuss:'1. 3) 상집 논의 요청', atDetails:'2. 2) 세부 내용'};
   for (const [key, text] of Object.entries(before)) assert.equal(TITLES[key], text, key);
   // 화면이 파일과 달리 쓰던 두 곳: 이제 양식(한글 파일) 글 그대로.

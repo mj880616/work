@@ -48,6 +48,8 @@ const WHITE_OK = {
 // 아래 탭과 이어지는 판(아래 탭과 같은 흰색)이거나, 둥근 모서리·그림자로 떠 있는 창·시트·알림(띠가 아님)이다.
 const BOTTOM_WHITE_OK = {
   'base-ui.css': { '.hl-bar': '둥근 모서리·그림자로 떠 있는 원문 고른 글 줄(화면 폭 띠가 아님)' },
+  // HOME-잊지말기줄하단(2026-11-30 사용자 결정): 홈 잊지 말기 줄은 아래 탭 바로 위에 이어 붙는 얇은 판(폰 전환 줄과 같은 방식, 아래 탭과 같은 흰색).
+  'journal.css': { '#appView #homeView .journal-forget-line:not(.journal-forget-end)': '폰 홈 잊지 말기 줄 — 아래 탭 바로 위에 이어지는 얇은 판(아래 탭과 같은 흰색)' },
   'files.css': {
     '.fx-prev': '폰 미리보기 창(화면 전체를 덮는 흰 창)',
     '.fx-askbox': '묻기 칸(그림자로 떠 있는 작은 창)',
@@ -56,7 +58,7 @@ const BOTTOM_WHITE_OK = {
   // S69-62: [파일] '옮길 곳' 창 모양이 공용 파일로 옮김(자료실·노트·사진 폴더 고르기 창도 같은 창).
   'folder-dest-sheet.css': { '.fx-dest': '폴더 고르기 아래 시트(둥근 위 모서리·그림자)' },
   'ui-standard.css': {
-    '#appView :is(#homeView,#basketView,#tasksView) .home-quick[data-home-quick]': '폰 빠른 입력 — 아래 탭과 이어지는 판(아래 탭과 같은 흰색)',
+    '#appView :is(#basketView,#tasksView) .home-quick[data-home-quick]': '폰 빠른 입력(할 일·노트) — 아래 탭과 이어지는 판(아래 탭과 같은 흰색)',
     '#appView :is(.schedule-switch,.nv-switch,.so-team-tabs,.rd-switch):not([hidden])': '폰 전환 줄 — 아래 탭 바로 위에 이어지는 판(바탕은 아래 탭과 같은 색, UI-버튼작게 ③)',
   },
 };

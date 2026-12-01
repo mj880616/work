@@ -10,7 +10,7 @@ import {SPLIT_QUERY, NARROW_QUERY} from './screen-width.mjs';
 import {followPane} from './follow-pane.js';
 import {hasNewsItem, takeNewsTab, takeNewsOpen} from './news-request.mjs';
 import {itemView, whenOf} from './news-clipping-model.mjs';
-import {NOW_TABS, SAVED_TAB_IDS, keepNowTab, nowTabAt, startTab, openTabFor, itemKey, isUuid, interestHit, dateText, MEDIA_ALL, mediaRows, keepMedia, mediaName, outsideKeysOf, newsKeysOf, mergeFeed, tabForItem} from './now-model.mjs';
+import {VIEW_TABS, TEXT_TABS, viewTabOf, tabFromView, pickRows, pickName, pickIsSet, SAVED_TAB_IDS, keepNowTab, nowTabAt, startTab, openTabFor, itemKey, isUuid, interestHit, dateText, MEDIA_ALL, keepMedia, outsideKeysOf, newsKeysOf, mergeFeed, tabForItem} from './now-model.mjs';
 import {outsideColor, outsideBar, newsColor, newsBar, colorVar, familyOfGroup, postTag, newsTag, tagLabel} from './news-colors.mjs';
 import {rowHtml, runsHtml, daysListHtml, leadText} from './news-row.mjs';
 import {foldRuns, liftRelated, LIFT_LABEL} from './news-fold.mjs';
@@ -36,7 +36,7 @@ import {sortByName} from './name-order.mjs';
 import {registerScreenFind, refreshScreenFind, toolsBox, noteBox, onScreenFind, finderOf} from './screen-find.js';
 // OUTSIDE-바깥성명 ④ 화면 1(설계 docs/design/outside-statements.md 4절): #outsideView의 유일한 그리기 주인(News 메뉴 껍데기 — S51-17 P5에서 메뉴 이름 'News'·주소 ?view=news).
 // S51-8 NEWS-전면개편 P4b(설계 docs/design/news-overhaul.md 6.1·6.3·6.4절, 시안 docs/design/mockups/news-overhaul.html ①·③):
-// - 탭 [전체][사회운동][언론][보관](now-model.mjs NOW_TABS). 폰은 아래 떠 있는 탭 줄, 폴드 펼침(761~1199px)은 오른쪽 아래, PC(1200px~)는 위(명진 11/06 탭 자리 규칙).
+// - 탭 [글][밑줄][메모](VIEW-탭거르기통일, now-model.mjs VIEW_TABS — 글 = 안쪽 칸 전체·사회운동·언론, 묶음은 ▾ [매체: …] 맨 위 줄). 폰은 아래 떠 있는 탭 줄, 폴드 펼침(761~1199px)은 오른쪽 아래, PC(1200px~)는 위(명진 11/06 탭 자리 규칙).
 //   좌우 밀기 = 탭 이동(글 줄 위 밀기는 숨기기·보관이 갖는다). 고른 탭은 서버 view_prefs.news_tab. news_tab이 없으면 옛 now_tab을 바꿔 한 번 옮긴다(옛 값은 지우지 않음).
 // - 위 줄: 찾기 칸 하나 'News 찾기 — 제목·문장'. 탭마다 한 길(S63-11): [전체]·[언론]은 서버 찾기(news-find.js — 최근 30일 + 보관한 글의 제목·한국어 제목·요약),
 //   [사회운동]·[보관]·[밑줄]은 지금 보이는 목록에서 제목 거르기 + Enter = 문장 찾기(app_outside_search·expand — 결과 칸은 outside-search.js)
@@ -58,7 +58,9 @@ const NEWS_COLS = 'id,lane,url,title,lang,publisher,source_key,published_at,scra
 const SOURCE_COLS = 'source_key,enabled,last_ok_at,last_error';
 const PANEL = Object.freeze({all: 'nowPanelAll', movement: 'osPanelNew', media: 'nowPanelNews', marks: 'nowPanelMarks', memos: 'nowPanelMemos'});
 
-const TABS_HTML = NOW_TABS.map((t, i) => `<button type="button" role="tab" class="ds-seg-btn" id="osTab-${t.id}" data-os-tab="${t.id}" aria-selected="${i === 0}" aria-controls="${PANEL[t.id]}"${i ? ' tabindex="-1"' : ''}>${t.label}</button>`).join('');
+// VIEW-탭거르기통일(2026-11-28 사용자 결정 A안): 탭 줄은 보는 방식 [글|밑줄|메모] 세 칸. '글' 칸이 전체·사회운동·언론 세 안쪽 칸을 맡고, 묶음 고르기는 ▾ [매체: …] 맨 위 줄.
+const VIEW_PANELS = Object.freeze({text: `${PANEL.all} ${PANEL.movement} ${PANEL.media}`, marks: PANEL.marks, memos: PANEL.memos});
+const TABS_HTML = VIEW_TABS.map((t, i) => `<button type="button" role="tab" class="ds-seg-btn" id="osTab-${t.id}" data-os-tab="${t.id}" aria-selected="${i === 0}" aria-controls="${VIEW_PANELS[t.id]}"${i ? ' tabindex="-1"' : ''}>${t.label}</button>`).join('');
 // S68-28(명진 11/23 "여기서 보관 자체를 없앴으면"): 탭 줄 끝 보관 길(옛 [보관] 탭 자리)은 없앴다 — 읽을 거리로 보낸 글은 메뉴 '읽을 거리'에서 본다.
 function install() {
   if (document.getElementById('outsideView')) return;
@@ -68,13 +70,13 @@ function install() {
 <div class="os-tabs ds-seg" role="tablist" aria-label="읽을 거리 보기" data-os-tabs>${TABS_HTML}</div>
 <div class="now-main" id="nowMain">
 <div id="osPanelSearch" class="osq" data-os-search aria-label="문장 찾기" hidden></div>
-<div id="nowPanelAll" role="tabpanel" aria-labelledby="osTab-all" data-now-panel-all><div class="os-list" data-nw-all aria-label="새로 온 글"></div></div>
-<div id="osPanelNew" role="tabpanel" aria-labelledby="osTab-movement" data-os-panel-new hidden>
+<div id="nowPanelAll" role="tabpanel" aria-labelledby="osTab-text" data-now-panel-all><div class="os-list" data-nw-all aria-label="새로 온 글"></div></div>
+<div id="osPanelNew" role="tabpanel" aria-labelledby="osTab-text" data-os-panel-new hidden>
 <p class="os-when" data-os-when hidden></p>
 <div class="os-list" data-os-list aria-label="사회운동 글"></div>
 <div class="os-sources" data-os-sources aria-label="단체 켜고 끄기"></div>
 </div>
-<div id="nowPanelNews" role="tabpanel" aria-labelledby="osTab-media" data-now-panel-news hidden></div>
+<div id="nowPanelNews" role="tabpanel" aria-labelledby="osTab-text" data-now-panel-news hidden></div>
 <div id="nowPanelMarks" class="now-marks" role="tabpanel" aria-labelledby="osTab-marks" data-now-panel-marks hidden></div>
 <div id="nowPanelMemos" class="now-memos" role="tabpanel" aria-labelledby="osTab-memos" aria-label="메모 있는 글" data-now-panel-memos hidden></div>
 <div class="now-interests now-hidden" data-now-hidden hidden><div class="os-src-head"><button type="button" class="os-back" data-now-hidden-back aria-label="목록으로"><span aria-hidden="true">‹</span></button><b>숨긴 글</b><span class="os-faint" data-now-hidden-count></span></div><div data-now-hidden-box></div></div>
@@ -88,7 +90,7 @@ install();
 const root = document.getElementById('outsideRoot');
 // S70-54: 옛 찾기 줄(.nw-top)의 [매체 ▾]·⋯는 맨 위 줄 단추 상자에 산다(그리기·누르기는 이 모듈 그대로). 찾기 칸은 맨 위 칸이 겸한다.
 const tools = toolsBox('outside', 'outside');
-tools.innerHTML = `<button type="button" class="nw-dd secondary sf-chip" data-nw-media aria-haspopup="dialog" aria-expanded="false"></button><button type="button" class="os-more icon-btn sf-more" data-os-more data-ctx="screen" aria-haspopup="true" aria-expanded="false" aria-label="읽을 거리 메뉴">${MORE}</button>`;
+tools.innerHTML = `<button type="button" class="nw-dd ds-pick sf-chip" data-nw-media aria-haspopup="dialog" aria-expanded="false"></button><button type="button" class="os-more icon-btn sf-more" data-os-more data-ctx="screen" aria-haspopup="true" aria-expanded="false" aria-label="읽을 거리 메뉴">${MORE}</button>`;
 const $ = sel => root?.querySelector(sel) || tools.querySelector(sel);
 // S71-27 NEWS-머리한줄: 화면 첫 줄 '읽을 거리 · 새 글 N'의 숫자 자리(screen-find.js noteBox — 화면 이름 바로 뒤). 숫자는 탭마다 그 목록 맨 위 '오늘' 묶음(머리를 뺀 것)의 새 글 수.
 // [전체]·[사회운동]은 이 모듈이, [언론]은 그 칸 주인(news-clipping.js)이 KPTUNow.lead로 알린다. 머리를 빼지 않은 목록·[밑줄]·[메모]는 빈 글자(자리째 없음).
@@ -126,7 +128,7 @@ const scopeOf = () => { const c = rt()?.context?.read?.(); return `${c?.user?.id
 const fresh = () => ({scope: '', catalog: null, catalogFailed: false, sources: new Map(), sourcesLoaded: false, sourcesFailed: false,
   posts: [], postsLoaded: false, postsFailed: false, end: true, more: false, seenRead: false, media: MEDIA_ALL,
   news: [], newsRaw: 0, newsLoaded: false, newsFailed: false, newsEnd: true, newsMeta: {catalog: [], enabled: []},
-  query: '', searching: false, saving: new Set(), saveFailed: '', mode: 'list', reading: new Set(), readNote: new Map(), tab: '', tabSet: false, marks: new Map(), intlOpen: false});
+  query: '', searching: false, saving: new Set(), saveFailed: '', mode: 'list', reading: new Set(), readNote: new Map(), tab: '', textTab: 'all', tabSet: false, marks: new Map(), intlOpen: false});
 let state = fresh(), loadSeq = 0, newsSeq = 0, layer = null;
 
 // ---------- 서버 읽기·쓰기(모두 작업공간 소유자 RLS · Edge는 사용자 로그인 확인) ----------
@@ -200,17 +202,25 @@ const picker = () => (mediaPicker ||= createMovePicker({esc, id: 'nwMediaPicker'
 function paintMediaButton() {
   const b = $('[data-nw-media]');
   if (!b) return;
-  const name = mediaName(state.media, {oc: state.catalog || [], nc: newsCatalog()});
-  b.innerHTML = `<span class="nw-dd-k">매체: </span><span class="nw-dd-v">${esc(name)}</span><span class="nw-dd-c"> ▾</span>`;
+  const name = pickName(state.textTab, state.media, {oc: state.catalog || [], nc: newsCatalog()});
+  // 공용 ▾ 거르기 상자(.ds-pick): '이름: 지금 고른 것' + 가는 꺾쇠(CSS). 전체 글이 아니면 고른 상태(.is-set).
+  b.innerHTML = `<span class="ds-pick-k nw-dd-k">매체:</span> <span class="ds-pick-v nw-dd-v">${esc(name)}</span>`;
+  b.classList.toggle('is-set', pickIsSet(state.textTab, state.media));
   b.setAttribute('aria-label', `매체: ${name}`);
   fitHead();
 }
+// ▾ 창: 맨 위 묶음 줄(전체 글·사회운동 묶음·언론 묶음 — 고르면 그 글 칸) + 지금 글 칸의 매체 줄. [밑줄]·[메모]에서 고르면 '글' 탭으로 돌아온다.
 function openMediaPicker(anchor) {
-  const tab = state.tab || 'all';
+  const tab = state.textTab;
   anchor.setAttribute('aria-expanded', 'true');
   picker().open({anchor, place: 'below', history: PHONE.matches, canNew: false, canOut: false,
-    rows: query => mediaRows({tab, oc: state.catalog || [], on: enabledNow(), nc: newsCatalog(), non: state.newsMeta.enabled || [], pick: state.media, query, dot: dotOf}),
-    onPick: id => setMedia(id), onClosed: () => anchor.setAttribute('aria-expanded', 'false')});
+    rows: query => pickRows({tab, oc: state.catalog || [], on: enabledNow(), nc: newsCatalog(), non: state.newsMeta.enabled || [], pick: state.media, query, dot: dotOf}),
+    onPick: id => pickFrom(id), onClosed: () => anchor.setAttribute('aria-expanded', 'false')});
+}
+function pickFrom(id) {
+  if (String(id).startsWith('t:')) { const text = id.slice(2); if (!TEXT_TABS.includes(text)) return; setTab(text); setMedia(MEDIA_ALL); return; }
+  if (!TEXT_TABS.includes(state.tab)) setTab(state.textTab, {save: false});
+  setMedia(id);
 }
 function setMedia(id) {
   const next = keepMedia(state.tab || 'all', id);
@@ -445,7 +455,7 @@ function backFromInterests() {
   if (state.mode !== 'interests') return;
   state.mode = 'list';
   paint();
-  root?.querySelector(`[data-os-tab="${state.tab || 'all'}"]`)?.focus({preventScroll: true});
+  root?.querySelector(`[data-os-tab="${viewTabOf(state.tab || 'all')}"]`)?.focus({preventScroll: true});
 }
 
 // ---------- 목록 그리기 ----------
@@ -543,7 +553,8 @@ function paintTabs() {
   const tabs = $('[data-os-tabs]');
   if (tabs) tabs.hidden = !list;
   refreshScreenFind();
-  root.querySelectorAll('[data-os-tab]').forEach(b => { const on = b.dataset.osTab === tab; b.setAttribute('aria-selected', String(on)); b.tabIndex = on ? 0 : -1; });
+  const view = viewTabOf(tab);
+  root.querySelectorAll('[data-os-tab]').forEach(b => { const on = b.dataset.osTab === view; b.setAttribute('aria-selected', String(on)); b.tabIndex = on ? 0 : -1; });
   // 단체 켜고 끄기 칸은 [사회운동] 칸 안이다.
   const show = (sel, on) => { const el = $(sel); if (el) el.hidden = !on; };
   show('[data-os-panel-new]', state.mode === 'sources' || (list && tab === 'movement'));
@@ -563,6 +574,7 @@ function setTab(tab, {focus = false, save = true} = {}) {
   tab = keepNowTab(tab);
   const changed = state.tab !== tab;
   state.tab = tab; state.tabSet = true;
+  if (TEXT_TABS.includes(tab)) state.textTab = tab;
   const media = keepMedia(tab, state.media), mediaChanged = media !== state.media;
   state.media = media;
   if (changed && detail.current() && detailFrom !== tab) fitWanted = true;
@@ -576,7 +588,7 @@ function setTab(tab, {focus = false, save = true} = {}) {
     else if (mediaChanged) loadPosts(); else paint();
   }
   if (save && SAVED_TAB_IDS.includes(tab) && viewPrefs.get('news_tab') !== tab) { viewPrefs.set('news_tab', tab, {rejectable: true}); void viewPrefs.flush?.(); }
-  if (focus) root?.querySelector(`[data-os-tab="${tab}"]`)?.focus({preventScroll: true});
+  if (focus) root?.querySelector(`[data-os-tab="${viewTabOf(tab)}"]`)?.focus({preventScroll: true});
   autoOpenTop();
 }
 // 처음 탭: 서버에 기억한 news_tab, 없으면 옛 now_tab을 바꿔 한 번 옮겨 적는다(옛 값은 그대로 둔다).
@@ -926,7 +938,7 @@ const menu = createAnchoredMenu({id: 'osMenu', className: 'topline-add-menu os-m
 function onClick(event) {
   const b = event.target.closest('button');
   if (!b || !(root.contains(b) || tools.contains(b))) return;
-  if (b.matches('[data-os-tab]')) { setTab(b.dataset.osTab); return; }
+  if (b.matches('[data-os-tab]')) { setTab(tabFromView(b.dataset.osTab, state.textTab)); return; }
   if (b.matches('[data-now-open]')) {
     const key = b.closest('[data-nw-key]')?.dataset.nwKey || '', [type, id] = key.split(':');
     const row = type === 'news' ? state.news.find(x => x.id === id) || findNews().find(x => x.id === id) : state.posts.find(x => x.id === id) || findPosts().find(x => x.id === id);
@@ -984,7 +996,7 @@ registerScreenFind('outside', {
 root?.addEventListener('keydown', event => {
   if (!event.target.matches?.('[data-os-tab]') || !['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
   event.preventDefault();
-  const next = event.key === 'Home' ? NOW_TABS[0].id : event.key === 'End' ? NOW_TABS.at(-1).id : nowTabAt(state.tab, event.key === 'ArrowLeft' ? -1 : 1);
+  const next = event.key === 'Home' ? tabFromView(VIEW_TABS[0].id, state.textTab) : event.key === 'End' ? tabFromView(VIEW_TABS.at(-1).id, state.textTab) : nowTabAt(state.tab, event.key === 'ArrowLeft' ? -1 : 1, state.textTab);
   if (next) setTab(next, {focus: true});
 });
 // 폰·폴드: 좌우로 밀어 탭 이동(NEWS P4b). 글 줄 위 밀기는 숨기기·보관(NOW-줄밀기, 명진 11/03)이 가지므로 줄·입력 칸 밖(탭 줄·날짜 머리·빈 곳)에서만.
@@ -1004,7 +1016,7 @@ root?.addEventListener('touchend', e => {
   if (!s || !e.changedTouches.length || claimedSince(s.t)) return;
   const p = e.changedTouches[0], dx = p.clientX - s.x, dy = p.clientY - s.y;
   if (Math.abs(dx) < 70 || Math.abs(dx) < Math.abs(dy) * 2 || Date.now() - s.t > 800) return;
-  const next = nowTabAt(state.tab, dx < 0 ? 1 : -1);
+  const next = nowTabAt(state.tab, dx < 0 ? 1 : -1, state.textTab);
   if (next) setTab(next);
 }, {passive: true});
 root?.addEventListener('touchcancel', () => { swipe = null; }, {passive: true});
@@ -1028,7 +1040,7 @@ function rowChanged(item, kind, on) {
   paintList();
 }
 for (const sel of ['[data-os-list]', '[data-nw-all]']) {
-  bindNowRows(root?.querySelector(sel), {row: '[data-nw-key]', itemOf: itemOfRow,
+  bindNowRows(root?.querySelector(sel), {row: '[data-nw-key]', itemOf: itemOfRow, rate: true, // HOME-읽을거리평가: 밀기·⋯ [좋아요]·[별로예요]
     isSaved: item => (item.type === 'news' ? !!(state.news.find(x => x.id === item.id) || findNews().find(x => x.id === item.id))?.starred_at : markOf(item.id).starred),
     canDelete: item => item.type === 'news' && canDeleteNews(state.news.find(x => x.id === item.id) || findNews().find(x => x.id === item.id)), changed: rowChanged,
     canEdit: item => item.type === 'news', onEdit: item => editRow(item),

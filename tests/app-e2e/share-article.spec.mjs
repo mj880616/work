@@ -2,7 +2,8 @@ import { test, expect } from '@playwright/test';
 import { openSavedDoc, openNewsDoc, READ_ID } from './helpers/doc-view.mjs';
 import { noticeText } from './helpers/small-notice.mjs';
 // S71-69 SHARE-글공유 ①(사용자 결정 2026-11-26 "기사는 링크로 공유"): 읽을 거리·저장한 글 [공유] = 제목 + 원래 주소.
-// - 글 보기 머리 줄 ↗ 옆 [공유] 아이콘, 저장한 글 목록 줄 ⋯ [공유], 읽을 거리 줄 우클릭·⋯ [공유](숨기기 바로 앞).
+// - 2026-12-01 사용자 결정 "저장도 저기 넣어줘 ... 안에": 글 보기 머리 줄에는 [공유] 아이콘을 두지 않고 글 보기 ⋯ 안에 [공유].
+//   저장한 글 목록 줄 ⋯ [공유], 읽을 거리 줄 우클릭·⋯ [공유](숨기기 바로 앞).
 // - 폰 390 = 기기 공유 창(navigator.share 흉내), PC 1280 = 복사 + '복사했어요'(공유 창을 열지 않음). 주소는 http·https만.
 // 서버로 새로 보내는 요청 없음(공유는 이 기기 안에서만). 서버는 흉내, 글·주소는 모두 예시.
 async function fakeShare(page) {
@@ -13,17 +14,19 @@ async function fakeShare(page) {
   });
 }
 const got = page => page.evaluate(() => ({ shared: window.__shared, copied: window.__copied }));
-const shareIcon = detail => detail.locator('.ds-doc-top .ds-doc-icons [aria-label="공유"]');
+const headShare = detail => detail.locator('.ds-doc-top .ds-doc-icons [aria-label="공유"]');
 
 for (const width of [390, 1280]) {
-  test(`저장한 글 ${width}: 머리 [공유] 아이콘·목록 줄 ⋯ [공유] = 제목 + 원래 주소`, async ({ page }) => {
+  test(`저장한 글 ${width}: 글 보기 ⋯ [공유]·목록 줄 ⋯ [공유] = 제목 + 원래 주소`, async ({ page }) => {
     test.setTimeout(60000);
     await fakeShare(page);
     const { errors, detail } = await openSavedDoc(page, width, { title: '예시 기사 하나' });
-    // 아이콘 차례: [공유][↗ 원래 페이지] …
-    const names = await detail.locator('.ds-doc-top .ds-doc-icons > .ds-doc-icon').evaluateAll(els => els.map(e => e.getAttribute('aria-label')));
-    expect(names.slice(0, 2)).toEqual(['공유', '원래 페이지 (새 창)']);
-    await shareIcon(detail).click();
+    // 머리 줄에는 [공유] 아이콘이 없다(⋯ 안).
+    await expect(headShare(detail)).toHaveCount(0);
+    await detail.locator('[data-rd-head-more]').click();
+    const headMenu = page.locator('#rdRowMenu');
+    await expect(headMenu.getByRole('button', { name: '공유' })).toBeVisible();
+    await headMenu.getByRole('button', { name: '공유' }).click();
     if (width <= 760) {
       await expect.poll(async () => (await got(page)).shared.length).toBe(1);
       expect((await got(page)).shared[0]).toEqual({ title: '예시 기사 하나', text: '예시 기사 하나', url: 'https://example.com/a' });
@@ -46,14 +49,16 @@ for (const width of [390, 1280]) {
     expect(errors).toEqual([]);
   });
 
-  test(`읽을 거리 ${width}: 글 보기 머리 [공유] 아이콘 = 제목 + 원래 주소`, async ({ page }) => {
+  test(`읽을 거리 ${width}: 글 보기 원문 ⋯ [공유] = 제목 + 원래 주소`, async ({ page }) => {
     test.setTimeout(60000);
     await fakeShare(page);
     const { errors, detail } = await openNewsDoc(page, width);
     const title = (await detail.locator('.ds-doc-title, .nd-title').first().textContent()).replace(/\s+/g, ' ').trim();
     const url = await detail.locator('.ds-doc-top a.nd-site').getAttribute('href');
     expect(url).toMatch(/^https?:\/\//);
-    await shareIcon(detail).click();
+    await expect(headShare(detail)).toHaveCount(0);
+    await detail.locator('[data-nd-ob-more]').first().click();
+    await page.locator('#ndObMenu').getByRole('button', { name: '공유' }).click();
     if (width <= 760) {
       await expect.poll(async () => (await got(page)).shared.length).toBe(1);
       expect((await got(page)).shared[0]).toEqual({ title, text: title, url });
@@ -73,7 +78,7 @@ test('읽을 거리 1280: 줄 우클릭 메뉴 [공유] = 제목 + 원래 주소
   const row = page.locator('#newsRoot [data-nc-item="c1"]');
   await row.locator('.nw-title').click({ button: 'right' });
   const items = page.locator('[data-row-item]:visible');
-  await expect(items).toHaveText(['수정', '저장', '공유', '숨기기']);
+  await expect(items).toHaveText(['좋아요', '별로예요', '수정', '저장', '공유', '숨기기']); // 평가 두 항목(W4)이 맨 앞
   await items.filter({ hasText: '공유' }).click();
   await expect.poll(async () => (await got(page)).copied.at(-1)).toBe('가짜 채널 기사\nhttps://example.org/c1');
   expect(errors).toEqual([]);

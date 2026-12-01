@@ -33,6 +33,10 @@ function world({feature=WS,sheets=[{id:SHEET,parents:[ROOTF]}],named=[{id:NAMEDF
    if(name==='app_workspace_members'){const id=p.get('user_id').slice(3);return ok(members[id]?[{workspace_id:members[id]}]:[]);}
    if(name==='public_policy_drive_config')return ok([{google_client_id:'c',google_client_secret:'s'}]);
    if(name==='app_drive_connections'){const ws=p.get('workspace_id').slice(3);return ok(ws===WS||ws===WS2?[{google_refresh_token:'synthetic-refresh-'+ws.slice(-1)}]:[]);}
+   // S73-126 찾기 답의 사진 정보(items): 켠 폴더 GDFOLDERON01 안에 1·2만 있다(4는 목록에 없음 → items에서 빠짐).
+   if(name==='app_gdrive_folders')return ok([{item_id:'GDFOLDERON01',parent_id:'root',name:'f',enabled:true}]);
+   if(name==='app_gdrive_photos'){assert.equal(method,'GET');const ids=[...p.get('item_id').matchAll(/"([^"]+)"/g)].map(m=>m[1]);
+    return ok(['GDPHOTO0001','GDPHOTO0002'].filter(id=>ids.includes(id)).map((id,k)=>({item_id:id,parent_id:'GDFOLDERON01',name:'n',video:false,size_bytes:1,taken_at:`2026-0${k+1}-01T00:00:00Z`,approx:false,taken_day:`2026-0${k+1}-01`})));}
    if(name==='app_drive_settings'){assert.equal(p.get('workspace_id'),'eq.'+WS,'only the caller workspace settings');return ok(root?[{root_folder_id:root}]:[]);}
    throw new Error('unexpected table '+name);
   }
@@ -100,9 +104,9 @@ test('gate: login and own workspace first; without the photo_content key 403 bef
 
 test('sheet lookup: none = empty result, two = error, the screen cannot choose the sheet',async()=>{
  const none=await world({sheets:[]}).call({action:'content-find',q:'가상낱말가'});
- assert.equal(none.status,200);assert.deepEqual(none.body,{ok:true,index:false,ids:[],more:false});
+ assert.equal(none.status,200);assert.deepEqual(none.body,{ok:true,index:false,ids:[],items:[],more:false});
  const noFolder=await world({named:[],root:null}).call({action:'content-find',q:'가상낱말가'});
- assert.deepEqual(noFolder.body,{ok:true,index:false,ids:[],more:false});
+ assert.deepEqual(noFolder.body,{ok:true,index:false,ids:[],items:[],more:false});
  const two=await world({sheets:[{id:SHEET,parents:[ROOTF]},{id:'SYNTHSHEET0002',parents:[NAMEDF]}]}).call({action:'content-find',q:'가상낱말가'});
  assert.equal(two.status,409);assert.equal(two.body.error,'index_ambiguous');
  // 시트가 'WORK ON+' 이름 폴더 안에만 있어도 찾는다(맨 위 앱 폴더 id가 없을 때).
@@ -119,7 +123,9 @@ test('answer: only matching ids, never the description words; logs carry no word
  const w=world();
  const r=await w.call({action:'content-find',q:'가상낱말가',sheet:'SYNTHOTHERSHEET1'});
  assert.equal(r.status,200);
- assert.deepEqual(r.body,{ok:true,index:true,ids:['GDPHOTO0001','GDPHOTO0002'],more:false});
+ assert.deepEqual(r.body.ids,['GDPHOTO0001','GDPHOTO0002']);assert.equal(r.body.index,true);assert.equal(r.body.more,false);
+ assert.deepEqual(r.body.items.map(x=>x.id),['GDPHOTO0002','GDPHOTO0001'],'S73-126 items: photo info for the hits, newest first');
+ assert.deepEqual(Object.keys(r.body.items[0]).sort(),['approx','day','folder','id','name','size_bytes','taken_at','video'],'list-shaped info only, no words');
  const r2=await w.call({action:'content-find',q:'낱말라'});
  assert.deepEqual(r2.body.ids,['GDPHOTO0004']);
  for(const word of [...WORDS,'vision','ocr','heic'])for(const x of [r.text,r2.text])assert.ok(!x.includes(word),'no description text in the answer: '+word);

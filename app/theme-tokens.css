@@ -25,13 +25,6 @@
   --kptu-primary:#263f5f;--kptu-primary-hover:#1f354f;--kptu-primary-ink:#355f86;
   --kptu-primary-soft:#eef4f8;--kptu-on-primary:#ffffff;--kptu-link:#355f86;
 }
-[data-theme="lavender"]{
-  --kptu-bg:#f5f3f8;--kptu-surface:#fefdfe;--kptu-surface-subtle:#faf9fc;
-  --kptu-ink:#211d2b;--kptu-muted:#625a72;--ds-select-arrow:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 4'%3E%3Cpath d='M0 0h8L4 4z' fill='%23625a72'/%3E%3C/svg%3E");--kptu-faint:#888198;
-  --kptu-border:#e0dde7;--kptu-border-strong:#ccc6d6;
-  --kptu-primary:#61537f;--kptu-primary-hover:#574b72;--kptu-primary-ink:#61537f;
-  --kptu-primary-soft:#eceaf0;--kptu-on-primary:#ffffff;--kptu-link:#61537f;
-}
 [data-theme="teal"]{
   --kptu-bg:#f1f6f7;--kptu-surface:#fdfefe;--kptu-surface-subtle:#f8fafb;
   --kptu-ink:#1d292b;--kptu-muted:#5a6f72;--ds-select-arrow:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 4'%3E%3Cpath d='M0 0h8L4 4z' fill='%235a6f72'/%3E%3C/svg%3E");--kptu-faint:#7b9093;
@@ -39,49 +32,43 @@
   --kptu-primary:#36676f;--kptu-primary-hover:#315d64;--kptu-primary-ink:#36676f;
   --kptu-primary-soft:#e7edee;--kptu-on-primary:#ffffff;--kptu-link:#36676f;
 }
-/* UI-화면색10(명진 결정 2026-10-27): 열 가지. 15:35 재정리로 테라코타·모래·쑥·장미·겨자를 빼고 하늘·민트·코랄·레몬·빨강을 더했다. 차례는 수수한 다섯(올리브·남색·먹·라벤더·청록) → 산뜻한 다섯. 이름 목록은 view-prefs.js THEMES 한 곳.
-   산뜻한 다섯은 버튼·강조색은 선명하게, 바탕(--kptu-bg)은 같은 색을 아주 연하게 둔다. 견본 값(하늘 #2F7FD0·민트 #168F78·코랄 #E0613A·레몬 #F5CC00·빨강 #D7261E)에서 시작해 흰 글자 대비 4.5:1(tests/theme-contrast.test.mjs)에 맞춰 하늘·민트·코랄만 조금 어둡게 했다(빨강은 견본 그대로).
-   UI-선택표시톤다운(명진 2026-10-28 18:40): 레몬은 형광 노랑을 차분한 버터·겨자(#e3c25a)로, 바탕도 덜 노랗게. 빨강은 경고처럼 보이지 않게 조금 어두운 벽돌색(#b23a2e). 코랄은 [저장] 같은 주 버튼 색만 살짝 낮춤(#b8553a). 나머지 일곱 색은 그대로.
-   레몬은 노랑 위에 흰 글자가 안 읽혀 버튼·선택 표시 글자를 진한 갈색(--kptu-on-primary)으로 둔다. 레몬 강조색 자체는 밝은 바탕과 3:1이 안 되므로 글자·링크·구역 제목에는 쓰지 않고 진한 노랑(--kptu-primary-ink·--kptu-link)을 쓴다. */
-[data-theme="sky"]{
-  --kptu-bg:#eef6fd;--kptu-surface:#fcfeff;--kptu-surface-subtle:#f5fafe;
-  --kptu-ink:#15283a;--kptu-muted:#4f6479;--ds-select-arrow:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 4'%3E%3Cpath d='M0 0h8L4 4z' fill='%234f6479'/%3E%3C/svg%3E");--kptu-faint:#7a8da0;
-  --kptu-border:#d5e4f2;--kptu-border-strong:#b9d0e6;
-  --kptu-primary:#2c77c4;--kptu-primary-hover:#2569b0;--kptu-primary-ink:#1f64ad;
-  --kptu-primary-soft:#e1eefb;--kptu-on-primary:#ffffff;--kptu-link:#1f64ad;
-  --kptu-primary-text:var(--kptu-primary-ink);
+/* THEME-흙빛·탭색(사용자 2026-11-30 12:53~12:55): 열 가지 = 오트밀·올리브 · 카키 · 국방색 · 베이지 · 세이지 · 모카 · 남색 · 먹(기본) · 청록. 라벤더·하늘·민트·코랄·레몬·빨강은 뺐다(블록째 지움).
+   이름 목록·차례의 원본은 view-prefs.js THEMES 하나. 흙빛 다섯은 올리브와 같은 꼴(바탕은 그 색을 아주 연하게, 강조는 흙빛, 버튼 위 흰 글자 4.5:1 이상 — tests/theme-contrast.test.mjs).
+   예전에 뺀 색을 저장한 사람은 읽을 때 기본(먹)으로 보이고 다음 저장 때 서버 값이 바뀐다(parsePrefs가 모르는 이름을 버림). */
+[data-theme="khaki"]{
+  --kptu-bg:#f2efe4;--kptu-surface:#fffdf7;--kptu-surface-subtle:#f7f5ee;
+  --kptu-ink:#29271d;--kptu-muted:#686350;--ds-select-arrow:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 4'%3E%3Cpath d='M0 0h8L4 4z' fill='%23686350'/%3E%3C/svg%3E");--kptu-faint:#8e8970;
+  --kptu-border:#e1dccb;--kptu-border-strong:#cdc6ae;
+  --kptu-primary:#6f6238;--kptu-primary-hover:#5f5430;--kptu-primary-ink:#5f5430;
+  --kptu-primary-soft:#ebe6d3;--kptu-on-primary:#ffffff;--kptu-link:#5f5430;
 }
-[data-theme="mint"]{
-  --kptu-bg:#eaf8f4;--kptu-surface:#fbfffd;--kptu-surface-subtle:#f3fbf8;
-  --kptu-ink:#123027;--kptu-muted:#44695d;--ds-select-arrow:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 4'%3E%3Cpath d='M0 0h8L4 4z' fill='%2344695d'/%3E%3C/svg%3E");--kptu-faint:#72948a;
-  --kptu-border:#cfe9e1;--kptu-border-strong:#b0d6cb;
-  --kptu-primary:#14846e;--kptu-primary-hover:#117560;--kptu-primary-ink:#0e6e5c;
-  --kptu-primary-soft:#d9f2ea;--kptu-on-primary:#ffffff;--kptu-link:#0e6e5c;
-  --kptu-primary-text:var(--kptu-primary-ink);
+[data-theme="army"]{
+  --kptu-bg:#eef0e8;--kptu-surface:#fdfefb;--kptu-surface-subtle:#f5f6f1;
+  --kptu-ink:#22261b;--kptu-muted:#5f6652;--ds-select-arrow:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 4'%3E%3Cpath d='M0 0h8L4 4z' fill='%235f6652'/%3E%3C/svg%3E");--kptu-faint:#848b76;
+  --kptu-border:#dbdfd0;--kptu-border-strong:#c3c9b4;
+  --kptu-primary:#3f4a2b;--kptu-primary-hover:#343e23;--kptu-primary-ink:#3f4a2b;
+  --kptu-primary-soft:#e2e6d6;--kptu-on-primary:#ffffff;--kptu-link:#3f4a2b;
 }
-[data-theme="coral"]{
-  --kptu-bg:#fff2ec;--kptu-surface:#fffdfb;--kptu-surface-subtle:#fff8f4;
-  --kptu-ink:#38201a;--kptu-muted:#7a5448;--ds-select-arrow:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 4'%3E%3Cpath d='M0 0h8L4 4z' fill='%237a5448'/%3E%3C/svg%3E");--kptu-faint:#a28378;
-  --kptu-border:#f5ddd2;--kptu-border-strong:#e8c3b3;
-  --kptu-primary:#b8553a;--kptu-primary-hover:#a94c33;--kptu-primary-ink:#a83a1f;
-  --kptu-primary-soft:#ffe6db;--kptu-on-primary:#ffffff;--kptu-link:#a83a1f;
-  --kptu-primary-text:var(--kptu-primary-ink);
+[data-theme="beige"]{
+  --kptu-bg:#f6f1e6;--kptu-surface:#fffdf8;--kptu-surface-subtle:#faf6ee;
+  --kptu-ink:#2c261d;--kptu-muted:#6d6252;--ds-select-arrow:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 4'%3E%3Cpath d='M0 0h8L4 4z' fill='%236d6252'/%3E%3C/svg%3E");--kptu-faint:#938874;
+  --kptu-border:#e7dfce;--kptu-border-strong:#d5c9b1;
+  --kptu-primary:#765f43;--kptu-primary-hover:#6d5940;--kptu-primary-ink:#6d5940;
+  --kptu-primary-soft:#efe6d5;--kptu-on-primary:#ffffff;--kptu-link:#6d5940;
 }
-[data-theme="lemon"]{
-  --kptu-bg:#fbf8ec;--kptu-surface:#fffef5;--kptu-surface-subtle:#fcfaf1;
-  --kptu-ink:#2e2800;--kptu-muted:#6b5f1f;--ds-select-arrow:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 4'%3E%3Cpath d='M0 0h8L4 4z' fill='%236b5f1f'/%3E%3C/svg%3E");--kptu-faint:#938a55;
-  --kptu-border:#ece5cc;--kptu-border-strong:#dccf9f;
-  --kptu-primary:#e3c25a;--kptu-primary-hover:#e6c766;--kptu-primary-ink:#7a5c00;
-  --kptu-primary-soft:#f6efd4;--kptu-on-primary:#3d3100;--kptu-link:#7a5c00;
-  --kptu-primary-text:var(--kptu-primary-ink);
+[data-theme="sage"]{
+  --kptu-bg:#eff2ed;--kptu-surface:#fdfefc;--kptu-surface-subtle:#f6f8f4;
+  --kptu-ink:#1f2620;--kptu-muted:#5c675e;--ds-select-arrow:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 4'%3E%3Cpath d='M0 0h8L4 4z' fill='%235c675e'/%3E%3C/svg%3E");--kptu-faint:#808c83;
+  --kptu-border:#dce2da;--kptu-border-strong:#c4cdc2;
+  --kptu-primary:#56685a;--kptu-primary-hover:#4a5a4e;--kptu-primary-ink:#4d5e51;
+  --kptu-primary-soft:#e2e9e1;--kptu-on-primary:#ffffff;--kptu-link:#4d5e51;
 }
-[data-theme="red"]{
-  --kptu-bg:#fff1f0;--kptu-surface:#fffcfc;--kptu-surface-subtle:#fff7f6;
-  --kptu-ink:#331412;--kptu-muted:#7a4a47;--ds-select-arrow:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 4'%3E%3Cpath d='M0 0h8L4 4z' fill='%237a4a47'/%3E%3C/svg%3E");--kptu-faint:#a07c79;
-  --kptu-border:#f6d9d6;--kptu-border-strong:#e8bab6;
-  --kptu-primary:#b23a2e;--kptu-primary-hover:#a1342a;--kptu-primary-ink:#a3352a;
-  --kptu-primary-soft:#ffe3e0;--kptu-on-primary:#ffffff;--kptu-link:#a3352a;
-  --kptu-primary-text:var(--kptu-primary-ink);
+[data-theme="mocha"]{
+  --kptu-bg:#f2f0ea;--kptu-surface:#fffefb;--kptu-surface-subtle:#f7f6f1;
+  --kptu-ink:#28231d;--kptu-muted:#695f52;--ds-select-arrow:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 4'%3E%3Cpath d='M0 0h8L4 4z' fill='%23695f52'/%3E%3C/svg%3E");--kptu-faint:#8f8577;
+  --kptu-border:#e2ddd2;--kptu-border-strong:#cec6b7;
+  --kptu-primary:#6b5b45;--kptu-primary-hover:#5b4d3a;--kptu-primary-ink:#62533f;
+  --kptu-primary-soft:#e9e4da;--kptu-on-primary:#ffffff;--kptu-link:#62533f;
 }
 :root{
   --kptu-danger:#b42318;--kptu-danger-soft:#fdecea;
@@ -99,9 +86,19 @@
   --ds-text-head:15px;
   --ds-text-title:18px;--ds-text-row:13px;--ds-text-meta:12px;--ds-text-section:13px;
   --ds-text-button:13px;--ds-text-read:15px;
+  /* WEEKLY-제목서식(2026-11-28 사용자 결정 시안 A, docs/design/approved/weekly-tidy.md ③): 주간 보고 화면 제목 세 단계는 노조 한글 양식
+     (큰 제목 18pt · 중간 제목 16pt · 작은 제목 14.5pt · 바탕글 13pt, docs/hwp-style-map.md)을 화면 크기로 줄인 값과 양식 색.
+     1.(큰 제목) 붉은 갈색 · 1)(중간 제목) 네이비 · (1)(작은 제목) 초록. 본문은 --ds-text-row. 색은 테마와 관계없이 고정, 어두운 바탕은 아래 다크 값. */
+  --ds-weekly-h1-text:17px;--ds-weekly-h2-text:15px;--ds-weekly-h3-text:14px;
+  --ds-weekly-h1-ink:#8a3b2a;--ds-weekly-h2-ink:#24406b;--ds-weekly-h3-ink:#3d6b3a;
+  --ds-weekly-indent:8px;
+  /* WEEKLY-조직이름막대(weekly-tidy.md ⑧): 주간 보고 이름 줄(3. 사업장·4. 조직 이름) 왼쪽 회색 막대. 색은 테마 따라 흐린 글자색 — 진한 테두리색(--kptu-border-strong)은 바탕과 대비 1.5:1이라 3:1을 못 넘는다. */
+  --ds-weekly-name-bar:var(--kptu-muted);--ds-weekly-name-bar-width:3px;--ds-weekly-name-gap:8px;
   --ds-weight-regular:400;--ds-weight-medium:500;
   --ds-line-width:0.5px;--ds-line:var(--kptu-border-strong);
   --ds-radius-box:12px;--ds-radius-control:8px;
+  /* TASK-기한창(2026-11-29 사용자 결정): 공용 아래 판(bottom-sheet.js) 폭 상한. 폴드 펼침처럼 넓은 화면에서는 이 폭으로 줄여 가운데. */
+  --ds-sheet-width:480px;
   /* 버튼 높이 하나: 홈 빠른 입력 [추가] 높이(2026-10-16 측정 폰 390·PC 1280 모두 46px). 누르는 영역 44px 이상. */
   --ds-control-height:46px;--ds-control-pad-x:14px;
   /* MTG-보고창칸정리(명진 2026-10-27): 창 안 한 줄 입력·고르기 칸 높이 하나(전에는 46px). 큰 버튼(--ds-control-height)과 별개다. */
@@ -114,17 +111,22 @@
   --ds-split-list:1fr;--ds-split-detail:2fr;--ds-split-list-min:240px;
   /* UI-칸폭조절(2026-10-22): 경계선을 끌어 바꿀 때 오른쪽 상세 칸의 최소 폭(왼쪽은 --ds-split-list-min). split-resize.js가 읽는다. */
   --ds-split-detail-min:360px;
+  /* FIX-노트폴드목록(2026-11-28): 칸 머리가 있는 목록 표(노트 [목록]·[폴더], [파일])의 제목·이름 칸 최소 폭. 다른 칸(저장한 넓은 폭 포함)이 먼저 줄고,
+     남는 폭은 제목 칸이 받는다. 폴드 펼침 두 칸(오른쪽 목록 약 480px)에서도 제목이 한 글자로 줄지 않게.
+     표 폭의 35%(그리드 칸 안에서 쓰면 표 폭 기준)와 120px 중 큰 값 — 넓은 표에서는 제목이 늘 표의 1/3 남짓은 갖는다. */
+  --ds-col-title-min:max(120px, 35%);
   /* MTG-3칸폭끌기(2026-10-26): 3단 화면(사업 보고)의 칸 폭 — 왼쪽 두 칸의 최소 폭과 기본 비율 1 : 1 : 4(= 1/6 : 1/6 : 2/3). split-resize.js가 끌어서 바꾼 값을 fr로 덮어쓴다. */
   --ds-split-col-min:150px;--ds-split-col-b-min:112px;--ds-split-col-a:1.3fr;--ds-split-col-b:.8fr;--ds-split-col-c:5.9fr; /* S52-34 UI-전체정리(사업 보고): 회의 이름·차수 날짜가 "가상 회…"·"1…"로 잘리지 않게 기본 폭·최소 폭을 넓힘(결과 칸은 여전히 왼쪽 두 칸의 2.6배 이상). S56-36: 차수 칸 최소 112px = '46차 11.10'이 한 줄로 다 보이는 폭(1280에서 기본 비율이면 100px라 '4.. 11...'로 잘렸다, 줄 오른쪽 여백 8px과 함께). 1024~1279px은 meeting-ui.css에서 96px(줄임표) 그대로 */
   --ds-compact-height:32px;--ds-compact-pad-x:12px;--ds-compact-text:13px;--ds-chip-radius:999px;
   /* UI-버튼작게(2026-10-18 사용자 결정): 쓰기 창 서식 도구줄 버튼은 한 단계 더 작게 28px(누르는 범위는 그대로 44px). */
   --ds-compact-height-sm:28px;
-  /* UI-보기탭한모양(S52-17, 2026-11-07 명진 'ㅇ', 시안 docs/design/mockups/bottom-view-tabs.html): ⑤ 보기 바꾸기 한 모양 —
-     연한 알약 바탕(--ds-seg-track) 안에서 고른 칸만 흰 알약(--ds-seg-on)·굵게(--ds-weight-strong). 바탕과 칸 사이 여백 --ds-seg-inset, 칸 사이 --ds-seg-gap. */
-  --ds-seg-track:var(--ds-kind-other-soft);--ds-seg-on:var(--kptu-surface);--ds-seg-on-shadow:0 1px 2px rgb(0 0 0 / 12%);
-  --ds-seg-inset:3px;--ds-seg-gap:2px;--ds-weight-strong:600;
+  /* ⑤ 보기 바꾸기(VIEW-탭거르기통일 2026-11-28, 옛 UI-보기탭한모양 알약을 바꿈): 고른 칸 바탕·글자는 아래 --ds-pick-*(사람별 바탕색), 굵기 --ds-weight-strong.
+     --ds-seg-inset = 한 글자 칸([−][+])·문서 머리 아이콘의 좌우 여백. */
+  --ds-seg-inset:3px;--ds-weight-strong:600;
   /* UI-버튼간격(S49-40): 같은 줄에 나란한 버튼·글자 버튼 사이 간격은 이 값 하나(공용 버튼 줄 .btn-row). */
   --ds-button-gap:8px;
+  /* LIST-정렬꺾쇠(사용자 결정 2026-11-28 시안 A, docs/design/approved/list-sort-chevron.md): 목록 머리 칸 정렬 표시 = 작은 선 꺾쇠(⌄·⌃) 크기, 칸 이름과의 간격. */
+  --ds-sort-mark-size:10px;--ds-sort-mark-gap:4px;
   /* UI-칩줄두줄(2026-10-31 명진 결정): 칩 줄의 칩은 더 작고 낮게(26px·12px·좌우 8px), 칩 사이 4px(줄 사이도 4px). 줄이 두 줄이라 누르는 범위는 칩 + 둘레 2px(이웃 줄과 겹치지 않음). */
   --ds-chip-row-height:26px;--ds-chip-row-pad-x:8px;--ds-chip-row-gap:4px;
   /* LIB-맨위다듬기(S53-18): 거르기 칩 줄과 바로 위 줄(보기 탭·찾기 칸) 사이 간격. 화면마다 같은 값. */
@@ -234,8 +236,6 @@
   --ds-recency-fresh:#2f9254;--ds-recency-warn:#dc8a1c;--ds-recency-stale:#c8372b;
   /* JOURNAL-일기: 사진 위 글자·가림 막과 크게 보기 바탕. 사진 위라 밝은·어두운 화면에서 같은 값. --ds-photo-paper는 투명 사진을 JPEG로 줄일 때 바탕. */
   --ds-photo-ink:#fff;--ds-photo-scrim:rgba(0,0,0,.5);--ds-photo-stage:#000;--ds-photo-paper:#fff;--ds-photo-star:#e3b341;--ds-photo-diary:rgba(47,111,94,.92);
-  /* UI-화면색재정리: 빨강 테마에서 경고 버튼·삭제 메뉴 앞에 붙는 삼각 느낌표 모양(선 모양만, 색은 글자 색). */
-  --ds-warn-icon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M10 2.5 18.5 17.5H1.5Z M10 8v4.5 M10 14.4v.1' fill='none' stroke='black' stroke-width='1.8' stroke-linejoin='round' stroke-linecap='round'/%3E%3C/svg%3E");
   /* 네모 작은 +·아이콘 버튼의 + 아이콘(선 두 개, 가운데 정렬). 모양만 쓰고 색은 mask를 쓰는 쪽이 정한다. */
   --ds-fab-plus:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M10 3v14M3 10h14' fill='none' stroke='black' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E");
   /* PRJ-색: 프로젝트 이름 앞 점 8가지(사용자가 메인 프로젝트에서 고름). -soft는 하위 프로젝트용 연한 톤. 저장값은 색 이름 키. */
@@ -294,11 +294,11 @@
     --ds-kind-basket-soft:#3a2816;--ds-kind-basket-ink:#f3b77e;
     --ds-kind-note-soft:#1b2a3d;--ds-kind-note-ink:#9fc4f0;
     --ds-kind-journal-soft:#1c3022;--ds-kind-journal-ink:#9fd2a9;
+    /* WEEKLY-제목서식: 주간 보고 제목 세 색의 밝은 판(같은 계열, 어두운 바탕 대비 4.5:1 이상). */
+    --ds-weekly-h1-ink:#e8a493;--ds-weekly-h2-ink:#a9c2ea;--ds-weekly-h3-ink:#9ccc95;
     --ds-kind-diary-soft:#2b2440;--ds-kind-diary-ink:#c8b5ee;
     --ds-kind-task-soft:#16332b;--ds-kind-task-ink:#8ad6bd;
     --ds-kind-other-soft:#2d2c27;--ds-kind-other-ink:#cbc8bd;
-    /* 보기 바꾸기: 어두운 바탕에서는 고른 칸이 바탕보다 밝은 회색으로 떠오른다. */
-    --ds-seg-on:var(--kptu-border-strong);--ds-seg-on-shadow:none;
     /* S51-8 News 매체 색·꼬리표 어두운 값: 같은 색 계열, 어두운 바탕에서 읽히게 밝게. */
     --ds-news-labor-1:#e59a8a;--ds-news-labor-2:#e8909a;--ds-news-labor-3:#e6a07e;--ds-news-labor-4:#d19a8c;
     --ds-news-party-1:#72c6c2;--ds-news-party-2:#80d0c8;--ds-news-party-3:#86b8c8;--ds-news-party-4:#7cbca9;
@@ -391,29 +391,70 @@
   :root[data-theme="navy"]{
     --kptu-primary:#8fb4dc;--kptu-primary-hover:#a3c2e3;--kptu-primary-ink:#a6c6ea;--kptu-primary-soft:#1d2a3a;--kptu-link:#a6c6ea;
   }
-  :root[data-theme="lavender"]{
-    --kptu-primary:#bbb2cd;--kptu-primary-hover:#c3bbd3;--kptu-primary-ink:#c2bad2;--kptu-primary-soft:#2c292f;--kptu-link:#c2bad2;
-  }
   :root[data-theme="olive"]{
     --kptu-primary:#b4c385;--kptu-primary-hover:#c3d097;--kptu-primary-ink:#c2d095;--kptu-primary-soft:#2c3120;--kptu-link:#c2d095;
   }
   :root[data-theme="teal"]{
     --kptu-primary:#88bdc5;--kptu-primary-hover:#96c5cc;--kptu-primary-ink:#94c4cb;--kptu-primary-soft:#242d2c;--kptu-link:#94c4cb;
   }
-  :root[data-theme="sky"]{
-    --kptu-primary:#6aaef0;--kptu-primary-hover:#82bcf3;--kptu-primary-ink:#8fc2f4;--kptu-primary-soft:#1b2a3a;--kptu-link:#8fc2f4;
+  :root[data-theme="khaki"]{
+    --kptu-primary:#c9b783;--kptu-primary-hover:#d4c495;--kptu-primary-ink:#d3c28f;--kptu-primary-soft:#2e2b1f;--kptu-link:#d3c28f;
   }
-  :root[data-theme="mint"]{
-    --kptu-primary:#52c4a8;--kptu-primary-hover:#6bcdb4;--kptu-primary-ink:#74d0b9;--kptu-primary-soft:#18302a;--kptu-link:#74d0b9;
+  :root[data-theme="army"]{
+    --kptu-primary:#a9b88a;--kptu-primary-hover:#b8c59c;--kptu-primary-ink:#b6c398;--kptu-primary-soft:#262b1e;--kptu-link:#b6c398;
   }
-  :root[data-theme="coral"]{
-    --kptu-primary:#f2825f;--kptu-primary-hover:#f59477;--kptu-primary-ink:#f6a085;--kptu-primary-soft:#3a221a;--kptu-link:#f6a085;
+  :root[data-theme="beige"]{
+    --kptu-primary:#d2b996;--kptu-primary-hover:#dcc6a8;--kptu-primary-ink:#dbc5a5;--kptu-primary-soft:#302a21;--kptu-link:#dbc5a5;
   }
-  :root[data-theme="lemon"]{
-    --kptu-primary:#d4b54e;--kptu-primary-hover:#dcc062;--kptu-primary-ink:#e3cc7a;--kptu-primary-soft:#302c1c;--kptu-link:#e3cc7a;--kptu-on-primary:#2b2300;
+  :root[data-theme="sage"]{
+    --kptu-primary:#a4baa8;--kptu-primary-hover:#b3c6b6;--kptu-primary-ink:#b2c5b5;--kptu-primary-soft:#232b25;--kptu-link:#b2c5b5;
   }
-  :root[data-theme="red"]{
-    --kptu-primary:#d88272;--kptu-primary-hover:#e09486;--kptu-primary-ink:#e8a397;--kptu-primary-soft:#3d1f1d;--kptu-link:#e8a397;
+  :root[data-theme="mocha"]{
+    --kptu-primary:#c8b49a;--kptu-primary-hover:#d3c2ab;--kptu-primary-ink:#d2c0a8;--kptu-primary-soft:#2d2822;--kptu-link:#d2c0a8;
   }
 }
 @media (hover:hover) and (pointer:fine){:root{--ds-scrollbar-size:14px;--ds-scrollbar-inset-rest:10px;--ds-scrollbar-inset-hover:4px}}
+/* NOTE-밑줄탭 ④(2026-11-30): 보기 바꾸기(⑤ .ds-seg-btn) 칸 안 좌우 여백. 기본은 작은 버튼과 같은 값, 좁은 폭(접은 폴드 344px 등)에서는 여백만 줄여
+   노트 보기 7칸(폴더·목록·보드·태그·메모·밑줄·달력)이 한 줄에 든다(글자 크기·높이·누르는 칸 44px는 그대로 — 기본 여백이면 약 350px라 376px 아래에서 넘쳤다). */
+:root{--ds-seg-pad-x:var(--ds-compact-pad-x)}
+@media (max-width:380px){:root{--ds-seg-pad-x:calc(var(--ds-seg-inset) * 2)}}
+/* VIEW-탭거르기통일(2026-11-28 사용자 결정, docs/design/approved/view-filter-unify.md): 탭의 고른 칸·거르기 ▾ 상자 바탕(--ds-pick-bg)·글자(--ds-pick-ink)·꺾쇠(--ds-pick-chev).
+   사람별 설정(화면 색 창 아래 '버튼·탭 색', view_prefs.pick_tone)이 html의 data-pick-tone만 바꾸고, 색 값은 여기 한 곳. 글자 색은 바탕 밝기로 정한 대비 4.5:1 이상(app/pick-tone-model.mjs, tests/pick-tone.test.mjs). */
+:root{
+  --ds-pick-bg:#e6e4df;--ds-pick-ink:#2a2a23;--ds-pick-chev:var(--ds-pick-chev-dark);
+  --ds-pick-chev-dark:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%232a2a23' stroke-width='1.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  --ds-pick-chev-light:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%23f6f4ee' stroke-width='1.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  --ds-pick-radius:6px;--ds-pick-chev-w:10px;--ds-pick-chev-h:6px;--ds-pick-pad-end:26px;--ds-pick-chev-end:10px;--ds-pick-key-fade:.72;
+}
+:root[data-pick-tone="gray"]{--ds-pick-bg:#e6e4df;--ds-pick-ink:#2a2a23;--ds-pick-chev:var(--ds-pick-chev-dark)}
+:root[data-pick-tone="sand"]{--ds-pick-bg:#ece3d2;--ds-pick-ink:#2a2a23;--ds-pick-chev:var(--ds-pick-chev-dark)}
+:root[data-pick-tone="beige"]{--ds-pick-bg:#e9dccb;--ds-pick-ink:#2a2a23;--ds-pick-chev:var(--ds-pick-chev-dark)}
+:root[data-pick-tone="khaki"]{--ds-pick-bg:#e5dfc6;--ds-pick-ink:#2a2a23;--ds-pick-chev:var(--ds-pick-chev-dark)}
+:root[data-pick-tone="mocha"]{--ds-pick-bg:#e3dbd0;--ds-pick-ink:#2a2a23;--ds-pick-chev:var(--ds-pick-chev-dark)}
+:root[data-pick-tone="army"]{--ds-pick-bg:#dadfcb;--ds-pick-ink:#2a2a23;--ds-pick-chev:var(--ds-pick-chev-dark)}
+:root[data-pick-tone="apricot"]{--ds-pick-bg:#f0dccf;--ds-pick-ink:#2a2a23;--ds-pick-chev:var(--ds-pick-chev-dark)}
+:root[data-pick-tone="rose"]{--ds-pick-bg:#ecd7da;--ds-pick-ink:#2a2a23;--ds-pick-chev:var(--ds-pick-chev-dark)}
+:root[data-pick-tone="slate"]{--ds-pick-bg:#d5dde3;--ds-pick-ink:#2a2a23;--ds-pick-chev:var(--ds-pick-chev-dark)}
+:root[data-pick-tone="sage"]{--ds-pick-bg:#dde5d0;--ds-pick-ink:#2a2a23;--ds-pick-chev:var(--ds-pick-chev-dark)}
+:root[data-pick-tone="olive"]{--ds-pick-bg:#e3e2c8;--ds-pick-ink:#2a2a23;--ds-pick-chev:var(--ds-pick-chev-dark)}
+:root[data-pick-tone="charcoal"]{--ds-pick-bg:#5b5a55;--ds-pick-ink:#f6f4ee;--ds-pick-chev:var(--ds-pick-chev-light)}
+:root[data-pick-tone="navy"]{--ds-pick-bg:#3b4a63;--ds-pick-ink:#f6f4ee;--ds-pick-chev:var(--ds-pick-chev-light)}
+:root[data-pick-tone="forest"]{--ds-pick-bg:#3e5a48;--ds-pick-ink:#f6f4ee;--ds-pick-chev:var(--ds-pick-chev-light)}
+/* 어두운 화면: 같은 계열을 어두운 바탕에 섞은 값 + 밝은 글자(대비 4.5:1 이상). */
+@media (prefers-color-scheme:dark){
+  :root{--ds-pick-bg:#3d3d38;--ds-pick-ink:#ebe9e1;--ds-pick-chev:var(--ds-pick-chev-on-dark);--ds-pick-chev-on-dark:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%23ebe9e1' stroke-width='1.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")}
+  :root[data-pick-tone="gray"]{--ds-pick-bg:#3d3d38;--ds-pick-ink:#ebe9e1;--ds-pick-chev:var(--ds-pick-chev-on-dark)}
+  :root[data-pick-tone="sand"]{--ds-pick-bg:#3e3c36;--ds-pick-ink:#ebe9e1;--ds-pick-chev:var(--ds-pick-chev-on-dark)}
+  :root[data-pick-tone="beige"]{--ds-pick-bg:#3d3b35;--ds-pick-ink:#ebe9e1;--ds-pick-chev:var(--ds-pick-chev-on-dark)}
+  :root[data-pick-tone="khaki"]{--ds-pick-bg:#3d3b31;--ds-pick-ink:#ebe9e1;--ds-pick-chev:var(--ds-pick-chev-on-dark)}
+  :root[data-pick-tone="mocha"]{--ds-pick-bg:#3c3833;--ds-pick-ink:#ebe9e1;--ds-pick-chev:var(--ds-pick-chev-on-dark)}
+  :root[data-pick-tone="army"]{--ds-pick-bg:#363a2f;--ds-pick-ink:#ebe9e1;--ds-pick-chev:var(--ds-pick-chev-on-dark)}
+  :root[data-pick-tone="apricot"]{--ds-pick-bg:#3e3b36;--ds-pick-ink:#ebe9e1;--ds-pick-chev:var(--ds-pick-chev-on-dark)}
+  :root[data-pick-tone="rose"]{--ds-pick-bg:#3e3b38;--ds-pick-ink:#ebe9e1;--ds-pick-chev:var(--ds-pick-chev-on-dark)}
+  :root[data-pick-tone="slate"]{--ds-pick-bg:#3a3c39;--ds-pick-ink:#ebe9e1;--ds-pick-chev:var(--ds-pick-chev-on-dark)}
+  :root[data-pick-tone="sage"]{--ds-pick-bg:#3c3d36;--ds-pick-ink:#ebe9e1;--ds-pick-chev:var(--ds-pick-chev-on-dark)}
+  :root[data-pick-tone="olive"]{--ds-pick-bg:#3c3c35;--ds-pick-ink:#ebe9e1;--ds-pick-chev:var(--ds-pick-chev-on-dark)}
+  :root[data-pick-tone="charcoal"]{--ds-pick-bg:#31312c;--ds-pick-ink:#ebe9e1;--ds-pick-chev:var(--ds-pick-chev-on-dark)}
+  :root[data-pick-tone="navy"]{--ds-pick-bg:#272c31;--ds-pick-ink:#ebe9e1;--ds-pick-chev:var(--ds-pick-chev-on-dark)}
+  :root[data-pick-tone="forest"]{--ds-pick-bg:#283129;--ds-pick-ink:#ebe9e1;--ds-pick-chev:var(--ds-pick-chev-on-dark)}
+}

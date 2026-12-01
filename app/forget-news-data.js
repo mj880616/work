@@ -2,9 +2,8 @@
 // 업무일지 '기억할 통화·텔레그램' 묶음(옛 journal-memorable.js)을 없애고, 같은 줄(AI가 고른 그날 업무 통화·텔레그램 소식)을 잊지 말기 한 목록에
 // 출처 '소식'으로 넣는다. 이 파일은 그 줄의 읽기·쓰기만 한다(그리기는 forget-list.js 한 곳).
 // - 저장은 그대로 서버 표 app_journal_memorable(owner RLS + 운영자 기능 restrictive 정책, 새 표·새 칸 없음). 상태: suggested = 처리 전,
-//   kept = 조직·사업에 넣음(연결 완료), dropped = 무시. 쓰는 칸은 표가 허락한 status·final_line·drop_reason·decided_at뿐이다.
-// - [조직]·[사업]은 기존 기록 길을 그대로 쓴다: 담당조직 기록 = quick-save.js saveOrganizationUpdate(app_suborganization_updates,
-//   그 주 조직보고 창에 바로 보임), 사업 기록 = business-now-data.js saveBusinessRecord(app_business_records, BIZ-기록하나로 B-3).
+//   kept = 할 일·일정·노트로 옮김·이미 함, noted = 참고함(옮기진 않지만 도움이 됨, FORGET-참고함 migration 20261129120000), dropped = 무시.
+//   쓰는 칸은 표가 허락한 status·final_line·drop_reason·decided_at뿐이다. 옛 [조직]·[사업] 넣기는 잊지 말기 줄에서 없앴다(FORGET-참고함).
 // - 운영자 기능(통화·텔레그램)은 서버가 판정한다(app_my_features·표 정책·ai-assist). 여기서 app_my_features를 읽는 것은 줄을 읽을지 정하는 편의일 뿐.
 // - AI 고르기: 정리함·홈을 열 때 오늘 날짜로 ai-assist(kind=journal_memorable)를 부른다. 서버가 '마지막 실행 1시간 뒤 + 새 기록'일 때만 AI를 부른다.
 //   이 탭도 같은 날은 1시간 안에 다시 묻지 않는다(탭 메모리만).
@@ -30,13 +29,15 @@ export const NEWS_SOURCE_TAG = Object.freeze({telegram: '소식 · 텔레그램'
 // S61-11 FORGET-요청방향 2단계(명진 11/13 05:19): 종류 promise = 내가 남에게 부탁해 상대가 하기로 한 일(상대 약속).
 // 처리 전 할 일 줄·빨간 숫자에 들지 않고 잊지 말기 맨 아래 '상대 약속' 줄에 보인다(promiseNews). 서버가 정한다(ai-assist journal-memorable.ts).
 export const NEWS_KINDS = Object.freeze(['task', 'event', 'note', 'org', 'area', 'promise']);
+// 줄 상태(서버 검사식 app_journal_memorable_status_check와 같은 값).
+export const NEWS_STATUSES = Object.freeze(['suggested', 'kept', 'noted', 'dropped']);
 const PICK = 'app_journal_memorable_picks';
 const pickOf = r => { const p = Array.isArray(r?.[PICK]) ? r[PICK][0] : r?.[PICK]; return p && NEWS_KINDS.includes(p.kind) ? p : null; };
 // 서버 줄에 종류·이유 칸이 붙어 왔는가(연결 읽기가 된 응답은 줄마다 그 칸이 있다 — 없으면 null).
 export const picksKnown = rows => Array.isArray(rows) && rows.some(r => r && Object.hasOwn(r, PICK));
 export function newsRows(rows) {
   return (Array.isArray(rows) ? rows : []).filter(r => r && typeof r.id === 'string' && typeof r.line === 'string' && r.line && DAY.test(r.day || '')
-    && ['suggested', 'kept', 'dropped'].includes(r.status))
+    && NEWS_STATUSES.includes(r.status))
     .map(r => ({id: r.id, day: r.day, source: r.source === 'telegram' ? 'telegram' : 'call', feedItemId: r.feed_item_id || '',
       kind: pickOf(r)?.kind || '', reason: typeof pickOf(r)?.reason === 'string' ? pickOf(r).reason.slice(0, 60) : '', pickedAt: typeof pickOf(r)?.picked_at === 'string' ? pickOf(r).picked_at : '',
       org: typeof r.org_name === 'string' ? r.org_name.trim() : '', status: r.status,
@@ -45,13 +46,6 @@ export function newsRows(rows) {
 }
 // 목록에 넣을 글: 조직 이름이 있으면 앞에 붙인다(담당조직 기록·사업 기록에 남길 한 줄도 같은 글). 160자 안.
 export const newsText = row => [...[row?.org, row?.line].filter(Boolean).join(' · ')].slice(0, 2000).join('');
-// AI가 쓴 조직 이름이 내 담당조직 이름(또는 다른 이름)과 같으면 그 조직. 공백·대소문자만 무시하고, 비슷한 이름은 맞추지 않는다.
-const norm = v => String(v ?? '').replace(/\s+/g, '').toLowerCase();
-export function matchOrg(name, orgs, mine) {
-  const key = norm(name);
-  if (!key) return null;
-  return (orgs || []).find(o => o?.id && o.active !== false && mine?.has?.(o.id) && [o.name, ...(Array.isArray(o.aliases) ? o.aliases : [])].some(n => norm(n) === key)) || null;
-}
 // 처리 전 소식. 종류·이유를 읽을 수 있으면(picks) 새 기준(종류가 있는) 줄만 — 옛 기준 줄은 셈·목록에 넣지 않는다.
 export const openNews = (rows, picks = true) => (rows || []).filter(r => r.status === 'suggested' && (!picks || !!r.kind) && r.kind !== 'promise');
 // 상대 약속 소식(처리 전 중 종류 promise). 세지 않는다(상대가 할 일).
@@ -89,20 +83,21 @@ export async function pickTodayNews(rt = window.KPTURuntime, {now = Date.now(), 
   asked.set(key, now);
   try { const r = await callAiAssist({kind: 'journal_memorable', day: today}, {rt}); return !!(r?.ok && !r.data?.skipped); } catch { return false; }
 }
-// 줄 하나의 결정(표가 허락한 칸만). status: 'kept'(final_line 함께) · 'dropped' · 'suggested'(되돌리기).
+// 줄 하나의 결정(표가 허락한 칸만). status: 'kept'(final_line 함께) · 'noted'(참고함) · 'dropped' · 'suggested'(되돌리기).
 export async function decideNews(rt, id, status, finalLine = null) {
   const ws = ctx(rt)?.workspace?.id;
-  if (!ws || !['kept', 'dropped', 'suggested'].includes(status)) return false;
+  if (!ws || !NEWS_STATUSES.includes(status)) return false;
   const body = {status, final_line: status === 'kept' ? finalLine : null, drop_reason: null, decided_at: status === 'suggested' ? null : new Date().toISOString()};
   const rows = await rt.api(`/rest/v1/app_journal_memorable?id=eq.${enc(id)}&workspace_id=eq.${enc(ws)}&select=id,status`, {method: 'PATCH', prefer: 'return=representation', body});
   return Array.isArray(rows) && rows.length === 1 && rows[0].status === status;
 }
-// 처리 전 소식 수(홈 '잊지 말기' 칩·메뉴 '홈' 표시). 운영자가 아니거나 못 읽으면 0.
-export async function countOpenNews(rt = window.KPTURuntime) {
-  if (!(await newsOn(rt).catch(() => false))) return 0;
+// 홈 점·PC 숫자(home-summary.js)가 세는 소식 줄 재료. 셈은 공용 forgetOpenCount(inbox-count.js)가 목록과 같은 openNews 기준으로 한다.
+// 운영자가 아니거나 못 읽으면 null(0줄로 셈).
+export async function readNewsForCount(rt = window.KPTURuntime) {
+  if (!(await newsOn(rt).catch(() => false))) return null;
   await pickTodayNews(rt);
   const r = await readNews(rt);
-  return r.ok ? openNews(r.rows, r.picks).length : 0;
+  return r.ok ? {rows: r.rows, picks: !!r.picks} : null;
 }
 // 원본 열기: 통화는 통화 화면에서 그 통화를, 텔레그램은 그 방·날짜를 연다(방 구분값은 눌렀을 때 읽는다). 옛 업무일지 묶음과 같은 길.
 // FORGET-원문열기·뒤로가기: 화면 이동은 라우터 openFrom 한 길(화면을 다 불러온 뒤 열고, 뒤로가기 한 번 = 잊지 말기 그 자리). 연 줄은 잠깐 밝힌다.

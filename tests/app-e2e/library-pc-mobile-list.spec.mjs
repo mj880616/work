@@ -71,24 +71,24 @@ test('PC 중간 폭(900px)도 한 줄 배치·가로 넘침 없음',async({page}
 
 for(const width of [1440,884,390])test(`분류: 기본은 회의만 꺼짐, 여러 개 선택, [전체], 검색 안내와 [켜기] ${width}`,async({page})=>{
   const {errors}=await boot(page,width);
-  await expect(pick(page)).toHaveText('분류: 회의 빼고');
+  await expect(pick(page)).toHaveAccessibleName('분류: 회의 빼고');
   const st=await readLibraryCategories(page);expect(['전체',...st.names]).toEqual(['전체','교섭','투쟁','교육','선전','정책','회의','기타']);
   expect(st.names.filter(n=>!st.on.includes(n))).toEqual(['회의']);
   expect(await ids(page)).not.toContain('meeting');await expect(rows(page)).toHaveCount(7);
   // 여러 개: 교섭·기타를 끄면 그 둘만 빠지고, 회의를 켜면 함께 보인다.
   await toggleLibraryCategory(page,'교섭');await toggleLibraryCategory(page,'기타');
-  await expect(pick(page)).toHaveText('분류: 투쟁 외 3');
+  await expect(pick(page)).toHaveAccessibleName('분류: 투쟁 외 3');
   expect((await ids(page)).sort()).toEqual(['dated-prefix','policy','short']);
   await toggleLibraryCategory(page,'회의');expect((await ids(page)).sort()).toEqual(['dated-prefix','meeting','policy','short']);
   // [전체] = 모두 켬. 기본 상태는 [회의]를 다시 끄면 된다.
-  await pickLibraryCategories(page,[]);await expect(pick(page)).toHaveText('분류: 전체');await expect(rows(page)).toHaveCount(8);
-  await toggleLibraryCategory(page,'회의');await expect(pick(page)).toHaveText('분류: 회의 빼고');await expect(rows(page)).toHaveCount(7);
+  await pickLibraryCategories(page,[]);await expect(pick(page)).toHaveAccessibleName('분류: 전체');await expect(rows(page)).toHaveCount(8);
+  await toggleLibraryCategory(page,'회의');await expect(pick(page)).toHaveAccessibleName('분류: 회의 빼고');await expect(rows(page)).toHaveCount(7);
   // 검색은 분류를 따르고, 꺼진 분류에 걸린 자료는 목록 아래에 알린다. [켜기]는 그 분류만 켠다.
   
   await (await screenFind(page)).fill('가상');
   expect((await ids(page)).sort()).toEqual(['dated-prefix','long','prefixed']);
   const hint=page.locator('.lu-off-hint');await expect(hint).toHaveText('회의 분류 1건은 꺼져 있어요 켜기');await expect(hint).toHaveAttribute('role','status');
-  await hint.getByRole('button',{name:'켜기'}).click();await expect(pick(page)).toHaveText('분류: 전체');await expect(page.locator('[data-lu-document="meeting"]')).toBeVisible();await expect(hint).toHaveCount(0);
+  await hint.getByRole('button',{name:'켜기'}).click();await expect(pick(page)).toHaveAccessibleName('분류: 전체');await expect(page.locator('[data-lu-document="meeting"]')).toBeVisible();await expect(hint).toHaveCount(0);
   // 검색어가 없으면 안내도 없다.
   await toggleLibraryCategory(page,'회의');await (await screenFind(page)).fill('');await expect(page.locator('.lu-off-hint')).toHaveCount(0);
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);expect(errors).toEqual([]);
@@ -96,26 +96,26 @@ for(const width of [1440,884,390])test(`분류: 기본은 회의만 꺼짐, 여�
 
 test('분류: 들어올 때는 서버에 기억해 둔 상태(없으면 기본), 다른 화면이 특정 자료·담당조직으로 열면 모두 켬(저장 안 함)',async({page})=>{
   const {errors}=await boot(page,1280);
-  await pickLibraryCategories(page,[]);await expect(pick(page)).toHaveText('분류: 전체');
+  await pickLibraryCategories(page,[]);await expect(pick(page)).toHaveAccessibleName('분류: 전체');
   // 자료실에 머문 채 다시 그리기(로그인 정보 갱신·같은 화면 다시 열기)는 들어오기가 아니므로 고른 분류를 지킨다.
   await page.evaluate(()=>window.KPTURouter.go('library',{source:'session',updateUrl:false}));await page.evaluate(()=>window.KPTURouter.go('library'));
-  await expect(pick(page)).toHaveText('분류: 전체');expect(await ids(page)).toContain('meeting');
+  await expect(pick(page)).toHaveAccessibleName('분류: 전체');expect(await ids(page)).toContain('meeting');
   // LIB-보기기억: 다른 화면에 갔다 와도 마지막으로 고른 상태(모두 켬)가 서버 기억에서 돌아온다. 회의만 끄면 그 상태가 기억된다.
   await page.evaluate(()=>window.KPTURouter.go('home'));await expect(page.locator('#homeView')).toBeVisible();
-  await page.evaluate(()=>window.KPTURouter.go('library'));await expect(pick(page)).toHaveText('분류: 전체');expect(await ids(page)).toContain('meeting');
-  await toggleLibraryCategory(page,'회의');await expect(pick(page)).toHaveText('분류: 회의 빼고');
+  await page.evaluate(()=>window.KPTURouter.go('library'));await expect(pick(page)).toHaveAccessibleName('분류: 전체');expect(await ids(page)).toContain('meeting');
+  await toggleLibraryCategory(page,'회의');await expect(pick(page)).toHaveAccessibleName('분류: 회의 빼고');
   await page.evaluate(()=>window.KPTURouter.go('home'));await expect(page.locator('#homeView')).toBeVisible();
-  await page.evaluate(()=>window.KPTURouter.go('library'));await expect(pick(page)).toHaveText('분류: 회의 빼고');expect(await ids(page)).not.toContain('meeting');
+  await page.evaluate(()=>window.KPTURouter.go('library'));await expect(pick(page)).toHaveAccessibleName('분류: 회의 빼고');expect(await ids(page)).not.toContain('meeting');
   // 다른 화면에서 회의 자료 하나를 짚어 열면(바구니 등): 그 자료가 보이도록 모두 켜고 그 줄에 초점.
   await page.evaluate(()=>window.KPTURouter.go('home'));await expect(page.locator('#homeView')).toBeVisible();
   await page.evaluate(async()=>{const m=await import('/app/basket-library-send.js');m.requestLibraryDocument('meeting');window.KPTURouter.go('library')});
-  await expect(page.locator('[data-lu-document="meeting"]')).toBeFocused();await expect(pick(page)).toHaveText('분류: 전체');
+  await expect(page.locator('[data-lu-document="meeting"]')).toBeFocused();await expect(pick(page)).toHaveAccessibleName('분류: 전체');
   // 담당조직으로 거른 자료실도 모든 분류가 켜진 채로 열린다.
   await page.evaluate(()=>window.KPTURouter.go('home'));await expect(page.locator('#homeView')).toBeVisible();
   await page.evaluate(()=>{window.KPTULibrary.showOrganization('org-1','가상 지부');window.KPTURouter.go('library')});
-  await expect(page.locator('#libraryOrganizationFilter')).toBeVisible();await expect(pick(page)).toHaveText('분류: 전체');
+  await expect(page.locator('#libraryOrganizationFilter')).toBeVisible();await expect(pick(page)).toHaveAccessibleName('분류: 전체');
   // 그다음 평소처럼 들어오면 기억해 둔 상태(위에서 모두 켠 채 열린 것은 저장하지 않았으므로 [회의]만 꺼짐).
-  await page.evaluate(()=>window.KPTURouter.go('home'));await page.evaluate(()=>window.KPTURouter.go('library'));await expect(pick(page)).toHaveText('분류: 회의 빼고');
+  await page.evaluate(()=>window.KPTURouter.go('home'));await page.evaluate(()=>window.KPTURouter.go('library'));await expect(pick(page)).toHaveAccessibleName('분류: 회의 빼고');
   expect(errors).toEqual([]);
 });
 
@@ -195,7 +195,7 @@ for(const scheme of ['light','dark'])test(`PC 거르기 줄: 위 한 줄·담당
   // S70-54: 찾기는 맨 위 칸(상단 줄)이 겸하고, 본문 첫 줄은 [사업영역 ▾][분류 ▾] 둘.
   const search=await box(page.locator('#libraryView .lu-search-row')),g=await box(group),cat=await box(pick(page));
   expect(Math.abs((g.y+g.height/2)-(search.y+search.height/2))).toBeLessThan(3);expect(Math.abs((cat.y+cat.height/2)-(search.y+search.height/2))).toBeLessThan(3);
-  await expect(await screenFind(page)).toHaveAttribute('placeholder','자료실에서 찾기');
+  await expect(await screenFind(page)).toHaveAttribute('placeholder','업무 자료에서 찾기');
   // '최근 올린 파일' 칸은 위 줄 아래.
   expect(await page.evaluate(()=>!!(document.querySelector('#libraryView .lu-search-row').compareDocumentPosition(document.querySelector('#libraryRecent'))&Node.DOCUMENT_POSITION_FOLLOWING))).toBe(true);
   // 빠짐9: [모두 펴기/접기]·[여러 개 고르기]·[새 폴더]는 위 줄 오른쪽 끝 ⋯ 하나(32px 아이콘, 누르는 범위 44px). 따로 뜬 글자 버튼은 없다.
@@ -238,7 +238,7 @@ for(const width of [1440,884,390])test(`'✎ 분류 수정'은 [분류 ▾] 창 
   const {errors}=await boot(page,width);
   await expect(page.getByRole('button',{name:'분류 수정',exact:true})).toHaveCount(0);
   expect(await page.locator('#libraryListCard .add-list-head button').evaluateAll(xs=>xs.map(x=>x.id))).toEqual([]);
-  expect(await page.locator('#libraryView .lu-search-row .lu-pick-row button:visible').evaluateAll(xs=>xs.map(x=>x.id))).toEqual(['libraryCategoryPick']); // S71-59: 같은 줄 끝 단추 자리(+·⋯)는 아래 .sf-tools
+  expect(await page.locator('#libraryView .lu-search-row .lu-pick-row > button:visible').evaluateAll(xs=>xs.map(x=>x.id))).toEqual(['libraryCategoryPick']); // S71-59: 같은 줄 끝 단추 자리(+·⋯)는 아래 .sf-tools
   expect(await page.locator('.sf-tools:not([hidden]) button:visible').evaluateAll(xs=>xs.map(x=>x.id))).toEqual(['newDocumentBtn','libraryTopMenuBtn']);
   await libraryCategoriesReady(page);await pick(page).click();
   const edit=sheet(page).getByRole('button',{name:'분류 수정',exact:true});

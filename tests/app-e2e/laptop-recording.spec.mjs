@@ -145,7 +145,7 @@ test('PC: [+] › [녹음] → 메뉴를 옮겨도 녹음 띠 유지 → 실패 
   await expect(band.locator('.rec-file-name')).toHaveText('회의 녹음 2026-10-29 14-30 (1).webm');
   await expect(band.getByRole('button',{name:'회의 녹음 2026-10-29 14-30 (1).webm 내려받기'})).toBeVisible();
   await expect(band.getByRole('button',{name:'회의 녹음 2026-10-29 14-30 (1).webm Drive에서 열기'})).toBeVisible();
-  await expect(page.getByText("자료실 '회의 녹음' 폴더에 저장했어요").first()).toBeVisible();
+  await expect(page.getByText("업무 자료 '회의 녹음' 폴더에 저장했어요").first()).toBeVisible();
   expect(await page.evaluate(()=>window.__fakeRec.track.stopped)).toBe(true);
   await expect(page.locator('#meetingModal')).toBeHidden();
   await expect(band.getByText(/전사|요약|초안/)).toHaveCount(0);

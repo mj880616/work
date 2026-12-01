@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { start, openNews } from './helpers/news-server.mjs';
+import { pickNowGroup } from './helpers/now-tabs.mjs';
 // NEWS-도배막기(명진 11/09, 결정 11/10 A + C): News 목록에서
 //  A. 같은 언론 매체가 연달아 나오면 첫 기사 한 줄 + 작게 '○○ 외 N건'(누르면 그 자리에서 펼침·다시 누르면 접힘, 다시 그려도 그대로).
 //     단체 성명·논평 줄은 묶지 않는다.
@@ -64,7 +65,7 @@ for (const width of [390, 884, 1440]) {
     await expect(page.locator(`${media} [data-nw-key="news:b3"]`)).toBeHidden();
 
     // [전체]: 성명·논평과 여러 매체 기사가 섞여 보이고, 성명 둘은 연달아도 묶지 않는다. 관심 주제 기사는 위.
-    await page.locator('#outsideRoot [data-os-tab="all"]').click();
+    await pickNowGroup(page, 'all');
     const all = '#outsideRoot [data-nw-all]';
     await expect(page.locator(`${all} .nw-day-head`)).toHaveText([/^관심 주제/, /^오늘/]);
     await expect.poll(() => keysIn(page, all)).toEqual(['news:h1', 'news:b1', 'outside:s1', 'outside:s2', 'news:a1', 'news:b5']);

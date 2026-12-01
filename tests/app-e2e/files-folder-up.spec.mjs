@@ -99,7 +99,7 @@ for (const width of [390, 344]) {
       const name = document.querySelector('#filesRoot [data-fx-list] .ft-focus-name');
       const after = getComputedStyle(back, '::after');
       const b = r(back), n = r(name);
-      const top = document.querySelector('#filesRoot .fx-top'), two = top.querySelector('[data-fx-two]');
+      const top = document.querySelector('#filesRoot .fx-top'), two = top.querySelector('[data-fx-view]');
       const tools = ['[data-fx-sort]', '[data-fx-mkdir]', '[data-fx-upload]'].map(s => r(top.querySelector(s)));
       return {
         hitW: b.width - parseFloat(after.left) - parseFloat(after.right), hitH: b.height - parseFloat(after.top) - parseFloat(after.bottom),
@@ -135,20 +135,20 @@ test('자료실 폰 390: 하위 폴더로 들어간 뒤 [‹]·뒤로 키 = 한 
   // S69-28 LIB-한칸탐색기: 폰 '그 폴더만'은 탐색기 칸 — 위치 줄 끝에 지금 폴더 이름. S69-68: 안의 폴더 줄 누르기 = 그 자리 펼치기, 한 단계 더는 ⋯ [이 폴더로 들어가기].
   const enter = async key => { await head(key).locator('[data-lu-node-menu]').click(); await page.locator('#luFolderMenu [data-lu-folder-action="enter"]').click(); };
   await enter('f:fa'); // S69-99: 들어가기는 ⋯ 첫 줄(두 손가락은 줄 크기)
-  await expect(path).toHaveText('‹자료실›가상 A');
+  await expect(path).toHaveText('‹업무 자료›가상 A');
   await expect(back).toHaveAttribute('aria-label', '폴더 나무');
   await head('f:fc').click();
   await expect(page.locator('#documentList details[data-lu-node="f:fc"]')).toHaveAttribute('open', '');
-  await expect(path).toHaveText('‹자료실›가상 A');
+  await expect(path).toHaveText('‹업무 자료›가상 A');
   await enter('f:fc');
-  await expect(path).toHaveText('‹자료실›가상 A›가상 C');
+  await expect(path).toHaveText('‹업무 자료›가상 A›가상 C');
   await expect(back).toHaveAttribute('aria-label', '위 폴더');
   await back.tap();
-  await expect(path).toHaveText('‹자료실›가상 A');
+  await expect(path).toHaveText('‹업무 자료›가상 A');
   await enter('f:fc');
-  await expect(path).toHaveText('‹자료실›가상 A›가상 C');
+  await expect(path).toHaveText('‹업무 자료›가상 A›가상 C');
   await page.goBack();
-  await expect(path).toHaveText('‹자료실›가상 A');
+  await expect(path).toHaveText('‹업무 자료›가상 A');
   await expect(page.locator('#libraryView')).toBeVisible();
   const b = await page.locator('#documentList').boundingBox();
   await swipeAt(page, 4, b.y + 20, 140);

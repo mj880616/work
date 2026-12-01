@@ -88,7 +88,7 @@ for (const width of [390, 1280]) {
     // Size in KB/MB; small text links with an icon under the name and size, 44px to press.
     await expect(photo.locator('.basket-file-meta')).toHaveText('120.6 KB');
     await expect(card.locator('[data-basket-file-card="drive-pdf"] .basket-file-meta')).toHaveText('3.0 MB');
-    await expect(card.locator('[data-basket-file-card="drive-hwp"] .basket-file-links > *')).toHaveText(['Drive에서 열기', '내려받기', '자료실로 보내기', '수정']);
+    await expect(card.locator('[data-basket-file-card="drive-hwp"] .basket-file-links > *')).toHaveText(['Drive에서 열기', '내려받기', '업무 자료로 보내기', '수정']);
     const nameBox = await photo.locator('.basket-file-meta').boundingBox();
     for (const link of await photo.locator('.basket-file-link').all()) {
       const b = await link.boundingBox(); expect(b.y).toBeGreaterThanOrEqual(nameBox.y + nameBox.height - 1); expect(b.height).toBeGreaterThanOrEqual(44);
@@ -117,7 +117,7 @@ for (const width of [390, 1280]) {
       // UI-모바일노트복사메뉴 · UI-화면정리 C4(S48-46): 폰·PC 모두 줄의 [복사]는 ⋯ 메뉴 맨 위(줄에 복사 아이콘 없음).
       await expect(rowCopy).toHaveCount(0);
       await press(page, page.locator(`[data-basket-row-more="${U}"]`), width);
-      await expect(page.locator('#basketRowMenu button').first()).toHaveText('복사');
+      await expect(page.locator('#basketRowMenu button').nth(2)).toHaveText('복사'); // FORGET-줄단추정리: 맨 위는 [할 일로][업무 노트에]
       await press(page, page.locator('#basketRowMenu').getByRole('button', { name: '복사', exact: true }), width);
     }
     await expect(toast(page)).toHaveText('복사했습니다'); await expect(toast(page)).not.toHaveClass(/hidden/);

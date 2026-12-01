@@ -4,6 +4,7 @@ import {pressRow} from './helpers/area-org-picker.mjs';
 // 이름·내용은 모두 지어낸 것이다.
 import {test,expect} from '@playwright/test';
 import {openHome} from './helpers/home-entry.mjs';
+import {clickView} from './helpers/shell-navigation.mjs';
 test.use({hasTouch:true});
 const SB='https://xmlkxfjeagycwttklxjw.supabase.co';
 const ORG='30000000-0000-4000-8000-0000000000c1',ORG2='30000000-0000-4000-8000-0000000000c2';
@@ -70,8 +71,7 @@ async function fixture(page,{width=1280,ledgerSeen=[],editsMissing=false}={}){
  return {db,edits,calls,errors};
 }
 async function openCalls(page,width){
- if(width>=761){const item=page.locator('#appView>.app-nav').getByRole('link',{name:'통화',exact:true});await expect(item).toBeVisible();await item.click();}
- else{await page.locator('#mobileMenuTab').click();await page.locator('#mobileMenu nav').getByRole('button',{name:'통화',exact:true}).click();}
+ await clickView(page,'calls'); // NAV-파일·읽기합침 D: 내 프로필 메뉴 안 줄
  await expect(page.locator('#callsView')).toBeVisible();
 }
 async function tap(page,locator,width){await expect(locator).toBeVisible();if(width<761){await locator.tap();}else await locator.click();}

@@ -4,6 +4,7 @@
 import { test, expect } from '@playwright/test';
 import { openHome } from './helpers/home-entry.mjs';
 import { noticeText } from './helpers/small-notice.mjs';
+import { clickSheetSub } from './helpers/shell-navigation.mjs';
 
 const SB = 'https://xmlkxfjeagycwttklxjw.supabase.co';
 const A = 'a6800000-0000-4000-8000-000000000001', B = 'a6800000-0000-4000-8000-000000000002', NEW = 'a6800000-0000-4000-8000-000000000003';
@@ -70,7 +71,7 @@ async function server(page, { refuseRead = false, extra = [], importFail = {}, n
 async function goReading(page, width) {
   if (width <= 760) {
     await page.locator('#mobileMenuTab').click();
-    await page.locator('#mobileMenu nav button:visible', { hasText: '저장한 글' }).click();
+    await clickSheetSub(page, 'reading'); // NAV-파일·읽기합침: [읽기] 칸 → 저장한 글
   } else await page.locator('#appView>.app-nav').getByRole('link', { name: '저장한 글', exact: true }).click();
   await expect(page.locator('#readingView')).toBeVisible();
 }

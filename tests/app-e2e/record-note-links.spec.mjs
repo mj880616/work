@@ -9,7 +9,7 @@ const viaSheet=async page=>{if((page.viewportSize()?.width||0)>760)return;const 
 // 아이콘으로 구분하고 🧺는 없앤다. 노트 줄을 누르면 노트 읽기 화면, 머리 줄 "‹ (이름)"·뒤로 가기는 #831 규칙대로 같은 프로젝트·조직으로.
 // DB 변경 없음: 같은 확정 연결(app_record_links, app_basket_confirm_links로 만든 것)을 노트 종류까지 함께 읽는다. 이름은 모두 합성 값이다.
 const SB='https://xmlkxfjeagycwttklxjw.supabase.co',stamp='2026-09-15T01:00:00Z';
-const update={id:'10000000-0000-4000-8000-0000000000aa',workspace_id:'w',kind:'basket',title:null,occurred_at:stamp,updated_at:stamp,created_at:stamp,raw_text:'합성 업데이트 원문',ai_export_allowed:true,archived_at:null,attachments:[],metadata:{}};
+const update={id:'10000000-0000-4000-8000-0000000000aa',workspace_id:'w',kind:'basket',title:null,occurred_at:stamp,updated_at:stamp,created_at:stamp,raw_text:'합성 원문',ai_export_allowed:true,archived_at:null,attachments:[],metadata:{}};
 const note={id:'10000000-0000-4000-8000-0000000000bb',workspace_id:'w',kind:'note',title:'합성 회의 준비 노트',occurred_at:'2026-09-16T01:00:00Z',updated_at:'2026-09-16T01:00:00Z',created_at:'2026-09-16T01:00:00Z',raw_text:'합성 노트 본문 첫 줄',ai_export_allowed:true,archived_at:null,attachments:[],metadata:{}};
 const spaces=[
  {id:'pa',workspace_id:'w',owner_id:'home-test',name:'합성 정책 사업',status:'active',sort_order:10,metadata:{project_system:'v2',color:'green'}},

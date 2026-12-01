@@ -4,6 +4,7 @@
 import {test,expect} from '@playwright/test';
 import {openHome} from './helpers/home-entry.mjs';
 import {installTgServer,telegramRows,T} from './helpers/tg-room-day-server.mjs';
+import {openForget} from './helpers/basket-kind.mjs';
 const SB='https://xmlkxfjeagycwttklxjw.supabase.co';
 const A6='room-a|2026-10-06',B6='room-b|2026-10-06',C6='-1001234567|2026-10-06',A5='room-a|2026-10-05',B3='room-b|2026-10-03';
 const cand=(n,item,day,summary,over={})=>({id:`c0000000-0000-4000-8000-${String(n).padStart(12,'0')}`,kind:'request',summary,due:null,source_kind:'telegram',source_id:item,source_day:day,evidence:'근거',project_id:null,organization_id:null,status:'open',task_id:null,task_due:null,created_at:'2026-10-06T01:00:00Z',decided_at:null,...over});
@@ -95,11 +96,10 @@ test('홈 잊지 말기 한 줄 숫자에 요청이 들고(정리함 숫자와 �
   await page.route(u=>u.origin===SB&&u.pathname==='/rest/v1/app_todo_candidates',r=>{const st=new URL(r.request().url()).searchParams.get('status')||'';return r.fulfill({json:CANDS().filter(c=>st==='eq.open'?c.status==='open':c.status!=='open')});});
   await page.route(u=>u.origin===SB&&u.pathname==='/rest/v1/rpc/app_my_features',r=>r.fulfill({json:['telegram']}));
  }});
- const line=page.locator('#homeView [data-home-summary]');
- await expect(line.locator('[data-nbx-badge]')).toHaveText(/^\d+$/);
- await expect(line.locator('[data-home-forget-open]')).toContainText('잊지 말기');
- await expect(line).not.toContainText('새 소식');
- await line.locator('[data-home-forget-open]').click();
+ // QUICK-입력정리(2026-11-28): 홈 칩은 없다 — 숫자는 메뉴 '홈' 표시(같은 읽기)로 보고, 잊지 말기는 메뉴로 연다.
+ await expect(page.locator('#appView')).toHaveAttribute('data-home-asks',/^\d+$/);
+ await expect(page.locator('#homeView')).not.toContainText('새 소식');
+ await openForget(page);
  await expect(page.locator('#basketView')).toBeVisible();
  await expect(page.locator('#basketView [data-forget-section] [data-forget-src="telegram"]')).toHaveCount(1);
 });

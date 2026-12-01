@@ -150,8 +150,9 @@ test.describe('폰 앱 412 · 사진 5000장 · 느린 원드라이브', () => {
     // ⑤ 다른 화면으로 옮기면 사진 화면의 알림은 닫힌다.
     await page.waitForTimeout(600);
     // S68-37: 저장된 메뉴 순서가 없는 계정은 [자료실]이 기본 하단바 칸, 순서를 저장한 계정은 [메뉴] 창 칸이다.
-    if (await page.locator('.mobile-tabs [data-view="library"]').isVisible()) await page.locator('.mobile-tabs [data-view="library"]').click();
-    else { await page.locator('#mobileMenuTab').click(); await page.locator('#mobileMenu nav').getByRole('button', { name: '자료실', exact: true }).click(); }
+    // NAV-파일·읽기합침: 옛 [자료실] 칸 자리는 [파일](하단바 기본 칸 또는 [메뉴] 창 칸).
+    if (await page.locator('.mobile-tabs [data-menu-id="files"]').isVisible()) await page.locator('.mobile-tabs [data-menu-id="files"]').click();
+    else { await page.locator('#mobileMenuTab').click(); await page.locator('#mobileMenu nav').getByRole('button', { name: '파일', exact: true }).click(); }
     await expect(notice(page)).toBeHidden();
     expect(state.errors).toEqual([]);
   });

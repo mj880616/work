@@ -169,10 +169,10 @@ test('PC: 가지를 빈 곳에 끌어 두면 그 자리(자동 배치가 덮어�
   const rb = await box(node(page, '가운데 주제')), gb = await box(g1);
   await page.mouse.move(from.x, from.y); await page.mouse.down();
   await page.mouse.move(far.x, rb.y + gb.height / 2 + 2, { steps: 10 });
-  await expect(page.locator('[data-nb-guides] .nb-guide')).not.toHaveCount(0);
+  await expect(page.locator('[data-nb-guides] .nb-guide:not([visibility="hidden"])')).not.toHaveCount(0);
   await page.mouse.move(far.x, far.y, { steps: 6 });
   await page.mouse.up();
-  await expect(page.locator('[data-nb-guides] .nb-guide')).toHaveCount(0);
+  await expect(page.locator('[data-nb-guides] .nb-guide:not([visibility="hidden"])')).toHaveCount(0);
   await expect.poll(() => rowBy(textRows, '가지 하나').pinned).toBe(true);
   expect(rowBy(textRows, '가지 하나').parent_id).toBe('r');
   await expect(g1).toHaveAttribute('data-pinned', '');
@@ -225,9 +225,9 @@ test('PC: 노트 카드 크기 손잡이·새로고침 뒤 유지, [보드에 �
   expect(near(p.w, Math.round(c0.width / z + 70 / z), 3)).toBe(true); expect(near(p.h, Math.round(c0.height / z + 36 / z), 3)).toBe(true);
   expect(p.x).toBe(40); expect(p.y).toBe(600); // 오른쪽 아래 손잡이는 자리를 그대로 둔다
   await expect(page.locator('[data-note-detail]')).toBeHidden(); // 크기 바꾸기는 노트 열기가 아니다
-  // ⋯ → [보드에 보일 글자].
-  await card.locator('[data-note-row-more]').click();
-  await page.locator('#noteDocMenu [data-nbb-label]').click();
+  // 막대 [수정] = [보드에 보일 글자](노트 메뉴에도 같은 항목 — BOARD-칸한종류).
+  await expect(page.locator('[data-nb-bar] [data-nb-bar-note]')).toBeVisible();
+  await page.locator('[data-nb-bar] [data-nb-bar-edit]').click();
   const ask = page.locator('.kptu-ask');
   await expect(ask).toBeVisible();
   await ask.locator('input').fill('산별 전환 요약');
@@ -241,7 +241,8 @@ test('PC: 노트 카드 크기 손잡이·새로고침 뒤 유지, [보드에 �
   expect(noteRows[0].raw_text).toBe('가 노트\n본문');
   // 비우면 노트 제목으로 → 다시 별명.
   const relabel = async text => {
-    await card.locator('[data-note-row-more]').click();
+    await card.locator('.nb-open').focus(); // 고른 카드 막대 […] = 노트 메뉴
+    await page.locator('[data-nb-bar] [data-nb-bar-note]').click();
     await page.locator('#noteDocMenu [data-nbb-label]').click();
     await expect(ask).toBeVisible();
     await ask.locator('input').fill(text);
@@ -262,8 +263,8 @@ test('PC: 노트 카드 크기 손잡이·새로고침 뒤 유지, [보드에 �
   const z2 = await zoomOf(page), c2 = await box(card);
   expect(near(c2.width / z2, p.w, 2)).toBe(true); expect(near(c2.height / z2, p.h, 2)).toBe(true);
   // [카드 크기 자동] = 처음 크기(별명은 그대로).
-  await card.locator('.nb-open').focus(); // 고른 카드에만 ⋯가 보인다
-  await card.locator('[data-note-row-more]').click();
+  await card.locator('.nb-open').focus(); // 고른 카드 막대 […] = 노트 메뉴
+  await page.locator('[data-nb-bar] [data-nb-bar-note]').click();
   await page.locator('#noteDocMenu [data-nbb-autosize]').click();
   await expect.poll(() => noteRows[0].metadata.boards[BID].w).toBe(undefined);
   expect(noteRows[0].metadata.boards[BID]).toEqual({ x: 40, y: 600, r: 1, z: expect.any(Number), label: '산별 전환 요약' });

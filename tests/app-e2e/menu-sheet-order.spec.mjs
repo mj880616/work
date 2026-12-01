@@ -5,7 +5,7 @@ import {openHome,OPERATOR_MENU_FEATURES} from './helpers/home-entry.mjs';
 // 메뉴 칸 순서는 사람마다 서버에 저장한 메뉴 순서(view_prefs.menu_layout) 그대로. 운영 줄은 서버 기능 답(app_my_features의 dev_inbox)일 때만 그려진다.
 const SETTINGS=['내 프로필','업데이트 소식','앱 정보','쓰는 법','메뉴 수정','화면 색','잠금','의견 보내기'];
 const OPERATOR=[...OPERATOR_MENU_FEATURES,'dev_inbox'];
-const LAYOUT={bar:['home','note','calendar','meetings','team'],rest:['pages','library','basket','reading','files','brief','hwp','photos','outside','bottom','calls','telegram','arsenal']};
+const LAYOUT={bar:['home','note','calendar','team'],rest:['pages','library','basket','reading','files','brief','hwp','photos','outside','bottom','calls','telegram','arsenal']};
 const names=locator=>locator.evaluateAll(list=>list.filter(el=>el.getClientRects().length).map(el=>(el.querySelector('.account-action-name')||el).textContent.trim()));
 const rect=locator=>locator.evaluate(el=>{const r=el.getBoundingClientRect();return {top:r.top,bottom:r.bottom,left:r.left,right:r.right};});
 
@@ -37,17 +37,18 @@ for(const width of [390,412]){
 
       // 설정 링크 묶음(이 기기에서만 붙는 앱 설치·내려받기 줄은 빼고 본다).
       const shown=(await names(settings.locator('.account-action'))).filter(n=>!/앱 설치|내려받기/.test(n));
+      // NAV-프로필안수집: 운영자(통화·텔레그램 기능)도 [통화]·[텔레그램 소식] 칩이 없다 — 내 프로필 화면 안 줄로만 있다.
       expect(shown).toEqual(SETTINGS);
-      // 운영 줄: 운영자는 업데이트 기록·가입자 현황·받은 의견 + 로그아웃, 일반 사용자는 로그아웃만.
-      await expect.poll(()=>names(ops.locator('.account-action'))).toEqual(operator?['업데이트 기록','가입자 현황','받은 의견','로그아웃']:['로그아웃']);
+      // 운영 줄: 운영자는 가입자 현황·받은 의견 + 로그아웃(UPDATE-기록숨김: 업데이트 기록 줄은 뺐다), 일반 사용자는 로그아웃만.
+      await expect.poll(()=>names(ops.locator('.account-action'))).toEqual(operator?['가입자 현황','받은 의견','로그아웃']:['로그아웃']);
       // 로그아웃은 운영 줄 맨 오른쪽 끝.
       const out=await rect(ops.locator('[data-kptu-logout]')),line=await rect(ops);
       expect(Math.abs(line.right-out.right)).toBeLessThanOrEqual(1);
 
       // 메뉴 칸: 운영자는 저장한 메뉴 순서 그대로(저장값 맨 앞의 옛 공유 페이지는 없어진 메뉴라 빠지고 자료실이 맨 앞), 일반 사용자는 기본 순서(운영자 메뉴 없음).
-      const tiles=await page.locator('#mobileMenu nav button').evaluateAll(list=>list.filter(el=>el.getClientRects().length).map(el=>el.dataset.view||el.dataset.basketKindNav));
-      if(operator)expect(tiles).toEqual(['library','basket','reading','files','brief','photos','outside','calls','telegram','arsenal']); // S71-61: 저장값의 hwp는 건너뜀
-      else{expect(tiles.slice(0,4)).toEqual(['basket','reading','team','meetings']); /* S68-37: 새 기본에서 자료실·사진은 하단바 칸 */for(const id of ['calls','telegram','arsenal'])expect(tiles).not.toContain(id);}
+      const tiles=await page.locator('#mobileMenu nav button').evaluateAll(list=>list.filter(el=>el.getClientRects().length).map(el=>el.dataset.menuId||el.dataset.view||el.dataset.basketKindNav));
+      if(operator)expect(tiles).toEqual(['files','read','photos']); // NAV-잊지말기메뉴뺌: 저장값의 잊지 말기 칸은 건너뜀. // NAV-파일안브리핑: 저장값 brief는 [파일]이 앞에 있어 빠짐. // S71-61: 저장값의 hwp는 건너뜀. NAV-파일·읽기합침: 옛 칸은 합친 칸 한 자리, 통화·텔레그램은 내 프로필 줄
+      else{expect(tiles).toEqual(['read','team']); /* S68-37: 새 기본에서 파일·사진은 하단바 칸 */}
 
       // 가로 넘침 없음(화면도 창도).
       expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
@@ -69,7 +70,7 @@ for(const width of [390,412]){
 test('메뉴 창 (390px · 낮은 화면): 아래 끝에 맞춰 열려 메뉴 칸이 먼저 보이고, 위로 밀면 설정 묶음이 보인다',async({page})=>{
   await page.setViewportSize({width:390,height:844});
   await openHome(page,{features:OPERATOR,menuLayout:LAYOUT});
-  await page.setViewportSize({width:390,height:460});
+  await page.setViewportSize({width:390,height:410}); // NAV-파일안브리핑: 메뉴 칸 한 줄이 줄어 넘치는 높이도 한 줄만큼 낮춤
   const panel=await openSheet(page);
   expect(await panel.evaluate(el=>el.scrollHeight>el.clientHeight+1&&Math.abs(el.scrollHeight-el.clientHeight-el.scrollTop)<=1)).toBe(true);
   const last=await rect(page.locator('#mobileMenu nav button:visible').last()),bar=await rect(page.locator('.mobile-tabs'));

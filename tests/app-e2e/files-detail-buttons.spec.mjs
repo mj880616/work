@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test';
 import { start, openFiles, treeGo } from './helpers/files-server.mjs';
 // FILES-자세히버튼크기 ①: [파일] 자세히 보기 버튼 줄은 모든 버튼이 같은 작은 버튼(공용 secondary·danger)이라 높이가 하나다.
-// 폭 세 가지: 폰 390 · 폴드 884 · PC 1440(S70-72부터 PC 넓은 폭 상세 칸은 동작 줄 없음). 이름·id는 모두 가짜.
+// 폭 세 가지: 폰 390 · 폴드 884 · PC 1440(S70-72부터 PC 넓은 폭 상세 칸은 동작 줄 없음, S73-121부터 폰·폴드는 상세 창 자체가 없음). 이름·id는 모두 가짜.
 const root = page => page.locator('#filesRoot');
 for (const width of [390, 884, 1440]) {
   test(`[파일] ${width}폭: 자세히 보기 버튼 줄은 모두 같은 높이 · 이름 옆 ← → 없음`, async ({ page }) => {
@@ -31,19 +31,9 @@ for (const width of [390, 884, 1440]) {
       expect(errors).toEqual([]);
       return;
     }
-    const btns = root(page).locator('[data-fx-prev] .fx-pv-acts button:visible');
-    await expect(btns.first()).toBeVisible();
-    expect(await btns.count()).toBeGreaterThanOrEqual(5);
-    await expect(btns.filter({ hasText: '자료실로 보내기' })).toHaveCount(1);
-    await expect(btns.filter({ hasText: '옮기기' })).toHaveCount(1);
-    const boxes = await btns.evaluateAll(els => els.map(e => { const r = e.getBoundingClientRect(); return { h: Math.round(r.height * 10) / 10, cls: e.className }; }));
-    const hs = new Set(boxes.map(b => b.h));
-    expect([...hs], JSON.stringify(boxes)).toHaveLength(1);
-    expect(boxes.every(b => /(^|\s)(secondary|danger)(\s|$)/.test(b.cls))).toBe(true);
-    // ②: 이름 옆 ← → 단추는 없다(키보드 ←·→ 이동은 files-manager-finish에서 확인).
-    await expect(root(page).locator('[data-fx-pv-step]')).toHaveCount(0);
-    await expect(root(page).locator('.fx-pv-head button')).toHaveCount(await root(page).locator('.fx-pv-head [data-fx-close], .fx-pv-head [data-fx-star-one]').count());
-    // 줄바꿈해도 가로로 넘치지 않는다.
+    // S73-121 FILES-누르면열기: 폰·폴드에는 덮는 상세 창(아래 큰 단추 두 줄)이 없다 — 폰은 누르면 바로 열기(files-tap-opens.spec.mjs), 마우스 폴드 폭은 고르기만.
+    await expect(root(page).locator('[data-fx-prev]')).toBeHidden();
+    await expect(root(page).locator('.fx-pv-acts')).toHaveCount(0);
     expect(await root(page).evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
     expect(errors).toEqual([]);
   });

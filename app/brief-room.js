@@ -58,7 +58,7 @@ import {followPane} from './follow-pane.js';
 import {openFolderSheet} from './folder-dest-sheet.js';
 import {askText} from './small-notice.js';
 import {createLibraryFolder,putDocumentInFolder} from './library-folder-data.js';
-import {registerScreenFind,refreshScreenFind,finderOf,toolsBox} from './screen-find.js';
+import {registerScreenFind,refreshScreenFind,settleScreenFind,finderOf,toolsBox} from './screen-find.js';
 import {bindRowSwipe,PICK,EDIT,DELETE} from './row-swipe.js';
 import {stepTextSize} from './text-size-model.mjs';
 
@@ -245,7 +245,7 @@ tools.innerHTML='<button type="button" class="icon-btn br-tool br-top-more" data
   +'<button type="button" class="icon-btn br-tool br-top-add" data-br-top-add aria-haspopup="true" aria-expanded="false" aria-controls="brAddMenu" aria-label="자료 넣기" title="자료 넣기"></button>';
 const addButton=()=>tools.querySelector('[data-br-top-add]');
 // [+] 작은 메뉴: 자료실에서 선택(공용 고르기 창 — 다시 올리지 않고 연결만) · 파일 업로드(자료실 등록 창, '브리핑 요청함' 폴더). 메뉴 줄 글자는 클립 없이(ui-words 업로드).
-const ADD_ITEMS=Object.freeze([{act:'lib',label:'자료실에서 선택'},{act:'file',label:'파일 업로드'}]);
+const ADD_ITEMS=Object.freeze([{act:'lib',label:'업무 자료에서 선택'},{act:'file',label:'파일 업로드'}]);
 const addMenu=createAnchoredMenu({id:'brAddMenu',className:'topline-add-menu br-add-menu',label:'자료 넣기',historyKey:'kptuBriefAddMenu',key:()=>'add',boxWidth:180,
   render:()=>ADD_ITEMS.map(i=>`<button type="button" class="row-act" data-br-add-act="${i.act}"${i.act==='lib'?' aria-haspopup="dialog"':''}>${i.label}</button>`).join(''),
   onAction:button=>{const a=button.dataset.brAddAct,at=addButton();if(a==='lib'&&at)void openLibraryPick(at);else if(a==='file')void add()}});
@@ -490,7 +490,8 @@ function mountSplit(){
     {el:()=>wrap.querySelector('[data-br-detail]'),varName:'--ds-split-detail',minVar:'--ds-split-detail-min',minFallback:320,share:3},
   ],active:()=>split()&&!!view()?.classList.contains('br-split')&&!view()?.classList.contains('hidden')});
   const box=wrap.querySelector('[data-br-detail]');
-  if(split()&&box&&!box.hidden){followPane(box,{narrow:!wide(),reset:followed!==state.open});followed=state.open||''}
+  // FOLLOW-높이재는때: 오른쪽 칸 높이를 재기 전에 맨 위 단추 상자(PC는 화면 안 첫 줄 자리)를 최종으로 — 뒤에 첫 줄이 생겨 칸이 40px 밀리지 않게.
+  if(split()&&box&&!box.hidden){settleScreenFind();followPane(box,{narrow:!wide(),reset:followed!==state.open});followed=state.open||''}
 }
 // 한 칸 폭(폰·접은 폴드)에서 보기를 열면 뒤로가기 한 겹(공용 라우터 layer) — 뒤로 = 목록(표준 P2). 두 칸에서는 겹 없이 오른쪽만 바뀐다.
 let layer=null;
@@ -573,7 +574,7 @@ async function moveDocs(ids,to,anchor=null){
   // 브리핑 폴더 밖 자료(자료실 ⋯에서 받았거나 [자료실에서 선택]으로 고른 것) 중 자료실의 다른 폴더에 든 것만 센다.
   const outside=now.filter(id=>!state.itemFolder.has(id));let elsewhere=0;
   try{if(outside.length){const got=await api(`/rest/v1/app_library_folder_items?workspace_id=eq.${enc(ws())}&document_id=in.(${outside.slice(0,100).map(enc).join(',')})&select=document_id`);elsewhere=Array.isArray(got)?got.length:0}}catch{}
-  if(elsewhere&&!(await askConfirm(anchor,{text:`자료실의 다른 폴더에 든 자료 ${elsewhere}개도 '${folderName(target)}'(으)로 옮길까요? 자료실에서도 이 폴더로 옮겨져요.`,ok:'옮기기'})))return false;
+  if(elsewhere&&!(await askConfirm(anchor,{text:`업무 자료의 다른 폴더에 든 자료 ${elsewhere}개도 '${folderName(target)}'(으)로 옮길까요? 업무 자료에서도 이 폴더로 옮겨져요.`,ok:'옮기기'})))return false;
   state.busy=true;let done=0;
   try{
     const root=await ensureFolder();
@@ -814,7 +815,7 @@ function loadLibraryFolders(){
   ]).then(([folders,,items])=>{
     libFolders=Array.isArray(folders)?folders:[];
     libItems=new Map((Array.isArray(items)?items:[]).map(r=>[r.document_id,r.folder_id]));
-  }).catch(()=>{libFolderLoad=null;libFolders=null;libFolderFailed=true;toast('자료실 폴더를 읽지 못했어요. 잠시 뒤 다시 눌러 주세요.',true)});
+  }).catch(()=>{libFolderLoad=null;libFolders=null;libFolderFailed=true;toast('업무 자료 폴더를 읽지 못했어요. 잠시 뒤 다시 눌러 주세요.',true)});
 }
 async function openLibraryPick(anchor){
   if(state.busy||anchor.disabled)return;
@@ -823,10 +824,10 @@ async function openLibraryPick(anchor){
   try{
     const rows=await api(`/rest/v1/app_documents?workspace_id=eq.${enc(ws())}&select=id,title,file_name,mime_type,created_at&order=created_at.desc&limit=${LIB_PICK_CAP}`);
     libDocs=Array.isArray(rows)?rows:[];
-  }catch{toast('자료실 자료를 읽지 못했어요. 잠시 뒤 다시 눌러 주세요.',true);return}
+  }catch{toast('업무 자료 자료를 읽지 못했어요. 잠시 뒤 다시 눌러 주세요.',true);return}
   finally{anchor.disabled=false}
   if(!anchor.isConnected)return;
-  libPicker??=createMovePicker({esc:v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])),id:'brLibPicker',label:'자료실에서 선택',findLabel:'자료 이름 찾기',foot:false,currentTag:'이미 있음',folderIcons:false});
+  libPicker??=createMovePicker({esc:v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])),id:'brLibPicker',label:'업무 자료에서 선택',findLabel:'자료 이름 찾기',foot:false,currentTag:'이미 있음',folderIcons:false});
   const inRoom=new Set(roomRows().map(r=>r.doc.id));
   libFolder=null;libFolderLoad=null;libFolders=null;libFolderFailed=false;
   anchor.setAttribute('aria-expanded','true');
@@ -899,7 +900,7 @@ async function takeAsked(){
     if(b?.status!=='done'||!b.brief||!state.docs.some(d=>d.id===ask.id)){toast(BRIEF_GONE,true);return}
     openDoc(ask.id);
     await loadHighlights().catch(()=>{});drawDetail();
-    revealMark(view()?.querySelector('[data-br-zone]'),ask.highlight);
+    void revealMark(view()?.querySelector('[data-br-zone]'),ask.highlight,{final:true});
     return;
   }
   const b=state.briefs.get(ask.id);

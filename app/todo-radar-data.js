@@ -15,7 +15,7 @@ import {recordNoteTask, noteTaskEntry} from './basket-note-tasks.js';
 import {word} from './brand/brand.mjs';
 
 export const RADAR_KIND_LABEL = Object.freeze({request:'요청', my_task:'내 할 일', deadline:'마감', prepare:'준비', attend:'참석'});
-export const RADAR_SOURCE_LABEL = Object.freeze({basket:'업데이트', note:'노트', work:'업무일지', meeting:word('사업 보고'), org_update:word('조직 기록'), project_update:word('사업영역 기록'), telegram:'텔레그램'});
+export const RADAR_SOURCE_LABEL = Object.freeze({basket:'잊지 말기', note:'노트', work:'업무일지', meeting:word('사업 보고'), org_update:word('조직 기록'), project_update:word('사업영역 기록'), telegram:'텔레그램'});
 // JOURNAL-챙길것화면 ⑥: the first 4 open rows, the rest behind 'N건 더 ›' (home and journal alike).
 export const HOME_ROWS = 4;
 export const TASK_TITLE_MAX = 200;
@@ -250,7 +250,8 @@ export async function addMeetingCandidates(meetingId, items, {day, projectId = n
 // ---- TODO-이미함·환류: 누른 결과 기록(app_todo_feedback, migration 20261101180000, 소유자 RLS) ---------------------------
 // 후보마다 결과 한 줄(할 일로·이미 함·무시·내 일 아님)과 제안 당시 문장·고친 문장. 다음 찾기의 예시와 주간 비율에 쓰인다.
 // 기록은 덧붙이는 것이라 실패해도 후보 처리는 그대로다(표가 없으면 조용히 건너뜀). 기기에는 아무것도 남기지 않는다.
-export const FEEDBACK_OUTCOMES = Object.freeze(['tasked', 'already_tasked', 'done', 'dismissed', 'not_mine']);
+// noted = [참고함](FORGET-참고함: 옮기진 않지만 도움이 됨 — 무시와 다른 신호, migration 20261129120000). 후보 상태는 dismissed.
+export const FEEDBACK_OUTCOMES = Object.freeze(['tasked', 'already_tasked', 'done', 'dismissed', 'not_mine', 'noted']);
 const oneLine = (v, n) => { const t = String(v ?? '').replace(/[\u0000-\u001f\u007f]+/g, ' ').trim(); return t && [...t].length <= n ? t : ''; };
 export function feedbackBody(candidate, outcome, edited, ws) {
   if (!candidate || !UUID.test(String(candidate.id)) || !FEEDBACK_OUTCOMES.includes(outcome)) return null;

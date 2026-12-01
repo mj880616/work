@@ -3,10 +3,9 @@ import {pickReportKind} from './helpers/report-filter.mjs';
 import {enterLogin} from './helpers/login-entry.mjs';
 import {testOrigin} from './helpers/test-origin.mjs';
 import { signInWithSession } from './helpers/session-login.mjs';
-import { chooseBasketKind } from './helpers/basket-kind.mjs';
+import { chooseBasketKind, openForget } from './helpers/basket-kind.mjs';
 import { clickView } from './helpers/shell-navigation.mjs';
 import { segBox } from './helpers/seg-box.mjs';
-import { openQuickBox, pickQuickMode } from './helpers/home-entry.mjs';
 import {openReportBoxes} from './helpers/report-boxes.mjs';
 // UI-디자인기준 3/3 2부(8-9e-2): 폰(760px 이하) 배치만 바꾼다. 하단 탭 6칸(홈·바구니·일정·사업 보고·담당조직·메뉴; MTG-프로젝트합치기 3단계 전에는 프로젝트),
 // [일정] 탭 하나에 [달력 | 할 일], 홈·바구니 입력칸 하단 고정(자판 위로), 동그란 [+], 담당조직 추가 링크, 바구니 [⋯] 메뉴와
@@ -62,20 +61,20 @@ test('폰 하단 탭 6칸: 탭 아이콘 색, [메뉴] 탭이 메뉴 창을 열�
  const {errors}=await boot(page,390);
  const tabs=page.locator('.mobile-tabs > button');
  // MULTI-하단바기본노트(명진 11/13 15:24)·S68-37(명진 11/23): 메뉴를 바꾸지 않은 계정의 하단바는 홈·노트·일정·자료실·사진.
- await expect(tabs).toHaveText(['홈','노트','일정','자료실','사진','메뉴']);
+ await expect(tabs).toHaveText(['홈','노트','일정','파일','사진','메뉴']); // NAV-파일·읽기합침: 자료실 자리는 [파일]
  for(const tab of await tabs.all()){const b=await box(tab);expect(b.width).toBeGreaterThanOrEqual(44);expect(b.height).toBeGreaterThanOrEqual(44);}
  // 8-9e-3(사용자 결정): 바구니 아이콘도 다른 탭과 같다 — 고르지 않으면 회색(흐린 색), 고르면 같은 선택 색. 바구니 종류 색(주황)은 쓰지 않는다.
  const tabColor=view=>page.locator(view==='note'?'.mobile-tabs [data-basket-kind-nav="note"] svg':`.mobile-tabs [data-view="${view}"] svg`).evaluate(el=>getComputedStyle(el).color);
- expect(await tabColor('note')).toBe(await tabColor('library'));expect(await tabColor('note')).toBe(await token(page,'--kptu-muted'));
+ expect(await tabColor('note')).toBe(await tabColor('files'));expect(await tabColor('note')).toBe(await token(page,'--kptu-muted'));
  expect(await tabColor('note')).not.toBe(await token(page,'--ds-kind-basket-ink'));
  await expect(page.locator('#mobileMenuOpen')).toHaveCount(0);
  const menuTab=page.locator('#mobileMenuTab');await expect(menuTab).toHaveAttribute('aria-expanded','false');
  await menuTab.click();await expect(page.locator('#mobileMenu')).toBeVisible();await expect(menuTab).toHaveAttribute('aria-expanded','true');
- // MULTI-하단바기본노트: 잊지 말기는 [메뉴] 창 맨 앞, 노트는 하단바로. S68-37: 조직 관리·사업 관리는 읽을 거리 다음.
- await expect(page.locator('#mobileMenu nav button:visible')).toHaveText(['잊지 말기','저장한 글','조직 관리','사업 관리','파일','브리핑 룸','읽을 거리','통화','텔레그램 소식','아스날']);
+ // MULTI-하단바기본노트: 노트는 하단바로. NAV-잊지말기메뉴뺌: [잊지 말기] 칸은 없다(홈 줄로만).
+ await expect(page.locator('#mobileMenu nav button:visible')).toHaveText(['읽기','조직·사업']); // NAV-파일안브리핑 · NAV-파일·읽기합침
  await page.keyboard.press('Escape');await expect(page.locator('#mobileMenu')).toBeHidden();await expect(menuTab).toBeFocused();await expect(menuTab).toHaveAttribute('aria-expanded','false');
  await menuTab.click();await page.locator('#mobileMenu [data-view="team"]').click();await loaded(page,'team');await expect(page.locator('#mobileMenu')).toBeHidden();
- await menuTab.click();await page.locator('#mobileMenu [data-view="basket"]').click();await loaded(page,'basket');await expect(page.locator('.mobile-tabs [aria-current="page"]')).toHaveCount(0);
+ await openForget(page);await loaded(page,'basket');await expect(page.locator('.mobile-tabs [aria-current="page"]')).toHaveCount(0);
  await page.locator('.mobile-tabs [data-basket-kind-nav="note"]').click();await expect(page.locator('.mobile-tabs [data-basket-kind-nav="note"]')).toHaveAttribute('aria-current','page');
  expect(errors).toEqual([]);
 });
@@ -88,14 +87,14 @@ test('[일정] 탭: [달력 | 할 일] 전환, 누르면 늘 달력, 옛 ?view=t
  await expect(schedule).toHaveAttribute('aria-current','page');await expect(name).toHaveText('할 일'); // UI-화면정리 B ①: 일정 하위 화면은 머리줄에 제 이름
  const toTasks=page.locator('#tasksView .schedule-switch [data-view="tasks"]'),toCalendar=page.locator('#tasksView .schedule-switch [data-view="calendar"]');
  await expect(toTasks).toHaveAttribute('aria-pressed','true');await expect(toCalendar).toHaveAttribute('aria-pressed','false');
- // UI-보기탭한모양(S52-17): 고른 칸은 흰 알약(--ds-seg-on) + 진한 글자(공용 ⑤ 보기 바꾸기).
+ // VIEW-탭거르기통일: 고른 칸은 사람별 바탕색(--ds-pick-bg) + 그 글자 색(--ds-pick-ink)(공용 ⑤ 보기 바꾸기).
  const pressed=await toTasks.evaluate(el=>({fg:getComputedStyle(el).color,bg:getComputedStyle(el).backgroundColor}));
- expect(pressed).toEqual({fg:await token(page,'--kptu-ink'),bg:await page.evaluate(()=>{const e=document.createElement('span');e.style.backgroundColor='var(--ds-seg-on)';document.body.append(e);const c=getComputedStyle(e).backgroundColor;e.remove();return c;})});
+ expect(pressed).toEqual({fg:await token(page,'--ds-pick-ink'),bg:await page.evaluate(()=>{const e=document.createElement('span');e.style.backgroundColor='var(--ds-pick-bg)';document.body.append(e);const c=getComputedStyle(e).backgroundColor;e.remove();return c;})});
  await toCalendar.click();await loaded(page,'calendar');await expect(schedule).toHaveAttribute('aria-current','page');await expect(name).toHaveText('일정');
  await expect(page.locator('#calendarView .schedule-switch [data-view="calendar"]')).toHaveAttribute('aria-pressed','true');
- // 고른 [달력]도 [할 일]과 같은 흰 알약, 안 고른 [할 일]은 바탕을 칠하지 않는다(연한 알약 바탕이 비침).
+ // 고른 [달력]도 [할 일]과 같은 바탕색, 안 고른 [할 일]은 흰 바탕(--kptu-surface).
  expect(await page.locator('#calendarView .schedule-switch [data-view="calendar"]').evaluate(el=>({fg:getComputedStyle(el).color,bg:getComputedStyle(el).backgroundColor}))).toEqual(pressed);
- expect(await page.locator('#calendarView .schedule-switch [data-view="tasks"]').evaluate(el=>getComputedStyle(el).backgroundColor)).toBe('rgba(0, 0, 0, 0)');
+ expect(await page.locator('#calendarView .schedule-switch [data-view="tasks"]').evaluate(el=>getComputedStyle(el).backgroundColor)).toBe(await page.evaluate(()=>{const e=document.createElement('span');e.style.backgroundColor='var(--kptu-surface)';document.body.append(e);const c=getComputedStyle(e).backgroundColor;e.remove();return c;}));
  // UI-일정탭달력기본(11/20): 탭은 마지막으로 본 쪽이 아니라 늘 달력을 연다(할 일을 보다 나가도 [일정] = 달력).
  await page.locator('.mobile-tabs [data-view="home"]').click();await loaded(page,'home');await schedule.click();await loaded(page,'calendar');
  await page.locator('#calendarView .schedule-switch [data-view="tasks"]').click();await loaded(page,'tasks');
@@ -110,14 +109,14 @@ test('[일정] 탭: [달력 | 할 일] 전환, 누르면 늘 달력, 옛 ?view=t
  expect(Math.abs((switchBox.left+switchBox.right)/2-195)).toBeLessThanOrEqual(1);
  // UI-밀기탭이동삭제: 탭 이동은 하단 탭 누르기로만 한다. 할 일 쪽에서도 [일정] 자리가 그대로 이어진다.
  const goTab=async view=>{await page.locator('.mobile-tabs [data-view="'+view+'"]').first().click();await loaded(page,view);};
- await goTab('library');await goTab('photos');await goTab('home'); // MULTI-하단바기본노트·S68-37: 하단바 화면 칸은 홈·일정·자료실·사진(노트는 노트 쪽 열기)
+ await goTab('files');await goTab('photos');await goTab('home'); // MULTI-하단바기본노트·S68-37: 하단바 화면 칸은 홈·일정·자료실·사진(노트는 노트 쪽 열기)
  expect(errors).toEqual([]);
 });
 
-test('PC(1280)는 그대로: 일정·할 일 따로, 위쪽 추가 버튼, 홈 입력칸 제자리',async({page})=>{
+test('PC(1280)는 그대로: 일정·할 일 따로, 위쪽 추가 버튼, 홈 입력 막대 없음',async({page})=>{
  const {errors}=await boot(page,1280);
  await expect(page.locator('.mobile-tabs')).toBeHidden();
- expect(await page.locator('#homeView .home-quick').evaluate(el=>getComputedStyle(el).position)).not.toBe('fixed');await expect(page.locator('#homeView .home-basket-link')).toHaveCount(0); // S53-13: 옛 [잊지 말기 전체 보기 ›] 링크는 머리 줄 칩(home-forget-line.spec)으로 바뀜
+ await expect(page.locator('#homeView .home-quick,#homeView .home-basket-link')).toHaveCount(0); // QUICK-입력정리(2026-11-28): 홈 입력 막대는 지웠다
  for(const [view,id,text] of [['calendar','#newEventBtn',null],['projects','#newProjectBtn','+ 사업영역'],['library','#newDocumentBtn','']]){/* LIB-위쪽한줄: 자료실 [+]는 글자 없는 작은 아이콘 */
   // MTG-프로젝트합치기 3단계: 사업영역 관리(projects)는 왼쪽 메뉴 줄이 없어 사업 보고 ⋯ 안에서 연다(clickView가 그 길로 간다).
   await clickView(page,view);await loaded(page,view);
@@ -197,34 +196,27 @@ test('담당조직: 폰 맨 위에 [+ 담당조직]은 없고 ⋯ 맨 위 \'새 
  expect(errors).toEqual([]);
 });
 
-test('홈: 입력칸은 하단 탭 바로 위, 그 위로 탭·버튼, 카드가 가리지 않고 자판이 열리면 자판 위로',async({page})=>{
+// QUICK-입력정리(2026-11-28 사용자 결정 '홈 막대 통째로 없앰'): 홈 아래 고정 입력 막대가 없어, 본문이 하단 탭 바로 위까지 온다(빈 띠 없음).
+test('홈: 입력 막대 없음, 끝까지 내리면 마지막 카드가 하단 탭 바로 위(빈 띠 없음)',async({page})=>{
  const {errors}=await boot(page,390);
- const quick=page.locator('#homeView .home-quick'),tabs=page.locator('.mobile-tabs');
- await expect(page.locator('#homeView .home-basket-link')).toBeHidden();
- const q=await box(quick),t=await box(tabs);expect(Math.round(q.bottom)).toBe(Math.round(t.top));expect(q.left).toBe(0);expect(q.right).toBe(390);
- // HOME-입력칸두모양: 폰 홈은 늘 한 줄([종류 ▾][입력칸][잊지 말기]) — [업데이트 | 할 일] 단추 줄 없음. 칸을 눌러도 하단 탭 바로 위.
- await expect(quick).toHaveAttribute('data-quick-shape','line');await openQuickBox(page);expect(Math.round((await box(quick)).bottom)).toBe(Math.round(t.top));
- await expect(quick.locator('.home-quick-modes')).toBeHidden();
- // [할 일]의 오늘·내일·날짜·프로젝트 버튼은 입력칸 위.
- await pickQuickMode(page,'task');await quick.locator('[data-quick-input]').click();
- const options=await box(quick.locator('[data-quick-options]'));expect(options.bottom).toBeLessThanOrEqual((await box(quick.locator('.home-quick-entry'))).top);
- expect(Math.round((await box(quick)).bottom)).toBe(Math.round(t.top));
- // 카드는 그 위에서 스크롤: 끝까지 내리면 마지막 카드가 입력칸 위.
- await page.locator('body').click({position:{x:5,y:5}});
+ const tabs=page.locator('.mobile-tabs');
+ await expect(page.locator('#homeView .home-quick,#homeView .home-basket-link')).toHaveCount(0);
  await page.evaluate(()=>window.scrollTo({top:document.documentElement.scrollHeight,behavior:'instant'}));
- const cards=await box(page.locator('#homeView [data-journal-day]'));/* HOME-업무일지홈: 홈 본문(업무일지 하루 칸) */expect(cards.bottom).toBeLessThanOrEqual((await box(quick)).top+1);
- // 자판(레이아웃 뷰포트가 줄지 않는 브라우저): 탭이 사라지고 입력칸이 자판 바로 위로.
- await quick.locator('[data-quick-input]').focus();
- await page.evaluate(()=>{Object.defineProperty(visualViewport,'height',{configurable:true,get:()=>400});visualViewport.dispatchEvent(new Event('resize'))});
- await expect(tabs).toBeHidden();await expect.poll(async()=>Math.round((await box(quick)).bottom)).toBe(400);
- await page.evaluate(()=>{Object.defineProperty(visualViewport,'height',{configurable:true,get:()=>844});visualViewport.dispatchEvent(new Event('resize'))});
- await expect(tabs).toBeVisible();await expect.poll(async()=>Math.round((await box(quick)).bottom)).toBe(Math.round(t.top));
+ const t=await box(tabs);
+ const m=await page.evaluate(()=>({scroll:document.documentElement.scrollHeight>innerHeight+1,end:document.querySelector('#homeView').getBoundingClientRect().bottom,
+  pad:parseFloat(getComputedStyle(document.querySelector('#homeView')).paddingBottom),dock:parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--kptu-switch-dock'))||0}));
+ // 아래 여백은 전환 줄 몫 + 22px뿐(옛 입력칸 높이 몫 없음). 끝까지 내리면 본문(여백 포함)이 하단 탭 위에서 끝나고, 그 사이에 빈 띠가 없다.
+ // 잊지 말기가 있으면 하단 탭 위 얇은 줄 몫(26px, HOME-잊지말기줄하단)만 더한다 — 그 자리는 줄이 차지하므로 빈 띠가 아니다.
+ const line=await page.locator('#homeView [data-home-forget]').count()?26:0;
+ expect(m.pad).toBeLessThanOrEqual(m.dock+22+line+1);
+ expect(m.end).toBeLessThanOrEqual(t.top+1);
+ if(m.scroll)expect(t.top-m.end).toBeLessThanOrEqual(40); // 옛 입력칸 몫(약 56~120px)보다 훨씬 작다
  expect(errors).toEqual([]);
 });
 
 test('정리함: 처리할 것이 없으면 회색 한 줄 "없음"(공용 없음 부품, S52-20 한 목록)',async({page})=>{
  const {errors}=await boot(page,390,{notes:[]});
- await page.locator('#mobileMenuTab').click();await page.locator('#mobileMenu [data-view="basket"]').click();await loaded(page,'basket');
+ await openForget(page);await loaded(page,'basket');
  const empty=page.locator('#basketView [data-forget-empty]');await expect(empty).toHaveText('없음');
  await expect(empty).toHaveCSS('text-align',/^(start|left)$/);
  await expect(page.locator('[data-forget-view-open]')).toHaveCount(0); // S71-58 FORGET-처리전만: 보기 단추 없음

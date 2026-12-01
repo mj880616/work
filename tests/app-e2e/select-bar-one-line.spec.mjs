@@ -119,6 +119,9 @@ test('UI-고르기막대 폭이 모자라면: 아이콘만 → 덜 쓰는 것부
   await expect(bar.locator('.fx-bar-t')).toHaveText('1개');
   // 막대 폭을 줄여(좁은 폴드 접음보다 좁게) 다시 맞춘다 — 폭이 바뀌면 저절로 맞춘다.
   await bar.evaluate(el => { el.style.width = '230px'; });
+  // 230px로 다시 맞춘 뒤를 기다린다: 폰 파일 하나는 넓은 폭에서도 ⋯([받기]·[공유], S73-121)가 보여 아이콘만 모양일 수 있어
+  // '아이콘만'만으로는 새 폭에 맞춘 것을 알 수 없다 — 230px에서만 접히는 [이름]이 접힐 때까지 기다린다.
+  await expect(bar.locator('[data-fx-rename]')).toHaveClass(/kptu-sb-folded/);
   await expect.poll(() => bar.evaluate(el => el.classList.contains('kptu-sb-icons'))).toBe(true);
   await expect(bar.locator('.kptu-sb-more')).toBeVisible();
   const m = await measure(bar);
@@ -134,8 +137,9 @@ test('UI-고르기막대 폭이 모자라면: 아이콘만 → 덜 쓰는 것부
   // [이름] 단추와 같은 일: 이름 바꾸기 칸이 열린다.
   await expect(page.locator('.kptu-ask .kptu-ask-field')).toBeVisible();
   await page.keyboard.press('Escape');
-  // 폭을 되돌리면 다시 글자와 함께 펼쳐진다.
+  // 폭을 되돌리면 다시 글자와 함께 펼쳐진다. 늘 ⋯ 안에 두는 항목(data-sb-more — S73-121 폰 파일 하나의 [받기]·[공유])만 ⋯에 남는다.
   await bar.evaluate(el => { el.style.width = ''; });
-  await expect.poll(() => bar.evaluate(el => el.querySelectorAll('.kptu-sb-folded').length)).toBe(0);
+  await expect.poll(() => bar.evaluate(el => el.querySelectorAll('.kptu-sb-folded:not([data-sb-more])').length)).toBe(0);
+  await expect(bar.locator('[data-fx-save-one]')).toHaveClass(/kptu-sb-folded/);
   expect(errors).toEqual([]);
 });

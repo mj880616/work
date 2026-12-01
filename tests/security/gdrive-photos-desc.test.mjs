@@ -13,6 +13,9 @@ const FOLDER_ON='SYNTHFOLDERON001',FOLDER_OFF='SYNTHFOLDEROFF01',SHEET='SYNTHSHE
 // 색인(켠 폴더 안 사진): 내 작업공간 P1·P2·P3, 꺼진 폴더 P4. 다른 작업공간 사진 X1(남의 파일).
 const PHOTOS=[{ws:WS,id:'GDPHOTO0001',parent:FOLDER_ON},{ws:WS,id:'GDPHOTO0002',parent:FOLDER_ON},{ws:WS,id:'GDPHOTO0003',parent:FOLDER_ON},
  {ws:WS,id:'GDPHOTO0004',parent:FOLDER_OFF},{ws:WS2,id:'GDOTHER00001',parent:'SYNTHOTHERFOLDER'}];
+// S73-126: 찍은 시각(찾기 답의 사진 정보 items가 새것부터인지 보려고). 2가 가장 새것.
+const TAKEN={GDPHOTO0001:'2026-03-01T00:00:00Z',GDPHOTO0002:'2026-05-01T00:00:00Z',GDPHOTO0003:'2026-01-01T00:00:00Z'};
+const item=id=>({id,folder:FOLDER_ON,name:'n',video:false,size_bytes:10,taken_at:TAKEN[id],approx:false,day:TAKEN[id].slice(0,10)});
 const CSV='id,방법,낱말\r\nGDPHOTO0001,vision,가상바다 가상하늘\r\nGDPHOTO0003,vision,가상바다';
 
 function world({feature=WS,scope=`${FULL}.file ${FULL}`,found=['GDPHOTO0002','GDPHOTO0001','GDPHOTO0004','GDOTHER00001','NOTINDEX0001'],descs={},foundComplete=true}={}){
@@ -35,7 +38,7 @@ function world({feature=WS,scope=`${FULL}.file ${FULL}`,found=['GDPHOTO0002','GD
    if(name==='app_gdrive_folders')return ok(ws===WS?[{item_id:FOLDER_ON,parent_id:'root',name:'f',enabled:true},{item_id:FOLDER_OFF,parent_id:'root',name:'g',enabled:false}]:[]);
    if(name==='app_gdrive_photos'){
     const ids=[...p.get('item_id').matchAll(/"([^"]+)"/g)].map(m=>m[1]);
-    return ok(PHOTOS.filter(x=>x.ws===ws&&ids.includes(x.id)).map(x=>({item_id:x.id,parent_id:x.parent,name:'n',video:false})));
+    return ok(PHOTOS.filter(x=>x.ws===ws&&ids.includes(x.id)).map(x=>({item_id:x.id,parent_id:x.parent,name:'n',video:false,size_bytes:10,taken_at:TAKEN[x.id]||'2026-01-01T00:00:00Z',approx:false,taken_day:(TAKEN[x.id]||'2026-01-01').slice(0,10)})));
    }
    throw new Error('unexpected table '+name);
   }
@@ -93,7 +96,9 @@ test('content-find merges the sheet index with Drive text search: one id once, o
  const r=await w.call({action:'content-find',q:'가상바다'});
  assert.equal(r.status,200);
  // 시트(1·3) 먼저, 그다음 드라이브(2·1). 꺼진 폴더(4)·남의 사진·색인에 없는 id는 빠진다.
- assert.deepEqual(r.body,{ok:true,index:true,ids:['GDPHOTO0001','GDPHOTO0003','GDPHOTO0002'],more:false});
+ assert.deepEqual(r.body,{ok:true,index:true,ids:['GDPHOTO0001','GDPHOTO0003','GDPHOTO0002'],
+  items:[item('GDPHOTO0002'),item('GDPHOTO0001'),item('GDPHOTO0003')],more:false});
+ // S73-126: items = 걸린 사진의 목록 정보(켠 폴더 안만, 찍은 시각 새것부터) — 화면이 받지 않은 사진도 바로 그린다. 설명 글은 없다.
  for(const word of ['가상하늘','vision'])assert.ok(!r.text.includes(word),'no description words in the answer');
  assert.equal(w.patches().length,0,'finding never writes Drive');
  // 드라이브 결과가 한 쪽을 넘으면 more:true.
@@ -103,7 +108,7 @@ test('content-find merges the sheet index with Drive text search: one id once, o
 test('drive-find: no operator key needed, full Drive scope needed, same filter; bad words refused before Drive',async()=>{
  const w=world({feature:null});
  const r=await w.call({action:'drive-find',q:'가상바다'});
- assert.equal(r.status,200);assert.deepEqual(r.body,{ok:true,ids:['GDPHOTO0002','GDPHOTO0001'],more:false});
+ assert.equal(r.status,200);assert.deepEqual(r.body,{ok:true,ids:['GDPHOTO0002','GDPHOTO0001'],items:[item('GDPHOTO0002'),item('GDPHOTO0001')],more:false});
  assert.ok(!w.google().some(c=>c.path.endsWith('/export')),'drive-find does not read the sheet index');
  const narrow=world({scope:`${FULL}.file`});
  const s=await narrow.call({action:'drive-find',q:'가상바다'});

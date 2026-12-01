@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { openWeeklyTab, openDayHome, expectWeeklyTab } from './helpers/weekly-tab.mjs';
 import { openHome } from './helpers/home-entry.mjs';
 
 // PERF-첫로딩 P2(docs/design/first-load.md 6절): 홈 [주간 정리]·한글 파일 상자 모듈(journal-weekly-kit.js)은
@@ -36,11 +37,11 @@ test('홈 첫 화면이 보이기 전에는 주간 정리 모듈을 받지 않�
   expect(readyAt).toBeGreaterThan(0);
   expect(before).toEqual([]);
   await page.waitForFunction(() => !!document.querySelector('#journalRoot') && window.KPTUJournal);
-  await page.locator('#journalRoot [data-journal-mode="week"]').click();
+  await openWeeklyTab(page);
   await expect(chapters(page)).toHaveText(['1. 요청사항', '2. 기본․영역․의제 사업', '3. 투쟁 사업장 현황', '4. 산하조직 현황', '5. 주요 일정']);
   await expect(page.locator('#journalRoot [data-journal-weekly-title]')).toHaveText('주간 보고 · 10월 5일 월요일 ~ 10월 11일 일요일');
-  await expect(page.locator('#journalRoot [data-weekly-flow-confirm] [data-hwpx-confirm]')).toBeVisible();
-  await page.locator('#journalRoot [data-journal-mode="day"]').click();
+  await expect(page.locator('#journalRoot [data-weekly-flow-confirm] [data-hwpx-draft-get]')).toBeVisible();
+  await openDayHome(page);
   await expect(page.locator('#journalRoot [data-journal-day]')).toBeVisible();
   expect(errors).toEqual([]);
 });
@@ -53,8 +54,8 @@ test('[주간 정리] 첫 클릭 때 모듈이 아직 오는 중이면 기다림
   await page.route(KIT, async route => { await held; await route.continue(); });
   await openHome(page);
   await expect(page.locator('#journalRoot [data-journal-day]')).toBeVisible();
-  await page.locator('#journalRoot [data-journal-mode="week"]').click();
-  await expect(page.locator('#journalRoot [data-journal-mode="week"]')).toHaveAttribute('aria-pressed', 'true');
+  await openWeeklyTab(page);
+  await expectWeeklyTab(page);
   await expect(page.locator('#journalRoot [data-journal-weekly-title]')).toHaveText('주간 보고 · 10월 5일 월요일 ~ 10월 11일 일요일');
   await expect(weekly(page).locator('[data-journal-kit-wait] [data-wait]')).toBeVisible();
   await expect(chapters(page)).toHaveCount(0);
@@ -69,27 +70,27 @@ test('[주간 정리] 모듈 받기에 실패하면 안내와 [다시], 누르�
   await page.route(KIT, route => (fail ? route.abort() : route.continue()));
   await openHome(page);
   await expect(page.locator('#journalRoot [data-journal-day]')).toBeVisible();
-  await page.locator('#journalRoot [data-journal-mode="week"]').click();
+  await openWeeklyTab(page);
   const retry = weekly(page).locator('[data-journal-kit-retry]');
   await expect(retry).toBeVisible();
   await expect(weekly(page).locator('[data-wait-fail]')).toBeVisible();
-  await expect(page).toHaveURL(/mode=week/);
+  await expect(page).toHaveURL(/[?&]view=weekly(?:&|$)/); // NAV-조직사업합침: [조직·사업] › [주간 보고]
   fail = false;
   await retry.click();
   await expect(page.locator('#appView')).toHaveClass(/kptu-ui-ready/, { timeout: 20000 }); // openHome과 같은 첫 화면 기다림
-  await expect(page.locator('#journalRoot [data-journal-mode="week"]')).toHaveAttribute('aria-pressed', 'true');
+  await expectWeeklyTab(page);
   await expect(chapters(page)).toHaveCount(5);
 });
 
-test('주소가 [주간 정리](?mode=week)면 새로고침 뒤에도 바로 그 화면을 그린다', async ({ page }) => {
+test('주소가 [주간 보고](?view=weekly)면 새로고침 뒤에도 바로 그 화면을 그린다', async ({ page }) => {
   const seen = watchScripts(page);
   await openHome(page);
-  await page.locator('#journalRoot [data-journal-mode="week"]').click();
+  await openWeeklyTab(page);
   await expect(chapters(page)).toHaveCount(5);
-  await expect(page).toHaveURL(/mode=week/);
+  await expect(page).toHaveURL(/[?&]view=weekly(?:&|$)/); // NAV-조직사업합침: [조직·사업] › [주간 보고]
   await page.reload();
   await expect(page.locator('#appView')).toHaveClass(/kptu-ui-ready/, { timeout: 20000 }); // openHome과 같은 첫 화면 기다림
-  await expect(page.locator('#journalRoot [data-journal-mode="week"]')).toHaveAttribute('aria-pressed', 'true');
+  await expectWeeklyTab(page);
   await expect(chapters(page)).toHaveCount(5);
   expect(seen.length).toBeGreaterThan(0);
 });
@@ -118,22 +119,24 @@ test('하루 화면은 [주간 정리] 전용 자료를 읽지 않고, [주간 �
   expect(weekOnly).toEqual([]);
   const dayEvents = events.length;
   expect(dayEvents).toBe(1); // 그 주 일정만(5. 주요 일정 두 주는 [주간 정리] 몫)
-  await page.locator('#journalRoot [data-journal-mode="week"]').click();
+  await openWeeklyTab(page);
   await expect(chapters(page)).toHaveCount(5);
   await expect.poll(() => weekOnly.filter(u => /app_weekly_exec_requests/.test(u)).length).toBeGreaterThan(0);
-  await expect.poll(() => events.length).toBe(dayEvents + 1);
+  // WEEK-일요일시작: [하루] 주(일~토)와 [주간 정리] 주(월~일)가 달라, 열 때 그 주(월~일) 일정 한 번 + 5. 주요 일정 두 주 한 번.
+  await expect.poll(() => events.length).toBe(dayEvents + 2);
   // S62-27(JOURNAL-다음주준비삭제): [주간 정리] 맨 위 '다음 주 준비' 칸은 없다(숨김 아님 — 칸 자체가 없음).
   await expect(page.locator('#journalRoot [data-journal-next-week], #journalRoot .journal-next-week')).toHaveCount(0);
   // 하루로 돌아갔다 다시 열어도 같은 주는 업무일지가 다시 읽지 않는다(미룬 읽기는 한 번). 임원 요청 표는 한글 파일 상자도 제 몫으로 읽으므로 뺀다.
   const mine = () => weekOnly.filter(u => /app_weekly_org_summaries|select=weekly_schedule_memory|select=ledger_calendar/.test(u)).length;
   await page.waitForTimeout(1000);
   const after = mine(), eventsAfter = events.length;
-  await page.locator('#journalRoot [data-journal-mode="day"]').click();
-  await page.locator('#journalRoot [data-journal-mode="week"]').click();
+  await openDayHome(page);
+  await openWeeklyTab(page);
   await expect(chapters(page)).toHaveCount(5);
   await page.waitForTimeout(800);
   expect(mine()).toBe(after);
-  expect(events.length).toBe(eventsAfter);
+  // WEEK-일요일시작: 모드를 바꾸면 그 모드의 주로 다시 읽으므로 일정은 [하루](일~토) 1 + [주간 정리](월~일) 1 + 두 주 1 = 3번 더(기억·조직 요약은 다시 읽지 않음, 위 mine()).
+  await expect.poll(() => events.length).toBe(eventsAfter + 3);
   expect(errors).toEqual([]);
 });
 
@@ -144,10 +147,41 @@ for (const width of [412, 880, 1280]) test(`[주간 정리] 맨 위에 다음 �
   page.on('pageerror', e => errors.push(e.message));
   await openHome(page);
   await page.waitForFunction(() => !!document.querySelector('#journalRoot') && window.KPTUJournal);
-  await page.locator('#journalRoot [data-journal-mode="week"]').click();
+  await openWeeklyTab(page);
   await expect(chapters(page)).toHaveCount(5);
   await expect(page.locator('#journalRoot [data-journal-next-week], #journalRoot .journal-next-week, #journalRoot [data-journal-next-make]')).toHaveCount(0);
   await expect(page.getByText('다음 주 준비')).toHaveCount(0);
   await page.screenshot({ path: `docs/design/screens/s62-27/weekly-${width}.png` });
+  expect(errors).toEqual([]);
+});
+
+// STAB-흔들림공통 1130: [주간 정리]를 연 직후, 그 주 업무일지 줄을 아직 받는 중에 [하루]로 돌아가도(바쁜 CI·느린 망) 쪽만 바꾼다.
+// 전에는 줄 읽기가 끝난('ok') 때만 쪽만 바꿔, 받는 중이면 처음 열기로 떨어져 방문에 한 번인 주간보고 기억을 다시 읽었다(위 시험이 바쁠 때만 2번으로 흔들린 원인).
+test('[주간 정리] 줄을 받는 중에 [하루]로 갔다 다시 와도 방문 몫(주간보고 기억)은 다시 읽지 않는다', async ({ page }) => {
+  const errors = [];
+  page.on('pageerror', e => errors.push(e.message));
+  const memory = [];
+  page.on('request', request => { if (request.method() === 'GET' && /app_profiles\?.*select=weekly_schedule_memory/.test(decodeURIComponent(request.url()))) memory.push(request.url()); });
+  await openHome(page);
+  await expect(page.locator('#journalRoot [data-journal-day]')).toBeVisible();
+  await page.waitForFunction(() => window.KPTUJournal);
+  // 이제부터 그 주 업무일지 줄 읽기는 시험이 놓아 줄 때까지 답하지 않는다.
+  let release; const held = new Promise(r => { release = r; });
+  let heldReads = 0;
+  await page.route(u => u.pathname === '/rest/v1/app_notes' && u.searchParams.get('kind') === 'eq.work' && u.searchParams.has('journal_day'), async route => {
+    if (route.request().method() !== 'GET') return route.fallback();
+    heldReads++; await held; return route.fallback();
+  });
+  await openWeeklyTab(page);
+  await expect(chapters(page)).toHaveCount(5);
+  await expect.poll(() => memory.length).toBe(1);
+  expect(heldReads).toBeGreaterThan(0); // 줄을 아직 받는 중
+  await openDayHome(page);
+  await openWeeklyTab(page);
+  await expect(chapters(page)).toHaveCount(5);
+  release();
+  await expect(page.locator('#journalRoot [data-journal-weekly-retry]')).toHaveCount(0);
+  await page.waitForTimeout(800); // 늦게 붙는 읽기가 없는지 보는 창(다시 읽으면 이 사이에 나간다)
+  expect(memory.length).toBe(1);
   expect(errors).toEqual([]);
 });

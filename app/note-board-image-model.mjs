@@ -81,13 +81,19 @@ export function imageBoxSize(w, h) {
   const height = Math.max(BOX_MIN, Math.min(BOX_MAX, Math.round(width * h / w)));
   return {w:width, h:height};
 }
-// 사진 한 장뿐인 노트(보드에서 사진으로 보이는 노트): 본문이 비었고 첨부가 사진 1장. 그 첨부를 돌려준다.
-export function photoOnlyFile(note) {
-  if (!note || String(note.raw_text || '').trim()) return null;
+// NOTE-사진만보기(사용자 2026-11-29 결정, docs/design/approved/note-photo-only.md): '사진만 있는 노트'의 유일한 판정.
+// 본문 글이 비었고(공백만 있어도 빈 것) 첨부가 1개 이상이며 모두 그림(mime image/…)인 노트 → 그 그림 첨부들(첨부 순서). 아니면 빈 배열.
+// 노트 읽기 화면(사진을 바로 보임, note-photos.js)과 보드 사진 칸(아래 photoOnlyFile)이 이 한 곳을 쓴다.
+const isPhotoAttachment = f => !!f && typeof f.drive_file_id === 'string' && !!f.drive_file_id && /^image\//.test(f.mime_type || '');
+export function photoOnlyFiles(note) {
+  if (!note || String(note.raw_text || '').trim()) return [];
   const list = Array.isArray(note.attachments) ? note.attachments : [];
-  if (list.length !== 1) return null;
-  const f = list[0];
-  return f && typeof f.drive_file_id === 'string' && /^image\//.test(f.mime_type || '') ? f : null;
+  return list.length && list.every(isPhotoAttachment) ? list.slice() : [];
+}
+// 사진 한 장뿐인 노트(보드에서 사진으로 보이는 노트): 위 판정에서 사진이 1장일 때 그 첨부.
+export function photoOnlyFile(note) {
+  const list = photoOnlyFiles(note);
+  return list.length === 1 ? list[0] : null;
 }
 // 새 노트 제목: 파일 이름(확장자 빼고). 붙여넣기 이름(image·clipboard 등)이나 빈 이름이면 '보드 사진 11월 25일 14:05'.
 const GENERIC = /^(image|images|img|photo|picture|clipboard|screenshot|paste|pasted|untitled|blob)([ _-]?\d*)?$/i;

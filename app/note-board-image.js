@@ -6,6 +6,7 @@
 //   ③ 그 노트를 지금 보드의 놓은 자리에 사진 비율 크기로 붙인다(notes 배열에 더하고 boards.attachSized).
 // 새 저장소·새 표·새 권한 없음. 보기는 owner 사진 보기(basket-files?action=photo — 서버가 내 작업공간 노트 첨부인지 확인)만 쓴다. 기기 저장 없음.
 import {isBoardImage, stripPhotoMeta, metaLeft, keepBytes, imageBoxSize, photoTitle, PHOTO_EDGE, PHOTO_MAX} from './note-board-image-model.mjs';
+import {boardPlaceOf} from './note-boards-model.mjs';
 
 const readBytes = async file => new Uint8Array(await file.arrayBuffer());
 async function sizeOf(file) {
@@ -74,6 +75,26 @@ export function createNoteBoardImages({rt = window.KPTURuntime, notes, boards, t
     notes.set(list => list.filter(n => !ids.includes(n.id))); rerender();
     return ok ? true : {status:'failed', message:'일부 사진은 되돌리지 못했어요.'};
   }
+  // BOARD-다시실행: 되돌리기 = 보드에서 빼고 사진 노트는 휴지통(undoAdd), 다시 실행 = 휴지통에서 되살려(공용 trash-rpc, owner 길) 빼기 전 그 자리로.
+  function photoCycle(ids, boardId) {
+    let kept = [];
+    const undo = async () => {
+      kept = notes.get().filter(n => ids.includes(n.id)).map(n => ({row:n, place:boardPlaceOf(n, boardId)}));
+      return undoAdd(ids, boardId);
+    };
+    const redo = async () => {
+      if (boards.current() !== boardId) return {status:'stale'};
+      const {restoreFromTrashKind} = await import('./trash-rpc.js');
+      const back = [];
+      for (const k of kept) { const r = await restoreFromTrashKind('note', k.row.id, rt).catch(() => ({ok:false})); if (r?.ok) back.push(k); }
+      if (!back.length) return {status:'failed', message:'다시 하지 못했어요.'};
+      notes.set(list => [...list.filter(n => !back.some(k => k.row.id === n.id)), ...back.map(k => k.row)]);
+      const placed = boards.restore(boardId, back.filter(k => k.place).map(k => [k.row.id, k.place]));
+      rerender();
+      return placed && back.length === kept.length ? true : {status:'failed', message:'일부 사진은 다시 넣지 못했어요.'};
+    };
+    return {undo, redo};
+  }
   async function add(files, point) {
     const list = (files || []).filter(isBoardImage);
     if (!list.length) { toast('사진 파일만 넣을 수 있어요.'); return 0; }
@@ -89,7 +110,7 @@ export function createNoteBoardImages({rt = window.KPTURuntime, notes, boards, t
     } finally { busy = false; rerender(); }
     const text = fail ? (made ? `사진 ${made}장을 넣었어요. ${fail}` : fail)
       : list.length > PHOTO_MAX ? `사진 ${made}장을 넣었어요. 한 번에 ${PHOTO_MAX}장까지예요.` : `사진 ${made}장을 넣었어요.`;
-    if (made && notice) notice(text, {label:'사진 넣기', undo:() => undoAdd(ids, boardId)});
+    if (made && notice) notice(text, {label:'사진 넣기', ...photoCycle(ids, boardId)});
     else toast(text);
     return made;
   }

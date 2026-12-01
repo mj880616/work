@@ -40,6 +40,6 @@ export async function notesNewsFixture(page, width) {
   await chooseBasketKind(page, 'note');
   return s;
 }
-// 노트 왼쪽 줄(폰 = 폴더 목록 줄, 폴드 펼침·PC = 나무 줄) '밑줄'·'저장한 글'.
+// 노트 왼쪽 줄(폰 = 폴더 목록 줄, 폴드 펼침·PC = 나무 줄) '저장한 글'(밑줄은 노트 보기 [밑줄] — NOTE-밑줄탭).
 export const noteNewsRow = (page, at, width) => page.locator(`${width < 600 ? '#noteRows' : '[data-nx-tree]'} [data-nx-news-item="${at}"] .ft-main`);
 export const noteNewsBox = page => page.locator('#basketView [data-nnm]');

@@ -223,7 +223,7 @@ async function addBusinessRecord(note, list, text, rt) {
 }
 // ORG-기록첨부표시이름 ①(S61-6): 여기서 만든 연결은 모두 기록할 곳을 고르고 바로 올린 것이라 origin 'record_input'(목록은 일반 기록처럼 날짜만).
 export const MULTI_REASON = '직접 연결'; // the same reason as the basket [연결하기] (basket-manual-link.js)
-export const linkFailText = '업데이트는 잊지 말기에 저장했지만 선택한 곳에 연결하지 못했어요. 잊지 말기에서 [연결하기]로 다시 연결해 주세요.';
+export const linkFailText = '글은 잊지 말기에 저장했지만 선택한 곳에 연결하지 못했어요. 잊지 말기에서 [연결하기]로 다시 연결해 주세요.';
 // ED③ 기록: the most letters a record may hold at these places. MTG-프로젝트합치기 3단계: no place takes a one-line progress record any more.
 export const textLimitFor = () => 20000;
 export const fileFailText = '파일은 잊지 말기에 저장했지만 선택한 곳 자료로 넣지 못했어요. 잊지 말기에서 [연결하기]로 다시 넣어 주세요.';
@@ -336,7 +336,7 @@ function photoGuard(rt) {
   guard.done = () => photoGuards.delete(guard);
   return guard;
 }
-export async function saveUpdateFilesBehind({places, text, batch, doc = null, fileLine = null, where = '업데이트', done = () => {}}, rt = window.KPTURuntime) {
+export async function saveUpdateFilesBehind({places, text, batch, doc = null, fileLine = null, where = '잊지 말기', done = () => {}}, rt = window.KPTURuntime) {
   const plan = filesPlan({places, text, batch, fileLine, basket:true});
   validateBatch(batch);
   const owner = contextScope(rt), sameOwner = () => contextScope(rt) === owner, photos = photoGuard(rt);

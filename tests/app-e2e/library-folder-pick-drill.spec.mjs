@@ -42,7 +42,7 @@ for(const width of [390,1280])test.describe(`폴더 개수·옮기기 창 ${widt
     await press(page,moveFolder(page,'g03'),width);
     await expect(p).toBeVisible();
     await expect(moveFolder(page,'g03')).toHaveAttribute('aria-current','true');
-    await expect(p.locator('.fx-dest-at')).toHaveText('자료실 › 03. 가상 궤도');
+    await expect(p.locator('.fx-dest-at')).toHaveText('업무 자료 › 03. 가상 궤도');
     await press(page,moveFolder(page,'org'),width);
     await expect(p.locator('.fx-dest-tree [data-fx-dest-pick^="o"]:not([data-fx-dest-pick="org"])')).toHaveCount(13);
     await press(page,moveFolder(page,'o2'),width);

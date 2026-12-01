@@ -307,7 +307,7 @@ export function cleanQuery(v) {
 // 찾기 결과 머리: '찾은 것 4 · 이름 3 · 자료실 글자 1'.
 export function findSummary(rows) {
   const list = rows || [], name = list.filter(r => r.match_in === 'name').length, text = list.filter(r => r.match_in === 'text').length;
-  return `찾은 것 ${list.length}${text ? ` · 이름 ${name} · 자료실 글자 ${text}` : ''}`;
+  return `찾은 것 ${list.length}${text ? ` · 이름 ${name} · 업무 자료 글자 ${text}` : ''}`;
 }
 // 서버 오류 코드 → 한 줄.
 export function errorText(code) {
@@ -426,12 +426,18 @@ const gdDoc = r => r?.source === 'gd' && /^application\/vnd\.google-apps\./.test
 // 받을 곳으로 보낼 수 있는지 줄마다 가른다. {ok: 보낼 줄, blocked: [{row, reason}], reason: 하나도 못 보낼 때 한 줄}.
 //   같은 저장소: 복사는 파일·폴더(폴더째, H-5), 옮기기는 지금 규칙(같은 자리·자기 안 빼고 200개까지는 move가 나눠 보냄).
 //   다른 저장소: 파일만(폴더는 막고 안내), 크기를 모르는 것·구글 문서는 막음. 200MB 넘는 것은 여기서 막지 않는다(묻는 창이 따로, big()).
-// 폴더째 다른 저장소로(S52-43 ②): 원드라이브 ↔ 구글 드라이브. 한 폴더에 파일 500개·폴더 100개까지(넘으면 나눠 보내게 안내).
+// 폴더째 다른 저장소로(S52-43 ②): 원드라이브 ↔ 구글 드라이브.
 // S53-8 FILES-폴더째PC폰: 내 PC·이 폰이 끼어도 폴더째(받는 쪽에 같은 폴더 모양을 만들고 안의 파일을 차례로 — files.js treeDev·treeUp).
+// FILES-옮기기한도없앰 ②(2026-11-29 사용자 "파일 500개 누구 맘대로 설정"): 폴더 안 개수 한도(옛 파일 500개·폴더 100개)는 없다.
+//   안의 파일은 전송 목록(서버 작업표, job_add 200줄씩)에 나눠 차례로 들어가고, 진짜 기술 한계(한 파일 크기)에 걸린 파일만 그 파일 이름으로 한 줄 안내.
 const TREE_SOURCES = ['od', 'gd', 'pc', 'ph'];
-export const TREE_ACROSS_FILES = 500, TREE_ACROSS_FOLDERS = 100;
-export const treeAcrossBig = (files, folders) => files > TREE_ACROSS_FILES || folders > TREE_ACROSS_FOLDERS;
-export const treeAcrossTooBigText = name => `${name}: 폴더 안이 너무 많아요(파일 ${TREE_ACROSS_FILES}개·폴더 ${TREE_ACROSS_FOLDERS}개까지). 안쪽 폴더를 나눠 보내 주세요`;
+// 폴더째 보내다 한 파일 크기 한도로 뺀 파일 한 줄. rows = 뺀 파일 줄, limit = '1GB'·'2GB'.
+export function treeFileSkipText(folder, rows, limit) {
+  const list = (rows || []).filter(Boolean);
+  if (!list.length) return '';
+  const first = `'${list[0].name}'`, more = list.length > 1 ? ` 외 ${list.length - 1}개` : '';
+  return `${folder}: ${first}${more}는 한 파일 ${limit}가 넘어 보내지 않아요(나머지는 보내요)`;
+}
 export const treeBigAsk = n => `200MB 넘는 파일이 ${n}개 있어요. 그래도 보낼까요?`;
 // 폴더째 보낸 뒤 한 줄. moved = 옮기기(원래 폴더는 파일이 다 옮겨진 뒤 빈 폴더로 남는다).
 export function treeDoneText(mode, {folders = 0, files = 0, skipped = 0} = {}) {
@@ -444,7 +450,7 @@ export const TREE_DEV_MOVE_NOTE = '안의 파일이 모두 복사된 뒤에만 �
 export const treeDevKeptText = where => `복사하지 못한 파일이 있어 ${where} 원본은 그대로 두었어요`;
 // 폴더째 자료실로(S53-8 ②): 안의 파일을 한 번에 50개·합쳐 1GB까지(화면 메모리로 받아 등록 창에 넣음). 넘으면 자르지 않고 한 줄로 알림.
 export const LIB_TREE_MAX = 50, LIB_TREE_BYTES = 1024 * 1024 * 1024;
-export const libTreeTooBigText = name => `${name}: 폴더 안 파일이 많아요(자료실로는 한 번에 ${LIB_TREE_MAX}개·합쳐 1GB까지). 안쪽 폴더를 나눠 보내 주세요`;
+export const libTreeTooBigText = name => `${name}: 폴더 안 파일이 많아요(업무 자료로는 한 번에 ${LIB_TREE_MAX}개·합쳐 1GB까지). 안쪽 폴더를 나눠 보내 주세요`;
 // 폴더 받을 곳이 그 폴더 자신이나 그 안인가(같은 기기 안 폴더째 복사·옮기기 막기). 내 PC = '\'(대소문자 무시), 이 폰 = '/'.
 export function treeInside(source, folderId, destParent) {
   const a = String(folderId ?? ''), b = String(destParent ?? '');
@@ -558,47 +564,72 @@ export function jobLine(j) {
   const parts = [`${from} → ${to}${j.kind === 'move' ? ' 옮기기' : ''}`];
   if (j.size_bytes) parts.push(sizeText(j.size_bytes));
   if (j.status === 'failed') parts.push(jobReason(j.error_code));
-  else if (j.status === 'skipped') parts.push('같은 이름이라 건너뜀');
+  else if (j.status === 'skipped') parts.push(j.error_code === 'cancelled' ? '취소함' : '같은 이름이라 건너뜀');
   else if (j.status === 'done' && j.result_name && j.result_name !== j.name) parts.push(`'${j.result_name}'로`);
   else if (j.status === 'done' && j.kept_original) parts.push('원본은 남겼어요');
   return parts.join(' · ');
 }
 // 하단바 위 전송 줄: 지금 묶음(가장 오래된 기다림·보내는 중·멈춤 줄 이후에 시작한 것) 기준 'n/N 보내는 중 · 48%'.
 //   보내는 것이 없고 멈춘 것만 있으면 'N개 멈춤', 실패만 남았으면 'N개 못 보냄'. 아무것도 없으면 null(줄 숨김).
-export function jobStrip(jobs) {
+// batch(FILES-옮기기한도없앰 ②) = 서버가 센 이번 묶음 {total, ended}. 폴더째 보내기로 줄이 서버 목록 한도(JOB_LIST_MAX)를 넘으면 받은 줄만으로는
+//   전체를 모르니 그 숫자로 'n/전체'를 쓴다(없으면 받은 줄로 센다). retry = 줄에서 바로 [다시 시도]할 줄 id(서버가 잇는 줄만 — 기기 줄은 잇지 않는다, FILES-기기멈춤줄없앰).
+export function jobStrip(jobs, batch = null) {
   const list = (jobs || []).filter(Boolean);
   const open = list.filter(j => jobActive(j) || j.status === 'paused');
   const failed = list.filter(j => j.status === 'failed').length;
-  if (!open.length) return failed ? {text: `${failed}개 못 보냄`, percent: 0, failed, name: ''} : null;
+  const retry = list.filter(j => j.origin !== 'device' && (j.status === 'paused' || j.status === 'failed')).map(j => j.id).slice(0, 200);
+  if (!open.length) return failed ? {text: `${failed}개 못 보냄`, percent: 0, failed, name: '', retry} : null;
   const since = open.map(j => String(j.created_at || '')).sort()[0];
-  const batch = list.filter(j => String(j.created_at || '') >= since);
-  const ended = batch.filter(j => ['done', 'failed', 'skipped'].includes(j.status)).length;
-  const running = batch.find(j => j.status === 'running') || batch.find(jobActive);
-  const bytes = batch.reduce((n, j) => n + (Number(j.size_bytes) || 0), 0);
-  const sent = batch.reduce((n, j) => n + (j.status === 'done' ? Number(j.size_bytes) || 0 : Number(j.sent_bytes) || 0), 0);
-  const percent = bytes > 0 ? Math.min(100, Math.floor(sent / bytes * 100)) : xferPercent(ended, batch.length);
-  if (!running) return {text: `${open.length}개 멈춤`, percent, failed, name: '', paused: true};
-  return {text: `${Math.min(batch.length, ended + 1)}/${batch.length} 보내는 중`, percent, failed, name: running.name};
+  const mine = list.filter(j => String(j.created_at || '') >= since);
+  const counted = batch && Number.isSafeInteger(batch.total) && Number.isSafeInteger(batch.ended) && batch.total >= Math.max(mine.length, batch.ended);
+  const total = counted ? batch.total : mine.length;
+  const ended = counted ? batch.ended : mine.filter(j => ['done', 'failed', 'skipped'].includes(j.status)).length;
+  const running = mine.find(j => j.status === 'running') || mine.find(jobActive);
+  const bytes = mine.reduce((n, j) => n + (Number(j.size_bytes) || 0), 0);
+  const sent = mine.reduce((n, j) => n + (j.status === 'done' ? Number(j.size_bytes) || 0 : Number(j.sent_bytes) || 0), 0);
+  const percent = !counted && bytes > 0 ? Math.min(100, Math.floor(sent / bytes * 100)) : xferPercent(ended, total);
+  if (!running) return {text: `${counted ? total - ended : open.length}개 멈춤`, percent, failed, name: '', paused: true, retry};
+  return {text: `${Math.min(total, ended + 1)}/${total} 보내는 중`, percent, failed, name: running.name, retry: []};
 }
 // 목록 머리: '전송 · 2/5'.
-export function jobsTitle(jobs) {
-  const s = jobStrip(jobs);
+export function jobsTitle(jobs, batch = null) {
+  const s = jobStrip(jobs, batch);
   const m = s && /^(\d+\/\d+)/.exec(s.text);
   return m ? `전송 · ${m[1]}` : '전송';
 }
-// 줄 단추: 기다림·보내는 중 = [멈춤], 멈춤 = [이어 하기], 실패 = [다시]. 기기가 낀 줄(origin device)은 그 기기 화면이 잇는다(서버는 잇지 않음).
+// 줄 단추: 기다림·보내는 중 = [멈춤], 멈춤 = [이어 하기], 실패 = [다시]. 기기가 낀 줄(origin device)은 이 탭이 올리는 동안의 [멈춤]만 —
+//   FILES-전송취소 2026-11-29 사용자 결정 "걍 없애"([이어 업로드] 없앰), FILES-기기멈춤줄없앰 2026-11-30(멈춘 기기 줄은 목록에 남기지 않음, deviceStalled).
 export function jobAction(j) {
   if (!j) return '';
   if (jobActive(j)) return 'pause';
-  // 올리기(2-④): 멈춤·실패는 이 기기가 같은 파일로 잇는다([이어 올리기]).
-  if (j.origin === 'device') return j.status === 'paused' || j.status === 'failed' ? 'reup' : '';
+  if (j.origin === 'device') return '';
   if (j.status === 'paused') return 'resume';
   if (j.status === 'failed') return 'retry';
   return '';
 }
-// 노트북·PC(H-6): 기기가 낀 전송(origin device — PC에서 올리기, 2-④)은 화면을 닫으면 '일시 정지'로 남고 다시 열면 남은 조각부터.
-//   다시 열었을 때 그 줄을 어떻게 볼지: 보내는 중이었던 것은 멈춤으로(이 기기가 다시 시작해야 함), 나머지는 그대로.
-export const deviceJobOnReopen = j => j && j.origin === 'device' && jobActive(j) ? {...j, status: 'paused'} : j;
+// FILES-전송취소: 줄 [취소] — 클라우드 사이(서버가 잇는) 멈춤·실패 줄만. 보내는 중·기다림은 먼저 [멈춤].
+//   기기 줄은 [취소]가 없다(FILES-기기멈춤줄없앰 — 멈추면 목록에서 빠진다).
+export const jobCancelable = j => !!j && j.origin !== 'device' && (j.status === 'paused' || j.status === 'failed');
+// 머리 '멈춘 것 모두 취소'가 보낼 줄 id(화면에 멈춤·실패로 보이는 클라우드 사이 줄만).
+export const jobsToCancel = jobs => (jobs || []).filter(jobCancelable).map(j => j.id);
+// 서버가 끝낸(취소한) 줄을 목록에서 뺀다.
+export function dropJobs(jobs, ids) {
+  const gone = new Set(ids || []);
+  return gone.size ? (jobs || []).filter(j => !gone.has(j?.id)) : (jobs || []);
+}
+// FILES-기기멈춤줄없앰(2026-11-30 사용자 결정 "파일을 다시 선택하는 방식이면은 의미가 없다"): 기기에서 올리던 줄(origin device)은
+//   올리던 화면(탭)이 쥔 파일로만 이어 갈 수 있다. 이 탭이 쥐고 있지 않은 기기 줄(ours=false)은 전송 목록·아래 전송 줄에 두지 않는다.
+//   'drop' = 멈춤·실패(서버가 멈췄다고 정한 줄) — 서버에 끝냄(job_cancel, 그 사람·그 작업공간 줄만)을 보내고 목록에서 뺀다(한 번만 알림).
+//   'hide' = 기다림·보내는 중 — 다른 탭이 아직 올리는 중일 수 있어 끝내지 않고 보이지만 않는다
+//     (화면이 닫혔으면 서버 job_list가 3분 뒤 멈춤으로 바꾸고, 그때 'drop').
+//   '' = 그대로(이 탭이 올리는 줄·끝난 줄·클라우드 사이 줄).
+export function deviceStalled(j, ours) {
+  if (!j || j.origin !== 'device' || ours) return '';
+  if (j.status === 'paused' || j.status === 'failed') return 'drop';
+  return jobActive(j) ? 'hide' : '';
+}
+export const deviceDroppedText = n => `올리다 멈춘 ${n}개는 목록에서 뺐어요`;
+export const DEVICE_DROPPED_NOTE = '다시 올리려면 파일을 다시 선택해 주세요';
 // 서버 목록을 새것 → 옛것 순서로(서버도 같은 순서로 준다). 같은 id는 새 줄이 이긴다.
 export function mergeJobs(old, fresh) {
   const m = new Map((old || []).map(j => [j.id, j]));
@@ -616,9 +647,7 @@ export function newlyDone(old, fresh) {
 // 서버(Edge upload_open)가 받을 클라우드의 이어 올리기 자리를 열어 주고 브라우저가 그 자리로 5MB씩 직접 보낸다(파일이 서버를 거치지 않음).
 export const UPLOAD_MAX = 200;                              // 한 번에 올리는 파일 수(고르기 상한과 같음)
 export const UPLOAD_MAX_BYTES = 2 * 1024 * 1024 * 1024;     // 한 파일 2GB까지(H-4 추천 상한, 서버도 같음)
-export const UPLOAD_BIG_HOW = '이 기기가 5MB씩 올려요. 화면을 닫으면 멈추고, 다시 열어 같은 파일을 선택하면 남은 조각부터 올려요.';
-// 브라우저 제약(H-6): 다시 연 화면은 파일을 기억하지 못한다.
-export const UPLOAD_REOPEN_TEXT = '브라우저는 화면을 닫으면 파일을 잊어요. 같은 파일을 다시 선택하면 남은 조각부터 올려요.';
+export const UPLOAD_BIG_HOW = '이 기기가 5MB씩 올려요. 화면을 닫으면 멈추고, 멈춘 줄은 전송 목록에서 [취소]로 끝내요.';
 export const upDropText = name => `여기 놓으면 ${name || '이 폴더'}에 업로드`;
 export const upStartText = n => `${n}개 업로드 시작 · 아래 전송 줄을 누르면 목록`;
 // 고른 파일({name,size}) 거르기: 이름 규칙(공용 checkFileBase는 화면이 넘김)·2GB·수 상한. {ok, blocked:[{file, reason}], reason}.
@@ -641,17 +670,10 @@ export function upSameName(files, destRows) {
   const names = new Set((destRows || []).filter(d => d && !d.trashed).map(d => String(d.name).toLowerCase()));
   return (files || []).filter(f => f && names.has(String(f.name).toLowerCase()));
 }
-// 이어 올리기: 다시 고른 파일이 그 줄과 같은가(이름·크기 — 서버도 다시 본다).
-export const sameUpFile = (j, f) => !!j && !!f && String(f.name) === String(j.name) && Number(f.size) === Number(j.size_bytes);
 // 이어 올릴 조각: [start, end) — 끝 조각은 짧다. size 0이면 없음.
 export function upPiece(offset, size, chunk) {
   if (!(size > offset) || !(chunk > 0)) return null;
   return {start: offset, end: Math.min(size, offset + chunk)};
-}
-// 기기 줄 아래 작은 글 덧붙임: 이 화면이 그 파일을 쥐고 있지 않으면 다시 고르라는 한 줄.
-export function deviceHint(j, hasFile) {
-  if (!j || j.origin !== 'device' || hasFile) return '';
-  return j.status === 'paused' || j.status === 'failed' ? '이어 올리려면 같은 파일을 다시 선택해 주세요' : '';
 }
 // 클라우드가 마지막 조각 응답으로 준 새 파일 id(원드라이브 id·구글 id). 모양이 다르면 null(서버가 이름으로 찾음).
 export function upResultId(d) {
@@ -678,7 +700,11 @@ export function applyStars(rows, source, ids, on) {
 // 펼친 폴더 안에는 하위 폴더 → 그 폴더 파일(처음 limit개 + {type:'more'} 줄). 상자 맨 위(저장소 뿌리)의 파일도 같은 규칙으로 맨 끝에.
 // children·files: Map(folderKey → 폴더 줄·파일 줄 목록, 읽기 전이면 없음). open: 펼친 폴더 열쇠. more: 'n개 더 보기'를 누른 폴더 열쇠.
 // LIB-사진숨김(S60-10): isPhoto를 주면 그 폴더 사진은 파일 줄에서 빼고(처음 n개·'더 보기'도 사진 뺀 줄 기준) 맨 끝에 {type:'photos', rows} 한 줄.
-export function boxRows({source, children = new Map(), files = new Map(), open = new Set(), more = new Set(), order = (s, rows) => rows, limit = 5, isPhoto = null} = {}) {
+// FILES-폰목록전부: pending(폴더 열쇠) = 아직 안 받은 줄 수(이 폰 폴더는 쪽으로 받는다). 받은 파일 줄이 다 보일 때(처음 n개로 접히지 않았을 때)
+// 그 폴더 맨 끝에 {type:'pending', rest} 한 줄 — 화면이 그 줄('n개 더 보기')에 닿으면 다음 쪽을 받는다. rest가 숫자가 아니면(옛 앱 안내 등) 화면이 그 줄을 정한다.
+// FILES-빈폴더줄(S70-70): loading이면 펼쳤는데 아직 못 읽은 폴더 안에 {type:'wait'}(뼈대 줄), failed(folderKey 묶음)에 든 폴더는 {type:'fail'}(불러오지 못했어요 [다시]).
+// '빈 폴더'({type:'empty'})는 다 읽었고 정말 비었을 때만 — 셋은 섞이지 않는다.
+export function boxRows({source, children = new Map(), files = new Map(), open = new Set(), more = new Set(), order = (s, rows) => rows, limit = 5, isPhoto = null, pending = null, loading = false, failed = new Set()} = {}) {
   const out = [];
   const fileRows = (parent, depth) => {
     const key = folderKey(source, parent), all = files.get(key) || [], cap = more.has(key) ? Infinity : limit;
@@ -686,6 +712,8 @@ export function boxRows({source, children = new Map(), files = new Map(), open =
     for (const r of list.slice(0, cap)) out.push({type: 'file', source, row: r, key: source + ':' + r.item_id, parent: key, depth});
     if (list.length > cap) out.push({type: 'more', source, key, parent: key, depth, rest: list.length - cap});
     if (photos.length) out.push({type: 'photos', source, key, parent: key, depth, rows: photos});
+    const rest = list.length > cap ? 0 : pending?.(key) || 0;
+    if (rest) out.push({type: 'pending', source, key, parent: key, depth, rest});
   };
   const walk = (parent, depth) => {
     if (depth > 40) return;
@@ -697,6 +725,7 @@ export function boxRows({source, children = new Map(), files = new Map(), open =
       if (o) { walk(f.item_id, depth + 1); fileRows(f.item_id, depth + 1); }
       // UI-폴더이름펼치기(명진 11/24 18:09): 펼친 빈 폴더는 안에 '빈 폴더' 한 줄(누르면 들어가지 않고 그 자리에서 펼쳐 보인다).
       if (o && known && !has) out.push({type: 'empty', source, key, parent: key, depth: depth + 1});
+      else if (o && !known && (loading || failed.has(key))) out.push({type: failed.has(key) ? 'fail' : 'wait', source, key, parent: key, depth: depth + 1});
     }
   };
   walk(null, 0);

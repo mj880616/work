@@ -217,7 +217,9 @@ public class TileArtTests
         if (!string.IsNullOrEmpty(shots))
         {
             Directory.CreateDirectory(shots);
-            foreach (var (look, name) in new[] { (new TileLook(false, false), "normal"), (new TileLook(true, false), "drag"), (new TileLook(false, true), "busy") })
+            foreach (var (look, name) in new[] { (new TileLook(false, false), "normal"), (new TileLook(true, false), "drag"), (new TileLook(false, true), "busy"),
+                         (new TileLook(true, false, DropDest.Note, "잡동사니"), "slots-note"), (new TileLook(true, false, DropDest.Junk, "잡동사니"), "slots-junk"),
+                         (new TileLook(true, false, DropDest.Forget, "잡동사니"), "slots-forget") })
             {
                 using var shot = TileArt.Render(new Size(w, h), dpi, look);
                 using var onDesk = new Bitmap(w + 40, h + 40);
@@ -229,5 +231,35 @@ public class TileArtTests
                 onDesk.Save(Path.Combine(shots, $"tile-{dpi * 100 / 96}pct-{w}x{h}-{name}.png"), ImageFormat.Png);
             }
         }
+    }
+
+    // PC-끌어놓기세칸: while a drag is over the tile it shows three rows; only the row under the mouse is charcoal.
+    [Theory]
+    [MemberData(nameof(Scales))]
+    public void A_drag_shows_three_rows_with_the_row_under_the_mouse_highlighted(int dpi, int w, int h)
+    {
+        foreach (var hover in DropSlots.Order)
+        {
+            using var picture = TileArt.Render(new Size(w, h), dpi, new TileLook(true, false, hover, "잡동사니"));
+            var x = TileArt.Margin(dpi) + Math.Max(3, w / 20); // left of the centred word, inside the card
+            foreach (var row in DropSlots.Order)
+            {
+                var (top, height) = DropSlots.Row(row, h);
+                var c = picture.GetPixel(x, top + height / 2);
+                Assert.Equal(255, c.A);
+                var expected = row == hover ? TileArt.Navy : TileArt.Paper;
+                Assert.True(Math.Abs(c.R - expected.R) + Math.Abs(c.G - expected.G) + Math.Abs(c.B - expected.B) < 12,
+                    $"{dpi} dpi {w}x{h}: row {row} with {hover} under the mouse is {c}");
+            }
+        }
+    }
+
+    [Fact]
+    public void Without_a_drag_or_while_busy_there_are_no_rows()
+    {
+        Assert.False(new TileLook(false, false, DropDest.Note).Split);
+        Assert.False(new TileLook(true, true, DropDest.Note).Split);
+        Assert.False(new TileLook(true, false).Split);
+        Assert.True(new TileLook(true, false, DropDest.Junk).Split);
     }
 }

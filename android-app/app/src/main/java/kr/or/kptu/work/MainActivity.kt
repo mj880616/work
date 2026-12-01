@@ -269,6 +269,8 @@ class MainActivity : ComponentActivity() {
         RecordHub.changed = { AppUpdater.poke(applicationContext) }
         AppUpdater.listener = updateListener
         BackUpload.listener = upListener
+        // S73-132 PHOTO-찾는말 ④: 폰 사진 찾는 말 만들기(기본 켬) 주기 작업을 맞춘다(켜져 있으면 걸고, 꺼져 있으면 지움).
+        WidgetGuard.run { PhotoWords.sync(applicationContext) }
 
         // targetSdk 35부터 화면 끝까지 그린다. 바 자리는 앱이 비우고 웹 바탕색으로 칠한다.
         WindowCompat.setDecorFitsSystemWindows(window, false)
@@ -351,6 +353,7 @@ class MainActivity : ComponentActivity() {
                 else if (data == "pull:on" || data == "pull:off") pullOn = data == "pull:on"
                 else if (data.startsWith("reopen:")) onReopenMessage(data, reply)
                 else if (data.startsWith("update:")) onUpdateMessage(data, reply)
+                else if (data.startsWith("words:")) onPhotoWordsMessage(data, reply)
             }
         }
 
@@ -742,6 +745,30 @@ class MainActivity : ComponentActivity() {
                 }.apply { isDaemon = true }.start()
             }
         }
+    }
+
+    /**
+     * S73-132: 내 프로필 '폰 사진 찾는 말 만들기' 줄(app/phone-photo-words-line.js)과 주고받는다. 허용 Origin 최상위 화면만 이 다리를 본다.
+     * words:state → 상태 글, words:on / words:off → 스위치를 바꾸고 상태 글. 상태 글에는 켬·준비·장수만 있다(사진·낱말 없음).
+     */
+    private fun onPhotoWordsMessage(data: String, reply: JavaScriptReplyProxy) {
+        val on = when (data) {
+            "words:state" -> null
+            "words:on" -> true
+            "words:off" -> false
+            else -> return
+        }
+        val app = applicationContext
+        Thread {
+            if (on != null && PhotoWords.available) WidgetGuard.run { PhotoWords.setOn(app, on) }
+            val text = WidgetGuard.get { PhotoWords.stateMessage(app) } ?: PhotoWordsRules.NONE_MESSAGE
+            runOnUiThread {
+                if (alive) try {
+                    reply.postMessage(text)
+                } catch (_: Exception) {
+                }
+            }
+        }.apply { isDaemon = true }.start()
     }
 
     private fun notifyWidgetStatus() {
@@ -1461,7 +1488,22 @@ class MainActivity : ComponentActivity() {
         val m = PhoneFilesRules.message(data) ?: return
         filesReply = reply
         when (m) {
-            PhoneFilesRules.Message.Hello -> postFiles(PhoneFiles.stateMessage())
+            PhoneFilesRules.Message.Hello -> {
+                postFiles(PhoneFiles.stateMessage())
+                // PHONE-폴더휴지통: 파일 화면을 열 때 30일 지난 앱 휴지통 칸을 비운다.
+                val app = applicationContext
+                PhoneFilesWrite.worker.execute { PhoneFilesWrite.sweep(app) }
+            }
+            PhoneFilesRules.Message.TrashList -> {
+                val app = applicationContext
+                PhoneFilesWrite.worker.execute {
+                    val text = try { PhoneFilesWrite.trashList(app) } catch (e: Exception) {
+                        PhoneFilesWrite.log("apptrash-list", e)
+                        PhoneAppTrash.listMessage(emptyList(), System.currentTimeMillis())
+                    }
+                    ui.post { if (alive) postFiles(text) }
+                }
+            }
             PhoneFilesRules.Message.Ask -> {
                 if (!PhoneFiles.can()) {
                     postFiles(PhoneFiles.stateMessage())
@@ -1499,6 +1541,35 @@ class MainActivity : ComponentActivity() {
                     PhoneFilesRules.doneMessage(true, "rename", PhoneFilesWrite.rename(app, w), 1)
                 } catch (e: Exception) {
                     PhoneFilesRules.doneMessage(false, "rename", error = code(e, "rename"))
+                })
+                is PhoneFilesRules.Write.Move -> answer(try {
+                    PhoneFilesRules.doneMessage(true, "move", PhoneFilesWrite.move(app, w), 1)
+                } catch (e: Exception) {
+                    PhoneFilesRules.doneMessage(false, "move", error = code(e, "move"))
+                })
+                is PhoneFilesRules.Write.Rmdir -> answer(try {
+                    val (gone, why) = PhoneFilesWrite.rmdir(w)
+                    PhoneFilesRules.doneMessage(gone > 0, "rmdir", count = gone, error = if (gone > 0) why else why.ifEmpty { "write" })
+                } catch (e: Exception) {
+                    PhoneFilesRules.doneMessage(false, "rmdir", error = code(e, "rmdir"))
+                })
+                is PhoneFilesRules.Write.AppTrash -> answer(try {
+                    val (ids, why) = PhoneFilesWrite.appTrash(app, w)
+                    PhoneFilesRules.doneMessage(ids.isNotEmpty(), "apptrash", count = ids.size, error = if (ids.isNotEmpty()) why else why.ifEmpty { "write" }, ids = ids)
+                } catch (e: Exception) {
+                    PhoneFilesRules.doneMessage(false, "apptrash", error = code(e, "apptrash"), ids = emptyList())
+                })
+                is PhoneFilesRules.Write.Restore -> answer(try {
+                    val (paths, why) = PhoneFilesWrite.restore(app, w)
+                    PhoneFilesRules.doneMessage(paths.isNotEmpty(), "restore", paths.firstOrNull(), paths.size, if (paths.isNotEmpty()) why else why.ifEmpty { "write" })
+                } catch (e: Exception) {
+                    PhoneFilesRules.doneMessage(false, "restore", error = code(e, "restore"))
+                })
+                is PhoneFilesRules.Write.Purge -> answer(try {
+                    val (n, why) = PhoneFilesWrite.purge(app, w)
+                    PhoneFilesRules.doneMessage(n > 0 || (w.all && why.isEmpty()), "purge", count = n, error = why)
+                } catch (e: Exception) {
+                    PhoneFilesRules.doneMessage(false, "purge", error = code(e, "purge"))
                 })
                 is PhoneFilesRules.Write.Trash -> try {
                     if (Build.VERSION.SDK_INT < 30) throw PhoneFilesWrite.Failed("unsupported")

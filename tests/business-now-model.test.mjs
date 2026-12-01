@@ -91,12 +91,13 @@ test('구조: 사업요약 칸은 지금 상황 표·사업 기록 표만 쓰고
   assert.doesNotMatch(data, /'progress'/); // 옮긴 줄(progress)은 SQL만
   // 전환 주 앞 주는 옛 임시저장 읽기만, 전환 주부터 지금 상황.
   assert.match(table, /const fresh=isWeek\(from,to\)&&!kit\.NM\.isOldWeek\(from\);/);
-  assert.match(table, /if\(state\.now\)return saveNowEdit\(ed,field,ref\);/);
+  // WEEKLY-화면정돈 ②: 묶음 칸(사업영역 자기 칸 + 세부 과제 칸)은 칸 전체 글상자 저장(saveAreaCell), 그 밖은 칸 하나(saveNowEdit) — 둘 다 지금 상황 표만.
+  assert.match(table, /if\(state\.now\)return ed\.kind==='progress'&&state\.groupRefs\?\.get\(ed\.row\)\?saveAreaCell\(ed,field\):saveNowEdit\(ed,field,ref\);/);
   // 업데이트 [사업]: 확정 연결이 된 뒤 같은 저장에서 사업 기록 한 줄(source_kind update, 원래 메모 id).
   assert.match(upd, /if \(!linkError\) await addBusinessRecord\(note, list, text, rt\);/);
   assert.match(upd, /source_kind:'update', source_id:note\.id/);
-  // 소식 [사업]: 사업 기록 한 줄(source_kind memorable).
-  assert.match(forget, /saveBusinessRecord\(\{space_id: project\.id/);
+  // FORGET-참고함(2026-11-29 사용자 결정 "조직 사업 삭제 잘 안 씀"): 잊지 말기 줄의 [사업]은 없앴다 — 잊지 말기는 사업 기록을 쓰지 않는다.
+  assert.doesNotMatch(forget, /saveBusinessRecord|business-now-data/);
   // 주 경계·전환 주는 조직보고 창 규칙 하나(새로 계산하지 않음).
   assert.match(read('app/business-now-model.mjs'), /from '\.\/record-window-model\.mjs'/);
 });

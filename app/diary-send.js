@@ -148,7 +148,7 @@ export async function askSendToDiary(anchor, id, {rt = window.KPTURuntime, kind 
   let row;
   try { row = await readSendRecord(id, rt); } catch { notify('기록을 읽지 못했어요. 다시 눌러 주세요.', {error:true}); return {status:'failed'}; }
   if (!row) { notify('기록을 찾지 못했어요. 다시 불러와 주세요.', {error:true}); return {status:'missing'}; }
-  const what = row.kind === 'note' ? '노트' : '업데이트';
+  const what = row.kind === 'note' ? '노트' : '잊지 말기';
   const day = await askDate(anchor, {text:'어느 날 하루 기록으로 보낼까요?', value:recordDay(row), ok:'보내기',
     note:`그날 하루 기록 끝에 글·사진을 더하고, 이 ${what}는 휴지통으로 가요(30일 안에 되살리기).`});
   if (!day || !isCurrent()) return {status:'cancelled'};

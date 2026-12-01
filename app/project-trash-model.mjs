@@ -6,7 +6,7 @@ import {word as brandWord} from './brand/brand.mjs';
 export const TRASH_KIND = 'project';
 export const TRASH_KINDS = Object.freeze(['project', 'organization', 'report', 'library_folder', 'note', 'share_page']);
 // 종류 이름(화면 글). 사업 보고는 화면 어디서나 '사업 보고'라고 부른다.
-export const TRASH_KIND_LABEL = Object.freeze({project: brandWord('사업영역'), organization: brandWord('담당조직'), report: brandWord('사업 보고'), library_folder: '자료실 폴더', note: '노트·업데이트', share_page: '공유 페이지'});
+export const TRASH_KIND_LABEL = Object.freeze({project: brandWord('사업영역'), organization: brandWord('담당조직'), report: brandWord('사업 보고'), library_folder: '업무 자료 폴더', note: '노트·잊지 말기', share_page: '공유 페이지'});
 
 // 판정은 목록 호출 결과 하나로 한다. ready = 목록을 받음(함수가 있음), missing = 함수 없음(DB 미적용), failed = 그 밖의 실패.
 export const TRASH_STATE = Object.freeze({ UNKNOWN: 'unknown', READY: 'ready', MISSING: 'missing', FAILED: 'failed' });
@@ -36,9 +36,9 @@ function reportTitle(row) {
 
 // 노트·업데이트 줄 이름: 제목, 없으면 본문 앞부분 미리보기, 둘 다 없으면 안내 이름.
 function noteTitle(row) {
-  return String(row.title || '').trim() || String(row.preview || '').trim() || (row.note_kind === 'note' ? '이름 없는 노트' : '내용 없는 업데이트');
+  return String(row.title || '').trim() || String(row.preview || '').trim() || (row.note_kind === 'note' ? '이름 없는 노트' : '내용 없는 글');
 }
-export const noteKindWord = (noteKind) => (noteKind === 'note' ? '노트' : '업데이트');
+export const noteKindWord = (noteKind) => (noteKind === 'note' ? '노트' : '잊지 말기');
 // 공유 페이지: 휴지통에 넣기 전 상태(초안·게시·보관) 이름. 모르는 값은 빈 글(표시 안 함).
 export const sharePrevWord = (prev) => (prev === 'published' ? '게시 중이던 페이지' : prev === 'archived' ? '보관함에 있던 페이지' : prev === 'draft' ? '초안' : '');
 
@@ -113,7 +113,7 @@ export function otherDeleteText(kind, name, detail = null) {
   if (kind === 'library_folder') {
     const inside = [detail?.folders ? `아래 폴더 ${detail.folders}개` : '', detail?.files ? `자료 ${detail.files}개` : ''].filter(Boolean).join('·');
     return {
-      confirm: `${q}폴더를 휴지통으로 옮길까요?${inside ? `\n${inside}도 함께 들어가고, 자료는 자료실 목록에서 함께 숨습니다.` : ''}\n자료와 Drive 파일은 삭제되지 않고, 휴지통에서 되돌리면 원래 자리로 돌아옵니다.`,
+      confirm: `${q}폴더를 휴지통으로 옮길까요?${inside ? `\n${inside}도 함께 들어가고, 자료는 업무 자료 목록에서 함께 숨습니다.` : ''}\n자료와 Drive 파일은 삭제되지 않고, 휴지통에서 되돌리면 원래 자리로 돌아옵니다.`,
       moved: '폴더를 휴지통으로 옮겼습니다.',
     };
   }

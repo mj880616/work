@@ -10,7 +10,7 @@
       "buttonHeight": 0
     },
     "app/base-ui.css": {
-      "fontSize": 56,
+      "fontSize": 55,
       "buttonHeight": 11
     },
     "app/basket-picker.css": {
@@ -18,11 +18,11 @@
       "buttonHeight": 0
     },
     "app/basket.css": {
-      "fontSize": 73,
+      "fontSize": 72,
       "buttonHeight": 4
     },
     "app/biz-summary.css": {
-      "fontSize": 7,
+      "fontSize": 4,
       "buttonHeight": 0
     },
     "app/brief-room.css": {
@@ -70,7 +70,7 @@
       "buttonHeight": 0
     },
     "app/files.css": {
-      "fontSize": 47,
+      "fontSize": 45,
       "buttonHeight": 2
     },
     "app/filter-chips.css": {
@@ -95,22 +95,22 @@
     },
     "app/google-tasks.css": {
       "fontSize": 23,
-      "buttonHeight": 5
+      "buttonHeight": 3
     },
     "app/help.css": {
       "fontSize": 0,
       "buttonHeight": 1
     },
     "app/home-quick.css": {
-      "fontSize": 15,
-      "buttonHeight": 3
+      "fontSize": 13,
+      "buttonHeight": 1
     },
     "app/hwp-lab.css": {
       "fontSize": 1,
       "buttonHeight": 0
     },
     "app/journal.css": {
-      "fontSize": 12,
+      "fontSize": 1,
       "buttonHeight": 2
     },
     "app/library-upload.css": {
@@ -142,7 +142,7 @@
       "buttonHeight": 6
     },
     "app/memo-thread.css": {
-      "fontSize": 7,
+      "fontSize": 5,
       "buttonHeight": 0
     },
     "app/news-clipping.css": {
@@ -150,7 +150,7 @@
       "buttonHeight": 0
     },
     "app/news-mark-rows.css": {
-      "fontSize": 14,
+      "fontSize": 13,
       "buttonHeight": 1
     },
     "app/notice-bar.css": {
@@ -158,8 +158,8 @@
       "buttonHeight": 1
     },
     "app/now.css": {
-      "fontSize": 34,
-      "buttonHeight": 2
+      "fontSize": 31,
+      "buttonHeight": 1
     },
     "app/od-link.css": {
       "fontSize": 4,
@@ -186,10 +186,6 @@
       "buttonHeight": 3
     },
     "app/record-sheet.css": {
-      "fontSize": 1,
-      "buttonHeight": 0
-    },
-    "app/row-swipe.css": {
       "fontSize": 1,
       "buttonHeight": 0
     },

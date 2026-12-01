@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {treeMenuItems} from '../app/files-tree-menu.mjs';
+import {treeMenuItems, fileInfoLine} from '../app/files-tree-menu.mjs';
 import {rowMenuHtml} from '../app/row-menu.js';
 
 const ids = (row, opt) => treeMenuItems(row, opt).map(x => x.id);
@@ -12,8 +12,8 @@ test('S51-22 나무 ⋯ 메뉴: 클라우드 파일·폴더는 예전 고르기 
   assert.deepEqual(ids({source: 'od', is_folder: false}), ['open', 'tolib', 'copy', 'move', 'rename', 'star', 'trash']);
   assert.deepEqual(ids({source: 'gd', is_folder: false, starred: true}), ['open', 'tolib', 'copy', 'move', 'rename', 'unstar', 'trash']);
   assert.deepEqual(ids({source: 'gd', is_folder: false, library_doc_id: 'd1'}), ['open', 'libview', 'copy', 'move', 'rename', 'star', 'trash']);
-  assert.equal(treeMenuItems({source: 'gd'}).find(x => x.id === 'tolib').label, '자료실로 보내기');
-  assert.equal(treeMenuItems({source: 'gd', library_doc_id: 'd1'}).find(x => x.id === 'libview').label, '자료실에서 보기');
+  assert.equal(treeMenuItems({source: 'gd'}).find(x => x.id === 'tolib').label, '업무 자료로 보내기');
+  assert.equal(treeMenuItems({source: 'gd', library_doc_id: 'd1'}).find(x => x.id === 'libview').label, '업무 자료에서 보기');
   // S51-31: 세 묶음 — 올리기·복사·옮기기·이름 바꾸기 | 별표·색·위로·아래로 | 휴지통.
   // S53-8 ②: 클라우드 폴더도 [자료실로 보내기](폴더째, 안의 파일).
   assert.deepEqual(ids({source: 'od', is_folder: true}, {sibIndex: 1, sibCount: 3}), ['only', 'mkdir', 'upload', 'tolib', 'copy', 'move', 'rename', 'star', 'color', 'up', 'down', 'trash']);
@@ -157,4 +157,34 @@ test('detail: 클라우드 파일 [열기] 다음 [새 창에서 열기][받기]
   const labels = treeMenuItems(od, {detail: true, share: true}).map(x => x.label);
   assert.deepEqual(labels.slice(0, 4), ['열기', '새 창에서 열기', '받기', '공유']);
   assert.deepEqual(treeMenuItems({source: 'pc', is_folder: false, parent_id: 'C:\\'}, {detail: true}).map(x => x.label).slice(0, 3), ['열기', '이 PC에서 열기', '탐색기에서 위치']);
+});
+
+// S73-121 FILES-누르면열기(명진 11/30 "옆에 ...도 있으니 아예 저런게 안떴으면 함"): 덮는 상세 창을 없앴다 — 창에 있던 동작이 모두 ⋯ 메뉴에 있고,
+// 정보(위치 · 크기 · 바뀐 날)는 메뉴 맨 위 회색 한 줄. 상세 창이 없는 곳(direct)은 [열기]가 곧 새 창·이 PC에서 열기라 되풀이하지 않는다.
+test('S73-121 direct: 상세 창에 있던 동작(열기·받기·공유·업무 자료로·이름·복사·옮기기·휴지통·별표)이 모두 메뉴에, [새 창에서 열기]·[이 PC에서 열기]는 빠짐', () => {
+  const opt = {detail: true, direct: true, share: true};
+  assert.deepEqual(ids({source: 'od', is_folder: false}, opt), ['open', 'save', 'share', 'tolib', 'copy', 'move', 'rename', 'star', 'trash']);
+  assert.deepEqual(ids({source: 'gd', is_folder: false, starred: true}, opt), ['open', 'save', 'share', 'tolib', 'copy', 'move', 'rename', 'unstar', 'trash']);
+  assert.deepEqual(ids({source: 'gd', is_folder: false, library_doc_id: 'd1'}, opt), ['open', 'save', 'share', 'libview', 'copy', 'move', 'rename', 'star', 'trash']);
+  assert.deepEqual(ids({source: 'ph', is_folder: false}, {...opt, phoneWrite: true}), ['open', 'save', 'share', 'tolib', 'copy', 'move', 'rename', 'trash']);
+  assert.deepEqual(ids({source: 'ph', is_folder: false}, opt), ['open', 'save', 'share', 'tolib', 'tocloud', 'trash']);
+  assert.deepEqual(ids({source: 'pc', is_folder: false, parent_id: 'C:\\'}, {...opt, pcWrite: true, pcEdit: true}), ['open', 'reveal', 'tolib', 'copy', 'move', 'rename', 'trash']);
+  // 폴더 줄은 그대로.
+  assert.deepEqual(ids({source: 'od', is_folder: true}, opt), ids({source: 'od', is_folder: true}, {}));
+});
+
+test('S73-121 정보 한 줄: 위치 · 크기 · 바뀐 날, 모르는 값(—)은 뺀다 · 메뉴 머리 아래 회색 줄', () => {
+  assert.equal(fileInfoLine({where: '원드라이브 › 문서', size: '1.2MB', time: '2026-11-30 09:12'}), '원드라이브 › 문서 · 1.2MB · 2026-11-30 09:12');
+  assert.equal(fileInfoLine({where: '이 폰 › Download', size: '—', time: '—'}), '이 폰 › Download');
+  assert.equal(fileInfoLine({}), '');
+  const html = rowMenuHtml({title: '가짜.pdf', info: '원드라이브 · 1MB', items: [{id: 'open', label: '열기'}]});
+  assert.ok(html.indexOf('row-menu-info') > html.indexOf('가짜.pdf') && html.indexOf('row-menu-info') < html.indexOf('data-row-item'), html);
+  assert.ok(!rowMenuHtml({items: [{id: 'open', label: '열기'}]}).includes('row-menu-info'));
+  assert.match(read('app/od-link.css'), /\.row-menu \.row-menu-title:has\(\+ \.row-menu-info\)/);
+});
+
+test('S73-121 상세 창 동작 줄 코드는 지웠다(숨김 아님): 덮는 칸에 [열기]·[받기]·휴지통 단추를 그리지 않는다', () => {
+  const src = read('app/files.js');
+  for (const gone of ['previewActsHtml', 'data-fx-open>', 'data-fx-down>', 'data-fx-trash-one', 'data-fx-tolib-one', 'data-fx-copy-one', 'data-fx-cut-one', 'data-fx-rename-one', 'menuDetail']) assert.ok(!src.includes(gone), gone);
+  assert.ok(!read('app/files.css').includes('.fx-pv-acts'));
 });

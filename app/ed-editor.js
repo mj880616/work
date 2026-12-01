@@ -48,6 +48,8 @@
 // the box first (that ends the composition), then runs and puts focus back.
 import {mountBlocks, gripIcon, phoneTouchMedia} from './ed-blocks.js';
 import {mountGtasks, gtaskDedupe} from './ed-gtasks.js';
+// FIX-main시험(이슈 3284): 편집기가 화면에 뜬 뒤 늦게 불러오면 그 사이 친 '[['를 놓친다 — 편집기와 함께 불러온다.
+import {mountNoteLink} from './ed-note-link.js';
 import {TEXT_STYLES, DEFAULT_BODY, BODY_STYLES, TEXT_COLORS, HIGHLIGHTS, LIMITS, PHOTO_ROW_MAX, fileSizeText, cleanDoc, emptyDoc, safeHref, nextCircled, CHECK_MARKER,
   circled, widthsOfRow, tableLayout, scaleWidths, stepWidths, evenWidths, BULLET_MARKERS, ORDER_MARKERS, autoMarker, bulletGlyph, orderedLabel} from './ed-schema.mjs';
 import {looksLikeMarkdown} from './note-markdown.mjs';
@@ -295,6 +297,8 @@ const toolIcon = key => {
   for (const [tag, attrs] of ICON_PATHS[key]) svg.append(svgEl(tag, attrs));
   return svg;
 };
+// NOTE-인용해서쓰기: a right click on chosen letters opens [인용] only wider than a phone (a phone keeps its own long-press menu).
+const WIDE_PC = typeof matchMedia === 'function' ? matchMedia('(min-width: 761px)') : {matches: true};
 // A 정렬 icon: four lines, each as long and as far over as the alignment puts it.
 const ALIGN_LINES = {left: [[1, 13], [1, 9], [1, 13], [1, 7]], center: [[1, 13], [3, 11], [1, 13], [4, 10]], right: [[1, 13], [5, 13], [1, 13], [7, 13]], justify: [[1, 13], [1, 13], [1, 13], [1, 13]]};
 const alignIcon = v => { const svg = svgEl('svg', {viewBox: '0 0 14 12', width: '14', height: '12', 'aria-hidden': 'true', focusable: 'false'}); ALIGN_LINES[v].forEach(([a, b], i) => svg.append(svgEl('path', {d: `M${a} ${1.5 + i * 3}H${b}`, stroke: 'currentColor', 'stroke-width': '1.3', 'stroke-linecap': 'round'}))); return svg; };
@@ -325,7 +329,12 @@ const alignIcon = v => { const svg = svgEl('svg', {viewBox: '0 0 14 12', width: 
 //   row. on = start with it on; onToggle is told when the switch is pressed (the opener keeps the choice on the server). Off = the plain text.
 // slash: '/' on an empty line opens the list of blocks to put in (default: where shortcuts are on — notes and their big window).
 // forms: S71-65 — null, or {pick(anchor)}: [넣기 ▾] › [서식] calls pick with the [넣기 ▾] button (the opener puts the chosen form in).
-export async function createDocEditor({host, value = null, onChange = null, label = '본문', placeholder = '', head = null, lead = null, photos = null, files = null, onFiles = null, onBox = null, shortcuts = false, lineWidth = false, blocks = null, slash = shortcuts, noteLinks = null, tasks = null, forms = null} = {}) {
+// READ-수정한창(2026-11-28 사용자 "문단별로 창을 구분하지 말고 걍 원문 전체를 노트처럼"): two options for an opener whose saved form holds
+// letters only (읽을 거리 원문: 문단·소제목·인용·사진 블록, now-detail.js):
+// pictures: null, or {url(src) -> Promise<address|null>} — photos already in the text are shown (read-only: no [사진] button, nothing new put in;
+//   a photo can still be chosen and removed). Ignored where photos is given (photos.url is used).
+// tools: false leaves the button row out (the letters are the whole edit; the notes it shows go above the text box). Default true.
+export async function createDocEditor({host, value = null, onChange = null, label = '본문', placeholder = '', head = null, lead = null, photos = null, files = null, onFiles = null, onBox = null, shortcuts = false, lineWidth = false, blocks = null, slash = shortcuts, noteLinks = null, tasks = null, forms = null, pictures = null, tools: showTools = true} = {}) {
   const pm = await loadEditorLib();
   const schema = buildSchema(pm);
   const N = schema.nodes, M = schema.marks;
@@ -481,6 +490,13 @@ export async function createDocEditor({host, value = null, onChange = null, labe
     const b = btn(text, {edColw: key}, aria); b.setAttribute('role', 'menuitem'); colRow.append(b);
   }
   ctx.append(colRow);
+  // NOTE-인용해서쓰기: chosen letters (a drag, Shift+arrows, a phone's long press) get a small menu right under them — [인용]. It sits
+  // under the letters because a phone's own cut/copy bar is above them. PC: a right click on the chosen letters puts it at the pointer
+  // (in a table cell the cell menu gets [인용] on top instead).
+  const qmenu = document.createElement('div');
+  qmenu.className = 'ed-ctx ed-qmenu'; qmenu.hidden = true; qmenu.setAttribute('role', 'menu'); qmenu.setAttribute('aria-label', '선택한 글 메뉴');
+  const qbtn = btn('인용', {edQuote: '1'}, '선택한 글 인용'); qbtn.setAttribute('role', 'menuitem'); qmenu.append(qbtn);
+  const ctxQuote = btn('인용', {edQuote: '1'}, '선택한 글 인용'); ctxQuote.setAttribute('role', 'menuitem'); ctxQuote.hidden = true; ctx.prepend(ctxQuote);
   const measure = document.createElement('div');
   measure.className = 'ed-doc ed-measure'; measure.setAttribute('aria-hidden', 'true');
   const band = document.createElement('div'); band.className = 'ed-stick';
@@ -488,8 +504,9 @@ export async function createDocEditor({host, value = null, onChange = null, labe
   // Moving a node takes the focus off it: the 제목 칸 the opener focused keeps it (with its cursor).
   const leadFocus = lead && lead.contains(document.activeElement) ? document.activeElement : null;
   const leadSel = leadFocus && 'selectionStart' in leadFocus ? [leadFocus.selectionStart, leadFocus.selectionEnd] : null;
-  band.append(...(lead ? [lead] : []), bar, ...(head ? [head] : []));
-  root.append(band, uploads, box, status, ctx, measure);
+  band.append(...(lead ? [lead] : []), ...(showTools ? [bar] : []), ...(head ? [head] : []));
+  if (!showTools) bar.removeChild(note);
+  root.append(band, ...(showTools ? [] : [note]), uploads, box, status, ctx, qmenu, measure);
   host.append(root);
   if (leadFocus?.isConnected) { leadFocus.focus({preventScroll: true}); if (leadSel) try { leadFocus.setSelectionRange(...leadSel); } catch {} }
 
@@ -852,7 +869,7 @@ export async function createDocEditor({host, value = null, onChange = null, labe
   if (fix) state = state.apply(fix.setMeta('addToHistory', false));
   if (!endsOpen(state.doc)) state = state.apply(state.tr.insert(state.doc.content.size, N.paragraph.create({style: DEFAULT_BODY})).setMeta('addToHistory', false));
 
-  let pendingPaste = null, pastingLetters = false, pointerHeld = false;
+  let pendingPaste = null, pastingLetters = false, pointerHeld = false, closeNext = false;
   // NOTE-붙여넣기문단사라짐: the paste being read (set by the paste event, before the reader; cleared by handlePaste).
   let outsidePaste = null;
   // The letters of a paste are only the names of the files that came with it (one per line, a path's last part counts).
@@ -947,7 +964,12 @@ export async function createDocEditor({host, value = null, onChange = null, labe
       },
       contextmenu(v, event) {
         const cell = event.target.closest?.('td,th');
+        // NOTE-인용해서쓰기: a PC right click on chosen letters (a phone's long press keeps the phone's own menu).
+        syncSelection();
+        const quoting = canQuote(v.state) && event.pointerType !== 'touch' && WIDE_PC.matches;
+        if (quoting && !(cell && v.dom.contains(cell))) { event.preventDefault(); openQuoteMenu(event.clientX, event.clientY); return true; }
         if (!cell || !v.dom.contains(cell)) return false;
+        if (quoting) { ctxQuote.hidden = false; event.preventDefault(); openCtx(event.clientX, event.clientY); return true; }
         const pos = v.posAtDOM(cell, 0);
         // Right click inside a chosen group of cells keeps the group (to merge them); elsewhere the cursor goes there.
         const sel = v.state.selection;
@@ -959,6 +981,8 @@ export async function createDocEditor({host, value = null, onChange = null, labe
       },
     },
     dispatchTransaction(tr) {
+      // NOTE-인용해서쓰기: the letters typed after [인용] are their own undo step (↶ once takes them, once more the quote).
+      if (closeNext && tr.docChanged) { closeNext = false; pm.closeHistory?.(tr); }
       const before = view.state.doc;
       const next = view.state.apply(tr);
       if (pendingPaste && tr.getMeta('paste') && tr.docChanged) {
@@ -1005,8 +1029,8 @@ export async function createDocEditor({host, value = null, onChange = null, labe
     gtaskPart = mountGtasks({view, N, provider: tasks, say: text => showNote(text), makeCheckList: () => setListStyle('bullet', CHECK_MARKER)});
   }
   // S69-98 NOTE-에버노트 ⑧ 노트 연결: '[[' → 노트 고르기 목록 → 그 노트 링크. 노트(noteLinks를 주는 곳)에만 붙는다.
+  // 편집기와 같은 차례에 붙는다(늦게 오는 모듈 없음): 보이는 순간부터 친 '[['가 목록을 연다.
   if (noteLinks) {
-    const {mountNoteLink} = await import('./ed-note-link.js');
     noteLinkPart = mountNoteLink({pm, view, schema, bar, noteLinks, changed: () => syncBox()});
   }
   // NOTE-글폭(S61-21): 글 줄 폭 묶음은 바로(.line-w), 손잡이는 부품을 불러온 뒤 붙인다(공유 페이지 편집기는 부르지 않음).
@@ -1103,6 +1127,34 @@ export async function createDocEditor({host, value = null, onChange = null, labe
     const st = view.state;
     if (inNode(st, N.blockquote) > 0) return pm.lift(st, view.dispatch);
     return pm.wrapIn(N.blockquote)(st, view.dispatch);
+  }
+  // NOTE-인용해서쓰기 (2026-11-28 사용자 "드래그 해 가지고 인용해 가지고 이 문장에 대한 코멘트를 그 아래에"): letters can be quoted when
+  // some are chosen (not a group of table cells, not only spaces).
+  function canQuote(st) {
+    const sel = st.selection;
+    return sel instanceof pm.TextSelection && !sel.empty && /\S/.test(st.doc.textBetween(sel.from, sel.to, '\n', ''));
+  }
+  // [인용]: the text stays as it is; right under the top-level block that holds the chosen letters (a table or code block: under it)
+  // go a quote (the chosen letters, one line each, letters only) and an empty line, and the cursor moves to that line. One undo step.
+  function quoteSelection() {
+    const st = view.state, sel = st.selection;
+    if (!canQuote(st)) return false;
+    const lines = st.doc.textBetween(sel.from, sel.to, '\n', '').split('\n').map(l => l.replace(/\s+$/, '')).filter(l => /\S/.test(l));
+    const para = text => N.paragraph.create({style: DEFAULT_BODY}, text ? schema.text(text) : null);
+    const quote = N.blockquote.create(null, lines.map(para));
+    // A drag over a whole line ends at the start of the next one: that next line holds no chosen letter.
+    const $from = sel.$from, $to = sel.$to;
+    let last = $to.index(0);
+    if (last > $from.index(0) && $to.parentOffset === 0) last--;
+    let at = 0;
+    for (let i = 0; i <= last; i++) at += st.doc.child(i).nodeSize;
+    const tr = st.tr;
+    if (pm.closeHistory) pm.closeHistory(tr);
+    tr.insert(at, [quote, para('')]);
+    tr.setSelection(pm.TextSelection.create(tr.doc, at + quote.nodeSize + 1)).scrollIntoView();
+    view.dispatch(tr);
+    closeNext = true;
+    return true;
   }
   // Puts a block at the cursor. A table gets the cursor in its first cell; after a rule the cursor goes to the paragraph
   // that follows (one is added when none does), so typing goes on below it.
@@ -1358,14 +1410,15 @@ export async function createDocEditor({host, value = null, onChange = null, labe
       dom.replaceChildren(mark);
       if (node.attrs.alt) { const cap = document.createElement('figcaption'); cap.className = 'ed-photo-cap'; cap.textContent = node.attrs.alt; dom.append(cap); }
     };
-    if (!src || !photos) { place(src ? '사진' : '사진 자리'); return {dom}; }
+    const shown = photos || pictures;
+    if (!src || !shown) { place(src ? '사진' : '사진 자리'); return {dom}; }
     // 공용 img-slot.js(PHOTO-못받은사진): 받는 동안 글자 없는 연한 회색 칸, 못 받으면 작은 ↻(누르면 그 사진만 다시).
     let gone = false;
     const bare = () => { place(''); dom.querySelector('.ed-photo-mark')?.remove(); };
     const fail = () => { if (gone) return; bare(); slotFailed(dom, load, 'photo'); };
     function load() {
       bare(); slotLoading(dom);
-      photos.url(src).then(address => {
+      shown.url(src).then(address => {
         if (gone) return;
         if (!address) return fail();
         const img = document.createElement('img');
@@ -1713,7 +1766,7 @@ export async function createDocEditor({host, value = null, onChange = null, labe
   // ED③-창: any open panel or the cell menu counts as a small box. Coalesced into one call per event so closing one box to open another
   // (a panel then the cell menu) reaches onBox as a single "open".
   let boxWas = false, boxQueued = false;
-  const boxOpen = () => !!openName || !ctx.hidden || !!blockPart?.isOpen() || !!noteLinkPart?.isOpen();
+  const boxOpen = () => !!openName || !ctx.hidden || !qmenu.hidden || !!blockPart?.isOpen() || !!noteLinkPart?.isOpen();
   const syncBox = () => {
     if (!onBox || boxQueued) return;
     boxQueued = true;
@@ -1756,20 +1809,81 @@ export async function createDocEditor({host, value = null, onChange = null, labe
   }
   function closeCtx(refocus = true) {
     if (ctx.hidden) return;
-    ctx.hidden = true;
+    ctx.hidden = true; ctxQuote.hidden = true;
     if (refocus) view.focus();
     ctxFrom = null;
     syncBox();
   }
   function closeBoxes() {
     if (!boxOpen()) return false;
-    closeCtx(false); closePanels(); blockPart?.close(); noteLinkPart?.close();
+    closeCtx(false); closeQuoteMenu(); closePanels(); blockPart?.close(); noteLinkPart?.close();
     return true;
   }
+  // ── chosen letters menu (NOTE-인용해서쓰기) ──
+  // Shown while letters are chosen in the focused text and no press is held; placed right under the last chosen letter (a phone leaves
+  // room for its selection handles), above the first one when there is no room below (the phone's bottom bar). Esc or the phone's
+  // back closes it for that choice; choosing other letters brings it back. A right click pins it at the pointer for that choice.
+  let quoteShut = null, quoteAt = null;
+  const quoteKey = st => `${st.selection.from}:${st.selection.to}`;
+  function placeQuoteMenu() {
+    const st = view.state;
+    const show = !view.isDestroyed && canQuote(st) && !pointerHeld && !view.composing && ctx.hidden && !openName && !blockPart?.isOpen() && !noteLinkPart?.isOpen()
+      && quoteShut !== quoteKey(st) && (view.hasFocus() || qmenu.contains(document.activeElement));
+    if (!show) { if (!qmenu.hidden) { qmenu.hidden = true; quoteAt = null; syncBox(); } return; }
+    if (quoteAt && quoteAt.key !== quoteKey(st)) quoteAt = null;
+    const was = qmenu.hidden;
+    qmenu.hidden = false;
+    const vv = window.visualViewport, vw = vv ? vv.width : innerWidth, vh = vv ? vv.height : innerHeight;
+    const bottomRoom = vw <= 760 ? 72 : 12, r = qmenu.getBoundingClientRect();
+    let x, y;
+    if (quoteAt) { x = quoteAt.x; y = quoteAt.y; }
+    else {
+      let end, start;
+      try { end = view.coordsAtPos(st.selection.to, -1); start = view.coordsAtPos(st.selection.from, 1); } catch { qmenu.hidden = true; return; }
+      const handles = matchMedia('(pointer:coarse)').matches ? 26 : 6;
+      x = end.left - r.width / 2;
+      y = end.bottom + handles;
+      if (y + r.height > vh - bottomRoom) y = start.top - r.height - 6;
+    }
+    qmenu.style.left = `${Math.max(8, Math.min(x, vw - r.width - 8))}px`;
+    qmenu.style.top = `${Math.max(8, Math.min(y, vh - r.height - bottomRoom))}px`;
+    if (was) syncBox();
+  }
+  function openQuoteMenu(x, y) {
+    closePanels();
+    quoteShut = null; quoteAt = {x, y, key: quoteKey(view.state)};
+    placeQuoteMenu();
+    if (!qmenu.hidden) qbtn.focus({preventScroll: true});
+  }
+  function closeQuoteMenu(refocus = false) {
+    if (qmenu.hidden) return;
+    quoteShut = quoteKey(view.state); quoteAt = null;
+    const inside = qmenu.contains(document.activeElement);
+    qmenu.hidden = true;
+    if (refocus || inside) view.focus();
+    syncBox();
+  }
+  const followQuote = () => { if (!qmenu.hidden) placeQuoteMenu(); };
+  qmenu.addEventListener('pointerdown', e => { syncSelection(); e.preventDefault(); });
+  qmenu.addEventListener('mousedown', e => e.preventDefault());
+  qmenu.addEventListener('click', e => {
+    if (!e.target.closest('button')) return;
+    quoteAt = null; qmenu.hidden = true; syncBox();
+    run(quoteSelection);
+  });
+  qmenu.addEventListener('keydown', e => {
+    if (e.key === 'Escape') { e.preventDefault(); closeQuoteMenu(true); }
+    else if (e.key === 'Tab' || e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); }
+  });
+  view.dom.addEventListener('blur', () => queueMicrotask(() => { if (!qmenu.contains(document.activeElement)) placeQuoteMenu(); }));
+  view.dom.addEventListener('focus', () => placeQuoteMenu());
+  window.addEventListener('scroll', followQuote, true);
+  window.addEventListener('resize', followQuote);
   ctx.addEventListener('click', e => {
     const b = e.target.closest('button');
     if (!b || b.disabled) return;
     closeCtx(false);
+    if (b.dataset.edQuote) { run(quoteSelection); return; }
     if (b.dataset.edColw) { run(() => columnWidthCmd(b.dataset.edColw)); return; }
     run(() => tableCmd(b.dataset.edTable));
   });
@@ -2042,6 +2156,7 @@ export async function createDocEditor({host, value = null, onChange = null, labe
     suggest.hidden = !(offer ? !offer.auto : whole);
     suggestText.textContent = whole ? '이 글에 마크다운 기호가 보여요.' : '마크다운 기호가 보여요.';
     root.toggleAttribute('data-ed-empty', isEmpty());
+    placeQuoteMenu();
   }
 
   function getValue() { return cleanDoc({v: 'ed1', doc: view.state.doc.toJSON()}); }
@@ -2094,6 +2209,8 @@ export async function createDocEditor({host, value = null, onChange = null, labe
       document.removeEventListener('keydown', escape, true);
       window.removeEventListener('pointerup', syncSelection, true);
       window.removeEventListener('scroll', followPop, true);
+      window.removeEventListener('scroll', followQuote, true);
+      window.removeEventListener('resize', followQuote);
       window.removeEventListener('resize', followPop);
       window.visualViewport?.removeEventListener('resize', followPop);
       window.visualViewport?.removeEventListener('scroll', followPop);

@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { openHome } from './helpers/home-entry.mjs';
+import { clickSheetSub } from './helpers/shell-navigation.mjs';
 // S71-26 SAVED-머리한줄(명진 11/26 "+ 하고 돋보기 합칠 수 있지 않을까? ㅋ + 를 돋보기 우측으로.."):
 // 저장한 글 ＋(글 추가)는 화면 이름 줄 찾기 오른쪽 맨 끝 — 폰 390은 앱 머리 줄 [W 저장한 글 · 찾기 · ＋], PC 1280은 맨 위 줄 검색 칸 오른쪽.
 // ＋ 하나만 있던 목록 머리 줄(.rd-head)은 그리지 않는다(숨김이 아니라 없음). ＋를 누르면 글 저장 칸이 열리고 다시 누르면 닫힌다. 서버는 흉내, 글·주소는 예시.
@@ -20,7 +21,7 @@ async function open(page, width) {
   });
   if (width <= 760) {
     await page.locator('#mobileMenuTab').click();
-    await page.locator('#mobileMenu nav button:visible', { hasText: '저장한 글' }).click();
+    await clickSheetSub(page, 'reading'); // NAV-파일·읽기합침: [읽기] 칸 → 저장한 글
   } else await page.locator('#appView>.app-nav').getByRole('link', { name: '저장한 글', exact: true }).click();
   await expect(page.locator(`#readingView .rd-row[data-rd-open="${ID}"]`)).toBeVisible();
   return errors;
@@ -46,18 +47,11 @@ for (const width of [390, 1280]) {
     // 목록 안에는 ＋도, ＋만 있던 머리 줄도 없다(그리지 않음).
     await expect(page.locator('#readingView [data-rd-add]')).toHaveCount(0);
     await expect(page.locator('#readingView .rd-head')).toHaveCount(0);
-    // 폰: 화면 이름 줄 바로 아래가 목록 내용(사이에 따로 한 줄이 없다). 저장한 글 폴더 상자(S70-83, 공용 폴더 상자)가 있으면
-    // 머리 줄 → 폴더 상자 → 첫 글 줄이 차례로 붙는다 — 폴더 상자는 목록 내용이지 ＋ 하나만 있던 줄이 아니다.
+    // 폰: 화면 이름 줄 바로 아래가 목록 첫 내용(사이에 따로 한 줄이 없다). S70-83: 목록 위 폴더 상자가 있으면 그 상자가 첫 내용.
     if (width <= 760) {
-      const folders = page.locator('#readingView .rd-folders');
-      const [h, r] = await Promise.all([box(line), box(page.locator('#readingView .rd-row').first())]);
-      let top = h.y + h.height;
-      if (await folders.count()) {
-        const fb = await box(folders.first());
-        expect(fb.y - top, '머리 줄과 폴더 상자 사이').toBeLessThan(24);
-        top = fb.y + fb.height;
-      }
-      expect(r.y - top, '머리 줄(또는 폴더 상자)과 첫 줄 사이').toBeLessThan(24);
+      // NAV-파일·읽기합침: 머리 줄 바로 아래는 [읽기] 하위 탭 줄(메뉴의 줄), 그 바로 아래가 첫 글 줄(S70-83: 폴더 상자가 있으면 그 상자가 첫 내용).
+      const [h, r] = await Promise.all([box(page.locator('#readingView > [data-menu-sub-tabs]')), box(page.locator('#readingView [data-rd-folders] .ft-box, #readingView .rd-row').first())]);
+      expect(r.y - (h.y + h.height), '하위 탭 줄과 첫 줄 사이').toBeLessThan(24);
     }
     // ＋ → 글 저장 칸 열림, 다시 ＋ → 닫힘.
     await expect(add).toHaveAttribute('aria-expanded', 'false');

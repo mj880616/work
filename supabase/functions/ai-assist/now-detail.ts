@@ -26,7 +26,7 @@ import type { OpenAiResult } from "../_shared/openai-responses.ts";
 import {
   aiRequestBody, basicMaterial, basicRow, bodyChanged, bodyKey, madeFromBody, cleanContext, cleanCore, confirmedTopics, contextMaterial, cut, detailBody,
   detailUpsertBody, type DetailDeps, type DetailItem, fallbackRow, fullRow, interestsKey, isNoContentSummary,
-  itemHasMaterial, len, loadItem, NOW_BASIC_INSTRUCTIONS, NOW_BASIC_OUT, NOW_BASIC_SCHEMA, NOW_CONTEXT_INSTRUCTIONS, NOW_CONTEXT_OUT,
+  itemHasMaterial, len, loadItem, withOwnEdit, NOW_BASIC_INSTRUCTIONS, NOW_BASIC_OUT, NOW_BASIC_SCHEMA, NOW_CONTEXT_INSTRUCTIONS, NOW_CONTEXT_OUT,
   NOW_CONTEXT_SCHEMA, oneLine, parseAnswer, readOptional,
   readRows, relatedCandidates, squash, workNames, detailConflictColumn, detailTable, NOW_SHARED_DETAIL_FIELDS, sharedDetailUpsertBody,
 } from "../_shared/now-detail-build.ts";
@@ -249,7 +249,8 @@ export async function runNowDetail(kit: NowKit, input: Extract<NowInput, { kind:
   const ws = kit.ctx.workspaceId, nowMs = kit.now(), nowIso = new Date(nowMs).toISOString();
   // 걸린 시간(ms, 숫자만 — 글 내용·제목은 로그에 없다). S69-01 첫 생성 시간 측정용.
   const t0 = performance.now(), ms = () => Math.round(performance.now() - t0);
-  const item = await loadItem(deps, input.item);
+  // READ-수정늘있음: 공용 본문이 재료가 못 되면 내 직접 수정본을 재료로(withOwnEdit — 내 작업공간 줄만).
+  const item = await withOwnEdit(deps, await loadItem(deps, input.item));
   const table = detailTable(item);
   let existing: Record<string, unknown> | null = null;
   try {

@@ -94,7 +94,7 @@ for (const width of [390, 1280]) {
     await expect(page.locator('[data-lu-memo]')).toHaveText('메모 1');
     await page.keyboard.press('Escape');
 
-    await fromCollection(page, width, { src: '자료실', title: '가상 교섭 요구안', body: '자료에 남긴 메모' });
+    await fromCollection(page, width, { src: '업무 자료', title: '가상 교섭 요구안', body: '자료에 남긴 메모' });
     await expect(page.locator('#libraryView')).toBeVisible();
     await expect(sheet(page)).toBeVisible();
     await expect(flashed(sheet(page).locator('[data-record-sheet-memos]'), '자료에 남긴 메모')).toHaveCount(1);
