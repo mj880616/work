@@ -6,13 +6,14 @@ import {answerAsk,askGap} from './helpers/small-notice.mjs';
 import {baseState,mockApp,signIn} from './helpers/filter-chip-fixture.mjs';
 import {expandLibraryTree,libraryNode,libraryNodeHead,libraryTopMenu,libraryExpandItem} from './helpers/library-tree.mjs';
 import {folderSheet} from './helpers/folder-sheet.mjs';
+import { fingerIfPhone } from './helpers/finger.mjs'; // S73-137: 폰 폭 = 손가락 기기(줄 ⋯는 손가락 기기에만, C11)
 
 const SB='https://xmlkxfjeagycwttklxjw.supabase.co';
 const eq=(url,k)=>String(url.searchParams.get(k)||'').replace(/^eq\./,'');
 const doc=(id,project_id,extra={})=>({id,workspace_id:'workspace-1',project_id,title:'자료 '+id,file_name:id+'.pdf',category:'정책자료',tags:[],document_date:'2026-10-01',created_at:'2026-10-01T00:00:00Z',...extra});
 let seq=0;
 async function boot(page,width,{folders=[],items=[],trashMode='ready'}={}){
-  await page.setViewportSize({width,height:900});
+  await page.setViewportSize({width,height:900});await fingerIfPhone(page,width);
   const errors=[];page.on('pageerror',e=>errors.push(e.message));page.on('console',m=>{if(m.type()==='error'&&!/Failed to load resource/.test(m.text()))errors.push(m.text())});
   const s=baseState();s.docs=[doc('a-1','top-a'),doc('a-2','top-a'),doc('a1-1','child-a1'),doc('n-1',null)];
   s.folders=folders.map(f=>({workspace_id:'workspace-1',parent_id:null,sort_order:1024,created_at:'2026-10-01T00:00:00Z',...f}));s.items=items.map(x=>({workspace_id:'workspace-1',...x}));s.writes=[];s.trash=[];s.trashMode=trashMode;s.rpc=[];
@@ -52,15 +53,17 @@ async function boot(page,width,{folders=[],items=[],trashMode='ready'}={}){
   await expect(libraryNode(page,'p:top-a')).toBeAttached();
   return {s,errors};
 }
-const menuOf=(page,key)=>libraryNodeHead(page,key).locator('[data-lu-node-menu]');
+// S73-137(C11): 손가락 기기는 머리 줄 ⋯, 마우스 기기는 ⋯ 없이 머리 줄 자체가 메뉴 자리(우클릭). 자료 줄도 같다.
+const menuOf=(page,key)=>page.locator(`#documentList details[data-lu-node="${key}"] > summary [data-lu-node-menu], #documentList details[data-lu-node="${key}"] > summary[data-lu-head-menu]:not(:has([data-lu-node-menu]))`);
+const docMenuOf=(page,id)=>page.locator(`[data-lu-menu="${id}"], #documentList .lu-row[data-lu-document="${id}"]:not(:has([data-lu-menu]))`);
 const action=(page,name)=>page.locator('#luFolderMenu').getByRole('button',{name,exact:true});
-async function press(page,locator,width){if(width<761)await locator.tap();else await locator.click()}
+async function press(page,locator,width){if(width<761)await locator.tap();else if(await locator.evaluate(el=>el.matches('summary,.lu-row')))await locator.click({button:'right',position:{x:12,y:6}});else await locator.click()}
 // S69-62: 폴더 고르기는 [파일] '옮길 곳' 창과 같은 창(app/folder-dest-sheet.js) — 줄 누르기 = 고르기·펼치기, [여기에 옮기기]로만 옮김.
 const sheetRowId=(page,id)=>folderSheet(page).locator(`.fx-dest-tree [data-fx-dest-pick="${id}"]`);
 const sheetGo=page=>folderSheet(page).locator('[data-fx-dest-go]');
 const sheetAt=page=>folderSheet(page).locator('.fx-dest-at');
 const ROOT_KEY='__root__';
-const openMove=async(page,docId,width)=>{await press(page,page.locator(`[data-lu-menu="${docId}"]`),width);await press(page,page.locator(`#luMorePanel [data-lu-move-open="${docId}"]`),width);await expect(folderSheet(page)).toBeVisible()};
+const openMove=async(page,docId,width)=>{await press(page,docMenuOf(page,docId),width);await press(page,page.locator(`#luMorePanel [data-lu-move-open="${docId}"]`),width);await expect(folderSheet(page)).toBeVisible()};
 const body=(page,key)=>page.locator(`#documentList details[data-lu-node="${key}"] > .lu-node-body > *`).evaluateAll(xs=>xs.map(x=>x.dataset.luNode||x.dataset.luDocument).filter(Boolean));
 const noScroll=page=>page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth);
 
@@ -69,8 +72,10 @@ for(const width of [390,1280])test.describe(`폴더 수정 ${width}`,()=>{
   test(`만들기·안에 만들기(4단 넘어서도, 들여쓰기는 4단까지)·이름 바꾸기·위로/아래로, 프로젝트 토글은 ⋯=폴더 만들기만 ${width}`,async({page},info)=>{
     const {s,errors}=await boot(page,width);
     // ⋯는 [파일] 폴더 줄 ⋯와 같은 작은 버튼(36×32, 누르는 범위 44px — UI-폴더줄크기 S69-99). 누르면 토글은 여닫히지 않고 메뉴만.
-    const more=menuOf(page,'p:top-a');await expect(more).toHaveAttribute('aria-label','폴더 만들기: 공공기관 기능개혁 대응');
-    expect(Math.round((await more.boundingBox()).height)).toBe(32);
+    const more=menuOf(page,'p:top-a');
+    // S73-137(C11): ⋯는 손가락 기기에만 — 마우스 PC는 머리 줄이 메뉴 자리(우클릭·Shift+F10).
+    if(width<761){await expect(more).toHaveAttribute('aria-label','폴더 만들기: 공공기관 기능개혁 대응');expect(Math.round((await more.boundingBox()).height)).toBe(32)}
+    else await expect(more).toHaveAttribute('data-lu-head-menu','p:top-a');
     await press(page,more,width);await expect(page.locator('#luFolderMenu')).toBeVisible();await expect(libraryNode(page,'p:top-a')).not.toHaveAttribute('open','');
     await expect(page.locator('#luFolderMenu button')).toHaveText(['새 폴더']);
     await press(page,action(page,'새 폴더'),width);
@@ -114,9 +119,9 @@ for(const width of [390,1280])test.describe(`폴더 수정 ${width}`,()=>{
     await press(page,menuOf(page,'p:none'),width);await press(page,action(page,'새 폴더'),width);await page.locator('#libraryFolderName').fill('가상 정리함');await page.keyboard.press('Enter');await expect(page.locator('#libraryFolderModal')).toBeHidden();
     expect(s.folders.at(-1)).toMatchObject({project_id:null,parent_id:null,name:'가상 정리함'});
     await libraryTopMenu(page,'expand');await libraryTopMenu(page,'expand');
-    await expect(page.locator('#documentList summary [data-lu-node-menu]')).not.toHaveCount(0);
+    await expect(page.locator('#documentList summary[data-lu-head-menu]')).not.toHaveCount(0);
     // 다른 묶기에서는 폴더 편집이 없다.
-    await page.locator('#libraryGroupBy').selectOption({label:'월별'});await expect(page.locator('#documentList [data-lu-node-menu]')).toHaveCount(0);
+    await page.locator('#libraryGroupBy').selectOption({label:'월별'});await expect(page.locator('#documentList :is([data-lu-node-menu],[data-lu-head-menu])')).toHaveCount(0);
     await page.locator('#libraryGroupBy').selectOption({label:'사업영역'});
     if(width<761)await page.screenshot({path:info.outputPath('folders-390.png'),fullPage:true});
     // 쓰기는 폴더 표뿐이다.
@@ -162,7 +167,7 @@ for(const width of [390,1280])test.describe(`폴더 수정 ${width}`,()=>{
     await expect(page.locator('#documentList details[data-lu-node="f:fa"] details[data-lu-node="f:fb"] details[data-lu-node="f:00000000-0000-4000-8000-0000000000b1"] [data-lu-document="a-2"]')).toBeAttached();
     // 자료 ⋯ → 폴더로 옮기기 ›(이름 바꾸기 바로 아래): 같은 프로젝트 틀의 폴더를 고를 수 있고, 하위는 들여쓴다.
     await libraryTopMenu(page,'expand');if((await libraryExpandItem(page)).text!=='모두 접기')await libraryTopMenu(page,'expand');
-    await press(page,page.locator('[data-lu-menu="a-1"]'),width);
+    await press(page,docMenuOf(page,'a-1'),width);
     expect(await page.locator('#luMorePanel button').evaluateAll(xs=>xs.slice(0,4).map(x=>x.textContent.trim()))).toEqual(['선택','이름 바꾸기F2','폴더로 옮기기›','분류 바꾸기›']);
     await press(page,page.locator('#luMorePanel [data-lu-move-open="a-1"]'),width);await expect(folderSheet(page)).toBeVisible();await expect(page.locator('#luMorePanel')).toBeHidden();
     // 다른 틀 폴더('가상 없음 폴더')는 고르면 까닭과 함께 꺼짐. 하위 폴더는 위 폴더를 눌러 펼쳐야 보이고 들여쓴다.
@@ -221,7 +226,7 @@ test('DB가 거절하면(DB 적용 전 3단 규칙) 일상어 한 줄로 알리�
   // 화면이 모르는 사이 서버에서 3단이 이미 찼다고 하자: 2단 아래로 새 폴더를 시도 → 거절.
   s.folders.push({id:'x',workspace_id:'workspace-1',project_id:'top-a',parent_id:'f3',name:'숨은 4단',sort_order:0});
   await libraryTopMenu(page,'expand');
-  await menuOf(page,'f:f2').click();await action(page,'안에 새 폴더').click();
+  await press(page,menuOf(page,'f:f2'),1280);await action(page,'안에 새 폴더').click();
   // 화면 규칙상 2단 아래는 허용이므로 요청은 가고, 가짜 서버가 3단 초과로 막는다(f3 아래 x가 생겨 f2의 깊이 판단과 무관하게 거절하게 함).
   await page.route(`${SB}/rest/v1/app_library_folders`,route=>route.request().method()==='POST'?route.fulfill({status:400,contentType:'application/json',body:JSON.stringify({code:'23514',message:'LIB_FOLDER_DEPTH: folders are limited to 3 levels'})}):route.fallback());
   await page.locator('#libraryFolderName').fill('새 폴더');await page.keyboard.press('Enter');

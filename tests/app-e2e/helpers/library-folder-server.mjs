@@ -141,7 +141,8 @@ export async function bootLibrary(page,width,{folders=[],items=[],docs=null,dbFr
 }
 export const treeKeys=page=>page.locator('#documentList details[data-lu-node]').evaluateAll(xs=>xs.map(x=>x.dataset.luNode));
 export const childrenOf=(page,key)=>page.locator(`#documentList details[data-lu-node="${key}"] > .lu-node-body > *`).evaluateAll(xs=>xs.map(x=>x.dataset.luNode||x.dataset.luDocument).filter(Boolean));
-export const menuButton=(page,key)=>page.locator(`#documentList details[data-lu-node="${key}"] > summary [data-lu-node-menu]`);
+// S73-137(C11): 손가락 기기는 머리 줄 ⋯, 마우스 기기(⋯ 없음)는 머리 줄 자체가 그 메뉴 자리 — press가 머리 줄이면 우클릭한다.
+export const menuButton=(page,key)=>page.locator(`#documentList details[data-lu-node="${key}"] > summary [data-lu-node-menu], #documentList details[data-lu-node="${key}"] > summary[data-lu-head-menu]:not(:has([data-lu-node-menu]))`);
 // S73-137(C11): 폴더 머리 줄 메뉴 열기 — 손가락 기기는 머리 줄 ⋯, 마우스 기기(⋯ 없음)는 머리 줄 우클릭.
 export const openFolderMenu=(page,key)=>openRowMenuOn(page.locator(`#documentList details[data-lu-node="${key}"] > summary`),'[data-lu-node-menu]');
 export const folderMenuItem=(page,name)=>page.locator('#luFolderMenu').getByRole('button',{name,exact:true});
@@ -156,5 +157,7 @@ export async function moveEnabledNames(page){
 }
 // 폴더 줄을 고르고 [여기에 옮기기]. 줄이 아직 접힌 위 폴더 안이면 부른 쪽이 위 폴더를 먼저 누른다.
 export async function pickMove(page,id,width){await press(page,moveFolder(page,id),width);await press(page,movePicker(page).locator('[data-fx-dest-go]'),width)}
-export async function openMove(page,docId,width){await press(page,page.locator(`[data-lu-menu="${docId}"]`),width);await press(page,page.locator(`#luMorePanel [data-lu-move-open="${docId}"]`),width);await expect(movePicker(page)).toBeVisible()}
-export async function press(page,locator,width){if(width<761)await locator.tap();else await locator.click()}
+// S73-137(C11): 손가락 기기는 자료 줄 ⋯, 마우스 기기는 그 줄 우클릭(press가 줄이면 우클릭).
+export const docMenu=(page,docId)=>page.locator(`[data-lu-menu="${docId}"], #documentList .lu-row[data-lu-document="${docId}"]:not(:has([data-lu-menu]))`).first();
+export async function openMove(page,docId,width){await press(page,docMenu(page,docId),width);await press(page,page.locator(`#luMorePanel [data-lu-move-open="${docId}"]`),width);await expect(movePicker(page)).toBeVisible()}
+export async function press(page,locator,width){if(width<761)await locator.tap();else if(await locator.evaluate(el=>el.matches('summary[data-lu-head-menu],.lu-row[data-lu-document]')))await locator.click({button:'right',position:{x:12,y:6}});else await locator.click()}

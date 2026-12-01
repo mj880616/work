@@ -9,7 +9,7 @@ import { signInWithSession } from './helpers/session-login.mjs';
 import {revealLibraryRow} from './helpers/library-tree.mjs';
 // LIB-파일이름그대로: 가짜 library-files도 서버와 같은 공용 규칙으로 제목·날짜를 정한다(뜻 있는 이름 = 그 이름, 이름의 날짜 = 자료 날짜).
 import {fileNameTitle,fileNameDate,isMeaninglessName} from '../../app/library-file-name.mjs';
-import { openRowMenuOn } from './helpers/finger.mjs'; // S73-137: 손가락 기기는 줄 ⋯, 마우스 기기는 그 줄 우클릭(C11)
+import { openRowMenuOn, fingerIfPhone } from './helpers/finger.mjs'; // S73-137: 손가락 기기는 줄 ⋯, 마우스 기기는 그 줄 우클릭(C11)
 
 const SB='https://xmlkxfjeagycwttklxjw.supabase.co';
 const now=()=>new Date().toISOString();
@@ -83,7 +83,7 @@ async function mockApp(page,state){
 }
 
 async function boot(page,{width=390}={}){
-  await page.setViewportSize({width,height:900});
+  await page.setViewportSize({width,height:900});await fingerIfPhone(page,width);
   const state=baseState();await mockApp(page,state);
   await page.goto(`${appOrigin}/app/?view=library`);
   await enterLogin(page);await signInWithSession(page,'owner@example.org');

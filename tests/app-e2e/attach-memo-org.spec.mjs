@@ -8,6 +8,7 @@ import {clickView} from './helpers/shell-navigation.mjs';
 import {openBasketNote} from './helpers/basket-more.mjs';
 import {answerAsk} from './helpers/small-notice.mjs';
 import {screenFind} from './helpers/screen-find.mjs';
+import { openRowMenuOn } from './helpers/finger.mjs'; // S73-137: 손가락 기기는 줄 ⋯, 마우스 기기는 그 줄 우클릭(C11)
 
 // UI-바구니첨부메모 PR 3: 조직 쪽 ⑨⑩(조직에 자료로 넣기·조직 상세 [자료] 묶음·자료실을 조직으로 걸러 열기)와 분류 목록 편집.
 // Supabase REST·RPC·Edge 경계만 합성이고 화면은 실제 앱이다. 서버 함수(app_document_category_*)의 동작은 migration 문서대로 흉내 낸다.
@@ -440,7 +441,7 @@ test('a changed list is the list every screen uses: upload form, edit form, proj
  await page.locator('#newDocumentBtn').click();
  await expect(page.locator('#docCategory option')).toHaveText(['자동 분류','교섭','투쟁','교육','선전','정책','홍보','회의','기타']);
  await page.locator('[data-close="documentModal"]').click();
- await revealLibraryRow(page,'e4');await page.locator('[data-lu-document="e4"] .lu-more-trigger').click();await page.locator('#luMorePanel [data-lu-edit]').click();
+ await revealLibraryRow(page,'e4');await openRowMenuOn(page.locator('[data-lu-document="e4"]').first(),'.lu-more-trigger');await page.locator('#luMorePanel [data-lu-edit]').click();
  await expect(page.locator('#libraryEditCategory option')).toHaveText(['교섭','투쟁','교육','선전','정책','홍보','회의','기타']);await expect(page.locator('#libraryEditCategory')).toHaveValue('교섭');
  await page.locator('[data-close="libraryEditModal"],#libraryEditClose').first().click();
  await clickView(page,'projects');await page.evaluate(()=>window.__KPTU_PROJECT_V3_READY__);
