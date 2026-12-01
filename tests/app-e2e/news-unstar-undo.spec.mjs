@@ -392,3 +392,36 @@ test('저장한 글 1280: 목록을 다시 그려도 자판 초점은 같은 줄
   await expect(page.locator('#readingView [data-rd-detail] .ds-doc-title')).toHaveText(T_N2);
   expect(errors).toEqual([]);
 });
+
+// STAB-main간헐(S73-141): 글 보기 머리는 글을 받기 전·후로 두 번 그려져 ⋯ 단추가 새것이 된다. 그 사이에 연 ⋯ 메뉴의 [읽을 거리에서 보기]가
+// 아무 일도 하지 않던 것(위 '보관 줄 → News 글 보기' 시험이 main에서 884·1280 두 번 흔들림 — News 글 보기가 안 열리거나 앞 글이 남음).
+// 글 받기를 붙잡아 두고 ⋯를 연 뒤 풀어 다시 그리게 해도, 메뉴는 새 ⋯로 옮겨 붙어 항목이 그대로 실행돼야 한다.
+for (const width of [884, 1280]) {
+  test(`저장한 글 ${width}: 글 보기 머리 ⋯ 메뉴를 연 채 글이 다시 그려져도 [읽을 거리에서 보기]가 열린다`, async ({ page }) => {
+    test.setTimeout(90000);
+    const { errors } = await start(page, width);
+    await goReading(page, width);
+    await rlist(page).locator('.rd-switch [data-filter-value="all"]').click();
+    await expect(row(page, T_N1)).toBeVisible();
+    let release;
+    const held = new Promise(r => { release = r; });
+    let asked = false;
+    await page.route(u => u.pathname === '/rest/v1/app_reading_items' && u.searchParams.get('id') === `eq.${RN1}` && u.searchParams.get('select')?.includes('body'), async route => { asked = true; await held; await route.fallback(); });
+    await row(page, T_N1).click();
+    await expect(page.locator('#readingView [data-rd-detail] .ds-doc-title')).toHaveText(T_N1);
+    await expect.poll(() => asked).toBe(true);
+    const head = page.locator('#readingView [data-rd-detail] [data-rd-head-more]');
+    await head.click();
+    await expect(page.locator('#rdRowMenu [data-rd-act="news"]')).toBeVisible();
+    const before = await head.elementHandle();
+    release();
+    // 글을 받아 글 보기를 다시 그렸다: 머리 ⋯가 새 단추로 바뀌었고, 메뉴는 그 새 ⋯에 붙어 열린 채다.
+    await expect.poll(() => before.evaluate(b => !b.isConnected)).toBe(true);
+    await expect(head).toHaveAttribute('aria-expanded', 'true');
+    await expect(page.locator('#rdRowMenu [data-rd-act="news"]')).toBeVisible();
+    await page.locator('#rdRowMenu [data-rd-act="news"]').click();
+    await expect(page.locator('#outsideView')).toBeVisible();
+    await expect(root(page).locator('[data-now-detail] .nd-title')).toContainText(T_N1);
+    expect(errors).toEqual([]);
+  });
+}

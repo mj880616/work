@@ -69,6 +69,11 @@ export function cleanTopic(raw, have = []) {
   if (have.some(t => String(t).replace(/\s+/g, '').toLowerCase() === key)) return {ok: false, reason: '이미 있음'};
   return {ok: true, topic};
 }
+// READ-추천 ①(DB 20261201170000_read_recs): 같은 표가 곳(place: read·brief·basket…)과 쪽(side: like 관심·avoid 제외·rule 규칙)을 함께 담는다.
+// 이 화면('관심 주제' 칸·News 목록 표시·홈 [관심 주제] 창)은 읽기 관심 줄만 본다 — 제외 키워드·다른 곳 규칙이 관심 주제로 보이지 않게.
+// 칸이 아직 없는 DB(적용 전)에서 온 줄은 칸이 비어 있으므로 기본값(read·like)으로 본다(적용 전후 모두 같은 화면).
+export const isReadInterest = r => !!r && (r.place ?? 'read') === 'read' && (r.side ?? 'like') === 'like';
+export const readInterestRows = rows => (rows || []).filter(isReadInterest);
 export const confirmedTopics = rows => (rows || []).filter(r => r && r.state === 'confirmed' && typeof r.topic === 'string').map(r => r.topic);
 export const candidateRows = rows => (rows || []).filter(r => r && r.state === 'candidate' && typeof r.topic === 'string');
 // 목록 줄 끝 작은 표시(12.2 결정 ②): 확정 관심 주제 중 제목·요약에 그 낱말이 든 첫 주제 하나. 띄어쓰기·대소문자는 무시.
