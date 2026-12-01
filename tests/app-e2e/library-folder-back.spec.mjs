@@ -1,5 +1,5 @@
 import {test,expect} from '@playwright/test';
-import {bootLibrary,libFolder,menuButton,folderMenuItem} from './helpers/library-folder-server.mjs';
+import {bootLibrary,libFolder,menuButton,openFolderMenu,folderMenuItem} from './helpers/library-folder-server.mjs';
 import {treeEnter} from './helpers/tree-enter.mjs';
 // S69-19(명진 11/24 08:35 '자료실 특정 폴더로 들어왔을 때 다시 목록으로 돌아가는게 쉬워야함'):
 // 위치 줄 앞 칸은 링크 모양(색·마우스 올리면 밑줄), 길면 가운데 '…'(누르면 가려진 단계 목록), Backspace = 한 단계 위,
@@ -76,7 +76,7 @@ test('PC 1440 한 칸(나무 | 목록): 위치 줄 링크 · Backspace 한 단�
   await expect(page.locator('#libraryFolderNav')).toBeVisible();
   const path=page.locator('#libraryPath');
   const head=key=>page.locator(`#documentList details[data-lu-node="${key}"] > summary`);
-  await menuButton(page,'f:fa').click();await folderMenuItem(page,'이 폴더로 들어가기').click();
+  await openFolderMenu(page,'f:fa');await folderMenuItem(page,'이 폴더로 들어가기').click();
   await expect(path.locator('.fp-here')).toHaveText('가상 A');
   // S69-68(명진 11/24 20:09): 오른쪽 폴더 줄은 두 번 눌러도 들어가지 않는다(그 자리 펼치기). 들어가기는 왼쪽 나무.
   // #2994(왼쪽 나무: 누르면 바로 펼치기·접기 + 오른쪽은 늘 그 폴더): 이미 펼쳐 둔 폴더를 다시 누르면 접힐 수 있어, 들어간 뒤 접혀 있으면 그림으로 펼친다(다음 단계 줄이 보이게).
@@ -89,7 +89,7 @@ test('PC 1440 한 칸(나무 | 목록): 위치 줄 링크 · Backspace 한 단�
   await page.keyboard.press('Backspace');
   await expect(path.locator('.fp-here')).toHaveText('가상 A');
   // S69-76: 들어가기는 ⋯ 첫 줄 [이 폴더로 들어가기]로(왼쪽 나무에서 이미 펼친 폴더를 다시 누르면 접히므로 — #2994).
-  const enterMenu=async key=>{await menuButton(page,key).click();await folderMenuItem(page,'이 폴더로 들어가기').click()};
+  const enterMenu=async key=>{await openFolderMenu(page,key);await folderMenuItem(page,'이 폴더로 들어가기').click()};
   await enterMenu('f:fb');await enterMenu('f:fc');await enterMenu('f:fd');
   await expect(path.locator('.fp-here')).toHaveText('가상 D');
   expect(await shown(path.locator('> *:not(.fp-sep)'))).toEqual(['‹','업무 자료','…','가상 C','가상 D']);

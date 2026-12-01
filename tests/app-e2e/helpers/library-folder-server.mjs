@@ -1,4 +1,4 @@
-import {fingerIfPhone} from './finger.mjs';
+import {fingerIfPhone,openRowMenuOn} from './finger.mjs';
 import {expect} from '@playwright/test';
 import {appOrigin} from './test-origin.mjs';
 import {baseState,mockApp,signIn} from './filter-chip-fixture.mjs';
@@ -142,6 +142,8 @@ export async function bootLibrary(page,width,{folders=[],items=[],docs=null,dbFr
 export const treeKeys=page=>page.locator('#documentList details[data-lu-node]').evaluateAll(xs=>xs.map(x=>x.dataset.luNode));
 export const childrenOf=(page,key)=>page.locator(`#documentList details[data-lu-node="${key}"] > .lu-node-body > *`).evaluateAll(xs=>xs.map(x=>x.dataset.luNode||x.dataset.luDocument).filter(Boolean));
 export const menuButton=(page,key)=>page.locator(`#documentList details[data-lu-node="${key}"] > summary [data-lu-node-menu]`);
+// S73-137(C11): 폴더 머리 줄 메뉴 열기 — 손가락 기기는 머리 줄 ⋯, 마우스 기기(⋯ 없음)는 머리 줄 우클릭.
+export const openFolderMenu=(page,key)=>openRowMenuOn(page.locator(`#documentList details[data-lu-node="${key}"] > summary`),'[data-lu-node-menu]');
 export const folderMenuItem=(page,name)=>page.locator('#luFolderMenu').getByRole('button',{name,exact:true});
 // LIB-폴더로옮기기 → S69-62: 자료 ⋯ → [폴더로 옮기기 ›]로 여는 창은 [파일] '옮길 곳' 창과 같은 창(app/folder-dest-sheet.js, dialog[data-fd-sheet]).
 // 줄 누르기 = 고르기 + 펼치기, [여기에 옮기기](data-fx-dest-go)로만 옮긴다. 고를 수 있는 줄 = 맨 위 줄·막힌 줄(.fd-blocked)·지금 여기 줄이 아닌 폴더 줄.

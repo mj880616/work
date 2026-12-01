@@ -9,6 +9,7 @@ import { signInWithSession } from './helpers/session-login.mjs';
 import {revealLibraryRow} from './helpers/library-tree.mjs';
 // LIB-파일이름그대로: 가짜 library-files도 서버와 같은 공용 규칙으로 제목·날짜를 정한다(뜻 있는 이름 = 그 이름, 이름의 날짜 = 자료 날짜).
 import {fileNameTitle,fileNameDate,isMeaninglessName} from '../../app/library-file-name.mjs';
+import { openRowMenuOn } from './helpers/finger.mjs'; // S73-137: 손가락 기기는 줄 ⋯, 마우스 기기는 그 줄 우클릭(C11)
 
 const SB='https://xmlkxfjeagycwttklxjw.supabase.co';
 const now=()=>new Date().toISOString();
@@ -121,7 +122,7 @@ for(const width of [390,1440]){
     expect([doc.source,doc.category,doc.document_date]).toEqual(['내가 쓴 출처','교섭','2025-10-20']);
     await expectNoAiMarker(page);
     // The edit dialog shows plain values only.
-    await revealLibraryRow(page,DOC_ID(1));await page.locator(`[data-lu-document="${DOC_ID(1)}"] .lu-more-trigger`).click();await page.locator('[data-lu-edit]').click();
+    await revealLibraryRow(page,DOC_ID(1));await openRowMenuOn(page.locator(`[data-lu-document="${DOC_ID(1)}"]`),'.lu-more-trigger');await page.locator('[data-lu-edit]').click();
     await expect(page.locator('#libraryEditModal')).toBeVisible();
     await expect(page.locator('#libraryEditTitle')).toHaveValue(AI.title);
     expect(await page.locator('#libraryEditModal').innerText()).not.toMatch(/AI|자동 ?채움/);
@@ -132,7 +133,7 @@ test('a field the person corrects is recorded as user and never overwritten by a
   const state=await boot(page);
   await upload(page);
   await expect(page.locator('.lu-row-title',{hasText:AI.title})).toHaveCount(1);
-  await revealLibraryRow(page,DOC_ID(1));await page.locator(`[data-lu-document="${DOC_ID(1)}"] .lu-more-trigger`).click();await page.locator('[data-lu-edit]').click();
+  await revealLibraryRow(page,DOC_ID(1));await openRowMenuOn(page.locator(`[data-lu-document="${DOC_ID(1)}"]`),'.lu-more-trigger');await page.locator('[data-lu-edit]').click();
   await page.locator('#libraryEditTitle').fill('내가 수정한 제목');await page.locator('#libraryEditSave').click();
   await expect(page.locator('#libraryEditModal')).toBeHidden();
   const patch=state.patches.at(-1).body;
