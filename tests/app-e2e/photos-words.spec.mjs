@@ -311,6 +311,81 @@ for (const [name, viewport, mobile] of [['폰 412', { width: 412, height: 915 },
       expect(state.errors).toEqual([]);
     });
 
+    // S73-146: 찾는 말만 바꾸고 [저장] → 창 닫힘(찾는 말은 칩에서 이미 저장). 날짜 칸만 만지고 비우면 안내·안 닫힘. 칩 저장 실패면 안 닫힘.
+    test('S73-146 찾는 말만 바꾸고 [저장] = 닫힘·알림 한 번 · 안 바꾸고 [저장] = 닫힘 · 날짜 비움 = 안내 · 칩 실패 = 안 닫힘', async ({ page }) => {
+      const state = await fixture(page);
+      await openPhotos(page);
+      await expect(cells(page).first()).toBeVisible();
+      let dlg = await openInfo(page, 'O1');
+      const save = dlg.locator('[data-pi-save]');
+      const status = dlg.locator('[data-pi-status]');
+      await expect.poll(() => chipTexts(dlg)).toEqual(['자동가짜개×', '가짜산책×']);
+      await expect(dlg.locator('[data-pi-rows] tr')).toHaveCount(1);
+      await expect(dlg.locator('[data-pi-rows] [data-wait]')).toHaveCount(0);
+      await expect(status).toHaveText(''); // 처음 열면 안내 글 없음
+      // ① 칩 더하기(칸은 열린 채) → [저장] → 닫힘 + '찾는 말을 저장했어요' 한 번, 서버 요청은 칩 1번만.
+      await dlg.locator('[data-pi-words]').getByRole('button', { name: '+ 추가' }).click();
+      await typeKorean(dlg.locator('[data-pi-word-input="new"]'), '가짜딸기');
+      await expect.poll(() => state.posts.length).toBe(1);
+      await expect(save).toBeEnabled();
+      await save.click();
+      await expect(dlg).toBeHidden();
+      await expect(page.locator('.kptu-notice:not([hidden]) .kptu-notice-text')).toHaveText('찾는 말을 저장했어요');
+      await new Promise(r => setTimeout(r, 400));
+      expect(state.posts.length).toBe(1);
+      // ② 아무것도 안 바꾸고 [저장] → 닫힘(알림 없음).
+      dlg = await openInfo(page, 'O1');
+      await expect.poll(() => chipTexts(dlg)).toEqual(['자동가짜개×', '가짜산책×', '가짜딸기×']);
+      await expect(status).toHaveText('');
+      await save.click();
+      await expect(dlg).toBeHidden();
+      // ③ 날짜 칸만 만지고 값 비움 → 안내 '바꿀 값을 넣어 주세요' · 안 닫힘.
+      dlg = await openInfo(page, 'O1');
+      await expect(dlg.locator('[data-pi-rows] [data-wait]')).toHaveCount(0);
+      await dlg.locator('[data-pi-date]').fill('');
+      await expect(status).toHaveText('바꿀 값을 넣어 주세요');
+      await save.click();
+      await page.waitForTimeout(300);
+      await expect(dlg).toBeVisible();
+      await expect(status).toHaveText('바꿀 값을 넣어 주세요');
+      await dlg.locator('[data-pi-close]').click();
+      await expect(dlg).toBeHidden();
+      // ④ 칩 저장 실패(요청이 늦게 실패) 중 [저장] → 실패 알림(창 위) · 안 닫힘.
+      dlg = await openInfo(page, 'O1');
+      await expect.poll(() => chipTexts(dlg)).toEqual(['자동가짜개×', '가짜산책×', '가짜딸기×']);
+      state.failPost = true;
+      let release;
+      const held = new Promise(r => { release = r; });
+      await page.route(u => u.origin === SB && u.pathname === '/rest/v1/app_photo_words', async r => { if (r.request().method() === 'POST') await held; return r.fallback(); });
+      await dlg.locator('[data-pi-words]').getByRole('button', { name: '+ 추가' }).click();
+      await typeKorean(dlg.locator('[data-pi-word-input="new"]'), '가짜실패');
+      await save.click();
+      await page.waitForTimeout(200);
+      await expect(dlg).toBeVisible(); // 요청이 끝나기 전에는 닫지 않는다
+      release();
+      const fail = page.locator('.kptu-notice.error');
+      await expect(fail).toContainText('찾는 말을 저장하지 못했어요');
+      expect(await noticeOnTop(page)).toBe(true);
+      await page.waitForTimeout(300);
+      await expect(dlg).toBeVisible();
+      expect(state.errors).toEqual([]);
+    });
+
+    test('S73-146 여러 장: 모두에 추가 뒤 [저장] = 닫힘', async ({ page }) => {
+      const state = await fixture(page, { many: true });
+      await openPhotos(page);
+      const dlg = await openInfoMany(page);
+      await expect(dlg.locator('[data-pi-status]')).toHaveText('');
+      await dlg.locator('[data-pi-words]').getByRole('button', { name: '+ 모두에 추가' }).click();
+      await typeKorean(dlg.locator('[data-pi-word-input="new"]'), '가짜숲');
+      await expect.poll(() => state.posts.length).toBe(1);
+      await dlg.locator('[data-pi-save]').click();
+      await expect(dlg).toBeHidden();
+      await expect(page.locator('.kptu-notice:not([hidden])')).toContainText('찾는 말을');
+      expect(state.posts.length).toBe(1);
+      expect(state.errors).toEqual([]);
+    });
+
     test('S73-133 한 장 한글 Enter 한 번에 저장 · 고치기도 한글 Enter로', async ({ page }) => {
       const state = await fixture(page);
       await openPhotos(page);
