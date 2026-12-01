@@ -11,6 +11,7 @@
 //   actions:row=>({start:PICK|{key,label,tone,icon}|null, end:[{key,label,tone,icon}, …]|{…}|null}), run:(key,row)=>void,
 //   select:{attr:'줄 id 속성', acts:()=>[{key,label,danger}], run:(key,ids)=>Promise, open?:row=>void(그 목록에 이미 있는 고르기를 여는 길)}})
 import {swipeIntent, swipeEdge, rowOffset, rowSettle, openOffset, cellWidth, endCells, isPair, sides, pickedLabel, SWIPE_BTN} from './row-swipe-model.mjs';
+import {claimGesture, claimedSince} from './gesture-claim.js';
 import {partStyles} from './part-styles.js';
 import {iconSvg} from './tree-icons.js';
 import {createSelectMode} from './select-mode.js';
@@ -33,9 +34,10 @@ export const RENAME = Object.freeze({key:'rename', label:'이름 바꾸기', ton
 export const DELETE = Object.freeze({key:'delete', label:'삭제', tone:'danger', icon:'trash'});
 export const MORE = Object.freeze({key:'more', label:'⋯', aria:'메뉴', tone:'muted', icon:'more'});
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;'}[c]));
-let claimed = 0, roots = 0;
-// 마지막 줄 밀기가 시작된 때(ms). 다른 좌우 밀기는 자기 손동작 시작 뒤에 줄 밀기가 있었으면 아무것도 하지 않는다.
-export const claimedSince = t => claimed >= (Number(t) || 0);
+let roots = 0;
+// 마지막 줄 밀기가 시작된 때는 공용 gesture-claim.js 한 곳에 적는다(칸 폭 경계·손잡이도 같은 곳). 다른 좌우 밀기는 자기 손동작 시작 뒤에
+// 누가 손짓을 가졌으면 아무것도 하지 않는다. claimedSince는 지금까지처럼 여기서도 부를 수 있다.
+export {claimedSince};
 
 export function bindRowSwipe(root, {row, enabled = () => true, actions, run, select = null}) {
   const none = {close() {}, picking:() => false, stopPicking() {}};
@@ -187,7 +189,7 @@ export function bindRowSwipe(root, {row, enabled = () => true, actions, run, sel
     if (!drag.on) {
       const intent = swipeIntent(dx, dy); if (intent === 'wait') return;
       if (intent === 'scroll') { drag = null; return; }
-      drag.on = true; claimed = Date.now();
+      drag.on = true; claimGesture();
       if (open && open !== drag.state) close();
       drag.state = drag.state || squeezeBase({el:drag.el, acts:drag.acts, has:drag.has, layer:layerFor(drag.el, drag.acts), x:0});
       drag.el.classList.add('is-drag'); try { drag.el.setPointerCapture(e.pointerId); } catch { /* 합성 손가락 등: 잡지 못해도 같다. */ }

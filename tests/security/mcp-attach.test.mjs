@@ -1,6 +1,6 @@
 // MCP-Claude쓰기 ③ 파일 첨부(설계 docs/design/mcp-claude-write.md 11절). 모의 응답만(운영·Google·Supabase 접속 없음, 지어낸 자료).
 // 지키는 것:
-// - mcp-read: 허용되면 첨부 도구 2개가 목록에 더해짐(30개), 첨부 호출은 같은 열쇠를 basket-files?action=mcp-attach 하나에만 넘김(서버 키 없음),
+// - mcp-read: 허용되면 첨부 도구 2개가 목록에 더해짐(32개, 읽기 19 + 쓰기 11 + 첨부 2), 첨부 호출은 같은 열쇠를 basket-files?action=mcp-attach 하나에만 넘김(서버 키 없음),
 //   몸통 64 KB 상한은 파일 직접 올리기 도구만 12 MB까지, 입력 모양 검사.
 // - basket-files mcp-attach: 위임 열쇠만, userinfo 확인, DB 확인(같은 열쇠) 전에는 서버 키·Drive 요청 0건, 거절 코드, 8 MB·100 MB 상한,
 //   남의 파일·공유 드라이브·폴더·Google 문서 거절(복사 0건), 성공 시 기존 폴더로 올리기/복사 1번 + commit 1번, commit 거절이면 올린 파일 지움,
@@ -34,7 +34,7 @@ function entry(calls, { attach = { status: 200, body: { ok: true, result: { ok: 
 const callFile = (args, id = 1) => ({ jsonrpc: '2.0', id, method: 'tools/call', params: { name: 'web2_attach_file', arguments: args } });
 const fileArgs = (extra = {}) => ({ kind: 'note', id: NOTE, base_version: VERSION, file_name: '회의 자료.pdf', mime_type: 'application/pdf', content_base64: Buffer.from('hello').toString('base64'), ...extra });
 
-test('mcp-read: 첨부 도구 2개는 쓰기 규칙·고정 입력, 허용되면 목록 30개', async () => {
+test('mcp-read: 첨부 도구 2개는 쓰기 규칙·고정 입력, 허용되면 목록 32개', async () => {
   assert.deepEqual(ATTACH_TOOLS.map((t) => t.name), ['web2_attach_file', 'web2_attach_drive_file']);
   for (const t of ATTACH_TOOLS) {
     assert.ok(t.description.includes(WRITE_RULE));
@@ -43,7 +43,7 @@ test('mcp-read: 첨부 도구 2개는 쓰기 규칙·고정 입력, 허용되면
     for (const key of Object.keys(t.inputSchema.properties)) assert.doesNotMatch(key, /workspace|user|url|folder/i);
   }
   const list = await (await createHandler({ env, fetchImpl: entry([]) })(post({ jsonrpc: '2.0', id: 1, method: 'tools/list' }))).json();
-  assert.equal(list.result.tools.length, 30);
+  assert.equal(list.result.tools.length, 32);
   assert.ok(list.result.tools.some((t) => t.name === 'web2_attach_drive_file'));
 });
 

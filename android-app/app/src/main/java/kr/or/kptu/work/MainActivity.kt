@@ -366,7 +366,7 @@ class MainActivity : ComponentActivity() {
                     RecordHub.serve(request.url.toString(), request.method)
                         ?: ShareIntake.serve(request.url.toString(), request.method, applicationContext.contentResolver)
                         ?: PhoneFiles.serve(request.url.toString(), request.method, applicationContext)
-                        ?: PhoneMedia.serve(request.url.toString(), request.method, applicationContext)
+                        ?: PhoneMedia.serve(request.url.toString(), request.method, applicationContext, PhoneMediaRules.rangeOf(request.requestHeaders))
             })
         }
 
@@ -435,7 +435,7 @@ class MainActivity : ComponentActivity() {
                 RecordHub.serve(request.url.toString(), request.method)
                     ?: ShareIntake.serve(request.url.toString(), request.method, applicationContext.contentResolver)
                     ?: PhoneFiles.serve(request.url.toString(), request.method, applicationContext)
-                    ?: PhoneMedia.serve(request.url.toString(), request.method, applicationContext)
+                    ?: PhoneMedia.serve(request.url.toString(), request.method, applicationContext, PhoneMediaRules.rangeOf(request.requestHeaders))
 
             override fun onPageFinished(view: WebView, url: String?) {
                 super.onPageFinished(view, url)

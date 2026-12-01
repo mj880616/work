@@ -178,3 +178,10 @@
 - 서버로는 위젯 세션으로 `app_photo_words`에 자동 말(`origin=auto`, 사진 열쇠 `ms:<번호>`, 낱말, `mlkit:<번호>`, 확신도, 찍은 날)만 200줄씩 겹침 무시로 넣는다. 사람이 지운 자동 말(숨긴 줄)은 서버가 건드리지 않아 다시 붙지 않는다. 고치기·지우기는 웹 화면만 한다. 위젯 세션이 보낼 수 있는 본문 모양은 `PhotoWordsRules.allowedBody`가 고정한다.
 - WorkManager 주기 작업(6시간, 충전 중·기기 쉼·배터리 부족 아님·인터넷), 한 번에 300장 또는 8분. 처음 한 번은 최신 사진부터 전체, 그 뒤 새 사진만. 진행 위치(이 폰 사진 번호)는 앱 전용 설정 파일에만(이 폰에만 뜻이 있는 작업 위치라 서버에 두지 않는다).
 - 내 프로필 '계정' 장의 '폰 사진 찾는 말 만들기' 스위치(기본 켬)와 'n / N장' 한 줄(`app/phone-photo-words-line.js`, 다리 `words:state`·`words:on`·`words:off`). 끄면 작업을 지우고 이미 만든 말은 그대로 둔다. 플레이 판(폰 사진 보기 없음)은 `words:state:none` → 줄 없음.
+
+## 폰 사진 크게 보기 원본 그대로 (0.5.37, PHOTO-폰사진선명빨리)
+
+- 예전 크게 보기는 `thumb/<번호>?s=large` = 원본을 열어 1600px로 줄이고 JPEG 88로 다시 압축해 넘겼다(사진마다·열 때마다 새로 만듦). 이제 웹(`app/phone-photos.js`·`app/phone-original-model.mjs`)이 `media/<번호>`로 원본 바이트를 그대로 받아 띄운다.
+- `media/<번호>` 답: 사진첩 그림 종류(형식이 틀리면 octet-stream)·`Content-Length`·`Accept-Ranges: bytes`. 범위 요청은 한 구간만(`bytes=a-b`·`a-`·`-n` → 206, 파일 밖 → 416, 여러 구간·이상한 값 → 200 통째). 규칙은 `PhoneMediaRules.range·mediaHeaders·slice`(JVM 시험 `PhoneMediaOriginalTest`).
+- 원본은 사진첩 번호로만 찾는다(경로를 받지 않음, 허락된 목록에 없는 번호는 404). 열쇠·허용 Origin 검사·`no-store`는 그대로. 다시 열기는 웹 화면 메모리 보관함이 맡는다(기기에 저장하지 않음).
+- 목록 한 장에 `mime`을 더했다. 웹은 HEIC·HEIF·동영상·2400만 화소 넘는 사진·25MB 넘는 파일은 예전 큰 그림 길로 띄운다(브라우저가 못 그리거나 메모리가 모자람).
