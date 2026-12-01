@@ -57,3 +57,35 @@ export async function addWordsToMany(rt, items, words) {
   }
   return rows.length;
 }
+
+// S73-133: 고른 여러 장 모두에 붙은 말(숨김 아닌 것, 큰·작은 글자 같게) — 여러 장 '찾는 말' 칩. 출처별로 열쇠를 묶어 몇 번만 읽는다.
+const KEYS_STEP = 40;
+const inList = keys => `(${keys.map(k => `"${String(k).replace(/["\\]/g, c => `\\${c}`)}"`).join(',')})`;
+export async function readCommonWords(rt, items) {
+  const ws = workspace(rt);
+  const targets = [], seen = new Set();
+  for (const it of items) {
+    const t = wordTarget(it);
+    if (!t || seen.has(`${t.source}|${t.key}`)) continue;
+    seen.add(`${t.source}|${t.key}`);
+    targets.push(t);
+  }
+  if (!targets.length) return [];
+  const bySource = new Map();
+  for (const t of targets) bySource.set(t.source, [...(bySource.get(t.source) || []), t.key]);
+  const rows = [];
+  for (const [source, keys] of bySource) {
+    for (let i = 0; i < keys.length; i += KEYS_STEP) {
+      const part = await rt.api(`${TABLE}?workspace_id=eq.${enc(ws)}&source=eq.${source}&item_key=in.${enc(inList(keys.slice(i, i + KEYS_STEP)))}&hidden_at=is.null&select=source,item_key,word,created_at&order=created_at.asc&limit=5000`);
+      if (Array.isArray(part)) rows.push(...part);
+    }
+  }
+  const hits = new Map();
+  for (const r of rows) {
+    if (typeof r?.word !== 'string') continue;
+    const k = r.word.toLowerCase();
+    if (!hits.has(k)) hits.set(k, {word: r.word, on: new Set()});
+    hits.get(k).on.add(`${r.source}|${r.item_key}`);
+  }
+  return [...hits.values()].filter(h => h.on.size === targets.length).map(h => h.word);
+}

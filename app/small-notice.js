@@ -171,11 +171,35 @@ export function hideSmallNotices(doc=globalThis.document){
   const shared=doc?.getElementById?.('toast');if(shared&&!shared.classList.contains('hidden')){toastClock?.stop();toastClock=null;shared.classList.add('hidden')}
   if(host&&!host.hidden){clock?.stop();clock=null;host.hidden=true;host.replaceChildren()}
 }
+// S73-133: 알림 자리는 그때 맨 위에 열린 모달 창(<dialog> showModal) 안, 없으면 body. 모달 창이 열려 있으면 body 쪽은 창·뒷막 밑에 깔리고
+// 누를 수도 없어(정보 수정 창에서 '찾는 말을 저장하지 못했어요'가 안 보이던 원인) 알릴 때마다 자리를 다시 고른다. 위치(fixed)는 같다.
+function topModal(doc){
+  const list=[...(doc.querySelectorAll?.('dialog[open]')||[])];
+  for(let i=list.length-1;i>=0;i--){try{if(list[i].matches(':modal'))return list[i]}catch{return null}}
+  return null;
+}
+// 창이 제 안을 통째로 다시 그리면(innerHTML) 그 안의 알림도 같이 빠진다 — 알림이 떠 있는 동안만 그 창 하나의 바로 아래 자식만 지켜보다
+// 빠지면 다시 붙인다(알림 자리 주인은 이 부품 하나). 창이 닫히면 떠 있던 알림은 다음 자리(위 창 또는 body)로 옮겨 마저 보인다.
+let hostWatch=null;
+function watchHost(doc,parent){
+  hostWatch?.stop();hostWatch=null;
+  if(parent===doc.body||typeof MutationObserver!=='function')return;
+  const mo=new MutationObserver(()=>{if(host&&!host.hidden&&host.parentNode!==parent&&parent.open)parent.append(host)});
+  mo.observe(parent,{childList:true});
+  const onClose=()=>{stop();if(host&&!host.hidden){const next=topModal(doc)||doc.body;next.append(host);watchHost(doc,next)}};
+  const stop=()=>{mo.disconnect();parent.removeEventListener('close',onClose);if(hostWatch?.parent===parent)hostWatch=null};
+  parent.addEventListener('close',onClose);
+  hostWatch={parent,stop};
+}
 function ensureHost(doc){
-  if(host?.isConnected)return host;
-  host=doc.createElement('div');host.id='kptuNotice';host.className='kptu-notice';host.hidden=true;
-  host.setAttribute('role','status');host.setAttribute('aria-live','polite');
-  doc.body.append(host);return host;
+  if(!host||host.ownerDocument!==doc){
+    host=doc.createElement('div');host.id='kptuNotice';host.className='kptu-notice';host.hidden=true;
+    host.setAttribute('role','status');host.setAttribute('aria-live','polite');
+  }
+  const parent=topModal(doc)||doc.body;
+  if(host.parentNode!==parent)parent.append(host);
+  if(hostWatch?.parent!==parent)watchHost(doc,parent);
+  return host;
 }
 const VIEW_GRACE_MS=500;
 let noticeView=null,noticeAt=0;
