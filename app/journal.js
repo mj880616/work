@@ -466,9 +466,10 @@ function renderTasksNow(card) {
   const box = document.createElement('section');
   box.className = 'journal-group journal-task-col'; box.dataset.journalGroup = 'todo';
   const head = document.createElement('div'); head.className = 'journal-schedule-head';
-  // HOME-잊지말기한줄: 칸 맨 아래 '잊지 말기 n ›' 줄은 숫자를 받은 뒤 칸과 함께 한 번에 그린다 — 숫자를 받기 전에는 칸 전체가 기다림 모양.
-  const waiting = part.loading || !homeAsksKnown();
-  if (!part.loading && waiting) box.dataset.journalWaitAsks = '';
+  // STAB-main간헐(S73-135): 칸은 잊지 말기 숫자를 기다리지 않는다. 칸 맨 아래 '잊지 말기 n ›' 줄은 폰 틀에서는 하단 탭 위 고정 띠(position:fixed),
+  // PC 틀에서는 보이지 않아(journal.css) 칸 높이에 들지 않는다. 전에는 숫자를 받을 때까지 칸 전체가 2줄 기다림 모양이었다가 목록으로 바뀌며
+  // 아래 '오늘 한 일'·홈 맨 아래 입구를 밀었다. 숫자는 받은 뒤 줄만 붙인다(아래 HOME_ASKS_EVENT — 고정 띠라 아무 줄도 밀지 않음).
+  const waiting = part.loading;
   // HOME-기한지남펼침: 머리 숫자는 그날 할 일만 센다(기한 지난 것 수는 그 목록 자기 머리 줄에).
   const count = waiting ? '' : String((part.todo || []).length);
   head.innerHTML = `<span class="journal-head-name"><h4 class="journal-heading">${selected === todayKey() ? '오늘 할 일' : '할 일'}</h4><small class="journal-head-count" data-journal-todo-count>${count}</small></span><button type="button" class="journal-schedule-cal" data-journal-tasks-open aria-label="할 일 화면 열기">할 일 ›</button>`;
@@ -488,7 +489,7 @@ function renderTasksNow(card) {
       const ul = document.createElement('ul'); ul.className = 'journal-items'; ul.append(...part.overdue.map(item => taskRow(item, {pending:true})));
       late.append(lateHead, ul); box.append(late);
     }
-    const forget = forgetLine(homeAsks()); if (forget) box.append(forget);
+    const forget = homeAsksKnown() ? forgetLine(homeAsks()) : null; if (forget) box.append(forget);
   }
   const after = document.createElement('div');
   partNotes(after, {...part, key:'tasks', label:'할 일', items:[...(part.todo || []), ...(part.done || [])]});
@@ -1516,11 +1517,10 @@ function paintForgetEnd() {
 }
 paintForgetEnd();
 window.addEventListener(HOME_ASKS_EVENT, paintForgetEnd);
-// HOME-잊지말기한줄: 숫자가 바뀌면 — 칸이 숫자를 기다리던 중이면 칸을 한 번에 그리고, 이미 그린 칸이면 맨 아래 한 줄만 같은 부품으로 바꾼다(할 일 줄은 그대로).
+// HOME-잊지말기한줄: 숫자가 바뀌면 이미 그린 칸의 맨 아래 한 줄만 같은 부품으로 붙이거나 바꾼다(할 일 줄은 그대로 — 칸 높이에 들지 않는 줄).
 window.addEventListener(HOME_ASKS_EVENT, () => {
   const box = $('[data-journal-tasks] > [data-journal-group="todo"]');
   if (!box) return;
-  if (box.dataset.journalWaitAsks !== undefined) { renderTasks(currentCard()); return; }
   if (!homeAsksKnown() || box.querySelector(':scope > [data-wait]')) return;
   const line = forgetLine(homeAsks()), old = box.querySelector(':scope > [data-home-forget]');
   if (old && line) old.replaceWith(line); else if (old) old.remove(); else if (line) box.append(line);

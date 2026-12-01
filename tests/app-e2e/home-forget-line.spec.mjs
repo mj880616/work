@@ -101,7 +101,9 @@ for(const width of [412,344,690]){
     // 하단바 점과 같은 값.
     expect(await page.evaluate(()=>document.getElementById('appView').dataset.homeAsks)).toBe('2');
     // 화면 열 때 줄이 늦게 붙거나 숫자·자리가 바뀌지 않았다(칸이 그려진 첫 모양부터 하단 고정 '잊지 말기 2').
-    expect(await page.evaluate(()=>window.__forgetSeen)).toEqual(['잊지 말기 2›|fixed']);
+    // STAB-main간헐(S73-135): 할 일 칸은 숫자를 기다리지 않는다(띠는 고정 자리라 칸 높이에 들지 않음 — 기다리면 칸이 기다림 모양에서 목록으로 바뀌며 아래 줄을 밀었다).
+    // 그래서 숫자를 받기 전 칸에는 띠가 없을 수 있고(''), 받은 뒤에는 처음부터 하단 고정 '잊지 말기 2' 하나 — 숫자·자리가 바뀌거나 생겼다 사라지지 않는다.
+    expect(await page.evaluate(()=>window.__forgetSeen.slice(window.__forgetSeen[0]===''?1:0))).toEqual(['잊지 말기 2›|fixed']);
     await line(page).click();
     await expect(page.locator('#basketView [data-forget-section]')).toBeVisible();
     await expect(page.locator('#basketView [data-forget-section] .nbx-list [data-nbx-row]')).toHaveCount(2);
