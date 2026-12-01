@@ -1659,3 +1659,7 @@ PC(1024px~) 담당조직 상세 칸만 바꾼다. 왼쪽 조직 목록과 폰·7
 - 하단 탭 [홈] 점은 그대로. 화면·옛 주소 `?view=basket`·알림·검색에서 바로 가는 길·서버 자료는 그대로. 시험 `tests/menu-model.test.mjs`·`tests/app-e2e/menu-drop-forget.spec.mjs`·`tests/app-e2e/home-forget-line.spec.mjs`.
 
 - [잊지 말기]는 메뉴 칸이 아니다: PC 왼쪽 메뉴·폰 하단바·폰 [메뉴] 창·메뉴 수정 어디에도 없다(메뉴 모델 `app/menu-model.mjs` 한 곳에서 뺌). 들어가는 길은 홈의 '잊지 말기 n ›' 줄 하나(폰 = 하단 탭 바로 위 얇은 줄, PC = '오늘 할 일' 칸 맨 아래, HOME-잊지말기줄하단). 0이면 들어가는 길이 없다. 화면·주소 `?view=basket`·서버 자료·알림·기록에서 바로 가는 길은 그대로. 저장된 메뉴 설정의 `basket`은 읽을 때 건너뛴다(서버 값은 손대지 않음, 하단바였으면 그 칸만큼 짧아짐). 홈 칸의 점·숫자(`home-asks.js`)는 그대로. 시험 `tests/menu-model.test.mjs`·`tests/app-e2e/menu-drop-forget.spec.mjs`.
+
+## ORGBIZ-보기단추짧게 (2026-12-01 08:00 사용자 결정 시안 '나' — "통일감이 중요해")
+
+- PC(761px~) 조직 관리·사업 관리 칸 위 보기 메뉴 단추 글자는 보기 이름만('목록 ⌄', 고르면 '전체 표 ⌄'·'달력 ⌄'). 화면 이름은 왼쪽 메뉴 하위 줄이 보여 준다 — [일정]·[파일]·[읽기] 칸 위처럼 화면 이름을 되풀이하지 않는다. 읽기 이름은 '조직 관리 보기: 목록'. 폰·폴드는 그대로. 결정 원문·전수 표 `docs/design/approved/org-tab-view-menu.md` E절.
