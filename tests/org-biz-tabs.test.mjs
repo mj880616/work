@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {TABS, TAB_VIEWS, tabOfView, visibleTabs, stepTab, swipeStep, SWIPE_MIN, EDGE_SKIP, PC_TAB_MENU_QUERY, TAB_VIEW_OPTIONS, tabViews, hasViewMenu, tabViewOf, tabViewLabel,
+import {TABS, TAB_VIEWS, tabOfView, visibleTabs, stepTab, swipeStep, SWIPE_MIN, EDGE_SKIP, PC_TAB_MENU_QUERY, TAB_VIEW_OPTIONS, tabViews, hasViewMenu, tabViewOf, tabViewLabel, viewButtonName,
   WEEK_HEAD_ONE_LINE_QUERY, SHORT_TAB_QUERY, tabText, weekRangeShort, weekNumberShort} from '../app/org-biz-tabs.mjs';
 import {itemOf, subsOf, viewOf} from '../app/menu-model.mjs';
 
@@ -140,7 +140,8 @@ test('주간 보고 머리 한 줄: 폭 기준 한 곳 · 짧은 날짜 꼴 · �
   assert.equal(tabText(team, '거래처 관리', true), '거래처 관리', '사람이 고친 이름은 줄이지 않는다');
   // 그리는 곳: 큰 탭은 짧은 이름일 때 읽기 이름(aria-label)에 긴 이름, 폭이 바뀌면 다시 그린다. 날짜·[이번 주]는 journal.js가 처음 그릴 때 정한다.
   const dom = read('app/org-biz-tabs.js');
-  assert.match(dom, /\$\{text !== long \? ` aria-label="\$\{esc\(long\)\}"` : ''\}/);
+  assert.match(dom, /text !== long \? long : ''/); // 짧은 이름을 그릴 때 읽기 이름은 긴 이름(ORGBIZ-보기단추짧게: 읽기 이름은 name 한 곳에서 붙인다)
+  assert.match(dom, /\$\{name \? ` aria-label="\$\{esc\(name\)\}"` : ''\}/);
   assert.match(dom, /shortQuery\?\.addEventListener\?\.\('change', \(\) => paint\(\)\);/);
   const journal = read('app/journal.js');
   assert.match(journal, /thisWeekBtn\.hidden = oneLine && start === weekStart\(today\);/);
@@ -184,4 +185,18 @@ test('NAV-조직사업하위줄: 큰 탭 = [조직·사업] 메뉴 하위 줄(�
   assert.match(html, /<a class="nav-btn" data-view="team" data-menu-id="team" data-nav-group="team meetings projects weekly" href="\.\/\?view=team">조직·사업<\/a>/);
   assert.match(html, /<div class="nav-sub" role="group" aria-label="조직·사업" data-nav-sub="team"><\/div>/);
   assert.match(read('app/topbar-actions.js'), /const subLabel=s=>s\.wordSlot\?word\(s\.label,s\.wordSlot\):s\.label;/);
+});
+
+// ORGBIZ-보기단추짧게(2026-12-01 사용자 결정 시안 '나' "통일감이 중요해"): PC 보기 단추에 보이는 글자는 보기 이름만,
+// 읽기 이름은 화면 이름 + 지금 보기(보이는 글자가 읽기 이름 안에 그대로 — 말로 누르기).
+test('PC 보기 단추: 보이는 글자는 보기 이름만, 읽기 이름은 화면 이름 + 보기', () => {
+  assert.equal(viewButtonName('조직 관리', tabViewLabel('team', 'list')), '조직 관리 보기: 목록');
+  assert.equal(viewButtonName('사업 관리', tabViewLabel('meetings', 'calendar')), '사업 관리 보기: 달력');
+  for (const [tab, value] of [['team', 'table'], ['meetings', 'photo']]) {
+    const label = tabViewLabel(tab, value);
+    assert.ok(viewButtonName('가상 이름', label).endsWith(label));
+  }
+  const src = read('app/org-biz-tabs.js');
+  assert.doesNotMatch(src, /orgbiz-name/, 'PC 보기 단추 안에 화면 이름 글자를 그리지 않는다');
+  assert.match(src, /viewButtonName\(long, tabViewLabel\(/);
 });
