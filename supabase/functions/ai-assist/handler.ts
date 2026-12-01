@@ -98,7 +98,7 @@ import {
   ASK_SCHEMA, ASK_SEARCH_KINDS, askLooksSecret, askMaterial, askNoteAiText, askTgRaw, askOrg, askWords, hitsFromLedger, hitsFromSearch, parseAskAnswer, parseAskRequest, rankHits,
   storedSources, type AskHit, type AskSource,
 } from "./web2-ask.ts";
-import { TG_RAW_MAX_ITEMS, tgNameKey, tgNamesFor } from "./tg-raw.ts";
+import { TG_RAW_MAX_ITEMS, tgNameKey, tgNamesFor, tgSelfFor, tgSentBy } from "./tg-raw.ts";
 import {
   cellHabits, draftWheres, learnFromRows, parseWeeklyDraft, parseWeeklyDraftRequest, parseWeeklyReview, parseWeeklyReviewRequest, readFeedbackCell, readPicksCell, readRuleBook, mergeRuleBooks, freshCandidates, reviewSuggestions,
   weeklyDraftMaterial, weeklyReviewMaterial, withReview,
@@ -3866,7 +3866,7 @@ async function runJournalMemorable(ctx: Ctx, input: JournalMemorableInput, deps:
   for (const src of sources) {
     feed.push(...(src === "call"
       ? await readRows(`app_feed_items?workspace_id=eq.${ws}&source=eq.call&day=eq.${day}&hidden_at=is.null${since}&select=id,workspace_id,source,title,summary,points,room_label&order=updated_at.asc&limit=100`)
-      : await readRows(`app_feed_items?workspace_id=eq.${ws}&source=eq.telegram&day=eq.${day}&hidden_at=is.null${since}&select=id,workspace_id,source,title,summary,points,room_label&order=updated_at.asc&limit=100`)));
+      : await readRows(`app_feed_items?workspace_id=eq.${ws}&source=eq.telegram&day=eq.${day}&hidden_at=is.null${since}&select=id,workspace_id,source,title,summary,points,room_label,room_key,day,raw_text&order=updated_at.asc&limit=100`)));
   }
   const dayRows = (await readRows(`app_journal_memorable?workspace_id=eq.${ws}&day=eq.${day}&select=id,feed_item_id&limit=200`)) as Record<string, unknown>[];
   const done = new Set(dayRows.map((r) => String(r?.feed_item_id ?? "").toLowerCase()));
@@ -3882,6 +3882,17 @@ async function runJournalMemorable(ctx: Ctx, input: JournalMemorableInput, deps:
   const rows = feed
     .filter((r) => String((r as Record<string, unknown>)?.workspace_id).toLowerCase() === ctx.workspaceId && sources.includes(String((r as Record<string, unknown>)?.source)))
     .map(toFeedRow).filter((r): r is NonNullable<typeof r> => !!r && !done.has(r.id) && !asked.has(r.id)).slice(0, MEMORABLE_MAX_ITEMS);
+  // S73-145 FORGET-내요청빼기: 텔레그램 기록마다 원문 줄의 보낸 사람(이름표의 '나' 표시)으로 보낸 쪽을 정한다(결정적 규칙).
+  // 이름표 읽기가 실패하면 모름(null)으로 두고 고르기는 계속한다(이전과 같은 동작). 원문은 재료에 넣지 않는다(보낸 쪽 한 낱말만).
+  const tgFeed = feed.filter((r): r is Record<string, unknown> => !!r && typeof r === "object" && (r as Record<string, unknown>).source === "telegram"
+    && rows.some((x) => x.id === String((r as Record<string, unknown>).id).toLowerCase()));
+  if (tgFeed.length) {
+    let selfMap = new Map<string, Set<string>>();
+    try { selfMap = await tgSelfFor((path) => rest(ctx, path), ctx.workspaceId, tgFeed); }
+    catch { deps.log("journal_memorable_self_unread"); }
+    const byId = new Map(tgFeed.map((r) => [String(r.id).toLowerCase(), tgSentBy(r.raw_text, selfMap.get(tgNameKey(r)))]));
+    for (const r of rows) if (r.source === "telegram") r.sentBy = byId.get(r.id) ?? null;
+  }
   const material = memorableMaterial(day, rows, { orgs: myOrgs, areas, known, max: room });
   if (!material) return skip("no_new");
   const config = aiConfig(deps.env);
