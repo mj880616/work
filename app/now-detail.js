@@ -1,6 +1,6 @@
 import {waitHtml, failHtml, emptyHtml} from './wait-state.js';
 import {sendSignal, setMark} from './now-marks.js';
-import {deleteMine, dropSaved, DELETE_LABEL, DELETE_BOTH_LABEL, SAVE_LABEL, SAVED_LABEL, SAVED_ARIA} from './now-row-acts.js';
+import {deleteMine, dropSaved, DELETE_LABEL, DELETE_BOTH_LABEL, SAVE_LABEL, SAVED_LABEL, SAVED_ARIA, RELEASE_LABEL, RELEASE_ARIA} from './now-row-acts.js';
 import {readMarkOf, readMemoNote, readBody, readArticleCols, readSentences, readSavedDetail} from './feed-shared.js';
 import {createMemoThread} from './memo-thread.js';
 import {requestNoteDocOpen} from './basket-note-tasks.js';
@@ -963,13 +963,19 @@ export function createNowDetail({box, topics = () => [], onClose, onChanged, onS
     if (!canShare()) return;
     await shareArticleLink(cur.head);
   }
+  // S73-138(2026-12-01 사용자 결정 "저장도 저기 넣어줘 ... 안에"): 원문 ⋯ 안 [저장] — 아래 줄 저장 칩과 같은 일(같은 toggle·unsave, 서버 저장).
+  // 이미 저장한 글이면 그 자리에 [삭제](ui-words.md '저장' 행: 해제 단추는 삭제, 이름표 '저장한 글에서 삭제'). 차례는 줄 ⋯와 같이 [저장] 다음 [공유].
+  const saveMenuHtml = () => (cur?.marks?.star
+    ? `<button type="button" class="row-act" data-nd-menu="save" aria-label="${RELEASE_ARIA}" title="${RELEASE_ARIA}">${RELEASE_LABEL}</button>`
+    : `<button type="button" class="row-act" data-nd-menu="save">${SAVE_LABEL}</button>`);
+  function saveFromMenu() { if (cur && !cur.busy) void toggle('star'); }
   const obMenu = createAnchoredMenu({id: 'ndObMenu', className: 'topline-add-menu os-menu nd-ob-menu', label: '원문 메뉴', historyKey: 'kptuNowDetailMenu', key: () => (cur ? itemKey(cur.item) : ''),
     canOpen: () => !!cur,
-    render: () => `${part('[data-nd-prose]') ? '<button type="button" class="row-act" data-nd-menu="select">모두 선택</button>' : ''}<button type="button" class="row-act" data-nd-menu="copy">복사</button>${canShare() ? `<button type="button" class="row-act" data-nd-menu="share">${SHARE_LABEL}</button>` : ''}${canMenuRefetch() ? '<button type="button" class="row-act" data-nd-menu="refetch">원문 다시 가져오기</button>' : ''}${canEdit() ? '<button type="button" class="row-act" data-nd-menu="edit">수정</button>' : ''}`,
+    render: () => `${part('[data-nd-prose]') ? '<button type="button" class="row-act" data-nd-menu="select">모두 선택</button>' : ''}<button type="button" class="row-act" data-nd-menu="copy">복사</button>${saveMenuHtml()}${canShare() ? `<button type="button" class="row-act" data-nd-menu="share">${SHARE_LABEL}</button>` : ''}${canMenuRefetch() ? '<button type="button" class="row-act" data-nd-menu="refetch">원문 다시 가져오기</button>' : ''}${canEdit() ? '<button type="button" class="row-act" data-nd-menu="edit">수정</button>' : ''}`,
     onAction: (button, active) => {
       if (!cur || active.id !== itemKey(cur.item)) return;
       const a = button.dataset.ndMenu;
-      if (a === 'select') selectAll(); else if (a === 'copy') void copyArticle(part('[data-nd-copy]')); else if (a === 'share') void shareArticle(); else if (a === 'edit') openEdit(); else if (a === 'refetch') void refetchMenu();
+      if (a === 'select') selectAll(); else if (a === 'copy') void copyArticle(part('[data-nd-copy]')); else if (a === 'save') saveFromMenu(); else if (a === 'share') void shareArticle(); else if (a === 'edit') openEdit(); else if (a === 'refetch') void refetchMenu();
     }});
   ndMenus = [obMenu];
   // 고른 글 줄(text-select-bar.js): 이 상세의 원문 칸([data-nd-prose])에서 고른 글만. 출처 = 지금 연 글.
