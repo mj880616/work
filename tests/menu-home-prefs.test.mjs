@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {KEYS, validValue, parsePrefs, applyChanges, createViewPrefs} from '../app/view-prefs.js';
+import {KEYS, SPLIT_SCREENS, validValue, parsePrefs, applyChanges, createViewPrefs} from '../app/view-prefs.js';
 import {PICK_TONE_IDS} from '../app/pick-tone-model.mjs';
 import {NOTE_OPEN_MAX} from '../app/note-open-model.mjs';
 
@@ -32,13 +32,20 @@ const read = path => readFileSync(new URL('../' + path, import.meta.url), 'utf8'
 // SHARE-노트로: DB(20261128190000, #3316, brief_lens 뒤) share_folder를 화면 허용 목록에도 더했다(적용 전에는 공유 폴더 기억만 거절, 공유 노트는 폴더 밖).
 // VIEW-탭거르기통일: DB(20261128230000, share_folder 뒤) pick_tone을 화면 허용 목록에도 더했다(적용 전에는 바탕색 저장만 거절, 원래 색).
 // NOTE-펼침기억: DB(20261130110000, pick_tone 뒤) note_open을 화면 허용 목록에도 더했다(적용 전에는 폴더 펼침 기억만 이번 접속, 알림 없음).
+// UI-칸접기(S73-123): DB(20261201150000, theme_earthy 뒤, 같은 PR) split_shut을 화면 허용 목록에도 더했다(적용 전에는 칸 접기 기억만 이번 접속, 알림 없음).
 // brief_lens(20261128130100)는 DB에만 있다 — 화면 쪽은 BRIEF-품질올리기 PR(#3307)이 더한다. 그 PR이 들어오면 이 목록을 비운다.
 const DB_ONLY = ['brief_lens'];
 test('허용 칸이 DB 검사(마지막 migration, THEME-흙빛·탭색 판 = NOTE-펼침기억 note_open 판, VIEW-탭거르기통일 pick_tone, UI-폴더줄크기 row_size·NOTE-목록표머리 note_list_sort 판 위에 NOTE-목록표머리 note_cols·READ-두칸보기 reading·FILES-상세칸정리 files_prev_shut·BRIEF-두칸폴더 brief_sort·NOTE-보드배경색 note_board_bg·SHARE-노트로 share_folder)와 같다', () => {
-  const sql = read('supabase/migrations/20261130130000_profile_view_prefs_theme_earthy.sql');
+  const sql = read('supabase/migrations/20261201150000_profile_view_prefs_split_shut.sql');
   const listed = [...sql.match(/strict \$\.keyvalue\(\) \? \(!\(([^)]*)\)\)/)[1].matchAll(/@\.key == "([a-z_]+)"/g)].map(m => m[1]);
   assert.deepEqual([...KEYS, ...DB_ONLY].sort(), listed.sort());
-  assert.equal(KEYS.length, 69);
+  assert.equal(KEYS.length, 70);
+  // UI-칸접기: split_shut = split_ratio 화면 이름(SPLIT_SCREENS) 1~17개, 겹침 없음(겹침은 화면 쪽만 막는다 — DB는 길이·이름).
+  const shutNames = [...sql.match(/strict \$\.split_shut\[\*\] \? \(@\.type\(\) != "string" \|\| !\(([^)]*)\)\)/)[1].matchAll(/@ == "([a-z0-9]+)"/g)].map(m => m[1]);
+  assert.deepEqual(shutNames, [...SPLIT_SCREENS]);
+  assert.match(sql, /jsonb_array_length\(view_prefs -> 'split_shut'\) > 17/); assert.equal(SPLIT_SCREENS.length, 17);
+  for (const v of [['brief'], ['brief', 'files'], [...SPLIT_SCREENS]]) assert.equal(validValue('split_shut', v), true, JSON.stringify(v));
+  for (const v of [null, [], 'brief', {brief: true}, ['Brief'], ['briefs'], [''], [1], ['brief', 'brief'], true]) assert.equal(validValue('split_shut', v), false, JSON.stringify(v));
   // NOTE-펼침기억: note_open = {tree?, pane?} — 칸마다 소문자 uuid 1~NOTE_OPEN_MAX개(DB 검사 크기 한도와 같은 수).
   assert.match(sql, /@\.size\(\) > 12\)/); assert.equal(NOTE_OPEN_MAX, 12);
   const F = '0b1c2d3e-4f50-4a6b-8c7d-9e0f1a2b3c4d', many = Array.from({length: 12}, (_, i) => `00000000-0000-4000-8000-${String(i + 1).padStart(12, '0')}`);

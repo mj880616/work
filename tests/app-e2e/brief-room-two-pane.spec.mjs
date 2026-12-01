@@ -155,14 +155,16 @@ for (const [label, width, height] of [['phone-390', 390, 844], ['fold-690', 690,
     // 맨 위 줄 끝 [⋯][+](+ 맨 오른쪽), 화면 이름·찾기와 한 줄.
     const tools = briefTools(page);
     await expect(tools).toBeVisible();
-    await expect(tools.locator('button')).toHaveCount(2);
+    // S73-123 UI-칸접기: 두 칸(600px~, 오른쪽에 연 브리핑)에서는 맨 앞에 작은 [목록 칸 접기] 단추가 하나 더 있다(폰 한 칸은 없음).
+    await expect(tools.locator('button:not([hidden])')).toHaveCount(width >= 600 ? 3 : 2);
+    if (width >= 600) await expect(tools.locator('button:not([hidden])').first()).toHaveAttribute('data-split-fold', 'brief');
     await expect(tools.locator('button').last()).toHaveAttribute('data-br-top-add', '');
     // S71-59 UI-화면메뉴안으로: PC 틀은 맨 위 줄이 아니라 화면 안 첫 줄 오른쪽 끝(브리핑 룸은 첫 줄이 따로 없어 화면 맨 위 그 한 줄).
     const slot = width <= 760 ? '.mobile-shell-header [data-screen-tools="head"]' : '#briefView [data-screen-tools="line"]';
     await expect(page.locator(`${slot} .sf-tools[data-sf-tools="brief"]`)).toBeVisible();
     if (width > 760) await expect(page.locator('.app-topline .sf-tools[data-sf-tools="brief"]')).toHaveCount(0);
     const line = await page.locator(width <= 760 ? '.mobile-shell-header' : slot).boundingBox();
-    for (const b of await tools.locator('button').all()) {
+    for (const b of await tools.locator('button:not([hidden])').all()) {
       const r = await b.boundingBox();
       expect(r.y).toBeGreaterThanOrEqual(line.y - 1); expect(r.y + r.height).toBeLessThanOrEqual(line.y + line.height + 1);
       expect(r.height).toBeLessThanOrEqual(34);

@@ -72,7 +72,7 @@ const btn=(cls,text,data)=>{const b=el('button',cls,text);b.type='button';for(co
 
 function install(){
   if(document.getElementById('briefView'))return;
-  document.getElementById('appView')?.insertAdjacentHTML('beforeend','<section id="briefView" class="view-panel hidden" aria-label="브리핑 룸"><div class="br-wrap"><div class="br-list" data-br-list></div><div class="br-detail" data-br-detail hidden></div></div></section>');
+  document.getElementById('appView')?.insertAdjacentHTML('beforeend','<section id="briefView" class="view-panel hidden" aria-label="브리핑 룸"><div class="br-wrap"><div class="br-list" id="brList" data-br-list></div><div class="br-detail" data-br-detail hidden></div></div></section>');
 }
 
 const state={folderId:null,docs:[],folderDocs:new Set(),allFolders:[],sub:[],itemFolder:new Map(),xopen:new Set(),sort:null,dragging:null,picked:new Set(),pickedWs:'',briefs:new Map(),open:null,loading:false,failed:false,timer:null,asked:new Set(),busy:false,
@@ -502,9 +502,11 @@ let followed='';
 function mountSplit(){
   const wrap=view()?.querySelector('.br-wrap');if(!wrap)return;
   mountSplitResize({container:wrap,name:'brief',label:'목록과 브리핑 칸 폭 조절',query:SPLIT_QUERY,columns:[
-    {el:()=>wrap.querySelector('[data-br-list]'),varName:'--ds-split-list',minVar:'--ds-split-list-min',minFallback:240,share:2},
+    {el:()=>wrap.querySelector('[data-br-list]'),varName:'--ds-split-list',minVar:'--ds-split-list-min',minFallback:240,share:2,id:'brList'},
     {el:()=>wrap.querySelector('[data-br-detail]'),varName:'--ds-split-detail',minVar:'--ds-split-detail-min',minFallback:320,share:3},
-  ],active:()=>split()&&!!view()?.classList.contains('br-split')&&!view()?.classList.contains('hidden')});
+  ],active:()=>split()&&!!view()?.classList.contains('br-split')&&!view()?.classList.contains('hidden'),
+  // S73-123(사용자 "저 목록 사이드바 접었다 펼수있게 해줘"): 왼쪽 목록 칸 접기 — 공용 부품의 칸 접기(단추는 맨 위 줄 단추 상자 맨 앞, 서버 view_prefs.split_shut.brief).
+  fold:{at:()=>tools,label:'목록 칸'}});
   const box=wrap.querySelector('[data-br-detail]');
   // FOLLOW-높이재는때: 오른쪽 칸 높이를 재기 전에 맨 위 단추 상자(PC는 화면 안 첫 줄 자리)를 최종으로 — 뒤에 첫 줄이 생겨 칸이 40px 밀리지 않게.
   if(split()&&box&&!box.hidden){settleScreenFind();followPane(box,{narrow:!wide(),reset:followed!==state.open});followed=state.open||''}
