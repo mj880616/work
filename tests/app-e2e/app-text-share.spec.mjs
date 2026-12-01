@@ -25,12 +25,18 @@ async function fakeBridge(page, v) {
     };
   }, v);
 }
+// 저장한 글을 연 뒤 늦게 오는 다시 그리기(본문 받기·'읽음' 저장)가 끝난 뒤 ⋯를 연다(share-article.spec.mjs와 같은 까닭).
+async function savedSettled(page, detail) {
+  await expect(page.locator(`#readingView .rd-row[data-rd-open="${READ_ID}"]`)).not.toHaveClass(/is-unread/);
+  await expect(detail.locator('[data-rd-prose] p').first()).toBeVisible();
+}
 const texts = page => page.evaluate(() => window.__bridge.filter(m => m.startsWith('out:text:')).map(m => JSON.parse(m.slice('out:text:'.length))));
 
 test('폰 앱(새 판) 390: 저장한 글 ⋯ [공유] → 앱 공유 창(제목 + 원래 주소), 복사하지 않음', async ({ page }) => {
   test.setTimeout(60000);
   await fakeBridge(page, 2);
   const { errors, detail } = await openSavedDoc(page, 390, { title: '예시 기사 하나' });
+  await savedSettled(page, detail);
   await detail.locator('[data-rd-head-more]').click();
   await page.locator('#rdRowMenu').getByRole('button', { name: '공유' }).click();
   await expect.poll(() => texts(page)).toEqual([{ title: '예시 기사 하나', text: '예시 기사 하나\nhttps://example.com/a' }]);
@@ -56,6 +62,7 @@ test('폰 앱(옛 판 v1) 390: [공유]는 지금처럼 복사 + 알림(앱 다�
   test.setTimeout(60000);
   await fakeBridge(page, 1);
   const { errors, detail } = await openSavedDoc(page, 390, { title: '예시 기사 하나' });
+  await savedSettled(page, detail);
   await detail.locator('[data-rd-head-more]').click();
   await page.locator('#rdRowMenu').getByRole('button', { name: '공유' }).click();
   await expect.poll(() => page.evaluate(() => window.__copied.at(-1))).toBe('예시 기사 하나\nhttps://example.com/a');
