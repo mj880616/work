@@ -100,7 +100,9 @@ test('every reader of app_now_interests keeps to the read place (and to like for
     if (h.file === 'app/now-interests.js') continue; // 화면: '*'로 받아 readInterestRows로 거른다(아래)
     assert.match(h.query, /place=eq\.read/, `${h.file}: ${h.query}`);
     // 관심 주제로 쓰는 곳은 like만. now_interests 후보 만들기의 겹침 읽기는 제외 키워드까지 읽는다(다시 후보로 안 만들려고).
-    if (!(h.file.endsWith('ai-assist/now-detail.ts') && /select=id,topic,state,origin/.test(h.query))) assert.match(h.query, /side=eq\.like/, `${h.file}: ${h.query}`);
+    // READ-추천 ②: 추천 묶음(read_recs)은 관심(like)·제외(avoid)를 함께 읽어 recKeywords가 side로 나눈다(아래에서 나누기를 본다).
+    const recsReader = h.file.endsWith('ai-assist/handler.ts') && /select=workspace_id,place,side,topic,state&/.test(h.query);
+    if (!(h.file.endsWith('ai-assist/now-detail.ts') && /select=id,topic,state,origin/.test(h.query)) && !recsReader) assert.match(h.query, /side=eq\.like/, `${h.file}: ${h.query}`);
   }
   const ni = read('app/now-interests.js');
   assert.match(ni, /readInterestRows\(got\)/);
@@ -116,4 +118,17 @@ test('isReadInterest: rows without the new columns count as read/like; avoid and
   assert.equal(isReadInterest({topic: '가상', place: 'brief', side: 'rule'}), false);
   assert.equal(isReadInterest(null), false);
   assert.deepEqual(readInterestRows([{topic: 'a'}, {topic: 'b', side: 'avoid'}, {topic: 'c', place: 'basket'}]).map(r => r.topic), ['a']);
+});
+
+test('READ-추천 ②: 관심·제외를 함께 읽는 추천은 side로 나눈다 — 제외 칩·다른 곳 규칙은 관심 주제가 되지 않는다', async () => {
+  const {recKeywords} = await import('../supabase/functions/_shared/read-rank.ts');
+  const {topics, avoid} = recKeywords([
+    {place: 'read', side: 'avoid', state: 'confirmed', topic: '가상제외'},
+    {place: 'brief', side: 'rule', state: 'confirmed', topic: '가상규칙'},
+    {place: 'read', side: 'like', state: 'confirmed', topic: '가상관심'},
+  ]);
+  const names = topics.map(t => t.topic);
+  assert.ok(names.includes('가상관심'));
+  assert.ok(!names.includes('가상제외') && !names.includes('가상규칙'));
+  assert.deepEqual(avoid, ['가상제외']);
 });

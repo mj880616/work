@@ -92,6 +92,9 @@ import {
   callDayLine, dayLines, dayPicksOut, daySlot, familyName, startedToday, seoulDayOf, parseHomeDayPicksRequest, parseReads, parseSuggests, readsDue, readsMaterial, runHeld, seoulClock as daySeoulClock, suggestMaterial,
   suggestsDue, toNewsRow, type DayLine, type DayOrg, type DayRow, type HomeDayPicksRequest,
 } from "./home-day-picks.ts";
+// READ-추천 ②(S73-147): 읽기 › 추천 그날 묶음(read_recs). 점수는 홈과 같은 공용 _shared/read-rank.ts.
+import { parseReadRecsRequest, recsFresh, recsOut, RECS_BACK_DAYS, RECS_GROUP_READ_MAX, RECS_NEWS_READ_MAX, RECS_OUTSIDE_BACK_DAYS, RECS_OUTSIDE_READ_MAX, RECS_READS_MAX, RECS_SEEN_BACK_DAYS, RECS_SIGNAL_LOOKUP_MAX, RECS_SIGNALS_MAX, type ReadRecsRequest } from "./read-recs.ts";
+import { articleRow, pickRecs, recItemOf, recKeywords, recSeenIds, recSignals, recSizeOf, REC_SIGNAL_BACK_DAYS, scoreRecs } from "../_shared/read-rank.ts";
 import { parseWorkScope, parseWorkScopeRequest, WORK_SCOPE_INSTRUCTIONS, WORK_SCOPE_MAX_OUTPUT_TOKENS, WORK_SCOPE_SCHEMA, weekDayKeys, userLineDrops, withUserDrops, workScopeLines, workScopeMaterial } from "./work-scope.ts";
 import {
   ASK_BASE_KINDS, ASK_DAILY_LIMIT, ASK_KEEP_DAYS, ASK_LEDGER_LIMIT, ASK_INSTRUCTIONS, ASK_MAX_OUTPUT_TOKENS, ASK_PER_KIND, ASK_RETRY_BELOW, ASK_RETRY_MAX,
@@ -548,6 +551,7 @@ type LibrarySortInput = { kind: "library_sort" } & LibrarySortRequest;
 type JournalDraftInput = { kind: "journal_draft"; day: string; lines: string[] };
 type JournalMemorableInput = { kind: "journal_memorable"; day: string };
 type HomeDayPicksInput = { kind: "home_day_picks" } & HomeDayPicksRequest;
+type ReadRecsInput = { kind: "read_recs" } & ReadRecsRequest;
 // 홈 [하루] 요청 몸통 상한: 일정 40개·할 일 30개(제목 120자) + JSON.
 const HOME_DAY_BODY_BYTES = 24 * 1024;
 // JOURNAL-오늘한일업무개인: 그 주 월요일만. 그 주 업무일지 줄은 서버가 로그인 토큰으로 읽는다(판단은 저장하지 않음).
@@ -589,7 +593,7 @@ function parseLibraryFillRequest(b: Record<string, unknown>): LibraryFillInput {
   return { kind: "library_fill", mode: b.mode as LibraryMode, document_ids: unique, keep };
 }
 
-function parseRequest(body: unknown): LinkSummaryInput | TodoRadarInput | TodoRecheckInput | TodoRulesReviewInput | LedgerCandidatesInput | LedgerAutoInput | LedgerFixInput | LibraryFillInput | OrgPeopleBriefInput | ScheduleTitlesInput | OverlapCheckInput | CallRefillInput | HwpConvertInput | NoteTitleInput | FindExpandInput | RecordOneLineInput | FileNameInput | LibrarySortInput | JournalDraftInput | JournalMemorableInput | HomeDayPicksInput | AreaSuggestInput | ShareDraftRequest | AskWeb2Input | WeeklyDraftInput | WeeklyReviewInput | WorkScopeInput | NowInput | AiMonthInput {
+function parseRequest(body: unknown): LinkSummaryInput | TodoRadarInput | TodoRecheckInput | TodoRulesReviewInput | LedgerCandidatesInput | LedgerAutoInput | LedgerFixInput | LibraryFillInput | OrgPeopleBriefInput | ScheduleTitlesInput | OverlapCheckInput | CallRefillInput | HwpConvertInput | NoteTitleInput | FindExpandInput | RecordOneLineInput | FileNameInput | LibrarySortInput | JournalDraftInput | JournalMemorableInput | HomeDayPicksInput | ReadRecsInput | AreaSuggestInput | ShareDraftRequest | AskWeb2Input | WeeklyDraftInput | WeeklyReviewInput | WorkScopeInput | NowInput | AiMonthInput {
   if (!body || typeof body !== "object" || Array.isArray(body)) throw new Fail(400, "invalid_request");
   const b = body as Record<string, unknown>;
   if (typeof b.kind !== "string") throw new Fail(400, "invalid_request");
@@ -678,6 +682,12 @@ function parseRequest(body: unknown): LinkSummaryInput | TodoRadarInput | TodoRe
     const parsed = parseHomeDayPicksRequest(b);
     if (!parsed) throw new Fail(400, "invalid_request");
     return { kind: "home_day_picks", ...parsed };
+  }
+  // 읽기 › 추천 그날 묶음(read_recs, READ-추천 ②): 날짜만 받는다. 재료·하루 개수는 서버가 로그인 토큰으로 읽는다(AI 없음).
+  if (b.kind === "read_recs") {
+    const parsed = parseReadRecsRequest(b);
+    if (!parsed) throw new Fail(400, "invalid_request");
+    return { kind: "read_recs", ...parsed };
   }
   if (b.kind === "work_scope") {
     const parsed = parseWorkScopeRequest(b);
@@ -4172,6 +4182,119 @@ async function runHomeDayPicks(ctx: Ctx, input: HomeDayPicksInput, deps: RadarDe
   return done(await readRow());
 }
 
+// ---- 쓰임 read_recs: 읽기 › 추천 그날 묶음(READ-추천 ② 서버, read-recs.ts·_shared/read-rank.ts, 설계 docs/design/reading-recommend.md 4-1·4-3절) ----
+// 화면이 추천을 열 때 부른다(오늘만 만들고, 다른 날은 저장된 묶음만 돌려준다). AI를 부르지 않아 사용량·한도에 잡지 않는다.
+// 하루 한 번: 그날 묶음(recs_at이 그날·비어 있지 않음)이 있으면 다시 고르지 않는다. 두 기기가 동시에 만들어도 '아직 없을 때만 고치기' 조건으로 한 쪽만 남는다.
+// 읽기는 모두 사용자 로그인 토큰(owner RLS)·이 작업공간 줄만. 저장은 app_home_day_picks의 recs·recs_at 칸만(줄이 없으면 작업공간·날짜만으로 만든다).
+// 읽을 거리와 같은 운영자 기능 키 'outside'가 없으면 고르지 않는다(홈 '읽을 만한 글'과 같은 판정).
+// 실패 코드는 기존 read_unavailable 하나(화면 안내 글 표 app/basket-ai-summary.js를 이 서버 PR에서 고치지 않으려고 — 전용 코드는 ③ 화면 PR).
+async function runReadRecs(ctx: Ctx, input: ReadRecsInput, deps: RadarDeps): Promise<Response> {
+  const started = deps.now(), clock = daySeoulClock(started);
+  const ws = encodeURIComponent(ctx.workspaceId), day = input.day;
+  const done = (row: Record<string, unknown> | null, size: number, extra: Record<string, unknown> = {}) =>
+    json({ ok: true, kind: "read_recs", day, size, ...extra, ...recsOut(row) });
+  const readRows = async (path: string): Promise<Record<string, unknown>[]> => {
+    let rows: unknown;
+    try {
+      rows = await rest(ctx, path);
+    } catch (e) {
+      throw new Fail(503, "read_unavailable");
+    }
+    if (!Array.isArray(rows)) throw new Fail(503, "read_unavailable");
+    return rows as Record<string, unknown>[];
+  };
+  const soft = async (path: string): Promise<Record<string, unknown>[] | null> => {
+    try { const r = await rest(ctx, path); return Array.isArray(r) ? r as Record<string, unknown>[] : null; } catch { return null; }
+  };
+  const mine = (rows: Record<string, unknown>[] | null) => (rows || []).filter((r) => String(r?.workspace_id).toLowerCase() === ctx.workspaceId);
+  const readRow = async (): Promise<Record<string, unknown> | null> => {
+    const rows = await readRows(`app_home_day_picks?workspace_id=eq.${ws}&day=eq.${day}&select=workspace_id,day,recs,recs_at&limit=2`);
+    if (rows.length > 1) throw new Fail(503, "read_unavailable");
+    const row = rows[0] ?? null;
+    if (row && (String(row.workspace_id).toLowerCase() !== ctx.workspaceId || row.day !== day)) throw new Fail(503, "read_unavailable");
+    return row;
+  };
+  const profile = await soft(`app_profiles?user_id=eq.${encodeURIComponent(ctx.userId)}&select=view_prefs&limit=1`);
+  const size = recSizeOf(profile?.[0]?.view_prefs);
+  const skip = (reason: string, row: Record<string, unknown> | null) => {
+    deps.log("read_recs_skipped", { reason });
+    return done(row, size, { skipped: reason });
+  };
+  const row = await readRow();
+  if (day !== clock.day) return skip("not_today", row);
+  if (recsFresh(row, day)) return skip("fresh", row);
+  if (!await hasFeature(ctx, "outside")) return skip("no_feature", row);
+
+  // 재료: 공용 글 표(뉴스 최근 사흘 일반 + 읽을 거리 묶음, 사회운동 글 최근 이레) — 읽을 수 있는 줄은 서버 정책이 정한다(로그인 토큰).
+  const at = (days: number) => encodeURIComponent(new Date(Date.parse(`${day}T00:00:00+09:00`) - (days - 1) * 86400000).toISOString());
+  const newsBase = `app_news_articles?created_at=gte.${at(RECS_BACK_DAYS)}&select=id,title,title_ko,publisher,summary,url,published_at,created_at,source_key,lang,state&order=created_at.desc`;
+  const seenFrom = new Date(Date.parse(`${day}T00:00:00Z`) - RECS_SEEN_BACK_DAYS * 86400000).toISOString().slice(0, 10);
+  const signalFrom = encodeURIComponent(new Date(started - REC_SIGNAL_BACK_DAYS * 86400000).toISOString());
+  const readFrom = at(RECS_OUTSIDE_BACK_DAYS + 1);
+  const [news, groups, outside, interests, ratingRows, pastRecs, newsReads, outsideReads, newsHidden, outsideHidden, newsSignals, outsideSignals, orgs, assigned, areas] = await Promise.all([
+    readRows(`${newsBase}&limit=${RECS_NEWS_READ_MAX}`),
+    READS_GROUP_KEYS.length ? soft(`${newsBase}&source_key=in.(${READS_GROUP_KEYS.map(encodeURIComponent).join(",")})&limit=${RECS_GROUP_READ_MAX}`) : Promise.resolve([]),
+    soft(`app_outside_articles?fetched_at=gte.${at(RECS_OUTSIDE_BACK_DAYS)}&select=id,title,title_ko,summary_ko,url,published_at,fetched_at,source_key,lang&order=fetched_at.desc&limit=${RECS_OUTSIDE_READ_MAX}`),
+    // 관심(side like)·제외(side avoid) 칩은 읽기 곳(place read) 줄만. 후보(candidate)는 아직 쓰지 않는다(확정·뺀 것만).
+    soft(`app_now_interests?workspace_id=eq.${ws}&place=eq.read&state=in.(confirmed,dropped)&select=workspace_id,place,side,topic,state&limit=200`),
+    soft(`app_read_ratings?workspace_id=eq.${ws}&select=workspace_id,news_article_id,outside_article_id,rating&order=rated_at.desc&limit=${DAY_RATINGS_READ_MAX}`),
+    soft(`app_home_day_picks?workspace_id=eq.${ws}&day=gte.${seenFrom}&day=lt.${day}&select=workspace_id,day,recs&limit=${RECS_SEEN_BACK_DAYS + 1}`),
+    soft(`app_news_reads?workspace_id=eq.${ws}&read_at=gte.${readFrom}&select=workspace_id,article_id&limit=${RECS_READS_MAX}`),
+    soft(`app_outside_reads?workspace_id=eq.${ws}&read_at=gte.${readFrom}&select=workspace_id,article_id&limit=${RECS_READS_MAX}`),
+    soft(`app_news_marks?workspace_id=eq.${ws}&hidden_at=not.is.null&select=workspace_id,article_id&limit=${RECS_READS_MAX}`),
+    soft(`app_outside_article_marks?workspace_id=eq.${ws}&dismissed_at=not.is.null&select=workspace_id,article_id&limit=${RECS_READS_MAX}`),
+    soft(`app_news_now_signals?workspace_id=eq.${ws}&created_at=gte.${signalFrom}&action=in.(star,archive,memo,dismiss,undismiss)&select=workspace_id,article_id,action&order=created_at.desc&limit=${RECS_SIGNALS_MAX}`),
+    soft(`app_outside_now_signals?workspace_id=eq.${ws}&created_at=gte.${signalFrom}&action=in.(star,archive,memo,dismiss,undismiss)&select=workspace_id,article_id,action&order=created_at.desc&limit=${RECS_SIGNALS_MAX}`),
+    soft(`app_suborganizations?workspace_id=eq.${ws}&active=eq.true&select=id,workspace_id,name&order=name.asc&limit=200`),
+    soft(`app_suborganization_assignees?user_id=eq.${encodeURIComponent(ctx.userId)}&select=organization_id&limit=500`),
+    soft(`app_spaces?workspace_id=eq.${ws}&status=eq.active&select=workspace_id,name&order=name.asc&limit=200`),
+  ]);
+  const byId = new Map<string, Record<string, unknown>>();
+  for (const r of [...news, ...(groups || [])]) if (typeof r?.id === "string" && !byId.has(r.id)) byId.set(r.id, r);
+  const rows = [
+    ...[...byId.values()].map((r) => articleRow(r, "news")),
+    ...(outside || []).map((r) => articleRow(r, "outside")),
+  ].filter((r): r is NonNullable<typeof r> => !!r);
+
+  const { topics, avoid } = recKeywords(mine(interests));
+  // 평가(👍·👎)는 홈과 같은 길: 최근 평가의 글 제목·매체 키를 공용 글 표에서 찾아 매체·묶음·주제 점수로(이번 고르기에만, 다시 저장 안 함).
+  const myRatings = mine(ratingRows).slice(0, DAY_RATINGS_LOOKUP_MAX);
+  const idsOf = (list: Record<string, unknown>[], col: string, n: number) => [...new Set(list.map((r) => r?.[col]).filter(isUuid).map((id) => String(id).toLowerCase()))].slice(0, n);
+  const ratedNewsIds = idsOf(myRatings, "news_article_id", DAY_RATINGS_LOOKUP_MAX), ratedOutsideIds = idsOf(myRatings, "outside_article_id", DAY_RATINGS_LOOKUP_MAX);
+  const sigNews = mine(newsSignals), sigOutside = mine(outsideSignals);
+  const sigNewsIds = idsOf(sigNews, "article_id", RECS_SIGNAL_LOOKUP_MAX), sigOutsideIds = idsOf(sigOutside, "article_id", RECS_SIGNAL_LOOKUP_MAX);
+  const newsLookup = [...new Set([...ratedNewsIds, ...sigNewsIds])], outsideLookup = [...new Set([...ratedOutsideIds, ...sigOutsideIds])];
+  const [lookedNews, lookedOutside] = await Promise.all([
+    newsLookup.length ? soft(`app_news_articles?id=in.(${newsLookup.join(",")})&select=id,title,title_ko,source_key,lang&limit=${newsLookup.length}`) : Promise.resolve([]),
+    outsideLookup.length ? soft(`app_outside_articles?id=in.(${outsideLookup.join(",")})&select=id,title,title_ko,source_key&limit=${outsideLookup.length}`) : Promise.resolve([]),
+  ]);
+  const taste = ratingTaste(readRatingsOf(myRatings, lookedNews, lookedOutside, ctx.workspaceId), topics);
+  const sourceOf = new Map<string, string>();
+  for (const a of [...(lookedNews || []), ...(lookedOutside || [])]) if (isUuid(a?.id) && typeof a?.source_key === "string") sourceOf.set(String(a.id).toLowerCase(), a.source_key);
+  const signals = recSignals([...sigNews, ...sigOutside], sourceOf, ctx.workspaceId);
+  // 뺄 글: 지난 엿새 묶음에 넣은 글·읽은 글·숨긴 글(뉴스 숨김·사회운동 관심 없음). 별로예요 받은 제목은 taste가 뺀다.
+  const seenIds = recSeenIds(mine(pastRecs));
+  for (const r of [...mine(newsReads), ...mine(outsideReads), ...mine(newsHidden), ...mine(outsideHidden)]) if (isUuid(r?.article_id)) seenIds.add(String(r.article_id).toLowerCase());
+  const mineOrgIds = new Set((assigned || []).map((m) => String(m?.organization_id ?? "")));
+  const names = [...mine(orgs).filter((o) => !mineOrgIds.size || mineOrgIds.has(String(o?.id ?? ""))).map((o) => o?.name), ...mine(areas).map((a) => a?.name)];
+  const pool = scoreRecs(rows, { topics, names, seen: { ids: seenIds, titles: new Set() }, taste, avoid, signals });
+  const recs = pickRecs(pool, size).map(recItemOf);
+  const counts = { articles: rows.length, pool: pool.length, recs: recs.length, size, rated: taste ? myRatings.length : 0, avoid: avoid.length };
+  if (!recs.length) { deps.log("read_recs_empty", counts); return done(row, size, { skipped: "no_material" }); }
+
+  // 저장: 줄이 없으면 작업공간·날짜만으로 만들고(홈 고르기와 같은 줄), 그날 묶음이 아직 없을 때만(recs_at이 비었거나 그날 앞) recs·recs_at을 고친다.
+  // 빈 묶음은 저장하지 않으므로 그날 recs_at이 있으면 늘 묶음이 있다.
+  const stamp = new Date(started).toISOString(), dayStart = encodeURIComponent(new Date(Date.parse(`${day}T00:00:00+09:00`)).toISOString());
+  try {
+    if (!row) await rest(ctx, "app_home_day_picks?on_conflict=workspace_id,day", { method: "POST", prefer: "resolution=ignore-duplicates,return=minimal", body: { workspace_id: ctx.workspaceId, day } });
+    await rest(ctx, `app_home_day_picks?workspace_id=eq.${ws}&day=eq.${day}&or=(recs_at.is.null,recs_at.lt.${dayStart})`, { method: "PATCH", prefer: "return=minimal", body: { recs, recs_at: stamp } });
+  } catch {
+    throw new Fail(503, "read_unavailable");
+  }
+  deps.log("read_recs_done", counts);
+  return done(await readRow(), size);
+}
+
 // home_day_picks의 AI 한 번(② 또는 ③). 사용량 이름은 home_day_picks 하나(하루 횟수·월 상한 함께).
 async function callDayAi(ctx: Ctx, deps: RadarDeps, started: number, name: string, instructions: string, material: string, schema: Record<string, unknown>, maxTokens: number) {
   const config = aiConfig(deps.env);
@@ -5072,6 +5195,7 @@ export function createAiAssistHandler(deps: AiAssistDeps) {
       if (input.kind === "journal_draft") return await runJournalDraft(ctx, input, { env: deps.env, now, sleep, log, doFetch });
       if (input.kind === "journal_memorable") return await runJournalMemorable(ctx, input, { env: deps.env, now, sleep, log, doFetch });
       if (input.kind === "home_day_picks") return await runHomeDayPicks(ctx, input, { env: deps.env, now, sleep, log, doFetch });
+      if (input.kind === "read_recs") return await runReadRecs(ctx, input, { env: deps.env, now, sleep, log, doFetch });
       if (input.kind === "work_scope") return await runWorkScope(ctx, input, { env: deps.env, now, sleep, log, doFetch });
       if (input.kind === "overlap_check") return await runOverlapCheck(ctx, input, { env: deps.env, now, sleep, log, doFetch });
       if (input.kind === "area_suggest") return await runAreaSuggest(ctx, input, { env: deps.env, now, sleep, log, doFetch });

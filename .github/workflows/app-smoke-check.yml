@@ -33,6 +33,10 @@ on:
       - 'supabase/functions/ai-assist/home-day-picks.ts'
       - 'supabase/functions/ai-assist/handler.ts'
       - 'tests/security/ai-assist-home-day-picks.test.mjs'
+      - 'supabase/functions/_shared/read-rank.ts'
+      - 'supabase/functions/ai-assist/read-recs.ts'
+      - 'tests/read-rank.test.mjs'
+      - 'tests/ai-assist-read-recs.test.mjs'
       - 'supabase/functions/ai-assist/file-name.ts'
       - 'supabase/functions/document-actions/file-rename.ts'
       - 'supabase/functions/_shared/file-rename-name.mjs'
@@ -371,6 +375,10 @@ on:
       - 'supabase/functions/ai-assist/home-day-picks.ts'
       - 'supabase/functions/ai-assist/handler.ts'
       - 'tests/security/ai-assist-home-day-picks.test.mjs'
+      - 'supabase/functions/_shared/read-rank.ts'
+      - 'supabase/functions/ai-assist/read-recs.ts'
+      - 'tests/read-rank.test.mjs'
+      - 'tests/ai-assist-read-recs.test.mjs'
       - 'supabase/functions/ai-assist/file-name.ts'
       - 'supabase/functions/document-actions/file-rename.ts'
       - 'supabase/functions/_shared/file-rename-name.mjs'
@@ -978,6 +986,9 @@ jobs:
 
       - name: Check home day picks server (ai-assist home_day_picks reads and diary suggestions, owner-only rows, untrusted AI answer)
         run: node --test tests/security/ai-assist-home-day-picks.test.mjs
+
+      - name: Check reading recommend server (S73-147 READ-추천 ② — shared read score same as home, keywords/signals/reason line, ai-assist read_recs owner-only once a day, no AI)
+        run: node --test tests/read-rank.test.mjs tests/ai-assist-read-recs.test.mjs
 
       - name: Check home request box and forget box share one part (UI-요청상자통일)
         run: node --test tests/notice-box.test.mjs
