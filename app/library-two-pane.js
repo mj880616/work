@@ -120,7 +120,7 @@ export function createLibraryTwo(h) {
     const cnt = folderCountOf(n);
     // S69-84: 줄 오른쪽 ⋯ = 그 폴더 메뉴(손가락 기기는 꾹 누르기가 고르기라 메뉴는 ⋯로만, 왼쪽 나무 줄과 같은 data-lu-nav-more).
     return ftFolderRowHtml({name: n.label, count: cnt.text, countLabel: cnt.label, depth, open, hasContent: hasContent || open, tree: true, color: n.fc, mainAttrs: attrs, className: 'lu-pane-folder', tag: n.rc ? '받는 폴더' : '',
-      more: {attrs: {'data-lu-nav-more': n.id}, label: `${n.label} 폴더 메뉴`}});
+      more: {attrs: {'data-lu-nav-more': n.id}, label: `${n.label} 폴더 메뉴`, rightClick: true}});
   }
   // 펼친 빈 폴더 안 한 줄. data-lu-pane-sub(그 폴더 id) — 여기에 놓으면 그 폴더(LIB-펼친폴더안놓기 paneDropAt 그대로).
   const emptyIn = ({node, depth}) => `<div class="lu-pane-sub lu-pane-empty" data-lu-pane-sub="${h.esc(node?.id || '')}" style="--ft-depth:${depth}">${emptyHtml(FOLDER_EMPTY_TEXT)}</div>`;

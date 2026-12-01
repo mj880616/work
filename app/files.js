@@ -435,7 +435,8 @@ function pinRowHtml(x, curKey) {
   return `<div class="fx-pin" data-reorder-id="${esc(x.key)}"><button type="button" class="icon-btn fx-pin-grip" data-reorder-handle aria-label="${esc(x.name)} 순서 옮기기(위·아래 화살표)">⠿</button>`
     + ftFolderRowHtml({name: x.name, count: x.tag || SOURCE_NAME[x.source], depth: 0, hasContent: false, current: curKey === pinOf(x.source, x.id) && !!x.live,
       className: x.live ? 'fx-pin-row' : 'fx-pin-row ft-off', mainAttrs: {'data-fx-pin-go': x.key, title: x.live ? '' : `${SOURCE_NAME[x.source]}이(가) 꺼져 있거나 연결이 끊겼어요`},
-      more: {attrs: {'data-fx-pin-menu': x.key}, label: `${x.name} 고정 메뉴`}}) + '</div>';
+      rowAttrs: {'data-fx-rpin': x.key},
+      more: {attrs: {'data-fx-pin-menu': x.key}, label: `${x.name} 고정 메뉴`, rightClick: true}}) + '</div>';
 }
 function pinBoxHtml(curKey = '') {
   const rows = pinRows();
@@ -450,10 +451,10 @@ function pinGo(key, p = P()) {
   state.open.add(folderKey(x.source, null));
   goFolder(x.source, x.id, p);
 }
-function pinMenu(b) {
-  const key = b.dataset.fxPinMenu, x = pinRows().find(y => y.key === key);
+function pinMenu(b, at = null) {
+  const key = b.dataset.fxPinMenu ?? b.dataset.fxRpin, x = pinRows().find(y => y.key === key);
   if (!x) return;
-  openRowMenu(b, {key: 'pin:' + key, label: x.name, items: [{id: 'go', label: '열기'}, {id: 'unpin', label: '고정 풀기', sep: true}],
+  openRowMenu(b, {key: 'pin:' + key, label: x.name, at, items: [{id: 'go', label: '열기'}, {id: 'unpin', label: '고정 풀기', sep: true}],
     run: id => { if (id === 'go') pinGo(key); else if (x.source === PC) void setPcPins(pinsPc.filter(y => y !== x.id)); else setCloudPins(pinRemove(cloudPins(), key)); }});
 }
 function pinReorder(key, list, index) {
@@ -1257,10 +1258,10 @@ function pcFolderRowHtml(r, curKey) {
   return ftFolderRowHtml({name: r.name, count: cnt || null, depth: r.depth - 1, open: r.open, hasContent: r.hasKids, color: folderLook.color(r.source, r.id),
     current: r.key === curKey, className: [/^0개$/.test(cnt || '') ? 'fx-zero' : '', r.id && isPinned(r.source, r.id) ? 'fx-pinned' : ''].filter(Boolean).join(' '),
     rowAttrs: {'data-fx-fold': r.key, 'data-fx-drop': r.source === PC && (!pcWrite() || !r.id) ? null : r.key,
-      draggable: full && !PHONE.matches && !TOUCH.matches && (r.source !== PC || pcWrite()) ? 'true' : null},
+      draggable: full && !PHONE.matches && !TOUCH.matches && (r.source !== PC || pcWrite()) ? 'true' : null, ...rowMenuAttrs(full && r.key, folderKey(r.source, r.parentId))},
     mainAttrs: {'data-fx-go': r.source, 'data-fx-id': r.id || ''},
     toggle: {attrs: {'data-fx-twist': r.key}, label: `${r.name} ${r.open && r.hasKids ? '접기' : '펼치기'}`},
-    more: full ? {attrs: {'data-fx-tmenu': r.key, 'data-fx-tin': folderKey(r.source, r.parentId)}, label: `${r.name} 폴더 메뉴`} : null});
+    more: full ? {attrs: {'data-fx-tmenu': r.key, 'data-fx-tin': folderKey(r.source, r.parentId)}, label: `${r.name} 폴더 메뉴`, rightClick: true} : null});
 }
 // S69-62 휴지통 보기: 구글 드라이브·원드라이브 상자 맨 아래 회색 '휴지통' 줄(공용 ftTrashRowHtml). 누르면 그 클라우드 휴지통 창(files-trash.js).
 // PHONE-폴더휴지통: 이 폰 상자 맨 아래 '휴지통 n'(앱 휴지통, 비어 있으면 줄 없음). 누르면 이 폰 휴지통 창(files-trash.js openPhoneTrash).
@@ -1412,16 +1413,16 @@ const fileDay = r => dayText(r.modified_at);
 function treeFileHtml(r, depth, parent) {
   const key = rowKey(r), kind = kindOf(r);
   state.treeRows.set(key, r);
-  return `<div class="ft-row ft-item fx-titem" style="--ft-depth:${depth}" data-ft-parent="${esc(parent)}"${depth ? dropIn(parent) : ''}><button type="button" class="ft-btn ft-main" data-fx-tfile="${esc(key)}">`
+  return `<div class="ft-row ft-item fx-titem" style="--ft-depth:${depth}" data-ft-parent="${esc(parent)}" data-fx-rmenu="${esc(key)}" data-fx-rin="${esc(parent)}"${depth ? dropIn(parent) : ''}><button type="button" class="ft-btn ft-main" data-fx-tfile="${esc(key)}">`
     + `<span class="fx-tkind" data-kind="${kind}" aria-hidden="true">${esc(kindLabel(r))}</span><span class="ft-name">${esc(r.name)}</span>${r.starred ? STAR_ICO : ''}<span class="ft-num fx-tday">${esc(fileDay(r))}</span></button>`
-    + ftMoreButtonHtml({attrs: {'data-fx-tmenu': key, 'data-fx-tin': parent}, label: `${r.name} 메뉴`}) + '</div>';
+    + ftMoreButtonHtml({attrs: {'data-fx-tmenu': key, 'data-fx-tin': parent}, label: `${r.name} 메뉴`, rightClick: true}) + '</div>';
 }
 function treeFolderHtml(r) {
   const cnt = countOf(r.source, r.id), full = (state.children.get(r.parent) || []).find(x => x.item_id === r.id);
   if (full) state.treeRows.set(r.key, full);
   return ftFolderRowHtml({name: r.name, count: cnt || null, depth: r.depth, open: r.open, hasContent: r.hasContent || r.open, color: folderLook.color(r.source, r.id), // 펼친 빈 폴더도 펼친 표시(안에 '빈 폴더' 한 줄)
-    rowAttrs: {'data-fx-fold': r.key, 'data-fx-drop': r.source === PC && (!pcWrite() || !r.id) ? null : r.key}, mainAttrs: {'data-fx-tog': r.key},
-    more: full ? {attrs: {'data-fx-tmenu': r.key, 'data-fx-tin': r.parent}, label: `${r.name} 폴더 메뉴`} : null});
+    rowAttrs: {'data-fx-fold': r.key, 'data-fx-drop': r.source === PC && (!pcWrite() || !r.id) ? null : r.key, ...rowMenuAttrs(full && r.key, r.parent)}, mainAttrs: {'data-fx-tog': r.key},
+    more: full ? {attrs: {'data-fx-tmenu': r.key, 'data-fx-tin': r.parent}, label: `${r.name} 폴더 메뉴`, rightClick: true} : null});
 }
 // '최근' 상자(자료실 '최근 올린 파일'과 같은 상자, [더보기]면 15개) — 폰 나무·PC 나무가 같은 상자 하나(S51-25).
 function recentBoxHtml() {
@@ -1534,14 +1535,14 @@ function boxMenu(b) {
 }
 // 같은 부모 안 폴더 순서(위로·아래로): 나무가 그리는 순서(lookOrder) 그대로.
 const treeSibs = (source, parentKey) => lookOrder(source, state.children.get(parentKey) || []).map(x => x.item_id);
-function treeMenu(b) {
-  const key = b.dataset.fxTmenu, inKey = b.dataset.fxTin || '', r = state.treeRows.get(key);
+function treeMenu(b, at = null) {
+  const key = b.dataset.fxTmenu ?? b.dataset.fxRmenu, inKey = (b.dataset.fxTin ?? b.dataset.fxRin) || '', r = state.treeRows.get(key);
   if (!r) return;
   const sib = r.is_folder && SOURCES.includes(r.source) ? treeSibs(r.source, inKey) : [];
   // S70-30: 고를 수 있는 나무 줄(한 칸 화면의 나무 — 꾹 누르기·Ctrl+클릭으로 고르는 그 줄)이면 [선택] = 그 줄을 고른 채 고르기 막대.
   const pick = treePickKey(b.closest('.ft-row')?.querySelector('[data-fx-tog], [data-fx-tfile], .ft-main[data-fx-go]'));
   const items = treeMenuItems(r, {phoneWrite: phoneWrite(), pcWrite: pcWrite(), pcEdit: pcEdit(), copyPath: canCopyPath(), sibIndex: sib.indexOf(r.item_id), sibCount: sib.length, pinned: pinState(r), goto: inKey === 'recent', select: !!pick, detail: true, direct: menuDirect(), share: canShare()});
-  openRowMenu(b, {key, label: r.name, info: rowInfo(r), items, note: r.source === PC && !pcWrite() ? PC_READONLY_TEXT : '', run: id => { if (id === 'select') { holdPickRow(pick); return; } if (!offStop(items, id)) treeAct(id, r, inKey, liveMenuButton(key, b)); }});
+  openRowMenu(b, {key, label: r.name, info: rowInfo(r), items, at, note: r.source === PC && !pcWrite() ? PC_READONLY_TEXT : '', run: id => { if (id === 'select') { holdPickRow(pick); return; } if (!offStop(items, id)) treeAct(id, r, inKey, liveMenuButton(key, b)); }});
 }
 // S53-10 메뉴 모양 통일: 흐린 항목(off — 지금은 지울 수 없는 줄의 [휴지통])을 누르면 지우지 않고 이유·할 일 한 줄만.
 function offText(code) {
@@ -1564,7 +1565,10 @@ async function copyPath(r) {
   catch { notify('경로를 복사하지 못했어요', {error: true, record: false}); }
 }
 // 메뉴가 열린 동안 나무가 다시 그려졌으면 같은 줄의 새 ⋯를 묻는 창의 자리로 쓴다.
-const liveMenuButton = (key, b) => (b?.isConnected ? b : root?.querySelector(`[data-fx-tmenu="${CSS.escape(key)}"]`) || b);
+const liveMenuButton = (key, b) => (b?.isConnected ? b : root?.querySelector(`[data-fx-tmenu="${CSS.escape(key)}"]`) || root?.querySelector(`[data-fx-rmenu="${CSS.escape(key)}"]`) || b);
+// UI-PC줄⋯없앰(S73-137, 기준표 C11): 마우스 기기는 나무 줄 ⋯를 그리지 않는다 — 줄 자체(.ft-row)가 그 메뉴의 자리(우클릭·Shift+F10·메뉴 키).
+// 줄에는 ⋯와 같은 열쇠(data-fx-rmenu = 그 줄, data-fx-rin = 부모)를 늘 둔다(누르기 처리는 단추만 보므로 줄 div의 이 표시는 누르기에 닿지 않는다).
+const rowMenuAttrs = (key, parent) => (key ? {'data-fx-rmenu': key, 'data-fx-rin': parent || ''} : {});
 async function treeAct(id, r, inKey, anchor) {
   const key = rowKey(r), here = {source: r.source, parent: r.item_id};
   if (id === 'open') { openFile(r); return; }
@@ -1831,7 +1835,7 @@ function focusFileHtml(p, r, parent, depth = 0) {
   state.treeRows.set(key, r);
   return `<div class="ft-row ft-item fx-titem" style="--ft-depth:${depth}" data-ft-parent="${esc(parent)}"${depth ? ` data-fx-xof="${esc(parent)}"${dropIn(parent)}` : ''}><button type="button" class="${cls}" data-fx-row="${esc(key)}" aria-selected="${sel}">`
     + `${wantsThumb(r) ? thumbHtml(r, 'fx-tthumb') : `<span class="fx-tkind" data-kind="${kind}" aria-hidden="true">${esc(kindLabel(r))}</span>`}<span class="ft-name">${esc(r.name)}</span>${r.starred ? STAR_ICO : ''}<span class="ft-num fx-tday">${esc(fileDay(r))}</span></button>`
-    + ftMoreButtonHtml({attrs: {'data-fx-tmenu': key, 'data-fx-tin': parent}, label: `${r.name} 메뉴`}) + '</div>';
+    + ftMoreButtonHtml({attrs: {'data-fx-tmenu': key, 'data-fx-tin': parent}, label: `${r.name} 메뉴`, rightClick: true}) + '</div>';
 }
 function focusFolderHtml(p, r, parent, depth = 0) {
   const key = rowKey(r), fk = folderKey(r.source, r.item_id), local = r.source === PC && !pcWrite(), open = xable(p) && p.xopen.has(fk);
@@ -1842,7 +1846,7 @@ function focusFolderHtml(p, r, parent, depth = 0) {
   return ftFolderRowHtml({name: r.name, count: countOf(r.source, r.item_id) || null, depth, open, hasContent: true, color: folderLook.color(r.source, r.item_id),
     mainClass: mark,
     rowAttrs: {'data-ft-parent': parent, 'data-fx-xof': depth ? parent : null, 'data-fx-xkey': open ? fk : null}, mainAttrs: {'data-fx-row': key, 'data-fx-drop': local ? null : fk, 'aria-selected': String(p.sel === key || p.picked.has(key))},
-    more: {attrs: {'data-fx-tmenu': key, 'data-fx-tin': parent}, label: `${r.name} 폴더 메뉴`}});
+    more: {attrs: {'data-fx-tmenu': key, 'data-fx-tin': parent}, label: `${r.name} 폴더 메뉴`, rightClick: true}});
 }
 function paintFocus(p, list, drawn = '') {
   const w = p.where, parent = folderKey(w.source, w.parent);
@@ -4708,6 +4712,19 @@ root?.addEventListener('keydown', event => {
 // 폰: 꾹 누르면 고르기(길게 누르면 브라우저가 contextmenu를 보낸다). 고르기만 하고 풀지 않는다(holdPickRow). 메뉴는 줄 ⋯.
 // S51-27 UI-PC우클릭: PC 마우스 우클릭(Shift+F10·메뉴 키)은 그 줄 하나의 메뉴를 누른 자리에 연다 — 나무 줄 ⋯와 같은 항목(files-tree-menu.mjs)·
 // 같은 실행(treeAct). 폴더의 '이 폴더로 들어가기'는 목록에서는 [열기](줄을 누른 것과 같은 폴더 들어가기). 고르기는 Ctrl·Shift 누름·폰 꾹 누르기 그대로.
+// UI-PC줄⋯없앰(S73-137): ⋯를 그리지 않은 나무 줄·고정 줄(마우스 기기)의 우클릭·Shift+F10·메뉴 키 = 그 줄 ⋯와 같은 메뉴(treeMenu·pinMenu)를 누른 자리에.
+// ⋯가 있는 줄(손가락 기기·터치 노트북)은 지금까지처럼(공용 우클릭이 그 ⋯를 누름). 연 메뉴는 그 줄이 연보라.
+function rowOnlyMenu(event) {
+  const row = event.target.closest?.('.ft-row');
+  if (!row || !root.contains(row) || row.querySelector('[data-fx-tmenu],[data-fx-pin-menu]')) return false;
+  const menu = row.dataset.fxRmenu !== undefined ? treeMenu : row.closest('[data-fx-rpin]') ? pinMenu : null;
+  if (!menu || event.target.closest('[data-fx-row]')) return false; // '그 폴더만' 줄은 목록 줄 메뉴(listMenu) 그대로
+  const at = appMenuPoint(event, row);
+  if (!at) return false;
+  event.preventDefault();
+  menu(row.dataset.fxRmenu !== undefined ? row : row.closest('[data-fx-rpin]'), at);
+  return true;
+}
 root?.addEventListener('contextmenu', event => {
   // S69-75: 폰 나무 줄(폴더·파일, '최근' 상자 포함). 손가락 꾹 누르기 = 선택 모드 + 그 줄(누르고 있는 중이면 끌기 부품이 맡고 떼면 고르기),
   // 마우스 우클릭·메뉴 키 = 그 줄 ⋯ 메뉴를 누른 자리에(LIB-최근폴더로가기 S61-12의 '최근' 줄 메뉴 맨 위 [폴더로 가기] 그대로).
@@ -4715,12 +4732,14 @@ root?.addEventListener('contextmenu', event => {
   if (tkey) {
     if (touchDrag?.holding()) { event.preventDefault(); touchDrag.armNow(); return; }
     if (event.pointerType === 'touch') { event.preventDefault(); holdPickRow(tkey); return; }
+    if (rowOnlyMenu(event)) return;
     if (!treePane()) return; // S69-84: 폴드·PC 나무의 마우스 우클릭은 그대로(공용 우클릭이 그 줄 ⋯ 메뉴)
     event.preventDefault();
     const more = event.target.closest('.ft-row')?.querySelector('[data-fx-tmenu]');
     if (more) { window.KPTUContextMenu?.pinAt?.(more, event.clientX, event.clientY); treeMenu(more); }
     return;
   }
+  if (!state.busy && rowOnlyMenu(event)) return;
   const b = event.target.closest('[data-fx-row]');
   if (!b || state.busy) return;
   if (!touchDrag?.holding() && listMenu(b, event)) { event.preventDefault(); return; }

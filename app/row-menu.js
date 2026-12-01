@@ -6,6 +6,7 @@
 // off(S53-10 메뉴 모양 통일): 지금은 할 수 없는 항목 — 빼지 않고 흐리게(aria-disabled), 누르면 run이 불려 부르는 쪽이 이유·할 일 한 줄을 보인다.
 // S51-27 UI-PC우클릭(시안 docs/design/mockups/pc-rightclick-menu.html): PC 우클릭·Shift+F10·메뉴 키도 이 부품을 누른 자리에 연다(at).
 import {createAnchoredMenu} from './anchored-menu.js';
+import {mouseOnly} from './input-kind.mjs';
 // S67-41: 모양(od-link.css)은 공용 부품 표(part-styles.js). 이 모듈은 첫 화면 준비 사슬(topbar-actions.js)에 있어 맨 위에서 기다리지 않고,
 // 여는 함수가 아직 없을 때만 붙을 때까지 기다린 뒤 연다(홈처럼 화면 목록에 없는 곳에서도 꾸밈 있는 메뉴).
 import {partStyles, partStylesReady} from './part-styles.js';
@@ -98,12 +99,13 @@ export const rowMenuFollower = {
 };
 
 // S51-27 PC 우클릭 공용 규칙: 앱 메뉴를 열 자리 {x, y}를 돌려주고, 브라우저 기본 메뉴를 그대로 둘 때는 null.
-// 기본 메뉴 그대로: 폰 폭(761px 미만)·손가락 꾹 누르기, 글자 칸(입력·메모·본문) 안, 글을 골라 둔 때, 마우스 우클릭에 Shift·Ctrl·Alt·Meta.
+// 기본 메뉴 그대로: 폰 폭(761px 미만, 마우스 기기 빼고)·손가락 꾹 누르기, 글자 칸(입력·메모·본문) 안, 글을 골라 둔 때, 마우스 우클릭에 Shift·Ctrl·Alt·Meta.
 // 키보드(Shift+F10·메뉴 키)는 마우스 단추가 아니므로(button≠2) 받아서, 포커스 받은 줄(el) 왼쪽 아래에 연다.
 const EDITABLE = 'input,textarea,select,[contenteditable=""],[contenteditable="true"],[contenteditable="plaintext-only"]';
 export function appMenuPoint(e, el = e?.target) {
   if (!e || e.defaultPrevented || e.pointerType === 'touch') return null;
-  if (!window.matchMedia('(min-width:761px)').matches) return null;
+  // UI-PC줄⋯없앰(S73-137): 마우스 기기는 좁은 창에서도 앱 메뉴 — 줄 ⋯를 그리지 않으니(input-kind.mjs) 우클릭이 그 줄 메뉴의 길이다.
+  if (!window.matchMedia('(min-width:761px)').matches && !mouseOnly()) return null;
   const target = e.target instanceof Element ? e.target : null;
   if (!target || target.closest(EDITABLE)) return null;
   const keyboard = e.button !== 2;
