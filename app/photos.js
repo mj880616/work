@@ -774,7 +774,9 @@ function cloudNone(cls = '') {
 // - 원드라이브·폰: 폴더 목록을 [폴더]에서만 읽으므로, [사진] 목록이 다 받았는데 비었을 때만 폴더 목록을 한 번 읽고(그동안 밑 줄은 기다림) 그 뒤 한 번에 밑 줄을 정한다.
 const NOFOLDER_NAME = Object.freeze({onedrive:'원드라이브', phone:'폰', gdrive:'구글 드라이브'});
 // tag: 목록 대신·목록 위는 <p>, 밑 줄(<p data-photos-foot>) 안은 <span>(문단 겹침 없이).
-const noFolderHtml = (name, cls = '', tag = 'p') => `<${tag} class="photos-muted${cls ? ` ${cls}` : ''}" data-photos-nofolder="${name}">${NOFOLDER_NAME[name]}에 켠 폴더가 없어요. <button type="button" class="mini" data-photos-nofolder-go>폴더 켜기</button></${tag}>`;
+// names: 켠 폴더가 없는 출처 이름 하나 또는 여럿(한 줄 '원드라이브·폰에 켠 폴더가 없어요.' + 단추 하나).
+const noFolderText = list => list.map(n => NOFOLDER_NAME[n]).join('·');
+const noFolderHtml = (names, cls = '', tag = 'p') => { const list = [names].flat(); return `<${tag} class="photos-muted${cls ? ` ${cls}` : ''}" data-photos-nofolder="${list.join(' ')}">${noFolderText(list)}에 켠 폴더가 없어요. <button type="button" class="mini" data-photos-nofolder-go>폴더 켜기</button></${tag}>`; };
 const gdNoFolders = () => useSrc().gdrive && gdFilterOk() && gd.foldersOn === 0;
 const gdOnlyUse = () => { const u = useSrc(); return u.gdrive && !u.onedrive && !u.phone; };
 const odAllOff = t => !!t?.whole && [t.top, ...(t.folders || [])].every(f => f?.enabled === false);
@@ -794,7 +796,7 @@ function emptyFoot(text) {
     Promise.all(wait).then(() => { if (current(r) && tab === 'all' && level === 'day' && !photoQ) paintList(); });
     return waitHtml({rows:1, h:72});
   }
-  return off.length ? off.map(n => noFolderHtml(n, '', 'span')).join('<br>') : text;
+  return off.length ? noFolderHtml(off, '', 'span') : text;
 }
 function listGate() {
   if (anyUse()) return (tab === 'all' || tab === 'calendar') && gdOnlyUse() && gdNoFolders() ? noFolderHtml('gdrive') : ''; // [폴더]는 그 폴더 스위치가 있는 곳, [앨범]은 켠 폴더와 무관
