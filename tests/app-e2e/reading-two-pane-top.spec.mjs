@@ -50,6 +50,9 @@ test('저장한 글 글 보기: 테두리 단추 줄·안내문 없음, 동작�
   const t = detail.locator('.ds-doc-title');
   await expect(t).toHaveText(long);
   expect(await t.evaluate(el => el.scrollWidth <= el.clientWidth && getComputedStyle(el).textOverflow !== 'ellipsis' && getComputedStyle(el).whiteSpace !== 'nowrap')).toBe(true);
+  // 글을 열면 '읽음'이 서버에 저장된 뒤 다시 그려진다 — 그 뒤에 ⋯를 연다(메뉴 항목은 열 때 정해짐, 저장 전에 열면 [읽음]이 보임 · S73-138 spec-repeat 흔들림).
+  const { READ_ID } = await import('./helpers/doc-view.mjs');
+  await expect(page.locator(`#readingView .rd-row[data-rd-open="${READ_ID}"]`)).not.toHaveClass(/is-unread/);
   await detail.locator('[data-rd-head-more]').click();
   await expect(page.locator('#rdRowMenu button')).toHaveText(['수정', '노트로 만들기', '밑줄을 노트로', '안 읽음으로', '사업에 연결', '폴더로 옮기기', '공유', '삭제']);
   expect(errors).toEqual([]);
