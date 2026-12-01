@@ -15,7 +15,8 @@ export async function fingerIfPhone(page, width) {
 export async function openRowMenuOn(row, dots) {
   const more = row.locator(dots).first();
   if (await more.count() && await more.isVisible()) { await more.click(); return 'dots'; }
-  await row.scrollIntoViewIfNeeded();
+  // 따로 스크롤하지 않는다: click이 스스로 화면 안으로 옮기고, 그 사이 줄이 다시 그려지면(서버 설정 도착 등) 새 줄을 다시 찾는다.
+  // (전에 부르던 scrollIntoViewIfNeeded는 다시 그려진 순간 떨어진 줄을 잡아 'not attached'로 실패했다 — 반복 시험 80번 중 1번.)
   await row.click({ button: 'right', position: { x: 10, y: 6 } });
   return 'right';
 }

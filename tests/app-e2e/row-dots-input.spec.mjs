@@ -13,8 +13,7 @@ const menuItems = page => page.locator(MENUS).filter({ visible: true }).first().
 const menuShown = page => expect.poll(() => page.locator(MENUS).filter({ visible: true }).count(), { message: '메뉴가 열림' }).toBeGreaterThan(0);
 const firstRow = async (page, { root, row }) => {
   const r = page.locator(`${root} ${row}`).filter({ visible: true }).first();
-  await expect(r).toBeVisible();
-  await r.scrollIntoViewIfNeeded();
+  await expect(r).toBeVisible(); // 따로 스크롤하지 않는다 — 뒤의 click·tap이 스스로 옮기고, 다시 그려진 줄을 다시 찾는다(helpers/finger.mjs와 같은 까닭)
   return r;
 };
 // 브라우저 기본 메뉴가 막혔는지(앱 메뉴가 맡음) 보려고 마지막 contextmenu의 defaultPrevented를 적는다.
@@ -49,7 +48,6 @@ for (const [name, open] of ROW_ONLY) test(`${name} 폴드 884 손가락 ⋯ 메�
     const tp = await touchCtx.newPage(), ts = await open(tp, 884);
     const more = (await firstRow(tp, ts)).locator(ts.dots).first(); // 마우스 쪽에서 우클릭할 그 줄의 ⋯
     await expect(more, '손가락 기기에는 줄 ⋯가 있다').toBeVisible();
-    await more.scrollIntoViewIfNeeded();
     await more.tap();
     await menuShown(tp);
     const byDots = await menuItems(tp);
