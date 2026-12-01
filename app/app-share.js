@@ -5,9 +5,13 @@
 // 다리: out:hello → out:state:{"v":1} / out:start:{"count"} · out:phone:<번호> · out:begin:{"name","mime","size"} · out:part:<base64> · out:end
 //   → 걸음마다 out:ack:{"ok","step","error"} / out:go → out:sent:{"ok","error"} / out:cancel. 규칙은 android-app ShareOutRules(JVM 시험).
 // 옛 앱(0.4.6 이하)은 out:hello에 답하지 않는다 → 이 길 없음(known() false). PC·폰 브라우저에는 다리가 없다.
+// S73-138 글자 공유: out:state v2(앱 0.5.37+)는 out:text:{"title","text"} → out:sent를 안다(기사 제목+주소·노트 본문 → 안드로이드 공유 창).
+//   v1 앱은 textKnown() false → 부르는 쪽이 지금처럼 복사로 보낸다.
 // 바이트는 이 화면 메모리에만, 기기 저장소에 두지 않는다. 사진 이름·내용은 로그에 쓰지 않는다.
 const BRIDGE = 'KPTUAppShell';
 export const OUT_HELLO_MS = 1500, OUT_STEP_MS = 30000, OUT_PART = 384 * 1024, OUT_MAX = 20;
+// 글자 공유 한도(앱 ShareOutRules.TEXT_MAX·TITLE_MAX와 같게).
+export const OUT_TEXT_MAX = 100000, OUT_TITLE_MAX = 300;
 const MIMES = ['image/jpeg', 'image/png', 'image/webp', 'image/heic', 'image/heif', 'image/gif'];
 // S50-16 자료실 [공유]: 문서 종류(앱 ShareOutRules.DOC_MIMES와 같게). 확장자로 종류를 정한다(브라우저가 주는 type은 비거나 octet-stream인 일이 많음).
 const DOC_MIME_BY_EXT = {
@@ -38,13 +42,13 @@ export function createAppShare(win = globalThis.window, {helloMs = OUT_HELLO_MS,
   const ua = /KPTUAndroid/i.test(win?.navigator?.userAgent || '');
   const bridge = win?.[BRIDGE];
   const usable = ua && !!bridge && typeof bridge.postMessage === 'function' && typeof bridge.addEventListener === 'function';
-  let known = false, hello = null, wait = null, busy = false;
+  let known = false, version = 0, hello = null, wait = null, busy = false;
   const send = t => { try { bridge.postMessage(t); return true; } catch { return false; } };
   const parse = (d, head) => { try { return JSON.parse(d.slice(head.length)); } catch { return null; } };
   if (usable) {
     bridge.addEventListener('message', event => {
       const d = typeof event?.data === 'string' ? event.data : '';
-      if (d.startsWith('out:state:')) { known = parse(d, 'out:state:')?.v >= 1; const h = hello; hello = null; h?.ok(known); }
+      if (d.startsWith('out:state:')) { const v = Number(parse(d, 'out:state:')?.v) || 0; version = v; known = v >= 1; const h = hello; hello = null; h?.ok(known); }
       else if (d.startsWith('out:ack:') || d.startsWith('out:sent:')) {
         const sent = d.startsWith('out:sent:'), v = parse(d, sent ? 'out:sent:' : 'out:ack:');
         const r = {ok:v?.ok === true, step:sent ? 'sent' : String(v?.step || ''), error:typeof v?.error === 'string' ? v.error.slice(0, 20) : 'failed'};
@@ -66,6 +70,21 @@ export function createAppShare(win = globalThis.window, {helloMs = OUT_HELLO_MS,
     get usable() { return usable; },
     // 이 앱 판이 공유 창 길을 안다(out:hello에 답함).
     known: () => usable && known,
+    // 이 앱 판이 글자 공유(out:text)를 안다(v2, 0.5.37+).
+    textKnown: () => usable && known && version >= 2,
+    // S73-138 글자 공유: 제목·글을 안드로이드 공유 창(text/plain)으로. 'shared' · 'busy' · 'failed'(옛 앱·빈 글 포함).
+    async text({title = '', text = ''} = {}) {
+      if (!api.textKnown()) return 'failed';
+      const body = String(text || '').slice(0, OUT_TEXT_MAX);
+      if (!body.trim()) return 'failed';
+      if (busy) return 'busy';
+      busy = true;
+      try {
+        globalThis.window?.KPTUFeatureLock?.stepOut?.(); // 공유 창이 잠깐 가려도 '자리 비움'으로 치지 않는다(사진 공유와 같음)
+        const r = await step(`out:text:${JSON.stringify({title: String(title || '').replace(/\s+/g, ' ').trim().slice(0, OUT_TITLE_MAX), text: body})}`, 'sent');
+        return r.ok ? 'shared' : 'failed';
+      } finally { busy = false; }
+    },
     // 처음 한 번 묻는다(옛 앱은 helloMs 뒤 false). 이미 알면 바로.
     ready() {
       if (!usable) return Promise.resolve(false);
