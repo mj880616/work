@@ -767,14 +767,37 @@ function cloudNone(cls = '') {
   if (!odReady || od.failed || od.connected || !gd.checked || gdriveLinkMode(gd.problem) !== 'none') return '';
   return cloudNoneHtml([od.configured && {service:'onedrive', attrs:{'data-photos-connect':''}}, {service:'gdrive', attrs:{'data-photos-gd-connect':''}}].filter(Boolean), {cls});
 }
-// S73-142 PHOTO-구글드라이브만빈화면(사용자 12/01 "pc에서 왜 구글드라이브 사진이 안보이지?"): 구글 드라이브 [사진]은 [폴더]에서 켠 폴더 사진만이다
-// (서버 list = 켠 폴더 색인). 켠 폴더가 하나도 없으면 서버는 빈 목록을 주고 화면은 '사진이 없어요.'만 보여 이유를 알 수 없었다.
-// 고침: 켠 폴더 수(서버 status folders_on, 스위치마다 맞춤)가 0이면 사실대로 한 줄 + [폴더 켜기]([폴더] 보기로). 구글 드라이브만 쓰면 목록 대신, 다른 출처와 함께면 목록 위에.
-const gdNoFolders = () => useSrc().gdrive && gd.foldersOn === 0;
-const gdNoFolderHtml = (cls = '') => `<p class="photos-muted${cls ? ` ${cls}` : ''}" data-photos-gd-nofolder>구글 드라이브에 켠 폴더가 없어요. <button type="button" class="mini" data-photos-gd-folders>폴더 켜기</button></p>`;
+// S73-142 PHOTO-켠폴더없음(사용자 12/01 "pc에서 왜 구글드라이브 사진이 안보이지?" → "아 사진 폴더를 안켜서 그런가보다."): [사진]은 출처마다
+// [폴더]에서 켠 폴더 사진만이다(구글 드라이브 = 서버 켠 폴더 색인, 원드라이브 전체 보기 = 폴더 스위치, 폰 = 폰 폴더 스위치). 켠 폴더가 하나도 없으면
+// 목록이 비어 '사진이 없어요.'만 보여 이유를 알 수 없었다. 고침(세 출처 같은 규칙 한 곳): 쓰는 출처의 켠 폴더가 0이면 '○○에 켠 폴더가 없어요. [폴더 켜기]'.
+// - 구글 드라이브: 켠 폴더 수를 들어올 때 이미 안다(서버 status folders_on, 스위치마다 맞춤) → 구글 드라이브만이면 목록 대신, 다른 출처와 함께면 목록 위 한 줄.
+// - 원드라이브·폰: 폴더 목록을 [폴더]에서만 읽으므로, [사진] 목록이 다 받았는데 비었을 때만 폴더 목록을 한 번 읽고(그동안 밑 줄은 기다림) 그 뒤 한 번에 밑 줄을 정한다.
+const NOFOLDER_NAME = Object.freeze({onedrive:'원드라이브', phone:'폰', gdrive:'구글 드라이브'});
+// tag: 목록 대신·목록 위는 <p>, 밑 줄(<p data-photos-foot>) 안은 <span>(문단 겹침 없이).
+const noFolderHtml = (name, cls = '', tag = 'p') => `<${tag} class="photos-muted${cls ? ` ${cls}` : ''}" data-photos-nofolder="${name}">${NOFOLDER_NAME[name]}에 켠 폴더가 없어요. <button type="button" class="mini" data-photos-nofolder-go>폴더 켜기</button></${tag}>`;
+const gdNoFolders = () => useSrc().gdrive && gdFilterOk() && gd.foldersOn === 0;
 const gdOnlyUse = () => { const u = useSrc(); return u.gdrive && !u.onedrive && !u.phone; };
+const odAllOff = t => !!t?.whole && [t.top, ...(t.folders || [])].every(f => f?.enabled === false);
+const phAllOff = list => Array.isArray(list) && list.length > 0 && list.every(f => f.pending || phoneOff.has(f.id));
+// 원드라이브·폰 중 켠 폴더가 없는 것(off — 구글 드라이브는 gdNoFolders가 목록 대신·목록 위에서 이미 말함)과, 아직 몰라 읽어야 하는 것(wait = 읽기 약속). 실패한 폴더 목록 읽기는 다시 묻지 않는다(모름 = 켜짐으로 봄).
+function folderFacts() {
+  const u = useSrc(), off = [], wait = [];
+  if (u.onedrive) { if (tree) { if (odAllOff(tree)) off.push('onedrive'); } else if (!treeFailed) wait.push(loadTree()); }
+  if (u.phone && phoneSw()) { if (pFolders === null && !pFoldersFailed) wait.push(loadPhoneFolders()); else if (phAllOff(pFolders)) off.push('phone'); }
+  return {off, wait};
+}
+// 목록이 다 받았는데 비었을 때 밑 줄 글. 폴더 목록을 읽는 중이면 기다림 칸(읽은 뒤 한 번 다시 그림).
+function emptyFoot(text) {
+  const {off, wait} = folderFacts();
+  if (wait.length) {
+    const r = run;
+    Promise.all(wait).then(() => { if (current(r) && tab === 'all' && level === 'day' && !photoQ) paintList(); });
+    return waitHtml({rows:1, h:72});
+  }
+  return off.length ? off.map(n => noFolderHtml(n, '', 'span')).join('<br>') : text;
+}
 function listGate() {
-  if (anyUse()) return (tab === 'all' || tab === 'calendar') && gdOnlyUse() && gdNoFolders() ? gdNoFolderHtml() : ''; // [폴더]는 그 폴더 스위치가 있는 곳, [앨범]은 켠 폴더와 무관
+  if (anyUse()) return (tab === 'all' || tab === 'calendar') && gdOnlyUse() && gdNoFolders() ? noFolderHtml('gdrive') : ''; // [폴더]는 그 폴더 스위치가 있는 곳, [앨범]은 켠 폴더와 무관
   if (noSource()) return NO_SOURCE_HTML;
   if (!odReady) return waitHtml({rows:4, h:72});
   const none = sources.onedrive || gdOn() ? cloudNone() : '';
@@ -793,7 +816,7 @@ function srcNotes() {
   const none = odNeed || gdLine ? cloudNone('photos-top') : '';
   if (none) out.push(none);
   else { if (odNeed) out.push(gate()); out.push(gdLine); }
-  if (tab === 'all' && gdNoFolders()) out.push(gdNoFolderHtml('photos-top'));
+  if (tab === 'all' && gdNoFolders()) out.push(noFolderHtml('gdrive', 'photos-top'));
   return out.join('');
 }
 const cellLabel = (item, on) => `${dayHead(item.day)} ${item.video ? '동영상' : '사진'}${on ? ', 별표' : ''}${marks() && item.source !== 'onedrive' ? `, ${SOURCE_TEXT[item.source]}` : ''}${wordOnly(item) ? `, ${WORD_MARK_TEXT}` : contentOnly(item) ? `, ${CONTENT_MARK_TEXT}` : ''}`;
@@ -918,7 +941,7 @@ function paintListEnd(list) {
   list.querySelectorAll('[data-photos-day]').forEach(h => { const n = h.querySelector('[data-photos-day-n]'); if (n) n.textContent = `· ${counts.get(h.dataset.photosDay) || 0}장`; });
   const foot = body.querySelector('[data-photos-foot]');
   foot.innerHTML = gridFootHtml({failed, retry:'data-photos-more', loading:!!loading, ended, got:items.length - hitsAdded, shown, found:{busy:wordBusy, more:wordMore},
-    nothing: filter === 'all' ? '사진이 없어요.' : `${FILTER_TEXT[filter]} 사진이 없어요.`});
+    nothing: (t => (ended && !items.length && !photoQ ? emptyFoot(t) : t))(filter === 'all' ? '사진이 없어요.' : `${FILTER_TEXT[filter]} 사진이 없어요.`)});
   paintSize(); paintSelect(); paintRail(); paintNewest();
   const upEl = body.querySelector('[data-photos-up]');
   if (upEl && (!up || up.ended)) upEl.remove();
@@ -3436,7 +3459,7 @@ function gdFolderClick(b) {
   if (b.matches('[data-photos-gd-reconnect]')) { gdReconnectGo(); return true; }
   if (b.matches('[data-photos-gd-connect]')) { connectFromNone('gdrive'); return true; }
   if (b.matches('[data-photos-gd-retry]')) { gdRetry(); return true; }
-  if (b.matches('[data-photos-gd-folders]')) { setTab('folders'); return true; }
+  if (b.matches('[data-photos-nofolder-go]')) { setTab('folders'); return true; }
   return false;
 }
 
