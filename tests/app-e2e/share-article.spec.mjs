@@ -13,6 +13,12 @@ async function fakeShare(page) {
     Object.defineProperty(navigator, 'share', { configurable: true, writable: true, value: async d => { window.__shared.push(d); } });
   });
 }
+// 저장한 글을 연 뒤 늦게 오는 다시 그리기(본문 받기·'읽음' 저장 → draw)가 끝난 뒤 ⋯를 연다 — 열린 메뉴 항목이 누르는 순간 새로 그려져
+// 누름이 떨어진 항목에 가지 않게(CI spec-repeat 1/100 실패, S73-138). 시간 기다리기가 아니라 화면 상태로 본다.
+async function savedSettled(page, detail) {
+  await expect(page.locator(`#readingView .rd-row[data-rd-open="${READ_ID}"]`)).not.toHaveClass(/is-unread/);
+  await expect(detail.locator('[data-rd-prose] p').first()).toBeVisible();
+}
 const got = page => page.evaluate(() => ({ shared: window.__shared, copied: window.__copied }));
 const headShare = detail => detail.locator('.ds-doc-top .ds-doc-icons [aria-label="공유"]');
 
@@ -23,6 +29,7 @@ for (const width of [390, 1280]) {
     const { errors, detail } = await openSavedDoc(page, width, { title: '예시 기사 하나' });
     // 머리 줄에는 [공유] 아이콘이 없다(⋯ 안).
     await expect(headShare(detail)).toHaveCount(0);
+    await savedSettled(page, detail);
     await detail.locator('[data-rd-head-more]').click();
     const headMenu = page.locator('#rdRowMenu');
     await expect(headMenu.getByRole('button', { name: '공유' })).toBeVisible();
