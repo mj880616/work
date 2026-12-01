@@ -5,7 +5,7 @@
 // 다리: out:hello → out:state:{"v":1} / out:start:{"count"} · out:phone:<번호> · out:begin:{"name","mime","size"} · out:part:<base64> · out:end
 //   → 걸음마다 out:ack:{"ok","step","error"} / out:go → out:sent:{"ok","error"} / out:cancel. 규칙은 android-app ShareOutRules(JVM 시험).
 // 옛 앱(0.4.6 이하)은 out:hello에 답하지 않는다 → 이 길 없음(known() false). PC·폰 브라우저에는 다리가 없다.
-// S73-138 글자 공유: out:state v2(앱 0.5.37+)는 out:text:{"title","text"} → out:sent를 안다(기사 제목+주소·노트 본문 → 안드로이드 공유 창).
+// S73-138 글자 공유: out:state v2(앱 0.5.38+)는 out:text:{"title","text"} → out:sent를 안다(기사 제목+주소·노트 본문 → 안드로이드 공유 창).
 //   v1 앱은 textKnown() false → 부르는 쪽이 지금처럼 복사로 보낸다.
 // 바이트는 이 화면 메모리에만, 기기 저장소에 두지 않는다. 사진 이름·내용은 로그에 쓰지 않는다.
 const BRIDGE = 'KPTUAppShell';
@@ -70,7 +70,7 @@ export function createAppShare(win = globalThis.window, {helloMs = OUT_HELLO_MS,
     get usable() { return usable; },
     // 이 앱 판이 공유 창 길을 안다(out:hello에 답함).
     known: () => usable && known,
-    // 이 앱 판이 글자 공유(out:text)를 안다(v2, 0.5.37+).
+    // 이 앱 판이 글자 공유(out:text)를 안다(v2, 0.5.38+).
     textKnown: () => usable && known && version >= 2,
     // S73-138 글자 공유: 제목·글을 안드로이드 공유 창(text/plain)으로. 'shared' · 'busy' · 'failed'(옛 앱·빈 글 포함).
     async text({title = '', text = ''} = {}) {

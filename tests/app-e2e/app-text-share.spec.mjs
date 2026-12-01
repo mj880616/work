@@ -2,9 +2,9 @@ import { test, expect } from '@playwright/test';
 import { openSavedDoc, openNewsDoc, READ_ID } from './helpers/doc-view.mjs';
 import { noticeText } from './helpers/small-notice.mjs';
 // S73-138 폰 앱 글자 공유: 폰 앱 화면(WebView)에는 기기 공유 창(navigator.share)이 없다.
-// 앱 0.5.37+(다리 out:state v2)는 [공유] → 앱 다리 out:text:{"title","text"} → 안드로이드 공유 창. 옛 앱(v1)은 지금처럼 복사 + '복사했어요'.
+// 앱 0.5.38+(다리 out:state v2)는 [공유] → 앱 다리 out:text:{"title","text"} → 안드로이드 공유 창. 옛 앱(v1)은 지금처럼 복사 + '복사했어요'.
 // 다리는 흉내(KPTUAppShell — 받은 글만 적어 둠). 글·주소는 모두 예시. 서버로 새로 보내는 요청 없음.
-const ANDROID = 'Mozilla/5.0 (Linux; Android 14; wv) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0 Mobile Safari/537.36 KPTUAndroid/0.5.37';
+const ANDROID = 'Mozilla/5.0 (Linux; Android 14; wv) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0 Mobile Safari/537.36 KPTUAndroid/0.5.38';
 test.use({ userAgent: ANDROID });
 async function fakeBridge(page, v) {
   await page.addInitScript(ver => {

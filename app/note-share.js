@@ -1,5 +1,5 @@
 // S71-69 SHARE-글공유 ②: 노트 [공유] 화면 쪽(계산은 note-share-model.mjs). basket-notes.js가 노트 ⋯(목록 줄·노트 화면 같은 메뉴)에서 부른다.
-// - 글: 폰(좁은 화면, 기기 공유 창 있음) = 기기 공유 창 {title, text}, 폰 앱 화면(앱 0.5.37+) = 앱 다리 안드로이드 공유 창(S73-138),
+// - 글: 폰(좁은 화면, 기기 공유 창 있음) = 기기 공유 창 {title, text}, 폰 앱 화면(앱 0.5.38+) = 앱 다리 안드로이드 공유 창(S73-138),
 //   PC·펼친 폴드·옛 폰 앱 = 복사 + '복사했어요'.
 // - 고르기 창: 공용 아래 시트·PC 작은 목록(choice-sheet.js — 큰 쓰기 창 [내보내기]와 같은 부품).
 // - 파일(HTML·PDF): 폰 = 기기 공유 창에 파일로(못 하면 내려받기), PC = 내려받기. 폰 앱 화면의 PDF는 앱 다리(app-share.js)로 안드로이드 공유 창.
@@ -23,7 +23,7 @@ export async function shareNoteText(data, {nav = globalThis.navigator, wide = wi
     try { await nav.share(data.title ? {title: data.title, text: data.text} : {text: data.text}); return 'shared'; }
     catch (e) { if (e?.name === 'AbortError') return 'cancel'; }
   } else if (!wide && app?.textKnown?.()) {
-    // S73-138: 폰 앱 화면(앱 0.5.37+)은 앱 다리로 안드로이드 공유 창. 옛 앱은 아래 복사.
+    // S73-138: 폰 앱 화면(앱 0.5.38+)은 앱 다리로 안드로이드 공유 창. 옛 앱은 아래 복사.
     if (await app.text({title: data.title, text: data.text}) === 'shared') return 'shared';
   }
   const ok = await copy(data.text).catch(() => false);

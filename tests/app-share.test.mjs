@@ -163,7 +163,7 @@ test('자료실 [공유]는 폰 앱 다리가 있으면 보인다(files.js)', ()
   assert.match(src, /shareViaApp\(r\)/);
 });
 
-// S73-138 글자 공유: 앱 0.5.37+(out:state v2)만 out:text → 안드로이드 공유 창. v1 앱·다리 없는 곳은 'failed'(부르는 쪽이 복사).
+// S73-138 글자 공유: 앱 0.5.38+(out:state v2)만 out:text → 안드로이드 공유 창. v1 앱·다리 없는 곳은 'failed'(부르는 쪽이 복사).
 test('글자 공유: v2 앱은 out:text 한 번(제목 한 줄·본문), v1 앱·빈 글은 보내지 않음', async () => {
   const two = fakeApp({v: 2});
   const app = createAppShare(two.win, {helloMs: 50, stepMs: 200});

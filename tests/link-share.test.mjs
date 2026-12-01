@@ -54,7 +54,7 @@ test('읽을 거리 줄 메뉴: [공유]는 숨기기·삭제 바로 앞, 주는
   assert.deepEqual(rowMenuItems({canEdit: true}).map(x => x.id), ['edit', 'save', 'hide']);
 });
 
-// S73-138: 폰 앱 화면(기기 공유 창 없음) — 앱 0.5.37+면 앱 다리 글자 공유, 옛 앱은 복사. PC(넓은 화면)는 늘 복사.
+// S73-138: 폰 앱 화면(기기 공유 창 없음) — 앱 0.5.38+면 앱 다리 글자 공유, 옛 앱은 복사. PC(넓은 화면)는 늘 복사.
 test('shareArticleLink: 폰 앱 화면은 앱 공유 창(새 앱)·복사(옛 앱), PC는 복사', async () => {
   const d = {title: '가상 기사', url: 'https://news.example.org/1'};
   const copied = [], notes = [], texts = [];

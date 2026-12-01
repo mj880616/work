@@ -5,7 +5,7 @@ package kr.or.kptu.work
  * 폰 앱 화면(WebView)에는 navigator.share가 없어 웹(app/app-share.js)이 이 다리로 넘긴다. 안드로이드 API 없이 JVM 시험으로 고정하는 규칙만 둔다.
  *
  * 다리(KPTUAppShell, 허용 Origin 최상위 화면만):
- * - out:hello                               → out:state:{"v":2}        (이 판이 공유 창 길을 안다. v2 = 아래 out:text도 안다 — 0.5.37+)
+ * - out:hello                               → out:state:{"v":2}        (이 판이 공유 창 길을 안다. v2 = 아래 out:text도 안다 — 0.5.38+)
  * - out:start:{"count":n}                   → out:ack:{"ok","step":"start","error"}  한 번 공유할 묶음 시작(앞 묶음은 버림)
  * - out:phone:<번호>                        → out:ack step phone       폰 사진·동영상: 그 사진 파일 그대로(MediaStore content URI)
  * - out:begin:{"name","mime","size"}        → out:ack step begin       원드라이브·구글 드라이브: 웹이 이미 받은 그림 바이트
@@ -13,7 +13,7 @@ package kr.or.kptu.work
  * - out:go                                  → out:sent:{"ok","error"}  공유 창을 띄웠음(ok) 또는 none·noapp·failed
  * - out:clip                                                            PHOTO-꾹누르기메뉴(S49-18): out:go 대신. 받은 그림 한 장을 안드로이드 클립보드에 그림으로 넣음 → out:sent:{"ok","error"}
  * - out:cancel                                                          받다 만 묶음 버림
- * - out:text:{"title","text"}               → out:sent:{"ok","error"}  S73-138 글자 공유(기사 제목+주소·노트 본문): 묶음 없이 바로 text/plain 공유 창(0.5.37+)
+ * - out:text:{"title","text"}               → out:sent:{"ok","error"}  S73-138 글자 공유(기사 제목+주소·노트 본문): 묶음 없이 바로 text/plain 공유 창(0.5.38+)
  * 파일 경로는 앱 밖으로 내보내지 않는다(content URI + 읽기 허락만). 사진 이름·내용은 로그에 쓰지 않는다.
  */
 object ShareOutRules {
