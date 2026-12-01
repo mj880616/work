@@ -51,6 +51,8 @@ test('PC 1280: 이름 칸 금 끌기 → 너비 바뀜·서버 기억·다시 �
   expect(Math.abs((await cellWidth(page, 'name')) - (before - 90))).toBeLessThan(3);
   await expect.poll(() => Math.abs((stored()?.name ?? 0) - (before - 90))).toBeLessThan(3);
   const dragged = stored().name;
+  await head(page).hover();
+  await page.screenshot({ path: 'docs/design/screens/s73-123/pc-1280-dragged.png', fullPage: false });
   // 줄 칸도 머리 칸과 같은 자리
   const lefts = await columnLefts(page);
   for (const r of lefts.rows) expect(r).toEqual(lefts.head);
@@ -84,6 +86,7 @@ test('PC 1280: 이름 칸 금 끌기 → 너비 바뀜·서버 기억·다시 �
 test('PC 1280: 이름 칸 기본 = 남는 자리 전부 · 못 만든 줄도 머리 칸과 같은 자리 · 연 브리핑 없으면 목록이 두 칸 폭', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 860 });
   await openBriefRoom(page, { status: 'failed' });
+  await page.screenshot({ path: 'docs/design/screens/s73-123/pc-1280-failed.png', fullPage: false });
   await expect(view(page).locator('[data-br-detail]')).toBeHidden();
   const wrap = await view(page).locator('.br-wrap').boundingBox(), lb = await list(page).boundingBox();
   expect(Math.abs(lb.width - wrap.width)).toBeLessThan(2); // 오른쪽 칸 자리를 비워 두지 않는다
@@ -102,6 +105,7 @@ test('PC 1280: 이름 칸 기본 = 남는 자리 전부 · 못 만든 줄도 머
 test('폰 412: 머리 줄·손잡이 없음, 두 줄(이름 / 날짜·크기·종류)과 오른쪽 상태 그대로, 옆으로 넘치지 않음', async ({ page }) => {
   await page.setViewportSize({ width: 412, height: 900 });
   await openBriefRoom(page, { status: 'failed' });
+  await page.screenshot({ path: 'docs/design/screens/s73-123/phone-412-failed.png', fullPage: false });
   await expect(head(page)).toHaveCount(0);
   await expect(list(page).locator('[data-col-grip]')).toHaveCount(0);
   const r = list(page).locator(`.br-row[data-br-open="${D(2)}"]`);
