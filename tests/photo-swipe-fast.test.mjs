@@ -225,7 +225,7 @@ test('연결: 크게 보기가 확대를 붙이고, 화면 전체 확대 대신 
   assert.match(gesture, /addEventListener\('wheel'[\s\S]*passive:false/);
   assert.match(gesture, /addEventListener\('dblclick'/);
   assert.match(strip, /zoomed:zoomedNow\(\)/);
-  assert.match(strip, /resetZoom\(\); at = next; show\(\);/); // 다른 장으로 넘기면 원래 크기
+  assert.match(strip, /resetZoom\(\);( dir = [^;]+;)? at = next; show\(\);/); // 다른 장으로 넘기면 원래 크기(넘긴 방향은 미리 받기 순서용, S73-139)
   assert.match(css, /\.diary-viewer-strip\{[^}]*touch-action:pan-x; \}/);
   assert.doesNotMatch(css, /pinch-zoom/);
   assert.match(css, /\.diary-viewer\[data-strip-zoom\] \.diary-viewer-strip\{[^}]*overflow-x:hidden; touch-action:none/);

@@ -526,6 +526,8 @@ object PhoneMediaRules {
         sb.append(",\"height\":").append(if (m.height > 0) m.height.toString() else "null")
         sb.append(",\"duration_ms\":").append(if (m.video && m.durationMs > 0) m.durationMs.toString() else "null")
         sb.append(",\"screenshot\":").append(m.screenshot)
+        // PHOTO-폰사진선명빨리(0.5.37): 그림 종류(웹이 원본을 바로 띄울지 정한다 — HEIC 등은 큰 그림 길).
+        sb.append(",\"mime\":").append(ShellRules.jsonString(safeMime(m.mime)))
         sb.append(",\"size_bytes\":").append(if (m.size >= 0) m.size.toString() else "null")
         sb.append(",\"uploaded_at\":\"").append(iso(m.addedMs)).append('"')
         // PHOTO-폴더스위치(0.4.1): 사진마다 폰 폴더(relative_path). 화면 메모리에서만 쓴다(서버로 보내지 않음).
@@ -585,4 +587,115 @@ object PhoneMediaRules {
 
     /** 그림 크기: 긴 쪽 기준(작은 그림 320, 크게 보기 1600). */
     fun thumbSide(large: Boolean): Int = if (large) THUMB_LARGE else THUMB_SMALL
+
+    // ── PHOTO-폰사진선명빨리(S73-139): 원본(media/<번호>)을 다시 압축 없이 그대로 흘려 보내는 답 ──
+    // 예전 크게 보기는 thumb?s=large = 원본을 열어 1600px로 줄이고 JPEG 88로 다시 압축해 넘겼다(폴드 원본이 커서 한 장 1~2초, 다시 열어도 새로 만듦).
+    // 이제 웹이 원본을 바로 받는다(app/phone-original-model.mjs). 여기서는 원본 답의 머리글과 범위 요청(Range: bytes=…)을 정한다.
+    // - 범위 요청은 한 구간만 받는다(bytes=a-b, bytes=a-, bytes=-n). 여러 구간·모양이 틀린 값은 통째(200)로 답한다(브라우저가 처리할 수 있는 안전한 길).
+    // - 파일 크기를 모르면(-1) 범위 없이 통째. 범위가 파일 밖이면 416.
+    // - 경로는 받지 않는다: 원본은 사진첩 번호(MediaStore _ID)로만 찾고, 허락된 목록에 없는 번호는 404(다른 파일 읽기 없음).
+
+    sealed class Range {
+        /** 범위 없음 → 200 통째. */
+        object Whole : Range()
+        /** 한 구간(끝 포함) → 206. */
+        data class Part(val start: Long, val end: Long) : Range() {
+            val length: Long get() = end - start + 1
+        }
+        /** 파일 밖 → 416. */
+        object Unsatisfiable : Range()
+    }
+
+    private val RANGE = Regex("^bytes=([0-9]{0,18})-([0-9]{0,18})$")
+
+    fun range(header: String?, size: Long): Range {
+        val h = header?.trim() ?: return Range.Whole
+        if (h.isEmpty() || size <= 0) return Range.Whole
+        val m = RANGE.matchEntire(h.lowercase()) ?: return Range.Whole
+        val a = m.groupValues[1]
+        val b = m.groupValues[2]
+        if (a.isEmpty() && b.isEmpty()) return Range.Whole
+        if (a.isEmpty()) {
+            val n = b.toLong()
+            if (n <= 0) return Range.Unsatisfiable
+            return Range.Part((size - n).coerceAtLeast(0), size - 1)
+        }
+        val start = a.toLong()
+        if (start >= size) return Range.Unsatisfiable
+        val end = if (b.isEmpty()) size - 1 else b.toLong().coerceAtMost(size - 1)
+        if (end < start) return Range.Whole
+        return Range.Part(start, end)
+    }
+
+    /** 원본 답의 상태 코드. */
+    fun mediaStatus(r: Range): Int = when (r) {
+        Range.Whole -> 200
+        is Range.Part -> 206
+        Range.Unsatisfiable -> 416
+    }
+
+    /**
+     * 원본 답의 머리글. 그림 종류는 사진첩 값(형식이 틀리면 octet-stream), 크기를 알면 Content-Length, 범위 답이면 Content-Range.
+     * Cache-Control no-store는 그대로: 가로챈 답은 WebView 캐시에 기대지 않고, 다시 열기는 웹 화면 메모리 보관함이 맡는다(같은 사진을 다시 받지 않음).
+     */
+    fun mediaHeaders(size: Long, r: Range): Map<String, String> {
+        val out = linkedMapOf("Cache-Control" to "no-store", "X-Content-Type-Options" to "nosniff", "Accept-Ranges" to "bytes")
+        when (r) {
+            Range.Whole -> if (size >= 0) out["Content-Length"] = size.toString()
+            is Range.Part -> {
+                out["Content-Length"] = r.length.toString()
+                out["Content-Range"] = "bytes ${r.start}-${r.end}/$size"
+            }
+            Range.Unsatisfiable -> out["Content-Range"] = "bytes */${if (size >= 0) size else 0}"
+        }
+        return out
+    }
+
+    private val MIME = Regex("^[a-z]+/[a-z0-9.+-]{1,60}$")
+
+    /** 답의 Content-Type(사진첩 값이 이상하면 octet-stream — 브라우저가 짐작하지 않게 nosniff와 함께). */
+    fun safeMime(mime: String?): String = mime?.lowercase()?.takeIf { MIME.matches(it) } ?: "application/octet-stream"
+
+    /** 원본 바이트 한 구간: 앞을 건너뛰고 length만큼만 흘려 보낸다(통째로 메모리에 올리지 않음). */
+    fun slice(input: java.io.InputStream, start: Long, length: Long): java.io.InputStream {
+        var skip = start
+        while (skip > 0) {
+            val n = input.skip(skip)
+            if (n <= 0) {
+                if (input.read() < 0) break
+                skip--
+            } else skip -= n
+        }
+        return object : java.io.FilterInputStream(input) {
+            private var left = length
+            override fun read(): Int {
+                if (left <= 0) return -1
+                val c = super.read()
+                if (c >= 0) left--
+                return c
+            }
+            override fun read(b: ByteArray, off: Int, len: Int): Int {
+                if (left <= 0) return -1
+                val n = super.read(b, off, minOf(len.toLong(), left).toInt())
+                if (n > 0) left -= n
+                return n
+            }
+            override fun skip(n: Long): Long {
+                val k = super.skip(minOf(n, left))
+                if (k > 0) left -= k
+                return k
+            }
+            override fun available(): Int = minOf(super.available().toLong(), left).toInt()
+        }
+    }
+
+    /** 요청 머리글에서 Range 값(이름 대소문자 무관). 없으면 null. */
+    fun rangeOf(headers: Map<String, String>?): String? = headers?.entries?.firstOrNull { it.key.equals("Range", ignoreCase = true) }?.value
+
+    fun reasonOf(status: Int): String = when (status) {
+        200 -> "OK"
+        206 -> "Partial Content"
+        416 -> "Range Not Satisfiable"
+        else -> reasonPhrase(status)
+    }
 }
