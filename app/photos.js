@@ -1784,7 +1784,8 @@ async function openLocation(go, ready = null) {
 // 확대용 원본 그림 주소(메모리에만). 구글 드라이브는 받은 바이트의 메모리 주소라 크게 보기가 다 쓰면 놓는다(revoke).
 async function hiresOf(item) {
   if (!item || item.video) return null;
-  if (item.kind === 'phone') return phone.mediaUrl(item) || null;
+  // PHOTO-폰사진선명빨리: 크게 보기가 이미 원본을 띄우는 폰 사진은 확대용 원본을 따로 받지 않는다(같은 바이트를 두 번 받지 않게).
+  if (item.kind === 'phone') return phone.showsOriginal(item) ? null : phone.mediaUrl(item) || null;
   if (item.kind === 'gdrive') return {url:URL.createObjectURL(await gdMediaBlob(rt, item.gdId)), revoke:true};
   return (await odMediaUrl(rt, item.id, 'download')).url;
 }
