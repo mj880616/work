@@ -1,5 +1,6 @@
 import { viewPrefs } from './view-prefs.js';
 import { isDoubleTap } from './col-widths-model.mjs';
+import { claimGesture } from './gesture-claim.js';
 // UI-칸폭조절(2026-10-22 사용자 요청·승인): the draggable boundaries between the columns of a PC screen (a left list and its right detail pane).
 // Shared part: the 할 일·프로젝트·담당조직 screens mount it now, and later screens (공유 페이지 편집 폭) reuse it as is.
 // MTG-3칸폭끌기(2026-10-26): the same part now takes any number of columns (`columns`), one boundary between each pair; the 사업 보고
@@ -27,6 +28,15 @@ import { isDoubleTap } from './col-widths-model.mjs';
 //      폰 앱 '당겨서 새로고침'도 마찬가지로 가져가지 않게 data-no-pull(phone-pull-refresh.js — 가져가면 웹에는 pointercancel이라 끌기가 끊긴다).
 //   ⑤ 손잡이를 보일지는 화면의 active()(지금 두 칸 이상이 보이는가) 하나가 정한다. 예전에는 화면이 o.query를 빠뜨리면 760px 이하에서
 //      CSS가 손잡이를 숨겨, 폴드 펼침에서 두 칸이 보이는데도 끌 수 없는 화면이 생길 수 있었다.
+// S73-119 후속(같은 요청, 손가락 시험 split-resize-fold-touch.spec.mjs가 찾은 남은 두 곳):
+//   ⑥ 손잡이 자리·여백은 이 부품이 요소에 직접 둔다. 원인(사실): 업무 자료 한 칸(폴더 나무 | 목록)은 폴드 펼침 폰 틀(760px 이하)에서 화면 CSS
+//      '#libraryListCard > :not(#documentList){margin-left:12px}'가 손잡이에도 걸려 손잡이가 12px 오른쪽(목록 위)으로 밀렸고, 보이는 경계에
+//      손가락을 대면 손잡이가 아니라 목록을 눌렀다. 손잡이는 두 칸 사이 실제 빈 곳의 가운데에 둔다(격자 틈 셈이 아니라 두 칸의 실제 가장자리).
+//      두 칸이 나란하지 않으면(위아래로 쌓임·한 칸 숨김) 손잡이를 숨긴다 — active()와 함께 '두 칸이 보일 때만'을 지킨다.
+//   ⑦ 끄는 손가락은 손짓 주인 표(gesture-claim.js)에 적는다. data-no-tab-swipe는 tab-swipe.js만 보므로, 화면이 따로 둔 좌우 밀기
+//      (읽을 거리 탭·저장한 글 칩·노트 보기)는 경계를 끌어도 탭을 넘겼다(사실: 폴드 700·884 읽을 거리). 그 밀기들은 모두 손을 뗄 때
+//      claimedSince를 물으므로 여기 한 줄로 함께 막힌다. 칸 너비·높이 손잡이(col-resize.js·height-resize.js)도 같은 표에 적는다.
+//   ⑧ 끌기는 잡은 자리를 유지한다(손잡이가 넓어져 경계에서 몇 px 떨어진 곳을 잡아도 첫 움직임에 경계가 손가락으로 튀지 않음).
 const DEFAULT_RATIO=1/3,STEP=0.02,GRIP=12,GRIP_TOUCH=24,SLOP=3;
 const coarse=()=>!!window.matchMedia?.('(pointer:coarse)').matches;
 const mounted=new WeakMap();
@@ -97,6 +107,13 @@ function writeShares(name,n,shares){
   if(n===2)viewPrefs.setSplit(name,shares==null?null:Math.round(shares[0]*10000)/10000);
   else if(n===3)viewPrefs.setSplit(name,shares==null?null:encodeTriple(shares));
 }
+// ⑥ The boundary between two columns as drawn: null unless both have a width and the right one starts at or after the left one's
+// right edge (side by side; stacked or hidden = one column, no boundary). mid = centre of the space between them, span = its width,
+// top = the left column's top (where the boundary starts, as before).
+export function boundaryOf(l,r){
+  if(!l||!r||!(l.width>0)||!(r.width>0)||r.left<l.right-1)return null;
+  return {mid:(l.right+r.left)/2,span:Math.max(0,r.left-l.right),top:l.top};
+}
 const px=(el,prop,fallback)=>{const v=parseFloat(getComputedStyle(el).getPropertyValue(prop));return Number.isFinite(v)?v:fallback};
 
 // The handle's look lives here so every screen that mounts it gets the same boundary without loading another stylesheet.
@@ -157,6 +174,7 @@ export function mountSplitResize(o){
   for(let i=0;i<n-1;i++){
     const handle=document.createElement('div');
     handle.className='split-resize-handle';handle.tabIndex=0;handle.hidden=true;handle.dataset.noPull='';handle.dataset.noTabSwipe='';
+    handle.style.position='absolute';handle.style.margin='0'; // ⑥ 화면 CSS의 자식 규칙이 손잡이를 옮기지 못하게
     handle.setAttribute('role','separator');handle.setAttribute('aria-orientation','vertical');
     handle.setAttribute('aria-label',n===2?(o.label||'목록과 상세 칸 폭 조절'):`${o.label||'칸 폭 조절'} ${i+1}`);
     handle.setAttribute('aria-valuemin','0');handle.setAttribute('aria-valuemax','100');
@@ -183,15 +201,15 @@ export function mountSplitResize(o){
     handles.forEach((h,i)=>{const pct=Math.round(sum(s,0,i+1)*100);h.setAttribute('aria-valuenow',String(pct));h.setAttribute('aria-valuetext',`왼쪽 ${pct}%`)});
   }
   function position(){
-    const on=!!o.active?.();handles.forEach(h=>{h.hidden=!on});if(!on)return;
-    const box=container.getBoundingClientRect(),g=gap(),w=Math.max(g,coarse()?GRIP_TOUCH:GRIP);
+    const on=!!o.active?.();if(!on){handles.forEach(h=>{h.hidden=true});return}
+    const box=container.getBoundingClientRect(),least=coarse()?GRIP_TOUCH:GRIP;
     handles.forEach((h,i)=>{
-      const right=cols[i+1].el?.(),left=cols[i].el?.();if(!right)return;
-      const p=right.getBoundingClientRect();
-      const top=Math.max(0,((left||right).getBoundingClientRect().top-box.top));
+      const left=cols[i].el?.(),right=cols[i+1].el?.(),edge=left&&right?boundaryOf(left.getBoundingClientRect(),right.getBoundingClientRect()):null;
+      h.hidden=!edge;if(!edge)return; // ⑥ 두 칸이 나란할 때만
+      const w=Math.max(least,edge.span),top=Math.max(0,edge.top-box.top);
       // Left as a share of the grid width, so a position left over from a wider layout (before the next frame hides it) can never
       // reach past the grid's right edge and make the page scroll sideways.
-      const share=box.width>0?Math.min(0.98,Math.max(0,(p.left-box.left-g/2)/box.width)):0;
+      const share=box.width>0?Math.min(0.98,Math.max(0,(edge.mid-box.left)/box.width)):0;
       h.style.left=`calc(${(share*100).toFixed(3)}% - ${w/2}px)`;h.style.width=`${w}px`;
       h.style.top=`${top}px`;h.style.height=`${Math.max(0,box.height-top)}px`;
     });
@@ -214,19 +232,23 @@ export function mountSplitResize(o){
   }
 
   let lastTap=null;
+  const begin=(handle,i,e)=>{
+    e.preventDefault();
+    const box=container.getBoundingClientRect(),s=getComputedStyle(container);
+    const left=lay?lay.left():box.left+(parseFloat(s.paddingLeft)||0),w=width();
+    // ⑧ Where the boundary is now in the drag's own measure; the pointer keeps that distance to it while moving.
+    const at=w>0?left+sum(fitted(),0,i+1)*w+gap()*(i+0.5):e.clientX;
+    drag={id:e.pointerId,left,off:e.clientX-at,x:e.clientX,type:e.pointerType,moved:false};
+    try{handle.setPointerCapture(e.pointerId)}catch{}
+    handle.classList.add('is-dragging');document.documentElement.classList.add('split-resizing');handle.focus({preventScroll:true});
+  };
   handles.forEach((handle,i)=>{
-    handle.addEventListener('pointerdown',e=>{
-      if((e.pointerType==='mouse'&&e.button!==0)||handle.hidden)return;e.preventDefault();
-      const box=container.getBoundingClientRect(),s=getComputedStyle(container);
-      drag={id:e.pointerId,left:lay?lay.left():box.left+(parseFloat(s.paddingLeft)||0),x:e.clientX,type:e.pointerType,moved:false};
-      try{handle.setPointerCapture(e.pointerId)}catch{}
-      handle.classList.add('is-dragging');document.documentElement.classList.add('split-resizing');handle.focus({preventScroll:true});
-    });
+    handle.addEventListener('pointerdown',e=>{if((e.pointerType==='mouse'&&e.button!==0)||handle.hidden)return;begin(handle,i,e)});
     handle.addEventListener('pointermove',e=>{
       if(!drag||e.pointerId!==drag.id)return;
       const w=width();if(!(w>0))return;
       if(!drag.moved&&Math.abs(e.clientX-drag.x)<SLOP)return; // 손가락 떨림은 톡으로 본다
-      drag.moved=true;move(i,(e.clientX-drag.left-gap()*(i+0.5))/w);
+      drag.moved=true;claimGesture();move(i,(e.clientX-drag.off-drag.left-gap()*(i+0.5))/w); // ⑦ 이 손짓은 경계 것
     });
     const end=e=>{
       if(!drag||(e&&e.pointerId!==drag.id))return;
