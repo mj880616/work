@@ -331,3 +331,7 @@
 /* S73-140 PHOTO-정보찾는말: 크게 보기 정보 칸 '찾는 말' 줄 — 정보 수정 창과 같은 칩(위 :is 묶음). 칩이 단추면 단추 기본 모양을 걷고 칩 모양만. */
 #appView #photosView .diary-viewer-info button.pi-chip{min-width:0;min-height:0;margin:0;padding:0;font:inherit;font-size:var(--ds-text-meta);box-shadow:none;cursor:pointer}
 #appView #photosView .diary-viewer-info[data-strip-wait]{visibility:hidden}
+/* S73-140 검증 판정(자동 칩 대비 ≈1.4:1): 크게 보기는 검은 무대(--ds-photo-stage)라 자동 칩(바탕 없음)의 글자·점선·'자동'은 무대 글자색(--ds-photo-ink)으로.
+   정보 수정 창(밝은 바탕)의 자동 칩은 그대로. 직접 칩은 색 바탕이라 바꾸지 않는다. */
+#appView #photosView .diary-viewer-info .pi-chip.auto{color:var(--ds-photo-ink);border-color:color-mix(in srgb,var(--ds-photo-ink) 70%,transparent)}
+#appView #photosView .diary-viewer-info .pi-chip.auto .pi-chip-word em{color:var(--ds-photo-ink);opacity:.8}

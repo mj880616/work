@@ -366,6 +366,16 @@ for (const [name, viewport, mobile] of [['폰 412', { width: 412, height: 915 },
       expect(a.border).toBe('dashed');
       expect(m.border).toBe('solid');
       expect(a.bg).not.toBe(m.bg);
+      // 검증 판정(자동 칩 ≈1.4:1): 바탕 없는 자동 칩 글자·'자동'·점선은 크게 보기 검은 무대 위에서 글자 대비 4.5:1 이상.
+      const ratio = await auto.evaluate(n => {
+        const rgb = v => (v.match(/[\d.]+/g) || []).slice(0, 3).map(Number);
+        const lum = ([r, g, b]) => [r, g, b].map(x => { x /= 255; return x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4; }).reduce((t, x, i) => t + x * [0.2126, 0.7152, 0.0722][i], 0);
+        const stage = lum(rgb(getComputedStyle(n.closest('[data-diary-viewer]')).backgroundColor));
+        const pair = el => { const c = getComputedStyle(el); const L = lum(rgb(c.color)) * Number(c.opacity) + stage * (1 - Number(c.opacity)); return (Math.max(L, stage) + 0.05) / (Math.min(L, stage) + 0.05); };
+        return { word: pair(n), tag: pair(n.querySelector('em')) };
+      });
+      expect(ratio.word).toBeGreaterThanOrEqual(4.5);
+      expect(ratio.tag).toBeGreaterThanOrEqual(4.5);
       // 칩 높이는 정보 수정 창 칩과 같은 기준값(--ds-chip-row-height).
       const h = await me.evaluate(n => [n.getBoundingClientRect().height, parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--ds-chip-row-height')) || 0]);
       if (h[1]) expect(Math.abs(h[0] - h[1])).toBeLessThan(1.5);
