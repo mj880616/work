@@ -66,8 +66,13 @@
 //   서버 쪽 거름: 가족 방의 줄은 source_ref에 방 표(작업공간 + 방 번호의 해시 16자)를 담는다. 같은 방 번호로 ?action=telegram이 오면 400 FAMILY_ROOM으로
 //   거절해 업무 소식 표에 들어가지 않게 한다(앱 스크립트가 먼저 빼는 것이 첫째 장치, 이것은 둘째 장치).
 //   할 일·일정·원장·업무일지를 만들지 않는다. 화면에서 명진이 눌러야만 생긴다(4단계).
+// - POST ?action=archive(TG-수집함찾기 ③, 설계 docs/design/telegram-archive-search.md 3-3절): 앱 스크립트 tgArchive_*가 텔레그램 메시지 글·첨부 이름을
+//   '찾기용 사본'으로 보낸다(archive.ts). AI 없음. 몸통 {room_key, room_label, messages:[{id, at, sender_key?, text?, reply_to?, forwarded?, grouped_id?,
+//   file_name?, file_kind?, drive_file_id?, md5?}]} 300개·200 KB 이하. app_tg_archive_messages(migration 20261201153000의 칸 단위 insert)에 넣고
+//   같은 메시지는 건너뛴다. 문서 md5는 app_tg_archive_files에 한 줄. 작업공간은 telegram 기능, 가족 방은 400 FAMILY_ROOM. 하루 상한 ARCHIVE_DAILY_REQUESTS(인스턴스 메모리).
 // 응답·로그에는 개수와 단계 코드만 넣는다. 원문·요약·이름·주소·오류 원문은 넣지 않는다.
 import { askDirect, askReplied, AUTO_DONE_REPLIED, messagedAfter, type ReplyMsg } from "./replied.ts";
+import { ARCHIVE_DAILY_REQUESTS, ARCHIVE_MAX_BYTES, ArchiveFail, parseArchiveBody, runArchive } from "./archive.ts";
 import { readBoundedJson } from "../_shared/bounded-json.mjs";
 import { cleanArticleUrl, openArticleUrl, urlKey } from "../_shared/news-url.ts";
 import { makeFeedReader } from "../_shared/feed-fetch.ts";
@@ -423,6 +428,8 @@ type Db = {
   rpcObject: (fn: string, args: Record<string, unknown>) => Promise<{ ok: true; value: Record<string, unknown> } | { ok: false; code: string }>;
   // 값 하나를 돌려주는 읽기 DB 함수. 함수가 없으면(404) "missing", 그 밖의 실패는 503.
   rpcScalar: (fn: string, args: Record<string, unknown>) => Promise<unknown>;
+  // TG-수집함찾기 ③: 여러 줄 넣기(겹침 건너뜀). returning이 있으면 새로 들어간 줄 수(그 칸만 돌려받음), 없으면 0. 실패는 503.
+  insertIgnore: (table: string, conflict: string, rows: Record<string, unknown>[], returning: string | null) => Promise<number>;
 };
 function makeDb(sb: string, key: string, doFetch: typeof fetch): Db {
   const headers = { apikey: key, Authorization: `Bearer ${key}` };
@@ -474,6 +481,21 @@ function makeDb(sb: string, key: string, doFetch: typeof fetch): Db {
       if (r.status === 404) { try { await r.body?.cancel(); } catch { /* ignore */ } return "missing"; }
       if (!r.ok) { try { await r.body?.cancel(); } catch { /* ignore */ } throw new Fail(503, "DB_READ_FAILED"); }
       try { return await readBoundedJson(r, { maxBytes: 4096 }); } catch { throw new Fail(503, "DB_READ_FAILED"); }
+    },
+    async insertIgnore(table, conflict, rows, returning) {
+      const qs = `on_conflict=${encodeURIComponent(conflict)}${returning ? `&select=${encodeURIComponent(returning)}` : ""}`;
+      const r = await send(`${table}?${qs}`, {
+        method: "POST",
+        headers: { ...headers, "Content-Type": "application/json", Accept: "application/json",
+          Prefer: `resolution=ignore-duplicates,${returning ? "return=representation" : "return=minimal"}` },
+        body: JSON.stringify(rows),
+      });
+      if (!r.ok || !returning) { try { await r.body?.cancel(); } catch { /* ignore */ } }
+      if (!r.ok) throw new Fail(503, "DB_WRITE_FAILED");
+      if (!returning) return 0;
+      let out: unknown;
+      try { out = await readBoundedJson(r, { maxBytes: DB_RESPONSE_BYTES }); } catch { throw new Fail(503, "DB_WRITE_FAILED"); }
+      return Array.isArray(out) ? out.length : 0;
     },
     async rpcObject(fn, args) {
       let r: Response;
@@ -1360,6 +1382,7 @@ export function createCollectorFeedHandler(deps: CollectorFeedDeps) {
   const sendersUse = { day: "", n: 0 };
   const scrapUse = { day: "", n: 0 };
   const familyUse = { day: "", n: 0 };
+  const archiveUse = { day: "", n: 0 };
   return async (req: Request): Promise<Response> => {
     if (req.method === "OPTIONS") return new Response(null, { status: 204 });
     if (req.method !== "POST") return json({ ok: false, error: "METHOD_NOT_ALLOWED" }, 405);
@@ -1371,7 +1394,7 @@ export function createCollectorFeedHandler(deps: CollectorFeedDeps) {
       if (!/^https:\/\/[A-Za-z0-9.-]+(:\d+)?$/.test(sb) || !key) throw new Fail(500, "SERVER_CONFIG_MISSING");
       let action: string | null = null;
       try { action = new URL(req.url).searchParams.get("action"); } catch { /* ignore */ }
-      if (action !== "call" && action !== "call_skip" && action !== "telegram" && action !== "telegram_senders" && action !== "context" && action !== "scrap" && action !== "family_tg") throw new Fail(400, "UNKNOWN_ACTION");
+      if (action !== "call" && action !== "call_skip" && action !== "telegram" && action !== "telegram_senders" && action !== "context" && action !== "scrap" && action !== "family_tg" && action !== "archive") throw new Fail(400, "UNKNOWN_ACTION");
       const length = Number(req.headers.get("content-length") || 0);
       if (length > MAX_BODY_BYTES) throw new Fail(413, "BODY_TOO_LARGE");
       let body: unknown;
@@ -1413,6 +1436,20 @@ export function createCollectorFeedHandler(deps: CollectorFeedDeps) {
         scrapUse.n++;
         const ndb = makeDb(sb, key, doFetch);
         return json(await runScrap(ndb, await workspaceId(ndb, "telegram"), items, nowMs, log, peek));
+      }
+      if (action === "archive") {
+        if (length > ARCHIVE_MAX_BYTES || bytes(JSON.stringify(b)) > ARCHIVE_MAX_BYTES) throw new Fail(413, "BODY_TOO_LARGE");
+        let ain;
+        try { ain = parseArchiveBody(b, nowMs); } catch (e) { if (e instanceof ArchiveFail) throw new Fail(e.status, e.code); throw e; }   // 몸통을 먼저 다 검사한 뒤에 센다·DB에 간다
+        if (archiveUse.day !== today) { archiveUse.day = today; archiveUse.n = 0; }
+        if (archiveUse.n >= ARCHIVE_DAILY_REQUESTS) throw new Fail(429, "DAILY_LIMIT");
+        archiveUse.n++;
+        const adb = makeDb(sb, key, doFetch);
+        const aws = await workspaceId(adb, "telegram");
+        if (await isFamilyRoom(adb, aws, ain.room_key, log)) throw new Fail(400, "FAMILY_ROOM");
+        const out = await runArchive(adb, aws, ain);
+        log("archive_saved", { received: out.received, added: out.added, existing: out.existing, dropped: out.dropped, docs: out.docs });
+        return json(out);
       }
       const familyDeps: FamilyDeps = { doFetch, sleep, log, env: deps.env, use: familyUse };
       if (action === "family_tg") {
