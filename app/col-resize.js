@@ -1,5 +1,6 @@
 import { viewPrefs, COL_WIDTH_MIN, COL_WIDTH_MAX } from './view-prefs.js';
 import { colDevice, colsFor, withCol, isDoubleTap } from './col-widths-model.mjs';
+import { claimGesture } from './gesture-claim.js';
 // S49-4 FILES-칸폭(요청함 11/03 10:39 '이런 간격은 전부') → S51-33 UI-칸너비끌기(요청함 11/06 22:33): 표 머리 칸 경계를 끌어 칸 너비를 바꾸는 공용 부품.
 // 두 칸 경계 부품(split-resize.js)과 짝이다. 머리줄 있는 모든 표가 이 하나를 쓴다(파일 목록·큰 파일·찾기 결과·두 칸, 담당조직 전체 표·현황 표).
 // - 화면은 칸마다 CSS 변수 하나(예: --fx-w-name)로 너비를 받고, 이 부품은 그 변수만 px로 바꾼다. 줄 모양·그리드는 각 화면 CSS가 가진다.
@@ -86,7 +87,7 @@ export function mountColResize(o) {
   host.addEventListener('pointermove', e => {
     if (!drag || e.pointerId !== drag.id) return;
     if (!drag.moved && Math.abs(e.clientX - drag.x) < 3) return; // 손가락 떨림은 두 번 누르기로 본다
-    drag.moved = true;
+    drag.moved = true; claimGesture(); // 끄는 손짓은 이 손잡이 것 — 탭 넘기기 밀기로 읽지 않는다(gesture-claim.js)
     drag.last = clampWidth(drag.w + (e.clientX - drag.x) * drag.dir);
     host.style.setProperty(vars[drag.key], `${drag.last}px`);
     drag.grip.setAttribute('aria-valuenow', String(drag.last));

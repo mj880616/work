@@ -44,16 +44,57 @@ export function tgNameMaps(daySenders: unknown, senders: unknown): Map<string, M
 const ROOM = /^[A-Za-z0-9_.:-]{1,100}$/;
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 const ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-export async function tgNamesFor(read: (path: string) => Promise<unknown>, workspaceId: string, rows: Record<string, unknown>[]): Promise<Map<string, Map<string, string>>> {
+// 이름 표 두 개를 읽어 그대로 돌려준다(tgNamesFor·tgSelfFor가 함께 쓴다).
+async function tgPeopleRead(read: (path: string) => Promise<unknown>, workspaceId: string, rows: Record<string, unknown>[]): Promise<{ links: unknown; people: unknown } | null> {
   const rooms = [...new Set(rows.map((r) => r.room_key).filter((k): k is string => typeof k === "string" && ROOM.test(k)))];
   const days = [...new Set(rows.map((r) => (typeof r.day === "string" ? r.day.slice(0, 10) : "")).filter((d) => DAY.test(d)))];
-  if (!rooms.length || !days.length) return new Map();
+  if (!rooms.length || !days.length) return null;
   const ws = encodeURIComponent(workspaceId);
   const list = encodeURIComponent(rooms.map((x) => `"${x}"`).join(","));
   const links = await read(`app_tg_day_senders?workspace_id=eq.${ws}&room_key=in.(${list})&day=in.(${days.join(",")})&select=room_key,day,label,sender_id&limit=400`);
   const ids = [...new Set((Array.isArray(links) ? links as Record<string, unknown>[] : []).map((r) => r?.sender_id).filter((v): v is string => typeof v === "string" && ID.test(v)))];
   const people = ids.length ? await read(`app_tg_senders?workspace_id=eq.${ws}&id=in.(${ids.join(",")})&select=id,name,is_self&limit=${ids.length}`) : [];
-  return tgNameMaps(links, people);
+  return { links, people };
+}
+export async function tgNamesFor(read: (path: string) => Promise<unknown>, workspaceId: string, rows: Record<string, unknown>[]): Promise<Map<string, Map<string, string>>> {
+  const got = await tgPeopleRead(read, workspaceId, rows);
+  return got ? tgNameMaps(got.links, got.people) : new Map();
+}
+
+// S73-145 FORGET-내요청빼기: "방|날짜" → 그 방·그날 '나'(본인 표시 is_self)의 라벨 모음. 표시가 없는 방·날은 열쇠 자체가 없다(모름).
+export function tgSelfMaps(daySenders: unknown, senders: unknown): Map<string, Set<string>> {
+  const self = new Set<string>();
+  if (Array.isArray(senders)) for (const s of senders as Record<string, unknown>[]) if (typeof s?.id === "string" && s.is_self === true) self.add(s.id.toLowerCase());
+  const out = new Map<string, Set<string>>();
+  if (!Array.isArray(daySenders)) return out;
+  for (const r of daySenders as Record<string, unknown>[]) {
+    const label = typeof r?.label === "string" ? r.label : "";
+    if (!LABEL.test(label) || typeof r.room_key !== "string" || typeof r.day !== "string" || typeof r.sender_id !== "string") continue;
+    if (!self.has(r.sender_id.toLowerCase())) continue;
+    const key = r.room_key + "|" + r.day.slice(0, 10);
+    if (!out.has(key)) out.set(key, new Set());
+    out.get(key)!.add(label);
+  }
+  return out;
+}
+export async function tgSelfFor(read: (path: string) => Promise<unknown>, workspaceId: string, rows: Record<string, unknown>[]): Promise<Map<string, Set<string>>> {
+  const got = await tgPeopleRead(read, workspaceId, rows);
+  return got ? tgSelfMaps(got.links, got.people) : new Map();
+}
+
+// S73-145: 원문 줄("HH:MM 라벨[ (전달)]: 말")의 보낸 사람으로 정한 이 소식의 보낸 쪽(결정적 규칙 — AI 글 해석이 아님).
+// me = 모든 메시지를 '나'가 보냄, mixed = 나와 다른 사람, others = 나 없음. 원문이 없거나 그 방·날의 '나'를 모르면 null.
+export type TgSentBy = "me" | "mixed" | "others";
+export function tgSentBy(raw: unknown, selfLabels: ReadonlySet<string> | undefined): TgSentBy | null {
+  if (typeof raw !== "string" || !selfLabels || !selfLabels.size) return null;
+  let mine = 0, other = 0;
+  for (const line of raw.split(/\r?\n/)) {
+    const m = LINE.exec(line);
+    if (!m) continue;
+    if (selfLabels.has(m[2])) mine++; else other++;
+  }
+  if (!mine && !other) return null;
+  return !other ? "me" : !mine ? "others" : "mixed";
 }
 export const tgNameKey = (r: Record<string, unknown>) => `${r.room_key}|${typeof r.day === "string" ? r.day.slice(0, 10) : ""}`;
 

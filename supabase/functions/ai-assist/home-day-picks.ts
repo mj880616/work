@@ -10,16 +10,22 @@ import { AI_TONE_RULE } from "../_shared/ai-model.ts";
 import { looksSecret } from "./note-title.ts";
 import { mentionedOrgs } from "../_shared/org-name-match.mjs";
 import { OWNER_ROLE } from "./owner-role.ts"; // S67-51: 고정 '노동조합 …' 대신 부른 사람 프로필 소속·직책(보낼 때 바꿈)
-import { NEWS_CATALOG, newsSourceByKey } from "../_shared/news-catalog.ts"; // HOME-읽을만한글넓힘: 글 묶음(사설·칼럼·외국 등)·유료 매체 알아보기
+// READ-추천 ②(S73-147): 글 점수 계산(관심 주제·평가·묶음·먼저 줄이기)은 공용 _shared/read-rank.ts 한 곳으로 옮겼다 — 홈과 추천이 같은 점수.
+// 이 파일은 예전 이름 그대로 다시 내보낸다(부르는 곳·시험 그대로).
+import { cleanCtx, DAY_RATING_EXAMPLES, FAMILY_WORDS } from "../_shared/read-rank.ts";
+import type { NewsGroup, NewsRow, RatingTaste, ReadTopic } from "../_shared/read-rank.ts";
+export {
+  BRIEF_TITLE, cleanCtx, DAY_FOREIGN_SEND, DAY_NEWS_MAX, DAY_RATING_EXAMPLES, DAY_RATINGS_LOOKUP_MAX, DAY_RATINGS_READ_MAX, DEFAULT_READ_TOPICS, FAMILY_WORDS,
+  isBrief, newsGroupOf, rankReads, ratingTaste, READ_TOPICS_MAX, readRatingsOf, readTopics, READS_GROUP_KEYS, seenReads, tasteScore, titleKeyOf, topicsOf, toNewsRow,
+} from "../_shared/read-rank.ts";
+export type { NewsGroup, NewsRow, RatingTaste, ReadCandidate, ReadRating, ReadTopic } from "../_shared/read-rank.ts";
 
 export const DAY_READS_MAX = 3; // 화면 칸 최대(app/home-day-picks-model.mjs READS_MAX와 같음)
 export const DAY_SUGGEST_MAX = 2; // 화면 칸 최대(SUGGEST_MAX와 같음)
 export const DAY_EVENING_HOUR = 18; // 저녁 고르기·기록 제안 시작 시각(한국 시각, SUGGEST_FROM_HOUR와 같음)
 export const DAY_NEWS_BACK_DAYS = 3; // 오늘 포함 최근 사흘 뉴스만 재료로
-export const DAY_NEWS_MAX = 40; // 한 번에 AI에 보내는 뉴스 수 상한(HOME-읽을만한글넓힘: 재료가 늘어도 이 수는 그대로 — 서버가 먼저 줄인다)
 export const DAY_NEWS_READ_MAX = 200; // 서버가 최근 사흘에서 읽는 일반 기사 수(이 가운데 서버가 먼저 골라 DAY_NEWS_MAX개만 AI에)
 export const DAY_READS_GROUP_READ_MAX = 120; // 읽을 거리 묶음(사설·칼럼·외국·그 밖 국내 뉴스 밖 묶음) 기사를 따로 읽는 수
-export const DAY_FOREIGN_SEND = 10; // AI에 보내는 글 가운데 외국 글 자리(있을 때만 — 한국 글 2 + 외국 글 1 고르기를 위해)
 export const DAY_SEEN_BACK_DAYS = 7; // 지난 이레 안에 홈에 보여 준 글은 다시 보내지 않는다(서버 표 app_home_day_picks 기록)
 export const DAY_EVENTS_MAX = 40; // 화면이 보내는 이번 주 일정 수 상한
 export const DAY_DONE_MAX = 30; // 화면이 보내는 끝낸 할 일 수 상한
@@ -34,12 +40,9 @@ export const DAY_SUGGEST_MAX_OUTPUT_TOKENS = 600;
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 const HM = /^(?:[01]\d|2[0-3]):[0-5]\d$/;
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const CONTROL = /[\u0000-\u0008\u000a-\u001f\u007f-\u009f\u200b-\u200f\u202a-\u202e\u2028\u2029\u2060-\u2069]/;
 const PHONE = /(?:\+?82[-\s]?)?0\d{1,2}[-\s.]?\d{3,4}[-\s.]?\d{4}/;
 const EMAIL = /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/;
-// 가족 관련 줄은 재료에서 뺀다(명진 11/09 지시: 가족 통화·가족 관련 내용은 재료·화면에 넣지 않는다).
-export const FAMILY_WORDS = /가족|아내|남편|어머니|아버지|엄마|아빠|장모|장인|시댁|처가|부모님|시어머니|시아버지/;
 const chars = (s: string) => [...s].length;
 // 가족 이름(Edge 비밀값 FAMILY_NAME, collector-feed와 같은 값·같은 모양 검사 — 저장소·로그에 없음). 없거나 모양이 틀리면 null.
 export function familyName(raw: string | undefined | null): string | null {
@@ -126,204 +129,9 @@ export function runHeld(row: DayRow | null, nowMs: number): boolean {
   return Number.isFinite(t) && nowMs - t < DAY_RUN_HOLD_MS && t <= nowMs + 60000;
 }
 
-// group(HOME-읽을만한글넓힘): 'news'(국내 뉴스) · 'opinion'(사설·칼럼) · 'foreign'(외국) · 'reads'(그 밖 읽을 거리 묶음 — 카탈로그 region이 위 셋이 아닌 것).
-// paid: 유료 매체이거나 본문 상태가 유료벽(paywall). 둘 다 서버가 DB 줄(source_key·lang·state)과 카탈로그로만 정한다.
-export type NewsGroup = "news" | "opinion" | "foreign" | "reads";
-export type NewsRow = { id: string; title: string; publisher: string; summary: string; url: string; at: string; group?: NewsGroup; paid?: boolean; sourceKey?: string };
-// 매체 키·언어 → 글 묶음. 카탈로그에 없는 키는 언어로만(한국어 밖 = 외국).
-export function newsGroupOf(sourceKey: unknown, lang: unknown): NewsGroup {
-  const src = newsSourceByKey(sourceKey);
-  const region = src ? String(src.region) : "";
-  if (region === "opinion") return "opinion";
-  if (region === "foreign") return "foreign";
-  if (region && region !== "domestic") return "reads";
-  return typeof lang === "string" && lang && lang !== "ko" ? "foreign" : "news";
-}
-// 따로 읽을 읽을 거리 묶음 매체 키(국내 뉴스 밖: 사설·칼럼·외국·새 묶음). 카탈로그 한 곳이 정한다 — 묶음이 늘면 저절로 들어온다(ai-assist 재배포 필요).
-const SOURCE_KEY = /^[a-z0-9][a-z0-9-]{1,39}$/;
-export const READS_GROUP_KEYS: readonly string[] = Object.freeze(NEWS_CATALOG.filter((s) => String(s.region) !== "domestic").map((s) => s.key));
-// 읽은 뉴스 줄 → 보낼 재료 줄. 숨긴 글·제목 없는 글·비밀 모양 글은 뺀다. 연락처는 지운다. 원문 주소는 https만(아니면 빈 값).
-export function toNewsRow(raw: unknown, workspaceId: string): NewsRow | null {
-  if (!raw || typeof raw !== "object") return null;
-  const r = raw as Record<string, unknown>;
-  if (typeof r.id !== "string" || !UUID.test(r.id) || String(r.workspace_id).toLowerCase() !== workspaceId || r.hidden_at != null) return null;
-  const title = unContact(short(typeof r.title_ko === "string" && r.title_ko.trim() ? r.title_ko : r.title, 120));
-  if (!title) return null;
-  const summary = unContact(short(r.summary, 200));
-  if ([title, summary].some((s) => looksSecret(s))) return null;
-  let url = "";
-  try { const u = new URL(String(r.url || "")); if (u.protocol === "https:") url = u.href; } catch { /* 빈 값 */ }
-  const atRaw = [r.published_at, r.created_at].find((v) => typeof v === "string" && Number.isFinite(Date.parse(v))) as string | undefined;
-  const group = newsGroupOf(r.source_key, r.lang), paid = r.state === "paywall" || newsSourceByKey(r.source_key)?.paid === true;
-  const sourceKey = typeof r.source_key === "string" && SOURCE_KEY.test(r.source_key) ? r.source_key : "";
-  return { id: r.id.toLowerCase(), title, publisher: short(r.publisher, 40), summary, url, at: atRaw ? new Date(Date.parse(atRaw)).toISOString() : "", group, paid, sourceKey };
-}
 
-// ---- HOME-읽을만한글넓힘(사용자 2026-11-28: 아침 메일 '오늘 읽을 글' 대신 홈 '읽을 만한 글'로) ----
-// 관심 주제: 사람마다 서버 표 app_now_interests(News '관심 주제'와 같은 표 — 새 저장소 없음)의 확정 주제 + 아래 기본 주제(그 사람이 뺀 것 제외).
-// 기본 주제 이름은 화면 사본 app/home-read-topics.mjs DEFAULT_READ_TOPIC_NAMES와 같아야 한다(시험이 본다). 낱말(words)은 서버만 쓴다(먼저 줄이기용).
-export type ReadTopic = { topic: string; words: string[] };
-export const DEFAULT_READ_TOPICS: readonly ReadTopic[] = Object.freeze([
-  { topic: "공공기관 정책", words: ["공공기관", "총인건비", "정원", "경영평가", "공운법", "공공기관운영법", "공기업", "노사관계", "공공부문"] },
-  { topic: "철도·공공교통", words: ["철도", "지하철", "민자", "코레일", "도시철도", "공공교통", "대중교통", "KTX", "SRT", "민영화", "railway", "transit"] },
-  { topic: "노동", words: ["노동", "노조", "파업", "산업안전", "중대재해", "산별", "노동법", "노란봉투", "단체교섭", "labor", "labour", "union", "strike", "worker"] },
-  { topic: "한국 정치·정책", words: ["국회", "정부", "대통령", "정당", "선거", "예산", "개헌", "정책"] },
-  { topic: "국제 정세·정치경제", words: ["신자유주의", "민영화", "복지국가", "불평등", "국제", "세계", "미국", "중국", "유럽", "관세", "neoliberal", "inequality", "welfare"] },
-  { topic: "역사", words: ["역사", "현대사", "노동운동사", "세계사", "history"] },
-  { topic: "아스날", words: ["아스날", "아스널", "아르테타", "Arsenal", "Arteta"] },
-  { topic: "AI 코딩", words: ["바이브 코딩", "AI 코딩", "코딩", "LLM", "에이전트", "Claude", "Cursor", "Copilot", "vibe coding", "coding agent"] },
-  { topic: "해외축구 전술", words: ["전술", "프리미어리그", "챔피언스리그", "Premier League", "tactics", "tactical", "football", "soccer"] },
-].map((t) => Object.freeze({ topic: t.topic, words: Object.freeze([...t.words]) as unknown as string[] })));
-const topicKey = (s: string) => s.replace(/\s+/g, "").toLowerCase();
-// 서버 표 줄들({topic, state}) → 쓸 관심 주제. 확정 주제 + 기본 주제(뺀 것 'dropped' 제외), 같은 이름은 한 번, 최대 20개.
-// 확정 주제 낱말은 주제 이름과 그 안의 2자 이상 낱말. 확정 주제가 기본 주제와 이름이 같으면 기본 낱말을 쓴다.
-export const READ_TOPICS_MAX = 20;
-export function readTopics(rows: unknown): ReadTopic[] {
-  const list = Array.isArray(rows) ? rows : [];
-  const dropped = new Set<string>(), mine: string[] = [];
-  for (const r of list) {
-    if (!r || typeof r !== "object") continue;
-    const { topic, state } = r as Record<string, unknown>;
-    const t = cleanCtx(topic, 30);
-    if (!t) continue;
-    if (state === "dropped") dropped.add(topicKey(t));
-    else if (state === "confirmed") mine.push(t);
-  }
-  const out: ReadTopic[] = [], seen = new Set<string>();
-  const push = (t: ReadTopic) => { const k = topicKey(t.topic); if (!k || seen.has(k) || out.length >= READ_TOPICS_MAX) return; seen.add(k); out.push(t); };
-  for (const t of mine) {
-    const def = DEFAULT_READ_TOPICS.find((d) => topicKey(d.topic) === topicKey(t));
-    push(def ?? { topic: t, words: [...new Set([t, ...t.split(/[\s·,/()]+/).filter((w) => chars(w) >= 2)])] });
-  }
-  for (const d of DEFAULT_READ_TOPICS) if (!dropped.has(topicKey(d.topic))) push(d);
-  return out;
-}
-// 글이 맞는 관심 주제(제목·요약 글자에 그 주제 낱말이 들어 있음, 대소문자·띄어쓰기 무시). 최대 2개.
-export function topicsOf(row: Pick<NewsRow, "title" | "summary">, topics: readonly ReadTopic[]): string[] {
-  const hay = topicKey(`${row.title} ${row.summary}`), out: string[] = [];
-  for (const t of topics) {
-    if (t.words.some((w) => { const k = topicKey(w); return chars(k) >= 2 && hay.includes(k); })) out.push(t.topic);
-    if (out.length >= 2) break;
-  }
-  return out;
-}
-// 속보·단신·사진·인사·부고·보도자료 받아쓰기 같은 짧은 글(장문 아님) — 재료에서 뺀다.
-export const BRIEF_TITLE = /[\[［【(]\s*(?:속보|1보|2보|종합\s?\d*보|포토|사진|영상|화보|부고|인사|알림|게시판|헤드라인|오늘의\s?운세|날씨|단신|보도자료|Breaking|PHOTO|VIDEO)\s*[\]］】)]|^\s*(?:속보|부고|인사|포토|사진)\s*[:·|]|오늘의\s?운세|^\s*\[?\s*날씨\s*\]?\s/i;
-export const isBrief = (title: string) => BRIEF_TITLE.test(title);
-// 같은 글인지 보는 제목 열쇠(띄어쓰기·문장부호 무시).
-export const titleKeyOf = (t: unknown) => typeof t === "string" ? t.replace(/[\s\p{P}\p{S}]/gu, "").toLowerCase() : "";
-// 지난 이레 홈에 보여 준 글(서버 표 app_home_day_picks의 reads) → 뺄 id·제목 열쇠.
-export function seenReads(rows: unknown): { ids: Set<string>; titles: Set<string> } {
-  const ids = new Set<string>(), titles = new Set<string>();
-  for (const r of Array.isArray(rows) ? rows : []) {
-    const reads = r && typeof r === "object" ? (r as Record<string, unknown>).reads : null;
-    for (const p of Array.isArray(reads) ? reads : []) {
-      if (!p || typeof p !== "object") continue;
-      const { id, title } = p as Record<string, unknown>;
-      if (typeof id === "string" && UUID.test(id)) ids.add(id.toLowerCase());
-      const k = titleKeyOf(title);
-      if (k) titles.add(k);
-    }
-  }
-  return { ids, titles };
-}
-export type ReadCandidate = NewsRow & { topics: string[]; score: number };
-// 서버가 먼저 줄이기: 짧은 글·지난 이레 본 글 빼고, 같은 제목은 하나만, 점수 높은 차례(같으면 새 글 먼저)로 최대 max개.
-// 점수: 담당조직·사업영역·일정 이름이 글에 있으면 +3, 관심 주제 하나마다 +2(둘까지), 사설·칼럼 +3, 외국·읽을 거리 묶음 +2, 요약이 길면(120자~) +1, 유료 -3.
-// 외국 글은 DAY_FOREIGN_SEND 자리까지(한국 글이 모자라면 더). 담당조직·사업 이름 맞추기는 띄어쓰기·대소문자 무시 글자 맞춤.
-// HOME-읽을거리평가: taste(내 👍·👎, ratingTaste)가 있으면 — 👎 받은 글과 같은 제목은 빼고, 매체(평가 합 +1마다 +1, 둘까지 / -1마다 -2, 넷까지)·
-//   묶음(합이 양수 +1, 음수 -1)·관심 주제(그 주제 평가 합이 양수 +1, 음수 -2)만큼 점수를 더한다. 평가가 없으면 예전과 같다.
-export function rankReads(rows: NewsRow[], { topics = [], names = [], seen = { ids: new Set<string>(), titles: new Set<string>() }, max = DAY_NEWS_MAX, taste = null }:
-  { topics?: readonly ReadTopic[]; names?: unknown[]; seen?: { ids: Set<string>; titles: Set<string> }; max?: number; taste?: RatingTaste | null } = {}): ReadCandidate[] {
-  const nameKeys = [...new Set((names || []).map((n) => topicKey(cleanCtx(n, 80))).filter((k) => chars(k) >= 3))]; // 두 글자 이름(회의 등)은 너무 흔해 보지 않는다
-  const pool: ReadCandidate[] = [], keys = new Set<string>();
-  for (const r of rows) {
-    if (isBrief(r.title) || seen.ids.has(r.id)) continue;
-    const k = titleKeyOf(r.title);
-    if (!k || seen.titles.has(k) || keys.has(k) || taste?.dislikedKeys.has(k)) continue;
-    keys.add(k);
-    const hay = topicKey(`${r.title} ${r.summary}`), hit = topicsOf(r, topics);
-    let score = hit.length * 2;
-    if (nameKeys.some((n) => hay.includes(n))) score += 3;
-    if (r.group === "opinion") score += 3;
-    else if (r.group === "foreign" || r.group === "reads") score += 2;
-    if (chars(r.summary) >= 120) score += 1;
-    if (r.paid) score -= 3;
-    if (taste) score += tasteScore(r, hit, taste);
-    pool.push({ ...r, topics: hit, score });
-  }
-  const order = (a: ReadCandidate, b: ReadCandidate) => b.score - a.score || (b.at > a.at ? 1 : b.at < a.at ? -1 : 0);
-  pool.sort(order);
-  // 외국 글은 DAY_FOREIGN_SEND 자리까지 — 한국 글 자리가 남으면(한국 글이 모자라면) 외국 글로 더 채운다.
-  const pick = new Set(pool.filter((r) => r.group === "foreign").slice(0, DAY_FOREIGN_SEND).map((r) => r.id));
-  for (const r of pool) { if (pick.size >= max) break; if (r.group !== "foreign") pick.add(r.id); }
-  for (const r of pool) { if (pick.size >= max) break; pick.add(r.id); }
-  return pool.filter((r) => pick.has(r.id)).slice(0, max);
-}
 
-// ---- HOME-읽을거리평가(사용자 2026-11-28 07:04 "왼쪽 스와이프 할 땐 엄지척 엄지다운 버튼 추가 학습해서 추후 추천에 반영") ----
-// 사람별 표 app_read_ratings(owner RLS, 글 id·평가·시각만)의 최근 평가 + 공용 글 표(app_news_articles·app_outside_articles)의 제목·매체 키.
-// 서버가 먼저 줄이기(rankReads)에 쓰고, AI 재료 머리에 '좋아한 글 예·싫어한 글 예'(제목만, 각각 최대 DAY_RATING_EXAMPLES개)를 붙인다. AI 호출 횟수는 그대로.
-export const DAY_RATINGS_READ_MAX = 200; // 읽는 최근 평가 수
-export const DAY_RATINGS_LOOKUP_MAX = 100; // 그 가운데 제목·매체를 찾아보는 수(최근 것부터)
-export const DAY_RATING_EXAMPLES = 5;
-export type ReadRating = { rating: 1 | -1; title: string; sourceKey: string; group: NewsGroup | null };
-export type RatingTaste = { sources: Map<string, number>; groups: Map<NewsGroup, number>; topics: Map<string, number>; dislikedKeys: Set<string>; liked: string[]; disliked: string[] };
-// 평가 줄들(최근 것 먼저) + 공용 글 줄들 → 평가 목록. 내 작업공간 줄·값 -1/1·찾은 글만. 제목은 재료와 같은 검사(연락처 지우기·비밀 모양·가족 낱말 버림).
-export function readRatingsOf(rows: unknown, news: unknown, outside: unknown, workspaceId: string): ReadRating[] {
-  const byId = (list: unknown, kind: "news" | "outside") => {
-    const m = new Map<string, ReadRating>();
-    for (const a of Array.isArray(list) ? list : []) {
-      if (!a || typeof a !== "object") continue;
-      const r = a as Record<string, unknown>;
-      if (typeof r.id !== "string" || !UUID.test(r.id)) continue;
-      const title = cleanCtx(typeof r.title_ko === "string" && r.title_ko.trim() ? r.title_ko : r.title, 80);
-      if (!title) continue;
-      const key = typeof r.source_key === "string" && SOURCE_KEY.test(r.source_key) ? r.source_key : "";
-      m.set(r.id.toLowerCase(), { rating: 1, title, sourceKey: key, group: kind === "news" ? newsGroupOf(r.source_key, r.lang) : null });
-    }
-    return m;
-  };
-  const n = byId(news, "news"), o = byId(outside, "outside"), out: ReadRating[] = [];
-  for (const raw of Array.isArray(rows) ? rows : []) {
-    if (!raw || typeof raw !== "object") continue;
-    const r = raw as Record<string, unknown>;
-    if (String(r.workspace_id).toLowerCase() !== workspaceId || (r.rating !== 1 && r.rating !== -1)) continue;
-    const hit = typeof r.news_article_id === "string" ? n.get(r.news_article_id.toLowerCase()) : typeof r.outside_article_id === "string" ? o.get(r.outside_article_id.toLowerCase()) : undefined;
-    if (hit) out.push({ ...hit, rating: r.rating });
-  }
-  return out;
-}
-// 평가 목록 → 매체·묶음·관심 주제별 합(좋아요 +1, 별로예요 -1), 별로예요 받은 제목 열쇠, 예로 보일 제목(최근 것부터 각각 최대 DAY_RATING_EXAMPLES개).
-export function ratingTaste(ratings: readonly ReadRating[], topics: readonly ReadTopic[] = []): RatingTaste | null {
-  if (!ratings.length) return null;
-  const t: RatingTaste = { sources: new Map(), groups: new Map(), topics: new Map(), dislikedKeys: new Set(), liked: [], disliked: [] };
-  const add = <K>(m: Map<K, number>, k: K, v: number) => m.set(k, (m.get(k) || 0) + v);
-  for (const r of ratings) {
-    if (r.sourceKey) add(t.sources, r.sourceKey, r.rating);
-    if (r.group) add(t.groups, r.group, r.rating);
-    for (const topic of topicsOf({ title: r.title, summary: "" }, topics)) add(t.topics, topic, r.rating);
-    const list = r.rating === 1 ? t.liked : t.disliked;
-    if (list.length < DAY_RATING_EXAMPLES && !list.includes(r.title)) list.push(r.title);
-    if (r.rating === -1) { const k = titleKeyOf(r.title); if (k) t.dislikedKeys.add(k); }
-  }
-  return t;
-}
-// 글 하나의 평가 점수(rankReads가 더한다).
-export function tasteScore(r: Pick<NewsRow, "sourceKey" | "group">, hit: readonly string[], taste: RatingTaste): number {
-  let score = 0;
-  const src = r.sourceKey ? taste.sources.get(r.sourceKey) || 0 : 0;
-  if (src > 0) score += Math.min(2, src); else if (src < 0) score += Math.max(-4, src * 2);
-  const grp = taste.groups.get(r.group || "news") || 0;
-  if (grp > 0) score += 1; else if (grp < 0) score -= 1;
-  for (const topic of hit) { const v = taste.topics.get(topic) || 0; if (v > 0) score += 1; else if (v < 0) score -= 2; }
-  return score;
-}
 
-const cleanCtx = (v: unknown, n: number) => {
-  const s = unContact(short(v, n));
-  return s && !looksSecret(s) && !FAMILY_WORDS.test(s) ? s : "";
-};
 const uniq = (xs: unknown[] | undefined, n: number, max: number) => [...new Set((xs || []).map((x) => cleanCtx(x, n)).filter(Boolean))].slice(0, max);
 
 export type ReadsContext = { orgs?: unknown[]; areas?: unknown[]; events?: DayEvent[]; topics?: readonly ReadTopic[]; taste?: RatingTaste | null };

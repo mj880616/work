@@ -29,7 +29,7 @@ import {requestBasketNote, requestNoteDocOpen} from './basket-note-tasks.js';
 import {createNoteDoc} from './basket-data.js';
 import {bindSelectZone} from './text-select-bar.js';
 import {renderFilterChips} from './filter-chips.js';
-import {createAnchoredMenu} from './anchored-menu.js';
+import {createAnchoredMenu, keepMenus} from './anchored-menu.js';
 import {openAreaOrgPicker, usedKeysNow, catalogAreas, areaTree, areaChipText} from './area-org-picker.js';
 import {waitHtml, failHtml, emptyEl} from './wait-state.js';
 import {notify, askConfirm, askText} from './small-notice.js';
@@ -196,7 +196,13 @@ function rowEl(e) {
   r.setAttribute('aria-label', `${l.unread ? '안 읽음 · ' : ''}${l.title}${l.site ? ' · ' + l.site : ''}`);
   return r;
 }
-function drawList() {
+// STAB-main간헐(S73-141): 목록·글 보기는 그릴 때마다 줄과 글 보기 머리를 새로 만들어 ⋯ 단추도 새것이 된다. 글을 열면 받기 전·후로 두 번 그리므로
+// 그 사이에 연 ⋯ 메뉴는 떨어진 옛 단추에 붙어 남고, 항목을 눌러도 공용 메뉴가 '연 단추가 없어졌다'며 동작을 버렸다([읽을 거리에서 보기]가 먹통).
+// 그리기 두 곳을 공용 keepMenus로 감싸 열린 메뉴를 같은 자리(목록 줄 / 글 보기 머리)의 새 ⋯로 옮긴다 — 새 ⋯가 없으면 닫는다.
+const RD_SPOT = {attrs: ['data-rd-more'], zones: ['[data-rd-detail]', '[data-rd-list]']};
+function drawList() { keepMenus([menu], RD_SPOT, paintList); }
+function drawDetail() { keepMenus([menu], RD_SPOT, paintDetail); }
+function paintList() {
   const box = view()?.querySelector('[data-rd-list]');
   if (!box) return;
   // S71-26 SAVED-머리한줄(명진 11/26 "+ 를 돋보기 우측으로"): ＋는 목록 머리 줄이 아니라 화면 이름 줄 찾기 오른쪽(공용 단추 상자 screen-find.js toolsBox —
@@ -579,7 +585,7 @@ async function openItem(id, {highlight = null, auto = false} = {}) {
   const cur = rowOf(id);
   if (cur && cur.body_state === 'pending' && !fetching(id)) void startFetch(cur);
 }
-function drawDetail() {
+function paintDetail() {
   detailBox ||= view()?.querySelector('[data-rd-detail]');
   const box = detailBox, listBox = view()?.querySelector('[data-rd-list]');
   if (!box) return;
