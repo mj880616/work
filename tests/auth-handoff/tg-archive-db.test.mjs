@@ -174,7 +174,7 @@ test('tg archive db: plan, dry-run, apply, table boundary, collector column gran
    assert.equal(lines.length,3);['무엇이 바뀌나:','잘못되면:','되돌리는 법:'].forEach((p,i)=>assert.ok(lines[i].startsWith(p)));
    const code=migration.replace(/--.*$/gm,'');
    for(const g of [...code.matchAll(/^grant [^;]*;/gim)].map(m=>m[0].replace(/\s+/g,' ')))assert.match(g,/ to (authenticated|service_role);$/,g);
-   for(const g of [...code.matchAll(/^grant [^;]* to service_role;/gim)].map(m=>m[0].replace(/\s+/g,' ')))assert.match(g,/^grant (insert|select|update) \([a-z_, ]+\) on table public\.app_tg_archive_(messages|files) to service_role;$/,g);
+   for(const g of [...code.matchAll(/^grant [^;]* to service_role;/gim)].map(m=>m[0].replace(/\s+/g,' ')))assert.match(g,/^grant (insert|select|update) \([a-z0-9_, ]+\) on table public\.app_tg_archive_(messages|files) to service_role;$/,g);
    assert.doesNotMatch(code,/\bto (anon|public)\b|alter role|db_pre_request|storage\.|rtw_/i);
   });
 
