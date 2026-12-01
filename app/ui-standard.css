@@ -1423,8 +1423,8 @@ html .doc-kind-pick > select.cc-kind-select.is-on{ color:var(--kptu-ink); font-w
    - S73-136 줄메뉴먹통(사용자 12/1 "업무자료에서 파일 옆 ... 눌러도 반응 없음"): 브라우저는 누른 단추의 바깥 단추류(줄 전체가 role=button인 자료 줄,
      폴더 머리 summary)에도 :active를 준다. 그래서 줄 끝 ⋯를 누르면 넓은 줄 전체가 .94배로 작아져 ⋯가 마우스 밑에서 수십 px 빠져나가고,
      손을 떼는 자리가 ⋯ 밖이라 클릭이 ⋯에 가지 않았다(PC 넓은 줄일수록 더 멀리). 안쪽 단추류가 눌린 바깥 단추류는 작아지지도 진해지지도 않는다 —
-     눌림은 실제로 누른 가장 안쪽 것 하나만. */
-:is(button,summary,a[href],[role="button"],[role="tab"],[role="menuitem"],[role="menuitemradio"],[role="menuitemcheckbox"],[role="option"],[role="switch"],input:is([type="button"],[type="submit"],[type="reset"])):active:not(:disabled,[aria-disabled="true"],[data-press="off"],[data-press="off"] *,:has(:is(button,summary,a[href],[role="button"],[role="tab"],[role="menuitem"],[role="menuitemradio"],[role="menuitemcheckbox"],[role="option"],[role="switch"],input:is([type="button"],[type="submit"],[type="reset"])):active)),
+     눌림은 실제로 누른 가장 안쪽 것 하나만. 이 조건은 :where()로 감싸 규칙의 우선순위를 그대로 둔다(아래 움직임 줄이기 규칙이 계속 이김). */
+:is(button,summary,a[href],[role="button"],[role="tab"],[role="menuitem"],[role="menuitemradio"],[role="menuitemcheckbox"],[role="option"],[role="switch"],input:is([type="button"],[type="submit"],[type="reset"])):active:not(:disabled,[aria-disabled="true"],[data-press="off"],[data-press="off"] *):where(:not(:has(:is(button,summary,a[href],[role="button"],[role="tab"],[role="menuitem"],[role="menuitemradio"],[role="menuitemcheckbox"],[role="option"],[role="switch"],input:is([type="button"],[type="submit"],[type="reset"])):active))),
 [data-pressing]:not([data-press="off"]){
   scale:var(--ds-press-scale);
   box-shadow:inset 0 0 0 999px var(--ds-press-tint) !important;
