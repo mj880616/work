@@ -25,11 +25,11 @@ test('정렬: 날짜순은 나무 순서 그대로, 이름순은 폴더·자료 
   assert.deepEqual(byName.folders.map(n => n.id), ['b', 'a']);
   assert.deepEqual(byName.files.map(d => d.id), ['o2', 'o1']);
 });
-test('위치 줄: 자료실 › 위 폴더 › 지금 폴더, 없는 폴더는 자료실만, 고리는 끊음', () => {
+test('위치 줄: 업무 자료 › 위 폴더 › 지금 폴더, 없는 폴더는 업무 자료만, 고리는 끊음', () => {
   const folders = [{id: 'a', name: '하늘', parent_id: null}, {id: 'c', name: '바다', parent_id: 'a'}];
-  assert.deepEqual(paneTrail(folders, 'c').map(t => t.name), ['자료실', '하늘', '바다']);
-  assert.deepEqual(paneTrail(folders, null), [{id: '', name: '자료실'}]);
-  assert.deepEqual(paneTrail(folders, 'zz').map(t => t.name), ['자료실']);
+  assert.deepEqual(paneTrail(folders, 'c').map(t => t.name), ['업무 자료', '하늘', '바다']);
+  assert.deepEqual(paneTrail(folders, null), [{id: '', name: '업무 자료'}]);
+  assert.deepEqual(paneTrail(folders, 'zz').map(t => t.name), ['업무 자료']);
   const loop = [{id: 'x', name: 'X', parent_id: 'y'}, {id: 'y', name: 'Y', parent_id: 'x'}];
   assert.ok(paneTrail(loop, 'x').length <= 121);
 });

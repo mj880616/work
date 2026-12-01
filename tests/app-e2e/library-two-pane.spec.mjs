@@ -39,7 +39,7 @@ for(const width of [1440,884])test.describe(`자료실 ${width} 두 칸`,()=>{
       await expect(page.locator(outRow(i))).toContainText('폴더 밖');
       await expect(page.locator(`${outRow(i)} .ft-num`)).toHaveText(/^\d+$/);
       for(const id of ['a-2','a1-1'])await expect(page.locator(docIn(i,id))).toHaveCount(0);
-      await expect(page.locator(`${pane(i)} .lu-pane-here`)).toHaveText('자료실');
+      await expect(page.locator(`${pane(i)} .lu-pane-here`)).toHaveText('업무 자료');
     }
     await openOut(page,0);
     // S69-68 UI-두칸따로(명진 11/24 20:14 '우측에서의 폴더조작이 왼쪽에 영향 안미치게 반대로도'): 펼침은 칸마다 — 왼쪽 칸에서 펼쳐도 오른쪽 칸은 접힌 채.
@@ -57,7 +57,7 @@ for(const width of [1440,884])test.describe(`자료실 ${width} 두 칸`,()=>{
     await expect(page.locator(folderIn(1,'fc'))).toBeVisible();
     await expect(page.locator(docIn(1,'n-1'))).toBeVisible();
     await expect(page.locator(docIn(1,'a-2'))).toHaveCount(0);
-    await expect(page.locator(`${pane(0)} .lu-pane-here`)).toHaveText('자료실');
+    await expect(page.locator(`${pane(0)} .lu-pane-here`)).toHaveText('업무 자료');
     await expect(page.locator(pane(1))).toHaveClass(/lu-pane-cur/);
     // 왼쪽 칸에서 가상 A › 가상 C로 들어갔다가 위치 줄로 맨 위.
     await enterIn(page,0,'fa');await enterIn(page,0,'fc');
@@ -67,7 +67,7 @@ for(const width of [1440,884])test.describe(`자료실 ${width} 두 칸`,()=>{
     await page.locator(`${pane(0)} [data-lu-pane-up]`).click();
     await expect(page.locator(`${pane(0)} .lu-pane-here`)).toHaveText('가상 A');
     await page.locator(`${pane(0)} [data-lu-pane-go=""]`).click();
-    await expect(page.locator(`${pane(0)} .lu-pane-here`)).toHaveText('자료실');
+    await expect(page.locator(`${pane(0)} .lu-pane-here`)).toHaveText('업무 자료');
     // 정렬: 이름순이면 '폴더 밖' 줄 다음 가상 A·N·Z 폴더.
     await page.locator(`${pane(0)} [data-lu-pane-sort]`).selectOption('name');
     await expect(page.locator(`${pane(0)} [data-lu-prow]`).nth(1)).toHaveAttribute('data-lu-prow','f:fa');
@@ -134,7 +134,7 @@ for(const width of [1440,884])test(`자료실 ${width} 두 칸: 왼쪽 자료를
   await openOut(page,0);
   await page.locator(folderIn(1,'fa')).click();
   await expect(page.locator(subDoc(1,'fa','n-1'))).toBeVisible();
-  await expect(page.locator(`${pane(1)} .lu-pane-here`)).toHaveText('자료실');
+  await expect(page.locator(`${pane(1)} .lu-pane-here`)).toHaveText('업무 자료');
   // 원인 확인(전): 이 자리는 칸 상자(맨 위 = 폴더 밖)로 잡혀 폴더 밖 자료는 놓을 수 없었다. 이제 가상 A 줄에 표시하고 가상 A로 넣는다.
   const r=await dropInside(page,docIn(0,'a-2'),subDoc(1,'fa','n-1'),{rows:{fa:folderIn(1,'fa')}});
   expect(r.hit).toBe('fa');expect(r.allowed).toBe(true);
@@ -240,7 +240,7 @@ for(const width of [1440,884])test(`자료실 ${width} 두 칸: 폴더 누르기
   await expect(page.locator(folderIn(0,'fc'))).toHaveCount(0);
   await fa.click();
   // 들어가지 않는다: 위치 줄은 그대로 '자료실', 그 아래 하위 폴더·자료가 들여 보인다.
-  await expect(page.locator(`${pane(0)} .lu-pane-here`)).toHaveText('자료실');
+  await expect(page.locator(`${pane(0)} .lu-pane-here`)).toHaveText('업무 자료');
   await expect(fa).toHaveAttribute('aria-expanded','true');
   await expect(page.locator(folderIn(0,'fc'))).toBeVisible();
   await expect(page.locator(`${pane(0)} [data-lu-pane-sub="fa"] [data-lu-document="n-1"]`)).toBeVisible();
@@ -259,24 +259,24 @@ for(const width of [1440,884])test(`자료실 ${width} 두 칸: 폴더 누르기
   // UI-폴더이름펼치기(명진 11/24 18:09, 전의 OPS-빠진일2차 1 '빈 폴더 = 한 번에 열기'를 대신함): 빈 폴더도 그 칸 안 펼침('빈 폴더' 한 줄), 다시 누르면 접힘.
   //  들어가기는 우클릭 메뉴 첫 줄 [이 폴더로 들어가기]. 위치 줄로 돌아온다.
   await page.locator(folderIn(0,'fz')).click();
-  await expect(page.locator(`${pane(0)} .lu-pane-empty[data-lu-pane-sub="fz"]`)).toContainText('빈 폴더');
-  await expect(page.locator(`${pane(0)} .lu-pane-here`)).toHaveText('자료실');
+  await expect(page.locator(`${pane(0)} .lu-pane-empty[data-lu-pane-sub="fz"]`)).toContainText('이 폴더는 비어 있어요');
+  await expect(page.locator(`${pane(0)} .lu-pane-here`)).toHaveText('업무 자료');
   await page.locator(folderIn(0,'fz')).click();
   await expect(page.locator(`${pane(0)} .lu-pane-empty[data-lu-pane-sub="fz"]`)).toHaveCount(0);
   await page.locator(folderIn(0,'fz')).click({button:'right'});
   await page.locator('#luFolderMenu [data-lu-folder-action="enter"]').click();
-  await expect(page.locator(`${pane(0)} .lu-pane-here`)).not.toHaveText('자료실');
+  await expect(page.locator(`${pane(0)} .lu-pane-here`)).not.toHaveText('업무 자료');
   await page.locator(`${pane(0)} [data-lu-pane-go=""]`).click();
-  await expect(page.locator(`${pane(0)} .lu-pane-here`)).toHaveText('자료실');
+  await expect(page.locator(`${pane(0)} .lu-pane-here`)).toHaveText('업무 자료');
   // 오른쪽 칸은 왼쪽과 상관없이 그대로 맨 위.
-  await expect(page.locator(`${pane(1)} .lu-pane-here`)).toHaveText('자료실');
+  await expect(page.locator(`${pane(1)} .lu-pane-here`)).toHaveText('업무 자료');
   // 펼친 상태로 [이 폴더로 들어가기] → 그 칸만 그 폴더.
   await fa.click();
   await fa.click({button:'right'});
   await expect(page.locator('#luFolderMenu [data-lu-folder-action="toggle"]')).toHaveText('접기');
   await page.locator('#luFolderMenu [data-lu-folder-action="enter"]').click();
   await expect(page.locator(`${pane(0)} .lu-pane-here`)).toHaveText('가상 A');
-  await expect(page.locator(`${pane(1)} .lu-pane-here`)).toHaveText('자료실');
+  await expect(page.locator(`${pane(1)} .lu-pane-here`)).toHaveText('업무 자료');
   await expect(page.locator(folderIn(0,'fc'))).toBeVisible();
   // 펼침 기억은 한 칸 목록과 같은 곳: 앞에서 펼친 가상 C는 펼친 채. 메뉴 [접기]도 같은 펼침(칸 안).
   await expect(page.locator(`${pane(0)} [data-lu-pane-sub="fc"] [data-lu-document="a-1"]`)).toBeVisible();
@@ -298,11 +298,11 @@ test.describe('펼친 폴드 884 손가락 두 칸',()=>{
     await expect(page.locator(folderIn(1,'fc'))).toBeVisible();
     await pinch(page,page.locator(folderIn(1,'fa')),'out');
     await expect.poll(()=>page.evaluate(()=>document.documentElement.dataset.rowSize)).toBe('l');
-    await expect(page.locator(`${pane(1)} .lu-pane-here`)).toHaveText('자료실');
+    await expect(page.locator(`${pane(1)} .lu-pane-here`)).toHaveText('업무 자료');
     await page.locator(folderIn(1,'fa')).locator('xpath=ancestor::*[contains(concat(" ",normalize-space(@class)," ")," ft-row ")][1]').locator('.ft-dots').first().click();
     await page.locator('#luFolderMenu [data-lu-folder-action="enter"]').click();
     await expect(page.locator(`${pane(1)} .lu-pane-here`)).toHaveText('가상 A');
-    await expect(page.locator(`${pane(0)} .lu-pane-here`)).toHaveText('자료실');
+    await expect(page.locator(`${pane(0)} .lu-pane-here`)).toHaveText('업무 자료');
     expect(errors).toEqual([]);
   });
 });

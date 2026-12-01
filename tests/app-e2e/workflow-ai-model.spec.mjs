@@ -142,12 +142,12 @@ test('meeting materials keep multiple upload and the existing 100MB per-file ser
   const edge=readFileSync('supabase/functions/meeting-files/index.ts','utf8');
   expect(html).toContain('id="meetingFiles" type="file" multiple');
   // UI-당연한안내삭제: 창 설명("자료실에도 자동 등록")은 지웠고, 100MB 제한은 고를 때·저장할 때 안내한다.
-  expect(html).not.toContain('자료실에도 자동 등록');
+  expect(html).not.toContain('업무 자료에도 자동 등록');
   // MTG-사업보고말바꾸기: 새 사업 보고 창의 안내는 칸 글자(회의 칸 '회의자료', 다른 칸 '자료') + '는 파일당 100MB…'로 조립된다.
   expect(readFileSync('app/team.js','utf8')).toContain("+'는 파일당 100MB까지 첨부할 수 있습니다.'");
   expect(readFileSync('app/report-words.mjs','utf8')).toContain("materials:'회의자료'");
   // MEET-파일AI분류: 사업 보고 상세의 자료 올리기는 자료실 올리기 창이 맡으므로 100MB 안내·제한도 그 창의 것이다.
-  expect(readFileSync('app/library-upload.js','utf8')).toContain('현재 자료실은 파일당 100MB까지 지원합니다.');
+  expect(readFileSync('app/library-upload.js','utf8')).toContain('현재 업무 자료는 파일당 100MB까지 지원합니다.');
   expect(readFileSync('app/library-upload.js','utf8')).toContain('const LU_MAX_FILE_BYTES=100*1024*1024');
   expect(edge).toContain('file.size>100*1024*1024');
   expect(edge).toContain('파일당 100MB까지 지원합니다.');

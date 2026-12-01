@@ -123,8 +123,8 @@ function menuHtml() {
   const spot = s && p.kind === REGULAR ? orderSpot(entriesOf(ui.select), s, b.name, {keep: currentName(ui.select)}) : null;
   const moves = spot ? [...(spot.index > 0 ? [['up', '위로']] : []), ...(spot.index < spot.count - 1 ? [['down', '아래로']] : [])] : [];
   const acts = b.preset
-    ? [['org', word`조직 바꾸기 (${parentLabel(s, org)})`], ['folder', '자료실 폴더 정하기'], ['rename', '이름 바꾸기'], ...moves, ['unpreset', '목록에서 빼기']]
-    : [p.kind === REGULAR ? ['irregular', '비정기로 두기'] : ['regular', '정기 목록에 두기'], ['org', word`조직 바꾸기 (${parentLabel(s, org)})`], ['folder', '자료실 폴더 정하기'], ['rename', '이름 바꾸기'], ...moves, ['del', '삭제']];
+    ? [['org', word`조직 바꾸기 (${parentLabel(s, org)})`], ['folder', '업무 자료 폴더 정하기'], ['rename', '이름 바꾸기'], ...moves, ['unpreset', '목록에서 빼기']]
+    : [p.kind === REGULAR ? ['irregular', '비정기로 두기'] : ['regular', '정기 목록에 두기'], ['org', word`조직 바꾸기 (${parentLabel(s, org)})`], ['folder', '업무 자료 폴더 정하기'], ['rename', '이름 바꾸기'], ...moves, ['del', '삭제']];
   return head + `<div class="mnp-rows" role="menu" aria-label="${esc(b.name)}">${acts.map(([k, l]) => `<div class="mnp-act" role="menuitem" tabindex="0" data-mnp-act="${k}">${esc(l)}</div>`).join('')}</div>`;
 }
 function paint({focus = ''} = {}) {

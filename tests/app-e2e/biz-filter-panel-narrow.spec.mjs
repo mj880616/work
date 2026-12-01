@@ -6,7 +6,7 @@ import { installViewPrefsServer } from './helpers/view-prefs-server.mjs';
 
 // S71-75 BIZ-걸러보기창좁게(사용자 2026-11-26 "이거 너무 좌우로 길지 않니"): 폰 사업 관리 머리 줄 [전체 ▾]가 여는 걸러 보기 창은
 // 내용만큼 좁고(최대 260px, 화면 폭의 70% 미만), [전체 ▾] 칩 아래 왼쪽 끝에 맞춘다. 창 안 고르기는 큰 테두리 상자 대신 메뉴 줄
-// (테두리 없음, 고른 줄은 앞에 회색 이름 '종류 · 회의'), 누르면 그 자리에 공용 작은 목록이 열리고 고르면 목록이 바로 걸러진다.
+// (테두리 없음, 줄마다 왼쪽 이름 + 오른쪽 값 — FILTER-전체글자), 누르면 그 자리에 공용 작은 목록이 열리고 고르면 목록이 바로 걸러진다.
 // PC 1280은 창 없이 한 줄 상자 그대로 — 상자는 글자만큼(줄 전체 폭의 70% 미만), 값을 바꾸면 목록이 걸러진다.
 // (가짜 서버·가짜 보고는 topbar-chip-clip.spec.mjs와 같은 틀. 모든 이름·번호는 합성 값.)
 test.use({ timezoneId: 'Asia/Seoul' });
@@ -98,19 +98,20 @@ for (const width of [390, 360]) {
       expect(x.left).toBeGreaterThanOrEqual(s.bar.left);
       expect(x.right).toBeLessThanOrEqual(s.bar.right + 0.5);
     }
-    expect(s.names).toEqual([]);
+    // FILTER-전체글자(2026-11-29): 줄마다 왼쪽 이름 칸이 늘 보인다(이름 + 값 같은 꼴).
+    expect(s.names).toEqual(['종류', '사업영역', '기간', '보기']);
     // 사업영역 줄을 눌러 그 자리 작은 목록에서 고른다 → 목록이 걸러지고 창은 닫힌다.
     await page.locator('#reportAreaSelect').click();
     await page.locator('#kptuSelectMenu .kptu-select-opt', { hasText: '합성 사업' }).click();
     await expect(page.locator('#reportAreaSelect')).toHaveValue('area-1');
     await expect(page.locator('#meetingList')).not.toContainText('◇◇ 결의대회');
     await expect(page.locator('#meetingList')).toContainText('○○ 대표자 회의');
-    await expect(chip).toHaveText('합성 사업');
+    await expect(chip).toHaveText('합성 사업 · 이번 주');
     // 다시 열면 고른 줄은 '사업영역 · 합성 사업' 한 줄(앞 이름은 회색), 창은 여전히 내용만큼.
     await chip.click();
     await expect(page.locator('#reportAreaSelect')).toBeVisible();
     s = await panelState(page);
-    expect(s.names).toEqual(['사업영역']);
+    expect(s.names).toEqual(['종류', '사업영역', '기간', '보기']);
     const area = s.rows.find(x => x.id === 'reportAreaSelect'), nameBox = await page.locator(`${BAR} [data-filter-name=area]`).boundingBox();
     expect(Math.abs((nameBox.y + nameBox.height / 2) - (area.top + area.bottom) / 2)).toBeLessThanOrEqual(2);
     expect(nameBox.x + nameBox.width).toBeLessThanOrEqual(area.left + 1);
@@ -125,21 +126,24 @@ for (const width of [390, 360]) {
   });
 }
 
-test('PC 1280: no filter window — the four boxes stay on the one line, each only as wide as its words, and changing one still filters the list', async ({ page }) => {
+// ORG-탭안보기메뉴 ②(2026-11-29 사용자 "B안"): PC도 거르기 상자는 단추 하나가 여는 창 안이다(예전 'PC는 창 없이 네 개'를 바꿈).
+// 창은 폰과 같은 좁은 창(내용만큼, 260px 이하) · 줄은 종류·사업영역·기간(보기는 큰 탭 메뉴) · 하나를 고르면 목록이 걸러지고 창은 닫힌다.
+test('PC 1280: one filter button — its window is narrow (three rows: kind, area, period) and changing one still filters the list', async ({ page }) => {
   await open(page, makeState(), 1280);
-  await expect(page.locator('#reportAreaSelect')).toBeVisible({ timeout: 10000 });
-  await expect(page.locator(CHIP)).toBeHidden();
+  const chip = page.locator(CHIP);
+  await expect(chip).toBeVisible({ timeout: 10000 });
+  await expect(page.locator('#reportAreaSelect')).toBeHidden();
+  await chip.click();
+  await expect(page.locator('#reportAreaSelect')).toBeVisible();
   const s = await page.evaluate(barSel => {
-    const bar = document.querySelector(barSel), shown = e => e.getClientRects().length > 0;
-    return { vw: document.documentElement.clientWidth, rows: [...bar.querySelectorAll('select')].filter(shown).map(e => ({ w: e.getBoundingClientRect().width, need: e.scrollWidth })),
-      span: (() => { const r = [...bar.children].filter(shown).map(e => e.getBoundingClientRect()); return Math.max(...r.map(x => x.right)) - Math.min(...r.map(x => x.left)); })(),
-      names: [...bar.querySelectorAll('.report-filter-name')].filter(shown).length };
+    const bar = document.querySelector(barSel), shown = e => e.getClientRects().length > 0 && getComputedStyle(e).display !== 'none';
+    return { w: bar.getBoundingClientRect().width, names: [...bar.querySelectorAll('.report-filter-name')].filter(shown).map(n => n.textContent.trim()) };
   }, BAR);
-  expect(s.names).toBe(0);
-  expect(s.span).toBeLessThan(s.vw * 0.7);
-  for (const x of s.rows) expect(x.w).toBeLessThanOrEqual(12 * 16);
+  expect(s.names).toEqual(['종류', '사업영역', '기간']);
+  expect(s.w).toBeLessThanOrEqual(260);
   await page.locator('#reportAreaSelect').click();
   await page.locator('#kptuSelectMenu .kptu-select-opt', { hasText: '합성 사업' }).click();
+  await expect(chip).toHaveAttribute('aria-expanded', 'false');
   await expect(page.locator('#meetingList')).not.toContainText('◇◇ 결의대회');
   await expect(page.locator('#meetingList')).toContainText('○○ 대표자 회의');
   if (process.env.S7175_SHOT) await page.screenshot({ path: `${process.env.S7175_SHOT}/pc-1280.png`, clip: { x: 0, y: 0, width: 1280, height: 240 } });

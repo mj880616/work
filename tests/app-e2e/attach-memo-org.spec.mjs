@@ -242,7 +242,7 @@ for(const width of [390,1280])for(const scheme of ['light','dark'])test(`organiz
  const orgChips=page.locator('#libraryOrganizationFilter');
  await expect(orgChips.getByRole('radio')).toHaveText(['전체','합성 한빛지부']);await expect(orgChips.getByRole('radio',{name:'합성 한빛지부'})).toHaveAttribute('aria-checked','true');
  // UI-PC자료실 C → LIB-위쪽한줄: 분류는 위 줄 [분류 ▾] 창(여러 개 선택). 담당조직에서 들어오면 모든 분류가 켜진 채로 보인다.
- await expect(page.locator('#libraryCategoryPick')).toHaveText('분류: 전체');
+ await expect(page.locator('#libraryCategoryPick')).toHaveAccessibleName('분류: 전체');
  expect(await libraryCategoryNames(page)).toEqual(['전체',...DEFAULT]);
  // 맞는 자료가 든 토글만 남고 모두 펼쳐진다(프로젝트에 붙은 자료 1건 + '프로젝트 없음' 5건). 토글 안은 날짜 최신순.
  await expect(page.locator('#documentList > details > summary .lu-node-count')).toHaveText(['1','5']);await expect(page.locator('#documentList > details > summary .lu-node-name').last()).toHaveText('사업영역 없음');await expect(page.locator('#documentList > details:not([open])')).toHaveCount(0);
@@ -257,7 +257,7 @@ for(const width of [390,1280])for(const scheme of ['light','dark'])test(`organiz
  await capture(page,info,`library-org-${width}-${scheme}`);
  await onlyLibraryCategories(page,['교섭']);await expect(page.locator('.lu-row')).toHaveCount(2);
  await onlyLibraryCategories(page,['정책']);await expect(page.locator('.lu-row')).toHaveText([/합성 국토부 지침/]);
- await showAllLibraryCategories(page);await expect(page.locator('#libraryCategoryPick')).toHaveText('분류: 전체');await expect(page.locator('.lu-row')).toHaveCount(6);
+ await showAllLibraryCategories(page);await expect(page.locator('#libraryCategoryPick')).toHaveAccessibleName('분류: 전체');await expect(page.locator('.lu-row')).toHaveCount(6);
  // [전체] on the organization row lifts the filter: every document of the workspace shows.
  await orgChips.getByRole('radio',{name:'전체'}).click();
  await expect(orgChips).toBeHidden();await expect(page.locator('.lu-row')).toHaveCount(f.tables.app_documents.length);
@@ -273,9 +273,9 @@ test('leaving the library lifts the organization filter, and a document can be t
  const row=section.locator('[data-wd-doc="od2"]');
  await row.locator('summary').click();
  await row.getByRole('button',{name:'조직에서 빼기'}).click();
- await expect(page.locator('.kptu-ask .kptu-ask-note')).toContainText('자료와 파일은 자료실에 그대로 있고');await answerAsk(page,true);
+ await expect(page.locator('.kptu-ask .kptu-ask-note')).toContainText('자료와 파일은 업무 자료에 그대로 있고');await answerAsk(page,true);
  await expect(section.locator('.wd-doc-row')).toHaveCount(3);await expect(section.locator('[data-wd-doc-count]')).toHaveText('3');
- await expect(section.locator('[data-wd-doc-state]')).toHaveText('조직에서 뺐어요. 자료는 자료실에 그대로 있어요.');
+ await expect(section.locator('[data-wd-doc-state]')).toHaveText('조직에서 뺐어요. 자료는 업무 자료에 그대로 있어요.');
  const patches=f.calls('app_documents','PATCH');
  expect(patches).toHaveLength(1);expect(patches[0].body).toMatchObject({organization_id:null});expect(patches[0].query.id).toBe('eq.od2');expect(patches[0].query.organization_id).toBe('eq.'+O);
  expect(f.tables.app_documents.find(d=>d.id==='od2')).toMatchObject({organization_id:null,title:'합성 집회 계획'});
@@ -460,7 +460,7 @@ for(const width of [412,1440])test(`subcategories: pick in the [분류 ▾] wind
  await tap(page,pick,width);await expect(sheet).toBeVisible();
  const subRow=sheet.locator('[data-sheet-value="sub:선전›투쟁속보"]');await expect(subRow).toHaveAttribute('data-depth','1');
  await tap(page,sheet.locator('[data-lu-cat-clear]'),width);await tap(page,subRow,width);await tap(page,sheet.locator('[data-sheet-save]'),width);
- await expect(pick).toHaveText('분류: 선전 › 투쟁속보');
+ await expect(pick).toHaveAccessibleName('분류: 선전 › 투쟁속보');
  await expandLibraryTree(page);await expect(page.locator('.lu-row-title')).toHaveText(['합성 투쟁속보 1호']);
  expect(await noWideScroll(page)).toBe(true);
  // 창 [편집] → 분류 고치기에서 소분류 만들기·지우기(자료는 큰 분류에 그대로).

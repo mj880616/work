@@ -34,7 +34,7 @@ const LINES = {
   // 일정 [구글 캘린더 ▾](S71-24 CAL-머리한줄, 사용자 요청 '구글 캘린더를 맨 윗줄로'): PC도 맨 위 줄 찾기 칸 오른쪽. 화면 안 첫 줄(‹ 11월 › 줄)은
   // 761px에서 이미 꽉 차 단추를 더하면 옆으로 넘친다(잰 값: 줄 끝 836px).
   calendar: {top: true},
-  team: {grid: '#soTeamSection > #soTeamTabs'}, // 조직 관리: 목록·전체 표 탭(좌우 격자 첫 줄)
+  // 조직 관리: ORG-탭안보기메뉴(2026-11-29) — PC에는 [목록|전체 표] 줄이 없다(큰 탭 안 보기 메뉴). ⋯는 큰 탭 줄 바로 뒤 자리(own)이고 CSS가 같은 한 줄 오른쪽 끝에 놓는다.
   outside: {grid: '#outsideRoot > .os-tabs'}, // 읽을 거리: 탭 줄(전체·사회운동·언론·밑줄·메모, 두 칸 격자 첫 줄)
 };
 // 줄 후보 중 지금 보이는 첫 줄. 하나도 안 보이면(화면이 숨었거나 글을 연 동안) 있는 첫 줄 — 자리는 그대로 두고 상자는 그 줄과 같이 숨는다.
@@ -64,8 +64,11 @@ export function lineSlot(view) {
     s.dataset.screenLineMode = 'grid'; anchor.dataset.screenLineAnchor = '';
     if (anchor.nextElementSibling !== s) anchor.after(s);
   } else {
+    // NAV-조직사업합침: [조직·사업] 칸 맨 위 큰 탭 줄(org-biz-tabs.js)은 메뉴의 줄이라 그 아래가 화면 맨 위다(탭 줄이 밀려 내려왔다 올라가지 않게).
     s.dataset.screenLineMode = 'own';
-    if (panel.firstElementChild !== s) panel.prepend(s);
+    // NAV-파일·읽기합침: 폰 [파일]·[읽기] 칸 맨 위 하위 탭 줄(menu-sub-tabs.js)도 같은 메뉴의 줄이다.
+    const strip = panel.querySelector(':scope > :is([data-orgbiz-tabs],[data-menu-sub-tabs])');
+    if (strip ? strip.nextElementSibling !== s : panel.firstElementChild !== s) { if (strip) strip.after(s); else panel.prepend(s); }
   }
   return s;
 }

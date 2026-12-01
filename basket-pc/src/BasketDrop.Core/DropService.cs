@@ -1,4 +1,5 @@
 using System.Security.Cryptography;
+using System.Text;
 
 namespace BasketDrop;
 
@@ -97,49 +98,67 @@ public sealed class DropService
         return plan;
     }
 
-    /// <summary>Copies the planned files into the queue (20 per memo; text goes with the first memo).</summary>
-    public IReadOnlyList<QueueItem> Commit(DropPlan plan)
+    /// <summary>
+    /// Copies the planned files into the queue (20 per memo; text goes with the first memo). <paramref name="slot"/> is the slot it
+    /// was dropped on (PC-끌어놓기세칸); null (a click, the input window) keeps exactly what was always sent: a 잊지 말기 line
+    /// (<see cref="DropDest.Forget"/>) with only the typed letters. 잡동사니 takes files only, so a text sent there becomes a .txt file; a 잊지 말기 line sent as
+    /// files only gets the file names as its line.
+    /// </summary>
+    public IReadOnlyList<QueueItem> Commit(DropPlan plan, DropDest? slot = null)
     {
+        var dest = slot ?? DropDest.Forget;
         var items = new List<QueueItem>();
         if (!plan.CanCommit) return items;
         var now = _clock();
         var text = plan.Text.Trim().Length == 0 ? "" : plan.Text;
+        var extra = new List<(string Name, byte[] Bytes)>();
+        if (dest == DropDest.Junk && text.Length > 0)
+        {
+            extra.Add((DropNames.TextFileName(text, now), Encoding.UTF8.GetPreamble().Concat(Encoding.UTF8.GetBytes(text)).ToArray()));
+            text = "";
+        }
 
-        if (plan.Files.Count == 0)
+        if (plan.Files.Count == 0 && extra.Count == 0)
         {
             // A text-only memo gets its id now; a repeated insert with the same id is refused as a duplicate.
-            var item = new QueueItem { Id = Guid.NewGuid(), CreatedAt = now, RawText = text, NoteId = Guid.NewGuid() };
+            var item = new QueueItem { Id = Guid.NewGuid(), CreatedAt = now, RawText = text, NoteId = Guid.NewGuid(), Dest = dest };
             _store.Save(item);
             return new[] { item };
         }
 
+        var entries = plan.Files.Select(pf => new QueuedSource(pf.Source.DisplayName, pf.Source.Bytes, pf.Source.Path, pf.SizeBytes, pf.Sha256))
+            .Concat(extra.Select(x => new QueuedSource(x.Name, x.Bytes, null, x.Bytes.LongLength, Convert.ToHexString(SHA256.HashData(x.Bytes)))))
+            .ToList();
         var chunk = 0;
-        foreach (var group in plan.Files.Chunk(Limits.MaxFilesPerNote))
+        foreach (var group in entries.Chunk(Limits.MaxFilesPerNote))
         {
+            var line = chunk == 0 ? text : "";
+            if (slot == DropDest.Forget && line.Length == 0) line = DropNames.FileLine(group.Select(g => g.Name));
             var item = new QueueItem
             {
                 Id = Guid.NewGuid(),
                 CreatedAt = now.AddTicks(chunk),
-                RawText = chunk == 0 ? text : "",
+                RawText = dest == DropDest.Junk ? "" : line,
+                Dest = dest,
             };
             chunk++;
             Directory.CreateDirectory(_store.ItemDir(item.Id));
             try
             {
                 var n = 0;
-                foreach (var pf in group)
+                foreach (var g in group)
                 {
                     var file = new QueueFile
                     {
                         StoredName = $"f{n++}",
-                        DisplayName = pf.Source.DisplayName,
-                        MimeType = MimeTypes.For(pf.Source.DisplayName),
-                        SizeBytes = pf.SizeBytes,
-                        Sha256 = pf.Sha256,
+                        DisplayName = g.Name,
+                        MimeType = MimeTypes.For(g.Name),
+                        SizeBytes = g.Size,
+                        Sha256 = g.Sha,
                     };
-                    var dest = _store.FilePath(item, file);
-                    if (pf.Source.Bytes != null) File.WriteAllBytes(dest, pf.Source.Bytes);
-                    else File.Copy(pf.Source.Path!, dest, true);
+                    var target = _store.FilePath(item, file);
+                    if (g.Bytes != null) File.WriteAllBytes(target, g.Bytes);
+                    else File.Copy(g.Path!, target, true);
                     item.Files.Add(file);
                 }
                 _store.Save(item);
@@ -154,6 +173,8 @@ public sealed class DropService
         return items;
     }
 }
+
+internal sealed record QueuedSource(string Name, byte[]? Bytes, string? Path, long Size, string Sha);
 
 public static class MimeTypes
 {

@@ -165,7 +165,11 @@
     import('./context-menu.js'),
     import('./select-menu.js'),
     import('./date-field.js'),
-    import('./team.js')
+    import('./team.js'),
+    // NAV-조직사업합침: [조직·사업] 큰 탭 줄(조직 관리·사업 관리·주간 보고 칸 맨 위)의 주인. 첫 화면을 열기 전에 붙여 탭 줄이 늦게 생기지 않게.
+    import('./org-biz-tabs.js'),
+    // NAV-파일·읽기합침: 폰 [파일]·[읽기] 칸 맨 위 하위 탭 줄의 주인. 같은 까닭으로 첫 화면 전에 붙인다.
+    import('./menu-sub-tabs.js')
   ]);
   // 시작 주소 → 첫 화면 이름(주소만 읽음, 부작용 없음). CSS 미리 받기와 아래 시작 순서가 같은 결과를 쓴다.
   const startRoute=viewLoader=>{
@@ -173,7 +177,9 @@
     const rawRequested=params.get('view')||(params.get('project')?'projects':'home');
     // MTG-프로젝트합치기 ①: 사업영역 관리는 화면이 아니라 사업 보고 위의 창이다. 옛 주소(?view=projects, ?project=)는 사업 보고를 열고 창을 띄운다.
     const areasAtStart=viewLoader.normalize(rawRequested)==='projects'||(viewLoader.normalize(rawRequested)==='meetings'&&params.get('areas')==='1');
-    return {params,rawRequested,areasAtStart,requested:areasAtStart?'meetings':viewLoader.normalize(rawRequested)};
+    // NAV-조직사업합침: 옛 홈 [주간 정리] 주소(?mode=week)는 [조직·사업] › [주간 보고](weekly)로 연다 — 라우터 viewFromUrl과 같은 규칙.
+    const oldWeekly=viewLoader.normalize(rawRequested)==='home'&&params.get('mode')==='week'&&!params.get('project');
+    return {params,rawRequested,areasAtStart,requested:areasAtStart?'meetings':oldWeekly?'weekly':viewLoader.normalize(rawRequested)};
   };
   const teamState=await window.__KPTU_TEAM_READY__;
   delete window.__KPTU_AUTHENTICATED_BOOT_SESSION__;
@@ -200,6 +206,9 @@
   ]);
   const savedTheme=viewPrefs?.get('theme');
   if(savedTheme){document.documentElement.setAttribute('data-theme',savedTheme);window.dispatchEvent(new CustomEvent('kptu:theme-applied'))}
+  // VIEW-탭거르기통일: 탭의 고른 칸·거르기 ▾ 바탕색(view_prefs.pick_tone)도 화면 공개 전에 한 번 붙인다. 기본(회색)은 속성 없음(색 값은 theme-tokens.css).
+  const savedTone=viewPrefs?.get('pick_tone');
+  if(savedTone&&savedTone!=='gray')document.documentElement.setAttribute('data-pick-tone',savedTone);
 
   const context=window.KPTURuntime.context?.read?.()||window.__KPTU_BOOT_CONTEXT__;
   if(context)window.KPTUCapabilities.setContext({user:context.user,membership:context.membership});
@@ -238,7 +247,7 @@
   }
   startup?.mark('routeResolved',{route:'authenticated',view:requested});
 
-  const staticShellViews=new Set(['home','basket','calendar','tasks','diary','library','meetings','team']);
+  const staticShellViews=new Set(['home','weekly','basket','calendar','tasks','diary','library','meetings','team']);
   await viewLoader.prepare(requested);
   window.KPTURouter?.noteAlias?.(rawRequested);
   if(staticShellViews.has(requested)){
@@ -331,6 +340,8 @@
   import('./ledger-export.js').catch(err=>console.warn('ledger export load failed',err?.name||'Error'));
   // LEDGER-자동기록 3단계: 저장 뒤 원장 자동 기록 호출(몇 분 묶어 한 번, 화면 표시 없음). 기다리지 않는다.
   import('./ledger-auto.js').catch(err=>console.warn('ledger auto load failed',err?.name||'Error'));
+  // S70-76 LIB-드라이브늘같게: 앱 어디서든 자료실 폴더·자료 연결을 바꾸면 그 자리에서 서버에 '드라이브도 같게'(workspace-drive drive-mirror auto). 기다리지 않는다.
+  import('./drive-follow.mjs').then(m=>m.mountDriveFollow()).catch(err=>console.warn('drive follow load failed',err?.name||'Error'));
   // PRIVACY-백업안내(S66-01): 가입 뒤 한 번만 '내 기록 백업' 안내 줄, 매주 자동 백업이 켜져 있으면 2분 뒤 7일 지났는지 보고 한 번. 기다리지 않는다.
   import('./record-backup.js').then(m=>m.startRecordBackup()).catch(err=>console.warn('record backup load failed',err?.name||'Error'));
   // MTG-기록겹침거르기 3단계: 프로젝트 기록·사업 보고 저장 직후 겹침 알림(저장 뒤 확인, 실패하면 아무것도 안 보임). 기다리지 않는다.

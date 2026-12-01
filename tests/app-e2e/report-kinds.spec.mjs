@@ -43,7 +43,7 @@ test('폰 390: 종류는 맨 위 [종류 ▾] 선택 상자 하나(칩 줄 없�
   await expect(chips(page)).toHaveCount(0);
   // S67-75 UI-걸러보기칩하나: 390은 고르기 상자들이 칩 하나로 묶인다 — 칩을 눌러 창에서 상자를 본다.
   const kind=page.locator('#reportKindSelect');await openReportBoxes(page);await expect(kind).toBeVisible();
-  await expect(kind.locator(':scope > option')).toHaveText(['종류',...CHIPS.slice(1)]);
+  await expect(kind.locator(':scope > option')).toHaveText(CHIPS);
   // MTG-기본종류전체(11/15 명진): 처음은 [종류 전체] — 모든 칸이 보이고 회의명 묶음은 없다.
   await expect(kind).toHaveValue('kind:all');
   await closeReportBoxes(page);
@@ -129,8 +129,9 @@ test('PC 1280: 종류는 [종류 ▾] 상자 하나(칩 줄 없음) / [회의] 3
   const errors=[];page.on('pageerror',e=>errors.push(e.message));
   const s=kindState();await open(page,s,1280);
   await expect(chips(page)).toHaveCount(0);
-  const kind=page.locator('#reportKindSelect');await expect(kind).toBeVisible();
-  await expect(kind.locator(':scope > option')).toHaveText(['종류',...CHIPS.slice(1)]);
+  // ORG-탭안보기메뉴 ②: PC는 [종류]가 거르기 단추 창 안 상자 — 단추를 열어 본다.
+  const kind=page.locator('#reportKindSelect');await openReportBoxes(page,kind);await expect(kind).toBeVisible();
+  await expect(kind.locator(':scope > option')).toHaveText(CHIPS);
   expect(await noSideScroll(page)).toBe(true);
   // MTG-기본종류전체: 처음은 [종류 전체] 2단. [회의]를 고르면 지금 3단 그대로(회의 칸 행만).
   await expect(kind).toHaveValue('kind:all');await expect(page.locator('#meetingList .mcol-kinds')).toHaveCount(0);await expect(page.locator('#meetingList .mcol-two')).toBeVisible();
@@ -221,7 +222,7 @@ for(const width of [390,1280])test(`${width}: 상세 창 - 정리함 담기·안
   const modal=page.locator('#meetingRoundDetailModal');await expect(modal).toBeVisible();
   await expect(modal.locator('#mrdResultSection')).toBeHidden();await expect(modal.locator('#mrdTextHead')).toBeHidden();
   await expect(modal.locator('#mrdToBasket,#mrdBasketStatus,#mrdEdit,#mrdKind,#mrdDelete')).toHaveCount(0);
-  await expect(modal).not.toContainText('정리함에 담기');await expect(modal).not.toContainText('글을 길게 눌러 선택하면');await expect(modal).not.toContainText('자료실 올리기 창이 열리고');
+  await expect(modal).not.toContainText('정리함에 담기');await expect(modal).not.toContainText('글을 길게 눌러 선택하면');await expect(modal).not.toContainText('업무 자료 올리기 창이 열리고');
   expect(await noSideScroll(page)).toBe(true);
   // ⋯ 하나에 [수정][종류 바꾸기][삭제], 제목 줄 오른쪽(×의 왼쪽)에 있다.
   const more=modal.locator('#mrdMore'),close=modal.locator('#mrdClose');

@@ -2,6 +2,7 @@ import {testOrigin} from './helpers/test-origin.mjs';
 import { test, expect } from '@playwright/test';
 import {noteAction,showBasketRow} from './helpers/basket-more.mjs';
 import { openHome, openQuickBox } from './helpers/home-entry.mjs';
+import {openForget} from './helpers/basket-kind.mjs';
 // MD-표시: 바구니 메모 읽기 화면이 ChatGPT식 마크다운·Mermaid·수식을 안전하게 그리는지, 외부 요청이 0건인지,
 // [원문 그대로 보기]가 저장된 글을 그대로 보여 주는지, 도식·수식 도구는 필요한 글에서만 불러오는지 확인한다.
 const SB='https://xmlkxfjeagycwttklxjw.supabase.co';
@@ -80,7 +81,7 @@ const startedLibs=seen=>[...new Set(seen.libs.map(path=>path.split('/')[0].repla
 for(const width of [390,1280]){
  test(`basket memo shows ChatGPT markdown, diagrams and math safely with no outside request ${width}`,async({page},info)=>{
   await page.setViewportSize({width,height:900});const seen=await fixture(page),detail=page.locator('[data-basket-detail]'),read=detail.locator('[data-basket-read-text]');
-  await press(page,page.locator('#homeView [data-home-quick] [data-goto="basket"]:visible,.mobile-tabs [data-view="basket"]:visible').first(),width);await expect(page.locator('[data-basket-row]')).toHaveCount(2);
+  await openForget(page);await expect(page.locator('[data-basket-row]')).toHaveCount(2);
   // Plain note first: formatted, but the diagram and math tools are not loaded.
   await press(page,page.locator('[data-basket-row="plain"]'),width);
   await expect(read).toHaveClass(/md-body/);await expect(read.locator('p')).toHaveCount(1);expect(await read.innerText()).toBe(PLAIN);

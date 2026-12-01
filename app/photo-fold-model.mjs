@@ -27,7 +27,8 @@ export function docKindBadge(doc) {
 // 색은 공용 파일 종류 표(ui-standard.css .file-kind[data-kind]) 이름으로 맞춘다.
 const TONE = {pdf: 'pdf', hwp: 'hwp', excel: 'xls', word: 'doc', slide: 'ppt', image: 'img'};
 
-export const pictureCountLabel = n => `사진 ${Math.max(0, n | 0)}`;
+// FILES-폰목록전부: '3000+'(옛 폰 앱이 앞 줄만 준 폴더)는 그대로.
+export const pictureCountLabel = n => `사진 ${/^\d+\+$/.test(String(n)) ? n : Math.max(0, n | 0)}`;
 
 // LIB-사진숨김나머지(S61-1): '최근' 목록(새것부터 차례로 놓인 목록)에서 사진을 뺀 줄 limit개와, 그 줄들 사이·위에 끼어 있던 사진(=그 줄 수만큼
 // 보이던 시간 안의 사진)을 나눈다. 사진 아닌 줄 수는 지금처럼 limit개 그대로이고, [사진 n]은 그 시간 안 사진만 센다.

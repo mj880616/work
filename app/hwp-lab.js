@@ -142,11 +142,11 @@ function mount(){
   if($('hwpDriveBar'))return;
   const bar=document.createElement('div');
   bar.id='hwpDriveBar';bar.className='hwp-lab-actions hwp-drive-bar';bar.hidden=true;
-  bar.innerHTML='<button id="hwpDriveNew" class="primary" type="button" disabled>새 파일로 저장</button><button id="hwpDriveOverwrite" class="secondary" type="button" hidden disabled>원본에 덮어쓰기</button><a id="hwpDriveView" href="./?view=library" hidden>자료실에서 보기</a><button id="hwpDriveBack" class="secondary" type="button">돌아가기</button>';
+  bar.innerHTML='<button id="hwpDriveNew" class="primary" type="button" disabled>새 파일로 저장</button><button id="hwpDriveOverwrite" class="secondary" type="button" hidden disabled>원본에 덮어쓰기</button><a id="hwpDriveView" href="./?view=library" hidden>업무 자료에서 보기</a><button id="hwpDriveBack" class="secondary" type="button">돌아가기</button>';
   card.querySelector('.hwp-lab-actions')?.after(bar);
   const conv=document.createElement('div');
   conv.id='hwpConvBar';conv.className='hwp-lab-actions hwp-conv-bar';conv.hidden=true;
-  conv.innerHTML='<span id="hwpConvName" class="hwp-conv-name"></span><button id="hwpConvDownload" class="primary" type="button">내려받기</button><button id="hwpConvLibrary" class="secondary" type="button">자료실에 저장</button>';
+  conv.innerHTML='<span id="hwpConvName" class="hwp-conv-name"></span><button id="hwpConvDownload" class="primary" type="button">내려받기</button><button id="hwpConvLibrary" class="secondary" type="button">업무 자료에 저장</button>';
   $('hwpLabEditor')?.before(conv);
   $('hwpConvDownload').addEventListener('click',()=>void save());
   $('hwpConvLibrary').addEventListener('click',()=>void saveConvertedToLibrary());
@@ -234,7 +234,7 @@ async function open(file){
     current={name:file.name,format,savedSeq:seq,latestSeq:seq};
     watchEdits();
     const note=format==='hwpx'?' 저장은 HWP로 합니다.':'';
-    status(`${file.name} · ${result?.pageCount??'?'}쪽을 열었습니다.${note} 수정한 뒤 [내 기기에 저장] 또는 [자료실에 업로드]를 누르세요.`,'ok');
+    status(`${file.name} · ${result?.pageCount??'?'}쪽을 열었습니다.${note} 수정한 뒤 [내 기기에 저장] 또는 [업무 자료에 업로드]를 누르세요.`,'ok');
   }catch(err){
     console.error('hwp-lab open',err);
     status('파일을 열지 못했어요. 다른 파일로 시도해 주세요.','error');
@@ -273,7 +273,7 @@ async function uploadToLibrary(){
     if(!requestLibraryUpload(file,rt)){status('로그인 정보를 확인하지 못했어요. 다시 시도해 주세요.','error');return}
     // The file now sits in the library dialog; the editor keeps this copy until another file is opened.
     if(current===shown)shown.savedSeq=seq;
-    status(word`${file.name}을 자료실 등록 창으로 넘겼습니다. 사업영역·분류를 선택한 뒤 [등록]을 누르세요.`,'ok');
+    status(word`${file.name}을 업무 자료 등록 창으로 넘겼습니다. 사업영역·분류를 선택한 뒤 [등록]을 누르세요.`,'ok');
     handed=true;
   }catch(err){
     console.error('hwp-lab upload',err?.kind||err);
@@ -319,7 +319,7 @@ async function openDrive(target){
     watchEdits();
     const notes=[
       file.info.format==='hwpx'?'HWPX 원본은 새 HWP 파일로만 저장해요.':'',
-      file.info.shared?'이 파일은 잊지 말기와 자료실이 같은 원본을 써요.':'',
+      file.info.shared?'이 파일은 잊지 말기와 업무 자료가 같은 원본을 써요.':'',
     ].filter(Boolean).join(' ');
     status(shown.target.template
       ?word`노조 양식 · ${result?.pageCount??'?'}쪽을 열었어요. 양식 원본은 그대로 두고, 수정한 뒤 [새 파일로 저장]에서 제목을 정해요. 스타일은 Ctrl+1~0(예비 Alt+1~0) 또는 위쪽 스타일 버튼으로 입혀요.`
@@ -339,10 +339,10 @@ async function openTemplate(){
   if(dirty()&&(!(await askDiscard(anchorFor('hwpLabTemplate'),'저장하지 않은 수정 내용이 있어요. 양식을 열면 사라져요. 열까요?','열기'))||busy||drive))return;
   busy=true;sync();
   try{
-    status(word('자료실에서 노조 양식을 찾는 중…'));
+    status(word('업무 자료에서 노조 양식을 찾는 중…'));
     const found=await findUnionTemplate({rt});
     if(!found.chosen){
-      status(word`자료실 '${UNION_TEMPLATE_CATEGORY}'에 한글(.hwp) 서식 파일이 없어요. [노조 서식으로 만들기]에서 서식 파일을 먼저 올려 주세요.`,'error');
+      status(word`업무 자료 '${UNION_TEMPLATE_CATEGORY}'에 한글(.hwp) 서식 파일이 없어요. [노조 서식으로 만들기]에서 서식 파일을 먼저 올려 주세요.`,'error');
       return;
     }
     const row=found.chosen;
@@ -389,11 +389,11 @@ async function runConvert({docType,text,progress,cancelled}){
   const label=DOC_TYPES.find(row=>row.id===docType)?.label||'문서';
   busy=true;sync();
   try{
-    progress(word('자료실에서 노조 양식을 찾는 중…'));
+    progress(word('업무 자료에서 노조 양식을 찾는 중…'));
     let found;
     try{found=await findConvertTemplate(docType,{rt})}
     catch(err){return {ok:false,message:err?.kind==='session'?err.message:word('노조 양식을 찾지 못했어요. 아무것도 바뀌지 않았어요.')}}
-    if(!found.chosen)return {ok:false,message:`자료실 '${UNION_TEMPLATE_CATEGORY}'에 ${label} 빈 서식(.hwp)이 없어요. 자료명에 "${label}"이 들어간 서식 파일을 자료실 '${UNION_TEMPLATE_CATEGORY}'에 올려 주세요.`};
+    if(!found.chosen)return {ok:false,message:`업무 자료 '${UNION_TEMPLATE_CATEGORY}'에 ${label} 빈 서식(.hwp)이 없어요. 자료명에 "${label}"이 들어간 서식 파일을 업무 자료 '${UNION_TEMPLATE_CATEGORY}'에 올려 주세요.`};
     let file;
     try{file=await openHwpFromDrive({kind:'library',document:{id:found.chosen.id}},{rt})}
     catch(err){return {ok:false,message:err?.kind?err.message:'양식을 열지 못했어요. 아무것도 바뀌지 않았어요.'}}
@@ -428,7 +428,7 @@ async function runConvert({docType,text,progress,cancelled}){
       built.missing.length?`양식에 없는 스타일(${built.missing.join('·')})은 바탕글로 넣었어요.`:'',
       answer.dropped?`형식이 맞지 않은 문단 ${answer.dropped}개는 뺐어요. 원문과 대조해 주세요.`:'',
     ].filter(Boolean).join(' ');
-    status(`${name} · ${result?.pageCount??'?'}쪽 · ${built.inserted}문단을 넣었어요. 확인하고 수정한 뒤 [내려받기] 또는 [자료실에 저장]을 누르세요.${notes?' '+notes:''}`,'ok');
+    status(`${name} · ${result?.pageCount??'?'}쪽 · ${built.inserted}문단을 넣었어요. 확인하고 수정한 뒤 [내려받기] 또는 [업무 자료에 저장]을 누르세요.${notes?' '+notes:''}`,'ok');
     return {ok:true};
   }catch(err){
     console.error('hwp-lab convert',err?.kind||err?.code||'error');
@@ -441,7 +441,7 @@ async function saveConvertedToLibrary(){
   if(!shown?.converted||busy||drive||shown.lockLibrary)return;
   busy=true;sync();
   try{
-    status('자료실에 저장하는 중…');
+    status('업무 자료에 저장하는 중…');
     let made;
     try{made=await exportCurrent()}catch(err){status(err?.kind?err.message:'저장할 파일을 만들지 못했어요. 아무것도 바뀌지 않았어요.','error');return}
     const outcome=await saveConvertedCopy(made.bytes,{fileName:shown.name,title:shown.title},{rt});
@@ -529,7 +529,7 @@ async function saveNew(){
   if(!shown?.info||busy||shown.lockNew)return;
   let newTitle;
   if(shown.target.template){
-    newTitle=await askText(anchorFor('hwpDriveNew'),{text:'새 문서 제목을 입력하세요. 양식 원본은 그대로 두고 자료실에 새 문서로 저장해요.',value:'',ok:'저장'});
+    newTitle=await askText(anchorFor('hwpDriveNew'),{text:'새 문서 제목을 입력하세요. 양식 원본은 그대로 두고 업무 자료에 새 문서로 저장해요.',value:'',ok:'저장'});
     if(newTitle==null||drive!==shown||busy||shown.lockNew)return;
     newTitle=newTitle.trim();
     if(!newTitle){status('제목을 입력해야 저장해요. 아무것도 바뀌지 않았어요.','error');return}
@@ -556,7 +556,7 @@ async function overwrite(){
   const shown=drive;
   if(!shown?.info?.can_overwrite||busy||shown.lockOverwrite)return;
   const notes=[`바꾸기 전 원본 사본을 Drive "${EDIT_BACKUP_FOLDER}" 폴더에 보관해요.`];
-  if(shown.info.shared)notes.push('잊지 말기와 자료실 양쪽에 반영돼요.');
+  if(shown.info.shared)notes.push('잊지 말기와 업무 자료 양쪽에 반영돼요.');
   if(!(await askConfirm(anchorFor('hwpDriveOverwrite'),{text:`원본 "${shown.info.file_name}"을 지금 수정한 내용으로 바꿔요. 덮어쓸까요?`,note:notes.join(' '),ok:'덮어쓰기',danger:true})))return;
   if(drive!==shown||busy||shown.lockOverwrite)return;
   busy=true;sync();

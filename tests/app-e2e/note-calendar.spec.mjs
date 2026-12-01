@@ -66,9 +66,9 @@ for (const width of [412, 884, 1440]) test(`[달력] 보기: 탭 노출·만든 
   await chooseBasketKind(page, 'note');
   await expect(page.locator('[data-nx-count]')).toHaveText('노트 · 3');
 
-  // 보기 탭: 폴더 · 목록 · 보드 · 태그 · 메모(S69-94, 옛 댓글) · 달력(맨 끝), 한 줄 안에 들어간다.
+  // 보기 탭: 폴더 · 목록 · 보드 · 태그 · 메모(S69-94, 옛 댓글) · 밑줄(NOTE-밑줄탭) · 달력(맨 끝), 한 줄 안에 들어간다.
   const tabs = page.locator('.nv-switch [data-note-view]');
-  await expect(tabs).toHaveText(['폴더', '목록', '보드', '태그', '메모', '달력']);
+  await expect(tabs).toHaveText(['폴더', '목록', '보드', '태그', '메모', '밑줄', '달력']);
   const sw = await page.locator('.nv-switch').boundingBox();
   expect(sw.x).toBeGreaterThanOrEqual(0); expect(sw.x + sw.width).toBeLessThanOrEqual(width);
   const tab = page.locator('.nv-switch [data-note-view="calendar"]');
@@ -131,8 +131,8 @@ for (const width of [412, 884, 1440]) test(`[달력] 보기: 탭 노출·만든 
   expect(errors).toEqual([]);
 });
 
-// 폰: 좌우로 밀어 보기 이동 — [메모]에서 왼쪽으로 밀면 [달력].
-test('[달력] 폰 밀기: 메모 → 달력 → 메모 (412)', async ({ page }) => {
+// 폰: 좌우로 밀어 보기 이동 — [밑줄]에서 왼쪽으로 밀면 [달력](NOTE-밑줄탭: 차례 … 메모·밑줄·달력).
+test('[달력] 폰 밀기: 밑줄 → 달력 → 밑줄 (412)', async ({ page }) => {
   const s = server();
   await page.setViewportSize({ width: 412, height: 915 });
   await openHome(page, { beforeLoad: () => s.install(page) });
@@ -140,7 +140,7 @@ test('[달력] 폰 밀기: 메모 → 달력 → 메모 (412)', async ({ page })
   await page.evaluate(() => window.KPTURouter.go('basket', { source: 'delegated' }));
   await chooseBasketKind(page, 'note');
   await expect(page.locator('[data-nx-count]')).toHaveText('노트 · 3');
-  await page.locator('.nv-switch [data-note-view="comment"]').tap();
+  await page.locator('.nv-switch [data-note-view="highlight"]').tap(); // NOTE-밑줄탭: [달력] 바로 앞은 [밑줄]
   // 손가락 밀기는 다른 화면 시험(calendar-month-view)과 같이 touches 값을 붙인 사건으로 낸다.
   const swipe = dx => page.locator('[data-nx-body]').evaluate((el, dx) => {
     const r = el.getBoundingClientRect(), x = 206, y = r.top + 60;
@@ -152,5 +152,5 @@ test('[달력] 폰 밀기: 메모 → 달력 → 메모 (412)', async ({ page })
   await expect(cal(page)).toBeVisible();
   await page.clock.setFixedTime(new Date('2026-10-06T01:00:05Z')); // 밀기 뒤 잠깐(400ms) 다시 밀기를 막는 시계를 넘긴다(시험 시계는 멈춰 있다).
   await swipe(120);
-  await expect(page.locator('.nv-switch [data-note-view="comment"]')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('.nv-switch [data-note-view="highlight"]')).toHaveAttribute('aria-pressed', 'true');
 });

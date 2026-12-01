@@ -2,6 +2,8 @@ import { test, expect } from '@playwright/test';
 import { routeMemos } from './helpers/memo-server.mjs';
 import { openHome } from './helpers/home-entry.mjs';
 import { installViewPrefsServer } from './helpers/view-prefs-server.mjs';
+import { pickNowGroup } from './helpers/now-tabs.mjs';
+import { clickSheetSub } from './helpers/shell-navigation.mjs';
 // S48-27 OUTSIDE-글상세·관심환류 ③④(docs/design/outside-statements.md 12절, 요청함 11/01 23:12, 명진 결정 23:14·23:16):
 // 메뉴 'News' 하나(S51-17 P5 이름 바꿈) + 탭 [전체] [사회운동] [언론] [보관](S51-8, 마지막 탭 서버 기억 news_tab), 글 줄 전체 누름 → 상세
 // (꼬리 줄·요약·시사점(주요 문장·나와의 연관 접기)·원문 전체·함께 볼 것(접기) + [☆ 별표] [메모] [관심 없음] … [원래 사이트 ↗], S51-14 P4c; S67-09 [보관] 단추는 별표로 합침),
@@ -106,8 +108,8 @@ async function start(page, width) {
 async function openNow(page, width) {
   if (width <= 760) {
     await page.locator('#mobileMenuTab').click();
-    await page.locator('#mobileMenu nav button:visible', { hasText: '읽을 거리' }).click();
-  } else await page.locator('#appView>.app-nav').getByRole('link', { name: '읽을 거리', exact: true }).click();
+    await clickSheetSub(page, 'outside'); // NAV-파일·읽기합침: [읽기] 칸 → 읽을 거리
+  } else await page.locator('#appView>.app-nav').locator('.nav-btn[data-menu-id="read"]').click(); // NAV-파일·읽기합침: [읽기] 칸 = 첫 하위 [읽을 거리](좁은 PC 칸에서는 하위 줄 [읽을 거리]가 칸 머리와 같은 곳이라 안 보임)
   await expect(page.locator('#outsideView')).toBeVisible();
 }
 const root = page => page.locator('#outsideRoot');
@@ -122,10 +124,10 @@ for (const width of [412, 884, 1280]) {
     // 메뉴 'News' 하나(뉴스 클리핑 칸 없음), 탭 [전체][사회운동][언론][밑줄](S68-24 [보관] 탭 없앰), 처음은 [전체] → [사회운동]으로.
     await expect(page.locator('#osTitle')).toHaveText('읽을 거리');
     await expect(page.locator('.nav-btn[data-view="news"], #mobileMenu [data-view="news"]')).toHaveCount(0);
-    await expect(root(page).getByRole('tab')).toHaveText(['전체', '사회운동', '언론', '밑줄', '메모']);
-    await expect(root(page).getByRole('tab', { name: '전체' })).toHaveAttribute('aria-selected', 'true');
+    await expect(root(page).getByRole('tab')).toHaveText(['글', '밑줄', '메모']);
+    await expect(root(page)).toHaveAttribute('data-tab', 'all');
     if (width > 760) await expect(detail(page).locator('.nd-title')).toHaveText('[성명] 가상 철도 민영화 반대'); // [전체]에서 맨 위 글을 한 번 연 뒤 탭을 옮긴다
-    await root(page).getByRole('tab', { name: '사회운동' }).click();
+    await pickNowGroup(page, 'movement');
     // S63-11: 국내 단체 글 먼저, 국제(Jacobin) 글은 아래 접힌 '국제' 묶음(펼치기 전에는 줄을 그리지 않음).
     await expect(root(page).locator('[data-os-list] [data-nw-key]')).toHaveCount(1);
     await expect(root(page).locator('[data-os-list] details[data-os-intl] summary')).toHaveText(/^국제 · 1건/);
@@ -192,13 +194,20 @@ for (const width of [412, 884, 1280]) {
     await link.click();
     await expect.poll(() => server.signals.map(x => x.action)).toEqual(['star', 'open']);
 
-    // S69-94 메모 = 글 아래 메모 칸(app_memos 한 줄: 대상 outside·이 글·제목 사본) + 기록. [메모] 칩은 그 칸 쓰기 칸으로.
-    await nd.locator('[data-nd-memo-go]').click();
-    await expect(nd.locator('[data-nd-memos] [data-cm-text]')).toBeFocused();
+    // S69-94 메모 = 글 아래 메모 칸(app_memos 한 줄: 대상 outside·이 글·제목 사본) + 기록.
+    // READ-메모칩삭제: 아래 줄에 [메모] 칩이 없다([저장][관심 없음]만). 메모 수는 메모 칸 머리 '메모 n'.
+    const acts = nd.locator('[data-nd-acts]');
+    await expect(nd.locator('[data-nd-memo-go]')).toHaveCount(0);
+    await expect(acts.locator('button')).toHaveText(['저장됨 ✓', '관심 없음']);
+    await expect(nd.locator('[data-nd-memos] [data-cm-count]')).toHaveText('메모 0');
+    const actsEl = await acts.elementHandle();
+    const firstChip = await acts.locator('button').first().elementHandle();
     await nd.locator('[data-nd-memos] [data-cm-text]').fill('가상 메모');
     await nd.locator('[data-nd-memos] [data-cm-save]').click();
     await expect(nd.locator('[data-nd-memos] .memo-th-row')).toContainText('가상 메모');
-    await expect(nd.locator('[data-nd-memo-go]')).toHaveText('메모 1');
+    await expect(nd.locator('[data-nd-memos] [data-cm-count]')).toHaveText('메모 1');
+    // 메모 수가 바뀌어도 아래 줄은 다시 그려지지 않는다(같은 칩 그대로 붙어 있음 = 흔들림 없음).
+    expect(await firstChip.evaluate((el, box) => el.isConnected && el.parentElement === box, actsEl)).toBe(true);
     expect(server.memoTable.posts).toEqual([{ workspace_id: 'w', target_type: 'outside', target_id: P1, target_title: '[성명] 가상 철도 민영화 반대', body: '가상 메모' }]);
     expect(server.notes).toEqual([]);
     await expect.poll(() => server.signals.map(x => x.action)).toEqual(['star', 'open', 'memo']);
@@ -246,7 +255,7 @@ for (const width of [412, 884, 1280]) {
     await page.keyboard.press('Escape');
 
     // 읽을 거리로 보낸 글(S68-24·S68-27·S68-28·S68-29): News 탭 줄에는 '보관' 길이 없고, 메뉴 '읽을 거리' [전체]에 방금 보낸 사회운동 글(P1) + 옮겨 온 글(P2) — 평범한 줄([News] 칩·꼬리표 없음).
-    await expect(root(page).locator('[data-os-tabs] button')).toHaveText(['전체', '사회운동', '언론', '밑줄', '메모']);
+    await expect(root(page).locator('[data-os-tabs] button')).toHaveText(['글', '밑줄', '메모']);
     await page.evaluate(() => window.KPTURouter.go('reading'));
     const rd = page.locator('#readingView');
     await expect(rd).toBeVisible();
@@ -260,12 +269,12 @@ for (const width of [412, 884, 1280]) {
     // 뒤로 = News. 마지막 탭은 서버에 기억(view_prefs.news_tab), 새로고침해도 그 탭.
     await page.goBack();
     await expect(page.locator('#outsideView')).toBeVisible();
-    await root(page).getByRole('tab', { name: '전체' }).click();
+    await pickNowGroup(page, 'all');
     await expect.poll(() => prefs.value?.news_tab).toBe('all');
     await page.reload();
     await expect(page.locator('#appView')).toHaveClass(/kptu-ui-ready/, { timeout: 20000 });
     await expect(page.locator('#outsideView')).toBeVisible();
-    await expect(root(page).getByRole('tab', { name: '전체' })).toHaveAttribute('aria-selected', 'true');
+    await expect(root(page)).toHaveAttribute('data-tab', 'all');
     expect(errors).toEqual([]);
   });
 }
@@ -329,7 +338,8 @@ for (const width of [412, 1280]) {
     await expect(star).toHaveAttribute('aria-pressed', 'true');
     await expect(star).toHaveAttribute('aria-label', '저장됨 — 누르면 저장한 글에서 삭제');
     await expect(acts.locator('[data-nd-act="dismiss"]')).toHaveCount(0);
-    await expect(acts.locator('button')).toHaveText(['저장됨 ✓', '메모']);
+    await expect(acts.locator('button')).toHaveText(['저장됨 ✓']); // READ-메모칩삭제: [메모] 칩 없음(아래 메모 칸에 바로 씀)
+    await expect(nd.locator('[data-nd-memos] [data-cm-text]')).toBeVisible();
     // 단추 줄 칩은 한 모양: 모두 공용 칩, 높이·둥글기·글자 크기가 같다.
     const looks = await acts.locator('button').evaluateAll(bs => bs.map(b => { const c = getComputedStyle(b); return { chip: b.classList.contains('ds-chip'), h: b.getBoundingClientRect().height, r: c.borderTopLeftRadius, f: c.fontSize, bw: c.borderTopWidth }; }));
     expect(looks.every(l => l.chip)).toBe(true);
@@ -357,11 +367,11 @@ for (const width of [412, 1280]) {
       await page.evaluate(() => window.KPTURouter.go('outside'));
       await expect(page.locator('#outsideView')).toBeVisible();
     }
-    await root(page).getByRole('tab', { name: '사회운동' }).click();
+    await pickNowGroup(page, 'movement');
     await root(page).locator(`[data-os-list] [data-nw-key="outside:${P1}"] .now-open`).first().click();
     await expect(nd.locator('.nd-title')).toHaveText('[성명] 가상 철도 민영화 반대');
     await expect(acts.locator('[data-nd-act="dismiss"]')).toHaveText('관심 없음');
-    await expect(acts.locator('button')).toHaveText(['저장', '메모', '관심 없음']);
+    await expect(acts.locator('button')).toHaveText(['저장', '관심 없음']);
     if (process.env.S69_03_SHOTS) await page.screenshot({ path: `${process.env.S69_03_SHOTS}/news-detail-${width}.png` });
     expect(errors).toEqual([]);
   });
@@ -379,8 +389,10 @@ for (const query of ['?view=news', '?view=outside', '?view=now']) {
     await nowServer(page);
     await expect(page.locator('#outsideView')).toBeVisible({ timeout: 20000 });
     await expect(page.locator('#osTitle')).toHaveText('읽을 거리');
-    await expect(page.locator('#appView>.app-nav').getByRole('link', { name: '읽을 거리', exact: true })).toHaveAttribute('aria-current', 'page');
-    await expect(root(page).getByRole('tab', { name: '전체' })).toHaveAttribute('aria-selected', 'true');
+    // NAV-파일·읽기합침: 칸 머리 [읽기]가 이 화면(page), 하위 줄 [읽을 거리]는 [일정]의 [달력]처럼 같은 화면 줄(true).
+    await expect(page.locator('#appView>.app-nav .nav-btn[data-menu-id="read"]')).toHaveAttribute('aria-current', 'page');
+    await expect(page.locator('#appView>.app-nav').getByRole('link', { name: '읽을 거리', exact: true })).toHaveAttribute('aria-current', 'true');
+    await expect(root(page)).toHaveAttribute('data-tab', 'all');
     if (query === '?view=now') await expect.poll(() => new URL(page.url()).searchParams.get('view')).toBe('news');
     expect(errors).toEqual([]);
   });
@@ -395,7 +407,7 @@ test('옛 저장 값 now_tab=news는 [언론]으로 한 번 옮겨 적고 옛 �
   const { prefs } = await openHome(page, { query: '?view=news' });
   await nowServer(page);
   await expect(page.locator('#outsideView')).toBeVisible({ timeout: 20000 });
-  await expect(root(page).getByRole('tab', { name: '언론' })).toHaveAttribute('aria-selected', 'true');
+  await expect(root(page)).toHaveAttribute('data-tab', 'media');
   await expect.poll(() => prefs.value?.news_tab).toBe('media');
   expect(prefs.value?.now_tab).toBe('news');
   expect(errors).toEqual([]);

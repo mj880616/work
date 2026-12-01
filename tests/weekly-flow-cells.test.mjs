@@ -48,3 +48,13 @@ test('요약 칸: 내 사업영역 전부 — 칸이 없는 사업영역은 빈 
   assert.deepEqual(again.map(c => [c.key, c.lines, !!c.added]).at(-1), ['다 · 영역›', ['- 손으로 쓴 가상 줄'], false]);
   assert.equal(again.length, 3);
 });
+
+// WORD-사업장빼기(2026-11-29 사용자 결정 "이번주 보고에서 빼기는 투쟁 사업장 현황에서 빼기로"): 사업장 칸 ⋯ 메뉴 글자 = '<칸 이름>에서 빼기'.
+test('사업장 칸 ⋯ 메뉴 글자: 칸의 지금 이름(내 양식 제목)을 따르고, 모르면 기본 이름', async () => {
+  const {siteHideText} = await import('../app/weekly-flow-cells.js');
+  const {screenTitles} = await import('../app/weekly-screen-titles.mjs');
+  assert.equal(siteHideText(screenTitles({titles:{struggle:'3. 투쟁 사업', siteTable:'2) 투쟁 사업장 현황'}})), '투쟁 사업장 현황에서 빼기');
+  assert.equal(siteHideText(screenTitles({titles:{struggle:'3. 현장', siteTable:'2) 가상 현장 소식'}})), '가상 현장 소식에서 빼기');
+  assert.equal(siteHideText(null), '투쟁 사업장 현황에서 빼기');
+  assert.doesNotMatch(siteHideText(null), /이번 주/);
+});

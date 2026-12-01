@@ -2,6 +2,7 @@
 // 이름·내용은 모두 지어낸 것이다. call-personal-box.spec.mjs에서 옮겨 왔다(내용 그대로).
 import {expect} from '@playwright/test';
 import {openHome} from './home-entry.mjs';
+import {clickView} from './shell-navigation.mjs';
 const SB='https://xmlkxfjeagycwttklxjw.supabase.co';
 export const ORG='30000000-0000-4000-8000-0000000000c1';
 export const W1='61000000-0000-4000-8000-000000000001',W2='61000000-0000-4000-8000-000000000002';
@@ -77,8 +78,8 @@ export async function fixture(page,{width=1280,ledgerSeen=[],personalMissing=fal
  return {db,moves,errors,refills};
 }
 export async function openCalls(page,width){
- if(width>=761){const item=page.locator('#appView>.app-nav').getByRole('link',{name:'통화',exact:true});await expect(item).toBeVisible();await item.click();}
- else{await page.locator('#mobileMenuTab').click();await page.locator('#mobileMenu nav').getByRole('button',{name:'통화',exact:true}).click();}
+ // NAV-파일·읽기합침 D: [통화]는 메뉴 칸이 아니라 내 프로필(계정) 메뉴 안 줄(PC 오른쪽 위 계정 메뉴·폰 [메뉴] 창 계정 칸).
+ await clickView(page,'calls');
  await expect(page.locator('#callsView')).toBeVisible();
 }
 export async function tap(page,locator,width){await expect(locator).toBeVisible();if(width<761){await locator.tap();}else await locator.click();}

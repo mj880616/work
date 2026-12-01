@@ -5,6 +5,7 @@ import {appOrigin} from './helpers/test-origin.mjs';
 import {test,expect} from '@playwright/test';
 import {loginEntry} from './helpers/login-entry.mjs';
 import {signInWithSession} from './helpers/session-login.mjs';
+import {openProfileRow} from './helpers/shell-navigation.mjs';
 const app=`${appOrigin}/app/`;
 const SB='https://xmlkxfjeagycwttklxjw.supabase.co';
 async function open(page,url=app+'?view=home'){
@@ -37,21 +38,20 @@ const overflow=page=>page.evaluate(()=>{
 // [이름, 왼쪽 메뉴 안 버튼, 라우터 화면 이름, 노트 쪽인가]. 할 일·일기는 [일정] 아래 작은 메뉴(좁은 칸에서는 작은 그림).
 const MENU=[
   ['홈','.sidebar-brand','home'],
-  ['잊지 말기','.nav-btn[data-view="basket"]','basket'],
+  // NAV-잊지말기메뉴뺌(2026-11-30): [잊지 말기]는 메뉴 칸이 아니다(홈 줄로만).
   ['달력','.nav-btn[data-view="calendar"]','calendar'],
   ['할 일','.nav-sub-btn[data-view="tasks"]','tasks',false,true],
   ['하루 기록','.nav-sub-btn[data-view="diary"]','diary',false,true],
   ['노트','.nav-btn[data-basket-kind-nav="note"]','basket',true],
-  ['사업 관리','.nav-btn[data-view="meetings"]','meetings'],
-  ['자료실','.nav-btn[data-view="library"]','library'],
-  ['파일','.nav-btn[data-view="files"]','files'],
-  ['조직 관리','.nav-btn[data-view="team"]','team'],
-  ['브리핑 룸','.nav-btn[data-view="brief"]','brief'], // S71-61: HWP 편집은 메뉴가 아님(노트 안)
+  // NAV-파일·읽기합침(2026-11-29): [파일] 아래 하위 줄 [업무 자료], [읽기] 아래 [읽을 거리]·[저장한 글]·[아스날], 통화·텔레그램 소식은 계정 메뉴 안(아래).
+  ['파일','.nav-btn[data-menu-id="files"]','files'],
+  ['업무 자료','.nav-sub-btn[data-view="library"]','library',false,true],
+  ['브리핑 룸','.nav-sub-btn[data-view="brief"]','brief',false,true], // NAV-파일안브리핑: [파일] 아래 하위 줄. S71-61: HWP 편집은 메뉴가 아님(노트 안)
+  ['조직·사업','.nav-btn[data-view="team"]','team'], // NAV-조직사업합침: 조직 관리·사업 관리 한 메뉴(맨 앞 [조직 관리] 탭)
   ['사진','.nav-btn[data-view="photos"]','photos'],
-  ['읽을 거리','.nav-btn[data-view="outside"]','outside'],
-  ['통화','.nav-btn[data-view="calls"]','calls'],
-  ['텔레그램 소식','.nav-btn[data-view="telegram"]','telegram'],
-  ['아스날','.nav-btn[data-view="arsenal"]','arsenal']
+  ['읽기','.nav-btn[data-menu-id="read"]','outside'],
+  ['저장한 글','.nav-sub-btn[data-view="reading"]','reading',false,true],
+  ['아스날','.nav-sub-btn[data-view="arsenal"]','arsenal',false,true]
 ];
 // UI-폴드메뉴이름: 좁은 칸 양 끝 폭(761·1023)도 본다.
 const SIZES=[{width:884,height:1104,rail:true},{width:1104,height:884,rail:false},{width:900,height:800,rail:true},{width:761,height:900,rail:true},{width:1023,height:768,rail:true}];
@@ -83,6 +83,14 @@ for(const size of SIZES)test(`${size.width}×${size.height}: PC 틀 — 모든 �
     await expect(page.locator(`#${view}View`),name).toBeVisible();
     // 고르면 펼친 이름은 접힌다.
     await expect(page.locator('#appView'),name).not.toHaveClass(/nav-open/);
+    await page.waitForTimeout(150);
+    const o=await overflow(page);if(o)bad.push(`${name}: ${o}`);
+  }
+  // NAV-프로필안수집: 통화·텔레그램 소식은 위쪽 줄 [계정 ▾] → [내 프로필] 화면 안 '소식' 묶음 줄.
+  for(const [name,view] of [['통화','calls'],['텔레그램 소식','telegram']]){
+    await openProfileRow(page,view);
+    await expect.poll(()=>page.evaluate(()=>window.KPTURouter?.current),{message:name}).toBe(view);
+    await expect(page.locator(`#${view}View`),name).toBeVisible();
     await page.waitForTimeout(150);
     const o=await overflow(page);if(o)bad.push(`${name}: ${o}`);
   }
@@ -165,7 +173,7 @@ for(const width of [761,884,900,1023])test(`${width}px: 좁은 칸 메뉴 이름
     });
   });
   const names=rows.map(r=>r.name);
-  for(const want of ['일정','할 일','하루 기록','브리핑 룸','텔레그램 소식'])expect(names,want).toContain(want);
+  for(const want of ['일정','할 일','하루 기록','브리핑 룸','업무 자료','저장한 글'])expect(names,want).toContain(want); // NAV-파일·읽기합침: 통화·텔레그램은 계정 메뉴
   const bad=rows.filter(r=>!r.has||r.w<8||!r.below||!r.inside||r.clipped||r.lines>2);
   expect(bad,JSON.stringify(bad)).toEqual([]);
   expect(await overflow(page)).toBeNull();

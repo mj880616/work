@@ -64,17 +64,14 @@ async function readingMarks(page) {
   await tab.click();
   return tab;
 }
-// 노트 › 밑줄 줄의 숫자를 보고(폰은 누르면 그 줄만 상자로 바뀌므로 누르기 전에) 연다.
+// 노트 보기 [밑줄](NOTE-밑줄탭 — 옛 폴더 '밑줄' 줄 자리)을 열고 출처 칩 '전체 n'으로 개수를 본다.
 async function noteMarks(page, width, n) {
   await page.evaluate(() => window.KPTURouter.go('basket'));
   await chooseBasketKind(page, 'note');
-  const nav = page.locator(`${width < 600 ? '#noteRows' : '[data-nx-tree]'} [data-nx-news-item="news-hl"]`);
-  // 폰은 노트 화면이 마지막 자리(밑줄 상자)를 기억한다 — 그때는 상자 머리 숫자를 본다.
-  const focus = page.locator('#basketView [data-nnm-focus="news-hl"]');
-  await expect(nav.or(focus).first()).toBeVisible();
-  if (await focus.isVisible()) { await expect(focus.locator('.ft-focus-head')).toContainText(String(n)); return; }
-  await expect(nav).toContainText(String(n));
-  await nav.locator('.ft-main').click();
+  const tab = page.locator('.nv-switch [data-note-view="highlight"]');
+  await expect(tab).toBeVisible();
+  if ((await tab.getAttribute('aria-pressed')) !== 'true') await tab.click();
+  await expect(page.locator('[data-nt-chips] [data-hl-group=""]')).toHaveText(`전체 ${n}`);
 }
 async function deleteFirst(page, rows) {
   await rows.first().locator('[data-nh-more]').click();

@@ -20,8 +20,9 @@ test('주소 줄 하나(살릴 것 7): 폴더 안 위치 줄 끝 [드라이브 �
   // 저장 위치가 없거나 주소가 드라이브가 아니면 그리지 않는다.
   assert.equal(pathLinkHtml(null, esc, {}), '');
   assert.equal(pathLinkHtml({ ...PLACE, url: 'https://example.org/x' }, esc, {}), '');
-  // 맨 위(폴더 밖)는 지금처럼 저장 위치 한 줄.
-  assert.match(driveLineHtml(PLACE, esc, {}), /구글 드라이브 · 가상 앱 › 자료실/);
+  // LIB-경로줄없앰(2026-11-29): 맨 위(폴더 밖) 저장 위치 줄은 없다 — 경로 글자·[열기 ↗] 없음.
+  assert.equal(driveLineHtml(PLACE, esc, {}), '');
+  assert.doesNotMatch(read('library-drive-line.js').split('\n').filter(l => !/^\s*\/\//.test(l)).join('\n'), />열기 ↗<|lu-drive-where/);
   const line = read('library-drive-line.js');
   assert.match(line, /const html = nav \? '' : driveLineHtml\(place, esc, here, note\);/);
 });

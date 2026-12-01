@@ -91,10 +91,11 @@ async function bootNotes(page, { folded }) {
   await page.evaluate(() => window.KPTURouter.go('basket'));
   await chooseBasketKind(page, 'note');
   await expect(page.locator('#noteRows [data-nx-folder]')).toHaveCount(12);
-  await expect(page.locator('[data-nx-recent] [data-nx-recent-fold]')).toHaveAttribute('aria-expanded', folded ? 'false' : 'true');
+  // NOTE-머리한줄: '최근 ⌄'은 노트 머리 줄 왼쪽.
+  await expect(page.locator('[data-nl-ph] [data-nx-recent-fold]')).toHaveAttribute('aria-expanded', folded ? 'false' : 'true');
   return errors;
 }
-// 노트 [폴더]: 나무 상자 + 그 아래 [+ 새 폴더] 줄까지.
+// 노트 [폴더]: 나무 상자 끝까지('+ 새 폴더'는 NOTE-머리한줄로 머리 줄 오른쪽 끝에 있다).
 const NOTE_END = '[data-nx-body] .ft-box, [data-nx-body] .ft-row, [data-nx-body] button';
 
 for (const folded of [true, false]) test(`노트 폰 412 [폴더] 최근 ${folded ? '접힘' : '펼침'}: 폴더 12개, 어느 높이에서도 맨 아래까지 밀면 마지막 줄이 입력 줄 위에 보임`, async ({ page }) => {

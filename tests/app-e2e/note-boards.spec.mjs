@@ -105,16 +105,16 @@ test('PC: 보드 없음 = [+ 새 보드]와 빈 안내([전체] 없음) → 새 
   await page.mouse.up();
   await expect.poll(() => rows[1].metadata.boards[id].x).not.toBe(before.x);
   expect(rows[1].metadata.board).toBeUndefined();
-  // ×로 빼기: 노트는 남는다.
-  // S68-38: ×·⋯는 고른 카드(PC는 마우스를 올린 카드)에서만 보인다.
-  await page.locator('[data-nb-card="n3"]').hover();
-  await page.locator('[data-nb-card="n3"] [data-nb-remove]').click();
+  // 막대 [삭제]로 빼기: 노트는 남는다(BOARD-칸한종류 — 카드도 상자와 같은 막대, 카드 안 ×는 없음).
+  await expect(page.locator('[data-nb-card] [data-nb-remove]')).toHaveCount(0);
+  await page.locator('[data-nb-card="n3"] .nb-open').focus();
+  await page.locator('[data-nb-bar] [data-nb-bar-del]').click();
   await expect(cards(page)).toHaveCount(2);
   await expect.poll(() => rows[2].metadata.boards?.[id]).toBeUndefined();
   await expect(side.locator('[data-nbb-note="n3"]')).not.toHaveAttribute('data-nbb-on');
   // ⋯ 메뉴 [보드에서 빼기]
-  await page.locator('[data-nb-card="n2"]').hover();
-  await page.locator('[data-nb-card="n2"] [data-note-row-more]').click();
+  await page.locator('[data-nb-card="n2"] .nb-open').focus();
+  await page.locator('[data-nb-bar] [data-nb-bar-note]').click(); // 고른 카드 막대 […] = 노트 메뉴
   await page.locator('#noteDocMenu [data-nbb-detach]').click();
   await expect(cards(page)).toHaveCount(1);
   await expect(page.locator('[data-nbw-none]')).toBeHidden();

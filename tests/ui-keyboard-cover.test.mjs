@@ -22,12 +22,12 @@ const exempt=[
  ['.diary-viewer','전체 화면 보기'],['#appView :is(#diaryView,#photosView) .diary-viewer','전체 화면 보기'],
  ['#appView :is(#diaryView,#photosView) .diary-od-modal','팝업 창'],['.diary-lv-menu','메뉴'],
  ['.modal.ed-window','쓰기 창: 자판 위에서 끝남(--kptu-keyboard-inset), 아래 버튼 줄은 ed-window.css가 숨김'],
- ['.feed-menu','메뉴'],['.gs-row-menu','메뉴'],['.gt-task-menu','메뉴'],['.report-add-menu','메뉴(자료 + 두 갈래, S67-39)'],
+ ['.feed-menu','메뉴'],['.orgbiz-view-menu','메뉴(PC 큰 탭 안 보기 메뉴, ORG-탭안보기메뉴 — 누를 때만 열림)'],['.gs-row-menu','메뉴'],['.gt-task-menu','메뉴'],['.report-add-menu','메뉴(자료 + 두 갈래, S67-39)'],
  ['#appView #hwpView .hwp-lab[data-focus]','전체 화면 편집'],['.hwp-bar-panel','메뉴'],
  [':is(.lu-more-panel,.lu-folder-menu)','메뉴'],['.le-menu','메뉴(목록 고치기 줄 ⋯, S51-28)'],['.lu-drop-overlay','끌어 놓기 표시'],['.lu-move-picker','고르기 시트'],
  ['.html-frame-full','전체 화면 보기'],['.od-link-menu','메뉴'],['.ps3-record-menu','메뉴'],['.rb-menu','메뉴'],
  ['.radar-row-menu','메뉴'],['.fp-more-menu','위치 줄 … 메뉴(공용 anchored-menu가 자리를 정함)'],['.account-panel','계정 창'],['.mobile-menu','전체 메뉴'],
- ['.basket-photo-view','전체 화면 보기'],['.fx-prev','파일 미리보기 칸(폰·폴드 전체 화면 보기, 뒤로가기 = 닫힘)'],['.fx-dim','파일 받을 곳 창 바탕'],['.fx-dest','파일 받을 곳 고르기 창(쓰는 칸 없음, 뒤로가기 = 닫힘)'],['.fx-askbox','파일 같은 이름·큰 파일 묻는 칸(쓰는 칸 없음)'],['.task-inline-menu','메뉴'],['.task-due-popup','달력 팝업'],['.basket-link-menu','메뉴'],
+ ['.basket-photo-view','전체 화면 보기'],['.fx-prev','파일 미리보기 칸(폰·폴드 전체 화면 보기, 뒤로가기 = 닫힘)'],['.fx-dim','파일 받을 곳 창 바탕'],['.fx-dest','파일 받을 곳 고르기 창(쓰는 칸 없음, 뒤로가기 = 닫힘)'],['.fx-askbox','파일 같은 이름·큰 파일 묻는 칸(쓰는 칸 없음)'],['.task-inline-menu','메뉴'],['.bottom-sheet','아래 판(쓰는 칸 없음, 뒤로가기 = 닫힘 — 할 일 기한 바꾸기)'],['.basket-link-menu','메뉴'],
  ['#lockView[data-lk-full]','잠금 숫자 판 전체 화면(쓰는 칸 없음, 자판 안 열림 — S67-76)'],
  ['#appView #basketView .nbw.nbw-full','노트 보드 전체 화면 보기(S69-33, Esc·뒤로가기 = 끝냄)'],
 ];
@@ -52,13 +52,16 @@ const listed=sel=>[hideRule,staticRule].some(rule=>parts(sel.replace(/:not\(\[hi
 test('감지 한 곳: 쓰는 칸 표시, 자판 위로 올리기, 손으로 스크롤은 그대로',()=>{
  assert.match(js,/data-keyboard-field/);
  assert.match(js,/function revealField\(/);
- assert.match(js,/scrollIntoView\(\{block:tall\?'start':'nearest'/);
+ // 올릴 만큼은 앱이 재서 칸의 스크롤 상자에 준다(브라우저의 scrollIntoView+scroll-margin에 맡기면 판마다 달라 몇 px는 안 움직였다, HOME-기한지남펼침).
+ assert.match(js,/const delta=tall\|\|r\.top<top\?Math\.floor\(r\.top-top\):Math\.ceil\(r\.bottom-bottom\);/);
+ assert.match(js,/if\(delta\)port\.el\.scrollBy\(0,delta\);/);
  // 여유는 그때그때 잰다: 위쪽 붙박이 머리줄(팝업 제목 줄 등) 아래, 자판 위 1~2줄. 쓴 뒤 칸에 남기지 않는다.
  assert.match(js,/function barAt\(field,x,y\)/);
  assert.match(js,/top\+=8;bottom-=40;/);
- assert.match(js,/field\.style\.scrollMarginTop='';field\.style\.scrollMarginBottom='';/);
+ assert.doesNotMatch(js,/scrollMargin/);
  // 올리기는 칸에 초점이 갈 때·자판이 열리거나 커질 때만(화면 스크롤 이벤트로는 다시 끌어오지 않음).
- assert.match(js,/if\(keyboardOpen&&editing&&\(opened\|\|\(moved&&field\)\|\|height<shownHeight-1\)\)revealField\(field\)/);
+ // 보이는 화면이 먼저 줄고 레이아웃(innerHeight)이 뒤따라 줄면 그때 한 번 더 올린다(HOME-기한지남펼침 CI 실패 원인).
+ assert.match(js,/if\(keyboardOpen&&editing&&\(opened\|\|\(moved&&field\)\|\|height<shownHeight-1\|\|\(shownInner&&innerHeight<shownInner-1\)\)\)revealField\(field\)/);
  // 한글 상자(iframe) 안에서 쓸 때도 자판으로 본다.
  assert.match(js,/\[contenteditable="true"\],iframe'/);
 });

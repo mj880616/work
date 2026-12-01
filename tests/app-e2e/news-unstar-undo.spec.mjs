@@ -1,6 +1,8 @@
 import { test, expect } from '@playwright/test';
 import { openHome } from './helpers/home-entry.mjs';
 import { noticeText } from './helpers/small-notice.mjs';
+import { pickNowGroup } from './helpers/now-tabs.mjs';
+import { clickSheetSub } from './helpers/shell-navigation.mjs';
 // S67-11 NEWS-보관빼기(명진 11/19 17:22 "보관기사 어떻게 없애? 저 별 클릭해서 해제 5초 되돌리기 안되나 / 아니면 삭제 가능하게") +
 // S68-24 READ-보관하나로(명진 11/22 "2. A") + S68-27 READ-보관기록일원화(11/22 21:37 "저장된 기록도 일원화"): 보관의 원본은 읽을 거리 표 하나다.
 // News에서 보관한 글도 읽을 거리 줄(원래 글 연결 칸 news_article_id·outside_article_id)이고, 보관·보관 풀기는 서버 함수 app_reading_keep 하나.
@@ -19,7 +21,7 @@ const R1 = 'c1000000-0000-4000-8000-000000000011', RN1 = 'c1000000-0000-4000-800
 const CATALOG = [{ key: 'kctu', name: '가짜총연맹', group: 'labor', lang: 'ko' }];
 const POST = { id: P1, source_key: 'kctu', kind: 'statement', lang: 'ko', title: '[성명] 가짜 보관 성명', title_ko: null, url: 'https://example.org/s/1', published_at: '2026-10-05T00:30:00Z', fetched_at: '2026-10-05T00:40:00Z', summary_ko: null, key_sentences: [], has_body: false };
 const line = extra => ({ url: '', title: null, site: null, read_at: '2026-10-06T06:00:00Z', body_state: 'ok', body_at: '2026-10-05T05:00:10Z', business_area_id: null, updated_at: '2026-10-05T06:00:00Z', origin: 'direct', news_article_id: null, outside_article_id: null, ...extra });
-// 읽을 거리 줄 셋: 직접 저장했고 같은 주소의 사회운동 글(P1)에 연결된 줄 R1, News에서 보관한 기사 줄 RN1(N1)·RN2(N2).
+// 읽을 거리 줄 셋: 직접 저장했고 같은 주소의 사회운동 글(P1)에 연결된 줄 R1, News에서 저장한 기사 줄 RN1(N1)·RN2(N2).
 const READING = () => [
   line({ id: R1, url: 'https://example.org/s/1', title: '읽을 거리에 넣은 같은 성명', site: 'example.org', saved_at: '2026-10-05T05:00:00Z', outside_article_id: P1 }),
   line({ id: RN1, url: 'https://example.org/n/11', title: '가짜 매체 기사 하나', site: '가짜일보', saved_at: '2026-10-06T00:00:00Z', origin: 'news', news_article_id: N1 }),
@@ -116,20 +118,22 @@ async function start(page, width) {
 async function goNews(page, width) {
   if (width <= 760) {
     await page.locator('#mobileMenuTab').click();
-    await page.locator('#mobileMenu nav button:visible', { hasText: '읽을 거리' }).click();
-  } else await page.locator('#appView>.app-nav').getByRole('link', { name: '읽을 거리', exact: true }).click();
+    await clickSheetSub(page, 'outside'); // NAV-파일·읽기합침: [읽기] 칸 → 읽을 거리
+  } else await page.locator('#appView>.app-nav').locator('.nav-btn[data-menu-id="read"]').click(); // NAV-파일·읽기합침: [읽기] 칸 = 첫 하위 [읽을 거리](좁은 PC 칸에서는 하위 줄 [읽을 거리]가 칸 머리와 같은 곳이라 안 보임)
   await expect(page.locator('#outsideView')).toBeVisible();
 }
 const root = page => page.locator('#outsideRoot');
 const rlist = page => page.locator('#readingView [data-rd-list]');
 const row = (page, title) => rlist(page).locator('.rd-row', { has: page.locator('.rd-nm', { hasText: title }) });
-const tab = (page, name) => root(page).getByRole('tab', { name, exact: true }).click();
+// VIEW-탭거르기통일: 전체·사회운동·언론은 ▾ [매체: …] 맨 위 묶음 줄로, 밑줄·메모는 탭으로.
+const GROUP = { '전체': 'all', '사회운동': 'movement', '언론': 'media' };
+const tab = (page, name) => GROUP[name] ? pickNowGroup(page, GROUP[name]) : root(page).getByRole('tab', { name, exact: true }).click();
 const noWideScroll = page => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
 const shots = process.env.S68_24_SHOTS;
 async function goReading(page, width) {
   if (width <= 760) {
     await page.locator('#mobileMenuTab').click();
-    await page.locator('#mobileMenu nav button:visible', { hasText: '저장한 글' }).click();
+    await clickSheetSub(page, 'reading'); // NAV-파일·읽기합침: [읽기] 칸 → 저장한 글
   } else await page.locator('#appView>.app-nav').getByRole('link', { name: '저장한 글', exact: true }).click();
   await expect(page.locator('#readingView')).toBeVisible();
 }
@@ -152,7 +156,7 @@ for (const width of [412, 884, 1280]) {
     test.setTimeout(90000);
     const { errors, s } = await start(page, width);
     // ② News 탭 줄: [전체][사회운동][언론][밑줄][메모](S69-70)만 — '보관' 탭도 '보관 ↗' 길도 없다(S68-28). 읽을 거리는 메뉴로.
-    await expect(root(page).locator('[data-os-tabs] button')).toHaveText(['전체', '사회운동', '언론', '밑줄', '메모']);
+    await expect(root(page).locator('[data-os-tabs] button')).toHaveText(['글', '밑줄', '메모']);
     await expect(root(page).locator('[data-now-panel-saved]')).toHaveCount(0);
     await page.evaluate(() => window.KPTURouter.go('reading'));
     await expect(page.locator('#readingView')).toBeVisible();
@@ -372,3 +376,19 @@ for (const width of [412, 1280]) {
     expect(errors).toEqual([]);
   });
 }
+
+// 흔들림 정리(2026-11-27): 저장한 글에 다시 들어오면 목록을 한 번 더 새로 읽어 그린다. 그때 자판 초점이 있던 줄이 새 줄로 바뀌면서
+// 초점이 화면 밖으로 빠져, 바로 누른 Enter가 사라지고 오른쪽 칸에 앞 글이 남았다(위 '보관 줄 → News 글 보기' 시험이 CI에서 10번 흔들림).
+// 다시 그려도 초점은 같은 글 줄에 남아야 한다(주소 칸과 같은 규칙).
+test('저장한 글 1280: 목록을 다시 그려도 자판 초점은 같은 줄 — 바로 누른 Enter가 그 글을 연다', async ({ page }) => {
+  const { errors } = await start(page, 1280);
+  await goReading(page, 1280);
+  await rlist(page).locator('.rd-switch [data-filter-value="all"]').click();
+  await expect(row(page, T_N2)).toBeVisible();
+  await row(page, T_N2).focus();
+  await page.evaluate(() => window.KPTUReading.refresh());
+  await expect(row(page, T_N2)).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(page.locator('#readingView [data-rd-detail] .ds-doc-title')).toHaveText(T_N2);
+  expect(errors).toEqual([]);
+});

@@ -14,8 +14,9 @@
 //   키가 없거나 답을 모르면 News 쪽 길은 부르지 않는다(연결된 줄도 이 화면 보기로 열고, 삭제는 읽을 거리 지우기).
 // - S68-33 READ-글자크기(명진 11/23 02:30 "+ - 버튼 텍스트 크기"): 글 보기 머리 단추줄 끝 [−][+] — 공용 text-size.js(News 글 상세와 같은 다섯 단계·서버 값 news_font).
 import {DEFAULT_FILTER, keepFilter, filterEntries, filterOptions, nextFilter, entriesOf, linkOf, emptyText, lineOf, stateLine, canRetry, requestLine, paragraphs, sourceOf, readingUrl, isId, refetchBatches, stopsAuto, readingNote} from './reading-model.mjs';
-import {CHANGED, listItems, getItem, addItem, removeItem, setRead, setArea, setTitle, fixLinkedTitles, fetchBody, fetching, folderColumn, readFolders, createFolder, renameFolder, deleteFolder, moveItems} from './reading-data.js';
-import {OUTSIDE, OUTSIDE_NAME, NAME_MAX, keepFolder, folderOfRow, inFolder, folderRows, sortFolders, nextSort, folderName, nameTaken} from './reading-folders-model.mjs';
+import {CHANGED, listItems, getItem, addItem, removeItem, setRead, setArea, setTitle, fixLinkedTitles, fetchBody, fetching, folderColumn, readFolders, createFolder, renameFolder, deleteFolder, moveFolder, moveItems} from './reading-data.js';
+import {OUTSIDE, OUTSIDE_NAME, ALL, NAME_MAX, FOLDER_DEPTH_LIMIT, keepFolder, folderOfRow, inFolder, folderTreeRows, sortFolders, nextSort, folderName, nameTaken, parentOf, childrenOf, moveBlocked, canMakeIn} from './reading-folders-model.mjs';
+import {ftExplorePress, ftHoverExpander, ftKeepPlace, ftBindTreeArrows} from './folder-tree-press.mjs';
 import {ftBoxHtml, ftFolderRowHtml} from './folder-tree-ui.mjs';
 import {setDragGhostImage} from './drag-ghost.js';
 import {loadHighlights, highlightsNow, sourceHighlights, sourceMarks, highlightById, onHighlights, paintMarks, bindMarks, saveFromSelection, noteFromSelection, noteWithNotice, revealMark, openMarkMenu, markActions} from './text-highlights.js';
@@ -37,7 +38,6 @@ import {myFeaturesOrNull} from './my-features.js';
 import {bindRowSwipe, claimedSince, PICK, EDIT} from './row-swipe.js';
 import {articleShare, SHARE_LABEL} from './link-share-model.mjs';
 import {shareArticleLink} from './link-share.js';
-import {iconNode} from './tree-icons.js';
 import {textSizeHtml, paintTextSize} from './text-size.js';
 import {copyText} from './copy-text.js';
 import {isPhoneApp} from './phone-push-model.mjs';
@@ -73,8 +73,9 @@ function install() {
 
 const state = {rows: [], loaded: false, failed: false, filter: DEFAULT_FILTER, open: null, body: null, bodyFor: null, adding: false, addError: '', lines: new Map(), scope: '',
   newsOn: false, marksNewsOn: true, editing: null, editBusy: false, editNote: '', noteBusy: null,
-  // S70-83 폴더: folders(서버 app_reading_folders), foldersReady(표·칸이 있는 서버 — 아니면 '폴더 없음' 한 줄만), folder(고른 곳: ''·OUTSIDE·폴더 id), boxOpen(폴더 상자 접기 — 화면 메모리만).
-  folders: [], foldersReady: false, folder: '', boxOpen: true};
+  // S70-83 폴더: folders(서버 app_reading_folders, 폴더 안 폴더), foldersReady(표·칸이 있는 서버 — 아니면 '전체'·'폴더 없음' 두 줄만), folder(고른 곳: ''(전체)·OUTSIDE·폴더 id),
+  // boxOpen(폴더 상자 접기)·folderOpen(펼친 폴더 id) — 화면 메모리만.
+  folders: [], foldersReady: false, folder: '', boxOpen: true, folderOpen: new Set()};
 const scopeNow = () => { const c = window.KPTURuntime?.context?.read?.(); return `${c?.user?.id || ''}:${c?.workspace?.id || ''}`; };
 const rowOf = id => state.rows.find(r => r.id === id) || null;
 // S71-69 SHARE-글공유(사용자 결정 2026-11-26 "기사는 링크로 공유"): 저장한 글 하나 → 공유할 제목·원래 주소(http·https 아니면 null — 칸을 두지 않음).
@@ -124,7 +125,7 @@ const editKind = id => { const l = newsLinkOf(id); return !l ? 'own' : l.type ==
 let layer = null;
 
 async function load() {
-  if (state.scope !== scopeNow()) { state.scope = scopeNow(); state.rows = []; state.loaded = false; state.open = null; state.body = null; state.bodyFor = null; state.lines.clear(); state.newsOn = false; state.marksNewsOn = true; state.folders = []; state.foldersReady = false; autoTried.clear(); }
+  if (state.scope !== scopeNow()) { state.scope = scopeNow(); state.rows = []; state.loaded = false; state.open = null; state.body = null; state.bodyFor = null; state.lines.clear(); state.newsOn = false; state.marksNewsOn = true; state.folders = []; state.foldersReady = false; state.folderOpen.clear(); autoTried.clear(); }
   const scope = state.scope;
   // newsOn: News 기능 키가 있다는 답일 때만 true(모르면 false — 그 사람에게 서버가 거절할 수 있는 길을 부르지 않는다).
   // marksNewsOn: [밑줄] 탭에 News·텔레그램 밑줄을 넣을지 — 노트 › 밑줄과 같은 규칙(marksNewsOn, 모르면 넣음).
@@ -254,56 +255,93 @@ function drawList() {
   for (const e of shown) list.append(rowEl(e));
   if (!shown.length) list.append(emptyEl(folderNow() && entries.length ? '이 폴더에 글이 없어요 · 글 ⋯ [폴더로 옮기기]나 끌어 놓기로 넣어요' : emptyText(keepFilter(state.filter), entries.length)));
   parts.push(list);
+  // 다시 그려도(다시 들어와 새로 읽은 목록) 자판 초점이 있던 줄은 같은 글 줄에 그대로 둔다 — 위 주소 칸과 같은 규칙.
+  // 그러지 않으면 초점이 화면 밖(body)으로 빠져 바로 누른 Enter가 사라진다(같은 줄을 그대로 다시 그리는 것뿐이라 다른 동작은 없다).
+  const focusedId = box.contains(document.activeElement) ? document.activeElement.closest?.('[data-rd-open]')?.dataset.rdOpen : '';
   box.replaceChildren(...parts);
+  if (focusedId) [...list.querySelectorAll('[data-rd-open]')].find(r => r.dataset.rdOpen === focusedId)?.focus({preventScroll: true});
   if (!state.open && shown.length && split()) queueMicrotask(autoOpenTop);
 }
 
 // 지금 보기 탭 + 고른 폴더에 드는 글(keep: 열어 둔 줄은 [안 읽음]에서 그 자리에 남김 — filterEntries 규칙).
 const shownEntries = (keep = state.open || '') => { const sel = folderNow(); return filterEntries(entriesNow(), state.filter, keep).filter(e => inFolder(e.row, sel, state.folders)); };
 
-// ---------- S70-83 READ-저장한글폴더: 폴더 상자 ----------
-// 왼쪽 목록 위 공용 폴더 상자([파일]·노트·자료실과 같은 folder-tree-ui.mjs 상자·줄 — 모양은 folder-tree.css 한 곳). 폴더(순서대로) + 맨 아래 '폴더 없음'.
-// 이름 누르기 = 그 폴더 글만(다시 누르면 전체 — 표준 S1). 폴더는 한 단계라 펼치기 꺾쇠가 없다. ⋯ = [이름 바꾸기][삭제], 머리 ＋ = 새 폴더.
-// 글 줄을 끌어(PC 마우스) 폴더 줄에 놓으면 그 폴더로 옮긴다(놓을 곳 강조 nx-drop — 표준 D2, Esc = 브라우저 끌기 취소 D4). 폰·손가락은 글 ⋯ [폴더로 옮기기](공용 옮길 곳 창 — 표준 F1).
-// DB 적용 전(표·칸 없음)에는 '폴더 없음' 한 줄만(만들기·옮기기 없음). 접기는 화면 메모리만.
+// ---------- S70-83 READ-저장한글폴더: 폴더 나무 ----------
+// 왼쪽 목록 위 공용 폴더 상자·나무([파일]·노트·자료실과 같은 folder-tree-ui.mjs 상자·줄·꺾쇠 — 모양은 folder-tree.css 한 곳).
+// 2026-11-28 사용자 결정: ① 폴더 안 폴더(여러 단계) ② 맨 위 '전체' 줄(기본 선택, 누르면 모든 글) — 폴더를 다시 눌러 전체로 돌아가는 동작은 없앴다.
+// 나무 누르기는 공용 탐색기 규칙(folder-tree-press.mjs ftExplorePress, 표준 T10): 꺾쇠 = 펼치기·접기만, 이름 한 번 = 그 폴더 글만(이미 고른 줄이면 그대로),
+//   이름 두 번 = 펼치기/접기 + 그 폴더, 키보드 → ← ↑ ↓ Enter(ftBindTreeArrows), 끄는 중 접힌 폴더 위에 머무르면 펼침(ftHoverExpander).
+// 줄: '전체' + 폴더 나무(펼친 것만 하위가 보임, 고른 폴더의 위 폴더는 저절로 펼침) + 맨 아래 '폴더 없음'. 폴더 ⋯ = [새 폴더][이름 바꾸기][옮기기…][삭제], 머리 ＋ = 맨 위 새 폴더.
+// 끌어 놓기(PC 마우스): 글 줄 → 폴더 줄·'폴더 없음'(그 폴더로 옮김), 폴더 줄 → 다른 폴더 줄(그 안으로)·'전체'(맨 위로). 놓을 곳 강조 nx-drop(D2), Esc = 브라우저 끌기 취소(D4).
+//   자기 자신·자기 아래로는 놓을 곳이 되지 않는다(서버 트리거도 거절). 폰·손가락은 ⋯ [폴더로 옮기기]·[옮기기…](공용 옮길 곳 창 — 표준 F1).
+// 폴더 삭제(노트 폴더와 같은 규칙): 안의 글·폴더는 한 단 위로(맨 위였으면 글은 '폴더 없음', 폴더는 맨 위로). 글은 지우지 않는다. [되돌리기]가 있어 묻지 않는다(K1).
+// DB 적용 전(표·칸 없음)에는 '전체' 한 줄만(만들기·옮기기 없음). 접기·펼침은 화면 메모리만(기기 저장 없음).
+//   폰(760px 이하)은 [파일]·노트 폰 나무처럼 꺾쇠 없이(표준 T5 — 이름 누르기 = 그 자리 펼치기): 이름 누르기 = 그 폴더 글 + 그 자리 펼치기,
+//   이미 고른 폴더를 다시 누르면 접기·펼치기만(고른 곳 그대로). 들어가기 메뉴는 없다(아래 목록이 늘 그 폴더 글).
 let folderHost = null;
+const PHONE = window.matchMedia?.('(max-width:760px)');
+const phone = () => !!PHONE?.matches;
+const curKey = () => folderNow() || ALL;
 function folderBoxEl(entries) {
   folderHost ||= el('div', 'rd-folders');
   folderHost.dataset.rdFolders = '1';
-  const sel = folderNow(), rows = state.foldersReady ? folderRows(state.folders, entries.map(e => e.row)) : [{key: OUTSIDE, name: OUTSIDE_NAME, count: entries.length, folder: null}];
-  const body = rows.map(r => ftFolderRowHtml({name: r.name, count: r.count, countLabel: `글 ${r.count}개`, depth: 0, hasContent: false, current: sel === r.key,
-    className: r.folder ? '' : 'rd-folder-out', rowAttrs: {'data-rd-drop': state.foldersReady ? r.key : null},
-    mainAttrs: {'data-rd-folder': r.key, title: sel === r.key ? '다시 누르면 전체' : null},
+  const ready = state.foldersReady, cur = curKey(), tog = !phone();
+  // DB 적용 전(표·칸 없음)에는 모든 글이 '폴더 없음'이라 두 줄이 같다 — '전체' 한 줄만.
+  const all = folderTreeRows({folders: ready ? state.folders : [], rows: entries.map(e => e.row), open: state.folderOpen, selected: folderNow()});
+  const rows = ready ? all : all.filter(r => r.key === ALL);
+  const body = rows.map(r => ftFolderRowHtml({name: r.name, count: r.count, countLabel: r.countLabel, depth: r.depth, open: r.open, hasContent: r.hasKids, current: cur === r.key, tree: true,
+    className: r.folder ? '' : r.key === ALL ? 'rd-folder-all' : 'rd-folder-out',
+    rowAttrs: {'data-rd-drop': ready ? r.key : null, 'data-rd-fdrag': ready && r.folder ? r.key : null, draggable: ready && r.folder ? 'true' : null},
+    mainAttrs: {'data-rd-folder': r.key},
+    toggle: tog ? {attrs: {'data-rd-ftog': r.key}, label: `${r.name} ${r.open ? '접기' : '펼치기'}`} : null,
     more: r.folder ? {attrs: {'data-rd-folder-more': r.key}, label: `${r.name} 폴더 메뉴`} : null})).join('');
-  const add = state.foldersReady ? `<button type="button" class="icon-btn ft-box-add rd-folder-add" data-rd-folder-add="1" data-ctx-screen-item="새 폴더" aria-label="새 폴더" title="새 폴더">＋</button>` : '';
-  // 폴더 이름은 ftFolderRowHtml이 이스케이프한다(공용 부품). 상자는 통째로 다시 그린다.
-  const boxHtml = ftBoxHtml({head: '폴더', collapsible: true, caret: true, open: state.boxOpen, toggleAttrs: {'data-rd-fbox': '1'}, tail: add, body,
-    attrs: {'data-rd-fbox-wrap': ''}, label: '저장한 글 폴더'});
+  const add = ready ? `<button type="button" class="icon-btn ft-box-add rd-folder-add" data-rd-folder-add="1" data-ctx-screen-item="새 폴더" aria-label="새 폴더" title="새 폴더">＋</button>` : '';
+  // 폴더 이름은 ftFolderRowHtml이 이스케이프한다(공용 부품). 상자는 통째로 다시 그린다(스크롤·초점은 redraw의 ftKeepPlace가 지킨다).
+  const boxHtml = ftBoxHtml({head: '폴더', collapsible: true, caret: true, open: state.boxOpen, toggleAttrs: {'data-rd-fbox': '1'}, tail: add,
+    body: `<div role="tree" aria-label="저장한 글 폴더" data-rd-ftree>${body}</div>`, attrs: {'data-rd-fbox-wrap': ''}, label: '저장한 글 폴더'});
   folderHost.replaceChildren();
   folderHost.insertAdjacentHTML('beforeend', boxHtml);
   return folderHost;
 }
+// 폴더 일 뒤 다시 그리기: 목록 칸 스크롤 자리·초점 그대로(표준 T7 — 공용 ftKeepPlace).
+const redraw = () => { const box = view()?.querySelector('[data-rd-list]'); if (box) ftKeepPlace(box, drawList); else drawList(); };
 function pickFolder(key) {
-  const next = folderNow() === key ? '' : key;
+  const next = key === ALL ? '' : key;
+  if (folderNow() === next) return;
   setFolder(next);
   drawList();
   // 두 칸에서 열린 글이 고른 폴더 밖이면 그 폴더 맨 위 글로 바꾼다(목록과 오른쪽 칸이 어긋나지 않게).
   if (split() && state.open && !shownEntries('').some(e => e.key === state.open)) { const first = shownEntries('')[0]; if (first) void openItem(first.key, {auto: true}); else closeDetail(); }
 }
-async function addFolder(anchor) {
-  if (!state.foldersReady) return;
+// 폰 이름 누르기: 다른 폴더 = 그 폴더 글 + 펼치기(하위가 있으면), 고른 폴더 = 접기·펼치기만. 누른 줄에 초점을 둔다.
+function phonePress(key) {
+  if (key !== curKey()) { if (folderById(key) && childrenOf(state.folders, key).length) state.folderOpen.add(key); pickFolder(key); }
+  else if (folderById(key) && childrenOf(state.folders, key).length) toggleFolderOpen(key);
+  view()?.querySelector(`[data-rd-folder="${CSS.escape(key)}"]`)?.focus({preventScroll: true});
+}
+function toggleFolderOpen(key, want = null) {
+  if (!folderById(key)) return;
+  const open = want ?? !state.folderOpen.has(key);
+  if (open === state.folderOpen.has(key)) return;
+  if (open) state.folderOpen.add(key); else state.folderOpen.delete(key);
+  redraw();
+}
+async function addFolder(anchor, parentId = null) {
+  if (!state.foldersReady) return null;
+  if (!canMakeIn(state.folders, parentId)) { notify(`폴더는 ${FOLDER_DEPTH_LIMIT}단까지예요`, {error: true, record: false}); return null; }
   const v = await askText(anchor, {text: `새 폴더 이름 (${NAME_MAX}자까지)`, value: '', ok: '만들기', max: NAME_MAX});
   if (v === null) return null;
-  return makeFolder(v);
+  return makeFolder(v, parentId);
 }
-async function makeFolder(text) {
+async function makeFolder(text, parentId = null) {
   const got = folderName(text);
   if (!got.ok) { notify(got.message, {error: true, record: false}); return null; }
-  if (nameTaken(state.folders, got.name)) { notify('같은 이름 폴더가 있어요', {error: true, record: false}); return null; }
+  if (nameTaken(state.folders, got.name, '', parentId)) { notify('같은 자리에 같은 이름 폴더가 있어요', {error: true, record: false}); return null; }
   try {
-    const made = await createFolder({name: got.name, sort_order: nextSort(state.folders)});
+    const made = await createFolder({name: got.name, parent_id: parentId, sort_order: nextSort(childrenOf(state.folders, parentId))});
     state.folders = sortFolders([...state.folders, made]);
-    drawList();
+    if (parentId) state.folderOpen.add(parentId); // 만든 폴더가 보이게 그 자리를 펼친다(노트 폴더와 같음)
+    redraw();
     return made;
   } catch { notify('폴더를 만들지 못했어요 · 잠시 뒤 다시', {error: true, record: false}); return null; }
 }
@@ -315,29 +353,63 @@ async function renameFolderAt(id, anchor) {
   const got = folderName(v);
   if (!got.ok) { notify(got.message, {error: true, record: false}); return; }
   if (got.name === f.name) return;
-  if (nameTaken(state.folders, got.name, id)) { notify('같은 이름 폴더가 있어요', {error: true, record: false}); return; }
+  if (nameTaken(state.folders, got.name, id, parentOf(state.folders, id))) { notify('같은 자리에 같은 이름 폴더가 있어요', {error: true, record: false}); return; }
   try { Object.assign(f, await renameFolder(id, got.name)); }
   catch { notify('이름을 바꾸지 못했어요 · 잠시 뒤 다시', {error: true, record: false}); return; }
-  drawList();
+  redraw();
 }
-// 폴더 삭제: 글은 지우지 않고 '폴더 없음'으로(서버가 칸만 비움). [되돌리기]가 있으니 묻지 않고 바로(표준 K1) — 같은 id로 다시 만들고 그 글들을 다시 넣는다.
+const placeName = id => (id ? `'${folderById(id)?.name || '폴더'}'` : `'${OUTSIDE_NAME}'`);
+// 폴더 삭제: 안의 글은 화면이 먼저 한 단 위로 옮기고(맨 위 폴더였으면 서버가 칸만 비움 = 폴더 없음), 안의 폴더는 서버 트리거가 한 단 위로.
+// [되돌리기]: 같은 id·같은 상위·같은 순서로 다시 만들고 안의 폴더·글을 다시 그 안으로.
 async function removeFolder(id) {
   const f = folderById(id);
   if (!f) return;
+  const up = parentOf(state.folders, id);
+  const kids = childrenOf(state.folders, id).map(k => k.id);
   const inside = state.rows.filter(r => r.folder_id === id).map(r => r.id);
-  try { await deleteFolder(id); }
-  catch { notify('폴더를 삭제하지 못했어요 · 잠시 뒤 다시', {error: true, record: false}); return; }
-  state.folders = state.folders.filter(x => x.id !== id);
-  for (const r of state.rows) if (r.folder_id === id) r.folder_id = null;
-  if (state.folder === id) setFolder('');
-  drawList();
-  notify(inside.length ? `폴더를 삭제했어요 · 글 ${inside.length}개는 폴더 없음으로` : '폴더를 삭제했어요', {record: false, undo: async () => {
+  let moved = 0;
+  try {
+    if (up && inside.length) { const got = await moveItems(inside, up); moved = got.length; for (const r of got) Object.assign(rowOf(r.id) || {}, {folder_id: r.folder_id ?? null}); }
+    await deleteFolder(id);
+  } catch {
+    notify(moved ? `글 ${moved}개는 옮겼지만 폴더를 삭제하지 못했어요 · 다시 해 주세요` : '폴더를 삭제하지 못했어요 · 잠시 뒤 다시', {error: true, record: false});
+    redraw();
+    return;
+  }
+  state.folders = state.folders.filter(x => x.id !== id).map(x => (kids.includes(x.id) ? {...x, parent_id: up} : x));
+  for (const r of state.rows) if (r.folder_id === id) r.folder_id = up;
+  state.folderOpen.delete(id);
+  if (state.folder === id) setFolder(up || '');
+  redraw();
+  const what = [kids.length ? `폴더 ${kids.length}개` : '', inside.length ? `글 ${inside.length}개` : ''].filter(Boolean).join('·');
+  notify(what ? `폴더를 삭제했어요 · ${what}는 ${up ? placeName(up) : '한 단 위'}로` : '폴더를 삭제했어요', {record: false, undo: async () => {
     try {
-      const back = await createFolder({id: f.id, name: f.name, sort_order: f.sort_order});
+      const back = await createFolder({id: f.id, name: f.name, parent_id: f.parent_id || null, sort_order: f.sort_order});
       state.folders = sortFolders([...state.folders.filter(x => x.id !== back.id), back]);
-      if (inside.length) await placeRows(inside, back.id, {quiet: true});
+      for (const k of kids) { const row = await moveFolder(k, back.id); state.folders = state.folders.map(x => (x.id === k ? {...x, ...row} : x)); }
+      if (inside.length) { const got = await moveItems(inside, back.id); for (const r of got) Object.assign(rowOf(r.id) || {}, {folder_id: r.folder_id ?? null}); }
     } catch { notify('되돌리지 못했어요 · 잠시 뒤 다시', {error: true, record: false}); }
-    drawList();
+    redraw();
+  }});
+}
+// 폴더 옮기기(to null = 맨 위). 자기 자신·자기 아래·100단 넘기는 화면이 먼저 막고 서버도 거절한다. 옮긴 곳을 저절로 펼치지 않는다(T7).
+async function placeFolder(id, to) {
+  const f = folderById(id);
+  if (!f || !state.foldersReady) return;
+  const from = parentOf(state.folders, id), target = to || null;
+  if (from === target) return;
+  const why = moveBlocked(state.folders, id, target);
+  if (why) { notify(why, {error: true, record: false}); return; }
+  if (nameTaken(state.folders, f.name, id, target)) { notify('옮길 곳에 같은 이름 폴더가 있어요', {error: true, record: false}); return; }
+  const oldSort = f.sort_order;
+  try { Object.assign(f, await moveFolder(id, target, nextSort(childrenOf(state.folders, target)))); }
+  catch (e) { notify(/CYCLE/.test(String(e?.message || '')) ? '자기 아래 폴더로는 옮길 수 없어요' : '옮기지 못했어요 · 잠시 뒤 다시', {error: true, record: false}); return; }
+  state.folders = sortFolders(state.folders);
+  redraw();
+  notify(`'${f.name}' 폴더를 ${target ? placeName(target) : '맨 위'}로 옮겼어요`, {record: false, undo: async () => {
+    try { Object.assign(f, await moveFolder(id, from, oldSort)); state.folders = sortFolders(state.folders); }
+    catch { notify('되돌리지 못했어요 · 잠시 뒤 다시', {error: true, record: false}); }
+    redraw();
   }});
 }
 // 글 옮기기(서버 한 번) → 화면 줄 맞춤. folderId null = 폴더 없음.
@@ -348,64 +420,94 @@ async function placeRows(ids, folderId, {quiet = false} = {}) {
   try { got = await moveItems(list, folderId); }
   catch { notify('옮기지 못했어요 · 잠시 뒤 다시', {error: true, record: false}); return 0; }
   for (const r of got) Object.assign(rowOf(r.id) || {}, {folder_id: r.folder_id ?? null});
-  if (!quiet) notify(`${got.length === 1 ? '' : got.length + '개 '}${folderId ? `'${folderById(folderId)?.name || '폴더'}'로 옮겼어요` : '폴더 없음으로 옮겼어요'}`, {record: false});
+  if (!quiet) notify(`${got.length === 1 ? '' : got.length + '개 '}${folderId ? `${placeName(folderId)}로 옮겼어요` : '폴더 없음으로 옮겼어요'}`, {record: false});
   draw();
   return got.length;
 }
-// 글 ⋯ [폴더로 옮기기]: 공용 '옮길 곳' 창(표준 F1). 맨 위(저장한 글) = 폴더 없음. [새 폴더]는 맨 위에 만든다(한 단계).
+// 옮길 곳 창(표준 F1)이 보는 나무: 목록에 없는 상위를 가리키는 폴더는 맨 위로.
+const sheetFolders = () => state.folders.map(f => ({...f, parent_id: parentOf(state.folders, f.id)}));
+const sheetMkdir = async (parent, name) => { const made = await makeFolder(name, parent || null); if (!made) throw new Error('폴더를 만들지 못했어요.'); return made; };
+// 글 ⋯ [폴더로 옮기기]: 맨 위(저장한 글) = 폴더 없음. [새 폴더]는 고른 폴더 안에 만든다.
 async function moveToSheet(id, anchor) {
   const row = rowOf(id);
   if (!row || !state.foldersReady) return;
   const {openFolderSheet} = await import('./folder-dest-sheet.js');
   const cur = folderOfRow(row, state.folders);
-  openFolderSheet({anchor, title: '옮길 곳', rootName: '저장한 글', note: '맨 위 = 폴더 없음', folders: () => state.folders.map(f => ({...f, parent_id: null})),
+  openFolderSheet({anchor, title: '옮길 곳', rootName: '저장한 글', note: '맨 위 = 폴더 없음', folders: sheetFolders,
     current: cur === OUTSIDE ? null : cur, start: cur === OUTSIDE ? null : cur,
-    mkdir: async (_parent, name) => { const made = await makeFolder(name); if (!made) throw new Error('폴더를 만들지 못했어요.'); return {...made, parent_id: null}; },
+    mkdir: sheetMkdir,
     onGo: async to => { await placeRows([id], to); }});
 }
+// 폴더 ⋯ [옮기기…]: 맨 위(저장한 글) = 맨 위 폴더로. 자기 자신·자기 아래는 고르면 까닭 + 단추 꺼짐(F2).
+async function moveFolderSheet(id, anchor) {
+  if (!folderById(id) || !state.foldersReady) return;
+  const {openFolderSheet} = await import('./folder-dest-sheet.js');
+  const cur = parentOf(state.folders, id);
+  openFolderSheet({anchor, title: '옮길 곳', rootName: '저장한 글', note: '맨 위 = 맨 위 폴더로', folders: sheetFolders, current: cur, start: cur,
+    blocked: to => moveBlocked(state.folders, id, to || null), mkdir: sheetMkdir,
+    onGo: async to => { await placeFolder(id, to); }});
+}
 
-// 끌어 놓기(PC 마우스): 글 줄 → 폴더 줄. 끄는 동안 반투명 조각(공용 drag-ghost.js), 놓을 줄 강조.
+// 끌어 놓기(PC 마우스): 글 줄·폴더 줄 → 폴더 줄. 끄는 동안 반투명 조각(공용 drag-ghost.js), 놓을 줄 강조, 접힌 폴더 위에 머무르면 펼침(T10).
 const DRAG_TYPE = 'application/x-kptu-reading';
-let dragIds = null;
+let dragIds = null, dragFolder = null;
+const hover = ftHoverExpander(key => toggleFolderOpen(key, true));
+// 지금 끄는 것을 그 줄(key)에 놓을 수 있나.
+function canDropOn(key) {
+  if (!key) return false;
+  if (dragIds) return key !== ALL; // 글: 폴더·폴더 없음
+  if (dragFolder) return key === ALL ? parentOf(state.folders, dragFolder) !== null : key !== OUTSIDE && !!folderById(key) && !moveBlocked(state.folders, dragFolder, key) && parentOf(state.folders, dragFolder) !== key;
+  return false;
+}
 function bindFolderDrag(box) {
   const clearDrop = () => { for (const n of box.querySelectorAll('.nx-drop')) n.classList.remove('nx-drop'); };
+  const end = () => { dragIds = null; dragFolder = null; hover.stop(); clearDrop(); };
   box.addEventListener('dragstart', e => {
-    const row = e.target.closest?.('.rd-row[draggable="true"]');
-    if (!row || !state.foldersReady) return;
-    const id = row.dataset.rdPick;
-    dragIds = [id];
-    try { e.dataTransfer.setData(DRAG_TYPE, id); e.dataTransfer.setData('text/plain', lineOf(rowOf(id)).title); e.dataTransfer.effectAllowed = 'move'; } catch { /* 끌기 자료를 못 쓰는 브라우저 */ }
-    setDragGhostImage(e.dataTransfer, lineOf(rowOf(id)).title);
+    if (!state.foldersReady) return;
+    const frow = e.target.closest?.('[data-rd-fdrag]');
+    const row = frow ? null : e.target.closest?.('.rd-row[draggable="true"]');
+    if (!frow && !row) return;
+    let label;
+    if (frow) { dragFolder = frow.dataset.rdFdrag; dragIds = null; label = folderById(dragFolder)?.name || '폴더'; }
+    else { const id = row.dataset.rdPick; dragIds = [id]; dragFolder = null; label = lineOf(rowOf(id)).title; }
+    try { e.dataTransfer.setData(DRAG_TYPE, dragFolder || dragIds[0]); e.dataTransfer.setData('text/plain', label); e.dataTransfer.effectAllowed = 'move'; } catch { /* 끌기 자료를 못 쓰는 브라우저 */ }
+    setDragGhostImage(e.dataTransfer, label);
   });
   box.addEventListener('dragover', e => {
-    const drop = dragIds && e.target.closest?.('[data-rd-drop]');
+    if (!dragIds && !dragFolder) return;
+    const drop = e.target.closest?.('[data-rd-drop]'), key = drop?.dataset.rdDrop || '';
     clearDrop();
-    if (!drop) return;
+    const f = folderById(key);
+    hover.over(f ? key : '', !!f && childrenOf(state.folders, key).length > 0 && !state.folderOpen.has(key));
+    if (!canDropOn(key)) return;
     e.preventDefault();
     try { e.dataTransfer.dropEffect = 'move'; } catch { /* 그대로 */ }
     drop.classList.add('nx-drop');
   });
-  box.addEventListener('dragleave', e => { if (!box.contains(e.relatedTarget)) clearDrop(); });
+  box.addEventListener('dragleave', e => { if (!box.contains(e.relatedTarget)) { clearDrop(); hover.stop(); } });
   box.addEventListener('drop', e => {
-    const drop = dragIds && e.target.closest?.('[data-rd-drop]');
-    clearDrop();
-    if (!drop) return;
+    const key = e.target.closest?.('[data-rd-drop]')?.dataset.rdDrop || '';
+    const ids = dragIds, fid = dragFolder, ok = canDropOn(key);
+    end();
+    if (!ok) return;
     e.preventDefault();
-    const ids = dragIds; dragIds = null;
-    const key = drop.dataset.rdDrop;
-    void placeRows(ids, key === OUTSIDE ? null : key);
+    if (fid) void placeFolder(fid, key === ALL ? null : key);
+    else if (ids) void placeRows(ids, key === OUTSIDE ? null : key);
   });
-  box.addEventListener('dragend', () => { dragIds = null; clearDrop(); });
+  box.addEventListener('dragend', end);
 }
 
 const folderMenu = createAnchoredMenu({id: 'rdFolderMenu', className: 'feed-menu', label: '폴더 메뉴', historyKey: 'kptuReadingFolderMenu',
   key: t => t.dataset.rdFolderMore || '',
   row: t => t.closest('.ft-row'),
-  render: id => (folderById(id) ? '<button type="button" class="row-act" data-rd-fact="rename">이름 바꾸기</button><button type="button" class="row-act feed-menu-danger" data-rd-fact="delete">삭제</button>' : ''),
+  render: id => (folderById(id) ? `${canMakeIn(state.folders, id) ? '<button type="button" class="row-act" data-rd-fact="mkdir">새 폴더</button>' : ''}<button type="button" class="row-act" data-rd-fact="rename">이름 바꾸기</button><button type="button" class="row-act" data-rd-fact="move">옮기기…</button><button type="button" class="row-act feed-menu-danger" data-rd-fact="delete">삭제</button>` : ''),
   onAction: (button, active) => {
     const id = active.id, at = (active.trigger?.isConnected ? active.trigger : null) || view()?.querySelector(`[data-rd-folder-more="${CSS.escape(id)}"]`) || null;
-    if (button.dataset.rdFact === 'rename') void renameFolderAt(id, at);
-    else if (button.dataset.rdFact === 'delete') void removeFolder(id);
+    const act = button.dataset.rdFact;
+    if (act === 'mkdir') void addFolder(at, id);
+    else if (act === 'rename') void renameFolderAt(id, at);
+    else if (act === 'move') void moveFolderSheet(id, at);
+    else if (act === 'delete') void removeFolder(id);
   }});
 
 // [밑줄] 탭 목록: 노트 › 밑줄과 같은 줄 부품(highlightRowHtml)·같은 출처 꼬리표(sourceTag). 밑줄 줄 ⋯ = 공용 밑줄 메뉴(지우면 두 화면 모두에서 사라짐).
@@ -460,7 +562,7 @@ function openMark(h) {
 // ---------- 보기 ----------
 let detailBox = null;
 function closeDetail({fromBack = false} = {}) {
-  state.open = null; state.body = null; state.bodyFor = null; state.editing = null; state.editNote = ''; state.editBusy = false;
+  state.open = null; state.reveal = null; state.body = null; state.bodyFor = null; state.editing = null; state.editNote = ''; state.editBusy = false;
   if (!fromBack && layer) { const l = layer; layer = null; void l.close(); }
   layer = null;
   draw();
@@ -472,7 +574,7 @@ function openLayer(id) {
 async function openItem(id, {highlight = null, auto = false} = {}) {
   if (!isId(id)) return;
   if (state.editing !== id) { state.editing = null; state.editNote = ''; state.editBusy = false; }
-  state.open = id; state.body = null; state.bodyFor = null;
+  state.open = id; state.body = null; state.bodyFor = null; state.reveal = highlight; state.revealing = false; // HL-밑줄위치로: 본문·밑줄이 그려진 뒤 drawDetail 끝에서 한 번 옮긴다(여기서 미리 부르지 않는다)
   openLayer(id);
   draw();
   if (!auto) void markOpened(id);
@@ -481,7 +583,6 @@ async function openItem(id, {highlight = null, auto = false} = {}) {
   draw();
   const cur = rowOf(id);
   if (cur && cur.body_state === 'pending' && !fetching(id)) void startFetch(cur);
-  if (highlight) queueMicrotask(() => revealMark(detailBox?.querySelector('[data-rd-prose]'), highlight));
 }
 function drawDetail() {
   detailBox ||= view()?.querySelector('[data-rd-detail]');
@@ -505,12 +606,6 @@ function drawDetail() {
   const icons = el('span', 'ds-doc-icons');
   const src = el('a', 'ds-doc-icon rd-src', '↗');
   src.href = row.url; src.target = '_blank'; src.rel = 'noopener noreferrer'; src.title = '원래 페이지'; src.setAttribute('aria-label', '원래 페이지 (새 창)');
-  // S71-69 SHARE-글공유: ↗ 옆 [공유] 아이콘 = 제목 + 원래 주소(link-share.js — 폰 공유 창 · PC 복사). 주소가 http·https인 글만.
-  if (shareOf(row.id)) {
-    const share = btn('ds-doc-icon rd-share', '', {rdShare: row.id});
-    share.append(iconNode('share')); share.title = SHARE_LABEL; share.setAttribute('aria-label', SHARE_LABEL);
-    icons.append(share);
-  }
   icons.append(src);
   // S68-33 READ-글자크기: [−][+](공용 text-size.js — News 글 상세와 같은 단추·같은 서버 값). 본문 칸만 커지고 작아진다.
   icons.insertAdjacentHTML('beforeend', textSizeHtml());
@@ -550,7 +645,21 @@ function drawDetail() {
   box.hidden = false;
   if (split()) { followPane(box, {narrow: !wide(), reset: followed !== row.id}); followed = row.id; }
   paintTextSize(box);
-  if (state.bodyFor === row.id) paintMarks(prose, marks);
+  if (state.bodyFor === row.id) { paintMarks(prose, marks); settleReveal(prose, row); }
+}
+// HL-밑줄위치로: 밑줄 줄에서 연 글은 본문을 그리고 밑줄을 칠한 바로 이 자리에서 한 번 그 밑줄로 옮긴다(공용 revealMark). 본문·밑줄 목록이 아직 안 왔으면 다음 그리기에서 다시.
+function settleReveal(prose, row) {
+  const id = state.reveal;
+  if (!id || state.revealing || state.open !== row.id) return;
+  const final = !!highlightsNow() && row.body_state !== 'pending' && !fetching(row.id);
+  state.revealing = true;
+  void revealMark(prose, id, {final}).then(r => {
+    state.revealing = false;
+    if (state.reveal !== id) return;
+    if (r || (final && r === false)) { state.reveal = null; return; }
+    const again = detailBox?.querySelector('[data-rd-prose]'); // 기다리는 사이 다시 그려졌으면 새 칸에서 한 번 더
+    if (r === null && again && again !== prose && state.open === row.id) settleReveal(again, row);
+  });
 }
 
 // 직접 넣은 줄 [수정] 칸: 제목·매체(사이트) 두 칸 + [취소][저장]. 칸 글자는 다시 그려도 그대로(쓰던 값·초점 유지).
@@ -884,21 +993,21 @@ function bind() {
     if (mo) { openMemoLine(mo.dataset.memoOpen); return; }
     const more = t.closest?.('[data-rd-more]');
     if (more) { headMenu = more.dataset.rdHeadMore === '1'; menu.open(more); return; }
-    // S70-83 폴더 상자: 머리(접기)·＋(새 폴더)·폴더 ⋯·폴더 이름(그 폴더 글만, 다시 누르면 전체).
+    // S70-83 폴더 상자: 머리(접기)·＋(맨 위 새 폴더)·폴더 ⋯·꺾쇠(펼치기·접기만)·이름(공용 탐색기 누르기 — '전체'는 모든 글, 폴더는 그 폴더 글만).
     const fmore = t.closest?.('[data-rd-folder-more]');
     if (fmore) { folderMenu.open(fmore); return; }
     const fadd = t.closest?.('[data-rd-folder-add]');
     if (fadd) { void addFolder(fadd); return; }
     if (t.closest?.('[data-rd-fbox]')) { state.boxOpen = !state.boxOpen; drawList(); view()?.querySelector('[data-rd-fbox]')?.focus({preventScroll: true}); return; }
+    const ftog = t.closest?.('[data-rd-ftog]');
+    if (ftog) { const key = ftog.dataset.rdFtog; toggleFolderOpen(key); view()?.querySelector(`[data-rd-ftog="${CSS.escape(key)}"]`)?.focus({preventScroll: true}); return; }
     const fpick = t.closest?.('[data-rd-folder]');
-    if (fpick) { pickFolder(fpick.dataset.rdFolder); view()?.querySelector(`[data-rd-folder="${CSS.escape(fpick.dataset.rdFolder)}"]`)?.focus({preventScroll: true}); return; }
+    if (fpick) { const key = fpick.dataset.rdFolder; if (phone()) phonePress(key); else ftExplorePress(fpick, () => pickFolder(key)); return; }
     if (t.closest?.('[data-rd-add-close]')) { state.adding = false; state.addError = ''; drawList(); return; }
     if (t.closest?.('[data-rd-bm-link]')) { e.preventDefault(); notify('즐겨찾기 막대로 끌어 놓아 쓰세요', {record: false}); return; }
     if (t.closest?.('[data-rd-bm-copy]')) { void copyText(bookmarklet()).then(ok => notify(ok ? '한 줄 복사했어요 · 즐겨찾기 막대 오른쪽 클릭 → 페이지 추가 → URL에 붙여 넣기' : '복사하지 못했어요', {record: false, error: !ok})); return; }
     if (t.closest?.('[data-rd-retry]')) { void refresh(); return; }
     if (t.closest?.('[data-rd-back]')) { closeDetail(); return; }
-    const sh = t.closest?.('[data-rd-share]');
-    if (sh) { void shareRow(sh.dataset.rdShare); return; }
     const f = t.closest?.('[data-rd-fetch]');
     if (f) { const row = rowOf(f.dataset.rdFetch); if (row) void startFetch(row); return; }
     const re = t.closest?.('[data-rd-reopen]');
@@ -925,6 +1034,7 @@ function bind() {
   tools.addEventListener('click', e => { if (e.target.closest?.('[data-rd-add]')) { state.adding = !state.adding; state.addError = ''; drawList(); } });
   const listBox = v.querySelector('[data-rd-list]');
   if (listBox) { bindSwipe(v); bindRows(listBox); bindFolderDrag(listBox); }
+  ftBindTreeArrows(); // 폴더 나무 → ← ↑ ↓(공용, 문서에 한 번만 붙음)
   detailBox = v.querySelector('[data-rd-detail]');
   bindMarks(detailBox);
   bindSelectZone(detailBox, {zone: '[data-rd-prose]', source: () => sourceOf(rowOf(state.open)), onSave: saveFromSelection, onNote: noteFromSelection, marks: markActions}); // S70-80: 형광펜 켬
@@ -938,6 +1048,7 @@ function bind() {
   });
   window.addEventListener('resize', () => { if (window.KPTURouter?.current === 'reading') drawDetail(); });
   // 폴드를 펼치거나 접으면(칸 나누기 폭을 넘나들면): 펼침 = 두 칸(열린 글이 없으면 맨 위 글), 접힘 = 한 칸(열린 글이 있으면 글 화면, 뒤로 = 목록).
+  PHONE?.addEventListener?.('change', () => { if (window.KPTURouter?.current === 'reading' && state.loaded) drawList(); });
   SPLIT?.addEventListener?.('change', () => {
     if (window.KPTURouter?.current !== 'reading') return;
     if (!split() && state.open) openLayer(state.open);
@@ -961,6 +1072,17 @@ function takeAsked() {
 
 install(); bind();
 state.filter = filterFromUrl(); state.folder = folderFromUrl();
-window.KPTURouter?.on?.('reading', () => { state.filter = filterFromUrl(); state.folder = folderFromUrl(); if (state.loaded) drawList(); void refresh().then(takeAsked); });
-void refresh().then(takeAsked);
+// RULE-한번에그리기: 첫 읽기·그리기(보기 탭 줄·목록)를 마친 약속을 화면 불러오기 도구(view-loader.js screen)가 기다린 뒤 화면을 보인다.
+// 처음 보일 때는 그 약속을 같이 쓰고(다시 읽지 않음), 그다음 들어올 때부터 다시 읽는다.
+// 두 칸 폭 맨 위 글 저절로 열기(autoOpenTop)·옛 실패 줄 자동 다시 가져오기(autoRefetch)는 이 화면이 지금 화면일 때만이라,
+// 처음 보이는 그 자리(라우터 진입)에서 한 번 부른다.
+const firstDraw = refresh();
+let firstShown = false;
+window.KPTURouter?.on?.('reading', () => {
+  const filter = filterFromUrl(), folder = folderFromUrl(), changed = filter !== state.filter || folder !== state.folder;
+  state.filter = filter; state.folder = folder;
+  if (!firstShown) { firstShown = true; if (changed && state.loaded) drawList(); autoOpenTop(); if (state.loaded && !state.failed) void autoRefetch(); void firstDraw.then(takeAsked, takeAsked); return; }
+  if (state.loaded) drawList(); void refresh().then(takeAsked);
+});
+window.__KPTU_READING_READY__ = firstDraw.then(takeAsked);
 window.KPTUReading = {refresh, open: (id, opts) => { window.KPTUReadingOpen = {id, ...(opts || {})}; if (window.KPTURouter?.current === 'reading') takeAsked(); else void openOnScreen('reading'); }};

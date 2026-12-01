@@ -14,8 +14,10 @@ test('PC 1280: new account sidebar shows 사업 보고 right under 조직 보고
  const errors=[];page.on('pageerror',e=>errors.push(e.message));
  await openHome(page,{menuLayout:null});
  const names=await page.locator('#appView>.app-nav :is(.nav-btn,.nav-sub-btn[data-view]):not(#mobileMenuOpen)').allTextContents();
- const i=names.indexOf('조직 관리');
- expect(i).toBeGreaterThanOrEqual(0);expect(names[i+1]).toBe('사업 관리');expect(names).not.toContain('회의');expect(names).not.toContain('프로젝트');
+ // NAV-조직사업합침: 조직 관리·사업 관리는 [조직·사업] 한 줄(메뉴 칸이 아님). NAV-조직사업하위줄: PC는 그 칸 아래 하위 줄(사업 관리·주간 보고, 첫 줄 조직 관리는 칸 머리와 같은 화면 data-goto).
+ const i=names.indexOf('조직·사업');
+ expect(i).toBeGreaterThanOrEqual(0);expect(names.slice(i+1,i+3)).toEqual(['사업 관리','주간 보고']);
+ expect(await page.locator('#appView>.app-nav .nav-btn').allTextContents()).not.toContain('사업 관리');expect(names).not.toContain('조직 관리');expect(names).not.toContain('회의');expect(names).not.toContain('프로젝트');
  await clickView(page,'meetings');
  await expect(page.locator('#meetingsView')).toBeVisible();
  await expect(page).toHaveURL(/[?&]view=reports(?:&|$)/);
@@ -28,14 +30,18 @@ test('PC 1280: new account sidebar shows 사업 보고 right under 조직 보고
 test('폰 390: 사업 보고 is the 4th bottom tab, not in the [메뉴] window; no sideways scroll',async({page})=>{
  await page.setViewportSize({width:390,height:800});
  await openHome(page);
- await expect(page.locator('.mobile-tabs > button').nth(3)).toHaveText('사업 관리');
+ await expect(page.locator('.mobile-tabs > button').nth(3)).toHaveText('조직·사업'); // NAV-조직사업합침: 사업 관리는 [조직·사업] 안 큰 탭
  await page.locator('#mobileMenuTab:visible').click();
  const items=await page.locator('#mobileMenu nav button:visible').allTextContents();
- expect(items[0]).toBe('노트');expect(items).not.toContain('사업 관리');expect(items).not.toContain('회의');
+ expect(items).not.toContain('잊지 말기');expect(items).not.toContain('사업 관리'); // NAV-잊지말기홈맨아래: 운영자 하단바의 잊지 말기 자리에는 [노트]가 선다
+expect(items).not.toContain('조직·사업');expect(items).not.toContain('회의');
  await page.keyboard.press('Escape');await expect(page.locator('#mobileMenu')).toBeHidden();
- await page.locator('.mobile-tabs [data-view="meetings"]').click();
+ await page.locator('.mobile-tabs [data-view="team"]').click();
+ await page.locator('#teamView [data-orgbiz-tabs] [data-view="meetings"]').click();
  await expect(page.locator('#meetingsView')).toBeVisible();
- await expect(page.locator('[data-mobile-view-name]')).toHaveText('사업 관리');
+ await expect(page.locator('[data-mobile-view-name]')).toHaveText('조직·사업');
+ await expect(page.locator('#meetingsView [data-orgbiz-tabs] [data-view="meetings"]')).toHaveText('사업'); // WEEKLY-머리한줄: 좁은 폭은 짧은 이름
+ await expect(page.locator('#meetingsView [data-orgbiz-tabs] [data-view="meetings"]')).toHaveAccessibleName('사업 관리');
  await expect(page.locator('#meetingsView [data-report-lead]')).toHaveCount(0);
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
 });

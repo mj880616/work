@@ -28,15 +28,15 @@ const measure=page=>page.evaluate(sels=>{
 for(const width of [390,884,1440])test(`자료실 ${width}: 찾기는 맨 위 칸 하나, [+]·⋯는 폰 머리 줄·PC 본문 첫 줄 끝, 본문 첫 줄은 [사업영역 ▾][분류 ▾] · 칩 줄·알약·떠 있는 [+] 없음`,async({page})=>{
   test.setTimeout(90000);
   const {s,errors}=await bootLibrary(page,width,{folders:FOLDERS,items:ITEMS,docs:DOCS});
-  await expect(pick(page)).toHaveText('분류: 회의 빼고');
+  await expect(pick(page)).toHaveAccessibleName('분류: 회의 빼고');
   // 없앤 것: 분류 칩 줄·줄 끝 [✎ 분류 수정]·묶기 칩 탭(⑤)·이름표. S70-54: 화면 안 찾기 칸·⌕·✕·화면 안 제목 줄도 없다(자리째).
-  await expect(page.locator('#libraryCategoryFilter,#manageLibraryBtn,#libraryView .library-filter-toolbar .ds-seg,#libraryView [data-lu-group-chip]')).toHaveCount(0);
+  await expect(page.locator('#libraryCategoryFilter,#manageLibraryBtn,#libraryView .library-filter-toolbar .ds-seg:not([data-menu-sub-tabs]),#libraryView [data-lu-group-chip]')).toHaveCount(0);
   await expect(page.locator('#documentSearch,#librarySearchOpen,#librarySearchClose,#libraryView .lu-top-title')).toHaveCount(0);
   await expect(page.locator('#libraryView .lu-filter-label:visible')).toHaveCount(0);
   await expect(page.locator('#libraryGroupBy option')).toHaveText(['폴더','사업영역','담당조직','분류','월별']);
   await expect(page.locator('#libraryGroupBy option:checked')).toHaveText('사업영역');
-  // S56-11: [폴더 ▾]에 공용 ▾ 그림이 보인다(사업 보고 [목록 ▾]·사진 [사진 ▾]와 같은 고르기 상자). 바탕 줄임 표기로 지워지지 않게.
-  expect(await page.locator('#libraryGroupBy').evaluate(el=>getComputedStyle(el).backgroundImage)).toContain('linear-gradient');
+  // S56-11: [폴더 ▾]에 공용 ▾ 그림이 보인다(사업 보고 [목록 ▾]·사진 [사진 ▾]와 같은 고르기 상자). 바탕 줄임 표기로 지워지지 않게. UI-화살표선명: 그림은 벡터 세모 한 장(--ds-select-arrow).
+  expect(await page.locator('#libraryGroupBy').evaluate(el=>getComputedStyle(el).backgroundImage)).toContain('data:image/svg+xml');
   // S56-11: [분류 ▾] 단추도 같은 공용 ▾ 그림·자리·바탕·선이다(글자 ▾ 없음).
   const look=sel=>page.locator(sel).evaluate(el=>{const c=getComputedStyle(el);return [c.backgroundImage,c.backgroundPosition,c.backgroundSize,c.backgroundColor,c.borderTopColor,c.borderTopWidth,c.borderRadius,c.height,c.paddingRight].join('|')});
   expect(await look('#libraryView .lu-cat-pick')).toBe(await look('#libraryGroupBy'));
@@ -52,18 +52,20 @@ for(const width of [390,884,1440])test(`자료실 ${width}: 찾기는 맨 위 �
   expect(m['#newDocumentBtn'].text).toBe('');await expect(page.locator('#newDocumentBtn')).toHaveAccessibleName('자료 등록');
   const same=(a,b)=>expect(Math.abs(m[a].mid-m[b].mid),`${a}·${b} 같은 줄`).toBeLessThan(3);
   // 본문 첫 줄 = [사업영역 ▾][분류 ▾](왼쪽 끝부터).
-  same('#libraryGroupBy','#libraryCategoryPick');expect(Math.abs(m['#libraryGroupBy'].x-m.bar.x)).toBeLessThan(2);expect(m['#libraryGroupBy'].right).toBeLessThanOrEqual(m['#libraryCategoryPick'].x);
+  // FILES-머리한줄(2026-11-29 사용자 결정): 폰은 [파일][업무 자료][브리핑 룸] 탭 줄 오른쪽 끝에 [사업영역 ▾][분류 ▾](같은 줄), PC는 왼쪽 끝부터.
+  same('#libraryGroupBy','#libraryCategoryPick');expect(m['#libraryGroupBy'].right).toBeLessThanOrEqual(m['#libraryCategoryPick'].x);
+  if(width<=760)expect(Math.abs(m['#libraryCategoryPick'].right-m.bar.right)).toBeLessThan(2);else expect(Math.abs(m['#libraryGroupBy'].x-m.bar.x)).toBeLessThan(2);
   if(width<=760){
     // 폰: 앱 머리 줄 = 제목 '자료실' ……… ⌕ + ⋯. 고르기 줄은 그 아래.
     await expect(page.locator('#appView > .mobile-shell-header')).toBeVisible();
     const head='.mobile-shell-header [data-mobile-view-name]',open='.mobile-shell-header .sf-open';
-    expect(m[head].text).toBe('자료실');
+    expect(m[head].text).toBe('업무 자료');
     for(const sel of [open,'#newDocumentBtn','#libraryTopMenuBtn'])same(head,sel);
     expect(m[open].right).toBeLessThanOrEqual(m['#newDocumentBtn'].x);expect(m['#newDocumentBtn'].right).toBeLessThanOrEqual(m['#libraryTopMenuBtn'].x);
     expect(m['#libraryGroupBy'].mid).toBeGreaterThan(m[head].mid+16);
     // ⌕ → 머리 줄에 '자료실에서 찾기' 칸. 쓰는 글자로 목록을 거르고, Esc는 글자를 비운다.
     const find=await screenFind(page);
-    await expect(find).toBeVisible();await expect(find).toBeFocused();await expect(find).toHaveAttribute('placeholder','자료실에서 찾기');
+    await expect(find).toBeVisible();await expect(find).toBeFocused();await expect(find).toHaveAttribute('placeholder','업무 자료에서 찾기');
     const fb=await find.boundingBox(),mb=await page.locator('#libraryTopMenuBtn').boundingBox();expect(Math.abs((fb.y+fb.height/2)-(mb.y+mb.height/2))).toBeLessThan(3);expect(fb.x+fb.width).toBeLessThanOrEqual(mb.x);
     expect(await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(1);
     await find.fill('결의');expect(await shownDocs(page)).toEqual(['a-2']);
@@ -71,7 +73,7 @@ for(const width of [390,884,1440])test(`자료실 ${width}: 찾기는 맨 위 �
     expect(await shownDocs(page)).toEqual(['a-1','a-2','n-1']);
   }else{
     // PC 틀(S71-59 UI-화면메뉴안으로): 찾기는 상단 줄 칸, [+][⋯]는 맨 위 줄이 아니라 본문 첫 줄 [사업영역 ▾][분류 ▾] …… [+][⋯] 오른쪽 끝.
-    const find=await screenFind(page);await expect(find).toHaveAttribute('placeholder','자료실에서 찾기');
+    const find=await screenFind(page);await expect(find).toHaveAttribute('placeholder','업무 자료에서 찾기');
     for(const sel of ['#newDocumentBtn','#libraryTopMenuBtn'])same('#libraryGroupBy',sel);
     await expect(page.locator('#appView>.app-topline :is(#newDocumentBtn,#libraryTopMenuBtn)')).toHaveCount(0);
     expect(m['#libraryCategoryPick'].right).toBeLessThanOrEqual(m['#newDocumentBtn'].x);expect(m['#newDocumentBtn'].right).toBeLessThanOrEqual(m['#libraryTopMenuBtn'].x);
@@ -99,15 +101,15 @@ for(const width of [390,884,1440])test(`자료실 ${width}: 찾기는 맨 위 �
   if(width<=760){const tabs=await page.locator('.mobile-tabs').boundingBox(),now=await sheet(page).boundingBox();expect(now.y+now.height).toBeLessThanOrEqual(tabs.y+1)}
   await sheet(page).locator('[data-sheet-save]').click();
   await expect(sheet(page)).toBeHidden();
-  await expect(pick(page)).toHaveText('분류: 투쟁 외 1');
+  await expect(pick(page)).toHaveAccessibleName('분류: 투쟁 외 1');
   expect(await shownDocs(page)).toEqual(['a-1','a-2']);
   await expect.poll(()=>s.libraryView?.categories_off?.length).toBeGreaterThan(0);
   expect(s.libraryView.categories_off).not.toContain('정책');expect(s.libraryView.categories_off).not.toContain('투쟁');expect(s.libraryView.categories_off).toContain('회의');
   // [취소]는 바꾸지 않는다. [전체] 줄 = 모두.
   await pick(page).click();await row(page,'all').click();await sheet(page).locator('[data-sheet-cancel]').click();
-  await expect(pick(page)).toHaveText('분류: 투쟁 외 1');
+  await expect(pick(page)).toHaveAccessibleName('분류: 투쟁 외 1');
   await pick(page).click();await row(page,'all').click();await sheet(page).locator('[data-sheet-save]').click();
-  await expect(pick(page)).toHaveText('분류: 전체');
+  await expect(pick(page)).toHaveAccessibleName('분류: 전체');
   await expect.poll(()=>s.libraryView?.categories_off).toEqual([]);
   // '✎ 분류 수정' = 분류 수정 창(창 아래 줄 하나뿐).
   await pick(page).click();await expect(sheet(page).getByRole('button',{name:'분류 수정',exact:true})).toHaveCount(1);
@@ -131,7 +133,7 @@ test('자료실 폰 412: [분류 ▾] 창 소분류는 들여 쓴 줄, 선택하
   await sub.click();
   await expect(row(page,'주간보고')).toHaveAttribute('aria-pressed','true');await expect(row(page,'정책')).toHaveAttribute('aria-pressed','false');
   await sheet(page).locator('[data-sheet-save]').click();
-  await expect(pick(page)).toHaveText('분류: 주간보고 › 확정본');
+  await expect(pick(page)).toHaveAccessibleName('분류: 주간보고 › 확정본');
   expect(await shownDocs(page)).toEqual(['w-1']);
   expect(errors).toEqual([]);
 });
@@ -140,7 +142,7 @@ test('자료실 폰 390: 머리 줄 ⌕로 찾기 칸을 펼치고, 비운 채 E
   test.setTimeout(60000);
   const {errors}=await bootLibrary(page,390,{folders:FOLDERS,items:ITEMS,docs:DOCS});
   const head=page.locator('#appView > .mobile-shell-header'),open=head.locator('.sf-open'),name=head.locator('[data-mobile-view-name]');
-  await expect(page.locator('#gsScreenInput')).toBeHidden();await expect(name).toHaveText('자료실');
+  await expect(page.locator('#gsScreenInput')).toBeHidden();await expect(name).toHaveText('업무 자료');
   let find=await screenFind(page);await find.fill('요구');
   expect(await shownDocs(page)).toEqual(['a-1']);await expect(name).toBeHidden();
   // 글자를 지워도 칸에 있는 동안은 펼친 채.

@@ -5,6 +5,7 @@
 // 글·주소는 모두 예시. 서버는 흉내(표는 owner RLS REST).
 import { test, expect } from '@playwright/test';
 import { openHome } from './helpers/home-entry.mjs';
+import { clickSheetSub } from './helpers/shell-navigation.mjs';
 
 const SB = 'https://xmlkxfjeagycwttklxjw.supabase.co';
 const id = n => `a7024000-0000-4000-8000-${String(n).padStart(12, '0')}`;
@@ -26,7 +27,7 @@ const tab = (page, v) => list(page).locator(`.rd-switch [data-filter-value="${v}
 async function menuReading(page, width) {
   if (width <= 760) {
     await page.locator('#mobileMenuTab').click();
-    await page.locator('#mobileMenu nav button:visible', { hasText: '저장한 글' }).click();
+    await clickSheetSub(page, 'reading'); // NAV-파일·읽기합침: [읽기] 칸 → 저장한 글
   } else await page.locator('#appView>.app-nav').getByRole('link', { name: '저장한 글', exact: true }).click();
   await expect(page.locator('#readingView')).toBeVisible();
 }

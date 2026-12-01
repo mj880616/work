@@ -4,6 +4,7 @@ import { enterLogin } from './helpers/login-entry.mjs';
 import { signInWithSession } from './helpers/session-login.mjs';
 import { installViewPrefsServer } from './helpers/view-prefs-server.mjs';
 import {openReportBoxes} from './helpers/report-boxes.mjs'; // S67-75: 폰 폭이면 고르기 상자는 칩이 여는 창 안
+import {isPcFrame, pickFromTabMenu} from './helpers/tab-view.mjs';
 
 // REPORT-기간고르기(S49-11) → S52-22 TEAM-맨위한줄: 사업 보고 기간 한 줄 '‹ 날짜 · n건 ›' + [이번 주 ▾](이번 주·전체 기간·기간 정하기) — 고른 기간을 서버(view_prefs.report_period)에 기억하고 다시 열어도 유지.
 // (가짜 서버·가짜 보고는 report-views.spec.mjs와 같은 틀.)
@@ -76,7 +77,8 @@ async function open(page, state, width, prefsInitial = null, prefsOptions = {}) 
 }
 // UI-보기탭드롭다운(11/10): 보기는 위 줄 고르기 상자 [목록 ▾](#reportViewSelect). view(page,'달력') = 그 보기를 고르기.
 const viewSelect = page => page.locator('#reportViewSelect');
-const view = async (page, label) => { await openReportBoxes(page); await viewSelect(page).selectOption({label}); };
+// ORG-탭안보기메뉴(2026-11-29): PC(761px~)는 보기 상자 대신 큰 탭 [사업 관리 목록 ⌄] 안 메뉴로 고른다(상자는 같은 값을 그대로 가진다).
+const view = async (page, label) => { if (await isPcFrame(page)) { await pickFromTabMenu(page, 'meetings', label); return; } await openReportBoxes(page); await viewSelect(page).selectOption({label}); };
 // BIZ-머리한줄(S71-23): ‹ ›는 '주간 보고' 상자 제목 줄, 정한 기간 ×·건수는 첫 줄 #reportCount, 기간 창 단추는 #reportWeekFilter.
 const chip = (page, v) => page.locator(`:is(#reportWeekFilter,#bizWeekBox,#reportCount) [data-report-week="${v}"]`);
 const period = page => page.locator('#reportPeriodPick [data-report-period]');

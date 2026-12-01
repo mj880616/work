@@ -36,7 +36,7 @@ for(const width of [390,760])test(`공용 알약 필터·2단 프로젝트·키�
   // UI-PC자료실 C: 분류 칩은 여러 개 켜고 끄는 토글이고, 들어올 때는 [회의]만 꺼져 있다(회의 자료 1건 숨김).
   await expect(page.locator('#libraryViewFilter')).toHaveCount(0);await expect(page.locator('.lu-row')).toHaveCount(6);
   // LIB-위쪽한줄: 분류는 위 줄 [분류: … ▾] 하나(칩 줄 없음).
-  await expect(page.locator('#libraryCategoryFilter')).toHaveCount(0);await expect(page.locator('#libraryCategoryPick')).toHaveText('분류: 회의 빼고');await expect(page.locator('[data-lu-document="meeting-doc"]')).toHaveCount(0);
+  await expect(page.locator('#libraryCategoryFilter')).toHaveCount(0);await expect(page.locator('#libraryCategoryPick')).toHaveAccessibleName('분류: 회의 빼고');await expect(page.locator('[data-lu-document="meeting-doc"]')).toHaveCount(0);
   await toggleLibraryCategory(page,'회의');await expect(page.locator('.lu-row')).toHaveCount(7);
   await expect(page.locator('[data-lu-document="meeting-doc"]')).toBeAttached();
   // LIB-토글트리: 프로젝트 칩 줄 대신 트리. 1단 토글의 자료 수는 그 아래 2·3단 자료까지 센다(PRJ-3단 결정 2와 같은 범위).
@@ -60,7 +60,7 @@ for(const width of [390,760])test(`공용 알약 필터·2단 프로젝트·키�
   await toggleLibraryCategory(page,'회의');await expect(page.locator('.lu-row')).toHaveCount(0);
   await expect(page.locator('.lu-off-hint')).toHaveText('회의 분류 1건은 꺼져 있어요 켜기');
   await page.locator('.lu-off-hint button').click();await expect(page.locator('.lu-row')).toHaveCount(1);await expect(page.locator('.lu-off-hint')).toHaveCount(0);
-  await showAllLibraryCategories(page);await expect(page.locator('#libraryCategoryPick')).toHaveText('분류: 전체');
+  await showAllLibraryCategories(page);await expect(page.locator('#libraryCategoryPick')).toHaveAccessibleName('분류: 전체');
   await (await screenFind(page)).fill('');await focusLibraryProject(page,'all');await expect(project).toBeHidden();await expect(page.locator('.lu-row')).toHaveCount(7);
   expect(await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(1);expect(errors).toEqual([]);
 });

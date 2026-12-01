@@ -57,12 +57,10 @@ const USES = /from '\.\/pick-fold\.mjs'|import\('\.\/pick-fold\.mjs'\)/;
 const SHORT_OR_OTHER = {
   'now-highlights.js': 'News [밑줄] 탭 [여러 개 선택] — 밑줄 줄마다 선택 칸(노트 하나로 묶기), 찾기는 위 News 찾기 칸',
   'library-upload.js': '자료 여러 개 선택 모드: 목록 자체에서 선택하는 것이라 선택 목록이 아님',
-  'files-trash.js': '[파일] 휴지통 창(S69-62): 되살릴 파일을 휴지통 목록 자체에서 선택 — 고르는 목록이 아니라 되살리기 승인 목록',
   'library-sort.js': '받는 폴더 나누기 제안 창: 줄마다 옮길지 체크 + 갈 폴더(시안 lib-receive-sort.html) — 고르는 목록이 아니라 제안 승인 목록',
   'markdown-render.mjs': '글 안 할 일 표시(읽기 전용)',
   'suborganizations.js': '일정의 관련 담당조직은 내 담당만(짧음), 담당자 선택은 사람 몇 명',
   'task-row-view.js': '할 일 완료 체크',
-  'now-detail.js': '읽을 거리 원문 [수정] 칸(S71-68 ②): 원문 문단마다 지울지 선택(선택한 문단 삭제) — 고르는 목록이 아니라 그 글 문단 목록 자체',
   'settings-list.mjs': "공용 설정 줄(UI-설정줄, S71-36)의 스위치 한 칸 — 설정 화면의 켜기·끄기(알림 종류·홈 칸·백업할 것·Claude 연결)이지 고르는 목록이 아님",
 };
 const walk = dir => readdirSync(dir).flatMap(name => { const p = join(dir, name); return statSync(p).isDirectory() ? walk(p) : [p]; });

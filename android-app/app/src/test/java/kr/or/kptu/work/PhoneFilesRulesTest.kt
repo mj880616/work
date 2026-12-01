@@ -105,6 +105,54 @@ class PhoneFilesRulesTest {
     }
 
     @Test
+    fun listPageRequest() {
+        // FILES-폰목록전부: offset·limit·sort·order. 모르는 값·넘는 한도는 거절.
+        assertEquals(Request.List("DCIM/Camera", 3000, 500, "modified", true),
+            PhoneFilesRules.request(base + "list?dir=DCIM%2FCamera&offset=3000&limit=500&sort=modified&order=desc", "GET", key))
+        assertEquals(Request.List("", 0, 200, "name", false), PhoneFilesRules.request(base + "list?limit=200", "GET", key))
+        for (q in listOf("offset=-1", "offset=a", "limit=0", "limit=3001", "sort=kind", "order=up", "page=2", "offset=12345678")) {
+            assertEquals(q, Request.Bad, PhoneFilesRules.request(base + "list?" + q, "GET", key))
+        }
+    }
+
+    @Test
+    fun listPagesCoverWholeFolder() {
+        // 가짜 폴더 14410장 + 폴더 2개: 머리 숫자는 전체, 쪽을 이어 받으면 빠짐·겹침 없이 끝까지.
+        val list = (0 until 14410).map { Entry("DCIM/Camera/IMG_$it.jpg", "IMG_$it.jpg", false, 100L + it, 1_000_000L + (it * 7919L) % 14410, "image/jpeg") } +
+            listOf(Entry("DCIM/Camera/b", "b", true, 0, 1, ""), Entry("DCIM/Camera/A", "A", true, 0, 2, ""))
+        for ((sort, desc) in listOf("name" to false, "modified" to true, "size" to false)) {
+            val got = ArrayList<String>()
+            var offset: Int? = 0
+            var pages = 0
+            while (offset != null) {
+                val o = MiniJson.obj(MiniJson.parse(PhoneFilesRules.listJson("DCIM/Camera", list, offset, 3000, sort, desc)))!!
+                assertEquals(14412L, (o["total"] as Number).toLong())
+                assertEquals(2L, (o["folders"] as Number).toLong())
+                assertEquals(14410L, (o["files"] as Number).toLong())
+                assertEquals(14410L, (o["images"] as Number).toLong())
+                MiniJson.list(o["items"])!!.forEach { got.add(MiniJson.obj(it)!!["p"] as String) }
+                offset = (o["next"] as Number?)?.toInt()
+                assertEquals(offset != null, o["more"] as Boolean)
+                pages++
+            }
+            assertEquals(5, pages)
+            assertEquals(14412, got.size)
+            assertEquals(14412, got.toSet().size)
+            assertEquals(listOf("DCIM/Camera/A", "DCIM/Camera/b"), got.take(2))
+            assertEquals(PhoneFilesRules.sortEntries(list, sort, desc).map { it.path }, got)
+        }
+        // 이름은 숫자를 수로: IMG_2 < IMG_10, 대소문자 무시.
+        val names = PhoneFilesRules.sortEntries(list).filter { !it.dir }.take(3).map { it.name }
+        assertEquals(listOf("IMG_0.jpg", "IMG_1.jpg", "IMG_2.jpg"), names)
+        assertTrue(PhoneFilesRules.naturalCompare("img_2", "IMG_10") < 0)
+        // 옛 화면(offset·limit 없음): 앞 3000줄 + more=true(지금 그대로), 전체 개수도 함께.
+        val old = MiniJson.obj(MiniJson.parse(PhoneFilesRules.listJson("DCIM/Camera", list)))!!
+        assertEquals(PhoneFilesRules.LIST_MAX, MiniJson.list(old["items"])!!.size)
+        assertEquals(true, old["more"])
+        assertEquals(3000L, (old["next"] as Number).toLong())
+    }
+
+    @Test
     fun listAndRecentJson() {
         val list = listOf(
             Entry("Download/b.pdf", "b.pdf", false, 10, 2000, "application/pdf"),
@@ -115,7 +163,8 @@ class PhoneFilesRulesTest {
         assertEquals(
             "{\"dir\":\"Download\",\"items\":[{\"p\":\"Download/Zeta\",\"n\":\"Zeta\",\"d\":true,\"s\":0,\"m\":1000}," +
                 "{\"p\":\"Download/a\\\"q.hwp\",\"n\":\"a\\\"q.hwp\",\"d\":false,\"s\":0,\"m\":0,\"t\":\"application/x-hwp\"}," +
-                "{\"p\":\"Download/b.pdf\",\"n\":\"b.pdf\",\"d\":false,\"s\":10,\"m\":2000,\"t\":\"application/pdf\"}],\"more\":false}",
+                "{\"p\":\"Download/b.pdf\",\"n\":\"b.pdf\",\"d\":false,\"s\":10,\"m\":2000,\"t\":\"application/pdf\"}],\"more\":false," +
+                "\"next\":null,\"total\":3,\"folders\":1,\"files\":2,\"images\":0}",
             json,
         )
         val parsed = MiniJson.obj(MiniJson.parse(json))
@@ -150,9 +199,9 @@ class PhoneFilesRulesTest {
         assertNull(PhoneFilesRules.message("pfiles:write:x"))
         assertNull(PhoneFilesRules.message(null))
         // 열쇠는 켜져 있을 때만.
-        assertEquals("pfiles:state:{\"v\":2,\"write\":true,\"del\":true,\"can\":true,\"all\":false}", PhoneFilesRules.stateMessage(false, true, key))
-        assertEquals("pfiles:state:{\"v\":2,\"write\":true,\"del\":true,\"can\":false,\"all\":false}", PhoneFilesRules.stateMessage(true, false, key))
-        assertEquals("pfiles:state:{\"v\":2,\"write\":true,\"del\":true,\"can\":true,\"all\":true,\"key\":\"$key\"}", PhoneFilesRules.stateMessage(true, true, key))
+        assertEquals("pfiles:state:{\"v\":2,\"write\":true,\"del\":true,\"mv\":true,\"rmdir\":true,\"page\":true,\"apptrash\":true,\"can\":true,\"all\":false}", PhoneFilesRules.stateMessage(false, true, key))
+        assertEquals("pfiles:state:{\"v\":2,\"write\":true,\"del\":true,\"mv\":true,\"rmdir\":true,\"page\":true,\"apptrash\":true,\"can\":false,\"all\":false}", PhoneFilesRules.stateMessage(true, false, key))
+        assertEquals("pfiles:state:{\"v\":2,\"write\":true,\"del\":true,\"mv\":true,\"rmdir\":true,\"page\":true,\"apptrash\":true,\"can\":true,\"all\":true,\"key\":\"$key\"}", PhoneFilesRules.stateMessage(true, true, key))
     }
 
     @Test
@@ -257,5 +306,58 @@ class PhoneFilesRulesTest {
         assertEquals("pfiles:done:{\"ok\":false,\"op\":\"trash\",\"count\":0,\"error\":\"direct\"}", PhoneFilesRules.trashDone(0, refused = false, missing = 0, direct = 2))
         assertEquals("pfiles:done:{\"ok\":false,\"op\":\"trash\",\"count\":0,\"error\":\"missing\"}", PhoneFilesRules.trashDone(0, refused = false, missing = 1, direct = 0))
         assertEquals("pfiles:done:{\"ok\":false,\"op\":\"trash\",\"count\":0,\"error\":\"write\"}", PhoneFilesRules.trashDone(0, refused = false, missing = 0, direct = 0))
+    }
+
+    // FILES-옮기기한도없앰(0.5.33): 폰 안 옮기기·빈 폴더 지우기 다리.
+    @Test
+    fun moveAndRmdirOps() {
+        val mv = PhoneFilesRules.write("pfiles:op:{\"op\":\"move\",\"path\":\"DCIM/A컷\",\"dir\":\"DCIM/웨딩\",\"confirm\":true}")
+        assertEquals(PhoneFilesRules.Write.Move("DCIM/A컷", "DCIM/웨딩", false), mv)
+        assertEquals(PhoneFilesRules.Write.Move("DCIM/A컷", "", true),
+            PhoneFilesRules.write("pfiles:op:{\"op\":\"move\",\"path\":\"DCIM/A컷\",\"dir\":\"\",\"numbered\":true,\"confirm\":true}"))
+        // 사람이 누르지 않은 것·자기 안으로·숨김·막힌 곳은 받지 않는다.
+        assertNull(PhoneFilesRules.write("pfiles:op:{\"op\":\"move\",\"path\":\"DCIM/A\",\"dir\":\"DCIM\"}"))
+        assertNull(PhoneFilesRules.write("pfiles:op:{\"op\":\"move\",\"path\":\"DCIM/A\",\"dir\":\"DCIM/A/B\",\"confirm\":true}"))
+        assertNull(PhoneFilesRules.write("pfiles:op:{\"op\":\"move\",\"path\":\"DCIM/A\",\"dir\":\"DCIM/A\",\"confirm\":true}"))
+        assertNull(PhoneFilesRules.write("pfiles:op:{\"op\":\"move\",\"path\":\"DCIM/.x\",\"dir\":\"DCIM\",\"confirm\":true}"))
+        assertNull(PhoneFilesRules.write("pfiles:op:{\"op\":\"move\",\"path\":\"DCIM/A\",\"dir\":\"Android/data\",\"confirm\":true}"))
+        assertEquals(PhoneFilesRules.Write.Rmdir(listOf("DCIM/빈 폴더")),
+            PhoneFilesRules.write("pfiles:op:{\"op\":\"rmdir\",\"paths\":[\"DCIM/빈 폴더\"],\"confirm\":true}"))
+        // 맨 위 표준 폴더는 지우지 않는다.
+        assertNull(PhoneFilesRules.write("pfiles:op:{\"op\":\"rmdir\",\"paths\":[\"DCIM\"],\"confirm\":true}"))
+        assertNull(PhoneFilesRules.write("pfiles:op:{\"op\":\"rmdir\",\"paths\":[\"download\"],\"confirm\":true}"))
+        assertNull(PhoneFilesRules.write("pfiles:op:{\"op\":\"rmdir\",\"paths\":[],\"confirm\":true}"))
+    }
+
+    @Test
+    fun removeEmptyOnlyRemovesEmptyFolders() {
+        val root = Files.createTempDirectory("rm").toFile()
+        try {
+            // 빈 폴더(하위 빈 폴더 포함)는 통째로 사라진다.
+            val empty = File(root, "빈").apply { mkdirs() }
+            File(empty, "a/b").mkdirs(); File(empty, "c").mkdirs()
+            val r1 = PhoneFilesRules.removeEmpty(empty)
+            assertTrue(r1.gone); assertEquals(4, r1.folders); assertFalse(empty.exists())
+            // 파일이 하나라도 있으면 그 폴더와 위 폴더는 남고, 파일은 그대로다. 빈 형제 폴더만 지운다.
+            val full = File(root, "찬").apply { mkdirs() }
+            File(full, "x").mkdirs(); File(full, "y/z").mkdirs()
+            val kept = File(full, "y/z/사진.jpg").apply { writeText("1") }
+            val r2 = PhoneFilesRules.removeEmpty(full)
+            assertFalse(r2.gone); assertEquals("not_empty", r2.why); assertEquals(1, r2.folders)
+            assertTrue(kept.exists()); assertFalse(File(full, "x").exists()); assertTrue(File(full, "y/z").exists())
+            // 안드로이드 휴지통에 든 파일(.trashed-…)만 남은 폴더는 지우지 않고 trashed.
+            val tr = File(root, "휴").apply { mkdirs() }
+            File(tr, ".trashed-1700000000-a.jpg").writeText("1")
+            val r3 = PhoneFilesRules.removeEmpty(tr)
+            assertFalse(r3.gone); assertEquals("trashed", r3.why); assertTrue(File(tr, ".trashed-1700000000-a.jpg").exists())
+            // 바로 가기(심볼릭 링크)는 따라가지 않는다: 링크 너머 빈 폴더는 그대로.
+            val far = File(root, "먼").apply { mkdirs() }
+            val lk = File(root, "링").apply { mkdirs() }
+            Files.createSymbolicLink(File(lk, "to").toPath(), far.toPath())
+            val r4 = PhoneFilesRules.removeEmpty(lk)
+            assertFalse(r4.gone); assertTrue(far.exists())
+        } finally {
+            root.deleteRecursively()
+        }
     }
 }

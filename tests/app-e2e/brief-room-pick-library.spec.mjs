@@ -60,7 +60,7 @@ for (const [label, width, height] of [['phone-412', 412, 915], ['fold-880', 880,
     await expect(list.locator('.br-row')).toHaveCount(1);
     // S71-30: [자료실에서 선택]은 머리 [+] 작은 메뉴 첫 줄.
     await briefAdd(page).click();
-    await expect(briefAddMenu(page).getByRole('button')).toHaveText(['자료실에서 선택', '파일 업로드']);
+    await expect(briefAddMenu(page).getByRole('button')).toHaveText(['업무 자료에서 선택', '파일 업로드']);
     await briefAddMenu(page).locator('[data-br-add-act="lib"]').click();
     const picker = page.locator('#brLibPicker');
     await expect(picker).toBeVisible();

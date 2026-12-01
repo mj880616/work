@@ -4,6 +4,7 @@ import {openHome} from './helpers/home-entry.mjs';
 import {expectProjectTitle} from './helpers/screen-title.mjs';
 import {answerAsk} from './helpers/small-notice.mjs';
 import { openBasketUpdate } from './helpers/forget-view.mjs';
+import {openForget} from './helpers/basket-kind.mjs';
 // BUG-바구니연결해제: the same disconnect on four screens — organization detail, project detail, basket list, note screen.
 // S71-71 RECORD-기록하나로: on the two detail screens it is the record's ⋯ [삭제] ('이 기록을 삭제할까요?' · '기록을 삭제했어요.'); the update stays.
 // One confirmation ("○○ 연결을 해제할까요? 메모는 남아요"), one owner-RLS row delete, then 5 seconds of [되돌리기]
@@ -95,7 +96,7 @@ test('project detail: [되돌리기] re-links the same project with its summary;
  await page.evaluate(()=>{window.__detailState.confirmError='NOTE_ARCHIVED'});const again=host.locator('[data-basket-link]').first();
  await again.getByRole('button',{name:'기록 메뉴',exact:true}).click();await page.locator('#ps3RecordMenu').getByRole('button',{name:'삭제',exact:true}).click();await accept(page);await expect(host.locator('[data-basket-link]')).toHaveCount(1);
  await page.locator('#ps3DetailModal [data-undo-notice]').getByRole('button',{name:'되돌리기'}).click();
- await expect(page.locator('#ps3DetailModal [data-undo-notice]')).toContainText('보류한 업데이트라 연결을 되돌리지 못했어요.');await expect(host.locator('[data-basket-link]')).toHaveCount(1);
+ await expect(page.locator('#ps3DetailModal [data-undo-notice]')).toContainText('보류한 글이라 연결을 되돌리지 못했어요.');await expect(host.locator('[data-basket-link]')).toHaveCount(1);
  await host.locator('[data-basket-link] .ps3-rec-text').first().click();await expect(page.locator('#ps3DetailModal')).toBeVisible();expect(await page.evaluate(()=>window.__went)).toEqual([]);
  expect(errors).toEqual([]);
 });
@@ -121,7 +122,7 @@ async function basket(page){
  return {errors,deleted,confirmed,links};
 }
 // S71-58 FORGET-처리전만: 연결된(처리한) 업데이트는 잊지 말기 목록에 없다 — 줄 칩 ×도 없다. 상세는 다른 화면이 여는 것과 같은 요청 길로 연다.
-async function openList(page,width){await tap(page,page.locator('#homeView [data-home-quick] [data-goto="basket"]:visible,.mobile-tabs [data-view="basket"]:visible').first(),width);await expect(page.locator('#basketView [data-forget-section]')).toBeVisible();await expect(page.locator('[data-basket-row="n"]')).toHaveCount(0);}
+async function openList(page,width){await openForget(page);await expect(page.locator('#basketView [data-forget-section]')).toBeVisible();await expect(page.locator('[data-basket-row="n"]')).toHaveCount(0);}
 // The × paints 24px but answers anywhere in a 44px square around its center.
 async function hitArea(locator){return locator.evaluate(el=>{const r=el.getBoundingClientRect(),cx=r.left+r.width/2,cy=r.top+r.height/2;return [[-21,0],[21,0],[0,-21],[0,21]].every(([dx,dy])=>el.contains(document.elementFromPoint(cx+dx,cy+dy)));});}
 
@@ -133,7 +134,7 @@ for(const scheme of ['light','dark'])for(const width of [390,1280])test(`note sc
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
  if(width===390)await page.screenshot({path:shot(info,`note-chips-390-${scheme}.png`)});
  await tap(page,projectX,width);const messages=await accept(page);
- await expect(projectX).toHaveCount(0);expect(messages).toEqual(['테스트 프로젝트 연결을 해제할까요? 업데이트는 남아요']);expect(f.deleted.map(d=>d.id)).toEqual(['eq.l2']);
+ await expect(projectX).toHaveCount(0);expect(messages).toEqual(['테스트 프로젝트 연결을 해제할까요? 글은 남아요']);expect(f.deleted.map(d=>d.id)).toEqual(['eq.l2']);
  await expect(undo(page)).toBeVisible();await expect(page.locator('[data-basket-read-text]')).toBeVisible();
  if(width===390)await page.screenshot({path:shot(info,`note-undo-390-${scheme}.png`)});
  await expect(undo(page)).toHaveCount(0,{timeout:7000});expect(f.confirmed).toEqual([]);

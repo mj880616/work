@@ -20,7 +20,7 @@ function doc(n,over={}){
     extracted_text:null,extraction_status:'ready',previous_files:[],reclassify_needed:false,...over};
 }
 function baseState({docs,role='owner',categories=WITH_PRESS,htmlMode='ok'}={}){
-  return {user:{id:'user-1',email:'owner@example.org',user_metadata:{display_name:'자료실 관리자'}},workspace:{id:'workspace-1',slug:'team',name:'웹2'},
+  return {user:{id:'user-1',email:'owner@example.org',user_metadata:{display_name:'업무 자료 관리자'}},workspace:{id:'workspace-1',slug:'team',name:'웹2'},
     role,categories,htmlMode,docs:docs||[doc(1)],patches:[],htmlCalls:[],ai:[]};
 }
 async function mockApp(page,state){
@@ -44,7 +44,7 @@ async function mockApp(page,state){
     if(path.startsWith('/functions/v1/'))return ok({});
     if(path.startsWith('/rest/v1/rpc/'))return ok(null);
     if(path==='/rest/v1/app_workspace_members')return ok([{workspace_id:'workspace-1',user_id:state.user.id,role:state.role,workspace:state.workspace,created_at:now()}]);
-    if(path==='/rest/v1/app_profiles')return ok([{user_id:state.user.id,display_name:'자료실 관리자',document_categories:state.categories}]);
+    if(path==='/rest/v1/app_profiles')return ok([{user_id:state.user.id,display_name:'업무 자료 관리자',document_categories:state.categories}]);
     if(path==='/rest/v1/app_workspaces')return ok([state.workspace]);
     if(path==='/rest/v1/app_meetings')return ok([]);
     if(path==='/rest/v1/app_library_classify_attempts')return ok([]);
@@ -122,7 +122,7 @@ for(const width of [390,1280]){
     await expect(page.locator('#mediaView')).toHaveCount(0);
     await expect.poll(()=>new URL(page.url()).searchParams.get('view')).toBe('library');
     // LIB-위쪽한줄: 분류 칩 줄 대신 위 줄 [분류: … ▾] 하나 — 그 종류 하나만 켠 글자.
-    await expect(page.locator('#libraryCategoryPick')).toHaveText('분류: 성명·보도자료');
+    await expect(page.locator('#libraryCategoryPick')).toHaveAccessibleName('분류: 성명·보도자료');
     await expect(page.locator('#documentList [data-lu-document]')).toHaveCount(1);
     await expect(page.locator(`#documentList [data-lu-document="${DOC(1)}"]`)).toBeAttached();
     expect(state.patches).toEqual([]);
@@ -132,5 +132,5 @@ for(const width of [390,1280]){
 test('opening the library normally (not through the retired address) keeps the usual kind chips',async({page})=>{
   await boot(page,{docs:[doc(1),doc(2,{title:'교섭 자료',category:'교섭',tags:[],file_name:'bargaining.pdf',mime_type:'application/pdf'})]});
   await expect(page.locator('#documentList [data-lu-document]')).toHaveCount(2);
-  await expect(page.locator('#libraryCategoryPick')).toHaveAttribute('data-label',/^분류: /);await expect(page.locator('#libraryCategoryPick')).not.toHaveText('분류: 성명·보도자료');
+  await expect(page.locator('#libraryCategoryPick')).toHaveAttribute('data-label',/^분류: /);await expect(page.locator('#libraryCategoryPick')).not.toHaveAccessibleName('분류: 성명·보도자료');
 });

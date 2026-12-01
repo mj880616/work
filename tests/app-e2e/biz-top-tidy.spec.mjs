@@ -90,14 +90,15 @@ for (const width of [390, 884, 1280, 1440]) test(`${width}: 위쪽 세 줄(PC �
   const line1 = await mids(page, '.report-head-actions > :not([hidden])');
   expect(line1.length).toBe(1);
   expect(Math.max(...line1.map(x => x.mid)) - Math.min(...line1.map(x => x.mid))).toBeLessThanOrEqual(3);
-  if (width < 761) await expect(page.locator('#appView > .mobile-shell-header [data-mobile-view-name]')).toHaveText('사업 관리');
+  if (width < 761) await expect(page.locator('#appView > .mobile-shell-header [data-mobile-view-name]')).toHaveText('조직·사업'); // NAV-조직사업합침: 머리 줄은 메뉴 이름, 탭 이름은 큰 탭 줄
   await expect(page.locator('#reportViewSelect option')).toHaveCount(3);
   await expect(page.locator('#newMeetingBtn')).toBeVisible();
   await expect(page.locator('#reportMore, #reportRecordBtn, #phoneRecordBtn')).toHaveCount(0);
   // ② 둘째 줄: [회의 ▾](모든 폭 상자, 칩 줄 없음)·[사업영역 ▾]·[주 ▾]가 한 줄이고 폰은 첫 줄 아래, PC는 첫 줄과 같은 줄(아이콘 왼쪽).
   await expect(page.locator('#reportKindFilter, #reportNameSelect')).toHaveCount(0);
   // S67-75 UI-걸러보기칩하나(명진 A안): 폰은 고르기 상자들이 줄에 다 안 들어가면 칩 하나 — 그 칩이 둘째 줄 자리다.
-  const inChip = !pc && await page.locator('#reportFilterChip').isVisible();
+  // ORG-탭안보기메뉴 ②(사용자 "B안"): PC(761px~)는 늘 거르기 단추 하나(큰 탭 줄 오른쪽) — 그 단추가 둘째 줄 자리.
+  const inChip = pc || await page.locator('#reportFilterChip').isVisible();
   const line2 = await mids(page, inChip ? '#reportFilterChip' : `#reportFilterBar > #reportKindSelect, #reportFilterBar > #reportAreaSelect, #reportFilterBar #reportPeriodPick select`);
   expect(line2.length).toBeGreaterThanOrEqual(inChip ? 1 : 2);
   expect(Math.max(...line2.map(x => x.mid)) - Math.min(...line2.map(x => x.mid))).toBeLessThanOrEqual(3);
@@ -152,7 +153,9 @@ for (const width of [390, 884, 1280, 1440]) test(`${width}: 위쪽 세 줄(PC �
   const add = await page.locator('#newMeetingBtn').boundingBox();
   expect(add.y).toBeLessThan(vp.height / 3);
   // UI-보기탭드롭다운(11/10): 보기 [목록 ▾]는 위 줄 고르기 상자(아래 떠 있는 탭 줄 없음).
-  { const sel = await page.locator(inChip ? '#reportFilterChip' : '#reportViewSelect').boundingBox(); expect(sel.y).toBeLessThan(vp.height / 3); } // 폰 칩이면 보기도 칩 창 안
+  // ORG-탭안보기메뉴(2026-11-29): PC는 보기 상자 대신 큰 탭 [사업 관리 목록 ⌄] 안(같은 첫 줄).
+  { const sel = await page.locator(pc ? '#meetingsView [data-orgbiz-menu="meetings"]' : inChip ? '#reportFilterChip' : '#reportViewSelect').boundingBox(); expect(sel.y).toBeLessThan(vp.height / 3); } // 폰 칩이면 보기도 칩 창 안
+  if (pc) { await expect(page.locator('#reportViewSelect')).toBeHidden(); const t = await page.locator('#meetingsView [data-orgbiz-menu="meetings"]').boundingBox(); expect(Math.abs((t.y + t.height / 2) - line1[0].mid)).toBeLessThanOrEqual(3); }
   // 옆으로 넘치지 않는다.
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth <= 1)).toBe(true);
   expect(errors).toEqual([]);
@@ -202,8 +205,9 @@ for (const width of [884, 1280]) test(`${width}: [+] 메뉴 녹음 중 표시 ·
   expect(await rec.evaluate(b => getComputedStyle(b).color)).not.toBe(await page.locator('#bizAddMenu [data-report-new]').evaluate(b => getComputedStyle(b).color));
   await page.keyboard.press('Escape');
   await expect(page.locator('#bizAddMenu')).toBeHidden();
-  const lineMid = (await page.locator('#reportKindSelect').boundingBox());
-  await page.locator('#reportPeriodPick select').selectOption('range');
+  // ORG-탭안보기메뉴 ②: PC는 거르기 상자가 단추 창 안 — 줄 높이는 단추로 재고, 기간은 단추를 열어 고른다.
+  const lineMid = (await page.locator('#reportFilterChip').boundingBox());
+  await pickReportBox(page, '#reportPeriodPick select', 'range');
   const panel = page.locator('#reportWeekFilter .report-period-panel');
   await expect(panel).toBeVisible();
   const [p, add] = await Promise.all([panel.boundingBox(), page.locator('#newMeetingBtn').boundingBox()]);

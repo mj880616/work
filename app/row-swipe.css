@@ -1,32 +1,48 @@
-/* UI-목록밀기(2026-10-30) → UI-줄밀기 Raindrop식(S68-26, 명진 11/22): 폰 목록 줄 밀기 공용 모양(row-swipe.js).
-   줄은 바탕색을 가진 채 옆으로 밀리고, 그 뒤에 줄 높이만큼 꽉 찬 칸들이 있다(64px 칸, 그림 + 아래 작은 글자 11px).
-   색은 먹색 톤 앱에 맞춘 차분한 바탕(토큰 색을 바탕에 22%만 섞음): 회색(공유·숨기기 등) · 차분한 보라(옮기기) · 차분한 빨강(삭제) · 노랑(고르기). 값은 --kptu-*·--ds-* 토큰만. */
+/* UI-목록밀기(2026-10-30) → UI-줄밀기 Raindrop식(S68-26) → ROW-밀기칸작게(2026-11-29 A안): 폰 목록 줄 밀기 공용 모양(row-swipe.js).
+   줄 폭이 줄어든 자리 뒤에 줄 높이만큼의 칸들(44px, 그림만)이 있다. 목록마다 칸 모양을 따로 두지 않는다 — 이 파일 한 곳. */
 @media(max-width:760px){
-  :is(#basketRows [data-basket-row-item],#noteRows [data-nx-note],[data-nx-recent] [data-nx-note],.inbox-todo-list > [data-inbox-todo-row],#gtTaskBody .gt-row[data-google-task],.os-list [data-nw-key],.nc-list [data-nc-item],.now-saved-list [data-ns-row],#readingView .rd-row[data-rd-pick],#documentList .lu-row[data-lu-document],#ps3ArchiveList [data-ps3-trash-row],#calendarList .clv-event[data-google-event],[data-fx-tree] .ft-row.fx-titem,#wdUpdates :is([data-wd-up],[data-basket-link]),#ps3Body [data-ps3-records] > [data-basket-link]){ touch-action:pan-y; }
+  :is(#basketRows [data-basket-row-item],#noteRows [data-nx-note],[data-nx-recent] [data-nx-note],.inbox-todo-list > [data-inbox-todo-row],#gtTaskBody .gt-row[data-google-task],.os-list [data-nw-key],.nc-list [data-nc-item],.now-saved-list [data-ns-row],#readingView .rd-row[data-rd-pick],#documentList .lu-row[data-lu-document],#ps3ArchiveList [data-ps3-trash-row],[data-nx-trash] .tr-row[data-tr-row],#calendarList .clv-event[data-google-event],[data-fx-tree] .ft-row.fx-titem,#wdUpdates :is([data-wd-up],[data-basket-link]),#ps3Body [data-ps3-records] > [data-basket-link]){ touch-action:pan-y; }
   /* S68-50: 열린 칸 위에서 시작한 좌우 밀기도 줄 밀기로 받는다(브라우저가 가로 밀기를 가져가 손동작이 끊기지 않게). */
   .row-swipe-acts,.row-swipe-act{ touch-action:pan-y; }
 }
-.row-swipe-host{ position:relative; }
-.row-swipe-row{ position:relative; z-index:1; background:var(--kptu-surface); transition:transform .18s ease; }
+/* FIX-노트폴드목록: 밀린 줄은 자기 목록 칸 안에서만 보인다 — 두 칸 화면(폴드 펼침·PC)에서 왼쪽으로 밀린 줄이 옆 칸(폴더 나무)을 덮지 않게.
+   clip은 스크롤 칸을 만들지 않아 머리 줄 틀 고정(sticky)과 세로 넘침은 그대로다. */
+.row-swipe-host{ position:relative; overflow-x:clip; }
+/* ROW-밀기칸작게(2026-11-29 사용자 "밀기 메뉴 A안", docs/design/approved/row-swipe-compact.md): 줄은 옆으로 통째 밀려 나가지 않고 폭이 줄어든다 —
+   제목 칸은 남은 폭에서 말줄임으로 남고, 날짜·첨부 같은 오른쪽 작은 칸이 먼저 줄어들거나 가려진다. 밀린 동안 줄 높이는 그대로(칸 높이 = 줄 높이).
+   폭·높이는 row-swipe.js paint 한 곳이 정한다(밀기 전 줄 폭 − 민 거리). 오른쪽 밀기는 같은 폭 줄이기 + 왼쪽 띄우기. */
+.row-swipe-row{ position:relative; z-index:1; background:var(--kptu-surface); transition:transform .18s ease, width .18s ease; }
+.row-swipe-row.is-squeezed{ overflow:hidden; }
+/* 밀린 줄 안은 줄 수가 늘지 않는다(검증 판정 2026-11-29: 두 줄 줄의 아랫줄 단추 묶음이 세 번째 줄로 감겨 줄 경계에서 반쯤 잘렸다).
+   높이는 밀기 전 그대로 묶여 있으므로, 안쪽은 감기지 않고 한 줄씩 유지한다 — 넘치는 것은 줄 오른쪽 끝에서 가려지고(위 overflow),
+   글 줄(p·제목)은 남은 폭에서 말줄임(…). 목록마다 따로 두지 않고 이 부품 한 곳에서(row-swipe.js paint가 is-squeezed를 붙이고 뗀다).
+   목록마다 글 단추에 white-space:normal 같은 더 센 규칙이 있어(예: .nbx .row-act.nbx-body-btn) 밀린 동안만 !important로 이긴다(손을 떼고 닫으면 is-squeezed가 빠져 원래대로). */
+.row-swipe-row.is-squeezed *{ flex-wrap:nowrap !important; white-space:nowrap !important; }
+.row-swipe-row.is-squeezed :is(p,h1,h2,h3,h4,h5,h6){ overflow:hidden; text-overflow:ellipsis; }
 .row-swipe-row.is-drag{ transition:none; }
-.row-swipe-acts{ position:absolute; z-index:0; left:0; right:0; display:flex; justify-content:space-between; overflow:hidden; list-style:none; margin:0; padding:0; }
+.row-swipe-acts{ position:absolute; z-index:0; left:0; right:0; display:flex; justify-content:space-between; overflow:hidden; list-style:none; margin:0; padding:0; background:var(--kptu-surface); }
 .row-swipe-ends{ display:flex; height:100%; margin-left:auto; }
-.row-swipe-act{ --rs-c:var(--kptu-muted); display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2px; width:64px; min-width:64px; min-height:0; height:100%; margin:0; padding:0 4px; border:0; border-radius:0;
-  background:color-mix(in srgb, var(--rs-c) 22%, var(--kptu-surface)); color:var(--rs-c); font:inherit; font-size:11px; line-height:1.2; cursor:pointer; }
+/* 칸 = 그림만(이름은 aria-label·title). 44px 폭, 높이는 줄 높이 그대로. 테두리 상자·둥근 단추·바탕색 없이 칸 사이 가는 구분선만.
+   그림은 흐린 글자색, [삭제](위험 칸)만 위험 색. 화면마다 있는 넓은 단추 규칙(예: 노트 화면 #basketView button)은 basket.css에서 이 칸을 뺐다. */
+.row-swipe-act{ --rs-c:var(--kptu-muted); display:flex; align-items:center; justify-content:center; width:var(--rs-cell,44px); min-width:var(--rs-cell,44px); min-height:0; height:100%; margin:0; padding:0; border:0; border-radius:0; box-shadow:none;
+  border-left:var(--ds-line-width,.5px) solid var(--ds-line,var(--kptu-border)); background:transparent; color:var(--rs-c); font:inherit; cursor:pointer; }
+.row-swipe-start{ border-left:0; border-right:var(--ds-line-width,.5px) solid var(--ds-line,var(--kptu-border)); }
 .row-swipe-ic{ display:inline-flex; width:18px; height:18px; }
 .row-swipe-ic:empty{ display:none; }
 .row-swipe-ic svg{ display:block; width:18px; height:18px; }
-/* 칸 글자는 한 줄. 칸 폭(64px)보다 긴 이름(예: '보고할 일정')만 띄어쓰기 자리에서 두 줄로 접는다(낱말 안에서는 끊지 않음). */
-.row-swipe-tx{ max-width:100%; white-space:normal; word-break:keep-all; overflow-wrap:normal; text-align:center; }
 .row-swipe-acts[data-side="start"] > .row-swipe-ends,.row-swipe-acts[data-side="end"] > .row-swipe-start{ visibility:hidden; }
+/* 칸 색은 둘뿐: 흐린 글자색(모든 칸) · 위험 색(삭제). 옛 톤 이름(info·move·pick …)은 목록이 그대로 넘겨도 흐린 색으로 그린다. */
 .row-swipe-tone-danger{ --rs-c:var(--kptu-danger); }
-.row-swipe-tone-info{ --rs-c:var(--kptu-info); }
-.row-swipe-tone-muted,.row-swipe-tone-share{ --rs-c:var(--kptu-muted); }
-.row-swipe-tone-warning,.row-swipe-tone-pick{ --rs-c:var(--kptu-warning); }
-.row-swipe-tone-move{ --rs-c:var(--ds-project-purple); }
 .row-swipe-act:focus-visible{ outline:2px solid var(--kptu-info); outline-offset:-2px; }
 @media(prefers-reduced-motion:reduce){ .row-swipe-row{ transition:none; } }
 /* 여러 개 고르기 막대(오른쪽 밀기, S70-64): 모양은 공용 고르기 막대(base-ui.css .kptu-selbar — [✕] 'n개 선택됨' · [전체 선택] · … · [삭제] 맨 끝, 한 줄).
    여기서는 목록 위에 붙어 따라오는 자리만 정한다(하단바·하단 칩과 겹치지 않게 위쪽). 단추 모양은 base-ui.css 한 곳(앱 화면 밖 창 — 사업 관리 휴지통 창 — 도 같은 규칙). */
 .row-swipe-pickbar:not([hidden]){ position:sticky; top:var(--kptu-stick-top,0px); z-index:3; margin:2px 0 4px; }
 [data-row-picking] [data-row-swipe-act]{ display:none; }
+/* HOME-읽을거리평가(사용자 2026-11-28 07:04): 평가 칸 하나 = 위 [좋아요]·아래 [별로예요] 두 단추를 포갠 칸(그림만, 테두리 없음).
+   누른 단추는 그림을 채우고 바탕을 조금 더 진하게(aria-pressed) — 다시 열어도 서버 값 그대로 보인다. 폭은 다른 칸과 같은 한 칸. */
+.row-swipe-pair{ display:flex; flex-direction:column; width:var(--rs-cell,44px); min-width:var(--rs-cell,44px); height:100%; border-left:var(--ds-line-width,.5px) solid var(--ds-line,var(--kptu-border)); }
+.row-swipe-pair > .row-swipe-half{ flex:1 1 50%; width:100% !important; min-width:0; height:auto; border-left:0; }
+.row-swipe-pair > .row-swipe-half + .row-swipe-half{ border-top:var(--ds-line-width,.5px) solid var(--ds-line,var(--kptu-border)); }
+.row-swipe-half[aria-pressed="true"]{ --rs-c:var(--kptu-info); }
+.row-swipe-half[aria-pressed="true"] svg :is(path){ fill:currentColor; }

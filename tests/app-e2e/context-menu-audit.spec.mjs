@@ -228,7 +228,7 @@ const SPOTS = {
     { name: '조직 기록 입력 칸', sel: '#teamView textarea', want: 'browser' },
   ],
   // BIZ-머리한줄(S71-23): 첫 줄(PC 화면 안 #reportTop)은 ⋯ 대신 [+](data-ctx-screen-item '추가') — 빈 곳 우클릭은 그 단추 메뉴.
-  '사업 관리': [{ name: '사업 관리 머리 줄', sel: '#reportTop', want: 'app', labels: ['추가'], at: 300 }],
+  '사업 관리': [{ name: '사업 관리 머리 줄', sel: '#reportTop', want: 'app', labels: ['추가'], at: 700 }],
   // S71-30 BRIEF-머리한줄: 목록 머리 줄(제목)은 없고 화면 ⋯는 맨 위 줄 — 빈 곳 우클릭 = 그 ⋯ 메뉴.
   '브리핑 룸': [{ name: '브리핑 룸 빈 곳', sel: '#briefView [data-br-list]', want: 'app' }],
   '텔레그램 소식': [{ name: '텔레그램 머리 줄', sel: '#telegramView .feed-head-sub', want: 'app' }],
@@ -308,8 +308,8 @@ test('S70-28 전수 1280: 자료실 화면', async ({ page }, testInfo) => {
   await instrument(page);
   await bootLibrary(page, W, { folders: [libFolder('fa', 'top-a', { name: '가상 폴더' })], items: [{ document_id: 'a-1', folder_id: 'fa' }], group: '폴더' });
   await census(page, '자료실', '#libraryView', testInfo);
-  await expectSpot(page, { name: '자료실 자료 줄', sel: '#libraryView article.lu-row', want: 'app' });
-  await expectSpot(page, { name: '자료실 검색 칸(맨 위 칸)', sel: '#gsTopInput[data-screen-find="library"]', want: 'browser' });
+  await expectSpot(page, { name: '업무 자료 자료 줄', sel: '#libraryView article.lu-row', want: 'app' });
+  await expectSpot(page, { name: '업무 자료 검색 칸(맨 위 칸)', sel: '#gsTopInput[data-screen-find="library"]', want: 'browser' });
 });
 
 test('S70-28 전수 1280: 통화 화면', async ({ page }, testInfo) => {

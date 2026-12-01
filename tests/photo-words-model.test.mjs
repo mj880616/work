@@ -1,0 +1,83 @@
+// S73-129 PHOTO-찾는말 ③: 찾는 말 칩 규칙(photo-words-model.mjs)·서버 찾기 물음(photo-find-query.mjs). 가짜 낱말·가짜 열쇠만.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {tidyWord, splitWords, wordTarget, chipsOf, planAdd, planRemove, planRestore, planEdit, chipName, ME_MAX} from '../app/photo-words-model.mjs';
+import {findWords, findQueries, mergeFound, keysBySource, foundText, FIND_LIMIT} from '../app/photo-find-query.mjs';
+
+const row = (id, word, origin = 'me', extra = {}) => ({id, word, origin, hidden_at: null, created_at: `2026-11-30T00:00:0${id.slice(-1)}Z`, ...extra});
+
+test('낱말 다듬기·나누기: 빈칸·쉼표로 여럿, 겹침 하나, 30자 넘으면 빠짐', () => {
+  assert.equal(tidyWord('  가짜\t말 '), '가짜 말');
+  assert.equal(tidyWord('가'.repeat(31)), '');
+  assert.deepEqual(splitWords('가짜1, 가짜2  가짜1,,가짜3'), ['가짜1', '가짜2', '가짜3']);
+  assert.deepEqual(splitWords('가'.repeat(31) + ' 가짜'), ['가짜']);
+});
+
+test('사진 → (출처, 열쇠): 앨범·별표와 같은 쌍, 모르는 출처는 없음', () => {
+  assert.deepEqual(wordTarget({source: 'phone', key: 'ms:12', day: '2026-11-30'}), {source: 'phone', key: 'ms:12', day: '2026-11-30'});
+  assert.deepEqual(wordTarget({source: 'gdrive', key: 'gd:AB', day: ''}), {source: 'gdrive', key: 'gd:AB', day: null});
+  assert.equal(wordTarget({source: 'kept', key: 'x'}), null);
+  assert.equal(wordTarget({source: 'onedrive', key: ''}), null);
+});
+
+test('보이는 칩: 숨긴 자동 말 빠짐, 자동 먼저 그 뒤 내 말', () => {
+  const rows = [row('w3', '가짜C'), row('w1', '가짜A', 'auto'), row('w2', '가짜B', 'auto', {hidden_at: '2026-11-30T01:00:00Z'})];
+  assert.deepEqual(chipsOf(rows).map(r => r.word), ['가짜A', '가짜C']);
+  assert.equal(chipName(rows[1]), '자동 찾는 말 가짜A');
+  assert.equal(chipName(rows[0]), '찾는 말 가짜C');
+});
+
+test('더하기: 보이는 같은 말은 그대로, 숨긴 자동 말은 내 말로 되살림, 아니면 새 줄', () => {
+  const rows = [row('w1', '가짜A', 'auto'), row('w2', '가짜B', 'auto', {hidden_at: 'x'})];
+  assert.deepEqual(planAdd(rows, '가짜a'), {op: 'none', why: 'have'});
+  assert.deepEqual(planAdd(rows, '가짜B'), {op: 'revive', id: 'w2', word: '가짜B'});
+  assert.deepEqual(planAdd(rows, ' 가짜C '), {op: 'insert', word: '가짜C'});
+  assert.deepEqual(planAdd(rows, '   '), {op: 'none', why: 'empty'});
+  const full = Array.from({length: ME_MAX}, (_, i) => row(`m${i}`, `가짜${i}`));
+  assert.deepEqual(planAdd(full, '가짜새'), {op: 'none', why: 'full'});
+});
+
+test('삭제: 자동 말은 숨김(다시 안 붙게 줄은 남김), 내 말은 줄 삭제, 되돌리기는 반대', () => {
+  const auto = row('w1', '가짜A', 'auto'), me = row('w2', '가짜B');
+  assert.deepEqual(planRemove(auto), {op: 'hide', id: 'w1'});
+  assert.deepEqual(planRemove(me), {op: 'delete', id: 'w2'});
+  assert.deepEqual(planRestore(auto, planRemove(auto)), {op: 'unhide', id: 'w1'});
+  assert.deepEqual(planRestore(me, planRemove(me)), {op: 'insert', word: '가짜B'});
+});
+
+test('수정: 자동 말 = 숨김 + 새 내 말, 내 말 = 낱말 바꾸기, 이미 있는 말이면 이 줄 지우고 있는 말 살림', () => {
+  const rows = [row('w1', '가짜A', 'auto'), row('w2', '가짜B'), row('w3', '가짜C', 'auto', {hidden_at: 'x'})];
+  assert.deepEqual(planEdit(rows, rows[0], '가짜D'), [{op: 'hide', id: 'w1'}, {op: 'insert', word: '가짜D'}]);
+  assert.deepEqual(planEdit(rows, rows[1], '가짜E'), [{op: 'rename', id: 'w2', word: '가짜E'}]);
+  assert.deepEqual(planEdit(rows, rows[1], '가짜C'), [{op: 'delete', id: 'w2'}, {op: 'revive', id: 'w3', word: '가짜C'}]);
+  assert.deepEqual(planEdit(rows, rows[1], '가짜A'), [{op: 'delete', id: 'w2'}]); // 이미 보이는 말
+  assert.deepEqual(planEdit(rows, rows[1], '가짜B'), []);
+  assert.deepEqual(planEdit(rows, rows[1], '  '), []);
+});
+
+test('서버 찾기 물음: 친 글 하나 + 비슷한 말마다 하나, 기간은 모두에, 낱말 10개·30자까지', () => {
+  assert.deepEqual(findWords('가짜1  가짜2 가짜1'), ['가짜1', '가짜2']);
+  assert.equal(findWords(Array.from({length: 12}, (_, i) => `가짜${i}`).join(' ')).length, 10);
+  assert.equal([...findWords('가'.repeat(40))[0]].length, 30);
+  const qs = findQueries('가짜1', {also: ['가짜2', '가짜1', ''], period: {from: '2026-12-01', to: '2026-01-01'}});
+  assert.deepEqual(qs, [
+    {p_from: '2026-01-01', p_to: '2026-12-01', p_limit: FIND_LIMIT, p_words: ['가짜1']},
+    {p_from: '2026-01-01', p_to: '2026-12-01', p_limit: FIND_LIMIT, p_words: ['가짜2']},
+  ]);
+  assert.deepEqual(findQueries('   '), []);
+  assert.deepEqual(findQueries('가짜', {period: {from: 'nope'}})[0], {p_from: null, p_to: null, p_limit: FIND_LIMIT, p_words: ['가짜']});
+});
+
+test('답 합치기: 같은 사진 한 번, 최신순, 모르는 출처 빠짐, 상한·more', () => {
+  const m = mergeFound([
+    {items: [{s: 'phone', k: 'ms:1', d: '2026-01-01', w: 'word'}, {s: 'onedrive', k: 'O1', d: '2026-03-01', w: 'album'}], more: false},
+    {items: [{s: 'phone', k: 'ms:1', d: '2026-01-01', w: 'word'}, {s: 'x', k: 'y'}, {s: 'gdrive', k: 'gd:A', d: null}], more: true},
+    null,
+  ]);
+  assert.deepEqual(m.list.map(x => `${x.source}:${x.key}:${x.why}`), ['onedrive:O1:album', 'phone:ms:1:word', 'gdrive:gd:A:word']);
+  assert.equal(m.more, true);
+  assert.deepEqual(keysBySource(m.list), {phone: ['1'], onedrive: ['O1'], gdrive: ['gd:A']});
+  assert.equal(mergeFound([{items: [{s: 'phone', k: 'ms:1'}, {s: 'phone', k: 'ms:2'}]}], {limit: 1}).more, true);
+  assert.equal(foundText(3, false), '찾은 사진 3장');
+  assert.match(foundText(2000, true), /최근 2000장까지만/);
+});

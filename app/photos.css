@@ -96,10 +96,18 @@
 #appView #photosView .photos-top{ display:flex; align-items:center; gap:6px; margin:4px 0; }
 /* PHOTO-연도막대겹침(S49-45): 막대는 보기 칩·출처 버튼 줄 아래(top은 photos.js가 줄 바닥에 맞춤)부터. 누르는 폭 44px·손잡이 높이 44px(눈에 보이는 것은 가늘게).
    평소엔 감춰져 있다가 스크롤·끌기·(PC) 마우스를 대면 나타난다. 감췄을 땐 터치를 받지 않아 사진 누르기·꾹 누르기와 겹치지 않는다. */
-#appView #photosView .photos-rail{ position:fixed; right:0; z-index:4; top:calc(var(--kptu-topbar-height,56px) + 72px); bottom:calc(var(--kptu-mobile-tab-height,0px) + env(safe-area-inset-bottom) + 16px); width:44px; touch-action:none; cursor:ns-resize; opacity:0; pointer-events:none; transition:opacity .2s; -webkit-tap-highlight-color:transparent; user-select:none; }
-#appView #photosView .photos-rail.is-awake,#appView #photosView .photos-rail:focus-visible{ opacity:1; pointer-events:auto; }
-@media (hover:hover) and (pointer:fine){ #appView #photosView .photos-rail{ width:16px; pointer-events:auto; } #appView #photosView .photos-rail.is-awake,#appView #photosView .photos-rail:focus-visible{ width:44px; } }
+#appView #photosView .photos-rail{ position:fixed; right:0; z-index:4; top:calc(var(--kptu-topbar-height,56px) + 72px); bottom:calc(var(--kptu-mobile-tab-height,0px) + env(safe-area-inset-bottom) + 16px); width:var(--photos-rail-grab,64px); touch-action:none; cursor:ns-resize; opacity:0; pointer-events:none; transition:opacity .2s; -webkit-tap-highlight-color:transparent; user-select:none; }
+#appView #photosView .photos-rail.is-awake,#appView #photosView .photos-rail:focus-visible{ opacity:1; }
+@media (hover:hover) and (pointer:fine){ #appView #photosView .photos-rail{ width:16px; } #appView #photosView .photos-rail.is-awake,#appView #photosView .photos-rail:focus-visible{ width:var(--photos-rail-grab,64px); } }
 #appView #photosView .photos-rail[hidden]{ display:none; }
+/* PHOTO-손잡이잡기넓힘·S73-128 PHOTO-막대누르기통과(표준 J3·J4): 막대 자체(빈 곳·연도 글자)는 누르기를 받지 않는다(위 pointer-events:none — 아래 사진이 열린다).
+   깨어 있을 때 손잡이만 받는다: 보이는 모양은 그대로(2px 선·8px 손잡이), 누르는 영역은 왼쪽 64px(막대 폭)·위아래 12px 더(::before). 말풍선·가로 줄도 같은 끌기로 잡힌다. */
+#appView #photosView .photos-rail:is(.is-awake,:focus-visible) .photos-rail-thumb{ pointer-events:auto; touch-action:none; cursor:ns-resize; }
+#appView #photosView .photos-rail-thumb::before{ content:""; position:absolute; top:-12px; bottom:-12px; right:0; left:0; }
+#appView #photosView .photos-rail.is-awake .photos-rail-bubble{ pointer-events:auto; touch-action:none; cursor:ns-resize; }
+#appView #photosView .photos-rail.is-awake .photos-rail-bubble::before{ content:""; position:absolute; inset:-10px -6px; }
+#appView #photosView .photos-rail.is-awake .photos-rail-mark{ pointer-events:auto; touch-action:none; cursor:ns-resize; }
+#appView #photosView .photos-rail.is-awake .photos-rail-mark::before{ content:""; position:absolute; inset:-10px 0; }
 #appView #photosView .photos-rail::before{ content:""; position:absolute; top:0; bottom:0; right:8px; width:2px; border-radius:1px; background:var(--ds-line); }
 #appView #photosView .photos-rail-thumb{ position:absolute; right:0; left:0; height:44px; }
 #appView #photosView .photos-rail-thumb::after{ content:""; position:absolute; right:3px; top:6px; bottom:6px; width:8px; border-radius:4px; background:var(--kptu-muted); opacity:.7; transition:background .15s,opacity .15s; }
@@ -223,6 +231,24 @@
 .photo-info-dialog .pi-foot{justify-content:space-between;border-top:1px solid var(--kptu-border)}
 .photo-info-dialog .pi-foot .status{margin:0;font-size:12px;flex:1;min-width:0}
 @media (max-width:760px){.photo-info-dialog{margin:12px auto auto}}
+/* S73-129 PHOTO-찾는말 ③ 시안 A(docs/design/approved/photo-search-index.md): 정보 수정 창 맨 위 '찾는 말' 칩 줄. 자동 말 = 점선 테두리 + 작은 '자동', 내 말 = 색 채운 칩. 줄바꿈. */
+.photo-info-dialog .pi-words{display:flex;flex-direction:column;gap:4px;padding:4px 0 6px;border-bottom:1px solid var(--kptu-border)}
+.photo-info-dialog .pi-words[hidden]{display:none}
+.photo-info-dialog .pi-words-lab{margin:0;font-size:var(--ds-text-meta);font-weight:var(--ds-weight-regular);color:var(--kptu-muted)}
+.photo-info-dialog .pi-chips{display:flex;flex-wrap:wrap;align-items:center;gap:var(--ds-chip-row-gap)}
+.photo-info-dialog .pi-chip{display:inline-flex;align-items:center;height:var(--ds-chip-row-height);border-radius:var(--ds-chip-radius);font-size:var(--ds-text-meta);overflow:hidden}
+.photo-info-dialog .pi-chip.me{background:var(--kptu-primary-soft);border:1px solid color-mix(in srgb,var(--kptu-primary) 35%,transparent);color:var(--kptu-primary-ink,var(--kptu-ink))}
+.photo-info-dialog .pi-chip.auto{background:transparent;border:1px dashed color-mix(in srgb,var(--kptu-primary) 45%,transparent);color:var(--kptu-ink)}
+/* 칩 안 단추는 공용 ⑥ 아이콘 단추(선·바탕 없음). 높이는 칩(span)이 정하고 넘치는 위아래는 칩이 자른다(글자는 가운데). */
+.photo-info-dialog .pi-chips .icon-btn{width:auto;display:inline-flex;align-items:center;padding:0 2px;font-size:var(--ds-text-meta);color:inherit;cursor:pointer}
+.photo-info-dialog .pi-chip .pi-chip-word{padding-left:var(--ds-chip-row-pad-x)}
+.photo-info-dialog .pi-chip .pi-chip-word:only-child{padding-right:var(--ds-chip-row-pad-x)}
+.photo-info-dialog .pi-chip .pi-chip-word em{font-style:normal;font-size:var(--ds-text-meta);color:var(--kptu-muted);margin-right:3px;opacity:.85}
+.photo-info-dialog .pi-chip .pi-chip-x{padding-right:var(--ds-chip-row-pad-x);color:var(--kptu-muted)}
+.photo-info-dialog .pi-chips .pi-chip-add{padding:0 4px;color:var(--kptu-primary-text,var(--kptu-primary))}
+.photo-info-dialog .pi-chip-input{font-size:var(--ds-text-meta);min-height:var(--ds-chip-row-height);padding:0 var(--ds-chip-row-pad-x);border:1px solid var(--kptu-primary);border-radius:var(--ds-chip-radius);background:var(--kptu-surface);color:var(--kptu-ink);width:9em;max-width:100%}
+.photo-info-dialog .pi-words-hint{margin:0;font-size:var(--ds-text-meta);color:var(--kptu-muted)}
+.photo-info-dialog .pi-words-hint:empty{display:none}
 
 /* PHOTO-연월이동(S49-5, 명진 결정 A+B 둘 다): A 오른쪽 막대 연도 눈금, B [연·월·일] 보기 단계 줄과 월·연 칸. */
 #appView #photosView .photos-rail-year{ position:absolute; right:16px; margin-top:-6px; padding:0 3px; border-radius:3px; font-size:10px; line-height:12px; color:var(--kptu-ink); background:color-mix(in srgb,var(--kptu-surface) 78%,transparent); font-variant-numeric:tabular-nums; pointer-events:none; }
@@ -272,6 +298,16 @@
 #appView #photosView .photos-fx-boxes.is-cards .photos-fx-card > .photos-fx-sw{ position:absolute; right:3px; bottom:0; height:36px; }
 #appView #photosView .photos-fx-boxes.is-cards .photos-fx-newcard{ display:grid; box-sizing:border-box; min-width:0; min-height:72px; border:1px dashed var(--ds-line); border-radius:var(--kptu-radius-md,10px); overflow:hidden; }
 #appView #photosView .photos-fx-boxes.is-cards .photos-fx-newcard > .photos-fx-new{ align-items:center; justify-content:center; width:100%; margin:0; }
+/* PHOTO-폰폴더나무 검증(1129): 펼친 카드의 안(하위 폴더·처음 몇 장·'n장 더 보기')은 카드 줄 바로 아래 한 판 — 펼친 카드와 같은 테두리, 위 꼭지가 그 카드 칸(fx-col-n)을 가리킨다.
+   판 안 줄 사이는 칸 간격을 지워 한 덩어리로. 첫 줄이 처음 몇 장 줄(평소 overflow:hidden)이어도 꼭지가 보이게 첫 줄만 넘침 보임(그림은 5장이라 넘치지 않음). 원드라이브·폰 공통(photos.js fxCardJoin). */
+#appView #photosView .photos-fx-boxes.is-cards .ft-box-body > .photos-fx-kid{ --fx-line:var(--kptu-primary); position:relative; margin-top:-8px; border-left:1px solid var(--fx-line); border-right:1px solid var(--fx-line); background:color-mix(in srgb,var(--kptu-primary) 5%,var(--kptu-surface)); }
+#appView #photosView .photos-fx-boxes.is-cards .ft-box-body > .photos-fx-kid.fx-kid-first{ margin-top:0; border-top:1px solid var(--fx-line); border-top-left-radius:var(--kptu-radius-md,10px); border-top-right-radius:var(--kptu-radius-md,10px); overflow:visible; }
+#appView #photosView .photos-fx-boxes.is-cards .ft-box-body > .photos-fx-kid.fx-kid-last{ border-bottom:1px solid var(--fx-line); border-bottom-left-radius:var(--kptu-radius-md,10px); border-bottom-right-radius:var(--kptu-radius-md,10px); }
+#appView #photosView .photos-fx-boxes.is-cards .ft-box-body > .photos-fx-kid.fx-kid-first::before{ content:""; position:absolute; top:-7px; left:calc((100% - 24px) / 4 * (var(--fx-col) + .5) + 8px * var(--fx-col) - 6px); width:12px; height:12px; box-sizing:border-box; border-left:1px solid var(--fx-line); border-top:1px solid var(--fx-line); background:inherit; transform:rotate(45deg); pointer-events:none; }
+#appView #photosView .photos-fx-kid.fx-col-0{ --fx-col:0; }
+#appView #photosView .photos-fx-kid.fx-col-1{ --fx-col:1; }
+#appView #photosView .photos-fx-kid.fx-col-2{ --fx-col:2; }
+#appView #photosView .photos-fx-kid.fx-col-3{ --fx-col:3; }
 #appView #photosView .photos-fx-boxes.is-cards .ft-box-body > .ft-trash{ margin:0 -8px -8px; }
 /* S51-24 '그 폴더만'(폰·폴드) = 나무와 같은 상자(folder-tree.css ft-focus): 그 폴더 줄이 상자 머리(열린 폴더 그림 + 굵은 이름 · 장수 · 스위치), 안은 하위 폴더·격자. */
 #appView #photosView .photos-fx-focus .photos-fx-here{ min-height:40px; margin:0; padding:0 12px 2px; font-size:var(--ds-compact-text,13px); }

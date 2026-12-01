@@ -6,6 +6,7 @@
 //   받는 대로 보내며 크기·해시를 맞춘 뒤에만 원본을 휴지통으로). 쓰기 결과는 같은 요청 안에서 색인에 반영하고 바뀐 줄을 돌려준다.
 //   copy(FILES-통합 2-①: 1개씩, 같은 클라우드는 파일·폴더째, 클라우드 사이는 파일만 across와 같은 길, 원본은 그대로).
 //   untrash(S69-62: 구글 휴지통의 내 파일을 되살리기 trashed:false, confirm:true).
+//   purge(FILES-휴지통영구삭제: 구글 휴지통의 내 파일을 영구 삭제, confirm:true, 1~100개, 줄마다 구글에 휴지통·내 것·내 드라이브·canDelete를 다시 확인한 것만).
 //   같은 이름은 덮어쓰지 않고 번호를 붙인다(H-3: copy·across는 늘, move는 numbered:true일 때). 자동·예약 쓰기는 없다(사람이 누른 요청만).
 // 문(모두 서버에서, 매 요청): ① 로그인(Auth) ② 그 사람이 작업공간 owner(owner 행 정확히 1개)
 //   ③ (구글) 그 작업공간의 Drive 연결(app_drive_connections 그 행)의 갱신 토큰만 ④ (원드라이브) 그 작업공간의 app_onedrive_connections 행.
@@ -15,7 +16,8 @@
 // 새 OAuth 범위 없음: 원드라이브는 이미 받은 Files.ReadWrite(onedrive-photos/graph.ts SCOPE, .All 섞이면 거절), 구글은 연결 때 받은 drive
 //   (drive.file만 받은 연결은 gd_scope_missing → 화면 '[Drive 다시 연결]').
 // 1단계는 내 드라이브만(F6): 구글은 ownedByMe 파일만, 공유 드라이브·'공유 문서함'은 넣지 않는다. 원드라이브는 /me/drive만.
-// 함수에 없는 것(시험이 문자열로 막음): 영구 삭제, 휴지통 비우기, 공유 링크·권한 만들기, 소유자 바꾸기.
+// 함수에 없는 것(시험이 문자열로 막음): 휴지통 비우기, 휴지통 밖 파일의 영구 삭제, 원드라이브 영구 삭제, 공유 링크·권한 만들기, 소유자 바꾸기.
+//   영구 삭제는 purge 한 곳의 구글 DELETE뿐이고 그 앞에서 휴지통에 있는 내 파일인지 구글에 다시 묻는다(시험이 막음).
 // 토큰·임시 받기 주소는 service role로만 읽고 응답·로그에 싣지 않는다. 파일 본문은 저장하지 않는다(중계만).
 import { isDelegatedToken } from "../_shared/delegated-token-guard.mjs";
 import { GRAPH, normalizeScopes, safeDownloadUrl, SCOPE as OD_SCOPE, scopeAllowed, validItemId } from "../onedrive-photos/graph.ts";
@@ -26,7 +28,7 @@ import {
   ACTIVE as JOB_ACTIVE, BIG_BYTES, BIG_MAX_BYTES, JOB_ADD_MAX, JOB_COLUMNS, JOB_LIST_HOURS, JOB_LIST_MAX, JOB_STEP_MS, LEASE_MS, MAX_ATTEMPTS,
   TICK_HEADER, TICK_TTL_MS, gdOffset, jobCode, jobView, needsKick, nextRange, odOffset, parseAdd, parseIds, rangeOk, tickCheck, tickSign,
   CRON_HEADER, CRON_SCAN_MAX, CRON_WS_MAX, CRON_SECRET_NAME, FOREIGN_SECRET_HEADERS, cronSecretMatches, isUuid,
-  DEVICE_CHUNK, DEVICE_STALE_MS, deviceStale, parseDeviceRef, parseStar, parseUpload,
+  DEVICE_CHUNK, DEVICE_STALE_MS, deviceStale, parseDeviceRef, parseStar, parseUpload, JOB_CANCELLED, CANCELABLE,
 } from "./jobs.mjs";
 import { WEB2_ORIGINS } from "../_shared/web-cors.ts";
 
@@ -190,6 +192,9 @@ export function servedType(raw: string | null): { type: string; inline: boolean 
 // ---- 쓰기 규칙(S48-45) ----
 // 같은 클라우드 안 옮기기·휴지통은 한 번에 200개까지(설계 3절). 클라우드 사이는 1개·200MB까지(F8).
 export const WRITE_MAX = 200;
+// 구글 휴지통 영구 삭제(FILES-휴지통영구삭제)는 한 번에 100개까지(휴지통 목록 한 쪽 크기와 같음). 화면은 100개씩 나눠 부른다.
+export const PURGE_MAX = 100;
+const PURGE_PICK_FIELDS = "id,trashed,ownedByMe,driveId,capabilities(canDelete)";
 export const ACROSS_MAX_BYTES = 200 * 1024 * 1024;
 // 이어 올리기 조각: 원드라이브는 320KiB, 구글은 256KiB의 배수여야 한다(10MiB = 둘 다의 배수).
 export const UPLOAD_CHUNK = 10 * 1024 * 1024;
@@ -796,7 +801,7 @@ export function createCloudFilesHandler(options: CloudFilesOptions) {
     return out;
   }
   // 그 클라우드 휴지통으로(F1). 원드라이브 DELETE /me/drive/items/{id}는 원드라이브 휴지통으로 간다(영구 삭제는 별도 동작이고 쓰지 않음).
-  //   구글은 trashed:true로만(구글 DELETE는 영구 삭제라 쓰지 않음).
+  //   구글은 trashed:true로만(구글 DELETE는 영구 삭제라 여기서는 쓰지 않음 — 영구 삭제는 purge에서 휴지통 확인 뒤에만).
   async function toTrash(source: Source, token: string, id: string) {
     if (source === "od") await cloudWrite("od_trash", token, `${GRAPH}/me/drive/items/${encodeURIComponent(id)}`, "DELETE");
     else await cloudWrite("gd_trash", token, `${DRIVE}/files/${encodeURIComponent(id)}?fields=id,trashed`, "PATCH", { trashed: true });
@@ -1459,6 +1464,21 @@ export function createCloudFilesHandler(options: CloudFilesOptions) {
     return m ? Number(m[1]) : null;
   }
 
+  // 작업표 줄 수(그 작업공간만). PostgREST count=exact, 본문 1행만. 세지 못하면 null(화면은 받은 줄로만 센다).
+  async function countJobs(ws: string, filter: string) {
+    const r = await call("db_jobs_count", `${SB}/rest/v1/${JOBS}?workspace_id=eq.${ws}${filter}&select=id&limit=1`, {
+      headers: { apikey: SERVICE, Authorization: `Bearer ${SERVICE}`, Accept: "application/json", Prefer: "count=exact" },
+    }).catch(() => null);
+    if (!r) return null;
+    await drop(r);
+    if (!r.ok) {
+      log("db_jobs_count_" + r.status);
+      return null;
+    }
+    const m = /\/(\d+)$/.exec(r.headers.get("content-range") || "");
+    return m ? Number(m[1]) : null;
+  }
+
   type Ctx = { workspaceId: string; userId: string; body: Record<string, unknown>; req: Request };
   const actions: Record<string, (c: Ctx) => Promise<Response>> = {
     // 맞춘 상태(두 출처). 클라우드를 부르지 않는다(연결 여부는 저장된 값만).
@@ -1839,6 +1859,30 @@ export function createCloudFilesHandler(options: CloudFilesOptions) {
       if (changed.length) await upsertRows("untrash_upsert", changed);
       return json({ ok: true, changed: changed.map(pickRow), removed: [], failed, left });
     },
+    // FILES-휴지통영구삭제(사용자 결정 2026-11-28 "1 서버에 길을 둬요"): 구글 드라이브 휴지통의 내 파일을 영구 삭제(1~100개, confirm:true).
+    //   화면이 보낸 id를 믿지 않고 줄마다 구글에 다시 묻는다: 지금 휴지통에 있고(trashed) 내 것이며(ownedByMe) 내 드라이브이고(driveId 없음 —
+    //   공유 드라이브 아님) 구글이 내가 지울 수 있다고 하는 것(capabilities.canDelete)만 DELETE /files/{id}. 하나라도 아니면 그 줄만 실패.
+    //   휴지통에 넣지 않은 파일은 이 길로 지울 수 없다(일반 [삭제]는 계속 trashed:true). 원드라이브는 길이 없다(웹 휴지통 안내 그대로).
+    //   기록에는 단계 이름·상태 숫자만 남긴다(파일 이름·id 없음). 휴지통 비우기(emptyTrash)는 두지 않는다 — 한 줄씩 확인한 것만 지운다.
+    async purge({ workspaceId: ws, body: b }) {
+      mustConfirm(b);
+      if (b.source !== "gd") throw new Fail(400, "source_invalid");
+      const ids = idList(b.ids, "gd");
+      if (!ids || ids.length > PURGE_MAX) throw new Fail(400, "ids_invalid");
+      const token = await gdToken(ws);
+      const done: string[] = [];
+      const { failed, left } = await eachLimited(ids, async (id) => {
+        const f = await cloudJson("gd_purge_pick", token, `${DRIVE}/files/${encodeURIComponent(id)}?fields=${PURGE_PICK_FIELDS}`);
+        if (f.id !== id || f.trashed !== true || f.ownedByMe !== true || f.driveId !== undefined) throw new Fail(404, "not_in_trash");
+        const caps = f.capabilities as Record<string, unknown> | undefined;
+        if (caps?.canDelete !== true) throw new Fail(403, "cannot_delete");
+        await cloudWrite("gd_purge", token, `${DRIVE}/files/${encodeURIComponent(id)}`, "DELETE");
+        done.push(id);
+      });
+      // 휴지통 줄은 보통 색인에 없지만(휴지통으로 보낼 때 뺌), 남아 있는 옛 줄이 있으면 함께 뺀다.
+      const removed = done.length ? await deleteTree(ws, "gd", done) : [];
+      return json({ ok: true, changed: [], removed: [...new Set([...done, ...removed])].map((id) => ({ source: "gd", id })), failed, left });
+    },
     // 클라우드 사이 옮기기(⑦, F8): 파일 1개, 200MB까지. 구글 문서류(받을 수 없는 것)·폴더는 안 됨.
     //   원본을 받는 대로 새 곳에 조각으로 보내고, 보낸 크기 = 원본 크기 = 새 파일 크기, 해시(원본 색인·새 파일이 주는 것)가 맞을 때만
     //   원본을 그 클라우드 휴지통으로 보낸다. 맞지 않으면 새로 만든 것을 휴지통으로 보내고 원본은 그대로 둔다.
@@ -1912,11 +1956,29 @@ export function createCloudFilesHandler(options: CloudFilesOptions) {
       if (jobs.some((j) => j.status === "queued")) await kickTick(ws);
       return json({ ok: true, jobs: jobs.map(jobView) });
     },
-    // 목록: 기다림·보내는 중·일시 정지 전부 + 하루 안에 끝난 것. 멈춘 실행이 있으면 다시 깨운다(화면이 열려 있는 동안).
+    // 목록: 기다림·보내는 중·일시 정지(오래된 것부터 JOB_LIST_MAX줄 — 지금 보내는 줄이 늘 들어가게) + 하루 안에 끝난 것(새것부터 JOB_LIST_MAX줄).
+    //   FILES-옮기기한도없앰 ②: 폴더째 보내기에 개수 한도가 없어 줄이 JOB_LIST_MAX를 넘을 수 있다. 그때는 이번 묶음(가장 오래된 열린 줄 뒤에 넣은 줄)의
+    //   전체·끝난 개수를 세어(batch) 함께 준다 — 화면 전송 줄 'n/전체'. 개수만(count=exact), 이름·내용은 세지 않는다.
+    //   멈춘 실행이 있으면 다시 깨운다(화면이 열려 있는 동안).
     async job_list({ workspaceId: ws }) {
       const since = new Date(now() - JOB_LIST_HOURS * 3600 * 1000).toISOString();
-      const list = await rows("job_list", `${JOBS}?workspace_id=eq.${ws}&or=(status.in.(queued,running,paused),created_at.gt.${since})` +
+      const open = await rows("job_list", `${JOBS}?workspace_id=eq.${ws}&status=in.(queued,running,paused)` +
+        `&select=${JOB_COLUMNS}&order=created_at.asc&limit=${JOB_LIST_MAX}`);
+      // 취소한 줄(건너뜀 + cancelled, FILES-전송취소)은 목록에 싣지 않는다 — 사람이 끝내고 목록에서 뺀 것.
+      const ended = await rows("job_list_ended", `${JOBS}?workspace_id=eq.${ws}&status=in.(done,failed,skipped)&created_at=gt.${since}` +
+        `&or=(error_code.is.null,error_code.neq.${JOB_CANCELLED})` +
         `&select=${JOB_COLUMNS}&order=created_at.desc&limit=${JOB_LIST_MAX}`);
+      const list = [...open, ...ended].sort((a, b) => String(b.created_at || "").localeCompare(String(a.created_at || "")));
+      let batch: { total: number; ended: number } | null = null;
+      if (open.length && (open.length >= JOB_LIST_MAX || ended.length >= JOB_LIST_MAX)) {
+        const first = open.map((r) => String(r.created_at || "")).filter(Boolean).sort()[0];
+        if (first) {
+          const at0 = encodeURIComponent(first);
+          const total = await countJobs(ws, `&created_at=gte.${at0}`);
+          const done = await countJobs(ws, `&created_at=gte.${at0}&status=in.(done,failed,skipped)`);
+          if (total != null && done != null) batch = { total, ended: done };
+        }
+      }
       // 기기 줄(올리기)이 보내는 중인데 오래 소식이 없으면 화면이 닫힌 것 → 일시 정지로(H-6). 다시 열어 같은 파일을 고르면 남은 조각부터.
       const stale = deviceStale(list, now());
       if (stale.length) {
@@ -1927,7 +1989,7 @@ export function createCloudFilesHandler(options: CloudFilesOptions) {
         for (const x of list) if (hit.has(x.id)) x.status = "paused";
       }
       if (needsKick(list, now())) await kickTick(ws);
-      return json({ ok: true, jobs: list.map(jobView) });
+      return json({ ok: true, jobs: list.map(jobView), ...(batch ? { batch } : {}) });
     },
     // 멈춤: 기다림·보내는 중 → 일시 정지. 보내는 중인 큰 파일은 조각 하나를 마친 뒤 멈춘다(받은 조각은 자리에 남아 이어 하기에 씀).
     async job_pause({ workspaceId: ws, body: b }) {
@@ -1949,6 +2011,36 @@ export function createCloudFilesHandler(options: CloudFilesOptions) {
       const jobs = Array.isArray(v) ? v as Record<string, unknown>[] : [];
       if (jobs.length) await kickTick(ws);
       return json({ ok: true, jobs: jobs.map(jobView) });
+    },
+    // 취소(FILES-전송취소): 멈춤·실패 줄만 끝낸다 — 상태 '건너뜀' + 까닭 cancelled(이미 있는 끝난 상태, 표 바꿈 없음).
+    //   끝난 줄은 서버 실행(runJobs)·예약 깨우기·이어 올리기(upload_resume·upload_done)가 다시 잡지 않고, job_list에도 싣지 않는다.
+    //   그 작업공간(로그인에서 정함)·그 사람이 만든 줄만 — 화면이 준 id는 그 안에서만 찾는다. 기기 줄(origin device)도 같은 길.
+    //   클라우드 사이 줄의 보내는 중·기다림은 바꾸지 않는다(먼저 [멈춤] — 서버 실행이 잡고 있을 수 있음). 이미 다 보낸 파일·원본은 건드리지 않는다(지우는 요청 없음).
+    //   이어 올리기 자리(app_cloud_job_uploads)는 지운다. 원드라이브 자리는 취소 요청(DELETE 자리 주소 — Graph 'Cancel the upload session')을
+    //   보내고, 구글은 자리 취소 길이 문서에 없어 보내지 않는다(끝내지 않은 자리는 파일이 되지 않고 기한(1주) 뒤 사라짐).
+    async job_cancel({ workspaceId: ws, userId, body: b }) {
+      mustConfirm(b);
+      const ids = parseIds(b);
+      if (!ids) throw new Fail(400, "jobs_invalid");
+      const end = { method: "PATCH", body: JSON.stringify({ status: "skipped", error_code: JOB_CANCELLED, lease_until: null, finished_at: at(), updated_at: at() }) };
+      const mine = `${jobsIn(ws, ids)}&created_by=eq.${encodeURIComponent(userId)}`;
+      const v = await db("job_cancel", `${mine}&status=in.(${CANCELABLE.join(",")})&select=id,dest_source`, end, "return=representation");
+      // 기기 줄은 그 기기 화면이 잇는다 — 다른 탭·닫힌 화면의 줄은 화면에 '멈춤'으로 보이지만(H-6) 서버에는 아직 보내는 중일 수 있어,
+      //   화면이 그 줄 id를 집어 보냈을 때만 함께 끝낸다(all:true는 멈춤·실패만 — 이 탭이 올리는 중인 줄은 그대로).
+      const d = ids.all ? [] : await db("job_cancel_device", `${mine}&origin=eq.device&status=in.(${JOB_ACTIVE.join(",")})&select=id,dest_source`, end, "return=representation");
+      const gone = [...(Array.isArray(v) ? v : []), ...(Array.isArray(d) ? d : [])] as Record<string, unknown>[];
+      for (let i = 0; i < gone.length; i += 100) {
+        const part = gone.slice(i, i + 100), dest = new Map(part.map((j) => [String(j.id), j.dest_source as Source]));
+        const slots = await rows("job_cancel_slots", `${UPLOADS}?job_id=${inList([...dest.keys()])}&select=job_id,upload_url`);
+        for (const s of slots) {
+          const url = dest.get(String(s.job_id)) === "od" ? safeUploadUrl("od", s.upload_url) : null;
+          if (!url) continue;
+          try { await drop(await call("od_up_cancel", url, { method: "DELETE" }, 15000)); } catch { /* 자리는 기한 뒤 사라짐 */ }
+        }
+        await db("job_cancel_drop", `${UPLOADS}?job_id=${inList([...dest.keys()])}`, { method: "DELETE" }, "return=minimal")
+          .catch(() => log("job_cancel_drop_failed"));
+      }
+      return json({ ok: true, cancelled: gone.map((j) => String(j.id)) });
     },
     // ---- 올리기(FILES-통합 2-④, S49-33): 기기 → 클라우드. 파일은 Edge를 거치지 않는다. ----
     // 열기: 받을 폴더(색인 안)·이름 규칙·크기(200MB 넘으면 big:true, 2GB까지)를 본 뒤 작업표 한 줄(origin device)을 만들고

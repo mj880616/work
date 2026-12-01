@@ -209,7 +209,7 @@ export function createPhoneRecorder(deps){
       view.files=r.files;view.step='';view.note='';view.state='saved';
       serverPending=serverPending.filter(s=>s.session_id!==sessionId);
       paint();
-      deps.notify?.(`자료실 '${r.folder}' 폴더에 저장했어요`);
+      deps.notify?.(`업무 자료 '${r.folder}' 폴더에 저장했어요`);
       void loadPending(true);
     }catch(e){
       fail(saveFailText(e,view.step),e?.code!=='no_recording');

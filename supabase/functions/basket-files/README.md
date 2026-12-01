@@ -11,6 +11,8 @@
 | `file` | 같은 키로 1~20개 파일. 빈 파일 거절, 파일당 104857600 bytes까지. |
 | `raw_text` | 새 메모에만 선택 입력, 20,000자까지, 수신된 공백·개행 보존. 파일만 저장 가능. |
 | `note_id` | 기존 메모에 추가할 때 UUID. 서버 owner workspace에 속한 메모만 조회·갱신. 기존 글·AI 설정은 보존. |
+| `dest` | 새 행에만 선택(PC-끌어놓기세칸): `forget`(잊지 말기 — 칸 없음과 같음, `kind` 기본값 `basket`) · `note`(새 노트 `kind=note`, 파일은 '노트 첨부'). 그 밖의 값·`note_id`·`place`와 함께 오면 400 `dest_invalid`. |
+| `title` | `dest=note`에만 선택. 한 줄 1~200자(아니면 400 `title_invalid`). 없으면 글 첫 줄(머리표 `#` 뺌) → 첫 파일 이름. |
 
 파일 이름은 `req.formData()` 대신 `../_shared/multipart.ts`가 읽는다(library-files·meeting-files·workspace-drive 업로드도 같은 모듈 사용)(Deno 기본 해석기는 따옴표 안의 `;`·`=`에서 이름을 자름).
 따옴표 문자열·`\"` 이스케이프·UTF-8 원문을 그대로 읽고, `filename*=UTF-8''…`가 올바르면 그것을 우선한다.
@@ -101,6 +103,20 @@ S69-98 NOTE-에버노트 ④(노트 사진 글자 읽기): OCR(`ocr-read`·`ocr-
 없으면 `drive_folder_missing` — OCR은 폴더를 만들지 않는다). 공유된 폴더면 `OCR_FOLDER_UNAVAILABLE`(409)로 쓰기 전에 거절한다.
 사진의 부모가 최상위 폴더이면(업데이트에서 옮겨 온 노트) 예전처럼 최상위에서 읽는다. 그 밖의 곳에 있는 사진은 기존 비공개 부모 검사가 거절한다.
 DB·JWT 정책(verify_jwt=false 유지, 코드 인증) 변경 없음.
+
+## 노트 첨부 새 자리(NOTE-첨부폴더) — 배포 대기
+
+사용자 결정(2026-11-28): 노트(`kind=note`)에 붙이는 새 파일은 **맨 위 앱 폴더**(`app_drive_settings.root_folder_id`, 새 사용자 이름 'WORK ON+',
+서버가 그 작업공간 것만 읽음) 바로 아래 **노트 첨부** 폴더에 올린다. 찾기·만들기는 `_shared/drive-upload.ts`의 `noteFilesFolder`
+(보드 사진 `boardPhotoFolder`와 같은 도우미 `appRootChildFolder` — 새 상태 저장소·새 DB 칸 없음)이고, 비공개 검사는 `ensurePrivateChildFolder` 그대로다.
+새 자리를 쓸 수 없으면(맨 위 앱 폴더를 모름·없음·휴지통·내 것 아님, 새 '노트 첨부'가 공유됨·공유 상태를 못 읽음) 예전 자리(바구니 안 **노트 첨부**)에 올리고,
+예전 자리도 공유돼 있으면 올리기 전에 409로 거절한다. 맨 위 앱 폴더는 여기서 만들지 않는다. 폴더는 저장된 행의 `kind`로만 정하고 요청 값은 읽지 않는다.
+Claude 첨부(`mcp-attach`)도 같은 `attachmentFolder`를 쓴다. 자료실 목록(`app_documents`)에는 넣지 않는다.
+이미 예전 자리에 있는 파일은 옮기지 않는다(옮기기는 화면 단추 없이 CC가 따로 — PR 댓글). 파일 id가 그대로라 어느 자리에 있든
+열기·사진 보기(`photo`, 폴더를 보지 않음)는 같고, OCR은 새 자리 → 예전 자리 → 보드 사진 → 바구니 맨 위 순서로 찾기만 한다.
+`note-delete`·사진 정리(`photo-prune`)는 예전처럼 바구니 맨 위 바로 아래 파일만 다루므로 두 자리의 노트 첨부를 지우지 않는다.
+검사: `tests/security/basket-files-note-top-folder.test.mjs`, `basket-ocr.test.mjs` 'note photo in the top app folder …',
+`basket-photo.test.mjs`·`basket-note-delete.test.mjs`·`basket-photo-prune.test.mjs`의 '노트 첨부' 두 자리 시험. DB·JWT 정책 변경 없음.
 
 ## 메모 삭제(note-delete) — 배포 대기
 
@@ -227,3 +243,11 @@ Drive에서 확인하고(내 것·휴지통 아님·폴더) 그 바로 아래 **
 업데이트·일기 행은 `place=board`여도 지금처럼 바구니 맨 위. 권한은 만들거나 지우지 않는다. 사진 글자 읽기(OCR)는 사진이 '노트 첨부'에 없을 때만
 '보드 사진'을 찾기만 해서(만들지 않음) 거기서 읽는다. 이미 올린 보드 사진은 옮기지 않는다. DB·JWT 정책(verify_jwt=false 유지, 코드 인증) 변경 없음.
 검사: `tests/security/basket-files-board-photo.test.mjs`, `tests/security/basket-ocr.test.mjs` 'board photo …'.
+
+## 보드에서 올린 파일 폴더(BOARD-파일바로) — 배포 대기
+
+노트 보드에 끌어 놓거나 [파일] › [기기에서 올리기]로 넣는 사진 아닌 파일은 화면이 `place=board_file`을 더해 보낸다(폴더 id는 보내지 않는다).
+규칙은 위 보드 사진과 같고 폴더 이름만 **보드에서 올린 파일**(`BOARD_FILES_FOLDER_NAME`)이다: `kind=note` 행일 때만, 맨 위 앱 폴더 바로 아래를
+같은 도우미(`appRootChildFolder` → `boardFilesFolder`)로 찾거나 만들고, 못 쓰면(앱 폴더를 모름·없음·휴지통·남의 것, 그 폴더가 공유됨·공유 상태를 못 읽음)
+노트 첨부 자리에 올린다. 요청의 폴더 id는 읽지 않는다. 업데이트·일기 행은 바구니 맨 위 그대로. 권한을 만들거나 지우지 않는다. DB·JWT 정책 변경 없음.
+검사: `tests/security/basket-files-board-file.test.mjs`.

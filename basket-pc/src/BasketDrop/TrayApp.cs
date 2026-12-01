@@ -106,6 +106,7 @@ internal sealed class TrayApp : ApplicationContext
         _log.Write(LogCode.Started);
         _ = Task.Run(PumpAsync);
         _wake.Release();
+        RefreshJunkLabel();
         RefreshTray();
         if (LaunchArgs.StartedByUser()) HelperForm.ShowOrFocus();
         var left = _store.List().Count;
@@ -352,6 +353,7 @@ internal sealed class TrayApp : ApplicationContext
             case SignInOutcome.Ok:
                 ToastForm.Show("로그인됐어요. 기다리던 항목을 보냅니다.");
                 Kick();
+                RefreshJunkLabel();
                 break;
             case SignInOutcome.NotOwner:
                 ToastForm.Show("이 구글 계정은 WORK ON+ 소유자가 아니에요. 평소 WORK ON+에 쓰는 계정으로 다시 로그인해 주세요. 아무것도 보내지 않았어요.", true);
@@ -434,13 +436,32 @@ internal sealed class TrayApp : ApplicationContext
 
     // ---- the drop boxes ----
 
-    /// <summary>A click on a drop box: pick files with the usual Windows window, then the same gate as a drop.</summary>
-    public void PickFiles(IWin32Window? owner)
+    /// <summary>
+    /// A click on a drop box: pick files with the usual Windows window, then choose the place in a small window with the three
+    /// buttons (<see cref="DestChoiceForm"/>, PC-끌어놓기세칸 사용자 결정 2026-11-30 "누를 때마다 고르기"), then the same gate as a
+    /// drop. Esc or closing the small window sends nothing.
+    /// </summary>
+    public void PickFiles(IWin32Window? owner, int dpi = 96)
     {
         using var dialog = new OpenFileDialog { Multiselect = true, Title = "WORK ON+로 올릴 파일 선택", CheckFileExists = true };
         if (dialog.ShowDialog(owner) != DialogResult.OK || dialog.FileNames.Length == 0) return;
-        if (Submit(dialog.FileNames.Select(DropSource.FromPath).ToList(), "", owner))
-            ShowQueued($"파일 {dialog.FileNames.Length}개");
+        var what = $"파일 {dialog.FileNames.Length}개";
+        if (DestChoiceForm.Ask(owner, LastDest, JunkLabel, what, dpi) is not { } dest) return;
+        if (!Submit(dialog.FileNames.Select(DropSource.FromPath).ToList(), "", owner, dest)) return;
+        RememberDest(dest);
+        ShowQueued(what);
+    }
+
+    /// <summary>The button chosen first in the file-pick and input windows: the place used last, or 잊지 말기.</summary>
+    public DropDest LastDest => DestChoice.Initial(_settings.Load().LastDest);
+
+    /// <summary>Keeps the place just used for the next click or input window (the PC settings file).</summary>
+    public void RememberDest(DropDest dest)
+    {
+        var s = _settings.Load();
+        if (!DestChoice.Remember(s, dest)) return;
+        try { _settings.Save(s); }
+        catch (IOException) { _log.Write(LogCode.Error); }
     }
 
     /// <summary>
@@ -454,14 +475,41 @@ internal sealed class TrayApp : ApplicationContext
     }
 
     /// <summary>The small notice after a drop: sending now, or waiting for the login.</summary>
+    /// <summary>
+    /// PC-끌어놓기세칸: the name the 잡동사니 row shows (the receive folder's own name, read from the server; the usual name
+    /// until it is known or when it cannot be read). Only a label: the server decides whether the folder takes anything.
+    /// </summary>
+    public string JunkLabel { get; private set; } = SlotWords.JunkDefault;
+
+    private void RefreshJunkLabel()
+    {
+        _ = Task.Run(async () =>
+        {
+            try
+            {
+                var token = await _auth.GetAccessTokenAsync(_stop.Token).ConfigureAwait(false);
+                if (token == null) return;
+                var name = await _api.ReceiveFolderNameAsync(token, _stop.Token).ConfigureAwait(false);
+                Ui(() => JunkLabel = SlotWords.Label(DropDest.Junk, name));
+            }
+            catch (Exception e) when (e is AuthUnavailableException or OperationCanceledException or IOException or InvalidOperationException)
+            {
+                // Keep the label it has.
+            }
+        });
+    }
+
     public void ShowQueued(string what)
     {
         if (_auth.State == AuthState.SignedIn) ToastForm.Show($"WORK ON+로 보내는 중 ({what})");
         else ToastForm.Show($"담아 뒀어요 ({what}). 트레이 메뉴에서 로그인하면 보내요.", true);
     }
 
-    /// <summary>The one gate both drop boxes use. Returns true when something was queued.</summary>
-    public bool Submit(IReadOnlyList<DropSource> sources, string text, IWin32Window? owner)
+    /// <summary>
+    /// The one gate both drop boxes use. Returns true when something was queued. <paramref name="slot"/> is the row it was
+    /// dropped on or the button chosen in the file-pick or input window (PC-끌어놓기세칸); null sends where it always did.
+    /// </summary>
+    public bool Submit(IReadOnlyList<DropSource> sources, string text, IWin32Window? owner, DropDest? slot = null)
     {
         var title = TrayStatus.Name;
         var plan = _drop.Inspect(sources, text);
@@ -486,7 +534,7 @@ internal sealed class TrayApp : ApplicationContext
             return false;
 
         IReadOnlyList<QueueItem> items;
-        try { items = _drop.Commit(plan); }
+        try { items = _drop.Commit(plan, slot); }
         catch (IOException)
         {
             MessageBox.Show(owner, "대기열에 담지 못했어요. 디스크 공간을 확인해 주세요.", title, MessageBoxButtons.OK, MessageBoxIcon.Error);
@@ -538,13 +586,18 @@ internal sealed class TrayApp : ApplicationContext
 
     private void OnFinished(ItemFinished f)
     {
+        // The receive folder may have been renamed or turned off on the web since the label was read.
+        if (f.Dest == DropDest.Junk) RefreshJunkLabel();
         switch (f.Kind)
         {
             case FinishKind.Sent:
-                ToastForm.Show(f.FileCount > 0 ? $"바구니에 담았어요 · 파일 {f.FileCount}개" : "바구니에 담았어요 · 글 1개");
+                ToastForm.Show(f.FileCount > 0 ? $"{SlotWords.Placed(f.Dest, JunkLabel)} · 파일 {f.FileCount}개" : SlotWords.Placed(f.Dest, JunkLabel));
                 break;
             case FinishKind.NeedsCheck:
-                ToastForm.Show("저장됐는지 확인이 필요해요. 바구니를 열어 보고 기록 창에서 정해 주세요.", true);
+                ToastForm.Show($"저장됐는지 확인이 필요해요. WORK ON+ {SlotWords.Label(f.Dest, JunkLabel)}에서 확인하고 기록 창에서 정해 주세요.", true);
+                break;
+            case FinishKind.Rejected when f.Code == "receive_folder_off":
+                ToastForm.Show(SlotWords.ReceiveOff, true);
                 break;
             default:
                 ToastForm.Show("보내지 못했어요. 기록 창에서 이유를 확인해 주세요.", true);

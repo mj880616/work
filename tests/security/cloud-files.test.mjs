@@ -56,6 +56,7 @@ function world({gdConn={[WS]:'synthetic-gd-refresh'},gdScope=FULL,odScope='Files
   const or=params.get('or');
   if(or&&or.startsWith('(lock_until.is.null')){const at=or.split('.lt.')[1].slice(0,-1);if(row.lock_until&&!(row.lock_until<at))return false;}
   if(or&&or.startsWith('(lease_until.is.null')){const at=unq(or.split('.lt.')[1].slice(0,-1));if(row.lease_until&&!(row.lease_until<at))return false;}
+  if(or&&or.startsWith('(error_code.is.null,error_code.neq.')){const c=or.split('.neq.')[1].slice(0,-1);if(row.error_code!=null&&row.error_code===c)return false;}
   if(or&&or.startsWith('(status.in.')){const m=/^\(status\.in\.\(([^)]*)\),created_at\.gt\.(.+)\)$/.exec(or);if(!m[1].split(',').includes(row.status)&&!(row.created_at>unq(m[2])))return false;}
   return true;
  }
@@ -91,9 +92,13 @@ function world({gdConn={[WS]:'synthetic-gd-refresh'},gdScope=FULL,odScope='Files
   if(u.host==='oauth2.googleapis.com'&&u.pathname==='/token')return ok({access_token:GD_ACCESS,scope:gdScope,expires_in:3600});
   if(u.host==='login.microsoftonline.com'){const b=new URLSearchParams(init.body);assert.equal(b.get('scope'),'Files.ReadWrite offline_access User.Read');
    return ok({access_token:OD_ACCESS,refresh_token:'synthetic-refresh-2',expires_in:3600});}
-  // 구글 DELETE는 영구 삭제다: 어떤 경우에도 보내지 않는다. 원드라이브 DELETE는 items/{id}(휴지통)만.
-  if(u.host==='www.googleapis.com')assert.notEqual(method,'DELETE','Google DELETE is a permanent delete');
-  if(method==='DELETE')assert.match(u.pathname,/^\/v1\.0\/me\/drive\/items\/[^/]+$/,'only OneDrive recycle-bin delete');
+  // 구글 DELETE는 영구 삭제다: 휴지통에 있는 내 파일(내 드라이브, 지울 수 있음)에만 간다(FILES-휴지통영구삭제 purge). 원드라이브 DELETE는 items/{id}(휴지통)만.
+  if(u.host==='www.googleapis.com'&&method==='DELETE'){const gm=/^\/drive\/v3\/files\/([A-Za-z0-9_-]+)$/.exec(u.pathname);assert.ok(gm,'Google DELETE only on one file');
+   assert.equal(u.search,'','no query on Google DELETE (no supportsAllDrives)');const f=gdFile(gm[1]);
+   assert.ok(f&&f.trashed===true&&f.ownedByMe===true&&!f.driveId&&f.canDelete!==false,'Google DELETE only for my trashed deletable file');}
+  // FILES-전송취소: 원드라이브 이어 올리기 자리 취소(DELETE 자리 주소, 토큰 없이). 자리만 없어지고 파일은 생기지 않는다.
+  else if(method==='DELETE'&&u.host==='sn1.up.1drv.com'){assert.equal(h.Authorization,undefined,'upload cancel gets no token');const up=uploads[url];if(up)up.gone=true;(od.cancelled||=[]).push(url);return new Response(null,{status:204});}
+  else if(method==='DELETE')assert.match(u.pathname,/^\/v1\.0\/me\/drive\/items\/[^/]+$/,'only OneDrive recycle-bin delete');
   if(method!=='GET')writes.push({method,host:u.host,path:u.pathname,search:u.search,body:typeof init.body==='string'?JSON.parse(init.body):null});
   if(method==='GET'&&u.host==='sn1.up.1drv.com'){assert.equal(h.Authorization,undefined,'upload status gets no token');const up=uploads[url];
    if(!up||up.gone)return ok({error:{}},404);return ok({nextExpectedRanges:[up.bytes.length+'-']});}
@@ -129,6 +134,9 @@ function world({gdConn={[WS]:'synthetic-gd-refresh'},gdScope=FULL,odScope='Files
     if(b.name)f.name=b.name;if(b.trashed===true)f.trashed=true;if(b.trashed===false)f.trashed=false;
     if(u.searchParams.get('addParents')){assert.deepEqual(u.searchParams.get('removeParents').split(','),f.parents);f.parents=[u.searchParams.get('addParents')];}
     return ok({...f});}
+   if(wm&&method==='DELETE'){const f=gdFile(wm[1]);if(gd.purgeFail===wm[1])return ok({error:{}},500);gd.trash=(gd.trash||[]).filter(x=>x.id!==f.id);(gd.purged||=[]).push(f.id);return new Response(null,{status:204});}
+   if(wm&&method==='GET'&&u.searchParams.get('fields')==='id,trashed,ownedByMe,driveId,capabilities(canDelete)'){const f=gdFile(wm[1]);if(!f)return ok({error:{}},404);
+    return ok({id:f.id,trashed:f.trashed===true,ownedByMe:f.ownedByMe,...(f.driveId?{driveId:f.driveId}:{}),capabilities:{canDelete:f.canDelete!==false}});}
    if(wm&&method==='GET'&&u.searchParams.get('fields')==='id,trashed,ownedByMe'){const f=gdFile(wm[1]);if(!f)return ok({error:{}},404);return ok({id:f.id,trashed:f.trashed===true,ownedByMe:f.ownedByMe});}
    if(P==='/files'&&u.searchParams.get('q')==="'me' in owners and trashed=true"){gd.trashLists=(gd.trashLists||0)+1;assert.equal(u.searchParams.get('pageSize'),'100');const tok=u.searchParams.get('pageToken');const all=(gd.trash||[]).filter(f=>f.trashed===true);const i=tok?Number(tok):0;
     return ok({files:all.slice(i,i+2),...(i+2<all.length?{nextPageToken:String(i+2)}:{})});}
@@ -354,17 +362,26 @@ test('helpers: rows, open url hosts, served types',()=>{
  for(const t of ['image/jpeg','video/mp4','application/pdf','text/plain; charset=utf-8'])assert.equal(servedType(t).inline,true,t);
 });
 
-test('static: no permanent delete, trash emptying, sharing links, permission or owner changes; Google never gets DELETE',()=>{
+test('static: no trash emptying, sharing links, permission or owner changes; Google DELETE only in purge after the trash check',()=>{
  const src=read('supabase/functions/cloud-files/handler.ts')+read('supabase/functions/cloud-files/index.ts');
  const code=src.split('\n').filter(l=>!l.trim().startsWith('//')).join('\n');
- for(const bad of [/permanentDelete/i,/emptyTrash/i,/createLink/i,/\/invite\b/i,/\/permissions/i,/transferOwnership/i,/files\.delete/i,/Files\.ReadWrite\.All/,
+ for(const bad of [/permanentDelete/i,/emptyTrash/i,/\/trash\b/,/createLink/i,/\/invite\b/i,/\/permissions/i,/transferOwnership/i,/Files\.ReadWrite\.All/,
   /\/restore\b/i,/supportsAllDrives/i])assert.doesNotMatch(code,bad,String(bad));
- // DELETE는 원드라이브 휴지통 한 곳(toTrash)에서만, 구글로는 PATCH trashed:true만.
- assert.equal((code.match(/"DELETE"\)/g)||[]).length,1,'one OneDrive recycle-bin DELETE call');
+ // DELETE는 원드라이브 휴지통 한 곳(toTrash)과 구글 휴지통 영구 삭제 한 곳(purge)뿐. 휴지통으로 보낼 때 구글은 PATCH trashed:true만.
+ assert.equal((code.match(/"DELETE"\)/g)||[]).length,2,'OneDrive recycle-bin DELETE + Google purge DELETE');
+ const purge=code.slice(code.indexOf('async purge('),code.indexOf('async across('));
+ assert.match(purge,/gd_purge", token, `\$\{DRIVE\}\/files\/\$\{encodeURIComponent\(id\)\}`, "DELETE"\)/,'Google DELETE is only the purge call');
+ assert.equal((code.match(/gd_purge", token/g)||[]).length,1);
+ const pickAt=purge.indexOf('gd_purge_pick'),delAt=purge.indexOf('"gd_purge", token');
+ assert.ok(pickAt>0&&pickAt<delAt,'purge asks Google about the file before DELETE');
+ assert.match(purge,/f\.trashed !== true \|\| f\.ownedByMe !== true \|\| f\.driveId !== undefined/);
+ assert.match(purge,/caps\?\.canDelete !== true/);
+ assert.match(purge,/ids\.length > PURGE_MAX/);
+ assert.doesNotMatch(purge,/log\([^)]*\bid\b/,'no file id in logs');
  assert.match(code,/od_trash", token, `\$\{GRAPH\}\/me\/drive\/items\/\$\{encodeURIComponent\(id\)\}`, "DELETE"\)/);
  assert.match(code,/gd_trash", token, `\$\{DRIVE\}\/files\/[^`]+`, "PATCH", \{ trashed: true \}\)/);
  // 모든 쓰기 action은 confirm:true를 먼저 본다.
- for(const a of ['rename','mkdir','move','trash','untrash','across','copy','job_add','job_pause','job_resume'])assert.match(code,new RegExp(`async ${a}\\(\\{[^}]*\\}\\) \\{\\n\\s*mustConfirm\\(b\\);`),a);
+ for(const a of ['rename','mkdir','move','trash','untrash','purge','across','copy','job_add','job_pause','job_resume','job_cancel'])assert.match(code,new RegExp(`async ${a}\\(\\{[^}]*\\}\\) \\{\\n\\s*mustConfirm\\(b\\);`),a);
  // S62-11: 운영자 기능 키·단 하나 작업공간 판정 없음. 구글 갱신 토큰은 작업공간별 연결 행에서만.
  assert.doesNotMatch(code,/app_my_features|app_operator_feature_workspace|DRIVE_WORKSPACE_SLUG|kptu-work|feature_required"\)/);
  assert.doesNotMatch(code,/public_policy_drive_config[^"`]*google_refresh_token/);
@@ -715,7 +732,7 @@ test('jobs gate: confirm:true, login, owner; malformed lists refused; same-cloud
   assert.deepEqual(await j(await add({confirm:true,...bad})),{status:400,body:{ok:false,error:'jobs_invalid'}},JSON.stringify(bad).slice(0,60));
  assert.equal((await add({confirm:true,items:[{source:'gd',id:'NOPE'}]})).status,404,'only indexed items');
  assert.equal((await add({confirm:true,to:'NOPE!1'})).status,404,'destination folder must be indexed');
- for(const a of ['job_pause','job_resume']){
+ for(const a of ['job_pause','job_resume','job_cancel']){
   assert.deepEqual(await j(await w.post({action:a,all:true})),{status:400,body:{ok:false,error:'confirm_required'}});
   assert.equal((await w.post({action:a,confirm:true,ids:['not-a-uuid']})).status,400);
  }
@@ -1040,6 +1057,80 @@ test('upload to OneDrive: same name gets a number; done checks folder, size and 
  w2.od.copies['OZ!1']={...w2.od.copies['OZ!1'],size:10,createdDateTime:'2026-01-01T00:00:00Z'};
  assert.equal((await w2.post({action:'upload_done',confirm:true,id:r2.body.job.id,item_id:'OZ!1'})).status,409);
 });
+
+// ---- FILES-전송취소: 멈춘·실패한 줄 취소(job_cancel) ----
+test('job cancel: confirm required; only this workspace and this person; only paused or failed rows; slot closed; uploaded files and originals kept',async()=>{
+ const w=world();
+ await w.post({action:'sync'});
+ // 기기 줄 둘(원드라이브·구글) — 자리를 연 뒤 멈춤. 클라우드 사이 줄 하나 — 멈춤. 하나는 보내는 중 그대로.
+ const od=await j(await upOpen(w,{to_source:'od',to:'OF!2',name:'가상 그림.png',size:900}));
+ const gd=await j(await upOpen(w,{name:'가상 문서.pdf',size:12}));
+ const odUrl=od.body.upload.url,gdUrl=gd.body.upload.url;
+ browserSends(w,odUrl,Buffer.alloc(300,1));
+ await w.post({action:'job_pause',confirm:true,ids:[od.body.job.id,gd.body.job.id]});
+ const add=await j(await w.post({action:'job_add',confirm:true,kind:'copy',to_source:'od',to:null,items:[{source:'gd',id:'GA'}]}));
+ const cloudId=add.body.jobs[0].id;
+ await w.post({action:'job_pause',confirm:true,ids:[cloudId]});
+ const live=await j(await upOpen(w,{name:'가상 진행.pdf',size:12}));
+ assert.equal(w.db.jobup.length,3);
+ const itemsBefore=JSON.stringify(w.db.items),writesBefore=w.writes.filter(x=>x.method!=='PUT').length;
+ // confirm 없음·모양 틀림 = 거절, 아무것도 바뀌지 않음.
+ assert.deepEqual(await j(await w.post({action:'job_cancel',ids:[od.body.job.id]})),{status:400,body:{ok:false,error:'confirm_required'}});
+ assert.equal((await w.post({action:'job_cancel',confirm:true,ids:['not-a-uuid']})).status,400);
+ assert.equal((await w.post({action:'job_cancel',confirm:true})).status,400,'ids or all');
+ // 다른 작업공간 사람이 이 작업공간 줄 id로 취소해도 아무 줄도 바뀌지 않는다(작업공간은 로그인에서 정함).
+ assert.deepEqual(await j(await w.post({action:'job_cancel',confirm:true,ids:[od.body.job.id,cloudId]},JWT2)),{status:200,body:{ok:true,cancelled:[]}});
+ assert.deepEqual(await j(await w.post({action:'job_cancel',confirm:true,all:true},JWT2)),{status:200,body:{ok:true,cancelled:[]}});
+ assert.equal(w.db.jobs.find(x=>x.id===od.body.job.id).status,'paused');assert.equal(w.db.jobup.length,3);
+ // 같은 작업공간이라도 다른 사람이 만든 줄은 바꾸지 않는다.
+ w.db.jobs.push({...w.db.jobs.find(x=>x.id===cloudId),id:'b0000000-0000-4000-8000-000000000999',created_by:OTHER});
+ assert.deepEqual((await j(await w.post({action:'job_cancel',confirm:true,ids:['b0000000-0000-4000-8000-000000000999']}))).body.cancelled,[]);
+ w.db.jobs.pop();
+ // 클라우드 사이 줄의 기다림·보내는 중은 취소하지 않는다(먼저 멈춤 — 서버 실행이 잡고 있을 수 있음).
+ await w.post({action:'job_resume',confirm:true,ids:[cloudId]});
+ assert.deepEqual((await j(await w.post({action:'job_cancel',confirm:true,ids:[cloudId]}))).body.cancelled,[]);
+ assert.equal(w.db.jobs.find(x=>x.id===cloudId).status,'queued');
+ await w.post({action:'job_pause',confirm:true,ids:[cloudId]});
+ // 멈춘 원드라이브 기기 줄 하나 취소: 끝(건너뜀 + cancelled), 자리 지움, 원드라이브 자리에 취소 요청(토큰 없이).
+ const one=await j(await w.post({action:'job_cancel',confirm:true,ids:[od.body.job.id]}));
+ assert.deepEqual(one,{status:200,body:{ok:true,cancelled:[od.body.job.id]}});
+ const row=w.db.jobs.find(x=>x.id===od.body.job.id);
+ assert.equal(row.status,'skipped');assert.equal(row.error_code,'cancelled');assert.ok(row.finished_at);assert.equal(row.lease_until,null);
+ assert.ok(!w.db.jobup.some(x=>x.job_id===od.body.job.id),'slot row closed');
+ assert.deepEqual(w.od.cancelled,[odUrl],'OneDrive upload session cancelled');assert.equal(w.uploads[odUrl].gone,true);
+ // 모두 취소: 멈춘 줄(구글 기기·클라우드 사이)만 — 보내는 중 클라우드 줄은 그대로. 구글 자리는 취소 요청 없이 자리 줄만 지움.
+ const run=await j(await w.post({action:'job_add',confirm:true,kind:'copy',to_source:'od',to:null,items:[{source:'gd',id:'GA'}]}));
+ const runId=run.body.jobs[0].id;
+ const all=await j(await w.post({action:'job_cancel',confirm:true,all:true}));
+ assert.deepEqual(all.body.cancelled.slice().sort(),[gd.body.job.id,cloudId].sort());
+ assert.equal(w.db.jobs.find(x=>x.id===runId).status,'queued','the running cloud job keeps going');
+ assert.equal(w.db.jobs.find(x=>x.id===live.body.job.id).status,'queued','all:true leaves an uploading device row alone');
+ assert.deepEqual(w.db.jobup.map(x=>x.job_id),[live.body.job.id],'only the live slot stays');
+ assert.deepEqual(w.od.cancelled,[odUrl],'no Google cancel request');assert.notEqual(w.uploads[gdUrl].gone,true);
+ // 이미 보낸 파일·원본은 지우지 않는다(클라우드에 지우기·휴지통 요청 없음, 색인 그대로).
+ assert.equal(JSON.stringify(w.db.items),itemsBefore,'index untouched');
+ assert.deepEqual(w.writes.filter(x=>x.method!=='PUT').slice(writesBefore),[],'no delete, trash or move sent to any cloud (slot cancel counted above)');
+ // 취소한 줄은 목록에 없고, 서버 실행·이어 올리기·끝내기가 다시 잡지 않는다.
+ const l=await j(await w.post({action:'job_list'}));
+ assert.deepEqual(l.body.jobs.map(x=>x.id).sort(),[runId,live.body.job.id].sort());
+ assert.equal(await w.runTick(),202);assert.equal(w.db.jobs.find(x=>x.id===cloudId).status,'skipped');
+ assert.equal((await w.post({action:'job_resume',confirm:true,ids:[cloudId]})).status,200);assert.equal(w.db.jobs.find(x=>x.id===cloudId).status,'skipped');
+ assert.deepEqual(await j(await w.post({action:'upload_resume',confirm:true,id:gd.body.job.id,name:'가상 문서.pdf',size:12},JWT,{Origin:WEB})),{status:409,body:{ok:false,error:'job_not_resumable'}});
+ assert.deepEqual(await j(await w.post({action:'upload_done',confirm:true,id:gd.body.job.id})),{status:409,body:{ok:false,error:'job_not_resumable'}});
+ // 기기 줄은 다른 탭·닫힌 화면에서 보내는 중으로 남아 있어도 취소된다(화면에는 멈춤으로 보임, H-6).
+ const other=await j(await upOpen(w,{name:'가상 다른 탭.pdf',size:12}));
+ await w.post({action:'upload_resume',confirm:true,id:other.body.job.id,name:'가상 다른 탭.pdf',size:12},JWT,{Origin:WEB});
+ assert.deepEqual((await j(await w.post({action:'job_cancel',confirm:true,ids:[other.body.job.id]}))).body.cancelled,[other.body.job.id]);
+ assert.ok(!w.db.jobup.some(x=>x.job_id===other.body.job.id));
+ // 두 번 취소해도 그대로(끝난 줄은 대상 아님).
+ assert.deepEqual((await j(await w.post({action:'job_cancel',confirm:true,ids:[od.body.job.id]}))).body.cancelled,[]);
+ // 실패한 줄도 취소된다.
+ const f=world();await f.post({action:'sync'});
+ await f.post({action:'job_add',confirm:true,kind:'copy',to_source:'od',to:null,items:[{source:'gd',id:'GF1'}]});
+ assert.equal(f.db.jobs[0].status,'failed');
+ assert.deepEqual((await j(await f.post({action:'job_cancel',confirm:true,ids:[f.db.jobs[0].id]}))).body.cancelled,[f.db.jobs[0].id]);
+ assert.equal(f.db.jobs[0].status,'skipped');
+});
 // 브라우저 조각 하나(흉내 클라우드의 자리에 그대로).
 async function fetchPut(w,url,part,start,size){
  const up=w.uploads[url];assert.equal(up.bytes.length,start);
@@ -1199,4 +1290,81 @@ test('trash: Google trash list (mine, explicitly trashed, paged), untrash only m
  assert.deepEqual(sent.map(x=>[x.method,x.path,x.body]),[['PATCH','/drive/v3/files/GT1',{trashed:false}]]);
  assert.equal(w.gd.trash[0].trashed,false);
  assert.ok(w.db.items.some(x=>x.workspace_id===WS&&x.source==='gd'&&x.item_id==='GT1'&&x.parent_id==='GF1'&&x.trashed===false),'되살린 줄은 색인에 들어간다');
+});
+
+// FILES-휴지통영구삭제(사용자 결정 2026-11-28 "1 서버에 길을 둬요"): 구글 휴지통 영구 삭제는 confirm:true, 1~100개, 줄마다 구글에 다시 물어
+// 휴지통에 있고·내 것이고·내 드라이브이고·지울 수 있는 것만 DELETE. 휴지통 밖·남의 것·공유 드라이브·지울 수 없는 것은 그 줄만 실패. 원드라이브는 길 없음.
+test('purge: Google trash only — my trashed deletable My Drive files, confirm, cap 100; others refused per row',async()=>{
+ const w=world();
+ w.gd.trash=[
+  {id:'GP1',name:'지울 것.pdf',mimeType:'application/pdf',parents:['GF1'],size:'3',trashed:true,explicitlyTrashed:true,ownedByMe:true},
+  {id:'GP2',name:'지울 폴더',mimeType:'application/vnd.google-apps.folder',parents:['ROOTG'],trashed:true,explicitlyTrashed:true,ownedByMe:true},
+  {id:'GP3',name:'남의 것',mimeType:'application/pdf',parents:['X'],trashed:true,explicitlyTrashed:true,ownedByMe:false},
+  {id:'GP4',name:'공유 드라이브',mimeType:'application/pdf',parents:['X'],trashed:true,explicitlyTrashed:true,ownedByMe:true,driveId:'SD1'},
+  {id:'GP5',name:'못 지움',mimeType:'application/pdf',parents:['X'],trashed:true,explicitlyTrashed:true,ownedByMe:true,canDelete:false},
+ ];
+ await w.post({action:'sync'});
+ // 휴지통 밖 파일(GA는 내 드라이브 색인에 있는 보통 파일)은 지우지 않는다.
+ assert.ok(w.gd.pages.flat().some(x=>x.id==='GA'&&x.trashed!==true),'GA is a normal file');
+ // 남아 있던 옛 색인 줄(휴지통 줄)은 함께 빠진다.
+ w.db.items.push({workspace_id:WS,source:'gd',item_id:'GP1',parent_id:'GF1',name:'지울 것.pdf',is_folder:false,trashed:true});
+ assert.deepEqual(await j(await w.post({action:'purge',source:'gd',ids:['GP1']})),{status:400,body:{ok:false,error:'confirm_required'}});
+ assert.equal((await w.post({action:'purge',source:'od',ids:['OX!3'],confirm:true})).status,400,'OneDrive has no purge');
+ assert.equal((await w.post({action:'purge',source:'gd',ids:[],confirm:true})).status,400);
+ assert.equal((await w.post({action:'purge',source:'gd',ids:['bad id!'],confirm:true})).status,400);
+ assert.equal((await w.post({action:'purge',source:'gd',ids:['GP1','GP1'],confirm:true})).status,400,'no duplicates');
+ const many=Array.from({length:101},(_,i)=>'GZ'+i);
+ assert.deepEqual(await j(await w.post({action:'purge',source:'gd',ids:many,confirm:true})),{status:400,body:{ok:false,error:'ids_invalid'}},'cap 100');
+ assert.equal((await w.post({action:'purge',source:'gd',ids:['GP1'],confirm:true},'nope')).status,401);
+ // 다른 작업공간(구글 연결 없음)은 자기 연결이 없어 거절 — 이 작업공간 파일을 지우지 않는다.
+ const other=await j(await w.post({action:'purge',source:'gd',ids:['GP1'],confirm:true},JWT2));
+ assert.notEqual(other.status,200);
+ assert.equal(w.gd.purged,undefined,'nothing purged so far');
+ const n=w.writes.length;
+ const r=await j(await w.post({action:'purge',source:'gd',ids:['GP1','GP2','GP3','GP4','GP5','GA','GNONE'],confirm:true}));
+ assert.equal(r.status,200);
+ assert.deepEqual(r.body.removed.map(x=>x.id).sort(),['GP1','GP2']);
+ assert.ok(r.body.removed.every(x=>x.source==='gd'));
+ assert.deepEqual(r.body.failed.map(x=>[x.id,x.error]).sort(),[['GA','not_in_trash'],['GNONE','not_found'],['GP3','not_in_trash'],['GP4','not_in_trash'],['GP5','cannot_delete']]);
+ assert.deepEqual(r.body.left,[]);
+ assert.deepEqual(w.gd.purged.sort(),['GP1','GP2']);
+ const sent=w.writes.slice(n).filter(x=>x.host==='www.googleapis.com');
+ assert.deepEqual(sent.map(x=>[x.method,x.path]).sort(),[['DELETE','/drive/v3/files/GP1'],['DELETE','/drive/v3/files/GP2']],'only DELETE on the two checked files');
+ assert.ok(!w.db.items.some(x=>x.workspace_id===WS&&x.source==='gd'&&x.item_id==='GP1'),'stale index row removed');
+ assert.ok(w.db.items.some(x=>x.workspace_id===WS&&x.source==='gd'&&x.item_id==='GA'),'GA stays');
+ // 구글이 실패하면 그 줄만 실패(지운 것으로 치지 않음).
+ w.gd.trash.push({id:'GP6',name:'x',mimeType:'application/pdf',parents:['X'],trashed:true,explicitlyTrashed:true,ownedByMe:true});
+ w.gd.purgeFail='GP6';
+ const f=await j(await w.post({action:'purge',source:'gd',ids:['GP6'],confirm:true}));
+ assert.deepEqual(f.body.removed,[]);
+ assert.deepEqual(f.body.failed,[{id:'GP6',error:'cloud_unavailable'}]);
+});
+
+test('purge: logs carry stage codes only (no file id or name)',async()=>{
+ const w=world();
+ w.gd.trash=[{id:'GLOGSECRET1',name:'비밀 이름.pdf',mimeType:'application/pdf',parents:['X'],trashed:true,explicitlyTrashed:true,ownedByMe:true}];
+ w.gd.purgeFail='GLOGSECRET1';
+ const seen=[];const orig=console.error;console.error=(...a)=>{seen.push(a.join(' '));};
+ try{await w.post({action:'purge',source:'gd',ids:['GLOGSECRET1'],confirm:true});}finally{console.error=orig;}
+ assert.ok(seen.some(x=>x.includes('gd_purge_500')),'stage code logged');
+ assert.ok(!seen.some(x=>x.includes('GLOGSECRET1')||x.includes('비밀 이름')),'no id or name in logs');
+});
+
+// FILES-옮기기한도없앰 ②: 폴더째 보내기에 개수 한도가 없어 줄이 목록 한도(100)를 넘으면, 이번 묶음 전체·끝난 개수를 세어(batch) 준다 — 그 작업공간 줄만, 개수만.
+test('job_list: over the list limit, the server counts this batch (total/ended) for its own workspace only; open rows come oldest first',async()=>{
+ const w=world();
+ const row=(i,o)=>({id:`c0000000-0000-4000-8000-${String(i).padStart(12,'0')}`,workspace_id:WS,created_by:USER,kind:'copy',origin:'cloud',src_source:'gd',src_id:'G'+i,dest_source:'od',dest_parent:null,
+  name:'가짜'+i,result_name:null,same_name:null,is_folder:false,size_bytes:10,mime:null,src_hash:null,big:false,status:'queued',sent_bytes:0,result_item_id:null,kept_original:false,error_code:null,
+  lease_until:null,attempts:0,started_at:null,finished_at:null,created_at:new Date(Date.now()-3600e3+i*1000).toISOString(),updated_at:new Date().toISOString(),...o});
+ for(let i=0;i<30;i++)w.db.jobs.push(row(i,{status:'done',finished_at:new Date().toISOString()}));
+ w.db.jobs.push(row(30,{status:'running',lease_until:new Date(Date.now()+60e3).toISOString()}));
+ for(let i=31;i<180;i++)w.db.jobs.push(row(i));
+ for(let i=0;i<5;i++)w.db.jobs.push(row(900+i,{workspace_id:WS2,created_by:OTHER}));
+ const l=await j(await w.post({action:'job_list'}));
+ assert.equal(l.status,200);
+ assert.deepEqual(l.body.batch,{total:150,ended:0},'batch = from the oldest open row (the running one) on, this workspace only');
+ assert.ok(l.body.jobs.some(x=>x.status==='running'),'the running row is always in the list');
+ assert.ok(!JSON.stringify(l.body).includes('가짜900'),'no other workspace rows');
+ const o=await j(await w.post({action:'job_list'},JWT2));
+ assert.equal(o.body.batch,undefined,'small list: no count');assert.equal(o.body.jobs.length,5);
 });

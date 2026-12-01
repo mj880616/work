@@ -1,6 +1,7 @@
 import { test, expect } from '@playwright/test';
 import { openHome } from './helpers/home-entry.mjs';
 import { setup as librarySetup, openLibrary } from './helpers/library-multi-delete-scenario.mjs';
+import { clickSheetSub } from './helpers/shell-navigation.mjs';
 // S68-53(명진 11/23 14:46~14:49, 폰 앱 저장한 글 '전체' 7줄 "좌에서 우로는 작동 선택은 나옴 / 우에서 좌로가 아예 스와이프가 안됨"):
 // 오른쪽에서 왼쪽으로 미는 손가락은 화면 오른쪽 끝(⋯ 단추 자리)에서 시작한다. 전에는 공용 줄 밀기(row-swipe-model.mjs swipeEdge)가
 // 화면 오른쪽 끝 24px에서 시작한 밀기를 버려서, 줄은 움직이지 않고 그 밀기를 보기 탭 넘김이 가져갔다(390 폭에서는 ⋯ 단추 오른쪽 절반도 그 띠 안).
@@ -37,7 +38,7 @@ async function openReading(page, width) {
   await openHome(page);
   const s = await readingServer(page);
   await page.locator('#mobileMenuTab').click();
-  await page.locator('#mobileMenu nav button:visible', { hasText: '저장한 글' }).click();
+  await clickSheetSub(page, 'reading'); // NAV-파일·읽기합침: [읽기] 칸 → 저장한 글
   const list = page.locator('#readingView [data-rd-list]');
   await tab(list, 'all').click();
   await expect(list.locator('.rd-row[data-rd-open]')).toHaveCount(7);

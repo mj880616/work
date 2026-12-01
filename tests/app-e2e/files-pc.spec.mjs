@@ -209,7 +209,7 @@ test.describe('윈도우 PC 1440', () => {
   test("두 칸: 칸마다 '내 PC'를 선택할 수 있다(왼쪽 내 PC · 오른쪽 원드라이브), 내 PC로 보내기는 막고 안내(단추 흐림·F5 안내)", async ({ page }) => {
     test.setTimeout(90000);
     const { errors } = await begin(page);
-    await root(page).locator('[data-fx-two]').click();
+    await root(page).locator('[data-fx-view]').click(); // FILES-머리한줄: 보기 단추 하나(한 칸 → 두 칸)
     await expect(pane(page, 1)).toBeVisible();
     await root(page).locator('[data-fx-tree-tog]').click(); // S52-41 ③: 두 칸이면 나무는 접혀 있다
     // 왼쪽 칸(지금 칸)에서 나무 '내 PC' → C:.
@@ -267,7 +267,7 @@ test.describe('윈도우 PC 1440', () => {
 
 // S52-41 FILES-내PC클라우드옮기기: 0.4.0 문. 왼쪽 칸 내 PC › C: › 문서, 오른쪽 칸 원드라이브 › 가짜 문서함.
 async function twoPanes(page) {
-  await root(page).locator('[data-fx-two]').click();
+  await root(page).locator('[data-fx-view]').click(); // FILES-머리한줄: 보기 단추 하나(한 칸 → 두 칸)
   await expect(pane(page, 1)).toBeVisible();
   await root(page).locator('[data-fx-tree-tog]').click(); // S52-41 ③: 두 칸이면 나무는 접혀 있다
   await pane(page, 0).locator('.fx-ptop').click({ position: { x: 300, y: 5 } });
@@ -493,7 +493,7 @@ test.describe('윈도우 PC 1440 · 바구니 0.5.0 문(내 PC 쓰기)', () => {
     const folder = list(page).locator(at('data-fx-row', 'pc:C:\\문서\\하위_예시'));
     await folder.click({ button: 'right' });
     await expect(menu(page)).toBeVisible();
-    await expect(menu(page).locator('[data-row-item]')).toHaveText(['이 폴더로 들어가기', '선택', '새 폴더', '자료실로 보내기', '복사', '옮기기', '이름 바꾸기', '경로 복사', '위에 고정', '휴지통']); // S53-8: 폴더째 복사·자료실로 보내기
+    await expect(menu(page).locator('[data-row-item]')).toHaveText(['이 폴더로 들어가기', '선택', '새 폴더', '업무 자료로 보내기', '복사', '옮기기', '이름 바꾸기', '경로 복사', '위에 고정', '휴지통']); // S53-8: 폴더째 복사·자료실로 보내기
     await menu(page).getByRole('button', { name: '휴지통' }).click();
     await ask(page).getByRole('button', { name: '휴지통으로' }).click();
     await expect(folder).toHaveCount(0);
@@ -518,7 +518,7 @@ test.describe('윈도우 PC 1440 · 바구니 0.5.0 문(내 PC 쓰기)', () => {
     const txt = list(page).locator(at('data-fx-row', 'pc:C:\\문서\\가짜 메모_연습.txt'));
     await txt.click({ button: 'right' });
     const names = await page.locator('#rowMenu button').allTextContents();
-    for (const n of ['열기', '이 PC에서 열기', '탐색기에서 위치', '자료실로 보내기', '복사', '옮기기', '이름 바꾸기', '휴지통']) expect(names, n).toContain(n);
+    for (const n of ['열기', '이 PC에서 열기', '탐색기에서 위치', '업무 자료로 보내기', '복사', '옮기기', '이름 바꾸기', '휴지통']) expect(names, n).toContain(n);
     await page.keyboard.press('Escape');
     await shot(page, 'files-pc-preview-text-1440');
     // 한글 문서(S52-44 ③부터 한글 미리보기 — 문에서 화면 메모리로 읽어 한글 엔진에 넘김). 흉내 문의 글자는 한글 파일이 아니라 엔진이 못 읽는다 = 한 줄 안내.
@@ -537,7 +537,7 @@ test.describe('윈도우 PC 1440 · 바구니 0.5.0 문(내 PC 쓰기)', () => {
   test('두 칸: 내 PC 줄을 반대 칸 내 PC 폴더로 끌어 놓으면 [복사][옮기기] → 옮기기, 같은 칸 폴더에 놓으면 묻지 않고 옮기기, Ctrl+C → [여기에 복사]는 같은 이름이면 한 번 묻고 이름 (2)', async ({ page }) => {
     test.setTimeout(150000);
     const { errors, server, st } = await begin(page, { edit: true });
-    await root(page).locator('[data-fx-two]').click();
+    await root(page).locator('[data-fx-view]').click(); // FILES-머리한줄: 보기 단추 하나(한 칸 → 두 칸)
     await expect(pane(page, 1)).toBeVisible();
     await root(page).locator('[data-fx-tree-tog]').click();
     await pane(page, 0).locator('.fx-ptop').click({ position: { x: 300, y: 5 } });
@@ -545,7 +545,7 @@ test.describe('윈도우 PC 1440 · 바구니 0.5.0 문(내 PC 쓰기)', () => {
     await pane(page, 1).locator('.fx-ptop').click({ position: { x: 300, y: 5 } });
     await tree(page).locator('[data-fx-go="pc"][data-fx-id=""]').click();
     await enterRow(page, pane(page, 1).locator(at('data-fx-row', 'pc:D:\\')));
-    await expect(pane(page, 1).locator('[data-fx-list]')).toContainText('빈 폴더');
+    await expect(pane(page, 1).locator('[data-fx-list]')).toContainText('이 폴더는 비어 있어요');
     // 왼쪽 내 PC 파일 → 오른쪽 내 PC D: 끌어 놓기 → [옮기기].
     const memo = pane(page, 0).locator(at('data-fx-row', 'pc:C:\\문서\\가짜 메모_연습.txt'));
     await expect(memo).toHaveAttribute('draggable', 'true');

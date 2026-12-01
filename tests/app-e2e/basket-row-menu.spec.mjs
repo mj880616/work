@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { openHome } from './helpers/home-entry.mjs';
-import { basketKindButton, openKindMenu } from './helpers/basket-kind.mjs';
+import { basketKindButton, openKindMenu, openForget } from './helpers/basket-kind.mjs';
 import { expectNoteTitle } from './helpers/note-title.mjs';
 import { noteTrash } from './helpers/note-trash.mjs';
 import { closeNote } from './helpers/note-close.mjs';
@@ -67,16 +67,19 @@ for (const width of [390, 1280]) {
     const item = page.locator(`[data-basket-row-item="${A}"]`);
     const mb = await more.boundingBox(), ib = await item.boundingBox();
     expect(mb.x + mb.width).toBeGreaterThan(ib.x + ib.width - 24);
-    // 같은 ⑥ 아이콘(× 와 같은 크기). UI-잊지말기줄단추: 터치 화면(이 시험은 hasTouch)은 ×가 ⋯ 안으로 접혀 줄에 없다.
-    const xb = await item.locator('.nbx-x').boundingBox(); if (xb) expect(Math.round(mb.height)).toBe(Math.round(xb.height)); else await expect(item.locator('.nbx-x')).toBeHidden();
+    // FORGET-줄단추정리: 줄에 × 아이콘은 없다([무시] 글자 단추). ⋯는 그 오른쪽.
+    await expect(item.locator('.nbx-x')).toHaveCount(0);
+    const db = await item.locator('[data-nbx-act="dismissed"]').boundingBox(); expect(db.x + db.width).toBeLessThanOrEqual(mb.x + 1);
     await expect(copy).toHaveCount(0); await expect(page.locator('[data-basket-row-copy]')).toHaveCount(0);
     await expect(row).toBeVisible();
     // A row with nothing to copy keeps only the ⋯, in the same place.
     const mc = await rowMore(page, C).boundingBox(); expect(Math.round(mc.x)).toBe(Math.round(mb.x));
-    { await press(page, rowMore(page, C), width); await expect(menu(page).getByRole('button', { name: '복사', exact: true })).toHaveCount(0); await expect(menu(page).locator('button').first()).toHaveText('수정'); await page.keyboard.press('Escape'); await expect(menu(page)).toBeHidden(); }
+    { await press(page, rowMore(page, C), width); await expect(menu(page).getByRole('button', { name: '복사', exact: true })).toHaveCount(0); await expect(menu(page).locator('button').nth(2)).toHaveText('수정'); await page.keyboard.press('Escape'); await expect(menu(page)).toBeHidden(); }
     await press(page, more, width);
     await expect(menu(page)).toBeVisible(); await expect(more).toHaveAttribute('aria-expanded', 'true');
-    await expect(menu(page).locator('button')).toHaveText(['복사', '수정', '연결하기', '할 일로', '일정으로', '노트로', '하루 기록으로 보내기', '조직', '사업', '사업 보고로 옮기기', '업무일지에 남기기', '보류로', '삭제']);
+    // FORGET-줄단추정리: 잊지 말기 줄 ⋯는 맨 위 [할 일로] 노트 갈래 · 가는 줄 · 나머지, [참고함]·[보류로]는 줄 단추([참고함][무시])라 없음.
+    await expect(menu(page).locator('button')).toHaveText(['할 일로', '업무 노트에', '복사', '수정', '연결하기', '일정으로', '노트로', '하루 기록으로 보내기', '사업 보고로 옮기기', '업무일지에 남기기', '삭제']);
+    await expect(menu(page).locator('hr.nbx-menu-sep')).toHaveCount(1);
     await expect(menu(page).locator('button').last()).toHaveClass(/basket-menu-danger/);
     for (const b of await menu(page).locator('button').all()) expect((await b.boundingBox()).height).toBeGreaterThanOrEqual(44);
     const m = await menu(page).boundingBox();
@@ -162,7 +165,7 @@ for (const width of [390, 1280]) {
     expect(f.writes).toHaveLength(1);
     expect(f.writes[0].query).toMatchObject({ id: 'eq.' + B, kind: 'eq.basket' }); expect(f.writes[0].body).toMatchObject({ kind: 'note', title: '합성 둘째 업데이트' });
     await closeNote(page);
-    await press(page, basketKindButton(page,'memo'), width);
+    await openForget(page);
     await expect(page.locator(`[data-basket-row="${B}"]`)).toHaveCount(0);
     // 삭제: cancel keeps everything and returns focus to the ⋯.
     await choose(page, A, '삭제', width);
@@ -172,11 +175,11 @@ for (const width of [390, 1280]) {
     await choose(page, A, '삭제', width);
     asked.push(await answerAsk(page, true));
     await expect(page.locator(`[data-basket-row="${A}"]`)).toHaveCount(0);
-    const DELETE = '업데이트를 휴지통으로 옮길까요?\n첨부 파일 1개는 Drive에 그대로 남습니다.\n휴지통에서 되돌릴 수 있습니다.';
+    const DELETE = '잊지 말기를 휴지통으로 옮길까요?\n첨부 파일 1개는 Drive에 그대로 남습니다.\n휴지통에서 되돌릴 수 있습니다.';
     expect(asked).toEqual(['‘합성 둘째 업데이트’을(를) 노트로 옮길까요?', '‘합성 둘째 업데이트’을(를) 노트로 옮길까요?', DELETE, DELETE]);
     expect(f.posts).toEqual([]);
     expect(f.writes.filter(w => w.method === 'DELETE').map(w => w.query.id)).toEqual(['eq.' + A]);
-    await expect(page.locator('[data-undo-notice]')).toContainText('업데이트를 휴지통으로 옮겼어요.');
+    await expect(page.locator('[data-undo-notice]')).toContainText('잊지 말기를 휴지통으로 옮겼어요.');
     await expect(detail(page)).toBeHidden(); await expect(page.locator(`[data-basket-row="${C}"]`)).toBeVisible();
     expect(f.errors).toEqual([]);
   });

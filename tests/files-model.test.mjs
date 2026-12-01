@@ -107,7 +107,7 @@ test('위치 줄·나무 줄: 맨 위부터, 펼친 폴더만, 묶음 2개 먼�
   const trail = [{item_id: 'C!1', name: '2026', depth: 0}, {item_id: 'B!1', name: '문서', depth: 1}];
   assert.deepEqual(trailNames('od', trail), ['원드라이브', '문서', '2026']);
   assert.deepEqual(trailIds(trail), ['B!1', 'C!1']);
-  assert.equal(pathText('gd', '업무 › 자료실'), '구글 드라이브 › 업무 › 자료실');
+  assert.equal(pathText('gd', '업무 › 업무 자료'), '구글 드라이브 › 업무 › 업무 자료');
   const children = new Map([[folderKey('od', null), [{item_id: 'B!1', name: '문서', child_count: 3}]], [folderKey('od', 'B!1'), []]]);
   const closed = treeRows({sources: ['od', 'gd'], children, open: new Set()});
   assert.deepEqual(closed.map(r => r.type), ['shelf', 'shelf', 'root', 'root']);
@@ -131,23 +131,22 @@ test('주소 자리(새로고침 제자리): 원드라이브 id의 !는 :로 적
 test('찾기 글·오류 한 줄', () => {
   assert.equal(cleanQuery('  계획\u0000안  '), '계획 안');
   assert.equal(cleanQuery('가'.repeat(300)).length, 200);
-  assert.equal(findSummary([{match_in: 'name'}, {match_in: 'name'}, {match_in: 'text'}]), '찾은 것 3 · 이름 2 · 자료실 글자 1');
+  assert.equal(findSummary([{match_in: 'name'}, {match_in: 'name'}, {match_in: 'text'}]), '찾은 것 3 · 이름 2 · 업무 자료 글자 1');
   assert.equal(findSummary([{match_in: 'name'}]), '찾은 것 1');
   assert.equal(errorText('feature_required'), '이 작업공간에서는 쓰지 않는 기능입니다');
   assert.equal(errorText('od_reconnect_needed'), '클라우드 연결을 다시 해야 합니다');
   assert.equal(errorText('preview_unsupported'), '미리보기가 없는 파일입니다');
 });
 
-test('메뉴·화면 연결: [파일]은 자료실 바로 아래(F5), 화면은 열 때만 불러오고, 기기 저장 없음, 쓰기는 Edge 다섯 가지만', () => {
+test('메뉴·화면 연결: [파일] 칸(하위 줄 업무 자료)은 하단바 기본 칸, 화면은 열 때만 불러오고, 기기 저장 없음, 쓰기는 Edge 다섯 가지만', () => {
   assert.ok(ITEMS.some(i => i.id === 'files' && i.view === 'files' && i.label === '파일'));
-  // S68-37: 새 계정은 자료실이 하단바 칸이라 [파일]은 위 메뉴의 조직 관리·사업 관리 다음. 저장값이 있는 사람에게 빠진 [파일]이 자료실 바로 아래로
-  // 들어가는 규칙(F5)은 그대로다(menu-model.test.mjs 'FILES-클라우드탐색기 ④'·'MULTI-하단바기본노트').
-  const {bar, rest} = defaultLayout();
-  assert.ok(bar.includes('library')); assert.equal(rest[rest.indexOf('meetings') + 1], 'files');
-  assert.match(read('app/index.html'), /data-view="meetings" data-nav-group="meetings projects" href="\.\/\?view=reports">사업 관리<\/a>\n\s*<a class="nav-btn" data-view="files" href="\.\/\?view=files">파일<\/a>/);
+  // NAV-파일·읽기합침(2026-11-28 사용자 결정): 옛 [자료실]은 [파일] 아래 하위 줄 [업무 자료]. 새 계정 하단바의 자료실 자리가 [파일].
+  const {bar} = defaultLayout();
+  assert.deepEqual(bar.slice(3), ['files', 'photos']);
+  assert.match(read('app/index.html'), /<a class="nav-btn" data-view="files" data-menu-id="files" data-nav-group="files library brief" data-nav-head-page href="\.\/\?view=files">파일<\/a>\n\s*<div class="nav-sub" role="group" aria-label="파일" data-nav-sub="files"><a class="nav-sub-btn" data-view="library" href="\.\/\?view=library">업무 자료<\/a><a class="nav-sub-btn" data-view="brief" href="\.\/\?view=brief">브리핑 룸<\/a><\/div>/);
   // S69-62: '옮길 곳' 창 모양은 공용 folder-dest-sheet.css(자료실·노트·사진 폴더 고르기 창과 같은 파일).
   assert.match(read('app/view-loader.js'), /files:\['\.\/od-link\.css','\.\/folder-tree\.css','\.\/source-chips\.css','\.\/folder-dest-sheet\.css','\.\/files\.css'/);
-  assert.match(read('app/view-loader.js'), /async function files\(\)\{ await module\('\.\/files\.js'\)/);
+  assert.match(read('app/view-loader.js'), /async function files\(\)\{ await screen\('\.\/files\.js','__KPTU_FILES_READY__'\)/);
   assert.match(read('app/app-router.js'), /files:\['at','shelf'\]/);
   const js = read('app/files.js'), model = read('app/files-model.mjs');
   const deviceStores = new RegExp([['local', 'Storage'], ['session', 'Storage'], ['indexed', 'DB'], ['caches', '\\.open']].map(p => p.join('')).join('|'));
@@ -155,7 +154,7 @@ test('메뉴·화면 연결: [파일]은 자료실 바로 아래(F5), 화면은 
   // 읽기: 색인 읽기 함수 3개 + Edge 읽기 동작. 쓰기(S48-45): Edge write()로 다섯 가지만(confirm:true를 붙임). 표에 직접 쓰지 않는다.
   assert.deepEqual([...new Set([...js.matchAll(/rpc\('(\w+)'/g)].map(m => m[1]))].sort(), ['app_cloud_find_in', 'app_cloud_list', 'app_cloud_trail']);
   // S51-20 ③: 같은 저장소 옮기기 알림의 [되돌리기]는 사람이 누른 것만 같은 move(confirm:true)로 원래 폴더에 보낸다.
-  assert.deepEqual([...new Set([...js.matchAll(/(?:edge\('|action: (?:kind === 'office' \? )?')([\w-]+)'/g)].map(m => m[1]))].sort(), ['folder', 'job_add', 'job_list', 'job_pause', 'media', 'mkdir', 'move', 'open-url', 'preview', 'rename', 'status', 'sync', 'thumb',
+  assert.deepEqual([...new Set([...js.matchAll(/(?:edge\('|action: (?:kind === 'office' \? )?')([\w-]+)'/g)].map(m => m[1]))].sort(), ['folder', 'job_add', 'job_cancel', 'job_list', 'job_pause', 'media', 'mkdir', 'move', 'open-url', 'preview', 'rename', 'status', 'sync', 'thumb',
     'upload_done', 'upload_open', 'upload_progress', 'upload_resume']);
   // S52-43 ②: 이름 바꾸기 [되돌리기](원래 이름으로 rename)·폴더째 다른 저장소로(받을 곳에 같은 폴더 모양 mkdir)도 사람이 누른 것만 confirm:true.
   assert.match(js, /body: \{action: 'rename', source: r\.source, id: r\.item_id, name: r\.name, confirm: true\}/);
@@ -167,6 +166,8 @@ test('메뉴·화면 연결: [파일]은 자료실 바로 아래(F5), 화면은 
   // FILES-통합 2-②: 복사·다른 저장소로 옮기기는 서버 작업표(job_add, confirm:true)로, 화면이 직접 보내는 것은 같은 저장소 안 move만.
   //   멈춤·이어 하기(job_pause·job_resume)도 confirm:true. 작업표는 Edge로만(표 직접 읽기·쓰기 없음).
   assert.match(js, /action: 'job_add', confirm: true, kind: mode/);
+  // FILES-전송취소: 취소(job_cancel)도 confirm:true + 화면에 보이는 멈춤·실패 줄 id만(모두 취소도 id로 — 이 탭이 올리는 중인 줄은 넣지 않음).
+  assert.match(js, /body: \{action: 'job_cancel', confirm: true, ids: want\.slice\(i, i \+ 200\)\}/);
   assert.match(js, /body: \{action, confirm: true, \.\.\.\(ids \? \{ids\} : \{all: true\}\)\}/);
   assert.deepEqual([...new Set([...js.matchAll(/jobsDo\((b\.dataset[^,)]+)/g)].map(m => m[1]))].sort(), ["b.dataset.fxJobAct === 'pause' ? 'job_pause' : 'job_resume'", "b.dataset.fxJobsAll === 'pause' ? 'job_pause' : 'job_resume'"]);
   assert.deepEqual([...new Set([...js.matchAll(/await write\('(\w+)'/g)].map(m => m[1]))].sort(), ['mkdir', 'rename', 'star', 'trash']);
@@ -275,9 +276,12 @@ test('복사·옮기기 거르기: 다른 저장소로 폴더·구글 문서·�
   assert.equal(m.treeDevDoneText('move', {folders: 1, files: 2, failed: 1, skipped: 2}), '폴더 1개 · 파일 2개 옮김 · 2개 건너뜀 · 1개 못 함');
   assert.match(m.treeDevKeptText('폰'), /폰 원본은 그대로/);
   assert.match(m.libTreeTooBigText('가짜'), /^가짜: .*50개·합쳐 1GB까지/);
-  assert.equal(m.treeAcrossBig(500, 100), false);
-  assert.equal(m.treeAcrossBig(501, 1), true);
-  assert.equal(m.treeAcrossBig(1, 101), true);
+  // FILES-옮기기한도없앰 ②: 폴더 안 개수 한도(옛 500·100)는 없다 — 한 파일 크기 한도만 그 파일 이름으로 한 줄.
+  assert.equal(m.treeAcrossBig, undefined, 'no folder count limit');
+  assert.equal(m.treeAcrossTooBigText, undefined);
+  assert.equal(m.treeFileSkipText('가짜', [{name: '큰.mp4'}], '1GB'), "가짜: '큰.mp4'는 한 파일 1GB가 넘어 보내지 않아요(나머지는 보내요)");
+  assert.equal(m.treeFileSkipText('가짜', [{name: '큰.mp4'}, {name: '큰2.mp4'}, {name: '큰3.mp4'}], '2GB'), "가짜: '큰.mp4' 외 2개는 한 파일 2GB가 넘어 보내지 않아요(나머지는 보내요)");
+  assert.equal(m.treeFileSkipText('가짜', [], '1GB'), '');
   assert.match(m.treeDoneText('move', {folders: 2, files: 5, skipped: 1}), /^폴더 2개 · 파일 5개 옮기기 시작 .* 1개 건너뜀$/);
   const toOd = m.xferPlan([g], {source: 'od', parent: null}, 'copy');
   assert.equal(toOd.ok.length, 0); assert.match(toOd.reason, /구글 문서/);
@@ -363,17 +367,30 @@ test('전송 목록(2-②): 상태 글·까닭·줄 아래 글·전송 줄 묶�
   // 전송 줄: 지금 묶음(가장 오래된 열린 줄 이후) 기준, 바이트로 몫.
   const list = [j({id: 'a', status: 'done', created_at: '2026-11-04T00:00:00Z'}), j({id: 'b', status: 'done', created_at: '2026-11-04T01:00:01Z', size_bytes: 100}),
     j({id: 'c', status: 'running', big: true, created_at: '2026-11-04T01:00:01Z', size_bytes: 300, sent_bytes: 100}), j({id: 'd', status: 'queued', created_at: '2026-11-04T01:00:02Z', size_bytes: 100})];
-  assert.deepEqual(m.jobStrip(list), {text: '2/3 보내는 중', percent: 40, failed: 0, name: '가짜.mp4'});
+  assert.deepEqual(m.jobStrip(list), {text: '2/3 보내는 중', percent: 40, failed: 0, name: '가짜.mp4', retry: []});
   assert.equal(m.jobsTitle(list), '전송 · 2/3');
-  assert.deepEqual(m.jobStrip([j({status: 'paused'})]), {text: '1개 멈춤', percent: 0, failed: 0, name: '', paused: true});
-  assert.deepEqual(m.jobStrip([j({status: 'failed'}), j({id: 'y', status: 'done'})]), {text: '1개 못 보냄', percent: 0, failed: 1, name: ''});
+  assert.deepEqual(m.jobStrip([j({status: 'paused'})]), {text: '1개 멈춤', percent: 0, failed: 0, name: '', paused: true, retry: ['x']});
+  assert.deepEqual(m.jobStrip([j({status: 'failed'}), j({id: 'y', status: 'done'})]), {text: '1개 못 보냄', percent: 0, failed: 1, name: '', retry: ['x']});
+  assert.deepEqual(m.jobStrip([j({origin: 'device', status: 'paused'})]).retry, [], 'device rows: no strip retry (pick the same file in the list)');
+  // FILES-옮기기한도없앰 ②: 서버 목록 한도를 넘는 묶음은 서버가 센 batch로 'n/전체'.
+  assert.equal(m.jobStrip(list, {total: 600, ended: 41}).text, '42/600 보내는 중');
+  assert.equal(m.jobStrip(list, {total: 600, ended: 41}).percent, m.xferPercent(41, 600));
+  assert.equal(m.jobsTitle(list, {total: 600, ended: 41}), '전송 · 42/600');
+  assert.equal(m.jobStrip([j({status: 'paused'})], {total: 600, ended: 100}).text, '500개 멈춤');
+  assert.equal(m.jobStrip(list, {total: 2, ended: 0}).text, '2/3 보내는 중', 'batch smaller than what we see: ignore it');
   assert.equal(m.jobStrip([j({status: 'done'})]), null, 'all done: strip hidden');
   assert.equal(m.jobsTitle([]), '전송');
   assert.deepEqual(['queued', 'running', 'paused', 'failed', 'done', 'skipped'].map(s => m.jobAction(j({status: s}))), ['pause', 'pause', 'resume', 'retry', '', '']);
-  assert.equal(m.jobAction(j({origin: 'device', status: 'paused'})), 'reup', 'device rows are resumed by that device with the same file (2-④)');
-  // 노트북(H-6): 기기가 낀 줄은 다시 열면 멈춤으로, 클라우드끼리는 그대로(서버가 계속).
-  assert.equal(m.deviceJobOnReopen(j({origin: 'device', status: 'running'})).status, 'paused');
-  assert.equal(m.deviceJobOnReopen(j({status: 'running'})).status, 'running');
+  assert.equal(m.jobAction(j({origin: 'device', status: 'paused'})), '', 'device rows: no resume button (FILES-전송취소 "걍 없애")');
+  assert.equal(m.jobCancelable(j({origin: 'device', status: 'paused'})), false, 'device rows: no [취소] (FILES-기기멈춤줄없앰)');
+  // FILES-기기멈춤줄없앰: 이 탭이 쥐지 않은 기기 줄 — 멈춤·실패는 끝내고 뺌(drop), 기다림·보내는 중은 끝내지 않고 숨김(hide). 클라우드 줄·이 탭 줄은 그대로.
+  assert.deepEqual(['queued', 'running', 'paused', 'failed', 'done', 'skipped'].map(s => m.deviceStalled(j({origin: 'device', status: s}), false)), ['hide', 'hide', 'drop', 'drop', '', '']);
+  assert.deepEqual(['queued', 'running', 'paused', 'failed'].map(s => m.deviceStalled(j({origin: 'device', status: s}), true)), ['', '', '', '']);
+  assert.deepEqual(['running', 'paused', 'failed'].map(s => m.deviceStalled(j({status: s}), false)), ['', '', '']);
+  assert.equal(m.deviceStalled(null, false), '');
+  assert.equal(m.deviceDroppedText(2), '올리다 멈춘 2개는 목록에서 뺐어요');
+  assert.equal(m.DEVICE_DROPPED_NOTE, '다시 올리려면 파일을 다시 선택해 주세요');
+  assert.equal(m.deviceJobOnReopen, undefined);
   const merged = m.mergeJobs([j({id: 'a', status: 'running'}), j({id: 'b', created_at: '2026-11-04T02:00:00Z'})], [j({id: 'a', status: 'done'})]);
   assert.deepEqual(merged.map(x => x.id + ':' + x.status), ['b:queued', 'a:done']);
   assert.deepEqual(m.newlyDone([j({id: 'a', status: 'running'}), j({id: 'b', status: 'done'})], [j({id: 'a', status: 'done'}), j({id: 'b', status: 'done'}), j({id: 'n', status: 'done'})]).map(x => x.id), ['a']);
@@ -396,8 +413,7 @@ test('upload plan: name rule, 2GB cap, count cap; same name; big; resume match; 
   assert.equal(m.upBig({size: m.XFER_BIG_BYTES + 1}), true);
   assert.equal(m.bigAsk({size_bytes: m.XFER_BIG_BYTES + 1}, 'up').endsWith('그래도 올릴까요?'), true);
   assert.equal(m.sameNameAsk('up'), '같은 이름이 있어요. 그래도 올릴까요?');
-  assert.equal(m.sameUpFile({name: 'a.txt', size_bytes: 3}, {name: 'a.txt', size: 3}), true);
-  assert.equal(m.sameUpFile({name: 'a.txt', size_bytes: 3}, {name: 'a.txt', size: 4}), false);
+  assert.equal(m.sameUpFile, undefined, 're-pick the same file path removed');
   assert.deepEqual(m.upPiece(0, 10, 4), {start: 0, end: 4});
   assert.deepEqual(m.upPiece(8, 10, 4), {start: 8, end: 10});
   assert.equal(m.upPiece(10, 10, 4), null);
@@ -405,19 +421,22 @@ test('upload plan: name rule, 2GB cap, count cap; same name; big; resume match; 
   assert.equal(m.upResultId({id: '../x'}), null);
   assert.equal(m.upDropText('가짜 문서함'), '여기 놓으면 가짜 문서함에 업로드');
 });
-test('upload rows in the transfer list: device rows show %, [이어 업로드], re-pick hint only without the file', async () => {
+test('upload rows in the transfer list: device rows show %; paused·failed have no [이어 업로드]·[취소] and no re-pick hint', async () => {
   const m = await import('../app/files-model.mjs');
   const j = {origin: 'device', status: 'running', size_bytes: 10, sent_bytes: 4, src_source: 'dev', dest_source: 'od', name: 'a.txt'};
   assert.equal(m.jobStatusText(j), '40%');
   assert.equal(m.jobAction(j), 'pause');
-  assert.equal(m.jobAction({...j, status: 'paused'}), 'reup');
-  assert.equal(m.jobAction({...j, status: 'failed'}), 'reup');
+  assert.equal(m.jobAction({...j, status: 'paused'}), '');
+  assert.equal(m.jobAction({...j, status: 'failed'}), '');
+  assert.equal(m.jobCancelable({...j, status: 'paused'}), false);
+  assert.equal(m.jobCancelable({...j, status: 'failed'}), false);
+  assert.equal(m.jobAction({...j, origin: 'cloud', status: 'failed'}), 'retry', 'cloud rows keep [다시]');
   assert.equal(m.jobAction({...j, status: 'done'}), '');
-  assert.equal(m.deviceHint({...j, status: 'paused'}, false), '이어 올리려면 같은 파일을 다시 선택해 주세요');
-  assert.equal(m.deviceHint({...j, status: 'paused'}, true), '');
-  assert.equal(m.deviceHint({...j, origin: 'cloud', status: 'paused'}, false), '');
+  assert.equal(m.deviceHint, undefined);
+  assert.equal(m.UPLOAD_REOPEN_TEXT, undefined);
+  assert.doesNotMatch(m.jobLine({...j, status: 'paused'}), /다시 선택/);
   assert.match(m.jobLine(j), /^이 기기 → 원드라이브/);
-  assert.equal(m.deviceJobOnReopen(j).status, 'paused');
+  assert.equal(m.deviceStalled(j, false), 'hide');
 });
 test('stars: want/label and apply', async () => {
   const m = await import('../app/files-model.mjs');
@@ -499,4 +518,21 @@ test('관리자마무리: 동영상·소리는 미리보기 재생, 재생 종�
   assert.equal(m.pathCopyText(r({name: '안내.pdf'}), '원드라이브 › 문서'), '원드라이브 › 문서 › 안내.pdf');
   assert.equal(m.pathCopyText({source: 'pc', item_id: 'C:\\문서\\a.txt', name: 'a.txt'}, 'C: › 문서'), 'C:\\문서\\a.txt');
   assert.equal(m.pathCopyText(null, 'x'), '');
+});
+
+test('FILES-전송취소: 멈춤·실패 줄만 [취소], 모두 취소는 화면에 멈춤·실패로 보이는 줄 id만, 끝낸 줄은 목록에서 빠짐', async () => {
+  const {jobCancelable, jobsToCancel, dropJobs, jobLine, jobStrip} = await import('../app/files-model.mjs');
+  const j = (id, status, o = {}) => ({id, status, origin: 'cloud', src_source: 'od', dest_source: 'gd', kind: 'copy', name: '가짜.pdf', created_at: '2026-11-29T00:00:0' + id + 'Z', ...o});
+  const list = [j('1', 'paused'), j('2', 'failed'), j('3', 'running'), j('4', 'queued'), j('5', 'done'), j('6', 'skipped'), j('7', 'paused', {origin: 'device', src_source: 'dev'})];
+  assert.deepEqual(list.filter(jobCancelable).map(x => x.id), ['1', '2'], '기기 줄(7)은 [취소] 없음 — FILES-기기멈춤줄없앰');
+  assert.equal(jobCancelable(null), false);
+  assert.deepEqual(jobsToCancel(list), ['1', '2']);
+  assert.deepEqual(dropJobs(list, ['1', '2', '7']).map(x => x.id), ['3', '4', '5', '6']);
+  assert.equal(dropJobs(list, []), list);
+  assert.match(jobLine(j('8', 'skipped', {error_code: 'cancelled'})), /취소함$/);
+  assert.match(jobLine(j('9', 'skipped')), /같은 이름이라 건너뜀$/);
+  // 멈춘 줄을 모두 빼면 아래 전송 줄이 없다.
+  const paused = [j('1', 'paused'), j('2', 'failed')];
+  assert.equal(jobStrip(paused).text, '1개 멈춤');
+  assert.equal(jobStrip(dropJobs(paused, jobsToCancel(paused))), null);
 });

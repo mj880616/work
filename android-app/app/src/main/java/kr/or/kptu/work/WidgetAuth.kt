@@ -32,7 +32,7 @@ object WidgetRules {
     const val CALENDAR_PREFIX = "$SUPABASE/functions/v1/google-calendar?action=events&timeMin="
     const val TASKS = "$SUPABASE/functions/v1/google-tasks?action=overview"
     /**
-     * APP-위젯빠른쓰기(설계 13절): '새 글 넣기' 세 가지만. app_notes는 물음표 없는 정확한 주소 하나(필터를 붙인 일괄 요청 불가),
+     * APP-위젯빠른쓰기(설계 13절): '새 글 넣기' 두 가지만(노트·할 일). app_notes는 물음표 없는 정확한 주소 하나(필터를 붙인 일괄 요청 불가),
      * 할 일은 google-tasks create 하나. 작업공간 확인은 위젯 세션 사용자 id로 읽는 한 줄(기존 소유자 RLS).
      */
     const val NOTES = "$SUPABASE/rest/v1/app_notes"
@@ -65,6 +65,8 @@ object WidgetRules {
      * 그 밖의 칸·다른 주소의 multipart·두 주소의 JSON 본문은 모두 거절한다.
      */
     fun allowedParts(method: String, url: String, body: String?, parts: List<WidgetPart>?): Boolean {
+        // S73-132: 사진 찾는 말 넣기는 정해진 줄 모양(폰 사진 자동 말)만(PhotoWordsRules.allowedBody).
+        if (url == PhotoWordsRules.URL) return parts == null && method == "POST" && PhotoWordsRules.allowedBody(body)
         if (parts == null) return url != BASKET_FILES && url != LIBRARY_FILES
         if (method != "POST" || body != null) return false
         if (url == LIBRARY_FILES) return BackUploadRules.allowedParts(parts)
@@ -106,7 +108,8 @@ object WidgetRules {
 
     /** 위젯이 보내도 되는 요청인지. 이 밖의 주소·방식은 보내지 않는다. */
     fun allowed(method: String, url: String): Boolean = when (method) {
-        "POST" -> url == HANDOFF || url == TOKEN || url == LOGOUT || url == NOTES || url == TASK_CREATE || url == BASKET_FILES || url == LIBRARY_FILES
+        "POST" -> url == HANDOFF || url == TOKEN || url == LOGOUT || url == NOTES || url == TASK_CREATE || url == BASKET_FILES || url == LIBRARY_FILES ||
+            url == PhotoWordsRules.URL
         "GET" -> url == TASKS || url == FEATURES || isCalendarUrl(url) || isWorkspaceUrl(url)
         else -> false
     }
@@ -352,7 +355,7 @@ class WidgetSession(
     }
 
     /**
-     * 새 글 하나를 넣는다(업데이트·할 일·노트). 읽기와 같은 잠금·같은 '401이면 한 번만 새로 받기'.
+     * 새 글 하나를 넣는다(할 일·노트). 읽기와 같은 잠금·같은 '401이면 한 번만 새로 받기'.
      * 보내는 요청은 QuickWriteRules.request가 만든 것과 작업공간 확인 GET뿐이고, 둘 다 WidgetRules.allowed를 거친다.
      */
     fun write(kind: WidgetAction, text: String): Write = synchronized(lock) {
@@ -377,14 +380,10 @@ class WidgetSession(
         val user = stored()?.first ?: return Write.SignedOut
         val headers = mapOf("Authorization" to "Bearer $token", "apikey" to WidgetRules.PUBLIC_KEY)
         try {
-            val ws = workspace?.takeIf { it.first == user }?.second ?: run {
-                val r = send(WidgetRequest("GET", WidgetRules.workspaceUrl(user), headers))
-                if (r.status == 401) return null
-                if (r.status != 200) return Write.Failed(QuickWriteRules.NO_WORKSPACE)
-                val id = MiniJson.str(MiniJson.obj(MiniJson.list(MiniJson.parse(r.body))?.firstOrNull())?.get("workspace_id"))
-                if (!WidgetRules.isUserId(id)) return Write.Failed(QuickWriteRules.NO_WORKSPACE)
-                workspace = user to id!!
-                id
+            val ws = when (val w = workspaceLocked(user, headers)) {
+                is Ws.Id -> w.id
+                Ws.Unauthorized -> return null
+                Ws.Missing -> return Write.Failed(QuickWriteRules.NO_WORKSPACE)
             }
             val req = QuickWriteRules.request(kind, text, ws)
             val h = HashMap(headers)
@@ -396,6 +395,68 @@ class WidgetSession(
             return if (QuickWriteRules.success(kind, r.status, body)) Write.Saved else Write.Failed(QuickWriteRules.reason(kind, r.status, body))
         } catch (_: IOException) {
             return Write.Failed(QuickWriteRules.NETWORK)
+        }
+    }
+
+    private sealed class Ws {
+        data class Id(val id: String) : Ws()
+        object Unauthorized : Ws()
+        object Missing : Ws()
+    }
+
+    /** 위젯 세션 사용자의 작업공간 id(기존 소유자 RLS로 한 줄 읽기, 메모리에만). 잠금 안에서 부른다. */
+    private fun workspaceLocked(user: String, headers: Map<String, String>): Ws {
+        workspace?.takeIf { it.first == user }?.second?.let { return Ws.Id(it) }
+        val r = send(WidgetRequest("GET", WidgetRules.workspaceUrl(user), headers))
+        if (r.status == 401) return Ws.Unauthorized
+        if (r.status != 200) return Ws.Missing
+        val id = MiniJson.str(MiniJson.obj(MiniJson.list(MiniJson.parse(r.body))?.firstOrNull())?.get("workspace_id"))
+        if (!WidgetRules.isUserId(id)) return Ws.Missing
+        workspace = user to id!!
+        return Ws.Id(id)
+    }
+
+    // ── 사진 찾는 말(S73-132 PHOTO-찾는말 ④) ──
+
+    /**
+     * 폰 안에서 만든 자동 찾는 말을 내 작업공간 표(app_photo_words)에 겹침 무시로 넣는다(BATCH줄씩).
+     * 이미 있는 줄(사람이 지운 자동 말 = 숨긴 줄 포함)은 서버가 건드리지 않는다. 작업공간은 위젯 세션 사용자의 것만(소유자 RLS가 다시 확인).
+     * 401이면 접근 토큰을 버리고 처음부터 한 번만 다시(이미 들어간 줄은 겹침 무시).
+     */
+    fun sendPhotoWords(rows: List<PhotoWordsRules.Row>): PhotoWordsRules.Sent = synchronized(lock) {
+        if (rows.isEmpty()) return@synchronized PhotoWordsRules.Sent.Ok
+        photoWordsOnce(rows) ?: run {
+            access = null
+            accessUntil = 0L
+            photoWordsOnce(rows) ?: PhotoWordsRules.Sent.SignedOut
+        }
+    }
+
+    private fun photoWordsOnce(rows: List<PhotoWordsRules.Row>): PhotoWordsRules.Sent? {
+        val token = when (val t = tokenLocked()) {
+            is Outcome.Ok -> t.value
+            is Outcome.SignedOut -> return PhotoWordsRules.Sent.SignedOut
+            is Outcome.Failed -> return PhotoWordsRules.Sent.Failed(t.reason)
+        }
+        val user = stored()?.first ?: return PhotoWordsRules.Sent.SignedOut
+        val headers = mapOf("Authorization" to "Bearer $token", "apikey" to WidgetRules.PUBLIC_KEY)
+        try {
+            val ws = when (val w = workspaceLocked(user, headers)) {
+                is Ws.Id -> w.id
+                Ws.Unauthorized -> return null
+                Ws.Missing -> return PhotoWordsRules.Sent.Failed("workspace")
+            }
+            val h = HashMap(headers)
+            h["Content-Type"] = "application/json"
+            h["Prefer"] = PhotoWordsRules.PREFER
+            for (chunk in rows.chunked(PhotoWordsRules.BATCH)) {
+                val r = send(WidgetRequest("POST", PhotoWordsRules.URL, h, PhotoWordsRules.body(ws, chunk)))
+                if (r.status == 401) return null
+                if (r.status !in 200..299) return PhotoWordsRules.Sent.Failed("http_" + r.status)
+            }
+            return PhotoWordsRules.Sent.Ok
+        } catch (_: IOException) {
+            return PhotoWordsRules.Sent.Failed("network")
         }
     }
 

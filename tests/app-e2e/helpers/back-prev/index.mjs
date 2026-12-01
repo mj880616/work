@@ -25,10 +25,10 @@ export const BACK_PATHS = [
     arrived: newsOpen,
   },
   {
-    id: 'note-mark', name: '노트 › 밑줄 → 원문 글(읽을 거리 글 보기)', widths: [390, 1280], view: 'basket',
+    id: 'note-mark', name: '노트 [밑줄] 보기 → 원문 글(읽을 거리 글 보기)', widths: [390, 1280], view: 'basket',
     async boot(page, width) {
       const s = await notesNewsFixture(page, width);
-      await press(noteNewsRow(page, 'news-hl', width), width);
+      await press(page.locator('.nv-switch [data-note-view="highlight"]'), width); // NOTE-밑줄탭: 옛 폴더 '밑줄' 줄 자리
       await expect(noteNewsBox(page).locator('.nh-row')).toHaveCount(2);
       return s;
     },

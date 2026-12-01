@@ -34,7 +34,7 @@ for (const [width, height] of WIDTHS) {
     const h = (await date(page, other).boundingBox()).height;
     expect(h).toBeLessThanOrEqual(32.5);
     // 일요일 빨강 유지.
-    expect(await css(date(page, '2026-10-11').locator('.journal-weekday'), 'color')).toBe(await page.evaluate(() => { const e = document.createElement('i'); e.style.color = 'var(--kptu-danger)'; document.body.append(e); const c = getComputedStyle(e).color; e.remove(); return c; }));
+    expect(await css(date(page, '2026-10-04').locator('.journal-weekday'), 'color')).toBe(await page.evaluate(() => { const e = document.createElement('i'); e.style.color = 'var(--kptu-danger)'; document.body.append(e); const c = getComputedStyle(e).color; e.remove(); return c; }));
     await page.screenshot({ path: test.info().outputPath(`other-selected-${width}.png`), clip: { x: 0, y: 0, width, height: 260 } });
   });
 }

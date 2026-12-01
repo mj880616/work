@@ -92,7 +92,8 @@ const newStandard=p=>p.evaluate(()=>{
   const s=getComputedStyle(e),text=[...e.childNodes].some(n=>n.nodeType===3&&n.textContent.trim());
   // LIB-목록간격(2026-10-23 사용자 확정 11:02): 자료실 트리의 맨 위 단 이름(프로젝트·'프로젝트 없음')만 굵게(700) — 두 가지 굵기 기준의 유일한 예외.
   // UI-보기탭한모양(S52-17, 시안 승인): 보기 바꾸기 탭의 고른 칸만 굵게(--ds-weight-strong) — 두 번째 예외.
-  if(text&&!['400','500'].includes(s.fontWeight)&&!(s.fontWeight==='700'&&e.matches('summary[data-lu-top] > .lu-node-name'))&&!(s.fontWeight==='600'&&e.matches('.ds-seg button.ds-seg-btn:is([aria-pressed="true"],[aria-selected="true"],[aria-checked="true"])')))bad.push([e.tagName,e.className,s.fontWeight].join(' '));
+  // ORG-탭안보기메뉴(#3374): PC 큰 탭은 고른 칸 글자가 칸 안 span(탭 이름·보기 이름 폭 잡기)에 있다 — 고른 칸 안 글자도 같은 예외(보기 이름 자체는 보통 굵기).
+  if(text&&!['400','500'].includes(s.fontWeight)&&!(s.fontWeight==='700'&&e.matches('summary[data-lu-top] > .lu-node-name'))&&!(s.fontWeight==='600'&&e.closest('.ds-seg button.ds-seg-btn:is([aria-pressed="true"],[aria-selected="true"],[aria-checked="true"])')))bad.push([e.tagName,e.className,s.fontWeight].join(' '));
   if(e.matches('button.primary,button.secondary,button.mini,.filter-chips button')&&!e.matches('.icon-btn,.chip-rows-more,#newEventBtn,#newTaskBtn,#newProjectBtn,#newDocumentBtn,#newMeetingBtn,#reportRecordBtn,#phoneRecordBtn,.calendar-toolbar *')&&(innerWidth>760||!e.matches('.so-add-link,[data-sp-new],.lb-add'))/* BIZ-위쪽정돈PC(11/09): 사업 보고 [+]·[녹음]은 모든 폭 작은 아이콘(글자 없음) */){
    // UI-버튼크기: 필터 칩·보조 버튼([분류 수정])은 32px. UI-버튼전수조사: 채운 버튼은 36px, 나머지 버튼도 32px.
    // UI-칩줄두줄(2026-10-31): 칩 줄의 칩은 26px·12px.
@@ -474,7 +475,8 @@ for(const width of [390,1280])test('D-6b all 16 rules preserve main font-size an
   // 모두 옮겼다(앱에 .empty 요소 0곳). 그 둘은 양쪽에서 빼고, main 줄이 빈 칸 글자만 덮던 경우는 아래 '덮음' 검사에서 뺀다.
   const emptyText=el=>el.class==='empty'||el.class==='empty compact'||el.class==='wait-empty';
   const emptyOnlyRows=new Set(before.map((row,i)=>row.elements.length&&row.elements.every(emptyText)?i:-1).filter(i=>i>=0));
-  const generic=el=>!(String(el.class||'').startsWith('okp-')||String(el.class||'').startsWith('aop-')||el.class==='gt-links-legend'||el.class==='gt-links-hint'||el.class==='ps3-rec-empty'||el.class==='mtg-note'||el.class==='mtg-empty'||emptyText(el)||el.id==='ps3Summary');
+  // THEME-흙빛·탭색(2026-11-30): 화면 색 창 아래 '버튼·탭 색' 칸 제목(h3#themeToneTitle)은 main에 없던 새 요소라 양쪽 비교에서 뺀다(모양은 공용 창 h3 규칙 그대로 — theme.spec 확인).
+  const generic=el=>!(String(el.class||'').startsWith('okp-')||String(el.class||'').startsWith('aop-')||el.class==='gt-links-legend'||el.class==='gt-links-hint'||el.class==='ps3-rec-empty'||el.class==='mtg-note'||el.class==='mtg-empty'||emptyText(el)||el.id==='ps3Summary'||el.id==='themeToneTitle');
   for(const rows of [before,after])rows.forEach((row,i)=>{if(i!==d6bSelectors.indexOf(d6bProgressLine))row.elements=row.elements.filter(generic)});
   // UI-디자인기준 3/3 3부(8-9e-3): 창 제목(h2)만 새 기준 18px. 나머지 15개 규칙과 색은 그대로 비교한다.
   for(const row of before)for(const el of row.elements)if(el.tag==='H2')el.fontSize='18px';

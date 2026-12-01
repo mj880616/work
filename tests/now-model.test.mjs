@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {NOW_TABS, NOW_TAB_IDS, SAVED_TAB_IDS, keepNowTab, nowTabAt, startTab, titleHit, mediaRows, mediaFits, keepMedia, mediaName, outsideKeysOf, newsKeysOf, mergeFeed, detailBody, signalBody, cleanTopic, confirmedTopics, candidateRows, interestHit, detailView, relatedTarget, detailError, savedRows, openTabFor, dateText, canTranslate, translatedBlocks, translateError, TRANSLATE_REST_MARK, TRANSLATE_FUNCTION, blocksBody, copyArticleText} from '../app/now-model.mjs';
+import {NOW_TABS, VIEW_TABS, TEXT_TABS, viewTabOf, tabFromView, pickRows, pickName, pickIsSet, NOW_TAB_IDS, SAVED_TAB_IDS, keepNowTab, nowTabAt, startTab, titleHit, mediaRows, mediaFits, keepMedia, mediaName, outsideKeysOf, newsKeysOf, mergeFeed, detailBody, signalBody, cleanTopic, confirmedTopics, candidateRows, interestHit, detailView, relatedTarget, detailError, savedRows, openTabFor, dateText, canTranslate, translatedBlocks, translateError, TRANSLATE_REST_MARK, TRANSLATE_FUNCTION, blocksBody, copyArticleText} from '../app/now-model.mjs';
 import {NEWS_TABS} from '../app/view-prefs.js';
 // OUTSIDE-글상세·관심환류 ③④(설계 docs/design/outside-statements.md 12절): Now 화면 순수 계산.
 
@@ -17,12 +17,40 @@ test('탭은 [전체][사회운동][언론][밑줄][메모]([보관] 탭 없앰 
   assert.equal(keepNowTab('marks'), 'marks');
   assert.equal(keepNowTab('media'), 'media');
   for (const v of [undefined, '', 'news', 'outside', null, 'archive']) assert.equal(keepNowTab(v), 'all');
-  assert.equal(nowTabAt('all', 1), 'movement');
+  // VIEW-탭거르기통일: 보이는 탭은 [글][밑줄][메모] 세 칸. 밀기는 그 사이로, '글'로 오면 마지막 글 칸(전체·사회운동·언론).
+  assert.deepEqual(VIEW_TABS.map(t => t.label), ['글', '밑줄', '메모']);
+  assert.deepEqual(TEXT_TABS, SAVED_TAB_IDS);
+  for (const t of ['all', 'movement', 'media']) assert.equal(viewTabOf(t), 'text');
+  assert.equal(viewTabOf('marks'), 'marks');
+  assert.equal(nowTabAt('all', 1), 'marks');
+  assert.equal(nowTabAt('movement', 1), 'marks');
   assert.equal(nowTabAt('media', 1), 'marks');
   assert.equal(nowTabAt('marks', 1), 'memos');
   assert.equal(nowTabAt('memos', 1), null);
   assert.equal(nowTabAt('all', -1), null);
-  assert.equal(nowTabAt('marks', -1), 'media');
+  assert.equal(nowTabAt('marks', -1), 'all');
+  assert.equal(nowTabAt('marks', -1, 'media'), 'media');
+  assert.equal(nowTabAt('marks', -1, 'archive'), 'all');
+  assert.equal(tabFromView('text', 'movement'), 'movement');
+  assert.equal(tabFromView('memos', 'movement'), 'memos');
+});
+
+test('▾ [매체: …] 창(VIEW-탭거르기통일): 맨 위 묶음 줄 셋은 늘 보이고, 그 아래 지금 글 칸의 매체 줄', () => {
+  const oc = [{key: 'kctu', name: '가상노조', group: 'labor'}], nc = [{key: 'news-a', name: '가상일보', region: 'domestic'}];
+  const ids = tab => pickRows({tab, oc, on: ['kctu'], nc, non: ['news-a']}).all.map(r => r.id);
+  assert.deepEqual(ids('all'), ['t:all', 't:movement', 't:media', 'g:labor', 's:kctu', 'r:domestic', 'n:news-a']);
+  assert.deepEqual(ids('movement'), ['t:all', 't:movement', 't:media', 'g:labor', 's:kctu']);
+  assert.deepEqual(ids('media'), ['t:all', 't:movement', 't:media', 'r:domestic', 'n:news-a']);
+  assert.deepEqual(pickRows({tab: 'movement', oc, on: ['kctu']}).all.filter(r => r.current).map(r => r.id), ['t:movement']);
+  assert.deepEqual(pickRows({tab: 'all', oc, on: ['kctu'], pick: 's:kctu'}).all.filter(r => r.current).map(r => r.id), ['s:kctu']);
+  assert.deepEqual(pickRows({tab: 'all', oc, on: ['kctu'], nc, non: ['news-a'], query: '언론'}).all.map(r => r.id), ['t:media', 'r:domestic', 'n:news-a']);
+  assert.equal(pickName('all', 'all'), '전체 글');
+  assert.equal(pickName('movement', 'all'), '사회운동 묶음');
+  assert.equal(pickName('media', 'all'), '언론 묶음');
+  assert.equal(pickName('all', 's:kctu', {oc}), '가상노조');
+  assert.equal(pickIsSet('all', 'all'), false);
+  assert.equal(pickIsSet('media', 'all'), true);
+  assert.equal(pickIsSet('all', 'n:news-a'), true);
 });
 
 test('처음 탭: news_tab이 있으면 그것, 없으면 옛 now_tab을 바꿔 한 번 옮긴다(설계 7.3)', () => {
@@ -196,6 +224,21 @@ test('저장 원문: 블록은 글자·https 사진만, 상태마다 까닭 한 
   assert.equal(legacyBody('가', {lead: true}).state, 'lead');
   assert.equal(legacyBody('  ').state, 'failed');
   // 글자 크기 단계는 공용 text-size-model.mjs(tests/text-size-model.test.mjs).
+});
+
+// S73-01 NEWS-본문하루: 매일 정리가 본문을 비운 기사(블록 줄 rule trim@1) — 까닭 한 줄만, 다시 가져오기·직접 넣기 단추 없음, 열 때 저절로 다시 읽지 않음.
+test('본문을 비운 지난 기사: 까닭 한 줄, 다시 읽기·직접 넣기 없음', async () => {
+  const {bodyView, canRefetch, canHandFill, reopenBody, TRIM_RULE, TRIM_TEXT} = await import('../app/now-model.mjs');
+  const row = {state: 'failed', reason: 'no_body', rule: TRIM_RULE, blocks: []};
+  assert.equal(TRIM_RULE, 'trim@1');
+  assert.deepEqual(bodyView(row), {state: 'failed', blocks: [], reason: TRIM_TEXT, trimmed: true});
+  assert.equal(canRefetch(row, 'news'), false);
+  assert.equal(reopenBody(row), false);
+  assert.equal(canHandFill({type: 'news'}, bodyView(row)), false);
+  // 그냥 못 읽은 글은 그대로 단추가 있다.
+  const plain = {state: 'failed', reason: 'no_body', rule: null, blocks: []};
+  assert.equal(canRefetch(plain, 'news'), true);
+  assert.equal(canHandFill({type: 'news'}, bodyView(plain)), true);
 });
 
 test('S51-17 P5: 잠깐의 오류(늦은 답·사이트 오류)로 실패한 저장 원문만 누를 때 다시 읽는다(설계 7.1)', async () => {
