@@ -86,7 +86,9 @@ test('existing structures untouched; rollback drops only what this file made', (
   // MCP-Claude읽기 3판(20261127120000_mcp_claude_read_areas)은 잠금 영역 이름(features 중 diary·calls)만 DEFINER 도우미로 읽는다 — 비밀번호 칸·쓰기 없음
   // (tests/auth-handoff/mcp-claude-read-areas-db.test.mjs·tests/security/mcp-claude-read-areas-migration.test.mjs가 본다).
   const later = new Set(['20261119233000_note_folder_lock.sql', '20261124080000_app_lock_whole_app.sql', '20261124130000_account_delete.sql',
-    '20261127120000_mcp_claude_read_areas.sql']);
+    '20261127120000_mcp_claude_read_areas.sql',
+    // TG-수집함찾기 ②(20261201153000_tg_archive)는 같은 잠금 영역 도우미가 telegram 이름도 읽게 같은 본문으로 교체만 한다(tests/auth-handoff/tg-archive-db.test.mjs가 본다).
+    '20261201153000_tg_archive.sql']);
   const others = readdirSync('supabase/migrations').filter(f => f.endsWith('.sql') && f !== `${version}_${name}.sql` && !later.has(f)
     && /function (public|private)\.app_lock_|app_feature_locks/.test(readFileSync(`supabase/migrations/${f}`, 'utf8')));
   assert.deepEqual(others, []);

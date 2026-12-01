@@ -33,6 +33,10 @@ on:
       - 'supabase/functions/ai-assist/home-day-picks.ts'
       - 'supabase/functions/ai-assist/handler.ts'
       - 'tests/security/ai-assist-home-day-picks.test.mjs'
+      - 'supabase/functions/_shared/read-rank.ts'
+      - 'supabase/functions/ai-assist/read-recs.ts'
+      - 'tests/read-rank.test.mjs'
+      - 'tests/ai-assist-read-recs.test.mjs'
       - 'supabase/functions/ai-assist/file-name.ts'
       - 'supabase/functions/document-actions/file-rename.ts'
       - 'supabase/functions/_shared/file-rename-name.mjs'
@@ -285,6 +289,8 @@ on:
       - 'tests/news-feed-default-on.test.mjs'
       - 'tests/news-more-sources.test.mjs'
       - 'tests/now-model.test.mjs'
+      - 'tests/read-recs-schema.test.mjs'
+      - 'supabase/migrations/20261201170000_read_recs.sql'
       - 'tests/now-memos-model.test.mjs'
       - 'tests/now-hidden-model.test.mjs'
       - 'tests/text-highlights-model.test.mjs'
@@ -371,6 +377,10 @@ on:
       - 'supabase/functions/ai-assist/home-day-picks.ts'
       - 'supabase/functions/ai-assist/handler.ts'
       - 'tests/security/ai-assist-home-day-picks.test.mjs'
+      - 'supabase/functions/_shared/read-rank.ts'
+      - 'supabase/functions/ai-assist/read-recs.ts'
+      - 'tests/read-rank.test.mjs'
+      - 'tests/ai-assist-read-recs.test.mjs'
       - 'supabase/functions/ai-assist/file-name.ts'
       - 'supabase/functions/document-actions/file-rename.ts'
       - 'supabase/functions/_shared/file-rename-name.mjs'
@@ -614,6 +624,8 @@ on:
       - 'tests/news-feed-default-on.test.mjs'
       - 'tests/news-more-sources.test.mjs'
       - 'tests/now-model.test.mjs'
+      - 'tests/read-recs-schema.test.mjs'
+      - 'supabase/migrations/20261201170000_read_recs.sql'
       - 'tests/now-memos-model.test.mjs'
       - 'tests/now-hidden-model.test.mjs'
       - 'tests/text-highlights-model.test.mjs'
@@ -932,6 +944,8 @@ jobs:
         run: node --test tests/news-limit-count.test.mjs
       - name: Check outside statements and news clipping models (S47-9·S47-48 등록)
         run: node --test tests/outside-statements-model.test.mjs tests/news-clipping-model.test.mjs tests/news-feed-script.test.mjs tests/news-feed-date-source.test.mjs tests/news-feed-text.test.mjs tests/news-feed-keyword-take.test.mjs tests/news-rank.test.mjs tests/news-rank-fill.test.mjs tests/news-feed-keep-hours.test.mjs tests/news-feed-default-on.test.mjs tests/news-more-sources.test.mjs tests/outside-search-model.test.mjs tests/feed-shared-model.test.mjs tests/now-model.test.mjs tests/now-memos-model.test.mjs tests/now-hidden-model.test.mjs tests/news-colors.test.mjs tests/news-name.test.mjs tests/news-fold.test.mjs tests/news-find-model.test.mjs tests/text-highlights-model.test.mjs tests/body-edit-model.test.mjs tests/body-edit-doc.test.mjs tests/select-bar-place-model.test.mjs tests/text-size-model.test.mjs tests/name-order.test.mjs
+      - name: Check reading recommend DB shape and app_now_interests readers (S73-147 READ-추천 ①)
+        run: node --test tests/read-recs-schema.test.mjs
       - name: Check cloud files explorer model (FILES-클라우드탐색기 ④)
         run: node --test tests/files-model.test.mjs tests/folder-dest-sheet.test.mjs tests/files-trash.test.mjs tests/trash-row.test.mjs tests/head-sort.test.mjs tests/files-sources-model.test.mjs tests/files-panes-model.test.mjs tests/library-two-pane-model.test.mjs tests/files-look-model.test.mjs tests/touch-drag.test.mjs tests/drag-edge-scroll.test.mjs tests/marquee-select.test.mjs tests/phone-files-model.test.mjs tests/phone-app-trash-model.test.mjs tests/pc-files-model.test.mjs tests/files-pins-model.test.mjs tests/files-last-model.test.mjs tests/files-find-model.test.mjs tests/files-zip-model.test.mjs
 
@@ -976,6 +990,9 @@ jobs:
 
       - name: Check home day picks server (ai-assist home_day_picks reads and diary suggestions, owner-only rows, untrusted AI answer)
         run: node --test tests/security/ai-assist-home-day-picks.test.mjs
+
+      - name: Check reading recommend server (S73-147 READ-추천 ② — shared read score same as home, keywords/signals/reason line, ai-assist read_recs owner-only once a day, no AI)
+        run: node --test tests/read-rank.test.mjs tests/ai-assist-read-recs.test.mjs
 
       - name: Check home request box and forget box share one part (UI-요청상자통일)
         run: node --test tests/notice-box.test.mjs
@@ -1261,6 +1278,8 @@ jobs:
         run: node --test tests/photo-sources.test.mjs
       - name: "Phone photo read errors (PHOTO-폰사진못읽음: 앱 실패 종류·이유 글·공용 실패 표시 이유, synthetic)"
         run: node --test tests/phone-photo-errors.test.mjs
+      - name: "Phone photo original (PHOTO-폰사진선명빨리: 원본 바로·메모리 보관함·앞뒤 미리 받기 순서, synthetic)"
+        run: node --test tests/phone-original.test.mjs
       - name: "Phone photo EXIF taken time (PHOTO-파일시각읽기: EXIF 찍은 시각 먼저·바뀐 파일만 다시 읽기·앱 0.5.0, synthetic)"
         run: node --test tests/phone-exif-taken.test.mjs
       - name: "Phone photo gallery edit (PHOTO-갤러리편집: 편집·받기 다리 말, [편집] 단추 자리, synthetic)"

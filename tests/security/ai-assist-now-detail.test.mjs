@@ -46,7 +46,7 @@ function harness({openai=null,usage=[],details=[],interests=[],signals=[],site=n
     ],
     app_feed_bodies:structuredClone(feed),
     app_now_details:structuredClone(details),
-    app_now_interests:structuredClone(interests),
+    app_now_interests:structuredClone(interests).map(r=>({place:'read',side:'like',...r})), // DB 20261201170000 기본값(read·like)
     app_now_signals:structuredClone(signals),
     app_spaces:[{id:id(40),workspace_id:WS,owner_id:OWNER,name:'공공성 사업',sort_order:1}],
     app_suborganizations:[{id:id(41),workspace_id:WS,name:'가 지부',active:true},{id:id(42),workspace_id:OTHER_WS,name:'남의 지부',active:true}],
@@ -226,7 +226,7 @@ test('S69-01: interests changed → the stored detail is returned as is (no AI, 
   const {handler,calls,db}=harness({interests:confirmed});
   const first=await (await post(handler,{kind:'now_detail',outside_post_id:POST_KO})).json();
   const ai=calls.openai.length,writes=calls.service.length;
-  db.app_now_interests.push({id:id(81),workspace_id:WS,topic:'철도',state:'confirmed',origin:'user'});
+  db.app_now_interests.push({id:id(81),workspace_id:WS,topic:'철도',state:'confirmed',origin:'user',place:'read',side:'like'});
   const b=await (await post(handler,{kind:'now_detail',outside_post_id:POST_KO})).json();
   assert.equal(calls.openai.length,ai,'관심 주제가 바뀌어도 AI 다시 안 부름');assert.equal(calls.service.length,writes,'쓰기 없음');
   assert.deepEqual(b.detail,first.detail);
@@ -285,12 +285,19 @@ test('now_interests: not due → no AI; 10 new signals → candidates (origin ai
   const many=Array.from({length:10},(_,i)=>({workspace_id:WS,outside_post_id:i%2?POST_KO:null,news_item_id:i%2?null:NEWS_1,action:i===0?'memo':'star',created_at:`2026-11-02T0${i%9}:59:00Z`}));
   const dropped={id:id(83),workspace_id:WS,topic:'뺀 주제',state:'dropped',origin:'ai',created_at:'2026-10-01T00:00:00Z',updated_at:'2026-10-01T00:00:00Z'};
   const old={workspace_id:WS,outside_post_id:POST_KO,news_item_id:null,action:'open',created_at:'2026-04-01T00:00:00Z'};
-  const {handler,calls,db}=harness({signals:[...many,old],interests:[...confirmed,dropped]});
+  // READ-추천 ①: 제외 키워드(read·avoid)는 '이미 있거나 뺀 주제'로 넘겨 관심 후보로 다시 만들지 않고, 다른 곳 줄(brief 규칙)은 읽지 않는다.
+  const avoid={id:id(84),workspace_id:WS,topic:'연예 가십',state:'confirmed',origin:'user',side:'avoid',created_at:'2026-10-01T00:00:00Z',updated_at:'2026-10-01T00:00:00Z'};
+  const rule={id:id(85),workspace_id:WS,topic:'숫자는 표로',state:'confirmed',origin:'user',place:'brief',side:'rule',created_at:'2026-10-01T00:00:00Z',updated_at:'2026-10-01T00:00:00Z'};
+  const {handler,calls,db}=harness({signals:[...many,old],interests:[...confirmed,dropped,avoid,rule]});
   const b=await (await post(handler,{kind:'now_interests'})).json();
   assert.equal(b.ran,true);assert.equal(b.added,1);
   const m=JSON.parse(calls.openai[0].input[1].content);
   assert.deepEqual(m.signals.map(s=>s.title).sort(),['[성명] 공공기관 민영화 저지 투쟁 선포','철도 민영화 논란 재점화']);
   assert.ok(m.existing.includes('뺀 주제'));
+  assert.ok(m.existing.includes('연예 가십')&&!m.existing.includes('숫자는 표로'),'제외 키워드는 겹침 거르기에, 다른 곳 규칙은 안 읽음');
+  const ins=calls.service.find(s=>s.table==='app_now_interests'&&s.method==='POST');
+  assert.ok(ins&&ins.query.includes('on_conflict=workspace_id,place,topic'),'같은 낱말 막기는 (작업공간, 곳, 낱말)');
+  assert.ok(ins.body.every(r=>r.place==='read'&&r.side==='like'),'AI 후보는 읽기 관심 쪽');
   const added=db.app_now_interests.filter(r=>r.origin==='ai'&&r.state==='candidate');
   assert.deepEqual(added.map(r=>[r.topic,r.reason]),[['철도 분할','별표 3건·메모 1건']]);
   assert.ok(calls.service.some(s=>s.table==='app_now_signals'&&s.method==='DELETE'&&s.query.includes(`workspace_id=eq.${WS}`)));

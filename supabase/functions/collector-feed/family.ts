@@ -209,3 +209,12 @@ export function parseFamily(text: string | null, recent: FamilyRecent[] = []): {
   if (!notes.length && dropped > 0 && !repeated) return null;
   return { notes, dropped, repeated };
 }
+
+// S73-145 FORGET-내요청빼기: 상대의 부탁(ask)·'잊지 마'(remind)는 상대 메시지에서만 나온다. 이번 묶음 메시지가 모두 '나'가 보낸 것이면
+// (보낸 사람 표시로 정함, AI 글 해석이 아님) 그 두 종류는 저장하지 않는다. 나머지 종류·상대 메시지가 하나라도 있는 묶음은 그대로.
+export const FAMILY_FROM_PARTNER_KINDS: readonly FamilyKind[] = Object.freeze(["ask", "remind"] as FamilyKind[]);
+export function familyDropSelfOnly(notes: FamilyNote[], messages: FamilyMessage[]): { notes: FamilyNote[]; dropped: number } {
+  if (!messages.length || messages.some((m) => !m.self)) return { notes, dropped: 0 };
+  const kept = notes.filter((n) => !FAMILY_FROM_PARTNER_KINDS.includes(n.kind));
+  return { notes: kept, dropped: notes.length - kept.length };
+}

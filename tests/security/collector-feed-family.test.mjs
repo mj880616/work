@@ -345,3 +345,21 @@ test('배우자 이름 바꾸기 규칙: 받침 맞춤, 다른 낱말 속 글자
   assert.deepEqual(familyCallBox(box,'가상하늘'),{...box,title:'가상하늘 · 저녁',points:['가상하늘이 물음'],counterpart:'가상하늘'});
   assert.equal(familyCallBox(box,null),box);
 });
+
+// S73-145 FORGET-내요청빼기: 내 메시지뿐인 묶음에서 AI가 '상대 부탁(ask)'을 뽑아도 저장하지 않는다(보낸 사람 표시로 정함). 상대 메시지가 있으면 그대로.
+test("family_tg: 메시지가 모두 '나'면 상대 부탁·잊지 마 줄은 0, 같은 글을 상대가 보냈으면 1",async()=>{
+  const own=harness();
+  const body=famBody({self:['A','B']});
+  const out=await (await own.send('family_tg',body)).json();
+  assert.equal(out.kept,1);
+  assert.deepEqual(own.db.app_family_notes.map(r=>r.kind),['plan']);
+  assert.match(own.calls.openai[0].input[1].content,/ 나: 토요일/);assert.doesNotMatch(own.calls.openai[0].input[1].content,/ 상대: /);
+  const peer=harness();
+  await peer.send('family_tg',famBody());
+  assert.equal(peer.db.app_family_notes.filter(r=>r.kind==='ask').length,1);
+  const {familyDropSelfOnly}=await import('../../supabase/functions/collector-feed/family.ts');
+  const notes=[{kind:'ask',body:'x',said_when:null,firmness:'firm'},{kind:'remind',body:'y',said_when:null,firmness:'firm'},{kind:'like',body:'z',said_when:null,firmness:'firm'}];
+  assert.deepEqual(familyDropSelfOnly(notes,[{at:1,self:true,text:'a'}]).notes.map(n=>n.kind),['like']);
+  assert.equal(familyDropSelfOnly(notes,[{at:1,self:true,text:'a'},{at:2,self:false,text:'b'}]).dropped,0);
+  assert.equal(familyDropSelfOnly(notes,[]).dropped,0);
+});
