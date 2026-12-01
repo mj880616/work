@@ -1,17 +1,19 @@
 import {waitHtml, failHtml, emptyHtml} from './wait-state.js';
-import {cleanTopic, confirmedTopics, candidateRows} from './now-model.mjs';
+import {cleanTopic, confirmedTopics, candidateRows, readInterestRows} from './now-model.mjs';
 import {sortByName} from './name-order.mjs';
 // OUTSIDE-글상세·관심환류 ④(설계 docs/design/outside-statements.md 12.6절): '관심 주제' 칸(Now ⋯ → 관심 주제, 또는 후보가 있으면 같은 ⋯ 안 '관심 주제 후보 n' — S69-70에서 목록 위 줄을 메뉴 안으로).
 // 후보(AI가 서버에서 만듦, state='candidate', origin='ai')마다 [확정] [수정] [빼기], 확정한 주제마다 [고치기] [빼기], 끝에 [+ 더하기].
 // 주간보고 규칙과 같은 후보 → 확정(수용·수정·삭제·추가). 뺀 것은 지우지 않고 'dropped'로 남겨 서버가 같은 후보를 다시 만들지 않게 한다.
 // 저장은 모두 서버 app_now_interests(작업공간 소유자 RLS, 화면 권한: 넣기 workspace_id·topic·state·decided_at / 고치기 topic·state·decided_at·updated_at).
+// 같은 표의 다른 곳·제외 줄(place·side, READ-추천)은 이 칸에 보이지 않는다(readInterestRows). 새 줄은 DB 기본값 read·like로 들어간다.
 // 이 칸(box)의 유일한 그리기 주인. 확정 주제 목록은 상세 '나와의 연관'과 목록 작은 표시가 읽는다(topics()).
 
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
 const q = v => encodeURIComponent(v);
 const rt = () => window.KPTURuntime;
 const workspaceOf = () => rt()?.context?.read?.()?.workspace?.id || '';
-const COLS = 'id,topic,state,origin,reason,decided_at,created_at';
+// place·side는 DB 적용 전에는 없는 칸이라 이름으로 고르지 않고 '*'로 받아 화면에서 거른다(적용 전후 모두 동작).
+const COLS = '*';
 const saveFailNote = e => (e?.status === 409 ? '이미 있음' : e?.status ? `저장하지 못함 · HTTP ${e.status}` : '저장하지 못함 · 잠시 뒤 다시');
 
 // defaults(HOME-읽을만한글넓힘, 홈 '읽을 만한 글' ⋯ [관심 주제]에서만): 표에 줄이 없는 기본 주제를 '확정' 칸에 '기본' 표시로 함께 보인다(서버 고르기와 같은 규칙).
@@ -37,7 +39,7 @@ export function createNowInterests({box, onChanged, defaults = []} = {}) {
     if (!w) return;
     try {
       const got = await rt().api(`/rest/v1/app_now_interests?workspace_id=eq.${q(w)}&select=${COLS}&order=created_at.asc&limit=200`, {singleFlight: false});
-      rows = Array.isArray(got) ? got.filter(r => r && typeof r.topic === 'string') : [];
+      rows = Array.isArray(got) ? readInterestRows(got).filter(r => typeof r.topic === 'string') : [];
       loaded = true; failed = false;
     } catch { if (!loaded) failed = true; }
     paint();

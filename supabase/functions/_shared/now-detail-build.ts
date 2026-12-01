@@ -254,7 +254,8 @@ export async function detailBody(deps: DetailDeps, item: DetailItem): Promise<{ 
 // ---- 내 맥락(이름·제목만) ----------------------------------------------------------------------------------------------
 
 export async function confirmedTopics(deps: DetailDeps): Promise<string[]> {
-  const rows = await readOptional(deps, `app_now_interests?workspace_id=eq.${deps.workspaceId}&state=eq.confirmed&select=topic&order=topic.asc&limit=50`, "interests");
+  // READ-추천 ①: 읽기 곳의 관심 줄만(제외 키워드·다른 곳 규칙은 '나와의 연관' 재료가 아니다).
+  const rows = await readOptional(deps, `app_now_interests?workspace_id=eq.${deps.workspaceId}&place=eq.read&side=eq.like&state=eq.confirmed&select=topic&order=topic.asc&limit=50`, "interests");
   return [...new Set(rows.map((r) => oneLine(r.topic)).filter((t) => t && len(t) <= 30))];
 }
 
