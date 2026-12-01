@@ -1,3 +1,4 @@
+import {fingerIfPhone} from './finger.mjs';
 import {expect} from '@playwright/test';
 import {appOrigin} from './test-origin.mjs';
 import {baseState,mockApp,signIn} from './filter-chip-fixture.mjs';
@@ -13,6 +14,7 @@ let seq=0;
 // state: 다른 기기(새 브라우저)로 같은 서버 상태를 다시 열 때 앞서 쓴 s를 넘긴다. init: 서버 상태에 덧씌울 값(libraryView, libraryViewNoFolder=LIB-폴더묶기기억 적용 전).
 export async function bootLibrary(page,width,{folders=[],items=[],docs=null,dbFree=true,group=null,scheme='light',state=null,init={}}={}){
   await page.setViewportSize({width,height:900});
+  await fingerIfPhone(page,width); // S73-137: 폰 폭 = 손가락 기기(줄 ⋯는 손가락 기기에만)
   await page.emulateMedia({colorScheme:scheme});
   const errors=[];page.on('pageerror',e=>errors.push(e.message));page.on('console',m=>{if(m.type()==='error'&&!/Failed to load resource/.test(m.text()))errors.push(m.text())});
   const s=state||baseState();if(!state){s.docs=docs||[libDoc('a-1','top-a'),libDoc('a-2','top-a'),libDoc('a1-1','child-a1'),libDoc('n-1',null)];
