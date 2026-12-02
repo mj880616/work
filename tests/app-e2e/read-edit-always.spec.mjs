@@ -53,8 +53,8 @@ const menuItems = async page => {
   await expect(m).toBeHidden();
   return names;
 };
-// [공유]는 폰 공유 창이 있는 화면만(navigator.share) — 그 밖 항목·순서가 같은지 본다.
-const ORDER = ['select', 'copy', 'share', 'refetch', 'edit'];
+// 항목·순서가 같은지 본다([공유]는 주소가 http·https인 글, [저장]은 늘 — S71-69·S73-138).
+const ORDER = ['select', 'copy', 'save', 'share', 'refetch', 'edit']; // S73-138: [저장]은 [복사] 다음·[공유] 앞
 const ordered = names => names.every((n, i) => i === 0 || ORDER.indexOf(names[i - 1]) < ORDER.indexOf(n));
 const openFromList = async (page, width, id) => {
   await openNews(page, width);
