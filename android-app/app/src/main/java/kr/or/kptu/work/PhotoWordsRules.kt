@@ -218,10 +218,12 @@ object PhotoWordsRules {
     const val NONE_MESSAGE = "words:state:none"
 
     /**
-     * 뒤 작업 조건(설계 4-2): 충전 중 + 기기 쉼 + 배터리 부족 아님 + 인터넷 연결. 주기 6시간.
+     * 뒤 작업 조건(설계 4-2): 배터리 부족 아님 + 인터넷 연결. 주기 6시간.
+     * 충전 중·기기 쉼 조건은 두지 않는다(사용자 결정 2026-12-02 "충전 상태가 아니어도 그냥 항상 하게").
+     * 한 번에 몰리지 않게 한 번 실행은 PER_RUN장·RUN_MS까지만 그대로 — 하루 최대 약 4번 × 300장.
      * PhotoWords.kt가 이 값대로 WorkManager 조건을 만든다(시험이 값을 고정).
      */
-    data class Conditions(val charging: Boolean, val idle: Boolean, val batteryNotLow: Boolean, val network: Boolean, val periodHours: Long)
+    data class Conditions(val batteryNotLow: Boolean, val network: Boolean, val periodHours: Long)
 
-    val CONDITIONS = Conditions(charging = true, idle = true, batteryNotLow = true, network = true, periodHours = 6L)
+    val CONDITIONS = Conditions(batteryNotLow = true, network = true, periodHours = 6L)
 }

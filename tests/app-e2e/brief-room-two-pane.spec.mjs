@@ -6,64 +6,11 @@
 //    PC 마우스로 줄을 폴더 줄에 끌어 놓기, 폴더 이름 누르기 = 그 자리 펼치기(그 폴더 자료만 그 아래). 쓰기는 자료실 폴더 표·자료 연결 표(owner RLS)뿐.
 // 자료 이름·문장은 모두 예시. 서버는 흉내.
 import { test, expect } from '@playwright/test';
-import { openHome } from './helpers/home-entry.mjs';
 import { pickInSheet, folderSheet } from './helpers/folder-sheet.mjs';
+import { SB, D, LEAD, openBriefRoom } from './helpers/brief-room-server.mjs';
 import { briefMore, briefTopMenu, briefTools, briefAdd, briefAddMenu } from './helpers/brief-head.mjs';
 
-const SB = 'https://xmlkxfjeagycwttklxjw.supabase.co';
-const D = n => `d0000000-0000-4000-8000-00000000000${n}`;
-const docs = [
-  { id: D(1), title: '예시 연구 보고서', file_name: '예시 보고서.hwp', file_id: 'FILE_aaaaaaaaaa', file_size: 2048000, created_at: '2026-10-06T00:50:00Z' },
-  { id: D(2), title: '가 예시 계획', file_name: '예시 계획.pdf', mime_type: 'application/pdf', file_id: 'FILE_bbbbbbbbbb', file_size: 5000, created_at: '2026-10-05T00:00:00Z' },
-  { id: D(3), title: '나 예시 공문', file_name: '예시 공문.pdf', mime_type: 'application/pdf', file_id: 'FILE_cccccccccc', file_size: 7000, created_at: '2026-10-04T00:00:00Z' },
-];
-const LEAD = '예시 요지 한 줄: 인건비 항목 배점이 늘어남.';
-const brief = { v: 3, lead: LEAD, gist: [LEAD], sections: [{ title: '예시 안건', items: [{ text: '예시 항목 하나', page: 3 }] }], quotes: [] };
-const briefRows = () => [D(1), D(2), D(3)].map((id, i) => ({ id: 'b' + i, document_id: id, status: 'done', stage: 'done', step_no: 3, step_total: 3, page_count: 10, brief, error_code: null, created_at: '2026-10-0' + (i + 1) + 'T00:00:00Z', updated_at: '2026-10-07T00:00:00Z', finished_at: '2026-10-07T00:00:00Z' }));
-
-async function open(page) {
-  const db = { folders: [{ id: 'f-brief', parent_id: null, name: '브리핑 요청함', sort_order: 1, project_id: null }], items: new Map([[D(1), 'f-brief'], [D(2), 'f-brief'], [D(3), 'f-brief']]), writes: [], seq: 0 };
-  const home = await openHome(page, {
-    beforeLoad: async () => {
-      await page.route(SB + '/rest/v1/app_document_briefs**', r => r.fulfill({ json: briefRows() }));
-      await page.route(SB + '/rest/v1/app_library_folders**', async r => {
-        const req = r.request(), u = new URL(req.url()), m = req.method();
-        if (m === 'GET') {
-          const name = u.searchParams.get('name');
-          const rows = name ? db.folders.filter(f => 'eq.' + f.name === decodeURIComponent(name) && !f.parent_id) : db.folders;
-          return r.fulfill({ json: rows });
-        }
-        db.writes.push({ table: 'folders', method: m, url: u.search, body: req.postDataJSON?.() ?? null });
-        if (m === 'POST') { const b = req.postDataJSON(); const row = { id: 'f-new' + (++db.seq), ...b }; db.folders.push(row); return r.fulfill({ status: 201, json: [row] }); }
-        if (m === 'PATCH') { const id = (u.searchParams.get('id') || '').replace('eq.', ''); Object.assign(db.folders.find(f => f.id === id) || {}, req.postDataJSON()); return r.fulfill({ status: 204, body: '' }); }
-        return r.fulfill({ status: 204, body: '' });
-      });
-      await page.route(SB + '/rest/v1/app_library_folder_items**', async r => {
-        const req = r.request(), u = new URL(req.url()), m = req.method();
-        if (m === 'GET') {
-          const f = u.searchParams.get('folder_id') || '', d = u.searchParams.get('document_id') || '';
-          const inF = f.startsWith('in.(') ? f.slice(4, -1).split(',') : f ? [f.replace('eq.', '')] : null;
-          const inD = d.startsWith('in.(') ? d.slice(4, -1).split(',') : d ? [d.replace('eq.', '')] : null;
-          return r.fulfill({ json: [...db.items].filter(([doc, fid]) => (!inF || inF.includes(fid)) && (!inD || inD.includes(doc))).map(([document_id, folder_id]) => ({ document_id, folder_id })) });
-        }
-        db.writes.push({ table: 'items', method: m, url: u.search, body: req.postDataJSON?.() ?? null });
-        if (m === 'POST') { const b = req.postDataJSON(); if (db.items.has(b.document_id)) return r.fulfill({ status: 409, json: { code: '23505', message: 'duplicate key' } }); db.items.set(b.document_id, b.folder_id); return r.fulfill({ status: 201, body: '' }); }
-        if (m === 'PATCH') { const id = (u.searchParams.get('document_id') || '').replace('eq.', ''); db.items.set(id, req.postDataJSON().folder_id); return r.fulfill({ status: 204, body: '' }); }
-        return r.fulfill({ status: 204, body: '' });
-      });
-      await page.route(SB + '/rest/v1/app_documents?**', r => {
-        if (r.request().method() !== 'GET') return r.fallback();
-        const want = new URL(r.request().url()).searchParams.get('id');
-        const rows = want?.startsWith('in.(') ? docs.filter(d => want.slice(4, -1).split(',').includes(d.id)) : docs;
-        return r.fulfill({ json: rows.map(d => ({ workspace_id: 'w', category: '기타', visibility: 'private', ...d })) });
-      });
-      await page.route(SB + '/functions/v1/document-actions', r => r.fulfill({ json: { ok: true } }));
-    },
-  });
-  await page.evaluate(() => window.KPTURouter.go('brief'));
-  await expect(page.locator('#briefView .br-row')).toHaveCount(3);
-  return { db, prefs: home.prefs };
-}
+const open = page => openBriefRoom(page);
 const list = page => page.locator('#briefView [data-br-list]');
 const detail = page => page.locator('#briefView [data-br-detail]');
 const row = (page, n) => list(page).locator(`.br-row[data-br-open="${D(n)}"]`);
@@ -86,7 +33,7 @@ for (const [label, width, height] of [['pc-1280', 1280, 860], ['fold-690', 690, 
     const lb = await list(page).boundingBox(), db = await detail(page).boundingBox();
     expect(lb.x + lb.width).toBeLessThanOrEqual(db.x + 1);
     expect(Math.abs(lb.y - db.y)).toBeLessThanOrEqual(4);
-    await expect(page.locator('#briefView .ds-split-handle, #briefView [role="separator"]')).toHaveCount(1);
+    await expect(page.locator('#briefView .split-resize-handle[role="separator"]')).toHaveCount(1); // 두 칸 경계 하나(머리 칸 너비 금은 S73-123 brief-room-col-resize.spec.mjs)
     // 목록 줄: 이름 한 줄 + 넣은 날·크기·종류, 한 줄 요지 없음.
     await expect(list(page).locator('.br-row .fx-name')).toHaveText(['가 예시 계획', '나 예시 공문', '예시 연구 보고서']);
     await expect(list(page)).not.toContainText(LEAD);
@@ -208,14 +155,16 @@ for (const [label, width, height] of [['phone-390', 390, 844], ['fold-690', 690,
     // 맨 위 줄 끝 [⋯][+](+ 맨 오른쪽), 화면 이름·찾기와 한 줄.
     const tools = briefTools(page);
     await expect(tools).toBeVisible();
-    await expect(tools.locator('button')).toHaveCount(2);
+    // S73-123 UI-칸접기: 두 칸(600px~, 오른쪽에 연 브리핑)에서는 맨 앞에 작은 [목록 칸 접기] 단추가 하나 더 있다(폰 한 칸은 없음).
+    await expect(tools.locator('button:not([hidden])')).toHaveCount(width >= 600 ? 3 : 2);
+    if (width >= 600) await expect(tools.locator('button:not([hidden])').first()).toHaveAttribute('data-split-fold', 'brief');
     await expect(tools.locator('button').last()).toHaveAttribute('data-br-top-add', '');
     // S71-59 UI-화면메뉴안으로: PC 틀은 맨 위 줄이 아니라 화면 안 첫 줄 오른쪽 끝(브리핑 룸은 첫 줄이 따로 없어 화면 맨 위 그 한 줄).
     const slot = width <= 760 ? '.mobile-shell-header [data-screen-tools="head"]' : '#briefView [data-screen-tools="line"]';
     await expect(page.locator(`${slot} .sf-tools[data-sf-tools="brief"]`)).toBeVisible();
     if (width > 760) await expect(page.locator('.app-topline .sf-tools[data-sf-tools="brief"]')).toHaveCount(0);
     const line = await page.locator(width <= 760 ? '.mobile-shell-header' : slot).boundingBox();
-    for (const b of await tools.locator('button').all()) {
+    for (const b of await tools.locator('button:not([hidden])').all()) {
       const r = await b.boundingBox();
       expect(r.y).toBeGreaterThanOrEqual(line.y - 1); expect(r.y + r.height).toBeLessThanOrEqual(line.y + line.height + 1);
       expect(r.height).toBeLessThanOrEqual(34);
