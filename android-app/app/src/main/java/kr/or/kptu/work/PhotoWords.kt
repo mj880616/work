@@ -20,7 +20,7 @@ import java.util.concurrent.TimeUnit
 /**
  * S73-132 PHOTO-찾는말 ④: 폰 사진 찾는 말 만들기(규칙은 PhotoWordsRules, JVM 시험).
  * - 폰 앱 설정 줄 '폰 사진 찾는 말 만들기'(기본 켬, 사용자 결정 2026-11-30). 켜져 있고 폰 사진 보기가 있는 판(github)이면 WorkManager 주기 작업을 건다.
- * - 작업은 충전 중·기기 쉼·배터리 부족 아님·인터넷 연결일 때만 돈다. 한 번에 사진 300장 또는 8분.
+ * - 작업은 배터리 부족 아님·인터넷 연결일 때 돈다(충전·기기 쉼 조건 없음, 사용자 결정 2026-12-02). 6시간마다 한 번, 한 번에 사진 300장 또는 8분.
  * - 사진마다 작은 그림(loadThumbnail, 원본 안 읽음)을 ML Kit 이미지 라벨링(앱에 묶인 기본 모델 — 인식에 네트워크 안 씀)으로 보고,
  *   낱말 표(assets words.json = 저장소 app/photo-labels/words.json)에 있는 라벨만 한국어 찾는 말로 바꿔 위젯 세션으로 서버 표에 넣는다.
  * - 진행 위치는 앱 전용 설정 파일에(이 폰 사진 번호 기준 작업 위치 — 서버에 둘 사용자 데이터가 아님). 앱 저장 공간은 백업에서 빠진다.
@@ -52,7 +52,7 @@ object PhotoWords {
         prefs(context).edit().putString(KEY_PROGRESS, PhotoWordsRules.encode(p)).apply()
     }
 
-    /** 앱을 열 때와 스위치를 바꿀 때: 켜져 있으면 주기 작업을 걸고(이미 있으면 그대로), 꺼져 있으면 지운다. 이미 올린 말은 그대로. */
+    /** 앱을 열 때와 스위치를 바꿀 때: 켜져 있으면 주기 작업을 걸고(이미 있으면 조건만 새 값으로, 다음 실행 때는 그대로), 꺼져 있으면 지운다. 이미 올린 말은 그대로. */
     fun sync(context: Context) {
         val wm = WorkManager.getInstance(context.applicationContext)
         if (!isOn(context)) {
@@ -61,13 +61,11 @@ object PhotoWords {
         }
         val c = PhotoWordsRules.CONDITIONS
         val constraints = Constraints.Builder()
-            .setRequiresCharging(c.charging)
-            .setRequiresDeviceIdle(c.idle)
             .setRequiresBatteryNotLow(c.batteryNotLow)
             .setRequiredNetworkType(if (c.network) NetworkType.CONNECTED else NetworkType.NOT_REQUIRED)
             .build()
         val req = PeriodicWorkRequest.Builder(PhotoWordsWorker::class.java, c.periodHours, TimeUnit.HOURS).setConstraints(constraints).build()
-        wm.enqueueUniquePeriodicWork(WORK, ExistingPeriodicWorkPolicy.KEEP, req)
+        wm.enqueueUniquePeriodicWork(WORK, ExistingPeriodicWorkPolicy.UPDATE, req)
     }
 
     /** 폰 사진 번호(사진만, 동영상 빼고). 못 읽으면 null. */
