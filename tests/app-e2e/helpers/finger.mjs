@@ -1,0 +1,22 @@
+// S73-137 UI-PC줄⋯없앰(기준표 C11): 줄 ⋯는 손가락 기기에만 그린다(app/input-kind.mjs — 폭이 아니라 입력 방식).
+// 폰 폭(760px 이하)을 '폰'으로 여는 시험은 손가락 기기여야 한다 — 마우스로 412px 창을 열면 '좁은 PC 창'이라 ⋯가 없다.
+// 이 도움 함수는 그 쪽(페이지)을 손가락 기기로 바꾼다(Playwright hasTouch와 같은 CDP 설정, 화면을 그리기 전에 부른다).
+// 마우스 클릭·키보드는 그대로 쓸 수 있다(화면의 pointer·hover 판정만 손가락 기기).
+export async function finger(page) {
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 });
+}
+// 폰 폭이면 손가락 기기로(넓은 폭은 그대로 마우스 PC).
+export async function fingerIfPhone(page, width) {
+  if (Number(width) <= 760) await finger(page);
+}
+// 줄 메뉴 열기(기기 가리지 않음): 그 줄 안 ⋯가 보이면(손가락 기기) 누르고, 없으면(마우스 기기 — ⋯를 그리지 않음) 그 줄을 우클릭한다.
+// row: 줄 Locator, dots: 그 줄 안 ⋯ 선택자.
+export async function openRowMenuOn(row, dots) {
+  const more = row.locator(dots).first();
+  if (await more.count() && await more.isVisible()) { await more.click(); return 'dots'; }
+  // 따로 스크롤하지 않는다: click이 스스로 화면 안으로 옮기고, 그 사이 줄이 다시 그려지면(서버 설정 도착 등) 새 줄을 다시 찾는다.
+  // (전에 부르던 scrollIntoViewIfNeeded는 다시 그려진 순간 떨어진 줄을 잡아 'not attached'로 실패했다 — 반복 시험 80번 중 1번.)
+  await row.click({ button: 'right', position: { x: 10, y: 6 } });
+  return 'right';
+}

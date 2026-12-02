@@ -144,11 +144,11 @@ export function mountLibraryFolders({api,esc,state,reload,status,reveal=()=>{},n
   // ---- 메뉴 ----
   // key: 'p:<project id>' | 'p:none' | 'f:<folder id>'
   let colorFor=null,colorReopen=false; // 색 고르기 모드로 다시 열 폴더 키
-  const outsideHead=()=>document.querySelector(`#documentList [data-lu-node-menu="${OUTSIDE_KEY}"]`);
+  const outsideHead=()=>document.querySelector(`#documentList [data-lu-node-menu="${OUTSIDE_KEY}"], #documentList summary[data-lu-head-menu="${OUTSIDE_KEY}"]`);
   const frameFromKey=key=>key==='p:none'||key===OUTSIDE_KEY?null:key.slice(2);
   const sep='<hr class="lu-menu-sep" role="separator">';
   // S55-08 LIB-우클릭메뉴 ②: 왼쪽 나무 폴더 줄(data-lu-nav=폴더 id)도 같은 폴더 메뉴의 주인이 될 수 있다(우클릭 = 오른쪽 폴더 줄 ⋯와 같은 메뉴·같은 실행).
-  const menu=createAnchoredMenu({id:'luFolderMenu',className:'lu-folder-menu',label:'폴더 관리',historyKey:'kptuLibraryFolderMenu',key:t=>t.dataset.luNodeMenu||(t.dataset.luNav?'f:'+t.dataset.luNav:'')||(t.dataset.luNavMore?'f:'+t.dataset.luNavMore:''),
+  const menu=createAnchoredMenu({id:'luFolderMenu',className:'lu-folder-menu',label:'폴더 관리',historyKey:'kptuLibraryFolderMenu',key:t=>t.dataset.luNodeMenu||t.dataset.luHeadMenu||(t.dataset.luNav?'f:'+t.dataset.luNav:'')||(t.dataset.luNavMore?'f:'+t.dataset.luNavMore:''),
     render:key=>{
       // FOLDER-순서·색 ③: [색 고르기…]를 누르면 같은 자리에 동그라미 8개 + [기본]을 다시 연다(고르면 바로 저장).
       if(colorFor===key&&key.startsWith('f:')){const f0=folder(key.slice(2));return f0?colorChoiceHtml(colorOf(f0)):''}
@@ -745,10 +745,11 @@ export function mountLibraryFolders({api,esc,state,reload,status,reveal=()=>{},n
   const WIDE=typeof matchMedia==='function'?matchMedia('(min-width:761px)'):null;
   const IGNORE='.lu-row,summary.lu-node-head,input,textarea,select,button,a[href],[contenteditable],.lu-off-hint,.lu-more-files,.lu-more-row,.lu-undo';
   function blankTrigger(target,list){
-    for(let el=target.closest('.lu-node');el;el=el.parentElement?.closest('.lu-node')){const b=el.querySelector(':scope > summary [data-lu-node-menu]');if(b)return b}
+    // 마우스 기기는 머리 줄에 ⋯가 없다(UI-PC줄⋯없앰 S73-137) — 그때는 머리 줄(summary[data-lu-head-menu]) 자체가 그 메뉴 자리.
+    for(let el=target.closest('.lu-node');el;el=el.parentElement?.closest('.lu-node')){const b=el.querySelector(':scope > summary [data-lu-node-menu]')||el.querySelector(':scope > summary[data-lu-head-menu]');if(b)return b}
     // S55-08 LIB-우클릭메뉴 ①: 폴더 보기에서 어느 토글도 아닌 빈 자리는 자료실 빈 자리 메뉴([새 폴더][자료 등록], library-upload.js)가 맡는다.
     if(s().free)return null;
-    return list.querySelector('[data-lu-node-menu="p:none"]');
+    return list.querySelector('[data-lu-node-menu="p:none"]')||list.querySelector('summary[data-lu-head-menu="p:none"]');
   }
   // LIB-폴더끌어순서(S61-14): 키보드만 쓰는 길 — 폴더 줄(한 칸 머리·왼쪽 나무·두 칸 칸)에 초점을 두고 Alt+↑·Alt+↓ = 한 칸 위·아래(보이는 단추 없음).
   // 저장·되돌리기는 끌어 놓기와 같은 placeBeside(바로 위 형제 앞 / 바로 아래 형제 뒤).
@@ -781,6 +782,7 @@ export function mountLibraryFolders({api,esc,state,reload,status,reveal=()=>{},n
       const sel=getSelection?.();if(sel&&!sel.isCollapsed&&sel.toString().trim())return;
       const trigger=blankTrigger(t,list);if(!trigger)return;
       e.preventDefault();
+      if(trigger.matches('summary')){menu.open(trigger,{at:{x:e.clientX,y:e.clientY}});return} // ⋯ 없는 머리 줄: 누르면 접히니 메뉴만 연다
       window.KPTUContextMenu?.pinAt?.(trigger,e.clientX,e.clientY);
       trigger.click();
     });

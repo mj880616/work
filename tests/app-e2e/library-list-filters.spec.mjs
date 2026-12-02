@@ -5,6 +5,7 @@ import {baseState,mockApp,signIn} from './helpers/filter-chip-fixture.mjs';
 import {expandLibraryTree} from './helpers/library-tree.mjs';
 import {toggleLibraryCategory,pickLibraryCategories,readLibraryCategories} from './helpers/library-categories.mjs';
 import {screenFind} from './helpers/screen-find.mjs';
+import { fingerIfPhone } from './helpers/finger.mjs'; // S73-137: 폰 폭 = 손가락 기기(줄 ⋯는 손가락 기기에만, C11)
 
 const OPEN=`${appOrigin}/tests/app-e2e/library-open-fixture.html`;
 const doc=(id,title,category,date,file,pid='top-a',extra={})=>({id,workspace_id:'workspace-1',project_id:pid,title,file_name:file,category,document_date:date,tags:[],drive_url:OPEN,created_at:'2026-10-01T00:00:00Z',...extra});
@@ -26,7 +27,7 @@ function state(extra={}){
   return Object.assign(s,extra);
 }
 async function boot(page,width,{s=state(),expand=true}={}){
-  await page.setViewportSize({width,height:900});
+  await page.setViewportSize({width,height:900});await fingerIfPhone(page,width);
   const errors=[];page.on('pageerror',e=>errors.push(e.message));page.on('console',m=>{if(m.type()==='error'&&!/Failed to load resource/.test(m.text()))errors.push(m.text())});
   await mockApp(page,s);await signIn(page,`${appOrigin}/app/?view=library`);
   await page.waitForFunction(()=>window.KPTUViewLoader?.isLoaded('library'));
@@ -69,8 +70,10 @@ for(const width of [1280,390])test(`LIB-목록간격: 자료 줄 여백 절반·
     expect(await px(row.locator('.lu-row-date'),'fontSize')).toBeLessThanOrEqual(12);expect(await px(row.locator('.lu-row-tag .doc-category-tag'),'fontSize')).toBeLessThanOrEqual(12);
   }
   // 줄 안 단추는 작게 보이지만 누르는 범위는 44px.
-  const more=row.locator('.lu-more-trigger');expect((await more.boundingBox()).height).toBeLessThanOrEqual(width>=761?24:32);
-  expect(await more.evaluate(e=>parseFloat(getComputedStyle(e,'::after').height))).toBe(44);
+  // S73-137(C11): 줄 ⋯는 손가락 기기에만(폰 = fingerIfPhone). 마우스 PC는 ⋯ 없음.
+  const more=row.locator('.lu-more-trigger');
+  if(width>=761)await expect(more).toHaveCount(0);
+  else{expect((await more.boundingBox()).height).toBeLessThanOrEqual(32);expect(await more.evaluate(e=>parseFloat(getComputedStyle(e,'::after').height))).toBe(44)}
   // ② 폴더 줄: UI-폴더줄크기(S69-99, 명진 11/25 08:23 "자료실 파일 폴더크기 위아래 간격 등 다름 파일 기준으로")가 LIB-목록간격 ②를 대신한다 —
   // [파일] 폴더 줄과 같은 글자(폰 14px·넓은 화면 13px)·높이(맨 위 44/36px, 하위 40/32px)·들여쓰기(왼쪽 12px + 단마다 22px). 맨 위 단만 굵게.
   const head=key=>page.locator(`#documentList details[data-lu-node="${key}"] > summary`);

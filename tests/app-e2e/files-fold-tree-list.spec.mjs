@@ -4,6 +4,7 @@ import { installViewPrefsServer } from './helpers/view-prefs-server.mjs';
 import { openHome } from './helpers/home-entry.mjs';
 import { chooseBasketKind } from './helpers/basket-kind.mjs';
 import { treeEnter } from './helpers/tree-enter.mjs';
+import { openRowMenuOn } from './helpers/finger.mjs'; // S73-137: 손가락 기기는 줄 ⋯, 마우스 기기는 그 줄 우클릭(C11)
 // FILES-폴드나무목록(S51-18, 요청함 11/06 01:13 · 명진 01:14 'ㅇ', 시안 docs/design/mockups/files-fold-tree-list.html):
 // 펼친 갤럭시 Z 폴드는 CSS 폭이 약 673~884px(폰 앱 WebView·삼성 인터넷 기본 배율). 옛 판정(760px 이하 = 폰)은 이 폭을 폰으로 잡아
 // 나무만 화면 가득 → 폴더를 누르면 목록만 나왔다. 공용 판정(app/screen-width.mjs, 600px~)으로 고친 뒤:
@@ -32,7 +33,7 @@ for (const width of [700, 768, 884, 1280]) test(`파일 ${width}: 왼쪽 나무 
   // ⋯·우클릭 [이 폴더로 들어가기]도 같은 곳.
   const go = tree.locator('[data-fx-go][data-fx-id]:not([data-fx-id=""])');
   const crumb = root(page).locator('[data-fx-crumb] .fx-crumb-now');
-  const enterVia = async btn => { await btn.locator('xpath=..').locator('[data-fx-tmenu]').click(); await page.locator('#rowMenu').getByRole('button', { name: '이 폴더로 들어가기' }).click(); };
+  const enterVia = async btn => { await openRowMenuOn(btn.locator('xpath=..'), '[data-fx-tmenu]'); await page.locator('#rowMenu').getByRole('button', { name: '이 폴더로 들어가기' }).click(); };
   const name0 = await go.first().locator('.ft-name').textContent();
   await treeEnter(go.first());
   await expect(tree).toBeVisible();
@@ -190,7 +191,7 @@ test('파일 1280: 폴더 이름 누르기 = 그 폴더 열기 + 펼침, 아이�
   await page.keyboard.press(open ? 'ArrowLeft' : 'ArrowRight'); await flip();
   if (process.env.S57_5_SHOTS) await page.screenshot({ path: `${process.env.S57_5_SHOTS}/files-pc-1280-1-press.png` });
   // 들어가기 = 그 줄 ⋯ 메뉴
-  await row.locator('[data-fx-tmenu]').click();
+  await openRowMenuOn(row, '[data-fx-tmenu]');
   await page.locator('#rowMenu').getByRole('button', { name: '이 폴더로 들어가기' }).click();
   await expect(crumb).toHaveText(name);
   if (process.env.S57_5_SHOTS) await page.screenshot({ path: `${process.env.S57_5_SHOTS}/files-pc-1280-2-entered.png` });

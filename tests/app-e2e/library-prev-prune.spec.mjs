@@ -5,6 +5,7 @@ import { test, expect } from '@playwright/test';
 import { enterLogin } from './helpers/login-entry.mjs';
 import { signInWithSession } from './helpers/session-login.mjs';
 import { revealLibraryRow } from './helpers/library-tree.mjs';
+import { openRowMenuOn, fingerIfPhone } from './helpers/finger.mjs'; // S73-137: 손가락 기기는 줄 ⋯, 마우스 기기는 그 줄 우클릭(C11)
 
 const SB='https://xmlkxfjeagycwttklxjw.supabase.co';
 const now=()=>new Date().toISOString();
@@ -62,14 +63,14 @@ async function mockApp(page,state){
   });
 }
 async function boot(page,{width=390,previous}={}){
-  await page.setViewportSize({width,height:900});
+  await page.setViewportSize({width,height:900});await fingerIfPhone(page,width);
   const state=baseState([doc(1,{previous_files:previous})]);state.keeps=[];state.keepMode='ok';await mockApp(page,state);
   await page.goto(`${appOrigin}/app/?view=library`);
   await enterLogin(page);await signInWithSession(page,'owner@example.org');
   await expect(page.locator('#appView')).toBeVisible({timeout:10000});
   await expect(page.locator('[data-lu-document]')).toHaveCount(1);
   await revealLibraryRow(page,DOC(1));
-  await page.locator(`[data-lu-document="${DOC(1)}"] .lu-more-trigger`).click();
+  await openRowMenuOn(page.locator(`[data-lu-document="${DOC(1)}"]`).first(),'.lu-more-trigger');
   await page.locator('[data-lu-edit]').click();
   await expect(page.locator('#libraryEditModal')).toBeVisible();
   await page.locator('#libraryEditPrev > summary').click();
@@ -120,7 +121,7 @@ test('모든 이전 파일이 정리돼 있으면 [이전 파일 ▾] 자체가 
   await enterLogin(page);await signInWithSession(page,'owner@example.org');
   await expect(page.locator('[data-lu-document]')).toHaveCount(1);
   await revealLibraryRow(page,DOC(1));
-  await page.locator(`[data-lu-document="${DOC(1)}"] .lu-more-trigger`).click();
+  await openRowMenuOn(page.locator(`[data-lu-document="${DOC(1)}"]`).first(),'.lu-more-trigger');
   await page.locator('[data-lu-edit]').click();
   await expect(page.locator('#libraryEditModal')).toBeVisible();
   await expect(page.locator('#libraryEditPrev')).toBeHidden();
