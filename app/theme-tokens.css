@@ -235,7 +235,10 @@
   /* 3/3(8-9e) 담당조직 마지막 기록 점: 7일 이내 초록·8~20일 주황·21일 이상 또는 기록 없음 빨강. */
   --ds-recency-fresh:#2f9254;--ds-recency-warn:#dc8a1c;--ds-recency-stale:#c8372b;
   /* JOURNAL-일기: 사진 위 글자·가림 막과 크게 보기 바탕. 사진 위라 밝은·어두운 화면에서 같은 값. --ds-photo-paper는 투명 사진을 JPEG로 줄일 때 바탕. */
-  --ds-photo-ink:#fff;--ds-photo-scrim:rgba(0,0,0,.5);--ds-photo-stage:#000;--ds-photo-paper:#fff;--ds-photo-star:#e3b341;--ds-photo-diary:rgba(47,111,94,.92);
+  --ds-photo-ink:#fff;--ds-photo-muted:#bdbdbd;--ds-photo-scrim:rgba(0,0,0,.5);--ds-photo-stage:#000;--ds-photo-paper:#fff;--ds-photo-star:#e3b341;--ds-photo-diary:rgba(47,111,94,.92);
+  /* S73-140 찾는 말 '자동' 칩(바탕 없음, 점선): 글자·'자동'·점선 색. 밝은 바탕(정보 수정 창) = 글자색·보조 글자색, 검은 무대(크게 보기 정보 칸)는 --ds-photo-*.
+     글자 4.5:1·점선 3:1 이상 — tests/photo-word-chip-contrast.test.mjs(아홉 색 × 밝은·어두운 화면, 무대). */
+  --ds-word-chip-auto-ink:var(--kptu-ink);--ds-word-chip-auto-tag:var(--kptu-muted);--ds-word-chip-auto-line:var(--kptu-muted);
   /* 네모 작은 +·아이콘 버튼의 + 아이콘(선 두 개, 가운데 정렬). 모양만 쓰고 색은 mask를 쓰는 쪽이 정한다. */
   --ds-fab-plus:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M10 3v14M3 10h14' fill='none' stroke='black' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E");
   /* PRJ-색: 프로젝트 이름 앞 점 8가지(사용자가 메인 프로젝트에서 고름). -soft는 하위 프로젝트용 연한 톤. 저장값은 색 이름 키. */
