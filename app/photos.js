@@ -1551,7 +1551,9 @@ function railStop(jump = false) {
 const railOwn = e => railDrag && e.pointerId === railDrag.id;
 rail.addEventListener('pointerup', e => { if (railOwn(e)) railStop(true); });
 // 잡은 뒤의 취소는 위 창 pointercancel이 본다(터치면 touch로 이어 보기, 마우스면 놓기). 포인터를 거두면 붙잡기도 풀리므로 그때는 놓지 않는다.
-rail.addEventListener('lostpointercapture', e => { if (railOwn(e) && !railByTouch) railStop(); });
+// 손가락을 대면 브라우저가 누른 요소(가로 줄·손잡이)에 포인터를 자동으로 붙잡아 둔다. railGrab이 막대로 옮겨 잡으면 그 요소의 lostpointercapture가
+// 막대까지 번져 올라와 잡은 직후 곧바로 놓은 것으로 처리되던 탓에 끌기가 시작되자마자 끝났다(12/3 이벤트 기록으로 확인). 막대 자신이 놓친 것만 본다.
+rail.addEventListener('lostpointercapture', e => { if (e.target === rail && railOwn(e) && !railByTouch) railStop(); });
 rail.addEventListener('click', e => {
   e.preventDefault(); e.stopPropagation();
   if (railAte) { railAte = false; return; } // 꾹 눌러 잡았다 놓은 뒤의 click은 사진으로 가지 않는다

@@ -164,10 +164,9 @@ test.describe('사진 오른쪽 줄 누르기는 사진으로 412 터치', () =>
     await page.mouse.wheel(0, 1); await expect(rail).toHaveClass(/is-awake/);
     mid = await thumbMid(page);
     expect(await keepAwake(rail)).toBe(true);
-    await page.evaluate(() => { window.__ev = []; for (const t of ['pointerdown', 'pointermove', 'pointerup', 'pointercancel', 'lostpointercapture', 'gotpointercapture', 'touchstart', 'touchmove', 'touchend', 'touchcancel', 'contextmenu']) window.addEventListener(t, e => window.__ev.push(`${t}:${e.pointerType || ''}:${e.pointerId ?? ''}:${e.target?.className || e.target?.tagName || ''}:${document.querySelector('[data-photos-rail]')?.className.includes('is-drag') ? 'D' : '-'}`), true); });
     await touch('touchStart', x, mid);
     for (let i = 1; i <= 8; i++) { await touch('touchMove', x, mid + (r.y + r.height * 0.7 - mid) * i / 8); await page.waitForTimeout(20); }
-    expect(await rail.evaluate(el => el.classList.contains('is-drag')), `진단 ${JSON.stringify(await page.evaluate(() => window.__ev.slice(0, 40)))}`).toBe(true); // 움직이는 순간 잡힌다(꾹 누르기 시간 0.5초를 기다리지 않는다)
+    await expect(rail).toHaveClass(/is-drag/); // 움직이는 순간 잡힌다(꾹 누르기 시간 0.5초를 기다리지 않는다)
     const text2 = (await chip.textContent()).trim();
     const [, yy2, mm2] = text2.match(/^(\d{4})년 (\d{1,2})월$/);
     await touch('touchEnd');
