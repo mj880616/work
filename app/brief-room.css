@@ -20,9 +20,16 @@
 /* S70-84 BRIEF-두칸폴더: 목록 줄은 [파일] 목록 줄(files.css .fx-head·.fx-row — 높이·글자·줄선·고른 줄 색 그대로)에 브리핑 상태 칸과 ⋯ 두 칸을 더한 것.
    칸: 그림 · 이름 · 넣은 날 · 크기 · 종류 · 상태 · ⋯. 목록 칸이 좁으면(두 칸의 왼쪽) 크기·종류 → 넣은 날 순서로 칸을 뺀다(칸 폭 기준 container query). 폴더 줄은 공용 .ft-row. */
 #briefView .br-list{container-type:inline-size;min-width:0}
+/* S73-123 BRIEF-칸너비: 칸 너비는 [파일] 목록과 같은 공용 머리 칸 손잡이(col-resize.js)가 칸마다 변수(--br-w-name·--br-w-day·--br-w-size)로 준다.
+   이름 칸 기본 = 남는 자리 전부(오른쪽 빈 곳 없음). 상태(받기·만드는 중·못 만듦)는 이름 칸 끝(줄마다 폭이 다른 칸을 두지 않아 머리 칸·줄 칸 자리가 같다).
+   끌어 넓힌 칸 합이 목록 칸보다 넓으면 목록 칸을 옆으로 밀어 본다([파일] .fx-list와 같음). */
+#briefView.br-split .br-list{overflow-x:auto}
+#briefView.br-split .br-list>.br-fhead,#briefView.br-split .br-rows-host{min-width:min-content}
+#briefView .br-row .fx-nm>:is(.br-st,.br-st-retry){margin-left:auto}
 #briefView .br-rows{border-top:.5px solid var(--kptu-border)}
-#briefView .br-rows>.fx-row.br-row,#briefView .br-fhead{grid-template-columns:20px minmax(0,1fr) var(--br-w-day,76px) var(--br-w-size,56px) var(--br-w-kind,44px) auto;column-gap:8px}
+#briefView .br-rows>.fx-row.br-row,#briefView .br-fhead{grid-template-columns:20px var(--br-w-name,minmax(0,1fr)) var(--br-w-day,76px) var(--br-w-size,56px) 44px;column-gap:8px}
 #briefView .br-rows>.fx-row.br-row{padding-left:calc(8px + var(--br-depth,0) * var(--ft-indent,22px));cursor:default}
+#briefView .br-fhead{padding-left:8px} /* 줄 왼쪽 여백과 같게(PC [파일] 머리 줄 12px 규칙이 머리에만 걸려 칸 자리가 4px 어긋났다) */
 #briefView .br-rows>.fx-row.br-row[role=button]{cursor:pointer}
 #briefView .br-fhead span:nth-child(4){text-align:right}
 #briefView .br-row .fx-size{text-align:right;color:var(--kptu-muted)}
@@ -32,11 +39,11 @@
 #briefView .br-row .br-st-retry{display:inline-flex;align-items:center;gap:6px;min-width:0}
 #briefView .br-rows>.ft-row{border-bottom:.5px solid var(--kptu-border)}
 @container (max-width:380px){
-  #briefView .br-rows>.fx-row.br-row,#briefView .br-fhead{grid-template-columns:20px minmax(0,1fr) var(--br-w-day,64px) auto}
+  #briefView .br-rows>.fx-row.br-row,#briefView .br-fhead{grid-template-columns:20px var(--br-w-name,minmax(0,1fr)) var(--br-w-day,64px)}
   #briefView .br-row :is(.fx-size,.fx-kind),#briefView .br-fhead span:is(:nth-child(4),:nth-child(5)){display:none}
 }
 @container (max-width:220px){
-  #briefView .br-rows>.fx-row.br-row,#briefView .br-fhead{grid-template-columns:20px minmax(0,1fr) auto}
+  #briefView .br-rows>.fx-row.br-row,#briefView .br-fhead{grid-template-columns:20px var(--br-w-name,minmax(0,1fr))}
   #briefView .br-row .fx-day,#briefView .br-fhead span:nth-child(3){display:none}
 }
 #briefView .br-row[role=button]{cursor:pointer}
@@ -79,13 +86,18 @@
 @media(min-width:600px){
   #briefView.br-split .br-wrap{grid-template-columns:minmax(0,var(--ds-split-list,2fr)) minmax(0,var(--ds-split-detail,3fr));column-gap:12px;align-items:start;--ds-split-list-min:240px;--ds-split-detail-min:320px}
   #briefView.br-split .br-detail{padding-left:12px;border-left:.5px solid var(--kptu-border)}
+  /* S73-123: 오른쪽에 연 브리핑이 없으면(다 된 브리핑이 아직 없음) 목록이 두 칸 폭을 다 쓴다 — 오른쪽 칸 자리만 비워 두지 않는다(경계 손잡이는 공용 부품이 숨김). */
+  #briefView.br-split .br-wrap>.br-list:has(+.br-detail[hidden]){grid-column:1/-1}
+  /* S73-123: 목록 칸을 접은 동안(공용 split-resize.js 칸 접기 — [data-split-shut]) 칸 사이 줄 없음(안쪽 여백은 그대로 — 목록 점이 잘리지 않게). */
+  #briefView.br-split .br-wrap[data-split-shut]>.br-detail{border-left:0}
 }
 /* 폰(~599px): [파일] 폰 줄처럼 두 줄(이름 / 넣은 날 · 크기 · 종류), 머리 줄 없음(정렬 고르기). 상태·⋯는 오른쪽에 두 줄 높이로. */
 @media(max-width:599px){
   #briefView .br-rows>.fx-row.br-row{grid-template-columns:20px minmax(0,1fr) auto;grid-template-rows:auto auto}
   #briefView .br-row :is(.fx-day,.fx-size,.fx-kind){display:none}
   #briefView .br-row .fx-ico{grid-row:1/3}
-  #briefView .br-row .fx-nm{grid-column:2;grid-row:1}
+  #briefView .br-row .fx-nm{display:contents}
+  #briefView .br-row .fx-name{grid-column:2;grid-row:1}
   #briefView .br-row .fx-sub{display:block;grid-column:2;grid-row:2}
   #briefView .br-row :is(.br-st,.br-st-retry){grid-column:3;grid-row:1/3}
   #briefView .br-head .br-sort{flex:none;height:26px}
