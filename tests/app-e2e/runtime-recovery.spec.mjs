@@ -6,6 +6,7 @@ import { test, expect } from '@playwright/test';
 import {showAllLibraryCategories} from './helpers/library-categories.mjs';
 import { readFileSync } from 'node:fs';
 import {runInNewContext} from 'node:vm';
+import { openRowMenuOn } from './helpers/finger.mjs'; // S73-137: 손가락 기기는 줄 ⋯, 마우스 기기는 그 줄 우클릭(C11)
 
 const SB='https://xmlkxfjeagycwttklxjw.supabase.co';
 const liveSession=()=>({
@@ -364,7 +365,7 @@ async function consumerDialogs(page,{reconnect=false}={}){
 }
 async function startConsumerDelete(page,view,id='doc-0'){
   if(view==='library'){
-    await page.locator(`[data-lu-menu="${id}"]`).click();await page.locator(`[data-lu-delete="${id}"]`).click();
+    await openRowMenuOn(page.locator(`[data-lu-document="${id}"]`).first(),'[data-lu-menu]');await page.locator(`[data-lu-delete="${id}"]`).click();
   }else{
     await page.evaluate(id=>{
       const b=document.querySelector(`[data-mrd-delete-document="${id}"]`),handler=b.onclick;

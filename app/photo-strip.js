@@ -26,6 +26,7 @@ import {openBarMenu} from './photo-bar-menu.js'; // PHOTO-아래줄정돈(S49-34
 import {photoActButtons} from './photo-act-bar.mjs'; // PHOTO-크게보기메뉴통일(S49-23): 아래 버튼줄 그리기는 고르기 줄과 같은 코드 하나
 import {partStyles} from './part-styles.js';
 import {locationText, LOCATION_SEP} from './photo-location-model.mjs';
+import {chipsOf} from './photo-words-model.mjs'; // S73-140: 정보 칸 '찾는 말' 칩 순서·숨김 규칙은 정보 수정 창과 같은 한 곳
 // S67-41: 이 부품의 모양 파일(part-styles.js 표)을 부품이 열리기 전에 붙인다 — 화면 모양 목록에 없어도 꾸밈 없이 그려지지 않게.
 await partStyles('photo-strip');
 
@@ -67,6 +68,8 @@ export const photoStripDrop = id => viewer?.dropById(id);
 export const photoStripPaintBar = () => viewer?.paintBar();
 export const photoStripItem = () => viewer?.current?.() || null;
 export const photoStripCommit = () => commitPending();
+// S73-140: 찾는 말이 바뀌었을 때(정보 수정 창) 크게 보기 정보 칸의 '찾는 말' 줄을 새로 읽어 다시 그린다.
+export const photoStripWordsChanged = () => viewer?.wordsChanged?.();
 
 // opts:
 //  host: 붙일 곳, list(): 지금 목록(부르는 화면의 배열), index, title(aria 이름), layerName: 라우터 겹 이름
@@ -74,6 +77,9 @@ export const photoStripCommit = () => commitPending();
 //  info(item): [[이름, 값]], original(item): {href} | {text}  — [ⓘ 정보] 판 맨 아래 '원본' 줄(셋 다 없으면 줄을 그리지 않는다, PHOTO-정보위치)
 //  (PHOTO-정보위치, 선택) location(item) → null(줄 없음) | {parts:[이름…], open?()} | Promise<그것 | null>: '출처' 아래 '위치' 줄.
 //   Promise면 줄 자리를 먼저 잡고(빈 칸) 오면 채운다(줄 수가 바뀌지 않게). 한 번 받은 길은 이 크게 보기 메모리에만 둔다.
+//  (S73-140 PHOTO-정보찾는말, 선택) words(item) → Promise<[{word, origin}]>: '위치' 아래 '찾는 말' 줄(숨김 아닌 말 칩, 자동 = 점선 + '자동', 직접 = 색).
+//   말이 없으면 줄을 그리지 않는다. 사진을 보일 때(앞뒤 장까지) 미리 받아 두고, 정보 칸은 받은 뒤 한 번에 그린다(받는 동안 앞 칸 자리를 그대로 두고 안 보이게).
+//   findWord(word)가 있으면 칩이 단추 — 누르면 크게 보기를 닫고 그 낱말로 사진 찾기(부르는 화면의 찾기 길).
 //   길이 길면 앞을 '…'로 줄이고 '…'를 누르면 전체, 길을 누르면 open()(그 폴더 열기 — 크게 보기는 닫는다). open이 없으면 글자만.
 //  isStarred(item), toggleStar(item): 별표(서버 저장은 부르는 쪽)
 //  deletable(item) → {ok, title}, take(item) → token|null(목록에서 빼고 다시 그림), restore(token), commit(token, {keepalive}) → Promise,
@@ -94,7 +100,7 @@ export const stripPrio = (d, dir = 1) => stripPrioOf(d, dir);
 export function openPhotoStrip(opts) {
   const {host, list, index, title, layerName = 'diary-photo', element, label, when, caption = () => '', info, original, isStarred, toggleStar,
     deletable, take, restore, commit, errorText = () => '삭제하지 못했어요.', onError, onClose, play = null, download = null, badge = () => '', hires = null,
-    editable = null, edit = null, choose = null, diary = null, acts = null, location = null} = opts;
+    editable = null, edit = null, choose = null, diary = null, acts = null, location = null, words = null, findWord = null} = opts;
   const first = list();
   if (!first[index] || viewer) return null;
   let items = first.slice(), at = index, noteTimer = null, dir = 1, near = new Set();
@@ -188,8 +194,46 @@ export function openPhotoStrip(opts) {
     } else dd.append(document.createTextNode(text));
     return dd;
   };
+  // S73-140 PHOTO-정보찾는말: 사진마다 찾는 말 한 번만 묻는다(id → 칩 줄 [] | 'wait'). 이 크게 보기 메모리에만(원본은 서버 표).
+  const wordRows = new Map();
+  const WORDS_WAIT_MS = 4000; // 이보다 늦으면 '없음'으로 보고 칸을 그린다(정보 칸이 오래 비지 않게)
+  const wordsOf = item => {
+    if (typeof words !== 'function' || !item) return [];
+    if (wordRows.has(item.id)) return wordRows.get(item.id);
+    let r;
+    try { r = words(item); } catch { r = null; }
+    if (!r || typeof r.then !== 'function') { const v = Array.isArray(r) ? r : []; wordRows.set(item.id, v); return v; }
+    wordRows.set(item.id, 'wait');
+    const done = v => {
+      if (wordRows.get(item.id) !== 'wait') return;
+      wordRows.set(item.id, Array.isArray(v) ? v : []);
+      if (viewer?.box === box && items[at]?.id === item.id) paintInfo();
+    };
+    const timer = setTimeout(() => done([]), WORDS_WAIT_MS);
+    r.then(v => v, () => []).then(v => { clearTimeout(timer); done(v); });
+    return 'wait';
+  };
+  const wordsDd = list => {
+    const dd = document.createElement('dd'); dd.dataset.stripWords = '';
+    const box2 = document.createElement('span'); box2.className = 'pi-chips';
+    for (const r of list) {
+      const auto = r.origin === 'auto';
+      const chip = document.createElement(findWord ? 'button' : 'span');
+      chip.className = `pi-chip ${auto ? 'auto' : 'me'}`; chip.dataset.stripWord = r.word; chip.dataset.origin = auto ? 'auto' : 'me';
+      if (findWord) { chip.type = 'button'; chip.setAttribute('aria-label', `${auto ? '자동 찾는 말' : '찾는 말'} ${r.word}, 이 말로 사진 찾기`); }
+      const w = document.createElement('span'); w.className = 'pi-chip-word';
+      if (auto) w.append(Object.assign(document.createElement('em'), {textContent:'자동'}));
+      w.append(document.createTextNode(r.word)); chip.append(w); box2.append(chip);
+    }
+    dd.append(box2);
+    return dd;
+  };
   const paintInfo = () => {
     const item = items[at]; if (!item || infoEl.hidden) return;
+    // 찾는 말을 받는 중이면 다시 그리지 않고(칸이 두 번 그려져 밀리지 않게) 앞 칸 자리를 그대로 둔 채 안 보이게 — 오면 한 번에 그린다.
+    const wl = wordsOf(item);
+    if (wl === 'wait') { infoEl.dataset.stripWait = ''; infoEl.setAttribute('aria-busy', 'true'); return; }
+    delete infoEl.dataset.stripWait; infoEl.removeAttribute('aria-busy');
     const row = (k, dd) => [Object.assign(document.createElement('dt'), {textContent:k}), dd];
     const rows = info(item).filter(([, v]) => v).flatMap(([k, v]) => row(k, Object.assign(document.createElement('dd'), {textContent:v})));
     // '위치'는 '출처' 바로 아래(출처 줄이 없으면 맨 끝).
@@ -197,6 +241,13 @@ export function openPhotoStrip(opts) {
     if (loc) {
       const at2 = rows.findIndex((el, i) => i % 2 === 0 && el.textContent === '출처');
       rows.splice(at2 >= 0 ? at2 + 2 : rows.length, 0, ...row('위치', locationDd(item, loc)));
+    }
+    // '찾는 말'은 '위치' 바로 아래(위치가 없으면 출처 아래, 둘 다 없으면 끝). 말이 없으면 줄 없음.
+    const live = chipsOf(wl);
+    if (live.length) {
+      const names = rows.filter((el, i) => i % 2 === 0).map(el => el.textContent);
+      const after = names.lastIndexOf('위치') >= 0 ? names.lastIndexOf('위치') : names.lastIndexOf('출처');
+      rows.splice(after >= 0 ? after * 2 + 2 : rows.length, 0, ...row('찾는 말', wordsDd(live)));
     }
     infoEl.replaceChildren(...rows);
     const o = original(item) || {}, dd = document.createElement('dd');
@@ -224,6 +275,8 @@ export function openPhotoStrip(opts) {
     return a.hidden ? [] : [{id, disabled:!!a.disabled && !a.why, ...(a.why ? {why:a.why} : {})}];
   });
   const toggleInfo = () => { infoEl.hidden = !infoEl.hidden; infoBtn?.setAttribute('aria-expanded', String(!infoEl.hidden)); paintInfo(); };
+  // 정보 수정 창에서 찾는 말이 바뀌면 지금 사진 것을 버리고 다시 받는다(받는 동안 칸은 그 자리 그대로).
+  const wordsChanged = () => { const item = items[at]; if (!item) return; wordRows.delete(item.id); wordsOf(item); paintInfo(); };
   const runMenuItem = (id, btn) => {
     const item = items[at]; if (!item) return;
     if (id === 'detail') { toggleInfo(); return; }
@@ -266,6 +319,8 @@ export function openPhotoStrip(opts) {
     for (const i of near) if (!nowNear.has(i) && Math.abs(i - at) > STRIP_NEAR) slidePhoto(i)?.dispatchEvent(new CustomEvent('photo-prio', {detail:STRIP_IDLE}));
     near = nowNear;
     strip.querySelectorAll('video').forEach(v => { if (v.parentElement !== strip.children[at]) v.pause?.(); });
+    // 찾는 말은 보는 장·앞뒤 장을 미리 받아 둔다 — 정보 칸을 열거나 넘길 때 이미 와 있게.
+    for (const step of [0, 1, -1]) if (items[at + step]) wordsOf(items[at + step]);
     refresh(); paintInfo(); prepareShown();
     // PHOTO-GIF움직임: GIF는 큰 그림(줄인 정지 그림) 위에 원본을 바로 겹쳐 움직이게 한다(확대할 때 받는 원본 길과 같은 loadHires).
     if (isGifPhoto(item)) loadHires();
@@ -460,6 +515,10 @@ export function openPhotoStrip(opts) {
     else if (event.target.closest('[data-strip-play]')) playAt(Number(event.target.closest('[data-strip-play]').dataset.stripPlay));
     else if (event.target.closest('[data-strip-original]')) download?.(items[at]);
     else if (event.target.closest('[data-strip-loc-more]')) { const item = items[at]; if (item) { locFull.add(item.id); paintInfo(); infoEl.querySelector('[data-strip-loc-open]')?.focus(); } }
+    else if (event.target.closest('[data-strip-word]')) {
+      const word = event.target.closest('[data-strip-word]').dataset.stripWord;
+      if (findWord && word) { closePhotoStrip({restore:false}); findWord(word); }
+    }
     else if (event.target.closest('[data-strip-loc-open]')) {
       const loc = items[at] ? locs.get(items[at].id) : null;
       if (loc && typeof loc.open === 'function') { closePhotoStrip({restore:false}); loc.open(); }
@@ -472,7 +531,7 @@ export function openPhotoStrip(opts) {
     else if (event.target.closest('[data-diary-info]')) toggleInfo();
   });
   buildSlides(); host.append(box);
-  viewer = {box, trigger, refresh, reload, dropById, paintBar, current:() => items[at] || null, note, onClose, dispose:() => { resetZoom(); dropHires(); }, starChanged:false, undoShown:on => { undoBtn.hidden = !on; if (!on && !pending) noteText(''); },
+  viewer = {box, trigger, refresh, reload, dropById, paintBar, wordsChanged, current:() => items[at] || null, note, onClose, dispose:() => { resetZoom(); dropHires(); }, starChanged:false, undoShown:on => { undoBtn.hidden = !on; if (!on && !pending) noteText(''); },
     layer:window.KPTURouter?.layer?.open(layerName, {close:() => { closePhotoStrip({fromBack:true}); return true; }}) || null};
   document.documentElement.classList.add('diary-viewer-open');
   goTo(index); show();

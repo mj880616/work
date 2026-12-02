@@ -125,10 +125,12 @@ async function drawnLook(o) {
 }
 
 const SCREENS = [['자료실', 'library', library], ['노트', 'notes', notes], ['사진', 'photos', photos], ['저장한 글', 'reading', reading]];
+// S73-137(C11): 줄 ⋯는 손가락 기기에만 그린다 — ⋯ 크기·자리까지 맞춰 보는 이 시험은 모든 화면을 손가락 기기로 연다(마우스 PC는 ⋯ 없음).
+test.use({ hasTouch: true });
 const baseline = {};
 async function filesLook(browser, width) {
   if (baseline[width]) return baseline[width];
-  const page = await browser.newPage();
+  const page = await browser.newPage({ hasTouch: true });
   const f = await files(page, width);
   const v = await drawnLook(f); // 나무가 다 그려진 뒤 잰다
   // 개수 글씨는 [파일] 줄 개수 칸(.ft-num) 아무 것(가짜 자료 첫 폴더에는 개수가 없을 수 있다).

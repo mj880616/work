@@ -819,6 +819,7 @@ function syncScope(next) {
   const label = scope ? scope.label : '전체 검색';
   // 맨 위 칸이 아무 찾기도 아닌 화면(홈·전체 검색 밖이면서 화면 찾기 없음)은 칸을 두지 않는다.
   if (slotInput) slotInput.wrap.hidden = !scope && !ALL_VIEWS.has(current || 'home');
+  const sfBefore = sfInput?.input.value ?? '';
   for (const entry of [slotInput, sfInput]) {
     if (!entry) continue;
     const {input, wrap} = entry;
@@ -833,7 +834,9 @@ function syncScope(next) {
   }
   if (sfOpen) sfOpen.setAttribute('aria-label', label);
   if (scope && panelOpen) void closePanel();
-  if (moved) shellHead()?.classList.toggle('sf-open', !!scope && !!sfInput?.input.value);
+  // S73-140: 화면이 스스로 찾기 글자를 넣으면(사진 정보 칸 '찾는 말' 칩 누르기 등) 폰 머리 줄 칸도 열어 그 글자가 보이게 한다.
+  const sfSet = !!scope && !!sfInput?.input.value && sfInput.input.value !== sfBefore;
+  if (moved || sfSet) shellHead()?.classList.toggle('sf-open', !!scope && !!sfInput?.input.value);
   scopeKeyNow = key;
 }
 function scopeKey(e, input) {
