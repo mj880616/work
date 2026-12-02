@@ -507,9 +507,16 @@ test('노트 공유 [링크]: 서버가 내 노트가 아니라고 거절하면(
   const { server, errors } = await startShare(page, 390);
   // 목록을 읽은 뒤 서버 쪽에서 그 노트가 내 작업공간에 없게(다른 사람 노트 id를 보낸 것과 같은 거절).
   server.notes = server.notes.filter(n => n.id !== N1);
+  // 바쁜 기기처럼 뒤로가기(popstate)가 늦게 와도: 고르기 창이 닫히며 걷은 기록 칸의 뒤로가기가 끝난 뒤에 확인 창이 떠야
+  // 늦은 popstate를 확인 창이 '취소'로 받지 않는다(CI 부하에서 1/48 간헐 실패하던 원인 — S73-138).
+  await page.evaluate(() => { const back = history.back.bind(history); history.back = () => { setTimeout(back, 200); }; });
   await rowMenu(page, N1);
   await menu(page).locator('[data-note-share]').click();
   await sheet(page).locator('[data-note-share="link"]').click();
+  // 확인 창은 늦은 뒤로가기(위 200ms)가 지나간 뒤에도 그대로 떠 있다.
+  await expect(page.locator('.kptu-ask')).toBeVisible();
+  await page.waitForTimeout(400);
+  await expect(page.locator('.kptu-ask')).toBeVisible();
   await answerAsk(page, true);
   await expect.poll(() => server.calls.some(c => c.table === 'app_share_pages' && c.m === 'DELETE')).toBe(true);
   await expect(page.locator('#kptuNotice .kptu-notice-text')).toHaveText('링크를 만들지 못했어요. 다시 시도해 주세요.');
