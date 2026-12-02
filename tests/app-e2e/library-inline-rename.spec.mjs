@@ -5,6 +5,7 @@ import { enterLogin } from './helpers/login-entry.mjs';
 import { signInWithSession } from './helpers/session-login.mjs';
 import { revealLibraryRow } from './helpers/library-tree.mjs';
 import {expectRenameButtonsOneLook} from './helpers/rename-buttons.mjs';
+import { openRowMenuOn, fingerIfPhone } from './helpers/finger.mjs'; // S73-137: 손가락 기기는 줄 ⋯, 마우스 기기는 그 줄 우클릭(C11)
 
 const SB='https://xmlkxfjeagycwttklxjw.supabase.co';
 const now=()=>new Date().toISOString();
@@ -51,7 +52,7 @@ async function mockApp(page,state){
   });
 }
 async function boot(page,width,{edit=null,before=null}={}){
-  await page.setViewportSize({width,height:900});
+  await page.setViewportSize({width,height:900});await fingerIfPhone(page,width);
   const state=baseState();edit?.(state);await mockApp(page,state);await before?.(state);
   // 입력칸을 눌러도 줄의 '열기'(Drive 새 탭)가 일어나지 않는지 본다.
   page.context().on('page',()=>{state.opened++});
@@ -73,7 +74,7 @@ for(const width of [390,1280])test.describe(`줄 안 이름 바꾸기 ${width}`,
         return route.fulfill({json:{ok:true,drive_file_id:d.file_id,name:d.file_name,notes:[],updated:{documents:1}}})});
     }});
     await revealLibraryRow(page,DOC(2));
-    await row(page,2).locator('.lu-more-trigger').click();
+    await openRowMenuOn(row(page,2),'.lu-more-trigger');
     await page.locator('#luMorePanel [data-lu-rename]').click();
     const input=row(page,2).locator('.fr-input');
     await expect(input).toBeFocused();await expect(input).toHaveValue('216079');
@@ -92,7 +93,7 @@ for(const width of [390,1280])test.describe(`줄 안 이름 바꾸기 ${width}`,
   test('메뉴: 맨 위 [이름 바꾸기] → Enter 저장(사용자 값) → 되돌리기',async({page})=>{
     const state=await boot(page,width);
     await revealLibraryRow(page,DOC(1));
-    await row(page,1).locator('.lu-more-trigger').click();
+    await openRowMenuOn(row(page,1),'.lu-more-trigger');
     const buttons=page.locator('#luMorePanel button');
     await expect(buttons.first()).toHaveText('선택');await expect(buttons.nth(1)).toHaveText(/^이름 바꾸기/);
     await expect(buttons.filter({hasText:/^(Drive에서 열기|내려받기)$/})).toHaveText(['Drive에서 열기','내려받기']);
@@ -123,7 +124,7 @@ for(const width of [390,1280])test.describe(`줄 안 이름 바꾸기 ${width}`,
   test('Esc는 취소, 바깥 누르기는 저장, 같은 이름·빈 이름은 저장하지 않음',async({page})=>{
     const state=await boot(page,width);
     await revealLibraryRow(page,DOC(1));
-    const start=async()=>{await row(page,1).locator('.lu-more-trigger').click();await page.locator('#luMorePanel [data-lu-rename]').click();return row(page,1).locator('.lu-rename-input')};
+    const start=async()=>{await openRowMenuOn(row(page,1),'.lu-more-trigger');await page.locator('#luMorePanel [data-lu-rename]').click();return row(page,1).locator('.lu-rename-input')};
     let input=await start();await input.fill('버릴 이름');await input.press('Escape');
     await expect(row(page,1).locator('.lu-rename-input')).toHaveCount(0);
     await expect(row(page,1).locator('.lu-row-title')).toHaveText('가상 본교섭 요구안');
@@ -160,7 +161,7 @@ const shot22=async(page,name)=>{if(SHOTS){await page.waitForTimeout(250);await p
 for(const width of [1280,412])test(`파일 이름 수정 칸 단추 이름: [이름 추천 받기] ${width}`,async({page})=>{
   await boot(page,width,{edit:s=>{s.docs[1]=doc(2,{title:'',file_name:'216079.pdf',mime_type:'application/pdf'})}});
   await revealLibraryRow(page,DOC(2));
-  await row(page,2).locator('.lu-more-trigger').click();
+  await openRowMenuOn(row(page,2),'.lu-more-trigger');
   await page.locator('#luMorePanel [data-lu-rename]').click();
   await expect(row(page,2).locator('.fr-input')).toBeFocused();
   const ai=row(page,2).locator('[data-fr-ai]');

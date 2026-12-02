@@ -2,6 +2,7 @@ import { appOrigin } from './helpers/test-origin.mjs';
 import {expandLibraryTree,revealLibraryRow} from './helpers/library-tree.mjs';
 import { test, expect } from '@playwright/test';
 import {answerAsk} from './helpers/small-notice.mjs';
+import { openRowMenuOn, fingerIfPhone } from './helpers/finger.mjs'; // S73-137: 손가락 기기는 줄 ⋯, 마우스 기기는 그 줄 우클릭(C11)
 
 const FIXTURE=`${appOrigin}/tests/app-e2e/library-upload-failure-fixture.html`;
 const file=(name,body='data')=>({name,mimeType:'application/pdf',buffer:Buffer.from(body)});
@@ -228,7 +229,7 @@ test('timeout in a multi-file batch stops before untried files and keeps the unk
 
 test('long failure text wraps inside the small notice on narrow phones',async({page})=>{
   for(const width of [360,390,412,430]){
-    await page.setViewportSize({width,height:800});
+    await page.setViewportSize({width,height:800});await fingerIfPhone(page,width);
     const longName='b-'+'매우긴파일명'.repeat(12)+'.pdf';
     await openFixture(page,{'a.pdf':[{ok:true}],[longName]:[{code:'network_error'}]});
     await page.locator('#libraryFileInput').setInputFiles([file('a.pdf'),file(longName)]);
@@ -254,7 +255,7 @@ test('library secondary action does not open its card, while card body opens the
   await page.goto(`${appOrigin}/tests/app-e2e/library-upload-failure-fixture.html`);
   const card=await revealLibraryRow(page,'doc-1');
   await expect(card).toHaveAttribute('role','button');
-  await card.locator('[data-lu-menu]').click();
+  await openRowMenuOn(card,'[data-lu-menu]');
   await page.locator('[data-lu-edit="doc-1"]').click();
   await expect(page.locator('#libraryEditModal')).toBeVisible();
   await expect(page).toHaveURL(/library-upload-failure-fixture\.html$/);
@@ -271,7 +272,7 @@ test('revoked Google Drive token starts reconnect through the canonical function
   await page.evaluate(()=>{window.__documentActionError='Token has been expired or revoked.'});
   const dialogs=[];
   page.on('dialog',async dialog=>{dialogs.push(dialog.message());await dialog.accept()});
-  await revealLibraryRow(page,'doc-1');await page.locator('[data-lu-menu="doc-1"]').click();
+  await revealLibraryRow(page,'doc-1');await openRowMenuOn(page.locator('[data-lu-document="doc-1"]').first(),'[data-lu-menu]');
   await page.locator('[data-lu-delete="doc-1"]').click();
   // LIB-바로지우기: 묻지 않고 줄이 빠지고 '지웠어요 · 되돌리기'. 창을 숨기면(자료실을 떠나는 것과 같은 길) 기다리지 않고 보낸다.
   await expect(page.locator('[data-lu-document="doc-1"]')).toHaveCount(0);

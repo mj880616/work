@@ -1,10 +1,11 @@
 import {test,expect} from '@playwright/test';
 import {setup,openLibrary} from './helpers/library-multi-delete-scenario.mjs';
+import { openRowMenuOn } from './helpers/finger.mjs'; // S73-137: 손가락 기기는 줄 ⋯, 마우스 기기는 그 줄 우클릭(C11)
 // LIB-바로지우기 (2026-10-28 명진 요청 08:28 ①): 자료 하나 지우기 — 묻지 않고 줄이 바로 빠지고 '지웠어요 · 되돌리기'.
 // 서버 요청(document-actions delete, 하나씩 삭제와 같은 길)은 알림이 사라진 뒤 한 번만. 실패하면 줄이 되살아나고 작은 알림.
 const BASE=process.env.APP_E2E_ORIGIN||'http://127.0.0.1:8123';
 const rows=page=>page.locator('#documentList [data-lu-document]');
-async function remove(page,id){await page.locator(`[data-lu-menu="${id}"]`).click();await page.locator(`[data-lu-delete="${id}"]`).click()}
+async function remove(page,id){await openRowMenuOn(page.locator(`[data-lu-document="${id}"]`).first(),'[data-lu-menu]');await page.locator(`[data-lu-delete="${id}"]`).click()}
 for(const width of [390,1280]){
   test(`library quick delete: undo sends nothing ${width}px`,async({page})=>{
     test.setTimeout(60000);

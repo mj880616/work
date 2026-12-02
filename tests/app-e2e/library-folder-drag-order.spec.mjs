@@ -2,6 +2,7 @@ import {test,expect} from '@playwright/test';
 import {treeEnter} from './helpers/tree-enter.mjs';
 import {expandLibraryTree} from './helpers/library-tree.mjs';
 import {bootLibrary,libFolder} from './helpers/library-folder-server.mjs';
+import { openRowMenuOn } from './helpers/finger.mjs'; // S73-137: 손가락 기기는 줄 ⋯, 마우스 기기는 그 줄 우클릭(C11)
 // LIB-폴더끌어순서(S61-14): 자료실 폴더를 끌어 위치·순서 바꾸기. 폴더 줄 위쪽 끝 = 그 앞, 아래쪽 끝 = 그 뒤(가는 선), 가운데 = 안으로.
 // 같은 단·다른 단 모두(다른 단이면 그 단으로 옮기며 그 자리에). '… · 되돌리기'와 Ctrl+Z. 한 칸 목록 머리·왼쪽 나무 줄 같음. 키보드는 Alt+↑·Alt+↓.
 // 판정은 노트 나무와 같은 공용 규칙(folder-look-model.mjs dropZone·folderDropPlan). 이름은 지어낸 것.
@@ -88,7 +89,7 @@ test.describe('PC 1280 자료실 폴더 끌어 순서',()=>{
     await expect(line(page).locator('[data-probe-old]')).toHaveCount(0);await expect(line(page)).toContainText('순서를 바꿨어요');
     // 폴더 ⋯ 메뉴에 [위로]·[아래로]가 없다.
     await expandLibraryTree(page);
-    await page.locator(`${head('f:pol')} [data-lu-node-menu]`).click();await expect(page.locator('#luFolderMenu')).toBeVisible();
+    await openRowMenuOn(page.locator(head('f:pol')),'[data-lu-node-menu]');await expect(page.locator('#luFolderMenu')).toBeVisible();
     await expect(page.locator('#luFolderMenu [data-lu-folder-action="up"],#luFolderMenu [data-lu-folder-action="down"]')).toHaveCount(0);
     await expect(page.locator('#luFolderMenu').getByRole('button',{name:'옮기기…'})).toBeVisible();
     expect(errors).toEqual([]);

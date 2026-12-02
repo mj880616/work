@@ -5,6 +5,7 @@
 import { expect } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { openHome } from './home-entry.mjs';
+import { fingerIfPhone } from './finger.mjs';
 import { servePagesCors } from './hwp-editor.mjs';
 // S52-44 ③: 한글 파일 미리보기는 저장소 한글 엔진(칸막이 iframe)이 읽는다 — 흉내 서버는 진짜 시험용 한글 파일을 돌려준다.
 const HWP = readFileSync(new URL('../../fixtures/hwp-lab/sample.hwp', import.meta.url)), HWPX = readFileSync(new URL('../../fixtures/hwp-lab/sample.hwpx', import.meta.url));
@@ -294,6 +295,7 @@ export async function filesServer(page, { connected = { od: true, gd: true }, pr
 
 export async function start(page, width, opts) {
   await page.setViewportSize({ width, height: 900 });
+  await fingerIfPhone(page, width); // S73-137: 폰 폭 = 손가락 기기(줄 ⋯는 손가락 기기에만)
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));
   page.on('console', m => { if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) errors.push(m.text()); });

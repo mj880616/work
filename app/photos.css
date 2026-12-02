@@ -235,15 +235,18 @@
 .photo-info-dialog .pi-words{display:flex;flex-direction:column;gap:4px;padding:4px 0 6px;border-bottom:1px solid var(--kptu-border)}
 .photo-info-dialog .pi-words[hidden]{display:none}
 .photo-info-dialog .pi-words-lab{margin:0;font-size:var(--ds-text-meta);font-weight:var(--ds-weight-regular);color:var(--kptu-muted)}
-.photo-info-dialog .pi-chips{display:flex;flex-wrap:wrap;align-items:center;gap:var(--ds-chip-row-gap)}
-.photo-info-dialog .pi-chip{display:inline-flex;align-items:center;height:var(--ds-chip-row-height);border-radius:var(--ds-chip-radius);font-size:var(--ds-text-meta);overflow:hidden}
-.photo-info-dialog .pi-chip.me{background:var(--kptu-primary-soft);border:1px solid color-mix(in srgb,var(--kptu-primary) 35%,transparent);color:var(--kptu-primary-ink,var(--kptu-ink))}
-.photo-info-dialog .pi-chip.auto{background:transparent;border:1px dashed color-mix(in srgb,var(--kptu-primary) 45%,transparent);color:var(--kptu-ink)}
+:is(.photo-info-dialog,.diary-viewer-info) .pi-chips{display:flex;flex-wrap:wrap;align-items:center;gap:var(--ds-chip-row-gap)}
+:is(.photo-info-dialog,.diary-viewer-info) .pi-chip{display:inline-flex;align-items:center;height:var(--ds-chip-row-height);border-radius:var(--ds-chip-radius);font-size:var(--ds-text-meta);overflow:hidden}
+:is(.photo-info-dialog,.diary-viewer-info) .pi-chip.me{background:var(--kptu-primary-soft);border:1px solid color-mix(in srgb,var(--kptu-primary) 35%,transparent);color:var(--kptu-primary-ink,var(--kptu-ink))}
+/* 자동 칩 색은 놓인 바탕이 정한다(칩 규칙은 이 한 곳): 밝은 창 = --ds-word-chip-auto-*, 크게 보기 검은 무대 = --ds-photo-ink·--ds-photo-muted. */
+.photo-info-dialog{--pi-auto-ink:var(--ds-word-chip-auto-ink);--pi-auto-tag:var(--ds-word-chip-auto-tag);--pi-auto-line:var(--ds-word-chip-auto-line)}
+#appView #photosView .diary-viewer-info{--pi-auto-ink:var(--ds-photo-ink);--pi-auto-tag:var(--ds-photo-muted);--pi-auto-line:var(--ds-photo-muted)}
+:is(.photo-info-dialog,.diary-viewer-info) .pi-chip.auto{background:transparent;border:1px dashed var(--pi-auto-line);color:var(--pi-auto-ink)}
 /* 칩 안 단추는 공용 ⑥ 아이콘 단추(선·바탕 없음). 높이는 칩(span)이 정하고 넘치는 위아래는 칩이 자른다(글자는 가운데). */
 .photo-info-dialog .pi-chips .icon-btn{width:auto;display:inline-flex;align-items:center;padding:0 2px;font-size:var(--ds-text-meta);color:inherit;cursor:pointer}
-.photo-info-dialog .pi-chip .pi-chip-word{padding-left:var(--ds-chip-row-pad-x)}
-.photo-info-dialog .pi-chip .pi-chip-word:only-child{padding-right:var(--ds-chip-row-pad-x)}
-.photo-info-dialog .pi-chip .pi-chip-word em{font-style:normal;font-size:var(--ds-text-meta);color:var(--kptu-muted);margin-right:3px;opacity:.85}
+:is(.photo-info-dialog,.diary-viewer-info) .pi-chip .pi-chip-word{padding-left:var(--ds-chip-row-pad-x)}
+:is(.photo-info-dialog,.diary-viewer-info) .pi-chip .pi-chip-word:only-child{padding-right:var(--ds-chip-row-pad-x)}
+:is(.photo-info-dialog,.diary-viewer-info) .pi-chip .pi-chip-word em{font-style:normal;font-size:var(--ds-text-meta);color:var(--pi-auto-tag,var(--kptu-muted));margin-right:3px}
 .photo-info-dialog .pi-chip .pi-chip-x{padding-right:var(--ds-chip-row-pad-x);color:var(--kptu-muted)}
 .photo-info-dialog .pi-chips .pi-chip-add{padding:0 4px;color:var(--kptu-primary-text,var(--kptu-primary))}
 .photo-info-dialog .pi-chip-input{font-size:var(--ds-text-meta);min-height:var(--ds-chip-row-height);padding:0 var(--ds-chip-row-pad-x);border:1px solid var(--kptu-primary);border-radius:var(--ds-chip-radius);background:var(--kptu-surface);color:var(--kptu-ink);width:9em;max-width:100%}
@@ -328,3 +331,6 @@
 .photo-desc-sheet .pd-word[aria-pressed="true"]{border-color:var(--kptu-primary);color:var(--kptu-primary-ink,var(--kptu-primary))}
 .photo-desc-sheet .pd-foot .status{flex:1;margin:0;font-size:12px;color:var(--kptu-muted)}
 .photo-desc-sheet .pd-count{font-size:11px;color:var(--kptu-muted);font-variant-numeric:tabular-nums}
+/* S73-140 PHOTO-정보찾는말: 크게 보기 정보 칸 '찾는 말' 줄 — 정보 수정 창과 같은 칩(위 :is 묶음). 칩이 단추면 단추 기본 모양을 걷고 칩 모양만. */
+#appView #photosView .diary-viewer-info button.pi-chip{min-width:0;min-height:0;margin:0;padding:0;font:inherit;font-size:var(--ds-text-meta);box-shadow:none;cursor:pointer}
+#appView #photosView .diary-viewer-info[data-strip-wait]{visibility:hidden}
