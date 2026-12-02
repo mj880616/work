@@ -64,7 +64,10 @@ export function openNoteShareChoices(trigger, {canLink = true, onPick} = {}) {
     onSelect: (kind, value) => {
       const p = pending; pending = null;
       if (value === 'text') { p?.onPick?.(value); return; }
-      void (async () => { const el = document.getElementById('noteShareSheet'); for (let i = 0; i < 80 && el?.open; i++) await new Promise(r => setTimeout(r, 25)); p?.onPick?.(value); })();
+      // 창이 감춰지는 것(dialog.open)만 보면 이르다: 창이 걷은 기록 칸의 뒤로가기(popstate)는 그보다 늦게 오고(바쁜 기기일수록),
+      // 그 사이 뜬 확인 창(small-notice askConfirm)이 자기 칸을 넣은 뒤 그 늦은 뒤로가기를 '취소'로 받아 닫혔다(S73-138).
+      // 그래서 공용 고르기 창의 closed()(뒤로가기까지 끝나야 풀림)를 기다린다. 이 함수는 창이 닫기(close)를 부르기 전에 불리므로 한 차례 넘긴 뒤 묻는다.
+      void (async () => { await null; await sheet.closed(); p?.onPick?.(value); })();
     }});
   pending = {canLink, onPick};
   // ⋯ 메뉴 항목은 그 메뉴 겹의 뒤로가기(popstate)를 받은 바로 그 자리(같은 사건의 microtask)에서 불린다. 거기서 바로 열면 고르기 창이
