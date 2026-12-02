@@ -63,7 +63,9 @@ test('화면 연결: 사업 보고 2)는 이 부품, 홈 2. 2)는 회의 결과 
   const win = read('app/biz-detail-window.js'), journal = read('app/journal.js'), table = read('app/weekly-summary-table.js');
   assert.match(win, /section=eq\.\$\{D\.SECTION\}/);
   assert.match(win, /saveBusinessRecord\(\{space_id: space, day, body, source_kind: 'user'\}/);
-  assert.match(journal, /if \(isRecordWeek\(start\)\) slotPaint\(W\.paintDetailTables, [^\n]+\n\s+else slotPaint\(W\.paintDetailLines/);
+  // S73-148: 전환 주 2. 2) 자리는 paintDetailSlot 하나가 그린다(전체 그리기·표 저장 뒤 그 자리만 다시 모두 같은 길).
+  assert.match(journal, /if \(isRecordWeek\(start\)\) paintDetailSlot\(host, weekModel\);\n\s+else slotPaint\(W\.paintDetailLines/);
+  assert.match(journal, /function paintDetailSlot\([^]*?slotPaint\(W\.paintDetailTables, slot, /);
   assert.doesNotMatch(journal, /createBizDetailBox/);
   assert.match(table, /createBizDetailBox\(\{onReady:\(\)=>placeDetail\(\)\}\)/);
   assert.match(table, /<h3>2\) 주요 사업·회의결과<\/h3><ul class="biz-detail-list" data-bp-detail/);
