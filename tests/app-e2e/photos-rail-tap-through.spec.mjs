@@ -63,7 +63,17 @@ const stillBox = async loc => { let a = await box(loc); await expect.poll(async 
 const keepAwake = rail => rail.evaluate(el => { el.blur(); el.focus({ preventScroll: true }); return el.classList.contains('is-awake'); });
 const thumbOf = page => railOf(page).locator('[data-photos-rail-thumb]');
 const viewer = page => root(page).locator('[data-diary-viewer]');
-const scrollY = page => page.evaluate(() => Math.round(window.scrollY));
+// 스크롤이 멈춘 뒤 읽는다: `wheel(0, 1)` 같은 작은 넘기기는 값이 내려앉기 전에 읽으면 한 칸(1px) 어긋나
+// '사진 열기 전후 같음'·'끌어도 안 움직임' 비교가 실행마다 흔들렸다(#3457·#3468). 연속 6프레임 같은 값이면 멈춘 것.
+const scrollY = page => page.evaluate(() => new Promise(resolve => {
+  let last = Math.round(window.scrollY), same = 0, frames = 0;
+  const tick = () => {
+    const now = Math.round(window.scrollY);
+    same = now === last ? same + 1 : 0; last = now; frames++;
+    if (same >= 6 || frames > 120) resolve(now); else requestAnimationFrame(tick);
+  };
+  requestAnimationFrame(tick);
+}));
 // 오른쪽 줄(화면 오른쪽 끝에 붙은 칸) 사진 가운데 — 세로 자리 y 근처에 있는 칸. avoid: 이 높이 ±gap 안의 칸은 건너뛴다(손잡이 자리).
 const rightCell = (page, { near = null, avoid = null, gap = 50 } = {}) => page.evaluate(([near, avoid, gap]) => {
   const cells = [...document.querySelectorAll('#photosRoot [data-photos-open]')].map(e => e.getBoundingClientRect())
