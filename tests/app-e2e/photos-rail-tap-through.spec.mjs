@@ -179,6 +179,60 @@ test.describe('사진 오른쪽 줄 누르기는 사진으로 412 터치', () =>
   });
 });
 
+// S73-149 PHOTO-막대꾹누르기(사용자 12/2 "막대가 아예 안잡힘 꾹 눌러도"): 폰은 꾹 누르는 동안(손잡이 잡기 시간보다 먼저) 스스로 길게 누르기로 보고
+// contextmenu를 보낸 뒤 그 손가락의 포인터를 거둔다(pointercancel). 그래도 손잡이는 잡히고, 이어 끌면 그 달로 간다. 연도 글자는 글자 크게 설정에서도 겹치지 않는다.
+test.describe('사진 막대 꾹 누르기 412 터치', () => {
+  test.use({ hasTouch: true, isMobile: true });
+  test('J4 꾹 누르는 중 폰이 길게 누르기(contextmenu → pointercancel)를 보내도 손잡이가 잡히고 끌면 그 달로 이동', async ({ page }) => {
+    await fixture(page, { width: 412, years: 10 });
+    await openPhotos(page, 412);
+    const rail = railOf(page), chip = rail.locator('[data-photos-rail-bubble]');
+    await expect(root(page).locator('[data-photos-day]').first()).toBeVisible();
+    await rail.evaluate(el => { window.__railPid = null; el.addEventListener('pointerdown', e => { window.__railPid = e.pointerId; }, true); });
+    const cdp = await page.context().newCDPSession(page);
+    const touch = (type, x, y) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y }] });
+    await page.mouse.move(206, 500); await page.mouse.wheel(0, 200);
+    await expect(rail).toHaveClass(/is-awake/);
+    const r = await box(rail), mid = await thumbMid(page), x = Math.round(r.x + r.width - 20);
+    expect(await keepAwake(rail)).toBe(true);
+    await touch('touchStart', x, mid);
+    await expect.poll(() => page.evaluate(() => window.__railPid)).not.toBeNull();
+    // 폰 브라우저가 하는 일 흉내: 길게 누르기 → contextmenu(막아야 한다) → 그 포인터 거둠.
+    const blocked = await page.evaluate(([x, y]) => {
+      const el = document.elementFromPoint(x, y), id = window.__railPid;
+      const cm = new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: x, clientY: y });
+      el.dispatchEvent(cm);
+      el.dispatchEvent(new PointerEvent('pointercancel', { bubbles: true, pointerId: id, pointerType: 'touch', clientX: x, clientY: y }));
+      return cm.defaultPrevented;
+    }, [x, mid]);
+    expect(blocked, '손잡이 위 길게 누르기 메뉴는 막는다').toBe(true);
+    await expect(rail).toHaveClass(/is-drag/);
+    for (let i = 1; i <= 8; i++) { await touch('touchMove', x, mid + (r.y + r.height * 0.7 - mid) * i / 8); await page.waitForTimeout(30); }
+    await expect(rail).toHaveClass(/is-drag/); // 포인터를 거둔 뒤에도 놓기 전까지 잡혀 있다
+    const [, yy, mm] = (await chip.textContent()).trim().match(/^(\d{4})년 (\d{1,2})월$/);
+    await touch('touchEnd');
+    await expect(rail).not.toHaveClass(/is-drag/);
+    await expect(root(page).locator(`[data-photos-day^="${yy}-${pad(Number(mm))}"]`).first()).toBeInViewport();
+    await expect(viewer(page)).toHaveCount(0);
+  });
+
+  test('연도 글자는 글자가 커져도 서로 겹치지 않는다', async ({ page }) => {
+    await fixture(page, { width: 412, years: 30 });
+    // 폰 '글자 크게' 설정 흉내: 연도 글자만 크게(사진 화면을 열기 전에).
+    await page.addStyleTag({ content: '#appView #photosView .photos-rail-year{font-size:28px !important}' });
+    await openPhotos(page, 412);
+    const rail = railOf(page);
+    await expect(root(page).locator('[data-photos-day]').first()).toBeVisible();
+    await page.mouse.move(206, 500); await page.mouse.wheel(0, 200);
+    await expect(rail).toHaveClass(/is-awake/);
+    await expect(rail.locator('.photos-rail-year').first()).toBeAttached();
+    // 글자 칸이 아니라 실제 글자 높이(줄 높이를 고정하면 칸은 그대로인데 글자만 넘쳐 겹쳐 보였다).
+    const boxes = await rail.locator('.photos-rail-year').evaluateAll(els => els.map(e => { const g = document.createRange(); g.selectNodeContents(e); const r = g.getBoundingClientRect(); return [r.top, r.bottom]; }).sort((a, b) => a[0] - b[0]));
+    expect(boxes.length).toBeGreaterThan(1);
+    for (let i = 1; i < boxes.length; i++) expect(boxes[i][0], `연도 ${i}`).toBeGreaterThanOrEqual(boxes[i - 1][1]);
+  });
+});
+
 test.describe('사진 오른쪽 줄 누르기는 사진으로 PC 1280', () => {
   test('J4 마우스: 막대를 깨운 채로도 손잡이가 아닌 오른쪽 줄 사진을 누르면 열리고, 손잡이 끌기는 그대로', async ({ page }) => {
     await fixture(page, { width: 1280, years: 10 });

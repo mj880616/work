@@ -101,7 +101,7 @@ import {FOLDER_ENTER_LABEL, ftKeepPlace, ftExplorePress, ftBindTreeArrows, ftHov
 import {fillGestureArea, settleGestureAreas} from './gesture-fill.js';
 import {originKey} from './diary-list-model.mjs';
 import {SELECT_MAX, PAGE_SIZE, STAR_CHUNK, FILTER_TEXT, DOWNLOAD_MAX, SHARE_MAX, validTab, TABS, TAB_TEXT, validFilter, monthKey, prevMonth, nextMonth, groupByDay, dayHead, starPlan,
-  colsFor, stepPhotoCols, parsePhotoView, toItem, appendItems, durationLabel, monthBar, monthAt, parseMonth, monthLabelKo, yearTicks, yearLabels, monthCursor, dayCursor, calendarFromDays, chunks, dragRange,
+  colsFor, stepPhotoCols, parsePhotoView, toItem, appendItems, durationLabel, monthBar, monthAt, parseMonth, monthLabelKo, yearTicks, yearLabels, RAIL_YEAR_GAP, RAIL_YEAR_LABEL_H, monthCursor, dayCursor, calendarFromDays, chunks, dragRange,
   takeItems, putItems, DEFAULT_SORT, SORT_TEXT, sortCompare, sortByDay, sortChoices, photoViewValue} from './photos-model.mjs';
 import {word} from './brand/brand.mjs';
 import {setDragGhostImage} from './drag-ghost.js'; // S70-79 STD-끌기모양: 끄는 사진은 공용 이름 조각 하나
@@ -1435,7 +1435,10 @@ function paintRail() {
   if (!railDrag) placeRail(); // 잡고 있는 동안은 막대 자리도 손가락 아래 그대로(놓은 뒤 다시 그릴 때 맞춘다)
   // PHOTO-연월이동 A: 막대 옆 연도 눈금(해마다 한 번, 그 해 가장 최근 달 자리). 눈금은 읽어 주는 말에서 뺀다. 겹치는 해는 생략(yearLabels).
   const h = rail.getBoundingClientRect().height;
-  for (const t of yearLabels(bar, h)) rail.append(Object.assign(document.createElement('span'), {className:'photos-rail-year', textContent:String(t.year), style:`top:${Math.round(t.pos)}px`}));
+  // S73-149: 눈금 높이는 실제로 그려진 글자 높이로 잰다(폰 글자 크게 설정이면 10px 글자가 커져, 고정 12px로 잰 간격으론 연도끼리 겹쳤다).
+  const probe = rail.appendChild(Object.assign(document.createElement('span'), {className:'photos-rail-year', textContent:'2026'}));
+  const lh = probe.getBoundingClientRect().height || RAIL_YEAR_LABEL_H; probe.remove();
+  for (const t of yearLabels(bar, h, Math.max(RAIL_YEAR_GAP, Math.ceil(lh * 2)), lh)) rail.append(Object.assign(document.createElement('span'), {className:'photos-rail-year', textContent:String(t.year), style:`top:${Math.round(t.pos)}px`}));
   const top = items.length ? items[0].day.slice(0, 7) : (from ? from.cursor.t.slice(0, 7) : '');
   const at = bar.find(m => m.key === top) || bar[0];
   // 잡고 있는 동안 목록이 다시 그려져도(더 받기·달 눈금 도착·창 크기) 손잡이·말풍선은 손가락 자리 그대로 — 놓은 뒤에만 지금 달로.
@@ -1485,10 +1488,10 @@ const railPoint = e => {
 // 손잡이(와 말풍선·가로 줄)는 누르는 순간 잡지 않는다. 사진 꾹 누르기와 같은 HOLD_MS 동안 누르고 있으면 그때 잡히고(railDrag), 그 뒤 끌어야 건너뛴다.
 // 그 전에 떼면(짧게 한 번 누르기) 그 자리 아래 사진을 누른 것으로 넘긴다(railTapThrough). 손가락이 그 전에 움직이면 잡지 않는다.
 // PC 마우스는 누른 채 끌기 시작(HOLD_MOVE 넘게)도 잡기로 본다 — 마우스로는 넘기기와 헷갈릴 일이 없다.
-let railPend = null, railAte = false;
+let railPend = null, railAte = false, railByTouch = false;
 function railGrab(e) {
   const p = railPend; railPend = null; if (p) clearTimeout(p.timer);
-  railAte = true; rail.setPointerCapture?.(e.pointerId);
+  railAte = true; try { rail.setPointerCapture?.(e.pointerId); } catch { /* 브라우저가 이미 거둔 포인터(꾹 누르기 취소) — 그 뒤는 touch로 이어 본다 */ }
   railDrag = {key:'', y:e.clientY, y0:e.clientY, moved:false, id:e.pointerId};
   rail.classList.add('is-drag'); navigator.vibrate?.(15); railPoint(e); railWake();
 }
@@ -1496,7 +1499,7 @@ const railPendOff = () => { if (railPend) { clearTimeout(railPend.timer); railPe
 rail.addEventListener('pointerdown', e => {
   if (e.button > 0 || e.target === rail || railDrag) return; // 막대 자체는 누르기를 받지 않는다(CSS pointer-events:none) — 손잡이·말풍선·가로 줄만
   if (!rail.classList.contains('is-awake') && !rail.matches(':focus-visible')) return;
-  railPendOff(); railAte = false; railWake();
+  railPendOff(); railAte = false; railByTouch = false; railWake();
   const at = {pointerId:e.pointerId, clientX:e.clientX, clientY:e.clientY};
   railPend = {id:e.pointerId, x:e.clientX, y:e.clientY, mouse:e.pointerType === 'mouse', timer:setTimeout(() => { if (railPend?.id === at.pointerId) railGrab(at); }, HOLD_MS)};
 });
@@ -1506,7 +1509,32 @@ window.addEventListener('pointermove', e => {
   const p = railPend; if (!p || e.pointerId !== p.id || Math.hypot(e.clientX - p.x, e.clientY - p.y) <= HOLD_MOVE) return;
   if (p.mouse) { railGrab({pointerId:p.id, clientX:p.x, clientY:p.y}); railPoint(e); } else railPendOff();
 }, {passive:true});
-for (const t of ['pointerup', 'pointercancel']) window.addEventListener(t, e => { if (railPend?.id === e.pointerId) railPendOff(); }, {passive:true});
+window.addEventListener('pointerup', e => { if (railPend?.id === e.pointerId) railPendOff(); }, {passive:true});
+// S73-149 PHOTO-막대꾹누르기(사용자 12/2 "막대가 아예 안잡힘 꾹 눌러도"): 폰 브라우저·앱은 꾹 누르는 동안(약 0.4초, HOLD_MS보다 먼저)
+// 스스로 '길게 누르기'로 보고 contextmenu를 보낸 뒤 그 손가락의 포인터를 거둔다(pointercancel). 전에는 이 취소에 대기(railPend)를 버려
+// 꾹 누르기가 끝내 잡히지 않았다. 손잡이 위 contextmenu는 막고(손잡이엔 메뉴가 없다) 그 순간을 꾹 누르기가 찬 것으로 본다.
+// 포인터를 거둔 뒤에도 같은 손가락의 touch 이벤트는 계속 오므로, 터치 손가락은 그때부터 touch로 이어 본다(railByTouch).
+rail.addEventListener('contextmenu', e => {
+  e.preventDefault();
+  if (railPend && !railPend.mouse) railGrab({pointerId:railPend.id, clientX:railPend.x, clientY:railPend.y});
+});
+window.addEventListener('pointercancel', e => {
+  const touch = e.pointerType !== 'mouse';
+  if (railPend?.id === e.pointerId) { if (touch) railByTouch = true; else railPendOff(); }
+  else if (railOwn(e)) { if (touch) railByTouch = true; else railStop(); }
+}, {passive:true});
+const railTouchY = e => e.changedTouches?.[0];
+window.addEventListener('touchmove', e => {
+  if (!railByTouch) return;
+  const t = railTouchY(e); if (!t) return;
+  if (railDrag) { railPoint({clientY:t.clientY}); return; }
+  if (railPend && Math.hypot(t.clientX - railPend.x, t.clientY - railPend.y) > HOLD_MOVE) { railPendOff(); railByTouch = false; }
+}, {passive:true});
+for (const t of ['touchend', 'touchcancel']) window.addEventListener(t, e => {
+  if (!railByTouch || e.touches?.length) return;
+  railByTouch = false; railPendOff();
+  if (railDrag) railStop(t === 'touchend');
+}, {passive:true});
 // 짧게 한 번 누르기: 손잡이 아래(막대 밖) 맨 위 것에 같은 자리 click을 넘긴다 — 사진 칸이면 그 사진이 열린다.
 function railTapThrough(e) {
   const under = document.elementsFromPoint(e.clientX, e.clientY).find(el => !rail.contains(el));
@@ -1515,15 +1543,15 @@ function railTapThrough(e) {
 // 놓으면(jump) 그 달로, 취소·잡기 풀림이면 그대로. 둘 다 그 뒤에야 기존 규칙대로 숨김 예약.
 function railStop(jump = false) {
   const m = railDrag; if (!m) return;
-  railDrag = null; rail.classList.remove('is-drag');
+  railDrag = null; railByTouch = false; rail.classList.remove('is-drag');
   if (!rail.hidden) placeRail();
   if (rail.hasPointerCapture?.(m.id)) rail.releasePointerCapture(m.id);
   markOn(); if (jump && m.moved && m.key) jumpMonth(m.key); railWake();
 }
 const railOwn = e => railDrag && e.pointerId === railDrag.id;
 rail.addEventListener('pointerup', e => { if (railOwn(e)) railStop(true); });
-rail.addEventListener('pointercancel', e => { if (railOwn(e)) railStop(); });
-rail.addEventListener('lostpointercapture', e => { if (railOwn(e)) railStop(); });
+// 잡은 뒤의 취소는 위 창 pointercancel이 본다(터치면 touch로 이어 보기, 마우스면 놓기). 포인터를 거두면 붙잡기도 풀리므로 그때는 놓지 않는다.
+rail.addEventListener('lostpointercapture', e => { if (railOwn(e) && !railByTouch) railStop(); });
 rail.addEventListener('click', e => {
   e.preventDefault(); e.stopPropagation();
   if (railAte) { railAte = false; return; } // 꾹 눌러 잡았다 놓은 뒤의 click은 사진으로 가지 않는다
