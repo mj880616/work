@@ -124,7 +124,7 @@ test.describe('사진 오른쪽 줄 누르기는 사진으로 412 터치', () =>
   });
 
   // 사용자 결정(11/30 23:28, PR #3416 댓글): "우측 월 바를 꾹 눌러 잡고 이동해야 이동하고 한번 툭 터치한 건 우측 열 사진 누른 걸로 인식해야".
-  test('J4 손잡이 위 짧은 누르기 = 그 아래 사진 열림, 꾹 누르지 않고 바로 끌기 = 잡지 않음, 꾹 눌러 끌기 = 그 달로 이동', async ({ page }) => {
+  test('J4 손잡이 위 짧은 누르기 = 그 아래 사진 열림, 꾹 누르지 않고 바로 끌기 = 잡혀서 그 달로 이동, 꾹 눌러 끌기 = 그 달로 이동', async ({ page }) => {
     await fixture(page, { width: 412, years: 10 });
     await openPhotos(page, 412);
     const rail = railOf(page), chip = rail.locator('[data-photos-rail-bubble]');
@@ -150,18 +150,18 @@ test.describe('사진 오른쪽 줄 누르기는 사진으로 412 터치', () =>
     await page.goBack();
     await expect(viewer(page)).toHaveCount(0);
     await rail.evaluate(el => el.blur());
-    // ② 꾹 누르지 않고 바로 끌기: 손잡이를 잡지 않는다(말풍선 달도, 목록 자리도 그대로).
+    // ② 꾹 누르지 않고 바로 끌기(사용자 결정 12/3 07:33 "꾹 누르는 게 아니라 … 막대를 잡고 드래그하면 옛날로 가고"): 바로 잡혀 그 달로 간다(사진은 열리지 않는다).
     await page.mouse.wheel(0, 1); await expect(rail).toHaveClass(/is-awake/);
     mid = await thumbMid(page);
     expect(await keepAwake(rail)).toBe(true);
-    const y1 = await scrollY(page), v1 = await rail.getAttribute('aria-valuetext');
     await touch('touchStart', x, mid);
-    for (let i = 1; i <= 6; i++) await touch('touchMove', x, mid + i * 30);
+    for (let i = 1; i <= 8; i++) { await touch('touchMove', x, mid + (r.y + r.height * 0.7 - mid) * i / 8); await page.waitForTimeout(20); }
+    await expect(rail).toHaveClass(/is-drag/); // 움직이는 순간 잡힌다(꾹 누르기 시간 0.5초를 기다리지 않는다)
+    const text2 = (await chip.textContent()).trim();
+    const [, yy2, mm2] = text2.match(/^(\d{4})년 (\d{1,2})월$/);
     await touch('touchEnd');
     await expect(rail).not.toHaveClass(/is-drag/);
-    await page.waitForTimeout(300);
-    expect(await scrollY(page)).toBe(y1);
-    await expect(rail).toHaveAttribute('aria-valuetext', v1);
+    await expect(root(page).locator(`[data-photos-day^="${yy2}-${pad(Number(mm2))}"]`).first()).toBeInViewport();
     await expect(viewer(page)).toHaveCount(0);
     await rail.evaluate(el => el.blur());
     // ③ 꾹 눌러 잡은 뒤 끌기: 그 달로 간다(사진은 열리지 않는다).

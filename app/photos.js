@@ -1484,10 +1484,10 @@ const railPoint = e => {
   if (Math.abs(e.clientY - railDrag.y0) > RAIL_MOVE_PX) railDrag.moved = true;
   railDrag.key = m.key; railDrag.y = e.clientY; showBubble(m, e.clientY);
 };
-// S73-128 사용자 결정(11/30 23:28 "우측 월 바를 꾹 눌러 잡고 이동해야 이동하고 한번 툭 터치한 건 우측 열 사진 누른 걸로 인식해야", 표준 J4):
-// 손잡이(와 말풍선·가로 줄)는 누르는 순간 잡지 않는다. 사진 꾹 누르기와 같은 HOLD_MS 동안 누르고 있으면 그때 잡히고(railDrag), 그 뒤 끌어야 건너뛴다.
-// 그 전에 떼면(짧게 한 번 누르기) 그 자리 아래 사진을 누른 것으로 넘긴다(railTapThrough). 손가락이 그 전에 움직이면 잡지 않는다.
-// PC 마우스는 누른 채 끌기 시작(HOLD_MOVE 넘게)도 잡기로 본다 — 마우스로는 넘기기와 헷갈릴 일이 없다.
+// S73-128 사용자 결정(11/30 23:28 "한번 툭 터치한 건 우측 열 사진 누른 걸로 인식해야", 표준 J4)을 12/3 07:33 사용자 결정으로 고침:
+// "꾹 누르는 게 아니라 … 막대를 잡고 드래그하면 옛날로 가고, 놓으면 그 달 사진을 보여 주고, 스크롤이 멈추면 사라진다".
+// 손잡이(와 말풍선·가로 줄)는 누른 채 HOLD_MOVE 넘게 움직이는 순간 바로 잡힌다(터치·마우스 모두, 손잡이는 touch-action:none이라 목록이 같이 넘어가지 않는다).
+// 움직이지 않고 HOLD_MS 동안 누르고 있어도 잡힌다(기존). 움직이지도 않고 그 전에 떼면(짧게 한 번 누르기) 그 자리 아래 사진을 누른 것으로 넘긴다(railTapThrough).
 let railPend = null, railAte = false, railByTouch = false;
 function railGrab(e) {
   const p = railPend; railPend = null; if (p) clearTimeout(p.timer);
@@ -1507,7 +1507,7 @@ rail.addEventListener('pointermove', e => { if (railDrag && e.pointerId === rail
 // 잡기 전(railPend)에는 포인터를 붙잡지 않으므로(짧은 누르기의 click이 손잡이에 오게) 움직임·떼기는 창에서 본다 — 마우스는 손잡이 밖으로 나가도 이어진다.
 window.addEventListener('pointermove', e => {
   const p = railPend; if (!p || e.pointerId !== p.id || Math.hypot(e.clientX - p.x, e.clientY - p.y) <= HOLD_MOVE) return;
-  if (p.mouse) { railGrab({pointerId:p.id, clientX:p.x, clientY:p.y}); railPoint(e); } else railPendOff();
+  railGrab({pointerId:p.id, clientX:p.x, clientY:p.y}); railPoint(e);
 }, {passive:true});
 window.addEventListener('pointerup', e => { if (railPend?.id === e.pointerId) railPendOff(); }, {passive:true});
 // S73-149 PHOTO-막대꾹누르기(사용자 12/2 "막대가 아예 안잡힘 꾹 눌러도"): 폰 브라우저·앱은 꾹 누르는 동안(약 0.4초, HOLD_MS보다 먼저)
@@ -1528,7 +1528,7 @@ window.addEventListener('touchmove', e => {
   if (!railByTouch) return;
   const t = railTouchY(e); if (!t) return;
   if (railDrag) { railPoint({clientY:t.clientY}); return; }
-  if (railPend && Math.hypot(t.clientX - railPend.x, t.clientY - railPend.y) > HOLD_MOVE) { railPendOff(); railByTouch = false; }
+  if (railPend && Math.hypot(t.clientX - railPend.x, t.clientY - railPend.y) > HOLD_MOVE) { railGrab({pointerId:railPend.id, clientX:railPend.x, clientY:railPend.y}); railPoint({clientY:t.clientY}); }
 }, {passive:true});
 for (const t of ['touchend', 'touchcancel']) window.addEventListener(t, e => {
   if (!railByTouch || e.touches?.length) return;
