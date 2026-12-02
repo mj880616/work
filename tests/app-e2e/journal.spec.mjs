@@ -3185,6 +3185,56 @@ for(const width of [412,884,1280])test(`[주간 정리] 2) 세부 내용(전환 
  expect(f.errors.filter(e=>!/400/.test(e))).toEqual([]);
 });
 
+// S73-148(사용자 12/2 급한 고장 '주간보고 내용 수정중 자꾸 맨 위로 올라감'): 긴 주간보고 아래쪽 2) 세부 내용 표 칸에 커서를 두고 쓰기·Ctrl+C/V 붙여넣기 →
+// 칸을 떠나 자동 저장(그 칸만)·한글 파일 상자 맞춤·다시 돌아오기(visibilitychange) 뒤에도 표를 새로 그리지 않는다: 같은 칸 마디, 초점·커서·화면 자리 그대로.
+for(const width of [412,1280])test(`[주간 정리] 2) 세부 내용 표 칸에서 쓰고 붙여넣어도 저장 뒤 화면이 다시 그려지지 않고 스크롤·초점·커서 그대로 ${width}`,async({page,context})=>{
+ test.setTimeout(120000);
+ await context.grantPermissions(['clipboard-read','clipboard-write']);
+ const f=await weekLinesFixture(page,{width,hwpx:true});
+ await page.route(u=>u.origin===SB&&u.pathname==='/rest/v1/app_report_line_marks',r=>r.request().method()==='GET'?r.fulfill({json:[]}):r.fulfill({status:405,json:{}}));
+ await page.route(u=>u.origin===SB&&u.pathname==='/rest/v1/app_report_snapshots',r=>r.request().method()==='GET'?r.fulfill({json:[]}):r.fulfill({status:201,json:[{week_start:'2026-11-16',confirmed_at:'2026-11-17T05:00:00Z'}]}));
+ await openJournal(page,width);await openWeekly(page);for(let i=0;i<6;i++)await page.locator('#journalRoot [data-journal-next]').click();
+ const part=weekly(page,'meetings'),tables=part.locator('[data-wdt-table]'),cell=(t,k)=>t.locator(`[data-wdt-cell$=":${k}"]`);
+ const saved=()=>f.exec.rows.find(r=>r.week_start==='2026-11-16')?.draft?.hand?.tables??[];
+ const long=Array.from({length:6},(_,i)=>`가상 내용 줄 ${i+1}`).join('\n');
+ for(let i=0;i<3;i++){
+  await part.locator('[data-wdt-add]').click();await expect(tables).toHaveCount(i+1);
+  const t=tables.nth(i);await cell(t,'title').fill(`가상 표 ${i+1}`);await cell(t,'body').fill(long);await cell(t,'next').click();
+  await expect.poll(()=>saved()[i]?.body).toBe(long);
+ }
+ const drawn=()=>part.locator('[data-wdt]').getAttribute('data-wdt-saved'),serverAt=()=>f.exec.rows.find(r=>r.week_start==='2026-11-16')?.draft_saved_at;
+ await expect.poll(async()=>(await drawn())===serverAt()).toBe(true);
+ await page.waitForTimeout(800); // 앞 저장 뒤 한글 상자 맞춤까지 끝난 다음부터 잰다
+ const last=tables.nth(2),body=cell(last,'body'),next=cell(last,'next');
+ await body.scrollIntoViewIfNeeded();await body.click();
+ await page.evaluate(()=>{for(const x of document.querySelectorAll('[data-wdt-cell],[data-wdt]'))x.__keep=1;});
+ const now=()=>page.evaluate(()=>{const a=document.activeElement;return {cell:a?.dataset?.wdtCell?.split(':')[1]??'',same:!!a?.__keep,root:!!document.querySelector('[data-wdt]')?.__keep,top:Math.round(a?.getBoundingClientRect().top??-1),sel:[a?.selectionStart,a?.selectionEnd],y:Math.round(document.scrollingElement.scrollTop)};});
+ // 칸 끝에 쓰고, 마지막 줄을 복사해 붙여넣는다(Ctrl+C·Ctrl+V).
+ await page.keyboard.press('ControlOrMeta+End');await page.keyboard.type(' 가상 덧붙임');
+ await page.keyboard.press('Shift+Home');await page.keyboard.press('ControlOrMeta+c');await page.keyboard.press('End');await page.keyboard.press('Enter');await page.keyboard.press('ControlOrMeta+v');
+ await expect(body).toHaveValue(`${long} 가상 덧붙임\n가상 내용 줄 6 가상 덧붙임`);
+ const typed=await body.inputValue();
+ // 다음 칸으로 옮겨(앞 칸 저장) 그 칸에서도 쓰고 붙여넣는 사이에 저장이 돌아온다.
+ await next.click();const before=await now();
+ expect(before.cell).toBe('next');expect(before.same).toBe(true);
+ await page.keyboard.type('가상 다음 ');await page.keyboard.press('ControlOrMeta+v');
+ await expect.poll(()=>saved()[2]?.body).toBe(typed);
+ await expect.poll(async()=>(await drawn())===serverAt()).toBe(true);
+ await page.evaluate(()=>document.dispatchEvent(new Event('visibilitychange'))); // 다른 창에서 복사하고 돌아오기
+ await page.waitForTimeout(1000);
+ const after=await now();
+ expect(after).toEqual({...before,sel:[before.sel[0]+'가상 다음 가상 내용 줄 6 가상 덧붙임'.length,before.sel[1]+'가상 다음 가상 내용 줄 6 가상 덧붙임'.length]});
+ await expect(next).toHaveValue('가상 다음 가상 내용 줄 6 가상 덧붙임');
+ await expect(body).toHaveValue(typed);
+ // 이 칸도 떠나면 그 칸만 저장, 그래도 화면 자리 그대로.
+ await body.click();const b2=await now();
+ await expect.poll(()=>saved()[2]?.next).toBe('가상 다음 가상 내용 줄 6 가상 덧붙임');
+ await page.waitForTimeout(800);
+ expect(await now()).toEqual(b2);
+ expect(b2.same).toBe(true);
+ expect(f.errors.filter(e=>!/400/.test(e))).toEqual([]);
+});
+
 // BIZ-기록하나로 B-4 ①(설계 docs/design/record-one.md 4절 '한글 파일'): 전환 주(11.9)부터 한글 파일 2. 1) 요약 표의 내 줄 = 화면 2. 1) 사업요약 창
 // (지금 상황 + 담당) 그대로. 지난주 행 글이 이어 보이는 칸·이번 주 행 칸·화면에서 방금 고친 칸이 모두 파일에 같은 글로. 바탕(팀 확정본)의 지난 글은 깔지 않고,
 // 남의 줄은 개인본 규칙대로 빈 칸(표 틀 그대로), 남이 맡은 이름의 칸에 내 글이 있으면 그 묶음 맨 아래 내 줄. 폰 390·폴드 884·PC 1440. 이름·글은 합성 값.
