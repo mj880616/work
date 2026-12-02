@@ -80,6 +80,24 @@ async function photos(page, width) {
   return { errors, row, main: '.ft-main', ico: '.ft-ico', dots: '.ft-dots', num: '.ft-num' };
 }
 
+// S70-83 READ-저장한글폴더: 저장한 글 왼쪽 위 폴더 상자(공용 folder-tree-ui.mjs 상자·줄).
+async function reading(page, width) {
+  await page.setViewportSize({ width, height: 900 });
+  const errors = watch(page);
+  await openHome(page);
+  await installViewPrefsServer(page);
+  const item = { id: U(310), url: 'https://example.com/1', title: '가상 저장 글', site: 'example.com', saved_at: '2026-11-25T01:00:00Z', read_at: null, body_state: 'ok',
+    body_at: '2026-11-25T01:00:10Z', business_area_id: null, updated_at: '2026-11-25T01:00:10Z', folder_id: U(300), body: '가상 본문' };
+  await page.route(u => u.origin === SB && u.pathname === '/rest/v1/app_reading_items', r => r.request().method() === 'GET' ? r.fulfill({ json: [item] }) : r.fulfill({ status: 500, json: {} }));
+  await page.route(u => u.origin === SB && u.pathname === '/rest/v1/app_reading_folders', r => r.request().method() === 'GET'
+    ? r.fulfill({ json: [{ id: U(300), name: '가상 폴더', sort_order: 1024, created_at: '2026-10-01T00:00:00Z' }] }) : r.fulfill({ status: 500, json: {} }));
+  await page.route(u => u.origin === SB && u.pathname === '/rest/v1/app_news_highlights', r => r.fulfill({ json: [] }));
+  await page.evaluate(() => window.KPTURouter.go('reading'));
+  // 맨 위는 '전체' 줄(⋯ 없음, 2026-11-28 사용자 결정) — 비교는 ⋯가 있는 폴더 줄.
+  const row = page.locator('#readingView [data-rd-folders] .ft-row.ft-folder:has([data-rd-folder-more])').first();
+  return { errors, row, main: '.ft-main', ico: '.ft-ico', dots: '.ft-dots', num: '.ft-num' };
+}
+
 async function look(o) {
   await expect(o.row).toBeVisible();
   return o.row.evaluate((row, { main, ico, dots, num }) => {
@@ -98,7 +116,15 @@ async function look(o) {
   }, { main: o.main, ico: o.ico, dots: o.dots, num: o.num });
 }
 
-const SCREENS = [['자료실', 'library', library], ['노트', 'notes', notes], ['사진', 'photos', photos]];
+// 폴더 그림이 그려진 순간(폭 20)에 읽은 값을 그대로 비교에 쓴다. 전에는 기다림에서 20을 본 뒤 한 번 더 따로 재서,
+// 그 사이 바쁜 CI에서 다른 순간을 읽어 [파일] 기준값 폴더 그림이 0으로 찍히는 일이 있었다(S73-138, spec-repeat 'L1 노트 880').
+async function drawnLook(o) {
+  let v;
+  await expect.poll(async () => (v = await look(o)).icon).toBe(20);
+  return v;
+}
+
+const SCREENS = [['자료실', 'library', library], ['노트', 'notes', notes], ['사진', 'photos', photos], ['저장한 글', 'reading', reading]];
 // S73-137(C11): 줄 ⋯는 손가락 기기에만 그린다 — ⋯ 크기·자리까지 맞춰 보는 이 시험은 모든 화면을 손가락 기기로 연다(마우스 PC는 ⋯ 없음).
 test.use({ hasTouch: true });
 const baseline = {};
@@ -106,8 +132,7 @@ async function filesLook(browser, width) {
   if (baseline[width]) return baseline[width];
   const page = await browser.newPage({ hasTouch: true });
   const f = await files(page, width);
-  await expect.poll(async () => (await look(f)).icon).toBe(20); // 나무가 다 그려진 뒤 잰다
-  const v = await look(f);
+  const v = await drawnLook(f); // 나무가 다 그려진 뒤 잰다
   // 개수 글씨는 [파일] 줄 개수 칸(.ft-num) 아무 것(가짜 자료 첫 폴더에는 개수가 없을 수 있다).
   v.numFont = await page.locator('#filesRoot .ft-row .ft-num').first().evaluate(el => getComputedStyle(el).fontSize);
   await page.screenshot({ path: `${SHOTS}/s69-90-files-${width}.png` });
@@ -123,8 +148,7 @@ for (const width of [390, 880, 1280]) for (const [name, slug, open] of SCREENS) 
     const base = await filesLook(browser, width);
     expect(base.icon).toBe(20);
     const o = await open(page, width);
-    await expect.poll(async () => (await look(o)).icon).toBe(20);
-    const got = await look(o);
+    const got = await drawnLook(o);
     await page.screenshot({ path: `${SHOTS}/s69-90-${slug}-${width}.png` });
     expect(got.old, `${name}: 옛 줄 모양(.nx-row)이 없다`).toBe(false);
     // UI-폴더줄크기(S69-99, 명진 11/25 08:23 "자료실 파일 폴더크기 위아래 간격 등 다름 파일 기준으로"): 자료실 폰 목록 폴더 묶음 머리도 모든 값이 [파일]과 같다
