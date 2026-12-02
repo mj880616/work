@@ -10,6 +10,7 @@ import { expectProjectDetail, projectDetailDocked } from './helpers/project-deta
 import {expandLibraryTree,focusLibraryProject,libraryNode} from './helpers/library-tree.mjs';
 import {expectProjectTitle,toplineItem} from './helpers/screen-title.mjs';
 import {answerAsk} from './helpers/small-notice.mjs';
+import { openRowMenuOn, fingerIfPhone } from './helpers/finger.mjs'; // S73-137: 손가락 기기는 줄 ⋯, 마우스 기기는 그 줄 우클릭(C11)
 
 const SB='https://xmlkxfjeagycwttklxjw.supabase.co';
 const now=()=>new Date().toISOString();
@@ -238,7 +239,7 @@ test('real runtime maps structured upload failures, keeps completed child upload
   expect(state.uploads.map(x=>x.project_id)).toEqual(['child-a1']);
   await expect(page.locator('[data-lu-document="upload-1"]')).toHaveCount(1);
   for(const width of [360,390,412,430]){
-    await page.setViewportSize({width,height:800});
+    await page.setViewportSize({width,height:800});await fingerIfPhone(page,width);
     await expect(status).toBeInViewport({ratio:0.5});
     expect(await page.evaluate(()=>document.documentElement.scrollWidth-document.documentElement.clientWidth),`overflow at ${width}px`).toBeLessThanOrEqual(0);
     // 알림 글과 [다시]가 화면 밖으로 잘리지 않는다(예전: 창 안 파일 줄 상태 글자가 잘리지 않음).
@@ -289,7 +290,7 @@ test('metadata edit keeps archived links and moves documents between parent, chi
   const state=baseState();await mockApp(page,state);await page.setViewportSize({width:1440,height:900});
   await signIn(page,`${appOrigin}/app/?view=library`);
   await waitLibraryTree(page);
-  const edit=async id=>{await page.locator(`[data-lu-menu="${id}"]`).click();await page.locator(`[data-lu-edit="${id}"]`).click();await expect(page.locator('#libraryEditModal')).toBeVisible()};
+  const edit=async id=>{await openRowMenuOn(page.locator(`[data-lu-document="${id}"]`).first(),'[data-lu-menu]');await page.locator(`[data-lu-edit="${id}"]`).click();await expect(page.locator('#libraryEditModal')).toBeVisible()};
   const save=async()=>{await page.locator('#libraryEditSave').click();await expect(page.locator('#libraryEditModal')).toBeHidden()};
 
   await edit('doc-archived');
@@ -384,7 +385,7 @@ test('project create, rename and archive refresh library selectors without reloa
 
 for(const width of [360,390,412,430]){
   test(`library selectors and modals stay inside a ${width}px viewport`,async({page})=>{
-    const state=baseState();await mockApp(page,state);await page.setViewportSize({width,height:844});
+    const state=baseState();await mockApp(page,state);await page.setViewportSize({width,height:844});await fingerIfPhone(page,width);
     await signIn(page,`${appOrigin}/app/?view=library`);
     await waitLibraryTree(page);
     const overflow=()=>page.evaluate(()=>document.documentElement.scrollWidth-window.innerWidth);
@@ -401,7 +402,7 @@ for(const width of [360,390,412,430]){
     expect(await overflow()).toBeLessThanOrEqual(1);
     await page.locator('#libraryManageClose').click();
     // LIB-분류칸삭제: '자료별 분류' 칸이 없어졌으므로 자료 수정 창은 줄 ⋯ 메뉴의 [수정…]으로 연다.
-    await page.locator('[data-lu-menu="doc-archived"]').click();
+    await openRowMenuOn(page.locator('[data-lu-document="doc-archived"]').first(),'[data-lu-menu]');
     await page.locator('[data-lu-edit="doc-archived"]').click();
     await expect(page.locator('#libraryEditProject + .lu-area-pick')).toBeVisible();
     await expect(page.locator('#libraryEditProject')).toHaveValue('top-c');

@@ -10,6 +10,7 @@ import {clickView,accountButton} from './helpers/shell-navigation.mjs';
 import {chooseBasketKind} from './helpers/basket-kind.mjs';
 import {testOrigin} from './helpers/test-origin.mjs';
 import {SB,libDoc,libFolder} from './helpers/library-folder-server.mjs';
+import {fingerIfPhone} from './helpers/finger.mjs';
 
 test.use({timezoneId:'Asia/Seoul',locale:'ko-KR'});
 
@@ -97,6 +98,8 @@ for(const {tag,width,height} of WIDTHS){
     test(`기준 사진 ${screen.name} (${tag} ${width}px)`,async({page})=>{
       test.setTimeout(90000);
       await page.setViewportSize({width,height});
+      // S73-137(C11): 폰 사진은 실제 폰처럼 손가락 기기로 찍는다 — 마우스로 연 412px 창은 '좁은 PC 창'이라 줄 ⋯가 없다(로컬 비교: 손가락으로 바꿔도 다른 폰 사진 19장은 그대로, 업무 자료만 ⋯가 돌아옴).
+      await fingerIfPhone(page,width);
       await freeze(page);
       await openHome(page,{beforeLoad:screen.data?()=>screen.data(page):null});
       await screen.open(page);

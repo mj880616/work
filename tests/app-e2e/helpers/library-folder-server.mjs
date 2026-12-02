@@ -1,3 +1,4 @@
+import {fingerIfPhone,openRowMenuOn} from './finger.mjs';
 import {expect} from '@playwright/test';
 import {appOrigin} from './test-origin.mjs';
 import {baseState,mockApp,signIn} from './filter-chip-fixture.mjs';
@@ -13,6 +14,7 @@ let seq=0;
 // state: 다른 기기(새 브라우저)로 같은 서버 상태를 다시 열 때 앞서 쓴 s를 넘긴다. init: 서버 상태에 덧씌울 값(libraryView, libraryViewNoFolder=LIB-폴더묶기기억 적용 전).
 export async function bootLibrary(page,width,{folders=[],items=[],docs=null,dbFree=true,group=null,scheme='light',state=null,init={}}={}){
   await page.setViewportSize({width,height:900});
+  await fingerIfPhone(page,width); // S73-137: 폰 폭 = 손가락 기기(줄 ⋯는 손가락 기기에만)
   await page.emulateMedia({colorScheme:scheme});
   const errors=[];page.on('pageerror',e=>errors.push(e.message));page.on('console',m=>{if(m.type()==='error'&&!/Failed to load resource/.test(m.text()))errors.push(m.text())});
   const s=state||baseState();if(!state){s.docs=docs||[libDoc('a-1','top-a'),libDoc('a-2','top-a'),libDoc('a1-1','child-a1'),libDoc('n-1',null)];
@@ -139,7 +141,11 @@ export async function bootLibrary(page,width,{folders=[],items=[],docs=null,dbFr
 }
 export const treeKeys=page=>page.locator('#documentList details[data-lu-node]').evaluateAll(xs=>xs.map(x=>x.dataset.luNode));
 export const childrenOf=(page,key)=>page.locator(`#documentList details[data-lu-node="${key}"] > .lu-node-body > *`).evaluateAll(xs=>xs.map(x=>x.dataset.luNode||x.dataset.luDocument).filter(Boolean));
-export const menuButton=(page,key)=>page.locator(`#documentList details[data-lu-node="${key}"] > summary [data-lu-node-menu]`);
+// S73-137(C11): 손가락 기기는 머리 줄 ⋯, 마우스 기기(⋯ 없음)는 머리 줄 자체가 그 메뉴 자리 — press가 머리 줄이면 우클릭한다.
+const rowMenuSpot=l=>Object.assign(l,{rowMenu:true}); // press가 알아보는 표시: ⋯가 아니라 줄·머리 줄이면 우클릭
+export const menuButton=(page,key)=>rowMenuSpot(page.locator(`#documentList details[data-lu-node="${key}"] > summary [data-lu-node-menu], #documentList details[data-lu-node="${key}"] > summary[data-lu-head-menu]:not(:has([data-lu-node-menu]))`));
+// S73-137(C11): 폴더 머리 줄 메뉴 열기 — 손가락 기기는 머리 줄 ⋯, 마우스 기기(⋯ 없음)는 머리 줄 우클릭.
+export const openFolderMenu=(page,key)=>openRowMenuOn(page.locator(`#documentList details[data-lu-node="${key}"] > summary`),'[data-lu-node-menu]');
 export const folderMenuItem=(page,name)=>page.locator('#luFolderMenu').getByRole('button',{name,exact:true});
 // LIB-폴더로옮기기 → S69-62: 자료 ⋯ → [폴더로 옮기기 ›]로 여는 창은 [파일] '옮길 곳' 창과 같은 창(app/folder-dest-sheet.js, dialog[data-fd-sheet]).
 // 줄 누르기 = 고르기 + 펼치기, [여기에 옮기기](data-fx-dest-go)로만 옮긴다. 고를 수 있는 줄 = 맨 위 줄·막힌 줄(.fd-blocked)·지금 여기 줄이 아닌 폴더 줄.
@@ -152,5 +158,8 @@ export async function moveEnabledNames(page){
 }
 // 폴더 줄을 고르고 [여기에 옮기기]. 줄이 아직 접힌 위 폴더 안이면 부른 쪽이 위 폴더를 먼저 누른다.
 export async function pickMove(page,id,width){await press(page,moveFolder(page,id),width);await press(page,movePicker(page).locator('[data-fx-dest-go]'),width)}
-export async function openMove(page,docId,width){await press(page,page.locator(`[data-lu-menu="${docId}"]`),width);await press(page,page.locator(`#luMorePanel [data-lu-move-open="${docId}"]`),width);await expect(movePicker(page)).toBeVisible()}
-export async function press(page,locator,width){if(width<761)await locator.tap();else await locator.click()}
+// S73-137(C11): 손가락 기기는 자료 줄 ⋯, 마우스 기기는 그 줄 우클릭(press가 줄이면 우클릭).
+export const docMenu=(page,docId)=>rowMenuSpot(page.locator(`[data-lu-menu="${docId}"], #documentList .lu-row[data-lu-document="${docId}"]:not(:has([data-lu-menu]))`).first());
+export async function openMove(page,docId,width){await press(page,docMenu(page,docId),width);await press(page,page.locator(`#luMorePanel [data-lu-move-open="${docId}"]`),width);await expect(movePicker(page)).toBeVisible()}
+// menuButton·docMenu로 받은 메뉴 자리가 ⋯가 아니라 줄·머리 줄이면(마우스 기기, S73-137) 그 줄을 우클릭한다. 다른 줄 누르기는 그대로 누르기.
+export async function press(page,locator,width){if(width<761)await locator.tap();else if(locator.rowMenu&&await locator.evaluate(el=>el.matches('summary,.lu-row')))await locator.click({button:'right',position:{x:12,y:6}});else await locator.click()}

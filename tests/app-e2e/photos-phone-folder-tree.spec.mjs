@@ -179,3 +179,25 @@ test.describe('PHOTO-폰폴더나무 폴드 880 카드 보기', () => {
     expect(state.errors).toEqual([]);
   });
 });
+
+// S73-142 PHOTO-켠폴더없음: 폰 폴더 스위치를 모두 끄면 [사진]은 '사진이 없어요.' 대신 '폰에 켠 폴더가 없어요 · [폴더 켜기]'(원드라이브·구글 드라이브와 같은 규칙).
+test.describe('PHOTO-켠폴더없음 폰 390', () => {
+  test.use({ viewport: { width: 390, height: 844 }, userAgent: ANDROID, hasTouch: true, isMobile: true });
+  test('폰 폴더 모두 꺼짐: 켠 폴더 안내 → [폴더 켜기] = [폴더] 보기 · 하나라도 켜져 있으면 사진', async ({ page }) => {
+    const { state } = await fixture(page, { ...BASE, phone_folders_off: [AB, ABC, D] });
+    await openPhotos(page);
+    const note = page.locator('#photosRoot [data-photos-foot] [data-photos-nofolder="phone"]');
+    await expect(note).toHaveText('폰에 켠 폴더가 없어요. 폴더 켜기');
+    await expect(page.locator('#photosRoot [data-photos-foot]')).not.toContainText('사진이 없어요');
+    await note.getByRole('button', { name: '폴더 켜기', exact: true }).click();
+    await expect(page.locator('[data-sf-tools="photos"] [data-photos-view]')).toHaveValue('folders');
+    expect(state.errors).toEqual([]);
+  });
+  test('폰 폴더 하나 켜짐: 그 폴더 사진, 켠 폴더 안내 없음', async ({ page }) => {
+    const { state } = await fixture(page, { ...BASE, phone_folders_off: [ABC, D] });
+    await openPhotos(page);
+    await expect(page.locator('#photosRoot [data-photos-list] [data-photos-open]')).toHaveCount(1);
+    await expect(page.locator('#photosRoot [data-photos-nofolder]')).toHaveCount(0);
+    expect(state.errors).toEqual([]);
+  });
+});

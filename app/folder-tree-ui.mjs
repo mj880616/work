@@ -14,6 +14,7 @@ import {chevHtml} from './fold-chevron.mjs';
 import {partStyles} from './part-styles.js';
 import {emptyHtml, waitHtml, failHtml} from './wait-state.js';
 import {folderFileText, countText} from './folder-count.mjs';
+import {rowDotsShown} from './input-kind.mjs';
 // S67-41: 이 부품의 모양 파일(part-styles.js 표)을 부품이 열리기 전에 붙인다 — 화면 모양 목록에 없어도 꾸밈 없이 그려지지 않게.
 await partStyles('folder-tree-ui');
 
@@ -36,7 +37,10 @@ export const ftDepth = depth => folderIndent(depth);
 
 // ⋯ 버튼(줄 오른쪽). attr: 그 화면이 메뉴를 여는 data 이름과 값({'data-nx-folder-more': id}), label: 읽기 프로그램 이름.
 // expanded: 그 화면이 메뉴를 자기 안에 그려 열림 상태를 아는 경우(이 폰 휴지통 시트)만 true.
-export function ftMoreButtonHtml({attrs = {}, label = '메뉴', className = '', expanded = false} = {}) {
+// rightClick(UI-PC줄⋯없앰 S73-137, 기준표 C11): 그 화면이 이 줄 메뉴를 우클릭·Shift+F10·메뉴 키로도 같은 항목으로 여는 줄이면 true —
+// 마우스 기기(input-kind.mjs)에서는 ⋯를 그리지 않는다(숨김이 아니라 없음). 손가락 기기는 그대로 그린다. 우클릭 길이 없는 화면은 넘기지 않는다.
+export function ftMoreButtonHtml({attrs = {}, label = '메뉴', className = '', expanded = false, rightClick = false} = {}) {
+  if (rightClick && !rowDotsShown()) return '';
   return `<button type="button" class="ft-btn ft-dots${className ? ' ' + className : ''}"${attrsHtml(attrs)} aria-label="${esc(label)}" aria-haspopup="true" aria-expanded="${expanded ? 'true' : 'false'}">${MORE_DOTS}</button>`;
 }
 

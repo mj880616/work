@@ -4,8 +4,9 @@
 // 자료실 한 칸·두 칸 칸 머리·[파일] 위치 줄이 같은 부품. 폰 자료실은 공용 '그 폴더만' 위치 줄(.ft-focus-anc)의 원래 작은 꺽쇠(바꾸지 않음).
 // 이름은 모두 지어낸 것이다.
 import {test,expect} from '@playwright/test';
-import {bootLibrary,libFolder,menuButton,folderMenuItem} from './helpers/library-folder-server.mjs';
+import {bootLibrary,libFolder,menuButton,openFolderMenu,folderMenuItem} from './helpers/library-folder-server.mjs';
 import {start,openFiles,treeGo,enterRow} from './helpers/files-server.mjs';
+import { openRowMenuOn } from './helpers/finger.mjs'; // S73-137: 손가락 기기는 줄 ⋯, 마우스 기기는 그 줄 우클릭(C11)
 
 const FOLDERS=[libFolder('fa','top-a',{name:'가상 A',sort_order:1024}),libFolder('fb','top-a',{name:'가상 B',parent_id:'fa',sort_order:0})];
 const SLACK=6;
@@ -43,8 +44,8 @@ test('자료실 PC 1280 한 칸(나무 | 목록): 위치 줄 [‹]는 작은 아
   const {errors}=await bootLibrary(page,1280,{folders:FOLDERS,items:[],group:'폴더',init:{viewPrefs:null}});
   await page.locator('#libraryOneBtn').click();
   const path=page.locator('#libraryPath');
-  await menuButton(page,'f:fa').click();await folderMenuItem(page,'이 폴더로 들어가기').click();
-  await menuButton(page,'f:fb').click();await folderMenuItem(page,'이 폴더로 들어가기').click();
+  await openFolderMenu(page,'f:fa');await folderMenuItem(page,'이 폴더로 들어가기').click();
+  await openFolderMenu(page,'f:fb');await folderMenuItem(page,'이 폴더로 들어가기').click();
   await expect(path.locator('.fp-here')).toHaveText('가상 B');
   const up=path.locator('[data-lu-path-back]');
   small(await look(up));
@@ -77,9 +78,9 @@ test('자료실 폰 390: 위치 줄 [‹]는 테두리 없는 작은 꺽쇠 · �
   const head=key=>page.locator(`#documentList details[data-lu-node="${key}"] > summary`);
   const path=page.locator('#libraryPath');
   // 들어가기는 ⋯ 첫 줄 [이 폴더로 들어가기](UI-폴더줄크기 S69-99: 두 손가락은 줄 크기라 들어가지 않는다).
-  await head('f:fa').locator('[data-lu-node-menu]').click();await page.locator('#luFolderMenu [data-lu-folder-action="enter"]').click();
+  await openRowMenuOn(head('f:fa'),'[data-lu-node-menu]');await page.locator('#luFolderMenu [data-lu-folder-action="enter"]').click();
   await expect(path).toHaveText('‹업무 자료›가상 A');
-  await head('f:fb').locator('[data-lu-node-menu]').click();await page.locator('#luFolderMenu [data-lu-folder-action="enter"]').click();
+  await openRowMenuOn(head('f:fb'),'[data-lu-node-menu]');await page.locator('#luFolderMenu [data-lu-folder-action="enter"]').click();
   await expect(path).toHaveText('‹업무 자료›가상 A›가상 B');
   const up=path.locator('[data-lu-path-back]');
   small(await look(up),{cap:24});

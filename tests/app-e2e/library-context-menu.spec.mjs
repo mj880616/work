@@ -53,14 +53,11 @@ test.describe('자료실 PC 오른쪽 클릭 1280',()=>{
     const {errors}=await bootLibrary(page,1280,{folders:FOLDERS,items:ITEMS,docs:DOCS,group:'폴더'});
     await treeEnter(page.locator('#libraryFolderNav [data-lu-nav="fa"]'));
     const row=id=>page.locator(`#documentList [data-lu-document="${id}"]`);
-    await row('d1').locator('[data-lu-menu]').click();
-    await expect(page.locator('#luMorePanel')).toBeVisible();
-    const viaMore=await texts(page.locator('#luMorePanel button'));
-    expect(viaMore.length).toBeGreaterThan(2);
-    await page.keyboard.press('Escape');await expect(page.locator('#luMorePanel')).toBeHidden();
+    // S73-137(C11): 마우스 기기는 줄 ⋯를 그리지 않는다 — 우클릭이 그 메뉴(⋯ 메뉴와 같은 항목인지는 row-dots-input.spec.mjs 폴드 884에서 본다).
+    await expect(row('d1').locator('[data-lu-menu]')).toHaveCount(0);
     await row('d1').locator('.lu-row-title').click({button:'right'});
     await expect(page.locator('#luMorePanel')).toBeVisible();
-    expect(await texts(page.locator('#luMorePanel button'))).toEqual(viaMore);
+    expect((await texts(page.locator('#luMorePanel button'))).length).toBeGreaterThan(2);
     await expect(areaMenu(page)).toBeHidden();
     await page.keyboard.press('Escape');await expect(page.locator('#luMorePanel')).toBeHidden();
     // Ctrl+누르기로 3개 고른 뒤 고른 줄 오른쪽 클릭 = 고른 3개 전체 메뉴(고르기 막대와 같은 일괄 동작).
@@ -80,14 +77,10 @@ test.describe('자료실 PC 오른쪽 클릭 1280',()=>{
     const {errors}=await bootLibrary(page,1280,{folders:FOLDERS,items:ITEMS,docs:DOCS,group:'폴더'});
     const navRow=page.locator('#libraryFolderNav [data-lu-nav="fn"]').locator('xpath=ancestor::*[contains(concat(" ",normalize-space(@class)," ")," ft-row ")][1]');
     await navRow.hover();
-    await navRow.locator('[data-lu-nav-more]').click();
-    await expect(page.locator('#luFolderMenu')).toBeVisible();
-    const viaMore=await texts(page.locator('#luFolderMenu button'));
-    expect(viaMore[0]).toContain('이 폴더로 들어가기');
-    await page.keyboard.press('Escape');await expect(page.locator('#luFolderMenu')).toBeHidden();
+    await expect(navRow.locator('[data-lu-nav-more]'),'마우스 기기는 줄 ⋯ 없음(C11)').toHaveCount(0);
     await page.locator('#libraryFolderNav [data-lu-nav="fn"]').click({button:'right'});
     await expect(page.locator('#luFolderMenu')).toBeVisible();
-    expect(await texts(page.locator('#luFolderMenu button'))).toEqual(viaMore);
+    expect((await texts(page.locator('#luFolderMenu button')))[0]).toContain('이 폴더로 들어가기');
     await page.keyboard.press('Escape');await expect(page.locator('#luFolderMenu')).toBeHidden();
     // 검색 입력칸(S70-54: 맨 위 칸이 '자료실에서 찾기'를 겸함): 복사·붙여넣기용 크롬 메뉴 그대로 — 앱 메뉴가 뜨지 않고 기본 동작도 막지 않는다.
     await watch(page);
