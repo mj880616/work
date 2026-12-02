@@ -5,6 +5,7 @@ import {test,expect} from '@playwright/test';
 import {baseState,mockApp,signIn} from './helpers/filter-chip-fixture.mjs';
 import {libraryNode,libraryNodeHead,libraryTopMenu,libraryExpandItem} from './helpers/library-tree.mjs';
 import {screenFind} from './helpers/screen-find.mjs';
+import { fingerIfPhone } from './helpers/finger.mjs'; // S73-137: 폰 폭 = 손가락 기기(줄 ⋯는 손가락 기기에만, C11)
 
 const SB='https://xmlkxfjeagycwttklxjw.supabase.co';
 const doc=(id,project_id,extra={})=>({id,workspace_id:'workspace-1',project_id,title:'자료 '+id,file_name:id+'.pdf',category:'정책자료',tags:[],document_date:null,created_at:'2026-10-01T00:00:00Z',...extra});
@@ -22,7 +23,7 @@ function treeState({folders=[],items=[]}={}){
   return s;
 }
 async function boot(page,width,opts={}){
-  await page.setViewportSize({width,height:900});
+  await page.setViewportSize({width,height:900});await fingerIfPhone(page,width);
   const errors=[];page.on('pageerror',e=>errors.push(e.message));page.on('console',m=>{if(m.type()==='error')errors.push(m.text())});
   const s=treeState(opts);await mockApp(page,s);
   // 폴더 표(app_library_folders·_items)와 담당조직은 이 시험에서만 따로 답한다. folders가 null이면 표가 아직 없는 운영 상태(404).
@@ -161,8 +162,10 @@ for(const width of [390,1280])test(`폴더(읽기만): 프로젝트 안 3단 폴
   await expect(page.locator('#documentList details[data-lu-node="p:child-a1"] > .lu-node-body > [data-lu-document="a1-1"]')).toBeVisible();
   await expect(page.locator('#documentList details[data-lu-node="p:none"] details[data-lu-node="f:f-n"] [data-lu-document="none-1"]')).toBeVisible();
   // 프로젝트 토글의 ⋯는 '폴더 만들기'뿐이다(사업영역 추가·이름·순서는 프로젝트 화면에서만, 요구 ②·결정 D8). 보관·옛 공간·확인 불가 토글에는 ⋯가 없다.
-  await expect(libraryNodeHead(page,'p:top-a').locator('[data-lu-node-menu]')).toHaveAttribute('aria-label','폴더 만들기: 공공기관 기능개혁 대응');
-  await expect(page.locator('#documentList details[data-lu-node="p:none"] > summary [data-lu-node-menu]')).toHaveCount(1);
+  // S73-137(C11): 손가락 기기는 머리 줄 ⋯, 마우스 PC는 머리 줄 자체가 메뉴 자리(data-lu-head-menu).
+  if(await libraryNodeHead(page,'p:top-a').locator('[data-lu-node-menu]').count())await expect(libraryNodeHead(page,'p:top-a').locator('[data-lu-node-menu]')).toHaveAttribute('aria-label','폴더 만들기: 공공기관 기능개혁 대응');
+  else await expect(libraryNodeHead(page,'p:top-a')).toHaveAttribute('data-lu-head-menu','p:top-a');
+  await expect(page.locator('#documentList details[data-lu-node="p:none"] > summary:is([data-lu-head-menu],:has([data-lu-node-menu]))')).toHaveCount(1);
   // 폴더 표는 읽기만: 쓰기 요청이 없다.
   expect(s.folderReads).toBeGreaterThanOrEqual(2);
   expect(await noScroll(page)).toBe(true);expect(errors).toEqual([]);

@@ -1,0 +1,115 @@
+// S73-136·S73-137 줄 메뉴 화면 표: ⋯(줄 메뉴)가 있는 목록·나무 화면을 여는 공용 열기(가짜 서버만).
+// open(page, width) → {errors, root, pick?, row?, focus?, dots?}: pick = 그 화면 줄 ⋯, row = 그 ⋯의 줄(마우스 기기에서 ⋯ 대신 우클릭할 자리),
+// focus = 키보드 초점을 둘 곳(Shift+F10), dots = 줄 안의 ⋯(손가락 기기),
+// rowOnly = 마우스 기기(PC)에서 ⋯를 그리지 않고 우클릭·Shift+F10으로 같은 메뉴(UI-PC줄⋯없앰 S73-137, 기준표 C11).
+import { expect } from '@playwright/test';
+import { bootLibrary, libFolder, libDoc } from './library-folder-server.mjs';
+import { expandLibraryTree } from './library-tree.mjs';
+import { treeEnter } from './tree-enter.mjs';
+import { installViewPrefsServer } from './view-prefs-server.mjs';
+import { openHome } from './home-entry.mjs';
+import { chooseBasketKind } from './basket-kind.mjs';
+import { clickView } from './shell-navigation.mjs';
+import { start as startFiles, openFiles } from './files-server.mjs';
+
+const SB = 'https://xmlkxfjeagycwttklxjw.supabase.co';
+export const MENUS = '#rowMenu, #luMorePanel, #luFolderMenu, #noteDocMenu, #forgetRowMenu, [role="menu"]';
+const U = n => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
+const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DwHwAFAAH/q842iQAAAABJRU5ErkJggg==', 'base64');
+
+// ---------- 화면 열기 ----------
+// 업무 자료: 사용자 화면처럼 종류 칩·분류 칩이 붙은 자료 줄(드라이브 파일·한글 파일)과 폴더 머리 줄.
+const LIB_FOLDERS = [libFolder('fa', 'top-a', { name: '가상 A' })];
+const LIB_ITEMS = [{ document_id: 'n-1', folder_id: 'fa' }];
+async function libTree(page, width) {
+  const { errors } = await bootLibrary(page, width, { folders: LIB_FOLDERS, items: LIB_ITEMS });
+  await expandLibraryTree(page);
+  return { errors, root: '#documentList' };
+}
+const libTreeDoc = async (page, width) => ({ ...(await libTree(page, width)), pick: '[data-lu-document] [data-lu-menu]', row: '.lu-row[data-lu-document]', focus: '.lu-row[data-lu-document]', dots: '[data-lu-menu]', rowOnly: true });
+const libTreeFolder = async (page, width) => ({ ...(await libTree(page, width)), pick: 'summary [data-lu-node-menu]', row: 'summary.lu-node-head[data-lu-head-menu^="f:"]', focus: 'summary.lu-node-head[data-lu-head-menu^="f:"]', dots: '[data-lu-node-menu]', rowOnly: true });
+// 업무 자료 [폴더] 묶기: 왼쪽 나무(PC) 폴더 줄 ⋯ · 폴더 안 자료 줄 ⋯.
+const EXP_FOLDERS = [libFolder('fa', 'top-a', { name: '가상 A', sort_order: 1024 }), libFolder('fb', 'top-a', { name: '가상 B', sort_order: 2048 })];
+const EXP_DOCS = [libDoc('d1', 'top-a', { file_id: 'FILE_a', file_name: '가상.pdf', mime_type: 'application/pdf' }), libDoc('d2', 'top-a', { file_id: 'FILE_b', file_name: '가상.hwp', category: '교섭자료' })];
+async function libFolderDoc(page, width) {
+  const { errors } = await bootLibrary(page, width, { folders: EXP_FOLDERS, docs: EXP_DOCS, items: EXP_DOCS.map(d => ({ document_id: d.id, folder_id: 'fa' })), group: '폴더' });
+  if (width > 760) await treeEnter(page.locator('#libraryFolderNav [data-lu-nav="fa"]'));
+  else await expandLibraryTree(page);
+  await expect(page.locator('#documentList [data-lu-document]').first()).toBeVisible();
+  return { errors, root: '#documentList', pick: '[data-lu-document] [data-lu-menu]', row: '.lu-row[data-lu-document]', focus: '.lu-row[data-lu-document]', dots: '[data-lu-menu]', rowOnly: true };
+}
+async function libFolderNav(page, width) {
+  const { errors } = await bootLibrary(page, width, { folders: EXP_FOLDERS, docs: EXP_DOCS, items: [], group: '폴더' });
+  const root = width > 760 ? '#libraryFolderNav' : '#documentList';
+  await expect(page.locator(`${root} :is([data-lu-nav],summary.lu-node-head[data-lu-head-menu^="f:"])`).first()).toBeVisible();
+  return { errors, root, pick: ':is([data-lu-nav-more],[data-lu-node-menu])', row: width > 760 ? '.ft-row:has([data-lu-nav]:not([data-lu-nav=""]):not([data-lu-nav="x:out"]))' : 'summary.lu-node-head[data-lu-head-menu^="f:"]', focus: width > 760 ? '[data-lu-nav]:not([data-lu-nav=""]):not([data-lu-nav="x:out"])' : 'summary.lu-node-head[data-lu-head-menu^="f:"]', dots: width > 760 ? '[data-lu-nav-more]' : '[data-lu-node-menu]', rowOnly: true };
+}
+async function files(page, width) {
+  const { errors } = await startFiles(page, width);
+  await openFiles(page, width);
+  await expect(page.locator('#filesRoot .ft-row[data-fx-rmenu]').first()).toBeVisible();
+  return { errors, root: '#filesRoot', pick: '[data-fx-tmenu]', row: '.ft-row[data-fx-rmenu]', focus: '.ft-row[data-fx-rmenu] .ft-main', dots: '[data-fx-tmenu]', rowOnly: true };
+}
+async function notes(page, width) {
+  await page.setViewportSize({ width, height: 900 });
+  const errors = [];
+  page.on('pageerror', e => errors.push(e.message));
+  await openHome(page);
+  await installViewPrefsServer(page);
+  const folders = [0, 1, 2].map(i => ({ id: U(100 + i), workspace_id: 'w', parent_id: null, name: '가상 폴더 ' + i, sort_order: 1024 * (i + 1), created_at: '2026-10-01T00:00:00Z' }));
+  await page.route(u => u.origin === SB && u.pathname === '/rest/v1/app_notes', r => r.request().method() === 'GET' ? r.fulfill({ json: [] }) : r.fulfill({ status: 500, json: {} }));
+  await page.route(u => u.origin === SB && u.pathname === '/rest/v1/app_note_folders', r => r.request().method() === 'GET' ? r.fulfill({ json: structuredClone(folders) }) : r.fulfill({ status: 500, json: {} }));
+  await page.route(SB + '/rest/v1/app_record_links?**', r => { const q = new URL(r.request().url()).searchParams; return q.has('note_id') ? r.fulfill({ json: [] }) : r.fallback(); });
+  await page.evaluate(() => window.KPTURouter.go('basket'));
+  await chooseBasketKind(page, 'note');
+  return { errors, root: '#basketView', pick: '[data-nx-folder-more]' };
+}
+async function photos(page, width) {
+  const folders = [0, 1, 2].map(i => ({ id: 'S' + i, name: '가상 폴더 ' + i, parent_id: 'T' }));
+  const errors = [];
+  page.on('pageerror', e => errors.push(e.message));
+  await page.setViewportSize({ width, height: 900 });
+  await openHome(page);
+  await installViewPrefsServer(page);
+  await page.route(u => u.origin === SB && ['/rest/v1/app_diary_stars', '/rest/v1/app_photo_tags', '/rest/v1/app_photo_tag_items'].includes(u.pathname), r => r.fulfill({ json: [] }));
+  await page.route(u => u.origin === SB && u.pathname === '/functions/v1/onedrive-photos', async r => {
+    const body = r.request().postDataJSON();
+    if (body.action === 'photo') return r.fulfill({ status: 200, contentType: 'image/png', body: PNG });
+    if (body.action === 'status') return r.fulfill({ json: { configured: true, connected: true, folder: { name: '가상 카메라' }, can_delete: true } });
+    if (body.action === 'sync') return r.fulfill({ json: { more: false, indexing: false } });
+    if (body.action === 'months') return r.fulfill({ json: { months: {}, total: 0 } });
+    if (body.action === 'library') return r.fulfill({ json: { items: [], next_cursor: null, indexing: false } });
+    if (body.action === 'folders-tree') return r.fulfill({ json: { top: { id: 'T', name: '가상 카메라', count: 0, total: 0 }, folders: folders.map(f => ({ ...f, enabled: true, count: 0, total: 0 })), indexing: false } });
+    return r.fulfill({ status: 400, json: { error: 'action_invalid' } });
+  });
+  await clickView(page, 'photos');
+  await page.locator('[data-sf-tools="photos"] [data-photos-view]').selectOption('folders');
+  return { errors, root: '#photosRoot', pick: '[data-photos-fx-more]' };
+}
+// 잊지 말기: 홈 맨 아래 입구 → 줄마다 [이미 함][참고함][무시] ⋯(그 줄 메뉴).
+async function forget(page, width) {
+  await page.setViewportSize({ width, height: 900 });
+  const errors = [];
+  page.on('pageerror', e => errors.push(e.message));
+  const cid = n => `c0000000-0000-4000-8000-${String(n).padStart(12, '0')}`, fid = n => `a0000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
+  const cands = [1, 2].map(n => ({ id: cid(n), kind: 'request', summary: `가상 요청 ${n}`, due: null, source_kind: 'basket', source_id: fid(n), source_day: '2026-10-06', evidence: '근거',
+    project_id: null, organization_id: null, status: 'open', task_id: null, task_due: null, created_at: `2026-10-06T0${n}:00:00Z`, decided_at: null }));
+  await openHome(page, { beforeLoad: async () => {
+    await page.route(u => u.origin === SB && u.pathname === '/rest/v1/app_todo_candidates', r => r.fulfill({ json: new URL(r.request().url()).searchParams.get('status') === 'eq.open' ? cands : [] }));
+    for (const t of ['app_todo_feedback', 'app_feed_items', 'app_notes', 'app_record_links', 'app_journal_memorable']) await page.route(u => u.origin === SB && u.pathname === `/rest/v1/${t}`, r => r.fulfill({ json: [] }));
+  } });
+  await page.evaluate(() => window.KPTURouter.go('basket'));
+  await expect(page.locator('#basketView [data-forget-section]')).toBeVisible();
+  return { errors, root: '#basketView [data-forget-section]', pick: '.nbx-more' };
+}
+
+export const SCREENS = [
+  ['업무 자료 나무 · 자료 줄', libTreeDoc, { rowOnly: true }],
+  ['업무 자료 나무 · 폴더 줄', libTreeFolder, { rowOnly: true }],
+  ['업무 자료 폴더 · 자료 줄', libFolderDoc, { rowOnly: true }],
+  ['업무 자료 폴더 · 폴더 줄', libFolderNav, { rowOnly: true }],
+  ['파일', files, { rowOnly: true }],
+  ['노트', notes],
+  ['사진', photos],
+  ['잊지 말기', forget],
+];

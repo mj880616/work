@@ -51,7 +51,7 @@ import {seoulParts, seoulDateKey} from './meeting-time.js';
 import {SIZE_BUTTONS, WIDE_QUERY, attachPinch, createGridSizer, isWide, multiTouchActive, onMultiTouch} from './photo-grid-size.js';
 import {filesDeviceKind, PHONE_WIDTH_QUERY} from './files-sources-model.mjs';
 import {zoomOf, stepZoom, canStep, groupMonths, pickReps, yearSampleMonths, stripCount} from './photo-zoom-model.mjs';
-import {openPhotoStrip, closePhotoStrip, photoStripOpen, photoStripNote, photoStripRefresh, photoStripReload, photoStripDrop, photoStripPaintBar} from './photo-strip.js';
+import {openPhotoStrip, closePhotoStrip, photoStripOpen, photoStripNote, photoStripRefresh, photoStripReload, photoStripDrop, photoStripPaintBar, photoStripWordsChanged} from './photo-strip.js';
 import {UNDO_MS, shareFileName} from './photo-viewer-model.mjs';
 import {photoFile} from './photo-share.js';
 import {shareFrom, wideShare} from './share-menu.js';
@@ -72,7 +72,7 @@ import {folderPathHtml} from './folder-path.mjs';
 import {phoneLocationParts, odLocationParts, gdLocationParts} from './photo-location-model.mjs';
 import {odFolderTree, odFolderCreate, odFolderRename, odFolderMove, odFolderDelete, odPhotosMove, odFolderToggle} from './diary-onedrive.js';
 import {findQueries, mergeFound, keysBySource, foundText} from './photo-find-query.mjs'; // S73-129 PHOTO-찾는말 ③: 사진 전체에서 서버 한 번에 찾기
-import {findPhotoWords} from './photo-words.js';
+import {findPhotoWords, readPhotoWords} from './photo-words.js';
 import {wordTarget} from './photo-words-model.mjs';
 import {readPhotoTags, createPhotoTag, renamePhotoTag, deletePhotoTag, addPhotoTagItems, removePhotoTagItems} from './photo-tags.js';
 import {folderLook} from './folder-prefs.js'; // FOLDER-순서·색 ③-2: 폴더 색·순서 읽기 사본 하나([파일]과 같이 씀)
@@ -84,7 +84,7 @@ import {setFolderOrderLook, photoFolderRows, photoFolderTrail, photoSubfolders, 
   validAlbumView, stepAlbumView, albumPeriod, ALBUM_VIEW_TEXT, gdriveFolderTree, folderCountText, GDRIVE_TOP} from './photos-model.mjs';
 import {notify, askConfirm, askChoice} from './small-notice.js';
 import {viewPrefs, validValue} from './view-prefs.js';
-import {registerScreenFind, toolsBox, finderOf} from './screen-find.js';
+import {registerScreenFind, toolsBox, finderOf, screenFind, refreshScreenFind} from './screen-find.js';
 import {readDeviceSources, deviceSourcesPref} from './photo-sources-device.js';
 import {followPane} from './follow-pane.js';
 import {mountSplitResize} from './split-resize.js';
@@ -767,8 +767,39 @@ function cloudNone(cls = '') {
   if (!odReady || od.failed || od.connected || !gd.checked || gdriveLinkMode(gd.problem) !== 'none') return '';
   return cloudNoneHtml([od.configured && {service:'onedrive', attrs:{'data-photos-connect':''}}, {service:'gdrive', attrs:{'data-photos-gd-connect':''}}].filter(Boolean), {cls});
 }
+// S73-142 PHOTO-켠폴더없음(사용자 12/01 "pc에서 왜 구글드라이브 사진이 안보이지?" → "아 사진 폴더를 안켜서 그런가보다."): [사진]은 출처마다
+// [폴더]에서 켠 폴더 사진만이다(구글 드라이브 = 서버 켠 폴더 색인, 원드라이브 전체 보기 = 폴더 스위치, 폰 = 폰 폴더 스위치). 켠 폴더가 하나도 없으면
+// 목록이 비어 '사진이 없어요.'만 보여 이유를 알 수 없었다. 고침(세 출처 같은 규칙 한 곳): 쓰는 출처의 켠 폴더가 0이면 '○○에 켠 폴더가 없어요. [폴더 켜기]'.
+// - 구글 드라이브: 켠 폴더 수를 들어올 때 이미 안다(서버 status folders_on, 스위치마다 맞춤) → 구글 드라이브만이면 목록 대신, 다른 출처와 함께면 목록 위 한 줄.
+// - 원드라이브·폰: 폴더 목록을 [폴더]에서만 읽으므로, [사진] 목록이 다 받았는데 비었을 때만 폴더 목록을 한 번 읽고(그동안 밑 줄은 기다림) 그 뒤 한 번에 밑 줄을 정한다.
+const NOFOLDER_NAME = Object.freeze({onedrive:'원드라이브', phone:'폰', gdrive:'구글 드라이브'});
+// tag: 목록 대신·목록 위는 <p>, 밑 줄(<p data-photos-foot>) 안은 <span>(문단 겹침 없이).
+// names: 켠 폴더가 없는 출처 이름 하나 또는 여럿(한 줄 '원드라이브·폰에 켠 폴더가 없어요.' + 단추 하나).
+const noFolderText = list => list.map(n => NOFOLDER_NAME[n]).join('·');
+const noFolderHtml = (names, cls = '', tag = 'p') => { const list = [names].flat(); return `<${tag} class="photos-muted${cls ? ` ${cls}` : ''}" data-photos-nofolder="${list.join(' ')}">${noFolderText(list)}에 켠 폴더가 없어요. <button type="button" class="mini" data-photos-nofolder-go>폴더 켜기</button></${tag}>`; };
+const gdNoFolders = () => useSrc().gdrive && gdFilterOk() && gd.foldersOn === 0;
+const gdOnlyUse = () => { const u = useSrc(); return u.gdrive && !u.onedrive && !u.phone; };
+const odAllOff = t => !!t?.whole && [t.top, ...(t.folders || [])].every(f => f?.enabled === false);
+const phAllOff = list => Array.isArray(list) && list.length > 0 && list.every(f => f.pending || phoneOff.has(f.id));
+// 원드라이브·폰 중 켠 폴더가 없는 것(off — 구글 드라이브는 gdNoFolders가 목록 대신·목록 위에서 이미 말함)과, 아직 몰라 읽어야 하는 것(wait = 읽기 약속). 실패한 폴더 목록 읽기는 다시 묻지 않는다(모름 = 켜짐으로 봄).
+function folderFacts() {
+  const u = useSrc(), off = [], wait = [];
+  if (u.onedrive) { if (tree) { if (odAllOff(tree)) off.push('onedrive'); } else if (!treeFailed) wait.push(loadTree()); }
+  if (u.phone && phoneSw()) { if (pFolders === null && !pFoldersFailed) wait.push(loadPhoneFolders()); else if (phAllOff(pFolders)) off.push('phone'); }
+  return {off, wait};
+}
+// 목록이 다 받았는데 비었을 때 밑 줄 글. 폴더 목록을 읽는 중이면 기다림 칸(읽은 뒤 한 번 다시 그림).
+function emptyFoot(text) {
+  const {off, wait} = folderFacts();
+  if (wait.length) {
+    const r = run;
+    Promise.all(wait).then(() => { if (current(r) && tab === 'all' && level === 'day' && !photoQ) paintList(); });
+    return waitHtml({rows:1, h:72});
+  }
+  return off.length ? noFolderHtml(off, '', 'span') : text;
+}
 function listGate() {
-  if (anyUse()) return '';
+  if (anyUse()) return (tab === 'all' || tab === 'calendar') && gdOnlyUse() && gdNoFolders() ? noFolderHtml('gdrive') : ''; // [폴더]는 그 폴더 스위치가 있는 곳, [앨범]은 켠 폴더와 무관
   if (noSource()) return NO_SOURCE_HTML;
   if (!odReady) return waitHtml({rows:4, h:72});
   const none = sources.onedrive || gdOn() ? cloudNone() : '';
@@ -787,6 +818,7 @@ function srcNotes() {
   const none = odNeed || gdLine ? cloudNone('photos-top') : '';
   if (none) out.push(none);
   else { if (odNeed) out.push(gate()); out.push(gdLine); }
+  if (tab === 'all' && gdNoFolders()) out.push(noFolderHtml('gdrive', 'photos-top'));
   return out.join('');
 }
 const cellLabel = (item, on) => `${dayHead(item.day)} ${item.video ? '동영상' : '사진'}${on ? ', 별표' : ''}${marks() && item.source !== 'onedrive' ? `, ${SOURCE_TEXT[item.source]}` : ''}${wordOnly(item) ? `, ${WORD_MARK_TEXT}` : contentOnly(item) ? `, ${CONTENT_MARK_TEXT}` : ''}`;
@@ -911,7 +943,7 @@ function paintListEnd(list) {
   list.querySelectorAll('[data-photos-day]').forEach(h => { const n = h.querySelector('[data-photos-day-n]'); if (n) n.textContent = `· ${counts.get(h.dataset.photosDay) || 0}장`; });
   const foot = body.querySelector('[data-photos-foot]');
   foot.innerHTML = gridFootHtml({failed, retry:'data-photos-more', loading:!!loading, ended, got:items.length - hitsAdded, shown, found:{busy:wordBusy, more:wordMore},
-    nothing: filter === 'all' ? '사진이 없어요.' : `${FILTER_TEXT[filter]} 사진이 없어요.`});
+    nothing: (t => (ended && !items.length && !photoQ ? emptyFoot(t) : t))(filter === 'all' ? '사진이 없어요.' : `${FILTER_TEXT[filter]} 사진이 없어요.`)});
   paintSize(); paintSelect(); paintRail(); paintNewest();
   const upEl = body.querySelector('[data-photos-up]');
   if (upEl && (!up || up.ended)) upEl.remove();
@@ -1146,7 +1178,9 @@ async function renderZoom({focusYear = 0} = {}) {
   await loadBar(r);
   if (!current(r) || tab !== 'all' || level !== lv || filter !== want) return;
   const groups = groupMonths(bar);
-  if (!groups.length) { body.innerHTML = emptyHtml(); return; }
+  // S73-142: 월·연 보기의 달 장수는 원드라이브·폰만 센다(구글 드라이브는 서버 달 장수가 아직 없음 — [달력]과 같은 사실 안내 한 줄). 구글 드라이브만 쓰면 '없음' 대신 이 줄.
+  const gdZoom = useSrc().gdrive ? '<p class="photos-muted photos-top" data-photos-gd-zoom>구글 드라이브 사진은 월·연 보기에 아직 안 나와요</p>' : '';
+  if (!groups.length) { body.innerHTML = gdZoom || emptyHtml(); return; }
   const wide = isWide(), per = stripCount(lv, wide);
   const wrap = document.createElement('div');
   wrap.className = 'photos-zoom'; wrap.dataset.photosZoom = lv; wrap.style.setProperty('--zn', String(per));
@@ -1169,7 +1203,7 @@ async function renderZoom({focusYear = 0} = {}) {
       wrap.append(row(String(gr.year), gr.n, `year:${gr.year}`, `${gr.year}년`, yearSampleMonths(gr.months, per).map(m => m.key)));
     }
   }
-  body.innerHTML = ''; body.append(wrap);
+  body.innerHTML = gdZoom; body.append(wrap);
   const fill = async el => {
     if (el._zdone) return;
     el._zdone = true;
@@ -1707,6 +1741,8 @@ function openViewer(index, own = null) {
     original:item => (item.kind === 'phone' ? {} : {download:true}), download:downloadOne,
     // PHOTO-정보위치: [정보] '위치' 줄(폰 폴더·원드라이브 폴더·구글 드라이브 폴더), 누르면 [폴더]에서 그 폴더.
     location:photoLocation,
+    // S73-140 PHOTO-정보찾는말: [정보] '찾는 말' 줄(읽기는 photo-words.js 한 곳). 칩을 누르면 그 낱말로 사진 찾기(맨 위 '사진에서 찾기'와 같은 길).
+    words:item => (wordTarget(item) ? readPhotoWords(rt, item) : null), findWord:findByWord,
     // PHOTO-전체화면확대: 확대할 때 원본 해상도(폰 = 앱 다리 원본, 구글 = 서버 중계 원본, 원드라이브 = 받기 주소). 못 받으면 큰 그림 그대로.
     hires:hiresOf,
     editable, edit:item => editOne(item),
@@ -2913,7 +2949,7 @@ async function toggleFolder(id) {
   if (tab === 'folders') renderFolders();
   try { await odFolderToggle(rt, id, next); resetList(); calData.clear(); aFor = null; }
   catch (error) { setTreeEnabled(id, !next); folderFail(error, '스위치를 바꾸지 못했어요'); }
-  finally { swBusy.delete(id); if (tab === 'folders') renderFolders(); }
+  finally { swBusy.delete(id); if (tab === 'folders') renderFolders(); else render(); } // S73-142: 답 전에 다른 탭으로 옮겼으면 그 탭을 새로
 }
 // PHOTO-폴더스위치 ②: 폰 폴더 스위치 = 끈 폴더 목록(view_prefs.phone_folders_off) 저장. 바로 칠하고, 서버가 거절하면 되돌리고 알린다.
 function phoneOffChanged() { resetList(); calData.clear(); phStarItems = null; aFor = null; monthsFor = ''; }
@@ -3361,7 +3397,8 @@ async function gdToggleFolder(id) {
     resetList(); gdFFor = null;
     notify(next ? `'${f.name}' 폴더 사진 ${Number.isInteger(res?.indexed) ? res.indexed : 0}장을 보여요` : `'${f.name}' 폴더를 사진에서 뺐어요(드라이브 파일은 그대로)`);
   } catch (error) { gdSetEnabled(id, !next); gdProblemFrom(error); notify(`스위치를 바꾸지 못했어요: ${gdriveErrorText(error)}`, {error:true}); }
-  finally { gdSwBusy.delete(id); if (tab === 'folders') renderFolders(); }
+  // S73-142: 서버 답 전에 다른 탭([사진]·[달력])으로 옮겼으면 그 탭을 새로 그린다(resetList만 하고 그리지 않으면 옛 목록·'켠 폴더 없음'이 남았다).
+  finally { gdSwBusy.delete(id); if (tab === 'folders') renderFolders(); else render(); }
 }
 async function gdNewFolder(parent) {
   if (busy || !gdUsable()) return;
@@ -3428,6 +3465,7 @@ function gdFolderClick(b) {
   if (b.matches('[data-photos-gd-reconnect]')) { gdReconnectGo(); return true; }
   if (b.matches('[data-photos-gd-connect]')) { connectFromNone('gdrive'); return true; }
   if (b.matches('[data-photos-gd-retry]')) { gdRetry(); return true; }
+  if (b.matches('[data-photos-nofolder-go]')) { setTab('folders'); return true; }
   return false;
 }
 
@@ -3780,8 +3818,14 @@ function openDesc(trigger, group, mode) {
     onSaved:done => { if (mode === 'add' && done.some(d => !d.read)) { select.stop(); paintSelect(); } descSaved(done); }}))
     .catch(() => notify('설명 창을 열지 못했어요. 잠시 뒤 다시 해 주세요.', {error:true}));
 }
+// S73-140: 크게 보기 정보 칸 '찾는 말' 칩 누르기 = 그 낱말로 사진 찾기. 맨 위 칸이 쓰는 같은 등록 찾기(screen-find.js)를 부르고 칸 글자도 맞춘다.
+function findByWord(word) {
+  const f = screenFind();
+  if (f?.key === 'photos') f.apply(word, {submit:true}); else return;
+  refreshScreenFind();
+}
 function openInfo(trigger, group) {
-  return void import('./photo-info-edit.js').then(m => m.openPhotoInfo(trigger, group, {phone, rt, onWords:() => { if (photoQ) askWords({force:true}); }, onDone:() => {
+  return void import('./photo-info-edit.js').then(m => m.openPhotoInfo(trigger, group, {phone, rt, onWords:() => { photoStripWordsChanged(); if (photoQ) askWords({force:true}); }, onDone:() => {
     closePhotoStrip({restore:false}); // 크게 보기에서 고쳤으면 찍은 시각이 바뀌어 목록이 다시 읽히므로 닫는다(그림 편집과 같은 길)
     select.stop(); pFor = null; pItems = []; resetList(); calData.clear(); phStarItems = null; aFor = null; if (tab === 'folders') renderFolders(); else render();
   }}));

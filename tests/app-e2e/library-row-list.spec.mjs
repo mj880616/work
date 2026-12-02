@@ -10,6 +10,7 @@ import { enterLogin } from './helpers/login-entry.mjs';
 import { signInWithSession } from './helpers/session-login.mjs';
 import {openMeetingResult,mrdMenu,closeMeetingResult,showReportsOf} from './helpers/meeting-open.mjs';
 import {screenFind} from './helpers/screen-find.mjs';
+import {fingerIfPhone,openRowMenuOn} from './helpers/finger.mjs';
 
 const SB='https://xmlkxfjeagycwttklxjw.supabase.co';
 const now=()=>new Date().toISOString();
@@ -110,7 +111,7 @@ async function signIn(page,target=`${appOrigin}/app/`){
 
 const MAIN='96eeb04a16fd93d532222795ada9c09baec9f323';
 async function boot(page,{width=390,main=false}={}){
-  await page.setViewportSize({width,height:900});
+  await page.setViewportSize({width,height:900});await fingerIfPhone(page,width);
   if(main){const cache=new Map();await page.route(new RegExp('^'+appOrigin.replace(/[.*+?^${}()|[\]\\\/]/g,'\\$&')+"\\/app\\/"),route=>{
     let path=new URL(route.request().url()).pathname.slice(1);if(path.endsWith('/'))path+='index.html';
     if(!/\.(css|js|html)$/.test(path))return route.continue();
@@ -130,7 +131,8 @@ async function boot(page,{width=390,main=false}={}){
   if(!main)await expandLibraryTree(page);
   return state;
 }
-async function menu(page,id='row-0'){await page.locator(`[data-lu-document="${id}"] .lu-more-trigger`).click();await expect(page.locator('.lu-more-panel')).toBeVisible()}
+// S73-137: 손가락 기기(폰)는 줄 ⋯, 마우스 기기(PC)는 ⋯ 없이 그 줄 우클릭(기준표 C11).
+async function menu(page,id='row-0'){await openRowMenuOn(page.locator(`[data-lu-document="${id}"]`),'.lu-more-trigger');await expect(page.locator('.lu-more-panel')).toBeVisible()}
 
 for(const width of [390,1440]){
   test('library rows show only compact fields, fit viewport and keep header actions '+width,async({page,browser})=>{
@@ -193,7 +195,8 @@ for(const width of [390,1440]){
     await expect.poll(()=>page.evaluate(()=>history.state?.kptuLibraryMenu||null)).toBe(null);
     await menu(page);await page.goBack();await expect(page.locator('.lu-more-panel')).toBeHidden();await expect(page).toHaveURL(url);
     // D-3c pseudo-element: click 4px outside the visible 32px icon.
-    const trigger=page.locator('.lu-more-trigger').first(),r=await trigger.boundingBox();expect(r.width).toBe(32);expect(r.height).toBe(width<761?32:22);// LIB-목록간격: PC는 줄 높이를 밀지 않게 보이는 높이 22px(누르는 범위는 ::after 44px 그대로).
+    if(width>760){expect(await page.locator('.lu-more-trigger').count(),'마우스 기기는 줄 ⋯ 없음(C11)').toBe(0);return}
+    const trigger=page.locator('.lu-more-trigger').first(),r=await trigger.boundingBox();expect(r.width).toBe(32);expect(r.height).toBe(32);// LIB-목록간격: PC는 줄 높이를 밀지 않게 보이는 높이 22px(누르는 범위는 ::after 44px 그대로).
     await page.mouse.click(r.x-4,r.y+r.height/2);await expect(page.locator('.lu-more-panel')).toBeVisible();await expect(page).toHaveURL(url);
   });
   test('library row click and Enter use the existing open path '+width,async({page,browser})=>{
@@ -345,7 +348,7 @@ for(const width of [390,1280]){
       state.docs=[{...original}];
       await mockApp(page,state);await signIn(page,`${appOrigin}/app/?view=library`);
       await page.waitForFunction(()=>window.KPTUViewLoader?.isLoaded('library'));
-      const edit=async()=>{await expandLibraryTree(page);await page.locator('[data-lu-menu="doc-archived"]').click();await page.locator('[data-lu-edit="doc-archived"]').click();await expect(page.locator('#libraryEditModal')).toBeVisible();await expect(page.locator('#libraryEditMeeting option')).toHaveCount(3)};
+      const edit=async()=>{await expandLibraryTree(page);await openRowMenuOn(page.locator('[data-lu-document="doc-archived"]'),'[data-lu-menu]');await page.locator('[data-lu-edit="doc-archived"]').click();await expect(page.locator('#libraryEditModal')).toBeVisible();await expect(page.locator('#libraryEditMeeting option')).toHaveCount(3)};
       await edit();
       const meeting=page.getByRole('combobox',{name:'사업 보고',exact:true});
       await expect(meeting).toHaveValue('');

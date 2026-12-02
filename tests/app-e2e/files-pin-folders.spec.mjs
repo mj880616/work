@@ -2,6 +2,7 @@ import { test, expect } from '@playwright/test';
 import { mkdirSync } from 'node:fs';
 import { start, openFiles } from './helpers/files-server.mjs';
 import { installViewPrefsServer } from './helpers/view-prefs-server.mjs';
+import { openRowMenuOn } from './helpers/finger.mjs'; // S73-137: 손가락 기기는 줄 ⋯, 마우스 기기는 그 줄 우클릭(C11)
 // S52-41 ④ FILES-폴더고정(요청함 11/08, 시안 docs/design/mockups/files-pinned-folders.html): 나무 맨 위(별표 위) '📌 고정한 폴더' 상자.
 // 폴더 ⋯·우클릭 [위에 고정]·[고정 풀기], 줄 오른쪽 흐린 출처 글자, 누르면 그 폴더(두 칸이면 지금 칸), ⠿로 순서(키보드 ↑↓),
 // 클라우드 고정은 서버 view_prefs.files_pins(모든 기기 같게, 별표와 따로), 출처를 끄면 흐리게 '연결 안 됨'(지우지 않음). 나무 이름 옆 작은 📌.
@@ -21,7 +22,7 @@ async function begin(page, width, prefs = null) {
   return { errors, server, prefs: store };
 }
 async function pinFromTree(page, key) {
-  await tree(page).locator(`[data-fx-fold="${key}"] [data-fx-tmenu]`).click();
+  await openRowMenuOn(tree(page).locator(`[data-fx-fold="${key}"]`), '[data-fx-tmenu]');
   await menuItem(page, 'pin').click();
 }
 
@@ -56,10 +57,10 @@ test('PC 1440: ⋯ [위에 고정] → 별표 위 상자(출처 글자), 나무 
   await openFiles(page, 1440);
   await expect(box(page).locator('.fx-pin .ft-name')).toHaveText(['가짜 업무 공간', '가짜 문서함']);
   // [고정 풀기].
-  await box(page).locator('[data-fx-pin-menu="gd:gdFolder1"]').click();
+  await openRowMenuOn(box(page).locator('.ft-row[data-fx-rpin="gd:gdFolder1"]'), '[data-fx-pin-menu]');
   await menuItem(page, 'unpin').click();
   await expect.poll(() => prefs.value?.files_pins).toEqual(['od:OD!1']);
-  await tree(page).locator('[data-fx-fold="od:OD!1"] [data-fx-tmenu]').click();
+  await openRowMenuOn(tree(page).locator('[data-fx-fold="od:OD!1"]'), '[data-fx-tmenu]');
   await menuItem(page, 'unpin').click();
   await expect(box(page)).toHaveCount(0);
   await expect.poll(() => prefs.value?.files_pins ?? null).toBe(null);

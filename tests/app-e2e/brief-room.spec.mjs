@@ -2,6 +2,7 @@
 // 자료 이름·문장은 모두 예시. 서버는 흉내(표 읽기는 owner RLS REST, 시작은 document-actions brief-start).
 import { test, expect } from '@playwright/test';
 import { openHome } from './helpers/home-entry.mjs';
+import { openRowMenuOn } from './helpers/finger.mjs'; // S73-137: 손가락 기기는 줄 ⋯, 마우스 기기는 그 줄 우클릭(C11)
 
 const SB = 'https://xmlkxfjeagycwttklxjw.supabase.co';
 const D = n => `d0000000-0000-4000-8000-00000000000${n}`;
@@ -184,7 +185,7 @@ test('자료실: 다 된 브리핑의 한 줄 요지가 이름 밑에, 자료 �
   await expect(page.locator(`#documentList [data-lu-document="${D(1)}"] .lu-row-brief`)).toHaveCount(0);
   await page.screenshot({ path: 'docs/design/screens/s61-45/pc-1280-library.png', fullPage: false });
   await page.locator(`#documentList [data-lu-document="${D(1)}"]`).hover();
-  await page.locator(`#documentList [data-lu-menu="${D(1)}"]`).click();
+  await openRowMenuOn(page.locator(`#documentList [data-lu-document="${D(1)}"]`), '[data-lu-menu]');
   await page.locator(`#luMorePanel [data-lu-brief="${D(1)}"]`).click();
   await expect(page.locator('#briefView')).toBeVisible();
   await expect.poll(() => calls.filter(c => c.action === 'brief-start').map(c => c.document_id)).toEqual([D(1)]);
