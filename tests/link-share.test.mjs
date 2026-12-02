@@ -53,3 +53,23 @@ test('읽을 거리 줄 메뉴: [공유]는 숨기기·삭제 바로 앞, 주는
   assert.deepEqual(rowMenuItems({saved: true, canShare: true}).map(x => x.id), ['share', 'release']);
   assert.deepEqual(rowMenuItems({canEdit: true}).map(x => x.id), ['edit', 'save', 'hide']);
 });
+
+// S73-138: 폰 앱 화면(기기 공유 창 없음) — 앱 0.5.38+면 앱 다리 글자 공유, 옛 앱은 복사. PC(넓은 화면)는 늘 복사.
+test('shareArticleLink: 폰 앱 화면은 앱 공유 창(새 앱)·복사(옛 앱), PC는 복사', async () => {
+  const d = {title: '가상 기사', url: 'https://news.example.org/1'};
+  const copied = [], notes = [], texts = [];
+  const copy = async t => { copied.push(t); return true; };
+  const say = t => notes.push(t);
+  const newApp = {textKnown: () => true, text: async x => { texts.push(x); return 'shared'; }};
+  assert.equal(await shareArticleLink(d, {nav: {}, wide: false, copy, say, app: newApp}), 'shared');
+  assert.deepEqual(texts, [{title: '가상 기사', text: '가상 기사\nhttps://news.example.org/1'}]);
+  assert.deepEqual(copied, []);
+  const oldApp = {textKnown: () => false, text: async () => { throw new Error('부르면 안 됨'); }};
+  assert.equal(await shareArticleLink(d, {nav: {}, wide: false, copy, say, app: oldApp}), 'copied');
+  assert.deepEqual(copied, ['가상 기사\nhttps://news.example.org/1']);
+  assert.equal(await shareArticleLink(d, {nav: {}, wide: true, copy, say, app: newApp}), 'copied');
+  assert.equal(texts.length, 1, 'PC는 앱 다리를 부르지 않는다');
+  // 앱 공유 창을 못 띄우면(앱 없음 등) 복사로 이어 준다.
+  const failApp = {textKnown: () => true, text: async () => 'failed'};
+  assert.equal(await shareArticleLink(d, {nav: {}, wide: false, copy, say, app: failApp}), 'copied');
+});

@@ -1355,6 +1355,20 @@ class MainActivity : ComponentActivity() {
                     }
                 }
             }
+            // S73-138: 글자 공유(기사 제목+주소·노트 본문) — 묶음·파일 없이 바로 안드로이드 공유 창(text/plain). 글은 로그에 쓰지 않는다.
+            is ShareOutRules.Message.Text -> ui.post {
+                if (!alive) return@post
+                val send = Intent(ShareOutRules.SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, m.text)
+                if (m.title.isNotEmpty()) send.putExtra(Intent.EXTRA_SUBJECT, m.title).putExtra(Intent.EXTRA_TITLE, m.title)
+                try {
+                    startActivity(Intent.createChooser(send, null))
+                    postOut(ShareOutRules.sentMessage(true))
+                } catch (_: ActivityNotFoundException) {
+                    postOut(ShareOutRules.sentMessage(false, "noapp"))
+                } catch (_: Exception) {
+                    postOut(ShareOutRules.sentMessage(false, "failed"))
+                }
+            }
             ShareOutRules.Message.Cancel -> saveWorker.execute {
                 outBatch?.let { ShareOut.drop(it) }
                 outBatch = null

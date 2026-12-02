@@ -89,10 +89,26 @@ class ShareOutRulesTest {
 
     @Test
     fun answers() {
-        assertEquals("out:state:{\"v\":1}", ShareOutRules.STATE)
+        assertEquals("out:state:{\"v\":2}", ShareOutRules.STATE)
         assertEquals("out:ack:{\"ok\":true,\"step\":\"phone\",\"error\":\"\"}", ShareOutRules.ackMessage(true, "phone"))
         assertEquals("out:ack:{\"ok\":false,\"step\":\"begin\",\"error\":\"failed\"}", ShareOutRules.ackMessage(false, "begin", "failed"))
         assertEquals("out:sent:{\"ok\":false,\"error\":\"noapp\"}", ShareOutRules.sentMessage(false, "noapp"))
         assertEquals("out:sent:{\"ok\":true,\"error\":\"\"}", ShareOutRules.sentMessage(true))
+    }
+
+    // S73-138: 글자 공유(out:text) — 본문 있어야, 한도 안, 제목은 한 줄·제어 글자 없음.
+    @Test
+    fun textMessage() {
+        assertEquals(ShareOutRules.Message.Text("예시 기사", "예시 기사\nhttps://example.com/a"),
+            ShareOutRules.message("out:text:{\"title\":\"예시 기사\",\"text\":\"예시 기사\\nhttps://example.com/a\"}"))
+        assertEquals(ShareOutRules.Message.Text("", "본문"), ShareOutRules.message("out:text:{\"text\":\"본문\"}"))
+        assertEquals(ShareOutRules.Message.Text("제목둘째", "x"), ShareOutRules.message("out:text:{\"title\":\"제목\\n둘째\",\"text\":\"x\"}"))
+        assertNull(ShareOutRules.message("out:text:{\"title\":\"t\",\"text\":\"  \"}"))
+        assertNull(ShareOutRules.message("out:text:{\"title\":\"t\"}"))
+        assertNull(ShareOutRules.message("out:text:not-json"))
+        val big = "가".repeat(ShareOutRules.TEXT_MAX + 1)
+        assertNull(ShareOutRules.message("out:text:{\"text\":\"$big\"}"))
+        val long = "제".repeat(ShareOutRules.TITLE_MAX + 50)
+        assertEquals(ShareOutRules.TITLE_MAX, (ShareOutRules.message("out:text:{\"title\":\"$long\",\"text\":\"x\"}") as ShareOutRules.Message.Text).title.length)
     }
 }

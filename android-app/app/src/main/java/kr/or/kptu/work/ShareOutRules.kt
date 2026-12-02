@@ -5,7 +5,7 @@ package kr.or.kptu.work
  * 폰 앱 화면(WebView)에는 navigator.share가 없어 웹(app/app-share.js)이 이 다리로 넘긴다. 안드로이드 API 없이 JVM 시험으로 고정하는 규칙만 둔다.
  *
  * 다리(KPTUAppShell, 허용 Origin 최상위 화면만):
- * - out:hello                               → out:state:{"v":1}        (이 판이 공유 창 길을 안다)
+ * - out:hello                               → out:state:{"v":2}        (이 판이 공유 창 길을 안다. v2 = 아래 out:text도 안다 — 0.5.38+)
  * - out:start:{"count":n}                   → out:ack:{"ok","step":"start","error"}  한 번 공유할 묶음 시작(앞 묶음은 버림)
  * - out:phone:<번호>                        → out:ack step phone       폰 사진·동영상: 그 사진 파일 그대로(MediaStore content URI)
  * - out:begin:{"name","mime","size"}        → out:ack step begin       원드라이브·구글 드라이브: 웹이 이미 받은 그림 바이트
@@ -13,6 +13,7 @@ package kr.or.kptu.work
  * - out:go                                  → out:sent:{"ok","error"}  공유 창을 띄웠음(ok) 또는 none·noapp·failed
  * - out:clip                                                            PHOTO-꾹누르기메뉴(S49-18): out:go 대신. 받은 그림 한 장을 안드로이드 클립보드에 그림으로 넣음 → out:sent:{"ok","error"}
  * - out:cancel                                                          받다 만 묶음 버림
+ * - out:text:{"title","text"}               → out:sent:{"ok","error"}  S73-138 글자 공유(기사 제목+주소·노트 본문): 묶음 없이 바로 text/plain 공유 창(0.5.38+)
  * 파일 경로는 앱 밖으로 내보내지 않는다(content URI + 읽기 허락만). 사진 이름·내용은 로그에 쓰지 않는다.
  */
 object ShareOutRules {
@@ -21,7 +22,10 @@ object ShareOutRules {
     const val TOTAL_MAX = 200L * 1024 * 1024
     /** 한 조각(base64 글자 수). 웹은 384KB 바이트씩 보낸다(base64 512KB). */
     const val PART_MAX = 700_000
-    const val STATE = "out:state:{\"v\":1}"
+    const val STATE = "out:state:{\"v\":2}"
+    /** 글자 공유 한 번의 글자 수 한도(제목·본문). 넘으면 거절(웹이 먼저 자른다). */
+    const val TEXT_MAX = 100_000
+    const val TITLE_MAX = 300
     const val SEND = "android.intent.action.SEND"
     const val SEND_MULTIPLE = "android.intent.action.SEND_MULTIPLE"
 
@@ -35,6 +39,7 @@ object ShareOutRules {
         object Go : Message()
         object Clip : Message()
         object Cancel : Message()
+        data class Text(val title: String, val text: String) : Message()
     }
 
     private val NUMBER = Regex("^[0-9]{1,18}$")
@@ -53,6 +58,7 @@ object ShareOutRules {
             data == "out:go" -> Message.Go
             data == "out:clip" -> Message.Clip
             data == "out:cancel" -> Message.Cancel
+            data.startsWith("out:text:") -> text(data.substring("out:text:".length))
             else -> null
         }
     }
@@ -62,6 +68,14 @@ object ShareOutRules {
         val o = try { MiniJson.obj(MiniJson.parse(raw)) } catch (_: Exception) { null } ?: return null
         val n = MiniJson.num(o["count"])?.takeIf { it == Math.floor(it) }?.toInt() ?: return null
         return if (n in 1..MAX_FILES) Message.Start(n) else null
+    }
+
+    /** S73-138: 글자 공유. 본문은 비면 안 되고 TEXT_MAX까지, 제목은 한 줄로 TITLE_MAX까지(제어 글자 없앰). */
+    private fun text(raw: String): Message.Text? {
+        val o = try { MiniJson.obj(MiniJson.parse(raw)) } catch (_: Exception) { null } ?: return null
+        val text = MiniJson.str(o["text"])?.takeIf { it.isNotBlank() && it.length <= TEXT_MAX } ?: return null
+        val title = (MiniJson.str(o["title"]) ?: "").filter { !it.isISOControl() }.trim().take(TITLE_MAX)
+        return Message.Text(title, text)
     }
 
     private fun begin(raw: String): Message.Begin? {

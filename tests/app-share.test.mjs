@@ -10,16 +10,16 @@ const ANDROID = 'Mozilla/5.0 (Linux; Android 14; wv) Chrome/141.0 Mobile Safari/
 const jpg = (n = 5) => new Blob([new Uint8Array(n).fill(65)], {type: 'image/jpeg'});
 
 // 지어낸 앱: know=false면 옛 앱(out:hello에 답하지 않음). fail = 그 걸음에서 거절.
-function fakeApp({know = true, ua = ANDROID, fail = '', silent = ''} = {}) {
+function fakeApp({know = true, ua = ANDROID, fail = '', silent = '', v = 1} = {}) {
   const sent = [], listeners = [];
   const say = data => setTimeout(() => listeners.forEach(fn => fn({data})), 0);
   const bridge = {
     postMessage(m) {
       m = String(m); sent.push(m.startsWith('out:part:') ? 'out:part' : m);
       if (!m.startsWith('out:') || !know) return;
-      const step = m === 'out:go' ? 'sent' : m === 'out:hello' ? 'hello' : m.slice(4).split(':')[0];
+      const step = m === 'out:go' || m.startsWith('out:text:') ? 'sent' : m === 'out:hello' ? 'hello' : m.slice(4).split(':')[0];
       if (step === silent) return;
-      if (step === 'hello') return say('out:state:{"v":1}');
+      if (step === 'hello') return say(`out:state:{"v":${v}}`);
       if (step === 'cancel') return;
       const ok = step !== fail;
       if (step === 'sent') return say(`out:sent:{"ok":${ok},"error":"${ok ? '' : 'noapp'}"}`);
@@ -161,4 +161,23 @@ test('자료실 [공유]는 폰 앱 다리가 있으면 보인다(files.js)', ()
   assert.match(src, /import \{appShare, docMimeOf, OUT_FILE_MAX\} from '\.\/app-share\.js'/);
   assert.match(src, /appShare\(\)\.known\(\)/);
   assert.match(src, /shareViaApp\(r\)/);
+});
+
+// S73-138 글자 공유: 앱 0.5.38+(out:state v2)만 out:text → 안드로이드 공유 창. v1 앱·다리 없는 곳은 'failed'(부르는 쪽이 복사).
+test('글자 공유: v2 앱은 out:text 한 번(제목 한 줄·본문), v1 앱·빈 글은 보내지 않음', async () => {
+  const two = fakeApp({v: 2});
+  const app = createAppShare(two.win, {helloMs: 50, stepMs: 200});
+  assert.equal(await app.ready(), true);
+  assert.equal(app.textKnown(), true);
+  assert.equal(await app.text({title: ' 가상\n기사 ', text: '가상 기사\nhttps://example.com/a'}), 'shared');
+  assert.deepEqual(two.sent, ['out:hello', 'out:text:{"title":"가상 기사","text":"가상 기사\\nhttps://example.com/a"}']);
+  assert.equal(await app.text({title: 't', text: '   '}), 'failed');
+  assert.equal(two.sent.length, 2);
+  const one = fakeApp({v: 1});
+  const old = createAppShare(one.win, {helloMs: 50, stepMs: 200});
+  assert.equal(await old.ready(), true);
+  assert.equal(old.textKnown(), false);
+  assert.equal(await old.text({title: 't', text: 'x'}), 'failed');
+  assert.deepEqual(one.sent, ['out:hello']);
+  assert.equal(createAppShare({navigator: {userAgent: 'Mozilla/5.0'}}).textKnown(), false);
 });
