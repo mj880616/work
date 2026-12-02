@@ -259,17 +259,22 @@ class PhotoWordsTest {
     // ── 작업 조건·설정 줄 ──
 
     @Test
-    fun runsOnlyWhileChargingIdleAndBatteryOk() {
+    fun runsAnytimeWhenBatteryOkWithoutChargingOrIdle() {
         val c = PhotoWordsRules.CONDITIONS
-        assertTrue(c.charging)
-        assertTrue(c.idle)
         assertTrue(c.batteryNotLow)
         assertTrue(c.network)
         assertEquals(6L, c.periodHours)
-        // PhotoWords.kt가 이 값대로 조건을 건다.
+        // 한 번에 몰리지 않게: 한 번 실행 상한은 그대로.
+        assertEquals(300, PhotoWordsRules.PER_RUN)
+        assertEquals(8 * 60 * 1000L, PhotoWordsRules.RUN_MS)
+        // PhotoWords.kt가 이 값대로 조건을 건다. 충전·기기 쉼 조건은 걸지 않는다(사용자 결정 2026-12-02).
         val src = File("src/main/java/kr/or/kptu/work/PhotoWords.kt").readText()
-        for (s in listOf("setRequiresCharging(c.charging)", "setRequiresDeviceIdle(c.idle)", "setRequiresBatteryNotLow(c.batteryNotLow)", "ExistingPeriodicWorkPolicy.KEEP")) {
+        for (s in listOf("setRequiresBatteryNotLow(c.batteryNotLow)", "ExistingPeriodicWorkPolicy.UPDATE")) {
             assertTrue(s, src.contains(s))
+        }
+        // 이미 걸린 옛 작업(충전·쉼 조건)도 새 조건으로 바뀌어야 하므로 KEEP 금지.
+        for (s in listOf("setRequiresCharging", "setRequiresDeviceIdle", "ExistingPeriodicWorkPolicy.KEEP")) {
+            assertFalse(s, src.contains(s))
         }
         // 기본 켬(사용자 결정), 원본 대신 작은 그림, 인식 결과를 로그에 남기지 않음.
         assertTrue(src.contains("getBoolean(KEY_ON, true)"))

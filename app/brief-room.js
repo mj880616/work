@@ -54,6 +54,7 @@ import {nextSort,headCellHtml,sortSelectHtml,parseSortValue,bindHeadSort} from '
 import {viewPrefs} from './view-prefs.js';
 import {SPLIT_QUERY} from './screen-width.mjs';
 import {mountSplitResize} from './split-resize.js';
+import {mountColResize,gripHtml} from './col-resize.js';
 import {followPane} from './follow-pane.js';
 import {openFolderSheet} from './folder-dest-sheet.js';
 import {askText} from './small-notice.js';
@@ -71,7 +72,7 @@ const btn=(cls,text,data)=>{const b=el('button',cls,text);b.type='button';for(co
 
 function install(){
   if(document.getElementById('briefView'))return;
-  document.getElementById('appView')?.insertAdjacentHTML('beforeend','<section id="briefView" class="view-panel hidden" aria-label="브리핑 룸"><div class="br-wrap"><div class="br-list" data-br-list></div><div class="br-detail" data-br-detail hidden></div></div></section>');
+  document.getElementById('appView')?.insertAdjacentHTML('beforeend','<section id="briefView" class="view-panel hidden" aria-label="브리핑 룸"><div class="br-wrap"><div class="br-list" id="brList" data-br-list></div><div class="br-detail" data-br-detail hidden></div></div></section>');
 }
 
 const state={folderId:null,docs:[],folderDocs:new Set(),allFolders:[],sub:[],itemFolder:new Map(),xopen:new Set(),sort:null,dragging:null,picked:new Set(),pickedWs:'',briefs:new Map(),open:null,loading:false,failed:false,timer:null,asked:new Set(),busy:false,
@@ -179,8 +180,10 @@ function fileRow(row,depth){
   const nm=el('span','fx-nm'),name=el('span','fx-name br-nm',docName(d));name.title=docName(d);nm.append(name);
   const day=dayText(d.created_at),size=sizeOf(d),kind=kindText(d);
   if(pick.active){const c=el('input','br-pick');c.type='checkbox';c.dataset.brPick=d.id;c.checked=pick.has(d.id);c.setAttribute('aria-label','선택: '+docName(d));r.append(c)}
-  const st=stateNode(row);
-  r.append(ico,nm,el('span','fx-day',day),el('span','fx-size',size),el('span','fx-kind',kind),st,el('span','fx-sub',[day,size,kind].filter(Boolean).join(' · ')));
+  // S73-123: 상태(받기 단추·만드는 중·못 만듦)는 이름 칸 끝에 둔다 — 줄마다 폭이 다른 칸이 따로 있으면 줄마다 이름·날짜 칸 자리가 달라져
+  // 머리 칸 너비 손잡이(col-resize.js)와 줄 칸이 어긋나고, 못 만든 줄이 이름 칸을 '…'로 밀었다. 폰은 CSS가 이름 칸을 풀어(display:contents) 오른쪽 칸 그대로.
+  nm.append(stateNode(row));
+  r.append(ico,nm,el('span','fx-day',day),el('span','fx-size',size),el('span','fx-kind',kind),el('span','fx-sub',[day,size,kind].filter(Boolean).join(' · ')));
   return r;
 }
 const html=h=>{const t=document.createElement('template');t.innerHTML=h;return t.content.firstElementChild};
@@ -194,9 +197,21 @@ function folderRow(t){
     more:{attrs:{'data-br-fmore':t.id},label:`폴더 메뉴: ${name}`}}));
   return node;
 }
+// S73-123(사용자 요청 "브리핑룸 여기도 폭조절 가능하게"): 머리 칸 경계를 끌어 칸 너비를 바꾼다 — [파일] 목록과 같은 공용 부품(col-resize.js),
+// 손잡이 자리도 [파일]과 같다(이름·넣은 날·크기 오른쪽 금, 맨 끝 종류는 없음). 너비는 서버 view_prefs.col_widths.brief에 화면 종류별로(기기 저장 없음).
+// 칸은 변수 하나씩(--br-w-*)이고 이름 칸 기본은 남는 자리 전부(brief-room.css). 손잡이 누름은 정렬로 번지지 않는다(공용 부품이 막음).
+const COL_VARS={name:'--br-w-name',day:'--br-w-day',size:'--br-w-size'};
+const HEAD_COLS=[['name','name'],['modified','day'],['size','size'],['kind','']];
 function listHead(){
   const cur=sortNow();
-  return html(`<div class="fx-head br-fhead" role="row" aria-label="정렬 머리"><span aria-hidden="true"></span>${['name','modified','size','kind'].map(key=>headCellHtml({key,label:BRIEF_SORT_NAME[key],cur})).join('')}<span aria-hidden="true"></span></div>`);
+  return html(`<div class="fx-head br-fhead" role="row" aria-label="정렬 머리"><span aria-hidden="true"></span>${HEAD_COLS.map(([key,grip])=>headCellHtml({key,label:BRIEF_SORT_NAME[key],cur,extra:grip?gripHtml(grip,BRIEF_SORT_NAME[key]):''})).join('')}</div>`);
+}
+// 두 번 누르기 = 그 칸 글자 길이에 맞춤: 이름 칸은 이름(잘려 있어 scrollWidth)·상태를 더한 길이, 다른 칸은 글자 길이.
+const COL_CELL={name:'.fx-nm',day:'.fx-day',size:'.fx-size'};
+const cellFit=c=>c.matches('.fx-nm')?[...c.children].reduce((w,k,i)=>w+(i?6:0)+(k.classList.contains('fx-name')?k.scrollWidth:k.getBoundingClientRect().width),0):c.scrollWidth;
+function mountWidths(box){
+  mountColResize({host:box,name:'brief',vars:COL_VARS,labels:{name:BRIEF_SORT_NAME.name,day:BRIEF_SORT_NAME.modified,size:BRIEF_SORT_NAME.size},
+    fit:key=>Math.ceil(Math.max(0,...[...box.querySelectorAll(`.br-rows>.br-row ${COL_CELL[key]}`)].map(cellFit)))});
 }
 // S71-30 BRIEF-머리한줄(명진 11/26 17:38 "여기에 파일을 놓아듀 돼요 이 안내멘트 삭제"): 화면 안 머리 줄([자료실에서 선택][자료 넣기][−|+])과
 // 점선 놓기 안내 줄은 없다. 머리 단추는 맨 위 줄 단추 상자(screen-find.js toolsBox — 폰·폴드 '브리핑 룸 · 찾기' 오른쪽, PC 상단 줄 검색 칸 오른쪽)의
@@ -227,6 +242,7 @@ function drawList(){
   if(split())parts.push(listHead());
   const host=rowsHost();host.replaceChildren(list);parts.push(host);
   box.replaceChildren(...parts);
+  mountWidths(box);
   paintTextSize(box);
   bindHeadSort(box,key=>{state.sort=nextSort(sortNow(),key);viewPrefs.setBriefSort?.(state.sort);drawList()});
 }
@@ -486,9 +502,11 @@ let followed='';
 function mountSplit(){
   const wrap=view()?.querySelector('.br-wrap');if(!wrap)return;
   mountSplitResize({container:wrap,name:'brief',label:'목록과 브리핑 칸 폭 조절',query:SPLIT_QUERY,columns:[
-    {el:()=>wrap.querySelector('[data-br-list]'),varName:'--ds-split-list',minVar:'--ds-split-list-min',minFallback:240,share:2},
+    {el:()=>wrap.querySelector('[data-br-list]'),varName:'--ds-split-list',minVar:'--ds-split-list-min',minFallback:240,share:2,id:'brList'},
     {el:()=>wrap.querySelector('[data-br-detail]'),varName:'--ds-split-detail',minVar:'--ds-split-detail-min',minFallback:320,share:3},
-  ],active:()=>split()&&!!view()?.classList.contains('br-split')&&!view()?.classList.contains('hidden')});
+  ],active:()=>split()&&!!view()?.classList.contains('br-split')&&!view()?.classList.contains('hidden'),
+  // S73-123(사용자 "저 목록 사이드바 접었다 펼수있게 해줘"): 왼쪽 목록 칸 접기 — 공용 부품의 칸 접기(단추는 맨 위 줄 단추 상자 맨 앞, 서버 view_prefs.split_shut.brief).
+  fold:{at:()=>tools,label:'목록 칸'}});
   const box=wrap.querySelector('[data-br-detail]');
   // FOLLOW-높이재는때: 오른쪽 칸 높이를 재기 전에 맨 위 단추 상자(PC는 화면 안 첫 줄 자리)를 최종으로 — 뒤에 첫 줄이 생겨 칸이 40px 밀리지 않게.
   if(split()&&box&&!box.hidden){settleScreenFind();followPane(box,{narrow:!wide(),reset:followed!==state.open});followed=state.open||''}

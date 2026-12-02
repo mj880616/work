@@ -30,7 +30,7 @@ test('wordsState는 앱이 보낸 상태 글만 읽는다(켬·준비·장수)',
 });
 
 test('줄 글: 진행 숫자·다 됨·꺼짐·로그인·사진 접근', () => {
-  assert.equal(wordsDesc({on: true, ready: 'ok', done: 1240, total: 5600}), '1,240 / 5,600장 찾는 말 만듦 · 충전 중에 천천히');
+  assert.equal(wordsDesc({on: true, ready: 'ok', done: 1240, total: 5600}), '1,240 / 5,600장 찾는 말 만듦 · 천천히 이어서');
   assert.match(wordsDesc({on: true, ready: 'ok', done: 5, total: 5}), /^5장 모두 찾는 말 만듦/);
   assert.match(wordsDesc({on: false, ready: 'ok', done: 0, total: 5}), /^꺼짐/);
   assert.match(wordsDesc({on: true, ready: 'signin', done: 0, total: 0}), /폰 위젯 로그인/);
