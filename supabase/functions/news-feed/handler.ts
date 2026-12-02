@@ -937,7 +937,7 @@ export async function dailyRoom(db: Db, source: NewsSource, daily: number, nowMs
   }
 }
 
-// 확정한 관심 주제(app_now_interests state=confirmed)의 주제 글자: 언론 거르기 낱말로만 쓴다(저장·로그에 남기지 않음 — 건수도 남기지 않음).
+// 확정한 관심 주제(app_now_interests state=confirmed, place=read·side=like)의 주제 글자: 언론 거르기 낱말로만 쓴다(저장·로그에 남기지 않음 — 건수도 남기지 않음).
 async function rankWordsOf(db: Db, wordsByWs: Map<string, string[]>, ws: string[], log: FeedLog): Promise<string[]> {
   return [...new Set([...[...wordsByWs.values()].flat(), ...await confirmedInterests(db, ws, log)])];
 }
@@ -997,7 +997,8 @@ export async function fillRanks(db: Db, nowMs: number, startMs: number, clock: (
 async function confirmedInterests(db: Db, ws: string[], log: FeedLog): Promise<string[]> {
   if (!ws.length) return [];
   try {
-    const rows = await db.get(`app_now_interests?state=eq.confirmed&workspace_id=in.(${ws.join(",")})&select=topic&limit=500`);
+    // READ-추천 ①: 읽기 곳의 관심 줄만(제외 키워드·다른 곳 규칙은 언론 거르기 낱말이 아니다).
+    const rows = await db.get(`app_now_interests?state=eq.confirmed&place=eq.read&side=eq.like&workspace_id=in.(${ws.join(",")})&select=topic&limit=500`);
     return rows.map((r) => r.topic).filter((t): t is string => typeof t === "string" && !!t.trim());
   } catch { log("interests_failed"); return []; }
 }

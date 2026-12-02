@@ -1,6 +1,6 @@
 begin;
--- 20261201150000_profile_view_prefs_split_shut의 짝 되돌리기. 화면 기억 검사를 split_shut 칸이 없는 20261130130000 profile_view_prefs_theme_earthy 모양(같은 규칙)으로
--- 되돌리고 이번 기록 1행만 지운다. 어떤 프로필이라도 split_shut(접어 둔 두 칸 화면 이름)이 저장돼 있으면 멈춘다
+-- 20261201170100_profile_view_prefs_rec_size의 짝 되돌리기. 화면 기억 검사를 rec_size 칸이 없는 20261130130000 profile_view_prefs_theme_earthy 모양(같은 규칙)으로
+-- 되돌리고 이번 기록 1행만 지운다. 어떤 프로필이라도 rec_size가 저장돼 있으면 멈춘다
 -- (값을 지워서 통과시키지 않는다 — 먼저 화면 PR을 이전 판으로 되돌리고, 남은 값을 어떻게 할지 정한 뒤 다시 계획한다). 표 권한·정책·함수·다른 칸에는 손대지 않는다.
 set local lock_timeout = '5s';
 set local statement_timeout = '60s';
@@ -8,11 +8,11 @@ lock table public.app_profiles in access exclusive mode;
 do $$
 begin
   if (select count(*) from supabase_migrations.schema_migrations
-      where version = '20261201150000' and name = 'profile_view_prefs_split_shut') <> 1 then
-    raise exception 'PROFILE_VIEW_PREFS_SPLIT_SHUT_ROLLBACK_BLOCKED: migration record differs';
+      where version = '20261201170100' and name = 'profile_view_prefs_rec_size') <> 1 then
+    raise exception 'PROFILE_VIEW_PREFS_REC_SIZE_ROLLBACK_BLOCKED: migration record differs';
   end if;
-  if exists (select 1 from public.app_profiles where view_prefs ? 'split_shut') then
-    raise exception 'PROFILE_VIEW_PREFS_SPLIT_SHUT_ROLLBACK_BLOCKED: split_shut saved; decide it first';
+  if exists (select 1 from public.app_profiles where view_prefs ? 'rec_size') then
+    raise exception 'PROFILE_VIEW_PREFS_REC_SIZE_ROLLBACK_BLOCKED: rec_size saved; decide it first';
   end if;
 end
 $$;
@@ -314,5 +314,5 @@ alter table public.app_profiles
               else not jsonb_path_exists(view_prefs, 'strict $.note_open.*[*] ? (@.type() != "string" || !(@ like_regex "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"))') end
     end
   );
-delete from supabase_migrations.schema_migrations where version = '20261201150000' and name = 'profile_view_prefs_split_shut';
+delete from supabase_migrations.schema_migrations where version = '20261201170100' and name = 'profile_view_prefs_rec_size';
 commit;

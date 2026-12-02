@@ -23,6 +23,7 @@ import { askBox, dragAsk, askTextSpot } from './helpers/confirm-drag.mjs';
 import { treeEnter } from './helpers/tree-enter.mjs';
 import { dragPastEdge } from './helpers/drag-edge.mjs';
 import { phoneFolder } from './helpers/files-server.mjs';
+import { openRowMenuOn } from './helpers/finger.mjs'; // S73-137: 손가락 기기는 줄 ⋯, 마우스 기기는 그 줄 우클릭(C11)
 // STD-기본동작(docs/design/standard-interactions.md): 윈도우 탐색기·구글 드라이브·노션에서 당연한 기본 동작을 화면마다 같은 시험으로 반복 확인한다.
 // 기준표 항목 ID(K4·D4·S6·Z3…)를 시험 이름 앞에 붙인다. 새 목록·나무 화면이 생기면 아래 SCREENS 표에 한 줄 더한다.
 // 이름은 모두 지어낸 것이다. 서버 쓰기는 없다(가짜 서버).
@@ -1598,7 +1599,7 @@ test('D 파일 한 칸 PC 1280: 여러 줄 고르고 끌어 왼쪽 나무 폴더
 async function libraryConfirm(page) {
   const r = await bootLibrary(page, 1280, { folders: [libFolder('fa', 'top-a', { name: '가상 폴더 A' })], items: [] });
   await expandLibraryTree(page);
-  await page.locator('#documentList details[data-lu-node="f:fa"] > summary [data-lu-node-menu]').click();
+  await openRowMenuOn(page.locator('#documentList details[data-lu-node="f:fa"] > summary'), '[data-lu-node-menu]'); // S73-137: 마우스 PC는 머리 줄 우클릭
   await page.locator('#luFolderMenu').getByRole('button', { name: '폴더 삭제', exact: true }).click();
   return { errors: r.errors, writes: () => r.s.writes.length };
 }

@@ -3,6 +3,7 @@ import {mkdirSync} from 'node:fs';
 import {revealLibraryRow} from './helpers/library-tree.mjs';
 import {bootLibrary,libDoc,libFolder,menuButton,press} from './helpers/library-folder-server.mjs';
 import {folderSheet} from './helpers/folder-sheet.mjs';
+import { openRowMenuOn } from './helpers/finger.mjs'; // S73-137: 손가락 기기는 줄 ⋯, 마우스 기기는 그 줄 우클릭(C11)
 // S60-27 LIB-나누기메뉴모양: 받는 폴더 메뉴의 [폴더로 나누기](③ 글자 버튼 row-act)가 다른 메뉴 줄과 같은 모양(메뉴 안 row-act는 메뉴 줄 공용 모양).
 // S60-27 LIB-추천넣기안열기: 폴더 밖 자료의 점선 추천 '📁 ○○?'으로 넣을 때 받는 폴더를 펼치지 않고 화면 자리를 그대로 둔다
 // (되돌리기·Ctrl+Z는 그대로). 가짜 서버·지어낸 이름만. MENU_SHOTS에 폴더를 주면 PR 사진을 남긴다.
@@ -94,7 +95,7 @@ test.describe('점선 추천으로 넣기 PC 1280',()=>{
     const {s,errors}=await bootLibrary(page,1280,{folders:FOLDERS,items:ITEMS,docs:DOCS,group:'폴더',init:{viewPrefs:{library_two:false}}});
     await expect(page.locator(`#documentList > [data-lu-document="${O4}"]`)).toBeVisible();
     expect(await recvOpen(page)).toBe(false);
-    await page.locator(`[data-lu-menu="${O4}"]`).click();
+    await openRowMenuOn(page.locator(`[data-lu-document="${O4}"]`).first(),'[data-lu-menu]');
     await page.locator(`#luMorePanel [data-lu-move-open="${O4}"]`).click();
     // S69-62: [파일] '옮길 곳' 창과 같은 창 — 고르고 [여기에 옮기기].
     await folderSheet(page).locator(`.fx-dest-tree [data-fx-dest-pick="${RECV}"]`).click();

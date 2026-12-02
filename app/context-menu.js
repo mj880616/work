@@ -20,7 +20,8 @@ const WIDE = window.matchMedia('(min-width:761px)');
 const EDITABLE = 'input:not(.lu-pick),textarea,select,[contenteditable=""],[contenteditable="true"],[contenteditable="plaintext-only"]';
 // A card is the smallest block around the pressed spot that holds exactly one ⋯; the climb never passes a screen, a dialog or
 // the page, and gives up once the block holds more than one ⋯ (a list of cards, not a card) unless one of them is area-marked.
-const STOP = '.view-panel,.modal,[role="dialog"],main,body,html';
+// .shell(앱 틀)도 카드가 아니다 — S73-137: 마우스 기기에서 줄 ⋯가 빠지면 틀 안에 ⋯가 하나만 남아(화면 머리 ⋯) 틀 빈 곳 우클릭이 그것을 누르던 것.
+const STOP = '.view-panel,.modal,[role="dialog"],main,.shell,body,html';
 const AREA = '[data-ctx="area"]';
 const MAX_DEPTH = 10;
 // Page-level ⋯ buttons that belong to a toolbar, not to a card.

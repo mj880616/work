@@ -2,6 +2,7 @@ import { test, expect } from '@playwright/test';
 import { mkdirSync } from 'node:fs';
 import { start, openFiles, enterRow } from './helpers/files-server.mjs';
 import { installViewPrefsServer } from './helpers/view-prefs-server.mjs';
+import { openRowMenuOn } from './helpers/finger.mjs'; // S73-137: 손가락 기기는 줄 ⋯, 마우스 기기는 그 줄 우클릭(C11)
 // S50-27 FILES-내PC드라이브 ②(시안 A, 명진 결정 11/05): 윈도우 PC 브라우저에서 바구니 PC 앱 문(127.0.0.1:47620~47622)이 답하면
 // 나무 맨 끝 뿌리 '내 PC'(원드라이브·구글 드라이브 다음 줄) → 드라이브 → 폴더 목록 → 미리보기 [이 PC에서 열기][탐색기에서 위치].
 // 두 칸이면 칸마다 '내 PC'를 고른다(왼쪽 내 PC · 오른쪽 원드라이브). 이 단계는 보기·열기만. 문이 답하지 않으면 '내 PC · 꺼짐' 흐린 줄 + 켜는 법.
@@ -392,7 +393,7 @@ test.describe('윈도우 PC 1440 · 내 PC 폴더 고정(S52-41 ④)', () => {
     await tree(page).locator('[data-fx-go="pc"][data-fx-id=""]').click();
     await enterRow(page, list(page).locator(at('data-fx-row', 'pc:C:\\')));
     const row = tree(page).locator(at('data-fx-fold', 'pc:C:\\문서'));
-    await row.locator('[data-fx-tmenu]').click();
+    await openRowMenuOn(row, '[data-fx-tmenu]');
     await page.locator('[data-row-item="pin"]').first().click();
     await expect.poll(() => st.pins).toEqual(['C:\\문서']);
     const pin = tree(page).locator('[data-fx-box="pins"] .fx-pin');
@@ -405,7 +406,7 @@ test.describe('윈도우 PC 1440 · 내 PC 폴더 고정(S52-41 ④)', () => {
     expect(JSON.stringify(server.calls)).not.toContain('C:\\\\');
     expect(JSON.stringify(server.prefCalls || [])).not.toContain('C:');
     // 고정 풀기도 그 PC에만.
-    await tree(page).locator('[data-fx-box="pins"] [data-fx-pin-menu]').click();
+    await openRowMenuOn(tree(page).locator('[data-fx-box="pins"] .fx-pin .ft-row').first(), '[data-fx-pin-menu]');
     await page.locator('[data-row-item="unpin"]').first().click();
     await expect.poll(() => st.pins).toEqual([]);
     await expect(tree(page).locator('[data-fx-box="pins"]')).toHaveCount(0);

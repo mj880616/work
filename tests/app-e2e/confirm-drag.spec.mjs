@@ -9,6 +9,7 @@ import {libraryNode,libraryNodeHead,libraryTopMenu} from './helpers/library-tree
 import {openHome} from './helpers/home-entry.mjs';
 import {chooseBasketKind} from './helpers/basket-kind.mjs';
 import {askBox,dragAsk,askTextSpot} from './helpers/confirm-drag.mjs';
+import { openRowMenuOn } from './helpers/finger.mjs'; // S73-137: 손가락 기기는 줄 ⋯, 마우스 기기는 그 줄 우클릭(C11)
 
 const SB='https://xmlkxfjeagycwttklxjw.supabase.co';
 const eq=(url,k)=>String(url.searchParams.get(k)||'').replace(/^eq\./,'');
@@ -43,7 +44,7 @@ async function bootLibrary(page){
 }
 const box=askBox,dragFrom=dragAsk,textSpot=askTextSpot;
 const openFolderDelete=async(page,id)=>{
-  await libraryNodeHead(page,'f:'+id).locator('[data-lu-node-menu]').click();
+  await openRowMenuOn(libraryNodeHead(page,'f:'+id),'[data-lu-node-menu]');
   await page.locator('#luFolderMenu').getByRole('button',{name:'폴더 삭제',exact:true}).click();
   const ask=page.locator('.kptu-ask');await expect(ask).toBeVisible();await expect(ask).toContainText('폴더를 휴지통으로 옮길까요?');
   return ask;

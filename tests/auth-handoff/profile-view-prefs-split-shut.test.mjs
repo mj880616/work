@@ -1,7 +1,7 @@
 // Fresh local PostgreSQL only. No Supabase or production credentials. All data synthetic.
-// UI-칸접기(S73-123, 20261201150000_profile_view_prefs_split_shut): app_profiles_view_prefs_check accepts one more key —
+// UI-칸접기(S73-123, 20261202020000_profile_view_prefs_split_shut): app_profiles_view_prefs_check accepts one more key —
 // split_shut = 접어 둔 두 칸 화면 이름 배열(이름은 split_ratio와 같은 17개, 1~17개) — through the approved DB workflow runner.
-// - 다른 칸 규칙 그대로(앞 판 profile_view_prefs_theme_earthy의 일흔 칸·새 색 이름을 그대로 받고, 전에 거절하던 값은 계속 거절).
+// - 다른 칸 규칙 그대로(앞 판 profile_view_prefs_rec_size의 칸·새 색 이름을 그대로 받고, 전에 거절하던 값은 계속 거절).
 // - 권한 그대로: 프로필은 내 행만, anon은 못 읽는다. 표 권한·정책 수 그대로.
 // - 승인형 workflow의 plan·dry-run·apply가 통과하고, rollback은 split_shut이 저장돼 있으면 멈춘 뒤 비우면 앞 판 검사와 글자 그대로 같은 모양으로 돌아간다.
 import test from 'node:test';
@@ -17,7 +17,7 @@ import {trackPool,closePool} from './pg-close.mjs';
 import {fixture,OWNER,STRANGER,WS_A,WS_B} from './basket4-fixture.mjs';
 import {prepareMigration} from '../../scripts/ops/db-migration-plan.mjs';
 import {runMigrationPlan} from '../../scripts/ops/db-migration-run.mjs';
-const version='20261201150000',name='profile_view_prefs_split_shut',stem=version+'_'+name;
+const version='20261202020000',name='profile_view_prefs_split_shut',stem=version+'_'+name;
 const read=path=>readFile(new URL('../../'+path,import.meta.url),'utf8');
 const root=new URL('../../',import.meta.url).pathname;
 const OUTSIDER='20000000-0000-4000-8000-000000000003';
@@ -112,7 +112,8 @@ const BRIEF_LENS='20261128130100_profile_view_prefs_brief_lens'; // BRIEF-품질
 const SHARE_FOLDER='20261128190000_profile_view_prefs_share_folder'; // SHARE-노트로
 const PICK_TONE='20261128230000_profile_view_prefs_pick_tone'; // VIEW-탭거르기통일
 const NOTE_OPEN='20261130110000_profile_view_prefs_note_open'; // NOTE-펼침기억(#3400)
-const THEME_EARTHY='20261130130000_profile_view_prefs_theme_earthy'; // THEME-흙빛·탭색 — 이 migration이 그 뒤로 줄 섬
+const THEME_EARTHY='20261130130000_profile_view_prefs_theme_earthy'; // THEME-흙빛·탭색
+const REC_SIZE='20261201170100_profile_view_prefs_rec_size'; // READ-추천 ① — 이 migration이 그 뒤로 줄 섬
 
 test('view prefs split shut: plan, dry-run, apply, own-row writes, CHECK and guarded rollback',{timeout:200000},async t=>{
  const directory=await mkdtemp(join(tmpdir(),'view-prefs-split-shut-pg-')),sock=createServer();await new Promise(r=>sock.listen(0,'127.0.0.1',r));const port=sock.address().port;await new Promise(r=>sock.close(r));
@@ -149,11 +150,12 @@ test('view prefs split shut: plan, dry-run, apply, own-row writes, CHECK and gua
   ALL_OLD.share_folder='0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d';
   ALL_OLD.pick_tone='sage';
   ALL_OLD.note_open={tree:['0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d']};
+  ALL_OLD.rec_size=12;
   const SCREENS=['tasks','projects','team','reports','telegram','calls','refs','reports3','photos','arsenal','notes','noteboard','now','files','library','reading','brief'];
   const RANGE={split_shut:['brief']};
   const GOOD=[RANGE,{split_shut:['brief','files']},{split_shut:SCREENS},{...ALL_OLD,theme:'mocha',pick_tone:'army',split_shut:['brief']}];
   const BAD=[{split_shut:[]},{split_shut:'brief'},{split_shut:{brief:true}},{split_shut:['Brief']},{split_shut:['briefs']},{split_shut:['']},{split_shut:[1]},{split_shut:[null]},{split_shut:true},{split_shut:null},{split_shut:[...SCREENS,'brief']}];
-  await t.test('guard: stops without changes when the theme earthy step is not recorded',async()=>{
+  await t.test('guard: stops without changes when the rec size step is not recorded',async()=>{
    await guardFails(/PROFILE_VIEW_PREFS_SPLIT_SHUT_PREREQUISITE_CHANGED/);
    await pool.query(await read('supabase/migrations/'+NEWS_PREFS+'.sql'));
    await pool.query(await read('supabase/migrations/'+FILES_LOOK+'.sql'));
@@ -209,6 +211,8 @@ test('view prefs split shut: plan, dry-run, apply, own-row writes, CHECK and gua
    await pool.query(await read('supabase/migrations/'+NOTE_OPEN+'.sql'));
    await guardFails(/PROFILE_VIEW_PREFS_SPLIT_SHUT_PREREQUISITE_CHANGED/);
    await pool.query(await read('supabase/migrations/'+THEME_EARTHY+'.sql'));
+   await guardFails(/PROFILE_VIEW_PREFS_SPLIT_SHUT_PREREQUISITE_CHANGED/);
+   await pool.query(await read('supabase/migrations/'+REC_SIZE+'.sql'));
   });
   const prevDef=await checkDef();
   const before=(await pool.query(snapshot)).rows,beforeCheck=(await pool.query(precheck)).rows;
@@ -218,8 +222,8 @@ test('view prefs split shut: plan, dry-run, apply, own-row writes, CHECK and gua
    assert.equal(v['prerequisite recorded'],'예');assert.equal(v['new migration absent'],'예');
    assert.equal(v['view prefs check without split_shut'],'예');assert.equal(v['saved split_shut'],'0');
    await assert.rejects(write(OWNER,OWNER,RANGE),{code:'23514'});
-   assert.equal((await write(OWNER,OWNER,{theme:'mocha',pick_tone:'army'})).rowCount,1,'the previous step (theme earthy) is in place');
-   assert.equal(Object.keys(ALL_OLD).length,70,'all keys of the theme earthy check');
+   assert.equal((await write(OWNER,OWNER,{theme:'mocha',pick_tone:'army',rec_size:20})).rowCount,1,'the previous step (rec size) is in place');
+   assert.equal(Object.keys(ALL_OLD).length,71,'all keys of the rec size check');
    assert.equal((await write(OWNER,OWNER,ALL_OLD)).rowCount,1,'every previous key is accepted before');
    await write(OWNER,OWNER,null);
   });

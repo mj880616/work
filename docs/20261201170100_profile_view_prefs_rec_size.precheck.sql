@@ -1,12 +1,12 @@
 -- SELECT only. Aggregates and hashes; no profile text. Run before dry-run/apply (also the dry-run before/after comparison).
--- 적용 전 기대: 앞 단계(profile_view_prefs_theme_earthy) 기록 예 / 이번 기록 없음 예 / 화면 기억 검사에 note_open·mocha 등 앞선 칸·이름이 있고 split_shut 없음 예 / 저장된 split_shut 0 /
+-- 적용 전 기대: 앞 단계(profile_view_prefs_theme_earthy) 기록 예 / 이번 기록 없음 예 / 화면 기억 검사에 note_open·pick_tone 등 앞선 칸과 새 색 이름(mocha)이 있고 rec_size 없음 예 / 저장된 rec_size 0 /
 --   RLS 예 / anon 아니오 / 정책 2개 예. 그 밖의 해시·개수는 사후 확인과 같은 값이어야 한다(기록만).
 -- 이 값이 다르면 적용하지 않고 멈춘다(권한·정책을 넓히지 않는다).
 -- read_only 요청은 표 소유자가 아닌 역할로 돈다. pg_constraint·pg_get_constraintdef로 읽는다(information_schema 안 씀).
 -- expect: prerequisite recorded = 예
 -- expect: new migration absent = 예
--- expect: view prefs check without split_shut = 예
--- expect: saved split_shut = 0
+-- expect: view prefs check without rec_size = 예
+-- expect: saved rec size = 0
 -- expect: RLS enabled = 예
 -- expect: anon or public table privilege = 아니오
 -- expect: two owner policies = 예
@@ -19,10 +19,10 @@
 -- expect: triggers hash = 기록
 -- expect: indexes hash = 기록
 select 'prerequisite recorded' as item,case when (select count(*) from supabase_migrations.schema_migrations where version='20261130130000' and name='profile_view_prefs_theme_earthy')=1 then '예' else '아니오' end as value
-union all select 'new migration absent',case when not exists(select 1 from supabase_migrations.schema_migrations where version='20261201150000') then '예' else '아니오' end
-union all select 'view prefs check without split_shut',case when (select count(*) from pg_constraint where conrelid=to_regclass('public.app_profiles') and conname='app_profiles_view_prefs_check' and contype='c' and convalidated
-  and pg_get_constraintdef(oid) ~ 'row_size' and pg_get_constraintdef(oid) ~ 'recent_folded' and pg_get_constraintdef(oid) ~ 'files_look' and pg_get_constraintdef(oid) ~ 'news_font' and pg_get_constraintdef(oid) ~ 'photo_zoom' and pg_get_constraintdef(oid) ~ 'files_two' and pg_get_constraintdef(oid) ~ 'files_panes' and pg_get_constraintdef(oid) ~ 'box_shut' and pg_get_constraintdef(oid) ~ 'files_tree' and pg_get_constraintdef(oid) ~ 'files_pins' and pg_get_constraintdef(oid) ~ 'files_last' and pg_get_constraintdef(oid) ~ 'category_roles' and pg_get_constraintdef(oid) ~ 'org_row_order' and pg_get_constraintdef(oid) ~ 'library_two' and pg_get_constraintdef(oid) ~ 'biz_week_open' and pg_get_constraintdef(oid) ~ 'note_zoom' and pg_get_constraintdef(oid) ~ 'record_backup' and pg_get_constraintdef(oid) ~ 'home_off' and pg_get_constraintdef(oid) ~ 'xxl' and pg_get_constraintdef(oid) ~ 'drive_import_folder' and pg_get_constraintdef(oid) ~ 'files_sort' and pg_get_constraintdef(oid) ~ 'note_blocks' and pg_get_constraintdef(oid) ~ 'note_list_sort' and pg_get_constraintdef(oid) ~ '"reading"' and pg_get_constraintdef(oid) ~ 'files_prev_shut' and pg_get_constraintdef(oid) ~ 'brief_sort' and pg_get_constraintdef(oid) ~ '"brief"' and pg_get_constraintdef(oid) ~ 'note_board_bg' and pg_get_constraintdef(oid) ~ 'brief_lens' and pg_get_constraintdef(oid) ~ 'share_folder' and pg_get_constraintdef(oid) ~ 'pick_tone' and pg_get_constraintdef(oid) ~ 'note_open' and pg_get_constraintdef(oid) ~ 'mocha' and pg_get_constraintdef(oid) !~ 'split_shut' and pg_get_constraintdef(oid) ~ 'note_cols' and pg_get_constraintdef(oid) ~ '"library"')=1 then '예' else '아니오' end
-union all select 'saved split_shut',count(*)::text from public.app_profiles where view_prefs ? 'split_shut'
+union all select 'new migration absent',case when not exists(select 1 from supabase_migrations.schema_migrations where version='20261201170100') then '예' else '아니오' end
+union all select 'view prefs check without rec_size',case when (select count(*) from pg_constraint where conrelid=to_regclass('public.app_profiles') and conname='app_profiles_view_prefs_check' and contype='c' and convalidated
+  and pg_get_constraintdef(oid) ~ 'row_size' and pg_get_constraintdef(oid) ~ 'recent_folded' and pg_get_constraintdef(oid) ~ 'files_look' and pg_get_constraintdef(oid) ~ 'news_font' and pg_get_constraintdef(oid) ~ 'photo_zoom' and pg_get_constraintdef(oid) ~ 'files_two' and pg_get_constraintdef(oid) ~ 'files_panes' and pg_get_constraintdef(oid) ~ 'box_shut' and pg_get_constraintdef(oid) ~ 'files_tree' and pg_get_constraintdef(oid) ~ 'files_pins' and pg_get_constraintdef(oid) ~ 'files_last' and pg_get_constraintdef(oid) ~ 'category_roles' and pg_get_constraintdef(oid) ~ 'org_row_order' and pg_get_constraintdef(oid) ~ 'library_two' and pg_get_constraintdef(oid) ~ 'biz_week_open' and pg_get_constraintdef(oid) ~ 'note_zoom' and pg_get_constraintdef(oid) ~ 'record_backup' and pg_get_constraintdef(oid) ~ 'home_off' and pg_get_constraintdef(oid) ~ 'xxl' and pg_get_constraintdef(oid) ~ 'drive_import_folder' and pg_get_constraintdef(oid) ~ 'files_sort' and pg_get_constraintdef(oid) ~ 'note_blocks' and pg_get_constraintdef(oid) ~ 'note_list_sort' and pg_get_constraintdef(oid) ~ '"reading"' and pg_get_constraintdef(oid) ~ 'files_prev_shut' and pg_get_constraintdef(oid) ~ 'brief_sort' and pg_get_constraintdef(oid) ~ '"brief"' and pg_get_constraintdef(oid) ~ 'note_board_bg' and pg_get_constraintdef(oid) ~ 'brief_lens' and pg_get_constraintdef(oid) ~ 'share_folder' and pg_get_constraintdef(oid) ~ 'pick_tone' and pg_get_constraintdef(oid) ~ 'note_open' and pg_get_constraintdef(oid) ~ 'mocha' and pg_get_constraintdef(oid) !~ 'rec_size' and pg_get_constraintdef(oid) ~ 'note_cols' and pg_get_constraintdef(oid) ~ '"library"')=1 then '예' else '아니오' end
+union all select 'saved rec size',count(*)::text from public.app_profiles where view_prefs ? 'rec_size'
 union all select 'RLS enabled',case when exists(select 1 from pg_class where oid=to_regclass('public.app_profiles') and relrowsecurity) then '예' else '아니오' end
 union all select 'anon or public table privilege',case when has_table_privilege('anon','public.app_profiles','select,insert,update,delete')
   or exists(select 1 from pg_class where oid=to_regclass('public.app_profiles') and relacl::text ~ '(^|[{,])(anon)?=') then '예' else '아니오' end

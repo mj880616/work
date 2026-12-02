@@ -32,11 +32,12 @@ const read = path => readFileSync(new URL('../' + path, import.meta.url), 'utf8'
 // SHARE-노트로: DB(20261128190000, #3316, brief_lens 뒤) share_folder를 화면 허용 목록에도 더했다(적용 전에는 공유 폴더 기억만 거절, 공유 노트는 폴더 밖).
 // VIEW-탭거르기통일: DB(20261128230000, share_folder 뒤) pick_tone을 화면 허용 목록에도 더했다(적용 전에는 바탕색 저장만 거절, 원래 색).
 // NOTE-펼침기억: DB(20261130110000, pick_tone 뒤) note_open을 화면 허용 목록에도 더했다(적용 전에는 폴더 펼침 기억만 이번 접속, 알림 없음).
-// UI-칸접기(S73-123): DB(20261201150000, theme_earthy 뒤, 같은 PR) split_shut을 화면 허용 목록에도 더했다(적용 전에는 칸 접기 기억만 이번 접속, 알림 없음).
+// UI-칸접기(S73-123): DB(20261202020000, rec_size 뒤, 같은 PR) split_shut을 화면 허용 목록에도 더했다(적용 전에는 칸 접기 기억만 이번 접속, 알림 없음).
 // brief_lens(20261128130100)는 DB에만 있다 — 화면 쪽은 BRIEF-품질올리기 PR(#3307)이 더한다. 그 PR이 들어오면 이 목록을 비운다.
-const DB_ONLY = ['brief_lens'];
+// READ-추천 ①: rec_size(20261201170100)도 아직 DB에만 있다 — 화면 쪽 PR이 더하면 이 목록에서 뺀다.
+const DB_ONLY = ['brief_lens', 'rec_size'];
 test('허용 칸이 DB 검사(마지막 migration, THEME-흙빛·탭색 판 = NOTE-펼침기억 note_open 판, VIEW-탭거르기통일 pick_tone, UI-폴더줄크기 row_size·NOTE-목록표머리 note_list_sort 판 위에 NOTE-목록표머리 note_cols·READ-두칸보기 reading·FILES-상세칸정리 files_prev_shut·BRIEF-두칸폴더 brief_sort·NOTE-보드배경색 note_board_bg·SHARE-노트로 share_folder)와 같다', () => {
-  const sql = read('supabase/migrations/20261201150000_profile_view_prefs_split_shut.sql');
+  const sql = read('supabase/migrations/20261202020000_profile_view_prefs_split_shut.sql');
   const listed = [...sql.match(/strict \$\.keyvalue\(\) \? \(!\(([^)]*)\)\)/)[1].matchAll(/@\.key == "([a-z_]+)"/g)].map(m => m[1]);
   assert.deepEqual([...KEYS, ...DB_ONLY].sort(), listed.sort());
   assert.equal(KEYS.length, 70);

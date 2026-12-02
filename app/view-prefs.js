@@ -258,7 +258,7 @@ export function validValue(key, value) {
     // migration 20261130110000. 비면 칸을 지운다(null). 적용 전에는 쓰기가 400이라 rejectable로 보내 이번 접속만 기억한다(알림 없음, 기기 저장 없음).
     case 'note_open': return noteOpenOk(value);
     // S73-123 UI-칸접기: split_shut = 두 칸 화면에서 왼쪽 칸을 접어 둔 화면 이름 배열(이름은 split_ratio와 같은 목록, 겹침 없이 1~17개). 모든 기기 같음.
-    // 접어도 split_ratio(끌어 놓은 폭)는 그대로라 펼치면 그 폭으로 돌아온다. migration 20261201150000. 뜻은 split-resize.js 칸 접기.
+    // 접어도 split_ratio(끌어 놓은 폭)는 그대로라 펼치면 그 폭으로 돌아온다. migration 20261202020000. 뜻은 split-resize.js 칸 접기.
     case 'split_shut': return Array.isArray(value) && value.length >= 1 && value.length <= SPLIT_SCREENS.length && new Set(value).size === value.length && value.every(v => SPLIT_SCREENS.includes(v));
     case 'diary_onedrive':
     case 'ed_more': return typeof value === 'boolean';

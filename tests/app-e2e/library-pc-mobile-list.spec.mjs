@@ -6,6 +6,7 @@ import {baseState,mockApp,signIn} from './helpers/filter-chip-fixture.mjs';
 import {expandLibraryTree} from './helpers/library-tree.mjs';
 import {showAllLibraryCategories,pickLibraryCategories,toggleLibraryCategory,readLibraryCategories,libraryCategoriesReady} from './helpers/library-categories.mjs';
 import {screenFind} from './helpers/screen-find.mjs';
+import { fingerIfPhone } from './helpers/finger.mjs'; // S73-137: 폰 폭 = 손가락 기기(줄 ⋯는 손가락 기기에만, C11)
 
 const OPEN=`${appOrigin}/tests/app-e2e/library-open-fixture.html`;
 const LONG='가상 예시 자료 — 아주 긴 이름이 줄 끝을 넘어갈 때 잘리는지 확인하기 위한 시험용 제목 '.repeat(4).trim();
@@ -28,7 +29,7 @@ function state(extra=[]){
   return s;
 }
 async function boot(page,width,{scheme='light',extra=[]}={}){
-  await page.setViewportSize({width,height:900});await page.emulateMedia({colorScheme:scheme});
+  await page.setViewportSize({width,height:900});await fingerIfPhone(page,width);await page.emulateMedia({colorScheme:scheme});
   const errors=[];page.on('pageerror',e=>errors.push(e.message));page.on('console',m=>{if(m.type()==='error')errors.push(m.text())});
   const s=state(extra);await mockApp(page,s);await signIn(page,`${appOrigin}/app/?view=library`);
   await page.waitForFunction(()=>window.KPTUViewLoader?.isLoaded('library'));
@@ -174,7 +175,8 @@ test('폰 M2: 이름 다듬기(날짜 앞머리 → 오른쪽 날짜, 밑줄 →
   await expect(name('long')).toHaveCSS('-webkit-line-clamp','2');
   // 저장된 이름·메뉴 이름은 바뀌지 않는다.
   expect(s.docs.find(d=>d.id==='prefixed').title).toBe('261009_가상노조_교섭_본교섭_3차_요구안.hwp');
-  await expect(row.locator('.lu-more-trigger')).toHaveAttribute('aria-label','자료 관리: 261009_가상노조_교섭_본교섭_3차_요구안.hwp');
+  // S73-137(C11): 마우스 PC는 줄 ⋯가 없다(우클릭). 손가락 기기면 ⋯ 이름이 원래 이름.
+  if(await row.locator('.lu-more-trigger').count())await expect(row.locator('.lu-more-trigger')).toHaveAttribute('aria-label','자료 관리: 261009_가상노조_교섭_본교섭_3차_요구안.hwp');
   // 원본 이름(밑줄·날짜 포함)으로 검색된다.
   await (await screenFind(page)).fill('261009_가상노조');expect(await ids(page)).toEqual(['prefixed']);
   await (await screenFind(page)).fill('');

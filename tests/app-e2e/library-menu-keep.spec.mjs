@@ -3,12 +3,17 @@
 // 가짜 서버만(helpers/library-folder-server.mjs). 폰 412·PC 1280. 사진: LIB_MENU_KEEP_SHOTS 폴더가 있으면 남긴다.
 import {test,expect} from '@playwright/test';
 import {expandLibraryTree} from './helpers/library-tree.mjs';
-import {bootLibrary,libFolder,menuButton,press} from './helpers/library-folder-server.mjs';
+import {bootLibrary,libFolder,press} from './helpers/library-folder-server.mjs';
 
 const SHOTS=process.env.LIB_MENU_KEEP_SHOTS||'';
 const FOLDERS=[libFolder('fa','top-a',{name:'가상 A'})];
 const ITEMS=[{document_id:'n-1',folder_id:'fa'}];
-const docMenu=(page,id)=>page.locator(`#documentList [data-lu-menu="${id}"]`);
+// S73-137(C11): 손가락 기기(폰)는 줄 ⋯가 메뉴 자리, 마우스 기기(PC)는 ⋯ 없이 줄 자체(우클릭)가 메뉴 자리.
+const fine=page=>page.evaluate(()=>matchMedia('(hover:hover) and (pointer:fine)').matches);
+const docMenu=(page,id)=>page.locator(`#documentList [data-lu-menu="${id}"], #documentList .lu-row[data-lu-document="${id}"]:not(:has([data-lu-menu]))`);
+const headMenu=(page,key)=>page.locator(`#documentList details[data-lu-node="${key}"] > summary :is([data-lu-node-menu]), #documentList details[data-lu-node="${key}"] > summary[data-lu-head-menu]:not(:has([data-lu-node-menu]))`);
+// 메뉴 열기: ⋯면 누르고(폰은 손가락), 줄이면 우클릭.
+async function openAt(page,loc,width){if(await fine(page))await loc.click({button:'right',position:{x:12,y:6}});else await press(page,loc,width)}
 // 지금 그 줄을 표시해 두고 알림으로 자료실을 다시 그린 뒤, 표시가 없는 새 줄이 그려질 때까지 기다린다(정말 다시 그려졌는지).
 async function redraw(page,selector,event){
   await page.locator(selector).evaluate(el=>{el.dataset.oldDraw='1'});
@@ -28,10 +33,10 @@ for(const width of [412,1280])test.describe(`다시 그려도 메뉴 유지 ${wi
     const {s,errors}=await bootLibrary(page,width,{folders:FOLDERS,items:ITEMS});
     await expandLibraryTree(page);
     const panel=page.locator('#luMorePanel');
-    await press(page,docMenu(page,'a-1'),width);await expect(panel).toBeVisible();
+    await openAt(page,docMenu(page,'a-1'),width);await expect(panel).toBeVisible();
     // 서버 쪽 자료가 바뀌었다(다른 화면 저장·AI 빈 칸 채우기) → 자료실이 다시 읽고 다시 그린다.
     s.docs.find(d=>d.id==='a-1').title='자료 a-1 (AI 채움)';
-    await redraw(page,'#documentList [data-lu-menu="a-1"]','kptu:documents-changed');
+    await redraw(page,'#documentList .lu-row[data-lu-document="a-1"]','kptu:documents-changed');
     await expect(page.locator('#documentList [data-lu-document="a-1"] .lu-row-title')).toHaveText('자료 a-1 (AI 채움)');
     await expect(panel).toBeVisible();
     await expect(docMenu(page,'a-1')).toHaveAttribute('aria-expanded','true');
@@ -42,7 +47,7 @@ for(const width of [412,1280])test.describe(`다시 그려도 메뉴 유지 ${wi
     await expect(page.locator('#libraryEditModal')).toBeVisible();await expect(page.locator('#libraryEditTitle')).toHaveValue('자료 a-1 (AI 채움)');
     await page.keyboard.press('Escape');await expect(page.locator('#libraryEditModal')).toBeHidden();
     // 그 줄이 사라지면(다른 곳에서 지움) 메뉴는 닫힌다.
-    await press(page,docMenu(page,'a-2'),width);await expect(panel).toBeVisible();
+    await openAt(page,docMenu(page,'a-2'),width);await expect(panel).toBeVisible();
     s.docs=s.docs.filter(d=>d.id!=='a-2');
     await page.evaluate(()=>window.dispatchEvent(new CustomEvent('kptu:documents-changed')));
     await expect(page.locator('#documentList [data-lu-document="a-2"]')).toHaveCount(0);
@@ -55,11 +60,13 @@ for(const width of [412,1280])test.describe(`다시 그려도 메뉴 유지 ${wi
     const {errors}=await bootLibrary(page,width,{folders:FOLDERS,items:ITEMS});
     await expandLibraryTree(page);
     const panel=page.locator('#luFolderMenu');
-    await press(page,menuButton(page,'f:fa'),width);await expect(panel).toBeVisible();
-    await redraw(page,'#documentList details[data-lu-node="f:fa"] > summary [data-lu-node-menu]','kptu:library-folders-changed');
+    await openAt(page,headMenu(page,'f:fa'),width);await expect(panel).toBeVisible();
+    await redraw(page,'#documentList details[data-lu-node="f:fa"] > summary','kptu:library-folders-changed');
     await expect(panel).toBeVisible();
-    await expect(menuButton(page,'f:fa')).toHaveAttribute('aria-expanded','true');
-    expect(await nextTo(panel,menuButton(page,'f:fa'))).toBe(true);
+    await expect(headMenu(page,'f:fa')).toHaveAttribute('aria-expanded','true');
+    // 손가락 = ⋯ 바로 옆, 마우스 = 우클릭한 자리(머리 줄 안) 그대로.
+    if(await fine(page)){const p=await panel.boundingBox(),t=await headMenu(page,'f:fa').boundingBox();expect(p.y).toBeGreaterThanOrEqual(t.y-2);expect(p.y).toBeLessThan(t.y+t.height+24)}
+    else expect(await nextTo(panel,headMenu(page,'f:fa'))).toBe(true);
     if(SHOTS)await page.screenshot({path:`${SHOTS}/${width<761?'phone':'pc'}-${width}-library-folder-menu-kept.png`});
     await press(page,panel.locator('button',{hasText:'이름 바꾸기'}),width);
     await expect(page.locator('#documentList details[data-lu-node="f:fa"] > summary input')).toBeFocused();
@@ -74,7 +81,7 @@ for(const width of [412,1280])test.describe(`다시 그려도 메뉴 유지 ${wi
     await page.mouse.click(x,y,{button:'right'});await expect(panel).toBeVisible();
     const before=await panel.boundingBox();
     s.docs.find(d=>d.id==='a-1').title='자료 a-1 바뀜';
-    await redraw(page,'#documentList [data-lu-menu="a-1"]','kptu:documents-changed');
+    await redraw(page,'#documentList .lu-row[data-lu-document="a-1"]','kptu:documents-changed');
     await expect(panel).toBeVisible();
     await page.evaluate(()=>window.dispatchEvent(new Event('resize')));
     const after=await panel.boundingBox();

@@ -7,6 +7,7 @@ import {openHome} from './helpers/home-entry.mjs';
 import {testOrigin} from './helpers/test-origin.mjs';
 import {servePagesCors,hwpPress} from './helpers/hwp-editor.mjs';
 import {answerAsk} from './helpers/small-notice.mjs';
+import { openRowMenuOn } from './helpers/finger.mjs'; // S73-137: 손가락 기기는 줄 ⋯, 마우스 기기는 그 줄 우클릭(C11)
 // HWP-편집기 2단계: [편집] on an HWP/HWPX library document or basket attachment opens the sandboxed editor with the
 // Drive file (document-actions hwp-open). [새 파일로 저장] is the default (library-files / basket-files); [원본에 덮어쓰기]
 // is offered for HWP originals only, after one confirmation, and sends the revision seen at open. Unknown results are
@@ -69,10 +70,11 @@ async function editLibraryDocument(page,width){
   // UI-PC자료실 C: 이 HWP는 회의자료라 자료실 기본 상태([회의] 꺼짐)에서는 숨는다. [회의]를 켜고 시작한다.
   await toggleLibraryCategory(page,'회의',{tap:width<761});await expect(page.locator('#libraryCategoryPick')).toHaveAccessibleName('분류: 전체');
   await expandLibraryTree(page);
-  await press(page,page.locator(`[data-lu-menu="${docs[1].id}"]`),width);
+  // S73-137(C11): 마우스 PC는 줄 ⋯ 없이 그 줄 우클릭.
+  if(width<761)await press(page,page.locator(`[data-lu-menu="${docs[1].id}"]`),width);else await openRowMenuOn(page.locator(`#documentList [data-lu-document="${docs[1].id}"]`),'[data-lu-menu]');
   await expect(page.locator('#luMorePanel [data-lu-hwp-edit]')).toHaveCount(0);
   await page.keyboard.press('Escape');
-  await press(page,page.locator(`[data-lu-menu="${DOC}"]`),width);
+  if(width<761)await press(page,page.locator(`[data-lu-menu="${DOC}"]`),width);else await openRowMenuOn(page.locator(`#documentList [data-lu-document="${DOC}"]`),'[data-lu-menu]');
   await expect(page.locator('#luMorePanel button').first()).toHaveText('선택');await expect(page.locator('#luMorePanel button').nth(1)).toHaveText(/^이름 바꾸기/);await expect(page.locator('#luMorePanel button').nth(2)).toHaveText(/^폴더로 옮기기/);await expect(page.locator('#luMorePanel button').nth(3)).toHaveText(/^분류 바꾸기/);await expect(page.locator('#luMorePanel button').nth(4)).toHaveText('수정');
   await press(page,page.locator('#luMorePanel [data-lu-hwp-edit]'),width);
   await expect(page.locator('#hwpView')).toBeVisible();

@@ -161,3 +161,15 @@ export function slideAt(scrollLeft, slideWidth, count) {
   if (!(count > 0) || !(slideWidth > 0) || !Number.isFinite(scrollLeft)) return 0;
   return Math.max(0, Math.min(count - 1, Math.round(scrollLeft / slideWidth)));
 }
+// PHOTO-폰사진선명빨리(S73-139): 크게 보기 앞뒤 칸 미리 받기 순서. dir = 마지막으로 넘긴 쪽(1 = 다음, -1 = 이전, 처음 열 때 1).
+// 보는 장 → 넘기는 쪽 다음 장 → 반대쪽 → 넘기는 쪽 두 장 건너 → 반대쪽 두 장 건너. 원드라이브·구글 드라이브·폰 사진 모두 이 순서 하나(photo-strip.js).
+// prio(작을수록 먼저): 보는 장 -2, 넘기는 쪽 -1, 반대쪽 0, 넘기는 쪽 두 장 건너 0, 반대쪽 두 장 건너 1. 이 범위를 벗어난 칸은 STRIP_IDLE(받던 것 취소).
+export const STRIP_NEAR = 2, STRIP_IDLE = 2;
+export const stripOrder = (dir = 1) => { const d = dir < 0 ? -1 : 1; return [0, d, -d, 2 * d, -2 * d]; };
+export function stripPrio(step, dir = 1) {
+  const d = dir < 0 ? -1 : 1;
+  if (step === 0) return -2;
+  if (Math.abs(step) > STRIP_NEAR) return STRIP_IDLE;
+  if (step === d) return -1;
+  return step === 2 * d || step === -d ? 0 : 1;
+}

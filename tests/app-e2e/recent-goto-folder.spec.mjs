@@ -2,6 +2,7 @@ import {test,expect} from '@playwright/test';
 import {bootLibrary,libFolder,libDoc} from './helpers/library-folder-server.mjs';
 import {start,openFiles} from './helpers/files-server.mjs';
 import {screenFind} from './helpers/screen-find.mjs';
+import { openRowMenuOn } from './helpers/finger.mjs'; // S73-137: 손가락 기기는 줄 ⋯, 마우스 기기는 그 줄 우클릭(C11)
 // LIB-최근폴더로가기(S61-12, 요청함 V28 11/13 04:40 명진 ㅇ): 자료실 '최근 올린 파일' 줄 우클릭(폰은 꾹 누르기) 메뉴 맨 위 [폴더로 가기]
 // → 그 파일이 든 폴더 안(그 폴더만)으로 들어가 그 줄을 잠깐 강조, 뒤로 = 앞 화면. 폴더 밖 파일은 '폴더 밖'으로. 줄 그냥 누르기는 그대로(나무에서 그 자리).
 // 요청함 방 추천(커맨드센터 채택): 검색 결과·'자료실 전체' 자료 줄 메뉴에도 같은 항목, 이미 그 폴더 안이면 없음. 이름은 모두 지어낸 것.
@@ -54,7 +55,7 @@ for(const {width,two,name} of CASES)test(`자료실 ${name}: 최근 줄 메뉴 �
   await shot(page,`library-goto-${width}${two?'-two':''}`);
   await expect(row).not.toHaveClass(/lu-flash/,{timeout:4000});
   // 그 폴더 안 줄 메뉴에는 [폴더로 가기]가 없다(이미 그 폴더 안).
-  await row.locator('[data-lu-menu]').click();await expect(panel(page)).toBeVisible();
+  await openRowMenuOn(row,'[data-lu-menu]');await expect(panel(page)).toBeVisible();
   await expect(panel(page).getByRole('button',{name:'폴더로 가기'})).toHaveCount(0);
   await page.keyboard.press('Escape');await expect(panel(page)).toBeHidden();
   // ‹ 뒤로 = 앞 화면.
@@ -81,7 +82,7 @@ for(const {width,two,name} of CASES)test(`자료실 ${name}: 최근 줄 메뉴 �
   const hit=page.locator(`${two?'#documentList [data-lu-pane-i="0"] ':'#documentList '}.lu-row[data-lu-document="press"]`).first();
   // 두 칸: 찾는 중에는 맞는 자료가 든 폴더가 칸 안에서 펼쳐져 있다(왼쪽 칸 = 자료실 맨 위).
   await expect(hit).toBeVisible();
-  await hit.locator('[data-lu-menu]').click();
+  await openRowMenuOn(hit,'[data-lu-menu]');
   await expect(panel(page).locator('button').first()).toHaveText('폴더로 가기');
   await panel(page).locator('button').first().click();
   // 찾는 중이면 한 칸은 예전 나무 목록(폰 '그 폴더만'은 그 폴더 줄이 머리).
@@ -102,7 +103,7 @@ for(const width of [412])test(`파일 ${width}: '최근' 줄 ⋯ 맨 위 [폴더
   const key=await box.locator('[data-fx-tfile]').first().getAttribute('data-fx-tfile');
   const item=server.items.find(i=>'od:'+i.item_id===key||'gd:'+i.item_id===key);
   const parent=server.items.find(i=>i.item_id===item.parent_id);
-  await box.locator(`[data-fx-tmenu="${key}"]`).click();
+  await openRowMenuOn(box.locator(`.ft-row[data-fx-rmenu="${key}"]`),'[data-fx-tmenu]');
   const menu=page.locator('#rowMenu');
   await expect(menu).toBeVisible();
   await expect(menu.locator('button').first()).toHaveText('폴더로 가기');
