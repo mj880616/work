@@ -1,6 +1,7 @@
 import { test, expect } from '@playwright/test';
 import { start, openFiles } from './helpers/files-server.mjs';
 import { installViewPrefsServer } from './helpers/view-prefs-server.mjs';
+import { openRowMenuOn } from './helpers/finger.mjs'; // S73-137: 손가락 기기는 줄 ⋯, 마우스 기기는 그 줄 우클릭(C11)
 // PHONE-폴더휴지통(사용자 결정 2026-11-30 시안 ①②③, 폰 앱 0.5.35+): 이 폰 폴더 [삭제] = 폴더째 앱 휴지통.
 // ① 폴더 [삭제] → 확인 한 번 → 나무에서 바로 사라짐 + 알림 "'이름' 폴더를 휴지통으로 · 30일 뒤 비움 [되돌리기]"(누르면 원래 자리로).
 // ② 이 폰 상자 맨 아래 '휴지통 n'(비어 있으면 줄 없음, 화면 열 때 줄 수가 바뀌지 않음) → 목록: 이름 + 흐린 둘째 줄 '원래 자리 · n개 · n일 남음' + [복구] + ⋯.
@@ -94,7 +95,7 @@ async function openPhone(page, width, opts) {
   return { errors, st };
 }
 async function deleteFolder(page) {
-  await folderRow(page).locator('[data-fx-tmenu]').first().click();
+  await openRowMenuOn(folderRow(page).first(), '[data-fx-tmenu]');
   await page.locator('#rowMenu').getByRole('button', { name: '휴지통', exact: true }).click();
   const ask = page.locator('.kptu-ask');
   await expect(ask).toContainText("'가짜모음' 폴더를 삭제할까요?");

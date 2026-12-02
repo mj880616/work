@@ -119,7 +119,9 @@ test("12장 '모두 −8시간' → 앱에 한 번, 순서 바뀜, 기록 12줄 
   await expect(dlg.locator('[data-pi-count]')).toHaveText('12장');
   await expect(dlg.locator('[data-pi-cam]')).toHaveText('카메라 SONY ILCE-7M4 · 렌즈 FE 24-70mm');
   await expect(dlg.locator('[data-pi-rows] tr')).toHaveCount(12);
-  await expect(dlg.locator('[data-pi-save]')).toBeDisabled();
+  // S73-146: 바꿀 값이 없어도 [저장]은 켜져 있고(누르면 닫기), 처음 열면 안내 글이 없다.
+  await expect(dlg.locator('[data-pi-save]')).toBeEnabled();
+  await expect(dlg.locator('[data-pi-status]')).toHaveText('');
   await dlg.locator('[data-pi-h]').fill('8');
   // 앞→뒤 미리 보기: 첫 줄(가장 이른 1번) 14:00 → 06:00.
   await expect(dlg.locator('[data-pi-rows] tr.pi-changed')).toHaveCount(12);
