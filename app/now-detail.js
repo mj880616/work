@@ -9,12 +9,14 @@ import {textSizeHtml, textSize} from './text-size.js';
 import {textScale} from './text-size-model.mjs';
 import {createAnchoredMenu, keepMenus} from './anchored-menu.js';
 import {copyText} from './copy-text.js';
+import {articleShare, SHARE_LABEL} from './link-share-model.mjs';
+import {shareArticleLink} from './link-share.js';
 import {notify, askText, askConfirm} from './small-notice.js';
 import {openOnScreen} from './source-open.js';
 import {flashDone} from './press-feedback.js';
 import {bindSelectZone} from './text-select-bar.js';
 import {paintMarks, bindMarks, sourceMarks, loadHighlights, highlightsNow, onHighlights, saveFromSelection, noteFromSelection, revealMark, markActions} from './text-highlights.js';
-import {detailBody, detailView, detailError, itemKey, RELATED_LABEL, interestHit, needsRead, titlePending, hasMaterial, unreadReason, bodyView, legacyBody, reopenBody, canTranslate, translatedBlocks, translateError, TRANSLATE_FUNCTION, blocksBody, copyArticleText, shareArticleData, canHandFill, handInitial, handRequest, handError, HAND_LIMITS, handPhotoKind, handPhotoLine, insertPhotoLine, insertPhotoLines, ownPhotoOf, photoToken, tokensIn, photoFileError, HAND_PHOTOS_MAX, handPhotoCount, bodyFirstUrl, movedUrlValues, textWithUrls, handNoText, handShort, noMaterialLine, SHORT_SUMMARY_TEXT, NO_BODY_SUMMARY_TEXT, editFeedsSummary, canRefetch, canRefetchMenu, unreadLead, isNoMaterial, handBodyRequest, HAND_BODY_MAX, sameDetail, savedUsable} from './now-model.mjs';
+import {detailBody, detailView, detailError, itemKey, RELATED_LABEL, interestHit, needsRead, titlePending, hasMaterial, unreadReason, bodyView, legacyBody, reopenBody, canTranslate, translatedBlocks, translateError, TRANSLATE_FUNCTION, blocksBody, copyArticleText, canHandFill, handInitial, handRequest, handError, HAND_LIMITS, handPhotoKind, handPhotoLine, insertPhotoLine, insertPhotoLines, ownPhotoOf, photoToken, tokensIn, photoFileError, HAND_PHOTOS_MAX, handPhotoCount, bodyFirstUrl, movedUrlValues, textWithUrls, handNoText, handShort, noMaterialLine, SHORT_SUMMARY_TEXT, NO_BODY_SUMMARY_TEXT, editFeedsSummary, canRefetch, canRefetchMenu, unreadLead, isNoMaterial, handBodyRequest, HAND_BODY_MAX, sameDetail, savedUsable} from './now-model.mjs';
 import {clipboardFiles} from './paste-files.mjs';
 import {editBlocks, editView, sameBlocks, lostMarks, lostNote, EDIT_LABEL} from './body-edit-model.mjs';
 import {blocksToDoc, docToBlocks} from './body-edit-doc.mjs';
@@ -868,6 +870,8 @@ export function createNowDetail({box, topics = () => [], onClose, onChanged, onS
     range.selectNodeContents(prose);
     sel.addRange(range);
   }
+  // S71-69 SHARE-글공유(2026-12-01 사용자 결정 '⋯ 안에'): 원문 ⋯ [공유] = 제목 + 원래 주소(link-share.js — 폰 공유 창 · PC 복사). 주소가 http·https인 글만.
+  const canShare = () => !!(cur && articleShare(cur.head));
   // ---------- 원문 직접 수정(S71-68 ②·READ-수정한창) ----------
   // 편집기(공용 ed-editor.js)를 다 불러와 글을 채운 뒤 한 번에 수정 칸으로 바꾼다(불러오는 동안 원문은 그대로 — 깜박임 없음).
   async function openEdit() {
@@ -949,7 +953,6 @@ export function createNowDetail({box, topics = () => [], onClose, onChanged, onS
     }
     await refetchBody(true);
   }
-  const canShare = () => typeof navigator.share === 'function';
   // S69-02: ⋯ [원문 다시 가져오기] — 원문 칸이 그려진 글(불러오기 실패·손 본문·다시 읽는 중이 아닌 것). 뉴스·사회운동 모두.
   // S71-68 ②: 직접 수정한 글도 늘(누르면 직접 수정본을 지우고 처음 가져온 원문으로 — 한 줄 확인).
   const canMenuRefetch = () => { const k = cur && itemKey(cur.item), b = cur && bodies.get(k); return (cur?.item.type === 'news' || cur?.item.type === 'outside') && !cur.refetching && !cur.hand?.open && !cur.edit?.open && (edited.has(k) || (!!b && !b.failedLoad && !b.hand && canRefetchMenu(b))); };
@@ -957,13 +960,12 @@ export function createNowDetail({box, topics = () => [], onClose, onChanged, onS
   // 빈 칸으로 열려 붙여 넣고 저장. 원문 칸을 아직 못 불러온 때(기다림·불러오기 실패)·번역 중·다른 칸을 연 중에는 없음.
   const canEdit = () => { const b = cur && viewNow(itemKey(cur.item)); return (cur?.item.type === 'news' || cur?.item.type === 'outside') && !!b && !b.failedLoad && !cur.tr.busy && !cur.hand.open && !cur.edit.open && !cur.edit.opening && !cur.refetching; };
   async function shareArticle() {
-    const data = cur && shareArticleData(cur.head);
-    if (!data || !canShare()) return;
-    try { await navigator.share(data); } catch (e) { if (e?.name !== 'AbortError') notify('공유 창을 열지 못했어요', {error: true, record: false}); }
+    if (!canShare()) return;
+    await shareArticleLink(cur.head);
   }
   const obMenu = createAnchoredMenu({id: 'ndObMenu', className: 'topline-add-menu os-menu nd-ob-menu', label: '원문 메뉴', historyKey: 'kptuNowDetailMenu', key: () => (cur ? itemKey(cur.item) : ''),
     canOpen: () => !!cur,
-    render: () => `${part('[data-nd-prose]') ? '<button type="button" class="row-act" data-nd-menu="select">모두 선택</button>' : ''}<button type="button" class="row-act" data-nd-menu="copy">복사</button>${canShare() && shareArticleData(cur?.head) ? '<button type="button" class="row-act" data-nd-menu="share">공유</button>' : ''}${canMenuRefetch() ? '<button type="button" class="row-act" data-nd-menu="refetch">원문 다시 가져오기</button>' : ''}${canEdit() ? '<button type="button" class="row-act" data-nd-menu="edit">수정</button>' : ''}`,
+    render: () => `${part('[data-nd-prose]') ? '<button type="button" class="row-act" data-nd-menu="select">모두 선택</button>' : ''}<button type="button" class="row-act" data-nd-menu="copy">복사</button>${canShare() ? `<button type="button" class="row-act" data-nd-menu="share">${SHARE_LABEL}</button>` : ''}${canMenuRefetch() ? '<button type="button" class="row-act" data-nd-menu="refetch">원문 다시 가져오기</button>' : ''}${canEdit() ? '<button type="button" class="row-act" data-nd-menu="edit">수정</button>' : ''}`,
     onAction: (button, active) => {
       if (!cur || active.id !== itemKey(cur.item)) return;
       const a = button.dataset.ndMenu;
