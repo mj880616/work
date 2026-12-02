@@ -28,8 +28,8 @@ export function wordsDesc(s) {
   if (!s.on) return '꺼짐 · 이미 만든 찾는 말은 그대로';
   if (s.ready === 'access') return '폰 사진 접근을 허용해야 만들어요';
   if (s.ready === 'signin') return '폰 위젯 로그인이 있어야 만들어요';
-  if (s.total > 0 && s.done >= s.total) return `${num(s.total)}장 모두 찾는 말 만듦 · 새 사진은 충전 중에`;
-  return `${num(s.done)} / ${num(s.total)}장 찾는 말 만듦 · 충전 중에 천천히`;
+  if (s.total > 0 && s.done >= s.total) return `${num(s.total)}장 모두 찾는 말 만듦 · 새 사진도 이어서`;
+  return `${num(s.done)} / ${num(s.total)}장 찾는 말 만듦 · 천천히 이어서`;
 }
 
 export function mountPhotoWordsLine(host, win = window) {
