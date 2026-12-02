@@ -30,13 +30,16 @@ export const TEXT = Object.freeze({
 const MEETING_COLS = 'id,title,series_name,round_no,meeting_at,location,attendees,transcript_text,decisions,next_plan,activity_kind';
 const enc = encodeURIComponent;
 let ui = null, drag = null;
+// 앞 칸 저장이 도는 동안 떠난 칸의 글(칸 → 글). 예전에는 저장 중이면 그 칸 저장을 그냥 버리고, 저장 뒤 다시 그릴 때 서버 글로 덮어 쓴 글이 사라졌다.
+// 저장이 끝나 새 판을 그린 뒤 하나씩 이어 저장한다(그 사이 그 칸은 서버 글로 덮지 않음). 탭 메모리뿐.
+const queued = new Map();
 const fresh = start => ({start, saving:false, status:'', error:false, sugOpen:true, focus:''});
 const makeId = () => newId().replace(/[^A-Za-z0-9_-]/g, '').slice(0, 40) || `t${Date.now().toString(36)}`;
 
 // slot: 자리, model: weeklySummary 결과(hand·meetings), meetings: 그 주 읽은 사업 보고 행(회의 결과가 있는지·이름), start: 그 주 월요일.
 export function paintDetailTables(slot, {model, meetings = [], start, rt = window.KPTURuntime, onSaved = () => {}, redraw = () => {}}) {
   if (!slot) return;
-  if (!ui || ui.start !== start) ui = fresh(start);
+  if (!ui || ui.start !== start) { ui = fresh(start); queued.clear(); }
   drag?.destroy(); drag = null;
   const doc = slot.ownerDocument;
   const el = (tag, cls, text) => { const n = doc.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; };
@@ -109,9 +112,25 @@ export function paintDetailTables(slot, {model, meetings = [], start, rt = windo
   }
   fitAll(root);
   root.querySelector('[data-wdt-sugg]')?.addEventListener('toggle', e => { ui.sugOpen = e.target.open; });
+  for (const [cell, value] of queued) { const x = root.querySelector(`[data-wdt-cell="${CSS.escape(cell)}"]`); if (x && x !== doc.activeElement) { x.value = value; fitAll(x); } }
   bind(root);
   if (ui.focus && !active) { root.querySelector(ui.focus)?.focus({preventScroll:false}); ui.focus = ''; }
+  flush();
   return;
+
+  // 기다리던 칸 하나를 이 판(새 tables) 기준으로 저장한다 — 저장이 끝나 다시 그리면 다음 칸.
+  function flush() {
+    if (ui.saving || busy) return;
+    for (const [cell, text] of queued) {
+      queued.delete(cell);
+      const [id, key] = cell.split(':'), was = tables.find(x => x.id === id), f = T.FIELDS.find(x => x.key === key);
+      if (!was || !f) continue;
+      const value = T.cleanField(f, text);
+      if (value === (was[key] ?? '')) continue;
+      void save(l => T.withField(l, id, key, value), null);
+      return;
+    }
+  }
 
   // (n) 머리 줄: 차례 + 제목 + ⋮([회의 결과 불러오기](넣은 회의에 결과가 있을 때)·[삭제]).
   function makeHead(t, i) {
@@ -135,10 +154,11 @@ export function paintDetailTables(slot, {model, meetings = [], start, rt = windo
       for (const f of T.FIELDS) {
         const input = li.querySelector(`[data-wdt-cell="${CSS.escape(`${t.id}:${f.key}`)}"]`); if (!input) continue;
         const value = t[f.key] ?? '';
-        if (input !== focused && input.value !== value) { input.value = value; fitAll(input); }
+        if (input !== focused && !queued.has(input.dataset.wdtCell) && input.value !== value) { input.value = value; fitAll(input); }
       }
     });
     bind(box);
+    flush();
   }
   function bind(root) {
     root.onclick = onClick; root.onchange = onChange; root.onkeydown = onKey;
@@ -170,6 +190,8 @@ export function paintDetailTables(slot, {model, meetings = [], start, rt = windo
     const [id, key] = t.dataset.wdtCell.split(':'), was = tables.find(x => x.id === id);
     if (!was) return;
     const f = T.FIELDS.find(x => x.key === key), value = T.cleanField(f, t.value);
+    if (ui.saving) { queued.set(t.dataset.wdtCell, t.value); return; } // 앞 저장이 끝나면 이어서(flush)
+    queued.delete(t.dataset.wdtCell);
     if (value === (was[key] ?? '')) return;
     void save(l => T.withField(l, id, key, value), null);
   }

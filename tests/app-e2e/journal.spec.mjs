@@ -3197,10 +3197,15 @@ for(const width of [412,1280])test(`[주간 정리] 2) 세부 내용 표 칸에�
  const part=weekly(page,'meetings'),tables=part.locator('[data-wdt-table]'),cell=(t,k)=>t.locator(`[data-wdt-cell$=":${k}"]`);
  const saved=()=>f.exec.rows.find(r=>r.week_start==='2026-11-16')?.draft?.hand?.tables??[];
  const long=Array.from({length:6},(_,i)=>`가상 내용 줄 ${i+1}`).join('\n');
+ // 앞 칸 저장이 도는 동안 다음 칸을 떠나도 그 칸 글이 버려지거나 서버 글로 덮이지 않는다(저장 끝난 뒤 이어서 저장). 첫 표는 쓰기를 늦춰 그 사이를 만든다.
+ let slow=true;
+ await page.route(u=>u.origin===SB&&u.pathname==='/rest/v1/app_weekly_exec_requests',async r=>{if(slow&&r.request().method()!=='GET')await new Promise(res=>setTimeout(res,800));await r.fallback();});
  for(let i=0;i<3;i++){
+  if(i===1)slow=false;
   await part.locator('[data-wdt-add]').click();await expect(tables).toHaveCount(i+1);
   const t=tables.nth(i);await cell(t,'title').fill(`가상 표 ${i+1}`);await cell(t,'body').fill(long);await cell(t,'next').click();
   await expect.poll(()=>saved()[i]?.body).toBe(long);
+  await expect(cell(t,'body')).toHaveValue(long);expect(saved()[i].title).toBe(`가상 표 ${i+1}`);
  }
  const drawn=()=>part.locator('[data-wdt]').getAttribute('data-wdt-saved'),serverAt=()=>f.exec.rows.find(r=>r.week_start==='2026-11-16')?.draft_saved_at;
  await expect.poll(async()=>(await drawn())===serverAt()).toBe(true);
