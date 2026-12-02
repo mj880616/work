@@ -186,7 +186,7 @@ const NOTE_BOARD_ID_RE = /^b[0-9a-z]{6,12}$/;
 // 보드 바탕색 이름(note-boards-model.mjs BOARD_BGS와 같음 — tests/note-board-bg.test.mjs가 둘과 DB 검사를 맞춘다).
 export const NOTE_BOARD_BGS = Object.freeze(['sand', 'sage', 'sky', 'lilac', 'peach', 'mint', 'rose', 'gray']);
 const noteBoardName = v => typeof v === 'string' && v.length > 0 && [...v].length <= 20 && !/[\p{Cc}]/u.test(v);
-export const KEYS = Object.freeze(['theme', 'nav_collapsed', 'calendar_view', 'home_quick_mode', 'note_folder', 'split_ratio', 'collect_hidden_on', 'report_view', 'menu_layout', 'home_cards', 'photo_cols', 'photo_cols_wide', 'diary_view', 'diary_onedrive', 'photo_view', 'quiet_weeks', 'note_view', 'note_boards', 'note_board', 'photo_hint', 'photo_sources', 'org_tab', 'tg_view', 'phone_folders_off', 'album_view', 'link_hidden_on', 'ed_more', 'phone_folders_known', 'now_tab', 'photo_sources_phone', 'photo_sources_pc', 'photo_level', 'col_widths', 'report_period', 'files_sources', 'files_dest_recent', 'files_two', 'note_sort', 'photo_zoom', 'org_order', 'report_calendar', 'news_tab', 'news_font', 'files_look', 'recent_folded', 'files_panes', 'box_shut', 'files_tree', 'files_pins', 'files_last', 'category_roles', 'org_row_order', 'library_two', 'biz_week_open', 'note_zoom', 'record_backup', 'home_off', 'drive_import_folder', 'files_sort', 'note_blocks', 'row_size', 'note_list_sort', 'note_cols', 'files_prev_shut', 'brief_sort', 'note_board_bg', 'share_folder', 'pick_tone', 'note_open']);
+export const KEYS = Object.freeze(['theme', 'nav_collapsed', 'calendar_view', 'home_quick_mode', 'note_folder', 'split_ratio', 'collect_hidden_on', 'report_view', 'menu_layout', 'home_cards', 'photo_cols', 'photo_cols_wide', 'diary_view', 'diary_onedrive', 'photo_view', 'quiet_weeks', 'note_view', 'note_boards', 'note_board', 'photo_hint', 'photo_sources', 'org_tab', 'tg_view', 'phone_folders_off', 'album_view', 'link_hidden_on', 'ed_more', 'phone_folders_known', 'now_tab', 'photo_sources_phone', 'photo_sources_pc', 'photo_level', 'col_widths', 'report_period', 'files_sources', 'files_dest_recent', 'files_two', 'note_sort', 'photo_zoom', 'org_order', 'report_calendar', 'news_tab', 'news_font', 'files_look', 'recent_folded', 'files_panes', 'box_shut', 'files_tree', 'files_pins', 'files_last', 'category_roles', 'org_row_order', 'library_two', 'biz_week_open', 'note_zoom', 'record_backup', 'home_off', 'drive_import_folder', 'files_sort', 'note_blocks', 'row_size', 'note_list_sort', 'note_cols', 'files_prev_shut', 'brief_sort', 'note_board_bg', 'share_folder', 'pick_tone', 'note_open', 'split_shut']);
 export const ID_RE = /^[a-z][a-z0-9_-]{0,29}$/;
 // S51-22 '최근' 상자 접기: recent_folded = 접은 화면 이름 배열(4개까지, 값은 아래 셋). migration 20261106233000. 적용 전에는 쓰기가 400이라 rejectable로 보내 이번 접속만 접힌다(알림 없음).
 export const RECENT_FOLD_SCREENS = Object.freeze(['files', 'notes', 'library']);
@@ -257,6 +257,9 @@ export function validValue(key, value) {
     // NOTE-펼침기억: note_open = 노트 [폴더] 보기에서 펼친 폴더 {tree?: 왼쪽·폰 나무, pane?: 오른쪽 칸}(칸마다 소문자 uuid 1~12개, 겹침 없음, note-open-model.mjs).
     // migration 20261130110000. 비면 칸을 지운다(null). 적용 전에는 쓰기가 400이라 rejectable로 보내 이번 접속만 기억한다(알림 없음, 기기 저장 없음).
     case 'note_open': return noteOpenOk(value);
+    // S73-123 UI-칸접기: split_shut = 두 칸 화면에서 왼쪽 칸을 접어 둔 화면 이름 배열(이름은 split_ratio와 같은 목록, 겹침 없이 1~17개). 모든 기기 같음.
+    // 접어도 split_ratio(끌어 놓은 폭)는 그대로라 펼치면 그 폭으로 돌아온다. migration 20261202020000. 뜻은 split-resize.js 칸 접기.
+    case 'split_shut': return Array.isArray(value) && value.length >= 1 && value.length <= SPLIT_SCREENS.length && new Set(value).size === value.length && value.every(v => SPLIT_SCREENS.includes(v));
     case 'diary_onedrive':
     case 'ed_more': return typeof value === 'boolean';
     case 'library_two': return typeof value === 'boolean';
@@ -583,6 +586,9 @@ export function createViewPrefs({ runtime = () => globalThis.window?.KPTURuntime
     // NOTE-펼침기억: 노트 폴더 펼침(모든 기기 같음). 통째로 쓴다(files_pins처럼). 적용 전에는 쓰기가 400이라 rejectable로 이번 접속만.
     getNoteOpen: () => prefs.note_open ?? null,
     setNoteOpen: value => set('note_open', value || null, {rejectable: true}),
+    // S73-123 UI-칸접기: 적용 전에는 쓰기가 400이라 rejectable로 이번 접속만 접힌다(기기 저장 없음). 펼침은 그 이름을 빼고, 다 빠지면 칸을 지운다.
+    getSplitShut: name => Array.isArray(prefs.split_shut) && prefs.split_shut.includes(name),
+    setSplitShut: (name, on) => { const now = Array.isArray(prefs.split_shut) ? prefs.split_shut.filter(v => v !== name) : []; if (on) now.push(name); return set('split_shut', now.length ? now : null, {rejectable: true}); },
     getFilesPrevShut: () => prefs.files_prev_shut === true,
     setFilesPrevShut: on => set('files_prev_shut', on ? true : null, {rejectable: true}),
     getFilesSort: () => prefs.files_sort ?? null,

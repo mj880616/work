@@ -37,7 +37,18 @@ import { claimGesture } from './gesture-claim.js';
 //      (읽을 거리 탭·저장한 글 칩·노트 보기)는 경계를 끌어도 탭을 넘겼다(사실: 폴드 700·884 읽을 거리). 그 밀기들은 모두 손을 뗄 때
 //      claimedSince를 물으므로 여기 한 줄로 함께 막힌다. 칸 너비·높이 손잡이(col-resize.js·height-resize.js)도 같은 표에 적는다.
 //   ⑧ 끌기는 잡은 자리를 유지한다(손잡이가 넓어져 경계에서 몇 px 떨어진 곳을 잡아도 첫 움직임에 경계가 손가락으로 튀지 않음).
+// S73-123 UI-칸접기(사용자 2026-12-01 "그리고 저 목록 사이드바 접었다 펼수있게 해줘" — 브리핑 룸 왼쪽 목록 칸):
+//   두 칸 화면이 o.fold를 주면 왼쪽 칸을 접었다 펼 수 있다. 화면마다 따로 만들지 않고 이 부품 한 곳에서(두 칸 화면 어디서나 같은 단추·같은 기억).
+//   ① 단추 하나(화면 머리 줄의 작은 아이콘 단추, o.fold.at()이 준 자리 맨 앞): 누르면 접기·펼치기, aria-expanded·aria-controls, 키보드는 단추 그대로(Enter·Space).
+//      두 칸이 보일 때만 보인다(o.active() — 한 칸 폭(폰)에서는 단추 없음). 오른쪽 칸이 비어 있으면(보일 것이 없음) 접지 않고 단추도 숨긴다.
+//   ② 접으면 왼쪽 칸 격자 변수를 0, 오른쪽을 전부로 두고 칸 사이 틈을 없앤다(화면 CSS의 격자는 그대로). 왼쪽 칸은 보이지 않게·누를 수 없게(inert).
+//      끌어 놓은 폭(split_ratio)은 건드리지 않아 펼치면 그 폭으로 돌아온다. 접은 동안 경계 손잡이는 숨는다.
+//   ③ 접힘은 서버 view_prefs.split_shut(화면 이름 배열, 모든 기기 같음)에 기억한다. DB 적용 전에는 서버가 거절하므로 이번 접속(탭 메모리)만 기억한다. 기기 저장 없음.
+//   ④ 화면을 열 때 서버 값을 읽은 뒤 처음 그리는 그 자리에서 접힘까지 그린다(나중에 덮어쓰지 않음 — 서버 화면 기억은 화면 모듈보다 먼저 읽힌다).
 const DEFAULT_RATIO=1/3,STEP=0.02,GRIP=12,GRIP_TOUCH=24,SLOP=3;
+const shutMem=new Map(); // ③ 이번 접속에서 바꾼 접힘(서버가 아직 칸을 모를 때도 접속 동안 유지)
+export const splitShut=name=>shutMem.has(name)?shutMem.get(name):!!viewPrefs.getSplitShut?.(name);
+const FOLD_ICON='<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 5h16v14H4zM9 5v14"/></svg>';
 const coarse=()=>!!window.matchMedia?.('(pointer:coarse)').matches;
 const mounted=new WeakMap();
 // Screens asked to mount while not in the multi-column layout; retried when the window size changes (the screen's own active()
@@ -126,7 +137,15 @@ function ensureStyle(){
 @media(hover:none){.split-resize-handle::before{background:var(--kptu-border)}}
 .split-resize-handle:hover::before,.split-resize-handle.is-dragging::before{background:var(--kptu-border-strong)}
 .split-resize-handle:focus-visible::before{background:var(--kptu-info);width:3px;margin-left:-1.5px}
-html.split-resizing,html.split-resizing *{cursor:col-resize!important;user-select:none!important}`;
+html.split-resizing,html.split-resizing *{cursor:col-resize!important;user-select:none!important}
+[data-split-shut]>.split-folded{visibility:hidden;overflow:hidden;min-width:0}
+.split-fold-btn{position:relative;box-sizing:border-box;display:inline-grid;place-items:center;flex:none;width:var(--ds-compact-height,32px);min-width:var(--ds-compact-height,32px);height:var(--ds-compact-height,32px);min-height:0;margin:0;padding:0;border:0;border-radius:var(--kptu-radius-md);background:transparent;box-shadow:none;color:var(--kptu-muted);line-height:1;cursor:pointer}
+.split-fold-btn[hidden]{display:none}
+.split-fold-btn:hover{background:var(--kptu-surface-subtle);color:var(--kptu-ink)}
+.split-fold-btn[aria-expanded="false"]{color:var(--kptu-primary-ink,var(--kptu-ink))}
+.split-fold-btn:focus-visible{outline:2px solid var(--kptu-primary-ink);outline-offset:1px}
+.split-fold-btn::after{content:"";position:absolute;left:0;right:0;top:calc(50% - var(--kptu-touch-target,44px) / 2);height:var(--kptu-touch-target,44px)}
+.split-fold-btn svg{width:var(--ds-icon-size,18px);height:var(--ds-icon-size,18px);fill:none;stroke:currentColor;stroke-width:1.7;stroke-linejoin:round}`;
   document.head.append(style);
 }
 
@@ -151,6 +170,8 @@ html.split-resizing,html.split-resizing *{cursor:col-resize!important;user-selec
  *   first column starts, and draws the shares itself; without it the grid variables above are set.
  * @param {{read:() => number|null, write:(ratio:number|null) => void}} [o.store] S69-29: two columns kept somewhere other than
  *   split_ratio.<name> (a px width in col_widths): read gives the left share (null = default), write gets it (null = default).
+ * @param {{at:() => Element|null, label?:string}} [o.fold] S73-123 칸 접기(두 칸만): at = 접기 단추를 넣을 자리(화면 머리 줄 단추 상자, 맨 앞에 넣음),
+ *   label = 왼쪽 칸 이름(예 '목록 칸'). 접힘은 서버 view_prefs.split_shut에 화면 이름으로 기억(위 ①~④).
  */
 export function mountSplitResize(o){
   const {container}=o;if(!container)return null;
@@ -187,6 +208,31 @@ export function mountSplitResize(o){
   const read=()=>{if(!store)return readShares(o.name,n,defaults,o.inherit);const v=store.read();return v>0&&v<1?[v,1-v]:null};
   const write=s=>{if(store)store.write(s==null?null:Math.round(s[0]*10000)/10000);else writeShares(o.name,n,s)};
   let shares=read()??defaults.slice(),drag=null,frame=0;
+  // ── 칸 접기(S73-123) ──
+  const fold=n===2&&o.fold&&!o.layout?o.fold:null; // 자리를 스스로 그리는 화면(o.layout)은 접기 없음
+  let foldBtn=null;
+  const shown=el=>!!el&&el.getClientRects().length>0;
+  // 실제로 접은 모양인가: 서버·이번 접속 값이 접힘이고, 두 칸 모양이며, 오른쪽 칸에 보일 것이 있을 때만(오른쪽이 비면 왼쪽을 그대로 보인다).
+  const folded=()=>!!fold&&splitShut(o.name)&&!!o.active?.()&&shown(cols[1].el?.());
+  function paintFold(on){
+    const left=cols[0].el?.();
+    // 같은 값이면 쓰지 않는다(다시 그릴 때마다 속성이 다시 쓰이지 않게).
+    if(on!==container.hasAttribute('data-split-shut')){if(on){container.dataset.splitShut='';container.style.columnGap='0px'}else{delete container.dataset.splitShut;container.style.removeProperty('column-gap')}}
+    if(left&&on!==left.hasAttribute('inert')){left.classList.toggle('split-folded',on);if(on)left.setAttribute('inert','');else left.removeAttribute('inert')}
+    if(!fold)return;
+    const at=fold.at?.();
+    if(!foldBtn&&at){
+      foldBtn=document.createElement('button');foldBtn.type='button';foldBtn.className='icon-btn split-fold-btn';foldBtn.dataset.splitFold=o.name;foldBtn.innerHTML=FOLD_ICON;
+      if(cols[0].id)foldBtn.setAttribute('aria-controls',cols[0].id);
+      foldBtn.addEventListener('click',()=>{const next=!splitShut(o.name);shutMem.set(o.name,next);viewPrefs.setSplitShut?.(o.name,next);update()});
+    }
+    if(foldBtn&&at&&foldBtn.parentElement!==at)at.prepend(foldBtn);
+    if(!foldBtn)return;
+    const name=fold.label||'왼쪽 칸',label=`${name} ${on?'펼치기':'접기'}`;
+    // 두 칸이 보이고(접힘이면 오른쪽 칸만 보여도) 왼쪽 칸도 보일 수 있을 때만 단추를 보인다 — 한 칸 폭·오른쪽이 빈 두 칸은 단추 없음.
+    foldBtn.hidden=!(o.active?.()&&shown(cols[1].el?.())&&(on||shown(left)));
+    foldBtn.setAttribute('aria-expanded',String(!on));foldBtn.setAttribute('aria-label',label);foldBtn.title=label;
+  }
 
   const gap=()=>{const v=parseFloat(getComputedStyle(container).columnGap);return Number.isFinite(v)?v:0};
   // Width the columns share: the content box minus the gaps between them.
@@ -195,6 +241,9 @@ export function mountSplitResize(o){
   // Shares as drawn at the current width; the minimum widths win over the stored shares.
   const fitted=()=>{const w=width();return w>0?fitShares(shares,mins(w)):shares.slice()};
   function apply(){
+    const shut=folded();paintFold(shut);
+    // ② 접힘: 왼쪽 0 · 오른쪽 전부(끌어 놓은 비율 shares는 그대로 두어 펼치면 돌아온다).
+    if(shut&&!lay){container.style.setProperty(cols[0].varName,'0fr');container.style.setProperty(cols[1].varName,'100fr');handles.forEach(h=>{h.setAttribute('aria-valuenow','0');h.setAttribute('aria-valuetext','왼쪽 칸 접힘')});return}
     const s=fitted();
     // fr values that add up to 100 (a sum below 1 would leave part of the row empty); a screen with its own layout draws them itself.
     if(lay)lay.apply(s,width());else cols.forEach((c,k)=>container.style.setProperty(c.varName,`${(s[k]*100).toFixed(2)}fr`));
