@@ -51,6 +51,14 @@ export function paintDetailTables(slot, {model, meetings = [], start, rt = windo
   // 다시 그리기 전에 쓰던 칸(아직 저장 안 한 글·커서)을 잡아 두었다가 새 칸에 되살린다(저장 뒤 화면 전체가 다시 그려져도 쓰던 글이 사라지지 않게).
   const active = slot.contains(doc.activeElement) && doc.activeElement?.dataset?.wdtCell ? {cell:doc.activeElement.dataset.wdtCell, value:doc.activeElement.value, at:[doc.activeElement.selectionStart, doc.activeElement.selectionEnd]} : null;
 
+  // S73-148(사용자 12/2 '주간보고 내용 수정중 자꾸 맨 위로 올라감'): 칸 하나를 저장한 판처럼 표 묶음·제안·상태 줄이 그대로면 새로 그리지 않고
+  // 바뀐 칸만 맞춘다 — 쓰던 칸(초점·커서·한글 조합)과 화면 자리를 건드리지 않게. 초점이 있는 칸은 밖에서 온 글로 덮지 않는다(떠날 때 그 칸만 저장, 위 active 와 같은 규칙).
+  const shape = JSON.stringify({busy, status:ui.status || '', error:!!ui.error, n:tables.length >= T.TABLES_MAX,
+    sugg:sugg.map(item => { const m = raw.get(item.ref); return [item.ref, item.day ?? '', m ? meetingName(m) : item.text, !!m && T.hasResult(m)]; }),
+    tables:tables.map(t => t.id)});
+  const drawnRoot = slot.firstElementChild;
+  if (drawnRoot?.matches?.('[data-wdt]') && drawnRoot.dataset.wdtShape === shape && !ui.focus) { refresh(drawnRoot); return; }
+
   const parts = [];
   // ---- 제안 ----
   if (sugg.length) {
@@ -76,13 +84,7 @@ export function paintDetailTables(slot, {model, meetings = [], start, rt = windo
   const list = el('ol', 'wdt-list'); list.dataset.reorderList = 'wdt'; list.dataset.wdtList = '';
   tables.forEach((t, i) => {
     const li = el('li', 'wdt-item'); li.dataset.reorderId = t.id; li.dataset.wdtTable = t.id;
-    const head = el('div', 'wdt-head');
-    const no = el('span', 'wdt-no', `(${i + 1}) ${t.title ?? ''}`.trim()); no.dataset.wdtNo = String(i + 1);
-    const m = t.from ? raw.get(t.from) : null;
-    const items = [];
-    if (m && T.hasResult(m)) items.push({text:'회의 결과 불러오기', data:{wdtReload:t.id}, aria:`회의 결과 불러오기: (${i + 1}) ${t.title ?? ''}`});
-    items.push({text:'삭제', data:{wdtDel:t.id}, danger:true, aria:`표 삭제: (${i + 1}) ${t.title ?? ''}`});
-    head.append(no, rowMore(doc, {label:`표 메뉴: (${i + 1}) ${t.title ?? ''}`, data:{wdtMore:t.id}, items}));
+    const head = makeHead(t, i);
     const table = el('table', 'wdt-box'); const body = el('tbody');
     for (const f of T.FIELDS) {
       const tr = el('tr'), th = el('th', 'wdt-label', f.label); th.scope = 'row';
@@ -99,26 +101,57 @@ export function paintDetailTables(slot, {model, meetings = [], start, rt = windo
   const say = el('p', 'journal-line-status', ui.status || ''); say.dataset.wdtStatus = ''; say.setAttribute('role', 'status'); say.setAttribute('aria-live', 'polite');
   if (ui.error) say.classList.add('journal-failed');
   parts.push(say);
-  const root = el('div', 'wdt'); root.dataset.wdt = ''; root.dataset.wdtSaved = String(hand.row?.saved_at ?? ''); root.append(...parts); // 그린 판(서버 저장 시각)
+  const root = el('div', 'wdt'); root.dataset.wdt = ''; root.dataset.wdtSaved = String(hand.row?.saved_at ?? ''); root.dataset.wdtShape = shape; root.append(...parts); // 그린 판(서버 저장 시각)
   slot.replaceChildren(root);
   if (active) {
     const back = root.querySelector(`[data-wdt-cell="${CSS.escape(active.cell)}"]`);
     if (back) { back.value = active.value; back.focus({preventScroll:true}); try { back.setSelectionRange(active.at[0], active.at[1]); } catch { /* 글 칸이 아님 */ } }
   }
   fitAll(root);
-  root.onclick = onClick; root.onchange = onChange; root.onkeydown = onKey;
   root.querySelector('[data-wdt-sugg]')?.addEventListener('toggle', e => { ui.sugOpen = e.target.open; });
-  if (!busy && tables.length > 1) drag = mountReorder(root, {listSelector:'[data-reorder-list="wdt"]', itemSelector:'[data-reorder-id]', whole:true, wholeExcept:'.row-more', altStep:true,
-    ghost:(_el, id) => { const at = tables.findIndex(x => x.id === id); return at >= 0 ? `(${at + 1}) ${tables[at].title ?? ''}` : ''; },
-    onDrop:({id, index}) => save(l => T.movedTable(l, id, index), '순서를 바꿨어요.', `[data-wdt-table="${id}"] [data-wdt-more] > summary`),
-    onStep:(id, dir) => { const at = tables.findIndex(x => x.id === id); if (at >= 0) save(l => T.movedTable(l, id, Math.max(0, at + dir)), '순서를 바꿨어요.', `[data-wdt-table="${id}"] [data-wdt-more] > summary`); }});
+  bind(root);
   if (ui.focus && !active) { root.querySelector(ui.focus)?.focus({preventScroll:false}); ui.focus = ''; }
   return;
+
+  // (n) 머리 줄: 차례 + 제목 + ⋮([회의 결과 불러오기](넣은 회의에 결과가 있을 때)·[삭제]).
+  function makeHead(t, i) {
+    const head = el('div', 'wdt-head');
+    const no = el('span', 'wdt-no', `(${i + 1}) ${t.title ?? ''}`.trim()); no.dataset.wdtNo = String(i + 1);
+    const m = t.from ? raw.get(t.from) : null;
+    const items = [];
+    if (m && T.hasResult(m)) items.push({text:'회의 결과 불러오기', data:{wdtReload:t.id}, aria:`회의 결과 불러오기: (${i + 1}) ${t.title ?? ''}`});
+    items.push({text:'삭제', data:{wdtDel:t.id}, danger:true, aria:`표 삭제: (${i + 1}) ${t.title ?? ''}`});
+    head.append(no, rowMore(doc, {label:`표 메뉴: (${i + 1}) ${t.title ?? ''}`, data:{wdtMore:t.id}, items}));
+    return head;
+  }
+  // 그린 마디 그대로 새 판에 맞춘다: 머리 줄(제목·메뉴)과 글이 바뀐 칸만. 누르기·끌기는 새 판으로 다시 잇는다.
+  function refresh(box) {
+    box.dataset.wdtSaved = String(hand.row?.saved_at ?? '');
+    const focused = doc.activeElement;
+    tables.forEach((t, i) => {
+      const li = box.querySelector(`[data-wdt-table="${CSS.escape(t.id)}"]`); if (!li) return;
+      const head = li.querySelector(':scope > .wdt-head');
+      if (head && !head.contains(focused) && !head.querySelector('details[open]')) head.replaceWith(makeHead(t, i));
+      for (const f of T.FIELDS) {
+        const input = li.querySelector(`[data-wdt-cell="${CSS.escape(`${t.id}:${f.key}`)}"]`); if (!input) continue;
+        const value = t[f.key] ?? '';
+        if (input !== focused && input.value !== value) { input.value = value; fitAll(input); }
+      }
+    });
+    bind(box);
+  }
+  function bind(root) {
+    root.onclick = onClick; root.onchange = onChange; root.onkeydown = onKey;
+    if (!busy && tables.length > 1) drag = mountReorder(root, {listSelector:'[data-reorder-list="wdt"]', itemSelector:'[data-reorder-id]', whole:true, wholeExcept:'.row-more', altStep:true,
+      ghost:(_el, id) => { const at = tables.findIndex(x => x.id === id); return at >= 0 ? `(${at + 1}) ${tables[at].title ?? ''}` : ''; },
+      onDrop:({id, index}) => save(l => T.movedTable(l, id, index), '순서를 바꿨어요.', `[data-wdt-table="${id}"] [data-wdt-more] > summary`),
+      onStep:(id, dir) => { const at = tables.findIndex(x => x.id === id); if (at >= 0) save(l => T.movedTable(l, id, Math.max(0, at + dir)), '순서를 바꿨어요.', `[data-wdt-table="${id}"] [data-wdt-more] > summary`); }});
+  }
 
   function itemOf(ref) { return sugg.find(s => s.ref === ref) ?? (mt?.items ?? []).find(s => s.ref === ref) ?? null; }
   function onClick(event) {
     const b = event.target.closest?.('button');
-    if (!b || !root.contains(b) || b.disabled) return;
+    if (!b || !event.currentTarget.contains(b) || b.disabled) return;
     const d = b.dataset, menu = b.closest('details.row-more'); if (menu) menu.open = false;
     if (ui.saving) return;
     if ('wdtAdd' in d) { const id = makeId(); void save(l => T.withTable(l, {id}), '표를 더했어요.', `[data-wdt-cell="${id}:title"]`); return; }
