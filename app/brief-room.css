@@ -88,6 +88,8 @@
   #briefView.br-split .br-detail{padding-left:12px;border-left:.5px solid var(--kptu-border)}
   /* S73-123: 오른쪽에 연 브리핑이 없으면(다 된 브리핑이 아직 없음) 목록이 두 칸 폭을 다 쓴다 — 오른쪽 칸 자리만 비워 두지 않는다(경계 손잡이는 공용 부품이 숨김). */
   #briefView.br-split .br-wrap>.br-list:has(+.br-detail[hidden]){grid-column:1/-1}
+  /* S73-123: 목록 칸을 접은 동안(공용 split-resize.js 칸 접기 — [data-split-shut]) 칸 사이 줄 없음(안쪽 여백은 그대로 — 목록 점이 잘리지 않게). */
+  #briefView.br-split .br-wrap[data-split-shut]>.br-detail{border-left:0}
 }
 /* 폰(~599px): [파일] 폰 줄처럼 두 줄(이름 / 넣은 날 · 크기 · 종류), 머리 줄 없음(정렬 고르기). 상태·⋯는 오른쪽에 두 줄 높이로. */
 @media(max-width:599px){
