@@ -51,7 +51,7 @@ import {mountGtasks, gtaskDedupe} from './ed-gtasks.js';
 // FIX-main시험(이슈 3284): 편집기가 화면에 뜬 뒤 늦게 불러오면 그 사이 친 '[['를 놓친다 — 편집기와 함께 불러온다.
 import {mountNoteLink} from './ed-note-link.js';
 import {TEXT_STYLES, DEFAULT_BODY, BODY_STYLES, TEXT_COLORS, HIGHLIGHTS, LIMITS, PHOTO_ROW_MAX, fileSizeText, cleanDoc, emptyDoc, safeHref, nextCircled, CHECK_MARKER,
-  circled, widthsOfRow, tableLayout, scaleWidths, stepWidths, evenWidths, BULLET_MARKERS, ORDER_MARKERS, autoMarker, bulletGlyph, orderedLabel} from './ed-schema.mjs';
+  circled, PHOTO_W_MIN, PHOTO_W_MAX, widthsOfRow, tableLayout, scaleWidths, stepWidths, evenWidths, BULLET_MARKERS, ORDER_MARKERS, autoMarker, bulletGlyph, orderedLabel} from './ed-schema.mjs';
 import {looksLikeMarkdown} from './note-markdown.mjs';
 import {markdownToDoc, markdownLettersOf} from './ed-markdown.mjs';
 import {toPlain} from './ed-text.mjs';
@@ -129,7 +129,7 @@ function buildSchema(pm) {
       // Our own photo (a place until ②). Pasted <img> never becomes one: transformPastedHTML turns it into letters first.
       // S48-21: a photo drags (to set it beside another photo: handleDrop).
       image: {group: 'block', atom: true, selectable: true, draggable: true,
-        attrs: {src: {default: null}, alt: {default: ''}, align: {default: null}},
+        attrs: {src: {default: null}, alt: {default: ''}, align: {default: null}, width: {default: null}},
         parseDOM: [{tag: 'figure.ed-photo', getAttrs: el => ({src: null, alt: el.getAttribute('data-alt') || ''})}],
         toDOM: n => ['figure', {class: 'ed-photo is-place ed-center', 'data-alt': n.attrs.alt, contenteditable: 'false'},
           ['span', {class: 'ed-photo-mark'}, '사진 자리'], ['figcaption', {class: 'ed-photo-cap'}, n.attrs.alt || '사진은 다음 단계부터 넣을 수 있어요']]},
@@ -866,7 +866,16 @@ export async function createDocEditor({host, value = null, onChange = null, labe
   const plugins = [noteLinkKeys, blockKeys, resizePlugin, pm.columnResizing({handleWidth: 6, cellMinWidth: 32, defaultCellMinWidth: 48, View: TableView}),
     pm.history(), ...(shortcuts ? [pm.inputRules({rules: shortcutRules}), pm.keymap(shortcutKeys)] : []),
     pm.keymap(keys), pm.keymap(pm.baseKeymap), pm.gapCursor(), pm.tableEditing(), pastePlugin, endLinePlugin, rowsPlugin, gtaskDedupe(pm, N)];
-  let state = pm.EditorState.create({doc, plugins});
+  // 문서가 그림으로 시작하면 ProseMirror의 첫 선택이 그 그림(블록 선택)이 된다. 아직 아무도 누르지 않았는데 선택돼 있으면
+  // 화면엔 표시가 없고, 사용자가 그 그림을 처음 눌러도 '같은 선택'이라 표시(선택 테두리·손잡이)가 안 뜬다 → 처음엔 글 커서로 시작한다.
+  const startState = (d) => {
+    const st0 = pm.EditorState.create({doc: d, plugins});
+    if (!(st0.selection instanceof pm.NodeSelection)) return st0;
+    let at = -1;
+    d.descendants((n, pos) => { if (at < 0 && n.isTextblock) at = pos + 1; return at < 0; });
+    return at < 0 ? st0 : st0.apply(st0.tr.setSelection(pm.TextSelection.create(d, at)).setMeta('addToHistory', false));
+  };
+  let state = startState(doc);
   const fix = pm.fixTables(state);
   if (fix) state = state.apply(fix.setMeta('addToHistory', false));
   if (!endsOpen(state.doc)) state = state.apply(state.tr.insert(state.doc.content.size, N.paragraph.create({style: DEFAULT_BODY})).setMeta('addToHistory', false));
@@ -886,7 +895,7 @@ export async function createDocEditor({host, value = null, onChange = null, labe
   let built = false;
   const view = new pm.EditorView(box, {
     state,
-    nodeViews: {image: node => photoView(node), file: node => fileView(node), toggle: (node, v, getPos) => toggleView(node, v, getPos)},
+    nodeViews: {image: (node, v, getPos) => photoView(node, getPos), file: node => fileView(node), toggle: (node, v, getPos) => toggleView(node, v, getPos)},
     attributes: {class: 'ed-doc ed-input', role: 'textbox', 'aria-multiline': 'true', 'aria-label': label, spellcheck: 'false',
       ...(placeholder ? {'data-placeholder': placeholder} : {})},
     transformPastedHTML: html => cleanPastedHtml(html, outsidePaste?.text || ''),
@@ -1022,7 +1031,14 @@ export async function createDocEditor({host, value = null, onChange = null, labe
   // NOTE-노션편집 ①(나): the block parts (handle ⋮⋮ and its menu, the '/' list). Made for the openers that ask (notes); none elsewhere.
   if (blocks || slash) {
     blockPart = mountBlocks({pm, view, schema, root, box, bar, handles: !!blocks?.on, grab: !!blocks, slash,
-      insert: {block: node => insertBlock(node), table: () => insertBlock(newTable(2, 2)), photo: photos ? () => pickPhotos() : null},
+      insert: {block: node => insertBlock(node), table: () => insertBlock(newTable(2, 2)), photo: photos ? () => pickPhotos() : null,
+        // 고른 사진의 블록 메뉴 항목: 위·아래 사진과 나란히 / 묶음에서 따로 (사진 도구 줄의 같은 두 동작)
+        extras: node => {
+          if (!photos || (node.type !== N.image && node.type !== N.photo_row)) return [];
+          const c = chosenPhoto();
+          if (!c) return [];
+          return c.row ? [{key: 'apart', text: '따로 놓기', run: apartPhoto}] : [{key: 'join', text: '옆 사진과 나란히', run: joinPhoto, disabled: !canJoin(view.state)}];
+        }},
       changed: () => { syncBox(); syncBlocksButton(); }, onPhone: () => syncBlocksButton()});
     root.classList.add('ed-has-blocks');
   }
@@ -1402,15 +1418,71 @@ export async function createDocEditor({host, value = null, onChange = null, labe
       update(n) { if (n.type !== node.type) return false; node = n; show(n); return true; },
       stopEvent: e => btnEl.contains(e.target), ignoreMutation: m => btnEl.contains(m.target)};
   }
-  function photoView(node) {
+  // 그림 크기 손잡이(오른쪽 아래 모서리). 끌면 가로(px)만 바뀌고 세로는 비율(CSS height:auto). 놓을 때 문서 한 번(setNodeAttribute)으로
+  // 저장해 undo 한 번에 돌아간다. 끄는 도중 Esc·포인터 취소는 저장 없이 제자리(표준 D4). 마우스·손가락 모두 포인터 이벤트 하나로 처리.
+  function photoResizeHandle(dom, getPos, getNode) {
+    const handle = document.createElement('span');
+    handle.className = 'ed-photo-handle'; handle.setAttribute('role', 'separator'); handle.setAttribute('aria-label', '사진 크기 조절');
+    handle.draggable = false; handle.contentEditable = 'false';
+    handle.addEventListener('dragstart', e => e.preventDefault());
+    handle.addEventListener('pointerdown', down => {
+      if (down.button > 0 || !down.isPrimary || typeof getPos !== 'function') return;
+      down.preventDefault(); down.stopPropagation();
+      // 시작 폭 = 지금 화면에 그려진 그림 폭(폭 없는 그림의 틀은 칸 전체라 틀 폭이 아니라 그림 폭을 잰다). 최대 = 칸의 글자 영역 폭.
+      const box = dom.parentElement, inRow = !!box?.classList.contains('ed-photo-row');
+      const shownImg = dom.querySelector('img.ed-photo-img'), rect = (!inRow && !dom.classList.contains('ed-photo-sized') && shownImg ? shownImg : dom).getBoundingClientRect();
+      const cs = box ? getComputedStyle(box) : null;
+      const boxW = box ? Math.floor(box.clientWidth - (parseFloat(cs.paddingLeft) || 0) - (parseFloat(cs.paddingRight) || 0)) : Math.floor(rect.width);
+      const max = Math.max(PHOTO_W_MIN, Math.min(PHOTO_W_MAX, boxW));
+      const figRect = dom.getBoundingClientRect();
+      const startW = Math.round(rect.width), cx = figRect.left + figRect.width / 2, left = figRect.left, id = down.pointerId;
+      let width = startW, over = false;
+      // 화면 폭과 저장 폭은 같아야 한다: 정한 뒤 실제 그려진 폭을 다시 재서 저장 폭으로 쓴다(칸 폭 이하).
+      const set = w => {
+        dom.style.width = Math.round(Math.max(PHOTO_W_MIN, Math.min(max, w))) + 'px'; dom.classList.add('ed-photo-sized');
+        width = Math.min(max, Math.round(dom.getBoundingClientRect().width)) || startW;
+      };
+      const end = () => {
+        handle.removeEventListener('pointermove', move); handle.removeEventListener('pointerup', up); handle.removeEventListener('pointercancel', cancel);
+        handle.removeEventListener('lostpointercapture', cancel); document.removeEventListener('keydown', key, true);
+        try { handle.releasePointerCapture(id); } catch (_) {}
+        dom.classList.remove('is-resizing');
+      };
+      const restore = () => {
+        const n = getNode(); const w = n && n.attrs.width;
+        if (w) dom.style.width = w + 'px'; else { dom.style.removeProperty('width'); dom.classList.remove('ed-photo-sized'); }
+      };
+      const move = e => { if (e.pointerId === id && !over) set(inRow ? e.clientX - left : 2 * (e.clientX - cx)); };
+      const up = e => {
+        if (e.pointerId !== id || over) return; over = true; end();
+        const pos = getPos(), n = getNode(), v = view;
+        if (typeof pos !== 'number' || !n || width === (n.attrs.width || 0) || Math.abs(width - startW) < 2) { restore(); return; }
+        v.dispatch(v.state.tr.setNodeAttribute(pos, 'width', width));
+      };
+      const cancel = () => { if (over) return; over = true; end(); restore(); };
+      const key = e => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); cancel(); } };
+      handle.setPointerCapture(id);
+      handle.addEventListener('pointermove', move); handle.addEventListener('pointerup', up); handle.addEventListener('pointercancel', cancel);
+      handle.addEventListener('lostpointercapture', cancel); document.addEventListener('keydown', key, true);
+      dom.classList.add('is-resizing');
+    });
+    return handle;
+  }
+  function photoView(node, getPos) {
     const dom = document.createElement('figure');
     dom.contentEditable = 'false';
+    const applyWidth = () => {
+      if (node.attrs.width) { dom.style.width = node.attrs.width + 'px'; dom.classList.add('ed-photo-sized'); }
+      else { dom.style.removeProperty('width'); dom.classList.remove('ed-photo-sized'); }
+    };
+    const handle = photoResizeHandle(dom, getPos, () => node);
     const src = node.attrs.src;
     const place = text => {
-      dom.className = 'ed-photo is-place ed-center'; dom.dataset.alt = node.attrs.alt;
+      dom.classList.add('ed-photo', 'is-place', 'ed-center'); dom.dataset.alt = node.attrs.alt;
       const mark = document.createElement('span'); mark.className = 'ed-photo-mark'; mark.textContent = text;
       dom.replaceChildren(mark);
       if (node.attrs.alt) { const cap = document.createElement('figcaption'); cap.className = 'ed-photo-cap'; cap.textContent = node.attrs.alt; dom.append(cap); }
+      applyWidth();
     };
     const shown = photos || pictures;
     if (!src || !shown) { place(src ? '사진' : '사진 자리'); return {dom}; }
@@ -1426,13 +1498,16 @@ export async function createDocEditor({host, value = null, onChange = null, labe
         const img = document.createElement('img');
         img.className = 'ed-photo-img'; img.alt = node.attrs.alt || ''; img.referrerPolicy = 'no-referrer'; img.decoding = 'async';
         img.addEventListener('error', fail, {once: true});
-        img.addEventListener('load', () => { if (!gone) { dom.className = 'ed-photo ed-center'; slotShown(dom); } }, {once: true});
+        img.addEventListener('load', () => { if (!gone) { dom.classList.add('ed-photo', 'ed-center'); dom.classList.remove('is-place'); slotShown(dom); applyWidth(); dom.append(handle); } }, {once: true});
         img.src = address;
         dom.replaceChildren(img);
       }).catch(fail);
     }
     load();
-    return {dom, destroy() { gone = true; }};
+    // width만 바뀐 갱신은 그림을 다시 받지 않고 크기만 고친다(src·설명이 바뀌면 새로 그린다).
+    return {dom, destroy() { gone = true; },
+      update(n) { if (n.type !== node.type || n.attrs.src !== node.attrs.src || n.attrs.alt !== node.attrs.alt) return false; node = n; applyWidth(); return true; },
+      stopEvent: e => handle.contains(e.target)};
   }
   const photoCount = () => { let n = 0; view.state.doc.descendants(x => { if (x.type === N.image && x.attrs.src) n++; }); return n; };
   // S48-21 [파일]: a small card in the text (name · size, [열기]). Pressing the card chooses it (Backspace/Delete remove it); [열기] opens it.
@@ -2200,7 +2275,7 @@ export async function createDocEditor({host, value = null, onChange = null, labe
     setValue(next) {
       const clean = cleanDoc(next) || emptyDoc();
       let d; try { d = pm.Node.fromJSON(schema, clean.doc); d.check(); } catch { return false; }
-      let st = pm.EditorState.create({doc: d, plugins});
+      let st = startState(d);
       if (!endsOpen(st.doc)) st = st.apply(st.tr.insert(st.doc.content.size, N.paragraph.create({style: DEFAULT_BODY})).setMeta('addToHistory', false));
       view.updateState(st); paint(); void gtaskPart?.sync(); return true;
     },

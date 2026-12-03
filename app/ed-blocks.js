@@ -76,13 +76,28 @@ export function mountBlocks({pm, view, schema, root, box, bar = root, handles = 
     return null;
   };
   const topOfSelection = () => {
-    const $h = view.state.selection.$head;
+    const sel = view.state.selection;
+    if (sel instanceof pm.NodeSelection && sel.$from.depth === 0) {
+      const dom = view.nodeDOM(sel.from);
+      return dom && dom.nodeType === 1 ? {node: sel.node, pos: sel.from, index: sel.$from.index(0), dom} : null;
+    }
+    const $h = sel.$head;
     if ($h.depth < 1) return null;
     const index = $h.index(0), pos = $h.before(1);
     const dom = view.nodeDOM(pos);
     return dom && dom.nodeType === 1 ? {node: view.state.doc.child(index), pos, index, dom} : null;
   };
 
+  // NOTE-블록선택손잡이(노션 방식): a chosen block (a photo, a row of photos, a file, a rule, a table chosen whole) always shows the
+  // handle — in 블록 모드 or not, on a phone too (inside the block's top left corner, since the left edge is the back swipe).
+  const chosenTop = () => {
+    const sel = view.state.selection;
+    if (!(sel instanceof pm.NodeSelection)) return null;
+    if (sel.$from.depth === 0) return topOfSelection();
+    const $f = sel.$from;
+    if ($f.depth === 1 && $f.parent.type === N.photo_row) { const pos = $f.before(1), dom = view.nodeDOM(pos); return dom && dom.nodeType === 1 ? {node: $f.parent, pos, index: $f.index(0), dom} : null; }
+    return null;
+  };
   // ── handle ──
   // NOTE-블록꾹눌러잡기(S71-66, 사용자 결정 2026-11-26: 폰 왼쪽 끝 손잡이는 누르기 어렵다 → 제안 1번 '폰은 블록 꾹 눌러 잡기',
   // standard-interactions P6): a phone (≤760px and a finger: PHONE_TOUCH_QUERY) has no handle at all — the left edge is the phone's
@@ -98,14 +113,19 @@ export function mountBlocks({pm, view, schema, root, box, bar = root, handles = 
   const lift = make('div', 'ed-block-lift'); lift.hidden = true; lift.setAttribute('aria-hidden', 'true');
   box.append(line, lift);
   let shown = null; // the block the handle stands beside
-  const place = b => {
-    if (!on || !b || phone()) { grip.hidden = true; shown = null; return; }
-    shown = b;
+  const refresh = () => { const c = chosenTop(); if (c) place(c, true); else place(topOfSelection()); };
+  const place = (b, chosen = false) => {
+    if (!b || (!chosen && (!on || phone()))) { grip.hidden = true; shown = null; if (phone() && grip.isConnected) grip.remove(); return; }
+    if (chosen && !grip.isConnected) box.insertBefore(grip, line);
+    shown = b; shown.chosen = chosen;
     const r = b.dom.getBoundingClientRect(), host = box.getBoundingClientRect();
     const lineH = parseFloat(getComputedStyle(b.dom).lineHeight) || 22;
     grip.hidden = false;
     grip.style.top = `${Math.round(r.top - host.top + Math.min(lineH, r.height) / 2 - 12)}px`;
-    grip.style.left = `${Math.max(0, Math.round(r.left - host.left - 26))}px`;
+    // 폰: 손잡이는 블록 안쪽 왼쪽 위. 화면 왼쪽 끝은 뒤로가기 제스처 자리라 화면 기준 24px 안쪽으로 둔다.
+    const inside = chosen && phone();
+    grip.style.left = `${Math.max(0, Math.round(inside ? Math.max(r.left - host.left + 4, 24 - host.left) : r.left - host.left - 26))}px`;
+    grip.classList.toggle('ed-grip-chosen', chosen);
     grip.dataset.edBlock = String(b.index);
   };
   // A finger (or pen) press: the handle follows the cursor's block (there is no hover). The last press decides, so a touch screen that
@@ -164,7 +184,7 @@ export function mountBlocks({pm, view, schema, root, box, bar = root, handles = 
       dragging = false; root.classList.remove('ed-dragging'); line.hidden = true; ghost?.remove(); ghost = null; edge.stop();
       document.removeEventListener('keydown', escKey, true);
     };
-    const escKey = ev => { if (ev.key !== 'Escape' || done) return; ev.preventDefault(); ev.stopPropagation(); ctl.cancelled = true; finish(); view.focus(); place(topOfSelection()); };
+    const escKey = ev => { if (ev.key !== 'Escape' || done) return; ev.preventDefault(); ev.stopPropagation(); ctl.cancelled = true; finish(); view.focus(); refresh(); };
     dragging = true; root.classList.add('ed-dragging'); closeMenu();
     ghost = make('div', 'ed-doc ed-drag-ghost'); ghost.setAttribute('aria-hidden', 'true');
     ghost.style.width = `${Math.round(block.getBoundingClientRect().width)}px`;
@@ -173,14 +193,14 @@ export function mountBlocks({pm, view, schema, root, box, bar = root, handles = 
     const ctl = {
       cancelled: false,
       move(mx, my) { if (done) return; lastX = mx; lastY = my; follow(); aim(); edge.update(lastX, lastY); },
-      drop() { if (done) return; const to = +(line.dataset.edTo ?? -1); finish(); if (to >= 0) moveBlock(from, to); view.focus(); place(topOfSelection()); },
-      cancel() { if (done) return; ctl.cancelled = true; finish(); view.focus(); place(topOfSelection()); },
+      drop() { if (done) return; const to = +(line.dataset.edTo ?? -1); finish(); if (to >= 0) moveBlock(from, to); view.focus(); refresh(); },
+      cancel() { if (done) return; ctl.cancelled = true; finish(); view.focus(); refresh(); },
     };
     return ctl;
   }
   grip.addEventListener('contextmenu', e => e.preventDefault());
   grip.addEventListener('pointerdown', e => {
-    if (!on || !shown || e.button > 0) return;
+    if (!shown || e.button > 0) return;
     e.preventDefault();
     const from = shown.index, block = shown.dom, mouse = e.pointerType === 'mouse', startY = e.clientY, id = e.pointerId;
     let hold = null, armed = mouse, moved = false, drag = null, lastX = e.clientX, lastY = e.clientY;
@@ -309,9 +329,9 @@ export function mountBlocks({pm, view, schema, root, box, bar = root, handles = 
   // ── block menu ──
   const menu = make('div', 'ed-menu ed-pop ed-block-menu'); menu.hidden = true; menu.setAttribute('role', 'menu'); menu.setAttribute('aria-label', '블록 메뉴');
   bar.append(menu);
-  let menuFor = -1, opener = null;
+  let menuFor = -1, opener = null, extras = [];
   const item = (key, text) => { const b = make('button', '', text); b.type = 'button'; b.dataset.edBlockCmd = key; b.setAttribute('role', 'menuitem'); return b; };
-  menu.append(item('copy', '복제'), item('del', '삭제'), make('span', 'ed-block-sep', '바꾸기'));
+  menu.append(item('copy', '복제'), item('del', '삭제'), make('span', 'ed-block-sep ed-block-sep-turn', '바꾸기'));
   for (const [key, text] of TURN_ITEMS) menu.append(item('turn:' + key, text));
   // at: null = beside the handle (below it, else above; the first item takes the focus); {x, y} = beside a finger (above it when it
   // fits, else below, never under it; the focus stays in the text); {el} = under a toolbar button (the focus stays in the text).
@@ -322,6 +342,10 @@ export function mountBlocks({pm, view, schema, root, box, bar = root, handles = 
     menuFor = index;
     opener = at?.el || (at ? null : grip);
     const text = isTextual(node);
+    // 사진 둘레 항목처럼 편집기가 더하는 항목(insert.extras(node) → [{key, text, run}])은 열 때마다 새로 놓는다.
+    for (const b of menu.querySelectorAll('[data-ed-block-extra]')) b.remove();
+    extras = insert.extras ? insert.extras(node, index) : [];
+    for (const x of extras) { const b = item('x:' + x.key, x.text); b.dataset.edBlockExtra = '1'; b.disabled = !!x.disabled; menu.insertBefore(b, menu.querySelector('[data-ed-block-cmd="copy"]')); }
     for (const b of menu.querySelectorAll('[data-ed-block-cmd^="turn:"]')) b.disabled = !text || b.dataset.edBlockCmd === 'turn:' + kindOf(node);
     menu.hidden = false; opener?.setAttribute('aria-expanded', 'true');
     menu.dataset.edFor = String(index);
@@ -381,7 +405,7 @@ export function mountBlocks({pm, view, schema, root, box, bar = root, handles = 
     closeMenu();
     blockCmd(index, cmd);
     view.focus();
-    place(topOfSelection());
+    const c = chosenTop(); if (c) place(c, true); else place(topOfSelection());
   });
   menu.addEventListener('keydown', e => {
     const list = [...menu.querySelectorAll('button:not([disabled])')], i = list.indexOf(document.activeElement);
@@ -399,8 +423,8 @@ export function mountBlocks({pm, view, schema, root, box, bar = root, handles = 
     if (gone) return;
     const p = phone();
     root.classList.toggle('ed-blocks-touch', p);
-    if (p) { stopHold(); closeMenu(); grip.remove(); shown = null; }
-    else if (!grip.isConnected) { box.insertBefore(grip, line); place(topOfSelection()); }
+    if (p) { stopHold(); closeMenu(); grip.remove(); shown = null; const c = chosenTop(); if (c) place(c, true); }
+    else if (!grip.isConnected) { box.insertBefore(grip, line); place(chosenTop() || topOfSelection(), !!chosenTop()); }
     onPhone(p);
   }
   media?.addEventListener?.('change', syncPhone);
@@ -450,6 +474,7 @@ export function mountBlocks({pm, view, schema, root, box, bar = root, handles = 
     if (!node) return;
     let pos = 0; for (let i = 0; i < index; i++) pos += doc.child(i).nodeSize;
     const end = pos + node.nodeSize, tr = view.state.tr;
+    if (cmd.startsWith('x:')) { extras.find(x => 'x:' + x.key === cmd)?.run(); return; }
     if (cmd === 'copy') {
       tr.insert(end, node);
       tr.setSelection(node.isAtom ? pm.NodeSelection.create(tr.doc, end) : pm.TextSelection.near(tr.doc.resolve(end + 1)));
@@ -582,19 +607,22 @@ export function mountBlocks({pm, view, schema, root, box, bar = root, handles = 
   function update() {
     if (gone) return;
     paintSlash();
-    if (!on || dragging) return;
-    if (touchy() || !shown || !shown.dom.isConnected) place(topOfSelection());
+    if (dragging) return;
+    const c = chosenTop();
+    if (c) { place(c, true); return; }
+    if (!on) { place(null); return; }
+    if (touchy() || !shown || !shown.dom.isConnected || shown.chosen) place(topOfSelection());
     else if (shown) { const b = tops().find(x => x.index === shown.index); place(b || topOfSelection()); }
   }
   function setOn(next) {
     on = !!next;
     root.classList.toggle('ed-blocks-on', on);
-    if (!on) { if (!phone()) closeMenu(); grip.hidden = true; shown = null; line.hidden = true; } else place(topOfSelection());
+    if (!on) { if (!phone()) closeMenu(); grip.hidden = true; shown = null; line.hidden = true; const c = chosenTop(); if (c) place(c, true); } else { const c = chosenTop(); if (c) place(c, true); else place(topOfSelection()); }
   }
   if (!phone()) box.insertBefore(grip, line);
   root.classList.toggle('ed-blocks-touch', phone());
   setOn(on);
-  const onScroll = () => { closeMenu(); if (on && shown?.dom?.isConnected) place(shown); if (!slashBox.hidden) paintSlash(); };
+  const onScroll = () => { closeMenu(); if ((on || shown?.chosen) && shown?.dom?.isConnected) place(shown, !!shown.chosen); if (!slashBox.hidden) paintSlash(); };
   window.addEventListener('scroll', onScroll, true);
   return {
     update, handleKey, setOn, isOn: () => on, isPhone: phone, toggleMenuAt, menuOpenFor: el => !menu.hidden && opener === el,
