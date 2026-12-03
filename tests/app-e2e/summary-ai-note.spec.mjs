@@ -72,12 +72,12 @@ for(const width of [412,1280])test.describe(`요약 받기 ${width}`,()=>{
     await openAt(page,docMenu(page,D1),width);await press(page,getBtn(page),width);
     await expect.poll(()=>seen.starts.length).toBe(1);
     expect(seen.starts[0]).toEqual({action:'brief-start',document_id:D1});
-    await expect(page.locator('[role="dialog"]:has-text("수정한 요약이 있어요")')).toHaveCount(0);
+    await expect(page.locator('[role="alertdialog"]:has-text("수정한 요약이 있어요")')).toHaveCount(0);
   });
 
   test('수정한 AI 요약: 먼저 묻는다 — [취소]·닫기는 아무것도 안 함, [새 노트로 만들기]=new, [덮어쓰기]=overwrite',async({page})=>{
     const {seen,errors}=await boot(page,width,[await aiNote('AI가 쓴 글',{edited:true})]);
-    const ask=page.locator('[role="dialog"]:has-text("수정한 요약이 있어요")');
+    const ask=page.locator('[role="alertdialog"]:has-text("수정한 요약이 있어요")');
     // 1) 취소
     await openAt(page,docMenu(page,D1),width);await press(page,getBtn(page),width);
     await expect(ask).toBeVisible();
@@ -101,7 +101,7 @@ for(const width of [412,1280])test.describe(`요약 받기 ${width}`,()=>{
 
   test('수정한 AI 요약: [덮어쓰기]를 고르면 redo=overwrite',async({page})=>{
     const {seen,errors}=await boot(page,width,[await aiNote('AI가 쓴 글',{edited:true})]);
-    const ask=page.locator('[role="dialog"]:has-text("수정한 요약이 있어요")');
+    const ask=page.locator('[role="alertdialog"]:has-text("수정한 요약이 있어요")');
     await openAt(page,docMenu(page,D1),width);await press(page,getBtn(page),width);
     await expect(ask).toBeVisible();
     await expect(ask.getByRole('button',{name:'덮어쓰기'})).toBeVisible();
