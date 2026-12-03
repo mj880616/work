@@ -9,7 +9,7 @@ const FOLDERS=[libFolder('fa','top-a',{name:'가상 A'})];
 const ITEMS=[{document_id:D1,folder_id:'fa'}];
 const fine=page=>page.evaluate(()=>matchMedia('(hover:hover) and (pointer:fine)').matches);
 const docMenu=(page,id)=>page.locator(`#documentList [data-lu-menu="${id}"], #documentList .lu-row[data-lu-document="${id}"]:not(:has([data-lu-menu]))`);
-async function openAt(page,loc,width){if(await fine(page))await loc.click({button:'right',position:{x:12,y:6}});else await press(page,loc,width)}
+async function openAt(page,loc,width){if(await fine(page))await loc.click({button:'right'});else await press(page,loc,width)}
 
 // 노트 표 가짜: 이 자료를 원문으로 가진 요약 노트(읽기만). 글 지문은 앱 모델과 같은 값을 쓴다.
 async function aiNote(raw,{by='ai',edited=false}={}){
