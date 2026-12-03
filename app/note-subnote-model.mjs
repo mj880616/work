@@ -101,7 +101,7 @@ export function subnoteLine(id, title, base) {
 const SUBNOTE_ERRORS = [
   ['NOTE_PARENT_DEPTH', '하위 노트는 열 단계까지만 만들 수 있어요.'],
   ['NOTE_PARENT_CYCLE', '상위 노트를 자기 하위 노트 아래로 옮길 수 없어요.'],
-  ['NOTE_PARENT_INVALID', '상위 노트를 찾지 못했어요. 휴지통에 있거나 지워졌을 수 있어요.'],
+  ['NOTE_PARENT_INVALID', '상위 노트를 찾지 못했어요. 휴지통에 있거나 삭제됐을 수 있어요.'],
   ['NOTE_PARENT_KIND', '노트에만 하위 노트를 만들 수 있어요.'],
 ];
 export const SUBNOTE_FAIL = '하위 노트를 만들지 못했어요. 잠시 뒤 다시 해 주세요.';

@@ -76,7 +76,7 @@ import {subnoteErrorText, SUBNOTE_FAIL} from '../app/note-subnote-model.mjs';
 test('서버 하위 노트 오류 이름은 코드별 일상어 안내로(영어 원문이 화면에 뜨지 않음)', () => {
   assert.equal(subnoteErrorText({message: 'NOTE_PARENT_DEPTH: too many levels'}), '하위 노트는 열 단계까지만 만들 수 있어요.');
   assert.equal(subnoteErrorText({message: 'NOTE_PARENT_CYCLE: a note cannot sit under its own sub-note'}), '상위 노트를 자기 하위 노트 아래로 옮길 수 없어요.');
-  assert.equal(subnoteErrorText({message: 'NOTE_PARENT_INVALID: parent must be a live note in the same workspace'}), '상위 노트를 찾지 못했어요. 휴지통에 있거나 지워졌을 수 있어요.');
+  assert.equal(subnoteErrorText({message: 'NOTE_PARENT_INVALID: parent must be a live note in the same workspace'}), '상위 노트를 찾지 못했어요. 휴지통에 있거나 삭제됐을 수 있어요.');
   assert.equal(subnoteErrorText({message: 'NOTE_PARENT_KIND: only notes can be sub-notes'}), '노트에만 하위 노트를 만들 수 있어요.');
   assert.equal(subnoteErrorText({serverCode: 'note_parent_depth', message: ''}), '하위 노트는 열 단계까지만 만들 수 있어요.');
 });
