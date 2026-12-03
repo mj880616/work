@@ -10,7 +10,8 @@ import { aiConfigFrom, callOpenAi, estimateKrw, outputText, tokenCount } from ".
 import { AI_REASONING_TOKEN_HEADROOM, AI_TONE_RULE, DEFAULT_AI_MODEL, DEFAULT_PRICE_IN_KRW_PER_MTOK, DEFAULT_PRICE_OUT_KRW_PER_MTOK } from "../_shared/ai-model.ts";
 import { checkAiUserCap } from "../_shared/ai-user-cap.mjs";
 import { FUNCTION_FEATURES, recordAiUsageEvent } from "../_shared/ai-features.mjs";
-import { BRIEF_PUBLIC, BriefError, createBriefRunner, isUuid } from "./brief-run.mjs";
+import { BRIEF_PUBLIC, BriefError, createBriefRunner, ctlOf, isUuid } from "./brief-run.mjs";
+import { cleanRedo, writeSummaryNote } from "./brief-note.mjs";
 import type { DocumentFile, ReadFrom, TextResult } from "../_shared/document-text.ts";
 
 type Db = (path: string, opts?: { method?: string; body?: unknown; prefer?: string }) => Promise<any>;
@@ -105,6 +106,8 @@ export async function briefAction(action: "brief-start" | "brief-step", body: Re
       size: Number.isSafeInteger(d.file_size) ? d.file_size : null,
     }, { raw: true, from: opts.from ?? null, maxChars: opts.maxChars }),
     ai, capCheck, scope, now, log,
+    // SUMMARY-자료요약노트 ④: 결과를 노트로 쓴다. 로그인 토큰(userDb)으로만, 작업공간은 위에서 로그인 토큰으로 읽은 자료 행의 값.
+    writeNote: (row: Record<string, any>, brief: object) => writeSummaryNote({ userDb: deps.userDb, doc, brief, redo: cleanRedo(ctlOf(row.parts).redo), now, log }),
   });
 
   // 응답 뒤 이어 돌리고, 못 끝냈으면(시간) 같은 함수에 한 번 더 부탁한다.
@@ -119,7 +122,7 @@ export async function briefAction(action: "brief-start" | "brief-step", body: Re
     const doc = await readDoc(id);
     workspaceId = doc.workspace_id;
     const runner = runnerFor(doc);
-    const { row } = await runner.start({ userId: deps.userId, doc });
+    const { row } = await runner.start({ userId: deps.userId, doc, redo: cleanRedo(body?.redo) });
     kick(runner, row.id, doc);
     return { ok: true, brief: row };
   }

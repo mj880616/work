@@ -9,6 +9,8 @@
 // - 작업 잡기는 lease + attempts 값 비교로 한 곳만(같은 작업을 두 실행이 동시에 돌리지 않음). 저장도 attempts가 내 값일 때만.
 // - AI를 부르기 전마다 사람별 월 한도 판정(deps.capCheck). 한도면 failed/ai_monthly_cap. 판정을 못 읽으면 멈춤(닫힌 쪽).
 // - 글 내용·AI 답은 로그에 남기지 않는다(고정 코드만). 끝나면 source_text를 비운다.
+// - SUMMARY-자료요약노트 ④: 결과(검증을 마친 v3)는 deps.writeNote가 노트로 쓴다. 노트 쓰기에 성공한 뒤에만 작업을 done으로 두고 brief 칸을 비운다
+//   (결과가 두 곳에 남지 않게). 실패하면 failed/note_failed로 끝내고 brief는 남긴다(결과를 잃지 않게). 다시 만들기 방식(redo)은 parts의 ctl에 실려 끝까지 간다.
 import {
   BRIEF_CHUNK_CHARS, BRIEF_MAX_CHUNKS, BRIEF_MIN_TEXT, BRIEF_TEXT_MAX, CHUNK_INSTRUCTIONS, MERGE_INSTRUCTIONS,
   chunkInput, chunkWithPages, foldForMatch, mergeInput, pageStarts, pagesKnown, parseChunkNote,
@@ -57,6 +59,10 @@ export const isUuid = v => typeof v === 'string' && UUID.test(v);
 export const ctlOf = parts => (Array.isArray(parts) ? parts.find(p => p && typeof p === 'object' && p.ctl && typeof p.ctl === 'object')?.ctl : null) ?? {};
 export const notesOf = parts => (Array.isArray(parts) ? parts : []).filter(p => p && typeof p === 'object' && !p.ctl);
 export const withCtl = (parts, ctl) => [...notesOf(parts), { ctl }];
+// 단계가 바뀌어도 끝까지 가져가는 진행 기록(미리보기로 만든 표시·다시 만들기 방식).
+export const REDO_MODES = ['new', 'overwrite'];
+export const carryCtl = parts => { const c = ctlOf(parts); return { ...(c.partial ? { partial: c.partial } : {}), ...(REDO_MODES.includes(c.redo) ? { redo: c.redo } : {}) }; };
+const partsWith = (notes, carry) => (Object.keys(carry).length ? withCtl(notes, carry) : notes);
 
 // 자료실 AI 색인·자료 글자 읽기가 저장한 글자(app_documents.extracted_text)가 '끝까지 읽은 원문'인지.
 // - 색인(document-ai-index)은 50,000자에서 자르고 '…[이하 생략]'을 붙인다. 자료 글자 읽기(document-text)는 정확히 12,000자에서 자른다.
@@ -84,6 +90,7 @@ export class BriefError extends Error {
  *  ai: (name: string, instructions: string, input: string, schema: object, maxTokens: number) => Promise<{ok: true, text: string|null, model: string} | {ok: false, code: string}>,
  *  capCheck: () => Promise<{ok: boolean, status?: number, code?: string}>,
  *  scope: () => Promise<{orgs: string[], areas: string[]}>,
+ *  writeNote: (row: Record<string, any>, brief: object, doc: Record<string, any>) => Promise<unknown>,   // 결과를 노트로 쓴다(실패하면 던짐)
  *  now: () => number,
  *  log?: (code: string) => void,
  *  budgetMs?: number,
@@ -100,7 +107,7 @@ export function createBriefRunner(deps) {
   }
 
   /** 진행 중 작업이 있으면 그것, 없으면 새 작업(queued). doc은 서버가 owner를 확인한 자료 행. */
-  async function start({ userId, doc }) {
+  async function start({ userId, doc, redo = null }) {
     const running = await deps.db(`${BRIEF_TABLE}?document_id=eq.${enc(doc.id)}&workspace_id=eq.${enc(doc.workspace_id)}&status=in.(queued,running)&select=${BRIEF_PUBLIC}&limit=1`);
     if (Array.isArray(running) && running[0]) return { row: running[0], created: false };
     const cap = await deps.capCheck();
@@ -114,6 +121,10 @@ export function createBriefRunner(deps) {
       },
     });
     if (!Array.isArray(made) || !made[0]) throw new BriefError(503, 'brief_unavailable');
+    // 다시 만들기 방식은 진행 기록(parts의 ctl)에 둔다(작업 표 칸을 늘리지 않음). 시작 뒤 같은 작업의 한 칸만 고치는 PATCH.
+    if (REDO_MODES.includes(redo)) {
+      await deps.db(`${BRIEF_TABLE}?id=eq.${enc(made[0].id)}&status=eq.queued`, { method: 'PATCH', prefer: 'return=minimal', body: { parts: withCtl([], { redo }) } });
+    }
     return { row: made[0], created: true };
   }
 
@@ -162,7 +173,7 @@ export function createBriefRunner(deps) {
     if (!Array.isArray(r) || r.length !== 1) throw new BriefError(409, 'brief_taken'); // 다른 실행이 잡았다 → 이 실행은 멈춘다
     Object.assign(row, patch);
   }
-  const fail = (row, code) => save(row, { status: 'failed', stage: row.stage, error_code: code });
+  const fail = (row, code, extra = {}) => save(row, { status: 'failed', stage: row.stage, error_code: code, ...extra });
 
   const READ_FAIL = { too_large: 'too_large', unsupported: 'unsupported', locked: 'locked', read_failed: 'read_failed' };
 
@@ -174,7 +185,7 @@ export function createBriefRunner(deps) {
     const starts = pageStarts(text);
     const chunks = splitChunks(text, BRIEF_CHUNK_CHARS);
     if (chunks.length > BRIEF_MAX_CHUNKS) { await fail(row, 'too_large'); return 'stop'; }
-    await save(row, { stage: 'chunk', source_text: text, page_count: partial ? null : (pagesKnown(starts) ? starts.length : null), step_no: 0, step_total: stepTotal(chunks.length), parts: partial ? withCtl([], { partial }) : [] });
+    await save(row, { stage: 'chunk', source_text: text, page_count: partial ? null : (pagesKnown(starts) ? starts.length : null), step_no: 0, step_total: stepTotal(chunks.length), parts: partsWith([], { ...carryCtl(row.parts), ...(partial ? { partial } : {}) }) });
     return 'next';
   }
 
@@ -232,13 +243,12 @@ export function createBriefRunner(deps) {
       ?? { lead: '', points: [], quotes: [], skipped: true };
     if (note.skipped) log('brief_chunk_bad_answer');
     const notes = [...notesOf(row.parts), note];
-    const partial = ctlOf(row.parts).partial;
-    const parts = partial ? withCtl(notes, { partial }) : notes; // 미리보기로 만든 표시는 merge까지 남긴다
+    const parts = partsWith(notes, carryCtl(row.parts)); // 미리보기로 만든 표시·다시 만들기 방식은 merge까지 남긴다
     await save(row, { parts, step_no: i + 1, model: r.model ?? row.model ?? null });
     return 'next';
   }
 
-  async function stepMerge(row, scope, title) {
+  async function stepMerge(row, scope, title, doc) {
     const notes = notesOf(row.parts).filter(n => !n.skipped);
     if (!notes.length) { await fail(row, 'ai_bad_answer'); return 'stop'; }
     const candidates = quoteCandidates(notes);
@@ -247,7 +257,9 @@ export function createBriefRunner(deps) {
     const checked = verifyBrief(r.text ?? '', { candidates, pageCount: row.page_count ?? null, names: scope.names });
     if (!checked) { await fail(row, 'ai_bad_answer'); return 'stop'; }
     const brief = ctlOf(row.parts).partial === 'preview' ? { ...checked, partial: 'preview' } : checked;
-    await save(row, { status: 'done', stage: 'done', brief, step_no: row.step_total, model: r.model ?? row.model ?? null });
+    try { await deps.writeNote(row, brief, doc); }
+    catch { log('brief_note_failed'); await fail(row, 'note_failed', { brief }); return 'stop'; }
+    await save(row, { status: 'done', stage: 'done', brief: null, step_no: row.step_total, model: r.model ?? row.model ?? null });
     return 'stop';
   }
 
@@ -273,7 +285,7 @@ export function createBriefRunner(deps) {
         let step;
         if (row.stage === 'read') step = await stepRead(row, doc);
         else if (row.stage === 'chunk') step = await stepChunk(row, title);
-        else if (row.stage === 'merge') step = await stepMerge(row, await scope(), title);
+        else if (row.stage === 'merge') step = await stepMerge(row, await scope(), title, doc);
         else step = 'stop';
         if (step === 'stop') break;
         if (step === 'pause') break;

@@ -10,7 +10,9 @@ import { deflateRawSync } from 'node:zlib';
 import * as dt from '../supabase/functions/_shared/document-text.ts';
 import * as ht from '../supabase/functions/_shared/hwp-text.mjs';
 import * as r from '../supabase/functions/document-actions/brief-run.mjs';
-import { rowState, errorLine, partialLine, canRetry, RETRY_LABEL } from '../app/brief-room-model.mjs';
+import { rowState, errorLine, makingLine, countMaking } from '../app/brief-room-model.mjs';
+import { briefNoteText } from '../supabase/functions/_shared/brief-room.mjs';
+const partialLine = brief => (briefNoteText(brief).startsWith('_파일 앞부분만 읽고 만든 요약이에요_') ? '파일 앞부분만 읽고 만든 요약이에요' : '');
 import { hwpDeflate, makeHwp, pressParas } from './helpers/hwp-synth.mjs';
 import { crc32, inflateRawSync } from 'node:zlib';
 
@@ -38,7 +40,8 @@ function fakeDb() {
     }
     throw new Error(method);
   };
-  return { db, rows };
+  const notes = [];
+  return { db, rows, notes };
 }
 
 function drive(media, { sized = true } = {}) {
@@ -68,6 +71,7 @@ function runnerFor(media, file, { slice, index = {}, extractSpy } = {}) {
   const doc = { id: DOC, workspace_id: WS, file_id: 'FILE_abcdefghij', file_size: media.byteLength, title: '합성 자료', ...file, ...index };
   const calls = [];
   const runner = r.createBriefRunner({
+    writeNote: async (row, brief) => { f.notes.push(brief); },
     db: f.db, ai: a.ai, capCheck: async () => ({ ok: true }), scope: async () => ({ orgs: [], areas: [] }), now: () => (t += 1000), budgetMs: 1e9,
     extract: async (x, opts) => { calls.push(opts?.from ?? null); extractSpy?.(opts); return reader.extract({ fileId: x.file_id, name: x.file_name, mime: x.mime_type, size: x.file_size }, { raw: true, ...opts }); },
   });
@@ -82,7 +86,7 @@ async function runAll(x, max = 200) {
     const out = await x.runner.run(row.id, x.doc);
     const now = x.f.rows[0];
     seen.push({ stage: now.stage, step_no: now.step_no, step_total: now.step_total, text: rowState(now).text });
-    if (out !== 'paused') return { out, seen, row: now };
+    if (out !== 'paused') return { out, seen, row: now, brief: x.f.notes.at(-1) };
   }
   throw new Error('끝나지 않음');
 }
@@ -150,7 +154,7 @@ test('브리핑: 보통 크기 HWP(보도자료, 그림 포함 약 1MB)는 한 �
   const { out, row } = await runAll(x);
   assert.equal(out, 'done'); assert.equal(row.status, 'done'); assert.equal(row.error_code ?? null, null);
   assert.equal(x.calls.length, 1, '읽기는 한 번');
-  assert.equal(row.brief.lead, '정원 확대 계획 재제출 요구.');
+  assert.equal(x.f.notes[0].lead, '정원 확대 계획 재제출 요구.');
   assert.deepEqual(x.d.calls, ['GET /drive/v3/files/FILE_abcdefghij?alt=media'], 'Drive 사본 없이 내려받기만');
   assert.equal(row.source_text, null); assert.equal(row.lease_until, null);
 });
@@ -336,26 +340,25 @@ test('S67-37 브리핑: 본문을 못 읽으면 미리보기 글자로 만들고
   const prv = ['보도자료 예시 기관 노동조합', '정원 확대 계획을 다시 제출하라. '.repeat(30)].join('\n');
   { const media = makeHwp({ sections: [pressParas(200)], brokenSection: true, prvText: prv });
     const x = runnerFor(media, { file_name: '261120 보도자료.hwp', mime_type: '' });
-    const { out, row } = await runAll(x);
-    assert.equal(out, 'done'); assert.equal(row.brief.partial, 'preview');
-    assert.equal(partialLine(row.brief), '파일 앞부분만 읽고 만든 요약이에요');
+    const { out, row, brief } = await runAll(x);
+    assert.equal(out, 'done'); assert.equal(brief.partial, 'preview');
+    assert.equal(partialLine(brief), '파일 앞부분만 읽고 만든 요약이에요');
     assert.equal(row.page_count ?? null, null, '미리보기는 쪽 번호를 모른다'); }
   { const media = makeHwp({ sections: [['비밀']], distribution: true, prvText: prv });
-    const { out, row } = await runAll(runnerFor(media, { file_name: 'a.hwp', mime_type: '' }));
-    assert.equal(out, 'done', '배포용 문서도 미리보기로'); assert.equal(row.brief.partial, 'preview'); }
+    const { out, row, brief } = await runAll(runnerFor(media, { file_name: 'a.hwp', mime_type: '' }));
+    assert.equal(out, 'done', '배포용 문서도 미리보기로'); assert.equal(brief.partial, 'preview'); }
   { const media = makeHwp({ sections: [pressParas(200)], brokenSection: true });
-    const { out, row } = await runAll(runnerFor(media, { file_name: 'a.hwp', mime_type: '' }));
+    const { out, row, brief } = await runAll(runnerFor(media, { file_name: 'a.hwp', mime_type: '' }));
     assert.equal(out, 'failed'); assert.equal(row.error_code, 'read_failed'); }
   { const media = makeHwp({ sections: [pressParas(40)], prvText: prv });
-    const { row } = await runAll(runnerFor(media, { file_name: 'a.hwp', mime_type: '' }));
-    assert.equal(row.brief.partial, undefined, '본문을 읽으면 미리보기를 쓰지 않는다'); assert.equal(partialLine(row.brief), ''); }
+    const { brief } = await runAll(runnerFor(media, { file_name: 'a.hwp', mime_type: '' }));
+    assert.equal(brief.partial, undefined, '본문을 읽으면 미리보기를 쓰지 않는다'); assert.equal(partialLine(brief), ''); }
 });
 
-test('S67-37 화면 모델: 못 만든 줄만 줄 안 [다시 만들기](같은 brief-start 길), 다시 시작하면 새 작업으로 끝까지', async () => {
-  assert.equal(RETRY_LABEL, '다시 만들기');
-  assert.equal(canRetry({ status: 'failed' }), true);
-  for (const status of ['queued', 'running', 'done']) assert.equal(canRetry({ status }), false, status);
-  assert.equal(canRetry(null), false);
+test('S67-37 → ④ 실패로 끝난 작업을 다시 시작하면(같은 brief-start 길, [요약 받기]를 다시 누름) 새 작업으로 끝까지, 진행 줄 글자', async () => {
+  assert.equal(makingLine(2), '요약 만드는 중 2건'); assert.equal(makingLine(0), '');
+  assert.equal(countMaking([{ status: 'queued' }, { status: 'running' }, { status: 'done' }, { status: 'failed' }, null]), 2);
+  assert.equal(errorLine('note_failed'), '요약 노트를 만들지 못했어요');
   // 실패로 끝난 줄을 다시 시작하면(파일이 그대로여도 이번 읽기로) 새 작업이 생겨 끝까지 만든다
   const media = makeHwp({ sections: [pressParas(40)] });
   const x = runnerFor(media, { file_name: 'a.hwp', mime_type: '' });

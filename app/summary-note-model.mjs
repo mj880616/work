@@ -92,3 +92,29 @@ export function sourceLine(note) {
 
 // 밑줄의 [원문에서 보기](종류 brief)가 그 자료를 가리키는 요약 노트를 못 찾았을 때 알림 한 줄(밑줄은 그대로 남는다).
 export const SUMMARY_NOTE_GONE = '이 자료의 요약 노트가 없어요 · 밑줄은 그대로 남아 있어요';
+
+// ④ AI 요약 만들기(서버 document-actions brief-start가 노트를 직접 쓴다, docs/design/summary-as-note.md 5-2절).
+// 이 자료의 AI 요약 노트(by='ai') 중 가장 최근에 고친 것. 직접 쓴 요약(by='user')·표시 없는 노트는 대상이 아니다. hidden(note)이 참이면 건너뜀.
+export function aiSummaryNoteForDoc(notes, docId, hidden = () => false) {
+  if (typeof docId !== 'string' || !UUID_RE.test(docId)) return null;
+  const id = docId.toLowerCase();
+  const list = (Array.isArray(notes) ? notes : []).filter(n => { const m = summaryOf(n); return m?.by === 'ai' && m.doc === id && !hidden(n); });
+  list.sort((a, b) => (Date.parse(b.updated_at) || 0) - (Date.parse(a.updated_at) || 0) || String(b.id).localeCompare(String(a.id)));
+  return list[0] || null;
+}
+// 다시 만들기 전에 물어야 하나: 이 자료의 AI 노트가 있고 사용자가 고친 글일 때만. 안 고친 글·노트 없음은 묻지 않는다(서버가 안 고친 글은 새 글로 바꾸고, 없으면 새로 만든다).
+export const needsRedoAsk = (notes, docId, hidden) => summaryState(aiSummaryNoteForDoc(notes, docId, hidden)) === 'ai-edited';
+// 묻는 창(취소가 기본: 창을 닫거나 [취소] = 아무것도 안 함). 서버에는 'new' | 'overwrite'만 보낸다.
+export const REDO_ASK = Object.freeze({
+  text: '수정한 요약이 있어요. 어떻게 다시 만들까요?',
+  note: '[새 노트로 만들기]는 수정한 글을 그대로 두고 새 요약 노트를 더해요. [덮어쓰기]는 수정한 글이 새 글로 바뀌어요.',
+  actions: Object.freeze([
+    Object.freeze({value: 'new', label: '새 노트로 만들기', kind: 'primary'}),
+    Object.freeze({value: 'overwrite', label: '덮어쓰기', kind: 'secondary'}),
+    Object.freeze({value: 'cancel', label: '취소', kind: 'row-act'}),
+  ]),
+});
+export const REDO_CHOICES = Object.freeze(['new', 'overwrite']);
+export const redoFromChoice = v => (REDO_CHOICES.includes(v) ? v : null);
+export const SUMMARY_STARTED = '요약을 만들고 있어요 · 끝나면 노트 \'자료 요약\' 폴더에 생겨요';
+export const summaryDone = name => (String(name || '').trim() ? `요약 노트가 만들어졌어요 — ${String(name).trim()}` : '요약 노트가 만들어졌어요');
