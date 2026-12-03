@@ -12,11 +12,13 @@ import {readRemind, remindLines, pickToday, pickOther} from './family-remind-mod
 import {openRemindMenu, remindMenuFollower} from './family-remind-menu.js';
 import {keepMenus} from './anchored-menu.js';
 import {listSpec, REMIND_CHANGED} from './family-note-send.mjs';
+import {lockedOrigins, splitLocked} from './lock-origin.mjs';
+import {lockedLineHtml} from './locked-line.mjs';
 
 export function mountFamilyRemind(host, {rt = window.KPTURuntime, win = window, kind = 'family'} = {}) {
   if (!host) return null;
   const spec = listSpec(kind), head = esc(spec.head);
-  let note = null, picks = [], total = 0, run = 0, status = '';
+  let note = null, picks = [], total = 0, run = 0, status = '', hidden = 0; // hidden: 통화·텔레그램에서 온 줄 중 잠겨 가린 수(LOCK-가족기억줄)
   const ws = () => rt.context?.read?.()?.workspace?.id || '';
 
   // MENU-자리나머지: 줄 ⋯ 메뉴를 연 채 다시 그려도(다시 읽기·다른 화면 알림) 열린 메뉴는 같은 줄의 새 ⋯에 붙고, 그 줄이 없어지면 닫힌다(공용 keepMenus).
@@ -24,13 +26,15 @@ export function mountFamilyRemind(host, {rt = window.KPTURuntime, win = window, 
   // S69 보드잠금가림 전수: 그 가족 노트가 잠근 노트 폴더에 들어 있고 아직 안 풀었으면 줄 대신 '잠김'(판정은 feature-lock.js 한 곳). 풀리면 다시 그린다.
   const locked = () => !!note && !!win.KPTUFeatureLock?.noteHidden?.(note);
   function paintNow() {
-    if (!note || !picks.length) { host.hidden = true; host.innerHTML = ''; return; }
-    if (locked()) { host.hidden = false; host.innerHTML = '<div class="nbx-head"><span class="nbx-title">${head}</span><span class="nbx-faint" data-fam-locked data-lock-here="notes">잠김 <button type="button" class="row-act lk-open">풀기</button></span></div>'; return; }
+    if (!note || (!picks.length && !hidden)) { host.hidden = true; host.innerHTML = ''; return; }
+    if (locked()) { host.hidden = false; host.innerHTML = `<div class="nbx-head"><span class="nbx-title">${head}</span><span class="nbx-faint" data-fam-locked data-lock-here="notes">잠김 <button type="button" class="row-act lk-open">풀기</button></span></div>`; return; }
     host.hidden = false;
     // 공용 상자(notice-box: .nbx 머리 줄·줄·⋯·상태 줄) 그대로. 이 칸 CSS는 자리만 정한다(basket.css).
     const other = total > picks.length ? '<button type="button" class="row-act" data-fam-other>↻ 다른 줄</button>' : '';
-    host.innerHTML = `<div class="nbx-head"><span class="nbx-title">${head}</span><span class="nbx-faint">${picks.length}/${total}</span><span class="nbx-acts">${other}<button type="button" class="row-act" data-fam-open>노트 열기 ›</button></span></div>`
+    const lockLine = hidden ? lockedLineHtml({features: ['calls', 'telegram'], label: '통화·텔레그램', count: hidden, cls: 'nbx-faint', attrs: 'data-fam-tg-locked'}) : '';
+    host.innerHTML = `<div class="nbx-head"><span class="nbx-title">${head}</span>${picks.length ? `<span class="nbx-faint">${picks.length}/${total}</span>` : ''}<span class="nbx-acts">${other}<button type="button" class="row-act" data-fam-open>노트 열기 ›</button></span></div>`
       + `<ul class="nbx-list">${picks.map(p => `<li class="nbx-item" data-fam-line="${esc(p.key)}"><p class="nbx-body fam-remind-text">${esc(p.text)}</p><button type="button" class="icon-btn nbx-more" data-fam-more="${esc(p.key)}" aria-label="${esc(`메뉴: ${p.text}`)}" aria-haspopup="true" aria-expanded="false"><span class="more-dots" aria-hidden="true">⋯</span></button></li>`).join('')}</ul>`
+      + lockLine
       + `<p class="nbx-status" role="status" aria-live="polite" data-fam-status>${esc(status)}</p>`;
   }
   async function save(next) {
@@ -43,20 +47,26 @@ export function mountFamilyRemind(host, {rt = window.KPTURuntime, win = window, 
   }
   async function refresh() {
     const mine = ++run, owner = ws();
-    if (!owner) { note = null; picks = []; paint(); return; }
+    if (!owner) { note = null; picks = []; hidden = 0; paint(); return; }
     let row = null;
     try { const {readRemindNote} = await import('./family-note-send.js'); [row] = await Promise.all([readRemindNote(rt, spec.kind), win.KPTUFeatureLock?.ready?.()]); } catch { row = null; }
     if (mine !== run || owner !== ws()) return;
     note = row;
-    const lines = row ? remindLines(row.doc) : [];
-    const got = pickToday(lines, readRemind(row?.metadata), seoulDateKey());
-    picks = got.picks; total = got.total;
+    const got = compute();
     paint();
     if (got.next && !locked()) await save({...got.next}); // 잠긴 동안은 '본 줄'로 적지 않는다(보이지 않았으므로)
   }
+  // 오늘의 줄: 통화·텔레그램에서 온 줄이 잠겨 있으면 뽑기·전체 수·'다른 줄' 어디에도 넣지 않고 hidden으로만 센다. 잠금이 풀리면 다시 계산한다.
+  const visible = () => splitLocked(note ? remindLines(note.doc) : [], lockedOrigins(win));
+  function compute() {
+    const {shown, hidden: n} = visible();
+    const got = pickToday(shown, readRemind(note?.metadata), seoulDateKey());
+    picks = got.picks; total = got.total; hidden = n;
+    return got;
+  }
   async function other() {
     if (!note || locked()) return;
-    const got = pickOther(remindLines(note.doc), readRemind(note.metadata), seoulDateKey());
+    const got = pickOther(visible().shown, readRemind(note.metadata), seoulDateKey());
     picks = got.picks; total = got.total; status = ''; paint();
     await save(got.next);
   }
@@ -79,8 +89,8 @@ export function mountFamilyRemind(host, {rt = window.KPTURuntime, win = window, 
       onUndone: () => { status = ''; },
       onFail: message => { status = message; paint(); }});
   });
-  win.addEventListener('kptu:feature-lock-changed', () => { if (host.isConnected) paint(); });
-  win.addEventListener('kptu:session-changed', () => { run++; note = null; picks = []; total = 0; status = ''; paint(); });
+  win.addEventListener('kptu:feature-lock-changed', () => { if (!host.isConnected) return; if (note) compute(); paint(); }); // 풀면 가렸던 줄이 다시 후보에 든다
+  win.addEventListener('kptu:session-changed', () => { run++; note = null; picks = []; total = 0; hidden = 0; status = ''; paint(); });
   // 노트 화면에서 줄을 옮기거나 노트를 고치면 다시 읽는다(family-remind-menu.js가 보냄).
   win.addEventListener(REMIND_CHANGED, () => { if (host.isConnected) void refresh(); });
   paint();
