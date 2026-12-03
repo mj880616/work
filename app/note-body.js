@@ -16,6 +16,7 @@ import {attachmentName} from './attachment-name.mjs';
 import {slotLoading, slotImg, slotFailed} from './img-slot.js';
 import {openPhotoView, photoViewZoom} from './photo-view.js';
 import {pinchOpens} from './photo-viewer-model.mjs';
+import {imageLinkResult, imageLinkRequestFail} from './ed-image-link.mjs';
 
 const STYLES = ['./ed-doc.css'];
 function ensureStyles() {
@@ -151,6 +152,16 @@ export function notePhotos({getNote, upload, rt = window.KPTURuntime}) {
       const made = (after || []).find(f => f?.drive_file_id && !before.has(f.drive_file_id));
       if (!made) throw new Error('사진을 올리지 못했어요. 잠시 뒤 다시 눌러 주세요.');
       return {src: 'drive:' + made.drive_file_id};
+    },
+    // 노트 사진 주소 붙여넣기(2026-12-03 B안): 서버(note-import 사진 받기)가 받아 온 사진을 File로. 올리기는 add가 한다(같은 비공개 길).
+    // 못 받으면 까닭이 든 오류(error.imageLinkFail)를 던진다 — 편집기가 글자 링크로 남기고 일상어로 알린다.
+    async fromLink(url) {
+      let result;
+      try { result = await rt.api('/functions/v1/note-import', {method: 'POST', body: {url, as: 'image'}, singleFlight: false, timeoutMs: 40000}); }
+      catch (error) { throw Object.assign(new Error('사진을 받지 못했어요.'), {imageLinkFail: imageLinkRequestFail(error)}); }
+      const made = imageLinkResult(result, url);
+      if (!made.file) throw Object.assign(new Error('사진을 받지 못했어요.'), {imageLinkFail: made.fail});
+      return made.file;
     },
     async url(src) {
       const id = String(src || '').startsWith('drive:') ? src.slice(6) : '';
