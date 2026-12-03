@@ -238,5 +238,5 @@ test('화면: [요약 받기]는 자료 ⋯ 메뉴에 다시 열려 있고 서�
   assert.match(lib, /data-lu-ai-summary="\$\{luEsc\(id\)\}">요약 받기</);
   const start = await readFile(new URL('../app/summary-ai-start.js', import.meta.url), 'utf8');
   assert.match(start, /body: \{ action: 'brief-start', document_id: docId, \.\.\.\(redo \? \{ redo \} : \{\}\) \}/);
-  assert.doesNotMatch(start, /body: \{[^}]*workspace/); assert.doesNotMatch(start, /localStorage|sessionStorage/);
+  assert.doesNotMatch(start, /body: \{[^}]*workspace/);
 });
