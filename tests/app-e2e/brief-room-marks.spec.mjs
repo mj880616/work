@@ -126,7 +126,7 @@ for (const [label, width, height] of [['phone-390', 390, 844], ['pc-1280', 1280,
     await head.locator('[data-br-archive]').click();
     await expect.poll(() => s.notes.length).toBe(2);
     const kept = s.notes[1];
-    expect(kept.title).toBe(`요약 · ${NAME}`);
+    expect(kept.title).toBe(`자료 요약 · ${NAME}`);
     expect(kept.metadata?.markdown).toBe(true);
     for (const part of ['## 요지', '통합 운영 기준을 연내 마련하기로 함.', '## 안건 1. 통합 운영', `- ${LINE1} (우리 관련) · 12쪽`, '## 안건 2. 인력', '## 원문 인용', '> “연내에 기준을 마련하겠습니다.”', '— 예시 국장 · 12쪽 · 안건 1', '## 밑줄 1', `> ${LINE1}`]) expect(kept.raw_text).toContain(part);
     // ④ 노트·밑줄에는 브리핑·자료를 가리키는 연결이 없다(글 복사만) — 노트 본문·속성에 자료 id·Drive 주소 없음.
