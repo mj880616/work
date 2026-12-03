@@ -608,7 +608,7 @@ export function mountBlocks({pm, view, schema, root, box, bar = root, handles = 
     if (dragging) return;
     const c = chosenTop();
     if (c) { place(c, true); return; }
-    if (!on) { if (shown) place(null); return; }
+    if (!on) { place(null); return; }
     if (touchy() || !shown || !shown.dom.isConnected || shown.chosen) place(topOfSelection());
     else if (shown) { const b = tops().find(x => x.index === shown.index); place(b || topOfSelection()); }
   }
