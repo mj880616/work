@@ -54,7 +54,11 @@ const onFiles = params.has('row') ? list => { window.rowFiles.push(...[...list].
 // NOTE-노션편집 ①(나): ?blocks=on|off — the block handle and the [블록] switch (switch presses land in window.blockToggles); ?slash=1 — the '/' list.
 window.blockToggles = [];
 const blocks = params.has('blocks') ? {on: params.get('blocks') === 'on', onToggle: on => { window.blockToggles.push(on); }} : null;
-window.ed = await createDocEditor({host: document.getElementById('host'), value: start ? JSON.parse(start) : null,
+// NOTE-하위노트: ?subnote=1 — '/' 목록에 [하위 노트]. 고르면 새 노트를 만든 것처럼 {id, title}을 돌려주고(만든 횟수 window.subnotes), 편집기가 그 노트 링크 줄을 넣는다.
+window.subnotes = 0;
+const noteLinks = params.has('subnote') ? {notes: () => [], self: () => '', hidden: () => false, titleOf: n => n.title, base: () => 'https://work.bokdoong.com/app/',
+  subnote: async () => { window.subnotes++; return {id: 'a7000000-0000-4000-8000-00000000000' + window.subnotes, title: '새 하위 노트'}; }} : null;
+window.ed = await createDocEditor({host: document.getElementById('host'), value: start ? JSON.parse(start) : null, ...(noteLinks ? {noteLinks} : {}),
   label: '본문', placeholder: '여기에 쓰세요', shortcuts: params.has('shortcuts'), photos, files, onFiles, onChange: () => { window.changes++; },
   ...(blocks ? {blocks} : {}), ...(params.has('slash') || blocks ? {slash: true} : {})});
 // A second editor in the same visit (S48-21: it starts with the [⌄] row as the first one left it).

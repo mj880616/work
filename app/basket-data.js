@@ -136,12 +136,23 @@ export function filedProjects(note, docs = []) {
 // MEMO-노트: notes are listed by the day they were last changed.
 // ED③ 노트: doc = the new editor's saved form ({v:'ed1', doc}; null = a note written before it, shown the old way).
 const NOTE_FIELDS = 'id,title,raw_text,occurred_at,created_at,updated_at,archived_at,ai_export_allowed,attachments,metadata,doc';
-export function readNoteDocs(rt = window.KPTURuntime) {
+// NOTE-하위노트: 상위 노트 칸(app_notes.parent_note_id, migration 20261203120000)이 서버에 아직 없으면 지금 칸들로만 읽고(parentColumn=false)
+// 하위 노트 기능만 '준비 중'으로 둔다(메뉴 항목 없음). 칸이 있으면 모든 노트 읽기·저장 답에 같이 받아, 저장 뒤에도 하위 노트가 최상위로 튀지 않는다.
+let parentColumn = null;
+export const noteParentReady = () => parentColumn === true;
+const noteFields = () => (parentColumn ? NOTE_FIELDS + ',parent_note_id' : NOTE_FIELDS);
+const missingParentColumn = error => /42703|PGRST204|parent_note_id|column .* does not exist/.test(`${error?.status || ''} ${error?.code || ''} ${error?.message || ''}`)
+  && !/404|PGRST205|42P01/.test(`${error?.status || ''} ${error?.code || ''}`);
+export async function readNoteDocs(rt = window.KPTURuntime) {
+  if (parentColumn !== false) {
+    try { const got = await readKind('note', NOTE_FIELDS + ',parent_note_id', 'updated_at.desc,id.desc', rt); parentColumn = true; return got; }
+    catch (error) { if (!missingParentColumn(error)) throw error; parentColumn = false; }
+  }
   return readKind('note', NOTE_FIELDS, 'updated_at.desc,id.desc', rt);
 }
 // One note again (after its files were saved): the same owner-RLS read as the list. null when it is gone.
 export async function readNoteDoc(id, rt = window.KPTURuntime) {
-  const rows = await rt.api(`/rest/v1/app_notes?id=eq.${encodeURIComponent(id)}&workspace_id=eq.${workspace(rt)}&kind=eq.note&select=${NOTE_FIELDS}`, {singleFlight:false});
+  const rows = await rt.api(`/rest/v1/app_notes?id=eq.${encodeURIComponent(id)}&workspace_id=eq.${workspace(rt)}&kind=eq.note&select=${noteFields()}`, {singleFlight:false});
   if (!Array.isArray(rows)) throw new Error('노트를 확인하지 못했어요.');
   return rows.find(row => row?.id === id) || null;
 }
@@ -162,7 +173,7 @@ export async function detachNoteFile(id, fileId, rt = window.KPTURuntime, now = 
   const fresh = rows[0], files = Array.isArray(fresh.attachments) ? fresh.attachments : [];
   const kept = files.filter(file => file?.drive_file_id !== fileId);
   if (kept.length === files.length) return {row:await readNoteDoc(id, rt), already:true};
-  const saved = await rt.api(`${base}&updated_at=eq.${encodeURIComponent(fresh.updated_at)}&select=${NOTE_FIELDS}`, {method:'PATCH', prefer:'return=representation', body:{attachments:kept, updated_at:now.toISOString()}});
+  const saved = await rt.api(`${base}&updated_at=eq.${encodeURIComponent(fresh.updated_at)}&select=${noteFields()}`, {method:'PATCH', prefer:'return=representation', body:{attachments:kept, updated_at:now.toISOString()}});
   if (!Array.isArray(saved) || saved.length !== 1) throw Object.assign(new Error('노트가 그사이 바뀌었어요. 다시 불러온 뒤 빼 주세요.'), {code:'note_changed'});
   return {row:saved[0], already:false};
 }
@@ -204,7 +215,7 @@ export function noteTitleFromText(text) {
 // FAMILY-기억알림: family_past:true(optional) = 가족 '잊지 말기' 노트에서 [과거 기록으로] 옮긴 줄을 받는 '과거 기록' 노트 표시(metadata.family_past).
 // FORGET-업무노트: work_list:true / work_past:true(optional) = 같은 일을 하는 업무 쪽 노트 표시(metadata.work_list·work_past, 일반 노트 — AI 설정은 보내는 값 그대로).
 // NOTE-주소로 가져오기 2단계: source(optional, 원문 정보 객체 — note-import-model.mjs makeSource가 만든 모양) = 주소로 가져온 노트(metadata.source). 다른 값은 보내지 않는다.
-export async function createNoteDoc({title, raw_text, markdown, doc, ai_export_allowed, news_item_id, outside_post_id, folder, family_list, family_past, work_list, work_past, source, block_edit}, rt = window.KPTURuntime) {
+export async function createNoteDoc({title, raw_text, markdown, doc, ai_export_allowed, news_item_id, outside_post_id, folder, family_list, family_past, work_list, work_past, source, block_edit, parent_note_id}, rt = window.KPTURuntime) {
   const uuid = v => typeof v === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v) ? v : null;
   const newsId = uuid(news_item_id), postId = newsId ? null : uuid(outside_post_id);
   const folderId = uuid(folder?.id), folderName = folderId ? String(folder.name || '').trim() : '';
@@ -214,7 +225,7 @@ export async function createNoteDoc({title, raw_text, markdown, doc, ai_export_a
     ...(plainObject(source) && typeof source.url === 'string' ? {source} : {}),
     // NOTE-블록모드찾기: 새 노트 큰 창의 [블록 모드] 값을 그 노트에 기억(setNoteBlockEdit과 같은 metadata.block_edit, 새 칸·DB 변경 없음).
     ...(typeof block_edit === 'boolean' ? {block_edit} : {})};
-  const body = {kind:'note', title:validateNoteTitle(title), raw_text:validateNoteBody(raw_text), ...(Object.keys(metadata).length ? {metadata} : {}), ...(doc ? {doc} : {}), ...(ai_export_allowed === false ? {ai_export_allowed:false} : {})};
+  const body = {kind:'note', title:validateNoteTitle(title), raw_text:validateNoteBody(raw_text), ...(Object.keys(metadata).length ? {metadata} : {}), ...(doc ? {doc} : {}), ...(ai_export_allowed === false ? {ai_export_allowed:false} : {}), ...(uuid(parent_note_id) && parentColumn ? {parent_note_id:uuid(parent_note_id).toLowerCase()} : {})};
   const workspace_id = rt.context.read()?.workspace?.id;
   workspace(rt);
   return savedRow(await rt.api('/rest/v1/app_notes', {method:'POST', prefer:'return=representation', body:{workspace_id, ...body}}));
@@ -233,7 +244,7 @@ export async function saveNoteDoc(id, {title, raw_text, markdown, doc, version, 
   if (doc !== undefined) {
     if (!doc || typeof doc !== 'object') throw new Error('노트 서식을 확인해 주세요.');
     if (typeof version !== 'string' || !Number.isFinite(Date.parse(version))) throw Object.assign(new Error('노트를 다시 불러온 뒤 저장해 주세요.'), {code:'note_changed'});
-    const where = `/rest/v1/app_notes?id=eq.${encodeURIComponent(id)}&workspace_id=eq.${workspace(rt)}&kind=eq.note${aiExcluded ? '&ai_export_allowed=is.false' : ''}&updated_at=eq.${encodeURIComponent(version)}&select=${NOTE_FIELDS}`;
+    const where = `/rest/v1/app_notes?id=eq.${encodeURIComponent(id)}&workspace_id=eq.${workspace(rt)}&kind=eq.note${aiExcluded ? '&ai_export_allowed=is.false' : ''}&updated_at=eq.${encodeURIComponent(version)}&select=${noteFields()}`;
     const saved = await rt.api(where, {method:'PATCH', prefer:'return=representation', body:{...body, doc, updated_at:new Date().toISOString()}});
     if (!Array.isArray(saved) || saved.length !== 1) throw Object.assign(new Error('노트가 그사이 바뀌었어요. 다시 불러온 뒤 저장해 주세요.'), {code:'note_changed'});
     return saved[0];
@@ -367,7 +378,7 @@ export async function saveImportedNote(id, {title, raw_text, doc, source, check 
   if (made.doc !== undefined && (!made.doc || typeof made.doc !== 'object')) throw new Error('노트 서식을 확인해 주세요.');
   const body = {title:validateNoteTitle(made.title), raw_text:validateNoteBody(made.raw_text), ...(made.doc ? {doc:made.doc} : {}), ...(build ? {ai_export_allowed:false} : {})};
   const guard = `updated_at=eq.${encodeURIComponent(fresh.updated_at)}${metaGuardValue('pinned_at', old.pinned_at)}${metaGuardValue('folder', old.folder)}${metaGuardValue('folder_id', old.folder_id)}${requestsGuard(old)}${journalGuard(old)}${taskGuard(firstTaskId(old))}`;
-  const saved = await rt.api(`${base}&${guard}&select=${NOTE_FIELDS}`, {method:'PATCH', prefer:'return=representation', body:{...body, metadata:{...old, source}, updated_at:new Date().toISOString()}});
+  const saved = await rt.api(`${base}&${guard}&select=${noteFields()}`, {method:'PATCH', prefer:'return=representation', body:{...body, metadata:{...old, source}, updated_at:new Date().toISOString()}});
   if (!Array.isArray(saved) || saved.length !== 1) throw Object.assign(new Error('노트가 그사이 바뀌었어요. 다시 불러온 뒤 저장해 주세요.'), {code:'note_changed'});
   return saved[0];
 }
