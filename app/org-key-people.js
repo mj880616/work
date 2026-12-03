@@ -18,6 +18,7 @@ import {savedNamesDraft, collectRecords, collectOpen, onlyPerson, dday, shortDay
 import {openCallSource, openTelegramSource} from './source-open.js';
 import {word} from './brand/brand.mjs';
 import {lockedLineHtml} from './locked-line.mjs';
+import {lockedOrigins} from './lock-origin.mjs';
 
 const TABLE = '/rest/v1/app_org_key_people', BRIEFS = '/rest/v1/app_org_key_people_briefs';
 const FIELDS = 'id,workspace_id,organization_id,name,match_names,sort_order,created_at';
@@ -141,8 +142,8 @@ function paint() {
   if (!data) { host.innerHTML = html + '<p class="okp-faint" role="status">기록을 모으는 중…</p>'; return; }
   const open = onlyPerson(collectOpen({people, todos:data.todos}), ui.pick);
   // SEC-기능PIN잠금(S67-14): 통화·텔레그램 소식을 잠갔고 아직 안 풀었으면 그 지난 기록 줄은 그리지 않고 '잠김' 한 줄만(몇 줄인지만).
-  const lockOf = feature => !!window.KPTUFeatureLock?.hides?.(feature) && !!window.KPTUFeatureLock?.settings?.();
-  const locked = {call: lockOf('calls'), personal: lockOf('calls'), telegram: lockOf('telegram')};
+  const origins = lockedOrigins(window); // 공용 판정 한 곳(lock-origin.mjs)
+  const locked = {call: origins.call, personal: origins.call, telegram: origins.telegram};
   const every = onlyPerson(collectRecords({people, calls:data.calls, personal:data.personal, telegram:data.telegram, senders:data.senders, meetings:data.meetings, rooms:data.rooms, since:addDays(today, -LIST_DAYS)}), ui.pick);
   const recs = every.filter(r => !locked[r.kind]), hiddenRecs = every.length - recs.length;
   const many = people.length > 1 && !ui.pick;

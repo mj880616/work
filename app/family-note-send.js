@@ -24,7 +24,7 @@ import {toPlain} from './ed-text.mjs';
 import {cleanDoc} from './ed-schema.mjs';
 import {plainToDocKeep} from './ed-markdown.mjs';
 import {pastLine, putLine, takeLine} from './family-remind-model.mjs';
-import {FAMILY_FOLDER, LIST_TITLE, REMIND_CHANGED, appendDoc, appendLines, defaultFolder, dropLine, folderIdOf, listLine, listNoteIn, listSpec, newNoteTitle, nextTopOrder} from './family-note-send.mjs';
+import {FAMILY_FOLDER, LIST_TITLE, ORIGIN_LIST_KEY, ORIGIN_TITLE, REMIND_CHANGED, appendDoc, appendLines, defaultFolder, dropLine, folderIdOf, isOriginLine, listLine, listNoteIn, listSpec, newNoteTitle, nextTopOrder, originFolder} from './family-note-send.mjs';
 export {listLine};
 
 const enc = encodeURIComponent;
@@ -36,6 +36,29 @@ export async function readListNotes(rt, kind = 'family') {
   if (!ws) return [];
   const rows = await rt.api(`/rest/v1/app_notes?workspace_id=eq.${enc(ws)}&kind=eq.note&metadata->>${listSpec(kind).listKey}=eq.true&select=id,title,raw_text,updated_at,ai_export_allowed,metadata&order=updated_at.desc&limit=20`, {singleFlight: false});
   return Array.isArray(rows) ? rows : [];
+}
+// LOCK-전용노트: 통화·텔레그램 전용 노트(고친 때 최근 순). withDoc=true면 줄 글도 함께(기억할 것 카드).
+export async function readOriginNotes(rt, kind = 'family', {withDoc = false} = {}) {
+  const ws = wsOf(rt);
+  if (!ws) return [];
+  const rows = await rt.api(`/rest/v1/app_notes?workspace_id=eq.${enc(ws)}&kind=eq.note&metadata->>${ORIGIN_LIST_KEY}=eq.${listSpec(kind).kind}&select=id,title,${withDoc ? 'doc,raw_text,' : ''}updated_at,ai_export_allowed,metadata&order=updated_at.desc&limit=5`, {singleFlight: false});
+  return Array.isArray(rows) ? rows : [];
+}
+// 통화·텔레그램에서 온 줄 하나를 전용 노트 맨 아래에(없으면 처음 한 번 만든다 — 가족용은 AI가 읽지 않는 노트). 반환 {noteId, folderName}.
+async function addOriginLine(rt, {kind, line}) {
+  const spec = listSpec(kind), family = spec.kind === 'family';
+  const [folders, lists, found] = await Promise.all([readNoteFolders(rt).catch(() => ({ready: false, folders: []})), readListNotes(rt, kind).catch(() => []), readOriginNotes(rt, kind)]);
+  const all = folders.ready ? folders.folders : [];
+  const note = found[0] || null;
+  if (note) {
+    await appendToNote(rt, note.id, {lines: [line], familyOnly: family});
+    return {noteId: note.id, folderName: all.find(f => f.id === folderIdOf(note, all))?.name || ''};
+  }
+  const folder = originFolder(lists, all, folders.ready, spec.kind);
+  const made = appendLines(null, [line]);
+  const saved = await createNoteDoc({title: ORIGIN_TITLE[spec.kind], raw_text: toPlain(made), doc: made, ...(family ? {ai_export_allowed: false} : {}),
+    folder: folder ? {id: folder.id, name: folder.name} : undefined, lock_origin_list: spec.kind}, rt);
+  return {noteId: saved?.id || '', folderName: folder?.name || ''};
 }
 // 홈 머리 줄 [노트 열기 ›]: 가장 최근 '잊지 말기' 노트, 없으면 노트 목록.
 export async function openListNote(rt) {
@@ -70,8 +93,9 @@ export async function sendLine(rt, {line, doc = null, title = '', body, where, f
 
 // 창 없이 줄 모으는 노트(kind) 맨 아래에 줄 하나. 반환 {noteId, folderName, line}, 폴더 고르기를 닫으면 null(아무것도 안 씀).
 // 실패하면 던진다(부른 쪽은 상태를 바꾸지 않음). pick(folders) → 폴더 | null(폴더 밖) | undefined(닫음): 업무 노트가 아직 없을 때 한 번만 부른다.
-export async function addLine(rt, {kind = 'family', line, body = '', pick = null}) {
+export async function addLine(rt, {kind = 'family', line, body = '', pick = null, origin = ''}) {
   if (!line) throw new Error('더할 내용을 써 주세요.');
+  if (isOriginLine(origin)) { const sent = await addOriginLine(rt, {kind, line}); window.dispatchEvent(new CustomEvent(REMIND_CHANGED)); return {...sent, line}; }
   const [folders, lists] = await Promise.all([readNoteFolders(rt).catch(() => ({ready: false, folders: []})), readListNotes(rt, kind).catch(() => [])]);
   const all = folders.ready ? folders.folders : [];
   const start = defaultFolder(lists, all, folders.ready, kind);
@@ -86,14 +110,14 @@ export async function addLine(rt, {kind = 'family', line, body = '', pick = null
   return {...sent, line};
 }
 // FORGET-업무노트 [업무 노트에]·[가족 노트에]: addLine + 업무 노트가 아직 없으면 누른 버튼 옆 폴더 고르기 창 한 번('업무 노트를 둘 폴더').
-export function addLineHere(rt, {kind, line, body = '', anchor = null}) {
-  return addLine(rt, {kind, line, body, pick: folders => new Promise(resolve => {
+export function addLineHere(rt, {kind, line, body = '', anchor = null, origin = ''}) {
+  return addLine(rt, {kind, line, body, origin, pick: folders => new Promise(resolve => {
     openNoteFolderPicker({anchor, folders, choose: true, current: null, title: `${listSpec(kind).title}를 둘 폴더`,
       onPick: f => resolve(f || null), onClosed: () => queueMicrotask(() => resolve(undefined))});
   })});
 }
 // S51-30 [이미 함]: 창 없이 '잊지 말기' 노트에 체크된 줄 하나. 반환 {noteId, folderName}. 실패하면 던진다(부른 쪽은 상태를 바꾸지 않음).
-export const markDone = (rt, {line, body}) => addLine(rt, {kind: 'family', line, body});
+export const markDone = (rt, {line, body, origin = ''}) => addLine(rt, {kind: 'family', line, body, origin});
 // [이미 함]·[가족 노트에]·[업무 노트에] 되돌리기: 더한 줄 하나만 뺀다. 줄이 이미 없으면 아무것도 쓰지 않는다.
 export async function undoDone(rt, {noteId, line}) {
   const ws = wsOf(rt);

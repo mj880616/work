@@ -408,16 +408,16 @@ async function loadNoteMeta() {
   const api = window.KPTURuntime?.api; if (!ids.length || typeof api !== 'function') return;
   const mine = noteSeq;
   try {
-    const rows = await api(`/rest/v1/app_notes?kind=eq.note&id=in.(${ids.map(encodeURIComponent).join(',')})&select=id,folder_id:metadata->>folder_id,folder:metadata->>folder`);
+    const rows = await api(`/rest/v1/app_notes?kind=eq.note&id=in.(${ids.map(encodeURIComponent).join(',')})&select=id,folder_id:metadata->>folder_id,folder:metadata->>folder,lock_origin_list:metadata->>lock_origin_list`);
     if (mine !== noteSeq) return;
     for (const id of ids) noteMeta.set(id, {});
-    for (const r of Array.isArray(rows) ? rows : []) noteMeta.set(r.id, {...(r.folder_id ? {folder_id: r.folder_id} : {}), ...(r.folder ? {folder: r.folder} : {})});
+    for (const r of Array.isArray(rows) ? rows : []) noteMeta.set(r.id, {...(r.folder_id ? {folder_id: r.folder_id} : {}), ...(r.folder ? {folder: r.folder} : {}), ...(r.lock_origin_list ? {lock_origin_list: r.lock_origin_list} : {})});
     paintAll();
   } catch { /* 못 읽으면 잠근 폴더가 있는 동안 노트 결과는 '잠김'으로 둔다 */ }
 }
 // 노트 결과 하나를 가려야 하나: 잠근 폴더가 없거나 풀려 있으면 아니다. 폴더를 아직 모르면 가린다(읽은 뒤 다시 그림).
 function noteLocked(item) {
-  if (item.source !== 'note' || !lock.notesHidden()) return false;
+  if (item.source !== 'note' || !(lock.notesHidden() || lock.originNotesHidden?.())) return false;
   const meta = noteMeta.get(item.id);
   if (!meta) { noteAsk.add(item.id); return true; }
   return lock.noteHidden({metadata: meta});

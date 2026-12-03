@@ -149,6 +149,7 @@ on:
       - 'tests/family-notes-model.test.mjs'
       - 'tests/family-remind-model.test.mjs'
       - 'tests/lock-origin.test.mjs'
+      - 'tests/origin-note-lock.test.mjs'
       - 'tests/note-pick.test.mjs'
       - 'tests/note-file-drop.test.mjs'
       - 'tests/notice-done-model.test.mjs'
@@ -486,6 +487,7 @@ on:
       - 'tests/family-notes-model.test.mjs'
       - 'tests/family-remind-model.test.mjs'
       - 'tests/lock-origin.test.mjs'
+      - 'tests/origin-note-lock.test.mjs'
       - 'tests/note-pick.test.mjs'
       - 'tests/note-file-drop.test.mjs'
       - 'tests/notice-done-model.test.mjs'
@@ -1397,6 +1399,9 @@ jobs:
 
       - name: Check call/telegram lock line origin rules (LOCK-가족기억줄)
         run: node --test tests/lock-origin.test.mjs
+
+      - name: Check call/telegram dedicated note lock (LOCK-전용노트)
+        run: node --test tests/origin-note-lock.test.mjs
 
       - name: Check forget note pick and append rules (FORGET-노트고르기)
         run: node --test tests/note-pick.test.mjs

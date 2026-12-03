@@ -21,7 +21,7 @@ const notes=()=>[{...base,id:uid(1),raw_text:'지어낸 업데이트 하나\n둘
 // FORGET-소식합치기: AI가 고른 그날 업무 통화·텔레그램 소식(서버 표 app_journal_memorable) — 지어낸 글·지어낸 조직 이름.
 const nid=n=>`b0000000-0000-4000-8000-${String(n).padStart(12,'0')}`;
 const newsRow=(n,over={})=>({id:nid(n),day:'2026-10-06',source:'telegram',feed_item_id:fid(n),org_name:null,line:`가상 소식 ${n}`,status:'suggested',final_line:null,picked_at:`2026-10-06T0${n}:10:00Z`,decided_at:null,...over});
-async function fixture(page,{failReopen=false,width=390,features=['telegram','family'],lockFeatures=null,news=[],cands=[cand(1),cand(3,{source_kind:'basket',summary:'지어낸 챙길 것'}),cand(5,{status:'tasked',decided_at:'2026-10-06T06:00:00Z'})]}={}){
+async function fixture(page,{failReopen=false,width=390,features=['telegram','family'],lockFeatures=null,famDelay=0,news=[],cands=[cand(1),cand(3,{source_kind:'basket',summary:'지어낸 챙길 것'}),cand(5,{status:'tasked',decided_at:'2026-10-06T06:00:00Z'})]}={}){
   await page.setViewportSize({width,height:900});
   const lockChecks=[],patches=[],feedback=[],famPatches=[],notePatches=[],rows=notes(),newsPatches=[],orgPosts=[],asked=[],fixes=[],orgDeletes=[],bizPosts=[],bizDeletes=[];
   await openHome(page,{beforeLoad:async()=>{
@@ -49,7 +49,8 @@ async function fixture(page,{failReopen=false,width=390,features=['telegram','fa
       return r.fulfill({json:[]});
     });
     await page.route(u=>u.origin===SB&&u.pathname==='/rest/v1/app_feed_items',r=>r.fulfill({json:[{id:fid(1),room_key:'room-a',room_label:'가상 지부방'}]}));
-    await page.route(u=>u.origin===SB&&u.pathname==='/rest/v1/app_family_notes',r=>{
+    await page.route(u=>u.origin===SB&&u.pathname==='/rest/v1/app_family_notes',async r=>{
+      if(famDelay)await new Promise(done=>setTimeout(done,famDelay)); // 가족 줄이 늦게 오는 서버 흉내
       const req=r.request();
       if(req.method()==='PATCH'){famPatches.push(req.postDataJSON());return r.fulfill({json:[{id:famId}]});}
       return r.fulfill({json:family()});
@@ -207,6 +208,19 @@ test('통화·텔레그램을 잠그면 가족 줄(출처 텔레그램)도 안 �
   await expect(locked).toHaveCount(0);
   await expect(list(page).locator('[data-forget-src="family"]')).toHaveCount(1);
   await expect(list(page)).toContainText('지어낸 약속 한 줄');
+});
+
+// LOCK-전용노트(#3480 검증 판정 남은 문제 1): 잠김 줄의 수는 후보·가족 줄·소식이 모두 도착한 뒤 한 번에 그린다 — 가족 줄이 늦게 와도 '1줄'을 먼저 그렸다가 '2줄'로 바꾸지 않는다.
+for(const delay of [900])test(`잠김 줄 수는 늦게 오는 자료를 기다려 한 번에: 중간 숫자가 한 번도 보이지 않는다 (가족 줄 ${delay}ms 늦음)`,async({page})=>{
+  await page.addInitScript(()=>{
+    window.__lockTexts=[];
+    const note=()=>{const el=document.querySelector('[data-forget-locked]');if(el){const t=el.textContent.replace(/\s+/g,' ').trim();if(window.__lockTexts[window.__lockTexts.length-1]!==t)window.__lockTexts.push(t);}};
+    new MutationObserver(note).observe(document,{subtree:true,childList:true,characterData:true});
+  });
+  await fixture(page,{width:412,famDelay:delay,features:['telegram','calls','family'],lockFeatures:['calls','telegram']});
+  await expect(list(page).locator('[data-forget-locked]')).toHaveText('통화·텔레그램 2줄 · 잠김 풀기');
+  const seen=await page.evaluate(()=>window.__lockTexts);
+  expect(seen).toEqual(['통화·텔레그램 2줄 · 잠김 풀기']);
 });
 
 // S71-19(명진 11/26 17:14 "통화 텔레그램 2줄 / 이게 구분감이 없어 위에거랑"): 잠김 줄은 바로 위 업데이트 줄의 일부가 아니라 따로 잠근 묶음 —

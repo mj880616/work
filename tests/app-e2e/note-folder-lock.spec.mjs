@@ -14,8 +14,8 @@ const T0 = Date.parse('2026-10-06T01:00:00Z');
 const U = n => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 const F1 = U(1), F2 = U(2), F3 = U(3);
 
-function lockServer({ pin = null, locked = [] } = {}) {
-  const s = { pin, features: [], relock: '5m', fail: 0, locked: [...locked], calls: [] };
+function lockServer({ pin = null, locked = [], features = [] } = {}) {
+  const s = { pin, features: [...features], relock: '5m', fail: 0, locked: [...locked], calls: [] };
   const folders = [
     { id: F1, workspace_id: 'w', parent_id: null, name: '비밀', sort_order: 1024, created_at: '2026-10-01T00:00:00Z' },
     { id: F2, workspace_id: 'w', parent_id: F1, name: '안쪽', sort_order: 1024, created_at: '2026-10-01T00:00:00Z' },
@@ -29,6 +29,8 @@ function lockServer({ pin = null, locked = [] } = {}) {
   const tryPin = p => { if (p === s.pin) { s.fail = 0; return { ok: true, left: 5, blocked_until: null }; } s.fail++; return { ok: false, left: 5 - s.fail, blocked_until: null }; };
   const row = (id, title, metadata = {}) => ({ id, workspace_id: 'w', kind: 'note', title, raw_text: title + ' 본문 글', occurred_at: '2026-10-05T01:00:00Z', created_at: '2026-10-05T01:00:00Z', updated_at: '2026-10-05T01:00:00Z', archived_at: null, ai_export_allowed: true, attachments: [], metadata });
   const notes = [row('n1', '열린 노트', { folder_id: F3, folder: '보통' }), row('n2', '감춘 노트', { folder_id: F1, folder: '비밀' }), row('n3', '안쪽 노트', { folder_id: F2, folder: '안쪽' }), row('n4', '옛 이름 노트', { folder: '비밀' })];
+  // LOCK-전용노트: 통화·텔레그램에서 온 줄만 모으는 전용 노트(폴더 잠금과 무관, 통화·텔레그램 잠금을 따름)
+  s.addOriginNote = () => notes.push(row('n5', '전용 노트', { lock_origin_list: 'work' }));
   s.install = async page => {
     await page.route(u => u.origin === SB && u.pathname.startsWith('/rest/v1/rpc/app_lock_'), async route => {
       const name = new URL(route.request().url()).pathname.split('/').pop();
@@ -166,4 +168,24 @@ for (const width of [412, 884]) test(`잠긴 폴더는 처음부터 가려지고
   await expect(title(page, 'n2')).toBeVisible();
   await expect(title(page, 'n2')).toHaveText('감춘 노트');
   expect(server.calls.filter(c => c === 'app_lock_check').length).toBe(1);
+});
+
+// LOCK-전용노트: 통화·텔레그램을 잠그고 안 풀었으면 전용 노트는 노트 목록에서도 제목·글 없이 '잠김'(폴더는 잠그지 않았어도), PIN을 풀면 보인다. 보통 노트는 그대로.
+test('전용 노트(통화·텔레그램 줄 모음)는 통화·텔레그램 잠금을 따라 노트 목록에서 가려지고 PIN으로 풀린다 (412)', async ({ page }) => {
+  const server = lockServer({ pin: '1234', features: ['telegram'] });
+  server.addOriginNote();
+  await page.setViewportSize({ width: 412, height: 860 });
+  await openHome(page, { beforeLoad: () => server.install(page) });
+  await openNotes(page, server).catch(() => {}); // 노트 수가 다섯이라 아래에서 따로 확인
+  await expect(page.locator('[data-nx-count]')).toHaveText('노트 · 5');
+  await page.locator('[data-note-view="list"]').click();
+  await expect(page.locator('#noteRows [data-note-row]')).toHaveCount(5);
+  await expect(title(page, 'n5')).toHaveText('잠김');
+  await expect(title(page, 'n1')).toHaveText('열린 노트');
+  await expect(page.locator('#noteRows')).not.toContainText('전용 노트');
+  await expect(page.locator('#noteRows')).not.toContainText('본문 글'.repeat(1) + ' 전용');
+  await title(page, 'n5').click();
+  await expect(here(page).locator('.lk-title')).toBeVisible();
+  await hereKeys(page, '1234');
+  await expect(title(page, 'n5')).toHaveText('전용 노트');
 });

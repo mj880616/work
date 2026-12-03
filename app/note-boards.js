@@ -45,7 +45,7 @@ const FOLDER_DRAG = 'application/x-kptu-note-folder';
 // 판정은 feature-lock.js가 이미 가진 값(서버 app_lock_note_folders의 잠근 폴더·덮인 하위 폴더)만 쓴다 — 화면 가림이고 자료 권한은 서버 owner 경계 그대로.
 const lockedRow = id => pinLock.notesHidden() && pinLock.folderLocked(id);
 const shownFolders = list => pinLock.notesHidden() ? list.filter(f => !pinLock.folderCovered(f.id) || pinLock.folderLocked(f.id)) : list;
-const shownNotes = list => pinLock.notesHidden() ? list.filter(n => !pinLock.noteHidden(n)) : list;
+const shownNotes = list => pinLock.notesHidden() || pinLock.originNotesHidden?.() ? list.filter(n => !pinLock.noteHidden(n)) : list;
 // 잠긴 폴더 줄은 공용 노트 나무 줄(note-tree-row.js lockedFolderRowHtml): 누르면 다른 화면의 '잠김' 줄과 같은 그 자리 PIN 창. 풀리면 kptu:feature-lock-changed로 다시 그린다.
 
 export function createNoteBoards({esc, rt, links = null, wide, bar, side, notes, folderOf, folders, matches, rerender, toast, refresh, scope, openNoteMenu = () => {}, openFolderMenu = () => {}, moveToFolder = null, focusCard = () => false, centerPoint = () => null, openNote = () => {}, onExport = null, onBg = () => {}}) {

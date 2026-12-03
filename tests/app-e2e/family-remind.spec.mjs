@@ -33,7 +33,7 @@ async function fixture(page,{width=412,rows=[WORKNOTE(),LIST()],lockFeatures=nul
       const req=r.request(),q=new URL(req.url()).searchParams;
       const hit=row=>(!q.get('kind')||row.kind===eqv(q.get('kind')))&&(!q.get('id')||row.id===eqv(q.get('id')))&&(!q.get('updated_at')||row.updated_at===eqv(q.get('updated_at')))
         &&(!q.get('ai_export_allowed')||String(row.ai_export_allowed)===q.get('ai_export_allowed').replace(/^is\./,''))
-        &&(!q.get('metadata->>family_list')||row.metadata?.family_list===true)&&(!q.get('metadata->>family_past')||row.metadata?.family_past===true);
+        &&(!q.get('metadata->>family_list')||row.metadata?.family_list===true)&&(!q.get('metadata->>lock_origin_list')||row.metadata?.lock_origin_list===eqv(q.get('metadata->>lock_origin_list')))&&(!q.get('metadata->>family_past')||row.metadata?.family_past===true);
       if(req.method()==='POST'){const body=req.postDataJSON(),row={id:N(90+f.posts.length),attachments:[],archived_at:null,metadata:{},ai_export_allowed:true,...body,updated_at:'2026-10-06T01:00:00Z'};f.posts.push(body);rows.push(row);return r.fulfill({status:201,json:[row]});}
       if(req.method()==='PATCH'){
         const body=req.postDataJSON(),list=rows.filter(hit);
@@ -171,4 +171,29 @@ test('통화·텔레그램 잠금: 출처 꼬리 줄은 카드·수·본 기록�
   for(const d of '1234')await here.locator(`[data-lk-key="${d}"]`).click();
   await expect(card.locator('[data-fam-tg-locked]')).toHaveCount(0);
   await expect(card.locator('.nbx-faint').first()).toHaveText('3/5');
+});
+
+// LOCK-전용노트: 통화·텔레그램에서 온 줄만 모으는 전용 노트(metadata.lock_origin_list)는 꼬리 글자와 무관하게 구조로 잠긴다 — 꼬리가 없는 줄도 잠금 때 안 보이고,
+// 줄 수만 '통화·텔레그램 n줄 · 잠김' 한 줄에 합쳐 센다. 풀면 보이고, 잠금을 안 켠 사용자는 지금처럼 보인다.
+const ORIGIN_NOTE=(lines)=>note(3,{title:'통화·텔레그램 잊지 말기',raw_text:lines.join('\n'),doc:DOC(...lines),updated_at:'2026-10-03T00:00:00Z',ai_export_allowed:false,metadata:{lock_origin_list:'family',folder_id:FAM,folder:'가족'}});
+test('전용 노트 줄: 잠금 때 꼬리 없는 줄도 안 보이고 줄 수만 잠김 한 줄, 풀면 보임',async({page})=>{
+  const f=await fixture(page,{lockFeatures:['calls'],rows:[WORKNOTE(),LIST(['☐ 예시: 보통 줄 하나','☐ 예시: 보통 줄 둘']),ORIGIN_NOTE(['☐ 예시: 전용 줄 가','☐ 예시: 전용 줄 나 (사람이 꼬리를 지운 줄)'])]});
+  const card=box(page);
+  await expect(card).toBeVisible();
+  await expect(card).not.toContainText('전용 줄');
+  await expect(card.locator('[data-fam-line]')).toHaveCount(2);
+  await expect(card.locator('[data-fam-tg-locked]')).toHaveText('통화·텔레그램 2줄 · 잠김 풀기');
+  expect(f.remind.every(x=>x.query.id!==`eq.${N(3)}`)).toBe(true); // 잠긴 동안 전용 노트에는 아무것도 쓰지 않음
+  await card.locator('[data-fam-tg-locked] button.lk-open').click();
+  const here=page.locator('dialog.lk-here');
+  for(const d of '1234')await here.locator(`[data-lk-key="${d}"]`).click();
+  await expect(card.locator('[data-fam-tg-locked]')).toHaveCount(0);
+  await expect(card.locator('.nbx-faint').first()).toHaveText('3/4');
+});
+test('전용 노트 줄: 잠금을 안 켠 사용자는 지금처럼 보인다(보통 줄과 같은 카드)',async({page})=>{
+  await fixture(page,{rows:[WORKNOTE(),LIST(['☐ 예시: 보통 줄 하나']),ORIGIN_NOTE(['☐ 예시: 전용 줄 가'])]});
+  const card=box(page);
+  await expect(card.locator('[data-fam-line]')).toHaveCount(2);
+  await expect(card).toContainText('전용 줄 가');
+  await expect(card.locator('[data-fam-tg-locked]')).toHaveCount(0);
 });

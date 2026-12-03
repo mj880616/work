@@ -27,6 +27,7 @@ import {createAnchoredMenu, keepMenus} from './anchored-menu.js';
 import {setHomeAsks} from './home-asks.js';
 import {openCandidates, forgetOpenCount} from './inbox-count.js';
 import {lockedLineHtml} from './locked-line.mjs';
+import {lockedOrigins} from './lock-origin.mjs';
 import {esc, rowHtml, groupHtml, menuActs, menuHtml, openFromMeta, plainText, NB_NOTE_ACTS} from './notice-box.mjs';
 import {listLine} from './family-note-send.mjs';
 import {waitHtml, emptyHtml} from './wait-state.js';
@@ -82,13 +83,15 @@ const taskTitles = () => (window.KPTUGoogleTasks?.peekTasks?.()?.tasks || []).fi
 // radarPromises(): 찾기가 돌려준 상대 약속(저장하지 않음, todo-radar.js) — 처리 전 맨 아래 같은 줄로, 버튼은 [원장으로](쓰기요청 글 복사) 하나. 세지 않는다.
 export function mountForgetList(host, {rt = window.KPTURuntime, win = window, statusEl = null, updates = () => ({loading: false, items: []}), onUpdateAct = () => {}, radarPromises = () => [], openSource = () => {}, updateCount = () => null} = {}) {
   if (!host) return null;
-  let rows = [], cState = 'loading', notes = [], fOn = false, fWs = '', run = 0, status = '', scope = radarScope(rt);
+  let rows = [], cState = 'loading', notes = [], fOn = false, fWs = '', fDone = false, nDone = false, run = 0, status = '', scope = radarScope(rt);
   let query = ''; // S70-57 UI-메뉴별검색: '잊지 말기에서 찾기' 글자(맨 위 칸, basket.js가 setQuery로 넘김). 메모리만, 거르기는 아래 items() 한 곳.
   let news = [], nOn = false, nPicks = false, nRun = 0; // 소식 줄(FORGET-소식합치기)
   const busy = new Set(), openBundles = new Set();
   const ws = () => rt.context?.read?.()?.workspace?.id || '';
   const changed = () => win.dispatchEvent(new CustomEvent(CHANGED, {detail: {reload: true}}));
   const byId = id => rows.find(r => r.id === id);
+  // 잠김 한 줄의 수는 후보·가족 줄·소식이 모두 한 번 도착한 뒤에 그린다(하나씩 올 때마다 1줄→2줄로 바뀌지 않게, LOCK-전용노트). 이후 다시 읽기는 그대로 갱신.
+  const settled = () => cState !== 'loading' && fDone && nDone;
   const say = text => { status = text; paint(); };
 
   // 줄 ⋯(처리 전 줄마다 하나 — 우클릭도 같은 메뉴). FORGET-줄단추정리(2026-11-29 사용자 결정): 맨 위 [할 일로][업무 노트에][가족 노트에](그 줄에 되는 것만,
@@ -113,8 +116,7 @@ export function mountForgetList(host, {rt = window.KPTURuntime, win = window, st
   function items() {
     const out = [];
     // SEC-기능PIN잠금 ②: 통화·텔레그램 소식을 잠갔고 아직 안 풀었으면 그 줄들은 그리지 않고 맨 아래 '잠김' 한 줄만(몇 줄인지만). 누르면 그 자리 PIN 창(S67-25, feature-lock.js askHere).
-    const lockOf = feature => !!win.KPTUFeatureLock?.hides?.(feature) && !!win.KPTUFeatureLock?.settings?.();
-    const locked = {telegram: lockOf('telegram'), call: lockOf('calls')};
+    const locked = lockedOrigins(win); // 공용 판정 한 곳(lock-origin.mjs): {telegram, call}
     let hidden = 0;
     // 찾기: 줄 글(요청·제안 글, 아래 작은 줄)이 맞는 줄만 — 공용 판정(띄어쓰기 무시·오타·초성·앞부분, 비슷한 말, S70-67). 잠긴 줄 수 세기는 그대로.
     const q = query.trim().toLowerCase(), find = q ? (win.KPTUScreenFind?.findFor?.('forget', query) || compileFind(query)) : null, hit = (...parts) => !find || !!(find.hit || find.best)(...parts.filter(Boolean));
@@ -167,7 +169,7 @@ export function mountForgetList(host, {rt = window.KPTURuntime, win = window, st
         open: {attrs: `data-forget-news-open="${esc(r.id)}" aria-label="${esc(`${label} — 원본 ${r.source === 'telegram' ? '텔레그램' : '통화'} 열기`)}"`},
         why: r.reason, acts: PROMISE_NEWS_ACTS, attrs: 'data-forget-src="promise" data-forget-promise-news'})});
     }
-    if (hidden) sorted.push({html: lockedLineHtml({features: ['calls', 'telegram'], label: '통화·텔레그램', count: hidden, cls: 'nbx-faint forget-locked', attrs: 'data-forget-locked'})});
+    if (hidden && settled()) sorted.push({html: lockedLineHtml({features: ['calls', 'telegram'], label: '통화·텔레그램', count: hidden, cls: 'nbx-faint forget-locked', attrs: 'data-forget-locked'})});
     return sorted;
   }
   // FILES-다시그리기메뉴자리: 메뉴가 열린 채 다시 그려도(재조회·다른 화면 알림) 열린 ⋯ 메뉴는 같은 줄의 새 칸에 붙는다(공용 keepMenus).
@@ -198,6 +200,9 @@ export function mountForgetList(host, {rt = window.KPTURuntime, win = window, st
     paint();
   }
   async function loadFamily() {
+    try { await readFamilyRows(); } finally { fDone = true; paint(); }
+  }
+  async function readFamilyRows() {
     const workspace = ws();
     if (!workspace) { fOn = false; notes = []; return; }
     if (fWs !== workspace) { fWs = workspace; fOn = await hasFamily(rt).catch(() => false); }
@@ -207,6 +212,10 @@ export function mountForgetList(host, {rt = window.KPTURuntime, win = window, st
   }
   // 소식(FORGET-소식합치기): 운영자 작업공간에서만 읽는다(서버가 다시 판정). 저장된 줄을 먼저 그리고, 오늘 고르기를 부탁해 새로 골랐으면 다시 읽는다.
   async function loadNews() {
+    const mine = nRun + 1;
+    try { await readNewsRows(); } finally { if (mine === nRun) { nDone = true; paint(); } }
+  }
+  async function readNewsRows() {
     const mine = ++nRun, owner = radarScope(rt), live = () => mine === nRun && owner === radarScope(rt);
     const on = await newsOn(rt).catch(() => false);
     if (!live()) return;
@@ -232,11 +241,11 @@ export function mountForgetList(host, {rt = window.KPTURuntime, win = window, st
   // ── FORGET-업무노트 [업무 노트에]·[가족 노트에]: 고르기 창 없이 그 노트 맨 아래 한 줄 → 그 줄을 처리한 것으로(되돌리기는 노트의 그 줄까지 뺀다) ──
   // 업무 노트가 아직 없으면 누른 버튼 옆에서 폴더를 한 번 고른다(닫으면 아무것도 안 씀). 넣은 줄은 {kind: 'line', noteId, line}(undoSaved가 뺀다).
   const lineDone = kind => `${kind === 'work' ? '업무' : '가족'} 노트에 넣었어요`;
-  async function lineKeep(key, kind, line, anchor, finish) {
+  async function lineKeep(key, kind, line, anchor, finish, origin = '') {
     if (busy.has(key) || !line) return;
     busy.add(key); // 폴더 고르기 창이 누른 버튼 옆에 뜨도록 다시 그리지 않는다(두 번 누름만 막음)
     let sent = null;
-    try { const {addLineHere} = await import('./family-note-send.js'); sent = await addLineHere(rt, {kind, line, anchor}); }
+    try { const {addLineHere} = await import('./family-note-send.js'); sent = await addLineHere(rt, {kind, line, anchor, origin}); }
     catch { busy.delete(key); say('노트에 넣지 못했어요. 다시 눌러 주세요'); return; }
     busy.delete(key);
     if (!sent) { paint(); return; }
@@ -296,7 +305,7 @@ export function mountForgetList(host, {rt = window.KPTURuntime, win = window, st
     if (act === 'dismissed') return newsMark(r, 'dropped', '무시했어요.', true);
     if (act === 'noted') return newsMark(r, 'noted', NOTED_DONE, true);
     if (act === 'done') return newsMark(r, 'kept', r.kind === 'promise' ? '받음으로 뺐어요.' : '이미 한 일로 뺐어요.', true);
-    if (NOTE_KIND[act]) return lineKeep(`n:${r.id}`, NOTE_KIND[act], listLine(text, memo), button, (saved, done) => newsMark(r, 'kept', done, false, saved));
+    if (NOTE_KIND[act]) return lineKeep(`n:${r.id}`, NOTE_KIND[act], listLine(text, memo), button, (saved, done) => newsMark(r, 'kept', done, false, saved), r.source);
     if (act === 'ledger') { void copyText(promiseNewsLedger(r)).then(ok => say(ok ? '원장에 넣을 약속 문구를 복사했어요.' : '복사하지 못했어요.')); return; }
     if (act === 'task') {
       try {
@@ -354,7 +363,7 @@ export function mountForgetList(host, {rt = window.KPTURuntime, win = window, st
   async function candidateAct(c, kind, button) {
     if (c.status !== 'open' || busy.has(c.id)) return;
     const draft = candidateDraft(c), mine = radarScope(rt), live = () => mine === radarScope(rt);
-    if (NOTE_KIND[kind]) return lineKeep(c.id, NOTE_KIND[kind], listLine(plainText(c.summary), draft.memo), button, (saved, done) => decideCandidate(c, () => markDone(c.id, rt), 'done', done, null, saved));
+    if (NOTE_KIND[kind]) return lineKeep(c.id, NOTE_KIND[kind], listLine(plainText(c.summary), draft.memo), button, (saved, done) => decideCandidate(c, () => markDone(c.id, rt), 'done', done, null, saved), candidateSource(c) === 'telegram' ? 'telegram' : '');
     if (kind === 'dismissed') return decideCandidate(c, () => dismissCandidate(c.id, rt), 'dismissed', '무시했어요.', 'dismissed');
     // [참고함]: 후보 상태는 [무시]와 같은 dismissed(목록에서 빠짐), 무시와 다른 점은 결과 기록 noted(AI 찾기 예시 '알려 주면 도움'). 되돌리기는 둘 다.
     if (kind === 'noted') return decideCandidate(c, () => dismissCandidate(c.id, rt), 'noted', NOTED_DONE, 'dismissed');
@@ -418,12 +427,12 @@ export function mountForgetList(host, {rt = window.KPTURuntime, win = window, st
     if (kind === 'dismissed') { if (await familyChange(n, 'dismissed', '삭제했어요')) familyUndo(n, '삭제했어요'); return; }
     if (kind === 'noted') { if (await familyChange(n, 'noted', NOTED_DONE)) familyUndo(n, NOTED_DONE); return; }
     // [가족 노트에]: 가족 '잊지 말기' 노트 맨 아래 한 줄(가족 줄은 업무 노트로 보내지 않는다). 되돌리기는 제안과 노트의 그 줄을 함께.
-    if (kind === 'note-family') return lineKeep(`f:${n.id}`, 'family', noteLine(n), trigger, async (saved, done) => { if (await familyChange(n, 'kept', done)) familyUndo(n, done, {noteId: saved.noteId, line: saved.line}); });
+    if (kind === 'note-family') return lineKeep(`f:${n.id}`, 'family', noteLine(n), trigger, async (saved, done) => { if (await familyChange(n, 'kept', done)) familyUndo(n, done, {noteId: saved.noteId, line: saved.line}); }, n.origin);
     if (kind === 'done') {
       const line = noteLine(n, true);
       busy.add(`f:${n.id}`); paint();
       let sent;
-      try { const {markDone: keepDone} = await import('./family-note-send.js'); sent = await keepDone(rt, {line, body: n.body}); }
+      try { const {markDone: keepDone} = await import('./family-note-send.js'); sent = await keepDone(rt, {line, body: n.body, origin: n.origin}); }
       catch { busy.delete(`f:${n.id}`); say('노트에 남기지 못했어요. 다시 눌러 주세요'); return; }
       busy.delete(`f:${n.id}`);
       if (await familyChange(n, 'kept', '이미 한 일로 표시함')) familyUndo(n, '이미 한 일로 표시함', {noteId: sent?.noteId || '', line});
@@ -483,7 +492,7 @@ export function mountForgetList(host, {rt = window.KPTURuntime, win = window, st
   win.addEventListener('kptu:feature-lock-changed', () => { if (cState === 'ok') paint(); });
   win.addEventListener('kptu:session-changed', () => {
     if (scope === radarScope(rt)) return;
-    run++; nRun++; rows = []; notes = []; news = []; nOn = false; nPicks = false; cState = 'loading'; fOn = false; fWs = ''; status = ''; busy.clear();  scope = radarScope(rt);
+    run++; nRun++; rows = []; notes = []; news = []; nOn = false; nPicks = false; cState = 'loading'; fDone = false; nDone = false; fOn = false; fWs = ''; status = ''; busy.clear();  scope = radarScope(rt);
     paint();
   });
   const api = {refresh, paint,

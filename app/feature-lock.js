@@ -130,7 +130,15 @@ export function notesHidden() {
 export const folderCovered = id => !!id && !!state.notes?.covered.has(id);
 export const folderLocked = id => !!id && !!state.notes?.folders.includes(id);
 // 노트 하나가 지금 가려져야 하나(노트 metadata.folder_id, 없으면 옛 이름 metadata.folder가 맨 위 잠근 폴더 이름과 같은지).
+// LOCK-전용노트: 통화·텔레그램에서 온 줄만 모으는 전용 노트(metadata.lock_origin_list = 'family'|'work')는 폴더가 아니라 이 두 기능의 잠금을 따른다 —
+// 통화나 텔레그램 중 하나라도 잠겨 있고 아직 안 풀었으면 가린다(잠금 안 켠 사용자는 그대로 보임). 판정식은 hides + 설정을 읽은 뒤(다른 화면 줄 가림과 같음).
+export const ORIGIN_NOTE_KEY = 'lock_origin_list';
+export const isOriginNote = note => typeof note?.metadata?.[ORIGIN_NOTE_KEY] === 'string' && !!note.metadata[ORIGIN_NOTE_KEY];
+export const originNotesHidden = () => !!state.settings && (hides('calls') || hides('telegram'));
 export function noteHidden(note) {
+  return (isOriginNote(note) && originNotesHidden()) || folderHiddenNote(note);
+}
+function folderHiddenNote(note) {
   if (!note || !notesHidden()) return false;
   if (!state.notes) return true;
   const meta = note.metadata && typeof note.metadata === 'object' ? note.metadata : {};
@@ -141,6 +149,7 @@ export function noteHidden(note) {
 // PIN이 있는 동안은 안에 있다고 본다(모르는 채 게시를 열지 않는다).
 export function noteInLockedFolder(note) {
   if (!note) return false;
+  if (isOriginNote(note)) return true; // 통화·텔레그램 전용 노트는 게시 메뉴를 내지 않는다
   if (!state.notes) return state.settings ? !!state.settings.has_pin : !!state.failed;
   const meta = note.metadata && typeof note.metadata === 'object' ? note.metadata : {};
   if (meta.folder_id !== undefined && meta.folder_id !== null) return state.notes.covered.has(meta.folder_id);
@@ -325,5 +334,5 @@ window.addEventListener('kptu:session-changed', () => {
 
 window.KPTUFeatureLock = { refresh, ready, settings, readFailed, featureOf, isLockable, hides, locked, anyHidden, guard, pending, clearPending,
   markOpen, applySaved, noteBlocked, FEATURE_NAMES, RELOCK,
-  noteFolderLocks, hasNoteLocks, notesHidden, folderCovered, folderLocked, noteHidden, applyNoteFolders, askNotes, pendingNeedsPin, held, stepOut, openHere, askHere, askHereFrom,
+  noteFolderLocks, hasNoteLocks, notesHidden, originNotesHidden, isOriginNote, folderCovered, folderLocked, noteHidden, applyNoteFolders, askNotes, pendingNeedsPin, held, stepOut, openHere, askHere, askHereFrom,
   appOn, appLocked, canReturnTo, startGate };

@@ -99,3 +99,16 @@ export function appendDoc(doc, add) {
   while (content.length && isBlank(content[content.length - 1])) content.pop();
   return cleanDoc({type: 'doc', content: [...content, ...more]});
 }
+
+// LOCK-전용노트(2026-12-03 사용자 결정 선택지 B): 통화·텔레그램에서 온 줄(origin telegram·call)은 [업무 노트에]·[가족 노트에]를 눌러도
+// 보통 '잊지 말기'·'업무 노트'가 아니라 이 전용 노트로만 간다(줄 끝 꼬리 글자와 무관). 전용 노트 = metadata.lock_origin_list('family'|'work').
+// 통화나 텔레그램을 잠그고 안 풀었으면 feature-lock.js noteHidden이 이 노트 전체를 가린다(새 저장소·DB 변경 없음, 기존 app_notes 한 행).
+export const ORIGIN_LIST_KEY = 'lock_origin_list';
+export const ORIGIN_TITLE = Object.freeze({family: '통화·텔레그램 잊지 말기', work: '통화·텔레그램 업무 노트'});
+export const isOriginLine = origin => origin === 'telegram' || origin === 'call';
+export const isOriginListNote = (row, kind = 'family') => metaOf(row)[ORIGIN_LIST_KEY] === listSpec(kind).kind;
+// 전용 노트를 놓을 폴더: 그 갈래의 보통 줄 모으는 노트가 든 폴더, 없으면 가족은 맨 위 '가족' 폴더(없으면 폴더 밖), 업무는 폴더 밖. 묻지 않는다.
+export function originFolder(lists, folders, ready, kind = 'family') {
+  const start = defaultFolder(lists, folders, ready, kind);
+  return start.folder || null;
+}

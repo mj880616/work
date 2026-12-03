@@ -21,7 +21,7 @@ const FAMLIST=()=>note(2,{title:'잊지 말기',raw_text:'☐ 지어낸 예전 �
 const WLINES=['☐ 예시: 회의 자료 미리 보내기','☐ 예시: 견적 다시 받기','☐ 예시: 방문 일정 확인','☐ 예시: 서류 도장 받기','☐ 예시: 보고서 초안 돌리기'];
 const WORKLIST=(lines=WLINES)=>note(3,{title:'업무 노트',raw_text:lines.join('\n'),doc:DOC(...lines),updated_at:'2026-10-03T00:00:00Z',ai_export_allowed:true,metadata:{work_list:true,folder_id:WORK,folder:'01. 업무메모'}});
 const FOLDERS=()=>[{id:WORK,parent_id:null,name:'01. 업무메모',sort_order:0,created_at:'2026-10-01T00:00:00Z'},{id:FAM,parent_id:null,name:'가족',sort_order:1,created_at:'2026-10-01T00:00:00Z'}];
-const cand=n=>({id:cid(n),kind:'request',summary:`가짜 요청 ${n}`,due:null,source_kind:'telegram',source_id:`d0000000-0000-4000-8000-00000000000${n}`,source_day:'2026-10-06',evidence:'근거',project_id:null,organization_id:null,status:'open',task_id:null,task_due:null,created_at:`2026-10-06T0${n}:00:00Z`,decided_at:null});
+const cand=n=>({id:cid(n),kind:'request',summary:`가짜 요청 ${n}`,due:null,source_kind:'basket',source_id:`d0000000-0000-4000-8000-00000000000${n}`,source_day:'2026-10-06',evidence:'근거',project_id:null,organization_id:null,status:'open',task_id:null,task_due:null,created_at:`2026-10-06T0${n}:00:00Z`,decided_at:null});
 const family=()=>[{id:famId,kind:'plan',body:'지어낸 약속 한 줄',said_when:null,firmness:'planned',origin:'telegram',origin_day:'2026-10-05',status:'new',created_at:'2026-10-06T00:30:00Z'}];
 const eqv=v=>v?.replace(/^eq\./,'');
 const textOf=row=>(row?.doc?.doc?.content||[]).map(p=>(p.content||[]).map(c=>c.text).join(''));
@@ -50,7 +50,8 @@ async function fixture(page,{width=412,features=['telegram'],rows=[OTHER()],cand
       const req=r.request(),q=new URL(req.url()).searchParams;
       const hit=row=>(!q.get('kind')||row.kind===eqv(q.get('kind')))&&(!q.get('id')||row.id===eqv(q.get('id')))&&(!q.get('updated_at')||row.updated_at===eqv(q.get('updated_at')))
         &&(!q.get('ai_export_allowed')||String(row.ai_export_allowed)===q.get('ai_export_allowed').replace(/^is\./,''))
-        &&['family_list','family_past','work_list','work_past'].every(k=>!q.get(`metadata->>${k}`)||row.metadata?.[k]===true);
+        &&['family_list','family_past','work_list','work_past'].every(k=>!q.get(`metadata->>${k}`)||row.metadata?.[k]===true)
+        &&(!q.get('metadata->>lock_origin_list')||row.metadata?.lock_origin_list===eqv(q.get('metadata->>lock_origin_list')));
       if(req.method()==='POST'){const body=req.postDataJSON(),row={id:N(90+f.posts.length),attachments:[],archived_at:null,metadata:{},ai_export_allowed:true,...body,updated_at:`2026-10-06T0${f.posts.length+1}:00:00Z`};f.posts.push(body);rows.push(row);return r.fulfill({status:201,json:[row]});}
       if(req.method()==='PATCH'){
         const body=req.postDataJSON(),list=rows.filter(hit);
@@ -89,7 +90,7 @@ for(const width of [412,1280])test(`가족 기능 없는 계정: [업무 노트�
   await expect(folderSheet(page)).toBeVisible();
   await pickInSheet(page,['01. 업무메모']);
   await expect.poll(()=>f.posts.length).toBe(1);
-  expect(f.posts[0]).toMatchObject({kind:'note',title:'업무 노트',raw_text:'☐ 가짜 요청 2 (텔레그램 · 10/6)',metadata:{work_list:true,folder_id:WORK,folder:'01. 업무메모'}});
+  expect(f.posts[0]).toMatchObject({kind:'note',title:'업무 노트',raw_text:'☐ 가짜 요청 2 (잊지 말기 · 10/6)',metadata:{work_list:true,folder_id:WORK,folder:'01. 업무메모'}});
   expect('ai_export_allowed' in f.posts[0]).toBe(false); // 일반 노트(AI 설정을 건드리지 않음)
   expect(f.posts[0].metadata.family_list).toBeUndefined();
   await expect(undo(page)).toContainText('업무 노트에 넣었어요');
@@ -99,7 +100,7 @@ for(const width of [412,1280])test(`가족 기능 없는 계정: [업무 노트�
   // 맨 위 '업무 · 기억할 것' 칸에 그 줄.
   await expect(workBox(page)).toBeVisible();
   await expect(workBox(page).locator('.nbx-head')).toContainText('업무 · 기억할 것');
-  await expect(workBox(page).locator('.fam-remind-text')).toHaveText(['☐ 가짜 요청 2 (텔레그램 · 10/6)']);
+  await expect(workBox(page).locator('.fam-remind-text')).toHaveText(['☐ 가짜 요청 2 (잊지 말기 · 10/6)']);
   // 두 번째 줄: 고르기 창 없이 같은 노트 맨 아래(가족 노트 조건 없이).
   await pressRowAct(page,line(page,`c:${cid(1)}`),'note-work');
   await expect.poll(()=>f.docPatches.length).toBe(1);
@@ -107,12 +108,12 @@ for(const width of [412,1280])test(`가족 기능 없는 계정: [업무 노트�
   expect(f.posts).toHaveLength(1);
   expect(f.docPatches[0].query).toMatchObject({id:`eq.${N(90)}`,kind:'eq.note'});
   expect(f.docPatches[0].query.ai_export_allowed).toBeUndefined();
-  expect(textOf(f.rows.find(r=>r.id===N(90)))).toEqual(['☐ 가짜 요청 2 (텔레그램 · 10/6)','☐ 가짜 요청 1 (텔레그램 · 10/6)']);
+  expect(textOf(f.rows.find(r=>r.id===N(90)))).toEqual(['☐ 가짜 요청 2 (잊지 말기 · 10/6)','☐ 가짜 요청 1 (잊지 말기 · 10/6)']);
   // 되돌리기: 줄이 목록에 돌아오고 노트의 그 줄만 빠진다.
   await undo(page).locator('[data-undo-action]').click();
   await expect(undo(page)).toContainText('노트에서 빼고 다시 보이게 했어요');
   await expect(line(page,`c:${cid(1)}`)).toBeVisible();
-  expect(textOf(f.rows.find(r=>r.id===N(90)))).toEqual(['☐ 가짜 요청 2 (텔레그램 · 10/6)']);
+  expect(textOf(f.rows.find(r=>r.id===N(90)))).toEqual(['☐ 가짜 요청 2 (잊지 말기 · 10/6)']);
 });
 
 test('폴더 고르기를 닫으면 아무것도 쓰지 않고 줄은 그대로',async({page})=>{
@@ -143,18 +144,21 @@ for(const width of [412,1280])test(`가족 기능 계정: 가족 줄은 [가족 
   await page.keyboard.press('Escape');
   await shot(page,`rows-${width}`);
   await pressRowAct(page,fam,'note-family');
-  await expect.poll(()=>f.docPatches.length).toBe(1);
-  expect(f.docPatches[0].query).toMatchObject({id:`eq.${N(2)}`,ai_export_allowed:'is.false'});
-  expect(textOf(f.rows.find(r=>r.id===N(2)))).toEqual(['☐ 지어낸 예전 가족 줄','☐ 지어낸 약속 한 줄 (텔레그램 10/5)']);
+  // LOCK-전용노트: 가족 줄은 출처가 텔레그램이라 보통 '잊지 말기' 노트가 아니라 통화·텔레그램 전용 노트(처음 한 번 만듦, AI 제외)로만 간다.
+  await expect.poll(()=>f.posts.length).toBe(1);
+  expect(f.posts[0]).toMatchObject({title:'통화·텔레그램 잊지 말기',ai_export_allowed:false,metadata:{lock_origin_list:'family'}});
+  expect(f.posts[0].metadata.family_list).toBeUndefined();
+  expect(textOf(f.posts[0])).toEqual(['☐ 지어낸 약속 한 줄 (텔레그램 10/5)']);
+  expect(textOf(f.rows.find(r=>r.id===N(2)))).toEqual(['☐ 지어낸 예전 가족 줄'],'보통 잊지 말기 노트는 그대로');
   await expect.poll(()=>f.famPatches.length).toBe(1);
   expect(f.famPatches[0]).toMatchObject({id:famId,body:{status:'kept'}});
   await expect(undo(page)).toContainText('가족 노트에 넣었어요');
   await expect(fam).toHaveCount(0);
-  // 업무 줄 [가족 노트에]도 같은 가족 노트 맨 아래.
+  // 업무 줄(출처 텔레그램이 아닌 챙길 것) [가족 노트에]는 지금처럼 같은 가족 노트 맨 아래.
   await pressRowAct(page,line(page,`c:${cid(1)}`),'note-family');
-  await expect.poll(()=>f.docPatches.length).toBe(2);
-  expect(f.docPatches[1].query).toMatchObject({id:`eq.${N(2)}`,ai_export_allowed:'is.false'});
-  expect(f.posts).toHaveLength(0);
+  await expect.poll(()=>f.docPatches.length).toBe(1);
+  expect(f.docPatches[0].query).toMatchObject({id:`eq.${N(2)}`,ai_export_allowed:'is.false'});
+  expect(f.posts).toHaveLength(1);
   // 두 칸이 함께: 가족 위, 업무 아래. 업무 칸은 3/5.
   await expect(page.locator('#basketView [data-fam-remind] .nbx-head')).toContainText('가족 · 기억할 것');
   await expect(workBox(page).locator('.nbx-head')).toContainText('3/5');
@@ -188,4 +192,27 @@ for(const width of [412,1280])test(`'업무 · 기억할 것' 3줄 · [↻ 다�
   await expect(workBox(page).locator('.nbx-head')).toContainText('/5');
   // 가족 칸은 없다(가족 노트 없음).
   await expect(page.locator('#basketView [data-fam-remind]')).toBeHidden();
+});
+
+// LOCK-전용노트: 출처가 텔레그램인 챙길 것 줄은 [업무 노트에]를 눌러도 보통 '업무 노트'가 아니라 통화·텔레그램 전용 노트로만 간다(꼬리 글자와 무관, 폴더도 묻지 않음).
+// 이미 만든 전용 노트가 있으면 그 노트 맨 아래에 더하고, 보통 업무 노트에는 쓰지 않는다. 되돌리기는 전용 노트의 그 줄만 뺀다.
+const ORIGIN_WORK=()=>({id:N(7),workspace_id:'w',kind:'note',title:'통화·텔레그램 업무 노트',raw_text:'☐ 예전 전용 줄',doc:DOC('☐ 예전 전용 줄'),attachments:[],created_at:'2026-10-01T00:00:00Z',archived_at:null,updated_at:'2026-10-04T00:00:00Z',ai_export_allowed:true,metadata:{lock_origin_list:'work'}});
+test('텔레그램에서 온 챙길 것 줄 [업무 노트에]: 전용 노트로만(없으면 처음 한 번 만들고, 있으면 맨 아래), 보통 업무 노트는 그대로',async({page})=>{
+  const tg=n=>({...cand(n),source_kind:'telegram'});
+  const f=await fixture(page,{rows:[OTHER(),WORKLIST(),ORIGIN_WORK()],cands:[tg(1),tg(2)]});
+  await pressRowAct(page,line(page,`c:${cid(1)}`),'note-work');
+  await expect.poll(()=>f.docPatches.length).toBe(1);
+  expect(f.docPatches[0].query).toMatchObject({id:`eq.${N(7)}`});
+  expect(textOf(f.rows.find(r=>r.id===N(7)))).toEqual(['☐ 예전 전용 줄','☐ 가짜 요청 1 (텔레그램 · 10/6)']);
+  expect(f.posts).toHaveLength(0);
+  await expect(page.locator('.nbx-folder-pick,[data-folder-pick]')).toHaveCount(0); // 폴더를 묻지 않는다
+  await expect(undo(page)).toContainText('업무 노트에 넣었어요');
+});
+test('텔레그램에서 온 챙길 것 줄 [업무 노트에]: 전용 노트가 아직 없으면 처음 한 번 만든다(보통 업무 노트에는 쓰지 않음)',async({page})=>{
+  const f=await fixture(page,{rows:[OTHER(),WORKLIST()],cands:[{...cand(1),source_kind:'telegram'},cand(2)]});
+  await pressRowAct(page,line(page,`c:${cid(1)}`),'note-work');
+  await expect.poll(()=>f.posts.length).toBe(1);
+  expect(f.posts[0]).toMatchObject({title:'통화·텔레그램 업무 노트',metadata:{lock_origin_list:'work'}});
+  expect(f.posts[0].metadata.work_list).toBeUndefined();
+  expect(f.docPatches).toHaveLength(0);
 });
