@@ -29,7 +29,16 @@ const notesShape=`
   grant select,insert,update,delete on public.app_notes to authenticated;
   create policy notes_owner_all on public.app_notes for all to authenticated
     using (private.app_is_workspace_owner(workspace_id)) with check (private.app_is_workspace_owner(workspace_id));
-  create policy app_notes_trash_hidden on public.app_notes as restrictive for all to authenticated using (deleted_at is null) with check (deleted_at is null);`;
+  create policy app_notes_trash_hidden on public.app_notes as restrictive for all to authenticated using (deleted_at is null) with check (deleted_at is null);
+  -- 운영 휴지통 트리거(20261026100000)와 같은 동작: 종류 basket·note의 DELETE는 표시만, 이미 휴지통 행이면 진짜 삭제.
+  create function private.app_trash_note_before_delete() returns trigger language plpgsql security definer set search_path = '' as $$
+  begin
+    if old.deleted_at is not null or old.kind not in ('basket', 'note') or pg_catalog.pg_trigger_depth() > 1 then return old; end if;
+    update public.app_notes set deleted_at = pg_catalog.now() where id = old.id and deleted_at is null;
+    return null;
+  end $$;
+  revoke all on function private.app_trash_note_before_delete() from public, anon, authenticated, service_role;
+  create trigger app_notes_a_trash_before_delete before delete on public.app_notes for each row execute function private.app_trash_note_before_delete();`;
 
 test('NOTE-하위노트 DB: prechecks, apply, same-workspace live-note parent only, no cycles, set null on purge, rollback guard',async t=>{
  let cluster,pool;
@@ -86,7 +95,7 @@ test('NOTE-하위노트 DB: prechecks, apply, same-workspace live-note parent on
    await setParent(3,null);await setParent(3,2);
   });
   await t.test('refused: itself, a cycle, another workspace, a non-note, a missing note, a trashed note',async()=>{
-   await assert.rejects(setParent(1,1),/app_notes_parent_not_self/);
+   await assert.rejects(setParent(1,1),/app_notes_parent_not_self|NOTE_PARENT_CYCLE/); // 자기 자신: 서버 검사(순환)와 칸 검사 어느 쪽이든 거절
    await assert.rejects(setParent(1,3),/NOTE_PARENT_CYCLE/);
    await assert.rejects(setParent(1,50),/NOTE_PARENT_INVALID/);
    await assert.rejects(setParent(1,4),/NOTE_PARENT_INVALID/);
@@ -105,9 +114,14 @@ test('NOTE-하위노트 DB: prechecks, apply, same-workspace live-note parent on
    await assert.rejects(setParent(21,20),/NOTE_PARENT_DEPTH/);
    await assert.rejects(setParent(10,20),/NOTE_PARENT_CYCLE/);
   });
-  await t.test('permanent delete of a parent keeps the sub-note as a top-level note',async()=>{
-   await pool.query('delete from public.app_notes where id=$1',[id(1)]);
-   const r=(await pool.query('select parent_note_id from public.app_notes where id=$1',[id(2)])).rows;
+  await t.test('trashing a parent keeps the link (restore puts it back); permanent delete keeps the sub-note as a top-level note',async()=>{
+   await pool.query('update public.app_notes set parent_note_id=$2 where id=$1',[id(3),id(1)]);
+   await owner(c=>c.query('delete from public.app_notes where id=$1',[id(1)])); // 화면 삭제 = 휴지통 표시만
+   const kept=(await pool.query('select parent_note_id from public.app_notes where id=$1',[id(3)])).rows[0];
+   assert.equal(kept.parent_note_id,id(1));
+   assert.equal((await pool.query('select count(*)::int n from public.app_notes where id=$1 and deleted_at is not null',[id(1)])).rows[0].n,1);
+   await pool.query('delete from public.app_notes where id=$1',[id(1)]); // 이미 휴지통 행 = 영구 삭제
+   const r=(await pool.query('select parent_note_id from public.app_notes where id=$1',[id(3)])).rows;
    assert.equal(r.length,1);assert.equal(r[0].parent_note_id,null);
   });
   await t.test('rollback stops while a sub-note exists, then removes everything and the record',async()=>{
