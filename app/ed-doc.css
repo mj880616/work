@@ -61,7 +61,7 @@
 .ed-doc .ed-photo-sized{max-width:100%;box-sizing:border-box}
 .ed-doc .ed-photo-sized:not(.is-place) .ed-photo-img{width:100%}
 .ed-input .ed-photo{position:relative}
-.ed-input .ed-photo-handle{display:none;position:absolute;right:-6px;bottom:-6px;width:20px;height:20px;box-sizing:border-box;border:2px solid var(--kptu-primary);border-radius:50%;background:var(--kptu-surface,#fff);cursor:nwse-resize;touch-action:none;z-index:2}
+.ed-input .ed-photo-handle{display:none;position:absolute;right:-6px;bottom:-6px;width:20px;height:20px;box-sizing:border-box;border:2px solid var(--kptu-primary);border-radius:50%;background:var(--kptu-surface);cursor:nwse-resize;touch-action:none;z-index:2}
 .ed-input .ed-photo.ProseMirror-selectednode .ed-photo-handle,.ed-input .ed-photo.is-resizing .ed-photo-handle{display:block}
 .ed-input .ed-photo.is-resizing{outline:2px solid var(--kptu-primary);outline-offset:2px;user-select:none}
 @media(pointer:coarse){.ed-input .ed-photo-handle{width:28px;height:28px;right:-8px;bottom:-8px}}
