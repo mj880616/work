@@ -226,4 +226,47 @@ object PhotoWordsRules {
     data class Conditions(val batteryNotLow: Boolean, val network: Boolean, val periodHours: Long)
 
     val CONDITIONS = Conditions(batteryNotLow = true, network = true, periodHours = 6L)
+
+    // ── 이어 하기·재시도(CC-v82: 한 번 돈 뒤 6시간을 그냥 기다려 늘다가 멈추던 문제) ──
+
+    /** 이어 하기 작업 이름(한 번짜리, 한 번에 하나). 6시간 주기 작업 'photo-words'와 별개다. */
+    const val MORE_WORK = "photo-words-more"
+    /** 남은 사진이 있으면 이만큼 뒤에 바로 이어 한다(분). */
+    const val MORE_DELAY_MIN = 1L
+    /** 실패 뒤 다시 시도 간격의 시작(분, 지수로 늘어난다). */
+    const val BACKOFF_MIN = 5L
+
+    /** 한 번 돈 끝 모양. */
+    enum class End {
+        /** 스위치 꺼짐·낱말 표 못 읽음·사진 접근/로그인 필요: 사용자가 앱에서 고쳐야 풀린다(앱을 열면 다시 건다). */
+        Blocked,
+        /** 사진 목록을 못 읽음: 잠깐 문제일 수 있어 다시 시도. */
+        ListFailed,
+        /** 서버 저장 실패(서버·인터넷): 다시 시도. */
+        SendFailed,
+        /** 로그인 풀림: 사용자가 로그인해야 풀린다. */
+        SignedOut,
+        /** 이번 몫을 마쳤고 볼 사진이 더 없다. */
+        Finished,
+        /** 이번 몫(장수·시간 한도)을 마쳤고 볼 사진이 남았다. */
+        Leftover,
+    }
+
+    /** verdict: Success = 이번 실행은 정상 끝, Retry = 조금 뒤(지수 간격) 다시. chain = 바로 이어 하는 한 번짜리 작업을 건다. */
+    enum class Verdict { Success, Retry }
+    data class Decision(val verdict: Verdict, val chain: Boolean)
+
+    /** 끝 모양 → 다음 일. 남았으면 반드시 이어 하기가 걸리고, 일시 실패는 반드시 다시 시도로 이어진다. */
+    fun decide(end: End): Decision = when (end) {
+        End.Blocked, End.SignedOut, End.Finished -> Decision(Verdict.Success, false)
+        End.ListFailed, End.SendFailed -> Decision(Verdict.Retry, false)
+        End.Leftover -> Decision(Verdict.Success, true)
+    }
+
+    /** 이번 실행 뒤 끝 모양: 못 보낸 것이 있으면 실패, 아니면 남은 사진이 있는지로. */
+    fun endOf(sent: Sent?, ids: List<Long>, p: Progress): End = when (sent) {
+        is Sent.Failed -> End.SendFailed
+        Sent.SignedOut -> End.SignedOut
+        else -> if (plan(ids, p, 1).isEmpty()) End.Finished else End.Leftover
+    }
 }
