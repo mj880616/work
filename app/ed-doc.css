@@ -298,3 +298,7 @@
 .ed-slash .is-active{outline:2px solid var(--kptu-primary-soft);outline-offset:-2px}
 .ed-drag-ghost{position:fixed;z-index:45;max-height:96px;overflow:hidden;opacity:.55;pointer-events:none;padding:2px 6px;border-radius:var(--ds-radius-control,6px);background:var(--kptu-surface);box-shadow:var(--kptu-shadow-float)}
 .ed-drag-ghost>*{margin:0}
+/* 사진 붙이기(노트 ②): 사진 옆에 놓을 자리는 세로선(노션 방식) — 가로선과 같은 색·굵기 */
+.ed-drop-line.ed-drop-line-v{width:3px;height:auto}
+/* 묶음 가운데 사진을 고르고 마우스를 움직이면 고른 상태가 풀리던 것(PM이 끌 수 있는 칸에 주는 user-select:text 때문에 브라우저가 글 선택으로 바꿔 버림) — 묶음 안 사진은 글자가 아니므로 선택 불가로 둔다 */
+.ed-input .ed-photo-row [draggable][contenteditable=false]{user-select:none}
