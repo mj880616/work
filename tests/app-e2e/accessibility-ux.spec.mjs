@@ -332,7 +332,7 @@ for(const viewport of [
       if(view==='projects'){
         const areaWindow=page.locator('#areaWindow');
         await expect(areaWindow).toBeVisible();
-        await areaWindow.locator('.area-window-close').click();
+        await areaWindow.locator('[data-close="areaWindow"]:visible').first().click(); // 폰은 [✕] 대신 '‹ 사업 관리' 뒤로 버튼이 보인다
         await expect(areaWindow).toBeHidden();
       }
     }
