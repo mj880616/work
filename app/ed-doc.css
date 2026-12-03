@@ -49,7 +49,7 @@
 .ed-doc ol.ed-ol-hangul{list-style-type:ed-o-hangul}
 .ed-doc li>.ed-p{margin:0 0 .15em}
 .ed-doc .ed-hr{height:0;margin:1.2em 0;border:0;border-top:var(--ds-line-width,1px) solid var(--ds-line,var(--kptu-border))}
-.ed-doc .ed-code{margin:.4em 0 .8em;padding:10px 12px;overflow-x:auto;border-radius:var(--ds-radius-control,8px);background:var(--kptu-surface-subtle);font-size:13px;line-height:1.5;white-space:pre}
+.ed-doc .ed-code{margin:.4em 0 .8em;padding:10px 12px;border-radius:var(--ds-radius-control,8px);background:var(--kptu-surface-subtle);font-size:13px;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere}
 .ed-doc .ed-link{color:var(--kptu-link);text-decoration:underline}
 .ed-doc .ed-photo{display:flex;flex-direction:column;align-items:center;gap:4px;margin:.6em auto .9em;padding:18px 12px;max-width:420px;border:1px dashed var(--kptu-border-strong);border-radius:var(--ds-radius-control,8px);background:var(--kptu-surface-subtle);color:var(--kptu-muted);text-align:center}
 .ed-doc .ed-photo-mark{font-size:var(--ds-text-meta,12px);font-weight:var(--ds-weight-medium,600)}
