@@ -1022,7 +1022,14 @@ export async function createDocEditor({host, value = null, onChange = null, labe
   // NOTE-노션편집 ①(나): the block parts (handle ⋮⋮ and its menu, the '/' list). Made for the openers that ask (notes); none elsewhere.
   if (blocks || slash) {
     blockPart = mountBlocks({pm, view, schema, root, box, bar, handles: !!blocks?.on, grab: !!blocks, slash,
-      insert: {block: node => insertBlock(node), table: () => insertBlock(newTable(2, 2)), photo: photos ? () => pickPhotos() : null},
+      insert: {block: node => insertBlock(node), table: () => insertBlock(newTable(2, 2)), photo: photos ? () => pickPhotos() : null,
+        // 고른 사진의 블록 메뉴 항목: 위·아래 사진과 나란히 / 묶음에서 따로 (사진 도구 줄의 같은 두 동작)
+        extras: node => {
+          if (!photos || (node.type !== N.image && node.type !== N.photo_row)) return [];
+          const c = chosenPhoto();
+          if (!c) return [];
+          return c.row ? [{key: 'apart', text: '따로 놓기', run: apartPhoto}] : [{key: 'join', text: '옆 사진과 나란히', run: joinPhoto, disabled: !canJoin(view.state)}];
+        }},
       changed: () => { syncBox(); syncBlocksButton(); }, onPhone: () => syncBlocksButton()});
     root.classList.add('ed-has-blocks');
   }
