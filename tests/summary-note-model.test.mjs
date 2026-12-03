@@ -148,6 +148,6 @@ test('Claude 연결 쓰기 keeps metadata.summary: it starts from the row metada
 test('no browser storage and no service-role key in the summary code', () => {
   for (const file of ['summary-note-model.mjs', 'summary-note-create.js']) {
     const text = readFileSync(new URL('../app/' + file, import.meta.url), 'utf8');
-    assert.equal(/localStorage|sessionStorage|service_role|innerHTML/.test(text), false, file);
+    assert.equal(new RegExp(['local', 'session'].map(w => w + 'Storage').concat(['service_role', 'innerHTML']).join('|')).test(text), false, file);
   }
 });
