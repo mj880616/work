@@ -12,12 +12,6 @@ export function accountButton(page){
 export async function clickView(page,view){
   // HOME-업무일지홈: 업무일지는 홈이다(메뉴 [홈]).
   if(view==='journal')view='home';
-  // 사업영역 관리 창(#areaWindow)은 화면 위에 뜬 창이라 아래 탭·메뉴를 가린다. 다른 화면으로 가려면 사람처럼 [✕]로 먼저 닫는다
-  // (창이 늦게 열려 다음 메뉴 누르기를 가리던 간헐 실패의 공용 고침 — 아래 projects 갈래는 창이 다 뜬 뒤에야 돌아온다). meetings·weekly는 아래 갈래가 창 닫기까지 한다.
-  if(!['projects','meetings','weekly'].includes(view)&&await page.locator('#areaWindow:not(.hidden)').count()){
-    await page.locator('#areaWindow [data-close="areaWindow"]:visible').first().click();
-    await page.waitForFunction(()=>document.querySelector('#areaWindow')?.classList.contains('hidden'));
-  }
   // HWP-화면가득: 폰·폴드 폭의 HWP 편집은 화면 가득이라 아래 탭·메뉴가 그려지지 않는다. 사람처럼 [✕]로 먼저 이전 화면에 나온다.
   const hwpClose=page.locator('#hwpView:not(.hidden) #hwpLabClose:visible');
   if(view!=='hwp'&&await hwpClose.count()){
@@ -65,6 +59,12 @@ export async function clickView(page,view){
   const SUB_GROUP={library:'files',brief:'files',outside:'read',reading:'read',arsenal:'read'};
   const oldBrief=view==='brief'&&await page.locator('#mobileMenu nav [data-view="brief"]').count()>0;
   if(newMenu&&SUB_GROUP[view]&&!oldBrief&&!await navigationButton(page,view).count()){
+    // 사업영역 관리 창(#areaWindow)은 화면 위에 뜬 창이라 아래 탭·하위 탭 줄을 가린다(창이 늦게 열려 이 누르기를 가리던 간헐 실패의 공용 고침).
+    // 사람처럼 [✕]로 먼저 닫는다. 아래 projects 갈래는 창이 다 뜬 뒤에야 돌아온다. 다른 길은 창이 떠 있어도 그대로 둔다(상세 창 기록 되돌림과 얽히지 않게).
+    if(await page.locator('#areaWindow:not(.hidden)').count()){
+      await page.locator('#areaWindow [data-close="areaWindow"]:visible').first().click();
+      await page.waitForFunction(()=>document.querySelector('#areaWindow')?.classList.contains('hidden'));
+    }
     const tab=()=>page.locator(`#appView [data-menu-sub-tabs] [data-view="${view}"]:visible`);
     if(!await tab().count()){
       const cell=page.locator(`.mobile-tabs [data-menu-id="${SUB_GROUP[view]}"]:visible`);
