@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { loginEntry } from './helpers/login-entry.mjs';
+import {expectRenameBoxInside} from './helpers/rename-buttons.mjs';
 import { signInWithSession } from './helpers/session-login.mjs';
 import { answerAsk } from './helpers/small-notice.mjs';
 
@@ -431,6 +432,7 @@ test('412px: 파일 붙이기 창 ⋯ [이름 수정]는 이름 칸을 그 자�
   await fileMenu(dialog,'old1','이름 수정');
   await expect(dialog.locator('.fr-input')).toBeFocused();
   await expect(dialog.locator('.fr-input')).toHaveValue('아주 긴 합성 회의 자료 이름 두 번째 차수 정리본');
+  await expectRenameBoxInside(dialog); // UI-이름고치기칸넘침: 이름 칸·단추가 창 칸 안
   await expect(dialog.locator('[data-gt-file-more="old1"]')).not.toHaveAttribute('open','');
   await dialog.locator('[data-fr-cancel]').click();
   await expect(name).toBeVisible();

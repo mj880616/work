@@ -16,7 +16,7 @@
 .fr-input{flex:1 1 auto;min-width:6em;height:var(--ds-compact-height);padding:0 8px;border:var(--ds-line-width) solid var(--ds-line);border-radius:var(--ds-radius-control);background:var(--kptu-surface);color:var(--kptu-ink);font:inherit;font-size:var(--ds-text-row)}
 .fr-input:focus{outline:2px solid var(--kptu-primary-soft);outline-offset:0;border-color:var(--kptu-primary)}
 .fr-ext{color:var(--kptu-muted);font-size:var(--ds-text-meta);white-space:nowrap}
-.fr-acts{display:inline-flex;gap:4px;flex:none}
+.fr-acts{display:inline-flex;flex-wrap:wrap;gap:4px;flex:0 1 auto;min-width:0;max-width:100%}/* 칸이 세 단추보다 좁아도(폴드 접은 폭 등) 칸 밖으로 안 나가고 단추끼리 줄을 바꾼다 */
 /* 일정 첨부는 [이름 추천 받기]를 hidden으로 뺀다(file-rename.js). 공용 .secondary의 display가 hidden을 이기지 않게. */
 .fr-acts button[hidden]{display:none}
 .fr-err{flex-basis:100%;font-size:var(--ds-text-meta);color:var(--kptu-danger)}

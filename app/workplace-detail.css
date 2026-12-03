@@ -273,5 +273,10 @@ details.okp-brief>summary{display:flex;gap:6px;align-items:baseline;cursor:point
 #wdUpdates .kptu-rec-fold:not([data-rec-open]) .record-files>:is(.record-file,.record-files-more){display:none}
 #wdUpdates .kptu-rec-fold:not([data-rec-open]) .record-photo-thumbs{flex-wrap:nowrap}
 #wdUpdates .kptu-rec-fold[data-rec-open] .basket-link-main>.record-files{margin:6px 0 0}
+/* UI-이름고치기칸넘침(요청함 12/3 '수정 버튼이 칸을 넘어간당'): 접힌 줄에서 사진 이름을 고치는 동안(.fr-box가 있는 동안)은 파일 띠가 작은 그림 자리(flex:none, 내용 너비)를 벗어나
+   본문 아래 한 줄 전체(펼친 줄과 같은 자리)를 쓰고 칸 폭을 넘지 않는다. 안쪽 그림 칸·이름 칸은 record-sheet.css(폭 안에서 단추 묶음이 아래 줄로). */
+#wdUpdates .kptu-rec-fold:not([data-rec-open]) .basket-link-main:has(.fr-box){flex-wrap:wrap}
+#wdUpdates .kptu-rec-fold:not([data-rec-open]) .basket-link-main>.record-files:has(.fr-box){flex:1 0 100%;min-width:0;max-width:100%;flex-wrap:wrap;margin:6px 0 0}
+#wdUpdates .kptu-rec-fold:not([data-rec-open]) .record-files:has(.fr-box) :is(.record-photos,.record-photo-thumbs){flex:1 1 100%;min-width:0;max-width:100%;flex-wrap:wrap}
 #wdUpdates .kptu-rec-fold:not([data-rec-open]) .record-photos{flex:none}
 #wdUpdates .wd-up-editor .wd-up-day{margin:0 0 6px}
