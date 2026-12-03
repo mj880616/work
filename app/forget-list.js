@@ -26,7 +26,6 @@
 import {createAnchoredMenu, keepMenus} from './anchored-menu.js';
 import {setHomeAsks} from './home-asks.js';
 import {openCandidates, forgetOpenCount} from './inbox-count.js';
-import {lockedLineHtml} from './locked-line.mjs';
 import {esc, rowHtml, groupHtml, menuActs, menuHtml, openFromMeta, plainText, NB_NOTE_ACTS} from './notice-box.mjs';
 import {listLine} from './family-note-send.mjs';
 import {waitHtml, emptyHtml} from './wait-state.js';
@@ -112,18 +111,14 @@ export function mountForgetList(host, {rt = window.KPTURuntime, win = window, st
 
   function items() {
     const out = [];
-    // SEC-기능PIN잠금 ②: 통화·텔레그램 소식을 잠갔고 아직 안 풀었으면 그 줄들은 그리지 않고 맨 아래 '잠김' 한 줄만(몇 줄인지만). 누르면 그 자리 PIN 창(S67-25, feature-lock.js askHere).
-    const lockOf = feature => !!win.KPTUFeatureLock?.hides?.(feature) && !!win.KPTUFeatureLock?.settings?.();
-    const locked = {telegram: lockOf('telegram'), call: lockOf('calls')};
-    let hidden = 0;
-    // 찾기: 줄 글(요청·제안 글, 아래 작은 줄)이 맞는 줄만 — 공용 판정(띄어쓰기 무시·오타·초성·앞부분, 비슷한 말, S70-67). 잠긴 줄 수 세기는 그대로.
+    // 잠금 대상 아님(명진 12/3 15:55 "잊지말기는 걍 잠그지마"): 잊지 말기 줄은 통화·텔레그램을 잠가도 가리지 않고 모두 그린다. 다른 화면의 잠금은 그대로.
+    // 찾기: 줄 글(요청·제안 글, 아래 작은 줄)이 맞는 줄만 — 공용 판정(띄어쓰기 무시·오타·초성·앞부분, 비슷한 말, S70-67).
     const q = query.trim().toLowerCase(), find = q ? (win.KPTUScreenFind?.findFor?.('forget', query) || compileFind(query)) : null, hit = (...parts) => !find || !!(find.hit || find.best)(...parts.filter(Boolean));
     // FORGET-기본이미함(S70-20b): 처리 전 업무 제안 중 ★(마감·직접 부름)는 맨 위에 한 줄씩, 어제 들어온 나머지는 '어제 들어온 요청 n개' 한 줄 묶음.
     // 묶음은 그냥 두면 서버 예약(app_forget_auto_expire)이 다음 날 0시(서울)에 '이미 함(지남)'으로 옮긴다 — 화면은 묶어 보이기만 한다.
     const stars = [], bundle = [], today = seoulDateKey();
     for (const c of openCandidates(rows, taskTitles())) {
       const s = candidateSource(c);
-      if (s === 'telegram' && locked.telegram) { hidden++; continue; }
       if (!hit(plainText(c.summary), candidateMeta(c))) continue;
       const star = starredCandidate(c), into = star ? stars : bundleDay(c, today, d => seoulDateKey(d)) ? bundle : out;
       into.push({at: c.created_at, html: rowHtml({id: `c:${c.id}`, body: c.summary, meta: candidateMeta(c), src: SOURCE_TAG[s], busy: busy.has(c.id), notes: noteActsFor('c', fOn),
@@ -132,13 +127,11 @@ export function mountForgetList(host, {rt = window.KPTURuntime, win = window, st
         more: `data-forget-more="c:${esc(c.id)}"`, attrs: `data-forget-src="${s}"${star ? ' data-nbx-star' : ''}`})});
     }
     if (fOn) {
-      // LOCK-가족기억줄: 통화·텔레그램에서 뽑힌 가족 줄도 잠겨 있으면 그리지 않고 '잠김' 한 줄에 센다(n.origin: telegram·call, 서버 칸).
-      for (const n of notes) { if (locked[n.origin]) { hidden++; continue; } if (hit(n.body, metaLine(n))) out.push({at: n.at || n.day, html: rowHtml({id: `f:${n.id}`, body: n.body, meta: metaLine(n), src: SOURCE_TAG.family, busy: busy.has(`f:${n.id}`), notes: noteActsFor('f', fOn),
+      for (const n of notes) { if (hit(n.body, metaLine(n))) out.push({at: n.at || n.day, html: rowHtml({id: `f:${n.id}`, body: n.body, meta: metaLine(n), src: SOURCE_TAG.family, busy: busy.has(`f:${n.id}`), notes: noteActsFor('f', fOn),
         prefix: FIRM_LABEL[n.firmness] ? `<span class="nbx-tag">${esc(FIRM_LABEL[n.firmness])}</span> ` : '', more: `data-forget-more="f:${esc(n.id)}"`, attrs: 'data-forget-src="family"'})}); }
     }
     if (nOn) {
       for (const r of openNews(news, nPicks)) {
-        if (locked[r.source]) { hidden++; continue; }
         const label = newsText(r);
         if (!hit(label)) continue;
         out.push({at: r.at, html: rowHtml({id: `n:${r.id}`, body: label, meta: shortDay(r.day), src: NEWS_SOURCE_TAG[r.source], busy: busy.has(`n:${r.id}`),
@@ -160,14 +153,12 @@ export function mountForgetList(host, {rt = window.KPTURuntime, win = window, st
     if (cState === 'ok') (radarPromises() || []).forEach((p, i) => hit(p.summary) && sorted.push({html: rowHtml({id: `p:${i}`, body: p.summary, src: `${SOURCE_TAG.promise} · ${SOURCE_TAG.todo}`,
       meta: [RADAR_SOURCE_LABEL[p.source_kind] || '', dueLabel(p.due) ? `기한 ${dueLabel(p.due)}` : ''].filter(Boolean).join(' · '), acts: [['ledger', '원장으로']], attrs: 'data-forget-src="promise" data-inbox-promise'})}));
     if (nOn) for (const r of promiseNews(news)) {
-      if (locked[r.source]) { hidden++; continue; }
       const label = newsText(r);
       if (!hit(label)) continue;
       sorted.push({html: rowHtml({id: `n:${r.id}`, body: label, meta: shortDay(r.day), src: `${SOURCE_TAG.promise} · ${r.source === 'telegram' ? '텔레그램' : '통화'}`, busy: busy.has(`n:${r.id}`),
         open: {attrs: `data-forget-news-open="${esc(r.id)}" aria-label="${esc(`${label} — 원본 ${r.source === 'telegram' ? '텔레그램' : '통화'} 열기`)}"`},
         why: r.reason, acts: PROMISE_NEWS_ACTS, attrs: 'data-forget-src="promise" data-forget-promise-news'})});
     }
-    if (hidden) sorted.push({html: lockedLineHtml({features: ['calls', 'telegram'], label: '통화·텔레그램', count: hidden, cls: 'nbx-faint forget-locked', attrs: 'data-forget-locked'})});
     return sorted;
   }
   // FILES-다시그리기메뉴자리: 메뉴가 열린 채 다시 그려도(재조회·다른 화면 알림) 열린 ⋯ 메뉴는 같은 줄의 새 칸에 붙는다(공용 keepMenus).
@@ -480,7 +471,6 @@ export function mountForgetList(host, {rt = window.KPTURuntime, win = window, st
     if (event.detail?.reload && !busy.size) void loadCandidates(); else paint();
   });
   win.addEventListener('kptu:google-tasks-changed', () => { if (cState === 'ok') paint(); });
-  win.addEventListener('kptu:feature-lock-changed', () => { if (cState === 'ok') paint(); });
   win.addEventListener('kptu:session-changed', () => {
     if (scope === radarScope(rt)) return;
     run++; nRun++; rows = []; notes = []; news = []; nOn = false; nPicks = false; cState = 'loading'; fOn = false; fWs = ''; status = ''; busy.clear();  scope = radarScope(rt);
