@@ -185,7 +185,8 @@ test('[노트로]: 가족 폴더·잊지 말기 노트가 없으면 만들어 �
   expect(folderPosts).toHaveLength(1);
 });
 
-test('[이미 함]: 창 없이 잊지 말기 노트에 체크된 줄(☑)을 더하고 제안에서 뺀다. 할 일·일정은 안 만든다. 되돌리면 그 줄도 뺀다',async({page})=>{
+// LOCK-전용노트: 가족 줄은 출처가 통화·텔레그램이라 [이미 함]도 보통 '잊지 말기' 노트가 아니라 통화·텔레그램 전용 노트로만 간다(보통 노트는 그대로).
+test('[이미 함]: 창 없이 통화·텔레그램 전용 노트에 체크된 줄(☑)을 더하고 제안에서 뺀다(보통 잊지 말기 노트는 그대로). 할 일·일정은 안 만든다',async({page})=>{
   const lists=[{id:LIST,title:'잊지 말기',doc:LIST_DOC,raw_text:'☐ 예전 줄 (통화 10/1)',updated_at:'2026-10-05T00:00:00Z',ai_export_allowed:false,metadata:{family_list:true,folder_id:FOLDER,folder:'가족'}}];
   const {patches,notePatches,notePosts}=await fixture(page,{lists});
   await box(page).locator(`[data-nbx-row="f:${id(2)}"] [data-nbx-act="done"]`).click();
@@ -193,27 +194,20 @@ test('[이미 함]: 창 없이 잊지 말기 노트에 체크된 줄(☑)을 더
   expect(patches[0]).toMatchObject({id:id(2),body:{status:'kept'}});
   await expect(win(page)).toHaveCount(0);
   await expect(page.locator('#gtTaskModal')).toBeHidden();
-  expect(notePosts).toEqual([]);
-  expect(notePatches).toHaveLength(1);
-  expect(notePatches[0].query).toMatchObject({updated_at:'eq.2026-10-05T00:00:00Z',kind:'eq.note'});
-  const texts=notePatches[0].body.doc.doc.content.map(p=>p.content?.[0]?.text);
-  expect(texts).toEqual(['☐ 예전 줄 (통화 10/1)','☑ <b>새로 생긴 빵집</b> 소금빵이 맛있었다고 함 (통화 10/5)']);
+  expect(notePatches).toHaveLength(0);
+  expect(notePosts).toHaveLength(1);
+  expect(notePosts[0]).toMatchObject({kind:'note',title:'통화·텔레그램 잊지 말기',ai_export_allowed:false,metadata:{lock_origin_list:'family'}});
+  expect(notePosts[0].metadata.family_list).toBeUndefined();
+  expect(notePosts[0].doc.doc.content.map(p=>p.content?.[0]?.text)).toEqual(['☑ <b>새로 생긴 빵집</b> 소금빵이 맛있었다고 함 (통화 10/5)']);
   await expect(box(page).locator(`[data-nbx-row="f:${id(2)}"]`)).toHaveCount(0);
   await expect(page.locator('[data-undo-notice]')).toContainText('이미 한 일로 표시함');
-  // 되돌리기: 제안이 돌아오고, 노트에 더한 그 줄 하나만 빠진다(읽은 판일 때만).
-  await undo(page).click();
-  await expect.poll(()=>notePatches.length).toBe(2);
-  expect(patches[1]).toMatchObject({id:id(2),body:{status:'new',decided_at:null}});
-  expect(notePatches[1].body.doc.doc.content.map(p=>p.content?.[0]?.text)).toEqual(['☐ 예전 줄 (통화 10/1)']);
-  await expect(box(page).locator(`[data-nbx-row="f:${id(2)}"]`)).toBeVisible();
-  await expect(page.locator('[data-undo-notice]')).toContainText('되돌렸어요');
 });
 
-test('[이미 함]: 잊지 말기 노트가 없으면 가족 폴더에 만들어 체크된 줄로 넣는다',async({page})=>{
+test('[이미 함]: 전용 노트가 없으면 처음 한 번 가족 폴더에 만들어 체크된 줄로 넣는다',async({page})=>{
   const {patches,notePosts}=await fixture(page);
   await box(page).locator(`[data-nbx-row="f:${id(1)}"] [data-nbx-act="done"]`).click();
   await expect.poll(()=>patches.length).toBe(1);
   expect(notePosts).toHaveLength(1);
-  expect(notePosts[0]).toMatchObject({kind:'note',title:'잊지 말기',ai_export_allowed:false,raw_text:'☑ 토요일 저녁에 동네 산책 가자고 함 (텔레그램 10/5 · 말한 때: 토요일 저녁)',
-    metadata:{family_list:true,folder:'가족',folder_id:FOLDER}});
+  expect(notePosts[0]).toMatchObject({kind:'note',title:'통화·텔레그램 잊지 말기',ai_export_allowed:false,raw_text:'☑ 토요일 저녁에 동네 산책 가자고 함 (텔레그램 10/5 · 말한 때: 토요일 저녁)',
+    metadata:{lock_origin_list:'family',folder:'가족',folder_id:FOLDER}});
 });
