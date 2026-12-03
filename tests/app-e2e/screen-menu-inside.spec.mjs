@@ -23,7 +23,7 @@ const SCREENS = [
   { key: '조직 관리', view: 'team', tool: '#soTeamMore', line: '#teamView [data-orgbiz-tabs] [data-view="team"]' }, // ORG-탭안보기메뉴: PC 첫 줄 = [조직·사업] 큰 탭 줄
   { key: '자료실', view: 'library', tool: '#libraryTopMenuBtn', line: '#libraryView .lu-search-row', also: ['#newDocumentBtn'] },
   { key: '읽을 거리', view: 'outside', tool: '[data-os-more]', line: '#outsideRoot > .os-tabs', also: ['[data-nw-media]'] },
-  { key: '브리핑 룸', view: 'brief', tool: '[data-br-top-add]', line: null, also: ['[data-br-top-more]'] }, // [+]가 맨 오른쪽(S71-30)
+  { key: '자료 요약', view: 'brief', tool: '[data-br-top-add]', line: null, also: ['[data-br-top-more]'] }, // [+]가 맨 오른쪽(S71-30)
   { key: '사진', view: 'photos', tool: '[data-photos-head-more]', line: null, also: ['[data-photos-src-pick]'] },
   { key: '사업 관리(본보기)', view: 'meetings', tool: '#newMeetingBtn', line: '#reportTop' },
 ];

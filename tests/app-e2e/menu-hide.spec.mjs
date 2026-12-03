@@ -26,7 +26,7 @@ const placed=page=>page.evaluate(()=>{
 });
 
 for(const width of [1440,412]){
-  test(`메뉴 숨기기 (${width}px): 파일·사진(NAV-파일안브리핑: 브리핑 룸은 [파일] 안. S71-61: HWP 편집은 메뉴가 아님)을 숨기고 새로고침에도 그대로, 다시 꺼내기, 홈은 못 숨김`,async({page})=>{
+  test(`메뉴 숨기기 (${width}px): 파일·사진(NAV-파일안브리핑: 자료 요약은 [파일] 안. S71-61: HWP 편집은 메뉴가 아님)을 숨기고 새로고침에도 그대로, 다시 꺼내기, 홈은 못 숨김`,async({page})=>{
     test.setTimeout(90000);
     await page.setViewportSize({width,height:900});
     const errors=[];page.on('pageerror',e=>errors.push(e.message));

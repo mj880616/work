@@ -12,7 +12,7 @@ import { pickLibraryCategories } from './helpers/library-categories.mjs';
 const ANDROID = 'Mozilla/5.0 (Linux; Android 14; wv) AppleWebKit/537.36 Chrome/141.0 Mobile Safari/537.36 KPTUAndroid/0.5.0';
 const SHOTS = process.env.FILES_HEAD_SHOTS || '';
 const shot = async (page, name) => { if (SHOTS) { mkdirSync(SHOTS, { recursive: true }); await page.screenshot({ path: `${SHOTS}/${name}.png` }); } };
-const TABS = ['파일', '업무 자료', '브리핑 룸'];
+const TABS = ['파일', '업무 자료', '자료 요약'];
 
 // 폰 앱 다리 흉내(허락 전: [이 폰] 단추는 보이되 흐림). files-search-row.spec.mjs와 같은 모양.
 async function phoneApp(page) {
@@ -83,7 +83,7 @@ for (const width of [412, 344]) test.describe(`폰 앱 ${width}`, () => {
     expect(m.names).toEqual(TABS); // 읽기 이름은 늘 긴 이름
     // 탭 글자는 잰 폭으로 정한다: 412는 긴 이름. 344는 #3398(좁은 폭 ⑤ 칸 여백 축소, ≤380px) 뒤로 [파일] 줄(그림 단추 넷)은 긴 이름도 들어가 긴 이름이고,
     // 글꼴이 넓은 기기에서는 짧은 이름일 수 있다 — 둘 중 하나이고 어느 쪽이든 한 줄·잘림 없음(아래). 짧은 이름 바뀜은 [업무 자료] 344 시험이 본다.
-    if (width === 344) expect([TABS, ['파일', '업무', '브리핑']]).toContainEqual(m.texts); else expect(m.texts).toEqual(TABS);
+    if (width === 344) expect([TABS, ['파일', '업무', '요약']]).toContainEqual(m.texts); else expect(m.texts).toEqual(TABS);
     expect(m.parts).toBe(4); // 원드라이브·구글 드라이브·이 폰·보기
     for (const d of m.partTops) expect(Math.abs(d)).toBeLessThanOrEqual(2); // 탭과 같은 줄(세로 가운데가 같음)
     expect(m.tabsLeft).toBe(true);
@@ -143,7 +143,7 @@ for (const width of [412, 344]) test(`폰 ${width}: [업무 자료] 탭 머리 �
   await expect(pick).toHaveAccessibleName('분류: 전체');
   const m = await headLine(page, '#libraryView');
   expect(m.names).toEqual(TABS);
-  expect(m.texts).toEqual(width === 344 ? ['파일', '업무', '브리핑'] : TABS);
+  expect(m.texts).toEqual(width === 344 ? ['파일', '업무', '요약'] : TABS);
   expect(m.parts).toBe(2); // [폴더 ▾][분류 ▾]
   for (const d of m.partTops) expect(Math.abs(d)).toBeLessThanOrEqual(2);
   expect(m.tabsLeft).toBe(true);
@@ -160,7 +160,7 @@ for (const width of [412, 344]) test(`폰 ${width}: [업무 자료] 탭 머리 �
   expect(errors).toEqual([]);
 });
 
-test('폰 412: [브리핑 룸] 탭은 머리 조작이 앱 머리 줄에 있어 탭만 한 줄(자기 머리 줄 자리 없음)', async ({ page }) => {
+test('폰 412: [자료 요약] 탭은 머리 조작이 앱 머리 줄에 있어 탭만 한 줄(자기 머리 줄 자리 없음)', async ({ page }) => {
   test.setTimeout(90000);
   await start(page, 412);
   await openFiles(page, 412);
@@ -177,7 +177,7 @@ test('PC 1280: [파일] 맨 위 줄 한 줄 · 저장소 그림 단추 · 보기
   await openFiles(page, 1280);
   const top = page.locator('#filesRoot .fx-top');
   await expect(top.locator('[data-menu-sub-tabs]')).toHaveCount(0);
-  await expect(page.locator('#appView > .app-nav [data-nav-sub="files"] .nav-sub-btn')).toHaveText(['업무 자료', '브리핑 룸']);
+  await expect(page.locator('#appView > .app-nav [data-nav-sub="files"] .nav-sub-btn')).toHaveText(['업무 자료', '자료 요약']);
   const m = await top.evaluate(el => {
     const r = x => x.getBoundingClientRect();
     const items = [...el.querySelectorAll('[data-src-chip],[data-fx-view],[data-fx-sort]')].filter(x => x.getClientRects().length && !x.hidden);

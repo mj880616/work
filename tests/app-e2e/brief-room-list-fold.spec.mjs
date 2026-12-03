@@ -98,7 +98,7 @@ test('PC 1280: [목록 칸 접기] → 오른쪽이 두 칸 폭, 서버 기억·
   await expect(list(page)).toBeHidden();
 });
 
-test('폰 412·연 브리핑 없는 두 칸: 접기 단추 없음', async ({ page }) => {
+test('폰 412·연 요약 없는 두 칸: 접기 단추 없음', async ({ page }) => {
   await page.setViewportSize({ width: 412, height: 900 });
   await openBriefRoom(page);
   await expect(foldBtn(page)).toHaveCount(0);
@@ -117,7 +117,7 @@ test('폰 412·연 브리핑 없는 두 칸: 접기 단추 없음', async ({ pag
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
 });
 
-test('PC 1280: 연 브리핑이 없으면(두 칸 아님) 단추 없음·목록 그대로', async ({ page }) => {
+test('PC 1280: 연 요약이 없으면(두 칸 아님) 단추 없음·목록 그대로', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 860 });
   await openBriefRoom(page, { status: 'failed' });
   await expect(detail(page)).toBeHidden();

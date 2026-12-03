@@ -1166,7 +1166,7 @@ test.describe('S11 고르기 중 뒤로가기', () => {
 // G1·G2(S70-16 '고른 글 막대', 기준표 12절): 글을 고르면 뜨는 공용 '선택한 글' 막대(text-select-bar.js)는 고른 글과 앞뒤 줄을 가리지 않고,
 // PC에서는 빈 곳을 잡아 끌어 옮길 수 있다(단추 위는 끌기 아님). 막대를 쓰는 글 화면이 늘면 아래 표에 한 줄 더한다.
 import { openBriefRoom, openBrief as openBriefText, bar as selectBar, pickSpan as pickTextSpan, coversText, box as textBarBox, LINE1 as BRIEF_L1, LINE2 as BRIEF_L2 } from './helpers/select-text-bar.mjs';
-const TEXT_BAR_SCREENS = [['브리핑 룸', async page => { await openBriefRoom(page); await openBriefText(page); return () => pickTextSpan(page, BRIEF_L1, BRIEF_L2); }]];
+const TEXT_BAR_SCREENS = [['자료 요약', async page => { await openBriefRoom(page); await openBriefText(page); return () => pickTextSpan(page, BRIEF_L1, BRIEF_L2); }]];
 for (const [screen, boot] of TEXT_BAR_SCREENS) {
   for (const [label, width, height] of [['phone-390', 390, 844], ['pc-1280', 1280, 860]]) {
     test(`G1·G2 고른 글 막대 — ${screen} (${label})`, async ({ page }) => {
@@ -1457,7 +1457,7 @@ async function briefCtx(page) {
     editField: async () => { await page.locator('#briefView [data-br-edit]').click(); return page.locator('#briefView textarea[data-br-field="i:0:1"]'); },
   };
 }
-const CTX_SCREENS = [['브리핑 룸', briefCtx]];
+const CTX_SCREENS = [['자료 요약', briefCtx]];
 for (const [name, open] of CTX_SCREENS) test(`C7 ${name} PC 1280: 글 줄 오른쪽 클릭 = 앱 메뉴(브라우저 메뉴 아님), 고치는 칸 오른쪽 클릭 = 브라우저 메뉴`, async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
   const errors = [];
@@ -1847,7 +1847,7 @@ async function briefSwipe(page) {
     },
   };
 }
-const SWIPE_PICK_SCREENS = [['할 일', tasksSwipe], ['저장한 글', readingSwipe], ['브리핑 룸', briefSwipe]];
+const SWIPE_PICK_SCREENS = [['할 일', tasksSwipe], ['저장한 글', readingSwipe], ['자료 요약', briefSwipe]];
 for (const [name, open] of SWIPE_PICK_SCREENS) test(`W3 ${name} 폰 390: 오른쪽 밀기 = 고르기, 줄 눌러 더 고르기, [전체 선택] 켜고 끄기(체크), 뒤로가기로 끝, [삭제] 일괄`, async ({ page }) => {
   test.setTimeout(120000);
   const errors = []; page.on('pageerror', e => errors.push(e.message));

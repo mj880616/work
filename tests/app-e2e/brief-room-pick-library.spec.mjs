@@ -52,7 +52,7 @@ async function open(page) {
 }
 
 for (const [label, width, height] of [['phone-412', 412, 915], ['fold-880', 880, 900], ['pc-1440', 1440, 900]]) {
-  test(`브리핑 룸 [자료실에서 고르기]: 여러 개 골라 연결만 (${label})`, async ({ page }) => {
+  test(`자료 요약 [자료실에서 고르기]: 여러 개 골라 연결만 (${label})`, async ({ page }) => {
     await page.setViewportSize({ width, height });
     const { posted, starts } = await open(page);
     await page.evaluate(() => window.KPTURouter.go('brief'));
@@ -89,7 +89,7 @@ for (const [label, width, height] of [['phone-412', 412, 915], ['fold-880', 880,
     // 폴더 밖 자료 두 개만 '브리핑 요청함'에 연결, 다른 폴더(D4)는 옮기지 않고 목록에만.
     await expect.poll(() => posted.map(p => [p.document_id, p.folder_id]).sort()).toEqual([[D(2), 'f-brief'], [D(3), 'f-brief']]);
     await expect(list.locator('.br-row')).toHaveCount(4);
-    for (const n of [2, 3, 4]) await expect(list.locator(`.br-row[data-br-open="${D(n)}"] [data-br-start]`)).toHaveText('브리핑 받기');
+    for (const n of [2, 3, 4]) await expect(list.locator(`.br-row[data-br-open="${D(n)}"] [data-br-start]`)).toHaveText('요약 받기');
     await expect(page.locator('body')).toContainText('3개 넣었어요 · 1개는 원래 폴더에 그대로 두었어요');
     expect(starts).toHaveLength(0); // 넣기만, 받기는 줄의 단추로
     await page.screenshot({ path: `docs/design/screens/s64-10/${label}-after.png`, fullPage: false });

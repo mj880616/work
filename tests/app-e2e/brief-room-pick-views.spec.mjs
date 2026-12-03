@@ -53,7 +53,7 @@ async function open(page) {
 }
 
 for (const [label, width, height] of [['phone-412', 412, 915], ['pc-1280', 1280, 900]]) {
-  test(`브리핑 룸 자료실 고르기: [최근]·[폴더], 꼬리표·날짜, 여러 개 넣기 (${label})`, async ({ page }) => {
+  test(`자료 요약 자료실 고르기: [최근]·[폴더], 꼬리표·날짜, 여러 개 넣기 (${label})`, async ({ page }) => {
     await page.setViewportSize({ width, height });
     const { posted } = await open(page);
     const opener = await openBriefLibPick(page); // S71-30: 머리 [+] → [자료실에서 선택]

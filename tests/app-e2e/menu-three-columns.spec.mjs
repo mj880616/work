@@ -27,7 +27,7 @@ const pcSide=page=>page.evaluate(()=>{
 
 for(const width of [1440,884,412]){
   // NAV-파일·읽기합침(2026-11-29): 처음 구성의 아래 칸은 비었다(통화·텔레그램은 내 프로필 줄, 아스날은 [읽기] 안). 빈 아래 칸으로도 끌어 넣는다.
-  test(`메뉴 편집 세 칸 (${width}px): 읽기를 빈 아래 칸으로 끌고(NAV-잊지말기메뉴뺌: 잊지 말기는 메뉴 칸이 아님. NAV-파일안브리핑: 브리핑 룸은 메뉴 칸이 아님. S71-61: HWP 편집은 메뉴가 아님) 조직·사업을 키보드로 오가며, 새로고침에도 그대로, [처음대로]`,async({page})=>{
+  test(`메뉴 편집 세 칸 (${width}px): 읽기를 빈 아래 칸으로 끌고(NAV-잊지말기메뉴뺌: 잊지 말기는 메뉴 칸이 아님. NAV-파일안브리핑: 자료 요약은 메뉴 칸이 아님. S71-61: HWP 편집은 메뉴가 아님) 조직·사업을 키보드로 오가며, 새로고침에도 그대로, [처음대로]`,async({page})=>{
     test.setTimeout(90000);
     await page.setViewportSize({width,height:900});
     const errors=[];page.on('pageerror',e=>errors.push(e.message));

@@ -85,7 +85,7 @@ const fontPx = loc => loc.evaluate(el => parseFloat(getComputedStyle(el).fontSiz
 const bar = page => page.locator('div[data-hl-bar]');
 
 for (const [label, width, height] of [['phone-390', 390, 844], ['pc-1280', 1280, 860]]) {
-  test(`브리핑 밑줄·답글·노트로 보관, 브리핑 지운 뒤에도 남음 (${label})`, async ({ page }) => {
+  test(`요약 밑줄·답글·노트로 보관, 요약 지운 뒤에도 남음 (${label})`, async ({ page }) => {
     test.setTimeout(120000);
     await page.setViewportSize({ width, height });
     const errors = [];
@@ -105,7 +105,7 @@ for (const [label, width, height] of [['phone-390', 390, 844], ['pc-1280', 1280,
     await page.screenshot({ path: `docs/design/screens/s69-86/${label}-select.png`, fullPage: false });
     await bar(page).getByRole('button', { name: '밑줄 저장', exact: true }).click();
     await expect.poll(() => s.hlPosts.length).toBe(1);
-    expect(s.hlPosts[0]).toMatchObject({ source_type: 'brief', source_id: D(3), quote: LINE1, source_title: NAME, source_media: '브리핑', source_url: null });
+    expect(s.hlPosts[0]).toMatchObject({ source_type: 'brief', source_id: D(3), quote: LINE1, source_title: NAME, source_media: '자료 요약', source_url: null });
     await expect(body(page).locator('mark.hl-mark')).toHaveText(LINE1);
 
     // ② [메모](옛 답글): 고른 글 + 메모 → 새 노트(밑줄은 더 저장하지 않음).
@@ -119,14 +119,14 @@ for (const [label, width, height] of [['phone-390', 390, 844], ['pc-1280', 1280,
     expect(s.notes[0].title).toBe(`메모 · ${NAME}`);
     expect(s.notes[0].raw_text).toContain(`> ${LINE2}`);
     expect(s.notes[0].raw_text).toContain('메모: 다음 회의 전에 인원 확인');
-    expect(s.notes[0].raw_text).toMatch(/출처: 브리핑 · 2026-11-24 · 예시 도시철도 통합 연구/);
+    expect(s.notes[0].raw_text).toMatch(/출처: 자료 요약 · 2026-11-24 · 예시 도시철도 통합 연구/);
     expect(s.hlPosts).toHaveLength(1);
 
     // ③ 노트로 보관: 요지·소제목 줄·원문 인용·밑줄을 마크다운 노트 한 장으로.
     await head.locator('[data-br-archive]').click();
     await expect.poll(() => s.notes.length).toBe(2);
     const kept = s.notes[1];
-    expect(kept.title).toBe(`브리핑 · ${NAME}`);
+    expect(kept.title).toBe(`요약 · ${NAME}`);
     expect(kept.metadata?.markdown).toBe(true);
     for (const part of ['## 요지', '통합 운영 기준을 연내 마련하기로 함.', '## 안건 1. 통합 운영', `- ${LINE1} (우리 관련) · 12쪽`, '## 안건 2. 인력', '## 원문 인용', '> “연내에 기준을 마련하겠습니다.”', '— 예시 국장 · 12쪽 · 안건 1', '## 밑줄 1', `> ${LINE1}`]) expect(kept.raw_text).toContain(part);
     // ④ 노트·밑줄에는 브리핑·자료를 가리키는 연결이 없다(글 복사만) — 노트 본문·속성에 자료 id·Drive 주소 없음.
@@ -150,11 +150,11 @@ for (const [label, width, height] of [['phone-390', 390, 844], ['pc-1280', 1280,
     expect(s.hl).toHaveLength(1);
     expect(s.notes).toHaveLength(2);
     await page.evaluate(([id, h]) => { window.KPTUBriefOpen = { id, highlight: h }; window.KPTURouter.go('home'); window.KPTURouter.go('brief'); }, [D(3), s.hl[0].id]);
-    await expect(page.locator('body')).toContainText('원래 브리핑이 없어요');
+    await expect(page.locator('body')).toContainText('원래 요약이 없어요');
     expect(errors).toEqual([]);
   });
 
-  test(`브리핑 글자 크기 [−][+]: 본문·목록 줄만, 새로고침 뒤 유지 (${label})`, async ({ page }) => {
+  test(`요약 글자 크기 [−][+]: 본문·목록 줄만, 새로고침 뒤 유지 (${label})`, async ({ page }) => {
     test.setTimeout(90000);
     await page.setViewportSize({ width, height });
     const { prefs } = await open(page);

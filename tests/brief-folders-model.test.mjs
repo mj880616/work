@@ -9,7 +9,7 @@ const rows = [doc('d1', '예시 연구 보고서', '예시.hwp', '2026-10-05T00:
 const folders = [{id: 'root', parent_id: null, name: '브리핑 요청함'}, {id: 'fa', parent_id: 'root', name: '나 회의'}, {id: 'fb', parent_id: 'root', name: '가 공문'}, {id: 'fc', parent_id: 'fa', name: '하위'},
   {id: 'other', parent_id: null, name: '다른 폴더'}, {id: 'gone', parent_id: 'root', name: '지운 폴더', deleted_at: '2026-11-01T00:00:00Z'}];
 
-test('브리핑 폴더 = 브리핑 요청함 아래 폴더만(지운 것·다른 폴더 빼고), 맨 위 단계는 부모 없음', () => {
+test('요약 폴더 = 브리핑 요청함 아래 폴더만(지운 것·다른 폴더 빼고), 맨 위 단계는 부모 없음', () => {
   const sub = briefSubtree(folders, 'root');
   assert.deepEqual(sub.map(f => [f.id, f.parent_id]), [['fa', null], ['fc', 'fa'], ['fb', null]]);
   assert.deepEqual(briefSubtree(folders, null), []);

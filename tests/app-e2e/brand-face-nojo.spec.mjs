@@ -35,7 +35,7 @@ test('WORK ON+ 폰 412: 하단바·[메뉴] 창·머리줄 이름이 그대로�
   const sheet=await texts(page,'#mobileMenu nav[aria-label="더 보기"] button span');
   expect(sheet).toEqual(expect.arrayContaining(['조직·사업','읽기']));
   expect(sheet).not.toContain('잊지 말기'); // NAV-잊지말기메뉴뺌: 메뉴 칸 아님(홈 줄로만)
-  expect(sheet).not.toContain('브리핑 룸'); // NAV-파일안브리핑: [파일] 안 탭
+  expect(sheet).not.toContain('자료 요약'); // NAV-파일안브리핑: [파일] 안 탭
   expect(sheet).not.toContain('사업 관리');
   expect(sheet).not.toContain('HWP 편집'); // S71-61: 노트 안 화면
   for(const [view,name] of [['team','조직·사업'],['meetings','조직·사업']]){

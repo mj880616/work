@@ -79,7 +79,7 @@ async function openBrief(page, name, first) {
 const ask = page => page.locator('.kptu-ask');
 
 for (const [label, width, height] of [['phone-390', 390, 844], ['pc-1280', 1280, 860]]) {
-  test(`브리핑 손으로 고치기 → 새로 불러와도 고친 글 → 원래 AI 글로 되돌리기 (${label})`, async ({ page }) => {
+  test(`요약 손으로 고치기 → 새로 불러와도 고친 글 → 원래 AI 글로 되돌리기 (${label})`, async ({ page }) => {
     test.setTimeout(120000);
     await page.setViewportSize({ width, height });
     const errors = [];
@@ -170,7 +170,7 @@ test('PC 1280: 요약 글 우클릭 = 앱 메뉴, Shift+F10도 같은 메뉴, �
   expect(s.edits).toEqual([]);
 });
 
-test('DB 적용 전(칸 없음 400): 브리핑 보기는 그대로, [고치기]만 없음', async ({ page }) => {
+test('DB 적용 전(칸 없음 400): 요약 보기는 그대로, [고치기]만 없음', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 860 });
   await open(page, { columns: false });
   await openBrief(page, '통합 연구', LINE1);

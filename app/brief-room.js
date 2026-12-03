@@ -72,7 +72,7 @@ const btn=(cls,text,data)=>{const b=el('button',cls,text);b.type='button';for(co
 
 function install(){
   if(document.getElementById('briefView'))return;
-  document.getElementById('appView')?.insertAdjacentHTML('beforeend','<section id="briefView" class="view-panel hidden" aria-label="브리핑 룸"><div class="br-wrap"><div class="br-list" id="brList" data-br-list></div><div class="br-detail" data-br-detail hidden></div></div></section>');
+  document.getElementById('appView')?.insertAdjacentHTML('beforeend','<section id="briefView" class="view-panel hidden" aria-label="자료 요약"><div class="br-wrap"><div class="br-list" id="brList" data-br-list></div><div class="br-detail" data-br-detail hidden></div></div></section>');
 }
 
 const state={folderId:null,docs:[],folderDocs:new Set(),allFolders:[],sub:[],itemFolder:new Map(),xopen:new Set(),sort:null,dragging:null,picked:new Set(),pickedWs:'',briefs:new Map(),open:null,loading:false,failed:false,timer:null,asked:new Set(),busy:false,
@@ -98,7 +98,7 @@ const sortNow=()=>state.sort||=cleanBriefSort(viewPrefs.getBriefSort?.());
 let findText='',findQuery='';
 // S70-67 SEARCH-비슷한것찾기: 공용 판정(띄어쓰기 무시·오타·초성·앞부분, 비슷한 말), 맞은 정도 순, 맞은 부분 굵게.
 const finder=finderOf('brief',()=>findText),rowTexts=row=>[docName(row.doc),row.doc.file_name]; // S71-30: 줄에 보이는 이름으로만(요지는 줄에 없음)
-registerScreenFind('brief',{label:'브리핑 룸에서 찾기',marks:'#briefView [data-br-list]',
+registerScreenFind('brief',{label:'자료 요약에서 찾기',marks:'#briefView [data-br-list]',
   active:()=>window.KPTURouter?.current==='brief'&&!!view()&&!view().classList.contains('hidden')&&!view().querySelector('[data-br-list]')?.hidden,
   value:()=>findQuery?findText:'',
   apply:(raw,{again}={})=>{findText=String(raw??'');const next=findText.trim().toLowerCase();if(next===findQuery&&!again)return;findQuery=next;drawList()}});
@@ -158,10 +158,10 @@ async function load(){
 
 function stateNode(row){
   const s=row.state;
-  if(s.kind==='start'){const b=btn('br-start mini primary','브리핑 받기',{brStart:row.doc.id});return b}
+  if(s.kind==='start'){const b=btn('br-start mini primary','요약 받기',{brStart:row.doc.id});return b}
   if(s.kind==='making')return el('span','br-st',s.text);
   // S70-84: 다 된 줄은 상태 칸을 비운다(넣은 날은 날짜 칸, 브리핑 날짜는 칸 위에 마우스를 올리면). 줄을 누르면 보기.
-  if(s.kind==='done'){const n=el('span','br-st br-st-done');n.title=s.date?`${s.date} 브리핑`:'';return n}
+  if(s.kind==='done'){const n=el('span','br-st br-st-done');n.title=s.date?`${s.date} 요약`:'';return n}
   // 줄 ⋯를 없앤 뒤에도 못 만든 줄은 줄 안 단추로 다시 만든다(전에는 ⋯ [다시 만들기]).
   const bad=el('span','br-st br-st-bad',s.text);
   if(!canRetry(state.briefs.get(row.doc.id)))return bad;
@@ -237,7 +237,7 @@ function drawList(){
     else if(t.type==='empty')list.append(html(ftEmptyRowHtml({depth:t.depth,attrs:{'data-br-drop':t.id}})));
     else list.append(folderRow(t));
   }
-  if(!rowsNow.length&&!state.sub.length)list.append(emptyEl('넣은 자료 없음 — [+]로 긴 자료를 넣고 [브리핑 받기]'));
+  if(!rowsNow.length&&!state.sub.length)list.append(emptyEl('넣은 자료 없음 — [+]로 긴 자료를 넣고 [요약 받기]'));
   const parts=[...top];
   if(split())parts.push(listHead());
   const host=rowsHost();host.replaceChildren(list);parts.push(host);
@@ -257,7 +257,7 @@ function rowsHost(){
 
 // ---------- S71-30 머리 단추 [⋯][+] ----------
 const tools=toolsBox('brief','brief');
-tools.innerHTML='<button type="button" class="icon-btn br-tool br-top-more" data-br-top-more data-ctx="screen" aria-haspopup="true" aria-expanded="false" aria-controls="brTopMenu" aria-label="브리핑 룸 메뉴" title="메뉴"><span class="more-dots" aria-hidden="true">⋯</span></button>'
+tools.innerHTML='<button type="button" class="icon-btn br-tool br-top-more" data-br-top-more data-ctx="screen" aria-haspopup="true" aria-expanded="false" aria-controls="brTopMenu" aria-label="자료 요약 메뉴" title="메뉴"><span class="more-dots" aria-hidden="true">⋯</span></button>'
   +'<button type="button" class="icon-btn br-tool br-top-add" data-br-top-add aria-haspopup="true" aria-expanded="false" aria-controls="brAddMenu" aria-label="자료 넣기" title="자료 넣기"></button>';
 const addButton=()=>tools.querySelector('[data-br-top-add]');
 // [+] 작은 메뉴: 자료실에서 선택(공용 고르기 창 — 다시 올리지 않고 연결만) · 파일 업로드(자료실 등록 창, '브리핑 요청함' 폴더). 메뉴 줄 글자는 클립 없이(ui-words 업로드).
@@ -266,7 +266,7 @@ const addMenu=createAnchoredMenu({id:'brAddMenu',className:'topline-add-menu br-
   render:()=>ADD_ITEMS.map(i=>`<button type="button" class="row-act" data-br-add-act="${i.act}"${i.act==='lib'?' aria-haspopup="dialog"':''}>${i.label}</button>`).join(''),
   onAction:button=>{const a=button.dataset.brAddAct,at=addButton();if(a==='lib'&&at)void openLibraryPick(at);else if(a==='file')void add()}});
 // [⋯] 화면 메뉴: 정렬(폰 — 머리 칸이 없는 한 칸 목록, 표준 H1의 정렬 고르기) · 글자 크기 [−][+](보기 머리 줄에 있을 때는 그쪽 하나만) · 쓰는 법.
-const topMenu=createAnchoredMenu({id:'brTopMenu',className:'topline-add-menu br-top-menu',label:'브리핑 룸 메뉴',historyKey:'kptuBriefTopMenu',key:()=>'top',boxWidth:220,
+const topMenu=createAnchoredMenu({id:'brTopMenu',className:'topline-add-menu br-top-menu',label:'자료 요약 메뉴',historyKey:'kptuBriefTopMenu',key:()=>'top',boxWidth:220,
   render:()=>(split()?'':`<div class="br-menu-line"><span class="br-menu-tx">정렬</span>${sortSelectHtml({keys:BRIEF_SORT_KEYS,names:BRIEF_SORT_NAME,cur:sortNow(),label:'정렬',className:'fx-sort br-sort',attrs:'data-br-sort'})}</div>`)
     +(detailShown()?'':`<div class="br-menu-line" data-br-menu-size><span class="br-menu-tx">글자 크기</span>${textSizeHtml()}</div>`)
     +'<button type="button" class="row-act" data-br-top-act="help">쓰는 법</button>',
@@ -347,7 +347,7 @@ function drawDetail(){
   bar.insertAdjacentHTML('beforeend',textSizeHtml());
   bar.append(btn('br-archive mini',ARCHIVE_LABEL,{brArchive:doc.id}));
   if(state.editable&&!state.editing)bar.append(btn('br-edit mini',EDIT_LABEL,{brEdit:doc.id}));
-  const meta=el('p','br-meta',[fileBadge(doc.file_name,doc.mime_type),b.page_count?`${b.page_count}쪽`:'',b.finished_at?`${doneDate(b.finished_at)} 브리핑`:''].filter(Boolean).join(' · '));
+  const meta=el('p','br-meta',[fileBadge(doc.file_name,doc.mime_type),b.page_count?`${b.page_count}쪽`:'',b.finished_at?`${doneDate(b.finished_at)} 요약`:''].filter(Boolean).join(' · '));
   const head=[bar,meta];
   const part=partialLine(b.brief);if(part)head.push(el('p','br-meta br-partial',part));
   const v=briefView(shownBrief(b));
@@ -476,7 +476,7 @@ function onContextMenu(e){
   if(!items.length)return;
   e.preventDefault();
   const docId=zone.dataset.brZone;
-  openRowMenu(line||zone,{key:`br-line:${line?.dataset.brLine||'sel'}`,label:picked?'선택한 글':'브리핑 줄',items,at,row:line||null,
+  openRowMenu(line||zone,{key:`br-line:${line?.dataset.brLine||'sel'}`,label:picked?'선택한 글':'요약 줄',items,at,row:line||null,
     run:id=>{
       if(id==='edit'){startEdit(docId,line?.dataset.brLine||'');return}
       // 메뉴를 누르는 사이 고른 글이 풀려도, 메뉴를 연 때 고른 글로 한다.
@@ -501,7 +501,7 @@ function draw(){drawList();drawDetail();mountSplit();schedule();autoOpen()}
 let followed='';
 function mountSplit(){
   const wrap=view()?.querySelector('.br-wrap');if(!wrap)return;
-  mountSplitResize({container:wrap,name:'brief',label:'목록과 브리핑 칸 폭 조절',query:SPLIT_QUERY,columns:[
+  mountSplitResize({container:wrap,name:'brief',label:'목록과 요약 칸 폭 조절',query:SPLIT_QUERY,columns:[
     {el:()=>wrap.querySelector('[data-br-list]'),varName:'--ds-split-list',minVar:'--ds-split-list-min',minFallback:240,share:2,id:'brList'},
     {el:()=>wrap.querySelector('[data-br-detail]'),varName:'--ds-split-detail',minVar:'--ds-split-detail-min',minFallback:320,share:3},
   ],active:()=>split()&&!!view()?.classList.contains('br-split')&&!view()?.classList.contains('hidden'),
@@ -617,7 +617,7 @@ function openMoveSheetNow(anchor,{docs=[],folder=null},done){
     mkdir:async(parent,typed)=>{const name=cleanFolderName(typed);if(!name)throw new Error('폴더 이름은 1~40자로 써 주세요');const made=await makeFolder(parent,name);await load();return made||null},
     onGo:fid=>{if(folder)void moveFolder(folder,fid||null);else void moveDocs(docs,fid||NONE,anchor)},onClosed:done});
 }
-const folderMenu=createAnchoredMenu({id:'brFolderMenu',className:'feed-menu',label:'브리핑 폴더 메뉴',historyKey:'kptuBriefFolderMenu',
+const folderMenu=createAnchoredMenu({id:'brFolderMenu',className:'feed-menu',label:'요약 폴더 메뉴',historyKey:'kptuBriefFolderMenu',
   key:t=>t.dataset.brFmore||'',row:t=>t.closest('.ft-row'),
   render:id=>id===NONE?'<button type="button" class="row-act" data-brf-act="new">새 폴더</button>'
     :state.sub.some(f=>f.id===id)?'<button type="button" class="row-act" data-brf-act="new">이 안에 새 폴더</button><button type="button" class="row-act" data-brf-act="rename">이름 바꾸기</button><button type="button" class="row-act" data-brf-act="move">옮기기…</button><button type="button" class="row-act feed-menu-danger" data-brf-act="trash">삭제</button>':'',
@@ -659,7 +659,7 @@ function bindDrag(v){
 async function archive(id,button){
   const doc=state.docs.find(d=>d.id===id),row=state.briefs.get(id);
   const n=archiveNote({doc,row,marks:sourceHighlights('brief',id)});
-  if(!n){toast('보관할 브리핑이 없어요',true);return}
+  if(!n){toast('보관할 요약이 없어요',true);return}
   if(button)button.disabled=true;
   try{await createNoteDoc({...n,markdown:true},rt());toast('노트로 보관했어요')}
   catch(e){toast(e?.message&&!e?.status?e.message:'노트로 보관하지 못했어요 · 잠시 뒤 다시',true)}
@@ -679,7 +679,7 @@ async function poll(){
   const before=new Map([...state.briefs].map(([k,v])=>[k,v.status]));
   await load();
   for(const [doc,b] of state.briefs){
-    if(before.get(doc)&&before.get(doc)!=='done'&&b.status==='done'){const d=state.docs.find(x=>x.id===doc);toast(`브리핑이 다 됐어요 — ${d?.title||d?.file_name||''}`)}
+    if(before.get(doc)&&before.get(doc)!=='done'&&b.status==='done'){const d=state.docs.find(x=>x.id===doc);toast(`요약이 다 됐어요 — ${d?.title||d?.file_name||''}`)}
     // 서버가 멈춘 작업(시간 다 씀·잇기 실패)은 화면이 한 번씩 이어 달라고 한다.
     if(isStalled(b,Date.now())&&!state.asked.has(b.id+b.updated_at)){state.asked.add(b.id+b.updated_at);void rt().api(ACTIONS,{method:'POST',body:{action:'brief-step',brief_id:b.id},refreshSession:false,singleFlight:false}).catch(()=>{})}
   }
@@ -816,7 +816,7 @@ function onRowContextMenu(e){
   const at=appMenuPoint(e,row);if(!at)return;
   e.preventDefault();
   const items=[...(canEditRow(id)?[{id:'edit',label:'수정'}]:[]),{id:'delete',label:'삭제',last:true}];
-  openRowMenu(row,{key:`br-row:${id}`,label:'브리핑 줄',items,at,row,
+  openRowMenu(row,{key:`br-row:${id}`,label:'요약 줄',items,at,row,
     run:act=>{if(act==='edit')editRow(id);else if(act==='delete')void removeMany([id],'auto',row)}});
 }
 // [자료실에서 고르기]: 내 자료실 자료(최근 순, 이름 찾기)를 여러 개 고른다. 목록은 열 때마다 서버에서 owner RLS로 읽는다(기기 저장 없음).

@@ -59,7 +59,7 @@ async function goBrief(page) {
 }
 
 for (const [label, width, height] of [['phone-412', 412, 915], ['fold-760', 760, 900], ['pc-1280', 1280, 860]]) {
-  test(`브리핑 룸 목록·보기 (${label})`, async ({ page }) => {
+  test(`자료 요약 목록·보기 (${label})`, async ({ page }) => {
     await page.setViewportSize({ width, height });
     const calls = await open(page);
     await goBrief(page);
@@ -67,14 +67,14 @@ for (const [label, width, height] of [['phone-412', 412, 915], ['fold-760', 760,
     const row = n => list.locator(`.br-row[data-br-open="${D(n)}"]`);
     // S70-84 BRIEF-두칸폴더: 줄은 이름 순(기본 정렬, [파일]과 같은 자연 정렬) — 공공… · 예시 경영… · 예시 스캔… · 예시 연구…. 한 줄 요지는 없다.
     await expect(list.locator('.br-row .fx-name')).toHaveText(['공공기관 인력 운영 계획(예시)', '예시 경영평가 편람 개정안', '예시 스캔 공문', '예시 연구 용역 최종 보고서']);
-    await expect(row(1).locator('[data-br-start]')).toHaveText('브리핑 받기');
+    await expect(row(1).locator('[data-br-start]')).toHaveText('요약 받기');
     await expect(row(2)).toContainText('만드는 중 7/12');
     await expect(row(3)).not.toContainText('평가 지표 중 인건비 항목 배점이 늘고');
     await expect(list.locator('.br-one')).toHaveCount(0);
     // S68-44: 진행 줄은 '만드는 중 7/12' 그대로. S70-84: 다 된 줄의 상태 칸은 비우고 브리핑 날짜는 title('10.05 브리핑', 다른 해 '26.10.05 브리핑').
     await expect(row(2).locator('.br-st')).toHaveText('만드는 중 7/12');
     await expect(row(3).locator('.br-st')).toHaveText('');
-    await expect(row(3).locator('.br-st')).toHaveAttribute('title', /^(\d{2}\.)?10\.05 브리핑$/);
+    await expect(row(3).locator('.br-st')).toHaveAttribute('title', /^(\d{2}\.)?10\.05 요약$/);
     await expect(row(4)).toContainText('글자를 읽을 수 없는 파일이에요');
     await page.screenshot({ path: `docs/design/screens/s61-45/${label}-list.png`, fullPage: false });
     // 보기(S68-56): 옛 형식(v1) 브리핑은 같은 모양으로 — 요지 띠 → 옛 칸 이름 그대로의 소제목 묶음 → 원문 인용(접힘). S70-29: 위 '예전 방식 브리핑 · [다시 만들기]' 띠는 지움 — 없어야 한다.
@@ -82,7 +82,7 @@ for (const [label, width, height] of [['phone-412', 412, 915], ['fold-760', 760,
     const detail = page.locator('#briefView [data-br-detail]');
     await expect(detail).toBeVisible();
     await expect(detail.locator('.br-legacy, [data-br-redo]')).toHaveCount(0);
-    await expect(detail).not.toContainText('예전 방식 브리핑');
+    await expect(detail).not.toContainText('예전 방식 요약');
     await expect(detail.locator('.br-gist p')).toHaveText([brief.lead]);
     await expect(detail.locator('.br-sec h3')).toHaveText(['닿는 것 1', '할 일·기한·숫자 2', '부딪히는 대목 1', '원문 인용 1']);
     await expect(detail).not.toContainText('챙길 일');
@@ -90,7 +90,7 @@ for (const [label, width, height] of [['phone-412', 412, 915], ['fold-760', 760,
     await expect(detail.locator('.br-sec-quotes')).not.toHaveAttribute('open', '');
     await expect(detail.locator('.br-q')).toBeHidden();
     await detail.locator('.br-sec-quotes > summary').click();
-    await expect(detail.locator('p.br-meta').first()).toContainText(/(^|· )(\d{2}\.)?10\.05 브리핑$/);
+    await expect(detail.locator('p.br-meta').first()).toContainText(/(^|· )(\d{2}\.)?10\.05 요약$/);
     await expect(detail.locator('.br-q')).toContainText(QUOTE);
     await expect(detail.locator('.br-pg a')).toHaveAttribute('href', 'https://drive.google.com/file/d/FILE_cccccccccc/view#page=31');
     if (width >= 600) await expect(list).toBeVisible(); else await expect(list).toBeHidden();
@@ -102,7 +102,7 @@ for (const [label, width, height] of [['phone-412', 412, 915], ['fold-760', 760,
     expect(calls.filter(c => c.action === 'brief-start')).toHaveLength(0);
   });
   // [브리핑 받기]는 목록 줄에서 누를 때만 서버(brief-start)를 부른다.
-  test(`브리핑 룸 [브리핑 받기] (${label})`, async ({ page }) => {
+  test(`자료 요약 [요약 받기] (${label})`, async ({ page }) => {
     await page.setViewportSize({ width, height });
     const calls = await open(page);
     await goBrief(page);
@@ -126,7 +126,7 @@ const brief3 = {
   ],
   quotes: [{ text: QUOTE, speaker: '예시 기관', heading: '3. 평가 지표 개편', page: 31 }],
 };
-for (const [label, width, height] of [['phone-390', 390, 844], ['fold-760', 760, 900], ['pc-1280', 1280, 860]]) test(`브리핑 보기 새 형식: 요지·자유 소제목(앞 3개 펼침)·우리 관련·쪽 링크·인용 접기, 할 일로 없음 (${label})`, async ({ page }) => {
+for (const [label, width, height] of [['phone-390', 390, 844], ['fold-760', 760, 900], ['pc-1280', 1280, 860]]) test(`요약 보기 새 형식: 요지·자유 소제목(앞 3개 펼침)·우리 관련·쪽 링크·인용 접기, 할 일로 없음 (${label})`, async ({ page }) => {
   await page.setViewportSize({ width, height });
   await open(page);
   // 나중에 건 route가 먼저 걸린다: 다 된 브리핑(b3)을 새 형식으로 덮는다(화면은 브리핑 룸을 열 때 읽는다).
@@ -163,16 +163,16 @@ for (const [label, width, height] of [['phone-390', 390, 844], ['fold-760', 760,
   await page.screenshot({ path: `docs/design/screens/s68-56/${label}-brief.png`, fullPage: false });
 });
 
-test('메뉴에 브리핑 룸이 있다(폰 메뉴 창·PC 왼쪽 메뉴)', async ({ page }) => {
+test('메뉴에 자료 요약이 있다(폰 메뉴 창·PC 왼쪽 메뉴)', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 860 });
   await open(page);
-  await expect(page.locator('.app-nav [data-view="brief"]')).toHaveText('브리핑 룸');
+  await expect(page.locator('.app-nav [data-view="brief"]')).toHaveText('자료 요약');
   await page.locator('.app-nav [data-view="brief"]').click();
   await expect(page.locator('#briefView')).toBeVisible();
   await expect(page).toHaveURL(/view=brief/);
 });
 
-test('자료실: 다 된 브리핑의 한 줄 요지가 이름 밑에, 자료 ⋯ [브리핑 받기]는 브리핑 룸으로 가서 시작한다', async ({ page }) => {
+test('자료실: 다 된 요약의 한 줄 요지가 이름 밑에, 자료 ⋯ [요약 받기]는 자료 요약으로 가서 시작한다', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 860 });
   const calls = await open(page, { allDocs: true });
   await page.evaluate(() => window.KPTURouter.go('library'));

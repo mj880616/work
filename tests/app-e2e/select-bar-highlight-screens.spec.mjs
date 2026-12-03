@@ -104,7 +104,7 @@ const SCREENS = [
     await noteReopen(page);
     return { zone: '#basketView [data-basket-read-text]', text: '짚을 점', type: 'note', id: NOTE, reopen: () => noteReopen(page) };
   }],
-  ['브리핑 룸', async (page, width) => {
+  ['자료 요약', async (page, width) => {
     await page.setViewportSize({ width, height: 900 });
     await openBriefRoom(page);
     await openBrief(page);

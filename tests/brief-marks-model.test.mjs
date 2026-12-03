@@ -13,7 +13,7 @@ const ROW = {finished_at: '2026-11-24T00:10:00Z', page_count: 96, brief: {
   quotes: [{text: '예시 인용', speaker: '예시 국장', heading: '안건 1', page: 12}],
 }};
 
-test('브리핑 밑줄 출처: 종류 brief, 자료 id, 이름·날짜 글자만(주소 없음)', () => {
+test('요약 밑줄 출처: 종류 brief, 자료 id, 이름·날짜 글자만(주소 없음)', () => {
   assert.ok(HL_TYPES.includes('brief'));
   const src = briefSource(DOC, ROW);
   assert.deepEqual(src, {type: 'brief', id: DOC.id, title: DOC.title, media: BRIEF_MEDIA, date: ROW.finished_at, url: null});
@@ -21,8 +21,8 @@ test('브리핑 밑줄 출처: 종류 brief, 자료 id, 이름·날짜 글자만
   const body = highlightBody('w1', src, ' 예시 줄 ', {prefix: '앞', suffix: '뒤'});
   assert.equal(body.source_type, 'brief');
   assert.equal(body.source_url, null);
-  assert.equal(sourceTag({source_type: 'brief'}), '브리핑');
-  assert.equal(sourceLine({source_media: '브리핑', source_date: ROW.finished_at, source_title: DOC.title}), '브리핑 · 2026-11-24 · 예시 도시철도 통합 연구');
+  assert.equal(sourceTag({source_type: 'brief'}), '자료 요약');
+  assert.equal(sourceLine({source_media: '자료 요약', source_date: ROW.finished_at, source_title: DOC.title}), '자료 요약 · 2026-11-24 · 예시 도시철도 통합 연구');
   assert.equal(briefSource(null, ROW), null);
   assert.equal(briefSource({id: DOC.id, file_name: '파일.pdf'}, null).title, '파일.pdf');
 });
@@ -34,16 +34,16 @@ test('[메모](옛 답글) 노트: 고른 글 + 메모 + 출처, 메모 없으�
   assert.equal(replyNoteOf({...draft, quote: ''}, '메모'), null);
   const n = replyNoteOf(draft, '내 생각');
   assert.equal(n.title, '메모 · 예시 도시철도 통합 연구'); // S69-94: 이름은 '메모'(노트 한 장으로 남기는 것은 그대로)
-  assert.match(n.raw_text, /^> 예시 줄\n\n메모: 내 생각\n\n출처: 브리핑 · 2026-11-24 · 예시 도시철도 통합 연구$/);
+  assert.match(n.raw_text, /^> 예시 줄\n\n메모: 내 생각\n\n출처: 자료 요약 · 2026-11-24 · 예시 도시철도 통합 연구$/);
   assert.ok(!n.raw_text.includes(DOC.id));
 });
 
 test('노트로 보관: 요지·소제목 줄(우리 관련·쪽)·원문 인용·밑줄(오래된 것 먼저, 메모)을 마크다운 한 장으로', () => {
   const marks = [{quote: '둘째 밑줄', memo: '메모 둘'}, {quote: '첫 밑줄', memo: null}, {quote: '  '}];
   const n = archiveNote({doc: DOC, row: ROW, marks});
-  assert.equal(n.title, '브리핑 · 예시 도시철도 통합 연구');
+  assert.equal(n.title, '자료 요약 · 예시 도시철도 통합 연구');
   assert.equal(n.raw_text, [
-    '출처: 브리핑 · 2026-11-24 · 예시 도시철도 통합 연구 (PDF · 96쪽)',
+    '출처: 자료 요약 · 2026-11-24 · 예시 도시철도 통합 연구 (PDF · 96쪽)',
     '## 요지\n\n요지 하나.\n\n요지 둘.',
     '## 안건 1\n\n- 예시 줄 (우리 관련) · 12쪽\n- 쪽 없는 줄',
     '- 제목 없는 줄',
@@ -60,10 +60,10 @@ test('노트로 보관: 요지·소제목 줄(우리 관련·쪽)·원문 인용
   assert.match(old.raw_text, /## 요지\n\n옛 요지/);
   assert.match(old.raw_text, /## 할 일·기한·숫자\n\n- 할 일 하나/);
   assert.equal(ARCHIVE_LABEL, '노트로 보관');
-  assert.match(BRIEF_GONE, /원래 브리핑이 없어요/);
+  assert.match(BRIEF_GONE, /원래 요약이 없어요/);
 });
 
-test('노트 › 밑줄: News 기능이 없어도 브리핑 밑줄은 보인다', () => {
+test('노트 › 밑줄: News 기능이 없어도 요약 밑줄은 보인다', () => {
   const raw = [{id: '1', source_type: 'brief'}, {id: '2', source_type: 'news'}, {id: '3', source_type: 'note'}];
   assert.deepEqual(visibleMarks(raw, {newsOn: false}).map(h => h.source_type), ['brief', 'note']);
 });

@@ -9,7 +9,7 @@ export const BRIEF_SELECT = 'id,document_id,status,stage,step_no,step_total,page
 export const BRIEF_SELECT_EDIT = `${BRIEF_SELECT},edited,edited_at`;
 const ERRORS = Object.freeze({
   no_text: '글자를 읽을 수 없는 파일이에요',
-  unsupported: '브리핑할 수 없는 형식이에요',
+  unsupported: '요약할 수 없는 형식이에요',
   too_large: '너무 큰 파일이에요',
   ai_monthly_cap: '이번 달 AI 사용 한도를 다 썼어요',
   usage_unavailable: 'AI 사용 기록을 확인하지 못했어요',
@@ -17,7 +17,7 @@ const ERRORS = Object.freeze({
   locked: '암호가 걸린 파일이라 읽을 수 없어요',
   read_failed: '파일을 끝까지 읽지 못했어요',
 });
-export const errorLine = code => ERRORS[code] || '브리핑을 만들지 못했어요';
+export const errorLine = code => ERRORS[code] || '요약을 만들지 못했어요';
 
 const EXT = /\.([a-z0-9]{1,6})$/i;
 /** 형식 꼬리표(PDF·HWP·DOC·…). */
@@ -63,7 +63,7 @@ export function rowState(row, now = new Date()) {
 }
 
 // S67-37: 본문을 못 읽어 미리보기 글자(파일 앞부분)만으로 만든 브리핑이면 결과 위에 한 줄.
-export const PARTIAL_LINE = '파일 앞부분만 읽고 만든 브리핑이에요';
+export const PARTIAL_LINE = '파일 앞부분만 읽고 만든 요약이에요';
 export const partialLine = brief => (brief && brief.partial === 'preview' ? PARTIAL_LINE : '');
 // 줄 ⋯ [다시 만들기]: 못 만든 줄만(같은 [브리핑 받기] 길 brief-start로 새 작업을 만든다).
 export const RETRY_LABEL = '다시 만들기';
@@ -153,24 +153,24 @@ export function sourceUrl(doc, page = null) {
 export function startError(code) {
   if (code === 'ai_monthly_cap') return '이번 달 AI 사용 한도를 다 썼어요. 다음 달 1일에 다시 쓸 수 있어요.';
   if (code === 'not_found') return '자료를 찾을 수 없어요';
-  return '브리핑을 시작하지 못했어요. 잠시 뒤 다시 눌러 주세요.';
+  return '요약을 시작하지 못했어요. 잠시 뒤 다시 눌러 주세요.';
 }
 
 // BRIEF-브리핑룸삭제(S63-08, 명진 확정 11/16 10:55): 줄 ⋯·여러 개 선택에서 두 가지 삭제를 고른다.
 // brief = 브리핑 결과만 삭제(자료는 자료실에 그대로, '브리핑 요청함' 폴더에 있었으면 폴더 밖으로), doc = 자료까지 삭제(자료실 삭제와 같은 길, Drive 휴지통).
-export const DELETE_KINDS = Object.freeze({ brief: '브리핑만 삭제', doc: '자료까지 삭제' });
+export const DELETE_KINDS = Object.freeze({ brief: '요약만 삭제', doc: '자료까지 삭제' });
 export function deleteConfirm(kind, n, name = '', { keep = 0 } = {}) {
   const what = n > 1 ? `${n}개` : `“${String(name || '이름 없는 자료')}”`;
   // 밀기 [삭제]: 브리핑과 자료를 함께 삭제한다. 자료실에 이미 있던 자료(keep)는 자료를 남기고 브리핑만 삭제한다.
   if (kind === 'auto') {
-    if (keep >= n) return { text: `${what} 브리핑을 삭제할까요?`, note: '업무 자료에 있던 자료라 자료는 삭제하지 않고 그대로 남아요.', ok: '삭제', danger: true };
-    return { text: `${what} 브리핑과 자료를 삭제할까요?`, note: keep ? `업무 자료에 있던 자료 ${keep}개는 삭제하지 않아요. 나머지는 업무 자료에서도 빠지고 Drive 파일은 휴지통으로 옮겨요(30일 뒤 사라짐).` : '업무 자료에서도 빠지고 Drive 파일은 휴지통으로 옮겨요(30일 뒤 사라짐).', ok: '삭제', danger: true };
+    if (keep >= n) return { text: `${what} 요약을 삭제할까요?`, note: '업무 자료에 있던 자료라 자료는 삭제하지 않고 그대로 남아요.', ok: '삭제', danger: true };
+    return { text: `${what} 요약과 자료를 삭제할까요?`, note: keep ? `업무 자료에 있던 자료 ${keep}개는 삭제하지 않아요. 나머지는 업무 자료에서도 빠지고 Drive 파일은 휴지통으로 옮겨요(30일 뒤 사라짐).` : '업무 자료에서도 빠지고 Drive 파일은 휴지통으로 옮겨요(30일 뒤 사라짐).', ok: '삭제', danger: true };
   }
   if (kind === 'doc') return { text: `${what} 자료까지 삭제할까요?`, note: '업무 자료에서도 빠지고 Drive 파일은 휴지통으로 옮겨요(30일 뒤 사라짐).', ok: '삭제', danger: true };
-  return { text: `${what} 브리핑만 삭제할까요?`, note: '자료는 업무 자료에 그대로 남아요. 만드는 중이면 멈춰요.', ok: '삭제', danger: true };
+  return { text: `${what} 요약만 삭제할까요?`, note: '자료는 업무 자료에 그대로 남아요. 만드는 중이면 멈춰요.', ok: '삭제', danger: true };
 }
 export function deleteResult(kind, { done = 0, failed = 0, skipped = 0 } = {}) {
-  const bad = failed + skipped, what = kind === 'doc' ? '자료를' : '브리핑을';
+  const bad = failed + skipped, what = kind === 'doc' ? '자료를' : '요약을';
   if (!bad) return { text: done > 1 ? `${done}개 ${what} 삭제했어요` : `${what} 삭제했어요`, error: false };
   return { text: done ? `${done}개는 삭제했고 ${bad}개는 삭제하지 못했어요` : `${what} 삭제하지 못했어요`, error: true };
 }
@@ -256,7 +256,7 @@ export function pickResult({ added = 0, kept = 0, failed = 0 } = {}) {
   const n = added + kept;
   if (!n) return { text: '자료를 넣지 못했어요. 잠시 뒤 다시 해 주세요.', error: true };
   const parts = [`${n}개 넣었어요`];
-  if (kept) parts.push(`${kept}개는 원래 폴더에 그대로 두었어요(브리핑을 받으면 계속 보여요)`);
+  if (kept) parts.push(`${kept}개는 원래 폴더에 그대로 두었어요(요약을 받으면 계속 보여요)`);
   if (failed) parts.push(`${failed}개는 넣지 못했어요`);
   return { text: parts.join(' · '), error: failed > 0 };
 }
@@ -265,9 +265,9 @@ export function pickResult({ added = 0, kept = 0, failed = 0 } = {}) {
 // 밑줄·답글·보관 노트는 모두 글을 복사해 넣는다(브리핑·자료를 가리키는 연결 없음 — 지워도 남는다). 출처는 '브리핑 · 날짜 · 자료 이름' 글자로만.
 // 원래 주소(Drive)는 넣지 않는다: 자료까지 삭제하면 Drive 파일이 휴지통으로 가 주소가 죽기 때문. 다시 찾아가는 길은 노트 › 밑줄 [원문에서 보기]뿐이고,
 // 브리핑이 사라졌으면 그 길만 꺼진다(알림 한 줄).
-export const BRIEF_MEDIA = '브리핑';
+export const BRIEF_MEDIA = '자료 요약';
 export const ARCHIVE_LABEL = '노트로 보관';
-export const BRIEF_GONE = '원래 브리핑이 없어요 · 밑줄은 그대로 남아 있어요';
+export const BRIEF_GONE = '원래 요약이 없어요 · 밑줄은 그대로 남아 있어요';
 /** 밑줄 출처(text-highlights cleanSource 모양). source_id = 자료(app_documents.id) — 브리핑을 다시 만들어도 같은 자료면 같은 밑줄을 찾는다. */
 export function briefSource(doc, row) {
   if (!doc?.id) return null;

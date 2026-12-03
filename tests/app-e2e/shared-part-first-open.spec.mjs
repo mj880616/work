@@ -39,7 +39,7 @@ async function styled(locator) {
 }
 
 for (const [label, width, height] of [['phone-412', 412, 915], ['pc-1280', 1280, 900]]) {
-  test(`브리핑 룸이 첫 화면일 때 [자료실에서 선택] 첫 열기부터 꾸밈·고르기 (${label})`, async ({ page }) => {
+  test(`자료 요약이 첫 화면일 때 [자료실에서 선택] 첫 열기부터 꾸밈·고르기 (${label})`, async ({ page }) => {
     await page.setViewportSize({ width, height });
     const posted = [];
     await openHome(page, { query: '?view=brief', beforeLoad: () => routes(page, posted) });
@@ -61,7 +61,7 @@ for (const [label, width, height] of [['phone-412', 412, 915], ['pc-1280', 1280,
 }
 
 // 부품 모듈이 열리면(import가 끝나면) 그 부품 모양 파일이 이미 붙어 있다 — 화면 목록에 없는 파일도(모듈 맨 위 await partStyles).
-test('부품을 처음 부르는 화면에서도 import가 끝나기 전에 그 부품 모양이 붙는다(브리핑 룸 → 작은 입력 창·고르기 창)', async ({ page }) => {
+test('부품을 처음 부르는 화면에서도 import가 끝나기 전에 그 부품 모양이 붙는다(자료 요약 → 작은 입력 창·고르기 창)', async ({ page }) => {
   await page.setViewportSize({ width: 412, height: 915 });
   await openHome(page, { query: '?view=brief', beforeLoad: () => routes(page, []) });
   await expect(page.locator('#briefView')).toBeVisible();

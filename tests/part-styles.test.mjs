@@ -172,7 +172,7 @@ test('화면마다: 첫 프로그램 사슬에 든 공용 부품의 모양 파�
   for (const list of Object.values(routeStyles)) assert.equal(list.at(-1), 'ui-standard.css', 'ui-standard.css는 맨 끝');
 });
 
-test('브리핑 룸(첫 신고 화면): 고르기 창 부품의 모양이 화면 목록에 없어도 부품이 붙인다', () => {
+test('자료 요약(첫 신고 화면): 고르기 창 부품의 모양이 화면 목록에 없어도 부품이 붙인다', () => {
   assert.ok(chainOf(['brief-room.js']).has('library-move-picker.js'));
   assert.deepEqual(PART_STYLES['library-move-picker'], ['./library-upload.css']);
   assert.ok(chainOf(['library-move-picker.js']).has('folder-look.js'));

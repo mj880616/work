@@ -72,7 +72,7 @@ for (const [label, width, height] of WIDTHS) {
       await expect(help(page).locator('[data-hp-detail] .hp-dt')).toHaveText('조직 관리');
       await toc.locator('[data-hp-pick="brief"]').click();
       const detail = help(page).locator('[data-hp-detail]');
-      await expect(detail.locator('.hp-dt')).toHaveText('브리핑 룸');
+      await expect(detail.locator('.hp-dt')).toHaveText('자료 요약');
       await expect(detail).toContainText('글자가 없는 스캔 PDF는 읽지 못해요.');
       await expect(page).toHaveURL(/topic=brief/);
       await shot(page, `${label}-1-help-brief`);
@@ -118,7 +118,7 @@ for (const [label, width, height] of [['phone-390', 390, 844], ['pc-1280', 1280,
     await find.fill('PDF 스캔');
     const rows = help(page).locator(width <= 760 ? 'details.hp-item' : '[data-hp-pick]');
     await expect(rows).toHaveCount(1);
-    await expect(rows.first()).toContainText('브리핑 룸');
+    await expect(rows.first()).toContainText('자료 요약');
     await find.fill('없는낱말');
     await expect(help(page).locator('[data-wait-empty]')).toHaveText('찾는 글이 없어요');
     await find.fill('');
@@ -193,7 +193,7 @@ async function openEmpty(page) {
   }});
 }
 for (const [label, width, height] of WIDTHS) {
-  test(`처음 쓰는 사람: 비어 있는 조직 관리·사업 관리·브리핑 룸에 따라하기 3단계 (${label})`, async ({page}) => {
+  test(`처음 쓰는 사람: 비어 있는 조직 관리·사업 관리·자료 요약에 따라하기 3단계 (${label})`, async ({page}) => {
     const errors = []; page.on('pageerror', e => errors.push(e.message));
     await page.setViewportSize({width, height});
     await openEmpty(page);
