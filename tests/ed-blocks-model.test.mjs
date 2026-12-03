@@ -72,7 +72,7 @@ test('블록 옮기기: the gap a block is dropped in → its new place (droppin
 });
 
 test("'/' 목록: every asked kind is there; letters typed after / narrow it (Korean and English words)", () => {
-  assert.deepEqual(SLASH_ITEMS.map(x => x[0]), ['h1', 'h2', 'h3', 'bullet', 'ordered', 'check', 'quote', 'rule', 'table', 'photo', 'toggle', 'code']);
+  assert.deepEqual(SLASH_ITEMS.map(x => x[0]), ['h1', 'h2', 'h3', 'bullet', 'ordered', 'check', 'quote', 'rule', 'table', 'photo', 'toggle', 'code', 'subnote']);
   assert.deepEqual(slashMatches('').length, SLASH_ITEMS.length);
   assert.deepEqual(slashMatches('제목').map(x => x[0]), ['h1', 'h2', 'h3']);
   assert.deepEqual(slashMatches('접기').map(x => x[0]), ['toggle']);
