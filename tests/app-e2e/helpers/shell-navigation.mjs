@@ -12,6 +12,12 @@ export function accountButton(page){
 export async function clickView(page,view){
   // HOME-업무일지홈: 업무일지는 홈이다(메뉴 [홈]).
   if(view==='journal')view='home';
+  // 사업영역 관리 창(#areaWindow)은 화면 위에 뜬 창이라 아래 탭·메뉴를 가린다. 다른 화면으로 가려면 사람처럼 [✕]로 먼저 닫는다
+  // (창이 늦게 열려 다음 메뉴 누르기를 가리던 간헐 실패의 공용 고침 — 아래 projects 갈래는 창이 다 뜬 뒤에야 돌아온다). meetings·weekly는 아래 갈래가 창 닫기까지 한다.
+  if(!['projects','meetings','weekly'].includes(view)&&await page.locator('#areaWindow:not(.hidden)').count()){
+    await page.locator('#areaWindow [data-close="areaWindow"]:visible').first().click();
+    await page.waitForFunction(()=>document.querySelector('#areaWindow')?.classList.contains('hidden'));
+  }
   // HWP-화면가득: 폰·폴드 폭의 HWP 편집은 화면 가득이라 아래 탭·메뉴가 그려지지 않는다. 사람처럼 [✕]로 먼저 이전 화면에 나온다.
   const hwpClose=page.locator('#hwpView:not(.hidden) #hwpLabClose:visible');
   if(view!=='hwp'&&await hwpClose.count()){
@@ -97,6 +103,7 @@ export async function clickView(page,view){
     await page.waitForFunction(()=>!document.querySelector('#meetingsView')?.classList.contains('hidden')&&window.KPTUViewLoader?.isLoaded?.('meetings')!==false);
     await page.locator('#newMeetingBtn:visible').click(); // BIZ-머리한줄: 사업영역 관리는 [+] 메뉴 구분선 아래
     await page.locator('#bizAddMenu [data-report-areas]:visible').click();
+    await page.waitForFunction(()=>!document.querySelector('#areaWindow')?.classList.contains('hidden')); // 창이 다 뜬 뒤 돌아온다
     return;
   }
   // Phone (8-9e-2): the [일정] tab always opens 달력 (UI-일정탭달력기본); [달력 | 할 일] on top switches.

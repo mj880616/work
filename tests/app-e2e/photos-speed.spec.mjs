@@ -74,6 +74,8 @@ const smallIds = state => state.urls.filter(u => u.size === 'small').flatMap(u =
 // 보이는 칸이 모두 그림이 될 때까지, 그리고 요청이 멈출 때까지 기다린다.
 async function settled(page, state) {
   await expect.poll(async () => (await layout(page)).filter(c => c.visible).every(c => c.shown), { timeout: 15000 }).toBe(true);
+  // 스크롤 직후엔 새 자리 칸을 아직 묻기 전일 수 있다(묻기 시작 전의 '조용함'을 끝난 것으로 읽지 않는다): 보이는 칸을 모두 묻고 나서야 끝난 것.
+  await expect.poll(async () => { const asked = new Set(smallIds(state)); return (await layout(page)).filter(c => c.visible).every(c => asked.has(c.id)); }, { timeout: 15000 }).toBe(true);
   let last = -1;
   await expect.poll(() => { const n = state.urls.length; const same = n === last; last = n; return same; }, { intervals: [300, 300, 300, 300, 300, 300] }).toBe(true);
 }

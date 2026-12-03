@@ -44,8 +44,13 @@ test('자료실 PC 1280: 폴더 안에서는 주소 줄이 하나 — 위치 줄
     const a = new URL(route.request().url()).searchParams.get('action');
     return route.fulfill({ json: a === 'drive-place' ? { ok: true, place: PLACE } : { ok: true, state: 'aligned', pending: 0, more: false } });
   });
+  // 홈으로 나간 것이 끝난 뒤 다시 들어온다(자료실은 '들어올 때마다' 짝 폴더 주소를 다시 묻는다) — 두 이동을 이어 던지면 두 번째가 첫 이동 중에 묻힐 수 있다.
+  // 새 길(PLACE)을 받은 뒤에야 다음으로 간다: 이전 묻기(길을 붙이기 전 것)가 늦게 돌아와 덮는 일이 없게.
   await page.evaluate(() => window.KPTURouter.go('home'));
+  await page.waitForFunction(() => window.KPTURouter.current === 'home');
+  const placeAsked = page.waitForResponse(res => res.url().includes('action=drive-place'));
   await page.evaluate(() => window.KPTURouter.go('library'));
+  await placeAsked;
   const line = page.locator('#libraryDriveLine');
   // LIB-경로줄없앰(2026-11-29): 맨 위에는 드라이브 경로·[열기 ↗] 줄이 없고 목록 첫 줄이 폴더 줄.
   await expect(page.locator('#libraryFolderNav [data-lu-nav="fa"]')).toBeVisible();

@@ -187,6 +187,8 @@ for (const width of [390, 1280]) test(`new folder inside a folder, delete moves 
   await press(page, page.locator('#noteDocMenu [data-note-folder-move]'), width);
   await pickInSheet(page, ['회의', '하위']);
   await expect.poll(() => f.rows.find(r => r.id === 'n2').metadata).toEqual({ folder_id: sub.id, folder: '하위' });
+  // 서버에 기록된 뒤 화면이 다 바뀔 때까지(알림이 뜸 = 나무·목록 다시 그리기 끝) 기다린다 — 그 전에 ⋯를 누르면 다시 그리며 열린 메뉴가 닫힌다.
+  await expect(page.locator('#kptuNotice')).toContainText('옮겼어요');
   // Delete the sub folder: its note goes up to 회의 (not deleted); [되돌리기] makes the folder again with the same id.
   await press(page, page.locator(`[data-nx-folder-more="${sub.id}"]`).first(), width);
   await press(page, page.locator('#noteDocMenu [data-nx-delete-folder]'), width);
