@@ -194,6 +194,21 @@ test('통화·텔레그램을 잠그면 소식·텔레그램 요청 줄 대신 �
   await expect(list(page).locator('[data-forget-src="todo"]').first()).toBeVisible();
 });
 
+// LOCK-가족기억줄(명진 12/3 "가족 통화 텔레그램은 잠김 없이 보여짐 / 잠겨야함"): 통화·텔레그램에서 뽑힌 가족 줄도 잠겨 있으면 내용 없이 같은 잠김 한 줄에만 센다. 풀면 보인다.
+test('통화·텔레그램을 잠그면 가족 줄(출처 텔레그램)도 안 그리고 잠김 줄에 센다, 풀면 보임',async({page})=>{
+  await fixture(page,{width:412,features:['telegram','calls','family'],lockFeatures:['calls','telegram']});
+  const locked=list(page).locator('[data-forget-locked]');
+  await expect(list(page).locator('[data-forget-src="family"]')).toHaveCount(0);
+  await expect(list(page)).not.toContainText('지어낸 약속 한 줄');
+  await expect(locked).toHaveText('통화·텔레그램 2줄 · 잠김 풀기'); // 텔레그램 요청 1 + 가족 1
+  await locked.locator('button.lk-open').click();
+  const here=page.locator('dialog.lk-here');
+  for(const d of '1234')await here.locator(`[data-lk-key="${d}"]`).click();
+  await expect(locked).toHaveCount(0);
+  await expect(list(page).locator('[data-forget-src="family"]')).toHaveCount(1);
+  await expect(list(page)).toContainText('지어낸 약속 한 줄');
+});
+
 // S71-19(명진 11/26 17:14 "통화 텔레그램 2줄 / 이게 구분감이 없어 위에거랑"): 잠김 줄은 바로 위 업데이트 줄의 일부가 아니라 따로 잠근 묶음 —
 // 위와 사이 얇은 선(목록 줄 구분선과 같은 선) + 맨 앞 작은 통화·텔레그램 아이콘 두 개. 업데이트 줄의 단추 줄과 같은 줄이 아니라 그 아래.
 const SHOTS19=process.env.KPTU_SHOTS?'docs/design/screens/s71-19/':'';

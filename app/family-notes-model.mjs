@@ -61,5 +61,7 @@ export const CHECK_OPEN = '☐', CHECK_DONE = '☑';
 export function noteLine(n, done = false) {
   const where = [ORIGIN_LABEL[n.origin], shortDay(n.day)].filter(Boolean).join(' ');
   const tail = [where, n.saidWhen ? `말한 때: ${n.saidWhen}` : ''].filter(Boolean).join(' · ');
-  return [...`${done ? CHECK_DONE : CHECK_OPEN} ${n.body}${tail ? ` (${tail})` : ''}`].slice(0, 300).join('');
+  // 300자를 넘으면 내용을 줄인다 — 끝 꼬리('(통화 11/5)')는 잠금이 출처를 알아보는 표시라 잘라 내지 않는다(lock-origin.mjs).
+  const head = `${done ? CHECK_DONE : CHECK_OPEN} `, end = tail ? ` (${tail})` : '';
+  return [...head, ...[...n.body].slice(0, Math.max(0, 300 - [...head].length - [...end].length)), ...end].join('');
 }

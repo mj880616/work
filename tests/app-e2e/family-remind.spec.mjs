@@ -20,11 +20,12 @@ const eqv=v=>v?.replace(/^eq\./,'');
 const textOf=row=>(row?.doc?.doc?.content||[]).map(p=>(p.content||[]).map(c=>c.text).join(''));
 const SHOTS='docs/design/screens/s60-19';
 
-async function fixture(page,{width=412,rows=[WORKNOTE(),LIST()]}={}){
+async function fixture(page,{width=412,rows=[WORKNOTE(),LIST()],lockFeatures=null}={}){
   await page.setViewportSize({width,height:860});
   const f={rows,remind:[],docPatches:[],posts:[]};
   await openHome(page,{beforeLoad:async()=>{
     await page.route(u=>u.origin===SB&&u.pathname==='/rest/v1/rpc/app_my_features',r=>r.fulfill({json:[]}));
+    if(lockFeatures){await page.route(u=>u.origin===SB&&u.pathname==='/rest/v1/rpc/app_lock_read',r=>r.fulfill({json:{has_pin:true,features:lockFeatures,relock:'5m',left:5,blocked_until:null}}));await page.route(u=>u.origin===SB&&u.pathname==='/rest/v1/rpc/app_lock_check',r=>r.fulfill({json:{ok:r.request().postDataJSON()?.p_pin==='1234',left:5,blocked_until:null}}));}
     await page.route(u=>u.origin===SB&&['/rest/v1/app_todo_candidates','/rest/v1/app_feed_items','/rest/v1/app_journal_memorable','/rest/v1/app_record_links','/rest/v1/app_note_comments'].includes(u.pathname),r=>r.fulfill({json:[]}));
     await page.route(u=>u.origin===SB&&u.pathname==='/functions/v1/ai-assist',r=>r.fulfill({json:{ok:true,skipped:'fresh'}}));
     await page.route(u=>u.origin===SB&&u.pathname==='/rest/v1/app_note_folders',r=>r.fulfill({json:FOLDERS()}));
@@ -150,4 +151,24 @@ test('노트 화면: 가족 노트 ⋯ [줄 정리] → 줄 고르기 → 같은
   await expect(page.locator('[data-undo-notice]')).toContainText('과거 기록으로 옮겼어요');
   expect(textOf(f.rows.find(r=>r.id===N(2)))).toEqual(LINES.slice(0,4));
   expect(f.posts[0]).toMatchObject({title:'과거 기록',ai_export_allowed:false});
+});
+
+// LOCK-가족기억줄: 통화·텔레그램을 잠그면 그 출처 꼬리가 붙은 줄은 '기억할 것' 카드에서 빠지고(3/49 수·뽑기·다른 줄 모두), 잠김 한 줄로만 센다. 잠긴 동안 본 줄로 저장하지 않는다. 풀면 보인다.
+test('통화·텔레그램 잠금: 출처 꼬리 줄은 카드·수·본 기록에서 빠지고 잠김 한 줄, 풀면 다시 후보',async({page})=>{
+  const f=await fixture(page,{lockFeatures:['calls','telegram']});
+  const card=page.locator('#basketView [data-fam-remind]');
+  await expect(card).toBeVisible();
+  await expect(card).not.toContainText('병원 예약');
+  await expect(card).not.toContainText('서류 챙기기');
+  await expect(card.locator('[data-fam-line]')).toHaveCount(3);
+  await expect(card.locator('.nbx-faint').first()).toHaveText('3/3'); // 5줄 중 통화·텔레그램 2줄 제외
+  await expect(card.locator('[data-fam-tg-locked]')).toHaveText('통화·텔레그램 2줄 · 잠김 풀기');
+  await expect(card.locator('[data-fam-other]')).toHaveCount(0);
+  const seen=f.remind.flatMap(x=>Object.keys(x.body.metadata?.remind?.picks||[]).length?x.body.metadata.remind.picks:[]);
+  expect(seen.length).toBeLessThanOrEqual(3);
+  await card.locator('[data-fam-tg-locked] button.lk-open').click();
+  const here=page.locator('dialog.lk-here');
+  for(const d of '1234')await here.locator(`[data-lk-key="${d}"]`).click();
+  await expect(card.locator('[data-fam-tg-locked]')).toHaveCount(0);
+  await expect(card.locator('.nbx-faint').first()).toHaveText('3/5');
 });

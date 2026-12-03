@@ -67,7 +67,9 @@ export function appendLines(doc, lines) {
 export function listLine(text, tail = '') {
   const one = v => String(v ?? '').replace(/[\u0000-\u001f\u007f]+/g, ' ').replace(/\s+/g, ' ').trim();
   const body = one(text), end = one(tail);
-  return body ? [...`☐ ${body}${end ? ` (${end})` : ''}`].slice(0, 300).join('') : '';
+  // 300자를 넘으면 내용을 줄이고 꼬리는 남긴다(잠금이 끝 꼬리로 출처를 알아본다, lock-origin.mjs).
+  const mark = end ? ` (${end})` : '';
+  return body ? ['☐ ', ...[...body].slice(0, Math.max(0, 298 - [...mark].length)), ...mark].join('') : '';
 }
 // [새 노트]의 제목: 그 줄 내용 앞 40자.
 export const newNoteTitle = body => [...String(body || '').replace(/\s+/g, ' ').trim()].slice(0, 40).join('') || LIST_TITLE;
