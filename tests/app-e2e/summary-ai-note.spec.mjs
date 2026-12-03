@@ -103,6 +103,8 @@ for(const width of [412,1280])test.describe(`요약 받기 ${width}`,()=>{
     const {seen,errors}=await boot(page,width,[await aiNote('AI가 쓴 글',{edited:true})]);
     const ask=page.locator('[role="dialog"]:has-text("수정한 요약이 있어요")');
     await openAt(page,docMenu(page,D1),width);await press(page,getBtn(page),width);
+    await expect(ask).toBeVisible();
+    await expect(ask.getByRole('button',{name:'덮어쓰기'})).toBeVisible();
     await press(page,ask.getByRole('button',{name:'덮어쓰기'}),width);
     await expect.poll(()=>seen.starts.length).toBe(1);
     expect(seen.starts[0]).toEqual({action:'brief-start',document_id:D1,redo:'overwrite'});
