@@ -1559,7 +1559,7 @@ export function mountNotes(host, {esc, rt = window.KPTURuntime, onOpenChange = (
     entry.h = window.KPTURouter?.layer?.open(`basket-notesub-${subLayers.length + 1}`, {
       close: () => {
         if (busy) return false;
-        const text = closeText().replace('목록으로', '상위 노트로'); if (text && !window.confirm(text)) return false;
+        const text = closeText().replace('목록으로', '상위 노트로'); if (text && !confirmLeave(text)) return false;
         const at = subLayers.indexOf(entry); if (at >= 0) subLayers.splice(at);
         if (notes.some(n => n.id === from)) open(from); else close({focus:false, force:true, fromBack:true});
         return true;
@@ -1588,9 +1588,10 @@ export function mountNotes(host, {esc, rt = window.KPTURuntime, onOpenChange = (
     return true;
   }
   // 뒤로가기(겹 닫기)는 라우터가 그 자리에서 답을 받아야 해서 브라우저 기본 확인창을 그대로 쓴다(S48-28 예외).
+  const confirmLeave = text => window.confirm(text); // 뒤로가기 두 길(겹 닫기·노트 닫기)이 같은 한 곳으로 묻는다
   function close({focus = true, force = false, fromBack = false} = {}) {
     if (!selected) return true;
-    if (!force) { const text = closeText(); if (text && !window.confirm(text)) return false; }
+    if (!force) { const text = closeText(); if (text && !confirmLeave(text)) return false; }
     noteComments.detach(); // 쓰던 메모는 이 화면 메모리에 남아 같은 노트를 다시 열면 그대로 보인다(묻지 않음).
     bigWriter?.close({silent:true}); bigWriter = null; dropField();
     const wasSplit = splitOpen();
