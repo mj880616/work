@@ -1,7 +1,7 @@
 import {test,expect} from '@playwright/test';
 import {openHome} from './helpers/home-entry.mjs';
 import {clickView} from './helpers/shell-navigation.mjs';
-import {expectRenameButtonsOneLook} from './helpers/rename-buttons.mjs';
+import {expectRenameButtonsOneLook,expectRenameBoxInside} from './helpers/rename-buttons.mjs';
 // ORG-기록첨부이름반영(S60-14): 조직 기록 줄 아래 사진·파일에서 바로 이름 고치기(공용 file-rename.js), 고치면 자동 줄 글('그림 1장 · 이름')도
 // 요약 쓰기 한 길(app_basket_update_link_summary, 같은지 확인 뒤 씀)로 새 이름 — 창을 다시 열지 않아도 그 자리에서 바뀐다.
 // 사람이 쓴 줄 글은 그대로. ✎는 이름과 떨어진 테두리 없는 흐린 연필. 자료는 모두 가짜.
@@ -113,3 +113,24 @@ for(const width of [390,884,1280])test(`이름 고치는 칸 세 단추는 한 �
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
  expect(f.errors).toEqual([]);
 });
+
+// UI-이름고치기칸넘침(요청함 12/3): 조직 기록 접힌 줄에서 사진 ⋯ [이름 수정]을 열어도 이름 칸·단추가 카드(기록 줄) 안에 있다. 폭 360(접은 폴드)·412(폰)·1280(PC).
+// 좁으면 [이름 추천 받기][저장][취소]가 입력칸 아래 줄로, 넓으면 한 줄. 열고 닫는 동안 가로 넘침·화면 가로 스크롤 없음.
+for(const width of [360,412,1280]){
+ test(`사진 이름 고치는 칸은 접힌 기록 줄 칸 안에 들어간다 ${width}`,async({page})=>{
+  const f=await fixture(page,width),row=f.row(1);
+  const tile=row.locator('[data-photo-tile="drvP"]');
+  await tile.locator('.record-photo-more > summary').click();
+  await tile.locator('[data-fr-menu-edit]').click();
+  await expect(row.locator('.fr-input')).toBeVisible();
+  await expectRenameBoxInside(row);
+  const line=await row.evaluate(el=>({r:el.getBoundingClientRect().right}));
+  const acts=await row.locator('.fr-acts').evaluate(el=>el.getBoundingClientRect().right);
+  expect(acts).toBeLessThanOrEqual(line.r+1);
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+  await row.locator('[data-fr-cancel]').click();
+  await expect(row.locator('.fr-box')).toHaveCount(0);
+  await expect(row.locator('[data-record-photo="drvP"]')).toBeVisible();
+  expect(f.errors).toEqual([]);
+ });
+}
