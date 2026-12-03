@@ -122,7 +122,9 @@ export function mountBlocks({pm, view, schema, root, box, bar = root, handles = 
     const lineH = parseFloat(getComputedStyle(b.dom).lineHeight) || 22;
     grip.hidden = false;
     grip.style.top = `${Math.round(r.top - host.top + Math.min(lineH, r.height) / 2 - 12)}px`;
-    grip.style.left = `${Math.max(0, Math.round(r.left - host.left + (chosen && phone() ? 4 : -26)))}px`;
+    // 폰: 손잡이는 블록 안쪽 왼쪽 위. 화면 왼쪽 끝은 뒤로가기 제스처 자리라 화면 기준 24px 안쪽으로 둔다.
+    const inside = chosen && phone();
+    grip.style.left = `${Math.max(0, Math.round(inside ? Math.max(r.left - host.left + 4, 24 - host.left) : r.left - host.left - 26))}px`;
     grip.classList.toggle('ed-grip-chosen', chosen);
     grip.dataset.edBlock = String(b.index);
   };

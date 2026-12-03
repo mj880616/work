@@ -866,7 +866,16 @@ export async function createDocEditor({host, value = null, onChange = null, labe
   const plugins = [noteLinkKeys, blockKeys, resizePlugin, pm.columnResizing({handleWidth: 6, cellMinWidth: 32, defaultCellMinWidth: 48, View: TableView}),
     pm.history(), ...(shortcuts ? [pm.inputRules({rules: shortcutRules}), pm.keymap(shortcutKeys)] : []),
     pm.keymap(keys), pm.keymap(pm.baseKeymap), pm.gapCursor(), pm.tableEditing(), pastePlugin, endLinePlugin, rowsPlugin, gtaskDedupe(pm, N)];
-  let state = pm.EditorState.create({doc, plugins});
+  // 문서가 그림으로 시작하면 ProseMirror의 첫 선택이 그 그림(블록 선택)이 된다. 아직 아무도 누르지 않았는데 선택돼 있으면
+  // 화면엔 표시가 없고, 사용자가 그 그림을 처음 눌러도 '같은 선택'이라 표시(선택 테두리·손잡이)가 안 뜬다 → 처음엔 글 커서로 시작한다.
+  const startState = (d) => {
+    const st0 = pm.EditorState.create({doc: d, plugins});
+    if (!(st0.selection instanceof pm.NodeSelection)) return st0;
+    let at = -1;
+    d.descendants((n, pos) => { if (at < 0 && n.isTextblock) at = pos + 1; return at < 0; });
+    return at < 0 ? st0 : st0.apply(st0.tr.setSelection(pm.TextSelection.create(d, at)).setMeta('addToHistory', false));
+  };
+  let state = startState(doc);
   const fix = pm.fixTables(state);
   if (fix) state = state.apply(fix.setMeta('addToHistory', false));
   if (!endsOpen(state.doc)) state = state.apply(state.tr.insert(state.doc.content.size, N.paragraph.create({style: DEFAULT_BODY})).setMeta('addToHistory', false));
@@ -1419,12 +1428,20 @@ export async function createDocEditor({host, value = null, onChange = null, labe
     handle.addEventListener('pointerdown', down => {
       if (down.button > 0 || !down.isPrimary || typeof getPos !== 'function') return;
       down.preventDefault(); down.stopPropagation();
-      const rect = dom.getBoundingClientRect(), box = dom.parentElement, boxW = Math.floor(box ? box.clientWidth : rect.width) || rect.width;
-      const inRow = dom.parentElement?.classList.contains('ed-photo-row');
-      const max = Math.max(PHOTO_W_MIN, Math.min(PHOTO_W_MAX, Math.floor(boxW)));
-      const startW = Math.round(rect.width), cx = rect.left + rect.width / 2, left = rect.left, id = down.pointerId;
+      // 시작 폭 = 지금 화면에 그려진 그림 폭(폭 없는 그림의 틀은 칸 전체라 틀 폭이 아니라 그림 폭을 잰다). 최대 = 칸의 글자 영역 폭.
+      const box = dom.parentElement, inRow = !!box?.classList.contains('ed-photo-row');
+      const shownImg = dom.querySelector('img.ed-photo-img'), rect = (!inRow && !dom.classList.contains('ed-photo-sized') && shownImg ? shownImg : dom).getBoundingClientRect();
+      const cs = box ? getComputedStyle(box) : null;
+      const boxW = box ? Math.floor(box.clientWidth - (parseFloat(cs.paddingLeft) || 0) - (parseFloat(cs.paddingRight) || 0)) : Math.floor(rect.width);
+      const max = Math.max(PHOTO_W_MIN, Math.min(PHOTO_W_MAX, boxW));
+      const figRect = dom.getBoundingClientRect();
+      const startW = Math.round(rect.width), cx = figRect.left + figRect.width / 2, left = figRect.left, id = down.pointerId;
       let width = startW, over = false;
-      const set = w => { width = Math.round(Math.max(PHOTO_W_MIN, Math.min(max, w))); dom.style.width = width + 'px'; dom.classList.add('ed-photo-sized'); };
+      // 화면 폭과 저장 폭은 같아야 한다: 정한 뒤 실제 그려진 폭을 다시 재서 저장 폭으로 쓴다(칸 폭 이하).
+      const set = w => {
+        dom.style.width = Math.round(Math.max(PHOTO_W_MIN, Math.min(max, w))) + 'px'; dom.classList.add('ed-photo-sized');
+        width = Math.min(max, Math.round(dom.getBoundingClientRect().width)) || startW;
+      };
       const end = () => {
         handle.removeEventListener('pointermove', move); handle.removeEventListener('pointerup', up); handle.removeEventListener('pointercancel', cancel);
         handle.removeEventListener('lostpointercapture', cancel); document.removeEventListener('keydown', key, true);
@@ -1461,7 +1478,7 @@ export async function createDocEditor({host, value = null, onChange = null, labe
     const handle = photoResizeHandle(dom, getPos, () => node);
     const src = node.attrs.src;
     const place = text => {
-      dom.className = 'ed-photo is-place ed-center'; dom.dataset.alt = node.attrs.alt;
+      dom.classList.add('ed-photo', 'is-place', 'ed-center'); dom.dataset.alt = node.attrs.alt;
       const mark = document.createElement('span'); mark.className = 'ed-photo-mark'; mark.textContent = text;
       dom.replaceChildren(mark);
       if (node.attrs.alt) { const cap = document.createElement('figcaption'); cap.className = 'ed-photo-cap'; cap.textContent = node.attrs.alt; dom.append(cap); }
@@ -1481,7 +1498,7 @@ export async function createDocEditor({host, value = null, onChange = null, labe
         const img = document.createElement('img');
         img.className = 'ed-photo-img'; img.alt = node.attrs.alt || ''; img.referrerPolicy = 'no-referrer'; img.decoding = 'async';
         img.addEventListener('error', fail, {once: true});
-        img.addEventListener('load', () => { if (!gone) { dom.className = 'ed-photo ed-center'; slotShown(dom); applyWidth(); dom.append(handle); } }, {once: true});
+        img.addEventListener('load', () => { if (!gone) { dom.classList.add('ed-photo', 'ed-center'); dom.classList.remove('is-place'); slotShown(dom); applyWidth(); dom.append(handle); } }, {once: true});
         img.src = address;
         dom.replaceChildren(img);
       }).catch(fail);
@@ -2258,7 +2275,7 @@ export async function createDocEditor({host, value = null, onChange = null, labe
     setValue(next) {
       const clean = cleanDoc(next) || emptyDoc();
       let d; try { d = pm.Node.fromJSON(schema, clean.doc); d.check(); } catch { return false; }
-      let st = pm.EditorState.create({doc: d, plugins});
+      let st = startState(d);
       if (!endsOpen(st.doc)) st = st.apply(st.tr.insert(st.doc.content.size, N.paragraph.create({style: DEFAULT_BODY})).setMeta('addToHistory', false));
       view.updateState(st); paint(); void gtaskPart?.sync(); return true;
     },

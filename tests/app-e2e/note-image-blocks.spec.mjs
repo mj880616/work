@@ -30,8 +30,11 @@ for (const [name, viewport, extra] of [['PC 1280', {width: 1280, height: 800}, {
       const g = await grip.boundingBox(), p = await photo(page, 0).boundingBox();
       expect(g.y).toBeGreaterThanOrEqual(p.y - 30);
       expect(g.y).toBeLessThanOrEqual(p.y + p.height);
+      // 폰: 손잡이는 블록 안쪽(화면 왼쪽 끝 24px 밖) — 삼성 인터넷 뒤로가기 제스처와 겹치지 않는다.
+      if (viewport.width <= 760) expect(g.x).toBeGreaterThanOrEqual(24);
       // 글 쪽을 누르면 손잡이는 (블록 모드 꺼짐이므로) 사라진다
-      if (viewport.width > 760) { await page.locator('.ed-input p').first().click(); await expect(grip).toBeHidden(); }
+      if (viewport.width > 760) { // 글 줄 왼쪽 끝을 누른다: 그림을 누른 자리에서 100px 안쪽을 0.5초 안에 또 누르면 ProseMirror가 겹눌림(더블클릭)으로 봐서 그림 선택이 풀리지 않는다(시험이 빨리 눌러서 생기는 일).
+        await page.locator('.ed-input p').first().click({position: {x: 5, y: 8}}); await expect(grip).toBeHidden(); }
     });
 
     // 표준 D6: 순서용 [위로]·[아래로] 단추는 두지 않는다 — 순서는 끌기와 손잡이 Alt+↑↓.

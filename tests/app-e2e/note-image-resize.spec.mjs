@@ -6,7 +6,7 @@ const fixture = `${appOrigin}/tests/app-e2e/ed-editor-fixture.html`;
 const pic = (id, attrs = {}) => ({type: 'image', attrs: {src: `share:${id}`, alt: '', ...attrs}});
 const docOf = (...content) => encodeURIComponent(JSON.stringify({v: 'ed1', doc: {type: 'doc', content}}));
 async function open(page, ...content) {
-  await page.goto(`${fixture}?photos=1&doc=${docOf(...content)}`);
+  await page.goto(`${fixture}?photos=1&blocks=off&doc=${docOf(...content)}`);
   await expect(page.locator('body')).toHaveAttribute('data-ready', '1');
   await page.getByRole('textbox', {name: '본문'}).click();
 }
@@ -44,7 +44,7 @@ for (const [name, viewport] of [['PC 1280', {width: 1280, height: 800}], ['폰 4
     test('손잡이를 끌면 가로가 바뀌고 문서에 width로 저장된다(글 폭을 넘지 않고, 하한이 있다)', async ({page}) => {
       await open(page, pic('a'), {type: 'paragraph', attrs: {style: 'body2'}});
       const {fig, handle} = await select(page);
-      const box = await widthOf(page.locator('.ed-input .ProseMirror'));
+      const box = await widthOf(page.locator('.ProseMirror.ed-input'));
       await dragBy(page, handle, 160);
       const w = await widthOf(fig);
       expect(w).toBeGreaterThan(100);
@@ -104,6 +104,36 @@ for (const [name, viewport] of [['PC 1280', {width: 1280, height: 800}], ['폰 4
       expect(row.content[1].attrs.width).toBeGreaterThan(0);
       expect('width' in row.content[0].attrs).toBe(false);
       expect(await widthOf(fig)).not.toBe(before);
+    });
+    test('이미 폭이 저장된 그림도 눌러 선택되고, 두 번째 조절·삭제까지 된다', async ({page}) => {
+      await open(page, pic('a', {width: 200}), {type: 'paragraph', attrs: {style: 'body2'}});
+      const {fig, handle} = await select(page);
+      expect(await widthOf(fig)).toBe(200);
+      await dragBy(page, handle, 100);
+      const w = await widthOf(fig);
+      expect(w).toBeGreaterThan(200);
+      expect((await nodes(page))[0].attrs.width).toBe(w);
+      // 선택된 채 ⠿ 손잡이도 뜬다(블록 이동·삭제)
+      await expect(page.locator('.ed-grip')).toBeVisible();
+      await page.keyboard.press('Delete');
+      expect((await nodes(page)).some(n => n.type === 'image')).toBe(false);
+    });
+
+    test('폭 없는 그림을 칸보다 크게 끌어도 저장 폭 = 화면 폭 ≤ 칸 폭', async ({page}) => {
+      await open(page, pic('a'), {type: 'paragraph', attrs: {style: 'body2'}});
+      const {fig, handle} = await select(page);
+      await dragBy(page, handle, 3000);
+      const w = await widthOf(fig), saved = (await nodes(page))[0].attrs.width;
+      const inner = await page.locator('.ProseMirror.ed-input').evaluate(el => { const c = getComputedStyle(el); return Math.floor(el.clientWidth - parseFloat(c.paddingLeft) - parseFloat(c.paddingRight)); });
+      expect(saved).toBe(w);
+      expect(saved).toBeLessThanOrEqual(inner);
+    });
+
+    test('나란히 안의 그림 폭은 편집 화면·읽기 화면에 같게 나온다', async ({page}) => {
+      await open(page, {type: 'photo_row', content: [pic('a'), pic('b', {width: 150})]}, {type: 'paragraph', attrs: {style: 'body2'}});
+      await expect(figs(page).nth(1).locator('img.ed-photo-img')).toBeVisible();
+      expect(await widthOf(figs(page).nth(1))).toBe(150);
+      expect(await page.evaluate(() => window.renderOut())).toContain('width: 150px');
     });
   });
 }
