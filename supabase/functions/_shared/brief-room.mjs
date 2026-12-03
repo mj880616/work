@@ -352,3 +352,79 @@ export function mergeInput({ title, scope, notes, candidates }) {
 
 /** 진행 단계 수: 조각 수 + 합치기 1. */
 export const stepTotal = chunks => Math.min(chunks, BRIEF_MAX_CHUNKS) + 1;
+
+// --- SUMMARY-자료요약노트 ④: AI 결과를 노트 글(마크다운)로 ------------------------------------------------------
+// 자료 요약 노트의 글은 AI가 쓴 자유 마크다운을 그대로 넣지 않는다. 이미 검증·정리를 거친 v3(gist·sections·quotes)에서 서버가 직접 만든다.
+// 글 속 마크다운 기호는 이스케이프하고 링크·이미지·HTML·주소 자동 링크를 만들지 않는다(자료 글에 숨은 지시가 외부 주소 요청으로 이어지지 않게, 설계 5-2).
+// noteSig는 app/summary-note-model.mjs와 똑같은 값을 내야 한다(tests/summary-ai-note.test.mjs가 두 곳을 맞대 본다).
+export const SUMMARY_FOLDER_NAME = '자료 요약';
+export const SUMMARY_NOTE_TEXT_MAX = 100000;      // app_notes.raw_text(kind='note') 상한
+export const SUMMARY_NOTE_TITLE_MAX = 200;        // app_notes_title_check
+export const SUMMARY_NAME_MAX = 120;
+const NOTE_PARTIAL_LINE = '파일 앞부분만 읽고 만든 요약이에요';
+const NOTE_OURS_TAG = '우리 관련';
+
+export function noteSig(text) {
+  const s = String(text ?? '').replace(/\r\n?/g, '\n').trim();
+  let h1 = 0xdeadbeef, h2 = 0x41c6ce57;
+  for (let i = 0; i < s.length; i++) {
+    const c = s.charCodeAt(i);
+    h1 = Math.imul(h1 ^ c, 2654435761); h2 = Math.imul(h2 ^ c, 1597334677);
+  }
+  h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+  h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+  return (h2 >>> 0).toString(16).padStart(8, '0') + (h1 >>> 0).toString(16).padStart(8, '0').slice(2);
+}
+
+const oneLineText = (v, max) => [...String(v ?? '').replace(/[\u0000-\u001f\u007f​-‏‪-‮⁦-⁩﻿]+/g, ' ').replace(/\s+/g, ' ').trim()].slice(0, max).join('').trim();
+
+/** 한 줄 글 → 마크다운 기호가 뜻을 갖지 않는 글. 줄 앞머리(제목·목록·인용·표 표시)와 주소 모양도 막는다. */
+export function mdEscape(value) {
+  let s = oneLineText(value, 4000);
+  s = s.replace(/[\\`*_{}\[\]()<>|~&!$^]/g, m => `\\${m}`);
+  s = s.replace(/:\/\//g, ':\\/\\/').replace(/\bwww\./gi, m => `${m.slice(0, 3)}\\.`);
+  s = s.replace(/^(\s*)([#+\-=>:]|\d+[.)])/, (_, sp, head) => `${sp}${/^\d/.test(head) ? head.replace(/([.)])$/, '\\$1') : `\\${head}`}`);
+  return s;
+}
+const pageTail = p => (Number.isInteger(p) && p > 0 ? ` · ${p}쪽` : '');
+
+/**
+ * 검증을 마친 v3 브리핑(verifyBrief 결과) → 요약 노트 글. 글은 SUMMARY_NOTE_TEXT_MAX자 안에서 자른다(문단 단위).
+ * 줄 모양: 요지 문단 · '## 소제목' + '- 항목 (우리 관련) · 12쪽' · '## 원문 인용' + '> “문장”' + '— 발언자 · 12쪽 · 소제목'.
+ * @returns {string} 비어 있으면 '' (부르는 쪽이 노트를 만들지 않는다)
+ */
+export function briefNoteText(brief) {
+  const b = brief && typeof brief === 'object' ? brief : {};
+  const out = [];
+  if (b.partial === 'preview') out.push(`_${NOTE_PARTIAL_LINE}_`);
+  const gist = (Array.isArray(b.gist) ? b.gist : []).map(mdEscape).filter(Boolean);
+  if (gist.length) out.push(`## 요지\n\n${gist.join('\n\n')}`);
+  for (const sec of Array.isArray(b.sections) ? b.sections : []) {
+    const lines = (Array.isArray(sec?.items) ? sec.items : []).filter(it => it && typeof it.text === 'string' && mdEscape(it.text))
+      .map(it => `- ${mdEscape(it.text)}${it.ours === true ? ` (${NOTE_OURS_TAG})` : ''}${pageTail(it.page)}`);
+    if (!lines.length) continue;
+    const title = mdEscape(sec?.title);
+    out.push(title ? `## ${title}\n\n${lines.join('\n')}` : lines.join('\n'));
+  }
+  const quotes = (Array.isArray(b.quotes) ? b.quotes : []).filter(q => q && typeof q.text === 'string' && mdEscape(q.text)).map(q => {
+    const lines = String(q.text).split(/\r?\n/).map(l => mdEscape(l)).filter(Boolean);
+    lines[0] = `“${lines[0]}`; lines[lines.length - 1] += '”';
+    const tail = [mdEscape(q.speaker), Number.isInteger(q.page) && q.page > 0 ? `${q.page}쪽` : '', mdEscape(q.heading)].filter(Boolean).join(' · ');
+    return `${lines.map(l => `> ${l}`).join('\n>\n')}${tail ? `\n\n— ${tail}` : ''}`;
+  });
+  if (quotes.length) out.push(`## 원문 인용\n\n${quotes.join('\n\n')}`);
+  let text = '';
+  for (const part of out) {
+    const next = text ? `${text}\n\n${part}` : part;
+    if ([...next].length > SUMMARY_NOTE_TEXT_MAX) break;
+    text = next;
+  }
+  return text;
+}
+
+/** 새 요약 노트 제목: '자료 요약 · 원문 이름'(한 줄, 200자 이하). 이름은 글자 그대로(제목은 마크다운이 아님). */
+export function summaryNoteTitle(name) {
+  const n = oneLineText(name, SUMMARY_NAME_MAX);
+  return n ? [...`${SUMMARY_FOLDER_NAME} · ${n}`].slice(0, SUMMARY_NOTE_TITLE_MAX).join('') : SUMMARY_FOLDER_NAME;
+}
+export const summaryNameCopy = name => oneLineText(name, SUMMARY_NAME_MAX);

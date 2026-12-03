@@ -38,7 +38,8 @@ function fakeDb() {
     }
     throw new Error(method);
   };
-  return { db, rows, calls };
+  const notes = [];
+  return { db, rows, calls, notes };
 }
 
 function aiFake({ invent = false } = {}) {
@@ -64,7 +65,7 @@ const base = (over = {}) => {
   const f = fakeDb(); const a = aiFake(over);
   let t = 1_700_000_000_000;
   const runner = r.createBriefRunner({
-    db: f.db, ai: a.ai, now: () => (t += 1000),
+    db: f.db, ai: a.ai, now: () => (t += 1000), writeNote: async (row, brief) => { f.notes.push(brief); },
     extract: async () => ({ text: over.text ?? SOURCE, reason: 'ok' }),
     capCheck: async () => over.cap ?? { ok: true },
     scope: async () => ({ orgs: ['예시 가지부'], areas: ['사업영역 A'] }),
@@ -81,9 +82,10 @@ test('start → run: read, chunks, merge; quote verified, page from server, text
   assert.equal(await runner.run(row.id, doc), 'done');
   const saved = f.rows[0];
   assert.equal(saved.status, 'done'); assert.equal(saved.page_count, 30); assert.equal(saved.source_text, null);
-  assert.equal(saved.brief.lead, '인건비 배점이 늘어남.');
-  assert.equal(saved.brief.quotes.length, 1, 'invented quote never became a candidate');
-  assert.equal(saved.brief.quotes[0].text, QUOTE); assert.equal(saved.brief.quotes[0].page, 12);
+  const nb = f.notes[0]; assert.equal(saved.brief, null, 'AI 결과는 노트로 갔고 작업 표 brief는 비었다');
+  assert.equal(nb.lead, '인건비 배점이 늘어남.');
+  assert.equal(nb.quotes.length, 1, 'invented quote never became a candidate');
+  assert.equal(nb.quotes[0].text, QUOTE); assert.equal(nb.quotes[0].page, 12);
   assert.equal(a.seen.filter(x => x === 'brief_chunk').length, saved.step_total - 1);
   assert.equal(a.seen.at(-1), 'brief_merge');
   assert.equal(saved.lease_until, null);
@@ -101,7 +103,7 @@ test('monthly cap: start refused; cap hit mid-way → failed ai_monthly_cap', as
   await assert.rejects(capped.runner.start({ userId: USER, doc }), e => e.status === 429 && e.code === 'ai_monthly_cap');
   assert.equal(capped.f.rows.length, 0);
   let calls = 0; const f = fakeDb(); const a = aiFake();
-  const runner = r.createBriefRunner({ db: f.db, ai: a.ai, now: Date.now, extract: async () => ({ text: SOURCE }), scope: async () => ({ orgs: [], areas: [] }),
+  const runner = r.createBriefRunner({ writeNote: async (row, brief) => { f.notes.push(brief); }, db: f.db, ai: a.ai, now: Date.now, extract: async () => ({ text: SOURCE }), scope: async () => ({ orgs: [], areas: [] }),
     capCheck: async () => (++calls <= 2 ? { ok: true } : { ok: false, status: 429, code: 'ai_monthly_cap' }) });
   const { row } = await runner.start({ userId: USER, doc });
   assert.equal(await runner.run(row.id, doc), 'failed');
@@ -122,7 +124,7 @@ test('budget: pauses with lease released, next run continues; busy while leased'
 
 test('AI busy → pause (not failed); too many tries → failed', async () => {
   const f = fakeDb();
-  const runner = r.createBriefRunner({ db: f.db, ai: async () => ({ ok: false, code: 'ai_busy' }), now: Date.now, extract: async () => ({ text: SOURCE }),
+  const runner = r.createBriefRunner({ writeNote: async () => {}, db: f.db, ai: async () => ({ ok: false, code: 'ai_busy' }), now: Date.now, extract: async () => ({ text: SOURCE }),
     capCheck: async () => ({ ok: true }), scope: async () => ({ orgs: [], areas: [] }) });
   const { row } = await runner.start({ userId: USER, doc });
   assert.equal(await runner.run(row.id, doc), 'paused');
@@ -144,6 +146,7 @@ test('isStalled', () => {
 const scoped = (scope, aiOver = {}) => {
   const f = fakeDb(); const inputs = []; const instr = [];
   const runner = r.createBriefRunner({
+    writeNote: async (row, brief) => { f.notes.push(brief); },
     db: f.db, now: Date.now, extract: async () => ({ text: SOURCE }), capCheck: async () => ({ ok: true }), scope,
     ai: async (name, instructions, input) => {
       inputs.push({ name, input }); instr.push(instructions);
@@ -163,7 +166,7 @@ test('S67-50 scope: 등록한 담당 대상·프로젝트는 합치기 입력에
     if (name === 'brief_merge') { assert.match(input, /내가 등록한 담당 대상: 예시 거래처/); assert.match(input, /내가 등록한 프로젝트: 예시 프로젝트/); }
     else assert.doesNotMatch(input, /내가 등록한/);
   }
-  const b = f.rows[0].brief;
+  const b = f.notes[0];
   assert.equal(b.v, 3);
   assert.deepEqual(b.gist, ['요지 한 줄.']);
   assert.deepEqual(b.sections, [{ title: '', items: [
@@ -179,7 +182,7 @@ test('S67-50 scope: 등록한 담당이 없으면 우리 관련 표시 없음, �
   const { row } = await runner.start({ userId: USER, doc });
   assert.equal(await runner.run(row.id, doc), 'done');
   assert.ok(inputs.filter(i => i.name === 'brief_merge').every(i => i.input.includes('내가 등록한 담당: 없음')));
-  assert.ok(f.rows[0].brief.sections.flatMap(s => s.items).every(it => !it.ours));
+  assert.ok(f.notes[0].sections.flatMap(s => s.items).every(it => !it.ours));
 });
 
 test('S67-50 scope: 목록을 못 읽으면 우리 관련 표시 없음', async () => {
@@ -187,7 +190,7 @@ test('S67-50 scope: 목록을 못 읽으면 우리 관련 표시 없음', async 
   const { row } = await runner.start({ userId: USER, doc });
   assert.equal(await runner.run(row.id, doc), 'done');
   assert.ok(inputs.filter(i => i.name === 'brief_merge').every(i => i.input.includes('확인하지 못함')));
-  assert.ok(f.rows[0].brief.sections.flatMap(s => s.items).every(it => !it.ours));
+  assert.ok(f.notes[0].sections.flatMap(s => s.items).every(it => !it.ours));
 });
 
 test('S67-50 prompt: 노동조합·조합원·업종 고정 문구 없음, 목록 밖 전제 금지 규칙 있음', async () => {
@@ -204,6 +207,7 @@ const PRESS = ['보도자료\n예시부, 예시 제도 개편안 발표\n예시�
 const kindRun = async (source, answer) => {
   const f = fakeDb(); const sent = [];
   const runner = r.createBriefRunner({
+    writeNote: async (row, brief) => { f.notes.push(brief); },
     db: f.db, now: Date.now, extract: async () => ({ text: source }), capCheck: async () => ({ ok: true }), scope: async () => ({ orgs: [], areas: [] }),
     ai: async (name, instructions, input, schema) => {
       sent.push({ name, instructions, schema });
@@ -213,7 +217,7 @@ const kindRun = async (source, answer) => {
   });
   const { row } = await runner.start({ userId: USER, doc });
   assert.equal(await runner.run(row.id, doc), 'done');
-  return { brief: f.rows[0].brief, sent };
+  return { brief: f.notes[0], sent };
 };
 test('S68-56 회의록·보도자료: 자료 짜임대로 정한 소제목이 그대로, 고정 칸 없음, 발언자는 문장 안', async () => {
   const minutes = await kindRun(MINUTES, { gist: ['국토교통부 철도국장이 연내 운영 기준 마련을 약속함'], sections: [

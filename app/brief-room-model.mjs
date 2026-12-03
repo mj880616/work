@@ -1,12 +1,9 @@
 // BRIEF-브리핑룸 ③ 화면 모델(설계 docs/design/brief-room.md 6절, 시안 docs/design/mockups/brief-room.html). DOM·네트워크 없음.
-// SUMMARY-자료요약노트 ③: 화면(brief-room.js)은 없어졌다. 진행·실패 줄 글자(rowState·errorLine·partialLine)는 ④(AI가 요약 노트를 만드는 길)가 다시 쓰므로 남기고, 쓰이지 않는 부분은 ④에서 정리한다.
-import { shortListDate } from './short-date.mjs';
-export const BRIEF_FOLDER = '브리핑 요청함';
+// SUMMARY-자료요약노트 ③: 화면(brief-room.js)은 없어졌다. ④: 쓰이지 않던 부분(목록·고르기·삭제·원문 주소·다시 만들기 단추 글자)은 정리했고,
+// 남은 것은 AI 요약 작업의 진행·실패 줄 글자(rowState·errorLine·makingLine)와 [노트로 보관]·밑줄 출처 모양(archiveNote·briefSource)이다. 결과는 이제 노트로 가서 작업 표 brief는 비어 있다.
 export const BRIEF_POLL_MS = 4000;
 export const BRIEF_STALE_MS = 30 * 1000;   // 서버 brief-run.mjs BRIEF_STALE_MS와 같은 값
-export const BRIEF_SELECT = 'id,document_id,status,stage,step_no,step_total,page_count,brief,error_code,created_at,updated_at,finished_at,lease_until';
-// S70-27: 손으로 고친 한 장(DB 20261125143000). 적용 전(칸 없음 400)이면 화면이 BRIEF_SELECT로 다시 읽고 [고치기]만 끈다.
-export const BRIEF_SELECT_EDIT = `${BRIEF_SELECT},edited,edited_at`;
+export const BRIEF_SELECT = 'id,document_id,status,stage,step_no,step_total,page_count,error_code,created_at,updated_at,finished_at,lease_until';
 const ERRORS = Object.freeze({
   no_text: '글자를 읽을 수 없는 파일이에요',
   unsupported: '요약할 수 없는 형식이에요',
@@ -16,6 +13,7 @@ const ERRORS = Object.freeze({
   ai_not_configured: 'AI 설정을 확인하지 못했어요',
   locked: '암호가 걸린 파일이라 읽을 수 없어요',
   read_failed: '파일을 끝까지 읽지 못했어요',
+  note_failed: '요약 노트를 만들지 못했어요',
 });
 export const errorLine = code => ERRORS[code] || '요약을 만들지 못했어요';
 
@@ -40,10 +38,6 @@ export function isStalled(row, nowMs) {
   return lease <= nowMs && nowMs - upd >= BRIEF_STALE_MS;
 }
 
-// S68-44(명진 11/23 11:42·11:45): 다 된 줄의 날짜가 '11/20'이면 '만드는 중 17/22' 진행 칸 수와 같은 자리·같은 모양이라 멈춘 진행으로 읽혔다.
-// 날짜는 노트 목록과 같은 공용 표기(short-date.mjs: 올해 '11.20', 다른 해 '25.11.20', 서울 시간)로 쓴다. 진행 'n/m'은 그대로.
-export const doneDate = (iso, now = new Date()) => (iso ? shortListDate(iso, now) : '');
-
 /**
  * 목록 한 줄의 상태. row = 그 자료의 가장 최근 브리핑 행(없으면 null).
  * @returns {{kind:'start'|'making'|'done'|'failed', text:string, date:string}}
@@ -56,54 +50,22 @@ export function rowState(row, now = new Date()) {
     const word = row.stage === 'read' ? '파일 읽기' : '만드는 중';
     return { kind: 'making', text: t ? `${word} ${Math.min(n, t)}/${t}` : '만드는 중', date: '' };
   }
-  // S70-27: 손으로 고친 한 장(edited)이 있으면 그 요지(brief-edit-model.mjs shownBrief와 같은 규칙).
-  const shown = row.edited && typeof row.edited === 'object' && !Array.isArray(row.edited) ? row.edited : row.brief;
-  if (row.status === 'done' && row.brief && shown && typeof shown.lead === 'string') return { kind: 'done', text: shown.lead, date: doneDate(row.finished_at || row.updated_at, now) };
+  if (row.status === 'done') return { kind: 'done', text: '', date: '' };   // 결과는 노트로 갔다
   return { kind: 'failed', text: errorLine(row.error_code), date: '' };
 }
 
 // S67-37: 본문을 못 읽어 미리보기 글자(파일 앞부분)만으로 만든 브리핑이면 결과 위에 한 줄.
 export const PARTIAL_LINE = '파일 앞부분만 읽고 만든 요약이에요';
 export const partialLine = brief => (brief && brief.partial === 'preview' ? PARTIAL_LINE : '');
-// 줄 ⋯ [다시 만들기]: 못 만든 줄만(같은 [브리핑 받기] 길 brief-start로 새 작업을 만든다).
-export const RETRY_LABEL = '다시 만들기';
-export const canRetry = row => !!row && row.status === 'failed';
-
-/** 자료마다 가장 최근 브리핑 행 하나. rows는 created_at 내림차순. */
-export function latestByDocument(rows) {
-  const out = new Map();
-  for (const r of Array.isArray(rows) ? rows : []) if (r && typeof r.document_id === 'string' && !out.has(r.document_id)) out.set(r.document_id, r);
-  return out;
-}
-
-/**
- * 목록: 브리핑 요청함 폴더 자료 + 브리핑이 있는 자료(다른 폴더에서 받은 것). 최근 것 먼저(브리핑 시각 또는 자료 시각).
- * @param {{docs: any[], folderIds: Set<string>, briefs: Map<string, any>}} p
- */
-export function listRows({ docs, folderIds, briefs }) {
-  const rows = [];
-  for (const d of Array.isArray(docs) ? docs : []) {
-    if (!d || typeof d.id !== 'string') continue;
-    const b = briefs.get(d.id) || null;
-    if (!folderIds.has(d.id) && !b) continue;
-    rows.push({ doc: d, brief: b, state: rowState(b), at: Date.parse(b?.created_at || d.created_at || '') || 0 });
-  }
-  return rows.sort((a, b) => b.at - a.at);
-}
-
 // S68-56(명진 11/23 15:06·15:12 "챙길 일에 집착하지 마 / 미리 정해 놓은 칸에 우겨넣지 말고 걍 요약"):
 // 보기 = 요지 1~3줄(옅은 띠) → AI가 자료 짜임대로 정한 소제목별 항목(앞 SHOW_N개 소제목만 펼침, 나머지 접힘) → 원문 인용(접힘).
 // 칸 이름(챙길 일·우리 조직 관련·대응할 것)은 화면이 정하지 않는다. '우리 관련'은 항목 옆 작은 표시만(서버가 확실할 때만 남김).
-export const SHOW_N = 3;
 export const GIST_TITLE = '요지';
 export const QUOTES_TITLE = '원문 인용';
 export const OURS_TAG = '우리 관련';
-export const moreLabel = n => `+ ${n}개 더 보기`;
 const strs = v => (Array.isArray(v) ? v.filter(s => typeof s === 'string' && s.trim()).map(s => s.trim()) : []);
 const str = v => (typeof v === 'string' ? v.trim() : '');
 const pageOf = p => (Number.isInteger(p) && p > 0 ? p : null);
-/** 앞 SHOW_N개와 나머지. */
-export const splitShown = (items, n = SHOW_N) => ({ shown: items.slice(0, n), rest: items.slice(n) });
 
 // 옛 형식 칸 → 소제목. 옛 칸 이름을 그대로 쓰되(v1 화면 이름의 짧은 꼴), '챙길 일'처럼 해석을 붙이지 않는다.
 const LEGACY_TITLES = Object.freeze({ touches: '닿는 것', orgs: '닿는 것', todos: '할 일·기한·숫자', conflicts: '부딪히는 대목', counters: '부딪히는 대목' });
@@ -140,125 +102,11 @@ export function briefView(brief) {
   return { gist, sections, quotes, legacy };
 }
 
-const DRIVE_ID = /^[A-Za-z0-9_-]{10,200}$/;
-/** 원문 열기 주소. 쪽을 알면 PDF 미리 보기 쪽 표시(#page=n)를 붙인다([추정] Drive 미리 보기가 이 표시를 따르는지는 실기기 확인). */
-export function sourceUrl(doc, page = null) {
-  const id = String(doc?.file_id || '');
-  const base = DRIVE_ID.test(id) ? `https://drive.google.com/file/d/${encodeURIComponent(id)}/view` : (/^https:\/\/(drive|docs)\.google\.com\//.test(String(doc?.drive_url || '')) ? String(doc.drive_url) : '');
-  if (!base) return '';
-  return page && fileBadge(doc?.file_name, doc?.mime_type) === 'PDF' ? `${base}#page=${page}` : base;
-}
-
 /** 시작 응답 오류 코드 → 한 줄. */
 export function startError(code) {
   if (code === 'ai_monthly_cap') return '이번 달 AI 사용 한도를 다 썼어요. 다음 달 1일에 다시 쓸 수 있어요.';
   if (code === 'not_found') return '자료를 찾을 수 없어요';
   return '요약을 시작하지 못했어요. 잠시 뒤 다시 눌러 주세요.';
-}
-
-// BRIEF-브리핑룸삭제(S63-08, 명진 확정 11/16 10:55): 줄 ⋯·여러 개 선택에서 두 가지 삭제를 고른다.
-// brief = 브리핑 결과만 삭제(자료는 자료실에 그대로, '브리핑 요청함' 폴더에 있었으면 폴더 밖으로), doc = 자료까지 삭제(자료실 삭제와 같은 길, Drive 휴지통).
-export const DELETE_KINDS = Object.freeze({ brief: '요약만 삭제', doc: '자료까지 삭제' });
-export function deleteConfirm(kind, n, name = '', { keep = 0 } = {}) {
-  const what = n > 1 ? `${n}개` : `“${String(name || '이름 없는 자료')}”`;
-  // 밀기 [삭제]: 브리핑과 자료를 함께 삭제한다. 자료실에 이미 있던 자료(keep)는 자료를 남기고 브리핑만 삭제한다.
-  if (kind === 'auto') {
-    if (keep >= n) return { text: `${what} 요약을 삭제할까요?`, note: '업무 자료에 있던 자료라 자료는 삭제하지 않고 그대로 남아요.', ok: '삭제', danger: true };
-    return { text: `${what} 요약과 자료를 삭제할까요?`, note: keep ? `업무 자료에 있던 자료 ${keep}개는 삭제하지 않아요. 나머지는 업무 자료에서도 빠지고 Drive 파일은 휴지통으로 옮겨요(30일 뒤 사라짐).` : '업무 자료에서도 빠지고 Drive 파일은 휴지통으로 옮겨요(30일 뒤 사라짐).', ok: '삭제', danger: true };
-  }
-  if (kind === 'doc') return { text: `${what} 자료까지 삭제할까요?`, note: '업무 자료에서도 빠지고 Drive 파일은 휴지통으로 옮겨요(30일 뒤 사라짐).', ok: '삭제', danger: true };
-  return { text: `${what} 요약만 삭제할까요?`, note: '자료는 업무 자료에 그대로 남아요. 만드는 중이면 멈춰요.', ok: '삭제', danger: true };
-}
-export function deleteResult(kind, { done = 0, failed = 0, skipped = 0 } = {}) {
-  const bad = failed + skipped, what = kind === 'doc' ? '자료를' : '요약을';
-  if (!bad) return { text: done > 1 ? `${done}개 ${what} 삭제했어요` : `${what} 삭제했어요`, error: false };
-  return { text: done ? `${done}개는 삭제했고 ${bad}개는 삭제하지 못했어요` : `${what} 삭제하지 못했어요`, error: true };
-}
-
-// BRIEF-자료실에서고르기(S64-10, 명진 11/17 09:31 "브리핑룸 이미 자료실에 있는 파일도 가능하게"):
-// 브리핑 룸 [자료실에서 고르기] 창(공용 고르기 창 library-move-picker.js, 여러 개 고르기)에 보일 줄.
-// 찾는 말이 없으면 최근 자료 PICK_RECENT개, 있으면 이름(제목·파일 이름)에 낱말이 모두 든 자료 PICK_FOUND개까지.
-// 이미 브리핑 룸 목록에 있는 자료는 흐리게 '이미 있음'(고를 수 없음).
-export const PICK_RECENT = 50, PICK_FOUND = 100, PICK_FOLDER = 200;
-export const PICK_SECTIONS = Object.freeze({ all: '최근 자료', found: '찾은 자료' });
-// S67-41(명진 11/20 18:10 "폴더도 보여야할 것같고 먼가 찾기쉽게"): 찾기 칸 아래 [최근]·[폴더] 두 보기.
-export const PICK_VIEWS = Object.freeze([{ id: 'recent', label: '최근' }, { id: 'folder', label: '폴더' }]);
-const IMAGE = /^(jpe?g|png|gif|webp|heic|heif|bmp)$/i;
-/** 줄 앞 형식 꼬리표: 사진은 '사진', 나머지는 fileBadge(PDF·HWP·DOC…). */
-export function pickKind(doc) {
-  const e = (String(doc?.file_name || '').match(EXT)?.[1] || '');
-  if (IMAGE.test(e) || /^image\//.test(String(doc?.mime_type || ''))) return '사진';
-  return fileBadge(doc?.file_name, doc?.mime_type);
-}
-/** 올린 날짜 'M/D'(올해가 아니면 'YY.M/D'). now는 시험용. */
-export function pickDate(iso, now = new Date()) {
-  const t = Date.parse(iso || '');
-  if (!Number.isFinite(t)) return '';
-  const d = new Date(t + 9 * 3600000), y = new Date(now.getTime() + 9 * 3600000).getUTCFullYear();
-  const md = `${d.getUTCMonth() + 1}/${d.getUTCDate()}`;
-  return d.getUTCFullYear() === y ? md : `${String(d.getUTCFullYear()).slice(2)}.${md}`;
-}
-// 숫자뿐인 사진 이름(카메라·메신저가 붙인 이름: 20261105_123456.jpg, IMG_1234.jpg, KakaoTalk_2026…)은 '사진 · 날짜'로 보인다.
-const CAMERA = /^(img|dsc|dscn|pxl|photo|screenshot|kakaotalk|mvimg)?[\s_\-.]*[\d\s_\-.()]+$/i;
-/** 줄 이름 한 줄: 제목 → 파일 이름(확장자 뺌). 숫자뿐인 사진 이름은 '사진 · 날짜'. */
-export function pickName(doc, now = new Date()) {
-  const clean = v => String(v || '').replace(/\s+/g, ' ').trim();
-  const file = clean(doc?.file_name), title = clean(doc?.title);
-  // 제목이 파일 이름 그대로면(올릴 때 붙은 이름) 확장자를 뺀다. 사람이 쓴 제목은 그대로(예: '보고서 v1.2').
-  const base = title && title !== file ? title : file.replace(EXT, '').trim();
-  if (pickKind(doc) === '사진' && (!base || CAMERA.test(base))) { const day = pickDate(doc?.created_at, now); return day ? `사진 · ${day}` : '사진'; }
-  return base || '이름 없는 자료';
-}
-const docRow = (d, inRoom, now) => {
-  const here = inRoom.has(d.id), n = pickName(d, now);
-  return { id: d.id, name: n, label: n, depth: 0, enabled: !here, current: here, kind: pickKind(d), meta: pickDate(d.created_at, now) };
-};
-const matcher = query => {
-  const words = String(query || '').toLowerCase().split(/\s+/).filter(Boolean);
-  return words.length ? d => { const hay = `${d.title || ''} ${d.file_name || ''} ${pickName(d)}`.toLowerCase(); return words.every(w => hay.includes(w)); } : null;
-};
-/**
- * 고르기 창 줄. view 'recent'(기본): 찾는 말 없으면 최근 자료 PICK_RECENT개, 있으면 낱말이 모두 든 자료 PICK_FOUND개.
- * view 'folder': 찾는 말이 있으면 'recent'와 같은 찾기. 없으면 지금 폴더(folder, null = 맨 위)의 하위 폴더(들어가는 줄) → 그 폴더의 자료.
- * 맨 위에서는 폴더 밖 자료도 보인다. 폴더 순서는 자료실 나무와 같은 규칙(folderSiblings).
- * 이미 브리핑 룸 목록에 있는 자료는 흐리게 '이미 있음'(고를 수 없음).
- */
-export function libraryPickRows({ docs, inRoom = new Set(), query = '', view = 'recent', folder = null, folders = [], itemFolder = new Map(), siblings = null, now = new Date() }) {
-  const list = (Array.isArray(docs) ? docs : []).filter(d => d && typeof d.id === 'string');
-  const match = matcher(query);
-  if (view !== 'folder' || match) {
-    const all = [];
-    for (const d of list) {
-      if (match && !match(d)) continue;
-      if (all.length >= (match ? PICK_FOUND : PICK_RECENT)) break;
-      all.push(docRow(d, inRoom, now));
-    }
-    return { recent: [], all, total: list.length };
-  }
-  const byId = new Map((folders || []).map(f => [f.id, f]));
-  const here = folder && byId.has(folder) ? byId.get(folder) : null;
-  const kids = typeof siblings === 'function' ? siblings(folders, here?.id || null) : (folders || []).filter(f => (f.parent_id || null) === (here?.id || null));
-  const count = new Map();
-  for (const [, f] of itemFolder) count.set(f, (count.get(f) || 0) + 1);
-  const rows = [];
-  if (here) { const up = here.parent_id && byId.has(here.parent_id) ? byId.get(here.parent_id) : null; rows.push({ nav: up?.id || '', back: true, name: up ? up.name : '업무 자료 맨 위', label: up ? up.name : '업무 자료 맨 위' }); }
-  for (const f of kids) rows.push({ nav: f.id, id: f.id, name: f.name || '이름 없는 폴더', label: f.name || '이름 없는 폴더', color: f.color, meta: count.get(f.id) ? `${count.get(f.id)}` : '' });
-  let shown = 0;
-  for (const d of list) {
-    if ((itemFolder.get(d.id) || null) !== (here?.id || null)) continue;
-    if (shown++ >= PICK_FOLDER) break;
-    rows.push(docRow(d, inRoom, now));
-  }
-  return { recent: [], all: rows, total: list.length, allLabel: here ? here.name || '이름 없는 폴더' : '업무 자료' };
-}
-/** 넣은 뒤 한 줄. added = 폴더에 넣은 수, kept = 다른 폴더에 있어 그대로 두고 목록에만 보인 수, failed = 못 넣은 수. */
-export function pickResult({ added = 0, kept = 0, failed = 0 } = {}) {
-  const n = added + kept;
-  if (!n) return { text: '자료를 넣지 못했어요. 잠시 뒤 다시 해 주세요.', error: true };
-  const parts = [`${n}개 넣었어요`];
-  if (kept) parts.push(`${kept}개는 원래 폴더에 그대로 두었어요(요약을 받으면 계속 보여요)`);
-  if (failed) parts.push(`${failed}개는 넣지 못했어요`);
-  return { text: parts.join(' · '), error: failed > 0 };
 }
 
 // S69-86 BRIEF-밑줄노트(명진 11/25 00:50 "브리핑 밑줄 저장, 답글 달기(노트에 메모로 저장), 보관(노트로 보관) … 브리핑룸에서 없애도 파생 저장은 남기게").
@@ -303,3 +151,7 @@ export function archiveNote({ doc, row, marks = [] } = {}) {
   if (hl.length) out.push(`## 밑줄 ${hl.length}\n\n${hl.map(h => `${quoteLines(h.quote)}${h.memo ? `\n\n메모: ${String(h.memo).trim()}` : ''}`).join('\n\n')}`);
   return { title: `${BRIEF_MEDIA} · ${name}`.slice(0, 80), raw_text: out.join('\n\n') };
 }
+
+// ④: 자료 줄·'자료 요약' 폴더 맨 위의 '만드는 중 n건' 한 줄(끝나면 노트가 목록에 생기고 줄은 사라짐). 0건이면 줄 없음.
+export const makingLine = n => (Number.isInteger(n) && n > 0 ? `요약 만드는 중 ${n}건` : '');
+export const countMaking = rows => (Array.isArray(rows) ? rows : []).filter(r => r && (r.status === 'queued' || r.status === 'running')).length;

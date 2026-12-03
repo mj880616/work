@@ -479,7 +479,7 @@ function showKind(next,{openId=null,folder=null,summary=false,address='replace'}
   if(memo)renderList();
   paintNavKind();
   if(address&&window.KPTURouter?.current==='basket')window.KPTURouter.setSub?.('basket',paneSub(),{replace:address==='replace'});
-  if(!memo)noteDocs.show({openId,folder,summary});
+  if(!memo)noteDocs.show({openId,folder,summary});if(!memo)void import('./summary-ai-start.js').then(m=>m.resumeSummaryJobs()).catch(()=>{}); // SUMMARY-자료요약노트 ④: 만드는 중인 요약이 있으면 '요약 만드는 중 n건' 줄
 }
 // UI-업데이트목록메뉴: a list row's menu item. 수정 opens the detail in edit mode; 연결하기·할 일 만들기 open the detail with that
 // panel already open (the detail's own button path); 노트로 옮기기 asks once (the row's text is not on screen), then runs the

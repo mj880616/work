@@ -241,6 +241,7 @@ on:
       - 'tests/brief-run.test.mjs'
       - 'tests/summary-note-model.test.mjs'
       - 'tests/summary-menu-route.test.mjs'
+      - 'tests/summary-ai-note.test.mjs'
       - 'tests/brief-to-summary-notes-sql.test.mjs'
       - 'tests/brief-marks-model.test.mjs'
       - 'tests/brief-read-slices.test.mjs'
@@ -583,6 +584,7 @@ on:
       - 'tests/brief-run.test.mjs'
       - 'tests/summary-note-model.test.mjs'
       - 'tests/summary-menu-route.test.mjs'
+      - 'tests/summary-ai-note.test.mjs'
       - 'tests/brief-to-summary-notes-sql.test.mjs'
       - 'tests/brief-marks-model.test.mjs'
       - 'tests/brief-read-slices.test.mjs'
@@ -1016,6 +1018,9 @@ jobs:
 
       - name: BRIEF-브리핑룸 시험(조각 나누기·원문 대조·단계 실행기)
         run: node --test tests/brief-room-model.test.mjs tests/brief-run.test.mjs tests/brief-read-slices.test.mjs tests/brief-marks-model.test.mjs
+
+      - name: SUMMARY-자료요약노트 ④ AI 요약이 노트로(마크다운 이스케이프·주입 예문·sig·작업공간·by user 보호·다시 만들기 묻기)
+        run: node --test tests/summary-ai-note.test.mjs
 
       - name: SUMMARY-자료요약노트 ① 요약 노트 모양·폴더·원문 줄·고정 쓰기
         run: node --test tests/summary-note-model.test.mjs
