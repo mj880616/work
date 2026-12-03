@@ -328,6 +328,13 @@ for(const viewport of [
       await clickView(page,view);
       const overflow=await page.evaluate(()=>document.documentElement.scrollWidth-document.documentElement.clientWidth);
       expect(overflow,view).toBeLessThanOrEqual(1);
+      // 사업영역 관리는 화면 위에 뜨는 창이다. 창이 다 뜬 것을 보고(늦게 열려 다음 탭 누르기를 가리던 간헐 실패), 사람처럼 [✕]로 닫은 뒤 다음 화면으로 간다.
+      if(view==='projects'){
+        const areaWindow=page.locator('#areaWindow');
+        await expect(areaWindow).toBeVisible();
+        await areaWindow.locator('.area-window-close').click();
+        await expect(areaWindow).toBeHidden();
+      }
     }
   });
 }

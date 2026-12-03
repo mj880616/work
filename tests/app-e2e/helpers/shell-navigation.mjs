@@ -59,12 +59,6 @@ export async function clickView(page,view){
   const SUB_GROUP={library:'files',brief:'files',outside:'read',reading:'read',arsenal:'read'};
   const oldBrief=view==='brief'&&await page.locator('#mobileMenu nav [data-view="brief"]').count()>0;
   if(newMenu&&SUB_GROUP[view]&&!oldBrief&&!await navigationButton(page,view).count()){
-    // 사업영역 관리 창(#areaWindow)은 화면 위에 뜬 창이라 아래 탭·하위 탭 줄을 가린다(창이 늦게 열려 이 누르기를 가리던 간헐 실패의 공용 고침).
-    // 사람처럼 [✕]로 먼저 닫는다. 아래 projects 갈래는 창이 다 뜬 뒤에야 돌아온다. 다른 길은 창이 떠 있어도 그대로 둔다(상세 창 기록 되돌림과 얽히지 않게).
-    if(await page.locator('#areaWindow:not(.hidden)').count()){
-      await page.locator('#areaWindow [data-close="areaWindow"]:visible').first().click();
-      await page.waitForFunction(()=>document.querySelector('#areaWindow')?.classList.contains('hidden'));
-    }
     const tab=()=>page.locator(`#appView [data-menu-sub-tabs] [data-view="${view}"]:visible`);
     if(!await tab().count()){
       const cell=page.locator(`.mobile-tabs [data-menu-id="${SUB_GROUP[view]}"]:visible`);
@@ -103,7 +97,6 @@ export async function clickView(page,view){
     await page.waitForFunction(()=>!document.querySelector('#meetingsView')?.classList.contains('hidden')&&window.KPTUViewLoader?.isLoaded?.('meetings')!==false);
     await page.locator('#newMeetingBtn:visible').click(); // BIZ-머리한줄: 사업영역 관리는 [+] 메뉴 구분선 아래
     await page.locator('#bizAddMenu [data-report-areas]:visible').click();
-    await page.waitForFunction(()=>!document.querySelector('#areaWindow')?.classList.contains('hidden')); // 창이 다 뜬 뒤 돌아온다
     return;
   }
   // Phone (8-9e-2): the [일정] tab always opens 달력 (UI-일정탭달력기본); [달력 | 할 일] on top switches.
