@@ -28,10 +28,10 @@ test('[과거 기록으로]는 AI 제외 노트로만 만들고, 줄을 옮기�
   assert.match(read('app/basket-data.js'), /aiExcluded \? '&ai_export_allowed=is\.false' : ''/);
 });
 
-test('본 기록 쓰기는 가족·업무 잊지 말기 노트에만, updated_at은 그대로(다른 metadata 칸 지키며)', () => {
+test('본 기록 쓰기는 가족·업무 잊지 말기 노트와 통화·텔레그램 전용 노트(LOCK-전용노트)에만, updated_at은 그대로(다른 metadata 칸 지키며)', () => {
   const src = read('app/basket-data.js');
   const fn = src.slice(src.indexOf('export function setNoteRemind'), src.indexOf('// NOTE-보드여러개: 이름 붙은 보드에'));
   assert.match(fn, /patchNoteMetadata/);
-  assert.match(fn, /\(metadata\.family_list !== true && metadata\.work_list !== true\)\) return null/);
+  assert.match(fn, /\(metadata\.family_list !== true && metadata\.work_list !== true && !metadata\.lock_origin_list\)\) return null/);
   assert.doesNotMatch(fn, /updated_at/);
 });
