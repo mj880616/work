@@ -50,7 +50,7 @@ import {mountBlocks, gripIcon, phoneTouchMedia} from './ed-blocks.js';
 import {mountGtasks, gtaskDedupe} from './ed-gtasks.js';
 // FIX-main시험(이슈 3284): 편집기가 화면에 뜬 뒤 늦게 불러오면 그 사이 친 '[['를 놓친다 — 편집기와 함께 불러온다.
 import {mountNoteLink} from './ed-note-link.js';
-import {TEXT_STYLES, DEFAULT_BODY, BODY_STYLES, TEXT_COLORS, HIGHLIGHTS, LIMITS, PHOTO_ROW_MAX, fileSizeText, cleanDoc, emptyDoc, safeHref, nextCircled, CHECK_MARKER,
+import {TEXT_STYLES, DEFAULT_BODY, BODY_STYLES, TEXT_COLORS, HIGHLIGHTS, LIMITS, PHOTO_ROW_MAX, fitRowWidths, fileSizeText, cleanDoc, emptyDoc, safeHref, nextCircled, CHECK_MARKER,
   circled, PHOTO_W_MIN, PHOTO_W_MAX, widthsOfRow, tableLayout, scaleWidths, stepWidths, evenWidths, BULLET_MARKERS, ORDER_MARKERS, autoMarker, bulletGlyph, orderedLabel} from './ed-schema.mjs';
 import {looksLikeMarkdown} from './note-markdown.mjs';
 import {markdownToDoc, markdownLettersOf} from './ed-markdown.mjs';
@@ -59,6 +59,7 @@ import {nowText} from './ed-now-text.mjs';
 import {slotLoading, slotShown, slotFailed} from './img-slot.js';
 import {clipboardFiles, namePasted} from './paste-files.mjs';
 import {keepLetterBreaks, splitBlankLines} from './ed-paste.mjs';
+import {imageLinkUrl, imageLinkFailText} from './ed-image-link.mjs';
 import {splitPictures} from './picture-file.mjs';
 // UI-올리기진행표시: [넣기] 사진·파일이 올라가는 동안 도구줄 아래 공용 올리는 줄(사진은 흐린 미리보기 위 막대 + %).
 import {mountUploadRows, watchUploads, isUploading, announceDock, uploadJobs} from './upload-progress.js';
@@ -880,7 +881,7 @@ export async function createDocEditor({host, value = null, onChange = null, labe
   if (fix) state = state.apply(fix.setMeta('addToHistory', false));
   if (!endsOpen(state.doc)) state = state.apply(state.tr.insert(state.doc.content.size, N.paragraph.create({style: DEFAULT_BODY})).setMeta('addToHistory', false));
 
-  let pendingPaste = null, pastingLetters = false, pointerHeld = false, closeNext = false;
+  let pendingPaste = null, pendingImage = null, pastingLetters = false, pointerHeld = false, closeNext = false;
   // NOTE-붙여넣기문단사라짐: the paste being read (set by the paste event, before the reader; cleared by handlePaste).
   let outsidePaste = null;
   // The letters of a paste are only the names of the files that came with it (one per line, a path's last part counts).
@@ -922,7 +923,7 @@ export async function createDocEditor({host, value = null, onChange = null, labe
       return new pm.Slice(pm.Fragment.from(nodes), 1, 1);
     },
     handlePaste(v, event) {
-      outsidePaste = null;
+      outsidePaste = null; pendingImage = null;
       const data = event.clipboardData;
       const text = data?.getData('text/plain') || '';
       const html = data?.getData('text/html') || '';
@@ -931,6 +932,10 @@ export async function createDocEditor({host, value = null, onChange = null, labe
       // or only a picture tag: that is still the photo, never the name typed into the text.
       if (isFileTransfer(data) && (!text.trim() || onlyFileNames(data, text))) { void filesFrom(onFiles ? namePasted(clipboardFiles(data)) : data.files); return true; }
       if (pastingLetters) return false;
+      // NOTE-사진주소붙여넣기: one photo file address alone (notes only — photos.fromLink): it goes in as letters first (one undo step), then the server's copy of the photo
+      // replaces that line (another undo step, so ↶ brings the address back) — see imageFromLink. Any other paste is untouched.
+      const imageUrl = photos?.fromLink && !inCode(v.state) ? imageLinkUrl(text) : null;
+      if (imageUrl) { pendingImage = imageUrl; pendingPaste = null; return false; }
       // Decide after the paste lands: mark its range when the letters look like markdown and no formatted copy came with them,
       // or the formatted copy only wraps the same letters (signs and all; a phone's copy). Then those letters are pasted.
       const md = !inCode(v.state) && looksLikeMarkdown(text) && (!html || htmlShowsMarkdown(html));
@@ -996,7 +1001,12 @@ export async function createDocEditor({host, value = null, onChange = null, labe
       if (closeNext && tr.docChanged) { closeNext = false; pm.closeHistory?.(tr); }
       const before = view.state.doc;
       const next = view.state.apply(tr);
-      if (pendingPaste && tr.getMeta('paste') && tr.docChanged) {
+      if (pendingImage && tr.getMeta('paste')) {
+        const url = pendingImage;
+        pendingImage = null;
+        view.updateState(next);
+        if (tr.docChanged) void imageFromLink(url);
+      } else if (pendingPaste && tr.getMeta('paste') && tr.docChanged) {
         const to = tr.selection.to, from = tr.mapping.map(pendingPaste.before, -1);
         view.updateState(next);
         pendingPaste = null;
@@ -1039,6 +1049,7 @@ export async function createDocEditor({host, value = null, onChange = null, labe
           if (!c) return [];
           return c.row ? [{key: 'apart', text: '따로 놓기', run: apartPhoto}] : [{key: 'join', text: '옆 사진과 나란히', run: joinPhoto, disabled: !canJoin(view.state)}];
         }},
+      photoMove: photos ? {move: movePhoto, full: rowFull} : null,
       changed: () => { syncBox(); syncBlocksButton(); }, onPhone: () => syncBlocksButton()});
     root.classList.add('ed-has-blocks');
   }
@@ -1562,6 +1573,50 @@ export async function createDocEditor({host, value = null, onChange = null, labe
     upNote = announceDock({text: `${what}을 올리지 못했어요`, note: (e && e.message) || '', error: true, ms: 0, files: file ? [file] : [],
       actions: canRetry ? [{label: '다시 업로드', aria: `못 올린 ${what} 다시 업로드`, run: () => { if (!view.isDestroyed) void again([file]); }}] : []});
   }
+  // NOTE-사진주소붙여넣기(명진 결정 2026-12-03 B안): a pasted photo file address becomes the photo (a private copy in the note's own photo path), not a live link.
+  // The line that is only that address is replaced when the photo is in; otherwise (typed on, moved, deleted meanwhile) nothing changes. Any failure leaves the address as letters
+  // and says why in plain words. [링크로 되돌리기] (and ↶) put the address back as a link.
+  const lineWith = (doc, url) => {
+    let found = null;
+    doc.descendants((node, pos) => { if (!found && node.type === N.paragraph && node.textContent === url) found = {from: pos, to: pos + node.nodeSize}; return !found && !node.isTextblock; });
+    return found;
+  };
+  const linkLine = url => N.paragraph.create({style: DEFAULT_BODY}, schema.text(url, safeHref(url) ? [M.link.create({href: safeHref(url)})] : []));
+  async function imageFromLink(url) {
+    say('사진 가져오는 중…');
+    let file = null, made = null;
+    try {
+      file = await photos.fromLink(url);
+      if (view.isDestroyed) return;
+      if (!lineWith(view.state.doc, url)) { say(''); return; }
+      if (photoCount() >= (photos.max || 40)) throw Object.assign(new Error(), {imageLinkFail: 'busy', full: true});
+      uploadStarts(file, true);
+      try { made = await photos.add(file); } finally { uploadEnds(file); }
+    } catch (e) {
+      say('');
+      if (view.isDestroyed || e?.code === 'upload_cancelled' || e?.code === 'session_changed') return;
+      showNote(e?.full ? `사진은 한 페이지에 ${photos.max || 40}장까지 넣을 수 있어서 링크로 남겼어요.` : e?.imageLinkFail ? imageLinkFailText(e.imageLinkFail) : `${(e && e.message) || '사진을 올리지 못했어요.'} 링크로 남겼어요.`);
+      return;
+    }
+    if (view.isDestroyed) return;
+    const at = lineWith(view.state.doc, url);
+    if (!at) { say(''); return; }
+    const image = N.image.create({src: made.src, alt: ''});
+    const tr = view.state.tr.replaceWith(at.from, at.to, image);
+    pm.closeHistory?.(tr); // its own undo step: ↶ brings the address back as letters (not an empty line)
+    const end = at.from + image.nodeSize, after = tr.doc.resolve(end).nodeAfter;
+    if (!after || !after.isTextblock) tr.insert(end, N.paragraph.create({style: DEFAULT_BODY}));
+    view.dispatch(tr.setSelection(pm.TextSelection.near(tr.doc.resolve(end + 1))).scrollIntoView());
+    say('사진으로 넣었어요.');
+    announceDock({text: '사진으로 넣었어요', ms: 8000, actions: [{label: '링크로 되돌리기', aria: '사진을 글자 링크로 되돌리기', run: () => {
+      if (view.isDestroyed) return;
+      let spot = null;
+      view.state.doc.descendants((node, pos) => { if (!spot && node.type === N.image && node.attrs.src === made.src) spot = {from: pos, to: pos + node.nodeSize}; return !spot; });
+      if (!spot) { showNote('사진이 이미 바뀌어서 되돌릴 수 없어요.'); return; }
+      view.dispatch(view.state.tr.replaceWith(spot.from, spot.to, linkLine(url)).scrollIntoView());
+      say('링크로 되돌렸어요.');
+    }}]});
+  }
   async function photosIn(pictures) {
     const room = (photos.max || 40) - photoCount();
     if (pictures.length > room) { showNote(`사진은 한 페이지에 ${photos.max || 40}장까지 넣을 수 있어요.`); if (room <= 0) return; pictures.length = room; }
@@ -1710,7 +1765,61 @@ export async function createDocEditor({host, value = null, onChange = null, labe
     view.dispatch(tr.scrollIntoView());
     say('사진을 따로 놓았어요.');
   }
-  // A photo of this text dropped on another photo: beside it, on the half it was dropped on. Anything else drops as before.
+  // 사진 붙이기(노트 ②): the room one line of photos has (the editor's text width), for fitRowWidths.
+  function rowRoom() {
+    const cs = getComputedStyle(view.dom);
+    return Math.floor(view.dom.clientWidth - (parseFloat(cs.paddingLeft) || 0) - (parseFloat(cs.paddingRight) || 0));
+  }
+  // Is the row (or photo) at targetPos full for the photo at srcPos? (A photo of the same row only changes places.)
+  function rowFull(targetPos, srcPos) {
+    const doc = view.state.doc, $t = doc.resolve(targetPos);
+    return $t.parent.type === N.photo_row && $t.parent.childCount >= PHOTO_ROW_MAX && $t.parent !== doc.resolve(srcPos).parent;
+  }
+  // One move of the photo at srcPos, as one undo step. dest: {join: {pos, side}} beside the photo at pos (left -1, right +1; a photo of a row
+  // joins that row), {gap: n} a line of its own at the top-level gap n (a photo taken out of a row; false for a photo that is already a line,
+  // which the block move handles), {full: true} only says the row is full. Photos that no longer fit one line are narrowed together and saved.
+  function movePhoto(srcPos, dest) {
+    const st = view.state, src = st.doc.nodeAt(srcPos);
+    if (!src || src.type !== N.image) return false;
+    if (dest.full) { showNote(`한 줄에는 사진 ${PHOTO_ROW_MAX}장까지 놓을 수 있어요.`); return true; }
+    const srcEnd = srcPos + src.nodeSize, $s = st.doc.resolve(srcPos), inRowNow = $s.parent.type === N.photo_row;
+    if (dest.gap != null) {
+      if (!inRowNow) return false;
+      let at = 0; for (let i = 0; i < dest.gap && i < st.doc.childCount; i++) at += st.doc.child(i).nodeSize;
+      const tr = st.tr.delete(srcPos, srcEnd), ins = tr.mapping.map(at);
+      tr.insert(ins, src);
+      try { tr.setSelection(pm.NodeSelection.create(tr.doc, ins)); } catch { /* the row plugin may move things */ }
+      view.dispatch(pm.closeHistory(tr).scrollIntoView()); // 한 동작 = ↶ 한 번(바로 앞 동작과 합쳐지지 않게)
+      say('사진을 따로 놓았어요.');
+      return true;
+    }
+    const {pos, side} = dest.join, target = st.doc.nodeAt(pos);
+    if (!target || target.type !== N.image || pos === srcPos) return false;
+    if (rowFull(pos, srcPos)) { showNote(`한 줄에는 사진 ${PHOTO_ROW_MAX}장까지 놓을 수 있어요.`); return true; }
+    const $t = st.doc.resolve(pos), inRow = $t.parent.type === N.photo_row;
+    const tr = st.tr.delete(srcPos, srcEnd), mapped = tr.mapping.map(pos);
+    let rowPos, srcIndex;
+    if (inRow) {
+      const $r = tr.doc.resolve(mapped), row = {node: $r.parent, pos: $r.before()};
+      joinInto(tr, row, src, side, $r.index());
+      rowPos = row.pos; srcIndex = $r.index() + (side > 0 ? 1 : 0);
+    } else {
+      joinInto(tr, {node: target, pos: mapped}, src, side);
+      rowPos = mapped; srcIndex = side < 0 ? 0 : 1;
+    }
+    const rn = tr.doc.nodeAt(rowPos);
+    if (rn && rn.type === N.photo_row) {
+      const ws = []; rn.forEach(q => ws.push(q.attrs.width || 0));
+      const fit = fitRowWidths(ws, rowRoom(), 4);
+      let off = rowPos + 1;
+      rn.forEach((q, _o, i) => { if (fit[i] !== ws[i]) tr.setNodeAttribute(off, 'width', fit[i]); off += q.nodeSize; });
+      try { tr.setSelection(pm.NodeSelection.create(tr.doc, rowPos + 1 + offsetOf(rn, srcIndex))); } catch { /* keep the cursor */ }
+    }
+    view.dispatch(pm.closeHistory(tr).scrollIntoView());
+    say('사진을 나란히 놓았어요.');
+    return true;
+  }
+  // A photo of this text dropped on another photo (the browser's own drag): beside it, on the half it was dropped on. Anything else drops as before.
   function dropBeside(v, event, slice) {
     const only = slice.content.childCount === 1 && slice.content.firstChild;
     const sel = v.state.selection;
@@ -1721,19 +1830,9 @@ export async function createDocEditor({host, value = null, onChange = null, labe
     try { pos = v.posAtDOM(fig, 0); } catch { return false; }
     const node = v.state.doc.nodeAt(pos);
     if (!node || node.type !== N.image || pos === sel.from) return false;
-    const $t = v.state.doc.resolve(pos), inRow = $t.parent.type === N.photo_row;
-    if (inRow && $t.parent.childCount >= PHOTO_ROW_MAX && $t.parent !== v.state.doc.resolve(sel.from).parent) { showNote(`한 줄에는 사진 ${PHOTO_ROW_MAX}장까지 놓을 수 있어요.`); event.preventDefault(); return true; }
     const r = fig.getBoundingClientRect(), side = event.clientX < r.left + r.width / 2 ? -1 : 1;
     event.preventDefault();
-    const tr = v.state.tr.delete(sel.from, sel.from + sel.node.nodeSize);
-    const tpos = tr.mapping.map(pos);
-    if (inRow) {
-      const $r = tr.doc.resolve(tpos), row = {node: $r.parent, pos: $r.before()};
-      joinInto(tr, row, sel.node, side, $r.index());
-    } else joinInto(tr, {node, pos: tpos}, sel.node, side);
-    v.dispatch(tr.scrollIntoView());
-    say('사진을 나란히 놓았어요.');
-    return true;
+    return movePhoto(sel.from, {join: {pos, side}});
   }
 
   const RUN = {

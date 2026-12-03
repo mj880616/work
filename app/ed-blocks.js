@@ -59,7 +59,7 @@ export function gripIcon() {
 // bar: the editor's button row box (.ed-bar) — the block menu and the '/' list sit in it as its other small boxes do (the same look, the same
 // stacking above the bottom save row while open).
 // grab: the opener gives 블록 편집 (notes) — on a phone a held block is grabbed there (P6); onPhone(isPhone): the phone state changed.
-export function mountBlocks({pm, view, schema, root, box, bar = root, handles = false, grab = false, slash = false, insert, changed = () => {}, onPhone = () => {}}) {
+export function mountBlocks({pm, view, schema, root, box, bar = root, handles = false, grab = false, slash = false, insert, photoMove = null, changed = () => {}, onPhone = () => {}}) {
   const N = schema.nodes;
   let on = !!handles, gone = false;
   const para = content => N.paragraph.create({style: DEFAULT_BODY}, content || null);
@@ -93,9 +93,9 @@ export function mountBlocks({pm, view, schema, root, box, bar = root, handles = 
   const chosenTop = () => {
     const sel = view.state.selection;
     if (!(sel instanceof pm.NodeSelection)) return null;
-    if (sel.$from.depth === 0) return topOfSelection();
+    if (sel.$from.depth === 0) { const t = topOfSelection(); if (t && sel.node.type === N.image) t.photo = sel.from; return t; }
     const $f = sel.$from;
-    if ($f.depth === 1 && $f.parent.type === N.photo_row) { const pos = $f.before(1), dom = view.nodeDOM(pos); return dom && dom.nodeType === 1 ? {node: $f.parent, pos, index: $f.index(0), dom} : null; }
+    if ($f.depth === 1 && $f.parent.type === N.photo_row) { const pos = $f.before(1), dom = view.nodeDOM(pos); return dom && dom.nodeType === 1 ? {node: $f.parent, pos, index: $f.index(0), dom, photo: sel.from} : null; }
     return null;
   };
   // ── handle ──
@@ -151,10 +151,41 @@ export function mountBlocks({pm, view, schema, root, box, bar = root, handles = 
     const ref = list[Math.min(to, list.length - 1)];
     if (!ref) { line.hidden = true; return; }
     const r = ref.dom.getBoundingClientRect(), y = to >= list.length ? r.bottom + 2 : r.top - 2;
-    line.hidden = false;
-    line.style.top = `${Math.round(y - host.top)}px`;
+    line.hidden = false; line.classList.remove('ed-drop-line-v');
+    line.style.top = `${Math.round(y - host.top)}px`; line.style.height = '';
     line.style.left = `${Math.round(r.left - host.left)}px`;
     line.style.width = `${Math.round(view.dom.getBoundingClientRect().right - r.left - 12)}px`;
+  };
+  // 사진 붙이기(노트 ②, 노션 방식): a photo dragged over another photo's left or right edge goes beside it (a vertical line at that edge);
+  // over its middle, or between blocks, it goes to the line above or below (the horizontal line as before). Only a photo joins a photo:
+  // a row holds nothing but photos (ed-schema photo_row), so a file, rule, table or text block dragged there only takes the line spots.
+  const photoSourceAt = fig => {
+    if (!photoMove || !fig || !view.dom.contains(fig)) return null;
+    let pos; try { pos = view.posAtDOM(fig, 0); } catch { return null; }
+    const node = view.state.doc.nodeAt(pos);
+    return node && node.type === N.image ? {pos, dom: fig} : null;
+  };
+  const SIDE_MIN = 24, SIDE_MAX = 90, SIDE_PAD = 24;
+  // → {pos, side, rect, full} for the photo under (x, y) whose left (-1) or right (+1) edge zone holds it, or null.
+  const joinAt = (x, y, src) => {
+    for (const fig of view.dom.querySelectorAll('.ed-photo')) {
+      if (fig === src.dom) continue;
+      const r = fig.getBoundingClientRect();
+      if (y < r.top || y > r.bottom || x < r.left - SIDE_PAD || x > r.right + SIDE_PAD) continue;
+      const zone = Math.max(SIDE_MIN, Math.min(SIDE_MAX, r.width / 4));
+      const side = x < r.left + zone ? -1 : x > r.right - zone ? 1 : 0;
+      if (!side) return null;
+      const t = photoSourceAt(fig);
+      if (!t) return null;
+      return {pos: t.pos, side, rect: r, full: photoMove.full(t.pos, src.pos)};
+    }
+    return null;
+  };
+  const showJoinLine = j => {
+    const host = box.getBoundingClientRect(), r = j.rect;
+    line.hidden = false; line.classList.add('ed-drop-line-v');
+    line.style.top = `${Math.round(r.top - host.top)}px`; line.style.height = `${Math.round(r.height)}px`;
+    line.style.left = `${Math.round((j.side < 0 ? r.left - 3 : r.right + 1) - host.left)}px`; line.style.width = '';
   };
   function moveBlock(from, to) {
     const doc = view.state.doc, at = movedIndex(from, to);
@@ -173,27 +204,47 @@ export function mountBlocks({pm, view, schema, root, box, bar = root, handles = 
   // 화면 가장자리에서 저절로 굴리고(D3, 공용 drag-edge-scroll.js), Esc는 끌기 취소(D4: 제자리, 아무것도 바꾸지 않음).
   // One drag of block `from` (its DOM `block`) started at (x, y), by the handle or by a held block (a phone). move(x, y) follows the
   // pointer; drop() puts the block at the line; cancel() leaves everything as it was.
-  function dragBlock(from, block, x, y) {
+  function dragBlock(from, block, x, y, photo = null) {
     let lastX = x, lastY = y, ghost = null, done = false;
-    const aim = () => { const {to, list} = gapAtY(lastY); line.dataset.edTo = String(to); showLine(to, list); };
+    const gdom = photo ? photo.dom : block;
+    const aim = () => {
+      const j = photo ? joinAt(lastX, lastY, photo) : null;
+      delete line.dataset.edJoin;
+      if (j) {
+        line.dataset.edTo = '-1';
+        if (j.full) { line.hidden = true; line.dataset.edFull = '1'; return; }
+        delete line.dataset.edFull; line.dataset.edJoin = `${j.pos}:${j.side}`; showJoinLine(j); return;
+      }
+      delete line.dataset.edFull;
+      const {to, list} = gapAtY(lastY); line.dataset.edTo = String(to); showLine(to, list);
+    };
     const edge = createEdgeScroll({onScroll: () => { if (dragging) aim(); }});
-    const shift = y - block.getBoundingClientRect().top;
-    const follow = () => { if (ghost) { ghost.style.top = `${Math.round(lastY - shift)}px`; ghost.style.left = `${Math.round(block.getBoundingClientRect().left)}px`; } };
+    const shift = y - gdom.getBoundingClientRect().top;
+    const follow = () => { if (ghost) { ghost.style.top = `${Math.round(lastY - shift)}px`; ghost.style.left = `${Math.round(gdom.getBoundingClientRect().left)}px`; } };
     const finish = () => {
       if (done) return; done = true;
-      dragging = false; root.classList.remove('ed-dragging'); line.hidden = true; ghost?.remove(); ghost = null; edge.stop();
+      dragging = false; root.classList.remove('ed-dragging'); line.hidden = true; line.classList.remove('ed-drop-line-v'); ghost?.remove(); ghost = null; edge.stop();
       document.removeEventListener('keydown', escKey, true);
     };
     const escKey = ev => { if (ev.key !== 'Escape' || done) return; ev.preventDefault(); ev.stopPropagation(); ctl.cancelled = true; finish(); view.focus(); refresh(); };
     dragging = true; root.classList.add('ed-dragging'); closeMenu();
     ghost = make('div', 'ed-doc ed-drag-ghost'); ghost.setAttribute('aria-hidden', 'true');
-    ghost.style.width = `${Math.round(block.getBoundingClientRect().width)}px`;
-    ghost.append(block.cloneNode(true)); root.append(ghost); follow();
+    ghost.style.width = `${Math.round(gdom.getBoundingClientRect().width)}px`;
+    ghost.append(gdom.cloneNode(true)); root.append(ghost); follow();
     document.addEventListener('keydown', escKey, true);
     const ctl = {
       cancelled: false,
       move(mx, my) { if (done) return; lastX = mx; lastY = my; follow(); aim(); edge.update(lastX, lastY); },
-      drop() { if (done) return; const to = +(line.dataset.edTo ?? -1); finish(); if (to >= 0) moveBlock(from, to); view.focus(); refresh(); },
+      drop() {
+        if (done) return;
+        const to = +(line.dataset.edTo ?? -1), join = line.dataset.edJoin, full = line.dataset.edFull;
+        finish(); delete line.dataset.edJoin; delete line.dataset.edFull;
+        if (photo && join) { const [pos, side] = join.split(':').map(Number); photoMove.move(photo.pos, {join: {pos, side}}); }
+        else if (photo && full) photoMove.move(photo.pos, {full: true});
+        else if (photo && to >= 0) { if (!photoMove.move(photo.pos, {gap: to})) moveBlock(from, to); }
+        else if (to >= 0) moveBlock(from, to);
+        view.focus(); refresh();
+      },
       cancel() { if (done) return; ctl.cancelled = true; finish(); view.focus(); refresh(); },
     };
     return ctl;
@@ -203,14 +254,15 @@ export function mountBlocks({pm, view, schema, root, box, bar = root, handles = 
     if (!shown || e.button > 0) return;
     e.preventDefault();
     const from = shown.index, block = shown.dom, mouse = e.pointerType === 'mouse', startY = e.clientY, id = e.pointerId;
+    const startX = e.clientX;
     let hold = null, armed = mouse, moved = false, drag = null, lastX = e.clientX, lastY = e.clientY;
     try { grip.setPointerCapture(id); } catch { /* 끌기 없이 누르기만 */ }
-    const begin = () => { drag = dragBlock(from, block, lastX, startY); drag.move(lastX, lastY); try { navigator.vibrate?.(10); } catch {} };
+    const photoPos = shown.photo, begin = () => { const fig = photoPos != null ? view.nodeDOM(photoPos) : null; drag = dragBlock(from, block, lastX, startY, fig ? photoSourceAt(fig) : null); drag.move(lastX, lastY); try { navigator.vibrate?.(10); } catch {} };
     if (!mouse) hold = setTimeout(() => { armed = true; begin(); }, 350);
     const move = ev => {
       if (ev.pointerId !== id || drag?.cancelled) return;
       lastX = ev.clientX; lastY = ev.clientY;
-      if (Math.abs(ev.clientY - startY) > 4) moved = true;
+      if (Math.hypot(ev.clientX - startX, ev.clientY - startY) > 4) moved = true; // 옆으로만 끌어도(사진 옆에 붙이기) 끌기다
       if (!drag && armed && mouse && moved) begin();
       if (!drag) { if (!mouse && moved) { clearTimeout(hold); hold = null; } return; }
       ev.preventDefault();
@@ -300,7 +352,7 @@ export function mountBlocks({pm, view, schema, root, box, bar = root, handles = 
     if (!h || ev.pointerId !== h.id) return;
     const far = Math.hypot(ev.clientX - h.x, ev.clientY - h.y) > SLOP;
     if (!h.grabbed) { if (far) stopHold(); return; }
-    if (!h.drag && far) { hideLift(); h.drag = dragBlock(h.b.index, h.b.dom, h.x, h.y); }
+    if (!h.drag && far) { hideLift(); h.drag = dragBlock(h.b.index, h.b.dom, h.x, h.y, h.photo); }
     if (h.drag) { ev.preventDefault(); h.drag.move(ev.clientX, ev.clientY); }
   };
   const holdEnd = ev => {
@@ -318,7 +370,7 @@ export function mountBlocks({pm, view, schema, root, box, bar = root, handles = 
     stopHold();
     const b = blockOfTarget(e.target, e.clientY);
     if (!b || !holdable(b, e)) return;
-    holding = {id: e.pointerId, x: e.clientX, y: e.clientY, b, grabbed: false, drag: null, timer: setTimeout(grabNow, HOLD_MS)};
+    holding = {id: e.pointerId, x: e.clientX, y: e.clientY, b, photo: photoSourceAt(e.target?.closest?.('.ed-photo')), grabbed: false, drag: null, timer: setTimeout(grabNow, HOLD_MS)};
     window.addEventListener('pointermove', holdMove, true); window.addEventListener('pointerup', holdEnd, true); window.addEventListener('pointercancel', holdEnd, true);
     document.addEventListener('touchmove', noScroll, {capture: true, passive: false});
   }, true);

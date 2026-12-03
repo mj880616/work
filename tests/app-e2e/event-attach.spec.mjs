@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { openEmphasisFixture } from './helpers/calendar-task-emphasis.mjs';
+import {expectRenameBoxInside} from './helpers/rename-buttons.mjs';
 
 // S59-15 CAL-일정첨부(요청함 11/11 11:11, 시안 docs/design/mockups/event-attach.html ①②, 설계 docs/design/event-attach.md).
 // 일정 창 [메모] 아래 [사진·파일]: 사진은 작은 그림, 다른 파일은 이름 한 줄, 줄 끝 ⋯(크게 보기·열기/내려받기/이름 수정/빼기/삭제),
@@ -154,6 +155,7 @@ test('⋯ 빼기·삭제(되돌리기)·이름 수정은 서버 한 곳(google-c
   const input = field.locator('.fr-input');
   await expect(input).toBeVisible();
   await expect(field.locator('[data-fr-ai]')).toBeHidden();
+  await expectRenameBoxInside(field); // UI-이름고치기칸넘침: 떠 있는 이름 칸도 화면 안
   await input.fill('새 현장 사진');
   await input.press('Enter');
   await expect.poll(() => state.calls.find(c => c.action === 'rename-file')).toEqual({action: 'rename-file', calendar_id: 'qa-cal', event_id: 'att-1', drive_file_id: 'ph-1', base: '새 현장 사진'});
