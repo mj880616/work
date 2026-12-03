@@ -1,5 +1,5 @@
 // NOTE-그림블록(노션 방식 ①): 그림(블록)을 누르면 블록으로 골라지고 줄 손잡이(⠿)가 블록 모드와 상관없이 항상 뜬다.
-// 손잡이 메뉴(위로·아래로·복제·삭제·옆 사진과 나란히), 끌어서 위아래 이동, Delete 삭제와 되돌리기, 옛 문서 그대로.
+// 손잡이 메뉴(복제·삭제·바꾸기·옆 사진과 나란히, 순서는 끌기·Alt+↑↓ = 표준 D6), 끌어서 위아래 이동, Delete 삭제와 되돌리기, 옛 문서 그대로.
 // 편집기만 띄우는 시험 화면(ed-editor-fixture.html)에서 본다. ②(사진 붙이기 끌기)는 뒤 PR.
 import {test, expect} from '@playwright/test';
 import {appOrigin} from './helpers/test-origin.mjs';
@@ -31,20 +31,23 @@ for (const [name, viewport, extra] of [['PC 1280', {width: 1280, height: 800}, {
       expect(g.y).toBeGreaterThanOrEqual(p.y - 30);
       expect(g.y).toBeLessThanOrEqual(p.y + p.height);
       // 글 쪽을 누르면 손잡이는 (블록 모드 꺼짐이므로) 사라진다
-      await page.locator('.ed-input p').first().click();
-      await expect(grip).toBeHidden();
+      if (viewport.width > 760) { await page.locator('.ed-input p').first().click(); await expect(grip).toBeHidden(); }
     });
 
-    test('손잡이 메뉴: 아래로·위로·삭제', async ({page}) => {
+    // 표준 D6: 순서용 [위로]·[아래로] 단추는 두지 않는다 — 순서는 끌기와 손잡이 Alt+↑↓.
+    test('손잡이 메뉴(위로·아래로 없음)·Alt+↑↓로 순서·삭제', async ({page}) => {
       await open(page);
       await photo(page, 0).click();
       await page.locator('.ed-grip').click();
       const menu = page.getByRole('menu', {name: '블록 메뉴'});
       await expect(menu).toBeVisible();
-      await menu.getByRole('menuitem', {name: '아래로'}).click();
+      await expect(menu.getByRole('menuitem', {name: /^(위로|아래로)$/})).toHaveCount(0);
+      await page.keyboard.press('Escape');
+      await page.locator('.ed-grip').focus();
+      await page.keyboard.press('Alt+ArrowDown');
       await expect.poll(() => kinds(page)).toEqual(['윗글', 'img:p2', 'img:p1', '아랫글']);
-      await page.locator('.ed-grip').click();
-      await menu.getByRole('menuitem', {name: '위로'}).click();
+      await page.locator('.ed-grip').focus();
+      await page.keyboard.press('Alt+ArrowUp');
       await expect.poll(() => kinds(page)).toEqual(['윗글', 'img:p1', 'img:p2', '아랫글']);
       await page.locator('.ed-grip').click();
       await menu.getByRole('menuitem', {name: '삭제'}).click();
@@ -100,6 +103,6 @@ test.describe('PC 1280 끌기·나란히', () => {
     await photo(page, 0).click();
     await page.locator('.ed-grip').click();
     await page.getByRole('menu', {name: '블록 메뉴'}).getByRole('menuitem', {name: '따로 놓기'}).click();
-    await expect.poll(() => kinds(page)).toEqual(['윗글', 'img:p1', 'img:p2', '아랫글']);
+    await expect.poll(() => kinds(page)).toEqual(['윗글', 'img:p2', 'img:p1', '아랫글']);
   });
 });

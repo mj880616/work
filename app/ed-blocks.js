@@ -113,6 +113,7 @@ export function mountBlocks({pm, view, schema, root, box, bar = root, handles = 
   const lift = make('div', 'ed-block-lift'); lift.hidden = true; lift.setAttribute('aria-hidden', 'true');
   box.append(line, lift);
   let shown = null; // the block the handle stands beside
+  const refresh = () => { const c = chosenTop(); if (c) place(c, true); else place(topOfSelection()); };
   const place = (b, chosen = false) => {
     if (!b || (!chosen && (!on || phone()))) { grip.hidden = true; shown = null; if (phone() && grip.isConnected) grip.remove(); return; }
     if (chosen && !grip.isConnected) box.insertBefore(grip, line);
@@ -181,7 +182,7 @@ export function mountBlocks({pm, view, schema, root, box, bar = root, handles = 
       dragging = false; root.classList.remove('ed-dragging'); line.hidden = true; ghost?.remove(); ghost = null; edge.stop();
       document.removeEventListener('keydown', escKey, true);
     };
-    const escKey = ev => { if (ev.key !== 'Escape' || done) return; ev.preventDefault(); ev.stopPropagation(); ctl.cancelled = true; finish(); view.focus(); place(topOfSelection()); };
+    const escKey = ev => { if (ev.key !== 'Escape' || done) return; ev.preventDefault(); ev.stopPropagation(); ctl.cancelled = true; finish(); view.focus(); refresh(); };
     dragging = true; root.classList.add('ed-dragging'); closeMenu();
     ghost = make('div', 'ed-doc ed-drag-ghost'); ghost.setAttribute('aria-hidden', 'true');
     ghost.style.width = `${Math.round(block.getBoundingClientRect().width)}px`;
@@ -190,8 +191,8 @@ export function mountBlocks({pm, view, schema, root, box, bar = root, handles = 
     const ctl = {
       cancelled: false,
       move(mx, my) { if (done) return; lastX = mx; lastY = my; follow(); aim(); edge.update(lastX, lastY); },
-      drop() { if (done) return; const to = +(line.dataset.edTo ?? -1); finish(); if (to >= 0) moveBlock(from, to); view.focus(); place(topOfSelection()); },
-      cancel() { if (done) return; ctl.cancelled = true; finish(); view.focus(); place(topOfSelection()); },
+      drop() { if (done) return; const to = +(line.dataset.edTo ?? -1); finish(); if (to >= 0) moveBlock(from, to); view.focus(); refresh(); },
+      cancel() { if (done) return; ctl.cancelled = true; finish(); view.focus(); refresh(); },
     };
     return ctl;
   }
@@ -328,7 +329,7 @@ export function mountBlocks({pm, view, schema, root, box, bar = root, handles = 
   bar.append(menu);
   let menuFor = -1, opener = null, extras = [];
   const item = (key, text) => { const b = make('button', '', text); b.type = 'button'; b.dataset.edBlockCmd = key; b.setAttribute('role', 'menuitem'); return b; };
-  menu.append(item('up', '위로'), item('down', '아래로'), item('copy', '복제'), item('del', '삭제'), make('span', 'ed-block-sep ed-block-sep-turn', '바꾸기'));
+  menu.append(item('copy', '복제'), item('del', '삭제'), make('span', 'ed-block-sep ed-block-sep-turn', '바꾸기'));
   for (const [key, text] of TURN_ITEMS) menu.append(item('turn:' + key, text));
   // at: null = beside the handle (below it, else above; the first item takes the focus); {x, y} = beside a finger (above it when it
   // fits, else below, never under it; the focus stays in the text); {el} = under a toolbar button (the focus stays in the text).
@@ -343,8 +344,6 @@ export function mountBlocks({pm, view, schema, root, box, bar = root, handles = 
     for (const b of menu.querySelectorAll('[data-ed-block-extra]')) b.remove();
     extras = insert.extras ? insert.extras(node, index) : [];
     for (const x of extras) { const b = item('x:' + x.key, x.text); b.dataset.edBlockExtra = '1'; b.disabled = !!x.disabled; menu.insertBefore(b, menu.querySelector('[data-ed-block-cmd="copy"]')); }
-    menu.querySelector('[data-ed-block-cmd="up"]').disabled = index <= 0;
-    menu.querySelector('[data-ed-block-cmd="down"]').disabled = index >= view.state.doc.childCount - 1;
     for (const b of menu.querySelectorAll('[data-ed-block-cmd^="turn:"]')) b.disabled = !text || b.dataset.edBlockCmd === 'turn:' + kindOf(node);
     menu.hidden = false; opener?.setAttribute('aria-expanded', 'true');
     menu.dataset.edFor = String(index);
@@ -473,7 +472,6 @@ export function mountBlocks({pm, view, schema, root, box, bar = root, handles = 
     if (!node) return;
     let pos = 0; for (let i = 0; i < index; i++) pos += doc.child(i).nodeSize;
     const end = pos + node.nodeSize, tr = view.state.tr;
-    if (cmd === 'up' || cmd === 'down') { moveBlock(index, cmd === 'up' ? index - 1 : index + 2); return; }
     if (cmd.startsWith('x:')) { extras.find(x => 'x:' + x.key === cmd)?.run(); return; }
     if (cmd === 'copy') {
       tr.insert(end, node);
