@@ -21,7 +21,7 @@ test('기본 구성은 지금 화면과 같고 모든 항목이 정확히 한 �
   // NAV-파일·읽기합침: 하단바 자료실 자리는 [파일](하위 업무 자료).
   assert.deepEqual(d.bar, ['home', 'note', 'calendar', 'files', 'photos']);
   // S68-09: 저장한 글(지금 [읽기]) 자리는 위 메뉴 맨 앞(NAV-잊지말기메뉴뺌: 그 앞 잊지 말기 칸은 없다). NAV-조직사업합침: [조직·사업](team) 한 칸. 아래 칸은 비었다.
-  assert.deepEqual(d.rest, ['read', 'team'], 'NAV-파일안브리핑: 위 메뉴 끝 [브리핑 룸] 칸 없음');
+  assert.deepEqual(d.rest, ['read', 'team'], 'NAV-파일안브리핑: 위 메뉴 끝 [자료 요약] 칸 없음');
   assert.equal(ITEMS.some(i => i.id === 'basket' || i.view === 'basket'), false, 'NAV-잊지말기메뉴뺌: 잊지 말기 메뉴 칸 없음');
   assert.deepEqual(d.tail, []);
   assert.equal(ITEMS.some(i => i.id === 'projects'), false, '[프로젝트] 메뉴 항목은 없다');
@@ -162,7 +162,7 @@ test('끌어 놓을 자리: 가운데 위치 목록과 y로 몇 번째 앞인지
 test('FILES-클라우드탐색기 ④ → NAV-파일·읽기합침: 옛 [자료실] 칸은 [파일] 칸으로, 둘 다 있으면 먼저 나온 자리 하나', () => {
   const saved = normalizeLayout({bar: ['home', 'basket', 'calendar', 'meetings', 'team'], rest: ['note', 'library', 'hwp', 'ledger', 'photos', 'outside', 'news', TAIL_MARK, 'calls', 'telegram', 'arsenal']});
   assert.deepEqual(saved.bar, ['home', 'note', 'calendar', 'team'], 'NAV-잊지말기홈맨아래: 하단바의 옛 잊지 말기 자리에 다른 기본 칸([노트])');
-  assert.deepEqual(saved.rest, ['files', 'photos', 'read'], '자료실 자리에 [파일](브리핑 룸은 그 안), 읽을 거리 자리에 [읽기]');
+  assert.deepEqual(saved.rest, ['files', 'photos', 'read'], '자료실 자리에 [파일](자료 요약은 그 안), 읽을 거리 자리에 [읽기]');
   assert.deepEqual(saved.tail, [], '통화·텔레그램은 빠지고 아스날은 [읽기]가 이미 있어 빠진다');
   const moved = normalizeLayout({bar: ['home', 'library', 'calendar', 'meetings'], rest: ['note', 'basket', 'files', 'hwp', TAIL_MARK, 'calls', 'telegram', 'arsenal']});
   assert.deepEqual(moved.bar, ['home', 'files', 'calendar', 'team'], '하단바 자료실 자리에 [파일](위 메뉴의 파일 칸은 빠짐)');
@@ -376,7 +376,7 @@ test('MULTI-처음쓰는사람 ④ → NAV-파일·읽기합침: withFeatures �
   const none = withFeatures(d, []);
   assert.deepEqual(none.off, []);
   assert.deepEqual({bar: none.bar, rest: none.rest, tail: none.tail, hidden: none.hidden}, d, '기능 키 없는 새 계정도 메뉴 칸은 같다');
-  assert.deepEqual(none.subs, {read: ['reading'], files: ['library', 'brief'], team: ['team', 'meetings', 'weekly']}, 'NAV-파일안브리핑: 브리핑 룸은 운영자 기능 키가 없어 모두에게 · NAV-조직사업하위줄: [조직·사업] 하위 줄도 모두에게');
+  assert.deepEqual(none.subs, {read: ['reading'], files: ['library', 'brief'], team: ['team', 'meetings', 'weekly']}, 'NAV-파일안브리핑: 자료 요약은 운영자 기능 키가 없어 모두에게 · NAV-조직사업하위줄: [조직·사업] 하위 줄도 모두에게');
   assert.deepEqual(none.views, {read: 'reading', files: 'files', team: 'team'}, '[읽기]를 누르면 보이는 첫 하위 화면(저장한 글)');
   assert.equal(none.trimmed, true);
   const op = withFeatures(d, ['calls', 'telegram', 'files', 'gdrive_photos', 'arsenal', 'outside', 'family']);
@@ -387,9 +387,9 @@ test('MULTI-처음쓰는사람 ④ → NAV-파일·읽기합침: withFeatures �
   assert.equal(withFeatures(d, ['arsenal']).views.read, 'reading');
 });
 test('NAV-파일·읽기합침: 하위 줄·누르면 여는 화면·내 프로필 줄의 뜻은 메뉴 모델 한 곳', () => {
-  assert.deepEqual(subsOf('files').map(s => [s.view, s.label, s.feature || '']), [['library', '업무 자료', ''], ['brief', '브리핑 룸', '']]);
-  assert.deepEqual(subsOf('files', []).map(s => s.view), ['library', 'brief'], '기능 키 없는 계정도 브리핑 룸 줄이 있다(운영자 기능 아님)');
-  assert.equal(viewLabel('brief'), '브리핑 룸'); assert.ok(iconOfView('brief'));
+  assert.deepEqual(subsOf('files').map(s => [s.view, s.label, s.feature || '']), [['library', '업무 자료', ''], ['brief', '자료 요약', '']]);
+  assert.deepEqual(subsOf('files', []).map(s => s.view), ['library', 'brief'], '기능 키 없는 계정도 자료 요약 줄이 있다(운영자 기능 아님)');
+  assert.equal(viewLabel('brief'), '자료 요약'); assert.ok(iconOfView('brief'));
   assert.deepEqual(subsOf('read').map(s => [s.view, s.label, s.feature || '']), [['outside', '읽을 거리', 'outside'], ['reading', '저장한 글', ''], ['arsenal', '아스날', 'arsenal']]);
   assert.deepEqual(subsOf('calendar'), [], '일정 하위 줄은 index.html 그대로(이 표 밖)');
   assert.equal(viewOf('files'), 'files'); assert.equal(viewOf('read'), 'outside'); assert.equal(viewOf('read', []), 'reading'); assert.equal(viewOf('nope'), null);
@@ -429,9 +429,9 @@ test('MULTI-하단바기본노트: index.html 처음 모양 = 기본 구성(폰 
   assert.deepEqual(ids(feed, /<a class="nav-btn[^"]*"[^>]*>/g), pcSplit(d).tail);
   // PC 하위 줄: [파일] 아래 업무 자료, [읽기] 아래 읽을 거리(머리와 같은 화면이라 data-goto)·저장한 글·아스날.
   const subRows = id => [...side.match(new RegExp(`data-nav-sub="${id}">([\\s\\S]*?)</div>`))[1].matchAll(/<a class="nav-sub-btn" data-(view|goto)="([^"]+)"[^>]*>([^<]+)</g)].map(m => [m[1], m[2], m[3]]);
-  assert.deepEqual(subRows('files'), [['view', 'library', '업무 자료'], ['view', 'brief', '브리핑 룸']]);
+  assert.deepEqual(subRows('files'), [['view', 'library', '업무 자료'], ['view', 'brief', '자료 요약']]);
   assert.deepEqual(subRows('read'), [['goto', 'outside', '읽을 거리'], ['view', 'reading', '저장한 글'], ['view', 'arsenal', '아스날']]);
-  assert.doesNotMatch(main.replace(/<div class="nav-sub"[\s\S]*?<\/div>/g, '') + tabs + sheet, />브리핑 룸</, 'NAV-파일안브리핑: 메뉴 칸에 브리핑 룸 없음([파일] 하위 줄에만)');
+  assert.doesNotMatch(main.replace(/<div class="nav-sub"[\s\S]*?<\/div>/g, '') + tabs + sheet, />자료 요약</, 'NAV-파일안브리핑: 메뉴 칸에 자료 요약 없음([파일] 하위 줄에만)');
   for (const word of ['자료실', '통화', '텔레그램']) assert.doesNotMatch(side + tabs + sheet, new RegExp(`>${word}<`), `메뉴에 '${word}' 칸 없음`);
 });
 
@@ -495,11 +495,11 @@ test('NAV-조직사업합침: 메뉴는 [조직·사업] 하나, 저장된 옛 �
 
 // NAV-파일안브리핑(2026-11-29 20:24 사용자 결정 "브리핑룸도 걍 파일 안에 옮겨요"): [브리핑 룸]은 메뉴 칸이 아니라 [파일] 하위 줄 셋째.
 // 저장된 메뉴 구성의 옛 brief 칸은 [파일] 칸으로 읽는다(먼저 나온 자리 하나 — 하단바에 브리핑 룸만 있던 사람은 그 자리에 [파일]). 저장값은 손대지 않는다.
-test('NAV-파일안브리핑: 메뉴 칸에 브리핑 룸 없음, [파일] 묶음이 브리핑 룸 화면을 맡고, 저장된 옛 brief 칸은 [파일]로 읽는다', () => {
-  assert.equal(ITEMS.some(i => i.id === 'brief' || i.view === 'brief'), false, '브리핑 룸 메뉴 칸 없음');
+test('NAV-파일안브리핑: 메뉴 칸에 자료 요약 없음, [파일] 묶음이 자료 요약 화면을 맡고, 저장된 옛 brief 칸은 [파일]로 읽는다', () => {
+  assert.equal(ITEMS.some(i => i.id === 'brief' || i.view === 'brief'), false, '자료 요약 메뉴 칸 없음');
   const files = ITEMS.find(i => i.id === 'files');
   assert.deepEqual(files.group, ['files', 'library', 'brief']); assert.equal(files.view, 'files', '누르면 [파일] 탭');
-  assert.equal(barItemForView(defaultLayout(), 'brief'), 'files', '브리핑 룸 화면에서 하단바 [파일] 칸이 켜진다');
+  assert.equal(barItemForView(defaultLayout(), 'brief'), 'files', '자료 요약 화면에서 하단바 [파일] 칸이 켜진다');
   const once = l => assert.deepEqual(flat(l), ALL(), JSON.stringify(l));
   // 하단바에 브리핑 룸만 둔 사람: 그 자리에 [파일](위 메뉴에 있던 파일 칸은 빠짐).
   const a = normalizeLayout({bar: ['home', 'note', 'brief', 'calendar'], rest: ['files', 'basket', TAIL_MARK, 'photos']});

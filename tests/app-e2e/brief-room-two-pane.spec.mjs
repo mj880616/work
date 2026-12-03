@@ -23,7 +23,7 @@ const fileRowHeight = page => page.evaluate(() => {
 });
 
 for (const [label, width, height] of [['pc-1280', 1280, 860], ['fold-690', 690, 900]]) {
-  test(`두 칸: 왼쪽 목록 | 오른쪽 브리핑, 요약 줄 없음, 줄 높이 = [파일] 줄, 이름 정렬 (${label})`, async ({ page }) => {
+  test(`두 칸: 왼쪽 목록 | 오른쪽 요약, 요약 줄 없음, 줄 높이 = [파일] 줄, 이름 정렬 (${label})`, async ({ page }) => {
     await page.setViewportSize({ width, height });
     const { prefs } = await open(page);
     // 맨 위(이름 순 첫 줄 '가 예시 계획')의 다 된 브리핑이 오른쪽에 저절로 열린다.
@@ -236,7 +236,7 @@ async function swipeRow(locator, dx) {
     expect(sent).toBe(true);
   }).toPass({ timeout: 10000 });
 }
-test('BRIEF-밀기메뉴 폰 390: 브리핑 룸 줄 왼쪽 밀기 = 메뉴 칸 [수정][삭제], 오른쪽 밀기 = 여러 개 선택', async ({ page }) => {
+test('BRIEF-밀기메뉴 폰 390: 자료 요약 줄 왼쪽 밀기 = 메뉴 칸 [수정][삭제], 오른쪽 밀기 = 여러 개 선택', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   const errors = []; page.on('pageerror', e => errors.push(e.message));
   const { db } = await open(page);
@@ -253,7 +253,7 @@ test('BRIEF-밀기메뉴 폰 390: 브리핑 룸 줄 왼쪽 밀기 = 메뉴 칸 [
   await expect(async () => { await swipeRow(row(page, 2), -200); await expect(ends.first()).toBeVisible({ timeout: 1000 }); }).toPass({ timeout: 15000 });
   await list(page).locator('[data-row-swipe-key="delete"]').click();
   const ask = page.locator('.kptu-ask');
-  await expect(ask).toContainText('브리핑과 자료를 삭제할까요?');
+  await expect(ask).toContainText('요약과 자료를 삭제할까요?');
   await ask.locator('.kptu-ask-actions button').first().click();
   await expect(ask).toHaveCount(0);
   expect(briefDeletes).toEqual([]);
@@ -269,7 +269,7 @@ test('BRIEF-밀기메뉴 폰 390: 브리핑 룸 줄 왼쪽 밀기 = 메뉴 칸 [
   await expect(bar.locator('.row-swipe-pick-count')).toHaveText('2개 선택됨');
   await expect(detail(page)).toBeHidden(); // 고르는 중 줄 누르기는 열지 않는다
   await bar.locator('[data-row-pick-act="delete"]').click();
-  await expect(ask).toContainText('2개 브리핑과 자료를 삭제할까요?'); // 지우는 길은 brief-room-delete.spec.mjs가 본다
+  await expect(ask).toContainText('2개 요약과 자료를 삭제할까요?'); // 지우는 길은 brief-room-delete.spec.mjs가 본다
   await ask.locator('.kptu-ask-actions button').first().click(); // 취소
   await expect(ask).toHaveCount(0);
   expect(briefDeletes).toEqual([]);

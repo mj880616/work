@@ -9,7 +9,7 @@ import { openHome } from './helpers/home-entry.mjs';
 
 const SHEET = '#mobileMenu .mobile-menu-panel nav[aria-label="더 보기"]';
 const PANEL = { files: '#filesView', library: '#libraryView', brief: '#briefView' };
-const TABS = ['파일', '업무 자료', '브리핑 룸'];
+const TABS = ['파일', '업무 자료', '자료 요약'];
 const view = page => page.evaluate(() => window.KPTURouter?.current);
 const texts = async loc => (await loc.allTextContents()).map(t => t.trim());
 const pcHead = page => page.locator('#appView > .app-nav .nav-btn[data-menu-id="files"]');
@@ -42,20 +42,20 @@ async function swipe(page, v, dx) {
   }, { sel: PANEL[v], dx });
 }
 
-for (const width of [412, 1280]) test(`${width}: 메뉴에 [브리핑 룸] 칸 없음, [파일] 탭 [파일][업무 자료][브리핑 룸] → 브리핑 룸 화면, 뒤로가기 = 이전 탭`, async ({ page }) => {
+for (const width of [412, 1280]) test(`${width}: 메뉴에 [자료 요약] 칸 없음, [파일] 탭 [파일][업무 자료][자료 요약] → 자료 요약 화면, 뒤로가기 = 이전 탭`, async ({ page }) => {
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));
   await page.setViewportSize({ width, height: width > 760 ? 900 : 860 });
   await openHome(page, { menuLayout: null });
   const names = await menuNames(page, width);
-  expect(names, '메뉴 칸에 브리핑 룸 없음').not.toContain('브리핑 룸');
+  expect(names, '메뉴 칸에 자료 요약 없음').not.toContain('자료 요약');
   expect(names.filter(t => t === '파일')).toHaveLength(1);
   if (width > 760) await pcHead(page).click();
   else await page.locator('#appView .mobile-tabs > button[data-menu-id="files"]').click();
   await expectView(page, 'files');
   if (width > 760) {
-    await expect(pcSubs(page)).toHaveText(['업무 자료', '브리핑 룸']);
-    await pcSubs(page).filter({ hasText: '브리핑 룸' }).click();
+    await expect(pcSubs(page)).toHaveText(['업무 자료', '자료 요약']);
+    await pcSubs(page).filter({ hasText: '자료 요약' }).click();
   } else {
     await expect.poll(() => tabNames(strip(page, 'files'))).toEqual(TABS);
     await strip(page, 'files').locator('[data-view="brief"]').click();
@@ -66,8 +66,8 @@ for (const width of [412, 1280]) test(`${width}: 메뉴에 [브리핑 룸] 칸 �
   await expect(page.locator('#briefView [data-br-list]')).toBeVisible();
   if (width > 760) {
     await expect(pcHead(page)).toHaveClass(/active/);
-    await expect(pcSubs(page).filter({ hasText: '브리핑 룸' })).toHaveAttribute('aria-current', 'page');
-    await expect(page.locator('[data-topline-where]')).toHaveText(/파일\s*브리핑 룸/);
+    await expect(pcSubs(page).filter({ hasText: '자료 요약' })).toHaveAttribute('aria-current', 'page');
+    await expect(page.locator('[data-topline-where]')).toHaveText(/파일\s*자료 요약/);
   } else {
     await expect(strip(page, 'brief').locator('button')).toHaveText(TABS);
     await expect(strip(page, 'brief').locator('[data-view="brief"]')).toHaveAttribute('aria-pressed', 'true');
@@ -111,14 +111,14 @@ test('412: [파일] 칸은 좌우로 밀어 옆 탭으로(끝에서는 그대로
   await expectView(page, 'brief');
 });
 
-for (const width of [412, 1280]) test(`${width}: 옛 주소 ?view=brief는 파일 › [브리핑 룸] 탭으로 열린다(새로 고침도)`, async ({ page }) => {
+for (const width of [412, 1280]) test(`${width}: 옛 주소 ?view=brief는 파일 › [자료 요약] 탭으로 열린다(새로 고침도)`, async ({ page }) => {
   await page.setViewportSize({ width, height: width > 760 ? 900 : 860 });
   await openHome(page, { menuLayout: null, query: '?view=brief' });
   await expectView(page, 'brief');
   for (let i = 0; i < 2; i++) {
     if (width > 760) {
       await expect(pcHead(page)).toHaveClass(/active/);
-      await expect(pcSubs(page).filter({ hasText: '브리핑 룸' })).toHaveAttribute('aria-current', 'page');
+      await expect(pcSubs(page).filter({ hasText: '자료 요약' })).toHaveAttribute('aria-current', 'page');
     } else {
       await expect(strip(page, 'brief').locator('button')).toHaveText(TABS);
       await expect(strip(page, 'brief').locator('[data-view="brief"]')).toHaveAttribute('aria-pressed', 'true');
@@ -131,14 +131,14 @@ for (const width of [412, 1280]) test(`${width}: 옛 주소 ?view=brief는 파�
   }
 });
 
-test('저장된 메뉴 구성의 옛 [브리핑 룸] 칸은 [파일] 칸으로 보인다(하단바 자리 그대로, 파일이 앞에 있으면 한 칸)', async ({ page }) => {
+test('저장된 메뉴 구성의 옛 [자료 요약] 칸은 [파일] 칸으로 보인다(하단바 자리 그대로, 파일이 앞에 있으면 한 칸)', async ({ page }) => {
   await page.setViewportSize({ width: 412, height: 860 });
   await openHome(page, { menuLayout: { bar: ['home', 'note', 'brief', 'calendar'], rest: ['basket', 'files', 'read', 'bottom', 'photos'] } });
   const bar = page.locator('#appView .mobile-tabs > button');
   await expect(bar).toHaveText(['홈', '노트', '파일', '일정', '메뉴']);
   await page.locator('#mobileMenuTab').click();
   const sheet = await texts(page.locator(`${SHEET} button`));
-  expect(sheet).not.toContain('브리핑 룸');
+  expect(sheet).not.toContain('자료 요약');
   expect(sheet).not.toContain('파일');
   await page.keyboard.press('Escape');
   await bar.nth(2).click();
@@ -148,7 +148,7 @@ test('저장된 메뉴 구성의 옛 [브리핑 룸] 칸은 [파일] 칸으로 �
   await expect(bar.nth(2)).toHaveAttribute('aria-current', 'page');
 });
 
-for (const width of [412, 1280]) test(`${width}: 운영자 기능 없는 계정도 탭 셋(브리핑 룸은 운영자 기능 아님), 화면 열 때 탭 수가 바뀌지 않는다`, async ({ page }) => {
+for (const width of [412, 1280]) test(`${width}: 운영자 기능 없는 계정도 탭 셋(자료 요약은 운영자 기능 아님), 화면 열 때 탭 수가 바뀌지 않는다`, async ({ page }) => {
   await page.setViewportSize({ width, height: width > 760 ? 900 : 860 });
   await page.addInitScript(() => {
     const seen = window.__briefTabsSeen = [];
@@ -164,7 +164,7 @@ for (const width of [412, 1280]) test(`${width}: 운영자 기능 없는 계정�
   await openHome(page, { menuLayout: null, features: [], query: '?view=brief' });
   await expectView(page, 'brief');
   await page.waitForTimeout(600);
-  if (width > 760) await expect(pcSubs(page)).toHaveText(['업무 자료', '브리핑 룸']);
+  if (width > 760) await expect(pcSubs(page)).toHaveText(['업무 자료', '자료 요약']);
   else await expect(strip(page, 'brief').locator('button')).toHaveText(TABS);
   const seen = await page.evaluate(() => [...new Set(window.__briefTabsSeen)]);
   expect(seen, '보인 뒤 탭 수가 바뀌지 않음').toEqual([width > 760 ? '2:-1' : '2:3']);

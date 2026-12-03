@@ -143,7 +143,7 @@ test('메뉴·화면 연결: [파일] 칸(하위 줄 업무 자료)은 하단바
   // NAV-파일·읽기합침(2026-11-28 사용자 결정): 옛 [자료실]은 [파일] 아래 하위 줄 [업무 자료]. 새 계정 하단바의 자료실 자리가 [파일].
   const {bar} = defaultLayout();
   assert.deepEqual(bar.slice(3), ['files', 'photos']);
-  assert.match(read('app/index.html'), /<a class="nav-btn" data-view="files" data-menu-id="files" data-nav-group="files library brief" data-nav-head-page href="\.\/\?view=files">파일<\/a>\n\s*<div class="nav-sub" role="group" aria-label="파일" data-nav-sub="files"><a class="nav-sub-btn" data-view="library" href="\.\/\?view=library">업무 자료<\/a><a class="nav-sub-btn" data-view="brief" href="\.\/\?view=brief">브리핑 룸<\/a><\/div>/);
+  assert.match(read('app/index.html'), /<a class="nav-btn" data-view="files" data-menu-id="files" data-nav-group="files library brief" data-nav-head-page href="\.\/\?view=files">파일<\/a>\n\s*<div class="nav-sub" role="group" aria-label="파일" data-nav-sub="files"><a class="nav-sub-btn" data-view="library" href="\.\/\?view=library">업무 자료<\/a><a class="nav-sub-btn" data-view="brief" href="\.\/\?view=brief">자료 요약<\/a><\/div>/);
   // S69-62: '옮길 곳' 창 모양은 공용 folder-dest-sheet.css(자료실·노트·사진 폴더 고르기 창과 같은 파일).
   assert.match(read('app/view-loader.js'), /files:\['\.\/od-link\.css','\.\/folder-tree\.css','\.\/source-chips\.css','\.\/folder-dest-sheet\.css','\.\/files\.css'/);
   assert.match(read('app/view-loader.js'), /async function files\(\)\{ await screen\('\.\/files\.js','__KPTU_FILES_READY__'\)/);

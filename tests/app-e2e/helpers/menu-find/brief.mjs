@@ -6,7 +6,7 @@ const D=n=>`d7057000-0000-4000-8000-00000000000${n}`;
 const docs=[['가상 철도 계획','예시 계획.pdf'],['예시 병원 보고서','예시 보고서.pdf'],['예시 학교 편람','예시 편람.pdf']].map(([title,file_name],i)=>({
   id:D(i+1),workspace_id:'w',category:'기타',visibility:'private',title,file_name,mime_type:'application/pdf',file_id:'FILE_'+'abc'[i].repeat(10),created_at:`2026-10-0${6-i}T00:00:00Z`}));
 export default {
-  name:'브리핑 룸',label:'브리핑 룸에서 찾기',query:'철도',before:3,after:1,match:'가상 철도 계획',
+  name:'자료 요약',label:'자료 요약에서 찾기',query:'철도',before:3,after:1,match:'가상 철도 계획',
   rows:page=>page.locator('#briefView [data-br-list] .br-row'),
   async open(page){
     await openHome(page,{beforeLoad:async()=>{

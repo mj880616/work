@@ -69,7 +69,7 @@ export const HL_GROUPS = Object.freeze([
   Object.freeze({key: 'note', label: '노트'}),
   Object.freeze({key: 'feed', label: '읽을 거리'}),
   Object.freeze({key: 'reading', label: '저장한 글'}),
-  Object.freeze({key: 'brief', label: '브리핑'}),
+  Object.freeze({key: 'brief', label: '자료 요약'}),
   Object.freeze({key: 'telegram', label: '텔레그램'}),
 ]);
 // 밑줄 하나의 묶음: 노트·저장한 글·브리핑·텔레그램은 그 종류, 그 밖(News 기사·성명)은 '읽을 거리'(꼬리표 sourceTag와 같은 나눔).

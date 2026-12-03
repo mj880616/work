@@ -184,7 +184,7 @@ const FIRST_SCREENS = [...SCREENS.filter(([name]) => name !== '사업 관리'),
     await expect(page.locator('#filesRoot [data-fx-pane-i="1"].kptu-follow-pane')).toBeVisible();
     return { pane: '#filesRoot [data-fx-pane-i="1"]' };
   }],
-  ['브리핑 룸', async (page, width) => {
+  ['자료 요약', async (page, width) => {
     await page.setViewportSize({ width, height: 900 });
     await openBriefRoom(page);
     await openBrief(page);

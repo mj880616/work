@@ -55,7 +55,7 @@ export const ITEMS = Object.freeze([
   // NAV-파일·읽기합침: 옛 [자료실]은 [파일] 아래 하위 줄 [업무 자료](라우터 library 그대로). 옛 library 칸은 OLD_IDS가 files로 읽는다(하단바 자리 그대로).
   // NAV-파일안브리핑: [브리핑 룸](BRIEF-브리핑룸 ③에서 따로 있던 메뉴 칸)은 [파일] 아래 하위 줄 맨 끝. 운영자 기능 키 없음(모든 사람, 자료는 owner RLS).
   {id: 'files', label: '파일', view: 'files', group: ['files', 'library', 'brief'], icon: 'M3 6h7l2 2h9v11H3zM3 10h18',
-    sub: Object.freeze([sub('library', '업무 자료', null, '업무'), sub('brief', '브리핑 룸', null, '브리핑')])},
+    sub: Object.freeze([sub('library', '업무 자료', null, '업무'), sub('brief', '자료 요약', null, '요약')])},
   // NOTE-게시 ③(명진 11/24 21:41 "별도 메뉴에서 공유 페이지 삭제"): [공유 페이지] 메뉴·화면은 없다. 공유는 노트 ⋯ [공유 링크 만들기]로 하고,
   // 옛 주소 ?view=pages는 라우터 별칭으로 노트를 연다. 저장된 메뉴 순서의 'pages'는 모르는 이름이라 버려진다. 표·데이터·받는 화면(share/)은 그대로.
   // NAV-조직사업합침(2026-11-28 사용자 결정 10:22~10:55): 옛 [조직 관리](team)·[사업 관리](meetings) 두 메뉴를 [조직·사업] 하나로 합쳤다.

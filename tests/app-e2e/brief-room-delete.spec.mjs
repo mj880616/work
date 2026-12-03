@@ -77,25 +77,25 @@ test('폰 412: ⋯ 단추 없음 · 왼쪽 밀기 = [수정][삭제] 두 칸만 
   await page.goBack().catch(() => {});
 });
 
-test('폰 412: 만드는 중 줄은 [삭제]만, 삭제 = 브리핑 + 자료(자료실 삭제와 같은 서버 길)', async ({ page }) => {
+test('폰 412: 만드는 중 줄은 [삭제]만, 삭제 = 요약 + 자료(자료실 삭제와 같은 서버 길)', async ({ page }) => {
   await page.setViewportSize({ width: 412, height: 915 });
   const calls = await open(page);
   await swipeLeft(page, row(page, D(1)));
   await expect.poll(() => page.locator('#briefView [data-row-swipe-act="end"]:not(.row-swipe-half)').evaluateAll(els => els.map(e => e.getAttribute('aria-label')))).toEqual(['삭제']);
   await page.locator('[data-row-swipe-key="delete"]').click();
-  await expect(page.locator('.kptu-ask-text')).toHaveText('“예시 계획 자료” 브리핑과 자료를 삭제할까요?');
+  await expect(page.locator('.kptu-ask-text')).toHaveText('“예시 계획 자료” 요약과 자료를 삭제할까요?');
   await expect(page.locator('.kptu-ask-note')).toContainText('휴지통');
   await answer(page);
   await expect(row(page, D(1))).toHaveCount(0);
   expect(calls.actions.filter(a => a.action === 'delete').map(a => a.document_id)).toEqual([D(1)]);
 });
 
-test('폰 412: 자료실에 있던 자료(D3)는 삭제해도 자료는 남기고 브리핑만 삭제한다', async ({ page }) => {
+test('폰 412: 자료실에 있던 자료(D3)는 삭제해도 자료는 남기고 요약만 삭제한다', async ({ page }) => {
   await page.setViewportSize({ width: 412, height: 915 });
   const calls = await open(page);
   await swipeLeft(page, row(page, D(3)));
   await page.locator('[data-row-swipe-key="delete"]').click();
-  await expect(page.locator('.kptu-ask-text')).toHaveText('“예시 편람 개정안” 브리핑을 삭제할까요?');
+  await expect(page.locator('.kptu-ask-text')).toHaveText('“예시 편람 개정안” 요약을 삭제할까요?');
   await expect(page.locator('.kptu-ask-note')).toContainText('자료는 삭제하지 않고');
   await answer(page);
   await expect(row(page, D(3))).toHaveCount(0);

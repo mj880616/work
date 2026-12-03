@@ -150,7 +150,7 @@ export const SCREENS = [
   { name: '사업 관리', open: view('meetings') },
   { name: '사업영역 관리', open: view('projects') },
   { name: '사업영역 상세', open: project },
-  { name: '브리핑 룸', open: view('brief') },
+  { name: '자료 요약', open: view('brief') },
   { name: '파일', open: (page, w) => files(page, w) },
   { name: '파일 폴더', open: (page, w) => files(page, w, true) },
   { name: '자료실', open: (page, w) => library(page, w) },

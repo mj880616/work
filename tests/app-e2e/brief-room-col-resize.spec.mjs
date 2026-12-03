@@ -83,7 +83,7 @@ test('PC 1280: 이름 칸 금 끌기 → 너비 바뀜·서버 기억·다시 �
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
 });
 
-test('PC 1280: 이름 칸 기본 = 남는 자리 전부 · 못 만든 줄도 머리 칸과 같은 자리 · 연 브리핑 없으면 목록이 두 칸 폭', async ({ page }) => {
+test('PC 1280: 이름 칸 기본 = 남는 자리 전부 · 못 만든 줄도 머리 칸과 같은 자리 · 연 요약 없으면 목록이 두 칸 폭', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 860 });
   await openBriefRoom(page, { status: 'failed' });
   await page.screenshot({ path: 'docs/design/screens/s73-123/pc-1280-failed.png', fullPage: false });

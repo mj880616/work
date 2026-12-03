@@ -25,7 +25,7 @@ const SCREENS = [
   ['조직 관리', view('team')],
   ['사업 관리', view('meetings')],
   ['사업영역 관리', view('projects')],
-  ['브리핑 룸', view('brief')],
+  ['자료 요약', view('brief')],
   ['파일', null], // 파일은 가짜 파일 서버로 따로 연다(아래 open)
   ['파일 빈 폴더', null], // 사진2: 한 칸 보기에서 빈 폴더를 연 모양
   ['자료실', view('library')],

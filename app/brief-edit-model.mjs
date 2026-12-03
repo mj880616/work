@@ -67,7 +67,7 @@ export const fitsServer = edited => new TextEncoder().encode(JSON.stringify(edit
 
 // 다시 만들기 묻기(손으로 고친 브리핑만). 취소가 기본(덮지 않음) — askConfirm danger면 [취소]에 먼저 손이 간다.
 export const REDO_ASK = Object.freeze({
-  text: '손으로 수정한 브리핑이에요. 다시 만들까요?',
+  text: '손으로 수정한 요약이에요. 다시 만들까요?',
   note: 'AI가 새로 만든 글이 보이고, 수정한 글은 보이지 않게 돼요.',
   ok: '다시 만들기', danger: true,
 });

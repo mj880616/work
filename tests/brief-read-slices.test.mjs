@@ -338,7 +338,7 @@ test('S67-37 브리핑: 본문을 못 읽으면 미리보기 글자로 만들고
     const x = runnerFor(media, { file_name: '261120 보도자료.hwp', mime_type: '' });
     const { out, row } = await runAll(x);
     assert.equal(out, 'done'); assert.equal(row.brief.partial, 'preview');
-    assert.equal(partialLine(row.brief), '파일 앞부분만 읽고 만든 브리핑이에요');
+    assert.equal(partialLine(row.brief), '파일 앞부분만 읽고 만든 요약이에요');
     assert.equal(row.page_count ?? null, null, '미리보기는 쪽 번호를 모른다'); }
   { const media = makeHwp({ sections: [['비밀']], distribution: true, prvText: prv });
     const { out, row } = await runAll(runnerFor(media, { file_name: 'a.hwp', mime_type: '' }));

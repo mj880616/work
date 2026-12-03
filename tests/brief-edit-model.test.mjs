@@ -30,7 +30,7 @@ test('고친 값 → 새 한 장: 쪽·우리 관련·인용·앞부분 표시 �
   assert.equal(applyEdits(v3, {}), null);
 });
 
-test('옛 형식 브리핑도 고치면 새 모양(v3)으로', () => {
+test('옛 형식 요약도 고치면 새 모양(v3)으로', () => {
   const legacy = { lead: '옛 요지', touches: ['옛 줄'], todos: [], conflicts: [] };
   const out = applyEdits(legacy, { 'i:0:0': '옛 줄 고침' });
   assert.equal(out.v, 3);

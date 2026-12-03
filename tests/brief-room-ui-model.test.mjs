@@ -16,7 +16,7 @@ test('rowState: start / making n/m / one-line lead / failed lines', () => {
   assert.equal(m.doneDate('', now), '');
   assert.doesNotMatch(done.date, /\//);
   assert.equal(m.rowState({ status: 'failed', error_code: 'no_text' }).text, '글자를 읽을 수 없는 파일이에요');
-  assert.equal(m.rowState({ status: 'failed', error_code: 'weird' }).text, '브리핑을 만들지 못했어요');
+  assert.equal(m.rowState({ status: 'failed', error_code: 'weird' }).text, '요약을 만들지 못했어요');
 });
 
 test('listRows: folder docs and briefed docs only, newest first', () => {
@@ -90,22 +90,22 @@ test('fileBadge / sourceUrl / isStalled', () => {
 
 // BRIEF-브리핑룸삭제(S63-08): 두 가지 삭제 이름·확인 글·결과 글.
 test('delete kinds: brief only / with document, confirm and result lines', () => {
-  assert.deepEqual({ ...m.DELETE_KINDS }, { brief: '브리핑만 삭제', doc: '자료까지 삭제' });
-  assert.equal(m.deleteConfirm('brief', 1, '예시 자료').text, '“예시 자료” 브리핑만 삭제할까요?');
+  assert.deepEqual({ ...m.DELETE_KINDS }, { brief: '요약만 삭제', doc: '자료까지 삭제' });
+  assert.equal(m.deleteConfirm('brief', 1, '예시 자료').text, '“예시 자료” 요약만 삭제할까요?');
   assert.match(m.deleteConfirm('brief', 1, '예시 자료').note, /업무 자료에 그대로/);
   // 밀기·우클릭 [삭제](auto): 브리핑 + 자료, 자료실에 있던 자료는 브리핑만(자료 보존)
-  assert.equal(m.deleteConfirm('auto', 1, '예시 자료').text, '“예시 자료” 브리핑과 자료를 삭제할까요?');
+  assert.equal(m.deleteConfirm('auto', 1, '예시 자료').text, '“예시 자료” 요약과 자료를 삭제할까요?');
   assert.match(m.deleteConfirm('auto', 1, '예시 자료').note, /휴지통/);
-  assert.equal(m.deleteConfirm('auto', 1, '예시 자료', { keep: 1 }).text, '“예시 자료” 브리핑을 삭제할까요?');
+  assert.equal(m.deleteConfirm('auto', 1, '예시 자료', { keep: 1 }).text, '“예시 자료” 요약을 삭제할까요?');
   assert.match(m.deleteConfirm('auto', 1, '예시 자료', { keep: 1 }).note, /자료는 삭제하지 않고/);
   assert.match(m.deleteConfirm('auto', 3, '', { keep: 1 }).note, /1개는 삭제하지 않아요/);
   assert.equal(m.deleteConfirm('doc', 3).text, '3개 자료까지 삭제할까요?');
   assert.match(m.deleteConfirm('doc', 3).note, /휴지통/);
   assert.equal(m.deleteConfirm('doc', 1).ok, '삭제');
-  assert.deepEqual(m.deleteResult('brief', { done: 1 }), { text: '브리핑을 삭제했어요', error: false });
+  assert.deepEqual(m.deleteResult('brief', { done: 1 }), { text: '요약을 삭제했어요', error: false });
   assert.deepEqual(m.deleteResult('doc', { done: 2 }), { text: '2개 자료를 삭제했어요', error: false });
   assert.deepEqual(m.deleteResult('doc', { done: 1, failed: 1 }), { text: '1개는 삭제했고 1개는 삭제하지 못했어요', error: true });
-  assert.deepEqual(m.deleteResult('brief', { failed: 1 }), { text: '브리핑을 삭제하지 못했어요', error: true });
+  assert.deepEqual(m.deleteResult('brief', { failed: 1 }), { text: '요약을 삭제하지 못했어요', error: true });
 });
 
 test('brief-room.js: delete paths use the owner RPC, folder item delete and the shared document delete', async () => {
@@ -139,7 +139,7 @@ test('libraryPickRows: 낱말이 모두 든 자료만(제목·파일 이름, 대
 });
 test('pickResult: 넣은 수·원래 폴더에 둔 수·못 넣은 수', () => {
   assert.deepEqual(m.pickResult({ added: 2 }), { text: '2개 넣었어요', error: false });
-  assert.equal(m.pickResult({ added: 1, kept: 1 }).text, '2개 넣었어요 · 1개는 원래 폴더에 그대로 두었어요(브리핑을 받으면 계속 보여요)');
+  assert.equal(m.pickResult({ added: 1, kept: 1 }).text, '2개 넣었어요 · 1개는 원래 폴더에 그대로 두었어요(요약을 받으면 계속 보여요)');
   assert.deepEqual(m.pickResult({ added: 1, failed: 1 }), { text: '1개 넣었어요 · 1개는 넣지 못했어요', error: true });
   assert.equal(m.pickResult({ failed: 2 }).error, true);
 });

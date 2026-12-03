@@ -41,7 +41,7 @@ const panel=page=>page.locator('#quickLinksPanel');
 const group=(page,label)=>panel(page).getByRole('region',{name:label,exact:true});
 
 for(const width of [1280,1440]){
- test(`PC ${width}: 위 메뉴([브리핑 룸] 등) 아래 한 줄, 오른쪽에서 위로 열림(아래끝 맞춤·잘림 없음), 두 묶음 2열·새 탭, 바깥·Esc로 닫힘`,async({page})=>{
+ test(`PC ${width}: 위 메뉴([자료 요약] 등) 아래 한 줄, 오른쪽에서 위로 열림(아래끝 맞춤·잘림 없음), 두 묶음 2열·새 탭, 바깥·Esc로 닫힘`,async({page})=>{
   // BASKET-PC메뉴: 사이드바가 두 줄(업데이트·챙길 것) 길어져 900px 높이에서는 맨 아래 줄이 보이는 칸 밖(사이드바 스크롤)이므로 1000px 높이로 시험한다.
   const {errors}=await open(page,width,{height:1000});
   await expect(row(page)).toBeVisible();await expect(row(page)).toHaveText(/자주 가는 링크\s*›/);

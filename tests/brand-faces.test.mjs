@@ -163,7 +163,7 @@ test('노조 색 화면 이름은 단어표를 거쳐 나온다(글자를 곧바
 });
 
 // S68-56(명진 11/23 15:06·15:12): 브리핑은 미리 정한 칸 이름을 쓰지 않는다(소제목은 AI가 자료에서 정함). 단어표의 브리핑 칸 열쇠('#brief')도 없앴다.
-test('S68-56 브리핑: 단어표에 고정 칸 이름 열쇠가 없고, 옛 형식 소제목에 노조 색 글자가 없다', async () => {
+test('S68-56 요약: 단어표에 고정 칸 이름 열쇠가 없고, 옛 형식 소제목에 노조 색 글자가 없다', async () => {
   const {GIROK_WORDS} = await import('../app/brand/girok-words.mjs');
   assert.deepEqual(Object.keys(GIROK_WORDS).filter(k => k.endsWith('#brief')), []);
   const {briefView} = await import('../app/brief-room-model.mjs');
