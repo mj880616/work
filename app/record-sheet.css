@@ -52,8 +52,9 @@
 .record-photo-thumbs .photo-fold-tile.record-photo{width:var(--record-thumb);height:var(--record-thumb)}
 .record-photo .record-file-thumb{width:100%;height:100%}
 .record-photo-name{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap}
-.record-photo-thumbs .photo-fold-tile.record-photo:has(>.fr-box){display:flex;flex-wrap:wrap;align-items:center;gap:6px;width:auto;height:auto;flex:1 0 100%}
+.record-photo-thumbs .photo-fold-tile.record-photo:has(>.fr-box){display:flex;flex-wrap:wrap;align-items:center;gap:6px;width:auto;height:auto;flex:1 0 100%;min-width:0;max-width:100%}
 .record-photo:has(>.fr-box)>.record-file-thumb{width:var(--record-thumb);height:var(--record-thumb);flex:none}
+.record-photo:has(>.fr-box)>.fr-box{flex:1 1 0;min-width:0}/* 그림 옆에 남는 폭을 쓰고, 모자라면 [이름 추천 받기][저장][취소]가 입력칸 아래 줄로 */
 .record-photo:has(>.fr-box)>details{display:none}
 .record-photo-more[open]{z-index:3}
 .record-photo-more[data-side="left"] .record-photo-panel{left:0;right:auto}
