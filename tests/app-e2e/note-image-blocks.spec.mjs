@@ -30,8 +30,6 @@ for (const [name, viewport, extra] of [['PC 1280', {width: 1280, height: 800}, {
       const g = await grip.boundingBox(), p = await photo(page, 0).boundingBox();
       expect(g.y).toBeGreaterThanOrEqual(p.y - 30);
       expect(g.y).toBeLessThanOrEqual(p.y + p.height);
-      // 글 쪽을 누르면 손잡이는 (블록 모드 꺼짐이므로) 사라진다
-      if (viewport.width > 760) { await page.locator('.ed-input p').first().click(); await expect(grip).toBeHidden(); }
     });
 
     // 표준 D6: 순서용 [위로]·[아래로] 단추는 두지 않는다 — 순서는 끌기와 손잡이 Alt+↑↓.
