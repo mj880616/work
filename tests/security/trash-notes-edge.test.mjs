@@ -54,6 +54,8 @@ const CLASSIFIED = {
   'google-calendar/event-files.ts': 'user-token',
   // PRIVACY-백업안내: '내 기록 백업'은 노트를 로그인 토큰으로만 읽는다(서버 키 없음, 휴지통 숨김 정책이 그대로 거름). 표 이름은 목록(model.mjs)에만 있다.
   'record-backup/model.mjs': 'user-token',
+  // SUMMARY-자료요약노트 ④: AI 요약 노트 쓰기·읽기는 모두 로그인 토큰(userDb, 서버 키 없음) — 휴지통 숨김 정책이 그대로 거르므로 휴지통에 간 요약 노트는 덮지 않고 새 노트로 만든다
+  'document-actions/brief-note.mjs': 'user-token',
 };
 
 test('app_notes를 다루는 Edge 소스는 모두 분류돼 있다(새 읽는 곳은 여기서 걸린다)', () => {
@@ -86,6 +88,13 @@ test('basket-files 업로드: 노트 찾기와 저장 모두 deleted_at is null,
   const js = src('basket-files/handler.ts');
   assert.equal((js.match(/\.is\("deleted_at", null\)/g) || []).length, 2, '찾기와 저장 두 곳');
   assert.equal((js.match(/code === "42703"/g) || []).length, 2);
+});
+
+test('SUMMARY ④ brief-note: 노트·폴더는 로그인 토큰(userDb)으로만 — 서버 키(db)·SERVICE_ROLE을 쓰지 않는다', () => {
+  const js = src('document-actions/brief-note.mjs');
+  assert.doesNotMatch(js, /SERVICE_ROLE|\bdeps\.db\b|\badmin\b/i);
+  assert.match(js, /userDb\(`app_notes\?/);
+  assert.match(src('document-actions/brief.ts'), /writeSummaryNote\(\{ userDb: deps\.userDb,/);
 });
 
 test('일부러 거르지 않는 곳과 사용자 토큰 곳은 서버 키로 app_notes를 읽지 않거나 거르지 않는다고 고정', () => {

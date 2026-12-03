@@ -1,5 +1,5 @@
 // SUMMARY-자료요약노트 ④(설계 docs/design/summary-as-note.md 5-2절): AI 요약 결과를 노트로 쓴다. 입출력은 deps로만 받는다(Node 시험 가능).
-// - 노트는 **로그인 토큰 REST(userDb, 소유자 RLS)** 로만 읽고 쓴다. 서버 키(service_role)로 app_notes를 쓰지 않는다. 새 권한·새 길 없음.
+// - 노트는 **로그인 토큰 REST(userDb, 소유자 RLS)** 로만 읽고 쓴다. 서버 키로는 노트 표를 쓰지 않는다. 새 권한·새 길 없음.
 // - 작업공간은 서버가 로그인 토큰으로 읽은 자료 행의 값(doc.workspace_id)만 쓴다. 화면이 보낸 작업공간·노트 값은 받지 않는다.
 // - 글은 검증을 마친 v3에서 서버가 만든다(brief-room.mjs briefNoteText: 마크다운 이스케이프, 링크·이미지·HTML 없음).
 // - metadata.summary는 고정 모양 {by:'ai', doc, name, sig}로만 쓴다. ai_export_allowed·가족 표시 같은 AI 재료 설정은 건드리지 않는다

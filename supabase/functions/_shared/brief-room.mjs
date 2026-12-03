@@ -358,8 +358,8 @@ export const stepTotal = chunks => Math.min(chunks, BRIEF_MAX_CHUNKS) + 1;
 // 글 속 마크다운 기호는 이스케이프하고 링크·이미지·HTML·주소 자동 링크를 만들지 않는다(자료 글에 숨은 지시가 외부 주소 요청으로 이어지지 않게, 설계 5-2).
 // noteSig는 app/summary-note-model.mjs와 똑같은 값을 내야 한다(tests/summary-ai-note.test.mjs가 두 곳을 맞대 본다).
 export const SUMMARY_FOLDER_NAME = '자료 요약';
-export const SUMMARY_NOTE_TEXT_MAX = 100000;      // app_notes.raw_text(kind='note') 상한
-export const SUMMARY_NOTE_TITLE_MAX = 200;        // app_notes_title_check
+export const SUMMARY_NOTE_TEXT_MAX = 100000;      // 노트 표 본문 칸(kind='note') 상한
+export const SUMMARY_NOTE_TITLE_MAX = 200;        // 노트 제목 검사(한 줄 200자 이하)
 export const SUMMARY_NAME_MAX = 120;
 const NOTE_PARTIAL_LINE = '파일 앞부분만 읽고 만든 요약이에요';
 const NOTE_OURS_TAG = '우리 관련';
