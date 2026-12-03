@@ -19,8 +19,8 @@
 .md-body a { color:var(--kptu-link); text-decoration:underline; }
 .md-body hr { margin:16px 0; border:0; border-top:1px solid var(--kptu-border); }
 .md-body code { padding:1px 4px; font-size:0.92em; background:var(--kptu-surface-subtle); border-radius:4px; }
-.md-body pre { padding:10px 12px; overflow-x:auto; background:var(--kptu-surface-subtle); border:1px solid var(--kptu-border); border-radius:6px; }
-.md-body pre code { padding:0; white-space:pre; background:none; }
+.md-body pre { padding:10px 12px; white-space:pre-wrap; overflow-wrap:anywhere; background:var(--kptu-surface-subtle); border:1px solid var(--kptu-border); border-radius:6px; }
+.md-body pre code { padding:0; white-space:pre-wrap; overflow-wrap:anywhere; background:none; }
 /* Wide tables scroll inside the note instead of widening the page. */
 .md-body table { display:block; max-width:100%; overflow-x:auto; border-collapse:collapse; }
 .md-body th, .md-body td { padding:6px 10px; border:1px solid var(--kptu-border); vertical-align:top; }

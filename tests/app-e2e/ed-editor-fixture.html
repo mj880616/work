@@ -45,7 +45,7 @@ const onFiles = params.has('row') ? list => { window.rowFiles.push(...[...list].
 window.blockToggles = [];
 const blocks = params.has('blocks') ? {on: params.get('blocks') === 'on', onToggle: on => { window.blockToggles.push(on); }} : null;
 window.ed = await createDocEditor({host: document.getElementById('host'), value: start ? JSON.parse(start) : null,
-  label: '본문', placeholder: '여기에 쓰세요', photos, files, onFiles, onChange: () => { window.changes++; },
+  label: '본문', placeholder: '여기에 쓰세요', shortcuts: params.has('shortcuts'), photos, files, onFiles, onChange: () => { window.changes++; },
   ...(blocks ? {blocks} : {}), ...(params.has('slash') || blocks ? {slash: true} : {})});
 // A second editor in the same visit (S48-21: it starts with the [⌄] row as the first one left it).
 window.makeSecond = async () => { const host = document.createElement('div'); host.id = 'host2'; document.body.append(host); window.ed2 = await createDocEditor({host, label: '둘째'}); };

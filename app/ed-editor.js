@@ -847,6 +847,8 @@ export async function createDocEditor({host, value = null, onChange = null, labe
     onlyTop(pm.wrappingInputRule(/^\s*([-*])\s$/, N.bullet_list)),
     onlyTop(pm.wrappingInputRule(/^(1)\.\s$/, N.ordered_list, m => ({order: +m[1]}), (m, node) => node.childCount + node.attrs.order === +m[1])),
     onlyTop(pm.wrappingInputRule(/^\s*>\s$/, N.blockquote)),
+    // NOTE-코드칸바로쓰기: three backticks on a plain top-level line turn it into a code block right away (no space needed).
+    onlyTop(pm.textblockTypeInputRule(/^```$/, N.code_block)),
     new pm.InputRule(/\*\*([^*\s](?:[^*]*[^*\s])?)\*\*$/, (st, match, from, to) => {
       const text = match[1], tr = st.tr;
       tr.replaceWith(from, to, st.schema.text(text, [...st.doc.resolve(from).marks(), M.strong.create()]));
