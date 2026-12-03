@@ -46,6 +46,21 @@ export function pagePhotoId(src) {
 // S48-21 사진 나란히: photo_row holds 2 to PHOTO_ROW_MAX photos side by side (one line; a phone wraps them, ed-doc.css).
 // A row left with one photo is that photo again (cleanDoc and the editor both unwrap it).
 export const PHOTO_ROW_MAX = 4;
+// 사진 붙이기(노트 ②): the widths saved on the photos of one row never add up to more than the line holds. widths = each photo's saved
+// width (a number, or 0/undefined for one with no size, which takes an even share); avail = the line's room in px; gap = space between photos.
+// Returns the widths to save (same length): unchanged when they fit, else the sized ones scaled down together (never under PHOTO_W_MIN).
+export function fitRowWidths(widths, avail, gap) {
+  var n = widths.length, g = typeof gap === 'number' ? gap : 4;
+  var room = Math.floor(avail - g * (n - 1));
+  if (!(room > 0) || n < 2) return widths.slice();
+  var sized = 0, plain = 0, i;
+  for (i = 0; i < n; i++) { if (widths[i] > 0) sized += widths[i]; else plain++; }
+  var budget = room - plain * Math.floor(room / n);
+  if (sized <= budget || sized <= 0) return widths.slice();
+  var k = budget / sized, out = [];
+  for (i = 0; i < n; i++) out.push(widths[i] > 0 ? Math.max(PHOTO_W_MIN, Math.min(PHOTO_W_MAX, Math.floor(widths[i] * k))) : widths[i]);
+  return out;
+}
 // S48-21 [파일]: a file card in the text. src is our own id (drive:<Drive file id>, a note's own attachment), never an address.
 export const FILE_SRC = /^drive:[A-Za-z0-9_-]{1,200}$/;
 export const FILE_SIZE_MAX = 1099511627776; // 1 TiB: any real size fits; a bigger or odd number is dropped (no size shown)
