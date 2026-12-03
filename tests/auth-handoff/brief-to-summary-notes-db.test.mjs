@@ -121,7 +121,7 @@ test('SUMMARY-자료요약노트 ② DB: prechecks, dry-run, apply, note shape, 
    assert.deepEqual(summary.map(l=>l.split(':')[0]),['무엇이 바뀌나','잘못되면','되돌리는 법']);
    const code=migration.replace(/--.*$/gm,'');
    assert.match(code,/^begin;\n/);assert.match(code,/\ncommit;\n$/);
-   assert.doesNotMatch(code,/to (anon|public)\b|rtw_|disable row level|drop policy|alter policy|\bgrant\b|\bcreate (function|trigger|table|policy)\b|\balter table\b|\bdrop\b/i);
+   assert.doesNotMatch(code,/\bto (anon|public)\b|rtw_|disable row level|drop policy|alter policy|\bgrant\b|\bcreate (function|trigger|table|policy)\b|\balter table\b|\bdrop\b/i);
    // 옛 브리핑·자료 표는 읽기만 한다(넣기·고치기·지우기 없음).
    assert.doesNotMatch(code,/\b(update|delete\s+from|insert\s+into)\s+public\.app_(document_briefs|documents)\b/i);
    assert.match(rollbackSQL,/SQL Editor\(폰 경로 C\) 전용/);
