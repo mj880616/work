@@ -25,6 +25,8 @@ export const SLASH_ITEMS = [
   ['bullet', '글머리 목록', 'bullet list ul 목록 글머리'], ['ordered', '번호 목록', 'number ordered ol 번호'], ['check', '할 일 체크', 'todo check task 할일 체크'],
   ['quote', '인용', 'quote 인용'], ['rule', '구분선', 'hr rule divider line 구분선'], ['table', '표', 'table 표'],
   ['photo', '사진', 'image photo picture img 사진 그림'], ['toggle', '접기 블록', 'toggle fold details 접기 토글'], ['code', '코드', 'code pre 코드'],
+  // NOTE-하위노트: 새 노트를 만들어 이 줄에 그 노트로 가는 제목 줄을 넣는다(노트 열기 화면에서만 — insert.subnote가 있을 때).
+  ['subnote', '하위 노트', 'subnote child sub note 하위노트 하위 노트'],
 ];
 // What a top-level text block can be turned into from its menu (the same names as the '/' list).
 export const TURN_ITEMS = [['p', '본문'], ['h1', '제목 1'], ['h2', '제목 2'], ['h3', '제목 3'], ['bullet', '글머리 목록'], ['ordered', '번호 목록'],
@@ -547,7 +549,7 @@ export function mountBlocks({pm, view, schema, root, box, bar = root, handles = 
   const slashBox = make('div', 'ed-menu ed-pop ed-slash'); slashBox.hidden = true; slashBox.setAttribute('role', 'listbox'); slashBox.setAttribute('aria-label', '넣을 블록');
   bar.append(slashBox);
   let slashAt = null, dismissed = null, active = 0, matches = [];
-  const available = () => SLASH_ITEMS.filter(it => it[0] !== 'photo' || !!insert.photo);
+  const available = () => SLASH_ITEMS.filter(it => (it[0] !== 'photo' || !!insert.photo) && (it[0] !== 'subnote' || !!insert.subnote));
   // The '/' word on an empty line: {from, to, query} when the cursor stands at the end of "/word" alone on a paragraph.
   const slashWord = st => {
     const sel = st.selection;
@@ -608,6 +610,7 @@ export function mountBlocks({pm, view, schema, root, box, bar = root, handles = 
       case 'rule': insert.block(N.horizontal_rule.create()); break;
       case 'table': insert.table(); break;
       case 'photo': insert.photo?.(); break;
+      case 'subnote': insert.subnote?.(); break;
       case 'toggle': {
         const $f = st().selection.$from, start = $f.before(), end = $f.after();
         const tr = st().tr.replaceWith(start, end, N.toggle.create(null, para()));
