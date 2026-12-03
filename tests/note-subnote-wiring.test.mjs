@@ -47,13 +47,13 @@ test('하위 노트 뒤로가기: 열 때 겹을 쌓고, 뒤로가기·Esc·위 
   const back = notes.slice(notes.indexOf('function pushSubLayer'), notes.indexOf('// 뒤로가기(겹 닫기)는 라우터가'));
   assert.doesNotMatch(back, /setTimeout|requestAnimationFrame|MutationObserver/);
 });
-test('하위 노트 줄·위 줄은 왼쪽 정렬 글자 줄, 높이·글자는 공용 --ds-* 값만(px 직접값 없음)', () => {
+test('하위 노트 줄·위 줄은 공용 row-act 버튼 + 왼쪽 정렬 글자 줄만(버튼 모양 선언은 화면 CSS에 쓰지 않음, px 직접값 없음)', () => {
   const rules = css.split('\n').filter(l => /note-sub-row|note-crumb-up|note-sub-head|note-crumb \{/.test(l)).join('\n');
-  assert.match(rules, /button\.note-sub-row \{[^}]*text-align:left[^}]*\}/);
-  assert.match(rules, /button\.note-sub-row \{[^}]*height:var\(--ds-field-height\)/);
-  assert.match(rules, /button\.note-sub-row \{[^}]*font-size:var\(--ds-text-row\)/);
-  assert.match(rules, /button\.note-sub-row \{[^}]*border:0[^}]*background:transparent/);
+  assert.match(rules, /button\.row-act\.note-sub-row \{[^}]*text-align:left[^}]*\}/);
+  assert.match(rules, /button\.row-act\.note-sub-row \{[^}]*font-size:var\(--ds-text-row\)/);
+  assert.doesNotMatch(rules, /(?:^|[;{ ])(?:min-)?height:|border(?:-radius)?:|background:/m, '높이·모서리·바탕·테두리는 ui-standard.css 공용 규칙에 맡김');
   assert.doesNotMatch(rules, /\d+px/, 'px 직접값 금지');
+  assert.match(notes, /b\.className = 'row-act ' \+ cls/);
 });
 test('하위 노트를 만들다 서버가 거절하면 영어 원문 대신 일상어 안내', () => {
   assert.match(notes, /catch \(e\) \{ showToast\(subnoteErrorText\(e\)\); return null; \}/);

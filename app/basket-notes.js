@@ -1657,7 +1657,7 @@ export function mountNotes(host, {esc, rt = window.KPTURuntime, onOpenChange = (
     } catch (e) { showToast(subnoteErrorText(e)); return null; }
   }
   // 읽기 화면 위 '상위 노트 › 이 노트' 줄(위로 돌아가기)과 글 아래 '하위 노트' 목록. 칸이 서버에 없으면 둘 다 없다.
-  const goBtn = (id, text, cls) => { const b = document.createElement('button'); b.type = 'button'; b.className = cls; b.dataset.noteGo = id; b.textContent = text; return b; };
+  const goBtn = (id, text, cls) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'row-act ' + cls; b.dataset.noteGo = id; b.textContent = text; return b; };
   function paintSubs() {
     const crumb = detail.querySelector('[data-note-crumb]'), box = detail.querySelector('[data-note-subs]');
     if (!crumb || !box) return;
