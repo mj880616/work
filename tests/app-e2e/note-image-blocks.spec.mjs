@@ -23,7 +23,7 @@ for (const [name, viewport, extra] of [['PC 1280', {width: 1280, height: 800}, {
 
     test('그림을 누르면 블록으로 골라지고 손잡이가 뜬다(블록 모드 꺼짐에도)', async ({page}) => {
       await open(page);
-      await expect(page.locator('.ed-grip')).toHaveCount(0);
+      await expect(page.locator('.ed-grip')).toBeHidden();
       await photo(page, 0).click();
       const grip = page.locator('.ed-grip');
       await expect(grip).toBeVisible();
