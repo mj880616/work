@@ -71,3 +71,17 @@ test('제목 맞추기: 하위 노트로 가는 링크 글자만 지금 제목�
   assert.equal(syncSubnoteTitles(null, [id(2)], () => 'x').changed, 0);
   assert.equal(syncSubnoteTitles(doc, [], () => 'x').changed, 0);
 });
+
+import {subnoteErrorText, SUBNOTE_FAIL} from '../app/note-subnote-model.mjs';
+test('서버 하위 노트 오류 이름은 코드별 일상어 안내로(영어 원문이 화면에 뜨지 않음)', () => {
+  assert.equal(subnoteErrorText({message: 'NOTE_PARENT_DEPTH: too many levels'}), '하위 노트는 열 단계까지만 만들 수 있어요.');
+  assert.equal(subnoteErrorText({message: 'NOTE_PARENT_CYCLE: a note cannot sit under its own sub-note'}), '상위 노트를 자기 하위 노트 아래로 옮길 수 없어요.');
+  assert.equal(subnoteErrorText({message: 'NOTE_PARENT_INVALID: parent must be a live note in the same workspace'}), '상위 노트를 찾지 못했어요. 휴지통에 있거나 지워졌을 수 있어요.');
+  assert.equal(subnoteErrorText({message: 'NOTE_PARENT_KIND: only notes can be sub-notes'}), '노트에만 하위 노트를 만들 수 있어요.');
+  assert.equal(subnoteErrorText({serverCode: 'note_parent_depth', message: ''}), '하위 노트는 열 단계까지만 만들 수 있어요.');
+});
+test('그 밖의 오류: 한글 안내는 그대로, 영어 코드·빈 값은 공통 안내', () => {
+  assert.equal(subnoteErrorText({message: '네트워크 연결을 확인한 뒤 다시 시도해 주세요.'}), '네트워크 연결을 확인한 뒤 다시 시도해 주세요.');
+  for (const e of [{message: 'duplicate key value violates unique constraint'}, {message: '23514'}, {}, null, undefined]) assert.equal(subnoteErrorText(e), SUBNOTE_FAIL);
+  assert.equal(subnoteErrorText({message: 'x'}, '다른 안내'), '다른 안내');
+});

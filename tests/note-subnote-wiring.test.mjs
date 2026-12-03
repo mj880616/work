@@ -36,3 +36,25 @@ test('서버에 칸이 없으면 지금 칸으로 읽고 보내지 않는다(깨
   assert.doesNotMatch(data, /select=\$\{NOTE_FIELDS\}/, '저장·읽기 답은 noteFields()로(상위 노트 칸 포함)');
   assert.match(data, /const noteFields = \(\) => \(parentColumn \? NOTE_FIELDS \+ ',parent_note_id' : NOTE_FIELDS\);/);
 });
+
+test('하위 노트 뒤로가기: 열 때 겹을 쌓고, 뒤로가기·Esc·위 줄이 같은 겹 구조로 돌려준다(타이머·땜질 없음)', () => {
+  assert.match(notes, /let subLayers = \[\];/);
+  assert.match(notes, /layer\?\.open\(`basket-notesub-\$\{subLayers\.length \+ 1\}`/);
+  assert.match(notes, /if \(downFrom\) pushSubLayer\(downFrom, selected\.id\);\n    showDetail\(\);/);
+  assert.match(notes, /releaseSubLayers\(\); const openedLayer = layer; layer = null; if \(!fromBack\) openedLayer\?\.close\(\);/);
+  assert.match(notes, /else void askUp\(/);
+  assert.match(notes, /void goUp\(id\)/);
+  const back = notes.slice(notes.indexOf('function pushSubLayer'), notes.indexOf('// 뒤로가기(겹 닫기)는 라우터가'));
+  assert.doesNotMatch(back, /setTimeout|requestAnimationFrame|MutationObserver/);
+});
+test('하위 노트 줄·위 줄은 왼쪽 정렬 글자 줄, 높이·글자는 공용 --ds-* 값만(px 직접값 없음)', () => {
+  const rules = css.split('\n').filter(l => /note-sub-row|note-crumb-up|note-sub-head|note-crumb \{/.test(l)).join('\n');
+  assert.match(rules, /button\.note-sub-row \{[^}]*text-align:left[^}]*\}/);
+  assert.match(rules, /button\.note-sub-row \{[^}]*height:var\(--ds-field-height\)/);
+  assert.match(rules, /button\.note-sub-row \{[^}]*font-size:var\(--ds-text-row\)/);
+  assert.match(rules, /button\.note-sub-row \{[^}]*border:0[^}]*background:transparent/);
+  assert.doesNotMatch(rules, /\d+px/, 'px 직접값 금지');
+});
+test('하위 노트를 만들다 서버가 거절하면 영어 원문 대신 일상어 안내', () => {
+  assert.match(notes, /catch \(e\) \{ showToast\(subnoteErrorText\(e\)\); return null; \}/);
+});

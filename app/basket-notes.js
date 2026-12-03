@@ -117,7 +117,7 @@ import { createMemoThread, memoRowHtml, memoChipsHtml } from './memo-thread.js';
 import { paintRelated } from './note-related.js'; // S69-98 NOTE-에버노트 ⑦ 관련 노트
 import { requestLibraryDocument } from './basket-library-send.js';
 import { noteLinkId } from './note-link-model.mjs'; // S69-98 NOTE-에버노트 ⑧ 노트 연결
-import { listedNotes, childrenOf, pathOf, newSubnote, syncSubnoteTitles } from './note-subnote-model.mjs'; // NOTE-하위노트: 상위 노트 칸(parent_note_id)을 읽는 계산
+import { listedNotes, childrenOf, pathOf, newSubnote, syncSubnoteTitles, subnoteErrorText } from './note-subnote-model.mjs'; // NOTE-하위노트: 상위 노트 칸(parent_note_id)을 읽는 계산
 import { openMemoSource, memoLocked } from './memo-open.js';
 // NOTE-달력보기(S67-42): [달력] 보기 — 사업 관리 [달력]과 같은 달력 부품(report-views-model.mjs + rv-* 칸, month-cal.css), 기준은 만든 날.
 import { noteCalendarHtml, notesByDay, monthNow, navMonth } from './note-calendar.mjs';
@@ -167,6 +167,9 @@ export function mountNotes(host, {esc, rt = window.KPTURuntime, onOpenChange = (
   let linkOpen = false, notes = [], links = [], selected = null, editing = false, busy = false, epoch = 0, query = '', loaded = false, bigWriter = null, pendingOpen = null, pendingFolder = null;
   // BUG-뒤로가기: an openSet note is one router layer, so Back returns to the list at the same scroll.
   let layer = null, listScroll = 0;
+  // NOTE-하위노트 뒤로가기: 상위 노트에서 하위 노트를 열면 겹(라우터 기록 한 칸)을 하나 더 쌓는다 — 뒤로가기·Esc는 맨 위 한 겹 = 상위 노트로, 상위 노트에서 한 번 더 하면 목록으로.
+  // 겹 이름은 'basket-notesub-깊이'(같은 이름은 라우터가 한 겹으로 합친다). from = 그 겹을 열 때 보던 상위 노트 id.
+  let subLayers = [];
   // NOTE-탐색기: folders (app_note_folders rows; before the DB is applied, read-only folders made from the names notes hold),
   // the entered folder (at; null = top), the open folders of the phone tree and the PC left tree (screen memory only; nothing is
   // stored on the device), and the selection (null = not in select mode; keys 'n:<note id>' and 'f:<folder id>').
@@ -1491,7 +1494,9 @@ export function mountNotes(host, {esc, rt = window.KPTURuntime, onOpenChange = (
   function open(id, {focus = true} = {}) {
     if (pinLock.noteHidden(notes.find(n => n.id === id))) { pinLock.askNotes(); return; }
     if (!selected) listScroll = window.scrollY;
+    const downFrom = layer && selected && noteParentReady() && selected.id !== id && childrenOf(notes, selected.id).some(k => k.id.toLowerCase() === String(id).toLowerCase()) ? selected.id : null;
     selected = withSubTitles(notes.find(n => n.id === id)); if (!selected) return;
+    if (downFrom) pushSubLayer(downFrom, selected.id);
     showDetail();
     paintRead(); paintMeta(); paintMode(); lineGrip?.place();
     void loadHighlights().catch(() => {}); // 노트 밑줄(S62-17) — 읽히면 onHighlights가 칠한다
@@ -1549,6 +1554,39 @@ export function mountNotes(host, {esc, rt = window.KPTURuntime, onOpenChange = (
     if (!(await askConfirm(anchor, {text, ok:textDirty() ? '저장 안 함' : '삭제', danger:true})) || busy || selected?.id !== id) return false;
     return close({force:true});
   }
+  function pushSubLayer(from, childId) {
+    const entry = {from, h:null};
+    entry.h = window.KPTURouter?.layer?.open(`basket-notesub-${subLayers.length + 1}`, {
+      close: () => {
+        if (busy) return false;
+        const text = closeText().replace('목록으로', '상위 노트로'); if (text && !window.confirm(text)) return false;
+        const at = subLayers.indexOf(entry); if (at >= 0) subLayers.splice(at);
+        if (notes.some(n => n.id === from)) open(from); else close({focus:false, force:true, fromBack:true});
+        return true;
+      },
+      reopen: () => open(childId),
+    }) || null;
+    if (entry.h) subLayers.push(entry);
+  }
+  // 겹 모두(맨 위부터)를 라우터에 돌려준다 — 노트를 닫거나 화면을 비울 때.
+  function releaseSubLayers() { const subs = subLayers; subLayers = []; for (let k = subs.length - 1; k >= 0; k--) subs[k].h.close(); }
+  // 위 줄 '상위 노트 › …'을 눌러 올라갈 때: 그 노트를 열 때 쌓은 겹부터 위 겹을 돌려주고(기록 칸이 같이 줄어든다) 그 노트를 연다. 겹이 없으면 그냥 연다.
+  async function goUp(id) {
+    const at = subLayers.findIndex(l => l.from.toLowerCase() === String(id).toLowerCase());
+    if (at < 0) { open(id); return; }
+    const gone = subLayers.splice(at); await Promise.all(gone.reverse().map(l => l.h.close()));
+    if (!busy) open(id);
+  }
+  // Esc: 맨 위 한 겹(= 뒤로가기와 같음) — 하위 노트를 열어 둔 동안은 상위 노트로. 겹이 없으면 지금처럼 목록으로.
+  async function askUp(anchor) {
+    const top = subLayers[subLayers.length - 1]; if (!top) return askClose(anchor);
+    const text = closeText().replace('목록으로', '상위 노트로'), id = selected?.id;
+    if (text && (!(await askConfirm(anchor, {text, ok:textDirty() ? '저장 안 함' : '삭제', danger:true})) || busy || selected?.id !== id)) return false;
+    const at = subLayers.indexOf(top); if (at < 0) return false;
+    subLayers.splice(at); await top.h.close();
+    if (!busy && notes.some(n => n.id === top.from)) open(top.from);
+    return true;
+  }
   // 뒤로가기(겹 닫기)는 라우터가 그 자리에서 답을 받아야 해서 브라우저 기본 확인창을 그대로 쓴다(S48-28 예외).
   function close({focus = true, force = false, fromBack = false} = {}) {
     if (!selected) return true;
@@ -1559,7 +1597,7 @@ export function mountNotes(host, {esc, rt = window.KPTURuntime, onOpenChange = (
     closeMenu(); const id = selected.id; ++epoch; selected = null; editing = false; manual.reset();
     detail.replaceChildren(); placeDetail(); sendWhere(null); onOpenChange(false); renderList();
     if (!fromBack) window.KPTURouter?.setPlace?.('basket', {doc:null});
-    const openedLayer = layer; layer = null; if (!fromBack) openedLayer?.close();
+    releaseSubLayers(); const openedLayer = layer; layer = null; if (!fromBack) openedLayer?.close();
     if (window.KPTURouter?.current === 'basket' && !wasSplit) window.scrollTo({top:listScroll, behavior:'instant'}); // 두 칸이면 나무는 그 자리 그대로
     if (focus) ((id ? host.querySelector(`[data-note-row="${CSS.escape(id)}"]`) : null))?.focus({preventScroll:true});
     return true;
@@ -1616,7 +1654,7 @@ export function mountNotes(host, {esc, rt = window.KPTURuntime, onOpenChange = (
       notes = [row, ...notes];
       showToast('하위 노트를 만들었어요.');
       return {id:row.id, title:row.title};
-    } catch (e) { showToast(e?.message || '하위 노트를 만들지 못했어요.'); return null; }
+    } catch (e) { showToast(subnoteErrorText(e)); return null; }
   }
   // 읽기 화면 위 '상위 노트 › 이 노트' 줄(위로 돌아가기)과 글 아래 '하위 노트' 목록. 칸이 서버에 없으면 둘 다 없다.
   const goBtn = (id, text, cls) => { const b = document.createElement('button'); b.type = 'button'; b.className = cls; b.dataset.noteGo = id; b.textContent = text; return b; };
@@ -1633,7 +1671,7 @@ export function mountNotes(host, {esc, rt = window.KPTURuntime, onOpenChange = (
     box.replaceChildren(...(kids.length ? [Object.assign(document.createElement('p'), {className:'note-sub-head', textContent:`하위 노트 ${kids.length}`}),
       ...kids.map(k => goBtn(k.id, noteLineTitle(k), 'note-sub-row'))] : []));
   }
-  detail.addEventListener('click', e => { const b = e.target.closest?.('[data-note-go]'); if (!b || busy) return; e.preventDefault(); const id = b.dataset.noteGo; if (notes.some(n => n.id === id)) open(id); });
+  detail.addEventListener('click', e => { const b = e.target.closest?.('[data-note-go]'); if (!b || busy) return; e.preventDefault(); const id = b.dataset.noteGo; if (notes.some(n => n.id === id)) void goUp(id); });
   // 글 안 하위 노트 줄(그 노트로 가는 링크)의 글자를 지금 제목으로 맞춘 노트(열 때 한 번, 저장된 것은 그대로 — 고쳐 저장할 때 같이 저장된다).
   function withSubTitles(note) {
     if (!note?.doc || !noteParentReady()) return note;
@@ -2737,7 +2775,7 @@ export function mountNotes(host, {esc, rt = window.KPTURuntime, onOpenChange = (
     e.preventDefault(); e.stopPropagation();
     if (manual.isOpen()) void manual.cancel({anchor:e.target instanceof Element ? e.target : null});
     else if (editing) void finishEdit({anchor:e.target instanceof Element ? e.target : null});
-    else void askClose(e.target instanceof Element ? e.target : null);
+    else void askUp(e.target instanceof Element ? e.target : null);
   };
   host.addEventListener('keydown', onListKey);
   tools.addEventListener('keydown', e => { if (!host.contains(tools)) onListKey(e); }); // S71-59: PC 틀은 상자가 host 안 — host 처리 한 번만
@@ -2790,7 +2828,7 @@ export function mountNotes(host, {esc, rt = window.KPTURuntime, onOpenChange = (
     reload() { if (loaded && !selected && !busy) void refresh(); },
     show({openId = null, folder = null} = {}) { void preloadMarkdown(); pendingOpen = openId; pendingFolder = folder; if (!folder && at) window.KPTURouter?.setPlace?.('basket', {folder:at}); if (!selected) void refresh(); },
     close,
-    reset() { closeMenu(); boards.reset(); boardLinks.reset(); board?.closeMenu(); newsMarks.reset(); if (folderSheetOpen()) closeFolderSheet(); addPick = null; endSelect(); at = null; openSet = new Set(); paneOpen = new Set(); moreSet = new Set(); recentAll = false; treeScroll = null; { const l = folderLayer; folderLayer = null; l?.close(); } folders = []; foldersReady = false; folderSay(''); const openedLayer = layer; layer = null; openedLayer?.close(); ++epoch; bigWriter?.close({silent:true}); bigWriter = null; dropField(); selected = null; sendWhere(null); editing = false; busy = false; manual.reset(); noteComments.reset(); resetMemos(); tagSel = []; tagTouched = false; readPick = null; editPick = null; memoGroup = ''; hlGroup = ''; calMonth = monthNow(); calDay = ''; notes = []; links = []; loaded = false; query = ''; noteTrash.reset(); detail.replaceChildren(); placeDetail(); findText = ''; refreshScreenFind(); host.querySelector('[data-note-rows]').replaceChildren(); status.textContent = ''; onOpenChange(false); },
+    reset() { closeMenu(); boards.reset(); boardLinks.reset(); board?.closeMenu(); newsMarks.reset(); if (folderSheetOpen()) closeFolderSheet(); addPick = null; endSelect(); at = null; openSet = new Set(); paneOpen = new Set(); moreSet = new Set(); recentAll = false; treeScroll = null; { const l = folderLayer; folderLayer = null; l?.close(); } folders = []; foldersReady = false; folderSay(''); releaseSubLayers(); const openedLayer = layer; layer = null; openedLayer?.close(); ++epoch; bigWriter?.close({silent:true}); bigWriter = null; dropField(); selected = null; sendWhere(null); editing = false; busy = false; manual.reset(); noteComments.reset(); resetMemos(); tagSel = []; tagTouched = false; readPick = null; editPick = null; memoGroup = ''; hlGroup = ''; calMonth = monthNow(); calDay = ''; notes = []; links = []; loaded = false; query = ''; noteTrash.reset(); detail.replaceChildren(); placeDetail(); findText = ''; refreshScreenFind(); host.querySelector('[data-note-rows]').replaceChildren(); status.textContent = ''; onOpenChange(false); },
     isBusy: () => busy,
     isUploading: () => fileQueue.any(), // 뒤에서 노트 첨부를 올리는 중(최신화 전에 막는 데 쓴다)
     hasDraft: () => textDirty() || (!!selected && (manual.hasDraft() || noteComments.hasDraft())),

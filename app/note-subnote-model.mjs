@@ -97,3 +97,18 @@ export function subnoteLine(id, title, base) {
   if (!href) return null;
   return {type: 'paragraph', attrs: {style: 'body'}, content: [{type: 'text', text: String(title || SUBNOTE_TITLE), marks: [{type: 'link', attrs: {href}}]}]};
 }
+// 서버가 하위 노트를 거절하며 보내는 오류 이름(migration 20261203120000)을 일상어 안내로 바꾼다. 한글이 없는 글(영어 코드·원문)은 화면에 그대로 내지 않는다.
+const SUBNOTE_ERRORS = [
+  ['NOTE_PARENT_DEPTH', '하위 노트는 열 단계까지만 만들 수 있어요.'],
+  ['NOTE_PARENT_CYCLE', '상위 노트를 자기 하위 노트 아래로 옮길 수 없어요.'],
+  ['NOTE_PARENT_INVALID', '상위 노트를 찾지 못했어요. 휴지통에 있거나 지워졌을 수 있어요.'],
+  ['NOTE_PARENT_KIND', '노트에만 하위 노트를 만들 수 있어요.'],
+];
+export const SUBNOTE_FAIL = '하위 노트를 만들지 못했어요. 잠시 뒤 다시 해 주세요.';
+export function subnoteErrorText(error, fallback = SUBNOTE_FAIL) {
+  const raw = `${error?.serverCode || ''} ${error?.code || ''} ${error?.message || ''}`.toUpperCase();
+  const hit = SUBNOTE_ERRORS.find(([code]) => raw.includes(code));
+  if (hit) return hit[1];
+  const message = String(error?.message || '').trim();
+  return /[가-힣]/.test(message) ? message : fallback;
+}
