@@ -159,7 +159,7 @@ function routeModules() {
 }
 test('화면마다: 첫 프로그램 사슬에 든 공용 부품의 모양 파일이 그 화면 모양 목록에 있다(첫 화면이 모양 받기를 따로 기다리지 않게)', () => {
   const routes = routeModules();
-  assert.ok(routes.brief.includes('brief-room.js') && routes.tasks.includes('google-tasks.js') && !routes.calendar.includes('google-tasks.js'), '화면 첫 프로그램 계산이 틀림');
+  assert.ok(routes.tasks.includes('google-tasks.js') && !routes.calendar.includes('google-tasks.js'), '화면 첫 프로그램 계산이 틀림');
   const missing = [];
   for (const [route, mods] of Object.entries(routes)) {
     const chain = new Set([...mods, ...chainOf(mods)]);
@@ -172,8 +172,8 @@ test('화면마다: 첫 프로그램 사슬에 든 공용 부품의 모양 파�
   for (const list of Object.values(routeStyles)) assert.equal(list.at(-1), 'ui-standard.css', 'ui-standard.css는 맨 끝');
 });
 
-test('자료 요약(첫 신고 화면): 고르기 창 부품의 모양이 화면 목록에 없어도 부품이 붙인다', () => {
-  assert.ok(chainOf(['brief-room.js']).has('library-move-picker.js'));
+test('자료 고르기 창 부품의 모양이 화면 목록에 없어도 부품이 붙인다', () => {
+  assert.ok(chainOf(['report-library-pick.js']).has('library-move-picker.js'));
   assert.deepEqual(PART_STYLES['library-move-picker'], ['./library-upload.css']);
   assert.ok(chainOf(['library-move-picker.js']).has('folder-look.js'));
 });

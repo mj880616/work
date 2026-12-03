@@ -25,10 +25,6 @@
       "fontSize": 4,
       "buttonHeight": 0
     },
-    "app/brief-room.css": {
-      "fontSize": 1,
-      "buttonHeight": 0
-    },
     "app/calendar-ui.css": {
       "fontSize": 51,
       "buttonHeight": 10

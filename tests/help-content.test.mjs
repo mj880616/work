@@ -28,7 +28,8 @@ test('모든 메뉴가 쓰는 법에 한 줄씩 있고, 이름은 메뉴 이름 
 
 test('줄마다 한 줄 요약·설명, 메뉴 줄은 따라하기·화면 그림·열기가 있다', () => {
   // 아스날은 경기 기록 자료에 실제 선수 이름이 있어 그림을 찍지 않는다(tests/app-e2e/help-shots/capture.mjs).
-  const NO_SHOT = new Set(['arsenal']);
+  // 자료 요약(brief)은 SUMMARY-자료요약노트 ③부터 노트 화면 안의 폴더라 따로 찍은 그림이 없다(노트 줄 그림이 그 화면).
+  const NO_SHOT = new Set(['arsenal', 'brief']);
   for (const id of TOPIC_IDS) {
     const t = topic(id);
     assert.ok(t.short && t.lead, `${id} 한 줄·설명`);
@@ -100,14 +101,14 @@ test('운영자 기능 메뉴 줄은 서버 기능 목록에 있을 때만(못 �
 
 test('찾기는 이름·설명·따라하기 글에서 낱말을 모두 찾는다', () => {
   assert.ok(matchTopic(topic('team'), '전체 표'));
-  assert.ok(matchTopic(topic('brief'), 'PDF 스캔'));
-  assert.deepEqual(TOPIC_IDS.filter(id => matchTopic(topic(id), 'PDF 스캔')), ['brief']);
+  assert.ok(matchTopic(topic('brief'), '원문으로 연결한'));
+  assert.deepEqual(TOPIC_IDS.filter(id => matchTopic(topic(id), '원문으로 연결한')), ['brief']);
   assert.ok(!matchTopic(topic('team'), '스캔'));
   assert.ok(matchTopic(topic('home'), '  '));
 });
 
-test('빈 화면 안내 셋은 3단계, 앱 내려받기는 네 기기', () => {
-  assert.deepEqual(Object.keys(FIRST_USE), ['team', 'meetings', 'brief']);
+test('빈 화면 안내 둘은 3단계, 앱 내려받기는 네 기기', () => {
+  assert.deepEqual(Object.keys(FIRST_USE), ['team', 'meetings']);
   for (const fu of Object.values(FIRST_USE)) { assert.equal(fu.steps.length, 3); assert.ok(fu.title && fu.sub && fu.action); }
   assert.deepEqual(DEVICES.map(d => d.id), ['android', 'iphone', 'windows', 'mac']);
   for (const d of DEVICES) assert.ok(APP_GUIDE[d.id].steps.length === 3, `${d.id} 3단계`);

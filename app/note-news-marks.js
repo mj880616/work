@@ -9,6 +9,7 @@ import {bindNowRows, hoverActsHtml} from './now-row-acts.js';
 import {canDeleteNews} from './now-marks.js';
 import {requestNewsOpen} from './news-request.mjs';
 import {openOnScreen} from './source-open.js';
+import {notify} from './small-notice.js';
 import {sourceTag, quoteGone} from './text-highlights-model.mjs';
 import {visibleMarks, marksNewsOn, NEWS_HL, NEWS_SAVED, isNewsAt, NEWS_NAMES, SAVED_KINDS, keepSavedKind, filterSavedKind, savedLine, newsSearch, searchHead, hlGroupsPresent, keepHlGroup, hlRowsOf} from './note-news-marks-model.mjs';
 // NOTE-News밑줄보관보기(명진 11/15 '가'·'추천대로', 시안 docs/design/mockups/note-news-marks.html ①~④):
@@ -135,12 +136,18 @@ export function createNoteNewsMarks({head, box, onChange = () => {}, openNote = 
 
   // S71-76 NAV-뒤로가기직전화면: 다른 화면(읽을 거리·저장한 글·브리핑 룸)으로 가는 길은 openOnScreen 한 길 — 뒤로가기 한 번 = 노트 그 목록 그 자리.
   const goNews = () => openOnScreen('outside');
+  const openSummaryForMark = async h => {
+    try {
+      const [m, model] = await Promise.all([import('./summary-note-create.js'), import('./summary-note-model.mjs')]);
+      if (!(await m.openSummaryOfDoc(h.source_id))) notify(model.SUMMARY_NOTE_GONE, {record: false});
+    } catch { notify('요약 노트를 열지 못했어요.', {error: true}); }
+  };
   const openHighlight = h => {
     if (!h) return;
     if (h.source_type === 'note') { openNote?.(h.source_id, h.id); return; }
     if (h.source_type === 'reading') { window.KPTUReadingOpen = {id: h.source_id, highlight: h.id}; void openOnScreen('reading'); return; }
-    // S69-86: 브리핑 밑줄은 브리핑 룸 그 자료·그 밑줄로(브리핑이 사라졌으면 브리핑 룸이 알림 한 줄 — 밑줄은 그대로).
-    if (h.source_type === 'brief') { window.KPTUBriefOpen = {id: h.source_id, highlight: h.id}; void openOnScreen('brief'); return; }
+    // SUMMARY-자료요약노트 ③: 옛 브리핑 밑줄(종류 brief, source_id = 자료 id)은 그 자료를 가리키는 요약 노트로. 없으면 알림 한 줄(밑줄은 그대로).
+    if (h.source_type === 'brief') { void openSummaryForMark(h); return; }
     if (requestNewsOpen({type: h.source_type, id: h.source_id, highlight: h.id})) void goNews();
   };
   box?.addEventListener('click', e => {

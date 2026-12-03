@@ -8,7 +8,7 @@ import {measureSettle, slowServer} from './helpers/layout-settle.mjs';
 // 서버는 흉내(느린 응답 0.7초 — 읽는 동안 그린 것이 다 읽은 뒤 그림과 같은 자리인지 본다). 이름·내용은 지어낸 것.
 // 화면 표: 아직 첫 그림 뒤에 움직이는 화면은 표에 없다 — PR 본문 '화면 전수 표'의 다음 PR(일정·달력·사업 관리·잊지 말기·파일·읽을 거리)에서 고치며 더한다.
 const SCREENS = [
-  {view: 'home'}, {view: 'note'}, {view: 'tasks', narrow: true}, {view: 'team'}, {view: 'brief'}, {view: 'library'}, {view: 'reading'},
+  {view: 'home'}, {view: 'note'}, {view: 'tasks', narrow: true}, {view: 'team'}, {view: 'library'}, {view: 'reading'},
   {view: 'calls'}, {view: 'telegram'}, {view: 'photos'}, {view: 'arsenal'}, {view: 'profile', go: true}, {view: 'help', go: true},
   {view: 'diary', wide: true},
 ];

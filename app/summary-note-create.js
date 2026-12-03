@@ -44,3 +44,11 @@ export function openSummaryNote(id, rt = window.KPTURuntime) {
   requestNoteDocOpen(id, rt);
   void window.KPTURouter?.go?.('basket');
 }
+
+// 자료 id를 가리키는 요약 노트가 있으면 노트 화면에서 열고 true, 없으면 false(알림은 부르는 쪽 몫). 옛 브리핑 밑줄의 [원문에서 보기]가 쓴다.
+export async function openSummaryOfDoc(docId, rt = window.KPTURuntime) {
+  const id = await findSummaryNoteId(docId, rt);
+  if (!id) return false;
+  openSummaryNote(id, rt);
+  return true;
+}

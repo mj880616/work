@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import {archiveNote, briefSource, BRIEF_MEDIA, ARCHIVE_LABEL, BRIEF_GONE} from '../app/brief-room-model.mjs';
 import {HL_TYPES, cleanSource, highlightBody, sourceTag, replyNoteOf, draftOf, sourceLine} from '../app/text-highlights-model.mjs';
 import {visibleMarks} from '../app/note-news-marks-model.mjs';
+import {SUMMARY_NOTE_GONE} from '../app/summary-note-model.mjs';
 
 const DOC = {id: 'd0000000-0000-4000-8000-000000000003', title: '예시 도시철도 통합 연구', file_name: '예시.pdf', mime_type: 'application/pdf', file_id: 'FILE_cccccccccc'};
 const ROW = {finished_at: '2026-11-24T00:10:00Z', page_count: 96, brief: {
@@ -66,4 +67,9 @@ test('노트로 보관: 요지·소제목 줄(우리 관련·쪽)·원문 인용
 test('노트 › 밑줄: News 기능이 없어도 요약 밑줄은 보인다', () => {
   const raw = [{id: '1', source_type: 'brief'}, {id: '2', source_type: 'news'}, {id: '3', source_type: 'note'}];
   assert.deepEqual(visibleMarks(raw, {newsOn: false}).map(h => h.source_type), ['brief', 'note']);
+});
+
+// SUMMARY-자료요약노트 ③: 밑줄의 [원문에서 보기](종류 brief)는 그 자료를 가리키는 요약 노트로 간다. 노트가 없으면 알림 한 줄, 밑줄은 그대로.
+test('요약 밑줄의 원문 열기: 요약 노트가 없을 때 알림 글자', () => {
+  assert.equal(SUMMARY_NOTE_GONE, '이 자료의 요약 노트가 없어요 · 밑줄은 그대로 남아 있어요');
 });

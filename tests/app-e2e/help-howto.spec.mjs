@@ -1,7 +1,7 @@
 // HELP-메뉴안쓰는법 · HELP-처음쓰는사람안내(시안 docs/design/mockups/help-howto.html · help-first-use.html, 명진 확정 11/16).
 // ① 계정 › 쓰는 법('앱 정보' 바로 아래 — 폰 [메뉴] 창 계정 줄 · 폴드/PC [계정 ▾] 메뉴, S69-71. 왼쪽 메뉴에는 없음) → 쓰는 법 화면(폰: 줄을 누르면 펼침, 넓은 화면: 목차 | 내용)
 // ② 각 화면 ⋯ 맨 아래 '쓰는 법' → 그 메뉴 줄이 펼쳐진(고른) 채로 ③ 운영자 기능 메뉴 줄은 서버 기능 목록에 있을 때만
-// ④ 조직 관리·사업 관리·브리핑 룸이 비어 있을 때 따라하기 3단계 ⑤ 앱 내려받기 기기별 탭(지금 기기 탭 먼저).
+// ④ 조직 관리·사업 관리가 비어 있을 때 따라하기 3단계 ⑤ 앱 내려받기 기기별 탭(지금 기기 탭 먼저).
 // 화면 사진: SHOT_DIR=docs/design/screens/s64-02 로 돌릴 때만(지어낸 이름만 보임).
 import {test, expect} from '@playwright/test';
 import {openHome} from './helpers/home-entry.mjs';
@@ -73,7 +73,7 @@ for (const [label, width, height] of WIDTHS) {
       await toc.locator('[data-hp-pick="brief"]').click();
       const detail = help(page).locator('[data-hp-detail]');
       await expect(detail.locator('.hp-dt')).toHaveText('자료 요약');
-      await expect(detail).toContainText('글자가 없는 스캔 PDF는 읽지 못해요.');
+      await expect(detail).toContainText('노트의 자료 요약 폴더가 열려요.');
       await expect(page).toHaveURL(/topic=brief/);
       await shot(page, `${label}-1-help-brief`);
       await toc.locator('[data-hp-pick="privacy"]').click();
@@ -115,7 +115,7 @@ for (const [label, width, height] of [['phone-390', 390, 844], ['pc-1280', 1280,
     }
     const find = await screenFind(page);
     await expect(find).toHaveAttribute('placeholder', '쓰는 법에서 찾기');
-    await find.fill('PDF 스캔');
+    await find.fill('원문으로 연결한');
     const rows = help(page).locator(width <= 760 ? 'details.hp-item' : '[data-hp-pick]');
     await expect(rows).toHaveCount(1);
     await expect(rows.first()).toContainText('자료 요약');
@@ -193,11 +193,11 @@ async function openEmpty(page) {
   }});
 }
 for (const [label, width, height] of WIDTHS) {
-  test(`처음 쓰는 사람: 비어 있는 조직 관리·사업 관리·자료 요약에 따라하기 3단계 (${label})`, async ({page}) => {
+  test(`처음 쓰는 사람: 비어 있는 조직 관리·사업 관리에 따라하기 3단계 (${label})`, async ({page}) => {
     const errors = []; page.on('pageerror', e => errors.push(e.message));
     await page.setViewportSize({width, height});
     await openEmpty(page);
-    for (const [view, title, action] of [['team', '맡은 조직별 상황을 쌓아 두는 곳이에요', '새 담당조직'], ['meetings', '회의·면담·집회처럼 날짜 있는 활동을 남기는 곳이에요', '+ 사업 만들기'], ['brief', '긴 자료를 넣으면, 자료 짜임대로 요약해 줘요', '자료 넣기']]) {
+    for (const [view, title, action] of [['team', '맡은 조직별 상황을 쌓아 두는 곳이에요', '새 담당조직'], ['meetings', '회의·면담·집회처럼 날짜 있는 활동을 남기는 곳이에요', '+ 사업 만들기']]) {
       await page.evaluate(v => window.KPTURouter.go(v), view);
       const card = page.locator(`#${view}View [data-first-use="${view}"]`);
       await expect(card).toBeVisible();
@@ -209,8 +209,9 @@ for (const [label, width, height] of WIDTHS) {
       await shot(page, `${label}-4-empty-${view}`);
     }
     // [쓰는 법 보기] → 그 줄.
-    await page.locator('#briefView [data-first-use] [data-help-open]').click();
-    await expect(page).toHaveURL(/topic=brief/);
+    await page.evaluate(() => window.KPTURouter.go('team'));
+    await page.locator('#teamView [data-first-use] [data-help-open]').click();
+    await expect(page).toHaveURL(/topic=team/);
     // [새 담당조직] → 담당조직 추가 창.
     await page.evaluate(() => window.KPTURouter.go('team'));
     await page.locator('#teamView [data-fu-action="team"]').click();

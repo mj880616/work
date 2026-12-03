@@ -160,17 +160,6 @@ for (const width of [412, 344]) test(`폰 ${width}: [업무 자료] 탭 머리 �
   expect(errors).toEqual([]);
 });
 
-test('폰 412: [자료 요약] 탭은 머리 조작이 앱 머리 줄에 있어 탭만 한 줄(자기 머리 줄 자리 없음)', async ({ page }) => {
-  test.setTimeout(90000);
-  await start(page, 412);
-  await openFiles(page, 412);
-  await page.locator('#filesView [data-menu-sub-tabs] [data-view="brief"]').click();
-  await expect(page.locator('#briefView')).toBeVisible();
-  const strip = page.locator('#briefView > [data-menu-sub-tabs]');
-  await expect(strip.locator('button')).toHaveText(TABS);
-  await expect(page.locator('#briefView [data-sub-tabs-slot]')).toHaveCount(0);
-});
-
 test('PC 1280: [파일] 맨 위 줄 한 줄 · 저장소 그림 단추 · 보기 단추 하나(탭은 왼쪽 메뉴 하위 줄)', async ({ page }) => {
   test.setTimeout(90000);
   const { errors } = await start(page, 1280);

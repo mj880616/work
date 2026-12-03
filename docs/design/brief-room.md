@@ -1,3 +1,5 @@
+> **폐기 알림(2026-12-03, SUMMARY-자료요약노트 ③)**: 이 문서의 화면(브리핑 룸)은 없어졌다. 요약은 노트 '자료 요약' 폴더로 합쳤다([summary-as-note.md](summary-as-note.md)). 서버 길·표 설명은 ④까지 참고용으로 남긴다.
+
 # 브리핑 룸 설계 (BRIEF-브리핑룸)
 
 - 시안: `docs/design/mockups/brief-room.html` (#2542)
