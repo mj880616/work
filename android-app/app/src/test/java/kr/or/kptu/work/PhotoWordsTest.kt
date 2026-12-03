@@ -256,6 +256,91 @@ class PhotoWordsTest {
         assertEquals(PhotoWordsRules.Sent.SignedOut, signedOut.sendPhotoWords(sampleRows()))
     }
 
+    // ── 이어 하기·재시도·진행 줄(CC-v82: 늘다가 멈추던 문제) ──
+
+    @Test
+    fun afterOneRunTheNextRunIsAlwaysScheduledWhenPhotosRemain() {
+        // 몫(장수·시간)을 마쳤는데 사진이 남으면 6시간 주기를 기다리지 않고 바로 이어 하는 작업이 걸린다.
+        val ids = (1L..1000L).toList()
+        val p = PhotoWordsRules.begin(ids, PhotoWordsRules.Progress(), 1)
+        val firstRun = PhotoWordsRules.plan(ids, p)
+        val after = PhotoWordsRules.advance(p, firstRun, ids)
+        assertEquals(PhotoWordsRules.End.Leftover, PhotoWordsRules.endOf(null, ids, after))
+        assertTrue(PhotoWordsRules.decide(PhotoWordsRules.End.Leftover).chain)
+        assertEquals(PhotoWordsRules.Verdict.Success, PhotoWordsRules.decide(PhotoWordsRules.End.Leftover).verdict)
+        // 다 봤으면 이어 하지 않는다(헛돌지 않음).
+        var q = after
+        while (PhotoWordsRules.plan(ids, q).isNotEmpty()) q = PhotoWordsRules.advance(q, PhotoWordsRules.plan(ids, q), ids)
+        assertEquals(PhotoWordsRules.End.Finished, PhotoWordsRules.endOf(null, ids, q))
+        assertFalse(PhotoWordsRules.decide(PhotoWordsRules.End.Finished).chain)
+        // 이어 하기 이름·간격: 주기 작업과 별개의 한 번짜리, 곧바로.
+        assertEquals("photo-words-more", PhotoWordsRules.MORE_WORK)
+        assertTrue(PhotoWordsRules.MORE_DELAY_MIN in 1L..10L)
+        // 작업 쪽이 실제로 이 판정대로 이어 하기를 걸고, 앱을 열 때 바로 시작한다(코드 고정).
+        val src = File("src/main/java/kr/or/kptu/work/PhotoWords.kt").readText()
+        for (t in listOf("PhotoWordsRules.decide(run(ctx))", "if (d.chain) PhotoWords.continueSoon(ctx)", "OneTimeWorkRequest.Builder(PhotoWordsWorker::class.java)", "ExistingWorkPolicy.APPEND_OR_REPLACE", "ExistingWorkPolicy.KEEP")) {
+            assertTrue(t, src.contains(t))
+        }
+        // 꺼면 이어 하기도 지운다.
+        assertTrue(src.contains("cancelUniqueWork(PhotoWordsRules.MORE_WORK)"))
+        // 조건은 배터리 부족 아님·인터넷뿐(이어 하기도 같은 조건).
+        assertFalse(src.contains("setRequiresCharging"))
+        assertFalse(src.contains("setRequiresDeviceIdle"))
+    }
+
+    @Test
+    fun failuresRetryInsteadOfWaitingForTheNextPeriod() {
+        // 서버 저장 실패·사진 목록 읽기 실패는 '성공'으로 끝내지 않고 다시 시도(지수 간격)로 잇는다.
+        for (e in listOf(PhotoWordsRules.End.SendFailed, PhotoWordsRules.End.ListFailed)) {
+            assertEquals(e.name, PhotoWordsRules.Verdict.Retry, PhotoWordsRules.decide(e).verdict)
+        }
+        // 사용자가 풀어야 하는 것(로그인·접근·꺼짐)은 헛돌지 않는다. 앱을 열면 다시 건다.
+        for (e in listOf(PhotoWordsRules.End.Blocked, PhotoWordsRules.End.SignedOut)) {
+            assertEquals(e.name, PhotoWordsRules.Verdict.Success, PhotoWordsRules.decide(e).verdict)
+            assertFalse(e.name, PhotoWordsRules.decide(e).chain)
+        }
+        val ids = listOf(1L, 2L, 3L)
+        val p = PhotoWordsRules.begin(ids, PhotoWordsRules.Progress(), 1)
+        assertEquals(PhotoWordsRules.End.SendFailed, PhotoWordsRules.endOf(PhotoWordsRules.Sent.Failed("http_500"), ids, p))
+        assertEquals(PhotoWordsRules.End.SignedOut, PhotoWordsRules.endOf(PhotoWordsRules.Sent.SignedOut, ids, p))
+        // 작업은 실패 때 Result.retry()를 돌려주고, 두 요청 모두 지수 간격을 건다. 주기 작업에서 실패를 success로 끝내던 옛 코드가 없다.
+        val src = File("src/main/java/kr/or/kptu/work/PhotoWords.kt").readText()
+        assertTrue(src.contains("Result.retry()"))
+        assertEquals(2, Regex("setBackoffCriteria\\(BackoffPolicy.EXPONENTIAL").findAll(src).count())
+        assertFalse(src.contains("is PhotoWordsRules.Sent.Failed -> {"))
+        // 실패한 묶음은 진행 위치를 옮기지 않아 다음 시도가 같은 사진부터 한다.
+        assertEquals(p, p.let { PhotoWordsRules.Progress(it.hi, it.lo, it.full, it.table) })
+    }
+
+    @Test
+    fun progressLineMatchesTheRealNumberOfSeenPhotosThroughoutTheSweep() {
+        // 처음 전체(여러 번 나눠 돎) → 새 사진 → 다시: 설정 줄 'n / N장'의 n은 실제로 본 사진 수, N은 전체 사진 수와 늘 같다.
+        var ids = (1L..730L).step(3).toList() // 번호가 듬성듬성(지워진 사진 있음)
+        var p = PhotoWordsRules.begin(ids, PhotoWordsRules.Progress(), 1)
+        val seen = HashSet<Long>()
+        var runs = 0
+        while (true) {
+            val todo = PhotoWordsRules.plan(ids, p, 37)
+            if (todo.isEmpty()) break
+            seen += todo
+            p = PhotoWordsRules.advance(p, todo, ids)
+            assertEquals(seen.size to ids.size, PhotoWordsRules.counted(ids, p))
+            assertTrue(++runs < 1000)
+        }
+        assertEquals(ids.size to ids.size, PhotoWordsRules.counted(ids, p))
+        // 새 사진이 생기면 N만 늘고 n은 본 만큼 그대로, 새 사진을 보면 다시 같아진다.
+        ids = ids + (1000L..1004L).toList()
+        assertEquals(seen.size to ids.size, PhotoWordsRules.counted(ids, p))
+        val todo = PhotoWordsRules.plan(ids, p, 2)
+        seen += todo
+        p = PhotoWordsRules.advance(p, todo, ids)
+        assertEquals(seen.size to ids.size, PhotoWordsRules.counted(ids, p))
+        // 나눠 도는 중간에 끊겨도(앞부분만 받음) 받은 만큼만 센다.
+        val rest = PhotoWordsRules.plan(ids, p, 5)
+        p = PhotoWordsRules.advance(p, rest.take(2), ids)
+        assertEquals(seen.size + 2 to ids.size, PhotoWordsRules.counted(ids, p))
+    }
+
     // ── 작업 조건·설정 줄 ──
 
     @Test
