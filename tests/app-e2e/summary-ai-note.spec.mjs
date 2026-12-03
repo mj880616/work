@@ -66,14 +66,13 @@ for(const width of [412,1280])test.describe(`요약 받기 ${width}`,()=>{
     expect(errors).toEqual([]);
   });
 
-  test('안 수정한 AI 요약·직접 쓴 요약은 묻지 않고 바로 시작(redo 없음)',async({page})=>{
-    for(const notes of [[await aiNote('AI가 쓴 글')],[await aiNote('내가 쓴 글',{by:'user'})]]){
-      const {seen}=await boot(page,width,notes);
-      await openAt(page,docMenu(page,D1),width);await press(page,getBtn(page),width);
-      await expect.poll(()=>seen.starts.length).toBe(1);
-      expect(seen.starts[0]).toEqual({action:'brief-start',document_id:D1});
-      await expect(page.locator('.kptu-ask')).toHaveCount(0);
-    }
+  for(const [label,mk] of [['안 수정한 AI 요약',()=>aiNote('AI가 쓴 글')],['직접 쓴 요약',()=>aiNote('내가 쓴 글',{by:'user'})]])
+  test(`${label}은 묻지 않고 바로 시작(redo 없음)`,async({page})=>{
+    const {seen}=await boot(page,width,[await mk()]);
+    await openAt(page,docMenu(page,D1),width);await press(page,getBtn(page),width);
+    await expect.poll(()=>seen.starts.length).toBe(1);
+    expect(seen.starts[0]).toEqual({action:'brief-start',document_id:D1});
+    await expect(page.locator('[role="dialog"]:has-text("수정한 요약이 있어요")')).toHaveCount(0);
   });
 
   test('수정한 AI 요약: 먼저 묻는다 — [취소]·닫기는 아무것도 안 함, [새 노트로 만들기]=new, [덮어쓰기]=overwrite',async({page})=>{
