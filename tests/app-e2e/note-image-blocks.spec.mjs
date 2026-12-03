@@ -91,7 +91,7 @@ test.describe('PC 1280 끌기·나란히', () => {
     await page.mouse.down();
     await page.mouse.move(g2.x + 10, last.y + last.height + 2, {steps: 8});
     await page.mouse.up();
-    await expect.poll(() => kinds(page)).toEqual(['윗글', 'img:p2', '아랫글', 'img:p1']);
+    await expect.poll(() => kinds(page)).toEqual(['윗글', 'img:p2', '아랫글', 'img:p1', 'paragraph']); // 맨 끝에는 늘 빈 줄이 남는다
   });
 
   test('묶음(옆 사진)도 하나의 블록: 손잡이 메뉴에 [따로 놓기], 사진 하나는 [옆 사진과 나란히]', async ({page}) => {
