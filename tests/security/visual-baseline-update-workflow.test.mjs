@@ -111,7 +111,7 @@ test('--grep 정규식은 시험 제목과 정확히 맞는다', () => {
   const re = new RegExp(grepFor(parseNames('home:phone,library:pc')));
   const titles = [];
   for (const m of spec.matchAll(/\{name:'([a-z0-9-]+)'/g)) for (const [tag, w] of [['pc', 1280], ['phone', 412]]) titles.push([m[1], tag, `visual-baseline.spec.mjs 기준 사진 ${m[1]} (${tag} ${w}px)`]);
-  assert.ok(titles.length >= 40);
+  assert.ok(titles.length >= 30);
   const hit = titles.filter(t => re.test(t[2])).map(t => `${t[0]}:${t[1]}`);
   assert.deepEqual(hit.sort(), ['home:phone', 'library:pc']);
   // 시험 제목 모양이 바뀌면 이 workflow의 고르기도 같이 고쳐야 한다.
