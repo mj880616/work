@@ -182,112 +182,35 @@ test('가족 기능이 없는 작업공간은 가족 줄이 없고(서버 기능
   await expect(line(page,`c:${cid(1)}`)).toBeVisible();
 });
 
-// SEC-기능PIN잠금 ②: 통화·텔레그램을 잠갔으면 그 소식 줄·텔레그램 요청 줄은 그리지 않고 맨 아래 '잠김' 한 줄(몇 줄인지만). 다른 줄은 그대로.
-test('통화·텔레그램을 잠그면 소식·텔레그램 요청 줄 대신 잠김 한 줄, 챙길 것 줄은 그대로',async({page})=>{
+// 잠금 대상 아님(명진 12/3 15:55 "잊지말기는 걍 잠그지마"): 12:44 결정(#3480)을 뒤집는다. 아래 시험들은 예전에 '잠김 한 줄·그 자리 PIN 창'을 지키던 것이고,
+// 기대를 새 결정으로 바꿨다(지우지 않음): 통화·텔레그램을 잠가도 잊지 말기는 소식·텔레그램 요청·가족 줄을 모두 그리고, 잠김 줄·PIN 창이 없다. 다른 화면의 잠금은 이 화면 밖(그대로).
+test('통화·텔레그램을 잠가도 소식·텔레그램 요청 줄이 그대로 보이고 잠김 줄은 없다',async({page})=>{
   const news=[newsRow(2,{org_name:'가상 지부'}),newsRow(4,{source:'call',line:'가상 통화 소식'})];
   await fixture(page,{news,features:['telegram','calls','family'],lockFeatures:['calls','telegram']});
-  await expect(list(page).locator('[data-forget-locked]')).toBeVisible();
-  await expect(list(page).locator('[data-forget-src="news"]')).toHaveCount(0);
-  await expect(list(page).locator('[data-forget-src="telegram"]')).toHaveCount(0);
-  await expect(list(page)).not.toContainText('가상 통화 소식');
-  await expect(list(page).locator('[data-forget-locked]')).toHaveText(/^통화·텔레그램 \d+줄 · 잠김 풀기$/);
+  await expect(list(page).locator('[data-forget-src="news"]')).toHaveCount(2);
+  await expect(list(page).locator('[data-forget-src="telegram"]')).not.toHaveCount(0);
+  await expect(list(page)).toContainText('가상 통화 소식');
+  await expect(list(page).locator('[data-forget-locked],[data-locked-line]')).toHaveCount(0);
   await expect(list(page).locator('[data-forget-src="todo"]').first()).toBeVisible();
 });
 
-// LOCK-가족기억줄(명진 12/3 "가족 통화 텔레그램은 잠김 없이 보여짐 / 잠겨야함"): 통화·텔레그램에서 뽑힌 가족 줄도 잠겨 있으면 내용 없이 같은 잠김 한 줄에만 센다. 풀면 보인다.
-test('통화·텔레그램을 잠그면 가족 줄(출처 텔레그램)도 안 그리고 잠김 줄에 센다, 풀면 보임',async({page})=>{
+test('통화·텔레그램을 잠가도 가족 줄(출처 텔레그램)이 그대로 보인다',async({page})=>{
   await fixture(page,{width:412,features:['telegram','calls','family'],lockFeatures:['calls','telegram']});
-  const locked=list(page).locator('[data-forget-locked]');
-  await expect(list(page).locator('[data-forget-src="family"]')).toHaveCount(0);
-  await expect(list(page)).not.toContainText('지어낸 약속 한 줄');
-  await expect(locked).toHaveText('통화·텔레그램 2줄 · 잠김 풀기'); // 텔레그램 요청 1 + 가족 1
-  await locked.locator('button.lk-open').click();
-  const here=page.locator('dialog.lk-here');
-  for(const d of '1234')await here.locator(`[data-lk-key="${d}"]`).click();
-  await expect(locked).toHaveCount(0);
   await expect(list(page).locator('[data-forget-src="family"]')).toHaveCount(1);
   await expect(list(page)).toContainText('지어낸 약속 한 줄');
+  await expect(list(page).locator('[data-forget-locked]')).toHaveCount(0);
 });
 
-// S71-19(명진 11/26 17:14 "통화 텔레그램 2줄 / 이게 구분감이 없어 위에거랑"): 잠김 줄은 바로 위 업데이트 줄의 일부가 아니라 따로 잠근 묶음 —
-// 위와 사이 얇은 선(목록 줄 구분선과 같은 선) + 맨 앞 작은 통화·텔레그램 아이콘 두 개. 업데이트 줄의 단추 줄과 같은 줄이 아니라 그 아래.
-const SHOTS19=process.env.KPTU_SHOTS?'docs/design/screens/s71-19/':'';
-test('390: 잠김 줄은 위 업데이트 줄과 선으로 나뉘고 맨 앞 작은 통화·텔레그램 아이콘, 업데이트 단추 줄 아래 따로',async({page})=>{
+// S71-19·S67-25(잠김 줄 모양·그 자리 PIN 창)는 이 화면에서 없어졌다 — 폰 폭 390·412에서도 잠김 줄·PIN 창이 안 뜨고, 줄을 눌러도 PIN을 묻지 않는다(서버 잠금 확인 0번).
+for(const width of [390,412])test(`${width}: 잠금을 켜도 잊지 말기에 잠김 줄·PIN 창이 없고 줄이 그대로, 가로로 넘치지 않음`,async({page})=>{
   const news=[newsRow(2,{org_name:'가상 지부'}),newsRow(4,{source:'call',line:'가상 통화 소식'})];
-  // 사진과 같은 자리: 잠긴 텔레그램 요청·소식을 뺀 뒤 바로 위가 업데이트 줄(가족 없음, 챙길 것 없음).
-  await fixture(page,{width:390,news,features:['telegram','calls'],lockFeatures:['calls','telegram'],cands:[cand(1)]});
-  const locked=list(page).locator('[data-forget-locked]');
-  await expect(locked).toHaveText(/^통화·텔레그램 \d+줄 · 잠김 풀기$/);
-  await expect(locked.locator('.locked-line-ic svg')).toHaveCount(2);
-  await expect(list(page).locator('[data-nbx-row]').last()).toHaveAttribute('data-forget-src','update');
-  const got=await locked.evaluate(el=>{
-    const prev=el.previousElementSibling,cs=getComputedStyle(el),probe=document.createElement('i');
-    probe.style.color='var(--ds-line)';el.parentElement.append(probe);const lineColor=getComputedStyle(probe).color;probe.remove();
-    const acts=[...prev.querySelectorAll('.nbx-acts button')].filter(b=>b.getClientRects().length).map(b=>b.getBoundingClientRect());
-    const me=el.getBoundingClientRect(),ic=el.querySelector('.locked-line-ic').getBoundingClientRect();
-    return {prevRow:prev.matches('[data-nbx-row]'),prevSrc:prev.dataset.forgetSrc||'',line:cs.borderTopStyle,width:parseFloat(cs.borderTopWidth),color:cs.borderTopColor,lineColor,
-      actsBottom:Math.max(...acts.map(b=>b.bottom)),top:me.top,icW:ic.width,icH:ic.height};
-  });
-  expect(got.prevRow,'바로 위는 목록 줄').toBe(true);
-  expect(got.prevSrc,'바로 위는 업데이트 줄(사진과 같은 자리)').toBe('update');
-  expect(got.line,'위와 사이 선').toBe('solid');expect(got.width).toBeGreaterThan(0);
-  expect(got.color,'목록 줄 구분선(.nbx-item)과 같은 선 색').toBe(got.lineColor);
-  expect(got.top,'업데이트 단추 줄과 같은 줄이 아니라 그 아래').toBeGreaterThanOrEqual(got.actsBottom);
-  expect(got.icH,'아이콘은 작게(글자보다 작음)').toBeLessThanOrEqual(14);expect(got.icW).toBeLessThanOrEqual(30);
-  expect(await noWide(page)).toBe(true);
-  if(SHOTS19){await locked.scrollIntoViewIfNeeded();await page.screenshot({path:`${SHOTS19}forget-locked-390.png`});}
-});
-
-// S67-25 그 자리 풀기(명진 11/20 "풀 수 있는 방법도 여기에 줘야지"): '잠김' 줄 끝 [풀기] → 화면을 떠나지 않고 작은 PIN 창(잠금 화면과 같은 숫자 판)
-// → 틀리면 남은 횟수(서버 값) → 맞으면 창이 닫히고 같은 자리에 숨긴 줄들이 보인다. 풀기 전에는 소식 글자가 화면에 없다.
-const SHOTS25=process.env.KPTU_SHOTS?'docs/design/screens/s67-25/':'';
-test('412: 잊지 말기 잠김 줄 [풀기] → 그 자리 PIN → 틀리면 남은 횟수 → 맞으면 같은 화면에 줄들이 보임',async({page})=>{
-  const news=[newsRow(2,{org_name:'가상 지부'}),newsRow(4,{source:'call',line:'가상 통화 소식'})];
-  const {lockChecks}=await fixture(page,{width:412,news,features:['telegram','calls','family'],lockFeatures:['calls','telegram']});
-  const locked=list(page).locator('[data-forget-locked]');
-  await expect(locked).toHaveText(/^통화·텔레그램 \d+줄 · 잠김 풀기$/);
-  await expect(list(page)).not.toContainText('가상 통화 소식');
-  if(SHOTS25)await page.screenshot({path:`${SHOTS25}forget-locked-412.png`});
-  await locked.locator('button.lk-open').click();
-  const here=page.locator('dialog.lk-here');
-  await expect(here.locator('.lk-title')).toHaveText('통화·텔레그램 잠김');
-  await expect(page.locator('#lockView')).toBeHidden();
-  expect(await page.evaluate(()=>window.KPTURouter.current)).toBe('basket');
-  // 작은 창은 폰 화면 안(하단바에 가리지 않게 가운데), 숫자 칸은 잠금 화면과 같은 부품.
-  const box=await here.boundingBox();
-  expect(box.x).toBeGreaterThanOrEqual(0);expect(box.x+box.width).toBeLessThanOrEqual(412);expect(box.y+box.height).toBeLessThanOrEqual(900);
-  await expect(here.locator('[data-lk-key]')).toHaveCount(10);
-  if(SHOTS25)await page.screenshot({path:`${SHOTS25}forget-pad-412.png`});
-  for(const d of '0000')await here.locator(`[data-lk-key="${d}"]`).click();
-  await expect(here.locator('[data-lk-msg]')).toHaveText('PIN이 맞지 않아요 · 4번 남았어요');
-  await expect(list(page)).not.toContainText('가상 통화 소식');
-  if(SHOTS25)await page.screenshot({path:`${SHOTS25}forget-wrong-412.png`});
-  for(const d of '1234')await here.locator(`[data-lk-key="${d}"]`).click();
-  await expect(here).toHaveCount(0);
-  await expect(locked).toHaveCount(0);
-  await expect(list(page).locator('[data-forget-src="news"]')).toHaveCount(2);
+  const {lockChecks}=await fixture(page,{width,news,features:['telegram','calls','family'],lockFeatures:['calls','telegram']});
   await expect(list(page)).toContainText('가상 통화 소식');
+  await expect(list(page).locator('[data-forget-locked],[data-locked-line],button.lk-open')).toHaveCount(0);
+  await list(page).locator('[data-forget-src="news"]').first().click();
+  await expect(page.locator('dialog.lk-here')).toHaveCount(0);
   expect(await page.evaluate(()=>window.KPTURouter.current)).toBe('basket');
-  expect(lockChecks.length).toBe(2);
-  if(SHOTS25)await page.screenshot({path:`${SHOTS25}forget-open-412.png`});
-});
-
-test('412: 그 자리 PIN 창은 [취소]·뒤로가기로 창만 닫히고 그대로 잠김',async({page})=>{
-  const news=[newsRow(4,{source:'call',line:'가상 통화 소식'})];
-  const {lockChecks}=await fixture(page,{width:412,news,features:['telegram','calls','family'],lockFeatures:['calls','telegram']});
-  const locked=list(page).locator('[data-forget-locked]');
-  await locked.click();
-  const here=page.locator('dialog.lk-here');
-  await expect(here.locator('.lk-title')).toHaveText('통화·텔레그램 잠김');
-  await here.locator('[data-lk-cancel]').click();
-  await expect(here).toHaveCount(0);
-  await expect(locked).toBeVisible();
-  await locked.locator('button.lk-open').click();
-  await expect(here).toBeVisible();
-  await page.goBack();
-  await expect(here).toHaveCount(0);
-  await expect(locked).toBeVisible();
-  expect(await page.evaluate(()=>window.KPTURouter.current)).toBe('basket');
+  expect(await noWide(page)).toBe(true);
   expect(lockChecks.length).toBe(0);
 });
 
