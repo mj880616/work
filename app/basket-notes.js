@@ -116,6 +116,7 @@ import { memosNow, memoState, loadMemos, onMemos, memoExists, resetMemos } from 
 import { createMemoThread, memoRowHtml, memoChipsHtml } from './memo-thread.js';
 import { paintRelated } from './note-related.js'; // S69-98 NOTE-에버노트 ⑦ 관련 노트
 import { requestLibraryDocument } from './basket-library-send.js';
+import { sourceLine, SUMMARY_NO_SOURCE } from './summary-note-model.mjs'; // SUMMARY-자료요약노트 ①
 import { noteLinkId } from './note-link-model.mjs'; // S69-98 NOTE-에버노트 ⑧ 노트 연결
 import { listedNotes, childrenOf, pathOf, newSubnote, syncSubnoteTitles, subnoteErrorText } from './note-subnote-model.mjs'; // NOTE-하위노트: 상위 노트 칸(parent_note_id)을 읽는 계산
 import { openMemoSource, memoLocked } from './memo-open.js';
@@ -1300,15 +1301,38 @@ export function mountNotes(host, {esc, rt = window.KPTURuntime, onOpenChange = (
       return {ok:true}; }
     catch { return {ok:false}; }
   }
+  // SUMMARY-자료요약노트 ①: 원문 줄은 요약 표시(metadata.summary.doc)가 있는 노트에만. 이름은 노트에 적어 둔 사본이라 자료가 지워져도 줄 모양은 그대로다.
+  const sourceLineHtml = note => {
+    const line = sourceLine(note);
+    return line ? `<span class="note-meta-folder" data-note-source-line>${esc(line.text)}</span><button type="button" class="note-meta-news" data-note-source>열기</button>` : '';
+  };
+  async function openSourceDoc(button, note) {
+    const line = sourceLine(note);
+    if (!line || busy) return;
+    const owner = scope(), id = note.id;
+    button.disabled = true;
+    let found = false;
+    try {
+      const rows = await rt.api(`/rest/v1/app_documents?id=eq.${encodeURIComponent(line.doc)}&workspace_id=eq.${encodeURIComponent(rt.context.read()?.workspace?.id || '')}&select=id`, {singleFlight:false});
+      found = Array.isArray(rows) && rows.some(row => row?.id === line.doc);
+    } catch { button.disabled = false; showToast('원문을 확인하지 못했어요. 잠시 뒤 다시 눌러 주세요.'); return; }
+    if (owner !== scope() || selected?.id !== id) return;
+    if (found) { requestLibraryDocument(line.doc); void window.KPTURouter?.openFrom?.('library'); button.disabled = false; return; }
+    const label = detail.querySelector('[data-note-source-line]');
+    if (label) label.textContent = SUMMARY_NO_SOURCE;
+    button.remove();
+  }
   function paintMeta() {
     if (!selected) return;
     const box = detail.querySelector('[data-note-meta]'), tags = chips(selected);
     const folder = folderName(folderOf(selected));
     // S67-48: #태그 칩(이름 = [태그] 보기로, × = 빼기)과 [+ 태그]. 태그가 없어도 [+ 태그]는 보인다.
     const hash = tagChipsHtml(tagsOfNote(selected), {addOpen:!!readPick?.isOpen()});
-    box.innerHTML = `${folder ? `<span class="note-meta-folder" data-note-meta-folder>폴더 ${esc(folder)}</span>` : ''}<span class="note-meta-tags" data-note-meta-tags>${hash}</span>${tags ? `<span class="basket-note-state">${tags}</span>` : `<span class="basket-note-state"><span class="basket-state-text">${esc(noteState(selected, links).status === '확정' ? '분류 완료' : '연결 없음')}</span></span>`}<time>수정한 날 ${esc(day(selected.updated_at))}</time>${newsItemOf(selected) ? '<button type="button" class="note-meta-news" data-note-news>기사로 가기</button>' : ''}`;
+    box.innerHTML = `${folder ? `<span class="note-meta-folder" data-note-meta-folder>폴더 ${esc(folder)}</span>` : ''}<span class="note-meta-tags" data-note-meta-tags>${hash}</span>${tags ? `<span class="basket-note-state">${tags}</span>` : `<span class="basket-note-state"><span class="basket-state-text">${esc(noteState(selected, links).status === '확정' ? '분류 완료' : '연결 없음')}</span></span>`}<time>수정한 날 ${esc(day(selected.updated_at))}</time>${newsItemOf(selected) ? '<button type="button" class="note-meta-news" data-note-news>기사로 가기</button>' : ''}${sourceLineHtml(selected)}`;
     // NEWS-클리핑 C2: 뉴스 클리핑 기사 메모(metadata.news_item_id)인 노트는 [기사로 가기] → 뉴스 클리핑 화면에 그 기사를 연다.
     box.querySelector('[data-note-news]')?.addEventListener('click', () => { if (requestNewsItem(newsItemOf(selected))) void openOnScreen('outside'); });
+    // SUMMARY-자료요약노트 ①: 요약 노트의 '원문: 이름 · [열기]' 한 줄. 원문이 지워졌으면 눌렀을 때 확인해 '원문이 없어요'로 바꾼다(그리는 모양은 처음부터 한 번에 정해진다).
+    box.querySelector('[data-note-source]')?.addEventListener('click', event => void openSourceDoc(event.currentTarget, selected));
     // UI-일기손질 ⑥: each attachment is the shared file line (meeting-compact.js) with a small [Drive에서 열기] at its end.
     // NOTE-파일붙이기: and a ⋯ after it whose one item, [빼기], takes the file off this note (the Drive file stays).
     // FILE-누르면동작: pressing the line acts by kind (file-actions.js); the small [Drive에서 열기] stays and the ⋯ holds [Drive에서 열기] [내려받기] [빼기].

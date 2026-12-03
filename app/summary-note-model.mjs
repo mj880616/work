@@ -1,0 +1,91 @@
+// SUMMARY-자료요약노트 ①: 자료 요약 = 노트(app_notes kind='note') 한 개 + '원문 자료' 연결 한 줄.
+// 새 표·새 칸 없이 노트의 기존 metadata jsonb에 metadata.summary 한 칸만 둔다(docs/design/summary-as-note.md 2절). DB 변경 없음.
+//   metadata.summary = { doc?: 자료 id(uuid), by: 'ai'|'user', name?: 원문 이름 사본, sig?: AI가 쓴 본문의 지문(by='ai'일 때만) }
+// by·sig는 사용자 화면에 보이지 않는다(백단에서 'AI 다시 만들기'와 직접 쓴 글을 가르는 용도). 이 파일은 순수 함수만 둔다.
+export const SUMMARY_FOLDER = '자료 요약';
+export const SUMMARY_TITLE_HEAD = '자료 요약';
+export const SUMMARY_NAME_MAX = 120;
+export const SUMMARY_BY = Object.freeze(['ai', 'user']);
+export const SUMMARY_NO_SOURCE = '원문이 없어요';
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const SIG_RE = /^[0-9a-f]{14}$/;
+const plain = v => !!v && typeof v === 'object' && !Array.isArray(v);
+const oneLine = (v, max) => [...String(v ?? '').replace(/[\r\n\t]+/g, ' ').replace(/\s+/g, ' ').trim()].slice(0, max).join('').trim();
+
+// 본문 지문: 줄바꿈 모양·앞뒤 공백만 무시하고 같은 글이면 같은 값(cyrb53, 14자리 16진수). 보안 값이 아니라 '고쳤는지' 알아보는 표시다.
+export function noteSig(text) {
+  const s = String(text ?? '').replace(/\r\n?/g, '\n').trim();
+  let h1 = 0xdeadbeef, h2 = 0x41c6ce57;
+  for (let i = 0; i < s.length; i++) {
+    const c = s.charCodeAt(i);
+    h1 = Math.imul(h1 ^ c, 2654435761); h2 = Math.imul(h2 ^ c, 1597334677);
+  }
+  h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+  h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+  return (h2 >>> 0).toString(16).padStart(8, '0') + (h1 >>> 0).toString(16).padStart(8, '0').slice(2);
+}
+
+// 노트 표에 쓸 metadata.summary. 화면이 준 값은 그대로 믿지 않고 고정 모양으로만 만든다(모르는 칸 버림, by는 두 값 중 하나, doc은 uuid).
+// 아무것도 못 만들면 null(= 요약 표시 없음).
+export function buildSummaryMeta(input) {
+  if (!plain(input)) return null;
+  const by = input.by === 'ai' ? 'ai' : 'user';
+  const out = {by};
+  if (typeof input.doc === 'string' && UUID_RE.test(input.doc)) out.doc = input.doc.toLowerCase();
+  const name = oneLine(input.name, SUMMARY_NAME_MAX);
+  if (name) out.name = name;
+  if (by === 'ai' && typeof input.sig === 'string' && SIG_RE.test(input.sig)) out.sig = input.sig;
+  return out;
+}
+
+// 노트 한 줄에서 요약 표시 읽기(모양이 틀리면 null = 일반 노트).
+export function summaryOf(note) {
+  const raw = plain(note?.metadata) ? note.metadata.summary : null;
+  return plain(raw) ? buildSummaryMeta(raw) : null;
+}
+export const isSummaryNote = note => !!summaryOf(note);
+
+// 백단 구분(화면에 안 보임): null = 요약 아님 · 'user' = 직접 쓴 것 · 'ai' = AI가 쓴 뒤 안 고침 · 'ai-edited' = AI가 쓴 뒤 고침.
+// 표시가 없는 노트도 같은 폴더에서 직접 쓴 글이라 요약 취급은 하지 않는다(null).
+export function summaryState(note) {
+  const meta = summaryOf(note);
+  if (!meta) return null;
+  if (meta.by !== 'ai') return 'user';
+  return meta.sig && meta.sig === noteSig(note?.raw_text) ? 'ai' : 'ai-edited';
+}
+// 다시 만들기(④)가 덮어써도 되는 노트인가: 안 고친 AI 글만. 직접 쓴 글·고친 글은 어떤 경우도 덮지 않는다.
+export const canRedoOverwrite = note => summaryState(note) === 'ai';
+
+// 새 요약 노트 제목(노트 제목은 한 줄 200자 이하). 원문 이름이 없으면 머리말만.
+export function summaryTitle(name, max = 200) {
+  const head = SUMMARY_TITLE_HEAD, n = oneLine(name, max);
+  return n ? [...`${head} · ${n}`].slice(0, max).join('') : head;
+}
+
+// '자료 요약' 폴더 찾기: 맨 위(parent_id 없음)에서 이름이 같은 폴더. 둘 이상이면 순서·만든 날이 앞선 것 하나.
+export function findSummaryFolder(folders) {
+  const list = (Array.isArray(folders) ? folders : []).filter(f => plain(f) && typeof f.id === 'string' && !f.parent_id && String(f.name || '').trim() === SUMMARY_FOLDER);
+  list.sort((a, b) => (Number(a.sort_order) || 0) - (Number(b.sort_order) || 0) || String(a.created_at || '').localeCompare(String(b.created_at || '')) || String(a.id).localeCompare(String(b.id)));
+  return list[0] || null;
+}
+// 새 '자료 요약' 폴더가 맨 위 폴더들 앞에 서도록 하는 순서 값.
+export function summaryFolderOrder(folders) {
+  const tops = (Array.isArray(folders) ? folders : []).filter(f => plain(f) && !f.parent_id).map(f => Number(f.sort_order) || 0);
+  return tops.length ? Math.min(...tops) - 1 : 0;
+}
+
+// 이 자료(원문)를 가리키는 요약 노트 중 가장 최근에 고친 것. hidden(note)이 참인 노트(잠긴 폴더 등)는 건너뛴다.
+export function summaryNoteForDoc(notes, docId, hidden = () => false) {
+  if (typeof docId !== 'string' || !UUID_RE.test(docId)) return null;
+  const id = docId.toLowerCase();
+  const list = (Array.isArray(notes) ? notes : []).filter(n => summaryOf(n)?.doc === id && !hidden(n));
+  list.sort((a, b) => (Date.parse(b.updated_at) || 0) - (Date.parse(a.updated_at) || 0) || String(b.id).localeCompare(String(a.id)));
+  return list[0] || null;
+}
+
+// 노트 위 '원문' 한 줄. null = 줄 없음(원문 연결이 없는 요약·일반 노트).
+export function sourceLine(note) {
+  const meta = summaryOf(note);
+  if (!meta?.doc) return null;
+  return {doc: meta.doc, name: meta.name || '', text: meta.name ? `원문: ${meta.name}` : '원문'};
+}
