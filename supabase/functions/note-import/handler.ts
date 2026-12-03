@@ -39,6 +39,7 @@ import { needsAttachment, withAttachment } from "../news-feed/attach.ts";
 import { makeGuardedFetch, newGuardState, noteImportUrl, type GuardState, type Resolve } from "./guard.ts";
 import { noteBody, readAuthor, textKind, type NoteBlock } from "./article.ts";
 import { looksLikeLoginPage } from "./login-page.ts";
+import { ACCEPT_IMAGE, IMAGE_MAX_BYTES, sniffImage, toBase64 } from "./image.ts";
 
 export type Env = (name: string) => string | undefined;
 export type NoteImportDeps = {
@@ -62,7 +63,11 @@ export const MAX_BODY_BYTES = 4096;
 
 export type FailReason =
   | "blocked" | "robots" | "too_big" | "timeout" | "not_found" | "http_error" | "redirect" | "unreachable"
-  | "not_text" | "bot_check" | "paywall" | "no_body" | "login";
+  | "not_text" | "bot_check" | "paywall" | "no_body" | "login" | "not_image";
+// 사진 받기 결과(요청 {url, as:"image"}): 받았으면 state "image" + 형식·크기·base64, 못 받았으면 state "failed" + 까닭.
+export type ImageResult =
+  | { ok: true; state: "image"; mime: string; size: number; data: string }
+  | { ok: true; state: "failed"; reason: FailReason };
 export type ImportResult = {
   ok: true;
   state: "ok" | "lead" | "failed";
@@ -158,6 +163,7 @@ export function failReason(code: string, guard: GuardState, expired: boolean): F
   if (http) return http === "404" || http === "410" ? "not_found" : "http_error";
   return "unreachable"; // 연결 실패
 }
+const imageFailed = (reason: FailReason): ImageResult => ({ ok: true, state: "failed", reason });
 const lookupCode = (g: GuardState) => g.unavailable ? "unavailable" : g.private ? "private" : g.unresolved ? "unresolved" : "ok";
 
 // 읽어 온 글 → 결과. 순수 함수(시험용으로 내보냄). page: 이미 읽은 쪽 결과(첨부 본문을 더한 것, S69 READ-첨부본문) — 없으면 여기서 읽는다.
@@ -211,11 +217,14 @@ export function createNoteImportHandler(deps: NoteImportDeps) {
       if (!body || typeof body !== "object" || Array.isArray(body)) throw new Fail(400, "INVALID_BODY");
       const keys = Object.keys(body as Row);
       const raw = (body as Row).url;
-      if (keys.length !== 1 || keys[0] !== "url" || typeof raw !== "string" || !raw.trim()) throw new Fail(400, "INVALID_BODY");
+      // 몸통은 {url} 하나, 사진 받기는 {url, as:"image"}(as는 "image"만).
+      const asImage = (body as Row).as === "image";
+      const keysOk = asImage ? keys.length === 2 && keys.includes("url") && keys.includes("as") : keys.length === 1 && keys[0] === "url";
+      if (!keysOk || typeof raw !== "string" || !raw.trim()) throw new Fail(400, "INVALID_BODY");
 
       // 주소 모양이 규칙 밖이면 아무 데도 묻지 않고 끝낸다(이름 풀이·요청·횟수 없음).
       const start = noteImportUrl(raw);
-      if (!start) { log("import", { state: "failed", reason: "blocked" }); return json(failed("blocked")); }
+      if (!start) { log("import", { state: "failed", reason: "blocked", as: asImage ? "image" : "page" }); return json(asImage ? imageFailed("blocked") : failed("blocked")); }
 
       const nowMs = now();
       if (!await takeDaily(db, who.workspaceId, "fetch_n", NOTE_IMPORT_DAILY, nowMs)) throw new Fail(429, "DAILY_LIMIT");
@@ -223,6 +232,29 @@ export function createNoteImportHandler(deps: NoteImportDeps) {
       const guard = newGuardState();
       const stop = new AbortController();
       const timer = setTimeout(() => stop.abort(), totalMs);
+      if (asImage) {
+        let img: ImageResult;
+        try {
+          const reader = makeFeedReader({
+            doFetch: makeGuardedFetch(doFetch, deps.resolve, guard, { stop: stop.signal }),
+            sleep, log, now, userAgent: USER_AGENT, robotsAgent: ROBOTS_AGENT, gapMs: GAP_MS,
+            allow: (next: string) => { const u = noteImportUrl(next); if (!u) guard.shape = true; return u; },
+            skipRobots: SKIP_ROBOTS,
+          });
+          const got = reader.getBytes ? await reader.getBytes(start.href, ACCEPT_IMAGE, IMAGE_MAX_BYTES) : { ok: false as const, code: "unreachable" };
+          const stopped = guard.shape || guard.private || guard.unresolved || guard.unavailable;
+          if (!got.ok || stopped) img = imageFailed(failReason(got.ok ? "" : got.code, guard, stop.signal.aborted));
+          else {
+            const mime = sniffImage(got.bytes);
+            img = mime ? { ok: true, state: "image", mime, size: got.bytes.length, data: toBase64(got.bytes) } : imageFailed("not_image");
+          }
+        } finally {
+          clearTimeout(timer);
+        }
+        log("import", { as: "image", state: img.state, reason: img.state === "failed" ? img.reason : null, lookup: lookupCode(guard) });
+        if (guard.unavailable) throw new Fail(503, "LOOKUP_UNAVAILABLE");
+        return json(img);
+      }
       let out: ImportResult;
       try {
         // 리다이렉트가 규칙 밖 주소를 가리키면(공용 읽기가 allow로 거름) 그것도 '막음'으로 남긴다.
