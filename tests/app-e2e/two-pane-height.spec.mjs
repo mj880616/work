@@ -14,7 +14,6 @@ import { installTgServer, telegramRows } from './helpers/tg-room-day-server.mjs'
 import { bootLibrary, libFolder } from './helpers/library-folder-server.mjs';
 import { start as startFiles, openFiles, setFilesView } from './helpers/files-server.mjs';
 import { installViewPrefsServer } from './helpers/view-prefs-server.mjs';
-import { openBriefRoom, openBrief } from './helpers/select-text-bar.mjs';
 
 const SB = 'https://xmlkxfjeagycwttklxjw.supabase.co';
 const GAP = 12; // follow-pane.js: 창 아래 끝과 칸 사이 틈
@@ -183,13 +182,6 @@ const FIRST_SCREENS = [...SCREENS.filter(([name]) => name !== '사업 관리'),
     await setFilesView(page, 'two'); // FILES-머리한줄: 보기 단추 하나
     await expect(page.locator('#filesRoot [data-fx-pane-i="1"].kptu-follow-pane')).toBeVisible();
     return { pane: '#filesRoot [data-fx-pane-i="1"]' };
-  }],
-  ['자료 요약', async (page, width) => {
-    await page.setViewportSize({ width, height: 900 });
-    await openBriefRoom(page);
-    await openBrief(page);
-    await expect(page.locator('#briefView [data-br-detail].kptu-follow-pane')).toBeVisible();
-    return { pane: '#briefView [data-br-detail]' };
   }],
 ];
 for (const [name, open] of FIRST_SCREENS) test(`FOLLOW-높이재는때 ${name} PC 1280: 칸 높이는 처음 그릴 때 한 번(뒤에 다시 재어 바뀌지 않음)`, async ({ page }) => {

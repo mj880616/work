@@ -12,7 +12,6 @@ import { openHome } from './helpers/home-entry.mjs';
 import { chooseBasketKind } from './helpers/basket-kind.mjs';
 import { openSavedDoc, READ_ID } from './helpers/doc-view.mjs';
 import { newsServer, openNews } from './helpers/news-server.mjs';
-import { openBriefRoom, openBrief, LINE1 as BRIEF_LINE, DOC as BRIEF_DOC } from './helpers/select-text-bar.mjs';
 import { pickNowGroup } from './helpers/now-tabs.mjs';
 
 const SB = 'https://xmlkxfjeagycwttklxjw.supabase.co';
@@ -103,12 +102,6 @@ const SCREENS = [
     await openNoteRead(page, width);
     await noteReopen(page);
     return { zone: '#basketView [data-basket-read-text]', text: '짚을 점', type: 'note', id: NOTE, reopen: () => noteReopen(page) };
-  }],
-  ['자료 요약', async (page, width) => {
-    await page.setViewportSize({ width, height: 900 });
-    await openBriefRoom(page);
-    await openBrief(page);
-    return { zone: '#briefView [data-br-detail] [data-br-zone]', text: '통합 운영 기준', type: 'brief', id: BRIEF_DOC, reopen: () => openBrief(page) };
   }],
 ];
 

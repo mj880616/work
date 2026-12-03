@@ -42,18 +42,6 @@ async function openReading(page) {
   await page.evaluate(() => window.KPTURouter.go('reading'));
   await expect(page.locator('#readingView .rd-row').first()).toBeVisible();
 }
-async function openBrief(page) {
-  const docs = [['예시 계획', '예시 계획.pdf'], ['예시 연구 보고서', '예시 보고서.pdf'], ['예시 편람', '예시 편람.pdf']].map(([title, file_name], i) => ({
-    id: uid('d', i + 1), workspace_id: 'w', category: '기타', visibility: 'private', title, file_name, mime_type: 'application/pdf', file_id: 'FILE_' + 'abc'[i].repeat(10), created_at: `2026-10-0${6 - i}T00:00:00Z`}));
-  await openHome(page, {beforeLoad: async () => {
-    await page.route(SB + '/rest/v1/app_document_briefs**', r => r.fulfill({json: []}));
-    await page.route(SB + '/rest/v1/app_library_folders**', r => r.fulfill({json: r.request().method() === 'GET' ? [{id: 'f-brief'}] : []}));
-    await page.route(SB + '/rest/v1/app_library_folder_items**', r => r.fulfill({json: docs.map(d => ({document_id: d.id}))}));
-    await page.route(SB + '/rest/v1/app_documents?**', r => r.request().method() === 'GET' && new URL(r.request().url()).searchParams.get('id')?.startsWith('in.') ? r.fulfill({json: docs}) : r.fallback());
-  }});
-  await page.evaluate(() => window.KPTURouter.go('brief'));
-  await expect(page.locator('#briefView .br-row').first()).toBeVisible();
-}
 async function openTeam(page) {
   const owner = 'home-test', stamp = '2026-09-15T01:00:00Z';
   const orgs = ['예시 거래처 A', '예시 거래처 B', '예시 거래처 C'].map((name, i) => ({id: 'o' + i, workspace_id: 'w', name, active: true, created_by: owner, updated_at: stamp}));
@@ -122,7 +110,6 @@ const SHOTS = [
   ['meetings', page => meetings.open(page, 390)],
   ['library', openLibrary],
   ['files', page => files.open(page, 390)],
-  ['brief', openBrief],
   ['team', openTeam],
   ['hwp', go('hwp')],
   ['photos', openPhotos],

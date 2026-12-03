@@ -651,10 +651,6 @@
 #libraryFolderNav .ft-row.lu-drop-before,#documentList [data-lu-pane-i] .ft-row.lu-drop-before{border-top:2px solid var(--kptu-primary-ink);margin-top:-2px}
 #libraryFolderNav .ft-row.lu-drop-after,#documentList [data-lu-pane-i] .ft-row.lu-drop-after{border-bottom:2px solid var(--kptu-primary-ink);margin-bottom:-2px}
 
-/* BRIEF-브리핑룸 ④: 다 된 브리핑의 한 줄 요지(이름 밑 한 줄, 넘치면 말줄임). 폰 줄 칸 배치에서도 맨 아래 한 줄. */
-.lu-row.lu-row-has-brief,#appView #libraryView #documentList .lu-row.lu-row-has-brief{flex-wrap:wrap;row-gap:0}
-.lu-row-brief{flex:1 0 100%;order:9;min-width:0;margin-top:-2px;padding-left:2px;line-height:1.35;color:var(--kptu-primary-ink);font-size:var(--ds-text-meta);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-#appView #libraryView #documentList .lu-row .lu-row-brief{grid-column:1/-1}
 /* S69-25 LIB-드라이브에서가져오기: 받는 폴더 나누기와 같은 창 모양 + 드라이브 폴더 경로 묶음·파일 한 줄(촘촘하게) */
 
 /* S69-28 LIB-한칸탐색기: 탐색기 칸(목록)의 하위 폴더 줄은 펼치지 않고 들어가는 줄 — 펼침 표시 없이 닫힌 폴더 그림만, 줄 모양은 폴더 줄 그대로.

@@ -1,5 +1,5 @@
 // BRIEF-브리핑룸 ③ 화면 모델(설계 docs/design/brief-room.md 6절, 시안 docs/design/mockups/brief-room.html). DOM·네트워크 없음.
-// 화면(brief-room.js)은 이 모듈이 돌려준 글자를 textContent로만 넣는다.
+// SUMMARY-자료요약노트 ③: 화면(brief-room.js)은 없어졌다. 진행·실패 줄 글자(rowState·errorLine·partialLine)는 ④(AI가 요약 노트를 만드는 길)가 다시 쓰므로 남기고, 쓰이지 않는 부분은 ④에서 정리한다.
 import { shortListDate } from './short-date.mjs';
 export const BRIEF_FOLDER = '브리핑 요청함';
 export const BRIEF_POLL_MS = 4000;

@@ -83,7 +83,6 @@ export const SCREENS=[
   {name:'team',open:go('team'),ready:'#teamView'},
   {name:'reports',open:go('meetings'),ready:'#meetingsView'},
   {name:'areas',open:go('projects'),ready:'#areaWindow'},
-  {name:'brief',open:go('brief'),ready:'#briefView'},
   {name:'news',open:go('outside'),ready:'#outsideView'},
   {name:'calls',open:go('calls'),ready:'#callsView'},
   {name:'telegram',open:go('telegram'),ready:'#telegramView'},

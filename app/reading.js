@@ -561,7 +561,13 @@ function openMark(h) {
     return;
   }
   if (h.source_type === 'note') { requestBasketNote(h.source_id); void window.KPTURouter?.openFrom?.('basket')?.catch?.(() => {}); return; }
-  if (h.source_type === 'brief') { window.KPTUBriefOpen = {id: h.source_id, highlight: h.id}; void openOnScreen('brief'); return; }
+  // SUMMARY-자료요약노트 ③: 옛 브리핑 밑줄은 그 자료를 가리키는 요약 노트로(없으면 알림 한 줄, 밑줄은 그대로).
+  if (h.source_type === 'brief') {
+    void Promise.all([import('./summary-note-create.js'), import('./summary-note-model.mjs')])
+      .then(async ([m, model]) => { if (!(await m.openSummaryOfDoc(h.source_id))) notify(model.SUMMARY_NOTE_GONE, {record: false}); })
+      .catch(() => notify('요약 노트를 열지 못했어요.', {error: true}));
+    return;
+  }
   if (requestNewsOpen({type: h.source_type, id: h.source_id, highlight: h.id})) void openOnScreen('outside');
 }
 

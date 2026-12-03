@@ -68,8 +68,6 @@ test('폰 390: 하단바에 칸이 없는 화면(사업 관리·파일)에서는
   await page.evaluate(()=>window.KPTURouter.go('files'));await expect(page.locator('#filesView')).toBeVisible();
   await expect(tabs.locator('[aria-current="page"]')).toHaveCount(1);await expect(tabs.locator('[aria-current="page"]')).toContainText('파일');
   await expect(page.locator('[data-mobile-view-name]')).toHaveText('파일');
-  await page.evaluate(()=>window.KPTURouter.go('brief'));await expect(page.locator('#briefView')).toBeVisible();
-  await expect(tabs.locator('[aria-current="page"]')).toHaveCount(1);await expect(tabs.locator('[aria-current="page"]')).toContainText('파일');
   await page.evaluate(()=>window.KPTURouter.go('team'));await expect(page.locator('#teamView')).toBeVisible();
   await expect(tabs.locator('[aria-current="page"]')).toHaveCount(0);
   expect(errors).toEqual([]);

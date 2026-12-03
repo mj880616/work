@@ -89,3 +89,6 @@ export function sourceLine(note) {
   if (!meta?.doc) return null;
   return {doc: meta.doc, name: meta.name || '', text: meta.name ? `원문: ${meta.name}` : '원문'};
 }
+
+// 밑줄의 [원문에서 보기](종류 brief)가 그 자료를 가리키는 요약 노트를 못 찾았을 때 알림 한 줄(밑줄은 그대로 남는다).
+export const SUMMARY_NOTE_GONE = '이 자료의 요약 노트가 없어요 · 밑줄은 그대로 남아 있어요';

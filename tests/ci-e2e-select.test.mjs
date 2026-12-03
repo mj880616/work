@@ -148,7 +148,6 @@ test('실제 저장소: 기준표 화면 표의 화면 파일 전부 → 기준�
     자료실: ['app/library-upload.js', 'app/library-two-pane.js'],
     파일: ['app/files.js', 'app/files.css'],
     사진: ['app/photos.js', 'app/gdrive-photos.js', 'app/phone-photos.js'],
-    '브리핑 룸': ['app/brief-room.js', 'app/brief-room.css'],
     '저장한 글': ['app/reading.js', 'app/reading.css'],
     '읽을 거리': ['app/outside-statements.js', 'app/outside-statements.css', 'app/now.css', 'app/news-clipping.js'],
     '할 일': ['app/google-tasks.js', 'app/task-layout.css'],

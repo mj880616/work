@@ -592,8 +592,6 @@ export function createViewPrefs({ runtime = () => globalThis.window?.KPTURuntime
     getFilesPrevShut: () => prefs.files_prev_shut === true,
     setFilesPrevShut: on => set('files_prev_shut', on ? true : null, {rejectable: true}),
     getFilesSort: () => prefs.files_sort ?? null,
-    getBriefSort: () => prefs.brief_sort ?? null,
-    setBriefSort: value => set('brief_sort', value && !(value.key === 'name' && value.dir === 'asc') ? {key: value.key, dir: value.dir} : null, {rejectable: true}),
     getNoteListSort: () => prefs.note_list_sort ?? null,
     getNoteCols: () => prefs.note_cols ?? null,
     setNoteCols: value => set('note_cols', value, {rejectable: true}),
