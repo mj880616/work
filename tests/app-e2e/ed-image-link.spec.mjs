@@ -50,6 +50,17 @@ test('letters around the address, or several lines, are not turned into a photo'
   expect(await page.evaluate(() => window.linkAsked)).toEqual([]);
 });
 
+test('an address pasted in the middle of a sentence is not sent to the server', async ({page}) => {
+  const box = await open(page);
+  await page.keyboard.type('앞 글 뒤 글');
+  for (let i = 0; i < 3; i++) await page.keyboard.press('ArrowLeft');
+  await paste(page, PHOTO);
+  await page.waitForTimeout(300);
+  expect(await page.evaluate(() => window.linkAsked)).toEqual([]);
+  await expect(box.locator('img')).toHaveCount(0);
+  expect(await plain(page)).toContain(PHOTO);
+});
+
 test('[링크로 되돌리기] puts the address back as a link', async ({page}) => {
   const box = await open(page);
   await paste(page, PHOTO);

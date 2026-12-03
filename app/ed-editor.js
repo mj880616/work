@@ -1006,7 +1006,8 @@ export async function createDocEditor({host, value = null, onChange = null, labe
         const url = pendingImage;
         pendingImage = null;
         view.updateState(next);
-        if (tr.docChanged) void imageFromLink(url);
+        // The server is asked only when the pasted address is a whole line by itself (not in the middle of a sentence).
+        if (tr.docChanged && lineWith(view.state.doc, url)) void imageFromLink(url);
       } else if (pendingPaste && tr.getMeta('paste') && tr.docChanged) {
         const to = tr.selection.to, from = tr.mapping.map(pendingPaste.before, -1);
         view.updateState(next);

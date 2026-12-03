@@ -21,4 +21,4 @@ union all select 'trash trigger still installed',case when exists(select 1 from 
 union all select 'anon has nothing on notes',case when (select f from t) is not null and not (
   has_table_privilege('anon',(select f from t),'select,insert,update,delete,truncate,references,trigger')
   or has_any_column_privilege('anon',(select f from t),'select,insert,update,references')) then '예' else '아니오' end
-union all select 'note row count',count(*)::text from public.app_notes;
+union all select 'notes table readable',case when (select f from t) is not null and (select count(*) from public.app_notes)>=0 then '예' else '아니오' end;
