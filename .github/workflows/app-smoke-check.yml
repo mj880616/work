@@ -240,6 +240,7 @@ on:
       - 'tests/brief-run.test.mjs'
       - 'tests/brief-room-ui-model.test.mjs'
       - 'tests/brief-edit-model.test.mjs'
+      - 'tests/summary-note-model.test.mjs'
       - 'tests/brief-marks-model.test.mjs'
       - 'tests/brief-read-slices.test.mjs'
       - 'tests/report-library-pick-model.test.mjs'
@@ -580,6 +581,7 @@ on:
       - 'tests/brief-run.test.mjs'
       - 'tests/brief-room-ui-model.test.mjs'
       - 'tests/brief-edit-model.test.mjs'
+      - 'tests/summary-note-model.test.mjs'
       - 'tests/brief-marks-model.test.mjs'
       - 'tests/brief-read-slices.test.mjs'
       - 'tests/report-library-pick-model.test.mjs'
@@ -1012,6 +1014,9 @@ jobs:
 
       - name: BRIEF-브리핑룸 시험(조각 나누기·원문 대조·단계 실행기)
         run: node --test tests/brief-room-model.test.mjs tests/brief-run.test.mjs tests/brief-room-ui-model.test.mjs tests/brief-edit-model.test.mjs tests/brief-read-slices.test.mjs tests/brief-marks-model.test.mjs tests/brief-folders-model.test.mjs
+
+      - name: SUMMARY-자료요약노트 ① 요약 노트 모양·폴더·원문 줄·고정 쓰기
+        run: node --test tests/summary-note-model.test.mjs
 
       - name: S67-39 사업 보고·조직 보고 자료실에서 선택·빼기 규칙
         run: node --test tests/report-library-pick-model.test.mjs
