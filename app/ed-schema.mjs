@@ -76,6 +76,8 @@ const isObject = function (v) { return !!v && typeof v === 'object' && !Array.is
 // Control characters other than tab are removed from text (line breaks are hard_break nodes, not characters).
 const cleanString = function (v) { return typeof v === 'string' ? v.replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g, '') : ''; };
 const intIn = function (v, lo, hi, fallback) { return typeof v === 'number' && v % 1 === 0 && v >= lo && v <= hi ? v : fallback; };
+// 그림 가로 크기 허용 범위(px). 편집기 손잡이 하한·상한과 같은 값을 쓴다.
+export const PHOTO_W_MIN = 48, PHOTO_W_MAX = 2000;
 const alignOf = function (v) { return v === 'center' || v === 'right' || v === 'justify' ? v : null; };
 
 function cleanMarks(marks) {
@@ -139,6 +141,8 @@ function attrsOf(type, a) {
   if (type === 'image') {
     var img = {src:typeof a.src === 'string' && PHOTO_SRC.test(a.src) ? a.src : null, alt:cleanString(a.alt).slice(0, LIMITS.alt)};
     var ia = alignOf(a.align); if (ia) img.align = ia;
+    // 그림 가로 크기(px, 정수만). 숫자가 아니거나 범위 밖이면 버린다(= 크기 지정 없음, 옛 그림과 같은 모양).
+    if (intIn(a.width, PHOTO_W_MIN, PHOTO_W_MAX, 0)) img.width = a.width;
     return img;
   }
   if (type === 'file') {

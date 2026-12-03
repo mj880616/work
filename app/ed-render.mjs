@@ -23,6 +23,11 @@ function withAlign(node, attrs) {
   if (attrs && attrs.indent > 0) node.classList.add('ed-indent-' + attrs.indent);
   return node;
 }
+// 그림 가로 크기(width, px): 글 폭을 넘지 않게 CSS max-width:100%가 막는다. 값 모양은 cleanDoc(ed-schema)가 이미 정수·범위로 걸렀다.
+function withWidth(fig, attrs) {
+  if (attrs && typeof attrs.width === 'number' && attrs.width > 0) { fig.classList.add('ed-photo-sized'); fig.style.width = attrs.width + 'px'; }
+  return fig;
+}
 // The address handed in for one photo src, only when it is an https address.
 function photoAddress(src) {
   var id = pagePhotoId(src);
@@ -108,7 +113,7 @@ function block(n) {
     case 'image': {
       var address = photoAddress(a.src);
       if (address) {
-        var pic = withAlign(make('figure', 'ed-photo'), {align:'center'});
+        var pic = withWidth(withAlign(make('figure', 'ed-photo'), {align:'center'}), a);
         var img = make('img', 'ed-photo-img');
         img.alt = a.alt || '';
         img.setAttribute('loading', 'lazy');
@@ -119,7 +124,7 @@ function block(n) {
         if (a.alt) pic.appendChild(make('figcaption', 'ed-photo-cap', a.alt));
         return pic;
       }
-      var fig = withAlign(make('figure', 'ed-photo is-place'), {align:'center'});
+      var fig = withWidth(withAlign(make('figure', 'ed-photo is-place'), {align:'center'}), a);
       // ED③ 노트: a note photo (drive:<file id>) is drawn as a place here; the owner-only note screen fills it from the note's own
       // attachments (basket-notes.js). The id is not an address, and Web1 never has such photos.
       if (typeof a.src === 'string' && a.src.indexOf('drive:') === 0) fig.setAttribute('data-ed-drive', a.src.slice(6));

@@ -51,7 +51,7 @@ import {mountGtasks, gtaskDedupe} from './ed-gtasks.js';
 // FIX-main시험(이슈 3284): 편집기가 화면에 뜬 뒤 늦게 불러오면 그 사이 친 '[['를 놓친다 — 편집기와 함께 불러온다.
 import {mountNoteLink} from './ed-note-link.js';
 import {TEXT_STYLES, DEFAULT_BODY, BODY_STYLES, TEXT_COLORS, HIGHLIGHTS, LIMITS, PHOTO_ROW_MAX, fileSizeText, cleanDoc, emptyDoc, safeHref, nextCircled, CHECK_MARKER,
-  circled, widthsOfRow, tableLayout, scaleWidths, stepWidths, evenWidths, BULLET_MARKERS, ORDER_MARKERS, autoMarker, bulletGlyph, orderedLabel} from './ed-schema.mjs';
+  circled, PHOTO_W_MIN, PHOTO_W_MAX, widthsOfRow, tableLayout, scaleWidths, stepWidths, evenWidths, BULLET_MARKERS, ORDER_MARKERS, autoMarker, bulletGlyph, orderedLabel} from './ed-schema.mjs';
 import {looksLikeMarkdown} from './note-markdown.mjs';
 import {markdownToDoc, markdownLettersOf} from './ed-markdown.mjs';
 import {toPlain} from './ed-text.mjs';
@@ -129,7 +129,7 @@ function buildSchema(pm) {
       // Our own photo (a place until ②). Pasted <img> never becomes one: transformPastedHTML turns it into letters first.
       // S48-21: a photo drags (to set it beside another photo: handleDrop).
       image: {group: 'block', atom: true, selectable: true, draggable: true,
-        attrs: {src: {default: null}, alt: {default: ''}, align: {default: null}},
+        attrs: {src: {default: null}, alt: {default: ''}, align: {default: null}, width: {default: null}},
         parseDOM: [{tag: 'figure.ed-photo', getAttrs: el => ({src: null, alt: el.getAttribute('data-alt') || ''})}],
         toDOM: n => ['figure', {class: 'ed-photo is-place ed-center', 'data-alt': n.attrs.alt, contenteditable: 'false'},
           ['span', {class: 'ed-photo-mark'}, '사진 자리'], ['figcaption', {class: 'ed-photo-cap'}, n.attrs.alt || '사진은 다음 단계부터 넣을 수 있어요']]},
@@ -886,7 +886,7 @@ export async function createDocEditor({host, value = null, onChange = null, labe
   let built = false;
   const view = new pm.EditorView(box, {
     state,
-    nodeViews: {image: node => photoView(node), file: node => fileView(node), toggle: (node, v, getPos) => toggleView(node, v, getPos)},
+    nodeViews: {image: (node, v, getPos) => photoView(node, getPos), file: node => fileView(node), toggle: (node, v, getPos) => toggleView(node, v, getPos)},
     attributes: {class: 'ed-doc ed-input', role: 'textbox', 'aria-multiline': 'true', 'aria-label': label, spellcheck: 'false',
       ...(placeholder ? {'data-placeholder': placeholder} : {})},
     transformPastedHTML: html => cleanPastedHtml(html, outsidePaste?.text || ''),
@@ -1402,15 +1402,63 @@ export async function createDocEditor({host, value = null, onChange = null, labe
       update(n) { if (n.type !== node.type) return false; node = n; show(n); return true; },
       stopEvent: e => btnEl.contains(e.target), ignoreMutation: m => btnEl.contains(m.target)};
   }
-  function photoView(node) {
+  // 그림 크기 손잡이(오른쪽 아래 모서리). 끌면 가로(px)만 바뀌고 세로는 비율(CSS height:auto). 놓을 때 문서 한 번(setNodeAttribute)으로
+  // 저장해 undo 한 번에 돌아간다. 끄는 도중 Esc·포인터 취소는 저장 없이 제자리(표준 D4). 마우스·손가락 모두 포인터 이벤트 하나로 처리.
+  function photoResizeHandle(dom, getPos, getNode) {
+    const handle = document.createElement('span');
+    handle.className = 'ed-photo-handle'; handle.setAttribute('role', 'separator'); handle.setAttribute('aria-label', '사진 크기 조절');
+    handle.draggable = false; handle.contentEditable = 'false';
+    handle.addEventListener('dragstart', e => e.preventDefault());
+    handle.addEventListener('pointerdown', down => {
+      if (down.button > 0 || !down.isPrimary || typeof getPos !== 'function') return;
+      down.preventDefault(); down.stopPropagation();
+      const rect = dom.getBoundingClientRect(), box = dom.parentElement, boxW = Math.floor(box ? box.clientWidth : rect.width) || rect.width;
+      const inRow = dom.parentElement?.classList.contains('ed-photo-row');
+      const max = Math.max(PHOTO_W_MIN, Math.min(PHOTO_W_MAX, Math.floor(boxW)));
+      const startW = Math.round(rect.width), cx = rect.left + rect.width / 2, left = rect.left, id = down.pointerId;
+      let width = startW, over = false;
+      const set = w => { width = Math.round(Math.max(PHOTO_W_MIN, Math.min(max, w))); dom.style.width = width + 'px'; dom.classList.add('ed-photo-sized'); };
+      const end = () => {
+        handle.removeEventListener('pointermove', move); handle.removeEventListener('pointerup', up); handle.removeEventListener('pointercancel', cancel);
+        handle.removeEventListener('lostpointercapture', cancel); document.removeEventListener('keydown', key, true);
+        try { handle.releasePointerCapture(id); } catch (_) {}
+        dom.classList.remove('is-resizing');
+      };
+      const restore = () => {
+        const n = getNode(); const w = n && n.attrs.width;
+        if (w) dom.style.width = w + 'px'; else { dom.style.removeProperty('width'); dom.classList.remove('ed-photo-sized'); }
+      };
+      const move = e => { if (e.pointerId === id && !over) set(inRow ? e.clientX - left : 2 * (e.clientX - cx)); };
+      const up = e => {
+        if (e.pointerId !== id || over) return; over = true; end();
+        const pos = getPos(), n = getNode(), v = view;
+        if (typeof pos !== 'number' || !n || width === (n.attrs.width || 0) || Math.abs(width - startW) < 2) { restore(); return; }
+        v.dispatch(v.state.tr.setNodeAttribute(pos, 'width', width));
+      };
+      const cancel = () => { if (over) return; over = true; end(); restore(); };
+      const key = e => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); cancel(); } };
+      handle.setPointerCapture(id);
+      handle.addEventListener('pointermove', move); handle.addEventListener('pointerup', up); handle.addEventListener('pointercancel', cancel);
+      handle.addEventListener('lostpointercapture', cancel); document.addEventListener('keydown', key, true);
+      dom.classList.add('is-resizing');
+    });
+    return handle;
+  }
+  function photoView(node, getPos) {
     const dom = document.createElement('figure');
     dom.contentEditable = 'false';
+    const applyWidth = () => {
+      if (node.attrs.width) { dom.style.width = node.attrs.width + 'px'; dom.classList.add('ed-photo-sized'); }
+      else { dom.style.removeProperty('width'); dom.classList.remove('ed-photo-sized'); }
+    };
+    const handle = photoResizeHandle(dom, getPos, () => node);
     const src = node.attrs.src;
     const place = text => {
       dom.className = 'ed-photo is-place ed-center'; dom.dataset.alt = node.attrs.alt;
       const mark = document.createElement('span'); mark.className = 'ed-photo-mark'; mark.textContent = text;
       dom.replaceChildren(mark);
       if (node.attrs.alt) { const cap = document.createElement('figcaption'); cap.className = 'ed-photo-cap'; cap.textContent = node.attrs.alt; dom.append(cap); }
+      applyWidth();
     };
     const shown = photos || pictures;
     if (!src || !shown) { place(src ? '사진' : '사진 자리'); return {dom}; }
@@ -1426,13 +1474,16 @@ export async function createDocEditor({host, value = null, onChange = null, labe
         const img = document.createElement('img');
         img.className = 'ed-photo-img'; img.alt = node.attrs.alt || ''; img.referrerPolicy = 'no-referrer'; img.decoding = 'async';
         img.addEventListener('error', fail, {once: true});
-        img.addEventListener('load', () => { if (!gone) { dom.className = 'ed-photo ed-center'; slotShown(dom); } }, {once: true});
+        img.addEventListener('load', () => { if (!gone) { dom.className = 'ed-photo ed-center'; slotShown(dom); applyWidth(); dom.append(handle); } }, {once: true});
         img.src = address;
         dom.replaceChildren(img);
       }).catch(fail);
     }
     load();
-    return {dom, destroy() { gone = true; }};
+    // width만 바뀐 갱신은 그림을 다시 받지 않고 크기만 고친다(src·설명이 바뀌면 새로 그린다).
+    return {dom, destroy() { gone = true; },
+      update(n) { if (n.type !== node.type || n.attrs.src !== node.attrs.src || n.attrs.alt !== node.attrs.alt) return false; node = n; applyWidth(); return true; },
+      stopEvent: e => handle.contains(e.target)};
   }
   const photoCount = () => { let n = 0; view.state.doc.descendants(x => { if (x.type === N.image && x.attrs.src) n++; }); return n; };
   // S48-21 [파일]: a small card in the text (name · size, [열기]). Pressing the card chooses it (Backspace/Delete remove it); [열기] opens it.

@@ -57,6 +57,15 @@
 .ed-doc .ed-photo:not(.is-place){gap:4px;padding:0;max-width:100%;border:0;background:none}
 .ed-doc .ed-photo-img{display:block;max-width:100%;height:auto;border-radius:var(--ds-radius-control,8px)}
 .ed-doc .ed-photo[data-ed-zoom]{cursor:zoom-in;touch-action:pan-x pan-y}
+.ed-doc .ed-photo-sized{max-width:100%;box-sizing:border-box}
+.ed-doc .ed-photo-sized:not(.is-place) .ed-photo-img{width:100%}
+.ed-doc .ed-photo-row>.ed-photo-sized{flex:0 1 auto}
+.ed-input .ed-photo{position:relative}
+.ed-input .ed-photo-handle{display:none;position:absolute;right:-6px;bottom:-6px;width:20px;height:20px;box-sizing:border-box;border:2px solid var(--kptu-primary);border-radius:50%;background:var(--kptu-surface,#fff);cursor:nwse-resize;touch-action:none;z-index:2}
+.ed-input .ed-photo.ProseMirror-selectednode .ed-photo-handle,.ed-input .ed-photo.is-resizing .ed-photo-handle{display:block}
+.ed-input .ed-photo.is-resizing{outline:2px solid var(--kptu-primary);outline-offset:2px;user-select:none}
+@media(pointer:coarse){.ed-input .ed-photo-handle{width:28px;height:28px;right:-8px;bottom:-8px}}
+
 .ed-doc .ed-photo[data-ed-zoom]:focus-visible{outline:2px solid var(--kptu-primary);outline-offset:2px}
 .ed-doc .ed-table-wrap,.ed-doc .tableWrapper{margin:.4em 0 .9em;overflow-x:auto}
 .ed-doc table{border-collapse:collapse;min-width:50%}
