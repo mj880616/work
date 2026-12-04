@@ -48,7 +48,7 @@ import {waitHtml, waitInlineHtml, emptyEl} from './wait-state.js'; // UI-기다�
 import {loadDisputeState} from './org-dispute-stage.js';
 import {shortDay, reportDay, todayKey} from './journal-data.js';
 import {scheduleForm, reportDateText} from './journal-weekly.js';
-import {carryOver, carryCutoff, formRequests, formDay, mergeCarried} from './weekly-exec-requests.js';
+import {carryOver, carryCutoff, formRequests, mergeCarried} from './weekly-exec-requests.js';
 import {fitAll} from './auto-grow.js'; // UI-줄입력늘어나기
 import {dayRowForm} from './weekly-hq-schedule.js'; // S52-31: 5. 주요 일정 줄 제자리 고치기 칸 = 2) 주요 일정과 같은 공용 줄
 import {scheduleItems, scheduleMismatches, titleRequest, titleAnswer} from './weekly-hwpx/schedule.mjs';
@@ -725,8 +725,8 @@ export function mountWeeklyHwpx(host, {getWeek, onCarry, onMemory, onDraft, onFl
     const s = state, day = reportDay(week.start), cutoff = carryCutoff(day, todayKey());
     const orgs = s.context.orgFallback || s.context.orgFailed ? [] : s.myOrgs;
     const projects = [...(week.projects ?? []), ...s.rows.flatMap(r => [r.area, r.task])];
-    const {items, counts} = carryOver(s.team.requests ?? [], {cutoff, near:day, orgs, projects, requested:week.requested ?? []});
-    s.carry = {items, counts, cutoff, status:onCarry ? 'saving' : 'unsaved', added:0};
+    const {items} = carryOver(s.team.requests ?? [], {cutoff, near:day, orgs, projects, requested:week.requested ?? []});
+    s.carry = {items, status:onCarry ? 'saving' : 'unsaved', added:0};
     if (!onCarry) return;
     const mine = s;
     Promise.resolve(onCarry(week.start, items)).then(result => { if (state !== mine) return; Object.assign(mine.carry, result); renderRequestNote(); })
@@ -740,18 +740,13 @@ export function mountWeeklyHwpx(host, {getWeek, onCarry, onMemory, onDraft, onFl
     // While the carried rows are still being saved, the file already takes them (the same merge the save makes).
     return {items:state.carry?.status === 'saving' ? mergeCarried(r.items, carried) : r.items, from:'saved'};
   }
+  // 1) 임원 배정 요청 아래 한 줄은 문제가 있을 때만 보인다(저장 못 함·저장 칸 준비 전). 줄 수·가져온 수·기준 날짜를 알리는 설명은 두지 않는다
+  // (2026-12-04 사용자 결정). 가져오는 중·가져옴·이미 가져옴일 때는 자리도 차지하지 않아(hidden) 저장이 끝나도 표 위치가 흔들리지 않는다.
   function renderRequestNote() {
-    const note = reqNote;
-    note.hidden = !state?.carry || state.start !== getWeek().start;
-    if (note.hidden) return;
-    const c = state.carry, n = c.counts, rows = requestRows();
-    const dropped = [n.past ? `지난 날짜 ${n.past}` : '', n.unrelated ? `관련 없음 ${n.unrelated}` : '', n.unread ? `날짜·내용을 못 읽음 ${n.unread}` : ''].filter(Boolean).join(', ');
-    const took = c.status === 'before' ? '이 주는 이미 지난주 줄을 가져와서 다시 가져오지 않았어요.'
-      : c.status === 'saved' ? `지난주 확정본에서 ${c.added}줄을 가져왔어요${dropped ? `(뺀 줄: ${dropped})` : ''}.`
-      : c.status === 'saving' ? '지난주 확정본에서 선택한 줄을 저장하는 중이에요.'
-      : c.status === 'failed' ? '지난주에서 선택한 줄을 저장하지 못했어요. 파일에는 선택한 줄만 넣어요.'
-      : `지난주 확정본에서 ${c.items.length}줄을 선택했어요${dropped ? `(뺀 줄: ${dropped})` : ''}. 저장 칸 준비 전이라 이 파일에만 넣어요.`;
-    note.textContent = word`${titles().ask} ${rows.items.length}줄(아래 표 그대로). ${took} 기준: ${formDay(c.cutoff)}부터, 내 '임원 요청' 기록이 가리키거나 내 담당 사업장·사업 관련 줄만.`;
+    const note = reqNote, c = state?.carry;
+    note.hidden = !c || state.start !== getWeek().start || (c.status !== 'failed' && c.status !== 'unsaved');
+    if (note.hidden) { note.textContent = ''; return; }
+    note.textContent = word(c.status === 'failed' ? '지난주에서 선택한 줄을 저장하지 못했어요. 파일에는 선택한 줄만 넣어요.' : '저장 칸 준비 전이라 지난주에서 선택한 줄은 이 파일에만 넣어요.');
   }
   // 5. 주요 일정: 기억으로 뺀 일정까지 든 달력(allRows)과 이 주에 실제 들어가는 달력(이번 주 빼기·넣기 반영).
   const fullCalendar = () => { const c = getWeek().model?.calendar; return c && c.allRows ? {...c, rows:c.allRows} : c; };
