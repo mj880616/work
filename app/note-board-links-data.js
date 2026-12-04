@@ -87,11 +87,12 @@ export async function addBoardLink({board_id, from_note = null, to_note = null, 
   return link;
 }
 const PATCHABLE = ['from_note', 'to_note', 'from_side', 'to_side', 'shape', 'dash', 'ends', 'label', ...V2_KEYS, 'from_text', 'to_text', ...LINE_KEYS];
+// 고침(PATCH)은 앞 요청과 같은 줄·같은 내용이어도 합치지 않는다(singleFlight:false): 고침 → 되돌리기 → 다시 하기를 서버 답 전에 이어 하면 다시 하기 요청이 앞의 같은 요청에 합쳐져 서버에는 되돌린 값만 남았다.
 export async function updateBoardLink(id, patch, rt = window.KPTURuntime, {v2 = true, lines = true} = {}) {
   let body = Object.fromEntries(Object.entries(patch).filter(([k]) => PATCHABLE.includes(k)));
   if (!lines) body = Object.fromEntries(Object.entries(body).filter(([k]) => !LINE_KEYS.includes(k)));
   if (!v2) body = v2Body(body);
-  const rows = await rt.api(`${TABLE}?id=eq.${enc(id)}&workspace_id=eq.${enc(ws(rt))}&select=${!v2 ? FIELDS_V1 : lines ? FIELDS_LINES : FIELDS}`, {method:'PATCH', prefer:'return=representation', body});
+  const rows = await rt.api(`${TABLE}?id=eq.${enc(id)}&workspace_id=eq.${enc(ws(rt))}&select=${!v2 ? FIELDS_V1 : lines ? FIELDS_LINES : FIELDS}`, {method:'PATCH', prefer:'return=representation', body, singleFlight:false});
   const link = Array.isArray(rows) && rows.length === 1 ? parseLink(rows[0]) : null;
   if (!link) throw new Error('연결선을 바꾸지 못했어요.');
   return link;
@@ -128,7 +129,7 @@ export async function updateBoardText(id, patch, rt = window.KPTURuntime, {mindm
   const body = mindmap ? mapBody(patch, frame, decor, branch) : {};
   if (typeof patch.body === 'string') body.body = patch.body;
   for (const k of ['x', 'y']) if (Number.isFinite(patch[k])) body[k] = Math.round(patch[k]);
-  const rows = await rt.api(`${TEXTS}?id=eq.${enc(id)}&workspace_id=eq.${enc(ws(rt))}&select=${textFields({mindmap, frame, decor, branch})}`, {method:'PATCH', prefer:'return=representation', body});
+  const rows = await rt.api(`${TEXTS}?id=eq.${enc(id)}&workspace_id=eq.${enc(ws(rt))}&select=${textFields({mindmap, frame, decor, branch})}`, {method:'PATCH', prefer:'return=representation', body, singleFlight:false});
   const text = Array.isArray(rows) && rows.length === 1 ? toNode(rows[0]) : null;
   if (!text) throw new Error('상자를 바꾸지 못했어요.');
   return text;
