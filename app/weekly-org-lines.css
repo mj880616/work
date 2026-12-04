@@ -44,7 +44,7 @@ th .wl-btn{margin-left:6px;vertical-align:middle}
 .wl-conf-btns{display:inline-flex;margin-left:4px;vertical-align:middle}
 .wl-form{--wl-form-text:var(--ds-text-meta);display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:2px 0;scroll-margin-bottom:45vh}
 /* 줄 고치기 창 글자 통일(2026-12-04 사용자 요청): 창 안 글자(날짜 칸·[하루|기간|없음] 칸·글 입력칸)는 --wl-form-text 한 값, 굵기는 보통. 고친 곳 하나 = 이 틀을 쓰는 모든 창(조직·사업·담당조직). */
-.wl-form .rw-seg button.ds-seg-btn.rw-seg-btn{font-size:var(--wl-form-text);font-weight:var(--ds-weight-regular)}
+.wl-form .rw-seg{--ds-compact-text:var(--wl-form-text);--ds-weight-medium:var(--ds-weight-regular);--ds-weight-strong:var(--ds-weight-regular)} /* [하루|기간|없음]은 공용 ⑤ 보기 바꾸기(.ds-seg) 그대로, 글자 기준값만 이 창 값으로(보기 탭 모양은 공용 한 곳 규칙, tests/view-tabs-one-look.test.mjs) */
 .wl-f-days{display:inline-flex;gap:4px;align-items:center;color:var(--kptu-muted)}
 .wl-f-days input{box-sizing:border-box;height:var(--ds-compact-height-sm,26px);max-width:9.5em;font:inherit;font-size:var(--wl-form-text);font-weight:var(--ds-weight-regular)}
 .wl-f-body{box-sizing:border-box;flex:1 1 14em;min-width:0;min-height:var(--ds-compact-height-sm,26px);padding:3px 6px;line-height:18px;resize:none;border:1px solid var(--kptu-info);border-radius:4px;background:var(--kptu-surface);color:var(--kptu-ink);font:inherit;font-size:var(--wl-form-text);font-weight:var(--ds-weight-regular)}
