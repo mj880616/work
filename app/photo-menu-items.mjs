@@ -80,7 +80,9 @@ export const PHOTO_BAR_MENUS = Object.freeze({
   }),
 });
 // 아래 줄 칸 안 펼침 항목의 글자(아이콘 없이 글자만). 칸 이름과 달리 '무엇을 하는지' 풀어 쓴 이름. 없으면 PHOTO_ACT_TEXT 이름.
-export const PHOTO_BAR_TEXT = Object.freeze({edit: '사진 수정', move: '폴더로 옮기기', tag: '앨범에 넣기', untag: '앨범에서 빼기', detail: '정보'});
+export const PHOTO_BAR_TEXT = Object.freeze({edit: '사진 수정', move: '폴더로 옮기기', tag: '앨범에 넣기', untag: '앨범에서 빼기', detail: '정보',
+  // PHOTO-찾는말고치기: 정보 칸 찾는 말 칩 한 번 누르기 메뉴(글자는 ui-words 표: 수정·삭제).
+  wordFind: '이 말로 찾기', wordEdit: '수정', wordDel: '삭제'});
 export const barItemText = id => PHOTO_BAR_TEXT[id] || PHOTO_ACT_TEXT[id] || id;
 
 // S53-10 FILES-이폰지우기 덧붙임(메뉴 모양 통일): 사진 [폴더] ⋯(원드라이브·폰·구글 드라이브)의 [지우기]는 늘 맨 아래 같은 자리.

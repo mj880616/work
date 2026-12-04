@@ -560,10 +560,15 @@ for(const width of [412,1280])test(`[전체 표] 보고용 글은 끝까지 보�
  await body.press('Enter');
  await expect(line.locator('.wl-text')).toHaveText(LONG);
  expect(db.markWrites).toEqual([]);
- // 보고용 글이 없는 긴 원문 줄: 표에는 한 줄(…), 칸에는 원문 전체(… 없음)
+ // 보고용 글이 없는 긴 원문 줄(RECORD-수정칸보이는글 12/04): 표에는 한 줄(…), 칸에도 지금 보이는 그 한 줄(원문 전체 아님) — 그대로 저장해도 쓰기 없음·원문 그대로
  await expect(shown(ob(page)).locator('.wl-text')).toHaveText(/…$/);
+ const seen=(await shown(ob(page)).locator('.wl-text').innerText()).trim();
  await menu(page,ob(page),'합성 원문','수정');
- await expect(body).toHaveValue(/둘째 원문 끝\.$/);
+ await expect(body).toHaveValue(seen);
+ await expect(body).not.toHaveValue(/둘째 원문 끝\.$/);
+ await body.press('Enter');
+ expect(db.markWrites).toEqual([]);
+ await menu(page,ob(page),'합성 원문','수정');
  await body.fill('합성 둘째 줄 보고용 '+'긴 글 '.repeat(20)+'끝까지');await body.press('Enter');
  await expect(status(page)).toHaveText('저장했어요.');
  expect(db.markWrites.at(-1)).toMatchObject({m:'POST',report_body:'합성 둘째 줄 보고용 '+'긴 글 '.repeat(20)+'끝까지'});

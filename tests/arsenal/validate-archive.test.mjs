@@ -213,3 +213,35 @@ test('upcoming broadcast is optional text; empty, long, URL or non-string fails'
   }
 });
 
+
+// 경기 분위기 사진(photos) 모양 검사: https 주소·label·credit·link 필수, 경기당 최대 16장.
+const photo = n => ({ url: `https://example.com/p${n}.jpg`, label: `장면 ${n}`, credit: '매체', link: `https://example.com/a${n}` });
+const withPhotos = photos => {
+  const data = copy();
+  data.find(m => m.season === '2025-26').photos = photos;
+  return auditArchive(data, { complete: false }).errors.join(' ');
+};
+
+test('valid photos pass', () => {
+  assert.equal(withPhotos([photo(1), photo(2)]), '');
+});
+
+test('photos reject non-https, missing fields, duplicates and more than 16', () => {
+  assert.match(withPhotos([{ ...photo(1), url: 'http://example.com/a.jpg' }]), /photo/i);
+  assert.match(withPhotos([{ ...photo(1), url: 'javascript:alert(1)' }]), /photo/i);
+  assert.match(withPhotos([{ ...photo(1), credit: '' }]), /photo/i);
+  assert.match(withPhotos([{ ...photo(1), label: ' ' }]), /photo/i);
+  assert.match(withPhotos([{ ...photo(1), link: 'not a url' }]), /photo/i);
+  assert.match(withPhotos([photo(1), photo(1)]), /duplicate photo/i);
+  assert.match(withPhotos(Array.from({ length: 17 }, (_, i) => photo(i))), /too many photos/i);
+  assert.match(withPhotos('x'), /photos/i);
+  assert.equal(withPhotos(Array.from({ length: 16 }, (_, i) => photo(i))), '');
+});
+
+test('photos are checked on 2026-27 finished matches too', () => {
+  const data = copy();
+  const recent = data.find(m => m.season === '2026-27' && !m.upcoming) ?? { ...data.find(m => m.season === '2025-26'), season: '2026-27' };
+  if (!data.includes(recent)) data.push(recent);
+  recent.photos = [{ url: 'http://x.test/a.jpg', label: 'a', credit: 'b', link: 'https://x.test' }];
+  assert.match(auditArchive(data, { complete: false }).errors.join(' '), /photo/i);
+});
