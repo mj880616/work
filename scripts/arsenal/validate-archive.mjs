@@ -82,6 +82,18 @@ function auditUpcoming(match, name, today, errors) {
   }
 }
 
+export const MAX_PHOTOS_PER_MATCH = 16;
+function auditPhotos(photos, name, errors) {
+  if (!Array.isArray(photos)) { errors.push(`${name}: photos must be an array`); return; }
+  if (photos.length > MAX_PHOTOS_PER_MATCH) errors.push(`${name}: too many photos (${photos.length}/${MAX_PHOTOS_PER_MATCH})`);
+  if (new Set(photos.map(photo => photo?.url)).size !== photos.length) errors.push(`${name}: duplicate photo URL`);
+  for (const photo of photos) {
+    const bad = !photo || typeof photo !== 'object' || !isHttps(photo.url) || !isHttps(photo.link) ||
+      ['label', 'credit'].some(key => typeof photo[key] !== 'string' || !photo[key].trim());
+    if (bad) errors.push(`${name}: invalid photo (https url·label·credit·link required)`);
+  }
+}
+
 export function auditArchive(matches, { complete = true, baselineMatches, today = kstToday() } = {}) {
   const errors = [];
   if (!Array.isArray(matches)) {
@@ -118,6 +130,9 @@ export function auditArchive(matches, { complete = true, baselineMatches, today 
         errors.push(`${name}: invalid scoring source URL (${field})`);
       }
     }
+
+    // 경기 분위기 사진(명진 12/04 결정: 저작권 무관·나만 봄). 시즌과 관계없이 모양만 본다.
+    if (match.photos !== undefined) auditPhotos(match.photos, name, errors);
 
     if (match.season !== '2025-26') continue;
     seasonMatches.push(match);

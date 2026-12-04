@@ -230,6 +230,8 @@ test('Google Tasks can be created, edited, completed, reopened and deleted',asyn
   await page.locator('#gtSaveBtn').click();
   await expect.poll(()=>calls.some(x=>x.action==='create'&&x.body.title==='새 Google 할 일')).toBeTruthy();
   await page.locator('[data-gt-edit="g1"]').click();
+  // 연결 정보를 다 읽기 전에는 [저장]이 잠겨 있고 엔터는 잠긴 저장을 누르지 않는다(enter-save.js buttonReady): 열림 완료 신호([저장] 활성)를 기다린 뒤 쓴다.
+  await expect(page.locator('#gtSaveBtn')).toBeEnabled();
   await page.locator('#gtEditTitle').fill('수정된 Google 할 일');
   // S51-13: 할 일 화면 오른쪽 칸(PC·폴드 펼침)은 [저장] 없이 바로 저장 — 제목은 엔터로 저장한다(폰 창도 엔터 = 저장).
   await page.locator('#gtEditTitle').press('Enter');
