@@ -43,6 +43,8 @@ for(const width of [390,884,1280]){
   const errors=[];page.on('pageerror',e=>errors.push(e.message));
   await openHome(page);await go(page,'tasks');
   await page.locator('#gtTaskBody [data-gt-edit]').first().click();await expect(page.locator('#gtTaskModal')).toBeVisible();
+  // 잠긴 [저장]은 색이 옅어지므로 열림 완료 신호([저장] 활성)를 기다린 뒤 잰다.
+  await expect(page.locator('#gtSaveBtn')).toBeEnabled();
   await expect(page.locator('#gtDeleteBtn')).toBeVisible();await expect(page.locator('#gtToggleBtn')).toBeVisible();
   const foot=await readFoot(page,'#gtTaskModal .gt-modal-actions');
   family('할 일 수정 '+width,foot);
