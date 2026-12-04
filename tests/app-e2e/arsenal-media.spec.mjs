@@ -80,7 +80,8 @@ for (const width of [412, 1280]) {
     const before = await slots(page).evaluateAll(els => els.map(e => { const r = e.getBoundingClientRect(); return [Math.round(r.left), Math.round(r.top), Math.round(r.width), Math.round(r.height)]; }));
     const stripBefore = await page.locator('#arsenalRoot .ars-photos').boundingBox();
     await expect(slots(page).nth(1)).toHaveAttribute('data-state', 'fail');
-    await expect(slots(page).nth(1)).toBeDisabled();
+    await expect(slots(page).nth(1)).toHaveAttribute('aria-disabled', 'true');
+    await expect(slots(page).nth(1)).toHaveAttribute('data-img-state', 'failed'); // 공용 칸 규칙: 못 받음 = 같은 칸 가운데 ↻
     const after = await slots(page).evaluateAll(els => els.map(e => { const r = e.getBoundingClientRect(); return [Math.round(r.left), Math.round(r.top), Math.round(r.width), Math.round(r.height)]; }));
     expect(after).toEqual(before); // 받아도 실패해도 자리·크기는 그대로
     expect(await page.locator('#arsenalRoot .ars-photos').boundingBox()).toEqual(stripBefore);
@@ -109,17 +110,20 @@ for (const width of [412, 1280]) {
   });
 }
 
-test('아스날 사진 줄 412: 서버 함수가 없거나 4xx면 한 줄 안내와 [다시 시도], 앱은 멀쩡하고 같은 높이', async ({ page }) => {
+test('아스날 사진 줄 412: 서버 함수가 없거나 4xx면 칸마다 ↻만(실패 문장 없음), 앱은 멀쩡하고 같은 높이, ↻를 누르면 그 사진만 다시', async ({ page }) => {
   let mode = 'missing';
   const photos = Array.from({ length: 5 }, (_, i) => photo(i + 1));
   const { errors } = await start(page, 412, { photos, photoReply: () => (mode === 'ok' ? 'ok' : 'missing') });
   const host = page.locator('#arsenalRoot [data-ars-photos]');
-  await expect(host.locator('.ars-photo-fail')).toContainText('사진을 불러오지 못했어요');
-  await expect(host.getByRole('button', { name: '다시 시도' })).toBeVisible();
+  await expect(slots(page).first()).toHaveAttribute('data-img-state', 'failed');
+  await expect(slots(page).first().locator('[data-img-retry]')).toBeVisible();
+  await expect(host).not.toContainText('불러오지 못');
   expect((await host.boundingBox()).height).toBeGreaterThanOrEqual(96);
+  expect(await noWide(page)).toBe(true);
   mode = 'ok';
-  await host.getByRole('button', { name: '다시 시도' }).click();
+  await slots(page).first().locator('[data-img-retry]').click();
   await expect(slots(page).first()).toHaveAttribute('data-state', 'shown');
+  await expect(slots(page).nth(1)).toHaveAttribute('data-img-state', 'failed'); // 다른 칸은 그대로
   await expect(page.locator('#arsenalRoot .ars-verdict')).toBeVisible();
   expect(errors).toEqual([]);
 });

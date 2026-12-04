@@ -81,11 +81,10 @@
 #appView #arsenalView .ars-vcard .ed-video-frame{ display:block; width:100%; height:100%; border:0; }
 #appView #arsenalView .ars-photos{ min-width:0; height:104px; }
 #appView #arsenalView .ars-strip{ display:flex; gap:6px; height:100%; min-width:0; overflow-x:auto; overflow-y:hidden; overscroll-behavior-x:contain; scrollbar-width:thin; }
-#appView #arsenalView .ars-photo{ position:relative; flex:none; box-sizing:border-box; width:144px; height:104px; min-width:0; min-height:0; margin:0; padding:0; overflow:hidden; border:var(--ds-line-width,.5px) solid var(--ds-line); border-radius:var(--ds-radius-control,6px); background:var(--kptu-surface-subtle); box-shadow:none; cursor:pointer; }
-#appView #arsenalView .ars-photo[data-state="fail"]{ background:var(--kptu-surface-subtle); cursor:default; }
+#appView #arsenalView .ars-photo{ position:relative; flex:none; box-sizing:border-box; width:144px; height:104px; min-width:0; min-height:0; margin:0; padding:0; overflow:hidden; border:var(--ds-line-width,.5px) solid var(--ds-line); border-radius:var(--ds-radius-control,6px); box-shadow:none; cursor:pointer; }
+#appView #arsenalView .ars-photo:not([data-state="shown"]){ cursor:default; }
 #appView #arsenalView .ars-photo img{ display:block; width:100%; height:100%; max-width:none; object-fit:cover; }
 #appView #arsenalView .ars-photo:focus-visible{ outline:2px solid var(--kptu-primary-ink); outline-offset:-2px; }
-#appView #arsenalView .ars-photo-fail{ display:flex; align-items:center; justify-content:center; gap:10px; height:100%; margin:0; font-size:var(--ds-text-meta,12px); color:var(--kptu-muted); background:var(--kptu-surface-subtle); border-radius:var(--ds-radius-control,6px); }
 /* 크게 보기(공용 .basket-photo-view) 밑 설명 줄: 라벨·출처·원문 보기. */
 .basket-photo-view .ars-photo-cap{ margin:0; padding:6px 12px; font-size:var(--ds-text-meta,12px); color:var(--ds-photo-muted); text-align:center; overflow-wrap:anywhere; }
 .basket-photo-view .ars-photo-cap a{ color:var(--ds-photo-ink); }
