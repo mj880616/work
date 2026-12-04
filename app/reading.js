@@ -39,6 +39,7 @@ import {bindRowSwipe, claimedSince, PICK, EDIT} from './row-swipe.js';
 import {articleShare, SHARE_LABEL} from './link-share-model.mjs';
 import {shareArticleLink} from './link-share.js';
 import {textSizeHtml, paintTextSize} from './text-size.js';
+import {readWidthHtml, paintReadWidth} from './reading-width.js'; // READ-본문폭
 import {copyText} from './copy-text.js';
 import {isPhoneApp} from './phone-push-model.mjs';
 import {bookmarkletLine, saveAddress} from './save-bookmarklet-model.mjs';
@@ -620,7 +621,7 @@ function paintDetail() {
   src.href = row.url; src.target = '_blank'; src.rel = 'noopener noreferrer'; src.title = '원래 페이지'; src.setAttribute('aria-label', '원래 페이지 (새 창)');
   icons.append(src);
   // S68-33 READ-글자크기: [−][+](공용 text-size.js — News 글 상세와 같은 단추·같은 서버 값). 본문 칸만 커지고 작아진다.
-  icons.insertAdjacentHTML('beforeend', textSizeHtml());
+  icons.insertAdjacentHTML('beforeend', textSizeHtml() + readWidthHtml()); // READ-본문폭: [↔] 글자 크기 곁(같은 모양, 폭 단계 돌려 고르기 — 서버 값)
   const more = btn('ds-doc-icon rd-head-more', '⋯', {rdMore: row.id, rdHeadMore: '1'});
   more.setAttribute('aria-label', '이 글 메뉴'); more.setAttribute('aria-haspopup', 'true'); more.setAttribute('aria-expanded', 'false');
   icons.append(more);
@@ -642,6 +643,7 @@ function paintDetail() {
   const prose = el('div', 'rd-prose');
   prose.dataset.rdProse = '1';
   prose.dataset.textSizeTarget = '';
+  prose.dataset.readWidthTarget = '';
   if (state.bodyFor === row.id) {
     for (const para of paragraphs(state.body)) prose.append(el('p', null, para));
     if (!prose.childNodes.length && !line) prose.append(el('p', 'rd-faint', '받아 둔 원문이 없어요. 원래 페이지에서 읽어 주세요.'));
@@ -657,6 +659,7 @@ function paintDetail() {
   box.hidden = false;
   if (split()) { followPane(box, {narrow: !wide(), reset: followed !== row.id}); followed = row.id; }
   paintTextSize(box);
+  paintReadWidth(box);
   if (state.bodyFor === row.id) { paintMarks(prose, marks); settleReveal(prose, row); }
 }
 // HL-밑줄위치로: 밑줄 줄에서 연 글은 본문을 그리고 밑줄을 칠한 바로 이 자리에서 한 번 그 밑줄로 옮긴다(공용 revealMark). 본문·밑줄 목록이 아직 안 왔으면 다음 그리기에서 다시.

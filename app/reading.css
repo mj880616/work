@@ -28,7 +28,7 @@
 #readingView .rd-dhead{margin-bottom:var(--ds-view-tabs-below)}
 #readingView .rd-detail .ds-doc-title{margin:0 0 4px}
 #readingView .rd-detail .ds-doc-fail{margin:0 0 4px}
-#readingView .rd-prose{border-top:.5px solid var(--kptu-border);padding-top:6px;font-size:calc(var(--ds-text-row) * var(--txs,1));line-height:1.65;overflow-wrap:anywhere;max-width:44em}
+#readingView .rd-prose{border-top:.5px solid var(--kptu-border);padding-top:6px;font-size:calc(var(--ds-text-row) * var(--txs,1));line-height:1.65;overflow-wrap:anywhere;max-width:var(--rd-w,44em)}
 #readingView .rd-prose p{margin:0 0 8px;white-space:pre-line}
 #readingView .rd-faint{color:var(--kptu-muted);font-size:var(--ds-text-meta)}
 #readingView [hidden]{display:none}
