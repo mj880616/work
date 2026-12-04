@@ -24,8 +24,6 @@
 .row-menu button{gap:9px;min-height:34px;padding:0 12px;border-radius:0}
 .row-menu .row-menu-ico{flex:0 0 16px;width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.4;stroke-linecap:round;stroke-linejoin:round;color:var(--kptu-muted)}
 .row-menu button>span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-/* STD-C12: 창보다 정말 긴 메뉴만(낮은 창·폰 가로) 줄 높이를 기준값 안에서 줄여 스크롤 없이 다 보이게 한다(anchored-menu.js data-dense). */
-.od-link-menu[data-dense] button{min-height:var(--ds-field-height,28px)}
 .row-menu .row-menu-sep{border-top:var(--ds-line-width,1px) solid var(--kptu-border);margin-top:3px}
 .row-menu .row-menu-last,.row-menu .row-menu-last .row-menu-ico{color:var(--kptu-danger)}
 .row-menu-owner{background:var(--ds-select-bg,var(--kptu-primary-soft))}
