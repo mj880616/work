@@ -7,14 +7,16 @@ const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;'
 const SHOW_MAX = 30;
 
 // 칩 줄 글(span 안에 넣는다). link: 칩 이름을 누르면 [태그] 보기로 가는 단추(data-note-tag), 아니면 글자만.
-export function tagChipsHtml(tags, {link = true, removable = true, addOpen = false} = {}) {
+export function tagChipsHtml(tags, {link = true, removable = true, addOpen = false, ready = true} = {}) {
+  // ready=false: 고치기 화면에서 편집기가 아직 뜨기 전 — 단추는 같은 자리·크기로 두되 눌리지 않게 한다(뜨면 같은 자리에서 켜진다).
+  const off = ready ? '' : ' disabled';
   const chips = tags.map(tag => {
     const key = tagKey(tag), name = `#${esc(tag)}`;
     const label = link ? `<button type="button" class="row-act note-meta-tag" data-note-tag="${esc(key)}">${name}</button>` : `<span class="note-meta-tag">${name}</span>`;
-    const x = removable ? `<button type="button" class="row-act ntf-x" data-tag-remove="${esc(key)}" aria-label="${name} 빼기" title="빼기">×</button>` : '';
+    const x = removable ? `<button type="button" class="row-act ntf-x" data-tag-remove="${esc(key)}" aria-label="${name} 빼기" title="빼기"${off}>×</button>` : '';
     return `<span class="ntf-chip" data-tag-chip="${esc(key)}">${label}${x}</span>`;
   }).join('');
-  const add = removable ? `<button type="button" class="row-act ntf-add" data-tag-add aria-expanded="${addOpen}">+ 태그</button>` : '';
+  const add = removable ? `<button type="button" class="row-act ntf-add" data-tag-add aria-expanded="${addOpen}"${off}>+ 태그</button>` : '';
   return `<span class="a11y-only">태그: </span>${chips}${add}`;
 }
 

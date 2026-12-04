@@ -72,7 +72,7 @@ import {folderPathHtml} from './folder-path.mjs';
 import {phoneLocationParts, odLocationParts, gdLocationParts} from './photo-location-model.mjs';
 import {odFolderTree, odFolderCreate, odFolderRename, odFolderMove, odFolderDelete, odPhotosMove, odFolderToggle} from './diary-onedrive.js';
 import {findQueries, mergeFound, keysBySource, foundText} from './photo-find-query.mjs'; // S73-129 PHOTO-찾는말 ③: 사진 전체에서 서버 한 번에 찾기
-import {findPhotoWords, readPhotoWords} from './photo-words.js';
+import {findPhotoWords, readPhotoWords, applyWordOp} from './photo-words.js';
 import {wordTarget} from './photo-words-model.mjs';
 import {readPhotoTags, createPhotoTag, renamePhotoTag, deletePhotoTag, addPhotoTagItems, removePhotoTagItems} from './photo-tags.js';
 import {folderLook} from './folder-prefs.js'; // FOLDER-순서·색 ③-2: 폴더 색·순서 읽기 사본 하나([파일]과 같이 씀)
@@ -1773,6 +1773,8 @@ function openViewer(index, own = null) {
     location:photoLocation,
     // S73-140 PHOTO-정보찾는말: [정보] '찾는 말' 줄(읽기는 photo-words.js 한 곳). 칩을 누르면 그 낱말로 사진 찾기(맨 위 '사진에서 찾기'와 같은 길).
     words:item => (wordTarget(item) ? readPhotoWords(rt, item) : null), findWord:findByWord,
+    // PHOTO-찾는말고치기: 정보 칸 칩을 그 자리에서 고친다(저장은 photo-words.js 한 곳, 바뀌면 지금 찾기를 다시).
+    wordsEdit:{apply:(item, op) => applyWordOp(rt, item, op), changed:() => { if (photoQ) askWords({force:true}); }},
     // PHOTO-전체화면확대: 확대할 때 원본 해상도(폰 = 앱 다리 원본, 구글 = 서버 중계 원본, 원드라이브 = 받기 주소). 못 받으면 큰 그림 그대로.
     hires:hiresOf,
     editable, edit:item => editOne(item),

@@ -1,5 +1,5 @@
 // SUMMARY-자료요약노트 ④: 자료 ⋯ [요약 받기] — 서버가 노트를 쓴다. 수정한 AI 요약이 있으면 먼저 묻고(취소가 기본), 안 고친 것·직접 쓴 것은 묻지 않는다.
-// 만드는 중 n건 한 줄 → 끝나면 알림·줄 사라짐. 가짜 서버만(자료실 가짜 서버 + 노트·작업 표·document-actions). 폰 412·PC 1280.
+// 시작 알림 → 끝나면 알림(만드는 중 줄은 자료실에 없고 노트 [자료 요약] 폴더 안에만 — summary-making-line.spec.mjs). 가짜 서버만(자료실 가짜 서버 + 노트·작업 표·document-actions). 폰 412·PC 1280.
 import {test,expect} from '@playwright/test';
 import {expandLibraryTree} from './helpers/library-tree.mjs';
 import {bootLibrary,libDoc,libFolder,press,SB} from './helpers/library-folder-server.mjs';
@@ -47,12 +47,10 @@ for(const width of [412,1280])test.describe(`요약 받기 ${width}`,()=>{
     await expect.poll(()=>seen.starts.length).toBe(1);
     expect(seen.starts[0]).toEqual({action:'brief-start',document_id:D1});
     await expect(page.locator('.kptu-notice-text')).toContainText('요약을 만들고 있어요');
-    const line=page.locator('#libraryListCard [data-summary-making]');
-    await expect(line).toHaveText('요약 만드는 중 1건');
-    await expect(line).toBeVisible();
+    // 만드는 중 줄은 자료실에 없다(노트 [자료 요약] 폴더 안 맨 위에만 — summary-making-line.spec.mjs).
+    await expect(page.locator('#libraryListCard [data-summary-making]')).toHaveCount(0);
     seen.ended={status:'done'};
     await expect(page.locator('.kptu-notice-text')).toContainText('요약 노트가 만들어졌어요 — 예시 개정안',{timeout:15000});
-    await expect(line).toBeHidden();
     expect(errors).toEqual([]);
   });
 
@@ -62,7 +60,7 @@ for(const width of [412,1280])test.describe(`요약 받기 ${width}`,()=>{
     await expect.poll(()=>seen.starts.length).toBe(1);
     seen.ended={status:'failed',code:'note_failed'};
     await expect(page.locator('.kptu-notice-text')).toContainText('요약 노트를 만들지 못했어요',{timeout:15000});
-    await expect(page.locator('#libraryListCard [data-summary-making]')).toBeHidden();
+    await expect(page.locator('#libraryListCard [data-summary-making]')).toHaveCount(0);
     expect(errors).toEqual([]);
   });
 

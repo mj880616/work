@@ -466,6 +466,7 @@ for (const [name, viewport, mobile] of [['폰 412', { width: 412, height: 915 },
       await openViewerInfo(page, 'O1');
       const finds = state.finds.length;
       await infoChips(page).nth(0).click();
+      await page.locator('#photoBarMenu').getByRole('button', { name: '이 말로 찾기', exact: true }).click(); // V3: 칩 한 번 누르기 = 메뉴
       await expect(viewer(page)).toBeHidden();
       await expect(screenFindLocator(page)).toBeVisible();
       await expect(screenFindLocator(page)).toHaveValue('가짜개');
@@ -474,6 +475,98 @@ for (const [name, viewport, mobile] of [['폰 412', { width: 412, height: 915 },
       await expect(cells(page)).toHaveCount(1);
       await expect(cells(page).first()).toHaveAttribute('data-photos-id', 'O1');
       expect(state.errors).toEqual([]);
+    });
+
+    test('V3 정보 칸 찾는 말 바로 고치기: 한 번 누르기 = 메뉴(찾기·수정·삭제) · 꾹 누르기 = 흔들리는 고치는 상태(칩마다 ×, 누른 칩은 입력칸, 아무 곳 누르면 확정) · 줄 끝 [+] · 즉시 저장 · 자동 말 지우면 숨김', async ({ page }) => {
+      const state = await fixture(page);
+      await openPhotos(page);
+      await expect(cells(page).first()).toBeVisible();
+      await openViewerInfo(page, 'O1');
+      const menu = page.locator('#photoBarMenu');
+      const item = name => menu.getByRole('button', { name, exact: true });
+      await expect(infoChips(page)).toHaveCount(2);
+      await expect(infoPanel(page).locator('[data-strip-word-add]')).toHaveCount(1); // 줄 끝 [+]
+      // 한 번 누르기 = 메뉴 세 항목(칩을 누른다고 사진 찾기로 가지 않는다).
+      await infoChips(page).nth(1).click();
+      await expect(viewer(page)).toBeVisible();
+      await expect(menu.locator('button')).toHaveText(['이 말로 찾기', '수정', '삭제']);
+      // 수정: 그 칩이 입력칸 + × 하나 → Enter = 낱말 바꾸기 PATCH, 다른 칩은 흔들리지 않음.
+      await item('수정').click();
+      const input = infoPanel(page).locator('[data-strip-word-input]');
+      await expect(input).toHaveValue('가짜산책');
+      await expect(input).toBeFocused();
+      await expect(infoPanel(page).locator('[data-strip-word-x]')).toHaveCount(1);
+      await expect(infoPanel(page).locator('dd[data-strip-words]')).toHaveAttribute('data-editing', 'one');
+      await input.fill('가짜한강');
+      await input.press('Enter');
+      await expect.poll(() => state.patches.some(p => p.word === '가짜한강')).toBe(true);
+      await expect(infoChips(page).nth(1)).toHaveText('가짜한강');
+      await expect(infoPanel(page).locator('[data-strip-word-input]')).toHaveCount(0);
+      // 삭제(메뉴): 직접 말은 줄 삭제 + 알림 [되돌리기].
+      await infoChips(page).nth(1).click();
+      await item('삭제').click();
+      await expect.poll(() => state.deletes.length).toBe(1);
+      await expect(infoChips(page)).toHaveCount(1);
+      await page.locator('.kptu-notice:not([hidden])').getByRole('button', { name: '되돌리기' }).click();
+      await expect(infoChips(page)).toHaveCount(2);
+      // 꾹 누르기(0.5초) = 흔들리는 고치는 상태: 칩마다 ×, 누른 칩은 바로 입력칸.
+      const auto = infoChips(page).nth(0);
+      const at = await auto.boundingBox();
+      await page.mouse.move(at.x + at.width / 2, at.y + at.height / 2);
+      await page.mouse.down();
+      await page.waitForTimeout(700);
+      await page.mouse.up();
+      await expect(infoPanel(page).locator('dd[data-strip-words]')).toHaveAttribute('data-editing', 'all');
+      await expect(infoPanel(page).locator('[data-strip-word-input]')).toHaveValue('가짜개');
+      await expect(infoPanel(page).locator('[data-strip-word-x]')).toHaveCount(2);
+      await expect(menu).toBeHidden(); // 꾹 누른 뒤 따라온 클릭이 메뉴를 열지 않는다
+      const anim = await infoPanel(page).locator('.pi-chip:not([data-strip-editing])').first().evaluate(n => getComputedStyle(n).animationName);
+      expect(anim).toBe('pi-wiggle');
+      // 자동 말 고치기 = 그 줄 숨김 + 직접 말 새 줄('고치면 직접 말로'), 아무 곳 누르면 확정.
+      await infoPanel(page).locator('[data-strip-word-input]').fill('가짜고양이');
+      await infoPanel(page).locator('dt', { hasText: '파일' }).click();
+      await expect.poll(() => state.patches.some(p => typeof p.hidden_at === 'string')).toBe(true);
+      await expect.poll(() => state.posts.some(p => p.word === '가짜고양이' && p.origin === 'me')).toBe(true);
+      await expect(infoPanel(page).locator('dd[data-strip-words]')).not.toHaveAttribute('data-editing', /./);
+      await expect(infoChips(page)).toHaveCount(2);
+      await expect(infoChips(page).filter({ hasText: '가짜고양이' })).toHaveClass(/\bme\b/);
+      expect(state.words.rows.find(r => r.word === '가짜개').hidden_at).toBeTruthy(); // 줄은 남아 다시 안 붙음
+      // 줄 끝 [+] = 입력 → Enter 저장.
+      await infoPanel(page).locator('[data-strip-word-add]').click();
+      const add = infoPanel(page).locator('[data-strip-word-input="new"]');
+      await expect(add).toBeFocused();
+      await add.fill('가짜바다');
+      await add.press('Enter');
+      await expect.poll(() => state.posts.some(p => p.word === '가짜바다')).toBe(true);
+      await expect(infoChips(page)).toHaveCount(3);
+      // 흔들리는 상태에서 칩마다 × = 삭제, 다른 칩 누르기 = 그 칩이 입력칸.
+      const box = infoChips(page).nth(2);
+      const bb = await box.boundingBox();
+      await page.mouse.move(bb.x + bb.width / 2, bb.y + bb.height / 2);
+      await page.mouse.down(); await page.waitForTimeout(700); await page.mouse.up();
+      await infoPanel(page).locator('[data-strip-word-open]').first().click({ force: true });
+      await expect(infoPanel(page).locator('[data-strip-word-input]')).toHaveCount(1);
+      await infoPanel(page).locator('[data-strip-word-x]').last().click({ force: true });
+      await expect.poll(() => state.deletes.length).toBeGreaterThan(1);
+      await expect(infoChips(page)).toHaveCount(2);
+      await expect(infoPanel(page).locator('dd[data-strip-words]')).toHaveAttribute('data-editing', 'all'); // × 뒤에도 흔들리는 상태는 그대로
+      await page.keyboard.press('Escape'); // Esc = 고치는 상태 끝
+      await expect(infoPanel(page).locator('dd[data-strip-words]')).not.toHaveAttribute('data-editing', /./);
+      await expect(viewer(page)).toBeVisible(); // Esc는 고치는 상태만 끝낸다(크게 보기는 그대로)
+      expect(state.errors).toEqual([]);
+    });
+
+    test('V3 움직임 줄이기 설정이면 흔들림 없음', async ({ page }) => {
+      await page.emulateMedia({ reducedMotion: 'reduce' });
+      await fixture(page);
+      await openPhotos(page);
+      await expect(cells(page).first()).toBeVisible();
+      await openViewerInfo(page, 'O1');
+      const at = await infoChips(page).nth(1).boundingBox();
+      await page.mouse.move(at.x + at.width / 2, at.y + at.height / 2);
+      await page.mouse.down(); await page.waitForTimeout(700); await page.mouse.up();
+      await expect(infoPanel(page).locator('dd[data-strip-words]')).toHaveAttribute('data-editing', 'all');
+      expect(await infoPanel(page).locator('.pi-chip:not([data-strip-editing])').first().evaluate(n => getComputedStyle(n).animationName)).toBe('none');
     });
 
     test('S73-140 정보 수정에서 찾는 말을 더한 뒤 닫으면 크게 보기 정보 칸에 보임', async ({ page }) => {

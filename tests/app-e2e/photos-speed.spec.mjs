@@ -113,6 +113,9 @@ for (const width of [412, 884, 1440]) {
     const before = new Set(smallIds(f));
     // 지금 받은 목록의 맨 끝으로 한 번에(다음 쪽도 이어 붙는다).
     await cells(page).last().evaluate(el => el.scrollIntoView({ block: 'end', behavior: 'instant' }));
+    // 이어 붙는 다음 쪽은 목록을 받아 붙인 뒤에야 그 칸을 묻는다(받는 중에는 주소 요청이 없어 '조용함'이 끝난 것처럼 보임).
+    // 884처럼 첫 쪽 전체가 첫 화면의 받는 범위 안인 폭에서는 보이는 칸이 이미 다 물린 상태라, 새 칸을 물을 때까지 기다린 뒤 조용해지길 본다.
+    await expect.poll(() => smallIds(f).filter(id => !before.has(id)).length, { timeout: 15000 }).toBeGreaterThan(0);
     await settled(page, f);
     const now = await layout(page), near = new Set(now.filter(c => c.near).map(c => c.id));
     const fresh = smallIds(f).filter(id => !before.has(id));
