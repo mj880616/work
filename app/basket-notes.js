@@ -787,6 +787,8 @@ export function mountNotes(host, {esc, rt = window.KPTURuntime, onOpenChange = (
     el.textContent = here ? makingText : ''; el.hidden = !here;
   }
   window.addEventListener('kptu:summary-making', e => { makingText = String(e.detail?.text || ''); if (host.isConnected) paintMaking(); });
+  // 만드는 중 건수는 목록을 처음 그리기 전에 알아 둔다(다른 값들과 함께 기다림) — 줄이 늦게 나타나 아래를 밀지 않게. 못 알아도 목록은 그린다.
+  const summaryMakingKnown = () => import('./summary-ai-start.js').then(m => m.resumeSummaryJobs(rt)).catch(() => {});
   function renderList() {
     if (view !== 'folder') at = null;
     if (at && at !== OUTSIDE && !isPaneAt(at) && !folderById(at)) at = null;
@@ -1130,7 +1132,7 @@ export function mountNotes(host, {esc, rt = window.KPTURuntime, onOpenChange = (
     marksRun = run;
     try {
       // S69-27: 휴지통 수도 같이 기다려 한 번만 그린다(늦게 와서 다시 그리면 막 잡은 줄이 떨어져 나간다 — STAB-노트폴더끌기시험과 같은 까닭).
-      const [result, fold] = await Promise.all([readNoteDocs(rt), readNoteFolders(rt), loadMemos({force:true}), newsMarks.load(), pinLock.ready(), noteTrash.load().catch(() => {}), notePub.load().catch(() => {})]);
+      const [result, fold] = await Promise.all([readNoteDocs(rt), readNoteFolders(rt), loadMemos({force:true}), newsMarks.load(), pinLock.ready(), noteTrash.load().catch(() => {}), notePub.load().catch(() => {}), summaryMakingKnown()]);
       if (marksRun === run) marksRun = 0;
       if (run !== epoch || owner !== scope()) return;
       notes = result.notes; links = result.links; loaded = true;

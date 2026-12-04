@@ -61,11 +61,15 @@ function schedule() {
 }
 
 // 화면을 열 때: 만드는 중인 작업이 있으면 줄을 보이고 지켜본다(이미 지켜보는 중이면 그대로).
-export async function resumeSummaryJobs(rt = window.KPTURuntime) {
-  try { state.rt = rt; wsOf(rt); } catch { return; }
-  if (state.timer || state.busy) { draw(); return; }
+// 돌려주는 약속은 첫 확인이 끝났을 때 이행된다 — 노트 화면은 이걸 목록 그리기 전에 기다려 줄 자리를 첫 그림에 넣는다(밀림 없음).
+let firstCheck = null;
+export function resumeSummaryJobs(rt = window.KPTURuntime) {
+  try { state.rt = rt; wsOf(rt); } catch { return Promise.resolve(); }
+  if (state.timer) { draw(); return Promise.resolve(); }
+  if (firstCheck) return firstCheck;
   state.busy = true;
-  try { await tick(); } finally { state.busy = false; }
+  firstCheck = tick().catch(() => {}).finally(() => { state.busy = false; firstCheck = null; });
+  return firstCheck;
 }
 
 // 자료 ⋯ [요약 받기]. doc = {id, name}. 돌려주는 값: 'started' | 'cancelled' | 'failed'.
