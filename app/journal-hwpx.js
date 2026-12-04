@@ -53,7 +53,7 @@ import {fitAll} from './auto-grow.js'; // UI-줄입력늘어나기
 import {dayRowForm} from './weekly-hq-schedule.js'; // S52-31: 5. 주요 일정 줄 제자리 고치기 칸 = 2) 주요 일정과 같은 공용 줄
 import {scheduleItems, scheduleMismatches, titleRequest, titleAnswer} from './weekly-hwpx/schedule.mjs';
 import {callAiAssist, AI_SUMMARY_TEXT, aiSummaryRetryable} from './basket-ai-summary.js';
-import {cellKeys, cellId, parseCellId, summaryKey, orgKey, makeDraft, putIssued, placeDraft, merge3, sameDraft, hasContent, baseDigest, readWeekDraft, writeWeekDraft, putExtras, draftDocs, draftAreaSummaries, draftExtras, draftHq, draftDiscuss, draftHand, draftOwners, draftSiteLayout, readCarriedLayout, readCarriedPlaces, changeWeekDocs, withTitleEdit, draftDrops, withDetailTakes, withRequestTakes} from './weekly-draft-store.js';
+import {cellKeys, cellId, parseCellId, summaryKey, orgKey, makeDraft, putIssued, placeDraft, merge3, sameDraft, hasContent, baseDigest, readWeekDraft, writeWeekDraft, watchDraftWrites, putExtras, draftDocs, draftAreaSummaries, draftExtras, draftHq, draftDiscuss, draftHand, draftOwners, draftSiteLayout, readCarriedLayout, readCarriedPlaces, changeWeekDocs, withTitleEdit, draftDrops, withDetailTakes, withRequestTakes} from './weekly-draft-store.js';
 import {discussLines, discussFileItems} from './weekly-discuss.mjs';
 import {createEngine} from './hwp-engine.js';
 import {loadDiscussDocs, embedNote} from './discuss-doc.js'; // S67-29: 상집 논의 요청 줄에 붙인 한글 문서를 파일 안에 그대로
@@ -122,6 +122,8 @@ const LEARN_TEXT = Object.freeze({
 });
 const MAX_BYTES = 30 * 1024 * 1024;
 const DRAFT_DELAY = 2000;
+// 저장이 안 되면 간격을 늘려 몇 번만 다시 시도한다(무한 반복 금지). 새로 글을 고치거나 [다시]를 누르면 처음부터.
+const RETRY_DELAYS = Object.freeze([3000, 10000, 30000, 60000]);
 // 담당 팀원 칸 이름이 어디서 왔나(맨 위 한 줄 이름에 title 로, 프로필 이름을 쓴 때만 바탕 아래 한 줄로도).
 const ME_FROM = Object.freeze({confirmed:'담당 팀원 칸 이름은 직전 주 확정본에 쓴 표기 그대로예요.', profile:'직전 주 확정본에서 내 이름 표기를 찾지 못해 프로필 이름을 썼어요.', typed:'담당 팀원 칸 이름을 직접 수정했어요.'});
 const SECTION_NAME = Object.freeze({summary:'요약', orgs:word('산하조직'), sites:word('투쟁 사업장')});
@@ -134,6 +136,8 @@ const DRAFT_TEXT = Object.freeze({
   missing: '임시저장은 준비 중이에요. 상자를 닫으면 수정한 내용은 사라져요.',
   saving: '저장 중…',
   failed: '저장 못 함 — ',
+  failedSub: '저장하지 못했어요 · 다시 시도 중',
+  failedStop: '저장하지 못했어요',
   readFailed: '임시저장본을 읽지 못했어요. 수정하면 서버 것과 맞춰 저장해요.',
 });
 const seoulParts = iso => {
@@ -141,6 +145,13 @@ const seoulParts = iso => {
   catch { return null; }
 };
 const hm = iso => { const p = seoulParts(iso); return p ? `${p.hour}:${p.minute}` : ''; };
+// 아래 칸 저장 시각: 오늘이면 '17:09', 오늘이 아니면 날짜를 같이 '12.03 17:09'.
+const savedLabel = (iso, now = new Date()) => {
+  const p = seoulParts(iso), n = seoulParts(now.toISOString());
+  if (!p) return '';
+  const today = !n || (p.month === n.month && p.day === n.day);
+  return today ? `${p.hour}:${p.minute}` : `${p.month.padStart(2, '0')}.${p.day.padStart(2, '0')} ${p.hour}:${p.minute}`;
+};
 const mdhm = iso => { const p = seoulParts(iso); return p ? `${p.month}/${p.day} ${p.hour}:${p.minute}` : ''; };
 
 // The hidden sandboxed editor (same engine and frame as the HWP editor): hwp-engine.js createEngine (상집 논의 요청 문서와 같이 씀).
@@ -201,7 +212,7 @@ const latestBase = findBase;
 // host: the box journal.js gives; getWeek(): {start, model} (model = journal-weekly.js weeklySummary of the shown week).
 // draftDelay: how long typing must pause before the draft is saved (tests may pass a shorter one).
 // onMemory(list): [기억하기]로 내 프로필의 주간보고 기억을 쓴 뒤 저장된 목록을 알린다(journal.js가 [주간 정리]를 다시 그림).
-export function mountWeeklyHwpx(host, {getWeek, onCarry, onMemory, onDraft, onFlow = () => {}, onBase = () => {}, onRequestsSlot = () => {}, onSchedule = () => {}, rt = window.KPTURuntime, draftDelay = DRAFT_DELAY}) {
+export function mountWeeklyHwpx(host, {getWeek, onCarry, onMemory, onDraft, onFlow = () => {}, onBase = () => {}, onRequestsSlot = () => {}, onSchedule = () => {}, rt = window.KPTURuntime, draftDelay = DRAFT_DELAY, retryDelays = RETRY_DELAYS}) {
   if (!host) return null;
   const doc = host.ownerDocument;
   const el = (tag, cls, text) => { const n = doc.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; };
@@ -326,7 +337,7 @@ export function mountWeeklyHwpx(host, {getWeek, onCarry, onMemory, onDraft, onFl
   // 아직 여는 중인 열기도 함께 끝낸다: run(fromLibrary·load 차례)과 sourceRun(ensure 차례)을 올려 옛 열기는 바탕·상태 줄을 건드리지 않는다.
   function close(message = '') {
     if (state?.store?.dirty) void saveDraft(state);
-    if (state?.store) clearTimeout(state.store.timer);
+    if (state?.store) { clearTimeout(state.store.timer); clearTimeout(state.store.retryTimer); state.store.retryTimer = null; }
     run++; sourceRun++; state = null; weekDraft = null; flight = null; engine?.close(); engine = null; paintDraft(); undoLine.hidden = true;
     groupsKey = ''; groupsAsked = ''; // S67-31: 다시 연 판의 2. 1) 묶음이 옛 판과 같아도 다시 그리게 알린다
     schedEdit = null; schedNote = null; schedAi = false; clearTimeout(schedNoteTimer);
@@ -415,10 +426,38 @@ export function mountWeeklyHwpx(host, {getWeek, onCarry, onMemory, onDraft, onFl
     finalSub.textContent = finalBusy ? '업로드하는 중…' : has ? `${c.final.file_name} · ${mdhm(c.final.at)}` : '아직 없음';
     finalSub.title = has ? c.final.file_name : '';
     // 초안은 이 화면이 실시간 저장하는 그 주 임시저장 — 마지막 저장 시각(열린 상자 값이 먼저, 없으면 그 주 행).
-    const week = getWeek(), saved = (state && state.start === week.start ? state.store?.savedAt : null) ?? week.row?.saved_at ?? null;
-    draftSub.textContent = state?.building ? '초안 만드는 중…' : saved ? `자동 저장 · ${hm(saved)}` : '자동 저장';
+    paintDraftSub();
     for (const b of [draftGet, finalPick, finalGet, finalSwap]) b.disabled = busy;
     paintTabs();
+  }
+  // 모든 임시저장 쓰기 소식(weekly-draft-store.js writeWeekDraft)을 한 곳에서 받는다: 진행 중 쓰기 수·마지막 저장 시각·실패.
+  const net = {start:'', pending:0, savedAt:null, failed:false};
+  watchDraftWrites(e => {
+    if (!e?.start) return;
+    if (net.start !== e.start) Object.assign(net, {start:e.start, pending:0, savedAt:null, failed:false});
+    if (e.state === 'saving') { net.pending++; net.failed = false; }
+    else {
+      net.pending = Math.max(0, net.pending - 1);
+      if (e.state === 'saved') { net.failed = false; if (e.row?.saved_at) net.savedAt = e.row.saved_at; }
+      else if (e.state === 'failed') net.failed = true;
+    }
+    try { if (getWeek().start === e.start) paintDraftSub(); } catch { /* 아직 주를 모름 */ }
+  });
+  // 아래 칸 초안 줄: 어느 길(상자·칸 바로 쓰기)로 저장했든 가장 나중 저장 시각(상자 값과 그 주 행 값 중 나중 것).
+  // 저장 중·못 함은 성공 시각으로 가리지 않고 그대로 보인다(같은 줄, 자리 그대로).
+  function paintDraftSub() {
+    const week = getWeek(), st = state && state.start === week.start ? state.store : null;
+    const w = net.start === week.start ? net : null;
+    const saved = [st?.savedAt, week.row?.saved_at, w?.savedAt].filter(Boolean).map(String).sort().pop() ?? null;
+    const storeFailed = !!st && st.status === 'failed', failed = storeFailed || !!w?.failed;
+    let text;
+    if (state?.building) text = '초안 만드는 중…';
+    else if (storeFailed && st.retryTimer) text = DRAFT_TEXT.failedSub;
+    else if (failed) text = DRAFT_TEXT.failedStop;
+    else if ((w?.pending ?? 0) > 0 || (st && st.status !== 'missing' && (st.flight || st.dirty))) text = DRAFT_TEXT.saving;
+    else text = saved ? `자동 저장 · ${savedLabel(saved)}` : '자동 저장';
+    if (draftSub.textContent !== text) draftSub.textContent = text;
+    draftSub.dataset.kind = failed ? 'error' : '';
   }
   // S69-67 WEEKLY-저장폴더: 자료실에 저장된 주간보고 자료를 사람마다 고른 저장 폴더에(weekly-save-folder.js — 처음 한 번 묻기, 안 고르면 지금처럼).
   // 저장·내려받기는 기다리지 않는다(폴더 넣기가 안 돼도 저장은 그대로).
@@ -1508,8 +1547,19 @@ export function mountWeeklyHwpx(host, {getWeek, onCarry, onMemory, onDraft, onFl
     const s = state, st = s?.store;
     if (!st || st.status === 'missing') return;
     st.dirty = true;
+    st.retries = 0; clearTimeout(st.retryTimer); st.retryTimer = null;
     clearTimeout(st.timer);
     st.timer = setTimeout(() => { void saveDraft(s); }, draftDelay);
+    paintDraftSub();
+  }
+  // 저장하지 못했을 때: 간격을 늘려 다시 시도(RETRY_DELAYS 다 쓰면 멈추고 [다시]만 남음).
+  function retryLater(s) {
+    const st = s?.store;
+    if (!st || st.retryTimer || state !== s) return;
+    const delay = retryDelays[st.retries ?? 0];
+    if (delay == null) return;
+    st.retries = (st.retries ?? 0) + 1;
+    st.retryTimer = setTimeout(() => { st.retryTimer = null; if (state === s && st.dirty && !st.flight) void saveDraft(s); }, delay);
   }
   // Another device's draft (theirs) against mine and the last version both had: one-side changes merge, a cell changed on both asks.
   // Returns the draft to write next. A box already closed (or another week's) is not redrawn: the merged draft is written as it is
@@ -1553,12 +1603,12 @@ export function mountWeeklyHwpx(host, {getWeek, onCarry, onMemory, onDraft, onFl
         if (state === s) mine = currentDraft(s);
         const r = await writeWeekDraft({start:s.start, known:st.known, draft:mine}, rt);
         if (r.missing) { st.status = 'missing'; return; }
-        if (r.ok) { st.known = r.row; st.last = mine; st.savedAt = r.row.saved_at; st.status = 'saved'; if (weekDraft?.start === s.start) weekDraft = null; try { onDraft?.(s.start, r.row); } catch { /* 화면 다시 그리기만 못 함 */ } return; }
+        if (r.ok) { st.known = r.row; st.last = mine; st.savedAt = r.row.saved_at; st.status = 'saved'; st.retries = 0; clearTimeout(st.retryTimer); st.retryTimer = null; if (weekDraft?.start === s.start) weekDraft = null; try { onDraft?.(s.start, r.row); } catch { /* 화면 다시 그리기만 못 함 */ } return; }
         st.known = r.row;
         mine = mergeIn(s, r.row.draft, state === s ? currentDraft(s) : mine);
       }
       throw Object.assign(new Error('changed'), {code:'changed'});
-    })().catch(() => { st.status = 'failed'; st.dirty = true; })
+    })().catch(() => { st.status = 'failed'; st.dirty = true; retryLater(s); })
       .finally(() => {
         st.flight = null; if (state === s) paintDraft();
         if (st.again) { st.again = false; if (st.dirty && state === s) void saveDraft(s); }
@@ -1671,6 +1721,8 @@ export function mountWeeklyHwpx(host, {getWeek, onCarry, onMemory, onDraft, onFl
     if (doc.visibilityState === 'hidden') { if (state.store.dirty) void saveDraft(state); }
     else void syncDraft(state);
   });
+  // 화면을 떠날 때(탭 닫기·앱 전환)도 마지막 저장을 한 번 더 시도한다.
+  doc.defaultView?.addEventListener('pagehide', () => { if (state?.store?.dirty) void saveDraft(state); });
   // A draft that could not be saved yet: warn before the page goes away (what was typed is only on this screen).
   doc.defaultView?.addEventListener('beforeunload', event => { const st = state?.store; if (st && st.status !== 'missing' && (st.dirty || st.flight)) { event.preventDefault(); event.returnValue = ''; } });
 
@@ -1682,7 +1734,7 @@ export function mountWeeklyHwpx(host, {getWeek, onCarry, onMemory, onDraft, onFl
     if (b.matches('[data-hwpx-final-pick], [data-hwpx-final-swap]')) { if (!finalBusy) finalInput.click(); return; }
     if (b.matches('[data-hwpx-final-get]')) { void getFinal(); return; }
     if (b.matches('[data-hwpx-form-retry]')) { const again = formRetry; formRetry = null; void again?.(); return; }
-    if (b.matches('[data-hwpx-draft-retry]')) { if (state?.store) { state.store.dirty = true; void saveDraft(state); } }
+    if (b.matches('[data-hwpx-draft-retry]')) { if (state?.store) { state.store.dirty = true; state.store.retries = 0; clearTimeout(state.store.retryTimer); state.store.retryTimer = null; void saveDraft(state); } }
     else if (b.matches('[data-hwpx-conflict-pick]')) pickConflict(Number(b.dataset.hwpxConflict), b.dataset.hwpxConflictPick);
     else if (b.matches('[data-hwpx-append]')) { const key = b.dataset.hwpxTarget || doc.getElementById(b.dataset.hwpxPickFrom)?.value; if (!key) return; append(key, b.dataset.hwpxText); const took = state && markPick(state, pickIndex(state).get(b.dataset.hwpxPickKey), 'take'); if (b.closest('[data-hwpx-org-ref]') || took) renderMaterial(); say('붙였어요. 칸에서 수정할 수 있어요.'); }
     else if (b.matches('[data-hwpx-pick-drop], [data-hwpx-pick-put], [data-hwpx-pick-undo]') && state) onPick(b);

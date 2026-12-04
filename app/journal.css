@@ -808,6 +808,7 @@
 #appView #homeView .weekly-file-text{ display:flex; flex-direction:column; flex:1 1 auto; min-width:0; }
 #appView #homeView .weekly-file-name{ font-size:var(--ds-text-row); font-weight:var(--ds-weight-medium); color:var(--kptu-ink); }
 #appView #homeView .weekly-file-sub{ overflow:hidden; font-size:var(--ds-text-meta); color:var(--kptu-muted); white-space:nowrap; text-overflow:ellipsis; }
+#appView #homeView .weekly-file-sub[data-kind="error"]{ color:var(--kptu-danger); }
 #appView #homeView .weekly-file-acts{ display:flex; align-items:center; gap:var(--ds-chip-row-gap); flex:none; margin-left:auto; }
 #appView #homeView .weekly-file-acts > [hidden]{ display:none; }
 /* 동작 글자는 이 화면 글자 네 단계의 작은 글자(--ds-text-meta) — 공용 row-act 기본 11px는 이 화면 단계 밖. 그림과 글자 사이는 칩 줄 간격. */
