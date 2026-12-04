@@ -461,7 +461,11 @@ export function mountNotes(host, {esc, rt = window.KPTURuntime, onOpenChange = (
   // 숫자 칸(수정일·첨부 등)은 머리 글자가 들어가는 제 폭 그대로. 칸 합이 그래도 넓으면 줄이 넘칠 뿐 제목이 0으로 사라지지 않는다.
   const LIST_COL_SHRINK = {folder:48, tags:48};
   const listColTrack = k => { const w = `var(--nl-w-${k},${LIST_COL_WIDTH[k]}px)`; return LIST_COL_SHRINK[k] ? `minmax(min(${LIST_COL_SHRINK[k]}px,${w}),${w})` : w; };
-  const listGrid = cols => ['minmax(var(--ds-col-title-min),var(--nl-w-title,1fr))', ...cols.map(listColTrack)].join(' ');
+  // NOTE-제목칸폭: 사용자가 정한 제목 폭(--nl-w-title)은 minmax의 '상한'이 아니라 그 폭 그대로다(상한이면 폴더·태그 칸과 남는 자리를 나눠 가져 정한 폭까지 못 자란다).
+  // 제목 칸은 오른쪽 칸들이 줄어들 수 있는 최소 폭(+칸 틈)을 남긴 자리까지만 자란다(그 이상은 화면 폭 상한 — 머리 줄 틀 고정을 지키려 가로로 넘기지 않는다). 정한 폭이 없으면 지금처럼 남는 폭 전부(minmax(최소, 1fr)).
+  const listTitleTrack = cols => { const rest = cols.map(k => LIST_COL_SHRINK[k] ? `min(${LIST_COL_SHRINK[k]}px,var(--nl-w-${k},${LIST_COL_WIDTH[k]}px))` : `var(--nl-w-${k},${LIST_COL_WIDTH[k]}px)`).concat(`${cols.length * 8}px`).join(' + ');
+    return `minmax(max(40px,min(var(--nl-w-title,var(--ds-col-title-min)),calc(100% - (${rest})))),var(--nl-w-title,1fr))`; };
+  const listGrid = cols => [listTitleTrack(cols), ...cols.map(listColTrack)].join(' ');
   // ①-2: 머리 칸 = 공용 head-sort.mjs headCellHtml(누르면 그 칸 정렬, 다시 누르면 반대, ▲/▼·aria-sort). 태그·공유 칸은 정렬하지 않는다. 너비 손잡이는 버튼 밖이라 끌어도 정렬되지 않는다.
   const LIST_HEAD_SORT = {title:'title', folder:'folder', day:'changed', made:'created', clip:'clip', memo:'memo', chars:'chars'};
   // NOTE-목록머리겹침: '보일 칸' 진입 단추 = 보이기 뜻의 눈 아이콘(tree-icons.js show, 줄 밀기 [다시 보이기]와 같은 그림). 칸 이름 줄의 ⋯(줄 메뉴)와 헷갈리지 않게.
