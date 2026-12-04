@@ -1,4 +1,4 @@
-// SUMMARY-자료요약노트 ④: 자료 ⋯ [요약 받기] — 서버(document-actions brief-start)가 AI 요약을 노트 '자료 요약' 폴더에 직접 쓴다.
+// SUMMARY-자료요약노트 ④: 자료 ⋯ [요약 ›] › [받기] — 서버(document-actions brief-start)가 AI 요약을 노트 '자료 요약' 폴더에 직접 쓴다.
 // 이 화면은 (1) 고친 AI 요약이 있으면 먼저 묻고(취소가 기본) (2) 작업을 시작하고 (3) 만드는 중 n건 한 줄·끝났다/못 했다 알림만 맡는다.
 // 노트도 서버가 쓴다: 작업공간·소유자는 서버가 로그인으로 확인하고 화면이 보낸 값은 document_id와 다시 만들기 방식('new'|'overwrite')뿐이다.
 // 진행·실패는 작업 표(app_document_briefs)를 소유자 RLS로 읽기만(4초마다, 만드는 게 있을 때만). 기기 저장 없음.
@@ -82,7 +82,7 @@ export async function resumeSummaryJobs(rt = window.KPTURuntime) {
   try { await tick(); } finally { state.busy = false; }
 }
 
-// 자료 ⋯ [요약 받기]. doc = {id, name}. 돌려주는 값: 'started' | 'cancelled' | 'failed'.
+// 자료 ⋯ [요약 ›] › [받기]. doc = {id, name}. 돌려주는 값: 'started' | 'cancelled' | 'failed'.
 export async function startAiSummary(doc, anchor = null, rt = window.KPTURuntime) {
   const docId = typeof doc?.id === 'string' && UUID.test(doc.id) ? doc.id.toLowerCase() : '';
   if (!docId) { notify('자료를 확인하지 못했어요.', { error: true, record: false }); return 'failed'; }

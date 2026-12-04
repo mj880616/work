@@ -232,10 +232,13 @@ test('화면: 고친 AI 요약이 있을 때만 묻는다(안 고친 AI 글·직
   assert.equal(summaryDone('예시'), '요약 노트가 만들어졌어요 — 예시'); assert.equal(summaryDone(''), '요약 노트가 만들어졌어요');
 });
 
-test('화면: [요약 받기]는 자료 ⋯ 메뉴에 다시 열려 있고 서버에는 자료 id·다시 만들기 방식만 보낸다(작업공간·노트 값 없음)', async () => {
+test('화면: [요약 ›] › [받기]는 자료 ⋯ 메뉴에 열려 있고 서버에는 자료 id·다시 만들기 방식만 보낸다(작업공간·노트 값 없음)', async () => {
   const { readFile } = await import('node:fs/promises');
   const lib = await readFile(new URL('../app/library-upload.js', import.meta.url), 'utf8');
-  assert.match(lib, /data-lu-ai-summary="\$\{luEsc\(id\)\}">요약 받기</);
+  // [요약 ›] 옆 목록의 [받기]가 같은 시작 길(luAiSummary → startAiSummary)을 부른다. 메뉴 줄에는 따로 받기 단추가 없다.
+  assert.match(lib, /name:'받기'/);
+  assert.match(lib, /choice==='ai'\)void luAiSummary\(id,anchor\)/);
+  assert.doesNotMatch(lib, /data-lu-ai-summary/);
   const start = await readFile(new URL('../app/summary-ai-start.js', import.meta.url), 'utf8');
   assert.match(start, /body: \{ action: 'brief-start', document_id: docId, \.\.\.\(redo \? \{ redo \} : \{\}\) \}/);
   assert.doesNotMatch(start, /body: \{[^}]*workspace/);

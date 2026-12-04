@@ -1,4 +1,4 @@
-// SUMMARY-자료요약노트 ①: 자료 ⋯ [요약 쓰기]·[요약 노트 보기] — 요약 노트를 만들거나 있는 것을 연다.
+// SUMMARY-자료요약노트 ①: 자료 ⋯ [요약 ›] › [직접 쓰기]·[요약 보기] — 요약 노트를 만들거나 있는 것을 연다.
 // 저장은 기존 길만 쓴다: 폴더 = app_note_folders(note-folders-data.js), 노트 = createNoteDoc(app_notes, 소유자 RLS). 서버 키·새 표 없음.
 // 자료 id·이름은 부르는 쪽(자료실이 읽은 자료 줄)이 주고, 모양은 summary-note-model.mjs가 고정 모양으로만 만든다.
 import { createNoteDoc } from './basket-data.js';
