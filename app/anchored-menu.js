@@ -1,5 +1,5 @@
 // D-3e anchored menu: shared history, focus, outside-press close (menu-dismiss.js) and positioning.
-import {markScrollMore,bottomInset,notePressAnchor} from './anchored-popup.js';
+import {placeMenuBox,bottomInset,notePressAnchor} from './anchored-popup.js';
 // STD-메뉴바깥닫기(S70-78): 바깥 누름·Esc·스크롤·창 크기·화면 이동·한 번에 하나는 공용 지킴이(menu-dismiss.js)가 맡는다.
 // 바깥 누름은 닫기만 한다(전의 '닫고 그 누름을 다시 보내기'는 없앴다 — 바깥 누름이 다른 동작을 일으키지 않게).
 import {holdMenu,menusSettling} from './menu-dismiss.js';
@@ -40,11 +40,10 @@ function position(){
   let own=!at&&active.row?.isConnected?active.row.getBoundingClientRect():null;if(own&&own.height>160)own=null; // 줄이 아니라 큰 칸이면 ⋯ 자리 그대로
   const rect=own?{top:Math.min(t.top,own.top),bottom:Math.max(t.bottom,own.bottom),left:t.left,right:t.right}:t;
   panel.style.width=Math.min(boxWidth,vw-margin*2)+'px';
-  const below=floor-rect.bottom-gap,above=rect.top-gap-margin,down=below>=panel.scrollHeight||below>=above; // UI-메뉴잘림: 아래에 다 들어갈 때만 아래로, 아니면 더 넓은 쪽(끝 항목이 안쪽 스크롤에 숨지 않게)
-  panel.style.maxHeight=Math.max(0,down?below:above)+'px';const box=panel.getBoundingClientRect(),width=box.width,height=box.height;
+  // STD-C12: 위아래 자리·높이는 공용 placeMenuBox(anchored-popup.js)가 정한다 — 안쪽 스크롤 없이 한 번에 다 보이게.
+  const width=panel.getBoundingClientRect().width;
   panel.style.left=Math.max(margin,Math.min(at?rect.left:rect.right-width,vw-width-margin))+'px';
-  panel.style.top=Math.max(margin,Math.min(down?rect.bottom+gap:rect.top-gap-height,floor-height))+'px';
-  markScrollMore(panel);
+  placeMenuBox(panel,rect,{margin,gap,floor});
 }
 function open(trigger,{at=null}={}){
   if(trigger.disabled||!canOpen(trigger))return;
