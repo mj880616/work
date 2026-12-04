@@ -924,3 +924,44 @@ test('[전체 표] PC 우클릭: 뺀 줄·지난 기록 줄 위에서도 그 줄
  if(SHOTS)await page.screenshot({path:`${SHOTS}/org-row-more-rightclick-1280.png`});
  expect(errors).toEqual([]);
 });
+// RECORD-저장길전수(요청함 12/04 '[저장] 눌러도 저장이 안 됨', 폰·PC): 서버가 UTC 시각(+00:00)으로 돌려주는 다음 주 기록의 [수정] 상자에서 날짜만·글만·둘 다·기간·없음이 모두 저장되고,
+// 바뀐 것이 없거나 줄이 사라졌을 때도 조용히 닫지 않고 한 줄로 알린다. 서버 값 그대로 새로고침 뒤에도 유지.
+for(const width of [412,1280])test(`[전체 표] [수정] 상자 저장 전수(날짜만·글만·둘 다·기간·없음, 바뀐 것 없음 안내) ${width}px`,async({page})=>{
+ const rec=U(OA,'2026-11-24','합성 간담회',{occurred_at:'2026-11-24T03:00:00+00:00',created_at:'2026-11-17T01:00:00Z'});
+ const {db,errors}=await fixture(page,{width,records:[rec]});
+ await openTable(page);await tableDrawn(page);
+ const line=()=>shown(oa(page)).first(),bx=()=>box(page);
+ const open=async()=>{await line().locator('summary').click();await line().locator('.row-more').getByText('수정',{exact:true}).click();await expect(bx()).toBeVisible()};
+ // 바뀐 것 없이 [저장]: 닫고 안내(쓰기 없음)
+ await open();await bx().locator('[data-rw-save]').click();
+ await expect(bx()).toHaveCount(0);await expect(status(page)).toHaveText('바뀐 것이 없어요.');
+ expect(db.patches??[]).toEqual([]);expect(db.markWrites).toEqual([]);
+ // 날짜만 11.24 → 11.19
+ await open();await bx().locator('[data-rw-field="day"]').fill('2026-11-19');await bx().locator('[data-rw-save]').click();
+ await expect(status(page)).toHaveText('날짜를 바꿨어요.');
+ expect(db.patches.at(-1)).toMatchObject({occurred_at:'2026-11-19T12:00:00+09:00',end_day:null,day_none:false});expect(db.markWrites).toEqual([]);
+ await expect(line().locator('.wl-day')).toHaveText('- 11.19.');
+ // 글만
+ await open();await bx().locator('[data-rw-field="body"]').fill('합성 간담회 고침');await bx().locator('[data-rw-save]').click();
+ await expect(status(page)).toHaveText('저장했어요.');expect(db.markWrites.at(-1)).toMatchObject({m:'POST',report_body:'합성 간담회 고침'});
+ await expect(line().locator('.wl-text')).toHaveText('합성 간담회 고침');
+ // 날짜(기간)와 글 둘 다
+ await open();await bx().locator('[data-rw-mode="range"]').click();
+ await bx().locator('[data-rw-field="day"]').fill('2026-11-18');await bx().locator('[data-rw-field="end_day"]').fill('2026-11-20');
+ await bx().locator('[data-rw-field="body"]').fill('합성 간담회 고침 둘');await bx().locator('[data-rw-save]').click();
+ await expect(status(page)).toHaveText('저장했어요.');
+ expect(db.patches.at(-1)).toMatchObject({occurred_at:'2026-11-18T12:00:00+09:00',end_day:'2026-11-20'});
+ await expect(line().locator('.wl-day')).toHaveText('- 11.18.~11.20.');
+ // 없음
+ await line().locator('.rw-day-btn').click();await bx().locator('[data-rw-mode="none"]').click();await bx().locator('[data-rw-save]').click();
+ await expect(line().locator('.wl-day')).toHaveText('-');expect(db.patches.at(-1)).toMatchObject({day_none:true,end_day:null});
+ // 새로고침 뒤에도 서버 값 그대로
+ await page.reload();await openTable(page);
+ await expect(line().locator('.wl-day')).toHaveText('-');await expect(line().locator('.wl-text')).toHaveText('합성 간담회 고침 둘');
+ // 저장 실패는 오류로 보이고 상자가 남는다(날짜 쓰기 실패)
+ db.failPatch=true;await line().locator('.rw-day-btn').click();await bx().locator('[data-rw-mode="day"]').click();await bx().locator('[data-rw-field="day"]').fill('2026-11-21');
+ await bx().locator('[data-rw-save]').click();
+ await expect(status(page)).toHaveText('저장하지 못했어요. 다시 눌러 주세요.');await expect(status(page)).toHaveClass(/is-error/);await expect(bx()).toBeVisible();
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1)).toBe(true);
+ expect(errors).toEqual([]);
+});
