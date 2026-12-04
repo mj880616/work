@@ -788,7 +788,8 @@ export function mountNotes(host, {esc, rt = window.KPTURuntime, onOpenChange = (
   }
   window.addEventListener('kptu:summary-making', e => { makingText = String(e.detail?.text || ''); if (host.isConnected) paintMaking(); });
   // 만드는 중 건수는 목록을 처음 그리기 전에 알아 둔다(다른 값들과 함께 기다림) — 줄이 늦게 나타나 아래를 밀지 않게. 못 알아도 목록은 그린다.
-  const summaryMakingKnown = () => import('./summary-ai-start.js').then(m => m.resumeSummaryJobs(rt)).catch(() => {});
+  const summaryModule = import('./summary-ai-start.js').catch(() => null); // 화면을 열 때 곧바로 불러 노트 읽기와 나란히 간다(읽은 뒤에 불러 첫 그림이 늦어지지 않게)
+  const summaryMakingKnown = () => summaryModule.then(m => m?.resumeSummaryJobs(rt)).catch(() => {});
   function renderList() {
     if (view !== 'folder') at = null;
     if (at && at !== OUTSIDE && !isPaneAt(at) && !folderById(at)) at = null;
