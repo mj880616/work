@@ -152,3 +152,26 @@ for (const width of [412, 1440]) {
     expect(errors).toEqual([]);
   });
 }
+
+// STAB-시험목록정리(#3492): [수정]을 누르면 편집기가 늦게 뜬다. 그 전에 [+ 태그]를 눌러도 조용히 거절되던 흔들림을, 편집기가 뜨기 전에는
+// 같은 자리·크기의 '눌리지 않는 단추'로 두고 뜨면 같은 자리에서 켜는 구조로 고쳤다. 편집기 파일을 늦게 받는 상황을 만들어 지킨다.
+test('고치기 화면: 편집기가 늦게 떠도 [+ 태그]는 뜰 때까지 눌리지 않고(자리·크기 그대로) 뜬 뒤에는 붙는다 (1440)', async ({ page }) => {
+  await page.route(/\/app\/ed-[^/]*\.(js|mjs)/, async route => { await new Promise(done => setTimeout(done, 800)); await route.continue(); });
+  const { errors } = await fixture(page, 1440);
+  await press(page, view(page, 'list'), 1440);
+  await press(page, page.locator('#noteRows [data-note-row="n1"]'), 1440);
+  await press(page, page.locator('[data-note-more]'), 1440);
+  await press(page, page.locator('#noteDocMenu [data-note-edit]'), 1440);
+  const editAdd = page.locator('[data-note-edit-tag-chips] [data-tag-add]');
+  await expect(editAdd).toBeVisible();
+  await expect(editAdd).toBeDisabled();
+  const before = await editAdd.boundingBox();
+  await expect(editAdd).toBeEnabled();
+  const after = await editAdd.boundingBox();
+  expect([after.x, after.width, after.height].map(Math.round)).toEqual([before.x, before.width, before.height].map(Math.round)); // 크기·가로 자리는 그대로(세로 자리는 편집기 본문이 자라며 내려가는 별개 일 — PR 본문 범위 밖 발견사항)
+  await press(page, editAdd, 1440);
+  await press(page, page.locator('[data-note-edit-tag-pick] [data-tag-pick-item]').filter({ hasText: '#현장' }), 1440);
+  await expect(page.locator('[data-note-edit-tag-chips] .note-meta-tag')).toHaveText(['#현장']);
+  await expect(page.locator('[data-note-body-field]')).toContainText('#현장');
+  expect(errors).toEqual([]);
+});
