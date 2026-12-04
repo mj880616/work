@@ -1313,14 +1313,17 @@ export function mountNotes(host, {esc, rt = window.KPTURuntime, onOpenChange = (
       return {ok:true}; }
     catch { return {ok:false}; }
   }
-  // SUMMARY-원자료줄: 요약 노트(metadata.summary 있음)는 본문 맨 위에 '원자료: 이름 · [열기]' 한 줄. 연결 값에서 읽을 때마다 그리므로 옛 요약도 그대로 보인다.
+  // SUMMARY-원자료칩: 요약 노트(metadata.summary 있음)는 본문 맨 위에 원자료 칩(아이콘+이름). 연결 값에서 읽을 때마다 그리므로 옛 요약도 그대로 보인다.
   // 원자료가 지워졌는지는 작업공간 소유 검사(RLS + workspace_id)로 한 번 확인해, 확인이 끝난 뒤 한 번에 최종 모양으로 그린다(확인 중에는 자리만 잡고 가림 — 줄이 늦게 나타나 본문을 밀지 않게).
   const docGone = new Map(); // `${scope}:${doc}` → true(없음)|false(있음). 확인 못 한 것은 넣지 않는다
   const goneKey = doc => `${scope()}:${doc}`;
   let sourceRun = 0;
+  // 원자료 칩: 공용 아이콘(tree-icons.js 'doc' = 자료실 큰 파일 줄과 같은 문서 그림) + 파일 이름. 누르면 열림. 지워졌으면 점선 칩(누를 수 없음). 연결 없는 옛 요약은 안내 글만(칩 없음).
   function sourceHtml(slot) {
-    if (slot.kind === 'open') return `<span class="note-source-name" data-note-source-line>${esc(slot.text)}</span><button type="button" class="note-meta-news" data-note-summary-open>열기</button>`;
-    return `<span class="note-source-name" data-note-source-line data-note-source-state="${slot.kind}">${esc(slot.text)}</span>`;
+    if (slot.kind === 'none') return `<span class="note-source-name" data-note-source-line data-note-source-state="none">${esc(slot.text)}</span>`;
+    const icon = `<span class="note-source-ico" aria-hidden="true">${iconSvg('doc', {size: 14})}</span>`;
+    if (slot.kind === 'gone') return slot.chips.map(() => `<span class="note-source-chip is-gone" data-note-source-chip data-note-source-state="gone">${icon}<span class="note-source-chip-name" data-note-source-line>${esc(slot.text)}</span></span>`).join('');
+    return slot.chips.map(c => `<button type="button" class="ds-chip note-source-chip" data-note-source-chip data-note-summary-open aria-label="${esc(`원자료 열기: ${c.name}`)}" title="${esc(c.name)}">${icon}<span class="note-source-chip-name" data-note-source-line>${esc(c.name)}</span></button>`).join('');
   }
   async function readDocGone(doc) {
     const rows = await rt.api(`/rest/v1/app_documents?id=eq.${encodeURIComponent(doc)}&workspace_id=eq.${encodeURIComponent(rt.context.read()?.workspace?.id || '')}&select=id`, {singleFlight:false});
