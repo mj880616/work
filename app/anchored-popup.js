@@ -103,6 +103,18 @@ export function markScrollMore(panel){
   if(!panel.dataset.scrollBelowBound){panel.dataset.scrollBelowBound='1';panel.addEventListener('scroll',paint,{passive:true});}
   paint();
 }
+// STD-C12(2026-12-04 사용자 "우클릭 메뉴 스크롤 만들지 말고 걍 한 번에 다 보여줘요"): 누른 자리(rect) 옆에 두는 작은 메뉴의 위아래 자리를 한 곳에서 정한다.
+// 높이는 한쪽 남은 자리가 아니라 창 전체(floor까지)로 잡아 내용이 다 보이게 그리고, 아래에 다 들어가면 아래·아니면 위·둘 다 모자라면 창 안으로 밀어 붙인다(맨 위·맨 아래).
+// 창보다 정말 길 때만 줄 높이를 기준값 안에서 줄이고(data-dense, od-link.css), 그래도 길 때만 안쪽 스크롤이 남는다. 가로 자리는 부르는 쪽이 정한다(폭을 먼저 줄 것).
+export function placeMenuBox(panel,rect,{margin=12,gap=4,floor=window.innerHeight-8}={}){
+  panel.removeAttribute('data-dense');panel.style.maxHeight=Math.max(0,floor-margin)+'px';
+  if(panel.scrollHeight>panel.clientHeight+1)panel.dataset.dense='1';
+  const height=panel.getBoundingClientRect().height,below=floor-rect.bottom-gap,above=rect.top-gap-margin;
+  const down=below>=height||(above<height&&below>=above);
+  panel.style.top=Math.max(margin,Math.min(down?rect.bottom+gap:rect.top-gap-height,floor-height))+'px';
+  markScrollMore(panel);
+  return down;
+}
 const clamp=(value,min,max)=>Math.max(min,Math.min(value,max));
 // Moves a fixed panel back inside the window by the box it was really drawn at (a hidden panel, 0×0, is left alone).
 export function keepInside(panel,edge=8,bottomInset=0){

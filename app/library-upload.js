@@ -1,6 +1,7 @@
 import {mountLibraryDriveLine} from './library-drive-line.js'; // S69-20 ①: 자료실 저장 위치 한 줄(구글 드라이브 폴더 열기)
 import {readDocuments} from './report-list-read.js'; // APP-낭비줄이기 ①: 자료 목록은 쓰는 열만(글자 본문 열 제외)
 import './enter-save.js'; // UI-엔터저장: shared Enter-to-save rule for the data-enter-save roots below
+import {placeMenuBox,bottomInset} from './anchored-popup.js'; // STD-C12: 메뉴 위아래 자리 공용
 import {renderFilterChips} from './filter-chips.js';
 import {uploadTimeoutMs} from './upload-budget.mjs';
 import {floatingWindowOpen} from './open-window.mjs'; // ★LIB-바깥파일놓기안됨: 칸에 붙인 창(사업 보고 결과 등)은 열린 창으로 치지 않는다
@@ -1570,10 +1571,7 @@ function luPositionMenu(){
   if(!luActiveMenu)return;
   const panel=luMenuPanel,rect=luActiveMenu.trigger.getBoundingClientRect(),margin=12,gap=8,width=Math.min(200,innerWidth-margin*2);
   panel.style.width=width+'px';panel.style.left=Math.max(margin,Math.min(rect.right-width,innerWidth-width-margin))+'px';
-  const below=innerHeight-rect.bottom-gap-margin,above=rect.top-gap-margin,down=below>=Math.min(panel.scrollHeight,180)||below>=above;
-  panel.style.maxHeight=Math.max(0,down?below:above)+'px';
-  const height=panel.getBoundingClientRect().height;
-  panel.style.top=Math.max(margin,Math.min(down?rect.bottom+gap:rect.top-gap-height,innerHeight-height-margin))+'px';
+  placeMenuBox(panel,rect,{margin,gap,floor:innerHeight-bottomInset()-8}); // STD-C12: 스크롤 없이 한 번에(공용 부품)
 }
 function luOpenMenu(trigger){
   if(luMenuClosing){luMenuClosing.then(()=>{if(trigger.isConnected)luOpenMenu(trigger)});return}
