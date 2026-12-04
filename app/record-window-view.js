@@ -47,7 +47,7 @@ const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '
 const dayIso = day => new Date(`${day}T00:00:00+09:00`).toISOString();
 export const TEXT = {
   failed: word('조직보고를 불러오지 못했어요.'), saveFailed: '저장하지 못했어요. 다시 눌러 주세요.', noBody: '내용을 적어 주세요.', badDay: '날짜를 다시 선택해 주세요.',
-  badEnd: '끝나는 날은 시작일과 같거나 뒤여야 해요.', saved: '저장했어요.', daySaved: '날짜를 바꿨어요.', added: '기록을 남겼어요.', out: '이번 주부터 보고에서 뺐어요.', back: '보고에 다시 넣었어요.',
+  badEnd: '끝나는 날은 시작일과 같거나 뒤여야 해요.', noChange: '바뀐 것이 없어요.', gone: '그 줄을 찾지 못했어요. 다시 열어 주세요.', saved: '저장했어요.', daySaved: '날짜를 바꿨어요.', added: '기록을 남겼어요.', out: '이번 주부터 보고에서 뺐어요.', back: '보고에 다시 넣었어요.',
   placed: '보고에 넣었어요.', orig: '원래 글로 되돌렸어요.', deleted: '기록을 삭제했어요.', delFailed: '기록을 삭제하지 못했어요. 다시 눌러 주세요.', delAsk: '이 기록을 삭제할까요?', evFailed: '일정을 못 읽었어요', evPartial: '일정 일부만',
 };
 export const thisWeek = () => M.mondayOf(seoulDateKey(Date.now()));
@@ -376,7 +376,8 @@ export function createRecordWindow({rt, workspaceId, week = thisWeek(), repaint 
       }, TEXT.added);
       return;
     }
-    const hit = findLine(e.id); if (!hit) return;
+    const hit = findLine(e.id);
+    if (!hit) { ctl.cancel(); say(TEXT.gone, true); return; } // 줄이 다시 읽기로 바뀌어 없어졌다: 조용히 넘기지 않고 알린다
     await saveLine(hit.line);
   };
   // RECORD-수정한상자 [저장]: 날짜(원래 조직 기록 occurred_at(서울 시각 그대로 날짜만)·end_day·day_none — 기존 owner RLS 길 DE.patchRecordDay, 글은 그대로)와
@@ -397,7 +398,7 @@ export function createRecordWindow({rt, workspaceId, week = thisWeek(), repaint 
       if (!v.ok) { ctl.invalid = 'body'; say(TEXT.noBody, true); ctl.focus = '[data-rw-field="body"]'; redraw(); return; }
       body = {changed: (v.value ?? null) !== (l.report ?? null), value: v.value};
     }
-    if (!day && !body.changed) { ctl.cancel(); return; }
+    if (!day && !body.changed) { ctl.cancel(); say(TEXT.noChange); return; } // 바뀐 것이 없으면 닫고 한 줄로 알린다(저장된 줄로 오해하지 않게)
     let resync = false;
     await work(async () => {
       const cols = DE.colsOf(UPD_COLS, ctl.cols);
