@@ -66,3 +66,25 @@
 #appView #arsenalView .ars-links{ display:flex; flex-wrap:wrap; align-items:baseline; gap:4px 12px; margin:0; font-size:var(--ds-text-meta,12px); }
 #appView #arsenalView .ars-links .ars-k{ margin:0; }
 #appView #arsenalView .ars-links a,#appView #arsenalView .goal-source a{ color:var(--kptu-primary-text,var(--kptu-ink)); overflow-wrap:anywhere; }
+/* 하이라이트 영상 카드 + 그날의 사진 줄(arsenal-media.js). 판정 아래, 톤다운·콤팩트. 칸 크기를 미리 잡아 받아도 자리가 움직이지 않는다. */
+#appView #arsenalView .ars-media{ display:grid; gap:8px; min-width:0; }
+#appView #arsenalView .ars-vcards{ display:grid; grid-template-columns:repeat(auto-fill,minmax(150px,176px)); gap:8px; min-width:0; }
+#appView #arsenalView .ars-vcard{ display:grid; gap:2px; min-width:0; }
+#appView #arsenalView .ars-vlabel{ min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:var(--ds-text-meta,12px); color:var(--kptu-primary-text,var(--kptu-ink)); }
+/* 영상 칸(video-embed.mjs의 .ed-video)은 ed-doc.css가 이 화면에 없으므로 이 구역 크기만 여기 적는다. */
+#appView #arsenalView .ars-vcard .ed-video{ position:relative; display:block; width:100%; aspect-ratio:16/9; margin:0; border-radius:var(--ds-radius-control,6px); overflow:hidden; background:var(--ds-photo-stage); }
+#appView #arsenalView .ars-vcard .ed-video-play{ position:absolute; inset:0; display:block; box-sizing:border-box; width:100%; height:100%; min-width:0; min-height:0; margin:0; padding:0; border:0; border-radius:0; background:transparent; box-shadow:none; cursor:pointer; }
+#appView #arsenalView .ars-vcard .ed-video-play:focus-visible{ outline:2px solid var(--kptu-link); outline-offset:-2px; }
+#appView #arsenalView .ars-vcard .ed-video-thumb{ display:block; width:100%; height:100%; max-width:none; margin:0; object-fit:cover; opacity:.9; }
+#appView #arsenalView .ars-vcard .ed-video-mark{ position:absolute; left:50%; top:50%; transform:translate(-50%,-50%); width:40px; height:28px; border-radius:var(--ds-radius-control,6px); background:var(--ds-photo-scrim); color:var(--ds-photo-ink); font-size:var(--ds-text-meta,12px); line-height:28px; text-align:center; }
+#appView #arsenalView .ars-vcard .ed-video-mark::before{ content:"\25B6"; }
+#appView #arsenalView .ars-vcard .ed-video-frame{ display:block; width:100%; height:100%; border:0; }
+#appView #arsenalView .ars-photos{ min-width:0; height:104px; }
+#appView #arsenalView .ars-strip{ display:flex; gap:6px; height:100%; min-width:0; overflow-x:auto; overflow-y:hidden; overscroll-behavior-x:contain; scrollbar-width:thin; }
+#appView #arsenalView .ars-photo{ position:relative; flex:none; box-sizing:border-box; width:144px; height:104px; min-width:0; min-height:0; margin:0; padding:0; overflow:hidden; border:var(--ds-line-width,.5px) solid var(--ds-line); border-radius:var(--ds-radius-control,6px); box-shadow:none; cursor:pointer; }
+#appView #arsenalView .ars-photo:not([data-state="shown"]){ cursor:default; }
+#appView #arsenalView .ars-photo img{ display:block; width:100%; height:100%; max-width:none; object-fit:cover; }
+#appView #arsenalView .ars-photo:focus-visible{ outline:2px solid var(--kptu-primary-ink); outline-offset:-2px; }
+/* 크게 보기(공용 .basket-photo-view) 밑 설명 줄: 라벨·출처·원문 보기. */
+.basket-photo-view .ars-photo-cap{ margin:0; padding:6px 12px; font-size:var(--ds-text-meta,12px); color:var(--ds-photo-muted); text-align:center; overflow-wrap:anywhere; }
+.basket-photo-view .ars-photo-cap a{ color:var(--ds-photo-ink); }
