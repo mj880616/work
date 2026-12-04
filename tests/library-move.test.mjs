@@ -126,8 +126,9 @@ test('폴더 고르기 창: [새 폴더]는 만들 수 있는 곳에만, 옛 작
     const text=await readFile(new URL(name,dir),'utf8');
     if(/createMovePicker\(/.test(text)&&name!=='library-move-picker.js')users.push(name);
   }
+  // SUMMARY-요약메뉴합치기: library-upload.js는 자료 ⋯ [요약 ›] 옆 목록([받기]·[직접 쓰기], 찾기 칸 없음 — 폴더 고르기 아님)으로 같은 창을 쓴다.
   // BOARD-파일바로: basket-notes.js는 노트 보드 [파일](올린 파일 고르기 — 폴더 고르기 아님)으로 같은 창을 쓴다.
-  assert.deepEqual(users.sort(),['basket-notes.js','outside-statements.js','report-library-pick.js'],'폴더 고르기는 folder-dest-sheet.js로(남은 셋은 자료·매체·파일 고르기)');
+  assert.deepEqual(users.sort(),['basket-notes.js','library-upload.js','outside-statements.js','report-library-pick.js'],'폴더 고르기는 folder-dest-sheet.js로(남은 넷은 자료·매체·파일 고르기·자료 ⋯ [요약 ›] 옆 목록)');
   for(const name of ['library-folders.js','library-folder-pick.js','note-folder-pick.js','basket-notes.js','news-clipping.js','library-sort.js','photos.js']){
     const text=await readFile(new URL(name,dir),'utf8');
     assert.match(text,/openFolderSheet/,name);
