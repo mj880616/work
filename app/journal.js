@@ -996,6 +996,9 @@ function paintDetailSlot(host = $('[data-journal-weekly]'), weekModel = null) {
 // 상자 쪽 상태(일정 고침·기억)로 그리는 5. 주요 일정 칸만 그 칸 자리에서 다시(S67-30 길 — 위쪽 칸은 그대로라 화면이 움직이지 않음), 2. 2) 표는 바뀐 칸만.
 const draftKey = v => (Array.isArray(v) ? `[${v.map(draftKey).join(',')}]` : v && typeof v === 'object' ? `{${Object.keys(v).sort().map(k => `${JSON.stringify(k)}:${draftKey(v[k])}`).join(',')}}` : JSON.stringify(v ?? null));
 const sameDraftShown = (a, b) => !!a && !!b && draftKey(a.draft) === draftKey(b.draft);
+// 글을 쓰는 중(주간 정리 안 칸에 초점)에 상자 저장이 늦게 끝나(저장 못 함 뒤 자동 다시 시도 등) 판이 달라졌어도 화면을 새로 끼우지 않는다 —
+// 쓰던 칸이 문서에서 빠져 초점·커서·화면 자리가 튀기 때문(S73-148과 같은 이유). 바뀐 표 칸만 맞추고, 나머지는 다음 그리기가 새 판(materials.weekDraft)으로 그린다.
+const typingInWeekly = () => { const a = document.activeElement; return !!a && /^(TEXTAREA|INPUT)$/.test(a.tagName) && !!a.closest('[data-journal-weekly]'); };
 // WEEKLY-한글초안 2단계: [주간보고 한글 파일 만들기] — journal-hwpx.js owns that box; it reads the shown week's grouping.
 // WEEKLY-임원요청정리: it also gets the active project names (carry-over matching) and hands back last week's filtered request rows.
 const projectNames = () => (materials.catalog?.status === 'ok' ? materials.catalog.items.map(entry => entry?.project?.name).filter(Boolean) : []);
@@ -1021,7 +1024,7 @@ const mountHwpx = () => W.mountWeeklyHwpx(hwpxHost, {rt, onCarry: (week, items) 
   // 그 주 바탕이 있는지 알게 됐다(없으면 백지, 있으면 지금 화면): 다시 그린다.
   onBase: week => { if (week === start) renderWeekly_({refreshBox:false}); },
   // WEEKLY-주요일정칸: 상자가 임시저장을 쓴 뒤(일정 칸별 고침 등) [주간 정리] 2) 주요 일정·5. 주요 일정 화면도 같은 판으로.
-  onDraft: (week, row) => { if (week !== start || !row) return; const same = sameDraftShown(weekRow(), row); materials.weekDraft = {status:'ok', items:{missing:false, row}}; if (same) { renderWeekly_({refreshBox:false, only:'calendar'}); paintDetailSlot(); return; } renderWeekly_({refreshBox:false}); },
+  onDraft: (week, row) => { if (week !== start || !row) return; const same = sameDraftShown(weekRow(), row); materials.weekDraft = {status:'ok', items:{missing:false, row}}; if (!same && typingInWeekly()) { paintDetailSlot(); return; } if (same) { renderWeekly_({refreshBox:false, only:'calendar'}); paintDetailSlot(); return; } renderWeekly_({refreshBox:false}); },
   // 바탕을 연 뒤 팀 확정본과 견준 결과('확정본에서 바뀜')가 왔다: 칸 줄만 다시.
   // [처음부터]: 그 주 임시저장을 지웠으니 그 주 행을 다시 읽고, 칸이 비면 바탕을 다시 연다(prepareFlow 를 그 주에 한 번 더).
   onFlow: () => redrawFlow(),
