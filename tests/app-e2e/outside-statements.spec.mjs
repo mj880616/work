@@ -412,6 +412,38 @@ for (const width of [412, 1280]) test(`읽을 거리 ${width}: [매체 ▾] AI �
   expect(errors).toEqual([]);
 });
 
+// READ-큐레이션(사용자 요청 2026-12-04: 취미·문화·역사 글): [매체 ▾]에 '취미·생활'·'책·문화'·'역사' 묶음 — 고르면 그 묶음 글만, 열 때 묶음 구성이 바뀌지 않는다. 폰 412·PC 1280.
+for (const width of [412, 1280]) test(`읽을 거리 ${width}: [매체 ▾] 취미·생활·책·문화·역사 묶음으로 거르기`, async ({ page }) => {
+  test.setTimeout(90000);
+  const newsCatalog = [...NEWS_CATALOG, { key: 'news-fake-life', name: 'Fake Garden Notes', region: 'life', lang: 'en', on: true }, { key: 'news-fake-cult', name: 'Fake Review Weekly', region: 'culture', lang: 'en', on: true },
+    { key: 'news-fake-hist', name: 'Fake History Journal', region: 'history', lang: 'en', on: true }];
+  const base = { lane: 'media', lang: 'en', summary: null, body_kind: null, starred_at: null, scrapped_at: null, state: 'ok' };
+  const mk = (id, key, publisher, title, title_ko) => ({ ...base, id, url: `https://example.org/${id}`, title, title_ko, publisher, source_key: key, published_at: '2026-10-06T00:40:00Z', created_at: '2026-10-06T00:45:00Z' });
+  const news = [...NEWS, mk('l1', 'news-fake-life', 'Fake Garden Notes', 'A fake note on pruning', '가지치기에 관한 가짜 글'), mk('c1', 'news-fake-cult', 'Fake Review Weekly', 'A fake novel review', '가짜 소설 서평'),
+    mk('h1', 'news-fake-hist', 'Fake History Journal', 'A fake essay on a strike', '파업에 관한 가짜 역사 글')];
+  const { errors, server } = await start(page, width, null, { newsCatalog, news });
+  for (const k of ['news-fake-life', 'news-fake-cult', 'news-fake-hist']) server.newsRows.push({ source_key: k, enabled: true, last_ok_at: '2026-10-06T00:30:00Z', last_error: null });
+  await openOutside(page, width);
+  for (const id of ['l1', 'c1', 'h1']) await expect(row(page, `news:${id}`)).toBeVisible();
+  const dd = page.locator('.sf-tools [data-nw-media]');
+  await dd.click();
+  const pick = page.locator('#nwMediaPicker');
+  await expect(pick.locator('.lu-move-item')).toContainText(['언론 국내', '가짜일보', '취미·생활', 'Fake Garden Notes', '책·문화', 'Fake Review Weekly', '역사', 'Fake History Journal', '언론 국제']);
+  const items = await pick.locator('.lu-move-item').allTextContents();
+  await pick.locator('[data-lu-move-folder="r:culture"]').click();
+  await expect(dd).toHaveText('매체: 책·문화');
+  await expect(rows(page, '[data-nw-all]')).toHaveCount(1);
+  await expect(row(page, 'news:c1')).toBeVisible();
+  expect(server.calls.filter(c => c.what === 'app_news_articles').at(-1).query).toContain('source_key=in.(news-fake-cult)');
+  await dd.click();
+  expect(await pick.locator('.lu-move-item').allTextContents()).toEqual(items); // 열 때마다 묶음 구성이 같다
+  await pick.locator('[data-lu-move-folder="r:history"]').click();
+  await expect(dd).toHaveText('매체: 역사');
+  await expect(row(page, 'news:h1')).toBeVisible();
+  expect(await noWideScroll(page)).toBe(true);
+  expect(errors).toEqual([]);
+});
+
 // S70-17b NEWS-제목꼭얻기(명진 11/25 10:26 "원문 못읽어도 최소한 제목이라도 읽어야함 … 못읽으면 차라리 목록에서 빠지는게 나음"): 폰 390 읽을 거리.
 // 제목을 끝내 못 얻은 기사(동아일보 공유 주소 꼴 — 주소 조각도 없음)는 '못 읽은 기사 · 도메인' 카드로 보이지 않고 '새 글 N'에도 세지 않는다.
 // 서버가 나중에 제목을 얻으면(같은 기사 RSS 줄 등) 다시 읽을 때 보인다. 보관한 글(공유로 넣은 글)은 [직접 넣기]를 위해 남는다.
