@@ -92,7 +92,7 @@ function mountPhotos(host, photos) {
   const slotAt = i => host.querySelector(`[data-ars-photo="${i}"]`);
   const paintStrip = () => {
     io?.disconnect();
-    host.innerHTML = `<div class="ars-strip" role="list" aria-label="경기 분위기 사진">${photos.map((p, i) => `<button type="button" role="listitem" class="ars-photo" data-ars-photo="${i}" data-state="wait" aria-disabled="true" aria-label="${esc(p.label || `경기 사진 ${i + 1}`)} 크게 보기"><img alt="" decoding="async"></button>`).join('')}</div>`;
+    host.innerHTML = `<div class="ars-strip" role="list" aria-label="경기 분위기 사진">${photos.map((p, i) => `<button type="button" role="listitem" class="icon-btn ars-photo" data-ars-photo="${i}" data-state="wait" aria-disabled="true" aria-label="${esc(p.label || `경기 사진 ${i + 1}`)} 크게 보기"><img alt="" decoding="async"></button>`).join('')}</div>`;
     const slots = [...host.querySelectorAll('[data-ars-photo]')];
     slots.forEach((b, i) => {
       slotBox(b);
