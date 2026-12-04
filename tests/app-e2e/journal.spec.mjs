@@ -2997,6 +2997,55 @@ for(const width of [390,1280])test(`[주간 정리] 4. 조직보고(전환 주�
  expect(f.errors.filter(e=>!/400/.test(e))).toEqual([]);
 });
 
+// CC-V84 주간보고 → 조직 기록 채우기(사용자 요청 12/4): [주간 정리] 4. 조직보고 칸의 일정 줄(조직 기록이 아님)에 보고용 글을 써 저장하면
+// 그 조직 기록에 같은 글이 없을 때 그 조직 기록 한 줄로 바로 채운다(확정을 기다리지 않음, 표시 없음). 칸에는 같은 줄이 한 번만, 한글 파일 4. 1)도 한 줄.
+// 같은 글을 다시 저장해도 다시 만들지 않는다. 이름·글은 합성 값.
+for(const width of [412,1280])test(`[주간 정리] 4. 조직보고: 일정 줄 보고용 글 → 조직 기록에 없으면 채움, 한 번만, 한글 파일 한 줄 ${width}`,async({page})=>{
+ test.setTimeout(90000);
+ const f=await weekLinesFixture(page,{width,hwpx:true});
+ const marks=[],markWrites=[],posts=[];let seq=0;
+ await page.route(u=>u.origin===SB&&u.pathname==='/rest/v1/app_report_line_marks',async r=>{
+  const req=r.request(),q=new URL(req.url()).searchParams,m=req.method(),eq=k=>(q.get(k)||'').replace(/^eq\./,'');
+  if(m==='GET'){const sec=eq('section');return r.fulfill({json:marks.filter(x=>x.section===sec)})}
+  if(m==='POST'){const b=req.postDataJSON();markWrites.push({m,...b});const row={id:'mk'+(++seq),report_body:null,choice:null,detail:null,updated_at:'2026-11-19T01:00:00Z',...b};marks.push(row);return r.fulfill({status:201,json:[row]})}
+  if(m==='PATCH'){const b=req.postDataJSON();markWrites.push({m,id:eq('id'),...b});const hit=marks.filter(x=>x.id===eq('id'));hit.forEach(x=>Object.assign(x,b));return r.fulfill({json:hit})}
+  if(m==='DELETE'){markWrites.push({m,id:eq('id')});const i=marks.findIndex(x=>x.id===eq('id'));if(i>=0)marks.splice(i,1);return r.fulfill({status:204,body:''})}
+  return r.fulfill({status:405,json:{}});
+ });
+ await page.route(u=>u.origin===SB&&u.pathname==='/rest/v1/app_report_snapshots',r=>{const m=r.request().method();return m==='GET'?r.fulfill({json:[]}):m==='PATCH'?r.fulfill({json:[]}):r.fulfill({status:201,json:[{week_start:'2026-11-16',confirmed_at:'2026-11-19T05:00:00Z'}]})});
+ await page.route(u=>u.origin===SB&&u.pathname==='/functions/v1/google-calendar',r=>{
+  if(new URL(r.request().url()).searchParams.get('action')!=='events')return r.fallback();
+  return r.fulfill({json:{events:[{id:'ev-org',title:'가상 현장 방문',allDay:true,start:'2026-11-18',end:'2026-11-19',calendarId:'c',organizationIds:[OA]}]}});
+ });
+ await page.route(u=>u.origin===SB&&u.pathname==='/rest/v1/app_suborganization_updates',r=>{
+  if(r.request().method()!=='POST')return r.fallback();
+  const b=r.request().postDataJSON();posts.push(b);
+  const row={id:'filled-'+posts.length,detail_text:null,doc:null,end_day:null,source_kind:null,created_at:'2026-11-19T01:00:05Z',...b};f.more.orgUpdates.push(row);
+  return r.fulfill({status:201,json:[row]});
+ });
+ await openJournal(page,width);await openWeekly(page);
+ for(let i=0;i<6;i++)await page.locator('#journalRoot [data-journal-next]').click();
+ const row=orgRow(page,OA),line=text=>row.locator('.rw-line',{hasText:text});
+ await expect(row.locator('.rw-line[data-rw-kind="event"]',{hasText:'가상 현장 방문'})).toBeVisible({timeout:15000});
+ const press=async(text,item)=>{const l=line(text).first();await l.locator('summary').click();await l.locator('.row-more').getByText(item,{exact:true}).click();};
+ await press('가상 현장 방문','수정');
+ await row.locator('[data-rw-field="body"]').fill('가상 현장 방문 — 요구 3건 받음');
+ await row.locator('[data-rw-save]').click();
+ await expect(orgTable(page).locator('[data-wl-status]')).toHaveText('저장하고 조직 기록에도 남겼어요.');
+ expect(markWrites.at(-1)).toMatchObject({m:'POST',section:'org',ref_kind:'event',ref_key:'ev-org',report_body:'가상 현장 방문 — 요구 3건 받음',week_start:'2026-11-16'});
+ expect(posts).toEqual([expect.objectContaining({organization_id:OA,raw_text:'가상 현장 방문 — 요구 3건 받음',occurred_at:'2026-11-18T12:00:00+09:00',source_kind:'user'})]);
+ // 칸에는 같은 줄 한 번(기록 줄), 일정 줄은 감춤.
+ await expect(row.locator('.rw-line',{hasText:'요구 3건 받음'})).toHaveCount(1);
+ await expect(row.locator('.rw-line[data-rw-kind="event"]')).toHaveCount(0);
+ // 한글 파일 4. 1)도 그 줄 한 번.
+ await expect(page.locator('#journalRoot [data-biz-summary-box] table').first()).toBeVisible();
+ const [download]=await Promise.all([page.waitForEvent('download'),draftGet(page)]);
+ const {report}=await savedHwpReport(download);
+ expect(report.orgs.find(o=>o.org.join(' ')==='가상 노동조합').status.filter(t=>t.includes('요구 3건'))).toEqual(['- 11.18. 가상 현장 방문 — 요구 3건 받음']);
+ expect(posts).toHaveLength(1);
+ expect(f.errors.filter(e=>!/400/.test(e))).toEqual([]);
+});
+
 // S67-30 B(요청함 11/20 13:07 '투쟁사업장 현황 내용 수정이 안되네;?'): 3. 투쟁 사업장 칸 줄은 확정한 주에도 그 자리에서 고치기(줄 ⋯ [수정](보고용 글))·
 // 더하기([+ 쓰기] = 그 조직 기록 한 줄)·빼기([보고에서 빼기] → 뺀 줄 n·[되돌리기]). 원래 기록은 그대로, 보고에만 다른 것은 그 주 표시(app_report_line_marks, section site).
 // 한 줄로 줄인 긴 글('…')은 글을 누르면 그 자리에서 펼친다. 한글 파일 3. 2)도 같은 줄. 이름·글은 합성 값.

@@ -510,6 +510,7 @@ test('[전체 표] [수정] 상자: 둘 중 하나가 서버에서 실패하면 
  expect(errors).toEqual([]);
 });
 // 일정 줄(kind=event): [수정] 상자에 날짜 칸이 없다(일정 원본은 달력), 보고용 글만.
+// CC-V84: 보고용 글이 그 조직 기록에 없으면 그 조직 기록 한 줄로 채우고(일정 날짜), 칸에는 일정 줄 대신 그 기록 줄 하나가 보인다.
 test('[전체 표] [수정] 상자: 일정 줄은 날짜 칸 없이 보고용 글만',async({page})=>{
  const events=[EV('ev1','2026-11-19','합성 가 지부 대의원대회')];
  const {db,errors}=await fixture(page,{width:412,records:[],events});
@@ -523,9 +524,82 @@ test('[전체 표] [수정] 상자: 일정 줄은 날짜 칸 없이 보고용 �
  await expect(box(page).locator('[data-rw-field="day"]')).toHaveCount(0);
  await box(page).locator('[data-rw-field="body"]').fill('합성 가 지부 대의원대회(보고용)');
  await box(page).locator('[data-rw-save]').click();
- await expect(oa(page).locator('.rw-line[data-rw-kind="event"] .wl-text')).toHaveText('합성 가 지부 대의원대회(보고용)');
+ await expect(shown(oa(page)).locator('.wl-text')).toHaveText(['합성 가 지부 대의원대회(보고용)']);
+ await expect(oa(page).locator('.rw-line[data-rw-kind="event"]')).toHaveCount(0);
  expect(db.markWrites.at(-1)).toMatchObject({m:'POST',ref_kind:'event',report_body:'합성 가 지부 대의원대회(보고용)'});
+ expect(db.posts).toEqual([expect.objectContaining({organization_id:OA,raw_text:'합성 가 지부 대의원대회(보고용)',occurred_at:'2026-11-19T12:00:00+09:00',source_kind:'user'})]);
  expect(db.patches||[]).toEqual([]);
+ expect(errors).toEqual([]);
+});
+// CC-V84 주간보고 → 조직 기록 채우기(사용자 요청 12/4): 조직 기록에 없는 내용을 조직보고 칸에 써 넣으면(일정 줄 보고용 글) 그 조직 기록에도 채운다.
+// 같은 내용이 이미 있으면 안 채움, 조직 기록 줄을 고친 것은 안 채움, 여러 번 저장해도 한 번만, 보고에서 빼도 채운 기록은 남음.
+test('[전체 표] 주간보고→조직 기록 채우기: 같은 글이 이미 있으면 안 채우고, 기록 줄 고치기는 안 채움',async({page})=>{
+ const have=U(OA,'2026-11-18','합성 지부 간담회 — 결과 정리.');
+ const events=[EV('ev5','2026-11-19','합성 가 지부 간담회 일정')];
+ const {db,errors}=await fixture(page,{width:1280,records:[have],events});
+ await openTable(page);
+ await tableDrawn(page);
+ // (b) 같은 주 기록에 띄어쓰기·문장부호만 다른 같은 글 → 기록을 새로 만들지 않음
+ await menu(page,oa(page),'합성 가 지부 간담회 일정','수정');
+ await box(page).locator('[data-rw-field="body"]').fill('합성 지부 간담회: 결과 정리');
+ await box(page).locator('[data-rw-save]').click();
+ await expect(status(page)).toHaveText('저장했어요.');
+ expect(db.markWrites.at(-1)).toMatchObject({m:'POST',ref_kind:'event',report_body:'합성 지부 간담회: 결과 정리'});
+ expect(db.posts).toEqual([]);
+ // 같은 줄이 두 번 보이지 않음(기록 줄이 이김)
+ await expect(oa(page).locator('.rw-line[data-rw-kind="event"]')).toHaveCount(0);
+ // (c) 조직 기록 줄의 보고용 글을 고침 → 기록에서 온 줄이라 채우지 않음
+ await menu(page,oa(page),'합성 지부 간담회','수정');
+ await box(page).locator('[data-rw-field="body"]').fill('합성 지부 간담회 — 다음 주 다시 만남');
+ await box(page).locator('[data-rw-save]').click();
+ await expect(status(page)).toHaveText('저장했어요.');
+ expect(db.markWrites.at(-1)).toMatchObject({ref_kind:'org_update',report_body:'합성 지부 간담회 — 다음 주 다시 만남'});
+ expect(db.posts).toEqual([]);
+ expect(errors).toEqual([]);
+});
+test('[전체 표] 주간보고→조직 기록 채우기: 여러 번 저장해도 한 번, 보고에서 빼도 채운 기록은 남음',async({page})=>{
+ const events=[EV('ev6','2026-11-20','합성 가 지부 현장 방문')];
+ const {db,errors}=await fixture(page,{width:412,records:[],events});
+ await openTable(page);
+ // (a) 쓰는 중 저장하면 바로 채워짐
+ await menu(page,oa(page),'합성 가 지부 현장 방문','수정');
+ await box(page).locator('[data-rw-field="body"]').fill('합성 현장 방문 — 요구 3건 받음');
+ await box(page).locator('[data-rw-save]').click();
+ await expect(status(page)).toHaveText('저장하고 조직 기록에도 남겼어요.');
+ expect(db.posts).toHaveLength(1);
+ expect(db.posts[0]).toMatchObject({organization_id:OA,raw_text:'합성 현장 방문 — 요구 3건 받음',occurred_at:'2026-11-20T12:00:00+09:00',source_kind:'user'});
+ expect(db.posts[0]).not.toHaveProperty('source_id');
+ await expect(shown(oa(page)).locator('.wl-text')).toHaveText(['합성 현장 방문 — 요구 3건 받음']);
+ // (f) 같은 줄(이제 기록 줄)을 같은 글로 다시 저장 → 기록을 또 만들지 않음
+ await menu(page,oa(page),'합성 현장 방문','수정');
+ await box(page).locator('[data-rw-field="body"]').fill('합성 현장 방문 — 요구 3건 받음');
+ await box(page).locator('[data-rw-save]').click();
+ await expect(box(page)).toHaveCount(0);
+ expect(db.posts).toHaveLength(1);
+ // (e) 보고에서 빼도 채운 기록은 그대로(지우기 요청 없음)
+ await menu(page,oa(page),'합성 현장 방문','보고에서 빼기');
+ await expect(status(page)).toHaveText('이번 주부터 보고에서 뺐어요.');
+ expect(db.deletes).toEqual([]);
+ expect(db.records.map(r=>r.raw_text)).toEqual(['합성 현장 방문 — 요구 3건 받음']);
+ expect(errors).toEqual([]);
+});
+test('[전체 표] 주간보고→조직 기록 채우기: 서버가 거절하면(다른 작업공간 조직 등) 보고용 글만 저장하고 알림',async({page})=>{
+ const events=[EV('ev7','2026-11-19','합성 가 지부 회의')];
+ const {db,errors}=await fixture(page,{width:1280,records:[],events});
+ await page.route(u=>u.origin===SB&&u.pathname==='/rest/v1/app_suborganization_updates',async route=>{
+  if(route.request().method()==='POST'){db.posts.push(route.request().postDataJSON());return route.fulfill({status:403,contentType:'application/json',body:JSON.stringify({code:'42501',message:'new row violates row-level security policy'})})}
+  return route.fallback();
+ });
+ await openTable(page);
+ await tableDrawn(page);
+ await menu(page,oa(page),'합성 가 지부 회의','수정');
+ await box(page).locator('[data-rw-field="body"]').fill('합성 가 지부 회의 결과');
+ await box(page).locator('[data-rw-save]').click();
+ await expect(status(page)).toHaveText('저장했어요. 조직 기록에는 남기지 못했어요.');
+ expect(db.posts).toHaveLength(1);
+ expect(db.records).toEqual([]);
+ expect(db.markWrites.at(-1)).toMatchObject({ref_kind:'event',report_body:'합성 가 지부 회의 결과'});
+ await expect(oa(page).locator('.rw-line[data-rw-kind="event"] .wl-text')).toHaveText('합성 가 지부 회의 결과');
  expect(errors).toEqual([]);
 });
 test('[전체 표] [수정] 상자: DB 적용 전(day_none 칸 없음)이면 없음만 감추고 하루 수정은 됨',async({page})=>{
