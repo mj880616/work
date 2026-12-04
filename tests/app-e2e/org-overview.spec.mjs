@@ -989,3 +989,48 @@ for(const width of [412,1280])test(`[전체 표] [수정] 상자 저장 전수(�
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1)).toBe(true);
  expect(errors).toEqual([]);
 });
+
+// RECORD-줄바꿈(2026-12-04 사용자 "주간보고 조직보고, 투쟁사업장 보고 shift + enter 로 줄바꿈 안됨"): 보고용 글 칸·새 기록 칸에서
+// Shift+Enter = 줄바꿈(저장 아님·글이 한 줄로 합쳐지지 않음), Enter 단독 = 저장, 저장한 글·새로고침 뒤 다시 연 칸에도 줄바꿈 유지,
+// 한글 조합 중 Enter 는 저장하지 않음. 키 규칙은 공용 enter-save.js windowSaveKey(data-enter-field="break").
+for(const width of [412,1280])test(`[전체 표] 보고용 글·새 기록 칸: Shift+Enter 줄바꿈, Enter 저장, 줄바꿈 유지 ${width}px`,async({page})=>{
+ const rec=U(OA,'2026-11-17','합성 3차 간담회 진행');
+ const {db,errors}=await fixture(page,{width,records:[rec],dayNoneOff:true});
+ await openTable(page);
+ await menu(page,oa(page),'합성 3차 간담회','수정');
+ const body=box(page).locator('[data-rw-field="body"]');
+ await body.fill('* 합성 첫 줄');
+ await body.press('End');
+ await page.keyboard.press('Shift+Enter');
+ await page.keyboard.type('- 합성 둘째 줄');
+ // 줄바꿈이 칸에 남고, 저장은 일어나지 않았다
+ await expect(body).toHaveValue('* 합성 첫 줄\n- 합성 둘째 줄');
+ await expect(box(page)).toBeVisible();
+ expect(db.markWrites).toEqual([]);
+ // 한글 조합 중 Enter(조합 중 표시)는 저장하지 않는다
+ await body.evaluate(el=>{el.dispatchEvent(new CompositionEvent('compositionstart',{bubbles:true}));el.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',keyCode:229,isComposing:true,bubbles:true,cancelable:true}))});
+ await page.waitForTimeout(100);
+ expect(db.markWrites).toEqual([]);
+ await body.evaluate(el=>el.dispatchEvent(new CompositionEvent('compositionend',{bubbles:true})));
+ await body.press('Enter');
+ await expect(status(page)).toHaveText('저장했어요.');
+ expect(db.markWrites.at(-1)).toMatchObject({m:'POST',report_body:'* 합성 첫 줄\n- 합성 둘째 줄'});
+ // 새로고침 뒤 다시 열어도 칸에 줄바꿈 그대로(서버 값)
+ await page.reload();await openTable(page);
+ await menu(page,oa(page),'합성 첫 줄','수정');
+ await expect(box(page).locator('[data-rw-field="body"]')).toHaveValue('* 합성 첫 줄\n- 합성 둘째 줄');
+ await box(page).locator('[data-rw-cancel]').click();
+ // 새 기록 칸도 같은 규칙
+ await ob(page).locator(`[data-rw-add="${OB}"]`).click();
+ const nb=page.locator('#soOverview [data-rw-field="body"]');
+ await nb.fill('합성 기록 한 줄');
+ await nb.press('End');
+ await page.keyboard.press('Shift+Enter');
+ await page.keyboard.type('합성 기록 둘째 줄');
+ await expect(nb).toHaveValue('합성 기록 한 줄\n합성 기록 둘째 줄');
+ expect(db.posts.length).toBe(0);
+ await nb.press('Enter');
+ await expect(status(page)).toHaveText('기록을 남겼어요.');
+ expect(db.posts.at(-1)).toMatchObject({organization_id:OB,raw_text:'합성 기록 한 줄\n합성 기록 둘째 줄'});
+ expect(errors).toEqual([]);
+});
