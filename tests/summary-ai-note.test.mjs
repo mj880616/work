@@ -1,7 +1,8 @@
 // SUMMARY-자료요약노트 ④: AI 요약 결과를 노트로 쓰는 길(brief-note.mjs·brief-room.mjs briefNoteText·brief-run.mjs). 네트워크 없음, 가짜 데이터만.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { briefNoteText, mdEscape, noteSig, summaryNoteTitle } from '../supabase/functions/_shared/brief-room.mjs';
+import { briefNoteText, mdEscape, noteSig, summaryNoteTitle, SUMMARY_NOTE_TITLE_HEAD } from '../supabase/functions/_shared/brief-room.mjs';
+import { summaryTitle, SUMMARY_TITLE_HEAD } from '../app/summary-note-model.mjs';
 import { cleanRedo, ensureSummaryFolder, writeSummaryNote } from '../supabase/functions/document-actions/brief-note.mjs';
 import * as run from '../supabase/functions/document-actions/brief-run.mjs';
 import { noteSig as appSig, summaryState } from '../app/summary-note-model.mjs';
@@ -73,7 +74,12 @@ test('글 만들기: 모양·쪽 번호·우리 관련·인용, 상한 안에서
   assert.ok([...briefNoteText(big)].length <= 100000);
   assert.equal(mdEscape('a\nb\tc'), 'a b c');
   assert.equal(summaryNoteTitle('x'.repeat(500)).length <= 200, true);
-  assert.equal(summaryNoteTitle(''), '자료 요약');
+  assert.equal(summaryNoteTitle(''), '[요약]');
+  assert.equal(summaryNoteTitle('국회토론회 1203 자료집 최종3'), '[요약]국회토론회 1203 자료집 최종3');
+  assert.equal([...summaryNoteTitle('가'.repeat(500))].length, '[요약]'.length + 120); // 이름 사본 120자 상한 + 앞말
+  // 앱(직접 쓰기)과 서버(AI 요약)가 같은 앞말·같은 모양을 쓴다
+  assert.equal(SUMMARY_NOTE_TITLE_HEAD, SUMMARY_TITLE_HEAD);
+  for (const nm of ['', '예시 개정안.pdf', 'x'.repeat(100)]) assert.equal(summaryNoteTitle(nm), summaryTitle(nm));
 });
 
 test('새 노트: 작업공간은 자료 행 값, 폴더 \'자료 요약\'을 만들고, by:ai·sig·name 고정 모양, AI 재료 설정은 건드리지 않음', async () => {
@@ -82,7 +88,7 @@ test('새 노트: 작업공간은 자료 행 값, 폴더 \'자료 요약\'을 �
   assert.equal(r.mode, 'created');
   assert.equal(f.folders.length, 1); assert.equal(f.folders[0].name, '자료 요약'); assert.equal(f.folders[0].workspace_id, WS); assert.equal(f.folders[0].parent_id, null);
   const note = f.notes[0], text = briefNoteText(BRIEF);
-  assert.equal(note.workspace_id, WS); assert.equal(note.kind, 'note'); assert.equal(note.raw_text, text); assert.equal(note.title, '자료 요약 · 예시 개정안.pdf');
+  assert.equal(note.workspace_id, WS); assert.equal(note.kind, 'note'); assert.equal(note.raw_text, text); assert.equal(note.title, '[요약]예시 개정안.pdf');
   assert.deepEqual(note.metadata.summary, { by: 'ai', doc: DOC, name: '예시 개정안.pdf', sig: noteSig(text) });
   assert.equal(note.metadata.folder_id, f.folders[0].id); assert.equal(note.metadata.markdown, true);
   assert.deepEqual(Object.keys(note).sort(), ['id', 'kind', 'metadata', 'raw_text', 'title', 'updated_at', 'workspace_id'], 'ai_export_allowed·가족·doc 같은 칸을 보내지 않는다 = 일반 노트 기본값(AI 재료로 씀)');

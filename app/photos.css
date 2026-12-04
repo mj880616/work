@@ -334,3 +334,17 @@
 /* S73-140 PHOTO-정보찾는말: 크게 보기 정보 칸 '찾는 말' 줄 — 정보 수정 창과 같은 칩(위 :is 묶음). 칩이 단추면 단추 기본 모양을 걷고 칩 모양만. */
 #appView #photosView .diary-viewer-info button.pi-chip{min-width:0;min-height:0;margin:0;padding:0;font:inherit;font-size:var(--ds-text-meta);box-shadow:none;cursor:pointer}
 #appView #photosView .diary-viewer-info[data-strip-wait]{visibility:hidden}
+/* PHOTO-찾는말고치기(결정 V3): 크게 보기 정보 칸 찾는 말 칩 — 꾹 눌러 고치는 상태(흔들림·칩마다 ×), 입력칸, 줄 끝 [+]. 움직임 줄이기면 흔들지 않는다. */
+#appView #photosView .diary-viewer-info .pi-chip{-webkit-touch-callout:none;user-select:none}
+#appView #photosView .diary-viewer-info :is(.pi-chip-open,.pi-chip-x,.pi-chip-add){min-width:0;min-height:0;margin:0;padding:0;border:0;background:transparent;box-shadow:none;font:inherit;font-size:var(--ds-text-meta);color:inherit;cursor:pointer}
+#appView #photosView .diary-viewer-info .pi-chip-open{padding-left:var(--ds-chip-row-pad-x)}
+#appView #photosView .diary-viewer-info .pi-chip-x{padding:0 var(--ds-chip-row-pad-x) 0 .25em;color:var(--ds-photo-muted)}
+#appView #photosView .diary-viewer-info .pi-chip-open .pi-chip-word{padding-left:0}
+#appView #photosView .diary-viewer-info .pi-chip-add{padding:0 var(--ds-chip-row-pad-x);height:var(--ds-chip-row-height);color:var(--ds-photo-ink)}
+#appView #photosView .diary-viewer-info .pi-chip-input{font-size:var(--ds-text-meta);min-height:0;height:100%;padding:0 var(--ds-chip-row-pad-x);border:0;background:transparent;color:inherit;width:9em;max-width:100%;outline:0}
+#appView #photosView .diary-viewer-info .pi-chip[data-strip-editing]{outline:1px solid var(--ds-photo-ink)}
+@keyframes pi-wiggle{from{transform:rotate(-1.5deg)}to{transform:rotate(1.5deg)}}
+@media (prefers-reduced-motion:no-preference){
+  #appView #photosView .diary-viewer-info dd[data-editing=all] .pi-chip:not([data-strip-editing]){animation:pi-wiggle .16s ease-in-out infinite alternate}
+  #appView #photosView .diary-viewer-info dd[data-editing=all] .pi-chip:nth-child(even):not([data-strip-editing]){animation-delay:-.08s}
+}

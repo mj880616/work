@@ -1367,7 +1367,7 @@ export function mountNotes(host, {esc, rt = window.KPTURuntime, onOpenChange = (
   }
   function paintEditTags() {
     const box = detail.querySelector('[data-note-edit-tag-chips]'); if (!box || !selected) return;
-    box.innerHTML = tagChipsHtml(editTags(), {link:false, addOpen:!!editPick?.isOpen()});
+    box.innerHTML = tagChipsHtml(editTags(), {link:false, addOpen:!!editPick?.isOpen(), ready:!!field});
     editPick?.refresh();
   }
   // 바꾸기: {add:태그} 또는 {remove:key}. 되돌림 {ok, message}.
