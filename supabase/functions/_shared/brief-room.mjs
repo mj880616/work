@@ -359,6 +359,7 @@ export const stepTotal = chunks => Math.min(chunks, BRIEF_MAX_CHUNKS) + 1;
 // noteSig는 app/summary-note-model.mjs와 똑같은 값을 내야 한다(tests/summary-ai-note.test.mjs가 두 곳을 맞대 본다).
 export const SUMMARY_FOLDER_NAME = '자료 요약';
 export const SUMMARY_NOTE_TEXT_MAX = 100000;      // 노트 표 본문 칸(kind='note') 상한
+export const SUMMARY_NOTE_TITLE_HEAD = '[요약]';  // 노트 제목 앞말. 앱 app/summary-note-model.mjs의 SUMMARY_TITLE_HEAD와 같은 글자
 export const SUMMARY_NOTE_TITLE_MAX = 200;        // 노트 제목 검사(한 줄 200자 이하)
 export const SUMMARY_NAME_MAX = 120;
 const NOTE_PARTIAL_LINE = '파일 앞부분만 읽고 만든 요약이에요';
@@ -422,9 +423,9 @@ export function briefNoteText(brief) {
   return text;
 }
 
-/** 새 요약 노트 제목: '자료 요약 · 원문 이름'(한 줄, 200자 이하). 이름은 글자 그대로(제목은 마크다운이 아님). */
+/** 새 요약 노트 제목: '[요약]원문 이름'(띄어쓰기 없음, 한 줄, 200자 이하). 이름은 글자 그대로(제목은 마크다운이 아님). */
 export function summaryNoteTitle(name) {
   const n = oneLineText(name, SUMMARY_NAME_MAX);
-  return n ? [...`${SUMMARY_FOLDER_NAME} · ${n}`].slice(0, SUMMARY_NOTE_TITLE_MAX).join('') : SUMMARY_FOLDER_NAME;
+  return n ? [...`${SUMMARY_NOTE_TITLE_HEAD}${n}`].slice(0, SUMMARY_NOTE_TITLE_MAX).join('') : SUMMARY_NOTE_TITLE_HEAD;
 }
 export const summaryNameCopy = name => oneLineText(name, SUMMARY_NAME_MAX);

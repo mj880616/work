@@ -47,9 +47,9 @@ test('back-end state: not a summary / user-written / AI untouched / AI edited �
 });
 
 test('title: 한 줄 200자 이하, 원문 이름이 없으면 머리말만', () => {
-  assert.equal(summaryTitle('가상 자료'), '자료 요약 · 가상 자료');
-  assert.equal(summaryTitle(''), '자료 요약');
-  assert.equal(summaryTitle('가\n나'), '자료 요약 · 가 나');
+  assert.equal(summaryTitle('가상 자료'), '[요약]가상 자료');
+  assert.equal(summaryTitle(''), '[요약]');
+  assert.equal(summaryTitle('가\n나'), '[요약]가 나');
   assert.ok([...summaryTitle('가'.repeat(500))].length <= 200);
 });
 
@@ -129,7 +129,7 @@ test('start: creates the folder once and a linked empty note in it; opens the ex
   assert.equal(notePost.options.body.metadata.folder_id, FOLDER);
   assert.equal(notePost.options.body.metadata.summary.doc, DOC);
   assert.equal(notePost.options.body.metadata.summary.by, 'user');
-  assert.equal(notePost.options.body.title, '자료 요약 · 가상 자료');
+  assert.equal(notePost.options.body.title, '[요약]가상 자료');
   assert.equal(notePost.options.body.workspace_id, 'w');
 
   const again = runtime({folders: [{id: FOLDER, parent_id: null, name: SUMMARY_FOLDER, sort_order: 0}], notes: [{id: 'old-note', updated_at: 'x'}]});

@@ -34,11 +34,11 @@ test('보고용 글의 줄바꿈은 표·복사에서 한 칸 띄어쓰기, 고�
   assert.equal(M.editBase(line), body);
 });
 
-test('[수정](보고용 글) 칸: 보고용 글 전체, 없으면 원문 전체(…로 잘린 한 줄은 넣지 않음)', () => {
+test('[수정](보고용 글) 칸: 보고용 글 전체, 없으면 줄에 보이는 글(원문 전체가 아님)', () => {
   const plain = M.orgCell({org: ORG, week: W, records: [item]}).shown[0];
   assert.ok(plain.text.endsWith('…'));          // 표에는 원문 한 줄
-  assert.equal(M.editBase(plain), RAW.trim());   // 칸에는 원문 전체
-  assert.ok(!M.editBase(plain).endsWith('…'));
+  assert.equal(M.editBase(plain), plain.text);   // 칸에도 그 줄 글(RECORD-수정칸보이는글)
+  assert.notEqual(M.editBase(plain), RAW.trim());
   const edited = M.orgCell({org: ORG, week: W, records: [item], marks: [markRow(LONG)]}).shown[0];
   assert.equal(M.editBase(edited), LONG);
   // 원문이 없는 줄(일정)은 줄 글
@@ -48,7 +48,8 @@ test('[수정](보고용 글) 칸: 보고용 글 전체, 없으면 원문 전체
 test('[저장]: 고치지 않고 저장하면 표시 지움(null), 고친 글은 전체 그대로, 다시 열면 전체', () => {
   const plain = M.orgCell({org: ORG, week: W, records: [item]}).shown[0];
   assert.deepEqual(M.reportChange(plain, undefined), {ok: true, value: null});
-  assert.deepEqual(M.reportChange(plain, `${RAW}\n`), {ok: true, value: null});
+  assert.deepEqual(M.reportChange(plain, `${plain.text}\n`), {ok: true, value: null});
+  assert.deepEqual(M.reportChange(plain, RAW), {ok: true, value: RAW.trim()});   // 원문 전체를 보고용 글로 저장하는 것은 직접 고친 글
   assert.deepEqual(M.reportChange(plain, LONG), {ok: true, value: LONG});
   // 저장 → 다시 열기 → 그대로 저장해도 뒷부분이 사라지지 않는다
   const again = M.orgCell({org: ORG, week: W, records: [item], marks: [markRow(LONG)]}).shown[0];
@@ -66,7 +67,7 @@ test('[저장]: 고치지 않고 저장하면 표시 지움(null), 고친 글은
 test('예전에 원문을 통째로 저장한 보고용 글(원문과 같은 글)은 원문 한 줄 규칙 그대로', () => {
   const line = M.orgCell({org: ORG, week: W, records: [item], marks: [markRow(RAW.trim())]}).shown[0];
   assert.equal(line.text, oneLine(RAW));
-  assert.equal(M.editBase(line), RAW.trim());
+  assert.equal(M.editBase(line), line.text);   // 칸에는 지금 보이는 한 줄(원문 전체 아님)
 });
 
 test('확정 사진: 그 줄 보고용 글이 있으면 사진 글(예전에 잘려 저장된 한 줄 포함)을 글 전체로', () => {
@@ -93,7 +94,7 @@ test('주요 사업(2. 2) 창도 보고용 글 전체 — 표·복사·한글 �
   assert.equal(D.editBase(line), LONG);
   const plain = D.lineOf(rec, null);
   assert.ok(plain.text.endsWith('…'));
-  assert.equal(D.editBase(plain), RAW.trim());
+  assert.equal(D.editBase(plain), plain.text);
   assert.deepEqual(D.reportChange(plain, undefined), {ok: true, value: null});
 });
 

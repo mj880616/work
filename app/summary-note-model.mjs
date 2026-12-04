@@ -3,7 +3,7 @@
 //   metadata.summary = { doc?: 자료 id(uuid), by: 'ai'|'user', name?: 원문 이름 사본, sig?: AI가 쓴 본문의 지문(by='ai'일 때만) }
 // by·sig는 사용자 화면에 보이지 않는다(백단에서 'AI 다시 만들기'와 직접 쓴 글을 가르는 용도). 이 파일은 순수 함수만 둔다.
 export const SUMMARY_FOLDER = '자료 요약';
-export const SUMMARY_TITLE_HEAD = '자료 요약';
+export const SUMMARY_TITLE_HEAD = '[요약]'; // 노트 제목 앞말(띄어쓰기 없이 원문 이름이 바로 붙는다). 서버 supabase/functions/_shared/brief-room.mjs의 SUMMARY_NOTE_TITLE_HEAD와 글자가 같아야 한다(tests/summary-ai-note.test.mjs가 대조)
 export const SUMMARY_NAME_MAX = 120;
 export const SUMMARY_BY = Object.freeze(['ai', 'user']);
 export const SUMMARY_NO_SOURCE = '원자료를 찾을 수 없어요'; // 원자료 연결은 있는데 그 자료가 지워졌을 때
@@ -60,7 +60,7 @@ export const canRedoOverwrite = note => summaryState(note) === 'ai';
 // 새 요약 노트 제목(노트 제목은 한 줄 200자 이하). 원문 이름이 없으면 머리말만.
 export function summaryTitle(name, max = 200) {
   const head = SUMMARY_TITLE_HEAD, n = oneLine(name, max);
-  return n ? [...`${head} · ${n}`].slice(0, max).join('') : head;
+  return n ? [...`${head}${n}`].slice(0, max).join('') : head;
 }
 
 // '자료 요약' 폴더 찾기: 맨 위(parent_id 없음)에서 이름이 같은 폴더. 둘 이상이면 순서·만든 날이 앞선 것 하나.
