@@ -45,6 +45,24 @@ async function libraryData(page){
   await page.route(`${SB}/rest/v1/app_library_folders**`,route=>route.request().method()==='GET'?ok(route,folders):route.fallback());
   await page.route(`${SB}/rest/v1/app_library_folder_items**`,route=>route.request().method()==='GET'?ok(route,[{workspace_id:'w',document_id:'d1',folder_id:'f1'}]):route.fallback());
 }
+// 아스날 화면은 실제 경기 자료(app/arsenal/matches.js)를 읽어, 경기 기록이 늘 때마다 기준 사진이 달라졌다(main 시험 깨짐).
+// 그래서 자료 파일 요청만 지어낸 고정 자료(가상 팀·가상 선수 없음, 날짜 고정)로 바꾼다. 앞으로 실제 기록이 늘어도 사진은 그대로다.
+const ARSENAL_FAKE=(()=>{
+  const teams=['가상 FC 가','가상 FC 나','가상 FC 다','가상 FC 라','가상 FC 마','가상 FC 바','가상 FC 사','가상 FC 아'];
+  const scores=[[2,0],[1,1],[0,1],[3,2],[1,0],[2,2],[0,0],[4,1]];
+  const past=teams.map((t,i)=>{
+    const [h,a]=scores[i],home=i%2===0,gf=home?h:a,ga=home?a:h,day=String(28-i*3).padStart(2,'0');
+    return {id:`2026-09-${day}-fake-${i}`,date:`2026-09-${day}`,season:'2026-27',competition:i%3===2?'UEFA Champions League':'Premier League',round:`${i+1}R`,venue:home?'가상 홈 경기장':'가상 원정 경기장',
+      home:home?'아스날':t,away:home?t:'아스날',homeScore:h,awayScore:a,result:gf>ga?'승':gf<ga?'패':'무',
+      title:`${home?'아스날':t} ${h}-${a} ${home?t:'아스날'}`,subtitle:'가상 경기 기록 줄(시험용)',verdict:'시험용으로 지어낸 경기 평가 글입니다.',summary:['시험용 요약 첫째 줄.','시험용 요약 둘째 줄.'],decisive:['시험용 승부처 한 줄.']};
+  });
+  const up=[{id:'2026-10-09-fake-up-1',upcoming:true,date:'2026-10-10',kickoff:'01:30',season:'2026-27',competition:'Premier League',round:'9R',venue:'가상 경기장',home:'가상 FC 자',away:'아스날'},
+    {id:'2026-10-16-fake-up-2',upcoming:true,date:'2026-10-17',kickoff:'05:00',season:'2026-27',competition:'UEFA Champions League',round:'League Phase MD3',venue:'가상 홈 경기장',home:'아스날',away:'가상 FC 차'}];
+  return `window.ARSENAL_MATCHES = ${JSON.stringify([...up,...past])};\n`;
+})();
+async function arsenalData(page){
+  await page.route('**/arsenal/matches.js',route=>route.fulfill({status:200,contentType:'application/javascript',body:ARSENAL_FAKE}));
+}
 async function openDiary(page){
   // 폰: [일정] 탭 → 위 [달력 | 할 일 | 하루 기록] 전환. PC: 왼쪽 메뉴 줄.
   if((page.viewportSize()?.width||0)>760)return clickView(page,'diary');
@@ -86,7 +104,7 @@ export const SCREENS=[
   {name:'news',open:go('outside'),ready:'#outsideView'},
   {name:'calls',open:go('calls'),ready:'#callsView'},
   {name:'telegram',open:go('telegram'),ready:'#telegramView'},
-  {name:'arsenal',open:go('arsenal'),ready:'#arsenalView'},
+  {name:'arsenal',open:go('arsenal'),ready:'#arsenalView',data:arsenalData},
   {name:'profile',open:openProfile,ready:'#profileView'},
   {name:'menu-edit',open:openMenuEdit,ready:'#menuEditModal'},
 ];
