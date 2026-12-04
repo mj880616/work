@@ -1608,7 +1608,12 @@ export function mountWeeklyHwpx(host, {getWeek, onCarry, onMemory, onDraft, onFl
         mine = mergeIn(s, r.row.draft, state === s ? currentDraft(s) : mine);
       }
       throw Object.assign(new Error('changed'), {code:'changed'});
-    })().catch(() => { st.status = 'failed'; st.dirty = true; retryLater(s); })
+    })().catch(error => {
+      st.status = 'failed'; st.dirty = true;
+      // 서버·네트워크 오류만 자동으로 다시 시도한다. 다른 칸이 같은 행을 계속 바꿔 합치지 못한 경우('changed')는 다시 시도해도 같은 경쟁이라
+      // 화면을 다시 그려 고치던 칸을 흔들 수 있어 자동으로 하지 않고 [다시]에 맡긴다(아래 칸 줄에는 저장하지 못했어요로 보임).
+      if (error?.code !== 'changed') retryLater(s);
+    })
       .finally(() => {
         st.flight = null; if (state === s) paintDraft();
         if (st.again) { st.again = false; if (st.dirty && state === s) void saveDraft(s); }
