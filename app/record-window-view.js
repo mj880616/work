@@ -48,7 +48,7 @@ const dayIso = day => new Date(`${day}T00:00:00+09:00`).toISOString();
 export const TEXT = {
   failed: word('조직보고를 불러오지 못했어요.'), saveFailed: '저장하지 못했어요. 다시 눌러 주세요.', noBody: '내용을 적어 주세요.', badDay: '날짜를 다시 선택해 주세요.',
   badEnd: '끝나는 날은 시작일과 같거나 뒤여야 해요.', saved: '저장했어요.', daySaved: '날짜를 바꿨어요.', added: '기록을 남겼어요.', out: '이번 주부터 보고에서 뺐어요.', back: '보고에 다시 넣었어요.',
-  filled: '저장하고 조직 기록에도 남겼어요.', fillFailed: '저장했어요. 조직 기록에는 남기지 못했어요.',
+  filled: word('저장하고 조직 기록에도 남겼어요.'), fillFailed: word('저장했어요. 조직 기록에는 남기지 못했어요.'),
   placed: '보고에 넣었어요.', orig: '원래 글로 되돌렸어요.', deleted: '기록을 삭제했어요.', delFailed: '기록을 삭제하지 못했어요. 다시 눌러 주세요.', delAsk: '이 기록을 삭제할까요?', evFailed: '일정을 못 읽었어요', evPartial: '일정 일부만',
 };
 export const thisWeek = () => M.mondayOf(seoulDateKey(Date.now()));
