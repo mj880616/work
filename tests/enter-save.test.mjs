@@ -203,3 +203,24 @@ test('설치된 규칙: 초점 칸에 따라 저장 버튼 안내가 바뀌고, 
   const p=harness({pc:false}),e=dialog();
   p.fire('focusin',e.title);assert.equal(e.save.getAttribute('data-enter-hint'),null);
 });
+
+// 글 칸(data-enter-field="break"): Enter 저장, Shift+Enter 줄바꿈(저장·막기 모두 아님), Ctrl/⌘+Enter 저장, 한글 조합 중 저장 안 함.
+test('break 글 칸: Enter 저장 · Shift+Enter 는 줄바꿈 그대로 · Ctrl+Enter 저장 · 조합 중 아님',async()=>{
+  const {windowSaveKey}=await import('../app/enter-save.js');
+  const area=new El('textarea',{'data-enter-field':'break'});
+  assert.equal(fieldKind(area),'break');
+  const key=(x={})=>({key:'Enter',target:area,...x});
+  assert.equal(windowSaveKey(key()),true);
+  assert.equal(windowSaveKey(key({shiftKey:true})),false);
+  assert.equal(windowSaveKey(key({shiftKey:true,ctrlKey:true})),true);
+  assert.equal(windowSaveKey(key({ctrlKey:true})),true);
+  assert.equal(windowSaveKey(key({metaKey:true})),true);
+  assert.equal(windowSaveKey(key({isComposing:true})),false);
+  assert.equal(windowSaveKey(key({keyCode:229})),false);
+  assert.equal(windowSaveKey(key({repeat:true})),false);
+  assert.equal(windowSaveKey({key:'a',target:area}),false);
+  assert.equal(enterAction(key({shiftKey:true}),'break'),false);
+  assert.equal(hintText('break',{pc:true}),'↵');
+  // 일반 여러 줄 칸은 Enter 로 저장하지 않는다(Ctrl+Enter 만)
+  assert.equal(windowSaveKey({key:'Enter',target:new El('textarea')}),false);
+});
