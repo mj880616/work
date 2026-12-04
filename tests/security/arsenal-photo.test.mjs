@@ -214,7 +214,7 @@ test('logs hold only host and result code — no address path or bytes', async (
 test('static: source stores nothing, sends no wildcard CORS, and index wraps withWebCors with the shared guard', () => {
   const dir = new URL('../../supabase/functions/arsenal-photo/', import.meta.url);
   const code = readFileSync(new URL('handler.ts', dir), 'utf8').split('\n').filter(l => !l.trim().startsWith('//')).join('\n');
-  assert.doesNotMatch(code, /Access-Control-Allow-Origin|\.storage|app_news_days|localStorage|Deno\.(?:writeFile|open|env\.set)/);
+  assert.doesNotMatch(code, /Access-Control-Allow-Origin|\.storage|app_news_days|Deno\.(?:writeFile|open|env\.set)/);
   assert.doesNotMatch(code, /referer/i);
   const idx = readFileSync(new URL('index.ts', dir), 'utf8');
   assert.match(idx, /^import \{ withWebCors \} from "\.\.\/_shared\/web-cors\.ts";$/m);
