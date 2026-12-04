@@ -429,14 +429,15 @@ for (const width of [412, 1280]) test(`읽을 거리 ${width}: [매체 ▾] 취�
   await dd.click();
   const pick = page.locator('#nwMediaPicker');
   await expect(pick.locator('.lu-move-item')).toContainText(['언론 국내', '가짜일보', '취미·생활', 'Fake Garden Notes', '책·문화', 'Fake Review Weekly', '역사', 'Fake History Journal', '언론 국제']);
-  const items = await pick.locator('.lu-move-item').allTextContents();
+  const names = async () => (await pick.locator('.lu-move-item').allTextContents()).map(t => t.replace('선택됨', ''));
+  const items = await names();
   await pick.locator('[data-lu-move-folder="r:culture"]').click();
   await expect(dd).toHaveText('매체: 책·문화');
   await expect(rows(page, '[data-nw-all]')).toHaveCount(1);
   await expect(row(page, 'news:c1')).toBeVisible();
   expect(server.calls.filter(c => c.what === 'app_news_articles').at(-1).query).toContain('source_key=in.(news-fake-cult)');
   await dd.click();
-  expect(await pick.locator('.lu-move-item').allTextContents()).toEqual(items); // 열 때마다 묶음 구성이 같다
+  expect(await names()).toEqual(items); // 열 때마다 묶음 구성이 같다('선택됨' 표시만 다름)
   await pick.locator('[data-lu-move-folder="r:history"]').click();
   await expect(dd).toHaveText('매체: 역사');
   await expect(row(page, 'news:h1')).toBeVisible();
