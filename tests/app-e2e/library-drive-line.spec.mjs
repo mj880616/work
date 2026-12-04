@@ -42,6 +42,18 @@ async function boot(page,{width,place,mirror=[],topFiles=null,gate=null}){
   return state;
 }
 
+// 머리 ⋯ 메뉴는 열 때 그 순간의 저장 위치로 줄을 만든다(열린 뒤 바뀌지 않음). 서버가 요청을 받은 것(asks)은 화면이 답을 받은 것이 아니므로,
+// 시험은 [드라이브에서 열기] 줄이 있는 메뉴가 열릴 때까지 '열기 → 확인 → 없으면 닫기'를 되풀이한다(화면이 답을 받은 신호가 곧 이 줄이다).
+async function openTopMenuWithDrive(page){
+  const menu=page.locator('#luTopMenu'),open=menu.locator('[data-lu-top="drive-open"]');
+  await expect(async()=>{
+    if(!(await menu.isVisible()))await page.locator('#libraryTopMenuBtn').click();
+    try{await expect(open).toBeVisible({timeout:1000})}
+    catch(e){await page.keyboard.press('Escape');throw e}
+  }).toPass({timeout:15000});
+  return open;
+}
+
 // LIB-경로줄없앰(2026-11-29 사용자 결정 "맨 위 상단 구글 드라이브 work on 자료실 열기 이거 없애 글자"):
 // 맨 위 '구글 드라이브 · (앱 폴더) › 자료실  열기 ↗' 줄은 지웠다. 드라이브에서 열기는 머리 ⋯ [드라이브에서 열기] 하나.
 for(const width of [412,1280]){
@@ -54,9 +66,7 @@ for(const width of [412,1280]){
     await expect(page.locator('#libraryDriveLine')).toBeHidden();
     await expect(page.locator('#libraryDriveLine a')).toHaveCount(0);
     expect(state.asks.every(a=>a.method==='GET'&&a.query==='?action=drive-place')).toBe(true);
-    await page.locator('#libraryTopMenuBtn').click();
-    const menu=page.locator('#luTopMenu');
-    const open=menu.locator('[data-lu-top="drive-open"]');
+    const open=await openTopMenuWithDrive(page);
     await expect(open).toHaveText('드라이브에서 열기');
     await page.context().route('https://drive.google.com/**',r=>r.fulfill({status:200,contentType:'text/html',body:'drive'})); // 바깥 주소는 가짜로 받는다
     const [popup]=await Promise.all([page.context().waitForEvent('page'),open.click()]);
@@ -72,8 +82,7 @@ test('화면을 열 때 저장 위치를 늦게 받아도 목록 자리가 바�
   const before=(await page.locator('#documentList').boundingBox()).y;
   release();
   await expect.poll(()=>state.asks.length).toBeGreaterThan(0);
-  await page.locator('#libraryTopMenuBtn').click();
-  await expect(page.locator('#luTopMenu [data-lu-top="drive-open"]')).toBeVisible(); // 답은 받았다
+  await openTopMenuWithDrive(page); // 답은 받았다
   await page.keyboard.press('Escape');
   expect((await page.locator('#documentList').boundingBox()).y).toBe(before);
 });
