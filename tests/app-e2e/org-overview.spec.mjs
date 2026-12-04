@@ -479,6 +479,30 @@ for(const width of [412,884,1280])test(`[전체 표] [수정] 상자: 날짜와 
  expect(errors).toEqual([]);
 });
 // 반쪽 저장 금지: 보고용 글 쓰기가 실패하면 먼저 고친 날짜를 원래대로 되돌린다(둘 다 그대로 + 한 줄 안내). 날짜 쓰기가 실패하면 글은 아예 쓰지 않는다.
+// 줄 고치기 창 글자 통일(사용자 요청 12/04 "하루 기간 없음 폰트가 12.15(화)에 비해서 굵고 큰데 통일 / 입력창 글씨도 12.15(화) 기준으로"):
+// [하루|기간|없음] 칸·글 입력칸의 글자 크기·굵기는 날짜 고르기 칸과 같다(색은 따로). 안내 글·[취소][저장]은 이 시험 범위 밖.
+for(const width of [412,1280])test(`[전체 표] [수정] 상자: 구분 칸·글 입력칸 글자 크기·굵기가 날짜 칸과 같다 ${width}px`,async({page})=>{
+ const rec=U(OA,'2026-11-17','합성 3차 간담회 진행',{occurred_at:'2026-11-17T15:30:00+09:00',created_at:'2026-11-17T01:00:00Z'});
+ const marks=[{id:'m-1',workspace_id:'w',week_start:W,section:'org',ref_kind:'org_update',ref_key:rec.id,report_body:'합성 3차 간담회(보고용)',choice:null,detail:null,updated_at:NOW}];
+ await fixture(page,{width,records:[rec],marks});
+ await openTable(page);await tableDrawn(page);
+ await shown(oa(page)).first().locator('.rw-day-btn').click();
+ await expect(box(page)).toBeVisible();
+ const f=sel=>box(page).locator(sel).evaluateAll(els=>els.map(e=>{const c=getComputedStyle(e);return `${c.fontSize}/${c.fontWeight}`}));
+ const day=await f('[data-rw-field="day"]');expect(day).toHaveLength(1);
+ // 고른 칸·안 고른 칸 모두(공용 ⑤ 보기 바꾸기의 '고른 칸 굵게'는 이 창에서 쓰지 않는다 — 크기·굵기는 날짜 칸 하나가 기준, 고른 표시는 바탕)
+ for(const m of ['day','range']){
+  await box(page).locator(`[data-rw-mode="${m}"]`).click();
+  expect(await f('[data-rw-mode]')).toEqual(Array(3).fill(day[0]));
+  expect(await f('[data-rw-field="body"]')).toEqual([day[0]]);
+  expect(await f('[data-rw-field="day"]')).toEqual([day[0]]);
+ }
+ // 새 기록 [+ 쓰기] 입력칸도 같은 크기·굵기(같은 .wl-form 틀)
+ await box(page).getByRole('button',{name:'취소'}).click();
+ await ob(page).locator(`[data-rw-add="${OB}"]`).click();
+ const nf=await ob(page).locator('[data-rw-form="new"] [data-rw-field="body"]').evaluate(e=>{const c=getComputedStyle(e);return `${c.fontSize}/${c.fontWeight}`});
+ expect(nf).toBe(day[0]);
+});
 test('[전체 표] [수정] 상자: 둘 중 하나가 서버에서 실패하면 둘 다 그대로·안내',async({page})=>{
  const rec=U(OA,'2026-11-17','합성 3차 간담회 진행',{occurred_at:'2026-11-17T15:30:00+09:00'});
  const {db,errors}=await fixture(page,{width:412,records:[rec]});
