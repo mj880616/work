@@ -10,15 +10,15 @@ for (const width of [412, 1280]) {
     const base = server.items.find(i => i.id === 'c1');
     for (let n = 0; n < 45; n++) server.items.push({ ...base, id: `m${n}`, url: `https://example.org/m${n}`, title: `가짜 기사 ${n}` });
     await openNews(page, width);
-    const btn = more(page);
-    await expect(btn).toHaveCount(1);
-    await btn.scrollIntoViewIfNeeded();
-    const g = await btn.evaluate(el => {
-      const r = el.getBoundingClientRect(), p = el.closest('[data-nc-list]').getBoundingClientRect();
+    await expect(more(page)).toHaveCount(1);
+    // 목록이 다시 그려지면 단추가 새로 바뀌므로, 재는 순간마다 새로 찾아 한 번에 잰다(자리 잡힐 때까지 기다림).
+    const geo = () => page.evaluate(() => {
+      const el = document.querySelector('#newsRoot [data-nc-more-items]'), list = document.querySelector('#newsRoot [data-nc-list]');
+      if (!el || !list) return null;
+      const r = el.getBoundingClientRect(), p = list.getBoundingClientRect();
       return { left: r.left - p.left, right: p.right - r.right, width: r.width, listWidth: p.width };
     });
-    expect(g.width, '목록 칸보다 좁은 단추').toBeLessThan(g.listWidth);
-    expect(Math.abs(g.left - g.right), `왼쪽 ${g.left} · 오른쪽 ${g.right} 여백 차이`).toBeLessThanOrEqual(1);
+    await expect.poll(async () => { const g = await geo(); return !!g && g.width < g.listWidth && Math.abs(g.left - g.right) <= 1; }, { message: '[더 보기] 가로 가운데' }).toBe(true);
     expect(errors).toEqual([]);
   });
 }
