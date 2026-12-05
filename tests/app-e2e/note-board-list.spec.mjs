@@ -79,6 +79,10 @@ test('PC 1280: 폴더 만들기 → 폴더 안에 새 보드 → 다른 폴더�
   await sheet.locator('[data-fx-dest-pick][data-fx-dest-name="교섭 보드"]').click();
   await sheet.locator('[data-fx-dest-go]').click();
   await expect.poll(() => bRows.find(b => b.id === 'bsolo0001')?.folder_id).toBe(fRows[0].id);
+  // 우클릭도 ⋯와 같은 메뉴(줄 메뉴 하나).
+  await boardRowIn(side, '둘째 보드').or(boardRowIn(side, '단독 보드')).first().click({ button: 'right' });
+  await expect(page.locator('[data-nbb-menu] [data-nbb-rename]')).toBeVisible();
+  await page.keyboard.press('Escape');
   // 이름 바꾸기.
   await rowMenu(page, side, '단독 보드', 'b');
   await page.locator('[data-nbb-menu] [data-nbb-rename]').click();

@@ -597,7 +597,7 @@ html.nb-drag-on, html.nb-drag-on body { overscroll-behavior:none; }
 .nbb-drawer .nbb-menu { z-index:2; }
 /* T1(폰 420px 이하): 도구줄이 판 폭보다 길어지면 줄 안에서 옆으로 밀리고 오른쪽 끝이 흐려진다(단추는 한 줄 그대로). 누르는 자리 높이는 줄 높이로 줄어든다. */
 @media (max-width:420px) {
-  #appView #basketView .nb-tools { max-width:calc(100% - 8px); overflow-x:auto; overflow-y:hidden; scrollbar-width:none; overscroll-behavior-x:contain; -webkit-mask-image:linear-gradient(to right, #000 calc(100% - 14px), transparent); mask-image:linear-gradient(to right, #000 calc(100% - 14px), transparent); }
+  #appView #basketView .nb-tools { max-width:calc(100% - 8px); overflow-x:auto; overflow-y:hidden; scrollbar-width:none; overscroll-behavior-x:contain; -webkit-mask-image:linear-gradient(to right, currentColor calc(100% - 14px), transparent); mask-image:linear-gradient(to right, currentColor calc(100% - 14px), transparent); }
   #appView #basketView .nb-tools::-webkit-scrollbar { display:none; }
   #appView #basketView .nb-tools.nb-tools-end { -webkit-mask-image:none; mask-image:none; }
 }
