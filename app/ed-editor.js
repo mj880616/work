@@ -1583,7 +1583,8 @@ export async function createDocEditor({host, value = null, onChange = null, labe
     // 편집기를 떠나 입력 세션이 바뀐 것(올리기는 끝났을 수 있다)은 실패로 알리지 않는다(예전에도 사라진 편집기 안에만 썼다).
     if (view.isDestroyed || e?.code === 'session_changed') return;
     // 올리기 전에 막힌 것(페이지를 아직 저장하지 않음 등 — 올리는 줄에 실패가 없다)은 예전처럼 편집기 안내 줄 하나에 쓴다.
-    if (!file || !uploadJobs().some(job => job.file === file && job.phase === 'failed')) { showNote((e && e.message) || `${what}을 올리지 못했어요.`); return; }
+    // 같은 이유는 5초 뒤 사라지는 안내 줄이 아니라 공용 알림(announceDock)으로 남겨, 폰에서 놓쳐도 '반응 없음'이 되지 않게 한다.
+    if (!file || !uploadJobs().some(job => job.file === file && job.phase === 'failed')) { upNote = announceDock({text: `${what}을 올리지 못했어요`, note: (e && e.message) || '', error: true, ms: 0}); return; }
     const canRetry = file && (!e?.code || !['note_save_result_unknown', 'note_changed'].includes(e.code));
     upNote = announceDock({text: `${what}을 올리지 못했어요`, note: (e && e.message) || '', error: true, ms: 0, files: file ? [file] : [],
       actions: canRetry ? [{label: '다시 업로드', aria: `못 올린 ${what} 다시 업로드`, run: () => { if (!view.isDestroyed) void again([file]); }}] : []});
@@ -1713,8 +1714,10 @@ export async function createDocEditor({host, value = null, onChange = null, labe
     }).catch(() => {});
   };
   // One door for a photo already stored (no upload): the same image block the upload path makes.
-  const insertPhotoNode = src => {
+  // end: 커서가 아직 글 안에 없을 때(수정을 막 열었다 등) 글 맨 끝에 넣는다 — 없으면 커서 자리에 넣는다.
+  const insertPhotoNode = (src, {end = false} = {}) => {
     if (view.isDestroyed || !photos || !String(src || '')) return false;
+    if (end) { const doc = view.state.doc; view.dispatch(view.state.tr.setSelection(pm.TextSelection.near(doc.resolve(doc.content.size), -1))); }
     view.focus(); insertBlock(N.image.create({src: String(src), alt: ''})); return true;
   };
   const pickFiles = () => pickFrom('', chosen => files ? filesIn(chosen) : chosen.length && onFiles?.(chosen));
@@ -2459,7 +2462,7 @@ export async function createDocEditor({host, value = null, onChange = null, labe
       view.updateState(st); paint(); void gtaskPart?.sync(); return true;
     },
     focus: () => view.focus(),
-    insertPhoto: ({src} = {}) => insertPhotoNode(src),
+    insertPhoto: ({src, end = false} = {}) => insertPhotoNode(src, {end}),
     destroy() {
       resize?.disconnect(); phone?.removeEventListener?.('change', syncLayout); cancelAnimationFrame(fitFrame); clearTimeout(noteTimer);
       document.removeEventListener('pointerdown', outside, true);

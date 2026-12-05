@@ -1168,7 +1168,8 @@ export function mountNotes(host, {esc, rt = window.KPTURuntime, onOpenChange = (
   // UI-상단줄제목: the open note's title goes to the PC top line's place (topbar-actions.js kptu:where-item); null drops it.
   const sendWhere = name => window.dispatchEvent(new CustomEvent('kptu:where-item', {detail:{view:'basket', name, kind:'note'}}));
   // ED③ 노트: the body is the new editor (field, mounted by startEdit); the [마크다운] box is gone (결정 11 가; metadata.markdown is kept).
-  let field = null, fieldBase = null;
+  let field = null, fieldBase = null, bodyCursor = false;
+  detail.addEventListener('focusin', e => { if (editing && e.target?.closest?.('.ProseMirror')) bodyCursor = true; });
   const fields = () => ({title: detail.querySelector('[data-note-title-input]')});
   const textDirty = () => { if (!selected || !editing) return false; const f = fields(); return f.title.value !== (selected.title || '') || !!field?.isChanged(); };
   // A note with only HTML hides its empty body box; focus then goes to the HTML area (or, with other files only, the file cards).
@@ -1309,7 +1310,7 @@ export function mountNotes(host, {esc, rt = window.KPTURuntime, onOpenChange = (
     closeMenu();
     const el = menuEl();
     el.setAttribute('aria-label', from === 'folder' || from === 'head' ? '폴더 메뉴' : from === 'board' ? '보드 메뉴' : from === 'file' ? '첨부 파일 메뉴' : from === 'picked' ? '선택한 것 메뉴' : from === 'cols' ? '보일 칸' : from === 'sort' ? '정렬' : '노트 메뉴');
-    el.innerHTML = (from === 'file' ? menuItemsHtml(noteFile(note, fileId)) : '') + ((from === 'board' || (from === 'head' && view === 'board')) && boards.isNamed() ? menuButtonsHtml([['data-nbb-bg-open', '배경색']]) : '') + menuButtonsHtml(menuItems(note, from, folderId, {goto: from === 'list' && view === 'folder' && !!trigger.closest?.('[data-nx-recent-row]')}));
+    el.innerHTML = (from === 'file' ? menuItemsHtml(noteFile(note, fileId)) + (canInsertAttached(note, fileId) ? menuButtonsHtml([['data-note-file-insert', '본문에 넣기']]) : '') : '') + ((from === 'board' || (from === 'head' && view === 'board')) && boards.isNamed() ? menuButtonsHtml([['data-nbb-bg-open', '배경색']]) : '') + menuButtonsHtml(menuItems(note, from, folderId, {goto: from === 'list' && view === 'folder' && !!trigger.closest?.('[data-nx-recent-row]')}));
     el.hidden = false;
     // UI-메뉴잘림: 높이를 묶지 않는다(창 높이까지 다 보임, 정말 길 때만 스크롤 + 아래 흐림 — anchored-popup.js).
     const place = () => placeAnchored(el, trigger, {maxWidth: 220, maxHeight: window.innerHeight});
@@ -1688,7 +1689,7 @@ export function mountNotes(host, {esc, rt = window.KPTURuntime, onOpenChange = (
   // The note's version (updated_at) at that moment is the save's guard: a note changed in another tab or device is refused (note_changed).
   async function startEdit() {
     if (!selected || editing || busy) return;
-    editing = true; const f = fields(), id = selected.id, run = epoch; f.title.value = selected.title || ''; say('');
+    editing = true; bodyCursor = false; const f = fields(), id = selected.id, run = epoch; f.title.value = selected.title || ''; say('');
     fieldBase = selected.updated_at;
     paintMode(); fitHeight(f.title); f.title.focus(); // UI-줄입력늘어나기: 긴 제목도 열자마자 전체가 보이게
     const host = detail.querySelector('[data-note-body-field]');
@@ -1948,6 +1949,16 @@ export function mountNotes(host, {esc, rt = window.KPTURuntime, onOpenChange = (
     void rereadSent(id, !!e.detail.text);
   });
   const filesGoing = id => { if (!fileQueue.going(id)) return false; report('첨부를 올리는 중이에요. 다 올라간 뒤에 할 수 있어요.'); return true; };
+  // NOTE-첨부다시넣기 [본문에 넣기]: 이미 이 노트에 붙어 있는 그림(첨부 줄 ⋯)을 본문 사진으로 다시 넣는다. 새로 올리거나 첨부를 만들지 않고
+  // 그 파일(drive_file_id)을 본문 사진 마디(drive:<id>)로 참조만 한다 — 첨부 수·Drive 파일은 그대로. 수정 화면에서만, 커서가 글 안에 있으면 그 자리에,
+  // 없으면 글 맨 끝에 넣는다(bodyCursor: 수정을 연 뒤 글 칸에 커서가 한 번이라도 갔나).
+  const insertableAttached = (note, fileId) => { const f = (note?.attachments || []).find(x => x?.drive_file_id === fileId); return !!f && clickKind({name: attachmentName(f), mime: f.mime_type}) === 'photo' && /^image\//i.test(f.mime_type || ''); };
+  const canInsertAttached = (note, fileId) => editing && !!field?.editor?.insertPhoto && !bigWriter && selected?.id === note?.id && insertableAttached(note, fileId);
+  function insertAttached(note, fileId) {
+    if (busy || !canInsertAttached(note, fileId)) { if (editing && bigWriter) report('큰 창을 닫은 뒤에 넣을 수 있어요.'); return; }
+    if (!field.editor.insertPhoto({src: 'drive:' + fileId, end: !bodyCursor})) { report('본문에 넣지 못했어요. 다시 눌러 주세요.'); return; }
+    showToast('사진을 본문에 넣었어요. 저장하면 남아요.');
+  }
   // NOTE-파일붙이기 [빼기]: the file leaves this note only (detachNoteFile); the Drive file stays where it is.
   async function detachFile(note, fileId) {
     if (!note || busy || filesGoing(note.id)) return;
@@ -2608,6 +2619,7 @@ export function mountNotes(host, {esc, rt = window.KPTURuntime, onOpenChange = (
     const note = notes.find(n => n.id === from.noteId); if (!note) return;
     if (b.dataset.fileMenu) { const file = noteFile(note, from.fileId); if (file) { if (b.dataset.fileMenu === 'open') openInDrive(file, {onError: fileFail}); else void downloadFile(file, {onError: fileFail}); } return; }
     if (b.hasAttribute('data-note-file-rename')) { const host = detail.querySelector(`[data-note-file="${CSS.escape(from.fileId)}"] [data-fr-host]`); if (host) openRenameEditor(host); }
+    else if (b.hasAttribute('data-note-file-insert')) insertAttached(note, from.fileId);
     else if (b.hasAttribute('data-note-file-detach')) void detachFile(note, from.fileId);
     else if (b.hasAttribute('data-note-file-delete')) void deleteFile(note, from.fileId);
     else if (b.hasAttribute('data-nbb-detach')) boards.detach(note.id);

@@ -5,14 +5,16 @@ import type { createDriveUpload } from "../_shared/drive-upload.ts";
 import { NOTE_FILES_FOLDER } from "./ocr.ts";
 
 export const MAX_FILE = 100 * 1024 * 1024;
-export const MAX_ATTACHMENTS = 20;
+// 노트 한 개에 붙는 첨부 개수의 상한은 없다(2026-12-05 사용자 결정 "한도를 없애"). 이 값은 요청 한 번에 함께 보내는 파일 수의 보호선일 뿐이다
+// (formData가 요청 전체를 메모리에 읽고 파일을 Drive로 차례로 올리므로 한 요청의 시간·메모리를 묶는다). 화면은 파일 하나씩 보낸다.
+export const MAX_FILES_PER_REQUEST = 20;
 const characters = (text: string) => [...text].length;
 
 export function validateFiles(files: FormDataEntryValue[]): File[] {
   if (!files.length || files.some((f) => !(f instanceof File))) {
     throw new UploadError(400, "file_missing", "validate");
   }
-  if (files.length > MAX_ATTACHMENTS) {
+  if (files.length > MAX_FILES_PER_REQUEST) {
     throw new UploadError(400, "too_many_attachments", "validate");
   }
   for (const f of files as File[]) {

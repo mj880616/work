@@ -93,8 +93,7 @@ export function createOcrHandler(
       const value = result.data as Note;
       if (
         value.id !== id || value.workspace_id !== workspace ||
-        !stamp(value.updated_at) || !Array.isArray(value.attachments) ||
-        value.attachments.length > 20
+        !stamp(value.updated_at) || !Array.isArray(value.attachments)
       ) throw new OcrError("OCR_NOTE_INVALID", 409);
       return value;
     }

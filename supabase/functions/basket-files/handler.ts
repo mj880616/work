@@ -2,7 +2,7 @@ import { isDelegatedToken } from "../_shared/delegated-token-guard.mjs";
 import { createDriveUpload, UploadError } from "../_shared/drive-upload.ts";
 import type { UploadAdmin, UploadLog } from "../_shared/drive-upload.ts";
 import {createOcrHandler, NOTE_FILES_FOLDER} from "./ocr.ts";
-import { attachmentFolder, MAX_ATTACHMENTS, validateFiles } from "./attach-common.ts";
+import { attachmentFolder, validateFiles } from "./attach-common.ts";
 import { createMcpAttachHandler } from "./mcp-attach.ts";
 import type { McpAttachEnv } from "./mcp-attach.ts";
 import { createNoteDeleteHandler } from "./note-delete.ts";
@@ -11,6 +11,7 @@ import { createPhotoPruneHandler } from "./photo-prune.ts";
 import { readMultipartForm } from "../_shared/multipart.ts";
 import type {OcrUser} from "./ocr.ts";
 
+const ATTACHMENT_GUARD_MAX = 4000;
 const cors = {
   "Access-Control-Allow-Headers":
     "authorization, x-client-info, apikey, content-type",
@@ -188,9 +189,6 @@ export function createBasketHandler(
           noteKind = "note";
         }
       }
-      if (previous.length + files.length > MAX_ATTACHMENTS) {
-        throw new UploadError(400, "too_many_attachments", "validate");
-      }
       const seen = new Set(previous.map((a) => a.drive_file_id));
       if (seen.size !== previous.length) {
         throw new UploadError(409, "duplicate_attachment", "validate");
@@ -224,15 +222,18 @@ export function createBasketHandler(
       // 올리는 사이 노트가 휴지통으로 갔다면(deleted_at) 저장하지 않는다(note_changed). 칸이 없을 때(42703)만 거르기 없이 다시 시도한다.
       const saveExisting = async () => {
         const run = (live: boolean) => {
-          const query = admin.from("app_notes").update({
+          let query = admin.from("app_notes").update({
             attachments,
             updated_at: new Date().toISOString(),
           })
             .eq("id", noteId!).eq("workspace_id", member.workspace_id).eq(
               "updated_at",
               updatedAt,
-            )
-            .eq("attachments", JSON.stringify(previous));
+            );
+          // 첨부 목록이 그대로일 때만 저장하는 두 번째 보호선. 목록 전체가 요청 주소에 실리므로 첨부가 아주 많은 노트(상한이 없어짐)에서는
+          // 주소가 너무 길어져 저장이 막힌다 — 그 경우만 위 updated_at 비교(노트가 바뀌면 달라짐)와 휴지통 확인으로 지킨다.
+          const guard = JSON.stringify(previous);
+          if (guard.length <= ATTACHMENT_GUARD_MAX) query = query.eq("attachments", guard);
           return (live ? query.is("deleted_at", null) : query).select("id")
             .maybeSingle();
         };
