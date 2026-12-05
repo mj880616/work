@@ -24,7 +24,8 @@ const pick = async (page, name) => {
   await edPress(page, '정렬 선택');
   await page.getByRole('group', {name: '정렬', exact: true}).getByRole('button', {name: `${name} 정렬`}).click();
 };
-const tool = page => page.locator('.ed-tools').getByRole('button', {name: '정렬 선택', exact: true});
+// 정렬 단추는 [문단▾] 묶음 안에 있어 닫혀 있으면 안 보인다: 글자만 읽으므로 숨은 단추도 찾는다.
+const tool = page => page.locator('.ed-bar').first().getByRole('button', {name: '정렬 선택', exact: true, includeHidden: true}).first();
 
 for (const [name, viewport] of [['PC 1280', {width: 1280, height: 800}], ['폴드 884', {width: 884, height: 800}], ['폰 412', {width: 412, height: 800}]]) {
   test.describe(name, () => {
