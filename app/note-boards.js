@@ -78,7 +78,9 @@ export function createNoteBoards({esc, rt, links = null, wide, bar, side, notes,
     boardOpen = openFolderIds(bfolders, boards, current);
     rerender();
   }
-  void load();
+  // 보드 표는 보드 보기를 처음 그릴 때 읽는다(노트 목록 화면을 열 때마다 읽지 않음).
+  let started = false;
+  const ensure = () => { if (started) return; started = true; void load(); };
   window.addEventListener('kptu:view-prefs-ready', () => {
     if (chosen || !loaded) return;
     if (legacy) boards = legacyRows();
@@ -180,7 +182,7 @@ export function createNoteBoards({esc, rt, links = null, wide, bar, side, notes,
     nhost.innerHTML = ftBoxHtml({head:'노트 목록', body:html || emptyHtml('노트 없음'), label:'붙일 노트', attrs:{'data-nbb-list':''}});
   }
   function paintDrawer() { if (drawer) drawer.body.innerHTML = boardBoxHtml({head:false}); }
-  function paint() { paintBar(); paintSide(); paintDrawer(); }
+  function paint() { ensure(); paintBar(); paintSide(); paintDrawer(); }
 
   // 판에 그릴 값(basket-notes.js paintBoard가 note-board.js에 넘긴다).
   function boardView() {
@@ -652,6 +654,6 @@ export function createNoteBoards({esc, rt, links = null, wide, bar, side, notes,
     paint, boardView, attach, attachSized, detach, restore, move, relabel, autosize, isSized, openPicker, loading:() => !loaded,
     current:() => current, isNamed:named, name:boardName,
     bgOf, setBg, bgSwatchesHtml,
-    reset() { closeMenu(); picker?.close(); closeDrawer(); openSet = new Set(); boardOpen = new Set(); boxOpen = true; chosen = false; loaded = false; boards = []; bfolders = []; current = null; void load(); },
+    reset() { closeMenu(); picker?.close(); closeDrawer(); openSet = new Set(); boardOpen = new Set(); boxOpen = true; chosen = false; loaded = false; boards = []; bfolders = []; current = null; if (started) void load(); },
   };
 }
