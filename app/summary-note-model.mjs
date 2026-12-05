@@ -91,15 +91,19 @@ export function sourceLine(note) {
   if (!meta?.doc) return null;
   return {doc: meta.doc, name: meta.name || '', text: meta.name ? `원자료: ${meta.name}` : '원자료'};
 }
-// 줄의 최종 모양. gone: 원자료가 지워졌는지(true/false, 아직 모르면 null → 'open'으로 그리되 부르는 쪽이 확인 끝날 때까지 가린다).
-// kind: 'open'(이름 + [열기]) · 'gone'(원자료를 찾을 수 없어요) · 'none'(연결 없음 안내). 요약 노트가 아니면 null.
+// 칩 이름: 원자료 이름 사본이 없으면 '원자료'.
+export const SOURCE_CHIP_FALLBACK = '원자료';
+// 칩 자리의 최종 모양(SUMMARY-원자료칩). gone: 원자료가 지워졌는지(true/false, 아직 모르면 null → 'open'으로 그리되 부르는 쪽이 확인 끝날 때까지 가린다).
+// kind: 'open'(파일 아이콘 + 이름 칩) · 'gone'(점선 칩 '원자료를 찾을 수 없어요') · 'none'(연결 없음 안내 글, 칩 없음). 요약 노트가 아니면 null.
+// chips: 칩 목록(원자료가 여러 개여도 나란히 그리도록 목록 모양. 지금 노트 연결 값은 자료 하나라 한 개). 'none'은 빈 목록.
 export function sourceSlot(note, gone = null) {
   const meta = summaryOf(note);
   if (!meta) return null;
   const line = sourceLine(note);
-  if (!line) return {kind: 'none', text: SUMMARY_UNLINKED, doc: ''};
-  if (gone === true) return {kind: 'gone', text: SUMMARY_NO_SOURCE, doc: line.doc};
-  return {kind: 'open', text: line.text, doc: line.doc};
+  if (!line) return {kind: 'none', text: SUMMARY_UNLINKED, doc: '', chips: []};
+  const chips = [{doc: line.doc, name: line.name || SOURCE_CHIP_FALLBACK}];
+  if (gone === true) return {kind: 'gone', text: SUMMARY_NO_SOURCE, doc: line.doc, chips};
+  return {kind: 'open', text: line.text, doc: line.doc, chips};
 }
 
 // 밑줄의 [원문에서 보기](종류 brief)가 그 자료를 가리키는 요약 노트를 못 찾았을 때 알림 한 줄(밑줄은 그대로 남는다).
