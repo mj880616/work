@@ -43,7 +43,7 @@ for (const [name, viewport] of [['PC 1280', {width: 1280, height: 800}], ['폴�
         if (align === 'left') { expect(p.left).toBeLessThan(40); expect(p.right).toBeGreaterThan(p.box / 3); }
         if (align === 'right') { expect(p.right).toBeLessThan(40); expect(p.left).toBeGreaterThan(p.box / 3); }
         if (align === 'center') expect(Math.abs(p.left - p.right)).toBeLessThan(3);
-        expect(await page.evaluate(() => window.renderOut())).toContain(`ed-photo ed-${align}`);
+        expect(await page.evaluate(() => window.renderOut())).toMatch(new RegExp(`class="ed-photo[^"]*\\bed-${align}\\b`));
       }
       // 왼쪽으로 저장해 다시 열기
       await pick(page, '왼쪽');
@@ -57,7 +57,7 @@ for (const [name, viewport] of [['PC 1280', {width: 1280, height: 800}], ['폴�
 
     test('정렬 값 없는 옛 사진은 읽는 쪽도 가운데로 그려진다', async ({page}) => {
       await open(page, docOf(img()));
-      expect(await page.evaluate(() => window.renderOut())).toContain('ed-photo ed-center');
+      expect(await page.evaluate(() => window.renderOut())).toMatch(/class="ed-photo[^"]*\bed-center\b/);
       await page.locator('.ed-input .ed-photo').click();
       await expect(tool(page)).toHaveText(/가운데 ▾$/);
     });
