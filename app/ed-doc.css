@@ -319,3 +319,16 @@
 .ed-slash .ed-slash-hint{margin-left:auto;padding-left:16px;font-size:var(--ds-text-meta,12px);color:var(--kptu-muted);font-family:ui-monospace,monospace}
 .ed-slash .ed-slash-group{padding:6px 12px 2px;font-size:var(--ds-text-meta,12px);color:var(--kptu-muted)}
 .ed-slash .ed-slash-help{padding:6px 12px;border-top:var(--ds-line-width,1px) solid var(--ds-line,var(--kptu-border));font-size:var(--ds-text-meta,12px);color:var(--kptu-muted)}
+/* NOTE-노트편집기PC ②(2026-12-01 사용자 승인 "A 좋음"): 서식 창 — 고른 글 바로 위에 뜨는 작은 한 줄. 테두리 없는 단추, 묶음 사이 얇은 세로선. */
+.ed-fmtpop{position:fixed;z-index:41;display:flex;align-items:center;gap:2px;padding:3px;border:var(--ds-line-width,1px) solid var(--kptu-border-strong);border-radius:var(--ds-radius-control,8px);background:var(--kptu-surface);box-shadow:var(--kptu-shadow-float);box-sizing:border-box}
+.ed-fmtpop[hidden]{display:none}
+.ed-fmtpop .ed-fmt{display:inline-flex;align-items:center;justify-content:center;min-width:var(--ds-compact-height-sm,28px);height:var(--ds-compact-height-sm,28px);padding:0 6px;border:0;border-radius:var(--ds-radius-control,6px);background:transparent;color:var(--kptu-ink);font-size:var(--ds-text-meta,12px);white-space:nowrap;cursor:pointer}
+.ed-fmtpop .ed-fmt:hover,.ed-fmtpop .ed-fmt:focus-visible{background:var(--kptu-surface-subtle)}
+.ed-fmtpop .ed-fmt:focus-visible{outline:2px solid var(--kptu-info);outline-offset:-2px}
+.ed-fmtpop .ed-fmt[aria-pressed="true"]{background:var(--kptu-primary-soft)}
+.ed-fmtpop .ed-fmt-strong{font-weight:var(--ds-weight-strong,600);font-size:var(--ds-text-row,13px)}
+.ed-fmtpop .ed-fmt-em{font-style:italic;font-size:var(--ds-text-row,13px)}
+.ed-fmtpop .ed-fmt-underline{text-decoration:underline;font-size:var(--ds-text-row,13px)}
+.ed-fmtpop .ed-fmt-strike{text-decoration:line-through;font-size:var(--ds-text-row,13px)}
+.ed-fmtpop .ed-fmt-swatch .ed-hl,.ed-fmtpop .ed-fmt-swatch .ed-c{padding:0 5px;border-radius:3px;font-size:var(--ds-text-row,13px)}
+.ed-fmtpop-sep{align-self:stretch;width:var(--ds-line-width,1px);margin:4px 3px;background:var(--ds-line,var(--kptu-border))}
