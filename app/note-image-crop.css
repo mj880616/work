@@ -5,11 +5,11 @@
 .ncrop-clip { position: absolute; inset: 0; overflow: hidden; border-radius: 4px; }
 .ncrop-stage[hidden] { display: none; }
 .ncrop-view { display: block; background: var(--kptu-surface-subtle); }
-.ncrop-dim { position: absolute; pointer-events: none; box-shadow: 0 0 0 9999px color-mix(in srgb, #000 45%, transparent); }
+.ncrop-dim { position: absolute; pointer-events: none; box-shadow: 0 0 0 9999px color-mix(in srgb, var(--kptu-ink) 45%, transparent); }
 .ncrop-box { position: absolute; outline: 2px solid var(--kptu-primary); cursor: move; touch-action: none; }
 .ncrop-box.is-drag { cursor: grabbing; }
 .ncrop-box:focus-visible { outline: 3px solid var(--kptu-primary); outline-offset: 1px; }
-.ncrop-h { position: absolute; width: 22px; height: 22px; margin: -11px 0 0 -11px; padding: 0; border-radius: 4px; border: 2px solid var(--kptu-primary);
+.ncrop-h { position: absolute; width: 22px; height: 22px; margin: -11px 0 0 -11px; padding: 0; border-radius: 4px; border: 2px solid var(--kptu-primary); box-sizing: border-box;
   background: color-mix(in srgb, var(--kptu-surface) 80%, transparent); touch-action: none; }
 .ncrop-h:focus-visible { outline: 3px solid var(--kptu-primary); outline-offset: 2px; }
 .ncrop-h-nw { left: 0; top: 0; cursor: nwse-resize; } .ncrop-h-n { left: 50%; top: 0; cursor: ns-resize; } .ncrop-h-ne { left: 100%; top: 0; cursor: nesw-resize; }
@@ -19,8 +19,6 @@
 .ncrop-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 8px; }
 .ncrop-bar[hidden] { display: none; }
 .ncrop-ratios { display: inline-flex; flex-wrap: wrap; gap: 4px; }
-.ncrop-ratio { min-height: 28px; padding: 0 10px; border: 1px solid var(--kptu-border); border-radius: 6px; background: transparent; font-size: var(--ds-text-meta, 13px); color: inherit; }
-.ncrop-ratio[aria-pressed="true"] { border-color: var(--kptu-primary); background: color-mix(in srgb, var(--kptu-primary) 12%, transparent); }
 .ncrop-size { margin-left: auto; font-size: var(--ds-text-meta, 13px); color: var(--kptu-muted); font-variant-numeric: tabular-nums; }
 /* 폰: 전체 화면 */
 @media (max-width: 760px) {

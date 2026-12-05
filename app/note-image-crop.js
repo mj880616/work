@@ -61,7 +61,7 @@ export async function openImageCrop({load, commit, trigger = document.activeElem
     const size = outputSize(rect);
     const out = document.createElement('canvas'); out.width = size.width; out.height = size.height;
     const g = out.getContext('2d');
-    g.fillStyle = '#fff'; g.fillRect(0, 0, size.width, size.height); // 투명 PNG는 흰 바탕으로
+    g.fillStyle = 'white'; g.fillRect(0, 0, size.width, size.height); // 투명 PNG는 흰 바탕으로
     g.drawImage(source, rect.x, rect.y, rect.w, rect.h, 0, 0, size.width, size.height);
     const blob = await withTimeout(toBlob(out, 'image/jpeg', JPEG_QUALITY), MAKE_MS, 'make');
     out.width = out.height = 0;
@@ -72,9 +72,9 @@ export async function openImageCrop({load, commit, trigger = document.activeElem
     foot: '틀의 모서리·변을 끌어 크기를, 안쪽을 끌어 위치를 정해요. 원본 사진은 그대로 남아요.',
     fill(body) {
       body.innerHTML = `<div class="ncrop-wrap"><div class="ncrop-stage" data-ncrop-stage hidden><div class="ncrop-clip" aria-hidden="true"><canvas class="ncrop-view"></canvas><i class="ncrop-dim" data-ncrop-dim></i></div>
-<div class="ncrop-box" data-ncrop-box tabindex="0" role="group">${HANDLES.map(h => `<button type="button" class="ncrop-h ncrop-h-${h}" data-ncrop-h="${h}" aria-label="${HANDLE_NAME[h]} 손잡이 (화살표 키로 크기 바꾸기)"></button>`).join('')}</div></div>
+<div class="ncrop-box" data-ncrop-box tabindex="0" role="group">${HANDLES.map(h => `<span class="ncrop-h ncrop-h-${h}" data-ncrop-h="${h}" role="button" tabindex="0" aria-label="${HANDLE_NAME[h]} 손잡이 (화살표 키로 크기 바꾸기)"></span>`).join('')}</div></div>
 <div class="ncrop-wait" data-ncrop-wait></div></div>
-<div class="ncrop-bar" data-ncrop-bar hidden><span class="ncrop-ratios" role="group" aria-label="비율">${RATIOS.map(r => `<button type="button" class="ncrop-ratio" data-ncrop-ratio="${r.key}" aria-pressed="${r.key === 'free'}">${r.text}</button>`).join('')}</span><span class="ncrop-size" data-ncrop-size aria-live="off"></span></div>`;
+<div class="ncrop-bar" data-ncrop-bar hidden><span class="ncrop-ratios" role="group" aria-label="비율">${RATIOS.map(r => `<button type="button" class="ds-chip" data-ncrop-ratio="${r.key}" aria-pressed="${r.key === 'free'}">${r.text}</button>`).join('')}</span><span class="ncrop-size" data-ncrop-size aria-live="off"></span></div>`;
       stage = body.querySelector('[data-ncrop-stage]'); view = stage.querySelector('canvas'); dim = stage.querySelector('[data-ncrop-dim]'); box = stage.querySelector('[data-ncrop-box]');
       ratioBar = body.querySelector('[data-ncrop-bar]'); hint = body.querySelector('[data-ncrop-size]');
       return null;
@@ -161,7 +161,7 @@ export async function openImageCrop({load, commit, trigger = document.activeElem
       const address = await withTimeout(Promise.resolve(load()), LOAD_MS, 'load');
       if (!address) throw new Error('load');
       source = await withTimeout(decode(address), LOAD_MS, 'load');
-    } catch { if (!done) failLoad('사진을 불러오지 못했어요. 닫고 다시 눌러 주세요.'); return; }
+    } catch { if (!done) failLoad('자를 사진을 읽지 못했어요. 닫고 다시 눌러 주세요.'); return; }
     if (done) { source.width = source.height = 0; return; }
     W = source.width; H = source.height; rect = fullRect(W, H);
     wait()?.remove(); stage.hidden = false; ratioBar.hidden = false; if (applyBtn) applyBtn.disabled = false;
