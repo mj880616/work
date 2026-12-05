@@ -3335,6 +3335,58 @@ for(const width of [390,884,1440])test(`[주간 정리] 2. 1) 사업요약(전�
  expect(f.errors.filter(e=>!/400/.test(e))).toEqual([]);
 });
 
+// BIZ-표밀림(명진 12/5 "주간보고 사업요약표 하나씩 밀렸다가 제대로 뜸"): 양식(지난주 확정본)이 열리기 전에 표를 먼저 그리면 칸 내용이 '사업영역 | 세부 과제'로 보였다가
+// 양식이 열린 뒤 '양식 묶음 | 사업영역'으로 한 칸씩 밀려 바뀌었다. 이제 양식을 아는 뒤(있음·없음 모두)에만 표 구조를 그려, 처음 그린 구조가 끝까지 같다. 이름·글은 합성 값.
+const watchSummaryShapes=page=>page.addInitScript(()=>{
+ window.__shapes=[];
+ const snap=()=>{
+  const t=document.querySelector('#journalRoot [data-weekly-flow-cells="summary"] [data-biz-summary-box] table.biz-sum-table');if(!t)return;
+  const k=JSON.stringify({grouped:t.hasAttribute('data-bp-grouped'),cols:[...t.querySelectorAll('thead th')].length,rows:[...t.querySelectorAll('tbody tr')].map(tr=>[...tr.children].slice(0,2).map(c=>c.textContent.trim()).join('|'))});
+  if(window.__shapes.at(-1)!==k)window.__shapes.push(k);
+ };
+ new MutationObserver(snap).observe(document,{subtree:true,childList:true,characterData:true});
+});
+for(const width of [412,884,1280])test(`[주간 정리] 2. 1) 사업요약표: 양식이 있으면 처음 그린 구조(양식 묶음 | 사업영역)가 끝까지 같고 칸이 밀리지 않는다 ${width}`,async({page})=>{
+ test.setTimeout(90000); // 한 화면을 두 번 여는 시험(첫 열기 + 다시 열기) — 주 넘기기 6번이 두 번이라 기본 30초보다 길다
+ const team={summary:[{area:['가상 묶음'],rows:[{task:['사업영역 가'],progress:['- 지난 글'],owner:['가상 담당']},{task:['가상 빈 자리'],progress:[],owner:['가상 담당']},{task:['남의 칸'],progress:['- 남의 글'],owner:['다른 담당']}]}]};
+ await watchSummaryShapes(page);
+ const f=await weekLinesFixture(page,{width,hwpx:true,team});
+ await page.route(u=>u.origin===SB&&u.pathname==='/rest/v1/app_report_line_marks',r=>r.request().method()==='GET'?r.fulfill({json:[]}):r.fulfill({status:405,json:{}}));
+ await page.route(u=>u.origin===SB&&u.pathname==='/rest/v1/app_report_snapshots',r=>r.request().method()==='GET'?r.fulfill({json:[]}):r.fulfill({status:405,json:{}}));
+ const now=(id,space,week,body)=>({id,workspace_id:'w',space_id:space,week_start:week,body,owner_text:'',updated_at:'2026-11-10T00:00:00Z'});
+ await installBusinessNowServer(page,{now:[now('n1','wa1','2026-11-09','가상 가-1 상황'),now('n2','wa2','2026-11-16','가상 가-2 상황'),now('n3','wb1','2026-11-16','가상 나-1 상황')]});
+ await openJournal(page,width);await openWeekly(page);
+ for(let i=0;i<6;i++)await page.locator('#journalRoot [data-journal-next]').click();
+ const box=page.locator('#journalRoot [data-weekly-flow-cells="summary"] [data-biz-summary-box]');
+ await expect(box.locator('table[data-bp-grouped] tbody tr')).toHaveCount(2);
+ await page.waitForTimeout(1200);
+ const shapes=(await page.evaluate(()=>window.__shapes)).map(x=>JSON.parse(x));
+ expect(shapes.length).toBeGreaterThan(0);
+ for(const sh of shapes){expect(sh.grouped).toBe(true);expect(sh.cols).toBe(4);expect(sh.rows[0]).toMatch(/^가상 묶음\|사업영역 가/)}
+ // 새로 고침 뒤에도 같은 구조(처음 그림부터).
+ await openJournal(page,width);await openWeekly(page);
+ for(let i=0;i<6;i++)await page.locator('#journalRoot [data-journal-next]').click();
+ await expect(box.locator('table[data-bp-grouped] tbody tr')).toHaveCount(2);
+ expect((await page.evaluate(()=>window.__shapes)).map(x=>JSON.parse(x)).every(sh=>sh.grouped&&sh.cols===4)).toBe(true);
+ expect(f.errors.filter(e=>!/400/.test(e))).toEqual([]);
+});
+for(const width of [412,884,1280])test(`[주간 정리] 2. 1) 사업요약표: 양식이 없으면 처음부터 지금 모양(사업영역 | 세부 과제)만 그리고 바뀌지 않는다 ${width}`,async({page})=>{
+ await watchSummaryShapes(page);
+ const f=await weekLinesFixture(page,{width});
+ await page.route(u=>u.origin===SB&&u.pathname==='/rest/v1/app_report_line_marks',r=>r.request().method()==='GET'?r.fulfill({json:[]}):r.fulfill({status:405,json:{}}));
+ await page.route(u=>u.origin===SB&&u.pathname==='/rest/v1/app_report_snapshots',r=>r.request().method()==='GET'?r.fulfill({json:[]}):r.fulfill({status:405,json:{}}));
+ await installBusinessNowServer(page,{now:[]});
+ await openJournal(page,width);await openWeekly(page);
+ for(let i=0;i<6;i++)await page.locator('#journalRoot [data-journal-next]').click();
+ const box=page.locator('#journalRoot [data-weekly-flow-cells="summary"] [data-biz-summary-box]');
+ await expect(box.locator('table.biz-sum-table tbody tr').first()).toBeVisible({timeout:15000});
+ await page.waitForTimeout(1200);
+ const shapes=(await page.evaluate(()=>window.__shapes)).map(x=>JSON.parse(x));
+ expect(shapes.length).toBeGreaterThan(0);
+ for(const sh of shapes){expect(sh.grouped).toBe(false);expect(sh.cols).toBe(4)}
+ expect(f.errors.filter(e=>!/400/.test(e))).toEqual([]);
+});
+
 // WEEKLY-사업영역묶음 ①·①-b(시안 docs/design/mockups/weekly-tidy.html ②): 팀 양식은 첫 칸 = 묶음, 둘째 칸 = 내 사업영역. 한글 파일은 양식 둘째 칸 이름으로 내 줄을 찾아
 // 그 칸을 채우고(세부 과제는 '◦ 이름' + 줄), 표 끝에 새 줄을 만들지 않는다. 양식에 없는 사업영역만 확정 줄 아래 한 줄에서 칸을 한 번 골라 그 주 draft(서버)에 저장. 이름·글은 합성 값.
 for(const width of [412,1280])test(`[주간 정리] 2. 1) 한글 파일: 양식 둘째 칸으로 내 줄 찾기, 양식에 없는 사업영역은 칸 한 번 고르기 ${width}`,async({page})=>{

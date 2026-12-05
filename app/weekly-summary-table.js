@@ -156,6 +156,9 @@ async function paint(){
   const run=++state.run;state.editing=null;
   try{
     const [{placeRecords},{meetingLine},sheet,kinds,store]=await Promise.all([import('./journal-weekly.js'),import('./journal-data.js'),import('./report-places-sheet.js'),import('./journal-meeting-kinds.js'),import('./weekly-draft-store.js')]);
+    // 양식 묶음(첫 칸 = 양식 자리)을 아직 모르면(groups() === undefined) 표 구조를 그리지 않는다 — 모르는 채 그리면 칸 내용이 '사업영역 | 세부 과제'로 먼저 보였다가
+    // 양식이 열린 뒤 '양식 묶음 | 사업영역'으로 한 칸씩 밀려 바뀐다. null = 양식 없음(확정), Map = 묶음. 알게 되면 화면이 알려 다시 그린다(표 모양 자리 그대로 둠).
+    if(compact&&typeof state.groups==='function'&&state.groups()===undefined){state.view=null;state.dirty=true;return}
     const kit=await nowKit();
     // 줄 목록(사업영역 나무)이 준비되기 전에는 표 구조를 그리지 않는다 — 없이 그리면 사업영역·세부 과제 칸이 어긋난 옛 모양이 먼저 보이고(주간 보고),
     // 못 읽은 채 고정된다(사업 탭). 화면이 이미 읽은 나무를 넘겨주면 그것(홈·업무일지 — 따로 읽지 않음, 아직 없으면 표 모양 자리를 두고 오면 다시 그림),
