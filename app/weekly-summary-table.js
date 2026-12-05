@@ -58,8 +58,8 @@ function ensureBox(el){
   // 기억한 접힘은 서버 화면 기억(view_prefs)이 늦게 오면 그때 다시 맞춘다(손으로 고른 것이 없을 때만 바뀜). 펼쳐지면 그때 그린다.
   if(!compact)window.addEventListener('kptu:view-prefs-ready',()=>{if(!state||state.none)return;applyFold(state.from);if(isOpen()&&(state.dirty||!state.view)&&state.seen){state.dirty=false;void paint()}});
   // 사업영역·세부 과제가 다른 화면(주간 보고·사업영역 관리 창)에서 더해지거나 바뀌면(공용 목록 kptu:project-catalog-updated) 사업 보고 칸의 줄도 같은 목록으로 다시 맞춘다.
-  // 큰 칸은 연결할 곳 목록을 스스로 읽으므로(홈 작은 상자는 화면이 읽은 나무를 받음 — mount가 맞춤) 기억해 둔 목록을 버리고 다시 읽는다. 접혀 있거나 쓰는 중이면 다음에 펼칠 때·붙일 때 읽는다.
-  if(!compact)window.addEventListener('kptu:project-catalog-updated',()=>{if(!state||state.none||!state.view||state.tree)return;state.freshPlaces=true;state.dirty=true;if(state.editing||!box?.isConnected||!isOpen()){state.stale=true;return}state.dirty=false;void paint()});
+  // 큰 칸은 줄 목록(사업영역 나무)을 공용 목록에서 스스로 읽으므로(홈·업무일지 작은 상자는 화면이 읽은 나무를 받음 — mount가 맞춤) 다시 읽는다. 접혀 있거나 쓰는 중이면 다음에 펼칠 때·붙일 때 읽고, 그리는 중이면 끝난 뒤 한 번 더 읽는다.
+  if(!compact)window.addEventListener('kptu:project-catalog-updated',()=>{if(!state||state.none||state.tree)return;state.dirty=true;state.again=true;if(state.editing||!box?.isConnected||!isOpen()){state.stale=true;return}if(!state.view)return;state.dirty=false;state.again=false;void paint()}); // 아직 그리는 중이면(view 없음) 끝난 뒤 한 번 더 읽는다(paint 끝)
   // 큰 칸(사업 보고)의 안은 mount가 사업영역 수를 보고 그린다(drawNone 또는 drawPaper) — 여기서 표 모양을 미리 그리지 않는다(BIZ-빈표잠깐보임다시).
   if(compact)box.innerHTML='<div class="biz-paper biz-week-paper biz-paper-compact" data-bp-paper>'+skeletonHtml()+'</div><p class="status biz-week-status" data-bp-status role="status" aria-live="polite"></p>';
   box.addEventListener('click',onClick);
@@ -92,7 +92,7 @@ function drawNone(){
 function drawPaper(){
   if(box.dataset.bpBody==='paper')return;
   box.querySelector('[data-bw-body]').innerHTML=weekBodyHtml(JOURNAL_FOOT);box.dataset.bpBody='paper';delete box.dataset.bpReady;
-  if(state){if(state.none)state.freshPlaces=true;state.none=false;state.view=null;state.dirty=true} // 안내 → 표: 막 만든 사업영역이 표에 오게 연결할 곳 기억을 한 번 새로 읽는다
+  if(state){state.none=false;state.view=null;state.dirty=true} // 안내 → 표: 막 만든 사업영역이 표에 오도록 줄 목록을 다시 읽는다
 }
 function say(text){const el=$in('[data-bp-status]');if(el)el.textContent=text||''}
 
@@ -157,9 +157,15 @@ async function paint(){
   try{
     const [{placeRecords},{meetingLine},sheet,kinds,store]=await Promise.all([import('./journal-weekly.js'),import('./journal-data.js'),import('./report-places-sheet.js'),import('./journal-meeting-kinds.js'),import('./weekly-draft-store.js')]);
     const kit=await nowKit();
-    if(state.freshPlaces){state.freshPlaces=false;sheet.forgetReportPlaces()}
-    // 사업 나무: 화면이 이미 읽은 나무를 넘겨주면 그것(홈 — 따로 읽지 않음), 아니면 사업 보고의 연결할 곳 읽기.
-    const places=state.tree?{projects:state.treeSeen||null}:await sheet.loadReportPlaces().catch(()=>null);
+    // 줄 목록(사업영역 나무)이 준비되기 전에는 표 구조를 그리지 않는다 — 없이 그리면 사업영역·세부 과제 칸이 어긋난 옛 모양이 먼저 보이고(주간 보고),
+    // 못 읽은 채 고정된다(사업 탭). 화면이 이미 읽은 나무를 넘겨주면 그것(홈·업무일지 — 따로 읽지 않음, 아직 없으면 표 모양 자리를 두고 오면 다시 그림),
+    // 아니면 공용 목록에서 바로 읽는다(기억해 둔 목록 없음).
+    state.again=false;
+    const tree=state.tree?state.treeSeen:await sheet.loadReportTree().catch(()=>false);
+    if(!state||run!==state.run)return;
+    if(tree===false){state.view=null;state.dirty=true;state.done={run,from,now:'error'};paper.innerHTML=`<p class="journal-muted">${esc(word('사업영역 목록을 불러오지 못했어요.'))}</p>`;box.dataset.bpReady='';return}
+    if(!tree){state.view=null;state.dirty=true;return}
+    const places={projects:tree};
     // 늘 빼는 회의 종류·'빼기' 단어(내 프로필 목록, 못 읽으면 아무것도 빼지 않음 — reportsMeeting). 주간 정리와 같은 한 곳.
     const read=await kinds.readKinds().catch(()=>({status:'unknown'}));
     const hidden=read?.status==='ok'?read.list:null;
@@ -193,6 +199,7 @@ async function paint(){
     state.draft=draft;state.editable=editable;state.store=store;state.now=now;state.kit=kit;
     state.done={run,from,now:fresh?nowStatus:''}; // 한글 파일(fileRows)이 '그 주를 다 그렸나'를 본다
     renderPaper();say(note);
+    if(state.again){state.again=false;state.dirty=false;void paint()} // 그리는 동안 목록이 바뀌었으면(신호) 한 번 더 읽는다
   }catch(err){if(state&&run===state.run){state.done={run,from,now:'error'};paper.innerHTML=`<p class="journal-muted">${esc(err?.message||'미리보기를 만들지 못했어요.')}</p>`;box.dataset.bpReady=''}}
 }
 function renderPaper(){
