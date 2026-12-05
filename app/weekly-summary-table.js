@@ -67,18 +67,24 @@ function ensureBox(el){
   box.addEventListener('change',e=>{const p=e.target.closest?.('[data-bp-into-pick]');if(p){if(p.value)void layoutAct(p.dataset.bpIntoPick,{into:p.value},p);return}});
   // WEEKLY-화면정돈 ②: 칸 메뉴(우클릭·꾹 누르기)·두 번 누르기·Enter = [수정]. 쓰는 글은 칸을 다시 그려도 남게 상태에 둔다.
   bindCellMenu(box,{cell:'td[data-bp-cell]',skip:'button,summary,a',items:cellMenuItems,run:cellMenuRun});
-  box.addEventListener('dblclick',e=>{const c=e.target.closest?.('td[data-bp-cell]');if(!c||e.target.closest('button,summary,a,[data-bp-field]'))return;startEdit(c.dataset.bpCell,Number(c.dataset.bpRow))});
   box.addEventListener('input',e=>{if(state?.editing&&e.target.matches?.('[data-bp-field]'))state.editing.value=e.target.value});
-  // 글 칸: 진행 = Ctrl+Enter(맥은 ⌘+Enter), 담당 한 줄 칸 = Enter 저장. Esc = 쓰던 칸만 닫기(저장 안 함).
+  // WEEKLY-표칸직접고치기(2026-12-05 사용자 요청): 칸을 한 번 누르면 그 자리에서 바로 고친다(세부 내용 표 칸과 같은 방식).
+  // 글 칸: Enter = 저장(Shift+Enter = 줄바꿈, 한글 조합 중 Enter는 저장하지 않음), 칸을 떠나도 저장, Esc = 쓰던 글을 버리고 닫기.
   box.addEventListener('keydown',e=>{
     const c=e.target.matches?.('td[data-bp-cell]')?e.target:null;
     if(c&&e.key==='Enter'&&!e.isComposing){e.preventDefault();startEdit(c.dataset.bpCell,Number(c.dataset.bpRow));return}
     if(!state?.editing)return;
     const field=e.target.closest?.('[data-bp-field]');if(!field)return;
     if(e.key==='Escape'){e.preventDefault();e.stopPropagation();state.editing=null;renderPaper();return}
-    if(e.key!=='Enter'||e.isComposing)return;
-    if(field.tagName==='TEXTAREA'&&!(e.ctrlKey||e.metaKey))return;
-    e.preventDefault();void saveEdit();
+    if(e.key!=='Enter'||e.isComposing||e.keyCode===229)return;
+    if(field.tagName==='TEXTAREA'&&e.shiftKey)return;
+    e.preventDefault();state.pendingSave=saveEdit().finally(()=>{if(state)state.pendingSave=null});
+  });
+  box.addEventListener('focusout',e=>{
+    if(!state?.editing||state.rendering||!e.target.matches?.('[data-bp-field]'))return;
+    const to=e.relatedTarget;if(to&&box.contains(to)&&to.closest?.('[data-bp-field]'))return;
+    if(state.pendingSave)return;
+    state.pendingSave=saveEdit().finally(()=>{if(state)state.pendingSave=null});
   });
   return box;
 }
@@ -100,8 +106,6 @@ async function onClick(e){
   if(!state)return;
   const areaNew=e.target.closest('[data-bw-area-new]');if(areaNew)return void window.KPTUAreaWindow?.open?.({trigger:areaNew});
   if(e.target.closest('[data-bw-fold],[data-bw-fold-end]')){const next=!isOpen();setBizWeekOpen(next);state.hand=state.auto?next:null;applyFold(state.from);if(next&&(state.dirty||!state.view)){state.dirty=false;void paint()}return}
-  if(e.target.closest('[data-bp-edit-cancel]')){state.editing=null;return renderPaper()}
-  if(e.target.closest('[data-bp-edit-save]'))return saveEdit();
   const recs=e.target.closest('[data-bp-recs]');if(recs)return toggleRecs(recs.dataset.bpRecs);
   // S67-30: 사업영역 줄 ⋯ — 다른 칸 안으로(고르기 칸 열기)·따로 두기·이 칸 빼기, 표 아래 [다시 넣기].
   const lay=e.target.closest('[data-bp-into],[data-bp-apart],[data-bp-hide],[data-bp-show],[data-bp-into-cancel]');
@@ -117,7 +121,12 @@ async function onClick(e){
   const raw=e.target.closest('[data-bp-raw]');if(raw){const r=findRec(raw.dataset.bpRaw);if(!r)return;const mod=await import('./record-raw-view.js');return mod.openRawRecord({text:r.full,day:state.kit.NM.dayText(r.day,r.end_day),line:r.text,trigger:raw})}
   const open=e.target.closest('[data-bp-open]');if(open){const mod=await import('./report-open.js');return mod.openReport(open.dataset.bpOpen)}
   if(e.target.closest('[data-bw-journal]')){const day=state.from;window.KPTURouter?.go?.('weekly',{source:'delegated'});return waitJournal().then(j=>j?.showWeek?.(day))}
-  // 칸 한 번 누르기는 아무 일도 하지 않는다(WEEKLY-화면정돈 ② — 고치기는 칸 메뉴·두 번 누르기·Enter).
+  // 칸 한 번 누르기 = 그 자리에서 바로 고치기(WEEKLY-표칸직접고치기). 칸 안 기록 줄·단추·글을 끌어 고른 때는 아무 일 없음. 앞 칸 저장이 도는 동안이면 끝난 뒤 이 칸을 연다.
+  const cell=e.target.closest('td[data-bp-cell]');
+  if(!cell||e.target.closest('button,summary,a,[data-bp-field]')||String(window.getSelection?.()?.toString()||'').trim())return;
+  if(state.pendingSave)await state.pendingSave;
+  if(!state||state.editing)return;
+  startEdit(cell.dataset.bpCell,Number(cell.dataset.bpRow));
 }
 // 업무일지 부품이 아직 안 불러와졌으면 잠깐(최대 5초) 기다린다.
 async function waitJournal(){for(let i=0;i<50&&!window.KPTUJournal?.showWeek;i++)await new Promise(r=>setTimeout(r,100));return window.KPTUJournal}
@@ -205,7 +214,8 @@ async function paint(){
 function renderPaper(){
   if(!state?.view)return;
   const {placed,records,untagged,all,lineOf}=state.view;
-  $in('[data-bp-paper]').innerHTML=paperHtml(laidOut(placed),records,untagged,all,lineOf);
+  state.rendering=true;
+  try{$in('[data-bp-paper]').innerHTML=paperHtml(laidOut(placed),records,untagged,all,lineOf)}finally{state.rendering=false}
   for(const slot of box.querySelectorAll('[data-bp-more]')){let spec=null;try{spec=JSON.parse(slot.dataset.bpMore)}catch{/* 깨진 자리표는 ⋯ 없이 */}if(spec)slot.replaceWith(rowMore(document,spec));else slot.remove()}
   placeDetail();
   box.dataset.bpReady=''; // 표가 처음 그려짐 — 이제부터 자리 잡기(CSS min-height)를 풀고 표 높이를 따른다
@@ -239,12 +249,11 @@ function cellMenuItems(cell){
   const kind=cell.dataset.bpCell,row=Number(cell.dataset.bpRow),ref=rowRefs()[row];if(!ref)return [];
   const empty=!cellHasText(kind,row);
   const area=cell.closest('tr[data-bp-area]')?.dataset.bpArea;
-  return [{id:'edit',label:'수정'},{id:'clear',label:'비우기',off:empty},
+  return [{id:'clear',label:'비우기',off:empty},
     ...(kind==='progress'&&area&&canLayout()?[{id:'hide',label:'줄 빼기',last:true}]:[])];
 }
 function cellMenuRun(id,cell){
   const kind=cell.dataset.bpCell,row=Number(cell.dataset.bpRow);
-  if(id==='edit')return startEdit(kind,row);
   if(id==='clear'){if(!cellHasText(kind,row)){say('비울 글이 없어요.');return}return clearCell(kind,row,cell)}
   if(id==='hide'){const area=cell.closest('tr[data-bp-area]')?.dataset.bpArea;if(area)return layoutAct(area,{hide:true},cell)}
 }
@@ -275,13 +284,13 @@ function factsHtml(items,records){
   const ones=progress.filter(p=>p.rec?.oneline),rest=progress.filter(p=>!p.rec?.oneline);
   return `${[...ones,...rest].map(lineHtml).join('')}${plans.length?`<p class="biz-cell-plan">→ 이후: ${plans.map(esc).join(' / ')}</p>`:''}`;
 }
-// WEEKLY-화면정돈 ②: 칸 자리 글상자 — 칸 크기 그대로(글 따라 높이 늘어남), 오른쪽 위 글자 '취소' + 작은 [저장]. 안내 줄·칸 고르기·삭제 단추 없음.
+// WEEKLY-화면정돈 ②: 칸 자리 글상자 — 칸 크기 그대로(글 따라 높이 늘어남). 저장·취소 단추 없음(Enter·칸 떠나기 저장, Esc 취소). 안내 줄·칸 고르기·삭제 단추 없음.
 // 쓰던 글(state.editing.value)이 있으면 그것(다시 그려도 그대로).
 function editBox(kind,value,label,max=kind==='owner'?60:2000){
   const v=state?.editing?.value??value;
   const input=kind==='owner'?`<input type="text" maxlength="${max}" value="${esc(v)}" data-bp-field aria-label="${esc(label)}">`
     :`<textarea data-autogrow rows="2" maxlength="${max}" data-bp-field aria-label="${esc(label)}">${esc(v)}</textarea>`;
-  return `<div class="cell-edit"><span class="cell-edit-acts"><button type="button" class="row-act" data-bp-edit-cancel>취소</button><button type="button" class="mini primary" data-bp-edit-save>저장</button></span>${input}</div>`;
+  return `<div class="cell-edit">${input}</div>`;
 }
 function progressCell(ref,row,items,records){
   if(state.now)return nowProgressCell(ref,row,items,records);
@@ -395,8 +404,9 @@ async function saveNowEdit(ed,field,ref){
   const {NM,ND}=state.kit,owner=ed.kind==='owner';
   const v=owner?NM.checkOwner(field.value):NM.checkNowBody(field.value);
   if(!v.ok){field.setAttribute('aria-invalid','true');say(`${owner?'담당':'지금 상황'}은 ${v.max}자까지 쓸 수 있어요.`);return}
+  const cur=NM.nowView(state.now.rows,ref.space,state.from);
+  if((owner?cur.owner:cur.body)===v.value){state.editing=null;renderPaper();return}
   const run=state.run,week=state.from;
-  for(const b of box.querySelectorAll('[data-bp-edit-save],[data-bp-edit-cancel]'))b.disabled=true;
   say('저장 중…');
   try{
     let rows;
@@ -404,7 +414,7 @@ async function saveNowEdit(ed,field,ref){
     try{rows=await ND.writeNow(window.KPTURuntime,{rows:state.now.rows,spaceId:ref.space,week,change:owner?{owner_text:v.value}:{body:v.value}})}finally{if(writing===self)writing=null}
     if(!state||run!==state.run||!state.now)return;
     state.now.rows=rows;state.editing=null;say('저장했어요.');renderPaper();
-  }catch{if(state&&run===state.run){say('저장하지 못했어요. 잠시 뒤 다시 해 주세요.');for(const b of box.querySelectorAll('[data-bp-edit-save],[data-bp-edit-cancel]'))b.disabled=false}}
+  }catch{if(state&&run===state.run){say('저장하지 못했어요. 잠시 뒤 다시 해 주세요.')}}
 }
 // ---- WEEKLY-사업영역묶음 ②(시안 docs/design/mockups/weekly-tidy.html ①): 홈 [주간 정리] 2. 1) 첫 칸 = 내 양식의 자리 ----
 // groups = Map(사업영역 이름 → 양식 첫 칸 이름, journal-hwpx.js areaGroups — 한글 파일과 같은 자리 찾기). 양식이 없으면 null → 지금 모양.
@@ -476,15 +486,14 @@ async function saveAreaCell(ed,field){
 // 칸 글 여러 개를 차례로 쓴다(성공하면 글상자를 닫고 다시 그림). 실패하면 글상자·쓰던 글 그대로.
 async function writeBodies(changed,{close=true}={}){
   const {ND}=state.kit,run=state.run,week=state.from;
-  for(const b of box.querySelectorAll('[data-bp-edit-save],[data-bp-edit-cancel]'))b.disabled=true;
-  say('저장 중…');
+    say('저장 중…');
   writing=self;
   try{
     let rows=state.now.rows;
     for(const x of changed)rows=await ND.writeNow(window.KPTURuntime,{rows,spaceId:x.ref.space,week,change:'owner' in x?{owner_text:x.owner}:{body:x.body}});
     if(!state||run!==state.run||!state.now)return false;
     state.now.rows=rows;if(close)state.editing=null;renderPaper();return true;
-  }catch{if(state&&run===state.run){say('저장하지 못했어요. 잠시 뒤 다시 해 주세요.');for(const b of box.querySelectorAll('[data-bp-edit-save],[data-bp-edit-cancel]'))b.disabled=false}return false}
+  }catch{if(state&&run===state.run){say('저장하지 못했어요. 잠시 뒤 다시 해 주세요.')}return false}
   finally{if(writing===self)writing=null}
 }
 // [비우기]: 칸 하나(묶음 진행 칸이면 그 칸의 모든 줄)를 비운다. 확인 뒤 비우고 [되돌리기]로 원래 글을 다시 쓴다.

@@ -20,6 +20,8 @@ const encode = encodeURIComponent;
 // The database rule (app_weekly_exec_requests_items_check): 30 rows; one-line text; these lengths in characters.
 export const EXEC_MAX_ROWS = 30;
 export const EXEC_LIMITS = Object.freeze({time:40, what:200, place:100, who:200});
+// 글자 수 안내의 주어(칸 이름 + 알맞은 조사 — '은(는)' 같은 괄호 조사를 화면 글에 남기지 않는다).
+const LIMIT_SUBJECT = Object.freeze({time:'시간은', what:'내용은', place:'장소는', who:'참석 요청은'});
 export const EXEC_HEAD = Object.freeze(['일', '시간/내용/장소', '참석 요청']);
 export const CARRIED_TAG = '지난주에서';
 const FIELDS = ['time', 'what', 'place', 'who'];
@@ -100,7 +102,7 @@ export function cleanItem(input, {id = input?.id || newId()} = {}) {
     const raw = String(input?.[key] ?? '');
     if (CONTROL.test(raw.replace(/[\t\r\n]/g, ' '))) fail('쓸 수 없는 글자가 들어 있어요.', key);
     const value = one(raw);
-    if ([...value].length > EXEC_LIMITS[key]) fail(`${({time:'시간', what:'내용', place:'장소', who:'참석 요청'})[key]}은(는) ${EXEC_LIMITS[key]}자까지 쓸 수 있어요.`, key);
+    if ([...value].length > EXEC_LIMITS[key]) fail(`${LIMIT_SUBJECT[key]} ${EXEC_LIMITS[key]}자까지 쓸 수 있어요.`, key);
     out[key] = value;
   }
   if (!out.what) fail('내용을 써 주세요.', 'what');

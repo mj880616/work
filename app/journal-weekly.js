@@ -32,7 +32,7 @@ import {colGripHtml} from './weekly-cols.js'; // WEEKLY-조직이름한줄 덧�
 import {annotateCalendar, memoryTitle, idleWeeks, visibleCalendar} from './weekly-schedule-memory.js';
 import {whoList, titleFields, hqFields, hqLines} from './weekly-schedule-rows.mjs';
 import {splitScheduleFields} from './schedule-line-split.mjs';
-import {timeCell} from './time-input.js';
+import {cellField} from './weekly-cell-edit.js'; // WEEKLY-표칸직접고치기: 칸을 눌러 그 자리에서 고침(공용 칸 부품)
 import {scheduleItems, isWeekendLabel} from './weekly-hwpx/schedule.mjs';
 import {formDay, dayParts, dayLabel, whatCell, requestLine, sortItems, EXEC_HEAD, EXEC_LIMITS, EXEC_MAX_ROWS, CARRIED_TAG} from './weekly-exec-requests.js';
 import {placeFiles, fileVerdict, fileItem, applyDocEdit, fileBucket} from './weekly-file-lines.mjs';
@@ -937,9 +937,9 @@ export function execRequestsPart(doc, model, execUi, place = 'weekly') {
   if (r.missing) { const p = el('p', 'journal-muted', word('요청 표 저장 칸이 아직 준비되지 않았어요(서버 적용 전). 한글 파일에는 지난주 확정본에서 날짜가 안 지났고 내 사업장·사업과 관련된 줄만 들어가요.')); p.dataset.journalExecMissing = ''; return [p]; }
   const here = (execUi.where || 'weekly') === place;
   const ui = here ? execUi : {...execUi, editing:null, status:'', error:false, saving:execUi.saving || !!execUi.editing};
-  return execTable(doc, el, r.items, ui);
+  return execTable(doc, el, r.items, ui, place);
 }
-function execTable(doc, el, items, ui) {
+function execTable(doc, el, items, ui, place = 'weekly') {
   const editing = ui.editing ?? null, busy = !!ui.saving;
   const table = el('table', 'journal-weekly-table journal-exec-table'); table.dataset.journalExecTable = ''; table.dataset.wkCols = 'exec';
   const head = el('thead'), hr = el('tr');
@@ -947,21 +947,8 @@ function execTable(doc, el, items, ui) {
   const tools = el('th', 'journal-exec-tools-head'); tools.scope = 'col'; tools.setAttribute('aria-label', '수정'); hr.append(tools);
   head.append(hr); table.append(head);
   const body = el('tbody');
-  for (const item of items) {
-    if (editing === item.id) { body.append(execEditRow(doc, el, ui, item)); continue; }
-    const tr = el('tr'); tr.dataset.journalExecRow = item.id;
-    const th = el('th', 'journal-weekly-area', dayLabel(item)); th.scope = 'row';
-    const what = el('td', 'journal-weekly-what', whatCell(item));
-    if (item.carried) { const tag = el('span', 'journal-exec-carried', CARRIED_TAG); tag.title = '지난주 확정본에서 가져온 줄'; tag.dataset.journalExecCarried = ''; what.append(' ', tag); }
-    const who = el('td', 'journal-exec-who', item.who);
-    const cell = el('td', 'journal-exec-tools');
-    // WEEKLY-화면디자인정리: 줄 끝 작은 ⋯([고치기]·[지우기]). 고치는 중·저장 중에는 그리지 않는다(같은 버튼이 두 곳에 생기지 않게).
-    if (!busy && !editing) cell.append(rowMore(doc, {label:`${dayLabel(item)} ${item.what} 수정·삭제`, data:{journalExecMore:item.id}, items:[
-      {text:'수정', data:{journalExecEdit:item.id}, aria:`${dayLabel(item)} ${item.what} 수정`},
-      {text:'삭제', data:{journalExecDelete:item.id}, aria:`${dayLabel(item)} ${item.what} 삭제`, danger:true}]}));
-    tr.append(th, what, who, cell); body.append(tr);
-  }
-  if (editing === 'new') body.append(execEditRow(doc, el, ui, null));
+  for (const item of items) body.append(execRow(doc, el, item, ui, place));
+  if (editing === 'new') body.append(execRow(doc, el, null, ui, place));
   table.append(body);
   const out = [table];
   if (!items.length && editing !== 'new') { out.push(emptyEl('없음', {attrs: 'data-journal-weekly-empty data-journal-exec-empty'})); }
@@ -977,28 +964,31 @@ function execTable(doc, el, items, ui) {
   out.push(say);
   return out;
 }
-function execEditRow(doc, el, ui, item) {
-  const tr = el('tr', 'journal-exec-edit-row'); tr.dataset.journalExecEditRow = item?.id ?? 'new';
-  const td = el('td'); td.colSpan = 4;
-  const form = el('div', 'journal-exec-form'); form.dataset.journalExecForm = item?.id ?? 'new';
-  const draft = ui.draft ?? {}, key = item?.id ?? 'new';
-  for (const [name, label, type] of EXEC_FIELDS) {
-    const wrap = el('label', `journal-exec-field journal-exec-${name}`); wrap.append(el('span', null, label));
-    // UI-줄입력늘어나기: 내용·참석(긴 글)은 글만큼 늘어나는 공용 칸, 날짜·시간·장소는 한 줄 그대로.
-    const grow = name === 'what' || name === 'who';
-    const input = grow ? lineField(doc) : el('input'); if (!grow) input.type = type; input.value = draft[name] ?? ''; input.dataset.journalExecField = name;
-    input.id = `journalExec-${key}-${name}`;
-    if (type === 'text') { input.maxLength = EXEC_LIMITS[name]; input.autocomplete = 'off'; }
-    if (ui.invalid === name) input.setAttribute('aria-invalid', 'true');
-    if (ui.saving) input.disabled = true;
-    // FORM-시간숫자: 숫자 자판 시간 칸 + 작은 [종일](공용 time-input.js). 지난주에서 가져온 옛 글(예: '10:00~12:00')은 고치지 않으면 그대로 둔다.
-    wrap.append(name === 'time' ? timeCell(input, {label, allDay:true}) : input); form.append(wrap);
+// WEEKLY-표칸직접고치기: 줄 = 날짜 칸(달력) · 시간/내용/장소 한 칸(글) · 참석 요청 칸(글). 눌러서 그 자리에서 고친다(저장·되돌리기는 journal.js 가 칸 change 로 받는다).
+// 새 줄(item null)은 날짜와 내용을 쓰면 저장된다. 칸 모양·키(Enter 저장·Esc 취소)는 공용 cellField 하나.
+function execRow(doc, el, item, ui, place) {
+  const id = item?.id ?? 'new', cur = item ?? ui.draft ?? {};
+  const tr = el('tr'); tr.dataset.journalExecRow = id; if (!item) tr.dataset.journalExecDraft = '';
+  const th = el('th', 'journal-weekly-area'); th.scope = 'row';
+  const mark = (node, field) => { node.dataset.journalExecField = field; node.dataset.journalExecId = id; return node; };
+  const day = mark(el('input', 'wce-date'), 'day'); day.type = 'date'; day.value = cur.day || ''; day.dataset.wceKey = `exec-${place}-${id}-day`; day.id = `wce-exec-${place}-${id}-day`; day.setAttribute('aria-label', '날짜');
+  th.append(day);
+  // 여러 날 줄: 끝 날짜 칸(달력)도 같은 자리에 — 줄 끝 ⋯ [끝 날짜 넣기]로 열고, 비우면 한 날 줄로 돌아간다.
+  if ((cur.until && cur.until !== cur.day) || ui.untilFor === id) {
+    const end = mark(el('input', 'wce-date wce-until'), 'until'); end.type = 'date'; end.value = cur.until || ''; end.min = cur.day || ''; end.dataset.wceKey = `exec-${place}-${id}-until`; end.id = `wce-exec-${place}-${id}-until`; end.setAttribute('aria-label', '끝 날짜(여러 날이면)');
+    th.append(end);
   }
-  const actions = el('div', 'journal-edit-actions save-row');
-  const save = el('button', 'mini primary', '저장'); save.type = 'button'; save.dataset.journalExecSave = key;
-  const cancel = el('button', 'row-act', '취소'); cancel.type = 'button'; cancel.dataset.journalExecCancel = key;
-  actions.append(cancel, save);
-  if (ui.saving) for (const b of actions.children) b.disabled = true;
-  form.append(actions); td.append(form); tr.append(td);
+  const what = el('td', 'journal-weekly-what');
+  what.append(mark(cellField(doc, {value:whatCell(cur), key:`exec-${place}-${id}-what`, label:'시간/내용/장소', placeholder:'시간 / 내용 / 장소', max:EXEC_LIMITS.time + EXEC_LIMITS.what + EXEC_LIMITS.place + 12, cls:'wce-what'}), 'what'));
+  if (item?.carried) { const tag = el('span', 'journal-exec-carried', CARRIED_TAG); tag.title = '지난주 확정본에서 가져온 줄'; tag.dataset.journalExecCarried = ''; what.append(' ', tag); }
+  const who = el('td', 'journal-exec-who');
+  who.append(mark(cellField(doc, {value:cur.who ?? '', key:`exec-${place}-${id}-who`, label:'참석 요청', max:EXEC_LIMITS.who, cls:'wce-who'}), 'who'));
+  const cell = el('td', 'journal-exec-tools');
+  // 줄 끝 작은 ⋯ = [삭제]만(고치기는 칸을 눌러서). 새 줄은 [취소].
+  if (!item) { const cancel = el('button', 'row-act', '취소'); cancel.type = 'button'; cancel.dataset.journalExecDraftCancel = ''; cell.append(cancel); }
+  else if (!ui.saving && !ui.editing) cell.append(rowMore(doc, {label:`${dayLabel(item)} ${item.what} 끝 날짜·삭제`, data:{journalExecMore:item.id}, items:[
+    ...(item.until && item.until !== item.day ? [] : [{text:'끝 날짜 넣기', data:{journalExecUntil:item.id}, aria:`${dayLabel(item)} ${item.what} 끝 날짜 넣기(여러 날)`}]),
+    {text:'삭제', data:{journalExecDelete:item.id}, aria:`${dayLabel(item)} ${item.what} 삭제`, danger:true}]}));
+  tr.append(th, what, who, cell);
   return tr;
 }
