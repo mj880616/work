@@ -195,10 +195,10 @@ for (const width of [412, 884, 1280]) {
     await expect.poll(() => server.signals.map(x => x.action)).toEqual(['star', 'open']);
 
     // S69-94 메모 = 글 아래 메모 칸(app_memos 한 줄: 대상 outside·이 글·제목 사본) + 기록.
-    // READ-메모칩삭제: 아래 줄에 [메모] 칩이 없다([저장][관심 없음]만). 메모 수는 메모 칸 머리 '메모 n'.
+    // READ-메모칩삭제: 아래 줄에 [메모] 칩이 없다([관심 없음][저장]만). 메모 수는 메모 칸 머리 '메모 n'.
     const acts = nd.locator('[data-nd-acts]');
     await expect(nd.locator('[data-nd-memo-go]')).toHaveCount(0);
-    await expect(acts.locator('button')).toHaveText(['저장됨 ✓', '관심 없음']);
+    await expect(acts.locator('button')).toHaveText(['관심 없음', '저장됨 ✓']);
     await expect(nd.locator('[data-nd-memos] [data-cm-count]')).toHaveText('메모 0');
     const actsEl = await acts.elementHandle();
     const firstChip = await acts.locator('button').first().elementHandle();
@@ -371,7 +371,11 @@ for (const width of [412, 1280]) {
     await root(page).locator(`[data-os-list] [data-nw-key="outside:${P1}"] .now-open`).first().click();
     await expect(nd.locator('.nd-title')).toHaveText('[성명] 가상 철도 민영화 반대');
     await expect(acts.locator('[data-nd-act="dismiss"]')).toHaveText('관심 없음');
-    await expect(acts.locator('button')).toHaveText(['저장', '관심 없음']);
+    await expect(acts.locator('button')).toHaveText(['관심 없음', '저장']);
+    // READ-단추오른쪽: 단추 줄은 오른쪽 정렬 — [저장]이 맨 오른쪽(줄 오른쪽 끝에 붙음), [관심 없음]이 그 왼쪽.
+    const pos = await acts.evaluate(el => { const r = el.getBoundingClientRect(), q = a => document.querySelector(`[data-nd-acts] [data-nd-act="${a}"]`).getBoundingClientRect(); return { right: r.right, dismissRight: q('dismiss').right, starLeft: q('star').left, starRight: q('star').right }; });
+    expect(pos.dismissRight).toBeLessThanOrEqual(pos.starLeft);
+    expect(Math.abs(pos.right - pos.starRight)).toBeLessThanOrEqual(1.5);
     if (process.env.S69_03_SHOTS) await page.screenshot({ path: `${process.env.S69_03_SHOTS}/news-detail-${width}.png` });
     expect(errors).toEqual([]);
   });
