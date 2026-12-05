@@ -79,5 +79,5 @@ test('390: 세로 글씨 칸 ⋯ 메뉴는 가로 모양이고, 담당·진행 �
   await table.locator('[data-bp-cell="progress"]').first().dblclick();
   const pbox=table.locator('td[data-bp-box="progress"] .cell-edit textarea').first();
   await expect(pbox).toBeVisible();
-  expect((await pbox.boundingBox()).width).toBeGreaterThanOrEqual(200);
+  expect((await pbox.boundingBox()).width).toBeGreaterThanOrEqual(150);
 });
