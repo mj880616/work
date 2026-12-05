@@ -69,7 +69,7 @@ function paintOff(s) {
   root().replaceChildren(box);
 }
 function paintBoards(s) {
-  const wrap = el('div', 'bg-boards');
+  const wrap = el('div', 'bg-boards'); if (!s.ready) { root().innerHTML = waitHtml(); return; } // 다 읽은 뒤에만 그린다
   const list = el('ul', 'bg-list');
   const rows = store().counts();
   rows.forEach((b, i) => {
