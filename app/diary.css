@@ -301,3 +301,13 @@ body:has([data-diary-viewer]) > :is(.kptu-ask,.kptu-notice,.kptu-undo-notice,.to
 /* JOURNAL-오늘한일달력 (S50-29): 일기는 없고 그날 '오늘 한 일'만 있는 날 — 빈 동그라미(글 점과 같은 자리), 목록 줄은 흐린 글. */
 #appView #diaryView .diary-cell .diary-dot-done{ background:transparent; box-sizing:border-box; border:1.5px solid var(--kptu-primary-ink); }
 #appView #diaryView .diary-list-item .is-done, #appView #diaryView .diary-lv-line.is-done{ color:var(--kptu-muted); }
+/* 사진을 본문에 넣기(시안 A+C): 위 줄 사진 전체가 누르는 칸(칸 role=button), 작은 메뉴·고르기 격자 */
+#appView #diaryView .diary-thumb .diary-thumb-open{ position:absolute; inset:0; z-index:1; cursor:pointer; -webkit-tap-highlight-color:transparent; }
+#appView #diaryView .diary-thumb .diary-thumb-open[aria-disabled="true"]{ cursor:default; }
+#appView #diaryView .diary-thumb .diary-thumb-open:focus-visible{ outline:2px solid var(--ds-kind-diary-ink); outline-offset:-2px; }
+#appView #diaryView .diary-thumb .icon-btn{ z-index:2; }
+#appView #diaryView .diary-thumb .diary-photo-link{ z-index:2; }
+.diary-inline-menu .diary-inline-hint{ margin:4px 12px 2px; color:var(--kptu-muted); font-size:var(--ds-text-meta); }
+.diary-inline-menu .diary-inline-grid{ display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:4px; padding:2px 8px 8px; }
+.diary-inline-menu .diary-inline-grid .diary-inline-cell{ position:relative; display:grid; place-items:center; width:auto; aspect-ratio:1/1; padding:0; overflow:hidden; }
+.diary-inline-menu .diary-inline-grid img{ display:block; width:100%; height:100%; object-fit:cover; }

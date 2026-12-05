@@ -81,6 +81,25 @@ test('사업 보고 상세 창 뺀 줄 ⋯ [수정](보고용 글): 뺀 줄 그�
  await expect(page.locator('[data-bd-fold]')).toContainText('뺀 줄 1');
  expect(errors).toEqual([]);
 });
+// RECORD-줄바꿈(2026-12-04): 사업 보고 창 보고용 글 칸도 Shift+Enter = 줄바꿈(저장 아님), Enter = 저장, 저장한 글에 줄바꿈 유지.
+for(const width of [412,1280])test(`사업 보고 상세 창 보고용 글 칸 ${width}px: Shift+Enter 줄바꿈, Enter 저장`,async({page})=>{
+ const errors=await mount(page,width);
+ const line=page.locator('.bd-group > .bd-line').first();
+ await line.locator('summary').click();
+ await line.locator('.row-more').getByText('수정',{exact:true}).click();
+ const body=page.locator('[data-bd-field="body"]');
+ await expect(body).toBeFocused();
+ await body.fill('합성 보고 첫 줄');
+ await body.press('End');
+ await page.keyboard.press('Shift+Enter');
+ await page.keyboard.type('합성 보고 둘째 줄');
+ await expect(body).toHaveValue('합성 보고 첫 줄\n합성 보고 둘째 줄');
+ expect(await page.evaluate(()=>window.__bizDb.writes)).toEqual([]);
+ await body.press('Enter');
+ await expect(page.locator('[data-bd-status]')).toHaveText('저장했어요.');
+ expect((await page.evaluate(()=>window.__bizDb.writes)).at(-1)).toMatchObject({report_body:'합성 보고 첫 줄\n합성 보고 둘째 줄'});
+ expect(errors).toEqual([]);
+});
 // WORD-수정(사용자 결정 2026-11-29 "보고용으로 수정은 그냥 '수정'으로"): 보이는 줄 ⋯에 [수정], 옛 [보고용으로 수정]은 없음. 누르면 같은 보고용 글 칸(원래 기록은 그대로).
 for(const width of [412,1280])test(`사업 보고 상세 창 보이는 줄 ⋯ ${width}px: [수정] → 보고용 글 칸`,async({page})=>{
  const errors=await mount(page,width);

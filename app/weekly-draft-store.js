@@ -537,7 +537,21 @@ export async function readWeekDraft(start, rt = window.KPTURuntime) {
 
 // 조건부 쓰기. known: 마지막으로 읽은/쓴 서버 판 {exists, saved_at}. draft가 null이면 임시저장을 비운다.
 // 반환: {ok:true, row} | {conflict:true, row(다시 읽은 서버 판)} | {missing:true}. 크기 초과는 {code:'too_big'} 오류.
-export async function writeWeekDraft({start, known, draft, now = () => new Date().toISOString()}, rt = window.KPTURuntime) {
+// 모든 임시저장 쓰기(한글 파일 상자·칸 바로 쓰기·표·일정 고치기)가 지나는 한 길. 화면(journal-hwpx.js 아래 칸 초안 줄)이
+// 어느 길로 저장했든 같은 소식을 받아 '저장 중…'·저장 시각·'저장하지 못했어요'를 정직하게 보이게 한다(CC-V83 주간 자동 저장).
+const writeListeners = new Set();
+export function watchDraftWrites(listener) { writeListeners.add(listener); return () => writeListeners.delete(listener); }
+const tellWrite = event => { for (const fn of [...writeListeners]) { try { fn(event); } catch { /* 듣는 쪽 오류는 저장에 영향 없음 */ } } };
+export async function writeWeekDraft(args, rt = window.KPTURuntime) {
+  const start = args?.start;
+  tellWrite({start, state:'saving'});
+  try {
+    const r = await writeWeekDraftNow(args, rt);
+    tellWrite(r?.ok ? {start, state:'saved', row:r.row} : {start, state:r?.missing ? 'missing' : 'settled'});
+    return r;
+  } catch (error) { tellWrite({start, state:'failed'}); throw error; }
+}
+async function writeWeekDraftNow({start, known, draft, now = () => new Date().toISOString()}, rt = window.KPTURuntime) {
   if (!DAY.test(String(start))) throw new Error('week');
   if (draft && draftBytes(draft) > DRAFT_MAX_BYTES) throw Object.assign(new Error('임시저장이 너무 커요(200KB까지).'), {code:'too_big'});
   // 판 번호는 늘 앞 판보다 뒤(기기 시계가 같거나 늦어도 같은 값이 두 번 나오지 않게).

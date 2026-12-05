@@ -16,7 +16,7 @@ const photo = (id, name, at) => ({ id, name, day: at.slice(0, 10), taken_at: at,
 const PAGE = [photo('O1', 'a.jpg', '2026-10-30T03:00:00.000Z'), photo('O2', 'b.jpg', '2026-10-28T03:00:00.000Z')];
 const OLD = photo('OLD1', 'c.jpg', '2019-05-04T03:00:00.000Z');
 // S73-133: 여러 장(27장) 같은 날 — 그날 '모두 선택'으로 한 번에 고른다.
-const MANY = Array.from({ length: 27 }, (_, i) => photo(`M${String(i + 1).padStart(2, '0')}`, `m${i + 1}.jpg`, `2026-10-29T0${Math.floor(i / 10)}:${String(i % 60).padStart(2, '0')}:00.000Z`));
+const MANY = Array.from({ length: 27 }, (_, i) => photo(`M${String(i + 1).padStart(2, '0')}`, `m${i + 1}.jpg`, `2026-10-29T0${1 + Math.floor((i * 5) / 60)}:${String((i * 5) % 60).padStart(2, '0')}:00.000Z`));
 const ALL = [...PAGE, ...MANY, OLD];
 
 function wordsServer() {

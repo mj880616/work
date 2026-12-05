@@ -32,5 +32,5 @@ test('the shared parts measure the drawn box and drag by the title row only',()=
   assert.match(sheet,/maxWidth:width\|\|/);
   assert.match(read('report-area-tag.js'),/width:420\}/);
   // ⋯ menus have no title row: they are not dragged, and their left edge uses the width they were really drawn at.
-  assert.doesNotMatch(menu,/dragByTitle/);assert.match(menu,/const box=panel\.getBoundingClientRect\(\),width=box\.width/);
+  assert.doesNotMatch(menu,/dragByTitle/);assert.match(menu,/const width=panel\.getBoundingClientRect\(\)\.width;/);assert.match(menu,/placeMenuBox\(panel,rect,/); // STD-C12: 위아래 자리는 공용 placeMenuBox
 });
