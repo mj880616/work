@@ -576,6 +576,31 @@ html.nb-drag-on, html.nb-drag-on body { overscroll-behavior:none; }
 #appView #basketView .nbb .nbb-chip { max-width:12em; overflow:hidden; text-overflow:ellipsis; }
 #appView #basketView .nbb .nbb-chip[aria-pressed="true"] { background:var(--ds-select-bg); border-color:var(--ds-select-line); color:var(--ds-select-ink); font-weight:var(--ds-weight-medium,500); }
 #appView #basketView .nbb .nbb-new { border-style:dashed; background:transparent; }
+/* NOTE-보드폴더(2026-12-05): 보드 칸 줄은 판 머리 한 줄 — [≡](폰·전체 화면) · 지금 보드 이름 · ⋯ · (보드가 없을 때) [+ 새 보드]. 보드 목록은 왼쪽 칸 '보드' 상자·폰 서랍. */
+.nbb { flex-wrap:nowrap; min-height:var(--ds-compact-height,32px); }
+.nbb .nbb-lead { display:inline-flex; align-items:center; gap:4px; flex:none; }
+.nbb [hidden] { display:none; }
+#appView #basketView .nbb .nbb-cur { flex:1 1 auto; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:var(--ds-text-body,14px); font-weight:var(--ds-weight-medium,500); }
+#appView #basketView .nbb .nbb-drawer-btn { width:var(--ds-compact-height,32px); min-width:var(--ds-compact-height,32px); height:var(--ds-compact-height,32px); padding:0; border-radius:var(--ds-radius-control,8px); font-size:var(--ds-text-body,14px); }
+#appView #basketView .nbb .nbb-cur-more { width:var(--ds-compact-height,32px); min-width:var(--ds-compact-height,32px); height:var(--ds-compact-height,32px); border-radius:var(--ds-radius-control,8px); padding:0; }
+@media (min-width:761px) { #appView #basketView .nbw:not(.nbw-full) .nbb .nbb-drawer-btn { display:none; } }
+/* '보드' 상자(왼쪽 칸 위·서랍 안): 줄은 공용 폴더 줄, 맨 아래 [+ 새 보드] [+ 새 폴더]. 노트 목록 상자와 간격만. */
+.nbb-side [data-nbb-bhost] > .ft-box { margin:0 0 8px; }
+.nbb-bfoot { display:flex; flex-wrap:wrap; gap:var(--ds-chip-row-gap,4px); padding:6px 8px; }
+#appView #basketView .nbb-bfoot .nbb-new, .nbb-drawer .nbb-bfoot .nbb-new { flex:none; height:var(--ds-chip-row-height,26px); min-height:0; margin:0; padding:0 var(--ds-chip-row-pad-x,8px); border:var(--ds-line-width,1px) dashed var(--ds-line); border-radius:var(--ds-chip-radius,999px); background:transparent; color:var(--kptu-ink); font:inherit; font-size:var(--ds-text-meta,12px); line-height:1; white-space:nowrap; cursor:pointer; }
+/* 폰 서랍: 왼쪽에서 열리는 같은 목록(너비 300px, 아래 끝은 하단바 위, 뒤는 어둡게). 뒤로가기 = 서랍만 닫기. */
+.nbb-drawer { position:fixed; top:0; left:0; width:min(300px, 86vw); max-width:none; height:calc(100dvh - var(--kptu-mobile-tab-height, 56px) - env(safe-area-inset-bottom, 0px)); max-height:none; margin:0; padding:8px; box-sizing:border-box; overflow:auto; border:0; border-right:var(--ds-line-width,1px) solid var(--kptu-border); border-radius:0 var(--kptu-radius-md,10px) var(--kptu-radius-md,10px) 0; background:var(--kptu-surface); color:var(--kptu-ink); box-shadow:var(--kptu-shadow-float,none); }
+.nbb-drawer::backdrop { background:color-mix(in srgb,var(--kptu-ink) 46%,transparent); }
+.nbb-drawer-head { display:flex; align-items:center; gap:6px; font-size:var(--ds-text-body,14px); margin-bottom:6px; }
+.nbb-drawer-head b { flex:1 1 auto; min-width:0; font-weight:var(--ds-weight-medium,500); }
+.nbb-drawer .nbb-pick-x { width:28px; height:28px; min-height:0; margin:0; padding:0; border:0; background:transparent; color:var(--kptu-muted); font-size:var(--ds-text-title,18px); line-height:1; }
+.nbb-drawer .nbb-menu { z-index:2; }
+/* T1(폰 420px 이하): 도구줄이 판 폭보다 길어지면 줄 안에서 옆으로 밀리고 오른쪽 끝이 흐려진다(단추는 한 줄 그대로). 누르는 자리 높이는 줄 높이로 줄어든다. */
+@media (max-width:420px) {
+  #appView #basketView .nb-tools { max-width:calc(100% - 8px); overflow-x:auto; overflow-y:hidden; scrollbar-width:none; overscroll-behavior-x:contain; -webkit-mask-image:linear-gradient(to right, currentColor calc(100% - 14px), transparent); mask-image:linear-gradient(to right, currentColor calc(100% - 14px), transparent); }
+  #appView #basketView .nb-tools::-webkit-scrollbar { display:none; }
+  #appView #basketView .nb-tools.nb-tools-end { -webkit-mask-image:none; mask-image:none; }
+}
 /* S71-50 NOTE-보드배경색: 보드 메뉴 안 '배경색' 한 묶음(공용 ui-swatch 칸 그대로 — 위 #basketView button 규칙에서 .nbb-bg 안은 뺐다). */
 #appView #basketView .nbb-bg { display:flex; flex-wrap:wrap; align-items:center; gap:2px 0; padding:4px 8px 6px; max-width:220px; }
 #appView #basketView .nbb-bg-label { width:100%; font-size:var(--ds-text-meta,12px); color:var(--kptu-muted); line-height:1.6; }
@@ -600,7 +625,7 @@ html.nb-drag-on, html.nb-drag-on body { overscroll-behavior:none; }
 .nbb-pick::backdrop { background:color-mix(in srgb,var(--kptu-ink) 46%,transparent); }
 .nbb-pick-head { display:flex; align-items:center; gap:6px; font-size:13px; }
 .nbb-pick-head b { flex:1 1 auto; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-weight:600; }
-.nbb-pick .nbb-pick-x { width:28px; height:28px; min-height:0; margin:0; padding:0; border:0; background:transparent; color:var(--kptu-muted); font-size:18px; line-height:1; }
+.nbb-pick .nbb-pick-x { width:28px; height:28px; min-height:0; margin:0; padding:0; border:0; background:transparent; color:var(--kptu-muted); font-size:var(--ds-text-title,18px); line-height:1; }
 .nbb-pick-find { height:30px; box-sizing:border-box; padding:0 8px; border:var(--ds-line-width,1px) solid var(--kptu-border); border-radius:var(--ds-radius-control,8px); background:var(--kptu-surface); color:inherit; font:inherit; font-size:14px; }
 .nbb-pick-list { flex:1 1 auto; min-height:120px; overflow:auto; }
 .nbb-pick-foot { display:flex; justify-content:flex-end; }

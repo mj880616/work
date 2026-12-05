@@ -3,11 +3,12 @@ import { openHome } from './helpers/home-entry.mjs';
 import { chooseBasketKind } from './helpers/basket-kind.mjs';
 import { installViewPrefsServer } from './helpers/view-prefs-server.mjs';
 import { readFileSync } from 'node:fs';
+import { pickBoard } from './helpers/note-board-list.mjs';
 
 // S71-50 NOTE-보드배경색(사용자 2026-11-26 19:51 "보드 배경색상도 지정가능하게 해줘요"): 보드마다 바탕색.
 // - PC: 보드 칸 우클릭 메뉴·빈 판 우클릭 메뉴의 [배경색]. 폰: 화면 ⋯ 메뉴의 [배경색](보드 보기일 때). 누르면 같은 메뉴 자리에 색 칸.
 // - 고르면 바로 바뀌고(점 무늬는 그대로), 서버 화면 기억 note_board_bg에 저장 → 새로 불러와도(다른 기기 흉내) 그대로. '기본'은 칸을 지운다.
-// - 목록 밖 색은 화면이 보내지 않는다. 서버(DB 검사)가 아직 모르면(적용 전) 거절 → 기본 바탕 + 한 줄 알림.
+// - 목록 밖 색은 화면이 보내지 않는다. 서버가 거절하면 → 기본 바탕 + 한 줄 알림(NOTE-보드폴더: 보드 표 bg 칸, 목록 밖 색은 표 검사도 거절).
 // - HTML 내보내기에 바탕색이 함께 나간다. 이름은 지어낸 것.
 test.use({ hasTouch: true });
 test.describe.configure({ timeout: 60000 });
@@ -15,16 +16,30 @@ const SB = 'https://xmlkxfjeagycwttklxjw.supabase.co';
 const BID = 'bcolor01', BID2 = 'bcolor02';
 const SAGE = 'rgb(233, 238, 227)', SKY = 'rgb(230, 237, 243)';
 
-async function fixture(page, width, { prefs = {}, deny = false } = {}) {
+async function fixture(page, width, { bgSeed = {}, deny = false } = {}) {
   await page.setViewportSize({ width, height: 860 });
   await page.emulateMedia({ colorScheme: 'light' });
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));
-  const server = await installViewPrefsServer(page, { note_view: 'board', note_boards: [{ id: BID, name: '색 보드' }, { id: BID2, name: '둘째 보드' }], note_board: BID, ...prefs }, deny ? { denyKeys: ['note_board_bg'] } : {});
+  // NOTE-보드폴더: 보드 바탕색은 보드 표 bg 칸(서버 흉내 rows). 마지막에 연 보드만 화면 기억(view_prefs.note_board).
+  const server = await installViewPrefsServer(page, { note_view: 'board', note_boards: [{ id: BID, name: '색 보드' }, { id: BID2, name: '둘째 보드' }], note_board: BID });
+  server.rows = [{ id: BID, folder_id: null, name: '색 보드', sort_order: 1024, bg: bgSeed[BID] ?? null }, { id: BID2, folder_id: null, name: '둘째 보드', sort_order: 2048, bg: bgSeed[BID2] ?? null }];
+  server.boardPatches = [];
   await openHome(page);
   const row = { id: 'n1', workspace_id: 'w', kind: 'note', title: '가 노트', raw_text: '가 노트\n본문', occurred_at: '2026-10-10T01:00:00Z', created_at: '2026-10-10T01:00:00Z', updated_at: '2026-10-10T01:00:00Z', archived_at: null, ai_export_allowed: true, attachments: [], metadata: { boards: { [BID]: { x: 40, y: 40, r: 1, z: 0 }, [BID2]: { x: 40, y: 40, r: 1, z: 0 } } } };
   await page.route(u => u.origin === SB && u.pathname === '/rest/v1/app_notes', r => r.fulfill({ json: r.request().method() === 'GET' ? [structuredClone(row)] : [] }));
   await page.route(u => u.origin === SB && u.pathname === '/rest/v1/app_note_folders', r => r.fulfill({ json: [] }));
+  await page.route(u => u.origin === SB && u.pathname === '/rest/v1/app_note_board_folders', r => r.fulfill({ json: [] }));
+  await page.route(u => u.origin === SB && u.pathname === '/rest/v1/app_note_boards', async r => {
+    const req = r.request(), method = req.method(), q = new URL(req.url()).searchParams;
+    if (method === 'GET') return r.fulfill({ json: structuredClone(server.rows) });
+    if (method === 'PATCH') {
+      server.boardPatches.push(req.postDataJSON());
+      if (deny) return r.fulfill({ status: 400, json: { code: '23514', message: 'new row violates check constraint' } });
+      const hit = server.rows.find(b => 'eq.' + b.id === q.get('id')); Object.assign(hit, req.postDataJSON()); return r.fulfill({ json: [structuredClone(hit)] });
+    }
+    return r.fulfill({ status: 500, json: {} });
+  });
   await page.route(SB + '/rest/v1/app_record_links?**', r => { const q = new URL(r.request().url()).searchParams; return q.has('note_id') ? r.fulfill({ json: [] }) : r.fallback(); });
   await page.route(u => u.origin === SB && (u.pathname === '/rest/v1/app_note_board_texts' || u.pathname === '/rest/v1/app_note_board_links'), r => r.fulfill({ json: [] }));
   await openBoard(page);
@@ -68,7 +83,7 @@ for (const width of [1280, 390]) {
     await expect(scroll(page)).toHaveAttribute('data-nb-bg', 'sage');
     expect(await bgColor(page)).toBe(SAGE);
     expect(await dots(page)).toBe(pattern); // 점 무늬는 색 위에 그대로
-    await expect.poll(() => server.value?.note_board_bg).toEqual({ [BID]: 'sage' });
+    await expect.poll(() => server.rows[0].bg).toBe('sage');
     // 고른 색에 ✓(aria-checked) — 다시 연 메뉴에서.
     if (width > 760) {
       await page.locator(`[data-nbb-board="${BID}"]`).click({ button: 'right' });
@@ -85,12 +100,12 @@ for (const width of [1280, 390]) {
       await page.keyboard.press('Escape');
     }
     // 다른 보드는 기본 그대로.
-    await page.locator(`[data-nbb-board="${BID2}"]`).click();
+    await pickBoard(page, '둘째 보드');
     await expect(scroll(page)).not.toHaveAttribute('data-nb-bg', /./);
     expect(await bgColor(page)).toBe(plain);
-    await page.locator(`[data-nbb-board="${BID}"]`).click();
+    await pickBoard(page, '색 보드');
     await expect(scroll(page)).toHaveAttribute('data-nb-bg', 'sage');
-    // 새로 불러오기(다른 기기 흉내 — 바탕색은 서버 값 server.value.note_board_bg만으로 그린다).
+    // 새로 불러오기(다른 기기 흉내 — 바탕색은 서버 표 값만으로 그린다).
     await page.reload();
     await expect(page.locator('#appView')).toHaveClass(/kptu-ui-ready/, { timeout: 15000 });
     await openBoard(page);
@@ -101,7 +116,7 @@ for (const width of [1280, 390]) {
     await pick(page, width, null);
     await expect(scroll(page)).not.toHaveAttribute('data-nb-bg', /./);
     expect(await bgColor(page)).toBe(plain);
-    await expect.poll(() => server.value && 'note_board_bg' in server.value).toBe(false);
+    await expect.poll(() => server.rows[0].bg).toBe(null);
     expect(errors).toEqual([]);
   });
 }
@@ -114,7 +129,7 @@ test('빈 판 우클릭 메뉴에서도 배경색, HTML 내보내기에 바탕�
   await expect(sw).toBeVisible();
   await sw.click();
   await expect(scroll(page)).toHaveAttribute('data-nb-bg', 'sky');
-  await expect.poll(() => server.value?.note_board_bg).toEqual({ [BID]: 'sky' });
+  await expect.poll(() => server.rows[0].bg).toBe('sky');
   await page.locator(`[data-nbb-board="${BID}"]`).click({ button: 'right' });
   const dl = page.waitForEvent('download');
   await page.locator('[data-nbb-menu] [data-nbb-export="html"]').click();
@@ -135,22 +150,22 @@ test('목록 밖 색은 보내지 않고, 서버가 아직 모르면(적용 전)
   await page.locator('[data-nbb-menu] [data-nbb-bg-open]').click();
   const sw = page.locator('[data-nbb-menu] .nbb-bg [aria-label="장미"]');
   await sw.evaluate(el => { el.dataset.nbbBg = 'red'; });
-  const before = server.patches.length;
+  const before = server.boardPatches.length;
   await sw.click();
   await expect(page.getByText('목록에 없는 색이에요.').first()).toBeVisible();
   await expect(scroll(page)).not.toHaveAttribute('data-nb-bg', /./);
-  expect(server.patches.length).toBe(before);
+  expect(server.boardPatches.length).toBe(before);
   // 적용 전 서버: 거절 → 되돌려 기본 바탕, 한 줄 알림. 보드 목록은 그대로.
   await pick(page, 1280, 'rose');
-  await expect(page.getByText('배경색은 아직 서버에 저장할 수 없어요(준비 중). 기본 바탕으로 보여요.').first()).toBeVisible();
+  await expect(page.getByText('저장하지 못했어요. 잠시 뒤 다시 해 주세요.').first()).toBeVisible();
   await expect(scroll(page)).not.toHaveAttribute('data-nb-bg', /./);
-  expect(server.value?.note_board_bg).toBeUndefined();
+  expect(server.rows[0].bg).toBe(null);
   await expect(page.locator('[data-nbb-board]')).toHaveCount(2);
   expect(errors).toEqual([]);
 });
 
 test('서버에 남은 목록 밖 색·지운 보드 색은 무시한다 (390)', async ({ page }) => {
-  const { errors } = await fixture(page, 390, { prefs: { note_board_bg: { [BID]: 'neon', bgone0001: 'sky' } } });
+  const { errors } = await fixture(page, 390, { bgSeed: { [BID]: 'neon' } });
   await expect(scroll(page)).not.toHaveAttribute('data-nb-bg', /./);
   expect(errors).toEqual([]);
 });

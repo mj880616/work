@@ -91,7 +91,7 @@ test('PC 보드: 잠근 폴더는 왼쪽 목록에 줄 하나 · 잠김, 판 카
 test('폰 보드 [+ 노트 붙이기] 고르기 창: 잠근 폴더는 줄 하나 · 잠김, 안쪽 노트 제목 없음 (412)', async ({ page }) => {
   await setup(page, 412);
   await openNotes(page);
-  await page.locator('[data-nbb] [data-nbb-pick]').click();
+  await page.locator('[data-note-board] [data-nb-add-note]').click();
   const dlg = page.locator('dialog.nbb-pick');
   await expect(dlg.locator(`[data-nbb-pl="${F1}"]`)).toHaveText(/^비밀\s*잠김$/);
   await expect(dlg.locator(`[data-nbb-pf="${F1}"], [data-nbb-pf="${F2}"]`)).toHaveCount(0);
