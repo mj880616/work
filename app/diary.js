@@ -790,6 +790,8 @@ let inlineMenu = null, chooseDone = null;
 function inlineMenuOf() {
   return inlineMenu ||= createAnchoredMenu({id:'diaryPhotoInlineMenu', className:'diary-lv-menu diary-inline-menu', label:'사진 메뉴', historyKey:'kptuDiaryInlineMenu',
     key:trigger => trigger.dataset.diaryThumbMenu || 'choose', canOpen:() => !!edit && !edit.busy,
+    // 사진 아래 코멘트 칸까지가 한 줄: 상자는 사진·코멘트 칸 아래(모자라면 위)에 떠서 그 칸을 가리지 않는다. 편집기 [넣기] 쪽(trigger가 도구줄)은 줄 없음.
+    row:trigger => trigger.closest('.diary-thumb-cell')?.querySelector('.diary-comment'),
     render: id => id === 'choose' ? chooseHtml() : '<button type="button" class="row-act" data-diary-inline-do>본문에 넣기</button>',
     onAction: (button, active) => {
       if (button.matches('[data-diary-inline-do]')) { inlinePhoto(active.id); return; }
