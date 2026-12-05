@@ -49,6 +49,7 @@ const dayIso = day => new Date(`${day}T00:00:00+09:00`).toISOString();
 export const TEXT = {
   failed: word('조직보고를 불러오지 못했어요.'), saveFailed: '저장하지 못했어요. 다시 눌러 주세요.', noBody: '내용을 적어 주세요.', badDay: '날짜를 다시 선택해 주세요.',
   badEnd: '끝나는 날은 시작일과 같거나 뒤여야 해요.', noChange: '바뀐 것이 없어요.', gone: '그 줄을 찾지 못했어요. 다시 열어 주세요.', saved: '저장했어요.', daySaved: '날짜를 바꿨어요.', added: '기록을 남겼어요.', out: '이번 주부터 보고에서 뺐어요.', back: '보고에 다시 넣었어요.',
+  filled: word('저장하고 조직 기록에도 남겼어요.'), fillFailed: word('저장했어요. 조직 기록에는 남기지 못했어요.'),
   placed: '보고에 넣었어요.', orig: '원래 글로 되돌렸어요.', deleted: '기록을 삭제했어요.', delFailed: '기록을 삭제하지 못했어요. 다시 눌러 주세요.', delAsk: '이 기록을 삭제할까요?', evFailed: '일정을 못 읽었어요', evPartial: '일정 일부만',
 };
 export const thisWeek = () => M.mondayOf(seoulDateKey(Date.now()));
@@ -400,7 +401,7 @@ export function createRecordWindow({rt, workspaceId, week = thisWeek(), repaint 
       body = {changed: (v.value ?? null) !== (l.report ?? null), value: v.value};
     }
     if (!day && !body.changed) { ctl.cancel(); say(TEXT.noChange); return; } // 바뀐 것이 없으면 닫고 한 줄로 알린다(저장된 줄로 오해하지 않게)
-    let resync = false;
+    let resync = false, fill = 'none';
     await work(async () => {
       const cols = DE.colsOf(UPD_COLS, ctl.cols);
       let row = null;
@@ -416,8 +417,27 @@ export function createRecordWindow({rt, workspaceId, week = thisWeek(), repaint 
         }
       }
       if (row) { const item = M.recordItem(row); ctl.records = ctl.records.filter(r => !(r.kind === 'org_update' && r.key === l.key)).concat(item ? [item] : []); }
+      if (body.changed) fill = await fillRecord(l, body.value);
     }, day && !body.changed ? TEXT.daySaved : TEXT.saved);
+    if (fill === 'done') say(TEXT.filled); else if (fill === 'failed') say(TEXT.fillFailed, true);
     if (resync) void ctl.load(ctl.orgs, {quiet: true});
+  }
+  // CC-V84 주간보고 → 조직 기록 채우기(규칙 M.fillPlan): 조직 기록이 아닌 줄(일정 줄)에 쓴 보고용 글이 그 조직 기록에 없으면 기록 한 줄로 남긴다.
+  // 보고용 글 저장이 끝난 뒤에만 부르고, 실패해도 보고용 글 저장은 그대로(돌려주는 값 'none'|'done'|'failed' — 화면 알림만 다름).
+  // 기존 owner RLS 길(quick-save.js saveOrganizationUpdate, source_kind user)이라 다른 작업공간 조직은 서버가 거절한다. 채운 기록은 뒤에 빼거나 고쳐도 지우지 않는다.
+  async function fillRecord(l, report) {
+    const plan = M.fillPlan({line: l, report, records: ctl.records, orgIds: ctl.orgIds});
+    if (!plan) return 'none';
+    try {
+      const {saveOrganizationUpdate} = await import('./quick-save.js');
+      const rows = await saveOrganizationUpdate({organization_id: plan.organization_id, raw_text: plan.raw_text, created_by: userOf(ctl.rt), ...M.newRecordFields(plan), source_kind: 'user'}, ctl.rt);
+      const item = Array.isArray(rows) ? M.recordItem({created_at: new Date().toISOString(), ...rows[0]}) : null;
+      if (!item) return 'failed';
+      ctl.records = [...ctl.records, item];
+      // [넣기]로 꺼낸 일정 줄이었으면 새 기록 줄도 그 주 보고에 넣어 둔다(일정 줄이 기록 줄로 바뀌며 다시 접히지 않게).
+      if (l.choice === 'in') { try { await writeMark(item, {choice: 'in'}); } catch { /* 넣기 표시만 못 함 — 기록은 남음 */ } }
+      return 'done';
+    } catch (e) { console.warn('record window fill failed', e?.message || e); return 'failed'; }
   }
   // 조직 기록 줄 삭제(조직 창 wdDelRow와 같은 서버 길, org-row-delete.js): 한 번 묻고 → 그 조직의 그 기록 한 행 DELETE(owner RLS) → 표에서 빼고 다른 화면(조직 창 등)은 같은 탭 알림으로 다시 읽는다.
   // 보고용 표시(app_report_line_marks)는 줄 열쇠만 붙어 있어 기록이 없어지면 저절로 쓰이지 않는다(조직 창 삭제도 마찬가지, 새로 지우는 길을 만들지 않는다).
