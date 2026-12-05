@@ -186,7 +186,7 @@ export function boardErrorText(e) {
   if (/BOARD_LIMIT/.test(m)) return `보드는 ${BOARD_TREE_LIMITS.count}개까지 만들 수 있어요.`;
   if (/BOARD_FOLDER_DEPTH/.test(m)) { const n = /limited to (\d+) levels/.exec(m)?.[1]; return `폴더는 ${n || FOLDER_DEPTH_LIMIT}단까지만 만들 수 있어요.`; }
   if (/BOARD_FOLDER_CYCLE/.test(m)) return '폴더를 자기 안으로 옮길 수 없어요.';
-  if (/BOARD_(FOLDER_)?SCOPE/.test(m)) return '폴더를 찾지 못했어요. 새로고침한 뒤 다시 해 주세요.';
+  if (/BOARD_(FOLDER_)?SCOPE/.test(m)) return '폴더를 찾지 못했어요. 최신화한 뒤 다시 해 주세요.';
   if (/app_note_boards_name_check|app_note_board_folders_name_check|23514/.test(m)) return '이름을 확인해 주세요(보드 20자·폴더 40자까지).';
   return '저장하지 못했어요. 잠시 뒤 다시 해 주세요.';
 }
