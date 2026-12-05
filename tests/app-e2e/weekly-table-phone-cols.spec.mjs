@@ -54,7 +54,7 @@ for(const width of [884,1280])test(`${width}: 폰보다 넓으면 표 모양은 
   expect(m.ratio[2]).toBeLessThanOrEqual(0.6);
 });
 
-test('390: 세로 글씨 칸 ⋯ 메뉴는 가로 모양이고, 담당·진행 칸을 두 번 눌러 고칠 수 있다',async({page})=>{
+test('390: 세로 글씨 칸 ⋯ 메뉴는 가로 모양이고, 담당·진행 칸을 눌러서 고칠 수 있다',async({page})=>{
   const table=await open(page,390);
   // ⋯ 단추(있을 때)와 그 메뉴 글자는 가로 그대로(세로로 눕지 않음).
   const more=table.locator('details.row-more').first();
@@ -68,7 +68,7 @@ test('390: 세로 글씨 칸 ⋯ 메뉴는 가로 모양이고, 담당·진행 �
   }
   // 담당 칸을 고치는 동안은 글상자가 쓸 만한 폭이다(좁은 열을 잠시 풀고, 끝나면 다시 좁아짐).
   const owner=table.locator('[data-bp-cell="owner"]').first();
-  await owner.dblclick();
+  await owner.click();
   const box=table.locator('td[data-bp-box="owner"] .cell-edit textarea,td[data-bp-box="owner"] .cell-edit input').first();
   await expect(box).toBeVisible();
   expect((await box.boundingBox()).width).toBeGreaterThanOrEqual(60);
@@ -76,7 +76,7 @@ test('390: 세로 글씨 칸 ⋯ 메뉴는 가로 모양이고, 담당·진행 �
   await expect(table.locator('.cell-edit')).toHaveCount(0);
   expect((await measure(table)).modes).toEqual(['vertical-rl','vertical-rl','horizontal-tb','vertical-rl']);
   // 진행 상황 칸은 좁히지 않은 넓은 열 그대로 고칠 수 있다.
-  await table.locator('[data-bp-cell="progress"]').first().dblclick();
+  await table.locator('[data-bp-cell="progress"]').first().click();
   const pbox=table.locator('td[data-bp-box="progress"] .cell-edit textarea').first();
   await expect(pbox).toBeVisible();
   expect((await pbox.boundingBox()).width).toBeGreaterThanOrEqual(150);

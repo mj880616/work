@@ -12,6 +12,8 @@ import {cleanDoc} from './ed-schema.mjs';
 
 // A note's letters limit (the db check on app_notes.raw_text for kind=note).
 export const NOTE_TEXT_MAX = 100000;
+// 노트 본문 사진 장수의 보호선(2026-12-05 사용자 결정 "한도를 없애"): 사람이 닿을 수 없는 높은 값이며 DB 검사(app_notes_attachments_check 1000개)와 같다.
+export const NOTE_PHOTOS_MAX = 1000;
 
 export const hasDoc = note => !!cleanDoc(note?.doc);
 export const needsMarkdown = note => !hasDoc(note) && noteMarkdown(note);

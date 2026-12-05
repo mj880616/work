@@ -24,4 +24,8 @@ export async function cellAct(page, cell, item, {hold = false} = {}) {
   const menu = hold ? await holdCell(page, cell) : await cellMenu(page, cell);
   await menu.locator(`[data-row-item="${item}"]`).click();
 }
-export const editCell = (page, cell, opts) => cellAct(page, cell, 'edit', opts);
+// WEEKLY-표칸직접고치기(2026-12-05): 표 칸은 한 번 누르면 그 자리에서 고친다(칸 메뉴의 [수정] 항목은 없앴다). opts 는 예전 호출 모양 그대로 받는다(쓰지 않음).
+export async function editCell(page, cell) {
+  await cell.scrollIntoViewIfNeeded();
+  await cell.click({position: {x: 4, y: 4}});
+}
