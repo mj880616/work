@@ -708,3 +708,53 @@ test.describe('LIST-정렬꺾쇠 노트 터치 폴드 884', () => {
     expect(s.errors).toEqual([]);
   });
 });
+
+// NOTE-제목칸폭(명진 12/04 "제목 폭이 여기서 더 안늘어남. 노트."): 제목 칸 끝 금을 끌면 정한 폭 그대로 넓어지고(폴더·태그 칸과 남는 자리를 나눠 갖지 않음),
+// 오른쪽 칸이 줄어들 수 있는 최소 폭을 남긴 곳(상한)에서 멈추며, 하한(40px)까지 좁힐 수 있고, 서버에 저장돼 새로고침해도 유지된다.
+// 원인(사실): 제목 칸이 minmax(최소, 저장폭)이라 저장폭이 '고정 폭'이 아니라 '상한'이어서, 남는 자리를 폴더·태그 칸이 함께 가져가 정한 폭보다 좁게 그려졌다(35% 밑으로는 좁힐 수도 없었다).
+// 이름·내용은 모두 가짜.
+const dragGrip = async (page, key, dx) => {
+  const g = await head(page).locator(`[data-col-grip="${key}"]`).boundingBox(), y = g.y + g.height / 2, x = g.x + g.width / 2;
+  await page.mouse.move(x, y); await page.mouse.down();
+  await page.mouse.move(x + dx / 2, y, { steps: 5 }); await page.mouse.move(x + dx, y, { steps: 5 }); await page.mouse.up(); await settle(page);
+};
+const widthOf = async (page, key) => (await headCell(page, key).boundingBox()).width;
+test('PC 1280: 제목 칸 금을 끌면 그만큼 넓어지고 줄·다른 칸·저장이 맞는다', async ({ page }) => {
+  const s = await fixture(page, 1280);
+  const stored = () => s.server.value?.col_widths?.notes ?? null;
+  const t0 = await widthOf(page, 'title'), f0 = await widthOf(page, 'folder');
+  await dragGrip(page, 'title', 60);
+  expect(Math.abs((await widthOf(page, 'title')) - (t0 + 60))).toBeLessThan(3);
+  // 줄의 제목 칸도 같은 폭(머리와 줄이 같은 칸), 폴더 칸은 그대로 읽을 수 있는 폭(최소 48px 이상)
+  expect(Math.abs((await rowsBox(page).locator('[data-nx-note="n1"] .basket-title').boundingBox()).width - (t0 + 60))).toBeLessThan(3);
+  expect(await widthOf(page, 'folder')).toBeGreaterThanOrEqual(47);
+  expect(await widthOf(page, 'folder')).toBeLessThanOrEqual(f0 + 1);
+  await expect.poll(() => Math.abs((stored()?.title ?? 0) - (t0 + 60))).toBeLessThan(3);
+  const saved = stored().title;
+  await page.reload(); await s.show();
+  await expect.poll(async () => Math.abs((await widthOf(page, 'title')) - saved)).toBeLessThan(3);
+  // 칸 금을 끌어도 노트가 열리지 않고 날짜 칸은 줄마다 같은 x
+  await expect(page.locator('#basketView [data-note-detail]')).toBeHidden();
+  const xs = await rowsBox(page).locator('.nl-cols [data-nl-cell="day"]').evaluateAll(els => els.map(e => Math.round(e.getBoundingClientRect().right)));
+  expect(new Set(xs).size).toBe(1);
+  expect(s.errors).toEqual([]);
+});
+test('PC 1280: 제목 칸은 상한(오른쪽 칸 최소 폭을 남긴 곳)에서 멈추고, 하한까지 좁힐 수 있고, 정한 폭은 35%보다 좁아도 그대로다', async ({ page }) => {
+  const s = await fixture(page, 1280);
+  const box = await rowsBox(page).boundingBox();
+  await dragGrip(page, 'title', 1500); // 화면보다 훨씬 오른쪽까지
+  const wide = await widthOf(page, 'title'), headBox = await head(page).boundingBox();
+  const lastRight = (await head(page).locator('[role="columnheader"]').last().boundingBox());
+  // 가로로 넘치지 않는다(마지막 칸이 머리 줄 안) · 오른쪽 칸 글자가 남는다
+  expect(lastRight.x + lastRight.width).toBeLessThanOrEqual(headBox.x + headBox.width + 1);
+  expect(wide).toBeGreaterThan(box.width * 0.35);
+  expect(await widthOf(page, 'folder')).toBeGreaterThanOrEqual(47);
+  await expect(rowsBox(page).locator('[data-nx-note="n1"] .nl-day')).toBeVisible();
+  // 다시 좁히기: 화면 폭의 35%보다 좁게도 정한 대로(하한 40px)
+  const narrow = Math.round(box.width * 0.2);
+  const g = await head(page).locator('[data-col-grip="title"]').boundingBox();
+  await dragGrip(page, 'title', narrow - (await widthOf(page, 'title')));
+  expect(Math.abs((await widthOf(page, 'title')) - narrow)).toBeLessThan(4);
+  expect(g).not.toBeNull();
+  expect(s.errors).toEqual([]);
+});
