@@ -710,6 +710,7 @@ let followed = '';
 function mountSplit() {
   const wrap = view()?.querySelector('.rd-wrap');
   if (!wrap) return;
+  wrap.dataset.readWidthPane = ''; paintReadWidth(wrap); // READ-본문폭: 글 칸 몫도 [↔] 단계가 함께 정한다(reading-width-model.mjs) — 칸을 붙이기 전에 단계 속성을 먼저 칠한다
   mountSplitResize({container: wrap, name: 'reading', label: '목록과 글 칸 폭 조절', query: SPLIT_QUERY, columns: [
     {el: () => wrap.querySelector('[data-rd-list]'), varName: '--ds-split-list', minVar: '--ds-split-list-min', minFallback: 200, share: 1},
     {el: () => wrap.querySelector('[data-rd-detail]'), varName: '--ds-split-detail', minVar: '--ds-split-detail-min', minFallback: 320, share: 2},

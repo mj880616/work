@@ -5,7 +5,8 @@
 // - 폭은 대상([data-read-width-target])의 CSS 값 --rd-w로만 바꾼다. 폰(600px 미만)은 단추도 폭 바꿈도 없다.
 import {viewPrefs} from './view-prefs.js';
 import {colDevice, colsFor, withCol} from './col-widths-model.mjs';
-import {READ_WIDTH_SCREEN, READ_WIDTH_KEY, READ_WIDTH_LABEL, keepReadWidth, readWidthFrom, readWidthStored, nextReadWidth, readWidthCss} from './reading-width-model.mjs';
+import {READ_WIDTH_SCREEN, READ_WIDTH_KEY, READ_WIDTH_LABEL, keepReadWidth, readWidthFrom, readWidthStored, nextReadWidth, readWidthCss, readWidthDetailShare} from './reading-width-model.mjs';
+import {splitOf} from './split-resize.js';
 
 export const READ_WIDTH_EVENT = 'kptu:read-width';
 const device = () => colDevice(globalThis.innerWidth || 0);
@@ -18,6 +19,8 @@ export function paintReadWidth(root = document) {
   if (!root) return;
   const v = readWidth(), css = readWidthCss(v), on = readWidthAvailable();
   const all = sel => [...(root.matches?.(sel) ? [root] : []), ...(root.querySelectorAll?.(sel) || [])];
+  // 두 칸 틀(목록 | 글)은 단계를 속성으로 받는다 — 칸 최소 폭 같은 화면 CSS 값이 이 속성으로 바뀐다(가득·넓게는 목록 칸을 더 줄일 수 있음).
+  for (const el of all('[data-read-width-pane]')) { el.dataset.readWidth = on ? v : 'normal'; splitOf(el)?.update(); }
   for (const el of all('[data-read-width-target]')) { if (on && v !== 'normal') el.style.setProperty('--rd-w', css); else el.style.removeProperty('--rd-w'); el.dataset.readWidth = v; }
   for (const b of all('[data-read-width-step]')) {
     const label = `본문 폭: ${READ_WIDTH_LABEL[v]} (누르면 ${READ_WIDTH_LABEL[nextReadWidth(v)]})`;
@@ -28,9 +31,25 @@ export function setReadWidth(value) {
   const v = keepReadWidth(value);
   if (v === readWidth()) return v;
   viewPrefs.setCols(READ_WIDTH_SCREEN, withCol(viewPrefs.getCols(READ_WIDTH_SCREEN), READ_WIDTH_KEY, device(), readWidthStored(v)));
+  fitPanes(v);
   void viewPrefs.flush?.();
   tell();
   return v;
+}
+// 단계 → 글 칸 몫. 기본 몫(d)과 끝(dmax)을 칸 나누기 부품에서 직접 재서(칸 최소 폭이 정한 값) 단계마다 폭이 달라지게 한다. 끌어서 바꾼 값과 같은 서버 칸(split_ratio.<화면>)에 쓴다.
+function fitPanes(v) {
+  paintReadWidth();
+  for (const c of document.querySelectorAll('[data-read-width-pane]')) {
+    const api = splitOf(c);
+    if (!api) continue;
+    api.reset();
+    const d = api.shares.at(-1);
+    api.set(0, {save: false});
+    const dmax = api.shares.at(-1);
+    const target = readWidthDetailShare(v, d, dmax);
+    if (target == null) api.reset();
+    else api.set(1 - Math.min(dmax, target));
+  }
 }
 function tell() {
   paintReadWidth();

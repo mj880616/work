@@ -108,17 +108,18 @@ test('저장한 글 본문 폭 [↔]: 기본은 지금과 같음·돌려 고르�
   const mark = prose(page).locator('mark.hl-mark');
   await expect(mark).toHaveText(QUOTE);
 
-  // 보통 → 넓게(50em) → 가득(칸 끝) → 좁게(32em) → 보통. 키보드(Enter)로도 돈다.
+  // 보통 → 넓게(글 칸을 넓힘) → 가득(칸 끝) → 좁게(32em 또는 칸의 80%) → 보통. 키보드(Enter)로도 돈다.
   await btn.click();
   await expect(prose(page)).toHaveAttribute('data-read-width', 'wide');
+  await expect.poll(() => widthPx(prose(page))).toBeGreaterThan(44 * em + 40);
   const paneW = await prose(page).evaluate(el => el.parentElement.clientWidth);
-  await expect.poll(() => widthPx(prose(page))).toBeCloseTo(Math.min(50 * em, paneW), 0);
-  expect(await widthPx(prose(page))).toBeGreaterThan(44 * em);
+  expect(await widthPx(prose(page))).toBeLessThanOrEqual(paneW + 1);
   await expect.poll(() => prefs.value?.col_widths?.reading?.body).toBe(500);
   await page.keyboard.press('Enter');
   await expect(prose(page)).toHaveAttribute('data-read-width', 'full');
+  await page.waitForTimeout(150);
   const pane = await prose(page).evaluate(el => el.parentElement.clientWidth);
-  expect(await widthPx(prose(page))).toBeGreaterThan(44 * em);
+  expect(await widthPx(prose(page))).toBeGreaterThan(44 * em + 40);
   expect(await widthPx(prose(page))).toBeLessThanOrEqual(pane + 1);
   await expect.poll(() => prefs.value?.col_widths?.reading?.body).toBe(800);
   expect(await noWideScroll(page)).toBe(true);
