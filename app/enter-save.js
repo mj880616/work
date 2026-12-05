@@ -7,6 +7,8 @@
 //   data-enter-field="off"       on a field or a region: Enter is not ours there (big editors, pickers with their own Enter).
 //   data-enter-field="single"    a <textarea> that holds one line (Enter saves, the line never gets a break).
 //   data-enter-field="multi"     an <input> that should follow the many-line rule.
+//   data-enter-field="break"     a <textarea> for a written passage (보고용 글·기록 글): Enter = save, Shift+Enter = new line
+//                                (the browser's own line break, never taken by us; auto-grow keeps the breaks), Ctrl/Cmd+Enter = save.
 //   data-enter-save-submit="nohint" an icon-only save button: same rule, no visible hint.
 // Rule:
 //   one-line field (title, 차수, time, due…)   Enter = save (PC and phone)
@@ -29,7 +31,7 @@ export function fieldKind(el){
   if(el.closest('[data-enter-field="off"]'))return null;
   const want=el.getAttribute('data-enter-field');
   const tag=el.tagName;
-  if(tag==='TEXTAREA'){if(el.readOnly||el.disabled)return null;return want==='single'?'single':'multi'}
+  if(tag==='TEXTAREA'){if(el.readOnly||el.disabled)return null;return want==='single'?'single':want==='break'?'break':'multi'}
   if(el.isContentEditable)return 'multi';
   if(tag!=='INPUT'||el.readOnly||el.disabled)return null;
   const type=(el.getAttribute('type')||'').toLowerCase();
@@ -45,15 +47,23 @@ export function enterAction(event,kind){
   if(event.isComposing||event.keyCode===229)return false;
   if(event.repeat||event.defaultPrevented)return false;
   if(event.shiftKey||event.altKey)return false;
-  if(kind==='single')return true;
+  if(kind==='single'||kind==='break')return true;
   return !!(event.ctrlKey||event.metaKey);
+}
+// A window that handles its own keys (no data-enter-save root) asks here: does this keydown save?
+// Ctrl/Cmd+Enter always saves; plain Enter saves in a one-line or 'break' field; Shift+Enter never (it is a line break).
+export function windowSaveKey(event){
+  if(!event||event.key!=='Enter'||event.isComposing||event.keyCode===229||event.repeat||event.defaultPrevented)return false;
+  if(event.ctrlKey||event.metaKey)return true;
+  const kind=fieldKind(event.target);
+  return (kind==='single'||kind==='break')&&!event.shiftKey&&!event.altKey;
 }
 
 export const isMacPlatform=nav=>/Mac|iPhone|iPad|iPod/.test(nav?.platform||nav?.userAgent||'');
 
 export function hintText(kind,{pc=true,mac=false}={}){
   if(!pc||!kind)return '';
-  return kind==='single'?'↵':(mac?'⌘↵':'Ctrl+↵');
+  return kind==='single'||kind==='break'?'↵':(mac?'⌘↵':'Ctrl+↵');
 }
 
 export const containerOf=el=>el?.closest?.('[data-enter-save]')||null;

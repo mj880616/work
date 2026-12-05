@@ -2,6 +2,7 @@ import {waitHtml, failHtml, emptyHtml} from './wait-state.js';
 import {followPane} from './follow-pane.js';
 import {registerScreenFind, refreshScreenFind, findFor} from './screen-find.js';
 import {mountSplitResize} from './split-resize.js';
+import {mount as mountMedia, release as releaseMedia} from './arsenal-media.js';
 // 주소 개편 ② E1(docs/design/domain-move.md 2절, 시안 docs/design/mockups/domain-move.html): '아스날' 화면(?view=arsenal). #arsenalView의 유일한 그리기 주인.
 // - 자료 app/arsenal/matches.js(window.ARSENAL_MATCHES)는 이 화면을 처음 열 때만 불러온다(view-loader가 이 모듈도 열 때만 부름 → 첫 화면 속도 영향 없음).
 // - 위 줄: 시즌·대회 고르기·경기 수(상대 찾기는 맨 위 칸 '아스날에서 찾기', S70-57). 아래: 경기 목록(최신순) + 고른 경기 리뷰.
@@ -9,7 +10,7 @@ import {mountSplitResize} from './split-resize.js';
 // - 리뷰: 날짜·대회·경기장 줄, 점수, 득점·도움, 판정(한 문장 요약, 늘 보임), 묶음 넷(첫 묶음만 펼침), 주요 통계, 영상·참고 링크(https만, 새 탭).
 // 저장하는 것 없음(읽기 전용 화면, 기기 저장 없음). 거르기 값은 이 탭 메모리에만.
 import {ALL, normalizeMatches, seasonsOf, competitionsOf, competitionText, filterMatches, pickMatch, dateText, scoreText,
-  goalsOf, reviewSections, statsOf, linksOf, safeUrl, RESULT_KIND, upcomingOf, upcomingText, broadcastOf, kstToday} from './arsenal-model.mjs';
+  goalsOf, reviewSections, statsOf, linksOf, safeUrl, mediaOf, photosOf, RESULT_KIND, upcomingOf, upcomingText, broadcastOf, kstToday} from './arsenal-model.mjs';
 
 (() => {
 if (window.KPTUArsenal) return;
@@ -82,7 +83,7 @@ const linkHtml = (url, label) => `<a href="${esc(url)}" target="_blank" rel="noo
 function reviewHtml(m) {
   const goalsUrl = safeUrl(m.goalsSource), timeUrl = safeUrl(m.goalsTimeSource);
   const sections = reviewSections(m).map((s, i) => `<details class="ars-sec" data-ars-sec="${s.key}"${i === 0 ? ' open' : ''}><summary>${esc(s.title)}</summary><ul>${s.items.map(item => `<li>${esc(item)}</li>`).join('')}</ul></details>`).join('');
-  const media = linksOf(m.media), sources = linksOf(m.sources);
+  const media = mediaOf(m).rest, sources = linksOf(m.sources), hasMedia = mediaOf(m).videos.length || photosOf(m).length;
   return `<article class="ars-review" data-ars-review="${esc(m.id)}">
 ${pc.matches ? '' : '<button type="button" class="ars-back" data-ars-back>‹ 목록</button>'}
 <p class="ars-meta">${[m.season, dateText(m.date), `${competitionText(m.competition)} · ${m.round}`, m.venue, `결과 ${m.result}`].filter(Boolean).map(v => `<span>${esc(v)}</span>`).join('')}</p>
@@ -90,9 +91,10 @@ ${pc.matches ? '' : '<button type="button" class="ars-back" data-ars-back>‹ �
 <section class="goal-summary" aria-label="득점·도움 기록">${goalSide(m, 'home')}${goalSide(m, 'away')}</section>
 ${goalsUrl ? `<p class="goal-source ars-faint">${linkHtml(goalsUrl, '공식 득점·도움 기록')}${timeUrl ? ` · ${linkHtml(timeUrl, 'UEFA 공식 득점 시간')}` : ''} · 도움 —: 공식 기록상 도움 배정 없음</p>` : ''}
 ${m.verdict ? `<p class="ars-verdict">${esc(m.verdict)}</p>` : ''}
+${hasMedia ? '<div class="ars-media" data-ars-media-box></div>' : ''}
 ${sections}
 <div class="ars-stats" aria-label="아스날 주요 통계">${statsOf(m).map(s => `<span class="ars-stat"><b>${esc(s.value)}</b><span>${esc(s.label)}</span></span>`).join('')}</div>
-${media.length ? `<p class="ars-links" data-ars-media><span class="ars-k">사진·영상</span>${media.map(l => linkHtml(l.url, l.label || '미디어 보기')).join('')}</p>` : ''}
+${media.length ? `<p class="ars-links" data-ars-media><span class="ars-k">영상·링크</span>${media.map(l => linkHtml(l.url, l.label || '미디어 보기')).join('')}</p>` : ''}
 <p class="ars-links" data-ars-sources><span class="ars-k">참고 자료</span>${sources.length ? sources.map(l => linkHtml(l.url, l.label || '출처')).join('') : '<span class="ars-faint">출처 정리 중</span>'}</p>
 </article>`;
 }
@@ -105,6 +107,7 @@ function paint() {
     list.innerHTML = failed ? failHtml({retry: 'data-ars-retry'}) : waitHtml({rows:5});
     detail.replaceChildren();
     root.dataset.open = 'false';
+    releaseMedia();
     return;
   }
   const shown = filterMatches(matches, {...filters, find: String(filters.query || '').trim() ? findFor('arsenal', filters.query) : null}), current = pickMatch(shown, selected);
@@ -117,6 +120,10 @@ function paint() {
   list.innerHTML = nextHtml + (shown.length ? shown.map(m => rowHtml(m, m === current)).join('') : emptyHtml('맞는 경기 없음'));
   detail.innerHTML = current ? reviewHtml(current) : '';
   root.dataset.open = String(!!current && (pc.matches || detailOpen));
+  // 영상 카드·사진 줄은 리뷰가 보일 때만 그린다(arsenal-media.js가 한 곳에서 그림). 보이지 않으면 받아 둔 사진 주소도 놓는다(revoke).
+  const mediaBox = detail.querySelector('[data-ars-media-box]');
+  if (current && mediaBox && root.dataset.open === 'true') mountMedia(mediaBox, current, {videos: mediaOf(current).videos, photos: photosOf(current)});
+  else releaseMedia();
   refreshScreenFind();
   // UI-칸안스크롤하나로: PC는 화면 스크롤 하나. 목록은 화면과 같이 내려가고 리뷰 칸은 위 줄(.ars-bar, 위에 붙음) 바로 아래에 붙어 따라온다.
   // 다른 경기를 고르면 리뷰 머리부터 보인다.
@@ -192,6 +199,7 @@ function enter() {
 window.addEventListener('kptu:view-changed', event => {
   if (event.detail?.view === 'arsenal') return;
   layer = null; detailOpen = false;
+  releaseMedia();
 });
 // ‹ › over a picked match shows that review again; one no longer listed (or the "no item" step) shows the list's first match.
 window.KPTURouter?.pick?.on?.('arsenal', ({match = null} = {}) => {

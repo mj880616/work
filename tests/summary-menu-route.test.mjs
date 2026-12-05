@@ -38,7 +38,10 @@ test('밑줄 원문 열기·자료 ⋯ 메뉴: 옛 브리핑 화면을 부르는
   }
   const lib = await read('library-upload.js');
   assert.doesNotMatch(lib, /data-lu-brief|luOpenBrief|luLoadBriefs/);
-  assert.match(lib, /요약 보기':'요약 쓰기'/);
+  // 요약 입구는 한 줄: 요약 노트가 있으면 [요약 보기], 없으면 [요약 ›]. 옛 두 줄([요약 받기]·[요약 쓰기])은 없다.
+  assert.match(lib, /luSummaryDocs\.has\(id\)\?`<button type="button" data-lu-summary="\$\{luEsc\(id\)\}">요약 보기<\/button>`/);
+  assert.match(lib, /data-lu-sum-open="\$\{luEsc\(id\)\}" aria-haspopup="dialog" aria-expanded="false">요약<span/);
+  assert.doesNotMatch(lib, /<button[^>]*>요약 받기<\/button>|'요약 쓰기'/);
   assert.match(await read('note-news-marks.js'), /openSummaryOfDoc/);
   assert.match(await read('reading.js'), /openSummaryOfDoc/);
 });

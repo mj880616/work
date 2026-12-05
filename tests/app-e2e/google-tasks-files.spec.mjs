@@ -186,6 +186,8 @@ test('PC: names sit under the card, the menu lists 수정·기한 바꾸기·파
   await card.locator('.gt-main').click();
   const notes=page.locator('#gtEditNotes');
   await expect(notes).toHaveValue('원래 메모');
+  // 수정 창은 연결 정보를 다 읽기 전에는 [저장]·[완료]가 잠겨 있고 엔터·바깥 클릭 저장이 먹지 않는다: 열림 완료 신호([저장] 활성)를 기다린 뒤 쓴다.
+  await expect(page.locator('#gtSaveBtn')).toBeEnabled();
   await notes.fill('수정한 메모');
   // S51-13: PC 오른쪽 칸은 [저장] 없이 바로 저장 — 메모는 칸을 떠나면 저장된다.
   await notes.blur();

@@ -5624,7 +5624,12 @@ for(const width of [412,1280])test(`[주간 정리] 아래 칸 초안 줄: 바�
  await pressMore(cal.locator('tbody tr').filter({hasText:'가상 수련회'}),'[data-journal-schedule-drop]');
  await expect(fileSub(page)).toHaveText(/^저장하지 못했어요( · 다시 시도 중)?$/,{timeout:15000});
  expect(await fileSub(page).getAttribute('data-kind')).toBe('error');
+ // 저장 못 함의 [다시] 단추가 맨 위 줄 높이를 키우지 않는다: 저장되어 단추가 사라져도 아래 칸이 밀리지 않는다.
+ const topH=()=>page.locator('#journalRoot [data-hwpx-draft-status]').evaluate(e=>Math.round(e.closest('.weekly-flow-top,.journal-hwpx-head')?.getBoundingClientRect().height??-1));
+ const failedH=await page.locator('#journalRoot [data-hwpx-draft-retry]').count()?await topH():null;
  await expect.poll(()=>row().draft?.dropped,{timeout:40000}).toEqual(['c:camp']);
+ await expect(page.locator('#journalRoot [data-hwpx-draft-retry]')).toHaveCount(0);
+ if(failedH!=null){expect(failedH).toBeGreaterThan(0);expect(await topH()).toBe(failedH);}
  await expect(fileSub(page)).toHaveText(`자동 저장 · ${kst(row().draft_saved_at)}`);
  expect(row().draft_saved_at).not.toBe(first);
  expect(ctl.fails).toBe(2);
