@@ -184,7 +184,8 @@ for(const [width,height] of FOLD){
   expect(await bizRow(page,'m-a').locator('.mcol-when').evaluate(e=>e.scrollWidth<=e.clientWidth+1)).toBe(true);
   await expect(bizPane(page)).toHaveClass(/kptu-follow-pane/);
   // 칸 최대 높이는 칸 자리가 바뀌면(위 주간보고 칸이 채워짐) 다시 잰다(follow-pane.js) — 다 잰 뒤에 본다.
-  if(width<=760){await expect(bizPane(page)).toHaveClass(/kptu-follow-narrow/);await expect.poll(async()=>(await box(bizPane(page))).bottom-await dockTop(page)).toBeLessThanOrEqual(0)}
+  // WEEKLY-표폰열: 폰 폭에서 위 주간 보고 표 1·2·4열이 세로 글씨라 표가 높아져 결과 칸의 제자리가 화면 아래로 더 내려간다 — 칸이 화면 밖에 있을 때는 아래 줄이 가려질 일이 없으므로, 칸을 화면에 올린 뒤(스크롤 = 다시 잼) 아래 바에 가리지 않는지 본다.
+  if(width<=760){await expect(bizPane(page)).toHaveClass(/kptu-follow-narrow/);await bizPane(page).evaluate(el=>el.scrollIntoView({block:'start',behavior:'instant'}));await expect.poll(async()=>(await box(bizPane(page))).bottom-await dockTop(page)).toBeLessThanOrEqual(0)}
   // 칸에 붙은 보고는 창이 아니라 뒤로가기 한 칸(창 기록)을 쌓지 않는다(mobile-modal-history.js role=region).
   expect(await page.evaluate(()=>[history.state?.kptuOverlay??null,document.querySelector('#meetingRoundDetailModal').dataset.kptuHistoryOpen??null])).toEqual([null,null]);
   // 다른 줄: 같은 칸에서 그 보고로 바뀐다. 사람이 고른 보고는 뒤로가기 한 칸(NAV-PC뒤로직전2, 명진 11/11 15:37 결정) —

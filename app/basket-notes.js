@@ -666,9 +666,12 @@ export function mountNotes(host, {esc, rt = window.KPTURuntime, onOpenChange = (
     const photo = photoOnlyFile(note);
     return {title:[...noteLineTitle(note)].slice(0, 60).join(''), photo, file:photo ? null : fileOnlyFile(note)};
   }
+  let miniSession = null; // 미니맵 접기·펴기 — 이번 접속 화면 메모리(저장 없음)
   function paintBoard(m) {
     const box = host.querySelector('[data-note-board]');
     board ??= mountNoteBoard(box, {esc, cardText:boardText,
+      // S71-52 ② 미니맵 접기·펴기: 이번 접속에서 고른 값만(서버 저장은 DB 변경이 필요해 별도 결정 — PR 본문). 없으면 PC 펼침·폰 접힘.
+      miniOpen:() => miniSession, onMiniOpen:open => { miniSession = open; },
       onMove:(id, next) => boards.move(id, next),
       onDrop:(id, point, places) => boards.attach([id], point, places),
       // S69-33: 고른 카드 함께 빼기(이름 붙은 보드), 전체 화면으로 키울 칸 = 보드 칸 전체(보드 칸 줄·왼쪽 목록 포함), 왼쪽 목록이 있나.
@@ -753,6 +756,7 @@ export function mountNotes(host, {esc, rt = window.KPTURuntime, onOpenChange = (
     const shown = named.notes, key = boards.current();
     board.paint({notes:shown, folderOf, colorOfFolder:id => colorOf(folderById(id)), visible:m ? new Set(shown.filter(m).map(n => n.id)) : null, pickActive:!!pick.active, isPicked:id => isPicked('n:' + id),
       boardKey:key, links:boardLinks.forBoard(key), texts:boardLinks.textsFor(key), placeOf:named.placeOf, removable:true, emptyText:named.emptyText, bg:boards.bgOf(key)});
+    board.setFind(query ? noteFind : null); // S71-52 ②: 맨 위 '노트에서 찾기'가 보드 주제 글도 맞춘다(같은 공용 판정)
   }
   function paintViewSwitch() {
     host.querySelectorAll('[data-note-view]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.noteView === view)));
