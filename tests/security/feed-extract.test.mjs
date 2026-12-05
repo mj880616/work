@@ -251,6 +251,16 @@ const SAMPLES={
  'news-oneusefulthing':l=>wrap(`<article>${body(l)}${FIG()}</article>`),
  'news-registerspill':l=>wrap(`<article>${body(l)}${FIG()}</article>`),
  'news-guardian-football':l=>wrap(`<article>${body(l)}${FIG()}</article>`),
+ 'news-vogue-kr':l=>wrap(`<article>${body(l)}${FIG()}</article>`),
+ 'news-wkorea':l=>wrap(`<article>${body(l)}${FIG()}</article>`),
+ 'news-allurekorea':l=>wrap(`<article>${body(l)}${FIG()}</article>`),
+ 'news-maisonkorea':l=>wrap(`<article>${body(l)}${FIG()}</article>`),
+ 'news-noblesse':l=>wrap(`<article>${body(l)}${FIG()}</article>`),
+ 'news-readersnews':l=>wrap(`<article>${body(l)}${FIG()}</article>`),
+ 'news-mhns':l=>wrap(`<article>${body(l)}${FIG()}</article>`),
+ 'news-chosun-culture':l=>wrap(`<article>${body(l)}${FIG()}</article>`),
+ 'news-yna-culture':l=>wrap(`<article>${body(l)}${FIG()}</article>`),
+ 'news-segye-culture':l=>wrap(`<article>${body(l)}${FIG()}</article>`),
 };
 const TELEGRAM={justice:'justice-telegram.html',socialist:'socialist-telegram.html'};
 

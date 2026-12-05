@@ -262,37 +262,9 @@ if (DIAG) {
 // 11/26 S71-70에서 참세상(www 없는 주소의 피드)·미디어오늘(피드는 robots 금지, 분야 목록 쪽은 허용)을 이 줄로 확인했다. 새 후보가 생기면 여기 주소만 더한다.
 // 11/28 NEWS-수집처늘리기: 1차 35곳·2차 17곳을 이 줄로 확인해 21곳을 카탈로그에 넣었다(결과 표는 docs/design/news-clipping.md 3.4절·PR #3285). 다 쓴 뒤 비웠다.
 // 12/04 READ-큐레이션: 1차 75곳·2차 58곳을 이 줄로 확인해 42곳을 카탈로그에 넣었다(결과 표는 PR 본문). 다 쓴 뒤 비웠다.
+// 12/05 READ-한국어매체: 1~3차 한국어 후보 99곳을 이 줄로 확인해 10곳을 카탈로그에 넣었다(결과 표는 docs/design/news-clipping.md 3.6절). 다 쓴 뒤 비웠다.
 //   줄마다 d30·d3 = 최근 30일·3일 글 수(날짜를 읽은 글만), full = 피드 안 본문 200자 넘는 글 수, hosts = 글 링크 호스트.
-const CANDIDATE_FEEDS = [
-  // 12/05 READ-한국어매체 3차(임시, 점검용 — 확인 뒤 비움)
-  "https://www.heritage.go.kr/rss",
-  "https://www.kdemo.or.kr/feed",
-  "https://www.kdemo.or.kr/rss",
-  "https://www.aks.ac.kr/rss",
-  "https://www.nl.go.kr/rss",
-  "https://jmagazine.joins.com/rss",
-  "https://www.hani.co.kr/rss/international/",
-  "https://www.khan.co.kr/rss/rssdata/kh_world.xml",
-  "https://www.yna.co.kr/rss/society.xml",
-  "https://www.mk.co.kr/rss/30300018/",
-  "https://www.pressian.com/api/v3/site/rss/section/culture",
-  "https://www.newstapa.org/rss",
-  "https://www.hankookilbo.com/rss/",
-  "https://history.tistory.com/rss",
-  "https://www.nahf.or.kr/feed",
-  "https://www.minjok.or.kr/rss",
-  "https://www.kyobobook.co.kr/rss",
-  "https://www.kihs.or.kr/feed",
-  "https://www.koreahistory.org/feed",
-  "https://www.laborhistory.or.kr/feed",
-  "https://www.junteil.or.kr/feed",
-  "https://www.sedaily.com/RSSFeed.xml",
-  "https://www.joongang.co.kr/rss",
-  "https://www.chosun.com/arc/outboundfeeds/rss/category/national/?outputType=xml",
-  "https://www.chosun.com/arc/outboundfeeds/rss/category/culture-life/book/?outputType=xml",
-  "https://www.segye.com/Articles/RSSList/segye_recent.xml",
-  "https://www.segye.com/Articles/RSSList/segye_life.xml",
-];
+const CANDIDATE_FEEDS = [];
 async function checkCandidate(list) {
   const host = new URL(list).host;
   const base = { doFetch: fetch, sleep, log: quiet, userAgent: N.USER_AGENT, robotsAgent: N.ROBOTS_AGENT, gapMs: N.GAP_MS, now: Date.now };
