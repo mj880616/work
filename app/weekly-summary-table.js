@@ -174,6 +174,7 @@ async function paint(){
     // 양식 묶음(1열 '기본사업' 같은 양식 첫 칸)이 올 때까지 표 구조를 그리지 않는다 — 묶음 없이 먼저 그리면 한 단계씩 밀린 모양이 보였다가 묶음이 오면 바뀐다.
     // 주간 보고(홈)와 사업 관리가 같은 부품·같은 규칙: 묶음은 한 주(지금 상황 표를 쓰는 주)에만 있다. 오면(화면이 다시 부름) 한 번에 그린다. 읽지 못하면 더 기다리지 않고 사업영역별 모양 + 안내 한 줄.
     state.waiting=fresh&&waitingGroups();
+    if(!state.waiting&&state.groupKey?.endsWith('|wait'))state.groupKey=state.groupKey.slice(0,-5); // 기다림이 끝난 것은 '묶음이 바뀜'이 아니다 — 다음 다시 그림에서 표를 한 번 더 그리지 않게
     if(state.waiting){state.view=null;state.dirty=true;return}
     let draft=null,editable=false,note='';
     if(fresh){/* 아래에서 지금 상황을 읽는다 */}
