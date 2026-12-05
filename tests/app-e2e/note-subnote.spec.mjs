@@ -11,7 +11,7 @@ async function open(page, query) {
   await expect(page.locator('body')).toHaveAttribute('data-ready', '1');
   await page.locator('.ed-input').click();
 }
-const items = page => page.locator('.ed-slash[aria-label="넣을 블록"] button').allTextContents();
+const items = page => page.locator('.ed-slash[aria-label="넣을 블록"] [role="option"] .ed-slash-name').allTextContents();
 
 for (const [name, size] of [['PC 1280', {width: 1280, height: 800}], ['폰 412', {width: 412, height: 800}]]) {
   test.describe(name, () => {
@@ -35,7 +35,7 @@ for (const [name, size] of [['PC 1280', {width: 1280, height: 800}], ['폰 412',
     test('누르기로 고르고, 두 번 만들면 줄 둘이 각각 다른 노트로 간다', async ({page}) => {
       await open(page, 'slash=1&subnote=1&blocks=off');
       await page.keyboard.type('/하위');
-      await page.locator('.ed-slash[aria-label="넣을 블록"] button', {hasText: '하위 노트'}).click();
+      await page.locator('.ed-slash[aria-label="넣을 블록"] [role="option"]', {hasText: '하위 노트'}).click();
       await expect.poll(() => page.evaluate(() => window.subnotes)).toBe(1);
       await page.keyboard.type('/하위');
       await page.keyboard.press('Enter');
