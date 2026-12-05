@@ -48,18 +48,22 @@ const measure = page => page.evaluate(() => {
 });
 
 for (const width of [390, 412, 884, 1280]) {
-  test(`보드 단추 묶음: 겹침·잘림 없이 열한 단추가 다 보이고 판 안쪽에 있다 (${width})`, async ({ page }) => {
+  test(`보드 단추 묶음: 겹침·잘림 없이 열두 단추가 다 보이고 판 안쪽에 있다 (${width})`, async ({ page }) => {
     const errors = await openEmptyBoard(page, width);
     const m = await measure(page);
     // S69-33: [－] [100% ▾] [＋] 가운데 비율 글자, [전체] → [맞추기], 끝에 [전체 화면]. [노트 목록]은 전체 화면 안에서만 보인다.
     // S69-91: [+ 주제] 옆에 [글자]·[도형▾]·[선▾](넣기). 좁은 폰에서도 한 줄·겹침 없이. S70-32 ②: 그 옆 [이미지]. BOARD-파일바로: 그 옆 [파일](아이콘).
-    expect(m.buttons.map(b => b.label)).toEqual(['+ 상자', '글자', '도형▾', '선▾', '이미지 넣기', '파일 넣기', '작게', '보드 비율 100% · 누르면 비율 선택', '크게', '맞추기 — 카드가 모두 보이게', '전체 화면']);
+    expect(m.buttons.map(b => b.label)).toEqual(['+ 상자', '글자', '도형▾', '선▾', '이미지 넣기', '파일 넣기', '노트 붙이기', '작게', '보드 비율 100% · 누르면 비율 선택', '크게', '맞추기 — 카드가 모두 보이게', '전체 화면']);
     // 묶음은 판 테두리 안쪽 여백(4px 이상)을 지킨다.
     expect(m.tools.l - m.scroll.l).toBeGreaterThanOrEqual(4);
     expect(m.scroll.r - m.tools.r).toBeGreaterThanOrEqual(4);
     expect(m.tools.t - m.scroll.t).toBeGreaterThanOrEqual(4);
     for (const [i, b] of m.buttons.entries()) {
       // 단추는 묶음 안에, 글자는 단추 안에(넘쳐서 이웃을 덮지 않음), 한 줄.
+      // NOTE-보드폴더 T1: 폰(420px 이하)은 도구줄이 줄 안에서 옆으로 밀린다 — 화면 밖으로 밀려난 단추는 아래 '밀어서 닿는다' 시험이 본다.
+      const inView = b.own.r <= m.tools.r + 0.5;
+      if (width > 420) expect(inView).toBe(true);
+      if (!inView) continue;
       expect(b.own.l).toBeGreaterThanOrEqual(m.tools.l - 0.5);
       expect(b.own.r).toBeLessThanOrEqual(m.tools.r + 0.5);
       expect(b.text.l).toBeGreaterThanOrEqual(b.own.l - 0.5);
@@ -74,7 +78,7 @@ for (const width of [390, 412, 884, 1280]) {
       expect(b.top, `${b.label} 가운데가 가려짐`).toBe(true);
       // 이웃 단추와 사각형 교차 0, 누르는 자리도 교차 0.
       const next = m.buttons[i + 1];
-      if (next) {
+      if (next && next.own.r <= m.tools.r + 0.5) {
         expect(b.own.r).toBeLessThanOrEqual(next.own.l + 0.5);
         expect(b.hit.r).toBeLessThanOrEqual(next.hit.l + 0.5);
       }
@@ -92,3 +96,27 @@ for (const width of [390, 412, 884, 1280]) {
     expect(errors).toEqual([]);
   });
 }
+
+for (const width of [390, 412]) {
+  test(`폰: 도구줄은 줄 안에서 옆으로 밀려 [노트 붙이기]·[전체 화면]에 닿고, 넓은 화면은 밀리지 않는다 (${width})`, async ({ page }) => {
+    const errors = await openEmptyBoard(page, width);
+    const tools = page.locator('[data-note-board] .nb-tools');
+    const dims = await tools.evaluate(el => ({ sw: el.scrollWidth, cw: el.clientWidth }));
+    expect(dims.sw).toBeGreaterThan(dims.cw);
+    await expect(page.locator('[data-nb-add-note]')).toBeVisible();
+    await tools.evaluate(el => { el.scrollLeft = el.scrollWidth; });
+    await expect(page.locator('[data-note-board] [data-nb-full]')).toBeInViewport();
+    await expect(tools).toHaveClass(/nb-tools-end/);
+    await tools.evaluate(el => { el.scrollLeft = 0; });
+    await expect(tools).not.toHaveClass(/nb-tools-end/);
+    expect(errors).toEqual([]);
+  });
+}
+test('PC 1280: 도구줄은 밀리지 않고 [노트 붙이기]를 누르면 노트 고르기 창이 열린다', async ({ page }) => {
+  const errors = await openEmptyBoard(page, 1280);
+  const dims = await page.locator('[data-note-board] .nb-tools').evaluate(el => ({ sw: el.scrollWidth, cw: el.clientWidth }));
+  expect(dims.sw).toBeLessThanOrEqual(dims.cw + 1);
+  await page.locator('[data-nb-add-note]').click();
+  await expect(page.locator('dialog.nbb-pick')).toBeVisible();
+  expect(errors).toEqual([]);
+});

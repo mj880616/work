@@ -148,7 +148,7 @@ test('폰 390: 보드 [+ 노트 붙이기] 창 폴더 줄 = [파일] 폰 폴더 
   const files = await filesLook(browser, 390, p => p.locator('#filesRoot [data-fx-box="od"] .ft-row.ft-folder').first());
   const { errors } = await notesServer(page2, 390);
   await view(page2, 'board');
-  await page2.locator('[data-nbb] [data-nbb-pick]').click();
+  await page2.locator('[data-note-board] [data-nb-add-note]').click();
   const dlg = page2.locator('dialog.nbb-pick');
   const pick = await look(dlg.locator('.ft-row', { has: page2.locator(`[data-nbb-pf="${F3}"]`) }));
   for (const k of ['cls', 'h', 'font', 'weight', 'ico']) expect(pick[k], `고르기 창 ${k}`).toBe(files[k]);

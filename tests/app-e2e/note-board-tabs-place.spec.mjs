@@ -2,6 +2,7 @@ import { test, expect } from '@playwright/test';
 import { openHome } from './helpers/home-entry.mjs';
 import { chooseBasketKind } from './helpers/basket-kind.mjs';
 import { installViewPrefsServer } from './helpers/view-prefs-server.mjs';
+import { pickBoard, currentBoardName } from './helpers/note-board-list.mjs';
 
 // S70-21 NOTE-보드탭자리(명진 11/25 10:53, PC 노트 [보드] 사진): "여기서 이 메뉴 위치가 뜬금없음 오른쪽 보드 위쪽으로 가야할 듯 이쯤"
 // · "왼쪽은 노트목록이잖아". 보드 고르기 줄([보드 이름들] [+ 새 보드])은 오른쪽 보드 칸의 머리 — 판 바로 위, 판과 같은 왼쪽 끝.
@@ -15,6 +16,15 @@ async function fixture(page, width) {
   page.on('pageerror', e => errors.push(e.message));
   const server = await installViewPrefsServer(page, { note_view: 'board', note_boards: [{ id: A, name: '교섭' }, { id: B, name: '행사 준비' }], note_board: A });
   await openHome(page);
+  // NOTE-보드폴더: 보드·보드 폴더 표(서버 흉내).
+  const boardRows = [{ id: A, name: '교섭' }, { id: B, name: '행사 준비' }].map((b, i) => ({ ...b, folder_id: null, sort_order: (i + 1) * 1024, bg: null, created_at: '2026-10-01T00:00:00Z' }));
+  await page.route(u => u.origin === SB && u.pathname === '/rest/v1/app_note_board_folders', r => r.fulfill({ json: [] }));
+  await page.route(u => u.origin === SB && u.pathname === '/rest/v1/app_note_boards', async r => {
+    const req = r.request(), method = req.method();
+    if (method === 'GET') return r.fulfill({ json: structuredClone(boardRows) });
+    if (method === 'POST') { const row = { bg: null, created_at: '2026-10-02T00:00:00Z', ...req.postDataJSON() }; delete row.workspace_id; boardRows.push(row); return r.fulfill({ status: 201, json: [structuredClone(row)] }); }
+    return r.fulfill({ status: 500, json: {} });
+  });
   const row = (id, title, updated_at, metadata = {}) => ({ id, workspace_id: 'w', kind: 'note', title, raw_text: title + '\n첫 줄 내용', occurred_at: updated_at, created_at: updated_at, updated_at, archived_at: null, ai_export_allowed: true, attachments: [], metadata });
   const rows = [
     row('n1', '가 노트', '2026-10-10T01:00:00Z', { boards: { [A]: { x: 200, y: 160, r: 1, z: 0 } } }),
@@ -35,7 +45,7 @@ async function fixture(page, width) {
   await chooseBasketKind(page, 'note');
   await expect(page.locator('[data-nx-count]')).toHaveText('노트 · 3');
   await expect(page.locator('[data-note-board] [data-nb-card]')).toHaveCount(1);
-  return { errors, server };
+  return { errors, server, boardRows };
 }
 const box = l => l.boundingBox();
 const overlap = (a, b) => Math.max(0, Math.min(a.x + a.width, b.x + b.width) - Math.max(a.x, b.x)) * Math.max(0, Math.min(a.y + a.height, b.y + b.height) - Math.max(a.y, b.y));
@@ -54,7 +64,7 @@ async function checkPlace(page, { side }) {
     const s = await box(page.locator('[data-nbb-side]'));
     expect(xOverlap(bar, s), '노트 목록 칸과 가로로 겹치지 않음').toBe(0);
     // 왼쪽 칸은 '노트 목록' 머리부터 — 그 위에 보드 고르기 줄이 없다.
-    const head = await box(page.locator('[data-nbb-side] .ft-box-head'));
+    const head = await box(page.locator('[data-nbb-side] .ft-box-head').first());
     expect(head.y - s.y).toBeLessThanOrEqual(12);
     expect(s.y, '노트 목록 칸은 보드 칸 줄과 같은 높이에서 시작').toBeLessThanOrEqual(bar.y + 1);
   }
@@ -62,15 +72,15 @@ async function checkPlace(page, { side }) {
 
 for (const width of [1440, 1280]) {
   test(`PC ${width}: 보드 고르기 줄은 오른쪽 보드 판 머리(같은 왼쪽 끝·판 바로 위), 노트 목록 위에는 없음 · 보드 바꾸기·새 보드 그대로`, async ({ page }) => {
-    const { errors, server } = await fixture(page, width);
+    const { errors, server, boardRows } = await fixture(page, width);
     await expect(page.locator('[data-nbb-side]')).toBeVisible();
     // 보드 고르기 줄은 오른쪽 칸 안에 그려진다(왼쪽 목록과 형제가 아니다).
     expect(await page.locator('[data-nbb]').evaluate(el => !!el.closest('[data-nbw-main]') && !el.closest('[data-nbb-side]'))).toBe(true);
     await checkPlace(page, { side: true });
     if (process.env.CAPTURE_DIR) await page.screenshot({ path: `${process.env.CAPTURE_DIR}/note-board-tabs-place-${width}.png` });
     // 보드 바꾸기 그대로.
-    await page.locator('[data-nbb] .nbb-chip', { hasText: '행사 준비' }).click();
-    await expect(page.locator('[data-nbb] .nbb-chip', { hasText: '행사 준비' })).toHaveAttribute('aria-pressed', 'true');
+    await pickBoard(page, '행사 준비');
+    await expect(currentBoardName(page)).toHaveText('행사 준비');
     await expect(page.locator('[data-note-board] [data-nb-card="n2"]')).toBeVisible();
     await expect.poll(() => server.value?.note_board).toBe(B);
     await checkPlace(page, { side: true });
@@ -81,8 +91,8 @@ for (const width of [1440, 1280]) {
     await ask.locator('.kptu-ask-field').fill('새 판');
     await ask.locator('.kptu-ask-actions button').nth(1).click();
     await ask.waitFor({ state: 'detached' });
-    await expect(page.locator('[data-nbb] .nbb-chip', { hasText: '새 판' })).toHaveAttribute('aria-pressed', 'true');
-    await expect.poll(() => server.value?.note_boards?.length).toBe(3);
+    await expect(currentBoardName(page)).toHaveText('새 판');
+    await expect.poll(() => boardRows.length).toBe(3);
     await checkPlace(page, { side: true });
     // 전체 화면에서도 보드 고르기 줄이 판 머리에 함께.
     await page.locator('[data-nb-full]').click();
@@ -103,7 +113,7 @@ test('폰 390: 한 칸에서도 보드 고르기 줄이 보드 판 머리 · 보
   const { errors } = await fixture(page, 390);
   await expect(page.locator('[data-nbb-side]')).toBeHidden();
   await checkPlace(page, { side: false });
-  await page.locator('[data-nbb] .nbb-chip', { hasText: '행사 준비' }).click();
+  await pickBoard(page, '행사 준비');
   await expect(page.locator('[data-note-board] [data-nb-card="n2"]')).toBeVisible();
   await checkPlace(page, { side: false });
   await page.locator('[data-nb-full]').click();

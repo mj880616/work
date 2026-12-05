@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { pickBoard, currentBoardName } from './helpers/note-board-list.mjs';
 import { boardFixture, nbNode, nbEditor, nbBox } from './helpers/note-board-fixture.mjs';
 
 // BOARD-키지우기·복붙(사용자 2026-11-28, standard-interactions.md B7·B8). 이름·글은 지어낸 것.
@@ -134,8 +135,8 @@ test('B8 PC: 다른 보드에 붙이기 = 그 보드에 새 상자 (1280)', asyn
   const { errors, textCalls } = await boardFixture(page, 1280, { bid: BID, seed: SEED, boards: [{ id: 'bk112900', name: '둘째 보드' }] });
   await nbNode(page, '복사할 주제').locator('.nb-tx').click();
   await page.keyboard.press('Control+c');
-  await page.locator('[data-nbb] .nbb-chip', { hasText: '둘째 보드' }).click();
-  await expect(page.locator('[data-nbb] .nbb-chip', { hasText: '둘째 보드' })).toHaveAttribute('aria-pressed', 'true');
+  await pickBoard(page, '둘째 보드');
+  await expect(currentBoardName(page)).toHaveText('둘째 보드');
   await expect(nbNode(page, '복사할 주제')).toHaveCount(0);
   await page.keyboard.press('Control+v');
   await expect(nbNode(page, '복사할 주제')).toHaveCount(1);
@@ -187,7 +188,7 @@ test('B8 PC: 섞어 고른 것(글자·도형·주제·노트 카드) Ctrl+C →
   await pickLeft(page);
   await page.keyboard.press('Control+c');
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe('가 노트\n글자 칸\n왼쪽 주제');
-  await page.locator('[data-nbb] .nbb-chip', { hasText: '둘째 보드' }).click();
+  await pickBoard(page, '둘째 보드');
   await expect(cards(page)).toHaveCount(0);
   await page.keyboard.press('Control+v');
   await expect(nbNode(page, '글자 칸')).toHaveCount(1);
