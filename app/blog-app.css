@@ -19,7 +19,7 @@
 #blogView .bg-lead{margin:0 0 4px;font-size:var(--ds-text-row);font-weight:var(--ds-weight-medium,600)}
 #blogView .bg-off{display:flex;flex-direction:column;align-items:flex-start;gap:6px;padding:8px 0}
 #blogView .bg-field{display:flex;flex-direction:column;gap:2px;font-size:var(--ds-text-meta);color:var(--kptu-muted);max-width:320px;width:100%}
-#blogView .bg-field input,.bg-pick-field input{height:var(--ds-field-height);box-sizing:border-box;font-size:var(--ds-text-row);width:100%}
+#blogView .bg-field input[type="text"],#blogView .bg-field input:not([type]),.bg-pick-field input[type="text"],.bg-pick-field input:not([type]){height:var(--ds-field-height);box-sizing:border-box;font-size:var(--ds-text-row);width:100%}
 #blogView .bg-back{margin:0 0 2px}
 .bg-pick-off{margin:0 0 6px;color:var(--kptu-muted);font-size:var(--ds-text-meta)}
 .bg-pick-field{display:flex;flex-direction:column;gap:2px;margin:6px 0;font-size:var(--ds-text-meta);color:var(--kptu-muted)}
