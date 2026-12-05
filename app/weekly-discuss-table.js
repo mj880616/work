@@ -98,6 +98,8 @@ export function paintDiscuss(slot, {model, start, rt = window.KPTURuntime, onSav
   fitAll(slot); // UI-줄입력늘어나기: 여러 줄 글상자를 글만큼(한 줄에서 시작, 화면 높이 절반 넘으면 칸 안 스크롤) — 공용 auto-grow.js
   restoreCell();
   if (ui.focus) { slot.querySelector(ui.focus)?.focus(); ui.focus = ''; }
+  // 새 줄을 연 채 다른 이유로 다시 그려져(조직 목록 도착 등) 초점이 빠졌으면 새 줄 첫 칸으로 돌려준다.
+  else if (ui.editing === 'new' && (!doc.activeElement || doc.activeElement === doc.body)) slot.querySelector('[data-journal-discuss-draft] [data-journal-discuss-field="title"]')?.focus({preventScroll:true});
   return;
 
   // WEEKLY-표칸직접고치기: 안건·설명 = 눌러서 고치는 글상자, 관련 조직 = 고르는 칸. 칸을 떠나거나 Enter(Shift+Enter 줄바꿈) 저장, Esc 취소. 새 줄(row null)은 안건을 쓰면 저장된다.
@@ -141,7 +143,7 @@ export function paintDiscuss(slot, {model, start, rt = window.KPTURuntime, onSav
   function onClick(event) {
     const b = event.target.closest?.('button');
     if (!b || !slot.contains(b) || b.disabled) return;
-    if (b.matches('[data-journal-discuss-add]')) { setUi({...fresh(start), editing:'new', draft:{title:'', note:'', org:'', file:null}, focus:'[data-journal-discuss-field="title"]'}); redraw(); }
+    if (b.matches('[data-journal-discuss-add]')) { setUi({...fresh(start), editing:'new', draft:{title:'', note:'', org:'', file:null}, focus:'[data-journal-discuss-draft] [data-journal-discuss-field="title"]'}); redraw(); }
     else if (b.matches('[data-journal-discuss-draft-cancel]')) { setUi(fresh(start)); ui.focus = '[data-journal-discuss-add]'; redraw(); }
     else if (b.matches('[data-journal-discuss-file-pick]')) { const input = slot.querySelector('[data-journal-discuss-file-input]'); if (input) { input.dataset.row = b.dataset.journalDiscussFilePick; input.click(); } }
     else if (b.matches('[data-journal-discuss-file-out]')) { const row = rows.find(r => r.id === b.dataset.journalDiscussFileOut); if (row) void commit(row, {file:null}, '한글 파일 연결을 뺐어요(업무 자료 원본은 그대로).'); }

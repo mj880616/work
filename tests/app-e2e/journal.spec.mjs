@@ -4288,8 +4288,9 @@ for(const width of [412,1440])test(`[주간 정리] 버튼 모양 하나: 줄 �
  await ask.locator('[data-journal-exec-id="new"][data-journal-exec-field="day"]').fill('2026-10-15');
  await expect(ask.locator('[data-journal-exec-status]')).toHaveText('요청 줄을 더했어요.');
  // 줄 = 날짜 줄 + 내용 줄(+ 줄 끝 ⋯)까지만: 버튼 때문에 생기는 빈 줄 없음.
+ // 줄 높이: 칸이 글상자라 빈 참석 요청 칸의 흐린 안내도 한 줄을 차지한다(폰은 날짜·내용·참석 요청 세 줄).
  const newId=f.exec.rows[0].items.find(i=>i.what==='가상 토론회').id,row=ask.locator(`tbody tr[data-journal-exec-row="${newId}"]`),rb=await row.boundingBox();
- expect(rb.height).toBeLessThanOrEqual(width<=760?72:48);
+ expect(rb.height).toBeLessThanOrEqual(width<=760?112:50);
  const sum=row.locator('details.row-more > summary'),sb=await sum.boundingBox();
  expect(sb.height).toBeGreaterThanOrEqual(28);expect(sb.height).toBeLessThanOrEqual(32);
  expect(sb.y).toBeLessThan(rb.y+rb.height/2+4);expect(sb.x+sb.width).toBeGreaterThan(rb.x+rb.width-40);
@@ -5057,7 +5058,8 @@ for(const width of [390,884,1280])test(`WEEKLY-손잡이왼쪽: 2) 주요 일정
  const hq=hqBox(page),d=discussBox(page);
  for(const [day,title] of [['2026-10-16','가상 공동 점검'],['2026-10-17','가상 현장 순회']]){
   await hq.locator('[data-journal-hq-add]').click();
-  await hqField(page,'day').fill(day);await hqField(page,'what').fill(title);await hqField(page,'what').press('Enter');
+  const nf=n=>hq.locator('[data-journal-hq-draft]').locator(`[data-journal-hq-field="${n}"]`);
+  await nf('day').fill(day);await nf('what').fill(title);await nf('what').press('Enter');
   await expect(hq.locator('[data-journal-hq-draft]')).toHaveCount(0);
  }
  await expect(hq.locator('[data-journal-hq-row]')).toHaveCount(2);

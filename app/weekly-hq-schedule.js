@@ -119,6 +119,7 @@ export function paintHqSchedule(slot, {model, start, rt = window.KPTURuntime, on
     onDrop:({id, index}) => save(list => movedHqRow(list, id, index), '순서를 바꿨어요.'),
     onStep:(id, dir) => { const at = rows.findIndex(r => r.id === id); if (at >= 0) save(list => movedHqRow(list, id, Math.max(0, at + dir)), '순서를 바꿨어요.', `tr[data-reorder-id="${id}"] [data-reorder-handle]`); }});
   if (ui.focus) { slot.querySelector(ui.focus)?.focus(); ui.focus = ''; }
+  else if (ui.editing === 'new' && (!doc.activeElement || doc.activeElement === doc.body)) slot.querySelector('[data-journal-hq-draft] [data-journal-hq-field="what"]')?.focus({preventScroll:true});
   return;
 
   // WEEKLY-표칸직접고치기: 줄 = 날짜 칸(달력) · 시간 / 내용 / 장소 한 칸(글) — 눌러서 그 자리에서 고친다(칸을 떠나거나 Enter 저장, Esc 취소). 새 줄(row null)은 내용을 쓰면 저장된다.
@@ -179,7 +180,7 @@ export function paintHqSchedule(slot, {model, start, rt = window.KPTURuntime, on
   function onClick(event) {
     const b = event.target.closest?.('button');
     if (!b || !slot.contains(b) || b.disabled) return;
-    if (b.matches('[data-journal-hq-add]')) { setUi({...fresh(start), editing:'new', draft:{day:'', time:'', title:'', place:''}, focus:'[data-journal-hq-field="what"]'}); redraw(); }
+    if (b.matches('[data-journal-hq-add]')) { setUi({...fresh(start), editing:'new', draft:{day:'', time:'', title:'', place:''}, focus:'[data-journal-hq-draft] [data-journal-hq-field="what"]'}); redraw(); }
     else if (b.matches('[data-journal-hq-draft-cancel]')) { setUi(fresh(start)); ui.focus = '[data-journal-hq-add]'; redraw(); }
     else if (b.matches('[data-journal-hq-delete]')) { const id = b.dataset.journalHqDelete, row = rows.find(r => r.id === id); void save(list => withoutHqRow(list, id), '줄을 뺐어요.', '[data-journal-hq-add]', null, row ? [{act:'cut', text:lineOf(row)}] : []); }
     else if (b.matches('[data-journal-hq-suggest-take]')) {
