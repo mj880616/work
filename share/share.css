@@ -16,3 +16,5 @@ body.is-html .sr-foot{display:none}
 /* NOTE-노션편집 ①(나): 노트 글의 접기 블록(<details>) 꺾쇠. 받는 화면은 app/ui-standard.css를 부르지 않아, 공용 꺾쇠(UI-접기꺾쇠 .kptu-chev — 닫힘 ⌄, 펼침 ⌃)와 같은 그림을 여기 둔다. */
 .kptu-chev{display:inline-block;width:1em;height:1em;vertical-align:-.15em;background:currentColor;color:var(--kptu-muted);-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 14'%3E%3Cpath d='M3 5.25l4 4 4-4' fill='none' stroke='%23000' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/contain no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 14'%3E%3Cpath d='M3 5.25l4 4 4-4' fill='none' stroke='%23000' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/contain no-repeat;transition:transform .14s ease;pointer-events:none}
 details[open]>summary .kptu-chev{transform:rotate(180deg)}
+/* 줄바꿈(2026-12-05): 앱 화면(편집·읽기)은 글자 단위로 바뀌었지만 공유 페이지는 이번 범위 밖이라 옛 규칙(어절 단위)을 그대로 둔다. */
+.ed-doc,.sr-title,.sr-summary-text{word-break:keep-all}
