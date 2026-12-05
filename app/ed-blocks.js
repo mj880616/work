@@ -677,7 +677,9 @@ export function mountBlocks({pm, view, schema, root, box, bar = root, handles = 
   if (!phone()) box.insertBefore(grip, line);
   root.classList.toggle('ed-blocks-touch', phone());
   setOn(on);
-  const onScroll = () => { closeMenu(); if ((on || shown?.chosen) && shown?.dom?.isConnected) place(shown, !!shown.chosen); if (!slashBox.hidden) paintSlash(); };
+  // 창 안 스크롤(블록 메뉴·'/' 목록의 긴 목록)은 창을 닫지 않는다. 창 밖(편집기·문서) 스크롤일 때만 닫는다.
+  const inPop = e => { const t = e?.target; return t instanceof Node && (menu.contains(t) || slashBox.contains(t)); };
+  const onScroll = e => { if (inPop(e)) return; closeMenu(); if ((on || shown?.chosen) && shown?.dom?.isConnected) place(shown, !!shown.chosen); if (!slashBox.hidden) paintSlash(); };
   window.addEventListener('scroll', onScroll, true);
   return {
     update, handleKey, setOn, isOn: () => on, isPhone: phone, toggleMenuAt, menuOpenFor: el => !menu.hidden && opener === el,
