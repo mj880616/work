@@ -12,6 +12,22 @@ export function farOf(z) {
   return {on:true, step, scale:Math.round(Math.min(FAR_SCALE_MAX, Math.max(1, FAR_PX / (FAR_BASE_PX * zq))) * 100) / 100};
 }
 
+// 멀리 볼 때 큰 가지 이름표끼리 겹치지 않게(S71-52 ② 검증 판정 3): 이름표를 중요한 순서(rank 작은 것 먼저 — 윗단계, 같으면 큰 칸)로 놓아 보고,
+// 이미 놓인 이름표와 화면에서 겹치면 그 이름표를 숨긴다(칸은 그대로 있고 이름표 글자만 뺀다 — 가까이 가면 다시 보인다).
+// items = [{id, cx, cy, text, rank}](판 좌표 가운데), z = 지금 배율. 이름표 크기는 화면 글자 크기(FAR_PX) 기준 — 판 좌표로는 /z.
+export const FAR_LABEL_H = 20;
+export const farLabelWidth = text => [...String(text).slice(0, 40)].reduce((a, c) => a + (c.charCodeAt(0) > 0x2e7f ? FAR_PX : Math.round(FAR_PX * 0.55)), 14);
+export function farLabelHides(items, z) {
+  const hide = new Set(), kept = [];
+  if (!(z > 0)) return hide;
+  for (const it of [...items].sort((a, b) => a.rank - b.rank || (a.id < b.id ? -1 : 1))) {
+    const hw = farLabelWidth(it.text) / 2 / z, hh = FAR_LABEL_H / 2 / z;
+    if (kept.some(k => Math.abs(k.cx - it.cx) < k.hw + hw && Math.abs(k.cy - it.cy) < k.hh + hh)) hide.add(it.id);
+    else kept.push({cx:it.cx, cy:it.cy, hw, hh});
+  }
+  return hide;
+}
+
 // 미니맵: 모든 칸(rects, 판 좌표)을 감싼 범위를 w×h 칸에 맞춘다(가장자리 pad, 가로·세로 같은 비율, 가운데 맞춤).
 // 돌려주는 것 {x, y, s, ox, oy} — 판 좌표 p → 미니맵 (ox + (p.x - x) * s, oy + (p.y - y) * s). 칸이 없으면 null.
 export function miniLayout(rects, w, h, pad = 6) {

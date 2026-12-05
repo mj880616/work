@@ -109,3 +109,84 @@ test('⑦ 이 가지만 보기: 고른 주제와 그 아래만 또렷하게, 나
   await expect(page.locator('[data-note-board]')).not.toHaveAttribute('data-nb-focus', '');
   expect(errors).toEqual([]);
 });
+
+// ---- 검증 판정 남은 문제 4건(2026-12-05): 떠 있는 줄끼리·가까운 큰 가지 이름표끼리 겹침, 화면 아래로 넘친 판의 미니맵 ----
+const DENSE = [
+  { id: 'R', board_id: BID, body: '큰 주제', x: 300, y: 300, font: 4 },
+  ...['하나', '둘', '셋', '넷', '다섯', '여섯'].map((n, i) => ({ id: `K${i}`, board_id: BID, body: `가지 ${n}`, parent_id: 'R', ord: i, side: i % 2 ? -1 : 1 })),
+  { id: 'K0a', board_id: BID, body: '작은 잎', parent_id: 'K0', ord: 0 },
+];
+// 두 칸(선택자)이 화면에서 겹치나(둘 다 보일 때만).
+const overlap = (page, a, b) => page.evaluate(([a, b]) => { const A = document.querySelector(a)?.getBoundingClientRect(), B = document.querySelector(b)?.getBoundingClientRect(); return !!(A && B && A.width && B.width && A.left < B.right && A.right > B.left && A.top < B.bottom && A.bottom > B.top); }, [a, b]);
+const fitAndWait = async page => { await page.locator('[data-note-board] [data-nb-fit]').click(); await page.waitForTimeout(400); };
+
+for (const width of [1280, 412]) {
+  test(`⑧ 판 왼쪽 위 떠 있는 줄(이 가지만 보는 중 · 찾은 상자 목록)은 도구 줄·서로 가리지 않는다 (${width})`, async ({ page }) => {
+    const { errors } = await boardFixture(page, width, { bid: BID, seed: DENSE });
+    await fitAndWait(page);
+    await tx(page, 'K0').locator('.nb-tx').click();
+    const bar = page.locator('[data-nb-bar]');
+    await bar.locator('[data-nb-bar-open="more"]').click();
+    await bar.locator('[data-nb-focus]').click();
+    await expect(page.locator('[data-nb-focusbar]')).toBeVisible();
+    const find = await screenFind(page);
+    await find.fill('가지');
+    await expect(page.locator('[data-nb-finds]')).toBeVisible();
+    for (const [a, b] of [['[data-nb-focusbar]', '.nb-tools'], ['[data-nb-finds]', '.nb-tools'], ['[data-nb-focusbar]', '[data-nb-finds]']]) expect(await overlap(page, a, b), `${a} × ${b}`).toBe(false);
+    expect(errors).toEqual([]);
+  });
+
+  test(`⑨ 상자를 하나 고른 채 보드 안 찾기를 해도 상자 막대가 찾은 상자 목록을 가리지 않는다 (${width})`, async ({ page }) => {
+    const { errors } = await boardFixture(page, width, { bid: BID, seed: DENSE });
+    await fitAndWait(page);
+    await tx(page, 'K0').locator('.nb-tx').click();
+    await expect(page.locator('[data-nb-bar]')).toBeVisible();
+    const find = await screenFind(page);
+    await find.fill('가지');
+    await expect(page.locator('[data-nb-finds]')).toBeVisible();
+    await expect(page.locator('[data-nb-bar]')).toBeVisible();
+    expect(await overlap(page, '[data-nb-bar]', '[data-nb-finds]')).toBe(false);
+    expect(await overlap(page, '[data-nb-bar]', '.nb-tools')).toBe(false);
+    // 찾기를 끝내면 막대는 고른 상자 곁으로 돌아온다(목록이 없으니 비킬 곳도 없음).
+    await find.fill('');
+    await expect(page.locator('[data-nb-finds]')).toBeHidden();
+    await expect(page.locator('[data-nb-bar]')).toBeVisible();
+    expect(errors).toEqual([]);
+  });
+}
+
+test('⑩ 4%로 멀리 볼 때 가까운 큰 가지 이름표끼리 겹치지 않는다(덜 중요한 이름표는 숨김) · 키우면 다시 보인다 (1280)', async ({ page }) => {
+  const { errors } = await boardFixture(page, 1280, { bid: BID, seed: DENSE });
+  await fitAndWait(page);
+  await zoomOut(page, 8);
+  await expect(page.locator('[data-note-board]')).toHaveAttribute('data-nb-far', '');
+  const labels = () => page.evaluate(() => [...document.querySelectorAll('[data-nb-texts] [data-far-label]')].filter(el => !el.hasAttribute('data-far-hide')).map(el => {
+    const r = el.getBoundingClientRect(), a = getComputedStyle(el, '::after'), s = new DOMMatrix(a.transform).a, w = parseFloat(a.width) * s, h = parseFloat(a.height) * s, cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+    return { id: el.dataset.nbText, l: cx - w / 2, r: cx + w / 2, t: cy - h / 2, b: cy + h / 2 };
+  }));
+  const shown = await labels();
+  expect(shown.length).toBeGreaterThan(0);
+  expect(shown.map(x => x.id)).toContain('R'); // 가장 윗단계(뿌리)가 먼저 남는다
+  for (let i = 0; i < shown.length; i++) for (let j = i + 1; j < shown.length; j++) {
+    const a = shown[i], b = shown[j];
+    expect(a.l < b.r && a.r > b.l && a.t < b.b && a.b > b.t, `${a.id} × ${b.id}`).toBe(false);
+  }
+  expect(await page.locator('[data-nb-texts] [data-far-hide]').count()).toBeGreaterThan(0);
+  await zoomOut(page, -8);
+  await expect(page.locator('[data-note-board]')).not.toHaveAttribute('data-nb-far', '');
+  expect(await page.locator('[data-nb-texts] [data-far-hide]').count()).toBe(0);
+  expect(errors).toEqual([]);
+});
+
+test('⑪ 보드가 화면 아래로 넘치는 크기(1280×1000)에서도 미니맵은 화면 안에 다 들어온다', async ({ page }) => {
+  const { errors } = await boardFixture(page, 1280, { bid: BID, seed: SEED });
+  const m = await page.locator('[data-nb-mini]').boundingBox();
+  const vh = page.viewportSize().height, s = await page.locator('[data-nb-scroll]').boundingBox();
+  expect(s.y + s.height).toBeGreaterThan(vh); // 이 화면에서는 판이 화면 아래로 넘친다(미니맵이 판 끝에 붙어 있으면 잘리던 조건)
+  expect(m.y + m.height).toBeLessThanOrEqual(vh);
+  expect(m.y).toBeGreaterThanOrEqual(0);
+  // 펼친 지도 몸통도 화면 안.
+  const body = await page.locator('[data-nb-mini-body]').boundingBox();
+  expect(body.y + body.height).toBeLessThanOrEqual(vh);
+  expect(errors).toEqual([]);
+});

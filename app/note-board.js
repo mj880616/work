@@ -64,7 +64,7 @@ import { slotLoading, slotImg, slotFailed } from './img-slot.js';
 import { splitDropped, fileCellHtml, pendingCellHtml, FILE_BOX } from './note-board-file-model.mjs'; // BOARD-파일바로
 import { unionBounds } from './note-board-export-model.mjs';
 import { clampCoord, wheelPan } from './note-board-coord.mjs';
-import { miniLayout, fromMini, toMini, farOf, FAR_DEPTH, FIND_SHOW, focusIds, ancestorsOf } from './note-board-view-model.mjs';
+import { miniLayout, fromMini, toMini, farOf, farLabelHides, FAR_DEPTH, FIND_SHOW, focusIds, ancestorsOf } from './note-board-view-model.mjs';
 import { bottomInset, keepInside } from './anchored-popup.js';
 import { holdMenu } from './menu-dismiss.js'; // STD-메뉴바깥닫기(S70-78): 판 밖·판 빈 곳 누름·Esc·휠·한 번에 하나
 import { layoutBoard, topZ, movedTo, stepZoom, zoomAt, toBoard, fitView, visibleArea, rectsMeet, cardRect, folderTone, clampZoom, centerOn, FIT_MIN, CARD_W, CARD_H } from './note-board-model.mjs';
@@ -142,16 +142,16 @@ const insertHtml = () => `<div class="nb-insert" data-nb-insert="shape" role="gr
   + `<div class="nb-insert" data-nb-insert="line" role="group" aria-label="선 넣기" hidden>${LINE_KINDS.map(k => `<button type="button" class="ds-chip" data-nb-add-line="${k}">${LINE_KIND_NAMES[k]}</button>`).join('')}</div>`;
 // S71-52 ② 보기 기능 칸: 이 가지만 보는 중 줄([전체 보기]) · 찾은 주제 목록(맨 위 '노트에서 찾기'가 보드에서 맞춘 주제) · 미니맵(오른쪽 아래, 접기 가능).
 const MAP_ICON = '<svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true" focusable="false"><rect x="1.75" y="2.75" width="12.5" height="10.5" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.4"/><rect x="7.5" y="7" width="4.5" height="4" rx=".8" fill="currentColor"/></svg>';
-const viewExtrasHtml = () => `<div class="nb-focusbar nb-vx" data-nb-focusbar role="status" hidden><span class="nb-focusbar-text">이 가지만 보는 중</span><button type="button" class="icon-btn nb-focus-all" data-nb-focus-all>전체 보기</button></div>`
-  + `<div class="nb-finds nb-vx" data-nb-finds role="group" aria-label="보드에서 찾은 상자" hidden><p class="nb-finds-head" data-nb-finds-head></p><div class="nb-finds-list" data-nb-finds-list></div></div>`
-  + `<div class="nb-mini nb-vx" data-nb-mini><button type="button" class="icon-btn nb-mini-toggle" data-nb-mini-toggle aria-expanded="false" aria-label="미니맵" title="미니맵">${MAP_ICON}</button>`
-  + `<div class="nb-mini-body" data-nb-mini-body hidden><canvas class="nb-mini-canvas" data-nb-mini-canvas width="168" height="112" role="img" aria-label="보드 전체 미니맵 — 누르거나 끌면 그 자리로"></canvas><div class="nb-mini-view" data-nb-mini-view aria-hidden="true"></div></div></div>`;
+const viewExtrasHtml = () => `<div class="nb-stack" data-nb-stack><div class="nb-selbar" data-nb-selbar role="toolbar" aria-label="선택한 카드" hidden><span data-nb-sel-count></span><button type="button" class="icon-btn" data-nb-sel-remove>보드에서 빼기</button><button type="button" class="icon-btn nb-sel-x" data-nb-sel-clear aria-label="선택 해제" title="선택 해제 (Esc)">✕</button></div><div class="nb-focusbar nb-vx" data-nb-focusbar role="status" hidden><span class="nb-focusbar-text">이 가지만 보는 중</span><button type="button" class="icon-btn nb-focus-all" data-nb-focus-all>전체 보기</button></div>`
+  + `<div class="nb-finds nb-vx" data-nb-finds role="group" aria-label="보드에서 찾은 상자" hidden><p class="nb-finds-head" data-nb-finds-head></p><div class="nb-finds-list" data-nb-finds-list></div></div></div>`
+  + `<div class="nb-mini-dock" data-nb-mini-dock><div class="nb-mini nb-vx" data-nb-mini><button type="button" class="icon-btn nb-mini-toggle" data-nb-mini-toggle aria-expanded="false" aria-label="미니맵" title="미니맵">${MAP_ICON}</button>`
+  + `<div class="nb-mini-body" data-nb-mini-body hidden><canvas class="nb-mini-canvas" data-nb-mini-canvas width="168" height="112" role="img" aria-label="보드 전체 미니맵 — 누르거나 끌면 그 자리로"></canvas><div class="nb-mini-view" data-nb-mini-view aria-hidden="true"></div></div></div></div>`;
 // fullHost(): 전체 화면으로 키울 칸(없으면 판 칸 자신). hasSide(): 지금 왼쪽 노트 목록이 있나(전체 화면 안 [노트 목록] 단추). onRemove(ids): 고른 카드 함께 빼기(이름 붙은 보드).
 export function mountNoteBoard(box, {esc, cardText, onMenu = () => {}, onCardLabel = null, onBackgroundMenu = null, onMove = () => {}, onDrop = null, onRemove = null, fullHost = () => null, hasSide = () => false,
   onLinkAdd = () => {}, onLinkChange = () => {}, onLinkRemove = () => {}, onTextAdd = () => null, onTextChange = () => {}, onTextsChange = () => {}, onTextRemove = () => {}, onRemoveItems = null, onPlaceCards = null, onPlaceBack = null, idNow = id => id,
   onTextToNote = null, canText = () => true, mapReady = () => true, canMap = () => true, frameReady = () => true, decorReady = () => true, canDecor = () => true, branchReady = () => true, canBranch = () => true, linesReady = () => true, canLines = () => true, toast = () => {}, onImages = null, photoUrl = null, onPhotoView = null, onFiles = null, onFilePick = null, onFileView = null, miniOpen = () => null, onMiniOpen = () => {}}) {
   const mark = `nb${++uid}`;
-  box.innerHTML = `<div class="nb-selbar" data-nb-selbar role="toolbar" aria-label="선택한 카드" hidden><span data-nb-sel-count></span><button type="button" class="icon-btn" data-nb-sel-remove>보드에서 빼기</button><button type="button" class="icon-btn nb-sel-x" data-nb-sel-clear aria-label="선택 해제" title="선택 해제 (Esc)">✕</button></div><div class="nb-tools" role="group" aria-label="보드 도구"><button type="button" class="icon-btn nb-side-btn" data-nb-side-toggle aria-pressed="false" hidden>노트 목록</button><button type="button" class="icon-btn nb-add-text" data-nb-add-text title="상자 더하기">+ 상자</button><button type="button" class="icon-btn nb-add-text" data-nb-add-label title="글자 넣기 (배경 없는 글)">글자</button><button type="button" class="icon-btn nb-add-text" data-nb-insert-open="shape" aria-expanded="false" title="도형 넣기">도형▾</button><button type="button" class="icon-btn nb-add-text" data-nb-insert-open="line" aria-expanded="false" title="선 넣기">선▾</button>${onImages ? '<button type="button" class="icon-btn nb-img-btn" data-nb-add-image aria-label="이미지 넣기" title="이미지 넣기">' + IMAGE_ICON + '</button>' : ''}${onFilePick ? '<button type="button" class="icon-btn nb-img-btn" data-nb-add-file aria-label="파일 넣기" title="파일 넣기" aria-haspopup="dialog" aria-expanded="false">' + FILE_ICON + '</button>' : ''}<button type="button" class="icon-btn" data-nb-zoom="-1" aria-label="작게">－</button><button type="button" class="icon-btn nb-pct" data-nb-zoom-pct data-zoom-pct-key="board">100%</button><button type="button" class="icon-btn" data-nb-zoom="1" aria-label="크게">＋</button><button type="button" class="icon-btn nb-fit" data-nb-fit aria-label="맞추기 — 카드가 모두 보이게" title="맞추기 — 카드가 모두 보이게">맞추기</button><button type="button" class="icon-btn nb-full-btn" data-nb-full aria-pressed="false" aria-label="전체 화면" title="전체 화면">${FULL_ICON}</button></div>${insertHtml()}${onImages ? '<input type="file" accept="image/*" multiple hidden data-nb-image-input tabindex="-1" aria-hidden="true">' : ''}${onFiles ? '<input type="file" multiple hidden data-nb-file-input tabindex="-1" aria-hidden="true">' : ''}<div class="nb-scroll" data-nb-scroll><div class="nb-board" data-nb-board role="group" aria-label="노트 보드"><svg class="nb-links" data-nb-links width="1" height="1" focusable="false"><defs><marker id="${mark}-a" class="nb-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z"/></marker><marker id="${mark}-s" class="nb-arrow nb-arrow-sel" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z"/></marker></defs><g class="nb-branches" data-nb-branches></g><g data-nb-lines></g><path class="nb-temp" data-nb-temp d="" hidden/><g class="nb-guides" data-nb-guides></g></svg><div class="nb-texts" data-nb-texts></div><div class="nb-cards" data-nb-cards></div><div class="nb-pending" data-nb-pending></div></div><p class="nb-empty" data-nb-empty hidden></p>${barHtml()}</div>${viewExtrasHtml()}`;
+  box.innerHTML = `<div class="nb-tools" role="group" aria-label="보드 도구"><button type="button" class="icon-btn nb-side-btn" data-nb-side-toggle aria-pressed="false" hidden>노트 목록</button><button type="button" class="icon-btn nb-add-text" data-nb-add-text title="상자 더하기">+ 상자</button><button type="button" class="icon-btn nb-add-text" data-nb-add-label title="글자 넣기 (배경 없는 글)">글자</button><button type="button" class="icon-btn nb-add-text" data-nb-insert-open="shape" aria-expanded="false" title="도형 넣기">도형▾</button><button type="button" class="icon-btn nb-add-text" data-nb-insert-open="line" aria-expanded="false" title="선 넣기">선▾</button>${onImages ? '<button type="button" class="icon-btn nb-img-btn" data-nb-add-image aria-label="이미지 넣기" title="이미지 넣기">' + IMAGE_ICON + '</button>' : ''}${onFilePick ? '<button type="button" class="icon-btn nb-img-btn" data-nb-add-file aria-label="파일 넣기" title="파일 넣기" aria-haspopup="dialog" aria-expanded="false">' + FILE_ICON + '</button>' : ''}<button type="button" class="icon-btn" data-nb-zoom="-1" aria-label="작게">－</button><button type="button" class="icon-btn nb-pct" data-nb-zoom-pct data-zoom-pct-key="board">100%</button><button type="button" class="icon-btn" data-nb-zoom="1" aria-label="크게">＋</button><button type="button" class="icon-btn nb-fit" data-nb-fit aria-label="맞추기 — 카드가 모두 보이게" title="맞추기 — 카드가 모두 보이게">맞추기</button><button type="button" class="icon-btn nb-full-btn" data-nb-full aria-pressed="false" aria-label="전체 화면" title="전체 화면">${FULL_ICON}</button></div>${insertHtml()}${onImages ? '<input type="file" accept="image/*" multiple hidden data-nb-image-input tabindex="-1" aria-hidden="true">' : ''}${onFiles ? '<input type="file" multiple hidden data-nb-file-input tabindex="-1" aria-hidden="true">' : ''}<div class="nb-scroll" data-nb-scroll><div class="nb-board" data-nb-board role="group" aria-label="노트 보드"><svg class="nb-links" data-nb-links width="1" height="1" focusable="false"><defs><marker id="${mark}-a" class="nb-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z"/></marker><marker id="${mark}-s" class="nb-arrow nb-arrow-sel" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z"/></marker></defs><g class="nb-branches" data-nb-branches></g><g data-nb-lines></g><path class="nb-temp" data-nb-temp d="" hidden/><g class="nb-guides" data-nb-guides></g></svg><div class="nb-texts" data-nb-texts></div><div class="nb-cards" data-nb-cards></div><div class="nb-pending" data-nb-pending></div></div><p class="nb-empty" data-nb-empty hidden></p>${barHtml()}</div>${viewExtrasHtml()}`;
   const empty = box.querySelector('[data-nb-empty]'), scroll = box.querySelector('[data-nb-scroll]'), board = box.querySelector('[data-nb-board]');
   const pendingBox = box.querySelector('[data-nb-pending]'); // BOARD-파일바로: 올리는 중 칸 층
   const cardsBox = box.querySelector('[data-nb-cards]'), textsBox = box.querySelector('[data-nb-texts]'), linesBox = box.querySelector('[data-nb-lines]'), temp = box.querySelector('[data-nb-temp]');
@@ -296,10 +296,25 @@ export function mountNoteBoard(box, {esc, cardText, onMenu = () => {}, onCardLab
   }
   // ---- S71-52 ② 멀리 보기: 아주 작게 줄이면(FAR_Z 아래) 큰 가지(맨 위 FAR_DEPTH단계)만 글자, 나머지는 흐린 막대(CSS .nb[data-nb-far]).
   // 큰 가지 글자는 화면에서 읽히는 크기로 키운다 — 배율이 한 계단(15%) 넘게 바뀔 때만 값을 고쳐 모양 다시 계산을 줄인다.
-  let farStep = null;
+  let farStep = null, farHide = new Set(), farHideZ = 0;
+  // 가까운 큰 가지 이름표끼리 겹치면 덜 중요한 쪽 이름표를 숨긴다(계산은 note-board-view-model.mjs farLabelHides — 칸 자리·배율만으로 정하므로 화면에 붙은 칸과 상관없다).
+  function paintFarLabels(force = false) {
+    if (!box.hasAttribute('data-nb-far')) { if (farHide.size) { farHide = new Set(); for (const el of textEls.values()) el.removeAttribute('data-far-hide'); } farHideZ = 0; return; }
+    if (!force && farHideZ && Math.abs(view.z - farHideZ) / farHideZ < 0.02) return;
+    farHideZ = view.z;
+    const items = [];
+    for (const t of texts) {
+      const r = lay.rects.get(t.id), d = t.id === DRAFT ? FAR_DEPTH : depthOf(tree, t.id), label = t.body || '';
+      if (!r || d >= FAR_DEPTH || !label) continue;
+      items.push({id:t.id, cx:r.x + r.w / 2, cy:r.y + r.h / 2, text:label, rank:d * 1e9 - r.w * r.h});
+    }
+    farHide = farLabelHides(items, view.z);
+    for (const [id, el] of textEls) el.toggleAttribute('data-far-hide', farHide.has(id));
+  }
   function paintFar() {
     const far = farOf(view.z);
     box.toggleAttribute('data-nb-far', far.on);
+    paintFarLabels();
     if (far.on && far.step !== farStep) { farStep = far.step; textsBox.style.setProperty('--nb-far-s', String(far.scale)); }
     if (!far.on && farStep !== null) { farStep = null; textsBox.style.removeProperty('--nb-far-s'); swapLight(); }
   }
@@ -481,7 +496,7 @@ export function mountNoteBoard(box, {esc, cardText, onMenu = () => {}, onCardLab
     const label = t.body || (t.kind === 'shape' ? SHAPE_KIND_NAMES[t.shape] || '도형' : '');
     const deep = t.id !== DRAFT && depthOf(tree, t.id) >= FAR_DEPTH; // S71-52 ②: 멀리 볼 때 흐린 막대가 될 칸(큰 가지 아래)
     // BOARD-칸한종류: 뿌리·가지·만드는 길과 관계없이 같은 모양 표시(lookAttrs 한 곳 — 노트 카드도 같음).
-    return `<div class="nb-text${t.pending ? ' nb-pending' : ''}${poly ? ' nb-poly' : ''}" data-nb-text="${esc(t.id)}"${lookAttrs(t)} data-kind="${t.kind}"${tone}${t.pinned ? ' data-pinned' : ''}${t.h ? ' data-h' : ''}${fold ? ' data-fold' : ''}${deep ? ' data-deep' : ` data-far-label="${esc([...label].slice(0, 40).join(''))}"`} style="${style}">${art}<div class="nb-tx" tabindex="0" role="button" aria-roledescription="${name}" aria-label="${esc(label)}"${info.kids ? ` aria-expanded="${!t.collapsed}"` : ''}>${esc(t.body)}</div>${light ? '' : fold}${opts.pickActive || light ? '' : SIDES.map(s => `<span class="nb-h nb-h-${s}" data-nb-handle="${s}" aria-hidden="true"></span>`).join('') + resizeHtml()}</div>`;
+    return `<div class="nb-text${t.pending ? ' nb-pending' : ''}${poly ? ' nb-poly' : ''}" data-nb-text="${esc(t.id)}"${lookAttrs(t)} data-kind="${t.kind}"${tone}${t.pinned ? ' data-pinned' : ''}${t.h ? ' data-h' : ''}${fold ? ' data-fold' : ''}${deep ? ' data-deep' : ` data-far-label="${esc([...label].slice(0, 40).join(''))}"`}${farHide.has(t.id) ? ' data-far-hide' : ''} style="${style}">${art}<div class="nb-tx" tabindex="0" role="button" aria-roledescription="${name}" aria-label="${esc(label)}"${info.kids ? ` aria-expanded="${!t.collapsed}"` : ''}>${esc(t.body)}</div>${light ? '' : fold}${opts.pickActive || light ? '' : SIDES.map(s => `<span class="nb-h nb-h-${s}" data-nb-handle="${s}" aria-hidden="true"></span>`).join('') + resizeHtml()}</div>`;
   };
   function measureText(id) { const el = textEls.get(id); if (el && !el._nbLight) textSize.set(id, {w:el.offsetWidth || 80, h:el.offsetHeight || 26, html:htmlOf.get(id)}); }
   // 자리만 다시(글을 고치는 중 폭이 바뀔 때·끌기가 끝난 뒤): 크기 재기 → 배치 → 자리·가지 선·연결선·막대.
@@ -491,6 +506,7 @@ export function mountNoteBoard(box, {esc, cardText, onMenu = () => {}, onCardLab
     for (const id of textEls.keys()) measureText(id);
     lay = layoutMindmap(tree, sizeOfNode, {posOf:id => (places.has(id) ? (({x, y}) => ({x, y}))(placeOfNow(id)) : livePos(id))});
     placeEls();
+    paintFarLabels(true);
     syncTexts(true);
     paintBranches();
     repaintTextLines();
@@ -785,9 +801,20 @@ export function mountNoteBoard(box, {esc, cardText, onMenu = () => {}, onCardLab
     bar.hidden = false;
     // S70-77: 막대는 연결점 동그라미(잡는 범위까지)를 가리지 않게 그 바깥에 선다 — 폰에서 위·아래 동그라미를 막대가 덮어 선을 못 긋던 것.
     const sr = scroll.getBoundingClientRect(), r = reachRect(el), bw = bar.offsetWidth, bh = bar.offsetHeight;
-    const left = Math.max(4, Math.min(sr.width - bw - 4, r.left - sr.left + r.width / 2 - bw / 2));
+    let left = Math.max(4, Math.min(sr.width - bw - 4, r.left - sr.left + r.width / 2 - bw / 2));
     let top = r.top - sr.top - bh - 4; if (top < 4) top = r.bottom - sr.top + 4;
-    bar.style.left = `${Math.round(left)}px`; bar.style.top = `${Math.round(Math.min(top, sr.height - bh - 4))}px`;
+    top = Math.min(top, sr.height - bh - 4);
+    // 판 위에 떠 있는 줄(고른 카드·이 가지만 보는 중·찾은 주제 목록·도구 줄·미니맵)을 가리면 비껴 선다(S71-52 ② 검증 판정 2): 상자 위·아래 → 그 줄 아래·위 → 그 줄 오른쪽·왼쪽 순으로 안 겹치는 첫 자리(폰은 막대 폭이 판을 거의 다 써서 줄 아래·위로 비킨다).
+    const hit = (x, y, o) => x < o.r && x + bw > o.l && y < o.b && y + bh > o.t;
+    const floats = [...box.querySelectorAll('.nb-stack > :not([hidden]), .nb-tools, .nb-mini')].map(f => f.getBoundingClientRect()).filter(f => f.width && f.height)
+      .map(f => ({l:f.left - sr.left - 4, t:f.top - sr.top - 4, r:f.right - sr.left + 4, b:f.bottom - sr.top + 4}));
+    if (floats.some(o => hit(left, top, o))) {
+      const alt = r.bottom - sr.top + 4, ys = [...new Set([top, r.top - sr.top - bh - 4, alt, ...floats.flatMap(o => [o.b, o.t - bh])].map(y => Math.round(Math.max(4, Math.min(sr.height - bh - 4, y)))))];
+      const xs = [left, ...floats.flatMap(o => [o.r, o.l - bw])].map(x => Math.round(Math.max(4, Math.min(sr.width - bw - 4, x))));
+      const spot = ys.flatMap(y => xs.map(x => ({x, y}))).find(c => !floats.some(o => hit(c.x, c.y, o)));
+      if (spot) { left = spot.x; top = spot.y; }
+    }
+    bar.style.left = `${Math.round(left)}px`; bar.style.top = `${Math.round(top)}px`;
   }
   function closeBar() { barOpen = null; if (bar) bar.hidden = true; }
   // BOARD-칸한종류: 카드 꾸미기 저장 — 자리 정보(placeFields)에 같은 칸 이름으로, 기본값이면 칸을 지운다(cardLook). 저장 길은 카드 옮기기와 같은 onMove.
@@ -2352,7 +2379,7 @@ export function mountNoteBoard(box, {esc, cardText, onMenu = () => {}, onCardLab
     for (const [id, el] of textEls) el.classList.toggle('nb-in-focus', !!focusSet?.has(id));
     for (const [id, el] of cardEls) el.classList.toggle('nb-in-focus', !!focusSet?.has(id));
     paintBranches(); for (const l of links) if (lineEls.has(l.id)) paintLine(l);
-    paintFocusBar(); queueMini();
+    paintFocusBar(); placeBar(); queueMini();
   }
   function focusBranch(id) {
     if (!tree.byId.has(id)) return;
@@ -2374,7 +2401,7 @@ export function mountNoteBoard(box, {esc, cardText, onMenu = () => {}, onCardLab
   // 띄어쓰기 무시·초성·오타). 찾은 주제는 판 왼쪽 위 작은 목록, 누르면 그 주제로 화면을 옮기고 잠깐 강조(접힌 가지 안이면 윗가지를 편다). ----
   function setFind(find) {
     finds = find && !find.empty ? find : null;
-    if (!finds) { findsBox.hidden = true; findsList.replaceChildren(); return; }
+    if (!finds) { findsBox.hidden = true; findsList.replaceChildren(); placeBar(); return; }
     const hits = [];
     texts.forEach((t, i) => { if (!t.body || t.pending) return; const r = finds.test(t.body); if (r) hits.push({t, i, score:r.score}); });
     hits.sort((a, b) => b.score - a.score || a.i - b.i);
@@ -2382,6 +2409,7 @@ export function mountNoteBoard(box, {esc, cardText, onMenu = () => {}, onCardLab
     findsList.innerHTML = hits.slice(0, FIND_SHOW).map(({t}) => `<button type="button" class="nb-find-row" data-nb-find-go="${esc(t.id)}">${esc([...t.body.replace(/\s+/g, ' ')].slice(0, 60).join(''))}</button>`).join('')
       + (hits.length > FIND_SHOW ? `<p class="nb-finds-more">외 ${hits.length - FIND_SHOW}개</p>` : '');
     findsBox.hidden = false;
+    placeBar(); // 목록 자리가 달라졌으니 고른 상자 막대가 목록을 가리지 않게 다시 선다
   }
   function goToText(id) {
     if (!textById.has(id)) return;
