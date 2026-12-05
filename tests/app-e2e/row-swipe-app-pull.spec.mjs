@@ -110,6 +110,10 @@ for (const width of [412, 360]) {
     r = await finger(page, cdp, arc(b.x + 40, b.y + b.height / 2 + 12, 280, -36));
     const bar = page.locator('#readingView .row-swipe-pickbar');
     expect(r).toEqual({ pull: ['pull:on', 'pull:off'], cancels: 0 });
+    // READ-밀기선택분리: 밀기만으로는 [선택] 칸만 열린다 → 칸을 눌러야 '1개 선택됨'.
+    await expect(list.locator('[data-row-swipe-key="select"]')).toHaveCount(1);
+    await expect(bar).toBeHidden();
+    await list.locator('[data-row-swipe-key="select"]').click();
     await expect(list.locator('[data-row-swipe-key="select"]')).toHaveCount(0);
     await expect(bar.locator('.row-swipe-pick-count')).toHaveText('1개 선택됨');
     await page.keyboard.press('Escape'); // S70-64b: [✕]·[그만] 없음 — Esc(폰은 뒤로가기)로 끝
