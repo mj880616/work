@@ -1,6 +1,8 @@
 // 주소 개편 ② E1(docs/design/domain-move.md 2절): Web2 '아스날' 화면(?view=arsenal)의 순수 규칙. DOM·네트워크 없음.
 // 자료는 app/arsenal/matches.js(window.ARSENAL_MATCHES, 새 경기는 PR로 추가하고 arsenal-archive-check가 형식을 본다).
 
+import {youtubeVideo} from './video-embed.mjs';
+
 export const ALL = 'all';
 // 대회 이름은 자료 원문(영문) 그대로 거르고, 화면에는 짧은 한국어로 보인다. 모르는 대회는 원문.
 const COMPETITION_TEXT = Object.freeze({
@@ -110,3 +112,36 @@ export function safeUrl(value) {
 export const linksOf = items => (Array.isArray(items) ? items : [])
   .map(item => ({label: text(item?.label), url: safeUrl(item?.url)}))
   .filter(item => item.url);
+
+// 하이라이트 영상: media 링크 중 유튜브 영상 번호를 읽을 수 있는 것만 카드로 보인다(video-embed.mjs의 판정 그대로).
+// 한국 중계(쿠팡플레이·SPOTV 등) 이름이 라벨에 있으면 앞, 그 밖은 자료 순서. 영상 번호를 못 읽는 링크는 rest(글자 링크 줄)로 남는다.
+export const KOREAN_BROADCAST = /쿠팡|coupang|spotv|스포티비|한국\s*중계/i;
+export const MAX_VIDEOS = 6;
+export function mediaOf(match) {
+  const videos = [], rest = [], seen = new Set();
+  for (const link of linksOf(match?.media)) {
+    const video = youtubeVideo(link.url);
+    if (!video) { rest.push(link); continue; }
+    const key = `${video.id}:${video.start}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    videos.push({...link, video, korean: KOREAN_BROADCAST.test(link.label)});
+  }
+  videos.sort((a, b) => Number(b.korean) - Number(a.korean)); // 정렬은 안정(같으면 자료 순서)
+  return {videos: videos.slice(0, MAX_VIDEOS), rest};
+}
+
+// 경기 분위기 사진 줄(photos: [{url, label, credit, link}], 경기당 최대 16장). 사진 주소는 https만, 서버 함수(arsenal-photo)가 대신 받는다.
+export const MAX_PHOTOS = 16;
+const short = (value, max) => text(value).trim().slice(0, max);
+export function photosOf(match) {
+  const out = [], seen = new Set();
+  for (const item of Array.isArray(match?.photos) ? match.photos : []) {
+    const url = safeUrl(item?.url);
+    if (!url || seen.has(url)) continue;
+    seen.add(url);
+    out.push({url, label: short(item?.label, 80), credit: short(item?.credit, 60), link: safeUrl(item?.link)});
+    if (out.length >= MAX_PHOTOS) break;
+  }
+  return out;
+}

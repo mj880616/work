@@ -49,6 +49,8 @@ for(const width of [690,884,1280]){
     const before=await historyLength(page);
     await page.locator('[data-gt-edit="a"]').click();
     await expect(editor).toBeVisible();await expect(pane).toBeVisible();
+    // 수정 창은 연결 정보를 다 읽기 전에는 [저장]·[완료]가 잠겨 있고 엔터·바깥 클릭 저장이 먹지 않는다: 열림 완료 신호([저장] 활성)를 기다린 뒤 쓴다.
+    await expect(page.locator('#gtSaveBtn')).toBeEnabled();
     // 두 칸: 목록 열이 왼쪽, 상세 칸이 오른쪽(가로 넘김 없음).
     const [list,box]=[await page.locator('#gtTaskBody [data-gt-col="now"]').boundingBox(),await pane.boundingBox()];
     expect(box.x).toBeGreaterThan(list.x+list.width);expect(Math.abs(box.y-list.y)).toBeLessThanOrEqual(1);
@@ -67,6 +69,7 @@ for(const width of [690,884,1280]){
     await expect(page.locator('[data-undo-notice] [data-undo-action]')).toBeVisible();
     // 다시 열면 고친 기한이 고른 표시. 제목·메모·연결은 고쳐도 칸이 열린 채 저장된다.
     await page.locator('[data-gt-edit="a"]').click();await expect(editor).toBeVisible();
+    await expect(page.locator('#gtSaveBtn')).toBeEnabled();
     await expect(page.locator('#gtEditDue')).toHaveValue('2026-10-09');
     await expect(pane.locator('[data-gt-due-quick="1"]')).toHaveAttribute('aria-pressed','true');
     // 메모: 입력을 멈추면 바로 저장(같은 update 경로).
@@ -163,6 +166,7 @@ test('690: 메모를 쓰다 다른 줄을 선택하면 쓰던 메모를 먼저 �
   const calls=await open(page,690,tasks);
   await page.locator('[data-gt-edit="a"]').click();await expect(page.locator('#gtTaskModal')).toBeVisible();
   await expect(page.locator('#gtDetailPane .aop-row')).toHaveCount(2);
+  await expect(page.locator('#gtSaveBtn')).toBeEnabled();
   await page.locator('#gtEditNotes').pressSequentially('바로 넘김');
   await page.locator('[data-gt-edit="b"]').click();
   await expect(page.locator('#gtEditTitle')).toHaveValue('할 일 b');
@@ -173,6 +177,7 @@ test('690: 저장이 안 되면 그 칸 아래에 알리고 입력은 그대로'
   await open(page,690,[task('a','2026-10-08')],{fail:'update'});
   const pane=page.locator('#gtDetailPane');
   await page.locator('[data-gt-edit="a"]').click();await expect(pane.locator('.aop-row')).toHaveCount(2);
+  await expect(page.locator('#gtSaveBtn')).toBeEnabled();
   await page.locator('#gtEditNotes').fill('저장 안 될 메모');await page.locator('#gtEditNotes').blur();
   const err=pane.locator('[data-gt-field-error="notes"]');
   await expect(err).toBeVisible();await expect(err).not.toBeEmpty();
@@ -186,6 +191,7 @@ test('690: [완료]는 쓰던 메모를 저장한 뒤 완료하고 칸을 닫는
   const tasks=[task('a','2026-10-08')];
   const calls=await open(page,690,tasks);
   await page.locator('[data-gt-edit="a"]').click();await expect(page.locator('#gtDetailPane .aop-row')).toHaveCount(2);
+  await expect(page.locator('#gtSaveBtn')).toBeEnabled();
   await page.locator('#gtEditNotes').pressSequentially('끝내기 전');
   await page.locator('#gtToggleBtn').click();
   await expect(page.locator('#gtTaskModal')).toBeHidden();

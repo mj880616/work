@@ -31,7 +31,7 @@ const coarse=()=>typeof matchMedia==='function'&&matchMedia('(pointer:coarse)').
 //   줄에 dot(색 토큰 var(...))이 있으면 폴더 그림 대신 작은 색 점, current 표시 글자는 currentTag로 바꾼다.
 //   folderIcons:false면(매체 고르기) 점 없는 줄에 폴더 그림을 그리지 않는다.
 //   S67-39: 줄에 tag가 있으면 그 줄만 currentTag 대신 그 글자를 꼬리표로 단다(예: 사업 보고 자료 고르기의 '다른 보고에 있음').
-export function createMovePicker({esc,id='luMovePicker',label='폴더로 옮기기',findLabel='폴더 찾기',foot:withFoot=true,currentTag='지금 여기',folderIcons=true}){
+export function createMovePicker({esc,id='luMovePicker',label='폴더로 옮기기',findLabel='폴더 찾기',foot:withFoot=true,currentTag='지금 여기',folderIcons=true,find:withFind=true}){
   let panel=null,input=null,tabs=null,list=null,note=null,foot=null,state=null,popover=false,closing=null,historyOwned=false,outside=null,keep=null,stopFollow=null;
   const HISTORY_KEY='kptuLibraryMovePicker';
 
@@ -42,6 +42,7 @@ export function createMovePicker({esc,id='luMovePicker',label='폴더로 옮기�
     input=panel.querySelector('.lu-move-find');tabs=panel.querySelector('.lu-move-tabs');list=panel.querySelector('.lu-move-list');note=panel.querySelector('.lu-move-note');foot=panel.querySelector('.lu-move-foot');
     popover=typeof panel.showPopover==='function'&&typeof panel.hidePopover==='function'&&'popover' in panel;if(popover)panel.setAttribute('popover','manual');
     document.body.append(panel);
+    input.hidden=!withFind; // find:false(줄 두세 개짜리 고르기 — 자료 ⋯ [요약 ›])는 찾기 칸 없이 줄만 그린다
     input.addEventListener('input',()=>paint());
     input.addEventListener('keydown',e=>{
       if(e.isComposing||e.keyCode===229)return;
@@ -239,7 +240,7 @@ export function createMovePicker({esc,id='luMovePicker',label='폴더로 옮기�
       window.addEventListener('resize',keep);window.addEventListener('scroll',keep,true);
     }
     window.addEventListener('popstate',onPop);
-    (coarse()?panel:input).focus({preventScroll:true});
+    (!withFind?(items()[0]||panel):coarse()?panel:input).focus({preventScroll:true});
   }
   function onPop(e){if(state&&historyOwned&&!e.state?.[HISTORY_KEY]){historyOwned=false;void close(true,true)}}
   // 닫기. 끝난 뒤 resolve. fromBack=true는 이미 뒤로가기로 기록이 빠진 경우, restoreFocus=true는 부른 버튼으로 초점을 돌려준다(Esc·왼쪽 화살표·뒤로가기).

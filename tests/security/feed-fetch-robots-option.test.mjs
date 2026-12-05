@@ -59,9 +59,11 @@ test('skipRobots를 넘기는 함수는 note-import·news-feed 원문 reader·ou
     }
   };
   walk(root);
-  assert.deepEqual(hits.sort(), ['supabase/functions/_shared/feed-fetch.ts', 'supabase/functions/collector-feed/handler.ts', 'supabase/functions/news-feed/handler.ts', 'supabase/functions/note-import/handler.ts', 'supabase/functions/outside-feed/handler.ts']);
+  assert.deepEqual(hits.sort(), ['supabase/functions/_shared/feed-fetch.ts', 'supabase/functions/arsenal-photo/handler.ts', 'supabase/functions/collector-feed/handler.ts', 'supabase/functions/news-feed/handler.ts', 'supabase/functions/note-import/handler.ts', 'supabase/functions/outside-feed/handler.ts']);
   const handler = readFileSync('supabase/functions/note-import/handler.ts', 'utf8');
   assert.match(handler, /skipRobots: SKIP_ROBOTS,/);
+  // 아스날 사진 중계(2026-12-04): 로그인한 운영자가 화면 사진 한 장을 보려고 누를 때만 불리는 사람 요청 한 곳(reader 하나).
+  assert.equal((readFileSync('supabase/functions/arsenal-photo/handler.ts', 'utf8').match(/skipRobots: true/g) || []).length, 1);
   // S68-25(명진 결정 2026-11-22): News 원문 reader 두 개(page·open)만 건너뛴다. 매체 피드 reader(catalog)는 robots 확인 그대로.
   const news = readFileSync('supabase/functions/news-feed/handler.ts', 'utf8');
   assert.equal((news.match(/skipRobots: ARTICLE_SKIP_ROBOTS/g) || []).length, 2);

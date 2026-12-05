@@ -192,7 +192,7 @@ export function auditArchive(matches, { complete = true, baselineMatches, today 
     const recent = list => list.filter(match => match?.season === '2026-27' && match?.upcoming !== true);
     const baselineRecent = recent(baselineMatches);
     const currentById = new Map(recent(matches).map(match => [match.id, match]));
-    const scoringFields = new Set(['goals', 'goalsSource', 'goalsTimeSource']);
+    const scoringFields = new Set(['goals', 'goalsSource', 'goalsTimeSource', 'photos']);
     const comparableRecent = baselineRecent.map((baseline) => {
       const match = currentById.get(baseline.id);
       if (!match) return null;
