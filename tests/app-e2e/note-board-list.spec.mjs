@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test';
 import { openHome } from './helpers/home-entry.mjs';
 import { chooseBasketKind } from './helpers/basket-kind.mjs';
-import { installViewPrefsServer } from './helpers/view-prefs-server.mjs';
+import { installViewPrefsServer, leftoverDeviceKeys } from './helpers/view-prefs-server.mjs';
 import { boardListScope, boardRowIn, pickBoard, currentBoardName } from './helpers/note-board-list.mjs';
 
 // NOTE-보드폴더(명진 12/5 14:54 "보드도 폴더 관리해주고 목록과 보드 본문을 구분 목록은 접었다 펼 수 있게"): 보드 목록 = PC·폴드 왼쪽 칸 '보드' 상자, 폰은 ≡ 서랍.
@@ -99,7 +99,7 @@ test('PC 1280: 폴더 만들기 → 폴더 안에 새 보드 → 다른 폴더�
   await expect(boardRowIn(side, '1차 협상')).toBeVisible();
   // 쓰기는 모두 서버 표로 갔다(기기 저장 없음).
   expect(writes.length).toBeGreaterThan(0);
-  expect(await page.evaluate(() => Object.keys(localStorage).filter(k => /board/i.test(k)))).toEqual([]);
+  expect(await leftoverDeviceKeys(page)).toEqual([]);
   expect(errors).toEqual([]);
 });
 
