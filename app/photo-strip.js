@@ -18,7 +18,8 @@ import {slotTimingOf} from './img-slot.js';
 import {attachPhotoZoom} from './photo-zoom-gesture.js';
 import {viewPrefs} from './view-prefs.js';
 import {preparePhotoBlob, sharePhotoElement, photoFilesFor, paintPhotoNote, quietNote, PHOTO_WAIT} from './photo-share.js';
-import {attachPhotoLongPress, pointAnchor} from './photo-longpress.js';
+import {attachPhotoLongPress, pointAnchor, LONG_PRESS_MS, LONG_PRESS_MOVE} from './photo-longpress.js';
+import {notify} from './small-notice.js';
 import {shareFrom} from './share-menu.js';
 import {ACT_ICON} from './action-bar.mjs'; // UI-고르기줄(S48-54): 아래 줄 공용 부품
 import {PHOTO_MENUS, PHOTO_BAR_MENUS} from './photo-menu-items.mjs';
@@ -26,7 +27,7 @@ import {openBarMenu} from './photo-bar-menu.js'; // PHOTO-아래줄정돈(S49-34
 import {photoActButtons} from './photo-act-bar.mjs'; // PHOTO-크게보기메뉴통일(S49-23): 아래 버튼줄 그리기는 고르기 줄과 같은 코드 하나
 import {partStyles} from './part-styles.js';
 import {locationText, LOCATION_SEP} from './photo-location-model.mjs';
-import {chipsOf} from './photo-words-model.mjs'; // S73-140: 정보 칸 '찾는 말' 칩 순서·숨김 규칙은 정보 수정 창과 같은 한 곳
+import {chipsOf, splitWords, planAdd, planRemove, planRestore, planEdit, chipName} from './photo-words-model.mjs'; // S73-140: 정보 칸 '찾는 말' 칩 순서·숨김 규칙은 정보 수정 창과 같은 한 곳
 // S67-41: 이 부품의 모양 파일(part-styles.js 표)을 부품이 열리기 전에 붙인다 — 화면 모양 목록에 없어도 꾸밈 없이 그려지지 않게.
 await partStyles('photo-strip');
 
@@ -100,7 +101,7 @@ export const stripPrio = (d, dir = 1) => stripPrioOf(d, dir);
 export function openPhotoStrip(opts) {
   const {host, list, index, title, layerName = 'diary-photo', element, label, when, caption = () => '', info, original, isStarred, toggleStar,
     deletable, take, restore, commit, errorText = () => '삭제하지 못했어요.', onError, onClose, play = null, download = null, badge = () => '', hires = null,
-    editable = null, edit = null, choose = null, diary = null, acts = null, location = null, words = null, findWord = null} = opts;
+    editable = null, edit = null, choose = null, diary = null, acts = null, location = null, words = null, findWord = null, wordsEdit = null} = opts;
   const first = list();
   if (!first[index] || viewer) return null;
   let items = first.slice(), at = index, noteTimer = null, dir = 1, near = new Set();
@@ -213,17 +214,47 @@ export function openPhotoStrip(opts) {
     r.then(v => v, () => []).then(v => { clearTimeout(timer); done(v); });
     return 'wait';
   };
-  const wordsDd = list => {
+  // PHOTO-찾는말고치기: 정보 칸 칩 그 자리 고치기(결정 docs/design/standard-interactions.md V3).
+  // wedit = {id(사진), all(꾹 눌러 흔들리는 상태), input(입력칸이 된 칩 id | 'new' | null), focus}. 이 크게 보기 메모리에만(서버 저장은 wordsEdit.apply).
+  let wedit = null, wordChain = Promise.resolve(), holdSwallow = false, holdTimer = 0;
+  const canWordEdit = item => !!wordsEdit && !!item && typeof words === 'function';
+  const wordsDd = (list, edit) => {
     const dd = document.createElement('dd'); dd.dataset.stripWords = '';
+    if (edit) dd.dataset.editing = edit.all ? 'all' : 'one';
     const box2 = document.createElement('span'); box2.className = 'pi-chips';
     for (const r of list) {
       const auto = r.origin === 'auto';
-      const chip = document.createElement(findWord ? 'button' : 'span');
-      chip.className = `pi-chip ${auto ? 'auto' : 'me'}`; chip.dataset.stripWord = r.word; chip.dataset.origin = auto ? 'auto' : 'me';
-      if (findWord) { chip.type = 'button'; chip.setAttribute('aria-label', `${auto ? '자동 찾는 말' : '찾는 말'} ${r.word}, 이 말로 사진 찾기`); }
+      if (edit && edit.input === r.id) {
+        const input = Object.assign(document.createElement('input'), {type:'text', className:'pi-chip-input', value:r.word, maxLength:30, autocomplete:'off', enterKeyHint:'done'});
+        input.dataset.stripWordInput = r.id; input.setAttribute('aria-label', '찾는 말 수정');
+        const chip = document.createElement('span'); chip.className = `pi-chip ${auto ? 'auto' : 'me'}`; chip.dataset.stripWord = r.word; chip.dataset.stripEditing = '';
+        chip.append(input, Object.assign(document.createElement('button'), {type:'button', className:'pi-chip-x', textContent:'×'}));
+        chip.lastChild.dataset.stripWordX = r.id; chip.lastChild.setAttribute('aria-label', `${chipName(r)}, 삭제`);
+        box2.append(chip); continue;
+      }
       const w = document.createElement('span'); w.className = 'pi-chip-word';
       if (auto) w.append(Object.assign(document.createElement('em'), {textContent:'자동'}));
-      w.append(document.createTextNode(r.word)); chip.append(w); box2.append(chip);
+      w.append(document.createTextNode(r.word));
+      if (edit?.all) {
+        const chip = document.createElement('span');
+        chip.className = `pi-chip ${auto ? 'auto' : 'me'}`; chip.dataset.stripWord = r.word; chip.dataset.origin = auto ? 'auto' : 'me'; chip.dataset.stripId = r.id;
+        const open = Object.assign(document.createElement('button'), {type:'button', className:'pi-chip-open'});
+        open.dataset.stripWordOpen = r.id; open.setAttribute('aria-label', `${chipName(r)}, 수정`); open.append(w);
+        const x = Object.assign(document.createElement('button'), {type:'button', className:'pi-chip-x', textContent:'×'});
+        x.dataset.stripWordX = r.id; x.setAttribute('aria-label', `${chipName(r)}, 삭제`);
+        chip.append(open, x); box2.append(chip); continue;
+      }
+      const chip = document.createElement(findWord || canWordEdit(items[at]) ? 'button' : 'span');
+      chip.className = `pi-chip ${auto ? 'auto' : 'me'}`; chip.dataset.stripWord = r.word; chip.dataset.origin = auto ? 'auto' : 'me'; chip.dataset.stripId = r.id;
+      if (chip.tagName === 'BUTTON') { chip.type = 'button'; chip.setAttribute('aria-label', `${chipName(r)}, ${canWordEdit(items[at]) ? '메뉴 열기' : '이 말로 사진 찾기'}`); }
+      chip.append(w); box2.append(chip);
+    }
+    if (edit?.input === 'new') {
+      const input = Object.assign(document.createElement('input'), {type:'text', className:'pi-chip-input', maxLength:200, autocomplete:'off', enterKeyHint:'done'});
+      input.dataset.stripWordInput = 'new'; input.setAttribute('aria-label', '추가할 찾는 말'); box2.append(input);
+    } else if (canWordEdit(items[at])) {
+      const add = Object.assign(document.createElement('button'), {type:'button', className:'pi-chip-add', textContent:'+'});
+      add.dataset.stripWordAdd = ''; add.setAttribute('aria-label', '찾는 말 추가'); box2.append(add);
     }
     dd.append(box2);
     return dd;
@@ -243,13 +274,18 @@ export function openPhotoStrip(opts) {
       rows.splice(at2 >= 0 ? at2 + 2 : rows.length, 0, ...row('위치', locationDd(item, loc)));
     }
     // '찾는 말'은 '위치' 바로 아래(위치가 없으면 출처 아래, 둘 다 없으면 끝). 말이 없으면 줄 없음.
+    if (wedit && wedit.id !== item.id) wedit = null;
     const live = chipsOf(wl);
-    if (live.length) {
+    if (live.length || (wedit && wedit.id === item.id)) {
       const names = rows.filter((el, i) => i % 2 === 0).map(el => el.textContent);
       const after = names.lastIndexOf('위치') >= 0 ? names.lastIndexOf('위치') : names.lastIndexOf('출처');
-      rows.splice(after >= 0 ? after * 2 + 2 : rows.length, 0, ...row('찾는 말', wordsDd(live)));
+      rows.splice(after >= 0 ? after * 2 + 2 : rows.length, 0, ...row('찾는 말', wordsDd(live, wedit)));
     }
+    const hadFocus = infoEl.contains(document.activeElement);
     infoEl.replaceChildren(...rows);
+    if (hadFocus && !box.contains(document.activeElement)) { infoEl.tabIndex = -1; infoEl.focus({preventScroll:true}); } // 입력칸이 사라져도 키(Esc·←→)가 크게 보기 안에서 들리게
+    const wi = wedit?.focus ? infoEl.querySelector('[data-strip-word-input]') : null;
+    if (wi) { wedit.focus = false; wi.focus(); wi.select?.(); }
     const o = original(item) || {}, dd = document.createElement('dd');
     if (o.download && download) {
       const b = Object.assign(document.createElement('button'), {type:'button', className:'diary-viewer-original', textContent:'⤓ 원본 받기'});
@@ -277,6 +313,128 @@ export function openPhotoStrip(opts) {
   const toggleInfo = () => { infoEl.hidden = !infoEl.hidden; infoBtn?.setAttribute('aria-expanded', String(!infoEl.hidden)); paintInfo(); };
   // 정보 수정 창에서 찾는 말이 바뀌면 지금 사진 것을 버리고 다시 받는다(받는 동안 칸은 그 자리 그대로).
   const wordsChanged = () => { const item = items[at]; if (!item) return; wordRows.delete(item.id); wordsOf(item); paintInfo(); };
+  // ---- PHOTO-찾는말고치기: 칩 한 번 누르기 = 메뉴, 꾹 누르기 = 흔들리는 고치는 상태, 입력은 즉시 서버 저장 ----
+  const WORD_FAIL = '찾는 말을 저장하지 못했어요';
+  const repaintKeep = () => {
+    const cur = infoEl.querySelector('[data-strip-word-input]');
+    const keep = cur && {id:cur.dataset.stripWordInput, v:cur.value, on:document.activeElement === cur};
+    paintInfo();
+    const now = keep && [...infoEl.querySelectorAll('[data-strip-word-input]')].find(el => el.dataset.stripWordInput === keep.id);
+    if (now) { now.value = keep.v; if (keep.on) now.focus(); }
+  };
+  // 걸음들(photo-words-model.mjs plan*)을 차례로 서버에: 앞 요청이 끝난 뒤 다음(순서 보장). 실패하면 알리고 서버에서 다시 받는다.
+  const runWordOps = (item, ops) => {
+    wordChain = wordChain.then(async () => {
+      const before = wordRows.get(item.id);
+      let rows = Array.isArray(before) ? before.slice() : [];
+      try {
+        for (const op of ops) {
+          const row = await wordsEdit.apply(item, op);
+          if (op.op === 'hide') rows = rows.map(r => (r.id === op.id ? {...r, hidden_at:new Date().toISOString()} : r));
+          else if (op.op === 'delete') rows = rows.filter(r => r.id !== op.id);
+          else if (row) rows = [...rows.filter(r => r.id !== row.id), row];
+        }
+        wordRows.set(item.id, rows);
+        wordsEdit.changed?.();
+        if (viewer?.box === box && items[at]?.id === item.id) repaintKeep();
+        return true;
+      } catch {
+        notify(WORD_FAIL, {error:true});
+        wordRows.delete(item.id);
+        if (viewer?.box === box && items[at]?.id === item.id) { wordsOf(item); repaintKeep(); }
+        return false;
+      }
+    });
+    return wordChain;
+  };
+  const removeWord = (item, row) => {
+    const op = planRemove(row);
+    void runWordOps(item, [op]).then(ok => {
+      if (ok) notify('찾는 말을 삭제했어요', {ms:6000, undo:async () => { await runWordOps(item, [planRestore(row, op)]); }});
+    });
+  };
+  const wordRowsOf = item => (Array.isArray(wordRows.get(item?.id)) ? wordRows.get(item.id) : []);
+  // 입력칸 글을 확정(칩 수정·새 말). 한 칩 고치기(메뉴)는 확정하면 끝, 흔들리는 상태는 그대로 남는다.
+  const commitWordInput = () => {
+    const el = infoEl.querySelector('[data-strip-word-input]'), item = items[at];
+    if (!el || !wedit || !item) return;
+    const id = el.dataset.stripWordInput, value = el.value, rows = wordRowsOf(item);
+    let ops = [];
+    if (id === 'new') {
+      let cur = rows.slice();
+      for (const word of splitWords(value)) {
+        const op = planAdd(cur, word);
+        if (op.op === 'none') continue;
+        ops.push(op);
+        cur = op.op === 'revive' ? cur.map(r => (r.id === op.id ? {...r, hidden_at:null, origin:'me'} : r)) : [...cur, {id:`new:${word}`, word, origin:'me'}];
+      }
+    } else { const row = rows.find(r => r.id === id); ops = row ? planEdit(rows, row, value) : []; }
+    wedit.input = null;
+    if (!wedit.all) wedit = null;
+    paintInfo();
+    if (ops.length) void runWordOps(item, ops);
+  };
+  const endWordEdit = () => { commitWordInput(); if (wedit) { wedit = null; paintInfo(); } };
+  const cancelWordEdit = () => {
+    if (wedit?.input) { wedit.input = null; if (!wedit.all) wedit = null; } else wedit = null;
+    paintInfo();
+  };
+  const openWordMenu = chip => {
+    const item = items[at], row = wordRowsOf(item).find(r => r.id === chip.dataset.stripId);
+    if (!row) return;
+    openBarMenu(chip, [...(findWord ? [{id:'wordFind'}] : []), {id:'wordEdit'}, {id:'wordDel'}], id => {
+      if (id === 'wordFind') { if (findWord) { closePhotoStrip({restore:false}); findWord(row.word); } }
+      else if (id === 'wordEdit') { wedit = {id:item.id, all:false, input:row.id, focus:true}; paintInfo(); }
+      else removeWord(item, row);
+    });
+  };
+  const wordClick = event => {
+    const t = event.target, item = items[at];
+    if (!canWordEdit(item)) return false;
+    if (holdSwallow && t.closest('[data-strip-word]')) { holdSwallow = false; return true; } // 꾹 누른 손가락을 뗄 때 따라오는 클릭 하나
+    if (wedit && !t.closest('.pi-chip,[data-strip-word-add]')) { endWordEdit(); return false; } // 아무 곳 누르면 확정(눌린 것은 그대로 이어서)
+    const x = t.closest('[data-strip-word-x]');
+    if (x) {
+      const row = wordRowsOf(item).find(r => r.id === x.dataset.stripWordX);
+      if (wedit?.input === x.dataset.stripWordX) { wedit.input = null; if (!wedit.all) wedit = null; paintInfo(); } else commitWordInput();
+      if (row) removeWord(item, row);
+      return true;
+    }
+    if (t.closest('[data-strip-word-add]')) { commitWordInput(); wedit = {id:item.id, all:!!wedit?.all, input:'new', focus:true}; paintInfo(); return true; }
+    const open = t.closest('[data-strip-word-open]');
+    if (open) { commitWordInput(); wedit = {id:item.id, all:true, input:open.dataset.stripWordOpen, focus:true}; paintInfo(); return true; }
+    if (t.closest('[data-strip-word-input]')) return true;
+    const chip = t.closest('button[data-strip-word][data-strip-id]');
+    if (chip) { openWordMenu(chip); return true; }
+    return false;
+  };
+  // 꾹 누르기(0.5초, 10px 넘게 움직이면 취소) = 칩들이 흔들리는 고치는 상태 + 누른 칩은 바로 입력칸.
+  let lp = null;
+  const lpClear = () => { if (lp) clearTimeout(lp.timer); lp = null; };
+  infoEl.addEventListener('pointerdown', event => {
+    lpClear();
+    const item = items[at];
+    if (!canWordEdit(item) || (event.pointerType === 'mouse' && event.button !== 0)) return;
+    const chip = event.target.closest?.('[data-strip-id]');
+    if (!chip || event.target.closest('[data-strip-word-x],input')) return;
+    const me = {x:event.clientX, y:event.clientY, timer:0};
+    me.timer = setTimeout(() => {
+      if (lp !== me) return;
+      lp = null; holdSwallow = true; clearTimeout(holdTimer); holdTimer = setTimeout(() => { holdSwallow = false; }, 10000);
+      if (wedit?.input) commitWordInput();
+      wedit = {id:item.id, all:true, input:chip.dataset.stripId, focus:true}; paintInfo();
+    }, LONG_PRESS_MS);
+    lp = me;
+  });
+  infoEl.addEventListener('pointermove', event => { if (lp && Math.hypot(event.clientX - lp.x, event.clientY - lp.y) > LONG_PRESS_MOVE) lpClear(); });
+  for (const name of ['pointerup', 'pointercancel', 'pointerleave']) infoEl.addEventListener(name, lpClear);
+  // 손가락을 뗀 뒤 0.4초 안에 오지 않은 클릭은 따라오는 클릭이 아니다(다음 진짜 누르기를 삼키지 않게).
+  for (const name of ['pointerup', 'pointercancel']) infoEl.addEventListener(name, () => { if (holdSwallow) { clearTimeout(holdTimer); holdTimer = setTimeout(() => { holdSwallow = false; }, 400); } });
+  infoEl.addEventListener('contextmenu', event => { if (canWordEdit(items[at]) && event.target.closest?.('[data-strip-word]')) event.preventDefault(); });
+  infoEl.addEventListener('compositionend', event => {
+    const el = event.target.closest?.('[data-strip-word-input]');
+    if (el?.dataset.stripWait) { delete el.dataset.stripWait; if (el.isConnected) commitWordInput(); }
+  });
   const runMenuItem = (id, btn) => {
     const item = items[at]; if (!item) return;
     if (id === 'detail') { toggleInfo(); return; }
@@ -500,12 +658,23 @@ export function openPhotoStrip(opts) {
   }
   const onControl = target => !!target?.closest?.('button,a,video,[data-img-retry]');
   box.addEventListener('keydown', event => {
+    const wi = event.target.closest?.('[data-strip-word-input]');
+    if (wi || (wedit && event.key === 'Escape')) {
+      if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); cancelWordEdit(); }
+      else if (wi && event.key === 'Enter') {
+        event.preventDefault();
+        // 한글 자판은 글자를 짓는 중 Enter가 isComposing으로 온다 — 짓기가 끝난 뒤(compositionend) 한 번 처리.
+        if (event.isComposing || event.keyCode === 229) wi.dataset.stripWait = '1'; else commitWordInput();
+      }
+      return;
+    }
     if (event.key === 'Escape') { event.preventDefault(); closePhotoStrip(); }
     else if (event.key === 'ArrowRight' || event.key === 'ArrowLeft') { event.preventDefault(); step(event.key === 'ArrowRight' ? 1 : -1); }
     else if ((event.key === 's' || event.key === 'S') && !event.target.closest('input,textarea')) { event.preventDefault(); sync(); toggleHere(); }
   });
   box.addEventListener('click', event => {
     sync(); // 넘기는 중 누른 단추도 지금 보이는 사진에 걸리게(at = 화면 사진)
+    if (wordClick(event)) return;
     if (event.target.closest('[data-diary-viewer-close]')) closePhotoStrip();
     else if (event.target.closest('[data-diary-star]')) toggleHere();
     else if (event.target.closest('[data-diary-share]')) shareCurrent(event.target.closest('[data-diary-share]'), {menu:!!acts});

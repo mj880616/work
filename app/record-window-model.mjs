@@ -262,12 +262,15 @@ export const lineOf = (item, mark) => {
   // S67-36: 글 맨 앞에 줄 날짜와 같은 날짜가 또 있으면 떼고 보인다(same-day-lead.mjs — 원문·보고용 글은 그대로, orig는 비교용이라 그대로).
   return {...item, orig: item.text, text: dropLineDay(reportText(item, report), item), report, edited: report != null, choice: mark?.choice ?? null, id: lineId(item.kind, item.key)};
 };
-// [수정](보고용 글) 칸에 채울 글: 저장된 보고용 글 전체 → 없으면 원문(표시 기호만 걷어낸 줄들, 자르지 않음) → 원문이 없는 줄(일정·사업 보고)은 줄 글.
-// '…'를 붙여 자른 한 줄은 칸에 넣지 않는다(그대로 저장하면 뒷부분이 사라지므로).
+// [수정](보고용 글) 칸에 채울 글 = 지금 줄에 보이는 보고용 글(RECORD-수정칸보이는글, 2026-12-04).
+// 직접 쓴 보고용 글이 저장돼 있으면 그 글 전체(줄바꿈 그대로), 아니면 줄에 보이는 글(원문 한 줄·일정 글 — 줄 맨 앞 같은 날짜는 뗀 모양).
+// 원문 전체는 채우지 않는다(칸 이름이 보고용 글이고, 저장해도 원래 기록은 그대로이며 원문은 줄 글을 눌러 펼쳐 본다).
+// 예전 [수정]이 원문을 통째로 저장한 보고용 글(원문과 같은 글)은 직접 쓴 글이 아니므로 보이는 한 줄을 채운다.
+const shownText = line => dropLineDay(String(line?.orig ?? line?.text ?? ''), line || {});
+const legacyFull = line => line?.report != null && line?.full != null && String(line.full).trim() !== '' && cleanBody(line.report) === cleanBody(line.full);
 export function editBase(line) {
-  if (line?.report != null) return line.report;
-  const raw = plainLines(line?.full).join('\n');
-  return raw || String(line?.orig ?? line?.text ?? '');
+  if (line?.report != null && !legacyFull(line)) return line.report;
+  return shownText(line);
 }
 // [저장] 값: 칸 글을 검사하고, 처음 채운 글(editBase) 그대로이거나 원래 줄 글과 같으면 report_body null(표시 지움 = 원문 한 줄로).
 // 돌려주는 값: {ok:false, field} | {ok:true, value: 보고용 글 또는 null}.
@@ -275,8 +278,9 @@ export function reportChange(line, body) {
   const base = editBase(line);
   const v = checkReportBody(body ?? base);
   if (!v.ok) return v;
-  if (line?.report != null) return {ok: true, value: v.value === line.orig ? null : v.value};
-  return {ok: true, value: v.value === line?.orig || v.value === String(base).replace(/\r\n?/g, '\n').trim() ? null : v.value};
+  const same = t => v.value === String(t ?? '').replace(/\r\n?/g, '\n').trim();
+  if (line?.report != null && !legacyFull(line)) return {ok: true, value: same(line.orig) ? null : v.value};
+  return {ok: true, value: same(line?.orig) || same(base) ? null : v.value};
 }
 
 // ---- 주간보고 → 조직 기록 채우기(CC-V84, 사용자 요청 12/4) ----
