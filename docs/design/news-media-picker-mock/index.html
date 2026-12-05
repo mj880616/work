@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>읽을 거리 매체 선택 시안(현재·A·B·C)</title>
+<style>
+:root{--bg:#f4f4f2;--card:#fff;--tx:#2b2b2b;--mu:#7a7a76;--ln:#dcdcd6;--sel:#e9eef6;--selx:#2d5aa6;--chip:#f0f0ec;--dim:rgba(30,30,30,.28)}
+@media (prefers-color-scheme:dark){:root{--bg:#1b1b1a;--card:#262625;--tx:#e6e6e2;--mu:#9a9a94;--ln:#3a3a37;--sel:#2a3446;--selx:#8fb0e6;--chip:#303030;--dim:rgba(0,0,0,.5)}}
+*{box-sizing:border-box}html,body{margin:0;height:100%}
+body{background:var(--bg);color:var(--tx);font:13px/1.4 system-ui,"Noto Sans KR",sans-serif;overflow:hidden}
+.app{position:relative;height:100vh;max-width:1280px;margin:0 auto}
+.top{padding:10px 12px;border-bottom:1px solid var(--ln);display:flex;gap:8px;align-items:center;background:var(--card)}
+.pick{font:inherit;border:1px solid var(--ln);background:var(--card);color:var(--tx);border-radius:6px;padding:4px 10px;height:30px}
+.pick b{font-weight:600}.pick::after{content:" ▾";color:var(--mu)}
+.fake{padding:10px 12px;color:var(--mu)}.fake div{border-bottom:1px solid var(--ln);padding:9px 0}
+.bar{position:absolute;left:0;right:0;bottom:0;height:52px;background:var(--card);border-top:1px solid var(--ln);display:flex;justify-content:space-around;align-items:center;color:var(--mu)}
+.dim{position:absolute;inset:0;background:var(--dim)}
+.panel{position:absolute;background:var(--card);border:1px solid var(--ln);display:flex;flex-direction:column;overflow:hidden;box-shadow:0 6px 24px rgba(0,0,0,.18)}
+@media (min-width:761px){.panel{left:12px;top:46px;width:380px;height:520px;border-radius:8px}.panel.c{width:620px}}
+@media (max-width:760px){.panel{left:0;right:0;bottom:52px;height:440px;border-radius:12px 12px 0 0}}
+.find{margin:8px;padding:6px 10px;border:1px solid var(--ln);border-radius:6px;color:var(--mu);background:var(--card);flex:none}
+.body{flex:1;overflow:auto;min-height:0}
+.row{display:flex;align-items:center;gap:8px;padding:9px 12px;border-bottom:.5px solid var(--ln);min-height:36px}
+.row.d1{padding-left:30px}.row.sel{background:var(--sel);color:var(--selx)}
+.dot{width:8px;height:8px;border-radius:50%;flex:none}.n{margin-left:auto;color:var(--mu);font-size:12px}
+.sec{padding:6px 12px 2px;color:var(--mu);font-size:12px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;padding:4px 12px 8px}
+.chip{border:1px solid var(--ln);background:var(--chip);color:var(--tx);border-radius:14px;padding:3px 10px;font:inherit;height:28px;display:inline-flex;gap:5px;align-items:center}
+.chip i{font-style:normal;color:var(--mu);font-size:12px}.chip.sel{background:var(--sel);border-color:var(--selx);color:var(--selx)}
+.acc{display:flex;align-items:center;border-bottom:.5px solid var(--ln);min-height:34px}
+.acc .tg{width:34px;align-self:stretch;border:0;background:none;color:var(--mu);font:inherit}
+.acc .nm{flex:1;display:flex;gap:8px;align-items:center;padding:7px 8px 7px 0;border:0;background:none;color:inherit;font:inherit;text-align:left}
+.acc.sel{background:var(--sel);color:var(--selx)}
+.two{display:flex;flex:1;min-height:0}.two .l{width:44%;border-right:1px solid var(--ln);overflow:auto}.two .r{flex:1;overflow:auto}
+.stack{display:flex;flex-direction:column;flex:1;min-height:0}
+.grid{display:grid;grid-template-columns:1fr 1fr;flex:none;border-bottom:1px solid var(--ln);max-height:176px;overflow:auto}
+.grid .row{border-right:.5px solid var(--ln);padding:6px 10px;min-height:30px}
+.tag{position:absolute;right:10px;top:8px;color:var(--mu);font-size:12px}
+</style></head><body>
+<div class="app" id="app"></div>
+<script>
+const D={"N":{"domestic":["매일노동뉴스","비마이너","프레시안","경향신문","오마이뉴스","한국경제","매일경제","시사IN","뉴스타파","한겨레","연합뉴스","동아일보","JTBC","SBS","노컷뉴스","조선일보","뉴시스","서울경제","매일신문","노동과세계","뉴스민","철도경제신문","참여와혁신","레디앙","머니투데이","참세상","미디어오늘"],"foreign":["PSI","ITF","LabourStart(아시아)","The Guardian 칼럼","Noahpinion","LPE Project","openDemocracy","Phenomenal World","NLR Sidecar"],"opinion":["경향신문 사설·칼럼","한겨레 사설·칼럼","조선일보 사설·칼럼","세계일보 사설·칼럼","한국경제 사설·칼럼","슬로우뉴스"],"tech":["Simon Willison","Armin Ronacher","Mitchell Hashimoto","Addy Osmani","Harper Reed","Martin Fowler","Latent Space","Peter Steinberger","GeekNews","One Useful Thing","Register Spill"],"football":["Arseblog","Arseblog News","Spielverlagerung","The Mastermind","Analytics FC","The Guardian 축구"],"life":["GQ 코리아","Put This On","Permanent Style","Heddels","Ivy Style","Die, Workwear!","Dezeen 인테리어","Design Milk","The Guardian 정원","The Guardian 음식","Bon Appétit","Saveur"],"culture":["The Paris Review Daily","Literary Hub","Electric Literature","Words Without Borders","The Guardian 책","The Guardian 영화","The Guardian 음악","Pitchfork 앨범 리뷰","The Quietus","Bandcamp Daily","MUBI Notebook","Letterboxd Journal","Film Comment","경향신문 문화","아이돌로지"],"history":["Smithsonian Magazine 역사","The Public Domain Review","JSTOR Daily","Medievalists.net","Age of Revolutions","History Extra","China Heritage","History Workshop","Society for the Study of Labour History","Made in China Journal","Monthly Review","Historical Materialism"]},"O":{"labor":["민주노총","공공운수노조","금속노조","서비스연맹","학비노조","교육공무직본부"],"party":["노동당","녹색당","진보당","정의당"],"movement":["사회진보연대","노동자연대","플랫폼C","전국결집","사회주의를향한전진","사회주의자"],"foreign":["Jacobin","Labor Notes","Red Pepper","Socialist Worker"]}};
+const T=[["t:all","전체 글"],["t:movement","사회운동 묶음"],["t:media","언론 묶음"]];
+const OG=[["labor","노동",'#a3412e'],["party","정당",'#8f4a3a'],["movement","사회운동",'#7a4aa5'],["foreign","국제",'#3a8a5a']];
+const PR=[["domestic","언론 국내"],["opinion","사설·칼럼"],["tech","AI 코딩"],["football","축구"],["life","취미·생활"],["culture","책·문화"],["history","역사"],["foreign","언론 국제"]];
+const groups=[...OG.map(([k,n,c])=>({id:"g:"+k,name:n,c,list:D.O[k],part:"사회운동 묶음"})),...PR.map(([k,n])=>({id:"r:"+k,name:n,c:'#2d5aa6',list:D.N[k],part:"언론 묶음"}))];
+const q=new URLSearchParams(location.search);const V=q.get("v")||"cur";
+let open=q.get("open")||(V==="A"?"r:opinion":V==="C"?"r:domestic":"r:opinion");
+const cur="t:all";
+const dot=c=>`<span class="dot" style="background:${c}"></span>`;
+const row=(name,o={})=>`<div class="row ${o.d?'d1':''} ${o.sel?'sel':''}">${o.c?dot(o.c):''}<span>${name}</span>${o.n!=null?`<span class="n">${o.n}</span>`:''}</div>`;
+function cm(){let h="";T.forEach(([id,n])=>h+=row(n,{sel:id===cur}));
+ groups.forEach(g=>{h+=row(g.name,{c:g.c,n:g.list.length});g.list.forEach(m=>h+=row(m,{d:1,c:g.c}))});return h}
+function A(){const g=groups.find(x=>x.id===open);
+ return `<div class="find">매체 찾기</div><div class="body"><div class="sec">묶음</div><div class="chips">${T.map(([id,n])=>`<span class="chip ${id===cur?'sel':''}">${n}</span>`).join("")}</div>
+ <div class="sec">사회운동</div><div class="chips">${groups.slice(0,4).map(x=>`<span class="chip ${x.id===open?'sel':''}">${x.name}<i>${x.list.length}</i></span>`).join("")}</div>
+ <div class="sec">언론</div><div class="chips">${groups.slice(4).map(x=>`<span class="chip ${x.id===open?'sel':''}">${x.name}<i>${x.list.length}</i></span>`).join("")}</div>
+ <div class="sec" style="border-top:1px solid var(--ln);padding-top:8px">${g.name}의 매체 ${g.list.length}곳</div>${row("「"+g.name+"」 전체 보기",{c:g.c,sel:false})}${g.list.map(m=>row(m,{d:1,c:g.c})).join("")}</div>`}
+function B(){let h=T.map(([id,n])=>row(n,{sel:id===cur})).join("");
+ groups.forEach(g=>{const o=g.id===open;h+=`<div class="acc ${o?'':''}"><button class="tg">${o?'▾':'▸'}</button><button class="nm">${dot(g.c)}<span>${g.name}</span><span class="n">${g.list.length}</span></button></div>`;if(o)h+=g.list.map(m=>row(m,{d:1,c:g.c})).join("")});
+ return `<div class="find">매체 찾기</div><div class="body">${h}</div>`}
+function C(){const g=groups.find(x=>x.id===open);const wide=innerWidth>=600;
+ const left=T.map(([id,n])=>row(n,{sel:id===cur})).join("")+groups.map(x=>row(x.name,{c:x.c,n:x.list.length,sel:x.id===open})).join("");
+ const right=row("「"+g.name+"」 전체 보기",{c:g.c})+g.list.map(m=>row(m,{d:1,c:g.c})).join("");
+ if(wide)return `<div class="find">매체 찾기</div><div class="two"><div class="l">${left}</div><div class="r">${right}</div></div>`;
+ const grid=T.map(([id,n])=>row(n,{sel:id===cur})).join("")+groups.map(x=>row(x.name,{c:x.c,n:x.list.length,sel:x.id===open})).join("");
+ return `<div class="find">매체 찾기</div><div class="stack"><div class="grid">${grid}</div><div class="body">${right}</div></div>`}
+const body=V==="A"?A():V==="B"?B():V==="C"?C():`<div class="find">매체 찾기</div><div class="body">${cm()}</div>`;
+const label={cur:"현재",A:"A 칩 줄",B:"B 접힘 목록",C:"C 2단"}[V];
+document.getElementById("app").innerHTML=`<div class="top"><button class="pick">매체: <b>전체 글</b></button><span style="color:var(--mu)">읽을 거리</span></div>
+<div class="fake"><div>기사 제목 줄 …</div><div>기사 제목 줄 …</div><div>기사 제목 줄 …</div></div><div class="dim"></div>
+<div class="panel ${V==='C'?'c':''}">${body}<span class="tag">${label}</span></div><div class="bar"><span>홈</span><span>읽을 거리</span><span>노트</span><span>더보기</span></div>`;
+</script></body></html>
