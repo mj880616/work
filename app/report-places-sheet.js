@@ -22,6 +22,8 @@ export async function loadReportPlaces(rt=reportRuntime()){
   placesCache=read;placesCacheOwner=owner();return read;
 }
 export const forgetReportPlaces=()=>{placesCache=null};
+// 공용 사업영역 목록(project-catalog.js)이 바뀌면 기억해 둔 목록도 버린다 — 사업 보고 표·고르기 창이 옛 목록을 계속 보이지 않게(목록의 주인은 공용 목록 하나).
+globalThis.addEventListener?.('kptu:project-catalog-updated',forgetReportPlaces);
 // 이름표: 읽은 목록에 없으면(보관된 프로젝트 등) fallback 이름.
 export function targetName(places,target,fallbackNames=new Map()){
   return placeName(places,{kind:target.kind,id:target.id})||fallbackNames.get(target.kind+':'+target.id)||'';

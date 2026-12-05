@@ -676,7 +676,8 @@ export function mountNotes(host, {esc, rt = window.KPTURuntime, onOpenChange = (
       onDrop:(id, point, places) => boards.attach([id], point, places),
       // S69-33: 고른 카드 함께 빼기(이름 붙은 보드), 전체 화면으로 키울 칸 = 보드 칸 전체(보드 칸 줄·왼쪽 목록 포함), 왼쪽 목록이 있나.
       onRemove:ids => { if (!pick.active) boards.detach(ids); },
-      fullHost:() => host.querySelector('[data-note-board-wrap]'), hasSide:() => !host.querySelector('[data-nbb-side]').hidden,
+      fullHost:() => host.querySelector('[data-note-board-wrap]'), hasSide:() => !host.querySelector('[data-nbb-side]').hidden, onNotePick:trigger => boards.openPicker(trigger), // NOTE-보드폴더: [노트 붙이기]는 판 도구줄 그림 단추(이미지·파일 옆)
+      
       onMenu:(btn, x, y) => { window.KPTUContextMenu?.pinAt?.(btn, x, y); rowMenu(btn); },
       onCardLabel:(id, btn) => { const note = notes.find(n => n.id === id); if (note && !busy) void boards.relabel(note, btn); }, // BOARD-칸한종류: 카드 막대 [수정]
       onBackgroundMenu:(x, y) => { if (busy || selected) return; window.KPTUContextMenu?.pinAt?.(box, x, y); openMenu(box, null, 'board'); },
@@ -750,7 +751,7 @@ export function mountNotes(host, {esc, rt = window.KPTURuntime, onOpenChange = (
     boards.paint();
     // S69-83: [전체]가 없으므로 보드가 하나도 없으면 판(도구 줄 포함) 대신 빈 안내 한 줄 — 보드 칸 줄의 [+ 새 보드]로 만든다.
     const named = boards.boardView(), none = host.querySelector('[data-nbw-none]');
-    box.hidden = !named; none.hidden = !!named;
+    box.hidden = !named; none.hidden = !!named || boards.loading(); // NOTE-보드폴더: 보드 표를 읽는 동안은 '보드가 없어요' 안내를 먼저 그리지 않는다(U1)
     if (!named) return;
     void boardLinks.load(); // 처음 한 번(작업공간이 바뀌면 다시) — 다 읽으면 onChange로 다시 그린다
     const shown = named.notes, key = boards.current();

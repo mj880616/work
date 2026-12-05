@@ -86,19 +86,21 @@ test('끌어 놓은 곳에 칸 가운데, 맨 위 순서. 누르기·고르기�
 });
 test('화면 연결: 보드 칸 줄·PC 끌어 놓기·폰 고르기·서버 저장 길(기기 저장 없음)', () => {
   const js = read('app/note-boards.js'), notes = read('app/basket-notes.js'), board = read('app/note-board.js'), data = read('app/basket-data.js'), css = read('app/basket.css');
-  assert.match(js, /viewPrefs\.set\('note_boards', boardsToPrefs\(boards\), \{rejectable:true\}\)/);
+  // NOTE-보드폴더: 보드 목록은 서버 표(note-boards-data.js)에서 읽고 쓴다(옛 화면 기억 칸은 읽기만). 기기 저장 없음.
+  assert.match(js, /readBoardData\(rt\)/); assert.match(js, /createBoardRow\(r\.board, rt\)/); assert.doesNotMatch(js, /viewPrefs\.set\('note_boards'/);
   assert.match(js, /viewPrefs\.set\('note_board', current, \{rejectable:true\}\)/);
   assert.match(js, /setNoteBoardPlace\(note, boardId, place, rt\)/);
   assert.match(data, /export function setNoteBoardPlace\(note, boardId, place, rt = window\.KPTURuntime\) \{\n  return patchNoteMetadata\(note, metadata => withBoardPlace\(metadata, boardId, place\), rt\);/);
-  assert.match(js, /data-nbb-new>\+ 새 보드</); assert.match(js, /data-nbb-pick>\+ 노트 붙이기</);
+  assert.match(js, /data-nbb-new>\+ 새 보드</); assert.match(js, /data-nbb-new-folder>\+ 새 폴더</);
+  assert.doesNotMatch(js, /data-nbb-pick>/); assert.match(board, /data-nb-add-note[^>]*aria-label="노트 붙이기"/); assert.match(notes, /onNotePick:trigger => boards\.openPicker\(trigger\)/); // [노트 붙이기]는 판 도구줄 그림 단추
   // S69-83: [전체] 칸·모든 노트 판은 없다(보드가 없으면 판 대신 빈 안내 한 줄).
   assert.doesNotMatch(js, />전체</); assert.doesNotMatch(js, /\bALL\b/);
-  assert.match(notes, /data-nbw-none hidden>보드가 없어요\. \[\+ 새 보드\]로 만들어 보세요\.</); assert.match(notes, /box\.hidden = !named; none\.hidden = !!named;/);
+  assert.match(notes, /data-nbw-none hidden>보드가 없어요\. \[\+ 새 보드\]로 만들어 보세요\.</); assert.match(notes, /box\.hidden = !named; none\.hidden = !!named \|\| boards\.loading\(\);/);
   assert.match(js, /왼쪽 노트를 끌어다 놓으세요/);
   assert.match(js, /treeRows\(\{folders:shownFolders\(folders\(\)\), notes:shownNotes\(all\)/, 'PC 왼쪽 목록은 노트 화면의 같은 폴더 나무(잠근 폴더 가림은 feature-lock.js 판정)');
   assert.match(js, /import \* as pinLock from '\.\/feature-lock\.js'/, '보드 왼쪽 목록·고르기 창도 노트 폴더 잠금 판정 한 곳을 쓴다');
   assert.match(js, /e\.dataTransfer\.setData\(NOTE_DRAG/); assert.match(board, /scroll\.addEventListener\('drop'/);
-  assert.match(js, /bar\.addEventListener\('contextmenu'/); assert.match(js, /LONG_MS/);
+  assert.match(js, /side\.addEventListener\('contextmenu', onContext\)/); assert.doesNotMatch(js, /LONG_MS|pointerdown', e => \{\s*const chip/); // 보드 줄 메뉴는 ⋯·우클릭 하나(꾹 누르기 메뉴 없음)
   assert.match(js, /\['data-nbb-rename', '이름 바꾸기'\]/); assert.match(js, /\['data-nbb-delete', '보드 삭제', 'basket-menu-danger'\]/); // S70-32 ③: 메뉴 항목 목록 하나로 그림([PDF로 내보내기]·[HTML로 내보내기] 포함)
   assert.match(notes, /\['data-nbb-detach', '보드에서 빼기'\]/); assert.doesNotMatch(board, /data-nb-remove=/); assert.match(board, /data-nb-bar-note/); // BOARD-칸한종류: 카드 빼기·메뉴는 고른 뒤 같은 막대([삭제]·[…])
   assert.match(notes, /import \{ createNoteBoards \} from '\.\/note-boards\.js'/);

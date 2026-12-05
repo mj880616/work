@@ -31,6 +31,8 @@ import {headerMetrics, layoutTable} from './layout.mjs';
 import {isWeekendLabel} from './schedule.mjs';
 // S67-29: 논의 요청 자리(discuss) 줄에 붙인 한글 문서를 그 안건 아래에 그대로(embed.mjs).
 import {embedDoc, bodyWidthOf} from './embed.mjs';
+// 한글 파일 글자 색 기준 한 곳(앱 화면 색 토큰과 같은 값 — colors.mjs).
+import {DETAIL_HEADING_COLOR, CELL_TEXT_COLOR} from './colors.mjs';
 
 export const CHANGED_COLOR = '#0000FF';
 export const lineText = line => (typeof line === 'string' ? line : line.text);
@@ -378,6 +380,48 @@ export function plainParagraphs(root, header) {
   visit(root, false);
 }
 
+// 글자 색 바꾸기(요청함 12/5): 양식 글자 모양(charPr)을 그대로 두고 색만 다른 글자 모양을 가져온다. 같은 모양이 이미 있으면 그것을, 없으면 복제해
+// 머리(header.xml)에 더한다 → 원래 모양을 쓰는 다른 글(표 밖 본문·제목)의 색은 바뀌지 않는다. 밑줄 등 색 밖의 모양은 복제라 그대로.
+export function colorizer(header) {
+  const list = [...walk(header.root)].find(n => n.name === 'hh:charProperties');
+  const cache = new Map();
+  let added = 0;
+  const sig = (n, skip) => JSON.stringify(('text' in n) ? n.text : [n.name, Object.entries(n.attrs).filter(([k]) => !skip.includes(k)), n.children.map(c => sig(c, []))]);
+  const use = (id, color) => {
+    if (!list || id == null) return id;
+    const key = `${id}|${color}`;
+    if (cache.has(key)) return cache.get(key);
+    const chars = kids(list, 'hh:charPr');
+    const base = chars.find(c => c.attrs.id === String(id));
+    let out = String(id);
+    if (base && String(base.attrs.textColor ?? '').toUpperCase() !== color.toUpperCase()) {
+      const want = sig(base, ['id', 'textColor']);
+      const hit = chars.find(c => c !== base && String(c.attrs.textColor ?? '').toUpperCase() === color.toUpperCase() && sig(c, ['id', 'textColor']) === want);
+      if (hit) out = hit.attrs.id;
+      else {
+        const add = clone(base);
+        add.attrs.id = String(Math.max(0, ...chars.map(c => Number(c.attrs.id) || 0)) + 1);
+        add.attrs.textColor = color;
+        list.children.push(add);
+        list.attrs.itemCnt = String(kids(list, 'hh:charPr').length);
+        added++; out = add.attrs.id;
+      }
+    }
+    cache.set(key, out);
+    return out;
+  };
+  return {use, get added() { return added; }};
+}
+// 표 칸(hp:tc) 안 모든 글(칸 안 칸 포함)의 글자 모양을 검정으로. 붙인 문서(EMBEDDED)는 그 문서 모양 그대로 둔다.
+export function blackenCells(root, paint) {
+  const visit = (node, inCell) => {
+    if (EMBEDDED.has(node)) return;
+    if (node.name === 'hp:run' && inCell && node.attrs.charPrIDRef != null) node.attrs.charPrIDRef = paint.use(node.attrs.charPrIDRef, CELL_TEXT_COLOR);
+    for (const c of node.children ?? []) if (c && typeof c === 'object' && 'name' in c) visit(c, inCell || node.name === 'hp:tc');
+  };
+  visit(root, false);
+}
+
 // 빈 서식 + 보고 자료 → .hwpx 묶음. 글자 모양·문단 모양·표 테두리는 빈 서식의 것만 쓴다(새로 만들지 않음).
 // 차례·빈 줄은 상집보고 확정본과 사용자가 한글에서 고친 판(2026-10-21)을 따른다: 제목 다음 빈 줄 → 일시 → 빈 줄, 요청 표 다음 빈 줄.
 // 칸 높이·표 크기는 글 양으로 다시 계산한다(layout.mjs).
@@ -416,7 +460,10 @@ export function buildReport(template, data, {profile} = {}) {
       return nodes;
     });
   };
-  const details = (data.details ?? []).flatMap(d => [paragraph(protos.small, d.heading ?? ''), fillBox(protos.boxTable, d.box ?? [], changed), blank()]);
+  // (n) 세부 내용 소제목: 앱 화면 (n) 머리와 같은 초록(양식의 '작은 제목' 글자 모양에서 색만 바꾼 것). 다른 제목 단계는 양식 그대로.
+  const paint = colorizer(header);
+  const detailHead = text => { const p = paragraph(protos.small, text); for (const r of kids(p, 'hp:run')) r.attrs.charPrIDRef = paint.use(r.attrs.charPrIDRef, DETAIL_HEADING_COLOR); return p; };
+  const details = (data.details ?? []).flatMap(d => [detailHead(d.heading ?? ''), fillBox(protos.boxTable, d.box ?? [], changed), blank()]);
   const body = [
     titleParagraph(protos.title, data.title ?? ''),
     blank(),
@@ -458,6 +505,8 @@ export function buildReport(template, data, {profile} = {}) {
   ];
   sec.root.children = body;
   plainParagraphs(sec.root, header);
+  blackenCells(sec.root, paint);
+  headerChanged ||= paint.added > 0;
   renumber(sec.root);
   const metrics = headerMetrics(header);
   for (const tbl of [...walk(sec.root)].filter(n => n.name === 'hp:tbl' && !EMBEDDED.has(n))) layoutTable(tbl, metrics);

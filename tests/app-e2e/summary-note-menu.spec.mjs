@@ -51,7 +51,7 @@ for (const [name, size] of [['PC 1280', {width: 1280, height: 800}], ['폰 412',
       await page.locator(`[data-note-row="${P}"]`).click();
       await page.locator('[data-note-subs] .note-sub-row', {hasText: '요약 · 예시 자료'}).click();
       const detail = page.locator('[data-note-detail]');
-      await expect(detail.locator('[data-note-source-line]')).toContainText('예시 자료');
+      await expect(detail.locator('[data-note-source-line]')).toContainText('원자료: 예시 자료');
       const box = async sel => { const b = await detail.locator(sel).first().boundingBox(); expect(b, sel).not.toBeNull(); return b; };
       const crumb = await box('[data-note-crumb]'), source = await box('[data-note-summary-source]'), text = await box('[data-basket-read-text]'), subs = await box('[data-note-subs]');
       const bottom = b => b.y + b.height;

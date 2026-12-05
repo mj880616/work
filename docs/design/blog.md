@@ -119,7 +119,8 @@
 
 | 호스트·경로 | 지금 응답 |
 | --- | --- |
-| `bokdoong.com/`, `/work/app`, `/work/app/**` | 이전 안내 한 장(S68-01 `movedNotice`, 200·noindex, 버튼 → 같은 경로의 `workonplus.com`) |
+| `bokdoong.com/`(쿼리 없음) | 블로그 화면(BLOG ②-b, 200·noindex) |
+| `bokdoong.com/?…`, `/work/app`, `/work/app/**` | 이전 안내 한 장(S68-01 `movedNotice`, 200·noindex, 버튼 → 같은 경로의 `workonplus.com`) |
 | `bokdoong.com/work/app/native-callback.html`·`origin-redirect.js`·`native-auth-bridge.js` | Pages에서 그대로(옛 폰 앱 0.5.16 이하 로그인 복귀, `BOKDOONG_KEPT`) |
 | `bokdoong.com/work/app/icons/**` | Pages에서 그대로(공유 화면 미리보기 그림, `BOKDOONG_KEPT_PREFIXES`) |
 | `bokdoong.com/work/app/onedrive-return.html`, `/work/app/oauth-consent/**` | `workonplus.com` 같은 경로·쿼리로 302(`BOKDOONG_FORWARD`) |
@@ -255,3 +256,8 @@ Expand → Deploy → Verify(`docs/web2-expand-deploy-verify-contract.md`): 주�
 - `ai-assist`의 공유 페이지 AI 초안(kind `share_draft`)은 부르는 화면이 없다(`note-publish.md` 4절에 이미 적힘, 그대로).
 - 공유 화면(`share/`)과 블로그 화면(`blog/`)은 GitHub Pages 원 주소(`mj880616.github.io/work/…`)에서도 열린다. 지금 공유 화면과 같은 수준(로그인 정보 없음, 읽기 함수 허용 출처 밖이라 글은 안 나옴) — 그대로 두고 적어만 둔다.
 - `nojoplus.com`의 그 밖 `/work/**` 넘김은 `work.bokdoong.com`을 거쳐 한 번 더 넘어간다. 노조+ 앱 때 정리.
+
+## 14. 구현 상태 (2026-12-05 BLOG ②-b·③ 착수)
+
+- 서버(표 3개·`share-page-read` 블로그 길)와 밖 화면(`blog/`)은 11-25에 merge됨(#3082·#3085). 이번 ②-b가 Worker에 `bokdoong.com/`·`/board/<key>`·`/post/<key>`와 그 화면이 쓰는 파일 13개(`BLOG_FILES`, 가져오기 계통과 같은지 `tests/domain/bokdoong-router.test.mjs`가 지킴)를 더했다. `bokdoong.com/?…`(쿼리 있는 옛 주소)는 이전 안내 그대로다.
+- Worker 응답은 항상 `X-Robots-Tag: noindex`다. 앱에 [검색 허용] 스위치가 아직 없어(후속) 맞다. 스위치를 만들 때 이 줄도 같이 고친다.

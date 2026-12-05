@@ -102,7 +102,7 @@ function guessSection(category: string, path: string, fallback: Exclude<NewsSect
 // 받을 글이면 { rank, field }, 받지 않으면 null. 거르기·등급·분야를 한 번에 정한다(같은 규칙 한 곳). field null = 분야 칸 비움(주제 묶음).
 export function newsPick(input: RankInput): { rank: NewsRank; field: NewsField | null } | null {
   if (input.source.beat === "labor") return { rank: RANK_LABOR, field: "labor" };
-  if (input.source.beat === "tech" || input.source.beat === "football") return { rank: RANK_RELATED, field: null };
+  if (input.source.beat === "tech" || input.source.beat === "football" || input.source.beat === "leisure") return { rank: RANK_RELATED, field: null };
   const title = String(input.title ?? "");
   const text = `${title}\n${input.summary ?? ""}`;
   const category = String(input.category ?? "");
