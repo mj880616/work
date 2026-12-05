@@ -30,10 +30,11 @@ function readsText(url) {
   return select.split(',').some(c => { const col = c.split(':').pop().trim(); return col === '*' || ['raw_text', 'doc', 'title', 'metadata'].includes(col); });
 }
 
-async function fixture(page, { width = 412, lock = null } = {}) {
+async function fixture(page, { width = 412, lock = null, attachments = null, failUpload = false } = {}) {
   await page.setViewportSize({ width, height: width >= 1000 ? 900 : 915 });
   const rows = [{ id: 'd5', workspace_id: 'w', kind: 'diary', journal_day: DAY, raw_text: '합성 하루 첫 줄', doc: null, title: null, occurred_at: at, created_at: at, updated_at: '2026-10-05T02:00:00Z', archived_at: null,
-    attachments: [{ drive_file_id: 'day1', file_name: 'IMG_day.jpg', mime_type: 'image/jpeg', size_bytes: 100 }], metadata: {} }];
+    attachments: attachments || [{ drive_file_id: 'day1', file_name: 'IMG_day.jpg', mime_type: 'image/jpeg', size_bytes: 100 }], metadata: {} }];
+  let gate = null; // 올리기 답을 붙들어 두는 문(hold → 올리는 중, release → 올라감)
   const errors = [], uploads = [], photoReads = [], prunes = [], writes = [];
   let stamp = 10, n = 0, diaryReads = 0, pic = PNG;
   page.on('pageerror', e => errors.push(e.message));
@@ -61,6 +62,8 @@ async function fixture(page, { width = 412, lock = null } = {}) {
       const raw = req.postDataBuffer()?.toString('latin1') || '';
       const noteId = raw.match(/name="note_id"\r\n\r\n([^\r]+)/)?.[1], name = Buffer.from(raw.match(/filename="([^"]*)"/)?.[1] || '', 'latin1').toString('utf8');
       uploads.push({ noteId, name });
+      if (gate) await gate.promise;
+      if (failUpload) return r.fulfill({ status: 500, json: { code: 'upload_failed' } });
       const row = rows.find(x => x.id === noteId);
       if (!row) return r.fulfill({ status: 404, json: { code: 'note_not_found' } });
       row.attachments = [...row.attachments, { drive_file_id: 'body' + uploads.length, file_name: name, mime_type: 'image/jpeg', size_bytes: PNG.length }];
@@ -71,16 +74,20 @@ async function fixture(page, { width = 412, lock = null } = {}) {
   await openHome(page, { beforeLoad: install });
   // 캡처용 합성 그림(무늬만, 실제 사진 아님): 사진 보기가 이 그림을 돌려준다.
   pic = Buffer.from((await page.evaluate(() => { const k = document.createElement('canvas'); k.width = 480; k.height = 320; const x = k.getContext('2d'); const g = x.createLinearGradient(0, 0, 480, 320); g.addColorStop(0, '#9fb8a8'); g.addColorStop(1, '#d9c7a4'); x.fillStyle = g; x.fillRect(0, 0, 480, 320); x.fillStyle = '#6f8f7c'; x.beginPath(); x.moveTo(0, 320); x.lineTo(170, 150); x.lineTo(300, 260); x.lineTo(380, 190); x.lineTo(480, 320); x.fill(); x.fillStyle = '#f3e3b5'; x.beginPath(); x.arc(380, 80, 36, 0, 7); x.fill(); return k.toDataURL('image/png'); })).split(',')[1], 'base64');
-  return { rows, uploads, photoReads, prunes, writes, errors, reads: () => diaryReads };
+  const hold = () => { let release; const promise = new Promise(resolve => { release = resolve; }); gate = { promise }; return () => { gate = null; release(); }; };
+  return { rows, uploads, photoReads, prunes, writes, errors, hold, reads: () => diaryReads };
 }
 const cell = page => page.locator(`#diaryRoot [data-diary-day="${DAY}"]`);
 const editorOf = page => page.locator('#diaryRoot [data-diary-editor]');
 const field = ed => ed.locator('[data-diary-text] .ProseMirror');
-async function insertPhoto(page, ed, width, name = '현장.png') {
+async function insertPhoto(page, ed, width, name = '현장.png', withMenu = true) {
   const box = ed.locator('[data-diary-text]');
   await field(ed).click(); await page.keyboard.press('Control+End');
   const chooser = page.waitForEvent('filechooser');
   await edCmd(box, 'photo');
+  // 위에 올린 사진이 있으면 [사진]은 먼저 작은 고르기 메뉴를 연다(요청함 12/05): '새 사진 업로드'를 누른다. 폰은 [넣기] 목록이 닫힌 뒤에 뜬다.
+  const menu = page.locator('#diaryPhotoInlineMenu');
+  if (withMenu) { await expect(menu.locator('[data-diary-choose="new"]')).toBeVisible(); await menu.locator('[data-diary-choose="new"]').click(); }
   await (await chooser).setFiles([{ name, mimeType: 'image/png', buffer: PNG }]);
 }
 const shot = (page, name) => page.screenshot({ path: `${SHOTS}/${name}.png` });
@@ -197,5 +204,183 @@ test('저장하지 않고 닫으면 글에 넣은 사진도 다시 뺀다(하루
   await expect.poll(() => f.rows[0].attachments.map(a => a.drive_file_id)).toEqual(['day1']);
   await expect.poll(() => f.prunes).toEqual([['body1']]);
   expect(f.rows[0].raw_text).toBe('합성 하루 첫 줄');
+  expect(f.errors).toEqual([]);
+});
+
+// 요청함 12/05 "일기에 추가한 사진 본문에 삽입 가능하게"(시안 A 썸네일 메뉴 + C [넣기 ▸ 사진] 고르기): 이미 올린 사진을 커서 자리에 넣는다.
+// 넣으면 위 줄에서 빠지고(저장하면 metadata.body_photos), 사진 파일 수·올린 사진 수는 그대로다(새 올리기·DB 변경 없음). 폰 412·PC 1280.
+for (const width of [412, 884, 1280]) {
+  for (const way of ['A 썸네일 메뉴', 'C [넣기 ▸ 사진]']) {
+    test(`위 줄 사진 본문에 넣기 ${way} → 위 줄에서 빠짐 → 저장 → 읽기 화면 글 안 → 다시 열기 (${width})`, async ({ page }) => {
+      const f = await fixture(page, { width });
+      await page.evaluate(() => window.KPTURouter.go('diary'));
+      await cell(page).click();
+      await page.locator('#diaryRoot [data-diary-edit]').click();
+      const ed = editorOf(page);
+      await expect(field(ed)).toBeVisible();
+      await expect(ed.locator('.diary-thumb')).toHaveCount(1);
+      await field(ed).click(); await page.keyboard.press('Control+End');
+      await page.keyboard.insertText('점심은 간단히 먹었다.');
+      await shot(page, `inline-before-${width}`);
+      if (way.startsWith('A')) {
+        await ed.locator('[data-diary-thumb-menu="day1"]').click();
+        await page.locator('#diaryPhotoInlineMenu [data-diary-inline-do]').click();
+      } else {
+        await edCmd(ed.locator('[data-diary-text]'), 'photo');
+        await expect(page.locator('#diaryPhotoInlineMenu [data-diary-choose="new"]')).toBeVisible();
+        await shot(page, `inline-choose-${width}`);
+        await page.locator('#diaryPhotoInlineMenu [data-diary-choose="day1"]').click();
+      }
+      await expect(field(ed).locator('img.ed-photo-img')).toHaveCount(1);
+      await expect.poll(() => field(ed).locator('img.ed-photo-img').evaluate(img => img.naturalWidth)).toBeGreaterThan(0); // 빈 칸·↻ 다시 불러오기가 아니라 진짜 사진
+      await expect.poll(() => f.photoReads.includes('day1')).toBe(true);
+      await expect(ed.locator('.diary-thumb')).toHaveCount(0);
+      expect(f.uploads).toEqual([]);
+      await shot(page, `inline-after-${width}`);
+      await ed.locator('[data-diary-save]').click();
+      await expect(ed).toBeHidden();
+      const row = f.rows[0];
+      expect(row.attachments.map(a => a.drive_file_id)).toEqual(['day1']);
+      expect(row.metadata.body_photos).toEqual(['day1']);
+      expect(JSON.stringify(row.doc)).toContain('"src":"drive:day1"');
+      const detail = page.locator('#diaryRoot [data-diary-detail]');
+      await expect(detail.locator('[data-diary-text-view] img.ed-photo-img')).toHaveCount(1);
+      await expect(detail.locator('[data-diary-photos] [data-diary-photo]')).toHaveCount(0);
+      await detail.locator('[data-diary-edit]').click();
+      await expect(field(ed).locator('img.ed-photo-img')).toHaveCount(1);
+      await expect(ed.locator('.diary-thumb')).toHaveCount(0);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+      expect(f.errors).toEqual([]);
+    });
+  }
+}
+
+test('본문에 넣은 사진을 글에서 지우고 저장하면 일기에서도 빠진다(지금 규칙 그대로) (412)', async ({ page }) => {
+  const f = await fixture(page, { width: 412 });
+  await page.evaluate(() => window.KPTURouter.go('diary'));
+  await cell(page).click();
+  await page.locator('#diaryRoot [data-diary-edit]').click();
+  const ed = editorOf(page);
+  await expect(field(ed)).toBeVisible();
+  await ed.locator('[data-diary-thumb-menu="day1"]').click();
+  await page.locator('#diaryPhotoInlineMenu [data-diary-inline-do]').click();
+  await expect(field(ed).locator('img.ed-photo-img')).toHaveCount(1);
+  await field(ed).locator('img.ed-photo-img').click();
+  await page.keyboard.press('Delete');
+  await expect(field(ed).locator('img.ed-photo-img')).toHaveCount(0);
+  await ed.locator('[data-diary-save]').click();
+  await expect(ed).toBeHidden();
+  expect(f.rows[0].attachments.map(a => a.drive_file_id)).toEqual([]);
+  expect(f.errors).toEqual([]);
+});
+
+test('올리는 중인 사진은 꺼져 있다가 올라간 뒤에 켜지고, 그 사진도 [본문에 넣기]로 들어간다 (412)', async ({ page }) => {
+  const f = await fixture(page, { width: 412 });
+  const release = f.hold();
+  await page.evaluate(() => window.KPTURouter.go('diary'));
+  await cell(page).click();
+  await page.locator('#diaryRoot [data-diary-edit]').click();
+  const ed = editorOf(page);
+  await expect(field(ed)).toBeVisible();
+  const chooser = page.waitForEvent('filechooser');
+  await ed.locator('[data-diary-pick]').click();
+  await (await chooser).setFiles([{ name: '새.png', mimeType: 'image/png', buffer: PNG }]);
+  const open = ed.locator('[data-diary-thumb-menu]:not([data-diary-thumb-menu="day1"])');
+  await expect(open).toHaveCount(1);
+  await expect.poll(() => f.uploads.length).toBe(1); // 서버가 받았지만 답은 아직(올리는 중)
+  await expect(open).toBeDisabled();
+  release(); // 가짜 서버 답이 간다 → 올라감
+  await expect(open).toBeEnabled();
+  await expect(open).toHaveAttribute('data-diary-thumb-menu', 'body1');
+  await open.click();
+  await page.locator('#diaryPhotoInlineMenu [data-diary-inline-do]').click();
+  await expect(field(ed).locator('img.ed-photo-img')).toHaveCount(1);
+  await expect(ed.locator('.diary-thumb')).toHaveCount(1);
+  await ed.locator('[data-diary-save]').click();
+  await expect(ed).toBeHidden();
+  expect(f.rows[0].attachments.map(a => a.drive_file_id)).toEqual(['day1', 'body1']);
+  expect(f.rows[0].metadata.body_photos).toEqual(['body1']);
+  expect(f.errors).toEqual([]);
+});
+
+// 시안 C에서 이 창에서 방금 올린 사진도 '위에 올린 사진' 목록에 나오고 고를 수 있다. 올라가지 못한 사진은 목록에도 단추에도 없다.
+test('[넣기 ▸ 사진]: 방금 올린 사진도 고를 수 있다 (412)', async ({ page }) => {
+  const f = await fixture(page, { width: 412 });
+  await page.evaluate(() => window.KPTURouter.go('diary'));
+  await cell(page).click();
+  await page.locator('#diaryRoot [data-diary-edit]').click();
+  const ed = editorOf(page);
+  await expect(field(ed)).toBeVisible();
+  const chooser = page.waitForEvent('filechooser');
+  await ed.locator('[data-diary-pick]').click();
+  await (await chooser).setFiles([{ name: '새.png', mimeType: 'image/png', buffer: PNG }]);
+  await expect(ed.locator('[data-diary-thumb-menu="body1"]')).toBeEnabled();
+  await field(ed).click(); await page.keyboard.press('Control+End');
+  await edCmd(ed.locator('[data-diary-text]'), 'photo');
+  const menu = page.locator('#diaryPhotoInlineMenu');
+  await expect(menu.locator('[data-diary-choose="body1"]')).toBeVisible();
+  await expect(menu.locator('[data-diary-choose]')).toHaveCount(3); // 새 사진 업로드 + 사진 2장
+  await menu.locator('[data-diary-choose="body1"]').click();
+  await expect(field(ed).locator('img.ed-photo-img')).toHaveCount(1);
+  await expect(ed.locator('[data-diary-thumb-menu="body1"]')).toHaveCount(0);
+  await expect(ed.locator('.diary-thumb')).toHaveCount(1);
+  expect(f.uploads.length).toBe(1);
+  expect(f.errors).toEqual([]);
+});
+
+test('올리기에 실패한 사진은 [본문에 넣기]가 꺼진 채이고 고르기 목록에도 없다 (412)', async ({ page }) => {
+  const f = await fixture(page, { width: 412, failUpload: true });
+  await page.evaluate(() => window.KPTURouter.go('diary'));
+  await cell(page).click();
+  await page.locator('#diaryRoot [data-diary-edit]').click();
+  const ed = editorOf(page);
+  await expect(field(ed)).toBeVisible();
+  const chooser = page.waitForEvent('filechooser');
+  await ed.locator('[data-diary-pick]').click();
+  await (await chooser).setFiles([{ name: '새.png', mimeType: 'image/png', buffer: PNG }]);
+  await expect.poll(() => f.uploads.length).toBeGreaterThan(0);
+  const open = ed.locator('[data-diary-thumb-menu]:not([data-diary-thumb-menu="day1"])');
+  await expect(open).toBeDisabled();
+  await field(ed).click();
+  await edCmd(ed.locator('[data-diary-text]'), 'photo');
+  const menu = page.locator('#diaryPhotoInlineMenu');
+  await expect(menu.locator('[data-diary-choose="new"]')).toBeVisible();
+  await expect(menu.locator('[data-diary-choose]')).toHaveCount(2); // 새 사진 업로드 + 있던 사진 1장뿐
+});
+
+for (const width of [412, 1280]) {
+  test(`위 줄 사진이 없으면 [넣기 ▸ 사진]은 메뉴 없이 바로 파일 고르기를 연다 (${width})`, async ({ page }) => {
+    const f = await fixture(page, { width, attachments: [] });
+    await page.evaluate(() => window.KPTURouter.go('diary'));
+    await cell(page).click();
+    await page.locator('#diaryRoot [data-diary-edit]').click();
+    const ed = editorOf(page);
+    await expect(field(ed)).toBeVisible();
+    await insertPhoto(page, ed, width, '현장.png', false);
+    await expect(field(ed).locator('img.ed-photo-img')).toHaveCount(1);
+    await expect(page.locator('#diaryPhotoInlineMenu')).toBeHidden();
+    expect(f.uploads.length).toBe(1);
+    expect(f.errors).toEqual([]);
+  });
+}
+
+// 사진 20장 한도: 본문에 넣어도 첨부 수(한도 합계)는 그대로라 새 사진 올리기는 계속 막혀 있고, 저장해도 첨부 20개 그대로다.
+test('사진이 20장 찬 일기: 위 사진을 본문에 넣어도 첨부 20개·올리기 막힘 그대로 (412)', async ({ page }) => {
+  const all = Array.from({ length: 20 }, (_, i) => ({ drive_file_id: `day${i + 1}`, file_name: `IMG_${i + 1}.jpg`, mime_type: 'image/jpeg', size_bytes: 100 }));
+  const f = await fixture(page, { width: 412, attachments: all });
+  await page.evaluate(() => window.KPTURouter.go('diary'));
+  await cell(page).click();
+  await page.locator('#diaryRoot [data-diary-edit]').click();
+  const ed = editorOf(page);
+  await expect(field(ed)).toBeVisible();
+  await expect(ed.locator('[data-diary-pick]')).toBeDisabled();
+  await ed.locator('[data-diary-thumb-menu="day3"]').click();
+  await page.locator('#diaryPhotoInlineMenu [data-diary-inline-do]').click();
+  await expect(field(ed).locator('img.ed-photo-img')).toHaveCount(1);
+  await expect(ed.locator('[data-diary-pick]')).toBeDisabled();
+  await ed.locator('[data-diary-save]').click();
+  await expect(ed).toBeHidden();
+  expect(f.rows[0].attachments.length).toBe(20);
+  expect(f.rows[0].metadata.body_photos).toEqual(['day3']);
   expect(f.errors).toEqual([]);
 });

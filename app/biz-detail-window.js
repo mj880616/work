@@ -3,6 +3,7 @@
 // - 줄 = 그 주 사업 기록 + 그 주 사업 보고를 사업별로 묶음(규칙은 biz-detail-model.mjs). 사업 보고 결과 본문이 있으면 기본 '상세 포함'(줄 아래 본문).
 // - 줄 ⋯ = [수정](보고용 글)(작은 ✓)·[원래 글로]·[이번 보고에서 빼기]·[한 줄만 ↔ 상세 포함](본문 있는 사업 보고만)·[기록 열기](사업 보고 줄은 [보고 열기])(+ 홈에서는 [이 종류 늘 빼기]).
 //   보고에만 다른 것은 app_report_line_marks(section 'biz_detail', '그 주부터' 이어짐)에 한 행. 원래 사업 기록·사업 보고는 바꾸지 않는다.
+import {windowSaveKey} from './enter-save.js';
 // - ORG-빠진일2차 3번(S59-3, 명진 결정 11/11 '가'): 사업 기록(한 줄 글) 줄 ⋯ 맨 아래에만 빨간 [삭제](한 번 묻고, 기존 owner RLS DELETE — business-now-data.js deleteBusinessRecord).
 //   사업 보고 줄에는 [삭제]가 없고 [보고 열기]로 보고 창을 연다(보고 삭제는 보고 창에서 — 자료·Drive까지 가는 길이라 이 ⋯에 두지 않는다).
 // - ORG-뺀줄지난줄메뉴: 뺀 줄도 보이는 줄과 같은 작은 ⋯ 하나(메뉴 맨 위 [되돌리기], 그 아래 [수정](보고용 글)·[원래 글로]·[기록 열기]). 큰 [되돌리기] 단추는 없다. PC 우클릭은 공용 context-menu.js가 그 줄 ⋯를 연다.
@@ -109,7 +110,7 @@ export function createBizDetailBox({rt = window.KPTURuntime, kinds = false, onRe
   };
   const reportForm = l => {
     const dis = ctl.busy ? ' disabled' : '', d = ctl.draft || {};
-    return `<div class="wl-form" data-bd-form="${esc(l.id)}"><textarea rows="1" class="wl-f-body" data-bd-field="body" data-autogrow aria-label="보고용 글" maxlength="1000" autocomplete="off"${ctl.invalid === 'body' ? ' aria-invalid="true"' : ''}${dis}>${esc(d.body ?? D.editBase(l))}</textarea>`
+    return `<div class="wl-form" data-bd-form="${esc(l.id)}"><textarea rows="1" class="wl-f-body" data-bd-field="body" data-autogrow data-enter-field="break" aria-label="보고용 글" maxlength="1000" autocomplete="off"${ctl.invalid === 'body' ? ' aria-invalid="true"' : ''}${dis}>${esc(d.body ?? D.editBase(l))}</textarea>`
       + `<span class="row-act wl-btns btn-row"><button type="button" class="row-act wl-btn" data-bd-cancel${dis}>취소</button><button type="button" class="row-act wl-btn is-main" data-bd-save${dis}>저장</button></span></div>`;
   };
   const recordForm = space => {
@@ -118,7 +119,7 @@ export function createBizDetailBox({rt = window.KPTURuntime, kinds = false, onRe
     const sun = NM.sundayOf(ctl.week);
     return `<div class="wl-form" data-bd-form="new" data-bd-space="${esc(space || '')}">${pick}`
       + `<span class="wl-f-days"><input type="date" data-bd-field="day" aria-label="날짜" value="${esc(d.day || '')}" min="${esc(ctl.week)}" max="${esc(sun)}"${inv('day')}${dis}></span>`
-      + `<textarea rows="1" class="wl-f-body" data-bd-field="body" data-autogrow aria-label="사업 기록" maxlength="${NM.RECORD_BODY_MAX}" autocomplete="off"${inv('body')}${dis}>${esc(d.body || '')}</textarea>`
+      + `<textarea rows="1" class="wl-f-body" data-bd-field="body" data-autogrow data-enter-field="break" aria-label="사업 기록" maxlength="${NM.RECORD_BODY_MAX}" autocomplete="off"${inv('body')}${dis}>${esc(d.body || '')}</textarea>`
       + `<span class="row-act wl-btns btn-row"><button type="button" class="row-act wl-btn" data-bd-cancel${dis}>취소</button><button type="button" class="row-act wl-btn is-main" data-bd-save${dis}>저장</button></span></div>`;
   };
   const groupHtml = g => {
@@ -233,7 +234,7 @@ export function createBizDetailBox({rt = window.KPTURuntime, kinds = false, onRe
   el.addEventListener('change', e => { const t = e.target; if (!t.matches?.('[data-bd-field]')) return; ctl.draft = {...(ctl.draft || {}), [t.dataset.bdField]: t.value}; });
   el.addEventListener('keydown', e => {
     if (!e.target.matches?.('[data-bd-field]')) return;
-    if (e.key === 'Enter' && !e.isComposing && e.target.tagName === 'TEXTAREA') { e.preventDefault(); void save(); }
+    if (windowSaveKey(e)) { e.preventDefault(); void save(); }
     else if (e.key === 'Escape' && ctl.editing) { e.preventDefault(); e.stopPropagation(); cancel(); }
   });
   el.addEventListener('click', e => {

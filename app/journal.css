@@ -302,6 +302,8 @@
 #appView #homeView :is(.journal-hwpx,.journal-weekly) :is(button.mini:not(.journal-hwpx-grip),button.primary,button.secondary){ position:relative; box-sizing:border-box; display:inline-flex; align-items:center; justify-content:center;
   height:var(--ds-compact-height); min-height:var(--ds-compact-height); margin-top:0; margin-bottom:0; padding:0 var(--ds-compact-pad-x); font-size:var(--ds-compact-text); font-weight:var(--ds-weight-medium); line-height:1; white-space:nowrap; }
 #appView #homeView :is(.journal-hwpx,.journal-weekly) :is(button.mini:not(.journal-hwpx-grip),button.primary,button.secondary)::after{ content:""; position:absolute; inset:auto; left:0; right:0; top:calc(50% - var(--kptu-touch-target,44px) / 2); height:var(--kptu-touch-target,44px); }
+/* 저장 못 함의 [다시]는 누르는 칸 높이는 그대로 두고 줄 높이는 글자 줄과 같게(위 공용 단추 규칙 뒤에 둔다): 저장 못 함 ↔ 저장됨 때 맨 위 줄 높이가 바뀌어 아래 칸이 밀리지 않게. */
+#appView #homeView .journal-hwpx-draft button.mini[data-hwpx-draft-retry]{ margin-top:-8px; margin-bottom:-8px; }
 /* WEEKLY-막대한줄: 글자색 ink 는 채우지 않은 작은 버튼에만. 채운 버튼(.mini.primary — [확정하고 받기]·[저장])까지 덮으면 ui-standard.css 의 채운 글자색과
    선택자 무게가 같아 모양 파일을 붙인 순서로 승패가 갈린다(다른 메뉴를 먼저 열면 이 파일이 뒤에 붙어 채운 바탕에 어두운 글자). */
 #appView #homeView .journal-hwpx button.mini:not(.primary){ color:var(--kptu-ink); }
@@ -808,6 +810,7 @@
 #appView #homeView .weekly-file-text{ display:flex; flex-direction:column; flex:1 1 auto; min-width:0; }
 #appView #homeView .weekly-file-name{ font-size:var(--ds-text-row); font-weight:var(--ds-weight-medium); color:var(--kptu-ink); }
 #appView #homeView .weekly-file-sub{ overflow:hidden; font-size:var(--ds-text-meta); color:var(--kptu-muted); white-space:nowrap; text-overflow:ellipsis; }
+#appView #homeView .weekly-file-sub[data-kind="error"]{ color:var(--kptu-danger); }
 #appView #homeView .weekly-file-acts{ display:flex; align-items:center; gap:var(--ds-chip-row-gap); flex:none; margin-left:auto; }
 #appView #homeView .weekly-file-acts > [hidden]{ display:none; }
 /* 동작 글자는 이 화면 글자 네 단계의 작은 글자(--ds-text-meta) — 공용 row-act 기본 11px는 이 화면 단계 밖. 그림과 글자 사이는 칩 줄 간격. */

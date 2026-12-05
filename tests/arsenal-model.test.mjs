@@ -108,3 +108,27 @@ test('S47-63 예정 줄 중계: 있을 때만 글자, 끝난 경기·형식 틀�
   assert.equal(broadcastOf({...up, broadcast: 7}), '');
   assert.equal(broadcastOf({id: 'f', date: '2026-10-27', home: '아스날', away: 'A', homeScore: 1, awayScore: 0, broadcast: '쿠팡플레이'}), '');
 });
+
+// 영상 카드·사진 줄 규칙(mediaOf·photosOf)
+import {mediaOf, photosOf, MAX_PHOTOS} from '../app/arsenal-model.mjs';
+test('mediaOf: 유튜브 번호를 읽을 수 있는 링크만 영상으로, 한국 중계가 앞, 나머지는 글자 링크', () => {
+  const out = mediaOf({media: [
+    {label: 'EPL', url: 'https://www.youtube.com/watch?v=AAAAAAAAAAA'},
+    {label: '기사', url: 'https://example.test/a'},
+    {label: '쿠팡플레이', url: 'https://youtu.be/BBBBBBBBBBB'},
+    {label: '잘린 번호', url: 'https://www.youtube.com/watch?v=short'},
+    {label: '같은 영상', url: 'https://www.youtube.com/watch?v=AAAAAAAAAAA'},
+    {label: 'http', url: 'http://youtu.be/CCCCCCCCCCC'}
+  ]});
+  assert.deepEqual(out.videos.map(v => v.label), ['쿠팡플레이', 'EPL']);
+  assert.deepEqual(out.rest.map(v => v.label), ['기사', '잘린 번호']);
+  assert.deepEqual(mediaOf({}), {videos: [], rest: []});
+});
+test('photosOf: https 주소만, 중복 없이, 최대 16장, 글자는 잘라 둔다', () => {
+  const many = Array.from({length: 30}, (_, i) => ({url: `https://img.example.test/${i}.jpg`, label: 'x'.repeat(200), link: 'javascript:alert(1)'}));
+  const out = photosOf({photos: [{url: 'http://a.test/x.jpg'}, {url: 'not a url'}, ...many, many[0]]});
+  assert.equal(out.length, MAX_PHOTOS);
+  assert.equal(out[0].label.length, 80);
+  assert.equal(out[0].link, '');
+  assert.deepEqual(photosOf({}), []);
+});
