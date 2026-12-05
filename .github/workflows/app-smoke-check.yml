@@ -178,6 +178,7 @@ on:
       - 'tests/ed-now-text.test.mjs'
       - 'tests/ed-photo-row-file.test.mjs'
       - 'tests/ed-blocks-model.test.mjs'
+      - 'tests/ed-block-menu-kind.test.mjs'
       - 'tests/note-subnote-model.test.mjs'
       - 'tests/note-subnote-wiring.test.mjs'
       - 'tests/ed-photo-width.test.mjs'
@@ -525,6 +526,7 @@ on:
       - 'tests/ed-now-text.test.mjs'
       - 'tests/ed-photo-row-file.test.mjs'
       - 'tests/ed-blocks-model.test.mjs'
+      - 'tests/ed-block-menu-kind.test.mjs'
       - 'tests/note-subnote-model.test.mjs'
       - 'tests/note-subnote-wiring.test.mjs'
       - 'tests/ed-photo-width.test.mjs'
@@ -1178,7 +1180,7 @@ jobs:
         run: node --test tests/markdown-view.test.mjs tests/md-telegram.test.mjs tests/html-frame.test.mjs tests/note-markdown.test.mjs tests/basket-notes-data.test.mjs tests/number-shape.test.mjs
 
       - name: Unified editor pin, saved form and text export unit tests (ED-통합편집기)
-        run: node --test tests/ed-editor.test.mjs tests/ed-now-text.test.mjs tests/ed-window.test.mjs tests/update-window.test.mjs tests/record-doc.test.mjs tests/note-doc.test.mjs tests/ed-photo-row-file.test.mjs tests/ed-blocks-model.test.mjs tests/ed-photo-width.test.mjs tests/ed-photo-row-fit.test.mjs tests/note-pending-media.test.mjs tests/note-import-model.test.mjs tests/note-link-import-model.test.mjs tests/ed-image-link.test.mjs
+        run: node --test tests/ed-editor.test.mjs tests/ed-now-text.test.mjs tests/ed-window.test.mjs tests/update-window.test.mjs tests/record-doc.test.mjs tests/note-doc.test.mjs tests/ed-photo-row-file.test.mjs tests/ed-blocks-model.test.mjs tests/ed-block-menu-kind.test.mjs tests/ed-photo-width.test.mjs tests/ed-photo-row-fit.test.mjs tests/note-pending-media.test.mjs tests/note-import-model.test.mjs tests/note-link-import-model.test.mjs tests/ed-image-link.test.mjs
 
       - name: Note evernote-style model unit tests (S69-97 NOTE-알림·서식)
         run: node --test tests/note-evernote-model.test.mjs
