@@ -26,7 +26,8 @@ const prerequisites=`
   create function auth.jwt() returns jsonb language sql stable
     as $$ select coalesce(nullif(current_setting('request.jwt.claims', true), ''), '{}')::jsonb $$;
   revoke usage on schema private from service_role;
-  alter table public.app_profiles add column view_prefs jsonb;`;
+  create table public.app_profiles(user_id uuid primary key,display_name text,view_prefs jsonb,created_at timestamptz default now(),updated_at timestamptz default now());
+  insert into public.app_profiles(user_id,display_name) values ('${OWNER}','소유자'),('${STRANGER}','남');`;
 
 test('note boards folders db: plan, dry-run, apply, copy of old list, owner-only, folder tree, 100 boards, rollback',{timeout:300000},async t=>{
  const directory=await mkdtemp(join(tmpdir(),'note-boards-folders-pg-')),sock=createServer();await new Promise(r=>sock.listen(0,'127.0.0.1',r));const port=sock.address().port;await new Promise(r=>sock.close(r));
