@@ -341,9 +341,47 @@ jobs:
             return 1
           }
 
-          # S68-01: bokdoong.com / and /work/app/** show the moved notice (its own title). The old phone app sign-in return page
+          # BLOG ②-b: bokdoong.com/ answers the one static blog page (200, noindex); check the page marks, not a status for /post/<key> (that is the same file, 200).
+          check_blog_page() {
+            local url="$1"
+            local body=""
+            local code=""
+
+            for attempt in {1..20}; do
+              body="$(mktemp)"
+              code="$(curl \
+                --silent \
+                --show-error \
+                --max-redirs 0 \
+                --connect-timeout 10 \
+                --max-time 30 \
+                --header "Accept: text/html" \
+                --header "User-Agent: $USER_AGENT" \
+                --output "$body" \
+                --write-out '%{http_code}' \
+                "$url" || true)"
+              if [[ "$code" == "200" ]] \
+                && grep -qF '<title>블로그</title>' "$body" \
+                && grep -qF 'id="blMain"' "$body" \
+                && grep -qF '<script type="module" src="./blog.js"></script>' "$body" \
+                && ! grep -qF 'workonplus.com/work/app/' "$body"; then
+                rm -f "$body"
+                echo "OK  $url -> blog page"
+                return 0
+              fi
+              rm -f "$body"
+              echo "WAIT ($attempt/20, HTTP $code)  $url"
+              sleep 5
+            done
+
+            echo "FAIL  $url (last HTTP $code, expected the blog page)"
+            return 1
+          }
+
+          # S68-01: bokdoong.com /work/app/** show the moved notice (its own title). The old phone app sign-in return page
           # stays served; registered return pages and the phone app calendar return go to the same address on workonplus.com.
-          check_moved_notice 'https://bokdoong.com/' 'https://workonplus.com/work/app/' '주소가 workonplus.com으로 바뀌었어요'
+          # BLOG ②-b: plain bokdoong.com/ is the blog page (200, the static blog/index.html); only /?query and /work/app/** are the notice.
+          check_blog_page 'https://bokdoong.com/'
           check_moved_notice 'https://bokdoong.com/work/app/?view=calendar' 'https://workonplus.com/work/app/?view=calendar' '주소가 workonplus.com으로 바뀌었어요'
           check_redirect 'https://bokdoong.com/work/app/onedrive-return.html?probe=1' 'https://workonplus.com/work/app/onedrive-return.html?probe=1'
           check_redirect 'https://bokdoong.com/work/app/?view=calendar&google=error&native=android' 'https://workonplus.com/work/app/?view=calendar&google=error&native=android'

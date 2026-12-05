@@ -119,7 +119,8 @@
 
 | 호스트·경로 | 지금 응답 |
 | --- | --- |
-| `bokdoong.com/`, `/work/app`, `/work/app/**` | 이전 안내 한 장(S68-01 `movedNotice`, 200·noindex, 버튼 → 같은 경로의 `workonplus.com`) |
+| `bokdoong.com/`(쿼리 없음) | 블로그 화면(BLOG ②-b, 200·noindex) |
+| `bokdoong.com/?…`, `/work/app`, `/work/app/**` | 이전 안내 한 장(S68-01 `movedNotice`, 200·noindex, 버튼 → 같은 경로의 `workonplus.com`) |
 | `bokdoong.com/work/app/native-callback.html`·`origin-redirect.js`·`native-auth-bridge.js` | Pages에서 그대로(옛 폰 앱 0.5.16 이하 로그인 복귀, `BOKDOONG_KEPT`) |
 | `bokdoong.com/work/app/icons/**` | Pages에서 그대로(공유 화면 미리보기 그림, `BOKDOONG_KEPT_PREFIXES`) |
 | `bokdoong.com/work/app/onedrive-return.html`, `/work/app/oauth-consent/**` | `workonplus.com` 같은 경로·쿼리로 302(`BOKDOONG_FORWARD`) |
