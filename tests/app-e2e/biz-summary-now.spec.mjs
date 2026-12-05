@@ -132,6 +132,9 @@ for(const [kind,width,touch] of [['PC 마우스',1280,false],['폰 터치',412,t
     const s=state();
     const {box,db}=await open(page,s,width);
     const task=rowOf(box,TASK),empty=rowOf(box,EMPTY);
+    // 처음 채우기(서버 쓰기 한 번)가 끝나 표가 다시 그려진 뒤에 누른다 — 그 전에 누르면 누른 칸이 새 표로 바뀌며 사라진다.
+    await expect(task.locator('.biz-hand-line')).toHaveText(['- 합성 지난 상황']);
+    await expect.poll(()=>db.fills.length).toBe(1);
     // 칸 안 글 줄(없으면 '—' 표시·담당 글)을 누른다 — 칸 아래 '이번 주 기록 n' 단추를 잘못 누르지 않게.
     const press=async cell=>{const inner=cell.locator('.biz-hand-line, .biz-now-empty, [data-bp-box="owner"]').first(),hit=(await inner.count())?inner:cell;await hit.scrollIntoViewIfNeeded();if(touch)await hit.tap();else await hit.click()};
     await press(task.locator('[data-bp-cell="progress"]'));
