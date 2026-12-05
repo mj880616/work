@@ -72,6 +72,14 @@ test('양식 날짜 칸 읽기와 가운데 칸 나누기', () => {
   assert.deepEqual(splitWhat('행사'), {time:'', what:'행사', place:''});
 });
 
+test('글자 수 안내는 칸 이름마다 알맞은 조사로 나온다(괄호 조사 없음)', () => {
+  const message = input => { try { cleanItem({day:'2026-10-28', what:'x', ...input}, {id:'a'}); } catch (e) { return e.message; } return ''; };
+  assert.equal(message({what:'가'.repeat(201)}), '내용은 200자까지 쓸 수 있어요.');
+  assert.equal(message({time:'1'.repeat(41)}), '시간은 40자까지 쓸 수 있어요.');
+  assert.equal(message({place:'가'.repeat(101)}), '장소는 100자까지 쓸 수 있어요.');
+  assert.equal(message({who:'가'.repeat(201)}), '참석 요청은 200자까지 쓸 수 있어요.');
+  for (const key of ['time', 'what', 'place', 'who']) assert.doesNotMatch(message({[key]:'가'.repeat(300)}), /\(는\)|\(은\)/);
+});
 test('줄 규칙: 날짜·내용 필수, 끝 날짜는 시작 뒤, 한 줄 글·길이, 날짜·시간순 정렬, 같은 줄은 두 번 가져오지 않음', () => {
   assert.deepEqual(cleanItem({day:'2026-10-28', until:'2026-10-28', time:' 10:30 ', what:' 가상  행사 ', place:'', who:'가상 임원'}, {id:'a'}),
     {id:'a', day:'2026-10-28', time:'10:30', what:'가상 행사', place:'', who:'가상 임원'});

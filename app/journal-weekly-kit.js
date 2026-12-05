@@ -21,5 +21,5 @@ export {readOverlapRows, askPairs, reviveOverlaps} from './overlap-weekly-data.j
 export {weekCandidates, reviveEdges, WEEK_BACK_WEEKS} from './overlap-weekly.mjs';
 export {readMemory, changeMemory, withoutKey, withRestored} from './weekly-schedule-memory.js';
 export {readExecRequests, changeExecRequests, cleanItem, mergeCarried, isExecRecord, requestLine, splitWhat} from './weekly-exec-requests.js';
-export {serial, offerCellUndo} from './weekly-cell-edit.js'; // WEEKLY-표칸직접고치기: 표 칸 저장 순서·되돌리기 기록
+export {serial, offerCellUndo, carriedCellKey, cellIdOf} from './weekly-cell-edit.js'; // WEEKLY-표칸직접고치기: 표 칸 저장 순서·되돌리기 기록
 export {oneLine} from './auto-grow.js';

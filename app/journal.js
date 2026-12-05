@@ -658,7 +658,9 @@ function renderWeekly_({refreshBox = true, only = ''} = {}) {
   // ④-2: 내 양식이 있으면 그 아래 그 주 초안(weekly-own-draft.js) — 재료는 아래 바탕 있는 길과 같은 주 기록 모델에서.
   if (hwpx?.baseState?.(start) === 'none' && !weekRow()?.draft) { paintBlank(host, W.weeklySummary({start, ...reportLines(), materials, doneDays, kinds, memory})); return; }
   // 다시 그려도 초점이 있던 칸(id 가 있는 입력칸)은 그 칸으로 돌아간다 — 바탕을 여는 동안·저장 뒤 다시 그릴 때 2)·3) 표 입력 초점이 빠지지 않게.
-  const was = document.activeElement, keep = was && was.id && host.contains(was) && /^(INPUT|TEXTAREA|SELECT)$/.test(was.tagName) ? {id:was.id, at:[was.selectionStart, was.selectionEnd]} : null;
+  // 칸을 떠나며 다른 칸으로 옮겨 가는 중이면(공용 칸 부품 carry) 그 칸으로 — 저장 때문에 표를 다시 그려도 한 번 누른 칸이 바로 열린다.
+  const going = W.carriedCellKey?.(), was = document.activeElement;
+  const keep = going ? {id:W.cellIdOf(going), at:[null, null]} : was && was.id && host.contains(was) && /^(INPUT|TEXTAREA|SELECT)$/.test(was.tagName) ? {id:was.id, at:[was.selectionStart, was.selectionEnd]} : null;
   const restoreKeep = () => { if (keep && (document.activeElement === document.body || !document.activeElement)) { const back = document.getElementById(keep.id); if (back && !back.disabled) { back.focus({preventScroll:true}); try { if (keep.at[0] != null) back.setSelectionRange(keep.at[0], keep.at[1]); } catch { /* 글 칸이 아님 */ } } } };
   // Keep which 원문 folds are open and the text being typed across redraws (a read landing must not lose them).
   // (a fold not drawn right now — its summary is being read again — keeps its last state.)
@@ -1662,12 +1664,16 @@ root.addEventListener('keydown', event => {
   }
 });
 // WEEKLY-표칸직접고치기: 1) 임원 배정 요청 표 칸(날짜·시간/내용/장소·참석 요청)이 바뀌면(칸을 떠남·Enter) 그 칸만 저장한다. Enter·Esc 는 공용 칸 부품(weekly-cell-edit.js).
+// 글 칸은 칸을 떠나는 순간(focusout) 공용 칸 부품이 'wce-commit' 으로 알린다(어느 칸으로 가는지 알고 다시 그리려고). 날짜 칸은 바뀌면(change) 바로.
 root.addEventListener('change', event => {
   const t = event.target;
+  if (!t.matches?.('[data-journal-exec-field]') || t.dataset.wceCell !== undefined) return;
+  void commitExecCell(t.dataset.journalExecId, t.dataset.journalExecField, t.value, execWhere(t));
+});
+root.addEventListener('wce-commit', event => {
+  const t = event.target;
   if (!t.matches?.('[data-journal-exec-field]')) return;
-  const value = t.type === 'date' ? t.value : W.oneLine(t.value);
-  if (t.dataset.wceCell !== undefined && value === t.dataset.wceOrig) return;
-  void commitExecCell(t.dataset.journalExecId, t.dataset.journalExecField, value, execWhere(t));
+  void commitExecCell(t.dataset.journalExecId, t.dataset.journalExecField, event.detail.value, execWhere(t));
 });
 
 // WEEKLY-임원요청정리 ---- 1. 요청사항 › 1) 임원 배정 요청: rows saved with the week (weekly-exec-requests.js).

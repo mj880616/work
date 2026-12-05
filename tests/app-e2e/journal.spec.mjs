@@ -5684,3 +5684,61 @@ for(const width of [412,1280])test(`[주간 정리] 1) 임원 배정 요청 아�
  await expect(fileSub(page)).toBeVisible();
  expect(f.errors.filter(e=>!/404/.test(e))).toEqual([]);
 });
+
+// WEEKLY-표칸이어쓰기: 칸 A 를 고치다 칸 B 를 한 번만 눌러도 B 가 바로 열린다(A 는 저장). 칸 끝에서 다음 칸으로 이어 쓰는 흐름 — 1) 요청사항 표.
+for(const width of [390,1280])test(`[주간 정리] 1) 요청사항 표: 칸 A 를 고치다 칸 B 를 한 번 누르면 A 는 저장되고 B 가 바로 열린다 ${width}`,async({page})=>{
+ const f=await hwpxFixture(page,{width});
+ // 바탕(지난주 확정본) 열기는 표를 다 고친 뒤까지 붙잡아 둔다(열리면서 표를 다시 그려 쓰던 칸이 끊기지 않게).
+ let release;const gate=new Promise(r=>{release=r;});
+ await page.route(SB+'/functions/v1/document-actions',async r=>{if(r.request().method()!=='OPTIONS')await gate;return r.fallback();});
+ await openJournal(page,width);await openWeekly(page);
+ const ask=weekly(page,'ask'),draftCell=name=>ask.locator(`[data-journal-exec-id="new"][data-journal-exec-field="${name}"]`);
+ const rowCells=name=>ask.locator(`tbody tr[data-journal-exec-row]:not([data-journal-exec-draft]) [data-journal-exec-field="${name}"]`);
+ await ask.locator('[data-journal-exec-add]').click();
+ await draftCell('day').fill('2026-10-15');
+ await expect(ask.locator('[data-journal-exec-status]')).toHaveText('날짜와 내용을 쓰면 저장돼요.');
+ await draftCell('what').fill('가상 토론회');await draftCell('what').press('Enter');
+ await expect(ask.locator('[data-journal-exec-status]')).toHaveText('요청 줄을 더했어요.');
+ await expect(rowCells('what')).toHaveCount(1);
+ const who=rowCells('who').first(),what=rowCells('what').first();
+ await who.click();await who.fill('가상 임원 갑');
+ await what.click(); // 누름 한 번 — 앞 칸 저장 + 이 칸이 바로 열림
+ await expect(what).toBeFocused();
+ const id=await what.getAttribute('data-journal-exec-id'),saved=key=>f.exec.rows[0]?.items?.find(i=>i.id===id)?.[key];
+ await expect.poll(()=>saved('who')).toBe('가상 임원 갑');
+ await expect(what).toBeFocused(); // 저장 뒤 다시 그려도 열린 칸은 그대로
+ await what.press('End');await page.keyboard.type(' 2층');await who.click();
+ await expect(who).toBeFocused();
+ await expect.poll(()=>saved('what')).toBe('가상 토론회 2층');
+ await expect(who).toBeFocused();
+ release();
+ expect(f.errors).toEqual([]);
+});
+// 2) 주요 일정·3) 상집 논의 표도 같은 흐름: 칸 A 를 고치다 칸 B 를 한 번 누르면 B 가 바로 열린다.
+for(const width of [412,1440])test(`[주간 정리] 2) 주요 일정·3) 상집 논의 표: 칸 A 를 고치다 칸 B 를 한 번 누르면 B 가 바로 열린다 ${width}`,async({page})=>{
+ const f=await hwpxFixture(page,{width});
+ await openJournal(page,width);await openWeekly(page);await openDraft(page);
+ for(const [day,what] of [['2026-10-16','13:00 / 가상 회의'],['2026-10-17','14:00 / 가상 행사']]){
+  await hqBox(page).locator('[data-journal-hq-add]').click();
+  const draft=name=>hqBox(page).locator(`[data-journal-hq-draft] [data-journal-hq-field="${name}"]`);
+  await draft('day').fill(day);await draft('what').fill(what);await draft('what').press('Enter');
+  await expect(hqBox(page).locator('[data-journal-hq-draft]')).toHaveCount(0);
+ }
+ await expectVals(hqTexts(page),['13:00 / 가상 회의','14:00 / 가상 행사']);
+ const hqA=hqTexts(page).nth(0),hqB=hqTexts(page).nth(1);
+ await hqA.click();await hqA.fill('13:00 / 가상 회의 둘');
+ await hqB.click();
+ await expect(hqB).toBeFocused();
+ await expect.poll(()=>f.exec.rows.find(r=>r.week_start==='2026-10-05')?.draft?.hq?.[0]?.title).toBe('가상 회의 둘');
+ await expect(hqB).toBeFocused();
+ const d=discussBox(page),titles=d.locator('[data-journal-discuss-row] [data-journal-discuss-field="title"]'),notes=d.locator('[data-journal-discuss-row] [data-journal-discuss-field="note"]');
+ await d.locator('[data-journal-discuss-add]').click();
+ await d.locator('[data-journal-discuss-draft] [data-journal-discuss-field="title"]').fill('가상 안건 갑');await d.locator('[data-journal-discuss-draft] [data-journal-discuss-field="title"]').press('Enter');
+ await expectVals(titles,['가상 안건 갑']);
+ await titles.first().click();await titles.first().fill('가상 안건 갑 고침');
+ await notes.first().click();
+ await expect(notes.first()).toBeFocused();
+ await expect.poll(()=>f.exec.rows.find(r=>r.week_start==='2026-10-05')?.draft?.discuss?.[0]?.title).toBe('가상 안건 갑 고침');
+ await expect(notes.first()).toBeFocused();
+ expect(f.errors).toEqual([]);
+});
