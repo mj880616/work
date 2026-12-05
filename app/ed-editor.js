@@ -1854,6 +1854,24 @@ export async function createDocEditor({host, value = null, onChange = null, labe
       say('사진을 따로 놓았어요.');
       return true;
     }
+    if (dest.split) {
+      // 격자 줄 사이(폰): the row at split.pos is cut before its photo k, and this photo goes between the two parts (one undo step).
+      const row = st.doc.nodeAt(dest.split.pos), k = dest.split.k;
+      if (!row || row.type !== N.photo_row || k <= 0 || k >= row.childCount) return false;
+      const items = []; row.forEach(q => items.push(q));
+      const me = items.findIndex((_q, i) => dest.split.pos + 1 + offsetOf(row, i) === srcPos);
+      const cut = i => i !== me, A = items.slice(0, k).filter((_q, i) => cut(i)), B = items.slice(k).filter((_q, i) => cut(i + k));
+      const mk = list => list.length > 1 ? N.photo_row.create(null, list) : list;
+      const parts = [].concat(mk(A), src, mk(B));
+      const rowEnd = dest.split.pos + row.nodeSize, tr = st.tr;
+      let at;
+      if (me >= 0) { tr.replaceWith(dest.split.pos, rowEnd, parts); at = dest.split.pos + (A.length > 1 ? mk(A).nodeSize : A.length ? A[0].nodeSize : 0); }
+      else { tr.delete(srcPos, srcEnd); const from = tr.mapping.map(dest.split.pos); tr.replaceWith(from, from + row.nodeSize, parts); at = from + (A.length > 1 ? mk(A).nodeSize : A[0].nodeSize); }
+      try { tr.setSelection(pm.NodeSelection.create(tr.doc, at)); } catch { /* keep the cursor */ }
+      view.dispatch(pm.closeHistory(tr).scrollIntoView());
+      say('사진을 줄 사이에 놓았어요.');
+      return true;
+    }
     const {pos, side} = dest.join, target = st.doc.nodeAt(pos);
     if (!target || target.type !== N.image || pos === srcPos) return false;
     if (rowFull(pos, srcPos)) { showNote(`한 줄에는 사진 ${PHOTO_ROW_MAX}장까지 놓을 수 있어요.`); return true; }

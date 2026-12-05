@@ -183,6 +183,35 @@ export function mountBlocks({pm, view, schema, root, box, bar = root, handles = 
     }
     return null;
   };
+  // 사진 격자 줄 사이(폰, NOTE-사진끌어붙이기): a row that wraps into several lines (a phone) is one block, so "above / below this photo" on a
+  // line inside it means between its lines. → {pos (the row), k (index of the first photo of the lower part), rect (the line gap)} when
+  // (x, y) is over a photo of such a row on the half that faces a neighbouring line, else null. One-line rows (a wide screen) never split.
+  const splitAt = (x, y, src) => {
+    for (const fig of view.dom.querySelectorAll('.ed-photo-row > .ed-photo')) {
+      if (fig === src.dom) continue;
+      const r = fig.getBoundingClientRect();
+      if (y < r.top || y > r.bottom || x < r.left - SIDE_PAD || x > r.right + SIDE_PAD) continue;
+      const row = fig.parentElement, figs = [...row.children].filter(c => c.classList.contains('ed-photo'));
+      const tops = figs.map(f => f.getBoundingClientRect().top), first = Math.min(...tops), lastTop = Math.max(...tops);
+      if (lastTop - first < 8) return null;
+      const i = figs.indexOf(fig), upper = y < r.top + r.height / 2;
+      let k = -1;
+      if (upper && tops[i] - first >= 8) { k = i; while (k > 0 && Math.abs(tops[k - 1] - tops[i]) < 8) k--; }
+      else if (!upper && lastTop - tops[i] >= 8) { k = i + 1; while (k < figs.length && Math.abs(tops[k] - tops[i]) < 8) k++; }
+      if (k <= 0 || k >= figs.length) return null;
+      let pos; try { pos = view.posAtDOM(row, 0) - 1; } catch { return null; }
+      if (view.state.doc.nodeAt(pos)?.type !== N.photo_row) { try { pos = view.posAtDOM(row, 0); } catch { return null; } }
+      const a = figs[k - 1].getBoundingClientRect(), b = figs[k].getBoundingClientRect();
+      return {pos, k, rect: {left: row.getBoundingClientRect().left, width: row.getBoundingClientRect().width, y: (a.bottom + b.top) / 2}};
+    }
+    return null;
+  };
+  const showSplitLine = sp => {
+    const host = box.getBoundingClientRect();
+    line.hidden = false; line.classList.remove('ed-drop-line-v');
+    line.style.top = `${Math.round(sp.rect.y - host.top - 1)}px`; line.style.height = '';
+    line.style.left = `${Math.round(sp.rect.left - host.left)}px`; line.style.width = `${Math.round(sp.rect.width)}px`;
+  };
   const showJoinLine = j => {
     const host = box.getBoundingClientRect(), r = j.rect;
     line.hidden = false; line.classList.add('ed-drop-line-v');
@@ -211,13 +240,15 @@ export function mountBlocks({pm, view, schema, root, box, bar = root, handles = 
     const gdom = photo ? photo.dom : block;
     const aim = () => {
       const j = photo ? joinAt(lastX, lastY, photo) : null;
-      delete line.dataset.edJoin;
+      delete line.dataset.edJoin; delete line.dataset.edSplit;
       if (j) {
         line.dataset.edTo = '-1';
         if (j.full) { line.hidden = true; line.dataset.edFull = '1'; return; }
         delete line.dataset.edFull; line.dataset.edJoin = `${j.pos}:${j.side}`; showJoinLine(j); return;
       }
-      delete line.dataset.edFull;
+      delete line.dataset.edFull; delete line.dataset.edSplit;
+      const sp = photo ? splitAt(lastX, lastY, photo) : null;
+      if (sp) { line.dataset.edTo = '-1'; line.dataset.edSplit = `${sp.pos}:${sp.k}`; showSplitLine(sp); return; }
       const {to, list} = gapAtY(lastY); line.dataset.edTo = String(to); showLine(to, list);
     };
     const edge = createEdgeScroll({onScroll: () => { if (dragging) aim(); }});
@@ -239,9 +270,10 @@ export function mountBlocks({pm, view, schema, root, box, bar = root, handles = 
       move(mx, my) { if (done) return; lastX = mx; lastY = my; follow(); aim(); edge.update(lastX, lastY); },
       drop() {
         if (done) return;
-        const to = +(line.dataset.edTo ?? -1), join = line.dataset.edJoin, full = line.dataset.edFull;
-        finish(); delete line.dataset.edJoin; delete line.dataset.edFull;
-        if (photo && join) { const [pos, side] = join.split(':').map(Number); photoMove.move(photo.pos, {join: {pos, side}}); }
+        const to = +(line.dataset.edTo ?? -1), join = line.dataset.edJoin, full = line.dataset.edFull, split = line.dataset.edSplit;
+        finish(); delete line.dataset.edJoin; delete line.dataset.edFull; delete line.dataset.edSplit;
+        if (photo && split) { const [pos, k] = split.split(':').map(Number); photoMove.move(photo.pos, {split: {pos, k}}); }
+        else if (photo && join) { const [pos, side] = join.split(':').map(Number); photoMove.move(photo.pos, {join: {pos, side}}); }
         else if (photo && full) photoMove.move(photo.pos, {full: true});
         else if (photo && to >= 0) { if (!photoMove.move(photo.pos, {gap: to})) moveBlock(from, to); }
         else if (to >= 0) moveBlock(from, to);
