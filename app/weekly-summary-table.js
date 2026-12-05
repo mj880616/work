@@ -174,6 +174,8 @@ async function paint(){
     if(!state||run!==state.run)return;
     if(tree===false){state.view=null;state.dirty=true;state.done={run,from,now:'error'};paper.innerHTML=`<p class="journal-muted">${esc(word('사업영역 목록을 불러오지 못했어요.'))}</p>`;box.dataset.bpReady='';return}
     if(!tree){state.view=null;state.dirty=true;return}
+    // 양식 묶음(1열 '기본사업' 같은 양식 첫 칸)이 올 때까지 표 구조를 그리지 않는다 — 묶음 없이 먼저 그리면 한 단계씩 밀린 모양이 보였다가 묶음이 오면 바뀐다. 오면(journal.js 가 다시 부름) 한 번에 그린다.
+    if(waitingGroups()){state.view=null;state.dirty=true;return}
     const places={projects:tree};
     // 늘 빼는 회의 종류·'빼기' 단어(내 프로필 목록, 못 읽으면 아무것도 빼지 않음 — reportsMeeting). 주간 정리와 같은 한 곳.
     const read=await kinds.readKinds().catch(()=>({status:'unknown'}));
@@ -510,6 +512,7 @@ async function clearCell(kind,row,anchor){
   say('');
   notify('칸을 비웠어요.',{label:'비운 글',undo:async()=>{if(state?.now)await writeBodies(before.map(x=>as(x,x.text)),{close:false})}});
 }
+function waitingGroups(){return !!(compact&&state&&typeof state.groupsPending==='function'&&state.groupsPending())}
 function groupsNow(){const g=state?.groups?.();return state?.now&&g instanceof Map&&g.size?g:null}
 const ownRow=area=>area.rows.find(r=>!r.task)||{task:null,items:[]};
 function groupedHtml(placed,records){
@@ -590,7 +593,7 @@ self.fileRows=week=>{
 // el = 사업 보고 화면의 늘 펼친 칸 #bizWeekBox. week = 위 주 고르기의 주(월요일 날짜). 화면이 다시 그려질 때마다 불린다.
 // fold = 사업 보고가 여러 주(전체 기간·정한 기간)를 보는 중 → 접힌 한 줄로 시작(BIZ-주간표이번주 ⑥). 홈 작은 상자는 늘 펼침.
 // auto = 사업 보고 하나를 직접 열어 보는 중 → 접힘(BIZ-주간보고접기). visit = 화면에 들어온 횟수(바뀌면 손으로 고른 접힘을 잊음).
-self.mount=(el,{meetings,week,tree=null,groups=null,layout=null,onLayout=null,fold=false,auto=false,visit=0,onFold=null,areas=null,nav=''})=>{
+self.mount=(el,{meetings,week,tree=null,groups=null,groupsPending=null,layout=null,onLayout=null,fold=false,auto=false,visit=0,onFold=null,areas=null,nav=''})=>{
   // BIZ-빈표잠깐보임다시: 사업영역 수를 모르면(null) 아무것도 그리지 않는다 — 표 모양은 사업영역이 있다고 확인된 뒤에만(화면도 그동안 칸을 보이지 않음).
   if(!compact&&typeof areas==='function'&&areas()==null)return;
   ensureBox(el);
@@ -612,12 +615,12 @@ self.mount=(el,{meetings,week,tree=null,groups=null,layout=null,onLayout=null,fo
   if(state.visit!==visit||state.auto!==autoNow){state.visit=visit;state.hand=null}
   state.fold=foldNow;state.auto=autoNow;state.onFold=onFold;state.nav=compact?'':nav;
   // ② 묶음(양식 자리)이 바뀌면 다시 읽지 않고 표만 다시 그린다(쓰는 칸이 있으면 그대로).
-  state.groups=groups;state.layout=compact?layout:null;state.onLayout=compact?onLayout:null;const gk=groupKey(groups)+layoutKey(state.layout);const regroup=state.groupKey!==gk;state.groupKey=gk;
+  state.groups=groups;state.groupsPending=compact?groupsPending:null;state.layout=compact?layout:null;state.onLayout=compact?onLayout:null;const gk=groupKey(groups)+layoutKey(state.layout)+(waitingGroups()?'|wait':'');const regroup=state.groupKey!==gk;state.groupKey=gk;
   if(!first){
     // 같은 주이고 사업 보고 자료(화면이 읽어 둔 배열)도 그대로면 이미 그린 것을 다시 읽지 않는다(화면이 다시 그려질 때마다·[+] 창을 열 때마다 서버를 부르지 않게).
     const same=state.from===from&&state.seen===meetings()&&!!state.view&&!state.stale&&!state.dirty&&(!tree||state.treeSeen===tree());
     state.meetings=meetings;state.tree=tree;
-    if(same||(state.editing&&state.from===from)){applyFold(state.from);if(same&&regroup&&!state.editing)renderPaper();return} // 쓰는 칸이 있으면 같은 주에서는 다시 그리지 않는다(쓰던 글 보호)
+    if(same||(state.editing&&state.from===from)){applyFold(state.from);if(same&&regroup&&!state.editing&&!waitingGroups())renderPaper();return} // 쓰는 칸이 있으면 같은 주에서는 다시 그리지 않는다(쓰던 글 보호)
     state.from=from;state.to=shiftDays(from,6);
   }
   state.seen=meetings();state.stale=false;state.treeSeen=tree?tree():null;
@@ -643,5 +646,5 @@ export function mountWeekSummary(el,{meetings,week,fold=false,auto=false,visit=0
 export function createBizSummaryBox(){
   const el=document.createElement('div');el.className='biz-week-box biz-week-compact';el.dataset.bizSummaryBox='';
   const inst=createBizSummary({compact:true});
-  return {el,update:({meetings,week,tree,groups=null,layout=null,onLayout=null})=>inst.mount(el,{meetings,week,tree,groups,layout,onLayout}),fileRows:week=>inst.fileRows(week)};
+  return {el,update:({meetings,week,tree,groups=null,groupsPending=null,layout=null,onLayout=null})=>inst.mount(el,{meetings,week,tree,groups,groupsPending,layout,onLayout}),fileRows:week=>inst.fileRows(week)};
 }

@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="/app/theme-tokens.css">
+<link rel="stylesheet" href="/app/base-ui.css">
+<link rel="stylesheet" href="/app/ed-doc.css">
+<link rel="stylesheet" href="/app/ui-standard.css">
+<link rel="stylesheet" href="/app/small-form-modal.css">
+<link rel="stylesheet" href="/app/note-image-crop.css">
+<title>NOTE-사진자르기 시험 틀</title>
+<style>body{margin:0;background:var(--kptu-surface)} #host{height:100vh;display:flex;flex-direction:column} #out{display:none}</style>
+</head>
+<body>
+<script src="/app/mobile-modal-history.js"></script>
+<script src="/app/accessibility-dialog.js"></script>
+<div id="host"></div>
+<div id="out"></div>
+<script type="module">
+// NOTE-사진자르기 시험 틀(가짜 서버 없이 편집기 + 노트 사진 길의 대역). 합성 그림만.
+// 원본 사진: 640×480, 네 칸 색(왼위 빨강·오른위 초록·왼아래 파랑·오른아래 노랑). ?exif=6 이면 JPEG에 EXIF 회전(6)과 위치 표식을 넣어 480×640으로 보이게 한다.
+// window.cropMode: ok | fail | hang (올리기), window.cropLoad: ok | fail | hang (사진 불러오기). window.cropAdds: 올라온 파일의 {name, type, size, exif, w, h, px:[네 칸 색]}.
+import {createDocEditor} from '/app/ed-editor.js';
+import {renderDoc} from '/app/ed-render.mjs';
+const params = new URLSearchParams(location.search);
+window.cropMode = 'ok'; window.cropLoad = 'ok'; window.cropAdds = []; window.changes = 0;
+const COLORS = ['#e22', '#2b2', '#22e', '#ee2'];
+const makeCanvas = () => { const c = document.createElement('canvas'); c.width = 640; c.height = 480; const g = c.getContext('2d');
+  [[0, 0], [320, 0], [0, 240], [320, 240]].forEach(([x, y], i) => { g.fillStyle = COLORS[i]; g.fillRect(x, y, 320, 240); }); return c; };
+const blobOf = (c, type) => new Promise(r => c.toBlob(r, type, 0.95));
+async function original() {
+  const c = makeCanvas();
+  if (params.get('exif') !== '6') return blobOf(c, 'image/png');
+  const jpeg = new Uint8Array(await (await blobOf(c, 'image/jpeg')).arrayBuffer());
+  // APP1 Exif: 리틀엔디언 TIFF, 항목 1개(방향 = 6) + 'GPSMARK' 글자(위치 표식 대역)
+  const tiff = [0x49, 0x49, 0x2a, 0, 8, 0, 0, 0, 1, 0, 0x12, 1, 3, 0, 1, 0, 0, 0, 6, 0, 0, 0, 0, 0, 0, 0, ...new TextEncoder().encode('GPSMARK')];
+  const body = [0x45, 0x78, 0x69, 0x66, 0, 0, ...tiff], len = body.length + 2;
+  return new Blob([jpeg.slice(0, 2), new Uint8Array([0xff, 0xe1, len >> 8, len & 255, ...body]), jpeg.slice(2)], {type: 'image/jpeg'});
+}
+const files = new Map(); // src → object URL
+const origBlob = await original();
+files.set('drive:orig', URL.createObjectURL(origBlob));
+let n = 0;
+async function sample(file) {
+  const bmp = await createImageBitmap(file, {imageOrientation: 'from-image'});
+  const c = document.createElement('canvas'); c.width = bmp.width; c.height = bmp.height; const g = c.getContext('2d'); g.drawImage(bmp, 0, 0);
+  const at = (fx, fy) => [...g.getImageData(Math.floor((bmp.width - 1) * fx), Math.floor((bmp.height - 1) * fy), 1, 1).data.slice(0, 3)];
+  return {w: bmp.width, h: bmp.height, px: [at(0.05, 0.05), at(0.95, 0.05), at(0.05, 0.95), at(0.95, 0.95)]};
+}
+const photos = {max: 40, crop: params.get('nocrop') !== '1',
+  async url(src) {
+    if (window.cropLoad === 'hang') return new Promise(() => {});
+    if (window.cropLoad === 'fail') return null;
+    return files.get(src) || null;
+  },
+  async add(file) {
+    if (window.cropMode === 'hang') { window.cropHanging = true; return new Promise(() => {}); }
+    if (window.cropMode === 'fail') throw new Error('사진을 올리지 못했어요. 잠시 뒤 다시 눌러 주세요.');
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    const text = new TextDecoder('latin1').decode(bytes);
+    const info = await sample(file);
+    window.cropAdds.push({name: file.name, type: file.type, size: file.size, exif: text.includes('Exif') || text.includes('GPSMARK'), jpeg: bytes[0] === 0xff && bytes[1] === 0xd8, ...info});
+    const src = `drive:crop${++n}`; files.set(src, URL.createObjectURL(file)); return {src};
+  }};
+const blocks = {on: true, onToggle: () => {}};
+const start = params.get('doc');
+window.ed = await createDocEditor({host: document.getElementById('host'), value: start ? JSON.parse(start) : null, label: '본문', photos, blocks, slash: true, onChange: () => { window.changes++; }});
+window.renderOut = () => { const out = document.getElementById('out'); out.textContent = ''; out.append(renderDoc(window.ed.getValue())); out.style.display = 'block'; return out.innerHTML; };
+document.body.dataset.ready = '1';
+</script>
+</body>
+</html>

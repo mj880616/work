@@ -4,6 +4,7 @@ import { viewPrefs } from './view-prefs.js';
 // SEC-기능PIN잠금 노트 폴더(S67-14): 잠근 폴더(하위 폴더 포함)의 노트는 줄·포스트잇·태그·메모·검색 결과에서 제목·내용 대신 '잠김'. 판정은 feature-lock.js 한 곳.
 import * as pinLock from './feature-lock.js';
 import { followPane } from './follow-pane.js';
+import { bindNoteHeadPeek } from './note-head-peek.js'; // NOTE-머리줄잠깐: 폰 읽기 화면 머리 줄은 위로 밀 때만 보임
 import { mountSplitResize } from './split-resize.js';
 import { treeIconHtml, iconSvg } from './tree-icons.js';
 import { mountColResize, gripHtml } from './col-resize.js';
@@ -1546,11 +1547,12 @@ export function mountNotes(host, {esc, rt = window.KPTURuntime, onOpenChange = (
     // NOTE-배율자리(S61-45): 폰 폭은 글 크기 아이콘 한 칸, 누르면 아래로 펼침(제목 자리 확보). 폴드 펼침·PC는 묶음 그대로.
     zoomBox?.destroy(); zoomBox = zoomFoldControl();
     detail.querySelector('[data-note-head-main]').prepend(zoomBox.node);
+    peek?.destroy(); peek = bindNoteHeadPeek(detail.querySelector('.basket-detail-head'));
     // NOTE-글폭(S61-21): 글 줄 기본 폭 한 줄 약 40자 + 글 오른쪽 끝 손잡이(폭은 서버, 일기·쓰기 창과 같은 값). 손잡이는 다시 그려지는 글 칸 밖(읽기 칸)에 둔다.
     lineGrip?.destroy(); lineGrip = mountLineWidth({host:detail.querySelector('[data-note-read]'), target:detail.querySelector('[data-basket-read-text]')});
     paintZoom();
   }
-  let zoomBox = null, lineGrip = null;
+  let zoomBox = null, lineGrip = null, peek = null;
   const paintZoom = () => { detail.style.setProperty('--note-zoom', String(zoomScale())); lineGrip?.place(); };
   window.addEventListener(NOTE_ZOOM_EVENT, paintZoom);
   // 잠금이 풀리거나 다시 잠기면 목록을 다시 그린다. 열린 노트가 다시 잠긴 폴더에 있으면 닫는다(그 자리에 자료를 남기지 않음).

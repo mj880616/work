@@ -144,6 +144,7 @@ export function notePhotos({getNote, upload, rt = window.KPTURuntime}) {
   return {
     max: 20,
     scan: true,
+    crop: true, // NOTE-사진자르기: 블록 메뉴 [자르기](노트 사진만)
     async add(file) {
       const note = getNote();
       if (!note?.id) throw new Error('사진은 노트를 한 번 저장한 뒤 넣을 수 있어요.');

@@ -5742,3 +5742,32 @@ for(const width of [412,1440])test(`[주간 정리] 2) 주요 일정·3) 상집 
  await expect(notes.first()).toBeFocused();
  expect(f.errors).toEqual([]);
 });
+// WEEKLY-요약표처음부터묶음: 주간 보고 요약표는 양식(묶음 첫 칸) 읽기가 늦어도 '한 단계 밀린 모양'(묶음 없는 표)을 한 번도 그리지 않고, 묶음이 오면 처음부터 묶음 표로만 그린다.
+// 가짜 서버가 양식 읽기를 일부러 늦게 준다. 표가 바뀔 때마다 그 모양(묶음 표인지·첫 칸 글자)을 기록해 틀린 모양이 한 번도 없었는지 본다. 이름·글은 합성 값.
+for(const width of [412,884,1280])test(`[주간 정리] 2. 1) 요약표는 양식이 늦게 와도 묶음 없는 밀린 모양을 그리지 않는다 ${width}`,async({page})=>{
+ await page.addInitScript(()=>{
+  window.__shapes=[];
+  const snap=()=>{const t=document.querySelector('#journalRoot [data-weekly-flow-cells="summary"] [data-biz-summary-box] table.biz-sum-table');if(!t)return;
+   const k=JSON.stringify([t.hasAttribute('data-bp-grouped'),[...t.querySelectorAll('tbody th')].map(x=>x.textContent.trim())]);if(window.__shapes.at(-1)!==k)window.__shapes.push(k)};
+  new MutationObserver(snap).observe(document,{subtree:true,childList:true,characterData:true});
+ });
+ const team={summary:[{area:['가상 묶음'],rows:[{task:['사업영역 가'],progress:['- 지난 글'],owner:['가상 담당']},{task:['남의 칸'],progress:['- 남의 글'],owner:['다른 담당']}]}]};
+ const f=await weekLinesFixture(page,{width,hwpx:true,team});
+ await page.route(u=>u.origin===SB&&u.pathname==='/rest/v1/app_report_line_marks',r=>r.request().method()==='GET'?r.fulfill({json:[]}):r.fulfill({status:405,json:{}}));
+ await page.route(u=>u.origin===SB&&u.pathname==='/rest/v1/app_report_snapshots',r=>r.request().method()==='GET'?r.fulfill({json:[]}):r.fulfill({status:405,json:{}}));
+ const now=(id,space,week,body)=>({id,workspace_id:'w',space_id:space,week_start:week,body,owner_text:'',updated_at:'2026-11-10T00:00:00Z'});
+ await installBusinessNowServer(page,{now:[now('n1','wa1','2026-11-09','가상 가-1 상황'),now('n3','wb1','2026-11-16','가상 나-1 상황')]});
+ const slow=async r=>{await new Promise(x=>setTimeout(x,1500));await r.fallback()};
+ await page.route(u=>u.origin===SB&&u.pathname==='/rest/v1/app_documents'&&new URL(u).searchParams.has('category'),slow);
+ await page.route(SB+'/functions/v1/document-actions',slow);
+ await openJournal(page,width);await openWeekly(page);
+ for(let i=0;i<6;i++)await page.locator('#journalRoot [data-journal-next]').click();
+ const box=page.locator('#journalRoot [data-weekly-flow-cells="summary"] [data-biz-summary-box]');
+ await expect(box.locator('table[data-bp-grouped]')).toBeVisible({timeout:20000});
+ await expect(box.locator('table[data-bp-grouped] tbody th')).toHaveText(['가상 묶음','사업영역 나']);
+ await page.waitForTimeout(800);
+ const shapes=(await page.evaluate(()=>window.__shapes)).map(x=>JSON.parse(x));
+ expect(shapes.length).toBeGreaterThan(0);
+ expect(shapes.every(([grouped,heads])=>grouped&&heads[0]==='가상 묶음')).toBe(true);
+ expect(f.errors.filter(e=>!/400/.test(e))).toEqual([]);
+});

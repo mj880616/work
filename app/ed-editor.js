@@ -1059,7 +1059,8 @@ export async function createDocEditor({host, value = null, onChange = null, labe
           if (!photos || (node.type !== N.image && node.type !== N.photo_row)) return [];
           const c = chosenPhoto();
           if (!c) return [];
-          return c.row ? [{key: 'apart', text: '따로 놓기', run: apartPhoto}] : [{key: 'join', text: '옆 사진과 나란히', run: joinPhoto, disabled: !canJoin(view.state)}];
+          const crop = photos.crop && c.node.attrs.src ? [{key: 'crop', text: '자르기', run: cropPhoto}] : [];
+          return crop.concat(c.row ? [{key: 'apart', text: '따로 놓기', run: apartPhoto}] : [{key: 'join', text: '옆 사진과 나란히', run: joinPhoto, disabled: !canJoin(view.state)}]);
         }},
       photoMove: photos ? {move: movePhoto, full: rowFull} : null,
       changed: () => { syncBox(); syncBlocksButton(); }, onPhone: () => syncBlocksButton()});
@@ -1107,7 +1108,7 @@ export async function createDocEditor({host, value = null, onChange = null, labe
   function setAlign(align) {
     const st = view.state, tr = st.tr, v = ALIGN_NAMES.includes(align) ? align : null;
     for (const {node, pos} of textblocksInSelection(st)) if (node.type === N.paragraph || node.type === N.heading) tr.setNodeAttribute(pos, 'align', v);
-    if (st.selection instanceof pm.NodeSelection && st.selection.node.type === N.image) tr.setNodeAttribute(st.selection.from, 'align', v === 'center' ? 'center' : null);
+    if (st.selection instanceof pm.NodeSelection && st.selection.node.type === N.image) tr.setNodeAttribute(st.selection.from, 'align', align === 'left' || align === 'center' || align === 'right' ? align : null);
     if (tr.docChanged) view.dispatch(tr);
   }
   // A mark with a name (글자색·형광펜): replaces the same mark on the selection; '' removes it. With no selection the next
@@ -1494,6 +1495,8 @@ export async function createDocEditor({host, value = null, onChange = null, labe
   function photoView(node, getPos) {
     const dom = document.createElement('figure');
     dom.contentEditable = 'false';
+    // 사진 정렬: 값 없음은 옛 사진과 같은 가운데.
+    const applyAlign = () => { dom.classList.remove('ed-left', 'ed-center', 'ed-right'); dom.classList.add('ed-' + (node.attrs.align === 'left' || node.attrs.align === 'right' ? node.attrs.align : 'center')); };
     const applyWidth = () => {
       if (node.attrs.width) { dom.style.width = node.attrs.width + 'px'; dom.classList.add('ed-photo-sized'); }
       else { dom.style.removeProperty('width'); dom.classList.remove('ed-photo-sized'); }
@@ -1501,7 +1504,7 @@ export async function createDocEditor({host, value = null, onChange = null, labe
     const handle = photoResizeHandle(dom, getPos, () => node);
     const src = node.attrs.src;
     const place = text => {
-      dom.classList.add('ed-photo', 'is-place', 'ed-center'); dom.dataset.alt = node.attrs.alt;
+      dom.classList.add('ed-photo', 'is-place'); applyAlign(); dom.dataset.alt = node.attrs.alt;
       const mark = document.createElement('span'); mark.className = 'ed-photo-mark'; mark.textContent = text;
       dom.replaceChildren(mark);
       if (node.attrs.alt) { const cap = document.createElement('figcaption'); cap.className = 'ed-photo-cap'; cap.textContent = node.attrs.alt; dom.append(cap); }
@@ -1521,7 +1524,7 @@ export async function createDocEditor({host, value = null, onChange = null, labe
         const img = document.createElement('img');
         img.className = 'ed-photo-img'; img.alt = node.attrs.alt || ''; img.referrerPolicy = 'no-referrer'; img.decoding = 'async';
         img.addEventListener('error', fail, {once: true});
-        img.addEventListener('load', () => { if (!gone) { dom.classList.add('ed-photo', 'ed-center'); dom.classList.remove('is-place'); slotShown(dom); applyWidth(); dom.append(handle); } }, {once: true});
+        img.addEventListener('load', () => { if (!gone) { dom.classList.add('ed-photo'); applyAlign(); dom.classList.remove('is-place'); slotShown(dom); applyWidth(); dom.append(handle); } }, {once: true});
         img.src = address;
         dom.replaceChildren(img);
       }).catch(fail);
@@ -1529,7 +1532,7 @@ export async function createDocEditor({host, value = null, onChange = null, labe
     load();
     // width만 바뀐 갱신은 그림을 다시 받지 않고 크기만 고친다(src·설명이 바뀌면 새로 그린다).
     return {dom, destroy() { gone = true; },
-      update(n) { if (n.type !== node.type || n.attrs.src !== node.attrs.src || n.attrs.alt !== node.attrs.alt) return false; node = n; applyWidth(); return true; },
+      update(n) { if (n.type !== node.type || n.attrs.src !== node.attrs.src || n.attrs.alt !== node.attrs.alt) return false; node = n; applyWidth(); applyAlign(); return true; },
       stopEvent: e => handle.contains(e.target)};
   }
   const photoCount = () => { let n = 0; view.state.doc.descendants(x => { if (x.type === N.image && x.attrs.src) n++; }); return n; };
@@ -1792,6 +1795,36 @@ export async function createDocEditor({host, value = null, onChange = null, labe
     try { tr.setSelection(pm.NodeSelection.create(tr.doc, Math.max(0, at))); } catch { /* the plugin may unwrap the row */ }
     view.dispatch(tr.scrollIntoView());
     say('사진을 따로 놓았어요.');
+  }
+  // NOTE-사진자르기: 블록 메뉴 [자르기] → note-image-crop.js(창은 늦게 불러온다). 적용하면 잘린 새 사진을 노트의 기존 [사진] 길(photos.add)로 올리고,
+  // 본문의 그 사진 마디(src만)를 새 파일로 바꾼다 — 문서 한 번(↶ 한 번에 이전 모습). 크기·정렬·설명은 그대로, 원본 첨부는 남는다.
+  async function cropPhoto() {
+    const c = chosenPhoto(), src = c?.node.attrs.src;
+    if (!c || !src || !photos?.crop) return;
+    let applied = false;
+    try {
+      const {openImageCrop} = await import('./note-image-crop.js');
+      applied = await openImageCrop({
+        trigger: view.dom,
+        load: () => photos.url(src),
+        commit: async file => {
+          let made;
+          try { made = await photos.add(file); } catch (error) { return String(error?.message || '') || '사진을 올리지 못했어요. 잠시 뒤 다시 눌러 주세요.'; }
+          if (view.isDestroyed || !made?.src) return '사진을 올리지 못했어요. 잠시 뒤 다시 눌러 주세요.';
+          let at = -1;
+          const here = view.state.doc.nodeAt(c.pos);
+          if (here && here.type === N.image && here.attrs.src === src) at = c.pos;
+          else view.state.doc.descendants((n, p) => { if (at < 0 && n.type === N.image && n.attrs.src === src) at = p; return at < 0; });
+          if (at < 0) return '그 사진이 본문에서 없어져 자르기를 적용하지 못했어요.';
+          const node = view.state.doc.nodeAt(at);
+          const tr = view.state.tr.setNodeMarkup(at, null, {...node.attrs, src: made.src});
+          try { tr.setSelection(pm.NodeSelection.create(tr.doc, at)); } catch { /* 선택은 그대로 */ }
+          view.dispatch(tr);
+          return true;
+        },
+      });
+    } catch { showNote('자르기 창을 열지 못했어요. 다시 눌러 주세요.'); return; }
+    if (!view.isDestroyed) { view.focus(); if (applied) say('사진을 잘랐어요. 되돌리기(↶)로 이전 모습으로 돌아가요.'); }
   }
   // 사진 붙이기(노트 ②): the room one line of photos has (the editor's text width), for fitRowWidths.
   function rowRoom() {
@@ -2320,7 +2353,8 @@ export async function createDocEditor({host, value = null, onChange = null, labe
     for (const b of panels.color.querySelectorAll('[data-ed-color]')) b.setAttribute('aria-pressed', String(b.dataset.edColor === color));
     for (const b of panels.highlight.querySelectorAll('[data-ed-highlight]')) b.setAttribute('aria-pressed', String(b.dataset.edHighlight === hl));
     const p = st.selection.$from.parent;
-    const align = (st.selection instanceof pm.NodeSelection ? st.selection.node.attrs.align : p.attrs && p.attrs.align) || 'left';
+    const pickedPhoto = st.selection instanceof pm.NodeSelection && st.selection.node.type === N.image;
+    const align = (st.selection instanceof pm.NodeSelection ? st.selection.node.attrs.align : p.attrs && p.attrs.align) || (pickedPhoto ? 'center' : 'left');
     setLabel(buttons.align, `${buttons.align.parentElement !== tools ? '정렬 ' : ''}${(ALIGNS.find(([v]) => v === align) || ALIGNS[0])[1]} ▾`);
     for (const b of panels.align.querySelectorAll('[data-ed-align]')) b.setAttribute('aria-pressed', String(b.dataset.edAlign === align));
     buttons.quote.setAttribute('aria-pressed', String(inNode(st, N.blockquote) > 0));

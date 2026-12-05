@@ -62,6 +62,9 @@
 .ed-doc .ed-photo:not(.is-place):not(.ed-photo-sized){width:fit-content}
 .ed-doc .ed-photo-sized{max-width:100%;box-sizing:border-box}
 .ed-doc .ed-photo-sized:not(.is-place) .ed-photo-img{width:100%}
+/* 사진 정렬: 값 없음·가운데는 가운데(옛 사진 그대로), 왼쪽·오른쪽은 칸 가장자리. 나란히 줄 안은 아래 줄 규칙이 margin:0으로 덮는다. */
+.ed-doc .ed-photo.ed-left{margin-left:0;margin-right:auto}
+.ed-doc .ed-photo.ed-right{margin-left:auto;margin-right:0}
 .ed-input .ed-photo{position:relative}
 .ed-input .ed-photo-handle{display:none;position:absolute;right:-6px;bottom:-6px;width:20px;height:20px;box-sizing:border-box;border:2px solid var(--kptu-primary);border-radius:50%;background:var(--kptu-surface);cursor:nwse-resize;touch-action:none;z-index:2}
 .ed-input .ed-photo.ProseMirror-selectednode .ed-photo-handle,.ed-input .ed-photo.is-resizing .ed-photo-handle{display:block}
