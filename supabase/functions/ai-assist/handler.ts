@@ -88,13 +88,13 @@ import {
 } from "./journal-memorable.ts";
 import type { FeedRow } from "./journal-memorable.ts";
 import {
-  DAY_NEWS_BACK_DAYS, DAY_NEWS_MAX, DAY_NEWS_READ_MAX, DAY_READS_GROUP_READ_MAX, DAY_SEEN_BACK_DAYS, READS_GROUP_KEYS, rankReads, readTopics, seenReads, DAY_RATINGS_READ_MAX, DAY_RATINGS_LOOKUP_MAX, ratingTaste, readRatingsOf, DAY_READS_MAX_OUTPUT_TOKENS, DAY_SUGGEST_MAX_OUTPUT_TOKENS, READS_INSTRUCTIONS, READS_SCHEMA, SUGGEST_INSTRUCTIONS, SUGGEST_SCHEMA,
+  DAY_NEWS_BACK_DAYS, DAY_NEWS_MAX, DAY_NEWS_READ_MAX, DAY_READS_GROUP_READ_MAX, DAY_LEISURE_READ_MAX, DAY_SEEN_BACK_DAYS, READS_GROUP_KEYS, rankReads, readTopics, seenReads, DAY_RATINGS_READ_MAX, DAY_RATINGS_LOOKUP_MAX, ratingTaste, readRatingsOf, DAY_READS_MAX_OUTPUT_TOKENS, DAY_SUGGEST_MAX_OUTPUT_TOKENS, READS_INSTRUCTIONS, READS_SCHEMA, SUGGEST_INSTRUCTIONS, SUGGEST_SCHEMA,
   callDayLine, dayLines, dayPicksOut, daySlot, familyName, startedToday, seoulDayOf, parseHomeDayPicksRequest, parseReads, parseSuggests, readsDue, readsMaterial, runHeld, seoulClock as daySeoulClock, suggestMaterial,
   suggestsDue, toNewsRow, type DayLine, type DayOrg, type DayRow, type HomeDayPicksRequest,
 } from "./home-day-picks.ts";
 // READ-추천 ②(S73-147): 읽기 › 추천 그날 묶음(read_recs). 점수는 홈과 같은 공용 _shared/read-rank.ts.
-import { parseReadRecsRequest, recsFresh, recsOut, RECS_BACK_DAYS, RECS_GROUP_READ_MAX, RECS_NEWS_READ_MAX, RECS_OUTSIDE_BACK_DAYS, RECS_OUTSIDE_READ_MAX, RECS_READS_MAX, RECS_SEEN_BACK_DAYS, RECS_SIGNAL_LOOKUP_MAX, RECS_SIGNALS_MAX, type ReadRecsRequest } from "./read-recs.ts";
-import { articleRow, pickRecs, recItemOf, recKeywords, recSeenIds, recSignals, recSizeOf, REC_SIGNAL_BACK_DAYS, scoreRecs } from "../_shared/read-rank.ts";
+import { parseReadRecsRequest, recsFresh, recsOut, RECS_BACK_DAYS, RECS_GROUP_READ_MAX, RECS_LEISURE_READ_MAX, RECS_NEWS_READ_MAX, RECS_OUTSIDE_BACK_DAYS, RECS_OUTSIDE_READ_MAX, RECS_READS_MAX, RECS_SEEN_BACK_DAYS, RECS_SIGNAL_LOOKUP_MAX, RECS_SIGNALS_MAX, type ReadRecsRequest } from "./read-recs.ts";
+import { READS_LEISURE_KEYS, articleRow, pickRecs, recItemOf, recKeywords, recSeenIds, recSignals, recSizeOf, REC_SIGNAL_BACK_DAYS, scoreRecs } from "../_shared/read-rank.ts";
 import { parseWorkScope, parseWorkScopeRequest, WORK_SCOPE_INSTRUCTIONS, WORK_SCOPE_MAX_OUTPUT_TOKENS, WORK_SCOPE_SCHEMA, weekDayKeys, userLineDrops, withUserDrops, workScopeLines, workScopeMaterial } from "./work-scope.ts";
 import {
   ASK_BASE_KINDS, ASK_DAILY_LIMIT, ASK_KEEP_DAYS, ASK_LEDGER_LIMIT, ASK_INSTRUCTIONS, ASK_MAX_OUTPUT_TOKENS, ASK_PER_KIND, ASK_RETRY_BELOW, ASK_RETRY_MAX,
@@ -4039,12 +4039,14 @@ async function runHomeDayPicks(ctx: Ctx, input: HomeDayPicksInput, deps: RadarDe
     // HOME-읽을만한글넓힘: 최근 사흘 일반 기사(DAY_NEWS_READ_MAX) + 읽을 거리 묶음(사설·칼럼·외국 등, 카탈로그 region이 국내 뉴스 밖인 매체) 기사를 따로 읽어 합친다.
     // AI에 보내는 글 수는 서버가 먼저 줄여(rankReads) 예전과 같은 DAY_NEWS_MAX개 이하다.
     const base = `app_news_items?workspace_id=eq.${ws}&hidden_at=is.null&created_at=gte.${encodeURIComponent(from)}&select=id,workspace_id,title,title_ko,publisher,summary,url,published_at,created_at,hidden_at,source_key,lang,state&order=created_at.desc`;
-    const [recent, groups] = await Promise.all([
+    // READ-큐레이션: 취미·생활·책·문화·역사 묶음은 따로 읽는다(업무 읽을 거리 묶음 한도를 밀어내지 않게).
+    const [recent, groups, leisure] = await Promise.all([
       readRows(`${base}&limit=${DAY_NEWS_READ_MAX}`),
       READS_GROUP_KEYS.length ? soft(`${base}&source_key=in.(${READS_GROUP_KEYS.map(encodeURIComponent).join(",")})&limit=${DAY_READS_GROUP_READ_MAX}`) : Promise.resolve([]),
+      READS_LEISURE_KEYS.length ? soft(`${base}&source_key=in.(${READS_LEISURE_KEYS.map(encodeURIComponent).join(",")})&limit=${DAY_LEISURE_READ_MAX}`) : Promise.resolve([]),
     ]);
     const byId = new Map<string, Record<string, unknown>>();
-    for (const r of [...recent, ...(groups || [])]) if (typeof r?.id === "string" && !byId.has(r.id)) byId.set(r.id, r);
+    for (const r of [...recent, ...(groups || []), ...(leisure || [])]) if (typeof r?.id === "string" && !byId.has(r.id)) byId.set(r.id, r);
     news = [...byId.values()].sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)));
     newest = typeof news[0]?.created_at === "string" ? news[0].created_at as string : null;
     readsNeed = readsDue(state, slot, newest);
@@ -4231,9 +4233,10 @@ async function runReadRecs(ctx: Ctx, input: ReadRecsInput, deps: RadarDeps): Pro
   const seenFrom = new Date(Date.parse(`${day}T00:00:00Z`) - RECS_SEEN_BACK_DAYS * 86400000).toISOString().slice(0, 10);
   const signalFrom = encodeURIComponent(new Date(started - REC_SIGNAL_BACK_DAYS * 86400000).toISOString());
   const readFrom = at(RECS_OUTSIDE_BACK_DAYS + 1);
-  const [news, groups, outside, interests, ratingRows, pastRecs, newsReads, outsideReads, newsHidden, outsideHidden, newsSignals, outsideSignals, orgs, assigned, areas] = await Promise.all([
+  const [news, groups, leisure, outside, interests, ratingRows, pastRecs, newsReads, outsideReads, newsHidden, outsideHidden, newsSignals, outsideSignals, orgs, assigned, areas] = await Promise.all([
     readRows(`${newsBase}&limit=${RECS_NEWS_READ_MAX}`),
     READS_GROUP_KEYS.length ? soft(`${newsBase}&source_key=in.(${READS_GROUP_KEYS.map(encodeURIComponent).join(",")})&limit=${RECS_GROUP_READ_MAX}`) : Promise.resolve([]),
+    READS_LEISURE_KEYS.length ? soft(`${newsBase}&source_key=in.(${READS_LEISURE_KEYS.map(encodeURIComponent).join(",")})&limit=${RECS_LEISURE_READ_MAX}`) : Promise.resolve([]),
     soft(`app_outside_articles?fetched_at=gte.${at(RECS_OUTSIDE_BACK_DAYS)}&select=id,title,title_ko,summary_ko,url,published_at,fetched_at,source_key,lang&order=fetched_at.desc&limit=${RECS_OUTSIDE_READ_MAX}`),
     // 관심(side like)·제외(side avoid) 칩은 읽기 곳(place read) 줄만. 후보(candidate)는 아직 쓰지 않는다(확정·뺀 것만).
     soft(`app_now_interests?workspace_id=eq.${ws}&place=eq.read&state=in.(confirmed,dropped)&select=workspace_id,place,side,topic,state&limit=200`),
@@ -4250,7 +4253,7 @@ async function runReadRecs(ctx: Ctx, input: ReadRecsInput, deps: RadarDeps): Pro
     soft(`app_spaces?workspace_id=eq.${ws}&status=eq.active&select=workspace_id,name&order=name.asc&limit=200`),
   ]);
   const byId = new Map<string, Record<string, unknown>>();
-  for (const r of [...news, ...(groups || [])]) if (typeof r?.id === "string" && !byId.has(r.id)) byId.set(r.id, r);
+  for (const r of [...news, ...(groups || []), ...(leisure || [])]) if (typeof r?.id === "string" && !byId.has(r.id)) byId.set(r.id, r);
   const rows = [
     ...[...byId.values()].map((r) => articleRow(r, "news")),
     ...(outside || []).map((r) => articleRow(r, "outside")),

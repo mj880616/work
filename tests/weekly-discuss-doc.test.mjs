@@ -1,3 +1,4 @@
+import {sameHeaderExceptColors} from './fixtures/weekly-header-same.mjs';
 // S67-29 WEEKLY-논의요청한글: 상집 논의 요청 줄에 붙인 한글 문서가 주간보고 한글 파일 안 그 안건 아래에 그대로 들어가는지.
 // 실제 문서는 쓰지 않는다: 합성 문서(tests/fixtures/discuss-doc.mjs) + 가짜 주간보고 빈 서식(scripts/weekly-hwpx/fixture.mjs).
 import test from 'node:test';
@@ -104,7 +105,7 @@ test('같은 문서를 두 줄에 붙여도 모양은 한 번만 더하고(같�
   const none = buildReport(blank(), {...DEMO_DATA, discuss: ['- 가상']});
   assert.equal(none.embedded.count, 0);
   const t = blank();
-  assert.equal(new TextDecoder().decode(none.pkg.files.get('Contents/header.xml')), new TextDecoder().decode(t.files.get('Contents/header.xml')));
+  assert.ok(sameHeaderExceptColors(none.pkg, t), '글자 색용 글자 모양 말고는 머리가 그대로');
 });
 
 test('주간보고 쪽 글 폭보다 넓은 표는 열 너비를 같은 비율로 줄인다', () => {

@@ -59,14 +59,14 @@ test('① 표 칸 문단: 확정본 칸이 번호 문단이어도 출력은 번�
     assert.equal(p.attrs.styleIDRef, cellStyle.id, '표 칸 문단 스타일 = 표내부');
     assert.equal(numbering.get(p.attrs.paraPrIDRef) ?? 'NONE', 'NONE', '표 칸 문단에 자동 번호 없음');
   }
-  // 표 밖 문단(제목·바탕글)은 양식 문단 모양 그대로(손대지 않음). 바뀐 줄 파란 글씨(글자 모양)는 그대로 남는다.
+  // 표 밖 문단(제목·바탕글)은 양식 문단 모양 그대로(손대지 않음). 표 밖 글자 모양은 그대로 남는다.
   const outside = [...walk(sec.root)].filter(n => n.name === 'hp:p' && !cellParas.includes(n));
   assert.ok(outside.some(p => p.attrs.styleIDRef === '2') && outside.every(p => p.attrs.styleIDRef !== cellStyle.id || p.attrs.paraPrIDRef !== '6'));
   assert.deepEqual(new Set(outside.map(p => p.attrs.paraPrIDRef)), new Set(kids(sectionOf(template).root, 'hp:p').slice(0, 6).map(p => p.attrs.paraPrIDRef)));
-  // 이번 주 바뀐 줄의 파란 글씨(양식 안 '바뀐 글' 글자 모양)는 그대로: 칸 문단 모양만 바꾸고 글자 모양은 두기 때문.
+  // 표 칸 글자는 바뀐 줄이어도 모두 검정(요청함 12/5): 칸 문단 모양만 바꾸고 글자는 검정으로 통일.
   const blue = new Set([...walk(readXml(pkg, 'Contents/header.xml').root)].filter(n => n.name === 'hh:charPr' && n.attrs.textColor?.toUpperCase() === CHANGED_COLOR).map(n => n.attrs.id));
   const runOf = text => [...walk(sec.root)].find(n => n.name === 'hp:run' && kids(n, 'hp:t').some(t => t.children[0]?.text === text));
-  assert.ok(blue.has(runOf('- 가짜 바뀐 소식').attrs.charPrIDRef));
+  assert.ok(!blue.has(runOf('- 가짜 바뀐 소식').attrs.charPrIDRef));
   assert.ok(!blue.has(runOf('- 가짜 소식 하나').attrs.charPrIDRef));
   // 글은 쓴 그대로(자기 표시 '1.'·'-'·들여쓰기 공백), 한 줄 = 한 문단.
   const site = findTables(pkg).site;

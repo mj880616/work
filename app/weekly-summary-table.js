@@ -57,6 +57,9 @@ function ensureBox(el){
   box=el;box.dataset.bpMounted='';
   // 기억한 접힘은 서버 화면 기억(view_prefs)이 늦게 오면 그때 다시 맞춘다(손으로 고른 것이 없을 때만 바뀜). 펼쳐지면 그때 그린다.
   if(!compact)window.addEventListener('kptu:view-prefs-ready',()=>{if(!state||state.none)return;applyFold(state.from);if(isOpen()&&(state.dirty||!state.view)&&state.seen){state.dirty=false;void paint()}});
+  // 사업영역·세부 과제가 다른 화면(주간 보고·사업영역 관리 창)에서 더해지거나 바뀌면(공용 목록 kptu:project-catalog-updated) 사업 보고 칸의 줄도 같은 목록으로 다시 맞춘다.
+  // 큰 칸은 연결할 곳 목록을 스스로 읽으므로(홈 작은 상자는 화면이 읽은 나무를 받음 — mount가 맞춤) 기억해 둔 목록을 버리고 다시 읽는다. 접혀 있거나 쓰는 중이면 다음에 펼칠 때·붙일 때 읽는다.
+  if(!compact)window.addEventListener('kptu:project-catalog-updated',()=>{if(!state||state.none||!state.view||state.tree)return;state.freshPlaces=true;state.dirty=true;if(state.editing||!box?.isConnected||!isOpen()){state.stale=true;return}state.dirty=false;void paint()});
   // 큰 칸(사업 보고)의 안은 mount가 사업영역 수를 보고 그린다(drawNone 또는 drawPaper) — 여기서 표 모양을 미리 그리지 않는다(BIZ-빈표잠깐보임다시).
   if(compact)box.innerHTML='<div class="biz-paper biz-week-paper biz-paper-compact" data-bp-paper>'+skeletonHtml()+'</div><p class="status biz-week-status" data-bp-status role="status" aria-live="polite"></p>';
   box.addEventListener('click',onClick);

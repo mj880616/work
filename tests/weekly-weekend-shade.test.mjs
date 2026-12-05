@@ -1,3 +1,4 @@
+import {sameHeaderExceptColors} from './fixtures/weekly-header-same.mjs';
 // WEEKLY-주말칸색(요청함 11/08): 주간보고 한글 파일 5. 주요 일정 표의 토·일 줄 날짜 칸만 연회색 바탕. 글은 모두 지어낸 자리표시.
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -44,7 +45,7 @@ test('토·일 판정: 한 날짜는 (토)·(일)만, 여러 날 줄은 적힌 �
 test('양식에 같은 테두리의 연회색 칸 모양이 있으면 그것을 쓰고 머리는 그대로', () => {
   const tpl = blank();
   const {pkg} = buildReport(tpl, {...DEMO_DATA, calendar: CAL});
-  assert.equal(new TextDecoder().decode(pkg.files.get('Contents/header.xml')), new TextDecoder().decode(tpl.files.get('Contents/header.xml')));
+  assert.ok(sameHeaderExceptColors(pkg, tpl), '글자 색용 글자 모양 말고는 머리가 그대로');
   const f = fills(pkg), rows = scheduleRows(pkg);
   const dayCells = rows.map(r => r.find(c => c.col === '0')).filter(Boolean);
   const weekday = dayCells.find(c => c.text === '1.13.(금)').fill;
@@ -87,7 +88,7 @@ test('양식에 연회색 칸 모양이 없으면 같은 테두리 + #F2F2F2 하
 test('토·일 줄이 없으면 머리를 건드리지 않고, 1) 임원 배정 요청 표는 칠하지 않는다(확정본과 같음)', () => {
   const tpl = blank();
   const {pkg} = buildReport(tpl, {...DEMO_DATA, requests: [{day: '1.14.(토)', items: [{what: '10:00 / 가짜 행사 / 가짜 장소', who: ['가짜 참석자']}]}]});
-  assert.equal(new TextDecoder().decode(pkg.files.get('Contents/header.xml')), new TextDecoder().decode(tpl.files.get('Contents/header.xml')));
+  assert.ok(sameHeaderExceptColors(pkg, tpl), '글자 색용 글자 모양 말고는 머리가 그대로');
   const sec = readXml(pkg, 'Contents/section0.xml');
   const req = [...walk(sec.root)].filter(n => n.name === 'hp:tbl').find(t => textOf(kids(t, 'hp:tr')[0]).includes('참석 요청'));
   const fillsUsed = kids(req, 'hp:tr').slice(1).flatMap(tr => kids(tr, 'hp:tc').map(tc => tc.attrs.borderFillIDRef));

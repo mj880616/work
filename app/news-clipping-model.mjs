@@ -210,7 +210,7 @@ export const AI_CAP_NOTE = '이번 달 AI 한도에 닿아 요약·제목 번역
 export const aiCapped = data => data?.ai?.month_capped === true;
 // S69 NEWS-사설칼럼: 신문 사설·칼럼 피드는 '사설·칼럼' 묶음 하나(서버 카탈로그 region 'opinion').
 // NEWS-수집처늘리기(사용자 2026-11-28): 주제 묶음 'AI 코딩'(region tech)·'축구'(region football) — 국내·외국어 매체를 함께 담는다.
-export const REGIONS = Object.freeze([{key: 'domestic', label: '국내'}, {key: 'opinion', label: '사설·칼럼'}, {key: 'tech', label: 'AI 코딩'}, {key: 'football', label: '축구'}, {key: 'foreign', label: '해외'}]);
+export const REGIONS = Object.freeze([{key: 'domestic', label: '국내'}, {key: 'opinion', label: '사설·칼럼'}, {key: 'tech', label: 'AI 코딩'}, {key: 'football', label: '축구'}, {key: 'life', label: '취미·생활'}, {key: 'culture', label: '책·문화'}, {key: 'history', label: '역사'}, {key: 'foreign', label: '해외'}]);
 const REGION_KEYS = Object.freeze(REGIONS.map(r => r.key));
 export function sourceNote(row) {
   if (!row?.enabled) return '';

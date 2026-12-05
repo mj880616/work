@@ -866,7 +866,7 @@ export function mountWeeklyHwpx(host, {getWeek, onCarry, onMemory, onDraft, onFl
     opened = true;
     queueMicrotask(tellGroups);
     if (s.store?.conflicts.length) parts.push(conflictBox(s));
-    if (s.store?.keep.length) parts.push(unplacedBox(s));
+    // 바탕에 없는 칸의 임시저장(store.keep)은 화면에 안내하지 않는다(2026-12-05 사용자 결정). 값은 그대로 보존·저장된다.
     // WEEKLY-아래칸파일만: 지난 날짜 '예정' 정리 안내 줄은 없앴다(정리는 그대로 파란 글씨로 파일에 들어감).
     if (!s.me || !s.ownRows) { const p = el('p', 'journal-muted', TEXT.noMine); p.dataset.hwpxNoMine = ''; parts.push(p); }
     // 담당 팀원 칸 이름·담당 조직은 맨 위 한 줄에 보인다. 여기에는 확인이 필요한 때만 한 줄(직전 확정본에서 이름을 못 찾음·담당 사업장을 못 읽음·지정 안 됨).
@@ -1707,14 +1707,6 @@ export function mountWeeklyHwpx(host, {getWeek, onCarry, onMemory, onDraft, onFl
     }
     renderEdit();
     touchDraft();
-  }
-  function unplacedBox(s) {
-    const box = el('details', 'journal-hwpx-plans'); box.dataset.hwpxUnplaced = '';
-    box.append(el('summary', '', `넣지 못한 임시저장 칸 ${s.store.keep.length}개 — 바탕에 같은 이름 칸이 없어요(삭제하지 않고 남겨 둬요, 복사해 붙일 수 있어요)`));
-    const list = el('ul', 'journal-hwpx-material');
-    for (const r of s.store.keep) { const li = el('li'); li.append(el('span', 'journal-weekly-label', `${cellLabel(`row:${cellId(r.section, r.key, r.n)}`)}: `), doc.createTextNode(r.lines.filter(l => l.trim()).join('\n'))); list.append(li); }
-    box.append(list);
-    return box;
   }
   doc.addEventListener('visibilitychange', () => {
     if (!state?.store) return;
