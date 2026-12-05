@@ -23,6 +23,12 @@ function withAlign(node, attrs) {
   if (attrs && attrs.indent > 0) node.classList.add('ed-indent-' + attrs.indent);
   return node;
 }
+// 사진 정렬: 값이 없는 옛 사진은 가운데, 새로 지정한 왼쪽·가운데·오른쪽만 따른다.
+function withPhotoAlign(node, attrs) {
+  var al = attrs && (attrs.align === 'left' || attrs.align === 'right') ? attrs.align : 'center';
+  node.classList.add('ed-' + al);
+  return node;
+}
 // 그림 가로 크기(width, px): 글 폭을 넘지 않게 CSS max-width:100%가 막는다. 값 모양은 cleanDoc(ed-schema)가 이미 정수·범위로 걸렀다.
 function withWidth(fig, attrs) {
   if (attrs && typeof attrs.width === 'number' && attrs.width > 0) { fig.classList.add('ed-photo-sized'); fig.style.width = attrs.width + 'px'; }
@@ -113,7 +119,7 @@ function block(n) {
     case 'image': {
       var address = photoAddress(a.src);
       if (address) {
-        var pic = withWidth(withAlign(make('figure', 'ed-photo'), {align:'center'}), a);
+        var pic = withWidth(withPhotoAlign(make('figure', 'ed-photo'), a), a);
         var img = make('img', 'ed-photo-img');
         img.alt = a.alt || '';
         img.setAttribute('loading', 'lazy');
@@ -124,7 +130,7 @@ function block(n) {
         if (a.alt) pic.appendChild(make('figcaption', 'ed-photo-cap', a.alt));
         return pic;
       }
-      var fig = withWidth(withAlign(make('figure', 'ed-photo is-place'), {align:'center'}), a);
+      var fig = withWidth(withPhotoAlign(make('figure', 'ed-photo is-place'), a), a);
       // ED③ 노트: a note photo (drive:<file id>) is drawn as a place here; the owner-only note screen fills it from the note's own
       // attachments (basket-notes.js). The id is not an address, and Web1 never has such photos.
       if (typeof a.src === 'string' && a.src.indexOf('drive:') === 0) fig.setAttribute('data-ed-drive', a.src.slice(6));

@@ -1107,7 +1107,7 @@ export async function createDocEditor({host, value = null, onChange = null, labe
   function setAlign(align) {
     const st = view.state, tr = st.tr, v = ALIGN_NAMES.includes(align) ? align : null;
     for (const {node, pos} of textblocksInSelection(st)) if (node.type === N.paragraph || node.type === N.heading) tr.setNodeAttribute(pos, 'align', v);
-    if (st.selection instanceof pm.NodeSelection && st.selection.node.type === N.image) tr.setNodeAttribute(st.selection.from, 'align', v === 'center' ? 'center' : null);
+    if (st.selection instanceof pm.NodeSelection && st.selection.node.type === N.image) tr.setNodeAttribute(st.selection.from, 'align', align === 'left' || align === 'center' || align === 'right' ? align : null);
     if (tr.docChanged) view.dispatch(tr);
   }
   // A mark with a name (글자색·형광펜): replaces the same mark on the selection; '' removes it. With no selection the next
@@ -1494,6 +1494,8 @@ export async function createDocEditor({host, value = null, onChange = null, labe
   function photoView(node, getPos) {
     const dom = document.createElement('figure');
     dom.contentEditable = 'false';
+    // 사진 정렬: 값 없음은 옛 사진과 같은 가운데.
+    const applyAlign = () => { dom.classList.remove('ed-left', 'ed-center', 'ed-right'); dom.classList.add('ed-' + (node.attrs.align === 'left' || node.attrs.align === 'right' ? node.attrs.align : 'center')); };
     const applyWidth = () => {
       if (node.attrs.width) { dom.style.width = node.attrs.width + 'px'; dom.classList.add('ed-photo-sized'); }
       else { dom.style.removeProperty('width'); dom.classList.remove('ed-photo-sized'); }
@@ -1501,7 +1503,7 @@ export async function createDocEditor({host, value = null, onChange = null, labe
     const handle = photoResizeHandle(dom, getPos, () => node);
     const src = node.attrs.src;
     const place = text => {
-      dom.classList.add('ed-photo', 'is-place', 'ed-center'); dom.dataset.alt = node.attrs.alt;
+      dom.classList.add('ed-photo', 'is-place'); applyAlign(); dom.dataset.alt = node.attrs.alt;
       const mark = document.createElement('span'); mark.className = 'ed-photo-mark'; mark.textContent = text;
       dom.replaceChildren(mark);
       if (node.attrs.alt) { const cap = document.createElement('figcaption'); cap.className = 'ed-photo-cap'; cap.textContent = node.attrs.alt; dom.append(cap); }
@@ -1521,7 +1523,7 @@ export async function createDocEditor({host, value = null, onChange = null, labe
         const img = document.createElement('img');
         img.className = 'ed-photo-img'; img.alt = node.attrs.alt || ''; img.referrerPolicy = 'no-referrer'; img.decoding = 'async';
         img.addEventListener('error', fail, {once: true});
-        img.addEventListener('load', () => { if (!gone) { dom.classList.add('ed-photo', 'ed-center'); dom.classList.remove('is-place'); slotShown(dom); applyWidth(); dom.append(handle); } }, {once: true});
+        img.addEventListener('load', () => { if (!gone) { dom.classList.add('ed-photo'); applyAlign(); dom.classList.remove('is-place'); slotShown(dom); applyWidth(); dom.append(handle); } }, {once: true});
         img.src = address;
         dom.replaceChildren(img);
       }).catch(fail);
@@ -1529,7 +1531,7 @@ export async function createDocEditor({host, value = null, onChange = null, labe
     load();
     // width만 바뀐 갱신은 그림을 다시 받지 않고 크기만 고친다(src·설명이 바뀌면 새로 그린다).
     return {dom, destroy() { gone = true; },
-      update(n) { if (n.type !== node.type || n.attrs.src !== node.attrs.src || n.attrs.alt !== node.attrs.alt) return false; node = n; applyWidth(); return true; },
+      update(n) { if (n.type !== node.type || n.attrs.src !== node.attrs.src || n.attrs.alt !== node.attrs.alt) return false; node = n; applyWidth(); applyAlign(); return true; },
       stopEvent: e => handle.contains(e.target)};
   }
   const photoCount = () => { let n = 0; view.state.doc.descendants(x => { if (x.type === N.image && x.attrs.src) n++; }); return n; };
@@ -2320,7 +2322,8 @@ export async function createDocEditor({host, value = null, onChange = null, labe
     for (const b of panels.color.querySelectorAll('[data-ed-color]')) b.setAttribute('aria-pressed', String(b.dataset.edColor === color));
     for (const b of panels.highlight.querySelectorAll('[data-ed-highlight]')) b.setAttribute('aria-pressed', String(b.dataset.edHighlight === hl));
     const p = st.selection.$from.parent;
-    const align = (st.selection instanceof pm.NodeSelection ? st.selection.node.attrs.align : p.attrs && p.attrs.align) || 'left';
+    const pickedPhoto = st.selection instanceof pm.NodeSelection && st.selection.node.type === N.image;
+    const align = (st.selection instanceof pm.NodeSelection ? st.selection.node.attrs.align : p.attrs && p.attrs.align) || (pickedPhoto ? 'center' : 'left');
     setLabel(buttons.align, `${buttons.align.parentElement !== tools ? '정렬 ' : ''}${(ALIGNS.find(([v]) => v === align) || ALIGNS[0])[1]} ▾`);
     for (const b of panels.align.querySelectorAll('[data-ed-align]')) b.setAttribute('aria-pressed', String(b.dataset.edAlign === align));
     buttons.quote.setAttribute('aria-pressed', String(inNode(st, N.blockquote) > 0));
