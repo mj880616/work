@@ -837,6 +837,6 @@ html.nb-drag-on, html.nb-drag-on body { overscroll-behavior:none; }
 #basketView .nl-cols .nl-tagset { display:inline-flex; align-items:center; gap:4px; max-width:100%; overflow:hidden; white-space:nowrap; }
 .nl-cols .nl-tagset > .nl-tag, .nl-cols .nl-tagset > .nl-more { flex:none; }
 .nl-cols .nl-tagset > [hidden] { display:none; }
-/* SUMMARY-자료요약노트 ④: 노트 화면 위 '요약 만드는 중 n건' 한 줄(없으면 숨김) */
+/* SUMMARY-요약만드는중줄: [자료 요약] 폴더 안 맨 위 '요약 만드는 중 n건' 한 줄(없으면 숨김) */
 .summary-making{margin:0 0 6px;font-size:var(--ds-text-meta);color:var(--kptu-muted)}
 .summary-making[hidden]{display:none}
