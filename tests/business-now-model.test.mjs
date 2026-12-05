@@ -101,3 +101,17 @@ test('구조: 사업요약 칸은 지금 상황 표·사업 기록 표만 쓰고
   // 주 경계·전환 주는 조직보고 창 규칙 하나(새로 계산하지 않음).
   assert.match(read('app/business-now-model.mjs'), /from '\.\/record-window-model\.mjs'/);
 });
+
+test('이번 주 기록 보이는 방식(12/5 결정): 기록 없음 → none, 진행 글 비었음 → inline(칸에 바로), 글 있음 → fold(접힘)', () => {
+  assert.equal(M.recsMode('', 0), 'none');
+  assert.equal(M.recsMode('글', 0), 'none');
+  assert.equal(M.recsMode('', 2), 'inline');
+  assert.equal(M.recsMode('  \n ', 1), 'inline'); // 공백만 있어도 빈 칸
+  assert.equal(M.recsMode(undefined, 1), 'inline');
+  assert.equal(M.recsMode('합성 글', 1), 'fold');
+});
+test('표 부품은 보이는 방식을 recsMode 한 곳에서만 정하고, 기록을 진행 글로 복사 저장하지 않는다', () => {
+  const src = read('app/weekly-summary-table.js');
+  assert.match(src, /NM\.recsMode\(/);
+  assert.doesNotMatch(src, /body:\s*recs|writeNow\([^)]*recLine/);
+});

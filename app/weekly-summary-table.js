@@ -355,19 +355,28 @@ function toggleRecs(space){
 }
 const findRec=key=>{for(const list of state?.now?.recs?.values?.()||[])for(const r of list)if(r.key===key)return r;return null};
 const recLineHtml=(NM,r)=>`<p class="biz-rec-line">${esc(NM.recordLine(r))}${r.full&&r.full.replace(/\s+/g,' ').trim()!==r.text?` <button type="button" class="row-act" data-bp-raw="${esc(r.key)}" aria-label="${esc(`원문 보기: ${r.text}`)}">원문</button>`:''}</p>`;
-function recsHtml(ref,items,records){
-  const {NM,chev}=state.kit,recs=state.now.recs.get(ref.space)||[],n=items.length+recs.length;
-  if(!n)return '';
+// 이번 주 기록 보이는 방식은 순수 함수 한 곳(business-now-model.mjs recsMode): 진행 칸 글이 비면 칸에 바로 펼침(읽기만 — 기록을 진행 글로 복사하지 않음), 글이 있으면 접힘.
+const recCount=(ref,items)=>items.length+(state.now.recs.get(ref.space)||[]).length;
+const recLinesHtml=(NM,ref,items,records)=>`${factsHtml(items,records)}${(state.now.recs.get(ref.space)||[]).map(r=>recLineHtml(NM,r)).join('')}`;
+// 칸에 바로 펼쳐 보일 기록 목록(글이 비었고 기록이 있을 때만, 아니면 '').
+function inlineRecsHtml(ref,items,records,body){
+  const {NM}=state.kit;
+  return NM.recsMode(body,recCount(ref,items))==='inline'?`<div class="biz-rec-list" data-bp-rec-inline>${recLinesHtml(NM,ref,items,records)}</div>`:'';
+}
+function recsHtml(ref,items,records,body=''){
+  const {NM,chev}=state.kit,n=recCount(ref,items);
+  if(NM.recsMode(body,n)!=='fold')return '';
   const open=!!state.openRecs?.has(ref.space);
   const btn=`<button type="button" class="row-act biz-rec-n" data-bp-recs="${esc(ref.space)}" aria-expanded="${open}" aria-label="${esc(`${ref.area} ${ref.task} 이번 주 기록 ${n}`)}">이번 주 기록 ${n} ${chev(open)}</button>`;
-  return open?`${btn}<div class="biz-rec-list" data-bp-rec-list>${factsHtml(items,records)}${recs.map(r=>recLineHtml(NM,r)).join('')}</div>`:btn;
+  return open?`${btn}<div class="biz-rec-list" data-bp-rec-list>${recLinesHtml(NM,ref,items,records)}</div>`:btn;
 }
 function nowProgressCell(ref,row,items,records){
   const {NM}=state.kit,ed=state.editing,v=NM.nowView(state.now.rows,ref.space,state.from);
   if(ed&&ed.kind==='progress'&&ed.row===row)return editBox('progress',v.body,`${ref.area} ${ref.task} 지금 상황`,NM.NOW_BODY_MAX);
   const lines=v.body?v.body.split('\n'):[];
-  const body=lines.length?lines.map(l=>`<p class="biz-hand-line">${esc(l)}</p>`).join(''):'<span class="biz-now-empty">—</span>';
-  const recs=recsHtml(ref,items,records);
+  const inline=inlineRecsHtml(ref,items,records,v.body);
+  const body=lines.length?lines.map(l=>`<p class="biz-hand-line">${esc(l)}</p>`).join(''):(inline||'<span class="biz-now-empty">—</span>');
+  const recs=recsHtml(ref,items,records,v.body);
   return `${body}${recs?`<div class="biz-now-foot">${recs}</div>`:''}`;
 }
 function nowOwnerCell(ref,row){
@@ -507,9 +516,9 @@ function groupedHtml(placed,records){
       else{
         const lineHtml=l=>`<p class="biz-hand-line">${esc(l)}</p>`;
         const recN=(ref,items)=>items.length+(state.now.recs.get(ref.space)||[]).length;
-        const ownBody=parts.own.lines.map(lineHtml).join(''),ownRecs=recsHtml(ownRef,own.items||[],records);
-        const subHtml=subs.map((x,j)=>{const ls=parts.subs[j].lines;if(!ls.length&&!recN(x.ref,x.row.items||[]))return '';return `<p class="biz-sub-head">◦ ${esc(x.ref.task)}</p>${ls.map(lineHtml).join('')}${recsHtml(x.ref,x.row.items||[],records)}`}).join('');
-        cell=`${ownBody}${subHtml}${ownBody||subHtml?'':'<span class="biz-now-empty">—</span>'}${ownRecs?`<div class="biz-now-foot">${ownRecs}</div>`:''}`;
+        const ownBody=parts.own.lines.map(lineHtml).join(''),subOnly=parts.subs.some((x,j)=>x.lines.length||recN(subs[j].ref,subs[j].row.items||[])),ownBodyText=parts.own.lines.join('\n'),ownGate=subOnly?ownBodyText||'-':ownBodyText,ownInline=inlineRecsHtml(ownRef,own.items||[],records,ownGate),ownRecs=recsHtml(ownRef,own.items||[],records,ownGate);
+        const subHtml=subs.map((x,j)=>{const ls=parts.subs[j].lines;if(!ls.length&&!recN(x.ref,x.row.items||[]))return '';return `<p class="biz-sub-head">◦ ${esc(x.ref.task)}</p>${ls.length?ls.map(lineHtml).join(''):inlineRecsHtml(x.ref,x.row.items||[],records,'')}${recsHtml(x.ref,x.row.items||[],records,ls.join('\n'))}`}).join('');
+        cell=`${ownBody||ownInline}${subHtml}${ownBody||subHtml||ownInline?'':'<span class="biz-now-empty">—</span>'}${ownRecs?`<div class="biz-now-foot">${ownRecs}</div>`:''}`;
       }
       rows.push(`<tr data-bp-area="${esc(area.name)}">${i===0?`<th scope="rowgroup" class="biz-cv" rowspan="${list.length}">${esc(k)}</th>`:''}<td class="biz-cv">${k===area.name&&list.length===1?'':esc(area.name)}${intoPickHtml(area,placed)}</td><td data-bp-box="progress"${cellAttrs('progress',ownAt,`${area.name} 진행 상황`)}>${cell}</td><td class="biz-cv" data-bp-box="owner"${cellAttrs('owner',ownAt,`${area.name} 담당`)}>${ownerCell(ownRef,ownAt)}${areaMoreHtml(area,placed)}</td></tr>`);
     });
