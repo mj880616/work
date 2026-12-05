@@ -676,9 +676,17 @@ async function openEditor(day, {line = '', onSaved = null} = {}) {
 }
 // A small box of the editor (글자색, 표 칸 메뉴, ⌄) takes the phone's back button first, like the big window.
 let boxLayer = null;
+// 편집기 작은 상자(넣기 목록 등)의 뒤로가기 겹. 닫으면 그 history.back()이 올 때까지의 약속을 돌려준다(boxClosing).
+let boxClosing = null;
+function closeBoxLayer() {
+  if (!boxLayer) return boxClosing;
+  const layer = boxLayer; boxLayer = null;
+  const done = Promise.resolve(layer.close()).catch(() => {}).then(() => { if (boxClosing === done) boxClosing = null; });
+  return boxClosing = done;
+}
 function onBox(open) {
   if (open) boxLayer ||= window.KPTURouter?.layer?.open('diary-edit-box', {close:() => { boxLayer = null; edit?.field?.closeBoxes(); return true; }}) || null;
-  else if (boxLayer) { const layer = boxLayer; boxLayer = null; layer.close(); }
+  else closeBoxLayer();
 }
 async function mountField(session) {
   try {
@@ -698,13 +706,19 @@ async function mountField(session) {
   } catch { if (edit === session) setEditorStatus('수정 화면을 불러오지 못했어요. 닫고 다시 열어 주세요.'); }
 }
 function dropField() {
-  if (boxLayer) { const layer = boxLayer; boxLayer = null; layer.close(); }
+  closeBoxLayer();
   try { edit?.field?.destroy(); } catch { /* the editor is gone with the panel */ }
 }
 // 위 줄 사진을 누르면 작은 메뉴 [본문에 넣기](시안 A). 올리는 중인 사진은 올라간 뒤에만 켜진다.
-function inlineButton(id, label, ready) {
-  const button = document.createElement('button'); button.type = 'button'; button.className = 'diary-thumb-open'; button.dataset.diaryThumbMenu = id;
-  button.setAttribute('aria-haspopup', 'true'); button.setAttribute('aria-expanded', 'false'); button.setAttribute('aria-label', `${label} 메뉴`); button.disabled = !ready;
+// 단추 상태의 주인은 이 함수 하나: 처음 그릴 때(renderEditor)도, 올리기가 끝났을 때(paintPendingUploads)도 같은 길로 칠한다.
+function paintInlineButton(button, id) {
+  if (!button) return;
+  button.dataset.diaryThumbMenu = id; button.disabled = !id;
+}
+function inlineButton(id, label) {
+  const button = document.createElement('button'); button.type = 'button'; button.className = 'diary-thumb-open';
+  button.setAttribute('aria-haspopup', 'true'); button.setAttribute('aria-expanded', 'false'); button.setAttribute('aria-label', `${label} 메뉴`);
+  paintInlineButton(button, id);
   return button;
 }
 function renderEditor(message = '') {
@@ -734,7 +748,7 @@ function renderEditor(message = '') {
   photos.forEach((file, i) => {
     const cell = document.createElement('div'); cell.className = 'diary-thumb-cell';
     const item = document.createElement('div'); item.className = 'diary-thumb'; item.dataset.diaryThumb = file.drive_file_id;
-    item.append(photoElement(edit.row, file, 'small', {label:`사진 ${i + 1}`}), inlineButton(file.drive_file_id, `사진 ${i + 1}`, true));
+    item.append(photoElement(edit.row, file, 'small', {label:`사진 ${i + 1}`}), inlineButton(file.drive_file_id, `사진 ${i + 1}`));
     const out = document.createElement('button'); out.type = 'button'; out.className = 'icon-btn'; out.dataset.diaryRemove = file.drive_file_id;
     out.setAttribute('aria-label', `사진 ${i + 1} 빼기`); out.textContent = '×'; item.append(out);
     cell.append(item, commentInput(edit.comments[file.drive_file_id], `사진 ${i + 1}`, 'data-diary-comment', file.drive_file_id)); thumbs.append(cell);
@@ -743,7 +757,7 @@ function renderEditor(message = '') {
     if (entry.body) return; // S67-20: 글 안 사진은 글 칸 위 올리는 줄(편집기)에만 보인다
     const cell = document.createElement('div'); cell.className = 'diary-thumb-cell';
     const item = document.createElement('div'); item.className = 'diary-thumb' + (entry.up ? '' : ' pending'); item.dataset.diaryPending = String(i);
-    const img = document.createElement('img'); img.alt = entry.file.name; img.src = entry.url; item.append(img, inlineButton(entry.up?.drive_file_id || '', entry.file.name, !!entry.up));
+    const img = document.createElement('img'); img.alt = entry.file.name; img.src = entry.url; item.append(img, inlineButton(entry.up?.drive_file_id || '', entry.file.name));
     const out = document.createElement('button'); out.type = 'button'; out.className = 'icon-btn'; out.dataset.diaryUnpick = String(i);
     out.setAttribute('aria-label', `${entry.file.name} 선택 취소`); out.textContent = '×'; item.append(out);
     cell.append(item, commentInput(entry.comment, entry.file.name, 'data-diary-pending-comment', String(i))); thumbs.append(cell);
@@ -777,7 +791,10 @@ function inlineMenuOf() {
     render: id => id === 'choose' ? chooseHtml() : '<button type="button" data-diary-inline-do>본문에 넣기</button>',
     onAction: (button, active) => {
       if (button.matches('[data-diary-inline-do]')) { inlinePhoto(active.id); return; }
-      const done = chooseDone; chooseDone = null; done?.(button.dataset.diaryChoose || null);
+      // 시안 C: '새 사진 업로드'는 편집기의 파일 고르기로, 위에 올린 사진은 시안 A와 같은 한 길(inlinePhoto)로 — 위 줄에서 빠지고 장부에 남는다.
+      const done = chooseDone, id = button.dataset.diaryChoose; chooseDone = null;
+      if (id && id !== 'new') inlinePhoto(id);
+      done?.(id === 'new' ? 'new' : null);
     },
     onClose: () => { const done = chooseDone; chooseDone = null; done?.(null); }});
 }
@@ -787,9 +804,13 @@ function chooseHtml() {
   return `<button type="button" data-diary-choose="new">새 사진 업로드</button><p class="diary-inline-hint">위에 올린 사진에서 선택</p><div class="diary-inline-grid">${ids.map((id, i) => `<button type="button" data-diary-choose="${esc(id)}" aria-label="사진 ${i + 1} 본문에 넣기">${shots.get(id) ? `<img alt="" src="${esc(shots.get(id))}">` : `<span>${i + 1}</span>`}</button>`).join('')}</div>`;
 }
 // 편집기 [넣기 ▸ 사진](시안 C): 위에 올린 사진이 있으면 '새 사진 업로드' 또는 그 사진 고르기, 없으면 바로 새 사진 고르기.
-function choosePhoto(at) {
-  if (!edit || edit.busy || !topPhotoIds().length || !at?.isConnected) return Promise.resolve('new');
+// 폰은 [사진]이 [넣기] 목록 안에 있어 누르면 목록 겹이 닫힌다 — 그 뒤로가기가 새 메뉴의 기록 칸을 지우지 않게 닫힘이 끝난 뒤에 연다.
+async function choosePhoto(at) {
+  if (!edit || edit.busy || !topPhotoIds().length || !at?.isConnected) return 'new';
   chooseDone?.(null);
+  const session = edit;
+  await closeBoxLayer();
+  if (edit !== session || session.busy || !at.isConnected) return null;
   return new Promise(resolve => { chooseDone = resolve; inlineMenuOf().open(at); });
 }
 const setEditorStatus = message => { const line = editor.querySelector('[data-diary-editor-status]'); if (!line) return; if (message === EDITOR_LOADING) line.innerHTML = waitInlineHtml(); else line.textContent = message; line.dataset.diaryEditorWait = message === EDITOR_LOADING ? '1' : ''; };
@@ -798,7 +819,7 @@ let uploadRows = null;
 function paintPendingUploads() {
   if (!edit || editor.hidden) return;
   // 올라간 사진은 점선(올리기 전 표시)이 빠진다. 날짜는 올리는 동안 잠근다.
-  editor.querySelectorAll('[data-diary-pending]').forEach(tile => { const entry = edit.pending[Number(tile.dataset.diaryPending)]; if (!entry) return; tile.classList.toggle('pending', !entry.up); paintUploadOverlay(tile, entry.file); });
+  editor.querySelectorAll('[data-diary-pending]').forEach(tile => { const entry = edit.pending[Number(tile.dataset.diaryPending)]; if (!entry) return; tile.classList.toggle('pending', !entry.up); paintUploadOverlay(tile, entry.file); paintInlineButton(tile.querySelector('[data-diary-thumb-menu]'), entry.up?.drive_file_id || ''); });
   const date = editor.querySelector('[data-diary-date]'); if (date) date.disabled = dateLocked();
 }
 watchUploads(paintPendingUploads);
