@@ -4,6 +4,7 @@ import { chooseBasketKind } from './helpers/basket-kind.mjs';
 import { installViewPrefsServer } from './helpers/view-prefs-server.mjs';
 import { checkSplit } from './helpers/split-check.mjs';
 import { touchDrag } from './helpers/touch-drag.mjs';
+import { boardListScope, boardRowIn, pickBoard, currentBoardName } from './helpers/note-board-list.mjs';
 // S48-28: 보드 이름은 공용 작은 글 입력창(.kptu-ask, app/small-notice.js askText)으로 묻는다. 글을 넣고 [확인]을 누른다.
 async function answerText(page, value) {
   const ask = page.locator('.kptu-ask');
@@ -25,7 +26,28 @@ async function fixture(page, width, prefs = {note_view:'board'}) {
   const errors = [], writes = [];
   page.on('pageerror', e => errors.push(e.message));
   const server = await installViewPrefsServer(page, prefs);
+  // NOTE-보드폴더: 보드·보드 폴더 표(서버 흉내). 처음 목록은 prefs.note_boards에서 만든 표 줄이다.
+  const boardRows = (prefs.note_boards || []).map((b, i) => ({ id: b.id, folder_id: null, name: b.name, sort_order: (i + 1) * 1024, bg: null, created_at: '2026-10-01T00:00:00Z' }));
+  const boardFolders = [], boardWrites = [];
   await openHome(page);
+  await page.route(u => u.origin === SB && u.pathname === '/rest/v1/app_note_board_folders', async r => {
+    const req = r.request(), q = new URL(req.url()).searchParams, method = req.method(), body = method === 'GET' || method === 'DELETE' ? null : req.postDataJSON(), id = (q.get('id') || '').slice(3);
+    if (method === 'GET') return r.fulfill({ json: structuredClone(boardFolders) });
+    boardWrites.push({ table: 'folders', method, id, body });
+    if (method === 'POST') { const row = { created_at: '2026-10-02T00:00:00Z', id: crypto.randomUUID(), ...body }; delete row.workspace_id; boardFolders.push(row); return r.fulfill({ status: 201, json: [structuredClone(row)] }); }
+    if (method === 'PATCH') { const hit = boardFolders.find(b => b.id === id); Object.assign(hit, body); return r.fulfill({ json: [structuredClone(hit)] }); }
+    if (method === 'DELETE') { const i = boardFolders.findIndex(b => b.id === id); const [gone] = boardFolders.splice(i, 1); for (const b of boardRows) if (b.folder_id === gone.id) b.folder_id = gone.parent_id; for (const f of boardFolders) if (f.parent_id === gone.id) f.parent_id = gone.parent_id; return r.fulfill({ json: [{ id: gone.id }] }); }
+    return r.fulfill({ status: 500, json: {} });
+  });
+  await page.route(u => u.origin === SB && u.pathname === '/rest/v1/app_note_boards', async r => {
+    const req = r.request(), q = new URL(req.url()).searchParams, method = req.method(), body = method === 'GET' || method === 'DELETE' ? null : req.postDataJSON(), id = (q.get('id') || '').slice(3);
+    if (method === 'GET') return r.fulfill({ json: structuredClone(boardRows) });
+    boardWrites.push({ table: 'boards', method, id, body });
+    if (method === 'POST') { const row = { bg: null, created_at: '2026-10-02T00:00:00Z', ...body }; delete row.workspace_id; boardRows.push(row); return r.fulfill({ status: 201, json: [structuredClone(row)] }); }
+    if (method === 'PATCH') { const hit = boardRows.find(b => b.id === id); Object.assign(hit, body); return r.fulfill({ json: [structuredClone(hit)] }); }
+    if (method === 'DELETE') { const i = boardRows.findIndex(b => b.id === id); const [gone] = boardRows.splice(i, 1); return r.fulfill({ json: [{ id: gone.id }] }); }
+    return r.fulfill({ status: 500, json: {} });
+  });
   const row = (id, title, updated_at, metadata = {}) => ({ id, workspace_id: 'w', kind: 'note', title, raw_text: title + '\n첫 줄 내용', occurred_at: updated_at, created_at: updated_at, updated_at, archived_at: null, ai_export_allowed: true, attachments: [], metadata });
   const rows = [
     row('n1', '가 노트', '2026-10-10T01:00:00Z', { folder_id: F, board: { x: 24, y: 24, r: 1, z: 0 } }),
@@ -47,30 +69,31 @@ async function fixture(page, width, prefs = {note_view:'board'}) {
   await page.evaluate(() => window.KPTURouter.go('basket'));
   await chooseBasketKind(page, 'note');
   await expect(page.locator('[data-nx-count]')).toHaveText('노트 · 3');
-  return { rows, writes, errors, server };
+  return { rows, writes, errors, server, boardRows, boardFolders, boardWrites };
 }
-const chip = (page, name) => page.locator('[data-nbb] .nbb-chip', { hasText: name });
+// 지금 고른 보드 이름(판 머리 줄) 확인.
+const expectCurrent = (page, name) => expect(currentBoardName(page)).toHaveText(name);
+const newBtn = page => page.locator('[data-nbb] [data-nbb-new]').first();
 const cards = page => page.locator('[data-note-board] [data-nb-card]');
-const boardId = server => server.value?.note_boards?.[0]?.id;
 
 test('PC: 보드 없음 = [+ 새 보드]와 빈 안내([전체] 없음) → 새 보드 → 왼쪽 목록에서 끌어 놓기로 붙이기 → 옮기기 → ×로 빼기 (1440)', async ({ page }) => {
-  const { rows, writes, errors, server } = await fixture(page, 1440);
+  const { rows, writes, errors, server, boardRows } = await fixture(page, 1440);
   // S69-83: [전체] 칸·모든 노트 판이 없다. 보드 칸 줄은 [+ 새 보드]뿐, 판(도구 줄 포함) 대신 빈 안내.
-  await expect(page.locator('[data-nbb] .nbb-chip')).toHaveCount(0);
+  await expect(page.locator('[data-nbb-board]')).toHaveCount(0);
   await expect(page.locator('[data-nbb]')).not.toContainText('전체');
   await expect(page.locator('[data-nbw-none]')).toHaveText('보드가 없어요. [+ 새 보드]로 만들어 보세요.');
   await expect(page.locator('[data-note-board]')).toBeHidden();
   await expect(cards(page)).toHaveCount(0);
-  await expect(page.locator('[data-nbb-side]')).toBeHidden();
-  const bar = await page.locator('[data-nbb] [data-nbb-new]').boundingBox();
+  const bar = await newBtn(page).boundingBox();
   expect(bar.height).toBeLessThanOrEqual(28);
-  await page.locator('[data-nbb] [data-nbb-new]').click();
+  await newBtn(page).click();
   await answerText(page, '국회 대응');
-  await expect(chip(page, '국회 대응')).toHaveAttribute('aria-pressed', 'true');
-  await expect.poll(() => boardId(server)).toMatch(/^b[0-9a-z]{8}$/);
-  const id = boardId(server);
+  await expectCurrent(page, '국회 대응');
+  await expect.poll(() => boardRows[0]?.id).toMatch(/^b[0-9a-z]{8}$/);
+  const id = boardRows[0].id;
   await expect.poll(() => server.value?.note_board).toBe(id);
-  expect(server.value.note_boards).toEqual([{ id, name: '국회 대응' }]);
+  expect(boardRows).toHaveLength(1);
+  expect(boardRows[0]).toMatchObject({ name: '국회 대응', folder_id: null });
   // 빈 판 한 줄, 왼쪽 좁은 목록(UI-칸폭끌기전수: 기본 16:84·최소 150px, 경계를 끌어 바꿈 — 아래 시험).
   await expect(cards(page)).toHaveCount(0);
   await expect(page.locator('[data-nb-empty]')).toHaveText('왼쪽 노트를 끌어다 놓으세요');
@@ -121,33 +144,33 @@ test('PC: 보드 없음 = [+ 새 보드]와 빈 안내([전체] 없음) → 새 
   // 다시 보드: 붙은 칸 자리 그대로(다른 보기 갔다 와도).
   const left = await page.locator('[data-nb-card="n1"]').evaluate(n => n.style.left);
   await page.locator('.nv-switch [data-note-view="list"]').click(); await page.locator('.nv-switch [data-note-view="board"]').click();
-  await expect(chip(page, '국회 대응')).toHaveAttribute('aria-pressed', 'true');
+  await expectCurrent(page, '국회 대응');
   await expect(page.locator('[data-nb-card="n1"]')).toHaveCSS('left', left);
   expect(errors).toEqual([]);
 });
 
 test('PC: 서버에 기억한 마지막 보드로 열리고, 보드 칸 우클릭 메뉴로 이름 바꾸기·삭제(노트는 그대로) (1440)', async ({ page }) => {
   const id = 'b1a2b3c4';
-  const { rows, errors, server } = await fixture(page, 1440, { note_view: 'board', note_boards: [{ id, name: '교섭' }], note_board: id });
-  await expect(chip(page, '교섭')).toHaveAttribute('aria-pressed', 'true');
+  const { rows, errors, boardRows } = await fixture(page, 1440, { note_view: 'board', note_boards: [{ id, name: '교섭' }], note_board: id });
+  await expectCurrent(page, '교섭');
   await expect(cards(page)).toHaveCount(0);
   await page.locator('[data-nbb-side] [data-nbb-folder]', { hasText: '폴더 없음' }).click();
   await page.locator('[data-nbb-side] [data-nbb-note="n2"]').dragTo(page.locator('[data-nb-scroll]'), { targetPosition: { x: 400, y: 300 } });
   await expect(cards(page)).toHaveCount(1);
   await expect.poll(() => rows[1].metadata.boards?.[id]).toBeTruthy();
-  await chip(page, '교섭').click({ button: 'right' });
+  await page.locator('[data-nbb-side] [data-nbb-board]', { hasText: '교섭' }).click({ button: 'right' });
   await page.locator('[data-nbb-menu] [data-nbb-rename]').click();
   await answerText(page, '교섭 대응');
-  await expect(chip(page, '교섭 대응')).toBeVisible();
-  await expect.poll(() => server.value?.note_boards?.[0]?.name).toBe('교섭 대응');
-  await chip(page, '교섭 대응').click({ button: 'right' });
+  await expectCurrent(page, '교섭 대응');
+  await expect.poll(() => boardRows[0]?.name).toBe('교섭 대응');
+  await page.locator('[data-nbb-side] [data-nbb-board]', { hasText: '교섭 대응' }).click({ button: 'right' });
   await page.locator('[data-nbb-menu] [data-nbb-delete]').click();
   await page.locator('.kptu-ask .danger').click();
   // S69-83: 마지막 보드를 지우면 [전체]로 가지 않고 빈 안내.
-  await expect(page.locator('[data-nbb] .nbb-chip')).toHaveCount(0);
+  await expect(page.locator('[data-nbb-board]')).toHaveCount(0);
   await expect(page.locator('[data-nbw-none]')).toBeVisible();
   await expect(cards(page)).toHaveCount(0);
-  await expect.poll(() => server.value?.note_boards).toEqual([]);
+  await expect.poll(() => boardRows).toEqual([]);
   await expect.poll(() => rows[1].metadata.boards).toBeUndefined();
   expect(rows.length).toBe(3);
   expect(errors).toEqual([]);
@@ -244,10 +267,10 @@ for (const width of [412, 760]) {
   test(`폰: [+ 노트 붙이기] 선택 창으로 붙이기, 꾹 누르기 메뉴 (${width})`, async ({ page }) => {
     const id = 'b1a2b3c4';
     const { rows, errors } = await fixture(page, width, { note_view: 'board', note_boards: [{ id, name: '국회 대응' }], note_board: id });
-    await expect(chip(page, '국회 대응')).toHaveAttribute('aria-pressed', 'true');
+    await expectCurrent(page, '국회 대응');
     await expect(page.locator('[data-nbb-side]')).toBeHidden();
     await expect(page.locator('[data-nb-empty]')).toHaveText('[+ 노트 붙이기]로 노트를 선택하세요');
-    await page.locator('[data-nbb] [data-nbb-pick]').tap();
+    await page.locator('[data-nb-add-note]').tap(); // [노트 붙이기]는 판 도구줄 그림 단추
     const dlg = page.locator('dialog.nbb-pick');
     await expect(dlg).toBeVisible();
     await dlg.locator('[data-nbb-pf]', { hasText: '회의' }).tap();
@@ -262,10 +285,9 @@ for (const width of [412, 760]) {
     await expect(dlg).toHaveCount(0);
     await expect(cards(page)).toHaveCount(2);
     await expect.poll(() => rows.filter(r => r.metadata.boards?.[id]).map(r => r.id).sort()).toEqual(['n1', 'n2']);
-    // 꾹 누르기 → 메뉴.
-    const c = await chip(page, '국회 대응').boundingBox();
-    await page.touchscreen.tap(c.x + 5, c.y + 5); // 짧게 누르기는 그 보드 고르기
-    await chip(page, '국회 대응').dispatchEvent('pointerdown', { pointerType: 'touch', clientX: c.x + 5, clientY: c.y + 5, isPrimary: true });
+    // 보드 목록 서랍(≡) → 줄 ⋯ 메뉴(꾹 누르기·우클릭과 같은 메뉴 하나).
+    const scope = await boardListScope(page);
+    await scope.locator('[data-nbb-board]', { hasText: '국회 대응' }).locator('xpath=..').locator('[data-nbb-more]').tap();
     await expect(page.locator('[data-nbb-menu] [data-nbb-rename]')).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(page.locator('[data-nbb-menu]')).toBeHidden();
@@ -285,12 +307,12 @@ test('PC 1440: 노트 목록 | 보드 경계 끌기·키보드·새로고침 유
   expect(errors).toEqual([]);
 });
 
-test('S69-83: 화면 기억에 옛 값 [전체](all)가 남아 있어도 무시하고 가장 최근 보드로 연다 — [전체] 칸 없음 (1440)', async ({ page }) => {
+test('S69-83: 화면 기억에 옛 값 [전체](all)가 남아 있어도 무시하고 목록 맨 위 보드로 연다 — [전체] 칸 없음 (1440)', async ({ page }) => {
   const a = 'b1a2b3c4', b = 'bq0q0q0q';
   const { errors } = await fixture(page, 1440, { note_view: 'board', note_boards: [{ id: a, name: '교섭' }, { id: b, name: '국회 대응' }], note_board: 'all' });
-  await expect(page.locator('[data-nbb] .nbb-chip')).toHaveCount(2);
+  await expect(page.locator('[data-nbb-side] [data-nbb-board]')).toHaveCount(2);
   await expect(page.locator('[data-nbb]')).not.toContainText('전체');
-  await expect(chip(page, '국회 대응')).toHaveAttribute('aria-pressed', 'true');
+  await expectCurrent(page, '교섭'); // NOTE-보드폴더: 기억한 보드가 없으면 목록 맨 위 보드
   await expect(page.locator('[data-nbw-none]')).toBeHidden();
   await expect(page.locator('[data-nb-empty]')).toHaveText('왼쪽 노트를 끌어다 놓으세요');
   // 옛 metadata.board 자리가 있는 노트(n1)도 이 보드에 붙지 않았으면 판에 없다.
@@ -311,7 +333,7 @@ test('PC 1280: 보드 노트 목록 줄 마우스 올림 = 공용 색 하나 · 
   // 안내 말풍선 없음: 줄·보드 칸·목록 어디에도 쓰는 법 title이 없다. 이름 칸은 전체 이름.
   await expect(row).not.toHaveAttribute('title', /./);
   await expect(row.locator('.ft-name')).toHaveAttribute('title', '나 노트');
-  await expect(chip(page, '교섭')).not.toHaveAttribute('title', /./);
+  await expect(page.locator('[data-nbb-side] [data-nbb-board]', { hasText: '교섭' })).not.toHaveAttribute('title', /./);
   expect(await side.evaluate(el => [...el.querySelectorAll('[title]')].map(x => x.title).filter(t => /끌어|누르면|우클릭|놓으면/.test(t)))).toEqual([]);
   const bb = await row.boundingBox();
   await page.mouse.move(bb.x + 4, bb.y + 4);

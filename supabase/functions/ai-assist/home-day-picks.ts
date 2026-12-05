@@ -25,6 +25,7 @@ export const DAY_SUGGEST_MAX = 2; // 화면 칸 최대(SUGGEST_MAX와 같음)
 export const DAY_EVENING_HOUR = 18; // 저녁 고르기·기록 제안 시작 시각(한국 시각, SUGGEST_FROM_HOUR와 같음)
 export const DAY_NEWS_BACK_DAYS = 3; // 오늘 포함 최근 사흘 뉴스만 재료로
 export const DAY_NEWS_READ_MAX = 200; // 서버가 최근 사흘에서 읽는 일반 기사 수(이 가운데 서버가 먼저 골라 DAY_NEWS_MAX개만 AI에)
+export const DAY_LEISURE_READ_MAX = 60; // READ-큐레이션: 취미·생활·책·문화·역사 묶음 기사를 따로 읽는 수(업무 묶음 120과 별도)
 export const DAY_READS_GROUP_READ_MAX = 120; // 읽을 거리 묶음(사설·칼럼·외국·그 밖 국내 뉴스 밖 묶음) 기사를 따로 읽는 수
 export const DAY_SEEN_BACK_DAYS = 7; // 지난 이레 안에 홈에 보여 준 글은 다시 보내지 않는다(서버 표 app_home_day_picks 기록)
 export const DAY_EVENTS_MAX = 40; // 화면이 보내는 이번 주 일정 수 상한

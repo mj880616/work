@@ -92,7 +92,7 @@ test('PC 1280: 노트 [폴더] 나무·[보드] 왼쪽 목록 폴더 줄 = [파�
   // [보드] 왼쪽 '노트 목록': 같은 상자·같은 줄. 노트 전용 줄(.nbb-folder·.nbb-note)·큰 [풀기] 단추 없음.
   await view(page2, 'board');
   const side = page2.locator('[data-nbb-side]');
-  await expect(side.locator('.ft-box .ft-box-head')).toHaveText('노트 목록');
+  await expect(side.locator('[data-nbb-list] .ft-box-head')).toHaveText('노트 목록');
   await expect(side.locator('.nbb-folder, .nbb-note, .lk-open, .nbb-side-head')).toHaveCount(0);
   const board = await look(side.locator('.ft-row', { has: page2.locator(`[data-nbb-folder="${F3}"]`) }));
   for (const k of ['cls', 'h', 'font', 'weight', 'ico', 'boxed']) expect(board[k], `[보드] 목록 ${k}`).toBe(files[k]);
@@ -148,7 +148,7 @@ test('폰 390: 보드 [+ 노트 붙이기] 창 폴더 줄 = [파일] 폰 폴더 
   const files = await filesLook(browser, 390, p => p.locator('#filesRoot [data-fx-box="od"] .ft-row.ft-folder').first());
   const { errors } = await notesServer(page2, 390);
   await view(page2, 'board');
-  await page2.locator('[data-nbb] [data-nbb-pick]').click();
+  await page2.locator('[data-note-board] [data-nb-add-note]').click();
   const dlg = page2.locator('dialog.nbb-pick');
   const pick = await look(dlg.locator('.ft-row', { has: page2.locator(`[data-nbb-pf="${F3}"]`) }));
   for (const k of ['cls', 'h', 'font', 'weight', 'ico']) expect(pick[k], `고르기 창 ${k}`).toBe(files[k]);

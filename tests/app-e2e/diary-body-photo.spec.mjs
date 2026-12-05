@@ -384,3 +384,59 @@ test('사진이 20장 찬 일기: 위 사진을 본문에 넣어도 첨부 20개
   expect(f.rows[0].metadata.body_photos).toEqual(['day3']);
   expect(f.errors).toEqual([]);
 });
+
+// 12/05 13:20 폰 실기기: 위 줄 사진 아래에서 [본문에 넣기] 작은 메뉴가 그 사진의 코멘트(선택) 칸 위에 얹혀 글자가 겹쳐 보였다(헤드리스 가짜 사진 시험은 못 잡음).
+// 겹침은 화면 글자 모양이 아니라 요소 상자(getBoundingClientRect)가 겹치는지로 본다. 폭 360·390·412, 큰 글자·확대는 더 좁은 폭(280)으로 대신한다.
+const overlap = (a, b) => Math.min(a.right, b.right) - Math.max(a.left, b.left) > 0.5 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 0.5;
+const PHOTOS = n => Array.from({ length: n }, (_, i) => ({ drive_file_id: `day${i + 1}`, file_name: `IMG_${i + 1}.jpg`, mime_type: 'image/jpeg', size_bytes: 100 }));
+async function openEditor(page, width, n) {
+  const f = await fixture(page, { width, attachments: PHOTOS(n) });
+  await page.evaluate(() => window.KPTURouter.go('diary'));
+  await cell(page).click();
+  await page.locator('#diaryRoot [data-diary-edit]').click();
+  const ed = editorOf(page);
+  await expect(field(ed)).toBeVisible();
+  await expect(ed.locator('.diary-thumb')).toHaveCount(n);
+  return { f, ed };
+}
+for (const width of [280, 360, 390, 412]) {
+  for (const n of [0, 1, 3]) {
+    test(`하루 기록 수정 창: 사진 ${n}장일 때 줄 요소가 서로 겹치지 않고 옆으로 삐져나가지 않는다 (${width})`, async ({ page }) => {
+      const { f, ed } = await openEditor(page, width, n);
+      const boxes = await ed.evaluate(root => {
+        const r = el => { const b = el.getBoundingClientRect(); return { left: b.left, top: b.top, right: b.right, bottom: b.bottom }; };
+        const list = [];
+        const add = (name, el) => { if (el && el.getClientRects().length) list.push({ name, ...r(el) }); };
+        add('위 줄(날짜·사진 단추)', root.querySelector('.diary-edit-top'));
+        root.querySelectorAll('.diary-thumb-cell').forEach((c, i) => { add(`사진 ${i + 1} 썸네일`, c.querySelector('.diary-thumb')); add(`사진 ${i + 1} 코멘트`, c.querySelector('.diary-comment')); });
+        add('글 칸', root.querySelector('.diary-doc'));
+        // 저장 줄은 화면 아래에 붙어 따라오는 줄(save-row-sticky)이라 긴 글 위에 얹히는 것이 원래 모양이다 — 겹침 검사에서 뺀다.
+        const own = r(root);
+        return { list, own, scrollW: document.documentElement.scrollWidth, innerW: innerWidth, overflowX: [...root.querySelectorAll('*')].filter(e => e.getClientRects().length && !e.closest('.diary-doc') && r(e).right > own.right + 1).map(e => e.className || e.tagName) };
+      });
+      for (let i = 0; i < boxes.list.length; i++) for (let j = i + 1; j < boxes.list.length; j++) expect(overlap(boxes.list[i], boxes.list[j]), `${boxes.list[i].name} × ${boxes.list[j].name}`).toBe(false);
+      expect(boxes.overflowX).toEqual([]);
+      expect(boxes.scrollW).toBeLessThanOrEqual(boxes.innerW);
+      expect(f.errors).toEqual([]);
+    });
+  }
+  test(`위 줄 사진 메뉴 [본문에 넣기]는 그 사진·코멘트 칸을 가리지 않고 화면 안에 뜬다 (${width})`, async ({ page }) => {
+    const { f, ed } = await openEditor(page, width, 3);
+    for (const id of ['day1', 'day3']) {
+      await ed.locator(`[data-diary-thumb-menu="${id}"]`).click();
+      const menu = page.locator('#diaryPhotoInlineMenu');
+      await expect(menu.locator('[data-diary-inline-do]')).toBeVisible();
+      const got = await page.evaluate(id => {
+        const r = el => { const b = el.getBoundingClientRect(); return { left: b.left, top: b.top, right: b.right, bottom: b.bottom }; };
+        const cellEl = document.querySelector(`[data-diary-thumb="${id}"]`).closest('.diary-thumb-cell');
+        return { menu: r(document.getElementById('diaryPhotoInlineMenu')), thumb: r(cellEl.querySelector('.diary-thumb')), comment: r(cellEl.querySelector('.diary-comment')), vw: document.documentElement.clientWidth, vh: innerHeight };
+      }, id);
+      expect(overlap(got.menu, got.thumb), `메뉴 × ${id} 썸네일`).toBe(false);
+      expect(overlap(got.menu, got.comment), `메뉴 × ${id} 코멘트 칸`).toBe(false);
+      expect(got.menu.left).toBeGreaterThanOrEqual(0); expect(got.menu.right).toBeLessThanOrEqual(got.vw); expect(got.menu.bottom).toBeLessThanOrEqual(got.vh);
+      await page.keyboard.press('Escape');
+      await expect(menu).toBeHidden();
+    }
+    expect(f.errors).toEqual([]);
+  });
+}

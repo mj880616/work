@@ -12,6 +12,7 @@ import { seoulDayOf } from "./home-day-picks.ts";
 export const RECS_BACK_DAYS = 3; // 뉴스: 오늘 포함 최근 사흘(홈과 같음)
 export const RECS_OUTSIDE_BACK_DAYS = 7; // 사회운동 글은 드물게 들어와 이레
 export const RECS_NEWS_READ_MAX = 300; // 일반 기사 읽는 수(최근 것부터)
+export const RECS_LEISURE_READ_MAX = 60; // READ-큐레이션: 취미·생활·책·문화·역사 묶음(업무 묶음 120과 별도)
 export const RECS_GROUP_READ_MAX = 120; // 읽을 거리 묶음(사설·칼럼·외국 등) 기사를 따로 읽는 수(홈과 같음)
 export const RECS_OUTSIDE_READ_MAX = 100;
 export const RECS_SEEN_BACK_DAYS = 6; // 지난 엿새 묶음에 넣은 글은 다시 넣지 않는다
