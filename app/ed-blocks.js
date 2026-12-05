@@ -638,8 +638,8 @@ export function mountBlocks({pm, view, schema, root, box, bar = root, handles = 
     list.forEach((it, i) => {
       const g = SLASH_GROUP_OF[it[0]];
       if (g !== group) { group = g; rows.push(make('div', 'ed-slash-group', SLASH_GROUPS.find(x => x[0] === g)[1])); }
-      const b = make('button', i === active ? 'is-active' : '');
-      b.type = 'button'; b.dataset.edSlash = it[0]; b.setAttribute('role', 'option'); b.setAttribute('aria-selected', String(i === active));
+      const b = make('div', i === active ? 'ed-slash-opt is-active' : 'ed-slash-opt');
+      b.dataset.edSlash = it[0]; b.setAttribute('role', 'option'); b.setAttribute('aria-selected', String(i === active));
       b.append(blockIcon(it[0]), make('span', 'ed-slash-name', it[1]));
       if (SLASH_HINT[it[0]]) b.append(make('span', 'ed-slash-hint', SLASH_HINT[it[0]]));
       rows.push(b);

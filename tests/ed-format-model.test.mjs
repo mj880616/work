@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import {FORMAT_BUTTONS, FORMAT_SHORTCUTS, HIGHLIGHT_PICK, COLOR_PICK, highlightChoices, colorChoices, nextIndex, tipText} from '../app/ed-format-model.mjs';
 import {HIGHLIGHTS} from '../app/ed-schema.mjs';
 
-test('서식 창 단추: 글자 서식 4개 | 형광펜·글자색 | 링크·서식 지우기 (코드는 아직 없음)', () => {
+test('서식 창 단추: 글자 서식 4개 | 형광펜·글자색 | 링크·서식 삭제 (코드는 아직 없음)', () => {
   assert.deepEqual(FORMAT_BUTTONS.map(b => b[0]), ['strong', 'em', 'underline', 'strike', 'highlight', 'color', 'link', 'clear']);
   assert.deepEqual([...new Set(FORMAT_BUTTONS.map(b => b[4]))], ['mark', 'paint', 'more']);
   assert.equal(FORMAT_BUTTONS.find(b => b[0] === 'strike')[3], 'Ctrl+Shift+S');

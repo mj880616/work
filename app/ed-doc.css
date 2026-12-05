@@ -300,7 +300,6 @@
 .ed-dragging .ed-input{-webkit-user-select:none;user-select:none}
 .ed-drop-line{position:absolute;z-index:4;height:2px;border-radius:1px;background:var(--kptu-primary);pointer-events:none}
 .ed-block-menu .ed-block-sep{padding:4px 8px 0;font-size:var(--ds-text-meta,12px);color:var(--kptu-muted);border-top:var(--ds-line-width,1px) solid var(--ds-line,var(--kptu-border));margin-top:2px}
-.ed-slash .is-active{outline:2px solid var(--kptu-primary-soft);outline-offset:-2px}
 .ed-drag-ghost{position:fixed;z-index:45;max-height:96px;overflow:hidden;opacity:.55;pointer-events:none;padding:2px 6px;border-radius:var(--ds-radius-control,6px);background:var(--kptu-surface);box-shadow:var(--kptu-shadow-float)}
 .ed-drag-ghost>*{margin:0}
 /* 사진 붙이기(노트 ②): 사진 옆에 놓을 자리는 세로선(노션 방식) — 가로선과 같은 색·굵기 */
@@ -309,12 +308,13 @@
 .ed-input .ed-photo-row [draggable][contenteditable=false]{user-select:none}
 /* NOTE-블록메뉴종류별: 폰에서 사진을 꾹 눌러도 브라우저 기본 메뉴(이미지 저장·미리 보기)·글 고르기·끌어가기가 뜨지 않게(꾹 누르기는 편집기가 처리) */
 .ed-blocks-touch .ed-photo,.ed-blocks-touch .ed-photo img{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;-webkit-user-drag:none}
-/* NOTE-노트편집기PC ①(2026-12-06): '/' 목록 = 칸 테두리 없는 한 줄 목록(아이콘 + 이름 + 회색 바로 쓰기 기호), 고른 줄만 바탕, 묶음 이름 줄, 맨 아래 안내 한 줄. */
+/* NOTE-노트편집기PC ①(2026-12-06): '/' 목록 = 칸 테두리 없는 한 줄 목록(아이콘 + 이름 + 회색 바로 쓰기 기호), 고른 줄만 바탕, 묶음 이름 줄, 맨 아래 안내 한 줄.
+   줄은 단추가 아니라 목록 선택지(role=option)라 버튼 6가지 기준(UI-버튼6가지)에 걸리지 않는다. */
 .ed-bar .ed-slash{min-width:240px;gap:0;padding:4px 0 0}
-.ed-bar .ed-slash button{height:var(--ds-compact-height,32px);padding:0 12px;border:0;border-radius:0;background:transparent;color:var(--kptu-ink)}
-.ed-bar .ed-slash button:hover{background:var(--kptu-surface-subtle)}
-.ed-bar .ed-slash button.is-active{background:var(--kptu-primary-soft);outline:0}
-.ed-slash .ed-block-icon{color:var(--kptu-muted)}
+.ed-slash .ed-slash-opt{display:flex;align-items:center;gap:8px;min-height:var(--ds-compact-height,32px);padding:0 12px;color:var(--kptu-ink);cursor:pointer;box-sizing:border-box}
+.ed-slash .ed-slash-opt:hover{background:var(--kptu-surface-subtle)}
+.ed-slash .ed-slash-opt.is-active{background:var(--kptu-primary-soft)}
+.ed-slash .ed-block-icon{flex:0 0 auto;color:var(--kptu-muted)}
 .ed-slash .ed-slash-name{flex:1 1 auto;font-size:var(--ds-text-row,13px)}
 .ed-slash .ed-slash-hint{margin-left:auto;padding-left:16px;font-size:var(--ds-text-meta,12px);color:var(--kptu-muted);font-family:ui-monospace,monospace}
 .ed-slash .ed-slash-group{padding:6px 12px 2px;font-size:var(--ds-text-meta,12px);color:var(--kptu-muted)}
