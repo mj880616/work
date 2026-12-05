@@ -13,7 +13,7 @@ const N = 240;
 const pad = (n, w = 3) => String(n).padStart(w, '0');
 const MEDIA = Array.from({ length: N }, (_, i) => {
   const day = `2026-10-${pad(30 - Math.floor(i / 12), 2)}`;
-  return { id: 'P' + pad(i), name: 'p.jpg', day, taken_at: `${day}T03:00:${pad(12 - (i % 12), 2)}.000Z`, approx: false, kind: 'photo', screenshot: false, duration_ms: null };
+  return { id: 'P' + pad(i), name: 'p.jpg', day, taken_at: `${day}T${pad(3 + (12 - (i % 12)), 2)}:00:00.000Z`, approx: false, kind: 'photo', screenshot: false, duration_ms: null };
 });
 // 칸 폭을 소수로(폴드처럼). 줄만 좁히고 위 줄·아래 단추줄은 그대로.
 const FRACTION_CSS = '#appView #photosView .diary-viewer-strip{ flex:1 1 auto !important; width:100.5px !important; max-width:100.5px !important; }';

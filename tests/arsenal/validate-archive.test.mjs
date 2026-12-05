@@ -245,3 +245,30 @@ test('photos are checked on 2026-27 finished matches too', () => {
   recent.photos = [{ url: 'http://x.test/a.jpg', label: 'a', credit: 'b', link: 'https://x.test' }];
   assert.match(auditArchive(data, { complete: false }).errors.join(' '), /photo/i);
 });
+
+// 늦게 올라온 하이라이트 영상: 기존 2026-27 기록에 유튜브 영상 링크만 더하는 것은 허용, 그 밖의 media 변경은 거절.
+const recentWithBaseline = () => {
+  const data = copy();
+  return { data, recent: data.find(m => m.season === '2026-27' && !m.upcoming) };
+};
+const video = { label: '하이라이트 영상 · 쿠팡플레이', url: 'https://www.youtube.com/watch?v=aHTwnlju7RE' };
+
+test('adding a YouTube highlight link to an existing 2026-27 record passes', () => {
+  const { data, recent } = recentWithBaseline();
+  recent.media = [video, ...(recent.media ?? [])];
+  assert.deepEqual(auditArchive(data, { complete: false, baselineMatches: original }).errors, []);
+});
+
+test('removing or changing existing 2026-27 media, or adding a non-video link, is rejected', () => {
+  const removed = recentWithBaseline();
+  removed.recent.media = [video];
+  if ((original.find(m => m.id === removed.recent.id).media ?? []).length) {
+    assert.match(auditArchive(removed.data, { complete: false, baselineMatches: original }).errors.join(' '), /2026-27/);
+  }
+  const nonVideo = recentWithBaseline();
+  nonVideo.recent.media = [{ label: '기사', url: 'https://example.com/a' }, ...(nonVideo.recent.media ?? [])];
+  assert.match(auditArchive(nonVideo.data, { complete: false, baselineMatches: original }).errors.join(' '), /2026-27/);
+  const badVideo = recentWithBaseline();
+  badVideo.recent.media = [{ label: '영상', url: 'https://www.youtube.com/watch?v=short' }, ...(badVideo.recent.media ?? [])];
+  assert.match(auditArchive(badVideo.data, { complete: false, baselineMatches: original }).errors.join(' '), /2026-27/);
+});
