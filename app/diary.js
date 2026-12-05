@@ -713,10 +713,12 @@ function dropField() {
 // 단추 상태의 주인은 이 함수 하나: 처음 그릴 때(renderEditor)도, 올리기가 끝났을 때(paintPendingUploads)도 같은 길로 칠한다.
 function paintInlineButton(button, id) {
   if (!button) return;
-  button.dataset.diaryThumbMenu = id; button.disabled = !id;
+  button.dataset.diaryThumbMenu = id;
+  if (id) { button.removeAttribute('aria-disabled'); button.tabIndex = 0; } else { button.setAttribute('aria-disabled', 'true'); button.tabIndex = -1; }
 }
 function inlineButton(id, label) {
-  const button = document.createElement('button'); button.type = 'button'; button.className = 'diary-thumb-open';
+  // 버튼 모양 선언을 늘리지 않으려고 칸(role=button)으로 둔다. 누르기·Enter·Space는 아래 root 처리기가 받는다.
+  const button = document.createElement('span'); button.className = 'diary-thumb-open'; button.setAttribute('role', 'button');
   button.setAttribute('aria-haspopup', 'true'); button.setAttribute('aria-expanded', 'false'); button.setAttribute('aria-label', `${label} 메뉴`);
   paintInlineButton(button, id);
   return button;
@@ -788,7 +790,7 @@ let inlineMenu = null, chooseDone = null;
 function inlineMenuOf() {
   return inlineMenu ||= createAnchoredMenu({id:'diaryPhotoInlineMenu', className:'diary-lv-menu diary-inline-menu', label:'사진 메뉴', historyKey:'kptuDiaryInlineMenu',
     key:trigger => trigger.dataset.diaryThumbMenu || 'choose', canOpen:() => !!edit && !edit.busy,
-    render: id => id === 'choose' ? chooseHtml() : '<button type="button" data-diary-inline-do>본문에 넣기</button>',
+    render: id => id === 'choose' ? chooseHtml() : '<button type="button" class="row-act" data-diary-inline-do>본문에 넣기</button>',
     onAction: (button, active) => {
       if (button.matches('[data-diary-inline-do]')) { inlinePhoto(active.id); return; }
       // 시안 C: '새 사진 업로드'는 편집기의 파일 고르기로, 위에 올린 사진은 시안 A와 같은 한 길(inlinePhoto)로 — 위 줄에서 빠지고 장부에 남는다.
@@ -801,7 +803,7 @@ function inlineMenuOf() {
 function chooseHtml() {
   const shots = new Map([...editor.querySelectorAll('.diary-thumb')].map(item => [item.dataset.diaryThumb || edit.pending[Number(item.dataset.diaryPending)]?.up?.drive_file_id, item.querySelector('img')?.src || '']));
   const ids = topPhotoIds();
-  return `<button type="button" data-diary-choose="new">새 사진 업로드</button><p class="diary-inline-hint">위에 올린 사진에서 선택</p><div class="diary-inline-grid">${ids.map((id, i) => `<button type="button" data-diary-choose="${esc(id)}" aria-label="사진 ${i + 1} 본문에 넣기">${shots.get(id) ? `<img alt="" src="${esc(shots.get(id))}">` : `<span>${i + 1}</span>`}</button>`).join('')}</div>`;
+  return `<button type="button" class="row-act" data-diary-choose="new">새 사진 업로드</button><p class="diary-inline-hint">위에 올린 사진에서 선택</p><div class="diary-inline-grid">${ids.map((id, i) => `<button type="button" class="icon-btn diary-inline-cell" data-diary-choose="${esc(id)}" aria-label="사진 ${i + 1} 본문에 넣기">${shots.get(id) ? `<img alt="" src="${esc(shots.get(id))}">` : `<span>${i + 1}</span>`}</button>`).join('')}</div>`;
 }
 // 편집기 [넣기 ▸ 사진](시안 C): 위에 올린 사진이 있으면 '새 사진 업로드' 또는 그 사진 고르기, 없으면 바로 새 사진 고르기.
 // 폰은 [사진]이 [넣기] 목록 안에 있어 누르면 목록 겹이 닫힌다 — 그 뒤로가기가 새 메뉴의 기록 칸을 지우지 않게 닫힘이 끝난 뒤에 연다.
@@ -1348,11 +1350,13 @@ root.addEventListener('click', event => {
   if (button.matches('[data-diary-delete]')) return removeDiary(edit ? edit.row : rows.get(selected));
   if (button.matches('[data-diary-editor-close]')) return askCloseEditor(button);
   if (button.matches('[data-diary-pick]')) return editor.querySelector('[data-diary-input]')?.click();
-  if (button.matches('[data-diary-thumb-menu]')) return inlineMenuOf().open(button);
   if (button.matches('[data-diary-unpick]')) { const entry = edit.pending[Number(button.dataset.diaryUnpick)]; if (entry && !edit.busy) dropEntry(edit, entry); return; }
   if (button.matches('[data-diary-remove]')) return removePhoto(button.dataset.diaryRemove, button);
   if (button.matches('[data-diary-save]')) return save();
 });
+const openThumbMenu = target => { if (!edit || target.getAttribute('aria-disabled') === 'true') return; inlineMenuOf().open(target); };
+root.addEventListener('click', event => { const target = event.target.closest?.('[data-diary-thumb-menu]'); if (target && edit && !event.target.closest('button')) openThumbMenu(target); });
+root.addEventListener('keydown', event => { const target = event.target.closest?.('[data-diary-thumb-menu]'); if (target && event.target === target && (event.key === 'Enter' || event.key === ' ')) { event.preventDefault(); openThumbMenu(target); } });
 root.addEventListener('input', event => {
   if (!edit) return;
   if (event.target.matches('[data-diary-comment]')) edit.comments[event.target.dataset.diaryComment] = event.target.value;
