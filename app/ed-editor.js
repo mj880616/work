@@ -838,6 +838,8 @@ export async function createDocEditor({host, value = null, onChange = null, labe
     [FORMAT_SHORTCUTS.strike]: pm.toggleMark(M.strike),
     [FORMAT_SHORTCUTS.highlight]: () => { setNamedMark(M.highlight, namedMark(view.state, M.highlight) ? '' : 'yellow'); return true; },
     [FORMAT_SHORTCUTS.enter]: () => !!fmtPop?.enter(),
+    // NOTE-노트편집기PC ④: 제목 단축키 Ctrl+Alt+1~3(같은 제목에서 다시 누르면 본문으로).
+    ...Object.fromEntries([1, 2, 3].map(n => [`Mod-Alt-${n}`, () => { setTextStyle(currentStyle(view.state) === `h${n}` ? DEFAULT_BODY : `h${n}`); return true; }])),
     Escape: () => { if (!openName) return false; closePanels(); return true; },
     'Mod-\\': (st, d) => clearFormat(st, d),
     Tab: pm.chainCommands(nextCellOrRow, pm.sinkListItem(N.list_item), indentBy(1)),
@@ -851,12 +853,20 @@ export async function createDocEditor({host, value = null, onChange = null, labe
   const topLine = $s => $s.depth === 1 && $s.parent.type === N.paragraph;
   const onlyTop = rule => { const handler = rule.handler; rule.handler = (st, match, from, to) => topLine(st.doc.resolve(from)) ? handler(st, match, from, to) : null; return rule; };
   const shortcutRules = shortcuts ? [
-    onlyTop(pm.textblockTypeInputRule(/^(#{2,3})\s$/, N.heading, m => ({level: m[1].length}))),
+    onlyTop(pm.textblockTypeInputRule(/^(#{1,3})\s$/, N.heading, m => ({level: m[1].length}))),
     onlyTop(pm.wrappingInputRule(/^\s*([-*])\s$/, N.bullet_list)),
     onlyTop(pm.wrappingInputRule(/^(1)\.\s$/, N.ordered_list, m => ({order: +m[1]}), (m, node) => node.childCount + node.attrs.order === +m[1])),
     onlyTop(pm.wrappingInputRule(/^\s*>\s$/, N.blockquote)),
     // NOTE-코드칸바로쓰기: three backticks on a plain top-level line turn it into a code block right away (no space needed).
     onlyTop(pm.textblockTypeInputRule(/^```$/, N.code_block)),
+    // NOTE-노트편집기PC ④(2026-12-01 승인 4절): `[] `(또는 `[ ] `) = 할 일 체크 목록, `---` = 구분선(칸 없이 바로, 아래에 빈 줄에서 이어 씀).
+    onlyTop(pm.wrappingInputRule(/^\s*\[\s?\]\s$/, N.bullet_list, {marker: CHECK_MARKER})),
+    new pm.InputRule(/^---$/, (st, match, start) => {
+      const $s = st.doc.resolve(start);
+      if (!topLine($s)) return null;
+      const from = $s.before(), tr = st.tr.replaceWith(from, $s.after(), [N.horizontal_rule.create(), N.paragraph.create({style: DEFAULT_BODY})]);
+      return tr.setSelection(pm.TextSelection.create(tr.doc, from + 2));
+    }),
     new pm.InputRule(/\*\*([^*\s](?:[^*]*[^*\s])?)\*\*$/, (st, match, from, to) => {
       const text = match[1], tr = st.tr;
       tr.replaceWith(from, to, st.schema.text(text, [...st.doc.resolve(from).marks(), M.strong.create()]));
