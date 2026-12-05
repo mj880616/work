@@ -50,7 +50,7 @@ const routeStyles={
   feedback:['./feedback.css','./ui-standard.css'],
   signups:['./signups.css','./ui-standard.css'],
   // BLOG ③: 운영자 [블로그](?view=blog). 올리기 고르기·설정 창은 small-form-modal.css.
-  blog:['./blog-app.css','./small-form-modal.css','./ui-standard.css'],
+  blog:['./blog-app.css','./small-form-modal.css','./basket-picker.css','./ui-standard.css'],
   // SEC-기능PIN잠금 ②: 잠금 화면(설정 목록·숫자 판).
   lock:['./lock.css','./ui-standard.css'],
   // S68-09 READ-읽을거리함: 읽을 거리 목록·글 보기(줄 메뉴는 feed.css 공용 작은 메뉴).
