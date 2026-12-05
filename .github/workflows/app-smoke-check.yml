@@ -1525,6 +1525,9 @@ jobs:
       - name: Check business summary table by hand and internal meetings left out (WEEKLY-요약표수기)
         run: node --test tests/weekly-summary-hand.test.mjs
 
+      - name: Check business screen summary table group reading (WEEKLY-요약표사업관리마감)
+        run: node --test tests/weekly-area-groups.test.mjs
+
       - name: Check business report one-line update (MTG-한줄업데이트)
         run: node --test tests/report-oneline.test.mjs
 
