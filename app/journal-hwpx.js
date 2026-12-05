@@ -339,7 +339,7 @@ export function mountWeeklyHwpx(host, {getWeek, onCarry, onMemory, onDraft, onFl
     if (state?.store?.dirty) void saveDraft(state);
     if (state?.store) { clearTimeout(state.store.timer); clearTimeout(state.store.retryTimer); state.store.retryTimer = null; }
     run++; sourceRun++; state = null; weekDraft = null; flight = null; engine?.close(); engine = null; paintDraft(); undoLine.hidden = true;
-    groupsKey = ''; groupsAsked = ''; // S67-31: 다시 연 판의 2. 1) 묶음이 옛 판과 같아도 다시 그리게 알린다
+    groupsKey = ''; groupsAsked = ''; groupsToldWeek = ''; groupsFailed.clear(); // S67-31: 다시 연 판의 2. 1) 묶음이 옛 판과 같아도 다시 그리게 알린다
     schedEdit = null; schedNote = null; schedAi = false; clearTimeout(schedNoteTimer);
     opened = false; fileParts.replaceChildren(); say(message); paintTop(); paintConfirm(); renderRequestNote(); paintPlace();
   }
@@ -354,7 +354,7 @@ export function mountWeeklyHwpx(host, {getWeek, onCarry, onMemory, onDraft, onFl
     const p = latestBase(rt, reportDay(week));
     basePick.set(week, p);
     const was = baseKnown.get(week);
-    p.then(pick => { baseKnown.set(week, pick?.doc ? 'some' : 'none'); }, () => { if (basePick.get(week) === p) basePick.delete(week); })
+    p.then(pick => { baseKnown.set(week, pick?.doc ? 'some' : 'none'); }, () => { if (basePick.get(week) === p) basePick.delete(week); settleGroups(week); /* 못 찾으면 표는 기다리지 않고 지금 모양(양식 묶음 없음)으로 */ })
       .finally(() => { baseFlight.delete(week); if (baseKnown.get(week) !== was && getWeek().start === week) onBase(week); });
     return p;
   }
@@ -847,19 +847,27 @@ export function mountWeeklyHwpx(host, {getWeek, onCarry, onMemory, onDraft, onFl
   }
   // 바탕을 연 뒤 확정 버튼 줄 아래에 보이는 것만 그린다(WEEKLY-한흐름확정 ②). 보고서 칸 줄·이름·일시·1. 요청사항은 [주간 정리] 흐름에 있다.
   // WEEKLY-사업영역묶음 ②: 화면 2. 1) 요약표 첫 칸(양식 자리). 바탕·이름·고른 자리가 바뀌어 묶음이 달라졌을 때만 화면에 다시 그리라고 알린다.
-  let groupsKey = '', groupsAsked = '';
+  let groupsKey = '', groupsAsked = '', groupsToldWeek = '';
   const groupsOf = s => (s?.draft?.areaGroups ? s.draft.areaGroups(s.base, s.me, areaNames(s), {places:placesOf(s)}) : null);
   // S67-31: 묶음의 원본은 그 주 바탕(양식) 하나. 바탕을 아직 안 연 주는 같은 바탕 열기(ensure)로 한 번 연다 — 열리면 renderEdit → tellGroups 가
   // 2. 1)을 다시 그리라고 알린다(그리기는 weekly-summary-table.js 하나). 주가 바뀌면(close) 다시 열 수 있게 잊는다. 바탕이 없는 주('none')·
   // 아직 모르는 주('unknown' — 알게 되면 onBase 로 다시 그려 여기 다시 옴)는 열지 않는다. 열기가 실패해도 같은 주에 되풀이하지 않는다.
+  // 돌려주는 값: Map = 양식 묶음, null = 양식이 없거나 열지 못함(확정 — 지금 모양), undefined = 아직 모름(표는 구조를 그리지 않고 자리만 둠 — 모르는 채 그리면 칸이 한 칸씩 밀려 바뀜).
+  const groupsFailed = new Set();
+  const settleGroups = week => { if (groupsFailed.has(week)) return; groupsFailed.add(week); if (getWeek().start === week) onFlow(); };
   function areaGroups(week) {
     if (state && state.start === week) return groupsOf(state);
-    if (week && week === getWeek().start && groupsAsked !== week && baseState(week) === 'some') { groupsAsked = week; void ensure().catch(() => {}); }
-    return null;
+    if (!week || week !== getWeek().start) return null;
+    const known = baseState(week);
+    if (known === 'none' || groupsFailed.has(week)) return null;
+    if (known === 'unknown') checkBase(week); // 찾기 결과가 오면 onBase 로 다시 그린다(못 찾으면 아래 pickFor 실패 길이 확정)
+    else if (groupsAsked !== week) { groupsAsked = week; ensure().then(s => { if (!s) settleGroups(week); }, () => settleGroups(week)); }
+    return undefined;
   }
   function tellGroups() {
     const g = groupsOf(state), key = g ? JSON.stringify([state.start, ...g]) : '';
-    if (key !== groupsKey) { groupsKey = key; onFlow(); }
+    // 묶음이 같아도(양식 없음 → 없음) 그 주를 '알게 된' 첫 때는 알린다 — 표가 모르는 동안 자리만 두고 기다리므로.
+    if (key !== groupsKey || groupsToldWeek !== state.start) { groupsKey = key; groupsToldWeek = state.start; onFlow(); }
   }
   function renderEdit() {
     const s = state, parts = [];
