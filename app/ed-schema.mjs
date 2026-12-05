@@ -155,7 +155,8 @@ function attrsOf(type, a) {
   if (type === 'toggle') return a.open === false ? {open:false} : null;
   if (type === 'image') {
     var img = {src:typeof a.src === 'string' && PHOTO_SRC.test(a.src) ? a.src : null, alt:cleanString(a.alt).slice(0, LIMITS.alt)};
-    var ia = alignOf(a.align); if (ia) img.align = ia;
+    // 사진은 왼쪽·가운데·오른쪽을 따로 저장한다. 값이 없는 옛 사진은 가운데 모양 그대로(양쪽 맞춤은 사진에 뜻이 없어 버린다).
+    var ia = a.align === 'left' || a.align === 'center' || a.align === 'right' ? a.align : null; if (ia) img.align = ia;
     // 그림 가로 크기(px, 정수만). 숫자가 아니거나 범위 밖이면 버린다(= 크기 지정 없음, 옛 그림과 같은 모양).
     if (intIn(a.width, PHOTO_W_MIN, PHOTO_W_MAX, 0)) img.width = a.width;
     return img;
