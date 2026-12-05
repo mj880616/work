@@ -133,6 +133,7 @@
 :is(.lu-more-panel,.lu-folder-menu) .lu-menu-check{color:var(--kptu-primary-ink);font-weight:700}
 :is(.lu-more-panel,.lu-folder-menu) .lu-menu-sep{height:0;margin:4px 6px;border:0;border-top:var(--ds-line-width,1px) solid var(--ds-line,var(--kptu-border))}
 @media(max-width:760px){:is(.lu-more-panel,.lu-folder-menu) .lu-menu-key{display:none}}
+:is(.lu-more-panel,.lu-folder-menu)[data-dense] :is(button,button.row-act){min-height:var(--ds-field-height,28px)} /* STD-C12: 창보다 정말 긴 메뉴만 줄 높이를 기준값 안에서 줄임 */
 /* 줄 안 이름 입력칸: 제목 자리에 그대로(같은 글자 크기), 한 줄. 폰은 제목이 있던 윗줄 전체. */
 .lu-row .lu-rename-input{flex:1;min-width:0;box-sizing:border-box;height:var(--ds-compact-height,32px);margin:0;padding:0 8px;font:inherit;font-size:15px;line-height:1.4}
 .lu-node-head .lu-folder-rename{flex:1;min-width:0;box-sizing:border-box;height:var(--ds-compact-height,32px);margin:-4px 0;padding:0 8px;font:inherit;line-height:1.4}

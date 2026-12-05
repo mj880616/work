@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { boardFixture, nbNode, nbEditor, nbBox, nbCenter, nbBlank } from './helpers/note-board-fixture.mjs';
+import { boardFixture, nbNode, nbEditor, nbBox, nbCenter, nbBlank, SB } from './helpers/note-board-fixture.mjs';
 import { chooseBasketKind } from './helpers/basket-kind.mjs';
 
 // BOARD-화면이동·다시실행(사용자 2026-11-28, standard-interactions.md B11·B12). 이름·글은 지어낸 것.
@@ -7,7 +7,14 @@ import { chooseBasketKind } from './helpers/basket-kind.mjs';
 //     더하기는 Shift+끌기만, Shift+휠 = 좌우, 휠 = 위아래. 폰 손가락 끌기 = 판 이동 그대로.
 // B12 다시 실행: Ctrl+Y(보조 Ctrl+Shift+Z) = 방금 되돌린 일을 다시(서버에도), 새 일을 하면 다시 실행 없음, 되돌린 알림에 [다시 실행].
 test.describe.configure({ timeout: 60000 });
-test.use({ permissions: ['clipboard-read', 'clipboard-write'], hasTouch: true });
+test.use({ permissions: ['clipboard-read', 'clipboard-write'], hasTouch: true, trace: 'retain-on-failure' }); // 실패하면 CI 아티팩트(test-results)에 trace가 남는다(main 간헐 실패 #3537 근거 확보).
+// 글 상자 저장(PATCH) 요청이 앱에서 나간 시각·내용 기록. 실패하면 첨부해 어떤 요청이 안 나갔는지 보게 한다.
+function recordPatches(page) {
+  const t0 = Date.now(), patches = [];
+  page.on('request', r => { if (r.method() === 'PATCH' && r.url().startsWith(SB + '/rest/v1/app_note_board_texts')) patches.push({ ms: Date.now() - t0, id: new URL(r.url()).searchParams.get('id'), body: r.postDataJSON() }); });
+  return patches;
+}
+const attachPatches = (patches, info) => info.attach('patch-timeline', { body: JSON.stringify(patches, null, 1), contentType: 'application/json' });
 const BID = 'bk112801';
 const SEED = [
   { id: 'P1', board_id: BID, body: '첫 상자', x: 300, y: 380 },
@@ -178,8 +185,35 @@ test('B12 PC: 알림 [다시 실행] 단추 = Ctrl+Y, 새 일을 하면 다시 �
   expect(errors).toEqual([]);
 });
 
-test('B12 PC: 옮기기·글 고치기·붙여넣기도 Ctrl+Z → Ctrl+Y (1280)', async ({ page }) => {
+// 고침 → 되돌리기 → 다시 하기를 서버 답이 오기 전에 이어 해도, 다시 하기 저장 요청이 앞의 같은 요청에 합쳐지지 않고 따로 나가 서버에 마지막 모습이 남는다.
+// (runtime-client api의 같은 요청 합치기 때문에 다시 하기가 서버에 안 가던 문제: B12 간헐 실패 #3537의 원인.)
+test('B12 PC: 저장 답이 늦어도 Ctrl+Z → Ctrl+Y 저장 요청이 따로 나가 서버에 다시 한 모습이 남는다 (1280)', async ({ page }, info) => {
   const { errors, textRows } = await boardFixture(page, 1280, { bid: BID, seed: SEED });
+  const patches = recordPatches(page);
+  // 서버 답을 쥐고 있다가 아래에서 놓는다(요청이 나간 채 답을 기다리는 시간을 시험이 정한다 — 시간 맞추기 아님).
+  let release; const held = new Promise(z => { release = z; });
+  await page.route(u => u.origin === SB && u.pathname === '/rest/v1/app_note_board_texts', async r => { if (r.request().method() === 'PATCH') await held; await r.fallback(); });
+  try {
+    const n = nbNode(page, '둘째 상자'), c = await nbCenter(n);
+    await page.mouse.move(c.x, c.y); await page.mouse.down();
+    await page.mouse.move(c.x + 20, c.y + 30, { steps: 6 }); await page.mouse.move(c.x + 60, c.y + 90, { steps: 10 }); await page.mouse.up();
+    await expect.poll(() => patches.length, { message: '옮기기 저장 요청이 나감' }).toBe(1);
+    await page.keyboard.press('Control+z');
+    await expect.poll(() => patches.length, { message: '되돌리기 저장 요청이 나감' }).toBe(2);
+    await page.keyboard.press('Control+y');
+    await expect.poll(() => patches.length, { message: '다시 하기 저장 요청이 앞 요청에 합쳐지지 않고 따로 나감' }).toBe(3);
+    release();
+    expect(patches[1].body).toEqual({ x: 300, y: 520 });
+    expect(patches[2].body).toEqual(patches[0].body);
+    await expect.poll(() => [rowBy(textRows, '둘째 상자').x, rowBy(textRows, '둘째 상자').y], { message: '서버 흉내 표에 다시 한 자리가 남음' }).toEqual([patches[0].body.x, patches[0].body.y]);
+    expect(errors).toEqual([]);
+  } finally { await attachPatches(patches, info); }
+});
+
+test('B12 PC: 옮기기·글 고치기·붙여넣기도 Ctrl+Z → Ctrl+Y (1280)', async ({ page }, info) => {
+  const { errors, textRows } = await boardFixture(page, 1280, { bid: BID, seed: SEED });
+  const patches = recordPatches(page);
+  try {
   // 옮기기.
   const n = nbNode(page, '둘째 상자'), c = await nbCenter(n), x0 = rowBy(textRows, '둘째 상자').x;
   await page.mouse.move(c.x, c.y); await page.mouse.down();
@@ -215,6 +249,7 @@ test('B12 PC: 옮기기·글 고치기·붙여넣기도 Ctrl+Z → Ctrl+Y (1280)
   await expect(nbNode(page, '둘째 상자')).toHaveCount(2);
   await expect.poll(() => textRows.filter(t => t.body === '둘째 상자').length).toBe(2);
   expect(errors).toEqual([]);
+  } finally { await attachPatches(patches, info); }
 });
 
 test('B12 PC: 글 쓰는 중 Ctrl+Y는 글자 칸 몫(보드 다시 실행 안 함) (1280)', async ({ page }) => {
