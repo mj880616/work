@@ -161,6 +161,9 @@ for (const width of [390, 1280]) test(`${width}: ‹ ›(주간 보고 상자 �
   await expect(page.locator('#reportPeriodPick [data-report-period]')).toHaveValue('');
   // 키보드로 이어 넘길 수 있게 누른 단추에 초점이 남는다.
   await expect(page.locator('#bizWeekBox [data-report-week="prev"]')).toBeFocused();
+  // 요약표가 늦게 다시 맞춰져도(양식 묶음·사업영역 목록이 뒤늦게 옴) 제목 줄을 새로 만들며 초점을 잃지 않는다 — 늦는 신호를 시험이 기다리지 않고, 앱이 같은 상태를 보장한다.
+  await page.evaluate(() => window.dispatchEvent(new Event('kptu:project-catalog-updated')));
+  await expect(page.locator('#bizWeekBox [data-report-week="prev"]')).toBeFocused();
   await page.locator('#bizWeekBox [data-report-week="next"]').click();
   await expect(label).toHaveText(now);
   await expect(count).toHaveText('2건');

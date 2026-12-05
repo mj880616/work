@@ -139,6 +139,13 @@ async function waitJournal(){for(let i=0;i<50&&!window.KPTUJournal?.showWeek;i++
 // 주 상태의 주인은 그대로 team.js(renderReportWeek가 nav 글자를 만들어 mount로 넘기고, 누름도 team.js가 받는다). 이 부품은 그 글자를 제목 줄에 놓기만 한다.
 // nav가 있으면 날짜는 nav에만 있고(이름 뒤 날짜를 또 쓰지 않음), 이번 주가 아니면 이름은 '주간 보고'. 접고 펴기는 이름 단추 하나(aria-expanded), 줄 끝 꺾쇠 칸은 마우스·손가락 누름 자리만(같은 동작, 읽기 프로그램·Tab에는 없음).
 const isOpen=()=>compact||!state?true:state.hand??(state.auto?false:bizWeekOpen()??!state.fold);
+// 제목 줄은 같은 글이면 건드리지 않고, 바뀌면 다시 쓰되 눌러 둔 단추(‹ › · 접기)로 초점을 되돌린다 — 요약표 다시 맞춤(묶음·사업영역 목록이 늦게 옴)이 제목 줄을 새로 만들어도 키보드로 이어 넘기던 초점이 사라지지 않게(한 곳).
+function setTitle(h,html){
+  if(h.dataset.bwTitleHtml===html)return;
+  const a=document.activeElement,keep=a&&h.contains(a)?(a.dataset.reportWeek?['data-report-week',a.dataset.reportWeek]:a.hasAttribute('data-bw-fold')?['data-bw-fold','']:null):null;
+  h.innerHTML=html;h.dataset.bwTitleHtml=html;
+  if(keep)(keep[1]?h.querySelector(`[${keep[0]}="${keep[1]}"]`):h.querySelector(`[${keep[0]}]`))?.focus({preventScroll:true});
+}
 function applyFold(from){
   if(compact)return;
   const h=box?.querySelector('.biz-week-title'),body=box?.querySelector('[data-bw-body]');if(!h||!body)return;
@@ -147,16 +154,16 @@ function applyFold(from){
   const nav=state.nav||'',navHtml=nav?`<span class="biz-week-nav" role="group" aria-label="주 넘기기">${nav}</span>`:'';
   // 사업영역이 없는 계정(안내 한 줄)도 주 단위면 주 넘기기만 남긴다(목록이 그 주를 따르므로).
   h.hidden=!!state.none&&!nav;
-  if(state.none){box.setAttribute('aria-label',word('사업 만들기 안내'));body.hidden=false;h.innerHTML=navHtml;return}
+  if(state.none){box.setAttribute('aria-label',word('사업 만들기 안내'));body.hidden=false;setTitle(h,navHtml);return}
   const name=nav?(from===now?`이번 주 ${word('주간 보고')}`:word('주간 보고')):from===now?`이번 주 ${word('주간 보고')}`:`${weekLabel(from)} ${word('주간 보고')}`;
   box.setAttribute('aria-label',name);
   const open=isOpen();
   body.hidden=!open;
   if(state.told!==open){state.told=open;state.onFold?.(open)}
   h.classList.toggle('has-nav',!!nav);
-  h.innerHTML=nav
+  setTitle(h,nav
     ?`<button type="button" class="row-act biz-week-fold" data-bw-fold aria-expanded="${open}">${esc(name)}</button>${navHtml}<span class="biz-week-fold-end" data-bw-fold-end aria-hidden="true">${chevHtml(open)}</span>`
-    :`<button type="button" class="row-act biz-week-fold" data-bw-fold aria-expanded="${open}">${esc(name)}${from===now&&(state.fold||!open)?` <span class="biz-week-range">${esc(weekLabel(from))}</span>`:''} ${chevHtml(open)}</button>`;
+    :`<button type="button" class="row-act biz-week-fold" data-bw-fold aria-expanded="${open}">${esc(name)}${from===now&&(state.fold||!open)?` <span class="biz-week-range">${esc(weekLabel(from))}</span>`:''} ${chevHtml(open)}</button>`);
 }
 const isWeek=(from,to)=>weekOf(from).from===from&&shiftDays(from,6)===to;
 async function paint(){
