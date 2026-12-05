@@ -14,6 +14,7 @@ import {noteLineDate} from './note-tree.mjs';
 import {notify} from './small-notice.js';
 import {waitInlineHtml} from './wait-state.js';
 import {fitAll} from './auto-grow.js';
+import {linkifyHtml} from './text-links.mjs';
 
 await partStyles('memo-thread');
 
@@ -35,7 +36,7 @@ export function createMemoThread({onChange = () => {}} = {}) {
     }
     const edited = m.updated_at && m.created_at && Date.parse(m.updated_at) - Date.parse(m.created_at) > 1000;
     const flash = m.id === flashId && Date.now() < flashUntil ? ' memo-th-flash' : '';
-    return `<li class="memo-th-row${flash}" data-cm-row="${esc(m.id)}" tabindex="-1"><div class="memo-th-text">${m.quote ? `<q class="memo-th-quote">${esc(m.quote)}</q>` : ''}<p>${esc(m.body)}</p></div><time datetime="${esc(m.created_at || '')}">${esc(noteLineDate(m.created_at))}${edited ? ' · 수정됨' : ''}</time>${canEdit ? `<button type="button" class="row-act memo-th-btn" data-cm-edit="${esc(m.id)}" aria-label="메모 수정" title="수정">수정</button>` : ''}<button type="button" class="icon-btn memo-th-btn" data-cm-del="${esc(m.id)}" aria-label="메모 삭제" title="삭제">✕</button></li>`;
+    return `<li class="memo-th-row${flash}" data-cm-row="${esc(m.id)}" tabindex="-1"><div class="memo-th-text">${m.quote ? `<q class="memo-th-quote">${esc(m.quote)}</q>` : ''}<p>${linkifyHtml(m.body, esc, 'memo-th-link')}</p></div><time datetime="${esc(m.created_at || '')}">${esc(noteLineDate(m.created_at))}${edited ? ' · 수정됨' : ''}</time>${canEdit ? `<button type="button" class="row-act memo-th-btn" data-cm-edit="${esc(m.id)}" aria-label="메모 수정" title="수정">수정</button>` : ''}<button type="button" class="icon-btn memo-th-btn" data-cm-del="${esc(m.id)}" aria-label="메모 삭제" title="삭제">✕</button></li>`;
   }
   let openOff = false; // 남긴 직후 다시 그릴 때 쓰기 칸을 한 줄로(아래 paint·save)
   function paint() {
@@ -115,6 +116,8 @@ export function createMemoThread({onChange = () => {}} = {}) {
     finally { busy = false; }
   }
   function onClick(e) {
+    // 메모 글 속 주소: 링크만 열린다(브라우저가 새 탭으로). 위쪽 줄·목록 누르기 동작으로 번지지 않게 막는다.
+    if (e.target.closest?.('a.memo-th-link')) { e.stopPropagation(); return; }
     const b = e.target.closest('button'); if (!b || b.disabled || !box?.contains(b)) return;
     e.stopPropagation();
     if (b.hasAttribute('data-cm-save')) void save();

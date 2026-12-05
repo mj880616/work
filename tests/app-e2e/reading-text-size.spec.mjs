@@ -109,7 +109,7 @@ for (const [label, width] of [['phone-390', 390], ['pc-1280', 1280]]) {
     const ctl = acts.locator('[data-text-size-ctl]');
     await expect(ctl).toHaveAttribute('role', 'group');
     await expect(ctl).toHaveAttribute('aria-label', '글자 크기');
-    expect(await acts.evaluate(el => el.lastElementChild.matches('[data-rd-head-more]') && el.lastElementChild.previousElementSibling.matches('[data-text-size-ctl]'))).toBe(true);
+    expect(await acts.evaluate(el => el.lastElementChild.matches('[data-rd-head-more]') && el.lastElementChild.previousElementSibling.previousElementSibling.matches('[data-text-size-ctl]'))).toBe(true); // READ-본문폭: [−][+] 뒤에 [↔]
     const smaller = ctl.getByRole('button', { name: '글자 작게' }), bigger = ctl.getByRole('button', { name: '글자 크게' });
     await expect(smaller).toHaveClass(/ds-seg-btn/);
     expect((await bigger.boundingBox()).height).toBeLessThanOrEqual(32);

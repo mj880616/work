@@ -753,6 +753,9 @@ jobs:
       - name: Check shared auto-grow field (UI-줄입력늘어나기)
         run: node --test tests/auto-grow.test.mjs
 
+      - name: Check memo text links (READ-메모링크)
+        run: node --test tests/text-links.test.mjs
+
       - name: Check attachment file rename rules (ATT-이름고치기)
         run: node --test tests/file-rename.test.mjs
 
