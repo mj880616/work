@@ -52,6 +52,11 @@ const cell = (root, key) => root.locator(`[data-row-swipe-key="${key}"]`);
 async function swipePick(page, locator, how = swipe) {
   await expect(async () => {
     await how(locator, 320);
+    // READ-밀기선택분리: 오른쪽 밀기는 [선택] 칸만 연다(아직 선택 0개) → 칸을 눌러야 선택이 시작된다.
+    const cell = page.locator('[data-row-swipe-key="select"]').first();
+    await expect(cell).toBeVisible({ timeout: 1000 });
+    await expect(page.locator('.row-swipe-pickbar:visible, .kptu-selbar:visible')).toHaveCount(0);
+    await cell.click();
     await expect(page.locator('.row-swipe-pickbar:visible, .kptu-selbar:visible').first()).toBeVisible({ timeout: 1000 });
   }).toPass({ timeout: 15000 });
   await expect(page.locator('[data-row-swipe-key="select"]')).toHaveCount(0);
@@ -369,4 +374,78 @@ test.describe('일정 목록', () => {
     expect(state.planWrites).toEqual([]);
     expect(errors).toEqual([]);
   });
+});
+
+// READ-밀기선택분리(2026-12-05 명진 "우측으로 스와이프 하면 선택 아이콘을 클릭할 수 있고 클릭하면 선택이 돼야 하는데, 밀면 아이콘은 보이지도 않고 바로 선택됨" +
+// "하나를 선택하고 나면 그 다음부터는 다른 건 그냥 눌러서 복수선택"): 오른쪽 밀기는 [선택] 칸만 열고, 칸을 눌러야 선택(선택 모드)이 시작된다.
+// 선택 모드에서는 줄을 그냥 누르면 고름/풀림(글이 열리지 않음), 0개가 되면 줄 누르기는 글 열기로 돌아간다.
+test('읽을 거리 412: 밀기만으로는 선택 0개(칸만 보임) → 칸을 눌러야 선택 → 다른 줄은 그냥 눌러 복수 선택·해제 → 0개면 글 열기로 복귀', async ({ page }) => {
+  test.setTimeout(90000);
+  const { errors, list } = await openReading(page, 412);
+  const bar = page.locator('#readingView .row-swipe-pickbar');
+  const sel = list.locator('[data-row-swipe-key="select"]');
+  const count = bar.locator('.row-swipe-pick-count');
+  // ① 밀기만: 칸(아이콘)이 보이고 선택은 0개, 막대 없음. 칸 폭은 한 칸(44px)으로 멈춰 아이콘이 눌릴 만큼 보인다.
+  await swipe(rdRow(list, RA), 320);
+  await expect(sel).toHaveCount(1);
+  await expect(sel).toBeVisible();
+  expect((await sel.boundingBox()).width).toBeGreaterThanOrEqual(40);
+  await expect(bar).toBeHidden();
+  await expect(page.locator('#readingView [data-rd-pick-on], #readingView .is-picked')).toHaveCount(0);
+  // ② 밀어서 연 줄은 다른 줄을 밀면 닫힌다(칸은 하나만).
+  await swipe(rdRow(list, RB), 320);
+  await expect(sel).toHaveCount(1);
+  expect(await sel.evaluate(b => b.closest('.row-swipe-acts')?.previousElementSibling?.getAttribute('data-rd-open'))).toBe(RB);
+  // ③ 바깥(다른 줄 아닌 곳) 누르기로 닫는다 — 선택은 여전히 0개.
+  await page.mouse.click(5, 5);
+  await expect(sel).toHaveCount(0);
+  await expect(bar).toBeHidden();
+  // ④ 칸을 누르면 그 줄 하나가 선택(선택 모드).
+  await swipe(rdRow(list, RA), 320);
+  await sel.click();
+  await expect(bar).toBeVisible();
+  await expect(count).toHaveText('1개 선택됨');
+  await expect(sel).toHaveCount(0);
+  // ⑤ 선택 모드: 밀지 않고 다른 줄을 그냥 누르면 2개·3개(글은 열리지 않음).
+  await rdRow(list, RB).click();
+  await expect(count).toHaveText('2개 선택됨');
+  await rdRow(list, RC).click();
+  await expect(count).toHaveText('3개 선택됨');
+  await expect(page.locator('#readingView [data-rd-detail] .rd-title')).toHaveCount(0);
+  // ⑥ 선택된 줄을 다시 누르면 해제.
+  await rdRow(list, RB).click();
+  await expect(count).toHaveText('2개 선택됨');
+  // ⑦ 선택 모드 중에는 밀어도 새 칸이 열리지 않는다(밀기 불필요).
+  await swipe(rdRow(list, RB), 320);
+  await expect(sel).toHaveCount(0);
+  await expect(count).toHaveText('2개 선택됨');
+  // ⑧ 모두 풀면 선택 모드가 끝나고, 줄 누르기는 글 열기로 돌아간다.
+  await rdRow(list, RA).click();
+  await rdRow(list, RC).click();
+  await expect(bar).toBeHidden();
+  await rdRow(list, RA).click();
+  await expect(page.locator('#readingView [data-rd-detail] .rd-title')).toHaveCount(1);
+  expect(errors).toEqual([]);
+});
+test('읽을 거리 412: 세로 스크롤 손동작은 밀기가 아니고(칸 없음), 뒤로가기는 선택 모드를 끝낸다(글 화면은 그대로)', async ({ page }) => {
+  test.setTimeout(90000);
+  const { errors, list } = await openReading(page, 412);
+  const bar = page.locator('#readingView .row-swipe-pickbar');
+  const sel = list.locator('[data-row-swipe-key="select"]');
+  // 거의 세로로 움직이는 손가락(가로 20·세로 120): 밀기로 보지 않는다.
+  await rdRow(list, RA).evaluate(el => {
+    const r = el.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + 8;
+    const fire = (type, cx, cy) => el.dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, pointerId: 5, pointerType: 'touch', isPrimary: true, clientX: cx, clientY: cy }));
+    fire('pointerdown', x, y); for (let i = 1; i <= 10; i++) fire('pointermove', x + 2 * i, y + 12 * i); fire('pointerup', x + 20, y + 120);
+  });
+  await expect(sel).toHaveCount(0);
+  await expect(bar).toBeHidden();
+  // 칸을 눌러 선택 모드 → 뒤로가기로 해제.
+  await swipe(rdRow(list, RA), 320);
+  await sel.click();
+  await expect(bar).toBeVisible();
+  await page.evaluate(() => history.back());
+  await expect(bar).toBeHidden();
+  await expect(page.locator('#readingView')).toBeVisible();
+  expect(errors).toEqual([]);
 });

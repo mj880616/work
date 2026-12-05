@@ -85,12 +85,13 @@ test('source line: only a summary with a source gets one; the name comes from th
 
 test('source slot: every summary note gets exactly one final line (open · gone · unlinked); plain notes get none', () => {
   const withDoc = {metadata: {summary: {by: 'ai', doc: DOC, name: '가상 자료'}}};
-  assert.deepEqual(sourceSlot(withDoc), {kind: 'open', text: '원자료: 가상 자료', doc: DOC});
-  assert.deepEqual(sourceSlot(withDoc, false), {kind: 'open', text: '원자료: 가상 자료', doc: DOC});
-  assert.deepEqual(sourceSlot(withDoc, true), {kind: 'gone', text: SUMMARY_NO_SOURCE, doc: DOC});
+  assert.deepEqual(sourceSlot(withDoc), {kind: 'open', text: '원자료: 가상 자료', doc: DOC, chips: [{doc: DOC, name: '가상 자료'}]});
+  assert.deepEqual(sourceSlot(withDoc, false), {kind: 'open', text: '원자료: 가상 자료', doc: DOC, chips: [{doc: DOC, name: '가상 자료'}]});
+  assert.deepEqual(sourceSlot(withDoc, true), {kind: 'gone', text: SUMMARY_NO_SOURCE, doc: DOC, chips: [{doc: DOC, name: '가상 자료'}]});
   assert.equal(SUMMARY_NO_SOURCE, '원자료를 찾을 수 없어요');
   // 연결 값이 없는 옛 요약(by 만 있거나 doc 이 uuid 가 아님): 안내 한 줄
-  for (const summary of [{by: 'user'}, {by: 'ai', name: '가상 자료'}, {by: 'ai', doc: 'not-a-uuid'}]) assert.deepEqual(sourceSlot({metadata: {summary}}, true), {kind: 'none', text: SUMMARY_UNLINKED, doc: ''});
+  for (const summary of [{by: 'user'}, {by: 'ai', name: '가상 자료'}, {by: 'ai', doc: 'not-a-uuid'}]) assert.deepEqual(sourceSlot({metadata: {summary}}, true), {kind: 'none', text: SUMMARY_UNLINKED, doc: '', chips: []});
+  assert.deepEqual(sourceSlot({metadata: {summary: {by: 'user', doc: DOC}}}).chips, [{doc: DOC, name: '원자료'}]); // 이름 사본이 없으면 칩 이름은 '원자료'
   assert.equal(sourceSlot({metadata: {}}), null);
   assert.equal(sourceSlot({}), null);
 });

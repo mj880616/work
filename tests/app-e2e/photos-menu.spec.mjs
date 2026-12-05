@@ -174,7 +174,7 @@ for (const width of [412, 884, 1440]) {
     await expect(root(page).locator('[data-photos-rail]')).toBeHidden();
     await expect(root(page).locator('[data-photos-zgo^="month:"]')).toHaveCount(3);
     await expect(root(page).locator('[data-photos-zgo="month:2026-08"]')).toHaveAttribute('aria-label', '2026년 8월, 사진 2장');
-    await expect(root(page).locator('[data-photos-zgo="month:2026-10"] .photos-zph.has-photo')).toHaveCount(2);
+    await expect(root(page).locator('.photos-zrow:has([data-photos-zgo="month:2026-10"]) .photos-zph.has-photo')).toHaveCount(2);
     // 연 보기: 해 줄 하나, [－]는 끝
     await openHeadMenu(page); await minus.click();
     await expect(zoom).toHaveAttribute('data-photos-zoom', 'year');
