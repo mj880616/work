@@ -1,7 +1,9 @@
 /* ED-통합편집기 ①a: 새 편집기 문서의 모양 하나(읽기 화면 ed-render.mjs와 편집 칸 ed-editor.js가 같은 클래스 ed-*를 씀).
    Web1 공유 페이지(share/index.html)도 이 파일을 불러온다. 색·크기는 theme-tokens.css 토큰만 쓴다.
    보이는 모양: 넓은 여백, 큰 제목, 옅은 인용선, 가운데 정렬 사진, 얇은 선 표(설계 2.3). 클래스 이름에 "share"를 쓰지 않는다. */
-.ed-doc{color:var(--kptu-ink);font-size:var(--ds-text-read,15px);line-height:1.7;word-break:keep-all;overflow-wrap:anywhere}
+.ed-doc{color:var(--kptu-ink);font-size:var(--ds-text-read,15px);line-height:1.7;word-break:normal;overflow-wrap:anywhere}
+/* 줄바꿈(2026-12-05 사용자 요청): 한글은 줄 끝까지 글자로 채우고 다음 글자부터 줄을 바꾼다(word-break:normal — 영문 낱말·숫자·주소는 통째로 유지, 칸보다 길 때만 overflow-wrap). 표 칸은 이번 범위 밖이라 옛 규칙(keep-all) 유지. */
+.ed-doc :is(th,td){word-break:keep-all}
 .ed-doc>:first-child{margin-top:0}
 .ed-doc>:last-child{margin-bottom:0}
 .ed-doc .ed-p{margin:0 0 .55em;white-space:pre-wrap}

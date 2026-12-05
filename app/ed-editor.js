@@ -963,13 +963,16 @@ export async function createDocEditor({host, value = null, onChange = null, labe
       // covers a composition starting there; this covers plain text input (a pasted word, a keyboard without composition).
       beforeinput(v, event) {
         // A keyboard's clipboard row (Samsung keyboard, Gboard) puts copied letters in as typed text: no paste event comes.
-        // Several lines at once that look like markdown are that paste (typing, a word picked from the keyboard or dictation
-        // is one line; a composition is not this input type). One line of letters stays as typed ("# 새 메모" typed in a note).
+        // Several lines at once are that paste (typing, a word picked from the keyboard or dictation is one line; a composition
+        // is not this input type). One line of letters stays as typed ("# 새 메모" typed in a note).
         if (event.inputType === 'insertText' || event.inputType === 'insertReplacementText') {
           const text = event.data ?? event.dataTransfer?.getData('text/plain') ?? '';
-          if (/\n/.test(text) && !v.composing && !inCode(v.state) && looksLikeMarkdown(text)) {
+          // NOTE-붙여넣기커서끝: every several-line input is that paste, not only markdown: left to the browser, it splits the lines
+          // in the page and the editor reads the page back, so the cursor lands a few letters before the end. Through the paste path
+          // the cursor is set by the editor, at the end of the pasted letters.
+          if (/\n/.test(text) && !v.composing && !inCode(v.state)) {
             event.preventDefault();
-            pendingPaste = {text, before: v.state.selection.from};
+            pendingPaste = looksLikeMarkdown(text) ? {text, before: v.state.selection.from} : null;
             pasteLetters(v, text);
             return true;
           }
@@ -1043,7 +1046,7 @@ export async function createDocEditor({host, value = null, onChange = null, labe
   // NOTE-노션편집 ①(나): the block parts (handle ⋮⋮ and its menu, the '/' list). Made for the openers that ask (notes); none elsewhere.
   if (blocks || slash) {
     blockPart = mountBlocks({pm, view, schema, root, box, bar, handles: !!blocks?.on, grab: !!blocks, slash,
-      insert: {block: node => insertBlock(node), table: () => insertBlock(newTable(2, 2)), photo: photos ? () => pickPhotos() : null,
+      insert: {block: node => insertBlock(node), table: () => insertBlock(newTable(2, 2)), photo: photos ? () => photoAction() : null,
         // NOTE-하위노트: '/' › 하위 노트 — 여는 곳(noteLinks.subnote)이 새 노트를 만들어 {id, title}을 주면 그 노트로 가는 보통 링크 한 줄을 넣는다(실패하면 여는 곳이 알린다).
         subnote: noteLinks?.subnote ? async () => {
           const made = await noteLinks.subnote().catch(() => null), href = made ? noteLinkHref(made.id, noteLinks.base()) : '';
@@ -1695,6 +1698,22 @@ export async function createDocEditor({host, value = null, onChange = null, labe
     if (!pictures.length) { if (chosen.length) showNote('선택한 파일을 사진으로 알아보지 못했어요. JPEG·PNG 같은 사진을 선택해 주세요.'); return; }
     return filesFrom(pictures);
   });
+  // 하루 기록 사진 넣기(시안 C): the opener may offer photos it already holds (photos.existing() → [{src}], photos.choose(list, button) → 'new' | null).
+  // 'new' = upload a new one; a held photo is put in by the opener itself through insertPhoto (the one door), so it can keep its own books.
+  const photoAction = () => {
+    const list = photos?.choose ? photos.existing?.() || [] : [];
+    if (!list.length) { void pickPhotos(); return; }
+    const at = buttons.gInsert?.isConnected && !buttons.gInsert.hidden ? buttons.gInsert : buttons.photo;
+    void Promise.resolve(photos.choose(list, at)).then(choice => {
+      if (view.isDestroyed || !choice) return;
+      if (choice === 'new') void pickPhotos();
+    }).catch(() => {});
+  };
+  // One door for a photo already stored (no upload): the same image block the upload path makes.
+  const insertPhotoNode = src => {
+    if (view.isDestroyed || !photos || !String(src || '')) return false;
+    view.focus(); insertBlock(N.image.create({src: String(src), alt: ''})); return true;
+  };
   const pickFiles = () => pickFrom('', chosen => files ? filesIn(chosen) : chosen.length && onFiles?.(chosen));
   // S69-98 NOTE-에버노트 ⑥ [문서 스캔]: the phone's camera (a PC picks a picture) → doc-scan.js straightens and brightens it → the same [사진] path.
   const pickScan = () => {
@@ -1852,7 +1871,7 @@ export async function createDocEditor({host, value = null, onChange = null, labe
     quote: toggleQuote,
     rule: () => insertBlock(N.horizontal_rule.create()),
     nowStamp: () => view.dispatch(view.state.tr.insertText(nowText()).scrollIntoView()),
-    photo: () => pickPhotos(),
+    photo: () => photoAction(),
     scan: () => pickScan(),
     // NOTE-블록꾹눌러잡기(S71-66, P6): a phone has no handle, so ⠿ opens the cursor block's menu (the same menu); wider it is 블록 모드.
     blocks: () => (blockPart?.isPhone() ? blockPart.toggleMenuAt(buttons.blocks) : setBlocks(!blockPart?.isOn(), true)),
@@ -2388,6 +2407,7 @@ export async function createDocEditor({host, value = null, onChange = null, labe
       view.updateState(st); paint(); void gtaskPart?.sync(); return true;
     },
     focus: () => view.focus(),
+    insertPhoto: ({src} = {}) => insertPhotoNode(src),
     destroy() {
       resize?.disconnect(); phone?.removeEventListener?.('change', syncLayout); cancelAnimationFrame(fitFrame); clearTimeout(noteTimer);
       document.removeEventListener('pointerdown', outside, true);
