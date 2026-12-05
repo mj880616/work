@@ -24,10 +24,9 @@ async function request(url, { method = 'GET', upstream = new Response('ok'), hea
   }
 }
 
-test('bokdoong.com root answers the moved notice (S68-01) and never reaches Pages', async () => {
+test('bokdoong.com root with a ?query answers the moved notice (S68-01) and never reaches Pages; plain / is the blog (BLOG ②-b)', async () => {
   // DOMAIN-주소이전 ①-D1: the portal is no longer served at bokdoong.com/. S68-01: the root shows the moved notice.
   for (const [path, href] of [
-    ['/', 'https://workonplus.com/work/app/'],
     ['/?q=1', 'https://workonplus.com/work/app/?q=1'],
     ['/?view=calendar&date=2026-10-29', 'https://workonplus.com/work/app/?view=calendar&amp;date=2026-10-29']
   ]) {
@@ -726,7 +725,7 @@ test('Web2 pages clear the browser cache once per epoch; the bokdoong.com notice
   assert.match(cookie, /^kptu_cache_epoch=[\w-]+; Path=\/work\/app\/; Max-Age=31536000; Secure; HttpOnly; SameSite=Lax$/);
   const later = await request('https://workonplus.com/work/app/', { upstream: page(), headers: { Cookie: cookie.split(';')[0] } });
   assert.equal(later.response.headers.get('Clear-Site-Data'), null);
-  const root = await request('https://bokdoong.com/', { upstream: page() });
+  const root = await request('https://bokdoong.com/?view=basket', { upstream: page() });
   assert.equal(root.response.status, 200);
   assert.equal(root.calls.length, 0);
   assert.equal(root.response.headers.get('Clear-Site-Data'), null);
@@ -1349,4 +1348,83 @@ test('bokdoong.com keeps /s/ short addresses, the favicon and the Web1 move to w
     const { calls } = await request(url, { upstream: HTML_PAGE() });
     assert.equal(calls.length, 1, url);
   }
+});
+
+// BLOG ②-b (docs/design/blog.md 5절·9절): bokdoong.com / · /board/<key> · /post/<key> are the blog page; its own files are served; nothing else opens.
+const BLOG_HTML = () => new Response('<!doctype html><title>블로그</title>', { headers: { 'Content-Type': 'text/html; charset=utf-8', 'Set-Cookie': 'x=1', ETag: '"a"' } });
+test('blog: /, /board/<key> and /post/<key> answer the one static blog page with no-store, noindex and no cookies', async () => {
+  for (const path of ['/', '/board/0123456789', '/board/0123456789?page=2', '/post/abcdef0123']) {
+    for (const method of ['GET', 'HEAD']) {
+      const { response, calls } = await request(`https://bokdoong.com${path}`, { method, upstream: BLOG_HTML() });
+      assert.equal(response.status, 200, path);
+      assert.equal(calls.length, 1, path);
+      assert.equal(calls[0].url, 'https://mj880616.github.io/work/blog/index.html', path);
+      assert.equal(response.headers.get('Cache-Control'), 'no-store', path);
+      assert.equal(response.headers.get('X-Robots-Tag'), 'noindex, nofollow, noarchive', path);
+      assert.equal(response.headers.get('Referrer-Policy'), 'no-referrer', path);
+      assert.equal(response.headers.get('X-Content-Type-Options'), 'nosniff', path);
+      assert.equal(response.headers.get('Content-Security-Policy'), "frame-ancestors 'none'", path);
+      assert.equal(response.headers.get('Set-Cookie'), null, path);
+      assert.match(response.headers.get('Content-Type'), /^text\/html/);
+    }
+  }
+});
+test('blog: the request never forwards cookies, authorization or the incoming ?query to Pages for the page', async () => {
+  const { calls, fetchInits } = await request('https://bokdoong.com/board/0123456789?page=2', { upstream: BLOG_HTML() });
+  assert.equal(new URL(calls[0].url).search, '');
+  assert.equal(calls[0].headers.get('Cookie'), null);
+  assert.equal(calls[0].headers.get('Authorization'), null);
+  assert.equal(fetchInits[0], undefined);
+});
+test('blog: wrong key shapes and other bokdoong.com addresses are not the blog', async () => {
+  for (const path of ['/board/', '/board/ABCDEF0123', '/board/012345678', '/board/01234567890', '/post/0123456789/', '/post/zzzzzzzzzz', '/board/0123456789/x', '/boards/0123456789']) {
+    const { response, calls } = await request(`https://bokdoong.com${path}`, { upstream: BLOG_HTML() });
+    assert.notEqual(response.headers.get('Content-Security-Policy'), "frame-ancestors 'none'", path);
+    assert.ok(!calls.some(c => c.url.includes('/work/blog/')), path);
+  }
+  // the old short address and the old app/forward answers are untouched
+  const short = await request(`https://bokdoong.com/s/${SLUG}`, { upstream: BLOG_HTML() });
+  assert.equal(short.response.status, 302);
+  const fwd = await request('https://bokdoong.com/work/app/onedrive-return.html?code=a', { upstream: BLOG_HTML() });
+  assert.equal(fwd.response.status, 302);
+});
+test('blog: its own files are served on bokdoong.com only, with the same hardening; other app files stay the notice', async () => {
+  for (const path of ['/work/blog/blog.js', '/work/blog/blog.css', '/work/app/sr-render.mjs', '/work/app/ed-doc.css']) {
+    const { response, calls } = await request(`https://bokdoong.com${path}?v=abcdef`, { upstream: new Response('x', { headers: { 'Content-Type': 'text/javascript', 'Set-Cookie': 'a=b' } }) });
+    assert.equal(response.status, 200, path);
+    assert.equal(calls[0].url, `https://mj880616.github.io${path}?v=abcdef`, path);
+    assert.equal(response.headers.get('Cache-Control'), 'no-cache, must-revalidate', path);
+    assert.equal(response.headers.get('X-Robots-Tag'), 'noindex, nofollow, noarchive', path);
+    assert.equal(response.headers.get('Set-Cookie'), null, path);
+  }
+  const app = await request('https://bokdoong.com/work/app/app.js', { upstream: BLOG_HTML() });
+  assert.equal(app.calls.length, 0);
+  assert.ok((await app.response.text()).includes('workonplus.com'));
+  for (const host of ['workonplus.com', 'nojoplus.com', 'work.bokdoong.com', 'desk.bokdoong.com']) {
+    const other = await request(`https://${host}/work/blog/blog.js`, { upstream: BLOG_HTML() });
+    assert.notEqual(other.response.status, 200, host);
+    assert.equal(other.calls.length, 0, host);
+    assert.notEqual(other.response.headers.get('Content-Security-Policy'), "frame-ancestors 'none'", host);
+  }
+});
+test('blog: the served file list matches the page import graph exactly (no drift, nothing extra)', async () => {
+  const { BLOG_FILES } = await import('../../cloudflare/bokdoong-router.mjs');
+  const { readFileSync } = await import('node:fs');
+  const path = await import('node:path');
+  const seen = new Set();
+  const walk = f => {
+    if (seen.has(f)) return;
+    seen.add(f);
+    const src = readFileSync(f, 'utf8');
+    for (const m of src.matchAll(/(?:import|export)[^'"`;]*?from\s*['"]([^'"]+)['"]|import\s*['"]([^'"]+)['"]|import\(\s*['"]([^'"]+)['"]\s*\)/g)) {
+      const r = m[1] || m[2] || m[3];
+      if (r.startsWith('.')) walk(path.normalize(path.join(path.dirname(f), r.split('?')[0])));
+    }
+  };
+  walk('blog/blog.js');
+  const css = ['app/theme-tokens.css', 'app/sr-blocks.css', 'app/ed-doc.css', 'blog/blog.css'];
+  const html = readFileSync('blog/index.html', 'utf8');
+  for (const c of css) assert.ok(html.includes(path.relative('blog', c)), c);
+  const want = new Set([...seen, ...css, 'blog/index.html', 'favicon.svg'].map(f => '/work/' + f));
+  assert.deepEqual([...BLOG_FILES].sort(), [...want].sort());
 });
