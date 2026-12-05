@@ -307,12 +307,12 @@ test('PC 1440: 노트 목록 | 보드 경계 끌기·키보드·새로고침 유
   expect(errors).toEqual([]);
 });
 
-test('S69-83: 화면 기억에 옛 값 [전체](all)가 남아 있어도 무시하고 가장 최근 보드로 연다 — [전체] 칸 없음 (1440)', async ({ page }) => {
+test('S69-83: 화면 기억에 옛 값 [전체](all)가 남아 있어도 무시하고 목록 맨 위 보드로 연다 — [전체] 칸 없음 (1440)', async ({ page }) => {
   const a = 'b1a2b3c4', b = 'bq0q0q0q';
   const { errors } = await fixture(page, 1440, { note_view: 'board', note_boards: [{ id: a, name: '교섭' }, { id: b, name: '국회 대응' }], note_board: 'all' });
   await expect(page.locator('[data-nbb-side] [data-nbb-board]')).toHaveCount(2);
   await expect(page.locator('[data-nbb]')).not.toContainText('전체');
-  await expectCurrent(page, '국회 대응');
+  await expectCurrent(page, '교섭'); // NOTE-보드폴더: 기억한 보드가 없으면 목록 맨 위 보드
   await expect(page.locator('[data-nbw-none]')).toBeHidden();
   await expect(page.locator('[data-nb-empty]')).toHaveText('왼쪽 노트를 끌어다 놓으세요');
   // 옛 metadata.board 자리가 있는 노트(n1)도 이 보드에 붙지 않았으면 판에 없다.
