@@ -1,5 +1,5 @@
 // NOTE-노트편집기PC ②(2026-12-01 사용자 승인 "A 좋음", 문서 docs/design/approved/note-editor-pc.md 2절): 서식 창 — 글자를 고르면(끌기·Shift+화살표)
-// 고른 글 바로 위에 [B I U S | 형광펜 글자색 | 링크 서식 지우기] 한 줄. 키보드 Ctrl+/ → ←→ → Enter → Esc. 단축키 Ctrl+Shift+S·H. PC 1280만(폰은 범위 밖). 합성 데이터만.
+// 고른 글 바로 위에 [B I U S | 형광펜 글자색 | 링크 서식 삭제] 한 줄. 키보드 Ctrl+/ → ←→ → Enter → Esc. 단축키 Ctrl+Shift+S·H. PC 1280만(폰은 범위 밖). 합성 데이터만.
 import {test, expect} from '@playwright/test';
 import {appOrigin} from './helpers/test-origin.mjs';
 
@@ -19,12 +19,12 @@ const pick3 = async page => { await page.keyboard.press('Home'); await page.keyb
 test.describe('PC 1280', () => {
   test.use({viewport: {width: 1280, height: 800}});
 
-  test('Shift+화살표로 고르면 고른 글 위에 서식 창이 뜨고, 단추는 B I U S | 형광펜 글자색 | 링크 서식 지우기', async ({page}) => {
+  test('Shift+화살표로 고르면 고른 글 위에 서식 창이 뜨고, 단추는 B I U S | 형광펜 글자색 | 링크 서식 삭제', async ({page}) => {
     await open(page);
     await expect(pop(page)).toBeHidden(); // 고른 글이 없으면 없다
     await pick3(page);
     await expect(pop(page)).toBeVisible();
-    await expect(pop(page).locator('button')).toHaveText(['B', 'I', 'U', 'S', '형광펜', '글자색', '링크', '서식 지우기']);
+    await expect(pop(page).locator('button')).toHaveText(['B', 'I', 'U', 'S', '형광펜', '글자색', '링크', '서식 삭제']);
     await expect(pop(page).locator('.ed-fmtpop-sep')).toHaveCount(2);
     const [r, line] = await Promise.all([pop(page).boundingBox(), page.locator('.ed-input p').first().boundingBox()]);
     expect(r.y + r.height).toBeLessThanOrEqual(line.y + 2); // 고른 글(첫 줄) 위
@@ -40,7 +40,7 @@ test.describe('PC 1280', () => {
     await pop(page).getByRole('button', {name: '굵게'}).click();
     expect((await marks(page)).some(([, m]) => m.includes('strong'))).toBe(true);
     await expect(pop(page).getByRole('button', {name: '굵게'})).toHaveAttribute('aria-pressed', 'true');
-    await pop(page).getByRole('button', {name: '서식 지우기'}).click();
+    await pop(page).getByRole('button', {name: '서식 삭제'}).click();
     expect((await marks(page)).every(([, m]) => !m.length)).toBe(true);
   });
 

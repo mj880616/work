@@ -1,5 +1,5 @@
 // NOTE-노트편집기PC ②: 서식 창. PC에서 글자를 고르면(끌기·Shift+화살표) 고른 글자 바로 위에 뜨는 작은 한 줄
-// [B I U S | 형광펜 글자색 | 링크 서식 지우기]. 형광펜·글자색은 그 자리에서 색 한 줄이 된다(ed-format-model.mjs 색 목록).
+// [B I U S | 형광펜 글자색 | 링크 서식 삭제]. 형광펜·글자색은 그 자리에서 색 한 줄이 된다(ed-format-model.mjs 색 목록).
 // 키보드: Ctrl+/ 로 들어감 → ←→ 이동 → Enter 적용 → Esc 글로 돌아옴(색 한 줄에서의 Esc는 먼저 단추 줄로). 문서는 여기서 안 바꾼다 — 고르면 편집기의 같은 명령을 부른다.
 import {FORMAT_BUTTONS, highlightChoices, colorChoices, nextIndex, tipText} from './ed-format-model.mjs';
 

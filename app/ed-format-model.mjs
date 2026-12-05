@@ -1,5 +1,5 @@
-// NOTE-노트편집기PC ②(2026-12-01 사용자 승인 "A 좋음", 문서 docs/design/approved/note-editor-pc.md 2절): 서식 창(글자를 고르면 그 위에 뜨는 한 줄)의
-// 단추 표와 색 목록을 한 곳에 둔다. 색 목록은 여기서만 고치면 된다(읽기 화면 형광펜과 같은 8색으로 늘릴 때 이 표만 늘린다).
+// NOTE-노트편집기PC ②(2026-12-01 사용자 승인 "A 좋음", 문서 docs/design/approved/note-editor-pc.md 2절): 서식 창(글자를 선택하면 그 위에 뜨는 한 줄)의
+// 단추 표와 색 목록을 한 곳에 둔다. 색 목록은 여기서만 바꾸면 된다(읽기 화면 형광펜과 같은 8색으로 늘릴 때 이 표만 늘린다).
 import {HIGHLIGHTS, TEXT_COLORS} from './ed-schema.mjs';
 
 // 형광펜 = 노랑·초록·파랑·분홍 4색 + 없음(2026-12-01 CC 추천값 확정). 키는 ed-schema.mjs HIGHLIGHTS의 것(옛 글 호환).
@@ -12,7 +12,7 @@ export const colorChoices = () => TEXT_COLORS.slice();
 export const FORMAT_BUTTONS = [
   ['strong', 'B', '굵게', 'Ctrl+B', 'mark'], ['em', 'I', '기울임', 'Ctrl+I', 'mark'], ['underline', 'U', '밑줄', 'Ctrl+U', 'mark'], ['strike', 'S', '취소선', 'Ctrl+Shift+S', 'mark'],
   ['highlight', '형광펜', '형광펜', 'Ctrl+Shift+H', 'paint'], ['color', '글자색', '글자색', null, 'paint'],
-  ['link', '링크', '링크', 'Ctrl+K', 'more'], ['clear', '서식 지우기', '서식 지우기', 'Ctrl+\\', 'more'],
+  ['link', '링크', '링크', 'Ctrl+K', 'more'], ['clear', '서식 삭제', '서식 삭제', 'Ctrl+\\', 'more'],
 ];
 export const FORMAT_SHORTCUTS = {strike: 'Mod-Shift-s', highlight: 'Mod-Shift-h', enter: 'Mod-/'};
 
