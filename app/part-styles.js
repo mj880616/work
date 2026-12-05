@@ -14,6 +14,7 @@ export const PART_STYLES = Object.freeze({
   'area-org-picker': ['./choice-sheet.css', './area-org-picker.css'],
   'small-form-modal': ['./small-form-modal.css'],
   'doc-scan': ['./doc-scan.css'],
+  'note-image-crop': ['./note-image-crop.css'],
   'basket-upload': ['./basket-picker.css'],
   'row-swipe': ['./row-swipe.css'],
   'row-menu': ['./od-link.css'],
