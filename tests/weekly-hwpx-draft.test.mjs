@@ -1,3 +1,4 @@
+import {sameHeaderExceptColors} from './fixtures/weekly-header-same.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
@@ -46,7 +47,7 @@ test('확정본 → 내 칸 바탕: 내 담당 줄만, 요청 표는 비움(그 
   assert.equal(selectMyOrganizations(ORGS, []).fallback, true);
 });
 
-test('고친 줄만 파란 글씨, 바탕 그대로인 줄은 검은 글씨. 만든 파일은 규격 검사 통과·다시 읽으면 내 줄이 그대로', async () => {
+test('고친 줄도 바탕 그대로인 줄도 표 칸 글자는 검정(12/5 지시). 만든 파일은 규격 검사 통과·다시 읽으면 내 줄이 그대로', async () => {
   const {team, template} = prepareConfirmed(await openConfirmed(fakeBytes()));
   const base = startDraft(team, {me: ME, myOrgs: ['가짜조직 갑'], date: '2026년 1월 5일(월)'});
   const rows = editableRows(base, ME), orgs = editableOrgs(base);
@@ -64,15 +65,15 @@ test('고친 줄만 파란 글씨, 바탕 그대로인 줄은 검은 글씨. 만
   assert.deepEqual(back.summary[0].rows[1].progress, []); // 남의 줄은 빈칸
   assert.deepEqual(back.orgs.map(o => o.org), [['가짜조직 갑']]);
   assert.deepEqual(back.requests, []); // 요청 표는 그 주 요청 줄로만 채운다(여기서는 넣지 않음)
-  // 파란 글씨: 양식 안의 바뀐 글 글자 모양만, 바탕 그대로인 줄은 표 칸 글자 모양
+  // 표 칸 글자는 모두 검정 — 고친 줄도 파랑으로 쓰지 않는다
   const header = readXml(pkg, 'Contents/header.xml');
   const blue = new Set([...walk(header.root)].filter(n => n.name === 'hh:charPr' && n.attrs.textColor?.toUpperCase() === CHANGED_COLOR).map(n => n.attrs.id));
   const runOf = text => [...walk(readXml(pkg, 'Contents/section0.xml').root)].find(n => n.name === 'hp:run' && kids(n, 'hp:t').some(t => t.children[0]?.text === text));
-  assert.ok(blue.has(runOf('- 가짜 계획 하나 바뀜').attrs.charPrIDRef));
-  assert.ok(blue.has(runOf('- 가짜 소식 갑 더함').attrs.charPrIDRef));
+  assert.ok(!blue.has(runOf('- 가짜 계획 하나 바뀜').attrs.charPrIDRef));
+  assert.ok(!blue.has(runOf('- 가짜 소식 갑 더함').attrs.charPrIDRef));
   assert.ok(!blue.has(runOf('- 가짜 진행 하나 완료').attrs.charPrIDRef));
   // 머리(header.xml)는 빈 서식과 한 글자도 다르지 않다(새 글자 모양·테두리를 만들지 않음)
-  assert.deepEqual(pkg.files.get('Contents/header.xml'), template.files.get('Contents/header.xml'));
+  assert.ok(sameHeaderExceptColors(pkg, template), '글자 색용 글자 모양 말고는 머리가 그대로');
   assert.equal(fileNameFor('2026-01-05'), '주간보고_20260105.hwpx');
 });
 
