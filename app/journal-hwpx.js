@@ -170,18 +170,22 @@ function download(bytes, name, type) {
 async function readContext(rt, week = '') {
   const c = rt.context.read(), user = c?.user?.id, workspace = c?.workspace?.id;
   if (!user || !workspace) throw new Error('context');
+  // 서로 기다릴 필요 없는 읽기는 한꺼번에: 쟁의 단계는 처음부터, 현황 표·그 주 조직보고 줄은 내 담당조직을 안 뒤 함께(전에는 넷이 한 줄로 늘어서 왕복이 그만큼 더 걸렸다 — 2. 1) 요약표가 이 읽기가 끝나야 뜬다).
+  const stagesP = loadDisputeState({rt, workspaceId:workspace, force:true}).catch(() => ({status:'error', stages:[], histories:new Map()})); // ORG-쟁의단계 ②: 투쟁 사업장 표 자동 채움. 읽지 못해도 보고서는 기존처럼 만든다(stages.status로 한 줄 알림).
   const [myName, orgs, assignees] = await Promise.all([
     readMyName(rt), // 내 이름 읽기는 사업 관리 요약표 묶음(weekly-area-groups.js)과 같은 한 곳
     rt.api(`/rest/v1/app_suborganizations?workspace_id=eq.${encode(workspace)}&select=id,name,aliases,active&order=id.asc`).catch(() => null),
     rt.api(`/rest/v1/app_suborganization_assignees?user_id=eq.${encode(user)}&select=organization_id`).catch(() => []),
   ]);
   const mine = orgs ? selectMyOrganizations(orgs, assignees || []) : {organizations:[], fallback:true, failed:true};
-  // ORG-쟁의단계 ②: 쟁의 단계(투쟁 사업장 표 자동 채움). 읽지 못해도 보고서는 기존처럼 만든다(stages.status로 한 줄 알림).
-  const stages = await loadDisputeState({rt, workspaceId:workspace, force:true}).catch(() => ({status:'error', stages:[], histories:new Map()}));
-  // DESK-현황표: 내 담당 조직의 현황 표 줄. 표가 없거나(DB 적용 전) 읽지 못하면 빈 Map — 투쟁 사업장 칸은 예전처럼 직전 확정본 줄.
-  const statusRows = await readStatusRows({rt, workspaceId:workspace, orgIds:mine.organizations.map(o => o.id)}).then(r => r.missing ? new Map() : r.rows).catch(() => new Map());
-  // WEEKLY-메뉴짝짓기 P6: 그 주 주별 조직보고 줄(넣은 줄만 보고에). 표가 없거나 못 읽으면 null — 칸은 예전 길(현황 표·바탕) 그대로.
-  const weekRows = week ? await readWeekLines({rt, workspaceId:workspace, week, orgIds:mine.organizations.map(o => o.id)}).then(r => r.missing ? null : r.rows).catch(() => null) : null;
+  const orgIds = mine.organizations.map(o => o.id);
+  const [stages, statusRows, weekRows] = await Promise.all([
+    stagesP,
+    // DESK-현황표: 내 담당 조직의 현황 표 줄. 표가 없거나(DB 적용 전) 읽지 못하면 빈 Map — 투쟁 사업장 칸은 예전처럼 직전 확정본 줄.
+    readStatusRows({rt, workspaceId:workspace, orgIds}).then(r => r.missing ? new Map() : r.rows).catch(() => new Map()),
+    // WEEKLY-메뉴짝짓기 P6: 그 주 주별 조직보고 줄(넣은 줄만 보고에). 표가 없거나 못 읽으면 null — 칸은 예전 길(현황 표·바탕) 그대로.
+    week ? readWeekLines({rt, workspaceId:workspace, week, orgIds}).then(r => r.missing ? null : r.rows).catch(() => null) : null,
+  ]);
   return {stages, statusRows, weekRows, me:myName, organizations:mine.organizations, orgFallback:mine.fallback, orgFailed:!!mine.failed};
 }
 // WEEKLY-메뉴짝짓기 P6: 칸 줄(행 번호 → 줄들)에 그 주 주별 조직보고 줄을 얹는다. rows = Map(조직 id → 그 주 줄들) | null.
