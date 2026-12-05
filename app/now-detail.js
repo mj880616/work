@@ -293,7 +293,8 @@ export function createNowDetail({box, topics = () => [], onClose, onChanged, onS
     const del = cur.item.type === 'news' && cur.head?.mine ? one('data-nd-delete', m.star ? DELETE_BOTH_LABEL : DELETE_LABEL) : '';
     const star = m.star ? one(`data-nd-act="star" aria-pressed="true" aria-label="${SAVED_ARIA}" title="${SAVED_ARIA}"`, SAVED_LABEL) : btn('star', false, SAVE_LABEL, SAVED_LABEL);
     const dismiss = cur.from === 'saved' ? '' : btn('dismiss', m.dismiss, '관심 없음', '관심 없음 ✓');
-    return `${star}${dismiss}${del}${cur.note ? `<span class="nd-faint" role="status">${esc(cur.note)}</span>` : ''}`;
+    // READ-단추오른쪽(사용자 요청 12/04): 단추 줄은 오른쪽 정렬, 순서는 [삭제][관심 없음][저장] — [저장]이 맨 오른쪽(우하단, 엄지 닿는 자리). 알림 글자는 왼쪽.
+    return `${cur.note ? `<span class="nd-faint" role="status">${esc(cur.note)}</span>` : ''}${del}${dismiss}${star}`;
   }
   // S69-94: 예전에 [메모]로 남긴 메모(노트 한 장, metadata.news_item_id|outside_post_id)는 지우지 않고 메모 칸 위에 한 줄로 보인다(고치기는 그 노트에서).
   function oldMemoHtml() {
