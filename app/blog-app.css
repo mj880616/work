@@ -4,13 +4,14 @@
 #blogView .bg-top .bg-name{font-size:var(--ds-text-head);font-weight:var(--ds-weight-medium,600);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
 #blogView .bg-top-acts{display:flex;gap:4px;flex:none}
 #blogView .bg-list{list-style:none;margin:0 0 6px;padding:0}
-#blogView .bg-item{border-bottom:.5px solid var(--kptu-border);padding:0}
+#blogView .bg-item{border-bottom:.5px solid var(--kptu-border);padding:0;display:grid;grid-template-columns:28px 1fr;align-items:center}
+#blogView .bg-grip{width:28px;min-height:var(--ds-field-height);padding:0;border:0;background:transparent;color:var(--kptu-muted);cursor:grab;touch-action:none}
+#blogView .bg-grip:focus-visible{outline:2px solid var(--kptu-primary-ink);outline-offset:-2px}
 #blogView .bg-row{display:flex;align-items:baseline;justify-content:space-between;gap:8px;width:100%;box-sizing:border-box;padding:var(--ds-row-pad-y) 0;background:none;border:0;color:inherit;font:inherit;font-size:var(--ds-text-row);text-align:left;cursor:pointer;min-height:var(--kptu-touch-target,40px)}
 #blogView .bg-row:focus-visible{outline:2px solid var(--kptu-primary);outline-offset:-2px}
 #blogView .bg-row .bg-name{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:var(--ds-weight-medium,600)}
 #blogView .bg-m{flex:none;color:var(--kptu-muted);font-size:var(--ds-text-meta)}
-#blogView .bg-acts{display:flex;flex-wrap:wrap;gap:4px;padding:0 0 6px}
-#blogView .bg-acts .row-act:disabled{opacity:.4}
+#blogView .bg-acts{grid-column:2;display:flex;flex-wrap:wrap;gap:4px;padding:0 0 6px}
 #blogView .bg-add{margin:2px 0}
 #blogView .bg-h{margin:4px 0 4px;font-size:var(--ds-text-title);overflow-wrap:anywhere}
 #blogView .bg-meta,#blogView .bg-sub{margin:0 0 6px;color:var(--kptu-muted);font-size:var(--ds-text-meta)}
@@ -27,3 +28,6 @@
 .bg-pick-boards legend{padding:0;font-size:var(--ds-text-meta);color:var(--kptu-muted)}
 .bg-pick-row{display:flex;align-items:center;gap:6px;padding:4px 0;font-size:var(--ds-text-row)}
 .bg-set-off{margin-top:8px}
+#blogView .bg-list .re-drop-before{box-shadow:inset 0 2px 0 var(--kptu-primary-ink)}
+#blogView .bg-list.re-drop-end{box-shadow:inset 0 -2px 0 var(--kptu-primary-ink)}
+#blogView .bg-list .re-dragging{opacity:.5}

@@ -81,15 +81,25 @@ export function createBlogStore({rt = window.KPTURuntime} = {}) {
     return load();
   }
   // 순서 바꾸기: 위·아래 한 칸. 줄 번호를 0부터 다시 매겨 달라진 줄만 고친다.
-  async function moveBoard(id, dir) {
-    const list = st.boards.map(b => b.id), i = list.indexOf(id), j = i + (dir < 0 ? -1 : 1);
-    if (i < 0 || j < 0 || j >= list.length) return st;
-    [list[i], list[j]] = [list[j], list[i]];
+  // 끌기(index = 끌고 있는 줄을 뺀 자리)와 키보드(dir ±1)가 같이 쓴다. 번호는 0부터 다시 매긴다.
+  async function renumber(list) {
     for (const [sort, bid] of list.entries()) {
       const was = st.boards.find(b => b.id === bid);
       if (was && was.sort !== sort) one(await api(`/rest/v1/app_blog_boards?id=eq.${q(bid)}&workspace_id=eq.${q(ws())}&select=id`, {method: 'PATCH', prefer: 'return=representation', body: {sort}}), '순서를 옮기지 못했어요.');
     }
     return load();
+  }
+  async function moveBoardTo(id, index) {
+    const list = st.boards.map(b => b.id).filter(x => x !== id);
+    if (list.length === st.boards.length) return st;
+    list.splice(Math.max(0, Math.min(list.length, index)), 0, id);
+    return renumber(list);
+  }
+  async function moveBoard(id, dir) {
+    const list = st.boards.map(b => b.id), i = list.indexOf(id), j = i + (dir < 0 ? -1 : 1);
+    if (i < 0 || j < 0 || j >= list.length) return st;
+    [list[i], list[j]] = [list[j], list[i]];
+    return renumber(list);
   }
   // 글(내린 글 짝 포함)이 한 편이라도 있으면 지우지 않는다(데이터 보존). DB 외래키도 같은 일을 막는다.
   async function deleteBoard(id) {
@@ -185,7 +195,7 @@ export function createBlogStore({rt = window.KPTURuntime} = {}) {
   }
   const counts = () => boardCounts(st.boards, st.posts);
   const postsOf = boardId => livePosts(st.posts, boardId);
-  return {load, get, isReady, available, enabled, postFor, enable, disable, rename, addBoard, renameBoard, moveBoard, deleteBoard,
+  return {load, get, isReady, available, enabled, postFor, enable, disable, rename, addBoard, renameBoard, moveBoard, moveBoardTo, deleteBoard,
     publish, republish, unpublish, moveFor, counts, postsOf, urlOf: post => postUrl(post?.key)};
 }
 

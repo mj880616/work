@@ -144,6 +144,10 @@ test('게시판 순서 옮기기: 위·아래 한 칸, 끝에서는 그대로', 
   assert.deepEqual(s.get().boards.map(x => x.name), ['가', '다', '나']);
   await s.moveBoard(a, 1);
   assert.deepEqual(s.get().boards.map(x => x.name), ['다', '가', '나']);
+  await s.moveBoardTo(b, 0);
+  assert.deepEqual(s.get().boards.map(x => x.name), ['나', '다', '가']);
+  await s.moveBoardTo(b, 2);
+  assert.deepEqual(s.get().boards.map(x => x.name), ['다', '가', '나']);
 });
 test('블로그 끄기·이름 수정은 블로그 줄 하나만 건드린다', async () => {
   const f = fake(), s = createBlogStore({rt: f.rt});

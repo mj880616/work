@@ -2,6 +2,7 @@
 // 흐름은 한 칸씩: 게시판 목록 → (게시판) 글 목록 → (글) 미리보기·단추. 밖 블로그와 같은 순서다. 안쪽 두 단은 라우터 layer라 뒤로 가기 = 한 단 위.
 // 게시판 만들기·이름 수정·순서·삭제와 글 [공개 끄기]·[게시판 옮기기]가 여기 있고, 글 게시·다시 게시는 노트 ⋯(note-blog.js)에서 한다.
 // 서버 길·권한은 blog-store.js(owner RLS + 운영자 기능 blog). 이 화면은 칸을 그릴지 정할 뿐이고, 글자는 모두 textContent로만 그린다. 기기 저장 없음.
+import {mountReorder} from './reorder-drag.js';
 import {waitHtml, failHtml, emptyHtml} from './wait-state.js';
 import {notify, askConfirm, askText} from './small-notice.js';
 import {copyText} from './copy-text.js';
@@ -70,19 +71,18 @@ function paintOff(s) {
 }
 function paintBoards(s) {
   const wrap = el('div', 'bg-boards'); if (!s.ready) { root().innerHTML = waitHtml(); return; } // 다 읽은 뒤에만 그린다
-  const list = el('ul', 'bg-list');
+  const list = el('ul', 'bg-list'); list.dataset.reorderList = 'boards';
   const rows = store().counts();
   rows.forEach((b, i) => {
-    const li = el('li', 'bg-item');
+    const li = el('li', 'bg-item'); li.dataset.reorderId = b.id;
+    const grip = el('button', 'bg-grip', '⠿'); grip.type = 'button'; grip.dataset.reorderHandle = ''; grip.setAttribute('aria-label', `${b.name} 옮기기 (끌거나 Alt+위·아래 화살표)`);
     const open = el('button', 'bg-row'); open.type = 'button'; open.dataset.bgBoard = b.id;
     open.append(el('span', 'bg-name', b.name), el('span', 'bg-m', String(b.count)));
     const acts = el('span', 'bg-acts');
-    const up = button('↑', 'bgUp', 'row-act', '위로'), down = button('↓', 'bgDown', 'row-act', '아래로');
-    up.dataset.id = b.id; down.dataset.id = b.id; up.disabled = i === 0; down.disabled = i === rows.length - 1;
     const ren = button('이름', 'bgRename'), del = button('삭제', 'bgDelete', 'row-act row-act-danger');
     ren.dataset.id = b.id; del.dataset.id = b.id;
-    acts.append(up, down, ren, del);
-    li.append(open, acts);
+    acts.append(ren, del);
+    li.append(grip, open, acts);
     list.append(li);
   });
   if (!rows.length) wrap.append(emptyHtmlEl('게시판이 없어요. 아래에서 만들어 주세요.'));
@@ -168,7 +168,6 @@ async function onClick(event) {
     if (name != null) await run(() => s.renameBoard(d.id, name), '이름을 수정하지 못했어요.');
     return;
   }
-  if ('bgUp' in d || 'bgDown' in d) { await run(() => s.moveBoard(d.id, 'bgUp' in d ? -1 : 1), '순서를 옮기지 못했어요.'); return; }
   if ('bgDelete' in d) {
     const board = s.get().boards.find(b => b.id === d.id);
     if (s.get().posts.some(p => p.boardId === d.id)) { say('글이 남아 있어요. 글을 내리거나 다른 게시판으로 옮긴 뒤 삭제할 수 있어요.', true); return; }
@@ -225,6 +224,10 @@ async function settings(anchor) {
 
 install();
 document.querySelector('#blogView')?.addEventListener('click', event => { void onClick(event); });
+// 게시판 순서: 끌기(PC 손잡이 ⠿ · 폰 꾹 눌러 끌기)와 Alt+↑↓. 서버 저장은 store.moveBoardTo.
+if (root()) mountReorder(root(), {altStep: true, scroller: () => document.querySelector('#blogView'),
+  onDrop: ({id, index}) => { void run(() => store().moveBoardTo(id, index), '순서를 옮기지 못했어요.'); },
+  onStep: (id, dir) => { void run(() => store().moveBoard(id, dir), '순서를 옮기지 못했어요.'); }});
 window.KPTURouter?.on?.('blog', () => { boardId = null; postId = null; void load(); });
 window.addEventListener('kptu:session-changed', () => { boardId = null; postId = null; failed = false; });
 void load();
