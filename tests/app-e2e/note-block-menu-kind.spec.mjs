@@ -6,7 +6,8 @@ import {appOrigin} from './helpers/test-origin.mjs';
 
 const url = `${appOrigin}/tests/app-e2e/ed-editor-fixture.html`;
 const p = text => ({type: 'paragraph', attrs: {style: 'body2'}, content: [{type: 'text', text}]});
-const img = (extra = {}) => ({type: 'image', attrs: {src: 'share:p1', ...extra}});
+// 폭을 키워 둔다: 고른 사진 위에는 작은 손잡이 단추가 겹치므로, 한가운데가 사진 자리여야 꾹 누르기 시험이 된다.
+const img = (extra = {}) => ({type: 'image', attrs: {src: 'share:p1', width: 240, ...extra}});
 const ed1 = (...content) => ({v: 'ed1', doc: {type: 'doc', content}});
 const table = {type: 'table', content: [0, 1].map(r => ({type: 'table_row', content: [0, 1].map(c => ({type: r ? 'table_cell' : 'table_header', content: [p(`${r}${c}`)]}))}))};
 const types = page => page.evaluate(() => window.ed.getValue().doc.content.map(n => n.type));
