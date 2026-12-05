@@ -903,7 +903,7 @@ jobs:
       - name: Check note views and sticky board (NOTE-보기3가지)
         run: node --test tests/note-board-model.test.mjs
       - name: Check note boards (NOTE-보드여러개)
-        run: node --test tests/note-boards-model.test.mjs tests/note-lock-record-lines.test.mjs
+        run: node --test tests/note-boards-model.test.mjs tests/note-boards-tree-model.test.mjs tests/note-lock-record-lines.test.mjs
       - name: Check note board links (S68-38 생각 지도)
         run: node --test tests/note-board-links-model.test.mjs
       - name: Check board hover band (S71-48 연결점 유지)
@@ -1586,7 +1586,7 @@ jobs:
         run: node --test tests/note-news-marks-model.test.mjs
 
       - name: Check weekly report screen words (HOME-주간정리이름주간보고)
-        run: node --test tests/ui-words-weekly-report.test.mjs
+        run: node --test tests/ui-words-weekly-report.test.mjs tests/weekly-unplaced-notice-removed.test.mjs
 
       - name: Check signup notice chip, line and operator list (OPS-새가입알림)
         run: node --test tests/signup-notify-model.test.mjs
