@@ -14,7 +14,8 @@
 
 #appView #outsideView .os-text-btn{ align-self:flex-start; min-height:0; height:var(--ds-compact-height-sm,28px); margin:6px 0 0; padding:0 8px; font:inherit; font-size:var(--ds-text-meta,12px);
   color:var(--kptu-ink); background:transparent; border:var(--ds-line-width,.5px) solid var(--ds-line); border-radius:var(--ds-radius-control,6px); box-shadow:none; cursor:pointer; }
-#appView #outsideView .os-more-posts{ align-self:center; margin:10px 0; }
+/* READ-더보기가운데: 목록 맨 아래 [더 보기]는 가로 가운데. 목록 칸(.os-list·.nc-list)이 세로 정렬 칸(flex)이 아니라 align-self가 먹지 않았다 — 칸 모양에 기대지 않고 단추를 줄 하나(block)로 두고 좌우 자동 여백. 글 목록(.os-more-posts)·저장한 글 나무·언론 목록(.nc-more-items)·바깥 문장 찾기(.osq-more)가 같은 규칙 한 곳. */
+#appView #outsideView :is(.os-text-btn.os-more-posts,#nowPanelNews .nc-more-items,.os-text-btn.osq-more){ display:block; align-self:auto; margin:10px auto; }
 
 /* 단체 켜고 끄기 칸: 묶음 머리 + 단체 줄(켬/끔 스위치 · 이름 · 작은 상태 글). */
 #appView #outsideView .os-src-head{ display:flex; align-items:center; gap:6px; min-height:var(--ds-compact-height,32px); font-size:var(--ds-text-row,14px); }

@@ -283,6 +283,36 @@ export function reportChange(line, body) {
   return {ok: true, value: same(line?.orig) || same(base) ? null : v.value};
 }
 
+// ---- 주간보고 → 조직 기록 채우기(CC-V84, 사용자 요청 12/4) ----
+// 조직보고 칸에서 조직 기록이 아닌 줄(구글 캘린더 일정 줄)에 보고용 글을 써 저장하면, 그 조직 기록에 같은 내용이 없을 때 그 글을 그 조직 기록 한 줄로 채운다.
+// - 조직 기록에서 온 줄(kind org_update)은 채우지 않는다(이미 기록에 있음). 표시는 붙이지 않는다(직접 쓴 기록과 같은 모양, source_kind user).
+// - 겹침 = 같은 조직 + 그 일정 날짜가 든 주(월~일)에 걸친 기록 + 띄어쓰기·문장부호를 걷어 낸 글이 같음. 비슷한 글 판단은 하지 않는다.
+//   그래서 같은 줄을 여러 번 저장해도 두 번째부터는 이미 있는 글이라 다시 만들지 않고, 글을 고치면 고친 글이 없을 때만 새로 채운다.
+// - 채운 뒤 보고에서 빼거나 글을 다시 고쳐도 이미 채운 기록은 그대로 둔다(지우는 길 없음).
+// - 쓰기는 사용자 로그인 권한 그대로(조직 기록 owner RLS) — 다른 작업공간 조직은 서버가 거절한다. 화면도 이 창의 내 조직(orgIds)이 아니면 만들지 않는다.
+export const fillKey = text => String(text ?? '').normalize('NFC').toLowerCase().replace(/[\s\p{P}\p{S}]/gu, '');
+const weekOfDay = day => { const m = mondayOf(day); return m ? {from: m, to: addDays(m, 7)} : null; };
+// 같은 조직·그 날의 주에 걸친 기록 가운데 글(원문 또는 한 줄)이 같은 것이 있나.
+export function filledAlready({org, day, text, records = []}) {
+  const key = fillKey(text), wk = weekOfDay(day);
+  if (!key || !wk) return false;
+  return records.some(r => r && r.kind === 'org_update' && r.org === String(org) && overlaps(r, wk) && (fillKey(r.full) === key || fillKey(r.text) === key));
+}
+// 채울 기록 한 줄 {organization_id, raw_text, day, end_day} 또는 null(채우지 않음).
+// line = 창의 줄(kind·org·day·end_day), report = 막 저장한 보고용 글(없으면 null), orgIds = 이 창의 내 조직 id 목록.
+export function fillPlan({line, report, records = [], orgIds = []}) {
+  if (!line || line.kind !== 'event' || report == null) return null;
+  const org = String(line.org ?? '');
+  if (!org || !(Array.isArray(orgIds) ? orgIds : []).map(String).includes(org) || !validDay(line.day)) return null;
+  const v = checkReportBody(report);
+  if (!v.ok || [...v.value].length > RECORD_MAX || !fillKey(v.value)) return null;
+  if (filledAlready({org, day: line.day, text: v.value, records})) return null;
+  const end = validDay(line.end_day) && line.end_day > line.day ? line.end_day : null;
+  return {organization_id: org, raw_text: v.value, day: line.day, end_day: end};
+}
+// 일정 줄의 보이는 글(보고용 글 포함)이 같은 조직·그 주 기록에 이미 있으면 그 일정 줄은 감춘다(기록이 이긴다 — 채운 뒤 같은 줄이 두 번 보이지 않게).
+const dropFilledEvents = (lines, records) => lines.filter(l => !(l.kind === 'event' && l.edited && filledAlready({org: l.org, day: l.day, text: l.report ?? l.text, records})));
+
 // 한 조직 칸 후보(창 안 기록 + 창 안 일정 − 같은 일). withEvents=false면 기록만.
 export function candidates({org, week, records = [], events = [], withEvents = true}) {
   const win = orgWindow(week);
@@ -295,7 +325,7 @@ export function candidates({org, week, records = [], events = [], withEvents = t
 // 4. 1) 한 조직 칸(창 규칙). marks = 표시 행, section 'org'. prevIds = 앞 주 표에 보인 줄 id 집합('지난주' 작은 표시).
 // 돌려주는 값: {shown:[줄], folded:[줄], out:[줄]} — 셋 모두 order('asc' 오래된 것 위 = 기본, 'desc' 최신 위)를 따른다.
 export function orgCell({org, week, records = [], events = [], marks = [], prevIds = null, section = 'org', max = ORG_MAX, withEvents = true, order = 'asc'}) {
-  const cands = candidates({org, week, records, events, withEvents}).map(item => lineOf(item, markOf(marks, section, item.kind, item.key, week)));
+  const cands = dropFilledEvents(candidates({org, week, records, events, withEvents}).map(item => lineOf(item, markOf(marks, section, item.kind, item.key, week))), records);
   const out = sortBy(cands.filter(l => l.choice === 'out'), order);
   const rest = cands.filter(l => l.choice !== 'out');
   const always = rest.filter(l => (l.end_day || l.day) >= week);
@@ -369,7 +399,7 @@ export function snapshotView({org, week, snapshot, records = [], events = [], ma
   const cell = snapshotCell(snapshot, org, site ? 'site' : 'org', {marks, week, records}) || {lines: [], out: [], seen: new Set()};
   const have = new Set([...cell.lines, ...cell.out].map(l => l.id));
   const at = Date.parse(String(snapshot?.confirmed_at ?? ''));
-  const cands = candidates({org, week, records, events, withEvents: site ? SITE_EVENTS : true}).map(item => lineOf(item, markOf(marks, site ? 'site' : 'org', item.kind, item.key, week))).filter(l => !have.has(l.id));
+  const cands = dropFilledEvents(candidates({org, week, records, events, withEvents: site ? SITE_EVENTS : true}).map(item => lineOf(item, markOf(marks, site ? 'site' : 'org', item.kind, item.key, week))), records).filter(l => !have.has(l.id));
   const fresh = l => (l.kind === 'event' ? !cell.seen.has(l.key) : Number.isFinite(at) && Date.parse(String(l.created_at ?? '')) > at);
   const after = cands.filter(l => l.choice !== 'out' && fresh(l));
   const outAfter = cands.filter(l => l.choice === 'out' && fresh(l));

@@ -479,6 +479,30 @@ for(const width of [412,884,1280])test(`[전체 표] [수정] 상자: 날짜와 
  expect(errors).toEqual([]);
 });
 // 반쪽 저장 금지: 보고용 글 쓰기가 실패하면 먼저 고친 날짜를 원래대로 되돌린다(둘 다 그대로 + 한 줄 안내). 날짜 쓰기가 실패하면 글은 아예 쓰지 않는다.
+// 줄 고치기 창 글자 통일(사용자 요청 12/04 "하루 기간 없음 폰트가 12.15(화)에 비해서 굵고 큰데 통일 / 입력창 글씨도 12.15(화) 기준으로"):
+// [하루|기간|없음] 칸·글 입력칸의 글자 크기·굵기는 날짜 고르기 칸과 같다(색은 따로). 안내 글·[취소][저장]은 이 시험 범위 밖.
+for(const width of [412,1280])test(`[전체 표] [수정] 상자: 구분 칸·글 입력칸 글자 크기·굵기가 날짜 칸과 같다 ${width}px`,async({page})=>{
+ const rec=U(OA,'2026-11-17','합성 3차 간담회 진행',{occurred_at:'2026-11-17T15:30:00+09:00',created_at:'2026-11-17T01:00:00Z'});
+ const marks=[{id:'m-1',workspace_id:'w',week_start:W,section:'org',ref_kind:'org_update',ref_key:rec.id,report_body:'합성 3차 간담회(보고용)',choice:null,detail:null,updated_at:NOW}];
+ await fixture(page,{width,records:[rec],marks});
+ await openTable(page);await tableDrawn(page);
+ await shown(oa(page)).first().locator('.rw-day-btn').click();
+ await expect(box(page)).toBeVisible();
+ const f=sel=>box(page).locator(sel).evaluateAll(els=>els.map(e=>{const c=getComputedStyle(e);return `${c.fontSize}/${c.fontWeight}`}));
+ const day=await f('[data-rw-field="day"]');expect(day).toHaveLength(1);
+ // 고른 칸·안 고른 칸 모두(공용 ⑤ 보기 바꾸기의 '고른 칸 굵게'는 이 창에서 쓰지 않는다 — 크기·굵기는 날짜 칸 하나가 기준, 고른 표시는 바탕)
+ for(const m of ['day','range']){
+  await box(page).locator(`[data-rw-mode="${m}"]`).click();
+  expect(await f('[data-rw-mode]')).toEqual(Array(3).fill(day[0]));
+  expect(await f('[data-rw-field="body"]')).toEqual([day[0]]);
+  expect(await f('[data-rw-field="day"]')).toEqual([day[0]]);
+ }
+ // 새 기록 [+ 쓰기] 입력칸도 같은 크기·굵기(같은 .wl-form 틀)
+ await box(page).getByRole('button',{name:'취소'}).click();
+ await ob(page).locator(`[data-rw-add="${OB}"]`).click();
+ const nf=await ob(page).locator('[data-rw-form="new"] [data-rw-field="body"]').evaluate(e=>{const c=getComputedStyle(e);return `${c.fontSize}/${c.fontWeight}`});
+ expect(nf).toBe(day[0]);
+});
 test('[전체 표] [수정] 상자: 둘 중 하나가 서버에서 실패하면 둘 다 그대로·안내',async({page})=>{
  const rec=U(OA,'2026-11-17','합성 3차 간담회 진행',{occurred_at:'2026-11-17T15:30:00+09:00'});
  const {db,errors}=await fixture(page,{width:412,records:[rec]});
@@ -510,6 +534,7 @@ test('[전체 표] [수정] 상자: 둘 중 하나가 서버에서 실패하면 
  expect(errors).toEqual([]);
 });
 // 일정 줄(kind=event): [수정] 상자에 날짜 칸이 없다(일정 원본은 달력), 보고용 글만.
+// CC-V84: 보고용 글이 그 조직 기록에 없으면 그 조직 기록 한 줄로 채우고(일정 날짜), 칸에는 일정 줄 대신 그 기록 줄 하나가 보인다.
 test('[전체 표] [수정] 상자: 일정 줄은 날짜 칸 없이 보고용 글만',async({page})=>{
  const events=[EV('ev1','2026-11-19','합성 가 지부 대의원대회')];
  const {db,errors}=await fixture(page,{width:412,records:[],events});
@@ -523,9 +548,82 @@ test('[전체 표] [수정] 상자: 일정 줄은 날짜 칸 없이 보고용 �
  await expect(box(page).locator('[data-rw-field="day"]')).toHaveCount(0);
  await box(page).locator('[data-rw-field="body"]').fill('합성 가 지부 대의원대회(보고용)');
  await box(page).locator('[data-rw-save]').click();
- await expect(oa(page).locator('.rw-line[data-rw-kind="event"] .wl-text')).toHaveText('합성 가 지부 대의원대회(보고용)');
+ await expect(shown(oa(page)).locator('.wl-text')).toHaveText(['합성 가 지부 대의원대회(보고용)']);
+ await expect(oa(page).locator('.rw-line[data-rw-kind="event"]')).toHaveCount(0);
  expect(db.markWrites.at(-1)).toMatchObject({m:'POST',ref_kind:'event',report_body:'합성 가 지부 대의원대회(보고용)'});
+ expect(db.posts).toEqual([expect.objectContaining({organization_id:OA,raw_text:'합성 가 지부 대의원대회(보고용)',occurred_at:'2026-11-19T12:00:00+09:00',source_kind:'user'})]);
  expect(db.patches||[]).toEqual([]);
+ expect(errors).toEqual([]);
+});
+// CC-V84 주간보고 → 조직 기록 채우기(사용자 요청 12/4): 조직 기록에 없는 내용을 조직보고 칸에 써 넣으면(일정 줄 보고용 글) 그 조직 기록에도 채운다.
+// 같은 내용이 이미 있으면 안 채움, 조직 기록 줄을 고친 것은 안 채움, 여러 번 저장해도 한 번만, 보고에서 빼도 채운 기록은 남음.
+test('[전체 표] 주간보고→조직 기록 채우기: 같은 글이 이미 있으면 안 채우고, 기록 줄 고치기는 안 채움',async({page})=>{
+ const have=U(OA,'2026-11-18','합성 지부 간담회 — 결과 정리.');
+ const events=[EV('ev5','2026-11-19','합성 가 지부 간담회 일정')];
+ const {db,errors}=await fixture(page,{width:1280,records:[have],events});
+ await openTable(page);
+ await tableDrawn(page);
+ // (b) 같은 주 기록에 띄어쓰기·문장부호만 다른 같은 글 → 기록을 새로 만들지 않음
+ await menu(page,oa(page),'합성 가 지부 간담회 일정','수정');
+ await box(page).locator('[data-rw-field="body"]').fill('합성 지부 간담회: 결과 정리');
+ await box(page).locator('[data-rw-save]').click();
+ await expect(status(page)).toHaveText('저장했어요.');
+ expect(db.markWrites.at(-1)).toMatchObject({m:'POST',ref_kind:'event',report_body:'합성 지부 간담회: 결과 정리'});
+ expect(db.posts).toEqual([]);
+ // 같은 줄이 두 번 보이지 않음(기록 줄이 이김)
+ await expect(oa(page).locator('.rw-line[data-rw-kind="event"]')).toHaveCount(0);
+ // (c) 조직 기록 줄의 보고용 글을 고침 → 기록에서 온 줄이라 채우지 않음
+ await menu(page,oa(page),'합성 지부 간담회','수정');
+ await box(page).locator('[data-rw-field="body"]').fill('합성 지부 간담회 — 다음 주 다시 만남');
+ await box(page).locator('[data-rw-save]').click();
+ await expect(status(page)).toHaveText('저장했어요.');
+ expect(db.markWrites.at(-1)).toMatchObject({ref_kind:'org_update',report_body:'합성 지부 간담회 — 다음 주 다시 만남'});
+ expect(db.posts).toEqual([]);
+ expect(errors).toEqual([]);
+});
+test('[전체 표] 주간보고→조직 기록 채우기: 여러 번 저장해도 한 번, 보고에서 빼도 채운 기록은 남음',async({page})=>{
+ const events=[EV('ev6','2026-11-20','합성 가 지부 현장 방문')];
+ const {db,errors}=await fixture(page,{width:412,records:[],events});
+ await openTable(page);
+ // (a) 쓰는 중 저장하면 바로 채워짐
+ await menu(page,oa(page),'합성 가 지부 현장 방문','수정');
+ await box(page).locator('[data-rw-field="body"]').fill('합성 현장 방문 — 요구 3건 받음');
+ await box(page).locator('[data-rw-save]').click();
+ await expect(status(page)).toHaveText('저장하고 조직 기록에도 남겼어요.');
+ expect(db.posts).toHaveLength(1);
+ expect(db.posts[0]).toMatchObject({organization_id:OA,raw_text:'합성 현장 방문 — 요구 3건 받음',occurred_at:'2026-11-20T12:00:00+09:00',source_kind:'user'});
+ expect(db.posts[0]).not.toHaveProperty('source_id');
+ await expect(shown(oa(page)).locator('.wl-text')).toHaveText(['합성 현장 방문 — 요구 3건 받음']);
+ // (f) 같은 줄(이제 기록 줄)을 같은 글로 다시 저장 → 기록을 또 만들지 않음
+ await menu(page,oa(page),'합성 현장 방문','수정');
+ await box(page).locator('[data-rw-field="body"]').fill('합성 현장 방문 — 요구 3건 받음');
+ await box(page).locator('[data-rw-save]').click();
+ await expect(box(page)).toHaveCount(0);
+ expect(db.posts).toHaveLength(1);
+ // (e) 보고에서 빼도 채운 기록은 그대로(지우기 요청 없음)
+ await menu(page,oa(page),'합성 현장 방문','보고에서 빼기');
+ await expect(status(page)).toHaveText('이번 주부터 보고에서 뺐어요.');
+ expect(db.deletes).toEqual([]);
+ expect(db.records.map(r=>r.raw_text)).toEqual(['합성 현장 방문 — 요구 3건 받음']);
+ expect(errors).toEqual([]);
+});
+test('[전체 표] 주간보고→조직 기록 채우기: 서버가 거절하면(다른 작업공간 조직 등) 보고용 글만 저장하고 알림',async({page})=>{
+ const events=[EV('ev7','2026-11-19','합성 가 지부 회의')];
+ const {db,errors}=await fixture(page,{width:1280,records:[],events});
+ await page.route(u=>u.origin===SB&&u.pathname==='/rest/v1/app_suborganization_updates',async route=>{
+  if(route.request().method()==='POST'){db.posts.push(route.request().postDataJSON());return route.fulfill({status:403,contentType:'application/json',body:JSON.stringify({code:'42501',message:'new row violates row-level security policy'})})}
+  return route.fallback();
+ });
+ await openTable(page);
+ await tableDrawn(page);
+ await menu(page,oa(page),'합성 가 지부 회의','수정');
+ await box(page).locator('[data-rw-field="body"]').fill('합성 가 지부 회의 결과');
+ await box(page).locator('[data-rw-save]').click();
+ await expect(status(page)).toHaveText('저장했어요. 조직 기록에는 남기지 못했어요.');
+ expect(db.posts).toHaveLength(1);
+ expect(db.records).toEqual([]);
+ expect(db.markWrites.at(-1)).toMatchObject({ref_kind:'event',report_body:'합성 가 지부 회의 결과'});
+ await expect(oa(page).locator('.rw-line[data-rw-kind="event"] .wl-text')).toHaveText('합성 가 지부 회의 결과');
  expect(errors).toEqual([]);
 });
 test('[전체 표] [수정] 상자: DB 적용 전(day_none 칸 없음)이면 없음만 감추고 하루 수정은 됨',async({page})=>{
@@ -922,5 +1020,91 @@ test('[전체 표] PC 우클릭: 뺀 줄·지난 기록 줄 위에서도 그 줄
  await expect(fold1.locator('.row-more')).toHaveJSProperty('open',true);
  expect((await menuTexts(fold1))[0]).toBe('넣기');
  if(SHOTS)await page.screenshot({path:`${SHOTS}/org-row-more-rightclick-1280.png`});
+ expect(errors).toEqual([]);
+});
+// RECORD-저장길전수(요청함 12/04 '[저장] 눌러도 저장이 안 됨', 폰·PC): 서버가 UTC 시각(+00:00)으로 돌려주는 다음 주 기록의 [수정] 상자에서 날짜만·글만·둘 다·기간·없음이 모두 저장되고,
+// 바뀐 것이 없거나 줄이 사라졌을 때도 조용히 닫지 않고 한 줄로 알린다. 서버 값 그대로 새로고침 뒤에도 유지.
+for(const width of [412,1280])test(`[전체 표] [수정] 상자 저장 전수(날짜만·글만·둘 다·기간·없음, 바뀐 것 없음 안내) ${width}px`,async({page})=>{
+ const rec=U(OA,'2026-11-24','합성 간담회',{occurred_at:'2026-11-24T03:00:00+00:00',created_at:'2026-11-17T01:00:00Z'});
+ const {db,errors}=await fixture(page,{width,records:[rec]});
+ await openTable(page);await tableDrawn(page);
+ const line=()=>shown(oa(page)).first(),bx=()=>box(page);
+ const open=async()=>{await line().locator('summary').click();await line().locator('.row-more').getByText('수정',{exact:true}).click();await expect(bx()).toBeVisible()};
+ // 바뀐 것 없이 [저장]: 닫고 안내(쓰기 없음)
+ await open();await bx().locator('[data-rw-save]').click();
+ await expect(bx()).toHaveCount(0);await expect(status(page)).toHaveText('바뀐 것이 없어요.');
+ expect(db.patches??[]).toEqual([]);expect(db.markWrites).toEqual([]);
+ // 날짜만 11.24 → 11.19
+ await open();await bx().locator('[data-rw-field="day"]').fill('2026-11-19');await bx().locator('[data-rw-save]').click();
+ await expect(status(page)).toHaveText('날짜를 바꿨어요.');
+ expect(db.patches.at(-1)).toMatchObject({occurred_at:'2026-11-19T12:00:00+09:00',end_day:null,day_none:false});expect(db.markWrites).toEqual([]);
+ await expect(line().locator('.wl-day')).toHaveText('- 11.19.');
+ // 글만
+ await open();await bx().locator('[data-rw-field="body"]').fill('합성 간담회 고침');await bx().locator('[data-rw-save]').click();
+ await expect(status(page)).toHaveText('저장했어요.');expect(db.markWrites.at(-1)).toMatchObject({m:'POST',report_body:'합성 간담회 고침'});
+ await expect(line().locator('.wl-text')).toHaveText('합성 간담회 고침');
+ // 날짜(기간)와 글 둘 다
+ await open();await bx().locator('[data-rw-mode="range"]').click();
+ await bx().locator('[data-rw-field="day"]').fill('2026-11-18');await bx().locator('[data-rw-field="end_day"]').fill('2026-11-20');
+ await bx().locator('[data-rw-field="body"]').fill('합성 간담회 고침 둘');await bx().locator('[data-rw-save]').click();
+ await expect(status(page)).toHaveText('저장했어요.');
+ expect(db.patches.at(-1)).toMatchObject({occurred_at:'2026-11-18T12:00:00+09:00',end_day:'2026-11-20'});
+ await expect(line().locator('.wl-day')).toHaveText('- 11.18.~11.20.');
+ // 없음
+ await line().locator('.rw-day-btn').click();await bx().locator('[data-rw-mode="none"]').click();await bx().locator('[data-rw-save]').click();
+ await expect(line().locator('.wl-day')).toHaveText('-');expect(db.patches.at(-1)).toMatchObject({day_none:true,end_day:null});
+ // 새로고침 뒤에도 서버 값 그대로
+ await page.reload();await openTable(page);
+ await expect(line().locator('.wl-day')).toHaveText('-');await expect(line().locator('.wl-text')).toHaveText('합성 간담회 고침 둘');
+ // 저장 실패는 오류로 보이고 상자가 남는다(날짜 쓰기 실패)
+ db.failPatch=true;await line().locator('.rw-day-btn').click();await bx().locator('[data-rw-mode="day"]').click();await bx().locator('[data-rw-field="day"]').fill('2026-11-21');
+ await bx().locator('[data-rw-save]').click();
+ await expect(status(page)).toHaveText('저장하지 못했어요. 다시 눌러 주세요.');await expect(status(page)).toHaveClass(/is-error/);await expect(bx()).toBeVisible();
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1)).toBe(true);
+ expect(errors).toEqual([]);
+});
+
+// RECORD-줄바꿈(2026-12-04 사용자 "주간보고 조직보고, 투쟁사업장 보고 shift + enter 로 줄바꿈 안됨"): 보고용 글 칸·새 기록 칸에서
+// Shift+Enter = 줄바꿈(저장 아님·글이 한 줄로 합쳐지지 않음), Enter 단독 = 저장, 저장한 글·새로고침 뒤 다시 연 칸에도 줄바꿈 유지,
+// 한글 조합 중 Enter 는 저장하지 않음. 키 규칙은 공용 enter-save.js windowSaveKey(data-enter-field="break").
+for(const width of [412,1280])test(`[전체 표] 보고용 글·새 기록 칸: Shift+Enter 줄바꿈, Enter 저장, 줄바꿈 유지 ${width}px`,async({page})=>{
+ const rec=U(OA,'2026-11-17','합성 3차 간담회 진행');
+ const {db,errors}=await fixture(page,{width,records:[rec],dayNoneOff:true});
+ await openTable(page);
+ await menu(page,oa(page),'합성 3차 간담회','수정');
+ const body=box(page).locator('[data-rw-field="body"]');
+ await body.fill('* 합성 첫 줄');
+ await body.press('End');
+ await page.keyboard.press('Shift+Enter');
+ await page.keyboard.type('- 합성 둘째 줄');
+ // 줄바꿈이 칸에 남고, 저장은 일어나지 않았다
+ await expect(body).toHaveValue('* 합성 첫 줄\n- 합성 둘째 줄');
+ await expect(box(page)).toBeVisible();
+ expect(db.markWrites).toEqual([]);
+ // 한글 조합 중 Enter(조합 중 표시)는 저장하지 않는다
+ await body.evaluate(el=>{el.dispatchEvent(new CompositionEvent('compositionstart',{bubbles:true}));el.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',keyCode:229,isComposing:true,bubbles:true,cancelable:true}))});
+ await page.waitForTimeout(100);
+ expect(db.markWrites).toEqual([]);
+ await body.evaluate(el=>el.dispatchEvent(new CompositionEvent('compositionend',{bubbles:true})));
+ await body.press('Enter');
+ await expect(status(page)).toHaveText('저장했어요.');
+ expect(db.markWrites.at(-1)).toMatchObject({m:'POST',report_body:'* 합성 첫 줄\n- 합성 둘째 줄'});
+ // 새로고침 뒤 다시 열어도 칸에 줄바꿈 그대로(서버 값)
+ await page.reload();await openTable(page);
+ await menu(page,oa(page),'합성 첫 줄','수정');
+ await expect(box(page).locator('[data-rw-field="body"]')).toHaveValue('* 합성 첫 줄\n- 합성 둘째 줄');
+ await box(page).locator('[data-rw-cancel]').click();
+ // 새 기록 칸도 같은 규칙
+ await ob(page).locator(`[data-rw-add="${OB}"]`).click();
+ const nb=page.locator('#soOverview [data-rw-field="body"]');
+ await nb.fill('합성 기록 한 줄');
+ await nb.press('End');
+ await page.keyboard.press('Shift+Enter');
+ await page.keyboard.type('합성 기록 둘째 줄');
+ await expect(nb).toHaveValue('합성 기록 한 줄\n합성 기록 둘째 줄');
+ expect(db.posts.length).toBe(0);
+ await nb.press('Enter');
+ await expect(status(page)).toHaveText('기록을 남겼어요.');
+ expect(db.posts.at(-1)).toMatchObject({organization_id:OB,raw_text:'합성 기록 한 줄\n합성 기록 둘째 줄'});
  expect(errors).toEqual([]);
 });

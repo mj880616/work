@@ -192,12 +192,20 @@ export function auditArchive(matches, { complete = true, baselineMatches, today 
     const recent = list => list.filter(match => match?.season === '2026-27' && match?.upcoming !== true);
     const baselineRecent = recent(baselineMatches);
     const currentById = new Map(recent(matches).map(match => [match.id, match]));
-    const scoringFields = new Set(['goals', 'goalsSource', 'goalsTimeSource']);
+    const scoringFields = new Set(['goals', 'goalsSource', 'goalsTimeSource', 'photos']);
     const comparableRecent = baselineRecent.map((baseline) => {
       const match = currentById.get(baseline.id);
       if (!match) return null;
       const comparable = Object.fromEntries(Object.entries(match).filter(([key]) =>
         !scoringFields.has(key) || Object.hasOwn(baseline, key)));
+      // 하이라이트 영상은 경기 뒤 늦게 올라오므로, 기존 media 항목을 그대로(같은 순서로) 두고
+      // 유튜브 영상 링크(https://www.youtube.com/watch?v=<11자>)만 더한 경우는 기준과 같은 것으로 본다.
+      if (Array.isArray(comparable.media) && Array.isArray(baseline.media) && mediaOnlyAddsVideos(baseline.media, comparable.media)) {
+        comparable.media = baseline.media;
+      } else if (Array.isArray(comparable.media) && baseline.media === undefined &&
+        mediaOnlyAddsVideos([], comparable.media)) {
+        delete comparable.media;
+      }
       if (match.id === '2026-09-15-ipswich-away-carabao') {
         for (const field of ['events', 'decisive']) {
           if (!Array.isArray(comparable[field])) continue;
@@ -214,6 +222,22 @@ export function auditArchive(matches, { complete = true, baselineMatches, today 
     }
   }
   return { counts, errors };
+}
+
+const youtubeWatchUrl = /^https:\/\/www\.youtube\.com\/watch\?v=[A-Za-z0-9_-]{11}$/;
+
+// 기존 media 항목이 모두 같은 순서로 남아 있고, 더한 항목은 유튜브 영상 링크(라벨 있음)뿐인지.
+export function mediaOnlyAddsVideos(baselineMedia, currentMedia) {
+  let next = 0;
+  for (const item of currentMedia) {
+    if (next < baselineMedia.length && JSON.stringify(item) === JSON.stringify(baselineMedia[next])) {
+      next += 1;
+      continue;
+    }
+    if (!item || typeof item.label !== 'string' || !item.label.trim() || !youtubeWatchUrl.test(item.url ?? '')) return false;
+    if (baselineMedia.some(old => old?.url === item.url)) return false;
+  }
+  return next === baselineMedia.length;
 }
 
 // 기준 커밋의 자료: 새 자리에 있으면 그것, 없으면(옮기기 전 커밋) 옛 자리.
