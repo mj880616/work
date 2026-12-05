@@ -5710,3 +5710,66 @@ for(const width of [412,884,1280])test(`[주간 정리] 2. 1) 요약표는 양�
  expect(shapes.every(([grouped,heads])=>grouped&&heads[0]==='가상 묶음')).toBe(true);
  expect(f.errors.filter(e=>!/400/.test(e))).toEqual([]);
 });
+
+// WEEKLY-요약표사업관리마감: 사업 관리의 '이번 주 주간 보고' 요약표도 홈 [주간 정리] 2. 1)과 같은 부품·같은 양식 묶음 읽기(weekly-area-groups.js)를 쓴다.
+// 양식 읽기가 늦어도 묶음 없는 밀린 모양을 한 번도 그리지 않고, 처음부터 묶음 표(양식 첫 칸 › 사업영역 › 세부 과제 묶음)로만 그린 뒤 바뀌지 않는다. 이름·글은 합성 값.
+const bizBox=page=>page.locator('#meetingsView #bizWeekBox');
+// 지금 상황 표를 쓰는 주(전환 주 11.9부터)에서만 묶음 표가 있다 — 시계는 10.6이라 주 넘기기 ›로 11.16 주까지 간다(11.2 주까지는 옛 보고).
+async function openBizView(page){await page.evaluate(()=>window.KPTURouter?.go?.('meetings',{source:'delegated'}));await expect(page.locator('#meetingsView')).toBeVisible();
+ const next=page.locator('#meetingsView [data-report-week="next"]');
+ for(let i=0;i<4;i++)await next.click(); // 11.2 주(옛 보고 — 묶음 없는 표가 맞는 주)까지
+ await page.evaluate(()=>{window.__from=window.__shapes.length}); // 여기서부터 보기: 11.9·11.16 주는 처음부터 묶음 표만(11.2 주 표는 그 앞)
+ for(let i=0;i<2;i++)await next.click()}
+const watchBizShapes=page=>page.addInitScript(()=>{
+ window.__shapes=[];
+ const snap=()=>{const t=document.querySelector('#meetingsView #bizWeekBox table.biz-sum-table');if(!t)return;
+  const k=JSON.stringify([t.hasAttribute('data-bp-grouped'),[...t.querySelectorAll('tbody th')].map(x=>x.textContent.trim())]);if(window.__shapes.at(-1)!==k)window.__shapes.push(k)};
+ new MutationObserver(snap).observe(document,{subtree:true,childList:true,characterData:true});
+});
+for(const width of [412,884,1280])test(`[사업 관리] 이번 주 요약표는 양식이 늦게 와도 묶음 없는 밀린 모양을 그리지 않고 처음부터 묶음 표로 뜬다 ${width}`,async({page})=>{
+ await watchBizShapes(page);
+ const team={summary:[{area:['가상 묶음'],rows:[{task:['사업영역 가'],progress:['- 지난 글'],owner:['가상 담당']},{task:['남의 칸'],progress:['- 남의 글'],owner:['다른 담당']}]}]};
+ const f=await weekLinesFixture(page,{width,hwpx:true,team});
+ await page.route(u=>u.origin===SB&&u.pathname==='/rest/v1/app_report_line_marks',r=>r.request().method()==='GET'?r.fulfill({json:[]}):r.fulfill({status:405,json:{}}));
+ await page.route(u=>u.origin===SB&&u.pathname==='/rest/v1/app_report_snapshots',r=>r.request().method()==='GET'?r.fulfill({json:[]}):r.fulfill({status:405,json:{}}));
+ await installBusinessNowServer(page,{});
+ const slow=async r=>{await new Promise(x=>setTimeout(x,1500));await r.fallback()};
+ await page.route(u=>u.origin===SB&&u.pathname==='/rest/v1/app_documents'&&new URL(u).searchParams.has('category'),slow);
+ await page.route(SB+'/functions/v1/document-actions',slow);
+ await openJournal(page,width);await openBizView(page);
+ const box=bizBox(page);
+ await expect(box.locator('table[data-bp-grouped]')).toBeVisible({timeout:20000});
+ await expect(box.locator('table[data-bp-grouped] tbody th')).toHaveText(['가상 묶음','사업영역 나']);
+ await expect(box.locator('table[data-bp-grouped] tbody tr').first().locator('td').first()).toHaveText('사업영역 가');
+ // 사업 관리의 2) 주요 사업·회의결과는 표 아래에 그대로 이어진다.
+ await expect(box.locator('h3',{hasText:'2) 주요 사업·회의결과'})).toBeVisible();
+ await page.waitForTimeout(800);
+ const shapes=(await page.evaluate(()=>window.__shapes.slice(window.__from??0))).map(x=>JSON.parse(x));
+ expect(shapes.length).toBeGreaterThan(0);
+ expect(JSON.stringify(shapes)).toBe(JSON.stringify(shapes.filter(([grouped,heads])=>grouped&&heads[0]==='가상 묶음')));
+ // 접었다 펴도 같은 묶음 표(다시 읽지 않아도 같은 모양).
+ const fold=box.locator('[data-bw-fold]');
+ await fold.click();await expect(fold).toHaveAttribute('aria-expanded','false');
+ await fold.click();await expect(fold).toHaveAttribute('aria-expanded','true');
+ await expect(box.locator('table[data-bp-grouped] tbody th')).toHaveText(['가상 묶음','사업영역 나']);
+ const after=(await page.evaluate(()=>window.__shapes.slice(window.__from??0))).map(x=>JSON.parse(x));
+ expect(after.every(([grouped,heads])=>grouped&&heads[0]==='가상 묶음')).toBe(true);
+ expect(f.errors.filter(e=>!/400/.test(e))).toEqual([]);
+});
+for(const width of [412,1280])test(`[사업 관리] 양식 묶음을 읽지 못하면 더 기다리지 않고 사업영역별 표 + 안내 한 줄 ${width}`,async({page})=>{
+ await watchBizShapes(page);
+ const f=await weekLinesFixture(page,{width,hwpx:true});
+ await page.route(u=>u.origin===SB&&u.pathname==='/rest/v1/app_report_line_marks',r=>r.request().method()==='GET'?r.fulfill({json:[]}):r.fulfill({status:405,json:{}}));
+ await page.route(u=>u.origin===SB&&u.pathname==='/rest/v1/app_report_snapshots',r=>r.request().method()==='GET'?r.fulfill({json:[]}):r.fulfill({status:405,json:{}}));
+ await installBusinessNowServer(page,{});
+ await page.route(SB+'/functions/v1/document-actions',r=>r.request().method()==='OPTIONS'?r.fallback():r.fulfill({status:500,json:{error:'QA failure'}}));
+ await openJournal(page,width);await openBizView(page);
+ const box=bizBox(page);
+ await expect(box.locator('table.biz-sum-table')).toBeVisible({timeout:20000});
+ await expect(box.locator('table.biz-sum-table')).not.toHaveAttribute('data-bp-grouped','');
+ await expect(box.locator('table.biz-sum-table tbody th').first()).toHaveText('사업영역 가');
+ await expect(box.locator('[data-bp-status]')).toContainText('양식 묶음을 읽지 못해');
+ const shapes=(await page.evaluate(()=>window.__shapes)).map(x=>JSON.parse(x));
+ expect(shapes.every(([grouped])=>!grouped)).toBe(true);
+ expect(f.errors.filter(e=>!/400|500/.test(e))).toEqual([]);
+});
