@@ -11,7 +11,7 @@ import {holdToast as kptuHoldToast} from './small-notice.js'; // UI-작은알림
 import {openEdWindow} from './ed-window.js';
 import {createNoteDoc, noteTitleFromText, readNoteDoc, saveNoteDoc} from './basket-data.js';
 import {createUploadBatch, mountBasketPicker, fileTitle, sendNoteBehind} from './basket-upload.js';
-import {NOTE_TEXT_MAX} from './note-doc.mjs';
+import {NOTE_TEXT_MAX, NOTE_PHOTOS_MAX} from './note-doc.mjs';
 import {requestNoteAiTitle} from './note-ai-title.js';
 import {WAIT_PREFIX, waitingSrcs, swapWaiting} from './note-pending-media.mjs';
 import {toPlain} from './ed-text.mjs';
@@ -101,7 +101,7 @@ export function waitingMedia() {
   };
   return {
     // scan: [넣기] → [문서 스캔] (S69-98 NOTE-에버노트 ⑥) — the straightened picture waits here like any other picture.
-    photos: {max: 20, scan: true, async add(file) { return {src: keep(file, true)}; }, async url(src) { return kept.get(src)?.url || null; }},
+    photos: {max: NOTE_PHOTOS_MAX, scan: true, async add(file) { return {src: keep(file, true)}; }, async url(src) { return kept.get(src)?.url || null; }},
     files: {
       async add(file) { return {src: keep(file, false), name: file.name || '파일', size: file.size || null}; },
       open(src) {
