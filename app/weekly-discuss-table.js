@@ -185,7 +185,7 @@ export function paintDiscuss(slot, {model, start, rt = window.KPTURuntime, onSav
       const now = cleanDiscussRow({id:'x', ...fields}), before = {title:row.title, note:row.note ?? '', org:row.org ?? '', file:row.file ?? null};
       const picks = now ? [{act:'fix', text:discussText(now), before:discussText(row)}] : [];
       await save(list => withDiscussRow(list, {id:row.id, ...fields}), done, '', picks);
-      offerCellUndo('상집 논의 요청 수정', () => save(list => withDiscussRow(list, {id:row.id, ...before}), '되돌렸어요.', '', now ? [{act:'fix', text:discussText(row), before:discussText(now)}] : []));
+      offerCellUndo('논의 요청 수정', () => save(list => withDiscussRow(list, {id:row.id, ...before}), '되돌렸어요.', '', now ? [{act:'fix', text:discussText(row), before:discussText(now)}] : []));
     });
   }
   // change(list) → 새 줄 목록(null이면 넘침). picks: 같은 쓰기에 실을 동작 기록(칸 'requests:discuss', weekly-draft-store.js withLinePick). 순서 바꾸기는 남기지 않는다.
