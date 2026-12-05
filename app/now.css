@@ -212,7 +212,7 @@
 #appView #outsideView .nd-ob-r > .nd-tr-note{ flex:0 1 auto; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:11px; color:var(--kptu-muted); }
 #appView #outsideView .nd-ob-more{ width:28px; height:26px; }
 #appView #outsideView .nd-ob-body{ padding:8px 10px 10px; }
-#appView #outsideView .nd-prose{ --nd-fs:calc(16px * var(--txs,1)); max-width:42em; font-size:var(--nd-fs); line-height:1.8; color:var(--kptu-ink); overflow-wrap:anywhere; word-break:keep-all; }
+#appView #outsideView .nd-prose{ --nd-fs:calc(16px * var(--txs,1)); max-width:42em; font-size:var(--nd-fs); line-height:1.8; color:var(--kptu-ink); overflow-wrap:anywhere; word-break:normal; }
 #appView #outsideView .nd-prose p{ margin:0 0 .85em; }
 /* S68-39: 본문 안 주소는 작은 줄바꿈 링크(긴 주소가 큰 글자 덩어리로 보이지 않게) · 옛 직접 넣기 첫 줄 주소 옮기기 한 줄 */
 #appView #outsideView .nd-prose a.nd-url{ font-size:var(--ds-text-meta,12px); line-height:1.5; color:var(--kptu-muted); overflow-wrap:anywhere; word-break:break-all; text-decoration:underline; text-underline-offset:2px; }
