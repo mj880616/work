@@ -6,7 +6,8 @@ const KO='이 노트는 한글 문장이 줄 끝까지 가득 채워지는지 �
 const MIX='Meeting notes: https://example.com/a/very/long/path/to/some/document?x=1 그리고 internationalization 같은 긴 영문 단어와 12345678 숫자가 섞여도 영문 단어가 한 글자씩 잘리면 안 됩니다. Hello world 한글과 English 혼합 문단입니다.';
 async function load(page,width,{pad=18,scale=1}={}){
  await page.setViewportSize({width,height:860});
- await page.goto(appOrigin+'/app/');
+ // A plain served file, not the app: the app page redirects to login by script and that late move would wipe the page set below.
+ await page.goto(appOrigin+'/app/ed-doc.css');
  await page.setContent(`<link rel=stylesheet href="${appOrigin}/app/theme-tokens.css"><link rel=stylesheet href="${appOrigin}/app/ed-doc.css"><body style="margin:0"><div class="ed-doc" style="padding:16px ${pad}px;width:${width}px;box-sizing:border-box;font-size:calc(var(--ds-text-read,15px) * ${scale})"><p class="ed-p" id="ko">${KO}</p><p class="ed-p" id="mix">${MIX}</p><table><tr><td id="td">${KO}</td></tr></table></div>`);
  await page.locator('.ed-doc').waitFor();
  // Wait until both style sheets are really applied (the page was just replaced; .ed-doc may exist before its CSS).
