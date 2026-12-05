@@ -218,7 +218,7 @@ const weekOf = (day, m = mode) => (m === 'week' ? weekStart(day) : viewWeekStart
 let orgUi = {busy:false, status:'', error:false, editing:null, open:new Set()};
 // WEEKLY-임원요청정리: the request table's edit row (memory only; the rows themselves are saved on the server).
 // where: 고치기를 연 자리('weekly' = [주간 정리], 'box' = 한글 파일 상자 1. 요청사항, S46-27). 고치는 줄은 그 자리에만 그린다.
-const freshExec = () => ({editing:null, draft:{}, status:'', error:false, invalid:'', saving:false, where:'weekly'});
+const freshExec = () => ({editing:null, draft:{}, status:'', error:false, invalid:'', saving:false, where:'weekly', untilFor:''});
 let execUi = freshExec();
 const current = (run, scope) => run === epoch && scope === ownerScope(rt);
 // PERF-첫로딩 '연 화면 유지'(요청함 11/02 00:13 2)): 같은 주를 다시 열면(다른 탭에 갔다 옴) 보던 화면을 그대로 두고 뒤에서 새 자료만 읽어 바꾼다.
@@ -658,11 +658,13 @@ function renderWeekly_({refreshBox = true, only = ''} = {}) {
   // ④-2: 내 양식이 있으면 그 아래 그 주 초안(weekly-own-draft.js) — 재료는 아래 바탕 있는 길과 같은 주 기록 모델에서.
   if (hwpx?.baseState?.(start) === 'none' && !weekRow()?.draft) { paintBlank(host, W.weeklySummary({start, ...reportLines(), materials, doneDays, kinds, memory})); return; }
   // 다시 그려도 초점이 있던 칸(id 가 있는 입력칸)은 그 칸으로 돌아간다 — 바탕을 여는 동안·저장 뒤 다시 그릴 때 2)·3) 표 입력 초점이 빠지지 않게.
-  const was = document.activeElement, keep = was && was.id && host.contains(was) && /^(INPUT|TEXTAREA|SELECT)$/.test(was.tagName) ? {id:was.id, at:[was.selectionStart, was.selectionEnd]} : null;
+  // 칸을 떠나며 다른 칸으로 옮겨 가는 중이면(공용 칸 부품 carry) 그 칸으로 — 저장 때문에 표를 다시 그려도 한 번 누른 칸이 바로 열린다.
+  const going = W.carriedCellKey?.(), was = document.activeElement;
+  const keep = going ? {id:W.cellIdOf(going), at:[null, null]} : was && was.id && host.contains(was) && /^(INPUT|TEXTAREA|SELECT)$/.test(was.tagName) ? {id:was.id, at:[was.selectionStart, was.selectionEnd]} : null;
+  const restoreKeep = () => { if (keep && (document.activeElement === document.body || !document.activeElement)) { const back = document.getElementById(keep.id); if (back && !back.disabled) { back.focus({preventScroll:true}); try { if (keep.at[0] != null) back.setSelectionRange(keep.at[0], keep.at[1]); } catch { /* 글 칸이 아님 */ } } } };
   // Keep which 원문 folds are open and the text being typed across redraws (a read landing must not lose them).
   // (a fold not drawn right now — its summary is being read again — keeps its last state.)
   // The request edit row keeps what is being typed and which field has the focus across redraws too.
-  const execFocus = execDraftFromScreen(root);
   const memoryFold = host.querySelector('[data-journal-weekly-memory]'); if (memoryFold) memoryUi.open = memoryFold.open;
   // 고치던 자료 줄 글과 초점은 다시 그려도 그대로(자료 접힘은 S48-49 A·S61-27에서 없앴다).
   const fileInput = host.querySelector('[data-journal-file-edit-input]'), fileFocus = fileInput && fileInput === document.activeElement;
@@ -678,7 +680,7 @@ function renderWeekly_({refreshBox = true, only = ''} = {}) {
   // S67-31: 1. 1) 임원 배정 요청 줄 [수정]·[+ 추가] 칸 열기·닫기·저장도 같은 방식으로 그 칸만(only 'ask').
   if (W.renderWeekly(host, weekModel, esc, orgUi, execUi, memoryUi, fileUi, {only}) === true) {
     const table = host.querySelector(`[data-journal-weekly="${only === 'ask' ? 'ask' : 'calendar'}"] table[data-wk-cols]`); if (table) W.mountWeeklyCols(table, table.dataset.wkCols);
-    if (only === 'ask') { placeRequestNote(host); if (execFocus) root.querySelector(`[data-journal-exec-field="${execFocus}"]`)?.focus({preventScroll:true}); if (refreshBox) hwpx?.refresh(); return; }
+    if (only === 'ask') { placeRequestNote(host); restoreKeep(); if (refreshBox) hwpx?.refresh(); return; }
     paintCalendarHand(host, weekModel);
     hwpx?.afterRender?.();
     return;
@@ -704,10 +706,9 @@ function renderWeekly_({refreshBox = true, only = ''} = {}) {
   paintFlow(host, weekModel);
   W.paintWeeklyLearn(host.querySelector('[data-journal-weekly-learn-slot]'), start, {names:weekModel.titles?.groups}); // WEEKLY-환류학습: 규칙·환류 보고(weekly-learn-panel.js), ⑤-3d 묶음 이름 = '내 양식' 제목
   if (fileFocus || (fileUi.editing && fileUi.focus)) { const f = host.querySelector('[data-journal-file-edit-input]'); if (f) { f.focus(); if (fileUi.focus) { f.select(); fileUi.focus = false; } } }
-  if (execFocus) root.querySelector(`[data-journal-exec-field="${execFocus}"]`)?.focus();
   // 상자가 임시저장한 뒤 다시 그릴 때(onDraft)는 상자를 건드리지 않는다(칸 옆 재료 버튼이 고치는 중에 바뀌지 않게).
   if (refreshBox) hwpx?.refresh();
-  if (keep && (document.activeElement === document.body || !document.activeElement)) { const back = document.getElementById(keep.id); if (back && !back.disabled) { back.focus({preventScroll:true}); try { if (keep.at[0] != null) back.setSelectionRange(keep.at[0], keep.at[1]); } catch { /* 글 칸이 아님 */ } } }
+  restoreKeep();
 }
 function paintCalendarHand(host, weekModel, part = 'calendar') {
   const aiLead = part === 'calendar' && weekModel.calendar?.rows?.length ? [{text:'제목 다듬기', data:'journalScheduleAi', aria:`${weekModel.titles?.calendar ?? ''} 제목 다듬기`.trim(), disabled:!!weekModel.scheduleView?.aiBusy}] : [];
@@ -965,7 +966,7 @@ function paintBizWeekly(host) {
   // WEEKLY-사업영역묶음 ②: 첫 칸 = 양식(지난주 확정본)의 자리 — 한글 상자가 바탕을 연 뒤에만(그 전·양식 없는 사람은 지금 모양).
   // S67-30: 사업영역 줄 ⋯ [이 칸 빼기]·[다른 칸 안으로] — 모양은 상자의 그 주 draft.places, 바꾸면 상자가 저장하고 화면을 다시 그린다.
   const week = start;
-  bizWeekly.update({meetings:() => meetings, week:start, tree:activeTree, groups:() => hwpx?.areaGroups?.(start) ?? null, groupsPending:() => (hwpx ? !!hwpx.groupsPending?.(start) : !!kitFlight), layout:() => hwpx?.areaLayout?.(start, weekRow()) ?? null,
+  bizWeekly.update({meetings:() => meetings, week:start, tree:activeTree, groups:() => hwpx?.areaGroups?.(start) ?? null, groupsPending:() => (hwpx ? !!hwpx.groupsPending?.(start) : !!kitFlight), groupsFailed:() => !!hwpx?.groupsFailed?.(start), layout:() => hwpx?.areaLayout?.(start, weekRow()) ?? null,
     onLayout:async (name, change) => { const ok = await hwpx?.setAreaLayout?.(week, name, change); if (week === start) renderWeekly_({refreshBox:false}); return !!ok; }});
 }
 // ORG-기록하나로 O-6(설계 2-8): 한글 파일 4. 1)·3. 2)와 [확정] 사진 = 이 화면 두 창(4. 조직보고·3. 2) 사업장)의 보이는 줄 그대로.
@@ -1661,48 +1662,39 @@ root.addEventListener('keydown', event => {
     if (event.key === 'Escape') { event.preventDefault(); closeFileEdit(); }
     else if (event.key === 'Enter') { event.preventDefault(); void saveFileEdit(); }
   }
-  if (event.target.matches?.('[data-journal-exec-field]') && !event.isComposing && event.keyCode !== 229) {
-    if (event.key === 'Escape') { event.preventDefault(); closeExecEdit(); }
-    else if (event.key === 'Enter') { event.preventDefault(); void saveExecEdit(); }
-  }
 });
-root.addEventListener('input', event => {
-  if (!event.target.matches?.('[data-journal-exec-field]') || !execUi.editing) return;
-  execUi.draft[event.target.dataset.journalExecField] = event.target.value;
-  if (execUi.invalid === event.target.dataset.journalExecField) { execUi.invalid = ''; event.target.removeAttribute('aria-invalid'); }
+// WEEKLY-표칸직접고치기: 1) 임원 배정 요청 표 칸(날짜·시간/내용/장소·참석 요청)이 바뀌면(칸을 떠남·Enter) 그 칸만 저장한다. Enter·Esc 는 공용 칸 부품(weekly-cell-edit.js).
+// 글 칸은 칸을 떠나는 순간(focusout) 공용 칸 부품이 'wce-commit' 으로 알린다(어느 칸으로 가는지 알고 다시 그리려고). 날짜 칸은 바뀌면(change) 바로.
+root.addEventListener('change', event => {
+  const t = event.target;
+  if (!t.matches?.('[data-journal-exec-field]') || t.dataset.wceCell !== undefined) return;
+  void commitExecCell(t.dataset.journalExecId, t.dataset.journalExecField, t.value, execWhere(t));
+});
+root.addEventListener('wce-commit', event => {
+  const t = event.target;
+  if (!t.matches?.('[data-journal-exec-field]')) return;
+  void commitExecCell(t.dataset.journalExecId, t.dataset.journalExecField, event.detail.value, execWhere(t));
 });
 
 // WEEKLY-임원요청정리 ---- 1. 요청사항 › 1) 임원 배정 요청: rows saved with the week (weekly-exec-requests.js).
 // S46-27: the same table also sits in the .hwpx box (where 'box'); a place's container finds its own buttons and fields.
 const execPlace = (where = execUi.where) => (where === 'box' ? $('[data-journal-hwpx] [data-hwpx-requests-slot]') : null) || $('[data-journal-weekly]');
 const execWhere = button => (button?.closest?.('[data-hwpx-requests-slot]') ? 'box' : 'weekly');
-function execDraftFromScreen(host) {
-  if (!execUi.editing) return '';
-  let focus = '';
-  for (const input of host.querySelectorAll('[data-journal-exec-field]')) {
-    execUi.draft[input.dataset.journalExecField] = input.value;
-    if (input === document.activeElement) focus = input.dataset.journalExecField;
-  }
-  return focus;
-}
 const execRead = () => (materials.execRequests?.status === 'ok' && !materials.execRequests.items?.missing ? materials.execRequests.items : null);
 const execRows = () => execRead()?.row?.items ?? [];
 // 1) 요청 줄 고치기 칸 열기·닫기·저장 중 안내는 그 칸만 다시 그린다(S67-31). 저장이 끝나 줄이 바뀐 때는 한글 파일 상자 재료도 맞춘다(refreshBox).
 const EXEC_ONLY = {refreshBox:false, only:'ask'};
+// [+ 추가]: 빈 새 줄을 표 끝에 그린다(날짜와 내용을 쓰면 저장). 고치기 창은 없다 — 칸을 눌러서 고친다.
 function openExecEdit(id, where = 'weekly') {
-  if (execUi.saving || !execRead()) return;
-  const item = id === 'new' ? null : execRows().find(row => row.id === id);
-  if (id !== 'new' && !item) return;
-  execUi = {...freshExec(), editing:id, draft:item ? {day:item.day, until:item.until || '', time:item.time, what:item.what, place:item.place, who:item.who} : {day:'', until:'', time:'', what:'', place:'', who:''}, where};
+  if (execUi.saving || !execRead() || id !== 'new') return;
+  execUi = {...freshExec(), editing:'new', draft:{day:'', until:'', time:'', what:'', place:'', who:''}, where};
   renderWeekly_(EXEC_ONLY);
-  execPlace().querySelector('[data-journal-exec-field="day"]')?.focus();
+  execPlace().querySelector('[data-journal-exec-id="new"][data-journal-exec-field="what"]')?.focus();
 }
-// changed = 줄이 저장·삭제되어 바뀜(한글 파일 상자 재료도 맞춘다).
+// changed = 줄이 저장·삭제되어 바뀜(한글 파일 상자 재료도 맞춘다). focusMore = 지운 줄 자리의 ⋯ 로 초점을 옮김(없으면 [+ 추가]).
 function closeExecEdit(message = '', changed = false) {
-  const id = execUi.editing, where = execUi.where; execUi = {...freshExec(), status:message, where};
+  const where = execUi.where; execUi = {...freshExec(), status:message, where};
   renderWeekly_(changed ? {only:'ask'} : EXEC_ONLY);
-  const place = execPlace(where);
-  (place.querySelector(`[data-journal-exec-more="${id}"] > summary`) || place.querySelector('[data-journal-exec-add]'))?.focus();
 }
 const execError = error => error?.status === 401 ? '로그인이 필요해요. 다시 로그인한 뒤 저장해 주세요.' : error?.code === 'changed' || error?.code === 'missing' || error?.code === 'too_many' ? error.message : '저장하지 못했어요. 다시 시도해 주세요.';
 // One change of the week's rows; the screen then shows the saved row the server sent back.
@@ -1713,31 +1705,46 @@ async function writeExec(change, {carry = false} = {}) {
   materials.execRequests = {status:'ok', items:{missing:false, row:result.row}};
   return result;
 }
-async function saveExecEdit() {
-  if (!execUi.editing || execUi.saving) return;
-  execDraftFromScreen(root);
-  const id = execUi.editing;
-  let item, before = null;
-  try {
-    // FORM-시간숫자: 시간 칸은 '' | HH:MM | 종일. 고치지 않은 옛 글(지난주에서 가져온 '10:00~12:00' 등)은 그대로 둔다.
-    before = id === 'new' ? null : execRows().find(row => row.id === id) ?? null; const raw = String(execUi.draft.time ?? '').trim();
-    const time = W.cellTime(raw, {allDay:true});
-    if (time === null && raw !== (before?.time ?? '')) throw Object.assign(new Error(W.TIME_HINT), {code:'invalid', field:'time'});
-    item = W.cleanItem({...execUi.draft, time:time ?? raw}, {id:id === 'new' ? undefined : id});
-  }
-  catch (error) { execUi.status = error.message; execUi.error = true; execUi.invalid = error.field || ''; renderWeekly_(EXEC_ONLY); execPlace().querySelector(`[data-journal-exec-field="${execUi.invalid || 'day'}"]`)?.focus(); return; }
-  execUi.saving = true; execUi.status = '저장하는 중…'; execUi.error = false; renderWeekly_(EXEC_ONLY);
-  try {
-    // An edited row is the owner's own now: the '지난주에서' mark goes.
-    const result = await writeExec(list => (id === 'new' ? [...list, item] : list.some(row => row.id === id) ? list.map(row => (row.id === id ? item : row)) : [...list, item]));
-    if (result.stale) return;
-    closeExecEdit(id === 'new' ? '요청 줄을 더했어요.' : '요청 줄을 수정했어요.', true);
-    // 지난주에서 가져온 줄을 고치면 그 제안을 '고쳐서 넣음'(kind carried edit), 내 줄이면 줄 고침(fix), 새 줄은 손으로 더함(add).
-    void recordExecPick(before?.carried ? {kind:'carried', act:'edit', text:execLine(item), before:execLine(before)} : before ? {act:'fix', text:execLine(item), before:execLine(before)} : {act:'add', text:execLine(item)});
-  } catch (error) {
-    execUi.saving = false; execUi.status = execError(error); execUi.error = true; renderWeekly_(EXEC_ONLY);
-    execPlace().querySelector('[data-journal-exec-field="what"]')?.focus();
-  }
+// 칸 저장은 한 번에 하나씩 차례로(앞 저장이 도는 동안 떠난 칸의 글도 버리지 않음).
+let execRunner = null;
+const execRun = fn => (execRunner ??= W.serial())(fn); // 키트(W)는 [주간 정리]를 열 때 불러오므로 처음 쓸 때 만든다
+const EXEC_FIELD_NAMES = {day:'날짜', what:'내용', who:'참석 요청'};
+// 칸 하나가 바뀜: 줄(없으면 새 줄 초안)에 그 칸의 값을 얹어 저장한다. 새 줄은 날짜와 내용이 갖춰지면 저장, 그 전에는 초안에만 둔다.
+function commitExecCell(id, field, value, where) {
+  return execRun(async () => {
+    if (!execRead()) return;
+    const isNew = id === 'new', before = isNew ? null : execRows().find(row => row.id === id) ?? null;
+    if (!isNew && !before) return;
+    const base = isNew ? {...execUi.draft} : {day:before.day, until:before.until || '', time:before.time, what:before.what, place:before.place, who:before.who};
+    const draft = {...base};
+    if (field === 'day') { draft.day = value; if (draft.until && draft.until <= draft.day) draft.until = ''; }
+    else if (field === 'until') draft.until = value;
+    else if (field === 'who') draft.who = value;
+    else if (field === 'what') { const f = W.splitWhat(value); draft.time = f.time; draft.what = f.what; draft.place = f.place; }
+    let item;
+    try {
+      // FORM-시간숫자: 시간 칸은 '' | HH:MM | 종일. 고치지 않은 옛 글(지난주에서 가져온 '10:00~12:00' 등)은 그대로 둔다.
+      const raw = String(draft.time ?? '').trim(), time = W.cellTime(raw, {allDay:true});
+      if (time === null && raw !== (before?.time ?? '')) throw Object.assign(new Error(W.TIME_HINT), {code:'invalid', field:'time'});
+      if (isNew && (!draft.day || !String(draft.what ?? '').trim())) { execUi.draft = draft; execUi.status = field === 'day' || field === 'what' ? '날짜와 내용을 쓰면 저장돼요.' : ''; execUi.error = false; renderWeekly_(EXEC_ONLY); return; }
+      item = W.cleanItem({...draft, time:time ?? raw}, {id:isNew ? undefined : id});
+    } catch (error) { execUi.status = error.message; execUi.error = true; execUi.invalid = error.field || ''; if (isNew) execUi.draft = draft; renderWeekly_(EXEC_ONLY); return; }
+    execUi.where = where || execUi.where; execUi.saving = true; execUi.status = '저장하는 중…'; execUi.error = false; renderWeekly_(EXEC_ONLY);
+    try {
+      // An edited row is the owner's own now: the '지난주에서' mark goes.
+      const result = await writeExec(list => (isNew ? [...list, item] : list.some(row => row.id === id) ? list.map(row => (row.id === id ? item : row)) : [...list, item]));
+      if (result.stale) return;
+      const wasNew = isNew; execUi = {...freshExec(), status:wasNew ? '요청 줄을 더했어요.' : '', where:execUi.where}; renderWeekly_({only:'ask'});
+      // 지난주에서 가져온 줄을 고치면 그 제안을 '고쳐서 넣음'(kind carried edit), 내 줄이면 줄 고침(fix), 새 줄은 손으로 더함(add).
+      void recordExecPick(before?.carried ? {kind:'carried', act:'edit', text:execLine(item), before:execLine(before)} : before ? {act:'fix', text:execLine(item), before:execLine(before)} : {act:'add', text:execLine(item)});
+      if (before) W.offerCellUndo('요청 줄 수정', async () => {
+        const back = await writeExec(list => list.map(row => (row.id === id ? before : row)));
+        if (!back.stale) renderWeekly_({only:'ask'});
+      });
+    } catch (error) {
+      execUi.saving = false; execUi.status = execError(error); execUi.error = true; renderWeekly_(EXEC_ONLY);
+    }
+  });
 }
 // WEEKLY-한흐름확정 ⑤ 남은 부분: 1) 요청 줄 동작도 그 주 동작 기록(draft.picks, 칸 'requests:ask')에 남긴다 — 요청 줄은 따로 칸(items)이라
 // 줄 저장이 끝난 뒤 같은 행의 임시저장에 한 번 더 쓴다(덤: 실패해도 요청 줄 저장은 그대로, 화면에 아무것도 띄우지 않음). 글은 로그에 쓰지 않는다.
@@ -1812,9 +1819,8 @@ root.addEventListener('click', event => {
   }
   if (button.matches('[data-journal-pick-release]')) return pickRelease(button.dataset.journalPickRelease);
   if (button.matches('[data-journal-exec-add]')) return openExecEdit('new', execWhere(button));
-  if (button.matches('[data-journal-exec-edit]')) return openExecEdit(button.dataset.journalExecEdit, execWhere(button));
-  if (button.matches('[data-journal-exec-save]')) return void saveExecEdit();
-  if (button.matches('[data-journal-exec-cancel]')) return closeExecEdit();
+  if (button.matches('[data-journal-exec-draft-cancel]')) return closeExecEdit();
+  if (button.matches('[data-journal-exec-until]')) { execUi = {...freshExec(), untilFor:button.dataset.journalExecUntil, where:execWhere(button)}; renderWeekly_(EXEC_ONLY); execPlace(execUi.where).querySelector(`[data-journal-exec-id="${CSS.escape(execUi.untilFor)}"][data-journal-exec-field="until"]`)?.focus(); return; }
   if (button.matches('[data-journal-exec-delete]')) return void deleteExecRow(button.dataset.journalExecDelete);
   if (button.matches('[data-journal-file-edit]')) return openFileEdit(button.dataset.journalFileEdit);
   if (button.matches('[data-journal-file-edit-save]')) return void saveFileEdit();

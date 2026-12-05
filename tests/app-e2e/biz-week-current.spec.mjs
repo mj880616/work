@@ -52,7 +52,7 @@ for(const width of [390,884,1280])test(`${width}: 월요일에 열면 이번 주
   await expect(write).toHaveText('—');
   await editCell(page,write);
   await expect(box.locator('textarea[data-bp-field]')).toBeFocused();
-  await box.locator('[data-bp-edit-cancel]').click();
+  await box.locator('textarea[data-bp-field]').press('Escape');
   // ③ ‹ 지난주(전환 주 앞)는 그때 글을 읽기만.
   await page.locator('#bizWeekBox [data-report-week="prev"]').click();
   await expect(label(page)).toHaveText('11.2~11.8');
