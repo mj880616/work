@@ -231,3 +231,27 @@ test('Web1 reader source draws server content with textContent only and keeps no
     expect(code, file).not.toMatch(/\?\.[\w[(]|\?\?|replaceChildren|structuredClone|\.findLast|\.toSorted|\.at\(/);
   }
 });
+
+// BUG-공유링크멈춤: '불러오는 중…'이 끝없이 이어지면 안 된다. 부품 파일을 못 받으면 곧바로, 읽기 답이 오래 안 오면 15초 뒤 실패 안내가 뜬다.
+test('Web1 reader shows a failure notice at once when a module file cannot be loaded (never stuck on "불러오는 중…")', async ({page}) => {
+  await page.route('**/app/sr-render.mjs*', route => route.abort('failed'));
+  await openReader(page, {reply:route => route.fulfill({status:200, contentType:'application/json', body:JSON.stringify({ok:true, page:samplePage})})});
+  await expect(page.locator('h1.sr-title')).toHaveText('페이지를 불러오지 못했어요');
+  await expect(page.locator('.sr-loading')).toHaveCount(0);
+  await expect(page.locator('#srMain')).not.toHaveAttribute('aria-busy', 'true');
+});
+
+test('Web1 reader gives up a read that never answers and says so (fake server, fake clock)', async ({page}) => {
+  await page.clock.install();
+  await openReader(page, {reply:() => new Promise(() => {})});
+  await expect(page.locator('.sr-loading')).toHaveText('불러오는 중…');
+  await page.clock.fastForward(16000);
+  await expect(page.locator('h1.sr-title')).toHaveText('페이지를 불러오지 못했어요');
+  await expect(page.locator('.sr-loading')).toHaveCount(0);
+});
+
+test('Web1 reader says the link cannot be opened for a wrong value, without waiting', async ({page}) => {
+  const {calls} = await openReader(page, {hash:'#t=not-a-real-value', reply:route => route.abort('failed')});
+  await expect(page.locator('h1.sr-title')).toHaveText('열 수 없는 링크예요');
+  expect(calls).toHaveLength(0);
+});

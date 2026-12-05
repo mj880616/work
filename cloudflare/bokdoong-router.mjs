@@ -192,10 +192,24 @@ function isWeb2Route(path) {
   return path === '/work/app' || path.startsWith(WEB2_PREFIX);
 }
 
+// BUG-공유링크멈춤: the share page (work.bokdoong.com/work/share/) draws with a few files of app/ (styles and the block
+// drawing modules). A browser may not load a module script that was redirected to another host, so a 302 on these
+// files left the page on "불러오는 중…" forever. They are answered here, from Pages, on the share page's own host.
+// Exactly these files; every other /work/app/ address on this host still goes to the Web2 host. Pinned by
+// tests/domain/bokdoong-router.test.mjs and tests/share-asset-closure.test.mjs (the list must cover what share.js imports).
+export const SHARE_APP_FILES = Object.freeze([
+  '/work/app/theme-tokens.css', '/work/app/sr-blocks.css', '/work/app/ed-doc.css', '/work/app/sr-render.mjs',
+  '/work/app/share-pages-model.mjs', '/work/app/ed-schema.mjs', '/work/app/ed-render.mjs', '/work/app/video-embed.mjs'
+]);
+
+export function shareAppFile(host, path) {
+  return host === 'work.bokdoong.com' && SHARE_APP_FILES.includes(path);
+}
+
 function movesToWeb2(host, path) {
   if (web2Host(host)) return path === '/' || path === '/work/app';
   if (host === 'desk.bokdoong.com') return path === '/' || isWeb2Route(path);
-  if (host === 'work.bokdoong.com') return isWeb2Route(path);
+  if (host === 'work.bokdoong.com') return isWeb2Route(path) && !shareAppFile(host, path);
   return false;
 }
 
