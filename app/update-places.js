@@ -53,6 +53,12 @@ export function togglePlace(chosen, value) {
 }
 export const choiceCountText = chosen => { const n = placeList(chosen).length; return n ? `${n}곳 선택됨` : '잊지 말기(미분류) 선택됨'; };
 
+// 공용 사업영역 목록(project-catalog.js)을 줄 목록 [{project, depth, path}]으로(path = "1단 › 2단", 3단 줄 찾기에 쓴다). activeOnly면 활성만.
+// 읽을 곳 목록(readPlaces)과 사업 보고 표·사업영역 칩(report-places-sheet.js loadReportTree)이 같은 이 한 곳에서 만든다.
+export function placeProjects(ps, activeOnly = true) {
+  const trail = [], rows = window.KPTUProjectCatalog.tree(ps).map(x => { trail.length = x.depth; const path = trail.join(' › '); trail.push(x.project.name || word('이름 없는 사업영역')); return {...x, path}; });
+  return activeOnly ? rows.filter(x => x.project.status === 'active') : rows;
+}
 // sources: {projects(), orgs(), assignments()} — the home passes its shared reads; the write window reads them itself.
 // Returns {projects:[tree rows of active projects], orgs:{recent, groups}} with the three most recent organizations first.
 export async function readPlaces(sources, {rt = window.KPTURuntime, isCurrent = () => true} = {}) {
@@ -71,7 +77,7 @@ export async function readPlaces(sources, {rt = window.KPTURuntime, isCurrent = 
   }
   if (!isCurrent()) return null;
   // PRJ-3단: each row also carries its parents' names ("1단 › 2단"), shown on third-level rows while searching (choice-sheet.js).
-  const trail = [], projects = window.KPTUProjectCatalog.tree(ps).map(x => { trail.length = x.depth; const path = trail.join(' › '); trail.push(x.project.name || word('이름 없는 사업영역')); return {...x, path}; });
+  const projects = placeProjects(ps, false);
   // S61-52: orgs.all = 이 작업공간의 활동 중인 조직 전체 — [직접 쓰기]가 새로 만들기 전에 비슷한 이름을 찾는 데만 쓴다(중복 방지).
   const orgs = order.withRecent(eligible, recent.map(r => r.organization_id), 3);
   orgs.all = (Array.isArray(os) ? os : []).filter(o => o?.id && o.active !== false);

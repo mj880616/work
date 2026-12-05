@@ -625,7 +625,7 @@ const isRecordWeek = week => !!week && week >= RECORD_ONE_FROM;
 let treeMemo = {src:null, out:null};
 function activeTree() {
   const src = materials.catalog?.status === 'ok' ? materials.catalog.items : null;
-  if (!src) return null;
+  if (!src) return materials.catalog?.status === 'error' ? false : null; // null = 아직 읽는 중(표는 구조를 그리지 않고 기다림), false = 못 읽음(표가 안내 한 줄)
   if (treeMemo.src !== src) treeMemo = {src, out:src.filter(x => x?.project?.status === 'active')};
   return treeMemo.out;
 }

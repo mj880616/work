@@ -317,7 +317,9 @@ function pickReportDay(day,scroll){reportDay=day;renderMeetings();if(scroll)$('#
 let areaChip='all',areaTree=null,areaTreeLoading=false;
 // fetchAreaTree: 받기만(그리지 않음) — 사업 관리 첫 그림 전에 기다린다(loadForView). loadAreaTree: 첫 받기가 실패했을 때 그 뒤 다시 받아 그린다.
 let areaTreeFlight=null;
-function fetchAreaTree(){if(areaTree)return Promise.resolve(areaTree);return areaTreeFlight||=import('./report-places-sheet.js').then(s=>s.loadReportPlaces()).then(p=>{areaTree=p?.projects||[];return areaTree},()=>null).finally(()=>{areaTreeFlight=null})}
+function fetchAreaTree(){if(areaTree)return Promise.resolve(areaTree);return areaTreeFlight||=import('./report-places-sheet.js').then(s=>s.loadReportTree()).then(tree=>{areaTree=tree||[];return areaTree},()=>null).finally(()=>{areaTreeFlight=null})}
+// 공용 사업영역 목록이 바뀌면(다른 화면에서 더하고 고침) 한 번 읽어 둔 칩 나무도 같은 목록으로 바꾼다 — 읽은 뒤 바꿔 칩 줄이 잠깐 비지 않게(고착 없음).
+window.addEventListener('kptu:project-catalog-updated',()=>{if(!areaTree)return;import('./report-places-sheet.js').then(s=>s.loadReportTree()).then(tree=>{if(!areaTree||!tree)return;areaTree=tree;renderAreaChips()},()=>{})});
 function loadAreaTree(){if(areaTree||areaTreeLoading)return;areaTreeLoading=true;fetchAreaTree().then(tree=>{if(tree)renderAreaChips()}).finally(()=>{areaTreeLoading=false})}
 function areaMatch(list){if(!areaTree||areaChip==='all')return list;const roots=areaRoots(areaTree);return list.filter(m=>matchesAreaChip(m,areaChip,roots))}
 // 목록 줄의 작은 글자는 직접 단 꼬리표만(옛 보고에 빌려 보이는 꼬리표는 보기 면에만).
