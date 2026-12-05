@@ -11,6 +11,7 @@ import {buildReport, readReport, reportTexts, lineText, isChanged} from './fixtu
 import {personalFromTeam, personalReportFromTeam, applyPatch, applyReportPatch, diffLines, diffRows, isMine} from '../app/weekly-hwpx/delta.mjs';
 import {estimateLines, layoutTable, headerMetrics} from '../app/weekly-hwpx/layout.mjs';
 import {kid, kids} from '../app/weekly-hwpx/xml.mjs';
+import {sameHeaderExceptColors} from './fixtures/weekly-header-same.mjs';
 import {makeFakeReport, FAKE_TEXTS, DEMO_DATA, STYLE_TABLE} from '../scripts/weekly-hwpx/fixture.mjs';
 
 // WEEKLY-한글초안 1단계 시제품(docs/design/weekly-hwpx-draft.md). 실제 업무 문서는 쓰지 않는다: 저장소의 rhwp 빈 문서
@@ -99,8 +100,8 @@ test('보고서 만들기: 빈 서식의 글자·문단 모양·테두리만 쓰
   const {pkg, changedCharPr} = buildReport(blank, DEMO_DATA);
   const bytes = packHwpx(pkg, zlib);
   assert.deepEqual(validateHwpx(bytes, zlib).errors, []);
-  // 머리(header.xml)는 빈 서식과 한 글자도 다르지 않다 = 새 글자 모양·테두리를 만들지 않았다
-  assert.equal(new TextDecoder().decode(pkg.files.get('Contents/header.xml')), new TextDecoder().decode(blank.files.get('Contents/header.xml')));
+  // 머리(header.xml)는 글자 색용 글자 모양(색만 다른 복제본) 말고는 빈 서식과 같다 = 새 테두리·문단 모양을 만들지 않았다
+  assert.ok(sameHeaderExceptColors(pkg, blank));
   const header = readXml(pkg, 'Contents/header.xml');
   const color = id => [...walk(header.root)].find(n => n.name === 'hh:charPr' && n.attrs.id === id).attrs.textColor;
   assert.equal(color(changedCharPr), '#0000FF');
@@ -108,10 +109,10 @@ test('보고서 만들기: 빈 서식의 글자·문단 모양·테두리만 쓰
   assert.deepEqual(back.summary.map(a => [a.area, a.rows.length]), [[['가짜영역', '갑'], 2], [['가짜영역 을'], 1]]);
   assert.deepEqual(back.summary[0].rows[0].progress, DEMO_DATA.summary[0].rows[0].progress.map(lineText));
   assert.deepEqual(back.summary[0].rows[1], {task: ['가짜과제 둘'], progress: [], paras: [], owner: []});
-  // 바뀐 줄만 파란 글씨
+  // 표 칸 글자는 바뀐 줄도 검정(12/5 지시) → 표 칸 안에 파란 글씨가 없다(표 밖 바뀐 줄만 파랑)
   const sec = readXml(pkg, 'Contents/section0.xml');
   const blue = [...walk(sec.root)].filter(n => n.name === 'hp:run' && n.attrs.charPrIDRef === changedCharPr).map(r => textOf({name: 'x', attrs: {}, children: [r]}));
-  assert.deepEqual(blue, ['- 이번 주 바뀐 가짜 줄', '- 가짜 회의 정 바뀐 내용']);
+  assert.deepEqual(blue, []);
   // 모든 글이 들어갔다
   const all = textOf(sec.root);
   for (const t of reportTexts(DEMO_DATA)) assert.ok(all.includes(t), t);

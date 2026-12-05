@@ -57,7 +57,7 @@ test('카탈로그: 노동 전문지는 beat=labor, 종합지 섹션은 lists와
   for (const k of labor) assert.equal(newsSourceByKey(k)?.beat, 'labor', k);
   for (const s of NEWS_CATALOG) {
     if (s.beat === 'labor') continue;
-    if (s.beat === 'tech' || s.beat === 'football') { assert.equal(s.sections, undefined, `${s.key}: 주제 묶음은 섹션 없이 거르지 않음`); continue; } // NEWS-수집처늘리기
+    if (s.beat === 'tech' || s.beat === 'football' || s.beat === 'leisure') { assert.equal(s.sections, undefined, `${s.key}: 주제 묶음은 섹션 없이 거르지 않음`); continue; } // NEWS-수집처늘리기
     if (s.sections) {
       assert.equal(s.sections.length, s.lists.length, s.key);
       s.lists.forEach((l, i) => {

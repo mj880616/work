@@ -33,12 +33,14 @@ export const OPEN_ARTICLE_KEY = "open";
 //   종합지·방송사·통신사의 거르기·등급 규칙은 news-rank.ts 한 곳(S63-10 NEWS-언론거르기, 11/16 명진 결정).
 // region "opinion"(S69 NEWS-사설칼럼, 명진 11/24 "주요 신문 사설 칼럼도 추가해줘요"): 신문의 사설·칼럼(오피니언) 피드. 화면 매체 고르기에서 '사설·칼럼' 묶음 하나로 모인다.
 //   켬·끔은 다른 매체처럼 사람마다(app_outside_sources), 기본 켬(on). 새 저장 구조 없음.
+// region "life"(취미·생활)·"culture"(책·문화)·"history"(역사, 운동사 포함)(READ-큐레이션, 사용자 2026-12-04): 취미·문화·역사 읽을 거리 묶음. beat는 모두 "leisure" —
+//   거르지 않고 받되 등급 3·분야 칸 비움(news-rank.ts). 추천 재료는 업무 글과 따로 읽는다(read-rank.ts READS_LEISURE_KEYS).
 // region "tech"·"football"(NEWS-수집처늘리기, 사용자 2026-11-28): 주제 묶음 'AI 코딩'·'축구'. 화면 매체 고르기에서 묶음 하나씩(국내·외국어 함께).
 //   beat도 같은 이름 — 거르지 않고 받되 등급 3·분야 칸 비움(news-rank.ts). daily = 그 매체에서 하루(서울 날짜)에 새로 받는 글 수 상한(news-feed runMedia).
-export type NewsRegion = "domestic" | "foreign" | "opinion" | "tech" | "football";
-export const NEWS_REGIONS: readonly NewsRegion[] = Object.freeze(["domestic", "opinion", "tech", "football", "foreign"] as NewsRegion[]);
+export type NewsRegion = "domestic" | "foreign" | "opinion" | "tech" | "football" | "life" | "culture" | "history";
+export const NEWS_REGIONS: readonly NewsRegion[] = Object.freeze(["domestic", "opinion", "tech", "football", "life", "culture", "history", "foreign"] as NewsRegion[]);
 export type NewsSource = OutsideSource & { region: NewsRegion; paid?: boolean; take?: "all" | "keywords"; on?: true; linkOut?: true; httpsLinks?: true;
-  beat?: "labor" | "tech" | "football"; daily?: number; sections?: readonly ("society" | "politics" | "economy" | "mixed" | "opinion")[]; mixedAs?: "society" | "politics" | "economy";
+  beat?: "labor" | "tech" | "football" | "leisure"; daily?: number; sections?: readonly ("society" | "politics" | "economy" | "mixed" | "opinion")[]; mixedAs?: "society" | "politics" | "economy";
   // S70-17b NEWS-제목꼭얻기: 같은 기사 알아보기(공유·모바일·amp 주소처럼 모양이 달라도 기사 번호가 같으면 같은 기사). _shared/same-article.ts가 쓴다.
   // site = 그 매체 주소의 도메인(그 도메인과 하위 도메인만 본다), ref = 주소 → 기사 번호(모르면 null).
   sameArticle?: { site: string; ref: (u: URL) => string | null } };
@@ -351,6 +353,141 @@ export const NEWS_CATALOG: readonly NewsSource[] = Object.freeze([
   { key: "news-nlr-sidecar", name: "NLR Sidecar", group: "foreign", region: "foreign", lang: "en", mode: "rss", take: "all", on: true, sections: ["opinion"], daily: 3,
     // New Left Review의 무료 블로그(Sidecar) 피드 [사실, 11/28 2차: 30건, 최근 30일 13건, 글 주소 /sidecar/posts/…]. 본지 피드(/feed)는 유료 호 글이라 넣지 않음.
     extract: false, lists: ["https://newleftreview.org/sidecar/feed"], hosts: ["newleftreview.org"], kindOf: article },
+  // ---- 읽을 거리 큐레이션(READ-큐레이션, 사용자 2026-12-04: 취미·문화·역사·운동사 글). 맨 끝에 둔다(앞선 매체 키 순서·돌려쓰기 색 칸 그대로).
+  //   확인: 원문 점검(article-extract-live-check '새 수집처 후보', GitHub 러너, 운영과 같은 robots 판정, 12/04 1·2차) — 열리고 robots가 허용하고 무료로 읽히고 최근 글이 있는 곳만. 뺀 곳·까닭은 PR 본문 표.
+  //   규칙은 앞 주제 묶음과 같다: take 'all'·기본 켬·extract:false(글 쪽은 수집 때 읽지 않음), 외국어는 제목·소개만 한국어로, daily = 하루 새로 받는 글 수 상한.
+  //   region life·culture·history는 beat "leisure"(거르지 않고 받음·등급 3·분야 칸 비움). 추천 재료는 업무 묶음과 따로 읽는다(read-rank.ts READS_LEISURE_KEYS).
+  // 취미·생활(식물·요리·인테리어·남성 패션) — region "life"
+  { key: "news-gqkorea", name: "GQ 코리아", group: "movement", region: "life", beat: "leisure", lang: "ko", mode: "rss", take: "all", on: true, daily: 4,
+    // 남성 패션·라이프스타일 매거진 RSS [사실, 12/04: 10건·전문 9, 최근 3일 10건].
+    extract: false, lists: ["https://www.gqkorea.co.kr/feed/"], hosts: ["www.gqkorea.co.kr", "gqkorea.co.kr"], kindOf: article },
+  { key: "news-putthison", name: "Put This On", group: "foreign", region: "life", beat: "leisure", lang: "en", mode: "rss", take: "all", on: true, daily: 2,
+    // 클래식 남성복 블로그 RSS [사실, 12/04: 10건·전문, 최근 30일 9건].
+    extract: false, lists: ["https://www.putthison.com/rss"], hosts: ["www.putthison.com", "putthison.com"], kindOf: article },
+  { key: "news-permanentstyle", name: "Permanent Style", group: "foreign", region: "life", beat: "leisure", lang: "en", mode: "rss", take: "all", on: true, daily: 3,
+    // 남성 스타일·테일러링 RSS [사실, 12/04: 10건·전문, 최근 30일 10건].
+    extract: false, lists: ["https://www.permanentstyle.com/feed"], hosts: ["www.permanentstyle.com", "permanentstyle.com"], kindOf: article },
+  { key: "news-heddels", name: "Heddels", group: "foreign", region: "life", beat: "leisure", lang: "en", mode: "rss", take: "all", on: true, daily: 3,
+    // 데님·워크웨어 매체 RSS [사실, 12/04: 10건, 최근 30일 10건].
+    extract: false, lists: ["https://www.heddels.com/feed/"], hosts: ["www.heddels.com", "heddels.com"], kindOf: article },
+  { key: "news-ivystyle", name: "Ivy Style", group: "foreign", region: "life", beat: "leisure", lang: "en", mode: "rss", take: "all", on: true, daily: 2,
+    // 아이비·프레피 스타일 블로그 RSS [사실, 12/04: 8건, 최근 30일 6건].
+    extract: false, lists: ["https://www.ivy-style.com/feed"], hosts: ["www.ivy-style.com", "ivy-style.com"], kindOf: article },
+  { key: "news-dieworkwear", name: "Die, Workwear!", group: "foreign", region: "life", beat: "leisure", lang: "en", mode: "rss", take: "all", on: true, daily: 2,
+    // 남성복·워크웨어 블로그 RSS [사실, 12/04: 10건, 최근 30일 2건 — 글이 드묾]. 글 링크 호스트 하나가 다른 주소(oxs…myftpupload.com)로 적힌 줄은 허용 호스트 밖이라 받지 않는다..
+    extract: false, lists: ["https://dieworkwear.com/feed/"], hosts: ["dieworkwear.com"], kindOf: article },
+  { key: "news-dezeen-interiors", name: "Dezeen 인테리어", group: "foreign", region: "life", beat: "leisure", lang: "en", mode: "rss", take: "all", on: true, daily: 3,
+    // 인테리어 섹션 RSS [사실, 12/04: 50건·전문, 최근 30일 28건].
+    extract: false, lists: ["https://www.dezeen.com/interiors/feed/"], hosts: ["www.dezeen.com", "dezeen.com"], kindOf: article },
+  { key: "news-designmilk", name: "Design Milk", group: "foreign", region: "life", beat: "leisure", lang: "en", mode: "rss", take: "all", on: true, daily: 3,
+    // 디자인·인테리어 RSS [사실, 12/04: 12건·전문, 최근 30일 12건].
+    extract: false, lists: ["https://design-milk.com/feed/"], hosts: ["design-milk.com"], kindOf: article },
+  { key: "news-guardian-gardens", name: "The Guardian 정원", group: "foreign", region: "life", beat: "leisure", lang: "en", mode: "rss", take: "all", on: true, daily: 3,
+    // 식물·원예(정원) 섹션 RSS [사실, 12/04: 20건, 최근 30일 17건]. 무료..
+    extract: false, lists: ["https://www.theguardian.com/lifeandstyle/gardens/rss"], hosts: ["www.theguardian.com", "theguardian.com"], kindOf: article },
+  { key: "news-guardian-food", name: "The Guardian 음식", group: "foreign", region: "life", beat: "leisure", lang: "en", mode: "rss", take: "all", on: true, daily: 3,
+    // 요리·음식 섹션 RSS [사실, 12/04: 29건, 최근 30일 21건]. 무료..
+    extract: false, lists: ["https://www.theguardian.com/food/rss"], hosts: ["www.theguardian.com", "theguardian.com"], kindOf: article },
+  { key: "news-bonappetit", name: "Bon Appétit", group: "foreign", region: "life", beat: "leisure", lang: "en", mode: "rss", take: "all", on: true, daily: 3,
+    // 요리 매거진 RSS [사실, 12/04: 30건, 최근 3일 27건 — 많아서 하루 3건]. 일부 유료 글은 앞부분만 [추정] — 유료벽은 넘지 않는다..
+    extract: false, lists: ["https://www.bonappetit.com/feed/rss"], hosts: ["www.bonappetit.com", "bonappetit.com"], kindOf: article },
+  { key: "news-saveur", name: "Saveur", group: "foreign", region: "life", beat: "leisure", lang: "en", mode: "rss", take: "all", on: true, daily: 2,
+    // 요리·음식 문화 RSS [사실, 12/04: 11건·전문, 최근 30일 9건].
+    extract: false, lists: ["https://www.saveur.com/feed/"], hosts: ["www.saveur.com", "saveur.com"], kindOf: article },
+  // 책·문화(서평·문학·영화·음악 비평) — region "culture"
+  { key: "news-parisreview", name: "The Paris Review Daily", group: "foreign", region: "culture", beat: "leisure", lang: "en", mode: "rss", take: "all", on: true, daily: 2,
+    // 문학 계간지의 블로그(에세이·서평) RSS [사실, 12/04: 10건·전문, 최근 30일 10건].
+    extract: false, lists: ["https://www.theparisreview.org/blog/feed/"], hosts: ["www.theparisreview.org", "theparisreview.org"], kindOf: article },
+  { key: "news-lithub", name: "Literary Hub", group: "foreign", region: "culture", beat: "leisure", lang: "en", mode: "rss", take: "all", on: true, daily: 4,
+    // 책·문학 에세이·서평 모음 RSS [사실, 12/04: 10건·전문, 최근 3일 10건].
+    extract: false, lists: ["https://lithub.com/feed/"], hosts: ["lithub.com"], kindOf: article },
+  { key: "news-electricliterature", name: "Electric Literature", group: "foreign", region: "culture", beat: "leisure", lang: "en", mode: "rss", take: "all", on: true, daily: 3,
+    // 문학 비평·에세이 RSS [사실, 12/04: 10건·전문, 최근 30일 10건].
+    extract: false, lists: ["https://electricliterature.com/feed/"], hosts: ["electricliterature.com"], kindOf: article },
+  { key: "news-wwb", name: "Words Without Borders", group: "foreign", region: "culture", beat: "leisure", lang: "en", mode: "rss", take: "all", on: true, daily: 2,
+    // 번역 문학·세계 문학 소개 RSS [사실, 12/04: 10건·전문, 최근 30일 10건].
+    extract: false, lists: ["https://wordswithoutborders.org/feed"], hosts: ["wordswithoutborders.org"], kindOf: article },
+  { key: "news-guardian-books", name: "The Guardian 책", group: "foreign", region: "culture", beat: "leisure", lang: "en", mode: "rss", take: "all", on: true, daily: 3,
+    // 책·서평 섹션 RSS [사실, 12/04: 28건, 최근 30일 23건]. 무료..
+    extract: false, lists: ["https://www.theguardian.com/books/rss"], hosts: ["www.theguardian.com", "theguardian.com"], kindOf: article },
+  { key: "news-guardian-film", name: "The Guardian 영화", group: "foreign", region: "culture", beat: "leisure", lang: "en", mode: "rss", take: "all", on: true, daily: 3,
+    // 영화 평론·기사 섹션 RSS [사실, 12/04: 29건, 최근 30일 27건]. 무료..
+    extract: false, lists: ["https://www.theguardian.com/film/rss"], hosts: ["www.theguardian.com", "theguardian.com"], kindOf: article },
+  { key: "news-guardian-music", name: "The Guardian 음악", group: "foreign", region: "culture", beat: "leisure", lang: "en", mode: "rss", take: "all", on: true, daily: 3,
+    // 음악 평론·기사 섹션 RSS [사실, 12/04: 26건, 최근 30일 25건]. 무료..
+    extract: false, lists: ["https://www.theguardian.com/music/rss"], hosts: ["www.theguardian.com", "theguardian.com"], kindOf: article },
+  { key: "news-pitchfork", name: "Pitchfork 앨범 리뷰", group: "foreign", region: "culture", beat: "leisure", lang: "en", mode: "rss", take: "all", on: true, daily: 3,
+    // 앨범 리뷰 RSS [사실, 12/04: 29건, 최근 30일 29건 — 많아서 하루 3건].
+    extract: false, lists: ["https://pitchfork.com/feed/feed-album-reviews/rss"], hosts: ["pitchfork.com"], kindOf: article },
+  { key: "news-quietus", name: "The Quietus", group: "foreign", region: "culture", beat: "leisure", lang: "en", mode: "rss", take: "all", on: true, daily: 3,
+    // 음악 평론·에세이 RSS [사실, 12/04: 32건, 최근 30일 32건].
+    extract: false, lists: ["https://thequietus.com/feed"], hosts: ["thequietus.com"], kindOf: article },
+  { key: "news-bandcampdaily", name: "Bandcamp Daily", group: "foreign", region: "culture", beat: "leisure", lang: "en", mode: "rss", take: "all", on: true, daily: 3,
+    // 음악 기사·리뷰 RSS [사실, 12/04: 38건, 최근 30일 38건].
+    extract: false, lists: ["https://daily.bandcamp.com/feed"], hosts: ["daily.bandcamp.com"], kindOf: article },
+  { key: "news-mubi", name: "MUBI Notebook", group: "foreign", region: "culture", beat: "leisure", lang: "en", mode: "rss", take: "all", on: true, daily: 2,
+    // 영화 비평 블로그 Atom [사실, 12/04: 24건·전문, 최근 30일 24건].
+    extract: false, lists: ["https://mubi.com/notebook/posts.atom"], hosts: ["mubi.com"], kindOf: article },
+  { key: "news-letterboxd", name: "Letterboxd Journal", group: "foreign", region: "culture", beat: "leisure", lang: "en", mode: "rss", take: "all", on: true, daily: 2,
+    // 영화 기사·인터뷰·목록 RSS [사실, 12/04: 50건, 최근 30일 20건].
+    extract: false, lists: ["https://letterboxd.com/journal/rss/"], hosts: ["letterboxd.com"], kindOf: article },
+  { key: "news-filmcomment", name: "Film Comment", group: "foreign", region: "culture", beat: "leisure", lang: "en", mode: "rss", take: "all", on: true, daily: 2,
+    // 영화 비평 잡지 RSS [사실, 12/04: 100건(받는 것 50), 최근 30일 3건 — 글이 드묾].
+    extract: false, lists: ["https://www.filmcomment.com/feed/"], hosts: ["www.filmcomment.com", "filmcomment.com"], kindOf: article },
+  { key: "news-khan-culture", name: "경향신문 문화", group: "movement", region: "culture", beat: "leisure", lang: "ko", mode: "rss", take: "all", on: true, daily: 4,
+    // 문화 섹션(책·영화·공연·미술 포함) RSS [사실, 12/04: 50건, 분류 '책' 12건 포함, 최근 3일 50건]. 한국어라 제목 번역 없음..
+    extract: false, lists: ["https://www.khan.co.kr/rss/rssdata/culture_news.xml"], hosts: ["www.khan.co.kr", "khan.co.kr"], kindOf: article },
+  { key: "news-idology", name: "아이돌로지", group: "movement", region: "culture", beat: "leisure", lang: "ko", mode: "rss", take: "all", on: true, daily: 2,
+    // 대중음악 평론 웹진 RSS [사실, 12/04: 10건, 최근 30일 6건]. 한국어..
+    extract: false, lists: ["https://idology.kr/feed"], hosts: ["idology.kr"], kindOf: article },
+  // 역사(한국 밖 세계사·동아시아사·노동·사회주의 운동사 포함) — region "history"
+  { key: "news-smithsonian-history", name: "Smithsonian Magazine 역사", group: "foreign", region: "history", beat: "leisure", lang: "en", mode: "rss", take: "all", on: true, daily: 2,
+    // 세계사·미국사 RSS [사실, 12/04: 21건, 최근 30일 13건].
+    extract: false, lists: ["https://www.smithsonianmag.com/rss/history/"], hosts: ["www.smithsonianmag.com", "smithsonianmag.com"], kindOf: article },
+  { key: "news-publicdomainreview", name: "The Public Domain Review", group: "foreign", region: "history", beat: "leisure", lang: "en", mode: "rss", take: "all", on: true, daily: 2,
+    // 역사·문화사 에세이와 자료 RSS [사실, 12/04: 100건(받는 것 50), 최근 30일 10건].
+    extract: false, lists: ["https://publicdomainreview.org/rss.xml"], hosts: ["publicdomainreview.org"], kindOf: article },
+  { key: "news-jstordaily", name: "JSTOR Daily", group: "foreign", region: "history", beat: "leisure", lang: "en", mode: "rss", take: "all", on: true, daily: 3,
+    // 학술 연구에 기댄 인문·역사 기사 RSS [사실, 12/04: 10건·전문, 최근 30일 10건].
+    extract: false, lists: ["https://daily.jstor.org/feed/"], hosts: ["daily.jstor.org"], kindOf: article },
+  { key: "news-medievalists", name: "Medievalists.net", group: "foreign", region: "history", beat: "leisure", lang: "en", mode: "rss", take: "all", on: true, daily: 2,
+    // 유럽 중세사 RSS [사실, 12/04: 10건, 최근 30일 10건].
+    extract: false, lists: ["https://www.medievalists.net/feed/"], hosts: ["www.medievalists.net", "medievalists.net"], kindOf: article },
+  { key: "news-ageofrevolutions", name: "Age of Revolutions", group: "foreign", region: "history", beat: "leisure", lang: "en", mode: "rss", take: "all", on: true, daily: 2,
+    // 혁명기(18~19세기 대서양 세계) 학술 블로그 RSS [사실, 12/04: 10건·전문, 최근 30일 6건].
+    extract: false, lists: ["https://ageofrevolutions.com/feed/"], hosts: ["ageofrevolutions.com"], kindOf: article },
+  { key: "news-historyextra", name: "History Extra", group: "foreign", region: "history", beat: "leisure", lang: "en", mode: "rss", take: "all", on: true, daily: 3,
+    // 역사 잡지(영국 BBC History) RSS [사실, 12/04: 10건, 최근 3일 10건]. 일부 유료 글은 앞부분만 [추정]..
+    extract: false, lists: ["https://www.historyextra.com/feed/"], hosts: ["www.historyextra.com", "historyextra.com"], kindOf: article },
+  { key: "news-chinaheritage", name: "China Heritage", group: "foreign", region: "history", beat: "leisure", lang: "en", mode: "rss", take: "all", on: true, daily: 2,
+    // 중국 근현대사·사상사 저널 RSS [사실, 12/04: 6건, 최근 30일 6건].
+    extract: false, lists: ["https://chinaheritage.net/feed/"], hosts: ["chinaheritage.net"], kindOf: article },
+  { key: "news-historyworkshop", name: "History Workshop", group: "foreign", region: "history", beat: "leisure", lang: "en", mode: "rss", take: "all", on: true, daily: 2,
+    // 사회사·노동사 학술 블로그 RSS [사실, 12/04: 5건, 최근 30일 5건].
+    extract: false, lists: ["https://www.historyworkshop.org.uk/feed/"], hosts: ["www.historyworkshop.org.uk", "historyworkshop.org.uk"], kindOf: article },
+  { key: "news-sslh", name: "Society for the Study of Labour History", group: "foreign", region: "history", beat: "leisure", lang: "en", mode: "rss", take: "all", on: true, daily: 2,
+    // 영국 노동사 학회 RSS [사실, 12/04: 5건, 최근 30일 5건].
+    extract: false, lists: ["https://sslh.org.uk/feed/"], hosts: ["sslh.org.uk"], kindOf: article },
+  { key: "news-madeinchina", name: "Made in China Journal", group: "foreign", region: "history", beat: "leisure", lang: "en", mode: "rss", take: "all", on: true, daily: 2,
+    // 중국 노동·사회운동 연구 RSS [사실, 12/04: 10건·전문, 최근 30일 5건].
+    extract: false, lists: ["https://madeinchinajournal.com/feed/"], hosts: ["madeinchinajournal.com"], kindOf: article },
+  { key: "news-monthlyreview", name: "Monthly Review", group: "foreign", region: "history", beat: "leisure", lang: "en", mode: "rss", take: "all", on: true, daily: 2,
+    // 마르크스주의 학술지·사회주의 운동사 논의 RSS [사실, 12/04: 10건·전문, 최근 30일 5건].
+    extract: false, lists: ["https://monthlyreview.org/feed/"], hosts: ["monthlyreview.org"], kindOf: article },
+  { key: "news-historicalmaterialism", name: "Historical Materialism", group: "foreign", region: "history", beat: "leisure", lang: "en", mode: "rss", take: "all", on: true, daily: 2,
+    // 사회주의·마르크스주의 학술지 블로그·서평 RSS [사실, 12/04: 12건·전문, 최근 30일 3건].
+    extract: false, lists: ["https://www.historicalmaterialism.org/feed/"], hosts: ["www.historicalmaterialism.org", "historicalmaterialism.org"], kindOf: article },
+  // AI 코딩(비개발자 개발·바이브 코딩) — region "tech"
+  { key: "news-oneusefulthing", name: "One Useful Thing", group: "foreign", region: "tech", beat: "tech", lang: "en", mode: "rss", take: "all", on: true, daily: 2,
+    // AI를 일에 쓰는 법(비개발자 대상) 뉴스레터 RSS [사실, 12/04: 20건·전문, 최근 30일 2건].
+    extract: false, lists: ["https://www.oneusefulthing.org/feed"], hosts: ["www.oneusefulthing.org", "oneusefulthing.org"], kindOf: article },
+  { key: "news-registerspill", name: "Register Spill", group: "foreign", region: "tech", beat: "tech", lang: "en", mode: "rss", take: "all", on: true, daily: 2,
+    // 에이전트 코딩 에세이 뉴스레터 RSS [사실, 12/04: 20건·전문, 최근 30일 3건].
+    extract: false, lists: ["https://registerspill.thorstenball.com/feed"], hosts: ["registerspill.thorstenball.com"], kindOf: article },
+  // 축구 — region "football"
+  { key: "news-guardian-football", name: "The Guardian 축구", group: "foreign", region: "football", beat: "football", lang: "en", mode: "rss", take: "all", on: true, daily: 4,
+    // 축구 섹션 RSS [사실, 12/04: 62건(받는 것 50), 최근 3일 24건 — 많아서 하루 4건]. 무료..
+    extract: false, lists: ["https://www.theguardian.com/football/rss"], hosts: ["www.theguardian.com", "theguardian.com"], kindOf: article },
 ] as NewsSource[]);
 
 export const NEWS_SOURCE_KEYS: readonly string[] = Object.freeze(NEWS_CATALOG.map((s) => s.key));
