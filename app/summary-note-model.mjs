@@ -6,7 +6,8 @@ export const SUMMARY_FOLDER = '자료 요약';
 export const SUMMARY_TITLE_HEAD = '[요약]'; // 노트 제목 앞말(띄어쓰기 없이 원문 이름이 바로 붙는다). 서버 supabase/functions/_shared/brief-room.mjs의 SUMMARY_NOTE_TITLE_HEAD와 글자가 같아야 한다(tests/summary-ai-note.test.mjs가 대조)
 export const SUMMARY_NAME_MAX = 120;
 export const SUMMARY_BY = Object.freeze(['ai', 'user']);
-export const SUMMARY_NO_SOURCE = '원문이 없어요';
+export const SUMMARY_NO_SOURCE = '원자료를 찾을 수 없어요'; // 원자료 연결은 있는데 그 자료가 지워졌을 때
+export const SUMMARY_UNLINKED = '원자료가 연결되어 있지 않아요'; // 요약 노트인데 원자료 연결 값이 없을 때(옛 요약·자료 없이 쓴 요약)
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const SIG_RE = /^[0-9a-f]{14}$/;
 const plain = v => !!v && typeof v === 'object' && !Array.isArray(v);
@@ -83,11 +84,22 @@ export function summaryNoteForDoc(notes, docId, hidden = () => false) {
   return list[0] || null;
 }
 
-// 노트 위 '원문' 한 줄. null = 줄 없음(원문 연결이 없는 요약·일반 노트).
+// 노트 위 '원자료' 한 줄의 재료. null = 줄 없음(요약 노트가 아닌 일반 노트).
+// 줄은 저장된 글이 아니라 노트의 원자료 연결 값(metadata.summary.doc)에서 읽을 때마다 그려진다 — 옛 요약도 따로 옮길 것 없이 같은 줄이 보인다.
 export function sourceLine(note) {
   const meta = summaryOf(note);
   if (!meta?.doc) return null;
-  return {doc: meta.doc, name: meta.name || '', text: meta.name ? `원문: ${meta.name}` : '원문'};
+  return {doc: meta.doc, name: meta.name || '', text: meta.name ? `원자료: ${meta.name}` : '원자료'};
+}
+// 줄의 최종 모양. gone: 원자료가 지워졌는지(true/false, 아직 모르면 null → 'open'으로 그리되 부르는 쪽이 확인 끝날 때까지 가린다).
+// kind: 'open'(이름 + [열기]) · 'gone'(원자료를 찾을 수 없어요) · 'none'(연결 없음 안내). 요약 노트가 아니면 null.
+export function sourceSlot(note, gone = null) {
+  const meta = summaryOf(note);
+  if (!meta) return null;
+  const line = sourceLine(note);
+  if (!line) return {kind: 'none', text: SUMMARY_UNLINKED, doc: ''};
+  if (gone === true) return {kind: 'gone', text: SUMMARY_NO_SOURCE, doc: line.doc};
+  return {kind: 'open', text: line.text, doc: line.doc};
 }
 
 // 밑줄의 [원문에서 보기](종류 brief)가 그 자료를 가리키는 요약 노트를 못 찾았을 때 알림 한 줄(밑줄은 그대로 남는다).
