@@ -9,7 +9,6 @@ import type { Trash } from "../_shared/drive-trash.ts";
 // caller's JWT so the existing owner RLS decides. service_role never reads or
 // deletes app_notes here. OCR temporary documents keep their own cleanup rules.
 const MAX_BODY = 4096;
-const MAX_ATTACHMENTS = 20;
 const uuid = (v: unknown): v is string =>
   typeof v === "string" &&
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
@@ -80,6 +79,13 @@ export function createNoteDeleteHandler(
       throw new DeleteError(400, "note_delete_invalid");
     }
   }
+  const LOOKUP_CHUNK = 50, GROUP = 8;
+  // 한 노트의 첨부가 수백 개여도 Drive·DB 호출을 한 줄로 서지 않게 GROUP개씩 함께 보낸다(한 묶음이 끝나야 다음 묶음).
+  const inGroups = async (list: string[], work: (id: string) => Promise<void>) => {
+    for (let at = 0; at < list.length; at += GROUP) {
+      await Promise.all(list.slice(at, at + GROUP).map(work));
+    }
+  };
   const trash = (id: string, folder: string, token: string): Promise<Trash> =>
     trashDriveFile(request, id, folder, token);
   return async (req: Request, workspace: string, authorization: string) => {
@@ -120,15 +126,19 @@ export function createNoteDeleteHandler(
     // Another note or a library document that points at the same Drive file keeps it.
     async function referenced(ids: string[]) {
       const kept = new Set<string>();
-      const docs = await db!.from("app_documents").select("file_id").in(
-        "file_id",
-        ids,
-      );
-      if (docs.error || !Array.isArray(docs.data)) throw Error();
-      for (const row of docs.data) {
-        if (ids.includes(row?.file_id)) kept.add(row.file_id);
+      // 첨부 개수에 상한이 없으므로(2026-12-05) 주소가 길어지지 않게 50개씩 나눠 묻고, 하나씩 묻는 조회는 8개씩 함께 보낸다.
+      for (let at = 0; at < ids.length; at += LOOKUP_CHUNK) {
+        const part = ids.slice(at, at + LOOKUP_CHUNK);
+        const docs = await db!.from("app_documents").select("file_id").in(
+          "file_id",
+          part,
+        );
+        if (docs.error || !Array.isArray(docs.data)) throw Error();
+        for (const row of docs.data) {
+          if (part.includes(row?.file_id)) kept.add(row.file_id);
+        }
       }
-      for (const id of ids) {
+      await inGroups(ids, async (id) => {
         // attachments is jsonb: JSON text, not a JS array (see photo-prune.ts).
         const notes = await db!.from("app_notes").select("id").contains(
           "attachments",
@@ -136,7 +146,7 @@ export function createNoteDeleteHandler(
         ).neq("id", noteId!).limit(1);
         if (notes.error || !Array.isArray(notes.data)) throw Error();
         if (notes.data.length) kept.add(id);
-      }
+      });
       return kept;
     }
     try {
@@ -155,7 +165,6 @@ export function createNoteDeleteHandler(
       if (
         note.id !== noteId || note.workspace_id !== workspace ||
         !stamp(note.updated_at) || !Array.isArray(files) ||
-        files.length > MAX_ATTACHMENTS ||
         files.some((f) => !f || typeof f !== "object" || !validId(f.drive_file_id))
       ) throw new DeleteError(409, "note_state_invalid");
       const ids = files.map((f: { drive_file_id: string }) => f.drive_file_id);
@@ -179,9 +188,9 @@ export function createNoteDeleteHandler(
           ready = false;
           log("note_delete_drive_unavailable");
         }
-        for (const id of ids) {
+        await inGroups(ids, async (id) => {
           counts[ready && !kept.has(id) ? await trash(id, folder, token) : "failed"]++;
-        }
+        });
       }
       deleteSent = true;
       let result;

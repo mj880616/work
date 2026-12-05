@@ -22,7 +22,7 @@ function attachment(value) {
 }
 function statusBody(value,noteId) {
   if (!exact(value,['ok','note_id','updated_at','attachments']) || value.ok !== true || value.note_id !== noteId || !stamp(value.updated_at) ||
-      !Array.isArray(value.attachments) || value.attachments.length > 20) invalid();
+      !Array.isArray(value.attachments)) invalid();
   const ids = new Set();
   for (const file of value.attachments) { attachment(file); if (ids.has(file.drive_file_id)) invalid(); ids.add(file.drive_file_id); }
   return value;

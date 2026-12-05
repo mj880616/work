@@ -20,10 +20,15 @@ test('copy read failure sends zero requests and leaves later files pending',asyn
  await assert.rejects(m.uploadBatch(b,{rt:{copyUploadFile:async()=>{throw Object.assign(Error('read'),{code:'file_read_failed'});}},request:async()=>requests++}),/파일을 읽지/);
  assert.equal(requests,0);assert.equal(b.entries[0].kind,'error');assert.equal(b.entries[1].kind,'pending');
 });
-test('preflight blocks >100MiB, empty, >20 including existing attachments and oversized text before copying',async()=>{
+test('a note with 20 or more attachments still takes more (2026-12-05: no count limit)',async()=>{
+ const m=await mod;let sent=0;
+ const b=await batch([file('one'),file('two')],'n');b.attachments=Array.from({length:25},(_,i)=>({drive_file_id:'old'+i,file_name:'x',mime_type:'image/png',size_bytes:1}));
+ const request=async()=>{sent++;return {ok:true,note_id:'n',attachments:[...b.attachments,{drive_file_id:'new'+sent,file_name:'y',mime_type:'image/png',size_bytes:1}]};};
+ await m.uploadBatch(b,{rt:{copyUploadFile:async f=>f},request,ocr:{enabled:false}});assert.equal(sent,2);
+});
+test('preflight blocks >100MiB, empty and oversized text before copying (no attachment count limit)',async()=>{
  const m=await mod;let copies=0;const opts={rt:{copyUploadFile:async()=>copies++},request:async()=>assert.fail('no requests')};
- for(const files of [[{name:'large',size:104857601}],[{name:'empty',size:0}],Array.from({length:21},()=>file('one'))])await assert.rejects(m.uploadBatch(await batch(files),opts));
- const b=await batch([file('one')],'n');b.attachments=Array.from({length:20},()=>({}));await assert.rejects(m.uploadBatch(b,opts),/20/);
+ for(const files of [[{name:'large',size:104857601}],[{name:'empty',size:0}]])await assert.rejects(m.uploadBatch(await batch(files),opts));
  await assert.rejects(m.uploadBatch(await batch([file('one')]),{...opts,raw_text:'가'.repeat(20001)}),/20,000/);assert.equal(copies,0);
 });
 for(const [status,code,message] of [[503,'note_save_result_unknown','저장 결과를 확인하지 못했어요. 잊지 말기에서 확인 후 다시 시도하세요'],[409,'note_changed','글을 다시 불러'],[401,'unauthorized','로그인'],[413,'too_large','100MiB']])test(`${status} ${code} stops later uploads and preserves completed files`,async()=>{

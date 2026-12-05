@@ -222,3 +222,8 @@ test('attachments in the new or the old "노트 첨부" folder are kept in Drive
   assert.deepEqual(r.body,{action:'note-delete',note_id:NOTE,attachments_total:2,trashed:0,failed:2,unknown:0,ok:true,note_deleted:true});
   assert.deepEqual(patches(r.calls),[]);assert.equal(r.state.notes.length,0);
 });
+test('a note with far more than 20 attachments is deleted: each file is trashed once and the counts add up',async()=>{
+  const ids=Array.from({length:130},(_,i)=>'big'+i);
+  const r=await run({notes:[{id:NOTE,workspace_id:WS,updated_at:T1,attachments:ids.map(attachment)}]});
+  assert.equal(r.status,200);assert.equal(r.body.attachments_total,130);assert.equal(r.body.trashed+r.body.failed+r.body.unknown,130);assert.equal(r.body.note_deleted,true);
+});
