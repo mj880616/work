@@ -965,7 +965,7 @@ function paintBizWeekly(host) {
   // WEEKLY-사업영역묶음 ②: 첫 칸 = 양식(지난주 확정본)의 자리 — 한글 상자가 바탕을 연 뒤에만(그 전·양식 없는 사람은 지금 모양).
   // S67-30: 사업영역 줄 ⋯ [이 칸 빼기]·[다른 칸 안으로] — 모양은 상자의 그 주 draft.places, 바꾸면 상자가 저장하고 화면을 다시 그린다.
   const week = start;
-  bizWeekly.update({meetings:() => meetings, week:start, tree:activeTree, groups:() => hwpx?.areaGroups?.(start) ?? null, layout:() => hwpx?.areaLayout?.(start, weekRow()) ?? null,
+  bizWeekly.update({meetings:() => meetings, week:start, tree:activeTree, groups:() => hwpx?.areaGroups?.(start) ?? null, groupsPending:() => (hwpx ? !!hwpx.groupsPending?.(start) : !!kitFlight), layout:() => hwpx?.areaLayout?.(start, weekRow()) ?? null,
     onLayout:async (name, change) => { const ok = await hwpx?.setAreaLayout?.(week, name, change); if (week === start) renderWeekly_({refreshBox:false}); return !!ok; }});
 }
 // ORG-기록하나로 O-6(설계 2-8): 한글 파일 4. 1)·3. 2)와 [확정] 사진 = 이 화면 두 창(4. 조직보고·3. 2) 사업장)의 보이는 줄 그대로.

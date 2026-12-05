@@ -339,13 +339,15 @@ export function mountWeeklyHwpx(host, {getWeek, onCarry, onMemory, onDraft, onFl
     if (state?.store?.dirty) void saveDraft(state);
     if (state?.store) { clearTimeout(state.store.timer); clearTimeout(state.store.retryTimer); state.store.retryTimer = null; }
     run++; sourceRun++; state = null; weekDraft = null; flight = null; engine?.close(); engine = null; paintDraft(); undoLine.hidden = true;
-    groupsKey = ''; groupsAsked = ''; // S67-31: 다시 연 판의 2. 1) 묶음이 옛 판과 같아도 다시 그리게 알린다
+    groupsKey = ''; groupsAsked = ''; openFailed.delete(getWeek().start); // S67-31: 다시 연 판의 2. 1) 묶음이 옛 판과 같아도 다시 그리게 알린다
     schedEdit = null; schedNote = null; schedAi = false; clearTimeout(schedNoteTimer);
     opened = false; fileParts.replaceChildren(); say(message); paintTop(); paintConfirm(); renderRequestNote(); paintPlace();
   }
   // WEEKLY-내양식자유변형 핫픽스 ①(11/15 ★급★): 바탕(자료실 개인·팀 확정본) 있는지 주마다 한 번 본다. 없으면 [주간 보고]는 백지 + 올리기 한 줄
   // (journal.js) — 바탕이 없는 새 가입자에게 코드에 박힌 다른 팀 양식(항목 이름·표 칸)을 보이지 않는다. 못 읽으면 'unknown'(지금처럼 그림).
   const baseKnown = new Map(), baseFlight = new Set();
+  // 2. 1) 요약표가 '묶음을 아직 기다려야 하나'를 알려면 읽기·열기가 끝났는지(성공이든 실패든)를 알아야 한다 — 실패한 주는 더 기다리지 않고 지금 모양으로 그린다.
+  const baseFailed = new Set(), openFailed = new Set();
   // 그 주 바탕 찾기 한 번을 바탕 열기(fromLibrary)와 나눠 쓴다 — 자료실 읽기가 늘지 않게. 열기가 한 번 쓰면 버린다(다음 열기는 새로 읽음).
   const basePick = new Map();
   function pickFor(week) {
@@ -354,8 +356,9 @@ export function mountWeeklyHwpx(host, {getWeek, onCarry, onMemory, onDraft, onFl
     const p = latestBase(rt, reportDay(week));
     basePick.set(week, p);
     const was = baseKnown.get(week);
-    p.then(pick => { baseKnown.set(week, pick?.doc ? 'some' : 'none'); }, () => { if (basePick.get(week) === p) basePick.delete(week); })
-      .finally(() => { baseFlight.delete(week); if (baseKnown.get(week) !== was && getWeek().start === week) onBase(week); });
+    let failedNow = false;
+    p.then(pick => { baseKnown.set(week, pick?.doc ? 'some' : 'none'); }, () => { if (basePick.get(week) === p) basePick.delete(week); if (!baseFailed.has(week)) { baseFailed.add(week); failedNow = true; } })
+      .finally(() => { baseFlight.delete(week); if ((baseKnown.get(week) !== was || failedNow) && getWeek().start === week) onBase(week); });
     return p;
   }
   const takePick = week => { const p = pickFor(week); basePick.delete(week); return p; };
@@ -387,7 +390,11 @@ export function mountWeeklyHwpx(host, {getWeek, onCarry, onMemory, onDraft, onFl
       // 옛 '기기 파일' 바탕(고르는 길은 없앰, 사용자 11/29 07:19)으로 저장된 주는 자료실 최신 바탕을 찾아 연다 — 임시저장 칸 줄은 그대로 얹힌다.
       await fromLibrary(id ? {id, file_name:b?.document_id === id ? b?.file_name ?? '' : '', title:b?.document_id === id ? b?.title ?? '' : '', from:p?.from ?? ''} : null);
       return !stale() && state && state.start === week ? state : null;
-    })().finally(() => { if (flight?.promise === promise) flight = null; paintTop(); paintConfirm(); });
+    })().finally(() => {
+      if (flight?.promise === promise) flight = null; paintTop(); paintConfirm();
+      // 열기가 끝났다(열렸든 못 열었든): 2. 1) 요약표가 기다리던 묶음을 알려 준다 — 못 연 주는 openFailed 로 더 기다리지 않게. 닫혀서 멈춘 열기는 알리지 않는다.
+      if (ticket === sourceRun) { if (!(state && state.start === week)) openFailed.add(week); onFlow(); }
+    });
     flight = {week, promise};
     paintTop();
     return promise;
@@ -852,6 +859,15 @@ export function mountWeeklyHwpx(host, {getWeek, onCarry, onMemory, onDraft, onFl
   // S67-31: 묶음의 원본은 그 주 바탕(양식) 하나. 바탕을 아직 안 연 주는 같은 바탕 열기(ensure)로 한 번 연다 — 열리면 renderEdit → tellGroups 가
   // 2. 1)을 다시 그리라고 알린다(그리기는 weekly-summary-table.js 하나). 주가 바뀌면(close) 다시 열 수 있게 잊는다. 바탕이 없는 주('none')·
   // 아직 모르는 주('unknown' — 알게 되면 onBase 로 다시 그려 여기 다시 옴)는 열지 않는다. 열기가 실패해도 같은 주에 되풀이하지 않는다.
+  // 2. 1) 요약표가 첫 그림 전에 물어보는 것: 양식 묶음을 아직 기다려야 하나(읽는 중·여는 중). 양식이 없는 주·열렸거나 못 연 주는 기다리지 않는다.
+  // 기다리는 동안 표는 구조를 그리지 않는다 — 묶음 없이 먼저 그리면 한 칸씩 밀린 모양이 먼저 보였다가 묶음이 오면 바뀌었다.
+  function groupsPending(week) {
+    if (!week || week !== getWeek().start || (state && state.start === week)) return false;
+    const b = baseKnown.get(week);
+    if (b === 'none') return false;
+    if (b === 'some') return !openFailed.has(week);
+    return !baseFailed.has(week);
+  }
   function areaGroups(week) {
     if (state && state.start === week) return groupsOf(state);
     if (week && week === getWeek().start && groupsAsked !== week && baseState(week) === 'some') { groupsAsked = week; void ensure().catch(() => {}); }
@@ -1752,7 +1768,7 @@ export function mountWeeklyHwpx(host, {getWeek, onCarry, onMemory, onDraft, onFl
     team: start => (state && state.start === start && state.teamDiff ? {diff:state.teamDiff, title:state.teamTitle ?? ''} : null),
     // WEEKLY-사업영역묶음 ②: 그 주 바탕(양식)을 연 판에서 사업영역 이름 → 양식 첫 칸 이름(Map). 양식에 내 줄이 없으면 null.
     // S67-31: 아직 안 열었으면(그 주 다시 들어옴·새로고침 — 칸 줄이 이미 있어 [주간 정리]가 prepare 를 부르지 않음) null 을 돌려주고 바탕을 한 번 연다.
-    areaGroups,
+    areaGroups, groupsPending,
     // S67-30: 그 주 주간보고 칸 모양({hide, into}, weekly-area-layout.mjs) — 바탕을 연 판이면 상자 값, 아니면 그 주 행(또는 지난주에서 이어 쓴 값).
     areaLayout: (start, row = undefined) => areaLayout(openFor(start) ? placesOf(state) : weekPlaces(start, row)),
     setAreaLayout,
