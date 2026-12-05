@@ -36,6 +36,8 @@
    --ds-split-list/--ds-split-detail(fr)로 정한다(기본 1 : 2, 서버 split_ratio.reading). 오른쪽 칸은 follow-pane.js가 화면 위에 붙인다(그 칸만 스크롤). */
 @media(min-width:600px){
   #readingView.rd-reading .rd-wrap{grid-template-columns:minmax(0,var(--ds-split-list,1fr)) minmax(0,var(--ds-split-detail,2fr));column-gap:12px;align-items:start;--ds-split-list-min:200px;--ds-split-detail-min:320px}
+  /* READ-본문폭: 넓게·가득은 목록 칸을 더 줄여 글 칸을 넓힌다(단계 속성 data-read-width는 reading-width.js가 칠함). */
+  #readingView.rd-reading .rd-wrap:is([data-read-width="wide"],[data-read-width="full"]){--ds-split-list-min:120px}
   #readingView.rd-reading .rd-detail{padding-left:12px;border-left:.5px solid var(--kptu-border)}
 }
 @media(max-width:760px){#readingView .rd-row{padding:7px 0}#readingView .rd-meta{max-width:9em}}
