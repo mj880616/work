@@ -25,7 +25,7 @@ export const GROUPS = Object.freeze([
   // S71-61 HWP-노트안으로: HWP 편집은 노트 안 화면이라 쓰는 법도 노트 바로 아래 줄.
   {id: 'daily', label: '매일', topics: ['home', 'basket', 'calendar', 'note', 'hwp', 'reading']},
   {id: 'docs', label: '자료', topics: ['library', 'files', 'photos', 'outside']},
-  {id: 'operator', label: '운영자', topics: ['calls', 'telegram', 'arsenal']},
+  {id: 'operator', label: '운영자', topics: ['calls', 'telegram', 'arsenal', 'blog']},
   {id: 'account', label: '계정', topics: ['profile', 'appdl', 'privacy']},
 ]);
 
@@ -176,6 +176,13 @@ const TOPICS = {
     lead: '경기 기록을 보는 운영자 메뉴예요.',
     steps: ['맨 위에서 시즌·대회를 선택하고, 경기를 눌러 기록과 메모를 봐요.'],
     open: 'arsenal',
+  },
+  blog: {
+    short: '노트를 블로그에 올려 주소로 보기',
+    lead: '노트에서 쓴 글을 게시판별로 모아 bokdoong.com에서 누구나 볼 수 있게 하는 운영자 기능이에요.',
+    steps: ['내 프로필 › 블로그에서 블로그를 켜고 게시판을 만들어요.', '노트 ⋯의 [블로그에 게시]에서 게시판을 선택해 올려요. 올리는 순간의 노트 내용이 공개돼요.', '노트를 수정한 뒤 [다시 게시]로 공개 글을 바꾸고, [공개 끄기]로 내려요. 노트는 그대로 남아요.'],
+    notes: ['공개 글의 사진은 위치 정보가 빠진 채 올라가요. 첨부 파일은 공개되지 않아요.'],
+    open: 'blog',
   },
   profile: {
     short: '이름·폰 알림·구글 연결',

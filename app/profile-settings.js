@@ -61,7 +61,8 @@ function renderRoot(){
   root.innerHTML=sl.groupHtml([nav('name',saved.name)])
     +sl.groupHtml([nav('home',text('home')),nav('push',text('push'))],{title:'앱'})
     +sl.groupHtml([nav('backup',text('backup')),show('drive')&&nav('drive',text('drive')),show('mcp')&&nav('mcp',text('mcp'))],{title:'자료'})
-    +sl.groupHtml(feeds.map(v=>sl.navRow({label:v.label,attrs:{'data-ps-goto':v.view}})),{title:'소식'})
+    +sl.groupHtml(feeds.filter(v=>v.view!=='blog').map(v=>sl.navRow({label:v.label,attrs:{'data-ps-goto':v.view}})),{title:'소식'})
+    +sl.groupHtml(feeds.filter(v=>v.view==='blog').map(v=>sl.navRow({label:v.label,attrs:{'data-ps-goto':v.view}})),{title:'블로그'})
     +sl.groupHtml([nav('account',''),show('status')&&nav('status','')]);
 }
 function setSummary(key,next){summaries[key]={show:next?.show!==false,text:String(next?.text||''),known:true};renderRoot();if(page===key&&summaries[key].show===false&&['drive','mcp','status'].includes(key))leavePage()}
