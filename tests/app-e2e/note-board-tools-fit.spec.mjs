@@ -114,8 +114,9 @@ for (const width of [390, 412]) {
 }
 test('PC 1280: 도구줄은 밀리지 않고 [노트 붙이기]를 누르면 노트 고르기 창이 열린다', async ({ page }) => {
   const errors = await openEmptyBoard(page, 1280);
-  const dims = await page.locator('[data-note-board] .nb-tools').evaluate(el => ({ sw: el.scrollWidth, cw: el.clientWidth }));
-  expect(dims.sw).toBeLessThanOrEqual(dims.cw + 1);
+  // 넓은 화면은 옆으로 밀리지 않는다(밀어 봐도 제자리).
+  const moved = await page.locator('[data-note-board] .nb-tools').evaluate(el => { el.scrollLeft = 100; return el.scrollLeft; });
+  expect(moved).toBe(0);
   await page.locator('[data-nb-add-note]').click();
   await expect(page.locator('dialog.nbb-pick')).toBeVisible();
   expect(errors).toEqual([]);
