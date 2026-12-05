@@ -2,6 +2,7 @@
 // 쓰는 법(선언만): <textarea rows="1" data-autogrow data-enter-field="single"> — 처음 한 줄, 글이 늘면 줄 수만큼 늘어난다.
 //   data-autogrow="5"   많아야 5줄까지(넘으면 칸 안에서 스크롤). 값이 없으면 화면 높이의 절반까지.
 //   data-enter-field="single" (enter-save.js 와 같은 표시) 한 줄 칸: 붙여 넣은 줄바꿈은 빈칸 하나로 바꾼다(Enter 는 늘 저장).
+//   data-enter-field="break"  글 칸: Enter 는 저장, Shift+Enter 는 줄바꿈 — 줄바꿈을 바꾸지 않고 그대로 둔다(enter-save.js).
 //   data-keep-breaks    한 줄 칸이어도 줄바꿈을 바꾸지 않는다 — 그 화면이 이유를 보이며 거절한다(홈 '오늘 한 일').
 // UI-입력칸자동높이(사용자 결정 2026-11-26, STD-INPUT-01): 앱의 여러 줄 입력칸은 모두 이 칸이다. 처음 높이는 그 칸의 rows·CSS 그대로,
 //   글이 늘면 아래로 늘고 화면 높이 절반에서 멈춘 뒤에만 칸 안 스크롤. 칸에 초점이 들어올 때도 맞춘다(글을 넣어 둔 채 연 창).

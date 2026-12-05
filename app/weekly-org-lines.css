@@ -42,10 +42,12 @@ th .wl-btn{margin-left:6px;vertical-align:middle}
 .wl-last{margin:1px 0 2px;padding-left:6px;border-left:2px solid var(--kptu-border)}
 .wl-conf{margin:2px 0 3px;padding:3px 6px;border-radius:4px;background:var(--kptu-warning-soft,var(--kptu-surface-subtle));color:var(--kptu-ink);font-size:var(--ds-text-meta)}
 .wl-conf-btns{display:inline-flex;margin-left:4px;vertical-align:middle}
-.wl-form{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:2px 0;scroll-margin-bottom:45vh}
+.wl-form{--wl-form-text:var(--ds-text-meta);display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:2px 0;scroll-margin-bottom:45vh}
+/* 줄 고치기 창 글자 통일(2026-12-04 사용자 요청): 창 안 글자(날짜 칸·[하루|기간|없음] 칸·글 입력칸)는 --wl-form-text 한 값, 굵기는 보통. 고친 곳 하나 = 이 틀을 쓰는 모든 창(조직·사업·담당조직). */
+.wl-form .rw-seg{--ds-compact-text:var(--wl-form-text);--ds-weight-medium:var(--ds-weight-regular);--ds-weight-strong:var(--ds-weight-regular)} /* [하루|기간|없음]은 공용 ⑤ 보기 바꾸기(.ds-seg) 그대로, 글자 기준값만 이 창 값으로(보기 탭 모양은 공용 한 곳 규칙, tests/view-tabs-one-look.test.mjs) */
 .wl-f-days{display:inline-flex;gap:4px;align-items:center;color:var(--kptu-muted)}
-.wl-f-days input{box-sizing:border-box;height:var(--ds-compact-height-sm,26px);max-width:9.5em;font:inherit;font-size:var(--ds-text-meta)}
-.wl-f-body{box-sizing:border-box;flex:1 1 14em;min-width:0;min-height:var(--ds-compact-height-sm,26px);padding:3px 6px;line-height:18px;resize:none;border:1px solid var(--kptu-info);border-radius:4px;background:var(--kptu-surface);color:var(--kptu-ink);font:inherit}
+.wl-f-days input{box-sizing:border-box;height:var(--ds-compact-height-sm,26px);max-width:9.5em;font:inherit;font-size:var(--wl-form-text);font-weight:var(--ds-weight-regular)}
+.wl-f-body{box-sizing:border-box;flex:1 1 14em;min-width:0;min-height:var(--ds-compact-height-sm,26px);padding:3px 6px;line-height:18px;resize:none;border:1px solid var(--kptu-info);border-radius:4px;background:var(--kptu-surface);color:var(--kptu-ink);font:inherit;font-size:var(--wl-form-text);font-weight:var(--ds-weight-regular)}
 .wl-form [aria-invalid="true"]{border-color:var(--kptu-danger)}
 /* ORG-줄순서: 표 위 오른쪽 [⋯](줄 순서). 담당조직 [전체 표]는 위쪽 줄 오른쪽 끝에 둔다. */
 .wl-tools{display:flex;justify-content:flex-end;margin:0 0 2px}

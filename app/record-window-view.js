@@ -19,6 +19,7 @@
 import {missingTable} from './feed-model.mjs';
 import {seoulDateKey} from './meeting-time.js';
 import {chevHtml} from './fold-chevron.mjs';
+import {windowSaveKey} from './enter-save.js';
 import {rowMore} from './row-more.js';
 import {fitAll} from './auto-grow.js';
 import {waitHtml, waitInlineHtml, emptyHtml} from './wait-state.js';
@@ -47,7 +48,7 @@ const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '
 const dayIso = day => new Date(`${day}T00:00:00+09:00`).toISOString();
 export const TEXT = {
   failed: word('조직보고를 불러오지 못했어요.'), saveFailed: '저장하지 못했어요. 다시 눌러 주세요.', noBody: '내용을 적어 주세요.', badDay: '날짜를 다시 선택해 주세요.',
-  badEnd: '끝나는 날은 시작일과 같거나 뒤여야 해요.', saved: '저장했어요.', daySaved: '날짜를 바꿨어요.', added: '기록을 남겼어요.', out: '이번 주부터 보고에서 뺐어요.', back: '보고에 다시 넣었어요.',
+  badEnd: '끝나는 날은 시작일과 같거나 뒤여야 해요.', noChange: '바뀐 것이 없어요.', gone: '그 줄을 찾지 못했어요. 다시 열어 주세요.', saved: '저장했어요.', daySaved: '날짜를 바꿨어요.', added: '기록을 남겼어요.', out: '이번 주부터 보고에서 뺐어요.', back: '보고에 다시 넣었어요.',
   placed: '보고에 넣었어요.', orig: '원래 글로 되돌렸어요.', deleted: '기록을 삭제했어요.', delFailed: '기록을 삭제하지 못했어요. 다시 눌러 주세요.', delAsk: '이 기록을 삭제할까요?', evFailed: '일정을 못 읽었어요', evPartial: '일정 일부만',
 };
 export const thisWeek = () => M.mondayOf(seoulDateKey(Date.now()));
@@ -249,7 +250,7 @@ export function createRecordWindow({rt, workspaceId, week = thisWeek(), repaint 
   const editBox = l => {
     const dis = ctl.busy ? ' disabled' : '', d = ctl.draft || editDraft(l);
     const day = dated(l) ? DE.dayFormHtml(d, {prefix: 'rw', id: `${l.id}:day`, noneOn: ctl.cols.day_none === true, busy: ctl.busy, invalid: ['day', 'end_day'].includes(ctl.invalid) ? ctl.invalid : '', bare: true}) : '';
-    const body = ctl.marksOn ? `<textarea rows="1" class="wl-f-body" data-rw-field="body" data-autogrow data-enter-field="single" aria-label="보고용 글" placeholder="보고용 글" maxlength="${M.BODY_MAX}" autocomplete="off"${ctl.invalid === 'body' ? ' aria-invalid="true"' : ''}${dis}>${esc(d.body ?? M.editBase(l))}</textarea>` : '';
+    const body = ctl.marksOn ? `<textarea rows="1" class="wl-f-body" data-rw-field="body" data-autogrow data-enter-field="break" aria-label="보고용 글" placeholder="보고용 글" maxlength="${M.BODY_MAX}" autocomplete="off"${ctl.invalid === 'body' ? ' aria-invalid="true"' : ''}${dis}>${esc(d.body ?? M.editBase(l))}</textarea>` : '';
     const orig = ctl.marksOn && l.edited && !d.fromOrig ? `<button type="button" class="row-act rw-orig" data-rw-orig="${esc(l.id)}"${dis}>원래 글로</button>` : '';
     return `<div class="wl-form rw-edit-box row-edit-box" data-rw-form="${esc(l.id)}" data-rw-edit-box data-rw-line="${esc(l.id)}" data-rw-kind="${esc(l.kind)}">${day}${body}`
       + `<span class="rw-edit-foot"><span class="rw-edit-hint">${EDIT_HINT}</span><span class="row-act wl-btns btn-row">${orig}<button type="button" class="row-act" data-rw-cancel${dis}>취소</button><button type="button" class="row-act wl-btn is-main" data-rw-save${dis}>저장</button></span></span></div>`;
@@ -260,7 +261,7 @@ export function createRecordWindow({rt, workspaceId, week = thisWeek(), repaint 
     const d = newDay(), dis = ctl.busy ? ' disabled' : '', inv = f => (ctl.invalid === f ? ' aria-invalid="true"' : '');
     const pick = ctl.dayPick ? DE.dayFormHtml(d, {prefix: 'rw', id: 'new-day', noneOn: ctl.cols.day_none === true, busy: ctl.busy, invalid: ['day', 'end_day'].includes(ctl.invalid) ? ctl.invalid : '', pick: true}) : '';
     return `<div class="wl-form" data-rw-form="new" data-rw-org="${esc(orgId)}">`
-      + word`<textarea rows="1" class="wl-f-body" data-rw-field="body" data-autogrow data-enter-field="single" aria-label="조직 기록" maxlength="${M.RECORD_MAX}" autocomplete="off"${inv('body')}${dis}>${esc(d.body || '')}</textarea>`
+      + word`<textarea rows="1" class="wl-f-body" data-rw-field="body" data-autogrow data-enter-field="break" aria-label="조직 기록" maxlength="${M.RECORD_MAX}" autocomplete="off"${inv('body')}${dis}>${esc(d.body || '')}</textarea>`
       + DE.dayChipHtml(d, {prefix: 'rw', open: !!ctl.dayPick, today: seoulDateKey(Date.now()), busy: ctl.busy})
       + `<span class="row-act wl-btns btn-row"><button type="button" class="row-act wl-btn" data-rw-cancel${dis}>취소</button><button type="button" class="row-act wl-btn is-main" data-rw-save${dis}>저장</button></span></div>${pick}`;
   };
@@ -376,7 +377,8 @@ export function createRecordWindow({rt, workspaceId, week = thisWeek(), repaint 
       }, TEXT.added);
       return;
     }
-    const hit = findLine(e.id); if (!hit) return;
+    const hit = findLine(e.id);
+    if (!hit) { ctl.cancel(); say(TEXT.gone, true); return; } // 줄이 다시 읽기로 바뀌어 없어졌다: 조용히 넘기지 않고 알린다
     await saveLine(hit.line);
   };
   // RECORD-수정한상자 [저장]: 날짜(원래 조직 기록 occurred_at(서울 시각 그대로 날짜만)·end_day·day_none — 기존 owner RLS 길 DE.patchRecordDay, 글은 그대로)와
@@ -397,7 +399,7 @@ export function createRecordWindow({rt, workspaceId, week = thisWeek(), repaint 
       if (!v.ok) { ctl.invalid = 'body'; say(TEXT.noBody, true); ctl.focus = '[data-rw-field="body"]'; redraw(); return; }
       body = {changed: (v.value ?? null) !== (l.report ?? null), value: v.value};
     }
-    if (!day && !body.changed) { ctl.cancel(); return; }
+    if (!day && !body.changed) { ctl.cancel(); say(TEXT.noChange); return; } // 바뀐 것이 없으면 닫고 한 줄로 알린다(저장된 줄로 오해하지 않게)
     let resync = false;
     await work(async () => {
       const cols = DE.colsOf(UPD_COLS, ctl.cols);
@@ -452,7 +454,7 @@ export function createRecordWindow({rt, workspaceId, week = thisWeek(), repaint 
       if (ctl.editing?.id === 'new' && t.dataset.rwField !== 'body') { const chip = host.querySelector('[data-rw-day-chip]'); if (chip) chip.outerHTML = DE.dayChipHtml(newDay(), {prefix: 'rw', open: !!ctl.dayPick, today: seoulDateKey(Date.now()), busy: ctl.busy}); } });
     host.addEventListener('keydown', e => {
       if (!e.target.matches?.('[data-rw-field]')) return;
-      if (e.key === 'Enter' && !e.isComposing && (e.ctrlKey || e.metaKey || e.target.dataset.rwField === 'body')) { e.preventDefault(); void ctl.save(); }
+      if (windowSaveKey(e)) { e.preventDefault(); void ctl.save(); }
       else if (e.key === 'Escape' && ctl.editing?.id === 'new' && e.target.closest('[data-rw-form="new-day"]')) { e.preventDefault(); ctl.dayPick = false; ctl.focus = '[data-rw-day-chip]'; redraw(); }
       else if (e.key === 'Escape' && ctl.editing) { e.preventDefault(); ctl.cancel(); }
     });

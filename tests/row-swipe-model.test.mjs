@@ -129,7 +129,8 @@ test('⋯ 메뉴는 높이를 320px로 묶지 않고, 창보다 길 때만 아�
   assert.doesNotMatch(read('basket.js'), /placeAnchored\(rowMenuEl,trigger,\{maxWidth:220,maxHeight:320\}\)/);
   assert.doesNotMatch(read('basket-notes.js'), /placeAnchored\(el, trigger, \{maxWidth: 220, maxHeight: 320\}\)/);
   assert.match(read('anchored-popup.js'), /export function markScrollMore\(panel\)/);
-  assert.match(read('anchored-menu.js'), /down=below>=panel\.scrollHeight\|\|below>=above;/);
+  assert.match(read('anchored-popup.js'), /down=below>=height\|\|\(above<height&&below>=above\);/); // STD-C12: 위아래 자리는 공용 placeMenuBox
+  assert.match(read('anchored-menu.js'), /placeMenuBox\(panel,rect,/);
   assert.match(read('base-ui.css'), /\[data-scroll-below\]\{-webkit-mask-image:linear-gradient/);
 });
 test('S70-64b 고르기 막대: [✕](선택 끝내기)·[그만]·보이는 개수 글자 없음, [전체 선택] 켜고 끄기, 0개면 끝', () => {
