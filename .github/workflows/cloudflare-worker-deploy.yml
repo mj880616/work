@@ -342,6 +342,7 @@ jobs:
           }
 
           # BLOG ②-b: bokdoong.com/ answers the one static blog page (200, noindex); check the page marks, not a status for /post/<key> (that is the same file, 200).
+          # Pages 빌드가 저장소 파일 참조에 ?v=<해시 10자>를 붙이므로 blog.js 참조는 해시 유무 둘 다 받는다(해시 자리는 16진수 10자로 고정).
           check_blog_page() {
             local url="$1"
             local body=""
@@ -363,7 +364,7 @@ jobs:
               if [[ "$code" == "200" ]] \
                 && grep -qF '<title>블로그</title>' "$body" \
                 && grep -qF 'id="blMain"' "$body" \
-                && grep -qF '<script type="module" src="./blog.js"></script>' "$body" \
+                && grep -qE '<script type="module" src="\./blog\.js(\?v=[0-9a-f]{10})?"></script>' "$body" \
                 && ! grep -qF 'workonplus.com/work/app/' "$body"; then
                 rm -f "$body"
                 echo "OK  $url -> blog page"
