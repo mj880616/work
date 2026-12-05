@@ -954,6 +954,14 @@
 #appView #homeView .wdt-input::placeholder{ color:var(--kptu-muted); opacity:.7; }
 #appView #homeView .wdt-input:focus{ outline:none; }
 #appView #homeView .wdt-cell:focus-within{ box-shadow:inset 0 0 0 1px var(--kptu-primary-ink); } /* 쓰는 칸 = 얇은 강조 테두리(칸 모양 그대로) */
+/* WEEKLY-표칸직접고치기: 1. 요청사항 1)~3) 표 칸 = 눌러서 그 자리에서 고치는 글상자(세부 내용 표 칸과 같은 모양). 쓰는 칸 = 얇은 강조 테두리. */
+#appView #homeView .wce-input{ display:block; width:100%; min-height:0; box-sizing:border-box; border:0; border-radius:0; background:transparent; resize:none; padding:2px 0; font:inherit; font-size:var(--ds-text-row); font-weight:var(--ds-weight-regular); line-height:1.5; color:var(--kptu-ink); }
+#appView #homeView .wce-input::placeholder{ color:var(--kptu-muted); opacity:.7; }
+#appView #homeView .wce-input:focus{ outline:none; }
+#appView #homeView .wce-date{ display:block; width:100%; min-width:0; box-sizing:border-box; border:0; border-radius:0; background:transparent; padding:2px 0; font:inherit; font-size:var(--ds-text-row); color:var(--kptu-ink); }
+#appView #homeView .wce-date:focus{ outline:none; }
+#appView #homeView .wce-select{ display:block; width:100%; min-width:0; box-sizing:border-box; border:0; background:transparent; padding:2px 0; font:inherit; font-size:var(--ds-text-meta); color:var(--kptu-muted); }
+#appView #homeView :is(.journal-exec-table,.journal-hq-table,.journal-discuss-table) :is(td,th):has(:is(.wce-input,.wce-date,.wce-select):focus){ box-shadow:inset 0 0 0 1px var(--kptu-primary-ink); }
 #appView #homeView .wdt-foot{ display:flex; }
 
 /* NAV-조직사업합침(2026-11-28): [조직·사업] › [주간 보고](라우터 weekly)는 이 칸의 주간 쪽. 폰 틀은 앱 머리줄('조직·사업')과 큰 탭 줄이 위에 있어

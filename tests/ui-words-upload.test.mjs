@@ -33,7 +33,7 @@ test('파일 고르기 단추마다 클립 + 업로드', () => {
   assert.match(lib, /luMenuRow\('data-lu-area="add"','파일 업로드'\)/, '업무 자료 빈 곳 메뉴 [파일 업로드](메뉴 줄은 글자만)');
   assert.match(lib, /const LU_FOLDER_UPLOAD='폴더째 업로드';/, "업무 자료 폴더 고르기 줄 이름 '폴더째 업로드'(LIB-메뉴정리)");
   assert.equal((lib.match(/luMenuRow\('data-lu-(top|area)="folder-upload"',LU_FOLDER_UPLOAD\)/g) || []).length, 2, '업무 자료 [폴더째 업로드] 두 메뉴');
-  assert.match(read('app/weekly-discuss-table.js'), /putUploadLabel\(pick, '한글 파일 업로드'\)/, '주간보고 협의 줄 [한글 파일 업로드]');
+  assert.match(read('app/weekly-discuss-table.js'), /text:'한글 파일 업로드'/, '주간보고 협의 줄 ⋯ [한글 파일 업로드](메뉴 줄은 글자만)');
   assert.match(read('app/weekly-start-choice.js'), /putUploadLabel\(pick, START_TEXT\.pick\)/);
   assert.match(read('app/weekly-start-choice.js'), /pick: '파일 업로드'/, '주간보고 첫 화면 [파일 업로드]');
   assert.match(read('app/journal-hwpx.js'), /putUploadLabel\(button\('', 'hwpxFinalPick', 'row-act weekly-file-act'\), '업로드'\); finalPick\.setAttribute\('aria-label', '수정본 업로드'\)/, '주간 보고 아래 칸 내 수정본 줄 [📎 업로드](읽기 이름 수정본 업로드, 22:41 확정 시안)');
