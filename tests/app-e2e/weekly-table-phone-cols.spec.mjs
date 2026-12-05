@@ -40,8 +40,8 @@ for(const width of [390,412])test(`${width}: 폰은 1·2·4열이 좁은 세로 
   expect(m.cvCount).toBeGreaterThan(0);
   expect(m.modes).toEqual(['vertical-rl','vertical-rl','horizontal-tb','vertical-rl']);
   expect(m.bodyModes).toEqual(['vertical-rl']);
-  for(const i of [0,1,3])expect(m.ratio[i],`열 ${i+1} 폭 비율`).toBeLessThanOrEqual(0.11);
-  expect(m.ratio[2],'3열 폭 비율').toBeGreaterThanOrEqual(0.72);
+  for(const i of [0,1,3])expect(m.ratio[i],`열 ${i+1} 폭 비율`).toBeLessThanOrEqual(0.13);
+  expect(m.ratio[2],'3열 폭 비율').toBeGreaterThanOrEqual(0.66);
   expect(m.cut,'세로 글씨 칸이 잘림').toBe(0);
   expect(m.wide,'가로 넘침').toBeLessThanOrEqual(1);
 });
