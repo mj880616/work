@@ -7,7 +7,14 @@
 // Fanboy social list that browser ad blockers use), one failing block draws a short notice instead of blanking the
 // page, and the syntax stays at what older Samsung Internet (Chromium 7x) can parse: no ?. ?? or replaceChildren.
 // The blocks are drawn by app/sr-render.mjs, the same module the Web2 editor uses for its "as it will look" view.
-import {el, renderPage} from '../app/sr-render.mjs';
+// BUG-공유링크멈춤: the drawing module is loaded with import() inside start(), so a file that cannot be loaded gives the
+// failure notice at once (a failed static import leaves the page on "불러오는 중…" with no way to tell).
+function el(tag, cls, text) {
+  const node = document.createElement(tag);
+  if (cls) node.className = cls;
+  if (text != null) node.textContent = text;
+  return node;
+}
 
 const ENDPOINT = 'https://xmlkxfjeagycwttklxjw.supabase.co/functions/v1/share-page-read';
 const TOKEN = /^[0-9a-f]{64}$/;
@@ -66,6 +73,14 @@ function showHtml(html, title) {
   document.title = title ? `${title} · 공유 페이지` : '공유 페이지';
 }
 
+// 오래 걸려 끊긴 경우: 링크가 꺼진 것과 다르게 알린다. guard.js와 같은 글.
+export function renderFailed() {
+  const box = el('section', 'sr-closed');
+  box.append(el('h1', 'sr-title', '페이지를 불러오지 못했어요'),
+    el('p', '', '인터넷 연결을 확인하고 새로고침해 주세요. 계속 안 열리면 링크를 보낸 사람에게 다시 받아 주세요.'));
+  return [box];
+}
+export const READ_TIMEOUT_MS = 15000;
 export function renderClosed() {
   const box = el('section', 'sr-closed');
   box.append(el('h1', 'sr-title', '열 수 없는 링크예요'),
@@ -84,9 +99,12 @@ async function start() {
   const ask = askFor(location.hash, location.search);
   if (!ask) { show(renderClosed()); return; }
   let page, media = null;
+  const drawing = import('../app/sr-render.mjs').catch(() => null);
+  const abort = typeof AbortController === 'function' ? new AbortController() : null;
+  const timer = setTimeout(() => { if (abort) abort.abort(); }, READ_TIMEOUT_MS);
   try {
     const response = await fetch(ENDPOINT, {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(ask),
-      cache:'no-store', credentials:'omit', referrerPolicy:'no-referrer'});
+      cache:'no-store', credentials:'omit', referrerPolicy:'no-referrer', signal: abort ? abort.signal : undefined});
     const data = response.ok ? await response.json() : null;
     if (!data || !data.ok || !data.page || typeof data.page.title !== 'string') throw new Error('closed');
     if (data.page.kind === 'html') {
@@ -97,12 +115,17 @@ async function start() {
     if (!Array.isArray(data.page.blocks)) throw new Error('closed');
     page = data.page;
     media = data.media && typeof data.media === 'object' ? data.media : null;
-  } catch {
-    show(renderClosed());
+  } catch (error) {
+    // 오래 걸려 끊긴 경우만 '불러오지 못함', 그 밖의 실패는 지금처럼 같은 '열 수 없는 링크' 안내(상태를 구분해 알리지 않는다).
+    show(error && error.name === 'AbortError' ? renderFailed() : renderClosed());
     return;
+  } finally {
+    clearTimeout(timer);
   }
   // Drawing is outside the try above: a drawing problem is not a closed link (renderPage keeps each block apart).
-  show(renderPage(page, media), page.title);
+  const sr = await drawing;
+  if (!sr) { show(renderFailed()); return; }
+  show(sr.renderPage(page, media), page.title);
   // NOTE-게시 ②·③(설계 5절): 주인이 게시하며 올리지 못한 노트 사진은 자리만 남는다 — 그런 자리가 있으면 안내 한 줄.
   if (main.querySelector('.ed-photo.is-place')) main.appendChild(el('p', 'sr-photo-note', '사진은 이 링크에서 보이지 않아요.'));
 }
