@@ -1059,7 +1059,8 @@ export async function createDocEditor({host, value = null, onChange = null, labe
           if (!photos || (node.type !== N.image && node.type !== N.photo_row)) return [];
           const c = chosenPhoto();
           if (!c) return [];
-          return c.row ? [{key: 'apart', text: '따로 놓기', run: apartPhoto}] : [{key: 'join', text: '옆 사진과 나란히', run: joinPhoto, disabled: !canJoin(view.state)}];
+          const crop = photos.crop && c.node.attrs.src ? [{key: 'crop', text: '자르기', run: cropPhoto}] : [];
+          return crop.concat(c.row ? [{key: 'apart', text: '따로 놓기', run: apartPhoto}] : [{key: 'join', text: '옆 사진과 나란히', run: joinPhoto, disabled: !canJoin(view.state)}]);
         }},
       photoMove: photos ? {move: movePhoto, full: rowFull} : null,
       changed: () => { syncBox(); syncBlocksButton(); }, onPhone: () => syncBlocksButton()});
@@ -1792,6 +1793,36 @@ export async function createDocEditor({host, value = null, onChange = null, labe
     try { tr.setSelection(pm.NodeSelection.create(tr.doc, Math.max(0, at))); } catch { /* the plugin may unwrap the row */ }
     view.dispatch(tr.scrollIntoView());
     say('사진을 따로 놓았어요.');
+  }
+  // NOTE-사진자르기: 블록 메뉴 [자르기] → note-image-crop.js(창은 늦게 불러온다). 적용하면 잘린 새 사진을 노트의 기존 [사진] 길(photos.add)로 올리고,
+  // 본문의 그 사진 마디(src만)를 새 파일로 바꾼다 — 문서 한 번(↶ 한 번에 이전 모습). 크기·정렬·설명은 그대로, 원본 첨부는 남는다.
+  async function cropPhoto() {
+    const c = chosenPhoto(), src = c?.node.attrs.src;
+    if (!c || !src || !photos?.crop) return;
+    let applied = false;
+    try {
+      const {openImageCrop} = await import('./note-image-crop.js');
+      applied = await openImageCrop({
+        trigger: view.dom,
+        load: () => photos.url(src),
+        commit: async file => {
+          let made;
+          try { made = await photos.add(file); } catch (error) { return String(error?.message || '') || '사진을 올리지 못했어요. 잠시 뒤 다시 눌러 주세요.'; }
+          if (view.isDestroyed || !made?.src) return '사진을 올리지 못했어요. 잠시 뒤 다시 눌러 주세요.';
+          let at = -1;
+          const here = view.state.doc.nodeAt(c.pos);
+          if (here && here.type === N.image && here.attrs.src === src) at = c.pos;
+          else view.state.doc.descendants((n, p) => { if (at < 0 && n.type === N.image && n.attrs.src === src) at = p; return at < 0; });
+          if (at < 0) return '그 사진이 본문에서 없어져 자르기를 적용하지 못했어요.';
+          const node = view.state.doc.nodeAt(at);
+          const tr = view.state.tr.setNodeMarkup(at, null, {...node.attrs, src: made.src});
+          try { tr.setSelection(pm.NodeSelection.create(tr.doc, at)); } catch { /* 선택은 그대로 */ }
+          view.dispatch(tr);
+          return true;
+        },
+      });
+    } catch { showNote('자르기 창을 열지 못했어요. 다시 눌러 주세요.'); return; }
+    if (!view.isDestroyed) { view.focus(); if (applied) say('사진을 잘랐어요. 되돌리기(↶)로 이전 모습으로 돌아가요.'); }
   }
   // 사진 붙이기(노트 ②): the room one line of photos has (the editor's text width), for fitRowWidths.
   function rowRoom() {
