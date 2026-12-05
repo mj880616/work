@@ -263,7 +263,52 @@ if (DIAG) {
 // 11/28 NEWS-수집처늘리기: 1차 35곳·2차 17곳을 이 줄로 확인해 21곳을 카탈로그에 넣었다(결과 표는 docs/design/news-clipping.md 3.4절·PR #3285). 다 쓴 뒤 비웠다.
 // 12/04 READ-큐레이션: 1차 75곳·2차 58곳을 이 줄로 확인해 42곳을 카탈로그에 넣었다(결과 표는 PR 본문). 다 쓴 뒤 비웠다.
 //   줄마다 d30·d3 = 최근 30일·3일 글 수(날짜를 읽은 글만), full = 피드 안 본문 200자 넘는 글 수, hosts = 글 링크 호스트.
-const CANDIDATE_FEEDS = [];
+const CANDIDATE_FEEDS = [
+  // 12/05 READ-한국어매체(임시, 점검용 — 확인 뒤 비움)
+  "https://www.vogue.co.kr/feed/",
+  "https://www.wkorea.com/feed/",
+  "https://www.esquirekorea.co.kr/feed/",
+  "https://www.maisonkorea.com/feed/",
+  "https://www.harpersbazaar.co.kr/feed/",
+  "https://www.elle.co.kr/feed/",
+  "https://www.cosmopolitan.co.kr/feed/",
+  "https://www.allurekorea.com/feed/",
+  "https://www.noblesse.com/feed/",
+  "https://www.arenakorea.com/feed/",
+  "https://www.livingsense.co.kr/feed",
+  "https://www.designhouse.co.kr/feed",
+  "https://www.foodnews.co.kr/rss/allArticle.xml",
+  "https://www.thinkfood.co.kr/rss/allArticle.xml",
+  "https://www.outdoornews.co.kr/rss/allArticle.xml",
+  "https://www.hani.co.kr/rss/lifestyle/",
+  "https://www.khan.co.kr/rss/rssdata/life_news.xml",
+  "https://www.hankyung.com/feed/life",
+  "https://www.mk.co.kr/rss/30000023/",
+  "https://www.hani.co.kr/rss/culture/",
+  "https://www.cine21.com/rss/",
+  "https://www.weiv.co.kr/feed",
+  "https://www.rhythmer.net/feed",
+  "https://www.monthlyart.com/feed",
+  "https://www.artinsight.co.kr/rss/allArticle.xml",
+  "https://www.mhns.co.kr/rss/allArticle.xml",
+  "https://www.bookjournalism.com/feed",
+  "https://www.readersnews.com/rss/allArticle.xml",
+  "https://webzine.munjang.or.kr/feed",
+  "https://webzine.changbi.com/feed",
+  "https://seoulalien.substack.com/feed",
+  "https://www.yna.co.kr/rss/culture.xml",
+  "https://www.munhwa.com/rss/culture.xml",
+  "https://www.seoul.co.kr/xml/rss/rss_culture.xml",
+  "https://rss.donga.com/culture.xml",
+  "https://rss.joins.com/joins_culture_list.xml",
+  "https://www.minjok.or.kr/feed",
+  "https://www.kistory.or.kr/feed",
+  "https://www.koreanhistory.or.kr/feed",
+  "https://h21.hani.co.kr/rss/",
+  "https://www.klsi.org/feed",
+  "https://www.ohmynews.com/rss/ohmynews.xml",
+  "https://www.sisain.co.kr/rss/allArticle.xml",
+];
 async function checkCandidate(list) {
   const host = new URL(list).host;
   const base = { doFetch: fetch, sleep, log: quiet, userAgent: N.USER_AGENT, robotsAgent: N.ROBOTS_AGENT, gapMs: N.GAP_MS, now: Date.now };
