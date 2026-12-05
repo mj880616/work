@@ -121,9 +121,10 @@ test('사업요약표 미리보기: 같은 한 곳으로 거른 보고만 표·�
   assert.deepEqual(untagged, []);
 });
 
-test('사업요약표 미리보기: 칸을 누르면 글 칸, Ctrl+Enter 저장, 서버 저장, AI 호출 없음, 보고 없는 줄도 쓰기 (정적 확인)', () => {
+test('사업요약표 미리보기: 칸을 누르면 글 칸, Enter 저장, 서버 저장, AI 호출 없음, 보고 없는 줄도 쓰기 (정적 확인)', () => {
   const src = read('weekly-summary-table.js');
-  assert.match(src, /e\.ctrlKey\|\|e\.metaKey/);
+  assert.match(src, /e\.shiftKey\)return/);
+  assert.match(src, /e\.key==='Enter'/);
   assert.ok(!/changeWeekOwner|changeWeekSummaryText/.test(src), '옛 주 임시저장 칸 쓰기 길 없음(RECORD-한줄 B-5)');
   assert.match(src, /saveNowEdit\(ed,field,ref\)/);
   assert.match(src, /fullTable\(placed\.areas/);
