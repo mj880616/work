@@ -34,7 +34,8 @@ const ICON = Object.freeze({
   meetings: 'M4 7h16v12H4zM9 7V5h6v2M4 12h16M11 12v2h2v-2',
   weekly: 'M5 5h14v16H5zM8 3v4m8-4v4M5 10h14M8 14h8M8 17h5',
   calls: 'M5 4h4l2 5-3 2a11 11 0 0 0 5 5l2-3 5 2v4a2 2 0 0 1-2 2A17 17 0 0 1 3 6a2 2 0 0 1 2-2z',
-  telegram: 'M21 4 3 11l6 2 2 6 3-4 5 4z'
+  telegram: 'M21 4 3 11l6 2 2 6 3-4 5 4z',
+  blog: 'M5 4h14v16H5zM8 8h8M8 12h8M8 16h5'
 });
 // short: 좁은 폭에서 한 줄에 안 들어갈 때만 쓰는 짧은 이름(FILES-머리한줄 — 읽기 이름은 늘 긴 이름, menu-sub-tabs.js가 폭을 재어 고른다).
 // wordSlot: 이름을 word(이름, 자리)로 그리는 줄(사람이 고친 이름 칸이 있는 줄 — [조직·사업]의 '조직 관리#tab'·'사업 관리#tab', custom-words-model.mjs).
@@ -77,7 +78,10 @@ export const ITEMS = Object.freeze([
 // 내 프로필 화면 안 묶음 '소식'의 줄로 옮긴 화면(NAV-파일·읽기합침 D → NAV-프로필안수집). 서버 허용 표의 키가 있는 사람에게만 줄이 있다(데이터는 서버가 같은 표로 거절).
 export const PROFILE_VIEWS = Object.freeze([
   Object.freeze({view: 'calls', label: '통화', icon: ICON.calls, feature: 'calls'}),
-  Object.freeze({view: 'telegram', label: '텔레그램 소식', icon: ICON.telegram, feature: 'telegram'})
+  Object.freeze({view: 'telegram', label: '텔레그램 소식', icon: ICON.telegram, feature: 'telegram'}),
+  // BLOG ③(docs/design/blog.md 2-1절): [블로그]는 운영자 기능 키 blog인 계정에만 있다. 처음 입구는 내 프로필 안 묶음 '블로그'의 줄(profile-settings.js).
+  // 메뉴 칸(하단바·왼쪽 메뉴)으로 올리는 일은 메뉴 편집·처음 모양(index.html)과 맞물려 후속이다.
+  Object.freeze({view: 'blog', label: '블로그', icon: ICON.blog, feature: 'blog'})
 ]);
 export const MENU_ICON = 'M4 6h16M4 12h16M4 18h16';
 export const FIXED_ID = 'home';

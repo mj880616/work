@@ -396,11 +396,13 @@ test('NAV-파일·읽기합침: 하위 줄·누르면 여는 화면·내 프로�
   assert.equal(viewLabel('library'), '업무 자료'); assert.equal(viewLabel('reading'), '저장한 글'); assert.equal(viewLabel('outside'), '읽을 거리');
   assert.equal(viewLabel('calls'), '통화'); assert.equal(viewLabel('telegram'), '텔레그램 소식'); assert.equal(viewLabel('files'), '파일');
   assert.ok(iconOfView('calls') && iconOfView('telegram') && iconOfView('library'));
-  assert.deepEqual(PROFILE_VIEWS.map(v => [v.view, v.feature]), [['calls', 'calls'], ['telegram', 'telegram']]);
+  assert.deepEqual(PROFILE_VIEWS.map(v => [v.view, v.feature]), [['calls', 'calls'], ['telegram', 'telegram'], ['blog', 'blog']]);
   assert.deepEqual(profileViews(null), [], '서버 답 전에는 내 프로필 소식 줄이 없다');
   assert.deepEqual(profileViews([]), []);
   assert.deepEqual(profileViews(['telegram']).map(v => v.view), ['telegram']);
   assert.deepEqual(profileViews(['calls', 'telegram', 'outside']).map(v => v.view), ['calls', 'telegram']);
+  assert.deepEqual(profileViews(['blog']).map(v => v.view), ['blog'], 'BLOG ③: 블로그 줄은 blog 키가 있을 때만');
+  assert.equal(viewLabel('blog'), '블로그');
 });
 
 // MULTI-하단바기본노트: 메뉴를 한 번도 바꾸지 않은 사람은 index.html의 처음 모양을 그대로 본다(menu-layout.js·topbar-actions.js가 다시 그리지 않음).

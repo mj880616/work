@@ -1,0 +1,172 @@
+// BLOG ③(docs/design/blog.md 2·9절): 앱 안 [블로그] — 내 프로필 › 블로그 → 켜기 → 게시판 만들기 → 노트 ⋯ [블로그에 게시] → 글 목록·미리보기(공개 주소) →
+// [공개 끄기] → 새로 고침 뒤에도 서버 상태 그대로. 운영자 기능 blog가 없는 이용자에게는 줄·메뉴 칸이 없다. 서버는 page.route 메모리 표로 흉내 낸다
+// (표 정책·공개 읽기 처리 코드는 tests/security/blog-*.test.mjs, 서버 길 순서는 tests/blog-store.test.mjs). 값은 모두 합성.
+import { test, expect } from '@playwright/test';
+import { appOrigin } from './helpers/test-origin.mjs';
+import { serveBuiltShell } from './helpers/built-shell.mjs';
+import { signInWithSession } from './helpers/session-login.mjs';
+import { chooseBasketKind } from './helpers/basket-kind.mjs';
+import { answerAsk } from './helpers/small-notice.mjs';
+
+const origin = appOrigin, SB = 'https://xmlkxfjeagycwttklxjw.supabase.co';
+const N1 = '81000000-0000-4000-8000-000000000001';
+const user = { id: 'bg-user', email: 'bg@example.org' }, workspace = { id: 'bg-ws', name: 'QA', slug: 'qa' };
+
+function blogServer({ features }) {
+  const s = { features, blogs: [], boards: [], posts: [], pages: [], seq: 0, mediaCalls: [] };
+  const hex = () => (++s.seq).toString(16).padStart(10, '0');
+  const uuid = () => `82000000-0000-4000-8000-${String(++s.seq).padStart(12, '0')}`;
+  const note = { id: N1, workspace_id: workspace.id, kind: 'note', title: '오늘 쓴 글', raw_text: '본문 한 줄', occurred_at: '2026-12-05T01:00:00Z', created_at: '2026-12-05T01:00:00Z',
+    updated_at: '2026-12-05T01:00:00Z', archived_at: null, deleted_at: null, ai_export_allowed: true, attachments: [], metadata: {},
+    doc: { v: 'ed1', doc: { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: '본문 한 줄' }] }] } } };
+  const eq = (u, k) => (u.searchParams.get(k) || '').replace(/^eq\./, '');
+  const table = name => ({ app_blogs: s.blogs, app_blog_boards: s.boards, app_blog_posts: s.posts, app_share_pages: s.pages })[name];
+  s.install = async page => {
+    await serveBuiltShell(page, origin);
+    await page.route(SB + '/**', route => {
+      const req = route.request(), url = new URL(req.url()), path = url.pathname, m = req.method();
+      const json = (v, status = 200) => route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(v) });
+      if (path === '/auth/v1/token') return json({ access_token: 'qa', refresh_token: 'qa-refresh', expires_in: 86400, expires_at: Math.floor(Date.now() / 1000) + 86400, user });
+      if (path === '/auth/v1/user') return json(user);
+      if (path === '/rest/v1/app_workspace_members') return json([{ workspace_id: workspace.id, user_id: user.id, role: 'owner' }]);
+      if (path === '/rest/v1/app_workspaces') return json([workspace]);
+      if (path === '/rest/v1/app_profiles') return json([{ user_id: user.id, display_name: 'QA', notify_prefs: null }]);
+      if (path === '/rest/v1/rpc/app_my_features') return json(s.features);
+      if (path === '/rest/v1/app_notes') return m === 'GET' ? json([structuredClone(note)]) : json({}, 500);
+      if (path === '/rest/v1/app_note_folders' || path === '/rest/v1/app_note_share_pages') return json([]);
+      if (path === '/rest/v1/rpc/app_lock_read') return json({ has_pin: false, features: [], relock: '5m', left: 5, blocked_until: null });
+      if (path === '/rest/v1/rpc/app_lock_note_folders') return json({ folders: [], covered: [], top_names: [] });
+      if (path === '/functions/v1/share-page-media') return json({ ok: true, removed: 0, failed: 0 });
+      const name = path.replace('/rest/v1/', ''), rows = table(name);
+      if (rows) {
+        s[name + 'Calls'] = [...(s[name + 'Calls'] || []), m];
+        const body = req.postDataJSON?.() ?? null;
+        if (name !== 'app_share_pages') expect(s.features).toContain('blog'); // 서버 정책 흉내: blog 허용 없는 계정은 이 표에 닿지 못한다
+        const hit = rows.filter(r => ['id', 'workspace_id', 'note_id', 'blog_id'].every(k => !url.searchParams.has(k) || eq(url, k) === String(r[k]) || url.searchParams.get(k).startsWith('in.')));
+        const hitIn = url.searchParams.get('id')?.startsWith('in.(') ? rows.filter(r => url.searchParams.get('id').slice(4, -1).split(',').includes(r.id)) : hit;
+        if (m === 'GET') return json(hitIn.map(r => ({ ...r })));
+        if (m === 'POST') {
+          const row = { id: uuid(), ...body };
+          if (name === 'app_blog_boards' || name === 'app_blog_posts') row.public_key = hex();
+          if (name === 'app_blog_posts') { row.published_at = '2026-12-05T10:00:00Z'; row.republished_at = null; }
+          rows.push(row);
+          return json([{ ...row }], 201);
+        }
+        if (m === 'PATCH') { for (const r of hit) Object.assign(r, body); return json(hit.map(r => ({ ...r }))); }
+        if (m === 'DELETE') { for (const r of hit) rows.splice(rows.indexOf(r), 1); return route.fulfill({ status: 204, body: '' }); }
+      }
+      return json(path.startsWith('/functions/') ? { connected: false, enabled: false, tasks: [], events: [], calendars: [] } : []);
+    });
+  };
+  return s;
+}
+async function boot(page, server) {
+  await server.install(page);
+  await page.goto(origin + '/app/login/?return=' + encodeURIComponent(origin + '/app/?view=calendar'));
+  await signInWithSession(page, user.email);
+  await expect(page.locator('#appView')).toHaveClass(/kptu-ui-ready/);
+}
+const go = (page, view) => page.evaluate(v => window.KPTURouter.go(v, { source: 'delegated' }), view);
+const noOverflow = page => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1);
+async function openNoteMenu(page) {
+  await go(page, 'basket');
+  await chooseBasketKind(page, 'note');
+  await page.locator('[data-note-view="list"]').click();
+  await expect(page.locator('#noteRows [data-note-row]')).toHaveCount(1);
+  await page.locator(`#noteRows [data-note-row-more="${N1}"]`).click();
+  await expect(page.locator('#noteDocMenu')).toBeVisible();
+  return page.locator('#noteDocMenu');
+}
+
+for (const width of [412, 1280]) test(`운영자: 블로그 켜기 → 게시판 → 노트에서 올리기 → 글 목록·주소 → 공개 끄기 → 새로 고침 뒤 그대로 (${width}px)`, async ({ page }) => {
+  const server = blogServer({ features: ['blog'] });
+  await page.setViewportSize({ width, height: 860 });
+  const errors = []; page.on('pageerror', e => errors.push(e.message));
+  await boot(page, server);
+
+  // 내 프로필 › 블로그 줄 → 꺼진 화면 → 켜기
+  await go(page, 'profile');
+  await expect(page.locator('#psRoot .sl-group-title', { hasText: '블로그' })).toBeVisible();
+  await page.locator('[data-ps-goto="blog"]').click();
+  const view = page.locator('#blogView');
+  await expect(view).toBeVisible();
+  await expect(view).toContainText('블로그가 꺼져 있어요');
+  await view.locator('[data-bg-title]').fill('내 글 모음');
+  await view.locator('[data-bg-enable]').click();
+  await expect(view.locator('.bg-top .bg-name')).toHaveText('내 글 모음');
+  expect(server.blogs).toMatchObject([{ title: '내 글 모음', enabled: true, workspace_id: workspace.id }]);
+
+  // 게시판 만들기(작은 입력창)
+  await view.locator('[data-bg-add-board]').click();
+  await page.locator('.kptu-ask input, .kptu-ask textarea').first().fill('일기');
+  await answerAsk(page, true);
+  await expect(view.locator('.bg-row .bg-name')).toHaveText(['일기']);
+  expect(server.boards.map(b => b.name)).toEqual(['일기']);
+
+  // 노트 ⋯ → [블로그에 게시] → 게시판 선택 → 올리기
+  await go(page, 'basket');
+  const menu = await openNoteMenu(page);
+  await expect(menu.locator('[data-note-blog-make]')).toHaveText('블로그에 게시');
+  await expect(menu.locator('[data-note-blog-again],[data-note-blog-off]')).toHaveCount(0);
+  await menu.locator('[data-note-blog-make]').click();
+  const modal = page.locator('#blogPublishModal');
+  await expect(modal).toBeVisible();
+  await expect(modal.locator('input[name="bgBoard"]:checked + span')).toHaveText('일기');
+  await modal.locator('[data-sfm-ok]').click();
+  await expect.poll(() => server.posts.length).toBe(1);
+  expect(Object.keys(server.posts[0]).filter(k => !['id', 'public_key', 'published_at', 'republished_at'].includes(k)).sort()).toEqual(['board_id', 'note_id', 'page_id', 'workspace_id']);
+  expect(server.pages).toMatchObject([{ title: '오늘 쓴 글', status: 'published' }]);
+  expect(JSON.stringify(server.pages[0].blocks)).toContain('본문 한 줄');
+  expect(JSON.stringify(server.pages[0].blocks)).not.toContain('drive:');
+
+  // 올린 뒤 ⋯: [다시 게시]·[공개 끄기]
+  await page.keyboard.press('Escape');
+  await page.locator(`#noteRows [data-note-row-more="${N1}"]`).click();
+  await expect(page.locator('#noteDocMenu [data-note-blog-again]')).toHaveText('다시 게시');
+  await expect(page.locator('#noteDocMenu [data-note-blog-off]')).toHaveText('공개 끄기');
+  await page.keyboard.press('Escape');
+
+  // 블로그 화면: 게시판 목록(글 1) → 글 목록 → 글 미리보기(공개 주소)
+  await go(page, 'blog');
+  await expect(view.locator('.bg-row').first()).toContainText('일기');
+  await expect(view.locator('.bg-row .bg-m').first()).toHaveText('1');
+  await view.locator('[data-bg-board]').first().click();
+  await expect(view.locator('.bg-h')).toHaveText('일기');
+  await expect(view.locator('[data-bg-post]')).toContainText('오늘 쓴 글');
+  await view.locator('[data-bg-post]').click();
+  await expect(view.locator('.bg-link')).toHaveText(`https://bokdoong.com/post/${server.posts[0].public_key}`);
+  expect(await noOverflow(page)).toBe(true);
+
+  // 새로 고침 뒤에도 그대로(서버 저장)
+  await page.reload();
+  await expect(page.locator('#appView')).toHaveClass(/kptu-ui-ready/);
+  await go(page, 'blog');
+  await expect(page.locator('#blogView .bg-row .bg-m').first()).toHaveText('1');
+
+  // 공개 끄기 → 짝 줄·페이지 삭제, 게시판은 남음
+  await page.locator('#blogView [data-bg-board]').first().click();
+  await page.locator('#blogView [data-bg-post]').click();
+  await page.locator('#blogView [data-bg-off]').click();
+  await answerAsk(page, true);
+  await expect.poll(() => server.posts.length).toBe(0);
+  await expect.poll(() => server.pages.length).toBe(0);
+  expect(server.boards).toHaveLength(1);
+  await expect(page.locator('#blogView .bg-row .bg-m').first()).toHaveText('0');
+  expect(await noOverflow(page)).toBe(true);
+  expect(errors).toEqual([]);
+});
+
+test('이용자(blog 기능 없음): 내 프로필에 블로그 줄이 없고 노트 ⋯에 블로그 칸이 없으며 블로그 표를 읽지 않는다', async ({ page }) => {
+  const server = blogServer({ features: [] });
+  await page.setViewportSize({ width: 412, height: 860 });
+  await boot(page, server);
+  await go(page, 'profile');
+  await expect(page.locator('#psRoot')).toBeVisible();
+  await expect(page.locator('[data-ps-goto="blog"]')).toHaveCount(0);
+  const menu = await openNoteMenu(page);
+  await expect(menu.locator('[data-note-blog-make],[data-note-blog-again],[data-note-blog-off]')).toHaveCount(0);
+  await go(page, 'blog');
+  await expect(page.locator('#blogView')).toContainText('쓸 수 없는 기능');
+  expect(server.app_blogsCalls || []).toEqual([]);
+  expect(server.app_blog_postsCalls || []).toEqual([]);
+});

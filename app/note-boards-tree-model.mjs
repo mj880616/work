@@ -190,3 +190,18 @@ export function boardErrorText(e) {
   if (/app_note_boards_name_check|app_note_board_folders_name_check|23514/.test(m)) return '이름을 확인해 주세요(보드 20자·폴더 40자까지).';
   return '저장하지 못했어요. 잠시 뒤 다시 해 주세요.';
 }
+
+// 끌어 순서 바꾸기: items(같은 폴더 안 형제, 순서대로) 가운데 id를 overId 앞(after=false)·뒤(after=true)로. 바뀐 순서 값만 [{id, sort_order}]로.
+// 앞뒤 사이가 비어 있으면 가운데 값 하나만, 사이가 없으면(1 이하) 형제 전체를 1024 간격으로 다시 매긴다.
+export function placeAmong(items, id, overId, after = false) {
+  const rest = [...items].sort(bySort).filter(x => x.id !== id);
+  const at = rest.findIndex(x => x.id === overId);
+  if (at < 0) return [];
+  const index = at + (after ? 1 : 0);
+  const prev = rest[index - 1], next = rest[index];
+  const lo = prev ? num(prev.sort_order) : 0, hi = next ? num(next.sort_order) : null;
+  const value = hi === null ? lo + STEP : Math.floor((lo + hi) / 2);
+  if (hi === null || (value > lo && value < hi)) return [{id, sort_order: value}];
+  const order = [...rest.slice(0, index), {id}, ...rest.slice(index)];
+  return order.map((x, i) => ({id: x.id, sort_order: (i + 1) * STEP})).filter(x => x.id === id || num(rest.find(r => r.id === x.id)?.sort_order) !== x.sort_order);
+}

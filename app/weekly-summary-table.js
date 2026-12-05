@@ -58,8 +58,8 @@ function ensureBox(el){
   // 기억한 접힘은 서버 화면 기억(view_prefs)이 늦게 오면 그때 다시 맞춘다(손으로 고른 것이 없을 때만 바뀜). 펼쳐지면 그때 그린다.
   if(!compact)window.addEventListener('kptu:view-prefs-ready',()=>{if(!state||state.none)return;applyFold(state.from);if(isOpen()&&(state.dirty||!state.view)&&state.seen){state.dirty=false;void paint()}});
   // 사업영역·세부 과제가 다른 화면(주간 보고·사업영역 관리 창)에서 더해지거나 바뀌면(공용 목록 kptu:project-catalog-updated) 사업 보고 칸의 줄도 같은 목록으로 다시 맞춘다.
-  // 큰 칸은 연결할 곳 목록을 스스로 읽으므로(홈 작은 상자는 화면이 읽은 나무를 받음 — mount가 맞춤) 기억해 둔 목록을 버리고 다시 읽는다. 접혀 있거나 쓰는 중이면 다음에 펼칠 때·붙일 때 읽는다.
-  if(!compact)window.addEventListener('kptu:project-catalog-updated',()=>{if(!state||state.none||!state.view||state.tree)return;state.freshPlaces=true;state.dirty=true;if(state.editing||!box?.isConnected||!isOpen()){state.stale=true;return}state.dirty=false;void paint()});
+  // 큰 칸은 줄 목록(사업영역 나무)을 공용 목록에서 스스로 읽으므로(홈·업무일지 작은 상자는 화면이 읽은 나무를 받음 — mount가 맞춤) 다시 읽는다. 접혀 있거나 쓰는 중이면 다음에 펼칠 때·붙일 때 읽고, 그리는 중이면 끝난 뒤 한 번 더 읽는다.
+  if(!compact)window.addEventListener('kptu:project-catalog-updated',()=>{if(!state||state.none||state.tree)return;state.dirty=true;state.again=true;if(state.editing||!box?.isConnected||!isOpen()){state.stale=true;return}if(!state.view)return;state.dirty=false;state.again=false;void paint()}); // 아직 그리는 중이면(view 없음) 끝난 뒤 한 번 더 읽는다(paint 끝)
   // 큰 칸(사업 보고)의 안은 mount가 사업영역 수를 보고 그린다(drawNone 또는 drawPaper) — 여기서 표 모양을 미리 그리지 않는다(BIZ-빈표잠깐보임다시).
   if(compact)box.innerHTML='<div class="biz-paper biz-week-paper biz-paper-compact" data-bp-paper>'+skeletonHtml()+'</div><p class="status biz-week-status" data-bp-status role="status" aria-live="polite"></p>';
   box.addEventListener('click',onClick);
@@ -98,7 +98,7 @@ function drawNone(){
 function drawPaper(){
   if(box.dataset.bpBody==='paper')return;
   box.querySelector('[data-bw-body]').innerHTML=weekBodyHtml(JOURNAL_FOOT);box.dataset.bpBody='paper';delete box.dataset.bpReady;
-  if(state){if(state.none)state.freshPlaces=true;state.none=false;state.view=null;state.dirty=true} // 안내 → 표: 막 만든 사업영역이 표에 오게 연결할 곳 기억을 한 번 새로 읽는다
+  if(state){state.none=false;state.view=null;state.dirty=true} // 안내 → 표: 막 만든 사업영역이 표에 오도록 줄 목록을 다시 읽는다
 }
 function say(text){const el=$in('[data-bp-status]');if(el)el.textContent=text||''}
 
@@ -166,9 +166,15 @@ async function paint(){
   try{
     const [{placeRecords},{meetingLine},sheet,kinds,store]=await Promise.all([import('./journal-weekly.js'),import('./journal-data.js'),import('./report-places-sheet.js'),import('./journal-meeting-kinds.js'),import('./weekly-draft-store.js')]);
     const kit=await nowKit();
-    if(state.freshPlaces){state.freshPlaces=false;sheet.forgetReportPlaces()}
-    // 사업 나무: 화면이 이미 읽은 나무를 넘겨주면 그것(홈 — 따로 읽지 않음), 아니면 사업 보고의 연결할 곳 읽기.
-    const places=state.tree?{projects:state.treeSeen||null}:await sheet.loadReportPlaces().catch(()=>null);
+    // 줄 목록(사업영역 나무)이 준비되기 전에는 표 구조를 그리지 않는다 — 없이 그리면 사업영역·세부 과제 칸이 어긋난 옛 모양이 먼저 보이고(주간 보고),
+    // 못 읽은 채 고정된다(사업 탭). 화면이 이미 읽은 나무를 넘겨주면 그것(홈·업무일지 — 따로 읽지 않음, 아직 없으면 표 모양 자리를 두고 오면 다시 그림),
+    // 아니면 공용 목록에서 바로 읽는다(기억해 둔 목록 없음).
+    state.again=false;
+    const tree=state.tree?state.treeSeen:await sheet.loadReportTree().catch(()=>false);
+    if(!state||run!==state.run)return;
+    if(tree===false){state.view=null;state.dirty=true;state.done={run,from,now:'error'};paper.innerHTML=`<p class="journal-muted">${esc(word('사업영역 목록을 불러오지 못했어요.'))}</p>`;box.dataset.bpReady='';return}
+    if(!tree){state.view=null;state.dirty=true;return}
+    const places={projects:tree};
     // 늘 빼는 회의 종류·'빼기' 단어(내 프로필 목록, 못 읽으면 아무것도 빼지 않음 — reportsMeeting). 주간 정리와 같은 한 곳.
     const read=await kinds.readKinds().catch(()=>({status:'unknown'}));
     const hidden=read?.status==='ok'?read.list:null;
@@ -202,6 +208,7 @@ async function paint(){
     state.draft=draft;state.editable=editable;state.store=store;state.now=now;state.kit=kit;
     state.done={run,from,now:fresh?nowStatus:''}; // 한글 파일(fileRows)이 '그 주를 다 그렸나'를 본다
     renderPaper();say(note);
+    if(state.again){state.again=false;state.dirty=false;void paint()} // 그리는 동안 목록이 바뀌었으면(신호) 한 번 더 읽는다
   }catch(err){if(state&&run===state.run){state.done={run,from,now:'error'};paper.innerHTML=`<p class="journal-muted">${esc(err?.message||'미리보기를 만들지 못했어요.')}</p>`;box.dataset.bpReady=''}}
 }
 function renderPaper(){
@@ -364,19 +371,28 @@ function toggleRecs(space){
 }
 const findRec=key=>{for(const list of state?.now?.recs?.values?.()||[])for(const r of list)if(r.key===key)return r;return null};
 const recLineHtml=(NM,r)=>`<p class="biz-rec-line">${esc(NM.recordLine(r))}${r.full&&r.full.replace(/\s+/g,' ').trim()!==r.text?` <button type="button" class="row-act" data-bp-raw="${esc(r.key)}" aria-label="${esc(`원문 보기: ${r.text}`)}">원문</button>`:''}</p>`;
-function recsHtml(ref,items,records){
-  const {NM,chev}=state.kit,recs=state.now.recs.get(ref.space)||[],n=items.length+recs.length;
-  if(!n)return '';
+// 이번 주 기록 보이는 방식은 순수 함수 한 곳(business-now-model.mjs recsMode): 진행 칸 글이 비면 칸에 바로 펼침(읽기만 — 기록을 진행 글로 복사하지 않음), 글이 있으면 접힘.
+const recCount=(ref,items)=>items.length+(state.now.recs.get(ref.space)||[]).length;
+const recLinesHtml=(NM,ref,items,records)=>`${factsHtml(items,records)}${(state.now.recs.get(ref.space)||[]).map(r=>recLineHtml(NM,r)).join('')}`;
+// 칸에 바로 펼쳐 보일 기록 목록(글이 비었고 기록이 있을 때만, 아니면 '').
+function inlineRecsHtml(ref,items,records,body){
+  const {NM}=state.kit;
+  return NM.recsMode(body,recCount(ref,items))==='inline'?`<div class="biz-rec-list" data-bp-rec-inline>${recLinesHtml(NM,ref,items,records)}</div>`:'';
+}
+function recsHtml(ref,items,records,body=''){
+  const {NM,chev}=state.kit,n=recCount(ref,items);
+  if(NM.recsMode(body,n)!=='fold')return '';
   const open=!!state.openRecs?.has(ref.space);
   const btn=`<button type="button" class="row-act biz-rec-n" data-bp-recs="${esc(ref.space)}" aria-expanded="${open}" aria-label="${esc(`${ref.area} ${ref.task} 이번 주 기록 ${n}`)}">이번 주 기록 ${n} ${chev(open)}</button>`;
-  return open?`${btn}<div class="biz-rec-list" data-bp-rec-list>${factsHtml(items,records)}${recs.map(r=>recLineHtml(NM,r)).join('')}</div>`:btn;
+  return open?`${btn}<div class="biz-rec-list" data-bp-rec-list>${recLinesHtml(NM,ref,items,records)}</div>`:btn;
 }
 function nowProgressCell(ref,row,items,records){
   const {NM}=state.kit,ed=state.editing,v=NM.nowView(state.now.rows,ref.space,state.from);
   if(ed&&ed.kind==='progress'&&ed.row===row)return editBox('progress',v.body,`${ref.area} ${ref.task} 지금 상황`,NM.NOW_BODY_MAX);
   const lines=v.body?v.body.split('\n'):[];
-  const body=lines.length?lines.map(l=>`<p class="biz-hand-line">${esc(l)}</p>`).join(''):'<span class="biz-now-empty">—</span>';
-  const recs=recsHtml(ref,items,records);
+  const inline=inlineRecsHtml(ref,items,records,v.body);
+  const body=lines.length?lines.map(l=>`<p class="biz-hand-line">${esc(l)}</p>`).join(''):(inline||'<span class="biz-now-empty">—</span>');
+  const recs=recsHtml(ref,items,records,v.body);
   return `${body}${recs?`<div class="biz-now-foot">${recs}</div>`:''}`;
 }
 function nowOwnerCell(ref,row){
@@ -516,9 +532,9 @@ function groupedHtml(placed,records){
       else{
         const lineHtml=l=>`<p class="biz-hand-line">${esc(l)}</p>`;
         const recN=(ref,items)=>items.length+(state.now.recs.get(ref.space)||[]).length;
-        const ownBody=parts.own.lines.map(lineHtml).join(''),ownRecs=recsHtml(ownRef,own.items||[],records);
-        const subHtml=subs.map((x,j)=>{const ls=parts.subs[j].lines;if(!ls.length&&!recN(x.ref,x.row.items||[]))return '';return `<p class="biz-sub-head">◦ ${esc(x.ref.task)}</p>${ls.map(lineHtml).join('')}${recsHtml(x.ref,x.row.items||[],records)}`}).join('');
-        cell=`${ownBody}${subHtml}${ownBody||subHtml?'':'<span class="biz-now-empty">—</span>'}${ownRecs?`<div class="biz-now-foot">${ownRecs}</div>`:''}`;
+        const ownBody=parts.own.lines.map(lineHtml).join(''),subOnly=parts.subs.some((x,j)=>x.lines.length||recN(subs[j].ref,subs[j].row.items||[])),ownBodyText=parts.own.lines.join('\n'),ownGate=subOnly?ownBodyText||'-':ownBodyText,ownInline=inlineRecsHtml(ownRef,own.items||[],records,ownGate),ownRecs=recsHtml(ownRef,own.items||[],records,ownGate);
+        const subHtml=subs.map((x,j)=>{const ls=parts.subs[j].lines;if(!ls.length&&!recN(x.ref,x.row.items||[]))return '';return `<p class="biz-sub-head">◦ ${esc(x.ref.task)}</p>${ls.length?ls.map(lineHtml).join(''):inlineRecsHtml(x.ref,x.row.items||[],records,'')}${recsHtml(x.ref,x.row.items||[],records,ls.join('\n'))}`}).join('');
+        cell=`${ownBody||ownInline}${subHtml}${ownBody||subHtml||ownInline?'':'<span class="biz-now-empty">—</span>'}${ownRecs?`<div class="biz-now-foot">${ownRecs}</div>`:''}`;
       }
       rows.push(`<tr data-bp-area="${esc(area.name)}">${i===0?`<th scope="rowgroup" class="biz-cv" rowspan="${list.length}">${esc(k)}</th>`:''}<td class="biz-cv">${k===area.name&&list.length===1?'':esc(area.name)}${intoPickHtml(area,placed)}</td><td data-bp-box="progress"${cellAttrs('progress',ownAt,`${area.name} 진행 상황`)}>${cell}</td><td class="biz-cv" data-bp-box="owner"${cellAttrs('owner',ownAt,`${area.name} 담당`)}>${ownerCell(ownRef,ownAt)}${areaMoreHtml(area,placed)}</td></tr>`);
     });

@@ -107,3 +107,15 @@ test('migration·짝 파일: 약속(권한·한도·확인 SQL 규칙)', () => {
   ['무엇이 바뀌나:', '잘못되면:', '되돌리는 법:'].forEach((p, i) => assert.ok(lines[i].startsWith(p)));
   assert.match(read('docs/migration-history.md'), /20261205140000_note_boards_folders\.sql/);
 });
+test('끌어 순서 바꾸기: 사이 값 하나만 바꾸고, 사이가 없으면 다시 매김', () => {
+  const items = [b('b0000001a', '가', null, 1024), b('b0000002a', '나', null, 2048), b('b0000003a', '다', null, 3072)];
+  assert.deepEqual(m.placeAmong(items, 'b0000003a', 'b0000002a', false), [{id: 'b0000003a', sort_order: 1536}]);
+  assert.deepEqual(m.placeAmong(items, 'b0000001a', 'b0000003a', true), [{id: 'b0000001a', sort_order: 4096}]);
+  assert.deepEqual(m.placeAmong(items, 'b0000003a', 'b0000001a', false), [{id: 'b0000003a', sort_order: 512}]);
+  const tight = [b('b0000001a', '가', null, 1), b('b0000002a', '나', null, 2), b('b0000003a', '다', null, 3)];
+  const changes = m.placeAmong(tight, 'b0000003a', 'b0000002a', false);
+  assert.deepEqual(changes.map(c => c.id).sort(), ['b0000001a', 'b0000002a', 'b0000003a'].sort());
+  assert.equal(changes.find(c => c.id === 'b0000003a').sort_order < changes.find(c => c.id === 'b0000002a').sort_order, true);
+  assert.deepEqual(m.placeAmong(items, 'b0000001a', 'bmissing00', false), []);
+  assert.deepEqual(m.placeAmong([b('b0000001a', '가')], 'b0000009a', 'b0000001a', true), [{id: 'b0000009a', sort_order: 2048}]);
+});

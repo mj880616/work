@@ -135,6 +135,11 @@ export function weekRecords(items, week, map = null) {
   for (const list of out.values()) list.sort((a, b) => a.day.localeCompare(b.day) || a.text.localeCompare(b.text, 'ko') || a.key.localeCompare(b.key));
   return out;
 }
+// 진행 칸 아래 '이번 주 기록'을 보이는 방식(명진 결정 12/5, docs/design/record-one.md 2-4): 기록이 없으면 'none', 진행 글이 비었으면 칸에 바로 펼침 'inline'(읽기만 — 기록을 진행 글로 복사하지 않음), 글이 있으면 접힘 'fold'.
+export function recsMode(body, n) {
+  if (!(Number(n) > 0)) return 'none';
+  return String(body ?? '').trim() ? 'fold' : 'inline';
+}
 // 서버에서 읽을 사업 기록 범위(그 주 일요일까지, 기간 기록은 RECORD_READ_BACK_DAYS 앞까지).
 export const recordReadRange = week => (DAY.test(String(week)) ? {from: addDays(week, -RECORD_READ_BACK_DAYS), to: sundayOf(week)} : null);
 // 사업 기록 한 줄 글(업데이트·소식 [사업]에서 옮겨 적을 때): 한 줄로, 300자를 넘으면 299자 + '…'. 빈 글이면 ''.

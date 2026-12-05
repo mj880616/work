@@ -70,6 +70,48 @@ export function bokdoongForward(host, incoming) {
   return (path === '/' || isWeb2Route(path)) && query.get('native') === 'android' && CALENDAR_RETURN.includes(query.get('google'));
 }
 
+// BLOG ②-b (docs/design/blog.md 5절): bokdoong.com is the owner's personal blog. Only three addresses draw it: / (boards),
+// /board/<key> and /post/<key> (key = 10 lowercase hex). All three answer the same static page (blog/index.html, which asks
+// the share-page-read blog path); the address bar stays. The page's own files (blog/ and the few shared app files it imports,
+// listed exactly below and pinned by tests/domain/bokdoong-router.test.mjs) are served from Pages on bokdoong.com only.
+// Nothing else changes: every other bokdoong.com address keeps its old answer (notice, 302 forward, /s/ short address).
+// Undo: deploy the previous Worker version (bokdoong.com / answers the moved notice again).
+const BLOG_PAGE = '/work/blog/index.html';
+const BLOG_KEY_PATH = /^\/(?:board|post)\/[0-9a-f]{10}$/;
+export const BLOG_FILES = Object.freeze([
+  '/work/blog/index.html', '/work/blog/blog.js', '/work/blog/blog.css', '/work/blog/blog-model.mjs', '/work/favicon.svg',
+  '/work/app/theme-tokens.css', '/work/app/sr-blocks.css', '/work/app/ed-doc.css', '/work/app/sr-render.mjs',
+  '/work/app/share-pages-model.mjs', '/work/app/ed-schema.mjs', '/work/app/ed-render.mjs', '/work/app/video-embed.mjs'
+]);
+const BLOG_HEADERS = Object.freeze([
+  ['X-Robots-Tag', 'noindex, nofollow, noarchive'], ['Referrer-Policy', 'no-referrer'], ['X-Content-Type-Options', 'nosniff'],
+  ['Content-Security-Policy', "frame-ancestors 'none'"], ['Cross-Origin-Resource-Policy', 'same-origin']
+]);
+
+export function blogRoute(host, path) {
+  if (host !== WEB2_HOST) return null;
+  if (path === '/' || BLOG_KEY_PATH.test(path)) return { page: true, upstream: BLOG_PAGE };
+  if (BLOG_FILES.includes(path)) return { page: path === BLOG_PAGE, upstream: path };
+  return null;
+}
+
+async function blogResponse(request, route, incoming) {
+  // The page is one static file: no ?query reaches Pages for it. Its scripts and styles keep their ?v= (content hash).
+  const originUrl = new URL(route.upstream, PAGES_ORIGIN);
+  if (!route.page || route.upstream !== BLOG_PAGE) originUrl.search = incoming.search;
+  const upstream = await fetch(new Request(originUrl, { method: request.method, headers: { Accept: request.headers.get('Accept') || '*/*' }, redirect: 'manual', cache: 'no-store' }));
+  const headers = new Headers(upstream.headers);
+  headers.set('Cache-Control', route.page ? 'no-store' : 'no-cache, must-revalidate');
+  headers.delete('Set-Cookie');
+  headers.delete('Location');
+  for (const [name, value] of BLOG_HEADERS) headers.set(name, value);
+  if (route.page) {
+    // The address (/board/<key>) is not a file: a missing page file is 404, never a redirect to the app.
+    headers.set('Content-Type', 'text/html; charset=utf-8');
+  }
+  return new Response(request.method === 'HEAD' ? null : upstream.body, { status: upstream.status === 200 ? 200 : 404, headers });
+}
+
 export function movedNotice(host, path) {
   return MOVED_HOSTS.has(host) && (path === '/' || isWeb2Route(path)) && !bokdoongKept(host, path);
 }
@@ -417,6 +459,8 @@ export default {
       return new Response(null, { status: 302, headers: {
         Location: movedTarget(incoming, { keepHandoff: true }), 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer' } });
     }
+    const blog = blogRoute(host, incoming.pathname);
+    if (blog && !(incoming.pathname === '/' && incoming.search)) return blogResponse(request, blog, incoming);
     if (movedNotice(host, incoming.pathname)) return movedNoticeResponse(incoming, host, request.method);
     if (movesToWeb2(host, incoming.pathname)) return web2Redirect(incoming, host);
     if (incoming.pathname === '/' && SERVICES[host]) {

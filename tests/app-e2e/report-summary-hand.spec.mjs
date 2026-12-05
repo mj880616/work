@@ -1,7 +1,7 @@
 // WEEKLY-요약표수기(S49-39) → WEEKLY-메뉴짝짓기 P5: 사업 보고 위 접는 칸 '이번 주 주간보고'(팝업·[HWP로 내려받기] 없음, 맨 아래 [주간 정리에서 보기 ›])
 // ① 내 목록의 내부 정례 회의 단어(상집·집행위·집행국 등)와 늘 빼기로 정한 종류는 표·세부 내용에 나오지 않는다(뺀 n건 안내 없음).
 // ② '진행 상황 및 이후 계획'·'담당' 칸을 누르면 글 칸, Ctrl+Enter 저장 — BIZ-기록하나로 B-3부터 사업 '지금 상황'(app_business_now)에, 보고 없는 줄도 쓸 수 있다.
-//    그 주 사업 보고 제목은 칸 아래 흐린 '이번 주 기록 n'을 펼치면 보인다(이어 쓰기·처음 채우기는 biz-summary-now.spec.mjs).
+//    그 주 사업 보고 제목은 진행 칸이 비면 칸에 바로, 글이 있으면 칸 아래 흐린 '이번 주 기록 n'을 펼치면 보인다(이어 쓰기·처음 채우기는 biz-summary-now.spec.mjs).
 // ③ AI 제안 없음(ai-assist 호출 0, [AI 초안]·(고침) 없음). 예전에 저장된 AI 값은 보이지 않고 데이터는 그대로.
 // PC 1440·폰 412. 모든 이름·글은 합성 값.
 import {test,expect} from '@playwright/test';
@@ -82,10 +82,8 @@ for(const width of [1440,412])test(`${width}: 이번 주 주간 보고 칸 — �
   const rowOf=name=>dlg.locator('.biz-sum-table tbody tr',{has:page.locator('td:nth-child(1)',{hasText:name})});
   const withReport=dlg.locator('.biz-sum-table tbody tr',{hasText:TASK_WITH}).first();
   const empty=dlg.locator('.biz-sum-table tbody tr',{hasText:TASK_EMPTY}).first();
-  await expect(withReport.locator('[data-bp-rec-list]')).toHaveCount(0); // 보고 제목은 칸 아래 '이번 주 기록 n'에 접혀 있다
-  await withReport.locator('[data-bp-recs]').click();
-  await expect(withReport.locator('[data-bp-recs]')).toHaveAttribute('aria-expanded','true');
-  await expect(withReport.locator('[data-bp-rec-list]')).toContainText('합성 간담회');
+  await expect(withReport.locator('[data-bp-recs]')).toHaveCount(0); // 진행 칸 글이 비어 있으면 보고 제목은 접지 않고 칸에 바로 보인다(12/5 결정)
+  await expect(withReport.locator('[data-bp-rec-inline]')).toContainText('합성 간담회');
   await expect(empty).toBeVisible();
   await expect(empty.locator('[data-bp-recs]')).toHaveCount(0); // 그 주 기록이 없으면 '이번 주 기록'도 없다
   // ② 보고 없는 줄의 진행 칸: 누르면 글 칸, Ctrl+Enter 저장.
