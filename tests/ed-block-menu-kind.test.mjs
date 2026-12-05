@@ -1,0 +1,48 @@
+// NOTE-블록메뉴종류별: 블록 종류 → 메뉴 항목 표(app/ed-block-menu-model.mjs). 브라우저 없이 본다(화면은 tests/app-e2e/note-block-menu-kind.spec.mjs).
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {menuKindOf, menuKeysFor, MENU_BY_KIND} from '../app/ed-block-menu-model.mjs';
+
+const turns = keys => keys.filter(k => k.startsWith('turn:'));
+
+test('노드 이름 → 메뉴 종류: 글 블록·접기·코드·사진·묶음·표·구분선·첨부·모르는 것', () => {
+  const k = n => menuKindOf(n);
+  assert.deepEqual(['paragraph', 'heading', 'bullet_list', 'ordered_list', 'blockquote'].map(k), Array(5).fill('text'));
+  assert.equal(k('toggle'), 'toggle'); assert.equal(k('code_block'), 'code'); assert.equal(k('image'), 'photo');
+  assert.equal(k('table'), 'table'); assert.equal(k('horizontal_rule'), 'rule'); assert.equal(k('file'), 'file');
+  assert.equal(k('something_new'), 'other');
+});
+
+test('사진 묶음: 사진 한 장을 골랐으면 사진 메뉴, 아니면 묶음 전체(복제·삭제)', () => {
+  assert.equal(menuKindOf('photo_row', {photoChosen: true}), 'photo');
+  assert.equal(menuKindOf('photo_row'), 'photoRow');
+  assert.deepEqual(menuKeysFor('photoRow'), ['copy', 'del']);
+});
+
+test('사진 메뉴에는 바꾸기가 없고 자르기·정렬·크기·따로 놓기가 있다', () => {
+  const keys = menuKeysFor('photo');
+  assert.deepEqual(turns(keys), []);
+  for (const key of ['x:crop', 'x:align-left', 'x:align-center', 'x:align-right', 'x:size-reset', 'x:apart', 'x:join', 'copy', 'del']) assert.ok(keys.includes(key), key);
+});
+
+test('글 블록 메뉴에는 바꾸기(본문·제목 1~3·글머리·번호·할 일·인용·접기·코드)와 복제·삭제', () => {
+  assert.deepEqual(menuKeysFor('text'), ['copy', 'del', ...['p', 'h1', 'h2', 'h3', 'bullet', 'ordered', 'check', 'quote', 'toggle', 'code'].map(k => 'turn:' + k)]);
+});
+
+test('표 메뉴: 줄·칸 넣기/빼기·머리줄·복제·삭제, 바꾸기 없음', () => {
+  const keys = menuKeysFor('table');
+  assert.deepEqual(turns(keys), []);
+  assert.deepEqual(keys, ['x:rowBefore', 'x:rowAfter', 'x:colBefore', 'x:colAfter', 'x:rowDel', 'x:colDel', 'x:head', 'copy', 'del']);
+});
+
+test('접기·코드는 본문으로만, 구분선·첨부·모르는 종류는 복제·삭제만 · 표에 없는 종류 이름은 기본', () => {
+  assert.deepEqual(menuKeysFor('toggle'), ['copy', 'del', 'turn:p']);
+  assert.deepEqual(menuKeysFor('code'), ['copy', 'del', 'turn:p']);
+  for (const kind of ['rule', 'file', 'other', 'never-heard']) assert.deepEqual(menuKeysFor(kind), ['copy', 'del']);
+});
+
+test('모든 종류에 복제·삭제가 있고, 돌려준 목록을 고쳐도 표는 그대로', () => {
+  for (const [kind, keys] of Object.entries(MENU_BY_KIND)) { assert.ok(keys.includes('copy') && keys.includes('del'), kind); }
+  menuKeysFor('text').pop();
+  assert.equal(MENU_BY_KIND.text.length, 12);
+});

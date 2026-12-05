@@ -12,12 +12,13 @@
 // Every change is one ordinary editor step (↶ undoes it).
 import {DEFAULT_BODY, CHECK_MARKER} from './ed-schema.mjs';
 import {createEdgeScroll} from './drag-edge-scroll.js';
+import {menuKindOf, menuKeysFor, COMMON_LABELS} from './ed-block-menu-model.mjs';
 
 // NOTE-블록꾹눌러잡기(S71-66, P6): a phone = a narrow screen used with a finger. There the block handle is gone and a held block is grabbed.
 export const PHONE_TOUCH_QUERY = '(max-width: 760px) and (pointer: coarse)';
 export const phoneTouchMedia = () => (typeof window !== 'undefined' && window.matchMedia ? window.matchMedia(PHONE_TOUCH_QUERY) : null);
-// How long a finger holds still before the block is held (0.5초, 사용자 2026-11-26).
-export const HOLD_MS = 500;
+// How long a finger holds still before the block is held (0.4초 — 브라우저 자체 길게 누르기(약 0.5초)보다 먼저, 2026-12-06).
+export const HOLD_MS = 400;
 
 // [key, name shown, words that also find it]
 export const SLASH_ITEMS = [
@@ -376,7 +377,8 @@ export function mountBlocks({pm, view, schema, root, box, bar = root, handles = 
     h.grabbed = true;
     try { navigator.vibrate?.(10); } catch {}
     try { window.getSelection()?.removeAllRanges?.(); } catch {}
-    openMenu(h.b.index, {x: h.x, y: h.y});
+    // 꾹 누름 = 끌기 준비: 살짝 떠오르기만 한다(메뉴는 움직이지 않고 손을 뗄 때 뜬다 — standard-interactions P7).
+    if (h.photo) { try { view.dispatch(view.state.tr.setSelection(pm.NodeSelection.create(view.state.doc, h.photo.pos))); } catch { /* 고르기 없이 */ } }
     showLift(h.b);
   };
   // While a block is held the page does not scroll under the finger (the finger moves the block instead).
@@ -386,7 +388,7 @@ export function mountBlocks({pm, view, schema, root, box, bar = root, handles = 
     if (!h || ev.pointerId !== h.id) return;
     const far = Math.hypot(ev.clientX - h.x, ev.clientY - h.y) > SLOP;
     if (!h.grabbed) { if (far) stopHold(); return; }
-    if (!h.drag && far) { hideLift(); h.drag = dragBlock(h.b.index, h.b.dom, h.x, h.y, h.photo); }
+    if (!h.drag && far) { hideLift(); h.drag = dragBlock(h.b.index, h.b.dom, h.x, h.y, h.photo ? photoSourceAt(h.photo.dom) : null); }
     if (h.drag) { ev.preventDefault(); h.drag.move(ev.clientX, ev.clientY); }
   };
   const holdEnd = ev => {
@@ -397,7 +399,9 @@ export function mountBlocks({pm, view, schema, root, box, bar = root, handles = 
     // The browser's own tap after a hold (a click on the spot) is not the editor's: the menu that opened stays.
     const eat = e2 => { if (view.dom.contains(e2.target)) { e2.preventDefault(); e2.stopPropagation(); } };
     view.dom.addEventListener('click', eat, true); setTimeout(() => view.dom.removeEventListener('click', eat, true), 400);
-    if (h.drag) { if (!h.drag.cancelled) { if (ev.type === 'pointerup') h.drag.drop(); else h.drag.cancel(); } }
+    if (h.drag) { if (!h.drag.cancelled) { if (ev.type === 'pointerup') h.drag.drop(); else h.drag.cancel(); } return; }
+    // 움직이지 않고 뗌 = 메뉴. 브라우저가 꾹 누르기를 가로채 pointercancel을 내도 같다(실기기: contextmenu 뒤 취소).
+    if (h.b.dom.isConnected) { hideLift(); openMenu(h.b.index, {x: h.x, y: h.y}); showLift(h.b); }
   };
   view.dom.addEventListener('pointerdown', e => {
     if (!phone() || gone || e.pointerType === 'mouse' || !e.isPrimary || e.button > 0 || dragging) return;
@@ -411,14 +415,15 @@ export function mountBlocks({pm, view, schema, root, box, bar = root, handles = 
   // The browser's own long press (contextmenu, selectstart) on a holding spot: the block is held instead (no browser menu, no chosen word).
   view.dom.addEventListener('contextmenu', e => { if (holding) { e.preventDefault(); grabNow(); } }, true);
   view.dom.addEventListener('selectstart', e => { if (holding?.grabbed) e.preventDefault(); }, true);
+  // 폰에서 사진(draggable 블록)을 꾹 누르면 브라우저가 자기 끌어가기(dragstart)를 시작하며 pointercancel을 낸다 → 막는다(끌기는 편집기가 한다).
+  view.dom.addEventListener('dragstart', e => { if (phone() && (holding || e.target?.closest?.('.ed-photo, img'))) e.preventDefault(); }, true);
 
   // ── block menu ──
   const menu = make('div', 'ed-menu ed-pop ed-block-menu'); menu.hidden = true; menu.setAttribute('role', 'menu'); menu.setAttribute('aria-label', '블록 메뉴');
   bar.append(menu);
   let menuFor = -1, opener = null, extras = [];
   const item = (key, text) => { const b = make('button', '', text); b.type = 'button'; b.dataset.edBlockCmd = key; b.setAttribute('role', 'menuitem'); return b; };
-  menu.append(item('copy', '복제'), item('del', '삭제'), make('span', 'ed-block-sep ed-block-sep-turn', '바꾸기'));
-  for (const [key, text] of TURN_ITEMS) menu.append(item('turn:' + key, text));
+  const turnName = new Map(TURN_ITEMS);
   // at: null = beside the handle (below it, else above; the first item takes the focus); {x, y} = beside a finger (above it when it
   // fits, else below, never under it; the focus stays in the text); {el} = under a toolbar button (the focus stays in the text).
   function openMenu(index, at = null) {
@@ -428,11 +433,22 @@ export function mountBlocks({pm, view, schema, root, box, bar = root, handles = 
     menuFor = index;
     opener = at?.el || (at ? null : grip);
     const text = isTextual(node);
-    // 사진 둘레 항목처럼 편집기가 더하는 항목(insert.extras(node) → [{key, text, run}])은 열 때마다 새로 놓는다.
-    for (const b of menu.querySelectorAll('[data-ed-block-extra]')) b.remove();
+    // 블록 종류마다 적용되는 항목만(ed-block-menu-model.mjs의 표). 사진·표 항목은 편집기가 그 블록에 쓸 수 있을 때만 준다(insert.extras(node, index) → [{key, text, run, disabled}]).
     extras = insert.extras ? insert.extras(node, index) : [];
-    for (const x of extras) { const b = item('x:' + x.key, x.text); b.dataset.edBlockExtra = '1'; b.disabled = !!x.disabled; menu.insertBefore(b, menu.querySelector('[data-ed-block-cmd="copy"]')); }
-    for (const b of menu.querySelectorAll('[data-ed-block-cmd^="turn:"]')) b.disabled = !text || b.dataset.edBlockCmd === 'turn:' + kindOf(node);
+    const kind = menuKindOf(node.type.name, {photoChosen: node.type.name === 'photo_row' && extras.length > 0});
+    menu.replaceChildren();
+    let sepDone = false;
+    for (const key of menuKeysFor(kind)) {
+      if (key.startsWith('x:')) {
+        const x = extras.find(e => 'x:' + e.key === key);
+        if (!x) continue;
+        const b = item(key, x.text); b.dataset.edBlockExtra = '1'; b.disabled = !!x.disabled; menu.append(b);
+      } else if (key.startsWith('turn:')) {
+        if (!sepDone) { menu.append(make('span', 'ed-block-sep ed-block-sep-turn', kind === 'text' ? '바꾸기' : '다른 블록으로')); sepDone = true; }
+        const b = item(key, turnName.get(key.slice(5)) || key.slice(5)); b.disabled = !text || key === 'turn:' + kindOf(node); menu.append(b);
+      } else menu.append(item(key, COMMON_LABELS[key] || key));
+    }
+    menu.dataset.edKind = kind;
     menu.hidden = false; opener?.setAttribute('aria-expanded', 'true');
     menu.dataset.edFor = String(index);
     menu.style.left = '0px'; menu.style.top = '0px'; menu.style.maxHeight = '';

@@ -1,6 +1,6 @@
 // NOTE-블록꾹눌러잡기(S71-66, standard-interactions P6, 사용자 결정 2026-11-26): 폰은 블록 손잡이 대신 '꾹 눌러 잡기'. 합성 데이터만.
 // - 폰(폭 760px 이하·손가락): 블록 왼쪽 끝 손잡이 ⠿가 아예 없다(갤럭시 왼쪽 끝 밀기 = 뒤로가기와 겹침). 블록 편집을 켜도 왼쪽 여백이 생기지 않는다.
-// - 글자가 없는 자리(블록 여백·줄 끝 오른쪽·사진·표 바깥 테두리)를 0.5초 꾹 누르면 그 블록이 살짝 들리고 블록 메뉴(손잡이 메뉴와 같은 항목)가
+// - 글자가 없는 자리(블록 여백·줄 끝 오른쪽·사진·표 바깥 테두리)를 0.4초 꾹 누르면 그 블록이 살짝 들리고(손을 떼면) 블록 메뉴(손잡이 메뉴와 같은 항목)가
 //   손가락에 가리지 않는 자리에 뜬다. 손을 떼지 않고 끌면 블록을 위아래로 옮긴다(↶ 한 번에 되돌림).
 // - 글자 위 꾹 누르기는 브라우저 글 고르기 그대로(블록 메뉴·끌기 없음). 표 칸 안도 그대로.
 // - 도구 줄 ⠿ = '블록 메뉴': 커서 블록의 같은 메뉴를 연다(다시 누르면 닫힘). 표 왼쪽 위 작은 네모는 폰에 없다([표 선택]은 표 줄에 그대로).
@@ -166,7 +166,8 @@ test.describe('P6 폰 390', () => {
     await expect(menu).toBeVisible();
     await expect(menu).toHaveAttribute('data-ed-for', '1');
     await expect(menu.getByRole('menuitem', {name: '복제'})).toBeEnabled();
-    await expect(menu.getByRole('menuitem', {name: '제목 1'})).toBeDisabled();
+    await expect(menu.getByRole('menuitem', {name: '제목 1'})).toHaveCount(0); // 표 메뉴에는 바꾸기가 없다(종류별 메뉴)
+    await expect(menu.getByRole('menuitem', {name: '아래에 줄'})).toBeEnabled();
     await menu.getByRole('menuitem', {name: '복제'}).tap();
     await expect(box.locator('table')).toHaveCount(2);
   });

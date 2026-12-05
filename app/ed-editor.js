@@ -1054,13 +1054,29 @@ export async function createDocEditor({host, value = null, onChange = null, labe
           insertBlock(N.paragraph.create({style: DEFAULT_BODY}, schema.text(String(made.title || '하위 노트'), [M.link.create({href})])));
           view.focus();
         } : null,
-        // 고른 사진의 블록 메뉴 항목: 위·아래 사진과 나란히 / 묶음에서 따로 (사진 도구 줄의 같은 두 동작)
-        extras: node => {
-          if (!photos || (node.type !== N.image && node.type !== N.photo_row)) return [];
+        // 블록 메뉴에 편집기가 더하는 항목(어느 항목이 어느 종류에 나오는지는 ed-block-menu-model.mjs의 표가 정한다):
+        // 사진 = 자르기·정렬·원래 크기·따로 놓기/옆 사진과 나란히, 표 = 줄·칸 넣기/빼기·머리줄. 그 블록에 쓸 수 있는 것만 준다.
+        extras: (node, index) => {
+          if (node.type === N.table) {
+            const at = () => { let pos = 0; for (let i = 0; i < index; i++) pos += view.state.doc.child(i).nodeSize; return pos; };
+            const go = key => () => {
+              const pos = at(), st = view.state, d = inNode(st, N.table);
+              if (d < 0 || st.selection.$from.before(d) !== pos) view.dispatch(st.tr.setSelection(pm.TextSelection.near(st.doc.resolve(pos + 1), 1)));
+              tableCmd(key);
+            };
+            return [['rowBefore', '위에 줄'], ['rowAfter', '아래에 줄'], ['colBefore', '왼쪽에 칸'], ['colAfter', '오른쪽에 칸'], ['rowDel', '줄 삭제'], ['colDel', '칸 삭제'], ['head', '머리줄']]
+              .map(([key, text]) => ({key, text, run: go(key)}));
+          }
+          if (node.type !== N.image && node.type !== N.photo_row) return [];
           const c = chosenPhoto();
           if (!c) return [];
-          const crop = photos.crop && c.node.attrs.src ? [{key: 'crop', text: '자르기', run: cropPhoto}] : [];
-          return crop.concat(c.row ? [{key: 'apart', text: '따로 놓기', run: apartPhoto}] : [{key: 'join', text: '옆 사진과 나란히', run: joinPhoto, disabled: !canJoin(view.state)}]);
+          const out = [];
+          if (photos?.crop && c.node.attrs.src) out.push({key: 'crop', text: '자르기', run: cropPhoto});
+          if (!c.row) for (const [v, text] of [['left', '왼쪽 정렬'], ['center', '가운데 정렬'], ['right', '오른쪽 정렬']]) out.push({key: 'align-' + v, text, run: () => setAlign(v), disabled: (c.node.attrs.align || 'center') === v});
+          if (c.node.attrs.width) out.push({key: 'size-reset', text: '원래 크기', run: () => view.dispatch(view.state.tr.setNodeAttribute(c.pos, 'width', null))});
+          if (c.row) out.push({key: 'apart', text: '따로 놓기', run: apartPhoto});
+          else out.push({key: 'join', text: '옆 사진과 나란히', run: joinPhoto, disabled: !canJoin(view.state)});
+          return out;
         }},
       photoMove: photos ? {move: movePhoto, full: rowFull} : null,
       changed: () => { syncBox(); syncBlocksButton(); }, onPhone: () => syncBlocksButton()});
