@@ -32,7 +32,7 @@ const MAX_FILE=100*1024*1024;
 const ROLE_LABEL={result:'결과',material:'자료'};
 
 let files=[],textItems=[],lastText='',seq=0,saving=false,generation=0,hwp=null,readQueue=Promise.resolve(),typingTimer=0;
-const confirmed=new Set(),opened=new Map(),textOverride=new Map(),textSaved=new Map();
+const confirmed=new Set(),opened=new Map(),renderedOpen=new Map(),textOverride=new Map(),textSaved=new Map();
 let runMessage='',painting=false;
 
 const modal=()=>$('#meetingModal');
@@ -158,6 +158,7 @@ function plan(){
 function rowHtml(g){
   const done=g.state==='done',locked=done||saving;
   const open=opened.has(g.anchor)?opened.get(g.anchor):['pick','new-kind','no-result'].includes(g.state);
+  renderedOpen.set(g.anchor,open);
   const result=g.results.length?'있음':'없음';
   const label=[g.date||'날짜 없음',g.kind||'종류 없음',g.round?g.round+'차':'',`자료 ${g.materials.length}개`,`결과 ${result}`,g.note].filter(Boolean).join(', ');
   const fileRows=g.items.map(item=>{
@@ -184,6 +185,10 @@ function paint(){
   painting=true;try{paintList(list)}finally{painting=false}
 }
 function paintList(list){
+  // 사람이 방금 연·접은 행은 브라우저의 toggle 알림이 오기 전에 다시 그려질 수 있다(알림은 비동기). 그려 둔 모양과 다른 행은
+  // 사람이 바꾼 것이므로 지금 화면에서 직접 읽어 기억한다(알림만 믿으면 연 행이 닫힌 채 그려져 칸이 숨는다).
+  list.querySelectorAll('[data-mff-anchor]').forEach(row=>{const id=row.dataset.mffAnchor;if(renderedOpen.has(id)&&row.open!==renderedOpen.get(id))opened.set(id,row.open)});
+  renderedOpen.clear();
   const focus=document.activeElement&&list.contains(document.activeElement)?focusKey(document.activeElement):null;
   const groups=plan();
   // S53-20 MTG-비정기회의접기: 종류 칸 추천 목록에는 정기 회의명만(비정기·지운 회의명은 안 보임, 회의명 창에서 정리를 읽은 뒤). 이미 있는 회의와 맞추기(kinds)는 모두 그대로.
@@ -376,7 +381,7 @@ async function run(){
 
 function reset(){
   generation++;clearTimeout(typingTimer);
-  files=[];textItems=[];lastText='';confirmed.clear();opened.clear();textOverride.clear();textSaved.clear();runMessage='';
+  files=[];textItems=[];lastText='';confirmed.clear();opened.clear();renderedOpen.clear();textOverride.clear();textSaved.clear();runMessage='';
   const text=$('#mffText');if(text){text.value='';text.readOnly=false}
   // 읽던 것은 generation이 바뀌어 결과를 버린다. 숨은 편집기는 바로 닫는다(다음 읽기 때 새로 연다).
   hwp?.close();hwp=null;readQueue=Promise.resolve();

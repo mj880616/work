@@ -10,7 +10,7 @@
 import {renderDoc} from './ed-render.mjs';
 import {fileHref} from './ed-schema.mjs';
 import {toTelegram as docTelegram, toHangul} from './ed-text.mjs';
-import {hasDoc, needsMarkdown, noteStartDoc} from './note-doc.mjs';
+import {hasDoc, needsMarkdown, noteStartDoc, NOTE_PHOTOS_MAX} from './note-doc.mjs';
 import {diaryPhotoUrl} from './diary-data.js';
 import {attachmentName} from './attachment-name.mjs';
 import {slotLoading, slotImg, slotFailed} from './img-slot.js';
@@ -142,7 +142,7 @@ export function docHangul(note) { return hasDoc(note) ? toHangul(note.doc) : nul
 // scan: [넣기] → [문서 스캔] (S69-98 NOTE-에버노트 ⑥, notes only — the diary and share pages give no scan).
 export function notePhotos({getNote, upload, rt = window.KPTURuntime}) {
   return {
-    max: 20,
+    max: NOTE_PHOTOS_MAX,
     scan: true,
     crop: true, // NOTE-사진자르기: 블록 메뉴 [자르기](노트 사진만)
     async add(file) {

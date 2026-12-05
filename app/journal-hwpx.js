@@ -82,6 +82,7 @@ import {fileDetails as detailFileRows, snapshotRows as detailSnapRows} from './w
 import {sortPicks, droppedOf, keptOf, withPick, pickKey, reviewDue, withReview} from './weekly-picks.mjs'; // S46-22 제안 [×]·학습
 import {learnFor} from './weekly-picks.js';
 import {word} from './brand/brand.mjs';
+import {readMyName} from './weekly-area-groups.js'; // WEEKLY-요약표사업관리마감: 내 이름 읽기 한 곳
 import {iconNode} from './tree-icons.js'; // WEEKLY-아래칸파일만: 아래 칸 파일 줄 그림(공용 줄 그림)
 import {putUploadLabel} from './upload-label.mjs';
 
@@ -169,8 +170,8 @@ function download(bytes, name, type) {
 async function readContext(rt, week = '') {
   const c = rt.context.read(), user = c?.user?.id, workspace = c?.workspace?.id;
   if (!user || !workspace) throw new Error('context');
-  const [profile, orgs, assignees] = await Promise.all([
-    rt.api(`/rest/v1/app_profiles?user_id=eq.${encode(user)}&select=display_name&limit=1`).catch(() => []),
+  const [myName, orgs, assignees] = await Promise.all([
+    readMyName(rt), // 내 이름 읽기는 사업 관리 요약표 묶음(weekly-area-groups.js)과 같은 한 곳
     rt.api(`/rest/v1/app_suborganizations?workspace_id=eq.${encode(workspace)}&select=id,name,aliases,active&order=id.asc`).catch(() => null),
     rt.api(`/rest/v1/app_suborganization_assignees?user_id=eq.${encode(user)}&select=organization_id`).catch(() => []),
   ]);
@@ -181,7 +182,7 @@ async function readContext(rt, week = '') {
   const statusRows = await readStatusRows({rt, workspaceId:workspace, orgIds:mine.organizations.map(o => o.id)}).then(r => r.missing ? new Map() : r.rows).catch(() => new Map());
   // WEEKLY-메뉴짝짓기 P6: 그 주 주별 조직보고 줄(넣은 줄만 보고에). 표가 없거나 못 읽으면 null — 칸은 예전 길(현황 표·바탕) 그대로.
   const weekRows = week ? await readWeekLines({rt, workspaceId:workspace, week, orgIds:mine.organizations.map(o => o.id)}).then(r => r.missing ? null : r.rows).catch(() => null) : null;
-  return {stages, statusRows, weekRows, me:String(profile?.[0]?.display_name || c?.user?.user_metadata?.display_name || '').trim(), organizations:mine.organizations, orgFallback:mine.fallback, orgFailed:!!mine.failed};
+  return {stages, statusRows, weekRows, me:myName, organizations:mine.organizations, orgFallback:mine.fallback, orgFailed:!!mine.failed};
 }
 // WEEKLY-메뉴짝짓기 P6: 칸 줄(행 번호 → 줄들)에 그 주 주별 조직보고 줄을 얹는다. rows = Map(조직 id → 그 주 줄들) | null.
 // 4. 1) 산하조직: 넣은 줄이 있는 조직은 그 줄들. 3. 2) 투쟁 사업장: 같은 줄들(쟁의 단계 줄 없음, 명진 11/13). 넣은 줄이 없으면 칸 그대로(바탕·현황 표).
@@ -868,6 +869,8 @@ export function mountWeeklyHwpx(host, {getWeek, onCarry, onMemory, onDraft, onFl
     if (b === 'some') return !openFailed.has(week);
     return !baseFailed.has(week);
   }
+  // 양식 묶음을 읽지 못한 주(바탕 읽기·열기 실패) — 요약표가 '묶음 없이 사업영역별로 보여요' 한 줄을 안내한다.
+  const groupsFailed = week => !!week && week === getWeek().start && !(state && state.start === week) && (baseFailed.has(week) || openFailed.has(week));
   function areaGroups(week) {
     if (state && state.start === week) return groupsOf(state);
     if (week && week === getWeek().start && groupsAsked !== week && baseState(week) === 'some') { groupsAsked = week; void ensure().catch(() => {}); }
@@ -1768,7 +1771,7 @@ export function mountWeeklyHwpx(host, {getWeek, onCarry, onMemory, onDraft, onFl
     team: start => (state && state.start === start && state.teamDiff ? {diff:state.teamDiff, title:state.teamTitle ?? ''} : null),
     // WEEKLY-사업영역묶음 ②: 그 주 바탕(양식)을 연 판에서 사업영역 이름 → 양식 첫 칸 이름(Map). 양식에 내 줄이 없으면 null.
     // S67-31: 아직 안 열었으면(그 주 다시 들어옴·새로고침 — 칸 줄이 이미 있어 [주간 정리]가 prepare 를 부르지 않음) null 을 돌려주고 바탕을 한 번 연다.
-    areaGroups, groupsPending,
+    areaGroups, groupsPending, groupsFailed,
     // S67-30: 그 주 주간보고 칸 모양({hide, into}, weekly-area-layout.mjs) — 바탕을 연 판이면 상자 값, 아니면 그 주 행(또는 지난주에서 이어 쓴 값).
     areaLayout: (start, row = undefined) => areaLayout(openFor(start) ? placesOf(state) : weekPlaces(start, row)),
     setAreaLayout,

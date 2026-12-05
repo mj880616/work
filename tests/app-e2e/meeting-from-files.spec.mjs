@@ -354,6 +354,33 @@ test('a material file is matched the same way, joins its result file, and the ki
   expect(f.errors).toEqual([]);
 });
 
+// STAB-회의자료행열림시험: 행을 연 직후(브라우저의 toggle 알림이 오기 전) 표가 다시 그려져도 연 행은 열린 채로 남는다.
+// (전에는 열림을 toggle 알림으로만 기억해, 그 사이 다시 그리면 행이 닫혀 종류 칸이 숨고 시험이 칸 기다리다 시간 초과로 흔들렸다.)
+// 결과·자료 고르기 칸의 change로 같은 동기 순서를 만든다.
+test('a row opened by the user stays open when the table is redrawn before the browser reports the toggle',async({page})=>{
+  const f=await fixture(page,{extraKinds:['본부 집행위']});
+  await page.locator('#mffFiles').setInputFiles([
+    pdf('261020 제38차 본부집행위 회의자료.pdf'),
+    pdf('261020_38차 본부 집행위 회의결과.pdf',['Result body']),
+  ]);
+  const r=rows(page);
+  await expect(r).toHaveCount(1);
+  await expect(create(page)).toHaveText('회의 1건 만들기',{timeout:30000});
+  await expect(r).not.toHaveJSProperty('open',true);
+  await page.evaluate(()=>{
+    const row=document.querySelector('#mffList [data-mff-anchor]');
+    row.querySelector('summary').click();
+    const sel=row.querySelector('[data-mff-role]');
+    sel.dispatchEvent(new Event('change',{bubbles:true}));
+  });
+  await expect(r).toHaveJSProperty('open',true);
+  const kind=r.locator('[data-mff-field="name"]');
+  await expect(kind).toBeVisible();
+  await kind.fill('본부 운영위원회');await kind.press('Tab');
+  await expect(r.locator('summary')).toHaveAttribute('aria-label','2026-10-20, 본부 운영위원회, 38차, 자료 1개, 결과 있음, 새로 만들기');
+  expect(f.errors).toEqual([]);
+});
+
 // STAB-회의자료이름시험: 결과 파일 본문 읽기가 끝나 표를 다시 그려도, 그 사이 종류 칸에 쓰던 글은 사라지지 않고 칸을 떠날 때 반영된다.
 // (전에는 읽기가 쓰는 도중에 끝나면 칸이 처음 값으로 돌아가 위 시험이 15번 중 3~5번 실패했다.) pdf.js 일꾼 파일을 붙잡아 읽기를 쓰는 도중에 끝낸다.
 test('a field being typed in keeps the typed text when the result file finishes reading, and is applied on leaving the field',async({page})=>{

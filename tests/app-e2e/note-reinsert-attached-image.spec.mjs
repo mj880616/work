@@ -82,6 +82,24 @@ for (const width of [412, 1280]) {
     expect(f.uploads).toEqual(['스물두번째.png']);
     expect(f.notes[0].attachments).toHaveLength(22);
   });
+  test(`본문에 사진 25장을 한꺼번에 넣어도 20장에서 멈추지 않고 저장·읽기가 된다 ${width}`, async ({page}) => {
+    const f = await fixture(page, width);
+    const box = page.locator('[data-note-detail] [data-note-body-field]');
+    await box.locator('.ProseMirror').click();
+    const chooser = page.waitForEvent('filechooser');
+    await edCmd(box, 'photo');
+    const names = Array.from({length: 25}, (_, i) => `사진${String(i + 1).padStart(2, '0')}.png`);
+    await (await chooser).setFiles(names.map(name => ({name, mimeType: 'image/png', buffer: PNG})));
+    await expect(box.locator('img.ed-photo-img')).toHaveCount(25, {timeout: 20000});
+    await expect(page.locator('body')).not.toContainText('장까지 넣을 수 있어요');
+    expect(f.uploads).toEqual(names);
+    expect(f.notes[0].attachments).toHaveLength(28);
+    await page.locator('[data-note-detail] [data-note-save]').click();
+    await expect(page.locator('#toast')).toContainText('노트를 저장했습니다.');
+    expect((JSON.stringify(f.writes.at(-1).body.doc).match(/"src":"drive:new_/g) || []).length).toBe(25);
+    await expect(page.locator('[data-note-detail] [data-basket-read-text] img.ed-photo-img')).toHaveCount(25);
+    await expect(page.locator('[data-note-detail] [data-note-file]')).toHaveCount(28);
+  });
   test(`올리기가 막히면 이유가 화면에 일상어로 보인다 ${width}`, async ({page}) => {
     await fixture(page, width, {uploadError: {status: 400, code: 'file_empty'}});
     const box = page.locator('[data-note-detail] [data-note-body-field]');
