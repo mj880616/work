@@ -1184,15 +1184,17 @@ async function renderZoom({focusYear = 0} = {}) {
   const wide = isWide(), per = stripCount(lv, wide);
   const wrap = document.createElement('div');
   wrap.className = 'photos-zoom'; wrap.dataset.photosZoom = lv; wrap.style.setProperty('--zn', String(per));
+  // 줄 = 머리 단추(이름·장수 → 한 단계 크게) + 작은 사진 칸들(사진 하나 → 그 사진 열기). 누르기 주인은 눌린 자리 하나다(사진 위를 눌러 달로 가지 않는다).
   const row = (title, n, go, label, keys) => {
-    const el = document.createElement('button');
-    el.type = 'button'; el.className = 'photos-zrow'; el.dataset.photosZgo = go; el.setAttribute('aria-label', `${label}, 사진 ${n}장`);
-    el.innerHTML = `<span class="photos-zt"><b>${esc(title)}</b><span>${n}장</span></span>`;
+    const el = document.createElement('div');
+    el.className = 'photos-zrow'; el._zkeys = keys;
+    const head = document.createElement('button');
+    head.type = 'button'; head.className = 'photos-zt'; head.dataset.photosZgo = go; head.setAttribute('aria-label', `${label}, 사진 ${n}장`);
+    head.innerHTML = `<b>${esc(title)}</b><span>${n}장</span>`;
     const strip = document.createElement('span');
     strip.className = 'photos-zstrip';
     for (let k = 0; k < Math.min(per, n); k++) strip.append(Object.assign(document.createElement('span'), {className:'photos-zph'}));
-    el.append(strip);
-    el._zkeys = keys;
+    el.append(head, strip);
     return el;
   };
   for (const gr of groups) {
@@ -1216,7 +1218,13 @@ async function renderZoom({focusYear = 0} = {}) {
         reps.push(...pickReps(calendarFromDays(parseMonth(key), days).cells, each, isStarred));
       } catch { /* 대표를 못 받아도 줄(이름·장수)은 그대로 눌러서 갈 수 있다 */ }
     }
-    reps.slice(0, slots.length).forEach((rep, k) => { slots[k].replaceChildren(photoEl(rep, 'small', {label:'', retry:false})); slots[k].classList.add('has-photo'); });
+    reps.slice(0, slots.length).forEach((rep, k) => {
+      const b = document.createElement('button');
+      b.type = 'button'; b.className = 'photos-zph has-photo'; b.dataset.photosZopen = rep.day || ''; b._rep = rep;
+      b.setAttribute('aria-label', `${rep.day ? dayHead(rep.day) : ''} ${rep.video ? '동영상' : '사진'} 열기`.trim());
+      b.append(photoEl(rep, 'small', {label:'', retry:false}));
+      slots[k].replaceWith(b);
+    });
   };
   const rows = [...wrap.querySelectorAll('.photos-zrow')];
   if (globalThis.IntersectionObserver) {
@@ -1264,6 +1272,14 @@ function zoomGo(go) {
   } else if (kind === 'year' && /^\d{4}$/.test(key || '')) {
     openZoomLayer('year'); zoomSave('month'); paintTools(); renderZoom({focusYear:Number(key)});
   }
+}
+// 월·연 보기의 작은 사진 한 장 누르기: 그 날 목록으로 가서 그 사진을 크게 연다(홈 '오늘 사진'과 같은 길, showRequestedDay).
+// 뒤로가기는 크게 보기 → 그 날 목록 → 월·연 보기 순서로 한 겹씩.
+function zoomOpenPhoto(rep) {
+  if (!rep?.day || !parseMonth(rep.day.slice(0, 7))) return;
+  openZoomLayer(level); zoomSave('day'); zio?.disconnect(); select.stop();
+  paintTools(); paintRail();
+  return showRequestedDay({day:rep.day, key:rep.key || rep.id});
 }
 // [휴지통]: Web2에서 지운 사진. 열 때마다 서버가 30일 지난 것을 조금씩 원드라이브 휴지통으로 보낸다.
 async function renderTrash({reload = false} = {}) {
@@ -4249,6 +4265,7 @@ root.addEventListener('click', event => {
   if (b.matches('[data-photos-cal]')) { calCursor = Number(b.dataset.photosCal) < 0 ? prevMonth(calCursor) : nextMonth(calCursor); return renderCalendar(); }
   if (b.matches('[data-photos-cal-day]')) return goDay(b.dataset.photosCalDay);
   if (b.matches('[data-photos-zgo]')) return zoomGo(b.dataset.photosZgo);
+  if (b.matches('[data-photos-zopen]')) return zoomOpenPhoto(b._rep);
   if (b.matches('[data-photos-name-cancel]')) return nameDone(null);
   if (b.matches('[data-photos-up-retry]')) { if (up) up.failed = ''; paintList(); return loadUp(); }
   if (b.matches('[data-photos-more]')) { failed = ''; paintList(); return loadMore(); }
