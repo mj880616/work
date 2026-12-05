@@ -4,7 +4,7 @@
 #blogView .bg-top .bg-name{font-size:var(--ds-text-head);font-weight:var(--ds-weight-medium,600);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
 #blogView .bg-top-acts{display:flex;gap:4px;flex:none}
 #blogView .bg-list{list-style:none;margin:0 0 6px;padding:0}
-#blogView .bg-item{border-bottom:.5px solid var(--kptu-border);padding:0;display:grid;grid-template-columns:28px 1fr;align-items:center}
+#blogView .bg-item{border-bottom:.5px solid var(--kptu-border);padding:0;display:grid;grid-template-columns:28px minmax(0,1fr);align-items:center}
 #blogView .bg-grip{width:28px;min-height:var(--ds-field-height);padding:0;border:0;background:transparent;color:var(--kptu-muted);cursor:grab;touch-action:none}
 #blogView .bg-grip:focus-visible{outline:2px solid var(--kptu-primary-ink);outline-offset:-2px}
 #blogView .bg-row{display:flex;align-items:baseline;justify-content:space-between;gap:8px;width:100%;box-sizing:border-box;padding:var(--ds-row-pad-y) 0;background:none;border:0;color:inherit;font:inherit;font-size:var(--ds-text-row);text-align:left;cursor:pointer;min-height:var(--kptu-touch-target,40px)}
