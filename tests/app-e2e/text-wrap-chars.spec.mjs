@@ -8,7 +8,10 @@ async function load(page,width,{pad=18,scale=1}={}){
  await page.setViewportSize({width,height:860});
  await page.goto(appOrigin+'/app/');
  await page.setContent(`<link rel=stylesheet href="${appOrigin}/app/theme-tokens.css"><link rel=stylesheet href="${appOrigin}/app/ed-doc.css"><body style="margin:0"><div class="ed-doc" style="padding:16px ${pad}px;width:${width}px;box-sizing:border-box;font-size:calc(var(--ds-text-read,15px) * ${scale})"><p class="ed-p" id="ko">${KO}</p><p class="ed-p" id="mix">${MIX}</p><table><tr><td id="td">${KO}</td></tr></table></div>`);
- await page.waitForFunction(()=>getComputedStyle(document.querySelector('.ed-doc')).wordBreak!==undefined);
+ await page.locator('.ed-doc').waitFor();
+ // Wait until both style sheets are really applied (the page was just replaced; .ed-doc may exist before its CSS).
+ await page.waitForFunction(()=>{const el=document.querySelector('.ed-doc');return !!el&&[...document.querySelectorAll('link[rel=stylesheet]')].every(l=>l.sheet)&&getComputedStyle(el).overflowWrap==='anywhere';});
+ await page.evaluate(()=>document.fonts.ready);
 }
 // Per rendered line: the room left at the right of the paragraph, and the text of that line.
 const lines=(page,id)=>page.evaluate(id=>{
