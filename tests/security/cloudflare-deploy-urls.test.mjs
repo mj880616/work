@@ -216,7 +216,8 @@ test('workflow checks the Web1 closed notice on work and keeps the share and abo
 // S68-01: bokdoong.com shows its own moved notice; the old phone app sign-in return page stays, return pages go on.
 test('workflow checks the bokdoong.com moved notice, the kept sign-in return page and the forwarded returns', () => {
   const title = '주소가 workonplus.com으로 바뀌었어요';
-  assert.ok(workflow.includes(`check_moved_notice 'https://bokdoong.com/' 'https://workonplus.com/work/app/' '${title}'`));
+  assert.ok(workflow.includes("check_blog_page 'https://bokdoong.com/'"), 'the root is the blog page (BLOG ②-b)');
+  assert.ok(!workflow.includes("check_moved_notice 'https://bokdoong.com/' "), 'the root is no longer the moved notice');
   assert.ok(workflow.includes(`check_moved_notice 'https://bokdoong.com/work/app/?view=calendar' 'https://workonplus.com/work/app/?view=calendar' '${title}'`));
   assert.ok(workflow.includes("check_redirect 'https://bokdoong.com/work/app/onedrive-return.html?probe=1' 'https://workonplus.com/work/app/onedrive-return.html?probe=1'"));
   assert.ok(workflow.includes("check_redirect 'https://bokdoong.com/work/app/?view=calendar&google=error&native=android' 'https://workonplus.com/work/app/?view=calendar&google=error&native=android'"));
