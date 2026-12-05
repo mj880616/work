@@ -85,7 +85,7 @@ for (const width of [1440, 1280]) {
     await expect.poll(() => server.value?.note_board).toBe(B);
     await checkPlace(page, { side: true });
     // [+ 새 보드] 그대로: 이름을 넣으면 새 보드가 골라지고 서버에 기억된다.
-    await page.locator('[data-nbb] [data-nbb-new]').click();
+    await page.locator('[data-nbb-side] [data-nbb-new]').click(); // 보드가 있으면 [+ 새 보드]는 왼쪽 '보드' 상자 아래
     const ask = page.locator('.kptu-ask');
     await ask.waitFor({ state: 'visible' });
     await ask.locator('.kptu-ask-field').fill('새 판');
