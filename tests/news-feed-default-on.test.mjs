@@ -73,7 +73,9 @@ const ADDED_ON = ['news-newscham', 'news-mediatoday'];
 const TURNED_ON = ['news-labortoday', 'news-pressian'];
 // NEWS-수집처늘리기(사용자 2026-11-28): 주제 묶음(AI 코딩·축구)과 사회·정치 양질 블로그 — 기본 켬·다 받기·본문 안 읽음, 맨 끝 순서(tests/news-more-sources.test.mjs).
 const MORE_ON = ['news-simonwillison', 'news-lucumr', 'news-mitchellh', 'news-addyosmani', 'news-harperreed', 'news-martinfowler', 'news-latentspace', 'news-steipete', 'news-geeknews',
-  'news-arseblog', 'news-arseblognews', 'news-spielverlagerung', 'news-mastermind', 'news-analyticsfc', 'news-slownews', 'news-guardian-opinion', 'news-noahpinion', 'news-lpeproject', 'news-opendemocracy', 'news-phenomenalworld', 'news-nlr-sidecar'];
+  'news-arseblog', 'news-arseblognews', 'news-spielverlagerung', 'news-mastermind', 'news-analyticsfc', 'news-slownews', 'news-guardian-opinion', 'news-noahpinion', 'news-lpeproject', 'news-opendemocracy', 'news-phenomenalworld', 'news-nlr-sidecar',
+  // READ-큐레이션(2026-12-04): 취미·생활·책·문화·역사 묶음과 AI 코딩·축구 추가분(tests/news-reading-curation.test.mjs)
+  'news-gqkorea', 'news-putthison', 'news-permanentstyle', 'news-heddels', 'news-ivystyle', 'news-dieworkwear', 'news-dezeen-interiors', 'news-designmilk', 'news-guardian-gardens', 'news-guardian-food', 'news-bonappetit', 'news-saveur', 'news-parisreview', 'news-lithub', 'news-electricliterature', 'news-wwb', 'news-guardian-books', 'news-guardian-film', 'news-guardian-music', 'news-pitchfork', 'news-quietus', 'news-bandcampdaily', 'news-mubi', 'news-letterboxd', 'news-filmcomment', 'news-khan-culture', 'news-idology', 'news-smithsonian-history', 'news-publicdomainreview', 'news-jstordaily', 'news-medievalists', 'news-ageofrevolutions', 'news-historyextra', 'news-chinaheritage', 'news-historyworkshop', 'news-sslh', 'news-madeinchina', 'news-monthlyreview', 'news-historicalmaterialism', 'news-oneusefulthing', 'news-registerspill', 'news-guardian-football'];
 
 test('카탈로그: 종합지는 기본 켬·다 받기(NEWS-다받기 11/09)·수집 때 본문 안 읽음, 주소는 https, 화면 목록에 on이 실림', () => {
   // 기본 켬 매체는 이 목록과 정확히 같아야 한다(카탈로그에 줄을 더하면 여기도 고친다).

@@ -77,7 +77,7 @@ const MINE = { id: '40000000-0000-4000-8000-0000000000aa', title: '칠판 사진
 const TEXTS = [{ id: 't1', body: '가운데 주제', x: 200, y: 360 }, { id: 't2', body: '배경 없는 글', kind: 'label', shape: 'plain', x: 520, y: 420 }, { id: 't3', body: '', kind: 'shape', shape: 'ellipse', x: 700, y: 200, w: 120, h: 80 }];
 const LINES = [{ id: 'L1', from_note: 'n1', to_text: 't1' }];
 async function openExport(page, kind) {
-  await page.locator('[data-nbb-board]').first().click({ button: 'right' });
+  await page.locator('[data-nbb] [data-nbb-cur-more]').click(); // 판 머리 ⋯ = 지금 보드 메뉴
   const item = page.locator(`[data-nbb-menu] [data-nbb-export="${kind}"]`);
   await expect(item).toBeVisible();
   const dl = page.waitForEvent('download');
