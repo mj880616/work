@@ -77,7 +77,7 @@ function showHtml(html, title) {
 export function renderFailed() {
   const box = el('section', 'sr-closed');
   box.append(el('h1', 'sr-title', '페이지를 불러오지 못했어요'),
-    el('p', '', '인터넷 연결을 확인하고 새로고침해 주세요. 계속 안 열리면 링크를 보낸 사람에게 다시 받아 주세요.'));
+    el('p', '', '인터넷 연결을 확인하고 다시 열어 주세요. 계속 안 열리면 링크를 보낸 사람에게 다시 받아 주세요.'));
   return [box];
 }
 export const READ_TIMEOUT_MS = 15000;

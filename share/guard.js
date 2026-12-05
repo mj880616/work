@@ -18,7 +18,7 @@
     h.className = 'sr-title';
     h.textContent = '페이지를 불러오지 못했어요';
     var p = document.createElement('p');
-    p.textContent = '인터넷 연결을 확인하고 새로고침해 주세요. 계속 안 열리면 링크를 보낸 사람에게 다시 받아 주세요.';
+    p.textContent = '인터넷 연결을 확인하고 다시 열어 주세요. 계속 안 열리면 링크를 보낸 사람에게 다시 받아 주세요.';
     box.appendChild(h);
     box.appendChild(p);
     m.appendChild(box);
