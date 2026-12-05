@@ -593,7 +593,7 @@ html.nb-drag-on, html.nb-drag-on body { overscroll-behavior:none; }
 .nbb-drawer::backdrop { background:color-mix(in srgb,var(--kptu-ink) 46%,transparent); }
 .nbb-drawer-head { display:flex; align-items:center; gap:6px; font-size:var(--ds-text-body,14px); margin-bottom:6px; }
 .nbb-drawer-head b { flex:1 1 auto; min-width:0; font-weight:var(--ds-weight-medium,500); }
-.nbb-drawer .nbb-pick-x { width:28px; height:28px; min-height:0; margin:0; padding:0; border:0; background:transparent; color:var(--kptu-muted); font-size:18px; line-height:1; }
+.nbb-drawer .nbb-pick-x { width:28px; height:28px; min-height:0; margin:0; padding:0; border:0; background:transparent; color:var(--kptu-muted); font-size:var(--ds-text-title,18px); line-height:1; }
 .nbb-drawer .nbb-menu { z-index:2; }
 /* T1(폰 420px 이하): 도구줄이 판 폭보다 길어지면 줄 안에서 옆으로 밀리고 오른쪽 끝이 흐려진다(단추는 한 줄 그대로). 누르는 자리 높이는 줄 높이로 줄어든다. */
 @media (max-width:420px) {
@@ -625,7 +625,7 @@ html.nb-drag-on, html.nb-drag-on body { overscroll-behavior:none; }
 .nbb-pick::backdrop { background:color-mix(in srgb,var(--kptu-ink) 46%,transparent); }
 .nbb-pick-head { display:flex; align-items:center; gap:6px; font-size:13px; }
 .nbb-pick-head b { flex:1 1 auto; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-weight:600; }
-.nbb-pick .nbb-pick-x { width:28px; height:28px; min-height:0; margin:0; padding:0; border:0; background:transparent; color:var(--kptu-muted); font-size:18px; line-height:1; }
+.nbb-pick .nbb-pick-x { width:28px; height:28px; min-height:0; margin:0; padding:0; border:0; background:transparent; color:var(--kptu-muted); font-size:var(--ds-text-title,18px); line-height:1; }
 .nbb-pick-find { height:30px; box-sizing:border-box; padding:0 8px; border:var(--ds-line-width,1px) solid var(--kptu-border); border-radius:var(--ds-radius-control,8px); background:var(--kptu-surface); color:inherit; font:inherit; font-size:14px; }
 .nbb-pick-list { flex:1 1 auto; min-height:120px; overflow:auto; }
 .nbb-pick-foot { display:flex; justify-content:flex-end; }
