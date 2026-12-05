@@ -131,6 +131,8 @@ import { NOTE_IMPORT_EVENT, isImporting, importIntoNote } from './note-import.js
 import { noteLinkUrl } from './note-import-model.mjs';
 // NOTE-게시 ②(docs/design/note-publish.md): 노트 ⋯ [공유 링크 만들기]·[링크 복사]·[게시 멈춤], 읽기 머리 한 줄, [목록] '게시 중' 거르기.
 import { createNotePublish } from './note-publish.js';
+// BLOG ③(docs/design/blog.md 2-2절): 노트 ⋯ [블로그에 올리기]·[다시 올리기]·[공개 끄기] — 운영자 기능 blog인 계정에만 칸이 있다(note-blog.js).
+import { createNoteBlog, BLOG_PUB_LABELS } from './note-blog.js';
 // S71-69 SHARE-글공유 ②: 노트 ⋯ [공유] — 글만 있는 노트는 바로 '제목 + 본문 글', 아니면 고르기 [HTML 파일][PDF 파일][링크][글만 보내기].
 import { noteIsPlain, noteShareText, noteFileName, NOTE_LINK_ASK, NOTE_SHARE_NOTE } from './note-share-model.mjs';
 import { shareNoteText, shareNoteFile, openNoteShareChoices } from './note-share.js';
@@ -195,6 +197,7 @@ export function mountNotes(host, {esc, rt = window.KPTURuntime, onOpenChange = (
   let calMonth = monthNow(), calDay = '';
   // NOTE-게시 ②: 게시 상태(서버 짝 표·페이지 상태, 링크 값은 들고 있지 않음)와 [목록] '게시 중' 거르기(화면 메모리만).
   const notePub = createNotePublish({rt});
+  const noteBlog = createNoteBlog({rt});
   let pubOnly = false;
   // NOTE-탐색기 후속 ⑦: 선택 상태 코드는 자료실과 같은 공용 부품(select-mode.js). 한 겹(basket-note-select)을 열어 폰 뒤로가기가 선택 모드를 끈다.
   const pick = createSelectMode({layer:'basket-note-select', onBack:() => renderList()});
@@ -1143,7 +1146,7 @@ export function mountNotes(host, {esc, rt = window.KPTURuntime, onOpenChange = (
     marksRun = run;
     try {
       // S69-27: 휴지통 수도 같이 기다려 한 번만 그린다(늦게 와서 다시 그리면 막 잡은 줄이 떨어져 나간다 — STAB-노트폴더끌기시험과 같은 까닭).
-      const [result, fold] = await Promise.all([readNoteDocs(rt), readNoteFolders(rt), loadMemos({force:true}), newsMarks.load(), pinLock.ready(), noteTrash.load().catch(() => {}), notePub.load().catch(() => {}), summaryMakingKnown()]);
+      const [result, fold] = await Promise.all([readNoteDocs(rt), readNoteFolders(rt), loadMemos({force:true}), newsMarks.load(), pinLock.ready(), noteTrash.load().catch(() => {}), notePub.load().catch(() => {}), summaryMakingKnown(), noteBlog.load()]);
       if (marksRun === run) marksRun = 0;
       if (run !== epoch || owner !== scope()) return;
       notes = result.notes; links = result.links; loaded = true;
@@ -1249,12 +1252,21 @@ export function mountNotes(host, {esc, rt = window.KPTURuntime, onOpenChange = (
       ...(!pinLock.noteHidden(note) ? [['data-note-share', '공유']] : []),
       // NOTE-게시 ②: 잠근 폴더의 노트는 게시를 새로 열지 않는다(이미 게시 중이면 [게시 멈춤]만). 게시 상태를 못 읽었으면 칸을 내지 않는다.
       ...(notePub.isReady() ? pubMenu(notePub.stateOf(note.id), {locked:pinLock.noteInLockedFolder(note)}).map(k => [`data-note-pub-${k}`, PUB_LABELS[k]]) : []),
+      // BLOG ③: 블로그에 올리기(운영자 기능 blog만 — 칸 자체를 내지 않음). 링크 게시와 따로 켠다.
+      ...noteBlog.keys(note, {locked:pinLock.noteInLockedFolder(note)}).map(k => [`data-note-blog-${k}`, BLOG_PUB_LABELS[k]]),
       // S69-97 노트 알림·서식: [알림 걸기…](걸려 있으면 [알림 수정…]) · [서식으로 저장](이 노트 글을 내 서식으로).
       ['data-note-alarm', noteAlarmAt(note) ? '알림 수정…' : '알림 걸기…'], ['data-note-form-save', '서식으로 저장'],
       ['data-note-to-hwp', '이 노트를 HWP로'], // S71-61: 이 노트 글로 HWP 편집 [노조 서식으로 만들기](노트는 그대로)
       ['data-note-to-diary', '하루 기록으로 보내기'], // S48-56: 그날 일기 끝에 글·사진을 더하고 노트는 휴지통(diary-send.js)
       ['data-note-delete', '삭제', 'basket-menu-danger']];
   };
+  // BLOG ③: 블로그 올리기·다시 올리기·공개 끄기 한 번에 하나(링크 게시와 같은 잠금). 서버 길·사본은 note-blog.js → blog-store.js.
+  async function blogAct(kind, note, anchor) {
+    if (pubBusy || !note) return;
+    if (kind === 'make' && pinLock.noteInLockedFolder(note)) return;
+    pubBusy = true;
+    try { await noteBlog.act(kind, note, {notify, askConfirm, anchor}); } finally { pubBusy = false; }
+  }
   // FILE-누르면동작: a stored attachment as the shared file shape (file-actions.js).
   const noteFile = (note, fileId) => { const f = (note?.attachments || []).find(x => x.drive_file_id === fileId); return f ? {name: attachmentName(f), mime: f.mime_type, driveId: fileId, noteId: note.id} : null; };
   const fileFail = text => say(text);
@@ -2605,6 +2617,9 @@ export function mountNotes(host, {esc, rt = window.KPTURuntime, onOpenChange = (
     else if (b.hasAttribute('data-note-pub-make')) void pubAct('make', note, from.trigger);
     else if (b.hasAttribute('data-note-pub-copy')) void pubAct('copy', note, from.trigger);
     else if (b.hasAttribute('data-note-pub-stop')) void pubAct('stop', note, from.trigger);
+    else if (b.hasAttribute('data-note-blog-make')) void blogAct('make', note, from.trigger);
+    else if (b.hasAttribute('data-note-blog-again')) void blogAct('again', note, from.trigger);
+    else if (b.hasAttribute('data-note-blog-off')) void blogAct('off', note, from.trigger);
     else if (b.hasAttribute('data-nx-goto-folder')) gotoFolder(note);
     else if (b.hasAttribute('data-nx-select')) startSelect('n:' + note.id);
     else if (b.hasAttribute('data-note-folder-move')) openMovePicker(from.trigger, {notes:[note.id], folders:[]});

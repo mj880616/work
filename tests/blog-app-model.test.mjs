@@ -1,0 +1,88 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {cleanName, nextSort, joinPosts, boardCounts, livePosts, postOfNote, shortDate, noteChanged, blogBlocks, keyedPhotos, blogMenu, postUrl, boardUrl, BLOCKS_MAX_BYTES} from '../app/blog-app-model.mjs';
+
+const U1 = '61000000-0000-4000-8000-000000000001', K = 'a'.repeat(64);
+const note = {id: 'n1', title: '제목', raw_text: '첫 줄\n\n둘째 줄', updated_at: '2026-12-05T10:00:00Z', attachments: [{drive_file_id: 'D1'}],
+  doc: {v: 'ed1', doc: {type: 'doc', content: [
+    {type: 'paragraph', content: [{type: 'text', text: '본문', marks: [{type: 'link', attrs: {href: 'https://example.com/'}}]}]},
+    {type: 'image', attrs: {src: 'drive:D1', alt: '사진'}},
+    {type: 'image', attrs: {src: 'drive:OTHER'}},
+    {type: 'file', attrs: {name: '첨부.pdf', size: 12, src: 'drive:SECRETFILE'}}]}}};
+
+test('cleanName: 1~max자, 제어 글자·겹 공백 정리, 빈 글자는 거절', () => {
+  assert.equal(cleanName('  일기   모음 '), '일기 모음');
+  assert.equal(cleanName('a\u0000b'), 'a b');
+  assert.equal(cleanName(''), null);
+  assert.equal(cleanName('   '), null);
+  assert.equal(cleanName('가'.repeat(40)), '가'.repeat(40));
+  assert.equal(cleanName('가'.repeat(41)), null);
+  assert.equal(cleanName('가'.repeat(60), 60)?.length, 60);
+});
+test('nextSort: 빈 목록 0, 그다음은 가장 큰 줄 번호 + 1', () => {
+  assert.equal(nextSort([]), 0);
+  assert.equal(nextSort([{sort: 0}, {sort: 4}]), 5);
+  assert.equal(nextSort(null), 0);
+});
+test('blogBlocks: 사진은 이 글 페이지 사진만, Drive 번호·첨부 번호는 어디에도 없음', () => {
+  const blocks = blogBlocks(note, new Map([['drive:D1', {id: U1, key: K}]]));
+  const text = JSON.stringify(blocks);
+  assert.equal(blocks.length, 1);
+  assert.deepEqual(blocks[0].doc.doc.content[1], {type: 'image', attrs: {src: `share:${U1}`, key: K, alt: '사진'}});
+  assert.deepEqual(blocks[0].doc.doc.content[2], {type: 'image', attrs: {}}, '올리지 못한 사진은 자리만');
+  assert.deepEqual(blocks[0].doc.doc.content[3], {type: 'file', attrs: {name: '첨부.pdf', size: 12}});
+  for (const bad of ['drive:', 'D1', 'OTHER', 'SECRETFILE']) assert.ok(!text.includes(bad), bad);
+});
+test('blogBlocks: 서버 링크 길(noteBlocks)과 같은 사본(우리 쪽 key 칸만 더 있음)', async () => {
+  const {noteBlocks} = await import('../supabase/functions/share-page-read/handler.ts');
+  const mine = blogBlocks(note, new Map([['drive:D1', {id: U1, key: K}]]));
+  const theirs = noteBlocks(note, new Map([['drive:D1', U1]]));
+  const dropKey = v => JSON.parse(JSON.stringify(v, (k, x) => (k === 'key' ? undefined : x)));
+  assert.deepEqual(dropKey(mine), dropKey(theirs));
+  const plain = {raw_text: '가\n\n나', doc: null};
+  assert.deepEqual(blogBlocks(plain), noteBlocks(plain));
+});
+test('blogBlocks: 서식 없는 옛 노트는 줄마다 문단, 너무 긴 글은 거절(code too_big)', () => {
+  const b = blogBlocks({raw_text: '가\n\n나'});
+  assert.deepEqual(b[0].doc.doc.content.map(n => n.content?.[0]?.text ?? null), ['가', null, '나']);
+  assert.throws(() => blogBlocks({raw_text: ('가'.repeat(99) + '\n').repeat(Math.ceil(BLOCKS_MAX_BYTES / 100) + 50)}), e => e.code === 'too_big');
+});
+test('keyedPhotos: 사본 안 사진 줄에서 지문 → 사진 id (다시 올릴 때 같은 사진을 또 올리지 않음)', () => {
+  const m = keyedPhotos(blogBlocks(note, new Map([['drive:D1', {id: U1, key: K}]])));
+  assert.deepEqual([...m], [[K, U1]]);
+  assert.equal(keyedPhotos([]).size, 0);
+  assert.equal(keyedPhotos(null).size, 0);
+});
+test('joinPosts·boardCounts·livePosts: 휴지통 페이지·모양 틀린 줄은 빠지고, 내려간(draft) 글은 세지 않음', () => {
+  const posts = [
+    {id: 'p1', board_id: 'b1', page_id: 'g1', note_id: 'n1', public_key: '0123456789', published_at: '2026-12-01T00:00:00Z', republished_at: null},
+    {id: 'p2', board_id: 'b1', page_id: 'g2', note_id: 'n2', public_key: 'abcdef0123', published_at: '2026-12-03T00:00:00Z', republished_at: null},
+    {id: 'p3', board_id: 'b2', page_id: 'gX', note_id: 'n3', public_key: 'abcdef0124', published_at: '2026-12-03T00:00:00Z', republished_at: null},
+    {id: 'p4', board_id: 'b2', page_id: 'g4', note_id: 'n4', public_key: 'BAD', published_at: '2026-12-03T00:00:00Z', republished_at: null},
+    {id: 'p5', board_id: 'b2', page_id: 'g5', note_id: 'n5', public_key: 'abcdef0125', published_at: '2026-12-02T00:00:00Z', republished_at: null}];
+  const pages = [{id: 'g1', title: '하나', status: 'published'}, {id: 'g2', title: '둘', status: 'published'}, {id: 'g4', title: '넷', status: 'published'}, {id: 'g5', title: '다섯', status: 'draft'}];
+  const j = joinPosts(posts, pages);
+  assert.deepEqual(j.map(p => p.id), ['p2', 'p5', 'p1'], '게시일 최신순, 휴지통(g3 없음)·틀린 key 제외');
+  assert.deepEqual(livePosts(j).map(p => p.id), ['p2', 'p1']);
+  assert.deepEqual(boardCounts([{id: 'b1'}, {id: 'b2'}], j).map(b => b.count), [2, 0]);
+  assert.equal(postOfNote(j, 'n5').live, false);
+  assert.equal(postOfNote(j, 'zz'), null);
+});
+test('blogMenu: 올라간 글은 [다시 게시][공개 끄기], 안 올린 글은 [블로그에 게시], 잠근 폴더는 새로 올리지 않음', () => {
+  assert.deepEqual(blogMenu(null), ['make']);
+  assert.deepEqual(blogMenu({live: false}), ['make']);
+  assert.deepEqual(blogMenu({live: true}), ['again', 'off']);
+  assert.deepEqual(blogMenu(null, {locked: true}), []);
+  assert.deepEqual(blogMenu({live: true}, {locked: true}), ['off']);
+  assert.deepEqual(blogMenu(null, {ready: false}), []);
+});
+test('주소·날짜·노트 바뀜', () => {
+  assert.equal(postUrl('0123456789'), 'https://bokdoong.com/post/0123456789');
+  assert.equal(boardUrl('0123456789'), 'https://bokdoong.com/board/0123456789');
+  assert.equal(postUrl('x'), null);
+  assert.equal(shortDate('2026-11-25T16:00:00Z', new Date('2026-12-05T00:00:00Z')), '11.26', '서울 날짜');
+  assert.equal(shortDate('2025-11-25T01:00:00Z', new Date('2026-12-05T00:00:00Z')), '2025.11.25');
+  assert.equal(shortDate('x'), '');
+  assert.equal(noteChanged({publishedAt: '2026-12-01T00:00:00Z'}, {updated_at: '2026-12-02T00:00:00Z'}), true);
+  assert.equal(noteChanged({publishedAt: '2026-12-02T00:00:00Z'}, {updated_at: '2026-12-02T00:00:00Z'}), false);
+});
