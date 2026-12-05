@@ -995,7 +995,7 @@ test('[하루 기록] 목록 폰 390 줄 밀기: 왼쪽 [고정][별표][수정]
  const detail=page.locator('#diaryRoot [data-diary-detail]');await expect(detail).toBeVisible();await expect(detail).toContainText('글만 쓴 날');
  await detail.locator('[data-diary-detail-close]').click();await expect(detail).toBeHidden();
  // 오른쪽 밀기: 칸 없이 그 줄이 골라진다 → [별표] 한꺼번에.
- await expect(async()=>{await lvSwipe(lv.locator('[data-diary-lv-swipe="2026-10-03"]'),200);await expect(page.locator('#diaryRoot .row-swipe-pickbar')).toBeVisible({timeout:1000});}).toPass({timeout:10000});
+ await expect(async()=>{await lvSwipe(lv.locator('[data-diary-lv-swipe="2026-10-03"]'),200);await expect(lv.locator('[data-row-swipe-key="select"]')).toBeVisible({timeout:1000});await expect(page.locator('#diaryRoot .row-swipe-pickbar')).toBeHidden();await lv.locator('[data-row-swipe-key="select"]').click();await expect(page.locator('#diaryRoot .row-swipe-pickbar')).toBeVisible({timeout:1000});}).toPass({timeout:10000});
  await expect(page.locator('#diaryRoot .row-swipe-pick-count')).toHaveText('1개 선택됨');
  await expect(lv.locator('[data-row-swipe-key="select"]')).toHaveCount(0);
  await expect(page.locator('#diaryRoot .row-swipe-pickbar [data-row-pick-stop]')).toHaveCount(0); // S70-64b: ✕ 없음 — 끝내기는 Esc·뒤로가기

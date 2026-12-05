@@ -40,6 +40,11 @@ async function touchTap(locator) {
 async function swipePick(page, locator) {
   await expect(async () => {
     await swipe(locator, 320);
+    // READ-밀기선택분리: 오른쪽 밀기는 [선택] 칸만 연다(아직 선택 0개) → 칸을 눌러야 선택이 시작된다.
+    const cell = page.locator('[data-row-swipe-key="select"]').first();
+    await expect(cell).toBeVisible({ timeout: 1000 });
+    await expect(page.locator('.row-swipe-pickbar:visible, .kptu-selbar:visible')).toHaveCount(0);
+    await cell.click();
     await expect(page.locator('.row-swipe-pickbar:visible, .kptu-selbar:visible').first()).toBeVisible({ timeout: 1000 });
   }).toPass({ timeout: 15000 });
   await expect(page.locator('[data-row-swipe-key="select"]')).toHaveCount(0);
@@ -162,6 +167,9 @@ test('Now 뉴스 412: 실제 손가락처럼(포인터 + 터치 함께) 글 줄 
   await expect(item(page, 'k1')).toBeVisible();
   await expect(async () => {
     await both(item(page, 'c1'), 320);
+    await expect(page.locator('[data-row-swipe-key="select"]')).toBeVisible({ timeout: 1000 });
+    await expect(page.locator('#newsRoot .row-swipe-pickbar')).toBeHidden(); // 밀기만으로는 선택되지 않는다
+    await page.locator('[data-row-swipe-key="select"]').click();
     await expect(page.locator('#newsRoot .row-swipe-pickbar')).toBeVisible({ timeout: 1000 });
   }).toPass({ timeout: 15000 });
   await expect(page.locator('[data-row-swipe-key="select"]')).toHaveCount(0);

@@ -169,10 +169,13 @@ test('[3] 폰 업데이트 줄(Raindrop식): 왼쪽으로 끝까지 밀어도 �
 
 test('[3] 폰 업데이트 줄: 오른쪽으로 밀면 [고르기] → 다른 줄을 눌러 더 고르고 한 번에 [삭제](휴지통)', async ({ page }) => {
   const f = await updates(page, 412);
-  // S70-64(W3): 오른쪽으로 반 칸 넘게 밀고 떼면 칸을 열어 두지 않고 바로 그 줄이 골라진다.
+  // READ-밀기선택분리: 오른쪽으로 밀면 [선택] 칸만 열린다(선택 0개). 칸을 눌러야 그 줄이 골라진다.
   await swipe(page.locator(`[data-basket-row="${A}"]`), 50);
-  await expect(page.locator('#basketRows [data-row-swipe-act="start"]')).toHaveCount(0);
   const bar = page.locator('#basketView .row-swipe-pickbar');
+  await expect(page.locator('#basketRows [data-row-swipe-act="start"]')).toHaveCount(1);
+  await expect(bar).toHaveCount(0);
+  await page.locator('#basketRows [data-row-swipe-act="start"]').tap();
+  await expect(page.locator('#basketRows [data-row-swipe-act="start"]')).toHaveCount(0);
   await expect(bar.locator('.row-swipe-pick-count')).toHaveText('1개 선택됨');
   await expect(bar.locator('[data-row-pick-all]')).toHaveAttribute('aria-checked', 'false');
   // S70-64b: 막대 = [전체 선택][삭제] 두 칸(보류는 줄 밀기·⋯로).
@@ -220,6 +223,9 @@ test('[3] 폰 노트 줄: 왼쪽으로 조금 밀면 [옮기기][수정][삭제]
   await expect(async () => {
     if (await bar.isVisible()) return;
     await swipe(page.locator('[data-note-row="n-two"]'), 320);
+    await expect(pick).toBeVisible({ timeout: 3000 });
+    await expect(bar).toBeHidden(); // 밀기만으로는 선택되지 않는다
+    await pick.tap();
     await expect(bar).toBeVisible({ timeout: 3000 });
   }).toPass({ timeout: 20000 });
   await expect(pick).toHaveCount(0);

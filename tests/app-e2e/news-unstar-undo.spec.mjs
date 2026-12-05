@@ -287,9 +287,13 @@ test('읽을 거리 412: News에서 보낸 줄을 골라 [삭제] — 묻지 않
     expect(sent).toBe(true);
   }).toPass({ timeout: 10000 });
   const bar = page.locator('#readingView .row-swipe-pickbar');
-  // S70-64 W3: 오른쪽 밀기 = 바로 그 줄 선택([선택] 칸이 남지 않음).
+  // READ-밀기선택분리: 오른쪽 밀기 = [선택] 칸만 열림 → 칸을 눌러야 그 줄이 골라진다.
+  const pickCell = page.locator('#readingView [data-row-swipe-key="select"]');
+  await expect(pickCell).toBeVisible();
+  await expect(bar).toBeHidden();
+  await pickCell.click();
   await expect(bar).toBeVisible();
-  await expect(page.locator('#readingView [data-row-swipe-key="select"]')).toHaveCount(0);
+  await expect(pickCell).toHaveCount(0);
   await row(page, T_N2).click();
   await expect(bar.locator('.row-swipe-pick-count')).toHaveText('2개 선택됨');
   await expect(bar.locator('[data-row-pick-act]')).toHaveText(['삭제']); // S70-64b: [전체 선택][삭제] 두 칸
