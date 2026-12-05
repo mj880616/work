@@ -6,6 +6,7 @@
 // 창 틀·뒤로가기·Esc·초점은 공용 작은 창(small-form-modal.js). 취소·뒤로가기·Esc·✕는 아무것도 바꾸지 않고 닫는다. 끌던 중 Esc는 그 끌기만 취소.
 import {openFormModal} from './small-form-modal.js';
 import {partStyles} from './part-styles.js';
+import {waitEl, failEl} from './wait-state.js';
 import {RATIOS, HANDLES, ratioValue, fullRect, isFull, clampRect, applyRatio, moveRect, resizeRect, keyRect, outputSize, fitScale, cropName, JPEG_QUALITY} from './note-image-crop-model.mjs';
 
 await partStyles('note-image-crop');
@@ -72,7 +73,7 @@ export async function openImageCrop({load, commit, trigger = document.activeElem
     fill(body) {
       body.innerHTML = `<div class="ncrop-wrap"><div class="ncrop-stage" data-ncrop-stage hidden><div class="ncrop-clip" aria-hidden="true"><canvas class="ncrop-view"></canvas><i class="ncrop-dim" data-ncrop-dim></i></div>
 <div class="ncrop-box" data-ncrop-box tabindex="0" role="group">${HANDLES.map(h => `<button type="button" class="ncrop-h ncrop-h-${h}" data-ncrop-h="${h}" aria-label="${HANDLE_NAME[h]} 손잡이 (화살표 키로 크기 바꾸기)"></button>`).join('')}</div></div>
-<p class="ncrop-wait" data-ncrop-wait role="status">사진을 불러오는 중…</p></div>
+<div class="ncrop-wait" data-ncrop-wait></div></div>
 <div class="ncrop-bar" data-ncrop-bar hidden><span class="ncrop-ratios" role="group" aria-label="비율">${RATIOS.map(r => `<button type="button" class="ncrop-ratio" data-ncrop-ratio="${r.key}" aria-pressed="${r.key === 'free'}">${r.text}</button>`).join('')}</span><span class="ncrop-size" data-ncrop-size aria-live="off"></span></div>`;
       stage = body.querySelector('[data-ncrop-stage]'); view = stage.querySelector('canvas'); dim = stage.querySelector('[data-ncrop-dim]'); box = stage.querySelector('[data-ncrop-box]');
       ratioBar = body.querySelector('[data-ncrop-bar]'); hint = body.querySelector('[data-ncrop-size]');
@@ -94,7 +95,8 @@ export async function openImageCrop({load, commit, trigger = document.activeElem
   applyBtn = ui.modal.querySelector('[data-sfm-ok]'); status = ui.modal.querySelector('[data-sfm-status]');
   if (applyBtn) applyBtn.disabled = true;
   const wait = () => ui.modal.querySelector('[data-ncrop-wait]');
-  const failLoad = text => { const w = wait(); if (w) { w.textContent = text; w.classList.add('is-fail'); } };
+  wait()?.append(waitEl({rows: 1, h: 120})); // 공용 기다림(글자 없는 회색 줄, 화면 읽기용 이름은 부품이 붙임)
+  const failLoad = text => wait()?.replaceChildren(failEl({text}));
 
   // ── 틀 조작: 포인터 하나로 마우스·손가락·펜. 끌던 중 Esc·취소(pointercancel)는 그 끌기만 되돌린다.
   let drag = null;

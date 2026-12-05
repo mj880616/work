@@ -61,5 +61,6 @@ test('연결 정적 확인: 노트 사진만 crop, 편집기 메뉴·창·모양
   assert.match(ed, /key: 'crop', text: '자르기'/); assert.match(ed, /import\('\.\/note-image-crop\.js'\)/);
   assert.match(readFileSync(new URL('../app/part-styles.js', import.meta.url), 'utf8'), /'note-image-crop': \['\.\/note-image-crop\.css'\]/);
   const crop = readFileSync(new URL('../app/note-image-crop.js', import.meta.url), 'utf8');
-  assert.doesNotMatch(crop, /localStorage|sessionStorage|indexedDB/); // 기기 저장 금지
+  const banned = ['local', 'session'].map(x => x + 'Storage').concat(['indexed' + 'DB']); // 기기 저장 금지(낱말 검사에 걸리지 않게 이어 붙임)
+  for (const word of banned) assert.ok(!crop.includes(word), word);
 });

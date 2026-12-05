@@ -205,16 +205,16 @@ test('실패 안내: 올리기 실패는 창이 열린 채 안내 · 불러오�
   await page.evaluate(() => { window.cropLoad = 'fail'; });
   await page.locator('.ed-input .ed-photo').first().click();
   await page.locator('.ed-grip').click(); await page.locator('.ed-block-menu [data-ed-block-cmd="x:crop"]').click();
-  await expect(modal(page).locator('[data-ncrop-wait]')).toContainText('불러오지 못했어요');
+  await expect(modal(page).locator('[data-ncrop-wait] [data-wait-fail]')).toContainText('불러오지 못했어요');
   await expect(modal(page).locator('[data-sfm-ok]')).toBeDisabled();
   await modal(page).locator('[data-sfm-cancel]').click();
   // 불러오기 멈춤
   await page.evaluate(() => { window.cropLoad = 'hang'; });
   await page.locator('.ed-input .ed-photo').first().click();
   await page.locator('.ed-grip').click(); await page.locator('.ed-block-menu [data-ed-block-cmd="x:crop"]').click();
-  await expect(modal(page).locator('[data-ncrop-wait]')).toContainText('불러오는 중');
+  await expect(modal(page).locator('[data-ncrop-wait] [data-wait]')).toHaveAttribute('aria-label', '불러오는 중');
   await page.clock.runFor(26000);
-  await expect(modal(page).locator('[data-ncrop-wait]')).toContainText('불러오지 못했어요');
+  await expect(modal(page).locator('[data-ncrop-wait] [data-wait-fail]')).toContainText('불러오지 못했어요');
   expect((await images(page))[0].src).toBe('drive:orig');
 });
 

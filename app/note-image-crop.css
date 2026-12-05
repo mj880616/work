@@ -15,8 +15,7 @@
 .ncrop-h-nw { left: 0; top: 0; cursor: nwse-resize; } .ncrop-h-n { left: 50%; top: 0; cursor: ns-resize; } .ncrop-h-ne { left: 100%; top: 0; cursor: nesw-resize; }
 .ncrop-h-e { left: 100%; top: 50%; cursor: ew-resize; } .ncrop-h-se { left: 100%; top: 100%; cursor: nwse-resize; } .ncrop-h-s { left: 50%; top: 100%; cursor: ns-resize; }
 .ncrop-h-sw { left: 0; top: 100%; cursor: nesw-resize; } .ncrop-h-w { left: 0; top: 50%; cursor: ew-resize; }
-.ncrop-wait { margin: 0; padding: 24px 0; font-size: var(--ds-text-meta, 13px); color: var(--kptu-muted); }
-.ncrop-wait.is-fail { color: var(--kptu-danger); }
+.ncrop-wait { width: 100%; padding: 8px 0; }
 .ncrop-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 8px; }
 .ncrop-bar[hidden] { display: none; }
 .ncrop-ratios { display: inline-flex; flex-wrap: wrap; gap: 4px; }
