@@ -907,3 +907,13 @@ html.nb-drag-on, html.nb-drag-on body { overscroll-behavior:none; }
 .nb-mini-body[hidden] { display:none; }
 .nb-mini-canvas { display:block; width:168px; height:112px; }
 .nb-mini-view { position:absolute; box-sizing:border-box; border:1.5px solid var(--kptu-primary); border-radius:2px; background:color-mix(in srgb, var(--kptu-primary) 8%, transparent); pointer-events:none; }
+
+/* NOTE-머리줄잠깐: 폰 노트 읽기 머리 줄('‹ 노트'·복사·⋯)은 위로 밀 때만 보이고 멈추면 사라진다(note-head-peek.js). 자리는 그대로(sticky + 투명)라 글이 움직이지 않는다.
+   맨 위·줄 안에 초점이 있을 때는 늘 보인다. 움직임 줄이기 설정이면 부드러운 전환 없이 바로 바뀐다. */
+@media(max-width:760px){
+  #appView #basketView > [data-note-host] > [data-note-detail] > .basket-detail-head[data-peek]{ position:sticky; top:var(--kptu-stick-top,0px); z-index:3; background:var(--kptu-bg); transition:opacity .15s ease; }
+  #appView #basketView > [data-note-host] > [data-note-detail] > .basket-detail-head[data-peek="off"]:not(:focus-within){ opacity:0; pointer-events:none; }
+}
+@media(max-width:760px) and (prefers-reduced-motion:reduce){
+  #appView #basketView > [data-note-host] > [data-note-detail] > .basket-detail-head[data-peek]{ transition:none; }
+}
