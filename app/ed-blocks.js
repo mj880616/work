@@ -25,7 +25,7 @@ export const HOLD_MS = 400;
 export const SLASH_ITEMS = [
   ['h1', '제목 1', 'h1 heading 제목 큰제목'], ['h2', '제목 2', 'h2 heading 제목'], ['h3', '제목 3', 'h3 heading 제목 작은제목'],
   ['bullet', '글머리 목록', 'bullet list ul 목록 글머리'], ['ordered', '번호 목록', 'number ordered ol 번호'], ['check', '할 일 체크', 'todo check task 할일 체크'],
-  ['quote', '인용', 'quote 인용'], ['rule', '구분선', 'hr rule divider line 구분선'], ['table', '표', 'table 표'],
+  ['quote', '인용', 'quote 인용'], ['rule', '구분선', 'hr rule divider line 구분선'], ['vrule', '세로 구분선', 'vrule vertical divider line 세로 구분선 세로선'], ['table', '표', 'table 표'],
   ['photo', '사진', 'image photo picture img 사진 그림'], ['toggle', '접기 블록', 'toggle fold details 접기 토글'], ['code', '코드', 'code pre 코드'],
   // NOTE-하위노트: 새 노트를 만들어 이 줄에 그 노트로 가는 제목 줄을 넣는다(노트 열기 화면에서만 — insert.subnote가 있을 때).
   ['subnote', '하위 노트', 'subnote child sub note 하위노트 하위 노트'],
@@ -38,7 +38,7 @@ export const TURN_ITEMS = [['p', '본문'], ['h1', '제목 1'], ['h2', '제목 2
 // 기호는 실제로 되는 입력 규칙만 적는다(ed-editor.js shortcutRules). 묶음은 목록 위에서 이 순서로 그린다.
 export const SLASH_GROUPS = [['text', '글'], ['insert', '넣기']];
 export const SLASH_GROUP_OF = {h1: 'text', h2: 'text', h3: 'text', bullet: 'text', ordered: 'text', check: 'text', quote: 'text', toggle: 'text', code: 'text',
-  rule: 'insert', table: 'insert', photo: 'insert', subnote: 'insert'};
+  rule: 'insert', vrule: 'insert', table: 'insert', photo: 'insert', subnote: 'insert'};
 export const SLASH_HINT = {h1: '#', h2: '##', h3: '###', bullet: '-', ordered: '1.', check: '[]', quote: '>', rule: '---', code: '```'};
 // 글자를 자모로 풀어 앞부분이 맞는지 본다 — 한글을 치는 중('ㅍ' → '표')에도 목록이 닫히지 않는다.
 const jamo = s => String(s || '').normalize('NFKD').replace(/\s+/g, '').toLowerCase();
@@ -686,6 +686,7 @@ export function mountBlocks({pm, view, schema, root, box, bar = root, handles = 
       case 'quote': go(pm.wrapIn(N.blockquote)); break;
       case 'code': go(pm.setBlockType(N.code_block)); break;
       case 'rule': insert.block(N.horizontal_rule.create()); break;
+      case 'vrule': insert.block(N.vertical_rule.create()); break;
       case 'table': insert.table(); break;
       case 'photo': insert.photo?.(); break;
       case 'subnote': insert.subnote?.(); break;

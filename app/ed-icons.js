@@ -15,6 +15,7 @@ export const BLOCK_ICONS = {
   toggle: LINE('M5 6l5 4-5 4', 'M13 8h7M13 13h7M5 19h15'),
   code: LINE('M9 7l-5 5 5 5M15 7l5 5-5 5'),
   rule: LINE('M4 12h16'),
+  vrule: LINE('M12 4v16'),
   table: LINE('M4 5h16v14H4zM4 10h16M4 15h16M10 5v14'),
   photo: [['path', {d: 'M4 5h16v14H4zM4 16l5-5 4 4 2-2 5 5'}], ['circle', {cx: '9', cy: '9.5', r: '1.3'}]],
   subnote: LINE('M6 3h9l4 4v14H6z', 'M14 3v5h5', 'M9 13h7M9 17h7'),

@@ -51,6 +51,9 @@
 .ed-doc ol.ed-ol-hangul{list-style-type:ed-o-hangul}
 .ed-doc li>.ed-p{margin:0 0 .15em}
 .ed-doc .ed-hr{height:0;margin:1.2em 0;border:0;border-top:var(--ds-line-width,1px) solid var(--ds-line,var(--kptu-border))}
+/* 세로 구분선(S87-04): 가운데에 서는 짧은 세로 선 하나. 가로 구분선과 같은 선 굵기·색. */
+.ed-doc .ed-vr{width:0;height:2.4em;margin:.6em auto;border:0;border-left:var(--ds-line-width,1px) solid var(--ds-line,var(--kptu-border));clear:both}
+.ed-input .ed-vr.ProseMirror-selectednode{outline:2px solid var(--kptu-primary);outline-offset:4px}
 .ed-doc .ed-code{margin:.4em 0 .8em;padding:10px 12px;border-radius:var(--ds-radius-control,8px);background:var(--kptu-surface-subtle);font-size:13px;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere}
 .ed-doc .ed-link{color:var(--kptu-link);text-decoration:underline}
 .ed-doc .ed-photo{display:flex;flex-direction:column;align-items:center;gap:4px;margin:.6em auto .9em;padding:18px 12px;max-width:420px;border:1px dashed var(--kptu-border-strong);border-radius:var(--ds-radius-control,8px);background:var(--kptu-surface-subtle);color:var(--kptu-muted);text-align:center}
@@ -272,6 +275,9 @@
 .ed-doc .ed-photo-row>.ed-photo.is-place{align-self:stretch;padding:12px 6px}
 .ed-doc .ed-photo-row>.ed-photo:not(.is-place) .ed-photo-img{width:100%;aspect-ratio:4/3;object-fit:cover}
 @media(max-width:480px){.ed-doc .ed-photo-row{--ed-tile:42%}}
+/* S87-04: 사진 줄(묶음)의 좌우·상하 스크롤 막대는 숨긴다. 스크롤 자체(손가락·휠·키보드)는 그대로. 코드 칸 등 다른 스크롤 영역은 건드리지 않는다. */
+.ed-doc .ed-photo-row,.ed-doc .ed-photo-row.ed-stack{scrollbar-width:none;-ms-overflow-style:none}
+.ed-doc .ed-photo-row::-webkit-scrollbar,.ed-doc .ed-photo-row.ed-stack::-webkit-scrollbar{display:none;width:0;height:0}
 .ed-doc .ed-photo-row>.ed-photo.ed-photo-sized{flex:0 0 auto;max-width:100%}
 /* S87-08: 줄 안 사진은 정한 폭을 줄이지 않는다(옆 사진이 넘쳐 좌우로 미는 줄에서 줄어 0이 되던 것). 줄 안 크기 손잡이는 줄(스크롤 칸) 안쪽에 둬 잘리지 않게 한다. */
 .ed-input .ed-photo-row>.ed-photo .ed-photo-handle{right:2px;bottom:2px}

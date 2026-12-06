@@ -236,8 +236,8 @@ test('phone toolbar: one grouped row in the requested order, every button still 
   assert.deepEqual(groups.map(g=>[g[0],g[1]]),[['gText','글자 ▾'],['gPara','문단 ▾'],['gInsert','넣기 ▾'],['gSym','기호 ▾']]);
   const items=Object.fromEntries(groups.map(g=>[g[0],g[3]]));
   assert.deepEqual(items.gText,['em','underline','strike','color','highlight','clear']);
-  assert.deepEqual(items.gPara,['align','bullet','ordered','indent','outdent','quote','rule','gtask']); // S69-97: [구글 할 일로] only where the opener gives tasks
-  assert.deepEqual(items.gInsert,['table','photo','file','link','scan','nowStamp','plainPaste','form']); // S48-21 [파일] · S69-98 [문서 스캔](노트만) · S71-65 [서식](새 노트 창만)
+  assert.deepEqual(items.gPara,['align','bullet','ordered','indent','outdent','quote','gtask']); // S69-97: [구글 할 일로] only where the opener gives tasks
+  assert.deepEqual(items.gInsert,['table','photo','file','link','scan','rule','vrule','nowStamp','plainPaste','form']); // S87-04 [구분선]·[세로 구분선] · S48-21 [파일] · S69-98 [문서 스캔](노트만) · S71-65 [서식](새 노트 창만)
   assert.deepEqual(items.gSym,['symNote','symArrow','symCircled','symBracket']);
   // Every existing button (the row and the [⌄] list) is on the phone row or in exactly one group, none twice.
   const tables=edSource.slice(edSource.indexOf('const BUTTONS = ['),edSource.indexOf('const ALIGNS'));
@@ -278,7 +278,7 @@ test('wide row (A안): every button of the model exists, nothing twice, text for
   assert.deepEqual(lay.segments[1],['bullet','ordered','check','align']);
   assert.deepEqual(lay.segments[2].slice(0,4),['table','photo','file','link']);
   assert.deepEqual(lay.segments[3],['blocks','undo','redo']);
-  assert.deepEqual(lay.more,['indent','outdent','quote','rule','nowStamp','plainPaste','form','gtask']);
+  assert.deepEqual(lay.more,['indent','outdent','quote','rule','vrule','nowStamp','plainPaste','form','gtask']);
   for(const k of model.WIDE_TEXT_FORMAT) assert.ok(!placed.includes(k),`${k} is in the format window, not on the row`);
   // Every button the layout names is made by the editor (a table row in BUTTONS·GROUPS·MORE or the wide-only [⋯]).
   const made=[...edSource.matchAll(/\['(\w+)', '[^']*', (?:'[^']*'|null)(?:, '\w+')?\]/g)].map(m=>m[1]);
