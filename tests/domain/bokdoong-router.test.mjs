@@ -550,8 +550,7 @@ test('invalid, expired, off, draft or failing lookups all give the unchanged sha
     () => new Response('not json', { status: 200 }),
     () => Response.json({ ok: true, page: { title: '', blocks: [] } }),
     () => Response.json({ ok: true, page: { title: 12, blocks: [] } }),
-    () => Response.json({ ok: true, page: { title: '줄\n바꿈', blocks: [] } }),
-    () => Response.json({ ok: true, page: { title: '가'.repeat(201), blocks: [] } }),
+    () => Response.json({ ok: true, page: { title: ' \n\t ', blocks: [] } }),
     () => Response.json({ ok: false, page: { title: '가짜 제목' } }),
     () => new Response(null, { status: 302, headers: { Location: 'https://example.org/' } }),
     () => { throw new TypeError('network down'); }
@@ -562,6 +561,14 @@ test('invalid, expired, off, draft or failing lookups all give the unchanged sha
     assert.equal(text, SHARE_HTML);
     assert.equal(response.headers.get('Cache-Control'), 'no-store');
     assert.deepEqual(logged, []);
+  }
+});
+
+test('a title is flattened to one line and cut to 80 characters before it goes into the card', async () => {
+  const cases = [['줄\n바꿈\u0000  끝', '줄 바꿈 끝'], ['가'.repeat(200), '가'.repeat(79) + '…'], ['가'.repeat(80), '가'.repeat(80)]];
+  for (const [title, expected] of cases) {
+    const { text } = await shareRequest(`https://work.bokdoong.com/work/share/?t=${SHARE_TOKEN}`, { read: () => Response.json({ ok: true, page: { title, blocks: [] } }) });
+    assert.equal(ogTitle(text), expected);
   }
 });
 

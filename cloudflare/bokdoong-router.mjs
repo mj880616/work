@@ -363,9 +363,18 @@ export function shortSlugOf(path) {
 }
 export const SHARE_TITLE_TIMEOUT_MS = 1500;
 const SHARE_READ_MAX_CHARS = 600000;
-const SHARE_TITLE_MAX = 200;
+const SHARE_TITLE_MAX = 80;
 // Link-preview fetchers only. Search engine crawlers are left out on purpose (the page is noindex).
 const PREVIEW_BOT = /TelegramBot|kakaotalk-scrap|facebookexternalhit|Facebot|Twitterbot|Slackbot|Discordbot|WhatsApp|LinkedInBot|SkypeUriPreview|line-poker|Iframely|Embedly|redditbot|vkShare/i;
+
+// Line breaks and other white space become one space, remaining control characters are dropped, and a long title is cut
+// to SHARE_TITLE_MAX characters (by code point) with "…". Empty after cleaning = no title (the shared card).
+export function cleanShareTitle(raw) {
+  const flat = String(raw).replace(/\s+/g, ' ').replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029\u200b-\u200f\u202a-\u202e\u2066-\u2069\ufeff]/g, '').trim();
+  if (!flat) return null;
+  const chars = Array.from(flat);
+  return chars.length > SHARE_TITLE_MAX ? chars.slice(0, SHARE_TITLE_MAX - 1).join('').trimEnd() + '…' : flat;
+}
 
 function shareTokenOf(url) {
   const values = url.searchParams.getAll('t');
@@ -409,8 +418,7 @@ function shareTitle(ask, timeoutMs = SHARE_TITLE_TIMEOUT_MS) {
     const text = await response.text();
     if (text.length > SHARE_READ_MAX_CHARS) return null;
     const data = JSON.parse(text);
-    const title = data && data.ok === true && data.page && typeof data.page.title === 'string' ? data.page.title.trim() : '';
-    return title && title.length <= SHARE_TITLE_MAX && !/[\u0000-\u001f\u007f]/.test(title) ? title : null;
+    return data && data.ok === true && data.page && typeof data.page.title === 'string' ? cleanShareTitle(data.page.title) : null;
   })().catch(() => null);
   return Promise.race([lookup, timeout]).finally(() => clearTimeout(timer));
 }
