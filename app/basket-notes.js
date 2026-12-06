@@ -1798,11 +1798,13 @@ export function mountNotes(host, {esc, rt = window.KPTURuntime, onOpenChange = (
       await uploadNoteFiles(id, batch, {rt, isCurrent:() => selected?.id === id});
       // PHOTO-넣기빠르게: 사진을 뒤이어 더 올릴 때(more)는 노트를 다시 읽지 않고 올린 결과의 첨부만 이 노트에 반영한다(다음 사진이 그 첨부 위에서 이어 올라감).
       // 노트 전체를 다시 읽고 목록을 다시 그리는 일은 마지막 사진 뒤 한 번만 — 그것도 사진을 기다리게 하지 않고 뒤에서 하되, 다음 올리기·저장은 그 뒤에 선다.
-      if (more && selected?.id === id) {
+      // 올린 첨부는 노트를 다시 읽기 전에도 이 노트에 먼저 반영한다: 기기가 못 그리는 사진(HEIC 등)은 올린 직후 서버 사진 주소를 이 첨부로 찾아 새로 그리는데,
+      // 반영 전이면 첨부를 못 찾아 사진이 빈 칸·↻로 남는다.
+      if (selected?.id === id && (more || photoOnly(files))) {
         const next = {...selected, attachments:batch.attachments};
         notes = notes.map(n => n.id === id ? next : n); selected = next;
-        return batch.attachments;
       }
+      if (more && selected?.id === id) return batch.attachments;
       const reread = (async () => {
         const row = await readNoteDoc(id, rt);
         if (row && selected?.id === id) {

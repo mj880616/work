@@ -84,7 +84,8 @@ for(const width of [390,1280]){
   await expect(f.field.locator('img.ed-photo-img')).toHaveCount(1);
   // 사진은 스캔 전에 커서가 있던 자리(글 끝)에 들어간다.
   expect(await f.field.evaluate(el=>[...el.children].findIndex(n=>n.querySelector?.('img.ed-photo-img')||n.matches?.('img.ed-photo-img'))>[...el.children].findIndex(n=>n.textContent.includes('본문 첫 줄')))).toBe(true);
-  expect(f.uploads).toHaveLength(1);
+  // 사진은 먼저 보이고 올리기는 뒤에서 끝난다(PHOTO-넣기빠르게) — 요청 기록이 채워질 때까지 기다린 뒤 이름·종류를 그대로 확인한다.
+  await expect.poll(()=>f.uploads.length).toBe(1);
   expect(f.uploads[0]).toMatchObject({noteId:'n-text',type:'image/jpeg',jpeg:true,exif:false});
   expect(f.uploads[0].name).toMatch(/^스캔 \d{4}-\d{2}-\d{2} \d{4}\.jpg$/);
   expect(f.errors).toEqual([]);
