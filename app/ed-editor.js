@@ -1545,7 +1545,7 @@ export async function createDocEditor({host, value = null, onChange = null, labe
         dom.classList.toggle('ed-photo-wait', !info.done && !info.failed);
         const retry = dom.querySelector(':scope > .ed-photo-retry');
         if (info.failed && !retry) {
-          const b = document.createElement('button'); b.type = 'button'; b.className = 'ed-photo-retry'; b.textContent = '↻ 다시 올리기'; b.setAttribute('aria-label', '이 사진 다시 올리기');
+          const b = document.createElement('button'); b.type = 'button'; b.className = 'ed-photo-retry'; b.textContent = '↻ 다시 업로드'; b.setAttribute('aria-label', '이 사진 다시 업로드');
           b.addEventListener('mousedown', e => e.preventDefault());
           b.addEventListener('click', e => { e.preventDefault(); e.stopPropagation(); info.again?.(); });
           dom.append(b);
