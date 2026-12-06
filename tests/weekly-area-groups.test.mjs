@@ -55,3 +55,31 @@ test('화면을 떠나면(forget) 옛 읽기는 알리지 않고, 다시 들어�
   await src.ensure('2026-11-30');
   assert.equal(n, 2); assert.equal(told, 1);
 });
+
+test('화면을 다시 들어와도 이미 읽은 묶음은 기다림 없이 바로 쓰고, 뒤에서 새로 읽어 바뀐 때만 알린다', async () => {
+  const gate = later(); let n = 0; const told = [];
+  const src = createWeekGroupSource({load: () => { n++; return n === 1 ? Promise.resolve(ready) : gate.p; }, onChange: w => told.push(w)});
+  await src.ensure('2026-11-30');
+  assert.deepEqual(told, ['2026-11-30']);
+  src.forget();
+  assert.equal(src.pending('2026-11-30'), false); // 묵은 묶음이 있으니 기다리지 않음
+  assert.notEqual(src.groups('2026-11-30', ['사업영역 가']), null); // 바로 그릴 묶음이 있다
+  assert.equal(n, 2); // 뒤에서 새로 읽는 중
+  src.pending('2026-11-30'); src.pending('2026-11-30');
+  assert.equal(n, 2); // 되풀이해 묻어도 한 번만
+  gate.go({...ready, me: '다른 담당'}); await new Promise(r => setTimeout(r, 0));
+  assert.deepEqual(told, ['2026-11-30', '2026-11-30']); // 달라졌으니 한 번 더 알림
+  assert.equal([...src.groups('2026-11-30', ['사업영역 가'])][0][1], '묶음-다른 담당');
+});
+
+test('다시 읽은 양식이 그대로면 알리지 않고(표를 다시 그리지 않음), 읽지 못해도 보여 준 묶음을 지키며, 처음부터 읽지 못한 주는 다시 시도한다', async () => {
+  let n = 0; const told = [];
+  const src = createWeekGroupSource({load: () => { n++; return n === 2 ? Promise.reject(new Error('x')) : Promise.resolve(ready); }, onChange: w => told.push(w)});
+  await src.ensure('2026-11-30');
+  src.forget(); await src.ensure('2026-11-30'); // 같은 양식 → 알림 없음
+  assert.equal(told.length, 1);
+  src.forget(); src.pending('2026-11-30'); await new Promise(r => setTimeout(r, 0)); // 읽기 실패 → 보여 준 묶음 유지
+  assert.equal(src.failed('2026-11-30'), false);
+  assert.notEqual(src.groups('2026-11-30', ['사업영역 가']), null);
+  assert.equal(told.length, 1);
+});

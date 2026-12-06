@@ -17,7 +17,7 @@ import { riseFromRow, sinkToRow, topOf } from './folder-focus-motion.js';
 import { recentFolded, toggleRecentFolded } from './recent-fold.js';
 import { fillGestureArea, settleGestureAreas } from './gesture-fill.js';
 import { bindEdgeBack } from './edge-back-swipe.js';
-import { MORE_LABEL } from './fold-chevron.mjs';
+import { MORE_LABEL, chevHtml } from './fold-chevron.mjs';
 import { bindFolderPinch } from './folder-pinch.js';
 import { formatSeoulTime, seoulDateKey } from './meeting-time.js';
 // MEMO-노트: the [노트] side of the basket tab. Notes are app_notes rows with kind=note (20261017052234), read and
@@ -1382,6 +1382,7 @@ export function mountNotes(host, {esc, rt = window.KPTURuntime, onOpenChange = (
       draw(sourceSlot(note, gone === true ? true : null));
     });
   }
+  let attOpenId = null; // S86-03: 첨부 목록을 펼쳐 둔 노트 id(다른 노트를 열면 저절로 접힘)
   function paintMeta() {
     if (!selected) return;
     paintSource();
@@ -1398,12 +1399,22 @@ export function mountNotes(host, {esc, rt = window.KPTURuntime, onOpenChange = (
     // NOTE-사진만보기: 사진만 있는 노트(판정 한 곳 photoOnlyFiles)는 첨부 줄 대신 머리 정보 줄 아래 사진 칸(note-photos.js — 사진 + 작은 '이름 · 크기 ⋯' 줄).
     const attBox = detail.querySelector('[data-note-attachments]'), photoFiles = photoOnlyFiles(selected);
     paintNotePhotos(detail.querySelector('[data-note-photos]'), selected, photoFiles, {rt});
-    attBox.innerHTML = photoFiles.length ? '' : (selected.attachments || []).map(file => {
+    // S86-03 NOTE-첨부접기: 첨부가 있으면 머리 한 줄 '첨부 N개'(누르면 펼침·접음, 기본 접힘) + 목록. 0개·사진만 노트는 아무것도 그리지 않는다.
+    // 펼침은 이 노트를 연 동안만(열 때마다 접힘 — 저장하지 않음). 첨부가 바뀌어 다시 그려도 같은 노트면 펼침 그대로, 개수만 갱신한다.
+    const attFiles = photoFiles.length ? [] : (selected.attachments || []), attOpen = attOpenId === selected.id;
+    const attRows = attFiles.map(file => {
       const url = driveFileUrl(file.drive_file_id), name = attachmentName(file);
       const link = url ? `<a class="file-line-link" href="${url}" target="_blank" rel="noopener noreferrer" aria-label="${esc(name)} Drive에서 열기">Drive에서 열기</a>` : '<span class="file-line-state">링크를 확인할 수 없어요.</span>';
       const more = `<button type="button" class="basket-icon-button note-file-more" data-note-file-more="${esc(file.drive_file_id)}" aria-label="${esc(name)} 메뉴" title="메뉴" aria-haspopup="true" aria-expanded="false" aria-controls="noteDocMenu">${MORE_ICON}</button>`;
       return fileLine({name, meta:fileSize(file.size_bytes), cls:'note-file-line', end:link + more, attrs:` data-note-file="${esc(file.drive_file_id)}" data-fr-row`});
     }).join('');
+    attBox.innerHTML = attFiles.length ? `<button type="button" class="note-files-head" data-note-files-toggle aria-expanded="${attOpen}" aria-controls="noteFilesList">첨부 ${attFiles.length}개${chevHtml(attOpen)}</button><div class="note-files-list" id="noteFilesList" data-note-files-list${attOpen ? '' : ' hidden'}>${attRows}</div>` : '';
+    attBox.querySelector('[data-note-files-toggle]')?.addEventListener('click', ev => {
+      const btn = ev.currentTarget, open = btn.getAttribute('aria-expanded') !== 'true';
+      btn.setAttribute('aria-expanded', String(open));
+      attBox.querySelector('[data-note-files-list]').hidden = !open;
+      attOpenId = open ? selected?.id || null : null;
+    });
     attBox.querySelectorAll('.file-line-main').forEach(el => { el.setAttribute('role', 'button'); el.tabIndex = 0; });
     // ATT-이름고치기: 이름 글자(두 번 누르기·꾹 누르기)와 ⋯ [이름 수정]으로 그 자리에서 고친다(file-rename.js, ✎는 따로 두지 않는다).
     attBox.querySelectorAll('[data-note-file]').forEach(line => {

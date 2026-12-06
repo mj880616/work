@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { openNoteFiles } from './helpers/note-files.mjs';
 import { openHome } from './helpers/home-entry.mjs';
 import { noteMenuAction } from './helpers/note-menu.mjs';
 import { basketKindButton, openKindMenu } from './helpers/basket-kind.mjs';
@@ -117,6 +118,7 @@ for (const width of [390, 1280]) {
     await expect(detail.locator('[data-basket-read-text]')).toBeHidden();
     const cards = detail.locator('[data-note-attachments] .file-line');
     await expect(cards).toHaveCount(2);
+    await openNoteFiles(page);
     // The existing card: type · name · size · [Drive에서 열기], then the ⋯.
     const first = cards.nth(0);
     await expect(first.locator('.file-kind')).toHaveText('PDF');
@@ -178,6 +180,7 @@ for (const width of [390, 1280]) {
     await press(page, page.locator('[data-note-row="n-files"]'), width);
     const cards = page.locator('[data-note-detail] [data-note-attachments] .file-line');
     await expect(cards).toHaveCount(2);
+    await openNoteFiles(page);
     const more = cards.nth(0).getByRole('button', {name: '교섭 요구안.pdf 메뉴'});
     await press(page, more, width);
     await expect(page.locator('#noteDocMenu [data-note-file-delete]')).toHaveText('삭제');
@@ -212,6 +215,7 @@ for (const width of [390, 1280]) {
     });
     await press(page, page.locator('[data-note-row="n-files"]'), width);
     const cards = page.locator('[data-note-detail] [data-note-attachments] .file-line');
+    await openNoteFiles(page);
     await press(page, cards.nth(0).getByRole('button', {name: '교섭 요구안.pdf 메뉴'}), width);
     await press(page, page.locator('#noteDocMenu [data-note-file-delete]'), width);
     await answerAsk(page, true);
@@ -277,6 +281,7 @@ test('note file line: PDF opens the Drive view in a new tab, HWP starts the Driv
   await press(page, page.locator('[data-note-row="n-files"]'), 1280);
   const cards = page.locator('[data-note-attachments] .file-line');
   await expect(cards).toHaveCount(2);
+  await openNoteFiles(page);
   let [tab] = await Promise.all([context.waitForEvent('page'), cards.nth(0).locator('.file-line-main').click()]);
   await tab.waitForURL('https://drive.google.com/file/d/drive_a/view'); await tab.close();
   [tab] = await Promise.all([context.waitForEvent('page'), cards.nth(1).locator('.file-line-main').click()]);
@@ -429,6 +434,7 @@ for (const width of [390, 1280]) {
     await press(page, page.locator('[data-note-row="n-files"]'), width);
     const cards = page.locator('[data-note-attachments] .file-line');
     await expect(cards).toHaveCount(2);
+    await openNoteFiles(page);
     await expect(page.locator('[data-note-attachments] .fr-edit')).toHaveCount(0);
     await press(page, cards.nth(0).getByRole('button', {name: '교섭 요구안.pdf 메뉴'}), width);
     await press(page, page.locator('#noteDocMenu [data-note-file-rename]'), width);

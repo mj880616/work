@@ -23,6 +23,7 @@ import {paperSkeletonHtml,weekBodyHtml} from './biz-week-skeleton.mjs';
 // - ORG/BIZ-기록하나로 O-4 ②·B-3 ②(설계 docs/design/record-one.md 4절): 같은 부품을 사업 보고와 홈 [주간 정리] 2. 1)이 함께 쓴다
 //   (createBizSummaryBox — 1) 사업요약표만). 어느 화면에서 지금 상황을 고쳐도 같은 자료(app_business_now)라 다른 화면 표도 다시 읽어 같은 글이 된다.
 //   부품 하나가 한 화면 상자의 상태 주인이고 그리는 곳도 그 하나다(화면마다 따로 만든 표 없음).
+import {isOldWeek} from './record-window-model.mjs';
 import {previewRecords,weekOf,shiftDays,nextPlanLines,fullTable} from './business-area-model.mjs';
 import {summaryCellKey} from './weekly-summary-hand.mjs';
 import {weekLabel} from './weekly-org-lines-model.mjs';
@@ -139,6 +140,13 @@ async function waitJournal(){for(let i=0;i<50&&!window.KPTUJournal?.showWeek;i++
 // 주 상태의 주인은 그대로 team.js(renderReportWeek가 nav 글자를 만들어 mount로 넘기고, 누름도 team.js가 받는다). 이 부품은 그 글자를 제목 줄에 놓기만 한다.
 // nav가 있으면 날짜는 nav에만 있고(이름 뒤 날짜를 또 쓰지 않음), 이번 주가 아니면 이름은 '주간 보고'. 접고 펴기는 이름 단추 하나(aria-expanded), 줄 끝 꺾쇠 칸은 마우스·손가락 누름 자리만(같은 동작, 읽기 프로그램·Tab에는 없음).
 const isOpen=()=>compact||!state?true:state.hand??(state.auto?false:bizWeekOpen()??!state.fold);
+// 제목 줄은 같은 글이면 건드리지 않고, 바뀌면 다시 쓰되 눌러 둔 단추(‹ › · 접기)로 초점을 되돌린다 — 요약표 다시 맞춤(묶음·사업영역 목록이 늦게 옴)이 제목 줄을 새로 만들어도 키보드로 이어 넘기던 초점이 사라지지 않게(한 곳).
+function setTitle(h,html){
+  if(h.dataset.bwTitleHtml===html)return;
+  const a=document.activeElement,keep=a&&h.contains(a)?(a.dataset.reportWeek?['data-report-week',a.dataset.reportWeek]:a.hasAttribute('data-bw-fold')?['data-bw-fold','']:null):null;
+  h.innerHTML=html;h.dataset.bwTitleHtml=html;
+  if(keep)(keep[1]?h.querySelector(`[${keep[0]}="${keep[1]}"]`):h.querySelector(`[${keep[0]}]`))?.focus({preventScroll:true});
+}
 function applyFold(from){
   if(compact)return;
   const h=box?.querySelector('.biz-week-title'),body=box?.querySelector('[data-bw-body]');if(!h||!body)return;
@@ -147,16 +155,16 @@ function applyFold(from){
   const nav=state.nav||'',navHtml=nav?`<span class="biz-week-nav" role="group" aria-label="주 넘기기">${nav}</span>`:'';
   // 사업영역이 없는 계정(안내 한 줄)도 주 단위면 주 넘기기만 남긴다(목록이 그 주를 따르므로).
   h.hidden=!!state.none&&!nav;
-  if(state.none){box.setAttribute('aria-label',word('사업 만들기 안내'));body.hidden=false;h.innerHTML=navHtml;return}
+  if(state.none){box.setAttribute('aria-label',word('사업 만들기 안내'));body.hidden=false;setTitle(h,navHtml);return}
   const name=nav?(from===now?`이번 주 ${word('주간 보고')}`:word('주간 보고')):from===now?`이번 주 ${word('주간 보고')}`:`${weekLabel(from)} ${word('주간 보고')}`;
   box.setAttribute('aria-label',name);
   const open=isOpen();
   body.hidden=!open;
   if(state.told!==open){state.told=open;state.onFold?.(open)}
   h.classList.toggle('has-nav',!!nav);
-  h.innerHTML=nav
+  setTitle(h,nav
     ?`<button type="button" class="row-act biz-week-fold" data-bw-fold aria-expanded="${open}">${esc(name)}</button>${navHtml}<span class="biz-week-fold-end" data-bw-fold-end aria-hidden="true">${chevHtml(open)}</span>`
-    :`<button type="button" class="row-act biz-week-fold" data-bw-fold aria-expanded="${open}">${esc(name)}${from===now&&(state.fold||!open)?` <span class="biz-week-range">${esc(weekLabel(from))}</span>`:''} ${chevHtml(open)}</button>`;
+    :`<button type="button" class="row-act biz-week-fold" data-bw-fold aria-expanded="${open}">${esc(name)}${from===now&&(state.fold||!open)?` <span class="biz-week-range">${esc(weekLabel(from))}</span>`:''} ${chevHtml(open)}</button>`);
 }
 const isWeek=(from,to)=>weekOf(from).from===from&&shiftDays(from,6)===to;
 async function paint(){
@@ -182,7 +190,9 @@ async function paint(){
     const fresh=isWeek(from,to)&&!kit.NM.isOldWeek(from);
     // 양식 묶음(1열 '기본사업' 같은 양식 첫 칸)이 올 때까지 표 구조를 그리지 않는다 — 묶음 없이 먼저 그리면 한 단계씩 밀린 모양이 보였다가 묶음이 오면 바뀐다.
     // 주간 보고(홈)와 사업 관리가 같은 부품·같은 규칙: 묶음은 한 주(지금 상황 표를 쓰는 주)에만 있다. 오면(화면이 다시 부름) 한 번에 그린다. 읽지 못하면 더 기다리지 않고 사업영역별 모양 + 안내 한 줄.
-    state.waiting=fresh&&waitingGroups();
+    // 사업 관리처럼 '묶음을 기다리는 약속'(groupsReady)을 주는 화면은 기다리는 동안에도 지금 상황·2) 주요 사업을 함께 읽고(아래), 그린 뒤에야 묶음을 기다린다 — 읽기가 직렬로 줄 서지 않고, 묶음이 오면 다시 읽지 않는다.
+    const groupsReady=fresh&&typeof state.groupsReady==='function'?state.groupsReady():null;
+    state.waiting=fresh&&!groupsReady&&waitingGroups();
     if(!state.waiting&&state.groupKey?.endsWith('|wait'))state.groupKey=state.groupKey.slice(0,-5); // 기다림이 끝난 것은 '묶음이 바뀜'이 아니다 — 다음 다시 그림에서 표를 한 번 더 그리지 않게
     if(state.waiting){state.view=null;state.dirty=true;return}
     let draft=null,editable=false,note='';
@@ -209,6 +219,13 @@ async function paint(){
     }
     // BIZ-기록하나로 B-4 ②: 전환 주부터 2) 주요 사업·회의결과 = 홈 [주간 정리] 2. 2)와 같은 주요 사업 창 부품(biz-detail-window.js, 상자마다 하나).
     if(fresh&&!compact){const mod=await import('./biz-detail-window.js');if(!state||run!==state.run)return;state.detail||=mod.createBizDetailBox({onReady:()=>placeDetail()});await state.detail.update({week:from,meetings:state.meetings,hidden,tree:()=>places?.projects||null});if(!state||run!==state.run)return} // 2) 상자가 그 주를 다 읽은 뒤 1) 표와 한 번에 그린다(아래 목록이 한 번만 밀리게)
+    if(groupsReady&&waitingGroups()){
+      state.parked=from;try{await groupsReady}finally{if(state&&state.run===run)state.parked=null}
+      if(!state||run!==state.run)return;
+      state.waiting=waitingGroups();
+      if(state.waiting){state.view=null;state.dirty=true;return}
+      if(state.groupKey?.endsWith('|wait'))state.groupKey=state.groupKey.slice(0,-5);
+    }
     state.names=areas.map(a=>a.name);
     if(fresh&&state.groupsFailed?.()){const m=word('양식 묶음을 읽지 못해 사업영역별로 보여요.');note=note?`${note} ${m}`:m}
     state.view={placed:{...placed,areas},records,untagged,all,lineOf,detail:fresh&&!compact};
@@ -600,7 +617,7 @@ self.fileRows=week=>{
 // el = 사업 보고 화면의 늘 펼친 칸 #bizWeekBox. week = 위 주 고르기의 주(월요일 날짜). 화면이 다시 그려질 때마다 불린다.
 // fold = 사업 보고가 여러 주(전체 기간·정한 기간)를 보는 중 → 접힌 한 줄로 시작(BIZ-주간표이번주 ⑥). 홈 작은 상자는 늘 펼침.
 // auto = 사업 보고 하나를 직접 열어 보는 중 → 접힘(BIZ-주간보고접기). visit = 화면에 들어온 횟수(바뀌면 손으로 고른 접힘을 잊음).
-self.mount=(el,{meetings,week,tree=null,groups=null,groupsPending=null,groupsFailed=null,layout=null,onLayout=null,fold=false,auto=false,visit=0,onFold=null,areas=null,nav=''})=>{
+self.mount=(el,{meetings,week,tree=null,groups=null,groupsPending=null,groupsFailed=null,groupsReady=null,layout=null,onLayout=null,fold=false,auto=false,visit=0,onFold=null,areas=null,nav=''})=>{
   // BIZ-빈표잠깐보임다시: 사업영역 수를 모르면(null) 아무것도 그리지 않는다 — 표 모양은 사업영역이 있다고 확인된 뒤에만(화면도 그동안 칸을 보이지 않음).
   if(!compact&&typeof areas==='function'&&areas()==null)return;
   ensureBox(el);
@@ -622,11 +639,13 @@ self.mount=(el,{meetings,week,tree=null,groups=null,groupsPending=null,groupsFai
   if(state.visit!==visit||state.auto!==autoNow){state.visit=visit;state.hand=null}
   state.fold=foldNow;state.auto=autoNow;state.onFold=onFold;state.nav=compact?'':nav;
   // ② 묶음(양식 자리)이 바뀌면 다시 읽지 않고 표만 다시 그린다(쓰는 칸이 있으면 그대로).
-  state.groups=groups;state.groupsPending=groupsPending;state.groupsFailed=groupsFailed;state.layout=compact?layout:null;state.onLayout=compact?onLayout:null;const gk=groupKey(groups&&(()=>groups(state.names)))+layoutKey(state.layout)+(state.waiting?'|wait':'');const regroup=state.groupKey!==gk;state.groupKey=gk;
+  state.groups=groups;state.groupsReady=groupsReady;state.groupsPending=groupsPending;state.groupsFailed=groupsFailed;state.layout=compact?layout:null;state.onLayout=compact?onLayout:null;const gk=groupKey(groups&&(()=>groups(state.names)))+layoutKey(state.layout)+(state.waiting?'|wait':'');const regroup=state.groupKey!==gk;state.groupKey=gk;
   if(!first){
     // 같은 주이고 사업 보고 자료(화면이 읽어 둔 배열)도 그대로면 이미 그린 것을 다시 읽지 않는다(화면이 다시 그려질 때마다·[+] 창을 열 때마다 서버를 부르지 않게).
     const same=state.from===from&&state.seen===meetings()&&!!state.view&&!state.stale&&!state.dirty&&(!tree||state.treeSeen===tree());
     state.meetings=meetings;state.tree=tree;
+    // 묶음을 기다리며 이미 읽는 중인 같은 주(묶음이 와서 화면이 다시 부른 것)는 다시 읽지 않는다 — 읽던 그림이 묶음과 함께 한 번에 그린다.
+    if(state.parked===from&&state.from===from&&state.seen===meetings()&&(!tree||state.treeSeen===tree())){applyFold(state.from);return}
     if(same||(state.editing&&state.from===from)){applyFold(state.from);if(same&&regroup&&!state.editing&&!state.waiting)renderPaper();return} // 쓰는 칸이 있으면 같은 주에서는 다시 그리지 않는다(쓰던 글 보호)
     state.from=from;state.to=shiftDays(from,6);
   }
@@ -634,6 +653,8 @@ self.mount=(el,{meetings,week,tree=null,groups=null,groupsPending=null,groupsFai
   applyFold(from);
   if(!isOpen()){state.dirty=true;return} // 접힌 동안은 읽지 않고, 펼칠 때 읽는다
   state.dirty=false;
+  // 양식 묶음 읽기는 표 그리기(목록·종류 읽기)를 기다리지 않고 지금 시작한다(읽는 데 가장 오래 걸리는 쪽이라, 뒤에서 시작하면 그만큼 늦게 뜬다). 묵은 묶음이 있으면 기다림 없음.
+  if(!compact&&isWeek(from,state.to)&&!isOldWeek(from))state.groupsPending?.();
   void paint();
 };
 return self;
@@ -642,10 +663,10 @@ const groupKey=groups=>{const g=groups?.();return g instanceof Map&&g.size?JSON.
 const layoutKey=layout=>{const l=layout?.();return l?JSON.stringify([l.hide,[...l.into]]):''};
 // 사업 보고 화면의 늘 펼친 칸(#bizWeekBox) — 상자마다 부품 하나.
 const boxes=new WeakMap();
-export function mountWeekSummary(el,{meetings,week,fold=false,auto=false,visit=0,onFold=null,areas=null,nav='',groups=null,groupsPending=null,groupsFailed=null}){
+export function mountWeekSummary(el,{meetings,week,fold=false,auto=false,visit=0,onFold=null,areas=null,nav='',groups=null,groupsPending=null,groupsFailed=null,groupsReady=null}){
   let inst=boxes.get(el);
   if(!inst){inst=createBizSummary();boxes.set(el,inst)}
-  inst.mount(el,{meetings,week,fold,auto,visit,onFold,areas,nav,groups,groupsPending,groupsFailed});
+  inst.mount(el,{meetings,week,fold,auto,visit,onFold,areas,nav,groups,groupsPending,groupsFailed,groupsReady});
 }
 // 홈 [주간 정리] 2. 1): 같은 부품의 1) 사업요약표만. el은 부품이 가진 상자 하나 — 화면이 다시 그려도 그 자리에 옮겨 붙인다
 // (다시 읽지 않고 쓰던 칸도 그대로). update({meetings, week, tree}): meetings() = 그 화면이 이미 읽은 그 주 사업 보고, tree() = 이미 읽은 활성 사업 나무

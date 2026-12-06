@@ -52,8 +52,9 @@ export function proposedOf({at = new Date().toISOString(), baseKind = 'confirmed
 // profile: 엔진 양식(weekly-engine-form.js engineForm 의 profile — WEEKLY-내양식자유변형 ⑤-2). 없으면 바탕 파일에서 읽은 양식(⑤-3 '나', 저장 안 함).
 // 반환 {status:'ok', doc, from, team, cells, info:{from:'library', document_id, file_name, title}} | {status:'none'}
 //      | {status:'not_hwp'|'locked'|'needs_engine'|'no_form', doc}(no_form = 바탕 파일에서 양식을 읽지 못함 — 추측해 열지 않음).
-export async function openWeekBase({rt = window.KPTURuntime, day, mods, opts = {}, toHwpx = null, cellsOf = null, profile}) {
-  const found = await findBase(rt, day);
+// found: 부르는 쪽이 이미 찾은 바탕(findBase 결과 또는 그 약속) — 있으면 다시 찾지 않는다(양식 읽기와 바탕 찾기를 동시에 돌릴 때).
+export async function openWeekBase({rt = window.KPTURuntime, day, mods, opts = {}, toHwpx = null, cellsOf = null, profile, found: foundIn}) {
+  const found = foundIn === undefined ? await findBase(rt, day) : await foundIn;
   if (!found?.doc) return {status:'none'};
   const doc = found.doc;
   if (!mods.drive.isHwpName(doc.file_name)) return {status:'not_hwp', doc};
