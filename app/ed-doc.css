@@ -263,7 +263,9 @@
 .ed-doc .ed-photo-row>.ed-photo.is-place{align-self:stretch;padding:12px 6px}
 .ed-doc .ed-photo-row>.ed-photo:not(.is-place) .ed-photo-img{width:100%;aspect-ratio:4/3;object-fit:cover}
 @media(max-width:480px){.ed-doc .ed-photo-row{--ed-tile:42%}}
-.ed-doc .ed-photo-row>.ed-photo.ed-photo-sized{flex:0 1 auto;max-width:100%}
+.ed-doc .ed-photo-row>.ed-photo.ed-photo-sized{flex:0 0 auto;max-width:100%}
+/* S87-08: 줄 안 사진은 정한 폭을 줄이지 않는다(옆 사진이 넘쳐 좌우로 미는 줄에서 줄어 0이 되던 것). 줄 안 크기 손잡이는 줄(스크롤 칸) 안쪽에 둬 잘리지 않게 한다. */
+.ed-input .ed-photo-row>.ed-photo .ed-photo-handle{right:2px;bottom:2px}
 .ed-input .ed-photo-row>.ed-photo{cursor:grab}
 /* S87-03 사진 묶음 위아래 붙임: 줄 번호가 있는 묶음(.ed-stack)은 같은 크기 칸(4:3, 한 칸 폭 --ed-tile, 기본 240px)이 줄지어 놓인다.
    묶음 틀(.ed-stack-frame)은 칸에 딱 맞는 폭이고, 좁은 화면은 칸을 줄이되 72px 아래로는 안 줄며(넘으면 좌우로 민다), 4줄 넘는 사진은 접는다. */
