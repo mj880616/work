@@ -104,7 +104,7 @@ for (const width of [412, 884, 1280]) {
     await expect(ed.locator('[data-diary-count]')).toHaveText('1/20');
     await insertPhoto(page, ed, width);
     await expect(field(ed).locator('img.ed-photo-img')).toHaveCount(1);
-    expect(f.uploads).toEqual([{ noteId: 'd5', name: '현장.jpg' }]); // 그날 사진과 같이 줄인 사본(JPEG)이 올라간다
+    await expect.poll(() => f.uploads).toEqual([{ noteId: 'd5', name: '현장.jpg' }]); // 그날 사진과 같이 줄인 사본(JPEG)이 올라간다
     // 그날 사진 칸에는 들어가지 않는다(있던 1장 그대로).
     await expect(ed.locator('.diary-thumb')).toHaveCount(1);
     await expect(ed.locator('[data-diary-count]')).toHaveText('1/20');
@@ -359,7 +359,7 @@ for (const width of [412, 1280]) {
     await insertPhoto(page, ed, width, '현장.png', false);
     await expect(field(ed).locator('img.ed-photo-img')).toHaveCount(1);
     await expect(page.locator('#diaryPhotoInlineMenu')).toBeHidden();
-    expect(f.uploads.length).toBe(1);
+    await expect.poll(() => f.uploads.length).toBe(1);
     expect(f.errors).toEqual([]);
   });
 }

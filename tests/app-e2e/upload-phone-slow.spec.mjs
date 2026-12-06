@@ -53,6 +53,17 @@ async function noteFixture(page){
  await field.click();await page.keyboard.press('Control+End');
  return {notes,uploads,errors,box,field};
 }
+// PHOTO-넣기빠르게(S86-07): 사진은 고르는 즉시 기기 안 사본으로 먼저 보이고 올리기는 뒤에서 끝난다 — '사진이 보임'은 '올라감'이 아니다.
+// 그래서 (1) 곧바로(느린 서버 한도보다 훨씬 짧게) 보이는지, (2) 올리기가 끝나(요청 기록·노트 첨부·진행 표시 사라짐) 저장됐는지를 따로 기다린다.
+async function seenAtOnce(f){
+ await expect(f.field.locator('img.ed-photo-img')).toHaveCount(1,{timeout:3000});
+}
+async function uploadedAll(f,count=1){
+ await expect.poll(()=>f.uploads.length,{timeout:SLOW_MS+20000}).toBe(count);
+ await expect.poll(()=>f.notes[0].attachments.length,{timeout:SLOW_MS+20000}).toBe(count);
+ await expect(f.field.locator('img.ed-photo-img')).toHaveCount(count);
+ await expect(f.field.locator('.ed-photo-wait')).toHaveCount(0,{timeout:SLOW_MS+20000});
+}
 async function insertVia(page,box,cmd,files){
  await box.locator('[data-ed-cmd="gInsert"]').click();
  const chooser=page.waitForEvent('filechooser');
@@ -63,7 +74,8 @@ async function insertVia(page,box,cmd,files){
 test('폰 412 노트 수정 화면: [넣기] → [사진] 큰 사진이 느린 서버(15초 넘게)에서도 들어간다',async({page})=>{
  const f=await noteFixture(page);
  await insertVia(page,f.box,'photo',[{name:'현장.jpg',mimeType:'image/jpeg',buffer:bigJpeg()}]);
- await expect(f.field.locator('img.ed-photo-img')).toHaveCount(1,{timeout:SLOW_MS+20000});
+ await seenAtOnce(f);
+ await uploadedAll(f);
  expect(f.uploads.map(u=>[u.noteId,u.name,u.type])).toEqual([['n-edit','현장.jpg','image/jpeg']]);
  expect(f.uploads[0].bytes).toBeGreaterThan(6*1048576);
  await expect(page.locator('[data-note-detail]')).not.toContainText('올리지 못했어요');
@@ -125,7 +137,8 @@ test(`폰 412 하루 기록: ${label}이 느린 서버(15초 넘게)에서도 �
 test('폰 412 노트 [넣기] → [사진]: 종류·이름 끝 없는 폰 앱 사진도 들어가고 image/jpeg로 올라간다',async({page})=>{
  const f=await noteFixture(page);
  await insertVia(page,f.box,'photo',[{name:'1000012345',mimeType:'',buffer:bigJpeg()}]);
- await expect(f.field.locator('img.ed-photo-img')).toHaveCount(1,{timeout:SLOW_MS+20000});
+ await seenAtOnce(f);
+ await uploadedAll(f);
  expect(f.uploads.map(u=>[u.name,u.type])).toEqual([['1000012345.jpg','image/jpeg']]);
  expect(f.errors).toEqual([]);
 });
