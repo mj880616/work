@@ -47,6 +47,8 @@
 // 한글 IME: nothing here changes the document while a composition is running. A button pressed during one lets the press blur
 // the box first (that ends the composition), then runs and puts focus back.
 import {mountBlocks, gripIcon, phoneTouchMedia} from './ed-blocks.js';
+import {mountFormatPop} from './ed-format-pop.js';
+import {FORMAT_SHORTCUTS} from './ed-format-model.mjs';
 import {mountGtasks, gtaskDedupe} from './ed-gtasks.js';
 // FIX-main시험(이슈 3284): 편집기가 화면에 뜬 뒤 늦게 불러오면 그 사이 친 '[['를 놓친다 — 편집기와 함께 불러온다.
 import {mountNoteLink} from './ed-note-link.js';
@@ -832,6 +834,10 @@ export async function createDocEditor({host, value = null, onChange = null, labe
     'Mod-z': pm.undo, 'Mod-y': pm.redo, 'Shift-Mod-z': pm.redo,
     'Mod-b': pm.toggleMark(M.strong), 'Mod-i': pm.toggleMark(M.em), 'Mod-u': pm.toggleMark(M.underline),
     'Mod-k': () => { openPanel('link'); return true; },
+    // NOTE-노트편집기PC ②: 취소선·형광펜 단축키, Ctrl+/ = 서식 창으로 들어가기(고른 글이 있을 때).
+    [FORMAT_SHORTCUTS.strike]: pm.toggleMark(M.strike),
+    [FORMAT_SHORTCUTS.highlight]: () => { setNamedMark(M.highlight, namedMark(view.state, M.highlight) ? '' : 'yellow'); return true; },
+    [FORMAT_SHORTCUTS.enter]: () => !!fmtPop?.enter(),
     Escape: () => { if (!openName) return false; closePanels(); return true; },
     'Mod-\\': (st, d) => clearFormat(st, d),
     Tab: pm.chainCommands(nextCellOrRow, pm.sinkListItem(N.list_item), indentBy(1)),
@@ -882,7 +888,7 @@ export async function createDocEditor({host, value = null, onChange = null, labe
   if (fix) state = state.apply(fix.setMeta('addToHistory', false));
   if (!endsOpen(state.doc)) state = state.apply(state.tr.insert(state.doc.content.size, N.paragraph.create({style: DEFAULT_BODY})).setMeta('addToHistory', false));
 
-  let pendingPaste = null, pendingImage = null, pastingLetters = false, pointerHeld = false, closeNext = false;
+  let pendingPaste = null, pendingImage = null, pastingLetters = false, pointerHeld = false, closeNext = false, fmtPop = null;
   // NOTE-붙여넣기문단사라짐: the paste being read (set by the paste event, before the reader; cleared by handlePaste).
   let outsidePaste = null;
   // The letters of a paste are only the names of the files that came with it (one per line, a path's last part counts).
@@ -2151,6 +2157,18 @@ export async function createDocEditor({host, value = null, onChange = null, labe
   });
   view.dom.addEventListener('blur', () => queueMicrotask(() => { if (!qmenu.contains(document.activeElement)) placeQuoteMenu(); }));
   view.dom.addEventListener('focus', () => placeQuoteMenu());
+  // NOTE-노트편집기PC ②: 서식 창(글자를 고르면 그 위에 뜨는 한 줄). 문서는 바꾸지 않고 위 줄과 같은 명령을 부른다.
+  fmtPop = mountFormatPop({root, view, pm,
+    read: {mark: k => markActive(view.state, M[k]), named: k => namedMark(view.state, M[k])},
+    act: (name, value) => {
+      if (name === 'highlight' || name === 'color') setNamedMark(M[name], value);
+      else if (name === 'clear') clearFormat(view.state, view.dispatch);
+      else if (name === 'link') openPanel('link');
+      else RUN[name]?.();
+    },
+    busy: () => pointerHeld || view.composing || !!openName || !ctx.hidden || !!blockPart?.isOpen() || !!noteLinkPart?.isOpen()});
+  view.dom.addEventListener('blur', () => queueMicrotask(() => fmtPop?.update()));
+  view.dom.addEventListener('focus', () => fmtPop?.update());
   window.addEventListener('scroll', followQuote, true);
   window.addEventListener('resize', followQuote);
   ctx.addEventListener('click', e => {
@@ -2432,6 +2450,7 @@ export async function createDocEditor({host, value = null, onChange = null, labe
     suggestText.textContent = whole ? '이 글에 마크다운 기호가 보여요.' : '마크다운 기호가 보여요.';
     root.toggleAttribute('data-ed-empty', isEmpty());
     placeQuoteMenu();
+    fmtPop?.update();
   }
 
   function getValue() { return cleanDoc({v: 'ed1', doc: view.state.doc.toJSON()}); }
@@ -2487,6 +2506,7 @@ export async function createDocEditor({host, value = null, onChange = null, labe
       window.removeEventListener('scroll', followPop, true);
       window.removeEventListener('scroll', followQuote, true);
       window.removeEventListener('resize', followQuote);
+      fmtPop?.destroy();
       window.removeEventListener('resize', followPop);
       window.visualViewport?.removeEventListener('resize', followPop);
       window.visualViewport?.removeEventListener('scroll', followPop);
