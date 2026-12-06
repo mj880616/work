@@ -1777,22 +1777,38 @@ export function mountNotes(host, {esc, rt = window.KPTURuntime, onOpenChange = (
   const photosFor = id => notePhotos({rt, getNote:() => selected?.id === id ? selected : null, upload:noteUpload(id)});
   const filesFor = id => noteFiles({getNote:() => selected?.id === id ? selected : null, upload:noteUpload(id)});
   function noteUpload(id) {
-    return async files => {
+    return async (files, {more = false} = {}) => {
       // 이 노트의 첨부가 뒤에서 올라가는 중이면 그 뒤에 선다(서버는 노트가 그사이 바뀌면 올리기를 거절한다 — note_changed).
       await fileQueue.settled(id);
+      await noteReread.get(id)?.catch(() => {});
       const note = selected?.id === id ? selected : null; if (!note) throw new Error('노트가 바뀌어 넣지 못했어요.');
       const batch = createUploadBatch(id, note.attachments || []);
       batch.entries = [...files].map(file => ({file, kind:'pending', label:'대기'}));
       await uploadNoteFiles(id, batch, {rt, isCurrent:() => selected?.id === id});
-      const row = await readNoteDoc(id, rt);
-      if (row && selected?.id === id) {
-        // The new file moved the note's version: the edit keeps its guard on that new version (the photo upload is this edit's own change).
-        if (fieldBase && Date.parse(row.updated_at) > Date.parse(fieldBase)) fieldBase = row.updated_at;
-        notes = notes.map(n => n.id === id ? row : n); selected = row; renderList(); paintMeta();
+      // PHOTO-넣기빠르게: 사진을 뒤이어 더 올릴 때(more)는 노트를 다시 읽지 않고 올린 결과의 첨부만 이 노트에 반영한다(다음 사진이 그 첨부 위에서 이어 올라감).
+      // 노트 전체를 다시 읽고 목록을 다시 그리는 일은 마지막 사진 뒤 한 번만 — 그것도 사진을 기다리게 하지 않고 뒤에서 하되, 다음 올리기·저장은 그 뒤에 선다.
+      if (more && selected?.id === id) {
+        const next = {...selected, attachments:batch.attachments};
+        notes = notes.map(n => n.id === id ? next : n); selected = next;
+        return batch.attachments;
       }
-      return row?.attachments || batch.attachments;
+      const reread = (async () => {
+        const row = await readNoteDoc(id, rt);
+        if (row && selected?.id === id) {
+          // The new file moved the note's version: the edit keeps its guard on that new version (the photo upload is this edit's own change).
+          if (fieldBase && Date.parse(row.updated_at) > Date.parse(fieldBase)) fieldBase = row.updated_at;
+          notes = notes.map(n => n.id === id ? row : n); selected = row; renderList(); paintMeta();
+        }
+        return row;
+      })();
+      const done = reread.finally(() => { if (noteReread.get(id) === done) noteReread.delete(id); });
+      noteReread.set(id, done); done.catch(() => {});
+      if (photoOnly(files)) return batch.attachments;
+      return (await reread)?.attachments || batch.attachments;
     };
   }
+  const noteReread = new Map(); // note id → the note's re-read after an upload (behind the screen for photos; the next upload and a save wait for it)
+  const photoOnly = files => [...files].every(f => /^image\//.test(f?.type || ''));
   // [큰 창에서 수정] (NOTE-큰창저장유지): the same edit in the new big window (note-window.js). Its save icon is this view's own save
   // (stay: the window stays and says 저장했어요); ✕ closes it (asking once when something changed after the last save). Closed right
   // after a save, the note shows its read view; otherwise the window's text goes back into the edit field.
@@ -1846,6 +1862,11 @@ export function mountNotes(host, {esc, rt = window.KPTURuntime, onOpenChange = (
   async function save({stay = false} = {}) {
     if (!selected || !editing || busy) return {ok:false, message:'지금은 저장할 수 없어요.'};
     if (!field) { const message = '수정 화면을 여는 중이에요. 잠시 뒤 다시 눌러 주세요.'; say(message); return {ok:false, message}; }
+    // PHOTO-넣기빠르게: 아직 올라가는 사진이 있으면 다 올라간 뒤(바꿔치기·노트 다시 읽기까지) 이어서 저장한다 — 저장하는 글에 올라가는 사진이 빠지지 않게.
+    if (field.photosGoing?.() || noteReread.has(selected.id)) {
+      const id = selected.id; say('사진이 다 올라가면 이어서 저장해요…');
+      while (field?.photosGoing?.() || noteReread.has(id)) { await field.photosSettled(); await noteReread.get(id)?.catch(() => {}); if (!selected || selected.id !== id || !field) return {ok:false, message:'화면이 바뀌어 저장하지 못했어요.'}; }
+    }
     const f = fields(), files = stay ? pendingFiles() : 0;
     if (!textDirty() && !files) { if (stay) return {ok:true, message:'저장했어요'}; showToast('저장된 노트입니다.'); finishEdit({force:true}); return {ok:true}; }
     if (!textDirty()) return await saveFiles();

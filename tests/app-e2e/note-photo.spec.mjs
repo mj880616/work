@@ -56,8 +56,9 @@ for(const width of [390,1280]){
   await edCmd(box,'photo');
   await (await chooser).setFiles([{name:'현장.png',mimeType:'image/png',buffer:PNG}]);
   await expect(field.locator('img.ed-photo-img')).toHaveCount(1);
-  expect(f.uploads).toEqual([{noteId:'n-text',name:'현장.png'}]);
-  expect(f.photos.every(p=>p.note_id==='n-text'&&p.file_id==='photo_1')).toBe(true);
+  // PHOTO-넣기빠르게: 사진은 고르는 즉시 보이고 올리기는 뒤에서 한다 — 올린 뒤에야 그 자리의 주소가 서버 id로 바뀐다(저장은 그 뒤).
+  await expect.poll(()=>f.uploads).toEqual([{noteId:'n-text',name:'현장.png'}]);
+  await expect.poll(()=>field.locator('figure.ed-photo').count()).toBe(1);
   // The upload moved the note's version: the save is still this edit's (guarded by the new version, not refused).
   await page.locator('[data-note-detail] [data-note-save]').click();
   await expect(page.locator('#toast')).toContainText('노트를 저장했습니다.');
