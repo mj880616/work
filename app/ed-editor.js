@@ -236,6 +236,17 @@ const TABLE_TOOLS = [
   ['rowDel', '줄 삭제', null], ['colDel', '칸 삭제', null], ['merge', '칸 합치기', null], ['split', '칸 나누기', null],
   ['head', '머리줄', null], ['fit', '글자에 맞추기', '표 폭을 글자에 맞추기'], ['select', '표 선택', '표 전체 선택'], ['tableDel', '표 삭제', null],
 ];
+// S87-07 표 칸 미니 막대(폰 시안 C): 셀 옆 막대 [줄＋][칸＋][열－][열＋][⋯]. 줄＋·칸＋는 아래에 줄·오른쪽에 칸(위·왼쪽은 [⋯] 목록 맨 위).
+// KEEP_OPEN = 눌러도 막대가 닫히지 않는 항목(반복해서 누르는 동작). 나머지는 한 번에 끝나서 누르면 닫힌다.
+const TABLE_BAR = [['rowAfter', '줄＋', '아래에 줄 넣기'], ['colAfter', '칸＋', '오른쪽에 칸 넣기']];
+const TABLE_BAR_COLW = [['narrower', '열－', '열 좁게'], ['wider', '열＋', '열 넓게']];
+const TABLE_MORE = [
+  ['rowBefore', '위에 줄', '위에 줄 넣기'], ['colBefore', '왼쪽에 칸', '왼쪽에 칸 넣기'],
+  ['rowDel', '줄 삭제', null], ['colDel', '칸 삭제', null], ['merge', '칸 합치기', null], ['split', '칸 나누기', null],
+  ['head', '머리줄', null], ['fit', '글자에 맞추기', '표 폭을 글자에 맞추기'], ['select', '표 선택', '표 전체 선택'], ['tableDel', '표 삭제', null],
+];
+const TABLE_COLW_ALL = [['wider', '넓게', '열 넓게'], ['narrower', '좁게', '열 좁게'], ['even', '고르게', '열 너비 고르게']];
+const KEEP_OPEN = new Set(['rowBefore', 'rowAfter', 'colBefore', 'colAfter', 'wider', 'narrower', 'even']);
 const GRID = {rows: 6, cols: 8};
 // ED-서식줄묶음: [key, label, aria, items (button keys, in order)] — a phone's grouped row (see the top of this file).
 const GROUPS = [
@@ -470,6 +481,7 @@ export async function createDocEditor({host, value = null, onChange = null, labe
   const linkOk = btn('넣기', {edLinkOk: ''}, '링크 넣기 확인'), linkOff = btn('링크 빼기', {edLinkOff: ''});
   const tableRow = panel('ed-table-tools', '표 수정');
   for (const [key, text, aria] of TABLE_TOOLS) tableRow.append(btn(text, {edTable: key}, aria));
+  for (const [key, text, aria] of TABLE_COLW_ALL) tableRow.append(btn(`열 ${text}`, {edColw: key}, aria));
   // S48-21 사진 나란히: shown while one photo is chosen (like the table tools row).
   const photoTools = panel('ed-photo-tools', '사진 놓기');
   const photoJoin = btn('옆 사진과 나란히', {edPhoto: 'join'}), photoApart = btn('따로 놓기', {edPhoto: 'apart'});
@@ -506,24 +518,27 @@ export async function createDocEditor({host, value = null, onChange = null, labe
   bar.append(tools, tableRow, photoTools, suggest, note, ...PANEL_ORDER.map(k => panels[k]));
   const box = document.createElement('div');
   box.className = 'ed-box';
-  // The table cell menu (right click, a phone's long press): a small floating list, closed by Esc or a press outside.
+  // The table cell mini bar (S87-07, 시안 C): a right click (a phone's long press) on a cell shows [줄＋][칸＋][열－][열＋][⋯] next to the cell.
+  // One renderer (placeCtx) puts it above the chosen cell (below when there is no room); the keys in KEEP_OPEN leave it open so they can be
+  // pressed again and again; [⋯] opens the list of the rest. Closed by Esc, the phone's back, or a press outside.
   const ctx = document.createElement('div');
-  ctx.className = 'ed-ctx'; ctx.hidden = true; ctx.setAttribute('role', 'menu'); ctx.setAttribute('aria-label', '표 칸 메뉴');
-  for (const [key, text, aria] of TABLE_TOOLS) { const b = btn(text, {edTable: key}, aria); b.setAttribute('role', 'menuitem'); ctx.append(b); }
-  // ED-폰표칸버튼: one small row "열 너비 · [넓게][좁게][고르게]" (a phone cannot drag a column edge).
-  const colRow = document.createElement('div'); colRow.className = 'ed-ctx-cols'; colRow.setAttribute('role', 'group'); colRow.setAttribute('aria-label', '열 너비');
-  const colLabel = document.createElement('span'); colLabel.textContent = '열 너비 ·'; colRow.append(colLabel);
-  for (const [key, text, aria] of [['wider', '넓게', '열 넓게'], ['narrower', '좁게', '열 좁게'], ['even', '고르게', '열 너비 고르게']]) {
-    const b = btn(text, {edColw: key}, aria); b.setAttribute('role', 'menuitem'); colRow.append(b);
-  }
-  ctx.append(colRow);
+  ctx.className = 'ed-ctx ed-tbar'; ctx.hidden = true; ctx.setAttribute('role', 'menu'); ctx.setAttribute('aria-label', '표 칸 메뉴');
+  const ctxRow = document.createElement('div'); ctxRow.className = 'ed-tbar-row'; ctxRow.setAttribute('role', 'group'); ctxRow.setAttribute('aria-label', '표 칸 막대');
+  const item = (text, data, aria) => { const b = btn(text, data, aria); b.setAttribute('role', 'menuitem'); return b; };
+  for (const [key, text, aria] of TABLE_BAR) ctxRow.append(item(text, {edTable: key}, aria));
+  for (const [key, text, aria] of TABLE_BAR_COLW) ctxRow.append(item(text, {edColw: key}, aria));
+  const ctxMoreBtn = btn('⋯', {edBarOpen: '1'}, '표 칸 메뉴 더 열기'); ctxMoreBtn.setAttribute('role', 'menuitem'); ctxMoreBtn.setAttribute('aria-expanded', 'false'); ctxRow.append(ctxMoreBtn);
+  const ctxMore = document.createElement('div'); ctxMore.className = 'ed-tbar-more'; ctxMore.hidden = true; ctxMore.setAttribute('role', 'group'); ctxMore.setAttribute('aria-label', '표 칸 메뉴 목록');
+  for (const [key, text, aria] of TABLE_MORE) { const b = item(text, {edTable: key}, aria); if (key === 'tableDel') b.classList.add('is-danger'); ctxMore.append(b); }
+  ctxMore.append(item('열 너비 고르게', {edColw: 'even'}, '열 너비 고르게'));
+  ctx.append(ctxRow, ctxMore);
   // NOTE-인용해서쓰기: chosen letters (a drag, Shift+arrows, a phone's long press) get a small menu right under them — [인용]. It sits
   // under the letters because a phone's own cut/copy bar is above them. PC: a right click on the chosen letters puts it at the pointer
   // (in a table cell the cell menu gets [인용] on top instead).
   const qmenu = document.createElement('div');
   qmenu.className = 'ed-ctx ed-qmenu'; qmenu.hidden = true; qmenu.setAttribute('role', 'menu'); qmenu.setAttribute('aria-label', '선택한 글 메뉴');
   const qbtn = btn('인용', {edQuote: '1'}, '선택한 글 인용'); qbtn.setAttribute('role', 'menuitem'); qmenu.append(qbtn);
-  const ctxQuote = btn('인용', {edQuote: '1'}, '선택한 글 인용'); ctxQuote.setAttribute('role', 'menuitem'); ctxQuote.hidden = true; ctx.prepend(ctxQuote);
+  const ctxQuote = btn('인용', {edQuote: '1'}, '선택한 글 인용'); ctxQuote.setAttribute('role', 'menuitem'); ctxQuote.hidden = true; ctxRow.prepend(ctxQuote);
   const measure = document.createElement('div');
   measure.className = 'ed-doc ed-measure'; measure.setAttribute('aria-hidden', 'true');
   const band = document.createElement('div'); band.className = 'ed-stick';
@@ -2479,27 +2494,68 @@ export async function createDocEditor({host, value = null, onChange = null, labe
     if (e.key === 'Enter') { e.preventDefault(); if (applyLink()) { closePanels(); view.focus(); } }
   });
 
-  // ── table cell menu ──
-  let ctxFrom = null;
+  // ── table cell mini bar ──
+  let ctxFrom = null, ctxAt = null;
+  // The cell the cursor (or the chosen cells' first one) is in, as drawn.
+  function chosenCellEl() {
+    try {
+      const sel = view.state.selection;
+      if (sel instanceof pm.CellSelection) return view.nodeDOM(sel.$anchorCell.pos);
+      const at = view.domAtPos(sel.from).node;
+      return (at.nodeType === 1 ? at : at.parentElement)?.closest?.('td,th') || null;
+    } catch { return null; }
+  }
+  // Puts the bar above the chosen cell (below it when the room above is the editor's own button row or the screen's top), kept clear of the
+  // screen's edges and of a phone's bottom bar. Called when it opens, after every press that may move the cell, and while the page moves.
+  function placeCtx() {
+    if (ctx.hidden) return;
+    const cell = chosenCellEl();
+    const vv = window.visualViewport, vw = vv ? vv.width : innerWidth, vh = vv ? vv.height : innerHeight;
+    const bottomRoom = vw <= 760 ? 72 : 12, gap = 6;
+    const stick = root.querySelector('.ed-stick')?.getBoundingClientRect();
+    const topRoom = Math.max(8, stick && stick.bottom > 0 && stick.bottom < vh / 2 ? stick.bottom + 4 : 0);
+    const keepScroll = ctxMore.scrollTop;
+    ctxMore.style.maxHeight = '';
+    const r = ctx.getBoundingClientRect(), c = cell ? cell.getBoundingClientRect() : {left: ctxAt.x, right: ctxAt.x, top: ctxAt.y, bottom: ctxAt.y};
+    const cx = cell ? Math.min(Math.max(ctxAt?.x ?? (c.left + c.right) / 2, c.left), c.right) : ctxAt.x;
+    // Room above and below the chosen cell (never the editor's button row, the phone's bottom bar or the keyboard). Above first; the ⋯ list
+    // goes to the side that holds it, and when neither does it takes the bigger side and scrolls inside (the chosen cell stays uncovered).
+    const roomAbove = c.top - gap - topRoom, roomBelow = vh - bottomRoom - (c.bottom + gap);
+    let top;
+    if (r.height <= roomAbove) top = c.top - r.height - gap;
+    else if (r.height <= roomBelow) top = c.bottom + gap;
+    else if (!ctxMore.hidden) {
+      const above = roomAbove > roomBelow, room = Math.max(0, above ? roomAbove : roomBelow);
+      const chrome = r.height - ctxMore.getBoundingClientRect().height;
+      ctxMore.style.maxHeight = `${Math.max(0, room - chrome)}px`;
+      top = above ? c.top - ctx.getBoundingClientRect().height - gap : c.bottom + gap;
+    } else {
+      top = c.top - r.height - gap;
+      if (top < topRoom) top = c.bottom + gap;
+      if (top + r.height > vh - bottomRoom) top = Math.max(topRoom, Math.min(c.top - r.height - gap, vh - bottomRoom - r.height));
+      if (top + r.height > vh - bottomRoom) top = vh - bottomRoom - r.height;
+    }
+    ctxMore.scrollTop = keepScroll;
+    ctx.style.left = `${Math.max(8, Math.min(cx - r.width / 2, vw - r.width - 8))}px`;
+    ctx.style.top = `${Math.max(8, top)}px`;
+  }
   function openCtx(x, y) {
     ctxFrom = document.activeElement;
+    ctxAt = {x, y};
     closePanels();
     ctx.hidden = false;
+    ctxMore.hidden = true; ctxMoreBtn.setAttribute('aria-expanded', 'false');
     paint();
-    const vv = window.visualViewport, vw = vv ? vv.width : innerWidth, vh = vv ? vv.height : innerHeight;
-    // Kept clear of a phone's bottom bar (UI: 팝업이 하단바에 가리지 않게).
-    const bottomRoom = vw <= 760 ? 72 : 12;
-    const r = ctx.getBoundingClientRect();
-    ctx.style.left = `${Math.max(8, Math.min(x, vw - r.width - 8))}px`;
-    ctx.style.top = `${Math.max(8, Math.min(y, vh - r.height - bottomRoom))}px`;
-    ctx.querySelector('button:not(:disabled)')?.focus({preventScroll: true});
+    placeCtx();
+    // A phone keeps the cursor in the text (its keyboard stays); a mouse or the keyboard's menu key moves into the bar.
+    if (WIDE_PC.matches) ctx.querySelector('button:not(:disabled):not([hidden])')?.focus({preventScroll: true});
     syncBox();
   }
   function closeCtx(refocus = true) {
     if (ctx.hidden) return;
-    ctx.hidden = true; ctxQuote.hidden = true;
+    ctx.hidden = true; ctxQuote.hidden = true; ctxMore.hidden = true; ctxMoreBtn.setAttribute('aria-expanded', 'false');
     if (refocus) view.focus();
-    ctxFrom = null;
+    ctxFrom = null; ctxAt = null;
     syncBox();
   }
   function closeBoxes() {
@@ -2551,7 +2607,7 @@ export async function createDocEditor({host, value = null, onChange = null, labe
     if (refocus || inside) view.focus();
     syncBox();
   }
-  const followQuote = () => { if (!qmenu.hidden) placeQuoteMenu(); };
+  const followQuote = e => { if (e?.target instanceof Node && ctx.contains(e.target)) return; if (!qmenu.hidden) placeQuoteMenu(); placeCtx(); }; // the ⋯ list's own scroll is not the page moving
   qmenu.addEventListener('pointerdown', e => { syncSelection(); e.preventDefault(); });
   qmenu.addEventListener('mousedown', e => e.preventDefault());
   qmenu.addEventListener('click', e => {
@@ -2582,13 +2638,22 @@ export async function createDocEditor({host, value = null, onChange = null, labe
   ctx.addEventListener('click', e => {
     const b = e.target.closest('button');
     if (!b || b.disabled) return;
-    closeCtx(false);
+    if (b.dataset.edBarOpen) {
+      ctxMore.hidden = !ctxMore.hidden; ctxMoreBtn.setAttribute('aria-expanded', String(!ctxMore.hidden));
+      placeCtx();
+      return;
+    }
+    const key = b.dataset.edColw || b.dataset.edTable;
+    const keep = !b.dataset.edQuote && KEEP_OPEN.has(key);
+    if (!keep) closeCtx(false);
     if (b.dataset.edQuote) { run(quoteSelection); return; }
-    if (b.dataset.edColw) { run(() => columnWidthCmd(b.dataset.edColw)); return; }
-    run(() => tableCmd(b.dataset.edTable));
+    if (b.dataset.edColw) run(() => columnWidthCmd(b.dataset.edColw));
+    else run(() => tableCmd(b.dataset.edTable));
+    // The cell may have moved (a row put above it, a column made wider): the bar follows it, still open for the next press.
+    if (keep) requestAnimationFrame(() => placeCtx());
   });
   ctx.addEventListener('keydown', e => {
-    const items = [...ctx.querySelectorAll('button:not(:disabled)')], i = items.indexOf(document.activeElement);
+    const items = [...ctx.querySelectorAll('button:not(:disabled)')].filter(b => !b.closest('[hidden]')), i = items.indexOf(document.activeElement);
     if (e.key === 'Escape') { e.preventDefault(); closeCtx(); }
     else if (e.key === 'ArrowDown' || (e.key === 'Tab' && !e.shiftKey)) { e.preventDefault(); items[(i + 1) % items.length]?.focus(); }
     else if (e.key === 'ArrowUp' || (e.key === 'Tab' && e.shiftKey)) { e.preventDefault(); items[(i - 1 + items.length) % items.length]?.focus(); }
@@ -2708,6 +2773,7 @@ export async function createDocEditor({host, value = null, onChange = null, labe
     if (d.edCmd === 'form') { closePanels(); RUN.form(); return; }
     if (d.edCmd && RUN[d.edCmd]) { closePanels(); run(RUN[d.edCmd]); return; }
     if (d.edTable) { run(() => tableCmd(d.edTable)); return; }
+    if (d.edColw) { run(() => columnWidthCmd(d.edColw)); return; }
     if ('edConvert' in d) { void (pasteKey.getState(view.state) ? convertPasted() : convertWhole()); return; }
     if ('edDismiss' in d) {
       if (!pasteKey.getState(view.state)) { wholeDismissed = true; paint(); }
@@ -2890,6 +2956,7 @@ export async function createDocEditor({host, value = null, onChange = null, labe
     photoTools.hidden = !pic;
     if (pic) { photoJoin.hidden = !!pic.row; photoJoin.disabled = !pic.row && !canJoin(st); photoApart.hidden = !pic.row; }
     buttons.table.disabled = inTable;
+    if (!inTable && !ctx.hidden) closeCtx(false);
     if (inTable) {
       const can = {merge: pm.mergeCells(st), split: pm.splitCell(st), rowDel: pm.deleteRow(st), colDel: pm.deleteColumn(st)};
       for (const list of [tableRow, ctx]) for (const b of list.querySelectorAll('[data-ed-table]')) if (b.dataset.edTable in can) b.disabled = !can[b.dataset.edTable];
