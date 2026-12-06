@@ -57,8 +57,8 @@
 .ed-doc .ed-photo-mark{font-size:var(--ds-text-meta,12px);font-weight:var(--ds-weight-medium,600)}
 .ed-doc .ed-photo-cap{max-width:100%;font-size:var(--ds-text-meta,12px);color:var(--kptu-muted);text-align:center;line-height:1.4;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;overflow:hidden;overflow-wrap:anywhere}
 .ed-input .ed-photo.ProseMirror-selectednode>.ed-photo-cap{-webkit-line-clamp:unset;line-clamp:unset}
-/* S86-11 사진 설명 입력: 고른 사진에만 [+ 설명 추가]가 보인다(비면 읽기 화면엔 아무것도 없음). */
-.ed-input .ed-photo-cap-add{display:none;min-height:var(--ds-compact-height-sm);padding:0 var(--ds-chip-row-pad-x);border:0;background:none;color:var(--kptu-muted);font-size:var(--ds-text-meta,12px);cursor:pointer}
+/* S86-11 사진 설명 입력: 고른 사진 아래쪽에 [+ 설명 추가]가 떠 보인다(자리를 차지하지 않아 끌기 자리가 안 바뀜, 비면 읽기 화면엔 아무것도 없음). */
+.ed-input .ed-photo-cap-add{display:none;position:absolute;left:50%;bottom:6px;transform:translateX(-50%);max-width:calc(100% - 12px);min-height:var(--ds-compact-height-sm);padding:0 var(--ds-chip-row-pad-x);border:1px solid var(--kptu-line,currentColor);border-radius:var(--ds-chip-radius);background:var(--kptu-surface);color:var(--kptu-muted);font-size:var(--ds-text-meta,12px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer;z-index:2}
 .ed-input .ed-photo.ProseMirror-selectednode>.ed-photo-cap-add{display:block}
 .ed-input .ed-photo-cap-input{box-sizing:border-box;width:100%;min-height:var(--ds-compact-height-sm);padding:0 var(--ds-chip-row-pad-x);border:var(--ds-line-width,1px) solid var(--kptu-border-strong);border-radius:var(--ds-radius-control,8px);background:var(--kptu-surface);color:var(--kptu-ink);font-size:var(--ds-text-meta,12px);text-align:center}
 /* S86-11 사진 옆에 글: 한 장이 왼쪽·오른쪽에 붙고 글이 그 옆으로 흐른다(긴 글은 사진 아래로 이어짐). 폭은 칸이 정해 사진마다 같다(폰 약 38%). */
