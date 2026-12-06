@@ -247,3 +247,16 @@ test('여러 장을 한꺼번에 올릴 때 한 장이 끝나면 다음 장이 �
  const gaps=[f.uploads[1].at-f.uploads[0].at,f.uploads[2].at-f.uploads[1].at];
  for(const g of gaps)expect(g).toBeLessThan(600+450); // 한 장 올리는 시간(600ms)만 걸린다
 });
+
+test('여러 장이 올라가는 중에 저장해도 편집창은 바로 닫히고, 뒤에서 차례로 다 올라가 모든 자리가 채워진다',async({page})=>{
+ const f=await fixture(page,{upDelay:500});
+ await pick(page,f.box,[1,2,3,4].map(n=>({name:`가짜${n}.png`,mimeType:'image/png',buffer:PNG})));
+ await expect(f.field.locator('figure.ed-photo img.ed-photo-img')).toHaveCount(4,{timeout:1000});
+ await page.locator('[data-note-detail] [data-note-save]').click();
+ await expect(page.locator('#toast')).toContainText('노트를 저장했습니다.');
+ await expect(f.box).toBeHidden();
+ await expect.poll(()=>f.uploads.map(u=>u.name),{timeout:15000}).toEqual(['가짜1.png','가짜2.png','가짜3.png','가짜4.png']);
+ await expect.poll(()=>{const w=JSON.stringify(f.writes.at(-1).body.doc);return [1,2,3,4].every(n=>w.includes(`"src":"drive:photo_${n}"`))&&!w.includes('"wait"');},{timeout:10000}).toBe(true);
+ expect(JSON.stringify(f.writes.at(-1).body.doc)).not.toContain('blob:');
+ expect(f.errors).toEqual([]);
+});
