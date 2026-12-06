@@ -2607,7 +2607,7 @@ export async function createDocEditor({host, value = null, onChange = null, labe
     if (refocus || inside) view.focus();
     syncBox();
   }
-  const followQuote = e => { if (e?.target && ctx.contains(e.target)) return; if (!qmenu.hidden) placeQuoteMenu(); placeCtx(); }; // the ⋯ list's own scroll is not the page moving
+  const followQuote = e => { if (e?.target instanceof Node && ctx.contains(e.target)) return; if (!qmenu.hidden) placeQuoteMenu(); placeCtx(); }; // the ⋯ list's own scroll is not the page moving
   qmenu.addEventListener('pointerdown', e => { syncSelection(); e.preventDefault(); });
   qmenu.addEventListener('mousedown', e => e.preventDefault());
   qmenu.addEventListener('click', e => {
