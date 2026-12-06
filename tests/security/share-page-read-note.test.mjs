@@ -156,3 +156,18 @@ test('③ noteMirror reads only the mirror shape (one doc block of keyed share p
  assert.equal(noteMirror([]).size,0);
  assert.notEqual(await photoKey(P.note,'drive:A'),await photoKey(P.old,'drive:A'));
 });
+
+// S86-01: 노트 화면에서 줄인 사진 크기·정렬이 공유 페이지로 넘어간다(옛 구현은 src·alt만 남겨 폭이 본문 전체로 보였다). 값은 정수 48~2000px·왼쪽/가운데/오른쪽만.
+test('S86-01 a note photo keeps its width and align (also inside a photo row); bad values and the photo address are dropped',()=>{
+ const photos=new Map([['drive:P1',PH.mine]]);
+ const out=noteBlocks({doc:doc([
+  {type:'image',attrs:{src:'drive:P1',alt:'현장',width:240,align:'center'}},
+  {type:'photo_row',content:[{type:'image',attrs:{src:'drive:P2',width:150,align:'left'}},{type:'image',attrs:{src:'drive:P3',width:'150',align:'justify'}}]},
+  {type:'image',attrs:{src:'drive:P4',width:5000}},{type:'image',attrs:{src:'drive:P5',width:100.5}},{type:'image',attrs:{src:'drive:P6'}},
+ ]),raw_text:''},photos);
+ const c=out[0].doc.doc.content;
+ assert.deepEqual(c[0],{type:'image',attrs:{src:'share:'+PH.mine,alt:'현장',width:240,align:'center'}});
+ assert.deepEqual(c[1].content,[{type:'image',attrs:{width:150,align:'left'}},{type:'image',attrs:{}}]);
+ assert.deepEqual(c.slice(2),[{type:'image',attrs:{}},{type:'image',attrs:{}},{type:'image',attrs:{}}]);
+ assert.doesNotMatch(JSON.stringify(out),/drive:/);
+});

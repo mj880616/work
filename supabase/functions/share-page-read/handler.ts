@@ -76,6 +76,9 @@ export function noteBlocks(note: NoteRow, photos: Map<string, string> = new Map(
         const shared = typeof a.src === "string" ? photos.get(a.src) : undefined;
         if (shared && UUID.test(shared)) attrs.src = `share:${shared}`;
         if (typeof a.alt === "string") attrs.alt = [...a.alt].slice(0, 200).join("");
+        // 사진 크기·정렬: 노트 화면과 같은 모양으로 그리도록 값만 남긴다(편집기 문서 값 거르기 app/ed-schema.mjs와 같은 범위: 정수 48~2000px, 왼쪽·가운데·오른쪽).
+        if (typeof a.width === "number" && Number.isInteger(a.width) && a.width >= 48 && a.width <= 2000) attrs.width = a.width;
+        if (a.align === "left" || a.align === "center" || a.align === "right") attrs.align = a.align;
         out.attrs = attrs;
       } else if (k === "attrs" && o.type === "file") {
         const a = v && typeof v === "object" ? v as Record<string, unknown> : {};
