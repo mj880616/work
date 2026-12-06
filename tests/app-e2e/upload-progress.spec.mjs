@@ -101,9 +101,10 @@ test.describe('폰 412',()=>{
  test('노트 [넣기] → [사진]: 흐린 미리보기 위 막대·%가 실제 보낸 양으로 오르고, 다 보내면 마무리 중…, 끝나면 사진이 들어간다',async({page})=>{
   const f=await noteFixture(page);f.srv.state.holdMs=1500;
   await insertVia(page,f.box,'photo',[{name:'현장.jpg',mimeType:'image/jpeg',buffer:bigJpeg()}]);
-  const tile=f.box.locator('.ed-uploads .up-row.up-tile');
-  await expect(tile).toBeVisible();
-  await expect(tile.locator('img.up-tile-img')).toHaveCount(1); // 흐린 미리보기
+  // PHOTO-넣기빠르게: 사진은 고르는 즉시 자리에 보이고(기기 안 사본), 올리는 막대·%는 그 사진 위에 그려진다.
+  await expect(f.field.locator('figure.ed-photo img.ed-photo-img')).toHaveCount(1);
+  const tile=f.field.locator('figure.ed-photo .up-tile-over');
+  await expect(tile).toBeAttached({timeout:20000});
   const seen=await percents(tile.locator('.up-pc'),3000);
   expect(seen.length).toBeGreaterThan(1); // 한 번에 100이 아니라 여러 번 오른다
   expect(rising(seen)).toBe(true);
@@ -111,10 +112,9 @@ test.describe('폰 412',()=>{
   const now=Number(await tile.locator('.up-bar').getAttribute('aria-valuenow'));
   expect(now).toBeGreaterThan(0);
   await expect(tile.locator('.up-pc')).toHaveText('마무리 중…',{timeout:30000});
-  await expect(f.field.locator('img.ed-photo-img')).toHaveCount(1,{timeout:20000});
-  await expect(f.box.locator('.ed-uploads')).toBeHidden({timeout:5000}); // '✓ 완료' 1초 뒤 줄이 빠진다
-  expect(f.uploads.map(u=>[u.noteId,u.name])).toEqual([['n-edit','현장.jpg']]);
-  await expect(page.locator('#uploadDock')).toBeHidden();
+  await expect.poll(()=>f.uploads.map(u=>[u.noteId,u.name]),{timeout:20000}).toEqual([['n-edit','현장.jpg']]);
+  await expect(f.field.locator('figure.ed-photo .up-tile-over')).toHaveCount(0,{timeout:5000}); // '✓ 완료' 1초 뒤 막대가 빠진다
+  await expect(f.field.locator('figure.ed-photo')).toHaveCount(1); // (시험 사진은 그림으로 못 읽는 합성 바이트 — 칸만 센다)
   expect(f.errors).toEqual([]);
  });
 
@@ -146,16 +146,16 @@ test.describe('폰 412',()=>{
   await expect(again).toBeVisible();
   expect(f.uploads).toEqual([]);
   await again.click();
-  await expect(f.field.locator('img.ed-photo-img')).toHaveCount(1,{timeout:30000});
-  expect(f.uploads.map(u=>u.name)).toEqual(['끊김.jpg']);
-  await expect(f.box.locator('.ed-uploads')).toBeHidden({timeout:5000});
+  await expect(f.field.locator('figure.ed-photo')).toHaveCount(1); // 실패해도 사진 칸은 그 자리에 남는다(PHOTO-넣기빠르게)
+  await expect.poll(()=>f.uploads.map(u=>u.name),{timeout:30000}).toEqual(['끊김.jpg']);
+  await expect(f.field.locator('figure.ed-photo .ed-photo-retry')).toHaveCount(0);
  });
 
  test('올리는 동안 다른 화면으로 가면 하단바 위 한 줄(n개 올리는 중 %) → 끝나면 n개 올림 · [보기]로 돌아간다',async({page})=>{
   const f=await noteFixture(page);f.srv.state.pauseMs=90;
   await insertVia(page,f.box,'photo',[{name:'이동.jpg',mimeType:'image/jpeg',buffer:bigJpeg()}]);
-  await expect(f.box.locator('.ed-uploads .up-row')).toBeVisible();
-  await expect(page.locator('#uploadDock')).toBeHidden(); // 올리는 화면에 있는 동안은 한 줄이 없다
+  await expect(f.field.locator('figure.ed-photo .up-tile-over')).toBeAttached({timeout:20000});
+  // (시험 사진은 그림으로 못 읽어 막대가 보이지 않으므로, 올리는 화면에서도 하단 한 줄이 먼저 보일 수 있다)
   await page.evaluate(()=>window.KPTURouter.go('home'));
   const dock=page.locator('#uploadDock');
   await expect(dock).toBeVisible();

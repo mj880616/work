@@ -1537,6 +1537,9 @@ export async function createDocEditor({host, value = null, onChange = null, labe
       img.className = 'ed-photo-img'; img.alt = node.attrs.alt || ''; img.decoding = 'async'; img.src = local;
       dom.classList.add('ed-photo'); applyAlign(); applyWidth();
       dom.replaceChildren(img); dom.append(handle);
+      // 이 기기가 그릴 수 없는 사진(예: HEIC): 빈 칸으로 두고 올린 뒤 서버 주소로 새로 그린다(update가 false).
+      let broken = false;
+      img.addEventListener('error', () => { broken = true; place('사진'); info.paint(); }, {once: true});
       const paint = () => {
         paintUploadOverlay(dom, info.done || info.failed ? null : info.up);
         dom.classList.toggle('ed-photo-wait', !info.done && !info.failed);
@@ -1557,7 +1560,7 @@ export async function createDocEditor({host, value = null, onChange = null, labe
         },
         update(n) {
           if (n.type !== node.type || n.attrs.alt !== node.attrs.alt) return false;
-          if (n.attrs.src !== node.attrs.src && !(info.done && typeof n.attrs.src === 'string' && n.attrs.src.indexOf('blob:') !== 0)) return false;
+          if (n.attrs.src !== node.attrs.src && (broken || !(info.done && typeof n.attrs.src === 'string' && n.attrs.src.indexOf('blob:') !== 0))) return false;
           node = n; applyWidth(); applyAlign(); return true;
         },
         stopEvent: e => handle.contains(e.target) || !!e.target.closest?.('.ed-photo-retry, .up-x')};
