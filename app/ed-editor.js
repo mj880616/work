@@ -1580,11 +1580,15 @@ export async function createDocEditor({host, value = null, onChange = null, labe
       const boxW = box ? Math.floor(box.clientWidth - (parseFloat(cs.paddingLeft) || 0) - (parseFloat(cs.paddingRight) || 0)) : Math.floor(rect.width);
       const max = Math.max(PHOTO_W_MIN, Math.min(PHOTO_W_MAX, boxW));
       const figRect = dom.getBoundingClientRect();
-      const startW = Math.round(rect.width), cx = figRect.left + figRect.width / 2, left = figRect.left, id = down.pointerId;
+      const startW = Math.round(rect.width), cx = figRect.left + figRect.width / 2, startX = down.clientX, id = down.pointerId;
+      // S87-08: 줄(photo_row) 안 사진은 한 장을 바꾸면 줄 전체(접힌 사진 포함)가 같은 폭이 된다. 손가락이 줄(스크롤 칸)을 밀지 않도록 처음 폭 + 움직인 거리로 정한다.
+      const mates = inRow ? [...box.children].filter(c => c.classList?.contains('ed-photo')) : [dom];
+      const before = new Map(mates.map(m => [m, m.style.width || '']));
       let width = startW, over = false;
       // 화면 폭과 저장 폭은 같아야 한다: 정한 뒤 실제 그려진 폭을 다시 재서 저장 폭으로 쓴다(칸 폭 이하).
       const set = w => {
-        dom.style.width = Math.round(Math.max(PHOTO_W_MIN, Math.min(max, w))) + 'px'; dom.classList.add('ed-photo-sized');
+        const px = Math.round(Math.max(PHOTO_W_MIN, Math.min(max, w))) + 'px';
+        for (const m of mates) { m.style.width = px; m.classList.add('ed-photo-sized'); }
         width = Math.min(max, Math.round(dom.getBoundingClientRect().width)) || startW;
       };
       const end = () => {
@@ -1594,15 +1598,20 @@ export async function createDocEditor({host, value = null, onChange = null, labe
         dom.classList.remove('is-resizing');
       };
       const restore = () => {
-        const n = getNode(); const w = n && n.attrs.width;
-        if (w) dom.style.width = w + 'px'; else { dom.style.removeProperty('width'); dom.classList.remove('ed-photo-sized'); }
+        for (const m of mates) { const w = before.get(m); if (w) m.style.width = w; else { m.style.removeProperty('width'); m.classList.remove('ed-photo-sized'); } }
+        const n = getNode(), w = n && n.attrs.width;
+        if (!inRow) { if (w) dom.style.width = w + 'px'; else { dom.style.removeProperty('width'); dom.classList.remove('ed-photo-sized'); } }
       };
-      const move = e => { if (e.pointerId === id && !over) set(inRow ? e.clientX - left : 2 * (e.clientX - cx)); };
+      const move = e => { if (e.pointerId === id && !over) set(inRow ? startW + (e.clientX - startX) : startW + 2 * (e.clientX - startX)); };
       const up = e => {
         if (e.pointerId !== id || over) return; over = true; end();
         const pos = getPos(), n = getNode(), v = view;
-        if (typeof pos !== 'number' || !n || width === (n.attrs.width || 0) || Math.abs(width - startW) < 2) { restore(); return; }
-        v.dispatch(v.state.tr.setNodeAttribute(pos, 'width', width));
+        if (typeof pos !== 'number' || !n || Math.abs(width - startW) < 2) { restore(); return; }
+        const tr = v.state.tr;
+        if (inRow) { const $p = v.state.doc.resolve(pos), row = $p.parent, start = $p.start(); row.forEach((c, off) => { if (c.type === N.image && c.attrs.width !== width) tr.setNodeAttribute(start + off, 'width', width); }); }
+        else if (width !== (n.attrs.width || 0)) tr.setNodeAttribute(pos, 'width', width);
+        if (!tr.docChanged) { restore(); return; }
+        v.dispatch(tr);
       };
       const cancel = () => { if (over) return; over = true; end(); restore(); };
       const key = e => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); cancel(); } };
@@ -1661,7 +1670,7 @@ export async function createDocEditor({host, value = null, onChange = null, labe
         try { g.releasePointerCapture(id); } catch (_) { /* 이미 놓았다 */ }
         frame.classList.remove('is-resizing');
         const pos = getPos();
-        if (commit && typeof pos === 'number' && tile !== before) { view.dispatch(pm.closeHistory(view.state.tr.setNodeAttribute(pos, 'tile', tile))); say('사진 묶음 크기를 바꿨어요.'); }
+        if (commit && typeof pos === 'number' && tile !== before && tile !== startTile) { view.dispatch(pm.closeHistory(view.state.tr.setNodeAttribute(pos, 'tile', tile))); say('사진 묶음 크기를 바꿨어요.'); }
         else paint();
       };
       const up = e => { if (e.pointerId === id) done(true); }, cancel = () => done(false);
