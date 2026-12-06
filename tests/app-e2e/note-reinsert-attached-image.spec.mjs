@@ -95,10 +95,11 @@ for (const width of [412, 1280]) {
     await (await chooser).setFiles(names.map(name => ({name, mimeType: 'image/png', buffer: PNG})));
     await expect(box.locator('img.ed-photo-img')).toHaveCount(25, {timeout: 20000});
     await expect(page.locator('body')).not.toContainText('장까지 넣을 수 있어요');
-    // PHOTO-넣기빠르게: 25장은 먼저 다 보이고 올리기는 차례로 뒤에서 끝난다. 저장은 다 올라간 뒤 이어서 된다.
+    // PHOTO-넣기빠르게: 25장은 먼저 다 보이고 올리기는 차례로 뒤에서 끝난다. 저장은 기다리지 않고 창을 닫으며(S87-05), 다 올라가면 글의 자리가 채워진다.
     await page.locator('[data-note-detail] [data-note-save]').click();
     await expect(page.locator('#toast')).toContainText('노트를 저장했습니다.', {timeout: 30000});
-    expect(f.uploads).toEqual(names);
+    await expect.poll(() => f.uploads, {timeout: 60000}).toEqual(names);
+    await expect.poll(() => (JSON.stringify(f.writes.at(-1).body.doc).match(/"src":"drive:new_/g) || []).length, {timeout: 60000}).toBe(25);
     expect(f.notes[0].attachments).toHaveLength(28);
     expect((JSON.stringify(f.writes.at(-1).body.doc).match(/"src":"drive:new_/g) || []).length).toBe(25);
     expect(JSON.stringify(f.writes.at(-1).body.doc)).not.toContain('blob:');

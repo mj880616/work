@@ -39,6 +39,8 @@ export const BLOCK_NODES = ['paragraph', 'heading', 'blockquote', 'bullet_list',
 // Photo src is our own id, never an address: drive:<Drive file id> (notes·diary·updates, ③) or share:<photo id> (share pages, ②).
 // Until ② a photo is a place only (src null) with its description.
 export const PHOTO_SRC = /^(drive|share):[A-Za-z0-9_-]{1,200}$/;
+// 올리는 중인 사진 자리(S87-05): [저장]을 눌렀을 때 아직 다 못 올린 사진은 src 없는 사진 자리 + 이 표(wait)로 저장되고, 다 올라가면 뒤에서 그 자리의 src가 채워진다.
+export const WAIT_ID = /^[A-Za-z0-9_-]{6,40}$/;
 // The id inside a share-page photo src ("share:<id>"), or '' for any other src (a drive: photo is not a share-page photo).
 export function pagePhotoId(src) {
   return typeof src === 'string' && src.indexOf('share:') === 0 && PHOTO_SRC.test(src) ? src.slice(6) : '';
@@ -178,6 +180,8 @@ function attrsOf(type, a) {
     if (intIn(a.width, PHOTO_W_MIN, PHOTO_W_MAX, 0)) img.width = a.width;
     // 사진 옆에 글(S86-11): 'left'면 사진 왼쪽·글 오른쪽, 'right'면 반대. 값이 없으면 지금처럼 사진이 한 줄을 차지한다. 이때 크기는 칸이 정해 저장 폭은 버린다.
     if (a.wrap === 'left' || a.wrap === 'right') { img.wrap = a.wrap; delete img.width; }
+    // 올리는 중 표(S87-05): 사진 주소가 아직 없는 자리에만 남는다(주소가 생기면 버린다).
+    if (!img.src && typeof a.wait === 'string' && WAIT_ID.test(a.wait)) img.wait = a.wait;
     // 위아래 붙임(S87-03): 묶음 안에서 몇째 줄인지. 묶음 밖 사진·옛 한 줄 묶음에는 없다(cleanChildren·묶음 정리가 맞춘다).
     if (intIn(a.row, 0, PHOTO_ROW_MAX, -1) >= 0) img.row = a.row;
     return img;

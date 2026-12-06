@@ -253,6 +253,7 @@ export async function readNewPhotos(batch, originalIds, {rt = window.KPTURuntime
 //   read and write, so a second photo put in while the first is being read goes up right after that reading, not in the middle of it.
 const NO_OCR = Object.freeze({enabled:false});
 const noteTurns = new Map();
+const noteOwed = new Map(); // 노트 id → 글자 읽기를 미뤄 둔 사진 id들(S87-05 'hold')
 function noteTurn(id, fn) {
   const before = noteTurns.get(id) || Promise.resolve();
   const mine = before.then(fn, fn), tail = mine.then(() => {}, () => {});
@@ -286,7 +287,17 @@ export async function uploadNoteFiles(noteId, batch, {rt = window.KPTURuntime, i
       return uploadBatch(batch, {rt, isCurrent, onChange, ocr:NO_OCR, ...(request ? {request} : {})});
     });
   } catch (error) { throw noteUploadError(error, noteId, batch, options); }
+  // S87-05 'hold'(사진을 여러 장 잇달아 올리는 중 — 아직 뒤에 더 올릴 사진이 있다): 사진 글자 읽기를 지금 하지 않는다. 읽기는 노트의 줄(noteTurn)을 잡고 있어
+  // 다음 사진 올리기를 그 뒤로 밀었다(사진마다 읽기가 끝나야 다음 장이 시작). 이 사진들은 모아 두었다가 마지막 사진을 올린 뒤 한 번에 읽는다.
+  if (photoText === 'hold') {
+    const owed = noteOwed.get(noteId) || new Set();
+    for (const file of batch.attachments) if (file?.drive_file_id && !originalIds.has(file.drive_file_id)) owed.add(file.drive_file_id);
+    noteOwed.set(noteId, owed);
+    return result;
+  }
   if (photoText !== 'later' && photoText !== 'wait') return result;
+  const owedIds = noteOwed.get(noteId); noteOwed.delete(noteId);
+  if (owedIds) originalIds = new Set([...originalIds].filter(id => !owedIds.has(id)));
   const reading = noteTurn(noteId, () => readNotePhotos(noteId, batch, originalIds, {rt, ocr}));
   if (photoText === 'wait') { await reading; return result; }
   void reading.then(saved => { if (saved) globalThis.window?.dispatchEvent?.(new CustomEvent('kptu:note-files-sent', {detail:{id:noteId, text:false}})); });

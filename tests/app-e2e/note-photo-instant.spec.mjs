@@ -14,10 +14,10 @@ const SB='https://xmlkxfjeagycwttklxjw.supabase.co';
 const at='2026-10-22T01:00:00Z';
 const PNG=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==','base64');
 const UP_DELAY=2500; // 가짜 서버가 사진 하나를 받는 데 걸리는 시간(ms)
-async function fixture(page,{width=412,upDelay=UP_DELAY,failFirst=false}={}){
+async function fixture(page,{width=412,upDelay=UP_DELAY,failFirst=false,failMap={}}={}){
  await page.setViewportSize({width,height:900});
  const notes=[{id:'n-text',workspace_id:'w',kind:'note',title:'사진 노트',raw_text:'본문 첫 줄',occurred_at:at,created_at:at,updated_at:'2026-10-22T02:00:00Z',archived_at:null,ai_export_allowed:true,attachments:[],metadata:{},doc:null}];
- const writes=[],uploads=[],rereads=[],errors=[];let stamp=10,tries=0;
+ const writes=[],uploads=[],rereads=[],errors=[];let stamp=10,tries=0;const failLeft={...failMap};
  page.on('pageerror',e=>errors.push(e.message));page.on('console',m=>{if(m.type()==='error'&&!/Failed to load resource/.test(m.text()))errors.push(m.text());});
  await openHome(page);
  await page.route(u=>u.origin===SB&&u.pathname==='/rest/v1/app_notes',async r=>{
@@ -37,6 +37,7 @@ async function fixture(page,{width=412,upDelay=UP_DELAY,failFirst=false}={}){
   const shown=Buffer.from(name||'','latin1').toString('utf8');
   await new Promise(done=>setTimeout(done,upDelay));
   tries++;
+  if(failLeft[shown]>0){failLeft[shown]--;return r.fulfill({status:400,json:{error:'가짜 거절',code:'file_missing'}});}
   if(failFirst&&tries===1)return r.fulfill({status:400,json:{error:'가짜 거절',code:'file_missing'}});
   uploads.push({noteId,name:shown,bytes:buf.length,body:buf,at:Date.now()});
   const row=notes.find(n=>n.id===noteId);
@@ -111,15 +112,41 @@ test('사진을 고르면 서버가 느려도 1초 안에 커서 자리에 보�
  expect(f.errors).toEqual([]);
 });
 
-test('올라가는 중에 저장을 누르면 다 올라간 뒤 이어서 저장하고, 글에 사진이 빠지지 않는다',async({page})=>{
+test('올라가는 중에 저장을 누르면 편집창은 바로 닫히고, 글에는 사진 자리가 남고, 뒤에서 다 올라가면 그 자리가 채워진다',async({page})=>{
+ const f=await fixture(page,{upDelay:1500});
+ await page.keyboard.type(' 앞글');
+ await pick(page,f.box,[{name:'가짜.png',mimeType:'image/png',buffer:PNG}]);
+ await expect(f.field.locator('figure.ed-photo img')).toHaveCount(1);
+ const t0=Date.now();
+ await page.locator('[data-note-detail] [data-note-save]').click();
+ await expect(page.locator('#toast')).toContainText('노트를 저장했습니다.');
+ await expect(f.box).toBeHidden();
+ expect(Date.now()-t0).toBeLessThan(1300); // 사진 올리기(1.5초)를 기다리지 않는다
+ expect(f.uploads).toHaveLength(0);
+ expect(f.writes).toHaveLength(1);
+ const first=JSON.stringify(f.writes[0].body.doc);
+ expect(first).toContain('"wait":');expect(first).not.toMatch(/blob:|drive:photo_/);expect(first).toContain('앞글');
+ // 읽기 화면에는 '올리는 중' 자리가 보이고, 올라가면 그 자리가 서버 주소로 채워진다.
+ await expect(page.locator('[data-basket-read-text] [data-ed-wait]')).toHaveCount(1);
+ await expect.poll(()=>f.uploads.length,{timeout:10000}).toBe(1);
+ await expect.poll(()=>f.writes.length,{timeout:10000}).toBe(2);
+ const last=JSON.stringify(f.writes[1].body.doc);
+ expect(last).toContain('"src":"drive:photo_1"');expect(last).not.toContain('"wait"');expect(last).toContain('앞글');
+ await expect(page.locator('[data-basket-read-text] [data-ed-wait]')).toHaveCount(0);
+ expect(f.errors).toEqual([]);
+});
+
+test('올리는 중인 사진이 있는 노트는 다 올라갈 때까지 수정이 막히고, 다 올라가면 다시 열린다',async({page})=>{
  const f=await fixture(page,{upDelay:1500});
  await pick(page,f.box,[{name:'가짜.png',mimeType:'image/png',buffer:PNG}]);
  await expect(f.field.locator('figure.ed-photo img')).toHaveCount(1);
  await page.locator('[data-note-detail] [data-note-save]').click();
- await expect(page.locator('#toast')).toContainText('노트를 저장했습니다.',{timeout:10000});
- expect(f.uploads).toHaveLength(1);expect(f.writes).toHaveLength(1);
- const saved=JSON.stringify(f.writes[0].body.doc);
- expect(saved).toContain('"src":"drive:photo_1"');expect(saved).not.toMatch(/blob:/);
+ await expect(f.box).toBeHidden();
+ await noteMenuAction(page,'data-note-edit',{width:412});
+ await expect(f.box).toBeHidden(); // 올리는 중에는 고치기가 열리지 않는다
+ await expect.poll(()=>f.writes.length,{timeout:10000}).toBe(2);
+ await noteMenuAction(page,'data-note-edit',{width:412});
+ await expect(f.box).toBeVisible({timeout:5000});
 });
 
 test('올리기가 실패하면 그 사진에만 [다시 올리기]가 뜨고, 누르면 올라가며 글은 그대로다',async({page})=>{
@@ -174,4 +201,169 @@ test('큰 사진은 올리기 전에 기기 안에서 긴 변 2560px 이하로 �
  await expect.poll(()=>f.uploads.length,{timeout:5000}).toBe(2);
  const small=filePart(f.uploads[1].body);
  expect(Buffer.compare(small,PNG)).toBe(0);
+});
+
+test('못 올린 사진 자리에는 [다시 업로드]·[이 사진만 삭제]가 있고, 지우면 그 한 장만 지워진다(나머지 사진은 그대로 올라간다)',async({page})=>{
+ const f=await fixture(page,{upDelay:300,failFirst:true});
+ await pick(page,f.box,[1,2].map(n=>({name:`가짜${n}.png`,mimeType:'image/png',buffer:PNG})));
+ const fail=f.field.locator('figure.ed-photo .ed-photo-fail');
+ await expect(fail).toHaveCount(1,{timeout:6000}); // 첫 장만 실패
+ await expect(fail.locator('.ed-photo-retry')).toHaveText('↻ 다시 업로드');
+ await expect(fail.locator('.ed-photo-del')).toHaveText('이 사진만 삭제');
+ await expect.poll(()=>f.uploads.length,{timeout:6000}).toBe(1); // 한 장 실패가 다음 장을 막지 않는다
+ expect(f.uploads[0].name).toBe('가짜2.png');
+ await fail.locator('.ed-photo-del').dispatchEvent('click');
+ await expect(f.field.locator('figure.ed-photo')).toHaveCount(1);
+ await page.locator('[data-note-detail] [data-note-save]').click();
+ await expect(page.locator('#toast')).toContainText('노트를 저장했습니다.');
+ const saved=JSON.stringify(f.writes[0].body.doc);
+ expect(saved).toContain('"src":"drive:photo_1"');expect(saved).not.toMatch(/blob:|wait/);
+});
+
+test('파일을 읽지 못한 사진은 그 자리에서 바로 실패로 보이고, 다른 사진을 선택해 [다시 업로드]로 올린다(다른 사진은 그대로 올라간다)',async({page})=>{
+ await page.addInitScript(()=>{const read=File.prototype.arrayBuffer;File.prototype.arrayBuffer=function(){return /^못읽는/.test(this.name)?Promise.reject(new DOMException('손잡이가 끊겼어요','NotReadableError')):read.call(this);};});
+ const f=await fixture(page,{upDelay:300});
+ await pick(page,f.box,[{name:'못읽는.png',mimeType:'image/png',buffer:PNG},{name:'읽는.png',mimeType:'image/png',buffer:PNG}]);
+ const fail=f.field.locator('figure.ed-photo .ed-photo-fail');
+ await expect(fail).toHaveCount(1,{timeout:3000});
+ await expect(page.locator('body')).toContainText('파일을 읽지 못했어요');
+ await expect.poll(()=>f.uploads.length,{timeout:6000}).toBe(1);
+ expect(f.uploads[0].name).toBe('읽는.png');
+ const chooser=page.waitForEvent('filechooser');
+ await fail.locator('.ed-photo-retry').dispatchEvent('click');
+ await (await chooser).setFiles([{name:'다른.png',mimeType:'image/png',buffer:PNG}]);
+ await expect.poll(()=>f.uploads.length,{timeout:6000}).toBe(2);
+ expect(f.uploads[1].name).toBe('다른.png');
+ await expect(f.field.locator('.ed-photo-fail')).toHaveCount(0);
+ await page.locator('[data-note-detail] [data-note-save]').click();
+ await expect(page.locator('#toast')).toContainText('노트를 저장했습니다.');
+ const saved=JSON.stringify(f.writes[0].body.doc);
+ expect(saved).toContain('drive:photo_1');expect(saved).toContain('drive:photo_2');expect(saved).not.toMatch(/blob:|wait/);
+});
+
+test('여러 장을 한꺼번에 올릴 때 한 장이 끝나면 다음 장이 바로 시작한다(사이에 따로 기다리지 않는다)',async({page})=>{
+ const f=await fixture(page,{upDelay:600});
+ await pick(page,f.box,[1,2,3].map(n=>({name:`가짜${n}.png`,mimeType:'image/png',buffer:PNG})));
+ await expect.poll(()=>f.uploads.length,{timeout:10000}).toBe(3);
+ const gaps=[f.uploads[1].at-f.uploads[0].at,f.uploads[2].at-f.uploads[1].at];
+ for(const g of gaps)expect(g).toBeLessThan(600+450); // 한 장 올리는 시간(600ms)만 걸린다
+});
+
+test('여러 장이 올라가는 중에 저장해도 편집창은 바로 닫히고, 뒤에서 차례로 다 올라가 모든 자리가 채워진다',async({page})=>{
+ const f=await fixture(page,{upDelay:500});
+ await pick(page,f.box,[1,2,3,4].map(n=>({name:`가짜${n}.png`,mimeType:'image/png',buffer:PNG})));
+ await expect(f.field.locator('figure.ed-photo img.ed-photo-img')).toHaveCount(4,{timeout:1000});
+ await page.locator('[data-note-detail] [data-note-save]').click();
+ await expect(page.locator('#toast')).toContainText('노트를 저장했습니다.');
+ await expect(f.box).toBeHidden();
+ await expect.poll(()=>f.uploads.map(u=>u.name),{timeout:15000}).toEqual(['가짜1.png','가짜2.png','가짜3.png','가짜4.png']);
+ await expect.poll(()=>{const w=JSON.stringify(f.writes.at(-1).body.doc);return [1,2,3,4].every(n=>w.includes(`"src":"drive:photo_${n}"`))&&!w.includes('"wait"');},{timeout:10000}).toBe(true);
+ expect(JSON.stringify(f.writes.at(-1).body.doc)).not.toContain('blob:');
+ expect(f.errors).toEqual([]);
+});
+
+// S87-05b: 사진이 몇 장 먼저 올라간 뒤에 저장해도(서버 노트 판이 사진마다 바뀐다) 저장이 거절되지 않고, 나머지는 뒤에서 올라가 자리가 채워진다.
+for(const {width,count,upDelay} of [{width:412,count:4,upDelay:600},{width:1280,count:4,upDelay:600},{width:412,count:6,upDelay:200},{width:1280,count:6,upDelay:200}]){
+ test(`${count}장 중 1장 완료 뒤 저장(${width}, 장당 ${upDelay}ms): 창이 닫히고 자리가 남았다가 모두 채워지며 '그사이 바뀌었어요'가 없다`,async({page})=>{
+  const f=await fixture(page,{width,upDelay});
+  const names=Array.from({length:count},(_,i)=>`가짜${i+1}.png`);
+  await pick(page,f.box,names.map(name=>({name,mimeType:'image/png',buffer:PNG})));
+  await expect(f.field.locator('figure.ed-photo img.ed-photo-img')).toHaveCount(count,{timeout:1500});
+  await expect.poll(()=>f.uploads.length,{timeout:5000}).toBe(1);
+  await page.locator('[data-note-detail] [data-note-save]').click();
+  await expect(page.locator('#toast')).toContainText('노트를 저장했습니다.');
+  await expect(f.box).toBeHidden();
+  expect(f.writes.some(w=>w.body?.doc&&JSON.stringify(w.body.doc).includes('"wait"')||w.body?.doc&&JSON.stringify(w.body.doc).includes('drive:photo_'))).toBe(true); // 저장된 글에 사진 자리(또는 올라간 사진)가 있다
+  await expect.poll(()=>f.uploads.map(u=>u.name),{timeout:20000}).toEqual(names);
+  await expect.poll(()=>{const w=JSON.stringify(f.writes.at(-1).body.doc);return names.every((_,i)=>w.includes(`"src":"drive:photo_${i+1}"`))&&!w.includes('"wait"');},{timeout:10000}).toBe(true);
+  await expect(page.locator('body')).not.toContainText('그사이 바뀌었어요');
+  expect(f.errors).toEqual([]);
+ });
+}
+
+// S87-05c: 앞 사진이 올라간 뒤 마지막(또는 일부) 장이 실패한 편집도 저장 직전에 판을 맞춘다(남은 사진이 없어도).
+//  마지막 실패 → 이 사진만 삭제 → 저장 / 실패 상태로 저장 / 실패 뒤 다시 업로드 성공 → 저장 / 가운데 실패 / 전부 실패.
+const OWN=['가짜1.png','가짜2.png','가짜3.png'];
+const three=name=>({name,mimeType:'image/png',buffer:PNG});
+const save=page=>page.locator('[data-note-detail] [data-note-save]');
+const noStale=async page=>expect(page.locator('body')).not.toContainText('그사이 바뀌었어요');
+for(const width of [412,1280]){
+ test(`2장 올라간 뒤 마지막 장 실패 → [이 사진만 삭제] → 저장(${width}): 창이 닫히고 '그사이 바뀌었어요'가 없다`,async({page})=>{
+  const f=await fixture(page,{width,upDelay:200,failMap:{'가짜3.png':99}});
+  await pick(page,f.box,OWN.map(three));
+  const fail=f.field.locator('figure.ed-photo .ed-photo-fail');
+  await expect(fail).toHaveCount(1,{timeout:8000});
+  await expect.poll(()=>f.uploads.length,{timeout:5000}).toBe(2);
+  await fail.locator('.ed-photo-del').dispatchEvent('click');
+  await expect(f.field.locator('figure.ed-photo')).toHaveCount(2);
+  await save(page).click();
+  await expect(page.locator('#toast')).toContainText('노트를 저장했습니다.');
+  await expect(f.box).toBeHidden();await noStale(page);
+  const w=JSON.stringify(f.writes.at(-1).body.doc);expect(w).toContain('drive:photo_1');expect(w).toContain('drive:photo_2');expect(w).not.toMatch(/blob:|"wait"/);
+  expect(f.errors).toEqual([]);
+ });
+ test(`2장 올라간 뒤 마지막 장 실패 상태로 저장(${width}): 창이 닫히고 실패한 한 장은 뒤에서 다시 올라간다`,async({page})=>{
+  const f=await fixture(page,{width,upDelay:200,failMap:{'가짜3.png':1}});
+  await pick(page,f.box,OWN.map(three));
+  await expect(f.field.locator('figure.ed-photo .ed-photo-fail')).toHaveCount(1,{timeout:8000});
+  await expect.poll(()=>f.uploads.length,{timeout:5000}).toBe(2);
+  await save(page).click();
+  await expect(page.locator('#toast')).toContainText('노트를 저장했습니다.');
+  await expect(f.box).toBeHidden();await noStale(page);
+  await expect.poll(()=>f.uploads.map(u=>u.name),{timeout:15000}).toEqual(OWN);
+  await expect.poll(()=>{const w=JSON.stringify(f.writes.at(-1).body.doc);return [1,2,3].every(n=>w.includes(`"src":"drive:photo_${n}"`))&&!w.includes('"wait"');},{timeout:10000}).toBe(true);
+  expect(f.errors).toEqual([]);
+ });
+ test(`2장 올라간 뒤 마지막 장 실패 → [다시 업로드] 성공 → 저장(${width})`,async({page})=>{
+  const f=await fixture(page,{width,upDelay:200,failMap:{'가짜3.png':1}});
+  await pick(page,f.box,OWN.map(three));
+  const fail=f.field.locator('figure.ed-photo .ed-photo-fail');
+  await expect(fail).toHaveCount(1,{timeout:8000});
+  await fail.locator('.ed-photo-retry').dispatchEvent('click');
+  await expect.poll(()=>f.uploads.length,{timeout:8000}).toBe(3);
+  await expect(fail).toHaveCount(0);
+  await save(page).click();
+  await expect(page.locator('#toast')).toContainText('노트를 저장했습니다.');
+  await expect(f.box).toBeHidden();await noStale(page);
+  const w=JSON.stringify(f.writes.at(-1).body.doc);expect([1,2,3].every(n=>w.includes(`"src":"drive:photo_${n}"`))).toBe(true);
+  expect(f.errors).toEqual([]);
+ });
+ test(`가운데 장 실패, 마지막 장 성공 → 실패 자리 삭제 → 저장(${width})`,async({page})=>{
+  const f=await fixture(page,{width,upDelay:200,failMap:{'가짜2.png':99}});
+  await pick(page,f.box,OWN.map(three));
+  const fail=f.field.locator('figure.ed-photo .ed-photo-fail');
+  await expect(fail).toHaveCount(1,{timeout:8000});
+  await expect.poll(()=>f.uploads.length,{timeout:5000}).toBe(2);
+  await fail.locator('.ed-photo-del').dispatchEvent('click');
+  await save(page).click();
+  await expect(page.locator('#toast')).toContainText('노트를 저장했습니다.');
+  await expect(f.box).toBeHidden();await noStale(page);
+  expect(f.errors).toEqual([]);
+ });
+ test(`전부 실패 → 이 사진만 삭제 두 번 → 저장(${width})`,async({page})=>{
+  const f=await fixture(page,{width,upDelay:150,failMap:{'가짜1.png':99,'가짜2.png':99}});
+  await pick(page,f.box,OWN.slice(0,2).map(three));
+  const fail=f.field.locator('figure.ed-photo .ed-photo-fail');
+  await expect(fail).toHaveCount(2,{timeout:8000});
+  await fail.first().locator('.ed-photo-del').dispatchEvent('click');
+  await fail.first().locator('.ed-photo-del').dispatchEvent('click');
+  await expect(f.field.locator('figure.ed-photo')).toHaveCount(0);
+  await save(page).click();
+  await expect(page.locator('#toast')).toContainText(/저장/);
+  await expect(f.box).toBeHidden();await noStale(page);
+  expect(f.errors).toEqual([]);
+ });
+}
+// 다른 사람이 실제로 글을 고친 경우의 보호는 그대로: 사진이 올라간 편집이라도 서버 글이 달라졌으면 '그사이 바뀌었어요'로 멈춘다.
+test('사진이 올라간 뒤 다른 곳에서 글이 바뀌었으면 저장은 그대로 거절된다',async({page})=>{
+ const f=await fixture(page,{upDelay:150,failMap:{'가짜3.png':99}});
+ await pick(page,f.box,OWN.map(three));
+ const fail=f.field.locator('figure.ed-photo .ed-photo-fail');
+ await expect(fail).toHaveCount(1,{timeout:8000});
+ await fail.locator('.ed-photo-del').dispatchEvent('click');
+ f.notes[0].raw_text='다른 사람이 고친 글';f.notes[0].updated_at='2026-10-22T06:00:00Z';
+ await save(page).click();
+ await expect(page.locator('body')).toContainText('그사이 바뀌었어요');
+ await expect(f.box).toBeVisible();
+ expect(f.notes[0].raw_text).toBe('다른 사람이 고친 글');
 });

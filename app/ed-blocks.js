@@ -457,7 +457,7 @@ export function mountBlocks({pm, view, schema, root, box, bar = root, handles = 
       } else if (key.startsWith('turn:')) {
         if (!sepDone) { menu.append(make('span', 'ed-block-sep ed-block-sep-turn', kind === 'text' ? '바꾸기' : '다른 블록으로')); sepDone = true; }
         const b = item(key, turnName.get(key.slice(5)) || key.slice(5)); b.disabled = !text || key === 'turn:' + kindOf(node); menu.append(b);
-      } else menu.append(item(key, COMMON_LABELS[key] || key));
+      } else menu.append(item(key, kind === 'photoRow' && key === 'del' ? '묶음 전체 삭제' : COMMON_LABELS[key] || key));
     }
     menu.dataset.edKind = kind;
     menu.hidden = false; opener?.setAttribute('aria-expanded', 'true');
@@ -592,6 +592,14 @@ export function mountBlocks({pm, view, schema, root, box, bar = root, handles = 
       tr.insert(end, node);
       tr.setSelection(node.isAtom ? pm.NodeSelection.create(tr.doc, end) : pm.TextSelection.near(tr.doc.resolve(end + 1)));
     } else if (cmd === 'del') {
+      // 사진 삭제는 어떤 경우에도 그 한 장만(S87-05): 묶음 안의 사진 한 장이 골라져 있으면 그 사진만 지운다(묶음 전체가 아니라). 묶음에 그 한 장뿐이면 묶음도 같이 간다.
+      const sel = view.state.selection;
+      if (node.type === N.photo_row && node.childCount > 1 && sel instanceof pm.NodeSelection && sel.node.type === N.image && sel.from > pos && sel.to < end) {
+        tr.delete(sel.from, sel.to);
+        try { tr.setSelection(pm.TextSelection.near(tr.doc.resolve(Math.min(sel.from, tr.doc.content.size)), -1)); } catch { /* 선택은 그대로 */ }
+        view.dispatch(tr.scrollIntoView());
+        return;
+      }
       if (doc.childCount === 1) tr.replaceWith(pos, end, para()); else tr.delete(pos, end);
       tr.setSelection(pm.TextSelection.near(tr.doc.resolve(Math.min(pos, tr.doc.content.size)), -1));
     } else if (cmd.startsWith('turn:')) {
