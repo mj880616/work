@@ -11,7 +11,8 @@
 //   ⌄ = 취소선 인용 구분선 들여쓰기 내어쓰기 서식 지우기 지금 시각 서식 없이 붙여넣기 「」 (그리고 폭이 모자라 옮겨진 버튼)
 // NOTE-노션편집 ①(가) (2026-11-25 명진 03:24 "모바일 편집툴 ui는 좋음 / Pc는 기능이 산개돼있는 느낌"): every width now uses the phone's
 // grouped row below — the same groups, the same order, the same names. There is no [⌄] row any more (the old PC layout above is history).
-// Wider than a phone a group's first buttons also stand on the row right before their group button (PC_OUT), and the group's list
+// (NOTE-노트편집기PC ③: wider than a phone the row is now the A안 row of ed-toolbar-model.mjs — icons only, [⋯] at the right end; the text below is history.)
+// Wider than a phone a group's first buttons also stood on the row right before their group button, and the group's list
 // holds the rest, so reading the row then each list gives the same sequence on every width. When the row is too narrow for them,
 // they go back into their group from the right end (the last group first). Shortcuts show in each button's tooltip (SHORTCUTS).
 // ED-서식줄묶음 (2026-10-23 사용자 13:16): on a phone (max-width 760px) the same buttons are grouped so the row fits on one line:
@@ -49,6 +50,8 @@
 import {mountBlocks, gripIcon, phoneTouchMedia} from './ed-blocks.js';
 import {mountFormatPop} from './ed-format-pop.js';
 import {FORMAT_SHORTCUTS} from './ed-format-model.mjs';
+import {blockIcon} from './ed-icons.js';
+import {wideLayout, WIDE_TIPS, SHORTCUT_LIST, shortcutOf, tipFor, nextIndex} from './ed-toolbar-model.mjs';
 import {mountGtasks, gtaskDedupe} from './ed-gtasks.js';
 // FIX-main시험(이슈 3284): 편집기가 화면에 뜬 뒤 늦게 불러오면 그 사이 친 '[['를 놓친다 — 편집기와 함께 불러온다.
 import {mountNoteLink} from './ed-note-link.js';
@@ -200,7 +203,7 @@ const BUTTONS = [
   ['strong', '굵게', null, 'mark'], ['em', '기울임', null, 'mark'], ['underline', '밑줄', null, 'mark'],
   ['color', '글자색 ▾', '글자색 선택', 'paint'], ['highlight', '형광펜 ▾', '형광펜 선택', 'paint'],
   ['align', '왼쪽 ▾', '정렬 선택', 'align'],
-  ['bullet', '목록 ▾', '글머리 목록 선택', 'list'], ['ordered', '번호 ▾', '번호 목록 선택', 'list'],
+  ['bullet', '목록 ▾', '글머리 목록 선택', 'list'], ['ordered', '번호 ▾', '번호 목록 선택', 'list'], ['check', '할 일', '할 일 목록 만들기', 'list'],
   ['table', '표 ▾', '표 넣기', 'insert'], ['photo', '사진', '사진 넣기', 'insert'], ['scan', '문서 스캔', '문서 스캔해 넣기', 'insert'], ['file', '파일', '파일 넣기', 'insert'], ['link', '링크', '링크 넣기', 'insert'],
   ['symDot', '· ▾', '점 기호 선택', 'sym'], ['symNote', '※ ▾', '참고 기호 선택', 'sym'], ['symArrow', '→ ▾', '화살표 선택', 'sym'], ['symCircled', '① ▾', '동그라미 번호 선택', 'sym'],
   ['undo', '↶', '되돌리기', 'history'], ['redo', '↷', '다시하기', 'history'],
@@ -239,7 +242,7 @@ const GROUPS = [
   ['gText', '글자 ▾', '글자 서식 선택', ['em', 'underline', 'strike', 'color', 'highlight', 'clear']],
     // S69-97: [구글 할 일로] is the last of 문단, only where the opener gives tasks.
   ['gPara', '문단 ▾', '문단 서식 선택', ['align', 'bullet', 'ordered', 'indent', 'outdent', 'quote', 'rule', 'gtask']],
-  // S69-98 NOTE-에버노트 ⑥: [문서 스캔] (only where the opener's photos say scan: notes) sits after [링크] (PC_OUT stays a prefix), inside [넣기 ▾] on a PC too.
+  // S69-98 NOTE-에버노트 ⑥: [문서 스캔] (only where the opener's photos say scan: notes) sits after [링크] — inside [넣기 ▾] on a phone, on the row on a PC (ed-toolbar-model.mjs).
   // S71-65: [서식] (only where the opener gives forms) is the last of 넣기, inside the list at every width.
   ['gInsert', '넣기 ▾', '넣을 것 선택', ['table', 'photo', 'file', 'link', 'scan', 'nowStamp', 'plainPaste', 'form']],
   ['gSym', '기호 ▾', '기호 선택', ['symNote', 'symArrow', 'symCircled', 'symBracket']],
@@ -247,13 +250,6 @@ const GROUPS = [
 const GROUP_KEYS = GROUPS.map(g => g[0]);
 // UI-화면정리 C(2026-10-28 명진 요청 20:03 B④): 폰도 PC와 같은 [· ▾] 한 칸(따로 있던 [·][▾] 두 칸은 하나로). 점은 펼친 목록 맨 앞.
 const PHONE_ORDER = ['style', 'strong', 'symDot', ...GROUP_KEYS, 'blocks', 'undo', 'redo'];
-// NOTE-노션편집 ①(가): wider than a phone, each group's first buttons (a prefix of its list, in its order) stand on the row before the group button.
-export const PC_OUT = {
-  gText: ['em', 'underline', 'strike', 'color', 'highlight'],
-  gPara: ['align', 'bullet', 'ordered'],
-  gInsert: ['table', 'photo', 'file', 'link'],
-  gSym: ['symNote', 'symArrow', 'symCircled'],
-};
 // The keyboard shortcut of a button, shown in its tooltip ("굵게 (Ctrl+B)"). The keys themselves are the keymap below (unchanged).
 const MAC = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform || '');
 const keyText = k => (MAC ? k.replace(/Ctrl\+/g, '⌘').replace(/Shift\+/g, '⇧') : k);
@@ -263,14 +259,30 @@ export const SHORTCUTS = {
 };
 
 // A button's text. A label that ends in " ▾" gets a small caret of its own (hidden from screen readers).
+// NOTE-노트편집기PC ③: a button with a wide icon (.ed-wide-ic, drawn only on the wide row, ed-doc.css) keeps it; its letters go in .ed-lab.
 function setLabel(b, text) {
   if (b.dataset.edLabel === text) return;
   b.dataset.edLabel = text;
+  const ic = b.querySelector(':scope > .ed-wide-ic');
   const m = /^(.*?) ?▾$/.exec(text);
-  if (!m) { b.textContent = text; return; }
-  const caret = document.createElement('span');
-  caret.className = 'ed-caret'; caret.setAttribute('aria-hidden', 'true'); caret.textContent = m[1] ? ' ▾' : '▾';
-  b.replaceChildren(m[1], caret);
+  let nodes = [text];
+  if (m) {
+    const caret = document.createElement('span');
+    caret.className = 'ed-caret'; caret.setAttribute('aria-hidden', 'true'); caret.textContent = m[1] ? ' ▾' : '▾';
+    nodes = [m[1], caret];
+  }
+  if (!ic) { m ? b.replaceChildren(...nodes) : (b.textContent = text); return; }
+  const lab = document.createElement('span');
+  lab.className = 'ed-lab'; lab.append(...nodes);
+  b.replaceChildren(ic, lab);
+}
+// A wide-row icon for a button that is letters elsewhere (a phone's list): drawn only on the wide row (ed-doc.css .ed-wide-ic).
+function wideIcon(b, node) {
+  const ic = document.createElement('span');
+  ic.className = 'ed-wide-ic'; ic.setAttribute('aria-hidden', 'true'); ic.append(node);
+  const text = b.dataset.edLabel;
+  delete b.dataset.edLabel; b.replaceChildren(ic);
+  setLabel(b, text);
 }
 function btn(label, data, aria) {
   const b = document.createElement('button');
@@ -293,6 +305,8 @@ const ICON_PATHS = {
   photo: [['path', {d: 'M4 5h16v14H4zM4 16l5-5 4 4 2-2 5 5'}], ['circle', {cx: '9', cy: '9.5', r: '1.3'}]],
   link: [['path', {d: 'M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7'}]],
   // S48-21 [파일]: a paper clip.
+  // NOTE-노트편집기PC ③ [문서 스캔]: four corners and a line.
+  scan: [['path', {d: 'M4 8V4h4M16 4h4v4M20 16v4h-4M8 20H4v-4M4 12h16'}]],
   file: [['path', {d: 'M20 11.5 12 19.5a5 5 0 0 1-7-7l8.5-8.5a3.3 3.3 0 0 1 4.7 4.7l-8.5 8.5a1.6 1.6 0 0 1-2.3-2.3l7.8-7.8'}]],
 };
 const toolIcon = key => {
@@ -355,7 +369,7 @@ export async function createDocEditor({host, value = null, onChange = null, labe
   const buttons = {};
   const OPENS = {style: 'style', color: 'color', highlight: 'highlight', align: 'align', bullet: 'bullet', ordered: 'ordered', table: 'grid', link: 'link',
     symDot: 'symDot', symNote: 'symNote', symArrow: 'symArrow', symCircled: 'symCircled', symBracket: 'symBracket',
-    gText: 'gText', gPara: 'gPara', gInsert: 'gInsert', gSym: 'gSym'};
+    gText: 'gText', gPara: 'gPara', gInsert: 'gInsert', gSym: 'gSym', gMore: 'gMore'};
   let lastGroup = null;
   for (const [key, text, aria, group] of BUTTONS) {
     if (key === 'photo' && !photos) continue;
@@ -383,6 +397,13 @@ export async function createDocEditor({host, value = null, onChange = null, labe
     b.setAttribute('aria-haspopup', 'true'); b.setAttribute('aria-expanded', 'false');
     buttons[key] = b;
   }
+  // NOTE-노트편집기PC ③(A안): wider than a phone the row is icons only (ed-toolbar-model.mjs): the same buttons draw an icon there and keep
+  // their letters in the lists (a phone's, and [⋯]). [⋯] is the wide row's own last button; it opens the list of the less used buttons.
+  buttons.gMore = btn('⋯', {edCmd: 'gMore', edGroup: 'wide'}, '더 보기');
+  buttons.gMore.setAttribute('aria-haspopup', 'true'); buttons.gMore.setAttribute('aria-expanded', 'false');
+  for (const key of ['bullet', 'ordered', 'check', 'table']) wideIcon(buttons[key], blockIcon(key === 'ordered' ? 'orderedLine' : key));
+  wideIcon(buttons.align, alignIcon('left'));
+  wideIcon(buttons.gSym, (() => { const svg = svgEl('svg', {viewBox: '0 0 24 24', width: '16', height: '16', 'aria-hidden': 'true', focusable: 'false', fill: 'none', stroke: 'currentColor', 'stroke-width': '1.7', 'stroke-linecap': 'round'}); svg.append(svgEl('path', {d: 'M12 4v16M5.2 8l13.6 8M18.8 8 5.2 16'})); return svg; })());
   const panels = {};
   for (const [key, text, aria] of MORE) {
     if (key === 'form' && !forms) continue;
@@ -398,10 +419,12 @@ export async function createDocEditor({host, value = null, onChange = null, labe
     if (SHORTCUTS[key]) b.title = `${name} (${keyText(SHORTCUTS[key])})`;
     else if (!b.title && b.getAttribute('aria-label')) b.title = name;
   }
+  for (const key of Object.keys(WIDE_TIPS)) if (buttons[key]) buttons[key].title = tipFor(key, key === 'undo' ? shortcutOf('되돌리기') : key === 'redo' ? shortcutOf('다시하기') : null);
   // Popovers (ed-pop): a vertical list with a ✓ on the current choice (글 단계·정렬·목록·번호), or a small block of swatches
   // and signs (글자색·형광펜·기호·표 격자). Each opens right under the button that was pressed.
   // The group popovers hold the grouped buttons as a vertical list (filled by layoutTools).
   for (const [key, , aria] of GROUPS) { panels[key] = panel('ed-group-menu', aria.replace(/ (?:고르기|선택)$/, ''), true); panels[key].dataset.edPanel = key; }
+  panels.gMore = panel('ed-group-menu ed-etc-menu', '더 보기', true); panels.gMore.dataset.edPanel = 'gMore';
   panels.style = panel('ed-style-menu', '글 단계', true);
   for (const [v, text] of TEXT_STYLES) { const b = btn(text, {edStyle: v}); b.append(checkMark()); panels.style.append(b); }
   panels.color = panel('ed-color-menu', '글자색', true);
@@ -478,7 +501,7 @@ export async function createDocEditor({host, value = null, onChange = null, labe
   const uploadEnds = file => { upGoing.delete(file); forgetUploads(); };
   const status = document.createElement('p');
   status.className = 'ed-status a11y-only'; status.setAttribute('role', 'status'); status.setAttribute('aria-live', 'polite');
-  const PANEL_ORDER = [...GROUP_KEYS, 'style', 'color', 'highlight', 'align', 'bullet', 'ordered', 'symDot', 'symNote', 'symArrow', 'symCircled', 'symBracket', 'grid', 'link'];
+  const PANEL_ORDER = [...GROUP_KEYS, 'gMore', 'style', 'color', 'highlight', 'align', 'bullet', 'ordered', 'symDot', 'symNote', 'symArrow', 'symCircled', 'symBracket', 'grid', 'link'];
   // The full-width rows (table tools, offers, notes) sit in the flow; popovers are placed on the screen.
   bar.append(tools, tableRow, photoTools, suggest, note, ...PANEL_ORDER.map(k => panels[k]));
   const box = document.createElement('div');
@@ -838,6 +861,8 @@ export async function createDocEditor({host, value = null, onChange = null, labe
     [FORMAT_SHORTCUTS.strike]: pm.toggleMark(M.strike),
     [FORMAT_SHORTCUTS.highlight]: () => { setNamedMark(M.highlight, namedMark(view.state, M.highlight) ? '' : 'yellow'); return true; },
     [FORMAT_SHORTCUTS.enter]: () => !!fmtPop?.enter(),
+    // NOTE-노트편집기PC ③: Alt+F10 = 위 단추 줄로 들어가기(←→ 옮김 · Enter 누름 · Esc 글로 돌아옴).
+    'Alt-F10': () => enterTools(),
     // NOTE-노트편집기PC ④: 제목 단축키 Ctrl+Alt+1~3(같은 제목에서 다시 누르면 본문으로).
     ...Object.fromEntries([1, 2, 3].map(n => [`Mod-Alt-${n}`, () => { setTextStyle(currentStyle(view.state) === `h${n}` ? DEFAULT_BODY : `h${n}`); return true; }])),
     Escape: () => { if (!openName) return false; closePanels(); return true; },
@@ -2058,8 +2083,9 @@ export async function createDocEditor({host, value = null, onChange = null, labe
     scan: () => pickScan(),
     // NOTE-블록꾹눌러잡기(S71-66, P6): a phone has no handle, so ⠿ opens the cursor block's menu (the same menu); wider it is 블록 모드.
     blocks: () => (blockPart?.isPhone() ? blockPart.toggleMenuAt(buttons.blocks) : setBlocks(!blockPart?.isOn(), true)),
+    check: () => { const a = listAround(view.state); if (a?.kind === 'bullet' && a.marker === CHECK_MARKER) liftList(); else setListStyle('bullet', CHECK_MARKER); },
     gtask: () => { void gtaskPart?.press(); },
-    form: () => { const at = buttons.gInsert?.isConnected && !buttons.gInsert.hidden ? buttons.gInsert : buttons.form; void forms?.pick(at); },
+    form: () => { const at = [buttons.gInsert, buttons.gMore].find(b => b?.isConnected && !b.hidden) || buttons.form; void forms?.pick(at); },
     file: () => pickFiles(),
     indent: () => pm.chainCommands(pm.sinkListItem(N.list_item), indentBy(1))(view.state, view.dispatch),
     outdent: () => pm.chainCommands(pm.liftListItem(N.list_item), indentBy(-1))(view.state, view.dispatch),
@@ -2082,7 +2108,7 @@ export async function createDocEditor({host, value = null, onChange = null, labe
   // open under the panel opened from inside it, and a second press (or Esc) goes back to it.
   const hostOf = name => {
     const p = triggerOf(name)?.parentElement;
-    return GROUP_KEYS.find(k => panels[k] === p) || null;
+    return [...GROUP_KEYS, 'gMore'].find(k => panels[k] === p) || null;
   };
   const placeOpen = () => {
     if (!openName) return;
@@ -2413,7 +2439,25 @@ export async function createDocEditor({host, value = null, onChange = null, labe
       view.dispatch(view.state.tr.setMeta(pasteKey, null).setMeta('addToHistory', false)); view.focus();
     }
   });
+  // NOTE-노트편집기PC ③: the row's own keyboard (wide only; a phone has no keyboard row). Alt+F10 enters, ←→ Home End move over the buttons
+  // on the row, Enter (the button's own press) acts, Esc goes back to the text.
+  const rowButtons = () => [...tools.querySelectorAll('button')].filter(b => !b.hidden && !b.disabled && b.offsetParent);
+  function enterTools() {
+    if (grouped) return false;
+    const list = rowButtons();
+    if (!list.length) return false;
+    (list.find(b => b.getAttribute('aria-pressed') === 'true') || list[0]).focus();
+    return true;
+  }
   bar.addEventListener('keydown', e => {
+    if (!grouped && !openName && tools.contains(e.target) && !e.altKey && !e.ctrlKey && !e.metaKey) {
+      if (e.key === 'Escape') { e.preventDefault(); view.focus(); return; }
+      if (['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) {
+        const list = rowButtons(), at = list.indexOf(e.target.closest('button'));
+        if (at >= 0) { e.preventDefault(); list[nextIndex(at, list.length, e.key)].focus(); }
+        return;
+      }
+    }
     if (e.key !== 'Escape' || !openName) return;
     e.preventDefault();
     const name = openName, trigger = triggerOf(name), host = hostOf(name);
@@ -2421,45 +2465,72 @@ export async function createDocEditor({host, value = null, onChange = null, labe
     openPanel(host);
     (trigger.offsetParent ? trigger : buttons[host] || view.dom).focus();
   });
-  // NOTE-노션편집 ①(가): one row model for every width (see the top of this file). A phone: PHONE_ORDER, every group's buttons in its list.
-  // Wider: each group's PC_OUT prefix stands on the row before the group button; when the row does not fit, those go back into their
-  // group from the right end (the last group first), so the order read through the row and the lists never changes.
+  // A phone: the grouped row (PHONE_ORDER; every group's buttons in its list). Wider (NOTE-노트편집기PC ③, A안): the row of ed-toolbar-model.mjs
+  // (icons only, a thin line between parts, [⋯] at the right end); when the row does not fit, its last buttons go into [⋯] from the right end.
   const phone = window.matchMedia ? window.matchMedia('(max-width: 760px)') : null;
   const groupItems = key => GROUPS.find(g => g[0] === key)[3].map(k => buttons[k]).filter(Boolean);
-  const outCount = {};
+  // (The same nodes in the same order are left where they are: no detaching, so focus and an open popover's anchor stay.)
+  const fillPanel = (key, nodes) => {
+    const p = panels[key];
+    if (p.childElementCount !== nodes.length || nodes.some((b, i) => p.children[i] !== b)) p.replaceChildren(...nodes);
+  };
+  const setRow = (row, starts) => {
+    for (const b of Object.values(buttons)) b.classList.remove('ed-gap');
+    for (const b of row) if (starts.has(b)) b.classList.add('ed-gap');
+    if (tools.childElementCount !== row.length || row.some((b, i) => tools.children[i] !== b)) tools.replaceChildren(...row);
+  };
+  // [⋯]'s list ends with the shortcut table (a native <details>): one node, made once.
+  let shortList = null;
+  const shortcutsNode = () => {
+    if (shortList) return shortList;
+    shortList = document.createElement('details'); shortList.className = 'ed-short';
+    const sum = document.createElement('summary'); sum.textContent = '단축키';
+    const dl = document.createElement('dl');
+    for (const [name, keys] of SHORTCUT_LIST) dl.append(Object.assign(document.createElement('dt'), {textContent: name}), Object.assign(document.createElement('dd'), {textContent: keyText(keys)}));
+    shortList.append(sum, dl);
+    return shortList;
+  };
+  let wideEvict = 0;
+  function placeWide() {
+    const lay = wideLayout(k => !!buttons[k], wideEvict);
+    const row = [], starts = new Set();
+    lay.segments.forEach((seg, i) => seg.forEach((k, j) => { row.push(buttons[k]); if (i > 0 && j === 0) starts.add(buttons[k]); }));
+    row.push(buttons.gMore);
+    for (const k of GROUP_KEYS) { buttons[k].hidden = true; if (k !== 'gSym') fillPanel(k, []); }
+    buttons.gSym.hidden = false;
+    fillPanel('gSym', lay.symbols.map(k => buttons[k]));
+    const moreNodes = lay.more.map(k => buttons[k]);
+    fillPanel('gMore', [...moreNodes, shortcutsNode()]);
+    setRow(row, starts);
+  }
   function placeTools() {
     const row = [];
     for (const k of PHONE_ORDER) {
       if (!GROUP_KEYS.includes(k)) { if (buttons[k]) row.push(buttons[k]); continue; }
-      const items = groupItems(k), n = outCount[k] || 0;
-      row.push(...items.slice(0, n), buttons[k]);
-      const inside = items.slice(n);
-      // (The same nodes in the same order are left where they are: no detaching, so focus and an open popover's anchor stay.)
-      if (panels[k].childElementCount !== inside.length || inside.some((b, i) => panels[k].children[i] !== b)) panels[k].replaceChildren(...inside);
-      buttons[k].hidden = n >= items.length;
+      const items = groupItems(k);
+      row.push(buttons[k]);
+      fillPanel(k, items);
+      buttons[k].hidden = !items.length;
     }
+    fillPanel('gMore', []);
     // A small gap before each part: [단계] | 굵게 · | each group | [⋮⋮ 블록 모드] ↶ ↷.
-    const starts = new Set([buttons.strong, buttons.blocks || buttons.undo]);
-    for (const k of GROUP_KEYS) starts.add(groupItems(k).slice(0, outCount[k] || 0)[0] || buttons[k]);
-    for (const b of Object.values(buttons)) b.classList.remove('ed-gap');
-    for (const b of row) if (starts.has(b)) b.classList.add('ed-gap');
-    if (tools.childElementCount !== row.length || row.some((b, i) => tools.children[i] !== b)) tools.replaceChildren(...row);
+    const starts = new Set([buttons.strong, buttons.blocks || buttons.undo, ...GROUP_KEYS.map(k => buttons[k])]);
+    setRow(row, starts);
   }
   function fitTools() {
     if (grouped) return;
-    for (const k of GROUP_KEYS) { const items = groupItems(k), pcOut = PC_OUT[k] || []; let n = 0; while (n < items.length && pcOut.includes(items[n].dataset.edCmd)) n++; outCount[k] = n; }
-    placeTools();
-    if (!tools.clientWidth) return;
-    for (let i = GROUP_KEYS.length - 1; i >= 0 && tools.scrollWidth > tools.clientWidth; i--) {
-      const k = GROUP_KEYS[i];
-      while (outCount[k] > 0 && tools.scrollWidth > tools.clientWidth) { outCount[k]--; placeTools(); }
+    wideEvict = 0;
+    placeWide();
+    if (tools.clientWidth) {
+      const max = wideLayout(k => !!buttons[k]).maxEvict;
+      while (wideEvict < max && tools.scrollWidth > tools.clientWidth) { wideEvict++; placeWide(); }
     }
     paint();
   }
   // Refit only when the row overflows now or became clearly wider (more buttons may fit). A small width change that still fits (a page
   // scroll bar coming and going) changes nothing — no layout loop, and an open popover stays open. When the layout changes, popovers close.
   let fitFrame = 0, lastWidth = -1;
-  const layoutKey = () => GROUP_KEYS.map(k => outCount[k] || 0).join();
+  const layoutKey = () => String(wideEvict);
   const queueFit = () => { if (!fitFrame) fitFrame = requestAnimationFrame(() => {
     fitFrame = 0;
     const w = tools.clientWidth;
@@ -2480,7 +2551,7 @@ export async function createDocEditor({host, value = null, onChange = null, labe
     grouped = on;
     root.classList.toggle('ed-grouped', on);
     root.classList.toggle('ed-wide', !on);
-    if (on) { for (const k of GROUP_KEYS) outCount[k] = 0; placeTools(); paint(); } else { fitTools(); lastWidth = tools.clientWidth || -1; }
+    if (on) { placeTools(); paint(); } else { fitTools(); lastWidth = tools.clientWidth || -1; }
   }
   const syncLayout = () => setGrouped(!!phone?.matches);
   phone?.addEventListener?.('change', syncLayout);
@@ -2518,11 +2589,14 @@ export async function createDocEditor({host, value = null, onChange = null, labe
     const pickedPhoto = st.selection instanceof pm.NodeSelection && st.selection.node.type === N.image;
     const align = (st.selection instanceof pm.NodeSelection ? st.selection.node.attrs.align : p.attrs && p.attrs.align) || (pickedPhoto ? 'center' : 'left');
     setLabel(buttons.align, `${buttons.align.parentElement !== tools ? '정렬 ' : ''}${(ALIGNS.find(([v]) => v === align) || ALIGNS[0])[1]} ▾`);
+    const alignIc = buttons.align.querySelector(':scope > .ed-wide-ic');
+    if (alignIc && alignIc.dataset.v !== align) { alignIc.dataset.v = align; alignIc.replaceChildren(alignIcon(align)); }
     for (const b of panels.align.querySelectorAll('[data-ed-align]')) b.setAttribute('aria-pressed', String(b.dataset.edAlign === align));
     buttons.quote.setAttribute('aria-pressed', String(inNode(st, N.blockquote) > 0));
     const li = inNode(st, N.list_item), around = listAround(st);
     buttons.bullet.setAttribute('aria-pressed', String(around?.kind === 'bullet'));
     buttons.ordered.setAttribute('aria-pressed', String(around?.kind === 'ordered'));
+    buttons.check.setAttribute('aria-pressed', String(around?.kind === 'bullet' && around.marker === CHECK_MARKER));
     for (const kind of ['bullet', 'ordered']) {
       for (const b of panels[kind].querySelectorAll('[data-ed-list-marker]')) b.setAttribute('aria-pressed', String(around?.kind === kind && around.marker === b.dataset.edListMarker));
       panels[kind].querySelector('[data-ed-list-off]').hidden = around?.kind !== kind;

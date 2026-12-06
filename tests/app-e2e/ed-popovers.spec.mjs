@@ -19,7 +19,8 @@ const value = page => page.evaluate(() => window.ed.getValue());
 const content = async page => (await value(page)).doc.content;
 // A button of the editor's bar (the row or, on a phone, a group popover: ED-서식줄묶음).
 const tool = (page, name) => page.locator('.ed-bar').getByRole('button', {name, exact: true});
-const GROUP_BUTTONS = ['글자 서식 선택', '문단 서식 선택', '넣을 것 선택', '기호 선택'];
+// NOTE-노트편집기PC ③: 넓은 화면은 [기호 ▾]·[⋯]만 묶음 상자이고, 글자 서식(글자색·형광펜)은 서식 창으로 옮겼다(ed-format-pop.spec.mjs).
+const GROUP_BUTTONS = ['글자 서식 선택', '문단 서식 선택', '넣을 것 선택', '기호 선택', '더 보기'];
 // Some buttons sit in a group popover (on a phone most; NOTE-노션편집 ①(가): on a PC the rest of each group): open the group that holds
 // this button (a no-op when it shows).
 const showTool = async (page, locator) => {
@@ -27,6 +28,7 @@ const showTool = async (page, locator) => {
   const wide = page.viewportSize().width > 760;
   for (const g of GROUP_BUTTONS) {
     const gb = page.locator('.ed-tools').getByRole('button', {name: g, exact: true});
+    if (!(await gb.isVisible())) continue;
     if (wide) await gb.click(); else await gb.tap();
     if (await locator.isVisible()) return;
   }
@@ -49,7 +51,8 @@ const reveal = async (page, name) => {
 };
 
 // [button on the row, popover group, a choice inside to press]
-const OPENERS = [
+const TEXT_COLOR_OPENERS = ['글자색 선택', '형광펜 선택']; // 폰 묶음 줄에만 있다
+const ALL_OPENERS = [
   ['글 단계 선택', '글 단계'], ['글자색 선택', '글자색'], ['형광펜 선택', '형광펜'], ['정렬 선택', '정렬'],
   ['글머리 목록 선택', '글머리 목록'], ['번호 목록 선택', '번호 목록'], ['표 넣기', '표 크기 선택'],
   ['점 기호 선택', '점 기호'], ['참고 기호 선택', '참고 기호'], ['화살표 선택', '화살표'], ['동그라미 번호 선택', '동그라미 번호'],
@@ -59,7 +62,8 @@ const OPENERS = [
 for (const [label, viewport, touch] of [['PC 1280', {width: 1280, height: 800}, false], ['폰 390', {width: 390, height: 844}, true]]) {
   test.describe(label, () => {
     test.use({viewport, hasTouch: touch, isMobile: touch});
-    const press = async (locator) => { if (touch) { await showTool(locator.page(), locator); await locator.tap(); } else await locator.click(); };
+    const OPENERS = touch ? ALL_OPENERS : ALL_OPENERS.filter(([name]) => !TEXT_COLOR_OPENERS.includes(name));
+    const press = async (locator) => { await showTool(locator.page(), locator); if (touch) await locator.tap(); else await locator.click(); };
 
     test('every opener: a small popover right under its button, over the text, inside the screen; outside press and Esc close it', async ({page}) => {
       const box = await open(page);
@@ -106,7 +110,7 @@ for (const [label, viewport, touch] of [['PC 1280', {width: 1280, height: 800}, 
 
     test('every button that opens choices carries a small ▾; there is no full-width [⌄] row, a group\'s button opens its own popover under itself', async ({page}) => {
       await open(page);
-      for (const name of ['글 단계 선택', '글자색 선택', '형광펜 선택', '정렬 선택', '글머리 목록 선택', '번호 목록 선택', '표 넣기', '점 기호 선택', '참고 기호 선택', '화살표 선택', '동그라미 번호 선택']) {
+      for (const name of ['글 단계 선택', ...(touch ? TEXT_COLOR_OPENERS : []), '정렬 선택', '글머리 목록 선택', '번호 목록 선택', '표 넣기', '점 기호 선택', '참고 기호 선택', '화살표 선택', '동그라미 번호 선택']) {
         const b = tool(page, name);
         await showTool(page, b);
         await expect(b, name).toContainText('▾');
@@ -309,14 +313,18 @@ for (const [label, viewport, touch] of [['PC 1280', {width: 1280, height: 800}, 
       const box = await open(page);
       await page.keyboard.type('굵고 기울고');
       // The browser's selection changes and a button is pressed in the same moment: the editor has not yet seen selectionchange.
-      await page.evaluate(() => {
+      // (NOTE-노트편집기PC ③: [굵게] is not on a wide row any more — there the same press is the shortcut Ctrl+B.)
+      await page.evaluate(wide => {
         const text = document.querySelector('.ed-input p').firstChild;
         getSelection().setBaseAndExtent(text, text.length, text, 0);
+        if (wide) return;
         const b = document.querySelector('.ed-tools [data-ed-cmd="strong"]');
         b.dispatchEvent(new PointerEvent('pointerdown', {bubbles: true, cancelable: true, pointerType: 'mouse'}));
         b.dispatchEvent(new MouseEvent('mousedown', {bubbles: true, cancelable: true}));
         b.click();
-      });
+      }, !touch);
+      // 넓은 화면: 서식 창은 편집기가 그 선택을 읽은 뒤에만 뜨므로, 뜬 창의 [굵게]를 누르면 빈 커서가 아니라 고른 글에 적용돼야 한다.
+      if (!touch) await page.getByRole('toolbar', {name: '글자 서식'}).getByRole('button', {name: '굵게'}).click();
       await expect(box.locator('strong')).toHaveText('굵고 기울고');
       const first = (await content(page))[0].content[0];
       expect(first.marks.map(m => m.type)).toEqual(['strong']);

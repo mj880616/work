@@ -94,10 +94,12 @@ async function checkBar(page, scope, {touch}) {
 // [문단 ▾]: the list shows every item, no scroll bar.
 async function checkParaList(page, scope, {touch}) {
   const press = l => (touch ? l.tap() : l.click());
-  const group = scope.locator('.ed-bar .ed-tools [data-ed-cmd="gPara"]').first();
+  // 폰은 [문단 ▾], 넓은 화면은 [⋯](NOTE-노트편집기PC ③) — 둘 다 단추만 있는 세로 목록이고 스크롤 막대가 없다.
+  const key = touch ? 'gPara' : 'gMore';
+  const group = scope.locator(`.ed-bar .ed-tools [data-ed-cmd="${key}"]`).first();
   await expect(group).toBeVisible();
   await press(group);
-  const list = scope.locator('.ed-bar [data-ed-panel="gPara"]').first();
+  const list = scope.locator(`.ed-bar [data-ed-panel="${key}"]`).first();
   await expect(list).toBeVisible();
   const m = await list.evaluate(el => ({scrolls: ['auto', 'scroll'].includes(getComputedStyle(el).overflowY), scroll: el.scrollHeight, client: el.clientHeight, items: [...el.children].filter(c => !c.hidden).map(c => c.getBoundingClientRect()), box: el.getBoundingClientRect(), keys: [...el.children].map(c => c.dataset.edCmd)}));
   expect(m.keys).not.toContain('blocks');

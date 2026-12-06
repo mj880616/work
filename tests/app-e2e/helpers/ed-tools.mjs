@@ -9,12 +9,12 @@ export async function edPress(scope, name, {tap = false} = {}) {
   if (group && !(await b.isVisible())) { const g = bar.locator(`.ed-tools [data-ed-cmd="${group}"]`); await g.scrollIntoViewIfNeeded(); await hit(g); }
   await hit(b);
 }
-// 줄을 왼쪽부터 읽고, 묶음 버튼 자리에서 그 묶음 목록을 이어 읽은 순서(data-ed-cmd). 폭과 관계없이 같아야 한다.
+// 줄을 왼쪽부터 읽고, 묶음 버튼 자리에서 그 묶음 목록을 이어 읽은 순서(data-ed-cmd). ⋯ 목록 끝의 단축키 표(details)는 단추가 아니라 뺀다.
 export const edFlatOrder = scope => scope.locator('.ed-bar').first().evaluate(bar => {
   const out = [];
   for (const b of bar.querySelector('.ed-tools').children) {
     const g = bar.querySelector(`[data-ed-panel="${b.dataset.edCmd}"]`);
-    if (g) out.push(...[...g.children].map(c => c.dataset.edCmd)); else if (!b.hidden) out.push(b.dataset.edCmd);
+    if (g) out.push(...[...g.children].map(c => c.dataset.edCmd).filter(Boolean)); else if (!b.hidden) out.push(b.dataset.edCmd);
   }
   return out;
 });

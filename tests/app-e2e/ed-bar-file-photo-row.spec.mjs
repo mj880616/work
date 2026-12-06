@@ -27,8 +27,8 @@ test.describe('PC 1280', () => {
   test('[⌄] 줄 없음: 옛 펼침 기억이 있어도 묶음 줄로 열리고, 버튼을 눌러도 ed_more를 쓰지 않는다', async ({page}) => {
     const box = await open(page, `prefs=${encodeURIComponent(JSON.stringify({ed_more: true}))}`);
     await expect(page.locator('.ed-more, .ed-more-menu')).toHaveCount(0);
-    await page.locator('.ed-tools').getByRole('button', {name: '글자 서식 선택', exact: true}).click();
-    await page.getByRole('group', {name: '글자 서식', exact: true}).getByRole('button', {name: '서식 삭제', exact: true}).click();
+    await page.locator('.ed-tools').getByRole('button', {name: '더 보기', exact: true}).click();
+    await page.getByRole('group', {name: '더 보기', exact: true}).getByRole('button', {name: '구분선', exact: true}).click();
     await expect(box).toBeFocused();
     await page.waitForTimeout(600);
     expect(await page.evaluate(() => (window.prefPatches || []).some(p => 'ed_more' in p))).toBe(false);

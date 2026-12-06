@@ -190,8 +190,9 @@ for(const width of [390,1280]){
   await page.keyboard.insertText('빨간 글');await page.keyboard.press('Shift+Home');
   await page.evaluate(()=>{});
   const tools=detail.locator('[data-note-body-field] .ed-tools');
-  await edCmd(detail.locator('[data-note-body-field]'),'color');
-  await detail.locator('[data-note-body-field] [data-ed-color="red"]').click();
+  // NOTE-노트편집기PC ③: 넓은 화면은 글자색이 위 줄이 아니라 고른 글 위 서식 창에 있다(폰은 묶음 줄).
+  if(width>760){const pop=page.getByRole('toolbar',{name:'글자 서식'});await pop.getByRole('button',{name:'글자색',exact:true}).click();await pop.getByRole('button',{name:'글자색 빨강'}).click();}
+  else{await edCmd(detail.locator('[data-note-body-field]'),'color');await detail.locator('[data-note-body-field] [data-ed-color="red"]').click();}
   await expect(field.locator('.ed-c-red')).toHaveText('빨간 글');
   await page.keyboard.press('End');await page.keyboard.press('Enter');
   await edCmd(detail.locator('[data-note-body-field]'),'table');

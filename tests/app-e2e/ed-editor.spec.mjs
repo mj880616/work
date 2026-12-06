@@ -18,7 +18,7 @@ const tool = (page, name) => page.locator('.ed-tools').getByRole('button', {name
 // NOTE-노션편집 ①(가): less used buttons are in their group list (취소선·인용·구분선…); signs open a row to pick from.
 const press = (page, name) => edPress(page, name);
 const pick = async (page, opener, group, sign) => {
-  await tool(page, opener).click();
+  await press(page, opener); // 기호는 위 줄 [기호] 상자 안(NOTE-노트편집기PC ③)
   await page.getByRole('group', {name: group, exact: true}).getByRole('button', {name: `${sign} 넣기`, exact: true}).click();
 };
 // 목록 ▾ / 번호 ▾: open the popover under the button and pick a marker shape (aria-label "글머리 •" / "번호 1.").
@@ -27,7 +27,7 @@ const listPick = async (page, kind, label) => {
   await page.getByRole('group', {name: kind === 'bullet' ? '글머리 목록' : '번호 목록', exact: true}).getByRole('button', {name: label, exact: true}).click();
 };
 const nextCircled = async page => {
-  await tool(page, '동그라미 번호 선택').click();
+  await press(page, '동그라미 번호 선택');
   await page.getByRole('group', {name: '동그라미 번호', exact: true}).locator('.is-next').click();
 };
 const insertTable = async (page, rows = 2, cols = 2) => {
@@ -77,16 +77,18 @@ test('style menu shows the current level and switches 제목 1~3 · 본문 1~3; 
   await expect(style).toHaveText('본문 3 ▾');
 });
 
+// NOTE-노트편집기PC ③: 넓은 화면은 글자 서식이 서식 창으로 옮겨(ed-format-pop.spec.mjs) 위 줄 단추는 폰의 묶음 줄에서 본다.
 test('bold, italic, underline, strike toggle on the selection and show as pressed; focus stays in the text', async ({page}) => {
+  await page.setViewportSize({width: 390, height: 844});
   const box = await open(page);
   await page.keyboard.type('굵고 기울고');
   await page.keyboard.press('Shift+Home');
   // The editor learns of the browser's selection a moment later (selectionchange). A press before that used to mark an empty
   // cursor (CI flake: the first letters had no marks). Pressing right away is covered in ed-popovers.spec.mjs; here, wait.
   await expect.poll(async () => page.evaluate(() => window.ed.view.state.selection.empty)).toBe(false);
-  for (const name of ['굵게', '기울임', '밑줄', '취소선']) {
+  for (const [name, cmd] of [['굵게', 'strong'], ['기울임', 'em'], ['밑줄', 'underline'], ['취소선', 'strike']]) {
     await press(page, name);
-    await expect(page.locator('.ed-bar').getByRole('button', {name, exact: true, includeHidden: true})).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.locator(`.ed-bar [data-ed-cmd="${cmd}"]`)).toHaveAttribute('aria-pressed', 'true');
     await expect(box).toBeFocused();
   }
   const marks = (await value(page)).doc.content[0].content[0].marks.map(m => m.type).sort();
@@ -292,6 +294,7 @@ test('pasted HTML keeps allowed format only: no script, no outside image, unsafe
 });
 
 test('a button pressed during a 한글 composition waits for it to end and does not break the syllable', async ({page}) => {
+  await page.setViewportSize({width: 390, height: 844}); // [굵게] is on a phone's row (a wide screen has the format window)
   const box = await open(page);
   await page.keyboard.type('가');
   // Simulate an IME composition in progress (Chromium input method events), then press 굵게.
@@ -347,51 +350,59 @@ test('PC width: the row fits and the document reads as it is drawn for readers',
   await page.screenshot({path: 'test-results/ed-editor-1280.png'});
 });
 
-// SHARE-전체편집 → NOTE-노션편집 ①(가): wider than a phone the row never scrolls sideways; what does not fit goes back into its own group
-// (from the right end), so the order read through the row and the group lists stays the phone's, and the moved buttons still work.
-test('narrow PC width: buttons that do not fit go back into their group, no sideways scroll bar, the same order, and they still work', async ({page}) => {
+// SHARE-전체편집 → NOTE-노트편집기PC ③: wider than a phone the row never scrolls sideways; what does not fit goes into [⋯] from the right end
+// (ed-toolbar-model.mjs wideLayout), in front of its usual list, and the moved buttons still work.
+test('narrow PC width: buttons that do not fit go into [⋯] from the right end, no sideways scroll bar, and they still work', async ({page}) => {
   await page.setViewportSize({width: 1280, height: 700});
   await page.goto(url);
   await expect(page.locator('body')).toHaveAttribute('data-ready', '1');
   const row = page.locator('.ed-tools');
-  const wide = await edFlatOrder(page);
   const onRowWide = await row.locator('button:visible').count();
+  await expect(row.getByRole('button', {name: '되돌리기', exact: true})).toBeVisible();
   await page.setViewportSize({width: 800, height: 700});
-  await page.evaluate(() => { document.querySelector('.ed-editor').parentElement.style.width = '520px'; });
+  await page.evaluate(() => { document.querySelector('.ed-editor').parentElement.style.width = '330px'; });
   await expect.poll(() => row.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
   await expect.poll(() => row.locator('button:visible').count()).toBeLessThan(onRowWide);
-  expect(await edFlatOrder(page)).toEqual(wide);
+  await expect(row.getByRole('button', {name: '더 보기', exact: true})).toBeVisible(); // [⋯] and the style button never leave the row
+  await expect(row.getByRole('button', {name: '글 단계 선택', exact: true})).toBeVisible();
   const box = page.getByRole('textbox', {name: '본문'});
   await box.click();
   await page.keyboard.type('가나다');
-  await edPress(page, '취소선');
-  await page.keyboard.type('라');
-  expect(JSON.stringify((await value(page)).doc.content[0].content)).toContain('strike');
-  await row.getByRole('button', {name: '되돌리기', exact: true}).click();
+  const list = page.getByRole('group', {name: '더 보기', exact: true});
+  await row.getByRole('button', {name: '더 보기', exact: true}).click();
+  await list.getByRole('button', {name: '구분선', exact: true}).click();
+  expect(JSON.stringify((await value(page)).doc.content)).toContain('horizontal_rule');
+  await row.getByRole('button', {name: '더 보기', exact: true}).click();
+  await list.getByRole('button', {name: '되돌리기', exact: true}).click(); // moved from the row into [⋯]
+  expect(JSON.stringify((await value(page)).doc.content)).not.toContain('horizontal_rule');
   await expect(box).toBeFocused();
   // Wide again: the pulled-out buttons are back on the row.
   await page.evaluate(() => { document.querySelector('.ed-editor').parentElement.style.width = ''; });
   await page.setViewportSize({width: 1280, height: 700});
   await expect.poll(() => row.locator('button:visible').count()).toBe(onRowWide);
-  expect(await edFlatOrder(page)).toEqual(wide);
 });
 
-// NOTE-노션편집 ①(가): the PC row and the phone row are the same groups in the same order (the row read left to right, each group
-// button followed by its list), with every button in it once; only how many of a group's first buttons stand on the row differs.
-test('PC 1280 and phone 390: the same groups and order (list compare), every button once', async ({page}) => {
+// NOTE-노트편집기PC ③: the wide row (A안, ed-toolbar-model.mjs) and the phone's grouped row hold the same buttons, each once; the wide one
+// leaves the text formats (굵게 … 서식 삭제) to the format window, and has [할 일] (a phone's row is out of that scope).
+test('PC 1280 and phone 390: every button once; the wide row leaves the text formats to the format window', async ({page}) => {
   await page.setViewportSize({width: 1280, height: 800});
   await page.goto(url);
   await expect(page.locator('body')).toHaveAttribute('data-ready', '1');
   const pc = await edFlatOrder(page);
-  const groupsPc = await page.locator('.ed-tools [data-ed-cmd^="g"]:not([data-ed-cmd="gText"])').count();
+  expect(new Set(pc).size).toBe(pc.length);
+  expect(pc).toEqual(['style', 'bullet', 'ordered', 'check', 'align', 'table', 'link', 'symDot', 'symNote', 'symArrow', 'symCircled', 'symBracket',
+    'undo', 'redo', 'indent', 'outdent', 'quote', 'rule', 'nowStamp', 'plainPaste']);
   await page.setViewportSize({width: 390, height: 844});
   await expect(page.locator('.ed-editor.ed-grouped')).toHaveCount(1);
   const phone = await edFlatOrder(page);
-  expect(pc).toEqual(phone);
   expect(new Set(phone).size).toBe(phone.length);
   expect(phone).toEqual(['style', 'strong', 'symDot', 'em', 'underline', 'strike', 'color', 'highlight', 'clear',
     'align', 'bullet', 'ordered', 'indent', 'outdent', 'quote', 'rule', 'table', 'link', 'nowStamp', 'plainPaste',
     'symNote', 'symArrow', 'symCircled', 'symBracket', 'undo', 'redo']);
-  expect(groupsPc).toBe(3);
+  const formats = ['strong', 'em', 'underline', 'strike', 'color', 'highlight', 'clear'];
+  expect([...phone.filter(k => !formats.includes(k))].sort()).toEqual(pc.filter(k => k !== 'check').sort());
   await expect(page.locator('.ed-tools').getByRole('button')).toHaveText(['본문 2 ▾', '굵게', '· ▾', '글자 ▾', '문단 ▾', '넣기 ▾', '기호 ▾', '↶', '↷']);
+  // And back to wide: the row is the wide row again (the same nodes move back).
+  await page.setViewportSize({width: 1280, height: 800});
+  await expect.poll(() => edFlatOrder(page)).toEqual(pc);
 });
