@@ -13,6 +13,7 @@
 import {DEFAULT_BODY, CHECK_MARKER} from './ed-schema.mjs';
 import {createEdgeScroll} from './drag-edge-scroll.js';
 import {menuKindOf, menuKeysFor, COMMON_LABELS} from './ed-block-menu-model.mjs';
+import {blockIcon} from './ed-icons.js';
 
 // NOTE-블록꾹눌러잡기(S71-66, P6): a phone = a narrow screen used with a finger. There the block handle is gone and a held block is grabbed.
 export const PHONE_TOUCH_QUERY = '(max-width: 760px) and (pointer: coarse)';
@@ -33,14 +34,27 @@ export const SLASH_ITEMS = [
 export const TURN_ITEMS = [['p', '본문'], ['h1', '제목 1'], ['h2', '제목 2'], ['h3', '제목 3'], ['bullet', '글머리 목록'], ['ordered', '번호 목록'],
   ['check', '할 일 체크'], ['quote', '인용'], ['toggle', '접기 블록'], ['code', '코드']];
 
+// NOTE-노트편집기PC ①(2026-12-06): '/' 목록은 두 묶음('글'·'넣기')으로 나뉘고, 줄 오른쪽에 바로 쓰기 기호를 회색으로 보인다.
+// 기호는 실제로 되는 입력 규칙만 적는다(ed-editor.js shortcutRules). 묶음은 목록 위에서 이 순서로 그린다.
+export const SLASH_GROUPS = [['text', '글'], ['insert', '넣기']];
+export const SLASH_GROUP_OF = {h1: 'text', h2: 'text', h3: 'text', bullet: 'text', ordered: 'text', check: 'text', quote: 'text', toggle: 'text', code: 'text',
+  rule: 'insert', table: 'insert', photo: 'insert', subnote: 'insert'};
+export const SLASH_HINT = {h2: '##', h3: '###', bullet: '-', ordered: '1.', quote: '>', code: '```'};
+// 글자를 자모로 풀어 앞부분이 맞는지 본다 — 한글을 치는 중('ㅍ' → '표')에도 목록이 닫히지 않는다.
+const jamo = s => String(s || '').normalize('NFKD').replace(/\s+/g, '').toLowerCase();
+
 // The '/' list narrowed by what was typed after '/': a name or one of its words that starts with it, then ones that contain it.
 export function slashMatches(query, items = SLASH_ITEMS) {
-  const q = String(query || '').replace(/\s+/g, '').toLowerCase();
+  const q = jamo(query);
   if (!q) return items.slice();
-  const words = it => [it[1].replace(/\s+/g, ''), ...it[2].split(' ')].map(w => w.toLowerCase());
+  const words = it => [it[1], ...it[2].split(' ')].map(jamo);
   const first = items.filter(it => words(it).some(w => w.startsWith(q)));
   const rest = items.filter(it => !first.includes(it) && words(it).some(w => w.includes(q)));
   return [...first, ...rest];
+}
+// 목록을 묶음 차례로(같은 묶음 안에서는 거른 차례 그대로) — 화면에 보이는 차례가 ↑↓ 차례다.
+export function slashOrdered(list) {
+  return SLASH_GROUPS.flatMap(([g]) => list.filter(it => SLASH_GROUP_OF[it[0]] === g));
 }
 // Where a block moved from index `from` to the gap `to` (0..count) ends up, or -1 when it stays where it is.
 export function movedIndex(from, to) {
@@ -598,29 +612,40 @@ export function mountBlocks({pm, view, schema, root, box, bar = root, handles = 
   bar.append(slashBox);
   let slashAt = null, dismissed = null, active = 0, matches = [];
   const available = () => SLASH_ITEMS.filter(it => (it[0] !== 'photo' || !!insert.photo) && (it[0] !== 'subnote' || !!insert.subnote));
-  // The '/' word on an empty line: {from, to, query} when the cursor stands at the end of "/word" alone on a paragraph.
+  // The '/' word at the end of a paragraph: {from, to, query, kept} when the cursor stands at the end of "/word" that starts the line or follows a space
+  // ("12/1" 같은 글자 사이 '/'는 아님). from = the '/' position, kept = the letters before it on the line.
   const slashWord = st => {
     const sel = st.selection;
     if (!slash || !sel.empty) return null;
     const $f = sel.$from, p = $f.parent;
-    if (p.type !== N.paragraph) return null;
-    const text = p.textContent, m = /^\/((?:[^\s/][^/]{0,11})?)$/.exec(text);
-    if (!m || $f.parentOffset !== text.length) return null;
-    return {from: $f.start(), to: $f.end(), query: m[1]};
+    if (p.type !== N.paragraph || $f.parentOffset !== p.content.size) return null;
+    const text = p.textBetween(0, p.content.size, '', '\ufffc'), m = /(^|\s)\/((?:[^\s/\ufffc][^/\ufffc]{0,11})?)$/.exec(text);
+    if (!m) return null;
+    const at = m.index + m[1].length;
+    return {from: $f.start() + at, to: $f.end(), query: m[2], kept: at};
   };
   function paintSlash() {
     const at = slashWord(view.state);
     if (!at || (dismissed && dismissed.from === at.from && dismissed.query === at.query)) { closeSlash(false); return; }
     if (dismissed && dismissed.from !== at.from) dismissed = null;
-    const list = slashMatches(at.query, available());
+    const list = slashOrdered(slashMatches(at.query, available()));
     if (!list.length) { closeSlash(false); return; }
     const sameList = matches.length === list.length && matches.every((it, i) => it === list[i]);
     matches = list; slashAt = at; if (!sameList) active = 0;
-    slashBox.replaceChildren(...list.map((it, i) => {
-      const b = make('button', i === active ? 'is-active' : '', it[1]);
-      b.type = 'button'; b.dataset.edSlash = it[0]; b.setAttribute('role', 'option'); b.setAttribute('aria-selected', String(i === active));
-      return b;
-    }));
+    // 묶음 이름 줄 + 아이콘·이름·기호 한 줄 목록(고른 줄만 바탕) + 맨 아래 안내 한 줄.
+    const rows = [];
+    let group = '';
+    list.forEach((it, i) => {
+      const g = SLASH_GROUP_OF[it[0]];
+      if (g !== group) { group = g; rows.push(make('div', 'ed-slash-group', SLASH_GROUPS.find(x => x[0] === g)[1])); }
+      const b = make('div', i === active ? 'ed-slash-opt is-active' : 'ed-slash-opt');
+      b.dataset.edSlash = it[0]; b.setAttribute('role', 'option'); b.setAttribute('aria-selected', String(i === active));
+      b.append(blockIcon(it[0]), make('span', 'ed-slash-name', it[1]));
+      if (SLASH_HINT[it[0]]) b.append(make('span', 'ed-slash-hint', SLASH_HINT[it[0]]));
+      rows.push(b);
+    });
+    rows.push(make('div', 'ed-slash-help', '↑↓ 이동 · Enter 넣기 · Esc 닫기'));
+    slashBox.replaceChildren(...rows);
     const was = slashBox.hidden;
     slashBox.hidden = false;
     const c = view.coordsAtPos(at.to), vh = window.visualViewport?.height || innerHeight, vw = innerWidth;
@@ -660,9 +685,9 @@ export function mountBlocks({pm, view, schema, root, box, bar = root, handles = 
       case 'photo': insert.photo?.(); break;
       case 'subnote': insert.subnote?.(); break;
       case 'toggle': {
-        const $f = st().selection.$from, start = $f.before(), end = $f.after();
-        const tr = st().tr.replaceWith(start, end, N.toggle.create(null, para()));
-        view.dispatch(tr.setSelection(pm.TextSelection.create(tr.doc, start + 2)).scrollIntoView());
+        const $f = st().selection.$from, start = $f.before(), end = $f.after(), kept = $f.parent.content; // 줄 앞 글자는 접기 줄로 따라간다
+        const tr = st().tr.replaceWith(start, end, N.toggle.create(null, para(kept)));
+        view.dispatch(tr.setSelection(pm.TextSelection.create(tr.doc, start + 2 + kept.size)).scrollIntoView());
         break;
       }
       default: break;
@@ -671,6 +696,23 @@ export function mountBlocks({pm, view, schema, root, box, bar = root, handles = 
   }
   slashBox.addEventListener('mousedown', e => e.preventDefault());
   slashBox.addEventListener('click', e => { const b = e.target.closest('[data-ed-slash]'); if (b) chooseSlash(b.dataset.edSlash); });
+  // 한글 조합 중(예: '/표'의 '표'를 치는 중)에는 편집기 라이브러리가 키를 편집기 쪽 처리에 넘기지 않는다(handleKeyDown이 안 불림 → ↑↓·Enter가 입력기로만 가고
+  // Enter는 줄바꿈이 됐다). 목록이 열려 있으면 여기서 먼저 받는다. Enter·Tab = 조합을 끝낸 뒤 고른 줄을 넣는다.
+  const composeKey = e => {
+    if (slashBox.hidden || !(view.composing || e.isComposing)) return;
+    const name = ['ArrowDown', 'ArrowUp', 'Enter', 'NumpadEnter', 'Escape', 'Tab'].find(n => e.key === n || e.code === n);
+    if (!name) return;
+    e.preventDefault(); e.stopImmediatePropagation();
+    if (name === 'ArrowDown' || name === 'ArrowUp') { active = (active + (name === 'ArrowDown' ? 1 : -1) + matches.length) % matches.length; paintSlash(); return; }
+    if (name === 'Escape') { closeSlash(true); return; }
+    const it = matches[active];
+    if (!it) return;
+    view.dom.blur(); // 조합을 끝낸다(글자는 그대로 남는다)
+    let tries = 0;
+    const go = () => { if (view.composing && ++tries <= 20) { setTimeout(go, 25); return; } if (!gone) chooseSlash(it[0]); };
+    go();
+  };
+  view.dom.addEventListener('keydown', composeKey, true);
 
   // Keys the editor hands here first (before its own keymap).
   function handleKey(v, e) {
@@ -734,6 +776,6 @@ export function mountBlocks({pm, view, schema, root, box, bar = root, handles = 
     isOpen: () => !menu.hidden || !slashBox.hidden,
     close: () => { const a = closeMenu(); const b = closeSlash(true); return a || b; },
     moveBlock, blockCmd,
-    destroy() { gone = true; stopHold(); media?.removeEventListener?.('change', syncPhone); document.removeEventListener('pointerdown', outside, true); window.removeEventListener('scroll', onScroll, true); menu.remove(); slashBox.remove(); grip.remove(); line.remove(); lift.remove(); },
+    destroy() { gone = true; stopHold(); media?.removeEventListener?.('change', syncPhone); document.removeEventListener('pointerdown', outside, true); window.removeEventListener('scroll', onScroll, true); view.dom.removeEventListener('keydown', composeKey, true); menu.remove(); slashBox.remove(); grip.remove(); line.remove(); lift.remove(); },
   };
 }
