@@ -45,7 +45,8 @@ export function pagePhotoId(src) {
 }
 // S48-21 사진 나란히: photo_row holds 2 to PHOTO_ROW_MAX photos side by side (one line; a phone wraps them, ed-doc.css).
 // A row left with one photo is that photo again (cleanDoc and the editor both unwrap it).
-export const PHOTO_ROW_MAX = 4;
+// 사진 묶음(노트 S86-11): 가로로 붙인 사진 수는 제한을 두지 않는다(화면 폭을 넘으면 좌우로 밀어 본다). 이 값은 문서 하나가 터지지 않게 막는 안전선일 뿐이다.
+export const PHOTO_ROW_MAX = 60;
 // 사진 붙이기(노트 ②): the widths saved on the photos of one row never add up to more than the line holds. widths = each photo's saved
 // width (a number, or 0/undefined for one with no size, which takes an even share); avail = the line's room in px; gap = space between photos.
 // Returns the widths to save (same length): unchanged when they fit, else the sized ones scaled down together (never under PHOTO_W_MIN).
@@ -161,6 +162,8 @@ function attrsOf(type, a) {
     var ia = a.align === 'left' || a.align === 'center' || a.align === 'right' ? a.align : null; if (ia) img.align = ia;
     // 그림 가로 크기(px, 정수만). 숫자가 아니거나 범위 밖이면 버린다(= 크기 지정 없음, 옛 그림과 같은 모양).
     if (intIn(a.width, PHOTO_W_MIN, PHOTO_W_MAX, 0)) img.width = a.width;
+    // 사진 옆에 글(S86-11): 'left'면 사진 왼쪽·글 오른쪽, 'right'면 반대. 값이 없으면 지금처럼 사진이 한 줄을 차지한다. 이때 크기는 칸이 정해 저장 폭은 버린다.
+    if (a.wrap === 'left' || a.wrap === 'right') { img.wrap = a.wrap; delete img.width; }
     return img;
   }
   if (type === 'file') {

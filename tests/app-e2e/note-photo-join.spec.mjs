@@ -117,15 +117,14 @@ test.describe('PC 1280 사진 붙이기', () => {
     await expect.poll(() => kinds(page)).toEqual(['윗글', 'p1', 'p2', 'p3', '아랫글']);
   });
 
-  test('한 줄은 사진 4장까지: 가득 찬 묶음 옆에는 선이 없고 놓아도 그대로(안내만)', async ({page}) => {
+  test('한 줄 사진 수는 제한이 없다: 4장 묶음에 다섯째 사진도 옆에 붙는다', async ({page}) => {
     await open(page, doc(para('윗글'), {type: 'photo_row', content: [img(1, 100), img(2, 100), img(3, 100), img(4, 100)]}, img(5, 200), para('아랫글')));
     await grab(page, 4);
     const at = await edge(page, 3, 1);
     await page.mouse.move(at.x, at.y, {steps: 8});
-    await expect(page.locator('.ed-drop-line')).toBeHidden();
+    await expect(page.locator('.ed-drop-line')).toBeVisible();
     await page.mouse.up();
-    await expect.poll(() => kinds(page)).toEqual(['윗글', '[p1,p2,p3,p4]', 'p5', '아랫글']);
-    await expect(page.locator('.ed-status, .ed-note, [role=status]').filter({hasText: '4장까지'}).first()).toBeAttached();
+    await expect.poll(() => kinds(page)).toEqual(['윗글', '[p1,p2,p3,p4,p5]', '아랫글']);
   });
 
   test('붙인 묶음의 사진 폭 합이 한 줄 폭을 넘으면 칸 폭 이하로 줄여 저장한다', async ({page}) => {

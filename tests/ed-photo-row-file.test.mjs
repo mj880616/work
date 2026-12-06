@@ -13,11 +13,14 @@ const row = (...pics) => ({type: 'photo_row', content: pics});
 const para = text => ({type: 'paragraph', attrs: {style: 'body2'}, content: [{type: 'text', text}]});
 
 test('photo_row keeps 2..PHOTO_ROW_MAX photos; one photo is that photo again; past the limit starts the next row', () => {
-  assert.equal(PHOTO_ROW_MAX, 4);
+  assert.equal(PHOTO_ROW_MAX, 60);
   assert.deepEqual(cleanDoc(ed1(row(pic('a'), pic('b')))).doc.content, [row(pic('a'), pic('b'))]);
   assert.deepEqual(cleanDoc(ed1(row(pic('a')))).doc.content, [pic('a')]);
+  // S86-11: 가로로 붙인 사진 수는 사실상 제한이 없다(5장·12장이 한 줄 그대로). 안전선(60장)을 넘는 것만 다음 줄이 된다.
   const five = cleanDoc(ed1(row(...['a', 'b', 'c', 'd', 'e'].map(id => pic(id))))).doc.content;
-  assert.deepEqual(five, [row(pic('a'), pic('b'), pic('c'), pic('d')), pic('e')]);
+  assert.deepEqual(five, [row(...['a', 'b', 'c', 'd', 'e'].map(id => pic(id)))]);
+  const many = cleanDoc(ed1(row(...Array.from({length: PHOTO_ROW_MAX + 1}, (_, i) => pic('p' + i))))).doc.content;
+  assert.equal(many.length, 2); assert.equal(many[0].content.length, PHOTO_ROW_MAX); assert.deepEqual(many[1], pic('p' + PHOTO_ROW_MAX));
   // Only photos inside a row: letters, tables or files in it are dropped; an empty row goes.
   assert.deepEqual(cleanDoc(ed1(row(pic('a'), para('글'), {type: 'file', attrs: {src: 'drive:x', name: 'n'}}, pic('b')))).doc.content, [row(pic('a'), pic('b'))]);
   assert.deepEqual(cleanDoc(ed1(row(), para('남김'))).doc.content, [para('남김')]);
@@ -90,4 +93,11 @@ test('[파일] and [사진] appear only where the opener gives them; notes give 
   // FORGET-노트고르기: 가족 줄 창(target.family)만 사진·파일이 없다(옛 가족 작은 창과 같음).
   assert.match(win, /photos: family \? null : media\.photos, files: family \? null : media\.files,/);
   assert.doesNotMatch(win, /getNote: \(\) => null/);
+});
+
+test('S86-11 사진 옆에 글(wrap): left·right만 남고, 크기(width)는 버린다. 설명(alt)은 그대로', () => {
+  const one = a => cleanDoc(ed1({type: 'image', attrs: {src: 'share:a', alt: '설명', ...a}})).doc.content[0].attrs;
+  assert.deepEqual(one({wrap: 'left', width: 200}), {src: 'share:a', alt: '설명', wrap: 'left'});
+  assert.deepEqual(one({wrap: 'right'}), {src: 'share:a', alt: '설명', wrap: 'right'});
+  assert.deepEqual(one({wrap: 'top', width: 200}), {src: 'share:a', alt: '설명', width: 200});
 });

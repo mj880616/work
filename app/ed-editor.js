@@ -136,7 +136,7 @@ function buildSchema(pm) {
       // Our own photo (a place until ②). Pasted <img> never becomes one: transformPastedHTML turns it into letters first.
       // S48-21: a photo drags (to set it beside another photo: handleDrop).
       image: {group: 'block', atom: true, selectable: true, draggable: true,
-        attrs: {src: {default: null}, alt: {default: ''}, align: {default: null}, width: {default: null}},
+        attrs: {src: {default: null}, alt: {default: ''}, align: {default: null}, width: {default: null}, wrap: {default: null}},
         parseDOM: [{tag: 'figure.ed-photo', getAttrs: el => ({src: null, alt: el.getAttribute('data-alt') || ''})}],
         toDOM: n => ['figure', {class: 'ed-photo is-place ed-center', 'data-alt': n.attrs.alt, contenteditable: 'false'},
           ['span', {class: 'ed-photo-mark'}, '사진 자리'], ['figcaption', {class: 'ed-photo-cap'}, n.attrs.alt || '사진은 다음 단계부터 넣을 수 있어요']]},
@@ -1114,6 +1114,8 @@ export async function createDocEditor({host, value = null, onChange = null, labe
           const out = [];
           if (photos?.crop && c.node.attrs.src) out.push({key: 'crop', text: '자르기', run: cropPhoto});
           if (!c.row) for (const [v, text] of [['left', '왼쪽 정렬'], ['center', '가운데 정렬'], ['right', '오른쪽 정렬']]) out.push({key: 'align-' + v, text, run: () => setAlign(v), disabled: (c.node.attrs.align || 'center') === v});
+          if (c.node.attrs.src) out.push({key: 'caption', text: c.node.attrs.alt ? '설명 수정' : '설명 추가', run: () => editCaption(c.pos)});
+          if (!c.row) for (const [v, text] of [['left', '사진 왼쪽·글 오른쪽'], ['right', '사진 오른쪽·글 왼쪽'], [null, '사진 위·글 아래']]) out.push({key: 'wrap-' + v, text, run: () => setWrap(v), disabled: (c.node.attrs.wrap || null) === v});
           if (c.node.attrs.width) out.push({key: 'size-reset', text: '원래 크기', run: () => view.dispatch(view.state.tr.setNodeAttribute(c.pos, 'width', null))});
           if (c.row) out.push({key: 'apart', text: '따로 놓기', run: apartPhoto});
           else out.push({key: 'join', text: '옆 사진과 나란히', run: joinPhoto, disabled: !canJoin(view.state)});
@@ -1161,6 +1163,32 @@ export async function createDocEditor({host, value = null, onChange = null, labe
       tr.setNodeMarkup(tr.mapping.map(pos), type, heading ? {level: +value[1], ...keep} : {style: value, ...keep});
     }
     if (tr.docChanged) view.dispatch(tr.scrollIntoView());
+  }
+  // 사진 설명 한 줄 입력(S86-11): Enter·바깥을 누르면 저장, Esc는 그대로. 비워서 저장하면 설명이 없어진다.
+  function editCaption(pos) {
+    const n = typeof pos === 'number' ? view.state.doc.nodeAt(pos) : null, dom = n && view.nodeDOM(pos);
+    if (!n || n.type !== N.image || !dom || dom.querySelector?.(':scope > .ed-photo-cap-input')) return;
+    const input = document.createElement('input');
+    input.type = 'text'; input.className = 'ed-photo-cap-input'; input.maxLength = LIMITS.alt; input.value = n.attrs.alt || ''; input.setAttribute('aria-label', '사진 설명');
+    dom.querySelectorAll(':scope > .ed-photo-cap, :scope > .ed-photo-cap-add').forEach(x => { x.hidden = true; });
+    dom.append(input); input.focus();
+    let done = false;
+    const close = save => {
+      if (done) return; done = true;
+      const value = input.value.replace(/[\r\n\t]+/g, ' ').trim().slice(0, LIMITS.alt);
+      input.remove(); dom.querySelectorAll(':scope > .ed-photo-cap, :scope > .ed-photo-cap-add').forEach(x => { x.hidden = false; });
+      if (save && value !== (n.attrs.alt || '') && !view.isDestroyed) { const cur = view.state.doc.nodeAt(pos); if (cur && cur.type === N.image) view.dispatch(view.state.tr.setNodeAttribute(pos, 'alt', value)); }
+      if (!view.isDestroyed) view.focus();
+    };
+    input.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); close(true); } else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(false); } e.stopPropagation(); });
+    input.addEventListener('blur', () => close(true));
+  }
+  // 사진 옆에 글(S86-11): wrap은 사진 한 장의 배치. 정하면 크기·정렬은 칸이 정한다(저장 폭·정렬을 비운다).
+  function setWrap(wrap) {
+    const c = chosenPhoto(); if (!c || c.row) return;
+    const tr = view.state.tr.setNodeAttribute(c.pos, 'wrap', wrap);
+    if (wrap) { tr.setNodeAttribute(c.pos, 'width', null); tr.setNodeAttribute(c.pos, 'align', null); }
+    view.dispatch(tr);
   }
   function setAlign(align) {
     const st = view.state, tr = st.tr, v = ALIGN_NAMES.includes(align) ? align : null;
@@ -1555,10 +1583,23 @@ export async function createDocEditor({host, value = null, onChange = null, labe
     // 사진 정렬: 값 없음은 옛 사진과 같은 가운데.
     const applyAlign = () => { dom.classList.remove('ed-left', 'ed-center', 'ed-right'); dom.classList.add('ed-' + (node.attrs.align === 'left' || node.attrs.align === 'right' ? node.attrs.align : 'center')); };
     const applyWidth = () => {
-      if (node.attrs.width) { dom.style.width = node.attrs.width + 'px'; dom.classList.add('ed-photo-sized'); }
+      dom.classList.remove('ed-wrap-left', 'ed-wrap-right');
+      if (node.attrs.wrap) { dom.style.removeProperty('width'); dom.classList.remove('ed-photo-sized'); dom.classList.add('ed-wrap-' + node.attrs.wrap); }
+      else if (node.attrs.width) { dom.style.width = node.attrs.width + 'px'; dom.classList.add('ed-photo-sized'); }
       else { dom.style.removeProperty('width'); dom.classList.remove('ed-photo-sized'); }
     };
     const handle = photoResizeHandle(dom, getPos, () => node);
+    // 사진 설명(S86-11): 사진 밑 작은 회색 글. 비면 아무것도 안 보이고, 사진을 고르면 [+ 설명 추가]가 보인다(CSS). alt가 설명이다.
+    const applyCap = () => {
+      dom.querySelectorAll(':scope > .ed-photo-cap, :scope > .ed-photo-cap-add').forEach(x => x.remove());
+      if (node.attrs.alt) { const cap = document.createElement('figcaption'); cap.className = 'ed-photo-cap'; cap.textContent = node.attrs.alt; dom.append(cap); }
+      else {
+        const add = document.createElement('button'); add.type = 'button'; add.className = 'ed-photo-cap-add'; add.textContent = '+ 설명 추가';
+        add.addEventListener('mousedown', e => e.preventDefault());
+        add.addEventListener('click', e => { e.preventDefault(); e.stopPropagation(); editCaption(getPos()); });
+        dom.append(add);
+      }
+    };
     const src = node.attrs.src;
     const place = text => {
       dom.classList.add('ed-photo', 'is-place'); applyAlign(); dom.dataset.alt = node.attrs.alt;
@@ -1577,7 +1618,7 @@ export async function createDocEditor({host, value = null, onChange = null, labe
       const img = document.createElement('img');
       img.className = 'ed-photo-img'; img.alt = node.attrs.alt || ''; img.decoding = 'async'; img.src = local;
       dom.classList.add('ed-photo'); applyAlign(); applyWidth();
-      dom.replaceChildren(img); dom.append(handle);
+      dom.replaceChildren(img); dom.append(handle); applyCap();
       // 이 기기가 그릴 수 없는 사진(예: HEIC): 빈 칸으로 두고 올린 뒤 서버 주소로 새로 그린다(update가 false).
       let broken = false;
       img.addEventListener('error', () => { broken = true; place('사진'); info.paint(); }, {once: true});
@@ -1600,11 +1641,11 @@ export async function createDocEditor({host, value = null, onChange = null, labe
           setTimeout(() => { if (view.isDestroyed || findLocal(local) >= 0) return; localPhotos.delete(local); try { URL.revokeObjectURL(local); } catch { /* nothing to release */ } }, 0);
         },
         update(n) {
-          if (n.type !== node.type || n.attrs.alt !== node.attrs.alt) return false;
+          if (n.type !== node.type) return false;
           if (n.attrs.src !== node.attrs.src && (broken || !(info.done && typeof n.attrs.src === 'string' && n.attrs.src.indexOf('blob:') !== 0))) return false;
-          node = n; applyWidth(); applyAlign(); return true;
+          node = n; applyWidth(); applyAlign(); applyCap(); return true;
         },
-        stopEvent: e => handle.contains(e.target) || !!e.target.closest?.('.ed-photo-retry, .up-x')};
+        stopEvent: e => handle.contains(e.target) || !!e.target.closest?.('.ed-photo-retry, .up-x, .ed-photo-cap-add, .ed-photo-cap-input')};
     }
     // 공용 img-slot.js(PHOTO-못받은사진): 받는 동안 글자 없는 연한 회색 칸, 못 받으면 작은 ↻(누르면 그 사진만 다시).
     let gone = false;
@@ -1618,7 +1659,7 @@ export async function createDocEditor({host, value = null, onChange = null, labe
         const img = document.createElement('img');
         img.className = 'ed-photo-img'; img.alt = node.attrs.alt || ''; img.referrerPolicy = 'no-referrer'; img.decoding = 'async';
         img.addEventListener('error', fail, {once: true});
-        img.addEventListener('load', () => { if (!gone) { dom.classList.add('ed-photo'); applyAlign(); dom.classList.remove('is-place'); slotShown(dom); applyWidth(); dom.append(handle); } }, {once: true});
+        img.addEventListener('load', () => { if (!gone) { dom.classList.add('ed-photo'); applyAlign(); dom.classList.remove('is-place'); slotShown(dom); applyWidth(); dom.append(handle); applyCap(); } }, {once: true});
         img.src = address;
         dom.replaceChildren(img);
       }).catch(fail);
@@ -1626,8 +1667,8 @@ export async function createDocEditor({host, value = null, onChange = null, labe
     load();
     // width만 바뀐 갱신은 그림을 다시 받지 않고 크기만 고친다(src·설명이 바뀌면 새로 그린다).
     return {dom, destroy() { gone = true; },
-      update(n) { if (n.type !== node.type || n.attrs.src !== node.attrs.src || n.attrs.alt !== node.attrs.alt) return false; node = n; applyWidth(); applyAlign(); return true; },
-      stopEvent: e => handle.contains(e.target)};
+      update(n) { if (n.type !== node.type || n.attrs.src !== node.attrs.src) return false; node = n; applyWidth(); applyAlign(); if (!dom.classList.contains('is-place')) applyCap(); return true; },
+      stopEvent: e => handle.contains(e.target) || !!e.target.closest?.('.ed-photo-cap-add, .ed-photo-cap-input')};
   }
   const photoCount = () => { let n = 0; view.state.doc.descendants(x => { if (x.type === N.image && x.attrs.src) n++; }); return n; };
   // S48-21 [파일]: a small card in the text (name · size, [열기]). Pressing the card chooses it (Backspace/Delete remove it); [열기] opens it.

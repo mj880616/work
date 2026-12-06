@@ -87,7 +87,8 @@ export function fillPhotos(box, note, {rt = window.KPTURuntime} = {}) {
         slotImg(place, img, url, {
           retry: () => { img.remove(); load(); },
           onShown: () => {
-            place.classList.remove('is-place'); place.removeAttribute('role'); place.removeAttribute('aria-label'); place.replaceChildren(img);
+            place.classList.remove('is-place'); place.removeAttribute('role'); place.removeAttribute('aria-label');
+            const cap = place.querySelector(':scope > .ed-photo-cap'); place.replaceChildren(img); if (cap) place.append(cap);
             zoomable(place, () => openBody(box, note, file, place, rt), attachmentName(file, '사진'));
           },
         });
