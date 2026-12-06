@@ -42,7 +42,7 @@ test('칸 글은 escape(파일 이름에 든 태그 글자를 그대로 보인�
   assert.match(html, /&lt;b&gt;x&lt;\/b&gt;\.pdf/);
   assert.doesNotMatch(html, /<b>x<\/b>/);
   assert.match(html, /data-kind="pdf"/);
-  assert.match(html, /2\.0 KB/);
+  assert.match(html, /nb-ic/, 'S87-09 A안: 종류 색 아이콘 + 이름');
   assert.match(pendingCellHtml({ name: '<i>.hwp' }, esc), /&lt;i&gt;\.hwp/);
   assert.match(pendingCellHtml({ name: 'a.hwp' }, esc), /data-nb-pend-retry hidden>다시 업로드</);
 });

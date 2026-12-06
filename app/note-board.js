@@ -2,7 +2,7 @@
 // 이 모듈은 보드 칸 하나만 그린다(한 화면 영역 = 한 그리는 곳). 노트 목록·저장·메뉴는 basket-notes.js, 보드 고르기는 note-boards.js가 맡는다.
 // - 판: 끝없이 넓은 캔버스처럼 한 손가락(마우스) 빈 곳 끌기 = 판 이동, 두 손가락 벌리기·오므리기·Ctrl+휠 = 확대·축소(손가락 가운데 기준),
 //   휠 = 판 이동, [－][＋]·[전체](모든 카드가 보이게). 보기 자리·배율은 이번 접속 화면 메모리만(보드마다 따로, 저장 값 아님). 기기 저장 없음.
-// - 카드: 제목 한 줄만 보이는 작은 칸(note-board-model.mjs CARD_W×CARD_H, 폴더 색). 누름 = 노트 열기(basket-notes.js 노트 줄과 같은 data-note-row 단추).
+// - 카드: 아이콘 + 제목 글자(S87-09 A안, note-board-model.mjs CARD_W×CARD_H). 한 번 누름 = 고르기, 두 번 누름·Enter = 노트 열기(basket-notes.js 노트 줄과 같은 data-note-row 단추).
 //   끌기(폰은 바로 끌기·꾹 누른 뒤 끌기 둘 다) = 자리 옮기기 → onMove(id, next, before)(저장은 부르는 쪽). 꾹 누름·끌기·키보드 초점 = 고르기:
 //   고른 카드(PC는 마우스를 올린 카드도)에 네 변의 손잡이가 보이고, 고른 카드 위에는 글 상자와 같은 막대(BOARD-칸한종류 —
 //   색·테두리·글자·모양·가−·가+·+하위·+형제·수정(보드에 보일 글자)·삭제(보드에서 빼기)·…(노트 메뉴)). PC 우클릭 = 그 카드 노트 메뉴.
@@ -61,13 +61,13 @@ import { openRowMenu, appMenuPoint, ROW_MENU_ICON } from './row-menu.js';
 import { swatchHtml, setSwatchOn } from './color-swatch.mjs';
 import { iconSvg } from './tree-icons.js';
 import { slotLoading, slotImg, slotFailed } from './img-slot.js';
-import { splitDropped, fileCellHtml, pendingCellHtml, FILE_BOX } from './note-board-file-model.mjs'; // BOARD-파일바로
+import { splitDropped, fileCellHtml, pendingCellHtml, FILE_BOX, NOTE_CARD_ICON } from './note-board-file-model.mjs'; // BOARD-파일바로
 import { unionBounds } from './note-board-export-model.mjs';
 import { clampCoord, wheelPan } from './note-board-coord.mjs';
 import { miniLayout, fromMini, toMini, farOf, farLabelHides, FAR_DEPTH, FIND_SHOW, focusIds, ancestorsOf } from './note-board-view-model.mjs';
 import { bottomInset, keepInside } from './anchored-popup.js';
 import { holdMenu } from './menu-dismiss.js'; // STD-메뉴바깥닫기(S70-78): 판 밖·판 빈 곳 누름·Esc·휠·한 번에 하나
-import { layoutBoard, topZ, movedTo, stepZoom, zoomAt, toBoard, fitView, visibleArea, rectsMeet, cardRect, folderTone, clampZoom, centerOn, FIT_MIN, CARD_W, CARD_H } from './note-board-model.mjs';
+import { layoutBoard, topZ, movedTo, stepZoom, zoomAt, toBoard, fitView, visibleArea, rectsMeet, cardRect, folderTone, clampZoom, centerOn, FIT_MIN, CARD_W, CARD_H, DOUBLE_TAP_MS } from './note-board-model.mjs';
 import { bindMarquee } from './marquee-select.js';
 import { bindZoomPct } from './zoom-pct.js';
 import { linkGeometry, dragPath, linkBox, nearestSide, rectOf, flipPatch, validateLabel, hasLink, endId, endFields, bendOf, bendPatch, isBent, isStraight, validateText,
@@ -359,9 +359,10 @@ export function mountNoteBoard(box, {esc, cardText, onMenu = () => {}, onCardLab
     const sel = selected === note.id, alias = !info.locked && p.label ? p.label : '', shown = alias || info.title;
     const size = `${p.w ? `;width:${p.w}px` : ''}${p.h ? `;height:${p.h}px` : ''}`, tip = alias ? `${alias} · 노트: ${info.title}` : info.title;
     // BOARD-칸한종류: 카드도 글 상자와 같은 모양 표시·꾸미기(lookAttrs·decorStyle). 색을 정하지 않았으면 폴더 색. 빼기·메뉴는 고른 뒤 같은 막대(placeBar).
-    const tone = Number.isInteger(p.color) ? (p.color >= 0 && p.color <= 7 ? ` data-tone="${p.color}"` : '') : ` data-tone="${folderTone(info.folderId)}"${info.color ? ` data-fc="${info.color}"` : ''}`;
-    const look = decorStyle(p);
-    return `<div class="nb-card${info.photo && !info.locked ? ' nb-card-photo' : ''}${info.file && !info.locked ? ' nb-card-file' : ''}${info.picked ? ' nb-picked' : ''}${sel ? ' nb-sel' : ''}${multi.has(note.id) ? ' nb-multi' : ''}${focusSet?.has(note.id) ? ' nb-in-focus' : ''}${info.locked ? ' nb-locked' : ''}"${info.locked ? ' data-nb-locked' : ''}${alias ? ' data-nb-alias' : ''}${p.w || p.h ? ' data-nb-sized' : ''} data-nb-card="${esc(note.id)}"${lookAttrs(p)}${tone} style="left:${p.x}px;top:${p.y}px;z-index:${p.z + 1}${size}${look ? ';' + look : ''}"><button type="button" class="nb-open" data-note-row="${esc(note.id)}"${opts.pickActive ? ` aria-pressed="${!!info.picked}"` : ''} aria-roledescription="노트 카드" title="${esc(tip)}"${alias ? ` aria-description="${esc(`보드에 보일 글자 — 노트: ${info.title}`)}"` : ''}>${info.locked ? `<span class="nb-title nb-lock">${LOCK_ICON}<span class="a11y-only">${esc(info.title)}</span></span>` : info.photo ? `<span class="nb-photo" data-nb-photo="${esc(info.photo.drive_file_id)}"></span><span class="a11y-only">${esc(shown)}</span>` : info.file ? fileCellHtml(info.file, esc, alias) : `<span class="nb-title">${esc(shown)}</span>`}</button>${opts.pickActive ? '' : SIDES.map(s => `<span class="nb-h nb-h-${s}" data-nb-handle="${s}" aria-hidden="true"></span>`).join('') + resizeHtml()}</div>`;
+    const tone0 = Number.isInteger(p.color) ? (p.color >= 0 && p.color <= 7 ? ` data-tone="${p.color}"` : '') : ` data-tone="${folderTone(info.folderId)}"${info.color ? ` data-fc="${info.color}"` : ''}`;
+    const plain = !info.locked && !info.photo, tone = plain ? '' : tone0; // S87-09 A안: 노트·파일 카드 = 아이콘 + 제목 글자만(상자·테두리·배경 없음). 사진·잠긴 카드는 그대로.
+    const look = plain ? '' : decorStyle(p);
+    return `<div class="nb-card${info.photo && !info.locked ? ' nb-card-photo' : ''}${info.file && !info.locked ? ' nb-card-file' : ''}${plain ? ' nb-card-plain' : ''}${info.picked ? ' nb-picked' : ''}${sel ? ' nb-sel' : ''}${multi.has(note.id) ? ' nb-multi' : ''}${focusSet?.has(note.id) ? ' nb-in-focus' : ''}${info.locked ? ' nb-locked' : ''}"${info.locked ? ' data-nb-locked' : ''}${alias ? ' data-nb-alias' : ''}${p.w || p.h ? ' data-nb-sized' : ''} data-nb-card="${esc(note.id)}"${lookAttrs(p)}${tone} style="left:${p.x}px;top:${p.y}px;z-index:${p.z + 1}${size}${look ? ';' + look : ''}"><button type="button" class="nb-open" data-note-row="${esc(note.id)}"${opts.pickActive ? ` aria-pressed="${!!info.picked}"` : ''} aria-roledescription="노트 카드" title="${esc(tip)}"${alias ? ` aria-description="${esc(`보드에 보일 글자 — 노트: ${info.title}`)}"` : ''}>${info.locked ? `<span class="nb-title nb-lock">${LOCK_ICON}<span class="a11y-only">${esc(info.title)}</span></span>` : info.photo ? `<span class="nb-photo" data-nb-photo="${esc(info.photo.drive_file_id)}"></span><span class="a11y-only">${esc(shown)}</span>` : info.file ? fileCellHtml(info.file, esc, alias) : `${NOTE_CARD_ICON}<span class="nb-title">${esc(shown)}</span>`}</button>${opts.pickActive ? '' : SIDES.map(s => `<span class="nb-h nb-h-${s}" data-nb-handle="${s}" aria-hidden="true"></span>`).join('') + resizeHtml()}</div>`;
   };
   function addCard(id) {
     const note = byId.get(id), p = places.get(id), info = infoOf.get(id); if (!note || !p || !info) return;
@@ -1630,7 +1631,7 @@ export function mountNoteBoard(box, {esc, cardText, onMenu = () => {}, onCardLab
     if (card) {
       const id = card.dataset.nbCard, place = places.get(id); if (!place) return;
       if (drag) cancelDrag();
-      photoTap = card.matches('.nb-card-photo, .nb-card-file') ? {id, was:selected === id && !multi.size, touch:e.pointerType !== 'mouse'} : null;
+      photoTap = {id, touch:e.pointerType !== 'mouse'};
       // S69-33: Shift·Ctrl(맥 ⌘)+클릭 = 여러 장 고르기에 더하기·빼기(열지 않음).
       if (e.pointerType === 'mouse' && (e.shiftKey || e.ctrlKey || e.metaKey) && !opts.pickActive) { e.preventDefault(); suppressUntil = Date.now() + 400; toggleMulti(id); return; }
       // 고른 카드 하나를 끌면 고른 카드들이 함께 움직인다(각자 끌기 전 자리에서 같은 만큼).
@@ -1853,30 +1854,36 @@ export function mountNoteBoard(box, {esc, cardText, onMenu = () => {}, onCardLab
   // 한 번 누름 = 그 카드 고르기(옮기기·크기 손잡이), PC 두 번 누름(dblclick)·폰 고른 사진 한 번 더 누름·키보드 Enter = 보드 위 크게 보기(공용 photo-view.js).
   // 노트 화면은 카드 ⋯(우클릭) 메뉴 [수정]으로 간다(메뉴는 그대로). 고르기 중(pickActive)·잠긴 카드는 지금 그대로.
   // BOARD-파일바로: 파일 칸(사진 아닌 파일 하나뿐인 노트)도 사진 칸과 같은 누르기 — 한 번 = 고르기, PC 두 번 누름·폰 고른 칸 한 번 더·Enter = 보드 위 미리보기(onFileView).
-  const mediaCardOf = t => {
-    const c = t?.closest?.('[data-nb-card]:is(.nb-card-photo, .nb-card-file)'); if (!c || c.hasAttribute('data-nb-locked')) return null;
-    const info = infoOf.get(c.dataset.nbCard);
-    return (c.classList.contains('nb-card-photo') ? info?.photo && onPhotoView : info?.file && onFileView) ? c : null;
-  };
-  function viewPhoto(card) {
+  // S87-09 [열기 규칙 한 곳]: 노트·사진·파일 카드 모두 — 한 번 누름(마우스 클릭·손가락 한 번) = 고르기만, PC 두 번 누름(dblclick)·폰 빠른 두 번 터치
+  // (같은 카드를 DOUBLE_TAP_MS 안에 다시, 느린 두 번째 터치는 열기가 아님)·키보드 Enter(초점 있는 카드) = 열기.
+  // 고르기 중(pickActive)·잠긴 카드는 지금 그대로(바깥 click이 맡는다). 보드 읽기·공유(편집 불가)도 같은 코드라 같은 규칙.
+  const openableCard = t => { const c = t?.closest?.('[data-nb-card]'); return c && !c.hasAttribute('data-nb-locked') ? c : null; };
+  let openingNote = false, cardTap = null;
+  function openCard(card) {
     const id = card.dataset.nbCard, info = infoOf.get(id); if (!info || info.locked) return;
     const trigger = card.querySelector('.nb-open') || card;
     if (info.photo && onPhotoView) { select(id); onPhotoView(id, info.photo, trigger); }
     else if (info.file && onFileView) { select(id); onFileView(id, info.file, trigger); }
+    else setTimeout(() => { openingNote = true; try { trigger.click(); } finally { openingNote = false; } }); // 노트: 노트 줄과 같은 data-note-row 단추(basket-notes.js)가 연다. 키보드 Enter의 click 안에서는 같은 단추 click()이 무시되므로 한 박자 뒤. 고르기로 카드가 다시 그려지면 단추가 떨어지므로 노트는 고르지 않고 연다.
   }
   box.addEventListener('click', e => {
-    if ((!onPhotoView && !onFileView) || opts.pickActive || !e.target.closest?.('.nb-open')) return;
-    const card = mediaCardOf(e.target); if (!card) return;
+    if (openingNote || opts.pickActive || !e.target.closest?.('.nb-open')) return;
+    const card = openableCard(e.target); if (!card) return;
     e.preventDefault(); e.stopPropagation();
     const tap = photoTap; photoTap = null;
     if (Date.now() < suppressUntil || e.shiftKey || e.ctrlKey || e.metaKey) return;
-    if (e.detail === 0 || (tap?.touch && tap.id === card.dataset.nbCard && tap.was)) { viewPhoto(card); return; }
-    clearMulti(); select(card.dataset.nbCard);
+    const id = card.dataset.nbCard, now = e.timeStamp; // 두 번 터치 간격은 이벤트 시각(단조 시계)으로 잰다
+    if (e.detail === 0) { openCard(card); return; } // 키보드 Enter·Space
+    if (tap?.touch) {
+      const again = cardTap && cardTap.id === id && now - cardTap.t <= DOUBLE_TAP_MS; cardTap = again ? null : {id, t:now};
+      if (again) { openCard(card); return; }
+    }
+    clearMulti(); select(id); // 마우스 두 번 누름은 아래 dblclick이 연다
   }, true);
   box.addEventListener('dblclick', e => {
-    if ((!onPhotoView && !onFileView) || opts.pickActive || lastPointer === 'touch' || e.target.closest?.('[data-nb-handle],[data-nb-resize]')) return;
-    const card = mediaCardOf(e.target); if (!card) return;
-    e.preventDefault(); viewPhoto(card);
+    if (opts.pickActive || lastPointer === 'touch' || e.target.closest?.('[data-nb-handle],[data-nb-resize]')) return;
+    const card = openableCard(e.target); if (!card) return;
+    e.preventDefault(); openCard(card);
   });
   box.addEventListener('contextmenu', e => { if (drag?.touch || tdrag?.touch || wire || rz || pinch || Date.now() < suppressUntil) { e.preventDefault(); return; } const card = e.target.closest?.('[data-nb-card]'); if (card) select(card.dataset.nbCard); }, true);
   // UI-우클릭전수(2026-11-03): PC에서 빈 판(카드·선·도구 줄 밖)을 우클릭하면 브라우저 메뉴 대신 웹2 메뉴(onBackgroundMenu). 카드 위는 공용 context-menu.js가 카드의 ⋯를 연다.

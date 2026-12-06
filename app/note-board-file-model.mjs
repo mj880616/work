@@ -57,11 +57,16 @@ export function checkFiles(files, max = FILE_MAX) {
   return {ok, skipped};
 }
 
-// 파일 칸 안쪽(카드 열기 단추 안): 종류 표시(공용 .file-kind 색) · 이름 · 크기. alias = 이 보드에 보일 글자(별명)가 있으면 이름 대신.
+// S87-09 A안: 노트·파일 카드 = 선 아이콘(크기는 CSS --ds-board-icon) + 제목 글자. 색은 CSS(노트 남색, 파일은 종류별 --ds-file-*-ink).
+const IC_OPEN = '<svg class="nb-ic" viewBox="0 0 16 16" aria-hidden="true" focusable="false">';
+const IC_LINES = '<path d="M5.25 8h5.5M5.25 10.5h3.5" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/>';
+export const NOTE_CARD_ICON = `${IC_OPEN}<path d="M3.75 1.75h6l2.5 2.5v10h-8.5z" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/><path d="M5.25 6h3.5" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/>${IC_LINES}</svg>`;
+const FILE_CARD_ICON = `${IC_OPEN}<path d="M3.75 1.75h5.5l3 3v9.5h-8.5z" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/><path d="M9 1.9v3h3" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/>${IC_LINES}</svg>`;
+
+// 파일 칸 안쪽(카드 열기 단추 안): 종류 색 아이콘 + 이름. alias = 이 보드에 보일 글자(별명)가 있으면 이름 대신.
 export function fileCellHtml(file, esc, alias = '') {
-  const name = attachmentName(file), kind = fileKind(name), size = Number(file?.size_bytes) > 0 ? fileSize(Number(file.size_bytes)) : '';
-  return `<span class="nb-file" data-nb-file="${esc(file?.drive_file_id || '')}"><span class="file-kind" data-kind="${esc(kind.key)}" aria-hidden="true">${esc(kind.label)}</span>`
-    + `<span class="nb-file-main"><b class="nb-file-name">${esc(alias || name)}</b><small class="nb-file-meta">${esc([alias ? name : '', size].filter(Boolean).join(' · ') || kind.label)}</small></span></span>`;
+  const name = attachmentName(file), kind = fileKind(name);
+  return `<span class="nb-file" data-nb-file="${esc(file?.drive_file_id || '')}" data-kind="${esc(kind.key)}">${FILE_CARD_ICON}<span class="nb-file-name">${esc(alias || name)}</span></span>`;
 }
 
 // 올리는 중 칸(판 위 자리 잡기): 종류·이름 · 진행 막대 · 상태 한 줄 · 실패하면 [다시 업로드]·[빼기].

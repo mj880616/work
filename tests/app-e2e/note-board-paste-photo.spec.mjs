@@ -236,7 +236,7 @@ test('[나] 폰: 사진 카드 한 번 누름 = 고르기, 한 번 더 = 크게 
   await expect(page.locator('[data-note-detail]')).toBeHidden();
   await expect(page.locator('[data-basket-photo-view]')).toHaveCount(0);
   c = await center(card);
-  await page.touchscreen.tap(c.x, c.y);
+  await page.touchscreen.tap(c.x, c.y); await page.touchscreen.tap(c.x, c.y); // S87-09: 빠른 두 번 터치(350ms 안) = 크게 보기
   const viewer = page.locator('[data-basket-photo-view]');
   await expect(viewer).toBeVisible();
   await viewer.locator('[data-basket-photo-close]').click();

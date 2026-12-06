@@ -268,8 +268,8 @@ test('PC: 노트 카드 크기 손잡이·새로고침 뒤 유지, [보드에 �
   await page.locator('#noteDocMenu [data-nbb-autosize]').click();
   await expect.poll(() => noteRows[0].metadata.boards[BID].w).toBe(undefined);
   expect(noteRows[0].metadata.boards[BID]).toEqual({ x: 40, y: 600, r: 1, z: expect.any(Number), label: '산별 전환 요약' });
-  // 누르면 원래 노트가 열린다(노트 제목 그대로).
-  await card.locator('.nb-open').click();
+  // 더블클릭하면 원래 노트가 열린다(노트 제목 그대로). 한 번 누름은 고르기만(S87-09).
+  await card.locator('.nb-open').dblclick();
   await expect(page.locator('[data-note-detail]')).toBeVisible();
   await expect(page.locator('[data-note-detail]')).toContainText('가 노트');
   await expect(page.locator('[data-note-detail]')).not.toContainText('산별 전환 요약');

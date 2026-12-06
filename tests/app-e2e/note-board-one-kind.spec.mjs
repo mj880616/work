@@ -73,7 +73,9 @@ test('PC 1280: [+ 상자]·연결점에서 뻗은 칸·[+ 하위]·노트 카드
   const card = page.locator('[data-nb-card="n1"]');
   await expect(async () => { // 새로 그린 칸(저장 뒤 다시 그림)이 자리 잡을 때까지
     const looks = await Promise.all([nbNode(page, '상자 칸'), nbNode(page, '뻗은 칸'), nbNode(page, '하위 칸'), start, card].map(lookOf));
-    for (const [i, l] of looks.entries()) expect(l, `칸 ${i}`).toEqual(looks[0]);
+    const last = looks.length - 1;
+    for (const [i, l] of looks.slice(0, last).entries()) expect(l, `칸 ${i}`).toEqual(looks[0]); // 노트 카드(마지막)는 S87-09 A안: 상자 없는 아이콘 + 제목 — 글자만 같은 크기·굵기
+    expect(looks[last]).toMatchObject({ size: '14px', weight: '400', shadow: 'none' });
     expect(looks[0]).toMatchObject({ size: '14px', weight: '400', style: 'solid', border: '1px' });
   }).toPass({ timeout: 5000 });
   // 같은 막대(카드의 [수정] = 보드에 보일 글자, […] = 노트 메뉴).
@@ -156,7 +158,9 @@ test('폰 412: [+ 상자]·[+ 하위]·노트 카드가 같은 모양·같은 �
   const card = page.locator('[data-nb-card="n1"]');
   await expect(async () => {
     const looks = await Promise.all([nbNode(page, '상자 칸'), nbNode(page, '하위 칸'), start, card].map(lookOf));
-    for (const [i, l] of looks.entries()) expect(l, `칸 ${i}`).toEqual(looks[0]);
+    const last = looks.length - 1;
+    for (const [i, l] of looks.slice(0, last).entries()) expect(l, `칸 ${i}`).toEqual(looks[0]); // 노트 카드(마지막)는 S87-09 A안: 상자 없는 아이콘 + 제목 — 글자만 같은 크기·굵기
+    expect(looks[last]).toMatchObject({ size: '14px', weight: '400', shadow: 'none' });
     expect(looks[0]).toMatchObject({ size: '14px', weight: '400', style: 'solid', border: '1px' });
   }).toPass({ timeout: 5000 });
   const unselect = async () => { const b = await nbBlank(page); await page.touchscreen.tap(b.x, b.y); await expect(bar(page)).toBeHidden(); }; // 고른 칸을 다시 누르면 고치기, 고른 채 꾹 누르면 함께 고르기
