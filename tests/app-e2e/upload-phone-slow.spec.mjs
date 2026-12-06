@@ -61,7 +61,8 @@ async function seenAtOnce(f){
 async function uploadedAll(f,count=1){
  await expect.poll(()=>f.uploads.length,{timeout:SLOW_MS+20000}).toBe(count);
  await expect.poll(()=>f.notes[0].attachments.length,{timeout:SLOW_MS+20000}).toBe(count);
- await expect(f.field.locator('img.ed-photo-img')).toHaveCount(count);
+ // 이 시험의 가짜 사진은 이 기기가 못 그린다 → 올라간 뒤 서버 사진으로 새로 그려진다(글자 읽기 확인 뒤라 몇 초 걸릴 수 있다).
+ await expect(f.field.locator('img.ed-photo-img')).toHaveCount(count,{timeout:SLOW_MS+20000});
  await expect(f.field.locator('.ed-photo-wait')).toHaveCount(0,{timeout:SLOW_MS+20000});
 }
 async function insertVia(page,box,cmd,files){
