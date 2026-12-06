@@ -35,7 +35,7 @@ async function dragTo(page, n, at, {release = true} = {}) {
 }
 // 사진 m의 왼쪽·오른쪽 가장자리 안쪽 / 가운데 위·아래 반쪽 자리
 const edge = async (page, m, side) => { const b = await photo(page, m).boundingBox(); return {x: side < 0 ? b.x + 8 : b.x + b.width - 8, y: b.y + b.height / 2}; };
-const mid = async (page, m, half) => { const b = await photo(page, m).boundingBox(); return {x: b.x + b.width / 2, y: half < 0 ? b.y + 6 : b.y + b.height - 6}; };
+const mid = async (page, m, half) => { const b = await photo(page, m).boundingBox(); return {x: b.x + b.width / 2, y: half < 0 ? b.y + b.height * 0.35 : b.y + b.height * 0.65}; }; // S87-03: 윗·아랫 가장자리(키의 1/4)는 위아래 붙임 자리라 줄 사이 놓기는 안쪽 가운데로
 
 test.describe('PC 1280 사진 붙이기', () => {
   test.use({viewport: {width: 1280, height: 800}});

@@ -30,6 +30,10 @@ async function touchDrag(page, n, to, {hold = 650, release = true, steps = 8, gr
     const ev = (type, x, y, el) => (el || document.body).dispatchEvent(new PointerEvent(type, {bubbles: true, cancelable: true, composed: true, pointerId: 9, pointerType: 'touch', isPrimary: true, clientX: x, clientY: y, button: 0, buttons: type === 'pointerup' ? 0 : 1}));
     ev('pointerdown', a.x, a.y, target);
     await new Promise(r => setTimeout(r, hold));
+    if (to.fig != null) { // 꾹 누른 뒤의 사진 자리로 푼다
+      const r = document.querySelectorAll('.ed-input .ed-photo')[to.fig].getBoundingClientRect();
+      to = {x: to.fx === 8 ? r.left + 8 : to.fx === -8 ? r.right - 8 : r.left + r.width * to.fx, y: r.top + r.height * to.fy};
+    }
     for (let i = 1; i <= steps; i++) { const x = a.x + (to.x - a.x) * i / steps, y = a.y + (to.y - a.y) * i / steps; ev('pointermove', x, y, grip ? target : document.elementFromPoint(x, y) || target); await new Promise(r => setTimeout(r, 16)); }
     const l = document.querySelector('.ed-drop-line');
     const seen = l && !l.hidden ? {vertical: l.classList.contains('ed-drop-line-v')} : null;
@@ -37,8 +41,11 @@ async function touchDrag(page, n, to, {hold = 650, release = true, steps = 8, gr
     return seen;
   }, [a, to, hold, release, steps, grip]);
 }
-const edge = async (page, m, side) => { const b = await photo(page, m).boundingBox(); return {x: side < 0 ? b.x + 8 : b.x + b.width - 8, y: b.y + b.height / 2}; };
-const half = async (page, m, h) => { const b = await photo(page, m).boundingBox(); return {x: b.x + b.width / 2, y: h < 0 ? b.y + 6 : b.y + b.height - 6}; };
+// 놓을 자리는 사진 번호와 그 사진 안 비율(fx, fy)로 적고, 꾹 누른 뒤(화면이 조금 밀린 뒤)의 자리로 읽는다. 마우스는 px로 바로 읽는다.
+const edge = async (page, m, side) => ({fig: m, fx: side < 0 ? 8 : -8, fy: 0.5});
+const px = async (page, d) => { const b = await photo(page, d.fig).boundingBox(); return {x: b.x + b.width * d.fx, y: b.y + b.height * d.fy}; };
+// S87-03: 사진의 윗·아랫 가장자리(키의 1/4)는 위아래 붙임 자리(ed-photo-stack.spec.mjs)라, 줄 사이(가로선)로 놓는 자리는 가장자리 안쪽 가운데 위·아래 반쪽이다.
+const half = async (page, m, h) => ({fig: m, fx: 0.5, fy: h < 0 ? 0.35 : 0.65});
 
 for (const [name, viewport, grip] of [['폰 412', {width: 412, height: 800}, false], ['폴드 884', {width: 884, height: 800}, true]]) {
   test.describe(`${name} 끌어 붙이기`, () => {
@@ -99,7 +106,7 @@ test.describe('PC 1280 마우스 끌기는 한 줄이라 줄 사이로 갈라지
     await photo(page, 4).click();
     const g = await page.locator('.ed-grip').boundingBox();
     await page.mouse.move(g.x + g.width / 2, g.y + g.height / 2); await page.mouse.down();
-    const t = await half(page, 1, 1);
+    const t = await px(page, await half(page, 1, 1));
     await page.mouse.move(t.x, t.y, {steps: 10}); await page.mouse.up();
     await expect.poll(() => kinds(page)).toEqual(['윗글', '[p1,p2,p3,p4]', 'p5', '아랫글']);
   });

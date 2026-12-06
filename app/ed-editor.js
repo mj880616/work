@@ -56,7 +56,7 @@ import {mountGtasks, gtaskDedupe} from './ed-gtasks.js';
 // FIX-main시험(이슈 3284): 편집기가 화면에 뜬 뒤 늦게 불러오면 그 사이 친 '[['를 놓친다 — 편집기와 함께 불러온다.
 import {mountNoteLink} from './ed-note-link.js';
 import {noteLinkHref} from './note-link-model.mjs';
-import {TEXT_STYLES, DEFAULT_BODY, BODY_STYLES, TEXT_COLORS, HIGHLIGHTS, LIMITS, PHOTO_ROW_MAX, fitRowWidths, fileSizeText, cleanDoc, emptyDoc, safeHref, nextCircled, CHECK_MARKER,
+import {TEXT_STYLES, DEFAULT_BODY, BODY_STYLES, TEXT_COLORS, HIGHLIGHTS, LIMITS, PHOTO_ROW_MAX, PHOTO_TILE_MIN, PHOTO_TILE_MAX, PHOTO_STACK_LINES, stackLines, fitRowWidths, fileSizeText, cleanDoc, emptyDoc, safeHref, nextCircled, CHECK_MARKER,
   circled, PHOTO_W_MIN, PHOTO_W_MAX, widthsOfRow, tableLayout, scaleWidths, stepWidths, evenWidths, BULLET_MARKERS, ORDER_MARKERS, autoMarker, bulletGlyph, orderedLabel} from './ed-schema.mjs';
 import {looksLikeMarkdown} from './note-markdown.mjs';
 import {markdownToDoc, markdownLettersOf} from './ed-markdown.mjs';
@@ -136,12 +136,12 @@ function buildSchema(pm) {
       // Our own photo (a place until ②). Pasted <img> never becomes one: transformPastedHTML turns it into letters first.
       // S48-21: a photo drags (to set it beside another photo: handleDrop).
       image: {group: 'block', atom: true, selectable: true, draggable: true,
-        attrs: {src: {default: null}, alt: {default: ''}, align: {default: null}, width: {default: null}, wrap: {default: null}},
+        attrs: {src: {default: null}, alt: {default: ''}, align: {default: null}, width: {default: null}, wrap: {default: null}, row: {default: null}},
         parseDOM: [{tag: 'figure.ed-photo', getAttrs: el => ({src: null, alt: el.getAttribute('data-alt') || ''})}],
         toDOM: n => ['figure', {class: 'ed-photo is-place ed-center', 'data-alt': n.attrs.alt, contenteditable: 'false'},
           ['span', {class: 'ed-photo-mark'}, '사진 자리'], ['figcaption', {class: 'ed-photo-cap'}, n.attrs.alt || '사진은 다음 단계부터 넣을 수 있어요']]},
       // S48-21 사진 나란히: 2..PHOTO_ROW_MAX photos on one line (rowsPlugin unwraps a row left with one photo).
-      photo_row: {group: 'block', content: 'image+', parseDOM: [{tag: 'div.ed-photo-row'}], toDOM: () => ['div', {class: 'ed-photo-row'}, 0]},
+      photo_row: {group: 'block', content: 'image+', attrs: {tile: {default: null}}, parseDOM: [{tag: 'div.ed-photo-row'}], toDOM: () => ['div', {class: 'ed-photo-row'}, 0]},
       // S48-21 [파일]: a file card (our own id, name and size). Pasted HTML never makes one (no parseDOM).
       file: {group: 'block', atom: true, selectable: true, draggable: false,
         attrs: {src: {default: null}, name: {default: ''}, size: {default: null}},
@@ -568,17 +568,53 @@ export async function createDocEditor({host, value = null, onChange = null, labe
     },
   });
   // S48-21: a photo row holds 2..PHOTO_ROW_MAX photos. One left (the others were taken out or deleted) is that photo again; an empty one goes.
+  // S87-03: 줄 번호(image.row)는 늘 0부터 빈틈없이 이어지고(stackLines), 줄 번호가 없는 묶음엔 칸 크기(tile)도 없다. 묶음 밖 사진엔 줄 번호가 없다.
+  const rowOf = p => (typeof p.attrs.row === 'number' ? p.attrs.row : null);
+  const stackRowsOf = node => { const r = []; node.forEach(p => r.push(rowOf(p))); return r; };
+  const isStackRow = node => node.type === N.photo_row && node.childCount > 0 && stackRowsOf(node).every(v => v !== null);
+  const tidyPics = pics => {
+    const rows = pics.map(rowOf);
+    if (rows.every(v => v === null)) return pics.map(p => (p.attrs.row == null ? p : p.type.create({...p.attrs, row: null})));
+    const lines = stackLines(rows);
+    return pics.map((p, i) => (p.attrs.row === lines[i] ? p : p.type.create({...p.attrs, row: lines[i]})));
+  };
+  const rowUntidy = node => {
+    const pics = []; node.forEach(p => pics.push(p));
+    if (tidyPics(pics).some((p, i) => p !== pics[i])) return true;
+    return !pics.some(p => rowOf(p) !== null) && node.attrs.tile != null;
+  };
   const rowsPlugin = new pm.Plugin({
     appendTransaction(trs, old, st) {
       if (!trs.some(tr => tr.docChanged)) return null;
       const bad = [];
-      st.doc.descendants((node, pos) => { if (node.type === N.photo_row) { if (node.childCount < 2 || node.childCount > PHOTO_ROW_MAX) bad.push({node, pos}); return false; } return true; });
+      st.doc.descendants((node, pos, parent) => {
+        if (node.type === N.photo_row) {
+          if (node.childCount < 2 || node.childCount > PHOTO_ROW_MAX) bad.push({node, pos, split: true});
+          else if (rowUntidy(node)) bad.push({node, pos});
+          return false;
+        }
+        if (node.type === N.image && node.attrs.row != null && parent?.type !== N.photo_row) bad.push({node, pos, solo: true});
+        return true;
+      });
       if (!bad.length) return null;
       const tr = st.tr;
-      for (const {node, pos} of bad.reverse()) {
+      for (const {node, pos, split, solo} of bad.reverse()) {
+        if (solo) { tr.setNodeAttribute(pos, 'row', null); continue; }
+        if (!split) {
+          const pics = []; node.forEach(p => pics.push(p));
+          const fixed = tidyPics(pics);
+          let off = pos + 1;
+          pics.forEach((p, i) => { if (fixed[i] !== p) tr.setNodeAttribute(off, 'row', fixed[i].attrs.row); off += p.nodeSize; });
+          if (!fixed.some(p => rowOf(p) !== null) && node.attrs.tile != null) tr.setNodeAttribute(pos, 'tile', null);
+          continue;
+        }
         const pics = []; node.forEach(p => pics.push(p));
         const parts = [];
-        for (let i = 0; i < pics.length; i += PHOTO_ROW_MAX) { const part = pics.slice(i, i + PHOTO_ROW_MAX); parts.push(part.length === 1 ? part[0] : N.photo_row.create(null, part)); }
+        for (let i = 0; i < pics.length; i += PHOTO_ROW_MAX) {
+          const part = tidyPics(pics.slice(i, i + PHOTO_ROW_MAX));
+          if (part.length === 1) parts.push(part[0].attrs.row == null ? part[0] : part[0].type.create({...part[0].attrs, row: null}));
+          else parts.push(N.photo_row.create(part.some(p => rowOf(p) !== null) && node.attrs.tile ? {tile: node.attrs.tile} : null, part));
+        }
         tr.replaceWith(pos, pos + node.nodeSize, parts);
       }
       return tr;
@@ -938,7 +974,7 @@ export async function createDocEditor({host, value = null, onChange = null, labe
   let built = false;
   const view = new pm.EditorView(box, {
     state,
-    nodeViews: {image: (node, v, getPos) => photoView(node, getPos), file: node => fileView(node), toggle: (node, v, getPos) => toggleView(node, v, getPos)},
+    nodeViews: {image: (node, v, getPos) => photoView(node, getPos), photo_row: (node, v, getPos) => photoRowView(node, getPos), file: node => fileView(node), toggle: (node, v, getPos) => toggleView(node, v, getPos)},
     attributes: {class: 'ed-doc ed-input', role: 'textbox', 'aria-multiline': 'true', 'aria-label': label, spellcheck: 'false',
       ...(placeholder ? {'data-placeholder': placeholder} : {})},
     transformPastedHTML: html => cleanPastedHtml(html, outsidePaste?.text || ''),
@@ -1577,12 +1613,83 @@ export async function createDocEditor({host, value = null, onChange = null, labe
     });
     return handle;
   }
+  // 사진 묶음 위아래 붙임(S87-03): 줄 번호가 있는 묶음은 같은 크기 칸으로 줄지어 보이고(CSS .ed-stack), 4줄 넘으면 [+N장 펼치기]로 접고,
+  // 크기 손잡이(오른쪽 가장자리·오른쪽 아래 모서리, 손가락도)로 한 칸 크기를 끌어 바꾼다(저장 = photo_row.tile). 줄 번호 없는 옛 묶음은 틀 없이 그대로.
+  function photoRowView(node, getPos) {
+    const mk = (tag, cls) => { const e = document.createElement(tag); e.className = cls; return e; };
+    if (!isStackRow(node)) {
+      const d = mk('div', 'ed-photo-row');
+      return {dom: d, contentDOM: d, update: n => n.type === node.type && !isStackRow(n) && ((node = n), true)};
+    }
+    const outer = mk('div', 'ed-stack-wrap'), frame = mk('div', 'ed-stack-frame'), content = mk('div', 'ed-photo-row ed-stack');
+    const more = mk('button', 'ed-stack-more'); more.type = 'button'; more.contentEditable = 'false';
+    const grabs = [mk('span', 'ed-stack-grab ed-stack-grab-edge'), mk('span', 'ed-stack-grab ed-stack-grab-corner')];
+    for (const g of grabs) { g.contentEditable = 'false'; g.draggable = false; g.setAttribute('role', 'separator'); g.setAttribute('aria-label', '사진 묶음 크기 조절'); g.addEventListener('dragstart', e => e.preventDefault()); }
+    frame.append(content, ...grabs); outer.append(frame, more);
+    let open = false, hidden = 0;
+    const paint = () => {
+      const rows = stackRowsOf(node), lines = rows.length ? Math.max(...rows) + 1 : 0, counts = [];
+      for (const r of rows) counts[r] = (counts[r] || 0) + 1;
+      content.style.setProperty('--ed-cols', String(Math.max(1, ...counts.filter(Boolean))));
+      if (node.attrs.tile) content.style.setProperty('--ed-tile', node.attrs.tile + 'px'); else content.style.removeProperty('--ed-tile');
+      hidden = rows.filter(r => r >= PHOTO_STACK_LINES).length;
+      const fold = lines > PHOTO_STACK_LINES;
+      more.hidden = !fold;
+      content.classList.toggle('is-folded', fold && !open);
+      more.textContent = open ? '접기' : `+${hidden}장 펼치기`;
+      more.setAttribute('aria-expanded', open ? 'true' : 'false');
+    };
+    more.addEventListener('mousedown', e => e.preventDefault());
+    more.addEventListener('click', e => { e.preventDefault(); e.stopPropagation(); open = !open; paint(); });
+    // 크기 끌기: 가로로 움직인 만큼을 칸 수로 나눈 값이 한 칸 폭의 변화다(칸은 4:3 같은 크기). 한계 = 최소 PHOTO_TILE_MIN ~ 최대 PHOTO_TILE_MAX와 글자 폭.
+    for (const g of grabs) g.addEventListener('pointerdown', down => {
+      if (down.button > 0 || !down.isPrimary || typeof getPos !== 'function') return;
+      down.preventDefault(); down.stopPropagation();
+      const first = content.querySelector(':scope > .ed-photo:not(.ed-over)');
+      const startTile = Math.round(first?.getBoundingClientRect().width || 0) || node.attrs.tile || 240;
+      const cols = Math.max(1, +content.style.getPropertyValue('--ed-cols') || 1), startX = down.clientX, id = down.pointerId;
+      const room = Math.floor(outer.clientWidth || (outer.parentElement?.clientWidth ?? 0)), roomTile = room > 0 ? Math.floor((room - 4 * (cols - 1)) / cols) : PHOTO_TILE_MAX;
+      const max = Math.max(PHOTO_TILE_MIN, Math.min(PHOTO_TILE_MAX, roomTile)), before = node.attrs.tile;
+      let tile = Math.max(PHOTO_TILE_MIN, Math.min(max, startTile));
+      try { g.setPointerCapture(id); } catch (_) { /* 잡지 못해도 끌기는 된다 */ }
+      frame.classList.add('is-resizing');
+      const set = t => { tile = Math.round(Math.max(PHOTO_TILE_MIN, Math.min(max, t))); content.style.setProperty('--ed-tile', tile + 'px'); };
+      const move = e => { if (e.pointerId === id) set(startTile + (e.clientX - startX) / cols); };
+      const done = commit => {
+        document.removeEventListener('pointermove', move); document.removeEventListener('pointerup', up); document.removeEventListener('pointercancel', cancel);
+        g.removeEventListener('lostpointercapture', cancel); document.removeEventListener('keydown', key, true);
+        try { g.releasePointerCapture(id); } catch (_) { /* 이미 놓았다 */ }
+        frame.classList.remove('is-resizing');
+        const pos = getPos();
+        if (commit && typeof pos === 'number' && tile !== before) { view.dispatch(pm.closeHistory(view.state.tr.setNodeAttribute(pos, 'tile', tile))); say('사진 묶음 크기를 바꿨어요.'); }
+        else paint();
+      };
+      const up = e => { if (e.pointerId === id) done(true); }, cancel = () => done(false);
+      const key = e => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); done(false); } };
+      document.addEventListener('pointermove', move); document.addEventListener('pointerup', up); document.addEventListener('pointercancel', cancel);
+      g.addEventListener('lostpointercapture', cancel); document.addEventListener('keydown', key, true);
+    });
+    paint();
+    return {
+      dom: outer, contentDOM: content,
+      update(n) { if (n.type !== node.type || !isStackRow(n)) return false; node = n; paint(); return true; },
+      stopEvent: e => frame.contains(e.target) && grabs.includes(e.target) || more.contains(e.target),
+      ignoreMutation: m => (m.type === 'selection' ? false : !content.contains(m.target) || (m.target === content && m.type === 'attributes')),
+    };
+  }
   function photoView(node, getPos) {
     const dom = document.createElement('figure');
     dom.contentEditable = 'false';
     // 사진 정렬: 값 없음은 옛 사진과 같은 가운데.
     const applyAlign = () => { dom.classList.remove('ed-left', 'ed-center', 'ed-right'); dom.classList.add('ed-' + (node.attrs.align === 'left' || node.attrs.align === 'right' ? node.attrs.align : 'center')); };
+    // 위아래 붙임(S87-03): 묶음 안 몇째 줄인지(grid-row), 접힌 줄(.ed-over)은 묶음이 접혀 있을 때만 숨는다(CSS).
+    const applyRow = () => {
+      const r = node.attrs.row;
+      if (typeof r === 'number') { dom.style.gridRow = String(r + 1); dom.classList.toggle('ed-over', r >= PHOTO_STACK_LINES); }
+      else { dom.style.removeProperty('grid-row'); dom.classList.remove('ed-over'); }
+    };
     const applyWidth = () => {
+      applyRow();
       dom.classList.remove('ed-wrap-left', 'ed-wrap-right');
       if (node.attrs.wrap) { dom.style.removeProperty('width'); dom.classList.remove('ed-photo-sized'); dom.classList.add('ed-wrap-' + node.attrs.wrap); }
       else if (node.attrs.width) { dom.style.width = node.attrs.width + 'px'; dom.classList.add('ed-photo-sized'); }
@@ -1958,9 +2065,14 @@ export async function createDocEditor({host, value = null, onChange = null, labe
   // Puts photo (a node) beside the photo or row at target ({node, pos}), on its left (side -1) or right (+1). Returns the tr.
   function joinInto(tr, target, photo, side, before = null) {
     if (target.node.type === N.image) {
-      const pair = side < 0 ? [photo, target.node] : [target.node, photo];
+      const bare = photo.attrs.row == null ? photo : photo.type.create({...photo.attrs, row: null});
+      const pair = side < 0 ? [bare, target.node] : [target.node, bare];
       return tr.replaceWith(target.pos, target.pos + target.node.nodeSize, N.photo_row.create(null, pair));
     }
+    // 위아래로 붙인 묶음에 옆으로 끼우면 옆 사진과 같은 줄에 들어간다(줄 번호를 이어 받는다). 한 줄 묶음엔 줄 번호가 없다.
+    const ref = before !== null ? target.node.child(before) : side < 0 ? target.node.firstChild : target.node.lastChild;
+    const want = ref && typeof ref.attrs.row === 'number' ? ref.attrs.row : null;
+    if (photo.attrs.row !== want) photo = photo.type.create({...photo.attrs, row: want});
     // A row: at its start or end, or next to one photo in it (before: that photo's index).
     const at = before !== null ? target.pos + 1 + offsetOf(target.node, before + (side > 0 ? 1 : 0)) : side < 0 ? target.pos + 1 : target.pos + target.node.nodeSize - 1;
     return tr.insert(at, photo);
@@ -2052,9 +2164,10 @@ export async function createDocEditor({host, value = null, onChange = null, labe
       say('사진을 따로 놓았어요.');
       return true;
     }
-    const {pos, side} = dest.join, target = st.doc.nodeAt(pos);
+    const {pos, side, vert} = dest.join, target = st.doc.nodeAt(pos);
     if (!target || target.type !== N.image || pos === srcPos) return false;
     if (rowFull(pos, srcPos)) { showNote(`한 줄에는 사진 ${PHOTO_ROW_MAX}장까지 놓을 수 있어요.`); return true; }
+    if (vert) return stackPhoto(st, srcPos, src, pos, vert);
     const $t = st.doc.resolve(pos), inRow = $t.parent.type === N.photo_row;
     const tr = st.tr.delete(srcPos, srcEnd), mapped = tr.mapping.map(pos);
     let rowPos, srcIndex;
@@ -2069,13 +2182,47 @@ export async function createDocEditor({host, value = null, onChange = null, labe
     const rn = tr.doc.nodeAt(rowPos);
     if (rn && rn.type === N.photo_row) {
       const ws = []; rn.forEach(q => ws.push(q.attrs.width || 0));
-      const fit = fitRowWidths(ws, rowRoom(), 4);
+      const fit = isStackRow(rn) ? ws : fitRowWidths(ws, rowRoom(), 4); // 위아래 묶음은 칸 크기가 정한다(사진 폭은 쓰지 않는다)
       let off = rowPos + 1;
       rn.forEach((q, _o, i) => { if (fit[i] !== ws[i]) tr.setNodeAttribute(off, 'width', fit[i]); off += q.nodeSize; });
       try { tr.setSelection(pm.NodeSelection.create(tr.doc, rowPos + 1 + offsetOf(rn, srcIndex))); } catch { /* keep the cursor */ }
     }
     view.dispatch(pm.closeHistory(tr).scrollIntoView());
     say('사진을 나란히 놓았어요.');
+    return true;
+  }
+  // 위아래 붙임(S87-03): 사진(srcPos)을 pos의 사진 위(vert -1)·아래(+1)에 붙인다 — 그 사진이 있는 줄 바로 위·아래에 새 줄 하나가 생긴다.
+  // 홀로 있던 사진·한 줄 묶음은 위아래 묶음이 되고(줄 번호가 생김), 한 번에 ↶ 한 번.
+  function stackPhoto(st, srcPos, src, pos, vert) {
+    const target = st.doc.nodeAt(pos), $t = st.doc.resolve(pos);
+    const tr = st.tr.delete(srcPos, srcPos + src.nodeSize), mapped = tr.mapping.map(pos);
+    let selAt;
+    if ($t.parent.type !== N.photo_row) {
+      const row = n => (r => n.type.create({...n.attrs, row: r}));
+      const pair = vert < 0 ? [row(src)(0), row(target)(1)] : [row(target)(0), row(src)(1)];
+      tr.replaceWith(mapped, mapped + target.nodeSize, N.photo_row.create(null, pair));
+      selAt = mapped + 1 + (vert < 0 ? 0 : pair[0].nodeSize);
+    } else {
+      const $r = tr.doc.resolve(mapped), group = $r.parent, start = $r.before(), ti = $r.index();
+      const rows = stackRowsOf(group), lineOf = i => (rows[i] === null ? 0 : rows[i]), line = lineOf(ti);
+      let at = vert < 0 ? 0 : group.childCount;
+      for (let i = 0; i < group.childCount; i++) {
+        if (vert < 0 && lineOf(i) === line) { at = i; break; }
+        if (vert > 0 && lineOf(i) === line) at = i + 1;
+      }
+      const ins = start + 1 + offsetOf(group, at), srcRow = vert > 0 ? line + 1 : line;
+      tr.insert(ins, src.type.create({...src.attrs, row: srcRow}));
+      let off = start + 1;
+      group.forEach((q, _o, i) => {
+        const l = lineOf(i), want = (vert > 0 ? l > line : l >= line) ? l + 1 : l;
+        if (q.attrs.row !== want) tr.setNodeAttribute(off + (i >= at ? src.nodeSize : 0), 'row', want);
+        off += q.nodeSize;
+      });
+      selAt = ins;
+    }
+    try { tr.setSelection(pm.NodeSelection.create(tr.doc, selAt)); } catch { /* keep the cursor */ }
+    view.dispatch(pm.closeHistory(tr).scrollIntoView());
+    say('사진을 위아래로 붙였어요.');
     return true;
   }
   // A photo of this text dropped on another photo (the browser's own drag): beside it, on the half it was dropped on. Anything else drops as before.
