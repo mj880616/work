@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { openHome } from './helpers/home-entry.mjs';
+import { closeNote } from './helpers/note-close.mjs';
 import { basketKindButton, openKindMenu } from './helpers/basket-kind.mjs';
 // S86-03 NOTE-첨부접기(명진 12/06): 노트 첨부 목록은 머리 한 줄 '첨부 N개'(꺾쇠) 아래에 두고, 노트를 열 때마다 접혀 있다.
 // 누르면 펼침·다시 누르면 접힘(button + aria-expanded), 접혀도 개수는 보임, 첨부 0개 노트엔 머리도 목록도 없다.
@@ -35,7 +36,10 @@ async function fixture(page, width) {
   return {errors};
 }
 const detail = page => page.locator('[data-note-detail]');
-const openNote = async (page, id) => { await page.locator(`[data-note-row="${id}"]`).click(); await expect(detail(page)).toBeVisible(); return detail(page); };
+const openNote = async (page, id) => {
+  if (await detail(page).isVisible()) await closeNote(page);
+  await expect(page.locator(`[data-note-row="${id}"]`)).toBeVisible();
+  await page.locator(`[data-note-row="${id}"]`).click(); await expect(detail(page)).toBeVisible(); return detail(page); };
 
 for (const width of [412, 1280]) {
   test(`첨부 N개 노트는 접힌 채 열리고, 머리 줄을 누르면 펼치고 다시 누르면 접는다 (${width})`, async ({page}) => {
