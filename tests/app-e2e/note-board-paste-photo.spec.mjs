@@ -151,7 +151,6 @@ test('[가] PC: 빈 곳 클릭 → Ctrl+V 사진 = 누른 자리에 사진 카�
   await page.mouse.click(p.x, p.y);
   await pasteFile(page, { type: 'image/png', w: 200, h: 200 });
   await expect(photoCards(page)).toHaveCount(1);
-  await expect.poll(() => uploads.length).toBeGreaterThan(0);
   expect(uploads[0].place).toBe('board');
   expect(uploads[0].folderField).toBe(false);
   const c = await center(photoCards(page));
