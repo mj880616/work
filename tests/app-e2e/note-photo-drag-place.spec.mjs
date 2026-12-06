@@ -92,39 +92,6 @@ for (const [name, viewport, grip] of [['폰 412', {width: 412, height: 800}, fal
   });
 }
 
-test.describe('폰 412 사진 격자 줄 사이', () => {
-  test.use({viewport: {width: 412, height: 800}, hasTouch: true, isMobile: true});
-
-  test('두 줄로 접힌 격자에서 둘째 줄 사진 위·첫 줄 사진 아래에 놓으면 줄 사이로 들어간다', async ({page}) => {
-    await open(page, GRID);
-    const b1 = await photo(page, 0).boundingBox(), b3 = await photo(page, 2).boundingBox();
-    expect(b3.y).toBeGreaterThan(b1.y + b1.height / 2); // 정말 두 줄로 접혔다
-    expect(await touchDrag(page, 4, await half(page, 2, -1))).toEqual({vertical: false});
-    await expect.poll(() => kinds(page)).toEqual(['윗글', '[p1,p2]', 'p5', '[p3,p4]', '아랫글']);
-    await page.keyboard.press('Control+z');
-    await expect.poll(() => kinds(page)).toEqual(['윗글', '[p1,p2,p3,p4]', 'p5', '아랫글']);
-  });
-
-  test('첫 줄 사진 아래 반쪽도 같은 줄 사이', async ({page}) => {
-    await open(page, GRID);
-    await touchDrag(page, 4, await half(page, 0, 1));
-    await expect.poll(() => kinds(page)).toEqual(['윗글', '[p1,p2]', 'p5', '[p3,p4]', '아랫글']);
-  });
-
-  test('격자 안 사진을 다른 줄 사이로 옮겨도 남은 사진이 한 장이면 한 장 사진이 된다', async ({page}) => {
-    await open(page, doc(para('윗글'), {type: 'photo_row', content: [img(1), img(2), img(3)]}, para('아랫글')));
-    // 3장: 첫 줄 p1,p2 / 둘째 줄 p3. p3을 첫 줄 아래 반쪽 = 줄 사이로 → 자기 자리라 [p1,p2],p3
-    await touchDrag(page, 2, await half(page, 0, 1));
-    await expect.poll(() => kinds(page)).toEqual(['윗글', '[p1,p2]', 'p3', '아랫글']);
-  });
-
-  test('격자 안 사진의 옆 가장자리에는 그대로 나란히 들어간다', async ({page}) => {
-    await open(page, doc(para('윗글'), {type: 'photo_row', content: [img(1), img(2), img(3)]}, img(5), para('아랫글')));
-    await touchDrag(page, 3, await edge(page, 2, -1));
-    await expect.poll(async () => (await kinds(page))[1]).toBe('[p1,p2,p5,p3]');
-  });
-});
-
 test.describe('PC 1280 마우스 끌기는 한 줄이라 줄 사이로 갈라지지 않는다', () => {
   test.use({viewport: {width: 1280, height: 800}});
   test('격자 사진 가운데 아래 반쪽 = 묶음 아래 줄', async ({page}) => {

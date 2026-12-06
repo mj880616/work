@@ -55,14 +55,25 @@
 .ed-doc .ed-link{color:var(--kptu-link);text-decoration:underline}
 .ed-doc .ed-photo{display:flex;flex-direction:column;align-items:center;gap:4px;margin:.6em auto .9em;padding:18px 12px;max-width:420px;border:1px dashed var(--kptu-border-strong);border-radius:var(--ds-radius-control,8px);background:var(--kptu-surface-subtle);color:var(--kptu-muted);text-align:center}
 .ed-doc .ed-photo-mark{font-size:var(--ds-text-meta,12px);font-weight:var(--ds-weight-medium,600)}
-.ed-doc .ed-photo-cap{font-size:var(--ds-text-meta,12px)}
+.ed-doc .ed-photo-cap{max-width:100%;font-size:var(--ds-text-meta,12px);color:var(--kptu-muted);text-align:center;line-height:1.4;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;overflow:hidden;overflow-wrap:anywhere}
+.ed-input .ed-photo.ProseMirror-selectednode>.ed-photo-cap{-webkit-line-clamp:unset;line-clamp:unset}
+/* S86-11 사진 설명 입력: 고른 사진에만 [+ 설명 추가]가 보인다(비면 읽기 화면엔 아무것도 없음). */
+.ed-input .ed-photo-cap-add{display:none;min-height:var(--ds-compact-height-sm);padding:0 var(--ds-chip-row-pad-x);border:0;background:none;color:var(--kptu-muted);font-size:var(--ds-text-meta,12px);cursor:pointer}
+.ed-input .ed-photo.ProseMirror-selectednode>.ed-photo-cap-add{display:block}
+.ed-input .ed-photo-cap-input{box-sizing:border-box;width:100%;min-height:var(--ds-compact-height-sm);padding:0 var(--ds-chip-row-pad-x);border:var(--ds-line-width,1px) solid var(--kptu-border-strong);border-radius:var(--ds-radius-control,8px);background:var(--kptu-surface);color:var(--kptu-ink);font-size:var(--ds-text-meta,12px);text-align:center}
+/* S86-11 사진 옆에 글: 한 장이 왼쪽·오른쪽에 붙고 글이 그 옆으로 흐른다(긴 글은 사진 아래로 이어짐). 폭은 칸이 정해 사진마다 같다(폰 약 38%). */
+.ed-doc .ed-photo.ed-wrap-left,.ed-doc .ed-photo.ed-wrap-right{width:38%;max-width:360px;margin-top:.2em;margin-bottom:.4em}
+.ed-doc .ed-photo.ed-wrap-left{float:left;margin-left:0;margin-right:.8em}
+.ed-doc .ed-photo.ed-wrap-right{float:right;margin-right:0;margin-left:.8em}
+.ed-doc .ed-photo.ed-wrap-left:not(.is-place) .ed-photo-img,.ed-doc .ed-photo.ed-wrap-right:not(.is-place) .ed-photo-img{width:100%;aspect-ratio:4/3;object-fit:cover}
+.ed-doc>.ed-file,.ed-doc>.ed-hr,.ed-doc>.ed-code,.ed-doc>table,.ed-doc>.ed-table-wrap,.ed-doc>.tableWrapper,.ed-doc>.ed-photo:not(.ed-wrap-left):not(.ed-wrap-right){clear:both}
 .ed-doc .ed-photo:not(.is-place){gap:4px;padding:0;max-width:100%;border:0;background:none}
 .ed-doc .ed-photo-img{display:block;max-width:100%;height:auto;border-radius:var(--ds-radius-control,8px)}
 .ed-doc .ed-photo{position:relative}
 .ed-doc .ed-photo-wait .ed-photo-img{opacity:.85}
 .ed-doc .ed-photo-retry{position:absolute;left:6px;bottom:6px;min-height:var(--ds-compact-height-sm);padding:0 var(--ds-chip-row-pad-x);border:1px solid var(--kptu-line,currentColor);border-radius:var(--ds-chip-radius);background:var(--kptu-surface);color:var(--kptu-ink);font-size:var(--ds-compact-text);cursor:pointer}
 .ed-doc .ed-photo[data-ed-zoom]{cursor:zoom-in;touch-action:pan-x pan-y}
-.ed-doc .ed-photo:not(.is-place):not(.ed-photo-sized){width:fit-content}
+.ed-doc .ed-photo:not(.is-place):not(.ed-photo-sized):not(.ed-wrap-left):not(.ed-wrap-right){width:fit-content}
 .ed-doc .ed-photo-sized{max-width:100%;box-sizing:border-box}
 .ed-doc .ed-photo-sized:not(.is-place) .ed-photo-img{width:100%}
 /* 사진 정렬: 값 없음·가운데는 가운데(옛 사진 그대로), 왼쪽·오른쪽은 칸 가장자리. 나란히 줄 안은 아래 줄 규칙이 margin:0으로 덮는다. */
@@ -242,12 +253,13 @@
 .ed-group-menu .ed-gap{margin-left:0}
 .ed-bar .ed-group-menu button{justify-content:flex-start}
 .ed-bar .ed-group-menu button[aria-pressed="true"]::before{content:"✓";color:var(--kptu-primary-ink);margin-right:2px}
-/* S48-21 사진 나란히: 한 줄 사진은 같은 높이(4:3로 맞춰 자름)·4px 간격. 폰(480px 이하)은 한 줄에 두 장씩 내려간다. */
-.ed-doc .ed-photo-row{display:flex;gap:4px;margin:.6em 0 .9em;align-items:flex-start}
-.ed-doc .ed-photo-row>.ed-photo{flex:1 1 0;min-width:0;max-width:none;margin:0}
+/* S48-21 사진 나란히: 한 줄 사진은 같은 높이(4:3로 맞춰 자름)·4px 간격. S86-11: 장 수 제한 없음 — 한 장의 가로 바탕(--ed-tile)보다
+   좁아지지 않고, 화면 폭을 넘으면 좌우로 민다(폰은 두 장 + 다음 사진 일부가 보인다). */
+.ed-doc .ed-photo-row{--ed-tile:160px;display:flex;gap:4px;margin:.6em 0 .9em;align-items:flex-start;overflow-x:auto;overscroll-behavior-x:contain;scroll-snap-type:x proximity;clear:both}
+.ed-doc .ed-photo-row>.ed-photo{flex:1 0 var(--ed-tile);min-width:0;max-width:none;margin:0;scroll-snap-align:start}
 .ed-doc .ed-photo-row>.ed-photo.is-place{align-self:stretch;padding:12px 6px}
 .ed-doc .ed-photo-row>.ed-photo:not(.is-place) .ed-photo-img{width:100%;aspect-ratio:4/3;object-fit:cover}
-@media(max-width:480px){.ed-doc .ed-photo-row{flex-wrap:wrap}.ed-doc .ed-photo-row>.ed-photo{flex:0 0 calc(50% - 2px)}}
+@media(max-width:480px){.ed-doc .ed-photo-row{--ed-tile:42%}}
 .ed-doc .ed-photo-row>.ed-photo.ed-photo-sized{flex:0 1 auto;max-width:100%}
 .ed-input .ed-photo-row>.ed-photo{cursor:grab}
 /* S48-21 [파일]: 본문 안 작은 파일 칸(이름 · 크기). 읽기 화면은 누르면 Drive에서 열기·내려받기. */

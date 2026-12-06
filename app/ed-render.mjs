@@ -31,6 +31,7 @@ function withPhotoAlign(node, attrs) {
 }
 // 그림 가로 크기(width, px): 글 폭을 넘지 않게 CSS max-width:100%가 막는다. 값 모양은 cleanDoc(ed-schema)가 이미 정수·범위로 걸렀다.
 function withWidth(fig, attrs) {
+  if (attrs && (attrs.wrap === 'left' || attrs.wrap === 'right')) { fig.classList.add('ed-wrap-' + attrs.wrap); return fig; }
   if (attrs && typeof attrs.width === 'number' && attrs.width > 0) { fig.classList.add('ed-photo-sized'); fig.style.width = attrs.width + 'px'; }
   return fig;
 }
@@ -134,6 +135,7 @@ function block(n) {
       // ED③ 노트: a note photo (drive:<file id>) is drawn as a place here; the owner-only note screen fills it from the note's own
       // attachments (basket-notes.js). The id is not an address, and Web1 never has such photos.
       if (typeof a.src === 'string' && a.src.indexOf('drive:') === 0) fig.setAttribute('data-ed-drive', a.src.slice(6));
+      if (a.alt) fig.setAttribute('data-alt', a.alt);
       fig.setAttribute('role', 'img');
       fig.setAttribute('aria-label', a.alt ? '사진: ' + a.alt : '사진');
       fig.appendChild(make('span', 'ed-photo-mark', '사진'));
