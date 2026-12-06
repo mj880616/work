@@ -44,7 +44,7 @@ test("달력에 이어진 D-day 칩은 그 일정 수정 창, 이어지지 않�
   await page.setViewportSize({ width: 412, height: 900 });
   await openHome(page, { beforeLoad: () => calendarRoutes(page, { milestone: { id: "ms", project_id: "child", title: "민자철도 간담회", start_at: "2026-10-07", status: "planned", google_calendar_id: "c", google_event_id: "t1" } }) });
   const chip = schedule(page).locator("[data-journal-dday] .journal-dday-chip");
-  await expect(chip).toHaveText("D-1 민자철도 간담회");
+  await expect(chip).toHaveText("D-1 " + EVENTS.find((e) => e.id === "t1").title); // S86-06: 사본 제목이 아니라 이어진 일정의 지금 제목
   await expect(chip).toHaveClass(/is-soon/);
   await expect(chip).toHaveAttribute("data-google-event", "t1");
   expect(await chip.evaluate(el => parseFloat(getComputedStyle(el, "::after").height))).toBe(44);

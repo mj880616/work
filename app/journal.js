@@ -552,6 +552,12 @@ function ddayLine() {
 const currentCard = () => dayCard(materials, selected, {kinds, tree:materials.catalog?.status === 'ok' ? materials.catalog.items : null});
 // BIZ-보고할일정 PR B: 표시(✓·□)가 바뀌면 그날 일정 칸만 그 칸의 주인(renderSchedule)이 다시 그린다(그릴 표시가 없으면 알림이 오지 않는다).
 window.addEventListener(REPORT_MARKS_CHANGED, () => { if (materials.events?.status === 'ok' && $('[data-journal-schedule]')) renderSchedule(currentCard()); });
+// CAL-일정사본맞추기(S86-06): 일정을 어디서 고치든(홈에서 연 일정 창·달력 끌기·사업영역 창) 지우든, 홈의 그날 일정·'다가오는 일'·주간 일정이
+// 같은 신호(kptu:calendar-changed) 하나로 다시 읽는다 — 화면마다 따로 들고 있는 사본을 두지 않는다. 읽는 동안 옛 줄은 그대로(quiet).
+window.addEventListener('kptu:calendar-changed', () => {
+  if (!$('[data-journal-schedule]')) return;
+  for (const key of ['events', 'upcoming', 'milestones']) if (materials[key]?.status === 'ok') void loadGroup(key, undefined, undefined, true);
+});
 function renderDay() {
   opens = new Map(); openSeq = 0;
   const card = currentCard();
