@@ -230,13 +230,17 @@ export async function mountEditField(host, note, {photos = null, files = null, l
   if (first) void first.then(() => { const now = JSON.stringify(editor.getValue()); if (bare(now) === bare(base)) base = now; });
   return {
     editor,
-    getValue: () => editor.getValue(),
+    getValue: opts => editor.getValue(opts),
     isChanged: () => JSON.stringify(editor.getValue()) !== base,
     setValue(value) { editor.setValue(value); },
     markSaved() { base = JSON.stringify(editor.getValue()); },
     focus: () => editor.focus(),
     photosGoing: () => !!editor.photosGoing?.(),
     photosSettled: () => editor.photosSettled?.() || Promise.resolve(),
+    pendingCount: () => editor.pendingCount?.() || 0,
+    takePending: () => editor.takePending?.() || [],
+    holdBack: () => editor.holdBack?.(),
+    releaseHold: () => editor.releaseHold?.(),
     destroy: () => { dropBox(); editor.destroy(); },
   };
 }

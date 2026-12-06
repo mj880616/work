@@ -136,7 +136,7 @@ function buildSchema(pm) {
       // Our own photo (a place until ②). Pasted <img> never becomes one: transformPastedHTML turns it into letters first.
       // S48-21: a photo drags (to set it beside another photo: handleDrop).
       image: {group: 'block', atom: true, selectable: true, draggable: true,
-        attrs: {src: {default: null}, alt: {default: ''}, align: {default: null}, width: {default: null}, wrap: {default: null}, row: {default: null}},
+        attrs: {src: {default: null}, alt: {default: ''}, align: {default: null}, width: {default: null}, wrap: {default: null}, row: {default: null}, wait: {default: null}},
         parseDOM: [{tag: 'figure.ed-photo', getAttrs: el => ({src: null, alt: el.getAttribute('data-alt') || ''})}],
         toDOM: n => ['figure', {class: 'ed-photo is-place ed-center', 'data-alt': n.attrs.alt, contenteditable: 'false'},
           ['span', {class: 'ed-photo-mark'}, '사진 자리'], ['figcaption', {class: 'ed-photo-cap'}, n.attrs.alt || '사진은 다음 단계부터 넣을 수 있어요']]},
@@ -1677,6 +1677,41 @@ export async function createDocEditor({host, value = null, onChange = null, labe
       ignoreMutation: m => (m.type === 'selection' ? false : !content.contains(m.target) || (m.target === content && m.type === 'attributes')),
     };
   }
+  // 올리는 중 자리(S87-05): [저장]으로 편집창이 닫힌 뒤에도 뒤에서 올라가는 사진. 열어 둔 노트 읽기 화면은 '올리는 중'(노트 화면이 그리고), 고치기에서는
+  // 올리는 중인 자리는 건드릴 수 없고(노트 화면이 그 동안 고치기를 막는다), 올리지 못했거나 끊긴(새로 고침·창 닫기) 자리는 [다시 올리기]·[이 사진만 지우기].
+  const findWait = token => { let at = -1; view.state.doc.descendants((n, pos) => { if (at < 0 && n.type === N.image && n.attrs.wait === token && !n.attrs.src) at = pos; return at < 0; }); return at; };
+  function fillWait(token, file) {
+    if (view.isDestroyed) return;
+    const at = findWait(token); if (at < 0) return;
+    let next; try { next = makeItem(file, {n: 0}); } catch { showNote('선택한 사진을 열지 못했어요. 다른 사진을 선택해 주세요.'); return; }
+    localPhotos.set(next.local, next);
+    const node = view.state.doc.nodeAt(at);
+    view.dispatch(view.state.tr.setNodeMarkup(at, undefined, {...node.attrs, src: next.local, wait: null}).setMeta('addToHistory', false));
+    photos.dropWait?.(token);
+    void sendLocal(next);
+  }
+  function removeWait(token) {
+    if (view.isDestroyed) return;
+    const at = findWait(token); if (at < 0) return;
+    view.dispatch(view.state.tr.delete(at, at + view.state.doc.nodeAt(at).nodeSize).setMeta('addToHistory', false));
+    photos.dropWait?.(token);
+  }
+  function waitView(node, place, dom) {
+    const token = node.attrs.wait, going = photos.waiting?.(token) === 'going';
+    place(going ? '사진 올리는 중…' : '올리지 못한 사진');
+    if (!going) {
+      const box = document.createElement('span'); box.className = 'ed-photo-fail'; box.setAttribute('role', 'group'); box.setAttribute('aria-label', '못 올린 사진');
+      const mk = (cls, text, aria, run) => {
+        const b = document.createElement('button'); b.type = 'button'; b.className = cls; b.textContent = text; b.setAttribute('aria-label', aria);
+        b.addEventListener('mousedown', e => e.preventDefault());
+        b.addEventListener('click', e => { e.preventDefault(); e.stopPropagation(); run(); });
+        return b;
+      };
+      box.append(mk('ed-photo-retry', '↻ 다시 업로드', '다른 사진을 선택해 다시 업로드', () => pickOne(file => fillWait(token, file))), mk('ed-photo-del', '이 사진만 삭제', '이 사진만 삭제', () => removeWait(token)));
+      dom.append(box);
+    }
+    return {dom, stopEvent: e => !!e.target.closest?.('.ed-photo-fail')};
+  }
   function photoView(node, getPos) {
     const dom = document.createElement('figure');
     dom.contentEditable = 'false';
@@ -1716,6 +1751,7 @@ export async function createDocEditor({host, value = null, onChange = null, labe
       applyWidth();
     };
     const shown = photos || pictures;
+    if (!src && node.attrs.wait && shown === photos && photos) return waitView(node, place, dom);
     if (!src || !shown) { place(src ? '사진' : '사진 자리'); return {dom}; }
     // PHOTO-넣기빠르게: a photo still on its way (or just up) shows this device's copy at once — nothing is fetched; a small bar on it while it goes up.
     // When it is up its src becomes drive:<id> in this same view (update below), so the picture neither blinks nor moves.
@@ -1732,13 +1768,19 @@ export async function createDocEditor({host, value = null, onChange = null, labe
       const paint = () => {
         paintUploadOverlay(dom, info.done || info.failed ? null : info.up);
         dom.classList.toggle('ed-photo-wait', !info.done && !info.failed);
-        const retry = dom.querySelector(':scope > .ed-photo-retry');
-        if (info.failed && !retry) {
-          const b = document.createElement('button'); b.type = 'button'; b.className = 'ed-photo-retry'; b.textContent = '↻ 다시 업로드'; b.setAttribute('aria-label', '이 사진 다시 업로드');
-          b.addEventListener('mousedown', e => e.preventDefault());
-          b.addEventListener('click', e => { e.preventDefault(); e.stopPropagation(); info.again?.(); });
-          dom.append(b);
-        } else if (!info.failed && retry) retry.remove();
+        const fail = dom.querySelector(':scope > .ed-photo-fail');
+        if (info.failed && !fail) {
+          const box = document.createElement('span'); box.className = 'ed-photo-fail'; box.setAttribute('role', 'group'); box.setAttribute('aria-label', '못 올린 사진');
+          const mk = (cls, text, aria, run) => {
+            const b = document.createElement('button'); b.type = 'button'; b.className = cls; b.textContent = text; b.setAttribute('aria-label', aria);
+            b.addEventListener('mousedown', e => e.preventDefault());
+            b.addEventListener('click', e => { e.preventDefault(); e.stopPropagation(); run(); });
+            return b;
+          };
+          box.append(mk('ed-photo-retry', '↻ 다시 업로드', info.unreadable ? '다른 사진을 선택해 다시 업로드' : '이 사진 다시 업로드', () => retryLocal(info)),
+            mk('ed-photo-del', '이 사진만 삭제', '이 사진만 삭제', () => dropLocal(info.local)));
+          dom.append(box);
+        } else if (!info.failed && fail) fail.remove();
       };
       info.paint = paint; paint();
       return {dom,
@@ -1752,7 +1794,7 @@ export async function createDocEditor({host, value = null, onChange = null, labe
           if (n.attrs.src !== node.attrs.src && (broken || !(info.done && typeof n.attrs.src === 'string' && n.attrs.src.indexOf('blob:') !== 0))) return false;
           node = n; applyWidth(); applyAlign(); applyCap(); return true;
         },
-        stopEvent: e => handle.contains(e.target) || !!e.target.closest?.('.ed-photo-retry, .up-x, .ed-photo-cap-add, .ed-photo-cap-input')};
+        stopEvent: e => handle.contains(e.target) || !!e.target.closest?.('.ed-photo-fail, .ed-photo-retry, .up-x, .ed-photo-cap-add, .ed-photo-cap-input')};
     }
     // 공용 img-slot.js(PHOTO-못받은사진): 받는 동안 글자 없는 연한 회색 칸, 못 받으면 작은 ↻(누르면 그 사진만 다시).
     let gone = false;
@@ -1902,19 +1944,36 @@ export async function createDocEditor({host, value = null, onChange = null, labe
     const at = findLocal(local); if (at < 0) return;
     view.dispatch(view.state.tr.delete(at, at + view.state.doc.nodeAt(at).nodeSize).setMeta('addToHistory', false));
   };
+  // 고른 사진은 고른 순간 메모리로 읽어 둔다(S87-05): 폰 앱의 사진은 시스템 선택기가 잠깐 빌려 준 손잡이일 뿐이라, 앞 사진을 올리는 동안 기다리다가 읽으면
+  // 손잡이가 끊겨 '파일을 읽지 못했어요'가 났다(runtime-client copyUploadFile). 한도(EAGER_BYTES) 안의 사진은 모두 바로 읽고, 못 읽은 사진은 그 자리에서 바로 실패로 보여 준다.
+  const EAGER_BYTES = 120 * 1048576, READ_FAIL = '파일을 읽지 못했어요. 다른 사진을 선택해 주세요.';
+  const holdBytes = async file => new File([await file.arrayBuffer()], file.name || 'photo', {type: file.type, lastModified: file.lastModified});
+  const newToken = () => { const a = new Uint8Array(10); (globalThis.crypto || {getRandomValues: x => x.map(() => Math.random() * 256)}).getRandomValues(a); return Array.from(a, b => (b % 36).toString(36)).join('') + Date.now().toString(36); };
+  const markUnreadable = info => {
+    if (info.unreadable) return;
+    info.unreadable = true; info.failed = true; info.again = null; info.paint();
+    if (view.isDestroyed) return;
+    upNote?.close(); upNote = announceDock({text: '사진을 읽지 못했어요', note: READ_FAIL, error: true, ms: 0});
+  };
   function sendLocal(info) {
     photoLeft++;
     const run = async () => {
       try {
+        if (info.hold) { try { info.file = await info.hold; } catch { markUnreadable(info); return; } finally { info.hold = null; } }
+        if (info.unreadable) return;
+        if (handedOver) { info.held = true; return; }
         if (!info.up) info.up = await shrinkTurn(() => (photos.prepare ? photos.prepare(info.file) : info.file)).catch(() => info.file);
         info.failed = false; info.paint();
         if (view.isDestroyed) return;
-        const made = await photos.add(info.up, {more: photoLeft > 1});
-        info.done = true; swapLocal(info.local, made.src); info.paint();
+        if (handedOver) { info.held = true; return; } // 줄이는 사이 [저장]이 넘겨 받기로 했으면 시작하지 않는다
+        info.flight = photos.add(info.up, {more: photoLeft > 1});
+        const made = await info.flight;
+        info.done = true; info.src = made.src; info.flight = null; swapLocal(info.local, made.src); info.paint();
       } catch (e) {
+        info.flight = null;
         if (view.isDestroyed || e?.code === 'session_changed') return;
         if (e?.code === 'upload_cancelled') { dropLocal(info.local); return; }
-        info.failed = true; info.again = () => { if (!info.failed || view.isDestroyed) return; info.failed = false; info.paint(); void sendLocal(info); }; info.paint();
+        info.failed = true; info.again = () => { if (!info.failed || info.unreadable || view.isDestroyed) return; info.failed = false; info.paint(); void sendLocal(info); }; info.paint();
         tellUpFailed(info.up, e, '사진', info.again);
       }
     };
@@ -1922,15 +1981,48 @@ export async function createDocEditor({host, value = null, onChange = null, labe
     photoTail = mine.then(() => {}, () => {});
     return mine;
   }
+  const makeItem = (file, used) => {
+    const it = {file, local: URL.createObjectURL(file), token: newToken(), up: null, failed: false, done: false, again: null, hold: null, flight: null, unreadable: false, paint() {}};
+    if (used.n + (file.size || 0) <= EAGER_BYTES) { used.n += file.size || 0; it.hold = holdBytes(file); it.hold.catch(() => markUnreadable(it)); }
+    return it;
+  };
+  // 실패한 사진 자리(S87-05): [다시 올리기] = 읽지 못한 사진은 다른 사진을 골라 이 자리에 올리고, 그 밖의 실패는 같은 사진을 다시 올린다. [이 사진만 지우기] = 이 한 장만 지운다.
+  function retryLocal(info) {
+    if (info.unreadable) { pickOne(file => replaceLocal(info, file)); return; }
+    info.again?.();
+  }
+  function replaceLocal(info, file) {
+    if (view.isDestroyed) return;
+    const at = findLocal(info.local); if (at < 0) return;
+    let next; try { next = makeItem(file, {n: 0}); } catch { showNote('선택한 사진을 열지 못했어요. 다른 사진을 선택해 주세요.'); return; }
+    localPhotos.delete(info.local); try { URL.revokeObjectURL(info.local); } catch { /* nothing to release */ }
+    localPhotos.set(next.local, next);
+    view.dispatch(view.state.tr.setNodeAttribute(at, 'src', next.local).setMeta('addToHistory', false));
+    void sendLocal(next);
+  }
+  const pickOne = take => {
+    const input = document.createElement('input');
+    input.type = 'file'; input.accept = 'image/*'; input.hidden = true;
+    input.addEventListener('change', async () => {
+      const chosen = [...input.files]; input.remove();
+      const {pictures} = chosen.length ? await splitPictures(chosen) : {pictures: []};
+      if (view.isDestroyed) return;
+      if (!pictures.length) { if (chosen.length) showNote('선택한 파일을 사진으로 알아보지 못했어요. JPEG·PNG 같은 사진을 선택해 주세요.'); return; }
+      take(pictures[0]);
+    }, {once: true});
+    input.addEventListener('cancel', () => input.remove(), {once: true});
+    root.append(input); input.click();
+  };
   async function photosInstant(pictures) {
-    const items = [];
-    for (const file of pictures) { try { items.push({file, local: URL.createObjectURL(file), up: null, failed: false, done: false, again: null, paint() {}}); } catch { /* the old way below */ } }
+    const items = [], used = {n: 0};
+    for (const file of pictures) { try { items.push(makeItem(file, used)); } catch { /* the old way below */ } }
     if (items.length < pictures.length) { for (const it of items) URL.revokeObjectURL(it.local); return false; }
     for (const it of items) localPhotos.set(it.local, it);
     const nodes = items.map(it => N.image.create({src: it.local, alt: ''}));
     if (nodes.length === 1) insertBlock(nodes[0]);
     else for (let i = 0; i < nodes.length; i += PHOTO_ROW_MAX) { const part = nodes.slice(i, i + PHOTO_ROW_MAX); insertBlock(part.length === 1 ? part[0] : N.photo_row.create(null, part)); }
-    // Shrinking starts for every photo at once (two at a time); sending is one after another, in the order they were picked.
+    // Shrinking starts for every photo at once (two at a time); sending is one after another, in the order they were picked
+    // (the server keeps a note's attachments one request at a time) — a photo that fails or cannot be read never holds the next one back.
     for (const it of items) void sendLocal(it);
     return true;
   }
@@ -1941,9 +2033,12 @@ export async function createDocEditor({host, value = null, onChange = null, labe
     // S52-05 A: several photos go in side by side without asking (no [나란히]/[한 장씩] question); one photo goes in on its own.
     const layout = pictures.length > 1 ? 'row' : 'single';
     const made = [];
-    let failed = null;
+    let failed = null, unread = 0;
+    // 고른 순간 메모리로 읽어 둔다(S87-05, 위 photosInstant와 같은 까닭): 앞 사진을 올리는 동안 기다린 사진의 손잡이가 끊겨 '파일을 읽지 못했어요'가 나지 않게.
+    const used = {n: 0}, held = pictures.map(file => { if (used.n + (file.size || 0) > EAGER_BYTES) return Promise.resolve(file); used.n += file.size || 0; const p = holdBytes(file); p.catch(() => {}); return p; });
     try {
-      for (const file of pictures) {
+      for (let at = 0; at < pictures.length; at++) {
+        let file; try { file = await held[at]; } catch { unread++; continue; } // 못 읽은 사진은 건너뛰고 다음 사진을 올린다(끝에 한 번 알린다)
         say(`사진 올리는 중… (${made.length + 1}/${pictures.length})`);
         uploadStarts(file, true);
         let src;
@@ -1961,6 +2056,7 @@ export async function createDocEditor({host, value = null, onChange = null, labe
     } catch (e) {
       say(''); tellUpFailed(failed, e, '사진', filesFrom);
     }
+    if (unread && !view.isDestroyed) { upNote?.close(); upNote = announceDock({text: `사진 ${unread}장을 읽지 못했어요`, note: READ_FAIL, error: true, ms: 0}); }
     // 나란히: the photos that went up, in rows of PHOTO_ROW_MAX (one left over is a photo of its own).
     if (layout === 'row' && made.length && !view.isDestroyed) {
       for (let i = 0; i < made.length; i += PHOTO_ROW_MAX) {
@@ -2804,16 +2900,39 @@ export async function createDocEditor({host, value = null, onChange = null, labe
     fmtPop?.update();
   }
 
-  // A photo still on its way (this device's copy) is not part of the saved text; the opener waits for photosSettled() before it saves.
-  const withoutLocal = node => {
+  // A photo still on its way (this device's copy) is not part of the saved text — unless the opener closes the edit at once and finishes the upload behind it
+  // (S87-05, getValue({waiting: true})): then each such photo is saved as a place with its own wait id (image.wait), and takePending() hands the photos over.
+  let waitSnapshot = new Map(); // 마지막으로 getValue({waiting: true})에 '올리는 중 자리'로 저장된 사진들(그 사이 다 올라간 사진도 놓치지 않게)
+  const withoutLocal = (node, waiting = false) => {
     if (!node || typeof node !== 'object') return node;
-    if (node.type === 'image' && node.attrs && typeof node.attrs.src === 'string' && node.attrs.src.indexOf('blob:') === 0) return null;
+    if (node.type === 'image' && node.attrs && typeof node.attrs.src === 'string' && node.attrs.src.indexOf('blob:') === 0) {
+      const info = localPhotos.get(node.attrs.src);
+      if (!waiting || !info || info.unreadable || info.done) return null;
+      waitSnapshot.set(info.token, info);
+      return {...node, attrs: {...node.attrs, src: null, wait: info.token}};
+    }
     if (!Array.isArray(node.content)) return node;
-    const content = node.content.map(withoutLocal).filter(Boolean);
-    if (content.length === node.content.length) return node;
+    const content = node.content.map(c => withoutLocal(c, waiting)).filter(Boolean);
+    if (content.length === node.content.length && content.every((c, i) => c === node.content[i])) return node;
     return node.type === 'photo_row' && !content.length ? null : {...node, content};
   };
-  function getValue() { return cleanDoc({v: 'ed1', doc: localPhotos.size ? withoutLocal(view.state.doc.toJSON()) : view.state.doc.toJSON()}); }
+  function getValue({waiting = false} = {}) { if (waiting) waitSnapshot = new Map(); return cleanDoc({v: 'ed1', doc: localPhotos.size ? withoutLocal(view.state.doc.toJSON(), waiting) : view.state.doc.toJSON()}); }
+  const pendingInfos = () => { const out = []; view.state.doc.descendants(n => { const info = n.type === N.image ? localPhotos.get(n.attrs.src) : null; if (info && !info.done && !info.unreadable && !out.includes(info)) out.push(info); }); return out; };
+  const pendingCount = () => pendingInfos().length;
+  let handedOver = false;
+  // S87-05b: [저장]은 넘기기 전에 먼저 새 사진 시작을 멈춘다(holdBack) — 저장하는 사이 다음 사진의 서버 쓰기가 저장 쓰기와 겹쳐 서로 '그사이 바뀜'으로 걸리지 않게.
+  // 이미 가는 한 장은 기다리지 않고 넘긴다(flight). 저장이 안 되면 releaseHold()가 멈춘 사진을 다시 보낸다.
+  const holdBack = () => { handedOver = true; };
+  function releaseHold() {
+    if (!handedOver) return;
+    handedOver = false;
+    for (const info of pendingInfos()) if (info.held && !info.flight && !info.done) { info.held = false; void sendLocal(info); }
+  }
+  function takePending() {
+    handedOver = true; // 아직 시작 안 한 사진은 이 편집기가 더 보내지 않는다(넘겨 받은 쪽이 보낸다). 이미 가는 중인 한 장은 flight로 넘긴다.
+    // 저장한 글에 '올리는 중 자리'로 들어간 사진 전부. 저장하는 사이 이미 다 올라간 사진은 그 결과(src)를 그대로 넘긴다(자리가 비어 남지 않게).
+    return [...waitSnapshot.values()].map(info => ({token: info.token, file: info.up || info.file, flight: info.done ? Promise.resolve({src: info.src}) : info.flight || null, name: info.file?.name || ''}));
+  }
   // NOTE-노션편집 ①(나): 블록 편집 on/off. pressed = from the [블록] switch (the opener is told, to keep the choice).
   function setBlocks(next, pressed = false) {
     if (!blockPart || !blocks) return false;
@@ -2845,7 +2964,7 @@ export async function createDocEditor({host, value = null, onChange = null, labe
   void gtaskPart?.sync();
   if (blocks) setBlocks(!!blocks.on);
   return {
-    view, root, getValue, isEmpty, closeBoxes, hasBox: boxOpen, photosGoing, photosSettled,
+    view, root, getValue, isEmpty, closeBoxes, hasBox: boxOpen, photosGoing, photosSettled, pendingCount, takePending, holdBack, releaseHold,
     setBlocks: on => setBlocks(on), blocksOn: () => !!blockPart?.isOn(), syncTasks: () => gtaskPart?.sync(),
     getText: () => toPlain(getValue()),
     // ED③ 노트: put a whole saved form in (the big window hands its text back to the note's edit field). A fresh undo history.
