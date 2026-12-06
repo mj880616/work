@@ -11,7 +11,7 @@ import {renderDoc} from './ed-render.mjs';
 import {fileHref} from './ed-schema.mjs';
 import {toTelegram as docTelegram, toHangul} from './ed-text.mjs';
 import {hasDoc, needsMarkdown, noteStartDoc, NOTE_PHOTOS_MAX} from './note-doc.mjs';
-import {diaryPhotoUrl} from './diary-data.js';
+import {diaryPhotoUrl, shrinkPhoto as diaryShrink} from './diary-data.js';
 import {attachmentName} from './attachment-name.mjs';
 import {slotLoading, slotImg, slotFailed} from './img-slot.js';
 import {openPhotoView, photoViewZoom} from './photo-view.js';
@@ -137,6 +137,18 @@ export function docCopy(note) {
 }
 export function docHangul(note) { return hasDoc(note) ? toHangul(note.doc) : null; }
 
+// PHOTO-넣기빠르게(S86-07): 노트에 넣는 사진은 올리기 전에 기기 안에서 긴 변 2560px·JPEG 0.85로 줄인다(방향은 그림에 맞춰 다시 그려 EXIF 회전이 깨지지 않고,
+// 사진 정보는 남지 않는다). 작은 사진(1.5MB 이하)·움직이는 그림(GIF·WebP)·못 여는 형식은 그대로 올린다. 노트 첨부는 이 사진이 곧 원본이다(원본 따로 두는 길 없음).
+export const NOTE_PHOTO_EDGE = 2560, NOTE_PHOTO_QUALITY = 0.85, NOTE_PHOTO_KEEP_BYTES = 1500000;
+export async function preparePhoto(file, shrink = null) {
+  const type = String(file?.type || '').toLowerCase();
+  if (/^image\/(gif|webp|svg)/.test(type)) return file;
+  if (file?.size && file.size <= NOTE_PHOTO_KEEP_BYTES) return file;
+  const shrinkPhoto = shrink || diaryShrink;
+  try { return await shrinkPhoto(file, {edge: NOTE_PHOTO_EDGE, quality: NOTE_PHOTO_QUALITY}); }
+  catch { return file; } // 줄이지 못하면 원본 그대로(올리기는 예전과 같다)
+}
+
 // photos option for the editor (ed-editor.js createDocEditor): the note's own attachments.
 // getNote() — the note as it is now; upload(files) → Promise<attachments after> through the note's basket-files path.
 // scan: [넣기] → [문서 스캔] (S69-98 NOTE-에버노트 ⑥, notes only — the diary and share pages give no scan).
@@ -145,11 +157,14 @@ export function notePhotos({getNote, upload, rt = window.KPTURuntime}) {
     max: NOTE_PHOTOS_MAX,
     scan: true,
     crop: true, // NOTE-사진자르기: 블록 메뉴 [자르기](노트 사진만)
-    async add(file) {
+    // PHOTO-넣기빠르게(S86-07): 고르는 즉시 기기 안 사본이 자리에 보이고, 줄여서(prepare) 뒤에서 올린다(편집기 photosInstant).
+    instant: true,
+    prepare: preparePhoto,
+    async add(file, {more = false} = {}) {
       const note = getNote();
       if (!note?.id) throw new Error('사진은 노트를 한 번 저장한 뒤 넣을 수 있어요.');
       const before = new Set((note.attachments || []).map(f => f.drive_file_id));
-      const after = await upload([file]);
+      const after = await upload([file], {more});
       const made = (after || []).find(f => f?.drive_file_id && !before.has(f.drive_file_id));
       if (!made) throw new Error('사진을 올리지 못했어요. 잠시 뒤 다시 눌러 주세요.');
       return {src: 'drive:' + made.drive_file_id};
@@ -219,6 +234,8 @@ export async function mountEditField(host, note, {photos = null, files = null, l
     setValue(value) { editor.setValue(value); },
     markSaved() { base = JSON.stringify(editor.getValue()); },
     focus: () => editor.focus(),
+    photosGoing: () => !!editor.photosGoing?.(),
+    photosSettled: () => editor.photosSettled?.() || Promise.resolve(),
     destroy: () => { dropBox(); editor.destroy(); },
   };
 }

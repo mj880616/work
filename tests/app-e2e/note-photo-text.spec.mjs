@@ -71,7 +71,7 @@ for(const width of [390,1280]){
   await (await chooser).setFiles([{name:'현장.png',mimeType:'image/png',buffer:PNG}]);
   // 글자 읽기가 아직 끝나지 않았어도(서버가 잡고 있음) 사진은 글 안에 바로 들어간다.
   await expect(field.locator('img.ed-photo-img')).toHaveCount(1);
-  expect(f.uploads).toEqual([{noteId:'n-text',name:'현장.png'}]);
+  await expect.poll(()=>f.uploads).toEqual([{noteId:'n-text',name:'현장.png'}]); // 사진은 먼저 보이고 올리기는 뒤에서(PHOTO-넣기빠르게)
   await expect.poll(()=>f.reads.length).toBe(1);
   expect(f.reads[0]).toMatchObject({action:'ocr-read',note_id:'n-text',drive_file_id:'photo_1'});
   expect(f.notes[0].attachments[0].ocr).toBeUndefined();

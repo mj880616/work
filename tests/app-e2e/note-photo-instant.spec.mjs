@@ -1,0 +1,177 @@
+import { test, expect } from '@playwright/test';
+import { openHome } from './helpers/home-entry.mjs';
+import { basketKindButton, openKindMenu } from './helpers/basket-kind.mjs';
+import { noteMenuAction } from './helpers/note-menu.mjs';
+import { edCmd } from './helpers/ed-tools.mjs';
+// PHOTO-넣기빠르게 (S86-07, 요청함 12/06): 노트 편집에서 사진을 고르면 올라가는 것을 기다리지 않고 1초 안에 커서 자리에 보인다.
+//  · 고르는 즉시 기기 안 사본(blob)이 보이고, 올리기는 뒤에서(진행 막대) — 서버는 느리게 답하게 한다(가짜 지연).
+//  · 올리기가 끝나면 같은 자리 주소만 서버 id로 바뀐다(칸·커서·스크롤 그대로). 저장된 글에는 blob 주소가 남지 않는다.
+//  · 실패하면 그 사진에만 [다시 올리기](글은 그대로). 여러 장은 한 줄에 바로 보이고 차례로 올라간다.
+//  · 큰 사진은 올리기 전에 기기 안에서 긴 변 2560px 이하로 줄인다(작은 사진은 그대로).
+// 합성 데이터만.
+test.use({hasTouch:true});
+const SB='https://xmlkxfjeagycwttklxjw.supabase.co';
+const at='2026-10-22T01:00:00Z';
+const PNG=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==','base64');
+const UP_DELAY=2500; // 가짜 서버가 사진 하나를 받는 데 걸리는 시간(ms)
+async function fixture(page,{width=412,upDelay=UP_DELAY,failFirst=false}={}){
+ await page.setViewportSize({width,height:900});
+ const notes=[{id:'n-text',workspace_id:'w',kind:'note',title:'사진 노트',raw_text:'본문 첫 줄',occurred_at:at,created_at:at,updated_at:'2026-10-22T02:00:00Z',archived_at:null,ai_export_allowed:true,attachments:[],metadata:{},doc:null}];
+ const writes=[],uploads=[],rereads=[],errors=[];let stamp=10,tries=0;
+ page.on('pageerror',e=>errors.push(e.message));page.on('console',m=>{if(m.type()==='error'&&!/Failed to load resource/.test(m.text()))errors.push(m.text());});
+ await openHome(page);
+ await page.route(u=>u.origin===SB&&u.pathname==='/rest/v1/app_notes',async r=>{
+  const req=r.request(),q=new URL(req.url()).searchParams,method=req.method();
+  const pick=row=>(!q.get('kind')||'eq.'+row.kind===q.get('kind'))&&(!q.get('id')||'eq.'+row.id===q.get('id'))&&(!q.get('updated_at')||'eq.'+row.updated_at===q.get('updated_at'));
+  if(method==='GET'){if(q.get('metadata'))return r.fulfill({json:[]});if(q.get('id'))rereads.push(Date.now());return r.fulfill({json:notes.filter(pick).slice(Number(q.get('offset')||0)).map(x=>structuredClone(x))});}
+  if(method==='PATCH'){const body=req.postDataJSON();writes.push({query:Object.fromEntries(q),body});const hit=notes.filter(pick);for(const row of hit)Object.assign(row,body);return r.fulfill({json:hit.map(x=>structuredClone(x))});}
+  return r.fulfill({status:500,json:{}});
+ });
+ await page.route(SB+'/rest/v1/app_record_links?**',r=>new URL(r.request().url()).searchParams.has('note_id')?r.fulfill({json:[]}):r.fallback());
+ await page.route(SB+'/functions/v1/basket-files**',async r=>{
+  const url=new URL(r.request().url());
+  if(url.searchParams.get('action')==='photo')return r.fulfill({status:200,headers:{'content-type':'image/png'},body:PNG});
+  if(url.searchParams.get('action')?.startsWith('ocr-'))return r.fulfill({status:404,json:{ok:false}});
+  const buf=r.request().postDataBuffer()||Buffer.alloc(0),raw=buf.toString('latin1');
+  const noteId=raw.match(/name="note_id"\r\n\r\n([^\r]+)/)?.[1],name=raw.match(/filename="([^"]*)"/)?.[1];
+  const shown=Buffer.from(name||'','latin1').toString('utf8');
+  await new Promise(done=>setTimeout(done,upDelay));
+  tries++;
+  if(failFirst&&tries===1)return r.fulfill({status:400,json:{error:'가짜 거절',code:'file_missing'}});
+  uploads.push({noteId,name:shown,bytes:buf.length,body:buf,at:Date.now()});
+  const row=notes.find(n=>n.id===noteId);
+  row.attachments=[...row.attachments,{drive_file_id:'photo_'+uploads.length,file_name:shown,mime_type:'image/png',size_bytes:PNG.length}];
+  row.updated_at=`2026-10-22T05:00:${String(stamp++).padStart(2,'0')}Z`;
+  return r.fulfill({json:{ok:true,note_id:row.id,attachments:row.attachments}});
+ });
+ await page.evaluate(()=>window.KPTURouter.go('basket'));
+ await openKindMenu(page,'note');const kind=basketKindButton(page,'note');await expect(kind).toBeVisible();await kind.click();
+ await expect(page.locator('[data-note-row="n-text"]')).toBeVisible();
+ await page.locator('[data-note-row="n-text"]').click();
+ await noteMenuAction(page,'data-note-edit',{width});
+ const box=page.locator('[data-note-detail] [data-note-body-field]'),field=box.locator('.ProseMirror');
+ await expect(field).toBeVisible();
+ await field.click();await page.keyboard.press('Control+End');
+ return {notes,writes,uploads,rereads,errors,box,field};
+}
+async function pick(page,box,files){
+ const chooser=page.waitForEvent('filechooser');
+ await edCmd(box,'photo');
+ const c=await chooser;const t0=Date.now();
+ await c.setFiles(files);
+ return t0;
+}
+// 큰 사진(합성): 브라우저 캔버스에 잡음을 그려 JPEG으로 만든다(시험 도구 없이도 1.5MB를 넘는다).
+async function bigJpeg(page,w,h){
+ const b64=await page.evaluate(({w,h})=>{
+  const c=document.createElement('canvas');c.width=w;c.height=h;const x=c.getContext('2d'),d=x.createImageData(w,h);
+  for(let i=0;i<d.data.length;i+=4){d.data[i]=Math.random()*256;d.data[i+1]=Math.random()*256;d.data[i+2]=Math.random()*256;d.data[i+3]=255;}
+  x.putImageData(d,0,0);return c.toDataURL('image/jpeg',.95).split(',')[1];
+ },{w,h});
+ return Buffer.from(b64,'base64');
+}
+// JPEG 크기(SOF 표지)를 읽는다.
+function jpegSize(buf){
+ let i=2;while(i<buf.length){if(buf[i]!==0xff){i++;continue;}const m=buf[i+1];if(m>=0xc0&&m<=0xcf&&![0xc4,0xc8,0xcc].includes(m))return {h:buf.readUInt16BE(i+5),w:buf.readUInt16BE(i+7)};i+=2+buf.readUInt16BE(i+2);}
+ return null;
+}
+function filePart(body){
+ const s=body.toString('latin1'),boundary=s.slice(0,s.indexOf('\r\n')),from=s.indexOf('\r\n\r\n',s.indexOf('name="file"'))+4,to=s.indexOf('\r\n'+boundary,from);
+ return body.subarray(from,to>from?to:body.length);
+}
+
+test('사진을 고르면 서버가 느려도 1초 안에 커서 자리에 보이고, 올린 뒤 같은 자리가 서버 주소로 바뀐다(커서·스크롤 그대로)',async({page})=>{
+ const f=await fixture(page);
+ await page.keyboard.type(' 끝');
+ const t0=await pick(page,f.box,[{name:'가짜.png',mimeType:'image/png',buffer:PNG}]);
+ const img=f.field.locator('figure.ed-photo img.ed-photo-img');
+ await expect(img).toHaveCount(1,{timeout:1000});
+ expect(Date.now()-t0).toBeLessThan(1000);
+ expect(await img.getAttribute('src')).toMatch(/^blob:/);
+ expect(f.uploads).toEqual([]); // 서버는 아직 받는 중
+ // 올라가는 동안 사진 위 진행 표시.
+ await expect(f.field.locator('figure.ed-photo .up-tile-over')).toHaveCount(1,{timeout:3000});
+ // 올리는 동안 이어서 쓴다: 사진 아래 줄에 글자를 더한다.
+ await page.keyboard.type('이어쓰기');
+ const spot=()=>page.evaluate(()=>{const s=getSelection();return {text:s.anchorNode?.textContent||'',offset:s.anchorOffset,y:scrollY};});
+ const before=await spot();
+ expect(before.text).toContain('이어쓰기');
+ await expect.poll(()=>f.uploads.length,{timeout:8000}).toBe(1);
+ await expect(f.field.locator('.up-tile-over')).toHaveCount(0);
+ const after=await spot();
+ expect(after.text).toBe(before.text);expect(after.offset).toBe(before.offset);expect(after.y).toBe(before.y);
+ // 그림은 그대로 한 장(깜빡여 새로 그리지 않음), 올린 뒤에도 같은 기기 사본을 쓴다.
+ await expect(f.field.locator('figure.ed-photo img.ed-photo-img')).toHaveCount(1);
+ // 저장: 서버 주소만 남고 blob 주소는 없다. 이어쓴 글도 그대로.
+ await page.locator('[data-note-detail] [data-note-save]').click();
+ await expect(page.locator('#toast')).toContainText('노트를 저장했습니다.');
+ expect(f.writes).toHaveLength(1);
+ const saved=JSON.stringify(f.writes[0].body.doc);
+ expect(saved).toContain('"src":"drive:photo_1"');expect(saved).not.toMatch(/blob:|https?:/);expect(saved).toContain('이어쓰기');
+ expect(f.errors).toEqual([]);
+});
+
+test('올라가는 중에 저장을 누르면 다 올라간 뒤 이어서 저장하고, 글에 사진이 빠지지 않는다',async({page})=>{
+ const f=await fixture(page,{upDelay:1500});
+ await pick(page,f.box,[{name:'가짜.png',mimeType:'image/png',buffer:PNG}]);
+ await expect(f.field.locator('figure.ed-photo img')).toHaveCount(1);
+ await page.locator('[data-note-detail] [data-note-save]').click();
+ await expect(page.locator('#toast')).toContainText('노트를 저장했습니다.',{timeout:10000});
+ expect(f.uploads).toHaveLength(1);expect(f.writes).toHaveLength(1);
+ const saved=JSON.stringify(f.writes[0].body.doc);
+ expect(saved).toContain('"src":"drive:photo_1"');expect(saved).not.toMatch(/blob:/);
+});
+
+test('올리기가 실패하면 그 사진에만 [다시 올리기]가 뜨고, 누르면 올라가며 글은 그대로다',async({page})=>{
+ const f=await fixture(page,{upDelay:300,failFirst:true});
+ await page.keyboard.type(' 보존');
+ await pick(page,f.box,[{name:'가짜.png',mimeType:'image/png',buffer:PNG}]);
+ const retry=f.field.locator('figure.ed-photo .ed-photo-retry');
+ await expect(retry).toBeVisible({timeout:5000});
+ await expect(f.field.locator('figure.ed-photo img.ed-photo-img')).toHaveCount(1); // 사진은 그 자리에 남는다
+ await expect(f.field).toContainText('보존');
+ expect(f.uploads).toEqual([]);
+ await retry.dispatchEvent('click'); // 폰 아래 도구줄이 겹쳐 보일 수 있어 누름 이벤트로 보낸다
+ await expect.poll(()=>f.uploads.length,{timeout:5000}).toBe(1);
+ await expect(retry).toHaveCount(0);
+ await page.locator('[data-note-detail] [data-note-save]').click();
+ await expect(page.locator('#toast')).toContainText('노트를 저장했습니다.');
+ const saved=JSON.stringify(f.writes[0].body.doc);
+ expect(saved).toContain('"src":"drive:photo_1"');expect(saved).not.toMatch(/blob:/);expect(saved).toContain('보존');
+});
+
+test('여러 장은 한 줄에 바로 보이고 차례로 올라가며, 노트 다시 읽기는 마지막 뒤 한 번뿐이다',async({page})=>{
+ const f=await fixture(page,{upDelay:600});
+ const before=f.rereads.length;
+ const t0=await pick(page,f.box,[1,2,3].map(n=>({name:`가짜${n}.png`,mimeType:'image/png',buffer:PNG})));
+ await expect(f.field.locator('.ed-photo-row figure.ed-photo img.ed-photo-img')).toHaveCount(3,{timeout:1000});
+ expect(Date.now()-t0).toBeLessThan(1000);
+ await expect.poll(()=>f.uploads.length,{timeout:10000}).toBe(3);
+ expect(f.uploads.map(u=>u.name)).toEqual(['가짜1.png','가짜2.png','가짜3.png']);
+ await expect.poll(()=>f.rereads.length-before,{timeout:5000}).toBeLessThanOrEqual(1);
+ await page.waitForTimeout(500);
+ expect(f.rereads.length-before).toBeLessThanOrEqual(1);
+ await page.locator('[data-note-detail] [data-note-save]').click();
+ await expect(page.locator('#toast')).toContainText('노트를 저장했습니다.');
+ const saved=JSON.stringify(f.writes[0].body.doc);
+ for(const n of [1,2,3])expect(saved).toContain(`"src":"drive:photo_${n}"`);
+ expect(saved).not.toMatch(/blob:/);
+});
+
+test('큰 사진은 올리기 전에 기기 안에서 긴 변 2560px 이하로 줄고, 작은 사진은 그대로 올라간다',async({page})=>{
+ const f=await fixture(page,{upDelay:200});
+ const big=await bigJpeg(page,4000,3000);
+ expect(big.length).toBeGreaterThan(1500000);
+ await pick(page,f.box,[{name:'큰.jpg',mimeType:'image/jpeg',buffer:big}]);
+ await expect(f.field.locator('figure.ed-photo img')).toHaveCount(1,{timeout:1000});
+ await expect.poll(()=>f.uploads.length,{timeout:15000}).toBe(1);
+ const sent=filePart(f.uploads[0].body),size=jpegSize(sent);
+ expect(size).not.toBeNull();expect(Math.max(size.w,size.h)).toBeLessThanOrEqual(2560);
+ expect(size.w/size.h).toBeCloseTo(4000/3000,1); // 가로세로 비율(방향)은 그대로
+ expect(sent.length).toBeLessThan(big.length);
+ expect(f.uploads[0].name).toBe('큰.jpg');
+ await pick(page,f.box,[{name:'작은.png',mimeType:'image/png',buffer:PNG}]);
+ await expect.poll(()=>f.uploads.length,{timeout:5000}).toBe(2);
+ const small=filePart(f.uploads[1].body);
+ expect(Buffer.compare(small,PNG)).toBe(0);
+});

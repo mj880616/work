@@ -58,6 +58,9 @@
 .ed-doc .ed-photo-cap{font-size:var(--ds-text-meta,12px)}
 .ed-doc .ed-photo:not(.is-place){gap:4px;padding:0;max-width:100%;border:0;background:none}
 .ed-doc .ed-photo-img{display:block;max-width:100%;height:auto;border-radius:var(--ds-radius-control,8px)}
+.ed-doc .ed-photo{position:relative}
+.ed-doc .ed-photo-wait .ed-photo-img{opacity:.85}
+.ed-doc .ed-photo-retry{position:absolute;left:6px;bottom:6px;min-height:var(--ds-compact-height-sm);padding:0 var(--ds-chip-row-pad-x);border:1px solid var(--kptu-line,currentColor);border-radius:var(--ds-chip-radius);background:var(--kptu-surface);color:var(--kptu-ink);font-size:var(--ds-compact-text);cursor:pointer}
 .ed-doc .ed-photo[data-ed-zoom]{cursor:zoom-in;touch-action:pan-x pan-y}
 .ed-doc .ed-photo:not(.is-place):not(.ed-photo-sized){width:fit-content}
 .ed-doc .ed-photo-sized{max-width:100%;box-sizing:border-box}

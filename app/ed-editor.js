@@ -65,7 +65,7 @@ import {keepLetterBreaks, splitBlankLines} from './ed-paste.mjs';
 import {imageLinkUrl, imageLinkFailText} from './ed-image-link.mjs';
 import {splitPictures} from './picture-file.mjs';
 // UI-올리기진행표시: [넣기] 사진·파일이 올라가는 동안 도구줄 아래 공용 올리는 줄(사진은 흐린 미리보기 위 막대 + %).
-import {mountUploadRows, watchUploads, isUploading, announceDock, uploadJobs} from './upload-progress.js';
+import {mountUploadRows, watchUploads, isUploading, announceDock, uploadJobs, paintUploadOverlay} from './upload-progress.js';
 
 const LIB = './editor-lib/pm-ed1-1.2.0/prosemirror.min.mjs';
 const MARKDOWN_IT = './markdown-lib/markdown-it-15.0.2/markdown-it.esm.min.mjs';
@@ -1534,6 +1534,43 @@ export async function createDocEditor({host, value = null, onChange = null, labe
     };
     const shown = photos || pictures;
     if (!src || !shown) { place(src ? '사진' : '사진 자리'); return {dom}; }
+    // PHOTO-넣기빠르게: a photo still on its way (or just up) shows this device's copy at once — nothing is fetched; a small bar on it while it goes up.
+    // When it is up its src becomes drive:<id> in this same view (update below), so the picture neither blinks nor moves.
+    const local = typeof src === 'string' && src.indexOf('blob:') === 0 && localPhotos.has(src) ? src : '';
+    if (local) {
+      const info = localPhotos.get(local);
+      const img = document.createElement('img');
+      img.className = 'ed-photo-img'; img.alt = node.attrs.alt || ''; img.decoding = 'async'; img.src = local;
+      dom.classList.add('ed-photo'); applyAlign(); applyWidth();
+      dom.replaceChildren(img); dom.append(handle);
+      // 이 기기가 그릴 수 없는 사진(예: HEIC): 빈 칸으로 두고 올린 뒤 서버 주소로 새로 그린다(update가 false).
+      let broken = false;
+      img.addEventListener('error', () => { broken = true; place('사진'); info.paint(); }, {once: true});
+      const paint = () => {
+        paintUploadOverlay(dom, info.done || info.failed ? null : info.up);
+        dom.classList.toggle('ed-photo-wait', !info.done && !info.failed);
+        const retry = dom.querySelector(':scope > .ed-photo-retry');
+        if (info.failed && !retry) {
+          const b = document.createElement('button'); b.type = 'button'; b.className = 'ed-photo-retry'; b.textContent = '↻ 다시 업로드'; b.setAttribute('aria-label', '이 사진 다시 업로드');
+          b.addEventListener('mousedown', e => e.preventDefault());
+          b.addEventListener('click', e => { e.preventDefault(); e.stopPropagation(); info.again?.(); });
+          dom.append(b);
+        } else if (!info.failed && retry) retry.remove();
+      };
+      info.paint = paint; paint();
+      return {dom,
+        destroy() {
+          if (info.paint === paint) info.paint = () => {};
+          // The copy is let go only when no place in the text uses it any more (a moved photo is drawn again from the same address).
+          setTimeout(() => { if (view.isDestroyed || findLocal(local) >= 0) return; localPhotos.delete(local); try { URL.revokeObjectURL(local); } catch { /* nothing to release */ } }, 0);
+        },
+        update(n) {
+          if (n.type !== node.type || n.attrs.alt !== node.attrs.alt) return false;
+          if (n.attrs.src !== node.attrs.src && (broken || !(info.done && typeof n.attrs.src === 'string' && n.attrs.src.indexOf('blob:') !== 0))) return false;
+          node = n; applyWidth(); applyAlign(); return true;
+        },
+        stopEvent: e => handle.contains(e.target) || !!e.target.closest?.('.ed-photo-retry, .up-x')};
+    }
     // 공용 img-slot.js(PHOTO-못받은사진): 받는 동안 글자 없는 연한 회색 칸, 못 받으면 작은 ↻(누르면 그 사진만 다시).
     let gone = false;
     const bare = () => { place(''); dom.querySelector('.ed-photo-mark')?.remove(); };
@@ -1655,9 +1692,69 @@ export async function createDocEditor({host, value = null, onChange = null, labe
       say('링크로 되돌렸어요.');
     }}]});
   }
+  // PHOTO-넣기빠르게(S86-07, 노트): photos.instant — a picked photo shows at the cursor at once (a blob address of this device, 화면 메모리용일 뿐 저장되지 않는다),
+  // is shrunk (photos.prepare) and sent behind, one request after another (the server saves a note's attachments only while they are still what it read), and
+  // when it is up the same place quietly gets its drive:<id> (no undo step, no cursor or scroll move). A photo still on its way is left out of getValue();
+  // the opener waits for photosSettled() before it saves. A photo that fails stays with [다시 올리기]; the text is kept.
+  const localPhotos = new Map(); // blob address → {file, up (the shrunk file sent), failed, again(), paint() (the photo's view sets it)}
+  let photoTail = Promise.resolve(), photoLeft = 0, photoWaiters = [];
+  const photoDone = () => { if (!photoLeft) { const w = photoWaiters; photoWaiters = []; for (const f of w) f(); } };
+  const stopLocalWatch = watchUploads(() => { for (const info of localPhotos.values()) info.paint(); });
+  const photosGoing = () => photoLeft > 0;
+  const photosSettled = () => photoLeft ? new Promise(resolve => photoWaiters.push(resolve)) : Promise.resolve();
+  let shrinkRoom = 2; const shrinkWait = [];
+  const shrinkTurn = async fn => {
+    if (shrinkRoom <= 0) await new Promise(resolve => shrinkWait.push(resolve));
+    shrinkRoom--;
+    try { return await fn(); } finally { shrinkRoom++; shrinkWait.shift()?.(); }
+  };
+  const findLocal = local => { let at = -1; view.state.doc.descendants((n, pos) => { if (at < 0 && n.type === N.image && n.attrs.src === local) at = pos; return at < 0; }); return at; };
+  const swapLocal = (local, src) => {
+    if (view.isDestroyed) return;
+    const at = findLocal(local); if (at < 0) return;
+    view.dispatch(view.state.tr.setNodeAttribute(at, 'src', src).setMeta('addToHistory', false));
+  };
+  const dropLocal = local => {
+    if (view.isDestroyed) return;
+    const at = findLocal(local); if (at < 0) return;
+    view.dispatch(view.state.tr.delete(at, at + view.state.doc.nodeAt(at).nodeSize).setMeta('addToHistory', false));
+  };
+  function sendLocal(info) {
+    photoLeft++;
+    const run = async () => {
+      try {
+        if (!info.up) info.up = await shrinkTurn(() => (photos.prepare ? photos.prepare(info.file) : info.file)).catch(() => info.file);
+        info.failed = false; info.paint();
+        if (view.isDestroyed) return;
+        const made = await photos.add(info.up, {more: photoLeft > 1});
+        info.done = true; swapLocal(info.local, made.src); info.paint();
+      } catch (e) {
+        if (view.isDestroyed || e?.code === 'session_changed') return;
+        if (e?.code === 'upload_cancelled') { dropLocal(info.local); return; }
+        info.failed = true; info.again = () => { if (!info.failed || view.isDestroyed) return; info.failed = false; info.paint(); void sendLocal(info); }; info.paint();
+        tellUpFailed(info.up, e, '사진', info.again);
+      }
+    };
+    const mine = photoTail.then(run, run).finally(() => { photoLeft--; photoDone(); });
+    photoTail = mine.then(() => {}, () => {});
+    return mine;
+  }
+  async function photosInstant(pictures) {
+    const items = [];
+    for (const file of pictures) { try { items.push({file, local: URL.createObjectURL(file), up: null, failed: false, done: false, again: null, paint() {}}); } catch { /* the old way below */ } }
+    if (items.length < pictures.length) { for (const it of items) URL.revokeObjectURL(it.local); return false; }
+    for (const it of items) localPhotos.set(it.local, it);
+    const nodes = items.map(it => N.image.create({src: it.local, alt: ''}));
+    if (nodes.length === 1) insertBlock(nodes[0]);
+    else for (let i = 0; i < nodes.length; i += PHOTO_ROW_MAX) { const part = nodes.slice(i, i + PHOTO_ROW_MAX); insertBlock(part.length === 1 ? part[0] : N.photo_row.create(null, part)); }
+    // Shrinking starts for every photo at once (two at a time); sending is one after another, in the order they were picked.
+    for (const it of items) void sendLocal(it);
+    return true;
+  }
   async function photosIn(pictures) {
     const room = (photos.max || 40) - photoCount();
     if (pictures.length > room) { showNote(`사진은 한 페이지에 ${photos.max || 40}장까지 넣을 수 있어요.`); if (room <= 0) return; pictures.length = room; }
+    if (photos.instant && await photosInstant(pictures)) { say(`사진 ${pictures.length}장을 넣었어요. 올리는 중이에요.`); return; }
     // S52-05 A: several photos go in side by side without asking (no [나란히]/[한 장씩] question); one photo goes in on its own.
     const layout = pictures.length > 1 ? 'row' : 'single';
     const made = [];
@@ -2453,7 +2550,16 @@ export async function createDocEditor({host, value = null, onChange = null, labe
     fmtPop?.update();
   }
 
-  function getValue() { return cleanDoc({v: 'ed1', doc: view.state.doc.toJSON()}); }
+  // A photo still on its way (this device's copy) is not part of the saved text; the opener waits for photosSettled() before it saves.
+  const withoutLocal = node => {
+    if (!node || typeof node !== 'object') return node;
+    if (node.type === 'image' && node.attrs && typeof node.attrs.src === 'string' && node.attrs.src.indexOf('blob:') === 0) return null;
+    if (!Array.isArray(node.content)) return node;
+    const content = node.content.map(withoutLocal).filter(Boolean);
+    if (content.length === node.content.length) return node;
+    return node.type === 'photo_row' && !content.length ? null : {...node, content};
+  };
+  function getValue() { return cleanDoc({v: 'ed1', doc: localPhotos.size ? withoutLocal(view.state.doc.toJSON()) : view.state.doc.toJSON()}); }
   // NOTE-노션편집 ①(나): 블록 편집 on/off. pressed = from the [블록] switch (the opener is told, to keep the choice).
   function setBlocks(next, pressed = false) {
     if (!blockPart || !blocks) return false;
@@ -2485,7 +2591,7 @@ export async function createDocEditor({host, value = null, onChange = null, labe
   void gtaskPart?.sync();
   if (blocks) setBlocks(!!blocks.on);
   return {
-    view, root, getValue, isEmpty, closeBoxes, hasBox: boxOpen,
+    view, root, getValue, isEmpty, closeBoxes, hasBox: boxOpen, photosGoing, photosSettled,
     setBlocks: on => setBlocks(on), blocksOn: () => !!blockPart?.isOn(), syncTasks: () => gtaskPart?.sync(),
     getText: () => toPlain(getValue()),
     // ED③ 노트: put a whole saved form in (the big window hands its text back to the note's edit field). A fresh undo history.
@@ -2511,7 +2617,7 @@ export async function createDocEditor({host, value = null, onChange = null, labe
       window.visualViewport?.removeEventListener('resize', followPop);
       window.visualViewport?.removeEventListener('scroll', followPop);
       window.removeEventListener('mouseup', release, true);
-      stopUploads(); upRows.destroy(); for (const url of upPreview.values()) URL.revokeObjectURL(url); upPreview.clear();
+      stopUploads(); stopLocalWatch(); for (const local of localPhotos.keys()) { try { URL.revokeObjectURL(local); } catch { /* nothing to release */ } } localPhotos.clear(); upRows.destroy(); for (const url of upPreview.values()) URL.revokeObjectURL(url); upPreview.clear();
       lineGone = true; touchPhone?.removeEventListener?.('change', syncTableGrips); lineGrip?.destroy(); blockPart?.destroy(); noteLinkPart?.destroy(); gtaskPart?.destroy();
       view.destroy();
       if (leadAt?.parent?.isConnected) leadAt.parent.insertBefore(lead, leadAt.next?.parentNode === leadAt.parent ? leadAt.next : null);

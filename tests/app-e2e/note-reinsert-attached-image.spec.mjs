@@ -81,8 +81,9 @@ for (const width of [412, 1280]) {
     await edCmd(box, 'photo');
     await (await chooser).setFiles([{name: '스물두번째.png', mimeType: 'image/png', buffer: PNG}]);
     await expect(box.locator('img.ed-photo-img')).toHaveCount(1);
-    expect(f.uploads).toEqual(['스물두번째.png']);
-    expect(f.notes[0].attachments).toHaveLength(22);
+    // PHOTO-넣기빠르게: 사진은 먼저 보이고 올리기는 뒤에서 끝난다.
+    await expect.poll(() => f.uploads).toEqual(['스물두번째.png']);
+    await expect.poll(() => f.notes[0].attachments.length).toBe(22);
   });
   test(`본문에 사진 25장을 한꺼번에 넣어도 20장에서 멈추지 않고 저장·읽기가 된다 ${width}`, async ({page}) => {
     const f = await fixture(page, width);
@@ -94,11 +95,13 @@ for (const width of [412, 1280]) {
     await (await chooser).setFiles(names.map(name => ({name, mimeType: 'image/png', buffer: PNG})));
     await expect(box.locator('img.ed-photo-img')).toHaveCount(25, {timeout: 20000});
     await expect(page.locator('body')).not.toContainText('장까지 넣을 수 있어요');
+    // PHOTO-넣기빠르게: 25장은 먼저 다 보이고 올리기는 차례로 뒤에서 끝난다. 저장은 다 올라간 뒤 이어서 된다.
+    await page.locator('[data-note-detail] [data-note-save]').click();
+    await expect(page.locator('#toast')).toContainText('노트를 저장했습니다.', {timeout: 30000});
     expect(f.uploads).toEqual(names);
     expect(f.notes[0].attachments).toHaveLength(28);
-    await page.locator('[data-note-detail] [data-note-save]').click();
-    await expect(page.locator('#toast')).toContainText('노트를 저장했습니다.');
     expect((JSON.stringify(f.writes.at(-1).body.doc).match(/"src":"drive:new_/g) || []).length).toBe(25);
+    expect(JSON.stringify(f.writes.at(-1).body.doc)).not.toContain('blob:');
     await expect(page.locator('[data-note-detail] [data-basket-read-text] img.ed-photo-img')).toHaveCount(25);
     await expect(page.locator('[data-note-detail] [data-note-file]')).toHaveCount(28);
   });
