@@ -122,6 +122,21 @@
 .ed-tools .ed-gap{margin-left:6px}
 /* NOTE-노션편집 ①(가): 모든 폭이 폰 묶음 줄(글자·문단·넣기·기호 ▾). 폰보다 넓으면 묶음 앞 버튼 몇 개가 줄 위에 나와 있고, 줄이 모자라면 오른쪽 묶음부터 다시 묶음 안으로(가로 막대 없음). */
 .ed-wide .ed-tools{overflow-x:hidden}
+/* NOTE-노트편집기PC ③(A안, 문서 docs/design/approved/note-editor-pc.md 3절): 넓은 화면 위 줄은 아이콘만·테두리 없음·묶음 사이 얇은 세로선, ⋯는 오른쪽 끝.
+   단추 그림(.ed-wide-ic)은 이 줄 위에서만 그려지고, 같은 단추가 목록 안(폰·⋯)에서는 글자로 그려진다. 구성표는 app/ed-toolbar-model.mjs. */
+.ed-wide-ic{display:none}
+.ed-wide .ed-tools>button>.ed-wide-ic{display:inline-flex;align-items:center;justify-content:center}
+.ed-wide .ed-tools>button>.ed-lab{display:none}
+.ed-wide .ed-tools>button:not(.ed-style){min-width:var(--ds-compact-height-sm,28px);padding:0 var(--ds-chip-row-pad-x,6px);justify-content:center}
+.ed-wide .ed-tools .ed-style{border-color:transparent}
+.ed-wide .ed-tools .ed-gap::before{content:"";position:absolute;left:-5px;top:50%;width:var(--ds-line-width,1px);height:calc(var(--ds-compact-height-sm,28px) * .6);transform:translateY(-50%);background:var(--ds-line,var(--kptu-border))}
+.ed-wide .ed-tools>[data-ed-cmd="gMore"]{margin-left:auto}
+.ed-etc-menu .ed-short{margin-top:2px;padding:4px 8px 2px;border-top:var(--ds-line-width,1px) solid var(--ds-line,var(--kptu-border));font-size:var(--ds-text-meta,12px);color:var(--kptu-muted)}
+.ed-etc-menu .ed-short>summary{cursor:pointer}
+.ed-etc-menu .ed-short>summary:focus-visible{outline:2px solid var(--kptu-primary-ink);outline-offset:1px}
+.ed-etc-menu .ed-short dl{display:grid;grid-template-columns:auto auto;gap:2px 12px;margin:4px 0 0}
+.ed-etc-menu .ed-short dt,.ed-etc-menu .ed-short dd{margin:0;white-space:nowrap}
+.ed-etc-menu .ed-short dd{color:var(--kptu-ink)}
 .ed-caret{font-size:.85em;opacity:.7}
 .ed-note{display:flex;align-items:center;padding:0 8px;min-height:32px;border-top:var(--ds-line-width,1px) solid var(--ds-line,var(--kptu-border));font-size:var(--ds-text-meta,12px);color:var(--kptu-muted)}
 .ed-note[hidden]{display:none}

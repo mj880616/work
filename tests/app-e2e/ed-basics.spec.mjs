@@ -16,6 +16,9 @@ const value = page => page.evaluate(() => window.ed.getValue());
 const content = async page => (await value(page)).doc.content;
 const tool = (page, name) => page.locator('.ed-tools').getByRole('button', {name, exact: true});
 const menu = (page, name) => page.getByRole('group', {name, exact: true});
+// NOTE-노트편집기PC ③: 넓은 화면의 글자 서식(굵게·색·형광펜·서식 삭제)은 위 줄이 아니라 서식 창(고른 글 위)에 있다.
+const pop = page => page.getByRole('toolbar', {name: '글자 서식'});
+const popPick = async (page, kind, name) => { await pop(page).getByRole('button', {name: kind, exact: true}).click(); await pop(page).getByRole('button', {name}).click(); };
 // A button on the row, or in its group list (NOTE-노션편집 ①(가): no [⋯] row any more).
 const press = (page, name) => edPress(page, name);
 const para = (text, attrs = {style: 'body2'}) => ({type: 'paragraph', attrs, ...(text ? {content: [{type: 'text', text}]} : {})});
@@ -79,19 +82,17 @@ test.describe('PC 1280', () => {
     await page.keyboard.type('빨간 글');
     await page.keyboard.press('Shift+Home');
     await expect.poll(async () => (await stateSel(page)).empty).toBe(false);
-    await tool(page, '글자색 선택').click();
-    await menu(page, '글자색').getByRole('button', {name: '글자색 빨강'}).click();
+    await expect(pop(page)).toBeVisible();
+    await popPick(page, '글자색', '글자색 빨강');
     await expect(box.locator('span.ed-c-red')).toHaveText('빨간 글');
-    await tool(page, '형광펜 선택').click();
-    await menu(page, '형광펜').getByRole('button', {name: '형광펜 노랑'}).click();
+    await popPick(page, '형광펜', '형광펜 노랑');
     await expect(box.locator('mark.ed-hl-yellow')).toHaveText('빨간 글');
     const marks = (await content(page))[0].content[0].marks;
     expect(marks).toEqual(expect.arrayContaining([{type: 'color', attrs: {color: 'red'}}, {type: 'highlight', attrs: {color: 'yellow'}}]));
     const html = await page.evaluate(() => window.renderOut());
     expect(html).toContain('ed-c ed-c-red');
     expect(html).toContain('<mark class="ed-hl ed-hl-yellow">');
-    await tool(page, '글자색 선택').click();
-    await menu(page, '글자색').getByRole('button', {name: '색 없음'}).click();
+    await popPick(page, '글자색', '글자색 없음');
     await expect(box.locator('span.ed-c-red')).toHaveCount(0);
     // Colors come from theme tokens: the dark scheme changes them.
     const light = await box.locator('mark').evaluate(el => getComputedStyle(el).backgroundColor);
@@ -127,7 +128,7 @@ test.describe('PC 1280', () => {
     const box = await open(page, ed1({type: 'paragraph', attrs: {style: 'body2', align: 'center', indent: 2}, content: [
       {type: 'text', text: '꾸민 글', marks: [{type: 'strong'}, {type: 'em'}, {type: 'color', attrs: {color: 'blue'}}, {type: 'highlight', attrs: {color: 'pink'}}]}]}));
     await page.keyboard.press('Control+a');
-    await press(page, '서식 삭제');
+    await page.keyboard.press('Control+\\'); // 서식 삭제(서식 창·단축키: 위 줄에서는 빠짐)
     const c = await content(page);
     expect(c[0]).toEqual(para('꾸민 글'));
     await expect(box.locator('strong,em,mark,span.ed-c')).toHaveCount(0);
@@ -174,24 +175,24 @@ test.describe('PC 1280', () => {
 
   test('기호: [·][※][→] 비슷한 기호 펼치기, [①]은 ①~⑩ 펼치고 다음 번호 표시', async ({page}) => {
     const box = await open(page);
-    await tool(page, '동그라미 번호 선택').click();
+    await press(page, '동그라미 번호 선택');
     const circles = menu(page, '동그라미 번호');
     await expect(circles.getByRole('button')).toHaveText(['①', '②', '③', '④', '⑤', '⑥', '⑦', '⑧', '⑨', '⑩']);
     await expect(circles.locator('.is-next')).toHaveText('①');
     await circles.getByRole('button', {name: '① 넣기'}).click();
     await page.keyboard.type('첫째');
     await page.keyboard.press('Enter');
-    await tool(page, '동그라미 번호 선택').click();
+    await press(page, '동그라미 번호 선택');
     await expect(circles.locator('.is-next')).toHaveText('②');
     await circles.getByRole('button', {name: '② 넣기'}).click();
     await page.keyboard.type('둘째');
     await page.keyboard.press('Enter');
-    await tool(page, '점 기호 선택').click();
+    await press(page, '점 기호 선택');
     await expect(menu(page, '점 기호').getByRole('button')).toHaveCount(13);
     await menu(page, '점 기호').getByRole('button', {name: '■ 넣기'}).click();
-    await tool(page, '참고 기호 선택').click();
+    await press(page, '참고 기호 선택');
     await menu(page, '참고 기호').getByRole('button', {name: '※ 넣기'}).click();
-    await tool(page, '화살표 선택').click();
+    await press(page, '화살표 선택');
     await menu(page, '화살표').getByRole('button', {name: '⇒ 넣기'}).click();
     await press(page, '괄호·단위 기호 선택');
     await menu(page, '괄호·단위 기호').getByRole('button', {name: '「」 넣기'}).click();
@@ -199,7 +200,7 @@ test.describe('PC 1280', () => {
     expect(await page.evaluate(() => window.plain())).toBe('① 첫째\n\n② 둘째\n\n■ ※ ⇒ 「안」');
     await expect(box).toBeFocused();
     // Esc closes a sign row.
-    await tool(page, '화살표 선택').click();
+    await press(page, '화살표 선택');
     await page.keyboard.press('Escape');
     await expect(menu(page, '화살표')).toBeHidden();
   });
@@ -455,29 +456,77 @@ test.describe('PC 1280', () => {
     await expect(box.locator('img')).toHaveCount(0);
   });
 
-  test('서식 줄: 폰과 같은 묶음·순서(묶음 앞 버튼 몇 개만 밖), 한 줄, 작은 버튼, 단축키는 툴팁에', async ({page}) => {
+  test('위 줄(A안): 아이콘만, 묶음 사이 얇은 세로선, 한 줄, 작은 버튼, 이름·단축키는 말풍선에, ⋯ 안 목록', async ({page}) => {
     await open(page);
     const row = page.locator('.ed-tools');
-    await expect(row.getByRole('button')).toHaveText(['본문 2 ▾', '굵게', '· ▾', '기울임', '밑줄', '취소선', '글자색 ▾', '형광펜 ▾', '글자 ▾',
-      '왼쪽 ▾', '목록 ▾', '번호 ▾', '문단 ▾', '표 ▾', '링크', '넣기 ▾', '※ ▾', '→ ▾', '① ▾', '기호 ▾', '↶', '↷']);
+    // 글자 서식(굵게·기울임·밑줄·취소선·글자색·형광펜·서식 삭제)은 줄에 없다(서식 창이 맡음). 글자는 아이콘 아래 숨은 이름이다.
+    await expect(row.getByRole('button')).toHaveText(['본문 2 ▾', '목록 ▾', '번호 ▾', '할 일', '왼쪽 ▾', '표 ▾', '링크', '기호 ▾', '↶', '↷', '⋯']);
+    for (const name of ['굵게', '기울임', '밑줄', '취소선', '글자색 선택', '형광펜 선택', '서식 삭제']) await expect(row.getByRole('button', {name, exact: true, includeHidden: true})).toHaveCount(0);
     // ED-사진링크아이콘: [링크] is an icon with a hover name (and its shortcut); its letters are not shown on the row.
     const linkTool = row.getByRole('button', {name: '링크 넣기', exact: true});
     await expect(linkTool).toHaveAttribute('title', '링크 넣기 (Ctrl+K)');
-    await expect(row.getByRole('button', {name: '굵게', exact: true})).toHaveAttribute('title', '굵게 (Ctrl+B)');
     await expect(row.getByRole('button', {name: '되돌리기', exact: true})).toHaveAttribute('title', '되돌리기 (Ctrl+Z)');
+    await expect(row.getByRole('button', {name: '글머리 목록 선택', exact: true})).toHaveAttribute('title', '글머리 목록');
+    await expect(row.getByRole('button', {name: '더 보기', exact: true})).toHaveAttribute('title', '더 보기');
     await expect(linkTool.locator('svg.ed-tool-icon')).toBeVisible();
     await expect(linkTool.locator('.ed-tool-word')).toBeHidden();
+    for (const name of ['글머리 목록 선택', '번호 목록 선택', '할 일 목록 만들기', '정렬 선택', '표 넣기', '기호 선택']) {
+      const b = row.getByRole('button', {name, exact: true});
+      await expect(b.locator('.ed-wide-ic svg')).toBeVisible();
+      await expect(b.locator('.ed-lab')).toBeHidden();
+    }
+    // 묶음 사이 얇은 세로선(묶음 첫 단추 앞): [단계] | 목록 번호 할 일 정렬 | 표 링크 기호 | ↶ ↷ ………… ⋯
+    expect(await row.locator('.ed-gap').evaluateAll(l => l.map(b => b.dataset.edCmd))).toEqual(['bullet', 'table', 'undo']);
+    expect(await row.locator('.ed-gap').first().evaluate(b => getComputedStyle(b, '::before').width)).not.toBe('auto');
+    expect(await row.locator('button:visible').evaluateAll(l => l.map(b => getComputedStyle(b).borderTopColor === 'rgba(0, 0, 0, 0)' || !b.matches('[aria-pressed="true"],[aria-expanded="true"]')))).not.toContain(false);
     expect(await row.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
     for (const h of await row.locator('button:visible').evaluateAll(l => l.map(b => Math.round(b.getBoundingClientRect().height)))) expect(h).toBeLessThanOrEqual(28);
     expect(await row.locator('button:visible').evaluateAll(l => new Set(l.map(b => Math.round(b.getBoundingClientRect().top))).size)).toBe(1);
-    await row.getByRole('button', {name: '글자 서식 선택', exact: true}).click();
-    await expect(page.locator('.ed-pop:not([hidden])').first().getByRole('button')).toHaveText(['서식 삭제']);
-    await page.keyboard.press('Escape');
-    await row.getByRole('button', {name: '문단 서식 선택', exact: true}).click();
-    await expect(page.locator('.ed-pop:not([hidden])').first().getByRole('button')).toHaveText(['들여쓰기', '내어쓰기', '인용', '구분선']);
+    // ⋯ 는 오른쪽 끝.
+    const more = await row.getByRole('button', {name: '더 보기', exact: true}).boundingBox(), undo = await row.getByRole('button', {name: '다시하기', exact: true}).boundingBox();
+    expect(more.x).toBeGreaterThan(undo.x + 300);
+    await row.getByRole('button', {name: '더 보기', exact: true}).click();
+    await expect(page.locator('.ed-pop:not([hidden])').first().getByRole('button')).toHaveText(['들여쓰기', '내어쓰기', '인용', '구분선', '지금 시각', '서식 없이 붙여넣기']);
+    await expect(page.locator('.ed-pop:not([hidden]) details.ed-short > summary')).toHaveText('단축키');
+    await page.locator('.ed-pop:not([hidden]) details.ed-short > summary').click();
+    await expect(page.locator('.ed-pop:not([hidden]) details.ed-short dt').first()).toHaveText('굵게');
+    await expect(page.locator('.ed-pop:not([hidden]) details.ed-short dd').first()).toHaveText('Ctrl+B');
     await page.keyboard.press('Escape');
     await expect(page.locator('.ed-more')).toHaveCount(0);
     await page.screenshot({path: 'test-results/ed-basics-1280.png'});
+  });
+
+  // NOTE-노트편집기PC ③: Alt+F10 으로 위 줄에 들어가 ←→ Home End 로 옮기고 Enter 로 누르고 Esc 로 글로 돌아온다.
+  test('위 줄 키보드: Alt+F10 들어감 · ←→ Home End · Enter 누름 · Esc 글로 돌아옴', async ({page}) => {
+    const box = await open(page);
+    const row = page.locator('.ed-tools');
+    await page.keyboard.type('가나');
+    await page.keyboard.press('Alt+F10');
+    await expect(row.getByRole('button', {name: '글 단계 선택', exact: true})).toBeFocused();
+    await page.keyboard.press('ArrowRight');
+    await expect(row.getByRole('button', {name: '글머리 목록 선택', exact: true})).toBeFocused();
+    await page.keyboard.press('ArrowLeft'); await page.keyboard.press('ArrowLeft'); // 처음에서 왼쪽 = 끝으로 돌아감
+    await expect(row.getByRole('button', {name: '더 보기', exact: true})).toBeFocused();
+    await page.keyboard.press('Home');
+    await expect(row.getByRole('button', {name: '글 단계 선택', exact: true})).toBeFocused();
+    await page.keyboard.press('End');
+    for (let i = 0; i < 4; i++) await page.keyboard.press('ArrowLeft'); // ↶ 기호 링크 표 (눌 수 없는 ↷는 건너뜀)
+    await expect(row.getByRole('button', {name: '표 넣기', exact: true})).toBeFocused();
+    for (let i = 0; i < 4; i++) await page.keyboard.press('ArrowLeft'); // 정렬 할 일 번호 글머리
+    await page.keyboard.press('Enter'); // 글머리 목록 고르는 상자가 열림
+    await expect(page.getByRole('group', {name: '글머리 목록', exact: true})).toBeVisible();
+    await page.keyboard.press('Escape');
+    await page.keyboard.press('Escape'); // 상자 닫은 뒤 한 번 더 = 글로 돌아옴
+    await expect(box).toBeFocused();
+    await expect(page.getByRole('group', {name: '글머리 목록', exact: true})).toBeHidden();
+    // 할 일: 누르면 할 일 목록, 다시 누르면 풀림
+    await page.keyboard.press('Alt+F10');
+    await row.getByRole('button', {name: '할 일 목록 만들기', exact: true}).focus();
+    await page.keyboard.press('Enter');
+    await expect(box.locator('ul.ed-ul-check')).toHaveCount(1);
+    await expect(row.getByRole('button', {name: '할 일 목록 만들기', exact: true})).toHaveAttribute('aria-pressed', 'true');
+    await row.getByRole('button', {name: '할 일 목록 만들기', exact: true}).click();
+    await expect(box.locator('ul.ed-ul-check')).toHaveCount(0);
   });
 
 });

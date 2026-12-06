@@ -242,41 +242,67 @@ test('phone toolbar: one grouped row in the requested order, every button still 
   // Every existing button (the row and the [⌄] list) is on the phone row or in exactly one group, none twice.
   const tables=edSource.slice(edSource.indexOf('const BUTTONS = ['),edSource.indexOf('const ALIGNS'));
   const keys=[...tables.matchAll(/\['(\w+)', '[^']*', (?:'[^']*'|null)(?:, '\w+')?\]/g)].map(m=>m[1]);
-  const existing=keys.filter(k=>!['rowBefore','rowAfter','colBefore','colAfter','rowDel','colDel','merge','split','head','fit','select','tableDel'].includes(k)&&!/^g[A-Z]/.test(k));
+  const existing=keys.filter(k=>!['rowBefore','rowAfter','colBefore','colAfter','rowDel','colDel','merge','split','head','fit','select','tableDel'].includes(k)&&!/^g[A-Z]/.test(k)&&k!=='check'); // [할 일] is on the wide row only (NOTE-노트편집기PC ③, a phone's row is out of that scope)
   const placed=[...phone.filter(k=>!/^g[A-Z]/.test(k)),...Object.values(items).flat()];
   assert.equal(new Set(placed).size,placed.length,'no button twice');
   assert.deepEqual([...new Set(existing)].filter(k=>!placed.includes(k)),[],'no button lost on a phone');
 });
 test('one toolbar model on every width: grouping only moves the same button nodes (no copies, so each runs its old command)',()=>{
   const fn=/function placeTools\(\)[\s\S]*?\n  \}\n/.exec(edSource)[0];
-  // NOTE-노션편집 ①(가): PC·폴드·폰 모두 PHONE_ORDER 순서. 넓으면 묶음 앞 버튼(PC_OUT)이 묶음 버튼 바로 앞 줄 위에 서고 나머지는 묶음 목록에.
+  // A phone: PHONE_ORDER, every group's buttons in its list (fillPanel keeps the nodes where they are).
   assert.match(fn,/for \(const k of PHONE_ORDER\)/);
-  assert.match(fn,/row\.push\(\.\.\.items\.slice\(0, n\), buttons\[k\]\)/);
-  assert.match(fn,/const inside = items\.slice\(n\)/);
-  assert.match(fn,/panels\[k\]\.replaceChildren\(\.\.\.inside\)/);
+  assert.match(fn,/fillPanel\(k, items\)/);
   assert.doesNotMatch(fn,/btn\(|createElement|cloneNode/);
+  // Wider (NOTE-노트편집기PC ③): the row of ed-toolbar-model.mjs, the same nodes again (no copies).
+  const wide=/function placeWide\(\)[\s\S]*?\n  \}\n/.exec(edSource)[0];
+  assert.match(wide,/wideLayout\(k => !!buttons\[k\], wideEvict\)/);
+  assert.match(wide,/row\.push\(buttons\[k\]\)/);
+  assert.doesNotMatch(wide,/btn\(|cloneNode/);
   // UI-화면정리 C: 폰도 PC와 같은 [· ▾] 한 칸. 따로 떨어진 [·]·[▾] 두 칸(점 넣기 단추·ed-pair)은 다시 생기지 않는다.
   assert.doesNotMatch(edSource,/dotNow|ed-pair/);
   assert.doesNotMatch(readFileSync('app/ed-doc.css','utf8'),/ed-pair/);
-  // 옛 PC [⌄] 줄은 없다(묶음이 모든 폭에서 같다).
-  assert.doesNotMatch(edSource,/edMore|panels\.more|homeTools|homeMore/);
+  // 옛 PC [⌄] 줄(panels.more·edMore)은 없다. [⋯]는 그 줄이 아니라 묶음 목록(gMore)이다.
+  assert.doesNotMatch(edSource,/edMore|panels\.more\b|homeTools|homeMore/);
   assert.doesNotMatch(readFileSync('app/ed-doc.css','utf8'),/\.ed-more\b/);
   // The group buttons open through the same panel switch.
-  assert.match(edSource,/gText: 'gText', gPara: 'gPara', gInsert: 'gInsert', gSym: 'gSym'/);
+  assert.match(edSource,/gText: 'gText', gPara: 'gPara', gInsert: 'gInsert', gSym: 'gSym', gMore: 'gMore'/);
   assert.match(edSource,/matchMedia\('\(max-width: 760px\)'\)/);
 });
-test('PC row pulls out a prefix of each group (so the order read through is the phone order), shortcuts in tooltips',async()=>{
-  const groups=tableOf('GROUPS');
-  const pcOut=Function(`return (${/export const PC_OUT = (\{[\s\S]*?\n\});/.exec(edSource)[1]})`)();
-  for(const [k,,,items] of groups){
-    const out=pcOut[k]||[];
-    assert.deepEqual(items.slice(0,out.length),out,`${k}: PC_OUT is the group's first buttons in order`);
-    assert.ok(out.length<items.length,`${k}: something stays in the group list`);
-  }
+test('wide row (A안): every button of the model exists, nothing twice, text formats left to the format window, shortcuts are real keys',async()=>{
+  const model=await import('../app/ed-toolbar-model.mjs');
+  const all=()=>true;
+  const lay=model.wideLayout(all);
+  const placed=[...lay.segments.flat(),...lay.symbols,...lay.more];
+  assert.equal(new Set(placed).size,placed.length,'no button twice');
+  assert.deepEqual(lay.segments[0],['style']);
+  assert.deepEqual(lay.segments[1],['bullet','ordered','check','align']);
+  assert.deepEqual(lay.segments[2].slice(0,4),['table','photo','file','link']);
+  assert.deepEqual(lay.segments[3],['blocks','undo','redo']);
+  assert.deepEqual(lay.more,['indent','outdent','quote','rule','nowStamp','plainPaste','form','gtask']);
+  for(const k of model.WIDE_TEXT_FORMAT) assert.ok(!placed.includes(k),`${k} is in the format window, not on the row`);
+  // Every button the layout names is made by the editor (a table row in BUTTONS·GROUPS·MORE or the wide-only [⋯]).
+  const made=[...edSource.matchAll(/\['(\w+)', '[^']*', (?:'[^']*'|null)(?:, '\w+')?\]/g)].map(m=>m[1]);
+  for(const k of placed) assert.ok(made.includes(k)||k==='gSym',`${k} exists`);
+  // A row that does not fit sends its last buttons to [⋯] (in front of the usual list), the style button never leaves.
+  const narrow=model.wideLayout(all,3);
+  assert.deepEqual(narrow.more.slice(0,3),['blocks','undo','redo']);
+  assert.deepEqual(model.wideLayout(all,99).segments,[['style']]);
+  // Only where the opener gives it: a missing button leaves no hole.
+  const bare=model.wideLayout(k=>!['photo','file','scan','blocks','form','gtask'].includes(k));
+  assert.deepEqual(bare.segments[2],['table','link','gSym']);
+  assert.deepEqual(bare.segments[3],['undo','redo']);
+  // Shortcuts shown are keys of the keymap.
+  for(const k of ['Mod-b','Mod-i','Mod-u','Mod-k','Mod-\\\\','Mod-z','Mod-y','Alt-F10']) assert.ok(edSource.includes(`'${k}'`)||edSource.includes(k),k);
+  assert.equal(model.shortcutOf('굵게'),'Ctrl+B');
+  assert.equal(model.tipFor('undo','Ctrl+Z'),'되돌리기 (Ctrl+Z)');
+  assert.equal(model.tipFor('nope'),null);
+  // The row's keyboard moves over buttons with the shared index rule.
+  assert.equal(model.nextIndex(0,3,'ArrowRight'),1);
+  assert.equal(model.nextIndex(0,3,'ArrowLeft'),2);
+});
+test('shortcuts in tooltips (a phone list and the wide row share one table)',async()=>{
   const shortcuts=Function(`return (${/export const SHORTCUTS = (\{[\s\S]*?\n\});/.exec(edSource)[1]})`)();
   assert.deepEqual([shortcuts.strong,shortcuts.em,shortcuts.underline,shortcuts.undo],['Ctrl+B','Ctrl+I','Ctrl+U','Ctrl+Z']);
-  // Every shortcut shown is a real key in the keymap.
-  for(const k of ['Mod-b','Mod-i','Mod-u','Mod-k','Mod-\\\\','Mod-z','Mod-y']) assert.ok(edSource.includes(`'${k}'`),k);
   assert.match(edSource,/b\.title = `\$\{name\} \(\$\{keyText\(SHORTCUTS\[key\]\)\}\)`/);
 });
 

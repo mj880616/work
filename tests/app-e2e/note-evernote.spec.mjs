@@ -171,7 +171,8 @@ for (const width of [1280, 390]) {
     await expect(page.locator('#edWindow [data-edw-title]')).toHaveValue('내 할 일 틀');
     // 제목 줄에는 [서식 ▾]가 없고, 위 도구 줄 [넣기 ▾] 안 [서식]으로 한 번 더 넣으면 쓴 글 뒤에 붙는다.
     await expect(page.locator('#edWindow [data-edw-form]')).toHaveCount(0);
-    await expect(page.locator('#edWindow [data-ed-panel="gInsert"] [data-ed-cmd="form"]')).toHaveText('서식');
+    // 폰은 [넣기 ▾] 안, 넓은 화면은 [⋯] 안(NOTE-노트편집기PC ③).
+    await expect(page.locator(`#edWindow [data-ed-panel="${touch ? 'gInsert' : 'gMore'}"] [data-ed-cmd="form"]`)).toHaveText('서식');
     await edCmd(edWin(page), 'form', {tap: touch});
     await expect(picks).toHaveCount(2); // 내 서식 하나 + [내 서식 삭제…]
     await press(picks.filter({hasText: '내 할 일 틀'}));
