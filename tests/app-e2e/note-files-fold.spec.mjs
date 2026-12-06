@@ -37,7 +37,7 @@ async function fixture(page, width) {
 }
 const detail = page => page.locator('[data-note-detail]');
 const openNote = async (page, id) => {
-  if (await detail(page).isVisible()) await closeNote(page);
+  if (await page.locator('[data-note-detail] [data-basket-read-text]').isVisible()) await closeNote(page);
   await expect(page.locator(`[data-note-row="${id}"]`)).toBeVisible();
   await page.locator(`[data-note-row="${id}"]`).click(); await expect(detail(page)).toBeVisible(); return detail(page); };
 
