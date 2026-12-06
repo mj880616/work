@@ -1,5 +1,5 @@
 // S87-03 사진 묶음 ② 나: (1) 사진 위·아래에 끌어 붙이기(미리보기·위아래 개수 제한 없음), (2) 위아래 묶음은 같은 크기 칸으로 정돈,
-// (3) 세로 4줄 넘으면 '+N장 더보기'로 접기(편집기·읽기 화면 같음), (4) 묶음 크기를 손잡이로 끌기(PC 마우스·폰 손가락, 최소·최대 한계).
+// (3) 세로 4줄 넘으면 '+N장 펼치기'로 접기(편집기·읽기 화면 같음), (4) 묶음 크기를 손잡이로 끌기(PC 마우스·폰 손가락, 최소·최대 한계).
 // 노트·하루기록이 같은 공용 편집기를 쓰므로 공용 편집기 시험 문서로 본다. 합성 데이터만.
 import {test, expect} from '@playwright/test';
 import {appOrigin} from './helpers/test-origin.mjs';
@@ -88,12 +88,12 @@ test.describe('PC 1280 위아래 붙이기', () => {
 test.describe('접기와 읽기 화면', () => {
   test.use({viewport: {width: 1280, height: 800}});
 
-  test('세로 4줄 넘으면 처음 4줄만 보이고 +N장 더보기로 그 자리에서 펼친다(편집기)', async ({page}) => {
+  test('세로 4줄 넘으면 처음 4줄만 보이고 +N장 펼치기로 그 자리에서 펼친다(편집기)', async ({page}) => {
     await open(page, column(6));
     const vis = () => page.locator('.ed-input .ed-photo-row .ed-photo').evaluateAll(els => els.filter(e => e.offsetParent).length);
     expect(await vis()).toBe(4);
     const more = page.locator('.ed-input .ed-stack-more');
-    await expect(more).toHaveText('+2장 더보기');
+    await expect(more).toHaveText('+2장 펼치기');
     await more.click();
     expect(await vis()).toBe(6);
     await expect(more).toHaveText('접기');
@@ -111,7 +111,7 @@ test.describe('접기와 읽기 화면', () => {
     const vis = () => out.locator('.ed-photo-row .ed-photo').evaluateAll(els => els.filter(e => e.offsetParent).length);
     expect(await vis()).toBe(4);
     const more = out.locator('.ed-stack-more');
-    await expect(more).toHaveText('+2장 더보기');
+    await expect(more).toHaveText('+2장 펼치기');
     const z = await out.locator('.ed-photo-row .ed-photo').evaluateAll(els => els.filter(e => e.offsetParent).map(e => { const r = e.getBoundingClientRect(); return [Math.round(r.width), Math.round(r.height)]; }));
     expect(new Set(z.map(String)).size).toBe(1);
     await more.click();

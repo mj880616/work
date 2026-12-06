@@ -1613,7 +1613,7 @@ export async function createDocEditor({host, value = null, onChange = null, labe
     });
     return handle;
   }
-  // 사진 묶음 위아래 붙임(S87-03): 줄 번호가 있는 묶음은 같은 크기 칸으로 줄지어 보이고(CSS .ed-stack), 4줄 넘으면 [+N장 더보기]로 접고,
+  // 사진 묶음 위아래 붙임(S87-03): 줄 번호가 있는 묶음은 같은 크기 칸으로 줄지어 보이고(CSS .ed-stack), 4줄 넘으면 [+N장 펼치기]로 접고,
   // 크기 손잡이(오른쪽 가장자리·오른쪽 아래 모서리, 손가락도)로 한 칸 크기를 끌어 바꾼다(저장 = photo_row.tile). 줄 번호 없는 옛 묶음은 틀 없이 그대로.
   function photoRowView(node, getPos) {
     const mk = (tag, cls) => { const e = document.createElement(tag); e.className = cls; return e; };
@@ -1636,7 +1636,7 @@ export async function createDocEditor({host, value = null, onChange = null, labe
       const fold = lines > PHOTO_STACK_LINES;
       more.hidden = !fold;
       content.classList.toggle('is-folded', fold && !open);
-      more.textContent = open ? '접기' : `+${hidden}장 더보기`;
+      more.textContent = open ? '접기' : `+${hidden}장 펼치기`;
       more.setAttribute('aria-expanded', open ? 'true' : 'false');
     };
     more.addEventListener('mousedown', e => e.preventDefault());

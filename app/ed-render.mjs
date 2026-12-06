@@ -192,7 +192,7 @@ function block(n) {
   }
 }
 // 사진 묶음 위아래 붙임(S87-03): 사진마다 줄 번호가 있으면 같은 크기 칸으로 줄지어 놓고, 세로로 PHOTO_STACK_LINES줄 넘는 사진은
-// '+N장 더보기'로 접는다(그 자리에서 펼침·접음, 글자 없는 상태로 저장되지 않음). 줄 번호가 없으면 옛 한 줄 묶음 그대로.
+// '+N장 펼치기'로 접는다(그 자리에서 펼침·접음, 글자 없는 상태로 저장되지 않음). 줄 번호가 없으면 옛 한 줄 묶음 그대로.
 function stackPhotos(line, n) {
   var list = n.content || [], figs = line.children, cols = 0, lines = 0, counts = [], i;
   for (i = 0; i < list.length; i++) if (!list[i].attrs || typeof list[i].attrs.row !== 'number') return line;
@@ -210,13 +210,13 @@ function stackPhotos(line, n) {
   if (lines > PHOTO_STACK_LINES) {
     var hidden = 0; for (i = 0; i < list.length; i++) if (list[i].attrs.row >= PHOTO_STACK_LINES) hidden++;
     line.classList.add('is-folded');
-    var more = make('button', 'ed-stack-more', '+' + hidden + '장 더보기');
+    var more = make('button', 'ed-stack-more', '+' + hidden + '장 펼치기');
     more.setAttribute('type', 'button'); more.setAttribute('aria-expanded', 'false');
     more.addEventListener('click', function () {
       var open = line.classList.toggle('is-open');
       line.classList.toggle('is-folded', !open);
       more.setAttribute('aria-expanded', open ? 'true' : 'false');
-      more.textContent = open ? '접기' : '+' + hidden + '장 더보기';
+      more.textContent = open ? '접기' : '+' + hidden + '장 펼치기';
     });
     var wrap = make('div', 'ed-stack-wrap'), frame = make('div', 'ed-stack-frame');
     frame.appendChild(line); wrap.appendChild(frame); wrap.appendChild(more);
