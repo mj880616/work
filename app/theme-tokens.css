@@ -74,6 +74,8 @@
   --kptu-danger:#b42318;--kptu-danger-soft:#fdecea;
   --kptu-text-title:20px;--kptu-text-subtitle:16px;--kptu-text-body:14px;--kptu-text-meta:12px;
   --kptu-touch-target:44px;
+  /* S87-07 표 칸 미니 막대(어두운 회색 막대·흰 글자): 밝은·어두운 화면 모두 같은 색 */
+  --kptu-bar-bg:#2b2f36;--kptu-bar-ink:#ffffff;--kptu-bar-hover:rgba(255,255,255,.16);--kptu-bar-active:rgba(255,255,255,.22);--kptu-bar-line:rgba(255,255,255,.22);--kptu-bar-danger:#ff9b93;
 }
 
 /* UI-디자인기준(8-9c): 새 디자인 기준의 공통 값. 값은 여기 한 곳에만 둔다.
