@@ -233,8 +233,9 @@
 .ed-tbar [aria-expanded="true"]{background:var(--kptu-bar-active)}
 .ed-tbar-row{display:flex;gap:2px}
 .ed-tbar-row button{text-align:center}
-.ed-tbar-more{display:flex;flex-direction:column;margin-top:4px;padding-top:4px;border-top:var(--ds-line-width,1px) solid var(--kptu-bar-line)}
+.ed-tbar-more{display:flex;flex-direction:column;flex:0 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;margin-top:4px;padding-top:4px;border-top:var(--ds-line-width,1px) solid var(--kptu-bar-line)}
 .ed-tbar-more[hidden]{display:none}
+.ed-tbar-more>button{flex:none}
 .ed-tbar-more .is-danger{color:var(--kptu-bar-danger)}
 @media (max-width:760px){.ed-tbar{--ctx-h:var(--kptu-touch-target,44px)}}
 /* NOTE-인용해서쓰기: 고른 글 바로 아래 작은 메뉴 [인용] — 표 칸 메뉴와 같은 작은 상자·단추(높이는 .ed-ctx 공용 값). */

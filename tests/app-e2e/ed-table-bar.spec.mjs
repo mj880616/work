@@ -3,6 +3,7 @@
 // 폰 412는 실제 손가락(Playwright hasTouch + CDP 터치)으로 꾹 누르고 단추를 누른다. PC 1280은 마우스 우클릭.
 import {test, expect} from '@playwright/test';
 import {appOrigin} from './helpers/test-origin.mjs';
+import {openHome} from './helpers/home-entry.mjs';
 
 const url = `${appOrigin}/tests/app-e2e/ed-editor-fixture.html`;
 const open = async (page, doc) => {
@@ -186,5 +187,67 @@ test.describe('PC 1280 — 우클릭 막대(회귀 없음)', () => {
     await box.locator('td').first().click({button: 'right'});
     await page.keyboard.press('Escape');
     await expect(bar(page)).toBeHidden();
+  });
+});
+
+// S87-07b: [⋯] 목록은 화면 높이 915·700·560(키보드)에서 하단바(72px)·눌린 칸을 가리지 않고, 모자라면 안에서 스크롤한다.
+for (const height of [915, 700, 560]) {
+  test.describe(`폰 412×${height} — [⋯] 목록 자리`, () => {
+    test.use({viewport: {width: 412, height}, hasTouch: true, isMobile: true});
+    test('목록 아래 끝이 하단바 위, 막대·목록이 눌린 칸을 덮지 않음, 항목 높이 44(10회)', async ({page}) => {
+      for (let i = 0; i < 10; i++) {
+        const box = await open(page, ed1(para('위 글'), table(5, 3, () => ({colwidth: [60]})), para('아래 글')));
+        const cell = box.locator('td').nth(4);
+        await hold(page, cell);
+        await item(page, '표 칸 메뉴 더 열기').tap();
+        await expect(item(page, '표 삭제')).toBeAttached();
+        const g = await page.evaluate(() => {
+          const b = document.querySelector('.ed-tbar').getBoundingClientRect();
+          const m = document.querySelector('.ed-tbar-more');
+          const sel = document.querySelector('td.selectedCell, td:focus-within') || null;
+          return {top: b.top, bottom: b.bottom, left: b.left, right: b.right, vh: window.visualViewport.height,
+            more: {h: m.clientHeight, sh: m.scrollHeight}, items: [...m.querySelectorAll('button:not([hidden])')].map(x => x.getBoundingClientRect().height), sel: !!sel};
+        });
+        const c = await cell.boundingBox();
+        expect(g.bottom, `반복 ${i}`).toBeLessThanOrEqual(g.vh - 72 + 0.5);
+        expect(g.top).toBeGreaterThanOrEqual(0);
+        const overlaps = !(g.bottom <= c.y + 0.5 || g.top >= c.y + c.height - 0.5 || g.right <= c.x || g.left >= c.x + c.width);
+        expect(overlaps, `반복 ${i}: 목록이 눌린 칸을 덮음`).toBe(false);
+        for (const h of g.items) expect(h).toBeGreaterThanOrEqual(43.5);
+        if (g.more.sh > g.more.h) expect(await page.evaluate(() => getComputedStyle(document.querySelector('.ed-tbar-more')).overflowY)).toBe('auto');
+        // 목록 끝 항목까지 닿는다(스크롤).
+        await item(page, '열 너비 고르게').scrollIntoViewIfNeeded();
+        const last = await item(page, '열 너비 고르게').boundingBox();
+        expect(last.y + last.height).toBeLessThanOrEqual(g.vh - 72 + 0.5);
+      }
+    });
+  });
+}
+
+// S87-07b: 폰 뒤로가기는 막대만 닫는다(실제 앱 화면·라우터). 막대가 없을 때는 평소처럼 이전 화면(창 닫기).
+test.describe('폰 412 — 뒤로가기(실제 앱 화면)', () => {
+  test.use({hasTouch: true, isMobile: true, viewport: {width: 412, height: 844}});
+  const tbl = {type: 'table', content: [0, 1].map(r => ({type: 'table_row', content: [0, 1].map(c => ({type: r ? 'table_cell' : 'table_header', attrs: {}, content: [para(`${r}${c}`)]}))}))};
+  test('막대·[⋯] 목록이 열려 있으면 뒤로가기는 막대만 닫고, 한 번 더 누르면 창이 닫힘(10회)', async ({page}) => {
+    await openHome(page);
+    for (let i = 0; i < 10; i++) {
+      await page.evaluate(async d => {
+        const m = await import('/app/ed-window.js');
+        window.__closed = [];
+        window.__edw = m.openEdWindow({title: '시험', doc: d, save: {run: async () => ({ok: true})}, onClose: r => { window.__closed.push(r); }});
+        await window.__edw.ready;
+      }, ed1(tbl));
+      const win = page.locator('#edWindow');
+      await expect(win).toBeVisible();
+      const cell = win.locator('td').first();
+      await hold(page, cell);
+      if (i % 2) await item(page, '표 칸 메뉴 더 열기').tap();
+      await page.evaluate(() => history.back());
+      await expect(bar(page)).toBeHidden();
+      await expect(win).toBeVisible();
+      expect(await page.evaluate(() => window.__closed.length)).toBe(0);
+      await page.evaluate(() => history.back());
+      await expect(win).toHaveCount(0);
+    }
   });
 });

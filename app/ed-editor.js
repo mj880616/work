@@ -2514,12 +2514,28 @@ export async function createDocEditor({host, value = null, onChange = null, labe
     const bottomRoom = vw <= 760 ? 72 : 12, gap = 6;
     const stick = root.querySelector('.ed-stick')?.getBoundingClientRect();
     const topRoom = Math.max(8, stick && stick.bottom > 0 && stick.bottom < vh / 2 ? stick.bottom + 4 : 0);
+    const keepScroll = ctxMore.scrollTop;
+    ctxMore.style.maxHeight = '';
     const r = ctx.getBoundingClientRect(), c = cell ? cell.getBoundingClientRect() : {left: ctxAt.x, right: ctxAt.x, top: ctxAt.y, bottom: ctxAt.y};
     const cx = cell ? Math.min(Math.max(ctxAt?.x ?? (c.left + c.right) / 2, c.left), c.right) : ctxAt.x;
-    let top = c.top - r.height - gap;
-    if (top < topRoom) top = c.bottom + gap;
-    if (top + r.height > vh - bottomRoom) top = Math.max(topRoom, Math.min(c.top - r.height - gap, vh - bottomRoom - r.height));
-    if (top + r.height > vh - bottomRoom) top = vh - bottomRoom - r.height;
+    // Room above and below the chosen cell (never the editor's button row, the phone's bottom bar or the keyboard). Above first; the ⋯ list
+    // goes to the side that holds it, and when neither does it takes the bigger side and scrolls inside (the chosen cell stays uncovered).
+    const roomAbove = c.top - gap - topRoom, roomBelow = vh - bottomRoom - (c.bottom + gap);
+    let top;
+    if (r.height <= roomAbove) top = c.top - r.height - gap;
+    else if (r.height <= roomBelow) top = c.bottom + gap;
+    else if (!ctxMore.hidden) {
+      const above = roomAbove > roomBelow, room = Math.max(0, above ? roomAbove : roomBelow);
+      const chrome = r.height - ctxMore.getBoundingClientRect().height;
+      ctxMore.style.maxHeight = `${Math.max(0, room - chrome)}px`;
+      top = above ? c.top - ctx.getBoundingClientRect().height - gap : c.bottom + gap;
+    } else {
+      top = c.top - r.height - gap;
+      if (top < topRoom) top = c.bottom + gap;
+      if (top + r.height > vh - bottomRoom) top = Math.max(topRoom, Math.min(c.top - r.height - gap, vh - bottomRoom - r.height));
+      if (top + r.height > vh - bottomRoom) top = vh - bottomRoom - r.height;
+    }
+    ctxMore.scrollTop = keepScroll;
     ctx.style.left = `${Math.max(8, Math.min(cx - r.width / 2, vw - r.width - 8))}px`;
     ctx.style.top = `${Math.max(8, top)}px`;
   }
@@ -2591,7 +2607,7 @@ export async function createDocEditor({host, value = null, onChange = null, labe
     if (refocus || inside) view.focus();
     syncBox();
   }
-  const followQuote = () => { if (!qmenu.hidden) placeQuoteMenu(); placeCtx(); };
+  const followQuote = e => { if (e?.target && ctx.contains(e.target)) return; if (!qmenu.hidden) placeQuoteMenu(); placeCtx(); }; // the ⋯ list's own scroll is not the page moving
   qmenu.addEventListener('pointerdown', e => { syncSelection(); e.preventDefault(); });
   qmenu.addEventListener('mousedown', e => e.preventDefault());
   qmenu.addEventListener('click', e => {
