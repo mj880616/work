@@ -1171,7 +1171,7 @@ export function mountNotes(host, {esc, rt = window.KPTURuntime, onOpenChange = (
   // UI-상단줄제목: the open note's title goes to the PC top line's place (topbar-actions.js kptu:where-item); null drops it.
   const sendWhere = name => window.dispatchEvent(new CustomEvent('kptu:where-item', {detail:{view:'basket', name, kind:'note'}}));
   // ED③ 노트: the body is the new editor (field, mounted by startEdit); the [마크다운] box is gone (결정 11 가; metadata.markdown is kept).
-  let field = null, fieldBase = null, bodyCursor = false;
+  let field = null, fieldBase = null, bodyCursor = false, photoTouched = false; // photoTouched: 이 편집에서 사진 올리기를 한 번이라도 시작했다(서버 판이 옮겨졌을 수 있다)
   detail.addEventListener('focusin', e => { if (editing && e.target?.closest?.('.ProseMirror')) bodyCursor = true; });
   const fields = () => ({title: detail.querySelector('[data-note-title-input]')});
   const textDirty = () => { if (!selected || !editing) return false; const f = fields(); return f.title.value !== (selected.title || '') || !!field?.isChanged(); };
@@ -1706,7 +1706,7 @@ export function mountNotes(host, {esc, rt = window.KPTURuntime, onOpenChange = (
     if (!selected || editing || busy) return;
     if (waitLine.going(selected.id)) { report('사진을 올리는 중이에요. 다 올라간 뒤에 수정할 수 있어요.'); return; }
     editing = true; bodyCursor = false; const f = fields(), id = selected.id, run = epoch; f.title.value = selected.title || ''; say('');
-    fieldBase = selected.updated_at;
+    fieldBase = selected.updated_at; photoTouched = false;
     paintMode(); fitHeight(f.title); f.title.focus(); // UI-줄입력늘어나기: 긴 제목도 열자마자 전체가 보이게
     const host = detail.querySelector('[data-note-body-field]');
     try {
@@ -1716,7 +1716,7 @@ export function mountNotes(host, {esc, rt = window.KPTURuntime, onOpenChange = (
       field?.destroy(); field = made; paintEditTags();
     } catch { if (run === epoch && editing) say('수정 화면을 열지 못했어요. 다시 눌러 주세요.'); }
   }
-  const dropField = () => { field?.destroy(); field = null; fieldBase = null; };
+  const dropField = () => { field?.destroy(); field = null; fieldBase = null; photoTouched = false; };
   // NOTE-노션편집 ①(나): '블록 편집'(손잡이 ⋮⋮) 켜기·끄기. 이 노트에서 고른 값(metadata.block_edit)이 먼저, 없으면 내 기본값(view_prefs.note_blocks), 없으면 끔(글쓰기).
   // [블록]을 누르면 이 노트 값과 내 기본값을 함께 기억한다(서버 저장, 기기 저장 없음). 노트 값 쓰기는 고치기가 아니라 updated_at·저장 판은 그대로다.
   const blocksFor = id => ({
@@ -1831,6 +1831,7 @@ export function mountNotes(host, {esc, rt = window.KPTURuntime, onOpenChange = (
       await fileQueue.settled(id);
       await noteReread.get(id)?.catch(() => {});
       const note = selected?.id === id ? selected : null; if (!note) throw new Error('노트가 바뀌어 넣지 못했어요.');
+      if (editing) photoTouched = true;
       const batch = createUploadBatch(id, note.attachments || []);
       batch.entries = [...files].map(file => ({file, kind:'pending', label:'대기'}));
       await uploadNoteFiles(id, batch, {rt, isCurrent:() => selected?.id === id, photoText:more ? 'hold' : 'later'});
@@ -1948,6 +1949,8 @@ export function mountNotes(host, {esc, rt = window.KPTURuntime, onOpenChange = (
       const id = selected.id; say('사진이 다 올라가면 이어서 저장해요…');
       while ((!handOff && field?.photosGoing?.()) || noteReread.has(id)) { await field.photosSettled(); await noteReread.get(id)?.catch(() => {}); if (!selected || selected.id !== id || !field) return {ok:false, message:'화면이 바뀌어 저장하지 못했어요.'}; }
     }
+    // 사진 올리기가 있었던 편집은 (남은 사진이 없어도, 마지막 장이 실패해 지운 뒤여도) 저장 직전에 판을 맞춘다: 서버 판은 올라간 사진마다 옮겨졌는데 노트 다시 읽기는 마지막 장이 끝날 때만 일어난다.
+    if (photoTouched && !handOff) { const id = selected.id; await syncBase(id); if (!selected || selected.id !== id || !field || !editing) return {ok:false, message:'화면이 바뀌어 저장하지 못했어요.'}; }
     const f = fields(), files = stay ? pendingFiles() : 0;
     if (!textDirty() && !files && !handOff) { if (stay) return {ok:true, message:'저장했어요'}; showToast('저장된 노트입니다.'); finishEdit({force:true}); return {ok:true}; }
     if (!textDirty() && !handOff) return await saveFiles();
@@ -1965,7 +1968,7 @@ export function mountNotes(host, {esc, rt = window.KPTURuntime, onOpenChange = (
       for (let turn = 0; ; turn++) {
         try { note = await saveNoteDoc(id, changes, rt); break; }
         catch (error) {
-          if (!(handOff && error?.code === 'note_changed' && turn < 2)) throw error;
+          if (!((handOff || photoTouched) && error?.code === 'note_changed' && turn < 2)) throw error;
           const before = fieldBase; await syncBase(id);
           if (run !== epoch || owner !== scope() || !fieldBase || fieldBase === before) throw error;
           changes.version = fieldBase;
