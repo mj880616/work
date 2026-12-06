@@ -815,6 +815,10 @@
 /* UI-일기손질 ⑥: 노트 읽기의 첨부도 공용 파일 한 줄(meeting-compact.js fileLine) — 종류 색 · 이름 / 크기 · 줄 끝 작은 [Drive에서 열기]. */
 #appView #basketView .note-files:empty{ display:none; }
 #appView #basketView .note-files{ display:grid; margin:8px 0 12px; padding:0 12px; border:var(--ds-line-width) solid var(--ds-line); border-radius:var(--ds-radius-box); background:var(--kptu-surface); }
+/* S86-03 NOTE-첨부접기: 노트 첨부 목록 머리 한 줄('첨부 N개' + 꺾쇠, 기본 접힘). 접혀도 개수는 보인다. 목록은 [hidden]. */
+#appView #basketView .note-files .note-files-head{ display:flex; align-items:center; justify-content:space-between; gap:6px; width:100%; box-sizing:border-box; min-height:var(--kptu-touch-target,44px); padding:0; border:0; background:none; font:inherit; font-size:var(--ds-compact-text); color:var(--kptu-muted); text-align:left; cursor:pointer; }
+#appView #basketView .note-files .note-files-head:focus-visible{ outline:2px solid var(--kptu-primary-ink); outline-offset:2px; }
+#appView #basketView .note-files .note-files-list[hidden]{ display:none; }
 #appView #basketView .note-files .file-line-main{ flex-direction:column; align-items:flex-start; gap:0; }
 #appView #basketView .note-files .file-line-main b{ max-width:100%; }
 #appView #basketView .note-files a.file-line-link{ position:relative; flex:none; display:inline-flex; align-items:center; box-sizing:border-box; height:var(--ds-compact-height); padding:0 var(--ds-compact-pad-x);

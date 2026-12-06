@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { openNoteFiles } from './helpers/note-files.mjs';
 import { openHome } from './helpers/home-entry.mjs';
 import { basketKindButton, openKindMenu } from './helpers/basket-kind.mjs';
 import { noteMenuAction } from './helpers/note-menu.mjs';
@@ -43,6 +44,7 @@ async function fixture(page, width, {extra = 0, uploadError = null} = {}) {
   await page.locator('[data-note-row="n-1"]').click();
   await noteMenuAction(page, 'data-note-edit', {width});
   await expect(page.locator('[data-note-detail] [data-note-body-field] .ProseMirror')).toBeVisible();
+  await openNoteFiles(page);
   return {notes, writes, uploads};
 }
 const fileMenu = (page, id) => page.locator(`[data-note-file-more="${id}"]`);

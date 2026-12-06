@@ -1,4 +1,5 @@
 import {test,expect} from '@playwright/test';
+import { openNoteFiles } from './helpers/note-files.mjs';
 import {openHome} from './helpers/home-entry.mjs';
 import {noteMenuAction} from './helpers/note-menu.mjs';
 import { chooseBasketKind, basketPaneButton, openForget } from './helpers/basket-kind.mjs';
@@ -203,7 +204,7 @@ for(const width of [390,1280])test(`⑥ an opened note draws only its own head (
  await page.locator('[data-note-cancel]').click();
  // Files: the shared line (kind tag · name / size · small [Drive에서 열기]).
  const lines=page.locator('[data-note-attachments] .file-line');
- await expect(lines).toHaveCount(2);
+ await expect(lines).toHaveCount(2);await openNoteFiles(page);
  await expect(lines.nth(0).locator('.file-kind')).toHaveText('PDF');await expect(lines.nth(1).locator('.file-kind')).toHaveText('HWP');
  await expect(lines.nth(0).locator('.file-line-main b')).toHaveText('교섭요구안.pdf');await expect(lines.nth(0).locator('.file-line-main small')).toHaveText('200.0 KB');
  const link=lines.nth(0).getByRole('link',{name:'교섭요구안.pdf Drive에서 열기'});
