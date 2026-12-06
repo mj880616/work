@@ -376,7 +376,7 @@ export function createShareReadHandler(
           let img: { bytes: Uint8Array; type: string } | null = null;
           try { img = path ? await reader.imageForPath!(path) : null; } catch { log("share_page_media_unavailable"); }
           if (!img || !IMAGE_TYPES.has(img.type) || img.bytes.byteLength < 1 || img.bytes.byteLength > MAX_IMAGE_BYTES) return notFound();
-          return new Response(img.bytes, { status: 200, headers: { ...headers, "Content-Type": img.type } });
+          return new Response(img.bytes as unknown as BodyInit, { status: 200, headers: { ...headers, "Content-Type": img.type } });
         }
         return reply({ ok: true, page: { title, ...(description ? { description } : {}), ...(path ? { image: true } : {}) } }, 200);
       };
