@@ -223,22 +223,20 @@
 /* 표 칸 메뉴(우클릭·폰 길게 누르기): 작은 떠 있는 목록 */
 .ed-ctx{position:fixed;z-index:30;display:flex;flex-direction:column;min-width:140px;padding:4px;border:var(--ds-line-width,1px) solid var(--kptu-border-strong);border-radius:var(--ds-radius-control,8px);background:var(--kptu-surface);box-shadow:var(--kptu-shadow-float)}
 .ed-ctx[hidden]{display:none}
-.ed-ctx button{height:var(--ds-compact-height-sm,28px);padding:0 10px;border:0;border-radius:6px;background:transparent;color:var(--kptu-ink);font:inherit;font-size:var(--ds-compact-text,13px);text-align:left;cursor:pointer}
-.ed-ctx button:hover,.ed-ctx button:focus-visible{background:var(--kptu-surface-subtle);outline:none}
+.ed-ctx button{height:var(--ctx-h,var(--ds-compact-height-sm,28px));min-width:var(--ctx-h,0);padding:0 10px;border:0;border-radius:6px;background:transparent;color:var(--ctx-ink,var(--kptu-ink));font:inherit;font-size:var(--ds-compact-text,13px);text-align:left;cursor:pointer}
+.ed-ctx button:hover,.ed-ctx button:focus-visible{background:var(--ctx-hover,var(--kptu-surface-subtle));outline:none}
 .ed-ctx button:disabled{opacity:.4;cursor:default}
 /* S87-07 표 칸 미니 막대(폰 시안 C, docs/design/approved/phone-table-menu-C.md): 셀 위(자리 없으면 아래)에 뜨는 어두운 막대 [줄＋][칸＋][열－][열＋][⋯].
-   어두운 회색 바탕·흰 글자는 밝은·어두운 화면 모두 같은 막대 색(토큰 없음, 이 막대 한 곳). 단추 높이는 폰 44(--kptu-touch-target)·PC 32(--ds-compact-height). */
-.ed-tbar{min-width:0;padding:4px;border-color:#2b2f36;background:#2b2f36;color:#fff}
-.ed-tbar button{height:var(--ds-compact-height,32px);min-width:var(--ds-compact-height,32px);padding:0 10px;color:#fff;text-align:center;white-space:nowrap}
-.ed-tbar button:hover,.ed-tbar button:focus-visible{background:rgba(255,255,255,.16);outline:none}
-.ed-tbar button:focus-visible{box-shadow:inset 0 0 0 2px #fff}
-.ed-tbar button[aria-expanded="true"]{background:rgba(255,255,255,.22)}
+   어두운 회색 바탕·흰 글자는 밝은·어두운 화면 모두 같은 막대 색(토큰 없음, 이 막대 한 곳). 단추 모양은 위 .ed-ctx 단추 규칙을 그대로 쓰고
+   막대는 값(--ctx-*)만 바꾼다. 단추 높이는 폰 44(--kptu-touch-target)·PC 32(--ds-compact-height). */
+.ed-tbar{--ctx-ink:#fff;--ctx-hover:rgba(255,255,255,.16);--ctx-h:var(--ds-compact-height,32px);min-width:0;padding:4px;border-color:#2b2f36;background:#2b2f36;color:#fff}
+.ed-tbar [aria-expanded="true"]{background:rgba(255,255,255,.22)}
 .ed-tbar-row{display:flex;gap:2px}
+.ed-tbar-row button{text-align:center}
 .ed-tbar-more{display:flex;flex-direction:column;margin-top:4px;padding-top:4px;border-top:var(--ds-line-width,1px) solid rgba(255,255,255,.22)}
 .ed-tbar-more[hidden]{display:none}
-.ed-tbar-more button{text-align:left}
-.ed-tbar-more button.is-danger{color:#ff9b93}
-@media (max-width:760px){.ed-tbar button{height:var(--kptu-touch-target,44px);min-width:var(--kptu-touch-target,44px)}}
+.ed-tbar-more .is-danger{color:#ff9b93}
+@media (max-width:760px){.ed-tbar{--ctx-h:var(--kptu-touch-target,44px)}}
 /* NOTE-인용해서쓰기: 고른 글 바로 아래 작은 메뉴 [인용] — 표 칸 메뉴와 같은 작은 상자·단추(높이는 .ed-ctx 공용 값). */
 .ed-qmenu{min-width:0;padding:2px}
 .ed-qmenu button{padding:0 var(--ds-compact-pad-x,12px)}
