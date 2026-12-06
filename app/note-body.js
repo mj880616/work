@@ -239,6 +239,8 @@ export async function mountEditField(host, note, {photos = null, files = null, l
     photosSettled: () => editor.photosSettled?.() || Promise.resolve(),
     pendingCount: () => editor.pendingCount?.() || 0,
     takePending: () => editor.takePending?.() || [],
+    holdBack: () => editor.holdBack?.(),
+    releaseHold: () => editor.releaseHold?.(),
     destroy: () => { dropBox(); editor.destroy(); },
   };
 }

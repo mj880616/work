@@ -260,3 +260,22 @@ test('여러 장이 올라가는 중에 저장해도 편집창은 바로 닫히�
  expect(JSON.stringify(f.writes.at(-1).body.doc)).not.toContain('blob:');
  expect(f.errors).toEqual([]);
 });
+
+// S87-05b: 사진이 몇 장 먼저 올라간 뒤에 저장해도(서버 노트 판이 사진마다 바뀐다) 저장이 거절되지 않고, 나머지는 뒤에서 올라가 자리가 채워진다.
+for(const {width,count,upDelay} of [{width:412,count:4,upDelay:600},{width:1280,count:4,upDelay:600},{width:412,count:6,upDelay:200},{width:1280,count:6,upDelay:200}]){
+ test(`${count}장 중 1장 완료 뒤 저장(${width}, 장당 ${upDelay}ms): 창이 닫히고 자리가 남았다가 모두 채워지며 '그사이 바뀌었어요'가 없다`,async({page})=>{
+  const f=await fixture(page,{width,upDelay});
+  const names=Array.from({length:count},(_,i)=>`가짜${i+1}.png`);
+  await pick(page,f.box,names.map(name=>({name,mimeType:'image/png',buffer:PNG})));
+  await expect(f.field.locator('figure.ed-photo img.ed-photo-img')).toHaveCount(count,{timeout:1500});
+  await expect.poll(()=>f.uploads.length,{timeout:5000}).toBe(1);
+  await page.locator('[data-note-detail] [data-note-save]').click();
+  await expect(page.locator('#toast')).toContainText('노트를 저장했습니다.');
+  await expect(f.box).toBeHidden();
+  expect(f.writes.some(w=>w.body?.doc&&JSON.stringify(w.body.doc).includes('"wait"')||w.body?.doc&&JSON.stringify(w.body.doc).includes('drive:photo_'))).toBe(true); // 저장된 글에 사진 자리(또는 올라간 사진)가 있다
+  await expect.poll(()=>f.uploads.map(u=>u.name),{timeout:20000}).toEqual(names);
+  await expect.poll(()=>{const w=JSON.stringify(f.writes.at(-1).body.doc);return names.every((_,i)=>w.includes(`"src":"drive:photo_${i+1}"`))&&!w.includes('"wait"');},{timeout:10000}).toBe(true);
+  await expect(page.locator('body')).not.toContainText('그사이 바뀌었어요');
+  expect(f.errors).toEqual([]);
+ });
+}

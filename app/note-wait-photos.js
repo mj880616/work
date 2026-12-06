@@ -20,7 +20,9 @@ export function createWaitLine({upload, fill, scope = () => '', say = announceDo
       const it = items.get(tokens[i]);
       if (!it || it.status !== 'going') continue;
       try {
-        const made = it.flight ? await it.flight : await upload(noteId)(it.file, {more: i < tokens.length - 1});
+        const sendNow = () => upload(noteId)(it.file, {more: i < tokens.length - 1});
+        // 저장과 겹쳐 이미 가던 한 장이 '그사이 바뀜'으로 거절되면(저장이 노트 판을 먼저 옮김) 새 판에서 한 번 더 올린다.
+        const made = it.flight ? await it.flight.catch(e => { if (e?.code === 'note_changed') return sendNow(); throw e; }) : await sendNow();
         it.flight = null;
         it.src = made.src; done.set(it.token, made.src);
       } catch (e) {

@@ -1808,7 +1808,15 @@ export function mountNotes(host, {esc, rt = window.KPTURuntime, onOpenChange = (
       } catch (e) { if (e?.code !== 'note_changed' || turn === 3) throw e; }
     }
   }
-  const waitLine = createWaitLine({upload:id => (file, opts) => photosFor(id).add(file, opts), fill:fillWaitInNote, scope});
+  // S87-05b: 저장 뒤 뒤에서 올리는 사진은 올리기 직전에 서버의 지금 첨부를 이 화면의 기준으로 삼는다(저장 결과와 앞 사진의 올리기가 겹쳐 화면의 첨부 목록이 낡았을 수 있다 —
+  // 낡은 채 올리면 앞 사진을 이번 사진으로 잘못 알아본다). 앞 올리기·다시 읽기가 끝난 뒤에 읽는다.
+  async function freshAttachments(id) {
+    await fileQueue.settled(id); await noteReread.get(id)?.catch(() => {});
+    let row = null; try { row = await readNoteDoc(id, rt); } catch { /* 못 읽으면 지금 목록으로 */ }
+    if (!row || selected?.id !== id) return;
+    selected = {...selected, attachments:row.attachments}; notes = notes.map(n => n.id === id ? selected : n);
+  }
+  const waitLine = createWaitLine({upload:id => async (file, opts) => { await freshAttachments(id); return photosFor(id).add(file, opts); }, fill:fillWaitInNote, scope});
   // 읽기 화면의 사진 자리 글자: 올리는 중이면 '올리는 중', 아니면(못 올렸거나 새로 고침으로 끊김) '올리지 못한 사진'.
   const paintWaits = () => {
     if (!selected || editing) return;
@@ -1902,13 +1910,40 @@ export function mountNotes(host, {esc, rt = window.KPTURuntime, onOpenChange = (
   // save() resolves {ok:true} or {ok:false, message}; the big window's save icon waits for it (same path as [저장]).
   // stay (the big window): the edit stays open after the save (NOTE-큰창저장유지); the window shows the message.
   // ED③ 노트: title, the letters taken out of the saved form (raw_text, for search·AI·journal) and the saved form (doc) go in one guarded write.
-  async function save({stay = false} = {}) {
+  // S87-05b: [저장]이 사진 올리기를 멈춰 세웠는데(holdBack) 저장이 안 됐으면 멈춘 사진을 다시 보낸다.
+  let saveHeld = false;
+  async function save(opts = {}) {
+    if (saveHeld) return {ok:false, message:'저장하는 중이에요.'};
+    const field0 = field; let result;
+    try { result = await saveNote(opts, () => { saveHeld = true; }); }
+    finally { if (saveHeld) { saveHeld = false; if (!result?.ok) field0?.releaseHold?.(); } }
+    return result;
+  }
+  // 저장 직전의 판: 이 편집 동안 사진이 올라가며(more=true는 노트를 다시 읽지 않는다) 서버 판이 바뀌었으면 그 판을 쓴다. 글(제목·본문·서식)이 다른 곳에서 바뀐 경우에는
+  // 판을 옮기지 않아 그대로 '그사이 바뀌었어요'로 멈춘다(다른 사람이 실제로 고친 것은 덮어쓰지 않는다).
+  async function syncBase(id) {
+    let row = null;
+    try { row = await readNoteDoc(id, rt); } catch {}
+    if (!row || !selected || selected.id !== id || !fieldBase) return;
+    const same = row.title === selected.title && row.raw_text === selected.raw_text && JSON.stringify(row.doc ?? null) === JSON.stringify(selected.doc ?? null);
+    if (same && Date.parse(row.updated_at) > Date.parse(fieldBase)) fieldBase = row.updated_at; // 첨부·목록은 건드리지 않는다(올라가는 사진이 그때그때 맞춰 두고, 이 읽기는 그 사이 낡을 수 있다)
+  }
+  async function saveNote({stay = false} = {}, markHeld = () => {}) {
     if (!selected || !editing || busy) return {ok:false, message:'지금은 저장할 수 없어요.'};
     if (!field) { const message = '수정 화면을 여는 중이에요. 잠시 뒤 다시 눌러 주세요.'; say(message); return {ok:false, message}; }
     // PHOTO-넣기빠르게: 아직 올라가는 사진이 있으면 다 올라간 뒤(바꿔치기·노트 다시 읽기까지) 이어서 저장한다 — 저장하는 글에 올라가는 사진이 빠지지 않게.
     // S87-05: [저장]은 사진을 기다리지 않는다 — 아직 올라가는 사진은 글에 '올리는 중' 자리로 저장하고, 편집창을 닫은 뒤 뒤에서 올려 자리를 채운다.
     // (큰 창 저장 유지(stay)는 창이 열려 있어 편집기가 계속 올리므로 예전처럼 기다린다.)
-    const handOff = !stay && (field.pendingCount?.() || 0) > 0;
+    let handOff = !stay && (field.pendingCount?.() || 0) > 0;
+    if (handOff) {
+      const id = selected.id; markHeld(); say('저장 준비 중…');
+      field.holdBack(); // 아직 시작 안 한 사진은 멈춘다(이미 가는 한 장은 기다리지 않고 넘긴다)
+      while (noteReread.has(id)) await noteReread.get(id)?.catch(() => {});
+      if (!selected || selected.id !== id || !field || !editing) return {ok:false, message:'화면이 바뀌어 저장하지 못했어요.'};
+      await syncBase(id);
+      if (!selected || selected.id !== id || !field || !editing) return {ok:false, message:'화면이 바뀌어 저장하지 못했어요.'};
+      handOff = (field.pendingCount?.() || 0) > 0;
+    }
     if ((!handOff && field.photosGoing?.()) || noteReread.has(selected.id)) {
       const id = selected.id; say('사진이 다 올라가면 이어서 저장해요…');
       while ((!handOff && field?.photosGoing?.()) || noteReread.has(id)) { await field.photosSettled(); await noteReread.get(id)?.catch(() => {}); if (!selected || selected.id !== id || !field) return {ok:false, message:'화면이 바뀌어 저장하지 못했어요.'}; }
@@ -1925,7 +1960,17 @@ export function mountNotes(host, {esc, rt = window.KPTURuntime, onOpenChange = (
       // 이 노트의 첨부가 뒤에서 올라가는 중이면 글 저장은 그 뒤에 선다: 첨부가 노트의 판(updated_at)을 옮기므로, 먼저 보내면 글 저장도
       // 올리기도 '다른 곳에서 바뀜'으로 잘못 걸린다. 다 올라간 뒤의 판(fieldBase)으로 저장한다.
       if (fileQueue.going(id)) { say('첨부가 다 올라가면 이어서 저장해요…'); await fileQueue.settled(id); if (run !== epoch || owner !== scope()) return {ok:false, message:'화면이 바뀌어 저장 결과를 확인하지 못했어요.'}; changes.version = fieldBase; }
-      const note = await saveNoteDoc(id, changes, rt);
+      let note;
+      // 넘긴 사진이 이미 가는 한 장은 그 서버 쓰기가 저장과 겹칠 수 있다: 글이 그대로인데 판만 옮겨졌으면(사진이 올라간 것) 그 판으로 다시 저장한다(최대 3번).
+      for (let turn = 0; ; turn++) {
+        try { note = await saveNoteDoc(id, changes, rt); break; }
+        catch (error) {
+          if (!(handOff && error?.code === 'note_changed' && turn < 2)) throw error;
+          const before = fieldBase; await syncBase(id);
+          if (run !== epoch || owner !== scope() || !fieldBase || fieldBase === before) throw error;
+          changes.version = fieldBase;
+        }
+      }
       if (run !== epoch || owner !== scope()) return {ok:false, message:'화면이 바뀌어 저장 결과를 확인하지 못했어요.'};
       notes = notes.map(n => n.id === id ? note : n); selected = note; fieldBase = note.updated_at; field.markSaved(); renderList(); paintMeta(); pubPhotos(note);
       if (stay && files) { lock(false); return await saveFiles({textSaved:true}); }

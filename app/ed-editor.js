@@ -1960,10 +1960,12 @@ export async function createDocEditor({host, value = null, onChange = null, labe
     const run = async () => {
       try {
         if (info.hold) { try { info.file = await info.hold; } catch { markUnreadable(info); return; } finally { info.hold = null; } }
-        if (info.unreadable || handedOver) return;
+        if (info.unreadable) return;
+        if (handedOver) { info.held = true; return; }
         if (!info.up) info.up = await shrinkTurn(() => (photos.prepare ? photos.prepare(info.file) : info.file)).catch(() => info.file);
         info.failed = false; info.paint();
         if (view.isDestroyed) return;
+        if (handedOver) { info.held = true; return; } // 줄이는 사이 [저장]이 넘겨 받기로 했으면 시작하지 않는다
         info.flight = photos.add(info.up, {more: photoLeft > 1});
         const made = await info.flight;
         info.done = true; info.src = made.src; info.flight = null; swapLocal(info.local, made.src); info.paint();
@@ -2918,6 +2920,14 @@ export async function createDocEditor({host, value = null, onChange = null, labe
   const pendingInfos = () => { const out = []; view.state.doc.descendants(n => { const info = n.type === N.image ? localPhotos.get(n.attrs.src) : null; if (info && !info.done && !info.unreadable && !out.includes(info)) out.push(info); }); return out; };
   const pendingCount = () => pendingInfos().length;
   let handedOver = false;
+  // S87-05b: [저장]은 넘기기 전에 먼저 새 사진 시작을 멈춘다(holdBack) — 저장하는 사이 다음 사진의 서버 쓰기가 저장 쓰기와 겹쳐 서로 '그사이 바뀜'으로 걸리지 않게.
+  // 이미 가는 한 장은 기다리지 않고 넘긴다(flight). 저장이 안 되면 releaseHold()가 멈춘 사진을 다시 보낸다.
+  const holdBack = () => { handedOver = true; };
+  function releaseHold() {
+    if (!handedOver) return;
+    handedOver = false;
+    for (const info of pendingInfos()) if (info.held && !info.flight && !info.done) { info.held = false; void sendLocal(info); }
+  }
   function takePending() {
     handedOver = true; // 아직 시작 안 한 사진은 이 편집기가 더 보내지 않는다(넘겨 받은 쪽이 보낸다). 이미 가는 중인 한 장은 flight로 넘긴다.
     // 저장한 글에 '올리는 중 자리'로 들어간 사진 전부. 저장하는 사이 이미 다 올라간 사진은 그 결과(src)를 그대로 넘긴다(자리가 비어 남지 않게).
@@ -2954,7 +2964,7 @@ export async function createDocEditor({host, value = null, onChange = null, labe
   void gtaskPart?.sync();
   if (blocks) setBlocks(!!blocks.on);
   return {
-    view, root, getValue, isEmpty, closeBoxes, hasBox: boxOpen, photosGoing, photosSettled, pendingCount, takePending,
+    view, root, getValue, isEmpty, closeBoxes, hasBox: boxOpen, photosGoing, photosSettled, pendingCount, takePending, holdBack, releaseHold,
     setBlocks: on => setBlocks(on), blocksOn: () => !!blockPart?.isOn(), syncTasks: () => gtaskPart?.sync(),
     getText: () => toPlain(getValue()),
     // ED③ 노트: put a whole saved form in (the big window hands its text back to the note's edit field). A fresh undo history.

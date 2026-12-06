@@ -75,3 +75,16 @@ test('같은 노트의 두 번째 저장 사진은 앞 사진들이 끝난 뒤�
   open(); await Promise.all([p1, p2]);
   assert.deepEqual(order, ['start a', 'end a', 'start b', 'end b']);
 });
+
+test('S87-05b: 저장과 겹쳐 이미 가던 한 장이 note_changed로 거절되면 새 판에서 한 번 더 올려 채운다(다른 실패는 그대로 실패)', async () => {
+  const t = make();
+  const flight = Promise.reject(Object.assign(new Error('그사이 바뀜'), {code: 'note_changed'}));
+  flight.catch(() => {});
+  await t.line.add('n1', [{token: 'tokaaaaaa1', file: {name: 'a'}, flight}, ...items('b')]);
+  assert.deepEqual(t.calls.map(c => [c.name, c.more]), [['a', true], ['b', false]]);
+  assert.deepEqual([...t.fills[0].done.keys()], ['tokaaaaaa1', 'tokbaaaa']);
+  const other = make();
+  const bad = Promise.reject(Object.assign(new Error('다른 실패'), {code: 'x'})); bad.catch(() => {});
+  await other.line.add('n1', [{token: 'tokcccccc1', file: {name: 'c'}, flight: bad}]);
+  assert.equal(other.calls.length, 0); assert.equal(other.line.state('tokcccccc1'), 'failed');
+});
