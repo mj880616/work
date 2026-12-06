@@ -70,6 +70,8 @@ import { prepareSave } from './ed-window-model.mjs';
 import { toPlain } from './ed-text.mjs';
 import { mountQuick } from './home-quick.js';
 import { driveFileUrl, fileSize, createUploadBatch, uploadNoteFiles, noteFileLine } from './basket-upload.js';
+import { createWaitLine } from './note-wait-photos.js';
+import { fillWaitPhotos } from './ed-wait-model.mjs';
 import { setUploadRetry, announceDock } from './upload-progress.js';
 import { announceUploaded } from './upload-done.js';
 import { fileLine } from './meeting-compact.js';
@@ -1521,7 +1523,7 @@ export function mountNotes(host, {esc, rt = window.KPTURuntime, onOpenChange = (
     text.classList.toggle('basket-read-empty', !raw);
     if (!raw) return showPlainText(text, htmlCount || files ? '' : '본문이 없는 노트입니다.');
     // ED③ 노트: a note saved in the new editor reads its saved form (ed-render: headings, tables, colours, photos of this note).
-    if (paintDoc(text, selected, {rt, tasks:noteTaskProvider(selected.id, {rt})})) { noteMarksNow(); return; }
+    if (paintDoc(text, selected, {rt, tasks:noteTaskProvider(selected.id, {rt})})) { paintWaits(); noteMarksNow(); return; }
     showPlainText(text, raw);
     // NOTE-마크다운선택: a note with 마크다운 off is shown exactly as written (no list, heading or indent made from its lines).
     text.dataset.noteView = noteMarkdown(selected) ? 'markdown' : 'plain';
@@ -1702,6 +1704,7 @@ export function mountNotes(host, {esc, rt = window.KPTURuntime, onOpenChange = (
   // The note's version (updated_at) at that moment is the save's guard: a note changed in another tab or device is refused (note_changed).
   async function startEdit() {
     if (!selected || editing || busy) return;
+    if (waitLine.going(selected.id)) { report('사진을 올리는 중이에요. 다 올라간 뒤에 수정할 수 있어요.'); return; }
     editing = true; bodyCursor = false; const f = fields(), id = selected.id, run = epoch; f.title.value = selected.title || ''; say('');
     fieldBase = selected.updated_at;
     paintMode(); fitHeight(f.title); f.title.focus(); // UI-줄입력늘어나기: 긴 제목도 열자마자 전체가 보이게
@@ -1785,7 +1788,34 @@ export function mountNotes(host, {esc, rt = window.KPTURuntime, onOpenChange = (
     if (!row || pinLock.noteHidden(row)) { showToast(row ? '잠긴 노트예요.' : '연결한 노트를 찾지 못했어요. 삭제됐을 수 있어요.'); return; }
     if (!busy) open(row.id);
   });
-  const photosFor = id => notePhotos({rt, getNote:() => selected?.id === id ? selected : null, upload:noteUpload(id)});
+  const photosFor = id => ({...notePhotos({rt, getNote:() => selected?.id === id ? selected : null, upload:noteUpload(id)}), waiting:token => waitLine.state(token), dropWait:token => waitLine.forget(token)});
+  // S87-05: [저장]을 눌렀을 때 아직 다 못 올린 사진은 편집창을 닫은 뒤 뒤에서 올리고, 끝나면 글의 사진 자리(image.wait)를 한 번에 채운다(note-wait-photos.js).
+  // 채우기는 노트를 새로 읽어 그 자리만 바꿔 저장한다(그사이 노트가 바뀌었으면 다시 읽어 최대 4번).
+  async function fillWaitInNote(id, done) {
+    for (let turn = 0; turn < 4; turn++) {
+      const row = await readNoteDoc(id, rt);
+      if (!row?.doc) return;
+      const out = fillWaitPhotos(row.doc, done);
+      if (!out.changed) return;
+      const prep = prepareSave({value:out.value, limit:100000});
+      if (!prep.ok) throw new Error(prep.message);
+      try {
+        const saved = await saveNoteDoc(id, {title:row.title, raw_text:prep.text, doc:prep.value, version:row.updated_at}, rt);
+        notes = notes.map(n => n.id === id ? saved : n);
+        if (selected?.id === id) { selected = saved; if (!editing) paintRead(); paintMeta(); }
+        renderList();
+        return;
+      } catch (e) { if (e?.code !== 'note_changed' || turn === 3) throw e; }
+    }
+  }
+  const waitLine = createWaitLine({upload:id => noteUpload(id), fill:fillWaitInNote, scope});
+  // 읽기 화면의 사진 자리 글자: 올리는 중이면 '올리는 중', 아니면(못 올렸거나 새로 고침으로 끊김) '올리지 못한 사진'.
+  const paintWaits = () => {
+    if (!selected || editing) return;
+    for (const place of detail.querySelectorAll('[data-ed-wait]')) { const mark = place.querySelector('.ed-photo-mark'); if (mark) mark.textContent = waitLine.state(place.dataset.edWait) === 'going' ? '사진 올리는 중…' : '올리지 못한 사진'; }
+  };
+  waitLine.subscribe(paintWaits);
+  window.addEventListener('kptu:before-reload', event => { if (event?.detail && waitLine.any()) event.detail.otherDraft = true; });
   const filesFor = id => noteFiles({getNote:() => selected?.id === id ? selected : null, upload:noteUpload(id)});
   function noteUpload(id) {
     return async (files, {more = false} = {}) => {
@@ -1795,7 +1825,7 @@ export function mountNotes(host, {esc, rt = window.KPTURuntime, onOpenChange = (
       const note = selected?.id === id ? selected : null; if (!note) throw new Error('노트가 바뀌어 넣지 못했어요.');
       const batch = createUploadBatch(id, note.attachments || []);
       batch.entries = [...files].map(file => ({file, kind:'pending', label:'대기'}));
-      await uploadNoteFiles(id, batch, {rt, isCurrent:() => selected?.id === id});
+      await uploadNoteFiles(id, batch, {rt, isCurrent:() => selected?.id === id, photoText:more ? 'hold' : 'later'});
       // PHOTO-넣기빠르게: 사진을 뒤이어 더 올릴 때(more)는 노트를 다시 읽지 않고 올린 결과의 첨부만 이 노트에 반영한다(다음 사진이 그 첨부 위에서 이어 올라감).
       // 노트 전체를 다시 읽고 목록을 다시 그리는 일은 마지막 사진 뒤 한 번만 — 그것도 사진을 기다리게 하지 않고 뒤에서 하되, 다음 올리기·저장은 그 뒤에 선다.
       // 올린 첨부는 노트를 다시 읽기 전에도 이 노트에 먼저 반영한다: 기기가 못 그리는 사진(HEIC 등)은 올린 직후 서버 사진 주소를 이 첨부로 찾아 새로 그리는데,
@@ -1876,14 +1906,17 @@ export function mountNotes(host, {esc, rt = window.KPTURuntime, onOpenChange = (
     if (!selected || !editing || busy) return {ok:false, message:'지금은 저장할 수 없어요.'};
     if (!field) { const message = '수정 화면을 여는 중이에요. 잠시 뒤 다시 눌러 주세요.'; say(message); return {ok:false, message}; }
     // PHOTO-넣기빠르게: 아직 올라가는 사진이 있으면 다 올라간 뒤(바꿔치기·노트 다시 읽기까지) 이어서 저장한다 — 저장하는 글에 올라가는 사진이 빠지지 않게.
-    if (field.photosGoing?.() || noteReread.has(selected.id)) {
+    // S87-05: [저장]은 사진을 기다리지 않는다 — 아직 올라가는 사진은 글에 '올리는 중' 자리로 저장하고, 편집창을 닫은 뒤 뒤에서 올려 자리를 채운다.
+    // (큰 창 저장 유지(stay)는 창이 열려 있어 편집기가 계속 올리므로 예전처럼 기다린다.)
+    const handOff = !stay && (field.pendingCount?.() || 0) > 0;
+    if ((!handOff && field.photosGoing?.()) || noteReread.has(selected.id)) {
       const id = selected.id; say('사진이 다 올라가면 이어서 저장해요…');
-      while (field?.photosGoing?.() || noteReread.has(id)) { await field.photosSettled(); await noteReread.get(id)?.catch(() => {}); if (!selected || selected.id !== id || !field) return {ok:false, message:'화면이 바뀌어 저장하지 못했어요.'}; }
+      while ((!handOff && field?.photosGoing?.()) || noteReread.has(id)) { await field.photosSettled(); await noteReread.get(id)?.catch(() => {}); if (!selected || selected.id !== id || !field) return {ok:false, message:'화면이 바뀌어 저장하지 못했어요.'}; }
     }
     const f = fields(), files = stay ? pendingFiles() : 0;
-    if (!textDirty() && !files) { if (stay) return {ok:true, message:'저장했어요'}; showToast('저장된 노트입니다.'); finishEdit({force:true}); return {ok:true}; }
-    if (!textDirty()) return await saveFiles();
-    const prep = prepareSave({value:field.getValue(), limit:100000});
+    if (!textDirty() && !files && !handOff) { if (stay) return {ok:true, message:'저장했어요'}; showToast('저장된 노트입니다.'); finishEdit({force:true}); return {ok:true}; }
+    if (!textDirty() && !handOff) return await saveFiles();
+    const prep = prepareSave({value:field.getValue(handOff ? {waiting:true} : undefined), limit:100000});
     if (!prep.ok) { say(prep.message); return {ok:false, message:prep.message}; }
     const changes = {title:f.title.value, raw_text:prep.text, doc:prep.value, version:fieldBase};
     try { validateNoteTitle(changes.title); validateNoteBody(changes.raw_text); } catch (error) { say(error.message); return {ok:false, message:error.message}; }
@@ -1897,7 +1930,10 @@ export function mountNotes(host, {esc, rt = window.KPTURuntime, onOpenChange = (
       notes = notes.map(n => n.id === id ? note : n); selected = note; fieldBase = note.updated_at; field.markSaved(); renderList(); paintMeta(); pubPhotos(note);
       if (stay && files) { lock(false); return await saveFiles({textSaved:true}); }
       if (stay) { say(''); return {ok:true, message:'저장했어요'}; }
-      finishEdit({force:true}); say(''); showToast('노트를 저장했습니다.');
+      const waiting = handOff ? field.takePending() : [];
+      finishEdit({force:true}); say('');
+      if (waiting.length) { void waitLine.add(id, waiting); showToast(`노트를 저장했습니다. 사진 ${waiting.length}장은 뒤에서 올려요.`); }
+      else showToast('노트를 저장했습니다.');
       return {ok:true};
     } catch (error) {
       if (run !== epoch || owner !== scope()) return {ok:false, message:'화면이 바뀌어 저장 결과를 확인하지 못했어요.'};
@@ -1984,7 +2020,7 @@ export function mountNotes(host, {esc, rt = window.KPTURuntime, onOpenChange = (
     if (!notes.some(n => n.id === id) && selected?.id !== id) { lateSent.set(id, !!e.detail.text); return; }
     void rereadSent(id, !!e.detail.text);
   });
-  const filesGoing = id => { if (!fileQueue.going(id)) return false; report('첨부를 올리는 중이에요. 다 올라간 뒤에 할 수 있어요.'); return true; };
+  const filesGoing = id => { if (!fileQueue.going(id) && !waitLine.going(id)) return false; report('첨부를 올리는 중이에요. 다 올라간 뒤에 할 수 있어요.'); return true; };
   // NOTE-첨부다시넣기 [본문에 넣기]: 이미 이 노트에 붙어 있는 그림(첨부 줄 ⋯)을 본문 사진으로 다시 넣는다. 새로 올리거나 첨부를 만들지 않고
   // 그 파일(drive_file_id)을 본문 사진 마디(drive:<id>)로 참조만 한다 — 첨부 수·Drive 파일은 그대로. 수정 화면에서만, 커서가 글 안에 있으면 그 자리에,
   // 없으면 글 맨 끝에 넣는다(bodyCursor: 수정을 연 뒤 글 칸에 커서가 한 번이라도 갔나).

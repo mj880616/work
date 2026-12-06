@@ -138,7 +138,8 @@ function block(n) {
       if (a.alt) fig.setAttribute('data-alt', a.alt);
       fig.setAttribute('role', 'img');
       fig.setAttribute('aria-label', a.alt ? '사진: ' + a.alt : '사진');
-      fig.appendChild(make('span', 'ed-photo-mark', '사진'));
+      fig.appendChild(make('span', 'ed-photo-mark', a.wait && !a.src ? '사진 올리는 중…' : '사진'));
+      if (a.wait && !a.src) fig.setAttribute('data-ed-wait', a.wait);
       if (a.alt) fig.appendChild(make('figcaption', 'ed-photo-cap', a.alt));
       return fig;
     }
