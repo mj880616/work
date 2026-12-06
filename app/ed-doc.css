@@ -264,6 +264,27 @@
 @media(max-width:480px){.ed-doc .ed-photo-row{--ed-tile:42%}}
 .ed-doc .ed-photo-row>.ed-photo.ed-photo-sized{flex:0 1 auto;max-width:100%}
 .ed-input .ed-photo-row>.ed-photo{cursor:grab}
+/* S87-03 사진 묶음 위아래 붙임: 줄 번호가 있는 묶음(.ed-stack)은 같은 크기 칸(4:3, 한 칸 폭 --ed-tile, 기본 240px)이 줄지어 놓인다.
+   묶음 틀(.ed-stack-frame)은 칸에 딱 맞는 폭이고, 좁은 화면은 칸을 줄이되 72px 아래로는 안 줄며(넘으면 좌우로 민다), 4줄 넘는 사진은 접는다. */
+.ed-doc .ed-stack-wrap{clear:both;margin:.6em 0 .9em}
+.ed-doc .ed-stack-frame{position:relative;width:fit-content;max-width:100%}
+.ed-doc .ed-photo-row.ed-stack{--ed-tile:240px;display:grid;grid-template-columns:repeat(var(--ed-cols,1),minmax(72px,var(--ed-tile)));align-items:start;margin:0;overflow-x:auto}
+.ed-doc .ed-photo-row.ed-stack>.ed-photo{width:auto!important;min-width:0;max-width:none;flex:none}
+.ed-doc .ed-photo-row.ed-stack>.ed-photo:not(.is-place) .ed-photo-img{width:100%;aspect-ratio:4/3;object-fit:cover}
+.ed-doc .ed-photo-row.ed-stack>.ed-photo.is-place{aspect-ratio:4/3;align-self:stretch;justify-content:center}
+.ed-doc .ed-photo-row.ed-stack.is-folded>.ed-over{display:none}
+.ed-input .ed-photo-row.ed-stack.is-folded>.ed-over.ProseMirror-selectednode{display:flex}
+.ed-input .ed-photo-row.ed-stack .ed-photo-handle{display:none!important}
+.ed-doc .ed-stack-more{display:block;margin:4px 0 0;min-height:var(--ds-compact-height-sm);padding:0 var(--ds-chip-row-pad-x);border:var(--ds-line-width,1px) solid var(--kptu-border);border-radius:var(--ds-chip-radius);background:var(--kptu-surface-subtle);color:var(--kptu-muted);font-size:var(--ds-text-meta,12px);cursor:pointer}
+.ed-doc .ed-stack-more[hidden]{display:none}
+.ed-doc .ed-stack-more:hover{border-color:var(--kptu-border-strong)}
+/* 편집기: 묶음 크기를 끄는 손잡이(오른쪽 가장자리·오른쪽 아래 모서리) — 묶음 안 사진을 고르면 보인다. */
+.ed-input .ed-stack-grab{display:none;position:absolute;box-sizing:border-box;border:2px solid var(--kptu-primary);background:var(--kptu-surface);touch-action:none;z-index:3}
+.ed-input .ed-stack-grab-corner{right:-8px;bottom:-8px;width:20px;height:20px;border-radius:50%;cursor:nwse-resize}
+.ed-input .ed-stack-grab-edge{right:-5px;top:25%;height:50%;width:10px;border-radius:5px;cursor:ew-resize}
+.ed-input .ed-stack-frame:has(.ProseMirror-selectednode)>.ed-stack-grab,.ed-input .ed-stack-frame.is-resizing>.ed-stack-grab{display:block}
+.ed-input .ed-stack-frame.is-resizing{outline:2px solid var(--kptu-primary);outline-offset:2px;user-select:none}
+@media(pointer:coarse){.ed-input .ed-stack-grab-corner{width:30px;height:30px;right:-10px;bottom:-10px}.ed-input .ed-stack-grab-edge{width:18px;right:-9px}}
 /* S48-21 [파일]: 본문 안 작은 파일 칸(이름 · 크기). 읽기 화면은 누르면 Drive에서 열기·내려받기. */
 .ed-doc .ed-file{display:flex;align-items:center;gap:6px;box-sizing:border-box;max-width:420px;margin:.4em 0;padding:3px 8px;border:var(--ds-line-width,1px) solid var(--kptu-border);border-radius:var(--ds-radius-control,8px);background:var(--kptu-surface-subtle);color:var(--kptu-ink);font-size:var(--ds-compact-text,13px);line-height:1.4;text-decoration:none}
 .ed-doc a.ed-file:hover{border-color:var(--kptu-border-strong)}
@@ -280,7 +301,7 @@
 .line-w-host{position:relative}
 @media(min-width:600px){
 .line-w,.line-w>.ed-doc{--line-w:calc(var(--line-em,40) * 1em)}
-.line-w>.ed-doc>:not(.ed-table-wrap,.tableWrapper,.ed-photo,.ed-photo-row,.ed-code,.ed-measure,.ProseMirror-gapcursor),
+.line-w>.ed-doc>:not(.ed-table-wrap,.tableWrapper,.ed-photo,.ed-photo-row,.ed-stack-wrap,.ed-code,.ed-measure,.ProseMirror-gapcursor),
 .line-w.md-body>:not(table,pre,img,.md-math-block,.md-mermaid,.md-mermaid-figure,.md-image-group){max-width:var(--line-w);box-sizing:border-box}
 /* 그냥 글(마크다운 아님): 글자 하나하나를 묶을 요소가 없어 오른쪽 여백으로 줄을 묶는다(원래 오른쪽 여백 --line-pr 이상). */
 .line-w:not(.md-body):not(:has(>.ed-doc)){padding-right:max(var(--line-pr,0px),calc(100% - var(--line-w) - var(--line-pl,0px)))}

@@ -184,7 +184,7 @@ export function mountBlocks({pm, view, schema, root, box, bar = root, handles = 
     const node = view.state.doc.nodeAt(pos);
     return node && node.type === N.image ? {pos, dom: fig} : null;
   };
-  const SIDE_MIN = 24, SIDE_MAX = 90, SIDE_PAD = 24;
+  const SIDE_MIN = 24, SIDE_MAX = 90, SIDE_PAD = 24, VERT_MIN = 16, VERT_MAX = 48;
   // → {pos, side, rect, full} for the photo under (x, y) whose left (-1) or right (+1) edge zone holds it, or null.
   const joinAt = (x, y, src) => {
     for (const fig of view.dom.querySelectorAll('.ed-photo')) {
@@ -193,25 +193,41 @@ export function mountBlocks({pm, view, schema, root, box, bar = root, handles = 
       if (y < r.top || y > r.bottom || x < r.left - SIDE_PAD || x > r.right + SIDE_PAD) continue;
       const zone = Math.max(SIDE_MIN, Math.min(SIDE_MAX, r.width / 4));
       const side = x < r.left + zone ? -1 : x > r.right - zone ? 1 : 0;
-      if (!side) return null;
+      // 위아래 붙임(S87-03): 옆 가장자리가 아니면 사진의 윗·아랫 가장자리(키의 1/4, 16~48px)가 그 사진 위·아래에 붙이는 자리다. 가운데는 지금처럼 줄 사이.
+      const zoneY = Math.max(VERT_MIN, Math.min(VERT_MAX, r.height / 4));
+      const vert = side ? 0 : y < r.top + zoneY ? -1 : y > r.bottom - zoneY ? 1 : 0;
+      if (!side && !vert) return null;
       const t = photoSourceAt(fig);
       if (!t) return null;
-      return {pos: t.pos, side, rect: r, full: photoMove.full(t.pos, src.pos)};
+      return {pos: t.pos, side, vert, rect: r, full: photoMove.full(t.pos, src.pos)};
     }
     return null;
   };
-  const hidePreview = () => { preview.hidden = true; preview.replaceChildren(); delete preview.dataset.edSide; delete preview.dataset.edFor; };
+  const hidePreview = () => { preview.hidden = true; preview.replaceChildren(); delete preview.dataset.edSide; delete preview.dataset.edVert; delete preview.dataset.edFor; };
   const showJoinPreview = (j, src) => {
-    const host = box.getBoundingClientRect(), r = j.rect, w = Math.max(40, Math.round(r.width / 2));
-    preview.hidden = false; preview.dataset.edSide = String(j.side);
-    preview.style.top = `${Math.round(r.top - host.top)}px`; preview.style.height = `${Math.round(r.height)}px`;
-    preview.style.left = `${Math.round((j.side < 0 ? r.left : r.right - w) - host.left)}px`; preview.style.width = `${w}px`;
+    const host = box.getBoundingClientRect(), r = j.rect, w = Math.max(40, Math.round(r.width / 2)), h = Math.max(30, Math.round(r.height / 2));
+    preview.hidden = false;
+    if (j.vert) {
+      delete preview.dataset.edSide; preview.dataset.edVert = String(j.vert);
+      preview.style.left = `${Math.round(r.left - host.left)}px`; preview.style.width = `${Math.round(r.width)}px`; preview.style.height = `${h}px`;
+      preview.style.top = `${Math.round((j.vert < 0 ? r.top : r.bottom - h) - host.top)}px`;
+    } else {
+      delete preview.dataset.edVert; preview.dataset.edSide = String(j.side);
+      preview.style.top = `${Math.round(r.top - host.top)}px`; preview.style.height = `${Math.round(r.height)}px`;
+      preview.style.left = `${Math.round((j.side < 0 ? r.left : r.right - w) - host.left)}px`; preview.style.width = `${w}px`;
+    }
     const img = src.dom.querySelector('img');
     if (img && preview.dataset.edFor !== String(src.pos)) { preview.dataset.edFor = String(src.pos); preview.replaceChildren(img.cloneNode(false)); }
     else if (!img) preview.replaceChildren();
   };
   const showJoinLine = j => {
     const host = box.getBoundingClientRect(), r = j.rect;
+    if (j.vert) {
+      line.hidden = false; line.classList.remove('ed-drop-line-v');
+      line.style.top = `${Math.round((j.vert < 0 ? r.top - 2 : r.bottom + 1) - host.top)}px`; line.style.height = '';
+      line.style.left = `${Math.round(r.left - host.left)}px`; line.style.width = `${Math.round(r.width)}px`;
+      return;
+    }
     line.hidden = false; line.classList.add('ed-drop-line-v');
     line.style.top = `${Math.round(r.top - host.top)}px`; line.style.height = `${Math.round(r.height)}px`;
     line.style.left = `${Math.round((j.side < 0 ? r.left - 3 : r.right + 1) - host.left)}px`; line.style.width = '';
@@ -242,7 +258,7 @@ export function mountBlocks({pm, view, schema, root, box, bar = root, handles = 
       if (j) {
         line.dataset.edTo = '-1';
         if (j.full) { line.hidden = true; hidePreview(); line.dataset.edFull = '1'; return; }
-        delete line.dataset.edFull; line.dataset.edJoin = `${j.pos}:${j.side}`; showJoinLine(j); showJoinPreview(j, photo); return;
+        delete line.dataset.edFull; line.dataset.edJoin = `${j.pos}:${j.side}:${j.vert}`; showJoinLine(j); showJoinPreview(j, photo); return;
       }
       delete line.dataset.edFull; hidePreview();
       const {to, list} = gapAtY(lastY); line.dataset.edTo = String(to); showLine(to, list);
@@ -269,7 +285,7 @@ export function mountBlocks({pm, view, schema, root, box, bar = root, handles = 
         if (done) return;
         const to = +(line.dataset.edTo ?? -1), join = line.dataset.edJoin, full = line.dataset.edFull;
         finish(); delete line.dataset.edJoin; delete line.dataset.edFull;
-        if (photo && join) { const [pos, side] = join.split(':').map(Number); photoMove.move(photo.pos, {join: {pos, side}}); }
+        if (photo && join) { const [pos, side, vert] = join.split(':').map(Number); photoMove.move(photo.pos, {join: {pos, side, vert}}); }
         else if (photo && full) photoMove.move(photo.pos, {full: true});
         else if (photo && to >= 0) { if (!photoMove.move(photo.pos, {gap: to})) moveBlock(from, to); }
         else if (to >= 0) moveBlock(from, to);

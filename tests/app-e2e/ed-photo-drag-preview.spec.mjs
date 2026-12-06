@@ -38,8 +38,8 @@ test.describe('PC 1280 사진 끌기 미리보기', () => {
     const pb = await pv.boundingBox();
     expect(pb.x + pb.width).toBeGreaterThan(t.x + t.width - 2);
     expect(pb.height).toBeGreaterThan(t.height - 4);
-    // 가운데(위아래 줄 자리)로 옮기면 미리보기는 사라지고 가로선만 남는다
-    await page.mouse.move(t.x + t.width / 2, t.y + t.height - 6, {steps: 6});
+    // 가운데(위아래 줄 자리)로 옮기면 미리보기는 사라지고 가로선만 남는다(윗·아랫 가장자리는 위아래 붙임 자리다: ed-photo-stack.spec.mjs)
+    await page.mouse.move(t.x + t.width / 2, t.y + t.height / 2, {steps: 6});
     await expect(pv).toBeHidden();
     await page.mouse.move(t.x + t.width - 8, t.y + t.height / 2, {steps: 6});
     await expect(pv).toBeVisible();

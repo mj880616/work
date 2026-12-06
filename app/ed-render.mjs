@@ -8,7 +8,7 @@
 // under its line (video-embed.mjs: a thumbnail, and the youtube-nocookie player only after ▶ is pressed).
 // The Web1 reader imports this file, so it keeps to syntax older Samsung Internet parses: no ?. ?? replaceChildren
 // structuredClone .at( (BUG-공유페이지삼성). Class and id names never contain "share".
-import {cleanDoc, safeHref, widthsOfRow, tableLayout, pagePhotoId, fileHref, fileSizeText} from './ed-schema.mjs';
+import {cleanDoc, safeHref, widthsOfRow, tableLayout, pagePhotoId, fileHref, fileSizeText, PHOTO_STACK_LINES} from './ed-schema.mjs';
 import {addVideoBoxes} from './video-embed.mjs';
 
 function make(tag, className, text) {
@@ -146,7 +146,8 @@ function block(n) {
     case 'photo_row': {
       var line = make('div', 'ed-photo-row');
       line.setAttribute('data-count', String((n.content || []).length));
-      return blocks(line, n.content);
+      blocks(line, n.content);
+      return stackPhotos(line, n);
     }
     // S48-21 [파일]: a small card (name · size). A note's own file opens its Drive page (the owner's Drive login decides who sees it);
     // any other src stays a card with no link.
@@ -189,6 +190,41 @@ function block(n) {
     }
     default: return null;
   }
+}
+// 사진 묶음 위아래 붙임(S87-03): 사진마다 줄 번호가 있으면 같은 크기 칸으로 줄지어 놓고, 세로로 PHOTO_STACK_LINES줄 넘는 사진은
+// '+N장 더보기'로 접는다(그 자리에서 펼침·접음, 글자 없는 상태로 저장되지 않음). 줄 번호가 없으면 옛 한 줄 묶음 그대로.
+function stackPhotos(line, n) {
+  var list = n.content || [], figs = line.children, cols = 0, lines = 0, counts = [], i;
+  for (i = 0; i < list.length; i++) if (!list[i].attrs || typeof list[i].attrs.row !== 'number') return line;
+  for (i = 0; i < list.length && i < figs.length; i++) {
+    var r = list[i].attrs.row;
+    counts[r] = (counts[r] || 0) + 1; if (r + 1 > lines) lines = r + 1;
+    figs[i].style.gridRow = String(r + 1);
+    if (r >= PHOTO_STACK_LINES) figs[i].classList.add('ed-over');
+  }
+  for (i = 0; i < counts.length; i++) if ((counts[i] || 0) > cols) cols = counts[i];
+  line.classList.add('ed-stack');
+  line.style.setProperty('--ed-cols', String(cols));
+  var tile = n.attrs && n.attrs.tile;
+  if (tile) line.style.setProperty('--ed-tile', tile + 'px');
+  if (lines > PHOTO_STACK_LINES) {
+    var hidden = 0; for (i = 0; i < list.length; i++) if (list[i].attrs.row >= PHOTO_STACK_LINES) hidden++;
+    line.classList.add('is-folded');
+    var more = make('button', 'ed-stack-more', '+' + hidden + '장 더보기');
+    more.setAttribute('type', 'button'); more.setAttribute('aria-expanded', 'false');
+    more.addEventListener('click', function () {
+      var open = line.classList.toggle('is-open');
+      line.classList.toggle('is-folded', !open);
+      more.setAttribute('aria-expanded', open ? 'true' : 'false');
+      more.textContent = open ? '접기' : '+' + hidden + '장 더보기';
+    });
+    var wrap = make('div', 'ed-stack-wrap'), frame = make('div', 'ed-stack-frame');
+    frame.appendChild(line); wrap.appendChild(frame); wrap.appendChild(more);
+    return wrap;
+  }
+  var solo = make('div', 'ed-stack-wrap'), box = make('div', 'ed-stack-frame');
+  box.appendChild(line); solo.appendChild(box);
+  return solo;
 }
 function blocks(parent, list) {
   for (var i = 0; i < (list || []).length; i++) {
