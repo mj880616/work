@@ -274,7 +274,7 @@
 .ed-doc .ed-photo-row.ed-stack>.ed-photo.is-place{aspect-ratio:4/3;align-self:stretch;justify-content:center}
 .ed-doc .ed-photo-row.ed-stack.is-folded>.ed-over{display:none}
 .ed-input .ed-photo-row.ed-stack.is-folded>.ed-over.ProseMirror-selectednode{display:flex}
-.ed-input .ed-photo-row.ed-stack .ed-photo-handle{display:none!important}
+.ed-input .ed-photo-row.ed-stack .ed-photo-handle{display:none}
 .ed-doc .ed-stack-more{display:block;margin:4px 0 0;min-height:var(--ds-compact-height-sm);padding:0 var(--ds-chip-row-pad-x);border:var(--ds-line-width,1px) solid var(--kptu-border);border-radius:var(--ds-chip-radius);background:var(--kptu-surface-subtle);color:var(--kptu-muted);font-size:var(--ds-text-meta,12px);cursor:pointer}
 .ed-doc .ed-stack-more[hidden]{display:none}
 .ed-doc .ed-stack-more:hover{border-color:var(--kptu-border-strong)}
