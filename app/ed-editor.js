@@ -1114,7 +1114,7 @@ export async function createDocEditor({host, value = null, onChange = null, labe
           const out = [];
           if (photos?.crop && c.node.attrs.src) out.push({key: 'crop', text: '자르기', run: cropPhoto});
           if (!c.row) for (const [v, text] of [['left', '왼쪽 정렬'], ['center', '가운데 정렬'], ['right', '오른쪽 정렬']]) out.push({key: 'align-' + v, text, run: () => setAlign(v), disabled: (c.node.attrs.align || 'center') === v});
-          if (c.node.attrs.src) out.push({key: 'caption', text: c.node.attrs.alt ? '설명 고치기' : '설명 추가', run: () => editCaption(c.pos)});
+          if (c.node.attrs.src) out.push({key: 'caption', text: c.node.attrs.alt ? '설명 수정' : '설명 추가', run: () => editCaption(c.pos)});
           if (!c.row) for (const [v, text] of [['left', '사진 왼쪽·글 오른쪽'], ['right', '사진 오른쪽·글 왼쪽'], [null, '사진 위·글 아래']]) out.push({key: 'wrap-' + v, text, run: () => setWrap(v), disabled: (c.node.attrs.wrap || null) === v});
           if (c.node.attrs.width) out.push({key: 'size-reset', text: '원래 크기', run: () => view.dispatch(view.state.tr.setNodeAttribute(c.pos, 'width', null))});
           if (c.row) out.push({key: 'apart', text: '따로 놓기', run: apartPhoto});
