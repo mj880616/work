@@ -39,7 +39,7 @@ export const TURN_ITEMS = [['p', '본문'], ['h1', '제목 1'], ['h2', '제목 2
 export const SLASH_GROUPS = [['text', '글'], ['insert', '넣기']];
 export const SLASH_GROUP_OF = {h1: 'text', h2: 'text', h3: 'text', bullet: 'text', ordered: 'text', check: 'text', quote: 'text', toggle: 'text', code: 'text',
   rule: 'insert', table: 'insert', photo: 'insert', subnote: 'insert'};
-export const SLASH_HINT = {h2: '##', h3: '###', bullet: '-', ordered: '1.', quote: '>', code: '```'};
+export const SLASH_HINT = {h1: '#', h2: '##', h3: '###', bullet: '-', ordered: '1.', check: '[]', quote: '>', rule: '---', code: '```'};
 // 글자를 자모로 풀어 앞부분이 맞는지 본다 — 한글을 치는 중('ㅍ' → '표')에도 목록이 닫히지 않는다.
 const jamo = s => String(s || '').normalize('NFKD').replace(/\s+/g, '').toLowerCase();
 
