@@ -182,8 +182,8 @@ for (const width of [412, 884, 1440]) {
     if (width <= 760) await page.goBack();
     await open(page, KO);
     await expect(nd(page).locator('[data-nd-prose] p').first()).toHaveText('가상 한글 문단.');
-    const kids = await nd(page).locator('[data-nd-body] .nd-ob-r').evaluate(el => [...el.children].map(c => c.matches('[data-nd-copy]') ? 'copy' : c.matches('[data-nd-translate]') ? 'tr' : c.matches('[data-text-size-ctl]') ? 'size' : c.matches('[data-nd-ob-more]') ? 'more' : c.tagName.toLowerCase()));
-    expect(kids).toEqual(['copy', 'size', 'more']);
+    const kids = await nd(page).locator('[data-nd-body] .nd-ob-r').evaluate(el => [...el.children].map(c => c.matches('[data-nd-copy]') ? 'copy' : c.matches('[data-nd-translate]') ? 'tr' : c.matches('[data-text-size-ctl]') ? 'size' : c.matches('.rdw') ? 'width' : c.matches('[data-nd-ob-more]') ? 'more' : c.tagName.toLowerCase()));
+    expect(kids).toEqual(['copy', 'size', 'width', 'more']); // READ-본문폭: [−][+] 곁 [↔]
     await nd(page).locator('[data-nd-copy]').click();
     await expect.poll(() => copied(page)).toMatch(/^가상 글 2\n민주노총 · [\s\S]*\n\n가상 한글 문단\.\n\nhttps:\/\/nodong\.org\/statement\/2$/);
     expect(errors).toEqual([]);
