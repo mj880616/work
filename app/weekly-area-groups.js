@@ -4,7 +4,7 @@
 // 쓰는 쪽(team.js)이 묻는 것은 셋뿐이다 — pending(week) 아직 기다려야 하나 / failed(week) 읽지 못했나 / groups(week, names) 묶음 Map 또는 null.
 // 요약표 부품(weekly-summary-table.js)은 기다리는 동안 표 구조를 그리지 않고, 오면 처음부터 묶음 모양으로 한 번에 그린다.
 // 읽기만 한다 — 어떤 자료도 만들거나 고치지 않는다(임시저장 행도 읽기만). 브라우저 저장소 없음. 글은 로그에 쓰지 않는다.
-import {openWeekBase} from './weekly-base.js';
+import {openWeekBase, findBase} from './weekly-base.js';
 import {engineForm} from './weekly-engine-form.js';
 import {readWeekDraft, readCarriedPlaces} from './weekly-draft-store.js';
 import {readExtras} from './weekly-feedback.mjs';
@@ -20,43 +20,67 @@ export async function readMyName(rt = window.KPTURuntime) {
 }
 
 // 한 주의 묶음을 읽는다 → {status:'ready', team, me, draft, places} | {status:'none'}(바탕 없음) | 던짐(읽지 못함).
-async function openWeek(rt, week, lib) {
+// 서로 기다릴 필요 없는 읽기(내 양식·바탕 찾기·내 이름·그 주 임시저장·한글 파일 부품)는 한꺼번에 시작한다 —
+// 바탕 파일을 내려받기 전의 직렬 왕복(양식 → 분류 → 바탕 목록)과 내려받는 동안 놀던 읽기 셋이 한 번에 겹친다.
+async function openWeek(rt, week, libPromise) {
   const day = reportDay(week);
-  const form = await engineForm(rt);
+  const formP = engineForm(rt);
+  const foundP = findBase(rt, day);
+  foundP.catch(() => {}); // 양식 읽기가 먼저 실패해 아무도 기다리지 않아도 처리 안 된 거절이 남지 않게
+  const sideP = Promise.all([readMyName(rt), readWeekDraft(week, rt).catch(() => null), readCarriedPlaces(week, rt).catch(() => null)]);
+  sideP.catch(() => {});
+  const [form, mods] = await Promise.all([formP, libPromise]);
   if (form.status === 'readFailed') throw new Error('form');
   let engine = null;
   try {
-    const toHwpx = async (bytes, name) => { engine ||= lib.createEngine(); return engine.toHwpx(bytes, name); };
-    const base = await openWeekBase({rt, day, mods:{draft:lib.draft, drive:lib.drive}, toHwpx, profile:form.profile ?? undefined, cellsOf:() => new Map()});
+    const toHwpx = async (bytes, name) => { engine ||= mods.createEngine(); return engine.toHwpx(bytes, name); };
+    const base = await openWeekBase({rt, day, mods:{draft:mods.draft, drive:mods.drive}, toHwpx, profile:form.profile ?? undefined, cellsOf:() => new Map(), found:foundP});
     if (base.status === 'none') return {status:'none'};
     if (base.status !== 'ok') throw new Error(base.status);
-    const [name, saved, carried] = await Promise.all([readMyName(rt), readWeekDraft(week, rt).catch(() => null), readCarriedPlaces(week, rt).catch(() => null)]);
-    const who = lib.draft.resolveMe(base.team, name);
+    const [name, saved, carried] = await sideP;
+    const who = mods.draft.resolveMe(base.team, name);
     const places = (readExtras(saved?.row?.draft).places ?? carried)?.map ?? null;
-    return {status:'ready', team:base.team, me:who.me, date:lib.draft.reportDate(day), draft:lib.draft, places};
+    return {status:'ready', team:base.team, me:who.me, date:mods.draft.reportDate(day), draft:mods.draft, places};
   } finally { engine?.close(); }
 }
 
 // onChange(week): 한 주의 읽기가 끝났을 때(성공이든 실패든) — 쓰는 쪽이 요약표를 다시 불러 그리게 한다.
+// forget(): 화면을 떠날 때. 이미 읽은 묶음은 지우지 않고 '묵은 것'으로 표시한다 — 다시 들어오면 그 묶음으로 바로 그리고(기다림 없음),
+// 뒤에서 새로 읽어 양식이 바뀌었으면 그때만 표를 다시 맞춘다(읽지 못했던 주는 지워서 다시 시도).
 export function createWeekGroupSource({rt = null, onChange = () => {}, load = null} = {}) {
-  const weeks = new Map(); // 주(월요일 날짜) → {status:'loading'|'ready'|'none'|'failed', read}
+  const weeks = new Map(); // 주(월요일 날짜) → {status:'loading'|'ready'|'none'|'failed', read, stale}
   let lib = null;
   const loadLib = () => lib ||= Promise.all([import('./weekly-hwpx/draft.mjs'), import('./hwp-drive.js'), import('./hwp-engine.js')]).then(([draft, drive, eng]) => ({draft, drive, createEngine:eng.createEngine}));
+  const same = (a, b) => a?.status === b?.status && (a?.status !== 'ready' || (a.me === b.me && a.date === b.date && JSON.stringify([a.team, a.places]) === JSON.stringify([b.team, b.places])));
+  function start(week, entry) {
+    entry.promise = (load ? load(week) : openWeek(rt ?? window.KPTURuntime, week, loadLib()))
+      .then(read => {
+        if (weeks.get(week) !== entry) return;
+        const changed = !entry.shown || !same(entry.shown, read);
+        entry.read = read; entry.shown = read; entry.status = read?.status === 'ready' ? 'ready' : 'none'; entry.stale = false;
+        entry.quiet = !changed;
+      }, () => {
+        if (weeks.get(week) !== entry) return;
+        if (entry.shown) { entry.stale = false; entry.quiet = true; return; } // 새로 읽지 못해도 이미 보여 준 묶음은 그대로 둔다
+        entry.status = 'failed'; entry.quiet = false;
+      })
+      .finally(() => { if (weeks.get(week) === entry && !entry.quiet) onChange(week); });
+    return entry.promise;
+  }
   function ensure(week) {
     if (!week) return null;
     const known = weeks.get(week);
-    if (known) return known.promise;
-    const entry = {status:'loading', read:null, promise:null};
+    if (known) {
+      if (known.stale && !known.refreshing) { known.refreshing = true; void start(week, known).finally(() => { known.refreshing = false; }); }
+      return known.promise;
+    }
+    const entry = {status:'loading', read:null, shown:null, stale:false, quiet:false, refreshing:false, promise:null};
     weeks.set(week, entry);
-    entry.promise = (load ? load(week) : loadLib().then(l => openWeek(rt ?? window.KPTURuntime, week, l)))
-      .then(read => { if (weeks.get(week) !== entry) return; entry.read = read; entry.status = read?.status === 'ready' ? 'ready' : 'none'; },
-        () => { if (weeks.get(week) === entry) entry.status = 'failed'; })
-      .finally(() => { if (weeks.get(week) === entry) onChange(week); });
-    return entry.promise;
+    return start(week, entry);
   }
   return {
     ensure,
-    // 묻는 순간 읽기를 시작한다(접힌 칸은 묻지 않으므로 읽지 않는다). 읽는 중이거나 아직 시작 전이면 true.
+    // 묻는 순간 읽기를 시작한다(접힌 칸은 묻지 않으므로 읽지 않는다). 처음 읽는 중이면 true — 묵은 묶음이 있으면 기다리지 않는다.
     pending(week) { if (!week) return false; ensure(week); return weeks.get(week)?.status === 'loading'; },
     failed: week => weeks.get(week)?.status === 'failed',
     groups(week, names) {
@@ -66,6 +90,6 @@ export function createWeekGroupSource({rt = null, onChange = () => {}, load = nu
       const base = r.draft.startDraft(r.team, {me:r.me, myOrgs:[], orgList:null, date:r.date});
       return r.draft.areaGroups(base, r.me, names, {places:r.places});
     },
-    forget() { weeks.clear(); },
+    forget() { for (const [week, e] of [...weeks]) { if (e.status === 'failed' || e.status === 'loading') weeks.delete(week); else e.stale = true; } },
   };
 }
