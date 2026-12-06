@@ -6,7 +6,7 @@ const SB = "https://xmlkxfjeagycwttklxjw.supabase.co";
 const schedule = (page) => page.locator("#homeView [data-journal-schedule]");
 const chips = (page) => schedule(page).locator("[data-journal-dday] .journal-dday-chip");
 const row = (id, start_at, extra = {}) => ({ id: "ms-" + id, project_id: "child", title: "일정 A", status: "planned", start_at, google_calendar_id: "c", google_event_id: id, ...extra });
-const ev = (id, start, title = "일정 A") => ({ id, calendarId: "c", title, start, end: start });
+const ev = (id, start, title = "일정 A") => ({ id, calendarId: "c", title, start, end: start.replace("T14:", "T15:") }); // 시작은 모두 14시, 끝은 한 시간 뒤(일정 창은 끝이 시작보다 뒤여야 저장)
 
 // events: 살아 있는 일정(저장하면 바뀜), milestones: 사본 행(PATCH하면 바뀜). 돌려주는 patches는 사본에 간 PATCH 기록.
 async function routes(page, { events, milestones }) {
