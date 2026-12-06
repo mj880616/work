@@ -1966,7 +1966,7 @@ export async function createDocEditor({host, value = null, onChange = null, labe
         if (view.isDestroyed) return;
         info.flight = photos.add(info.up, {more: photoLeft > 1});
         const made = await info.flight;
-        info.done = true; info.flight = null; swapLocal(info.local, made.src); info.paint();
+        info.done = true; info.src = made.src; info.flight = null; swapLocal(info.local, made.src); info.paint();
       } catch (e) {
         info.flight = null;
         if (view.isDestroyed || e?.code === 'session_changed') return;
@@ -2900,11 +2900,13 @@ export async function createDocEditor({host, value = null, onChange = null, labe
 
   // A photo still on its way (this device's copy) is not part of the saved text — unless the opener closes the edit at once and finishes the upload behind it
   // (S87-05, getValue({waiting: true})): then each such photo is saved as a place with its own wait id (image.wait), and takePending() hands the photos over.
+  let waitSnapshot = new Map(); // 마지막으로 getValue({waiting: true})에 '올리는 중 자리'로 저장된 사진들(그 사이 다 올라간 사진도 놓치지 않게)
   const withoutLocal = (node, waiting = false) => {
     if (!node || typeof node !== 'object') return node;
     if (node.type === 'image' && node.attrs && typeof node.attrs.src === 'string' && node.attrs.src.indexOf('blob:') === 0) {
       const info = localPhotos.get(node.attrs.src);
       if (!waiting || !info || info.unreadable || info.done) return null;
+      waitSnapshot.set(info.token, info);
       return {...node, attrs: {...node.attrs, src: null, wait: info.token}};
     }
     if (!Array.isArray(node.content)) return node;
@@ -2912,13 +2914,14 @@ export async function createDocEditor({host, value = null, onChange = null, labe
     if (content.length === node.content.length && content.every((c, i) => c === node.content[i])) return node;
     return node.type === 'photo_row' && !content.length ? null : {...node, content};
   };
-  function getValue({waiting = false} = {}) { return cleanDoc({v: 'ed1', doc: localPhotos.size ? withoutLocal(view.state.doc.toJSON(), waiting) : view.state.doc.toJSON()}); }
+  function getValue({waiting = false} = {}) { if (waiting) waitSnapshot = new Map(); return cleanDoc({v: 'ed1', doc: localPhotos.size ? withoutLocal(view.state.doc.toJSON(), waiting) : view.state.doc.toJSON()}); }
   const pendingInfos = () => { const out = []; view.state.doc.descendants(n => { const info = n.type === N.image ? localPhotos.get(n.attrs.src) : null; if (info && !info.done && !info.unreadable && !out.includes(info)) out.push(info); }); return out; };
   const pendingCount = () => pendingInfos().length;
   let handedOver = false;
   function takePending() {
     handedOver = true; // 아직 시작 안 한 사진은 이 편집기가 더 보내지 않는다(넘겨 받은 쪽이 보낸다). 이미 가는 중인 한 장은 flight로 넘긴다.
-    return pendingInfos().map(info => ({token: info.token, file: info.up || info.file, flight: info.flight || null, name: info.file?.name || ''}));
+    // 저장한 글에 '올리는 중 자리'로 들어간 사진 전부. 저장하는 사이 이미 다 올라간 사진은 그 결과(src)를 그대로 넘긴다(자리가 비어 남지 않게).
+    return [...waitSnapshot.values()].map(info => ({token: info.token, file: info.up || info.file, flight: info.done ? Promise.resolve({src: info.src}) : info.flight || null, name: info.file?.name || ''}));
   }
   // NOTE-노션편집 ①(나): 블록 편집 on/off. pressed = from the [블록] switch (the opener is told, to keep the choice).
   function setBlocks(next, pressed = false) {

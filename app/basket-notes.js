@@ -1808,7 +1808,7 @@ export function mountNotes(host, {esc, rt = window.KPTURuntime, onOpenChange = (
       } catch (e) { if (e?.code !== 'note_changed' || turn === 3) throw e; }
     }
   }
-  const waitLine = createWaitLine({upload:id => noteUpload(id), fill:fillWaitInNote, scope});
+  const waitLine = createWaitLine({upload:id => (file, opts) => photosFor(id).add(file, opts), fill:fillWaitInNote, scope});
   // 읽기 화면의 사진 자리 글자: 올리는 중이면 '올리는 중', 아니면(못 올렸거나 새로 고침으로 끊김) '올리지 못한 사진'.
   const paintWaits = () => {
     if (!selected || editing) return;
