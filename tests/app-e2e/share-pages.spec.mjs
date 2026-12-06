@@ -213,11 +213,13 @@ test('Web1 reader source draws server content with textContent only and keeps no
   expect(html).not.toMatch(/canonical/);
   const meta = [...html.matchAll(/<meta (?:property|name)="((?:og|twitter):[a-z:_]+)" content="([^"]*)">/g)].map(m => [m[1], m[2]]);
   expect(Object.fromEntries(meta)).toEqual({
-    'og:type':'website', 'og:locale':'ko_KR', 'og:title':'공유 페이지', 'og:description':'링크를 받은 사람만 볼 수 있는 페이지',
+    'og:type':'website', 'og:locale':'ko_KR', 'og:title':'공유 페이지',
     'og:url':'https://work.bokdoong.com/work/share/', 'og:image':'https://work.bokdoong.com/work/app/icons/app-icon-512.png',
     'og:image:width':'512', 'og:image:height':'512',
-    'twitter:card':'summary', 'twitter:title':'공유 페이지', 'twitter:description':'링크를 받은 사람만 볼 수 있는 페이지',
+    'twitter:card':'summary', 'twitter:title':'공유 페이지',
   });
+  // S86-09: the fixed card carries no description sentence (the Worker fills it with the first sentence of the page).
+  expect(html).not.toMatch(/<meta [^>]*description/);
   expect(existsSync('app/icons/app-icon-512.png')).toBe(true);
   expect(html).not.toMatch(/#t=/);
   // BUG-공유페이지삼성: ad blockers' social lists hide ids and classes such as #sharePage/.sharePage/.share-…, so the reader

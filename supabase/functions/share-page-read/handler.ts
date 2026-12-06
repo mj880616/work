@@ -6,6 +6,8 @@
 // HTML 파일 판이 있는 페이지는 가장 최근 판 하나를 {kind:'html', title, html}로 돌려준다(블록 대신).
 // NOTE-게시(docs/design/note-publish.md): 노트를 게시한 페이지(app_note_share_pages 짝)는 그 노트의 지금 제목·글을 글 블록 하나로 돌려준다.
 // head:true면 제목만 돌려준다(Worker의 링크 미리보기 제목용, 5MB HTML을 보내지 않음).
+// SHARE-미리보기풍부(S86-09): preview:true는 제목·글 첫머리(글자만, 약 120자)·첫 사진이 있는지만, image:true는 그 첫 사진의 줄인 그림 한 장만 돌려준다.
+// 둘 다 링크 값을 아는 요청에만 열리고, 링크가 꺼짐·기한 지남·초안이면 다른 요청과 같은 404다. Drive 번호·원본 사진 주소·작성자 정보는 담지 않는다.
 // BLOG ①(docs/design/blog.md 4절): {blog:…} 모양은 블로그 길(./blog.ts)로 간다. 링크 길 코드는 그대로다.
 import { type BlogReader, parseBlogRequest, readBlog } from "./blog.ts";
 
@@ -28,6 +30,8 @@ export type ShareReader = {
   // ED-통합편집기 ②: 이 페이지 소속으로 기록된 사진만(page_id로 거른다). 주소는 짧게(SIGN_SECONDS) 발급한다.
   mediaForPage?(pageId: string, ids: string[]): Promise<{ id: string; storage_path: string }[]>;
   signMedia?(path: string, seconds: number): Promise<string | null>;
+  // 링크 미리보기 그림: 이 페이지 사진 한 장(저장 경로)의 줄인 그림. 없거나 못 받으면 null. 주소는 밖으로 나가지 않고 그림 바이트만 나간다.
+  imageForPath?(path: string): Promise<{ bytes: Uint8Array; type: string } | null>;
   // SHARE-보관함·HTML공유: 짧은 주소 지문 → 그 짧은 주소가 붙은 링크의 지문. 페이지의 가장 최근 HTML 판(없으면 null).
   slugByHash?(hash: string): Promise<{ token_hash: string; slug_hash: string } | null>;
   latestHtml?(pageId: string): Promise<string | null>;
@@ -146,6 +150,45 @@ export function noteDriveSrcs(note: NoteRow): string[] {
 export const SIGN_SECONDS = 300;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const MAX_MEDIA = 60;
+
+// SHARE-미리보기풍부: 링크 미리보기 설명 = 글 첫머리(글자만). 사진·파일 칸은 건너뛰고, 줄바꿈·제어문자는 공백 하나로, 약 120자에서 …로 자른다.
+export const PREVIEW_TEXT_MAX = 120;
+export const MAX_IMAGE_BYTES = 1500000;
+const IMAGE_TYPES = new Set(["image/jpeg", "image/png", "image/webp"]);
+const SKIP_TEXT_TYPES = new Set(["image", "file", "video", "embed", "table"]);
+export function cleanPreviewText(raw: string): string | null {
+  const flat = String(raw).replace(/\s+/g, " ")
+    .replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029\u200b-\u200f\u202a-\u202e\u2066-\u2069\ufeff]/g, "").trim();
+  if (!flat) return null;
+  const chars = Array.from(flat);
+  return chars.length > PREVIEW_TEXT_MAX ? chars.slice(0, PREVIEW_TEXT_MAX - 1).join("").trimEnd() + "…" : flat;
+}
+// 편집기 문서(또는 그 조각)에서 글자만 차례로 모은다. 600자쯤 모이면 멈춘다.
+export function docPreviewText(node: unknown): string | null {
+  const parts: string[] = [];
+  let size = 0;
+  const walk = (n: unknown, depth: number) => {
+    if (!n || typeof n !== "object" || depth > MAX_NOTE_DEPTH || size > 600) return;
+    if (Array.isArray(n)) { for (const c of n) walk(c, depth + 1); return; }
+    const o = n as Record<string, unknown>;
+    if (typeof o.type === "string" && SKIP_TEXT_TYPES.has(o.type)) return;
+    if (o.type === "text") { if (typeof o.text === "string") { parts.push(o.text); size += o.text.length; } return; }
+    if (Array.isArray(o.content)) walk(o.content, depth + 1);
+    parts.push(" ");
+  };
+  walk(node, 0);
+  return cleanPreviewText(parts.join(""));
+}
+function blocksPreviewText(blocks: unknown[]): string | null {
+  const parts: string[] = [];
+  for (const b of blocks) {
+    if (b && typeof b === "object" && (b as Record<string, unknown>).type === "doc") {
+      const t = docPreviewText(((b as Record<string, unknown>).doc as Record<string, unknown> | undefined)?.doc);
+      if (t) parts.push(t);
+    }
+  }
+  return cleanPreviewText(parts.join(" "));
+}
 
 // 글 블록(doc) 안 사진 칸의 src "share:<id>"를 모은다(중복 없이, 60개까지). 모양이 달라도 오류 없이 건너뛴다.
 export function sharePhotoIds(blocks: unknown[]): string[] {
@@ -288,10 +331,11 @@ export function createShareReadHandler(
         return reply({ error: "unavailable" }, 503);
       }
     }
-    const head = Object.hasOwn(o, "head");
-    if (head && o.head !== true) return reply({ error: "bad_request" }, 400);
+    const modes = ["head", "preview", "image"].filter((k) => Object.hasOwn(o, k));
+    if (modes.length > 1 || modes.some((k) => o[k] !== true)) return reply({ error: "bad_request" }, 400);
+    const head = modes[0] === "head", preview = modes[0] === "preview", image = modes[0] === "image";
     const byToken = Object.hasOwn(o, "token"), bySlug = Object.hasOwn(o, "slug");
-    if (byToken === bySlug || keys.length !== (head ? 2 : 1)) return reply({ error: "bad_request" }, 400);
+    if (byToken === bySlug || keys.length !== (modes.length ? 2 : 1)) return reply({ error: "bad_request" }, 400);
     if (bySlug && !reader.slugByHash) return reply({ error: "bad_request" }, 400);
     const value = byToken ? o.token : o.slug;
     if (typeof value !== "string" || !(byToken ? TOKEN.test(value) : slugOk(value))) return notFound();
@@ -316,6 +360,26 @@ export function createShareReadHandler(
       const page = await reader.pageById(link.page_id);
       if (!page || page.id !== link.page_id || page.status !== "published") return notFound();
       if (typeof page.title !== "string" || !Array.isArray(page.blocks)) return notFound();
+      // 링크 미리보기(preview·image): 글에 들어간 차례대로 첫 사진 중, 이 페이지 소속으로 기록된 것의 저장 경로. 문제가 나도 글 읽기와 무관하다.
+      const previewReply = async (title: string, description: string | null, orderedIds: string[]): Promise<Response> => {
+        let path: string | null = null;
+        try {
+          if (orderedIds.length && reader.mediaForPage && reader.imageForPath) {
+            const rows = await reader.mediaForPage(link.page_id, orderedIds.slice(0, MAX_MEDIA));
+            for (const id of orderedIds) {
+              const row = rows.find((r) => r.id === id && typeof r.storage_path === "string" && r.storage_path.length > 0);
+              if (row) { path = row.storage_path; break; }
+            }
+          }
+        } catch { log("share_page_media_unavailable"); }
+        if (image) {
+          let img: { bytes: Uint8Array; type: string } | null = null;
+          try { img = path ? await reader.imageForPath!(path) : null; } catch { log("share_page_media_unavailable"); }
+          if (!img || !IMAGE_TYPES.has(img.type) || img.bytes.byteLength < 1 || img.bytes.byteLength > MAX_IMAGE_BYTES) return notFound();
+          return new Response(img.bytes as unknown as BodyInit, { status: 200, headers: { ...headers, "Content-Type": img.type } });
+        }
+        return reply({ ok: true, page: { title, ...(description ? { description } : {}), ...(path ? { image: true } : {}) } }, 200);
+      };
       // NOTE-게시: 노트를 게시한 페이지면(짝 표에 그 페이지 줄이 있으면) 그 노트의 지금 제목·글만 보여 준다(HTML·사진·첨부 없음).
       // 짝 질의가 실패하면(새 표 적용 전 배포·일시 오류) 블록이 있는 옛 페이지는 그대로 보여 주고, 블록이 없으면 503.
       if (reader.noteForPage && reader.noteById) {
@@ -331,6 +395,20 @@ export function createShareReadHandler(
           if (!noteShowable(note, pair.note_id)) return notFound();
           const title = noteTitle(note!, page.title);
           if (head) return reply({ ok: true, page: { title } }, 200);
+          if (preview || image) {
+            const d = note!.doc && typeof note!.doc === "object" ? note!.doc as Record<string, unknown> : null;
+            const description = (d && d.v === "ed1" ? docPreviewText(d.doc) : null) ?? cleanPreviewText(String(note!.raw_text ?? ""));
+            const ordered: string[] = [];
+            if (mirror && mirror.size) {
+              try {
+                for (const src of noteDriveSrcs(note!)) {
+                  const id = mirror.get(await photoKey(link.page_id, src));
+                  if (id) ordered.push(id);
+                }
+              } catch { ordered.length = 0; }
+            }
+            return await previewReply(title, description, ordered);
+          }
           // NOTE-게시 ③: 거울에 있는 사진만 이 페이지 소속 사진 기록으로 짧게 서명한다. 사진 쪽 문제는 글 읽기를 막지 않는다(자리만 남음).
           const photos = new Map<string, string>(), media: Record<string, string> = {};
           if (mirror && mirror.size && reader.mediaForPage && reader.signMedia) {
@@ -358,6 +436,7 @@ export function createShareReadHandler(
         if (mirror && mirror.size) return notFound();
       }
       if (head) return reply({ ok: true, page: { title: page.title } }, 200);
+      if (preview || image) return await previewReply(page.title, blocksPreviewText(page.blocks), sharePhotoIds(page.blocks));
       // HTML 판: 있으면 그 판만(블록·사진 없음). 판 질의가 실패하면 블록이 있는 페이지는 블록을 그대로 보여 준다
       // (새 표 적용 전 배포·일시 오류에도 기존 링크가 열리게). 블록도 없으면 503.
       if (reader.latestHtml) {

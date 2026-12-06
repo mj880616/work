@@ -494,8 +494,9 @@ async function shareRequest(url, { ua = TELEGRAM, read = () => Response.json({ o
   globalThis.fetch = async (input, init) => {
     const req = input instanceof Request ? input : new Request(input, init);
     if (req.url.startsWith('https://xmlkxfjeagycwttklxjw.supabase.co/')) {
-      reads.push({ url: req.url, method: req.method, type: req.headers.get('Content-Type'), body: await req.text(), signal: req.signal, headers: [...req.headers.keys()] });
-      return read(req);
+      const bodyText = await req.text();
+      reads.push({ url: req.url, method: req.method, type: req.headers.get('Content-Type'), body: bodyText, signal: req.signal, headers: [...req.headers.keys()] });
+      return read(req, bodyText);
     }
     pages.push(req);
     return new Response(SHARE_HTML, { headers: { 'Content-Type': 'text/html; charset=utf-8', ETag: '"pages"', 'Content-Length': String(Buffer.byteLength(SHARE_HTML)) } });
@@ -523,7 +524,7 @@ test('a preview bot opening a valid ?t= share link gets the page title only, esc
   assert.ok(!text.includes('<b>'));
   // Only the title: no blocks, the shared description stays, the shared og:url is dropped, the token is never echoed.
   assert.ok(!text.includes('본문 비밀'));
-  assert.match(text, /<meta property="og:description" content="링크를 받은 사람만 볼 수 있는 페이지">/);
+  assert.ok(!/<meta [^>]*description/.test(text), 'no description meta at all (no fixed sentence, nothing invented)');
   assert.ok(!text.includes('og:url'));
   assert.ok(!text.includes(SHARE_TOKEN));
   assert.equal(response.headers.get('Cache-Control'), 'no-store');
@@ -535,7 +536,7 @@ test('a preview bot opening a valid ?t= share link gets the page title only, esc
   assert.equal(reads[0].url, SHARE_READ);
   assert.equal(reads[0].method, 'POST');
   assert.equal(reads[0].type, 'application/json');
-  assert.deepEqual(JSON.parse(reads[0].body), { token: SHARE_TOKEN, head: true });
+  assert.deepEqual(JSON.parse(reads[0].body), { token: SHARE_TOKEN, preview: true });
   assert.deepEqual(reads[0].headers.sort(), ['content-type']);
   assert.equal(pages.length, 1);
   assert.equal(pages[0].url, 'https://mj880616.github.io/work/share/');
@@ -936,14 +937,14 @@ test('a preview bot on bokdoong.com/s/ gets the shared card with the page title 
   assert.equal(response.status, 200);
   assert.equal(ogTitle(text), '민자철도 &lt;현황&gt;');
   assert.equal(response.headers.get('Cache-Control'), 'no-store');
-  assert.deepEqual(JSON.parse(reads[0].body), { slug: SLUG, head: true });
+  assert.deepEqual(JSON.parse(reads[0].body), { slug: SLUG, preview: true });
   assert.equal(pages[0].url, 'https://mj880616.github.io/work/share/');
   assert.ok(!text.includes(SLUG));
 });
 test('a preview bot on work /work/share/?s= also gets the title; malformed short addresses are 404 or the plain card', async () => {
   const work = await shareRequest(`https://work.bokdoong.com/work/share/?s=${SLUG}`, { read: () => Response.json({ ok: true, page: { title: '제목' } }) });
   assert.equal(ogTitle(work.text), '제목');
-  assert.deepEqual(JSON.parse(work.reads[0].body), { slug: SLUG, head: true });
+  assert.deepEqual(JSON.parse(work.reads[0].body), { slug: SLUG, preview: true });
   assert.equal(work.pages[0].url, 'https://mj880616.github.io/work/share/');
   for (const bad of ['minja-rail', 'minja-rail-k7q2', 'MINJA-rail-k7q2m9xa', 'minja-rail-k7q2m9x0', 'a-k7q2m9xa', 'x--y-k7q2m9xa', `${SLUG}/x`]) {
     const r = await shareRequest(`https://bokdoong.com/s/${bad}`);
@@ -1434,4 +1435,139 @@ test('blog: the served file list matches the page import graph exactly (no drift
   for (const c of css) assert.ok(html.includes(path.relative('blog', c)), c);
   const want = new Set([...seen, ...css, 'blog/index.html', 'favicon.svg'].map(f => '/work/' + f));
   assert.deepEqual([...BLOG_FILES].sort(), [...want].sort());
+});
+
+// S86-09: the card shows the title, the first words and the first photo; Telegram and KakaoTalk (and the other preview fetchers) alike.
+const KAKAO = 'facebookexternalhit/1.1;kakaotalk-scrap/1.0; (+https://devtalk.kakao.com/t/scrap/33984)';
+const PREVIEW_UAS = [
+  TELEGRAM, KAKAO, 'facebookexternalhit/1.1 (+http://www.facebook.com/externalhit_uatext.php)', 'Twitterbot/1.0',
+  'Slackbot-LinkExpanding 1.0 (+https://api.slack.com/robots)', 'Mozilla/5.0 (compatible; Discordbot/2.0; +https://discordapp.com)',
+  'Mozilla/5.0 (compatible; Yeti/1.1; +http://naver.me/spd)', 'WhatsApp/2.23.20.0', 'Mozilla/5.0 (compatible; LinkedInBot/1.0)',
+  'Mozilla/5.0 (Windows NT 6.1; WOW64) AppleWebKit/538.1 (KHTML, like Gecko) Pinterestbot/1.0'
+];
+const PEOPLE_UAS = [BROWSER, '', 'Googlebot/2.1 (+http://www.google.com/bot.html)',
+  'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120 Mobile Safari/537.36 KAKAOTALK 10.4.0',
+  'Mozilla/5.0 (Linux; Android 14; SM-S921N) AppleWebKit/537.36 Line/13.1.0 Chrome/120 Mobile Safari/537.36'];
+const metaOf = (html, key) => new RegExp(`<meta (?:property|name)="${key}" content="([^"]*)">`).exec(html)?.[1];
+const fullInfo = { ok: true, page: { title: '가짜 제목', description: '가짜 첫 문장입니다.', image: true } };
+
+test('every preview fetcher (Telegram, KakaoTalk, Facebook, X, Slack, Discord, Naver, …) gets title, first sentence and photo; people and search bots do not', async () => {
+  for (const ua of PREVIEW_UAS) {
+    const { response, text, reads } = await shareRequest(`https://work.bokdoong.com/work/share/?t=${SHARE_TOKEN}`, { ua, read: () => Response.json(fullInfo) });
+    assert.equal(response.status, 200, ua);
+    assert.equal(reads.length, 1, ua);
+    assert.equal(ogTitle(text), '가짜 제목', ua);
+    assert.equal(metaOf(text, 'og:description'), '가짜 첫 문장입니다.', ua);
+    assert.equal(metaOf(text, 'twitter:description'), '가짜 첫 문장입니다.', ua);
+    assert.equal(metaOf(text, 'og:image'), `https://work.bokdoong.com/work/share/preview-image?t=${SHARE_TOKEN}`, ua);
+    assert.equal(metaOf(text, 'twitter:image'), metaOf(text, 'og:image'), ua);
+    assert.equal(metaOf(text, 'twitter:card'), 'summary_large_image', ua);
+    assert.equal(metaOf(text, 'og:image:width'), undefined, ua);
+    assert.equal(response.headers.get('Cache-Control'), 'no-store', ua);
+  }
+  for (const ua of PEOPLE_UAS) {
+    const { reads, text } = await shareRequest(`https://work.bokdoong.com/work/share/?t=${SHARE_TOKEN}`, { ua });
+    assert.equal(reads.length, 0, ua);
+    assert.equal(text, SHARE_HTML, ua);
+  }
+});
+
+test('a card without photo or first sentence keeps the shared icon and plain card; nothing is invented', async () => {
+  const { text, response } = await shareRequest(`https://work.bokdoong.com/work/share/?t=${SHARE_TOKEN}`, { ua: KAKAO,
+    read: () => Response.json({ ok: true, page: { title: '제목만' } }) });
+  assert.equal(response.status, 200);
+  assert.equal(ogTitle(text), '제목만');
+  assert.equal(metaOf(text, 'og:description'), undefined);
+  assert.equal(metaOf(text, 'og:image'), 'https://work.bokdoong.com/work/app/icons/app-icon-512.png');
+  assert.equal(metaOf(text, 'og:image:width'), '512');
+  assert.equal(metaOf(text, 'twitter:card'), 'summary');
+  assert.ok(!text.includes('preview-image'));
+});
+
+test('the first sentence is escaped, one line and at most about 120 characters; the lookup shape has no link value in the address', async () => {
+  const { text, reads } = await shareRequest(`https://work.bokdoong.com/work/share/?t=${SHARE_TOKEN}`, { ua: KAKAO,
+    read: () => Response.json({ ok: true, page: { title: 't', description: '"><script>x</script>\n줄\u0000바꿈 ' + '가'.repeat(300), image: false } }) });
+  const d = metaOf(text, 'og:description');
+  assert.ok(!text.includes('<script>'));
+  assert.ok(!d.includes('\n') && !d.includes('"'));
+  assert.ok(Array.from(d.replace(/&[a-z#0-9]+;/g, 'x')).length <= 121, d.length);
+  assert.ok(d.endsWith('…'));
+  assert.equal(metaOf(text, 'og:image'), 'https://work.bokdoong.com/work/app/icons/app-icon-512.png');
+  assert.ok(!reads[0].url.includes(SHARE_TOKEN));
+});
+
+test('a short address (bokdoong.com/s/…) card points the photo at the short address; the token or address never appears elsewhere', async () => {
+  const { text, reads } = await shareRequest(`https://bokdoong.com/s/${SLUG}`, { ua: KAKAO, read: () => Response.json(fullInfo) });
+  assert.equal(metaOf(text, 'og:image'), `https://work.bokdoong.com/work/share/preview-image?s=${SLUG}`);
+  assert.deepEqual(JSON.parse(reads[0].body), { slug: SLUG, preview: true });
+  assert.equal(text.split(SLUG).length - 1, 2, 'only in og:image and twitter:image');
+});
+
+test('preview lookup failing gives the plain card for every fetcher (a missing link looks like a link without text)', async () => {
+  for (const ua of [TELEGRAM, KAKAO]) {
+    for (const read of [() => Response.json({ error: 'not_found' }, { status: 404 }), () => { throw new TypeError('down'); }, () => Response.json({ ok: true, page: { title: ' ', image: true } })]) {
+      const { text } = await shareRequest(`https://work.bokdoong.com/work/share/?t=${SHARE_TOKEN}`, { ua, read });
+      assert.equal(text, SHARE_HTML);
+    }
+  }
+});
+
+test('the card photo: only for a well-formed link value, as the picture bytes of the first photo, cached for minutes', async () => {
+  const PIC = new Uint8Array([137, 80, 78, 71, 1, 2, 3]);
+  for (const ua of [KAKAO, TELEGRAM, BROWSER]) {
+    const { response, reads, pages, logged } = await shareRequest(`https://work.bokdoong.com/work/share/preview-image?t=${SHARE_TOKEN}`, { ua,
+      read: () => new Response(PIC, { headers: { 'Content-Type': 'image/png' } }) });
+    assert.equal(response.status, 200);
+    assert.equal(response.headers.get('Content-Type'), 'image/png');
+    assert.equal(response.headers.get('Cache-Control'), 'public, max-age=300');
+    assert.match(response.headers.get('X-Robots-Tag'), /noindex/);
+    assert.equal(response.headers.get('Content-Length'), String(PIC.length));
+    assert.deepEqual(JSON.parse(reads[0].body), { token: SHARE_TOKEN, image: true });
+    assert.equal(reads[0].url, SHARE_READ);
+    assert.ok(!reads[0].url.includes(SHARE_TOKEN));
+    assert.equal(pages.length, 0, 'GitHub Pages never sees it');
+    assert.deepEqual(logged, []);
+  }
+  const head = await shareRequest(`https://work.bokdoong.com/work/share/preview-image?s=${SLUG}`, { method: 'HEAD', read: () => new Response(PIC, { headers: { 'Content-Type': 'image/jpeg' } }) });
+  assert.equal(head.response.status, 200);
+  assert.equal(head.response.headers.get('Content-Length'), String(PIC.length));
+  assert.equal(head.text, '');
+  assert.deepEqual(JSON.parse(head.reads[0].body), { slug: SLUG, image: true });
+});
+
+test('the card photo is the same 404 for no/malformed link value, unknown/off/expired links, odd answers and slow lookups; no lookup without a value', async () => {
+  for (const url of ['https://work.bokdoong.com/work/share/preview-image', 'https://work.bokdoong.com/work/share/preview-image?t=short',
+    `https://work.bokdoong.com/work/share/preview-image?t=${SHARE_TOKEN}&t=${SHARE_TOKEN}`, `https://work.bokdoong.com/work/share/preview-image?x=${SHARE_TOKEN}`,
+    'https://work.bokdoong.com/work/share/preview-image?s=minja-rail-k7q2']) {
+    const { response, reads } = await shareRequest(url);
+    assert.equal(response.status, 404, url);
+    assert.equal(reads.length, 0, url);
+  }
+  const bodies = [];
+  const odd = [
+    () => Response.json({ error: 'not_found' }, { status: 404 }),
+    () => Response.json({ error: 'unavailable' }, { status: 503 }),
+    () => new Response('<svg/>', { headers: { 'Content-Type': 'image/svg+xml' } }),
+    () => new Response('<html>', { headers: { 'Content-Type': 'text/html' } }),
+    () => new Response(new Uint8Array(1500001), { headers: { 'Content-Type': 'image/jpeg' } }),
+    () => new Response(new Uint8Array(0), { headers: { 'Content-Type': 'image/jpeg' } }),
+    () => new Response(null, { status: 302, headers: { Location: 'https://example.org/x.png' } }),
+    () => { throw new TypeError('down'); }
+  ];
+  for (const read of odd) {
+    const { response, text } = await shareRequest(`https://work.bokdoong.com/work/share/preview-image?t=${SHARE_TOKEN}`, { read });
+    assert.equal(response.status, 404);
+    assert.equal(response.headers.get('Cache-Control'), 'no-store');
+    bodies.push(text);
+  }
+  assert.equal(new Set(bodies).size, 1, 'every failure reads the same, so existence cannot be told');
+  const { SHARE_IMAGE_TIMEOUT_MS } = await import('../../cloudflare/bokdoong-router.mjs');
+  assert.ok(SHARE_IMAGE_TIMEOUT_MS > 0 && SHARE_IMAGE_TIMEOUT_MS <= 5000);
+});
+
+test('the card photo route answers on work only and takes no other method', async () => {
+  const post = await shareRequest(`https://work.bokdoong.com/work/share/preview-image?t=${SHARE_TOKEN}`, { method: 'POST' });
+  assert.notEqual(post.response.status, 200); assert.equal(post.reads.length, 0);
+  const desk = await shareRequest(`https://desk.bokdoong.com/work/share/preview-image?t=${SHARE_TOKEN}`);
+  assert.notEqual(desk.response.status, 200); assert.equal(desk.reads.length, 0);
 });
