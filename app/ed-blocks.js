@@ -128,7 +128,9 @@ export function mountBlocks({pm, view, schema, root, box, bar = root, handles = 
   const line = make('div', 'ed-drop-line'); line.hidden = true; line.setAttribute('aria-hidden', 'true');
   // The lifted look of a held block (a phone): a soft frame drawn over it, outside the text (the editor's own DOM is not touched).
   const lift = make('div', 'ed-block-lift'); lift.hidden = true; lift.setAttribute('aria-hidden', 'true');
-  box.append(line, lift);
+  // 사진을 다른 사진 옆에 붙일 자리의 '붙은 모양' 미리보기(S87-02): 붙을 쪽 반쪽에 끄는 사진이 연하게 놓여 보인다. 끌기가 끝나면 사라진다.
+  const preview = make('div', 'ed-join-preview'); preview.hidden = true; preview.setAttribute('aria-hidden', 'true');
+  box.append(line, lift, preview);
   let shown = null; // the block the handle stands beside
   const refresh = () => { const c = chosenTop(); if (c) place(c, true); else place(topOfSelection()); };
   const place = (b, chosen = false) => {
@@ -198,34 +200,15 @@ export function mountBlocks({pm, view, schema, root, box, bar = root, handles = 
     }
     return null;
   };
-  // 사진 격자 줄 사이(폰, NOTE-사진끌어붙이기): a row that wraps into several lines (a phone) is one block, so "above / below this photo" on a
-  // line inside it means between its lines. → {pos (the row), k (index of the first photo of the lower part), rect (the line gap)} when
-  // (x, y) is over a photo of such a row on the half that faces a neighbouring line, else null. One-line rows (a wide screen) never split.
-  const splitAt = (x, y, src) => {
-    for (const fig of view.dom.querySelectorAll('.ed-photo-row > .ed-photo')) {
-      if (fig === src.dom) continue;
-      const r = fig.getBoundingClientRect();
-      if (y < r.top || y > r.bottom || x < r.left - SIDE_PAD || x > r.right + SIDE_PAD) continue;
-      const row = fig.parentElement, figs = [...row.children].filter(c => c.classList.contains('ed-photo'));
-      const tops = figs.map(f => f.getBoundingClientRect().top), first = Math.min(...tops), lastTop = Math.max(...tops);
-      if (lastTop - first < 8) return null;
-      const i = figs.indexOf(fig), upper = y < r.top + r.height / 2;
-      let k = -1;
-      if (upper && tops[i] - first >= 8) { k = i; while (k > 0 && Math.abs(tops[k - 1] - tops[i]) < 8) k--; }
-      else if (!upper && lastTop - tops[i] >= 8) { k = i + 1; while (k < figs.length && Math.abs(tops[k] - tops[i]) < 8) k++; }
-      if (k <= 0 || k >= figs.length) return null;
-      let pos; try { pos = view.posAtDOM(row, 0) - 1; } catch { return null; }
-      if (view.state.doc.nodeAt(pos)?.type !== N.photo_row) { try { pos = view.posAtDOM(row, 0); } catch { return null; } }
-      const a = figs[k - 1].getBoundingClientRect(), b = figs[k].getBoundingClientRect();
-      return {pos, k, rect: {left: row.getBoundingClientRect().left, width: row.getBoundingClientRect().width, y: (a.bottom + b.top) / 2}};
-    }
-    return null;
-  };
-  const showSplitLine = sp => {
-    const host = box.getBoundingClientRect();
-    line.hidden = false; line.classList.remove('ed-drop-line-v');
-    line.style.top = `${Math.round(sp.rect.y - host.top - 1)}px`; line.style.height = '';
-    line.style.left = `${Math.round(sp.rect.left - host.left)}px`; line.style.width = `${Math.round(sp.rect.width)}px`;
+  const hidePreview = () => { preview.hidden = true; preview.replaceChildren(); delete preview.dataset.edSide; delete preview.dataset.edFor; };
+  const showJoinPreview = (j, src) => {
+    const host = box.getBoundingClientRect(), r = j.rect, w = Math.max(40, Math.round(r.width / 2));
+    preview.hidden = false; preview.dataset.edSide = String(j.side);
+    preview.style.top = `${Math.round(r.top - host.top)}px`; preview.style.height = `${Math.round(r.height)}px`;
+    preview.style.left = `${Math.round((j.side < 0 ? r.left : r.right - w) - host.left)}px`; preview.style.width = `${w}px`;
+    const img = src.dom.querySelector('img');
+    if (img && preview.dataset.edFor !== String(src.pos)) { preview.dataset.edFor = String(src.pos); preview.replaceChildren(img.cloneNode(false)); }
+    else if (!img) preview.replaceChildren();
   };
   const showJoinLine = j => {
     const host = box.getBoundingClientRect(), r = j.rect;
@@ -255,28 +238,27 @@ export function mountBlocks({pm, view, schema, root, box, bar = root, handles = 
     const gdom = photo ? photo.dom : block;
     const aim = () => {
       const j = photo ? joinAt(lastX, lastY, photo) : null;
-      delete line.dataset.edJoin; delete line.dataset.edSplit;
+      delete line.dataset.edJoin;
       if (j) {
         line.dataset.edTo = '-1';
-        if (j.full) { line.hidden = true; line.dataset.edFull = '1'; return; }
-        delete line.dataset.edFull; line.dataset.edJoin = `${j.pos}:${j.side}`; showJoinLine(j); return;
+        if (j.full) { line.hidden = true; hidePreview(); line.dataset.edFull = '1'; return; }
+        delete line.dataset.edFull; line.dataset.edJoin = `${j.pos}:${j.side}`; showJoinLine(j); showJoinPreview(j, photo); return;
       }
-      delete line.dataset.edFull; delete line.dataset.edSplit;
-      const sp = photo ? splitAt(lastX, lastY, photo) : null;
-      if (sp) { line.dataset.edTo = '-1'; line.dataset.edSplit = `${sp.pos}:${sp.k}`; showSplitLine(sp); return; }
+      delete line.dataset.edFull; hidePreview();
       const {to, list} = gapAtY(lastY); line.dataset.edTo = String(to); showLine(to, list);
     };
     const edge = createEdgeScroll({onScroll: () => { if (dragging) aim(); }});
-    const shift = y - gdom.getBoundingClientRect().top;
-    const follow = () => { if (ghost) { ghost.style.top = `${Math.round(lastY - shift)}px`; ghost.style.left = `${Math.round(gdom.getBoundingClientRect().left)}px`; } };
+    const shift = y - gdom.getBoundingClientRect().top, shiftX = x - gdom.getBoundingClientRect().left;
+    // 사진은 손가락·마우스를 가로로도 따라온다(옆에 붙이려면 옆으로 끌어야 하므로). 글 블록은 세로로만.
+    const follow = () => { if (ghost) { ghost.style.top = `${Math.round(lastY - shift)}px`; ghost.style.left = `${Math.round(photo ? lastX - shiftX : gdom.getBoundingClientRect().left)}px`; } };
     const finish = () => {
       if (done) return; done = true;
-      dragging = false; root.classList.remove('ed-dragging'); line.hidden = true; line.classList.remove('ed-drop-line-v'); ghost?.remove(); ghost = null; edge.stop();
+      dragging = false; root.classList.remove('ed-dragging'); line.hidden = true; line.classList.remove('ed-drop-line-v'); hidePreview(); ghost?.remove(); ghost = null; edge.stop();
       document.removeEventListener('keydown', escKey, true);
     };
     const escKey = ev => { if (ev.key !== 'Escape' || done) return; ev.preventDefault(); ev.stopPropagation(); ctl.cancelled = true; finish(); view.focus(); refresh(); };
     dragging = true; root.classList.add('ed-dragging'); closeMenu();
-    ghost = make('div', 'ed-doc ed-drag-ghost'); ghost.setAttribute('aria-hidden', 'true');
+    ghost = make('div', 'ed-doc ed-drag-ghost' + (photo ? ' ed-drag-ghost-photo' : '')); ghost.setAttribute('aria-hidden', 'true');
     ghost.style.width = `${Math.round(gdom.getBoundingClientRect().width)}px`;
     ghost.append(gdom.cloneNode(true)); root.append(ghost); follow();
     document.addEventListener('keydown', escKey, true);
@@ -285,10 +267,9 @@ export function mountBlocks({pm, view, schema, root, box, bar = root, handles = 
       move(mx, my) { if (done) return; lastX = mx; lastY = my; follow(); aim(); edge.update(lastX, lastY); },
       drop() {
         if (done) return;
-        const to = +(line.dataset.edTo ?? -1), join = line.dataset.edJoin, full = line.dataset.edFull, split = line.dataset.edSplit;
-        finish(); delete line.dataset.edJoin; delete line.dataset.edFull; delete line.dataset.edSplit;
-        if (photo && split) { const [pos, k] = split.split(':').map(Number); photoMove.move(photo.pos, {split: {pos, k}}); }
-        else if (photo && join) { const [pos, side] = join.split(':').map(Number); photoMove.move(photo.pos, {join: {pos, side}}); }
+        const to = +(line.dataset.edTo ?? -1), join = line.dataset.edJoin, full = line.dataset.edFull;
+        finish(); delete line.dataset.edJoin; delete line.dataset.edFull;
+        if (photo && join) { const [pos, side] = join.split(':').map(Number); photoMove.move(photo.pos, {join: {pos, side}}); }
         else if (photo && full) photoMove.move(photo.pos, {full: true});
         else if (photo && to >= 0) { if (!photoMove.move(photo.pos, {gap: to})) moveBlock(from, to); }
         else if (to >= 0) moveBlock(from, to);

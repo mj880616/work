@@ -60,6 +60,8 @@
 /* S86-11 사진 설명 입력: 고른 사진 바로 밑에 [+ 설명 추가]가 떠 보인다(사진 바로 밑에 떠서 자리를 차지하지 않아 끌기 자리가 안 바뀜, 비면 읽기 화면엔 아무것도 없음). */
 .ed-input .ed-photo-cap-add{display:none;position:absolute;left:50%;top:100%;margin-top:2px;transform:translateX(-50%);max-width:calc(100% - 12px);min-height:var(--ds-compact-height-sm);padding:0 var(--ds-chip-row-pad-x);border:1px solid var(--kptu-line,currentColor);border-radius:var(--ds-chip-radius);background:var(--kptu-surface);color:var(--kptu-muted);font-size:var(--ds-text-meta,12px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer;z-index:2}
 .ed-input .ed-photo.ProseMirror-selectednode>.ed-photo-cap-add{display:block}
+/* 사진 옆 글(wrap)은 사진 바로 밑이 글 자리라 단추를 사진 안 아래쪽에 띄워 글과 겹치지 않게 한다(S87-02). */
+.ed-input .ed-photo.ed-wrap-left>.ed-photo-cap-add,.ed-input .ed-photo.ed-wrap-right>.ed-photo-cap-add{top:auto;bottom:6px;margin-top:0}
 .ed-input .ed-photo-cap-input{box-sizing:border-box;width:100%;min-height:var(--ds-compact-height-sm);padding:0 var(--ds-chip-row-pad-x);border:var(--ds-line-width,1px) solid var(--kptu-border-strong);border-radius:var(--ds-radius-control,8px);background:var(--kptu-surface);color:var(--kptu-ink);font-size:var(--ds-text-meta,12px);text-align:center}
 /* S86-11 사진 옆에 글: 한 장이 왼쪽·오른쪽에 붙고 글이 그 옆으로 흐른다(긴 글은 사진 아래로 이어짐). 폭은 칸이 정해 사진마다 같다(폰 약 38%). */
 .ed-doc .ed-photo.ed-wrap-left,.ed-doc .ed-photo.ed-wrap-right{width:38%;max-width:360px;margin-top:.2em;margin-bottom:.4em}
@@ -332,6 +334,13 @@
 .ed-block-menu .ed-block-sep{padding:4px 8px 0;font-size:var(--ds-text-meta,12px);color:var(--kptu-muted);border-top:var(--ds-line-width,1px) solid var(--ds-line,var(--kptu-border));margin-top:2px}
 .ed-drag-ghost{position:fixed;z-index:45;max-height:96px;overflow:hidden;opacity:.55;pointer-events:none;padding:2px 6px;border-radius:var(--ds-radius-control,6px);background:var(--kptu-surface);box-shadow:var(--kptu-shadow-float)}
 .ed-drag-ghost>*{margin:0}
+/* 사진을 끄는 모양(S87-02): 파일 끌기처럼 사진 네모가 살짝 흐려진 채 따라온다(글 조각 틀·그림자 없음). 폰·PC 같다. */
+.ed-drag-ghost.ed-drag-ghost-photo{max-height:none;padding:0;background:none;box-shadow:none;opacity:.6}
+.ed-drag-ghost.ed-drag-ghost-photo .ed-photo-cap-add,.ed-drag-ghost.ed-drag-ghost-photo .up-x{display:none}
+/* 옆에 붙일 자리의 '붙은 모양' 미리보기(S87-02): 붙을 쪽 반쪽에 끄는 사진이 연하게 놓인다. */
+.ed-join-preview{position:absolute;z-index:3;box-sizing:border-box;overflow:hidden;pointer-events:none;border:2px dashed var(--kptu-primary);border-radius:var(--ds-radius-control,8px);background:var(--kptu-surface);opacity:.85}
+.ed-join-preview[hidden]{display:none}
+.ed-join-preview img{display:block;width:100%;height:100%;object-fit:cover;opacity:.7}
 /* 사진 붙이기(노트 ②): 사진 옆에 놓을 자리는 세로선(노션 방식) — 가로선과 같은 색·굵기 */
 .ed-drop-line.ed-drop-line-v{width:3px;height:auto}
 /* 묶음 가운데 사진을 고르고 마우스를 움직이면 고른 상태가 풀리던 것(PM이 끌 수 있는 칸에 주는 user-select:text 때문에 브라우저가 글 선택으로 바꿔 버림) — 묶음 안 사진은 글자가 아니므로 선택 불가로 둔다 */
