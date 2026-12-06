@@ -45,3 +45,39 @@ test('Web1 reader draws a share photo only from the short https address, and a m
   expect(consoleErrors.filter(t => /Content Security Policy/i.test(t))).toEqual([]);
   expect(errors).toEqual([]);
 });
+
+// S86-01: 노트 화면에서 줄인 사진 크기·정렬이 공유 페이지에서도 같다(PC 1280·폰 412). 읽기 함수가 width·align을 넘기면 공유 화면은 노트 화면과 같은 부품(ed-render + ed-doc.css)으로 그린다.
+for (const [label, vw, vh] of [['PC 1280', 1280, 800], ['phone 412', 412, 900]]) {
+  test(`share page keeps a note photo's reduced width and alignment (${label})`, async ({page}) => {
+    await page.setViewportSize({width:vw, height:vh});
+    const errors = [], consoleErrors = [];
+    page.on('pageerror', e => errors.push(e.message));
+    page.on('console', m => { if (m.type() === 'error') consoleErrors.push(m.text()); });
+    const second = '40000000-0000-4000-8000-000000000002';
+    const blocks = [{type:'doc', doc:{v:'ed1', doc:{type:'doc', content:[
+      {type:'paragraph', content:[{type:'text', text:'위 글'}]},
+      {type:'image', attrs:{src:'share:' + PHOTO, alt:'가운데', width:200, align:'center'}},
+      {type:'image', attrs:{src:'share:' + second, alt:'왼쪽', width:120, align:'left'}},
+      {type:'image', attrs:{src:'share:' + PHOTO, alt:'너무 큼', width:2000}}]}}}];
+    await page.route(SB + '/**', route => {
+      const url = route.request().url();
+      if (url === READ) return route.fulfill({status:200, contentType:'application/json', body:JSON.stringify({ok:true, page:{title:'사진 크기', blocks}, media:{[PHOTO]:SIGNED, [second]:SIGNED + '2'}})});
+      if (url.startsWith(SB + '/storage/v1/object/sign/')) return route.fulfill({status:200, contentType:'image/png', body:PNG});
+      return route.abort();
+    });
+    await page.goto(ORIGIN + '/share/#t=' + TOKEN);
+    const figs = page.locator('.sr-doc .ed-doc figure.ed-photo');
+    await expect(figs).toHaveCount(3);
+    await expect.poll(() => figs.nth(0).locator('img').evaluate(i => i.naturalWidth)).toBeGreaterThan(0);
+    const box = async n => figs.nth(n).evaluate(f => { const r = f.getBoundingClientRect(), p = f.parentElement.getBoundingClientRect(); return {w:Math.round(r.width), left:Math.round(r.left - p.left), right:Math.round(p.right - r.right), pw:Math.round(p.width)}; });
+    const a = await box(0), b = await box(1), c = await box(2);
+    expect(a.w).toBe(200);                                       // 노트에서 줄인 너비 그대로
+    expect(Math.abs(a.left - a.right)).toBeLessThanOrEqual(1);   // 가운데
+    expect(b.w).toBe(120);
+    expect(b.left).toBe(0);                                      // 왼쪽
+    expect(c.w).toBe(c.pw);                                      // 본문 폭을 넘지 않는다(폰 412에서 2000 → 본문 폭)
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+    expect(consoleErrors.filter(t => /Content Security Policy/i.test(t))).toEqual([]);
+    expect(errors).toEqual([]);
+  });
+}
