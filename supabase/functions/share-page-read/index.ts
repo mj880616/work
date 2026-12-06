@@ -156,4 +156,22 @@ Deno.serve(createShareReadHandler({
     const { data, error } = await admin.storage.from("share-page-media").createSignedUrl(path, seconds);
     return error || !data ? null : data.signedUrl;
   },
+  // 링크 미리보기 그림(image:true): 줄인 그림(긴 변 1200px 이하)을 먼저 받고, 안 되면 원래 그림을 받되 1.5MB를 넘으면 쓰지 않는다.
+  // 서명 주소(60초)는 이 함수 안에서만 쓰고 밖으로 내보내지 않는다. 4초 안에 못 받으면 그림 없음.
+  async imageForPath(path) {
+    for (const transform of [{ width: 1200, height: 1200, resize: "contain" as const, quality: 70 }, undefined]) {
+      try {
+        const { data, error } = await admin.storage.from("share-page-media").createSignedUrl(path, 60, transform ? { transform } : undefined);
+        if (error || !data) continue;
+        const res = await fetch(data.signedUrl, { redirect: "manual", signal: AbortSignal.timeout(4000) });
+        if (res.status !== 200) continue;
+        const type = (res.headers.get("Content-Type") || "").split(";")[0].trim().toLowerCase();
+        if (type !== "image/jpeg" && type !== "image/png" && type !== "image/webp") continue;
+        if (Number(res.headers.get("Content-Length")) > 1500000) continue;
+        const bytes = new Uint8Array(await res.arrayBuffer());
+        if (bytes.byteLength > 0 && bytes.byteLength <= 1500000) return { bytes, type };
+      } catch { /* 다음 방법으로 */ }
+    }
+    return null;
+  },
 }));
