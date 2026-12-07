@@ -12,7 +12,7 @@ export function menuKindOf(typeName, {photoChosen = false} = {}) {
     case 'image': return 'photo';
     case 'photo_row': return photoChosen ? 'photo' : 'photoRow';
     case 'table': return 'table';
-    case 'horizontal_rule': return 'rule';
+    case 'horizontal_rule': case 'vertical_rule': return 'rule';
     case 'file': return 'file';
     default: return 'other';
   }

@@ -34,7 +34,7 @@ export const HIGHLIGHTS = [['yellow', '노랑'], ['green', '연두'], ['blue', '
 const COLOR_NAMES = {red:1, orange:1, green:1, blue:1, purple:1, gray:1};
 const HIGHLIGHT_NAMES = {yellow:1, green:1, blue:1, pink:1, orange:1};
 // Block nodes and what they hold. Inline: text, hard_break.
-export const BLOCK_NODES = ['paragraph', 'heading', 'blockquote', 'bullet_list', 'ordered_list', 'list_item', 'horizontal_rule',
+export const BLOCK_NODES = ['paragraph', 'heading', 'blockquote', 'bullet_list', 'ordered_list', 'list_item', 'horizontal_rule', 'vertical_rule',
   'code_block', 'image', 'photo_row', 'file', 'table', 'table_row', 'table_cell', 'table_header', 'toggle'];
 // Photo src is our own id, never an address: drive:<Drive file id> (notes·diary·updates, ③) or share:<photo id> (share pages, ②).
 // Until ② a photo is a place only (src null) with its description.
@@ -139,10 +139,10 @@ const HOLDS = {
   doc:'block', blockquote:'block', list_item:'block', table_cell:'block', table_header:'block', toggle:'block',
   paragraph:'inline', heading:'inline', code_block:'text',
   bullet_list:'list_item', ordered_list:'list_item', table:'table_row', table_row:'cell',
-  horizontal_rule:'none', image:'none', file:'none', photo_row:'image',
+  horizontal_rule:'none', vertical_rule:'none', image:'none', file:'none', photo_row:'image',
 };
 // NOTE-노션편집 ①(나) 접기(toggle): its first paragraph is the line with ▸, the blocks after it fold under it. attrs.open false = folded (saved).
-const TOP_BLOCKS = {paragraph:1, heading:1, blockquote:1, bullet_list:1, ordered_list:1, horizontal_rule:1, code_block:1, image:1, photo_row:1, file:1, table:1, toggle:1};
+const TOP_BLOCKS = {paragraph:1, heading:1, blockquote:1, bullet_list:1, ordered_list:1, horizontal_rule:1, vertical_rule:1, code_block:1, image:1, photo_row:1, file:1, table:1, toggle:1};
 
 function attrsOf(type, a) {
   a = isObject(a) ? a : {};

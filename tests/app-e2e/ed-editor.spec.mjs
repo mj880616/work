@@ -391,13 +391,13 @@ test('PC 1280 and phone 390: every button once; the wide row leaves the text for
   const pc = await edFlatOrder(page);
   expect(new Set(pc).size).toBe(pc.length);
   expect(pc).toEqual(['style', 'bullet', 'ordered', 'check', 'align', 'table', 'link', 'symDot', 'symNote', 'symArrow', 'symCircled', 'symBracket',
-    'undo', 'redo', 'indent', 'outdent', 'quote', 'rule', 'nowStamp', 'plainPaste']);
+    'undo', 'redo', 'indent', 'outdent', 'quote', 'rule', 'vrule', 'nowStamp', 'plainPaste']); // S87-04 [세로 구분선]은 [구분선] 바로 뒤
   await page.setViewportSize({width: 390, height: 844});
   await expect(page.locator('.ed-editor.ed-grouped')).toHaveCount(1);
   const phone = await edFlatOrder(page);
   expect(new Set(phone).size).toBe(phone.length);
   expect(phone).toEqual(['style', 'strong', 'symDot', 'em', 'underline', 'strike', 'color', 'highlight', 'clear',
-    'align', 'bullet', 'ordered', 'indent', 'outdent', 'quote', 'rule', 'table', 'link', 'nowStamp', 'plainPaste',
+    'align', 'bullet', 'ordered', 'indent', 'outdent', 'quote', 'table', 'link', 'rule', 'vrule', 'nowStamp', 'plainPaste', // S87-04 구분선 둘은 [넣기 ▾] 안
     'symNote', 'symArrow', 'symCircled', 'symBracket', 'undo', 'redo']);
   const formats = ['strong', 'em', 'underline', 'strike', 'color', 'highlight', 'clear'];
   expect([...phone.filter(k => !formats.includes(k))].sort()).toEqual(pc.filter(k => k !== 'check').sort());

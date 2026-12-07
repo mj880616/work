@@ -111,6 +111,8 @@ function block(n) {
       return det;
     }
     case 'horizontal_rule': return make('hr', 'ed-hr');
+    // 세로 구분선(S87-04): 가운데에 서는 짧은 세로 선 하나(편집기와 같은 모양, ed-doc.css .ed-vr).
+    case 'vertical_rule': { var vr = make('div', 'ed-vr'); vr.setAttribute('role', 'separator'); vr.setAttribute('aria-orientation', 'vertical'); return vr; }
     case 'code_block': {
       var pre = make('pre', 'ed-code'), text = '';
       for (var i = 0; i < (n.content || []).length; i++) text += n.content[i].text || '';

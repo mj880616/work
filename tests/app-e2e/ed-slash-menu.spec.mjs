@@ -55,7 +55,7 @@ test.describe('PC 1280', () => {
     await expect.poll(() => types(page)).toEqual(['table', 'paragraph']);
     await open(page);
     await page.keyboard.type('/');
-    for (let i = 0; i < 10; i++) await page.keyboard.press('ArrowDown'); // 글 묶음 9줄 + 구분선 → 표
+    for (let i = 0; i < 11; i++) await page.keyboard.press('ArrowDown'); // 글 묶음 9줄 + 구분선 + 세로 구분선 → 표
     await expect(list(page).locator('.is-active')).toContainText('표');
     await page.keyboard.press('Enter');
     await expect.poll(() => types(page)).toEqual(['table', 'paragraph']);

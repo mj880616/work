@@ -91,8 +91,11 @@ for (const [label, viewport, touch] of [['PC 1280', {width: 1280, height: 800}, 
         // (at the right side of the text, away from the popover that may cover the middle)
         // (A wide popover, like the table grid, can cover that spot on a phone: then press just below it, still inside the text box.)
         const bx = await rect(box);
-        const covered = (x, y) => x >= p.left && x <= p.right && y >= p.top && y <= p.bottom;
+        // S87-04: [넣기 ▾] 목록이 길어져(구분선 둘 추가) 그 안에서 열린 작은 상자(링크 등) 밖 오른쪽 자리도 목록이 덮는다 — 열려 있는 상자 모두를 덮는 자리로 본다.
+        const pops = await page.locator('.ed-pop:not([hidden])').evaluateAll(l => l.map(e => { const r = e.getBoundingClientRect(); return {left: r.left, top: r.top, right: r.right, bottom: r.bottom}; }));
+        const covered = (x, y) => [p, ...pops].some(q => x >= q.left && x <= q.right && y >= q.top && y <= q.bottom);
         let at = {x: viewport.width - 30, y: bx.top + 150};
+        if (covered(at.x, at.y)) at = {x: 30, y: bx.top + 150}; // 오른쪽이 덮이면 왼쪽 끝 글 자리로
         if (covered(at.x, at.y)) at = {x: at.x, y: Math.min(p.bottom + 12, bx.bottom - 4)};
         expect(covered(at.x, at.y), `${name} outside spot is free`).toBe(false);
         await box.click({position: {x: at.x - bx.left, y: at.y - bx.top}});
