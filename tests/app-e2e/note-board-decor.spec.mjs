@@ -263,10 +263,16 @@ test('폰: 글자·도형 넣기, 손가락으로 크기·옮기기, 선 넣기,
 test('꾸미기·선 칸 적용 전 서버: 글자·도형·선 넣기는 서버에 보내지 않고 준비 중 한 줄, 주제 상자는 그대로 (1280)', async ({ page }) => {
   const { errors, textCalls, linkCalls, textRows } = await fixture(page, 1280, { old: true });
   const posts = () => [...textCalls, ...linkCalls].filter(c => c.method === 'POST').length;
-  await page.locator('[data-nb-add-label]').click();
-  await expect(page.getByText('글자·도형·꾸미기는 아직 서버에 저장할 수 없어요(준비 중).')).toBeVisible();
-  await page.locator('[data-nb-insert-open="line"]').click();
-  await expect(page.getByText(/선 넣기·선 끝 옮기기·꺾은선·선 색은 아직 서버에 저장할 수 없어요/)).toBeVisible();
+  // V88-T1: 판이 열린 직후엔 상자·선 표 읽기가 아직 안 끝났을 수 있고, 그 사이 누르면 '불러오지 못했어요' 알림이 먼저 떠 '준비 중' 알림이 안 뜬다(main에서 80회 중 3회 실패).
+  // 고정 시간을 늘리지 않고, 읽기가 끝나 '준비 중' 알림이 뜰 때까지 사용자가 다시 누르듯 누르기+알림 확인을 한 묶음으로 기다린다(막힌 누름은 서버에 아무것도 안 보내므로 되풀이해도 안전).
+  await expect(async () => {
+    await page.locator('[data-nb-add-label]').click();
+    await expect(page.getByText('글자·도형·꾸미기는 아직 서버에 저장할 수 없어요(준비 중).')).toBeVisible({ timeout: 1500 });
+  }).toPass({ timeout: 20000 });
+  await expect(async () => {
+    await page.locator('[data-nb-insert-open="line"]').click();
+    await expect(page.getByText(/선 넣기·선 끝 옮기기·꺾은선·선 색은 아직 서버에 저장할 수 없어요/)).toBeVisible({ timeout: 1500 });
+  }).toPass({ timeout: 20000 });
   await expect(page.locator('[data-nb-insert="line"]')).toBeHidden();
   expect(posts()).toBe(0);
   await page.locator('[data-nb-add-text]').click();
