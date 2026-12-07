@@ -74,6 +74,6 @@ test('운영자 기능 답을 못 받으면 메뉴를 빼지 않는다',async({p
   await page.setViewportSize({width:1280,height:900});
   await openHome(page,{fail:'app_my_features'});await settle(page);
   // NAV-파일·읽기합침: 운영자 기능 줄은 [읽기] 하위 줄(읽을 거리·아스날). 답을 못 받으면 빼지 않는다.
-  await expect(page.locator('#appNav [data-nav-sub="read"] .nav-sub-btn')).toHaveText(['읽을 거리','저장한 글','아스날']);
+  await expect(page.locator('#appNav [data-nav-sub="read"] .nav-sub-btn')).toHaveText(['읽을 거리','추천','저장한 글','아스날']);
   expect(await page.locator('#appNav [data-menu-id="read"]').getAttribute('data-view')).toBe('outside');
 });
