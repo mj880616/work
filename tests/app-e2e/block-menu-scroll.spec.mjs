@@ -3,7 +3,8 @@ import {test, expect} from '@playwright/test';
 import {appOrigin} from './helpers/test-origin.mjs';
 
 const url = `${appOrigin}/tests/app-e2e/ed-editor-fixture.html?blocks=on`;
-const SIZES = [{name: '폰 412', w: 412, h: 360, touch: true}, {name: '폴드 884', w: 884, h: 360, touch: false}, {name: 'PC 1280', w: 1280, h: 360, touch: false}];
+// 폰은 STD-C12·V89-BM1로 한 줄 목록이 안 들어가면 두 칸으로 펴고 줄 높이를 줄여 넣으므로, 그래도 안 들어가는 아주 낮은 창(412×180)에서 안쪽 스크롤을 본다.
+const SIZES = [{name: '폰 412', w: 412, h: 180, touch: true}, {name: '폴드 884', w: 884, h: 360, touch: false}, {name: 'PC 1280', w: 1280, h: 360, touch: false}];
 
 async function openMenu(page, touch) {
   await page.goto(url);

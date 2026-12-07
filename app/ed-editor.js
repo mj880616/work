@@ -55,6 +55,7 @@ import {wideLayout, WIDE_TIPS, SHORTCUT_LIST, shortcutOf, tipFor, nextIndex} fro
 import {mountGtasks, gtaskDedupe} from './ed-gtasks.js';
 // FIX-main시험(이슈 3284): 편집기가 화면에 뜬 뒤 늦게 불러오면 그 사이 친 '[['를 놓친다 — 편집기와 함께 불러온다.
 import {mountNoteLink} from './ed-note-link.js';
+import {visibleRoom} from './anchored-popup.js';
 import {noteLinkHref} from './note-link-model.mjs';
 import {TEXT_STYLES, DEFAULT_BODY, BODY_STYLES, TEXT_COLORS, HIGHLIGHTS, LIMITS, PHOTO_ROW_MAX, PHOTO_TILE_MIN, PHOTO_TILE_MAX, PHOTO_STACK_LINES, stackLines, fitRowWidths, fileSizeText, cleanDoc, emptyDoc, safeHref, nextCircled, CHECK_MARKER,
   circled, PHOTO_W_MIN, PHOTO_W_MAX, PHOTO_WHOLE_MIN, PHOTO_WHOLE_MAX, widthsOfRow, tableLayout, scaleWidths, stepWidths, evenWidths, BULLET_MARKERS, ORDER_MARKERS, autoMarker, bulletGlyph, orderedLabel} from './ed-schema.mjs';
@@ -2637,7 +2638,8 @@ export async function createDocEditor({host, value = null, onChange = null, labe
     if (!pop || !pop.classList.contains('ed-pop') || pop.hidden || !trigger) return;
     const vv = window.visualViewport;
     const view0 = {l: vv ? vv.offsetLeft : 0, t: vv ? vv.offsetTop : 0, w: vv ? vv.width : innerWidth, h: vv ? vv.height : innerHeight};
-    const gap = 4, side = 8, bottomRoom = view0.w <= 760 ? 72 : 12;
+    // V89-BM1: 아래 끝 = 하단바·자판 위(공용 visibleRoom — 자판이 열려 하단바가 숨으면 그 자리도 쓴다. 전에는 폭 760 이하면 72px를 늘 뺐다).
+    const gap = 4, side = 8, floor = visibleRoom(side).bottom;
     pop.style.maxHeight = ''; pop.style.maxWidth = ''; pop.style.overflowY = '';
     if (pop.getBoundingClientRect().width > view0.w - side * 2) pop.style.maxWidth = `${Math.max(120, view0.w - side * 2)}px`;
     pop.style.left = '0px'; pop.style.top = '0px';
@@ -2646,7 +2648,7 @@ export async function createDocEditor({host, value = null, onChange = null, labe
     // under it could not be pressed. (0 on a phone and in the big window.)
     const topLine = parseFloat(getComputedStyle(root).getPropertyValue('--kptu-stick-top')) || 0;
     const ceiling = Math.max(view0.t + side, topLine + side);
-    const below = view0.t + view0.h - bottomRoom - t.bottom - gap, above = t.top - ceiling - gap;
+    const below = floor - t.bottom - gap, above = t.top - ceiling - gap;
     const underneath = size.height <= below || below >= above, room = Math.max(80, Math.floor(underneath ? below : above));
     // (A button inside a scrolled group popover can sit above the screen's top: the popover stays on the screen.)
     const top = Math.max(ceiling, underneath ? t.bottom + gap : t.top - gap - Math.min(size.height, room));
@@ -2734,7 +2736,8 @@ export async function createDocEditor({host, value = null, onChange = null, labe
     if (ctx.hidden) return;
     const cell = chosenCellEl();
     const vv = window.visualViewport, vw = vv ? vv.width : innerWidth, vh = vv ? vv.height : innerHeight;
-    const bottomRoom = vw <= 760 ? 72 : 12, gap = 6;
+    // V89-BM1: 아래 끝 = 하단바·자판 위(공용 visibleRoom). bottomRoom = 창 아래 끝에서 비울 높이.
+    const bottomRoom = vh - visibleRoom(8).bottom, gap = 6;
     const stick = root.querySelector('.ed-stick')?.getBoundingClientRect();
     const topRoom = Math.max(8, stick && stick.bottom > 0 && stick.bottom < vh / 2 ? stick.bottom + 4 : 0);
     const keepScroll = ctxMore.scrollTop;
@@ -2801,7 +2804,8 @@ export async function createDocEditor({host, value = null, onChange = null, labe
     const was = qmenu.hidden;
     qmenu.hidden = false;
     const vv = window.visualViewport, vw = vv ? vv.width : innerWidth, vh = vv ? vv.height : innerHeight;
-    const bottomRoom = vw <= 760 ? 72 : 12, r = qmenu.getBoundingClientRect();
+    // V89-BM1: 아래 끝 = 하단바·자판 위(공용 visibleRoom). bottomRoom = 창 아래 끝에서 비울 높이.
+    const bottomRoom = vh - visibleRoom(8).bottom, r = qmenu.getBoundingClientRect();
     let x, y;
     if (quoteAt) { x = quoteAt.x; y = quoteAt.y; }
     else {

@@ -197,6 +197,8 @@ for (const height of [915, 700, 560]) {
     test('목록 아래 끝이 하단바 위, 막대·목록이 눌린 칸을 덮지 않음, 항목 높이 44(10회)', async ({page}) => {
       for (let i = 0; i < 10; i++) {
         const box = await open(page, ed1(para('위 글'), table(5, 3, () => ({colwidth: [60]})), para('아래 글')));
+        // 시험 화면에는 하단바가 없다: 하단바 높이 72px를 공용 값(--kptu-mobile-tab-height, anchored-popup.js bottomInset)으로 흉내 낸다(V89-BM1 — 편집기 메뉴는 이 값을 쓴다).
+        await page.evaluate(() => document.documentElement.style.setProperty('--kptu-mobile-tab-height', '72px'));
         const cell = box.locator('td').nth(4);
         await hold(page, cell);
         await item(page, '표 칸 메뉴 더 열기').tap();

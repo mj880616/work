@@ -31,6 +31,13 @@ export function bottomInset(){
   const bar=Math.max(v('--kptu-mobile-tab-height')+safeBottom(),tr&&tr.height&&tr.top<vh?vh-tr.top:0);
   return bar+v('--kptu-switch-dock')+keyboardCover();
 }
+// V89-BM1: 떠 있는 작은 창이 쓸 수 있는 세로 범위(창 기준 px). 위 = 보이는 화면 위 끝(화면 위만 덮는 자판에서 보이는 화면이 내려간 만큼, 확대 중엔 0)+edge,
+// 아래 = 하단바·전환 줄·자판 위 끝(bottomInset — 자판이 열려 하단바가 숨으면 그 몫은 0)−edge. 노트 편집기 메뉴(블록 메뉴·도구 줄 펼침 상자·표 칸 막대·
+// 고른 글 메뉴·/ 목록·노트 잇기 목록)가 이 한 값을 쓴다(전에는 폭 760 이하면 하단바 몫 72px를 늘 빼서, 자판이 열려 하단바가 숨어도 그만큼 자리를 버렸다).
+export function visibleRoom(edge=8){
+  const vv=window.visualViewport,still=vv&&Math.abs((vv.scale||1)-1)<0.01;
+  return {top:(still?Math.max(0,vv.offsetTop):0)+edge,bottom:window.innerHeight-bottomInset()-edge};
+}
 // S67-54: 보이는 화면이 바뀔 때(창 크기·자판이 열리고 닫힘·보이는 화면 이동) 다음 그림 차례에 한 번 fn()을 부른다. 자판은 칸에 초점이 간 뒤에
 // 올라오므로, 칸이 든 떠 있는 창은 이것으로 자리를 다시 잡는다(시간 맞춘 덧그리기 없이). 반환: 그만 듣기 stop().
 export function onViewportChange(fn){
@@ -106,12 +113,18 @@ export function markScrollMore(panel){
 // STD-C12(2026-12-04 사용자 "우클릭 메뉴 스크롤 만들지 말고 걍 한 번에 다 보여줘요"): 누른 자리(rect) 옆에 두는 작은 메뉴의 위아래 자리를 한 곳에서 정한다.
 // 높이는 한쪽 남은 자리가 아니라 창 전체(floor까지)로 잡아 내용이 다 보이게 그리고, 아래에 다 들어가면 아래·아니면 위·둘 다 모자라면 창 안으로 밀어 붙인다(맨 위·맨 아래).
 // 창보다 정말 길 때만 줄 높이를 기준값 안에서 줄이고(data-dense, od-link.css), 그래도 길 때만 안쪽 스크롤이 남는다. 가로 자리는 부르는 쪽이 정한다(폭을 먼저 줄 것).
-export function placeMenuBox(panel,rect,{margin=12,gap=4,floor=window.innerHeight-8}={}){
-  panel.removeAttribute('data-dense');panel.style.maxHeight=Math.max(0,floor-margin)+'px';
-  if(panel.scrollHeight>panel.clientHeight+1)panel.dataset.dense='1';
-  const height=panel.getBoundingClientRect().height,below=floor-rect.bottom-gap,above=rect.top-gap-margin;
-  const down=below>=height||(above<height&&below>=above);
-  panel.style.top=Math.max(margin,Math.min(down?rect.bottom+gap:rect.top-gap-height,floor-height))+'px';
+// V89-BM1(이슈 3727, 폰 자판이 올라온 노트 편집기 블록 메뉴): ceiling = 창 위 끝(보이는 화면 위 끝·편집기 머리줄 아래, 기본 margin),
+// cols = 줄여 넣기 전에 먼저 해 볼 칸 수(2면 한 줄 목록이 다 안 들어갈 때 줄 높이 그대로 두 칸으로 편다, data-cols — 모양은 부르는 쪽 CSS),
+// prefer = 'above'면 위에 다 들어갈 때 위(손가락으로 연 메뉴가 손가락을 가리지 않게). 위아래 범위는 visibleRoom()을 쓰면 하단바·자판을 뺀다.
+export function placeMenuBox(panel,rect,{margin=12,gap=4,floor=window.innerHeight-8,ceiling=margin,cols=1,prefer='below'}={}){
+  panel.removeAttribute('data-dense');panel.removeAttribute('data-cols');panel.style.maxHeight=Math.max(0,floor-ceiling)+'px';
+  const over=()=>panel.scrollHeight>panel.clientHeight+1;
+  if(cols>1&&over())panel.dataset.cols=String(cols);
+  if(over())panel.dataset.dense='1';
+  const height=panel.getBoundingClientRect().height,below=floor-rect.bottom-gap,above=rect.top-gap-ceiling;
+  let down=below>=height||(above<height&&below>=above);
+  if(prefer==='above'&&above>=height)down=false;
+  panel.style.top=Math.max(ceiling,Math.min(down?rect.bottom+gap:rect.top-gap-height,floor-height))+'px';
   markScrollMore(panel);
   return down;
 }
