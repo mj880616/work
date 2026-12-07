@@ -44,6 +44,7 @@ export function bindRowSwipe(root, {row, enabled = () => true, actions, run, sel
   if (!root || root.dataset.rowSwipe) return none;
   const rootId = String(++roots);
   root.dataset.rowSwipe = rootId;
+  if (typeof row === 'string') root.dataset.rowSwipeRow = row; // 줄 위에서 시작한 밀기는 줄 몫 — 하위 탭 밀기(tab-swipe.js)가 이 줄 위에서는 시작하지 않는다
   let drag = null, open = null, swallow = false;
   const phone = () => window.matchMedia(PHONE).matches;
   const pick = select && !select.open ? createSelectMode({layer:'row-swipe-pick', onBack:() => paintPick()}) : null;

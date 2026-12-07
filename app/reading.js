@@ -36,6 +36,7 @@ import {notify, askConfirm, askText} from './small-notice.js';
 import {word, APP_NAME} from './brand/brand.mjs';
 import {myFeaturesOrNull} from './my-features.js';
 import {bindRowSwipe, claimedSince, PICK, EDIT} from './row-swipe.js';
+import {useSwipe} from './gesture-claim.js';
 import {articleShare, SHARE_LABEL} from './link-share-model.mjs';
 import {shareArticleLink} from './link-share.js';
 import {textSizeHtml, paintTextSize} from './text-size.js';
@@ -960,7 +961,7 @@ function bindSwipe(box) {
     if (claimedSince(t0)) return;
     if (Math.abs(dx) < 60 || Math.abs(dx) < Math.abs(dy) * 2) return;
     const next = nextFilter(state.filter, dx < 0 ? 1 : -1);
-    if (next !== state.filter) { setFilter(next); drawList(); }
+    if (next !== state.filter) { useSwipe(e); setFilter(next); drawList(); }
   }, {passive: true});
 }
 
