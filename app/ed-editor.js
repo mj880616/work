@@ -233,21 +233,21 @@ const SYMBOLS = {
 };
 const CIRCLED_PICK = Array.from({length: 10}, (_, i) => circled(i + 1));
 const TABLE_TOOLS = [
-  ['rowBefore', '위에 줄', '위에 줄 넣기'], ['rowAfter', '아래에 줄', '아래에 줄 넣기'],
-  ['colBefore', '왼쪽에 칸', '왼쪽에 칸 넣기'], ['colAfter', '오른쪽에 칸', '오른쪽에 칸 넣기'],
-  ['rowDel', '줄 삭제', null], ['colDel', '칸 삭제', null], ['merge', '칸 합치기', null], ['split', '칸 나누기', null],
+  ['rowBefore', '위에 행', '위에 행 넣기'], ['rowAfter', '아래에 행', '아래에 행 넣기'],
+  ['colBefore', '왼쪽에 열', '왼쪽에 열 넣기'], ['colAfter', '오른쪽에 열', '오른쪽에 열 넣기'],
+  ['rowDel', '행 삭제', null], ['colDel', '열 삭제', null], ['merge', '칸 합치기', null], ['split', '칸 나누기', null],
   ['head', '머리줄', null], ['fit', '글자에 맞추기', '표 폭을 글자에 맞추기'], ['select', '표 선택', '표 전체 선택'], ['tableDel', '표 삭제', null],
 ];
-// S87-07 표 칸 미니 막대(폰 시안 C): 셀 옆 막대 [줄＋][칸＋][열－][열＋][⋯]. 줄＋·칸＋는 아래에 줄·오른쪽에 칸(위·왼쪽은 [⋯] 목록 맨 위).
+// S87-07 표 칸 미니 막대(폰 시안 C): 셀 옆 막대 [행＋][열＋][폭－][폭＋][⋯]. 행＋·열＋는 아래에 행·오른쪽에 열(위·왼쪽은 [⋯] 목록 맨 위).
 // KEEP_OPEN = 눌러도 막대가 닫히지 않는 항목(반복해서 누르는 동작). 나머지는 한 번에 끝나서 누르면 닫힌다.
-const TABLE_BAR = [['rowAfter', '줄＋', '아래에 줄 넣기'], ['colAfter', '칸＋', '오른쪽에 칸 넣기']];
-const TABLE_BAR_COLW = [['narrower', '열－', '열 좁게'], ['wider', '열＋', '열 넓게']];
+const TABLE_BAR = [['rowAfter', '행＋', '아래에 행 넣기'], ['colAfter', '열＋', '오른쪽에 열 넣기']];
+const TABLE_BAR_COLW = [['narrower', '폭－', '열 너비 좁게'], ['wider', '폭＋', '열 너비 넓게']];
 const TABLE_MORE = [
-  ['rowBefore', '위에 줄', '위에 줄 넣기'], ['colBefore', '왼쪽에 칸', '왼쪽에 칸 넣기'],
-  ['rowDel', '줄 삭제', null], ['colDel', '칸 삭제', null], ['merge', '칸 합치기', null], ['split', '칸 나누기', null],
+  ['rowBefore', '위에 행', '위에 행 넣기'], ['colBefore', '왼쪽에 열', '왼쪽에 열 넣기'],
+  ['rowDel', '행 삭제', null], ['colDel', '열 삭제', null], ['merge', '칸 합치기', null], ['split', '칸 나누기', null],
   ['head', '머리줄', null], ['fit', '글자에 맞추기', '표 폭을 글자에 맞추기'], ['select', '표 선택', '표 전체 선택'], ['tableDel', '표 삭제', null],
 ];
-const TABLE_COLW_ALL = [['wider', '넓게', '열 넓게'], ['narrower', '좁게', '열 좁게'], ['even', '고르게', '열 너비 고르게']];
+const TABLE_COLW_ALL = [['wider', '넓게', '열 너비 넓게'], ['narrower', '좁게', '열 너비 좁게'], ['even', '고르게', '열 너비 고르게']];
 const KEEP_OPEN = new Set(['rowBefore', 'rowAfter', 'colBefore', 'colAfter', 'wider', 'narrower', 'even']);
 const GRID = {rows: 6, cols: 8};
 // ED-서식줄묶음: [key, label, aria, items (button keys, in order)] — a phone's grouped row (see the top of this file).
@@ -520,7 +520,7 @@ export async function createDocEditor({host, value = null, onChange = null, labe
   bar.append(tools, tableRow, photoTools, suggest, note, ...PANEL_ORDER.map(k => panels[k]));
   const box = document.createElement('div');
   box.className = 'ed-box';
-  // The table cell mini bar (S87-07, 시안 C): a right click (a phone's long press) on a cell shows [줄＋][칸＋][열－][열＋][⋯] next to the cell.
+  // The table cell mini bar (S87-07, 시안 C): a right click (a phone's long press) on a cell shows [행＋][열＋][폭－][폭＋][⋯] next to the cell.
   // One renderer (placeCtx) puts it above the chosen cell (below when there is no room); the keys in KEEP_OPEN leave it open so they can be
   // pressed again and again; [⋯] opens the list of the rest. Closed by Esc, the phone's back, or a press outside.
   const ctx = document.createElement('div');
@@ -1158,7 +1158,7 @@ export async function createDocEditor({host, value = null, onChange = null, labe
               if (d < 0 || st.selection.$from.before(d) !== pos) view.dispatch(st.tr.setSelection(pm.TextSelection.near(st.doc.resolve(pos + 1), 1)));
               tableCmd(key);
             };
-            return [['rowBefore', '위에 줄'], ['rowAfter', '아래에 줄'], ['colBefore', '왼쪽에 칸'], ['colAfter', '오른쪽에 칸'], ['rowDel', '줄 삭제'], ['colDel', '칸 삭제'], ['head', '머리줄']]
+            return [['rowBefore', '위에 행'], ['rowAfter', '아래에 행'], ['colBefore', '왼쪽에 열'], ['colAfter', '오른쪽에 열'], ['rowDel', '행 삭제'], ['colDel', '열 삭제'], ['head', '머리줄']]
               .map(([key, text]) => ({key, text, run: go(key)}));
           }
           if (node.type !== N.image && node.type !== N.photo_row) return [];
@@ -2857,8 +2857,8 @@ export async function createDocEditor({host, value = null, onChange = null, labe
       buttons[k].hidden = !items.length;
     }
     fillPanel('gMore', []);
-    // A small gap before each part: [단계] | 굵게 · | each group | [⋮⋮ 블록 모드] ↶ ↷.
-    const starts = new Set([buttons.strong, buttons.blocks || buttons.undo, ...GROUP_KEYS.map(k => buttons[k])]);
+    // V88-E1(시안 A): a thin line only between parts — [단계] | 굵게 · | the four group buttons | [⋮⋮ 블록 모드] ↶ ↷.
+    const starts = new Set([buttons.strong, buttons.gText, buttons.blocks || buttons.undo]);
     setRow(row, starts);
   }
   function fitTools() {

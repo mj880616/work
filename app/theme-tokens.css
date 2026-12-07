@@ -122,6 +122,8 @@
   --ds-compact-height:32px;--ds-compact-pad-x:12px;--ds-compact-text:13px;--ds-chip-radius:999px;
   /* UI-버튼작게(2026-10-18 사용자 결정): 쓰기 창 서식 도구줄 버튼은 한 단계 더 작게 28px(누르는 범위는 그대로 44px). */
   --ds-compact-height-sm:28px;
+  /* V88-E1(2026-12-06 시안 A): 편집기 위 줄 단추의 누르는 칸 높이(보이는 높이 --ds-compact-height-sm와 별개). */
+  --ds-bar-touch:36px;
   /* ⑤ 보기 바꾸기(VIEW-탭거르기통일 2026-11-28, 옛 UI-보기탭한모양 알약을 바꿈): 고른 칸 바탕·글자는 아래 --ds-pick-*(사람별 바탕색), 굵기 --ds-weight-strong.
      --ds-seg-inset = 한 글자 칸([−][+])·문서 머리 아이콘의 좌우 여백. */
   --ds-seg-inset:3px;--ds-weight-strong:600;
