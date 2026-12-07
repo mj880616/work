@@ -8,6 +8,7 @@
 //   `probe`(NEWS-전면개편 P2b, 설계 news-overhaul 4.4절): 매체 키 하나 → 피드 1번 + 최신 기사 1개를 읽어 본문 추출 결과를 숫자·코드로만
 //   돌려준다(제목·주소·본문 없음, 저장 없음). 몸통 {}이면 카탈로그 키 목록만.
 //   `refill`(NEWS-전면개편 P2c, S51-15): 매체 키 하나 → 최근 30일 기사 중 본문을 다시 뽑을 줄(블록 없음·timeout·옛 판 실패)을 한 번에 20개까지 다시 읽는다(건수만 응답).
+//   `backfill`(V88-N1): {source, days} → 그 매체 피드의 지난 days일(최대 35) 글을 한 번에 120건까지 채운다(CC가 1회 호출, 건수만 응답, 같은 글은 건너뜀).
 //   run 단계: media(켠 매체 RSS 한 곳) · keywords(받은 매체 글에 켠 키워드 표시 — 밖에서 새로 찾지 않음, S59-1) · pending(채널 기사 원문 읽기·요약) · titles(외국어 기사 제목만 한국어로) · prune(오래된 자동 기사 정리).
 // - 화면 입구(`catalog`·`fill_now`·`open`·`translate`): 사용자 로그인을 Auth 서버로 확인 + 그 사람이 owner인 작업공간 하나를 서버가 정함.
 //   몸통은 기사 id(uuid)뿐이고 주소는 받지 않는다. 하루 한도는 app_news_days에 센다(재시작에도 유지).
@@ -78,6 +79,30 @@ export const MEDIA_LIST_LIMIT = 150;
 export const KEEP_HOURS = 72;
 export const tooOldForNews = (published: string | null | undefined, nowMs: number) =>
   typeof published === "string" && Number.isFinite(Date.parse(published)) && Date.parse(published) < nowMs - KEEP_HOURS * 3600000;
+// V88-N1: 예약 계획(run_plan)의 매체 순서. DB 예약(app_feed_settle)은 계획 응답의 앞 PLAN_CAP(40)개만 일로 만든다(20261106040000).
+// 카탈로그가 40곳을 넘은 뒤로는 앞 순서(국내 매체)만 매번 읽히고 뒤쪽(주제 묶음)은 한 번도 안 읽혔다. 그래서 '읽은 지 가장 오래된 매체부터'로 줄 세워
+// 어떤 매체도 굶지 않고 돌아가며 읽히게 한다(한 번도 못 읽은 매체 먼저, 같으면 카탈로그 차례). 40개 상한 자체는 DB 쪽이라 이 함수가 바꾸지 않는다.
+export const PLAN_CAP = 40;
+export function orderMediaPlan(keys: readonly string[], lastOk: ReadonlyMap<string, number>): string[] {
+  const order = new Map(NEWS_CATALOG.map((s, i) => [s.key, i] as const));
+  return [...keys].sort((a, b) => (lastOk.get(a) ?? -1) - (lastOk.get(b) ?? -1) || (order.get(a) ?? 0) - (order.get(b) ?? 0));
+}
+async function lastOkByKey(db: Db): Promise<Map<string, number>> {
+  const out = new Map<string, number>();
+  try {
+    for (const r of await db.get(`app_outside_sources?source_key=like.news-*&last_ok_at=not.is.null&select=source_key,last_ok_at&limit=5000`)) {
+      const t = Date.parse(String(r.last_ok_at));
+      if (Number.isFinite(t) && t > (out.get(String(r.source_key)) ?? -1)) out.set(String(r.source_key), t);
+    }
+  } catch { /* 읽기에 실패하면 카탈로그 차례 그대로 */ }
+  return out;
+}
+// V88-N1 소급(backfill): 지난 N일 안 글을 한 매체씩 채운다. 예약이 아니라 CC가 1회 부르는 입구(cron 비밀값). 날짜를 아는 글만 N일로 거르고(모르는 글은 그대로 받음),
+// 하루 상한(daily) 대신 한 번에 BACKFILL_MAX건까지, 같은 주소·제목은 기존 중복 방지(insertArticles·insertNew) 그대로 건너뛴다.
+export const BACKFILL_MAX_DAYS = 35;
+export const BACKFILL_MAX = 120;
+export const tooOldForDays = (published: string | null | undefined, nowMs: number, days: number) =>
+  typeof published === "string" && Number.isFinite(Date.parse(published)) && Date.parse(published) < nowMs - days * 86400000;
 // 기본값(명진이 바꿀 때 이 줄들만 고친다 — 화면은 catalog 응답의 limits로 같은 값을 보인다):
 // 키워드는 작업공간마다 KEYWORDS_PER_WORKSPACE개까지(먼저 넣은 것부터) 글자 맞추기에 쓴다.
 export const KEYWORDS_PER_WORKSPACE = 30;
@@ -834,7 +859,7 @@ function oneLineLead(s: string | null): string | null {
   return t || null;
 }
 
-async function runMedia(db: Db, readers: Readers, ai: AiDeps, source: NewsSource, nowMs: number, startMs: number, clock: () => number, log: FeedLog) {
+async function runMedia(db: Db, readers: Readers, ai: AiDeps, source: NewsSource, nowMs: number, startMs: number, clock: () => number, log: FeedLog, backfillDays: number | null = null) {
   const plan = await mediaPlan(db);
   const ws = plan.on.get(source.key) ?? [];
   if (!ws.length) return { ok: true, step: "media", source: source.key, status: "no_workspace", inserted: 0 };
@@ -857,7 +882,7 @@ async function runMedia(db: Db, readers: Readers, ai: AiDeps, source: NewsSource
   //   raw와 listed가 크게 다르면 링크 호스트·https 문제다(NEWS-새매체글없음).
   let raw = 0, listed = 0, dropped = 0;
   // 하루 상한(daily, NEWS-수집처늘리기): 주제 묶음 매체는 하루(서울 날짜)에 새 글 daily건까지만 받는다. 이미 받은 글(최근 KEEP_HOURS 안)은 세지 않고 그대로 지나간다.
-  const room = source.daily ? await dailyRoom(db, source, source.daily, nowMs, log) : null;
+  const room = backfillDays ? { known: new Set<string>(), left: BACKFILL_MAX } : source.daily ? await dailyRoom(db, source, source.daily, nowMs, log) : null;
   for (const list of source.lists) {
     const got = await reader.get(list, listAccept(source));
     if (!got.ok) { status = got.code; continue; }
@@ -869,7 +894,7 @@ async function runMedia(db: Db, readers: Readers, ai: AiDeps, source: NewsSource
     for (const it of items) {
       const clean = cleanArticleUrl(it.url);
       if (!clean) continue;
-      if (tooOldForNews(it.published_at, nowMs)) { dropped++; continue; }
+      if (backfillDays ? tooOldForDays(it.published_at, nowMs, backfillDays) : tooOldForNews(it.published_at, nowMs)) { dropped++; continue; }
       const rank = newsRank({ source, list, title: it.title, summary: it.summary, url: clean, category: it.category, words: rankWords });
       if (rank === null) { dropped++; continue; }
       if (room && !room.known.has(urlKey(clean))) {
@@ -915,12 +940,12 @@ async function runMedia(db: Db, readers: Readers, ai: AiDeps, source: NewsSource
       if (marks.length) await saveMarks(db, marks, log);
     }
   }
-  await db.send("PATCH", `app_outside_sources?source_key=eq.${source.key}&workspace_id=in.(${ws.join(",")})`,
+  if (!backfillDays) await db.send("PATCH", `app_outside_sources?source_key=eq.${source.key}&workspace_id=in.(${ws.join(",")})`,
     status === "ok" ? { last_ok_at: nowIso, last_error: null } : { last_error: status.replace(/[^a-z0-9_-]/g, "_").slice(0, 40) }, "return=minimal");
   // 새 기사 본문(P2b): 피드를 읽은 같은 실행에서 글 쪽 1번씩(예산 안). 실패해도 수집 결과는 그대로.
   let bodies = { done: 0, deferred: 0 };
-  try { await readers.gap(); bodies = await runMediaBodies(db, readers.page(source), ai, source, nowMs, startMs, clock); } catch { log("bodies_failed", { source: source.key }); }
-  log("media_done", { source: source.key, inserted, status, raw, listed, dropped, bodies: bodies.done, bodies_deferred: bodies.deferred });
+  if (!backfillDays) try { await readers.gap(); bodies = await runMediaBodies(db, readers.page(source), ai, source, nowMs, startMs, clock); } catch { log("bodies_failed", { source: source.key }); }
+  log(backfillDays ? "media_backfill_done" : "media_done", { source: source.key, inserted, status, raw, listed, dropped, bodies: bodies.done, bodies_deferred: bodies.deferred });
   return { ok: true, step: "media", source: source.key, status, raw, listed, dropped, inserted, bodies: bodies.done, bodies_deferred: bodies.deferred };
 }
 
@@ -1820,7 +1845,7 @@ export function createNewsFeedHandler(deps: NewsFeedDeps) {
       if (!/^https:\/\/[A-Za-z0-9.-]+(:\d+)?$/.test(sb) || !key) throw new Fail(500, "SERVER_CONFIG_MISSING");
       let action: string | null = null;
       try { action = new URL(req.url).searchParams.get("action"); } catch { /* ignore */ }
-      const cronActions = ["run_plan", "run", "probe", "refill"], userActions = ["catalog", "fill_now", "open", "translate", "save_url", "hand_fill", "hand_photo_put", "hand_photo"];
+      const cronActions = ["run_plan", "run", "probe", "refill", "backfill"], userActions = ["catalog", "fill_now", "open", "translate", "save_url", "hand_fill", "hand_photo_put", "hand_photo"];
       if (!(cron ? cronActions : userActions).includes(action ?? "")) throw new Fail(400, "UNKNOWN_ACTION");
       // 손으로 넣는 본문의 사진 올리기(S67-06): 몸통이 JSON이 아니라 파일 하나(multipart). 로그인·운영자 기능 키·읽을 수 있는 기사 확인 뒤에만 읽는다.
       if (action === "hand_photo_put") return await handPhotoPut(req, sb, key, auth!.slice("Bearer ".length), doFetch, log, deps.env("SUPABASE_ANON_KEY") ?? "", now());
@@ -1838,7 +1863,7 @@ export function createNewsFeedHandler(deps: NewsFeedDeps) {
 
       if (action === "run_plan") {
         if (!exactKeys(b, [])) throw new Fail(400, "INVALID_BODY");
-        const media = [...(await enabledMedia(db)).keys()];
+        const media = orderMediaPlan([...(await enabledMedia(db)).keys()], await lastOkByKey(db));
         return json({ ok: true, media, steps: ["keywords", "pending", "titles", "prune"] });
       }
       if (action === "probe") {
@@ -1855,6 +1880,14 @@ export function createNewsFeedHandler(deps: NewsFeedDeps) {
         const source = newsSourceByKey(b.source);
         if (!source) throw new Fail(400, "UNKNOWN_SOURCE");
         return json(await runRefill(db, readers, ai, source, nowMs, startMs, now, log));
+      }
+      if (action === "backfill") {
+        // 몸통 {source, days}: 카탈로그 매체 하나, 1~BACKFILL_MAX_DAYS일. 주소를 받지 않는다. 켠 작업공간이 있는 매체만(없으면 no_workspace).
+        if (!exactKeys(b, ["source", "days"])) throw new Fail(400, "INVALID_BODY");
+        const source = newsSourceByKey(b.source);
+        if (!source) throw new Fail(400, "UNKNOWN_SOURCE");
+        if (!Number.isInteger(b.days) || (b.days as number) < 1 || (b.days as number) > BACKFILL_MAX_DAYS) throw new Fail(400, "INVALID_DAYS");
+        return json(await runMedia(db, readers, ai, source, nowMs, startMs, now, log, b.days as number));
       }
       if (action === "run") {
         const step = b.step;

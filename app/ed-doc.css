@@ -327,6 +327,14 @@
 .line-w,.line-w>.ed-doc{--line-w:calc(var(--line-em,40) * 1em)}
 .line-w>.ed-doc>:not(.ed-table-wrap,.tableWrapper,.ed-photo,.ed-photo-row,.ed-stack-wrap,.ed-code,.ed-measure,.ProseMirror-gapcursor),
 .line-w.md-body>:not(table,pre,img,.md-math-block,.md-mermaid,.md-mermaid-figure,.md-image-group){max-width:var(--line-w);box-sizing:border-box}
+/* NOTE-글폭 사진(V88-L2, 사용자 결정 "사진도 맞춰"): 단독 사진·사진 한 줄 묶음·그림 묶음도 글 폭 선(--line-w)을 넘지 않는다.
+   폭을 줄이면 같이 줄고(묶음은 칸 비율 유지), 사용자가 직접 정한 더 작은 크기는 그대로. 표·코드는 지금처럼 넘을 수 있다.
+   단독 사진은 글 줄 안에 놓는다: 가운데·왼쪽 = 글 줄 왼쪽 끝, 오른쪽 = 글 줄 오른쪽 끝(창 전체의 가운데로 놓이면 글 폭 밖으로 나가므로). */
+.line-w>.ed-doc>.ed-photo:not(.ed-wrap-left):not(.ed-wrap-right),.line-w>.ed-doc>.ed-photo-row,.line-w>.ed-doc>.ed-stack-wrap,
+.line-w.md-body>:is(img,.md-image-group){max-width:min(100%,var(--line-w));box-sizing:border-box}
+.line-w>.ed-doc>.ed-photo-row>.ed-photo.ed-photo-sized{flex:0 1 auto;min-width:0}
+.line-w>.ed-doc>.ed-photo:not(.ed-wrap-left):not(.ed-wrap-right){margin-left:0;margin-right:max(0px,calc(100% - var(--line-w)))}
+.line-w>.ed-doc>.ed-photo.ed-right:not(.ed-wrap-left):not(.ed-wrap-right){margin-left:auto}
 /* 그냥 글(마크다운 아님): 글자 하나하나를 묶을 요소가 없어 오른쪽 여백으로 줄을 묶는다(원래 오른쪽 여백 --line-pr 이상). */
 .line-w:not(.md-body):not(:has(>.ed-doc)){padding-right:max(var(--line-pr,0px),calc(100% - var(--line-w) - var(--line-pl,0px)))}
 }
