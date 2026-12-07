@@ -232,6 +232,8 @@ function stackPhotos(line, n) {
 function blocks(parent, list) {
   for (var i = 0; i < (list || []).length; i++) {
     var node = block(list[i]);
+    // 글 폭 넘게 보기(NOTE-글폭 사진): 켠 블록은 글 폭 선을 넘는다(CSS .ed-wide). cleanDoc이 사진·사진 묶음·표에만 남긴 값이다.
+    if (node && list[i].attrs && list[i].attrs.wide === true && node.classList) node.classList.add('ed-wide');
     if (node) parent.appendChild(node);
   }
   return parent;

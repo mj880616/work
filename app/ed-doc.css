@@ -343,9 +343,24 @@
 .line-w>.ed-doc>.ed-photo-row>.ed-photo.ed-photo-sized{flex:0 1 auto;min-width:0}
 .line-w>.ed-doc>.ed-photo:not(.ed-wrap-left):not(.ed-wrap-right){margin-left:0;margin-right:max(0px,calc(100% - var(--line-w)))}
 .line-w>.ed-doc>.ed-photo.ed-right:not(.ed-wrap-left):not(.ed-wrap-right){margin-left:auto}
+/* 글 폭 넘게 보기(이슈 3698, 블록 속성 wide → .ed-wide): 켠 블록은 글 폭 선을 넘어 본문 칸 끝까지. 사진·묶음은 위 글 폭 맞춤을 풀어 지금 모양 그대로(칸 폭까지),
+   표는 본문 칸 폭에 맞추고 그래도 넘치면(칸이 너무 좁음) 그 표 안에서만 가로로 민다(.ed-table-wrap의 overflow-x). */
+.line-w>.ed-doc>.ed-wide:is(.ed-photo-row,.ed-stack-wrap){max-width:100%}
+.line-w>.ed-doc>.ed-photo.ed-wide:not(.ed-wrap-left):not(.ed-wrap-right){max-width:100%;margin-left:auto;margin-right:auto}
+.line-w>.ed-doc>.ed-photo.ed-wide.ed-left:not(.ed-wrap-left):not(.ed-wrap-right){margin-left:0}
+.line-w>.ed-doc>.ed-photo.ed-wide.ed-right:not(.ed-wrap-left):not(.ed-wrap-right){margin-right:0}
+.line-w>.ed-doc>.ed-wide:is(.ed-table-wrap,.tableWrapper) table{width:100%!important;min-width:100%}
 /* 그냥 글(마크다운 아님): 글자 하나하나를 묶을 요소가 없어 오른쪽 여백으로 줄을 묶는다(원래 오른쪽 여백 --line-pr 이상). */
 .line-w:not(.md-body):not(:has(>.ed-doc)){padding-right:max(var(--line-pr,0px),calc(100% - var(--line-w) - var(--line-pl,0px)))}
 }
+/* 글 폭 넘게 보기 ↔ 단추(ed-editor.js): 블록에 마우스를 올리면 오른쪽 위에 뜬다. 테두리 없는 아이콘 단추(A안), 켜면 강조색. 폰·폴드 접은 화면은 없음. */
+.ed-wide-btn{position:absolute;z-index:4;display:inline-flex;align-items:center;justify-content:center;width:var(--ds-compact-height-sm);height:var(--ds-compact-height-sm);padding:0;border:0;border-radius:var(--ds-radius-control,8px);background:var(--kptu-surface);color:var(--kptu-muted);font:inherit;font-size:var(--ds-compact-text,13px);line-height:1;cursor:pointer;opacity:.85}
+.ed-wide-btn[hidden]{display:none}
+.ed-wide-btn:hover,.ed-wide-btn:focus-visible{opacity:1;color:var(--kptu-ink);background:var(--kptu-surface-subtle)}
+.ed-wide-btn[aria-pressed=true]{color:var(--kptu-primary-ink)}
+.ed-wide-btn:focus-visible{outline:2px solid var(--kptu-primary);outline-offset:1px}
+@media(max-width:599px){.ed-wide-btn{display:none}}
+.ed-block-menu [role=menuitemcheckbox][aria-checked=true]::after{content:' ✓';color:var(--kptu-primary-ink)}
 /* 손잡이(.col-grip 모양, col-resize.js): 위치·높이는 line-width.js가 글 칸에 맞춘다. 폰은 없음. */
 .line-grip{bottom:auto}
 @media(max-width:599px){.line-grip{display:none}}
