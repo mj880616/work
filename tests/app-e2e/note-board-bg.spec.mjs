@@ -106,6 +106,10 @@ for (const width of [1280, 390]) {
     await pickBoard(page, '색 보드');
     await expect(scroll(page)).toHaveAttribute('data-nb-bg', 'sage');
     // 새로 불러오기(다른 기기 흉내 — 바탕색은 서버 표 값만으로 그린다).
+    // 마지막에 연 보드(화면 기억)는 0.4초 모았다 서버로 간다 — 보내는 중에 새로고침하면 앞 보드(둘째)가 서버에 남아 다른 보드가 열린다.
+    // 모인 변경을 앱 공용 flush로 다 보낸 뒤(조건 기다림) 서버 흉내 값이 '색 보드'인 것을 보고 새로고침한다.
+    await page.evaluate(() => window.KPTUViewPrefs.flush());
+    await expect.poll(() => server.value?.note_board).toBe(BID);
     await page.reload();
     await expect(page.locator('#appView')).toHaveClass(/kptu-ui-ready/, { timeout: 15000 });
     await openBoard(page);
