@@ -1,0 +1,170 @@
+{
+ "before": {
+  "objectPosition": "50% 50%",
+  "objectFit": "cover",
+  "w": 200,
+  "h": 150,
+  "fig": "ed-photo ed-photo-sized img-slot ed-center"
+ },
+ "menuItems": [
+  {
+   "k": "x:crop",
+   "t": "자르기",
+   "checked": null
+  },
+  {
+   "k": "x:pos",
+   "t": "보이는 부분 옮기기",
+   "checked": null
+  },
+  {
+   "k": "x:whole",
+   "t": "전체 보이기",
+   "checked": "false"
+  },
+  {
+   "k": "x:size-reset",
+   "t": "원래 크기",
+   "checked": null
+  },
+  {
+   "k": "x:apart",
+   "t": "따로 놓기",
+   "checked": null
+  },
+  {
+   "k": "copy",
+   "t": "복제",
+   "checked": null
+  },
+  {
+   "k": "del",
+   "t": "삭제",
+   "checked": null
+  }
+ ],
+ "menuBox": {
+  "x": 267,
+  "y": 181,
+  "width": 136.625,
+  "height": 244
+ },
+ "done": {
+  "text": "완료",
+  "border": "1px solid",
+  "bg": "rgb(255, 254, 250)",
+  "color": "rgb(42, 42, 35)",
+  "fontSize": "13px",
+  "height": 32,
+  "width": 50,
+  "top": 390,
+  "bottom": 422,
+  "vh": 860,
+  "fixedBars": [
+   {
+    "sel": "mobile-tabs",
+    "top": 812,
+    "h": 48
+   }
+  ]
+ },
+ "hint": [
+  "",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "마크다운 기호가 보여요.서식으로 바꾸기×",
+  "",
+  "사진을 끌어 보이는 부분을 옮겨요. 끝내려면 [완료]를 누르세요.",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "0개 선택됨",
+  "",
+  ""
+ ],
+ "afterDragDown": {
+  "objectPosition": "50% 23%",
+  "objectFit": "cover",
+  "w": 200,
+  "h": 150,
+  "fig": "ed-photo ed-photo-sized img-slot ProseMirror-selectednode ed-pos-mode ed-center"
+ },
+ "afterDragUp": {
+  "objectPosition": "50% 70%",
+  "objectFit": "cover",
+  "w": 200,
+  "h": 150,
+  "fig": "ed-photo ed-photo-sized img-slot ProseMirror-selectednode ed-pos-mode ed-center"
+ },
+ "otherPhoto": {
+  "objectPosition": "50% 50%",
+  "objectFit": "cover",
+  "w": 200,
+  "h": 150,
+  "fig": "ed-photo ed-photo-sized img-slot ed-center"
+ },
+ "saved": [
+  "\"posy\":70"
+ ],
+ "readAfterReload": {
+  "objectPosition": "50% 70%",
+  "objectFit": "cover",
+  "w": 200,
+  "h": 150,
+  "fig": "ed-photo ed-center ed-photo-sized img-slot"
+ },
+ "editAfterReload": {
+  "objectPosition": "50% 70%",
+  "objectFit": "cover",
+  "w": 200,
+  "h": 150,
+  "fig": "ed-photo ed-photo-sized img-slot ed-center"
+ },
+ "wholeOn": {
+  "objectPosition": "50% 70%",
+  "objectFit": "contain",
+  "w": 100,
+  "h": 150,
+  "fig": "ed-photo ed-photo-sized img-slot ProseMirror-selectednode ed-whole ed-center"
+ },
+ "menuWholeChecked": "true",
+ "wholeOff": {
+  "objectPosition": "50% 70%",
+  "objectFit": "cover",
+  "w": 200,
+  "h": 150,
+  "fig": "ed-photo ed-photo-sized img-slot ProseMirror-selectednode ed-center"
+ },
+ "afterUndo1": {
+  "objectPosition": "50% 70%",
+  "objectFit": "contain",
+  "w": 100,
+  "h": 150,
+  "fig": "ed-photo ed-photo-sized img-slot ProseMirror-selectednode ed-whole ed-center"
+ },
+ "afterUndo2": {
+  "objectPosition": "50% 70%",
+  "objectFit": "cover",
+  "w": 200,
+  "h": 150,
+  "fig": "ed-photo ed-photo-sized img-slot ProseMirror-selectednode ed-center"
+ },
+ "errors": []
+}
