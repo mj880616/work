@@ -80,6 +80,11 @@ async function fixture(page, { width = 390, status = { configured: true, connect
       state.trash = state.trash.filter(m => !body.ids.includes(m.id)); state.media.push(...back);
       return r.fulfill({ json: { restored: back.map(m => m.id), failed: {} } });
     }
+    if (body.action === 'trash-purge') {
+      const gone = state.trash.filter(m => body.ids.includes(m.id));
+      state.trash = state.trash.filter(m => !body.ids.includes(m.id));
+      return r.fulfill({ json: { purged: gone.map(m => m.id), failed: {} } });
+    }
     if (body.action === 'folders-tree') return r.fulfill({ json: { top: { id: 'T', name: '카메라', count: 7, total: 7 }, folders: [{ id: 'F1', name: '여행', parent_id: 'T', enabled: true, count: 0, total: 0 }], indexing: false } });
     return r.fulfill({ status: 400, json: { error: 'action_invalid' } });
   });
@@ -506,5 +511,32 @@ for (const width of [412, 768, 1280]) test(`UI-선택줄: 사진 선택 줄·크
   await page.screenshot({ path: `${DIR}/s48-54-photos-viewer-${width}.png` });
   const esc = t => t.replace(/%/g, '%25').replace(/\r/g, '%0D').replace(/\n/g, '%0A');
   process.stdout.write(`::notice title=s48-54 photos ${width}::${esc(JSON.stringify({select: {n: sel.n, widths: sel.widths, left: Math.round(sel.leftGap), right: Math.round(sel.rightGap), bar: sel.barWidth}, viewer: {n: act.n, widths: act.widths, left: Math.round(act.leftGap), right: Math.round(act.rightGap)}}))}\n`);
+  expect(f.errors).toEqual([]);
+});
+
+// C15 휴지통 우클릭(이슈 3636번): PC [휴지통] 보기 머리 줄('30일 뒤 원드라이브 휴지통으로 가요')을 우클릭하면 공용 줄 메뉴에 [휴지통 비우기] 한 줄.
+// 고르면 [모두 비우기]와 같은 확인(N장) → 확인하면 휴지통의 모든 장을 trash-purge로 보낸다. 취소면 그대로.
+test('C15 사진 휴지통 머리 줄 우클릭 = [휴지통 비우기] 한 줄 (1280)', async ({ page }) => {
+  const f = await fixture(page, { width: 1280 });
+  for (const id of ['B1', 'C2']) { const m = f.media.find(x => x.id === id); f.media = f.media.filter(x => x !== m); f.trash.push(m); }
+  await openPhotos(page, 1280);
+  await page.locator('[data-sf-tools="photos"] [data-photos-view]').selectOption('trash');
+  await expect(items(page)).toHaveCount(2);
+  const head = root(page).locator('.photos-top');
+  await head.click({ button: 'right', position: { x: 10, y: 5 } });
+  const menu = page.locator('#rowMenu');
+  await expect(menu).toBeVisible();
+  expect(await menu.locator('[data-row-item]').allInnerTexts()).toEqual(['휴지통 비우기']);
+  await menu.locator('[data-row-item="trash-empty"]').click();
+  const ask = page.locator('.kptu-ask');
+  await expect(ask).toContainText('2장');
+  await ask.locator('.kptu-ask-actions button').nth(0).click();
+  await expect(ask).toHaveCount(0);
+  expect(f.edge.some(b => b.action === 'trash-purge')).toBe(false);
+  await head.click({ button: 'right', position: { x: 10, y: 5 } });
+  await menu.locator('[data-row-item="trash-empty"]').click();
+  await ask.locator('.kptu-ask-actions button').nth(1).click();
+  await expect(items(page)).toHaveCount(0);
+  expect(f.edge.find(b => b.action === 'trash-purge').ids.slice().sort()).toEqual(['B1', 'C2']);
   expect(f.errors).toEqual([]);
 });

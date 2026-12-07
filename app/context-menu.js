@@ -117,6 +117,22 @@ function openScreenItems(items, x, y) {
 }
 const ROW_ICON_NEW = 'M8 3.5v9M3.5 8h9';
 
+// C15 휴지통 우클릭(이슈 3636번 '휴지통을 우클릭하면 [휴지통 비우기] 한 줄만'): 휴지통 줄(공용 ftTrashRowHtml emptyKey)·휴지통 칸에
+// data-ctx-trash="그 휴지통 이름"(+ 알면 data-ctx-trash-n="건수")를 붙이면, PC 우클릭·Shift+F10이 공용 줄 메뉴(row-menu.js)에 항목 하나
+// [휴지통 비우기](맨 아래 빨강 줄)를 연다. 고르면 그 자리에서 'kptu:trash-empty'(detail {key, anchor, empty})를 올려 보낸다 — 비우기 확인·서버 일은
+// 그 휴지통 화면이 이미 가진 [휴지통 비우기] 길 그대로(화면마다 따로 메뉴 목록을 만들지 않는다). 건수 0이면 흐린 줄(누르면 화면이 '비어 있음' 한 줄).
+const TRASH_CTX = '[data-ctx-trash]';
+const ROW_ICON_TRASH = 'M3 4h10M6 4V2.5h4V4M4.5 4l.7 9h5.6l.7-9';
+function openTrashMenu(host, x, y) {
+  const empty = host.dataset.ctxTrashN === '0';
+  import('./row-menu.js').then(({ openRowMenu }) => {
+    if (!host.isConnected) return;
+    openRowMenu(host, { key: 'trash-empty', label: '휴지통', row: host, at: { x, y },
+      items: [{ id: 'trash-empty', label: '휴지통 비우기', icon: ROW_ICON_TRASH, last: true, off: empty }],
+      run: () => { if (host.isConnected) host.dispatchEvent(new CustomEvent('kptu:trash-empty', { bubbles: true, detail: { key: host.dataset.ctxTrash, anchor: host, empty } })); } });
+  });
+}
+
 let pinned = null; // { trigger, x, y, observer, timer, panel, panelObserver }
 function unpin() {
   if (!pinned) return;
@@ -235,6 +251,15 @@ document.addEventListener('contextmenu', e => {
   if (!target || target.closest(EDITABLE)) return;
   const selection = window.getSelection?.();
   if (selection && !selection.isCollapsed && selection.toString().trim() !== '') return;
+  // C15 휴지통 우클릭: 휴지통 줄·휴지통 칸(data-ctx-trash)은 [휴지통 비우기] 한 줄 메뉴. ⋯·화면 메뉴보다 먼저(그 자리 메뉴는 이것뿐).
+  const trash = target.closest(TRASH_CTX);
+  if (trash) {
+    e.preventDefault();
+    closeDetails(false);
+    const rect = trash.getBoundingClientRect();
+    openTrashMenu(trash, e.clientX || Math.round(rect.left + Math.min(rect.width / 2, 24)), e.clientY || Math.round(rect.top + Math.min(rect.height, 28)));
+    return;
+  }
   const trigger = findTrigger(target) || screenTrigger(target);
   if (!trigger) {
     const items = screenItems(target);
