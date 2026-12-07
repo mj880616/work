@@ -139,13 +139,29 @@ test('Web1 reader keeps the title and other blocks when one block cannot be draw
   expect(errors).toEqual([]);
 });
 
-test('Web1 reader is a narrow centre column on PC', async ({page}) => {
-  await page.setViewportSize({width:1440, height:900});
+test('읽기 화면은 PC에서 왼쪽 정렬·화면 폭을 쓰고 글 줄만 읽기 폭(720px)으로 제한한다', async ({page}) => {
+  for (const width of [1280, 2500]) {
+    await page.setViewportSize({width, height:900});
+    await openReader(page, {reply:route => route.fulfill({status:200, contentType:'application/json', body:JSON.stringify({ok:true, page:samplePage})})});
+    await expect(page.locator('h1.sr-title')).toBeVisible();
+    const main = await page.locator('#srMain').boundingBox();
+    expect(main.x).toBeLessThan(2);
+    expect(main.width).toBeGreaterThan(width - 4);
+    const title = await page.locator('h1.sr-title').boundingBox();
+    expect(title.x).toBeLessThan(40);
+    const summary = await page.locator('.sr-summary').boundingBox();
+    expect(summary.x).toBeLessThan(40);
+    expect(summary.width).toBeLessThanOrEqual(720);
+    expect(summary.width).toBeGreaterThan(600);
+  }
+});
+
+test('읽기 화면은 폰(412px)에서 화면 폭을 그대로 쓴다', async ({page}) => {
+  await page.setViewportSize({width:412, height:900});
   await openReader(page, {reply:route => route.fulfill({status:200, contentType:'application/json', body:JSON.stringify({ok:true, page:samplePage})})});
-  await expect(page.locator('h1.sr-title')).toBeVisible();
-  const box = await page.locator('#srMain').boundingBox();
-  expect(box.width).toBeLessThanOrEqual(640);
-  expect(Math.abs(box.x + box.width / 2 - 720)).toBeLessThan(2);
+  const summary = await page.locator('.sr-summary').boundingBox();
+  expect(summary.width).toBeGreaterThan(412 - 40);
+  expect(summary.width).toBeLessThanOrEqual(412);
 });
 
 for (const [name, setup] of [
