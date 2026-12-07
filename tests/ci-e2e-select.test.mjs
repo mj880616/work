@@ -1,7 +1,7 @@
 // OPS-시험줄(S70-39): PR마다 고친 파일과 관련된 화면 시험만 고르는 계산(scripts/ci/e2e-select.mjs)을 본다.
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
-import {select, parseChanged, shardsFor, loadRepo, routeStylesOf} from '../scripts/ci/e2e-select.mjs';
+import {select, parseChanged, shardsFor, loadRepo, routeStylesOf, MAX_SHARDS} from '../scripts/ci/e2e-select.mjs';
 
 const app = new Map([
   ['app/index.html', '<link href="./base-ui.css"><script src="./app.js"></script>'],
@@ -69,7 +69,7 @@ test('시험 도구·workflow → 전체', () => {
   for (const file of ['tests/app-e2e/helpers/basket-kind.mjs', '.github/workflows/app-e2e-check.yml', '.github/actions/setup-playwright/action.yml', 'scripts/ci/e2e-shard.mjs', 'scripts/ci/e2e-select.mjs']) {
     const sel = select([file], app, tests);
     assert.equal(sel.mode, 'full', file);
-    assert.equal(sel.shards, 24);
+    assert.equal(sel.shards, MAX_SHARDS);
   }
 });
 
@@ -101,7 +101,7 @@ test('여러 파일은 합친다, 목록은 NUL·줄바꿈 모두 읽는다', ()
   const sel = select(['tests/app-e2e/basket.spec.mjs', 'app/calendar-drag.js', 'docs/x.md'], app, tests);
   assert.equal(sel.specs.length, 4);
   assert.equal(shardsFor({mode: 'some', specs: Array(13).fill('x')}), 3);
-  assert.equal(shardsFor({mode: 'some', specs: Array(999).fill('x')}), 24);
+  assert.equal(shardsFor({mode: 'some', specs: Array(999).fill('x')}), MAX_SHARDS);
 });
 
 test('실제 저장소: 공용 부품은 전체, 화면 시험 파일은 그 파일만', () => {
@@ -217,12 +217,12 @@ test('실제 저장소: 화면 CSS·폭 공용 부품 → 폭별 모양 검사�
   for (const f of ['app/basket-notes.css', 'app/list-row.css', 'app/row-swipe.css', 'app/files.css', 'app/screen-width.mjs', 'app/row-swipe.js', 'app/folder-tree.css']) {
     const sel = select([f], appFiles, testFiles);
     assert.ok(sel.mode === 'full' || sel.specs.includes(wl), `${f}: ${sel.mode} ${sel.specs.join(' ')}`);
-    if (sel.mode === 'some') assert.ok(sel.shards >= 8, `${f}: 갈래 ${sel.shards}`);
+    if (sel.mode === 'some') assert.ok(sel.shards >= 3, `${f}: 갈래 ${sel.shards}`);
   }
   // 그 화면 하나만 쓰는 스크립트(모양과 상관없는 계산)는 여전히 그 화면 시험만.
   assert.ok(!select(['app/calendar-drag.js'], appFiles, testFiles).specs.includes(wl));
   // 시험 파일만 고쳐도 갈래를 나눈다.
-  assert.ok(select([wl], appFiles, testFiles).shards >= 8);
+  assert.ok(select([wl], appFiles, testFiles).shards >= 3);
 });
 
 // 옛 PR 살리기(#3309): 20번 반복 칸은 실제 시험 수로 갈래를 나눈다. 폭별 검사(약 480개)도 24갈래 30분 안에 든다.
@@ -311,4 +311,26 @@ test('실제 저장소: 고르기 기본 출력은 목록 없이 돈다(app-e2e-
   const {appFiles, testFiles} = loadRepo('.');
   const sel = select(['tests/app-e2e/journal.spec.mjs'], appFiles, testFiles);
   assert.equal(sel.repeat, undefined);
+});
+
+// OPS-CI속도(V88-C1): 전체 갈래 수는 workflow와 계산 한 곳이 같아야 하고, 한도(추정 20)를 넘지 않아야 한다.
+test('전체 갈래 수: workflow의 seq와 MAX_SHARDS가 같고 동시 실행 한도 추정(20) 아래', async () => {
+  const {readFileSync} = await import('node:fs');
+  const wf = readFileSync('.github/workflows/app-e2e-check.yml', 'utf8');
+  const seqs = [...wf.matchAll(/seq -s, 1 (\d+)/g)].map(m => Number(m[1]));
+  assert.ok(seqs.length >= 2);
+  for (const n of seqs) assert.equal(n, MAX_SHARDS);
+  assert.ok(MAX_SHARDS < 20);
+});
+
+test('갈래 수: 시간 기록이 있으면 걸린 시간 기준, 하나라도 없으면 파일 수 기준, 언제나 1~MAX', () => {
+  const t = {'tests/app-e2e/a.spec.mjs': {tests: 10, seconds: 100}, 'tests/app-e2e/b.spec.mjs': {tests: 10, seconds: 700}};
+  const some = specs => ({mode: 'some', specs});
+  assert.equal(shardsFor(some(['tests/app-e2e/a.spec.mjs']), t), 1);
+  assert.equal(shardsFor(some(['tests/app-e2e/a.spec.mjs', 'tests/app-e2e/b.spec.mjs']), t), 2);
+  // 기록에 없는 파일이 끼면 파일 수 기준(6개당 1갈래 → 1갈래)
+  assert.equal(shardsFor(some(['tests/app-e2e/a.spec.mjs', 'tests/app-e2e/new.spec.mjs']), t), 1);
+  assert.equal(shardsFor(some(Array.from({length: 40}, (_, i) => `tests/app-e2e/x${i}.spec.mjs`)), {}), 7);
+  const huge = {'tests/app-e2e/h.spec.mjs': {tests: 1, seconds: 999999}};
+  assert.equal(shardsFor(some(['tests/app-e2e/h.spec.mjs']), huge), MAX_SHARDS);
 });

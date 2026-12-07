@@ -38,8 +38,8 @@ for (const s of [{name: 'PC 1280', w: 1280, h: 700, phone: false, row: 28}, {nam
       const cur = items.filter({hasText: /^본문/});
       await expect(cur).toBeEnabled();
       await expect(cur).toHaveAttribute('aria-pressed', 'true');
-      expect(await cur.evaluate(el => getComputedStyle(el, '::after').content)).toBe('"✓"');
-      expect(await items.filter({hasText: '제목 1'}).evaluate(el => getComputedStyle(el, '::after').content)).not.toBe('"✓"');
+      expect(await cur.evaluate(el => getComputedStyle(el, '::before').content)).toBe('"✓"');
+      expect(await items.filter({hasText: '제목 1'}).evaluate(el => getComputedStyle(el, '::before').content)).not.toBe('"✓"');
       expect(await css(cur, 'backgroundColor')).not.toBe('rgba(0, 0, 0, 0)');
       await expect(items.filter({hasText: '제목 1'})).toHaveAttribute('aria-pressed', 'false');
       const danger = await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--kptu-danger').trim());
