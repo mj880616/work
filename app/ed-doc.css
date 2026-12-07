@@ -189,21 +189,21 @@
 .ed-list-prev{display:flex;flex-direction:column;gap:1px;min-width:5.5em;font-size:var(--ds-text-meta,12px);line-height:1.35;text-align:left}
 .ed-bar .ed-list-menu .ed-list-off{border-top:var(--ds-line-width,1px) solid var(--ds-line,var(--kptu-border));border-radius:0 0 6px 6px;margin-top:2px;color:var(--kptu-muted)}
 .ed-bar .ed-pop button[hidden]{display:none}
-.ed-sym-menu button.is-next{border-color:var(--kptu-primary)}
-.ed-bar [data-ed-cmd="color"][data-ed-now]:not([data-ed-now=""]),.ed-bar [data-ed-cmd="highlight"][data-ed-now]:not([data-ed-now=""]){border-color:var(--kptu-border-strong)}
+.ed-sym-menu button.is-next{background:var(--kptu-primary-soft)}
+.ed-bar [data-ed-cmd="color"][data-ed-now]:not([data-ed-now=""]),.ed-bar [data-ed-cmd="highlight"][data-ed-now]:not([data-ed-now=""]){background:var(--kptu-surface-subtle)}
 .ed-grid-menu{flex-direction:row;align-items:center;gap:10px;padding:8px}
 .ed-grid{display:grid;grid-template-columns:repeat(var(--ed-grid-cols,8),18px);gap:3px}
-.ed-bar .ed-grid button{display:block;width:18px;min-width:0;height:18px;padding:0;border:var(--ds-line-width,1px) solid var(--kptu-border-strong);border-radius:3px;background:var(--kptu-surface)}
+.ed-bar .ed-grid button{display:block;width:18px;min-width:0;height:18px;padding:0;border:0;border-radius:3px;background:var(--kptu-surface-subtle)}
 .ed-bar .ed-grid button::after{display:none}
-.ed-bar .ed-grid button.is-on{background:var(--kptu-primary-soft);border-color:var(--kptu-primary)}
+.ed-bar .ed-grid button.is-on{background:var(--kptu-primary-soft);box-shadow:inset 0 0 0 2px var(--kptu-primary)}
 .ed-grid-size{font-size:var(--ds-text-meta,12px);color:var(--kptu-muted);min-width:3.5em}
 .ed-link-menu{flex-direction:row;align-items:center;gap:6px;padding:6px;width:min(340px,calc(100vw - 16px))}
 .ed-link-input{flex:1 1 160px;min-width:0;height:var(--ds-compact-height-sm,28px);box-sizing:border-box;padding:0 8px;border:var(--ds-line-width,1px) solid var(--kptu-border-strong);border-radius:var(--ds-radius-control,8px);background:var(--kptu-surface);color:var(--kptu-ink);font:inherit;font-size:var(--ds-compact-text,13px)}
 .ed-bar .ed-link-menu button{width:auto}
-.ed-bar [data-ed-link-ok]{border-color:var(--kptu-primary);color:var(--kptu-primary-ink)}
+.ed-bar [data-ed-link-ok]{background:var(--kptu-primary-soft);color:var(--kptu-primary-ink)}
 .ed-bar [data-ed-link-off][hidden]{display:none}
 .ed-suggest{display:flex;align-items:center;gap:6px;padding:0 8px;min-height:var(--kptu-touch-target,44px);border-top:var(--ds-line-width,1px) solid var(--ds-line,var(--kptu-border));font-size:var(--ds-text-meta,12px);color:var(--kptu-muted)}
-.ed-suggest [data-ed-convert]{border-color:var(--kptu-primary);color:var(--kptu-primary-ink)}
+.ed-suggest [data-ed-convert]{background:var(--kptu-primary-soft);color:var(--kptu-primary-ink)}
 .ed-box{flex:1 1 auto;min-height:0}
 /* UI-설명추가단추(원인): 글 칸 안에 떠 있는 손잡이·단추(사진 [+ 설명 추가]·크기 손잡이 z2, 묶음 손잡이·표 폭선 z3, 블록 손잡이 z4~5)는 z-index가 위 고정 띠(.ed-stick, z2)와 같은 쌓임에 있어
    글을 내리면 띠(제목칸·서식 줄) 위로 겹쳐 그려졌다. 글 칸(.ed-box)을 자기 쌓임으로 가둬 안쪽 z-index가 띠 밖으로 나오지 않게 한다(손잡이마다 따로 고치지 않음). */

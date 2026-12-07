@@ -84,3 +84,19 @@ test.describe('PC 1280 키보드', () => {
     expect(await css(first, 'borderTopWidth')).toBe('0px');
   });
 });
+
+test.describe('PC 1280 펼침 상자 잔여 테두리(V88-UI2 ②)', () => {
+  test.use({viewport: {width: 1280, height: 700}});
+  test('표 크기 칸·기호 상자·링크 상자 안 단추에 보이는 테두리가 없다', async ({page}) => {
+    await open(page);
+    await page.locator('.ed-input p').nth(1).click();
+    await page.getByRole('button', {name: /표/}).first().click();
+    const pop = page.locator('.ed-pop:not([hidden])').first();
+    await expect(pop).toBeVisible();
+    const bad = await pop.locator('button').evaluateAll(bs => bs.filter(b => { const c = getComputedStyle(b); return parseFloat(c.borderTopWidth) > 0 && c.borderTopColor !== 'rgba(0, 0, 0, 0)'; }).length);
+    expect(bad).toBe(0);
+    const cells = await pop.locator('.ed-grid button').count();
+    expect(cells).toBeGreaterThan(10);
+    expect(await css(pop.locator('.ed-grid button').first(), 'borderTopWidth')).toBe('0px');
+  });
+});
