@@ -1298,7 +1298,7 @@ async function renderTrash({reload = false} = {}) {
     if (!current(r) || tab !== 'trash') return;
   }
   if (!trash) { body.innerHTML = `${phoneLine}<p class="photos-muted">휴지통을 읽지 못했어요: ${esc(trashFailed)} <button type="button" class="mini" data-photos-trash-retry>다시</button></p>`; return; }
-  body.innerHTML = `${phoneLine}<p class="photos-muted photos-top">30일 뒤 원드라이브 휴지통으로 가요${trash.length ? ' · <button type="button" class="mini" data-photos-purge-all>모두 비우기</button>' : ''}</p>${trash.length ? '' : emptyHtml()}`;
+  body.innerHTML = `${phoneLine}<p class="photos-muted photos-top" data-ctx-trash="photos" data-ctx-trash-n="${trash.length}">30일 뒤 원드라이브 휴지통으로 가요${trash.length ? ' · <button type="button" class="mini" data-photos-purge-all>모두 비우기</button>' : ''}</p>${trash.length ? '' : emptyHtml()}`;
   if (trash.length) { const grid = newGrid(); trash.forEach((item, i) => { if (!photoHit(item)) return; const b = cell(item, i); b.dataset.photosTrash = ''; grid.append(b); }); body.append(grid); if (!grid.childElementCount) body.insertAdjacentHTML('beforeend', findNoneHtml()); }
   paintSize(); paintSelect();
 }
@@ -2345,6 +2345,18 @@ async function trashRun(ids, act) {
   if (tab === 'trash') renderTrash();
   notify(bad.length ? `${bad.length}장은 하지 못했어요.` : act === 'restore' ? `${done.length}장을 되살렸어요` : `${done.length}장을 원드라이브 휴지통으로 보냈어요`, {error:!!bad.length});
 }
+// C15 휴지통 우클릭 [휴지통 비우기](원드라이브 상자 '휴지통' 줄·휴지통 보기 머리 줄, 공용 context-menu.js): [모두 비우기]와 같은 길(purgeAsk).
+// 아직 휴지통을 읽지 않았으면 한 번 읽은 뒤. 비어 있으면 한 줄 알림만.
+document.addEventListener('kptu:trash-empty', async e => {
+  if (e.detail?.key !== 'photos' || !body.isConnected || trashBusy || !sources.onedrive) return;
+  if (!trash) {
+    try { trash = (await odTrashList(rt)).items.map(p => ({...toItem(p), trashed_at:p.trashed_at, purge_at:p.purge_at})); trashFailed = ''; }
+    catch (error) { notify(odErrorText(error), {error:true}); return; }
+  }
+  if (!trash.length) { notify('휴지통 비어 있음'); return; }
+  const anchor = e.detail.anchor;
+  return purgeAsk(anchor?.isConnected ? anchor : body, trash.map(x => x.id));
+});
 async function purgeAsk(anchor, ids) {
   if (!ids.length) return;
   if (!await askConfirm(anchor, {text:`${ids.length}장을 지금 원드라이브 휴지통으로 보낼까요?`, note:'원드라이브 휴지통에서 30일 더 꺼낼 수 있어요.', ok:'삭제', danger:true})) return;
@@ -2779,7 +2791,7 @@ function fxBoxesHtml(u) {
   if (u.onedrive && tree) {
     const topKey = fxKey('o', tree.top.id);
     // 카드 4칸(폴드 펼침)은 [+ 새 폴더]가 카드 줄 마지막 칸이라 맨 위 폴더 사진 줄보다 앞에 둔다(읽는 순서 = 보이는 순서).
-    const body = (cardWide() ? fxOdRowsHtml() + newCardHtml(newFolderHtml()) + fxStripHtml(topKey, 0, tree.top.count) : fxOdRowsHtml() + fxStripHtml(topKey, 0, tree.top.count) + newFolderHtml()) + ftTrashRowHtml({attrs:{'data-photos-tab':'trash'}});
+    const body = (cardWide() ? fxOdRowsHtml() + newCardHtml(newFolderHtml()) + fxStripHtml(topKey, 0, tree.top.count) : fxOdRowsHtml() + fxStripHtml(topKey, 0, tree.top.count) + newFolderHtml()) + ftTrashRowHtml({attrs:{'data-photos-tab':'trash'}, emptyKey:'photos'});
     html += fxBox('onedrive', `${MARK_SVG.onedrive}<span>원드라이브</span>`, body);
   }
   if (u.phone) html += fxBox('phone', `${MARK_SVG.phone}<span>폰</span>`, fxPhoneRowsHtml());

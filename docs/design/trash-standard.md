@@ -188,3 +188,40 @@
 - [파일] 화면에 영구 삭제·클라우드 휴지통 비우기를 넣지 않는다(`files-explorer.md`).
 - 휴지통을 위해 RLS를 넓히거나 운영자가 남의 휴지통 내용을 보게 하지 않는다(AGENTS.md 3절 '남의 기록 안 보기'). 자동 비움 확인은 지운 개수만 본다.
 - 일기·업무일지(하루 1행)를 휴지통에 넣지 않는다.
+
+## 6. 2026-12-07 현황 — 이미 된 것·남은 것(이슈 #3636, V89-TR1)
+
+요청 요약(이슈 #3636): 휴지통 우클릭 = [휴지통 비우기] 한 줄 / 조직 기록 → 사업 기록 → 저장한 글 → 자료실 순으로 휴지통 / 30일 자동 비우기.
+
+### 6-1. 화면별 표
+
+| 자료·화면 | 앱 휴지통 | 비우기 | 우클릭 [휴지통 비우기](C15) | 자동 비우기 | 서버 삭제 방식 |
+| --- | --- | --- | --- | --- | --- |
+| 노트 | ○ 나무 '휴지통 N'·휴지통 칸 | ○ 머리 [휴지통 비우기] | **○ 이번 PR**(나무 줄·칸) | ✕ | `deleted_at` + 삭제 가로채기 트리거, 비우기 = 줄마다 `app_trash_purge('note')` |
+| 업데이트 | △ 사업 관리 휴지통 탭에만 | ✕ | ✕(탭에 비우기 없음) | ✕ | 같은 `note` 종류 |
+| 사업영역·담당조직·사업 보고·자료실 폴더·공유 페이지 | ○ 사업 관리 › 보관 창 [휴지통] 탭 | ✕(줄마다 영구 삭제만) | ✕ — 비우기를 더할지 사용자 결정(standard-interactions 8절 표) | ✕ | `deleted_at` + 트리거, `app_trash_purge(종류)` |
+| 사진(원드라이브) | ○ [휴지통] 보기('.WORK ON+ 휴지통' 폴더) | ○ [모두 비우기] → 원드라이브 휴지통 | **○ 이번 PR**(원드라이브 상자 '휴지통' 줄·휴지통 보기 머리 줄) | ○ 30일(Edge `onedrive-photos`가 목록을 열 때 조금씩) | 원드라이브 이동 |
+| 폰 앱 휴지통([파일] 폰) | ○ 시트 | ○ [모두 비우기] | 해당 없음(폰 앱 안에서만 보임, PC 우클릭 없음 — C6) | ○ 30일 | 폰 앱 |
+| [파일] 구글 드라이브·원드라이브 휴지통 | 바깥 휴지통 보기 | ✕(일부러, `files-explorer.md` 4) | **손대지 않음 — '메뉴 없음으로 할지' 사용자 결정 대기** | 각 클라우드 30일 | 바깥 |
+| 텔레그램 소식(운영자) | △ 숨김 선반 | ✕(서버 영구 삭제 함수 없음) | ✕ | ✕ | `app_feed_set_state` trashed |
+| **조직 기록·조직 메모·조직 타임라인** | ✕ 확인창 뒤 영구 | — | — | — | REST DELETE(영구) — 다음 PR ② |
+| **사업 기록 줄·진행 기록·진행상황** | ✕ 영구 | — | — | — | 영구 — ②-2 |
+| **저장한 글(직접 넣은 글)** | ✕ 영구 | — | — | — | 영구 — ②-3 |
+| **자료실 자료** | ✕ 6초 되돌리기 뒤 행 영구 + Drive 휴지통 | — | — | — | 영구 — ②-4(별도 설계) |
+
+### 6-2. 줄 세우는 PR(같은 영역 한 번에 하나)
+
+1. **이번 PR**: C15 우클릭 공용 길(`context-menu.js` `data-ctx-trash` → `kptu:trash-empty`, 공용 `ftTrashRowHtml({emptyKey})`) + 노트·사진. DB·Edge 없음.
+2. **조직 기록 휴지통(`org_record`)** — DB 1건 + Edge 거르기 + 화면. 조사 결과 이번 PR에 넣지 않은 까닭: 세 표를 읽는 길이 화면 REST만이 아니다. SECURITY DEFINER 함수(소유자 권한이라 restrictive 숨김 정책을 건너뜀)가 여럿 읽는다 — Claude 연결 읽기·쓰기(`app_mcp_org_status`·`app_mcp_business_reports`·`app_mcp_write`·`app_mcp_write_undo` 등), 찾기(`app_search_records`), 겹침 검사(`app_record_overlap_*`), 주간 보고 줄 지킴이(`private.app_weekly_org_lines_guard`·`app_report_line_marks_guard`·`app_report_snapshots_guard`), 묶음 공유(`app_collab_*`). service_role Edge도 `ai-assist`·`drive-summary`·`record-backup` 3곳. 이 모두에 `deleted_at is null` 거르기를 **먼저**(Expand → Deploy) 넣어야 휴지통 기록이 다른 길로 새지 않는다. 그래서 순서: (a) 함수·Edge 거르기 PR(칸이 아직 없으면 거르기가 무해하도록 `deleted_at` 칸 추가를 같은 migration 맨 앞에) → (b) 트리거·숨김 정책·`app_trash_*` 분기 → (c) 화면(삭제 확인 글 '휴지통으로', 사업 관리 휴지통 탭 종류 '조직 기록').
+3. 사업 기록(`project_record`) → 4. 저장한 글(`reading`) → 5. 자료실 자료(`document`, Edge 33곳 전수 — 별도 설계 문서부터). 모두 2와 같은 틀·같은 순서.
+
+### 6-3. 30일 자동 비우기 — 확인 결과와 설계(적용 안 함)
+
+- **확인 결과**: 앱 서버 휴지통(`deleted_at`)을 저절로 비우는 것은 **없다**. `supabase/migrations`에 휴지통 cron·자동 삭제 함수가 없고(`cron.schedule`은 `web2_feed_outside`·`web2_cron_history_trim` 등뿐), 사업 관리 휴지통 탭 안내도 '자동으로 비우지 않음'. 30일이 이미 있는 것은 사진(원드라이브, Edge)·폰 앱 휴지통·바깥 클라우드뿐이다.
+- **설계**(사용자 결정 '30일 자동'을 받은 뒤 별도 DB PR, 짝 파일 5개 `docs/ops-db-workflow.md` 확장 규칙 + cron 예약 등록 규칙):
+  - 함수 `private.app_trash_auto_purge()` 하나: SECURITY DEFINER, `search_path=''`, **실행 권한은 아무 API 역할에도 주지 않음**(cron 전용, `revoke all ... from public, anon, authenticated, service_role`). 하는 일은 종류마다 `delete from <표> where deleted_at is not null and deleted_at < now() - interval '30 days'` 뿐. 이미 휴지통인 행이라 삭제 가로채기 트리거가 실제 삭제를 통과시킨다(`app_trash_purge`와 같은 길). 한 번에 종류마다 500행까지(나머지는 다음 날).
+  - 지우지 않고 건너뛰는 것: 공유 페이지에 사진 파일이 남은 것(파일은 Edge가 먼저 지워야 함 — 지금 `app_trash_purge('share_page')`와 같은 거절 조건), 위(사업영역·폴더)가 아직 휴지통 안에 30일이 안 된 하위 행(묶음째 같이 지워짐 — `deleted_root_id` 기준으로 뿌리 행의 날짜만 봄).
+  - cron 하나 `web2_trash_auto_purge`(고정 이름, 하루 한 번 새벽, 같은 이름은 unschedule 뒤 다시 등록), 명령은 `select private.app_trash_auto_purge()` 한 줄. 권한·역할·RLS·정책·외부 주소 호출 없음.
+  - 화면: 휴지통 머리 아래 작은 회색 한 줄 '30일 지나면 저절로 지워져요'(3-2절), 사업 관리 탭의 '자동으로 비우지 않으며…' 글 교체.
+  - 시험: `supabase/tests`에 30일 지난 행만 지워지고 29일 행·휴지통 아닌 행·다른 작업공간 경계는 그대로인지(함수는 작업공간 구분 없이 날짜로만 지우므로 남의 행을 읽거나 보여 주지 않는다 — 운영 확인은 지운 개수만).
+  - 자료실 자료(`document`)는 Drive 휴지통 보내기가 필요해 SQL cron이 아니라 Edge 예약으로 따로(②-4 때).
