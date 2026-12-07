@@ -49,3 +49,9 @@ test('서버 답 → 화면 상태: 비었으면 empty, skipped 이름 그대로
   assert.equal(none.empty, true); assert.equal(none.size, DEFAULT_REC_SIZE); assert.equal(none.skipped, 'no_material');
   assert.equal(recsState(null).empty, true);
 });
+
+test('④ AI 갱신 알림 글·다시 묻는 간격', async () => {
+  const { learnedText, LEARN_GAP_MS } = await import('../app/recs-model.mjs');
+  assert.equal(learnedText(2), '관심 키워드 후보 2개가 생겼어요');
+  assert.equal(LEARN_GAP_MS, 60000);
+});
