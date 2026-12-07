@@ -519,8 +519,10 @@ export function mountBlocks({pm, view, schema, root, box, bar = root, handles = 
         menu.append(b);
       } else if (key.startsWith('turn:')) {
         if (!sepDone) { menu.append(make('span', 'ed-block-sep ed-block-sep-turn', kind === 'text' ? '바꾸기' : '다른 블록으로')); sepDone = true; }
-        const b = item(key, turnName.get(key.slice(5)) || key.slice(5)); b.disabled = !text || key === 'turn:' + kindOf(node); menu.append(b);
-      } else menu.append(item(key, kind === 'photoRow' && key === 'del' ? '묶음 전체 삭제' : COMMON_LABELS[key] || key));
+        const b = item(key, turnName.get(key.slice(5)) || key.slice(5)); b.disabled = !text;
+        const now = text && key === 'turn:' + kindOf(node); b.setAttribute('aria-pressed', String(now)); b.dataset.edCurrent = now ? '1' : '';
+        menu.append(b);
+      } else { const b = item(key, kind === 'photoRow' && key === 'del' ? '묶음 전체 삭제' : COMMON_LABELS[key] || key); if (key === 'del') b.classList.add('ed-danger'); menu.append(b); }
     }
     menu.dataset.edKind = kind;
     menu.hidden = false; opener?.setAttribute('aria-expanded', 'true');
@@ -583,6 +585,7 @@ export function mountBlocks({pm, view, schema, root, box, bar = root, handles = 
     const b = e.target.closest('button'); if (!b || b.disabled) return;
     const index = menuFor, cmd = b.dataset.edBlockCmd, target = menuPhoto;
     closeMenu();
+    if (b.dataset.edCurrent === '1') { view.focus(); return; }
     blockCmd(index, cmd, target);
     view.focus();
     const c = chosenTop(); if (c) place(c, true); else place(topOfSelection());
@@ -590,6 +593,7 @@ export function mountBlocks({pm, view, schema, root, box, bar = root, handles = 
   menu.addEventListener('keydown', e => {
     const list = [...menu.querySelectorAll('button:not([disabled])')], i = list.indexOf(document.activeElement);
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); list[(i + (e.key === 'ArrowDown' ? 1 : -1) + list.length) % list.length]?.focus(); }
+    if (e.key === 'Home' || e.key === 'End') { e.preventDefault(); list[e.key === 'Home' ? 0 : list.length - 1]?.focus(); }
     if (e.key === 'Escape') { e.preventDefault(); closeMenu(true); }
   });
   const outside = e => {

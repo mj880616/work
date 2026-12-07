@@ -167,9 +167,12 @@
 .ed-note{display:flex;align-items:center;padding:0 8px;min-height:32px;border-top:var(--ds-line-width,1px) solid var(--ds-line,var(--kptu-border));font-size:var(--ds-text-meta,12px);color:var(--kptu-muted)}
 .ed-note[hidden]{display:none}
 /* 펼침 상자(popover): 누른 버튼 바로 아래에 본문 위로 뜬다(본문은 밀리지 않음). 위치·화면 안 맞춤은 ed-editor.js placePop이 한다. */
-.ed-pop{position:fixed;z-index:40;display:flex;flex-direction:column;align-items:stretch;gap:2px;min-height:0;width:max-content;min-width:128px;padding:4px;overflow:auto;overscroll-behavior:contain;border:var(--ds-line-width,1px) solid var(--kptu-border-strong);border-radius:var(--ds-radius-control,8px);background:var(--kptu-surface);box-shadow:var(--kptu-shadow-float)}
+.ed-pop{position:fixed;z-index:40;display:flex;flex-direction:column;align-items:stretch;gap:2px;min-height:0;width:max-content;min-width:128px;padding:4px;overflow:auto;overscroll-behavior:contain;border:0;border-radius:var(--ds-radius-control,8px);background:var(--kptu-surface);box-shadow:var(--kptu-shadow-float)}
 .ed-pop[hidden]{display:none}
-.ed-bar .ed-pop button{display:flex;align-items:center;gap:8px;width:100%;height:var(--ds-compact-height-sm,28px);padding:0 8px;border-color:transparent;text-align:left}
+/* V88-UI2 메뉴 A안: 목록 한 줄 = 테두리 없는 글자, 높이는 --ds-menu-row-height(PC 28·폰 44), 지금 고른 줄 = ✓ + 연한 바탕, 위험(삭제)만 경고색. */
+.ed-bar .ed-pop button{display:flex;align-items:center;gap:8px;width:100%;height:var(--ed-pop-row,var(--ds-menu-row-height,28px));padding:0 8px;border:0;text-align:left}
+.ed-block-menu button[aria-pressed="true"]::before{content:"✓";order:1;margin-left:auto;padding-left:10px;color:var(--kptu-primary-ink)}
+.ed-bar .ed-pop button.ed-danger{color:var(--kptu-danger)}
 .ed-bar .ed-pop button:hover,.ed-bar .ed-pop button:focus-visible{background:var(--kptu-surface-subtle)}
 .ed-bar .ed-pop button[aria-pressed="true"]{background:var(--kptu-surface-subtle);border-color:transparent;color:var(--kptu-ink)}
 .ed-pop .ed-check{margin-left:auto;padding-left:10px;visibility:hidden;color:var(--kptu-primary-ink)}
@@ -177,6 +180,7 @@
 .ed-pop .ed-opt-text{flex:1 1 auto}
 .ed-pop svg{flex:0 0 auto}
 /* 기호 상자: 작은 칸을 줄바꿈해 늘어놓는다 */
+.ed-sym-menu,.ed-link-menu{--ed-pop-row:var(--ds-compact-height-sm,28px)}
 .ed-sym-menu{flex-direction:row;flex-wrap:wrap;max-width:240px}
 .ed-bar .ed-sym-menu button{width:auto;justify-content:center;min-width:32px;padding:0 6px;font-size:15px}
 .ed-color-menu,.ed-highlight-menu{min-width:150px}
