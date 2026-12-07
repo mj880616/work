@@ -51,12 +51,22 @@ async function noteFixture(page){
  const box=page.locator('[data-note-detail] [data-note-body-field]'),field=box.locator('.ProseMirror');
  await expect(field).toBeVisible();
  await field.click();await page.keyboard.press('Control+End');
- return {notes,uploads,errors,box,field};
+ await watchPhotoShown(page);
+ return {page,notes,uploads,errors,box,field};
 }
 // PHOTO-넣기빠르게(S86-07): 사진은 고르는 즉시 기기 안 사본으로 먼저 보이고 올리기는 뒤에서 끝난다 — '사진이 보임'은 '올라감'이 아니다.
 // 그래서 (1) 곧바로(느린 서버 한도보다 훨씬 짧게) 보이는지, (2) 올리기가 끝나(요청 기록·노트 첨부·진행 표시 사라짐) 저장됐는지를 따로 기다린다.
+// 이 시험의 가짜 사진은 이 기기가 못 그려서 기기 안 사본(img)이 뜬 지 수십 ms 뒤 오류로 걷힌다. 그 짧은 순간을 폴링으로 잡으면
+// 느린 러너에서 놓친다(간헐 실패, V89-ST1). 그래서 '떴던 적이 있는가'를 DOM 감시가 기록한 표시로 기다린다(순간을 놓칠 수 없다).
+async function watchPhotoShown(page){
+ await page.evaluate(()=>{
+  window.__photoShown=false;
+  const hit=n=>n.nodeType===1&&(n.matches('img.ed-photo-img')||!!n.querySelector('img.ed-photo-img'));
+  new MutationObserver(list=>{for(const m of list)for(const n of m.addedNodes)if(hit(n))window.__photoShown=true;}).observe(document.body,{childList:true,subtree:true});
+ });
+}
 async function seenAtOnce(f){
- await expect(f.field.locator('img.ed-photo-img')).toHaveCount(1,{timeout:3000});
+ await f.page.waitForFunction(()=>window.__photoShown===true,null,{timeout:3000});
 }
 async function uploadedAll(f,count=1){
  await expect.poll(()=>f.uploads.length,{timeout:SLOW_MS+20000}).toBe(count);
