@@ -47,7 +47,8 @@ export function ratedIds(ratings: unknown, workspaceId: string): { news: string[
   const news: string[] = [], outside: string[] = [], seen = new Set<string>();
   for (const r of Array.isArray(ratings) ? ratings as Record<string, unknown>[] : []) {
     if (!r || String(r.workspace_id ?? workspaceId).toLowerCase() !== workspaceId || (r.rating !== 1 && r.rating !== -1)) continue;
-    const n = isUuid(r.news_article_id) ? r.news_article_id.toLowerCase() : "", o = isUuid(r.outside_article_id) ? r.outside_article_id.toLowerCase() : "";
+    const nid = r.news_article_id, oid = r.outside_article_id;
+    const n = isUuid(nid) ? nid.toLowerCase() : "", o = isUuid(oid) ? oid.toLowerCase() : "";
     if (n && !seen.has(`n:${n}`)) { seen.add(`n:${n}`); news.push(n); }
     if (o && !seen.has(`o:${o}`)) { seen.add(`o:${o}`); outside.push(o); }
   }
@@ -59,19 +60,22 @@ type Rated = { title: string; source: string };
 export function ratedMaterial(ratings: unknown, news: unknown, outside: unknown, workspaceId: string): { liked: Rated[]; disliked: Rated[] } {
   const byId = new Map<string, Rated>();
   for (const a of Array.isArray(news) ? news as Record<string, unknown>[] : []) {
-    if (!isUuid(a?.id)) continue;
+    const aid = a?.id;
+    if (!isUuid(aid)) continue;
     const title = cleanAiLine(cut(oneLine(a.title_ko || a.title), LEARN_TITLE_CHARS), LEARN_TITLE_CHARS);
-    if (title) byId.set(`n:${a.id.toLowerCase()}`, { title, source: cleanAiLine(cut(oneLine(a.publisher), 40), 40) ?? "" });
+    if (title) byId.set(`n:${aid.toLowerCase()}`, { title, source: cleanAiLine(cut(oneLine(a.publisher), 40), 40) ?? "" });
   }
   for (const a of Array.isArray(outside) ? outside as Record<string, unknown>[] : []) {
-    if (!isUuid(a?.id)) continue;
+    const aid = a?.id;
+    if (!isUuid(aid)) continue;
     const title = cleanAiLine(cut(oneLine(a.title_ko || a.title), LEARN_TITLE_CHARS), LEARN_TITLE_CHARS);
-    if (title) byId.set(`o:${a.id.toLowerCase()}`, { title, source: sourceByKey(a.source_key)?.name ?? "" });
+    if (title) byId.set(`o:${aid.toLowerCase()}`, { title, source: sourceByKey(a.source_key)?.name ?? "" });
   }
   const liked: Rated[] = [], disliked: Rated[] = [], used = new Set<string>();
   for (const r of Array.isArray(ratings) ? ratings as Record<string, unknown>[] : []) {
     if (!r || String(r.workspace_id ?? workspaceId).toLowerCase() !== workspaceId) continue;
-    const key = isUuid(r.news_article_id) ? `n:${r.news_article_id.toLowerCase()}` : isUuid(r.outside_article_id) ? `o:${r.outside_article_id.toLowerCase()}` : "";
+    const nid = r.news_article_id, oid = r.outside_article_id;
+    const key = isUuid(nid) ? `n:${nid.toLowerCase()}` : isUuid(oid) ? `o:${oid.toLowerCase()}` : "";
     const item = key && !used.has(key) ? byId.get(key) : undefined;
     if (!item) continue;
     used.add(key);
@@ -95,8 +99,9 @@ export function wishMaterial(rows: unknown, workspaceId: string): Wish[] {
   }
   // 답글은 오래된 것부터(대화 순서), 의견 하나에 3개까지.
   for (const r of [...list].reverse()) {
-    if (!isUuid(r.parent_id)) continue;
-    const top = tops.get(r.parent_id.toLowerCase());
+    const pid = r.parent_id;
+    if (!isUuid(pid)) continue;
+    const top = tops.get(pid.toLowerCase());
     const text = top && top.replies.length < LEARN_REPLIES_SEND ? cleanAiLine(oneLine(r.body), LEARN_WISH_CHARS) : null;
     if (top && text) top.replies.push(text);
   }
