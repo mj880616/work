@@ -2,6 +2,7 @@
 // ↑↓로 고르고 Enter·Tab(또는 누르기) = '[[찾는말'이 그 노트 제목 링크로 바뀐다(주소는 note-link-model.mjs noteLinkHref — 보통 링크 하나, 새 칸 없음).
 // Esc = 목록만 닫고 친 글자는 그대로. 여는 곳이 noteLinks를 줄 때만(노트) 붙는다. 목록 모양은 '/' 목록(ed-blocks.js)과 같은 .ed-menu.ed-pop.ed-slash.
 import {linkTyping, pickNotes, noteLinkHref} from './note-link-model.mjs';
+import {visibleRoom} from './anchored-popup.js';
 
 const make = (tag, className, text) => { const n = document.createElement(tag); if (className) n.className = className; if (text != null) n.textContent = text; return n; };
 
@@ -34,11 +35,12 @@ export function mountNoteLink({pm, view, schema, bar, noteLinks, changed = () =>
       return b;
     }) : [make('p', 'ed-notelink-none', '맞는 노트가 없어요')]));
     const was = box.hidden; box.hidden = false;
-    const c = view.coordsAtPos(now.to), vh = window.visualViewport?.height || innerHeight, vw = innerWidth;
+    const c = view.coordsAtPos(now.to), room = visibleRoom(8), vw = innerWidth;
     box.style.left = '0px'; box.style.top = '0px'; box.style.maxHeight = '';
-    const m = box.getBoundingClientRect(), bottomRoom = vw <= 760 ? 72 : 12, below = vh - bottomRoom - c.bottom - 4, under = m.height <= below || below >= c.top - 12;
-    box.style.maxHeight = `${Math.max(100, under ? below : c.top - 12)}px`;
-    const top = under ? c.bottom + 4 : c.top - 4 - Math.min(m.height, c.top - 12);
+    // V89-BM1: 아래 끝 = 하단바·자판 위(공용 visibleRoom — 자판이 열려 하단바가 숨으면 그 자리도 쓴다), 위 끝 = 보이는 화면 위.
+    const m = box.getBoundingClientRect(), below = room.bottom - c.bottom - 4, above = c.top - 4 - room.top, under = m.height <= below || below >= above;
+    box.style.maxHeight = `${Math.max(100, under ? below : above)}px`;
+    const top = under ? c.bottom + 4 : c.top - 4 - Math.min(m.height, above);
     box.style.left = `${Math.round(Math.max(8, Math.min(c.left, vw - 8 - m.width)))}px`; box.style.top = `${Math.round(top)}px`;
     const drawn = box.getBoundingClientRect();
     if (Math.abs(drawn.top - top) > 1) box.style.top = `${Math.round(top - (drawn.top - top))}px`;

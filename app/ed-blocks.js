@@ -14,6 +14,7 @@ import {DEFAULT_BODY, CHECK_MARKER, PHOTO_ROW_MAX} from './ed-schema.mjs';
 import {createEdgeScroll} from './drag-edge-scroll.js';
 import {menuKindOf, menuKeysFor, COMMON_LABELS} from './ed-block-menu-model.mjs';
 import {blockIcon} from './ed-icons.js';
+import {placeMenuBox, visibleRoom} from './anchored-popup.js';
 
 // NOTE-블록꾹눌러잡기(S71-66, P6): a phone = a narrow screen used with a finger. There the block handle is gone and a held block is grabbed.
 export const PHONE_TOUCH_QUERY = '(max-width: 760px) and (pointer: coarse)';
@@ -528,27 +529,18 @@ export function mountBlocks({pm, view, schema, root, box, bar = root, handles = 
     menu.hidden = false; opener?.setAttribute('aria-expanded', 'true');
     menu.dataset.edFor = String(index);
     menu.style.left = '0px'; menu.style.top = '0px'; menu.style.maxHeight = '';
-    const m = menu.getBoundingClientRect(), vh = window.visualViewport?.height || innerHeight, vw = innerWidth;
-    const bottomRoom = vw <= 760 ? 72 : 12;
-    let top, left, maxH;
-    if (at?.pointer) {
-      const below = vh - bottomRoom - at.y - 2, above = at.y - 10;
-      if (m.height <= below || below >= above) { top = at.y + 2; maxH = below; } else { top = Math.max(8, at.y - 2 - Math.min(m.height, above)); maxH = above; }
-      left = at.x + m.width + 8 > vw ? at.x - m.width : at.x;
-    } else if (at && !at.el) {
-      // A finger is about 2×24px around (x, y): the menu keeps out of that band.
-      const above = at.y - 28, below = vh - bottomRoom - (at.y + 28);
-      if (m.height <= above - 8) { top = above - m.height; maxH = above - 8; }
-      else if (m.height <= below || below >= above) { top = at.y + 28; maxH = below; }
-      else { top = 8; maxH = above - 8; }
-      left = at.x - m.width / 2;
-    } else {
-      const g = (at?.el || grip).getBoundingClientRect(), below = vh - bottomRoom - g.bottom - 4;
-      top = m.height <= below ? g.bottom + 4 : Math.max(8, g.top - 4 - Math.min(m.height, g.top - 12));
-      maxH = m.height <= below ? below : g.top - 12;
-      left = g.left;
-    }
-    menu.style.maxHeight = `${Math.round(Math.max(120, maxH))}px`;
+    // V89-BM1(이슈 3727): 위아래 자리·높이는 공용 placeMenuBox(STD-C12 — 안쪽 스크롤 없이 한 번에 다 보이게), 범위는 visibleRoom(보이는 화면에서
+    // 하단바·자판을 뺀 곳 — 자판이 열려 하단바가 숨으면 그 자리도 쓴다). 폰(폭 760 이하)은 한 줄 목록이 그 범위에 다 안 들어가면 줄 높이 그대로 두 칸으로 편다.
+    // 전에는 폭 760 이하면 하단바 몫 72px를 늘 빼고, 아래에 다 안 들어가면 위가 더 좁아도 위로 열어, 자판이 올라온 폰에서 도구 줄 ⠿ 메뉴가 화면 위 작은 칸에 갇혔다.
+    const vw = innerWidth, room = visibleRoom(8);
+    let rect, gap = 4, prefer = 'below';
+    if (at?.pointer) { rect = {top: at.y, bottom: at.y}; gap = 2; }
+    // A finger is about 2×24px around (x, y): the menu keeps out of that band (above it when it fits).
+    else if (at && !at.el) { rect = {top: at.y - 28, bottom: at.y + 28}; gap = 0; prefer = 'above'; }
+    else rect = (at?.el || grip).getBoundingClientRect();
+    placeMenuBox(menu, rect, {margin: room.top, ceiling: room.top, floor: room.bottom, gap, prefer, cols: vw <= 760 ? 2 : 1});
+    const top = parseFloat(menu.style.top), m = menu.getBoundingClientRect();
+    const left = at?.pointer ? (at.x + m.width + 8 > vw ? at.x - m.width : at.x) : at && !at.el ? at.x - m.width / 2 : rect.left;
     menu.style.left = `${Math.round(Math.max(8, Math.min(left, vw - 8 - m.width)))}px`; menu.style.top = `${Math.round(top)}px`;
     const drawn = menu.getBoundingClientRect();
     if (Math.abs(drawn.top - top) > 1) menu.style.top = `${Math.round(top - (drawn.top - top))}px`;
@@ -732,11 +724,12 @@ export function mountBlocks({pm, view, schema, root, box, bar = root, handles = 
     slashBox.replaceChildren(...rows);
     const was = slashBox.hidden;
     slashBox.hidden = false;
-    const c = view.coordsAtPos(at.to), vh = window.visualViewport?.height || innerHeight, vw = innerWidth;
+    const c = view.coordsAtPos(at.to), room = visibleRoom(8), vw = innerWidth;
     slashBox.style.left = '0px'; slashBox.style.top = '0px'; slashBox.style.maxHeight = '';
-    const m = slashBox.getBoundingClientRect(), bottomRoom = vw <= 760 ? 72 : 12, below = vh - bottomRoom - c.bottom - 4;
-    const top = m.height <= below || below >= c.top - 12 ? c.bottom + 4 : c.top - 4 - Math.min(m.height, c.top - 12);
-    slashBox.style.maxHeight = `${Math.max(100, m.height <= below || below >= c.top - 12 ? below : c.top - 12)}px`;
+    // V89-BM1: 아래 끝 = 하단바·자판 위(visibleRoom, 자판이 열려 하단바가 숨으면 그 자리도 쓴다), 위 끝 = 보이는 화면 위.
+    const m = slashBox.getBoundingClientRect(), below = room.bottom - c.bottom - 4, above = c.top - 4 - room.top;
+    const top = m.height <= below || below >= above ? c.bottom + 4 : c.top - 4 - Math.min(m.height, above);
+    slashBox.style.maxHeight = `${Math.max(100, m.height <= below || below >= above ? below : above)}px`;
     slashBox.style.left = `${Math.round(Math.max(8, Math.min(c.left, vw - 8 - m.width)))}px`; slashBox.style.top = `${Math.round(top)}px`;
     const drawn = slashBox.getBoundingClientRect();
     if (Math.abs(drawn.top - top) > 1) slashBox.style.top = `${Math.round(top - (drawn.top - top))}px`;
