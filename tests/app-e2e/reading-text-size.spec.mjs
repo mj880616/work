@@ -6,6 +6,7 @@ import { test, expect } from '@playwright/test';
 import { openHome } from './helpers/home-entry.mjs';
 import { pickNowGroup } from './helpers/now-tabs.mjs';
 import { clickSheetSub } from './helpers/shell-navigation.mjs';
+import { expectDocIconRule } from './helpers/doc-icon-box.mjs';
 
 const SB = 'https://xmlkxfjeagycwttklxjw.supabase.co';
 const A = 'a6833000-0000-4000-8000-000000000001';
@@ -111,7 +112,9 @@ for (const [label, width] of [['phone-390', 390], ['pc-1280', 1280]]) {
     await expect(ctl).toHaveAttribute('aria-label', '글자 크기');
     expect(await acts.evaluate(el => el.lastElementChild.matches('[data-rd-head-more]') && el.lastElementChild.previousElementSibling.matches('[data-text-size-ctl]'))).toBe(true);
     const smaller = ctl.getByRole('button', { name: '글자 작게' }), bigger = ctl.getByRole('button', { name: '글자 크게' });
-    await expect(smaller).toHaveClass(/ds-seg-btn/);
+    await expect(smaller).toHaveClass(/ds-doc-icon/);
+    // V88-RD1: 저장한 글 글 보기 머리도 읽을 거리 원문 막대와 같은 단추 규격.
+    expect((await expectDocIconRule(page, acts)).map(b => b.name)).toEqual(['원래 페이지 (새 창)', '글자 작게', '글자 크게', '이 글 메뉴']);
     expect((await bigger.boundingBox()).height).toBeLessThanOrEqual(32);
 
     // 밑줄 하나 긋고 시작.
