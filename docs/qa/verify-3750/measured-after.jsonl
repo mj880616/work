@@ -1,0 +1,22 @@
+{"k":"note.tree.menu","v":["휴지통 비우기"]}
+{"k":"note.esc.closed","v":true}
+{"k":"note.outside.closed","v":true}
+{"k":"note.ask.text","v":"휴지통의 노트 3개를 영구 삭제할까요?삭제하면 되돌릴 수 없어요.취소영구 삭제"}
+{"k":"note.cancel.purged","v":[]}
+{"k":"note.box.menu","v":["휴지통 비우기"]}
+{"k":"note.confirm.purged","v":["t1","t2","t3"]}
+{"k":"note.folder.menu","v":{"noteDocMenuVisible":true,"hasEmpty":false,"rowMenuVisible":false}}
+{"k":"note.errors","v":[]}
+{"k":"notephone.hold.trashline","v":{"rowMenu":false,"items":null,"noteDocMenu":false}}
+{"k":"notephone.errors","v":[]}
+{"k":"photo.head.menu","v":["휴지통 비우기"]}
+{"k":"photo.esc.closed","v":true}
+{"k":"photo.outside.closed","v":true}
+{"k":"photo.ask.text","v":"2장을 지금 원드라이브 휴지통으로 보낼까요?원드라이브 휴지통에서 30일 더 꺼낼 수 있어요.취소삭제"}
+{"k":"photo.cancel.purge","v":[]}
+{"k":"photo.confirm.purge","v":[{"action":"trash-purge","ids":["B1","C2"],"confirm":true}]}
+{"k":"photo.item.menu","v":null}
+{"k":"photo.errors","v":[]}
+{"k":"photophone.hold.head","v":{"rowMenu":false,"items":null}}
+{"k":"photophone.hold.item","v":{"rowMenu":false,"selecting":2}}
+{"k":"photophone.errors","v":[]}
