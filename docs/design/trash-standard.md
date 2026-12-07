@@ -225,3 +225,26 @@
   - 화면: 휴지통 머리 아래 작은 회색 한 줄 '30일 지나면 저절로 지워져요'(3-2절), 사업 관리 탭의 '자동으로 비우지 않으며…' 글 교체.
   - 시험: `supabase/tests`에 30일 지난 행만 지워지고 29일 행·휴지통 아닌 행·다른 작업공간 경계는 그대로인지(함수는 작업공간 구분 없이 날짜로만 지우므로 남의 행을 읽거나 보여 주지 않는다 — 운영 확인은 지운 개수만).
   - 자료실 자료(`document`)는 Drive 휴지통 보내기가 필요해 SQL cron이 아니라 Edge 예약으로 따로(②-4 때).
+
+### 6-4. 조직 기록 휴지통 ①(Expand, `20261208100000_org_record_trash_cols`) — 읽는 길 전수 표(2026-12-08)
+
+6-2의 "SECURITY DEFINER 함수가 여럿 읽는다"는 저장소 원문으로 다시 보니 사실과 달랐다: 세 표를 읽는 DB 함수 7개는 **모두 SECURITY INVOKER**다(호출한 로그인 사용자 권한). 그래서 함수 본문을 고치지 않고, 숨김 정책(restrictive, authenticated, `deleted_at is null`)을 ①에서 칸과 함께 더하는 것으로 이 길들이 모두 거른다. 운영에 세 표를 읽는 DEFINER 함수·보기가 하나라도 있으면 ①의 사전 확인이 멈춘다. 시험 `tests/security/org-record-trash-readers.test.mjs`가 이 목록을 저장소 원문에서 고정한다.
+
+| 읽는 곳 | 종류 | 권한 | 거르기 |
+| --- | --- | --- | --- |
+| `public.app_mcp_org_status` | Claude 연결 읽기 | INVOKER | 숨김 정책 |
+| `public.app_mcp_write`(조직 기록 읽기·고치기) | Claude 연결 쓰기 | INVOKER | 숨김 정책(휴지통 기록은 NOT_FOUND) |
+| `public.app_mcp_write_undo` | Claude 연결 되돌리기 | INVOKER | 숨김 정책(0줄 → 되돌리기 실패로 알림) |
+| `public.app_search_records`(조직 기록·타임라인) | 찾기 | INVOKER | 숨김 정책 |
+| `private.app_record_overlap_guard` | 겹침 검사 지킴이(트리거) | INVOKER | 숨김 정책(휴지통 기록은 없는 기록으로 거절) |
+| `private.app_weekly_org_lines_guard` | 주간 보고 조직 줄 지킴이(트리거) | INVOKER | 숨김 정책 |
+| `private.app_report_line_marks_guard` | 보고 표시 지킴이(트리거) | INVOKER | 숨김 정책 |
+| `private.app_report_snapshots_guard` | 보고 확정 사진 지킴이 | — | 해당 없음(세 표를 읽지 않음) |
+| `app_collab_*` 묶음 공유 | 공유 | — | 해당 없음(세 표를 읽지 않음, 조직 기록 공유는 아직 없음) |
+| `memos_owner_insert` 정책의 조직 기록 확인 | 메모 붙이기 | 정책(INVOKER) | 숨김 정책 |
+| Edge `drive-summary`(`core.mjs`) | 요약 사본 | **service_role** | `deleted_at=is.null` 직접(①에서 더함, DB 적용 뒤 배포) |
+| Edge `ai-assist`(`handler.ts`) | AI 레이더·자동 기록·겹침·한 줄 | 사용자 토큰 | 숨김 정책 |
+| Edge `record-backup`(`model.mjs`) | 내 기록 백업 | 사용자 토큰 | 숨김 정책(휴지통 기록은 백업에 안 들어감 — 노트 휴지통과 같음) |
+| 화면 REST(`org-row-delete.js`·`workplace-detail.js`·`record-window-*` 등) | 화면 | 사용자 토큰 | 숨김 정책 |
+
+다음 ②: 삭제 가로채기 트리거 3개(`<표>_a_trash_before_delete`), `app_trash_list/restore/purge` 종류 `org_record`(조직이 휴지통이면 되살리기 `TRASH_PARENT_IN_TRASH`), 화면(삭제 확인 글 '휴지통으로', 조직 관리 ⋯ '휴지통 N' 입구, 공용 `[data-ctx-trash]` 비우기). ②의 DB 적용은 drive-summary ① 판 배포를 확인한 뒤에만 한다.
