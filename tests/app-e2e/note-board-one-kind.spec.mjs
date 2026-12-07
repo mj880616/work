@@ -18,6 +18,7 @@ const lookOf = l => l.evaluate(el => {
 });
 // 고른 칸 위 막대의 보이는 단추 글자(줄 하나).
 const barLabels = page => bar(page).locator('.nb-bar-main > button').evaluateAll(bs => bs.filter(b => !b.hidden && b.getClientRects().length).map(b => b.textContent.trim()));
+const CARD_BAR = ['글자', '가−', '가+', '+ 하위', '+ 형제', '수정', '삭제', '…']; // S87-09b: 아이콘 + 제목 카드는 색·테두리·모양이 그려지지 않아 막대에도 없다
 const FULL = ['색', '테두리', '글자', '모양', '가−', '가+', '+ 하위', '+ 형제', '수정', '삭제', '…'];
 const cardPlace = (rows, id = 'n1') => rows.find(r => r.id === id).metadata.boards[BID];
 
@@ -82,7 +83,7 @@ test('PC 1280: [+ 상자]·연결점에서 뻗은 칸·[+ 하위]·노트 카드
   for (const l of [nbNode(page, '상자 칸'), nbNode(page, '뻗은 칸'), nbNode(page, '하위 칸'), card]) {
     await page.keyboard.press('Escape');
     await choose(page, l, false);
-    expect(await barLabels(page), await l.textContent()).toEqual(FULL);
+    expect(await barLabels(page), await l.textContent()).toEqual(await l.getAttribute('data-nb-card') !== null ? CARD_BAR : FULL);
   }
   // 카드 막대로 글자 크게·굵게 → 노트 자리 정보에 저장, 상자와 같은 크기 단계.
   await bar(page).locator('[data-nb-font="1"]').click();
@@ -169,7 +170,7 @@ test('폰 412: [+ 상자]·[+ 하위]·노트 카드가 같은 모양·같은 �
   const boxBar = await barLabels(page);
   await unselect();
   await choose(page, card, true);
-  expect(await barLabels(page)).toEqual(boxBar);
+  expect(await barLabels(page)).toEqual(CARD_BAR);
   expect(boxBar).toEqual(FULL);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await bar(page).locator('[data-nb-bar-del]').tap();
