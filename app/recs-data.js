@@ -20,6 +20,17 @@ export async function askRecs(day, {call = callAiAssist, rt = window.KPTURuntime
   } catch { return {ok: false, code: 'internal_error'}; }
 }
 
+// READ-추천 ④ AI 갱신: 관심 키워드 후보 만들기(ai-assist now_interests — 반응 기록·좋아요/별로예요·켠 의견을 재료로, 하루 한도 안에서
+// 서버가 '지금 만들 때인지'를 정한다. 안 만들면 AI를 부르지 않음). 화면은 결과 수만 받는다. 실패는 조용히 0(묶음·키워드는 그대로).
+export const LEARN_TIMEOUT_MS = 60000;
+export async function askLearn({call = callAiAssist, rt = window.KPTURuntime} = {}) {
+  try {
+    const r = await call({kind: 'now_interests'}, {rt, timeoutMs: LEARN_TIMEOUT_MS});
+    const n = r?.ok ? Number(r.data?.added) : 0;
+    return Number.isSafeInteger(n) && n > 0 ? n : 0;
+  } catch { return 0; }
+}
+
 // ▾ 날짜에 올릴 만든 날들(최근 30). 못 읽으면 빈 목록(오늘만 보임).
 export async function readRecDays(rt = window.KPTURuntime) {
   const ws = ctx(rt)?.workspace?.id;

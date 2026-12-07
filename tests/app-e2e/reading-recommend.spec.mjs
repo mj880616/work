@@ -15,10 +15,16 @@ const BUNDLE_TODAY = Array.from({ length: 12 }, (_, i) => REC(i + 1, i % 2 ? '�
 const BUNDLE_YESTERDAY = [REC(21, '어제 · 관심 주제'), REC(22, '어제 · 좋아한 매체')];
 
 // 서버 흉내 한 벌: 묶음(날짜별)·평가(저장 표)·키워드. calls에 부른 것을 쌓는다.
-async function recsServer(page, { hold = null, fail = false } = {}) {
-  const store = { asks: [], ratings: new Map(), rateCalls: [], interestReads: 0 };
+async function recsServer(page, { hold = null, fail = false, learn = null } = {}) {
+  const store = { asks: [], ratings: new Map(), rateCalls: [], interestReads: 0, learns: [], candidate: false };
   await page.route(u => u.origin === SB && u.pathname === '/functions/v1/ai-assist', async r => {
     let body = null; try { body = r.request().postDataJSON(); } catch { body = null; }
+    if (body?.kind === 'now_interests') { // READ-추천 ④: 관심 키워드 후보 만들기(서버가 만들 때인지 정함)
+      store.learns.push(body);
+      if (learn === 'fail') return r.fulfill({ status: 502, json: { ok: false, error: 'ai_failed' } });
+      if (learn === 'added') store.candidate = true;
+      return r.fulfill({ json: { ok: true, kind: 'now_interests', ran: learn === 'added', added: learn === 'added' ? 1 : 0 } });
+    }
     if (body?.kind !== 'read_recs') return r.fallback();
     store.asks.push(body);
     if (hold) await hold.promise;
@@ -34,7 +40,12 @@ async function recsServer(page, { hold = null, fail = false } = {}) {
   });
   await page.route(u => u.origin === SB && u.pathname === '/rest/v1/rpc/app_news_article_of', r => r.fulfill({ json: [] }));
   await page.route(u => u.origin === SB && u.pathname === '/rest/v1/app_news_reads', r => r.fulfill({ json: [] }));
-  await page.route(u => u.origin === SB && u.pathname === '/rest/v1/app_now_interests', r => { store.interestReads++; return r.fulfill({ json: [{ id: uid(900), workspace_id: 'w', topic: '가상주제', state: 'confirmed', origin: 'user', place: 'read', side: 'like', created_at: '2026-10-01T00:00:00Z' }] }); });
+  await page.route(u => u.origin === SB && u.pathname === '/rest/v1/app_now_interests', r => {
+    store.interestReads++;
+    const rows = [{ id: uid(900), workspace_id: 'w', topic: '가상주제', state: 'confirmed', origin: 'user', place: 'read', side: 'like', created_at: '2026-10-01T00:00:00Z' }];
+    if (store.candidate) rows.push({ id: uid(901), workspace_id: 'w', topic: '가상후보', state: 'candidate', origin: 'ai', reason: '의견에서', place: 'read', side: 'like', created_at: '2026-10-06T00:00:00Z' });
+    return r.fulfill({ json: rows });
+  });
   await page.route(u => u.origin === SB && u.pathname === '/rest/v1/app_read_ratings', async r => {
     const req = r.request(), q = new URL(req.url()).searchParams, method = req.method();
     store.rateCalls.push(method);
@@ -181,3 +192,34 @@ test('추천: 서버가 실패하면 [다시] 한 줄, 누르면 다시 받는�
   await page.locator('#recsRoot [data-rc-retry]').click();
   await expect.poll(() => f.store.asks.length).toBe(2);
 });
+
+test('추천 ④ AI 갱신: 묶음을 그린 뒤 서버에 후보 만들기를 한 번 묻고, 새 후보가 생기면 알리고 펼친 키워드 칸에 후보로 보인다', async ({ page }) => {
+  const f = await boot(page, 1280, { learn: 'added' });
+  await openRecs(page, 1280);
+  await expect(rows(page)).toHaveCount(12);
+  await expect.poll(() => f.store.learns.length).toBe(1);
+  expect(f.store.learns[0]).toEqual({ kind: 'now_interests' }); // 화면은 쓰임 이름만 보낸다(재료·작업공간 없음)
+  expect(await noticeText(page)).toContain('관심 키워드 후보 1개');
+  await page.locator('#recsRoot [data-rc-kw] > summary').click();
+  await expect(page.locator('#recsRoot [data-rc-kw-box]')).toContainText('가상후보');
+  await expect(page.locator('#recsRoot [data-rc-kw-box]')).toContainText('후보 1');
+  await expect(rows(page)).toHaveCount(12); // 묶음은 그대로(후보는 확정해야 다음 묶음에)
+  // 1분 안에 다시 들어와도 또 묻지 않는다.
+  await page.locator('#appView>.app-nav').getByRole('link', { name: '추천', exact: true }).click();
+  await expect(rows(page)).toHaveCount(12);
+  expect(f.store.learns.length).toBe(1);
+  expect(f.errors).toEqual([]);
+});
+
+test('추천 ④ AI 갱신: 서버가 실패해도 묶음·키워드 칸은 그대로, 알림 없음', async ({ page }) => {
+  const f = await boot(page, 412, { learn: 'fail' });
+  await openRecs(page, 412);
+  await expect(rows(page)).toHaveCount(12);
+  await expect.poll(() => f.store.learns.length).toBeGreaterThanOrEqual(1); // 폰 읽기 묶음은 읽을 거리 화면도 같은 쓰임을 물을 수 있다
+  await expect(rows(page)).toHaveCount(12);
+  await expect(page.locator('#kptuNotice .kptu-notice-text', { hasText: '관심 키워드 후보' })).toHaveCount(0);
+  await page.locator('#recsRoot [data-rc-kw] > summary').click();
+  await expect(page.locator('#recsRoot [data-rc-kw-box]')).toContainText('가상주제');
+  expect(f.errors).toEqual([]);
+});
+

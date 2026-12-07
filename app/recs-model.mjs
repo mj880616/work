@@ -67,3 +67,6 @@ export function recsState(data) {
 }
 export const EMPTY_TEXT = '새 글이 아직 없어요';
 export const SIZE_NOTE = '내일 묶음부터 맞춰져요';
+// ④ AI 갱신 알림(새 관심 키워드 후보 n개). 서버에 다시 묻는 간격(같은 화면을 여러 번 열어도).
+export const LEARN_GAP_MS = 60000;
+export const learnedText = n => `관심 키워드 후보 ${n}개가 생겼어요`;

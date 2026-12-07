@@ -10,14 +10,16 @@ import {ensureReads, readState, onReads} from './news-reads.js';
 import {requestNewsOpen} from './news-request.mjs';
 import {openOnScreen} from './source-open.js';
 import {kstToday} from './arsenal-model.mjs';
-import {askRecs, readRecDays, readRecArticles} from './recs-data.js';
-import {REC_SIZES, recRows, dayChoices, dayLabel, EMPTY_TEXT, SIZE_NOTE, recSizeOf} from './recs-model.mjs';
+import {askRecs, readRecDays, readRecArticles, askLearn} from './recs-data.js';
+import {REC_SIZES, recRows, dayChoices, dayLabel, EMPTY_TEXT, SIZE_NOTE, recSizeOf, learnedText, LEARN_GAP_MS} from './recs-model.mjs';
 // READ-추천 ③ 화면(설계 docs/design/reading-recommend.md 3·10절, 시안 docs/design/mockups/reading-recommend.html): '읽기 › 추천'(?view=recs). #recsView의 유일한 그리기 주인.
 // - 그날 묶음은 서버(ai-assist read_recs, ② — 규칙 점수, AI 없음)가 고르고 하루 한 번만 만든다. 화면은 날짜만 보내고, 받은 묶음의 글 자료만 읽어 그린다.
 // - 줄: 제목(누르면 읽을 거리에서 그 글) / 매체·날짜 / 이유 한 줄 / 오른쪽 끝 [좋아요][별로예요](누른 것은 진하게, 다시 누르면 취소, 별로예요는 흐려져 맨 아래로).
 // - 열 때 한 번에 최종 모양: 묶음·글·평가·읽음을 모두 받은 뒤 한 번에 그린다(그 전에는 하루 개수만큼 빈 줄 자리). 날짜 바꾸기도 같다.
 // - 저장하는 것은 모두 서버(평가 app_read_ratings, 하루 개수 view_prefs.rec_size, 키워드 app_now_interests). 이 기기에는 아무것도 저장하지 않는다.
-// 이번 PR에 없는 것(다음 단계): 이런 걸 추천해 줘 의견 칸(⑤~⑦)·AI 갱신('반영:' 줄, ④)·제외 키워드 칩·줄 밀기/⋯ 메뉴.
+// - ④ AI 갱신: 묶음을 다 그린 뒤 서버에 관심 키워드 후보 만들기(now_interests)를 한 번 묻는다(1분에 한 번까지, 만들지는 서버가 정함).
+//   새 후보가 생기면 작은 알림 한 줄, 관심 키워드 칸을 이미 펼쳐 읽었으면 다시 읽는다. 후보는 확정해야 다음 묶음 점수에 들어간다(서버 규칙).
+// 이번 PR에 없는 것(다음 단계): 이런 걸 추천해 줘 의견 칸(⑤~⑦)·의견 아래 '반영:' 줄·제외 키워드 칩·줄 밀기/⋯ 메뉴.
 (() => {
 if (window.KPTURecs) return;
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -42,7 +44,7 @@ const $ = sel => root?.querySelector(sel);
 const rt = () => window.KPTURuntime;
 const scopeOf = () => { const c = rt()?.context?.read?.(); return `${c?.user?.id || ''}:${c?.workspace?.id || ''}`; };
 let scope = '', today = '', day = '', days = [], stored = null, articles = new Map(), phase = 'idle', token = 0, kwLoaded = false;
-let size = 15;
+let size = 15, learnAt = 0;
 const interests = createNowInterests({box: $('[data-rc-kw-box]'), defaults: DEFAULT_READ_TOPIC_NAMES});
 
 const items = () => (stored?.recs || []).map(r => ({type: r.type, id: r.id}));
@@ -98,6 +100,16 @@ async function enter() {
   const sel = $('[data-rc-size]'); if (sel) sel.value = String(size);
   const [list] = await Promise.all([readRecDays(), load(today)]);
   days = list; paintDays(); // 그사이 날짜를 바꿔도 고른 날짜는 day가 그대로 지킨다
+  void learn();
+}
+// ④ AI 갱신: 묶음을 그린 뒤 한 번(1분 간격). 화면 모양은 바꾸지 않고, 새 후보가 생겼을 때만 알림·키워드 칸 다시 읽기.
+async function learn() {
+  if (phase !== 'ready' || Date.now() - learnAt < LEARN_GAP_MS) return;
+  learnAt = Date.now();
+  const mine = scope, added = await askLearn();
+  if (!added || mine !== scope) return;
+  if (kwLoaded) void interests.load();
+  if (window.KPTURouter?.current === 'recs') notify(learnedText(added), {record: false});
 }
 
 root?.addEventListener('change', event => {

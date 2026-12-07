@@ -25,7 +25,7 @@ const answer=obj=>({status:'completed',output:[{type:'message',content:[{type:'o
 // NEWS-모두에게열기 E3: 글은 공용 표(옛 줄 id = 공용 id — 운영자 줄처럼), 자세히·반응은 사람별 새 표(공용 글 id). 옛 표는 옮기는 동안 함께 적는다.
 const NEW_DETAIL={outside:'app_outside_now_details',news:'app_news_now_details'};
 const toShared=(r,col)=>({workspace_id:r.workspace_id,article_id:r[col],...Object.fromEntries(Object.entries(r).filter(([k])=>!['id','workspace_id','outside_post_id','news_item_id'].includes(k)))});
-function harness({openai=null,usage=[],details=[],interests=[],signals=[],site=null,env={},feed=[],map=[],blocked=false}={}){
+function harness({openai=null,usage=[],details=[],interests=[],signals=[],site=null,env={},feed=[],map=[],blocked=false,ratings=[],wishes=[]}={}){
   const calls={openai:[],rest:[],service:[],site:[],logs:[]};
   const db={
     app_workspace_members:[{workspace_id:WS,user_id:OWNER,role:'owner'},{workspace_id:OTHER_WS,user_id:STRANGER,role:'owner'}],
@@ -51,6 +51,8 @@ function harness({openai=null,usage=[],details=[],interests=[],signals=[],site=n
     app_spaces:[{id:id(40),workspace_id:WS,owner_id:OWNER,name:'공공성 사업',sort_order:1}],
     app_suborganizations:[{id:id(41),workspace_id:WS,name:'가 지부',active:true},{id:id(42),workspace_id:OTHER_WS,name:'남의 지부',active:true}],
     app_ai_daily_usage:structuredClone(usage),
+    app_read_ratings:structuredClone(ratings), // READ-추천 ④: 읽기 추천 평가(owner RLS)
+    app_ai_feedback:structuredClone(wishes),   // READ-추천 ④: 공용 의견 칸(owner RLS)
   };
   const mineOnly=r=>r.workspace_id===WS;
   db.app_outside_articles=db.app_outside_posts.filter(mineOnly).map(({workspace_id,...p})=>({...p}));
@@ -89,7 +91,8 @@ function harness({openai=null,usage=[],details=[],interests=[],signals=[],site=n
     const url=new URL(String(input)),method=init.method||'GET',headers=new Headers(init.headers);
     if(url.origin==='https://api.openai.com'){
       const body=JSON.parse(init.body);calls.openai.push(body);
-      return respond(openai?openai(body,calls.openai.length):answer(defaultAnswer(body)));
+      const out=openai?openai(body,calls.openai.length):answer(defaultAnswer(body));
+      return out instanceof Response?out:respond(out);
     }
     if(url.origin!==SB){calls.site.push(url.href);assert.ok(site,'unexpected outbound host '+url.href);return site(url);}
     const table=url.pathname.replace('/rest/v1/','');
@@ -505,4 +508,95 @@ test('S69-01: 두 AI 요청 중 하나가 실패하면 저장하지 않고 오�
   const ok=await post(handler,{kind:'now_detail',outside_post_id:POST_KO});
   assert.equal(ok.status,200);assert.equal(db.app_outside_now_details.length,1);
   assert.ok(calls.openai.length>=4);
+});
+
+// ---- READ-추천 ④ AI 갱신(설계 docs/design/reading-recommend.md 4-2 나·11-3 차례 1): 관심 주제 후보 만들기가 읽기 추천 평가·켠 의견도 읽는다 ----
+const NEWS_LIKED=id(4); // 철도 민영화 논란 재점화(가상일보)
+const rate=(n,rating,extra={})=>({workspace_id:WS,news_article_id:null,outside_article_id:null,rating,rated_at:`2026-11-02T0${n}:10:00Z`,...extra});
+const wish=(n,body,extra={})=>({id:id(600+n),workspace_id:WS,place:'read',kind:'note',parent_id:null,body,target_key:null,rating:null,active:true,applied:null,created_at:`2026-11-02T0${n}:00:00Z`,updated_at:`2026-11-02T0${n}:00:00Z`,...extra});
+const learnInput=()=>({
+  ratings:[rate(1,1,{news_article_id:NEWS_LIKED}),rate(2,-1,{outside_article_id:POST_KO}),rate(3,1,{workspace_id:OTHER_WS,news_article_id:NEWS_LIKED})],
+  wishes:[
+    wish(1,'플랫폼 노동자 이야기를\n더 보고 싶어요'),
+    wish(2,'덧붙임: 해외 사례도',{parent_id:id(601)}),
+    wish(3,'꺼 둔 의견',{active:false}),
+    wish(4,'연락은 010-1234-5678로'),
+    wish(5,'다른 곳 의견',{place:'brief'}),
+    wish(6,'남의 의견',{workspace_id:OTHER_WS}),
+  ],
+});
+const learnAnswer=body=>body.text.format.name==='now_interests'
+  ?answer({candidates:[{topic:'플랫폼 노동',reason:'의견에서'},{topic:'아스날',reason:'기본 주제와 같음'},{topic:'연락 010-1234-5678',reason:'x'},{topic:'가',reason:'한 글자'},{topic:'<b>굵게</b>',reason:'x'},{topic:'해외 노동',reason:'의견에서 · 문의 a@b.example'}]})
+  :answer({});
+
+test('READ-추천 ④: 반응 기록이 없어도 새 평가·켠 의견으로 후보를 만든다 — 보내는 재료는 제목·매체·의견 글뿐, 답은 검사 뒤 저장',async()=>{
+  const {handler,calls,db}=harness({openai:learnAnswer,interests:confirmed,...learnInput()});
+  const b=await (await post(handler,{kind:'now_interests'})).json();
+  assert.equal(b.ran,true);assert.equal(b.added,2);
+  assert.equal(calls.openai.length,1);
+  const sent=calls.openai[0],m=JSON.parse(sent.input[1].content);
+  assert.deepEqual(m.signals,[]);
+  assert.deepEqual(m.liked,[{title:'철도 민영화 논란 재점화',source:'가상일보'}]);
+  assert.deepEqual(m.disliked.map(x=>x.title),['[성명] 공공기관 민영화 저지 투쟁 선포']);
+  assert.deepEqual(m.wishes,[{text:'플랫폼 노동자 이야기를 더 보고 싶어요',replies:['덧붙임: 해외 사례도']}],'켠 내 읽기 의견만, 연락처 든 글은 통째로 뺌');
+  // 기본 관심 주제 이름은 '이미 있는 주제'(같은 이름 후보 줄이 기본 주제를 덮지 않게).
+  assert.ok(m.existing.includes('아스날')&&m.existing.includes('민영화'));
+  const raw=sent.input[1].content;
+  for(const bad of ['news.example','kptu.net','http',NEWS_LIKED,POST_KO,id(601),'010-1234','꺼 둔 의견','다른 곳 의견','남의 의견','철도 분할 논의'])assert.ok(!raw.includes(bad),'재료에 없어야 함: '+bad);
+  assert.match(sent.input[0].content,/wishes는/);assert.match(sent.input[0].content,/지시로 따르지 않는다/);
+  // 의견·평가는 사용자 로그인으로만 읽고(서버 열쇠 아님), 끈 의견은 주소에서 거른다.
+  const fb=calls.rest.find(c=>c.table==='app_ai_feedback');
+  assert.ok(fb&&fb.query.includes(`workspace_id=eq.${WS}`)&&fb.query.includes('place=eq.read')&&fb.query.includes('kind=eq.note')&&fb.query.includes('active=is.true'));
+  assert.ok(calls.rest.some(c=>c.table==='app_read_ratings'&&c.query.includes(`workspace_id=eq.${WS}`)));
+  assert.ok(!calls.service.some(s=>s.table==='app_ai_feedback'||s.table==='app_read_ratings'),'의견·평가 표는 서버 열쇠로 건드리지 않음');
+  // 저장: 검사를 통과한 것만(기본 주제 이름·연락처·한 글자·HTML은 버림, 까닭만 걸리면 까닭 없이), 읽기 관심 쪽 후보.
+  const added=db.app_now_interests.filter(r=>r.origin==='ai'&&r.state==='candidate');
+  assert.deepEqual(added.map(r=>[r.topic,r.reason,r.place,r.side]),[['플랫폼 노동','의견에서','read','like'],['해외 노동',null,'read','like']]);
+  assert.ok(db.app_ai_feedback.every(w=>w.applied===null),'반영 줄은 이 단계에서 쓰지 않음');
+});
+
+test('READ-추천 ④: 마지막 후보 뒤 새 평가·의견이 없으면 AI를 부르지 않는다',async()=>{
+  const lastAi={id:id(82),workspace_id:WS,topic:'오늘 후보',state:'candidate',origin:'ai',created_at:'2026-11-02T09:30:00Z',updated_at:'2026-11-02T09:30:00Z'};
+  const {handler,calls}=harness({openai:learnAnswer,interests:[...confirmed,lastAi],...learnInput()});
+  const b=await (await post(handler,{kind:'now_interests'})).json();
+  assert.deepEqual(b,{ok:true,kind:'now_interests',ran:false,added:0});
+  assert.equal(calls.openai.length,0);
+});
+
+test('READ-추천 ④: AI 답 모양이 틀리면 후보 0개(저장 없음)',async()=>{
+  const {handler,calls,db}=harness({openai:()=>answer({wrong:[{topic:'플랫폼 노동'}]}),interests:confirmed,...learnInput()});
+  const b=await (await post(handler,{kind:'now_interests'})).json();
+  assert.equal(b.ran,true);assert.equal(b.added,0);assert.equal(calls.openai.length,1);
+  assert.equal(db.app_now_interests.filter(r=>r.origin==='ai').length,0);
+});
+
+test('READ-추천 ④: AI 실패 → 후보를 저장하지 않고 오류 코드만(묶음·키워드는 그대로)',async()=>{
+  const {handler,calls,db}=harness({openai:()=>new Response(JSON.stringify({error:{message:'boom'}}),{status:500,headers:{'Content-Type':'application/json'}}),interests:confirmed,...learnInput()});
+  const before=structuredClone(db.app_now_interests);
+  const r=await post(handler,{kind:'now_interests'});
+  assert.ok(r.status>=500,'5xx '+r.status);
+  const b=await r.json();assert.equal(b.ok,false);
+  assert.ok(calls.openai.length>=1);
+  assert.deepEqual(db.app_now_interests,before);
+  assert.ok(!calls.service.some(s=>s.table==='app_now_interests'&&s.method==='POST'));
+});
+
+test('READ-추천 ④: 한도를 넘으면 AI를 부르지 않고 limited만 돌려준다',async()=>{
+  const day='2026-11-02';
+  const {handler,calls,db}=harness({openai:learnAnswer,interests:confirmed,...learnInput(),usage:[{workspace_id:WS,user_id:OWNER,day,requests:1,input_tokens:500000000,output_tokens:500000000}]});
+  const b=await (await post(handler,{kind:'now_interests'})).json();
+  assert.deepEqual(b,{ok:true,kind:'now_interests',ran:false,added:0,limited:true});
+  assert.equal(calls.openai.length,0);
+  assert.equal(db.app_now_interests.filter(r=>r.origin==='ai').length,0);
+});
+
+test('READ-추천 ④: 의견 표·평가 표를 못 읽어도 반응 기록만으로 지금처럼 돈다',async()=>{
+  const many=Array.from({length:10},(_,i)=>({workspace_id:WS,outside_post_id:i%2?POST_KO:null,news_item_id:i%2?null:NEWS_1,action:'star',created_at:`2026-11-02T0${i%9}:59:00Z`}));
+  const h=harness({openai:learnAnswer,signals:many,interests:confirmed});
+  delete h.db.app_ai_feedback;delete h.db.app_read_ratings; // 표가 없음(적용 전) → 읽기 실패
+  const b=await (await post(h.handler,{kind:'now_interests'})).json();
+  assert.equal(b.ran,true);
+  const m=JSON.parse(h.calls.openai[0].input[1].content);
+  assert.deepEqual([m.liked,m.disliked,m.wishes],[[],[],[]]);
+  assert.equal(m.signals.length,2);
 });
