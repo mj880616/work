@@ -27,7 +27,12 @@ import {spawnSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 
 export const SPEC_DIR = 'tests/app-e2e';
-export const MAX_SHARDS = 24;
+// 전체 실행의 갈래 수. 동시 실행 한도(추정 20)보다 작게 둬서 전체 실행이 두 번째 대기 줄을 만들지 않고,
+// 작은 검사(수십 초짜리)가 들어갈 자리도 남긴다(OPS-CI속도 V88-C1: 24갈래는 한도를 넘어 4~11갈래가 한 갈래 길이만큼 기다렸다).
+// .github/workflows/app-e2e-check.yml 의 FULL_SHARDS 와 같아야 한다(tests/ci-e2e-select.test.mjs 가 맞춰 본다).
+export const MAX_SHARDS = 16;
+// 시험 시간 기록이 있을 때 일부 실행의 갈래 하나가 맡을 시험 시간(초). 갈래마다 준비 약 45초가 따로 들므로 너무 작게 쪼개지 않는다.
+export const TARGET_SHARD_SECONDS = 300;
 // 시험 파일 몇 개를 갈래 하나에 맡길지(전체가 아니면 갈래 수 = 올림(파일 수 / 이 값), 1~24).
 export const SPECS_PER_SHARD = 6;
 // 이보다 많은 앱 파일이 (첫 화면 사슬·공용 부품을 빼고) 바로 부르는 파일은 공용 부품으로 보고 전체를 돌린다.
@@ -39,6 +44,7 @@ export const FULL_PATTERNS = [
   /^\.github\/workflows\/app-e2e-check\.yml$/,
   /^\.github\/actions\/setup-playwright\//,
   /^scripts\/ci\/e2e-(select|shard)\.mjs$/,
+  /^scripts\/ci\/e2e-timings\.json$/,
   /^tests\/app-e2e\/helpers\//,
   /^playwright\.config\.[cm]?[jt]s$/,
   /^(package|package-lock)\.json$/,
@@ -308,9 +314,17 @@ export function repeatSummary({repeat, notes}, testFiles) {
   return lines.join('\n');
 }
 
-export function shardsFor(selection) {
+function loadTimingFiles() {
+  try { return JSON.parse(readFileSync('scripts/ci/e2e-timings.json', 'utf8')).files || {}; } catch { return {}; }
+}
+export function shardsFor(selection, timingFiles = loadTimingFiles()) {
   if (selection.mode === 'full') return MAX_SHARDS;
   if (selection.mode === 'none') return 0;
+  // 고른 시험 파일이 모두 시간 기록에 있으면 걸린 시간 기준, 하나라도 없으면 아래 파일 수 기준(시험이 빠지지는 않음: 갈래 수만 달라짐).
+  if (selection.specs.length && selection.specs.every(spec => timingFiles[spec]?.seconds >= 0 && timingFiles[spec]?.tests > 0)) {
+    const seconds = selection.specs.reduce((n, spec) => n + timingFiles[spec].seconds, 0);
+    return Math.min(MAX_SHARDS, Math.max(1, Math.ceil(seconds / TARGET_SHARD_SECONDS)));
+  }
   const weight = selection.specs.reduce((n, spec) => n + (SPEC_WEIGHT.get(basename(spec)) || 1), 0);
   return Math.min(MAX_SHARDS, Math.max(1, Math.ceil(weight / SPECS_PER_SHARD)));
 }
