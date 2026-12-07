@@ -6,7 +6,8 @@
 import {readFileSync, readdirSync} from 'node:fs';
 
 // VIEW-탭거르기통일(2026-11-28): ▾ 거르기 상자 ds-pick은 ⑤ 보기 바꾸기의 짝(같은 높이·글자·바탕, ui-standard.css 같은 묶음 안).
-export const KIND_CLASSES = ['primary', 'secondary', 'ghost', 'danger', 'row-act', 'ds-chip', 'ds-seg-btn', 'icon-btn', 'ds-pick'];
+// V88-RD1: ds-doc-icon = ⑥ 아이콘 단추의 막대·글 보기 머리 판(icons.js docIconBtn, ui-standard.css 한 곳) — 새 종류가 아니라 ⑥의 같은 부품.
+export const KIND_CLASSES = ['primary', 'secondary', 'ghost', 'danger', 'row-act', 'ds-chip', 'ds-seg-btn', 'icon-btn', 'ds-doc-icon', 'ds-pick'];
 const KIND = new RegExp(`(^|[\\s"'\`])(${KIND_CLASSES.join('|')})(?=[\\s"'\`$]|$)`);
 const COMMON = new Set(['theme-tokens.css', 'base-ui.css']);
 const BTN = /(^|[\s>+~(,:])button\b|\[role="?button"?\]|\.(primary|secondary|ghost|danger|mini|icon-btn|row-act)\b/;

@@ -6,6 +6,7 @@ import {createMemoThread} from './memo-thread.js';
 import {requestNoteDocOpen} from './basket-note-tasks.js';
 import {plainText} from './news-clipping-model.mjs';
 import {textSizeHtml, textSize} from './text-size.js';
+import {docIconBtn} from './icons.js';
 import {textScale} from './text-size-model.mjs';
 import {createAnchoredMenu, keepMenus} from './anchored-menu.js';
 import {copyText} from './copy-text.js';
@@ -187,12 +188,12 @@ export function createNowDetail({box, topics = () => [], onClose, onChanged, onS
   function trHtml(b) {
     if (cur.hand.open || cur.edit.open || b?.edited || !canTranslate(cur.item, cur.head) || !b || b.failedLoad || !b.blocks.some(x => x.t !== 'img')) return '';
     const t = cur.tr;
-    return `${t.note ? `<span class="nd-tr-note" data-nd-tr-note role="status">${esc(t.note)}</span>` : ''}<button type="button" class="ds-chip nd-tr" data-nd-translate aria-pressed="${!!t.on}"${t.busy ? ' disabled aria-busy="true"' : ''} aria-label="${t.on ? '원문으로 보기' : '한국어로 번역'}">번역</button>`;
+    return `${t.note ? `<span class="nd-tr-note" data-nd-tr-note role="status">${esc(t.note)}</span>` : ''}${docIconBtn({icon: 'translate', label: t.on ? '원문으로 보기' : '한국어로 번역', cls: 'nd-tr', attrs: `data-nd-translate aria-pressed="${!!t.on}"${t.busy ? ' disabled aria-busy="true"' : ''}`})}`;
   }
   // [복사]·⋯: 원문을 다 읽었을 때만(기다림·불러오기 실패·번역 중에는 없음).
   const canCopy = b => !!b && !b.failedLoad && !cur.tr.busy && !cur.hand.open && !cur.edit.open;
-  const copyHtml = b => (canCopy(b) ? '<button type="button" class="ds-chip nd-copy" data-nd-copy aria-label="원문 복사 — 제목·본문·주소">복사</button>' : '');
-  const moreHtmlOb = b => (canCopy(b) ? '<button type="button" class="icon-btn nd-ob-more" data-nd-ob-more aria-haspopup="true" aria-expanded="false" aria-label="원문 메뉴"><span class="more-dots" aria-hidden="true">⋯</span></button>' : '');
+  const copyHtml = b => (canCopy(b) ? docIconBtn({icon: 'copy', label: '복사', cls: 'nd-copy', attrs: 'data-nd-copy'}) : '');
+  const moreHtmlOb = b => (canCopy(b) ? docIconBtn({icon: 'more', label: '원문 메뉴', cls: 'nd-ob-more', attrs: 'data-nd-ob-more aria-haspopup="true" aria-expanded="false"'}) : '');
   // 지금 화면에 보이는 블록(번역해서 보는 중이면 한국어).
   function shownBlocks() {
     const key = itemKey(cur.item), b = viewNow(key), tv = cur.tr.on ? translations.get(key) : null;
@@ -205,7 +206,7 @@ export function createNowDetail({box, topics = () => [], onClose, onChanged, onS
     const src = tv ? '한국어 번역' : cur.head.meta?.[0] || '';
     const tr = trHtml(b);
     const mark = b?.edited && !tv ? `<span class="nd-ob-edited" data-nd-edited>${EDIT_LABEL}</span>` : '';
-    const head = `<div class="nd-ob"><b>원문 전체</b>${src ? `<span class="nd-ob-src">${esc(src)}</span>` : ''}${mark}<span class="nd-ob-r">${copyHtml(b)}${tr}${textSizeHtml()}${moreHtmlOb(b)}</span></div>`;
+    const head = `<div class="nd-ob"><b>원문 전체</b>${src ? `<span class="nd-ob-src">${esc(src)}</span>` : ''}${mark}<span class="nd-ob-r ds-doc-icons">${copyHtml(b)}${tr}${textSizeHtml()}${moreHtmlOb(b)}</span></div>`;
     let inner;
     if (cur.hand.open) inner = handHtml();
     else if (cur.edit.open) inner = editHtml();

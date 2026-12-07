@@ -1079,6 +1079,11 @@ export async function createDocEditor({host, value = null, onChange = null, labe
         return true;
       },
       contextmenu(v, event) {
+        // NOTE-사진우클릭(2026-12-07): PC 마우스로 사진(한 줄 사진·묶음 안 사진)을 오른쪽 클릭 = 브라우저 메뉴 대신 그 사진의 기능 메뉴(⠿ 메뉴와 같은 목록).
+        // 손가락(폰·터치)은 꾹 누르기 길 그대로, 링크·표 칸 안은 지금 그대로.
+        const fig = event.target.closest?.('.ed-photo');
+        if (fig && v.dom.contains(fig) && blockPart && photos && event.pointerType !== 'touch' && !touchPhone?.matches
+            && !event.target.closest?.('a,td,th,input,textarea,button') && blockPart.openPhotoMenu(fig, event.clientX, event.clientY)) { event.preventDefault(); return true; }
         const cell = event.target.closest?.('td,th');
         // NOTE-인용해서쓰기: a PC right click on chosen letters (a phone's long press keeps the phone's own menu).
         syncSelection();
@@ -1161,9 +1166,13 @@ export async function createDocEditor({host, value = null, onChange = null, labe
         } : null,
         // 블록 메뉴에 편집기가 더하는 항목(어느 항목이 어느 종류에 나오는지는 ed-block-menu-model.mjs의 표가 정한다):
         // 사진 = 자르기·정렬·원래 크기·따로 놓기/옆 사진과 나란히, 표 = 줄·칸 넣기/빼기·머리줄. 그 블록에 쓸 수 있는 것만 준다.
-        extras: (node, index) => {
+        // NOTE-사진우클릭(2026-12-07): 사진 메뉴는 '메뉴가 가리키는 사진 한 장'(target = 그 사진의 자리)에만 적용한다 — ⠿ 메뉴와 PC 우클릭이 같은 이 목록을 쓴다.
+        // 지금 선택을 따르지 않는다(다른 블록·묶음의 첫 사진이 골라져 있어도 그 사진이 바뀌지 않게). 항목은 실행하기 직전에 그 사진을 고른 뒤 같은 함수를 부른다.
+        // 글 폭 넘게 보기·보이는 위치 옮기기 같은 사진 항목이 더해질 때도 여기(와 ed-block-menu-model.mjs의 표)에 한 줄씩 더한다.
+        extras: (node, index, target) => {
           const at = () => { let pos = 0; for (let i = 0; i < index; i++) pos += view.state.doc.child(i).nodeSize; return pos; };
           // 글 폭 넘게 보기(이슈 3698): 글 폭 선을 쓰는 화면(노트·일기)의 사진·사진 묶음·표에만. 폰·폴드 접은 화면(600px 미만)은 글 폭을 안 쓰니 없다. 켜짐 표시 = on.
+          // 블록 전체에 걸리는 항목이라 가리키는 사진(target)과 무관하게 준다.
           const wide = lineWidth && wideRoom() && (node.type === N.table || node.type === N.photo_row || (node.type === N.image && !node.attrs.wrap))
             ? [{key: 'wide', text: '글 폭 넘게 보기', on: node.attrs.wide === true, run: () => toggleWide(at())}] : [];
           if (node.type === N.table) {
@@ -1176,16 +1185,16 @@ export async function createDocEditor({host, value = null, onChange = null, labe
               .map(([key, text]) => ({key, text, run: go(key)})).concat(wide);
           }
           if (node.type !== N.image && node.type !== N.photo_row) return [];
-          const c = chosenPhoto();
+          const c = typeof target === 'number' ? photoAt(view.state, target) : null;
           if (!c) return wide;
-          const out = [];
-          if (photos?.crop && c.node.attrs.src) out.push({key: 'crop', text: '자르기', run: cropPhoto});
-          if (!c.row) for (const [v, text] of [['left', '왼쪽 정렬'], ['center', '가운데 정렬'], ['right', '오른쪽 정렬']]) out.push({key: 'align-' + v, text, run: () => setAlign(v), disabled: (c.node.attrs.align || 'center') === v});
-          if (c.node.attrs.src) out.push({key: 'caption', text: c.node.attrs.alt ? '설명 수정' : '설명 추가', run: () => editCaption(c.pos)});
-          if (!c.row) for (const [v, text] of [['left', '사진 왼쪽·글 오른쪽'], ['right', '사진 오른쪽·글 왼쪽'], [null, '사진 위·글 아래']]) out.push({key: 'wrap-' + v, text, run: () => setWrap(v), disabled: (c.node.attrs.wrap || null) === v});
-          if (c.node.attrs.width) out.push({key: 'size-reset', text: '원래 크기', run: () => view.dispatch(view.state.tr.setNodeAttribute(c.pos, 'width', null))});
-          if (c.row) out.push({key: 'apart', text: '따로 놓기', run: apartPhoto});
-          else out.push({key: 'join', text: '옆 사진과 나란히', run: joinPhoto, disabled: !canJoin(view.state)});
+          const out = [], on = fn => () => { pickPhoto(c.pos); fn(); };
+          if (photos?.crop && c.node.attrs.src) out.push({key: 'crop', text: '자르기', run: on(cropPhoto)});
+          if (!c.row) for (const [v, text] of [['left', '왼쪽 정렬'], ['center', '가운데 정렬'], ['right', '오른쪽 정렬']]) out.push({key: 'align-' + v, text, run: on(() => setAlign(v)), disabled: (c.node.attrs.align || 'center') === v});
+          if (c.node.attrs.src) out.push({key: 'caption', text: c.node.attrs.alt ? '설명 수정' : '설명 추가', run: on(() => editCaption(c.pos))});
+          if (!c.row) for (const [v, text] of [['left', '사진 왼쪽·글 오른쪽'], ['right', '사진 오른쪽·글 왼쪽'], [null, '사진 위·글 아래']]) out.push({key: 'wrap-' + v, text, run: on(() => setWrap(v)), disabled: (c.node.attrs.wrap || null) === v});
+          if (c.node.attrs.width) out.push({key: 'size-reset', text: '원래 크기', run: on(() => view.dispatch(view.state.tr.setNodeAttribute(c.pos, 'width', null)))});
+          if (c.row) out.push({key: 'apart', text: '따로 놓기', run: on(apartPhoto)});
+          else out.push({key: 'join', text: '옆 사진과 나란히', run: on(joinPhoto), disabled: !canJoin(view.state, c)});
           return out.concat(wide);
         }},
       photoMove: photos ? {move: movePhoto, full: rowFull} : null,
@@ -2227,9 +2236,23 @@ export async function createDocEditor({host, value = null, onChange = null, labe
   function chosenPhoto(st = view.state) {
     const sel = st.selection;
     if (!(sel instanceof pm.NodeSelection) || sel.node.type !== N.image) return null;
-    const $p = st.doc.resolve(sel.from);
+    return photoAt(st, sel.from);
+  }
+  // The photo at pos (any photo, chosen or not): {node, pos, row}, or null.
+  function photoAt(st, pos) {
+    const node = st.doc.nodeAt(pos);
+    if (!node || node.type !== N.image) return null;
+    const $p = st.doc.resolve(pos);
     const row = $p.parent.type === N.photo_row ? {node: $p.parent, pos: $p.before()} : null;
-    return {node: sel.node, pos: sel.from, row};
+    return {node, pos, row};
+  }
+  // Chooses the photo at pos (the one the menu points at), so the photo functions below work on it.
+  function pickPhoto(pos) {
+    const st = view.state;
+    if (!photoAt(st, pos)) return;
+    const sel = st.selection;
+    if (sel instanceof pm.NodeSelection && sel.from === pos) return;
+    view.dispatch(st.tr.setSelection(pm.NodeSelection.create(st.doc, pos)));
   }
   // The photo or row right before (dir -1) or after (+1) the block at pos..end, in the same parent.
   function photoNeighbour(doc, pos, end, dir) {
@@ -2255,8 +2278,8 @@ export async function createDocEditor({host, value = null, onChange = null, labe
     return tr.insert(at, photo);
   }
   const offsetOf = (node, index) => { let off = 0; for (let i = 0; i < index && i < node.childCount; i++) off += node.child(i).nodeSize; return off; };
-  function canJoin(st) {
-    const c = chosenPhoto(st);
+  function canJoin(st, picked = null) {
+    const c = picked || chosenPhoto(st);
     if (!c || c.row) return false;
     return !!(photoNeighbour(st.doc, c.pos, c.pos + c.node.nodeSize, -1) || photoNeighbour(st.doc, c.pos, c.pos + c.node.nodeSize, 1));
   }

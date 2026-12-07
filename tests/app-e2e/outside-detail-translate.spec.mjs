@@ -83,7 +83,8 @@ for (const width of [412, 1440]) {
     await expect(d.locator('.nd-title')).toHaveText('가상 파업 물결');
     const head = d.locator('[data-nd-body] .nd-ob');
     const tr = head.locator('[data-nd-translate]');
-    await expect(tr).toHaveText('번역');
+    await expect(tr).toHaveText('');
+    await expect(tr).toHaveClass(/ds-doc-icon/); // V88-RD1: 번역도 같은 아이콘 단추(이름은 aria-label)
     await expect(tr).toHaveAttribute('aria-pressed', 'false');
     // 머리 줄 오른쪽 차례(S52-39 NEWS-원문복사선택): [복사] [번역] [−][+] ⋯.
     const kids = await head.locator('.nd-ob-r').evaluate(el => [...el.children].map(c => c.matches('[data-nd-copy]') ? 'copy' : c.matches('[data-nd-translate]') ? 'tr' : c.matches('[data-text-size-ctl]') ? 'size' : c.matches('[data-nd-ob-more]') ? 'more' : c.tagName.toLowerCase()));
