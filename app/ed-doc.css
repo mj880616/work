@@ -60,11 +60,16 @@
 .ed-doc .ed-photo-mark{font-size:var(--ds-text-meta,12px);font-weight:var(--ds-weight-medium,600)}
 .ed-doc .ed-photo-cap{max-width:100%;font-size:var(--ds-text-meta,12px);color:var(--kptu-muted);text-align:center;line-height:1.4;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;overflow:hidden;overflow-wrap:anywhere}
 .ed-input .ed-photo.ProseMirror-selectednode>.ed-photo-cap{-webkit-line-clamp:unset;line-clamp:unset}
-/* S86-11 사진 설명 입력: 고른 사진 바로 밑에 [+ 설명 추가]가 떠 보인다(사진 바로 밑에 떠서 자리를 차지하지 않아 끌기 자리가 안 바뀜, 비면 읽기 화면엔 아무것도 없음). */
-.ed-input .ed-photo-cap-add{display:none;position:absolute;left:50%;top:100%;margin-top:2px;transform:translateX(-50%);max-width:calc(100% - 12px);min-height:var(--ds-compact-height-sm);padding:0 var(--ds-chip-row-pad-x);border:1px solid var(--kptu-line,currentColor);border-radius:var(--ds-chip-radius);background:var(--kptu-surface);color:var(--kptu-muted);font-size:var(--ds-text-meta,12px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer;z-index:2}
-.ed-input .ed-photo.ProseMirror-selectednode>.ed-photo-cap-add{display:block}
-/* 사진 옆 글(wrap)은 사진 바로 밑이 글 자리라 단추를 사진 안 아래쪽에 띄워 글과 겹치지 않게 한다(S87-02). */
-.ed-input .ed-photo.ed-wrap-left>.ed-photo-cap-add,.ed-input .ed-photo.ed-wrap-right>.ed-photo-cap-add{top:auto;bottom:6px;margin-top:0}
+/* S86-11 사진 설명 입력 / UI-설명추가단추: 설명이 빈 사진 밑의 [+ 설명 추가]는 평소 투명(자리는 사진 밑에 떠 있어 레이아웃을 밀지 않고 끌기 자리도 그대로)이고,
+   사진에 마우스를 올리거나·사진을 고르거나·키보드 포커스가 갈 때만 보인다(폰 터치는 사진을 눌러 골랐을 때). display:none이 아니라 투명이라 키보드로 닿고 이름('+ 설명 추가')이 남는다.
+   마우스가 사진→단추로 갈 때 hover가 끊기지 않도록 사진과 단추 사이 틈은 투명 윗 테두리로 메운다. */
+.ed-input .ed-photo-cap-add{position:absolute;left:50%;top:100%;transform:translateX(-50%);max-width:calc(100% - 12px);min-height:var(--ds-compact-height-sm);padding:0 var(--ds-chip-row-pad-x);border:1px solid var(--kptu-line,currentColor);border-top:2px solid transparent;background-clip:padding-box;border-radius:var(--ds-chip-radius);background-color:var(--kptu-surface);color:var(--kptu-muted);font-size:var(--ds-text-meta,12px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer;z-index:2;opacity:0;pointer-events:none}
+.ed-input .ed-photo.ProseMirror-selectednode>.ed-photo-cap-add,.ed-input .ed-photo:focus-within>.ed-photo-cap-add,.ed-input .ed-photo-cap-add:focus-visible{opacity:1;pointer-events:auto}
+@media (hover:hover){.ed-input .ed-photo:hover>.ed-photo-cap-add{opacity:1;pointer-events:auto}}
+/* 사진·블록을 끄는 동안(.ed-dragging)은 단추가 마우스를 가로채 놓을 자리를 못 찾지 않게 숨긴다. */
+.ed-dragging .ed-input .ed-photo.ed-photo>.ed-photo-cap-add{opacity:0;pointer-events:none}
+/* 사진 묶음(.ed-photo-row는 overflow-x:auto라 바깥으로 삐져나온 단추가 세로 스크롤을 만든다)·사진 옆 글(wrap)은 사진 바로 밑이 글 자리라 단추를 사진 안 아래쪽에 띄워 글과 겹치지 않게 한다(S87-02). */
+.ed-input .ed-photo-row .ed-photo>.ed-photo-cap-add,.ed-input .ed-photo.ed-wrap-left>.ed-photo-cap-add,.ed-input .ed-photo.ed-wrap-right>.ed-photo-cap-add{top:auto;bottom:6px;border-top-width:1px;border-top-color:var(--kptu-line,currentColor)}
 .ed-input .ed-photo-cap-input{box-sizing:border-box;width:100%;min-height:var(--ds-compact-height-sm);padding:0 var(--ds-chip-row-pad-x);border:var(--ds-line-width,1px) solid var(--kptu-border-strong);border-radius:var(--ds-radius-control,8px);background:var(--kptu-surface);color:var(--kptu-ink);font-size:var(--ds-text-meta,12px);text-align:center}
 /* S86-11 사진 옆에 글: 한 장이 왼쪽·오른쪽에 붙고 글이 그 옆으로 흐른다(긴 글은 사진 아래로 이어짐). 폭은 칸이 정해 사진마다 같다(폰 약 38%). */
 .ed-doc .ed-photo.ed-wrap-left,.ed-doc .ed-photo.ed-wrap-right{width:38%;max-width:360px;margin-top:.2em;margin-bottom:.4em}
@@ -196,6 +201,9 @@
 .ed-suggest{display:flex;align-items:center;gap:6px;padding:0 8px;min-height:var(--kptu-touch-target,44px);border-top:var(--ds-line-width,1px) solid var(--ds-line,var(--kptu-border));font-size:var(--ds-text-meta,12px);color:var(--kptu-muted)}
 .ed-suggest [data-ed-convert]{border-color:var(--kptu-primary);color:var(--kptu-primary-ink)}
 .ed-box{flex:1 1 auto;min-height:0}
+/* UI-설명추가단추(원인): 글 칸 안에 떠 있는 손잡이·단추(사진 [+ 설명 추가]·크기 손잡이 z2, 묶음 손잡이·표 폭선 z3, 블록 손잡이 z4~5)는 z-index가 위 고정 띠(.ed-stick, z2)와 같은 쌓임에 있어
+   글을 내리면 띠(제목칸·서식 줄) 위로 겹쳐 그려졌다. 글 칸(.ed-box)을 자기 쌓임으로 가둬 안쪽 z-index가 띠 밖으로 나오지 않게 한다(손잡이마다 따로 고치지 않음). */
+.ed-box{isolation:isolate}
 .ed-input{min-height:12em;padding:16px 18px 56px;outline:none;caret-color:var(--kptu-ink);white-space:pre-wrap}
 .ed-input:focus,.ed-input:focus-visible{outline:none}
 .ed-editor[data-ed-empty] .ed-input[data-placeholder]::before{content:attr(data-placeholder);position:absolute;color:var(--kptu-faint);pointer-events:none}
@@ -327,6 +335,14 @@
 .line-w,.line-w>.ed-doc{--line-w:calc(var(--line-em,40) * 1em)}
 .line-w>.ed-doc>:not(.ed-table-wrap,.tableWrapper,.ed-photo,.ed-photo-row,.ed-stack-wrap,.ed-code,.ed-measure,.ProseMirror-gapcursor),
 .line-w.md-body>:not(table,pre,img,.md-math-block,.md-mermaid,.md-mermaid-figure,.md-image-group){max-width:var(--line-w);box-sizing:border-box}
+/* NOTE-글폭 사진(V88-L2, 사용자 결정 "사진도 맞춰"): 단독 사진·사진 한 줄 묶음·그림 묶음도 글 폭 선(--line-w)을 넘지 않는다.
+   폭을 줄이면 같이 줄고(묶음은 칸 비율 유지), 사용자가 직접 정한 더 작은 크기는 그대로. 표·코드는 지금처럼 넘을 수 있다.
+   단독 사진은 글 줄 안에 놓는다: 가운데·왼쪽 = 글 줄 왼쪽 끝, 오른쪽 = 글 줄 오른쪽 끝(창 전체의 가운데로 놓이면 글 폭 밖으로 나가므로). */
+.line-w>.ed-doc>.ed-photo:not(.ed-wrap-left):not(.ed-wrap-right),.line-w>.ed-doc>.ed-photo-row,.line-w>.ed-doc>.ed-stack-wrap,
+.line-w.md-body>:is(img,.md-image-group){max-width:min(100%,var(--line-w));box-sizing:border-box}
+.line-w>.ed-doc>.ed-photo-row>.ed-photo.ed-photo-sized{flex:0 1 auto;min-width:0}
+.line-w>.ed-doc>.ed-photo:not(.ed-wrap-left):not(.ed-wrap-right){margin-left:0;margin-right:max(0px,calc(100% - var(--line-w)))}
+.line-w>.ed-doc>.ed-photo.ed-right:not(.ed-wrap-left):not(.ed-wrap-right){margin-left:auto}
 /* 그냥 글(마크다운 아님): 글자 하나하나를 묶을 요소가 없어 오른쪽 여백으로 줄을 묶는다(원래 오른쪽 여백 --line-pr 이상). */
 .line-w:not(.md-body):not(:has(>.ed-doc)){padding-right:max(var(--line-pr,0px),calc(100% - var(--line-w) - var(--line-pl,0px)))}
 }
