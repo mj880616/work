@@ -184,9 +184,17 @@ function attrsOf(type, a) {
     if (!img.src && typeof a.wait === 'string' && WAIT_ID.test(a.wait)) img.wait = a.wait;
     // 위아래 붙임(S87-03): 묶음 안에서 몇째 줄인지. 묶음 밖 사진·옛 한 줄 묶음에는 없다(cleanChildren·묶음 정리가 맞춘다).
     if (intIn(a.row, 0, PHOTO_ROW_MAX, -1) >= 0) img.row = a.row;
+    // 글 폭 넘게 보기(NOTE-글폭 사진, 이슈 3698): 켜면 글 폭 선을 넘어 본문 칸 끝까지. 사진 옆 글(wrap)·묶음 안 사진에는 뜻이 없어 버린다(묶음은 묶음 자체가 가진다).
+    if (a.wide === true && !img.wrap) img.wide = true;
     return img;
   }
-  if (type === 'photo_row') return intIn(a.tile, PHOTO_TILE_MIN, PHOTO_TILE_MAX, 0) ? {tile:a.tile} : null;
+  if (type === 'photo_row') {
+    var pr = intIn(a.tile, PHOTO_TILE_MIN, PHOTO_TILE_MAX, 0) ? {tile:a.tile} : {};
+    if (a.wide === true) pr.wide = true;
+    return pr.tile || pr.wide ? pr : null;
+  }
+  // 표: 글 폭 넘게 보기(켜면 본문 칸 폭에 맞춤).
+  if (type === 'table') return a.wide === true ? {wide:true} : null;
   if (type === 'file') {
     var file = {src:typeof a.src === 'string' && FILE_SRC.test(a.src) ? a.src : null, name:cleanString(a.name).replace(/[\r\n\t]+/g, ' ').slice(0, LIMITS.alt)};
     if (intIn(a.size, 1, FILE_SIZE_MAX, 0)) file.size = a.size;
@@ -266,11 +274,15 @@ function tidyPhotoRow(content, attrs) {
   var lines = stackLines(content.map(function (c) { return c.attrs && typeof c.attrs.row === 'number' ? c.attrs.row : null; }));
   for (i = 0; i < content.length; i++) {
     var a = {}, src = content[i].attrs || {};
-    for (var k in src) if (k !== 'row') a[k] = src[k];
+    for (var k in src) if (k !== 'row' && k !== 'wide') a[k] = src[k];
     if (any) a.row = lines[i];
     out.push({type:'image', attrs:a});
   }
-  return {content:out, attrs:any ? attrs : null};
+  // 칸 크기(tile)는 위아래 묶음만 가진다. 글 폭 넘게 보기(wide)는 묶음 종류와 상관없이 남는다.
+  var keep = {}, has = false;
+  if (any && attrs && attrs.tile) { keep.tile = attrs.tile; has = true; }
+  if (attrs && attrs.wide) { keep.wide = true; has = true; }
+  return {content:out, attrs:has ? keep : null};
 }
 
 function cleanChildren(parentType, list, depth, budget) {

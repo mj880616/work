@@ -60,6 +60,7 @@ const noteLinks = params.has('subnote') ? {notes: () => [], self: () => '', hidd
   subnote: async () => { window.subnotes++; return {id: 'a7000000-0000-4000-8000-00000000000' + window.subnotes, title: '새 하위 노트'}; }} : null;
 window.ed = await createDocEditor({host: document.getElementById('host'), value: start ? JSON.parse(start) : null, ...(noteLinks ? {noteLinks} : {}),
   label: '본문', placeholder: '여기에 쓰세요', shortcuts: params.has('shortcuts'), photos, files, onFiles, onChange: () => { window.changes++; },
+  ...(params.has('linew') ? {lineWidth: true} : {}),
   ...(blocks ? {blocks} : {}), ...(params.has('slash') || blocks ? {slash: true} : {})});
 // A second editor in the same visit (S48-21: it starts with the [⌄] row as the first one left it).
 window.makeSecond = async () => { const host = document.createElement('div'); host.id = 'host2'; document.body.append(host); window.ed2 = await createDocEditor({host, label: '둘째'}); };
