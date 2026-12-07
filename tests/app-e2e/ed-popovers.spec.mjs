@@ -93,6 +93,7 @@ for (const [label, viewport, touch] of [['PC 1280', {width: 1280, height: 800}, 
         const bx = await rect(box);
         const covered = (x, y) => x >= p.left && x <= p.right && y >= p.top && y <= p.bottom;
         let at = {x: viewport.width - 30, y: bx.top + 150};
+        if (covered(at.x, at.y)) at = {x: 30, y: bx.top + 150}; // S87-04: 넣을 것 목록이 길어져 오른쪽을 덮으면 왼쪽 끝 글 자리로
         if (covered(at.x, at.y)) at = {x: at.x, y: Math.min(p.bottom + 12, bx.bottom - 4)};
         expect(covered(at.x, at.y), `${name} outside spot is free`).toBe(false);
         await box.click({position: {x: at.x - bx.left, y: at.y - bx.top}});

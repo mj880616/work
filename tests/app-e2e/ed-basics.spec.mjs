@@ -494,7 +494,7 @@ test.describe('PC 1280', () => {
     const more = await row.getByRole('button', {name: '더 보기', exact: true}).boundingBox(), undo = await row.getByRole('button', {name: '다시하기', exact: true}).boundingBox();
     expect(more.x).toBeGreaterThan(undo.x + 300);
     await row.getByRole('button', {name: '더 보기', exact: true}).click();
-    await expect(page.locator('.ed-pop:not([hidden])').first().getByRole('button')).toHaveText(['들여쓰기', '내어쓰기', '인용', '구분선', '지금 시각', '서식 없이 붙여넣기']);
+    await expect(page.locator('.ed-pop:not([hidden])').first().getByRole('button')).toHaveText(['들여쓰기', '내어쓰기', '인용', '구분선', '세로 구분선', '지금 시각', '서식 없이 붙여넣기']); // S87-04 [세로 구분선]
     await expect(page.locator('.ed-pop:not([hidden]) details.ed-short > summary')).toHaveText('단축키');
     await page.locator('.ed-pop:not([hidden]) details.ed-short > summary').click();
     await expect(page.locator('.ed-pop:not([hidden]) details.ed-short dt').first()).toHaveText('굵게');
@@ -555,8 +555,8 @@ test.describe('폰 390', () => {
       expect(await row.locator('button:visible').evaluateAll(l => new Set(l.map(b => Math.round(b.getBoundingClientRect().top))).size)).toBe(1);
     }
     const GROUPS = {'글자 서식 선택': ['기울임', '밑줄', '취소선', '글자색 ▾', '형광펜 ▾', '서식 삭제'],
-      '문단 서식 선택': ['정렬 왼쪽 ▾', '목록 ▾', '번호 ▾', '들여쓰기', '내어쓰기', '인용', '구분선'],
-      '넣을 것 선택': ['표 ▾', '링크', '지금 시각', '서식 없이 붙여넣기'], '기호 선택': ['※ ▾', '→ ▾', '① ▾', '「」 ▾']};
+      '문단 서식 선택': ['정렬 왼쪽 ▾', '목록 ▾', '번호 ▾', '들여쓰기', '내어쓰기', '인용'], // S87-04 구분선 둘은 [넣기 ▾]로
+      '넣을 것 선택': ['표 ▾', '링크', '구분선', '세로 구분선', '지금 시각', '서식 없이 붙여넣기'], '기호 선택': ['※ ▾', '→ ▾', '① ▾', '「」 ▾']};
     for (const [name, texts] of Object.entries(GROUPS)) {
       await row.getByRole('button', {name, exact: true}).tap();
       await expect(page.locator('.ed-pop:not([hidden])').first().getByRole('button')).toHaveText(texts);
