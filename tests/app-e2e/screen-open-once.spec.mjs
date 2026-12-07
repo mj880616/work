@@ -78,15 +78,51 @@ async function files(page, width) {
   };
 }
 
+// ---------- 일정 ----------
+// 구글 연결 상태(google-calendar status)를 늦게 준다. 연결 안 된 계정에서도 구글 칸이 저절로 열려 일정 줄이 밀리지 않는다(V89-CG1).
+async function calendar(page, width) {
+  const today = new Date().toISOString();
+  await page.setViewportSize({ width, height: 860 });
+  await installViewPrefsServer(page, null);
+  await page.route(`${SB}/**`, async route => {
+    const req = route.request(), url = new URL(req.url()), path = url.pathname;
+    const ok = data => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(data ?? null) });
+    if (path === '/auth/v1/token') return ok({ access_token: 'e2e-access', refresh_token: 'e2e-refresh', expires_in: 3600, expires_at: Math.floor(Date.now() / 1000) + 3600, user });
+    if (path === '/auth/v1/user') return ok(user);
+    if (path === '/functions/v1/google-calendar') { await wait(SLOW_MS); return ok({ connected: false, enabled: false, selected: [], calendars: [], events: [], eventColors: {} }); }
+    if (path.startsWith('/functions/v1/')) return ok({});
+    if (path.startsWith('/rest/v1/rpc/')) return ok(null);
+    if (path === '/rest/v1/app_workspace_members') return ok([{ workspace_id: workspace.id, user_id: user.id, role: 'owner', workspace, created_at: today }]);
+    if (path === '/rest/v1/app_workspaces') return ok([workspace]);
+    if (path === '/rest/v1/app_profiles') return ok([{ user_id: user.id, display_name: '관리자' }]);
+    if (path.startsWith('/rest/v1/')) return ok([]);
+    return ok({});
+  });
+  await page.goto(`${appOrigin}/app/?view=calendar`);
+  await enterLogin(page);
+  await signInWithSession(page, user.email);
+  await expect(page.locator('#appView')).toHaveClass(/kptu-ui-ready/, { timeout: 15000 });
+  return {
+    view: '#calendarView',
+    // 구글 칸·보기 줄 단추·일정 줄: 칸이 늦게 열리면 항목이 하나 끼고 일정 줄 자리가 밀린다.
+    head: '#googleCalendarPanel, #calendarView .calendar-toolbar :is(button,select), #calendarWeek',
+    open: () => page.evaluate(() => window.KPTUDeferredFeatures.openView('calendar')),
+    settled: () => expect(page.locator('#calendarView .calendar-toolbar #newEventBtn')).toBeVisible(),
+    // 일정 줄·일정 칸의 위 자리(구글 연결 상태가 오기 전·후가 같아야 한다).
+    tops: ['#calendarView .calendar-toolbar', '#calendarWeek'],
+  };
+}
+
 const SCREENS = [
   ['사업 관리', meetings, [1280, 390]],
   ['파일', files, [1280, 884]],
+  ['일정(구글 연결 상태가 늦게 옴)', calendar, [1280, 390]],
 ];
 
 // 화면을 보인 뒤 매 그림마다 머리 줄 모양(보이는 항목의 이름·순서·폭)을 적는다. 화면이 안 보이는 동안은 적지 않는다.
 // 머리 줄 선택자는 문서 전체에서 찾는다(폰은 화면 머리 줄이 앱 머리 줄로 옮겨 간다).
-function record(page, view, head) {
-  return page.evaluate(([viewSel, headSel]) => {
+function record(page, view, head, tops = []) {
+  return page.evaluate(([viewSel, headSel, topSels]) => {
     const shown = e => !!e && e.getClientRects().length > 0 && getComputedStyle(e).visibility !== 'hidden';
     const name = e => e.id || e.getAttribute('aria-label') || [...e.attributes].find(a => a.name.startsWith('data-'))?.name || e.className || e.tagName;
     const sig = () => {
@@ -94,17 +130,21 @@ function record(page, view, head) {
       if (!shown(app) || !shown(v) || v.classList.contains('hidden')) return null;
       return [...document.querySelectorAll(headSel)].filter(shown).map(e => `${name(e)}:${Math.round(e.getBoundingClientRect().width)}`).join(' | ');
     };
-    const rec = window.__screenOpenRec = { seen: [], last: performance.now(), stop: false };
+    const rec = window.__screenOpenRec = { seen: [], tops: [], last: performance.now(), stop: false };
     // 그림 차례(requestAnimationFrame) 바로 뒤 일(setTimeout 0)에서 잰다 — 그 차례의 배치 계산·ResizeObserver 맞춤까지 끝나 실제로 화면에 그려진 모양.
     // (requestAnimationFrame 안에서 바로 재면 ResizeObserver가 고치기 전, 그려지지 않는 중간 모양을 볼 수 있다.)
     const tick = () => {
       if (rec.stop) return;
       const s = sig();
       if (s !== null && rec.seen[rec.seen.length - 1] !== s) { rec.seen.push(s); rec.last = performance.now(); }
+      if (s !== null && topSels.length) {
+        const t = topSels.map(q => { const e = document.querySelector(q); return e && e.getClientRects().length ? Math.round(e.getBoundingClientRect().top * 100) / 100 : null; }).join('|');
+        if (rec.tops[rec.tops.length - 1] !== t) rec.tops.push(t);
+      }
       requestAnimationFrame(() => setTimeout(tick, 0));
     };
     requestAnimationFrame(() => setTimeout(tick, 0));
-  }, [view, head]);
+  }, [view, head, tops]);
 }
 
 for (const [label, setup, widths] of SCREENS) {
@@ -113,7 +153,7 @@ for (const [label, setup, widths] of SCREENS) {
       const errors = [];
       page.on('pageerror', e => errors.push(e.message));
       const s = await setup(page, width);
-      await record(page, s.view, s.head);
+      await record(page, s.view, s.head, s.tops);
       await s.open();
       await expect(page.locator(s.view)).toBeVisible({ timeout: 15000 });
       await s.settled();
@@ -122,6 +162,12 @@ for (const [label, setup, widths] of SCREENS) {
       const seen = await page.evaluate(() => { const r = window.__screenOpenRec; r.stop = true; return r.seen; });
       expect(seen.length, `처음 보인 모양 뒤 바뀐 모양:\n${seen.join('\n')}`).toBe(1);
       expect(seen[0]).not.toBe('');
+      // 일정: 연결 상태가 온 뒤에도 구글 칸은 닫힌 채이고 일정 줄·일정 칸 자리가 처음 그대로다.
+      if (s.tops) {
+        expect(await page.locator('#googleCalendarPanel').evaluate(el => el.hidden), '구글 칸은 저절로 열리지 않는다').toBe(true);
+        const tops = await page.evaluate(() => window.__screenOpenRec.tops);
+        expect(tops.length, `일정 줄 자리가 바뀐 기록:\n${tops.join('\n')}`).toBe(1);
+      }
       expect(errors).toEqual([]);
     });
   }
