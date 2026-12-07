@@ -170,8 +170,8 @@
 .ed-pop{position:fixed;z-index:40;display:flex;flex-direction:column;align-items:stretch;gap:2px;min-height:0;width:max-content;min-width:128px;padding:4px;overflow:auto;overscroll-behavior:contain;border:0;border-radius:var(--ds-radius-control,8px);background:var(--kptu-surface);box-shadow:var(--kptu-shadow-float)}
 .ed-pop[hidden]{display:none}
 /* V88-UI2 메뉴 A안: 목록 한 줄 = 테두리 없는 글자, 높이는 --ds-menu-row-height(PC 28·폰 44), 지금 고른 줄 = ✓ + 연한 바탕, 위험(삭제)만 경고색. */
-.ed-bar .ed-pop button{display:flex;align-items:center;gap:8px;width:100%;height:var(--ds-menu-row-height,28px);padding:0 8px;border:0;text-align:left}
-.ed-block-menu [aria-pressed="true"]::after{content:"✓";position:static;height:auto;margin-left:auto;padding-left:10px;transform:none;color:var(--kptu-primary-ink)}
+.ed-bar .ed-pop button{display:flex;align-items:center;gap:8px;width:100%;height:var(--ed-pop-row,var(--ds-menu-row-height,28px));padding:0 8px;border:0;text-align:left}
+.ed-block-menu button[aria-pressed="true"]::before{content:"✓";order:1;margin-left:auto;padding-left:10px;color:var(--kptu-primary-ink)}
 .ed-bar .ed-pop button.ed-danger{color:var(--kptu-danger)}
 .ed-bar .ed-pop button:hover,.ed-bar .ed-pop button:focus-visible{background:var(--kptu-surface-subtle)}
 .ed-bar .ed-pop button[aria-pressed="true"]{background:var(--kptu-surface-subtle);border-color:transparent;color:var(--kptu-ink)}
@@ -180,7 +180,8 @@
 .ed-pop .ed-opt-text{flex:1 1 auto}
 .ed-pop svg{flex:0 0 auto}
 /* 기호 상자: 작은 칸을 줄바꿈해 늘어놓는다 */
-.ed-sym-menu{--ds-menu-row-height:var(--ds-compact-height-sm,28px);flex-direction:row;flex-wrap:wrap;max-width:240px}
+.ed-sym-menu,.ed-link-menu{--ed-pop-row:var(--ds-compact-height-sm,28px)}
+.ed-sym-menu{flex-direction:row;flex-wrap:wrap;max-width:240px}
 .ed-bar .ed-sym-menu button{width:auto;justify-content:center;min-width:32px;padding:0 6px;font-size:15px}
 .ed-color-menu,.ed-highlight-menu{min-width:150px}
 /* 목록 ▾·번호 ▾: 고를 모양마다 두 줄 미리보기 */
@@ -196,7 +197,7 @@
 .ed-bar .ed-grid button::after{display:none}
 .ed-bar .ed-grid button.is-on{background:var(--kptu-primary-soft);border-color:var(--kptu-primary)}
 .ed-grid-size{font-size:var(--ds-text-meta,12px);color:var(--kptu-muted);min-width:3.5em}
-.ed-link-menu{--ds-menu-row-height:var(--ds-compact-height-sm,28px);flex-direction:row;align-items:center;gap:6px;padding:6px;width:min(340px,calc(100vw - 16px))}
+.ed-link-menu{flex-direction:row;align-items:center;gap:6px;padding:6px;width:min(340px,calc(100vw - 16px))}
 .ed-link-input{flex:1 1 160px;min-width:0;height:var(--ds-compact-height-sm,28px);box-sizing:border-box;padding:0 8px;border:var(--ds-line-width,1px) solid var(--kptu-border-strong);border-radius:var(--ds-radius-control,8px);background:var(--kptu-surface);color:var(--kptu-ink);font:inherit;font-size:var(--ds-compact-text,13px)}
 .ed-bar .ed-link-menu button{width:auto}
 .ed-bar [data-ed-link-ok]{border-color:var(--kptu-primary);color:var(--kptu-primary-ink)}
