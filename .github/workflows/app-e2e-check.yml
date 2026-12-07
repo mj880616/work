@@ -81,7 +81,7 @@ jobs:
             # merge_group·push·workflow_dispatch·schedule은 늘 전체.
             echo "event $EVENT_NAME: complete browser E2E"
             {
-              echo "e2e=true"; echo "full=true"; echo "shards=[$(seq -s, 1 24)]"; echo "specs=tests/app-e2e"
+              echo "e2e=true"; echo "full=true"; echo "shards=[$(seq -s, 1 16)]"; echo "specs=tests/app-e2e"
             } >> "$GITHUB_OUTPUT"
             exit 0
           fi
@@ -96,7 +96,7 @@ jobs:
               ;;
             full)
               {
-                echo "e2e=true"; echo "full=true"; echo "shards=[$(seq -s, 1 24)]"; echo "specs=tests/app-e2e"
+                echo "e2e=true"; echo "full=true"; echo "shards=[$(seq -s, 1 16)]"; echo "specs=tests/app-e2e"
               } >> "$GITHUB_OUTPUT"
               ;;
             some)
@@ -111,7 +111,7 @@ jobs:
               ;;
           esac
 
-  # 갈래 수: 전체면 24, 관련 시험만이면 시험 파일 6개당 1갈래(1~24). 갈래 안 나누기는 그대로 e2e-shard.mjs.
+  # 갈래 수: 전체면 16(동시 실행 한도 추정 20 아래 — scripts/ci/e2e-select.mjs MAX_SHARDS와 같아야 함, 시험이 맞춰 봄), 관련 시험만이면 시험 시간 기록 기준(없으면 시험 파일 6개당 1갈래, 1~16). 갈래 안 나누기는 그대로 e2e-shard.mjs.
   browser-e2e-shard:
     name: browser-e2e-shard (${{ matrix.shardIndex }}/${{ strategy.job-total }})
     needs: changes
@@ -176,6 +176,17 @@ jobs:
 
       - name: Check this shard ran exactly its planned tests
         run: node scripts/ci/e2e-shard.mjs verify /tmp/e2e-shard.json /tmp/e2e-result.json
+
+      # OPS-CI속도(V88-C1): 전체 실행이면 이 갈래의 파일별 시험 시간을 작게 줄여 실행 기록(로그) 한 줄로 남긴다.
+      # 갈래 나누기 균형용 기록(scripts/ci/e2e-timings.json)을 새로 만들 때 이 줄들을 모아 쓴다(node scripts/ci/e2e-shard.mjs merge).
+      # 시험 결과 판정에는 쓰지 않고, 파일은 올리지 않는다.
+      - name: Log this shard's test times
+        if: always() && needs.changes.outputs.full == 'true'
+        run: |
+          if [ -f /tmp/e2e-result.json ]; then
+            node scripts/ci/e2e-shard.mjs timing /tmp/e2e-result.json /tmp/e2e-timing.json
+            echo "E2E_TIMING_JSON $(cat /tmp/e2e-timing.json)"
+          fi
 
       # UI-화면정리: 세 폭 화면 사진(tests/app-e2e/ui-screen-audit.spec.mjs)을 전후 비교용으로 남긴다. 사진이 없는 shard는 건너뛴다.
       - name: Upload UI audit screenshots

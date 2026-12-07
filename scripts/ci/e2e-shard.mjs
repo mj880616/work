@@ -15,7 +15,7 @@
 //       out.json  = {specIds:[…], tests:n}, grep.txt = playwright test --grep 에 넘길 정규식(/…/ 꼴, 대소문자 구분).
 //   node scripts/ci/e2e-shard.mjs verify <out.json> <result.json>
 //       result.json = 이 갈래 실행의 json reporter 결과. 맡은 시험이 정확히 그대로(빠짐·덧붙음 없이) 돌았는지 본다.
-import {readFileSync, writeFileSync} from 'node:fs';
+import {existsSync, readFileSync, writeFileSync} from 'node:fs';
 import {fileURLToPath} from 'node:url';
 
 // Playwright json 보고서(목록·실행 모두 같은 모양)에서 spec을 모두 꺼낸다.
@@ -39,29 +39,81 @@ export function grepFor(specs) {
   return `/${specs.map(titlePattern).join('|')}/`;
 }
 
-// 파일 순서대로 시험을 하나씩, 지금까지 맡은 시험 수가 가장 적은 갈래(같으면 앞 갈래)에 준다 = 차례로 돌려 주기.
-// 이어진 시험이 서로 다른 갈래로 가므로 한 파일의 시험이 갈래마다 퍼진다. 모든 시험은 정확히 한 갈래에만 간다.
-export function partition(specs, total) {
+// 시험 시간 기록(scripts/ci/e2e-timings.json): 파일마다 {tests, seconds} = 지난 전체 실행에서 그 파일 시험 수와 걸린 시간 합.
+// 있으면 시험 하나의 무게 = 그 파일의 시험당 평균 초(기록 없는 파일은 전체 평균). 없으면 모든 시험 무게 1(옛 방식 = 개수 균형).
+export const DEFAULT_TIMINGS_PATH = 'scripts/ci/e2e-timings.json';
+export function timingWeights(timings) {
+  const files = timings?.files || {};
+  const per = new Map();
+  let tests = 0, seconds = 0;
+  for (const [file, v] of Object.entries(files)) {
+    if (!(v.tests > 0) || !(v.seconds >= 0)) continue;
+    per.set(file, v.seconds / v.tests);
+    tests += v.tests; seconds += v.seconds;
+  }
+  return {per, fallback: tests ? seconds / tests : 1, known: per.size > 0};
+}
+export function specWeight(spec, weights) {
+  if (!weights?.known) return spec.tests;
+  return (weights.per.get(spec.file) ?? weights.fallback) * spec.tests;
+}
+
+// 시험을 무게가 큰 것부터 지금까지 가장 가벼운 갈래(같으면 앞 갈래)에 준다(LPT). 무게 기록이 없으면 모든 시험 무게가 같아
+// 파일 순서대로 차례로 돌려 주기와 같은 결과다. 모든 시험은 정확히 한 갈래에만 간다. 갈래마다 따로 계산해도 같은 결과(정렬이 결정적).
+export function partition(specs, total, weights = null) {
   if (!Number.isInteger(total) || total < 1) throw new Error(`bad shard total: ${total}`);
-  const sorted = [...specs].sort((a, b) => (a.file < b.file ? -1 : a.file > b.file ? 1 : 0));
-  const shards = Array.from({length: total}, () => ({specs: [], tests: 0}));
+  const byFile = (a, b) => (a.file < b.file ? -1 : a.file > b.file ? 1 : 0);
+  const sorted = [...specs].sort(weights?.known
+    ? (a, b) => (specWeight(b, weights) - specWeight(a, weights)) || byFile(a, b) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)
+    : byFile);
+  const shards = Array.from({length: total}, () => ({specs: [], tests: 0, weight: 0}));
   for (const spec of sorted) {
+    const w = specWeight(spec, weights);
     let best = 0;
-    for (let i = 1; i < total; i++) if (shards[i].tests < shards[best].tests) best = i;
+    const key = i => (weights?.known ? shards[i].weight : shards[i].tests);
+    for (let i = 1; i < total; i++) if (key(i) < key(best)) best = i;
     shards[best].specs.push(spec);
     shards[best].tests += spec.tests;
+    shards[best].weight += w;
   }
   return shards;
 }
 
-export function plan(report, index, total) {
+// 실행 결과(json reporter)에서 파일마다 시험 수·걸린 시간(초) 합을 낸다. 실패·건너뜀 시험은 시간 기록에서 뺀다.
+export function timingsOf(result) {
+  const files = {};
+  const walk = suite => {
+    for (const spec of suite.specs || []) {
+      for (const t of spec.tests || []) {
+        const r = (t.results || []).at(-1);
+        if (!r || r.status !== 'passed') continue;
+        const f = (files[spec.file] ||= {tests: 0, seconds: 0});
+        f.tests += 1; f.seconds += r.duration / 1000;
+      }
+    }
+    for (const child of suite.suites || []) walk(child);
+  };
+  for (const suite of result.suites || []) walk(suite);
+  return files;
+}
+export function mergeTimings(list) {
+  const files = {};
+  for (const one of list) for (const [file, v] of Object.entries(one)) {
+    const f = (files[file] ||= {tests: 0, seconds: 0});
+    f.tests += v.tests; f.seconds += v.seconds;
+  }
+  for (const f of Object.values(files)) f.seconds = Math.round(f.seconds * 10) / 10;
+  return {files};
+}
+
+export function plan(report, index, total, timings = null) {
   if (report.errors?.length) throw new Error(`playwright list errors: ${report.errors.length}`);
   if (!Number.isInteger(index) || index < 1 || index > total) throw new Error(`bad shard index: ${index}/${total}`);
   const specs = collectSpecs(report);
   if (!specs.length) throw new Error('playwright list has no tests');
   const keys = specs.map(spec => spec.titles.join(' '));
   if (new Set(keys).size !== keys.length) throw new Error('같은 전체 제목의 시험이 둘 이상 있어 하나씩 고를 수 없음');
-  const shard = partition(specs, total)[index - 1];
+  const shard = partition(specs, total, timings ? timingWeights(timings) : null)[index - 1];
   return {
     shard: `${index}/${total}`,
     grep: grepFor(shard.specs),
@@ -90,7 +142,8 @@ function main(argv) {
   const [mode, ...rest] = argv;
   if (mode === 'plan') {
     const [listPath, index, total, outPath, grepPath] = rest;
-    const {grep, ...result} = plan(JSON.parse(readFileSync(listPath, 'utf8')), Number(index), Number(total));
+    const timings = existsSync(DEFAULT_TIMINGS_PATH) ? JSON.parse(readFileSync(DEFAULT_TIMINGS_PATH, 'utf8')) : null;
+    const {grep, ...result} = plan(JSON.parse(readFileSync(listPath, 'utf8')), Number(index), Number(total), timings);
     writeFileSync(outPath, JSON.stringify(result));
     writeFileSync(grepPath, grep);
     console.log(`shard ${result.shard}: 시험 ${result.tests}개`);
@@ -107,7 +160,18 @@ function main(argv) {
     console.log(`갈래 시험 확인: 맡은 시험 ${outcome.tests}개가 빠짐·덧붙음 없이 돌았음`);
     return;
   }
-  console.error('usage: e2e-shard.mjs plan <list.json> <index> <total> <out.json> <grep.txt> | verify <plan.json> <result.json>');
+  // timing: 이 갈래 실행 결과 → 파일별 시간 조각. merge: 조각들 → 시간 기록 파일(scripts/ci/e2e-timings.json 에 넣을 것).
+  if (mode === 'timing') {
+    const [resultPath, outPath] = rest;
+    writeFileSync(outPath, JSON.stringify(timingsOf(JSON.parse(readFileSync(resultPath, 'utf8')))));
+    return;
+  }
+  if (mode === 'merge') {
+    const [outPath, ...inputs] = rest;
+    writeFileSync(outPath, JSON.stringify(mergeTimings(inputs.map(f => JSON.parse(readFileSync(f, 'utf8')))), null, 0) + '\n');
+    return;
+  }
+  console.error('usage: e2e-shard.mjs plan <list.json> <index> <total> <out.json> <grep.txt> | verify <plan.json> <result.json> | timing <result.json> <out.json> | merge <out.json> <in.json…>');
   process.exit(2);
 }
 

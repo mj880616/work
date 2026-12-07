@@ -155,20 +155,20 @@ test('table: insert, type in cells, add and remove rows and columns, head row', 
   await expect(box.locator('table tr')).toHaveCount(2);
   const tools = page.locator('.ed-table-tools');
   await expect(tools).toBeVisible();
-  await expect(tools.getByRole('button')).toHaveText(['위에 줄', '아래에 줄', '왼쪽에 칸', '오른쪽에 칸', '줄 삭제', '칸 삭제', '칸 합치기', '칸 나누기', '머리줄', '글자에 맞추기', '표 선택', '표 삭제', '열 넓게', '열 좁게', '열 고르게']);
+  await expect(tools.getByRole('button')).toHaveText(['위에 행', '아래에 행', '왼쪽에 열', '오른쪽에 열', '행 삭제', '열 삭제', '칸 합치기', '칸 나누기', '머리줄', '글자에 맞추기', '표 선택', '표 삭제', '열 넓게', '열 좁게', '열 고르게']);
   await page.keyboard.type('가');
   await page.keyboard.press('Tab');
   await page.keyboard.type('나');
   expect(await page.evaluate(() => window.plain())).toBe('가 | 나\n |');
-  await tools.getByRole('button', {name: '오른쪽에 칸 넣기'}).click();
+  await tools.getByRole('button', {name: '오른쪽에 열 넣기'}).click();
   await expect(box.locator('table tr').first().locator('th,td')).toHaveCount(3);
-  await tools.getByRole('button', {name: '아래에 줄 넣기'}).click();
+  await tools.getByRole('button', {name: '아래에 행 넣기'}).click();
   await expect(box.locator('table tr')).toHaveCount(3);
   // 줄 삭제 removes the row the cursor is in (the first row here).
-  await tools.getByRole('button', {name: '줄 삭제', exact: true}).click();
+  await tools.getByRole('button', {name: '행 삭제', exact: true}).click();
   await expect(box.locator('table tr')).toHaveCount(2);
   await expect(box.locator('table')).not.toContainText('가');
-  await tools.getByRole('button', {name: '칸 삭제', exact: true}).click();
+  await tools.getByRole('button', {name: '열 삭제', exact: true}).click();
   await expect(box.locator('table tr').first().locator('th,td')).toHaveCount(2);
   // The head row went with the deleted first row: 머리줄 makes the (new) first row the head row, and again turns it off.
   await expect(box.locator('table th')).toHaveCount(0);
