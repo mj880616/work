@@ -500,7 +500,14 @@ export function mountNoteBoard(box, {esc, cardText, onMenu = () => {}, onCardLab
     // BOARD-칸한종류: 뿌리·가지·만드는 길과 관계없이 같은 모양 표시(lookAttrs 한 곳 — 노트 카드도 같음).
     return `<div class="nb-text${t.pending ? ' nb-pending' : ''}${poly ? ' nb-poly' : ''}" data-nb-text="${esc(t.id)}"${lookAttrs(t)} data-kind="${t.kind}"${tone}${t.pinned ? ' data-pinned' : ''}${t.h ? ' data-h' : ''}${fold ? ' data-fold' : ''}${deep ? ' data-deep' : ` data-far-label="${esc([...label].slice(0, 40).join(''))}"`}${farHide.has(t.id) ? ' data-far-hide' : ''} style="${style}">${art}<div class="nb-tx" tabindex="0" role="button" aria-roledescription="${name}" aria-label="${esc(label)}"${info.kids ? ` aria-expanded="${!t.collapsed}"` : ''}>${esc(t.body)}</div>${light ? '' : fold}${opts.pickActive || light ? '' : SIDES.map(s => `<span class="nb-h nb-h-${s}" data-nb-handle="${s}" aria-hidden="true"></span>`).join('') + resizeHtml()}</div>`;
   };
-  function measureText(id) { const el = textEls.get(id); if (el && !el._nbLight) textSize.set(id, {w:el.offsetWidth || 80, h:el.offsetHeight || 26, html:htmlOf.get(id)}); }
+  // 판이 안 보이는 동안(display:none 등, 크기 0) 잰 값은 가짜(0 → 80×26)다 — 기억해 두면 보인 뒤에도 가지가 뿌리 위에 겹쳐 앉는다.
+  // 그래서 안 보일 때는 재지 않고 표시만 해 두었다가, 판이 보이는 순간(ResizeObserver) 한 번에 다시 재어 최종 배치로 그린다.
+  let sizeStale = false;
+  function measureText(id) {
+    const el = textEls.get(id); if (!el || el._nbLight) return;
+    if (!el.offsetWidth) { sizeStale = true; return; }
+    textSize.set(id, {w:el.offsetWidth, h:el.offsetHeight || 26, html:htmlOf.get(id)});
+  }
   // 자리만 다시(글을 고치는 중 폭이 바뀔 때·끌기가 끝난 뒤): 크기 재기 → 배치 → 자리·가지 선·연결선·막대.
   // 크기를 바꾸는 중인 뿌리·손으로 둔 가지는 반대편 변이 그대로 있게 그 잠깐 자리(왼쪽·위 손잡이)로 배치한다.
   const livePos = id => (rz?.kind === 'text' && rz.id === id && rz.now && rz.ownPlace ? {x:rz.now.x, y:rz.now.y} : null);
@@ -597,7 +604,7 @@ export function mountNoteBoard(box, {esc, cardText, onMenu = () => {}, onCardLab
       m.className = 'nb-measure'; m.setAttribute('aria-hidden', 'true');
       m.innerHTML = fresh.map(([id]) => nodeHtml(nodeOf.get(id), true)).join('');
       textsBox.append(m);
-      [...m.children].forEach((el, i) => { const [id, html] = fresh[i]; textSize.set(id, {w:el.offsetWidth || 80, h:el.offsetHeight || 26, html}); });
+      [...m.children].forEach((el, i) => { const [id, html] = fresh[i]; if (!el.offsetWidth) { sizeStale = true; return; } textSize.set(id, {w:el.offsetWidth, h:el.offsetHeight || 26, html}); });
       m.remove();
     }
     if (focusRoot && !tree.byId.has(focusRoot)) focusRoot = null; // 보던 가지가 지워짐 → 전체 보기
@@ -2188,7 +2195,7 @@ export function mountNoteBoard(box, {esc, cardText, onMenu = () => {}, onCardLab
   });
   // 두 번째 손가락이 판 밖에서 닿아도(공용 지킴이) 카드 끌기·선 긋기를 끈다(판 안 두 손가락은 위 확대·축소).
   onMultiTouch(() => { cancelDrag(); cancelWire(); cancelTextDrag(); cancelBend(); cancelResize(); });
-  if (typeof ResizeObserver === 'function') new ResizeObserver(() => { if (needFit && scroll.clientWidth && scroll.clientHeight) fitBoard(); else queue(true); }).observe(scroll);
+  if (typeof ResizeObserver === 'function') new ResizeObserver(() => { if (sizeStale && scroll.clientWidth && scroll.clientHeight) { sizeStale = false; renderTexts(); } if (needFit && scroll.clientWidth && scroll.clientHeight) fitBoard(); else queue(true); }).observe(scroll);
 
   // Space를 누른 채 끌기 = 판 이동(PC). 글자 칸 안에서는 그대로 글자.
   const typing = t => !!t?.closest?.('input,textarea,select,[contenteditable]');

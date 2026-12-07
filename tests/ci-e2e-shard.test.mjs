@@ -72,3 +72,64 @@ test('verify: 빠진 시험·덧붙은 시험·시험 수 차이를 잡는다', 
   const extra = verify(p, run([...p.specIds, 'other']));
   assert.match(extra.problems.join(), /맡지 않은 spec 1개/);
 });
+
+// OPS-CI속도(V88-C1): 시험 시간 기록으로 갈래를 고르게 나눠도, 모든 시험이 정확히 한 갈래에만 들어가고 빠지는 시험이 없어야 한다.
+import {timingWeights, timingsOf, mergeTimings} from '../scripts/ci/e2e-shard.mjs';
+
+const timings = {files: {'tests/app-e2e/heavy.spec.mjs': {tests: 11, seconds: 110}, 'tests/app-e2e/a.spec.mjs': {tests: 2, seconds: 2}}};
+
+test('시간 기준 partition: 모든 시험이 정확히 한 갈래에, 무거운 시험이 한 갈래에 몰리지 않음', () => {
+  const specs = collectSpecs(report);
+  const weights = timingWeights(timings);
+  for (const total of [1, 2, 3, 5, 14, 16, 30]) {
+    const shards = partition(specs, total, weights);
+    const ids = shards.flatMap(s => s.specs.map(x => x.id));
+    assert.equal(ids.length, specs.length, `${total}: 시험 수`);
+    assert.equal(new Set(ids).size, specs.length, `${total}: 겹침 없음`);
+    assert.deepEqual([...ids].sort(), specs.map(s => s.id).sort(), `${total}: 빠짐 없음`);
+    assert.equal(shards.reduce((n, s) => n + s.tests, 0), specs.reduce((n, s) => n + s.tests, 0));
+  }
+  // heavy 시험 11개(각 10초) vs 가벼운 3개: 2갈래면 무게 차이가 시험 하나 무게(10초) 이하
+  const two = partition(specs, 2, weights);
+  assert.ok(Math.abs(two[0].weight - two[1].weight) <= 10, `${two[0].weight} vs ${two[1].weight}`);
+});
+
+test('시간 기준 partition: 갈래마다 따로 계산해도 같은 결과(결정적)', () => {
+  const specs = collectSpecs(report), weights = timingWeights(timings);
+  const a = partition(specs, 4, weights), b = partition([...specs].reverse(), 4, weights);
+  assert.deepEqual(a.map(s => s.specs.map(x => x.id).sort()), b.map(s => s.specs.map(x => x.id).sort()));
+});
+
+test('plan에 시간 기록을 넘겨도 갈래 계획을 모두 모으면 목록 전체와 같다 / 기록에 없는 파일은 전체 평균 무게', () => {
+  const total = 5, ids = [];
+  for (let i = 1; i <= total; i++) ids.push(...plan(report, i, total, timings).specIds);
+  assert.deepEqual(ids.sort(), collectSpecs(report).map(s => s.id).sort());
+  const w = timingWeights(timings);
+  assert.ok(w.fallback > 0 && w.known);
+  assert.equal(timingWeights({files: {}}).known, false);
+});
+
+test('timingsOf·mergeTimings: 통과한 시험만 파일별로 모은다', () => {
+  const result = {suites: [{title: 'f', specs: [
+    {file: 'f.spec.mjs', title: 'ok', tests: [{results: [{status: 'passed', duration: 2000}]}]},
+    {file: 'f.spec.mjs', title: 'bad', tests: [{results: [{status: 'failed', duration: 9000}]}]},
+  ]}]};
+  const one = timingsOf(result);
+  assert.deepEqual(one, {'f.spec.mjs': {tests: 1, seconds: 2}});
+  assert.deepEqual(mergeTimings([one, one]), {files: {'f.spec.mjs': {tests: 2, seconds: 4}}});
+});
+
+test('시간 기록 파일(scripts/ci/e2e-timings.json): 모양이 맞고 시험 파일을 가리킨다', async () => {
+  const {readFileSync, existsSync} = await import('node:fs');
+  const data = JSON.parse(readFileSync('scripts/ci/e2e-timings.json', 'utf8'));
+  const entries = Object.entries(data.files);
+  assert.ok(entries.length > 100);
+  for (const [file, v] of entries) {
+    assert.match(file, /^tests\/app-e2e\/.+\.spec\.mjs$/);
+    assert.ok(Number.isInteger(v.tests) && v.tests > 0 && v.seconds >= 0, file);
+  }
+  // 기록에 있는 파일 대부분은 아직 있어야 한다(옛 기록이 너무 낡았으면 새로 만든다).
+  const alive = entries.filter(([file]) => existsSync(file)).length;
+  assert.ok(alive / entries.length > 0.9, `살아 있는 파일 ${alive}/${entries.length}`);
+  assert.equal(timingWeights(data).known, true);
+});

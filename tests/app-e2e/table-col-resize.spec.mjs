@@ -34,10 +34,10 @@ test('폴드 884: 큰 파일 표 이름 칸을 끌어 넓히면 이름이 다 �
   addLong(server);
   await openBig(page, 884);
   const stored = () => prefs.value?.col_widths?.files ?? null;
-  // ① 금은 늘 보이는 가는 선(2px), 잡는 범위는 손가락 크기(24px 이상).
+  // ① 금은 가는 선(평소 1px), 잡는 범위는 손가락 크기(24px 이상).
   const grip = head(page).locator('[data-col-grip="name"]');
   const look = await grip.evaluate(el => ({ w: el.getBoundingClientRect().width, line: getComputedStyle(el, '::before').width, bg: getComputedStyle(el, '::before').backgroundColor }));
-  expect(look.w).toBeGreaterThanOrEqual(24); expect(look.line).toBe('2px'); expect(look.bg).not.toBe('rgba(0, 0, 0, 0)');
+  expect(look.w).toBeGreaterThanOrEqual(24); expect(look.line).toBe('1px'); expect(look.bg).not.toBe('rgba(0, 0, 0, 0)');
   const longRow = root(page).locator('[data-fx-list] .fx-row', { hasText: LONG });
   const cut = () => longRow.locator('.fx-name').evaluate(el => el.scrollWidth - el.clientWidth);
   expect(await cut()).toBeGreaterThan(0); // 처음엔 잘림('…')

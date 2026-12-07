@@ -16,7 +16,7 @@ const SB = 'https://xmlkxfjeagycwttklxjw.supabase.co';
 const BID = 'bsize001';
 const MAP = ['parent_id', 'ord', 'side', 'kind', 'color', 'shape', 'font', 'w', 'collapsed', 'h', 'pinned'];
 const DEF = { parent_id: null, ord: 0, side: null, kind: 'topic', color: null, shape: 'round', font: 2, w: null, collapsed: false, h: null, pinned: false };
-async function fixture(page, width, { frameless = false, seed = [] } = {}) {
+async function fixture(page, width, { frameless = false, seed = [], hiddenOpen = false } = {}) {
   await page.setViewportSize({ width, height: 860 });
   const errors = [], linkCalls = [], linkRows = [], textCalls = [], textRows = seed.map(t => ({ ...DEF, ...t }));
   page.on('pageerror', e => errors.push(e.message));
@@ -61,13 +61,14 @@ async function fixture(page, width, { frameless = false, seed = [] } = {}) {
     }
     return r.fulfill({ status: 500, json: {} });
   });
-  await openBoard(page);
+  await openBoard(page, hiddenOpen);
   return { errors, linkCalls, linkRows, textCalls, textRows, noteRows: rows };
 }
-async function openBoard(page) {
+async function openBoard(page, hiddenOpen = false) {
   await page.evaluate(() => window.KPTURouter.go('basket'));
   await chooseBasketKind(page, 'note');
   await page.locator('.nv-switch [data-note-view="board"]').click();
+  if (hiddenOpen) return; // 판을 숨겨 둔 채 여는 시험: 카드는 보여야 붙는다
   await expect(page.locator('[data-note-board] [data-nb-card]')).toHaveCount(1);
 }
 const node = (page, text) => page.locator('[data-nb-texts] [data-nb-text]').filter({ has: page.locator('.nb-tx', { hasText: new RegExp(`^${text}$`) }) });
@@ -159,6 +160,19 @@ test('PC: 고른 상자 손잡이 8개 — 모서리·변·왼쪽 위(반대편 
   await expect.poll(() => lastPatch(textCalls)).toEqual({ w: null, h: null });
   await expect(node(page, '가운데 주제')).not.toHaveAttribute('style', /width|min-height/);
   expect(await noOverflow(page)).toBe(true);
+  expect(errors).toEqual([]);
+});
+
+// V88-T1: 판이 아직 안 보이는 동안(크기 0) 글 상자를 그리고 재면 뿌리가 80×26으로 기억돼, 보인 뒤에도 가지가 넓은 뿌리 위에 겹쳐 앉았다(새로고침 뒤 간헐 실패의 원인).
+// 보이기 전에 데이터가 먼저 와도(여기서는 판을 display:none으로 두고 연다) 보이는 순간 한 번에 최종 배치로 그려져야 한다.
+test('PC: 판이 보이기 전에 글 상자가 먼저 그려져도 보이면 가지가 넓은 뿌리와 겹치지 않는다 (1280)', async ({ page }) => {
+  await page.addInitScript(() => { const sh = new CSSStyleSheet(); sh.replaceSync('[data-note-board]{display:none !important}'); window.__v88Hide = sh; document.adoptedStyleSheets = [...document.adoptedStyleSheets, sh]; });
+  const { errors } = await fixture(page, 1280, { hiddenOpen: true, seed: [{ id: 'r', board_id: BID, body: '가운데 주제', x: 160, y: 380, font: 3, w: 320, h: 90 }, { id: 'g1', board_id: BID, body: '가지 하나', parent_id: 'r', ord: 0, side: 1 }] });
+  await expect(page.locator('[data-note-board]')).toHaveAttribute('data-nb-texts', '2');
+  await page.evaluate(() => { document.adoptedStyleSheets = document.adoptedStyleSheets.filter(x => x !== window.__v88Hide); });
+  const root = node(page, '가운데 주제'), g1 = node(page, '가지 하나');
+  await expect(root).toBeVisible(); await expect(g1).toBeVisible();
+  await expect.poll(async () => { const r = await box(root), g = await box(g1); return g.x >= r.x + r.width; }).toBe(true);
   expect(errors).toEqual([]);
 });
 

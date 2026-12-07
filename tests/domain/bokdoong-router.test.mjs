@@ -1571,3 +1571,76 @@ test('the card photo route answers on work only and takes no other method', asyn
   const desk = await shareRequest(`https://desk.bokdoong.com/work/share/preview-image?t=${SHARE_TOKEN}`);
   assert.notEqual(desk.response.status, 200); assert.equal(desk.reads.length, 0);
 });
+
+// BLOG-미리보기 (#3717): a link-preview bot on bokdoong.com/post/<key> gets og tags for that one post; people and hidden posts get the page unchanged.
+const BLOG_KEY = 'abcdef0123';
+const BLOG_PAGE_HTML = '<!doctype html><html><head><title>블로그</title></head><body></body></html>';
+async function blogPreviewRequest(path, { ua = TELEGRAM, read = () => Response.json({ ok: true, page: { title: '가짜 <글> "제목"', description: '첫 문장입니다.', image: true } }), method = 'GET' } = {}) {
+  const reads = [], pages = [];
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async (input, init) => {
+    const req = input instanceof Request ? input : new Request(input, init);
+    if (req.url.startsWith('https://xmlkxfjeagycwttklxjw.supabase.co/')) { reads.push(JSON.parse(await req.text())); return read(req); }
+    pages.push(req.url);
+    return new Response(BLOG_PAGE_HTML, { headers: { 'Content-Type': 'text/html; charset=utf-8', 'Content-Length': String(Buffer.byteLength(BLOG_PAGE_HTML)) } });
+  };
+  try {
+    const response = await router.fetch(new Request(`https://bokdoong.com${path}`, { method, headers: { 'User-Agent': ua } }));
+    return { response, text: await response.text(), reads, pages };
+  } finally { globalThis.fetch = originalFetch; }
+}
+test('blog preview: a bot on /post/<key> gets title, description and first photo address, escaped; the lookup is a POST body', async () => {
+  for (const ua of [TELEGRAM, 'kakaotalk-scrap/1.0']) {
+    const { response, text, reads, pages } = await blogPreviewRequest(`/post/${BLOG_KEY}`, { ua });
+    assert.equal(response.status, 200);
+    assert.ok(text.includes('<meta property="og:title" content="가짜 &lt;글&gt; &quot;제목&quot;">'));
+    assert.ok(text.includes('<title>가짜 &lt;글&gt; &quot;제목&quot;</title>'));
+    assert.ok(text.includes('<meta property="og:description" content="첫 문장입니다.">'));
+    assert.ok(text.includes(`<meta property="og:image" content="https://bokdoong.com/post/${BLOG_KEY}/preview-image">`));
+    assert.ok(text.includes('summary_large_image'));
+    assert.deepEqual(reads, [{ blog: 'post', post: BLOG_KEY, preview: true }]);
+    assert.deepEqual(pages, ['https://mj880616.github.io/work/blog/index.html']);
+    assert.equal(response.headers.get('Cache-Control'), 'no-store');
+    assert.match(response.headers.get('X-Robots-Tag'), /noindex/);
+    assert.equal(response.headers.get('Content-Length'), null);
+  }
+});
+test('blog preview: without a photo the card is a plain summary; people and non-post addresses never ask the server', async () => {
+  const noPhoto = await blogPreviewRequest(`/post/${BLOG_KEY}`, { read: () => Response.json({ ok: true, page: { title: '제목만' } }) });
+  assert.ok(!noPhoto.text.includes('og:image'));
+  assert.ok(noPhoto.text.includes('content="summary"'));
+  for (const [path, ua] of [[`/post/${BLOG_KEY}`, BROWSER], ['/', TELEGRAM], ['/board/0123456789', TELEGRAM], [`/post/${BLOG_KEY}?x=1`, TELEGRAM]]) {
+    const { text, reads } = await blogPreviewRequest(path, { ua });
+    assert.equal(reads.length, 0, path);
+    assert.equal(text, BLOG_PAGE_HTML, path);
+  }
+  const head = await blogPreviewRequest(`/post/${BLOG_KEY}`, { method: 'HEAD' });
+  assert.equal(head.reads.length, 0);
+});
+test('blog preview: unknown, hidden or failing lookups give the page unchanged (a card never tells whether a post exists)', async () => {
+  for (const read of [() => Response.json({ error: 'not_found' }, { status: 404 }), () => Response.json({ error: 'unavailable' }, { status: 503 }),
+    () => Response.json({ ok: true, page: { title: ' ' } }), () => { throw new TypeError('down'); }]) {
+    const { response, text } = await blogPreviewRequest(`/post/${BLOG_KEY}`, { read });
+    assert.equal(response.status, 200);
+    assert.equal(text, BLOG_PAGE_HTML);
+  }
+});
+test('blog preview image: /post/<key>/preview-image relays the first photo bytes, else the same 404', async () => {
+  const PNG = new Uint8Array([137, 80, 78, 71, 1, 2, 3]);
+  const ok = await (async () => {
+    const reads = [], originalFetch = globalThis.fetch;
+    globalThis.fetch = async (input, init) => { const req = new Request(input, init); reads.push(JSON.parse(await req.text())); return new Response(PNG, { headers: { 'Content-Type': 'image/png' } }); };
+    try { const r = await router.fetch(new Request(`https://bokdoong.com/post/${BLOG_KEY}/preview-image`, { headers: { 'User-Agent': TELEGRAM } })); return { r, reads, bytes: new Uint8Array(await r.arrayBuffer()) }; }
+    finally { globalThis.fetch = originalFetch; }
+  })();
+  assert.equal(ok.r.status, 200);
+  assert.equal(ok.r.headers.get('Content-Type'), 'image/png');
+  assert.deepEqual([...ok.bytes], [...PNG]);
+  assert.deepEqual(ok.reads, [{ blog: 'post', post: BLOG_KEY, image: true }]);
+  for (const path of ['/post/ABCDEF0123/preview-image', `/post/${BLOG_KEY}/preview-image?x=1`]) {
+    const { response } = await request(`https://bokdoong.com${path}`, { upstream: BLOG_HTML() });
+    assert.notEqual(response.status, 200, path);
+  }
+  const miss = await request(`https://bokdoong.com/post/${BLOG_KEY}/preview-image`, { upstream: Response.json({ error: 'not_found' }, { status: 404 }) });
+  assert.equal(miss.response.status, 404);
+});

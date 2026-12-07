@@ -95,11 +95,18 @@ export function blogRoute(host, path) {
   return null;
 }
 
-async function blogResponse(request, route, incoming) {
+// BLOG-미리보기: a post address (/post/<key>) asked by a link-preview bot (Telegram, KakaoTalk, …) gets the same static page
+// with og tags for that one post (title, first words, first photo) from share-page-read {blog:'post', post, preview:true}.
+// The server applies the same "visible post" check as the blog page, so a hidden/taken-down/unknown post gets the page unchanged.
+const BLOG_POST_ONLY = /^\/post\/([0-9a-f]{10})$/;
+const BLOG_IMAGE_ONLY = /^\/post\/([0-9a-f]{10})\/preview-image$/;
+
+async function blogResponse(request, route, incoming, previewKey = null) {
   // The page is one static file: no ?query reaches Pages for it. Its scripts and styles keep their ?v= (content hash).
   const originUrl = new URL(route.upstream, PAGES_ORIGIN);
   if (!route.page || route.upstream !== BLOG_PAGE) originUrl.search = incoming.search;
-  const upstream = await fetch(new Request(originUrl, { method: request.method, headers: { Accept: request.headers.get('Accept') || '*/*' }, redirect: 'manual', cache: 'no-store' }));
+  const pending = fetch(new Request(originUrl, { method: request.method, headers: { Accept: request.headers.get('Accept') || '*/*' }, redirect: 'manual', cache: 'no-store' }));
+  const [upstream, info] = await Promise.all([pending, previewKey ? shareInfo({ blog: 'post', post: previewKey }) : null]);
   const headers = new Headers(upstream.headers);
   headers.set('Cache-Control', route.page ? 'no-store' : 'no-cache, must-revalidate');
   headers.delete('Set-Cookie');
@@ -108,6 +115,11 @@ async function blogResponse(request, route, incoming) {
   if (route.page) {
     // The address (/board/<key>) is not a file: a missing page file is 404, never a redirect to the app.
     headers.set('Content-Type', 'text/html; charset=utf-8');
+  }
+  if (info && upstream.status === 200) {
+    const html = await upstream.text();
+    for (const name of ['Content-Length', 'Content-Encoding', 'ETag', 'Last-Modified']) headers.delete(name);
+    return new Response(withBlogPreview(html, info, previewKey), { status: 200, headers });
   }
   return new Response(request.method === 'HEAD' ? null : upstream.body, { status: upstream.status === 200 ? 200 : 404, headers });
 }
@@ -529,6 +541,39 @@ async function sharePreview(upstreamRequest, ask) {
   return new Response(info ? withSharePreview(html, info, ask) : html, { status: 200, headers });
 }
 
+// info = {title, description?, image?}. The blog page has no card tags of its own, so they are added (HTML-escaped).
+export function withBlogPreview(html, info, key) {
+  const safe = escapeHtml(info.title);
+  const page = `https://${WEB2_HOST}/post/${key}`;
+  const tags = [
+    '<meta property="og:type" content="article">', '<meta property="og:locale" content="ko_KR">',
+    `<meta property="og:title" content="${safe}">`, `<meta name="twitter:title" content="${safe}">`,
+    `<meta property="og:url" content="${page}">`
+  ];
+  if (info.description) {
+    const d = escapeHtml(info.description);
+    tags.push(`<meta name="description" content="${d}">`, `<meta property="og:description" content="${d}">`, `<meta name="twitter:description" content="${d}">`);
+  }
+  if (info.image) {
+    const src = escapeHtml(`${page}/preview-image`);
+    tags.push('<meta name="twitter:card" content="summary_large_image">', `<meta property="og:image" content="${src}">`,
+      `<meta name="twitter:image" content="${src}">`, `<meta property="og:image:alt" content="${safe}">`);
+  } else tags.push('<meta name="twitter:card" content="summary">');
+  return html
+    .replace(/<title>[^<]*<\/title>/, () => `<title>${safe}</title>`)
+    .replace('</head>', () => tags.join('\n') + '\n</head>');
+}
+
+// bokdoong.com/post/<key>/preview-image: the card's photo for one blog post. Same 404 for every "no".
+async function blogPreviewImage(request, key) {
+  const image = request.method === 'GET' || request.method === 'HEAD' ? await shareImage({ blog: 'post', post: key }) : null;
+  if (!image) return SHARE_IMAGE_NOT_FOUND();
+  return new Response(request.method === 'HEAD' ? null : image.bytes, { status: 200, headers: {
+    'Content-Type': image.type, 'Content-Length': String(image.bytes.byteLength),
+    'Cache-Control': 'public, max-age=300', 'X-Robots-Tag': 'noindex, nofollow, noarchive',
+    'Referrer-Policy': 'no-referrer', 'X-Content-Type-Options': 'nosniff' } });
+}
+
 export function resetManifestMemo() {
   manifestMemo = null;
 }
@@ -562,8 +607,11 @@ export default {
       return new Response(null, { status: 302, headers: {
         Location: movedTarget(incoming, { keepHandoff: true }), 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer' } });
     }
+    const blogImage = host === WEB2_HOST && !incoming.search ? BLOG_IMAGE_ONLY.exec(incoming.pathname) : null;
+    if (blogImage) return blogPreviewImage(request, blogImage[1]);
     const blog = blogRoute(host, incoming.pathname);
-    if (blog && !(incoming.pathname === '/' && incoming.search)) return blogResponse(request, blog, incoming);
+    const blogBot = blog && request.method === 'GET' && !incoming.search && previewBot(request) ? BLOG_POST_ONLY.exec(incoming.pathname) : null;
+    if (blog && !(incoming.pathname === '/' && incoming.search)) return blogResponse(request, blog, incoming, blogBot ? blogBot[1] : null);
     if (movedNotice(host, incoming.pathname)) return movedNoticeResponse(incoming, host, request.method);
     if (movesToWeb2(host, incoming.pathname)) return web2Redirect(incoming, host);
     if (incoming.pathname === '/' && SERVICES[host]) {
