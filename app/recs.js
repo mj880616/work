@@ -33,7 +33,7 @@ function install() {
 <div class="rc-bar" role="group" aria-label="추천 묶음">
 <label class="a11y-only" for="rcDay">날짜</label><select id="rcDay" class="rc-select" data-rc-day></select>
 <span class="rc-count" data-rc-count role="status" aria-live="polite"></span>
-<button type="button" class="fb-open" data-fb-open aria-haspopup="dialog" aria-expanded="false">의견<span class="fb-n" data-fb-n></span></button>
+<button type="button" class="row-act fb-open" data-fb-open aria-haspopup="dialog" aria-expanded="false">의견<span class="fb-n" data-fb-n></span></button>
 <label class="a11y-only" for="rcSize">하루 개수</label><select id="rcSize" class="rc-select rc-size" data-rc-size>${REC_SIZES.map(n => `<option value="${n}">하루 ${n}개</option>`).join('')}</select>
 </div>
 <div class="rc-split"><div class="rc-col">

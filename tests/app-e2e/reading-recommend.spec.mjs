@@ -258,7 +258,7 @@ test('추천 ④ AI 갱신: 서버가 실패해도 묶음·키워드 칸은 그�
 
 
 // 이 시험이 지키는 의견 칸 파일: feedback-panel.js(그리기 주인)·feedback-panel-model.mjs·feedback-data.js(서버 읽고 쓰기)·feedback-panel.css.
-// ── V89-RC4 ⑤~⑦ 의견 칸(설계 11절, 승인 시안 4·5·6번): 머리 줄 '의견 n', PC 옆 칸 / 폰 아래 판, 남기기·덧붙이기·끄기·지우기(5초 되돌리기). 저장은 서버만.
+// ── V89-RC4 ⑤~⑦ 의견 칸(설계 11절, 승인 시안 4·5·6번): 머리 줄 '의견 n', PC 옆 칸 / 폰 아래 판, 남기기·덧붙이기·끄기·삭제(5초 되돌리기). 저장은 서버만.
 const NOTE = (n, body, extra = {}) => ({ id: uid(4000 + n), place: 'read', kind: 'note', parent_id: null, body, active: true, applied: null, created_at: `2026-10-0${n}T00:00:00Z`, ...extra });
 const SEED = [NOTE(1, '가상 의견 하나'), NOTE(2, '가상 의견 둘', { applied: '노동 +' }), NOTE(3, '꺼 둔 가상 의견', { active: false }), NOTE(4, '가상 답글', { parent_id: uid(4001) })];
 const open = page => page.locator('#recsRoot [data-fb-open]');
@@ -355,7 +355,7 @@ test('의견: 지우면 바로 사라지고 5초 안 [되돌리기]로 살아나
   await expect(aside(page).locator('.fb-note')).toHaveCount(3);
   const del = id => aside(page).locator(`[data-fb-note="${id}"] > .fb-menu`);
   await del(uid(4001)).locator('summary').click();
-  await del(uid(4001)).getByRole('button', { name: '지우기' }).click();
+  await del(uid(4001)).getByRole('button', { name: '삭제' }).click();
   await expect(aside(page).locator('.fb-note')).toHaveCount(2);
   expect(f.store.notes.length).toBe(4); // 아직 서버에서 지우지 않았다
   await page.getByRole('button', { name: '되돌리기' }).click();
@@ -363,7 +363,7 @@ test('의견: 지우면 바로 사라지고 5초 안 [되돌리기]로 살아나
   await page.waitForTimeout(5500);
   expect(f.store.notes.length).toBe(4); // 되돌렸으니 그대로
   await del(uid(4001)).locator('summary').click();
-  await del(uid(4001)).getByRole('button', { name: '지우기' }).click();
+  await del(uid(4001)).getByRole('button', { name: '삭제' }).click();
   await expect.poll(() => f.store.notes.length, { timeout: 9000 }).toBe(2); // 의견 + 그 아래 답글 함께
   await expect(aside(page).locator('.fb-note')).toHaveCount(2);
   expect(f.errors).toEqual([]);

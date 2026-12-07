@@ -1,4 +1,4 @@
-import {waitHtml, failHtml} from './wait-state.js';
+import {failHtml} from './wait-state.js';
 import {notify} from './small-notice.js';
 import {openBottomSheet, sheetWide} from './bottom-sheet.js';
 import {loadNotes, addNote, setNoteActive, deleteNote} from './feedback-data.js';
@@ -7,7 +7,7 @@ import {TEXT, NOTE_MAX, UNDO_MS, noteBody, noteTree, activeCount, shortDate} fro
 // 공용 의견 칸(설계 docs/design/reading-recommend.md 11절, 승인 시안 docs/design/mockups/reading-recommend.html 4·5·6번): 이 파일이 그리기 주인 하나.
 //   createFeedbackPanel({place, button, aside}) — button = 머리 줄 '의견 n' 단추, aside = PC 옆 칸 자리(폰은 아래 판을 쓴다).
 // - 폭 1100px 이상(PC)은 옆 칸을 늘 펼쳐 두고, 미만(폰·폴드)은 '의견 n'을 누르면 하단바 위에서 끝나는 아래 판(bottom-sheet.js, 뒤로가기 = 닫기).
-// - 의견 = 글(1~300자) + 답글(덧붙이기, 한 단계) + 끄기/켜기 + 지우기(5초 안 [되돌리기]). 끈 의견은 흐리게 두고 AI가 안 읽는다(서버가 active만 읽음).
+// - 의견 = 글(1~300자) + 답글(덧붙이기, 한 단계) + 끄기/켜기 + 삭제(5초 안 [되돌리기]). 끈 의견은 흐리게 두고 AI가 안 읽는다(서버가 active만 읽음).
 // - 저장은 모두 서버(feedback-data.js, app_ai_feedback). 이 기기에는 아무것도 저장하지 않는다(입력 중인 글은 이 화면 메모리에만).
 // - 열 때 한 번에: 의견 수를 받기 전에는 숫자 자리 폭만 잡아 두고 비워 둔다(0 → n 깜박임 없음). 판 안 목록은 받은 뒤 한 번에 그린다.
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -21,24 +21,24 @@ export function createFeedbackPanel({place, button, aside}) {
 
   function noteHtml(n) {
     const on = n.active;
-    const menu = (r, top) => `<details class="fb-menu"><summary aria-label="${TEXT.menu}" title="${TEXT.menu}">⋯</summary><div class="fb-menu-list">`
-      + (top ? `<button type="button" class="fb-act" data-fb-act="reply" data-fb-id="${esc(r.id)}">${TEXT.reply}</button>` : '')
-      + `<button type="button" class="fb-act" data-fb-act="toggle" data-fb-id="${esc(r.id)}">${r.active ? TEXT.off : TEXT.on}</button>`
-      + `<button type="button" class="fb-act" data-fb-act="delete" data-fb-id="${esc(r.id)}">${TEXT.del}</button></div></details>`;
+    const menu = (r, top) => `<details class="fb-menu"><summary data-ctx="off" aria-label="${TEXT.menu}" title="${TEXT.menu}"><span class="more-dots" aria-hidden="true">⋯</span></summary><div class="fb-menu-list">`
+      + (top ? `<button type="button" class="row-act fb-act" data-fb-act="reply" data-fb-id="${esc(r.id)}">${TEXT.reply}</button>` : '')
+      + `<button type="button" class="row-act fb-act" data-fb-act="toggle" data-fb-id="${esc(r.id)}">${r.active ? TEXT.off : TEXT.on}</button>`
+      + `<button type="button" class="row-act fb-act" data-fb-act="delete" data-fb-id="${esc(r.id)}">${TEXT.del}</button></div></details>`;
     const reply = r => `<div class="fb-reply${r.active ? '' : ' is-off'}" data-fb-note="${esc(r.id)}"><p class="fb-text">${esc(r.body)}</p>${menu(r, false)}`
       + `<p class="fb-meta">${esc(shortDate(r.at))}${r.active ? '' : ` · ${TEXT.offTag}`}</p></div>`;
     const form = replyTo === n.id ? `<form class="fb-form fb-reply-form" data-fb-form="reply"><label class="a11y-only" for="fbReply">${TEXT.replyPlaceholder}</label>`
       + `<textarea id="fbReply" class="fb-input" rows="2" maxlength="${NOTE_MAX}" placeholder="${TEXT.replyPlaceholder}" data-fb-input="reply" data-autogrow="5">${esc(replyDraft)}</textarea>`
-      + `<button type="submit" class="fb-send">${TEXT.send}</button></form>` : '';
+      + `<button type="submit" class="row-act fb-send">${TEXT.send}</button></form>` : '';
     return `<div class="fb-note${on ? '' : ' is-off'}" data-fb-note="${esc(n.id)}"><p class="fb-text">${esc(n.body)}</p>${menu(n, true)}`
       + `<p class="fb-meta">${esc(shortDate(n.at))}${on ? '' : ` · ${TEXT.offTag}`}</p>`
       + (on && n.applied ? `<p class="fb-applied" data-fb-applied>${TEXT.applied}${esc(n.applied)}</p>` : '')
       + n.replies.map(reply).join('') + form + `</div>`;
   }
   function bodyHtml({inSheet}) {
-    const head = `<div class="fb-head"><h3 class="fb-title">${TEXT.head}</h3>${inSheet ? `<button type="button" class="fb-close" data-fb-close>${TEXT.close}</button>` : ''}</div>`;
+    const head = `<div class="fb-head"><h3 class="fb-title">${TEXT.head}</h3>${inSheet ? `<button type="button" class="row-act fb-close" data-fb-close>${TEXT.close}</button>` : ''}</div>`;
     let list;
-    if (!loaded && !failed) list = waitHtml({rows: 3});
+    if (!loaded && !failed) list = '<div class="fb-wait" aria-busy="true"></div>'; // 받기 전에는 빈 자리만(기다림 줄을 그리지 않고, 받은 뒤 한 번에 그림)
     else if (failed) list = failHtml({retry: 'data-fb-retry', text: TEXT.failLoad});
     else {
       const tree = noteTree(rows, hidden);
@@ -46,7 +46,7 @@ export function createFeedbackPanel({place, button, aside}) {
     }
     const form = `<form class="fb-form" data-fb-form="new"><label class="a11y-only" for="fbNew${inSheet ? 'S' : 'A'}">${TEXT.head}</label>`
       + `<textarea id="fbNew${inSheet ? 'S' : 'A'}" class="fb-input" rows="2" maxlength="${NOTE_MAX}" placeholder="${TEXT.placeholder}" data-fb-input="new" data-autogrow="5">${esc(draft)}</textarea>`
-      + `<button type="submit" class="fb-send"${busy ? ' disabled' : ''}>${TEXT.send}</button></form>`;
+      + `<button type="submit" class="row-act fb-send"${busy ? ' disabled' : ''}>${TEXT.send}</button></form>`;
     return `${head}<div class="fb-list" data-fb-list>${list}</div>${loaded ? form : ''}`;
   }
   function hostsNow() {
@@ -93,7 +93,7 @@ export function createFeedbackPanel({place, button, aside}) {
     hidden.add(id); if (replyTo === id) { replyTo = ''; replyDraft = ''; }
     timers.set(id, setTimeout(() => void commitDelete(id), UNDO_MS));
     paint();
-    notify(TEXT.deleted, {label: '의견 지우기', undo: () => {
+    notify(TEXT.deleted, {label: '의견 삭제', undo: () => {
       if (!timers.has(id)) return {status: 'stale'};
       clearTimeout(timers.get(id)); timers.delete(id); hidden.delete(id); paint();
       return {status: 'restored'};

@@ -1,5 +1,5 @@
 // 공용 의견 칸의 서버 읽기·쓰기(설계 11-2절): 새 표 없이 ①이 만든 app_ai_feedback 하나(owner RLS, 사용자 로그인 토큰). 기기 저장 없음.
-// 쓰기 권한은 ①이 정한 그대로 — 넣기(workspace_id·place·kind·parent_id·body·target_key·rating), 고치기(body·active·updated_at), 지우기. applied는 서버만 쓴다.
+// 쓰기 권한은 ①이 정한 그대로 — 넣기(workspace_id·place·kind·parent_id·body·target_key·rating), 수정(body·active·updated_at), 지우기. applied는 서버만 쓴다.
 import {cleanNotes} from './feedback-panel-model.mjs';
 
 const q = encodeURIComponent;

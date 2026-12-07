@@ -5,9 +5,9 @@ export const NOTE_MAX = 300;
 export const UNDO_MS = 5000;
 export const TEXT = Object.freeze({
   head: '이런 걸 추천해 줘', open: '의견', placeholder: '이런 글을 더 / 덜 보고 싶어요', replyPlaceholder: '덧붙일 말',
-  send: '남기기', reply: '덧붙이기', off: '끄기', on: '켜기', del: '지우기', menu: '의견 메뉴', close: '닫기',
+  send: '남기기', reply: '덧붙이기', off: '끄기', on: '켜기', del: '삭제', menu: '의견 메뉴', close: '닫기',
   empty: '아직 의견이 없어요 · 아래에 적어 보세요', offTag: '꺼짐', applied: '반영: ',
-  failLoad: '의견을 읽지 못했어요', failSave: '저장하지 못했어요 · 잠시 뒤 다시', deleted: '지웠어요', undone: '되돌렸어요',
+  failLoad: '의견을 읽지 못했어요', failSave: '저장하지 못했어요 · 잠시 뒤 다시', deleted: '삭제했어요', undone: '되돌렸어요',
   tooLong: `${NOTE_MAX}자까지 적을 수 있어요`, blank: '내용을 적어 주세요',
 });
 // 의견 글 검사: 앞뒤 공백 정리, 1~300자, 제어 문자 금지(서버 body 검사와 같은 뜻). → {ok, body} | {ok:false, code}
