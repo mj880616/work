@@ -56,7 +56,7 @@ export async function clickView(page,view){
   // NAV-파일·읽기합침: [업무 자료](library)는 [파일] 아래, [읽을 거리]·[저장한 글]·[아스날]은 [읽기] 아래 하위 줄이다. PC는 왼쪽 메뉴 하위 줄(아래 direct),
   // 폰은 사람처럼 메뉴 칸([파일]·[읽기])을 누른 뒤 그 화면 맨 위 하위 탭 줄을 누른다(이미 그 묶음 화면이면 탭 줄만).
   // NAV-파일안브리핑(2026-11-29): [브리핑 룸](brief)도 [파일] 아래 하위 줄 셋째. 옛 판 화면([메뉴] 창에 브리핑 룸 칸이 있는 main 기준 페이지)은 아래 [메뉴] 창 길 그대로.
-  const SUB_GROUP={library:'files',brief:'files',outside:'read',reading:'read',arsenal:'read'};
+  const SUB_GROUP={library:'files',brief:'files',outside:'read',recs:'read',reading:'read',arsenal:'read'};
   const oldBrief=view==='brief'&&await page.locator('#mobileMenu nav [data-view="brief"]').count()>0;
   if(newMenu&&SUB_GROUP[view]&&!oldBrief&&!await navigationButton(page,view).count()){
     const tab=()=>page.locator(`#appView [data-menu-sub-tabs] [data-view="${view}"]:visible`);
@@ -68,7 +68,7 @@ export async function clickView(page,view){
         await page.locator(`#mobileMenu [data-menu-id="${SUB_GROUP[view]}"]:visible`).click();
         await page.locator('#mobileMenu').waitFor({state:'hidden'});
       }
-      await page.waitForFunction(g=>({files:['files','library','brief'],read:['outside','reading','arsenal']})[g].includes(window.KPTURouter?.current),SUB_GROUP[view]);
+      await page.waitForFunction(g=>({files:['files','library','brief'],read:['outside','recs','reading','arsenal']})[g].includes(window.KPTURouter?.current),SUB_GROUP[view]);
     }
     if(await page.evaluate(()=>window.KPTURouter?.current)!==view)await tab().click();
     await page.waitForFunction(v=>window.KPTURouter?.current===v&&!document.getElementById(v+'View')?.classList.contains('hidden'),view);
@@ -127,7 +127,7 @@ export async function openHwpFromNote(page){
 // NAV-파일·읽기합침(2026-11-29): 폰 [메뉴] 창이 열린 채에서 [읽기]·[파일] 안 하위 화면으로 가는 사람의 길 — 창의 칸([읽기]·[파일])을 누르고,
 // 그 칸이 연 첫 화면이 원하는 화면이 아니면 화면 맨 위 하위 탭 줄을 누른다. 옛 [저장한 글]·[읽을 거리]·[아스날]·[자료실] 칸을 바로 누르던 시험이 쓴다.
 export async function clickSheetSub(page,view){
-  const group={library:'files',files:'files',outside:'read',reading:'read',arsenal:'read'}[view];
+  const group={library:'files',files:'files',outside:'read',recs:'read',reading:'read',arsenal:'read'}[view];
   // 칸이 여는 화면은 그 칸의 data-view(menu-layout.js가 viewOf로 적음)다. 그 화면이 열릴 때까지 기다린다 — '묶음 안 어느 화면'만 기다리면
   // 이미 그 묶음의 다른 화면(예: 저장한 글)에 있을 때 이동이 끝나기 전에 통과해, 사라지는 앞 화면의 하위 탭을 누르려다 멈췄다.
   const cell=page.locator(`#mobileMenu nav button[data-menu-id="${group}"]:visible`);
