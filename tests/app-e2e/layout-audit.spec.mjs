@@ -78,3 +78,17 @@ for (const [name] of SCREENS) for (const width of WIDTHS) test(`LA ${name} ${wid
 
 // UI-간격기준 A(S70-42)의 '머리줄 단추 줄 바로 아래 놓기 칸' 검사는 그 모양이 있던 유일한 화면(브리핑 룸)에서 S71-30 BRIEF-머리한줄·놓기안내삭제
 // (명진 11/26 17:38)로 머리줄 단추 줄과 점선 안내 줄이 모두 없어져 뺐다. 브리핑 룸 머리 한 줄은 brief-room-head.spec.mjs가 본다.
+
+// V88-T1: 말줄임으로 잘린 줄은 눈에 보이는 만큼만 잰다. 아스날 884의 예정 줄은 글꼴 폭에 따라 '잘리지 않은 글자 끝'이 옆 칸 선 4px 안에 들어와
+// (CI 글꼴에서만) 가짜 '붙음'으로 잡혀 main이 깨졌다. 글자 크기를 바꿔 가며 같은 줄 폭 창(12.25·12.5·14.25px에서 이전 자가 잡음)을 건너가 본다.
+test('LA 아스날 884: 예정 줄이 말줄임으로 잘려도(글꼴 폭이 달라도) 옆 칸 선 곁 붙음으로 세지 않는다', async ({ page }) => {
+  test.setTimeout(90000);
+  await open(page, '아스날', 884);
+  await page.waitForTimeout(800);
+  const hits = [];
+  for (const f of [12, 12.25, 12.5, 13, 14.25, 15]) {
+    await page.evaluate(f => { let s = document.getElementById('la-ars-fs'); if (!s) { s = document.createElement('style'); s.id = 'la-ars-fs'; document.head.append(s); } s.textContent = `#appView #arsenalView .ars-next-row{font-size:${f}px !important}`; }, f);
+    for (const i of uniqueIssues(await measureLayout(page))) hits.push(`${f}px ${i.kind} ${i.gap}`);
+  }
+  expect(hits).toEqual([]);
+});
