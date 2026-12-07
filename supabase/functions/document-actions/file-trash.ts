@@ -41,7 +41,6 @@ const TASK_ID = /^[A-Za-z0-9_-]{1,200}$/;
 const DRIVE_ID = /^[A-Za-z0-9_-]{1,255}$/;
 const DRIVE = 'https://www.googleapis.com/drive/v3/files';
 const FOLDER_MIME = 'application/vnd.google-apps.folder';
-const MAX_ATTACHMENTS = 20;
 const enc = encodeURIComponent;
 const fail = (message: string, code: string, extra: Record<string, unknown> = {}) => Object.assign(new Error(message), { code, ...extra });
 const attOf = (row: any): any[] => Array.isArray(row?.attachments) ? row.attachments : [];
@@ -188,7 +187,6 @@ export async function restoreFile(body: any, deps: TrashDeps) {
   if (attOf(row).some((a) => a?.drive_file_id === input.driveFileId)) {
     return { ok: true, already: true, target: input.target, id: input.id, drive_file_id: input.driveFileId, note: { id: row.id, updated_at: row.updated_at } };
   }
-  if (attOf(row).length >= MAX_ATTACHMENTS) throw fail('첨부는 20개까지예요. 하나를 뺀 뒤 되돌려 주세요.', 'TOO_MANY_ATTACHMENTS');
   let token: string;
   try { token = await deps.driveToken(); } catch (e) {
     throw fail('Google Drive를 확인하지 못했어요. 잠시 뒤 다시 해 주세요.', (e as { code?: string })?.code === 'FORBIDDEN' ? 'FORBIDDEN' : 'DRIVE_UNAVAILABLE');
@@ -213,7 +211,6 @@ export async function restoreFile(body: any, deps: TrashDeps) {
     if (round) row = await readNote(input, deps);
     const files = attOf(row);
     if (files.some((a) => a?.drive_file_id === input.driveFileId)) return { ok: true, already: true, target: input.target, id: input.id, drive_file_id: input.driveFileId, note: { id: row.id, updated_at: row.updated_at } };
-    if (files.length >= MAX_ATTACHMENTS) break;
     const saved = await patchNote(row, [...files, attachment], deps);
     if (saved) return { ok: true, restored: true, target: input.target, id: input.id, drive_file_id: input.driveFileId, note: { id: saved.id, updated_at: saved.updated_at } };
   }

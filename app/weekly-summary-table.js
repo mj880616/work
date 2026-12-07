@@ -23,6 +23,7 @@ import {paperSkeletonHtml,weekBodyHtml} from './biz-week-skeleton.mjs';
 // - ORG/BIZ-기록하나로 O-4 ②·B-3 ②(설계 docs/design/record-one.md 4절): 같은 부품을 사업 보고와 홈 [주간 정리] 2. 1)이 함께 쓴다
 //   (createBizSummaryBox — 1) 사업요약표만). 어느 화면에서 지금 상황을 고쳐도 같은 자료(app_business_now)라 다른 화면 표도 다시 읽어 같은 글이 된다.
 //   부품 하나가 한 화면 상자의 상태 주인이고 그리는 곳도 그 하나다(화면마다 따로 만든 표 없음).
+import {isOldWeek} from './record-window-model.mjs';
 import {previewRecords,weekOf,shiftDays,nextPlanLines,fullTable} from './business-area-model.mjs';
 import {summaryCellKey} from './weekly-summary-hand.mjs';
 import {weekLabel} from './weekly-org-lines-model.mjs';
@@ -57,6 +58,9 @@ function ensureBox(el){
   box=el;box.dataset.bpMounted='';
   // 기억한 접힘은 서버 화면 기억(view_prefs)이 늦게 오면 그때 다시 맞춘다(손으로 고른 것이 없을 때만 바뀜). 펼쳐지면 그때 그린다.
   if(!compact)window.addEventListener('kptu:view-prefs-ready',()=>{if(!state||state.none)return;applyFold(state.from);if(isOpen()&&(state.dirty||!state.view)&&state.seen){state.dirty=false;void paint()}});
+  // 사업영역·세부 과제가 다른 화면(주간 보고·사업영역 관리 창)에서 더해지거나 바뀌면(공용 목록 kptu:project-catalog-updated) 사업 보고 칸의 줄도 같은 목록으로 다시 맞춘다.
+  // 큰 칸은 줄 목록(사업영역 나무)을 공용 목록에서 스스로 읽으므로(홈·업무일지 작은 상자는 화면이 읽은 나무를 받음 — mount가 맞춤) 다시 읽는다. 접혀 있거나 쓰는 중이면 다음에 펼칠 때·붙일 때 읽고, 그리는 중이면 끝난 뒤 한 번 더 읽는다.
+  if(!compact)window.addEventListener('kptu:project-catalog-updated',()=>{if(!state||state.none||state.tree)return;state.dirty=true;state.again=true;if(state.editing||!box?.isConnected||!isOpen()){state.stale=true;return}if(!state.view)return;state.dirty=false;state.again=false;void paint()}); // 아직 그리는 중이면(view 없음) 끝난 뒤 한 번 더 읽는다(paint 끝)
   // 큰 칸(사업 보고)의 안은 mount가 사업영역 수를 보고 그린다(drawNone 또는 drawPaper) — 여기서 표 모양을 미리 그리지 않는다(BIZ-빈표잠깐보임다시).
   if(compact)box.innerHTML='<div class="biz-paper biz-week-paper biz-paper-compact" data-bp-paper>'+skeletonHtml()+'</div><p class="status biz-week-status" data-bp-status role="status" aria-live="polite"></p>';
   box.addEventListener('click',onClick);
@@ -64,18 +68,24 @@ function ensureBox(el){
   box.addEventListener('change',e=>{const p=e.target.closest?.('[data-bp-into-pick]');if(p){if(p.value)void layoutAct(p.dataset.bpIntoPick,{into:p.value},p);return}});
   // WEEKLY-화면정돈 ②: 칸 메뉴(우클릭·꾹 누르기)·두 번 누르기·Enter = [수정]. 쓰는 글은 칸을 다시 그려도 남게 상태에 둔다.
   bindCellMenu(box,{cell:'td[data-bp-cell]',skip:'button,summary,a',items:cellMenuItems,run:cellMenuRun});
-  box.addEventListener('dblclick',e=>{const c=e.target.closest?.('td[data-bp-cell]');if(!c||e.target.closest('button,summary,a,[data-bp-field]'))return;startEdit(c.dataset.bpCell,Number(c.dataset.bpRow))});
   box.addEventListener('input',e=>{if(state?.editing&&e.target.matches?.('[data-bp-field]'))state.editing.value=e.target.value});
-  // 글 칸: 진행 = Ctrl+Enter(맥은 ⌘+Enter), 담당 한 줄 칸 = Enter 저장. Esc = 쓰던 칸만 닫기(저장 안 함).
+  // WEEKLY-표칸직접고치기(2026-12-05 사용자 요청): 칸을 한 번 누르면 그 자리에서 바로 고친다(세부 내용 표 칸과 같은 방식).
+  // 글 칸: Enter = 저장(Shift+Enter = 줄바꿈, 한글 조합 중 Enter는 저장하지 않음), 칸을 떠나도 저장, Esc = 쓰던 글을 버리고 닫기.
   box.addEventListener('keydown',e=>{
     const c=e.target.matches?.('td[data-bp-cell]')?e.target:null;
     if(c&&e.key==='Enter'&&!e.isComposing){e.preventDefault();startEdit(c.dataset.bpCell,Number(c.dataset.bpRow));return}
     if(!state?.editing)return;
     const field=e.target.closest?.('[data-bp-field]');if(!field)return;
     if(e.key==='Escape'){e.preventDefault();e.stopPropagation();state.editing=null;renderPaper();return}
-    if(e.key!=='Enter'||e.isComposing)return;
-    if(field.tagName==='TEXTAREA'&&!(e.ctrlKey||e.metaKey))return;
-    e.preventDefault();void saveEdit();
+    if(e.key!=='Enter'||e.isComposing||e.keyCode===229)return;
+    if(field.tagName==='TEXTAREA'&&e.shiftKey)return;
+    e.preventDefault();state.pendingSave=saveEdit().finally(()=>{if(state)state.pendingSave=null});
+  });
+  box.addEventListener('focusout',e=>{
+    if(!state?.editing||state.rendering||!e.target.matches?.('[data-bp-field]'))return;
+    const to=e.relatedTarget;if(to&&box.contains(to)&&to.closest?.('[data-bp-field]'))return;
+    if(state.pendingSave)return;
+    state.pendingSave=saveEdit().finally(()=>{if(state)state.pendingSave=null});
   });
   return box;
 }
@@ -89,7 +99,7 @@ function drawNone(){
 function drawPaper(){
   if(box.dataset.bpBody==='paper')return;
   box.querySelector('[data-bw-body]').innerHTML=weekBodyHtml(JOURNAL_FOOT);box.dataset.bpBody='paper';delete box.dataset.bpReady;
-  if(state){if(state.none)state.freshPlaces=true;state.none=false;state.view=null;state.dirty=true} // 안내 → 표: 막 만든 사업영역이 표에 오게 연결할 곳 기억을 한 번 새로 읽는다
+  if(state){state.none=false;state.view=null;state.dirty=true} // 안내 → 표: 막 만든 사업영역이 표에 오도록 줄 목록을 다시 읽는다
 }
 function say(text){const el=$in('[data-bp-status]');if(el)el.textContent=text||''}
 
@@ -97,8 +107,6 @@ async function onClick(e){
   if(!state)return;
   const areaNew=e.target.closest('[data-bw-area-new]');if(areaNew)return void window.KPTUAreaWindow?.open?.({trigger:areaNew});
   if(e.target.closest('[data-bw-fold],[data-bw-fold-end]')){const next=!isOpen();setBizWeekOpen(next);state.hand=state.auto?next:null;applyFold(state.from);if(next&&(state.dirty||!state.view)){state.dirty=false;void paint()}return}
-  if(e.target.closest('[data-bp-edit-cancel]')){state.editing=null;return renderPaper()}
-  if(e.target.closest('[data-bp-edit-save]'))return saveEdit();
   const recs=e.target.closest('[data-bp-recs]');if(recs)return toggleRecs(recs.dataset.bpRecs);
   // S67-30: 사업영역 줄 ⋯ — 다른 칸 안으로(고르기 칸 열기)·따로 두기·이 칸 빼기, 표 아래 [다시 넣기].
   const lay=e.target.closest('[data-bp-into],[data-bp-apart],[data-bp-hide],[data-bp-show],[data-bp-into-cancel]');
@@ -114,7 +122,12 @@ async function onClick(e){
   const raw=e.target.closest('[data-bp-raw]');if(raw){const r=findRec(raw.dataset.bpRaw);if(!r)return;const mod=await import('./record-raw-view.js');return mod.openRawRecord({text:r.full,day:state.kit.NM.dayText(r.day,r.end_day),line:r.text,trigger:raw})}
   const open=e.target.closest('[data-bp-open]');if(open){const mod=await import('./report-open.js');return mod.openReport(open.dataset.bpOpen)}
   if(e.target.closest('[data-bw-journal]')){const day=state.from;window.KPTURouter?.go?.('weekly',{source:'delegated'});return waitJournal().then(j=>j?.showWeek?.(day))}
-  // 칸 한 번 누르기는 아무 일도 하지 않는다(WEEKLY-화면정돈 ② — 고치기는 칸 메뉴·두 번 누르기·Enter).
+  // 칸 한 번 누르기 = 그 자리에서 바로 고치기(WEEKLY-표칸직접고치기). 칸 안 기록 줄·단추·글을 끌어 고른 때는 아무 일 없음. 앞 칸 저장이 도는 동안이면 끝난 뒤 이 칸을 연다.
+  const cell=e.target.closest('td[data-bp-cell]');
+  if(!cell||e.target.closest('button,summary,a,[data-bp-field]')||String(window.getSelection?.()?.toString()||'').trim())return;
+  if(state.pendingSave)await state.pendingSave;
+  if(!state||state.editing)return;
+  startEdit(cell.dataset.bpCell,Number(cell.dataset.bpRow));
 }
 // 업무일지 부품이 아직 안 불러와졌으면 잠깐(최대 5초) 기다린다.
 async function waitJournal(){for(let i=0;i<50&&!window.KPTUJournal?.showWeek;i++)await new Promise(r=>setTimeout(r,100));return window.KPTUJournal}
@@ -127,6 +140,13 @@ async function waitJournal(){for(let i=0;i<50&&!window.KPTUJournal?.showWeek;i++
 // 주 상태의 주인은 그대로 team.js(renderReportWeek가 nav 글자를 만들어 mount로 넘기고, 누름도 team.js가 받는다). 이 부품은 그 글자를 제목 줄에 놓기만 한다.
 // nav가 있으면 날짜는 nav에만 있고(이름 뒤 날짜를 또 쓰지 않음), 이번 주가 아니면 이름은 '주간 보고'. 접고 펴기는 이름 단추 하나(aria-expanded), 줄 끝 꺾쇠 칸은 마우스·손가락 누름 자리만(같은 동작, 읽기 프로그램·Tab에는 없음).
 const isOpen=()=>compact||!state?true:state.hand??(state.auto?false:bizWeekOpen()??!state.fold);
+// 제목 줄은 같은 글이면 건드리지 않고, 바뀌면 다시 쓰되 눌러 둔 단추(‹ › · 접기)로 초점을 되돌린다 — 요약표 다시 맞춤(묶음·사업영역 목록이 늦게 옴)이 제목 줄을 새로 만들어도 키보드로 이어 넘기던 초점이 사라지지 않게(한 곳).
+function setTitle(h,html){
+  if(h.dataset.bwTitleHtml===html)return;
+  const a=document.activeElement,keep=a&&h.contains(a)?(a.dataset.reportWeek?['data-report-week',a.dataset.reportWeek]:a.hasAttribute('data-bw-fold')?['data-bw-fold','']:null):null;
+  h.innerHTML=html;h.dataset.bwTitleHtml=html;
+  if(keep)(keep[1]?h.querySelector(`[${keep[0]}="${keep[1]}"]`):h.querySelector(`[${keep[0]}]`))?.focus({preventScroll:true});
+}
 function applyFold(from){
   if(compact)return;
   const h=box?.querySelector('.biz-week-title'),body=box?.querySelector('[data-bw-body]');if(!h||!body)return;
@@ -135,16 +155,16 @@ function applyFold(from){
   const nav=state.nav||'',navHtml=nav?`<span class="biz-week-nav" role="group" aria-label="주 넘기기">${nav}</span>`:'';
   // 사업영역이 없는 계정(안내 한 줄)도 주 단위면 주 넘기기만 남긴다(목록이 그 주를 따르므로).
   h.hidden=!!state.none&&!nav;
-  if(state.none){box.setAttribute('aria-label',word('사업 만들기 안내'));body.hidden=false;h.innerHTML=navHtml;return}
+  if(state.none){box.setAttribute('aria-label',word('사업 만들기 안내'));body.hidden=false;setTitle(h,navHtml);return}
   const name=nav?(from===now?`이번 주 ${word('주간 보고')}`:word('주간 보고')):from===now?`이번 주 ${word('주간 보고')}`:`${weekLabel(from)} ${word('주간 보고')}`;
   box.setAttribute('aria-label',name);
   const open=isOpen();
   body.hidden=!open;
   if(state.told!==open){state.told=open;state.onFold?.(open)}
   h.classList.toggle('has-nav',!!nav);
-  h.innerHTML=nav
+  setTitle(h,nav
     ?`<button type="button" class="row-act biz-week-fold" data-bw-fold aria-expanded="${open}">${esc(name)}</button>${navHtml}<span class="biz-week-fold-end" data-bw-fold-end aria-hidden="true">${chevHtml(open)}</span>`
-    :`<button type="button" class="row-act biz-week-fold" data-bw-fold aria-expanded="${open}">${esc(name)}${from===now&&(state.fold||!open)?` <span class="biz-week-range">${esc(weekLabel(from))}</span>`:''} ${chevHtml(open)}</button>`;
+    :`<button type="button" class="row-act biz-week-fold" data-bw-fold aria-expanded="${open}">${esc(name)}${from===now&&(state.fold||!open)?` <span class="biz-week-range">${esc(weekLabel(from))}</span>`:''} ${chevHtml(open)}</button>`);
 }
 const isWeek=(from,to)=>weekOf(from).from===from&&shiftDays(from,6)===to;
 async function paint(){
@@ -154,14 +174,27 @@ async function paint(){
   try{
     const [{placeRecords},{meetingLine},sheet,kinds,store]=await Promise.all([import('./journal-weekly.js'),import('./journal-data.js'),import('./report-places-sheet.js'),import('./journal-meeting-kinds.js'),import('./weekly-draft-store.js')]);
     const kit=await nowKit();
-    if(state.freshPlaces){state.freshPlaces=false;sheet.forgetReportPlaces()}
-    // 사업 나무: 화면이 이미 읽은 나무를 넘겨주면 그것(홈 — 따로 읽지 않음), 아니면 사업 보고의 연결할 곳 읽기.
-    const places=state.tree?{projects:state.treeSeen||null}:await sheet.loadReportPlaces().catch(()=>null);
+    // 줄 목록(사업영역 나무)이 준비되기 전에는 표 구조를 그리지 않는다 — 없이 그리면 사업영역·세부 과제 칸이 어긋난 옛 모양이 먼저 보이고(주간 보고),
+    // 못 읽은 채 고정된다(사업 탭). 화면이 이미 읽은 나무를 넘겨주면 그것(홈·업무일지 — 따로 읽지 않음, 아직 없으면 표 모양 자리를 두고 오면 다시 그림),
+    // 아니면 공용 목록에서 바로 읽는다(기억해 둔 목록 없음).
+    state.again=false;
+    const tree=state.tree?state.treeSeen:await sheet.loadReportTree().catch(()=>false);
+    if(!state||run!==state.run)return;
+    if(tree===false){state.view=null;state.dirty=true;state.done={run,from,now:'error'};paper.innerHTML=`<p class="journal-muted">${esc(word('사업영역 목록을 불러오지 못했어요.'))}</p>`;box.dataset.bpReady='';return}
+    if(!tree){state.view=null;state.dirty=true;return}
+    const places={projects:tree};
     // 늘 빼는 회의 종류·'빼기' 단어(내 프로필 목록, 못 읽으면 아무것도 빼지 않음 — reportsMeeting). 주간 정리와 같은 한 곳.
     const read=await kinds.readKinds().catch(()=>({status:'unknown'}));
     const hidden=read?.status==='ok'?read.list:null;
     // BIZ-기록하나로 B-3: 전환 주(RECORD_ONE_FROM)부터 진행·담당 칸 = 사업 '지금 상황'(app_business_now, 이어 씀). 그 앞 주는 옛 임시저장 칸을 읽기만(옛 보고).
     const fresh=isWeek(from,to)&&!kit.NM.isOldWeek(from);
+    // 양식 묶음(1열 '기본사업' 같은 양식 첫 칸)이 올 때까지 표 구조를 그리지 않는다 — 묶음 없이 먼저 그리면 한 단계씩 밀린 모양이 보였다가 묶음이 오면 바뀐다.
+    // 주간 보고(홈)와 사업 관리가 같은 부품·같은 규칙: 묶음은 한 주(지금 상황 표를 쓰는 주)에만 있다. 오면(화면이 다시 부름) 한 번에 그린다. 읽지 못하면 더 기다리지 않고 사업영역별 모양 + 안내 한 줄.
+    // 사업 관리처럼 '묶음을 기다리는 약속'(groupsReady)을 주는 화면은 기다리는 동안에도 지금 상황·2) 주요 사업을 함께 읽고(아래), 그린 뒤에야 묶음을 기다린다 — 읽기가 직렬로 줄 서지 않고, 묶음이 오면 다시 읽지 않는다.
+    const groupsReady=fresh&&typeof state.groupsReady==='function'?state.groupsReady():null;
+    state.waiting=fresh&&!groupsReady&&waitingGroups();
+    if(!state.waiting&&state.groupKey?.endsWith('|wait'))state.groupKey=state.groupKey.slice(0,-5); // 기다림이 끝난 것은 '묶음이 바뀜'이 아니다 — 다음 다시 그림에서 표를 한 번 더 그리지 않게
+    if(state.waiting){state.view=null;state.dirty=true;return}
     let draft=null,editable=false,note='';
     if(fresh){/* 아래에서 지금 상황을 읽는다 */}
     else if(isWeek(from,to)){
@@ -186,16 +219,27 @@ async function paint(){
     }
     // BIZ-기록하나로 B-4 ②: 전환 주부터 2) 주요 사업·회의결과 = 홈 [주간 정리] 2. 2)와 같은 주요 사업 창 부품(biz-detail-window.js, 상자마다 하나).
     if(fresh&&!compact){const mod=await import('./biz-detail-window.js');if(!state||run!==state.run)return;state.detail||=mod.createBizDetailBox({onReady:()=>placeDetail()});await state.detail.update({week:from,meetings:state.meetings,hidden,tree:()=>places?.projects||null});if(!state||run!==state.run)return} // 2) 상자가 그 주를 다 읽은 뒤 1) 표와 한 번에 그린다(아래 목록이 한 번만 밀리게)
+    if(groupsReady&&waitingGroups()){
+      state.parked=from;try{await groupsReady}finally{if(state&&state.run===run)state.parked=null}
+      if(!state||run!==state.run)return;
+      state.waiting=waitingGroups();
+      if(state.waiting){state.view=null;state.dirty=true;return}
+      if(state.groupKey?.endsWith('|wait'))state.groupKey=state.groupKey.slice(0,-5);
+    }
+    state.names=areas.map(a=>a.name);
+    if(fresh&&state.groupsFailed?.()){const m=word('양식 묶음을 읽지 못해 사업영역별로 보여요.');note=note?`${note} ${m}`:m}
     state.view={placed:{...placed,areas},records,untagged,all,lineOf,detail:fresh&&!compact};
     state.draft=draft;state.editable=editable;state.store=store;state.now=now;state.kit=kit;
     state.done={run,from,now:fresh?nowStatus:''}; // 한글 파일(fileRows)이 '그 주를 다 그렸나'를 본다
     renderPaper();say(note);
+    if(state.again){state.again=false;state.dirty=false;void paint()} // 그리는 동안 목록이 바뀌었으면(신호) 한 번 더 읽는다
   }catch(err){if(state&&run===state.run){state.done={run,from,now:'error'};paper.innerHTML=`<p class="journal-muted">${esc(err?.message||'미리보기를 만들지 못했어요.')}</p>`;box.dataset.bpReady=''}}
 }
 function renderPaper(){
   if(!state?.view)return;
   const {placed,records,untagged,all,lineOf}=state.view;
-  $in('[data-bp-paper]').innerHTML=paperHtml(laidOut(placed),records,untagged,all,lineOf);
+  state.rendering=true;
+  try{$in('[data-bp-paper]').innerHTML=paperHtml(laidOut(placed),records,untagged,all,lineOf)}finally{state.rendering=false}
   for(const slot of box.querySelectorAll('[data-bp-more]')){let spec=null;try{spec=JSON.parse(slot.dataset.bpMore)}catch{/* 깨진 자리표는 ⋯ 없이 */}if(spec)slot.replaceWith(rowMore(document,spec));else slot.remove()}
   placeDetail();
   box.dataset.bpReady=''; // 표가 처음 그려짐 — 이제부터 자리 잡기(CSS min-height)를 풀고 표 높이를 따른다
@@ -229,12 +273,11 @@ function cellMenuItems(cell){
   const kind=cell.dataset.bpCell,row=Number(cell.dataset.bpRow),ref=rowRefs()[row];if(!ref)return [];
   const empty=!cellHasText(kind,row);
   const area=cell.closest('tr[data-bp-area]')?.dataset.bpArea;
-  return [{id:'edit',label:'수정'},{id:'clear',label:'비우기',off:empty},
+  return [{id:'clear',label:'비우기',off:empty},
     ...(kind==='progress'&&area&&canLayout()?[{id:'hide',label:'줄 빼기',last:true}]:[])];
 }
 function cellMenuRun(id,cell){
   const kind=cell.dataset.bpCell,row=Number(cell.dataset.bpRow);
-  if(id==='edit')return startEdit(kind,row);
   if(id==='clear'){if(!cellHasText(kind,row)){say('비울 글이 없어요.');return}return clearCell(kind,row,cell)}
   if(id==='hide'){const area=cell.closest('tr[data-bp-area]')?.dataset.bpArea;if(area)return layoutAct(area,{hide:true},cell)}
 }
@@ -265,13 +308,13 @@ function factsHtml(items,records){
   const ones=progress.filter(p=>p.rec?.oneline),rest=progress.filter(p=>!p.rec?.oneline);
   return `${[...ones,...rest].map(lineHtml).join('')}${plans.length?`<p class="biz-cell-plan">→ 이후: ${plans.map(esc).join(' / ')}</p>`:''}`;
 }
-// WEEKLY-화면정돈 ②: 칸 자리 글상자 — 칸 크기 그대로(글 따라 높이 늘어남), 오른쪽 위 글자 '취소' + 작은 [저장]. 안내 줄·칸 고르기·삭제 단추 없음.
+// WEEKLY-화면정돈 ②: 칸 자리 글상자 — 칸 크기 그대로(글 따라 높이 늘어남). 저장·취소 단추 없음(Enter·칸 떠나기 저장, Esc 취소). 안내 줄·칸 고르기·삭제 단추 없음.
 // 쓰던 글(state.editing.value)이 있으면 그것(다시 그려도 그대로).
 function editBox(kind,value,label,max=kind==='owner'?60:2000){
   const v=state?.editing?.value??value;
   const input=kind==='owner'?`<input type="text" maxlength="${max}" value="${esc(v)}" data-bp-field aria-label="${esc(label)}">`
     :`<textarea data-autogrow rows="2" maxlength="${max}" data-bp-field aria-label="${esc(label)}">${esc(v)}</textarea>`;
-  return `<div class="cell-edit"><span class="cell-edit-acts"><button type="button" class="row-act" data-bp-edit-cancel>취소</button><button type="button" class="mini primary" data-bp-edit-save>저장</button></span>${input}</div>`;
+  return `<div class="cell-edit">${input}</div>`;
 }
 function progressCell(ref,row,items,records){
   if(state.now)return nowProgressCell(ref,row,items,records);
@@ -352,19 +395,28 @@ function toggleRecs(space){
 }
 const findRec=key=>{for(const list of state?.now?.recs?.values?.()||[])for(const r of list)if(r.key===key)return r;return null};
 const recLineHtml=(NM,r)=>`<p class="biz-rec-line">${esc(NM.recordLine(r))}${r.full&&r.full.replace(/\s+/g,' ').trim()!==r.text?` <button type="button" class="row-act" data-bp-raw="${esc(r.key)}" aria-label="${esc(`원문 보기: ${r.text}`)}">원문</button>`:''}</p>`;
-function recsHtml(ref,items,records){
-  const {NM,chev}=state.kit,recs=state.now.recs.get(ref.space)||[],n=items.length+recs.length;
-  if(!n)return '';
+// 이번 주 기록 보이는 방식은 순수 함수 한 곳(business-now-model.mjs recsMode): 진행 칸 글이 비면 칸에 바로 펼침(읽기만 — 기록을 진행 글로 복사하지 않음), 글이 있으면 접힘.
+const recCount=(ref,items)=>items.length+(state.now.recs.get(ref.space)||[]).length;
+const recLinesHtml=(NM,ref,items,records)=>`${factsHtml(items,records)}${(state.now.recs.get(ref.space)||[]).map(r=>recLineHtml(NM,r)).join('')}`;
+// 칸에 바로 펼쳐 보일 기록 목록(글이 비었고 기록이 있을 때만, 아니면 '').
+function inlineRecsHtml(ref,items,records,body){
+  const {NM}=state.kit;
+  return NM.recsMode(body,recCount(ref,items))==='inline'?`<div class="biz-rec-list" data-bp-rec-inline>${recLinesHtml(NM,ref,items,records)}</div>`:'';
+}
+function recsHtml(ref,items,records,body=''){
+  const {NM,chev}=state.kit,n=recCount(ref,items);
+  if(NM.recsMode(body,n)!=='fold')return '';
   const open=!!state.openRecs?.has(ref.space);
   const btn=`<button type="button" class="row-act biz-rec-n" data-bp-recs="${esc(ref.space)}" aria-expanded="${open}" aria-label="${esc(`${ref.area} ${ref.task} 이번 주 기록 ${n}`)}">이번 주 기록 ${n} ${chev(open)}</button>`;
-  return open?`${btn}<div class="biz-rec-list" data-bp-rec-list>${factsHtml(items,records)}${recs.map(r=>recLineHtml(NM,r)).join('')}</div>`:btn;
+  return open?`${btn}<div class="biz-rec-list" data-bp-rec-list>${recLinesHtml(NM,ref,items,records)}</div>`:btn;
 }
 function nowProgressCell(ref,row,items,records){
   const {NM}=state.kit,ed=state.editing,v=NM.nowView(state.now.rows,ref.space,state.from);
   if(ed&&ed.kind==='progress'&&ed.row===row)return editBox('progress',v.body,`${ref.area} ${ref.task} 지금 상황`,NM.NOW_BODY_MAX);
   const lines=v.body?v.body.split('\n'):[];
-  const body=lines.length?lines.map(l=>`<p class="biz-hand-line">${esc(l)}</p>`).join(''):'<span class="biz-now-empty">—</span>';
-  const recs=recsHtml(ref,items,records);
+  const inline=inlineRecsHtml(ref,items,records,v.body);
+  const body=lines.length?lines.map(l=>`<p class="biz-hand-line">${esc(l)}</p>`).join(''):(inline||'<span class="biz-now-empty">—</span>');
+  const recs=recsHtml(ref,items,records,v.body);
   return `${body}${recs?`<div class="biz-now-foot">${recs}</div>`:''}`;
 }
 function nowOwnerCell(ref,row){
@@ -376,8 +428,9 @@ async function saveNowEdit(ed,field,ref){
   const {NM,ND}=state.kit,owner=ed.kind==='owner';
   const v=owner?NM.checkOwner(field.value):NM.checkNowBody(field.value);
   if(!v.ok){field.setAttribute('aria-invalid','true');say(`${owner?'담당':'지금 상황'}은 ${v.max}자까지 쓸 수 있어요.`);return}
+  const cur=NM.nowView(state.now.rows,ref.space,state.from);
+  if((owner?cur.owner:cur.body)===v.value){state.editing=null;renderPaper();return}
   const run=state.run,week=state.from;
-  for(const b of box.querySelectorAll('[data-bp-edit-save],[data-bp-edit-cancel]'))b.disabled=true;
   say('저장 중…');
   try{
     let rows;
@@ -385,7 +438,7 @@ async function saveNowEdit(ed,field,ref){
     try{rows=await ND.writeNow(window.KPTURuntime,{rows:state.now.rows,spaceId:ref.space,week,change:owner?{owner_text:v.value}:{body:v.value}})}finally{if(writing===self)writing=null}
     if(!state||run!==state.run||!state.now)return;
     state.now.rows=rows;state.editing=null;say('저장했어요.');renderPaper();
-  }catch{if(state&&run===state.run){say('저장하지 못했어요. 잠시 뒤 다시 해 주세요.');for(const b of box.querySelectorAll('[data-bp-edit-save],[data-bp-edit-cancel]'))b.disabled=false}}
+  }catch{if(state&&run===state.run){say('저장하지 못했어요. 잠시 뒤 다시 해 주세요.')}}
 }
 // ---- WEEKLY-사업영역묶음 ②(시안 docs/design/mockups/weekly-tidy.html ①): 홈 [주간 정리] 2. 1) 첫 칸 = 내 양식의 자리 ----
 // groups = Map(사업영역 이름 → 양식 첫 칸 이름, journal-hwpx.js areaGroups — 한글 파일과 같은 자리 찾기). 양식이 없으면 null → 지금 모양.
@@ -457,15 +510,14 @@ async function saveAreaCell(ed,field){
 // 칸 글 여러 개를 차례로 쓴다(성공하면 글상자를 닫고 다시 그림). 실패하면 글상자·쓰던 글 그대로.
 async function writeBodies(changed,{close=true}={}){
   const {ND}=state.kit,run=state.run,week=state.from;
-  for(const b of box.querySelectorAll('[data-bp-edit-save],[data-bp-edit-cancel]'))b.disabled=true;
-  say('저장 중…');
+    say('저장 중…');
   writing=self;
   try{
     let rows=state.now.rows;
     for(const x of changed)rows=await ND.writeNow(window.KPTURuntime,{rows,spaceId:x.ref.space,week,change:'owner' in x?{owner_text:x.owner}:{body:x.body}});
     if(!state||run!==state.run||!state.now)return false;
     state.now.rows=rows;if(close)state.editing=null;renderPaper();return true;
-  }catch{if(state&&run===state.run){say('저장하지 못했어요. 잠시 뒤 다시 해 주세요.');for(const b of box.querySelectorAll('[data-bp-edit-save],[data-bp-edit-cancel]'))b.disabled=false}return false}
+  }catch{if(state&&run===state.run){say('저장하지 못했어요. 잠시 뒤 다시 해 주세요.')}return false}
   finally{if(writing===self)writing=null}
 }
 // [비우기]: 칸 하나(묶음 진행 칸이면 그 칸의 모든 줄)를 비운다. 확인 뒤 비우고 [되돌리기]로 원래 글을 다시 쓴다.
@@ -482,7 +534,8 @@ async function clearCell(kind,row,anchor){
   say('');
   notify('칸을 비웠어요.',{label:'비운 글',undo:async()=>{if(state?.now)await writeBodies(before.map(x=>as(x,x.text)),{close:false})}});
 }
-function groupsNow(){const g=state?.groups?.();return state?.now&&g instanceof Map&&g.size?g:null}
+function waitingGroups(){return !!(state&&isOpen()&&typeof state.groupsPending==='function'&&state.groupsPending())}
+function groupsNow(){const g=state?.groups?.(state.names);return state?.now&&g instanceof Map&&g.size?g:null}
 const ownRow=area=>area.rows.find(r=>!r.task)||{task:null,items:[]};
 function groupedHtml(placed,records){
   const g=groupsNow(),{NM}=state.kit,refs=[],order=[],byGroup=new Map(),groups=new Map();
@@ -504,29 +557,31 @@ function groupedHtml(placed,records){
       else{
         const lineHtml=l=>`<p class="biz-hand-line">${esc(l)}</p>`;
         const recN=(ref,items)=>items.length+(state.now.recs.get(ref.space)||[]).length;
-        const ownBody=parts.own.lines.map(lineHtml).join(''),ownRecs=recsHtml(ownRef,own.items||[],records);
-        const subHtml=subs.map((x,j)=>{const ls=parts.subs[j].lines;if(!ls.length&&!recN(x.ref,x.row.items||[]))return '';return `<p class="biz-sub-head">◦ ${esc(x.ref.task)}</p>${ls.map(lineHtml).join('')}${recsHtml(x.ref,x.row.items||[],records)}`}).join('');
-        cell=`${ownBody}${subHtml}${ownBody||subHtml?'':'<span class="biz-now-empty">—</span>'}${ownRecs?`<div class="biz-now-foot">${ownRecs}</div>`:''}`;
+        const ownBody=parts.own.lines.map(lineHtml).join(''),subOnly=parts.subs.some((x,j)=>x.lines.length||recN(subs[j].ref,subs[j].row.items||[])),ownBodyText=parts.own.lines.join('\n'),ownGate=subOnly?ownBodyText||'-':ownBodyText,ownInline=inlineRecsHtml(ownRef,own.items||[],records,ownGate),ownRecs=recsHtml(ownRef,own.items||[],records,ownGate);
+        const subHtml=subs.map((x,j)=>{const ls=parts.subs[j].lines;if(!ls.length&&!recN(x.ref,x.row.items||[]))return '';return `<p class="biz-sub-head">◦ ${esc(x.ref.task)}</p>${ls.length?ls.map(lineHtml).join(''):inlineRecsHtml(x.ref,x.row.items||[],records,'')}${recsHtml(x.ref,x.row.items||[],records,ls.join('\n'))}`}).join('');
+        cell=`${ownBody||ownInline}${subHtml}${ownBody||subHtml||ownInline?'':'<span class="biz-now-empty">—</span>'}${ownRecs?`<div class="biz-now-foot">${ownRecs}</div>`:''}`;
       }
-      rows.push(`<tr data-bp-area="${esc(area.name)}">${i===0?`<th scope="rowgroup" rowspan="${list.length}">${esc(k)}</th>`:''}<td>${k===area.name&&list.length===1?'':esc(area.name)}${intoPickHtml(area,placed)}</td><td data-bp-box="progress"${cellAttrs('progress',ownAt,`${area.name} 진행 상황`)}>${cell}</td><td data-bp-box="owner"${cellAttrs('owner',ownAt,`${area.name} 담당`)}>${ownerCell(ownRef,ownAt)}${areaMoreHtml(area,placed)}</td></tr>`);
+      rows.push(`<tr data-bp-area="${esc(area.name)}">${i===0?`<th scope="rowgroup" class="biz-cv" rowspan="${list.length}">${esc(k)}</th>`:''}<td class="biz-cv">${k===area.name&&list.length===1?'':esc(area.name)}${intoPickHtml(area,placed)}</td><td data-bp-box="progress"${cellAttrs('progress',ownAt,`${area.name} 진행 상황`)}>${cell}</td><td class="biz-cv" data-bp-box="owner"${cellAttrs('owner',ownAt,`${area.name} 담당`)}>${ownerCell(ownRef,ownAt)}${areaMoreHtml(area,placed)}</td></tr>`);
     });
   }
   state.rowRefs=refs;state.groupRefs=groups;
-  for(const other of placed.others){const lines=factsHtml(other.items,records);rows.push(`<tr><th scope="row">${esc(other.name==='미분류'?word('보관된 사업영역'):other.name)}</th><td></td><td>${lines}</td><td></td></tr>`)}
+  for(const other of placed.others){const lines=factsHtml(other.items,records);rows.push(`<tr><th scope="row" class="biz-cv">${esc(other.name==='미분류'?word('보관된 사업영역'):other.name)}</th><td class="biz-cv"></td><td>${lines}</td><td class="biz-cv"></td></tr>`)}
   return (rows.length?word`<table class="biz-sum-table biz-sum-grouped" data-bp-grouped><thead><tr><th scope="col">사업영역</th><th scope="col">세부 과제</th><th scope="col">진행 상황 및 이후 계획</th><th scope="col">담당</th></tr></thead><tbody>${rows.join('')}</tbody></table>`:emptyHtml(word('사업영역 없음')))+hiddenLineHtml(placed);
 }
 function paperHtml(placed,records,untagged,all,lineOf){
   const rows=[],refs=[];
   for(const r of records)delete r.used; // 다시 그릴 때마다 보고 줄을 처음부터 짝지음(전에는 두 번째 그림부터 보고 열기 버튼이 빠졌음)
-  if(compact&&groupsNow())return groupedHtml(placed,records);
-  for(const area of placed.areas)area.rows.forEach((row,i)=>{
+  // 양식 묶음이 있는 주는 홈 [주간 정리]·사업 관리 모두 같은 묶음 표(groupedHtml) — 사업 관리는 그 표 아래에 사업영역 안 단 보고·2) 주요 사업·회의결과가 이어진다.
+  const grouped=groupsNow()?groupedHtml(placed,records):'';
+  if(compact&&grouped)return grouped;
+  if(!grouped)for(const area of placed.areas)area.rows.forEach((row,i)=>{
     const ref={area:area.name,task:row.task?.name||'',space:String(row.task?.id??area.id)},n=refs.push(ref)-1;
-    rows.push(`<tr${i===0?` data-bp-area="${esc(area.name)}"`:''}>${i===0?`<th scope="rowgroup" rowspan="${area.rows.length}">${esc(area.name)}${compact?intoPickHtml(area,placed):''}</th>`:''}<td>${esc(ref.task)}</td><td data-bp-box="progress"${cellAttrs('progress',n,`${ref.area}${ref.task?' '+ref.task:''} 진행 상황`)}>${progressCell(ref,n,row.items,records)}</td><td data-bp-box="owner"${cellAttrs('owner',n,`${ref.area}${ref.task?' '+ref.task:''} 담당`)}>${ownerCell(ref,n)}${i===0&&compact?areaMoreHtml(area,placed):''}</td></tr>`);
+    rows.push(`<tr${i===0?` data-bp-area="${esc(area.name)}"`:''}>${i===0?`<th scope="rowgroup" class="biz-cv" rowspan="${area.rows.length}">${esc(area.name)}${compact?intoPickHtml(area,placed):''}</th>`:''}<td class="biz-cv">${esc(ref.task)}</td><td data-bp-box="progress"${cellAttrs('progress',n,`${ref.area}${ref.task?' '+ref.task:''} 진행 상황`)}>${progressCell(ref,n,row.items,records)}</td><td class="biz-cv" data-bp-box="owner"${cellAttrs('owner',n,`${ref.area}${ref.task?' '+ref.task:''} 담당`)}>${ownerCell(ref,n)}${i===0&&compact?areaMoreHtml(area,placed):''}</td></tr>`);
   });
-  state.rowRefs=refs;state.groupRefs=null;
+  if(!grouped){state.rowRefs=refs;state.groupRefs=null}
   // 사업영역을 못 찾은 보고(보관된 사업영역 등)는 읽기만(칸 이름이 없어 직접 쓰기 없음).
-  for(const other of placed.others){const lines=factsHtml(other.items,records);rows.push(`<tr><th scope="row">${esc(other.name==='미분류'?word('보관된 사업영역'):other.name)}</th><td></td><td>${lines}</td><td></td></tr>`)}
-  const table=rows.length?word`<table class="biz-sum-table"><thead><tr><th scope="col">사업영역</th><th scope="col">세부 과제</th><th scope="col">진행 상황 및 이후 계획</th><th scope="col">담당</th></tr></thead><tbody>${rows.join('')}</tbody></table>`:emptyHtml(word('사업영역 없음'));
+  if(!grouped)for(const other of placed.others){const lines=factsHtml(other.items,records);rows.push(`<tr><th scope="row" class="biz-cv">${esc(other.name==='미분류'?word('보관된 사업영역'):other.name)}</th><td class="biz-cv"></td><td>${lines}</td><td class="biz-cv"></td></tr>`)}
+  const table=grouped||(rows.length?word`<table class="biz-sum-table"><thead><tr><th scope="col">사업영역</th><th scope="col">세부 과제</th><th scope="col">진행 상황 및 이후 계획</th><th scope="col">담당</th></tr></thead><tbody>${rows.join('')}</tbody></table>`:emptyHtml(word('사업영역 없음')));
   if(compact)return table+hiddenLineHtml(placed);
   const miss=untagged.length?word`<details class="biz-untagged"><summary>사업영역 안 단 보고 ${untagged.length}건</summary>${untagged.map(m=>`<button type="button" class="biz-cell-line" data-bp-open="${esc(m.id)}">${esc(lineOf(m))}</button>`).join('')}</details>`:'';
   if(state.view?.detail)return `<h3>1) 사업요약표</h3>${table}${miss}<h3>2) 주요 사업·회의결과</h3><ul class="biz-detail-list" data-bp-detail aria-hidden="true"><li><p class="biz-skel-line"></p></li></ul>`;
@@ -541,7 +596,7 @@ self.fileRows=week=>{
   const d=state?.done;
   if(!state||!d||d.run!==state.run||d.from!==week||state.from!==week||state.dirty||state.stale||!state.view)return {status:'loading'};
   if(d.now!=='ready'||!state.now)return {status:d.now==='missing'?'missing':d.now==='error'?'error':'loading'};
-  const {NM}=state.kit,rows=[],grouped=compact&&!!groupsNow();
+  const {NM}=state.kit,rows=[],grouped=!!groupsNow();
   for(const area of laidOut(state.view.placed).areas){
     // 묶음 표(②)는 세부 과제가 있는 사업영역에도 자기 칸이 있다 — 그 칸 글도 한글 파일 그 자리 맨 위 줄로(applyBizWindow head).
     // WEEKLY-화면정돈 ② 0순위: 줄은 화면 칸과 같은 줄 목록(areaParts — 자기 칸 줄이 세부 과제 칸에도 있으면 한 번만).
@@ -562,7 +617,7 @@ self.fileRows=week=>{
 // el = 사업 보고 화면의 늘 펼친 칸 #bizWeekBox. week = 위 주 고르기의 주(월요일 날짜). 화면이 다시 그려질 때마다 불린다.
 // fold = 사업 보고가 여러 주(전체 기간·정한 기간)를 보는 중 → 접힌 한 줄로 시작(BIZ-주간표이번주 ⑥). 홈 작은 상자는 늘 펼침.
 // auto = 사업 보고 하나를 직접 열어 보는 중 → 접힘(BIZ-주간보고접기). visit = 화면에 들어온 횟수(바뀌면 손으로 고른 접힘을 잊음).
-self.mount=(el,{meetings,week,tree=null,groups=null,layout=null,onLayout=null,fold=false,auto=false,visit=0,onFold=null,areas=null,nav=''})=>{
+self.mount=(el,{meetings,week,tree=null,groups=null,groupsPending=null,groupsFailed=null,groupsReady=null,layout=null,onLayout=null,fold=false,auto=false,visit=0,onFold=null,areas=null,nav=''})=>{
   // BIZ-빈표잠깐보임다시: 사업영역 수를 모르면(null) 아무것도 그리지 않는다 — 표 모양은 사업영역이 있다고 확인된 뒤에만(화면도 그동안 칸을 보이지 않음).
   if(!compact&&typeof areas==='function'&&areas()==null)return;
   ensureBox(el);
@@ -584,18 +639,22 @@ self.mount=(el,{meetings,week,tree=null,groups=null,layout=null,onLayout=null,fo
   if(state.visit!==visit||state.auto!==autoNow){state.visit=visit;state.hand=null}
   state.fold=foldNow;state.auto=autoNow;state.onFold=onFold;state.nav=compact?'':nav;
   // ② 묶음(양식 자리)이 바뀌면 다시 읽지 않고 표만 다시 그린다(쓰는 칸이 있으면 그대로).
-  state.groups=groups;state.layout=compact?layout:null;state.onLayout=compact?onLayout:null;const gk=groupKey(groups)+layoutKey(state.layout);const regroup=state.groupKey!==gk;state.groupKey=gk;
+  state.groups=groups;state.groupsReady=groupsReady;state.groupsPending=groupsPending;state.groupsFailed=groupsFailed;state.layout=compact?layout:null;state.onLayout=compact?onLayout:null;const gk=groupKey(groups&&(()=>groups(state.names)))+layoutKey(state.layout)+(state.waiting?'|wait':'');const regroup=state.groupKey!==gk;state.groupKey=gk;
   if(!first){
     // 같은 주이고 사업 보고 자료(화면이 읽어 둔 배열)도 그대로면 이미 그린 것을 다시 읽지 않는다(화면이 다시 그려질 때마다·[+] 창을 열 때마다 서버를 부르지 않게).
     const same=state.from===from&&state.seen===meetings()&&!!state.view&&!state.stale&&!state.dirty&&(!tree||state.treeSeen===tree());
     state.meetings=meetings;state.tree=tree;
-    if(same||(state.editing&&state.from===from)){applyFold(state.from);if(same&&regroup&&!state.editing)renderPaper();return} // 쓰는 칸이 있으면 같은 주에서는 다시 그리지 않는다(쓰던 글 보호)
+    // 묶음을 기다리며 이미 읽는 중인 같은 주(묶음이 와서 화면이 다시 부른 것)는 다시 읽지 않는다 — 읽던 그림이 묶음과 함께 한 번에 그린다.
+    if(state.parked===from&&state.from===from&&state.seen===meetings()&&(!tree||state.treeSeen===tree())){applyFold(state.from);return}
+    if(same||(state.editing&&state.from===from)){applyFold(state.from);if(same&&regroup&&!state.editing&&!state.waiting)renderPaper();return} // 쓰는 칸이 있으면 같은 주에서는 다시 그리지 않는다(쓰던 글 보호)
     state.from=from;state.to=shiftDays(from,6);
   }
   state.seen=meetings();state.stale=false;state.treeSeen=tree?tree():null;
   applyFold(from);
   if(!isOpen()){state.dirty=true;return} // 접힌 동안은 읽지 않고, 펼칠 때 읽는다
   state.dirty=false;
+  // 양식 묶음 읽기는 표 그리기(목록·종류 읽기)를 기다리지 않고 지금 시작한다(읽는 데 가장 오래 걸리는 쪽이라, 뒤에서 시작하면 그만큼 늦게 뜬다). 묵은 묶음이 있으면 기다림 없음.
+  if(!compact&&isWeek(from,state.to)&&!isOldWeek(from))state.groupsPending?.();
   void paint();
 };
 return self;
@@ -604,10 +663,10 @@ const groupKey=groups=>{const g=groups?.();return g instanceof Map&&g.size?JSON.
 const layoutKey=layout=>{const l=layout?.();return l?JSON.stringify([l.hide,[...l.into]]):''};
 // 사업 보고 화면의 늘 펼친 칸(#bizWeekBox) — 상자마다 부품 하나.
 const boxes=new WeakMap();
-export function mountWeekSummary(el,{meetings,week,fold=false,auto=false,visit=0,onFold=null,areas=null,nav=''}){
+export function mountWeekSummary(el,{meetings,week,fold=false,auto=false,visit=0,onFold=null,areas=null,nav='',groups=null,groupsPending=null,groupsFailed=null,groupsReady=null}){
   let inst=boxes.get(el);
   if(!inst){inst=createBizSummary();boxes.set(el,inst)}
-  inst.mount(el,{meetings,week,fold,auto,visit,onFold,areas,nav});
+  inst.mount(el,{meetings,week,fold,auto,visit,onFold,areas,nav,groups,groupsPending,groupsFailed,groupsReady});
 }
 // 홈 [주간 정리] 2. 1): 같은 부품의 1) 사업요약표만. el은 부품이 가진 상자 하나 — 화면이 다시 그려도 그 자리에 옮겨 붙인다
 // (다시 읽지 않고 쓰던 칸도 그대로). update({meetings, week, tree}): meetings() = 그 화면이 이미 읽은 그 주 사업 보고, tree() = 이미 읽은 활성 사업 나무
@@ -615,5 +674,5 @@ export function mountWeekSummary(el,{meetings,week,fold=false,auto=false,visit=0
 export function createBizSummaryBox(){
   const el=document.createElement('div');el.className='biz-week-box biz-week-compact';el.dataset.bizSummaryBox='';
   const inst=createBizSummary({compact:true});
-  return {el,update:({meetings,week,tree,groups=null,layout=null,onLayout=null})=>inst.mount(el,{meetings,week,tree,groups,layout,onLayout}),fileRows:week=>inst.fileRows(week)};
+  return {el,update:({meetings,week,tree,groups=null,groupsPending=null,groupsFailed=null,layout=null,onLayout=null})=>inst.mount(el,{meetings,week,tree,groups,groupsPending,groupsFailed,layout,onLayout}),fileRows:week=>inst.fileRows(week)};
 }

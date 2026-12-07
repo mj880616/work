@@ -102,7 +102,8 @@ for (const [name, viewport] of [['PC 1280', {width: 1280, height: 800}], ['폰 4
       const row = (await nodes(page))[0];
       expect(row.type).toBe('photo_row');
       expect(row.content[1].attrs.width).toBeGreaterThan(0);
-      expect('width' in row.content[0].attrs).toBe(false);
+      // S87-08: 줄 안 사진 한 장의 크기를 바꾸면 그 줄 전체가 같은 크기다
+      expect(row.content[0].attrs.width).toBe(row.content[1].attrs.width);
       expect(await widthOf(fig)).not.toBe(before);
     });
     test('이미 폭이 저장된 그림도 눌러 선택되고, 두 번째 조절·삭제까지 된다', async ({page}) => {

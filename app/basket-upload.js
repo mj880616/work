@@ -135,13 +135,23 @@ function failure(e) {
   // NOTE-파일붙이기: basket-files refuses a shared (or unreadable) "노트 첨부" folder before it uploads anything.
   if (e.code === 'drive_folder_not_private') return uploadError('Drive의 "노트 첨부" 폴더가 공유되어 있어 올리지 않았어요. 공유를 끈 뒤 다시 시도해 주세요.', e.code, e.status);
   if (e.code === 'drive_folder_permissions_unavailable') return uploadError('Drive 폴더의 공유 상태를 확인하지 못해 올리지 않았어요. 잠시 뒤 다시 시도해 주세요.', e.code, e.status);
-  return uploadError('첨부를 저장하지 못했어요. 선택한 파일과 Drive 연결 상태를 확인해 주세요.', e.code, e.status);
+  // 서버가 돌려주는 거절 이유(코드)는 어느 것이든 일상어로 보인다 — 모르는 코드여도 '반응 없음'이 되지 않게 아래 한 줄로 끝낸다.
+  const known = {
+    file_empty: '빈 파일은 올릴 수 없어요.',
+    file_missing: '올릴 파일을 받지 못했어요. 파일을 다시 선택해 주세요.',
+    file_metadata_invalid: '파일 이름이나 형식을 확인하지 못해 올리지 않았어요. 이름을 바꾸거나 다른 파일로 해 보세요.',
+    too_many_attachments: '한 번에 보낼 수 있는 파일 수를 넘었어요. 나눠서 올려 주세요.',
+    duplicate_attachment: '이미 이 노트에 붙어 있는 파일이에요.',
+    title_invalid: '제목을 확인하지 못해 올리지 않았어요.',
+    raw_text_too_long: '글은 20,000자까지 저장할 수 있어요.',
+  };
+  if (known[e.code]) return uploadError(known[e.code], e.code, e.status);
+  return uploadError('첨부를 저장하지 못했어요. 선택한 파일과 Drive 연결 상태를 확인해 주세요.' + (e.status ? ` (오류 ${e.status})` : ''), e.code, e.status);
 }
 export function validateBatch(batch, raw_text = '') {
   if (batch.blocked) throw batch.blocked;
   if (!batch.note_id && [...raw_text.replace(/\r\n|\r|\n/g, '\r\n')].length > 20000) throw Error('글은 20,000자까지 저장할 수 있습니다.');
   const pending = batch.entries.filter(e => e.kind !== 'success');
-  if (batch.attachments.length + pending.length > 20) throw Error('글에는 파일을 20개까지 첨부할 수 있습니다.');
   for (const {file} of pending) {
     if (!file?.size) throw Error('빈 파일은 첨부할 수 없어요.');
     if (file.size > MAX_BYTES) throw Error('파일은 100MiB까지 첨부할 수 있습니다.');
@@ -243,6 +253,7 @@ export async function readNewPhotos(batch, originalIds, {rt = window.KPTURuntime
 //   read and write, so a second photo put in while the first is being read goes up right after that reading, not in the middle of it.
 const NO_OCR = Object.freeze({enabled:false});
 const noteTurns = new Map();
+const noteOwed = new Map(); // 노트 id → 글자 읽기를 미뤄 둔 사진 id들(S87-05 'hold')
 function noteTurn(id, fn) {
   const before = noteTurns.get(id) || Promise.resolve();
   const mine = before.then(fn, fn), tail = mine.then(() => {}, () => {});
@@ -276,7 +287,17 @@ export async function uploadNoteFiles(noteId, batch, {rt = window.KPTURuntime, i
       return uploadBatch(batch, {rt, isCurrent, onChange, ocr:NO_OCR, ...(request ? {request} : {})});
     });
   } catch (error) { throw noteUploadError(error, noteId, batch, options); }
+  // S87-05 'hold'(사진을 여러 장 잇달아 올리는 중 — 아직 뒤에 더 올릴 사진이 있다): 사진 글자 읽기를 지금 하지 않는다. 읽기는 노트의 줄(noteTurn)을 잡고 있어
+  // 다음 사진 올리기를 그 뒤로 밀었다(사진마다 읽기가 끝나야 다음 장이 시작). 이 사진들은 모아 두었다가 마지막 사진을 올린 뒤 한 번에 읽는다.
+  if (photoText === 'hold') {
+    const owed = noteOwed.get(noteId) || new Set();
+    for (const file of batch.attachments) if (file?.drive_file_id && !originalIds.has(file.drive_file_id)) owed.add(file.drive_file_id);
+    noteOwed.set(noteId, owed);
+    return result;
+  }
   if (photoText !== 'later' && photoText !== 'wait') return result;
+  const owedIds = noteOwed.get(noteId); noteOwed.delete(noteId);
+  if (owedIds) originalIds = new Set([...originalIds].filter(id => !owedIds.has(id)));
   const reading = noteTurn(noteId, () => readNotePhotos(noteId, batch, originalIds, {rt, ocr}));
   if (photoText === 'wait') { await reading; return result; }
   void reading.then(saved => { if (saved) globalThis.window?.dispatchEvent?.(new CustomEvent('kptu:note-files-sent', {detail:{id:noteId, text:false}})); });
@@ -297,7 +318,7 @@ export function mountBasketPicker(host, {id, filesHost, dropTarget, pasteTarget 
   host.classList.add('basket-clip-picker');
   host.innerHTML = `<input id="${id}" class="library-file-input" type="file" multiple tabindex="-1" aria-hidden="true"><button type="button" class="basket-clip" data-basket-clip aria-label="파일 첨부" aria-controls="${id}"><svg class="basket-clip-icon" viewBox="0 0 16 16" width="18" height="18" aria-hidden="true" focusable="false"><path d="M13.2 7.6 8.1 12.7a3.3 3.3 0 0 1-4.7-4.7l5.4-5.4a2.2 2.2 0 0 1 3.1 3.1L6.6 11a1.1 1.1 0 0 1-1.6-1.6l4.8-4.8" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="basket-clip-label">첨부</span><span class="basket-clip-count" data-basket-count aria-hidden="true" hidden></span></button>`;
   filesHost.classList.add('basket-file-selection');
-  filesHost.innerHTML = `<small class="basket-file-hint" data-basket-hint hidden>파일당 100MiB · 20개까지</small><div data-basket-progress hidden></div><div class="library-selected-files" data-basket-files aria-live="polite"></div>`;
+  filesHost.innerHTML = `<small class="basket-file-hint" data-basket-hint hidden>파일당 100MiB까지</small><div data-basket-progress hidden></div><div class="library-selected-files" data-basket-files aria-live="polite"></div>`;
   dropTarget.classList.add('basket-drop-target');
   const input = host.querySelector('input'), clip = host.querySelector('button'), badge = host.querySelector('[data-basket-count]'), hint = filesHost.querySelector('[data-basket-hint]'), rows = filesHost.querySelector('[data-basket-files]');
   let renderedBatch;

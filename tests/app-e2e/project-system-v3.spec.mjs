@@ -841,9 +841,9 @@ for(const extra of [0,200])test(`D-project requests stay constant with ${extra} 
  expect(state.gtCalls.filter(x=>x.action==='overview').length).toBeLessThanOrEqual(1);
  // MTG-프로젝트합치기 ①: 사업영역 관리는 사업 보고 위 창이라, 밑의 사업 보고 화면이 자기 보고 연결을 읽는다(사업영역 수와 무관한 고정 몫). 목록은 연결을 읽지 않는다.
  expect(state.restCalls.filter(x=>x.name==='app_record_links').length).toBeLessThanOrEqual(8);
- // (app_documents는 밑의 사업 보고 화면이 자기 자료 수를 한 번 읽는다 — 사업영역 수와 무관.)
+ // (app_documents는 밑의 사업 보고 화면이 자기 자료 수를 한 번 읽고 — WEEKLY-요약표사업관리마감: 거기 이번 주 요약표가 양식 묶음용 바탕을 찾느라 개인본·확정본 두 번 더 읽는다. 모두 사업영역 수와 무관한 고정 몫.)
  expect(state.restCalls.filter(x=>x.name==='app_project_progress_updates'||x.name==='app_project_milestones')).toHaveLength(0);
- expect(state.restCalls.filter(x=>x.name==='app_documents').length).toBeLessThanOrEqual(1);
+ expect(state.restCalls.filter(x=>x.name==='app_documents').length).toBeLessThanOrEqual(3);
  await expect(page.locator('#ps3ArchiveBtn')).toBeHidden();
  await expect(page.locator('[data-ps3-total]')).toHaveText(`사업영역 ${extra+1}개`);
 });
@@ -1167,6 +1167,8 @@ test('TRASH 줄 밀기 412: 왼쪽 밀기 [되살리기]·[영구 삭제] 칸, �
   // 오른쪽 밀기 = 그 줄이 바로 골라진다(S70-64, 칸이 열려 남지 않음) → 'n개 선택됨 · [되살리기]'(상위가 휴지통인 줄은 건너뜀).
   await tick();await swipe('solo-2',320);
   const bar=page.locator('#ps3ArchiveModal .row-swipe-pickbar');
+  await expect(list.locator('[data-row-swipe-key="select"]')).toHaveCount(1);await expect(bar).toBeHidden(); // 밀기만으로는 선택되지 않는다(READ-밀기선택분리)
+  await list.locator('[data-row-swipe-key="select"]').click();
   await expect(bar).toBeVisible();
   await expect(list.locator('[data-row-swipe-key="select"]')).toHaveCount(0);
   await expect(bar.locator('.row-swipe-pick-count')).toHaveText('1개 선택됨');

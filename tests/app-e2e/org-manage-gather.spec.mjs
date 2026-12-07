@@ -94,7 +94,7 @@ test('폰 390 줄 밀기: 왼쪽 [보관][이름 바꾸기][삭제](밀기만으
  await expect(page.locator('#soEditHeading')).toHaveText('이름 바꾸기');await expect(page.locator('#soEditName')).toHaveValue(second);
  await page.locator('[data-so-close="soEditModal"]').click();await expect(page.locator('#soEditModal')).toBeHidden();
  // 오른쪽 밀기 = 이 화면의 '여러 개 선택해 삭제'를 그 줄로 연다(선택만, 서버 쓰기 없음)
- await expect(async()=>{await swipe(r2,200);await expect(page.locator('#soOrganizationList .so-pick-bar')).toBeVisible({timeout:1000})}).toPass({timeout:10000});
+ await expect(async()=>{await swipe(r2,200);const pc=page.locator('#soOrganizationList [data-row-swipe-key="select"]');await expect(pc).toBeVisible({timeout:1000});await expect(page.locator('#soOrganizationList .so-pick-bar')).toBeHidden();await pc.dispatchEvent('click');if(!await page.locator('#soOrganizationList .so-pick-bar').isVisible())await pc.dispatchEvent('click');await expect(page.locator('#soOrganizationList .so-pick-bar')).toBeVisible({timeout:1000})}).toPass({timeout:10000});
  await expect(page.locator('#soOrganizationList [data-so-pick="ord-1"]')).toBeChecked();
  expect(await page.evaluate(()=>window.__orgDeletes)).toEqual([]);
  expect(errors).toEqual([]);

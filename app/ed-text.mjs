@@ -7,6 +7,7 @@
 import {cleanDoc, bulletGlyph, orderedLabel, fileSizeText} from './ed-schema.mjs';
 
 export const RULE_TEXT = '────';
+export const VRULE_TEXT = '│';
 export const TELEGRAM_RULE = '──────────';
 
 const textOf = node => {
@@ -42,6 +43,7 @@ function linesOf(blocks, style, indent = '', depth = {bullet: 0, ordered: 0}) {
       case 'heading': push(textOf(node).split('\n').map(l => indent + l)); break;
       case 'code_block': push(textOf(node).split('\n').map(l => indent + l)); break;
       case 'horizontal_rule': push([indent + (style === 'telegram' ? TELEGRAM_RULE : RULE_TEXT)]); break;
+      case 'vertical_rule': push([indent + VRULE_TEXT]); break;
       case 'image': push([indent + photoText(node)]); break;
       case 'photo_row': push((node.content || []).map(p => indent + photoText(p))); break;
       case 'file': push([indent + fileText(node)]); break;
@@ -116,7 +118,8 @@ function blocksHtml(blocks, pad = '', depth = {bullet: 0, ordered: 0}) {
       case 'heading': return `<p style="${P};font-size:${HEAD_SIZE[node.attrs.level]}${alignCss(node)}"><b>${pad}${inlineHtml(node)}</b></p>`;
       case 'code_block': return textOf(node).split('\n').map(l => `<p style="${P}">${pad}${esc(l) || '<br>'}</p>`).join('');
       case 'horizontal_rule': return `<p style="${P}">${pad}${RULE_TEXT}</p>`;
-      case 'image': return `<p style="${P};text-align:center">${esc(photoText(node))}</p>`;
+      case 'vertical_rule': return `<p style="${P};text-align:center">${pad}${VRULE_TEXT}</p>`;
+      case 'image': return `<p style="${P};text-align:${node.attrs?.align === 'left' || node.attrs?.align === 'right' ? node.attrs.align : 'center'}">${esc(photoText(node))}</p>`;
       case 'photo_row': return `<p style="${P};text-align:center">${esc((node.content || []).map(photoText).join(' '))}</p>`;
       case 'file': return `<p style="${P}">${pad}${esc(fileText(node))}</p>`;
       case 'blockquote': return blocksHtml(node.content, pad + '&nbsp;&nbsp;', depth);

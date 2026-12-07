@@ -16,6 +16,17 @@
   .biz-sum-table thead th:nth-child(2),.biz-skel-table thead th:nth-child(2){width:19%}
   .biz-sum-table thead th:nth-child(4),.biz-skel-table thead th:nth-child(4){width:13%}
 }
+/* WEEKLY-표폰열(시안 승인): 폰(760px 이하)에서만 1·2·4열(사업영역·세부 과제·담당)을 아주 좁은 세로 글씨로, 3열(진행 상황 및 이후 계획)이 남는 폭을 쓴다.
+   칸 높이는 줄 높이를 따라 늘어 글이 잘리지 않고, ⋯ 메뉴·고르기 상자·글상자는 가로 그대로. 담당 칸을 고치는 중이거나 칸 안으로 옮길 칸을 고르는 중에는 좁은 열로는 쓸 수 없어 위 기본 폭으로 돌아간다. */
+@media(max-width:760px){
+  .biz-sum-table:not(:has(td[data-bp-box="owner"] .cell-edit,.biz-into-pick)) :is(:is(th,td).biz-cv,thead th:is(:nth-child(1),:nth-child(2),:nth-child(4))){width:10%;padding:4px 2px;line-height:1.2;writing-mode:vertical-rl;text-align:center;vertical-align:middle}
+  .biz-skel-table :is(thead,tbody) :is(th,td):is(:nth-child(1),:nth-child(2),:nth-child(4)){width:10%;padding:4px 2px;line-height:1.2;writing-mode:vertical-rl;text-align:center;vertical-align:middle}
+  :is(.biz-sum-table:not(:has(td[data-bp-box="owner"] .cell-edit,.biz-into-pick)),.biz-skel-table) thead th:nth-child(3){width:70%}
+  .biz-sum-table :is(.row-more,select,button,input,textarea){writing-mode:horizontal-tb}
+  /* 담당 칸을 고치는 중: 글상자가 쓸 만한 폭이 되도록 4열을 넓힌다(진행 상황 열이 그만큼 줄어듦). */
+  .biz-sum-table:has(td[data-bp-box="owner"] .cell-edit) thead th:nth-child(4){width:32%}
+  .biz-sum-table:has(td[data-bp-box="owner"] .cell-edit) thead th:nth-child(3){width:34%}
+}
 .biz-cell-line{display:block;width:100%;padding:1px 0;border:0;background:none;text-align:left;font:inherit;color:inherit;cursor:pointer}
 .biz-cell-line:hover,.biz-cell-line:focus-visible{text-decoration:underline}
 .biz-cell-plan{margin:2px 0 0;color:var(--kptu-muted)}
@@ -31,7 +42,6 @@
 .biz-sum-table td[data-bp-cell]{cursor:default;-webkit-touch-callout:none}
 .biz-sum-table td[data-bp-cell]:focus-visible{outline:2px solid var(--kptu-accent);outline-offset:-2px}
 .cell-edit{position:relative;display:grid}
-.cell-edit-acts{display:flex;justify-content:flex-end;align-items:center;gap:6px;margin:0 0 2px}
 .cell-edit textarea,.cell-edit input{width:100%;box-sizing:border-box;min-width:0;font:inherit;font-size:var(--ds-text-row);resize:none}
 .biz-rec-n{display:inline-flex;align-items:center;gap:2px;margin:2px 8px 0 0}
 .biz-rec-list{margin:2px 0 0;padding-left:6px;border-left:2px solid var(--kptu-border);color:var(--kptu-muted);font-size:12px}

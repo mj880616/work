@@ -216,10 +216,37 @@ test('workflow checks the Web1 closed notice on work and keeps the share and abo
 // S68-01: bokdoong.com shows its own moved notice; the old phone app sign-in return page stays, return pages go on.
 test('workflow checks the bokdoong.com moved notice, the kept sign-in return page and the forwarded returns', () => {
   const title = '주소가 workonplus.com으로 바뀌었어요';
-  assert.ok(workflow.includes(`check_moved_notice 'https://bokdoong.com/' 'https://workonplus.com/work/app/' '${title}'`));
+  assert.ok(workflow.includes("check_blog_page 'https://bokdoong.com/'"), 'the root is the blog page (BLOG ②-b)');
+  assert.ok(!workflow.includes("check_moved_notice 'https://bokdoong.com/' "), 'the root is no longer the moved notice');
   assert.ok(workflow.includes(`check_moved_notice 'https://bokdoong.com/work/app/?view=calendar' 'https://workonplus.com/work/app/?view=calendar' '${title}'`));
   assert.ok(workflow.includes("check_redirect 'https://bokdoong.com/work/app/onedrive-return.html?probe=1' 'https://workonplus.com/work/app/onedrive-return.html?probe=1'"));
   assert.ok(workflow.includes("check_redirect 'https://bokdoong.com/work/app/?view=calendar&google=error&native=android' 'https://workonplus.com/work/app/?view=calendar&google=error&native=android'"));
   assert.ok(workflow.includes("check_200 'https://bokdoong.com/work/app/native-callback.html?native=android' 'text/html'"));
   assert.ok(!workflow.includes("check_redirect 'https://bokdoong.com/' 'https://bokdoong.com/work/app/'"), 'the root no longer goes to the app');
+});
+
+// BLOG ②-b 뒤 점검: 운영 Pages 빌드는 blog.js 참조에 ?v=<해시 10자>를 붙인다. 워크플로의 실제 조건을 꺼내 소스 모양·빌드 모양·
+// 다른 화면(앱 알림)에 돌려, 블로그 화면만 통과시키는 힘이 유지되는지 본다.
+test('workflow check_blog_page accepts the blog page as built (hashed blog.js) and still rejects other pages', () => {
+  const fn = workflow.slice(workflow.indexOf('check_blog_page() {'));
+  const cond = fn.slice(fn.indexOf('if [[ "$code" == "200" ]]'), fn.indexOf('; then'));
+  assert.ok(cond.includes('blMain') && cond.includes('workonplus.com/work/app/'), 'the four conditions stay');
+  const source = readFileSync(resolve(root, 'blog/index.html'), 'utf8');
+  const built = source.replace('src="./blog.js"', 'src="./blog.js?v=0123456789"').replace('href="./blog.css"', 'href="./blog.css?v=abcdef0123"');
+  assert.notEqual(built, source);
+  const dir = mkdtempSync(resolve(tmpdir(), 'blog-check-'));
+  const run = (name, body) => {
+    const file = resolve(dir, name);
+    writeFileSync(file, body);
+    return spawnSync('bash', ['-c', `code=200; body="$1"; ${cond}; then exit 0; else exit 1; fi`, 'bash', file]).status;
+  };
+  try {
+    assert.equal(run('source.html', source), 0, 'source shape');
+    assert.equal(run('built.html', built), 0, 'built shape (?v= hash)');
+    assert.equal(run('bad-hash.html', source.replace('src="./blog.js"', 'src="./blog.js?v=zz"')), 1, 'non-hex version is not accepted');
+    assert.equal(run('other-script.html', built.replace('./blog.js?v=0123456789', './other.js')), 1, 'another script is not the blog page');
+    assert.equal(run('no-main.html', built.replace('id="blMain"', 'id="x"')), 1, 'no blMain');
+    assert.equal(run('notice.html', built.replace('<title>블로그</title>', '<title>주소가 workonplus.com으로 바뀌었어요</title>')), 1, 'moved notice title');
+    assert.equal(run('app.html', `${built}<a href="https://workonplus.com/work/app/">`), 1, 'app link marks the notice');
+  } finally { rmSync(dir, { recursive: true, force: true }); }
 });

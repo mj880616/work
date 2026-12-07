@@ -143,16 +143,17 @@ for (const [label, viewport, touch] of [['PC 1280', {width: 1280, height: 800}, 
       await page.keyboard.type('/');
       const list = page.getByRole('listbox', {name: '넣을 블록'});
       await expect(list).toBeVisible();
-      await expect(list.getByRole('option')).toHaveText(['제목 1', '제목 2', '제목 3', '글머리 목록', '번호 목록', '할 일 체크', '인용', '구분선', '표', '접기 블록', '코드']);
+      // NOTE-노트편집기PC ①: 묶음 차례(글 → 넣기)로 보인다.
+      await expect(list.locator('.ed-slash-name')).toHaveText(['제목 1', '제목 2', '제목 3', '글머리 목록', '번호 목록', '할 일 체크', '인용', '접기 블록', '코드', '구분선', '세로 구분선', '표']);
       await page.keyboard.type('h2');
-      await expect(list.getByRole('option')).toHaveText(['제목 2']);
+      await expect(list.locator('.ed-slash-name')).toHaveText(['제목 2']);
       await page.keyboard.press('Enter');
       await expect(list).toBeHidden();
       await page.keyboard.type('회의 안건');
       await expect(box.locator('h3.ed-h2')).toHaveText('회의 안건');
       await page.keyboard.press('Enter');
       await page.keyboard.type('/접기');
-      await expect(list.getByRole('option')).toHaveText(['접기 블록']);
+      await expect(list.locator('.ed-slash-name')).toHaveText(['접기 블록']);
       await page.keyboard.press('Enter');
       await page.keyboard.type('세부');
       await page.keyboard.press('Enter');

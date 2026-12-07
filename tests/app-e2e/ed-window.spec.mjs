@@ -26,9 +26,9 @@ async function start(page, {width, doc = null, text = '', limit = 0, textOnly = 
   await expect(input(page)).toBeVisible();
   return errors;
 }
-// A small box of the editor: the color list on PC, the 글자 group list on a phone.
+// A small box of the editor: the 정렬 list on PC, the 글자 group list on a phone.
 const openBox = async (page, width) => {
-  const name = width < 700 ? '글자 서식 선택' : '글자색 선택';
+  const name = width < 700 ? '글자 서식 선택' : '정렬 선택';
   await win(page).locator('.ed-tools').getByRole('button', {name, exact: true}).click();
   await expect(win(page).locator('.ed-pop:visible').first()).toBeVisible();
 };

@@ -53,8 +53,8 @@ for(const [width,name] of [[412,'phone-412'],[673,'fold-673'],[1280,'pc-1280']])
   await page.evaluate(()=>scrollTo(0,0));await expect(field).toBeFocused();
   await page.screenshot({path:shot(info,`note-edit-focus-${name}.png`)});
   // A format button with keyboard focus keeps the same one ring (focus is still inside the editor).
-  await bar.locator('[data-ed-cmd="strong"]').focus();
-  await expect(bar.locator('[data-ed-cmd="strong"]')).toBeFocused();
+  await bar.locator('[data-ed-cmd="style"]').focus();
+  await expect(bar.locator('[data-ed-cmd="style"]')).toBeFocused();
   expect((await ringOf(editor)).shadow).toBe(ring);
   // Focus leaves the editor → no ring.
   await page.locator('[data-note-title-input]').focus();

@@ -36,3 +36,13 @@ test('서버(Edge) 사본이 앱 원본과 같다', () => {
   const edge = readFileSync(new URL('../supabase/functions/_shared/ed-schema.mjs', import.meta.url), 'utf8');
   assert.ok(edge.endsWith(app) && edge.startsWith('// Source of truth'));
 });
+
+test('image.align: 사진은 왼쪽·가운데·오른쪽을 따로 저장하고, 값 없는 옛 사진은 그대로 값 없음', () => {
+  const al = a => cleanDoc(ed1(pic({align: a}))).doc.content[0].attrs.align;
+  assert.equal(al('left'), 'left');
+  assert.equal(al('center'), 'center');
+  assert.equal(al('right'), 'right');
+  for (const bad of ['justify', 'diagonal', null, undefined, 1, {}]) assert.equal(al(bad), undefined, String(bad));
+  // 글 줄의 왼쪽은 여전히 값 없음으로 저장된다
+  assert.equal(cleanDoc(ed1({type: 'paragraph', attrs: {style: 'body2', align: 'left'}, content: [{type: 'text', text: 'a'}]})).doc.content[0].attrs.align, undefined);
+});

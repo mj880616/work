@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 
 // SUMMARY-자료요약노트 ①: 자료 요약 = 노트 한 개 + metadata.summary(새 표·새 칸 없음). 모양·고정 쓰기·폴더·원문 줄·백단 구분·서버 쓰기와의 충돌 없음.
-import {noteSig, buildSummaryMeta, summaryOf, isSummaryNote, summaryState, canRedoOverwrite, summaryTitle, findSummaryFolder, summaryFolderOrder, summaryNoteForDoc, sourceLine, SUMMARY_FOLDER, SUMMARY_NAME_MAX} from '../app/summary-note-model.mjs';
+import {noteSig, buildSummaryMeta, summaryOf, isSummaryNote, summaryState, canRedoOverwrite, summaryTitle, findSummaryFolder, summaryFolderOrder, summaryNoteForDoc, sourceLine, sourceSlot, SUMMARY_NO_SOURCE, SUMMARY_UNLINKED, SUMMARY_FOLDER, SUMMARY_NAME_MAX} from '../app/summary-note-model.mjs';
 import {createNoteDoc} from '../app/basket-data.js';
 import {startSummaryNote, ensureSummaryFolder, findSummaryNoteId} from '../app/summary-note-create.js';
 
@@ -77,10 +77,23 @@ test('the note for a source: newest first, hidden (locked) ones skipped, bad ids
 });
 
 test('source line: only a summary with a source gets one; the name comes from the saved copy', () => {
-  assert.deepEqual(sourceLine({metadata: {summary: {by: 'user', doc: DOC, name: '가상 자료'}}}), {doc: DOC, name: '가상 자료', text: '원문: 가상 자료'});
+  assert.deepEqual(sourceLine({metadata: {summary: {by: 'user', doc: DOC, name: '가상 자료'}}}), {doc: DOC, name: '가상 자료', text: '원자료: 가상 자료'});
   assert.equal(sourceLine({metadata: {summary: {by: 'user'}}}), null);
   assert.equal(sourceLine({metadata: {}}), null);
-  assert.equal(sourceLine({metadata: {summary: {by: 'user', doc: DOC}}}).text, '원문');
+  assert.equal(sourceLine({metadata: {summary: {by: 'user', doc: DOC}}}).text, '원자료');
+});
+
+test('source slot: every summary note gets exactly one final line (open · gone · unlinked); plain notes get none', () => {
+  const withDoc = {metadata: {summary: {by: 'ai', doc: DOC, name: '가상 자료'}}};
+  assert.deepEqual(sourceSlot(withDoc), {kind: 'open', text: '원자료: 가상 자료', doc: DOC, chips: [{doc: DOC, name: '가상 자료'}]});
+  assert.deepEqual(sourceSlot(withDoc, false), {kind: 'open', text: '원자료: 가상 자료', doc: DOC, chips: [{doc: DOC, name: '가상 자료'}]});
+  assert.deepEqual(sourceSlot(withDoc, true), {kind: 'gone', text: SUMMARY_NO_SOURCE, doc: DOC, chips: [{doc: DOC, name: '가상 자료'}]});
+  assert.equal(SUMMARY_NO_SOURCE, '원자료를 찾을 수 없어요');
+  // 연결 값이 없는 옛 요약(by 만 있거나 doc 이 uuid 가 아님): 안내 한 줄
+  for (const summary of [{by: 'user'}, {by: 'ai', name: '가상 자료'}, {by: 'ai', doc: 'not-a-uuid'}]) assert.deepEqual(sourceSlot({metadata: {summary}}, true), {kind: 'none', text: SUMMARY_UNLINKED, doc: '', chips: []});
+  assert.deepEqual(sourceSlot({metadata: {summary: {by: 'user', doc: DOC}}}).chips, [{doc: DOC, name: '원자료'}]); // 이름 사본이 없으면 칩 이름은 '원자료'
+  assert.equal(sourceSlot({metadata: {}}), null);
+  assert.equal(sourceSlot({}), null);
 });
 
 function runtime({folders = [], notes = []} = {}) {

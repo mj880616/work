@@ -32,18 +32,35 @@ export const HIGHLIGHTS = [['yellow', '노랑'], ['green', '연두'], ['blue', '
 const COLOR_NAMES = {red:1, orange:1, green:1, blue:1, purple:1, gray:1};
 const HIGHLIGHT_NAMES = {yellow:1, green:1, blue:1, pink:1, orange:1};
 // Block nodes and what they hold. Inline: text, hard_break.
-export const BLOCK_NODES = ['paragraph', 'heading', 'blockquote', 'bullet_list', 'ordered_list', 'list_item', 'horizontal_rule',
+export const BLOCK_NODES = ['paragraph', 'heading', 'blockquote', 'bullet_list', 'ordered_list', 'list_item', 'horizontal_rule', 'vertical_rule',
   'code_block', 'image', 'photo_row', 'file', 'table', 'table_row', 'table_cell', 'table_header', 'toggle'];
 // Photo src is our own id, never an address: drive:<Drive file id> (notes·diary·updates, ③) or share:<photo id> (share pages, ②).
 // Until ② a photo is a place only (src null) with its description.
 export const PHOTO_SRC = /^(drive|share):[A-Za-z0-9_-]{1,200}$/;
+// 올리는 중인 사진 자리(S87-05): [저장]을 눌렀을 때 아직 다 못 올린 사진은 src 없는 사진 자리 + 이 표(wait)로 저장되고, 다 올라가면 뒤에서 그 자리의 src가 채워진다.
+export const WAIT_ID = /^[A-Za-z0-9_-]{6,40}$/;
 // The id inside a share-page photo src ("share:<id>"), or '' for any other src (a drive: photo is not a share-page photo).
 export function pagePhotoId(src) {
   return typeof src === 'string' && src.indexOf('share:') === 0 && PHOTO_SRC.test(src) ? src.slice(6) : '';
 }
 // S48-21 사진 나란히: photo_row holds 2 to PHOTO_ROW_MAX photos side by side (one line; a phone wraps them, ed-doc.css).
 // A row left with one photo is that photo again (cleanDoc and the editor both unwrap it).
-export const PHOTO_ROW_MAX = 4;
+// 사진 묶음(노트 S86-11): 가로로 붙인 사진 수는 제한을 두지 않는다(화면 폭을 넘으면 좌우로 밀어 본다). 이 값은 문서 하나가 터지지 않게 막는 안전선일 뿐이다.
+export const PHOTO_ROW_MAX = 60;
+// 사진 묶음 위아래 붙임(S87-03): 위아래로 붙인 묶음은 사진마다 줄 번호(image.row)를 가지고 한 칸 크기(photo_row.tile, px)로 정돈된다.
+// 줄 번호가 하나도 없는 묶음은 옛 '한 줄 묶음' 그대로. 줄은 '이어진 같은 번호'로 읽어 0부터 빈틈없이 다시 매긴다(stackLines).
+// 세로로 PHOTO_STACK_LINES줄 넘게 쌓이면 처음 그 줄까지만 보이고 나머지는 '+N장 더보기'로 접는다(편집기·읽기·공유 페이지 같음).
+export const PHOTO_TILE_MIN = 72, PHOTO_TILE_MAX = 480, PHOTO_STACK_LINES = 4;
+// rows = 사진 차례대로의 줄 값(정수, 없으면 null). 반환 = 같은 길이의 0부터 이어진 줄 번호. 값이 바뀌는 곳마다 새 줄이다.
+export function stackLines(rows) {
+  var out = [], line = -1, prev;
+  for (var i = 0; i < rows.length; i++) {
+    var v = typeof rows[i] === 'number' ? rows[i] : null;
+    if (i === 0 || v !== prev) line++;
+    prev = v; out.push(line);
+  }
+  return out;
+}
 // 사진 붙이기(노트 ②): the widths saved on the photos of one row never add up to more than the line holds. widths = each photo's saved
 // width (a number, or 0/undefined for one with no size, which takes an even share); avail = the line's room in px; gap = space between photos.
 // Returns the widths to save (same length): unchanged when they fit, else the sized ones scaled down together (never under PHOTO_W_MIN).
@@ -120,10 +137,10 @@ const HOLDS = {
   doc:'block', blockquote:'block', list_item:'block', table_cell:'block', table_header:'block', toggle:'block',
   paragraph:'inline', heading:'inline', code_block:'text',
   bullet_list:'list_item', ordered_list:'list_item', table:'table_row', table_row:'cell',
-  horizontal_rule:'none', image:'none', file:'none', photo_row:'image',
+  horizontal_rule:'none', vertical_rule:'none', image:'none', file:'none', photo_row:'image',
 };
 // NOTE-노션편집 ①(나) 접기(toggle): its first paragraph is the line with ▸, the blocks after it fold under it. attrs.open false = folded (saved).
-const TOP_BLOCKS = {paragraph:1, heading:1, blockquote:1, bullet_list:1, ordered_list:1, horizontal_rule:1, code_block:1, image:1, photo_row:1, file:1, table:1, toggle:1};
+const TOP_BLOCKS = {paragraph:1, heading:1, blockquote:1, bullet_list:1, ordered_list:1, horizontal_rule:1, vertical_rule:1, code_block:1, image:1, photo_row:1, file:1, table:1, toggle:1};
 
 function attrsOf(type, a) {
   a = isObject(a) ? a : {};
@@ -155,11 +172,19 @@ function attrsOf(type, a) {
   if (type === 'toggle') return a.open === false ? {open:false} : null;
   if (type === 'image') {
     var img = {src:typeof a.src === 'string' && PHOTO_SRC.test(a.src) ? a.src : null, alt:cleanString(a.alt).slice(0, LIMITS.alt)};
-    var ia = alignOf(a.align); if (ia) img.align = ia;
+    // 사진은 왼쪽·가운데·오른쪽을 따로 저장한다. 값이 없는 옛 사진은 가운데 모양 그대로(양쪽 맞춤은 사진에 뜻이 없어 버린다).
+    var ia = a.align === 'left' || a.align === 'center' || a.align === 'right' ? a.align : null; if (ia) img.align = ia;
     // 그림 가로 크기(px, 정수만). 숫자가 아니거나 범위 밖이면 버린다(= 크기 지정 없음, 옛 그림과 같은 모양).
     if (intIn(a.width, PHOTO_W_MIN, PHOTO_W_MAX, 0)) img.width = a.width;
+    // 사진 옆에 글(S86-11): 'left'면 사진 왼쪽·글 오른쪽, 'right'면 반대. 값이 없으면 지금처럼 사진이 한 줄을 차지한다. 이때 크기는 칸이 정해 저장 폭은 버린다.
+    if (a.wrap === 'left' || a.wrap === 'right') { img.wrap = a.wrap; delete img.width; }
+    // 올리는 중 표(S87-05): 사진 주소가 아직 없는 자리에만 남는다(주소가 생기면 버린다).
+    if (!img.src && typeof a.wait === 'string' && WAIT_ID.test(a.wait)) img.wait = a.wait;
+    // 위아래 붙임(S87-03): 묶음 안에서 몇째 줄인지. 묶음 밖 사진·옛 한 줄 묶음에는 없다(cleanChildren·묶음 정리가 맞춘다).
+    if (intIn(a.row, 0, PHOTO_ROW_MAX, -1) >= 0) img.row = a.row;
     return img;
   }
+  if (type === 'photo_row') return intIn(a.tile, PHOTO_TILE_MIN, PHOTO_TILE_MAX, 0) ? {tile:a.tile} : null;
   if (type === 'file') {
     var file = {src:typeof a.src === 'string' && FILE_SRC.test(a.src) ? a.src : null, name:cleanString(a.name).replace(/[\r\n\t]+/g, ' ').slice(0, LIMITS.alt)};
     if (intIn(a.size, 1, FILE_SIZE_MAX, 0)) file.size = a.size;
@@ -226,6 +251,26 @@ function cleanInline(list, budget, allowMarks) {
   return out;
 }
 
+// 묶음 밖에 홀로 놓인 사진은 줄 번호를 갖지 않는다.
+function soloPhoto(im) {
+  if (im.attrs && im.attrs.row != null) { var a = {}; for (var k in im.attrs) if (k !== 'row') a[k] = im.attrs[k]; im = {type:'image', attrs:a}; }
+  return im;
+}
+// 묶음 정리: 줄 번호가 하나라도 있으면 위아래 묶음이다 — 줄 번호를 이어서 빈틈없이 다시 매기고, 없으면 칸 크기도 버린다(옛 한 줄 묶음).
+function tidyPhotoRow(content, attrs) {
+  var any = false, i;
+  for (i = 0; i < content.length; i++) if (content[i].attrs && content[i].attrs.row != null) any = true;
+  var out = [];
+  var lines = stackLines(content.map(function (c) { return c.attrs && typeof c.attrs.row === 'number' ? c.attrs.row : null; }));
+  for (i = 0; i < content.length; i++) {
+    var a = {}, src = content[i].attrs || {};
+    for (var k in src) if (k !== 'row') a[k] = src[k];
+    if (any) a.row = lines[i];
+    out.push({type:'image', attrs:a});
+  }
+  return {content:out, attrs:any ? attrs : null};
+}
+
 function cleanChildren(parentType, list, depth, budget) {
   var holds = HOLDS[parentType], out = [];
   if (!Array.isArray(list) || depth > LIMITS.depth) return out;
@@ -241,9 +286,11 @@ function cleanChildren(parentType, list, depth, budget) {
           var pics = b.content || [];
           for (var k = 0; k < pics.length; k += PHOTO_ROW_MAX) {
             var part = pics.slice(k, k + PHOTO_ROW_MAX);
-            if (part.length === 1) out.push(part[0]); else out.push({type:'photo_row', content:part});
+            if (part.length === 1) out.push(soloPhoto(part[0]));
+            else { var td = tidyPhotoRow(part, b.attrs || null), pr = {type:'photo_row', content:td.content}; if (td.attrs) pr.attrs = td.attrs; out.push(pr); }
           }
-        } else if (b) out.push(b);
+        } else if (b && b.type === 'image') out.push(soloPhoto(b));
+        else if (b) out.push(b);
       }
       else {
         // An unknown block keeps its letters as a paragraph.
@@ -274,6 +321,7 @@ function cleanNode(n, depth, budget) {
     else if (type === 'bullet_list' || type === 'ordered_list' || type === 'table' || type === 'table_row' || type === 'photo_row') return null;
   }
   if ((type === 'list_item' || type === 'toggle') && content[0].type !== 'paragraph') content.unshift(emptyParagraph());
+  if (type === 'photo_row') { var tidy = tidyPhotoRow(content, node.attrs); content = tidy.content; if (tidy.attrs) node.attrs = tidy.attrs; else delete node.attrs; }
   if (content.length) node.content = content;
   return node;
 }

@@ -43,7 +43,7 @@ for (const [name, size] of [['PC 1280', {width: 1280, height: 800}], ['폰 412',
       expect(errors).toEqual([]);
     });
 
-    test('요약 노트의 원문 줄·상위 노트 줄·하위 노트 목록이 서로 겹치지 않고 위에서 아래로 놓인다', async ({page}) => {
+    test('요약 노트의 원자료 줄·상위 노트 줄·하위 노트 목록이 서로 겹치지 않고 위에서 아래로 놓인다', async ({page}) => {
       const errors = await fixture(page);
       await openForget(page);
       await pickBasketView(page, 'unclassified');
@@ -53,22 +53,15 @@ for (const [name, size] of [['PC 1280', {width: 1280, height: 800}], ['폰 412',
       const detail = page.locator('[data-note-detail]');
       await expect(detail.locator('[data-note-source-line]')).toContainText('예시 자료');
       const box = async sel => { const b = await detail.locator(sel).first().boundingBox(); expect(b, sel).not.toBeNull(); return b; };
-      const crumb = await box('[data-note-crumb]'), source = await box('[data-note-source-line]'), text = await box('[data-basket-read-text]'), subs = await box('[data-note-subs]');
+      const crumb = await box('[data-note-crumb]'), source = await box('[data-note-summary-source]'), text = await box('[data-basket-read-text]'), subs = await box('[data-note-subs]');
       const bottom = b => b.y + b.height;
-      // 순서: 상위 노트 줄 → 글 → 정보 줄(원문 줄 포함) → 하위 노트 목록, 어느 둘도 겹치지 않는다.
+      // 순서: 상위 노트 줄 → 원자료 줄 → 글 → 정보 줄 → 하위 노트 목록, 어느 둘도 겹치지 않는다(SUMMARY-원자료줄: 원자료 줄은 글 위).
       const meta = await box('[data-note-meta]');
-      expect(bottom(crumb)).toBeLessThanOrEqual(text.y + 1);
+      expect(bottom(crumb)).toBeLessThanOrEqual(source.y + 1);
+      expect(bottom(source)).toBeLessThanOrEqual(text.y + 1);
       expect(bottom(text)).toBeLessThanOrEqual(meta.y + 1);
       expect(bottom(meta)).toBeLessThanOrEqual(subs.y + 1);
-      expect(source.y).toBeGreaterThanOrEqual(meta.y - 1);
-      expect(bottom(source)).toBeLessThanOrEqual(bottom(meta) + 1);
-      // 정보 줄 안의 칸끼리(폴더·태그·원문 줄·열기·상태)도 겹치지 않는다.
-      const kids = await detail.locator('[data-note-meta] > *').evaluateAll(els => els.filter(e => e.getClientRects().length).map(e => { const r = e.getBoundingClientRect(); return {n: e.className || e.tagName, x: r.x, y: r.y, w: r.width, h: r.height}; }));
-      for (let i = 0; i < kids.length; i++) for (let j = i + 1; j < kids.length; j++) {
-        const a = kids[i], b = kids[j];
-        const apart = a.x + a.w <= b.x + 1 || b.x + b.w <= a.x + 1 || a.y + a.h <= b.y + 1 || b.y + b.h <= a.y + 1;
-        expect(apart, `${a.n} / ${b.n}`).toBe(true);
-      }
+      await expect(detail.locator('[data-note-meta] [data-note-source-line]')).toHaveCount(0);
       expect(errors).toEqual([]);
     });
   });

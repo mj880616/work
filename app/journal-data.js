@@ -19,6 +19,7 @@ import { attachmentName } from './attachment-name.mjs';
 import { plainLines } from './note-preview.mjs';
 import {seoulParts, seoulDateKey, addSeoulDays, seoulClock, formatSeoulTime, weekStartKey, VIEW_WEEK_START, REPORT_WEEK_START} from './meeting-time.js';
 import {eventColor, milestoneChips, ranges} from './home-read-model.js';
+import {resolveLiveMilestones, patchMilestoneCopies} from './event-milestone-sync.js';
 import {readBasket, filedOrganizations, filedProjects} from './basket-data.js';
 import {categoryOf} from './document-categories.js';
 import {myOrganizationIds, OTHERS} from './my-organizations.js';
@@ -664,5 +665,8 @@ export async function readUpcomingMilestones(rt = window.KPTURuntime) {
   const ids = projects.filter(p => p.status === 'active').map(p => p.id);
   if (!ids.length) return [];
   const rows = await rt.api(`/rest/v1/app_project_milestones?project_id=in.(${ids.map(encodeURIComponent).join(',')})&start_at=gte.${encodeURIComponent(new Date(ranges().start).toISOString())}&or=(status.is.null,status.not.in.(done,completed,cancelled,canceled))&select=id,project_id,title,status,start_at,google_calendar_id,google_event_id&order=start_at.asc&limit=12`); // S67-46: 같은 일정 겹침을 뺀 뒤 3개(milestoneChips)
-  return milestoneChips(projects, Array.isArray(rows) ? rows : []);
+  // CAL-일정사본맞추기(S86-06): 이 행들은 구글 일정의 사본이다 — 살아 있는 일정의 제목·날짜로 맞춘 뒤 센다(옛 날짜·옛 제목·지운 일정이 칩에 남지 않게).
+  const {rows: live, patches} = await resolveLiveMilestones(Array.isArray(rows) ? rows : [], {from: ranges().start, rt});
+  void patchMilestoneCopies(patches, rt);
+  return milestoneChips(projects, live);
 }

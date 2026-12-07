@@ -3,6 +3,7 @@ import {paintFreshness} from './data-freshness.js';
 import {dayKey,ranges} from './home-read-model.js';
 import {createAnchoredMenu} from './anchored-menu.js';
 import {swatchHtml,swatchColor} from './color-swatch.mjs';
+import {syncEventMilestones} from './event-milestone-sync.js';
 let cpState=null,cpEvents=[],cpSavePromise=null,cpSaveQueued=false,cpOwner=null;
 // 메모리 캐시: status는 연결 상태일 때만 5분, 범위별 events는 5분 동안 먼저 보여주고 항상 뒤에서 다시 읽는다.
 // CAL-저장본먼저(2026-10-22 사용자 결정): 이 기기에도 마지막 연결 상태와 범위별 일정을 남겨, 다음에 열 때 바로 보여 주고 곧바로 다시 읽는다.
@@ -143,7 +144,8 @@ function cpPut(ev,prevCalendarId){
   if(cpEvents.some(old)){cpEvents=swap(cpEvents);cpSyncEvents()}
   for(const hit of cpRangeCache.values())if(hit.d?.events)hit.d={...hit.d,events:swap(hit.d.events)};
   const v=cpCopyRead(owner);if(v){for(const r of Object.values(v.ranges))r.events=cpCopyEvents(swap(r.events));cpCopyStore(owner,v)}
-  cpChanged(ev.id);
+  // CAL-일정사본맞추기(S86-06): 이 일정에 이어진 사업영역 주요 일정 행(사본)의 제목·시작도 같이 고친 뒤, 홈·사업영역이 다시 읽게 알린다.
+  void syncEventMilestones(ev).catch(()=>{}).finally(()=>cpChanged(ev.id));
 }
 // An event opened from this device's copy: wait for the read under way (or read again when the last one failed) and answer
 // 'present', 'gone' (the latest read no longer has it) or 'unknown' (Google did not answer; the copy is still shown).

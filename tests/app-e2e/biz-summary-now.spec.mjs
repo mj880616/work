@@ -123,3 +123,35 @@ test('지금 상황 표가 아직 없으면(DB 적용 전) 쓰기를 막고 표�
   await expect(box.locator('[data-bp-status]')).toHaveText('저장 칸이 아직 준비되지 않아 지금은 쓸 수 없어요.');
   await expect(box.locator('[data-bp-cell]')).toHaveCount(0);
 });
+
+// WEEKLY-표칸이어쓰기: 칸 A 를 고치다 칸 B 를 한 번만 눌러도 B 가 바로 열린다(A 는 저장) — 2. 1) 요약표. PC 마우스(1280)·폰 터치(412).
+for(const [kind,width,touch] of [['PC 마우스',1280,false],['폰 터치',412,true]])test.describe(`${kind}`,()=>{
+  test.use({hasTouch:touch});
+  test(`${width}px: 요약표 칸 A 를 고치다 칸 B 를 한 번 누르면 A 는 저장되고 B 가 바로 열린다 (${kind})`,async({page})=>{
+    const errors=[];page.on('pageerror',e=>errors.push(e.message));
+    const s=state();
+    const {box,db}=await open(page,s,width);
+    const task=rowOf(box,TASK),empty=rowOf(box,EMPTY);
+    // 처음 채우기(서버 쓰기 한 번)가 끝나 표가 다시 그려진 뒤에 누른다 — 그 전에 누르면 누른 칸이 새 표로 바뀌며 사라진다.
+    await expect(task.locator('.biz-hand-line')).toHaveText(['- 합성 지난 상황']);
+    await expect.poll(()=>db.fills.length).toBe(1);
+    // 칸 안 글 줄(없으면 '—' 표시·담당 글)을 누른다 — 칸 아래 '이번 주 기록 n' 단추를 잘못 누르지 않게.
+    const press=async cell=>{const inner=cell.locator('.biz-hand-line, .biz-now-empty, [data-bp-box="owner"]').first(),hit=(await inner.count())?inner:cell;await hit.scrollIntoViewIfNeeded();await hit.click()}; // 손가락 tap 은 누르고 떼는 사이가 0.5초를 넘으면 '꾹 누르기 = 칸 메뉴'(cell-menu.js)가 되어, 부하가 큰 CI 에서 흔들린다. 폰 폭·터치 기기 설정은 그대로 두고 클릭으로 누른다(꾹 누르기 메뉴는 cell-menu 시험이 지킨다).
+    await press(task.locator('[data-bp-cell="progress"]'));
+    const first=task.locator('textarea[data-bp-field]');
+    await expect(first).toBeFocused();
+    await first.fill('합성 이어 쓴 상황');
+    const writes=db.writes.length;
+    await press(empty.locator('[data-bp-cell="progress"]')); // 한 번만
+    await expect(empty.locator('textarea[data-bp-field]')).toBeFocused();
+    await expect(task.locator('.biz-hand-line')).toHaveText(['합성 이어 쓴 상황']);
+    expect(db.writes.length).toBe(writes+1);
+    // 같은 줄 담당 칸으로도 한 번에.
+    await empty.locator('textarea[data-bp-field]').fill('합성 둘째 상황');
+    await press(empty.locator('[data-bp-cell="owner"]'));
+    await expect(empty.locator('input[data-bp-field]')).toBeFocused();
+    await expect(empty.locator('.biz-hand-line')).toHaveText(['합성 둘째 상황']);
+    expect(db.writes.length).toBe(writes+2);
+    expect(errors).toEqual([]);
+  });
+});

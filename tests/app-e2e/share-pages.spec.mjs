@@ -213,11 +213,13 @@ test('Web1 reader source draws server content with textContent only and keeps no
   expect(html).not.toMatch(/canonical/);
   const meta = [...html.matchAll(/<meta (?:property|name)="((?:og|twitter):[a-z:_]+)" content="([^"]*)">/g)].map(m => [m[1], m[2]]);
   expect(Object.fromEntries(meta)).toEqual({
-    'og:type':'website', 'og:locale':'ko_KR', 'og:title':'공유 페이지', 'og:description':'링크를 받은 사람만 볼 수 있는 페이지',
+    'og:type':'website', 'og:locale':'ko_KR', 'og:title':'공유 페이지',
     'og:url':'https://work.bokdoong.com/work/share/', 'og:image':'https://work.bokdoong.com/work/app/icons/app-icon-512.png',
     'og:image:width':'512', 'og:image:height':'512',
-    'twitter:card':'summary', 'twitter:title':'공유 페이지', 'twitter:description':'링크를 받은 사람만 볼 수 있는 페이지',
+    'twitter:card':'summary', 'twitter:title':'공유 페이지',
   });
+  // S86-09: the fixed card carries no description sentence (the Worker fills it with the first sentence of the page).
+  expect(html).not.toMatch(/<meta [^>]*description/);
   expect(existsSync('app/icons/app-icon-512.png')).toBe(true);
   expect(html).not.toMatch(/#t=/);
   // BUG-공유페이지삼성: ad blockers' social lists hide ids and classes such as #sharePage/.sharePage/.share-…, so the reader
@@ -230,4 +232,28 @@ test('Web1 reader source draws server content with textContent only and keeps no
     const code = readFileSync(file, 'utf8').replace(/^\s*\/\/.*$/gm, '');
     expect(code, file).not.toMatch(/\?\.[\w[(]|\?\?|replaceChildren|structuredClone|\.findLast|\.toSorted|\.at\(/);
   }
+});
+
+// BUG-공유링크멈춤: '불러오는 중…'이 끝없이 이어지면 안 된다. 부품 파일을 못 받으면 곧바로, 읽기 답이 오래 안 오면 15초 뒤 실패 안내가 뜬다.
+test('Web1 reader shows a failure notice at once when a module file cannot be loaded (never stuck on "불러오는 중…")', async ({page}) => {
+  await page.route('**/app/sr-render.mjs*', route => route.abort('failed'));
+  await openReader(page, {reply:route => route.fulfill({status:200, contentType:'application/json', body:JSON.stringify({ok:true, page:samplePage})})});
+  await expect(page.locator('h1.sr-title')).toHaveText('페이지를 불러오지 못했어요');
+  await expect(page.locator('.sr-loading')).toHaveCount(0);
+  await expect(page.locator('#srMain')).not.toHaveAttribute('aria-busy', 'true');
+});
+
+test('Web1 reader gives up a read that never answers and says so (fake server, fake clock)', async ({page}) => {
+  await page.clock.install();
+  await openReader(page, {reply:() => new Promise(() => {})});
+  await expect(page.locator('.sr-loading')).toHaveText('불러오는 중…');
+  await page.clock.fastForward(16000);
+  await expect(page.locator('h1.sr-title')).toHaveText('페이지를 불러오지 못했어요');
+  await expect(page.locator('.sr-loading')).toHaveCount(0);
+});
+
+test('Web1 reader says the link cannot be opened for a wrong value, without waiting', async ({page}) => {
+  const {calls} = await openReader(page, {hash:'#t=not-a-real-value', reply:route => route.abort('failed')});
+  await expect(page.locator('h1.sr-title')).toHaveText('열 수 없는 링크예요');
+  expect(calls).toHaveLength(0);
 });

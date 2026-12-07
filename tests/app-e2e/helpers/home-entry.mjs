@@ -142,6 +142,9 @@ export async function openHome(
     }
     // ⑤-3b: 화면 절 제목은 '내 양식' 제목이다. 바탕이 있는 기본 계정은 저장된 내 양식이 있다. 양식을 따로 다루는 시험은 자기 경로로 다시 가로챈다.
     if (p === "/rest/v1/app_weekly_forms" && req.method() === "GET") return ok(weeklyBase ? [DEFAULT_OWN_FORM_ROW] : []);
+    // NOTE-보드폴더: 보드·보드 폴더 표는 기본으로 '표 없음'(DB 적용 전 서버) — 화면은 view_prefs의 옛 보드 목록을 읽기만 한다. 새 표를 쓰는 시험(note-board-fixture.mjs·note-boards.spec.mjs)은 자기 경로로 다시 가로챈다.
+    if (p === "/rest/v1/app_note_boards" || p === "/rest/v1/app_note_board_folders")
+      return route.fulfill({ status: 404, contentType: "application/json", body: '{"code":"PGRST205","message":"Could not find the table in the schema cache"}' });
     const latency=delays[a] ?? delays[p.split('/').pop()] ?? (p.includes('/functions/')?delay:0);
     const holdKey=p.endsWith('app_record_links')&&u.searchParams.get('note_id')==='not.is.null'?'basket-record-links':p.split('/').pop();
     await (holds[a] ?? holds[holdKey]);

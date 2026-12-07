@@ -11,7 +11,8 @@
 //   ⌄ = 취소선 인용 구분선 들여쓰기 내어쓰기 서식 지우기 지금 시각 서식 없이 붙여넣기 「」 (그리고 폭이 모자라 옮겨진 버튼)
 // NOTE-노션편집 ①(가) (2026-11-25 명진 03:24 "모바일 편집툴 ui는 좋음 / Pc는 기능이 산개돼있는 느낌"): every width now uses the phone's
 // grouped row below — the same groups, the same order, the same names. There is no [⌄] row any more (the old PC layout above is history).
-// Wider than a phone a group's first buttons also stand on the row right before their group button (PC_OUT), and the group's list
+// (NOTE-노트편집기PC ③: wider than a phone the row is now the A안 row of ed-toolbar-model.mjs — icons only, [⋯] at the right end; the text below is history.)
+// Wider than a phone a group's first buttons also stood on the row right before their group button, and the group's list
 // holds the rest, so reading the row then each list gives the same sequence on every width. When the row is too narrow for them,
 // they go back into their group from the right end (the last group first). Shortcuts show in each button's tooltip (SHORTCUTS).
 // ED-서식줄묶음 (2026-10-23 사용자 13:16): on a phone (max-width 760px) the same buttons are grouped so the row fits on one line:
@@ -47,11 +48,15 @@
 // 한글 IME: nothing here changes the document while a composition is running. A button pressed during one lets the press blur
 // the box first (that ends the composition), then runs and puts focus back.
 import {mountBlocks, gripIcon, phoneTouchMedia} from './ed-blocks.js';
+import {mountFormatPop} from './ed-format-pop.js';
+import {FORMAT_SHORTCUTS} from './ed-format-model.mjs';
+import {blockIcon} from './ed-icons.js';
+import {wideLayout, WIDE_TIPS, SHORTCUT_LIST, shortcutOf, tipFor, nextIndex} from './ed-toolbar-model.mjs';
 import {mountGtasks, gtaskDedupe} from './ed-gtasks.js';
 // FIX-main시험(이슈 3284): 편집기가 화면에 뜬 뒤 늦게 불러오면 그 사이 친 '[['를 놓친다 — 편집기와 함께 불러온다.
 import {mountNoteLink} from './ed-note-link.js';
 import {noteLinkHref} from './note-link-model.mjs';
-import {TEXT_STYLES, DEFAULT_BODY, BODY_STYLES, TEXT_COLORS, HIGHLIGHTS, LIMITS, PHOTO_ROW_MAX, fitRowWidths, fileSizeText, cleanDoc, emptyDoc, safeHref, nextCircled, CHECK_MARKER,
+import {TEXT_STYLES, DEFAULT_BODY, BODY_STYLES, TEXT_COLORS, HIGHLIGHTS, LIMITS, PHOTO_ROW_MAX, PHOTO_TILE_MIN, PHOTO_TILE_MAX, PHOTO_STACK_LINES, stackLines, fitRowWidths, fileSizeText, cleanDoc, emptyDoc, safeHref, nextCircled, CHECK_MARKER,
   circled, PHOTO_W_MIN, PHOTO_W_MAX, widthsOfRow, tableLayout, scaleWidths, stepWidths, evenWidths, BULLET_MARKERS, ORDER_MARKERS, autoMarker, bulletGlyph, orderedLabel} from './ed-schema.mjs';
 import {looksLikeMarkdown} from './note-markdown.mjs';
 import {markdownToDoc, markdownLettersOf} from './ed-markdown.mjs';
@@ -63,7 +68,7 @@ import {keepLetterBreaks, splitBlankLines} from './ed-paste.mjs';
 import {imageLinkUrl, imageLinkFailText} from './ed-image-link.mjs';
 import {splitPictures} from './picture-file.mjs';
 // UI-올리기진행표시: [넣기] 사진·파일이 올라가는 동안 도구줄 아래 공용 올리는 줄(사진은 흐린 미리보기 위 막대 + %).
-import {mountUploadRows, watchUploads, isUploading, announceDock, uploadJobs} from './upload-progress.js';
+import {mountUploadRows, watchUploads, isUploading, announceDock, uploadJobs, paintUploadOverlay} from './upload-progress.js';
 
 const LIB = './editor-lib/pm-ed1-1.2.0/prosemirror.min.mjs';
 const MARKDOWN_IT = './markdown-lib/markdown-it-15.0.2/markdown-it.esm.min.mjs';
@@ -126,17 +131,19 @@ function buildSchema(pm) {
           {tag: 'details', getAttrs: el => ({open: el.hasAttribute('open')})}],
         toDOM: n => ['div', {class: n.attrs.open ? 'ed-toggle' : 'ed-toggle is-closed'}, ['div', {class: 'ed-toggle-body'}, 0]]},
       horizontal_rule: {group: 'block', parseDOM: [{tag: 'hr'}], toDOM: () => ['hr', {class: 'ed-hr'}]},
+      // 세로 구분선(S87-04): 읽기·공유와 같은 모양(div.ed-vr). 칸 없는 낱개 블록이라 구분선처럼 고르고 지운다.
+      vertical_rule: {group: 'block', parseDOM: [{tag: 'div.ed-vr'}], toDOM: () => ['div', {class: 'ed-vr', role: 'separator', 'aria-orientation': 'vertical'}]},
       code_block: {group: 'block', content: 'text*', marks: '', code: true, defining: true,
         parseDOM: [{tag: 'pre', preserveWhitespace: 'full'}], toDOM: () => ['pre', {class: 'ed-code'}, ['code', 0]]},
       // Our own photo (a place until ②). Pasted <img> never becomes one: transformPastedHTML turns it into letters first.
       // S48-21: a photo drags (to set it beside another photo: handleDrop).
       image: {group: 'block', atom: true, selectable: true, draggable: true,
-        attrs: {src: {default: null}, alt: {default: ''}, align: {default: null}, width: {default: null}},
+        attrs: {src: {default: null}, alt: {default: ''}, align: {default: null}, width: {default: null}, wrap: {default: null}, row: {default: null}, wait: {default: null}},
         parseDOM: [{tag: 'figure.ed-photo', getAttrs: el => ({src: null, alt: el.getAttribute('data-alt') || ''})}],
         toDOM: n => ['figure', {class: 'ed-photo is-place ed-center', 'data-alt': n.attrs.alt, contenteditable: 'false'},
           ['span', {class: 'ed-photo-mark'}, '사진 자리'], ['figcaption', {class: 'ed-photo-cap'}, n.attrs.alt || '사진은 다음 단계부터 넣을 수 있어요']]},
       // S48-21 사진 나란히: 2..PHOTO_ROW_MAX photos on one line (rowsPlugin unwraps a row left with one photo).
-      photo_row: {group: 'block', content: 'image+', parseDOM: [{tag: 'div.ed-photo-row'}], toDOM: () => ['div', {class: 'ed-photo-row'}, 0]},
+      photo_row: {group: 'block', content: 'image+', attrs: {tile: {default: null}}, parseDOM: [{tag: 'div.ed-photo-row'}], toDOM: () => ['div', {class: 'ed-photo-row'}, 0]},
       // S48-21 [파일]: a file card (our own id, name and size). Pasted HTML never makes one (no parseDOM).
       file: {group: 'block', atom: true, selectable: true, draggable: false,
         attrs: {src: {default: null}, name: {default: ''}, size: {default: null}},
@@ -198,7 +205,7 @@ const BUTTONS = [
   ['strong', '굵게', null, 'mark'], ['em', '기울임', null, 'mark'], ['underline', '밑줄', null, 'mark'],
   ['color', '글자색 ▾', '글자색 선택', 'paint'], ['highlight', '형광펜 ▾', '형광펜 선택', 'paint'],
   ['align', '왼쪽 ▾', '정렬 선택', 'align'],
-  ['bullet', '목록 ▾', '글머리 목록 선택', 'list'], ['ordered', '번호 ▾', '번호 목록 선택', 'list'],
+  ['bullet', '목록 ▾', '글머리 목록 선택', 'list'], ['ordered', '번호 ▾', '번호 목록 선택', 'list'], ['check', '할 일', '할 일 목록 만들기', 'list'],
   ['table', '표 ▾', '표 넣기', 'insert'], ['photo', '사진', '사진 넣기', 'insert'], ['scan', '문서 스캔', '문서 스캔해 넣기', 'insert'], ['file', '파일', '파일 넣기', 'insert'], ['link', '링크', '링크 넣기', 'insert'],
   ['symDot', '· ▾', '점 기호 선택', 'sym'], ['symNote', '※ ▾', '참고 기호 선택', 'sym'], ['symArrow', '→ ▾', '화살표 선택', 'sym'], ['symCircled', '① ▾', '동그라미 번호 선택', 'sym'],
   ['undo', '↶', '되돌리기', 'history'], ['redo', '↷', '다시하기', 'history'],
@@ -210,7 +217,7 @@ const BUTTONS = [
 ];
 const PLAIN_PASTE_HINT = '복사한 글의 색·크기·표는 빼고 글자만 붙여요 (Ctrl+Shift+V)';
 const MORE = [
-  ['strike', '취소선', null], ['quote', '인용', null], ['rule', '구분선', null],
+  ['strike', '취소선', null], ['quote', '인용', null], ['rule', '구분선', null], ['vrule', '세로 구분선', null],
   ['indent', '들여쓰기', null], ['outdent', '내어쓰기', null], ['clear', '서식 삭제', null],
   ['nowStamp', '지금 시각', null], ['plainPaste', '서식 없이 붙여넣기', null], ['symBracket', '「」 ▾', '괄호·단위 기호 선택'],
   // S71-65 노트 서식: [넣기 ▾] 안 [서식] (only where the opener gives `forms`: a new note's window). It opens the opener's own picker.
@@ -231,27 +238,31 @@ const TABLE_TOOLS = [
   ['rowDel', '줄 삭제', null], ['colDel', '칸 삭제', null], ['merge', '칸 합치기', null], ['split', '칸 나누기', null],
   ['head', '머리줄', null], ['fit', '글자에 맞추기', '표 폭을 글자에 맞추기'], ['select', '표 선택', '표 전체 선택'], ['tableDel', '표 삭제', null],
 ];
+// S87-07 표 칸 미니 막대(폰 시안 C): 셀 옆 막대 [줄＋][칸＋][열－][열＋][⋯]. 줄＋·칸＋는 아래에 줄·오른쪽에 칸(위·왼쪽은 [⋯] 목록 맨 위).
+// KEEP_OPEN = 눌러도 막대가 닫히지 않는 항목(반복해서 누르는 동작). 나머지는 한 번에 끝나서 누르면 닫힌다.
+const TABLE_BAR = [['rowAfter', '줄＋', '아래에 줄 넣기'], ['colAfter', '칸＋', '오른쪽에 칸 넣기']];
+const TABLE_BAR_COLW = [['narrower', '열－', '열 좁게'], ['wider', '열＋', '열 넓게']];
+const TABLE_MORE = [
+  ['rowBefore', '위에 줄', '위에 줄 넣기'], ['colBefore', '왼쪽에 칸', '왼쪽에 칸 넣기'],
+  ['rowDel', '줄 삭제', null], ['colDel', '칸 삭제', null], ['merge', '칸 합치기', null], ['split', '칸 나누기', null],
+  ['head', '머리줄', null], ['fit', '글자에 맞추기', '표 폭을 글자에 맞추기'], ['select', '표 선택', '표 전체 선택'], ['tableDel', '표 삭제', null],
+];
+const TABLE_COLW_ALL = [['wider', '넓게', '열 넓게'], ['narrower', '좁게', '열 좁게'], ['even', '고르게', '열 너비 고르게']];
+const KEEP_OPEN = new Set(['rowBefore', 'rowAfter', 'colBefore', 'colAfter', 'wider', 'narrower', 'even']);
 const GRID = {rows: 6, cols: 8};
 // ED-서식줄묶음: [key, label, aria, items (button keys, in order)] — a phone's grouped row (see the top of this file).
 const GROUPS = [
   ['gText', '글자 ▾', '글자 서식 선택', ['em', 'underline', 'strike', 'color', 'highlight', 'clear']],
     // S69-97: [구글 할 일로] is the last of 문단, only where the opener gives tasks.
-  ['gPara', '문단 ▾', '문단 서식 선택', ['align', 'bullet', 'ordered', 'indent', 'outdent', 'quote', 'rule', 'gtask']],
-  // S69-98 NOTE-에버노트 ⑥: [문서 스캔] (only where the opener's photos say scan: notes) sits after [링크] (PC_OUT stays a prefix), inside [넣기 ▾] on a PC too.
+  ['gPara', '문단 ▾', '문단 서식 선택', ['align', 'bullet', 'ordered', 'indent', 'outdent', 'quote', 'gtask']],
+  // S69-98 NOTE-에버노트 ⑥: [문서 스캔] (only where the opener's photos say scan: notes) sits after [링크] — inside [넣기 ▾] on a phone, on the row on a PC (ed-toolbar-model.mjs).
   // S71-65: [서식] (only where the opener gives forms) is the last of 넣기, inside the list at every width.
-  ['gInsert', '넣기 ▾', '넣을 것 선택', ['table', 'photo', 'file', 'link', 'scan', 'nowStamp', 'plainPaste', 'form']],
+  ['gInsert', '넣기 ▾', '넣을 것 선택', ['table', 'photo', 'file', 'link', 'scan', 'rule', 'vrule', 'nowStamp', 'plainPaste', 'form']],
   ['gSym', '기호 ▾', '기호 선택', ['symNote', 'symArrow', 'symCircled', 'symBracket']],
 ];
 const GROUP_KEYS = GROUPS.map(g => g[0]);
 // UI-화면정리 C(2026-10-28 명진 요청 20:03 B④): 폰도 PC와 같은 [· ▾] 한 칸(따로 있던 [·][▾] 두 칸은 하나로). 점은 펼친 목록 맨 앞.
 const PHONE_ORDER = ['style', 'strong', 'symDot', ...GROUP_KEYS, 'blocks', 'undo', 'redo'];
-// NOTE-노션편집 ①(가): wider than a phone, each group's first buttons (a prefix of its list, in its order) stand on the row before the group button.
-export const PC_OUT = {
-  gText: ['em', 'underline', 'strike', 'color', 'highlight'],
-  gPara: ['align', 'bullet', 'ordered'],
-  gInsert: ['table', 'photo', 'file', 'link'],
-  gSym: ['symNote', 'symArrow', 'symCircled'],
-};
 // The keyboard shortcut of a button, shown in its tooltip ("굵게 (Ctrl+B)"). The keys themselves are the keymap below (unchanged).
 const MAC = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform || '');
 const keyText = k => (MAC ? k.replace(/Ctrl\+/g, '⌘').replace(/Shift\+/g, '⇧') : k);
@@ -261,14 +272,30 @@ export const SHORTCUTS = {
 };
 
 // A button's text. A label that ends in " ▾" gets a small caret of its own (hidden from screen readers).
+// NOTE-노트편집기PC ③: a button with a wide icon (.ed-wide-ic, drawn only on the wide row, ed-doc.css) keeps it; its letters go in .ed-lab.
 function setLabel(b, text) {
   if (b.dataset.edLabel === text) return;
   b.dataset.edLabel = text;
+  const ic = b.querySelector(':scope > .ed-wide-ic');
   const m = /^(.*?) ?▾$/.exec(text);
-  if (!m) { b.textContent = text; return; }
-  const caret = document.createElement('span');
-  caret.className = 'ed-caret'; caret.setAttribute('aria-hidden', 'true'); caret.textContent = m[1] ? ' ▾' : '▾';
-  b.replaceChildren(m[1], caret);
+  let nodes = [text];
+  if (m) {
+    const caret = document.createElement('span');
+    caret.className = 'ed-caret'; caret.setAttribute('aria-hidden', 'true'); caret.textContent = m[1] ? ' ▾' : '▾';
+    nodes = [m[1], caret];
+  }
+  if (!ic) { m ? b.replaceChildren(...nodes) : (b.textContent = text); return; }
+  const lab = document.createElement('span');
+  lab.className = 'ed-lab'; lab.append(...nodes);
+  b.replaceChildren(ic, lab);
+}
+// A wide-row icon for a button that is letters elsewhere (a phone's list): drawn only on the wide row (ed-doc.css .ed-wide-ic).
+function wideIcon(b, node) {
+  const ic = document.createElement('span');
+  ic.className = 'ed-wide-ic'; ic.setAttribute('aria-hidden', 'true'); ic.append(node);
+  const text = b.dataset.edLabel;
+  delete b.dataset.edLabel; b.replaceChildren(ic);
+  setLabel(b, text);
 }
 function btn(label, data, aria) {
   const b = document.createElement('button');
@@ -291,6 +318,8 @@ const ICON_PATHS = {
   photo: [['path', {d: 'M4 5h16v14H4zM4 16l5-5 4 4 2-2 5 5'}], ['circle', {cx: '9', cy: '9.5', r: '1.3'}]],
   link: [['path', {d: 'M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7'}]],
   // S48-21 [파일]: a paper clip.
+  // NOTE-노트편집기PC ③ [문서 스캔]: four corners and a line.
+  scan: [['path', {d: 'M4 8V4h4M16 4h4v4M20 16v4h-4M8 20H4v-4M4 12h16'}]],
   file: [['path', {d: 'M20 11.5 12 19.5a5 5 0 0 1-7-7l8.5-8.5a3.3 3.3 0 0 1 4.7 4.7l-8.5 8.5a1.6 1.6 0 0 1-2.3-2.3l7.8-7.8'}]],
 };
 const toolIcon = key => {
@@ -353,7 +382,7 @@ export async function createDocEditor({host, value = null, onChange = null, labe
   const buttons = {};
   const OPENS = {style: 'style', color: 'color', highlight: 'highlight', align: 'align', bullet: 'bullet', ordered: 'ordered', table: 'grid', link: 'link',
     symDot: 'symDot', symNote: 'symNote', symArrow: 'symArrow', symCircled: 'symCircled', symBracket: 'symBracket',
-    gText: 'gText', gPara: 'gPara', gInsert: 'gInsert', gSym: 'gSym'};
+    gText: 'gText', gPara: 'gPara', gInsert: 'gInsert', gSym: 'gSym', gMore: 'gMore'};
   let lastGroup = null;
   for (const [key, text, aria, group] of BUTTONS) {
     if (key === 'photo' && !photos) continue;
@@ -381,6 +410,13 @@ export async function createDocEditor({host, value = null, onChange = null, labe
     b.setAttribute('aria-haspopup', 'true'); b.setAttribute('aria-expanded', 'false');
     buttons[key] = b;
   }
+  // NOTE-노트편집기PC ③(A안): wider than a phone the row is icons only (ed-toolbar-model.mjs): the same buttons draw an icon there and keep
+  // their letters in the lists (a phone's, and [⋯]). [⋯] is the wide row's own last button; it opens the list of the less used buttons.
+  buttons.gMore = btn('⋯', {edCmd: 'gMore', edGroup: 'wide'}, '더 보기');
+  buttons.gMore.setAttribute('aria-haspopup', 'true'); buttons.gMore.setAttribute('aria-expanded', 'false');
+  for (const key of ['bullet', 'ordered', 'check', 'table']) wideIcon(buttons[key], blockIcon(key === 'ordered' ? 'orderedLine' : key));
+  wideIcon(buttons.align, alignIcon('left'));
+  wideIcon(buttons.gSym, (() => { const svg = svgEl('svg', {viewBox: '0 0 24 24', width: '16', height: '16', 'aria-hidden': 'true', focusable: 'false', fill: 'none', stroke: 'currentColor', 'stroke-width': '1.7', 'stroke-linecap': 'round'}); svg.append(svgEl('path', {d: 'M12 4v16M5.2 8l13.6 8M18.8 8 5.2 16'})); return svg; })());
   const panels = {};
   for (const [key, text, aria] of MORE) {
     if (key === 'form' && !forms) continue;
@@ -396,10 +432,12 @@ export async function createDocEditor({host, value = null, onChange = null, labe
     if (SHORTCUTS[key]) b.title = `${name} (${keyText(SHORTCUTS[key])})`;
     else if (!b.title && b.getAttribute('aria-label')) b.title = name;
   }
+  for (const key of Object.keys(WIDE_TIPS)) if (buttons[key]) buttons[key].title = tipFor(key, key === 'undo' ? shortcutOf('되돌리기') : key === 'redo' ? shortcutOf('다시하기') : null);
   // Popovers (ed-pop): a vertical list with a ✓ on the current choice (글 단계·정렬·목록·번호), or a small block of swatches
   // and signs (글자색·형광펜·기호·표 격자). Each opens right under the button that was pressed.
   // The group popovers hold the grouped buttons as a vertical list (filled by layoutTools).
   for (const [key, , aria] of GROUPS) { panels[key] = panel('ed-group-menu', aria.replace(/ (?:고르기|선택)$/, ''), true); panels[key].dataset.edPanel = key; }
+  panels.gMore = panel('ed-group-menu ed-etc-menu', '더 보기', true); panels.gMore.dataset.edPanel = 'gMore';
   panels.style = panel('ed-style-menu', '글 단계', true);
   for (const [v, text] of TEXT_STYLES) { const b = btn(text, {edStyle: v}); b.append(checkMark()); panels.style.append(b); }
   panels.color = panel('ed-color-menu', '글자색', true);
@@ -445,6 +483,7 @@ export async function createDocEditor({host, value = null, onChange = null, labe
   const linkOk = btn('넣기', {edLinkOk: ''}, '링크 넣기 확인'), linkOff = btn('링크 빼기', {edLinkOff: ''});
   const tableRow = panel('ed-table-tools', '표 수정');
   for (const [key, text, aria] of TABLE_TOOLS) tableRow.append(btn(text, {edTable: key}, aria));
+  for (const [key, text, aria] of TABLE_COLW_ALL) tableRow.append(btn(`열 ${text}`, {edColw: key}, aria));
   // S48-21 사진 나란히: shown while one photo is chosen (like the table tools row).
   const photoTools = panel('ed-photo-tools', '사진 놓기');
   const photoJoin = btn('옆 사진과 나란히', {edPhoto: 'join'}), photoApart = btn('따로 놓기', {edPhoto: 'apart'});
@@ -476,29 +515,32 @@ export async function createDocEditor({host, value = null, onChange = null, labe
   const uploadEnds = file => { upGoing.delete(file); forgetUploads(); };
   const status = document.createElement('p');
   status.className = 'ed-status a11y-only'; status.setAttribute('role', 'status'); status.setAttribute('aria-live', 'polite');
-  const PANEL_ORDER = [...GROUP_KEYS, 'style', 'color', 'highlight', 'align', 'bullet', 'ordered', 'symDot', 'symNote', 'symArrow', 'symCircled', 'symBracket', 'grid', 'link'];
+  const PANEL_ORDER = [...GROUP_KEYS, 'gMore', 'style', 'color', 'highlight', 'align', 'bullet', 'ordered', 'symDot', 'symNote', 'symArrow', 'symCircled', 'symBracket', 'grid', 'link'];
   // The full-width rows (table tools, offers, notes) sit in the flow; popovers are placed on the screen.
   bar.append(tools, tableRow, photoTools, suggest, note, ...PANEL_ORDER.map(k => panels[k]));
   const box = document.createElement('div');
   box.className = 'ed-box';
-  // The table cell menu (right click, a phone's long press): a small floating list, closed by Esc or a press outside.
+  // The table cell mini bar (S87-07, 시안 C): a right click (a phone's long press) on a cell shows [줄＋][칸＋][열－][열＋][⋯] next to the cell.
+  // One renderer (placeCtx) puts it above the chosen cell (below when there is no room); the keys in KEEP_OPEN leave it open so they can be
+  // pressed again and again; [⋯] opens the list of the rest. Closed by Esc, the phone's back, or a press outside.
   const ctx = document.createElement('div');
-  ctx.className = 'ed-ctx'; ctx.hidden = true; ctx.setAttribute('role', 'menu'); ctx.setAttribute('aria-label', '표 칸 메뉴');
-  for (const [key, text, aria] of TABLE_TOOLS) { const b = btn(text, {edTable: key}, aria); b.setAttribute('role', 'menuitem'); ctx.append(b); }
-  // ED-폰표칸버튼: one small row "열 너비 · [넓게][좁게][고르게]" (a phone cannot drag a column edge).
-  const colRow = document.createElement('div'); colRow.className = 'ed-ctx-cols'; colRow.setAttribute('role', 'group'); colRow.setAttribute('aria-label', '열 너비');
-  const colLabel = document.createElement('span'); colLabel.textContent = '열 너비 ·'; colRow.append(colLabel);
-  for (const [key, text, aria] of [['wider', '넓게', '열 넓게'], ['narrower', '좁게', '열 좁게'], ['even', '고르게', '열 너비 고르게']]) {
-    const b = btn(text, {edColw: key}, aria); b.setAttribute('role', 'menuitem'); colRow.append(b);
-  }
-  ctx.append(colRow);
+  ctx.className = 'ed-ctx ed-tbar'; ctx.hidden = true; ctx.setAttribute('role', 'menu'); ctx.setAttribute('aria-label', '표 칸 메뉴');
+  const ctxRow = document.createElement('div'); ctxRow.className = 'ed-tbar-row'; ctxRow.setAttribute('role', 'group'); ctxRow.setAttribute('aria-label', '표 칸 막대');
+  const item = (text, data, aria) => { const b = btn(text, data, aria); b.setAttribute('role', 'menuitem'); return b; };
+  for (const [key, text, aria] of TABLE_BAR) ctxRow.append(item(text, {edTable: key}, aria));
+  for (const [key, text, aria] of TABLE_BAR_COLW) ctxRow.append(item(text, {edColw: key}, aria));
+  const ctxMoreBtn = btn('⋯', {edBarOpen: '1'}, '표 칸 메뉴 더 열기'); ctxMoreBtn.setAttribute('role', 'menuitem'); ctxMoreBtn.setAttribute('aria-expanded', 'false'); ctxRow.append(ctxMoreBtn);
+  const ctxMore = document.createElement('div'); ctxMore.className = 'ed-tbar-more'; ctxMore.hidden = true; ctxMore.setAttribute('role', 'group'); ctxMore.setAttribute('aria-label', '표 칸 메뉴 목록');
+  for (const [key, text, aria] of TABLE_MORE) { const b = item(text, {edTable: key}, aria); if (key === 'tableDel') b.classList.add('is-danger'); ctxMore.append(b); }
+  ctxMore.append(item('열 너비 고르게', {edColw: 'even'}, '열 너비 고르게'));
+  ctx.append(ctxRow, ctxMore);
   // NOTE-인용해서쓰기: chosen letters (a drag, Shift+arrows, a phone's long press) get a small menu right under them — [인용]. It sits
   // under the letters because a phone's own cut/copy bar is above them. PC: a right click on the chosen letters puts it at the pointer
   // (in a table cell the cell menu gets [인용] on top instead).
   const qmenu = document.createElement('div');
   qmenu.className = 'ed-ctx ed-qmenu'; qmenu.hidden = true; qmenu.setAttribute('role', 'menu'); qmenu.setAttribute('aria-label', '선택한 글 메뉴');
   const qbtn = btn('인용', {edQuote: '1'}, '선택한 글 인용'); qbtn.setAttribute('role', 'menuitem'); qmenu.append(qbtn);
-  const ctxQuote = btn('인용', {edQuote: '1'}, '선택한 글 인용'); ctxQuote.setAttribute('role', 'menuitem'); ctxQuote.hidden = true; ctx.prepend(ctxQuote);
+  const ctxQuote = btn('인용', {edQuote: '1'}, '선택한 글 인용'); ctxQuote.setAttribute('role', 'menuitem'); ctxQuote.hidden = true; ctxRow.prepend(ctxQuote);
   const measure = document.createElement('div');
   measure.className = 'ed-doc ed-measure'; measure.setAttribute('aria-hidden', 'true');
   const band = document.createElement('div'); band.className = 'ed-stick';
@@ -543,17 +585,53 @@ export async function createDocEditor({host, value = null, onChange = null, labe
     },
   });
   // S48-21: a photo row holds 2..PHOTO_ROW_MAX photos. One left (the others were taken out or deleted) is that photo again; an empty one goes.
+  // S87-03: 줄 번호(image.row)는 늘 0부터 빈틈없이 이어지고(stackLines), 줄 번호가 없는 묶음엔 칸 크기(tile)도 없다. 묶음 밖 사진엔 줄 번호가 없다.
+  const rowOf = p => (typeof p.attrs.row === 'number' ? p.attrs.row : null);
+  const stackRowsOf = node => { const r = []; node.forEach(p => r.push(rowOf(p))); return r; };
+  const isStackRow = node => node.type === N.photo_row && node.childCount > 0 && stackRowsOf(node).every(v => v !== null);
+  const tidyPics = pics => {
+    const rows = pics.map(rowOf);
+    if (rows.every(v => v === null)) return pics.map(p => (p.attrs.row == null ? p : p.type.create({...p.attrs, row: null})));
+    const lines = stackLines(rows);
+    return pics.map((p, i) => (p.attrs.row === lines[i] ? p : p.type.create({...p.attrs, row: lines[i]})));
+  };
+  const rowUntidy = node => {
+    const pics = []; node.forEach(p => pics.push(p));
+    if (tidyPics(pics).some((p, i) => p !== pics[i])) return true;
+    return !pics.some(p => rowOf(p) !== null) && node.attrs.tile != null;
+  };
   const rowsPlugin = new pm.Plugin({
     appendTransaction(trs, old, st) {
       if (!trs.some(tr => tr.docChanged)) return null;
       const bad = [];
-      st.doc.descendants((node, pos) => { if (node.type === N.photo_row) { if (node.childCount < 2 || node.childCount > PHOTO_ROW_MAX) bad.push({node, pos}); return false; } return true; });
+      st.doc.descendants((node, pos, parent) => {
+        if (node.type === N.photo_row) {
+          if (node.childCount < 2 || node.childCount > PHOTO_ROW_MAX) bad.push({node, pos, split: true});
+          else if (rowUntidy(node)) bad.push({node, pos});
+          return false;
+        }
+        if (node.type === N.image && node.attrs.row != null && parent?.type !== N.photo_row) bad.push({node, pos, solo: true});
+        return true;
+      });
       if (!bad.length) return null;
       const tr = st.tr;
-      for (const {node, pos} of bad.reverse()) {
+      for (const {node, pos, split, solo} of bad.reverse()) {
+        if (solo) { tr.setNodeAttribute(pos, 'row', null); continue; }
+        if (!split) {
+          const pics = []; node.forEach(p => pics.push(p));
+          const fixed = tidyPics(pics);
+          let off = pos + 1;
+          pics.forEach((p, i) => { if (fixed[i] !== p) tr.setNodeAttribute(off, 'row', fixed[i].attrs.row); off += p.nodeSize; });
+          if (!fixed.some(p => rowOf(p) !== null) && node.attrs.tile != null) tr.setNodeAttribute(pos, 'tile', null);
+          continue;
+        }
         const pics = []; node.forEach(p => pics.push(p));
         const parts = [];
-        for (let i = 0; i < pics.length; i += PHOTO_ROW_MAX) { const part = pics.slice(i, i + PHOTO_ROW_MAX); parts.push(part.length === 1 ? part[0] : N.photo_row.create(null, part)); }
+        for (let i = 0; i < pics.length; i += PHOTO_ROW_MAX) {
+          const part = tidyPics(pics.slice(i, i + PHOTO_ROW_MAX));
+          if (part.length === 1) parts.push(part[0].attrs.row == null ? part[0] : part[0].type.create({...part[0].attrs, row: null}));
+          else parts.push(N.photo_row.create(part.some(p => rowOf(p) !== null) && node.attrs.tile ? {tile: node.attrs.tile} : null, part));
+        }
         tr.replaceWith(pos, pos + node.nodeSize, parts);
       }
       return tr;
@@ -792,7 +870,7 @@ export async function createDocEditor({host, value = null, onChange = null, labe
     if (!parent.isTextblock || (dir < 0 ? $c.parentOffset !== 0 : $c.parentOffset !== parent.content.size)) return false;
     const $edge = state.doc.resolve(dir < 0 ? $c.before() : $c.after());
     const other = dir < 0 ? $edge.nodeBefore : $edge.nodeAfter;
-    if (!other || !(other.type === N.table || other.type === N.image || other.type === N.photo_row || other.type === N.file || other.type === N.horizontal_rule)) return false;
+    if (!other || !(other.type === N.table || other.type === N.image || other.type === N.photo_row || other.type === N.file || other.type === N.horizontal_rule || other.type === N.vertical_rule)) return false;
     if (!dispatch) return true;
     // An empty line between a block and the end goes first only when it is not the last line (the end line always stays).
     const at = dir < 0 ? $edge.pos - other.nodeSize : $edge.pos;
@@ -832,6 +910,14 @@ export async function createDocEditor({host, value = null, onChange = null, labe
     'Mod-z': pm.undo, 'Mod-y': pm.redo, 'Shift-Mod-z': pm.redo,
     'Mod-b': pm.toggleMark(M.strong), 'Mod-i': pm.toggleMark(M.em), 'Mod-u': pm.toggleMark(M.underline),
     'Mod-k': () => { openPanel('link'); return true; },
+    // NOTE-노트편집기PC ②: 취소선·형광펜 단축키, Ctrl+/ = 서식 창으로 들어가기(고른 글이 있을 때).
+    [FORMAT_SHORTCUTS.strike]: pm.toggleMark(M.strike),
+    [FORMAT_SHORTCUTS.highlight]: () => { setNamedMark(M.highlight, namedMark(view.state, M.highlight) ? '' : 'yellow'); return true; },
+    [FORMAT_SHORTCUTS.enter]: () => !!fmtPop?.enter(),
+    // NOTE-노트편집기PC ③: Alt+F10 = 위 단추 줄로 들어가기(←→ 옮김 · Enter 누름 · Esc 글로 돌아옴).
+    'Alt-F10': () => enterTools(),
+    // NOTE-노트편집기PC ④: 제목 단축키 Ctrl+Alt+1~3(같은 제목에서 다시 누르면 본문으로).
+    ...Object.fromEntries([1, 2, 3].map(n => [`Mod-Alt-${n}`, () => { setTextStyle(currentStyle(view.state) === `h${n}` ? DEFAULT_BODY : `h${n}`); return true; }])),
     Escape: () => { if (!openName) return false; closePanels(); return true; },
     'Mod-\\': (st, d) => clearFormat(st, d),
     Tab: pm.chainCommands(nextCellOrRow, pm.sinkListItem(N.list_item), indentBy(1)),
@@ -845,12 +931,20 @@ export async function createDocEditor({host, value = null, onChange = null, labe
   const topLine = $s => $s.depth === 1 && $s.parent.type === N.paragraph;
   const onlyTop = rule => { const handler = rule.handler; rule.handler = (st, match, from, to) => topLine(st.doc.resolve(from)) ? handler(st, match, from, to) : null; return rule; };
   const shortcutRules = shortcuts ? [
-    onlyTop(pm.textblockTypeInputRule(/^(#{2,3})\s$/, N.heading, m => ({level: m[1].length}))),
+    onlyTop(pm.textblockTypeInputRule(/^(#{1,3})\s$/, N.heading, m => ({level: m[1].length}))),
     onlyTop(pm.wrappingInputRule(/^\s*([-*])\s$/, N.bullet_list)),
     onlyTop(pm.wrappingInputRule(/^(1)\.\s$/, N.ordered_list, m => ({order: +m[1]}), (m, node) => node.childCount + node.attrs.order === +m[1])),
     onlyTop(pm.wrappingInputRule(/^\s*>\s$/, N.blockquote)),
     // NOTE-코드칸바로쓰기: three backticks on a plain top-level line turn it into a code block right away (no space needed).
     onlyTop(pm.textblockTypeInputRule(/^```$/, N.code_block)),
+    // NOTE-노트편집기PC ④(2026-12-01 승인 4절): `[] `(또는 `[ ] `) = 할 일 체크 목록, `---` = 구분선(칸 없이 바로, 아래에 빈 줄에서 이어 씀).
+    onlyTop(pm.wrappingInputRule(/^\s*\[\s?\]\s$/, N.bullet_list, {marker: CHECK_MARKER})),
+    new pm.InputRule(/^---$/, (st, match, start) => {
+      const $s = st.doc.resolve(start);
+      if (!topLine($s)) return null;
+      const from = $s.before(), tr = st.tr.replaceWith(from, $s.after(), [N.horizontal_rule.create(), N.paragraph.create({style: DEFAULT_BODY})]);
+      return tr.setSelection(pm.TextSelection.create(tr.doc, from + 2));
+    }),
     new pm.InputRule(/\*\*([^*\s](?:[^*]*[^*\s])?)\*\*$/, (st, match, from, to) => {
       const text = match[1], tr = st.tr;
       tr.replaceWith(from, to, st.schema.text(text, [...st.doc.resolve(from).marks(), M.strong.create()]));
@@ -882,7 +976,7 @@ export async function createDocEditor({host, value = null, onChange = null, labe
   if (fix) state = state.apply(fix.setMeta('addToHistory', false));
   if (!endsOpen(state.doc)) state = state.apply(state.tr.insert(state.doc.content.size, N.paragraph.create({style: DEFAULT_BODY})).setMeta('addToHistory', false));
 
-  let pendingPaste = null, pendingImage = null, pastingLetters = false, pointerHeld = false, closeNext = false;
+  let pendingPaste = null, pendingImage = null, pastingLetters = false, pointerHeld = false, closeNext = false, fmtPop = null;
   // NOTE-붙여넣기문단사라짐: the paste being read (set by the paste event, before the reader; cleared by handlePaste).
   let outsidePaste = null;
   // The letters of a paste are only the names of the files that came with it (one per line, a path's last part counts).
@@ -897,7 +991,7 @@ export async function createDocEditor({host, value = null, onChange = null, labe
   let built = false;
   const view = new pm.EditorView(box, {
     state,
-    nodeViews: {image: (node, v, getPos) => photoView(node, getPos), file: node => fileView(node), toggle: (node, v, getPos) => toggleView(node, v, getPos)},
+    nodeViews: {image: (node, v, getPos) => photoView(node, getPos), photo_row: (node, v, getPos) => photoRowView(node, getPos), file: node => fileView(node), toggle: (node, v, getPos) => toggleView(node, v, getPos)},
     attributes: {class: 'ed-doc ed-input', role: 'textbox', 'aria-multiline': 'true', 'aria-label': label, spellcheck: 'false',
       ...(placeholder ? {'data-placeholder': placeholder} : {})},
     transformPastedHTML: html => cleanPastedHtml(html, outsidePaste?.text || ''),
@@ -963,13 +1057,16 @@ export async function createDocEditor({host, value = null, onChange = null, labe
       // covers a composition starting there; this covers plain text input (a pasted word, a keyboard without composition).
       beforeinput(v, event) {
         // A keyboard's clipboard row (Samsung keyboard, Gboard) puts copied letters in as typed text: no paste event comes.
-        // Several lines at once that look like markdown are that paste (typing, a word picked from the keyboard or dictation
-        // is one line; a composition is not this input type). One line of letters stays as typed ("# 새 메모" typed in a note).
+        // Several lines at once are that paste (typing, a word picked from the keyboard or dictation is one line; a composition
+        // is not this input type). One line of letters stays as typed ("# 새 메모" typed in a note).
         if (event.inputType === 'insertText' || event.inputType === 'insertReplacementText') {
           const text = event.data ?? event.dataTransfer?.getData('text/plain') ?? '';
-          if (/\n/.test(text) && !v.composing && !inCode(v.state) && looksLikeMarkdown(text)) {
+          // NOTE-붙여넣기커서끝: every several-line input is that paste, not only markdown: left to the browser, it splits the lines
+          // in the page and the editor reads the page back, so the cursor lands a few letters before the end. Through the paste path
+          // the cursor is set by the editor, at the end of the pasted letters.
+          if (/\n/.test(text) && !v.composing && !inCode(v.state)) {
             event.preventDefault();
-            pendingPaste = {text, before: v.state.selection.from};
+            pendingPaste = looksLikeMarkdown(text) ? {text, before: v.state.selection.from} : null;
             pasteLetters(v, text);
             return true;
           }
@@ -1043,7 +1140,7 @@ export async function createDocEditor({host, value = null, onChange = null, labe
   // NOTE-노션편집 ①(나): the block parts (handle ⋮⋮ and its menu, the '/' list). Made for the openers that ask (notes); none elsewhere.
   if (blocks || slash) {
     blockPart = mountBlocks({pm, view, schema, root, box, bar, handles: !!blocks?.on, grab: !!blocks, slash,
-      insert: {block: node => insertBlock(node), table: () => insertBlock(newTable(2, 2)), photo: photos ? () => pickPhotos() : null,
+      insert: {block: node => insertBlock(node), table: () => insertBlock(newTable(2, 2)), photo: photos ? () => photoAction() : null,
         // NOTE-하위노트: '/' › 하위 노트 — 여는 곳(noteLinks.subnote)이 새 노트를 만들어 {id, title}을 주면 그 노트로 가는 보통 링크 한 줄을 넣는다(실패하면 여는 곳이 알린다).
         subnote: noteLinks?.subnote ? async () => {
           const made = await noteLinks.subnote().catch(() => null), href = made ? noteLinkHref(made.id, noteLinks.base()) : '';
@@ -1051,12 +1148,31 @@ export async function createDocEditor({host, value = null, onChange = null, labe
           insertBlock(N.paragraph.create({style: DEFAULT_BODY}, schema.text(String(made.title || '하위 노트'), [M.link.create({href})])));
           view.focus();
         } : null,
-        // 고른 사진의 블록 메뉴 항목: 위·아래 사진과 나란히 / 묶음에서 따로 (사진 도구 줄의 같은 두 동작)
-        extras: node => {
-          if (!photos || (node.type !== N.image && node.type !== N.photo_row)) return [];
+        // 블록 메뉴에 편집기가 더하는 항목(어느 항목이 어느 종류에 나오는지는 ed-block-menu-model.mjs의 표가 정한다):
+        // 사진 = 자르기·정렬·원래 크기·따로 놓기/옆 사진과 나란히, 표 = 줄·칸 넣기/빼기·머리줄. 그 블록에 쓸 수 있는 것만 준다.
+        extras: (node, index) => {
+          if (node.type === N.table) {
+            const at = () => { let pos = 0; for (let i = 0; i < index; i++) pos += view.state.doc.child(i).nodeSize; return pos; };
+            const go = key => () => {
+              const pos = at(), st = view.state, d = inNode(st, N.table);
+              if (d < 0 || st.selection.$from.before(d) !== pos) view.dispatch(st.tr.setSelection(pm.TextSelection.near(st.doc.resolve(pos + 1), 1)));
+              tableCmd(key);
+            };
+            return [['rowBefore', '위에 줄'], ['rowAfter', '아래에 줄'], ['colBefore', '왼쪽에 칸'], ['colAfter', '오른쪽에 칸'], ['rowDel', '줄 삭제'], ['colDel', '칸 삭제'], ['head', '머리줄']]
+              .map(([key, text]) => ({key, text, run: go(key)}));
+          }
+          if (node.type !== N.image && node.type !== N.photo_row) return [];
           const c = chosenPhoto();
           if (!c) return [];
-          return c.row ? [{key: 'apart', text: '따로 놓기', run: apartPhoto}] : [{key: 'join', text: '옆 사진과 나란히', run: joinPhoto, disabled: !canJoin(view.state)}];
+          const out = [];
+          if (photos?.crop && c.node.attrs.src) out.push({key: 'crop', text: '자르기', run: cropPhoto});
+          if (!c.row) for (const [v, text] of [['left', '왼쪽 정렬'], ['center', '가운데 정렬'], ['right', '오른쪽 정렬']]) out.push({key: 'align-' + v, text, run: () => setAlign(v), disabled: (c.node.attrs.align || 'center') === v});
+          if (c.node.attrs.src) out.push({key: 'caption', text: c.node.attrs.alt ? '설명 수정' : '설명 추가', run: () => editCaption(c.pos)});
+          if (!c.row) for (const [v, text] of [['left', '사진 왼쪽·글 오른쪽'], ['right', '사진 오른쪽·글 왼쪽'], [null, '사진 위·글 아래']]) out.push({key: 'wrap-' + v, text, run: () => setWrap(v), disabled: (c.node.attrs.wrap || null) === v});
+          if (c.node.attrs.width) out.push({key: 'size-reset', text: '원래 크기', run: () => view.dispatch(view.state.tr.setNodeAttribute(c.pos, 'width', null))});
+          if (c.row) out.push({key: 'apart', text: '따로 놓기', run: apartPhoto});
+          else out.push({key: 'join', text: '옆 사진과 나란히', run: joinPhoto, disabled: !canJoin(view.state)});
+          return out;
         }},
       photoMove: photos ? {move: movePhoto, full: rowFull} : null,
       changed: () => { syncBox(); syncBlocksButton(); }, onPhone: () => syncBlocksButton()});
@@ -1101,10 +1217,36 @@ export async function createDocEditor({host, value = null, onChange = null, labe
     }
     if (tr.docChanged) view.dispatch(tr.scrollIntoView());
   }
+  // 사진 설명 한 줄 입력(S86-11): Enter·바깥을 누르면 저장, Esc는 그대로. 비워서 저장하면 설명이 없어진다.
+  function editCaption(pos) {
+    const n = typeof pos === 'number' ? view.state.doc.nodeAt(pos) : null, dom = n && view.nodeDOM(pos);
+    if (!n || n.type !== N.image || !dom || dom.querySelector?.(':scope > .ed-photo-cap-input')) return;
+    const input = document.createElement('input');
+    input.type = 'text'; input.className = 'ed-photo-cap-input'; input.maxLength = LIMITS.alt; input.value = n.attrs.alt || ''; input.setAttribute('aria-label', '사진 설명');
+    dom.querySelectorAll(':scope > .ed-photo-cap, :scope > .ed-photo-cap-add').forEach(x => { x.hidden = true; });
+    dom.append(input); input.focus();
+    let done = false;
+    const close = save => {
+      if (done) return; done = true;
+      const value = input.value.replace(/[\r\n\t]+/g, ' ').trim().slice(0, LIMITS.alt);
+      input.remove(); dom.querySelectorAll(':scope > .ed-photo-cap, :scope > .ed-photo-cap-add').forEach(x => { x.hidden = false; });
+      if (save && value !== (n.attrs.alt || '') && !view.isDestroyed) { const cur = view.state.doc.nodeAt(pos); if (cur && cur.type === N.image) view.dispatch(view.state.tr.setNodeAttribute(pos, 'alt', value)); }
+      if (!view.isDestroyed) view.focus();
+    };
+    input.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); close(true); } else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(false); } e.stopPropagation(); });
+    input.addEventListener('blur', () => close(true));
+  }
+  // 사진 옆에 글(S86-11): wrap은 사진 한 장의 배치. 정하면 크기·정렬은 칸이 정한다(저장 폭·정렬을 비운다).
+  function setWrap(wrap) {
+    const c = chosenPhoto(); if (!c || c.row) return;
+    const tr = view.state.tr.setNodeAttribute(c.pos, 'wrap', wrap);
+    if (wrap) { tr.setNodeAttribute(c.pos, 'width', null); tr.setNodeAttribute(c.pos, 'align', null); }
+    view.dispatch(tr);
+  }
   function setAlign(align) {
     const st = view.state, tr = st.tr, v = ALIGN_NAMES.includes(align) ? align : null;
     for (const {node, pos} of textblocksInSelection(st)) if (node.type === N.paragraph || node.type === N.heading) tr.setNodeAttribute(pos, 'align', v);
-    if (st.selection instanceof pm.NodeSelection && st.selection.node.type === N.image) tr.setNodeAttribute(st.selection.from, 'align', v === 'center' ? 'center' : null);
+    if (st.selection instanceof pm.NodeSelection && st.selection.node.type === N.image) tr.setNodeAttribute(st.selection.from, 'align', align === 'left' || align === 'center' || align === 'right' ? align : null);
     if (tr.docChanged) view.dispatch(tr);
   }
   // A mark with a name (글자색·형광펜): replaces the same mark on the selection; '' removes it. With no selection the next
@@ -1455,11 +1597,15 @@ export async function createDocEditor({host, value = null, onChange = null, labe
       const boxW = box ? Math.floor(box.clientWidth - (parseFloat(cs.paddingLeft) || 0) - (parseFloat(cs.paddingRight) || 0)) : Math.floor(rect.width);
       const max = Math.max(PHOTO_W_MIN, Math.min(PHOTO_W_MAX, boxW));
       const figRect = dom.getBoundingClientRect();
-      const startW = Math.round(rect.width), cx = figRect.left + figRect.width / 2, left = figRect.left, id = down.pointerId;
+      const startW = Math.round(rect.width), cx = figRect.left + figRect.width / 2, startX = down.clientX, id = down.pointerId;
+      // S87-08: 줄(photo_row) 안 사진은 한 장을 바꾸면 줄 전체(접힌 사진 포함)가 같은 폭이 된다. 손가락이 줄(스크롤 칸)을 밀지 않도록 처음 폭 + 움직인 거리로 정한다.
+      const mates = inRow ? [...box.children].filter(c => c.classList?.contains('ed-photo')) : [dom];
+      const before = new Map(mates.map(m => [m, m.style.width || '']));
       let width = startW, over = false;
       // 화면 폭과 저장 폭은 같아야 한다: 정한 뒤 실제 그려진 폭을 다시 재서 저장 폭으로 쓴다(칸 폭 이하).
       const set = w => {
-        dom.style.width = Math.round(Math.max(PHOTO_W_MIN, Math.min(max, w))) + 'px'; dom.classList.add('ed-photo-sized');
+        const px = Math.round(Math.max(PHOTO_W_MIN, Math.min(max, w))) + 'px';
+        for (const m of mates) { m.style.width = px; m.classList.add('ed-photo-sized'); }
         width = Math.min(max, Math.round(dom.getBoundingClientRect().width)) || startW;
       };
       const end = () => {
@@ -1469,15 +1615,20 @@ export async function createDocEditor({host, value = null, onChange = null, labe
         dom.classList.remove('is-resizing');
       };
       const restore = () => {
-        const n = getNode(); const w = n && n.attrs.width;
-        if (w) dom.style.width = w + 'px'; else { dom.style.removeProperty('width'); dom.classList.remove('ed-photo-sized'); }
+        for (const m of mates) { const w = before.get(m); if (w) m.style.width = w; else { m.style.removeProperty('width'); m.classList.remove('ed-photo-sized'); } }
+        const n = getNode(), w = n && n.attrs.width;
+        if (!inRow) { if (w) dom.style.width = w + 'px'; else { dom.style.removeProperty('width'); dom.classList.remove('ed-photo-sized'); } }
       };
-      const move = e => { if (e.pointerId === id && !over) set(inRow ? e.clientX - left : 2 * (e.clientX - cx)); };
+      const move = e => { if (e.pointerId === id && !over) set(inRow ? startW + (e.clientX - startX) : startW + 2 * (e.clientX - startX)); };
       const up = e => {
         if (e.pointerId !== id || over) return; over = true; end();
         const pos = getPos(), n = getNode(), v = view;
-        if (typeof pos !== 'number' || !n || width === (n.attrs.width || 0) || Math.abs(width - startW) < 2) { restore(); return; }
-        v.dispatch(v.state.tr.setNodeAttribute(pos, 'width', width));
+        if (typeof pos !== 'number' || !n || Math.abs(width - startW) < 2) { restore(); return; }
+        const tr = v.state.tr;
+        if (inRow) { const $p = v.state.doc.resolve(pos), row = $p.parent, start = $p.start(); row.forEach((c, off) => { if (c.type === N.image && c.attrs.width !== width) tr.setNodeAttribute(start + off, 'width', width); }); }
+        else if (width !== (n.attrs.width || 0)) tr.setNodeAttribute(pos, 'width', width);
+        if (!tr.docChanged) { restore(); return; }
+        v.dispatch(tr);
       };
       const cancel = () => { if (over) return; over = true; end(); restore(); };
       const key = e => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); cancel(); } };
@@ -1488,24 +1639,189 @@ export async function createDocEditor({host, value = null, onChange = null, labe
     });
     return handle;
   }
+  // 사진 묶음 위아래 붙임(S87-03): 줄 번호가 있는 묶음은 같은 크기 칸으로 줄지어 보이고(CSS .ed-stack), 4줄 넘으면 [+N장 펼치기]로 접고,
+  // 크기 손잡이(오른쪽 가장자리·오른쪽 아래 모서리, 손가락도)로 한 칸 크기를 끌어 바꾼다(저장 = photo_row.tile). 줄 번호 없는 옛 묶음은 틀 없이 그대로.
+  function photoRowView(node, getPos) {
+    const mk = (tag, cls) => { const e = document.createElement(tag); e.className = cls; return e; };
+    if (!isStackRow(node)) {
+      const d = mk('div', 'ed-photo-row');
+      return {dom: d, contentDOM: d, update: n => n.type === node.type && !isStackRow(n) && ((node = n), true)};
+    }
+    const outer = mk('div', 'ed-stack-wrap'), frame = mk('div', 'ed-stack-frame'), content = mk('div', 'ed-photo-row ed-stack');
+    const more = mk('button', 'ed-stack-more'); more.type = 'button'; more.contentEditable = 'false';
+    const grabs = [mk('span', 'ed-stack-grab ed-stack-grab-edge'), mk('span', 'ed-stack-grab ed-stack-grab-corner')];
+    for (const g of grabs) { g.contentEditable = 'false'; g.draggable = false; g.setAttribute('role', 'separator'); g.setAttribute('aria-label', '사진 묶음 크기 조절'); g.addEventListener('dragstart', e => e.preventDefault()); }
+    frame.append(content, ...grabs); outer.append(frame, more);
+    let open = false, hidden = 0;
+    const paint = () => {
+      const rows = stackRowsOf(node), lines = rows.length ? Math.max(...rows) + 1 : 0, counts = [];
+      for (const r of rows) counts[r] = (counts[r] || 0) + 1;
+      content.style.setProperty('--ed-cols', String(Math.max(1, ...counts.filter(Boolean))));
+      if (node.attrs.tile) content.style.setProperty('--ed-tile', node.attrs.tile + 'px'); else content.style.removeProperty('--ed-tile');
+      hidden = rows.filter(r => r >= PHOTO_STACK_LINES).length;
+      const fold = lines > PHOTO_STACK_LINES;
+      more.hidden = !fold;
+      content.classList.toggle('is-folded', fold && !open);
+      more.textContent = open ? '접기' : `+${hidden}장 펼치기`;
+      more.setAttribute('aria-expanded', open ? 'true' : 'false');
+    };
+    more.addEventListener('mousedown', e => e.preventDefault());
+    more.addEventListener('click', e => { e.preventDefault(); e.stopPropagation(); open = !open; paint(); });
+    // 크기 끌기: 가로로 움직인 만큼을 칸 수로 나눈 값이 한 칸 폭의 변화다(칸은 4:3 같은 크기). 한계 = 최소 PHOTO_TILE_MIN ~ 최대 PHOTO_TILE_MAX와 글자 폭.
+    for (const g of grabs) g.addEventListener('pointerdown', down => {
+      if (down.button > 0 || !down.isPrimary || typeof getPos !== 'function') return;
+      down.preventDefault(); down.stopPropagation();
+      const first = content.querySelector(':scope > .ed-photo:not(.ed-over)');
+      const startTile = Math.round(first?.getBoundingClientRect().width || 0) || node.attrs.tile || 240;
+      const cols = Math.max(1, +content.style.getPropertyValue('--ed-cols') || 1), startX = down.clientX, id = down.pointerId;
+      const room = Math.floor(outer.clientWidth || (outer.parentElement?.clientWidth ?? 0)), roomTile = room > 0 ? Math.floor((room - 4 * (cols - 1)) / cols) : PHOTO_TILE_MAX;
+      const max = Math.max(PHOTO_TILE_MIN, Math.min(PHOTO_TILE_MAX, roomTile)), before = node.attrs.tile;
+      let tile = Math.max(PHOTO_TILE_MIN, Math.min(max, startTile));
+      try { g.setPointerCapture(id); } catch (_) { /* 잡지 못해도 끌기는 된다 */ }
+      frame.classList.add('is-resizing');
+      const set = t => { tile = Math.round(Math.max(PHOTO_TILE_MIN, Math.min(max, t))); content.style.setProperty('--ed-tile', tile + 'px'); };
+      const move = e => { if (e.pointerId === id) set(startTile + (e.clientX - startX) / cols); };
+      const done = commit => {
+        document.removeEventListener('pointermove', move); document.removeEventListener('pointerup', up); document.removeEventListener('pointercancel', cancel);
+        g.removeEventListener('lostpointercapture', cancel); document.removeEventListener('keydown', key, true);
+        try { g.releasePointerCapture(id); } catch (_) { /* 이미 놓았다 */ }
+        frame.classList.remove('is-resizing');
+        const pos = getPos();
+        if (commit && typeof pos === 'number' && tile !== before && tile !== startTile) { view.dispatch(pm.closeHistory(view.state.tr.setNodeAttribute(pos, 'tile', tile))); say('사진 묶음 크기를 바꿨어요.'); }
+        else paint();
+      };
+      const up = e => { if (e.pointerId === id) done(true); }, cancel = () => done(false);
+      const key = e => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); done(false); } };
+      document.addEventListener('pointermove', move); document.addEventListener('pointerup', up); document.addEventListener('pointercancel', cancel);
+      g.addEventListener('lostpointercapture', cancel); document.addEventListener('keydown', key, true);
+    });
+    paint();
+    return {
+      dom: outer, contentDOM: content,
+      update(n) { if (n.type !== node.type || !isStackRow(n)) return false; node = n; paint(); return true; },
+      stopEvent: e => frame.contains(e.target) && grabs.includes(e.target) || more.contains(e.target),
+      ignoreMutation: m => (m.type === 'selection' ? false : !content.contains(m.target) || (m.target === content && m.type === 'attributes')),
+    };
+  }
+  // 올리는 중 자리(S87-05): [저장]으로 편집창이 닫힌 뒤에도 뒤에서 올라가는 사진. 열어 둔 노트 읽기 화면은 '올리는 중'(노트 화면이 그리고), 고치기에서는
+  // 올리는 중인 자리는 건드릴 수 없고(노트 화면이 그 동안 고치기를 막는다), 올리지 못했거나 끊긴(새로 고침·창 닫기) 자리는 [다시 올리기]·[이 사진만 지우기].
+  const findWait = token => { let at = -1; view.state.doc.descendants((n, pos) => { if (at < 0 && n.type === N.image && n.attrs.wait === token && !n.attrs.src) at = pos; return at < 0; }); return at; };
+  function fillWait(token, file) {
+    if (view.isDestroyed) return;
+    const at = findWait(token); if (at < 0) return;
+    let next; try { next = makeItem(file, {n: 0}); } catch { showNote('선택한 사진을 열지 못했어요. 다른 사진을 선택해 주세요.'); return; }
+    localPhotos.set(next.local, next);
+    const node = view.state.doc.nodeAt(at);
+    view.dispatch(view.state.tr.setNodeMarkup(at, undefined, {...node.attrs, src: next.local, wait: null}).setMeta('addToHistory', false));
+    photos.dropWait?.(token);
+    void sendLocal(next);
+  }
+  function removeWait(token) {
+    if (view.isDestroyed) return;
+    const at = findWait(token); if (at < 0) return;
+    view.dispatch(view.state.tr.delete(at, at + view.state.doc.nodeAt(at).nodeSize).setMeta('addToHistory', false));
+    photos.dropWait?.(token);
+  }
+  function waitView(node, place, dom) {
+    const token = node.attrs.wait, going = photos.waiting?.(token) === 'going';
+    place(going ? '사진 올리는 중…' : '올리지 못한 사진');
+    if (!going) {
+      const box = document.createElement('span'); box.className = 'ed-photo-fail'; box.setAttribute('role', 'group'); box.setAttribute('aria-label', '못 올린 사진');
+      const mk = (cls, text, aria, run) => {
+        const b = document.createElement('button'); b.type = 'button'; b.className = cls; b.textContent = text; b.setAttribute('aria-label', aria);
+        b.addEventListener('mousedown', e => e.preventDefault());
+        b.addEventListener('click', e => { e.preventDefault(); e.stopPropagation(); run(); });
+        return b;
+      };
+      box.append(mk('ed-photo-retry', '↻ 다시 업로드', '다른 사진을 선택해 다시 업로드', () => pickOne(file => fillWait(token, file))), mk('ed-photo-del', '이 사진만 삭제', '이 사진만 삭제', () => removeWait(token)));
+      dom.append(box);
+    }
+    return {dom, stopEvent: e => !!e.target.closest?.('.ed-photo-fail')};
+  }
   function photoView(node, getPos) {
     const dom = document.createElement('figure');
     dom.contentEditable = 'false';
+    // 사진 정렬: 값 없음은 옛 사진과 같은 가운데.
+    const applyAlign = () => { dom.classList.remove('ed-left', 'ed-center', 'ed-right'); dom.classList.add('ed-' + (node.attrs.align === 'left' || node.attrs.align === 'right' ? node.attrs.align : 'center')); };
+    // 위아래 붙임(S87-03): 묶음 안 몇째 줄인지(grid-row), 접힌 줄(.ed-over)은 묶음이 접혀 있을 때만 숨는다(CSS).
+    const applyRow = () => {
+      const r = node.attrs.row;
+      if (typeof r === 'number') { dom.style.gridRow = String(r + 1); dom.classList.toggle('ed-over', r >= PHOTO_STACK_LINES); }
+      else { dom.style.removeProperty('grid-row'); dom.classList.remove('ed-over'); }
+    };
     const applyWidth = () => {
-      if (node.attrs.width) { dom.style.width = node.attrs.width + 'px'; dom.classList.add('ed-photo-sized'); }
+      applyRow();
+      dom.classList.remove('ed-wrap-left', 'ed-wrap-right');
+      if (node.attrs.wrap) { dom.style.removeProperty('width'); dom.classList.remove('ed-photo-sized'); dom.classList.add('ed-wrap-' + node.attrs.wrap); }
+      else if (node.attrs.width) { dom.style.width = node.attrs.width + 'px'; dom.classList.add('ed-photo-sized'); }
       else { dom.style.removeProperty('width'); dom.classList.remove('ed-photo-sized'); }
     };
     const handle = photoResizeHandle(dom, getPos, () => node);
+    // 사진 설명(S86-11): 사진 밑 작은 회색 글. 비면 아무것도 안 보이고, 사진을 고르면 [+ 설명 추가]가 보인다(CSS). alt가 설명이다.
+    const applyCap = () => {
+      dom.querySelectorAll(':scope > .ed-photo-cap, :scope > .ed-photo-cap-add').forEach(x => x.remove());
+      if (node.attrs.alt) { const cap = document.createElement('figcaption'); cap.className = 'ed-photo-cap'; cap.textContent = node.attrs.alt; dom.append(cap); }
+      else {
+        const add = document.createElement('button'); add.type = 'button'; add.className = 'ed-photo-cap-add'; add.textContent = '+ 설명 추가';
+        add.addEventListener('mousedown', e => e.preventDefault());
+        add.addEventListener('click', e => { e.preventDefault(); e.stopPropagation(); editCaption(getPos()); });
+        dom.append(add);
+      }
+    };
     const src = node.attrs.src;
     const place = text => {
-      dom.classList.add('ed-photo', 'is-place', 'ed-center'); dom.dataset.alt = node.attrs.alt;
+      dom.classList.add('ed-photo', 'is-place'); applyAlign(); dom.dataset.alt = node.attrs.alt;
       const mark = document.createElement('span'); mark.className = 'ed-photo-mark'; mark.textContent = text;
       dom.replaceChildren(mark);
       if (node.attrs.alt) { const cap = document.createElement('figcaption'); cap.className = 'ed-photo-cap'; cap.textContent = node.attrs.alt; dom.append(cap); }
       applyWidth();
     };
     const shown = photos || pictures;
+    if (!src && node.attrs.wait && shown === photos && photos) return waitView(node, place, dom);
     if (!src || !shown) { place(src ? '사진' : '사진 자리'); return {dom}; }
+    // PHOTO-넣기빠르게: a photo still on its way (or just up) shows this device's copy at once — nothing is fetched; a small bar on it while it goes up.
+    // When it is up its src becomes drive:<id> in this same view (update below), so the picture neither blinks nor moves.
+    const local = typeof src === 'string' && src.indexOf('blob:') === 0 && localPhotos.has(src) ? src : '';
+    if (local) {
+      const info = localPhotos.get(local);
+      const img = document.createElement('img');
+      img.className = 'ed-photo-img'; img.alt = node.attrs.alt || ''; img.decoding = 'async'; img.src = local;
+      dom.classList.add('ed-photo'); applyAlign(); applyWidth();
+      dom.replaceChildren(img); dom.append(handle); applyCap();
+      // 이 기기가 그릴 수 없는 사진(예: HEIC): 빈 칸으로 두고 올린 뒤 서버 주소로 새로 그린다(update가 false).
+      let broken = false;
+      img.addEventListener('error', () => { broken = true; place('사진'); info.paint(); }, {once: true});
+      const paint = () => {
+        paintUploadOverlay(dom, info.done || info.failed ? null : info.up);
+        dom.classList.toggle('ed-photo-wait', !info.done && !info.failed);
+        const fail = dom.querySelector(':scope > .ed-photo-fail');
+        if (info.failed && !fail) {
+          const box = document.createElement('span'); box.className = 'ed-photo-fail'; box.setAttribute('role', 'group'); box.setAttribute('aria-label', '못 올린 사진');
+          const mk = (cls, text, aria, run) => {
+            const b = document.createElement('button'); b.type = 'button'; b.className = cls; b.textContent = text; b.setAttribute('aria-label', aria);
+            b.addEventListener('mousedown', e => e.preventDefault());
+            b.addEventListener('click', e => { e.preventDefault(); e.stopPropagation(); run(); });
+            return b;
+          };
+          box.append(mk('ed-photo-retry', '↻ 다시 업로드', info.unreadable ? '다른 사진을 선택해 다시 업로드' : '이 사진 다시 업로드', () => retryLocal(info)),
+            mk('ed-photo-del', '이 사진만 삭제', '이 사진만 삭제', () => dropLocal(info.local)));
+          dom.append(box);
+        } else if (!info.failed && fail) fail.remove();
+      };
+      info.paint = paint; paint();
+      return {dom,
+        destroy() {
+          if (info.paint === paint) info.paint = () => {};
+          // The copy is let go only when no place in the text uses it any more (a moved photo is drawn again from the same address).
+          setTimeout(() => { if (view.isDestroyed || findLocal(local) >= 0) return; localPhotos.delete(local); try { URL.revokeObjectURL(local); } catch { /* nothing to release */ } }, 0);
+        },
+        update(n) {
+          if (n.type !== node.type) return false;
+          if (n.attrs.src !== node.attrs.src && (broken || !(info.done && typeof n.attrs.src === 'string' && n.attrs.src.indexOf('blob:') !== 0))) return false;
+          node = n; applyWidth(); applyAlign(); applyCap(); return true;
+        },
+        stopEvent: e => handle.contains(e.target) || !!e.target.closest?.('.ed-photo-fail, .ed-photo-retry, .up-x, .ed-photo-cap-add, .ed-photo-cap-input')};
+    }
     // 공용 img-slot.js(PHOTO-못받은사진): 받는 동안 글자 없는 연한 회색 칸, 못 받으면 작은 ↻(누르면 그 사진만 다시).
     let gone = false;
     const bare = () => { place(''); dom.querySelector('.ed-photo-mark')?.remove(); };
@@ -1518,7 +1834,7 @@ export async function createDocEditor({host, value = null, onChange = null, labe
         const img = document.createElement('img');
         img.className = 'ed-photo-img'; img.alt = node.attrs.alt || ''; img.referrerPolicy = 'no-referrer'; img.decoding = 'async';
         img.addEventListener('error', fail, {once: true});
-        img.addEventListener('load', () => { if (!gone) { dom.classList.add('ed-photo', 'ed-center'); dom.classList.remove('is-place'); slotShown(dom); applyWidth(); dom.append(handle); } }, {once: true});
+        img.addEventListener('load', () => { if (!gone) { dom.classList.add('ed-photo'); applyAlign(); dom.classList.remove('is-place'); slotShown(dom); applyWidth(); dom.append(handle); applyCap(); } }, {once: true});
         img.src = address;
         dom.replaceChildren(img);
       }).catch(fail);
@@ -1526,8 +1842,8 @@ export async function createDocEditor({host, value = null, onChange = null, labe
     load();
     // width만 바뀐 갱신은 그림을 다시 받지 않고 크기만 고친다(src·설명이 바뀌면 새로 그린다).
     return {dom, destroy() { gone = true; },
-      update(n) { if (n.type !== node.type || n.attrs.src !== node.attrs.src || n.attrs.alt !== node.attrs.alt) return false; node = n; applyWidth(); return true; },
-      stopEvent: e => handle.contains(e.target)};
+      update(n) { if (n.type !== node.type || n.attrs.src !== node.attrs.src) return false; node = n; applyWidth(); applyAlign(); if (!dom.classList.contains('is-place')) applyCap(); return true; },
+      stopEvent: e => handle.contains(e.target) || !!e.target.closest?.('.ed-photo-cap-add, .ed-photo-cap-input')};
   }
   const photoCount = () => { let n = 0; view.state.doc.descendants(x => { if (x.type === N.image && x.attrs.src) n++; }); return n; };
   // S48-21 [파일]: a small card in the text (name · size, [열기]). Pressing the card chooses it (Backspace/Delete remove it); [열기] opens it.
@@ -1577,7 +1893,8 @@ export async function createDocEditor({host, value = null, onChange = null, labe
     // 편집기를 떠나 입력 세션이 바뀐 것(올리기는 끝났을 수 있다)은 실패로 알리지 않는다(예전에도 사라진 편집기 안에만 썼다).
     if (view.isDestroyed || e?.code === 'session_changed') return;
     // 올리기 전에 막힌 것(페이지를 아직 저장하지 않음 등 — 올리는 줄에 실패가 없다)은 예전처럼 편집기 안내 줄 하나에 쓴다.
-    if (!file || !uploadJobs().some(job => job.file === file && job.phase === 'failed')) { showNote((e && e.message) || `${what}을 올리지 못했어요.`); return; }
+    // 같은 이유는 5초 뒤 사라지는 안내 줄이 아니라 공용 알림(announceDock)으로 남겨, 폰에서 놓쳐도 '반응 없음'이 되지 않게 한다.
+    if (!file || !uploadJobs().some(job => job.file === file && job.phase === 'failed')) { upNote = announceDock({text: `${what}을 올리지 못했어요`, note: (e && e.message) || '', error: true, ms: 0}); return; }
     const canRetry = file && (!e?.code || !['note_save_result_unknown', 'note_changed'].includes(e.code));
     upNote = announceDock({text: `${what}을 올리지 못했어요`, note: (e && e.message) || '', error: true, ms: 0, files: file ? [file] : [],
       actions: canRetry ? [{label: '다시 업로드', aria: `못 올린 ${what} 다시 업로드`, run: () => { if (!view.isDestroyed) void again([file]); }}] : []});
@@ -1626,15 +1943,128 @@ export async function createDocEditor({host, value = null, onChange = null, labe
       say('링크로 되돌렸어요.');
     }}]});
   }
+  // PHOTO-넣기빠르게(S86-07, 노트): photos.instant — a picked photo shows at the cursor at once (a blob address of this device, 화면 메모리용일 뿐 저장되지 않는다),
+  // is shrunk (photos.prepare) and sent behind, one request after another (the server saves a note's attachments only while they are still what it read), and
+  // when it is up the same place quietly gets its drive:<id> (no undo step, no cursor or scroll move). A photo still on its way is left out of getValue();
+  // the opener waits for photosSettled() before it saves. A photo that fails stays with [다시 올리기]; the text is kept.
+  const localPhotos = new Map(); // blob address → {file, up (the shrunk file sent), failed, again(), paint() (the photo's view sets it)}
+  let photoTail = Promise.resolve(), photoLeft = 0, photoWaiters = [];
+  const photoDone = () => { if (!photoLeft) { const w = photoWaiters; photoWaiters = []; for (const f of w) f(); } };
+  const stopLocalWatch = watchUploads(() => { for (const info of localPhotos.values()) info.paint(); });
+  const photosGoing = () => photoLeft > 0;
+  const photosSettled = () => photoLeft ? new Promise(resolve => photoWaiters.push(resolve)) : Promise.resolve();
+  let shrinkRoom = 2; const shrinkWait = [];
+  const shrinkTurn = async fn => {
+    if (shrinkRoom <= 0) await new Promise(resolve => shrinkWait.push(resolve));
+    shrinkRoom--;
+    try { return await fn(); } finally { shrinkRoom++; shrinkWait.shift()?.(); }
+  };
+  const findLocal = local => { let at = -1; view.state.doc.descendants((n, pos) => { if (at < 0 && n.type === N.image && n.attrs.src === local) at = pos; return at < 0; }); return at; };
+  const swapLocal = (local, src) => {
+    if (view.isDestroyed) return;
+    const at = findLocal(local); if (at < 0) return;
+    view.dispatch(view.state.tr.setNodeAttribute(at, 'src', src).setMeta('addToHistory', false));
+  };
+  const dropLocal = local => {
+    if (view.isDestroyed) return;
+    const at = findLocal(local); if (at < 0) return;
+    view.dispatch(view.state.tr.delete(at, at + view.state.doc.nodeAt(at).nodeSize).setMeta('addToHistory', false));
+  };
+  // 고른 사진은 고른 순간 메모리로 읽어 둔다(S87-05): 폰 앱의 사진은 시스템 선택기가 잠깐 빌려 준 손잡이일 뿐이라, 앞 사진을 올리는 동안 기다리다가 읽으면
+  // 손잡이가 끊겨 '파일을 읽지 못했어요'가 났다(runtime-client copyUploadFile). 한도(EAGER_BYTES) 안의 사진은 모두 바로 읽고, 못 읽은 사진은 그 자리에서 바로 실패로 보여 준다.
+  const EAGER_BYTES = 120 * 1048576, READ_FAIL = '파일을 읽지 못했어요. 다른 사진을 선택해 주세요.';
+  const holdBytes = async file => new File([await file.arrayBuffer()], file.name || 'photo', {type: file.type, lastModified: file.lastModified});
+  const newToken = () => { const a = new Uint8Array(10); (globalThis.crypto || {getRandomValues: x => x.map(() => Math.random() * 256)}).getRandomValues(a); return Array.from(a, b => (b % 36).toString(36)).join('') + Date.now().toString(36); };
+  const markUnreadable = info => {
+    if (info.unreadable) return;
+    info.unreadable = true; info.failed = true; info.again = null; info.paint();
+    if (view.isDestroyed) return;
+    upNote?.close(); upNote = announceDock({text: '사진을 읽지 못했어요', note: READ_FAIL, error: true, ms: 0});
+  };
+  function sendLocal(info) {
+    photoLeft++;
+    const run = async () => {
+      try {
+        if (info.hold) { try { info.file = await info.hold; } catch { markUnreadable(info); return; } finally { info.hold = null; } }
+        if (info.unreadable) return;
+        if (handedOver) { info.held = true; return; }
+        if (!info.up) info.up = await shrinkTurn(() => (photos.prepare ? photos.prepare(info.file) : info.file)).catch(() => info.file);
+        info.failed = false; info.paint();
+        if (view.isDestroyed) return;
+        if (handedOver) { info.held = true; return; } // 줄이는 사이 [저장]이 넘겨 받기로 했으면 시작하지 않는다
+        info.flight = photos.add(info.up, {more: photoLeft > 1});
+        const made = await info.flight;
+        info.done = true; info.src = made.src; info.flight = null; swapLocal(info.local, made.src); info.paint();
+      } catch (e) {
+        info.flight = null;
+        if (view.isDestroyed || e?.code === 'session_changed') return;
+        if (e?.code === 'upload_cancelled') { dropLocal(info.local); return; }
+        info.failed = true; info.again = () => { if (!info.failed || info.unreadable || view.isDestroyed) return; info.failed = false; info.paint(); void sendLocal(info); }; info.paint();
+        tellUpFailed(info.up, e, '사진', info.again);
+      }
+    };
+    const mine = photoTail.then(run, run).finally(() => { photoLeft--; photoDone(); });
+    photoTail = mine.then(() => {}, () => {});
+    return mine;
+  }
+  const makeItem = (file, used) => {
+    const it = {file, local: URL.createObjectURL(file), token: newToken(), up: null, failed: false, done: false, again: null, hold: null, flight: null, unreadable: false, paint() {}};
+    if (used.n + (file.size || 0) <= EAGER_BYTES) { used.n += file.size || 0; it.hold = holdBytes(file); it.hold.catch(() => markUnreadable(it)); }
+    return it;
+  };
+  // 실패한 사진 자리(S87-05): [다시 올리기] = 읽지 못한 사진은 다른 사진을 골라 이 자리에 올리고, 그 밖의 실패는 같은 사진을 다시 올린다. [이 사진만 지우기] = 이 한 장만 지운다.
+  function retryLocal(info) {
+    if (info.unreadable) { pickOne(file => replaceLocal(info, file)); return; }
+    info.again?.();
+  }
+  function replaceLocal(info, file) {
+    if (view.isDestroyed) return;
+    const at = findLocal(info.local); if (at < 0) return;
+    let next; try { next = makeItem(file, {n: 0}); } catch { showNote('선택한 사진을 열지 못했어요. 다른 사진을 선택해 주세요.'); return; }
+    localPhotos.delete(info.local); try { URL.revokeObjectURL(info.local); } catch { /* nothing to release */ }
+    localPhotos.set(next.local, next);
+    view.dispatch(view.state.tr.setNodeAttribute(at, 'src', next.local).setMeta('addToHistory', false));
+    void sendLocal(next);
+  }
+  const pickOne = take => {
+    const input = document.createElement('input');
+    input.type = 'file'; input.accept = 'image/*'; input.hidden = true;
+    input.addEventListener('change', async () => {
+      const chosen = [...input.files]; input.remove();
+      const {pictures} = chosen.length ? await splitPictures(chosen) : {pictures: []};
+      if (view.isDestroyed) return;
+      if (!pictures.length) { if (chosen.length) showNote('선택한 파일을 사진으로 알아보지 못했어요. JPEG·PNG 같은 사진을 선택해 주세요.'); return; }
+      take(pictures[0]);
+    }, {once: true});
+    input.addEventListener('cancel', () => input.remove(), {once: true});
+    root.append(input); input.click();
+  };
+  async function photosInstant(pictures) {
+    const items = [], used = {n: 0};
+    for (const file of pictures) { try { items.push(makeItem(file, used)); } catch { /* the old way below */ } }
+    if (items.length < pictures.length) { for (const it of items) URL.revokeObjectURL(it.local); return false; }
+    for (const it of items) localPhotos.set(it.local, it);
+    const nodes = items.map(it => N.image.create({src: it.local, alt: ''}));
+    if (nodes.length === 1) insertBlock(nodes[0]);
+    else for (let i = 0; i < nodes.length; i += PHOTO_ROW_MAX) { const part = nodes.slice(i, i + PHOTO_ROW_MAX); insertBlock(part.length === 1 ? part[0] : N.photo_row.create(null, part)); }
+    // Shrinking starts for every photo at once (two at a time); sending is one after another, in the order they were picked
+    // (the server keeps a note's attachments one request at a time) — a photo that fails or cannot be read never holds the next one back.
+    for (const it of items) void sendLocal(it);
+    return true;
+  }
   async function photosIn(pictures) {
     const room = (photos.max || 40) - photoCount();
     if (pictures.length > room) { showNote(`사진은 한 페이지에 ${photos.max || 40}장까지 넣을 수 있어요.`); if (room <= 0) return; pictures.length = room; }
+    if (photos.instant && await photosInstant(pictures)) { say(`사진 ${pictures.length}장을 넣었어요. 올리는 중이에요.`); return; }
     // S52-05 A: several photos go in side by side without asking (no [나란히]/[한 장씩] question); one photo goes in on its own.
     const layout = pictures.length > 1 ? 'row' : 'single';
     const made = [];
-    let failed = null;
+    let failed = null, unread = 0;
+    // 고른 순간 메모리로 읽어 둔다(S87-05, 위 photosInstant와 같은 까닭): 앞 사진을 올리는 동안 기다린 사진의 손잡이가 끊겨 '파일을 읽지 못했어요'가 나지 않게.
+    const used = {n: 0}, held = pictures.map(file => { if (used.n + (file.size || 0) > EAGER_BYTES) return Promise.resolve(file); used.n += file.size || 0; const p = holdBytes(file); p.catch(() => {}); return p; });
     try {
-      for (const file of pictures) {
+      for (let at = 0; at < pictures.length; at++) {
+        let file; try { file = await held[at]; } catch { unread++; continue; } // 못 읽은 사진은 건너뛰고 다음 사진을 올린다(끝에 한 번 알린다)
         say(`사진 올리는 중… (${made.length + 1}/${pictures.length})`);
         uploadStarts(file, true);
         let src;
@@ -1652,6 +2082,7 @@ export async function createDocEditor({host, value = null, onChange = null, labe
     } catch (e) {
       say(''); tellUpFailed(failed, e, '사진', filesFrom);
     }
+    if (unread && !view.isDestroyed) { upNote?.close(); upNote = announceDock({text: `사진 ${unread}장을 읽지 못했어요`, note: READ_FAIL, error: true, ms: 0}); }
     // 나란히: the photos that went up, in rows of PHOTO_ROW_MAX (one left over is a photo of its own).
     if (layout === 'row' && made.length && !view.isDestroyed) {
       for (let i = 0; i < made.length; i += PHOTO_ROW_MAX) {
@@ -1695,6 +2126,24 @@ export async function createDocEditor({host, value = null, onChange = null, labe
     if (!pictures.length) { if (chosen.length) showNote('선택한 파일을 사진으로 알아보지 못했어요. JPEG·PNG 같은 사진을 선택해 주세요.'); return; }
     return filesFrom(pictures);
   });
+  // 하루 기록 사진 넣기(시안 C): the opener may offer photos it already holds (photos.existing() → [{src}], photos.choose(list, button) → 'new' | null).
+  // 'new' = upload a new one; a held photo is put in by the opener itself through insertPhoto (the one door), so it can keep its own books.
+  const photoAction = () => {
+    const list = photos?.choose ? photos.existing?.() || [] : [];
+    if (!list.length) { void pickPhotos(); return; }
+    const at = buttons.gInsert?.isConnected && !buttons.gInsert.hidden ? buttons.gInsert : buttons.photo;
+    void Promise.resolve(photos.choose(list, at)).then(choice => {
+      if (view.isDestroyed || !choice) return;
+      if (choice === 'new') void pickPhotos();
+    }).catch(() => {});
+  };
+  // One door for a photo already stored (no upload): the same image block the upload path makes.
+  // end: 커서가 아직 글 안에 없을 때(수정을 막 열었다 등) 글 맨 끝에 넣는다 — 없으면 커서 자리에 넣는다.
+  const insertPhotoNode = (src, {end = false} = {}) => {
+    if (view.isDestroyed || !photos || !String(src || '')) return false;
+    if (end) { const doc = view.state.doc; view.dispatch(view.state.tr.setSelection(pm.TextSelection.near(doc.resolve(doc.content.size), -1))); }
+    view.focus(); insertBlock(N.image.create({src: String(src), alt: ''})); return true;
+  };
   const pickFiles = () => pickFrom('', chosen => files ? filesIn(chosen) : chosen.length && onFiles?.(chosen));
   // S69-98 NOTE-에버노트 ⑥ [문서 스캔]: the phone's camera (a PC picks a picture) → doc-scan.js straightens and brightens it → the same [사진] path.
   const pickScan = () => {
@@ -1738,9 +2187,14 @@ export async function createDocEditor({host, value = null, onChange = null, labe
   // Puts photo (a node) beside the photo or row at target ({node, pos}), on its left (side -1) or right (+1). Returns the tr.
   function joinInto(tr, target, photo, side, before = null) {
     if (target.node.type === N.image) {
-      const pair = side < 0 ? [photo, target.node] : [target.node, photo];
+      const bare = photo.attrs.row == null ? photo : photo.type.create({...photo.attrs, row: null});
+      const pair = side < 0 ? [bare, target.node] : [target.node, bare];
       return tr.replaceWith(target.pos, target.pos + target.node.nodeSize, N.photo_row.create(null, pair));
     }
+    // 위아래로 붙인 묶음에 옆으로 끼우면 옆 사진과 같은 줄에 들어간다(줄 번호를 이어 받는다). 한 줄 묶음엔 줄 번호가 없다.
+    const ref = before !== null ? target.node.child(before) : side < 0 ? target.node.firstChild : target.node.lastChild;
+    const want = ref && typeof ref.attrs.row === 'number' ? ref.attrs.row : null;
+    if (photo.attrs.row !== want) photo = photo.type.create({...photo.attrs, row: want});
     // A row: at its start or end, or next to one photo in it (before: that photo's index).
     const at = before !== null ? target.pos + 1 + offsetOf(target.node, before + (side > 0 ? 1 : 0)) : side < 0 ? target.pos + 1 : target.pos + target.node.nodeSize - 1;
     return tr.insert(at, photo);
@@ -1774,6 +2228,36 @@ export async function createDocEditor({host, value = null, onChange = null, labe
     view.dispatch(tr.scrollIntoView());
     say('사진을 따로 놓았어요.');
   }
+  // NOTE-사진자르기: 블록 메뉴 [자르기] → note-image-crop.js(창은 늦게 불러온다). 적용하면 잘린 새 사진을 노트의 기존 [사진] 길(photos.add)로 올리고,
+  // 본문의 그 사진 마디(src만)를 새 파일로 바꾼다 — 문서 한 번(↶ 한 번에 이전 모습). 크기·정렬·설명은 그대로, 원본 첨부는 남는다.
+  async function cropPhoto() {
+    const c = chosenPhoto(), src = c?.node.attrs.src;
+    if (!c || !src || !photos?.crop) return;
+    let applied = false;
+    try {
+      const {openImageCrop} = await import('./note-image-crop.js');
+      applied = await openImageCrop({
+        trigger: view.dom,
+        load: () => photos.url(src),
+        commit: async file => {
+          let made;
+          try { made = await photos.add(file); } catch (error) { return String(error?.message || '') || '사진을 올리지 못했어요. 잠시 뒤 다시 눌러 주세요.'; }
+          if (view.isDestroyed || !made?.src) return '사진을 올리지 못했어요. 잠시 뒤 다시 눌러 주세요.';
+          let at = -1;
+          const here = view.state.doc.nodeAt(c.pos);
+          if (here && here.type === N.image && here.attrs.src === src) at = c.pos;
+          else view.state.doc.descendants((n, p) => { if (at < 0 && n.type === N.image && n.attrs.src === src) at = p; return at < 0; });
+          if (at < 0) return '그 사진이 본문에서 없어져 자르기를 적용하지 못했어요.';
+          const node = view.state.doc.nodeAt(at);
+          const tr = view.state.tr.setNodeMarkup(at, null, {...node.attrs, src: made.src});
+          try { tr.setSelection(pm.NodeSelection.create(tr.doc, at)); } catch { /* 선택은 그대로 */ }
+          view.dispatch(tr);
+          return true;
+        },
+      });
+    } catch { showNote('자르기 창을 열지 못했어요. 다시 눌러 주세요.'); return; }
+    if (!view.isDestroyed) { view.focus(); if (applied) say('사진을 잘랐어요. 되돌리기(↶)로 이전 모습으로 돌아가요.'); }
+  }
   // 사진 붙이기(노트 ②): the room one line of photos has (the editor's text width), for fitRowWidths.
   function rowRoom() {
     const cs = getComputedStyle(view.dom);
@@ -1802,9 +2286,10 @@ export async function createDocEditor({host, value = null, onChange = null, labe
       say('사진을 따로 놓았어요.');
       return true;
     }
-    const {pos, side} = dest.join, target = st.doc.nodeAt(pos);
+    const {pos, side, vert} = dest.join, target = st.doc.nodeAt(pos);
     if (!target || target.type !== N.image || pos === srcPos) return false;
     if (rowFull(pos, srcPos)) { showNote(`한 줄에는 사진 ${PHOTO_ROW_MAX}장까지 놓을 수 있어요.`); return true; }
+    if (vert) return stackPhoto(st, srcPos, src, pos, vert);
     const $t = st.doc.resolve(pos), inRow = $t.parent.type === N.photo_row;
     const tr = st.tr.delete(srcPos, srcEnd), mapped = tr.mapping.map(pos);
     let rowPos, srcIndex;
@@ -1819,13 +2304,47 @@ export async function createDocEditor({host, value = null, onChange = null, labe
     const rn = tr.doc.nodeAt(rowPos);
     if (rn && rn.type === N.photo_row) {
       const ws = []; rn.forEach(q => ws.push(q.attrs.width || 0));
-      const fit = fitRowWidths(ws, rowRoom(), 4);
+      const fit = isStackRow(rn) ? ws : fitRowWidths(ws, rowRoom(), 4); // 위아래 묶음은 칸 크기가 정한다(사진 폭은 쓰지 않는다)
       let off = rowPos + 1;
       rn.forEach((q, _o, i) => { if (fit[i] !== ws[i]) tr.setNodeAttribute(off, 'width', fit[i]); off += q.nodeSize; });
       try { tr.setSelection(pm.NodeSelection.create(tr.doc, rowPos + 1 + offsetOf(rn, srcIndex))); } catch { /* keep the cursor */ }
     }
     view.dispatch(pm.closeHistory(tr).scrollIntoView());
     say('사진을 나란히 놓았어요.');
+    return true;
+  }
+  // 위아래 붙임(S87-03): 사진(srcPos)을 pos의 사진 위(vert -1)·아래(+1)에 붙인다 — 그 사진이 있는 줄 바로 위·아래에 새 줄 하나가 생긴다.
+  // 홀로 있던 사진·한 줄 묶음은 위아래 묶음이 되고(줄 번호가 생김), 한 번에 ↶ 한 번.
+  function stackPhoto(st, srcPos, src, pos, vert) {
+    const target = st.doc.nodeAt(pos), $t = st.doc.resolve(pos);
+    const tr = st.tr.delete(srcPos, srcPos + src.nodeSize), mapped = tr.mapping.map(pos);
+    let selAt;
+    if ($t.parent.type !== N.photo_row) {
+      const row = n => (r => n.type.create({...n.attrs, row: r}));
+      const pair = vert < 0 ? [row(src)(0), row(target)(1)] : [row(target)(0), row(src)(1)];
+      tr.replaceWith(mapped, mapped + target.nodeSize, N.photo_row.create(null, pair));
+      selAt = mapped + 1 + (vert < 0 ? 0 : pair[0].nodeSize);
+    } else {
+      const $r = tr.doc.resolve(mapped), group = $r.parent, start = $r.before(), ti = $r.index();
+      const rows = stackRowsOf(group), lineOf = i => (rows[i] === null ? 0 : rows[i]), line = lineOf(ti);
+      let at = vert < 0 ? 0 : group.childCount;
+      for (let i = 0; i < group.childCount; i++) {
+        if (vert < 0 && lineOf(i) === line) { at = i; break; }
+        if (vert > 0 && lineOf(i) === line) at = i + 1;
+      }
+      const ins = start + 1 + offsetOf(group, at), srcRow = vert > 0 ? line + 1 : line;
+      tr.insert(ins, src.type.create({...src.attrs, row: srcRow}));
+      let off = start + 1;
+      group.forEach((q, _o, i) => {
+        const l = lineOf(i), want = (vert > 0 ? l > line : l >= line) ? l + 1 : l;
+        if (q.attrs.row !== want) tr.setNodeAttribute(off + (i >= at ? src.nodeSize : 0), 'row', want);
+        off += q.nodeSize;
+      });
+      selAt = ins;
+    }
+    try { tr.setSelection(pm.NodeSelection.create(tr.doc, selAt)); } catch { /* keep the cursor */ }
+    view.dispatch(pm.closeHistory(tr).scrollIntoView());
+    say('사진을 위아래로 붙였어요.');
     return true;
   }
   // A photo of this text dropped on another photo (the browser's own drag): beside it, on the half it was dropped on. Anything else drops as before.
@@ -1851,13 +2370,15 @@ export async function createDocEditor({host, value = null, onChange = null, labe
     strike: () => pm.toggleMark(M.strike)(view.state, view.dispatch),
     quote: toggleQuote,
     rule: () => insertBlock(N.horizontal_rule.create()),
+    vrule: () => insertBlock(N.vertical_rule.create()),
     nowStamp: () => view.dispatch(view.state.tr.insertText(nowText()).scrollIntoView()),
-    photo: () => pickPhotos(),
+    photo: () => photoAction(),
     scan: () => pickScan(),
     // NOTE-블록꾹눌러잡기(S71-66, P6): a phone has no handle, so ⠿ opens the cursor block's menu (the same menu); wider it is 블록 모드.
     blocks: () => (blockPart?.isPhone() ? blockPart.toggleMenuAt(buttons.blocks) : setBlocks(!blockPart?.isOn(), true)),
+    check: () => { const a = listAround(view.state); if (a?.kind === 'bullet' && a.marker === CHECK_MARKER) liftList(); else setListStyle('bullet', CHECK_MARKER); },
     gtask: () => { void gtaskPart?.press(); },
-    form: () => { const at = buttons.gInsert?.isConnected && !buttons.gInsert.hidden ? buttons.gInsert : buttons.form; void forms?.pick(at); },
+    form: () => { const at = [buttons.gInsert, buttons.gMore].find(b => b?.isConnected && !b.hidden) || buttons.form; void forms?.pick(at); },
     file: () => pickFiles(),
     indent: () => pm.chainCommands(pm.sinkListItem(N.list_item), indentBy(1))(view.state, view.dispatch),
     outdent: () => pm.chainCommands(pm.liftListItem(N.list_item), indentBy(-1))(view.state, view.dispatch),
@@ -1880,7 +2401,7 @@ export async function createDocEditor({host, value = null, onChange = null, labe
   // open under the panel opened from inside it, and a second press (or Esc) goes back to it.
   const hostOf = name => {
     const p = triggerOf(name)?.parentElement;
-    return GROUP_KEYS.find(k => panels[k] === p) || null;
+    return [...GROUP_KEYS, 'gMore'].find(k => panels[k] === p) || null;
   };
   const placeOpen = () => {
     if (!openName) return;
@@ -1976,27 +2497,68 @@ export async function createDocEditor({host, value = null, onChange = null, labe
     if (e.key === 'Enter') { e.preventDefault(); if (applyLink()) { closePanels(); view.focus(); } }
   });
 
-  // ── table cell menu ──
-  let ctxFrom = null;
+  // ── table cell mini bar ──
+  let ctxFrom = null, ctxAt = null;
+  // The cell the cursor (or the chosen cells' first one) is in, as drawn.
+  function chosenCellEl() {
+    try {
+      const sel = view.state.selection;
+      if (sel instanceof pm.CellSelection) return view.nodeDOM(sel.$anchorCell.pos);
+      const at = view.domAtPos(sel.from).node;
+      return (at.nodeType === 1 ? at : at.parentElement)?.closest?.('td,th') || null;
+    } catch { return null; }
+  }
+  // Puts the bar above the chosen cell (below it when the room above is the editor's own button row or the screen's top), kept clear of the
+  // screen's edges and of a phone's bottom bar. Called when it opens, after every press that may move the cell, and while the page moves.
+  function placeCtx() {
+    if (ctx.hidden) return;
+    const cell = chosenCellEl();
+    const vv = window.visualViewport, vw = vv ? vv.width : innerWidth, vh = vv ? vv.height : innerHeight;
+    const bottomRoom = vw <= 760 ? 72 : 12, gap = 6;
+    const stick = root.querySelector('.ed-stick')?.getBoundingClientRect();
+    const topRoom = Math.max(8, stick && stick.bottom > 0 && stick.bottom < vh / 2 ? stick.bottom + 4 : 0);
+    const keepScroll = ctxMore.scrollTop;
+    ctxMore.style.maxHeight = '';
+    const r = ctx.getBoundingClientRect(), c = cell ? cell.getBoundingClientRect() : {left: ctxAt.x, right: ctxAt.x, top: ctxAt.y, bottom: ctxAt.y};
+    const cx = cell ? Math.min(Math.max(ctxAt?.x ?? (c.left + c.right) / 2, c.left), c.right) : ctxAt.x;
+    // Room above and below the chosen cell (never the editor's button row, the phone's bottom bar or the keyboard). Above first; the ⋯ list
+    // goes to the side that holds it, and when neither does it takes the bigger side and scrolls inside (the chosen cell stays uncovered).
+    const roomAbove = c.top - gap - topRoom, roomBelow = vh - bottomRoom - (c.bottom + gap);
+    let top;
+    if (r.height <= roomAbove) top = c.top - r.height - gap;
+    else if (r.height <= roomBelow) top = c.bottom + gap;
+    else if (!ctxMore.hidden) {
+      const above = roomAbove > roomBelow, room = Math.max(0, above ? roomAbove : roomBelow);
+      const chrome = r.height - ctxMore.getBoundingClientRect().height;
+      ctxMore.style.maxHeight = `${Math.max(0, room - chrome)}px`;
+      top = above ? c.top - ctx.getBoundingClientRect().height - gap : c.bottom + gap;
+    } else {
+      top = c.top - r.height - gap;
+      if (top < topRoom) top = c.bottom + gap;
+      if (top + r.height > vh - bottomRoom) top = Math.max(topRoom, Math.min(c.top - r.height - gap, vh - bottomRoom - r.height));
+      if (top + r.height > vh - bottomRoom) top = vh - bottomRoom - r.height;
+    }
+    ctxMore.scrollTop = keepScroll;
+    ctx.style.left = `${Math.max(8, Math.min(cx - r.width / 2, vw - r.width - 8))}px`;
+    ctx.style.top = `${Math.max(8, top)}px`;
+  }
   function openCtx(x, y) {
     ctxFrom = document.activeElement;
+    ctxAt = {x, y};
     closePanels();
     ctx.hidden = false;
+    ctxMore.hidden = true; ctxMoreBtn.setAttribute('aria-expanded', 'false');
     paint();
-    const vv = window.visualViewport, vw = vv ? vv.width : innerWidth, vh = vv ? vv.height : innerHeight;
-    // Kept clear of a phone's bottom bar (UI: 팝업이 하단바에 가리지 않게).
-    const bottomRoom = vw <= 760 ? 72 : 12;
-    const r = ctx.getBoundingClientRect();
-    ctx.style.left = `${Math.max(8, Math.min(x, vw - r.width - 8))}px`;
-    ctx.style.top = `${Math.max(8, Math.min(y, vh - r.height - bottomRoom))}px`;
-    ctx.querySelector('button:not(:disabled)')?.focus({preventScroll: true});
+    placeCtx();
+    // A phone keeps the cursor in the text (its keyboard stays); a mouse or the keyboard's menu key moves into the bar.
+    if (WIDE_PC.matches) ctx.querySelector('button:not(:disabled):not([hidden])')?.focus({preventScroll: true});
     syncBox();
   }
   function closeCtx(refocus = true) {
     if (ctx.hidden) return;
-    ctx.hidden = true; ctxQuote.hidden = true;
+    ctx.hidden = true; ctxQuote.hidden = true; ctxMore.hidden = true; ctxMoreBtn.setAttribute('aria-expanded', 'false');
     if (refocus) view.focus();
-    ctxFrom = null;
+    ctxFrom = null; ctxAt = null;
     syncBox();
   }
   function closeBoxes() {
@@ -2048,7 +2610,7 @@ export async function createDocEditor({host, value = null, onChange = null, labe
     if (refocus || inside) view.focus();
     syncBox();
   }
-  const followQuote = () => { if (!qmenu.hidden) placeQuoteMenu(); };
+  const followQuote = e => { if (e?.target instanceof Node && ctx.contains(e.target)) return; if (!qmenu.hidden) placeQuoteMenu(); placeCtx(); }; // the ⋯ list's own scroll is not the page moving
   qmenu.addEventListener('pointerdown', e => { syncSelection(); e.preventDefault(); });
   qmenu.addEventListener('mousedown', e => e.preventDefault());
   qmenu.addEventListener('click', e => {
@@ -2062,18 +2624,39 @@ export async function createDocEditor({host, value = null, onChange = null, labe
   });
   view.dom.addEventListener('blur', () => queueMicrotask(() => { if (!qmenu.contains(document.activeElement)) placeQuoteMenu(); }));
   view.dom.addEventListener('focus', () => placeQuoteMenu());
+  // NOTE-노트편집기PC ②: 서식 창(글자를 고르면 그 위에 뜨는 한 줄). 문서는 바꾸지 않고 위 줄과 같은 명령을 부른다.
+  fmtPop = mountFormatPop({root, view, pm,
+    read: {mark: k => markActive(view.state, M[k]), named: k => namedMark(view.state, M[k])},
+    act: (name, value) => {
+      if (name === 'highlight' || name === 'color') setNamedMark(M[name], value);
+      else if (name === 'clear') clearFormat(view.state, view.dispatch);
+      else if (name === 'link') openPanel('link');
+      else RUN[name]?.();
+    },
+    busy: () => pointerHeld || view.composing || !!openName || !ctx.hidden || !!blockPart?.isOpen() || !!noteLinkPart?.isOpen()});
+  view.dom.addEventListener('blur', () => queueMicrotask(() => fmtPop?.update()));
+  view.dom.addEventListener('focus', () => fmtPop?.update());
   window.addEventListener('scroll', followQuote, true);
   window.addEventListener('resize', followQuote);
   ctx.addEventListener('click', e => {
     const b = e.target.closest('button');
     if (!b || b.disabled) return;
-    closeCtx(false);
+    if (b.dataset.edBarOpen) {
+      ctxMore.hidden = !ctxMore.hidden; ctxMoreBtn.setAttribute('aria-expanded', String(!ctxMore.hidden));
+      placeCtx();
+      return;
+    }
+    const key = b.dataset.edColw || b.dataset.edTable;
+    const keep = !b.dataset.edQuote && KEEP_OPEN.has(key);
+    if (!keep) closeCtx(false);
     if (b.dataset.edQuote) { run(quoteSelection); return; }
-    if (b.dataset.edColw) { run(() => columnWidthCmd(b.dataset.edColw)); return; }
-    run(() => tableCmd(b.dataset.edTable));
+    if (b.dataset.edColw) run(() => columnWidthCmd(b.dataset.edColw));
+    else run(() => tableCmd(b.dataset.edTable));
+    // The cell may have moved (a row put above it, a column made wider): the bar follows it, still open for the next press.
+    if (keep) requestAnimationFrame(() => placeCtx());
   });
   ctx.addEventListener('keydown', e => {
-    const items = [...ctx.querySelectorAll('button:not(:disabled)')], i = items.indexOf(document.activeElement);
+    const items = [...ctx.querySelectorAll('button:not(:disabled)')].filter(b => !b.closest('[hidden]')), i = items.indexOf(document.activeElement);
     if (e.key === 'Escape') { e.preventDefault(); closeCtx(); }
     else if (e.key === 'ArrowDown' || (e.key === 'Tab' && !e.shiftKey)) { e.preventDefault(); items[(i + 1) % items.length]?.focus(); }
     else if (e.key === 'ArrowUp' || (e.key === 'Tab' && e.shiftKey)) { e.preventDefault(); items[(i - 1 + items.length) % items.length]?.focus(); }
@@ -2193,13 +2776,32 @@ export async function createDocEditor({host, value = null, onChange = null, labe
     if (d.edCmd === 'form') { closePanels(); RUN.form(); return; }
     if (d.edCmd && RUN[d.edCmd]) { closePanels(); run(RUN[d.edCmd]); return; }
     if (d.edTable) { run(() => tableCmd(d.edTable)); return; }
+    if (d.edColw) { run(() => columnWidthCmd(d.edColw)); return; }
     if ('edConvert' in d) { void (pasteKey.getState(view.state) ? convertPasted() : convertWhole()); return; }
     if ('edDismiss' in d) {
       if (!pasteKey.getState(view.state)) { wholeDismissed = true; paint(); }
       view.dispatch(view.state.tr.setMeta(pasteKey, null).setMeta('addToHistory', false)); view.focus();
     }
   });
+  // NOTE-노트편집기PC ③: the row's own keyboard (wide only; a phone has no keyboard row). Alt+F10 enters, ←→ Home End move over the buttons
+  // on the row, Enter (the button's own press) acts, Esc goes back to the text.
+  const rowButtons = () => [...tools.querySelectorAll('button')].filter(b => !b.hidden && !b.disabled && b.offsetParent);
+  function enterTools() {
+    if (grouped) return false;
+    const list = rowButtons();
+    if (!list.length) return false;
+    (list.find(b => b.getAttribute('aria-pressed') === 'true') || list[0]).focus();
+    return true;
+  }
   bar.addEventListener('keydown', e => {
+    if (!grouped && !openName && tools.contains(e.target) && !e.altKey && !e.ctrlKey && !e.metaKey) {
+      if (e.key === 'Escape') { e.preventDefault(); view.focus(); return; }
+      if (['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) {
+        const list = rowButtons(), at = list.indexOf(e.target.closest('button'));
+        if (at >= 0) { e.preventDefault(); list[nextIndex(at, list.length, e.key)].focus(); }
+        return;
+      }
+    }
     if (e.key !== 'Escape' || !openName) return;
     e.preventDefault();
     const name = openName, trigger = triggerOf(name), host = hostOf(name);
@@ -2207,45 +2809,72 @@ export async function createDocEditor({host, value = null, onChange = null, labe
     openPanel(host);
     (trigger.offsetParent ? trigger : buttons[host] || view.dom).focus();
   });
-  // NOTE-노션편집 ①(가): one row model for every width (see the top of this file). A phone: PHONE_ORDER, every group's buttons in its list.
-  // Wider: each group's PC_OUT prefix stands on the row before the group button; when the row does not fit, those go back into their
-  // group from the right end (the last group first), so the order read through the row and the lists never changes.
+  // A phone: the grouped row (PHONE_ORDER; every group's buttons in its list). Wider (NOTE-노트편집기PC ③, A안): the row of ed-toolbar-model.mjs
+  // (icons only, a thin line between parts, [⋯] at the right end); when the row does not fit, its last buttons go into [⋯] from the right end.
   const phone = window.matchMedia ? window.matchMedia('(max-width: 760px)') : null;
   const groupItems = key => GROUPS.find(g => g[0] === key)[3].map(k => buttons[k]).filter(Boolean);
-  const outCount = {};
+  // (The same nodes in the same order are left where they are: no detaching, so focus and an open popover's anchor stay.)
+  const fillPanel = (key, nodes) => {
+    const p = panels[key];
+    if (p.childElementCount !== nodes.length || nodes.some((b, i) => p.children[i] !== b)) p.replaceChildren(...nodes);
+  };
+  const setRow = (row, starts) => {
+    for (const b of Object.values(buttons)) b.classList.remove('ed-gap');
+    for (const b of row) if (starts.has(b)) b.classList.add('ed-gap');
+    if (tools.childElementCount !== row.length || row.some((b, i) => tools.children[i] !== b)) tools.replaceChildren(...row);
+  };
+  // [⋯]'s list ends with the shortcut table (a native <details>): one node, made once.
+  let shortList = null;
+  const shortcutsNode = () => {
+    if (shortList) return shortList;
+    shortList = document.createElement('details'); shortList.className = 'ed-short';
+    const sum = document.createElement('summary'); sum.textContent = '단축키';
+    const dl = document.createElement('dl');
+    for (const [name, keys] of SHORTCUT_LIST) dl.append(Object.assign(document.createElement('dt'), {textContent: name}), Object.assign(document.createElement('dd'), {textContent: keyText(keys)}));
+    shortList.append(sum, dl);
+    return shortList;
+  };
+  let wideEvict = 0;
+  function placeWide() {
+    const lay = wideLayout(k => !!buttons[k], wideEvict);
+    const row = [], starts = new Set();
+    lay.segments.forEach((seg, i) => seg.forEach((k, j) => { row.push(buttons[k]); if (i > 0 && j === 0) starts.add(buttons[k]); }));
+    row.push(buttons.gMore);
+    for (const k of GROUP_KEYS) { buttons[k].hidden = true; if (k !== 'gSym') fillPanel(k, []); }
+    buttons.gSym.hidden = false;
+    fillPanel('gSym', lay.symbols.map(k => buttons[k]));
+    const moreNodes = lay.more.map(k => buttons[k]);
+    fillPanel('gMore', [...moreNodes, shortcutsNode()]);
+    setRow(row, starts);
+  }
   function placeTools() {
     const row = [];
     for (const k of PHONE_ORDER) {
       if (!GROUP_KEYS.includes(k)) { if (buttons[k]) row.push(buttons[k]); continue; }
-      const items = groupItems(k), n = outCount[k] || 0;
-      row.push(...items.slice(0, n), buttons[k]);
-      const inside = items.slice(n);
-      // (The same nodes in the same order are left where they are: no detaching, so focus and an open popover's anchor stay.)
-      if (panels[k].childElementCount !== inside.length || inside.some((b, i) => panels[k].children[i] !== b)) panels[k].replaceChildren(...inside);
-      buttons[k].hidden = n >= items.length;
+      const items = groupItems(k);
+      row.push(buttons[k]);
+      fillPanel(k, items);
+      buttons[k].hidden = !items.length;
     }
+    fillPanel('gMore', []);
     // A small gap before each part: [단계] | 굵게 · | each group | [⋮⋮ 블록 모드] ↶ ↷.
-    const starts = new Set([buttons.strong, buttons.blocks || buttons.undo]);
-    for (const k of GROUP_KEYS) starts.add(groupItems(k).slice(0, outCount[k] || 0)[0] || buttons[k]);
-    for (const b of Object.values(buttons)) b.classList.remove('ed-gap');
-    for (const b of row) if (starts.has(b)) b.classList.add('ed-gap');
-    if (tools.childElementCount !== row.length || row.some((b, i) => tools.children[i] !== b)) tools.replaceChildren(...row);
+    const starts = new Set([buttons.strong, buttons.blocks || buttons.undo, ...GROUP_KEYS.map(k => buttons[k])]);
+    setRow(row, starts);
   }
   function fitTools() {
     if (grouped) return;
-    for (const k of GROUP_KEYS) { const items = groupItems(k), pcOut = PC_OUT[k] || []; let n = 0; while (n < items.length && pcOut.includes(items[n].dataset.edCmd)) n++; outCount[k] = n; }
-    placeTools();
-    if (!tools.clientWidth) return;
-    for (let i = GROUP_KEYS.length - 1; i >= 0 && tools.scrollWidth > tools.clientWidth; i--) {
-      const k = GROUP_KEYS[i];
-      while (outCount[k] > 0 && tools.scrollWidth > tools.clientWidth) { outCount[k]--; placeTools(); }
+    wideEvict = 0;
+    placeWide();
+    if (tools.clientWidth) {
+      const max = wideLayout(k => !!buttons[k]).maxEvict;
+      while (wideEvict < max && tools.scrollWidth > tools.clientWidth) { wideEvict++; placeWide(); }
     }
     paint();
   }
   // Refit only when the row overflows now or became clearly wider (more buttons may fit). A small width change that still fits (a page
   // scroll bar coming and going) changes nothing — no layout loop, and an open popover stays open. When the layout changes, popovers close.
   let fitFrame = 0, lastWidth = -1;
-  const layoutKey = () => GROUP_KEYS.map(k => outCount[k] || 0).join();
+  const layoutKey = () => String(wideEvict);
   const queueFit = () => { if (!fitFrame) fitFrame = requestAnimationFrame(() => {
     fitFrame = 0;
     const w = tools.clientWidth;
@@ -2266,7 +2895,7 @@ export async function createDocEditor({host, value = null, onChange = null, labe
     grouped = on;
     root.classList.toggle('ed-grouped', on);
     root.classList.toggle('ed-wide', !on);
-    if (on) { for (const k of GROUP_KEYS) outCount[k] = 0; placeTools(); paint(); } else { fitTools(); lastWidth = tools.clientWidth || -1; }
+    if (on) { placeTools(); paint(); } else { fitTools(); lastWidth = tools.clientWidth || -1; }
   }
   const syncLayout = () => setGrouped(!!phone?.matches);
   phone?.addEventListener?.('change', syncLayout);
@@ -2301,13 +2930,17 @@ export async function createDocEditor({host, value = null, onChange = null, labe
     for (const b of panels.color.querySelectorAll('[data-ed-color]')) b.setAttribute('aria-pressed', String(b.dataset.edColor === color));
     for (const b of panels.highlight.querySelectorAll('[data-ed-highlight]')) b.setAttribute('aria-pressed', String(b.dataset.edHighlight === hl));
     const p = st.selection.$from.parent;
-    const align = (st.selection instanceof pm.NodeSelection ? st.selection.node.attrs.align : p.attrs && p.attrs.align) || 'left';
+    const pickedPhoto = st.selection instanceof pm.NodeSelection && st.selection.node.type === N.image;
+    const align = (st.selection instanceof pm.NodeSelection ? st.selection.node.attrs.align : p.attrs && p.attrs.align) || (pickedPhoto ? 'center' : 'left');
     setLabel(buttons.align, `${buttons.align.parentElement !== tools ? '정렬 ' : ''}${(ALIGNS.find(([v]) => v === align) || ALIGNS[0])[1]} ▾`);
+    const alignIc = buttons.align.querySelector(':scope > .ed-wide-ic');
+    if (alignIc && alignIc.dataset.v !== align) { alignIc.dataset.v = align; alignIc.replaceChildren(alignIcon(align)); }
     for (const b of panels.align.querySelectorAll('[data-ed-align]')) b.setAttribute('aria-pressed', String(b.dataset.edAlign === align));
     buttons.quote.setAttribute('aria-pressed', String(inNode(st, N.blockquote) > 0));
     const li = inNode(st, N.list_item), around = listAround(st);
     buttons.bullet.setAttribute('aria-pressed', String(around?.kind === 'bullet'));
     buttons.ordered.setAttribute('aria-pressed', String(around?.kind === 'ordered'));
+    buttons.check.setAttribute('aria-pressed', String(around?.kind === 'bullet' && around.marker === CHECK_MARKER));
     for (const kind of ['bullet', 'ordered']) {
       for (const b of panels[kind].querySelectorAll('[data-ed-list-marker]')) b.setAttribute('aria-pressed', String(around?.kind === kind && around.marker === b.dataset.edListMarker));
       panels[kind].querySelector('[data-ed-list-off]').hidden = around?.kind !== kind;
@@ -2326,6 +2959,7 @@ export async function createDocEditor({host, value = null, onChange = null, labe
     photoTools.hidden = !pic;
     if (pic) { photoJoin.hidden = !!pic.row; photoJoin.disabled = !pic.row && !canJoin(st); photoApart.hidden = !pic.row; }
     buttons.table.disabled = inTable;
+    if (!inTable && !ctx.hidden) closeCtx(false);
     if (inTable) {
       const can = {merge: pm.mergeCells(st), split: pm.splitCell(st), rowDel: pm.deleteRow(st), colDel: pm.deleteColumn(st)};
       for (const list of [tableRow, ctx]) for (const b of list.querySelectorAll('[data-ed-table]')) if (b.dataset.edTable in can) b.disabled = !can[b.dataset.edTable];
@@ -2342,9 +2976,42 @@ export async function createDocEditor({host, value = null, onChange = null, labe
     suggestText.textContent = whole ? '이 글에 마크다운 기호가 보여요.' : '마크다운 기호가 보여요.';
     root.toggleAttribute('data-ed-empty', isEmpty());
     placeQuoteMenu();
+    fmtPop?.update();
   }
 
-  function getValue() { return cleanDoc({v: 'ed1', doc: view.state.doc.toJSON()}); }
+  // A photo still on its way (this device's copy) is not part of the saved text — unless the opener closes the edit at once and finishes the upload behind it
+  // (S87-05, getValue({waiting: true})): then each such photo is saved as a place with its own wait id (image.wait), and takePending() hands the photos over.
+  let waitSnapshot = new Map(); // 마지막으로 getValue({waiting: true})에 '올리는 중 자리'로 저장된 사진들(그 사이 다 올라간 사진도 놓치지 않게)
+  const withoutLocal = (node, waiting = false) => {
+    if (!node || typeof node !== 'object') return node;
+    if (node.type === 'image' && node.attrs && typeof node.attrs.src === 'string' && node.attrs.src.indexOf('blob:') === 0) {
+      const info = localPhotos.get(node.attrs.src);
+      if (!waiting || !info || info.unreadable || info.done) return null;
+      waitSnapshot.set(info.token, info);
+      return {...node, attrs: {...node.attrs, src: null, wait: info.token}};
+    }
+    if (!Array.isArray(node.content)) return node;
+    const content = node.content.map(c => withoutLocal(c, waiting)).filter(Boolean);
+    if (content.length === node.content.length && content.every((c, i) => c === node.content[i])) return node;
+    return node.type === 'photo_row' && !content.length ? null : {...node, content};
+  };
+  function getValue({waiting = false} = {}) { if (waiting) waitSnapshot = new Map(); return cleanDoc({v: 'ed1', doc: localPhotos.size ? withoutLocal(view.state.doc.toJSON(), waiting) : view.state.doc.toJSON()}); }
+  const pendingInfos = () => { const out = []; view.state.doc.descendants(n => { const info = n.type === N.image ? localPhotos.get(n.attrs.src) : null; if (info && !info.done && !info.unreadable && !out.includes(info)) out.push(info); }); return out; };
+  const pendingCount = () => pendingInfos().length;
+  let handedOver = false;
+  // S87-05b: [저장]은 넘기기 전에 먼저 새 사진 시작을 멈춘다(holdBack) — 저장하는 사이 다음 사진의 서버 쓰기가 저장 쓰기와 겹쳐 서로 '그사이 바뀜'으로 걸리지 않게.
+  // 이미 가는 한 장은 기다리지 않고 넘긴다(flight). 저장이 안 되면 releaseHold()가 멈춘 사진을 다시 보낸다.
+  const holdBack = () => { handedOver = true; };
+  function releaseHold() {
+    if (!handedOver) return;
+    handedOver = false;
+    for (const info of pendingInfos()) if (info.held && !info.flight && !info.done) { info.held = false; void sendLocal(info); }
+  }
+  function takePending() {
+    handedOver = true; // 아직 시작 안 한 사진은 이 편집기가 더 보내지 않는다(넘겨 받은 쪽이 보낸다). 이미 가는 중인 한 장은 flight로 넘긴다.
+    // 저장한 글에 '올리는 중 자리'로 들어간 사진 전부. 저장하는 사이 이미 다 올라간 사진은 그 결과(src)를 그대로 넘긴다(자리가 비어 남지 않게).
+    return [...waitSnapshot.values()].map(info => ({token: info.token, file: info.up || info.file, flight: info.done ? Promise.resolve({src: info.src}) : info.flight || null, name: info.file?.name || ''}));
+  }
   // NOTE-노션편집 ①(나): 블록 편집 on/off. pressed = from the [블록] switch (the opener is told, to keep the choice).
   function setBlocks(next, pressed = false) {
     if (!blockPart || !blocks) return false;
@@ -2376,7 +3043,7 @@ export async function createDocEditor({host, value = null, onChange = null, labe
   void gtaskPart?.sync();
   if (blocks) setBlocks(!!blocks.on);
   return {
-    view, root, getValue, isEmpty, closeBoxes, hasBox: boxOpen,
+    view, root, getValue, isEmpty, closeBoxes, hasBox: boxOpen, photosGoing, photosSettled, pendingCount, takePending, holdBack, releaseHold,
     setBlocks: on => setBlocks(on), blocksOn: () => !!blockPart?.isOn(), syncTasks: () => gtaskPart?.sync(),
     getText: () => toPlain(getValue()),
     // ED③ 노트: put a whole saved form in (the big window hands its text back to the note's edit field). A fresh undo history.
@@ -2388,6 +3055,7 @@ export async function createDocEditor({host, value = null, onChange = null, labe
       view.updateState(st); paint(); void gtaskPart?.sync(); return true;
     },
     focus: () => view.focus(),
+    insertPhoto: ({src, end = false} = {}) => insertPhotoNode(src, {end}),
     destroy() {
       resize?.disconnect(); phone?.removeEventListener?.('change', syncLayout); cancelAnimationFrame(fitFrame); clearTimeout(noteTimer);
       document.removeEventListener('pointerdown', outside, true);
@@ -2396,11 +3064,12 @@ export async function createDocEditor({host, value = null, onChange = null, labe
       window.removeEventListener('scroll', followPop, true);
       window.removeEventListener('scroll', followQuote, true);
       window.removeEventListener('resize', followQuote);
+      fmtPop?.destroy();
       window.removeEventListener('resize', followPop);
       window.visualViewport?.removeEventListener('resize', followPop);
       window.visualViewport?.removeEventListener('scroll', followPop);
       window.removeEventListener('mouseup', release, true);
-      stopUploads(); upRows.destroy(); for (const url of upPreview.values()) URL.revokeObjectURL(url); upPreview.clear();
+      stopUploads(); stopLocalWatch(); for (const local of localPhotos.keys()) { try { URL.revokeObjectURL(local); } catch { /* nothing to release */ } } localPhotos.clear(); upRows.destroy(); for (const url of upPreview.values()) URL.revokeObjectURL(url); upPreview.clear();
       lineGone = true; touchPhone?.removeEventListener?.('change', syncTableGrips); lineGrip?.destroy(); blockPart?.destroy(); noteLinkPart?.destroy(); gtaskPart?.destroy();
       view.destroy();
       if (leadAt?.parent?.isConnected) leadAt.parent.insertBefore(lead, leadAt.next?.parentNode === leadAt.parent ? leadAt.next : null);

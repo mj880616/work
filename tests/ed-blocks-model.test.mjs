@@ -6,7 +6,7 @@ import {readFileSync} from 'node:fs';
 import {cleanDoc, CHECK_MARKER, bulletGlyph} from '../app/ed-schema.mjs';
 import {toPlain, toTelegram, toHangul} from '../app/ed-text.mjs';
 import {docToMarkdown} from '../app/ed-markdown-out.mjs';
-import {movedIndex, slashMatches, SLASH_ITEMS, TURN_ITEMS} from '../app/ed-blocks.js';
+import {movedIndex, slashMatches, slashOrdered, SLASH_ITEMS, TURN_ITEMS, SLASH_GROUP_OF, SLASH_HINT} from '../app/ed-blocks.js';
 
 const p = (text, attrs = {style: 'body2'}) => ({type: 'paragraph', attrs, ...(text ? {content: [{type: 'text', text}]} : {})});
 const doc = (...content) => ({v: 'ed1', doc: {type: 'doc', content}});
@@ -72,7 +72,7 @@ test('블록 옮기기: the gap a block is dropped in → its new place (droppin
 });
 
 test("'/' 목록: every asked kind is there; letters typed after / narrow it (Korean and English words)", () => {
-  assert.deepEqual(SLASH_ITEMS.map(x => x[0]), ['h1', 'h2', 'h3', 'bullet', 'ordered', 'check', 'quote', 'rule', 'table', 'photo', 'toggle', 'code', 'subnote']);
+  assert.deepEqual(SLASH_ITEMS.map(x => x[0]), ['h1', 'h2', 'h3', 'bullet', 'ordered', 'check', 'quote', 'rule', 'vrule', 'table', 'photo', 'toggle', 'code', 'subnote']);
   assert.deepEqual(slashMatches('').length, SLASH_ITEMS.length);
   assert.deepEqual(slashMatches('제목').map(x => x[0]), ['h1', 'h2', 'h3']);
   assert.deepEqual(slashMatches('접기').map(x => x[0]), ['toggle']);
@@ -95,4 +95,14 @@ test('블록 편집 기본값은 서버 화면 기억(view_prefs.note_blocks), �
   assert.match(notes, /noteBlockEdit\(selected\) \?\? \(viewPrefs\.get\('note_blocks'\) === true\)/);
   assert.match(notes, /viewPrefs\.set\('note_blocks', on, \{rejectable:true\}\)/);
   for (const src of [notes, blocks]) assert.doesNotMatch(src, new RegExp(['local', 'session'].map(w => w + 'Storage').join('|')));
+});
+
+test("'/' 목록(노트 편집기 PC ①): 한글을 치는 중의 자모('ㅍ')도 맞고, 묶음 차례(글 → 넣기)로 늘어서며, 모든 줄에 묶음이 있다", () => {
+  assert.deepEqual(slashMatches('ㅍ').map(x => x[0]), ['table']);
+  assert.deepEqual(slashMatches('ㅈ').map(x => x[0]).slice(0, 3), ['h1', 'h2', 'h3']);
+  assert.equal(slashMatches('ㅎ')[0][0], 'check'); // 할 일 → 'ㅎ'
+  assert.deepEqual(slashMatches('없는말'), []);
+  for (const it of SLASH_ITEMS) assert.ok(SLASH_GROUP_OF[it[0]], it[0] + ' 묶음 없음');
+  assert.deepEqual(slashOrdered(SLASH_ITEMS).map(x => x[0]), ['h1', 'h2', 'h3', 'bullet', 'ordered', 'check', 'quote', 'toggle', 'code', 'rule', 'vrule', 'table', 'photo', 'subnote']);
+  assert.equal(SLASH_HINT.h2, '##'); // 실제로 되는 입력 규칙만 적는다
 });

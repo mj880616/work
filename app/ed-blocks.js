@@ -12,18 +12,20 @@
 // Every change is one ordinary editor step (↶ undoes it).
 import {DEFAULT_BODY, CHECK_MARKER} from './ed-schema.mjs';
 import {createEdgeScroll} from './drag-edge-scroll.js';
+import {menuKindOf, menuKeysFor, COMMON_LABELS} from './ed-block-menu-model.mjs';
+import {blockIcon} from './ed-icons.js';
 
 // NOTE-블록꾹눌러잡기(S71-66, P6): a phone = a narrow screen used with a finger. There the block handle is gone and a held block is grabbed.
 export const PHONE_TOUCH_QUERY = '(max-width: 760px) and (pointer: coarse)';
 export const phoneTouchMedia = () => (typeof window !== 'undefined' && window.matchMedia ? window.matchMedia(PHONE_TOUCH_QUERY) : null);
-// How long a finger holds still before the block is held (0.5초, 사용자 2026-11-26).
-export const HOLD_MS = 500;
+// How long a finger holds still before the block is held (0.4초 — 브라우저 자체 길게 누르기(약 0.5초)보다 먼저, 2026-12-06).
+export const HOLD_MS = 400;
 
 // [key, name shown, words that also find it]
 export const SLASH_ITEMS = [
   ['h1', '제목 1', 'h1 heading 제목 큰제목'], ['h2', '제목 2', 'h2 heading 제목'], ['h3', '제목 3', 'h3 heading 제목 작은제목'],
   ['bullet', '글머리 목록', 'bullet list ul 목록 글머리'], ['ordered', '번호 목록', 'number ordered ol 번호'], ['check', '할 일 체크', 'todo check task 할일 체크'],
-  ['quote', '인용', 'quote 인용'], ['rule', '구분선', 'hr rule divider line 구분선'], ['table', '표', 'table 표'],
+  ['quote', '인용', 'quote 인용'], ['rule', '구분선', 'hr rule divider line 구분선'], ['vrule', '세로 구분선', 'vrule vertical divider line 세로 구분선 세로선'], ['table', '표', 'table 표'],
   ['photo', '사진', 'image photo picture img 사진 그림'], ['toggle', '접기 블록', 'toggle fold details 접기 토글'], ['code', '코드', 'code pre 코드'],
   // NOTE-하위노트: 새 노트를 만들어 이 줄에 그 노트로 가는 제목 줄을 넣는다(노트 열기 화면에서만 — insert.subnote가 있을 때).
   ['subnote', '하위 노트', 'subnote child sub note 하위노트 하위 노트'],
@@ -32,14 +34,27 @@ export const SLASH_ITEMS = [
 export const TURN_ITEMS = [['p', '본문'], ['h1', '제목 1'], ['h2', '제목 2'], ['h3', '제목 3'], ['bullet', '글머리 목록'], ['ordered', '번호 목록'],
   ['check', '할 일 체크'], ['quote', '인용'], ['toggle', '접기 블록'], ['code', '코드']];
 
+// NOTE-노트편집기PC ①(2026-12-06): '/' 목록은 두 묶음('글'·'넣기')으로 나뉘고, 줄 오른쪽에 바로 쓰기 기호를 회색으로 보인다.
+// 기호는 실제로 되는 입력 규칙만 적는다(ed-editor.js shortcutRules). 묶음은 목록 위에서 이 순서로 그린다.
+export const SLASH_GROUPS = [['text', '글'], ['insert', '넣기']];
+export const SLASH_GROUP_OF = {h1: 'text', h2: 'text', h3: 'text', bullet: 'text', ordered: 'text', check: 'text', quote: 'text', toggle: 'text', code: 'text',
+  rule: 'insert', vrule: 'insert', table: 'insert', photo: 'insert', subnote: 'insert'};
+export const SLASH_HINT = {h1: '#', h2: '##', h3: '###', bullet: '-', ordered: '1.', check: '[]', quote: '>', rule: '---', code: '```'};
+// 글자를 자모로 풀어 앞부분이 맞는지 본다 — 한글을 치는 중('ㅍ' → '표')에도 목록이 닫히지 않는다.
+const jamo = s => String(s || '').normalize('NFKD').replace(/\s+/g, '').toLowerCase();
+
 // The '/' list narrowed by what was typed after '/': a name or one of its words that starts with it, then ones that contain it.
 export function slashMatches(query, items = SLASH_ITEMS) {
-  const q = String(query || '').replace(/\s+/g, '').toLowerCase();
+  const q = jamo(query);
   if (!q) return items.slice();
-  const words = it => [it[1].replace(/\s+/g, ''), ...it[2].split(' ')].map(w => w.toLowerCase());
+  const words = it => [it[1], ...it[2].split(' ')].map(jamo);
   const first = items.filter(it => words(it).some(w => w.startsWith(q)));
   const rest = items.filter(it => !first.includes(it) && words(it).some(w => w.includes(q)));
   return [...first, ...rest];
+}
+// 목록을 묶음 차례로(같은 묶음 안에서는 거른 차례 그대로) — 화면에 보이는 차례가 ↑↓ 차례다.
+export function slashOrdered(list) {
+  return SLASH_GROUPS.flatMap(([g]) => list.filter(it => SLASH_GROUP_OF[it[0]] === g));
 }
 // Where a block moved from index `from` to the gap `to` (0..count) ends up, or -1 when it stays where it is.
 export function movedIndex(from, to) {
@@ -113,7 +128,9 @@ export function mountBlocks({pm, view, schema, root, box, bar = root, handles = 
   const line = make('div', 'ed-drop-line'); line.hidden = true; line.setAttribute('aria-hidden', 'true');
   // The lifted look of a held block (a phone): a soft frame drawn over it, outside the text (the editor's own DOM is not touched).
   const lift = make('div', 'ed-block-lift'); lift.hidden = true; lift.setAttribute('aria-hidden', 'true');
-  box.append(line, lift);
+  // 사진을 다른 사진 옆에 붙일 자리의 '붙은 모양' 미리보기(S87-02): 붙을 쪽 반쪽에 끄는 사진이 연하게 놓여 보인다. 끌기가 끝나면 사라진다.
+  const preview = make('div', 'ed-join-preview'); preview.hidden = true; preview.setAttribute('aria-hidden', 'true');
+  box.append(line, lift, preview);
   let shown = null; // the block the handle stands beside
   const refresh = () => { const c = chosenTop(); if (c) place(c, true); else place(topOfSelection()); };
   const place = (b, chosen = false) => {
@@ -167,7 +184,7 @@ export function mountBlocks({pm, view, schema, root, box, bar = root, handles = 
     const node = view.state.doc.nodeAt(pos);
     return node && node.type === N.image ? {pos, dom: fig} : null;
   };
-  const SIDE_MIN = 24, SIDE_MAX = 90, SIDE_PAD = 24;
+  const SIDE_MIN = 24, SIDE_MAX = 90, SIDE_PAD = 24, VERT_MIN = 16, VERT_MAX = 48;
   // → {pos, side, rect, full} for the photo under (x, y) whose left (-1) or right (+1) edge zone holds it, or null.
   const joinAt = (x, y, src) => {
     for (const fig of view.dom.querySelectorAll('.ed-photo')) {
@@ -176,15 +193,41 @@ export function mountBlocks({pm, view, schema, root, box, bar = root, handles = 
       if (y < r.top || y > r.bottom || x < r.left - SIDE_PAD || x > r.right + SIDE_PAD) continue;
       const zone = Math.max(SIDE_MIN, Math.min(SIDE_MAX, r.width / 4));
       const side = x < r.left + zone ? -1 : x > r.right - zone ? 1 : 0;
-      if (!side) return null;
+      // 위아래 붙임(S87-03): 옆 가장자리가 아니면 사진의 윗·아랫 가장자리(키의 1/4, 16~48px)가 그 사진 위·아래에 붙이는 자리다. 가운데는 지금처럼 줄 사이.
+      const zoneY = Math.max(VERT_MIN, Math.min(VERT_MAX, r.height / 4));
+      const vert = side ? 0 : y < r.top + zoneY ? -1 : y > r.bottom - zoneY ? 1 : 0;
+      if (!side && !vert) return null;
       const t = photoSourceAt(fig);
       if (!t) return null;
-      return {pos: t.pos, side, rect: r, full: photoMove.full(t.pos, src.pos)};
+      return {pos: t.pos, side, vert, rect: r, full: photoMove.full(t.pos, src.pos)};
     }
     return null;
   };
+  const hidePreview = () => { preview.hidden = true; preview.replaceChildren(); delete preview.dataset.edSide; delete preview.dataset.edVert; delete preview.dataset.edFor; };
+  const showJoinPreview = (j, src) => {
+    const host = box.getBoundingClientRect(), r = j.rect, w = Math.max(40, Math.round(r.width / 2)), h = Math.max(30, Math.round(r.height / 2));
+    preview.hidden = false;
+    if (j.vert) {
+      delete preview.dataset.edSide; preview.dataset.edVert = String(j.vert);
+      preview.style.left = `${Math.round(r.left - host.left)}px`; preview.style.width = `${Math.round(r.width)}px`; preview.style.height = `${h}px`;
+      preview.style.top = `${Math.round((j.vert < 0 ? r.top : r.bottom - h) - host.top)}px`;
+    } else {
+      delete preview.dataset.edVert; preview.dataset.edSide = String(j.side);
+      preview.style.top = `${Math.round(r.top - host.top)}px`; preview.style.height = `${Math.round(r.height)}px`;
+      preview.style.left = `${Math.round((j.side < 0 ? r.left : r.right - w) - host.left)}px`; preview.style.width = `${w}px`;
+    }
+    const img = src.dom.querySelector('img');
+    if (img && preview.dataset.edFor !== String(src.pos)) { preview.dataset.edFor = String(src.pos); preview.replaceChildren(img.cloneNode(false)); }
+    else if (!img) preview.replaceChildren();
+  };
   const showJoinLine = j => {
     const host = box.getBoundingClientRect(), r = j.rect;
+    if (j.vert) {
+      line.hidden = false; line.classList.remove('ed-drop-line-v');
+      line.style.top = `${Math.round((j.vert < 0 ? r.top - 2 : r.bottom + 1) - host.top)}px`; line.style.height = '';
+      line.style.left = `${Math.round(r.left - host.left)}px`; line.style.width = `${Math.round(r.width)}px`;
+      return;
+    }
     line.hidden = false; line.classList.add('ed-drop-line-v');
     line.style.top = `${Math.round(r.top - host.top)}px`; line.style.height = `${Math.round(r.height)}px`;
     line.style.left = `${Math.round((j.side < 0 ? r.left - 3 : r.right + 1) - host.left)}px`; line.style.width = '';
@@ -214,23 +257,24 @@ export function mountBlocks({pm, view, schema, root, box, bar = root, handles = 
       delete line.dataset.edJoin;
       if (j) {
         line.dataset.edTo = '-1';
-        if (j.full) { line.hidden = true; line.dataset.edFull = '1'; return; }
-        delete line.dataset.edFull; line.dataset.edJoin = `${j.pos}:${j.side}`; showJoinLine(j); return;
+        if (j.full) { line.hidden = true; hidePreview(); line.dataset.edFull = '1'; return; }
+        delete line.dataset.edFull; line.dataset.edJoin = `${j.pos}:${j.side}:${j.vert}`; showJoinLine(j); showJoinPreview(j, photo); return;
       }
-      delete line.dataset.edFull;
+      delete line.dataset.edFull; hidePreview();
       const {to, list} = gapAtY(lastY); line.dataset.edTo = String(to); showLine(to, list);
     };
     const edge = createEdgeScroll({onScroll: () => { if (dragging) aim(); }});
-    const shift = y - gdom.getBoundingClientRect().top;
-    const follow = () => { if (ghost) { ghost.style.top = `${Math.round(lastY - shift)}px`; ghost.style.left = `${Math.round(gdom.getBoundingClientRect().left)}px`; } };
+    const shift = y - gdom.getBoundingClientRect().top, shiftX = x - gdom.getBoundingClientRect().left;
+    // 사진은 손가락·마우스를 가로로도 따라온다(옆에 붙이려면 옆으로 끌어야 하므로). 글 블록은 세로로만.
+    const follow = () => { if (ghost) { ghost.style.top = `${Math.round(lastY - shift)}px`; ghost.style.left = `${Math.round(photo ? lastX - shiftX : gdom.getBoundingClientRect().left)}px`; } };
     const finish = () => {
       if (done) return; done = true;
-      dragging = false; root.classList.remove('ed-dragging'); line.hidden = true; line.classList.remove('ed-drop-line-v'); ghost?.remove(); ghost = null; edge.stop();
+      dragging = false; root.classList.remove('ed-dragging'); line.hidden = true; line.classList.remove('ed-drop-line-v'); hidePreview(); ghost?.remove(); ghost = null; edge.stop();
       document.removeEventListener('keydown', escKey, true);
     };
     const escKey = ev => { if (ev.key !== 'Escape' || done) return; ev.preventDefault(); ev.stopPropagation(); ctl.cancelled = true; finish(); view.focus(); refresh(); };
     dragging = true; root.classList.add('ed-dragging'); closeMenu();
-    ghost = make('div', 'ed-doc ed-drag-ghost'); ghost.setAttribute('aria-hidden', 'true');
+    ghost = make('div', 'ed-doc ed-drag-ghost' + (photo ? ' ed-drag-ghost-photo' : '')); ghost.setAttribute('aria-hidden', 'true');
     ghost.style.width = `${Math.round(gdom.getBoundingClientRect().width)}px`;
     ghost.append(gdom.cloneNode(true)); root.append(ghost); follow();
     document.addEventListener('keydown', escKey, true);
@@ -241,7 +285,7 @@ export function mountBlocks({pm, view, schema, root, box, bar = root, handles = 
         if (done) return;
         const to = +(line.dataset.edTo ?? -1), join = line.dataset.edJoin, full = line.dataset.edFull;
         finish(); delete line.dataset.edJoin; delete line.dataset.edFull;
-        if (photo && join) { const [pos, side] = join.split(':').map(Number); photoMove.move(photo.pos, {join: {pos, side}}); }
+        if (photo && join) { const [pos, side, vert] = join.split(':').map(Number); photoMove.move(photo.pos, {join: {pos, side, vert}}); }
         else if (photo && full) photoMove.move(photo.pos, {full: true});
         else if (photo && to >= 0) { if (!photoMove.move(photo.pos, {gap: to})) moveBlock(from, to); }
         else if (to >= 0) moveBlock(from, to);
@@ -344,7 +388,8 @@ export function mountBlocks({pm, view, schema, root, box, bar = root, handles = 
     h.grabbed = true;
     try { navigator.vibrate?.(10); } catch {}
     try { window.getSelection()?.removeAllRanges?.(); } catch {}
-    openMenu(h.b.index, {x: h.x, y: h.y});
+    // 꾹 누름 = 끌기 준비: 살짝 떠오르기만 한다(메뉴는 움직이지 않고 손을 뗄 때 뜬다 — standard-interactions P7).
+    if (h.photo) { try { view.dispatch(view.state.tr.setSelection(pm.NodeSelection.create(view.state.doc, h.photo.pos))); } catch { /* 고르기 없이 */ } }
     showLift(h.b);
   };
   // While a block is held the page does not scroll under the finger (the finger moves the block instead).
@@ -354,7 +399,7 @@ export function mountBlocks({pm, view, schema, root, box, bar = root, handles = 
     if (!h || ev.pointerId !== h.id) return;
     const far = Math.hypot(ev.clientX - h.x, ev.clientY - h.y) > SLOP;
     if (!h.grabbed) { if (far) stopHold(); return; }
-    if (!h.drag && far) { hideLift(); h.drag = dragBlock(h.b.index, h.b.dom, h.x, h.y, h.photo); }
+    if (!h.drag && far) { hideLift(); h.drag = dragBlock(h.b.index, h.b.dom, h.x, h.y, h.photo ? photoSourceAt(h.photo.dom) : null); }
     if (h.drag) { ev.preventDefault(); h.drag.move(ev.clientX, ev.clientY); }
   };
   const holdEnd = ev => {
@@ -365,7 +410,9 @@ export function mountBlocks({pm, view, schema, root, box, bar = root, handles = 
     // The browser's own tap after a hold (a click on the spot) is not the editor's: the menu that opened stays.
     const eat = e2 => { if (view.dom.contains(e2.target)) { e2.preventDefault(); e2.stopPropagation(); } };
     view.dom.addEventListener('click', eat, true); setTimeout(() => view.dom.removeEventListener('click', eat, true), 400);
-    if (h.drag) { if (!h.drag.cancelled) { if (ev.type === 'pointerup') h.drag.drop(); else h.drag.cancel(); } }
+    if (h.drag) { if (!h.drag.cancelled) { if (ev.type === 'pointerup') h.drag.drop(); else h.drag.cancel(); } return; }
+    // 움직이지 않고 뗌 = 메뉴. 브라우저가 꾹 누르기를 가로채 pointercancel을 내도 같다(실기기: contextmenu 뒤 취소).
+    if (h.b.dom.isConnected) { hideLift(); openMenu(h.b.index, {x: h.x, y: h.y}); showLift(h.b); }
   };
   view.dom.addEventListener('pointerdown', e => {
     if (!phone() || gone || e.pointerType === 'mouse' || !e.isPrimary || e.button > 0 || dragging) return;
@@ -379,14 +426,15 @@ export function mountBlocks({pm, view, schema, root, box, bar = root, handles = 
   // The browser's own long press (contextmenu, selectstart) on a holding spot: the block is held instead (no browser menu, no chosen word).
   view.dom.addEventListener('contextmenu', e => { if (holding) { e.preventDefault(); grabNow(); } }, true);
   view.dom.addEventListener('selectstart', e => { if (holding?.grabbed) e.preventDefault(); }, true);
+  // 폰에서 사진(draggable 블록)을 꾹 누르면 브라우저가 자기 끌어가기(dragstart)를 시작하며 pointercancel을 낸다 → 막는다(끌기는 편집기가 한다).
+  view.dom.addEventListener('dragstart', e => { if (phone() && (holding || e.target?.closest?.('.ed-photo, img'))) e.preventDefault(); }, true);
 
   // ── block menu ──
   const menu = make('div', 'ed-menu ed-pop ed-block-menu'); menu.hidden = true; menu.setAttribute('role', 'menu'); menu.setAttribute('aria-label', '블록 메뉴');
   bar.append(menu);
   let menuFor = -1, opener = null, extras = [];
   const item = (key, text) => { const b = make('button', '', text); b.type = 'button'; b.dataset.edBlockCmd = key; b.setAttribute('role', 'menuitem'); return b; };
-  menu.append(item('copy', '복제'), item('del', '삭제'), make('span', 'ed-block-sep ed-block-sep-turn', '바꾸기'));
-  for (const [key, text] of TURN_ITEMS) menu.append(item('turn:' + key, text));
+  const turnName = new Map(TURN_ITEMS);
   // at: null = beside the handle (below it, else above; the first item takes the focus); {x, y} = beside a finger (above it when it
   // fits, else below, never under it; the focus stays in the text); {el} = under a toolbar button (the focus stays in the text).
   function openMenu(index, at = null) {
@@ -396,11 +444,22 @@ export function mountBlocks({pm, view, schema, root, box, bar = root, handles = 
     menuFor = index;
     opener = at?.el || (at ? null : grip);
     const text = isTextual(node);
-    // 사진 둘레 항목처럼 편집기가 더하는 항목(insert.extras(node) → [{key, text, run}])은 열 때마다 새로 놓는다.
-    for (const b of menu.querySelectorAll('[data-ed-block-extra]')) b.remove();
+    // 블록 종류마다 적용되는 항목만(ed-block-menu-model.mjs의 표). 사진·표 항목은 편집기가 그 블록에 쓸 수 있을 때만 준다(insert.extras(node, index) → [{key, text, run, disabled}]).
     extras = insert.extras ? insert.extras(node, index) : [];
-    for (const x of extras) { const b = item('x:' + x.key, x.text); b.dataset.edBlockExtra = '1'; b.disabled = !!x.disabled; menu.insertBefore(b, menu.querySelector('[data-ed-block-cmd="copy"]')); }
-    for (const b of menu.querySelectorAll('[data-ed-block-cmd^="turn:"]')) b.disabled = !text || b.dataset.edBlockCmd === 'turn:' + kindOf(node);
+    const kind = menuKindOf(node.type.name, {photoChosen: node.type.name === 'photo_row' && extras.length > 0});
+    menu.replaceChildren();
+    let sepDone = false;
+    for (const key of menuKeysFor(kind)) {
+      if (key.startsWith('x:')) {
+        const x = extras.find(e => 'x:' + e.key === key);
+        if (!x) continue;
+        const b = item(key, x.text); b.dataset.edBlockExtra = '1'; b.disabled = !!x.disabled; menu.append(b);
+      } else if (key.startsWith('turn:')) {
+        if (!sepDone) { menu.append(make('span', 'ed-block-sep ed-block-sep-turn', kind === 'text' ? '바꾸기' : '다른 블록으로')); sepDone = true; }
+        const b = item(key, turnName.get(key.slice(5)) || key.slice(5)); b.disabled = !text || key === 'turn:' + kindOf(node); menu.append(b);
+      } else menu.append(item(key, kind === 'photoRow' && key === 'del' ? '묶음 전체 삭제' : COMMON_LABELS[key] || key));
+    }
+    menu.dataset.edKind = kind;
     menu.hidden = false; opener?.setAttribute('aria-expanded', 'true');
     menu.dataset.edFor = String(index);
     menu.style.left = '0px'; menu.style.top = '0px'; menu.style.maxHeight = '';
@@ -533,6 +592,14 @@ export function mountBlocks({pm, view, schema, root, box, bar = root, handles = 
       tr.insert(end, node);
       tr.setSelection(node.isAtom ? pm.NodeSelection.create(tr.doc, end) : pm.TextSelection.near(tr.doc.resolve(end + 1)));
     } else if (cmd === 'del') {
+      // 사진 삭제는 어떤 경우에도 그 한 장만(S87-05): 묶음 안의 사진 한 장이 골라져 있으면 그 사진만 지운다(묶음 전체가 아니라). 묶음에 그 한 장뿐이면 묶음도 같이 간다.
+      const sel = view.state.selection;
+      if (node.type === N.photo_row && node.childCount > 1 && sel instanceof pm.NodeSelection && sel.node.type === N.image && sel.from > pos && sel.to < end) {
+        tr.delete(sel.from, sel.to);
+        try { tr.setSelection(pm.TextSelection.near(tr.doc.resolve(Math.min(sel.from, tr.doc.content.size)), -1)); } catch { /* 선택은 그대로 */ }
+        view.dispatch(tr.scrollIntoView());
+        return;
+      }
       if (doc.childCount === 1) tr.replaceWith(pos, end, para()); else tr.delete(pos, end);
       tr.setSelection(pm.TextSelection.near(tr.doc.resolve(Math.min(pos, tr.doc.content.size)), -1));
     } else if (cmd.startsWith('turn:')) {
@@ -550,29 +617,40 @@ export function mountBlocks({pm, view, schema, root, box, bar = root, handles = 
   bar.append(slashBox);
   let slashAt = null, dismissed = null, active = 0, matches = [];
   const available = () => SLASH_ITEMS.filter(it => (it[0] !== 'photo' || !!insert.photo) && (it[0] !== 'subnote' || !!insert.subnote));
-  // The '/' word on an empty line: {from, to, query} when the cursor stands at the end of "/word" alone on a paragraph.
+  // The '/' word at the end of a paragraph: {from, to, query, kept} when the cursor stands at the end of "/word" that starts the line or follows a space
+  // ("12/1" 같은 글자 사이 '/'는 아님). from = the '/' position, kept = the letters before it on the line.
   const slashWord = st => {
     const sel = st.selection;
     if (!slash || !sel.empty) return null;
     const $f = sel.$from, p = $f.parent;
-    if (p.type !== N.paragraph) return null;
-    const text = p.textContent, m = /^\/((?:[^\s/][^/]{0,11})?)$/.exec(text);
-    if (!m || $f.parentOffset !== text.length) return null;
-    return {from: $f.start(), to: $f.end(), query: m[1]};
+    if (p.type !== N.paragraph || $f.parentOffset !== p.content.size) return null;
+    const text = p.textBetween(0, p.content.size, '', '\ufffc'), m = /(^|\s)\/((?:[^\s/\ufffc][^/\ufffc]{0,11})?)$/.exec(text);
+    if (!m) return null;
+    const at = m.index + m[1].length;
+    return {from: $f.start() + at, to: $f.end(), query: m[2], kept: at};
   };
   function paintSlash() {
     const at = slashWord(view.state);
     if (!at || (dismissed && dismissed.from === at.from && dismissed.query === at.query)) { closeSlash(false); return; }
     if (dismissed && dismissed.from !== at.from) dismissed = null;
-    const list = slashMatches(at.query, available());
+    const list = slashOrdered(slashMatches(at.query, available()));
     if (!list.length) { closeSlash(false); return; }
     const sameList = matches.length === list.length && matches.every((it, i) => it === list[i]);
     matches = list; slashAt = at; if (!sameList) active = 0;
-    slashBox.replaceChildren(...list.map((it, i) => {
-      const b = make('button', i === active ? 'is-active' : '', it[1]);
-      b.type = 'button'; b.dataset.edSlash = it[0]; b.setAttribute('role', 'option'); b.setAttribute('aria-selected', String(i === active));
-      return b;
-    }));
+    // 묶음 이름 줄 + 아이콘·이름·기호 한 줄 목록(고른 줄만 바탕) + 맨 아래 안내 한 줄.
+    const rows = [];
+    let group = '';
+    list.forEach((it, i) => {
+      const g = SLASH_GROUP_OF[it[0]];
+      if (g !== group) { group = g; rows.push(make('div', 'ed-slash-group', SLASH_GROUPS.find(x => x[0] === g)[1])); }
+      const b = make('div', i === active ? 'ed-slash-opt is-active' : 'ed-slash-opt');
+      b.dataset.edSlash = it[0]; b.setAttribute('role', 'option'); b.setAttribute('aria-selected', String(i === active));
+      b.append(blockIcon(it[0]), make('span', 'ed-slash-name', it[1]));
+      if (SLASH_HINT[it[0]]) b.append(make('span', 'ed-slash-hint', SLASH_HINT[it[0]]));
+      rows.push(b);
+    });
+    rows.push(make('div', 'ed-slash-help', '↑↓ 이동 · Enter 넣기 · Esc 닫기'));
+    slashBox.replaceChildren(...rows);
     const was = slashBox.hidden;
     slashBox.hidden = false;
     const c = view.coordsAtPos(at.to), vh = window.visualViewport?.height || innerHeight, vw = innerWidth;
@@ -608,13 +686,14 @@ export function mountBlocks({pm, view, schema, root, box, bar = root, handles = 
       case 'quote': go(pm.wrapIn(N.blockquote)); break;
       case 'code': go(pm.setBlockType(N.code_block)); break;
       case 'rule': insert.block(N.horizontal_rule.create()); break;
+      case 'vrule': insert.block(N.vertical_rule.create()); break;
       case 'table': insert.table(); break;
       case 'photo': insert.photo?.(); break;
       case 'subnote': insert.subnote?.(); break;
       case 'toggle': {
-        const $f = st().selection.$from, start = $f.before(), end = $f.after();
-        const tr = st().tr.replaceWith(start, end, N.toggle.create(null, para()));
-        view.dispatch(tr.setSelection(pm.TextSelection.create(tr.doc, start + 2)).scrollIntoView());
+        const $f = st().selection.$from, start = $f.before(), end = $f.after(), kept = $f.parent.content; // 줄 앞 글자는 접기 줄로 따라간다
+        const tr = st().tr.replaceWith(start, end, N.toggle.create(null, para(kept)));
+        view.dispatch(tr.setSelection(pm.TextSelection.create(tr.doc, start + 2 + kept.size)).scrollIntoView());
         break;
       }
       default: break;
@@ -623,6 +702,23 @@ export function mountBlocks({pm, view, schema, root, box, bar = root, handles = 
   }
   slashBox.addEventListener('mousedown', e => e.preventDefault());
   slashBox.addEventListener('click', e => { const b = e.target.closest('[data-ed-slash]'); if (b) chooseSlash(b.dataset.edSlash); });
+  // 한글 조합 중(예: '/표'의 '표'를 치는 중)에는 편집기 라이브러리가 키를 편집기 쪽 처리에 넘기지 않는다(handleKeyDown이 안 불림 → ↑↓·Enter가 입력기로만 가고
+  // Enter는 줄바꿈이 됐다). 목록이 열려 있으면 여기서 먼저 받는다. Enter·Tab = 조합을 끝낸 뒤 고른 줄을 넣는다.
+  const composeKey = e => {
+    if (slashBox.hidden || !(view.composing || e.isComposing)) return;
+    const name = ['ArrowDown', 'ArrowUp', 'Enter', 'NumpadEnter', 'Escape', 'Tab'].find(n => e.key === n || e.code === n);
+    if (!name) return;
+    e.preventDefault(); e.stopImmediatePropagation();
+    if (name === 'ArrowDown' || name === 'ArrowUp') { active = (active + (name === 'ArrowDown' ? 1 : -1) + matches.length) % matches.length; paintSlash(); return; }
+    if (name === 'Escape') { closeSlash(true); return; }
+    const it = matches[active];
+    if (!it) return;
+    view.dom.blur(); // 조합을 끝낸다(글자는 그대로 남는다)
+    let tries = 0;
+    const go = () => { if (view.composing && ++tries <= 20) { setTimeout(go, 25); return; } if (!gone) chooseSlash(it[0]); };
+    go();
+  };
+  view.dom.addEventListener('keydown', composeKey, true);
 
   // Keys the editor hands here first (before its own keymap).
   function handleKey(v, e) {
@@ -677,13 +773,15 @@ export function mountBlocks({pm, view, schema, root, box, bar = root, handles = 
   if (!phone()) box.insertBefore(grip, line);
   root.classList.toggle('ed-blocks-touch', phone());
   setOn(on);
-  const onScroll = () => { closeMenu(); if ((on || shown?.chosen) && shown?.dom?.isConnected) place(shown, !!shown.chosen); if (!slashBox.hidden) paintSlash(); };
+  // 창 안 스크롤(블록 메뉴·'/' 목록의 긴 목록)은 창을 닫지 않는다. 창 밖(편집기·문서) 스크롤일 때만 닫는다.
+  const inPop = e => { const t = e?.target; return t instanceof Node && (menu.contains(t) || slashBox.contains(t)); };
+  const onScroll = e => { if (inPop(e)) return; closeMenu(); if ((on || shown?.chosen) && shown?.dom?.isConnected) place(shown, !!shown.chosen); if (!slashBox.hidden) paintSlash(); };
   window.addEventListener('scroll', onScroll, true);
   return {
     update, handleKey, setOn, isOn: () => on, isPhone: phone, toggleMenuAt, menuOpenFor: el => !menu.hidden && opener === el,
     isOpen: () => !menu.hidden || !slashBox.hidden,
     close: () => { const a = closeMenu(); const b = closeSlash(true); return a || b; },
     moveBlock, blockCmd,
-    destroy() { gone = true; stopHold(); media?.removeEventListener?.('change', syncPhone); document.removeEventListener('pointerdown', outside, true); window.removeEventListener('scroll', onScroll, true); menu.remove(); slashBox.remove(); grip.remove(); line.remove(); lift.remove(); },
+    destroy() { gone = true; stopHold(); media?.removeEventListener?.('change', syncPhone); document.removeEventListener('pointerdown', outside, true); window.removeEventListener('scroll', onScroll, true); view.dom.removeEventListener('keydown', composeKey, true); menu.remove(); slashBox.remove(); grip.remove(); line.remove(); lift.remove(); },
   };
 }

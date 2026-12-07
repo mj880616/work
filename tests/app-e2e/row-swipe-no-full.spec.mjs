@@ -308,7 +308,12 @@ for (const [name, open] of SCREENS) {
 
     // ③ 오른쪽으로 끝까지 → 칸을 열어 두지 않고 그 줄이 골라진다(S70-64 오른쪽 밀기 = 여러 개 고르기). 서버 쓰기·묻는 창 없음.
     await tick(page);
-    await expect(async () => { await swipe(s.row, W + 40); await expect(s.picked).toBeVisible({ timeout: 1000 }); }).toPass({ timeout: 15000 });
+    await expect(async () => {
+      await swipe(s.row, W + 40); await expect(pickCell).toBeVisible({ timeout: 1000 });
+      await expect(s.picked).toBeHidden(); // READ-밀기선택분리: 밀기만으로는 선택되지 않는다(칸만 열림)
+      await pickCell.click({ timeout: 3000 });
+      await expect(s.picked).toBeVisible({ timeout: 1000 });
+    }).toPass({ timeout: 15000 });
     await expect(pickCell).toHaveCount(0);
     expect(writes, '오른쪽 끝까지 밀기만으로 서버 쓰기').toEqual([]);
     await expect(page.locator('.kptu-ask')).toHaveCount(0);

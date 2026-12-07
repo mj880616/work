@@ -75,7 +75,7 @@
 | 필요한 요청 머리 | `Authorization: Bearer <access_token>`, `apikey: <공개용 키>`(웹과 같은 값은 `app/runtime-client.js`의 `config`에 있다. 비밀이 아니라 공개 키이며 서버 전용 키는 절대 프로그램에 넣지 않는다) |
 | Origin 검사 | **없음**. CORS는 `*`. 브라우저가 아닌 프로그램도 같은 방식으로 부를 수 있다 |
 | 본문 | `file`(같은 키로 1~20개, 실제 사용은 1개씩), `raw_text`(새 메모에만, 20,000자), `note_id`(UUID, 기존 메모에 추가) |
-| 크기·개수 | 파일당 100 MiB(104,857,600 bytes), 빈 파일 거절, 메모당 첨부 20개, 파일명 1~255자, MIME은 `종류/세부` 모양만 검사 |
+| 크기·개수 | 파일당 100 MiB(104,857,600 bytes), 빈 파일 거절, 메모당 첨부 개수 상한 없음(2026-12-05, DB 보호선 1000개)·요청 한 번은 20개까지, 파일명 1~255자, MIME은 `종류/세부` 모양만 검사 |
 | 허용 형식 | **형식 제한 없음**. MIME 모양만 검사하며 확장자·내용 검사는 없다. (실행 파일도 막지 않는다. 본인 전용이라 문제 없으나 이 프로그램이 자체 제한을 둘지는 결정 거리) |
 | 성공 응답 | `200 {ok:true, note_id, attachments:[{drive_file_id,file_name,mime_type,size_bytes}]}` |
 | 실패 응답 | `{error, code, stage, retryable:false}`. 401 `session_required`, 403 `forbidden`, 400 `file_missing/file_empty/file_metadata_invalid/too_many_attachments/raw_text_too_long`, 413 `file_too_large`, 404/409 `note_not_found/note_changed/duplicate_attachment`, 409 `drive_folder_*`, 424 `drive_not_connected/drive_auth_expired`, 503 `*_failed/auth_unavailable/note_save_result_unknown` |

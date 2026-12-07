@@ -259,18 +259,18 @@
 #appView #photosView .photos-zoom{ display:block; }
 #appView #photosView .photos-zy{ position:sticky; top:var(--kptu-stick-top,0px); z-index:2; margin:0; padding:4px 0; font-size:18px; font-weight:700; background:var(--kptu-bg,var(--bg)); }
 #appView #photosView .photos-zy span{ margin-left:6px; font-size:12px; font-weight:400; color:var(--kptu-faint); }
-#appView #photosView .photos-zrow{ display:block; width:100%; height:auto; min-height:0; margin:0; padding:4px 0 6px; text-align:left; border:0; border-bottom:1px solid var(--kptu-line,var(--line)); border-radius:0; background:transparent; color:inherit; font:inherit; cursor:pointer; }
-#appView #photosView .photos-zt{ display:flex; justify-content:space-between; align-items:baseline; margin-bottom:3px; }
+#appView #photosView .photos-zrow{ display:block; width:100%; margin:0; padding:4px 0 6px; border-bottom:1px solid var(--kptu-line,var(--line)); }
+#appView #photosView .photos-zt{ display:flex; justify-content:space-between; align-items:baseline; width:100%; height:auto; min-height:0; margin:0 0 3px; padding:0; text-align:left; border:0; border-radius:0; background:transparent; color:inherit; font:inherit; cursor:pointer; }
 #appView #photosView .photos-zt b{ font-size:15px; font-weight:600; }
 #appView #photosView .photos-zt span{ font-size:12px; color:var(--kptu-faint); }
 #appView #photosView .photos-zoom[data-photos-zoom="year"] .photos-zt b{ font-size:22px; }
 #appView #photosView .photos-zstrip{ display:grid; gap:2px; grid-template-columns:repeat(var(--zn,6),minmax(0,1fr)); }
 #appView #photosView .photos-zoom[data-photos-zoom="year"] .photos-zstrip{ gap:3px; }
-#appView #photosView .photos-zph{ position:relative; display:block; aspect-ratio:1/1; min-width:0; overflow:hidden; border-radius:2px; background:var(--kptu-surface-subtle); }
+#appView #photosView .photos-zph{ position:relative; display:block; width:auto; height:auto; min-height:0; margin:0; padding:0; border:0; aspect-ratio:1/1; min-width:0; overflow:hidden; border-radius:2px; background:var(--kptu-surface-subtle); }
 #appView #photosView .photos-zoom[data-photos-zoom="year"] .photos-zph{ aspect-ratio:16/9; }
 #appView #photosView .photos-zph .diary-photo{ position:absolute; inset:0; display:block; }
 #appView #photosView .photos-zph img{ width:100%; height:100%; object-fit:cover; display:block; }
-#appView #photosView .photos-zrow:focus-visible{ outline:2px solid var(--kptu-primary-ink); outline-offset:2px; }
+#appView #photosView .photos-zt:focus-visible,#appView #photosView button.photos-zph:focus-visible{ outline:2px solid var(--kptu-primary-ink); outline-offset:2px; }
 /* FOLDER-순서·색 ③-2: 색을 고른 앨범의 이름 앞 작은 폴더 그림(안 고른 앨범은 그림 없음). 색은 folder-look.css의 data-fc가 입힌다. */
 #appView #photosView .photos-album-ico{ margin-right:3px; vertical-align:-2px; }
 /* FOLDER-나무새기준 ③(S51-12): 폰 [폴더] 첫 화면은 공용 상자·줄(folder-tree.css ft-). 여기는 사진만의 것 — 상자 머리 출처 그림, 펼친 폴더의 작은 그림 한 줄. */
@@ -348,3 +348,10 @@
   #appView #photosView .diary-viewer-info dd[data-editing=all] .pi-chip:not([data-strip-editing]){animation:pi-wiggle .16s ease-in-out infinite alternate}
   #appView #photosView .diary-viewer-info dd[data-editing=all] .pi-chip:nth-child(even):not([data-strip-editing]){animation-delay:-.08s}
 }
+
+/* PHOTO-연속묶기: 연달아 찍은 사진은 대표 한 장 + 장수 표시. 묶인 나머지 칸은 hidden(paintBursts 한 곳이 정함). 글자 크기는 --ds-text-meta. */
+#appView #photosView .diary-grid-item[hidden]{ display:none; }
+#appView #photosView .photos-burst-mark{ position:absolute; right:3px; bottom:2px; z-index:1; padding:0 4px; border-radius:3px; font-size:var(--ds-text-meta); line-height:1.3; font-variant-numeric:tabular-nums; color:var(--ds-photo-ink); background:var(--ds-photo-scrim); pointer-events:none; }
+#appView #photosView .has-src .photos-burst-mark{ right:20px; }
+#appView #photosView .diary-grid-item[data-photos-burst]{ box-shadow:2px 2px 0 -1px var(--ds-photo-scrim); }
+.photos-head-menu .photos-sort-ck{ display:inline-block; width:1.2em; color:var(--ds-kind-other-ink,currentColor); }

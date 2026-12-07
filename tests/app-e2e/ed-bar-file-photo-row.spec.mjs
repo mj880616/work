@@ -1,5 +1,5 @@
 // S48-21 (요청함 10/23 11:08 ③, 10/22 19:27 ②, 10/22 09:33): (편집기 서식 줄 [⌄] 펼침 기억은 NOTE-노션편집 ①(가)로 줄째 없어짐)
-// [파일](본문 안 작은 파일 칸), 사진 나란히(여러 장 한꺼번에 → 묻지 않고 바로 나란히, S52-05 A·4장씩 줄 나눔, 고른 사진 [따로 놓기]/[옆 사진과 나란히], 폰은 두 장씩 줄바꿈).
+// [파일](본문 안 작은 파일 칸), 사진 나란히(여러 장 한꺼번에 → 묻지 않고 바로 나란히, S86-11 장 수 제한 없음, 고른 사진 [따로 놓기]/[옆 사진과 나란히], 폰은 한 줄로 두고 옆으로 밂).
 // 편집기만 띄우는 시험 화면(ed-editor-fixture.html)에서 본다. 서버는 그 화면 안의 가짜(view_prefs 읽기·PATCH만)다.
 import {test, expect} from '@playwright/test';
 import {appOrigin} from './helpers/test-origin.mjs';
@@ -27,8 +27,8 @@ test.describe('PC 1280', () => {
   test('[⌄] 줄 없음: 옛 펼침 기억이 있어도 묶음 줄로 열리고, 버튼을 눌러도 ed_more를 쓰지 않는다', async ({page}) => {
     const box = await open(page, `prefs=${encodeURIComponent(JSON.stringify({ed_more: true}))}`);
     await expect(page.locator('.ed-more, .ed-more-menu')).toHaveCount(0);
-    await page.locator('.ed-tools').getByRole('button', {name: '글자 서식 선택', exact: true}).click();
-    await page.getByRole('group', {name: '글자 서식', exact: true}).getByRole('button', {name: '서식 삭제', exact: true}).click();
+    await page.locator('.ed-tools').getByRole('button', {name: '더 보기', exact: true}).click();
+    await page.getByRole('group', {name: '더 보기', exact: true}).getByRole('button', {name: '구분선', exact: true}).click();
     await expect(box).toBeFocused();
     await page.waitForTimeout(600);
     expect(await page.evaluate(() => (window.prefPatches || []).some(p => 'ed_more' in p))).toBe(false);
@@ -102,23 +102,23 @@ test.describe('PC 1280', () => {
     expect(await page.evaluate(() => window.plain())).toBe('[사진]\n[사진]\n[사진]');
   });
 
-  test('사진 6장은 4장 줄 + 2장 줄, 5장은 4장 줄 + 한 장, 한 장만 선택하면 따로 한 장', async ({page}) => {
+  test('S86-11 사진 6장·5장은 장 수 제한 없이 한 줄, 한 장만 선택하면 따로 한 장', async ({page}) => {
     await open(page, 'photos=1');
     const photo = page.locator('.ed-tools').getByRole('button', {name: '사진 넣기', exact: true});
     await pick(page, photo, [1, 2, 3, 4, 5, 6].map(i => png(`p${i}.png`)));
-    await expect.poll(async () => (await content(page)).map(n => n.type === 'photo_row' ? `row${n.content.length}` : n.type)).toEqual(['row4', 'row2', 'paragraph']);
+    await expect.poll(async () => (await content(page)).map(n => n.type === 'photo_row' ? `row${n.content.length}` : n.type)).toEqual(['row6', 'paragraph']);
     await open(page, 'photos=1');
     await pick(page, photo, [1, 2, 3, 4, 5].map(i => png(`q${i}.png`)));
-    await expect.poll(async () => (await content(page)).map(n => n.type === 'photo_row' ? `row${n.content.length}` : n.type)).toEqual(['row4', 'image', 'paragraph']);
+    await expect.poll(async () => (await content(page)).map(n => n.type === 'photo_row' ? `row${n.content.length}` : n.type)).toEqual(['row5', 'paragraph']);
     await pick(page, photo, [png('c.png')]);
-    await expect.poll(async () => (await content(page)).map(n => n.type === 'photo_row' ? `row${n.content.length}` : n.type)).toEqual(['row4', 'image', 'image', 'paragraph']);
+    await expect.poll(async () => (await content(page)).map(n => n.type === 'photo_row' ? `row${n.content.length}` : n.type)).toEqual(['row5', 'image', 'paragraph']);
   });
 });
 
 test.describe('폰 390', () => {
   test.use({viewport: {width: 390, height: 844}, hasTouch: true, isMobile: true});
 
-  test('[파일]은 [넣기 ▾] 안에, 세 장 줄은 두 장씩 내려가고 페이지는 옆으로 밀리지 않는다', async ({page}) => {
+  test('[파일]은 [넣기 ▾] 안에, 세 장 줄은 한 줄로 놓여 옆으로 밀어 보고 페이지는 옆으로 밀리지 않는다', async ({page}) => {
     const doc = {v: 'ed1', doc: {type: 'doc', content: [{type: 'photo_row', content: [1, 2, 3].map(i => ({type: 'image', attrs: {src: `share:p${i}`, alt: ''}}))}]}};
     await page.goto(`${fixture}?photos=1&files=1&doc=${encodeURIComponent(JSON.stringify(doc))}`);
     await expect(page.locator('body')).toHaveAttribute('data-ready', '1');
@@ -128,7 +128,7 @@ test.describe('폰 390', () => {
     const tops = await page.locator('.ed-input .ed-photo-row .ed-photo').evaluateAll(l => l.map(f => Math.round(f.getBoundingClientRect().top)));
     expect(tops).toHaveLength(3);
     expect(tops[0]).toBe(tops[1]);
-    expect(tops[2]).toBeGreaterThan(tops[0]);
+    expect(tops[2]).toBe(tops[0]);
     expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
   });
 });

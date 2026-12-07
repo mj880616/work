@@ -8,8 +8,8 @@ import {createEngine} from './hwp-engine.js';
 
 export const DOC_TEXT = Object.freeze({
   uploading:'한글 파일 올리는 중…',
-  filled:'문서 제목·첫 문단으로 빈 칸을 채웠어요. 수정해서 저장해 주세요.',
-  attached:'한글 파일을 붙였어요. 저장하면 줄에 남아요.',
+  filled:'문서 제목·첫 문단으로 빈 칸을 채워 저장했어요. 칸을 눌러 수정할 수 있어요.',
+  attached:'한글 파일을 붙였어요.',
   unread:'한글 파일을 붙였어요. 내용을 읽지 못해 칸은 채우지 않았어요.',
   failed:'한글 파일을 올리지 못했어요.',
   one:'한글 파일은 한 개만 붙일 수 있어요.',

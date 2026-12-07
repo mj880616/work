@@ -8,7 +8,7 @@
 // under its line (video-embed.mjs: a thumbnail, and the youtube-nocookie player only after ▶ is pressed).
 // The Web1 reader imports this file, so it keeps to syntax older Samsung Internet parses: no ?. ?? replaceChildren
 // structuredClone .at( (BUG-공유페이지삼성). Class and id names never contain "share".
-import {cleanDoc, safeHref, widthsOfRow, tableLayout, pagePhotoId, fileHref, fileSizeText} from './ed-schema.mjs';
+import {cleanDoc, safeHref, widthsOfRow, tableLayout, pagePhotoId, fileHref, fileSizeText, PHOTO_STACK_LINES} from './ed-schema.mjs';
 import {addVideoBoxes} from './video-embed.mjs';
 
 function make(tag, className, text) {
@@ -23,8 +23,15 @@ function withAlign(node, attrs) {
   if (attrs && attrs.indent > 0) node.classList.add('ed-indent-' + attrs.indent);
   return node;
 }
+// 사진 정렬: 값이 없는 옛 사진은 가운데, 새로 지정한 왼쪽·가운데·오른쪽만 따른다.
+function withPhotoAlign(node, attrs) {
+  var al = attrs && (attrs.align === 'left' || attrs.align === 'right') ? attrs.align : 'center';
+  node.classList.add('ed-' + al);
+  return node;
+}
 // 그림 가로 크기(width, px): 글 폭을 넘지 않게 CSS max-width:100%가 막는다. 값 모양은 cleanDoc(ed-schema)가 이미 정수·범위로 걸렀다.
 function withWidth(fig, attrs) {
+  if (attrs && (attrs.wrap === 'left' || attrs.wrap === 'right')) { fig.classList.add('ed-wrap-' + attrs.wrap); return fig; }
   if (attrs && typeof attrs.width === 'number' && attrs.width > 0) { fig.classList.add('ed-photo-sized'); fig.style.width = attrs.width + 'px'; }
   return fig;
 }
@@ -104,6 +111,8 @@ function block(n) {
       return det;
     }
     case 'horizontal_rule': return make('hr', 'ed-hr');
+    // 세로 구분선(S87-04): 가운데에 서는 짧은 세로 선 하나(편집기와 같은 모양, ed-doc.css .ed-vr).
+    case 'vertical_rule': { var vr = make('div', 'ed-vr'); vr.setAttribute('role', 'separator'); vr.setAttribute('aria-orientation', 'vertical'); return vr; }
     case 'code_block': {
       var pre = make('pre', 'ed-code'), text = '';
       for (var i = 0; i < (n.content || []).length; i++) text += n.content[i].text || '';
@@ -113,7 +122,7 @@ function block(n) {
     case 'image': {
       var address = photoAddress(a.src);
       if (address) {
-        var pic = withWidth(withAlign(make('figure', 'ed-photo'), {align:'center'}), a);
+        var pic = withWidth(withPhotoAlign(make('figure', 'ed-photo'), a), a);
         var img = make('img', 'ed-photo-img');
         img.alt = a.alt || '';
         img.setAttribute('loading', 'lazy');
@@ -124,13 +133,15 @@ function block(n) {
         if (a.alt) pic.appendChild(make('figcaption', 'ed-photo-cap', a.alt));
         return pic;
       }
-      var fig = withWidth(withAlign(make('figure', 'ed-photo is-place'), {align:'center'}), a);
+      var fig = withWidth(withPhotoAlign(make('figure', 'ed-photo is-place'), a), a);
       // ED③ 노트: a note photo (drive:<file id>) is drawn as a place here; the owner-only note screen fills it from the note's own
       // attachments (basket-notes.js). The id is not an address, and Web1 never has such photos.
       if (typeof a.src === 'string' && a.src.indexOf('drive:') === 0) fig.setAttribute('data-ed-drive', a.src.slice(6));
+      if (a.alt) fig.setAttribute('data-alt', a.alt);
       fig.setAttribute('role', 'img');
       fig.setAttribute('aria-label', a.alt ? '사진: ' + a.alt : '사진');
-      fig.appendChild(make('span', 'ed-photo-mark', '사진'));
+      fig.appendChild(make('span', 'ed-photo-mark', a.wait && !a.src ? '사진 올리는 중…' : '사진'));
+      if (a.wait && !a.src) fig.setAttribute('data-ed-wait', a.wait);
       if (a.alt) fig.appendChild(make('figcaption', 'ed-photo-cap', a.alt));
       return fig;
     }
@@ -138,7 +149,8 @@ function block(n) {
     case 'photo_row': {
       var line = make('div', 'ed-photo-row');
       line.setAttribute('data-count', String((n.content || []).length));
-      return blocks(line, n.content);
+      blocks(line, n.content);
+      return stackPhotos(line, n);
     }
     // S48-21 [파일]: a small card (name · size). A note's own file opens its Drive page (the owner's Drive login decides who sees it);
     // any other src stays a card with no link.
@@ -181,6 +193,41 @@ function block(n) {
     }
     default: return null;
   }
+}
+// 사진 묶음 위아래 붙임(S87-03): 사진마다 줄 번호가 있으면 같은 크기 칸으로 줄지어 놓고, 세로로 PHOTO_STACK_LINES줄 넘는 사진은
+// '+N장 펼치기'로 접는다(그 자리에서 펼침·접음, 글자 없는 상태로 저장되지 않음). 줄 번호가 없으면 옛 한 줄 묶음 그대로.
+function stackPhotos(line, n) {
+  var list = n.content || [], figs = line.children, cols = 0, lines = 0, counts = [], i;
+  for (i = 0; i < list.length; i++) if (!list[i].attrs || typeof list[i].attrs.row !== 'number') return line;
+  for (i = 0; i < list.length && i < figs.length; i++) {
+    var r = list[i].attrs.row;
+    counts[r] = (counts[r] || 0) + 1; if (r + 1 > lines) lines = r + 1;
+    figs[i].style.gridRow = String(r + 1);
+    if (r >= PHOTO_STACK_LINES) figs[i].classList.add('ed-over');
+  }
+  for (i = 0; i < counts.length; i++) if ((counts[i] || 0) > cols) cols = counts[i];
+  line.classList.add('ed-stack');
+  line.style.setProperty('--ed-cols', String(cols));
+  var tile = n.attrs && n.attrs.tile;
+  if (tile) line.style.setProperty('--ed-tile', tile + 'px');
+  if (lines > PHOTO_STACK_LINES) {
+    var hidden = 0; for (i = 0; i < list.length; i++) if (list[i].attrs.row >= PHOTO_STACK_LINES) hidden++;
+    line.classList.add('is-folded');
+    var more = make('button', 'ed-stack-more', '+' + hidden + '장 펼치기');
+    more.setAttribute('type', 'button'); more.setAttribute('aria-expanded', 'false');
+    more.addEventListener('click', function () {
+      var open = line.classList.toggle('is-open');
+      line.classList.toggle('is-folded', !open);
+      more.setAttribute('aria-expanded', open ? 'true' : 'false');
+      more.textContent = open ? '접기' : '+' + hidden + '장 펼치기';
+    });
+    var wrap = make('div', 'ed-stack-wrap'), frame = make('div', 'ed-stack-frame');
+    frame.appendChild(line); wrap.appendChild(frame); wrap.appendChild(more);
+    return wrap;
+  }
+  var solo = make('div', 'ed-stack-wrap'), box = make('div', 'ed-stack-frame');
+  box.appendChild(line); solo.appendChild(box);
+  return solo;
 }
 function blocks(parent, list) {
   for (var i = 0; i < (list || []).length; i++) {

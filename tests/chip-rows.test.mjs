@@ -95,10 +95,11 @@ test('fitChipRows: 고른 칩은 접혀도 보이고, 숨는 칩을 건너 앞�
 
 test('옆으로 미는 칩 줄 코드는 없다: 공용 칩 부품 둘이 chip-rows.js를 쓰고 scroll-edge.js·끝 흐림은 지웠다', () => {
   assert.equal(existsSync(join(app, 'scroll-edge.js')), false);
-  for (const f of ['filter-chips.js', 'telegram-feed.js', 'note-boards.js']) {
+  for (const f of ['filter-chips.js', 'telegram-feed.js']) { // note-boards.js: NOTE-보드폴더로 보드 칸 줄(칩)을 없애 목록 칸·서랍이 됨
     assert.match(read(f), /import \{[^}]*fitChipRows[^}]*\} from '\.\/chip-rows\.js'/, f);
     assert.doesNotMatch(read(f), /scrollLeft|watchScrollEdges/, f);
   }
+  assert.doesNotMatch(read('note-boards.js'), /fitChipRows|scrollLeft|watchScrollEdges/);
   assert.doesNotMatch(noComments(read('ui-standard.css')), /data-scroll-more/);
   assert.doesNotMatch(read('ledger-browse-model.mjs'), /chipFit/);
 });

@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { openNoteFiles } from './helpers/note-files.mjs';
 import { openHome } from './helpers/home-entry.mjs';
 import { basketKindButton, openKindMenu } from './helpers/basket-kind.mjs';
 // NOTE-사진만보기(사용자 2026-11-29 결정, docs/design/approved/note-photo-only.md): 본문 글 없이 그림 첨부만 있는 노트를 열면
@@ -146,6 +147,7 @@ for(const width of [412,1280])for(const id of ['n-text','n-mixed']){
   await expect(d.locator('[data-note-attachments] .note-file-line')).toHaveCount(id==='n-text'?1:2);
   await expect(d.locator('[data-note-photos]')).toBeHidden();
   await expect(d.locator('[data-note-photos] .note-photo')).toHaveCount(0);
+  await openNoteFiles(page);
   await expect(d.locator('[data-note-attachments] a.file-line-link').first()).toBeVisible();
   if(id==='n-text')await expect(d.locator('[data-basket-read-text]')).toContainText('글이 있는 노트');
   const rel=d.locator('[data-note-related] details.note-rel');

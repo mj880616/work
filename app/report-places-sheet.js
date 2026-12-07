@@ -2,7 +2,7 @@
 // ① pickReportPlaces: [연결할 곳] — 업데이트 '기록할 곳 선택' 창과 같은 모양(체크·여러 곳·오른쪽 아래 [저장]), 바구니(미분류)만 없다.
 // ② pickReport: 프로젝트·담당조직 화면의 [연결] — 사업 보고 전체(모든 종류)에서 하나를 고른다.
 import {createChoiceSheet} from './choice-sheet.js';
-import {readPlaces,placeSources,placeSheetHtml,placeWriteIn,bindPlaceWriteIn,placeValue,placeList,togglePlace,choiceCountText,placeName,PLACE_LIMIT} from './update-places.js';
+import {readPlaces,placeProjects,placeSources,placeSheetHtml,placeWriteIn,bindPlaceWriteIn,placeValue,placeList,togglePlace,choiceCountText,placeName,PLACE_LIMIT} from './update-places.js';
 import {pickerLine,pickableReports} from './report-links-model.mjs';
 import {seoulParts} from './meeting-time.js';
 import {reportRuntime} from './report-links.js';
@@ -10,18 +10,34 @@ import {AREA_NONE} from './business-area-model.mjs';
 import {word} from './brand/brand.mjs';
 
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-let placesSheet=null,placesActive=null,placesCache=null,placesCacheOwner='';
+let placesSheet=null,placesActive=null,placesCache=null,placesCacheOwner='',placesEpoch=0;
 const owner=()=>reportRuntime()?.context?.read?.()?.user?.id||'';
 
 // 고를 수 있는 곳(담당조직·프로젝트) 목록. 한 번 읽으면 사용자가 같은 동안 기억한다(이름표 그리기에도 쓴다).
 export async function loadReportPlaces(rt=reportRuntime()){
   if(placesCache&&placesCacheOwner===owner())return placesCache;
   await Promise.all([import('./organization-order.js'),import('./project-catalog.js')]);
+  const epoch=placesEpoch;
   const read=await readPlaces(placeSources(rt),{rt});
   if(!read)throw new Error('연결할 곳을 불러오지 못했어요.');
+  // 읽는 동안 공용 목록이 바뀌었으면(신호로 기억을 버린 뒤) 이 읽기는 옛 것일 수 있어 기억하지 않고 다시 읽는다 — 옛 목록이 신호 뒤에 기억돼 고정되던 길.
+  if(epoch!==placesEpoch)return loadReportPlaces(rt);
   placesCache=read;placesCacheOwner=owner();return read;
 }
-export const forgetReportPlaces=()=>{placesCache=null};
+// 사업 보고 표·사업영역 칩이 쓰는 줄 목록(활성 사업영역 나무). 기억해 두지 않는다 — 목록의 주인은 공용 목록(project-catalog.js) 하나이고 거기서 바로 읽는다
+// (이미 읽은 목록이면 서버를 부르지 않고, 없으면 한 번 읽는 것을 다른 화면과 함께 쓴다). 담당조직 읽기·최근 조직 읽기를 기다리지 않아 빠르고,
+// 기억해 둔 옛 목록에 고정되는 일이 없다. 못 읽으면 던진다(부른 쪽이 옛 모양 표를 그리지 않고 다시 읽을 때까지 기다림).
+export async function loadReportTree(rt=reportRuntime()){
+  const c=rt?.context?.read?.();
+  if(!c?.workspace?.id||!c?.user?.id)throw new Error('연결할 곳을 불러오지 못했어요.');
+  await import('./project-catalog.js');
+  const snap=await window.KPTUProjectCatalog.load({workspaceId:c.workspace.id,userId:c.user.id});
+  if(!snap?.loaded)throw new Error('연결할 곳을 불러오지 못했어요.');
+  return placeProjects(snap.projects);
+}
+export const forgetReportPlaces=()=>{placesCache=null;placesEpoch++};
+// 공용 사업영역 목록(project-catalog.js)이 바뀌면 기억해 둔 목록도 버린다 — 사업 보고 표·고르기 창이 옛 목록을 계속 보이지 않게(목록의 주인은 공용 목록 하나).
+globalThis.addEventListener?.('kptu:project-catalog-updated',forgetReportPlaces);
 // 이름표: 읽은 목록에 없으면(보관된 프로젝트 등) fallback 이름.
 export function targetName(places,target,fallbackNames=new Map()){
   return placeName(places,{kind:target.kind,id:target.id})||fallbackNames.get(target.kind+':'+target.id)||'';

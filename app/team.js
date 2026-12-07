@@ -30,12 +30,12 @@ import {registerScreenFind,refreshScreenFind,finderOf} from './screen-find.js'; 
 // FOLD-넓은화면 2차(S59-19, 요청함 11/06 01:18 ④): meetingPc = 칸 나누기(공용 판정 600px~ — 펼친 폴드·PC), meetingWide = [회의] 칸 세 칸(종류 | 차수 | 결과)을 쓰는 PC(1200px~, 홈 두 단·잊지 말기와 같은 경계),
 // meetingFramePc = 앱 틀이 PC(761px~)인지(아니면 폰 틀: 결과 칸은 아래 하단바만큼 짧게 붙는다, follow-pane.js narrow).
 // 폴드 펼침(600~1199px)은 칸 칩과 상관없이 '날짜·이름 목록 | 결과' 두 칸(meeting-columns.js listHtml — PC [전체]·다른 칸 칩과 같은 부품)이고, 회의명은 위 [종류 ▾] 상자의 '회의명' 묶음으로 거른다(폰과 같음).
-let reportKitLoaded=false,reportKitFlight=null,weekBoxKit=null,weekBoxFailed=false,meetingPc=null,meetingWide=null,meetingFramePc=null,entryRoundRows=null;
+let reportKitLoaded=false,reportKitFlight=null,weekBoxKit=null,weekGroupsKit=null,weekGroups=null,weekBoxFailed=false,meetingPc=null,meetingWide=null,meetingFramePc=null,entryRoundRows=null;
 function reportKit(){
   if(reportKitLoaded)return Promise.resolve();
   // BIZ-빈표잠깐보임다시: '이번 주 주간보고' 칸 부품도 화면 부품과 함께 받아 둔다 — 칸을 보일 때 같은 순간(동기)에 부품이 그려 빈 칸·표 모양이 한 프레임도 끼지 않게.
   // 칸 부품만 못 받으면 사업 보고 화면은 그대로 열고 칸만 보이지 않는다(알림 한 번).
-  return reportKitFlight||=Promise.all([import('./team-report-kit.js'),import('./weekly-summary-table.js').then(m=>{weekBoxKit=m},err=>{weekBoxFailed=true;console.warn('week box load failed',err?.name||'Error')})]).then(([kit])=>{
+  return reportKitFlight||=Promise.all([import('./team-report-kit.js'),import('./weekly-summary-table.js').then(m=>{weekBoxKit=m},err=>{weekBoxFailed=true;console.warn('week box load failed',err?.name||'Error')}),import('./weekly-area-groups.js').then(m=>{weekGroupsKit=m},err=>{console.warn('week groups load failed',err?.name||'Error')})]).then(([kit])=>{
     ({renderFilterChips,defaultReportAt,isPhotoFile,paintLocalPhotos,REPORT_VIEW_OPTIONS,reportViewOf,shiftMonth,photosByMeeting,calendarHtml,photoViewHtml,mountPhotoView,mountStrips,PC_QUERY,NONE_KEY,sortRecentFirst,MEETING_DOCS_LABEL,meetingColumns,columnsHtml,listHtml,pickMeeting,assignMeetingColors,meetingPaletteColor,nameHash,MEETING_HUES,roundLabel,hasRound,meetingShortName,formatMeetingWhen,pickReportKind,reportWords,isMeetingKind,createFieldRows,mountSplitResize,followPane,stickTop,targetList,targetsLabel,firstProjectId,saveReportTargets,readAllReportTargets,locationAvailable,noteLocationFromMeetings,attendeesAvailable,noteAttendeesFromMeetings,noteAreaFromMeetings,noteAreaNoneFromMeetings,LEGACY_NOTE,mountAreaFields,mountBigWrite,untaggedInWeek,AREA_NONE,areaRoots,areaChipOptions,matchesAreaChip,areaIdOf,shownReportWeek,inReportWeek,undatedCount,reportWeekLabel,reportDay:reportDayOf,weekOf,shiftDays,readNameSorts,peekNameSorts,orgSections,withFirstProject,namePlaceOf}=kit);
     meetingPc=window.matchMedia?.(SPLIT_QUERY);meetingWide=window.matchMedia?.('(min-width:1200px)');meetingFramePc=window.matchMedia?.(PC_QUERY);
     for(const q of [meetingPc,meetingWide,meetingFramePc])q?.addEventListener?.('change',()=>{if(workspace?.id)renderMeetings()});
@@ -317,7 +317,9 @@ function pickReportDay(day,scroll){reportDay=day;renderMeetings();if(scroll)$('#
 let areaChip='all',areaTree=null,areaTreeLoading=false;
 // fetchAreaTree: 받기만(그리지 않음) — 사업 관리 첫 그림 전에 기다린다(loadForView). loadAreaTree: 첫 받기가 실패했을 때 그 뒤 다시 받아 그린다.
 let areaTreeFlight=null;
-function fetchAreaTree(){if(areaTree)return Promise.resolve(areaTree);return areaTreeFlight||=import('./report-places-sheet.js').then(s=>s.loadReportPlaces()).then(p=>{areaTree=p?.projects||[];return areaTree},()=>null).finally(()=>{areaTreeFlight=null})}
+function fetchAreaTree(){if(areaTree)return Promise.resolve(areaTree);return areaTreeFlight||=import('./report-places-sheet.js').then(s=>s.loadReportTree()).then(tree=>{areaTree=tree||[];return areaTree},()=>null).finally(()=>{areaTreeFlight=null})}
+// 공용 사업영역 목록이 바뀌면(다른 화면에서 더하고 고침) 한 번 읽어 둔 칩 나무도 같은 목록으로 바꾼다 — 읽은 뒤 바꿔 칩 줄이 잠깐 비지 않게(고착 없음).
+window.addEventListener('kptu:project-catalog-updated',()=>{if(!areaTree)return;import('./report-places-sheet.js').then(s=>s.loadReportTree()).then(tree=>{if(!areaTree||!tree)return;areaTree=tree;renderAreaChips()},()=>{})});
 function loadAreaTree(){if(areaTree||areaTreeLoading)return;areaTreeLoading=true;fetchAreaTree().then(tree=>{if(tree)renderAreaChips()}).finally(()=>{areaTreeLoading=false})}
 function areaMatch(list){if(!areaTree||areaChip==='all')return list;const roots=areaRoots(areaTree);return list.filter(m=>matchesAreaChip(m,areaChip,roots))}
 // 목록 줄의 작은 글자는 직접 단 꼬리표만(옛 보고에 빌려 보이는 꼬리표는 보기 면에만).
@@ -472,7 +474,8 @@ function untaggedClick(e){const b=e.target.closest('[data-area-untagged]');if(!b
 let weekAuto=false,weekVisit=0,weekBoxOpen=true;
 function weekBoxFolded(open){if(weekBoxOpen===open)return;weekBoxOpen=open;paintUntagged()}
 function setWeekAuto(on){if(weekAuto===on)return;weekAuto=on;if(teamViewLoaded.has('meetings')&&reportKitLoaded)syncWeekBox()}
-window.addEventListener('kptu:view-changed',e=>{if(e.detail?.view!=='meetings'){weekVisit++;weekAuto=false;resetReportChip();return}if(teamViewLoaded.has('meetings')&&reportKitLoaded)syncWeekBox()});
+let reportShown=false;const reportActive=()=>reportShown||window.KPTURouter?.current==='meetings';
+window.addEventListener('kptu:view-changed',e=>{reportShown=e.detail?.view==='meetings';if(e.detail?.view!=='meetings'){weekVisit++;weekAuto=false;weekGroups?.forget();resetReportChip();return}if(teamViewLoaded.has('meetings')&&reportKitLoaded)syncWeekBox()});
 window.addEventListener('kptu:report-open',()=>{if(window.KPTURouter?.current==='meetings')setWeekAuto(true)});
 window.addEventListener('kptu:report-pane-free',()=>setWeekAuto(false));
 // MULTI-사업보고빈화면: 내 사업영역(보관 빼고) 수. 사업 보고 첫 읽기(app_spaces)를 공용 목록(KPTUProjectCatalog)에 올린 뒤에만 숫자, 그 전엔 null(모름).
@@ -481,8 +484,13 @@ const areaNone=()=>areaCount()===0;
 // HELP-처음쓰는사람안내 ②: 사업영역도 사업 보고도 없으면 목록 자리에 처음 쓰는 법 안내만(같은 뜻의 주간 칸 '사업 만들기' 한 줄은 그 동안 내지 않음 — 안내 두 번 금지).
 // 사업영역 수는 공용 목록(areaCount, 사업영역 관리 창에서 만들면 바로 바뀜)으로 본다. 모르면(null) 안내를 내지 않는다.
 const meetingsEmpty=()=>areaCount()===0&&!meetings.length;let meetingsEmptyDrawn=false;
+// WEEKLY-요약표사업관리마감: 양식 묶음(요약표 첫 칸)은 홈 [주간 정리]와 같은 규칙으로 읽는다(weekly-area-groups.js — 그 주 바탕 양식, 읽기만).
+// 요약표 부품은 묶음이 올 때까지 표 구조를 그리지 않고(접힌 칸은 묻지 않아 읽지 않음), 오면 이 화면이 칸을 다시 맞춰 처음부터 묶음 모양으로 한 번에 그린다.
+// 사업 보고 화면이 보이는 동안에만 읽기를 시작한다(다른 화면 뒤에서 미리 그리는 동안은 기다리는 채로 두고, 들어오면 읽는다 — 보이지 않는 화면이 자료실을 읽지 않게).
+// 부품을 못 받았거나 읽지 못하면 더 기다리지 않고 사업영역별 모양 + 안내 한 줄.
+function weekGroupSource(){return weekGroupsKit?(weekGroups||=weekGroupsKit.createWeekGroupSource({rt:window.KPTURuntime,onChange:()=>{if(workspace?.id&&teamViewLoaded.has('meetings')&&reportKitLoaded)syncWeekBox()}})):null}
 function syncWeekBox(){const el=$('#bizWeekBox');if(!el)return;/* BIZ-빈표잠깐보임다시: 칸은 사업영역 수를 안 뒤에만 보인다(모르면 보이지 않음). 보일 때는 부품이 같은 순간에 그린다 —
- 사업영역이 있으면 표 모양 자리 → 표(BIZ-주간칸밀림), 0개면 안내 한 줄. 칸 안을 그리는 곳은 부품(weekly-summary-table.js) 하나, index.html에는 표 모양이 없다. */ const n=areaCount();el.hidden=reportView!=='list'||n===null||!weekBoxKit||meetingsEmpty();if(weekBoxFailed&&!weekBoxKit&&reportView==='list'){weekBoxFailed=false;toast('주간 보고 칸을 열지 못했어요.')}if(el.hidden)return;const many=!weekOn(),week=many?todayWeek():currentWeek();weekBoxKit.mountWeekSummary(el,{meetings:()=>meetings,week,fold:many,auto:weekAuto,visit:weekVisit,onFold:weekBoxFolded,areas:areaCount,nav:weekOn()?weekNavHtml:''})}
+ 사업영역이 있으면 표 모양 자리 → 표(BIZ-주간칸밀림), 0개면 안내 한 줄. 칸 안을 그리는 곳은 부품(weekly-summary-table.js) 하나, index.html에는 표 모양이 없다. */ const n=areaCount();el.hidden=reportView!=='list'||n===null||!weekBoxKit||meetingsEmpty();if(weekBoxFailed&&!weekBoxKit&&reportView==='list'){weekBoxFailed=false;toast('주간 보고 칸을 열지 못했어요.')}if(el.hidden)return;const many=!weekOn(),week=many?todayWeek():currentWeek();const gs=weekGroupSource();weekBoxKit.mountWeekSummary(el,{meetings:()=>meetings,week,fold:many,auto:weekAuto,visit:weekVisit,onFold:weekBoxFolded,areas:areaCount,nav:weekOn()?weekNavHtml:'',groups:gs?names=>gs.groups(week,names):null,groupsPending:gs?()=>reportActive()?gs.pending(week):true:null,groupsReady:gs?()=>reportActive()?gs.ensure(week):null:null,groupsFailed:gs?()=>gs.failed(week):()=>true})}
 // 사업영역 공용 목록이 늦게 읽히거나 바뀌면(다른 화면이 먼저 읽음·사업영역 관리 창) 칸만 다시 맞춘다 — 목록이 오기 전에는 위에서 칸을 보이지 않았다.
 window.addEventListener('kptu:project-catalog-updated',()=>{if(workspace?.id&&teamViewLoaded.has('meetings')&&reportKitLoaded){syncWeekBox();if(meetingsEmptyDrawn!==meetingsEmpty())renderMeetings()}});
 // MENU-자리나머지: 달력·사진·목록 줄에서 연 보고 메뉴(창 밖, meeting-round-detail.js outsideMenu)는 다시 그린 뒤 같은 보고의 새 줄에 붙고, 그 줄이 없어지면 닫힌다(공용 keepMenus).

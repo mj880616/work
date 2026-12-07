@@ -29,7 +29,7 @@ for (const width of [412, 1440]) test(`paste and drop fill the attach list in ev
   await openHome(page, {beforeLoad: () => page.route('**/rest/v1/app_task_attachments**', r => r.fulfill({json: []}))});
   await page.route(SB + '/rest/v1/app_notes**', r => r.request().method() === 'GET' ? r.fulfill({json: []}) : r.fallback());
 
-  // QUICK-입력정리(2026-11-28): 홈·잊지 말기 손 입력칸은 지웠다 — 같은 고르기 부품의 노트 입력칸(20개까지)으로 본다.
+  // QUICK-입력정리(2026-11-28): 홈·잊지 말기 손 입력칸은 지웠다 — 같은 고르기 부품의 노트 입력칸으로 본다.
   await page.evaluate(() => window.KPTURouter.go('basket'));
   await chooseBasketKind(page, 'note');
   const home = page.locator('#basketView [data-note-list] [data-home-quick]');
@@ -60,12 +60,12 @@ for (const width of [412, 1440]) test(`paste and drop fill the attach list in ev
   await dropOn(home, ['공문.pdf']);
   await expect(rows).toHaveCount(4);
   await expect(rows.last().locator('b')).toHaveText('공문.pdf');
-  // 7. over the 20 limit: refused with the existing line, nothing added.
+  // 7. 개수 한도는 없다(2026-12-05 사용자 결정 "한도를 없애"): 20개를 넘겨도 계속 담긴다.
   for (let i = 0; i < 4; i++) await pasteInto(input, {files: Array.from({length: 4}, () => shot)});
   await expect(rows).toHaveCount(20);
   await pasteInto(input, {files: [shot]});
-  await expect(rows).toHaveCount(20);
-  await expect(home.locator('[data-quick-status]')).toContainText('20개');
+  await expect(rows).toHaveCount(21);
+  await expect(home.locator('[data-quick-status]')).not.toContainText('20개');
 
   while (await rows.count()) await rows.first().locator('[data-basket-remove]').click();
   // 10. the [할 일] screen's own input.

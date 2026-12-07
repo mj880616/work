@@ -24,6 +24,18 @@ export async function boardFixture(page, width, { bid = 'bs70003', seed = [], li
     return r.fulfill({ status: 500, json: {} });
   });
   await page.route(u => u.origin === SB && u.pathname === '/rest/v1/app_note_folders', r => r.fulfill({ json: [] }));
+  // NOTE-보드폴더: 보드·보드 폴더 표(서버 흉내). 시험이 넣은 보드 목록이 표의 줄이다(순서 = 목록 순서).
+  const boardRows = [{ id: bid, name: '시험 보드' }, ...boards].map((b, i) => ({ id: b.id, folder_id: null, name: b.name, sort_order: (i + 1) * 1024, bg: null, created_at: '2026-10-01T00:00:00Z' }));
+  await page.route(u => u.origin === SB && u.pathname === '/rest/v1/app_note_board_folders', r => r.fulfill({ json: [] }));
+  await page.route(u => u.origin === SB && u.pathname === '/rest/v1/app_note_boards', async r => {
+    const req = r.request(), q = new URL(req.url()).searchParams, method = req.method();
+    const body = method === 'POST' || method === 'PATCH' ? req.postDataJSON() : null, id = (q.get('id') || '').slice(3);
+    if (method === 'GET') return r.fulfill({ json: structuredClone(boardRows) });
+    if (method === 'POST') { const row = { folder_id: null, bg: null, created_at: '2026-10-02T00:00:00Z', ...body }; delete row.workspace_id; boardRows.push(row); return r.fulfill({ status: 201, json: [structuredClone(row)] }); }
+    if (method === 'PATCH') { const hit = boardRows.find(b => b.id === id); Object.assign(hit, body); return r.fulfill({ json: [structuredClone(hit)] }); }
+    if (method === 'DELETE') { const i = boardRows.findIndex(b => b.id === id); const [gone] = boardRows.splice(i, 1); return r.fulfill({ json: [{ id: gone.id }] }); }
+    return r.fulfill({ status: 500, json: {} });
+  });
   await page.route(SB + '/rest/v1/app_record_links?**', r => { const q = new URL(r.request().url()).searchParams; return q.has('note_id') ? r.fulfill({ json: [] }) : r.fallback(); });
   let seq = 0;
   await page.route(u => u.origin === SB && u.pathname === '/rest/v1/app_note_board_links', async r => {
@@ -56,7 +68,7 @@ export async function boardFixture(page, width, { bid = 'bs70003', seed = [], li
     await page.locator('.nv-switch [data-note-view="board"]').click();
     await expect(page.locator('[data-note-board] [data-nb-card]')).toHaveCount(1);
   }
-  return { errors, linkCalls, linkRows, textCalls, textRows, rows };
+  return { errors, linkCalls, linkRows, textCalls, textRows, rows, boardRows };
 }
 export const nbNode = (page, text) => page.locator('[data-nb-texts] [data-nb-text]').filter({ has: page.locator('.nb-tx', { hasText: new RegExp(`^${text}$`) }) });
 export const nbEditor = page => page.locator('[data-nb-text-edit]');

@@ -36,7 +36,10 @@ export function newsGroupOf(sourceKey: unknown, lang: unknown): NewsGroup {
 }
 // 따로 읽을 읽을 거리 묶음 매체 키(국내 뉴스 밖: 사설·칼럼·외국·새 묶음). 카탈로그 한 곳이 정한다 — 묶음이 늘면 저절로 들어온다(ai-assist 재배포 필요).
 const SOURCE_KEY = /^[a-z0-9][a-z0-9-]{1,39}$/;
-export const READS_GROUP_KEYS: readonly string[] = Object.freeze(NEWS_CATALOG.filter((s) => String(s.region) !== "domestic").map((s) => s.key));
+// READ-큐레이션(2026-12-04): 취미·생활·책·문화·역사 묶음은 업무 읽을 거리 묶음과 따로 읽는다 — 같은 한도(120) 안에서 새 매체가 사설·칼럼·외국·AI 코딩 글을 밀어내지 않게.
+export const READS_LEISURE_REGIONS: readonly string[] = Object.freeze(["life", "culture", "history"]);
+export const READS_GROUP_KEYS: readonly string[] = Object.freeze(NEWS_CATALOG.filter((s) => String(s.region) !== "domestic" && !READS_LEISURE_REGIONS.includes(String(s.region))).map((s) => s.key));
+export const READS_LEISURE_KEYS: readonly string[] = Object.freeze(NEWS_CATALOG.filter((s) => READS_LEISURE_REGIONS.includes(String(s.region))).map((s) => s.key));
 // 읽은 뉴스 줄 → 보낼 재료 줄. 숨긴 글·제목 없는 글·비밀 모양 글은 뺀다. 연락처는 지운다. 원문 주소는 https만(아니면 빈 값).
 export function toNewsRow(raw: unknown, workspaceId: string): NewsRow | null {
   if (!raw || typeof raw !== "object") return null;

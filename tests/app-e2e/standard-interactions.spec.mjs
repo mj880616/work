@@ -780,7 +780,7 @@ async function photoTiles(page, width) {
   await page.setViewportSize({ width, height: 900 });
   await openHome(page);
   await installViewPrefsServer(page);
-  const media = [0, 1, 2, 3].map(i => ({ id: 'P' + i, name: 'p.jpg', day: '2026-10-05', taken_at: `2026-10-05T03:00:0${4 - i}.000Z`, approx: false, kind: 'photo', screenshot: false, duration_ms: null }));
+  const media = [0, 1, 2, 3].map(i => ({ id: 'P' + i, name: 'p.jpg', day: '2026-10-05', taken_at: `2026-10-05T0${8 - i}:00:00.000Z`, approx: false, kind: 'photo', screenshot: false, duration_ms: null }));
   await page.route(u => u.origin === SB && ['/rest/v1/app_diary_stars', '/rest/v1/app_photo_tags', '/rest/v1/app_photo_tag_items'].includes(u.pathname), r => r.fulfill({ json: [] }));
   await page.route(u => u.origin === SB && u.pathname === '/functions/v1/onedrive-photos', async r => {
     const body = r.request().postDataJSON();
@@ -1667,7 +1667,7 @@ for (const width of [390, 1280]) test(`C8 노트 보드 ${width}: 두 번째 메
 // ---------- W3 오른쪽 밀기 = 여러 개 고르기(S70-64 UI-오른쪽밀기고르기, 기준표 8절 W3) ----------
 // 2026-11-26 07:44 명진 "오른쪽으로 밀면 선택이 되는데 이거는 복수선택 용이야 / 선택시 전체선택이랑 삭제 칸이 나와 복수 또는 일괄 삭제
 // / 전테선택은 누르면 체크표시되고 다시 누르면 전체 선택 해제 / 다 이런식으로 왼쪽에서 오른쪽으로 스와이프 하는 건".
-// 공용 줄 밀기(row-swipe.js)를 쓰는 목록마다 같은 검사: 오른쪽 밀기 → 그 줄 고름(칸이 열려 남지 않음) · 줄 눌러 더 고르기 ·
+// 공용 줄 밀기(row-swipe.js)를 쓰는 목록마다 같은 검사: 오른쪽 밀기 → [선택] 칸이 열림 → 칸을 눌러 그 줄 고름 · 줄 눌러 더 고르기 ·
 // [전체 선택] 켜기(체크 표시·전체 개수)·끄기(0개 → 고르기 끝) · 뒤로가기 = 고르기만 끝(화면 그대로) · [삭제] 일괄.
 // [삭제]는 그 목록 길(되돌리기가 있으면 확인 없이 바로 + [되돌리기], 없으면 확인 한 번) — 화면마다 del()이 확인한다. 새 밀기 목록은 이 표에 한 줄 더한다.
 import { openEmphasisFixture } from './helpers/calendar-task-emphasis.mjs';
@@ -1682,6 +1682,11 @@ async function swipeRight(locator, dx = 60) {
       return true;
     }, { dx });
     expect(sent).toBe(true);
+    // READ-밀기선택분리(2026-12-05): 오른쪽 밀기는 [선택] 칸만 연다 → 그 칸을 눌러야 그 줄이 골라진다(밀기 끝에 바로 고르지 않음).
+    const cell = locator.page().locator('[data-row-swipe-key="select"]').first();
+    await expect(cell).toBeVisible({ timeout: 2000 });
+    await expect(locator.page().locator('.row-swipe-pickbar:visible')).toHaveCount(0);
+    await cell.click();
   }).toPass({ timeout: 10000 });
 }
 const swipeTick = async page => { try { await page.clock.setFixedTime(await page.evaluate(() => Date.now() + 1000)); } catch { /* 시계를 멈추지 않은 화면 */ } };
@@ -1756,7 +1761,7 @@ for (const [name, open] of SWIPE_PICK_SCREENS) test(`W3 ${name} 폰 390: 오른�
   const count = bar.locator('.row-swipe-pick-count'), all = bar.locator('[data-row-pick-all]');
   const here = () => page.evaluate(() => [location.href, window.KPTURouter?.current]);
   const at = await here();
-  // ① 오른쪽으로 조금(반 칸 넘게) 밀고 떼면 그 줄이 골라진다 — [선택] 칸이 열린 채 남지 않는다.
+  // ① 오른쪽으로 조금(반 칸 넘게) 밀면 [선택] 칸이 열리고(아직 선택 0개), 칸을 누르면 그 줄이 골라진다 — 칸은 남지 않는다.
   await swipeRight(s.first, 60);
   await expect(bar).toBeVisible();
   await expect(count).toHaveText('1개 선택됨');

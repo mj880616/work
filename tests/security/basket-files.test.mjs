@@ -197,9 +197,6 @@ test('empty, oversized, invalid metadata, and over-count files refuse before Dri
   for(const files of [[],[new File([],'empty.txt')],[new File(['x'],'x'.repeat(256))],
     [new File([new Uint8Array(104857601)],'big.txt')],Array.from({length:21},()=>new File(['x'],'a.txt'))])
     await using({},async h=>{assert.ok([400,413].includes((await send(h,{files})).status));assert.equal(h.calls.drive.length,0);});
-  await using({note:{id:NOTE,workspace_id:WS,attachments:Array.from({length:20},(_,i)=>attachment('old-'+i)),updated_at:'old'}},async h=>{
-    assert.equal((await send(h,{fields:{note_id:NOTE}})).status,400);assert.equal(h.calls.drive.length,0);
-  });
 });
 test('folder automatically created at root, persisted without overwriting library settings, and reused',async()=>using({settings:{workspace_id:WS,library_folder_id:'keep'},folder:null},async h=>{
   assert.equal((await send(h)).status,200);assert.equal((await send(h)).status,200);
@@ -330,6 +327,13 @@ test('unknown note-save and failed readback retain files for manual reconciliati
   const r=await send(h);assert.equal(r.status,503);assert.equal(r.body.code,'note_save_result_unknown');
   assert.equal(r.body.note_id,h.state.note.id);assert.equal(h.calls.drive.some(x=>x.method==='DELETE'),false);
 }));
+// 노트 한 개의 첨부 개수 상한은 없다(2026-12-05 사용자 결정 "한도를 없애"). 요청 한 번의 파일 수(21개 거절)만 남는다.
+test('a note keeps taking attachments past 20, even when the list is too long for the second guard',async()=>{
+  for(const count of [20,21,80])
+    await using({note:{id:NOTE,workspace_id:WS,attachments:Array.from({length:count},(_,i)=>attachment('old-'+i)),updated_at:'old'}},async h=>{
+      assert.equal((await send(h,{fields:{note_id:NOTE}})).status,200);assert.equal(h.state.note.attachments.length,count+1);
+    });
+});
 test('exactly 100 MiB and exactly 20 total attachments are accepted',async()=>{
   await using({},async h=>assert.equal((await send(h,{files:[new File([new Uint8Array(104857600)],'limit.bin')]})).status,200));
   await using({note:{id:NOTE,workspace_id:WS,attachments:Array.from({length:19},(_,i)=>attachment('old-'+i)),updated_at:'old'}},async h=>{

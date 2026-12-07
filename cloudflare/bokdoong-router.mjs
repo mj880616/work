@@ -70,6 +70,48 @@ export function bokdoongForward(host, incoming) {
   return (path === '/' || isWeb2Route(path)) && query.get('native') === 'android' && CALENDAR_RETURN.includes(query.get('google'));
 }
 
+// BLOG ②-b (docs/design/blog.md 5절): bokdoong.com is the owner's personal blog. Only three addresses draw it: / (boards),
+// /board/<key> and /post/<key> (key = 10 lowercase hex). All three answer the same static page (blog/index.html, which asks
+// the share-page-read blog path); the address bar stays. The page's own files (blog/ and the few shared app files it imports,
+// listed exactly below and pinned by tests/domain/bokdoong-router.test.mjs) are served from Pages on bokdoong.com only.
+// Nothing else changes: every other bokdoong.com address keeps its old answer (notice, 302 forward, /s/ short address).
+// Undo: deploy the previous Worker version (bokdoong.com / answers the moved notice again).
+const BLOG_PAGE = '/work/blog/index.html';
+const BLOG_KEY_PATH = /^\/(?:board|post)\/[0-9a-f]{10}$/;
+export const BLOG_FILES = Object.freeze([
+  '/work/blog/index.html', '/work/blog/blog.js', '/work/blog/blog.css', '/work/blog/blog-model.mjs', '/work/favicon.svg',
+  '/work/app/theme-tokens.css', '/work/app/sr-blocks.css', '/work/app/ed-doc.css', '/work/app/sr-render.mjs',
+  '/work/app/share-pages-model.mjs', '/work/app/ed-schema.mjs', '/work/app/ed-render.mjs', '/work/app/video-embed.mjs'
+]);
+const BLOG_HEADERS = Object.freeze([
+  ['X-Robots-Tag', 'noindex, nofollow, noarchive'], ['Referrer-Policy', 'no-referrer'], ['X-Content-Type-Options', 'nosniff'],
+  ['Content-Security-Policy', "frame-ancestors 'none'"], ['Cross-Origin-Resource-Policy', 'same-origin']
+]);
+
+export function blogRoute(host, path) {
+  if (host !== WEB2_HOST) return null;
+  if (path === '/' || BLOG_KEY_PATH.test(path)) return { page: true, upstream: BLOG_PAGE };
+  if (BLOG_FILES.includes(path)) return { page: path === BLOG_PAGE, upstream: path };
+  return null;
+}
+
+async function blogResponse(request, route, incoming) {
+  // The page is one static file: no ?query reaches Pages for it. Its scripts and styles keep their ?v= (content hash).
+  const originUrl = new URL(route.upstream, PAGES_ORIGIN);
+  if (!route.page || route.upstream !== BLOG_PAGE) originUrl.search = incoming.search;
+  const upstream = await fetch(new Request(originUrl, { method: request.method, headers: { Accept: request.headers.get('Accept') || '*/*' }, redirect: 'manual', cache: 'no-store' }));
+  const headers = new Headers(upstream.headers);
+  headers.set('Cache-Control', route.page ? 'no-store' : 'no-cache, must-revalidate');
+  headers.delete('Set-Cookie');
+  headers.delete('Location');
+  for (const [name, value] of BLOG_HEADERS) headers.set(name, value);
+  if (route.page) {
+    // The address (/board/<key>) is not a file: a missing page file is 404, never a redirect to the app.
+    headers.set('Content-Type', 'text/html; charset=utf-8');
+  }
+  return new Response(request.method === 'HEAD' ? null : upstream.body, { status: upstream.status === 200 ? 200 : 404, headers });
+}
+
 export function movedNotice(host, path) {
   return MOVED_HOSTS.has(host) && (path === '/' || isWeb2Route(path)) && !bokdoongKept(host, path);
 }
@@ -150,10 +192,24 @@ function isWeb2Route(path) {
   return path === '/work/app' || path.startsWith(WEB2_PREFIX);
 }
 
+// BUG-공유링크멈춤: the share page (work.bokdoong.com/work/share/) draws with a few files of app/ (styles and the block
+// drawing modules). A browser may not load a module script that was redirected to another host, so a 302 on these
+// files left the page on "불러오는 중…" forever. They are answered here, from Pages, on the share page's own host.
+// Exactly these files; every other /work/app/ address on this host still goes to the Web2 host. Pinned by
+// tests/domain/bokdoong-router.test.mjs and tests/share-asset-closure.test.mjs (the list must cover what share.js imports).
+export const SHARE_APP_FILES = Object.freeze([
+  '/work/app/theme-tokens.css', '/work/app/sr-blocks.css', '/work/app/ed-doc.css', '/work/app/sr-render.mjs',
+  '/work/app/share-pages-model.mjs', '/work/app/ed-schema.mjs', '/work/app/ed-render.mjs', '/work/app/video-embed.mjs'
+]);
+
+export function shareAppFile(host, path) {
+  return host === 'work.bokdoong.com' && SHARE_APP_FILES.includes(path);
+}
+
 function movesToWeb2(host, path) {
   if (web2Host(host)) return path === '/' || path === '/work/app';
   if (host === 'desk.bokdoong.com') return path === '/' || isWeb2Route(path);
-  if (host === 'work.bokdoong.com') return isWeb2Route(path);
+  if (host === 'work.bokdoong.com') return isWeb2Route(path) && !shareAppFile(host, path);
   return false;
 }
 
@@ -305,11 +361,24 @@ export function shortSlugOf(path) {
   const slug = path.slice(SHORT_PREFIX.length).replace(/\/$/, '');
   return SHARE_SLUG.test(slug) && slug.slice(0, -9).length >= 2 ? slug : null;
 }
-export const SHARE_TITLE_TIMEOUT_MS = 1500;
+export const SHARE_TITLE_TIMEOUT_MS = 2000;
+export const SHARE_IMAGE_TIMEOUT_MS = 3500;
+const SHARE_IMAGE_MAX_BYTES = 1500000;
+const SHARE_IMAGE_PATH = '/work/share/preview-image';
+const SHARE_DESC_MAX = 120;
 const SHARE_READ_MAX_CHARS = 600000;
-const SHARE_TITLE_MAX = 200;
+const SHARE_TITLE_MAX = 80;
 // Link-preview fetchers only. Search engine crawlers are left out on purpose (the page is noindex).
-const PREVIEW_BOT = /TelegramBot|kakaotalk-scrap|facebookexternalhit|Facebot|Twitterbot|Slackbot|Discordbot|WhatsApp|LinkedInBot|SkypeUriPreview|line-poker|Iframely|Embedly|redditbot|vkShare/i;
+const PREVIEW_BOT = /TelegramBot|kakaotalk-scrap|facebookexternalhit|Facebot|Twitterbot|Slackbot|Discordbot|WhatsApp|LinkedInBot|SkypeUriPreview|line-poker|Iframely|Embedly|redditbot|vkShare|Yeti|Pinterestbot|MattermostBot|Mastodon|Bluesky|Cardyb/i;
+
+// Line breaks and other white space become one space, remaining control characters are dropped, and a long title is cut
+// to SHARE_TITLE_MAX characters (by code point) with "…". Empty after cleaning = no title (the shared card).
+export function cleanShareTitle(raw) {
+  const flat = String(raw).replace(/\s+/g, ' ').replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029\u200b-\u200f\u202a-\u202e\u2066-\u2069\ufeff]/g, '').trim();
+  if (!flat) return null;
+  const chars = Array.from(flat);
+  return chars.length > SHARE_TITLE_MAX ? chars.slice(0, SHARE_TITLE_MAX - 1).join('').trimEnd() + '…' : flat;
+}
 
 function shareTokenOf(url) {
   const values = url.searchParams.getAll('t');
@@ -332,9 +401,10 @@ function escapeHtml(text) {
   return text.replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch]);
 }
 
-// Resolves to the page title or null; never rejects and never waits longer than SHARE_TITLE_TIMEOUT_MS.
-// ask is {token} or {slug}; head:true asks for the title only (an HTML page can be 5MB).
-function shareTitle(ask, timeoutMs = SHARE_TITLE_TIMEOUT_MS) {
+// Resolves to {title, description?, image?} or null; never rejects and never waits longer than SHARE_TITLE_TIMEOUT_MS.
+// ask is {token} or {slug}; preview:true asks for the title, the first sentence(s) as plain text and whether a first photo
+// exists (an HTML page can be 5MB, a note can hold many photos: neither is sent).
+function shareInfo(ask, timeoutMs = SHARE_TITLE_TIMEOUT_MS) {
   const controller = new AbortController();
   let timer;
   const timeout = new Promise(resolve => {
@@ -344,7 +414,7 @@ function shareTitle(ask, timeoutMs = SHARE_TITLE_TIMEOUT_MS) {
     const response = await fetch(new Request(SHARE_READ_URL, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ ...ask, head: true }),
+      body: JSON.stringify({ ...ask, preview: true }),
       redirect: 'manual',
       signal: controller.signal
     }));
@@ -353,25 +423,100 @@ function shareTitle(ask, timeoutMs = SHARE_TITLE_TIMEOUT_MS) {
     const text = await response.text();
     if (text.length > SHARE_READ_MAX_CHARS) return null;
     const data = JSON.parse(text);
-    const title = data && data.ok === true && data.page && typeof data.page.title === 'string' ? data.page.title.trim() : '';
-    return title && title.length <= SHARE_TITLE_MAX && !/[\u0000-\u001f\u007f]/.test(title) ? title : null;
+    if (!data || data.ok !== true || !data.page || typeof data.page.title !== 'string') return null;
+    const title = cleanShareTitle(data.page.title);
+    if (!title) return null;
+    return {
+      title,
+      description: typeof data.page.description === 'string' ? cleanShareDescription(data.page.description) : null,
+      image: data.page.image === true
+    };
   })().catch(() => null);
   return Promise.race([lookup, timeout]).finally(() => clearTimeout(timer));
 }
 
-export function withShareTitle(html, title) {
-  const safe = escapeHtml(title);
+// Same cleaning as the title, with the description's own length limit (about 120 characters, "…" when cut).
+export function cleanShareDescription(raw) {
+  const flat = String(raw).replace(/\s+/g, ' ').replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029\u200b-\u200f\u202a-\u202e\u2066-\u2069\ufeff]/g, '').trim();
+  if (!flat) return null;
+  const chars = Array.from(flat);
+  return chars.length > SHARE_DESC_MAX ? chars.slice(0, SHARE_DESC_MAX - 1).join('').trimEnd() + '…' : flat;
+}
+
+// info = {title, description?, image?}; ask = {token}|{slug} decides the (token-checked) picture address.
+export function withSharePreview(html, info, ask) {
+  const safe = escapeHtml(info.title);
   // Replacement functions, so "$&" and similar in a title stay literal.
-  return html
+  let out = html
     .replace(/<meta property="og:title" content="[^"]*">/, () => `<meta property="og:title" content="${safe}">`)
     .replace(/<meta name="twitter:title" content="[^"]*">/, () => `<meta name="twitter:title" content="${safe}">`)
     .replace(/<title>[^<]*<\/title>/, () => `<title>${safe} · 공유 페이지</title>`)
     // The shared og:url would let a preview service merge every link into one card.
     .replace(/<meta property="og:url" content="[^"]*">\n?/, '');
+  const extra = [];
+  if (info.description) {
+    const d = escapeHtml(info.description);
+    extra.push(`<meta name="description" content="${d}">`, `<meta property="og:description" content="${d}">`, `<meta name="twitter:description" content="${d}">`);
+  }
+  if (info.image) {
+    const query = ask.token ? `t=${ask.token}` : `s=${ask.slug}`;
+    const src = escapeHtml(`https://work.bokdoong.com${SHARE_IMAGE_PATH}?${query}`);
+    // The shared icon (512px) and its size are replaced; the real size is unknown, so none is claimed.
+    out = out
+      .replace(/<meta property="og:image" content="[^"]*">/, () => `<meta property="og:image" content="${src}">`)
+      .replace(/<meta property="og:image:width" content="[^"]*">\n?/, '')
+      .replace(/<meta property="og:image:height" content="[^"]*">\n?/, '')
+      .replace(/<meta name="twitter:card" content="[^"]*">/, () => '<meta name="twitter:card" content="summary_large_image">');
+    extra.push(`<meta name="twitter:image" content="${src}">`, `<meta property="og:image:alt" content="${safe}">`);
+  }
+  return extra.length ? out.replace('</head>', () => extra.join('\n') + '\n</head>') : out;
+}
+
+// The one photo for the card: the Worker asks share-page-read (image:true, POST body) and relays the bytes. Nothing else:
+// no storage address, no file id. Resolves to {bytes, type} or null (any problem, slow lookup, too big, not a picture).
+async function shareImage(ask, timeoutMs = SHARE_IMAGE_TIMEOUT_MS) {
+  const controller = new AbortController();
+  let timer;
+  const timeout = new Promise(resolve => {
+    timer = setTimeout(() => { controller.abort(); resolve(null); }, timeoutMs);
+  });
+  const lookup = (async () => {
+    const response = await fetch(new Request(SHARE_READ_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ...ask, image: true }),
+      redirect: 'manual',
+      signal: controller.signal
+    }));
+    if (response.status !== 200) return null;
+    const type = (response.headers.get('Content-Type') || '').split(';')[0].trim().toLowerCase();
+    if (!['image/jpeg', 'image/png', 'image/webp'].includes(type)) return null;
+    if (Number(response.headers.get('Content-Length')) > SHARE_IMAGE_MAX_BYTES) return null;
+    const bytes = await response.arrayBuffer();
+    return bytes.byteLength > 0 && bytes.byteLength <= SHARE_IMAGE_MAX_BYTES ? { bytes, type } : null;
+  })().catch(() => null);
+  return Promise.race([lookup, timeout]).finally(() => clearTimeout(timer));
+}
+
+const SHARE_IMAGE_NOT_FOUND = () => new Response('Not found', { status: 404, headers: {
+  'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex, nofollow, noarchive', 'Referrer-Policy': 'no-referrer', 'X-Content-Type-Options': 'nosniff' } });
+
+// work.bokdoong.com/work/share/preview-image?t=…|?s=… : the card's photo. Without a well-formed link value nothing is
+// looked up; with an unknown/off/expired/draft link or a page without a photo the answer is the same 404.
+async function sharePreviewImage(request, incoming) {
+  if (request.method !== 'GET' && request.method !== 'HEAD') return SHARE_IMAGE_NOT_FOUND();
+  const ask = shareAskOf(incoming);
+  if (!ask) return SHARE_IMAGE_NOT_FOUND();
+  const image = await shareImage(ask);
+  if (!image) return SHARE_IMAGE_NOT_FOUND();
+  return new Response(request.method === 'HEAD' ? null : image.bytes, { status: 200, headers: {
+    'Content-Type': image.type, 'Content-Length': String(image.bytes.byteLength),
+    'Cache-Control': 'public, max-age=300', 'X-Robots-Tag': 'noindex, nofollow, noarchive',
+    'Referrer-Policy': 'no-referrer', 'X-Content-Type-Options': 'nosniff' } });
 }
 
 async function sharePreview(upstreamRequest, ask) {
-  const [upstream, title] = await Promise.all([fetch(upstreamRequest), shareTitle(ask)]);
+  const [upstream, info] = await Promise.all([fetch(upstreamRequest), shareInfo(ask)]);
   const headers = new Headers(upstream.headers);
   headers.set('Cache-Control', 'no-store');
   headers.set('X-Robots-Tag', 'noindex, nofollow, noarchive');
@@ -381,7 +526,7 @@ async function sharePreview(upstreamRequest, ask) {
   }
   const html = await upstream.text();
   for (const name of ['Content-Length', 'Content-Encoding', 'ETag', 'Last-Modified']) headers.delete(name);
-  return new Response(title ? withShareTitle(html, title) : html, { status: 200, headers });
+  return new Response(info ? withSharePreview(html, info, ask) : html, { status: 200, headers });
 }
 
 export function resetManifestMemo() {
@@ -417,6 +562,8 @@ export default {
       return new Response(null, { status: 302, headers: {
         Location: movedTarget(incoming, { keepHandoff: true }), 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer' } });
     }
+    const blog = blogRoute(host, incoming.pathname);
+    if (blog && !(incoming.pathname === '/' && incoming.search)) return blogResponse(request, blog, incoming);
     if (movedNotice(host, incoming.pathname)) return movedNoticeResponse(incoming, host, request.method);
     if (movesToWeb2(host, incoming.pathname)) return web2Redirect(incoming, host);
     if (incoming.pathname === '/' && SERVICES[host]) {
@@ -439,6 +586,7 @@ export default {
         Location: `https://work.bokdoong.com${SHARE_PAGE}?s=${slug}`,
         'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer', 'X-Robots-Tag': 'noindex, nofollow, noarchive' } });
     }
+    if (host === 'work.bokdoong.com' && incoming.pathname === SHARE_IMAGE_PATH) return sharePreviewImage(request, incoming);
     const sharePage = host === 'work.bokdoong.com' && incoming.pathname === SHARE_PAGE;
     if (host === 'work.bokdoong.com' && incoming.pathname === '/work/share' && (incoming.searchParams.has('t') || incoming.searchParams.has('s'))) {
       // GitHub Pages would add the slash but drop the link value (it is never sent there).
