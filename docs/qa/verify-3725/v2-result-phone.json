@@ -1,0 +1,151 @@
+{
+ "tag": "phone",
+ "checks": {
+  "menu_has_pos_and_whole": true,
+  "done_border": {
+   "ok": true,
+   "bw": "0px",
+   "bs": "none",
+   "bc": "rgb(42, 42, 35)",
+   "bg": "rgb(255, 254, 250)",
+   "h": "28px",
+   "fs": "12px"
+  },
+  "done_on_photo_top_corner": {
+   "ok": true,
+   "done": {
+    "x": 186.90625,
+    "y": 284.09375,
+    "width": 38.09375,
+    "height": 28
+   },
+   "photo": {
+    "x": 31,
+    "y": 278.09375,
+    "width": 200,
+    "height": 150
+   }
+  },
+  "done_vs_add_caption": {
+   "ok": true,
+   "addOp": "0",
+   "addB": {
+    "x": 92.7109375,
+    "y": 394.09375,
+    "width": 76.578125,
+    "height": 28
+   }
+  },
+  "done_no_overlap_other_handles": {
+   "ok": true,
+   ".ed-photo-handle": {
+    "bb": {
+     "x": 201,
+     "y": 398.09375,
+     "width": 28,
+     "height": 28
+    },
+    "overlap": false
+   },
+   ".ed-grip": {
+    "bb": {
+     "x": 35,
+     "y": 278.59375,
+     "width": 22,
+     "height": 24
+    },
+    "overlap": false
+   },
+   ".ed-bar": {
+    "bb": {
+     "x": 13,
+     "y": 138.59375,
+     "width": 386,
+     "height": 89
+    },
+    "overlap": false
+   },
+   "photo1_overlap": false
+  },
+  "drag_down_shows_top": {
+   "ok": true,
+   "p0": "50% 50%|cover",
+   "p1": "50% 23%|cover"
+  },
+  "drag_up_shows_bottom": {
+   "ok": true,
+   "p2": "50% 70%|cover"
+  },
+  "other_photo_untouched": {
+   "ok": true,
+   "p1o": "50% 50%|cover"
+  },
+  "done_ends": true,
+  "whole_on": {
+   "ok": true,
+   "before": [
+    200,
+    150
+   ],
+   "after": [
+    100.046875,
+    150
+   ],
+   "fit": "50% 70%|contain",
+   "ratio": 0.6669791666666667
+  },
+  "whole_menu_checked": {
+   "ok": true,
+   "chk": "true"
+  },
+  "whole_off": {
+   "ok": true,
+   "off": [
+    200,
+    150
+   ]
+  },
+  "undo_whole_off_back_on": {
+   "ok": true,
+   "un": [
+    100.046875,
+    150
+   ]
+  },
+  "saved_attrs": {
+   "ok": true,
+   "attrs": [
+    {
+     "posy": 70,
+     "whole": 667
+    },
+    {}
+   ]
+  },
+  "read_after_reload_whole": {
+   "ok": true,
+   "readInfo": {
+    "fit": "contain",
+    "w": 100.046875,
+    "h": 150,
+    "cls": "ed-photo ed-center ed-photo-sized ed-whole img-slot"
+   }
+  },
+  "edit_after_reload_whole": {
+   "ok": true,
+   "ed1": [
+    100.046875,
+    150
+   ],
+   "ef": "50% 70%|contain"
+  },
+  "pos_kept_after_reload": {
+   "ok": true,
+   "ep": "50% 100%|cover"
+  },
+  "console_errors": {
+   "ok": true,
+   "errors": []
+  }
+ }
+}
