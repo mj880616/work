@@ -35,6 +35,14 @@ function withWidth(fig, attrs) {
   if (attrs && typeof attrs.width === 'number' && attrs.width > 0) { fig.classList.add('ed-photo-sized'); fig.style.width = attrs.width + 'px'; }
   return fig;
 }
+// 사진 보이는 부분·전체 보이기(이슈 3703): 값은 cleanDoc이 이미 정수·범위로 걸렀다. 모양은 CSS(ed-doc.css)가 변수 3개와 .ed-whole로 그린다(편집기 ed-editor.js photoView와 같은 이름).
+function withPhotoLook(fig, attrs) {
+  if (!attrs) return fig;
+  if (typeof attrs.posx === 'number') fig.style.setProperty('--ed-pos-x', attrs.posx + '%');
+  if (typeof attrs.posy === 'number') fig.style.setProperty('--ed-pos-y', attrs.posy + '%');
+  if (typeof attrs.whole === 'number' && attrs.whole > 0) { fig.classList.add('ed-whole'); fig.style.setProperty('--ed-ar', String(attrs.whole / 1000)); if (typeof attrs.width === 'number' && attrs.width > 0) fig.style.setProperty('--ed-h', (attrs.width * 0.75) + 'px'); }
+  return fig;
+}
 // The address handed in for one photo src, only when it is an https address.
 function photoAddress(src) {
   var id = pagePhotoId(src);
@@ -122,7 +130,7 @@ function block(n) {
     case 'image': {
       var address = photoAddress(a.src);
       if (address) {
-        var pic = withWidth(withPhotoAlign(make('figure', 'ed-photo'), a), a);
+        var pic = withPhotoLook(withWidth(withPhotoAlign(make('figure', 'ed-photo'), a), a), a);
         var img = make('img', 'ed-photo-img');
         img.alt = a.alt || '';
         img.setAttribute('loading', 'lazy');
@@ -133,7 +141,7 @@ function block(n) {
         if (a.alt) pic.appendChild(make('figcaption', 'ed-photo-cap', a.alt));
         return pic;
       }
-      var fig = withWidth(withPhotoAlign(make('figure', 'ed-photo is-place'), a), a);
+      var fig = withPhotoLook(withWidth(withPhotoAlign(make('figure', 'ed-photo is-place'), a), a), a);
       // ED③ 노트: a note photo (drive:<file id>) is drawn as a place here; the owner-only note screen fills it from the note's own
       // attachments (basket-notes.js). The id is not an address, and Web1 never has such photos.
       if (typeof a.src === 'string' && a.src.indexOf('drive:') === 0) fig.setAttribute('data-ed-drive', a.src.slice(6));
