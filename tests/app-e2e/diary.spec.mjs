@@ -254,10 +254,12 @@ test('쓰기 — 사진만: 그날 행을 먼저 만들고(하루 기록·AI 끔
  await expect(page.locator('#diaryRoot [data-diary-status]')).toHaveText('하루 기록을 저장했어요.');
  const post=f.writes.find(w=>w.method==='POST');
  expect(post.body).toMatchObject({workspace_id:'w',kind:'diary',journal_day:'2026-10-06',ai_export_allowed:false});
- expect(f.uploads).toHaveLength(2);
+ // 저장 칸은 바로 닫히고 사진은 뒤에서 한 장씩 올라간다(B-11) — '저장했어요' 글이 뜬 순간엔 둘째 사진이 아직 올라가는 중일 수 있어, 다 올라간 상태가 될 때까지 기다린다(조건 기다림, 고정 시간 아님).
+ await expect.poll(()=>f.uploads.length).toBe(2);
  for(const u of f.uploads){expect(u.note_id).toBe(post.body.id??'d-new-1');expect(u.type).toBe('image/jpeg');expect(u.name).toMatch(/^IMG_\d\.jpg$/);expect(u.size).toEqual({width:2048,height:1024});expect(u.raw_text).toBe(false);}
  // 사진이 붙은 뒤 자리 지킴 글(공백 하나)은 지운다.
- const row=f.rows.find(r=>r.journal_day==='2026-10-06');expect(row.raw_text).toBe('');expect(row.attachments).toHaveLength(2);
+ await expect.poll(()=>f.rows.find(r=>r.journal_day==='2026-10-06')?.attachments?.length).toBe(2); // 올라간 사진이 행에 붙을 때까지
+ const row=f.rows.find(r=>r.journal_day==='2026-10-06');expect(row.raw_text).toBe('');
  await expect(cell(page,'2026-10-06').locator('img')).toBeVisible();
  await expectDiaryDay(page,'10월 6일 화요일');
  await expect(page.locator('#diaryRoot [data-diary-detail] .diary-grid-item')).toHaveCount(2);

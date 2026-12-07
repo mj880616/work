@@ -232,6 +232,66 @@ export function mountBlocks({pm, view, schema, root, box, bar = root, handles = 
     line.style.top = `${Math.round(r.top - host.top)}px`; line.style.height = `${Math.round(r.height)}px`;
     line.style.left = `${Math.round((j.side < 0 ? r.left - 3 : r.right + 1) - host.left)}px`; line.style.width = '';
   };
+  // 놓을 자리 표시의 상태 소유자·최종 그리기는 이 함수 하나다(요청 3699): 끄는 길이 손잡이·꾹 눌러 끌기(dragBlock)든 사진을 직접 끄는 브라우저 끌기
+  // (nativePhoto)든 같은 계산(joinAt·gapAtY)으로 같은 막대(line)·붙은 모양(preview)을 그리고, 놓을 때는 이 표시가 담은 값(dataset)을 그대로 쓴다 —
+  // 그래서 보이는 자리와 놓은 결과가 같다.
+  const aimAt = (x, y, photo) => {
+    const j = photo ? joinAt(x, y, photo) : null;
+    delete line.dataset.edJoin;
+    if (j) {
+      line.dataset.edTo = '-1';
+      if (j.full) { line.hidden = true; hidePreview(); line.dataset.edFull = '1'; return; }
+      delete line.dataset.edFull; line.dataset.edJoin = `${j.pos}:${j.side}:${j.vert}`; showJoinLine(j); showJoinPreview(j, photo); return;
+    }
+    delete line.dataset.edFull; hidePreview();
+    const {to, list} = gapAtY(y); line.dataset.edTo = String(to); showLine(to, list);
+  };
+  // 표시가 담은 놓을 자리를 꺼내(꺼낸 값은 지운다) 한 번의 옮기기로 적는다. photo = 끄는 사진({pos}) 또는 null, from = 끄는 블록의 맨 위 번호.
+  const takeAimed = () => { const a = {to: +(line.dataset.edTo ?? -1), join: line.dataset.edJoin, full: line.dataset.edFull}; delete line.dataset.edJoin; delete line.dataset.edFull; return a; };
+  const applyAimed = (a, photo, from) => {
+    if (photo && a.join) { const [pos, side, vert] = a.join.split(':').map(Number); photoMove.move(photo.pos, {join: {pos, side, vert}}); }
+    else if (photo && a.full) photoMove.move(photo.pos, {full: true});
+    else if (photo && a.to >= 0) { if (!photoMove.move(photo.pos, {gap: a.to})) moveBlock(from, a.to); }
+    else if (a.to >= 0) moveBlock(from, a.to);
+  };
+  const clearAim = () => { line.hidden = true; line.classList.remove('ed-drop-line-v'); hidePreview(); delete line.dataset.edJoin; delete line.dataset.edFull; };
+  // 사진을 직접 끌 때(사진 자체가 draggable — 브라우저 끌기): 끄는 동안 같은 표시(aimAt), 놓으면 표시가 가리킨 자리로(applyAimed). Esc는 이번 끌기를 취소한다(D4).
+  let nativeCancelled = false, nativeShown = false;
+  const nativePhoto = () => {
+    // 끌려 오는 것(PM이 끌기 시작 때 적어 둔 view.dragging.node — 사진을 먼저 누르지 않고 바로 끌어도 있다)이 사진 하나일 때만.
+    const sel = view.dragging?.node || view.state.selection;
+    if (!photoMove || !view.dragging || !(sel instanceof pm.NodeSelection) || sel.node.type !== N.image) return null;
+    const fig = view.nodeDOM(sel.from);
+    return fig && fig.nodeType === 1 ? photoSourceAt(fig) : null;
+  };
+  const nativeEnd = () => { if (nativeShown) { nativeShown = false; clearAim(); } };
+  const onNativeOver = e => {
+    const photo = nativeCancelled ? null : nativePhoto();
+    if (!photo) { nativeEnd(); return; }
+    nativeShown = true; aimAt(e.clientX, e.clientY, photo);
+  };
+  const onNativeLeave = e => { if (!e.relatedTarget || !view.dom.contains(e.relatedTarget)) nativeEnd(); };
+  const onNativeKey = e => { if (e.key === 'Escape' && (nativeShown || view.dragging)) { nativeCancelled = true; nativeEnd(); } };
+  const onNativeStart = () => { nativeCancelled = false; };
+  const onNativeDrop = () => nativeEnd(); // 놓기: 표시는 걷고, 취소 여부는 편집기의 drop 처리가 아직 읽어야 하므로 끌기가 끝난 뒤(dragend)에 푼다
+  const onNativeDone = () => { nativeEnd(); nativeCancelled = false; };
+  view.dom.addEventListener('dragstart', onNativeStart, true);
+  view.dom.addEventListener('dragover', onNativeOver);
+  view.dom.addEventListener('dragleave', onNativeLeave);
+  document.addEventListener('dragend', onNativeDone, true);
+  document.addEventListener('drop', onNativeDrop, true);
+  document.addEventListener('keydown', onNativeKey, true);
+  // 편집기의 drop 처리가 부른다: 끄던 사진을 (x, y)에 놓았다. 맞는 끌기면 표시가 가리킨 자리로 옮기고 true(취소된 끌기도 true: 아무것도 안 바꾼다), 아니면 false.
+  const dropNativePhoto = (x, y) => {
+    const photo = nativePhoto();
+    if (!photo) return false;
+    if (nativeCancelled) { nativeEnd(); return true; }
+    aimAt(x, y, photo);
+    const a = takeAimed(); nativeShown = false; clearAim();
+    applyAimed(a, photo, view.state.doc.resolve(photo.pos).index(0));
+    view.focus(); refresh();
+    return true;
+  };
   function moveBlock(from, to) {
     const doc = view.state.doc, at = movedIndex(from, to);
     if (at < 0 || from < 0 || from >= doc.childCount) return false;
@@ -252,17 +312,7 @@ export function mountBlocks({pm, view, schema, root, box, bar = root, handles = 
   function dragBlock(from, block, x, y, photo = null) {
     let lastX = x, lastY = y, ghost = null, done = false;
     const gdom = photo ? photo.dom : block;
-    const aim = () => {
-      const j = photo ? joinAt(lastX, lastY, photo) : null;
-      delete line.dataset.edJoin;
-      if (j) {
-        line.dataset.edTo = '-1';
-        if (j.full) { line.hidden = true; hidePreview(); line.dataset.edFull = '1'; return; }
-        delete line.dataset.edFull; line.dataset.edJoin = `${j.pos}:${j.side}:${j.vert}`; showJoinLine(j); showJoinPreview(j, photo); return;
-      }
-      delete line.dataset.edFull; hidePreview();
-      const {to, list} = gapAtY(lastY); line.dataset.edTo = String(to); showLine(to, list);
-    };
+    const aim = () => aimAt(lastX, lastY, photo);
     const edge = createEdgeScroll({onScroll: () => { if (dragging) aim(); }});
     const shift = y - gdom.getBoundingClientRect().top, shiftX = x - gdom.getBoundingClientRect().left;
     // 사진은 손가락·마우스를 가로로도 따라온다(옆에 붙이려면 옆으로 끌어야 하므로). 글 블록은 세로로만.
@@ -283,12 +333,9 @@ export function mountBlocks({pm, view, schema, root, box, bar = root, handles = 
       move(mx, my) { if (done) return; lastX = mx; lastY = my; follow(); aim(); edge.update(lastX, lastY); },
       drop() {
         if (done) return;
-        const to = +(line.dataset.edTo ?? -1), join = line.dataset.edJoin, full = line.dataset.edFull;
-        finish(); delete line.dataset.edJoin; delete line.dataset.edFull;
-        if (photo && join) { const [pos, side, vert] = join.split(':').map(Number); photoMove.move(photo.pos, {join: {pos, side, vert}}); }
-        else if (photo && full) photoMove.move(photo.pos, {full: true});
-        else if (photo && to >= 0) { if (!photoMove.move(photo.pos, {gap: to})) moveBlock(from, to); }
-        else if (to >= 0) moveBlock(from, to);
+        const aimed = takeAimed();
+        finish();
+        applyAimed(aimed, photo, from);
         view.focus(); refresh();
       },
       cancel() { if (done) return; ctl.cancelled = true; finish(); view.focus(); refresh(); },
@@ -784,7 +831,7 @@ export function mountBlocks({pm, view, schema, root, box, bar = root, handles = 
     update, handleKey, setOn, isOn: () => on, isPhone: phone, toggleMenuAt, menuOpenFor: el => !menu.hidden && opener === el,
     isOpen: () => !menu.hidden || !slashBox.hidden,
     close: () => { const a = closeMenu(); const b = closeSlash(true); return a || b; },
-    moveBlock, blockCmd,
-    destroy() { gone = true; stopHold(); media?.removeEventListener?.('change', syncPhone); document.removeEventListener('pointerdown', outside, true); window.removeEventListener('scroll', onScroll, true); view.dom.removeEventListener('keydown', composeKey, true); menu.remove(); slashBox.remove(); grip.remove(); line.remove(); lift.remove(); },
+    moveBlock, blockCmd, dropNativePhoto,
+    destroy() { gone = true; stopHold(); media?.removeEventListener?.('change', syncPhone); document.removeEventListener('pointerdown', outside, true); window.removeEventListener('scroll', onScroll, true); view.dom.removeEventListener('dragstart', onNativeStart, true); view.dom.removeEventListener('dragover', onNativeOver); view.dom.removeEventListener('dragleave', onNativeLeave); document.removeEventListener('dragend', onNativeDone, true); document.removeEventListener('drop', onNativeDrop, true); document.removeEventListener('keydown', onNativeKey, true); view.dom.removeEventListener('keydown', composeKey, true); menu.remove(); slashBox.remove(); grip.remove(); line.remove(); lift.remove(); },
   };
 }
