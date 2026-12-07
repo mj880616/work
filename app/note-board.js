@@ -758,8 +758,10 @@ export function mountNoteBoard(box, {esc, cardText, onMenu = () => {}, onCardLab
     if (tg.card) {
       // 카드 꾸미기는 노트 자리 정보에 저장(서버 글 상자 칸과 상관없음). 잠긴 카드는 꾸미기·수정 없이 빼기·메뉴만, 사진 카드는 글 꾸미기 없음.
       const look = !tg.locked && !tg.photo;
-      bar.querySelectorAll('[data-nb-bar-open="tone"],[data-nb-bar-open="stroke"],[data-nb-bar-open="ink"],[data-nb-bar-open="shape"],[data-nb-font]').forEach(b => { b.hidden = !look; });
-      if (!look && barOpen && barOpen !== 'more') barOpen = null;
+      // S87-09b: 카드(노트·파일·사진)는 채우기 색·테두리(색·두께·점선)·모양이 화면에 그려지지 않으므로 그 단추는 막대에서 뺀다(저장된 값은 지우지 않는다). 글 굵게·글자 크기는 실제로 적용된다.
+      bar.querySelectorAll('[data-nb-bar-open="ink"],[data-nb-font]').forEach(b => { b.hidden = !look; });
+      bar.querySelectorAll('[data-nb-bar-open="tone"],[data-nb-bar-open="stroke"],[data-nb-bar-open="shape"]').forEach(b => { b.hidden = true; });
+      if ((!look || ['tone', 'stroke', 'shape'].includes(barOpen)) && barOpen && barOpen !== 'more') barOpen = null;
       bar.querySelectorAll('[data-nb-bar-child],[data-nb-bar-sibling]').forEach(b => { b.hidden = tg.locked || !map || !canGrow(t); });
       bar.querySelector('[data-nb-bar-edit]').hidden = tg.locked || !onCardLabel;
       bar.querySelector('[data-nb-bar-open="more"]').hidden = true;
@@ -1856,7 +1858,7 @@ export function mountNoteBoard(box, {esc, cardText, onMenu = () => {}, onCardLab
   // BOARD-파일바로: 파일 칸(사진 아닌 파일 하나뿐인 노트)도 사진 칸과 같은 누르기 — 한 번 = 고르기, PC 두 번 누름·폰 고른 칸 한 번 더·Enter = 보드 위 미리보기(onFileView).
   // S87-09 [열기 규칙 한 곳]: 노트·사진·파일 카드 모두 — 한 번 누름(마우스 클릭·손가락 한 번) = 고르기만, PC 두 번 누름(dblclick)·폰 빠른 두 번 터치
   // (같은 카드를 DOUBLE_TAP_MS 안에 다시, 느린 두 번째 터치는 열기가 아님)·키보드 Enter(초점 있는 카드) = 열기.
-  // 고르기 중(pickActive)·잠긴 카드는 지금 그대로(바깥 click이 맡는다). 보드 읽기·공유(편집 불가)도 같은 코드라 같은 규칙.
+  // 고르기 중(pickActive)·잠긴 카드는 지금 그대로(바깥 click이 맡는다).
   const openableCard = t => { const c = t?.closest?.('[data-nb-card]'); return c && !c.hasAttribute('data-nb-locked') ? c : null; };
   let openingNote = false, cardTap = null;
   function openCard(card) {

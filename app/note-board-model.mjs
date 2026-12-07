@@ -12,7 +12,7 @@
 // - 칸 기본 크기는 모두 같다(CARD_W×CARD_H). 색은 폴더마다 다른 연한 색(tone 0~7, 노랑 없음 — 색 값은 basket.css), 폴더 없음은 'none'.
 import { clampCoord, okCoord, COORD_LIMIT } from './note-board-coord.mjs';
 import { cardLook } from './note-board-decor-model.mjs';
-export const CARD_W = 210, CARD_H = 40, DOUBLE_TAP_MS = 350, GAP = 22, SLOT_W = CARD_W + GAP, SLOT_H = CARD_H + GAP, PAD = 24;
+export const CARD_W = 210, CARD_H = 40, DOUBLE_TAP_MS = 450, GAP = 22, SLOT_W = CARD_W + GAP, SLOT_H = CARD_H + GAP, PAD = 24;
 export const BOARD_MAX = 20000, Z_MAX = 1e9, TILT_MAX = 6; // S71-52: BOARD_MAX는 자리 없는 새 노트를 처음 늘어놓는 범위만(판 끝이 아님 — 판 범위는 note-board-coord.mjs)
 export const MIN_W = 1200, MIN_H = 900, ROOM = 360; // 보드는 화면보다 넓게: 놓인 칸 바깥으로 ROOM만큼 더 둔다
 export const TONES = 8;
