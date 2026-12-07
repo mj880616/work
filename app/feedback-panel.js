@@ -2,6 +2,7 @@ import {waitHtml, failHtml} from './wait-state.js';
 import {notify} from './small-notice.js';
 import {openBottomSheet, sheetWide} from './bottom-sheet.js';
 import {loadNotes, addNote, setNoteActive, deleteNote} from './feedback-data.js';
+import {fitAll} from './auto-grow.js'; // UI-줄입력늘어나기: 여러 줄 입력칸은 모두 공용 늘어나는 칸
 import {TEXT, NOTE_MAX, UNDO_MS, noteBody, noteTree, activeCount, shortDate} from './feedback-panel-model.mjs';
 // 공용 의견 칸(설계 docs/design/reading-recommend.md 11절, 승인 시안 docs/design/mockups/reading-recommend.html 4·5·6번): 이 파일이 그리기 주인 하나.
 //   createFeedbackPanel({place, button, aside}) — button = 머리 줄 '의견 n' 단추, aside = PC 옆 칸 자리(폰은 아래 판을 쓴다).
@@ -27,7 +28,7 @@ export function createFeedbackPanel({place, button, aside}) {
     const reply = r => `<div class="fb-reply${r.active ? '' : ' is-off'}" data-fb-note="${esc(r.id)}"><p class="fb-text">${esc(r.body)}</p>${menu(r, false)}`
       + `<p class="fb-meta">${esc(shortDate(r.at))}${r.active ? '' : ` · ${TEXT.offTag}`}</p></div>`;
     const form = replyTo === n.id ? `<form class="fb-form fb-reply-form" data-fb-form="reply"><label class="a11y-only" for="fbReply">${TEXT.replyPlaceholder}</label>`
-      + `<textarea id="fbReply" class="fb-input" rows="2" maxlength="${NOTE_MAX}" placeholder="${TEXT.replyPlaceholder}" data-fb-input="reply">${esc(replyDraft)}</textarea>`
+      + `<textarea id="fbReply" class="fb-input" rows="2" maxlength="${NOTE_MAX}" placeholder="${TEXT.replyPlaceholder}" data-fb-input="reply" data-autogrow="5">${esc(replyDraft)}</textarea>`
       + `<button type="submit" class="fb-send">${TEXT.send}</button></form>` : '';
     return `<div class="fb-note${on ? '' : ' is-off'}" data-fb-note="${esc(n.id)}"><p class="fb-text">${esc(n.body)}</p>${menu(n, true)}`
       + `<p class="fb-meta">${esc(shortDate(n.at))}${on ? '' : ` · ${TEXT.offTag}`}</p>`
@@ -44,7 +45,7 @@ export function createFeedbackPanel({place, button, aside}) {
       list = tree.length ? tree.map(noteHtml).join('') : `<p class="fb-empty" data-fb-empty>${TEXT.empty}</p>`;
     }
     const form = `<form class="fb-form" data-fb-form="new"><label class="a11y-only" for="fbNew${inSheet ? 'S' : 'A'}">${TEXT.head}</label>`
-      + `<textarea id="fbNew${inSheet ? 'S' : 'A'}" class="fb-input" rows="2" maxlength="${NOTE_MAX}" placeholder="${TEXT.placeholder}" data-fb-input="new">${esc(draft)}</textarea>`
+      + `<textarea id="fbNew${inSheet ? 'S' : 'A'}" class="fb-input" rows="2" maxlength="${NOTE_MAX}" placeholder="${TEXT.placeholder}" data-fb-input="new" data-autogrow="5">${esc(draft)}</textarea>`
       + `<button type="submit" class="fb-send"${busy ? ' disabled' : ''}>${TEXT.send}</button></form>`;
     return `${head}<div class="fb-list" data-fb-list>${list}</div>${loaded ? form : ''}`;
   }
@@ -61,6 +62,7 @@ export function createFeedbackPanel({place, button, aside}) {
       const keep = host.querySelector('[data-fb-list]')?.scrollTop || 0, hadFocus = host.contains(document.activeElement) ? document.activeElement?.dataset?.fbInput : '';
       host.innerHTML = bodyHtml({inSheet});
       const list = host.querySelector('[data-fb-list]'); if (list) list.scrollTop = keep;
+      fitAll(host); // 되살린 글이 한 번에 맞는 높이로 보이게
       if (replyTo && hadFocus !== 'new') host.querySelector('[data-fb-input="reply"]')?.focus({preventScroll: true});
     }
   }
