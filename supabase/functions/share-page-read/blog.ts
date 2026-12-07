@@ -38,7 +38,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 export type BlogRequest =
   | { kind: "home" }
   | { kind: "board"; board: string; page: number }
-  | { kind: "post"; post: string };
+  | { kind: "post"; post: string; mode?: "preview" | "image" };
 
 // 받는 모양: {blog:"home"} · {blog:"board", board:"<key>", page?:정수} · {blog:"post", post:"<key>"}. 그 밖은 null(→ 같은 404).
 export function parseBlogRequest(o: Record<string, unknown>): BlogRequest | null {
@@ -67,7 +67,10 @@ export function seoulDate(value: string | null): string | null {
 
 const clip = (s: unknown, n: number) => typeof s === "string" ? [...s.trim()].slice(0, n).join("") : "";
 
-export type BlogResult = { status: 200; body: Record<string, unknown> } | { status: 404 };
+// preview: 링크 미리보기 전용 결과(핸들러 안에서만 쓰고 밖으로 나가지 않는다): 제목·글 블록(첫머리 글자용)·첫 사진의 저장 경로.
+export type BlogResult =
+  | { status: 200; body: Record<string, unknown>; preview?: { title: string; blocks: unknown[]; path: string | null } }
+  | { status: 404 };
 const NONE: BlogResult = { status: 404 };
 
 export async function readBlog(
@@ -124,6 +127,21 @@ export async function readBlog(
   if (!one) return NONE;
   const board = boardById.get(one.post.board_id)!;
   const blocks = one.page.blocks as unknown[];
+  if (req.mode) {
+    // BLOG 미리보기: 같은 '보이는 글' 검사를 거친 글만. 사진은 이 글 페이지 소속 기록의 첫 사진 한 장의 저장 경로만(주소 발급·글 사진 전체 서명 없음).
+    let path: string | null = null;
+    const ordered = reader.mediaForPage ? photos.ids(blocks) : [];
+    if (ordered.length) {
+      try {
+        const rows = await reader.mediaForPage!(one.page.id, ordered);
+        for (const id of ordered) {
+          const row = rows.find((r) => r.id === id && typeof r.storage_path === "string" && r.storage_path.length > 0);
+          if (row) { path = row.storage_path; break; }
+        }
+      } catch { photos.log("blog_media_unavailable"); }
+    }
+    return { status: 200, body: { ok: true }, preview: { title: clip(one.page.title, 200), blocks, path } };
+  }
   const media: Record<string, string> = {};
   const ids = reader.mediaForPage && reader.signMedia ? photos.ids(blocks) : [];
   if (ids.length) {
