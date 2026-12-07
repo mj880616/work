@@ -115,8 +115,9 @@
    내려오면 그 줄 밑에 깔려 눌리지 않았다(원인 — PC도 묶음 상자를 쓰게 되며 드러남). 펼침 상자가 열려 있는 동안만 띠를 저장 줄보다 한 칸 위(7)에 둔다(평소에는 그대로 2). */
 .ed-stick:has(.ed-pop:not([hidden])){z-index:7}
 .ed-stick{position:sticky;top:var(--kptu-stick-top,0px);z-index:2;background:var(--kptu-surface);border-top-left-radius:inherit;border-top-right-radius:inherit}
-.ed-bar{background:var(--kptu-surface);border-bottom:var(--ds-line-width,1px) solid var(--ds-line,var(--kptu-border));border-top-left-radius:inherit;border-top-right-radius:inherit}
-.ed-stick>.ed-bar:not(:first-child){border-top-left-radius:0;border-top-right-radius:0}
+.ed-bar{background:var(--kptu-surface);border-top:var(--ds-line-width,1px) solid var(--ds-line,var(--kptu-border));border-top-left-radius:inherit;border-top-right-radius:inherit}
+/* V88-UI2(시안 A): 편집 줄에는 위쪽 가는 선 하나만. 위에 제목 칸이 있으면 그 칸 아래 선이 그 역할을 하므로 줄 자신은 선을 더 긋지 않는다. */
+.ed-stick>.ed-bar:not(:first-child){border-top-width:0;border-top-left-radius:0;border-top-right-radius:0}
 /* 버튼 줄: 폰에서 넘치면 가로로 넘긴다(줄바꿈 없음). 버튼은 보이는 높이 28px, 누르는 범위 44px(UI-버튼기준). */
 .ed-tools,.ed-menu{display:flex;flex-wrap:nowrap;align-items:center;gap:4px;min-height:var(--kptu-touch-target,44px);padding:0 8px;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:thin;box-sizing:border-box}
 .ed-menu{border-top:var(--ds-line-width,1px) solid var(--ds-line,var(--kptu-border))}

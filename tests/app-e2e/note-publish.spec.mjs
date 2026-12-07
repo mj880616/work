@@ -230,14 +230,21 @@ for (const width of [390, 1280]) test(`노트 게시 → 링크 복사 → 받�
   await expect(page.locator(`#noteRows [data-note-row="${N1}"]`)).toBeVisible();
   await chip.click();
   await expect(page.locator('#noteRows [data-note-row]')).toHaveCount(3);
-  // 노트 머리 한 줄 '게시 중 · 링크 복사 · 게시 멈춤'.
+  // 노트 맨 위 막대 오른쪽 '● 게시 중' + 링크 복사·게시 멈춤 아이콘(V88-UI2: 별도 줄 없음).
   await page.evaluate(() => navigator.clipboard.writeText(''));
   await page.locator(`#noteRows [data-note-row="${N1}"]`).click();
   const line = page.locator('[data-note-pub-line]');
   await expect(line).toBeVisible();
-  await expect(line).toHaveText('게시 중·링크 복사·게시 멈춤');
-  const box = await line.boundingBox();
-  expect(box.height).toBeLessThanOrEqual(34); // 콤팩트 한 줄
+  await expect(line).toHaveText('●게시 중');
+  await expect(line.locator('[data-pub-line="copy"]')).toHaveAttribute('aria-label', '링크 복사');
+  await expect(line.locator('[data-pub-line="stop"]')).toHaveAttribute('aria-label', '게시 멈춤');
+  // 위 막대와 같은 줄(막대 안), 단추는 테두리 없는 아이콘 칸.
+  const head = page.locator('[data-note-detail] .basket-detail-head').first();
+  const hb = await head.boundingBox(), lb = await line.boundingBox();
+  expect(lb.y).toBeGreaterThanOrEqual(hb.y - 1);
+  expect(lb.y + lb.height).toBeLessThanOrEqual(hb.y + hb.height + 1);
+  expect(await line.locator('[data-pub-line="copy"]').evaluate(el => getComputedStyle(el).borderTopWidth)).toBe('0px');
+  await expect(page.locator('[data-note-read] .note-pub-line:not(.note-alarm-line)')).toHaveCount(0);
   await line.locator('[data-pub-line="copy"]').click();
   await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe(URL_OF(TOKEN));
   // 로그인 없는 받는 화면: 그 노트 제목·글만, 노트 편집기와 같은 모양(ed-doc), 사진은 자리 + 안내 한 줄, 로그인 머리 없음.
