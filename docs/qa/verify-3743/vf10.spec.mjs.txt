@@ -1,0 +1,84 @@
+import { test, expect } from '@playwright/test';
+import { openHome } from './helpers/home-entry.mjs';
+import fs from 'node:fs';
+const TAG = process.env.VF_TAG, OUT = process.env.VF_OUT, VPS = [['phone412', 412, 860, true], ['fold840', 840, 800, true], ['pc1280', 1280, 800, false]];
+const VIEWS = ['reading', 'files', 'basket', 'home', 'calendar'];
+const BARS = '.ds-seg,.add-list-head,.mobile-tabs,.topline,.app-topline,.menu-sub-tabs,.orgbiz-tabs,.schedule-switch,.basket-kind-switch,.app-nav';
+const results = [];
+function hits(page, label) {
+  return page.evaluate(([BARS, label]) => {
+    const vis = e => { const b = e.getBoundingClientRect(), cs = getComputedStyle(e); return b.width > 0 && b.height > 0 && cs.visibility !== 'hidden' && cs.display !== 'none' && cs.opacity !== '0'; };
+    const notices = [...document.querySelectorAll('#toast,#kptuNotice,.kptu-notice,.kptu-undo-notice')].filter(e => vis(e) && !e.hidden && (e.textContent || '').trim());
+    const out = []; const rects = notices.map(n => ({ id: n.id || n.className, r: n.getBoundingClientRect() }));
+    for (const n of notices) {
+      const nr = n.getBoundingClientRect();
+      for (const bar of document.querySelectorAll(BARS)) {
+        if (!vis(bar) || n.contains(bar) || bar.contains(n)) continue;
+        const b = bar.getBoundingClientRect(); const v = Math.min(b.bottom, nr.bottom) - Math.max(b.top, nr.top), h = Math.min(b.right, nr.right) - Math.max(b.left, nr.left);
+        if (v > 0.5 && h > 0.5) out.push(`${n.id || n.className.split(' ')[0]} x ${(bar.className || bar.tagName).toString().split(' ')[0]} (${Math.round(v)}px)`);
+      }
+    }
+    for (let i = 0; i < rects.length; i++) for (let j = i + 1; j < rects.length; j++) {
+      const a = rects[i].r, b = rects[j].r; const v = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top), h = Math.min(a.right, b.right) - Math.max(a.left, b.left);
+      if (v > 0.5 && h > 0.5) out.push(`notice-notice ${rects[i].id} x ${rects[j].id} (${Math.round(v)}px)`);
+    }
+    // 알림이 뷰포트 밖으로 나가는지
+    for (const x of rects) if (x.r.bottom > innerHeight || x.r.right > innerWidth + 1 || x.r.left < -1) out.push(`offscreen ${x.id}`);
+    return { n: notices.length, rects: rects.map(x => [x.id, Math.round(x.r.top), Math.round(x.r.bottom)]), out };
+  }, [BARS, label]);
+}
+// 탭 줄 단추가 알림에 가려 눌리지 않는지(가운데 점이 줄 안 요소를 가리키는지)
+function tabBlocked(page) {
+  return page.evaluate(() => {
+    const bad = []; for (const b of document.querySelectorAll('.ds-seg button, .ds-seg [role=tab], .ds-seg a')) {
+      const r = b.getBoundingClientRect(); if (!(r.width > 0 && r.height > 0) || getComputedStyle(b).visibility === 'hidden') continue;
+      const x = r.left + r.width / 2, y = r.top + r.height / 2; if (y < 0 || y > innerHeight || x > innerWidth) continue;
+      const t = document.elementFromPoint(x, y); if (!t || !(b.contains(t) || t.contains(b))) bad.push(`${(b.textContent || '').trim().slice(0, 8)} <- ${(t?.id || t?.className || t?.tagName || '').toString().slice(0, 30)}`);
+    } return bad;
+  });
+}
+for (const [vp, w, h, touch] of VPS) for (const view of VIEWS) {
+  test(`${TAG} ${vp} ${view}`, async ({ browser }) => {
+    const ctx = await browser.newContext({ viewport: { width: w, height: h }, hasTouch: touch, isMobile: touch && w < 600, deviceScaleFactor: 1 });
+    const page = await ctx.newPage(); const errors = []; page.on('pageerror', e => errors.push(e.message));
+    await openHome(page, { menuLayout: null, query: `?view=${view}` });
+    await expect(page.locator('#appView')).toHaveClass(/kptu-ui-ready/, { timeout: 20000 });
+    await expect.poll(() => page.evaluate(() => window.KPTURouter.current)).toBe(view);
+    await page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))));
+    const rec = { tag: TAG, vp, view, steps: {} };
+    const shot = async (name) => { await page.screenshot({ path: `${OUT}/${vp}-${view}-${name}.png` }); };
+    // 1) 저장 알림(#toast) — 실제 앱의 토스트 부품
+    await page.evaluate(async () => { const m = await import('/app/small-notice.js'); const t = document.getElementById('toast'); t.textContent = '저장했어요 (시험)'; m.holdToast(t, { ms: 60000 }); });
+    rec.steps.toast = await hits(page, 'toast'); rec.steps.toast.tabBlocked = await tabBlocked(page); await shot('toast');
+    await page.evaluate(async () => (await import('/app/small-notice.js')).hideSmallNotices());
+    // 2) 삭제 알림 + [되돌리기] 실제 터치/마우스로 누르기
+    await page.evaluate(async () => { const m = await import('/app/small-notice.js'); window.__undone = 0; m.notify('삭제했어요 · 시험 항목 1개', { undo: async () => { window.__undone++; return true; }, label: '시험 삭제', ms: 60000 }); });
+    rec.steps.undo = await hits(page, 'undo'); rec.steps.undo.tabBlocked = await tabBlocked(page); await shot('undo');
+    const btn = page.locator('#kptuNotice button', { hasText: '되돌리기' });
+    rec.steps.undo.buttonVisible = await btn.isVisible();
+    if (rec.steps.undo.buttonVisible) {
+      const bb = await btn.boundingBox(); rec.steps.undo.buttonBox = bb && [Math.round(bb.x), Math.round(bb.y), Math.round(bb.width), Math.round(bb.height)];
+      const top = await page.evaluate(([x, y]) => { const t = document.elementFromPoint(x, y); return !!t?.closest('#kptuNotice button'); }, [bb.x + bb.width / 2, bb.y + bb.height / 2]);
+      rec.steps.undo.buttonOnTop = top;
+      if (touch) await page.touchscreen.tap(bb.x + bb.width / 2, bb.y + bb.height / 2); else await btn.click();
+      await page.waitForTimeout(400);
+      rec.steps.undo.undoneCount = await page.evaluate(() => window.__undone);
+      rec.steps.undo.afterText = await page.evaluate(() => (document.querySelector('#kptuNotice:not([hidden])')?.textContent || '').trim().slice(0, 40));
+      rec.steps.undo.after = await hits(page, 'after'); await shot('after-undo');
+    }
+    await page.evaluate(async () => (await import('/app/small-notice.js')).hideSmallNotices());
+    // 3) 여러 알림이 겹칠 때: #toast + 일반 알림 + 되돌리기 알림 동시
+    await page.evaluate(async () => { const m = await import('/app/small-notice.js'); const t = document.getElementById('toast'); t.textContent = '저장했어요 (시험)'; m.holdToast(t, { ms: 60000 }); m.notify('옮겼어요 · 시험 3개', { ms: 60000 }); m.notify('삭제했어요 · 시험 항목', { undo: async () => true, ms: 60000 }); });
+    rec.steps.multi = await hits(page, 'multi'); rec.steps.multi.tabBlocked = await tabBlocked(page); await shot('multi');
+    await page.evaluate(async () => (await import('/app/small-notice.js')).hideSmallNotices());
+    // 4) 폰: 자판이 열린 크기(높이 줄임)에서 알림 위치
+    if (touch && w < 600) {
+      await page.setViewportSize({ width: w, height: 470 }); await page.waitForTimeout(150);
+      await page.evaluate(async () => { const m = await import('/app/small-notice.js'); m.notify('삭제했어요 · 시험 항목', { undo: async () => true, ms: 60000 }); });
+      rec.steps.keyboardH = await hits(page, 'kb'); await shot('smallh');
+    }
+    rec.errors = errors; results.push(rec);
+    fs.mkdirSync(OUT, { recursive: true }); fs.writeFileSync(`${OUT}/${vp}-${view}.json`, JSON.stringify(rec, null, 1));
+    await ctx.close();
+  });
+}
