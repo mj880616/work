@@ -1,0 +1,90 @@
+{
+ "label": "main",
+ "connected": true,
+ "device": "phone",
+ "calls": [
+  "status",
+  "events"
+ ],
+ "frames": 92,
+ "distinctStates": 3,
+ "states": [
+  {
+   "t": 0,
+   "toolbarTop": 77,
+   "nextTop": null,
+   "next": "calendarFreshness",
+   "panelHidden": true,
+   "panelH": 0,
+   "panelTop": null,
+   "headBtn": 14,
+   "bodyTop": 141,
+   "toolbarItems": 6
+  },
+  {
+   "t": 639,
+   "toolbarTop": 77,
+   "nextTop": 129,
+   "next": "calendarFreshness",
+   "panelHidden": true,
+   "panelH": 0,
+   "panelTop": null,
+   "headBtn": 14,
+   "bodyTop": 145,
+   "toolbarItems": 6
+  },
+  {
+   "t": 1233,
+   "toolbarTop": 77,
+   "nextTop": null,
+   "next": "calendarFreshness",
+   "panelHidden": true,
+   "panelH": 0,
+   "panelTop": null,
+   "headBtn": 14,
+   "bodyTop": 125,
+   "toolbarItems": 6
+  }
+ ],
+ "panelHiddenFinal": true,
+ "everOpened": false,
+ "afterHeadTapPanelOpen": true,
+ "connectBtnVisible": false,
+ "accountLabel": "owner@example.org",
+ "calChips": 1,
+ "views": [
+  "list",
+  "month"
+ ],
+ "viewSwitch": [
+  {
+   "v": "list",
+   "pressed": "true",
+   "panelHidden": false
+  },
+  {
+   "v": "month",
+   "pressed": "true",
+   "panelHidden": false
+  }
+ ],
+ "otherViews": [
+  {
+   "v": "home",
+   "visible": true
+  },
+  {
+   "v": "meetings",
+   "visible": true
+  },
+  {
+   "v": "files",
+   "visible": true
+  },
+  {
+   "v": "calendar",
+   "visible": true
+  }
+ ],
+ "errors": []
+}

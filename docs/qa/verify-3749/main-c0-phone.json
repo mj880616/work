@@ -1,0 +1,89 @@
+{
+ "label": "main",
+ "connected": false,
+ "device": "phone",
+ "calls": [
+  "status"
+ ],
+ "frames": 93,
+ "distinctStates": 3,
+ "states": [
+  {
+   "t": 0,
+   "toolbarTop": 77,
+   "nextTop": null,
+   "next": "calendarFreshness",
+   "panelHidden": true,
+   "panelH": 0,
+   "panelTop": null,
+   "headBtn": 14,
+   "bodyTop": 141,
+   "toolbarItems": 6
+  },
+  {
+   "t": 709,
+   "toolbarTop": 142.05,
+   "nextTop": null,
+   "next": "calendarFreshness",
+   "panelHidden": false,
+   "panelH": 62,
+   "panelTop": 77,
+   "headBtn": 14,
+   "bodyTop": 190.05,
+   "toolbarItems": 6
+  },
+  {
+   "t": 716,
+   "toolbarTop": 143.59,
+   "nextTop": null,
+   "next": "calendarFreshness",
+   "panelHidden": false,
+   "panelH": 63.6,
+   "panelTop": 77,
+   "headBtn": 14,
+   "bodyTop": 191.59,
+   "toolbarItems": 6
+  }
+ ],
+ "panelHiddenFinal": false,
+ "everOpened": true,
+ "afterHeadTapPanelOpen": false,
+ "connectBtnVisible": false,
+ "accountLabel": "연결 안 됨",
+ "calChips": 0,
+ "views": [
+  "list",
+  "month"
+ ],
+ "viewSwitch": [
+  {
+   "v": "list",
+   "pressed": "true",
+   "panelHidden": true
+  },
+  {
+   "v": "month",
+   "pressed": "true",
+   "panelHidden": true
+  }
+ ],
+ "otherViews": [
+  {
+   "v": "home",
+   "visible": true
+  },
+  {
+   "v": "meetings",
+   "visible": true
+  },
+  {
+   "v": "files",
+   "visible": true
+  },
+  {
+   "v": "calendar",
+   "visible": true
+  }
+ ],
+ "errors": []
+}

@@ -1,0 +1,82 @@
+{
+ "label": "head",
+ "connected": false,
+ "device": "phone",
+ "calls": [
+  "status"
+ ],
+ "frames": 91,
+ "distinctStates": 2,
+ "states": [
+  {
+   "t": 0,
+   "toolbarTop": 77,
+   "nextTop": null,
+   "next": "calendarFreshness",
+   "panelHidden": true,
+   "panelH": 0,
+   "panelTop": null,
+   "headBtn": 14,
+   "bodyTop": 141,
+   "toolbarItems": 6
+  },
+  {
+   "t": 624,
+   "toolbarTop": 77,
+   "nextTop": null,
+   "next": "calendarFreshness",
+   "panelHidden": true,
+   "panelH": 0,
+   "panelTop": null,
+   "headBtn": 14,
+   "bodyTop": 125,
+   "toolbarItems": 6
+  }
+ ],
+ "panelHiddenFinal": true,
+ "everOpened": false,
+ "afterHeadTapPanelOpen": true,
+ "connectBtnVisible": true,
+ "accountLabel": "연결 안 됨",
+ "calChips": 0,
+ "connectNavigated": true,
+ "callsAfter": [
+  "status",
+  "start"
+ ],
+ "views": [
+  "list",
+  "month"
+ ],
+ "viewSwitch": [
+  {
+   "v": "list",
+   "pressed": "true",
+   "panelHidden": true
+  },
+  {
+   "v": "month",
+   "pressed": "true",
+   "panelHidden": true
+  }
+ ],
+ "otherViews": [
+  {
+   "v": "home",
+   "visible": true
+  },
+  {
+   "v": "meetings",
+   "visible": true
+  },
+  {
+   "v": "files",
+   "visible": true
+  },
+  {
+   "v": "calendar",
+   "visible": true
+  }
+ ],
+ "errors": []
+}
