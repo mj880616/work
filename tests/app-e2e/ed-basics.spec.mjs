@@ -272,7 +272,14 @@ test.describe('PC 1280', () => {
   test('표 칸 우클릭 메뉴: 위·아래·왼·오른 넣기, 줄·칸 삭제, 칸 합치기·나누기, Esc로 닫힘', async ({page}) => {
     const box = await open(page, ed1(table(2, 2)));
     const ctx = page.getByRole('menu', {name: '표 칸 메뉴'});
-    const cellMenu = async (loc, name) => { await loc.click({button: 'right'}); await expect(ctx).toBeVisible(); await ctx.getByRole('menuitem', {name, exact: true}).click(); await expect(ctx).toBeHidden(); };
+    // S87-07 미니 막대: 줄＋·칸＋는 막대에, 나머지는 ⋯ 목록에. 반복 항목(줄·칸 넣기)은 눌러도 열려 있고, 한 번에 끝나는 항목은 닫힌다.
+    const KEEPS = ['위에 줄 넣기', '아래에 줄 넣기', '왼쪽에 칸 넣기', '오른쪽에 칸 넣기'];
+    const pick = async name => {
+      const it = ctx.getByRole('menuitem', {name, exact: true});
+      if (!(await it.isVisible())) await ctx.getByRole('menuitem', {name: '표 칸 메뉴 더 열기'}).click();
+      await it.click();
+    };
+    const cellMenu = async (loc, name) => { await loc.click({button: 'right'}); await expect(ctx).toBeVisible(); await pick(name); if (KEEPS.includes(name)) { await expect(ctx).toBeVisible(); await page.keyboard.press('Escape'); } await expect(ctx).toBeHidden(); };
     await cellMenu(box.locator('td').first(), '위에 줄 넣기');
     await expect(box.locator('tr')).toHaveCount(3);
     await cellMenu(box.locator('td').first(), '아래에 줄 넣기');
@@ -291,7 +298,8 @@ test.describe('PC 1280', () => {
     await page.mouse.move(b.x + b.width - 5, b.y + b.height / 2, {steps: 5}); await page.mouse.up();
     await expect(box.locator('.selectedCell')).toHaveCount(2);
     await box.locator('tr').last().locator('td').nth(1).click({button: 'right'});
-    await ctx.getByRole('menuitem', {name: '칸 합치기'}).click();
+    await pick('칸 합치기');
+    await expect(ctx).toBeHidden();
     await expect(box.locator('tr').last().locator('td[colspan="2"]')).toHaveCount(1);
     await cellMenu(box.locator('td[colspan="2"]'), '칸 나누기');
     await expect(box.locator('td[colspan="2"]')).toHaveCount(0);
@@ -589,7 +597,7 @@ test.describe('폰 390', () => {
     };
     // [넓게]: only the cursor's column (the middle one) grows by about 20px.
     let ctx = await colMenu(1);
-    await expect(ctx.getByRole('group', {name: '열 너비'})).toBeVisible();
+    await expect(ctx.getByRole('group', {name: '표 칸 막대'})).toBeVisible();
     await ctx.getByRole('menuitem', {name: '열 넓게'}).tap();
     expect(await widths()).toEqual([90, 110, 90]);
     // The same colwidth sits on every row's cells.
@@ -604,6 +612,7 @@ test.describe('폰 390', () => {
     expect(await widths()).toEqual(narrow);
     // [고르게]: all columns the same width (the total stays).
     ctx = await colMenu(0);
+    await ctx.getByRole('menuitem', {name: '표 칸 메뉴 더 열기'}).tap();
     await ctx.getByRole('menuitem', {name: '열 너비 고르게'}).tap();
     const even = await widths();
     expect(Math.max(...even) - Math.min(...even)).toBeLessThanOrEqual(2);
