@@ -23,6 +23,20 @@ const cmd = (page, key) => page.locator(`.ed-block-menu [data-ed-block-cmd="${ke
 const box = async loc => (await loc.boundingBox());
 const pickMenu = async (page, n, key) => { await photo(page, n).click({button: 'right'}); await cmd(page, key).click(); };
 
+const overlap = (a, b) => a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
+async function doneChecks(page, n) {
+  const fig = photo(page, n), done = fig.locator('.ed-pos-done'), add = fig.locator('.ed-photo-cap-add');
+  await expect(done).toBeVisible();
+  expect(await done.evaluate(e => getComputedStyle(e).borderTopWidth)).toBe('0px'); // 테두리 없는 단추(A안)
+  const d = await box(done);
+  expect(await add.evaluate(e => getComputedStyle(e).opacity)).toBe('0'); // 옮기는 중에는 설명 단추가 안 보이고 눌리지도 않는다
+  expect(overlap(d, await box(add))).toBe(false); // 자리도 겹치지 않는다
+  const handle = fig.locator('.ed-photo-handle');
+  if (await handle.isVisible()) expect(overlap(d, await box(handle))).toBe(false);
+  const f = await box(fig); // 사진 안쪽 위 모서리
+  expect(d.y).toBeLessThan(f.y + f.height / 2);
+}
+
 test.describe('PC 1280', () => {
   test.use({viewport: {width: 1280, height: 800}});
 
@@ -90,6 +104,17 @@ test.describe('PC 1280', () => {
     await page.keyboard.press('Escape');
     await expect(photo(page, 0)).not.toHaveClass(/ed-pos-mode/);
     await expect(page.locator('.ed-pos-done')).toHaveCount(0);
+  });
+
+  test('[완료] 단추는 테두리가 없고 [+ 설명 추가]와 겹치지 않는다(묶음·위아래 묶음·사진 옆 글)', async ({page}) => {
+    for (const [d, key] of [[ROW, 'row'], [STACK, 'stack'], [WRAP, 'wrap']]) {
+      await open(page, d);
+      await pickMenu(page, 0, 'x:pos');
+      await expect(photo(page, 0)).toHaveClass(/ed-pos-mode/);
+      await doneChecks(page, 0);
+      await page.locator('.ed-pos-done').click();
+      await expect(page.locator('.ed-pos-done'), key).toHaveCount(0);
+    }
   });
 
   test('[완료]를 누르면 끝난다', async ({page}) => {
@@ -218,6 +243,17 @@ test.describe('폰 412 (터치)', () => {
     expect(await photo(page, 0).locator('img').evaluate(i => getComputedStyle(i).touchAction)).toBe('none');
     await page.locator('.ed-pos-done').tap();
     await expect(photo(page, 0)).not.toHaveClass(/ed-pos-mode/);
+  });
+
+  test('폰에서도 [완료] 단추는 테두리가 없고 [+ 설명 추가]와 겹치지 않는다', async ({page}) => {
+    await page.goto(`${fixture}?photos=1&tall=1&blocks=on&doc=${encodeURIComponent(JSON.stringify(ROW))}`);
+    await expect(page.locator('body')).toHaveAttribute('data-ready', '1');
+    await expect.poll(() => page.evaluate(() => [...document.querySelectorAll('.ed-input .ed-photo-img')].every(i => i.naturalWidth > 0))).toBe(true);
+    await photo(page, 0).locator('img').tap();
+    await page.locator('.ed-grip').tap();
+    await cmd(page, 'x:pos').tap();
+    await expect(photo(page, 0)).toHaveClass(/ed-pos-mode/);
+    await doneChecks(page, 0);
   });
 
   test('폰에서도 [전체 보이기]가 되고 폭만 줄어든다', async ({page}) => {
