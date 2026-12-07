@@ -112,6 +112,8 @@ const cleanString = function (v) { return typeof v === 'string' ? v.replace(/[\u
 const intIn = function (v, lo, hi, fallback) { return typeof v === 'number' && v % 1 === 0 && v >= lo && v <= hi ? v : fallback; };
 // 그림 가로 크기 허용 범위(px). 편집기 손잡이 하한·상한과 같은 값을 쓴다.
 export const PHOTO_W_MIN = 48, PHOTO_W_MAX = 2000;
+// 전체 보이기(이슈 3703)에 저장하는 사진 가로÷세로 × 1000의 범위(1:10 ~ 10:1).
+export const PHOTO_WHOLE_MIN = 100, PHOTO_WHOLE_MAX = 10000;
 const alignOf = function (v) { return v === 'center' || v === 'right' || v === 'justify' ? v : null; };
 
 function cleanMarks(marks) {
@@ -186,6 +188,12 @@ function attrsOf(type, a) {
     if (intIn(a.row, 0, PHOTO_ROW_MAX, -1) >= 0) img.row = a.row;
     // 글 폭 넘게 보기(NOTE-글폭 사진, 이슈 3698): 켜면 글 폭 선을 넘어 본문 칸 끝까지. 사진 옆 글(wrap)·묶음 안 사진에는 뜻이 없어 버린다(묶음은 묶음 자체가 가진다).
     if (a.wide === true && !img.wrap) img.wide = true;
+    // 보이는 부분(NOTE-사진위치, 이슈 3703): 4:3 칸에 잘려 보이는 사진(묶음·위아래 묶음·사진 옆 글)이 어느 쪽을 보여 줄지. 가로·세로 0~100(%, 50이 가운데 = 값 없음과 같아 저장하지 않는다).
+    var px = intIn(a.posx, 0, 100, 50), py = intIn(a.posy, 0, 100, 50);
+    if (px !== 50) img.posx = px;
+    if (py !== 50) img.posy = py;
+    // 전체 보이기(이슈 3703): 켜면 잘리지 않고 사진이 다 보이며 그만큼 폭이 줄어든다. 값 = 사진의 가로÷세로 × 1000(정수). 그려 주는 쪽이 사진을 불러오기 전에도 자리 폭을 알도록 같이 저장한다.
+    if (intIn(a.whole, PHOTO_WHOLE_MIN, PHOTO_WHOLE_MAX, 0)) img.whole = a.whole;
     return img;
   }
   if (type === 'photo_row') {

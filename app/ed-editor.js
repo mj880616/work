@@ -57,7 +57,7 @@ import {mountGtasks, gtaskDedupe} from './ed-gtasks.js';
 import {mountNoteLink} from './ed-note-link.js';
 import {noteLinkHref} from './note-link-model.mjs';
 import {TEXT_STYLES, DEFAULT_BODY, BODY_STYLES, TEXT_COLORS, HIGHLIGHTS, LIMITS, PHOTO_ROW_MAX, PHOTO_TILE_MIN, PHOTO_TILE_MAX, PHOTO_STACK_LINES, stackLines, fitRowWidths, fileSizeText, cleanDoc, emptyDoc, safeHref, nextCircled, CHECK_MARKER,
-  circled, PHOTO_W_MIN, PHOTO_W_MAX, widthsOfRow, tableLayout, scaleWidths, stepWidths, evenWidths, BULLET_MARKERS, ORDER_MARKERS, autoMarker, bulletGlyph, orderedLabel} from './ed-schema.mjs';
+  circled, PHOTO_W_MIN, PHOTO_W_MAX, PHOTO_WHOLE_MIN, PHOTO_WHOLE_MAX, widthsOfRow, tableLayout, scaleWidths, stepWidths, evenWidths, BULLET_MARKERS, ORDER_MARKERS, autoMarker, bulletGlyph, orderedLabel} from './ed-schema.mjs';
 import {looksLikeMarkdown} from './note-markdown.mjs';
 import {markdownToDoc, markdownLettersOf} from './ed-markdown.mjs';
 import {toPlain} from './ed-text.mjs';
@@ -139,7 +139,7 @@ function buildSchema(pm) {
       // Our own photo (a place until ②). Pasted <img> never becomes one: transformPastedHTML turns it into letters first.
       // S48-21: a photo drags (to set it beside another photo: handleDrop).
       image: {group: 'block', atom: true, selectable: true, draggable: true,
-        attrs: {src: {default: null}, alt: {default: ''}, align: {default: null}, width: {default: null}, wrap: {default: null}, row: {default: null}, wait: {default: null}, wide: {default: null}},
+        attrs: {src: {default: null}, alt: {default: ''}, align: {default: null}, width: {default: null}, wrap: {default: null}, row: {default: null}, wait: {default: null}, wide: {default: null}, posx: {default: null}, posy: {default: null}, whole: {default: null}},
         parseDOM: [{tag: 'figure.ed-photo', getAttrs: el => ({src: null, alt: el.getAttribute('data-alt') || ''})}],
         toDOM: n => ['figure', {class: 'ed-photo is-place ed-center', 'data-alt': n.attrs.alt, contenteditable: 'false'},
           ['span', {class: 'ed-photo-mark'}, '사진 자리'], ['figcaption', {class: 'ed-photo-cap'}, n.attrs.alt || '사진은 다음 단계부터 넣을 수 있어요']]},
@@ -1189,6 +1189,12 @@ export async function createDocEditor({host, value = null, onChange = null, labe
           if (!c) return wide;
           const out = [], on = fn => () => { pickPhoto(c.pos); fn(); };
           if (photos?.crop && c.node.attrs.src) out.push({key: 'crop', text: '자르기', run: on(cropPhoto)});
+          // 보이는 부분·전체 보이기(이슈 3703): 4:3 칸에 잘려 보이는 사진(줄·위아래 묶음·사진 옆 글)만. 전체 보이기를 켜면 잘리는 부분이 없어 옮기기는 막힌다.
+          if (canLook(c)) {
+            const whole = typeof c.node.attrs.whole === 'number';
+            out.push({key: 'pos', text: '보이는 부분 옮기기', run: on(() => startPosMode(photoAt(view.state, c.pos))), disabled: whole});
+            out.push({key: 'whole', text: '전체 보이기', on: whole, run: on(() => toggleWhole(photoAt(view.state, c.pos))), disabled: !whole && !shownImage(c.pos)});
+          }
           if (!c.row) for (const [v, text] of [['left', '왼쪽 정렬'], ['center', '가운데 정렬'], ['right', '오른쪽 정렬']]) out.push({key: 'align-' + v, text, run: on(() => setAlign(v)), disabled: (c.node.attrs.align || 'center') === v});
           if (c.node.attrs.src) out.push({key: 'caption', text: c.node.attrs.alt ? '설명 수정' : '설명 추가', run: on(() => editCaption(c.pos))});
           if (!c.row) for (const [v, text] of [['left', '사진 왼쪽·글 오른쪽'], ['right', '사진 오른쪽·글 왼쪽'], [null, '사진 위·글 아래']]) out.push({key: 'wrap-' + v, text, run: on(() => setWrap(v)), disabled: (c.node.attrs.wrap || null) === v});
@@ -1812,9 +1818,19 @@ export async function createDocEditor({host, value = null, onChange = null, labe
       if (typeof r === 'number') { dom.style.gridRow = String(r + 1); dom.classList.toggle('ed-over', r >= PHOTO_STACK_LINES); }
       else { dom.style.removeProperty('grid-row'); dom.classList.remove('ed-over'); }
     };
+    // 보이는 부분·전체 보이기(이슈 3703): 읽는 쪽(ed-render.mjs withPhotoLook)과 같은 변수·클래스. 줄 안 사진의 높이(--ed-h)는 저장된 폭의 3/4.
+    const applyLook = () => {
+      const a = node.attrs;
+      for (const [name, v] of [['--ed-pos-x', typeof a.posx === 'number' ? a.posx + '%' : ''], ['--ed-pos-y', typeof a.posy === 'number' ? a.posy + '%' : '']]) { if (v) dom.style.setProperty(name, v); else dom.style.removeProperty(name); }
+      const whole = typeof a.whole === 'number' && a.whole > 0;
+      dom.classList.toggle('ed-whole', whole);
+      if (whole) { dom.style.setProperty('--ed-ar', String(a.whole / 1000)); if (a.width) dom.style.setProperty('--ed-h', (a.width * 0.75) + 'px'); else dom.style.removeProperty('--ed-h'); }
+      else { dom.style.removeProperty('--ed-ar'); dom.style.removeProperty('--ed-h'); }
+    };
     const applyWidth = () => {
       applyRow();
       dom.classList.toggle('ed-wide', node.attrs.wide === true);
+      applyLook();
       dom.classList.remove('ed-wrap-left', 'ed-wrap-right');
       if (node.attrs.wrap) { dom.style.removeProperty('width'); dom.classList.remove('ed-photo-sized'); dom.classList.add('ed-wrap-' + node.attrs.wrap); }
       else if (node.attrs.width) { dom.style.width = node.attrs.width + 'px'; dom.classList.add('ed-photo-sized'); }
@@ -2333,7 +2349,7 @@ export async function createDocEditor({host, value = null, onChange = null, labe
           else view.state.doc.descendants((n, p) => { if (at < 0 && n.type === N.image && n.attrs.src === src) at = p; return at < 0; });
           if (at < 0) return '그 사진이 본문에서 없어져 자르기를 적용하지 못했어요.';
           const node = view.state.doc.nodeAt(at);
-          const tr = view.state.tr.setNodeMarkup(at, null, {...node.attrs, src: made.src});
+          const tr = view.state.tr.setNodeMarkup(at, null, {...node.attrs, src: made.src, posx: null, posy: null, whole: null}); // 잘린 새 사진이라 보이는 부분·전체 보이기는 처음으로
           try { tr.setSelection(pm.NodeSelection.create(tr.doc, at)); } catch { /* 선택은 그대로 */ }
           view.dispatch(tr);
           return true;
@@ -2341,6 +2357,100 @@ export async function createDocEditor({host, value = null, onChange = null, labe
       });
     } catch { showNote('자르기 창을 열지 못했어요. 다시 눌러 주세요.'); return; }
     if (!view.isDestroyed) { view.focus(); if (applied) say('사진을 잘랐어요. 되돌리기(↶)로 이전 모습으로 돌아가요.'); }
+  }
+  // NOTE-사진위치(이슈 3703): 4:3 칸에 잘려 보이는 사진의 '보이는 부분'(posx·posy, 0~100%)과 '전체 보이기'(whole = 가로÷세로 × 1000). 둘 다 사진 마디 속성이라 노트 내용에 저장된다(새 저장소 없음).
+  // 4:3 칸에 맞춰 자르는 곳: 줄 안·위아래 묶음 안·사진 옆 글. 혼자 놓인 사진은 자르지 않아 해당 없다.
+  const canLook = c => !!c && !!c.node.attrs.src && (!!c.row || !!c.node.attrs.wrap);
+  const shownImage = pos => { const fig = view.nodeDOM(pos), img = fig && fig.nodeType === 1 ? fig.querySelector('img.ed-photo-img') : null; return img && img.naturalWidth > 0 && img.naturalHeight > 0 ? img : null; };
+  function toggleWhole(c) {
+    if (!canLook(c)) return;
+    const tr = view.state.tr;
+    if (typeof c.node.attrs.whole === 'number') { tr.setNodeAttribute(c.pos, 'whole', null); view.dispatch(tr); return; }
+    const img = shownImage(c.pos); if (!img) return;
+    const ar = Math.max(PHOTO_WHOLE_MIN, Math.min(PHOTO_WHOLE_MAX, Math.round(img.naturalWidth / img.naturalHeight * 1000)));
+    // 줄 안 사진의 높이는 저장된 폭의 3/4로 정해지므로(ed-doc.css), 켜기 전에 줄 사진 폭을 지금 보이는 대로 먼저 저장해 높이가 줄 안에서 맞게 한다(위아래 묶음은 칸이 정함).
+    if (c.row && !isStackRow(c.row.node)) {
+      let off = c.row.pos + 1;
+      c.row.node.forEach(q => {
+        if (q.type === N.image && !q.attrs.width) {
+          const fig = view.nodeDOM(off), w = fig && fig.nodeType === 1 ? Math.round(fig.getBoundingClientRect().width) : 0;
+          if (w > 0) tr.setNodeAttribute(off, 'width', Math.max(PHOTO_W_MIN, Math.min(PHOTO_W_MAX, w)));
+        }
+        off += q.nodeSize;
+      });
+    }
+    tr.setNodeAttribute(c.pos, 'whole', ar);
+    view.dispatch(tr);
+  }
+  // 보이는 부분 옮기기: 켜면 그 사진을 위·아래·옆으로 끌어(손가락도) 보여 줄 쪽을 정한다. 화살표 키로도, Enter·Esc·[완료]·다른 곳을 누르면 끝. 끌고 놓을 때 한 번 저장.
+  let posMode = null;
+  const endPosMode = () => { const m = posMode; posMode = null; m?.end(); };
+  function startPosMode(c) {
+    endPosMode();
+    if (!canLook(c) || typeof c.node.attrs.whole === 'number') return;
+    const fig = view.nodeDOM(c.pos), img = fig && fig.nodeType === 1 ? fig.querySelector('img.ed-photo-img') : null;
+    if (!img) return;
+    const wasDraggable = fig.draggable;
+    fig.draggable = false; fig.classList.add('ed-pos-mode');
+    const done = document.createElement('button');
+    done.type = 'button'; done.className = 'ed-pos-done'; done.textContent = '완료'; done.setAttribute('aria-label', '보이는 부분 옮기기 끝내기');
+    done.addEventListener('mousedown', e => e.preventDefault());
+    done.addEventListener('click', e => { e.preventDefault(); e.stopPropagation(); endPosMode(); view.focus(); });
+    fig.append(done);
+    const here = () => { let at = -1; view.state.doc.descendants((n, p) => { if (at < 0 && n.type === N.image && view.nodeDOM(p) === fig) at = p; return at < 0; }); return at; };
+    const cur = () => { const a = view.state.doc.nodeAt(here())?.attrs || {}; return [typeof a.posx === 'number' ? a.posx : 50, typeof a.posy === 'number' ? a.posy : 50]; };
+    const clamp = v => Math.max(0, Math.min(100, Math.round(v)));
+    const commit = (x, y) => {
+      const at = here(), n = at < 0 ? null : view.state.doc.nodeAt(at); if (!n) return;
+      const px = clamp(x), py = clamp(y), [ox, oy] = cur();
+      if (px === ox && py === oy) return;
+      view.dispatch(view.state.tr.setNodeMarkup(at, null, {...n.attrs, posx: px === 50 ? null : px, posy: py === 50 ? null : py}));
+    };
+    // 칸에 맞춰 자른(cover) 사진이 칸 밖으로 넘치는 길이 = 끌 수 있는 거리. 넘치지 않는 쪽은 끌어도 그대로.
+    const overflow = () => {
+      const b = img.getBoundingClientRect(), sc = Math.max(b.width / img.naturalWidth, b.height / img.naturalHeight);
+      return [Math.max(0, img.naturalWidth * sc - b.width), Math.max(0, img.naturalHeight * sc - b.height)];
+    };
+    let drag = null;
+    const down = e => {
+      if (e.button != null && e.button > 0) return;
+      e.preventDefault(); e.stopPropagation();
+      const [x, y] = cur();
+      drag = {id: e.pointerId, sx: e.clientX, sy: e.clientY, x, y, nx: x, ny: y, ov: overflow()};
+      try { img.setPointerCapture(e.pointerId); } catch { /* 캡처 없이도 움직임은 받는다 */ }
+      fig.classList.add('is-moving');
+    };
+    const move = e => {
+      if (!drag || e.pointerId !== drag.id) return;
+      const [ox, oy] = drag.ov;
+      drag.nx = clamp(ox > 1 ? drag.x - (e.clientX - drag.sx) / ox * 100 : drag.x);
+      drag.ny = clamp(oy > 1 ? drag.y - (e.clientY - drag.sy) / oy * 100 : drag.y);
+      fig.style.setProperty('--ed-pos-x', drag.nx + '%'); fig.style.setProperty('--ed-pos-y', drag.ny + '%');
+    };
+    const up = e => {
+      if (!drag || e.pointerId !== drag.id) return;
+      const d = drag; drag = null; fig.classList.remove('is-moving');
+      try { img.releasePointerCapture(e.pointerId); } catch { /* 이미 놓임 */ }
+      if (e.type === 'pointercancel') { fig.style.setProperty('--ed-pos-x', d.x + '%'); fig.style.setProperty('--ed-pos-y', d.y + '%'); return; }
+      commit(d.nx, d.ny);
+    };
+    const key = e => {
+      if (e.key === 'Escape' || e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); endPosMode(); view.focus(); return; }
+      const step = {ArrowLeft: [-5, 0], ArrowRight: [5, 0], ArrowUp: [0, -5], ArrowDown: [0, 5]}[e.key];
+      if (!step) return;
+      e.preventDefault(); e.stopPropagation();
+      const [x, y] = cur(); commit(x + step[0], y + step[1]);
+    };
+    const outside = e => { if (!fig.contains(e.target)) endPosMode(); };
+    img.addEventListener('pointerdown', down); img.addEventListener('pointermove', move); img.addEventListener('pointerup', up); img.addEventListener('pointercancel', up);
+    img.addEventListener('dragstart', e => e.preventDefault());
+    document.addEventListener('keydown', key, true); document.addEventListener('pointerdown', outside, true);
+    posMode = {end() {
+      img.removeEventListener('pointerdown', down); img.removeEventListener('pointermove', move); img.removeEventListener('pointerup', up); img.removeEventListener('pointercancel', up);
+      document.removeEventListener('keydown', key, true); document.removeEventListener('pointerdown', outside, true);
+      fig.classList.remove('ed-pos-mode', 'is-moving'); done.remove(); fig.draggable = wasDraggable;
+    }};
+    say('사진을 끌어 보이는 부분을 옮겨요. 끝내려면 [완료]를 누르세요.');
   }
   // 사진 붙이기(노트 ②): the room one line of photos has (the editor's text width), for fitRowWidths.
   function rowRoom() {
@@ -3180,7 +3290,7 @@ export async function createDocEditor({host, value = null, onChange = null, labe
       window.visualViewport?.removeEventListener('scroll', followPop);
       window.removeEventListener('mouseup', release, true);
       stopUploads(); stopLocalWatch(); for (const local of localPhotos.keys()) { try { URL.revokeObjectURL(local); } catch { /* nothing to release */ } } localPhotos.clear(); upRows.destroy(); for (const url of upPreview.values()) URL.revokeObjectURL(url); upPreview.clear();
-      lineGone = true; touchPhone?.removeEventListener?.('change', syncTableGrips); lineGrip?.destroy(); blockPart?.destroy(); noteLinkPart?.destroy(); gtaskPart?.destroy();
+      endPosMode(); lineGone = true; touchPhone?.removeEventListener?.('change', syncTableGrips); lineGrip?.destroy(); blockPart?.destroy(); noteLinkPart?.destroy(); gtaskPart?.destroy();
       view.destroy();
       if (leadAt?.parent?.isConnected) leadAt.parent.insertBefore(lead, leadAt.next?.parentNode === leadAt.parent ? leadAt.next : null);
       root.remove();

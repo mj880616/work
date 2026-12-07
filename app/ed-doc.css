@@ -75,7 +75,7 @@
 .ed-doc .ed-photo.ed-wrap-left,.ed-doc .ed-photo.ed-wrap-right{width:38%;max-width:360px;margin-top:.2em;margin-bottom:.4em}
 .ed-doc .ed-photo.ed-wrap-left{float:left;margin-left:0;margin-right:.8em}
 .ed-doc .ed-photo.ed-wrap-right{float:right;margin-right:0;margin-left:.8em}
-.ed-doc .ed-photo.ed-wrap-left:not(.is-place) .ed-photo-img,.ed-doc .ed-photo.ed-wrap-right:not(.is-place) .ed-photo-img{width:100%;aspect-ratio:4/3;object-fit:cover}
+.ed-doc .ed-photo.ed-wrap-left:not(.is-place) .ed-photo-img,.ed-doc .ed-photo.ed-wrap-right:not(.is-place) .ed-photo-img{width:100%;aspect-ratio:4/3;object-fit:cover;object-position:var(--ed-pos-x,50%) var(--ed-pos-y,50%)}
 .ed-doc>.ed-file,.ed-doc>.ed-hr,.ed-doc>.ed-code,.ed-doc>table,.ed-doc>.ed-table-wrap,.ed-doc>.tableWrapper,.ed-doc>.ed-photo:not(.ed-wrap-left):not(.ed-wrap-right){clear:both}
 .ed-doc .ed-photo:not(.is-place){gap:4px;padding:0;max-width:100%;border:0;background:none}
 .ed-doc .ed-photo-img{display:block;max-width:100%;height:auto;border-radius:var(--ds-radius-control,8px)}
@@ -291,7 +291,7 @@
 .ed-doc .ed-photo-row{--ed-tile:160px;display:flex;gap:4px;margin:.6em 0 .9em;align-items:flex-start;overflow-x:auto;overscroll-behavior-x:contain;scroll-snap-type:x proximity;clear:both}
 .ed-doc .ed-photo-row>.ed-photo{flex:1 0 var(--ed-tile);min-width:0;max-width:none;margin:0;scroll-snap-align:start}
 .ed-doc .ed-photo-row>.ed-photo.is-place{align-self:stretch;padding:12px 6px}
-.ed-doc .ed-photo-row>.ed-photo:not(.is-place) .ed-photo-img{width:100%;aspect-ratio:4/3;object-fit:cover}
+.ed-doc .ed-photo-row>.ed-photo:not(.is-place) .ed-photo-img{width:100%;aspect-ratio:4/3;object-fit:cover;object-position:var(--ed-pos-x,50%) var(--ed-pos-y,50%)}
 @media(max-width:480px){.ed-doc .ed-photo-row{--ed-tile:42%}}
 /* S87-04: 사진 줄(묶음)의 좌우·상하 스크롤 막대는 숨긴다. 스크롤 자체(손가락·휠·키보드)는 그대로. 코드 칸 등 다른 스크롤 영역은 건드리지 않는다. */
 .ed-doc .ed-photo-row,.ed-doc .ed-photo-row.ed-stack{scrollbar-width:none;-ms-overflow-style:none}
@@ -306,8 +306,24 @@
 .ed-doc .ed-stack-frame{position:relative;width:fit-content;max-width:100%}
 .ed-doc .ed-photo-row.ed-stack{--ed-tile:240px;display:grid;grid-template-columns:repeat(var(--ed-cols,1),minmax(72px,var(--ed-tile)));align-items:start;margin:0;overflow-x:auto}
 .ed-doc .ed-photo-row.ed-stack>.ed-photo{width:auto!important;min-width:0;max-width:none;flex:none}
-.ed-doc .ed-photo-row.ed-stack>.ed-photo:not(.is-place) .ed-photo-img{width:100%;aspect-ratio:4/3;object-fit:cover}
+.ed-doc .ed-photo-row.ed-stack>.ed-photo:not(.is-place) .ed-photo-img{width:100%;aspect-ratio:4/3;object-fit:cover;object-position:var(--ed-pos-x,50%) var(--ed-pos-y,50%)}
 .ed-doc .ed-photo-row.ed-stack>.ed-photo.is-place{aspect-ratio:4/3;align-self:stretch;justify-content:center}
+/* 사진 보이는 부분·전체 보이기(이슈 3703): 4:3 칸에 잘려 보이는 사진(줄·위아래 묶음·사진 옆 글)이 보여 줄 쪽은 --ed-pos-x/y(object-position, 기본 가운데)로,
+   '전체 보이기'(.ed-whole)는 잘리지 않고 사진이 다 보이게 높이는 그대로(--ed-h) 폭만 줄인다. 폭 = 높이 × 사진 가로÷세로(--ed-ar, 저장값). 줄 안 사진의 높이는 저장된 폭의 3/4
+   (편집기가 켤 때 줄 사진 폭을 먼저 저장한다), 폭이 없으면 120px. 위아래 묶음은 칸 높이, 사진 옆 글은 칸 폭 그대로 사진 비율대로 길어진다. */
+.ed-doc .ed-photo-row>.ed-photo.ed-whole:not(.is-place){--ed-h:120px;flex:0 0 auto;width:fit-content!important;max-width:none}
+.ed-doc .ed-photo-row>.ed-photo.ed-whole:not(.is-place) .ed-photo-img{width:calc(var(--ed-h)*var(--ed-ar,1.3333));height:var(--ed-h);max-width:none;aspect-ratio:auto;object-fit:contain}
+.ed-doc .ed-photo-row.ed-stack>.ed-photo.ed-whole:not(.is-place){--ed-h:calc(var(--ed-tile)*.75)!important;width:auto!important;max-width:none}
+.ed-doc .ed-photo-row.ed-stack>.ed-photo.ed-whole:not(.is-place) .ed-photo-img{max-width:100%}
+.ed-doc .ed-photo.ed-whole.ed-wrap-left:not(.is-place) .ed-photo-img,.ed-doc .ed-photo.ed-whole.ed-wrap-right:not(.is-place) .ed-photo-img{height:auto;aspect-ratio:auto;object-fit:contain}
+.ed-input .ed-photo.ed-whole>.ed-photo-handle{display:none}
+/* 보이는 부분 옮기는 중(.ed-pos-mode, ed-editor.js): 사진을 위·아래·옆으로 끌면 보이는 부분이 바뀐다. 손가락도 끌 수 있게 브라우저 스크롤을 막는다. */
+.ed-input .ed-photo.ed-pos-mode{outline:2px solid var(--kptu-primary);outline-offset:1px}
+.ed-input .ed-photo.ed-pos-mode .ed-photo-img{cursor:grab;touch-action:none;-webkit-user-drag:none;user-select:none}
+.ed-input .ed-photo.ed-pos-mode.is-moving .ed-photo-img{cursor:grabbing}
+/* [완료]는 사진 위 오른쪽 모서리(테두리 없는 단추, V89-PP2). 사진 아래쪽 [+ 설명 추가]·크기 손잡이 자리와 겹치지 않고, 옮기는 중에는 설명 단추를 투명으로 둔다(한 영역 한 자리). */
+.ed-input .ed-photo.ed-pos-mode>.ed-photo-cap-add{opacity:0;pointer-events:none}
+.ed-input .ed-pos-done{position:absolute;right:6px;top:6px;z-index:3;max-width:calc(100% - 12px);min-height:var(--ds-compact-height-sm);padding:0 var(--ds-chip-row-pad-x);border:0;border-radius:var(--ds-chip-radius);background:var(--kptu-surface);color:var(--kptu-ink);font-size:var(--ds-text-meta,12px);white-space:nowrap;cursor:pointer}
 .ed-doc .ed-photo-row.ed-stack.is-folded>.ed-over{display:none}
 .ed-input .ed-photo-row.ed-stack.is-folded>.ed-over.ProseMirror-selectednode{display:flex}
 .ed-input .ed-photo-row.ed-stack .ed-photo-handle{display:none}
