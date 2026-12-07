@@ -22,6 +22,6 @@ test('tooOldForNews: only a known publish time older than 72 hours is skipped',(
 
 test('the media step skips old feed items before ranking (counted as dropped)',()=>{
  const src=readFileSync(new URL('../supabase/functions/news-feed/handler.ts',import.meta.url),'utf8');
- const i=src.indexOf('if (tooOldForNews(it.published_at, nowMs)) { dropped++; continue; }');
+ const i=src.indexOf('if (backfillDays ? tooOldForDays(it.published_at, nowMs, backfillDays) : tooOldForNews(it.published_at, nowMs)) { dropped++; continue; }');
  assert.ok(i>0);assert.ok(i<src.indexOf('const rank = newsRank({ source, list, title: it.title'));
 });
