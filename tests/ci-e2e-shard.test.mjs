@@ -118,3 +118,18 @@ test('timingsOf·mergeTimings: 통과한 시험만 파일별로 모은다', () =
   assert.deepEqual(one, {'f.spec.mjs': {tests: 1, seconds: 2}});
   assert.deepEqual(mergeTimings([one, one]), {files: {'f.spec.mjs': {tests: 2, seconds: 4}}});
 });
+
+test('시간 기록 파일(scripts/ci/e2e-timings.json): 모양이 맞고 시험 파일을 가리킨다', async () => {
+  const {readFileSync, existsSync} = await import('node:fs');
+  const data = JSON.parse(readFileSync('scripts/ci/e2e-timings.json', 'utf8'));
+  const entries = Object.entries(data.files);
+  assert.ok(entries.length > 100);
+  for (const [file, v] of entries) {
+    assert.match(file, /^tests\/app-e2e\/.+\.spec\.mjs$/);
+    assert.ok(Number.isInteger(v.tests) && v.tests > 0 && v.seconds >= 0, file);
+  }
+  // 기록에 있는 파일 대부분은 아직 있어야 한다(옛 기록이 너무 낡았으면 새로 만든다).
+  const alive = entries.filter(([file]) => existsSync(file)).length;
+  assert.ok(alive / entries.length > 0.9, `살아 있는 파일 ${alive}/${entries.length}`);
+  assert.equal(timingWeights(data).known, true);
+});

@@ -217,12 +217,12 @@ test('실제 저장소: 화면 CSS·폭 공용 부품 → 폭별 모양 검사�
   for (const f of ['app/basket-notes.css', 'app/list-row.css', 'app/row-swipe.css', 'app/files.css', 'app/screen-width.mjs', 'app/row-swipe.js', 'app/folder-tree.css']) {
     const sel = select([f], appFiles, testFiles);
     assert.ok(sel.mode === 'full' || sel.specs.includes(wl), `${f}: ${sel.mode} ${sel.specs.join(' ')}`);
-    if (sel.mode === 'some') assert.ok(sel.shards >= 8, `${f}: 갈래 ${sel.shards}`);
+    if (sel.mode === 'some') assert.ok(sel.shards >= 3, `${f}: 갈래 ${sel.shards}`);
   }
   // 그 화면 하나만 쓰는 스크립트(모양과 상관없는 계산)는 여전히 그 화면 시험만.
   assert.ok(!select(['app/calendar-drag.js'], appFiles, testFiles).specs.includes(wl));
   // 시험 파일만 고쳐도 갈래를 나눈다.
-  assert.ok(select([wl], appFiles, testFiles).shards >= 8);
+  assert.ok(select([wl], appFiles, testFiles).shards >= 3);
 });
 
 // 옛 PR 살리기(#3309): 20번 반복 칸은 실제 시험 수로 갈래를 나눈다. 폭별 검사(약 480개)도 24갈래 30분 안에 든다.
@@ -327,7 +327,7 @@ test('갈래 수: 시간 기록이 있으면 걸린 시간 기준, 하나라도 
   const t = {'tests/app-e2e/a.spec.mjs': {tests: 10, seconds: 100}, 'tests/app-e2e/b.spec.mjs': {tests: 10, seconds: 700}};
   const some = specs => ({mode: 'some', specs});
   assert.equal(shardsFor(some(['tests/app-e2e/a.spec.mjs']), t), 1);
-  assert.equal(shardsFor(some(['tests/app-e2e/a.spec.mjs', 'tests/app-e2e/b.spec.mjs']), t), 3);
+  assert.equal(shardsFor(some(['tests/app-e2e/a.spec.mjs', 'tests/app-e2e/b.spec.mjs']), t), 2);
   // 기록에 없는 파일이 끼면 파일 수 기준(6개당 1갈래 → 1갈래)
   assert.equal(shardsFor(some(['tests/app-e2e/a.spec.mjs', 'tests/app-e2e/new.spec.mjs']), t), 1);
   assert.equal(shardsFor(some(Array.from({length: 40}, (_, i) => `tests/app-e2e/x${i}.spec.mjs`)), {}), 7);

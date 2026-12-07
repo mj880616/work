@@ -31,8 +31,9 @@ export const SPEC_DIR = 'tests/app-e2e';
 // 작은 검사(수십 초짜리)가 들어갈 자리도 남긴다(OPS-CI속도 V88-C1: 24갈래는 한도를 넘어 4~11갈래가 한 갈래 길이만큼 기다렸다).
 // .github/workflows/app-e2e-check.yml 의 FULL_SHARDS 와 같아야 한다(tests/ci-e2e-select.test.mjs 가 맞춰 본다).
 export const MAX_SHARDS = 16;
-// 시험 시간 기록이 있을 때 일부 실행의 갈래 하나가 맡을 시험 시간(초). 갈래마다 준비 약 45초가 따로 들므로 너무 작게 쪼개지 않는다.
-export const TARGET_SHARD_SECONDS = 300;
+// 시험 시간 기록이 있을 때 일부 실행의 갈래 하나가 맡을 시험 시간 합(초). 기록은 시험마다 걸린 시간의 합이고 갈래는 workers 2로 도니
+// 실제 걸리는 시간은 약 절반(600 → 약 300초). 갈래마다 준비 약 45초가 따로 들므로 너무 작게 쪼개지 않는다.
+export const TARGET_SHARD_SECONDS = 600;
 // 시험 파일 몇 개를 갈래 하나에 맡길지(전체가 아니면 갈래 수 = 올림(파일 수 / 이 값), 1~24).
 export const SPECS_PER_SHARD = 6;
 // 이보다 많은 앱 파일이 (첫 화면 사슬·공용 부품을 빼고) 바로 부르는 파일은 공용 부품으로 보고 전체를 돌린다.
