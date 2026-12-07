@@ -15,8 +15,9 @@ const BUNDLE_TODAY = Array.from({ length: 12 }, (_, i) => REC(i + 1, i % 2 ? '�
 const BUNDLE_YESTERDAY = [REC(21, '어제 · 관심 주제'), REC(22, '어제 · 좋아한 매체')];
 
 // 서버 흉내 한 벌: 묶음(날짜별)·평가(저장 표)·키워드. calls에 부른 것을 쌓는다.
-async function recsServer(page, { hold = null, fail = false, learn = null } = {}) {
-  const store = { asks: [], ratings: new Map(), rateCalls: [], interestReads: 0, learns: [], candidate: false };
+async function recsServer(page, { hold = null, fail = false, learn = null, failNotes = false, seedNotes = [] } = {}) {
+  const opts_failNotes = failNotes;
+  const store = { asks: [], ratings: new Map(), rateCalls: [], interestReads: 0, learns: [], candidate: false, notes: [...seedNotes], noteCalls: [], seq: 0 };
   await page.route(u => u.origin === SB && u.pathname === '/functions/v1/ai-assist', async r => {
     let body = null; try { body = r.request().postDataJSON(); } catch { body = null; }
     if (body?.kind === 'now_interests') { // READ-추천 ④: 관심 키워드 후보 만들기(서버가 만들 때인지 정함)
@@ -45,6 +46,38 @@ async function recsServer(page, { hold = null, fail = false, learn = null } = {}
     const rows = [{ id: uid(900), workspace_id: 'w', topic: '가상주제', state: 'confirmed', origin: 'user', place: 'read', side: 'like', created_at: '2026-10-01T00:00:00Z' }];
     if (store.candidate) rows.push({ id: uid(901), workspace_id: 'w', topic: '가상후보', state: 'candidate', origin: 'ai', reason: '의견에서', place: 'read', side: 'like', created_at: '2026-10-06T00:00:00Z' });
     return r.fulfill({ json: rows });
+  });
+  // V89-RC4 의견 칸: app_ai_feedback(공용 의견 표) 흉내. 넣기·고치기·지우기를 모두 기록하고, 답글은 부모를 지우면 함께 지운다(표의 cascade).
+  await page.route(u => u.origin === SB && u.pathname === '/rest/v1/app_ai_feedback', async r => {
+    const req = r.request(), q = new URL(req.url()).searchParams, method = req.method();
+    const idOf = () => (q.get('id') || '').replace(/^eq\./, '');
+    store.noteCalls.push({ method, query: Object.fromEntries(q) });
+    if (hold?.notes) await hold.notes.promise;
+    if (method === 'GET') {
+      if (opts_failNotes) return r.fulfill({ status: 500, json: { message: 'x' } });
+      return r.fulfill({ json: [...store.notes].reverse().map(n => ({ ...n })) });
+    }
+    if (method === 'POST') {
+      const b = req.postDataJSON();
+      store.lastPost = b;
+      const n = { id: uid(5000 + ++store.seq), place: b.place, kind: b.kind, parent_id: b.parent_id || null, body: b.body, active: true, applied: null, created_at: `2026-10-06T0${store.seq % 10}:00:00Z` };
+      store.notes.push(n);
+      return r.fulfill({ status: 201, json: [n] });
+    }
+    if (method === 'PATCH') {
+      const b = req.postDataJSON();
+      store.lastPatch = b;
+      const n = store.notes.find(x => x.id === idOf());
+      if (!n) return r.fulfill({ json: [] });
+      n.active = b.active;
+      return r.fulfill({ json: [{ ...n }] });
+    }
+    if (method === 'DELETE') {
+      const id = idOf();
+      store.notes = store.notes.filter(x => x.id !== id && x.parent_id !== id);
+      return r.fulfill({ status: 204 });
+    }
+    return r.fallback();
   });
   await page.route(u => u.origin === SB && u.pathname === '/rest/v1/app_read_ratings', async r => {
     const req = r.request(), q = new URL(req.url()).searchParams, method = req.method();
@@ -223,3 +256,123 @@ test('추천 ④ AI 갱신: 서버가 실패해도 묶음·키워드 칸은 그�
   expect(f.errors).toEqual([]);
 });
 
+
+// 이 시험이 지키는 의견 칸 파일: feedback-panel.js(그리기 주인)·feedback-panel-model.mjs·feedback-data.js(서버 읽고 쓰기)·feedback-panel.css.
+// ── V89-RC4 ⑤~⑦ 의견 칸(설계 11절, 승인 시안 4·5·6번): 머리 줄 '의견 n', PC 옆 칸 / 폰 아래 판, 남기기·덧붙이기·끄기·삭제(5초 되돌리기). 저장은 서버만.
+const NOTE = (n, body, extra = {}) => ({ id: uid(4000 + n), place: 'read', kind: 'note', parent_id: null, body, active: true, applied: null, created_at: `2026-10-0${n}T00:00:00Z`, ...extra });
+const SEED = [NOTE(1, '가상 의견 하나'), NOTE(2, '가상 의견 둘', { applied: '노동 +' }), NOTE(3, '꺼 둔 가상 의견', { active: false }), NOTE(4, '가상 답글', { parent_id: uid(4001) })];
+const open = page => page.locator('#recsRoot [data-fb-open]');
+const aside = page => page.locator('#recsRoot [data-fb-aside]');
+const sheetBody = page => page.locator('#fbSheet [data-fb-host]');
+
+test('의견 PC 1280: 옆 칸이 늘 펼쳐져 있고(단추는 숨김), 의견·답글·반영 줄·꺼짐이 한 번에 그려진다', async ({ page }) => {
+  const f = await boot(page, 1280, { seedNotes: SEED });
+  await openRecs(page, 1280);
+  await expect(rows(page)).toHaveCount(12);
+  await expect(open(page)).toBeHidden();
+  await expect(aside(page).locator('.fb-title')).toHaveText('이런 걸 추천해 줘');
+  const notes = aside(page).locator('.fb-note');
+  await expect(notes).toHaveCount(3);
+  await expect(notes.first().locator('.fb-text').first()).toHaveText('꺼 둔 가상 의견'); // 새 의견이 위
+  await expect(notes.first()).toHaveClass(/is-off/);
+  await expect(notes.nth(1).locator('[data-fb-applied]')).toHaveText('반영: 노동 +');
+  await expect(notes.nth(2).locator('.fb-reply .fb-text')).toHaveText('가상 답글');
+  expect(f.store.noteCalls.every(c => c.method === 'GET' && c.query.place === 'eq.read' && c.query.kind === 'eq.note')).toBe(true);
+  expect(await noWideScroll(page)).toBe(true);
+  expect(f.errors).toEqual([]);
+});
+
+test('의견 폰 412: 숫자 자리는 받기 전 비어 있다가 한 번에 채워지고, 누르면 하단바 위에서 끝나는 아래 판이 열린다', async ({ page }) => {
+  const hold = { notes: {} }; hold.notes.promise = new Promise(res => { hold.notes.release = res; });
+  const f = await boot(page, 412, { seedNotes: SEED, hold });
+  await openRecs(page, 412);
+  await expect(rows(page)).toHaveCount(0 + 12, { timeout: 15000 }).catch(() => {});
+  await expect(open(page)).toBeVisible();
+  await expect(open(page).locator('[data-fb-n]')).toHaveText(''); // 0 → n 깜박임 없음: 받기 전에는 비어 있다
+  const w0 = (await open(page).boundingBox()).width;
+  hold.notes.release();
+  await expect(open(page).locator('[data-fb-n]')).toHaveText('2'); // 켜진 의견 수(답글·꺼 둔 것 제외)
+  expect(Math.abs((await open(page).boundingBox()).width - w0)).toBeLessThan(2); // 폭이 달라지지 않는다
+  await open(page).click();
+  await expect(sheetBody(page).locator('.fb-note')).toHaveCount(3);
+  const bar = await page.locator('#mobileMenuTab').boundingBox();
+  // 올라오는 움직임(0.16초)이 끝난 뒤의 자리: 판 아래 끝이 하단바 위쪽 끝보다 아래로 내려가지 않는다
+  await expect.poll(async () => { const b = await page.locator('#fbSheet').boundingBox(); return b.y + b.height <= bar.y + 1; }).toBe(true);
+  const send = await sheetBody(page).locator('.fb-send').boundingBox();
+  expect(send.width).toBeGreaterThanOrEqual(44);
+  // 테두리 없는 글자 단추(A안)
+  expect(await sheetBody(page).locator('.fb-send').evaluate(el => getComputedStyle(el).borderTopWidth)).toBe('0px');
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#fbSheet')).toHaveCount(0);
+  expect(await noWideScroll(page)).toBe(true);
+  expect(f.errors).toEqual([]);
+});
+
+test('의견: 남기기·덧붙이기·끄기·켜기는 서버에 저장되고 새로고침 뒤에도 그대로, 서버에는 허용된 칸만 보낸다', async ({ page }) => {
+  const f = await boot(page, 1280);
+  await openRecs(page, 1280);
+  await expect(rows(page)).toHaveCount(12);
+  await expect(aside(page).locator('[data-fb-empty]')).toBeVisible();
+  const box = aside(page).locator('[data-fb-input="new"]');
+  await box.fill('   ');
+  await aside(page).getByRole('button', { name: '남기기' }).click();
+  expect(f.store.notes.length).toBe(0); // 빈 글은 보내지 않는다
+  await box.fill('플랫폼 노동 글을 더 보고 싶어요');
+  await aside(page).getByRole('button', { name: '남기기' }).click();
+  await expect(aside(page).locator('.fb-note')).toHaveCount(1);
+  await expect(box).toHaveValue('');
+  expect(Object.keys(f.store.lastPost).sort()).toEqual(['body', 'kind', 'place', 'workspace_id']); // applied·active는 서버만
+  expect(f.store.lastPost).toMatchObject({ kind: 'note', place: 'read', body: '플랫폼 노동 글을 더 보고 싶어요' });
+  // 덧붙이기(답글, 한 단계)
+  await aside(page).locator('.fb-note .fb-menu > summary').first().click();
+  await aside(page).getByRole('button', { name: '덧붙이기' }).click();
+  await aside(page).locator('[data-fb-input="reply"]').fill('특히 배달 쪽');
+  await aside(page).locator('.fb-reply-form').getByRole('button', { name: '남기기' }).click();
+  await expect(aside(page).locator('.fb-reply .fb-text')).toHaveText('특히 배달 쪽');
+  expect(f.store.lastPost.parent_id).toBe(uid(5001));
+  await expect(aside(page).locator('.fb-reply .fb-menu-list [data-fb-act="reply"]')).toHaveCount(0); // 답글에는 덧붙이기가 없다(한 단계)
+  // 끄기 → 흐리게, 추천에 안 씀(서버 active=false)
+  await aside(page).locator('.fb-note > .fb-menu > summary').first().click();
+  await aside(page).locator('.fb-note > .fb-menu [data-fb-act="toggle"]').first().click();
+  await expect(aside(page).locator('.fb-note').first()).toHaveClass(/is-off/);
+  expect(f.store.lastPatch).toMatchObject({ active: false });
+  expect(Object.keys(f.store.lastPatch).sort()).toEqual(['active', 'updated_at']);
+  await page.reload();
+  await openRecs(page, 1280);
+  await expect(aside(page).locator('.fb-note')).toHaveCount(1);
+  await expect(aside(page).locator('.fb-note').first()).toHaveClass(/is-off/);
+  await expect(aside(page).locator('.fb-reply .fb-text')).toHaveText('특히 배달 쪽');
+  await aside(page).locator('.fb-note > .fb-menu > summary').first().click();
+  await aside(page).locator('.fb-note > .fb-menu [data-fb-act="toggle"]').first().click();
+  await expect(aside(page).locator('.fb-note').first()).not.toHaveClass(/is-off/);
+  expect(f.store.notes[0].active).toBe(true);
+  expect(f.errors).toEqual([]);
+});
+
+test('의견: 지우면 바로 사라지고 5초 안 [되돌리기]로 살아나며, 그냥 두면 서버에서 지워진다(답글도 함께)', async ({ page }) => {
+  const f = await boot(page, 1280, { seedNotes: SEED });
+  await openRecs(page, 1280);
+  await expect(aside(page).locator('.fb-note')).toHaveCount(3);
+  const del = id => aside(page).locator(`[data-fb-note="${id}"] > .fb-menu`);
+  await del(uid(4001)).locator('summary').click();
+  await del(uid(4001)).getByRole('button', { name: '삭제' }).click();
+  await expect(aside(page).locator('.fb-note')).toHaveCount(2);
+  expect(f.store.notes.length).toBe(4); // 아직 서버에서 지우지 않았다
+  await page.getByRole('button', { name: '되돌리기' }).click();
+  await expect(aside(page).locator('.fb-note')).toHaveCount(3);
+  await page.waitForTimeout(5500);
+  expect(f.store.notes.length).toBe(4); // 되돌렸으니 그대로
+  await del(uid(4001)).locator('summary').click();
+  await del(uid(4001)).getByRole('button', { name: '삭제' }).click();
+  await expect.poll(() => f.store.notes.length, { timeout: 9000 }).toBe(2); // 의견 + 그 아래 답글 함께
+  await expect(aside(page).locator('.fb-note')).toHaveCount(2);
+  expect(f.errors).toEqual([]);
+});
+
+test('의견: 서버가 못 읽으면 [다시] 한 줄(숫자 자리는 비움), 누르면 다시 읽는다', async ({ page }) => {
+  const f = await boot(page, 1280, { failNotes: true });
+  await openRecs(page, 1280);
+  await expect(aside(page).locator('[data-fb-retry]')).toBeVisible();
+  await expect(rows(page)).toHaveCount(12); // 추천 목록은 그대로
+  expect(f.errors.filter(e => !/500|Failed|status of/.test(e))).toEqual([]);
+});
