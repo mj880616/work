@@ -24,7 +24,7 @@ test('의견 재료: 내 읽기 곳 켠 글만, 검사에 걸린 글은 통째�
     note(1,'첫 의견'),
     note(5,'답 4',{parent_id:id(1)}),note(4,'답 3',{parent_id:id(1)}),
     note(3,'답 2',{parent_id:id(1)}),note(2,'답 1',{parent_id:id(1)}),
-    note(6,'비밀 sk-abcdefghijklmnopqrstuvwxyz0123456789'),
+    note(6,'비밀 '+'sk-'+'a'.repeat(40)),
     note(7,'꺼 둔 의견',{active:false}),note(8,'꺼진 부모의 답',{parent_id:id(7)}),
     note(9,'남의 의견',{workspace_id:OTHER}),note(10,'브리핑 의견',{place:'brief'}),note(11,'평가 줄',{kind:'rate'}),
     note(12,'어머니 이야기'),note(13,'<script>x</script>'),
