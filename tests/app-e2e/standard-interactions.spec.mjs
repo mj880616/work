@@ -835,7 +835,29 @@ const HOLD_SCREENS = [
   ['사진 작은 그림', photoTiles, [390, 880, 1280]],
   ['사진 폴더 줄', photoFolderRows, [390, 880, 1280]],
 ];
-const centerOf = l => l.evaluate(el => { el.scrollIntoView({ block: 'center', behavior: 'instant' }); const t = el.querySelector('h3,.lu-row-title') || el; const r = t.getBoundingClientRect(); return { x: r.left + Math.min(r.width / 2, 60), y: r.top + r.height / 2 }; });
+// V89-ST2: 화면이 줄을 다시 그리는 순간(사진 폴더 보기는 첫 화면에서 나무를 두 번 그림)에 집은 줄은 떨어져 나가 크기가 0이라 (0,0)을 쟀고,
+// 손가락이 줄 사이 빈 자리에 닿아 꾹 누르기가 시작되지 않았다(S11·P4 사진 폴더 줄 간헐 실패). 줄이 붙어 있고 크기가 잡힌 것을 확인한 자리만 쓴다(없으면 다시 집어 기다림).
+async function centerOf(l) {
+  let p = null;
+  await expect.poll(async () => {
+    p = await l.evaluate(el => {
+      if (!el.isConnected) return null;
+      el.scrollIntoView({ block: 'center', behavior: 'instant' });
+      const t = el.querySelector('h3,.lu-row-title') || el; const r = t.getBoundingClientRect();
+      return r.width > 0 && r.height > 0 ? { x: r.left + Math.min(r.width / 2, 60), y: r.top + r.height / 2 } : null;
+    });
+    return !!p;
+  }, { message: '꾹 누를 줄이 붙어 있고 크기가 잡히기를 기다림' }).toBe(true);
+  return p;
+}
+// 시험 도구 자체 시험: 줄이 늦게 그려져도(처음엔 크기 0) 줄 위의 자리를 돌려준다.
+test('centerOf: 늦게 그려지는 줄도 (0,0)이 아니라 줄 위 자리를 돌려준다', async ({ page }) => {
+  await page.setContent('<main><div id="r" style="display:none;margin:40px"><h3>가상 폴더</h3></div></main>');
+  setTimeout(() => page.evaluate(() => { document.getElementById('r').style.display = 'block'; }).catch(() => {}), 300);
+  const p = await centerOf(page.locator('#r'));
+  expect(p.x).toBeGreaterThan(0); expect(p.y).toBeGreaterThan(0);
+  expect(await page.evaluate(({ x, y }) => document.elementFromPoint(x, y)?.closest('#r') !== null, p)).toBe(true);
+});
 async function holdAt(page, l) {
   const p = await centerOf(l), cdp = await page.context().newCDPSession(page);
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: p.x, y: p.y, id: 0 }] });
