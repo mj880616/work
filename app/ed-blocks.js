@@ -10,7 +10,7 @@
 //   - A phone (S71-66, P6 — PHONE_TOUCH_QUERY): no handle; hold a spot with no letters for HOLD_MS → the block lifts and its menu opens
 //     beside the finger; drag on to move it. Letters keep the browser's own long press (낱말 고르기). The toolbar ⠿ opens the cursor block's menu.
 // Every change is one ordinary editor step (↶ undoes it).
-import {DEFAULT_BODY, CHECK_MARKER} from './ed-schema.mjs';
+import {DEFAULT_BODY, CHECK_MARKER, PHOTO_ROW_MAX} from './ed-schema.mjs';
 import {createEdgeScroll} from './drag-edge-scroll.js';
 import {menuKindOf, menuKeysFor, COMMON_LABELS} from './ed-block-menu-model.mjs';
 import {blockIcon} from './ed-icons.js';
@@ -432,21 +432,34 @@ export function mountBlocks({pm, view, schema, root, box, bar = root, handles = 
   // ── block menu ──
   const menu = make('div', 'ed-menu ed-pop ed-block-menu'); menu.hidden = true; menu.setAttribute('role', 'menu'); menu.setAttribute('aria-label', '블록 메뉴');
   bar.append(menu);
-  let menuFor = -1, opener = null, extras = [];
+  let menuFor = -1, opener = null, extras = [], menuPhoto = null; // menuPhoto: 메뉴가 가리키는 사진 한 장의 자리(없으면 null)
   const item = (key, text) => { const b = make('button', '', text); b.type = 'button'; b.dataset.edBlockCmd = key; b.setAttribute('role', 'menuitem'); return b; };
   const turnName = new Map(TURN_ITEMS);
   // at: null = beside the handle (below it, else above; the first item takes the focus); {x, y} = beside a finger (above it when it
   // fits, else below, never under it; the focus stays in the text); {el} = under a toolbar button (the focus stays in the text).
-  function openMenu(index, at = null) {
+  // 메뉴가 가리키는 사진(NOTE-사진우클릭, 2026-12-07): 사진 한 장을 직접 가리킨 곳(우클릭)의 사진 → 아니면 이 블록 안에서 골라진 사진 → 한 줄 사진 블록은 그 사진.
+  // '지금 선택'을 그대로 따르지 않는다: 다른 블록의 사진이 골라져 있어도 이 블록 메뉴가 그 사진에 적용되지 않게 한다(⠿ 메뉴와 우클릭 메뉴가 같은 대상 지정을 쓴다).
+  function photoTarget(node, index, photoPos) {
+    if (node.type !== N.image && node.type !== N.photo_row) return null;
+    let pos = 0; for (let i = 0; i < index; i++) pos += view.state.doc.child(i).nodeSize;
+    const end = pos + node.nodeSize, inside = p => typeof p === 'number' && p > pos && p < end && view.state.doc.nodeAt(p)?.type === N.image;
+    if (node.type === N.image) return pos;
+    if (inside(photoPos)) return photoPos;
+    const sel = view.state.selection;
+    return sel instanceof pm.NodeSelection && inside(sel.from) ? sel.from : null;
+  }
+  // at.pointer: 마우스 오른쪽 클릭 — 누른 자리 오른쪽 아래에 열고(안 들어가면 위·왼쪽), 첫 항목에 초점을 준다(키보드로 오가기).
+  function openMenu(index, at = null, photoPos = null) {
     const node = view.state.doc.maybeChild(index);
     if (!node) return;
     if (!menu.hidden) closeMenu();
     menuFor = index;
+    menuPhoto = photoTarget(node, index, photoPos);
     opener = at?.el || (at ? null : grip);
     const text = isTextual(node);
     // 블록 종류마다 적용되는 항목만(ed-block-menu-model.mjs의 표). 사진·표 항목은 편집기가 그 블록에 쓸 수 있을 때만 준다(insert.extras(node, index) → [{key, text, run, disabled}]).
-    extras = insert.extras ? insert.extras(node, index) : [];
-    const kind = menuKindOf(node.type.name, {photoChosen: node.type.name === 'photo_row' && extras.length > 0});
+    extras = insert.extras ? insert.extras(node, index, menuPhoto) : [];
+    const kind = menuKindOf(node.type.name, {photoChosen: node.type.name === 'photo_row' && menuPhoto !== null && extras.length > 0});
     menu.replaceChildren();
     let sepDone = false;
     for (const key of menuKeysFor(kind)) {
@@ -466,7 +479,11 @@ export function mountBlocks({pm, view, schema, root, box, bar = root, handles = 
     const m = menu.getBoundingClientRect(), vh = window.visualViewport?.height || innerHeight, vw = innerWidth;
     const bottomRoom = vw <= 760 ? 72 : 12;
     let top, left, maxH;
-    if (at && !at.el) {
+    if (at?.pointer) {
+      const below = vh - bottomRoom - at.y - 2, above = at.y - 10;
+      if (m.height <= below || below >= above) { top = at.y + 2; maxH = below; } else { top = Math.max(8, at.y - 2 - Math.min(m.height, above)); maxH = above; }
+      left = at.x + m.width + 8 > vw ? at.x - m.width : at.x;
+    } else if (at && !at.el) {
       // A finger is about 2×24px around (x, y): the menu keeps out of that band.
       const above = at.y - 28, below = vh - bottomRoom - (at.y + 28);
       if (m.height <= above - 8) { top = above - m.height; maxH = above - 8; }
@@ -484,13 +501,13 @@ export function mountBlocks({pm, view, schema, root, box, bar = root, handles = 
     const drawn = menu.getBoundingClientRect();
     if (Math.abs(drawn.top - top) > 1) menu.style.top = `${Math.round(top - (drawn.top - top))}px`;
     if (Math.abs(drawn.left - parseFloat(menu.style.left)) > 1) menu.style.left = `${Math.round(parseFloat(menu.style.left) - (drawn.left - parseFloat(menu.style.left)))}px`;
-    if (!at) menu.querySelector('button:not([disabled])')?.focus({preventScroll: true});
+    if (!at || at.pointer) menu.querySelector('button:not([disabled])')?.focus({preventScroll: true});
     changed();
   }
   function closeMenu(refocus = false) {
     hideLift();
     if (menu.hidden) return false;
-    menu.hidden = true; menuFor = -1; opener?.setAttribute('aria-expanded', 'false'); opener = null;
+    menu.hidden = true; menuFor = -1; menuPhoto = null; opener?.setAttribute('aria-expanded', 'false'); opener = null;
     delete menu.dataset.edFor;
     if (refocus) view.focus();
     changed();
@@ -514,9 +531,9 @@ export function mountBlocks({pm, view, schema, root, box, bar = root, handles = 
   menu.addEventListener('mousedown', e => e.preventDefault());
   menu.addEventListener('click', e => {
     const b = e.target.closest('button'); if (!b || b.disabled) return;
-    const index = menuFor, cmd = b.dataset.edBlockCmd;
+    const index = menuFor, cmd = b.dataset.edBlockCmd, target = menuPhoto;
     closeMenu();
-    blockCmd(index, cmd);
+    blockCmd(index, cmd, target);
     view.focus();
     const c = chosenTop(); if (c) place(c, true); else place(topOfSelection());
   });
@@ -582,21 +599,29 @@ export function mountBlocks({pm, view, schema, root, box, bar = root, handles = 
       default: return null;
     }
   }
-  function blockCmd(index, cmd) {
+  // photo: 메뉴가 가리킨 사진 한 장의 자리(복제·삭제는 그 한 장에만, 없으면 블록 전체).
+  function blockCmd(index, cmd, photo = null) {
     const doc = view.state.doc, node = doc.maybeChild(index);
     if (!node) return;
     let pos = 0; for (let i = 0; i < index; i++) pos += doc.child(i).nodeSize;
     const end = pos + node.nodeSize, tr = view.state.tr;
     if (cmd.startsWith('x:')) { extras.find(x => 'x:' + x.key === cmd)?.run(); return; }
-    if (cmd === 'copy') {
+    if (cmd === 'copy' && node.type === N.photo_row && photo !== null && view.state.doc.nodeAt(photo)?.type === N.image) {
+      // 묶음 안 사진 한 장 복제: 그 사진 바로 뒤에 같은 사진(묶음이 가득이면 묶음 아래 한 줄 사진으로).
+      const one = view.state.doc.nodeAt(photo), full = node.childCount >= PHOTO_ROW_MAX;
+      const at = full ? end : photo + one.nodeSize;
+      tr.insert(at, full && one.attrs.row != null ? one.type.create({...one.attrs, row: null}) : one);
+      try { tr.setSelection(pm.NodeSelection.create(tr.doc, at)); } catch { /* 선택은 그대로 */ }
+    } else if (cmd === 'copy') {
       tr.insert(end, node);
       tr.setSelection(node.isAtom ? pm.NodeSelection.create(tr.doc, end) : pm.TextSelection.near(tr.doc.resolve(end + 1)));
     } else if (cmd === 'del') {
       // 사진 삭제는 어떤 경우에도 그 한 장만(S87-05): 묶음 안의 사진 한 장이 골라져 있으면 그 사진만 지운다(묶음 전체가 아니라). 묶음에 그 한 장뿐이면 묶음도 같이 간다.
-      const sel = view.state.selection;
-      if (node.type === N.photo_row && node.childCount > 1 && sel instanceof pm.NodeSelection && sel.node.type === N.image && sel.from > pos && sel.to < end) {
-        tr.delete(sel.from, sel.to);
-        try { tr.setSelection(pm.TextSelection.near(tr.doc.resolve(Math.min(sel.from, tr.doc.content.size)), -1)); } catch { /* 선택은 그대로 */ }
+      const sel = view.state.selection, one = photo !== null ? view.state.doc.nodeAt(photo) : (sel instanceof pm.NodeSelection && sel.node.type === N.image ? sel.node : null);
+      const from = photo !== null ? photo : sel.from;
+      if (node.type === N.photo_row && node.childCount > 1 && one?.type === N.image && from > pos && from + one.nodeSize < end) {
+        tr.delete(from, from + one.nodeSize);
+        try { tr.setSelection(pm.TextSelection.near(tr.doc.resolve(Math.min(from, tr.doc.content.size)), -1)); } catch { /* 선택은 그대로 */ }
         view.dispatch(tr.scrollIntoView());
         return;
       }
@@ -782,6 +807,26 @@ export function mountBlocks({pm, view, schema, root, box, bar = root, handles = 
     isOpen: () => !menu.hidden || !slashBox.hidden,
     close: () => { const a = closeMenu(); const b = closeSlash(true); return a || b; },
     moveBlock, blockCmd,
+    // 사진 한 장(.ed-photo 요소)을 가리켜 그 사진의 메뉴를 (x, y)에 연다(PC 우클릭). 열 수 없으면 false(브라우저 기본 메뉴가 그대로 뜬다).
+    openPhotoMenu(fig, x, y) {
+      const src = photoSourceAt(fig);
+      if (!src) return false;
+      const index = view.state.doc.resolve(src.pos).index(0);
+      if (!view.state.doc.maybeChild(index)) return false;
+      try { view.dispatch(view.state.tr.setSelection(pm.NodeSelection.create(view.state.doc, src.pos))); } catch { return false; }
+      // 사진을 고르면 브라우저가 그 사진을 화면 안으로 스크롤할 때가 있고, 스크롤은 열린 메뉴를 닫는다(위 onScroll). 그 스크롤이 지난 뒤(다음 그림 그리기)에 메뉴를 연다.
+      requestAnimationFrame(() => {
+        if (gone || view.isDestroyed || !view.dom.isConnected) return;
+        openMenu(index, {x, y, pointer: true}, src.pos);
+        if (menu.hidden) return;
+        // 오른쪽 버튼을 놓을 때(브라우저·운영체제에 따라 메뉴 요청 뒤에 온다) 편집기가 초점을 도로 가져가므로, 놓은 뒤 첫 항목에 다시 준다.
+        const focusFirst = () => { if (!menu.hidden && !menu.contains(document.activeElement)) menu.querySelector('button:not([disabled])')?.focus({preventScroll: true}); };
+        const onUp = () => setTimeout(focusFirst, 0);
+        window.addEventListener('mouseup', onUp, {once: true, capture: true});
+        setTimeout(() => window.removeEventListener('mouseup', onUp, true), 600);
+      });
+      return true;
+    },
     destroy() { gone = true; stopHold(); media?.removeEventListener?.('change', syncPhone); document.removeEventListener('pointerdown', outside, true); window.removeEventListener('scroll', onScroll, true); view.dom.removeEventListener('keydown', composeKey, true); menu.remove(); slashBox.remove(); grip.remove(); line.remove(); lift.remove(); },
   };
 }
