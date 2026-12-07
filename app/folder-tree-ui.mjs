@@ -115,9 +115,13 @@ export function ftFailRowHtml({depth = 1, attrs = {}, retry = '', text, reason =
 
 // 휴지통 줄(상자 맨 아래 회색). count 없으면 숫자 없음.
 // S69-27: current = 지금 고른 줄(PC 나무 표시), tree = 나무 안 줄(role treeitem), countLabel = 숫자 읽는 말. 다른 사용처는 기본값 그대로.
-export function ftTrashRowHtml({count = null, attrs = {}, label = '휴지통', current = false, tree = false, countLabel = ''} = {}) {
+// emptyKey(C15, 이슈 3636번): 비우기가 있는 휴지통이면 그 이름 — PC 우클릭이 [휴지통 비우기] 한 줄 메뉴(context-menu.js)를 연다.
+// 비우기가 없는 휴지통([파일] 클라우드 휴지통 등)은 주지 않는다(우클릭은 지금 그대로).
+export function ftTrashRowHtml({count = null, attrs = {}, label = '휴지통', current = false, tree = false, countLabel = '', emptyKey = ''} = {}) {
   const icon = '<span class="ft-ico ft-ico-trash" aria-hidden="true"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" focusable="false"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg></span>';
-  return `<div class="ft-row ft-trash ft-top${current ? ' ft-current' : ''}"${tree ? ' role="treeitem"' : ''}><button type="button" class="ft-btn ft-main"${attrsHtml(attrs)}${current ? ' aria-current="true"' : ''}>${icon}<span class="ft-name">${esc(label)}</span>${count === null || count === undefined || count === '' ? '' : `<span class="ft-num"${countLabel ? ` aria-label="${esc(countLabel)}"` : ''}>${esc(count)}</span>`}</button></div>`;
+  const n = count === null || count === undefined || count === '' ? '' : String(count);
+  const ctx = emptyKey ? ` data-ctx-trash="${esc(emptyKey)}"${n ? ` data-ctx-trash-n="${esc(n)}"` : ''}` : '';
+  return `<div class="ft-row ft-trash ft-top${current ? ' ft-current' : ''}"${tree ? ' role="treeitem"' : ''}${ctx}><button type="button" class="ft-btn ft-main"${attrsHtml(attrs)}${current ? ' aria-current="true"' : ''}>${icon}<span class="ft-name">${esc(label)}</span>${count === null || count === undefined || count === '' ? '' : `<span class="ft-num"${countLabel ? ` aria-label="${esc(countLabel)}"` : ''}>${esc(count)}</span>`}</button></div>`;
 }
 
 // 둥근 상자. head: 머리줄 HTML(없으면 머리 없음), body: 안 줄들. collapsible이면 머리가 접기 단추(toggleAttrs로 누름을 받는다).
