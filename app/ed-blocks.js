@@ -446,14 +446,17 @@ export function mountBlocks({pm, view, schema, root, box, bar = root, handles = 
     const text = isTextual(node);
     // 블록 종류마다 적용되는 항목만(ed-block-menu-model.mjs의 표). 사진·표 항목은 편집기가 그 블록에 쓸 수 있을 때만 준다(insert.extras(node, index) → [{key, text, run, disabled}]).
     extras = insert.extras ? insert.extras(node, index) : [];
-    const kind = menuKindOf(node.type.name, {photoChosen: node.type.name === 'photo_row' && extras.length > 0});
+    const kind = menuKindOf(node.type.name, {photoChosen: node.type.name === 'photo_row' && extras.some(e => e.key !== 'wide')});
     menu.replaceChildren();
     let sepDone = false;
     for (const key of menuKeysFor(kind)) {
       if (key.startsWith('x:')) {
         const x = extras.find(e => 'x:' + e.key === key);
         if (!x) continue;
-        const b = item(key, x.text); b.dataset.edBlockExtra = '1'; b.disabled = !!x.disabled; menu.append(b);
+        const b = item(key, x.text); b.dataset.edBlockExtra = '1'; b.disabled = !!x.disabled;
+        // 켜고 끄는 항목(글 폭 넘게 보기): 켜짐이면 ✓(CSS)로 보이고 보조기기에도 알린다.
+        if (typeof x.on === 'boolean') { b.setAttribute('role', 'menuitemcheckbox'); b.setAttribute('aria-checked', x.on ? 'true' : 'false'); }
+        menu.append(b);
       } else if (key.startsWith('turn:')) {
         if (!sepDone) { menu.append(make('span', 'ed-block-sep ed-block-sep-turn', kind === 'text' ? '바꾸기' : '다른 블록으로')); sepDone = true; }
         const b = item(key, turnName.get(key.slice(5)) || key.slice(5)); b.disabled = !text || key === 'turn:' + kindOf(node); menu.append(b);

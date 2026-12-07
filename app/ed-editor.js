@@ -97,6 +97,7 @@ const nameFrom = (el, prefix, list) => { const m = new RegExp(`\\b${prefix}-([a-
 
 function buildSchema(pm) {
   const tables = pm.tableNodes({tableGroup: 'block', cellContent: 'block+', cellAttributes: {}});
+  tables.table = {...tables.table, attrs: {wide: {default: null}}};  // 글 폭 넘게 보기(#3698)
   return new pm.Schema({
     nodes: {
       doc: {content: 'block+'},
@@ -138,12 +139,12 @@ function buildSchema(pm) {
       // Our own photo (a place until ②). Pasted <img> never becomes one: transformPastedHTML turns it into letters first.
       // S48-21: a photo drags (to set it beside another photo: handleDrop).
       image: {group: 'block', atom: true, selectable: true, draggable: true,
-        attrs: {src: {default: null}, alt: {default: ''}, align: {default: null}, width: {default: null}, wrap: {default: null}, row: {default: null}, wait: {default: null}},
+        attrs: {src: {default: null}, alt: {default: ''}, align: {default: null}, width: {default: null}, wrap: {default: null}, row: {default: null}, wait: {default: null}, wide: {default: null}},
         parseDOM: [{tag: 'figure.ed-photo', getAttrs: el => ({src: null, alt: el.getAttribute('data-alt') || ''})}],
         toDOM: n => ['figure', {class: 'ed-photo is-place ed-center', 'data-alt': n.attrs.alt, contenteditable: 'false'},
           ['span', {class: 'ed-photo-mark'}, '사진 자리'], ['figcaption', {class: 'ed-photo-cap'}, n.attrs.alt || '사진은 다음 단계부터 넣을 수 있어요']]},
       // S48-21 사진 나란히: 2..PHOTO_ROW_MAX photos on one line (rowsPlugin unwraps a row left with one photo).
-      photo_row: {group: 'block', content: 'image+', attrs: {tile: {default: null}}, parseDOM: [{tag: 'div.ed-photo-row'}], toDOM: () => ['div', {class: 'ed-photo-row'}, 0]},
+      photo_row: {group: 'block', content: 'image+', attrs: {tile: {default: null}, wide: {default: null}}, parseDOM: [{tag: 'div.ed-photo-row'}], toDOM: () => ['div', {class: 'ed-photo-row'}, 0]},
       // S48-21 [파일]: a file card (our own id, name and size). Pasted HTML never makes one (no parseDOM).
       file: {group: 'block', atom: true, selectable: true, draggable: false,
         attrs: {src: {default: null}, name: {default: ''}, size: {default: null}},
@@ -819,6 +820,7 @@ export async function createDocEditor({host, value = null, onChange = null, labe
       while (this.colgroup.childElementCount > widths.length) this.colgroup.lastChild.remove();
       while (this.colgroup.childElementCount < widths.length) this.colgroup.append(document.createElement('col'));
       [...this.colgroup.children].forEach((col, i) => { col.style.width = lay ? lay.cols[i] : ''; });
+      this.dom.classList.toggle('ed-wide', this.node.attrs.wide === true);
       this.table.classList.toggle('ed-fixed', !!lay);
       this.table.style.minWidth = '';
       this.table.style.width = lay ? `${lay.width}px` : '';
@@ -1137,6 +1139,15 @@ export async function createDocEditor({host, value = null, onChange = null, labe
       return;
     }
   });
+  // 글 폭 넘게 보기(#3698): 글 폭 선(.line-w)을 쓰는 화면(600px 이상)에서만. 켠 블록은 글 폭을 넘어 본문 칸 끝까지(CSS .ed-wide), 표는 칸 폭에 맞춘다.
+  // 켠 상태는 그 블록의 속성(wide)으로 노트 내용에 저장된다(새 저장소 없음). 블록 메뉴 항목과 마우스를 올리면 나오는 ↔ 단추가 같은 토글을 쓴다.
+  const wideMedia = window.matchMedia?.('(min-width: 600px)');
+  const wideRoom = () => !wideMedia || wideMedia.matches;
+  const toggleWide = pos => {
+    const node = view.state.doc.nodeAt(pos);
+    if (!node || !(node.type === N.table || node.type === N.photo_row || node.type === N.image)) return;
+    view.dispatch(view.state.tr.setNodeAttribute(pos, 'wide', node.attrs.wide === true ? null : true));
+  };
   // NOTE-노션편집 ①(나): the block parts (handle ⋮⋮ and its menu, the '/' list). Made for the openers that ask (notes); none elsewhere.
   if (blocks || slash) {
     blockPart = mountBlocks({pm, view, schema, root, box, bar, handles: !!blocks?.on, grab: !!blocks, slash,
@@ -1151,19 +1162,22 @@ export async function createDocEditor({host, value = null, onChange = null, labe
         // 블록 메뉴에 편집기가 더하는 항목(어느 항목이 어느 종류에 나오는지는 ed-block-menu-model.mjs의 표가 정한다):
         // 사진 = 자르기·정렬·원래 크기·따로 놓기/옆 사진과 나란히, 표 = 줄·칸 넣기/빼기·머리줄. 그 블록에 쓸 수 있는 것만 준다.
         extras: (node, index) => {
+          const at = () => { let pos = 0; for (let i = 0; i < index; i++) pos += view.state.doc.child(i).nodeSize; return pos; };
+          // 글 폭 넘게 보기(#3698): 글 폭 선을 쓰는 화면(노트·일기)의 사진·사진 묶음·표에만. 폰·폴드 접은 화면(600px 미만)은 글 폭을 안 쓰니 없다. 켜짐 표시 = on.
+          const wide = lineWidth && wideRoom() && (node.type === N.table || node.type === N.photo_row || (node.type === N.image && !node.attrs.wrap))
+            ? [{key: 'wide', text: '글 폭 넘게 보기', on: node.attrs.wide === true, run: () => toggleWide(at())}] : [];
           if (node.type === N.table) {
-            const at = () => { let pos = 0; for (let i = 0; i < index; i++) pos += view.state.doc.child(i).nodeSize; return pos; };
             const go = key => () => {
               const pos = at(), st = view.state, d = inNode(st, N.table);
               if (d < 0 || st.selection.$from.before(d) !== pos) view.dispatch(st.tr.setSelection(pm.TextSelection.near(st.doc.resolve(pos + 1), 1)));
               tableCmd(key);
             };
             return [['rowBefore', '위에 행'], ['rowAfter', '아래에 행'], ['colBefore', '왼쪽에 열'], ['colAfter', '오른쪽에 열'], ['rowDel', '행 삭제'], ['colDel', '열 삭제'], ['head', '머리줄']]
-              .map(([key, text]) => ({key, text, run: go(key)}));
+              .map(([key, text]) => ({key, text, run: go(key)})).concat(wide);
           }
           if (node.type !== N.image && node.type !== N.photo_row) return [];
           const c = chosenPhoto();
-          if (!c) return [];
+          if (!c) return wide;
           const out = [];
           if (photos?.crop && c.node.attrs.src) out.push({key: 'crop', text: '자르기', run: cropPhoto});
           if (!c.row) for (const [v, text] of [['left', '왼쪽 정렬'], ['center', '가운데 정렬'], ['right', '오른쪽 정렬']]) out.push({key: 'align-' + v, text, run: () => setAlign(v), disabled: (c.node.attrs.align || 'center') === v});
@@ -1172,7 +1186,7 @@ export async function createDocEditor({host, value = null, onChange = null, labe
           if (c.node.attrs.width) out.push({key: 'size-reset', text: '원래 크기', run: () => view.dispatch(view.state.tr.setNodeAttribute(c.pos, 'width', null))});
           if (c.row) out.push({key: 'apart', text: '따로 놓기', run: apartPhoto});
           else out.push({key: 'join', text: '옆 사진과 나란히', run: joinPhoto, disabled: !canJoin(view.state)});
-          return out;
+          return out.concat(wide);
         }},
       photoMove: photos ? {move: movePhoto, full: rowFull} : null,
       changed: () => { syncBox(); syncBlocksButton(); }, onPhone: () => syncBlocksButton()});
@@ -1192,6 +1206,44 @@ export async function createDocEditor({host, value = null, onChange = null, labe
   if (lineWidth) {
     box.classList.add('line-w', 'line-w-host');
     import('./line-width.js').then(({mountLineWidth}) => { if (!lineGone) lineGrip = mountLineWidth({host: box, target: box}); }).catch(() => { /* 손잡이 없이 기본 폭 */ });
+  }
+  // 글 폭 넘게 보기 ↔ 단추(#3698): 사진·사진 묶음·표에 마우스를 올리면 그 블록 오른쪽 위에 작게 나온다(테두리 없는 아이콘). 블록 메뉴 항목과 같은 토글.
+  // 마우스 전용(손가락·키보드는 블록 메뉴). 폰·폴드 접은 화면(600px 미만)은 글 폭을 안 쓰니 없다. 항상 DOM에 있고 보이기만 바뀐다(자리는 블록 위 떠 있음).
+  if (lineWidth) {
+    const wideBtn = document.createElement('button');
+    wideBtn.type = 'button'; wideBtn.className = 'ed-wide-btn'; wideBtn.hidden = true; wideBtn.textContent = '↔';
+    wideBtn.title = '글 폭 넘게 보기'; wideBtn.setAttribute('aria-label', '글 폭 넘게 보기'); wideBtn.setAttribute('aria-pressed', 'false');
+    wideBtn.addEventListener('mousedown', e => e.preventDefault());
+    box.append(wideBtn);
+    let wideAt = null;   // 단추가 붙은 맨 위 블록의 DOM
+    const wideTargetAt = el => {
+      let top = el?.closest?.('.ed-photo, .ed-photo-row, .ed-stack-wrap, .ed-table-wrap');
+      while (top && top.parentElement !== view.dom) top = top.parentElement?.closest?.('.ed-photo, .ed-photo-row, .ed-stack-wrap, .ed-table-wrap') || null;
+      return top && !top.classList.contains('ed-wrap-left') && !top.classList.contains('ed-wrap-right') ? top : null;
+    };
+    const wideIndexOf = dom => { let found = -1; view.state.doc.forEach((n, off) => { if (found < 0 && view.nodeDOM(off) === dom) found = off; }); return found; };
+    const hideWide = () => { wideBtn.hidden = true; wideAt = null; };
+    const showWide = dom => {
+      const pos = wideIndexOf(dom), node = pos < 0 ? null : view.state.doc.nodeAt(pos);
+      if (!node || node.attrs.wrap || !wideRoom()) { hideWide(); return; }
+      wideAt = dom; wideBtn.hidden = false;
+      wideBtn.setAttribute('aria-pressed', node.attrs.wide === true ? 'true' : 'false');
+      const r = dom.getBoundingClientRect(), b = box.getBoundingClientRect();
+      wideBtn.style.left = `${Math.round(r.right - b.left - wideBtn.offsetWidth - 4)}px`; wideBtn.style.top = `${Math.round(r.top - b.top + 4)}px`;
+    };
+    view.dom.addEventListener('pointermove', e => {
+      if (e.pointerType !== 'mouse') return;
+      const dom = wideTargetAt(e.target);
+      if (dom) { if (dom !== wideAt || wideBtn.hidden) showWide(dom); } else if (!wideBtn.contains(e.target)) hideWide();
+    });
+    box.addEventListener('pointerleave', hideWide);
+    wideBtn.addEventListener('click', e => {
+      e.preventDefault(); e.stopPropagation();
+      const pos = wideAt ? wideIndexOf(wideAt) : -1;
+      if (pos < 0) return;
+      toggleWide(pos);
+      if (wideAt?.isConnected) showWide(wideAt); else hideWide();
+    });
   }
 
   // ── commands ──
@@ -1645,7 +1697,8 @@ export async function createDocEditor({host, value = null, onChange = null, labe
     const mk = (tag, cls) => { const e = document.createElement(tag); e.className = cls; return e; };
     if (!isStackRow(node)) {
       const d = mk('div', 'ed-photo-row');
-      return {dom: d, contentDOM: d, update: n => n.type === node.type && !isStackRow(n) && ((node = n), true)};
+      d.classList.toggle('ed-wide', node.attrs.wide === true);
+      return {dom: d, contentDOM: d, update: n => { if (n.type !== node.type || isStackRow(n)) return false; node = n; d.classList.toggle('ed-wide', node.attrs.wide === true); return true; }};
     }
     const outer = mk('div', 'ed-stack-wrap'), frame = mk('div', 'ed-stack-frame'), content = mk('div', 'ed-photo-row ed-stack');
     const more = mk('button', 'ed-stack-more'); more.type = 'button'; more.contentEditable = 'false';
@@ -1654,6 +1707,7 @@ export async function createDocEditor({host, value = null, onChange = null, labe
     frame.append(content, ...grabs); outer.append(frame, more);
     let open = false, hidden = 0;
     const paint = () => {
+      outer.classList.toggle('ed-wide', node.attrs.wide === true);
       const rows = stackRowsOf(node), lines = rows.length ? Math.max(...rows) + 1 : 0, counts = [];
       for (const r of rows) counts[r] = (counts[r] || 0) + 1;
       content.style.setProperty('--ed-cols', String(Math.max(1, ...counts.filter(Boolean))));
@@ -1751,6 +1805,7 @@ export async function createDocEditor({host, value = null, onChange = null, labe
     };
     const applyWidth = () => {
       applyRow();
+      dom.classList.toggle('ed-wide', node.attrs.wide === true);
       dom.classList.remove('ed-wrap-left', 'ed-wrap-right');
       if (node.attrs.wrap) { dom.style.removeProperty('width'); dom.classList.remove('ed-photo-sized'); dom.classList.add('ed-wrap-' + node.attrs.wrap); }
       else if (node.attrs.width) { dom.style.width = node.attrs.width + 'px'; dom.classList.add('ed-photo-sized'); }
