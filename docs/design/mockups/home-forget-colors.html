@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>시안 — 잊지 말기 목록에서 업무·가족을 색으로 나눠 보이기 (폰 412·PC 1280, 밝게·어둡게)</title>
+<!-- V89-HM1 / 이슈 #3637. 시안 전용(앱 코드 아님). 모든 글자·자료는 합성(예시)이다. 값은 app/theme-tokens.css 기본 테마(먹)의 밝은·어두운 값을 그대로 옮겼다. -->
+<style>
+  :root{--pg:#e9e8ee;--pgink:#2b2930;--pgfaint:#6b6874}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--pg);color:var(--pgink);font-family:system-ui,-apple-system,"Noto Sans KR",sans-serif;font-size:14px}
+  h1{font-size:16px;margin:16px 16px 4px}
+  h2{font-size:15px;margin:22px 16px 4px}
+  p.note{margin:0 16px 8px;color:var(--pgfaint);font-size:13px;line-height:1.5;max-width:920px}
+  .tag{font-size:11px;color:#fff;background:#4a4a46;border-radius:4px;padding:1px 6px;margin-left:6px;vertical-align:1px}
+  .ctl{margin:6px 16px 0;font-size:13px}
+  .wrap{display:flex;flex-wrap:wrap;gap:14px;padding:6px 16px 4px;align-items:flex-start}
+  .pcrow{padding:6px 16px 4px;display:grid;gap:14px;overflow-x:auto}
+  .cap{font-size:12px;color:var(--pgfaint);margin:0 0 4px}
+  body.gray .scr{filter:grayscale(1)}
+
+  /* 기본 테마(먹) 값 그대로 — theme-tokens.css */
+  .t-l{--bg:#f3f1ea;--surface:#fffefa;--ink:#2a2a23;--muted:#6e6c60;--faint:#8f8c7f;--border:#e2ddd0;--bstrong:#cfc8b6;--warn:#a8741a;
+       --work:#3d6585;--work-soft:#e7eef4;--fam:#a35a45;--fam-soft:#f5e9e4}
+  .t-d{--bg:#161613;--surface:#1f1f1b;--ink:#ebe9e1;--muted:#b1aea2;--faint:#938f84;--border:#34332d;--bstrong:#4a4840;--warn:#e2b866;
+       --work:#8fb0cf;--work-soft:#1d2a37;--fam:#dba08c;--fam-soft:#35241f}
+  .scr{background:var(--bg);color:var(--ink);border:1px solid var(--bstrong);border-radius:14px;overflow:hidden;font-size:13px}
+  .phone{width:412px}.pc{width:1280px;display:grid;grid-template-columns:200px 1fr}
+  .menu{border-right:.5px solid var(--bstrong);padding:12px 10px;color:var(--muted);font-size:13px;line-height:2}
+  .menu b{color:var(--ink);font-weight:500}
+  .main{padding:10px 12px;min-width:0}
+  .pc .main{max-width:760px;padding:14px 20px}
+  .top{display:flex;align-items:center;gap:8px;min-height:28px;font-size:15px;margin-bottom:4px}
+  .top .sub{margin-left:auto;color:var(--faint);font-size:12px}
+  .box{background:var(--surface);border:.5px solid var(--bstrong);border-radius:8px;padding:2px 10px 4px}
+  .box+.box{margin-top:8px}
+  ul{list-style:none;margin:0;padding:0}
+  li.it{padding:6px 0 4px;border-top:.5px solid var(--bstrong)}
+  li.it:first-child{border-top:0}
+  .body{margin:0;font-size:13px;line-height:1.4;color:var(--ink)}
+  .row2{display:flex;align-items:center;gap:4px;margin-top:3px;min-height:28px}
+  .meta{flex:1 1 0;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--faint);font-size:12px}
+  .acts{flex:none;display:flex;align-items:center;gap:0;margin-left:auto}
+  /* 테두리 없는 단추(A안): 글자만, 누르는 칸은 높이 28px·가로 여유 */
+  .acts button{border:0;background:transparent;color:var(--muted);font:inherit;font-size:12px;height:28px;padding:0 7px;cursor:default}
+  .acts button.more{padding:0 8px;font-size:15px;letter-spacing:1px}
+
+  /* ── 안 A: 줄 왼쪽 가는 색 띠 + 글자 '업무'/'가족' ── */
+  .A li.it{border-left:3px solid transparent;padding-left:8px;margin-left:-8px}
+  .A li.work{border-left-color:var(--work)}
+  .A li.fam{border-left-color:var(--fam);border-left-style:dotted;border-left-width:4px}
+  .A .lab{font-weight:500}
+  .A .work .lab{color:var(--work)}.A .fam .lab{color:var(--fam)}
+
+  /* ── 안 B: 출처 꼬리표 앞 작은 모양+글자 ── */
+  .B .lab{font-weight:500;margin-right:4px}
+  .B .work .lab{color:var(--work)}.B .fam .lab{color:var(--fam)}
+
+  /* ── 안 C: 업무·가족 두 묶음(접기 머리 줄) ── */
+  .C details{margin:0}
+  .C details+details{margin-top:8px}
+  .C summary{list-style:none;display:flex;align-items:center;gap:6px;min-height:32px;padding:0 10px;border-radius:8px;cursor:default;font-size:13px;font-weight:500}
+  .C summary::-webkit-details-marker{display:none}
+  .C summary .chev{margin-left:auto;color:var(--faint);font-weight:400}
+  .C details.work summary{background:var(--work-soft);color:var(--work)}
+  .C details.fam summary{background:var(--fam-soft);color:var(--fam)}
+  .C details[open] .chev{transform:rotate(180deg)}
+  .C details .box{margin-top:4px}
+
+  /* 홈 입구 줄(참고) */
+  .homeline{display:flex;align-items:center;gap:6px;min-height:26px;padding:0 12px;border-top:.5px solid var(--bstrong);background:var(--bg);color:var(--faint);font-size:12px}
+  .homeline .dot{width:6px;height:6px;border-radius:50%;background:var(--warn)}
+  .homeline .go{margin-left:auto}
+  .homeline .w{color:var(--work)}.homeline .f{color:var(--fam)}
+  .hl-cap{font-size:11px;color:var(--faint);padding:6px 12px 2px}
+  .pcmain .homeline{border:.5px solid var(--bstrong);border-radius:8px;margin-top:10px}
+</style>
+</head>
+<body>
+<h1>시안 — 잊지 말기 목록에서 업무·가족을 색으로 나눠 보이기</h1>
+<p class="note">이슈 #3637 "홈의 기억할 것 칸에서 업무와 가족을 색으로 나눠 보이게". 지금 가족 줄은 출처 꼬리표 '가족' 글자 하나뿐이라 업무 줄과 한눈에 안 갈린다. 아래 3안을 폰 412·PC 1280, 밝게·어둡게로 그렸다. 모든 안: 톤다운 색(업무 = 푸른 회색, 가족 = 붉은 갈색 — 빨강·초록 짝을 피해 색약에서도 갈림), <b>색만으로 구분하지 않고 글자('업무'·'가족')와 모양(네모·동그라미 / 실선·점선)도 함께</b>, 단추는 테두리 없는 글자 단추(A안), 줄 높이·글자 크기는 지금 그대로. 자료는 모두 예시.</p>
+<div class="ctl"><label><input type="checkbox" id="gray"> 흑백으로 보기(색 없이도 갈리는지 확인)</label></div>
+
+<div id="out"></div>
+
+<script>
+// 합성 자료(예시) — 실제 이름·단체·업무 내용·가족 이야기 없음.
+const ROWS = [
+  {k:'w', body:'예시 거래처 회신 여부 확인', src:'텔레그램', day:'12.05'},
+  {k:'f', body:'예시 가족 일정 하나 확인', src:'가족', day:'12.05'},
+  {k:'w', body:'가상 회의 자료 챙기기', src:'AI 제안', day:'12.04'},
+  {k:'f', body:'예시 집안 준비물 목록 정리', src:'가족', day:'12.03'},
+  {k:'w', body:'예시 보고서 마감 전 숫자 다시 보기', src:'소식 · 통화', day:'12.03'},
+];
+const esc = s => s.replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const acts = '<span class="acts"><button>이미 함</button><button>참고함</button><button>무시</button><button class="more" aria-label="메뉴">⋯</button></span>';
+const WN = ROWS.filter(r => r.k === 'w').length, FN = ROWS.length - WN;
+
+// 안마다 줄 모양
+function li(r, mode) {
+  const w = r.k === 'w', cls = w ? 'work' : 'fam';
+  let lab = '', srcTxt = r.src;
+  if (mode === 'A') { lab = `<span class="lab">${w ? '업무' : '가족'}</span> · `; if (!w) srcTxt = ''; }
+  if (mode === 'B') { lab = `<span class="lab">${w ? '■ 업무' : '● 가족'}</span>`; if (!w) srcTxt = ''; }
+  const sep = mode === 'B' ? (srcTxt ? ' · ' : '') : '';
+  let meta;
+  if (mode === 'A') meta = `${lab}${esc(srcTxt || '잊지 말기 제안')} · ${r.day}`;
+  else if (mode === 'B') meta = `${lab}${sep}${esc(srcTxt)}${srcTxt ? ' · ' : ' · '}${r.day}`;
+  else meta = `${esc(r.src)} · ${r.day}`;
+  return `<li class="it ${cls}"><p class="body">${esc(r.body)}</p><div class="row2"><span class="meta">${meta}</span>${acts}</div></li>`;
+}
+const box = (rows, mode) => `<div class="box"><ul>${rows.map(r => li(r, mode)).join('')}</ul></div>`;
+
+function listHtml(mode) {
+  if (mode === 'C') {
+    const g = (k, name, mark, cls) => `<details class="${cls}" open><summary><span>${mark} ${name}</span><span>${ROWS.filter(r => r.k === k).length}</span><span class="chev" aria-hidden="true">⌃</span></summary>${box(ROWS.filter(r => r.k === k), 'C')}</details>`;
+    return g('w', '업무', '■', 'work') + g('f', '가족', '●', 'fam');
+  }
+  if (mode === 'NOW') return box(ROWS, 'NOW');
+  return box(ROWS, mode);
+}
+function homeLine(mode) {
+  const n = ROWS.length;
+  if (mode === 'B' || mode === 'C' || mode === 'A')
+    return `<div class="homeline"><span class="dot"></span><span>잊지 말기 ${n}</span>${mode === 'A' ? '' : `<span><span class="w">■ ${WN}</span> <span class="f">● ${FN}</span></span>`}<span class="go">›</span></div>`;
+  return `<div class="homeline"><span class="dot"></span><span>잊지 말기 ${n}</span><span class="go">›</span></div>`;
+}
+function screen(mode, theme, kind) {
+  const head = `<div class="top"><b style="font-weight:500">잊지 말기</b><span class="sub">처리 전 ${ROWS.length}</span></div>`;
+  const hl = `<div class="hl-cap">홈 입구 줄</div>${homeLine(mode)}`;
+  if (kind === 'phone') return `<div class="scr phone ${theme} ${mode}"><div class="main">${head}${listHtml(mode)}</div>${hl}</div>`;
+  return `<div class="scr pc ${theme} ${mode}"><nav class="menu"><b>홈</b><br>업무일지<br>일정<br>할 일<br>노트<br>자료실</nav><div class="main pcmain">${head}${listHtml(mode)}${homeLine(mode)}</div></div>`;
+}
+const SECS = [
+  ['NOW', '지금 모양', '가족 줄은 출처 꼬리표 \'가족\' 글자만 다르다. 업무 줄(텔레그램·AI 제안·소식)과 같은 모양이라 훑어볼 때 안 갈린다.'],
+  ['A', 'A. 줄 왼쪽 가는 색 띠 + 글자', '업무 줄은 푸른 회색 실선 띠, 가족 줄은 붉은 갈색 점선 띠(두 색이 없어도 띠 모양이 다르다). 작은 줄 맨 앞에 \'업무\'·\'가족\' 글자. 줄 높이는 그대로, 목록이 섞인 채 새 것이 위. 홈 입구 줄은 그대로.'],
+  ['B', 'B. 꼬리표 앞에 작은 모양 + 글자', '띠 없이 작은 줄 맨 앞에만 \'■ 업무\'(푸른 회색)·\'● 가족\'(붉은 갈색). 가장 조용하고 줄 모양 변화가 제일 적다. 홈 입구 줄에는 \'■ n ● n\' 숫자가 붙는다.'],
+  ['C', 'C. 업무·가족 두 묶음으로 나눔', '목록을 \'업무 n\'·\'가족 n\' 두 묶음(접기 머리 줄, 연한 색 바탕)으로 가른다. 색은 머리 줄에만, 줄 안은 지금 그대로. 한 묶음씩 접어 둘 수 있으나 머리 줄 두 개만큼 세로가 늘고, 새 것이 위인 한 목록이 두 목록이 된다.']
+];
+const out = document.getElementById('out');
+out.innerHTML = SECS.map(([m, t, d]) => `
+<h2>${t}${m === 'B' ? '<span class="tag">CC 추천</span>' : ''}</h2><p class="note">${d}</p>
+<div class="wrap"><div><p class="cap">폰 412 · 밝게</p>${screen(m, 't-l', 'phone')}</div><div><p class="cap">폰 412 · 어둡게</p>${screen(m, 't-d', 'phone')}</div></div>
+<div class="pcrow"><div><p class="cap">PC 1280 · 밝게</p>${screen(m, 't-l', 'pc')}</div><div><p class="cap">PC 1280 · 어둡게</p>${screen(m, 't-d', 'pc')}</div></div>`).join('');
+document.getElementById('gray').addEventListener('change', e => document.body.classList.toggle('gray', e.target.checked));
+</script>
+</body>
+</html>
