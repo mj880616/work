@@ -10,6 +10,7 @@ import {ensureReads, readState, onReads} from './news-reads.js';
 import {requestNewsOpen} from './news-request.mjs';
 import {openOnScreen} from './source-open.js';
 import {kstToday} from './arsenal-model.mjs';
+import {createFeedbackPanel} from './feedback-panel.js';
 import {askRecs, readRecDays, readRecArticles, askLearn} from './recs-data.js';
 import {REC_SIZES, recRows, dayChoices, dayLabel, EMPTY_TEXT, SIZE_NOTE, recSizeOf, learnedText, LEARN_GAP_MS} from './recs-model.mjs';
 // READ-추천 ③ 화면(설계 docs/design/reading-recommend.md 3·10절, 시안 docs/design/mockups/reading-recommend.html): '읽기 › 추천'(?view=recs). #recsView의 유일한 그리기 주인.
@@ -19,7 +20,8 @@ import {REC_SIZES, recRows, dayChoices, dayLabel, EMPTY_TEXT, SIZE_NOTE, recSize
 // - 저장하는 것은 모두 서버(평가 app_read_ratings, 하루 개수 view_prefs.rec_size, 키워드 app_now_interests). 이 기기에는 아무것도 저장하지 않는다.
 // - ④ AI 갱신: 묶음을 다 그린 뒤 서버에 관심 키워드 후보 만들기(now_interests)를 한 번 묻는다(1분에 한 번까지, 만들지는 서버가 정함).
 //   새 후보가 생기면 작은 알림 한 줄, 관심 키워드 칸을 이미 펼쳐 읽었으면 다시 읽는다. 후보는 확정해야 다음 묶음 점수에 들어간다(서버 규칙).
-// 이번 PR에 없는 것(다음 단계): 이런 걸 추천해 줘 의견 칸(⑤~⑦)·의견 아래 '반영:' 줄·제외 키워드 칩·줄 밀기/⋯ 메뉴.
+// ⑤~⑦ 의견 칸(V89-RC4): 머리 줄 '의견 n' + 옆 칸(PC)·아래 판(폰) — 그리기 주인은 feedback-panel.js(공용 부품), 저장은 서버 app_ai_feedback(place 'read').
+// 아직 없는 것: 의견 판 안 '지금 반영 중' 칩·제외 키워드 칩·줄 밀기/⋯ 메뉴.
 (() => {
 if (window.KPTURecs) return;
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -31,10 +33,13 @@ function install() {
 <div class="rc-bar" role="group" aria-label="추천 묶음">
 <label class="a11y-only" for="rcDay">날짜</label><select id="rcDay" class="rc-select" data-rc-day></select>
 <span class="rc-count" data-rc-count role="status" aria-live="polite"></span>
+<button type="button" class="row-act fb-open" data-fb-open aria-haspopup="dialog" aria-expanded="false">의견<span class="fb-n" data-fb-n></span></button>
 <label class="a11y-only" for="rcSize">하루 개수</label><select id="rcSize" class="rc-select rc-size" data-rc-size>${REC_SIZES.map(n => `<option value="${n}">하루 ${n}개</option>`).join('')}</select>
 </div>
+<div class="rc-split"><div class="rc-col">
 <details class="rc-fold" data-rc-kw><summary class="rc-fold-sum">관심 키워드</summary><div class="now-interests rc-kw-box" data-rc-kw-box></div></details>
 <div class="rc-list" data-rc-list aria-label="오늘의 추천"></div>
+</div><aside class="fb-aside" data-fb-aside aria-label="이런 걸 추천해 줘"></aside></div>
 </div></section>`);
 }
 install();
@@ -45,6 +50,7 @@ const rt = () => window.KPTURuntime;
 const scopeOf = () => { const c = rt()?.context?.read?.(); return `${c?.user?.id || ''}:${c?.workspace?.id || ''}`; };
 let scope = '', today = '', day = '', days = [], stored = null, articles = new Map(), phase = 'idle', token = 0, kwLoaded = false;
 let size = 15, learnAt = 0;
+const feedback = createFeedbackPanel({place: 'read', button: $('[data-fb-open]'), aside: $('[data-fb-aside]')});
 const interests = createNowInterests({box: $('[data-rc-kw-box]'), defaults: DEFAULT_READ_TOPIC_NAMES});
 
 const items = () => (stored?.recs || []).map(r => ({type: r.type, id: r.id}));
@@ -95,10 +101,10 @@ async function load(want) {
   articles = arts; phase = 'ready'; paint();
 }
 async function enter() {
-  if (scope !== scopeOf()) { scope = scopeOf(); stored = null; articles = new Map(); days = []; kwLoaded = false; interests.reset(); }
+  if (scope !== scopeOf()) { scope = scopeOf(); stored = null; articles = new Map(); days = []; kwLoaded = false; interests.reset(); feedback.reset(); }
   today = kstToday(); size = viewPrefs.getRecSize?.() ?? 15;
   const sel = $('[data-rc-size]'); if (sel) sel.value = String(size);
-  const [list] = await Promise.all([readRecDays(), load(today)]);
+  const [list] = await Promise.all([readRecDays(), load(today), feedback.isLoaded() ? null : feedback.load()]);
   days = list; paintDays(); // 그사이 날짜를 바꿔도 고른 날짜는 day가 그대로 지킨다
   void learn();
 }

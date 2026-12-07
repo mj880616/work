@@ -1,6 +1,6 @@
 # READ-추천 설계 — 읽을 거리 '추천': 좋아요·별로예요·키워드·의견으로 점점 맞춤
 
-- 상태: 설계·시안 + ①DB(#3450)·②서버(#3452)·③화면(V89-RC1, `app/recs.js`·`recs-model.mjs`·`recs-data.js`·`recs.css`, 시험 `tests/app-e2e/reading-recommend.spec.mjs`·`tests/recs-model.test.mjs`) 구현. ④ AI 갱신(V89-RC3): 관심 주제 후보 만들기(`now_interests`)가 반응 기록에 더해 좋아요·별로예요 받은 글 제목·매체와 켠 의견 글을 읽어 관심 후보를 만들고, 추천 화면이 묶음을 그린 뒤 한 번 묻는다(`ai-assist/read-recs-learn.ts`, 시험 `tests/security/ai-assist-read-recs-learn.test.mjs`·`ai-assist-now-detail.test.mjs` 'READ-추천 ④'). 아직 없는 것(다음 단계): 의견 칸(⑤~⑦, 공용 부품)·의견 아래 '반영:' 줄·제외 키워드 후보와 칩·매체 가중·홈 재료를 하루 묶음에서·새벽 예약 — 8절 ④ 아래 표. 시안 `docs/design/mockups/reading-recommend.html`.
+- 상태: 설계·시안 + ①DB(#3450)·②서버(#3452)·③화면(V89-RC1, `app/recs.js`·`recs-model.mjs`·`recs-data.js`·`recs.css`, 시험 `tests/app-e2e/reading-recommend.spec.mjs`·`tests/recs-model.test.mjs`) 구현. ④ AI 갱신(V89-RC3): 관심 주제 후보 만들기(`now_interests`)가 반응 기록에 더해 좋아요·별로예요 받은 글 제목·매체와 켠 의견 글을 읽어 관심 후보를 만들고, 추천 화면이 묶음을 그린 뒤 한 번 묻는다(`ai-assist/read-recs-learn.ts`, 시험 `tests/security/ai-assist-read-recs-learn.test.mjs`·`ai-assist-now-detail.test.mjs` 'READ-추천 ④'). ⑤~⑦ 의견 칸(V89-RC4, 읽기 추천 자리): 공용 부품 `app/feedback-panel.js`·`feedback-panel-model.mjs`·`feedback-data.js`·`feedback-panel.css`, 시험 `tests/feedback-panel-model.test.mjs`·`tests/app-e2e/reading-recommend.spec.mjs` '의견'(8절 ⑤~⑦ 아래 표). 아직 없는 것(다음 단계): 의견 판 안 '지금 반영 중' 칩·제외 키워드 후보와 칩·매체 가중·홈 재료를 하루 묶음에서·새벽 예약 — 8절 ④ 아래 표. 시안 `docs/design/mockups/reading-recommend.html`.
 - 사용자 요청(2026-11-29 06:26, 폰 읽을 거리 캡처): "홈에 읽을 글 추천 있자나. 이거랑 별개로 읽을거리 안에 내가 원할 거 같은 걸 추천하는 메뉴내 메뉴가 있었으면. 하루 10-20. 좋아요 싫어요 키워드 등으로 학습해서 점점 정교하게. 그 메뉴 안에 어떤거 추천했으면 좋겠다고 의견 남길 공간 만들어 주고 이건 누적해서 내가 거기에 바로 의견 달면 그걸 참고해서 계속 정교하게 추천."
 - 영역: 다. 글 읽기. 앞선 일: HOME-읽을만한글넓힘·HOME-읽을거리평가(2026-11-28), VIEW-탭거르기통일(#3327, 열림), NAV-파일·읽기합침(S73-51, 예약 — 메뉴 '읽기' 아래 '읽을 거리'·'저장한 글').
 - 사용자가 고를 것 3가지(10절): 배치(탭 / 하위 메뉴) · 학습 방식(가 / 나 / 다) · 하루 기본 개수.
@@ -154,7 +154,7 @@ S73-51 뒤 메뉴는 '읽기' 아래 '읽을 거리'·'저장한 글'. #3327(A�
 | --- | --- | --- | --- |
 | ① | `[READ-추천 ① DB]` | 5절 migration + 짝 파일 5개(★DB 적용 정지★, CC가 승인형 workflow) + view_prefs `rec_size`(따로 또는 같이) | `tests/read-recs-schema.test.mjs`(표·칸·제약·RLS·권한: anon·service_role 없음, 고치기는 body·active만, 남의 작업공간 거절), `tests/security/ai-feedback-owner-only.test.mjs`(공용 의견 표: 남의 작업공간 거절·`applied` 고치기 불가·place 검사), view_prefs 검사 시험 |
 | ② | `[READ-추천 ② 서버]` | `_shared/read-rank.ts`로 점수 옮김(홈 시험 그대로 통과) + 키워드·신호 점수 + 이유 한 줄 + `read_recs`(화면 부름)·`read_recs_daily`(예약) — AI 없음 | `tests/read-rank.test.mjs`(같은 재료 → 홈 고르기 결과 전과 같음, 제외 키워드 빠짐, 매체 1/3 상한, 이유 한 줄), `tests/ai-assist-read-recs.test.mjs`(입력 검사·owner 아닌 요청 거절·하루 한 번·N 10~20), Edge 배포(ai-assist, 되돌리기 ref) |
-| ③ | `[READ-추천 ③ 화면]` | 고른 배치(나안이면 S73-51 뒤 메뉴 표 한 줄 + `?view=recs`), 목록·평가·이유·▾ 날짜·의견(남기기·덧붙이기·끄기·지우기)·키워드 칩·하루 개수, release-notes 1개, 검증 판정 칸 | `tests/app-e2e/reading-recommend.spec.mjs`(폰 412·폴드·PC 1280: 열 때 한 번에 그리기·줄 수 = 설정 개수, 👍👎 저장·새로고침 뒤 유지·다시 누르면 취소, 의견 남기기→새로고침 뒤 목록·답글·끄기·지우기, 칩 지우기·더하기 서버 저장, ▾ 지난 날짜), `standard-interactions.spec.mjs` 화면 표에 한 줄, 기준 사진 |
+| ③ | `[READ-추천 ③ 화면]` | 고른 배치(나안이면 S73-51 뒤 메뉴 표 한 줄 + `?view=recs`), 목록·평가·이유·▾ 날짜·의견(남기기·덧붙이기·끄기·삭제)·키워드 칩·하루 개수, release-notes 1개, 검증 판정 칸 | `tests/app-e2e/reading-recommend.spec.mjs`(폰 412·폴드·PC 1280: 열 때 한 번에 그리기·줄 수 = 설정 개수, 👍👎 저장·새로고침 뒤 유지·다시 누르면 취소, 의견 남기기→새로고침 뒤 목록·답글·끄기·지우기, 칩 지우기·더하기 서버 저장, ▾ 지난 날짜), `standard-interactions.spec.mjs` 화면 표에 한 줄, 기준 사진 |
 | ④ | `[READ-추천 ④ AI 갱신]` | (나안) 하루 한 번 AI 기준 갱신 + 의견 아래 '반영:' 줄 + 홈 재료를 하루 묶음에서 | `tests/ai-assist-read-recs-learn.test.mjs`(보내는 재료에 본문·주소·이름 없음, AI 답 검사·지운 낱말 다시 안 넣음·한도), 가짜 응답 e2e 한 개 |
 
 ④ 구현(V89-RC3) — 한 것과 남은 것:
@@ -174,6 +174,19 @@ S73-51 뒤 메뉴는 '읽기' 아래 '읽을 거리'·'저장한 글'. #3327(A�
 | ⑥ | `[FEEDBACK-의견칸 브리핑]` | 차례 3: 브리핑 머리 '의견 n'·항목 평가, 규칙 칩 지시 붙이기, `feedback_learn`(place brief) | `tests/feedback-learn.test.mjs`(보내는 재료에 다른 곳 의견·본문 없음, 답 검사), `tests/app-e2e/brief-feedback-panel.spec.mjs` |
 | ⑦ | `[FEEDBACK-의견칸 잊지 말기]` | 차례 4: 추천 줄 평가·'의견 n', 별로예요 짝 빼기, 규칙 칩 | `tests/app-e2e/basket-feedback-panel.spec.mjs`, 서버 제안 시험에 별로예요 짝 빠짐 |
 | ⑧ | `[FEEDBACK-의견칸 노트 관련]` | 차례 5: 관련 줄 평가만, 짝 빼기·올리기 | `tests/note-related-model.test.mjs`에 평가 경우, `tests/app-e2e/note-related.spec.mjs` 평가 |
+
+⑤~⑦ 구현(V89-RC4) — 이슈 #3633 '⑤~⑦ 의견 칸'은 설계 8절 표 ⑤·⑥·⑦(주간보고·브리핑·잊지 말기 붙이기)이 아니라, 요청 원문의 "추천마다 의견 남길 공간"(= 읽기 추천 자리, 11-3 차례 1)이다. 설계에서 ⑤~⑦이 각각 무엇인지와 이번에 한 것:
+
+| 설계의 이름 | 무엇 | 상태 |
+| --- | --- | --- |
+| ③에 적힌 '의견(남기기·덧붙이기·끄기·삭제)' + 공용 부품 만들기(11-1) | 머리 줄 '의견 n'·옆 칸(PC)/아래 판(폰)·누적 목록·입력칸. 저장은 ①의 `app_ai_feedback` place `read` | **이번 PR(V89-RC4)** — ③ 화면 PR에서 빠져 있던 몫 |
+| ④의 '의견 아래 반영: 줄' | `applied`를 의견 아래 흐린 줄로 보임 | **이번 PR은 읽어서 보이기만**(값이 있으면 그린다). 값을 채우는 서버 쓰기 길은 ①이 권한을 주지 않아 없음 — 사용자 결정 항목 |
+| 11-1의 판 맨 위 '지금 반영 중' 칩 | 관심·제외 칩을 판 안에서 고치기·끄기 | 안 함 — 지금 '관심 키워드' 접힘 칸이 같은 일을 하고, 제외 칩은 화면에 아직 없다(④ 표). 판 안으로 옮기는 것은 사용자 결정 항목 |
+| ⑤ `[FEEDBACK-의견칸 주간보고]` | 주간보고 초안 '=' 칸 안 의견 | 남음 — 이번 PR이 만든 공용 부품을 `place:'weekly'`로 붙이면 됨(DB 다시 바꾸지 않음) |
+| ⑥ `[FEEDBACK-의견칸 브리핑]` | 브리핑 머리 '의견 n' | 남음(같은 부품, `place:'brief'`) |
+| ⑦ `[FEEDBACK-의견칸 잊지 말기]` | 잊지 말기 추천 줄 평가·'의견 n' | 남음(같은 부품, `place:'basket'`) |
+
+'의견 n'의 n = 켜진 의견 수(답글·끈 것 제외). 끈 의견은 서버가 안 읽는다(`active`). 의견을 지우면 5초 안 [되돌리기]가 있고(그동안은 화면에서만 숨기고 서버 지우기는 5초 뒤), 그 아래 답글도 함께 지워진다. 폰 아래 판은 하단바 위에서 끝나며(공용 `bottom-sheet.js`), 판 안 목록 스크롤을 위해 내용 칸에서 시작한 누름은 '아래로 밀어 닫기'로 넘기지 않는다(손잡이에서만 밀어 닫음).
 
 - 공용 부품(`feedback-panel.*`·`feedback-data.js`)은 ③에서 만든다. ③은 **S73-70(DESIGN-반복단추 나머지) merge 뒤** — 같은 `app/now-interests.js`(관심 주제 창 → '지금 반영 중' 칩)를 만진다. ①의 DB에는 `app_ai_feedback`(place 다섯 값)과 `app_now_interests` `place`·`side`를 처음부터 함께 넣어 ⑤~⑧에서 DB를 다시 바꾸지 않는다.
 - 공용 부품을 고친 ③·⑤~⑧ PR은 바뀐 동작 시험을 `--repeat-each=5`로 돌려 본문에 적는다(AGENTS 9절).
