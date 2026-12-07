@@ -1,6 +1,7 @@
 import {waitHtml, waitInlineHtml, failHtml, emptyHtml} from './wait-state.js';
 import {createAnchoredMenu, anyMenuOpen, whenMenusClosed} from './anchored-menu.js';
 import {claimedSince} from './row-swipe.js';
+import {useSwipe} from './gesture-claim.js';
 import {createOutsideSearch} from './outside-search.js';
 import {createMovePicker} from './library-move-picker.js';
 import {GROUPS, PAGE_SIZE, normalizeCatalog, enabledKeys, ownSourceRows, groupPosts, postView, sourceState, feedWhen, intlSplitOn, splitIntl, INTL_LABEL} from './outside-statements-model.mjs';
@@ -1017,7 +1018,7 @@ root?.addEventListener('touchend', e => {
   const p = e.changedTouches[0], dx = p.clientX - s.x, dy = p.clientY - s.y;
   if (Math.abs(dx) < 70 || Math.abs(dx) < Math.abs(dy) * 2 || Date.now() - s.t > 800) return;
   const next = nowTabAt(state.tab, dx < 0 ? 1 : -1, state.textTab);
-  if (next) setTab(next);
+  if (next) { useSwipe(e); setTab(next); }
 }, {passive: true});
 root?.addEventListener('touchcancel', () => { swipe = null; }, {passive: true});
 

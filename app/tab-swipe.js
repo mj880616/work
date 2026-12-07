@@ -2,6 +2,7 @@
 // [조직·사업] 큰 탭 줄(org-biz-tabs.js)과 [파일] 하위 탭 줄(menu-sub-tabs.js, NAV-파일안브리핑)이 같이 쓴다.
 // 칸 안 어디서든 옆으로 밀면 옆 탭. 세로 굴리기와 구분은 swipeStep(org-biz-tabs.mjs, DOM 없는 판정 한 곳).
 // 줄 위에서 시작한 밀기는 줄 밀기가 먼저, 칸 폭 경계·손잡이를 끈 손짓도 넘기지 않는다(gesture-claim.js claimedSince, 손을 뗄 때 물음).
+// 화면 자기 보기 줄 밀기가 이 손짓으로 옮겼으면(gesture-claim.js swipeUsed) 넘기지 않는다 — 끝에서 못 옮길 때만 옆 하위 탭으로.
 // 입력 칸·글 쓰는 칸·옆으로 굴러가는 표 안·창 안에서는 넘기지 않는다.
 import {swipeStep} from './org-biz-tabs.mjs';
 
@@ -25,6 +26,8 @@ export function bindTabSwipe(panel, viewNow, step, enabled = () => true) {
     if (e.touches.length !== 1 || !enabled() || !viewNow()) return;
     const target = e.target instanceof Element ? e.target : null;
     if (!target || target.closest(SKIP) || sideScrolls(target, panel)) return;
+    const rows = target.closest('[data-row-swipe]'); // 줄 밀기(row-swipe.js)가 붙은 목록의 줄 위에서 시작한 밀기는 줄 밀기가 먼저다(숨기기·보관·수정·삭제)
+    if (rows?.dataset.rowSwipeRow && target.closest(rows.dataset.rowSwipeRow)) return;
     start = {x: e.touches[0].clientX, y: e.touches[0].clientY, t: Date.now()};
   }, {passive: true});
   panel.addEventListener('touchcancel', () => { start = null; }, {passive: true});
@@ -36,8 +39,8 @@ export function bindTabSwipe(panel, viewNow, step, enabled = () => true) {
     const next = dir ? step(view, dir) : null;
     if (!next) return;
     // 손짓 주인 표(줄 밀기·칸 폭 경계·손잡이가 적는 곳, gesture-claim.js). 첫 화면 사슬을 늘리지 않게 여기서 부른다.
-    void import('./gesture-claim.js').then(({claimedSince}) => {
-      if (claimedSince(s.t) || window.KPTURouter?.current !== view) return;
+    void import('./gesture-claim.js').then(({claimedSince, swipeUsed}) => {
+      if (claimedSince(s.t) || swipeUsed(e) || window.KPTURouter?.current !== view) return;
       const open = window.KPTUDeferredFeatures?.openView;
       if (open) void open(next); else window.KPTURouter?.go?.(next, {source: 'delegated'});
     }).catch(err => console.error('tab swipe', err));
