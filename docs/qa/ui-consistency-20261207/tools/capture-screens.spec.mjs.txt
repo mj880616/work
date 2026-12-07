@@ -1,0 +1,41 @@
+import { test } from '@playwright/test';
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { openHome } from './helpers/home-entry.mjs';
+import { clickView } from './helpers/shell-navigation.mjs';
+import { chooseBasketKind } from './helpers/basket-kind.mjs';
+import { start as startFiles, openFiles } from './helpers/files-server.mjs';
+import { extractButtons } from './helpers/zz-extract.mjs';
+const SIZES = process.env.UI_SIZES700 ? [[700, 900, 'fold700']] : [[412, 915, 'phone'], [800, 900, 'fold'], [1280, 800, 'pc']];
+const OUT = process.env.UI_OUT || '/tmp/uiaud';
+const view = name => async page => { await clickView(page, name); };
+const SCREENS = [
+  ['home', async () => {}],
+  ['note', async page => { await chooseBasketKind(page, 'note'); }],
+  ['basket', view('basket')],
+  ['calendar', view('calendar')],
+  ['tasks', view('tasks')],
+  ['diary', async page => { const tab = page.locator('.mobile-tabs [data-mobile-schedule-tab]:visible'); if (await tab.count()) { await clickView(page, 'calendar'); await page.locator('.schedule-switch [data-view="diary"]:visible').first().click(); } else await clickView(page, 'diary'); }],
+  ['team', view('team')],
+  ['meetings', view('meetings')],
+  ['projects', view('projects')],
+  ['library', view('library')],
+  ['outside', view('outside')],
+  ['reading', view('reading')],
+  ['calls', view('calls')],
+  ['telegram', view('telegram')],
+  ['arsenal', view('arsenal')],
+  ['photos', view('photos')],
+  ['files', null],
+  ['menu', async page => { const w = page.viewportSize().width; if (w <= 760) await page.locator('#mobileMenuTab').click(); else await page.locator('#appView>.app-topline [data-account-open]:visible').first().click(); await page.waitForTimeout(300); }],
+];
+for (const [name, go] of SCREENS) for (const [w, h, tag] of SIZES) test(`UI ${name} ${tag}`, async ({ page }) => {
+  test.setTimeout(90000);
+  await page.setViewportSize({ width: w, height: h });
+  if (name === 'files') { await startFiles(page, w); await openFiles(page, w); }
+  else { await openHome(page); await go(page); }
+  await page.waitForTimeout(1500);
+  mkdirSync(OUT, { recursive: true });
+  const btns = await extractButtons(page);
+  writeFileSync(`${OUT}/${name}-${tag}.json`, JSON.stringify({ name, tag, w, h, btns }));
+  await page.screenshot({ path: `${OUT}/${name}-${tag}.png` });
+});
