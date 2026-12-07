@@ -16,7 +16,7 @@
 // 이 표는 얼굴 단어표를 부르지 않는다(메뉴 이름은 모두 글자 그대로, 고칠 수 있는 이름은 큰 탭 쪽 custom-words-model.mjs).
 // NAV-파일·읽기합침(2026-11-28 19:54·19:55, 2026-11-29 07:21·07:22 사용자 결정): 메뉴 칸을 합쳤다.
 // - [파일] 한 칸 아래 하위 줄 [업무 자료](옛 [자료실], 라우터 library). [파일]을 누르면 파일 화면.
-// - [읽기] 한 칸(id read) 아래 하위 줄 [읽을 거리](outside)·[저장한 글](reading)·[아스날](arsenal). [읽기]를 누르면 보이는 첫 하위 화면(viewOf).
+// - [읽기] 한 칸(id read) 아래 하위 줄 [읽을 거리](outside)·[추천](recs, READ-추천 ③ — 읽을 거리와 같은 기능 키)·[저장한 글](reading)·[아스날](arsenal). [읽기]를 누르면 보이는 첫 하위 화면(viewOf).
 // NAV-파일안브리핑(2026-11-29 20:24 사용자 결정 "브리핑룸도 걍 파일 안에 옮겨요"): [브리핑 룸]은 메뉴 칸이 아니라 [파일] 아래 하위 줄
 //   [파일][업무 자료][브리핑 룸] 중 셋째(라우터 brief 그대로). 옛 brief 칸은 OLD_IDS가 files로 읽는다(저장값은 손대지 않음).
 // - [통화]·[텔레그램 소식]은 메뉴 칸도 계정 메뉴 줄도 아니다. 내 프로필 화면 안 묶음 '소식'의 줄이다(PROFILE_VIEWS, profile-settings.js가 그린다 —
@@ -29,6 +29,7 @@ const ICON = Object.freeze({
   outside: 'M4 5h11v14H4zM15 8h5v9a2 2 0 0 1-2 2h-3M7 9h5M7 12h5M7 15h3',
   reading: 'M6 3h12v18l-6-4-6 4zM9 8h6M9 11h4',
   brief: 'M6 3h9l4 4v14H6zM14 3v5h5M9 12h7M9 16h4M16 15l2 2-2 2',
+  recs: 'M12 3l2.6 5.4 5.9.9-4.3 4.2 1 5.9-5.2-2.8-5.2 2.8 1-5.9L3.5 9.3l5.9-.9z',
   arsenal: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 7l3.5 2.5-1.3 4h-4.4l-1.3-4zM12 3v4m3.5 2.5 4.6-1.5m-5.9 5.5 2.8 3.8m-7.2-3.8L7 17.3m1.5-7.8L3.9 8',
   team: 'M9 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6Zm-6 9v-2a6 6 0 0 1 12 0v2M17 5a3 3 0 0 1 0 6m1 3a5 5 0 0 1 3 4v2',
   meetings: 'M4 7h16v12H4zM9 7V5h6v2M4 12h16M11 12v2h2v-2',
@@ -47,8 +48,8 @@ export const ITEMS = Object.freeze([
   // 저장된 메뉴 순서의 'basket'은 메뉴 이름이 아니다(normalizeLayout — 저장값은 손대지 않음): 하단바에 있었으면 그 자리에 다른 기본 하단바 칸이 서고(barFill), 다른 칸이면 버려진다.
   // S68-09 READ-읽을거리함: 저장한 글은 모든 사람. NEWS-운영자만(S63-03): 읽을 거리(id outside 시절)는 운영자 기능 키 'outside'. 주소 개편 ② E1: 아스날은 키 'arsenal'.
   // NAV-파일·읽기합침: 셋을 [읽기] 한 칸으로. 자리는 옛 저장한 글 자리(위 메뉴 맨 앞), 옛 reading·outside·news·arsenal 칸은 OLD_IDS가 read로 읽는다.
-  {id: 'read', label: '읽기', view: 'outside', firstSub: true, group: ['outside', 'reading', 'arsenal'], icon: ICON.reading,
-    sub: Object.freeze([sub('outside', '읽을 거리', 'outside'), sub('reading', '저장한 글'), sub('arsenal', '아스날', 'arsenal')])},
+  {id: 'read', label: '읽기', view: 'outside', firstSub: true, group: ['outside', 'recs', 'reading', 'arsenal'], icon: ICON.reading,
+    sub: Object.freeze([sub('outside', '읽을 거리', 'outside'), sub('recs', '추천', 'outside'), sub('reading', '저장한 글'), sub('arsenal', '아스날', 'arsenal')])},
   {id: 'calendar', label: '일정', view: 'calendar', group: ['calendar', 'tasks', 'diary'], icon: 'M5 5h14v16H5zM8 3v4m8-4v4M5 10h14', pc: ['tasks', 'diary']},
   {id: 'note', label: '노트', kind: 'note', icon: 'M4 20l1-4L16 5l3 3L8 19zM14 7l3 3'},
   // MTG-프로젝트합치기 3단계: [프로젝트] 메뉴는 없다. 사업영역 관리 화면(라우터 이름 projects)은 사업 보고 ⋯ 안에서 열고, 하단바·왼쪽 메뉴에서는 사업 보고 칸이 그 화면을 맡는다.

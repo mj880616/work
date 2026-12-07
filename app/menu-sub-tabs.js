@@ -29,7 +29,7 @@ const GROUPS = ITEMS.filter(item => item.sub && !item.ownTabs).map(item => {
 }).filter(group => group.tabs.length > 1);
 const groupOf = view => GROUPS.find(group => group.tabs.some(tab => tab.view === view)) || null;
 // SUMMARY-자료요약노트 ③: [자료 요약](brief) 줄은 화면 칸이 없는 링크다 — 누르면 라우터가 노트의 '자료 요약' 폴더로 보낸다(옛 briefView 칸은 없앴다).
-const PANEL = {files: 'filesView', library: 'libraryView', outside: 'outsideView', reading: 'readingView', arsenal: 'arsenalView'};
+const PANEL = {files: 'filesView', library: 'libraryView', outside: 'outsideView', recs: 'recsView', reading: 'readingView', arsenal: 'arsenalView'};
 // 좌우 밀기로 옆 하위 탭(NAV-파일안브리핑 "좌우 스와이프로 탭 이동"): [파일] 칸만. [읽기]의 읽을 거리·저장한 글은 화면 자기 보기 줄 밀기가 이미 있어 겹치므로 붙이지 않는다.
 const SWIPE_GROUPS = new Set(['files']);
 const stepIn = (view, dir) => { const tabs = groupOf(view)?.tabs || [], at = tabs.findIndex(tab => tab.view === view); return at < 0 ? null : tabs[at + dir]?.view || null; };

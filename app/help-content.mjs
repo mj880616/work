@@ -24,7 +24,7 @@ export const GROUPS = Object.freeze([
   {id: 'common', label: '어디서나', topics: ['basics']},
   // S71-61 HWP-노트안으로: HWP 편집은 노트 안 화면이라 쓰는 법도 노트 바로 아래 줄.
   {id: 'daily', label: '매일', topics: ['home', 'basket', 'calendar', 'note', 'hwp', 'reading']},
-  {id: 'docs', label: '자료', topics: ['library', 'files', 'photos', 'outside']},
+  {id: 'docs', label: '자료', topics: ['library', 'files', 'photos', 'outside', 'recs']},
   {id: 'operator', label: '운영자', topics: ['calls', 'telegram', 'arsenal', 'blog']},
   {id: 'account', label: '계정', topics: ['profile', 'appdl', 'privacy']},
 ]);
@@ -156,6 +156,13 @@ const TOPICS = {
     notes: ['폰에서 줄을 왼쪽으로 밀면 [저장]·[숨기기], 오른쪽으로 밀면 여러 개를 선택해요.'],
     shots: [shot('outside.webp', '읽을 거리 화면: 날짜별 예시 기사 목록과 아래 보기 바꾸는 줄')],
     open: 'outside',
+  },
+  recs: {
+    short: '하루 추천 글, 좋아요·별로예요',
+    lead: '읽을 거리에서 내 취향에 맞을 만한 글을 하루 10~20개 추천해 주는 곳이에요.',
+    steps: ['제목을 누르면 읽을 거리에서 그 글이 열려요. 줄 아래 흐린 글자는 그 글을 추천한 까닭이에요.', '줄 오른쪽 끝 [좋아요]·[별로예요]를 눌러 알려 주면 다음 추천에 반영돼요. 다시 누르면 취소돼요.', '위 날짜에서 지난 추천을 보고, [하루 개수]에서 10·12·15·20개 중 하나를 선택해요.'],
+    notes: ['[관심 키워드]를 펼치면 추천에 쓰는 주제를 더하거나 뺄 수 있어요.'],
+    open: 'recs',
   },
   calls: {
     short: '통화 기록과 요약',

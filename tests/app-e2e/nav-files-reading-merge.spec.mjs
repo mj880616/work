@@ -2,7 +2,7 @@ import { test, expect } from '@playwright/test';
 import { openHome } from './helpers/home-entry.mjs';
 
 // NAV-파일·읽기합침(2026-11-28 19:54·19:55, 2026-11-29 07:21·07:22 사용자 결정):
-// - 메뉴 [파일] 한 칸, 그 아래 하위 줄 [업무 자료](옛 자료실). 메뉴 [읽기] 한 칸, 그 아래 [읽을 거리][저장한 글][아스날].
+// - 메뉴 [파일] 한 칸, 그 아래 하위 줄 [업무 자료](옛 자료실). 메뉴 [읽기] 한 칸, 그 아래 [읽을 거리][추천][저장한 글][아스날].
 // - PC는 왼쪽 메뉴 칸 아래 하위 줄(일정 아래 달력·할 일·하루 기록과 같은 부품), 폰은 그 화면 맨 위 하위 탭 줄(공용 보기 바꾸기).
 // - 통화·텔레그램 소식은 메뉴 칸이 아니라 내 프로필 화면 안 줄(NAV-프로필안수집). 운영자 기능(읽을 거리·아스날·통화·텔레그램)은 서버 기능 목록에 있을 때만 줄이 있다.
 // - 화면 내용·주소는 그대로이고 들어가는 길과 이름만 바뀌었다. 옛 주소·저장된 메뉴 구성(옛 칸)은 새 자리로 이어진다. 가짜 서버·합성 자료만 쓴다(openHome).
@@ -50,7 +50,7 @@ for (const width of [412, 690, 1280]) test(`${width}: 메뉴 [파일](하위 업
   for (const gone of GONE) expect(names, `메뉴 칸에 '${gone}' 없음`).not.toContain(gone);
   if (width > 760) {
     await expect(pcSubs(page, 'files')).toHaveText(['업무 자료', '자료 요약']); // NAV-파일안브리핑
-    await expect(pcSubs(page, 'read')).toHaveText(['읽을 거리', '저장한 글', '아스날']);
+    await expect(pcSubs(page, 'read')).toHaveText(['읽을 거리', '추천', '저장한 글', '아스날']);
     // 하위 줄 모양은 [일정] 아래 줄과 같은 부품(.nav-sub-btn).
     await expect(page.locator('#appView > .app-nav [data-nav-sub="read"]')).toHaveClass(/nav-sub/);
   } else {
@@ -86,7 +86,7 @@ for (const width of [412, 690, 1280]) test(`${width}: 메뉴 [파일](하위 업
   for (const next of ['reading', 'arsenal']) {
     if (width > 760) await page.locator(`#appView > .app-nav [data-nav-sub="read"] [data-view="${next}"]`).click();
     else {
-      await expect(strip(page, await view(page)).locator('button')).toHaveText(['읽을 거리', '저장한 글', '아스날']);
+      await expect(strip(page, await view(page)).locator('button')).toHaveText(['읽을 거리', '추천', '저장한 글', '아스날']);
       await strip(page, await view(page)).locator(`[data-view="${next}"]`).click();
     }
     await expectView(page, next);
@@ -189,5 +189,5 @@ for (const features of [[], ['arsenal', 'calls', 'files', 'outside', 'telegram']
   await page.waitForTimeout(800);
   const seen = await page.evaluate(() => [...new Set(window.__menuSeen)]);
   expect(seen).toHaveLength(1);
-  expect(seen[0]).toBe(features.length ? '7:3:outside:2' : '7:1:reading:2'); // NAV-파일안브리핑: 브리핑 룸 칸 없음 · NAV-잊지말기홈맨아래: 잊지 말기 칸 없음(메뉴 칸 7, [메뉴] 창 2)
+  expect(seen[0]).toBe(features.length ? '7:4:outside:2' : '7:1:reading:2'); // NAV-파일안브리핑: 브리핑 룸 칸 없음 · NAV-잊지말기홈맨아래: 잊지 말기 칸 없음(메뉴 칸 7, [메뉴] 창 2)
 });

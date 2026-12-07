@@ -30,7 +30,7 @@ test('줄마다 한 줄 요약·설명, 메뉴 줄은 따라하기·화면 그�
   // 아스날은 경기 기록 자료에 실제 선수 이름이 있어 그림을 찍지 않는다(tests/app-e2e/help-shots/capture.mjs).
   // 자료 요약(brief)은 SUMMARY-자료요약노트 ③부터 노트 화면 안의 폴더라 따로 찍은 그림이 없다(노트 줄 그림이 그 화면).
   // 블로그(blog)는 운영자 본인 블로그라 그림을 찍지 않는다(BLOG ③ — 화면에 올린 글 제목이 들어간다).
-  const NO_SHOT = new Set(['arsenal', 'brief', 'blog']);
+  const NO_SHOT = new Set(['arsenal', 'brief', 'blog', 'recs']); // recs: 읽기 › 추천은 화면 그림을 아직 찍지 않았다(READ-추천 ③ 범위 밖, 그림 찍기 설정 tests/app-e2e/help-shots)
   for (const id of TOPIC_IDS) {
     const t = topic(id);
     assert.ok(t.short && t.lead, `${id} 한 줄·설명`);
@@ -87,7 +87,7 @@ test('알아 둘 것: 기능 목록에 있을 때만 보이는 줄(사진 내용
 test('운영자 기능 메뉴 줄은 서버 기능 목록에 있을 때만(못 읽으면 넣지 않음)', () => {
   const ids = gs => gs.flatMap(g => g.topics.map(t => t.id));
   const operator = SCREENS.map(i => i.id).filter(id => featureOfView(id));
-  assert.deepEqual(operator.sort(), ['arsenal', 'blog', 'calls', 'outside', 'telegram']);
+  assert.deepEqual(operator.sort(), ['arsenal', 'blog', 'calls', 'outside', 'recs', 'telegram']);
   for (const features of [null, [], ['files']]) {
     const got = ids(helpGroups(features));
     for (const id of operator) assert.ok(!got.includes(id), `${JSON.stringify(features)}: ${id} 줄 없음`);
