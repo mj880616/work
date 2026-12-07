@@ -34,7 +34,7 @@ export function noticeMs({error=false,undo=false,ms}={}){if(Number.isFinite(ms)&
 // 알림 글자는 한 줄로. 줄바꿈·겹친 빈칸은 한 칸으로 줄인다(긴 설명은 note로 따로 작게).
 export function noticeText(text){return String(text??'').replace(/\s+/g,' ').trim()}
 
-// V89-NB1(이슈 #3740): 작은 알림이 화면 맨 위 줄 밑(--kptu-notice-base)에 뜨는데, 폰은 그 자리에 하위 탭 줄([읽기]·[파일]·[조직·사업]·[일정] 전환)이 있어 가렸다.
+// V89-NB1(이슈 3740번): 작은 알림이 화면 맨 위 줄 밑(--kptu-notice-base)에 뜨는데, 폰은 그 자리에 하위 탭 줄([읽기]·[파일]·[조직·사업]·[일정] 전환)이 있어 가렸다.
 // 알림 자리의 주인은 이 부품 하나다: 알림을 띄울 때(holdTimer·noticeHost) 그 화면 맨 위에 걸린 탭 줄·제목 줄을 재어, 그 줄 바로 아래로 내리는 값만
 // --kptu-notice-strip 한 칸에 넣는다(CSS가 --kptu-notice-top에 더함). 화면마다 알림 자리를 따로 고치거나 줄을 숨기지 않는다.
 // 새 탭 줄·제목 줄이 생기면 NOTICE_AVOID 한 줄에 더한다. 열린 창이 있으면 그 창 안의 줄만 본다(뒷화면 줄은 뒷막 밑이라 가리지 않는다).

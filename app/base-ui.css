@@ -168,7 +168,7 @@ dialog:modal{overscroll-behavior:contain}
 :root{--kptu-notice-base:calc(env(safe-area-inset-top,0px) + 56px)}
 :root,body{--kptu-notice-top:calc(var(--kptu-notice-base) + var(--kptu-notice-strip,0px))}
 body.kptu-notice-bar-open{--kptu-notice-base:calc(env(safe-area-inset-top,0px) + 56px + var(--kptu-notice-bar-height,33px))}
-/* V89-NB1(#3740): --kptu-notice-strip은 small-notice.js가 알림을 띄울 때 맨 위 탭 줄·제목 줄 아래로 내릴 만큼만 넣는다(없으면 0). */
+/* V89-NB1(이슈 3740번): --kptu-notice-strip은 small-notice.js가 알림을 띄울 때 맨 위 탭 줄·제목 줄 아래로 내릴 만큼만 넣는다(없으면 0). */
 /* 되돌리기 알림이 떠 있는 동안 뒤에 뜬 작은 알림·#toast는 한 줄 아래로(겹쳐 [되돌리기]를 가리지 않게). */
 body:has(.kptu-undo-notice) :is(.toast,.kptu-notice){top:calc(var(--kptu-notice-top) + 44px)}
 /* 위쪽 알림 글 부분은 아래 목록(거르기 칩 등) 누르기를 막지 않는다. [되돌리기]·✕만 눌린다. */
