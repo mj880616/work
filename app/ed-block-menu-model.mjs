@@ -26,7 +26,7 @@ export const MENU_BY_KIND = {
   code: ['copy', 'del', 'turn:p'],
   photo: ['x:crop', 'x:pos', 'x:whole', 'x:align-left', 'x:align-center', 'x:align-right', 'x:size-reset', 'x:apart', 'x:join', 'x:wide', 'copy', 'del'],
   photoRow: ['x:wide', 'copy', 'del'],
-  table: ['x:rowBefore', 'x:rowAfter', 'x:colBefore', 'x:colAfter', 'x:rowDel', 'x:colDel', 'x:head', 'x:wide', 'copy', 'del'],
+  table: ['x:rowBefore', 'x:rowAfter', 'x:colBefore', 'x:colAfter', 'x:rowDel', 'x:colDel', 'x:head', 'x:indent', 'x:outdent', 'x:wide', 'copy', 'del'],
   rule: ['copy', 'del'],
   file: ['copy', 'del'],
   other: ['copy', 'del'],

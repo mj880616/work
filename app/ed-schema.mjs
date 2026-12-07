@@ -200,7 +200,13 @@ function attrsOf(type, a) {
     return pr.tile || pr.wide ? pr : null;
   }
   // 표: 글 폭 넘게 보기(켜면 본문 칸 폭에 맞춤).
-  if (type === 'table') return a.wide === true ? {wide:true} : null;
+  if (type === 'table') {
+    // 표 들여쓰기(이슈 3718): 문단·제목과 같은 1–8단계. 값이 없으면 들여쓰기 없음.
+    var tb = {};
+    if (a.wide === true) tb.wide = true;
+    var ti = intIn(a.indent, 0, LIMITS.indent, 0); if (ti) tb.indent = ti;
+    return tb.wide || tb.indent ? tb : null;
+  }
   if (type === 'file') {
     var file = {src:typeof a.src === 'string' && FILE_SRC.test(a.src) ? a.src : null, name:cleanString(a.name).replace(/[\r\n\t]+/g, ' ').slice(0, LIMITS.alt)};
     if (intIn(a.size, 1, FILE_SIZE_MAX, 0)) file.size = a.size;
