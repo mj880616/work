@@ -4,6 +4,7 @@
 //  - 칸 자신은 일정 상자 맨 위(‹ 11월 › 줄 바로 위)에 있고, 열면 그 자리에 펼쳐진다. 예전 상자 안 '› 구글 캘린더 …… 메일' 접기 줄은 없다.
 //  - 열림 상태는 칸의 hidden 하나다(단추 aria-expanded는 그 거울). 바꾸는 길은 setGooglePanelOpen 하나이고,
 //    바뀌면 'kptu:google-panel-toggle'을 낸다(달력 다시 그리기 — calendar-month-view.js).
+//  - 연결 상태(서버)가 늦게 와도 이 칸은 저절로 열리지 않는다(RULE-한번에그리기: 일정 줄이 늦게 밀리지 않게). 여는 길은 단추 누르기·[연결] 누르기뿐.
 // 불러올 때 화면을 건드리지 않는다(노드 시험이 이 파일을 불러오는 모듈을 읽는다).
 import {mountScreenTools} from './screen-tools.js';
 
