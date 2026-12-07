@@ -98,7 +98,10 @@ const nameFrom = (el, prefix, list) => { const m = new RegExp(`\\b${prefix}-([a-
 
 function buildSchema(pm) {
   const tables = pm.tableNodes({tableGroup: 'block', cellContent: 'block+', cellAttributes: {}});
-  tables.table = {...tables.table, attrs: {wide: {default: null}}};  // 글 폭 넘게 보기(이슈 3698)
+  // 글 폭 넘게 보기(이슈 3698) · 들여쓰기(이슈 3718, 문단·제목과 같은 1–8단계). 복사·붙여넣기에서도 단계가 따라가도록 DOM 쪽에도 싣는다.
+  tables.table = {...tables.table, attrs: {wide: {default: null}, indent: {default: 0}},
+    parseDOM: [{tag: 'table', getAttrs: el => ({indent: indentOf(el)})}],
+    toDOM: n => ['table', n.attrs.indent ? {class: `ed-indent-${n.attrs.indent}`} : {}, ['tbody', 0]]};
   return new pm.Schema({
     nodes: {
       doc: {content: 'block+'},
@@ -822,6 +825,7 @@ export async function createDocEditor({host, value = null, onChange = null, labe
       while (this.colgroup.childElementCount < widths.length) this.colgroup.append(document.createElement('col'));
       [...this.colgroup.children].forEach((col, i) => { col.style.width = lay ? lay.cols[i] : ''; });
       this.dom.classList.toggle('ed-wide', this.node.attrs.wide === true);
+      for (let i = 1; i <= LIMITS.indent; i++) this.dom.classList.toggle(`ed-indent-${i}`, this.node.attrs.indent === i);
       this.table.classList.toggle('ed-fixed', !!lay);
       this.table.style.minWidth = '';
       this.table.style.width = lay ? `${lay.width}px` : '';
@@ -862,6 +866,17 @@ export async function createDocEditor({host, value = null, onChange = null, labe
     const sel = st.selection;
     if (sel instanceof pm.NodeSelection && sel.node.type === N.table) return true;
     return sel instanceof pm.CellSelection && sel.isRowSelection() && sel.isColSelection();
+  };
+  // 표 들여쓰기(이슈 3718): 표 전체를 고른 상태(표 블록 또는 모든 칸)에서만 표 한 덩어리가 움직인다. 칸 안에 커서가 있으면 여기 오지 않아 Tab은 칸 이동 그대로.
+  const tableIndentBy = step => (state, dispatch) => {
+    if (!wholeTable(state)) return false;
+    const sel = state.selection;
+    const pos = sel instanceof pm.NodeSelection ? sel.from : sel.$anchorCell.before(-1);
+    const node = state.doc.nodeAt(pos);
+    if (!node || node.type !== N.table || state.doc.resolve(pos).depth !== 0) return false;
+    const next = Math.max(0, Math.min(LIMITS.indent, (node.attrs.indent || 0) + step));
+    if (dispatch && next !== (node.attrs.indent || 0)) dispatch(state.tr.setNodeAttribute(pos, 'indent', next));
+    return true;
   };
   const removeWholeTable = (state, dispatch) => wholeTable(state) ? pm.deleteTable(state, dispatch) : false;
   // On the line just after (Backspace) or before (Delete) a table, rule or photo: choose that block first, so a press never
@@ -923,8 +938,8 @@ export async function createDocEditor({host, value = null, onChange = null, labe
     ...Object.fromEntries([1, 2, 3].map(n => [`Mod-Alt-${n}`, () => { setTextStyle(currentStyle(view.state) === `h${n}` ? DEFAULT_BODY : `h${n}`); return true; }])),
     Escape: () => { if (!openName) return false; closePanels(); return true; },
     'Mod-\\': (st, d) => clearFormat(st, d),
-    Tab: pm.chainCommands(nextCellOrRow, pm.sinkListItem(N.list_item), indentBy(1)),
-    'Shift-Tab': pm.chainCommands(pm.goToNextCell(-1), pm.liftListItem(N.list_item), indentBy(-1)),
+    Tab: pm.chainCommands(tableIndentBy(1), nextCellOrRow, pm.sinkListItem(N.list_item), indentBy(1)),
+    'Shift-Tab': pm.chainCommands(tableIndentBy(-1), pm.goToNextCell(-1), pm.liftListItem(N.list_item), indentBy(-1)),
     Backspace: pm.chainCommands(removeWholeTable, chooseNeighbour(-1)),
     Delete: pm.chainCommands(removeWholeTable, chooseNeighbour(1)),
     'Mod-Backspace': removeWholeTable,
@@ -1182,8 +1197,11 @@ export async function createDocEditor({host, value = null, onChange = null, labe
               if (d < 0 || st.selection.$from.before(d) !== pos) view.dispatch(st.tr.setSelection(pm.TextSelection.near(st.doc.resolve(pos + 1), 1)));
               tableCmd(key);
             };
+            // 들여쓰기·내어쓰기(이슈 3718): 표 한 덩어리를 문단과 같은 단계로 민다. 끝 단계에서는 그 쪽 항목이 눌리지 않는다.
+            const level = node.attrs.indent || 0, shift = step => () => view.dispatch(view.state.tr.setNodeAttribute(at(), 'indent', Math.max(0, Math.min(LIMITS.indent, level + step))));
             return [['rowBefore', '위에 행'], ['rowAfter', '아래에 행'], ['colBefore', '왼쪽에 열'], ['colAfter', '오른쪽에 열'], ['rowDel', '행 삭제'], ['colDel', '열 삭제'], ['head', '머리줄']]
-              .map(([key, text]) => ({key, text, run: go(key)})).concat(wide);
+              .map(([key, text]) => ({key, text, run: go(key)}))
+              .concat([{key: 'indent', text: '들여쓰기', run: shift(1), disabled: level >= LIMITS.indent}, {key: 'outdent', text: '내어쓰기', run: shift(-1), disabled: level <= 0}], wide);
           }
           if (node.type !== N.image && node.type !== N.photo_row) return [];
           const c = typeof target === 'number' ? photoAt(view.state, target) : null;
@@ -2601,8 +2619,8 @@ export async function createDocEditor({host, value = null, onChange = null, labe
     gtask: () => { void gtaskPart?.press(); },
     form: () => { const at = [buttons.gInsert, buttons.gMore].find(b => b?.isConnected && !b.hidden) || buttons.form; void forms?.pick(at); },
     file: () => pickFiles(),
-    indent: () => pm.chainCommands(pm.sinkListItem(N.list_item), indentBy(1))(view.state, view.dispatch),
-    outdent: () => pm.chainCommands(pm.liftListItem(N.list_item), indentBy(-1))(view.state, view.dispatch),
+    indent: () => pm.chainCommands(tableIndentBy(1), pm.sinkListItem(N.list_item), indentBy(1))(view.state, view.dispatch),
+    outdent: () => pm.chainCommands(tableIndentBy(-1), pm.liftListItem(N.list_item), indentBy(-1))(view.state, view.dispatch),
     clear: () => clearFormat(view.state, view.dispatch),
     undo: () => (shortcuts ? pm.chainCommands(pm.undoInputRule, pm.undo) : pm.undo)(view.state, view.dispatch), redo: () => pm.redo(view.state, view.dispatch),
   };
@@ -3169,7 +3187,7 @@ export async function createDocEditor({host, value = null, onChange = null, labe
       for (const b of panels[kind].querySelectorAll('[data-ed-list-marker]')) b.setAttribute('aria-pressed', String(around?.kind === kind && around.marker === b.dataset.edListMarker));
       panels[kind].querySelector('[data-ed-list-off]').hidden = around?.kind !== kind;
     }
-    buttons.outdent.disabled = !(li > 0 || (p.attrs && p.attrs.indent > 0));
+    buttons.outdent.disabled = !(li > 0 || (p.attrs && p.attrs.indent > 0) || (st.selection instanceof pm.NodeSelection && st.selection.node.type === N.table && st.selection.node.attrs.indent > 0));
     buttons.undo.disabled = pm.undoDepth(st) === 0; buttons.redo.disabled = pm.redoDepth(st) === 0;
     buttons.link.setAttribute('aria-pressed', String(!!linkAt(st)));
     if (buttons.gtask) { const g = gtaskPart?.state(st); setLabel(buttons.gtask, g?.unlink ? '구글 할 일 연결 풀기' : '구글 할 일로'); buttons.gtask.setAttribute('aria-pressed', String(!!g?.unlink)); }

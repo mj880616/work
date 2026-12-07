@@ -113,7 +113,7 @@ for (const s of [{name: '폰 412', w: 412, h: 800}]) {
       await page.locator('.ed-input td').first().tap();
       await btn.tap();
       await expect(menu).toHaveAttribute('data-ed-kind', 'table');
-      expect(await items(menu)).toEqual(['위에 행', '아래에 행', '왼쪽에 열', '오른쪽에 열', '행 삭제', '열 삭제', '머리줄', '복제', '삭제']);
+      expect(await items(menu)).toEqual(['위에 행', '아래에 행', '왼쪽에 열', '오른쪽에 열', '행 삭제', '열 삭제', '머리줄', '들여쓰기', '내어쓰기', '복제', '삭제']);
       await menu.getByRole('menuitem', {name: '아래에 행'}).tap();
       await expect(page.locator('.ed-input tr')).toHaveCount(3);
       await page.locator('.ed-input pre').first().tap();

@@ -197,7 +197,7 @@ function block(n) {
       }
       table.appendChild(body);
       wrap.appendChild(table);
-      return wrap;
+      return withAlign(wrap, {indent: (n.attrs || {}).indent});
     }
     default: return null;
   }

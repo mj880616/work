@@ -29,10 +29,10 @@ test('글 블록 메뉴에는 바꾸기(본문·제목 1~3·글머리·번호·�
   assert.deepEqual(menuKeysFor('text'), ['copy', 'del', ...['p', 'h1', 'h2', 'h3', 'bullet', 'ordered', 'check', 'quote', 'toggle', 'code'].map(k => 'turn:' + k)]);
 });
 
-test('표 메뉴: 줄·칸 넣기/빼기·머리줄·복제·삭제, 바꾸기 없음', () => {
+test('표 메뉴: 줄·칸 넣기/빼기·머리줄·들여쓰기·복제·삭제, 바꾸기 없음', () => {
   const keys = menuKeysFor('table');
   assert.deepEqual(turns(keys), []);
-  assert.deepEqual(keys, ['x:rowBefore', 'x:rowAfter', 'x:colBefore', 'x:colAfter', 'x:rowDel', 'x:colDel', 'x:head', 'x:wide', 'copy', 'del']);
+  assert.deepEqual(keys, ['x:rowBefore', 'x:rowAfter', 'x:colBefore', 'x:colAfter', 'x:rowDel', 'x:colDel', 'x:head', 'x:indent', 'x:outdent', 'x:wide', 'copy', 'del']);
 });
 
 test('접기·코드는 본문으로만, 구분선·첨부·모르는 종류는 복제·삭제만 · 표에 없는 종류 이름은 기본', () => {

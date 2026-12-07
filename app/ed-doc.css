@@ -98,6 +98,16 @@
 
 .ed-doc .ed-photo[data-ed-zoom]:focus-visible{outline:2px solid var(--kptu-primary);outline-offset:2px}
 .ed-doc .ed-table-wrap,.ed-doc .tableWrapper{margin:.4em 0 .9em;overflow-x:auto}
+
+/* 표 들여쓰기(이슈 3718): 표 바깥 칸(.ed-table-wrap)이 문단과 같은 단계(2em씩)로 밀린다. 표 칸의 위아래·오른쪽 여백 규칙(.ed-table-wrap{margin:…})보다 뒤에 있어야 이긴다. */
+.ed-doc .ed-table-wrap.ed-indent-1,.ed-doc .tableWrapper.ed-indent-1{margin-left:2em}
+.ed-doc .ed-table-wrap.ed-indent-2,.ed-doc .tableWrapper.ed-indent-2{margin-left:4em}
+.ed-doc .ed-table-wrap.ed-indent-3,.ed-doc .tableWrapper.ed-indent-3{margin-left:6em}
+.ed-doc .ed-table-wrap.ed-indent-4,.ed-doc .tableWrapper.ed-indent-4{margin-left:8em}
+.ed-doc .ed-table-wrap.ed-indent-5,.ed-doc .tableWrapper.ed-indent-5{margin-left:10em}
+.ed-doc .ed-table-wrap.ed-indent-6,.ed-doc .tableWrapper.ed-indent-6{margin-left:12em}
+.ed-doc .ed-table-wrap.ed-indent-7,.ed-doc .tableWrapper.ed-indent-7{margin-left:14em}
+.ed-doc .ed-table-wrap.ed-indent-8,.ed-doc .tableWrapper.ed-indent-8{margin-left:16em}
 .ed-doc table{border-collapse:collapse;min-width:50%}
 /* 칸 폭을 끌어 정한 표: 저장된 폭 합만큼(글 폭보다 넓지 않게), 칸은 그 비율(ed-schema.mjs tableLayout, 읽는 쪽과 같은 배치) */
 .ed-doc table.ed-fixed{table-layout:fixed;min-width:0;max-width:100%}
@@ -215,6 +225,14 @@
 .ed-input .selectedCell{background:var(--kptu-primary-soft)}
 /* 표 편집: 칸 경계 끌기 손잡이, 왼쪽 위 모서리 [표 전체 고르기] 손잡이, 표 전체가 골라졌을 때 테두리 */
 .ed-input .ed-table-wrap{position:relative;padding-top:10px;padding-left:10px;margin-left:-10px}
+.ed-input .ed-table-wrap.ed-indent-1{margin-left:calc(2em - 10px)}
+.ed-input .ed-table-wrap.ed-indent-2{margin-left:calc(4em - 10px)}
+.ed-input .ed-table-wrap.ed-indent-3{margin-left:calc(6em - 10px)}
+.ed-input .ed-table-wrap.ed-indent-4{margin-left:calc(8em - 10px)}
+.ed-input .ed-table-wrap.ed-indent-5{margin-left:calc(10em - 10px)}
+.ed-input .ed-table-wrap.ed-indent-6{margin-left:calc(12em - 10px)}
+.ed-input .ed-table-wrap.ed-indent-7{margin-left:calc(14em - 10px)}
+.ed-input .ed-table-wrap.ed-indent-8{margin-left:calc(16em - 10px)}
 .ed-input th,.ed-input td{position:relative;box-sizing:border-box}
 .ed-input .column-resize-handle{position:absolute;right:-2px;top:0;bottom:0;width:4px;z-index:3;background:var(--kptu-primary);pointer-events:none}
 .ed-input.resize-cursor{cursor:col-resize}
