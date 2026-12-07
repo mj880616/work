@@ -114,7 +114,7 @@ for (const width of [1440, 390]) test(`${width}: 저장소 맨 위 — 못 읽�
   expect(errors).toEqual([]);
 });
 
-test('폰 390: 펼친 하위 폴더 — 읽는 중은 뼈대 줄, 빈 폴더는 안내 줄(같은 깊이 이름 자리)', async ({ page }) => {
+test('폰 390: 펼친 하위 폴더 — 읽는 중은 뼈대 줄, 빈 폴더는 안내 줄(부모 폴더 이름 자리)', async ({ page }) => {
   test.setTimeout(90000);
   const { errors, server } = await start(page, 390);
   server.items.push(folder({ source: 'od', item_id: 'OD!19', parent_id: 'OD!1', name: '가짜 빈 폴더' }));
@@ -135,12 +135,13 @@ test('폰 390: 펼친 하위 폴더 — 읽는 중은 뼈대 줄, 빈 폴더는 
   const empty = t.locator('.ft-empty-row[data-ft-parent="od:OD!19"]');
   await expect(empty).toHaveText(EMPTY_TEXT);
   await expect(t.locator('.ft-wait-row')).toHaveCount(0);
-  // 빈 폴더 줄 글자 = 그 폴더 안 한 단계(폴더 이름 자리 + 들여쓰기 한 칸) — 안에 든 줄 이름이 놓일 자리.
+  // 빈 폴더 줄 글자 = 부모 폴더 이름 자리와 같은 x(UI-폴더들여쓰기 결정 B, 2026-12-01: 폴더 안 항목은 부모 폴더 이름과 같은 x — 안에 든 파일 줄이 놓일 자리).
+  // 옛 기준(이름 + 한 단계)은 이 결정이 대신한다.
   const m = await t.evaluate(el => {
     const txt = el.querySelector('.ft-empty-row[data-ft-parent="od:OD!19"] .wait-empty'), r = document.createRange(); r.selectNodeContents(txt);
     const name = el.querySelector('[data-fx-fold="od:OD!19"] .ft-name');
     return { text: r.getBoundingClientRect().left, name: name.getBoundingClientRect().left, indent: parseFloat(getComputedStyle(el).getPropertyValue('--ft-indent')) };
   });
-  expect(Math.abs(m.text - (m.name + m.indent))).toBeLessThanOrEqual(1);
+  expect(Math.abs(m.text - m.name)).toBeLessThanOrEqual(1);
   expect(errors).toEqual([]);
 });

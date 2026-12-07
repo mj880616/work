@@ -239,7 +239,7 @@ body.kptu-mobile-keyboard #basketView .basket-approval-footer { position:static;
 #basketView .note-editor .note-body-field .ed-editor .ProseMirror { min-height:var(--note-body-min); }
 
 /* FOLDER-나무새기준(S51-12): 폴더 줄·상자 모양은 공용 folder-tree.css(ft-) 한 곳. 여기는 노트 줄을 나무 안 들여쓰기 자리에 두는 것만. */
-#appView #basketView [data-note-list] .nx-note.ft-item { padding-left:calc(var(--ft-depth, 0) * var(--ft-indent,22px)); }
+#appView #basketView [data-note-list] .nx-note.ft-item { padding-left:calc(var(--ft-depth, 0) * var(--ft-indent,22px) + min(var(--ft-depth, 0), 1) * var(--ft-item-shift, 0px)); }
 #appView #basketView [data-note-list] .ft-box-body > .nx-note { border-top:0; }
 #appView #basketView [data-note-list] button:is(.nx-new-folder,.nx-back) { min-height:28px; padding:0 6px; border:0; background:none; box-shadow:none; color:var(--kptu-muted); font-size:13px; font-weight:400; justify-content:flex-start; }
 #appView #basketView [data-note-list] button.nx-new-folder { display:flex; margin:2px 0 0; }
@@ -250,7 +250,7 @@ body.kptu-mobile-keyboard #basketView .basket-approval-footer { position:static;
 /* 왼쪽 나무 안 노트 줄: 제목 한 줄(태그·날짜 없음)·⋯ 한 칸만 비움. 지금 연 노트는 옅은 바탕(폴더 줄 '지금 고른 곳'과 같은 색).
    NOTE-폴더디자인통일(S70-82): 높이·글자·제목 시작 자리는 공용 항목 줄(folder-tree.css .ft-leaf — 보드 왼쪽 목록 노트 줄)과 같은 값(줄 크기 단계를 따른다). */
 #appView #basketView [data-note-list] .nx-tree .nx-note.nx-side { padding-left:0; }
-#appView #basketView [data-note-list] .nx-tree .nx-note.nx-side .note-row { min-height:var(--ft-sub-h); gap:4px; padding-top:0; padding-bottom:0; padding-left:calc(12px + var(--ft-depth,0) * var(--ft-indent) + var(--ft-ico) + var(--ft-gap)); }
+#appView #basketView [data-note-list] .nx-tree .nx-note.nx-side .note-row { min-height:var(--ft-sub-h); gap:4px; padding-top:0; padding-bottom:0; padding-left:calc(12px + var(--ft-depth,0) * var(--ft-indent) + var(--ft-ico) + var(--ft-gap) + min(var(--ft-depth,0), 1) * (15px - var(--ft-indent))); } /* UI-폴더들여쓰기(결정 B): 왼쪽 나무 폴더 줄은 꺾쇠 칸(15px)이 앞에 있어 노트 줄은 그만큼 보정 */
 #appView #basketView [data-note-list] .nx-tree .nx-note.nx-side > .basket-row { padding-right:32px; }
 #appView #basketView [data-note-list] .nx-tree .nx-note.nx-side .basket-title { font-weight:400; font-size:var(--ft-font); }
 #appView #basketView [data-note-list] .nx-tree .nx-note.nx-side .basket-title-text { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
