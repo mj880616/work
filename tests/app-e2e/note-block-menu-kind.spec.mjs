@@ -74,7 +74,7 @@ for (const s of [{name: '폰 412', w: 412, h: 800}]) {
       const m = await menu.boundingBox();
       expect(m.y + m.height).toBeLessThanOrEqual(800 - 60); // 하단바에 안 가림
       await expect(menu.locator('[data-ed-block-cmd]').first()).toBeVisible();
-      expect(m.height).toBeLessThan(260); // 항목이 줄어 짧다(글 블록 메뉴는 400px 가까이)
+      expect(m.height).toBeLessThan(360); // 항목이 줄어 짧다(폰 한 줄 44px: 글 블록 메뉴는 600px 가까이)
       // 바깥을 눌러 닫고, 이번엔 브라우저가 pointercancel을 낸 경우.
       await page.touchscreen.tap(200, 700); await expect(menu).toBeHidden();
       await finger(page, fig, ['down', 'wait', 'native', 'cancel']);
