@@ -62,6 +62,8 @@ for (const [name] of SCREENS) for (const width of WIDTHS) test(`LA ${name} ${wid
   const errors = []; page.on('pageerror', e => errors.push(e.message));
   await open(page, name, width);
   await page.waitForTimeout(1500); // 가짜 서버 응답과 마지막 그리기가 끝날 때까지
+  // 느린 실행기에서는 1.5초 안에 '불러오는 중' 칸이 안 사라져(텔레그램 소식 1440, spec-repeat 12번째) 그 칸이 '자리 표시 남음'으로 잡혔다 — 고정 시간 대신 그 칸이 없어질 때까지(조건) 기다린다.
+  await expect(page.locator('kptu-wait[data-wait]:visible')).toHaveCount(0);
   const issues = uniqueIssues(await measureLayout(page));
   const dir = process.env.AUDIT_OUT;
   if (dir) {
