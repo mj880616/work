@@ -1,4 +1,4 @@
-// 글 폭 넘게 보기(#3698): 블록 속성 wide는 사진·사진 묶음·표에만 남고, 사진 옆 글·묶음 안 사진·모르는 값은 버린다. 읽기 부품이 .ed-wide 클래스를 붙인다.
+// 글 폭 넘게 보기(이슈 3698): 블록 속성 wide는 사진·사진 묶음·표에만 남고, 사진 옆 글·묶음 안 사진·모르는 값은 버린다. 읽기 부품이 .ed-wide 클래스를 붙인다.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {cleanDoc} from '../app/ed-schema.mjs';

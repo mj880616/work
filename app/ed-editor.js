@@ -97,7 +97,7 @@ const nameFrom = (el, prefix, list) => { const m = new RegExp(`\\b${prefix}-([a-
 
 function buildSchema(pm) {
   const tables = pm.tableNodes({tableGroup: 'block', cellContent: 'block+', cellAttributes: {}});
-  tables.table = {...tables.table, attrs: {wide: {default: null}}};  // 글 폭 넘게 보기(#3698)
+  tables.table = {...tables.table, attrs: {wide: {default: null}}};  // 글 폭 넘게 보기(이슈 3698)
   return new pm.Schema({
     nodes: {
       doc: {content: 'block+'},
@@ -1139,7 +1139,7 @@ export async function createDocEditor({host, value = null, onChange = null, labe
       return;
     }
   });
-  // 글 폭 넘게 보기(#3698): 글 폭 선(.line-w)을 쓰는 화면(600px 이상)에서만. 켠 블록은 글 폭을 넘어 본문 칸 끝까지(CSS .ed-wide), 표는 칸 폭에 맞춘다.
+  // 글 폭 넘게 보기(이슈 3698): 글 폭 선(.line-w)을 쓰는 화면(600px 이상)에서만. 켠 블록은 글 폭을 넘어 본문 칸 끝까지(CSS .ed-wide), 표는 칸 폭에 맞춘다.
   // 켠 상태는 그 블록의 속성(wide)으로 노트 내용에 저장된다(새 저장소 없음). 블록 메뉴 항목과 마우스를 올리면 나오는 ↔ 단추가 같은 토글을 쓴다.
   const wideMedia = window.matchMedia?.('(min-width: 600px)');
   const wideRoom = () => !wideMedia || wideMedia.matches;
@@ -1163,7 +1163,7 @@ export async function createDocEditor({host, value = null, onChange = null, labe
         // 사진 = 자르기·정렬·원래 크기·따로 놓기/옆 사진과 나란히, 표 = 줄·칸 넣기/빼기·머리줄. 그 블록에 쓸 수 있는 것만 준다.
         extras: (node, index) => {
           const at = () => { let pos = 0; for (let i = 0; i < index; i++) pos += view.state.doc.child(i).nodeSize; return pos; };
-          // 글 폭 넘게 보기(#3698): 글 폭 선을 쓰는 화면(노트·일기)의 사진·사진 묶음·표에만. 폰·폴드 접은 화면(600px 미만)은 글 폭을 안 쓰니 없다. 켜짐 표시 = on.
+          // 글 폭 넘게 보기(이슈 3698): 글 폭 선을 쓰는 화면(노트·일기)의 사진·사진 묶음·표에만. 폰·폴드 접은 화면(600px 미만)은 글 폭을 안 쓰니 없다. 켜짐 표시 = on.
           const wide = lineWidth && wideRoom() && (node.type === N.table || node.type === N.photo_row || (node.type === N.image && !node.attrs.wrap))
             ? [{key: 'wide', text: '글 폭 넘게 보기', on: node.attrs.wide === true, run: () => toggleWide(at())}] : [];
           if (node.type === N.table) {
@@ -1207,7 +1207,7 @@ export async function createDocEditor({host, value = null, onChange = null, labe
     box.classList.add('line-w', 'line-w-host');
     import('./line-width.js').then(({mountLineWidth}) => { if (!lineGone) lineGrip = mountLineWidth({host: box, target: box}); }).catch(() => { /* 손잡이 없이 기본 폭 */ });
   }
-  // 글 폭 넘게 보기 ↔ 단추(#3698): 사진·사진 묶음·표에 마우스를 올리면 그 블록 오른쪽 위에 작게 나온다(테두리 없는 아이콘). 블록 메뉴 항목과 같은 토글.
+  // 글 폭 넘게 보기 ↔ 단추(이슈 3698): 사진·사진 묶음·표에 마우스를 올리면 그 블록 오른쪽 위에 작게 나온다(테두리 없는 아이콘). 블록 메뉴 항목과 같은 토글.
   // 마우스 전용(손가락·키보드는 블록 메뉴). 폰·폴드 접은 화면(600px 미만)은 글 폭을 안 쓰니 없다. 항상 DOM에 있고 보이기만 바뀐다(자리는 블록 위 떠 있음).
   if (lineWidth) {
     const wideBtn = document.createElement('button');

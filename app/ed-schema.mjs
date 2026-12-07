@@ -182,7 +182,7 @@ function attrsOf(type, a) {
     if (!img.src && typeof a.wait === 'string' && WAIT_ID.test(a.wait)) img.wait = a.wait;
     // 위아래 붙임(S87-03): 묶음 안에서 몇째 줄인지. 묶음 밖 사진·옛 한 줄 묶음에는 없다(cleanChildren·묶음 정리가 맞춘다).
     if (intIn(a.row, 0, PHOTO_ROW_MAX, -1) >= 0) img.row = a.row;
-    // 글 폭 넘게 보기(NOTE-글폭 사진, #3698): 켜면 글 폭 선을 넘어 본문 칸 끝까지. 사진 옆 글(wrap)·묶음 안 사진에는 뜻이 없어 버린다(묶음은 묶음 자체가 가진다).
+    // 글 폭 넘게 보기(NOTE-글폭 사진, 이슈 3698): 켜면 글 폭 선을 넘어 본문 칸 끝까지. 사진 옆 글(wrap)·묶음 안 사진에는 뜻이 없어 버린다(묶음은 묶음 자체가 가진다).
     if (a.wide === true && !img.wrap) img.wide = true;
     return img;
   }

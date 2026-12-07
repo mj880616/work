@@ -335,7 +335,7 @@
 .line-w>.ed-doc>.ed-photo-row>.ed-photo.ed-photo-sized{flex:0 1 auto;min-width:0}
 .line-w>.ed-doc>.ed-photo:not(.ed-wrap-left):not(.ed-wrap-right){margin-left:0;margin-right:max(0px,calc(100% - var(--line-w)))}
 .line-w>.ed-doc>.ed-photo.ed-right:not(.ed-wrap-left):not(.ed-wrap-right){margin-left:auto}
-/* 글 폭 넘게 보기(#3698, 블록 속성 wide → .ed-wide): 켠 블록은 글 폭 선을 넘어 본문 칸 끝까지. 사진·묶음은 위 글 폭 맞춤을 풀어 지금 모양 그대로(칸 폭까지),
+/* 글 폭 넘게 보기(이슈 3698, 블록 속성 wide → .ed-wide): 켠 블록은 글 폭 선을 넘어 본문 칸 끝까지. 사진·묶음은 위 글 폭 맞춤을 풀어 지금 모양 그대로(칸 폭까지),
    표는 본문 칸 폭에 맞추고 그래도 넘치면(칸이 너무 좁음) 그 표 안에서만 가로로 민다(.ed-table-wrap의 overflow-x). */
 .line-w>.ed-doc>.ed-wide:is(.ed-photo-row,.ed-stack-wrap){max-width:100%}
 .line-w>.ed-doc>.ed-photo.ed-wide:not(.ed-wrap-left):not(.ed-wrap-right){max-width:100%;margin-left:auto;margin-right:auto}
