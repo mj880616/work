@@ -2212,7 +2212,7 @@ export async function createDocEditor({host, value = null, onChange = null, labe
     const before = photoNeighbour(st.doc, c.pos, end, -1), after = before ? null : photoNeighbour(st.doc, c.pos, end, 1);
     const target = before || after;
     if (!target) { showNote('바로 위나 아래에 사진이 있어야 나란히 놓을 수 있어요.'); return; }
-    // 대상 사진(줄이면 붙는 쪽 끝 사진)의 크기에 맞춘다(#3701, movePhoto와 같은 규칙).
+    // 대상 사진(줄이면 붙는 쪽 끝 사진)의 크기에 맞춘다(요청 3701, movePhoto와 같은 규칙).
     const ref = target.node.type === N.image ? target.node : before ? target.node.lastChild : target.node.firstChild;
     const refPos = target.node.type === N.image ? target.pos : before ? target.pos + target.node.nodeSize - 1 - ref.nodeSize : target.pos + 1;
     const want = joinWidth(refPos, ref), side = before ? 1 : -1;
@@ -2274,7 +2274,7 @@ export async function createDocEditor({host, value = null, onChange = null, labe
     const doc = view.state.doc, $t = doc.resolve(targetPos);
     return $t.parent.type === N.photo_row && $t.parent.childCount >= PHOTO_ROW_MAX && $t.parent !== doc.resolve(srcPos).parent;
   }
-  // 옆에 붙이기 ③(#3701): 붙인 사진은 붙을 대상 사진의 크기에 맞춘다 — 놓는 순간 한 번에, 같은 문서 한 번(↶ 한 번에 붙이기와 함께 취소).
+  // 옆에 붙이기 ③(요청 3701): 붙인 사진은 붙을 대상 사진의 크기에 맞춘다 — 놓는 순간 한 번에, 같은 문서 한 번(↶ 한 번에 붙이기와 함께 취소).
   // 줄 안 사진은 모두 같은 4:3 칸이라 폭이 같으면 높이도 같다(우하단 동그라미 photoResizeHandle이 줄을 같은 폭으로 맞추는 것과 같은 결과, setRowWidth 하나).
   // 대상의 크기 = 저장된 폭, 없으면 붙기 전 화면에 보이던 폭.
   function joinWidth(pos, node) {
@@ -2382,7 +2382,7 @@ export async function createDocEditor({host, value = null, onChange = null, labe
     const only = slice.content.childCount === 1 && slice.content.firstChild;
     const sel = v.dragging?.node || v.state.selection;
     if (!only || only.type !== N.image || !(sel instanceof pm.NodeSelection) || sel.node.type !== N.image) return false;
-    // 끄는 동안 보인 놓을 자리 표시(ed-blocks aimAt)가 가리킨 자리로 옮긴다 — 표시와 결과가 같다(#3699). 표시 부품이 없는 편집기만 아래 옛 반쪽 규칙.
+    // 끄는 동안 보인 놓을 자리 표시(ed-blocks aimAt)가 가리킨 자리로 옮긴다 — 표시와 결과가 같다(요청 3699). 표시 부품이 없는 편집기만 아래 옛 반쪽 규칙.
     if (blockPart?.dropNativePhoto) { event.preventDefault(); return blockPart.dropNativePhoto(event.clientX, event.clientY); }
     const fig = event.target?.closest?.('.ed-photo');
     if (!fig || !v.dom.contains(fig)) return false;

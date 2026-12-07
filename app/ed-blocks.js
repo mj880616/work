@@ -232,7 +232,7 @@ export function mountBlocks({pm, view, schema, root, box, bar = root, handles = 
     line.style.top = `${Math.round(r.top - host.top)}px`; line.style.height = `${Math.round(r.height)}px`;
     line.style.left = `${Math.round((j.side < 0 ? r.left - 3 : r.right + 1) - host.left)}px`; line.style.width = '';
   };
-  // 놓을 자리 표시의 상태 소유자·최종 그리기는 이 함수 하나다(#3699): 끄는 길이 손잡이·꾹 눌러 끌기(dragBlock)든 사진을 직접 끄는 브라우저 끌기
+  // 놓을 자리 표시의 상태 소유자·최종 그리기는 이 함수 하나다(요청 3699): 끄는 길이 손잡이·꾹 눌러 끌기(dragBlock)든 사진을 직접 끄는 브라우저 끌기
   // (nativePhoto)든 같은 계산(joinAt·gapAtY)으로 같은 막대(line)·붙은 모양(preview)을 그리고, 놓을 때는 이 표시가 담은 값(dataset)을 그대로 쓴다 —
   // 그래서 보이는 자리와 놓은 결과가 같다.
   const aimAt = (x, y, photo) => {
