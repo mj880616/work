@@ -200,9 +200,9 @@
 #appView #libraryView #documentList .lu-node-head .lu-node-count{font-weight:var(--ds-weight-regular,400)}
 #appView #libraryView #documentList .lu-node-head > .lu-node-more{width:28px;height:32px;margin:0 2px 0 auto;border-radius:var(--kptu-radius-sm,6px);font-size:inherit;font-weight:400}
 #appView #libraryView #documentList .lu-node-head > .lu-node-more::after{inset:calc((32px - var(--kptu-touch-target,44px)) / 2) -8px}
-#appView #libraryView #documentList .lu-node-body > .lu-row{padding-left:calc(12px + (var(--lu-depth,0) + 1) * var(--ft-indent,22px))}
-#appView #libraryView #documentList .lu-node-body > .ft-more-row{padding-left:calc(12px + (var(--lu-depth,0) + 1) * var(--ft-indent,22px))}
-#appView #libraryView #documentList .lu-node-body > .lu-node-empty{padding-left:calc(12px + (var(--lu-depth,0) + 1) * var(--ft-indent,22px))}
+#appView #libraryView #documentList .lu-node-body > .lu-row{padding-left:calc(12px + (var(--lu-depth,0) + 1) * var(--ft-indent,22px) + var(--ft-item-shift,0px))}
+#appView #libraryView #documentList .lu-node-body > .ft-more-row{padding-left:calc(12px + (var(--lu-depth,0) + 1) * var(--ft-indent,22px) + var(--ft-item-shift,0px))}
+#appView #libraryView #documentList .lu-node-body > .lu-node-empty{padding-left:calc(12px + (var(--lu-depth,0) + 1) * var(--ft-indent,22px) + var(--ft-item-shift,0px))}
 /* 폰: 목록 상자 안쪽 여백도 [파일] 상자처럼 없다(줄이 상자 테두리까지, 구분선이 상자 끝까지). 상자 안 다른 줄(안내·고르기 줄)은 [파일] 줄과 같은 12px 안쪽. */
 @media(max-width:760px){
   #appView #libraryView #libraryListCard{padding:0;overflow:hidden}
