@@ -3,6 +3,7 @@ import { openHome } from './helpers/home-entry.mjs';
 import { noticeText } from './helpers/small-notice.mjs';
 import { pickNowGroup } from './helpers/now-tabs.mjs';
 import { clickSheetSub } from './helpers/shell-navigation.mjs';
+import { expectDocIconRule } from './helpers/doc-icon-box.mjs';
 // S52-39 NEWS-원문복사선택(시안 docs/design/mockups/news-copy-select.html, 명진 11/08 01:39 'ㅇ'):
 // 원문 칸 머리 줄 [복사][번역(외국어 글만)][−][+] ⋯. [복사] = 제목 / 매체·날짜 / 본문 전체(문단 그대로) / 원래 주소를 한 번에(번역해서 보는 중이면 한국어 본문),
 // 위쪽 작은 알림 '복사했어요'. ⋯ = [모두 선택](원문 본문 전체가 선택된 상태)·[복사]·[공유](제목·주소만 — 폰 공유 창, PC·공유 창 없는 화면은 복사, S71-69).
@@ -95,9 +96,13 @@ for (const width of [412, 884, 1440]) {
     await expect(prose.locator('p').first()).toHaveText('First fake paragraph.');
     const head = d.locator('[data-nd-body] .nd-ob');
     const copy = head.locator('[data-nd-copy]'), more = head.locator('[data-nd-ob-more]');
-    await expect(copy).toHaveText('복사');
-    await expect(copy).toHaveClass(/ds-chip/);
-    await expect(more).toHaveClass(/icon-btn/);
+    // V88-RD1: 막대 단추는 전부 같은 아이콘 단추(.ds-doc-icon) — 복사는 글자 없는 아이콘, 이름은 '복사'.
+    await expect(copy).toHaveAttribute('aria-label', '복사');
+    await expect(copy).toHaveText('');
+    await expect(copy).toHaveClass(/ds-doc-icon/);
+    await expect(more).toHaveClass(/ds-doc-icon/);
+    // V88-RD1: [복사][번역][−][+][⋯] 다섯 단추가 모두 같은 규격(32px·선 없음·같은 간격).
+    expect((await expectDocIconRule(page, head.locator('.nd-ob-r'), { minCount: 5 })).map(b => b.name)).toEqual(['복사', '한국어로 번역', '글자 작게', '글자 크게', '원문 메뉴']);
     // 머리 줄은 한 줄(폰에서도 [복사][번역][−][+] ⋯가 같은 높이), 가로 넘침 없음.
     const ys = await head.locator('.nd-ob-r > *').evaluateAll(els => els.map(e => { const r = e.getBoundingClientRect(); return Math.round(r.top + r.height / 2); }));
     expect(Math.max(...ys) - Math.min(...ys)).toBeLessThan(4);

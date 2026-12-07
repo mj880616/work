@@ -29,7 +29,8 @@ const NOT_CARD = '[data-basket-more],[data-ctx="off"],[data-ctx="screen"]';
 const SCREEN = '[data-ctx="screen"]';
 const EDGE = 8;
 
-const isMore = el => { const t = el.textContent.trim(); return t === '⋯' || t === '⋮'; };
+// V88-RD1: 공용 아이콘 단추(icons.js)의 ⋯는 글자가 아니라 그림이라 data-ctx-more 표시로 알아본다.
+const isMore = el => { const t = el.textContent.trim(); return t === '⋯' || t === '⋮' || el.hasAttribute('data-ctx-more'); };
 const visible = el => !el.disabled && el.getAttribute('aria-disabled') !== 'true' && !el.closest('[hidden],[inert]') && el.getClientRects().length > 0;
 // UI-PC손맛묶음 ①: a ⋯ inside a dialog / modal (a PC docked pane included — the 사업 보고 result pane is the report dialog seated in
 // the screen) belongs to that dialog only: a press outside it (the week line's [‹][›], the weekly table) never opens its menu.

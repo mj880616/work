@@ -41,10 +41,11 @@ test('두 화면이 공용 부품 하나를 쓰고(서버 화면 기억에만 �
   assert.doesNotMatch(nowCss, /nd-size|data-font=/);
   assert.match(part, /viewPrefs\.set\(KEY/);
   assert.match(part, /const KEY = 'news_font'/);
-  assert.match(part, /aria-label="\$\{label\}"/);
+  assert.match(part, /docIconBtn\(\{icon, label/);
   assert.match(part, /'글자 작게'/);
   assert.match(part, /'글자 크게'/);
-  assert.match(part, /class="txs ds-seg"/);
+  assert.match(part, /class="txs ds-doc-icon-grp"/);
+  assert.doesNotMatch(part, /ds-seg/);
   // 본문 글자만 배율을 곱한다(머리·단추는 그대로).
   assert.match(readingCss, /\.rd-prose\{[^}]*font-size:calc\(var\(--ds-text-row\) \* var\(--txs,1\)\)/);
   assert.match(nowCss, /\.nd-prose\{ --nd-fs:calc\(16px \* var\(--txs,1\)\)/);

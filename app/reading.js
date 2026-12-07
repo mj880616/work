@@ -39,6 +39,7 @@ import {bindRowSwipe, claimedSince, PICK, EDIT} from './row-swipe.js';
 import {articleShare, SHARE_LABEL} from './link-share-model.mjs';
 import {shareArticleLink} from './link-share.js';
 import {textSizeHtml, paintTextSize} from './text-size.js';
+import {docIconBtn} from './icons.js';
 import {copyText} from './copy-text.js';
 import {isPhoneApp} from './phone-push-model.mjs';
 import {bookmarkletLine, saveAddress} from './save-bookmarklet-model.mjs';
@@ -621,9 +622,8 @@ function paintDetail() {
   icons.append(src);
   // S68-33 READ-글자크기: [−][+](공용 text-size.js — News 글 상세와 같은 단추·같은 서버 값). 본문 칸만 커지고 작아진다.
   icons.insertAdjacentHTML('beforeend', textSizeHtml());
-  const more = btn('ds-doc-icon rd-head-more', '⋯', {rdMore: row.id, rdHeadMore: '1'});
-  more.setAttribute('aria-label', '이 글 메뉴'); more.setAttribute('aria-haspopup', 'true'); more.setAttribute('aria-expanded', 'false');
-  icons.append(more);
+  icons.insertAdjacentHTML('beforeend', docIconBtn({icon: 'more', label: '이 글 메뉴', cls: 'rd-head-more', attrs: 'data-rd-head-more="1" aria-haspopup="true" aria-expanded="false"'}));
+  icons.lastElementChild.dataset.rdMore = row.id;
   bar.append(meta, icons);
   const title = el('h2', 'ds-doc-title rd-title rd-doc', l.title);
   if (state.editing === row.id) parts0.push(editForm(row));
