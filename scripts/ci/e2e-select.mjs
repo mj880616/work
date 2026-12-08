@@ -10,6 +10,8 @@
 //   끌어오는 파일(공용 부품의 속 — 예: anchored-menu.js·details-menu-back.js가 부르는 menu-dismiss.js)도 전체(OPS-시험선택구멍, 2026-11-27).
 // - 문서 등 앱·시험과 상관없는 파일만 고쳤으면 시험 없음.
 // - merge queue(merge_group)·main push·매일 정기 실행은 이 계산 없이 늘 전체다(workflow가 정함).
+// - 화면 사진 시험(visual-baseline.spec.mjs, 주요 화면 약 20개 × PC·폰)은 PR에서 '화면 파일'을 고쳤을 때만 돈다(CI-사진시험좁히기,
+//   2026-12-09 사용자 결정). 전체(mode 'full')여도 화면 파일이 없으면 사진 시험만 빼고 나머지는 그대로 전체다(결과의 visual·fullSpecs).
 //
 //   node scripts/ci/e2e-select.mjs <changed-list-file> <out.json>
 //       changed-list-file = `git diff --name-only -z base...head` 결과(NUL 또는 줄바꿈 구분).
@@ -19,6 +21,8 @@
 //   node scripts/ci/e2e-select.mjs --repeat <changed-list-file> <out.json>
 //       반복 대상의 실제 시험 수(playwright --list)로 갈래를 정한다. out.json = {repeat:[{spec,shard,total,timeout}], notes:[…]}.
 //       목록을 못 얻으면 실패(종료 코드 1).
+//   node scripts/ci/e2e-select.mjs --plan <out.json> <draft:true|false>
+//       PR 한 번의 화면 시험 칸 출력(GITHUB_OUTPUT 줄: e2e·full·deferred·shards·specs). 초안이면 전체를 미룬다(아래 prPlan).
 //   node scripts/ci/e2e-select.mjs --has <out.json> <spec>...
 //       고른 결과에 주어진 시험 파일 중 하나라도 들어가면(또는 전체면) 'true', 아니면 'false'를 찍는다.
 import {existsSync, readdirSync, readFileSync, statSync, writeFileSync} from 'node:fs';
@@ -331,11 +335,43 @@ export function shardsFor(selection, timingFiles = loadTimingFiles()) {
   return Math.min(MAX_SHARDS, Math.max(1, Math.ceil(weight / SPECS_PER_SHARD)));
 }
 
+// CI-사진시험좁히기(2026-12-09 사용자 결정 "무거운 검사(화면 사진 20개)는 화면 PR에만"): 화면 사진 시험을 돌릴지 가르는 '화면 파일'.
+// 화면 파일 = app/ 아래 IGNORE가 아닌 파일 + 사진 시험 파일·기준 사진 폴더 + 사진 시험이 (정적 import로) 부르는 시험 도구 파일
+// + 브라우저 판이 바뀌는 파일(setup-playwright·package(-lock).json). 사진 시험이 부르는 도구는 손 목록이 아니라 import를 따라 계산한다.
+export const VISUAL_SPEC = `${SPEC_DIR}/visual-baseline.spec.mjs`;
+const BROWSER_VERSION_PATTERNS = [/^\.github\/actions\/setup-playwright\//, /^(package|package-lock)\.json$/];
+// 사진 시험이 정적 import로 (여러 층) 부르는 시험 안 파일들.
+export function visualDeps(testFiles) {
+  const deps = new Set();
+  const stack = [VISUAL_SPEC];
+  while (stack.length) {
+    const cur = stack.pop();
+    for (const m of (testFiles.get(cur) || '').matchAll(STATIC_IMPORT)) {
+      const target = posix.normalize(posix.join(posix.dirname(cur), m[1]));
+      if (!testFiles.has(target) || deps.has(target)) continue;
+      deps.add(target);
+      stack.push(target);
+    }
+  }
+  return deps;
+}
+export function isVisualFile(file, testFiles, deps = visualDeps(testFiles)) {
+  if (file.startsWith('app/')) return !IGNORE_PATTERNS.some(re => re.test(file));
+  if (file === VISUAL_SPEC || file.startsWith(VISUAL_SPEC + '-snapshots/')) return true;
+  if (deps.has(file)) return true;
+  return BROWSER_VERSION_PATTERNS.some(re => re.test(file));
+}
+
 // changed: 고친 파일 목록. appFiles·testFiles: Map<경로, 내용>(지금 PR head 기준).
 export function select(changed, appFiles, testFiles) {
   const reasons = [];
+  // 사진 시험 포함 여부: 고친 파일 중에 화면 파일이 있을 때만(전체일 때 결과의 visual·fullSpecs로 workflow가 따른다).
+  const visualDepsSet = visualDeps(testFiles);
+  const visual = changed.some(f => isVisualFile(f, testFiles, visualDepsSet));
   const full = reason => {
-    const out = {mode: 'full', specs: [], reasons: [...reasons, reason]};
+    const out = {mode: 'full', specs: [], visual, reasons: [...reasons, reason]};
+    // 화면 파일이 없으면 전체에서 사진 시험만 뺀 목록(파일 하나씩). 있으면 이 필드 없음 = 폴더 통째(사진 포함).
+    if (!visual) out.fullSpecs = [...testFiles.keys()].filter(f => /^tests\/app-e2e\/[^/]+\.spec\.mjs$/.test(f) && f !== VISUAL_SPEC).sort();
     out.shards = shardsFor(out);
     return out;
   };
@@ -415,9 +451,70 @@ export function select(changed, appFiles, testFiles) {
     hits.forEach(s => picked.add(s));
     reasons.push(`${file}: 시험 ${hits.size}개`);
   }
-  const out = picked.size ? {mode: 'some', specs: [...picked].sort(), reasons} : {mode: 'none', specs: [], reasons};
+  const out = picked.size ? {mode: 'some', specs: [...picked].sort(), visual: picked.has(VISUAL_SPEC), reasons} : {mode: 'none', specs: [], visual: false, reasons};
   out.shards = shardsFor(out);
   return out;
+}
+
+// CI-초안관련만(2026-12-09 사용자 결정, 요청 #3852 1번): 초안(draft) PR은 관련 시험만, 전체 시험은 준비됨 때 한 번.
+// - none → 시험 없음(초안이든 아니든).
+// - some → 고른 관련 시험(초안이든 아니든 같은 목록 — 초안 때 통과한 결과는 준비됨 때와 같은 판정).
+// - full + 초안 → 화면 시험을 미룬다(deferred). 결과 칸 browser-e2e는 '대기'로 실패해 통과로 보이지 않는다.
+// - full + 준비됨 → 전체(화면 파일을 안 고쳤으면 사진 시험만 뺀 전체 목록, CI-사진시험좁히기).
+export function prPlan(sel, {draft}) {
+  const off = {e2e: 'false', full: 'false', deferred: 'false', shards: '[1]', specs: ''};
+  const range = n => JSON.stringify(Array.from({length: n}, (_, i) => i + 1));
+  if (sel.mode === 'none') return {...off, note: '화면 시험 필요 없음(앱·시험과 상관없는 변경)'};
+  if (sel.mode === 'some') {
+    const specs = sel.specs.join(' ');
+    if (!specs) throw new Error('some인데 고른 시험이 없음');
+    return {e2e: 'true', full: 'false', deferred: 'false', shards: range(Math.max(1, sel.shards || 1)), specs, note: `관련 시험만 ${sel.specs.length}개${draft ? '(초안)' : ''}`};
+  }
+  if (sel.mode === 'full') {
+    if (draft) return {...off, deferred: 'true', note: '초안 PR: 전체 화면 시험은 준비됨으로 바꿀 때 한 번 돈다(지금은 미룸 — browser-e2e는 대기로 실패)'};
+    const narrow = sel.visual === false;
+    const specs = narrow ? (sel.fullSpecs || []).join(' ') : 'tests/app-e2e';
+    if (!specs) throw new Error('full인데 시험 목록이 비었음');
+    return {e2e: 'true', full: 'true', deferred: 'false', shards: range(MAX_SHARDS), specs, note: narrow ? '전체(화면 사진 시험 제외: 화면 파일을 고치지 않은 PR)' : '전체'};
+  }
+  throw new Error(`unknown selection mode: ${sel.mode}`);
+}
+
+export const planOutputLines = plan => ['e2e', 'full', 'deferred', 'shards', 'specs'].map(k => `${k}=${plan[k]}`).join('\n') + '\n';
+
+// CI-main연속merge(2026-12-09 사용자 결정, 요청 #3852 4번): app-e2e-check.yml의 concurrency를 그대로 옮긴 계산(시험이 workflow 글과 맞춰 본다).
+// - PR: PR 번호 한 줄, 새 push가 옛 실행을 취소.
+// - main push: 한 줄('refs/heads/main'), 취소 안 함 → 돌던 것은 끝까지, 기다리는 것은 GitHub 규칙대로 가장 새 것 하나만.
+// - 밤 정기·수동·merge_group: 실행마다 따로(run id) → push에 밀려 취소되지 않는다.
+export const CONCURRENCY_GROUP = "${{ github.workflow }}-${{ github.event.pull_request.number || (github.event_name == 'push' && github.ref) || github.run_id }}";
+export const CONCURRENCY_CANCEL = "${{ github.event_name == 'pull_request' }}";
+export function concurrencyFor({workflow = 'App browser E2E check', event, prNumber, ref, runId}) {
+  const key = (event === 'pull_request' && prNumber) || (event === 'push' && ref) || String(runId);
+  return {group: `${workflow}-${key}`, cancelInProgress: event === 'pull_request'};
+}
+
+// GitHub concurrency 규칙(같은 묶음에 도는 것 하나 + 기다리는 것 하나, 새로 온 것이 기다리던 것을 취소)으로 실행 순서를 흉내 낸다.
+// steps: [{start: run}] 또는 [{finish: id}]. 결과: {ran:[id…], cancelled:[id…]}.
+export function simulateConcurrency(steps) {
+  const running = new Map(); const pending = new Map(); const ran = []; const cancelled = [];
+  const start = run => { const c = concurrencyFor(run); running.set(c.group, run); ran.push(run.id); };
+  for (const step of steps) {
+    if (step.start) {
+      const run = step.start; const {group, cancelInProgress} = concurrencyFor(run);
+      if (running.has(group)) {
+        if (cancelInProgress) { cancelled.push(running.get(group).id); running.delete(group); if (pending.has(group)) { cancelled.push(pending.get(group).id); pending.delete(group); } start(run); continue; }
+        if (pending.has(group)) cancelled.push(pending.get(group).id);
+        pending.set(group, run);
+      } else start(run);
+    } else if (step.finish !== undefined) {
+      for (const [group, run] of running) {
+        if (run.id !== step.finish) continue;
+        running.delete(group);
+        if (pending.has(group)) { const next = pending.get(group); pending.delete(group); start(next); }
+      }
+    }
+  }
+  return {ran, cancelled};
 }
 
 function walk(root, out = new Map()) {
@@ -455,10 +552,20 @@ function main(argv) {
     console.log(repeatSummary(plan, testFiles));
     return;
   }
+  if (argv[0] === '--plan') {
+    const sel = JSON.parse(readFileSync(argv[1], 'utf8'));
+    if (!['true', 'false'].includes(argv[2])) throw new Error('--plan <out.json> <true|false>');
+    const plan = prPlan(sel, {draft: argv[2] === 'true'});
+    if (argv[3]) writeFileSync(argv[3], planOutputLines(plan), {flag: 'a'});
+    console.log(plan.note);
+    return;
+  }
   if (argv[0] === '--has') {
     const sel = JSON.parse(readFileSync(argv[1], 'utf8'));
     const wanted = argv.slice(2);
-    process.stdout.write(sel.mode === 'full' || wanted.some(s => sel.specs.includes(s)) ? 'true' : 'false');
+    // 전체여도 사진 시험을 뺀 전체(visual:false)면 사진 시험만 찾는 질문은 false.
+    const inFull = s => !(sel.visual === false && s === VISUAL_SPEC);
+    process.stdout.write((sel.mode === 'full' && wanted.some(inFull)) || wanted.some(s => sel.specs.includes(s)) ? 'true' : 'false');
     return;
   }
   const [listFile, outFile] = argv;
@@ -467,7 +574,7 @@ function main(argv) {
   const {appFiles, testFiles} = loadRepo('.');
   const sel = select(changed, appFiles, testFiles);
   writeFileSync(outFile, JSON.stringify(sel, null, 2));
-  console.log(`mode=${sel.mode} specs=${sel.specs.length} shards=${sel.shards}`);
+  console.log(`mode=${sel.mode} specs=${sel.specs.length} shards=${sel.shards} visual=${sel.visual}${sel.fullSpecs ? ` fullSpecs=${sel.fullSpecs.length}(사진 시험 뺌)` : ''}`);
   for (const r of sel.reasons) console.log(`- ${r}`);
   for (const s of sel.specs) console.log(`  ${s}`);
 }

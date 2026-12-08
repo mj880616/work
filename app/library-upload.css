@@ -417,7 +417,8 @@
 .lu-move-picker .lu-move-acts button{flex:1 1 0}
 @media(max-width:760px){.lu-move-picker button{min-height:40px}.lu-move-find{height:40px}}
 /* V91-MD1 ② 매체 고르기 C안(panes): PC·폴드 펼침 = 왼쪽 묶음 | 오른쪽 매체, 폰 = 위 묶음 두 줄 격자 + 아래 매체. 열 때부터 높이를 정해 두어 묶음을 눌러도 창이 늘고 줄지 않는다. */
-.lu-move-panes-on .lu-move-list{display:grid;grid-template-columns:minmax(0,38%) minmax(0,1fr);grid-template-rows:minmax(0,1fr);height:min(340px,calc(100vh - 160px));overflow:hidden}
+/* V92-MD3: 칸 높이 = 가장 긴 쪽 줄 수(--lu-rows, 줄 32px) — 줄이 칸 안에서 잘리지 않는다. 화면이 모자랄 때만 칸 안이 밀린다. */
+.lu-move-panes-on .lu-move-list{display:grid;grid-template-columns:minmax(0,38%) minmax(0,1fr);grid-template-rows:minmax(0,1fr);height:min(calc(var(--lu-rows,10)*32px + 8px),calc(100vh - 160px));overflow:hidden}
 .lu-move-left,.lu-move-right{min-width:0;min-height:0;overflow:auto;overscroll-behavior:contain}
 .lu-move-right{border-left:var(--ds-line-width,1px) solid var(--ds-line,var(--kptu-border));padding-left:4px}
 .lu-move-left{padding-right:4px}
@@ -425,9 +426,9 @@
 .lu-move-mark{position:relative;flex:none;display:inline-grid;place-items:center;box-sizing:border-box;width:22px;height:22px;border-radius:var(--kptu-radius-sm,4px);background:var(--kptu-primary-soft);color:var(--kptu-ink);font-size:var(--ds-text-meta,12px);font-weight:var(--ds-weight-medium,500);line-height:1}
 .lu-move-picker .lu-move-mark .lu-move-dot{position:absolute;right:-3px;bottom:-3px;flex:none;width:8px;height:8px;min-width:8px}
 @media(max-width:760px){
-  .lu-move-panes-on .lu-move-list{display:flex;flex-direction:column;height:min(420px,calc(100vh - 200px))}
-  .lu-move-panes-on .lu-move-left{flex:none;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-content:start;max-height:176px;padding:0 0 4px}
-  .lu-move-panes-on .lu-move-right{flex:1 1 auto;border-left:0;border-top:var(--ds-line-width,1px) solid var(--ds-line,var(--kptu-border));padding:4px 0 0}
+  .lu-move-panes-on .lu-move-list{display:block;height:auto;overflow-x:hidden;overflow-y:auto}
+  .lu-move-panes-on .lu-move-left{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-content:start;overflow:visible;padding:0 0 4px}
+  .lu-move-panes-on .lu-move-right{overflow:visible;border-left:0;border-top:var(--ds-line-width,1px) solid var(--ds-line,var(--kptu-border));padding:4px 0 0}
 }
 
 /* LIB-폴더로옮기기 ③: 종류·담당조직·월별로 묶은 화면에서 파일을 끌기 시작하면 왼쪽에 뜨는 작은 폴더 목록(놓을 곳). */

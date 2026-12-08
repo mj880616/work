@@ -1,7 +1,7 @@
 // OPS-시험줄(S70-39): PR마다 고친 파일과 관련된 화면 시험만 고르는 계산(scripts/ci/e2e-select.mjs)을 본다.
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
-import {select, parseChanged, shardsFor, loadRepo, routeStylesOf, MAX_SHARDS} from '../scripts/ci/e2e-select.mjs';
+import {select, parseChanged, shardsFor, loadRepo, routeStylesOf, visualDeps, isVisualFile, VISUAL_SPEC, MAX_SHARDS} from '../scripts/ci/e2e-select.mjs';
 
 const app = new Map([
   ['app/index.html', '<link href="./base-ui.css"><script src="./app.js"></script>'],
@@ -318,7 +318,8 @@ test('전체 갈래 수: workflow의 seq와 MAX_SHARDS가 같고 동시 실행 �
   const {readFileSync} = await import('node:fs');
   const wf = readFileSync('.github/workflows/app-e2e-check.yml', 'utf8');
   const seqs = [...wf.matchAll(/seq -s, 1 (\d+)/g)].map(m => Number(m[1]));
-  assert.ok(seqs.length >= 2);
+  // PR 전체는 prPlan(MAX_SHARDS)이 정하고, PR 밖(push·밤 정기·수동·merge_group) 전체만 workflow의 seq로 남는다(CI-초안관련만).
+  assert.ok(seqs.length >= 1);
   for (const n of seqs) assert.equal(n, MAX_SHARDS);
   assert.ok(MAX_SHARDS < 20);
 });
@@ -333,4 +334,84 @@ test('갈래 수: 시간 기록이 있으면 걸린 시간 기준, 하나라도 
   assert.equal(shardsFor(some(Array.from({length: 40}, (_, i) => `tests/app-e2e/x${i}.spec.mjs`)), {}), 7);
   const huge = {'tests/app-e2e/h.spec.mjs': {tests: 1, seconds: 999999}};
   assert.equal(shardsFor(some(['tests/app-e2e/h.spec.mjs']), huge), MAX_SHARDS);
+});
+
+// CI-사진시험좁히기(2026-12-09 사용자 결정 "무거운 검사(화면 사진 20개)는 화면 PR에만"): 화면 사진 시험은 화면 파일을 고친 PR에서만.
+// 전체(full)여도 화면 파일이 없으면 사진 시험만 뺀 전체 목록(fullSpecs)으로 돈다.
+test('실제 저장소: workflow·시험 도구만 고친 PR → 전체지만 사진 시험 없음', () => {
+  const {appFiles, testFiles} = loadRepo('.');
+  assert.ok(testFiles.has(VISUAL_SPEC));
+  const wf = select(['.github/workflows/app-e2e-check.yml'], appFiles, testFiles);
+  assert.equal(wf.mode, 'full');
+  assert.equal(wf.visual, false);
+  assert.ok(wf.fullSpecs.length > 100, `fullSpecs ${wf.fullSpecs.length}`);
+  assert.ok(!wf.fullSpecs.includes(VISUAL_SPEC));
+  // 나머지 시험 파일은 하나도 빠지지 않는다(전체 − 사진 시험).
+  const all = [...testFiles.keys()].filter(f => /^tests\/app-e2e\/[^/]+\.spec\.mjs$/.test(f));
+  assert.deepEqual(wf.fullSpecs, all.filter(f => f !== VISUAL_SPEC).sort());
+  // 사진 시험이 부르지 않는 시험 도구 파일을 고친 경우도 같다.
+  const deps = visualDeps(testFiles);
+  const other = [...testFiles.keys()].find(f => /^tests\/app-e2e\/helpers\/[^/]+\.mjs$/.test(f) && !deps.has(f));
+  assert.ok(other, '사진 시험이 안 부르는 helper가 있어야 이 시험이 뜻이 있음');
+  const h = select([other], appFiles, testFiles);
+  assert.equal(h.mode, 'full');
+  assert.equal(h.visual, false);
+  assert.ok(!h.fullSpecs.includes(VISUAL_SPEC));
+  // 같은 계산을 workflow가 쓰는 --has에서도: 사진 시험만 묻는 질문은 false, 다른 시험은 true.
+});
+
+test('실제 저장소: 화면 CSS·화면 파일 → 사진 시험 포함', () => {
+  const {appFiles, testFiles} = loadRepo('.');
+  const css = select(['app/calendar-ui.css'], appFiles, testFiles);
+  assert.equal(css.visual, true);
+  assert.ok(css.mode === 'full' || css.specs.includes(VISUAL_SPEC));
+  // 전체로 번지는 화면 파일(공용 CSS)은 폴더 통째(fullSpecs 없음 = 사진 포함).
+  const shared = select(['app/base-ui.css'], appFiles, testFiles);
+  assert.equal(shared.mode, 'full');
+  assert.equal(shared.visual, true);
+  assert.equal(shared.fullSpecs, undefined);
+  // 기준 사진·사진 시험 파일·브라우저 판이 바뀌는 파일도 화면 파일.
+  for (const f of [`${VISUAL_SPEC}-snapshots/home-pc-chromium-linux.png`, VISUAL_SPEC, '.github/actions/setup-playwright/action.yml', 'package.json', 'package-lock.json']) {
+    assert.equal(select([f], appFiles, testFiles).visual, true, f);
+  }
+});
+
+test('실제 저장소: 사진 시험이 부르는 helper를 고치면 사진 시험 포함(import를 따라 계산, 손 목록 아님)', () => {
+  const {appFiles, testFiles} = loadRepo('.');
+  const deps = visualDeps(testFiles);
+  assert.ok(deps.has('tests/app-e2e/helpers/home-entry.mjs'), [...deps].join(','));
+  assert.ok(![...deps].some(f => !f.startsWith('tests/app-e2e/')));
+  for (const f of deps) {
+    const sel = select([f], appFiles, testFiles);
+    assert.equal(sel.visual, true, f);
+    assert.equal(sel.fullSpecs, undefined, f);
+  }
+  // 층 따라가기: 합성 자료로 두 층 안쪽 파일도 잡는다.
+  const t = new Map([[VISUAL_SPEC, "import {a} from './helpers/a.mjs';"], ['tests/app-e2e/helpers/a.mjs', "import {b} from './b.mjs';"], ['tests/app-e2e/helpers/b.mjs', 'export const b = 1;'], ['tests/app-e2e/helpers/c.mjs', 'export const c = 1;']]);
+  assert.ok(isVisualFile('tests/app-e2e/helpers/b.mjs', t));
+  assert.ok(!isVisualFile('tests/app-e2e/helpers/c.mjs', t));
+});
+
+test('문서만 고친 PR → 시험 없음(사진도 없음)·release-notes도 화면 파일 아님', () => {
+  const {appFiles, testFiles} = loadRepo('.');
+  const docs = select(['docs/roadmap.md', 'AGENTS.md'], appFiles, testFiles);
+  assert.equal(docs.mode, 'none');
+  assert.equal(docs.visual, false);
+  assert.equal(isVisualFile('app/release-notes/20261209-0000-x.json', testFiles), false);
+  assert.equal(isVisualFile('app/ARCHITECTURE.md', testFiles), false);
+});
+
+test('--has: 사진 시험을 뺀 전체에서는 사진 시험만 묻는 질문이 false, 나머지는 true', async () => {
+  const {spawnSync} = await import('node:child_process');
+  const {mkdtempSync, writeFileSync} = await import('node:fs');
+  const {tmpdir} = await import('node:os');
+  const dir = mkdtempSync(`${tmpdir()}/e2e-has-`);
+  const file = `${dir}/sel.json`;
+  const has = (sel, ...specs) => {
+    writeFileSync(file, JSON.stringify(sel));
+    return spawnSync('node', ['scripts/ci/e2e-select.mjs', '--has', file, ...specs], {encoding: 'utf8'}).stdout;
+  };
+  assert.equal(has({mode: 'full', specs: [], visual: false}, VISUAL_SPEC), 'false');
+  assert.equal(has({mode: 'full', specs: [], visual: false}, 'tests/app-e2e/model.spec.mjs'), 'true');
+  assert.equal(has({mode: 'full', specs: [], visual: true}, VISUAL_SPEC), 'true');
 });

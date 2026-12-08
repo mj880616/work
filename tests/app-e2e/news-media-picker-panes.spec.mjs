@@ -30,7 +30,7 @@ for (const width of [412, 1280]) {
     } else {
       const [l, r] = await Promise.all([pick.locator('.lu-move-left').boundingBox(), pick.locator('.lu-move-right').boundingBox()]);
       expect(r.y).toBeGreaterThanOrEqual(l.y + l.height - 2); // 폰: 위 묶음 격자 + 아래 매체
-      expect(l.height).toBeLessThanOrEqual(180);
+      expect(await pick.locator(".lu-move-left").evaluate(el => el.scrollHeight <= el.clientHeight + 1)).toBe(true); // V92-MD3: 위 칸 높이 제한·안쪽 스크롤 없음
     }
     // ① 왼쪽 묶음을 누르면 오른쪽만 바뀌고 고르지 않는다(창 그대로 열림·높이 그대로·서버에 새 글 요청 없음).
     const before = await pick.boundingBox();
