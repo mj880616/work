@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {parseSources, sourcesValue, toggleSource, sourceButtons, activeSources, activeCount, GDRIVE_READY, gdriveToItem, gdriveIdOf, gdriveBefore, gdriveFrom, gdriveErrorText, gdriveNeedsReconnect, gdriveState, phoneToItem, phoneIdOfKey, sameMedia, dupFinder, mergeSources, mergeDays, mergeMonths, daysFromItems, SOURCE_DEFAULT} from '../app/photo-sources-model.mjs';
+import {parseSources, sourcesValue, toggleSource, sourceButtons, activeSources, activeCount, GDRIVE_READY, gdriveToItem, gdriveIdOf, gdriveBefore, gdriveFrom, gdriveErrorText, gdriveNeedsReconnect, gdriveState, phoneToItem, phoneIdOfKey, sameMedia, dupFinder, twinIndex, mergeSources, mergeDays, mergeMonths, daysFromItems, SOURCE_DEFAULT} from '../app/photo-sources-model.mjs';
 import {validValue} from '../app/view-prefs.js';
 import {albumCards, calendarFromDays} from '../app/photos-model.mjs';
 
@@ -94,6 +94,22 @@ test('중복 판정: 이름+크기, 이름+시각(2초), 크기+시각 / 다른 
   const find = dupFinder([a]);
   assert.ok(find(ph(1, '2026-10-30T09:00:00.000Z', {name:'IMG_1.jpg', size_bytes:500})));
   assert.equal(find(ph(2, '2026-10-30T09:00:00.000Z')), false);
+});
+
+// V91-PS1(#3829): 찾는 말로 걸린 폰 사진의 원드라이브 사본이 목록에 보이면 그 사본을 걸린 칸으로 본다 — 사본 찾기표.
+test('같은 사진 짝 찾기표: 다른 출처의 같은 사진 하나 · 같은 출처·다른 사진은 아님 · 더한 칸도 찾음', () => {
+  const a = od('A', '2026-10-30T01:00:00.000Z', {name:'IMG_1.jpg', size_bytes:500});
+  const idx = twinIndex([a, od('B', '2026-10-29T01:00:00.000Z')]);
+  const twin = ph(1, '2026-10-30T01:00:00.000Z', {name:'IMG_1.jpg', size_bytes:500});
+  assert.equal(idx.find(twin), a, '폰 사진 → 원드라이브 사본');
+  assert.equal(idx.find(ph(2, '2026-10-30T09:00:00.000Z')), null, '다른 사진');
+  assert.equal(idx.find(od('A2', '2026-10-30T01:00:00.000Z', {name:'IMG_1.jpg', size_bytes:500})), null, '같은 출처는 짝이 아님');
+  assert.equal(idx.find(null), null);
+  const g = {...a, source:'gdrive', id:'gd:9', key:'gd:9'};
+  const idx2 = twinIndex([]);
+  idx2.add(g);
+  assert.equal(idx2.find(twin), g, '더한 칸(구글 드라이브)도 짝');
+  assert.ok(dupFinder([a])(twin), 'dupFinder는 그대로 참/거짓');
 });
 
 test('섞기: 찍은 날 순서로 한 목록, 폰 쪽 중복은 빼고, 끝나지 않은 출처의 마지막보다 뒤는 아직 안 보임', () => {
