@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {KEYS, SPLIT_SCREENS, validValue, parsePrefs, applyChanges, createViewPrefs} from '../app/view-prefs.js';
+import {KEYS, SPLIT_SCREENS, FORGET_GROUPS, validValue, parsePrefs, applyChanges, createViewPrefs} from '../app/view-prefs.js';
 import {PICK_TONE_IDS} from '../app/pick-tone-model.mjs';
 import {NOTE_OPEN_MAX} from '../app/note-open-model.mjs';
 
@@ -37,10 +37,16 @@ const read = path => readFileSync(new URL('../' + path, import.meta.url), 'utf8'
 // READ-추천 ③: rec_size(20261201170100)는 화면 허용 목록에도 더했다(읽기 › 추천 하루 개수, 적용 전에는 개수 기억만 이번 접속).
 const DB_ONLY = ['brief_lens'];
 test('허용 칸이 DB 검사(마지막 migration, THEME-흙빛·탭색 판 = NOTE-펼침기억 note_open 판, VIEW-탭거르기통일 pick_tone, UI-폴더줄크기 row_size·NOTE-목록표머리 note_list_sort 판 위에 NOTE-목록표머리 note_cols·READ-두칸보기 reading·FILES-상세칸정리 files_prev_shut·BRIEF-두칸폴더 brief_sort·NOTE-보드배경색 note_board_bg·SHARE-노트로 share_folder)와 같다', () => {
-  const sql = read('supabase/migrations/20261202020000_profile_view_prefs_split_shut.sql');
+  const sql = read('supabase/migrations/20261208130000_profile_view_prefs_forget_shut.sql'); // FORGET-두묶음(V89-HM2): 마지막 판. 앞 판의 칸 규칙은 그대로 담고 있다
   const listed = [...sql.match(/strict \$\.keyvalue\(\) \? \(!\(([^)]*)\)\)/)[1].matchAll(/@\.key == "([a-z_]+)"/g)].map(m => m[1]);
   assert.deepEqual([...KEYS, ...DB_ONLY].sort(), listed.sort());
-  assert.equal(KEYS.length, 71);
+  assert.equal(KEYS.length, 72);
+  // FORGET-두묶음: forget_shut = work·family 중 1~2개, 겹침 없음(DB는 길이·이름·두 개일 때 서로 다름).
+  const forgetNames = [...sql.match(/strict \$\.forget_shut\[\*\] \? \(@\.type\(\) != "string" \|\| !\(([^)]*)\)\)/)[1].matchAll(/@ == "([a-z]+)"/g)].map(m => m[1]);
+  assert.deepEqual(forgetNames, [...FORGET_GROUPS]);
+  assert.match(sql, /jsonb_array_length\(view_prefs -> 'forget_shut'\) > 2/);
+  for (const v of [['work'], ['family'], ['work', 'family'], ['family', 'work']]) assert.equal(validValue('forget_shut', v), true, JSON.stringify(v));
+  for (const v of [null, [], 'work', {work: true}, ['Work'], ['other'], [''], [1], ['work', 'work'], ['work', 'family', 'work'], true]) assert.equal(validValue('forget_shut', v), false, JSON.stringify(v));
   // UI-칸접기: split_shut = split_ratio 화면 이름(SPLIT_SCREENS) 1~17개, 겹침 없음(겹침은 화면 쪽만 막는다 — DB는 길이·이름).
   const shutNames = [...sql.match(/strict \$\.split_shut\[\*\] \? \(@\.type\(\) != "string" \|\| !\(([^)]*)\)\)/)[1].matchAll(/@ == "([a-z0-9]+)"/g)].map(m => m[1]);
   assert.deepEqual(shutNames, [...SPLIT_SCREENS]);
