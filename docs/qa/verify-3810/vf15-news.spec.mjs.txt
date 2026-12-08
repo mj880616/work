@@ -1,0 +1,69 @@
+import { test, expect } from '@playwright/test';
+import { start, openNews } from './helpers/news-server.mjs';
+import fs from 'node:fs';
+const OUT = process.env.VF_OUT, TAG = process.env.VF_TAG;
+const E2 = 'd9100000-0000-4000-8000-000000000002', E3 = 'd9100000-0000-4000-8000-000000000003';
+const item = (page, id) => page.locator(`#newsRoot [data-nc-item="${id}"]`);
+const metrics = (page) => page.evaluate(() => {
+  const nd = document.querySelector('#nowDetail .nd'); const r = s => { const e = nd?.querySelector(s); if (!e) return null; const b = e.getBoundingClientRect(), c = getComputedStyle(e); return { x: Math.round(b.x), y: Math.round(b.y), w: Math.round(b.width), h: Math.round(b.height), fs: c.fontSize, fw: c.fontWeight, color: c.color, text: (e.textContent || '').trim().slice(0, 60), lang: e.getAttribute('lang') }; };
+  return { title: r('.nd-title'), orig: r('.nd-orig'), meta: r('.nd-meta'), tr: r('[data-nd-translate]'), box: r('.nd-orig-box'), back: r('.nd-back'), hScroll: document.documentElement.scrollWidth > innerWidth };
+});
+for (const width of [1280, 412]) {
+  test(`vf15 ${width}`, async ({ page }) => {
+    test.setTimeout(120000);
+    // 깜박임 감시: 목록 줄 제목 글자가 그려진 모든 순간을 기록한다.
+    await page.addInitScript(() => {
+      window.__hist = {};
+      const snap = () => document.querySelectorAll('#newsRoot [data-nc-item]').forEach(li => { const id = li.dataset.ncItem, t = li.querySelector('.nw-title')?.textContent ?? ''; const h = (window.__hist[id] ||= []); if (h[h.length - 1] !== t) h.push(t); });
+      new MutationObserver(snap).observe(document, { subtree: true, childList: true, characterData: true, attributes: true });
+      const loop = () => { snap(); requestAnimationFrame(loop); }; requestAnimationFrame(loop);
+    });
+    const { errors, server } = await start(page, width);
+    const e1 = server.items.find(i => i.id === 'e1');
+    server.items.push({ ...e1, id: E2, url: 'https://example.org/en2', title: 'A fake story without Korean title yet', title_ko: null, translated_at: null, created_at: '2026-10-05T03:05:00Z', published_at: '2026-10-05T02:55:00Z', _body: 'Second fake body.' });
+    server.items.push({ ...e1, id: E3, url: 'https://example.org/en3', title: 'A fake story whose translation fails', publisher: 'Other Wire', title_ko: null, translated_at: null, created_at: '2026-10-05T05:04:00Z', published_at: '2026-10-05T05:00:00Z', _body: 'Third fake body.' });
+    // 번역 실패 흉내: E3만 translate가 오류를 돌려준다.
+    await page.route('https://xmlkxfjeagycwttklxjw.supabase.co/functions/v1/news-feed**', async route => {
+      const u = new URL(route.request().url()); const b = route.request().postDataJSON?.();
+      if (u.searchParams.get('action') === 'translate' && b?.id === E3) return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: false, error: 'TRANSLATE_FAILED' }) });
+      return route.fallback();
+    });
+    await openNews(page, width);
+    await expect(item(page, 'e1').locator('.nw-title')).toBeVisible();
+    await page.waitForTimeout(800);
+    const shot = n => page.screenshot({ path: `${OUT}/${TAG}-${width}-${n}.png` });
+    await shot('01-list');
+    const out = { width, tag: TAG };
+    out.listTitles = await page.evaluate(() => [...document.querySelectorAll('#newsRoot [data-nc-item]')].map(li => ({ id: li.dataset.ncItem, text: li.querySelector('.nw-title')?.textContent, lang: li.querySelector('.nw-title')?.getAttribute('lang') })));
+    out.hist = await page.evaluate(() => window.__hist);
+    // 외국어(번역 있음) 글 보기
+    await item(page, 'e1').locator('.now-open').click();
+    await expect(page.locator('#nowDetail .nd .nd-title')).toBeVisible();
+    await page.waitForTimeout(600);
+    out.e1 = await metrics(page); await shot('02-detail-foreign');
+    // 이 글 [번역]
+    await page.locator('#nowDetail [data-nd-translate]').click(); await page.waitForTimeout(800);
+    out.e1tr = await metrics(page); await shot('03-detail-foreign-translated');
+    if (width <= 760) await page.goBack();
+    // 번역 전 외국어 글: 원문 제목 그대로 → 번역 후 한국어
+    await item(page, E2).locator('.now-open').click(); await expect(page.locator('#nowDetail .nd .nd-title')).toBeVisible(); await page.waitForTimeout(500);
+    out.e2 = await metrics(page); await shot('04-detail-untranslated');
+    await page.locator('#nowDetail [data-nd-translate]').click(); await page.waitForTimeout(900);
+    out.e2tr = await metrics(page); await shot('05-detail-untranslated-after-translate');
+    if (width <= 760) await page.goBack();
+    // 번역 실패 글(같은 매체 묶음 접힘 → 펼침)
+    { const ex = page.locator('#newsRoot').getByText(/외 \d+건/); if (!(await item(page, E3).locator('.now-open').isVisible()) && await ex.count()) { await ex.first().click(); await page.waitForTimeout(300); } }
+    await item(page, E3).locator('.now-open').click(); await expect(page.locator('#nowDetail .nd .nd-title')).toBeVisible(); await page.waitForTimeout(500);
+    out.e3 = await metrics(page);
+    await page.locator('#nowDetail [data-nd-translate]').click(); await page.waitForTimeout(1200);
+    out.e3fail = await metrics(page); out.e3note = await page.locator('#nowDetail').innerText().then(t => t.slice(0, 400)); await shot('06-detail-translate-failed');
+    if (width <= 760) await page.goBack();
+    // 한국어 글
+    await item(page, 'c1').locator('.now-open').click(); await expect(page.locator('#nowDetail .nd .nd-title')).toBeVisible(); await page.waitForTimeout(500);
+    out.c1 = await metrics(page); await shot('07-detail-korean');
+    if (width <= 760) await page.goBack();
+    out.histAfter = await page.evaluate(() => window.__hist);
+    out.errors = errors;
+    fs.writeFileSync(`${OUT}/${TAG}-${width}.json`, JSON.stringify(out, null, 1));
+  });
+}
