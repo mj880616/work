@@ -119,9 +119,8 @@
 }
 
 /* MENU-HOME-편집: [메뉴 편집] 창(menu-edit.js)과 끌어 옮기기 부품(reorder-drag.js) 표시. 작고 낮게. */
-.menu-edit-card{--pin-pad-x:var(--kptu-space-4,14px);--pin-pad-y:var(--kptu-space-3,10px);padding:0;width:min(380px,calc(100vw - 24px));max-width:100%;box-sizing:border-box;max-height:calc(100dvh - 24px);overflow:auto}
+.menu-edit-card{padding:var(--kptu-space-3,10px) var(--kptu-space-4,14px);width:min(380px,calc(100vw - 24px));max-width:100%;box-sizing:border-box;max-height:calc(100dvh - 24px);overflow:auto}
 .menu-edit-card .modal-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
-.menu-edit-card>[data-menu-edit-body]{padding:0 var(--pin-pad-x) var(--pin-pad-y)} /* V91-TC1: 머리 줄(.modal-head-pin)이 위·옆 여백을 맡는다 */
 .menu-edit-card h2{font-size:var(--ds-text-title,15px);margin:0}
 .menu-edit-actions{display:flex;gap:6px}
 .menu-edit-actions button{min-height:28px;padding:0 10px;font-size:var(--ds-text-row,13px)}
