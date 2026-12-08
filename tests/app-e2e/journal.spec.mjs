@@ -4382,7 +4382,8 @@ for(const width of [412,1440])test(`S46-27 → 한흐름 ②: 1. 요청사항 �
  await field('title').fill('가상 안건 병');await field('title').press('Enter');
  await expectVals(titles,['가상 안건 갑','가상 안건 을','가상 안건 병']);
  await expect.poll(()=>f.exec.rows.find(r=>r.week_start==='2026-10-05')?.draft?.discuss?.at(-1)?.note).toBe('첫 줄\n둘째 줄');
- expect(await d.locator('[data-journal-discuss-row]').nth(2).locator('.journal-discuss-note').evaluate(e=>getComputedStyle(e).whiteSpace)).toBe('pre-wrap');
+ // 저장 뒤 표를 다시 그리는 동안 한 번 읽으면 떨어져 나간 옛 칸('')을 읽을 수 있다 → 다시 그린 칸을 기다려 본다(V91-BR2 CI spec-repeat에서 1/24 재현).
+ await expect(d.locator('[data-journal-discuss-row]').nth(2).locator('.journal-discuss-note')).toHaveCSS('white-space','pre-wrap');
  await pressMore(d.locator('[data-journal-discuss-row]').nth(2),'[data-journal-discuss-delete]');
  await expect(d.locator('[data-journal-discuss-row]')).toHaveCount(2);
  // 한글 파일: 1. 요청사항 아래 1) 임원 배정 요청 → 2) 주요 일정 → 3) 상집 논의 요청 + 줄.
