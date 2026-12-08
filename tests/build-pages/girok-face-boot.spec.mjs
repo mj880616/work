@@ -6,7 +6,7 @@ import { FORBIDDEN } from '../../scripts/girok-words-allow.mjs';
 
 // APP-올인원다이어리 단계 2: `node scripts/build-pages.mjs <입력> <출력> --face=girok`로 만든 기록+ 빌드가 따로 뜨는지 본다.
 // 이름·manifest·아이콘은 WORK ON+(S67-49), 메뉴 이름은 girok 기본 단어, 같은 흉내 서버로 켜진다. 메뉴·경로를 실제로 빼는 일은 단계 3 다음 PR이라 여기서는 글자만 본다.
-// S67-43: 홈·활동 기록·거래처·부서·직원·노트·일정·쓰는 법 화면 글자에 노조 색 글자(FORBIDDEN)가 없는지 PC·폰에서 본다.
+// S67-43: 홈·활동 기록·거래처·부서·직원·노트·일정 화면 글자에 노조 색 글자(FORBIDDEN)가 없는지 PC·폰에서 본다.
 // Served at PAGES_GIROK_ORIGIN (pages-build-check.yml).
 const origin = process.env.PAGES_GIROK_ORIGIN || 'http://127.0.0.1:8126';
 
@@ -36,7 +36,7 @@ async function boot(page, { customWords = null, features = [], at = origin, now 
 
 // 화면이 그려질 때까지: 그 화면 칸이 보이고, '불러오는 중' 같은 기다림 글이 사라질 때까지.
 async function settle(page, view) {
-  const panel = { home: '#homeView', meetings: '#meetingsView', team: '#teamView', calendar: '#calendarView', help: '#helpView', note: '#basketView[data-kind="note"]' }[view];
+  const panel = { home: '#homeView', meetings: '#meetingsView', team: '#teamView', calendar: '#calendarView', note: '#basketView[data-kind="note"]' }[view];
   if (panel) await expect(page.locator(panel)).toBeVisible();
   await page.waitForLoadState('networkidle');
   await page.waitForTimeout(300);
@@ -55,7 +55,7 @@ async function shownTexts(page, scope = 'body') {
   }, scope);
 }
 // NAV-조직사업합침(2026-11-28 사용자 결정 "조직·사업으로 하고 운영자 외 사용자에게도 그렇게 해줘 거래처 활동 말고"): [조직·사업] 메뉴 이름과
-// 그 안 큰 탭 이름(조직 관리·사업 관리)은 WORK ON+ 기본에서도 이 글자다(scripts/girok-words-allow.mjs NAV_ORGBIZ, 쓰는 법 줄 이름 포함). 그 글자를 뺀 나머지만 본다.
+// 그 안 큰 탭 이름(조직 관리·사업 관리)은 WORK ON+ 기본에서도 이 글자다(scripts/girok-words-allow.mjs NAV_ORGBIZ). 그 글자를 뺀 나머지만 본다.
 const NAV_KEEP = new Set(['조직·사업', '조직 관리', '사업 관리']);
 // WEEKLY-머리한줄(2026-11-29 사용자 결정 A안): 좁은 폭 큰 탭 짧은 이름 '조직'·'사업'(같은 결정의 큰 탭 글자, 읽기 이름은 긴 이름).
 // 글자 전체가 그 이름일 때만 뺀다(다른 글 속 '조직'은 그대로 잡는다).
@@ -92,7 +92,7 @@ test('girok 빌드: 이름·manifest·아이콘은 WORK ON+, 메뉴 이름은 �
   expect(icon).toContain('aria-label="WORK ON+"');
   const body = await page.locator('body').innerText();
   for (const word of ['노동조합+']) expect(body, word).not.toContain(word);
-  for (const view of ['home', 'meetings', 'team', 'calendar', 'help']) {
+  for (const view of ['home', 'meetings', 'team', 'calendar']) {
     await page.evaluate(v => window.KPTURouter.go(v), view);
     await settle(page, view);
     await noUnionWords(page, `PC ${view}`);
@@ -206,7 +206,7 @@ async function wordsIn(page, list) {
     return { customized: CUSTOMIZED, out: list.map(([text, slot]) => word(text.replace(/\\'/g, "'"), slot)) };
   }, list);
 }
-const VIEWS = ['home', 'meetings', 'team', 'projects', 'calendar', 'diary', 'library', 'help', 'profile', 'calls', 'telegram', 'brief'];
+const VIEWS = ['home', 'meetings', 'team', 'projects', 'calendar', 'diary', 'library', 'profile', 'calls', 'telegram', 'brief'];
 async function screenTexts(page) {
   const seen = {};
   await settle(page, 'home');
