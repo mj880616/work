@@ -10,6 +10,7 @@
   --kptu-primary:#263f5f;
   --kptu-primary-hover:#1f354f;
   --kptu-primary-soft:#eef2f6;
+  --kptu-primary-pressed:#d9e2ec;--kptu-primary-pressed-ink:#1c3350; /* V90-IC1 편집줄 눌림 표시(바탕·아이콘). 앱 화면은 theme-tokens.css가 색마다 같은 이름으로 덮는다 */
   --kptu-link:#355f86;
   --kptu-success:#2f6b4f;
   --kptu-success-soft:#eef6f1;
