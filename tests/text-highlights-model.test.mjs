@@ -79,7 +79,7 @@ test('note is a highlight source; source tag; quote gone when the note text chan
 });
 
 // S70-16 UI-형광펜: 같은 표의 모양(mark_kind)·색(mark_color) 칸 — DB 검사(20261125113000)와 같은 값.
-import {MARK_COLORS, OLD_MARK_COLORS, MARK_COLOR_NAMES, markColor, markToken, isNewColor, memoQuote, memoSpots, memosUnderMark, isHighlight, isCollected, lastColor, highlightAt, DEFAULT_COLOR} from '../app/text-highlights-model.mjs';
+import {MARK_COLORS, OLD_MARK_COLORS, MARK_COLOR_NAMES, markColor, markToken, isNewColor, memoQuote, memoSpots, memosUnderMark, isHighlight, isCollected, lastColor, highlightAt, DEFAULT_COLOR, rowColorClass, memosOfRow} from '../app/text-highlights-model.mjs';
 test('highlight body: kind and one of eight colors, no memo; plain underline sends no new columns', () => {
   const src = {type: 'brief', id: ID, title: '자료'};
   const pen = highlightBody(WS, src, '칠한 글', {prefix: '앞', suffix: '뒤'}, '메모는 빠짐', {kind: 'highlight', color: 'green'});
@@ -136,13 +136,14 @@ test('V89-HL2 memo: quote copy is trimmed to 1000 chars; memo spots follow the t
   assert.equal(full.slice(m1.start, m1.end), '둘째 문장');
   assert.equal(m1.body, '먼저 메모');
 });
-test('collections leave highlights out; last color = most recent painted or recolored highlight', () => {
+test('V91-HL4: 칠하기 = 저장 — 모아 보기에 옛 밑줄과 형광 줄이 모두 나오고, last color = most recent painted or recolored highlight', () => {
   const rows = [
     {id: 'a', mark_kind: null, mark_color: null, created_at: '2026-11-25T03:00:00Z', updated_at: '2026-11-25T03:00:00Z'},
     {id: 'b', mark_kind: 'highlight', mark_color: 'green', created_at: '2026-11-25T01:00:00Z', updated_at: '2026-11-25T01:00:00Z'},
     {id: 'c', mark_kind: 'highlight', mark_color: 'pink', created_at: '2026-11-25T00:00:00Z', updated_at: '2026-11-25T02:00:00Z'},
   ];
-  assert.deepEqual(rows.filter(isCollected).map(h => h.id), ['a']);
+  assert.deepEqual(rows.filter(isCollected).map(h => h.id), ['a', 'b', 'c']); // 옛 밑줄 1 + 형광 2 → 3
+  assert.equal(isCollected(null), false);
   assert.equal(isHighlight(rows[1]), true);
   assert.equal(lastColor(rows), 'pink');
   assert.equal(lastColor([rows[0]]), 'yellow');
@@ -178,4 +179,32 @@ test('jumpDelta: 띠 위쪽 3분의 1에 놓고, 이미 거기면 0, 띠보다 �
   assert.equal(jumpDelta({top: 100 + (600 - 20) * 0.3, height: 20, ...band}), 0);
   assert.equal(jumpDelta({top: -300, height: 20, ...band}) < 0, true); // 위로 지나쳐 있으면 거꾸로
   assert.equal(jumpDelta({top: 900, height: 2000, ...band}), 800);
+});
+
+// V91-HL4: 목록 줄 띠 색 = 그 형광 색(옛 밑줄은 갈색 띠 그대로 — 빈 값), 형광 줄 메모 = 그 자리에 단 메모 표 줄.
+test('V91-HL4: 목록 줄 띠 색과 형광 줄에 붙는 메모', () => {
+  assert.equal(rowColorClass({mark_kind: 'highlight', mark_color: 'deep_pink'}), 'hl-c-deep-pink');
+  assert.equal(rowColorClass({mark_kind: 'highlight', mark_color: 'green'}), 'hl-c-green');
+  assert.equal(rowColorClass({mark_kind: 'highlight', mark_color: null}), 'hl-c-yellow');
+  assert.equal(rowColorClass({mark_kind: null}), '');
+  const S = 'f0000000-0000-4000-8000-000000000001', O = 'f0000000-0000-4000-8000-000000000002';
+  const pen = (id, quote) => ({id, quote, source_type: 'outside', source_id: S, mark_kind: 'highlight', mark_color: 'yellow'});
+  const memo = (id, quote, id2 = S) => ({id, quote, body: '메모 ' + id, target_type: 'outside', target_id: id2});
+  const big = pen('big', '첫 문장이에요. 둘째 문장이에요.'), small = pen('small', '둘째 문장이에요.');
+  const memos = [memo('m1', '첫 문장이에요.'), memo('m2', '둘째  문장이에요.'), memo('m3', '첫 문장이에요.', O), memo('m4', '없는 글'), {...memo('m5', '첫'), target_type: 'reading'}];
+  // 큰 칠: 그 안에 드는 같은 글 메모 중 더 좁은 칠(small)이 덮는 m2는 small 몫. 다른 글(m3)·다른 종류(m5)·밖의 글(m4)은 아님.
+  assert.deepEqual(memosOfRow(big, memos, [big, small]).map(m => m.id), ['m1']);
+  assert.deepEqual(memosOfRow(small, memos, [big, small]).map(m => m.id), ['m2']);
+  assert.deepEqual(memosOfRow({...big, mark_kind: null}, memos, []), []); // 옛 밑줄은 그 줄의 memo 칸
+  assert.deepEqual(memosOfRow(big, null, null), []);
+});
+// V91-HL4 ②: 번역 보기에서 칠한 줄(한국어 글·앞뒤 글도 번역 글)은 번역 글에서 자리를 찾고, 원문(영어) 글에서는 찾지 않는다 — 서로 다른 보기에 억지로 칠하지 않음.
+test('V91-HL4: 번역 보기에서 칠한 줄은 번역 글에서만 자리가 찾아진다', () => {
+  const en = 'Workers gathered at the plaza. They demanded fair wages.';
+  const ko = '노동자들이 광장에 모였다. 그들은 공정한 임금을 요구했다.';
+  const h = {quote: '공정한 임금을 요구했다', quote_prefix: '모였다. 그들은 ', quote_suffix: '.'};
+  const r = locate(ko, h);
+  assert.equal(ko.slice(r.start, r.end), '공정한 임금을 요구했다');
+  assert.equal(locate(en, h), null);
+  assert.equal(locate(ko, {quote: 'fair wages'}), null);
 });

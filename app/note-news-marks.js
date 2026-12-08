@@ -1,7 +1,7 @@
 import {waitHtml, failHtml, emptyHtml} from './wait-state.js';
 import {ftFolderRowHtml, ftFocusHtml} from './folder-tree-ui.mjs';
 import {treeIconHtml} from './tree-icons.js';
-import {loadHighlights, highlightsNow, onHighlights, openMarkMenu} from './text-highlights.js';
+import {loadHighlights, highlightsNow, onHighlightRows, openMarkMenu} from './text-highlights.js';
 import {highlightRowHtml} from './now-highlights.js';
 import {readSavedRows} from './now-saved.js';
 import {myFeaturesOrNull} from './my-features.js';
@@ -62,7 +62,7 @@ export function createNoteNewsMarks({head, box, onChange = () => {}, openNote = 
     try { const got = await readSavedRows(); if (my === seq && got) { saved = got; savedFailed = false; } } catch { /* 그대로 */ }
     if (my === seq) onChange();
   }
-  onHighlights(() => { if (!off) onChange(); });
+  onHighlightRows(() => { if (!off) onChange(); }); // V91-HL4: 밑줄·형광 줄 메모가 바뀌면
   const svCount = () => saved?.length ?? null;
 
   // '저장한 글' 줄(운영자 기능일 때만, 노트 폴더 줄과 같은 공용 줄 — 끌어 놓을 곳이 아니다). at: 지금 고른 곳(PC 나무에서 표시).
