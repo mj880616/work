@@ -340,6 +340,26 @@ const WIDE_PC = typeof matchMedia === 'function' ? matchMedia('(min-width: 761px
 const ALIGN_LINES = {left: [[1, 13], [1, 9], [1, 13], [1, 7]], center: [[1, 13], [3, 11], [1, 13], [4, 10]], right: [[1, 13], [5, 13], [1, 13], [7, 13]], justify: [[1, 13], [1, 13], [1, 13], [1, 13]]};
 const alignIcon = v => { const svg = svgEl('svg', {viewBox: '0 0 14 12', width: '14', height: '12', 'aria-hidden': 'true', focusable: 'false'}); ALIGN_LINES[v].forEach(([a, b], i) => svg.append(svgEl('path', {d: `M${a} ${1.5 + i * 3}H${b}`, stroke: 'currentColor', 'stroke-width': '1.3', 'stroke-linecap': 'round'}))); return svg; };
 
+// V91-BR3(이슈 3799): an editor inside a window card (.modal-card — a popup, or the 사업 보고 pane on PC) scrolls under the window's
+// title line (.modal-head, sticky at the top of the same scroll box, UI-팝업머리고정). The band (.ed-stick) sticks right under that line:
+// the line's own sticky top + its height, written on the card as --ed-stick-top (ed-doc.css), again whenever the line changes height
+// (a status line, a title on two lines, docked vs popup). Outside a card, or when the line does not stick, nothing is written and the
+// band keeps the screen's own value (--kptu-stick-top). Returns the watcher to disconnect on destroy (null when there is none).
+function followWindowHead(root) {
+  const card = root.closest('.modal-card'), head = card?.querySelector(':scope > .modal-head');
+  if (!head || typeof ResizeObserver !== 'function') return null;
+  const sync = () => {
+    const style = getComputedStyle(head), height = head.getBoundingClientRect().height;
+    if (style.position !== 'sticky' || !height) { card.style.removeProperty('--ed-stick-top'); return; }
+    const top = `${Math.max(0, Math.round((parseFloat(style.top) || 0) + height))}px`;
+    if (card.style.getPropertyValue('--ed-stick-top') !== top) card.style.setProperty('--ed-stick-top', top);
+  };
+  const watch = new ResizeObserver(sync);
+  watch.observe(head);
+  sync();
+  return watch;
+}
+
 // Mounts an editor into host. value: a saved form (or null for an empty one). onChange(value): after each change.
 // label: the text box's accessible name. head: an optional node put between the button row and the text box (a title).
 // lead: an optional node put above the button row (the note edit's 제목 칸). It is moved in at mount and put back where it was on destroy.
@@ -566,6 +586,7 @@ export async function createDocEditor({host, value = null, onChange = null, labe
   root.append(band, ...(showTools ? [] : [note]), uploads, box, status, ctx, qmenu, measure);
   host.append(root);
   if (leadFocus?.isConnected) { leadFocus.focus({preventScroll: true}); if (leadSel) try { leadFocus.setSelectionRange(...leadSel); } catch {} }
+  const headWatch = followWindowHead(root);
 
   // ── plugins ──
   // The pasted part of a plain-letter paste, kept (mapped through later steps) until it is converted or dismissed.
@@ -3324,7 +3345,7 @@ export async function createDocEditor({host, value = null, onChange = null, labe
     focus: () => view.focus(),
     insertPhoto: ({src, end = false} = {}) => insertPhotoNode(src, {end}),
     destroy() {
-      resize?.disconnect(); phone?.removeEventListener?.('change', syncLayout); cancelAnimationFrame(fitFrame); clearTimeout(noteTimer);
+      resize?.disconnect(); headWatch?.disconnect(); phone?.removeEventListener?.('change', syncLayout); cancelAnimationFrame(fitFrame); clearTimeout(noteTimer);
       document.removeEventListener('pointerdown', outside, true);
       document.removeEventListener('keydown', escape, true);
       window.removeEventListener('pointerup', syncSelection, true);

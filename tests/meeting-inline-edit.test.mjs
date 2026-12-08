@@ -53,8 +53,11 @@ test('폰: 같은 창이 고치는 화면으로 바뀌고 뒤로가기는 고치
   assert.match(detail,/mrdSetEdit\(/);
 });
 
+// V91-BR3(이슈 3800): 모양(높이·글자·테두리 없음)은 화면 CSS가 아니라 창 머리 줄 단추 가족(.head-btns, ui-standard.css 'UI-창아래버튼통일' 한 곳)이 정한다.
 test('세 번째 칸 고치는 중 [취소][저장]은 맨 위 오른쪽의 작은 단추',()=>{
-  assert.match(css,/\.mrd-docked \.mrd-head-ends \.mrd-editor-actions button\{[^}]*height:var\(--ds-compact-height/);
+  assert.match(detail,/<div class="mrd-head-ends head-btns">/);
+  assert.match(readFileSync('app/ui-standard.css','utf8'),/:is\([^)]*\.head-btns\) button:is\(\.primary,\.secondary[^{]*\{[^}]*height:var\(--ds-compact-height-sm\) !important/);
+  assert.doesNotMatch(css,/\.mrd-docked \.mrd-head-ends \.mrd-editor-actions button\{[^}]*height/);
   assert.match(detail,/mrdSaveLabel=\(\)=>mrdDocked\?'저장':'수정 저장'/);
 });
 

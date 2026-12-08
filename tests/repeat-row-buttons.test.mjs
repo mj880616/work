@@ -123,7 +123,7 @@ test('관심 주제 창(홈 읽을 만한 글 ⋯ [관심 주제]·News 관심 �
 
 test('공용 작은 창(small-form-modal): 아래 줄 .sfm-foot은 창 아래 버튼 줄 가족, 닫기만 하는 창은 아래 [닫기] 없이 머리 줄 × 하나', () => {
   const css = readFileSync('app/ui-standard.css', 'utf8');
-  assert.match(css, /:is\(\.modal-action-footer,\.save-row,\.home-choice-foot,\.record-sheet-foot,\.diary-od-foot,\.sfm-foot\) button:is\(\.primary/);
+  assert.match(css, /:is\(\.modal-action-footer,\.save-row,\.home-choice-foot,\.record-sheet-foot,\.diary-od-foot,\.sfm-foot,\.head-btns\) button:is\(\.primary/);
   const m = readFileSync('app/small-form-modal.js', 'utf8');
   assert.match(m, /\$\{withOk\?`<div class="sfm-foot">/);
   for (const [f, title] of [['journal.js', "title:'관심 주제', ok:false,"], ['app-download-guide.js', "title: '앱 내려받기', ok: false,"], ['app-info.js', "title: '앱 정보', ok: false,"]])
