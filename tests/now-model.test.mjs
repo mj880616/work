@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {NOW_TABS, VIEW_TABS, TEXT_TABS, viewTabOf, tabFromView, pickRows, pickName, pickIsSet, NOW_TAB_IDS, SAVED_TAB_IDS, keepNowTab, nowTabAt, startTab, titleHit, mediaRows, mediaFits, keepMedia, mediaName, outsideKeysOf, newsKeysOf, mergeFeed, detailBody, signalBody, cleanTopic, confirmedTopics, candidateRows, interestHit, detailView, relatedTarget, detailError, savedRows, openTabFor, dateText, canTranslate, translatedBlocks, translateError, TRANSLATE_REST_MARK, TRANSLATE_FUNCTION, blocksBody, copyArticleText} from '../app/now-model.mjs';
 import {NEWS_TABS} from '../app/view-prefs.js';
+import {readFileSync} from 'node:fs';
 // OUTSIDE-글상세·관심환류 ③④(설계 docs/design/outside-statements.md 12절): Now 화면 순수 계산.
 
 const A = '11111111-1111-4111-8111-111111111111', B = '22222222-2222-4222-8222-222222222222';
@@ -505,4 +506,20 @@ test('bodyShort·handShort·noMaterialLine: 글자(띄어쓰기·문장부호 �
   assert.equal(M.handShort({...long, hand: true}), false);
   assert.equal(M.noMaterialLine(long, '기다림'), '기다림');
   assert.equal(M.handShort({state: 'ok', blocks: [{t: 'p', text: '.'}]}), false, '손 본문이 아니면 아님');
+});
+
+test('READ-메모링크: urlLinksHtml — http·https 주소만 새 탭 링크, 글자는 막고, 같은 종류 메모 칸이 이 함수를 쓴다', async () => {
+  const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
+  const html = M.urlLinksHtml('영상 https://www.example.com/watch?v=a&t=5. 끝', esc, 'memo-th-link');
+  assert.equal(html, '영상 <a class="memo-th-link" href="https://www.example.com/watch?v=a&amp;t=5" target="_blank" rel="noopener noreferrer">https://www.example.com/watch?v=a&amp;t=5</a>. 끝');
+  // 안전하지 않은 주소는 링크가 아니라 글자, HTML 글자는 실행되지 않고 글자 그대로.
+  for (const t of ['javascript:alert(1)', 'data:text/html,<b>x</b>', 'mailto:a@b.com', 'ftp://a.example.com/x', 'https://']) assert.ok(!M.urlLinksHtml(t, esc, 'c').includes('<a '), t);
+  const xss = M.urlLinksHtml('<script>alert(1)</script><img src=x onerror=alert(1)> https://a.example.com/x?a=1&b="2"', esc, 'memo-th-link');
+  assert.ok(!xss.includes('<script') && !xss.includes('<img') && xss.includes('&lt;script&gt;'));
+  assert.equal((xss.match(/<a /g) || []).length, 1);
+  assert.equal(M.urlLinksHtml('그냥 <b>글</b>', esc, 'c'), '그냥 &lt;b&gt;글&lt;/b&gt;');
+  // 메모를 그리는 두 곳(글 아래 메모 칸·옛 노트 메모 한 줄)이 같은 함수를 쓴다.
+  const read = f => readFileSync(new URL(`../${f}`, import.meta.url), 'utf8');
+  assert.match(read('app/memo-thread.js'), /urlLinksHtml\(m\.body, esc/);
+  assert.match(read('app/now-detail.js'), /urlLinksHtml\(cur\.memo\.raw_text, esc/);
 });

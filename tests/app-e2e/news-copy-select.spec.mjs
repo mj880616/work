@@ -102,9 +102,9 @@ for (const width of [412, 884, 1440]) {
     await expect(copy).toHaveClass(/ds-doc-icon/);
     await expect(more).toHaveClass(/ds-doc-icon/);
     // V88-RD1: [복사][번역][−][+][⋯] 다섯 단추가 모두 같은 규격(32px·선 없음·같은 간격).
-    expect((await expectDocIconRule(page, head.locator('.nd-ob-r'), { minCount: 5 })).map(b => b.name)).toEqual(['복사', '한국어로 번역', '글자 작게', '글자 크게', '원문 메뉴']);
+    expect((await expectDocIconRule(page, head.locator('.nd-ob-r'), { minCount: 5 })).map(b => b.name)).toEqual(['복사', '한국어로 번역', '글자 작게', '글자 크게', ...(width < 600 ? [] : ['본문 폭: 보통 (누르면 넓게)']), '원문 메뉴']); // READ-본문폭: [−][+] 곁 [↔]
     // 머리 줄은 한 줄(폰에서도 [복사][번역][−][+] ⋯가 같은 높이), 가로 넘침 없음.
-    const ys = await head.locator('.nd-ob-r > *').evaluateAll(els => els.map(e => { const r = e.getBoundingClientRect(); return Math.round(r.top + r.height / 2); }));
+    const ys = await head.locator('.nd-ob-r > *:not([hidden])').evaluateAll(els => els.map(e => { const r = e.getBoundingClientRect(); return Math.round(r.top + r.height / 2); }));
     expect(Math.max(...ys) - Math.min(...ys)).toBeLessThan(4);
     const hb = await head.boundingBox(), mb = await more.boundingBox();
     expect(mb.x + mb.width).toBeLessThanOrEqual(hb.x + hb.width + 1);
@@ -187,8 +187,8 @@ for (const width of [412, 884, 1440]) {
     if (width <= 760) await page.goBack();
     await open(page, KO);
     await expect(nd(page).locator('[data-nd-prose] p').first()).toHaveText('가상 한글 문단.');
-    const kids = await nd(page).locator('[data-nd-body] .nd-ob-r').evaluate(el => [...el.children].map(c => c.matches('[data-nd-copy]') ? 'copy' : c.matches('[data-nd-translate]') ? 'tr' : c.matches('[data-text-size-ctl]') ? 'size' : c.matches('[data-nd-ob-more]') ? 'more' : c.tagName.toLowerCase()));
-    expect(kids).toEqual(['copy', 'size', 'more']);
+    const kids = await nd(page).locator('[data-nd-body] .nd-ob-r').evaluate(el => [...el.children].map(c => c.matches('[data-nd-copy]') ? 'copy' : c.matches('[data-nd-translate]') ? 'tr' : c.matches('[data-text-size-ctl]') ? 'size' : c.matches('.rdw') ? 'width' : c.matches('[data-nd-ob-more]') ? 'more' : c.tagName.toLowerCase()));
+    expect(kids).toEqual(['copy', 'size', 'width', 'more']); // READ-본문폭: [−][+] 곁 [↔]
     await nd(page).locator('[data-nd-copy]').click();
     await expect.poll(() => copied(page)).toMatch(/^가상 글 2\n민주노총 · [\s\S]*\n\n가상 한글 문단\.\n\nhttps:\/\/nodong\.org\/statement\/2$/);
     expect(errors).toEqual([]);
