@@ -584,7 +584,7 @@ button.record-big-write,:is(#meetingModal,#meetingRoundDetailModal) .record-big-
 /* V90-BR1 사업 보고 서식 저장(이슈 3757): 결과 원문·특이사항 칸 = 노트 편집기의 작은 모양(record-text-write.js). 다른 입력 칸과 같은 테두리 한 줄 상자 안에
    서식 줄(노트와 같은 단추·묶음, 테두리 없는 단추, 줄 높이는 누르는 칸 --ds-bar-touch만큼) + 글. 글 모양은 큰 창·보기 화면과 같은 ed-doc 그대로.
    편집기가 뜨기 전에도 같은 높이를 잡아 둔다(열 때 한 번에 최종 모양). 창 안 스크롤에서 서식 줄은 칸 맨 위에 붙는다. */
-:is(#meetingModal,#meetingRoundDetailModal) .record-doc{display:block;min-width:0;box-sizing:border-box;border:var(--ds-line-width,1px) solid var(--kptu-border-strong);border-radius:var(--ds-radius-control,8px);background:var(--kptu-surface)}
+:is(#meetingModal,#meetingRoundDetailModal) .record-doc{display:block;min-width:0;box-sizing:border-box;border:var(--ds-line-width,1px) solid var(--kptu-border-strong);border-radius:var(--kptu-radius-md);background:var(--kptu-surface)}
 :is(#meetingModal,#meetingRoundDetailModal) .record-doc:not([data-record-doc-ready]){min-height:calc(var(--ds-bar-touch,36px) + 7em)}
 :is(#meetingModal,#meetingRoundDetailModal) .record-doc .ed-stick{top:0}
 :is(#meetingModal,#meetingRoundDetailModal) .record-doc .ed-tools{min-height:var(--ds-bar-touch,36px);padding:0 var(--kptu-space-1,4px)}
