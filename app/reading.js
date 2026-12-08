@@ -14,7 +14,7 @@
 //   키가 없거나 답을 모르면 News 쪽 길은 부르지 않는다(연결된 줄도 이 화면 보기로 열고, 삭제는 읽을 거리 지우기).
 // - S68-33 READ-글자크기(명진 11/23 02:30 "+ - 버튼 텍스트 크기"): 글 보기 머리 단추줄 끝 [−][+] — 공용 text-size.js(News 글 상세와 같은 다섯 단계·서버 값 news_font).
 import {DEFAULT_FILTER, keepFilter, filterEntries, filterOptions, nextFilter, entriesOf, linkOf, emptyText, lineOf, stateLine, canRetry, requestLine, paragraphs, sourceOf, readingUrl, isId, refetchBatches, stopsAuto, readingNote} from './reading-model.mjs';
-import {CHANGED, listItems, getItem, addItem, removeItem, setRead, setArea, setTitle, fixLinkedTitles, fetchBody, fetching, folderColumn, readFolders, createFolder, renameFolder, deleteFolder, moveFolder, moveItems} from './reading-data.js';
+import {CHANGED, listItems, getItem, addItem, removeItem, setRead, setArea, setTitle, linkedTitleFixes, saveLinkedTitles, fetchBody, fetching, folderColumn, readFolders, createFolder, renameFolder, deleteFolder, moveFolder, moveItems} from './reading-data.js';
 import {OUTSIDE, OUTSIDE_NAME, ALL, NAME_MAX, FOLDER_DEPTH_LIMIT, keepFolder, folderOfRow, inFolder, folderTreeRows, sortFolders, nextSort, folderName, nameTaken, parentOf, childrenOf, moveBlocked, canMakeIn} from './reading-folders-model.mjs';
 import {ftExplorePress, ftHoverExpander, ftKeepPlace, ftBindTreeArrows} from './folder-tree-press.mjs';
 import {ftBoxHtml, ftFolderRowHtml} from './folder-tree-ui.mjs';
@@ -127,31 +127,47 @@ const editKind = id => { const l = newsLinkOf(id); return !l ? 'own' : l.type ==
 let layer = null;
 
 async function load() {
-  if (state.scope !== scopeNow()) { state.scope = scopeNow(); state.rows = []; state.loaded = false; state.open = null; state.body = null; state.bodyFor = null; state.lines.clear(); state.newsOn = false; state.marksNewsOn = true; state.folders = []; state.foldersReady = false; state.folderOpen.clear(); autoTried.clear(); }
+  if (state.scope !== scopeNow()) { state.scope = scopeNow(); state.rows = []; state.loaded = false; state.open = null; state.body = null; state.bodyFor = null; state.lines.clear(); state.newsOn = false; state.marksNewsOn = true; state.folders = []; state.foldersReady = false; state.folderOpen.clear(); autoTried.clear(); titleHold.clear(); }
   const scope = state.scope;
   // newsOn: News 기능 키가 있다는 답일 때만 true(모르면 false — 그 사람에게 서버가 거절할 수 있는 길을 부르지 않는다).
   // marksNewsOn: [밑줄] 탭에 News·텔레그램 밑줄을 넣을지 — 노트 › 밑줄과 같은 규칙(marksNewsOn, 모르면 넣음).
   const news = myFeaturesOrNull().catch(() => null).then(features => { if (scope !== state.scope) return; state.newsOn = Array.isArray(features) && features.includes('outside'); state.marksNewsOn = marksNewsOn(features); });
   // S70-83: 폴더 표(app_reading_folders)는 목록과 함께 읽는다. 표나 글의 폴더 칸이 없는 서버(DB 적용 전)면 폴더 없이 지금처럼.
   const folders = readFolders().catch(() => ({ready: false, folders: []}));
-  try { state.rows = await listItems(); state.failed = false; state.loaded = true; }
-  catch { state.failed = true; }
+  // V91-TT2(저장한 글 첫 열기 깜박임): 줄은 사본 제목 맞춤(matchTitles)까지 마친 뒤 한 번에 state에 넣는다 — 영어 제목이 먼저 그려졌다가 한국어로 바뀌지 않게.
+  let listed = null;
+  try { listed = await listItems(); } catch { /* 아래에서 실패로 */ }
   const got = await folders;
   if (scope === state.scope) { state.folders = sortFolders(got.folders); state.foldersReady = !!got.ready && folderColumn() === true; }
   await news;
-  if (state.newsOn && state.loaded) void fixTitles(scope);
+  if (listed) {
+    if (state.newsOn) await matchTitles(listed);
+    state.rows = listed; state.failed = false; state.loaded = true;
+  } else state.failed = true;
   void loadHighlights().then(() => draw()).catch(() => {});
   void loadMemos({force: true}); // S69-94: [메모 n]·[메모] 탭·글 아래 메모 칸(다 읽으면 onMemos가 다시 그린다)
 }
 
 // S69 READ-제목하나(명진 11/24 "목록에서 이상한 제목이 보임"): News에서 온 줄 중 사람이 글 보기에서 제목을 고친 기사(손으로 넣은 기사)는
-// 그 제목이 주인이다. 목록을 읽을 때 사본이 다르면 사본을 고쳐(서버 저장) 목록·글 보기·검색·홈이 같은 제목을 보이게 한다.
-async function fixTitles(scope) {
-  let fixed = [];
-  try { fixed = await fixLinkedTitles(state.rows); } catch { return; }
-  if (scope !== state.scope || !fixed.length) return;
-  for (const f of fixed) Object.assign(rowOf(f.id) || {}, f.row || {title: f.title});
-  if (window.KPTURouter?.current === 'reading') draw();
+// 그 제목이 주인이다. 목록을 읽을 때 사본이 다르면 사본을 맞춘다. V91-TT2: 맞춤 값은 그리기 전에 받아 줄에 먼저 적용하고(목록·글 보기·검색·홈이 처음부터
+// 같은 제목), 서버 저장은 그리기와 무관하게 뒤에서 한다. 못 읽으면 원래 제목 그대로 그리고 다음에 열 때 다시.
+async function matchTitles(rows) {
+  let fixes = [];
+  try { fixes = await linkedTitleFixes(rows); } catch { return; }
+  if (!fixes.length) return;
+  const title = new Map(fixes.map(f => [f.id, f.title]));
+  for (const r of rows) if (title.has(r.id)) { titleHold.set(r.id, {from: r.title, to: title.get(r.id)}); r.title = title.get(r.id); }
+  void saveLinkedTitles(fixes);
+}
+// 서버 줄(글 열기·읽음·사업영역 저장의 답)을 메모리 줄에 얹는다. 맞춤 저장이 아직 안 끝났거나 실패했으면 서버 줄은 원래(영어) 제목이라 그냥 얹으면
+// 목록·글 보기 제목이 영어로 되돌아간다 — 서버 제목이 원래 그대로인 동안만 맞춘 제목을 지키고, 서버가 달라졌으면(저장됨·사람이 고침) 서버 값을 따른다.
+const titleHold = new Map(); // id → {from: 원래 제목, to: 맞춘 제목}
+function adopt(row, server) {
+  if (!row || !server) return row;
+  Object.assign(row, server);
+  const hold = titleHold.get(row.id);
+  if (hold && typeof server.title === 'string') { if (server.title === hold.from) row.title = hold.to; else titleHold.delete(row.id); }
+  return row;
 }
 
 // ---------- 사업영역 꼬리표 ----------
@@ -592,7 +608,7 @@ async function openItem(id, {highlight = null, auto = false} = {}) {
   openLayer(id);
   draw();
   if (!auto) void markOpened(id);
-  try { const full = await getItem(id); if (state.open !== id) return; state.body = full?.body || ''; state.bodyFor = id; if (full) Object.assign(rowOf(id) || {}, full); }
+  try { const full = await getItem(id); if (state.open !== id) return; state.body = full?.body || ''; state.bodyFor = id; if (full) adopt(rowOf(id), full); }
   catch { if (state.open === id) { state.body = null; state.bodyFor = 'failed:' + id; } }
   draw();
   const cur = rowOf(id);
@@ -728,7 +744,7 @@ async function startFetch(row) {
   draw();
   const out = await fetchBody(row);
   if (out.state === 'request') state.lines.set(row.id, out.reason === 'gone' ? '이미 삭제한 글이에요.' : requestLine(out.reason));
-  if (out.row) Object.assign(rowOf(row.id) || {}, out.row);
+  if (out.row) adopt(rowOf(row.id), out.row);
   if (state.open === row.id && out.row) {
     try { const full = await getItem(row.id); if (state.open === row.id) { state.body = full?.body || ''; state.bodyFor = row.id; } } catch { /* 다음에 열 때 다시 읽는다 */ }
   }
@@ -776,7 +792,7 @@ async function markOpened(id) {
   if (!row || row.read_at || readSaving.has(id)) return;
   const scope = state.scope;
   readSaving.add(id);
-  try { const got = await setRead(id, true); if (scope === state.scope) Object.assign(row, got); }
+  try { const got = await setRead(id, true); if (scope === state.scope) adopt(row, got); }
   catch { if (scope === state.scope) notify('읽음으로 저장하지 못했어요 · 다음에 열 때 다시', {error: true, record: false}); }
   finally { readSaving.delete(id); }
   if (scope === state.scope && here()) draw();
@@ -784,7 +800,7 @@ async function markOpened(id) {
 async function toggleRead(id, read) {
   const row = rowOf(id);
   if (!row) return;
-  try { Object.assign(row, await setRead(id, read)); }
+  try { adopt(row, await setRead(id, read)); }
   catch { notify('저장하지 못했어요 · 잠시 뒤 다시', {error: true, record: false}); }
   draw();
 }
@@ -799,7 +815,7 @@ async function pickArea(button, id) {
     onCommit: async keys => {
       const k = [...keys][0] || '', areaId = k.startsWith('p:') ? k.slice(2) : null;
       if ((areaId || null) === (row.business_area_id || null)) return;
-      try { Object.assign(row, await setArea(id, areaId)); await refreshAreaNames(); }
+      try { adopt(row, await setArea(id, areaId)); await refreshAreaNames(); }
       catch { notify('연결하지 못했어요 · 잠시 뒤 다시', {error: true, record: false}); }
       draw();
     }});
@@ -820,6 +836,7 @@ async function saveEdit(form) {
   if (!row || state.editBusy) return;
   const title = form.querySelector('input[name="title"]')?.value ?? '', site = form.querySelector('input[name="site"]')?.value ?? '';
   state.editBusy = true; state.editNote = ''; drawDetail();
+  titleHold.delete(id); // 사람이 고친 제목이 주인 — 맞춤 지킴 해제
   try { Object.assign(row, await setTitle(id, title, site)); }
   catch { state.editBusy = false; state.editNote = '저장하지 못했어요 · 잠시 뒤 다시'; drawDetail(); return; }
   state.editBusy = false; state.editing = null;
@@ -926,11 +943,11 @@ const menu = createAnchoredMenu({id: 'rdRowMenu', className: 'feed-menu', label:
     // S70-40b: 글 보기 머리 ⋯(data-rd-head-more)도 이 메뉴 — [수정] 다음에 [밑줄을 노트로 n]이 더 있다(옛 테두리 단추 줄의 동작).
     const n = headMenu ? sourceHighlights('reading', id).length : 0;
     // S69-98 NOTE-에버노트 ⑤: [노트로 만들기](원문 사본·출처 주소·저장 시각을 새 노트로) — 글 보기 머리 ⋯에만, 원문을 받은 뒤에만 누를 수 있다.
-    const making = headMenu ? `<button type="button" class="row-act" data-rd-act="make"${state.noteBusy === id || state.bodyFor !== id ? ' disabled' : ''}>${state.noteBusy === id ? '만드는 중…' : '노트로 만들기'}</button>` : '';
+    const making = headMenu ? `<button type="button" class="row-act" data-rd-act="make"${state.noteBusy === id || state.bodyFor !== id ? ' disabled' : ''}>${state.noteBusy === id ? '만드는 중…' : '노트로'}</button>` : '';
     const note = headMenu ? `${making}<button type="button" class="row-act" data-rd-act="note">${n ? `밑줄을 노트로 ${n}` : '밑줄을 노트로'}</button>` : '';
     // S70-58: 두 칸에서는 News에서 온 줄도 오른쪽 칸에 열므로, 글 보기 머리 ⋯에 [읽을 거리에서 보기](요약·시사점·[저장됨 ✓]이 있는 읽을 거리 글 보기 — 뒤로 = 저장한 글).
     const toNews = headMenu && split() && newsLinkOf(id) ? '<button type="button" class="row-act" data-rd-act="news">읽을 거리에서 보기</button>' : '';
-    return `${editKind(id) ? '<button type="button" class="row-act" data-rd-act="edit">수정</button>' : ''}${toNews}${note}<button type="button" class="row-act" data-rd-act="read">${row.read_at ? '안 읽음으로' : '읽음'}</button><button type="button" class="row-act" data-rd-act="area">${headMenu && areaText(lineOf(row).area) ? word('사업영역 바꾸기') : '사업에 연결'}</button>${state.foldersReady ? '<button type="button" class="row-act" data-rd-act="folder">폴더로 옮기기</button>' : ''}${canRetry(row) ? '<button type="button" class="row-act" data-rd-act="fetch">원문 다시 가져오기</button>' : ''}${shareOf(id) ? `<button type="button" class="row-act" data-rd-act="share">${SHARE_LABEL}</button>` : ''}<button type="button" class="row-act feed-menu-danger" data-rd-act="delete">삭제</button>`;
+    return `${editKind(id) ? '<button type="button" class="row-act" data-rd-act="edit">수정</button>' : ''}${toNews}${note}<button type="button" class="row-act" data-rd-act="read">${row.read_at ? '안 읽음으로' : '읽음'}</button><button type="button" class="row-act" data-rd-act="area">${headMenu && areaText(lineOf(row).area) ? word('사업영역 바꾸기') : '사업에 연결하기'}</button>${state.foldersReady ? '<button type="button" class="row-act" data-rd-act="folder">폴더로 옮기기</button>' : ''}${canRetry(row) ? '<button type="button" class="row-act" data-rd-act="fetch">원문 다시 가져오기</button>' : ''}${shareOf(id) ? `<button type="button" class="row-act" data-rd-act="share">${SHARE_LABEL}</button>` : ''}<button type="button" class="row-act feed-menu-danger" data-rd-act="delete">삭제</button>`;
   },
   onAction: (button, active) => {
     const id = active.id, act = button.dataset.rdAct, at = (active.trigger?.isConnected ? active.trigger : null) || view()?.querySelector(`[data-rd-more="${CSS.escape(id)}"]`) || null;

@@ -210,7 +210,7 @@ test('1280: ③ 일정(달력) 막대 우클릭 메뉴 — 모든 항목에 그�
   const menu = page.locator('#rowMenu');
   await expect(menu).toBeVisible();
   const icons = await menuIcons(page);
-  expect(icons.map(i => i.label)).toEqual(['수정', '보고할 일정', '담당조직 연결', '결과 남기기', '삭제']);
+  expect(icons.map(i => i.label)).toEqual(['수정', '보고할 일정', '담당조직 연결하기', '결과 남기기', '삭제']);
   expect(allDrawn(icons), JSON.stringify(icons)).toBe(true);
   const box = await menu.boundingBox();
   if (SHOTS) await page.screenshot({path: 'docs/design/screens/s59-20/pc-1280-calendar-menu.png', clip: {x: box.x - 10, y: box.y - 10, width: box.width + 20, height: box.height + 20}});

@@ -41,8 +41,17 @@ export function nowView(rows, spaceId, week) {
   return {body: String(r?.body ?? ''), owner: String(r?.owner_text ?? ''), from: r?.week_start ?? '', carried: !!r && r.week_start !== week};
 }
 // 지금 상황 글 검사(DB와 같은 규칙: 0~1000자, 앞뒤 공백 없음, 줄바꿈 말고 제어문자 없음). 빈 글 = '—'(허용).
-export function checkNowBody(text) {
-  const v = cleanLines(text).join('\n');
+// V91-BR2(이슈 3763): 사이 빈 줄은 그대로 둔다(묶음 사이 빈 줄 — 칸 글 규칙 cell-format.mjs). 맨 앞·맨 뒤 빈 줄은 뺀다.
+// gapEnd: 맨 뒤 빈 줄 하나는 남긴다(묶음 칸에서 다음 '◦ 세부 과제' 앞 빈 줄 — weekly-area-cell.mjs splitCellText). 굵게 표기(**글**)는 글자 그대로.
+const cleanKeepGaps = (text, gapEnd) => {
+  const lines = String(text ?? '').replace(/\r\n?/g, '\n').split('\n')
+    .map(l => l.replace(/[\p{Cc}\u200b-\u200f\u202a-\u202e\u2060-\u2069]/gu, ' ').replace(/\s+/g, ' ').trim());
+  while (lines.length && !lines[0]) lines.shift();
+  while (lines.length && !lines[lines.length - 1] && (!gapEnd || !lines[lines.length - 2])) lines.pop();
+  return lines;
+};
+export function checkNowBody(text, {gapEnd = false} = {}) {
+  const v = cleanKeepGaps(text, gapEnd).join('\n');
   if (chars(v) > NOW_BODY_MAX) return {ok: false, field: 'body', max: NOW_BODY_MAX};
   return {ok: true, value: v};
 }

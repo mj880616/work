@@ -234,7 +234,7 @@ function paintDetailNow() {
   // UI-더보기제목줄: ⋯는 빈 줄을 따로 차지하지 않고 상세 첫 줄(폰은 제목, PC는 날짜·시간 줄) 오른쪽 끝에 둔다(공용 .kptu-title-line, base-ui.css).
   const more = `<button type="button" class="feed-more" data-cf-more data-ctx="area" aria-haspopup="true" aria-expanded="false" aria-label="통화 메뉴"${state.busy ? ' disabled' : ''}>${MORE}</button>`;
   // 조직·이름 표(날짜·시간 뒤의 상대)를 누르면 그 자리에서 고친다. 고친 값이 있으면 작게 '고침'을 붙인다.
-  const whoBtn = who ? (state.editMissing ? esc(who) : `<button type="button" class="feed-whoname" data-cf-who-open aria-label="조직·이름 수정">${esc(who)}</button>`) : '';
+  const whoBtn = who ? (state.editMissing ? esc(who) : `<button type="button" class="feed-whoname" data-cf-who-open aria-label="조직·이름 바꾸기">${esc(who)}</button>`) : '';
   const tail = `${r.pinned_at ? ' · 고정' : ''}${unsure ? ' · 애매' : personal ? ' · 개인' : ''}${r.edited?.counterpart || r.edited?.organization_id ? ' · 수정됨' : ''}`;
   const metaHtml = `${esc([dayLabel(r.day), hhmm(r.occurred_at)].filter(Boolean).join(' · '))}${whoBtn ? ' · ' + whoBtn : ''}${esc(tail)}`;
   const titleHtml = state.edit?.id === r.id && state.edit.where === 'detail' ? titleInputHtml('feed-title-input feed-detail-title-input') : `<h3 class="feed-detail-title" data-cf-title>${esc(topicOf(r))}</h3>`;
@@ -547,7 +547,7 @@ const menu = createAnchoredMenu({id:'cfMenu', className:'feed-menu', label:'통�
     const copy = callText(r) ? '<button type="button" data-cf-act="copy">요약 복사</button>' : '', drive = r.drive_url ? '<button type="button" data-cf-act="drive">Drive 원본 열기</button>' : '';
     const hideBtn = '<button type="button" class="feed-menu-danger" data-cf-act="hide">삭제 <span class="feed-faint">목록에서만</span></button>';
     // CALL-손고치기: 고치기 항목은 맨 위(제목 바꾸기 · 조직·이름 · 요약). 고친 값 표가 아직 없으면(DB 적용 전) 보이지 않는다.
-    const edit = state.editMissing ? '' : `<button type="button" data-cf-act="title">제목 바꾸기${pc.matches ? ' <span class="feed-faint">F2</span>' : ''}</button><button type="button" data-cf-act="who">${personal ? '이름 수정' : '조직·이름 수정'}</button><button type="button" data-cf-act="sum">요약 수정</button>`;
+    const edit = state.editMissing ? '' : `<button type="button" data-cf-act="title">제목 바꾸기${pc.matches ? ' <span class="feed-faint">F2</span>' : ''}</button><button type="button" data-cf-act="who">${personal ? '이름 바꾸기' : '조직·이름 바꾸기'}</button><button type="button" data-cf-act="sum">요약 수정</button>`;
     if (!personal) return `${edit}<button type="button" data-cf-act="pin">${r.pinned_at ? '고정 풀기' : '고정'}</button>${inDetail ? '<button type="button" data-cf-act="link">조직 연결</button>' : ''}${copy}${drive}<button type="button" data-cf-act="to-personal">개인 통화로 옮기기</button>${hideBtn}`;
     return `${edit}<button type="button" data-cf-act="to-work">업무 통화로 옮기기</button>${r.kind === 'unsure' ? '<button type="button" data-cf-act="to-personal">개인 통화로 정하기</button>' : ''}${copy}${drive}${hideBtn}`;
   },

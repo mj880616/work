@@ -110,7 +110,9 @@ const KNOWN = {
     'org-dispute-stage-ui.js': {routes: ['team']}, 'week-pick.js': {routes: ['team']},
     'record-day-edit.js': {routes: ['team'], why: '그 밖에는 record-window-view.js(부품) 안에서만 열림'},
   },
-  'biz-summary.css': {'biz-week-skeleton.mjs': {why: 'weekly-summary-table.js(부품) 안에서만 씀'}},
+  'biz-summary.css': {'biz-week-skeleton.mjs': {why: 'weekly-summary-table.js(부품) 안에서만 씀'},
+    'cell-doc-edit.js': {why: 'V91-BR2 표 칸 편집기 — weekly-summary-table.js(부품)가 진행 칸에 붙인다'},
+    'cell-format.mjs': {why: 'V91-BR2 표 칸 글 규칙 — 줄 HTML(빈 줄·굵게)은 weekly-summary-table.js(부품)·cell-doc-edit.js가 그린다'}},
   'diary.css': {
     'diary-context.js': {routes: ['diary']}, 'diary-list.js': {routes: ['diary']}, 'od-settings.js': {routes: ['diary', 'photos']},
     'diary-data.js': {why: "'diary' 등은 자료 종류 이름(모양 이름표가 아님)"},

@@ -702,7 +702,7 @@ function startPersonEdit(id) {
   const p = personOf(id); if (!p || state.busy) return;
   if (!p.last) { state.status = '이 사람이 나온 소식이 없어서 이름을 붙일 수 없어요.'; paintList(); return; }
   endEdit(); state.sman = null;
-  state.sedit = {kind:'person', personId:id, room_key:p.last.room_key, day:p.last.day, label:p.last.label, title:p.unnamed ? '이름 붙이기' : '이름 수정', value:p.hasName ? p.shown.text : '', chipId:'', keyed:p.keyed, excludeId:id, allowEmpty:p.hasName, status:'', busy:false};
+  state.sedit = {kind:'person', personId:id, room_key:p.last.room_key, day:p.last.day, label:p.last.label, title:p.unnamed ? '이름 붙이기' : '이름 바꾸기', value:p.hasName ? p.shown.text : '', chipId:'', keyed:p.keyed, excludeId:id, allowEmpty:p.hasName, status:'', busy:false};
   state.status = ''; paintList(); $('#tgList [data-tg-sbox-input]')?.focus({preventScroll:false});
 }
 function startMan(id, kind) {
@@ -1117,7 +1117,7 @@ const oneLineOf = v => String(v ?? '').replace(/[\u0000-\u001f\u007f]/g, ' ').re
 const menu = createAnchoredMenu({id:'tgMenu', className:'feed-menu', label:'소식 메뉴', historyKey:'kptuTelegramMenu',
   key:t => (t.hasAttribute('data-tg-head-more') ? 'head:' : 'item:' + t.dataset.tgMore),
   render:id => {
-    if (id === 'head:') return `<button type="button" data-tg-act="senders">보낸 사람 이름</button>${trashCount() ? `<button type="button" data-tg-act="trash-view">휴지통 ${trashCount()}</button>` : ''}<button type="button" class="row-act" data-tg-act="help">쓰는 법</button>`;
+    if (id === 'head:') return `<button type="button" data-tg-act="senders">보낸 사람 이름</button>${trashCount() ? `<button type="button" data-tg-act="trash-view">휴지통 ${trashCount()}</button>` : ''}`;
     const r = itemOf(id.slice(id.indexOf(':') + 1)); if (!r) return '';
     const copy = `${tgText(r) ? '<button type="button" data-tg-act="copy">요약 복사</button>' : ''}${state.raw.get(r.id)?.error || (state.raw.has(r.id) && !state.raw.get(r.id).loading && !state.raw.get(r.id).raw_text) ? '' : '<button type="button" class="row-act" data-tg-act="rawcopy">원문 복사</button><button type="button" class="row-act" data-tg-act="rawselect">원문 모두 선택</button>'}`;
     const fix = editsOn() && r.id ? '<button type="button" data-tg-act="sumedit">요약 수정</button>' : '';
@@ -1125,7 +1125,7 @@ const menu = createAnchoredMenu({id:'tgMenu', className:'feed-menu', label:'소�
   },
   onAction:(button, active) => {
     const act = button.dataset.tgAct;
-    if (active.id === 'head:') { if (act === 'senders') enterShelf('senders'); else if (act === 'trash-view') enterShelf('trash'); else if (act === 'help') void import('./help-link.js').then(m => m.openHelp('telegram')); return; }
+    if (active.id === 'head:') { if (act === 'senders') enterShelf('senders'); else if (act === 'trash-view') enterShelf('trash'); return; }
     const r = itemOf(active.id.slice(active.id.indexOf(':') + 1)); if (!r) return;
     if (act === 'pin') void pin(r); else if (act === 'trash') void trashItem(r); else if (act === 'copy') void copyTg(tgText(r)); else if (act === 'rawcopy') void copyRaw(r); else if (act === 'rawselect') void selectRaw(r); else if (act === 'link') startLink(r); else if (act === 'sumedit') startSumEdit('item', r);
   }});
@@ -1135,7 +1135,7 @@ const pmenu = createAnchoredMenu({id:'tgPersonMenu', className:'feed-menu', labe
   render:id => {
     const p = personOf(id.slice(id.indexOf(':') + 1)); if (!p) return '';
     const self = personSelf(p.id) ? '<button type="button" data-tg-pact="unself">나 표시 빼기</button>' : '<button type="button" data-tg-pact="self">나로 표시 <span class="feed-faint">내가 한 부탁은 잊지 말기에서 빠짐</span></button>';
-    return `<button type="button" data-tg-pact="rename">${p.unnamed ? '이름 붙이기' : '이름 수정'}</button>${self}${peopleList().length > 1 ? '<button type="button" data-tg-pact="merge">다른 사람과 합치기</button>' : ''}<button type="button" class="feed-menu-danger" data-tg-pact="forget">삭제 <span class="feed-faint">소식 글은 그대로</span></button>`;
+    return `<button type="button" data-tg-pact="rename">${p.unnamed ? '이름 붙이기' : '이름 바꾸기'}</button>${self}${peopleList().length > 1 ? '<button type="button" data-tg-pact="merge">다른 사람과 합치기</button>' : ''}<button type="button" class="feed-menu-danger" data-tg-pact="forget">삭제 <span class="feed-faint">소식 글은 그대로</span></button>`;
   },
   onAction:(button, active) => {
     const id = active.id.slice(active.id.indexOf(':') + 1), act = button.dataset.tgPact;

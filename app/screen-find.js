@@ -78,7 +78,8 @@ function pick() {
 function hostFor(box) {
   // 폰 틀은 S70-53 공용 자리(index.html 앱 머리 줄 [data-screen-tools="head"], screen-tools.js와 같은 칸).
   // PC 틀은 S71-59: 그 화면 안 첫 줄 오른쪽 끝(screen-tools.js lineSlot — 맨 위 줄에는 앱 전체 것만).
-  return WIDE.matches ? lineSlot(box.dataset.sfView) : document.querySelector('[data-screen-tools="head"]');
+  // V91-HM6: 표(screen-tools.js LINES topKeys)가 맨 위 줄로 정한 상자(잊지 말기 ↻)는 PC도 맨 위 줄 찾기 칸 오른쪽.
+  return WIDE.matches ? lineSlot(box.dataset.sfView, box.dataset.sfTools) : document.querySelector('[data-screen-tools="head"]');
 }
 function place() {
   for (const [key, box] of boxes) {

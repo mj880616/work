@@ -32,6 +32,7 @@ async function fixture(page, width, { prefs = null, locked = false, view = 'list
   };
   const rows = Array.from({ length: 30 }, (_, i) => row(i + 1, i % 3 === 0 ? { metadata: { folder_id: U(2), folder: '아주 긴 하위 폴더 이름입니다' } } : i % 3 === 1 ? { metadata: { folder_id: U(1), folder: '갑' } } : {}));
   rows[0].raw_text = '가짜 노트 1 본문 #준비 #회의 #가짜 #넷째';
+  rows[0].tags = ['준비', '회의', '가짜', '넷째']; // V90-TG1: 태그 원본은 태그 칸(본문 #글자는 글자 수 칸 시험용으로 그대로)
   rows[1].attachments = [{ id: 'a1', name: '가짜.pdf' }, { id: 'a2', name: '가짜2.pdf' }];
   const folders = [
     { id: U(1), workspace_id: 'w', parent_id: null, name: '갑', sort_order: 1024, created_at: '2026-10-01T00:00:00Z', color: null },

@@ -189,7 +189,7 @@ test.describe('윈도우 PC 1440', () => {
     await expect(rowMenu.locator('[data-row-item="trash"]')).toHaveAttribute('aria-disabled', 'true');
     await page.keyboard.press('Escape');
     // 흐린 항목(aria-disabled)은 Playwright가 '못 누름'으로 보고 기다리므로 force로 누른다(실제 화면에서는 눌리고 이유 한 줄).
-    await menuDo('휴지통');
+    await menuDo('삭제');
     await expect(page.getByText(/새 판\(0\.4\.0\)으로 올리면/).filter({ visible: true }).first()).toBeVisible(); // 우클릭 메뉴(들어가기)의 숨은 안내 글은 빼고 본다
     await shot(page, 'files-pc-1440');
     await menuDo('이 PC에서 열기');
@@ -495,8 +495,8 @@ test.describe('윈도우 PC 1440 · 바구니 0.5.0 문(내 PC 쓰기)', () => {
     const folder = list(page).locator(at('data-fx-row', 'pc:C:\\문서\\하위_예시'));
     await folder.click({ button: 'right' });
     await expect(menu(page)).toBeVisible();
-    await expect(menu(page).locator('[data-row-item]')).toHaveText(['이 폴더로 들어가기', '선택', '새 폴더', '업무 자료로 보내기', '복사', '옮기기', '이름 바꾸기', '경로 복사', '위에 고정', '휴지통']); // S53-8: 폴더째 복사·자료실로 보내기
-    await menu(page).getByRole('button', { name: '휴지통' }).click();
+    await expect(menu(page).locator('[data-row-item]')).toHaveText(['이 폴더로 들어가기', '선택', '새 폴더', '업무 자료로 보내기', '복사', '폴더로 옮기기…', '이름 바꾸기', '경로 복사', '위에 고정', '삭제']); // S53-8: 폴더째 복사·자료실로 보내기
+    await menu(page).getByRole('button', { name: '삭제', exact: true }).click();
     await ask(page).getByRole('button', { name: '휴지통으로' }).click();
     await expect(folder).toHaveCount(0);
     expect(st.trashed).toEqual(['C:\\문서\\가짜 메모_고침.txt', 'C:\\문서\\하위_예시']);
@@ -520,7 +520,7 @@ test.describe('윈도우 PC 1440 · 바구니 0.5.0 문(내 PC 쓰기)', () => {
     const txt = list(page).locator(at('data-fx-row', 'pc:C:\\문서\\가짜 메모_연습.txt'));
     await txt.click({ button: 'right' });
     const names = await page.locator('#rowMenu button').allTextContents();
-    for (const n of ['열기', '이 PC에서 열기', '탐색기에서 위치', '업무 자료로 보내기', '복사', '옮기기', '이름 바꾸기', '휴지통']) expect(names, n).toContain(n);
+    for (const n of ['열기', '이 PC에서 열기', '탐색기에서 위치', '업무 자료로 보내기', '복사', '폴더로 옮기기…', '이름 바꾸기', '삭제']) expect(names, n).toContain(n);
     await page.keyboard.press('Escape');
     await shot(page, 'files-pc-preview-text-1440');
     // 한글 문서(S52-44 ③부터 한글 미리보기 — 문에서 화면 메모리로 읽어 한글 엔진에 넘김). 흉내 문의 글자는 한글 파일이 아니라 엔진이 못 읽는다 = 한 줄 안내.

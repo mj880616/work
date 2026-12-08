@@ -64,7 +64,7 @@ for(const width of [412,1280])test(`사업 보고 상세 창 줄 ⋯ ${width}px:
  expect(repMenu).toContain('보고 열기');
  expect(repMenu).not.toContain('기록 열기');
  expect(repMenu).not.toContain('삭제');
- expect(repMenu).toContain('이번 보고에서 빼기'); // 보고에서 빼는 일은 그대로
+ expect(repMenu).toContain('빼기'); // 보고에서 빼는 일은 그대로(V91-MU1: 글자는 '빼기')
  await page.keyboard.press('Escape');
  await rec.locator('summary').click();
  const recMenu=await menuTexts(rec);

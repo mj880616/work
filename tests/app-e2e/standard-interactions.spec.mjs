@@ -2415,7 +2415,7 @@ async function orgBizTabs(page) {
       const panel = { team: '#teamView', meetings: '#meetingsView', weekly: '#homeView' }[view];
       await page.evaluate(({ panel, dx }) => {
         const box = document.querySelector(`${panel} [data-orgbiz-tabs]`).getBoundingClientRect();
-        const x = Math.round(innerWidth / 2), y = Math.round(box.bottom + 2), target = document.elementFromPoint(x, y) || document.querySelector(panel);
+        const x = Math.round(innerWidth / 2), y = Math.round(box.top - 24), target = document.querySelector(panel); // V90-TB1: 큰 탭 줄은 하단바 위 — 줄 위 칸 안 빈 곳에서 시작
         const t = cx => new Touch({ identifier: 3, target, clientX: cx, clientY: y });
         target.dispatchEvent(new TouchEvent('touchstart', { bubbles: true, cancelable: true, touches: [t(x)], changedTouches: [t(x)] }));
         target.dispatchEvent(new TouchEvent('touchend', { bubbles: true, cancelable: true, touches: [], changedTouches: [t(x + dx)] }));

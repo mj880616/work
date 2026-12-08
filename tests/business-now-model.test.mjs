@@ -36,6 +36,10 @@ test('이어 쓰기: 지난주 글이 이번 주에 보이고, 이번 주에 고
 test('글 검사: 지금 상황 1000자·줄바꿈 허용·제어문자 정리, 담당 한 줄 100자', () => {
   assert.deepEqual(M.checkNowBody('  첫 줄 \r\n\t둘째\u0007 줄\n\n'), {ok: true, value: '첫 줄\n둘째 줄'});
   assert.deepEqual(M.checkNowBody(''), {ok: true, value: ''}); // 빈 칸 = '—'
+  // V91-BR2(이슈 3763): 사이 빈 줄·굵게 표기는 그대로, 맨 앞·맨 뒤 빈 줄은 뺀다. 묶음 칸(gapEnd)은 맨 뒤 빈 줄 하나를 남긴다.
+  assert.deepEqual(M.checkNowBody('\n**가 묶음**\n- 하나\n\n**나 묶음**\n- 둘\n\n'), {ok: true, value: '**가 묶음**\n- 하나\n\n**나 묶음**\n- 둘'});
+  assert.deepEqual(M.checkNowBody('- 하나\n\n\n', {gapEnd: true}), {ok: true, value: '- 하나\n'});
+  assert.deepEqual(M.checkNowBody('\n\n', {gapEnd: true}), {ok: true, value: ''});
   assert.equal(M.checkNowBody('가'.repeat(1000)).ok, true);
   assert.deepEqual(M.checkNowBody('가'.repeat(1001)), {ok: false, field: 'body', max: 1000});
   assert.deepEqual(M.checkOwner(' 가\n나 '), {ok: true, value: '가 나'});

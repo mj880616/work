@@ -135,7 +135,8 @@ body.kptu-mobile-keyboard #basketView .basket-approval-footer { position:static;
    '챙길 것' 칸(제목 줄 오른쪽 작은 [다시 찾기] + 칩 처리 전·보냄·무시), 그 아래 '업데이트' 칸(제목 줄 + 미분류·분류 완료·보류). 두 칸을 한 목록으로 합치지 않는다. */
 #appView #basketView > .basket-head:not([hidden]) { display:flex; align-items:center; gap:8px; min-height:var(--kptu-touch-target,44px); margin:0 0 4px; }
 /* NOTE-최근5개 ③: 보일 것이 없는 머리줄(제목은 읽기 프로그램용, 요약·[다시 찾기]는 감춤 — PC 노트 쪽)은 높이 없이 둔다(위쪽 빈 띠 56px). 제목은 읽기 프로그램에 그대로 남는다. */
-#appView #basketView > .basket-head:not([hidden]):not(:has(> :not(.a11y-only,[hidden]))) { min-height:0; margin:0; }
+/* V91-HM6: 화면 단추 자리(.screen-line-slot)가 비어 있으면(잊지 말기 ↻는 PC도 맨 위 줄, 노트 상자는 숨김) 그 자리도 보일 것이 아니다 — 빈 띠 한 줄이 남지 않게. */
+#appView #basketView > .basket-head:not([hidden]):not(:has(> :not(.a11y-only,[hidden],.screen-line-slot))):not(:has(> .screen-line-slot > :not([hidden]))) { min-height:0; margin:0; }
 /* S71-29 FORGET-머리한줄(사용자 결정 11/26, 다른 화면처럼 한 줄로): 최신화(↻)는 맨 위 줄 단추 상자(.sf-tools.forget-tools, basket.js)에 산다 — 따로 된 둘째 줄 없음.
    FORGET-처리전만(S71-58, 사용자 결정 11/26): 보기 고르기 [처리 전 ▾]는 없앴다(목록은 늘 처리 전).
    폰·폴드 앱 머리 줄 = [W] 잊지 말기 ……… ↻ · 찾기: 동작(↻)은 찾기 바로 앞(머리줄 규칙 '… · 찾기 · [+]'), 가운데는 빈 칸.

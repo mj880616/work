@@ -45,6 +45,9 @@ function fakeWorld(opts={}){
    if(p==='rpc/app_workspace_ai_month')return res(opts?.aiMonth??{month:'2026-11',exempt:false,cap_krw:3000,openai_input_tokens:0,openai_output_tokens:0,gemini:[]}); // AI-사람별한도: 기본은 한도 아래
    // NEWS-운영자만(S63-03): 'outside' 키 작업공간(기본은 이 시험의 WS, opts.newsWs로 바꿈 — null이면 아무 곳도 아님).
    if(p==='rpc/app_operator_feature_workspace'&&body?.p_feature==='outside')return res(opts.newsWs===undefined?WS:opts.newsWs);
+   if(p==='rpc/app_operator_feature_workspace'&&body?.p_feature==='telegram')return res(opts.opWs??null);
+   // V91-TT1: 공용 기사 가운데 제목 번역이 빈 외국어 기사(예약 제목 단계가 읽음).
+   if(p==='app_news_articles'&&method==='GET'&&u.searchParams.get('title_ko')==='is.null')return res(opts.sharedUntitled??[]);
    if(p==='app_workspace_members')return res([{workspace_id:WS}]);
    if(p==='app_news_items'&&method==='GET'){
     const id=u.searchParams.get('id'),state=u.searchParams.get('state'),key=u.searchParams.get('url_key');
@@ -457,4 +460,83 @@ test("NEWS-운영자만: 예약 수집(키워드·제목)은 'outside' 키가 �
  assert.equal(w.writes().length,0);
  const plan=await call(fakeWorld({newsWs:null,sources:[{workspace_id:WS,source_key:'news-khan'}]}),cronReq('run_plan'));
  assert.equal(plan.status,200);assert.deepEqual(plan.body.media??[],[]);
+});
+
+// V91-TT1(사용자 12/08 "제목 부터 한국어로 번역해서 보여줘야 호기심이 감"): 수집 때 외국어 제목은 Google 번역 한 요청으로 묶어 title_ko에 저장.
+// 실패하면 최근 글은 지금처럼 AI로, 오래된 글은 비워 두고 다음 수집 때 다시. 이미 들어온 빈 제목은 TITLE_BACKFILL_DAYS일까지 조금씩.
+const TT_KEY='synthetic_google_key_0123456789abcdef';
+const ttGoogleOk=(calls)=>(u,init,body)=>{calls.push({u,headers:init.headers,body});return new Response(JSON.stringify({data:{translations:body.q.map(t=>({translatedText:'합성 번역: '+t}))}}),{status:200,headers:{'content-type':'application/json'}});};
+test('V91-TT1 titles step: Google 열쇠가 있으면 외국어 제목 여럿을 Google 한 요청으로 → title_ko 저장, 제목만이면 AI 없음',async()=>{
+ const g=[];
+ const untitled=[1,2,3].map(i=>({id:`d0000000-0000-4000-8000-00000000002${i}`,workspace_id:WS,url_key:`k2${i}`,title:`Synthetic headline ${i}`,summary:null,lang:'en',created_at:new Date(NOW-3600000).toISOString()}));
+ const w=fakeWorld({untitled,googleKey:TT_KEY,google:ttGoogleOk(g)});
+ const r=await call(w,cronReq('run',{step:'titles'}));
+ assert.equal(r.status,200,JSON.stringify(r.body));
+ assert.equal(g.length,1,'제목 묶음은 Google 한 요청');
+ assert.deepEqual(g[0].body.q,['Synthetic headline 1','Synthetic headline 2','Synthetic headline 3']);
+ assert.equal(g[0].body.target,'ko');assert.equal(g[0].body.source,undefined,'원문 언어는 Google이 판단');
+ assert.equal(g[0].headers['x-goog-api-key'],TT_KEY,'열쇠는 헤더로만');assert.ok(!g[0].u.href.includes(TT_KEY),'주소에 열쇠 없음');
+ assert.ok(!w.calls.some(c=>c.url.startsWith('https://api.openai.com')),'제목만이면 AI를 부르지 않음');
+ const patches=w.writes().filter(c=>c.method==='PATCH'&&c.url.includes('/app_news_items?id=eq.'));
+ assert.equal(patches.length,3);
+ for(const p of patches){assert.ok(p.url.includes('title_ko=is.null'),'덮어쓰지 않음');assert.deepEqual(Object.keys(p.body).sort(),['title_ko','translated_at','updated_at']);}
+ assert.equal(patches.find(p=>p.url.includes(untitled[0].id)).body.title_ko,'합성 번역: Synthetic headline 1');
+ // 빈 제목 고르기는 Google이 있을 때 TITLE_BACKFILL_DAYS일까지(이미 들어온 글도 조금씩 채움), 한 번에 GOOGLE_TITLE_BATCH개.
+ const q=w.calls.find(c=>c.method==='GET'&&c.url.includes('/app_news_items?')&&c.url.includes('title_ko=is.null'));
+ const created=new URL(q.url).searchParams.get('created_at');
+ assert.equal(created,'gte.'+new Date(NOW-H.TITLE_BACKFILL_DAYS*86400000).toISOString());
+ assert.ok(H.TITLE_BACKFILL_DAYS>H.TITLE_WINDOW_DAYS&&H.GOOGLE_TITLE_BATCH>=H.TITLE_BATCH&&H.GOOGLE_TITLES_DAILY>=H.TITLES_DAILY);
+ assert.ok(w.logs.some(l=>l.includes('"titles_done"')&&l.includes('"google":3')));
+ assert.ok(!w.logs.some(l=>l.includes(TT_KEY)),'로그에 열쇠 없음');
+});
+test('V91-TT1 titles step: 공용 기사도 Google 한 요청 → 공용 기사에 title_ko, 오래된 글은 제목만(소개 AI 없음)',async()=>{
+ const g=[];
+ const OP='a0000000-0000-4000-8000-0000000000aa';
+ const sharedUntitled=[
+  {id:'e0000000-0000-4000-8000-000000000031',url_key:'s31',title:'Synthetic new headline',title_ko:null,summary:null,lang:'en',created_at:new Date(NOW-3600000).toISOString()},
+  {id:'e0000000-0000-4000-8000-000000000032',url_key:'s32',title:'Synthetic old headline',title_ko:null,summary:'Synthetic english lead.',lang:'en',created_at:new Date(NOW-10*86400000).toISOString()},
+ ];
+ const w=fakeWorld({sharedUntitled,opWs:OP,googleKey:TT_KEY,google:ttGoogleOk(g)});
+ const r=await call(w,cronReq('run',{step:'titles'}));
+ assert.equal(r.status,200,JSON.stringify(r.body));
+ assert.equal(g.length,1);assert.deepEqual(g[0].body.q,['Synthetic new headline','Synthetic old headline']);
+ assert.ok(!w.calls.some(c=>c.url.startsWith('https://api.openai.com')),'오래된 글 소개는 AI에 보내지 않음');
+ const arts=w.writes().filter(c=>c.method==='PATCH'&&c.url.includes('/app_news_articles?id=eq.'));
+ assert.equal(arts.length,2);
+ for(const p of arts){assert.ok(p.url.includes('title_ko=is.null'));assert.match(p.body.title_ko,/^합성 번역: /);assert.equal(p.body.title_tried_at,undefined,'소개를 부탁하지 않았으면 시도로 치지 않음');assert.equal(p.body.summary,undefined);}
+});
+test('V91-TT1 titles step: Google이 실패하면 최근 글은 AI로, 오래된 글은 비워 두고 다음 수집 때 다시(시도 시각도 안 적음)',async()=>{
+ const untitled=[
+  {id:'d0000000-0000-4000-8000-000000000041',workspace_id:WS,url_key:'k41',title:'Synthetic headline 1',summary:null,lang:'en',created_at:new Date(NOW-3600000).toISOString()},
+  {id:'d0000000-0000-4000-8000-000000000042',workspace_id:WS,url_key:'k42',title:'Synthetic headline 2',summary:null,lang:'en',created_at:new Date(NOW-9*86400000).toISOString()},
+ ];
+ const w=fakeWorld({untitled,googleKey:TT_KEY,ai:{titles:[{i:1,ko:'합성 AI 제목',sum_ko:''}]}}); // google 응답 없음 → 403
+ const r=await call(w,cronReq('run',{step:'titles'}));
+ assert.equal(r.status,200,JSON.stringify(r.body));
+ assert.equal(w.calls.filter(c=>c.url.startsWith('https://translation.googleapis.com')).length,1);
+ const ai=w.calls.filter(c=>c.url.startsWith('https://api.openai.com'));
+ assert.equal(ai.length,1,'최근 글만 AI 한 번');
+ const sent=ai[0].body.input[1].content;
+ assert.ok(sent.includes('Synthetic headline 1')&&!sent.includes('Synthetic headline 2'),'오래된 글은 AI에 보내지 않음');
+ const patches=w.writes().filter(c=>c.method==='PATCH');
+ assert.equal(patches.length,1,'최근 글 하나만 고침(오래된 글은 그대로 → 다음 수집 때 다시)');
+ assert.equal(patches[0].body.title_ko,'합성 AI 제목');assert.ok(patches[0].url.includes(untitled[0].id));
+ assert.ok(!patches.some(p=>'title_tried_at' in p.body));
+ // Google 열쇠가 없으면 예전 그대로: 최근 창(TITLE_WINDOW_DAYS일)만, AI 묶음.
+ const w2=fakeWorld({untitled:[untitled[0]],ai:{titles:[{i:1,ko:'합성 AI 제목',sum_ko:''}]}});
+ await call(w2,cronReq('run',{step:'titles'}));
+ assert.ok(!w2.calls.some(c=>c.url.startsWith('https://translation.googleapis.com')));
+ const q2=w2.calls.find(c=>c.method==='GET'&&c.url.includes('title_ko=is.null'));
+ assert.equal(new URL(q2.url).searchParams.get('created_at'),'gte.'+new Date(NOW-H.TITLE_WINDOW_DAYS*86400000).toISOString());
+});
+test('V91-TT1 titles step: AI 월 한도여도 Google 제목은 계속 채운다',async()=>{
+ const g=[];
+ const untitled=[{id:'d0000000-0000-4000-8000-000000000051',workspace_id:WS,url_key:'k51',title:'Synthetic headline',summary:'Synthetic english lead.',lang:'en',created_at:new Date(NOW-3600000).toISOString()}];
+ const capped={month:'2026-11',exempt:false,cap_krw:1,openai_input_tokens:100000000,openai_output_tokens:100000000,gemini:[]};
+ const w=fakeWorld({untitled,googleKey:TT_KEY,google:ttGoogleOk(g),aiMonth:capped});
+ const r=await call(w,cronReq('run',{step:'titles'}));
+ assert.equal(r.status,200,JSON.stringify(r.body));
+ assert.equal(g.length,1);assert.ok(!w.calls.some(c=>c.url.startsWith('https://api.openai.com')));
+ const patches=w.writes().filter(c=>c.method==='PATCH'&&c.url.includes('/app_news_items?id=eq.'));
+ assert.equal(patches.length,1);assert.equal(patches[0].body.title_ko,'합성 번역: Synthetic headline');assert.equal(patches[0].body.title_tried_at,undefined);
 });

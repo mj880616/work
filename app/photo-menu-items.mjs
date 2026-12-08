@@ -10,18 +10,18 @@ export const PHOTO_ACT_TEXT = Object.freeze({
   share: '공유',
   more: '메뉴',
   copy: '사진 복사',
-  diary: '하루 기록에 넣기',
-  download: '받기',
+  diary: '하루 기록으로',
+  download: '내려받기',
   native: '다른 앱으로 공유…',
   // PHOTO-정보수정버튼(S49-18): 사진 정보(찍은 시각·위치) 고치기 — 아래 줄·우클릭 메뉴·크게 보기 모두 이 이름 하나.
   info: '정보 수정',
   // PHOTO-크게보기메뉴통일(S49-23): 고르기 아래 줄과 크게 보기 아래 줄이 같은 버튼 목록(PHOTO_MENUS.selectBar·viewBar)을 이 이름으로 그린다.
-  down: '받기',
+  down: '내려받기',
   move: '옮기기',
   tag: '앨범',
   untag: '앨범에서 빼기',
   restore: '폰으로 되돌리기',
-  rename: '이름',
+  rename: '이름 바꾸기',
   edit: '수정',
   detail: '정보',
   delete: '삭제',
@@ -80,7 +80,7 @@ export const PHOTO_BAR_MENUS = Object.freeze({
   }),
 });
 // 아래 줄 칸 안 펼침 항목의 글자(아이콘 없이 글자만). 칸 이름과 달리 '무엇을 하는지' 풀어 쓴 이름. 없으면 PHOTO_ACT_TEXT 이름.
-export const PHOTO_BAR_TEXT = Object.freeze({edit: '사진 수정', move: '폴더로 옮기기', tag: '앨범에 넣기', untag: '앨범에서 빼기', detail: '정보',
+export const PHOTO_BAR_TEXT = Object.freeze({edit: '사진 수정', move: '폴더로 옮기기…', tag: '앨범에 넣기', untag: '앨범에서 빼기', detail: '정보',
   // PHOTO-찾는말고치기: 정보 칸 찾는 말 칩 한 번 누르기 메뉴(글자는 ui-words 표: 수정·삭제).
   wordFind: '이 말로 찾기', wordEdit: '수정', wordDel: '삭제'});
 export const barItemText = id => PHOTO_BAR_TEXT[id] || PHOTO_ACT_TEXT[id] || id;

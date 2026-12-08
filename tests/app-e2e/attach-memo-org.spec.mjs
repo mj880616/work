@@ -349,7 +349,7 @@ for(const width of [390,1280])for(const scheme of ['light','dark'])test(`categor
  await expect(page.locator('#libraryCategoryPick')).toHaveAttribute('data-label',/^분류: /);/* LIB-위쪽한줄: [분류 ▾] 창 순서는 창을 닫은 뒤 아래에서 본다 */
  await expect(page.locator('#docCategory option')).toHaveText(['자동 분류',...DEFAULT,'홍보']);
  // Rename: the screen tells that this category's documents get the new name; the old stored values go along.
- await tap(page,editor.getByRole('button',{name:'정책 이름 수정'}),width);
+ await tap(page,editor.getByRole('button',{name:'정책 이름 바꾸기'}),width);
  const form=editor.locator('[data-dce-rename-form="정책"]');
  await form.locator('input').fill('정책·법령');
  await form.getByRole('button',{name:'완료'}).click();
@@ -398,7 +398,7 @@ test('category list: client checks, server refusals and an unknown result are ex
  await expect(status).toHaveText('이미 있는 분류 이름이에요. 아무것도 바뀌지 않았어요.');
  await expect(names(editor)).toHaveText([...DEFAULT.slice(0,-1),'홍보','기타']);
  // Rename to an existing name, and renaming a name that is gone: refused with nothing changed.
- await editor.getByRole('button',{name:'교육 이름 수정'}).click();
+ await editor.getByRole('button',{name:'교육 이름 바꾸기'}).click();
  const form=editor.locator('[data-dce-rename-form="교육"]');await form.locator('input').fill('선전');await form.getByRole('button',{name:'완료'}).click();
  await expect(status).toHaveText('이미 있는 분류 이름이에요.');
  await expect(form.locator('input')).toHaveValue('선전');
@@ -492,8 +492,8 @@ for(const width of [390,1280])test(`organization document row: no ✎, ⋯ → [
  const section=page.locator('#wdDocs'),row=section.locator('.wd-doc-row').first(),title=(await row.locator('.wd-doc-main b').textContent()).trim();
  await expect(section.locator('.fr-edit')).toHaveCount(0);
  await row.locator('summary').click();
- await expect(row.locator('.wd-doc-panel button').filter({hasText:'이름 수정'})).toHaveCount(1);
- await row.locator('.wd-doc-panel button').filter({hasText:'이름 수정'}).click();
+ await expect(row.locator('.wd-doc-panel button').filter({hasText:'이름 바꾸기'})).toHaveCount(1);
+ await row.locator('.wd-doc-panel button').filter({hasText:'이름 바꾸기'}).click();
  const input=row.locator('.fr-input');
  await expect(input).toBeVisible();await expect(input).toBeFocused();await expect(input).toHaveValue(title);
  await expect(row.locator('details.wd-doc-more')).not.toHaveAttribute('open','');
