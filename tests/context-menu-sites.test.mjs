@@ -20,6 +20,7 @@ const KNOWN = [
   'note-photos.js' /* NOTE-사진만보기: 사진만 있는 노트 읽기 화면 사진 아래 '이름 · 크기 ⋯'(첨부 ⋯와 같은 메뉴) — PC 우클릭은 공용 context-menu.js가 그 사진의 ⋯을 연다(tests/app-e2e/note-photo-only.spec.mjs) */,
   'files-trash.js' /* PHONE-폴더휴지통: [파일] 이 폰 휴지통 시트 줄 ⋯([원래 자리로 복구]·[영구 삭제] 시트 안 펼침, data-ctx="off" — 맨 위 겹 시트 안 줄이라 우클릭 메뉴 없음, tests/app-e2e/files-phone-app-trash.spec.mjs) */,
   'note-trash.js' /* S69-27 노트 휴지통: 지운 노트 줄 ⋯([영구 삭제], <details>) — 줄(role listitem) 우클릭은 공용 context-menu.js가 그 ⋯을 연다(tests/app-e2e/note-folder-tree-read.spec.mjs) */,
+  'text-select-bar.js' /* V89-HL2 읽기 형광펜·메모: 고른 글 줄 ⋯([복사]·[공유]·[노트로]·[삭제], data-ctx="off" — 고른 글 위에 뜨는 도구 줄이라 우클릭 메뉴 없음, tests/app-e2e/read-highlight-memo.spec.mjs) */,
   'weekly-own-form-edit.js' /* S62-28 WEEKLY-내양식자유변형 ③: 내 양식 확인 화면 항목 줄 ⋯([위로]·[아래로]·[빼기] 펼침, data-ctx="off" — 양식 고치는 창 안이라 우클릭 메뉴 없음) */
 ];
 const app = join(dirname(fileURLToPath(import.meta.url)), '..', 'app');

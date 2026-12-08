@@ -49,7 +49,7 @@ export function createNowHighlights({box, query = () => '', onOpen} = {}) {
     const head = picking
       ? `<div class="nx-select-bar nh-select" role="toolbar" aria-label="선택한 밑줄"><span data-nh-count>${picked.size}개 선택됨</span><span class="kptu-actbar kptu-actbar-text nx-sel-acts"><button type="button" class="ghost kptu-act" data-nh-note${picked.size ? '' : ' disabled'}>노트로</button><button type="button" class="ghost kptu-act" data-nh-all>모두 선택</button></span><button type="button" class="icon-btn nx-sel-close" data-nh-pickend aria-label="선택 끝내기">✕</button></div>`
       : (all.length > 1 ? '<div class="nh-head"><button type="button" class="ghost os-text-btn" data-nh-pickstart>여러 개 선택</button></div>' : '');
-    if (!list.length) { box.innerHTML = head + (hidden && !query() ? '' : emptyHtml(query() ? '찾은 밑줄 없음' : '저장한 밑줄 없음 · 원문에서 글을 선택해 [밑줄 저장]', {attrs: 'data-nh-empty'})) + lockedLine; return; }
+    if (!list.length) { box.innerHTML = head + (hidden && !query() ? '' : emptyHtml(query() ? '찾은 밑줄 없음' : '저장한 밑줄 없음', {attrs: 'data-nh-empty'})) + lockedLine; return; }
     box.innerHTML = head + `<div class="nh-list nw-card">${list.map(rowHtml).join('')}</div>` + lockedLine;
   }
   onHighlights(() => paint());

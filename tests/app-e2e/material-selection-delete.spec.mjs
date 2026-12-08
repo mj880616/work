@@ -8,6 +8,7 @@ import {showAllLibraryCategories} from './helpers/library-categories.mjs';
 import {openMeetingResult,closeMeetingResult,showReportsOf} from './helpers/meeting-open.mjs';
 import {noticeText,answerAsk} from './helpers/small-notice.mjs';
 import {addReport} from './helpers/report-add.mjs';
+import {fillRecordText} from './helpers/record-doc.mjs';
 // 회의 목록의 회의자료 표시: 폰은 줄의 "회의자료 있음", PC 3단(MEET-결과3단)은 가운데 줄에 표시가 없고 오른쪽 결과의 회의자료 줄 수로 본다.
 async function expectMeetingDocs(page,width,count){
   await showReportsOf(page); // BIZ-주간표이번주: 가짜 보고가 지난 주뿐이면 [전체 기간]으로
@@ -192,7 +193,7 @@ for(const width of [390,1280]){
     await page.locator('#meetingNameSelect').selectOption('__other__');
     await page.locator('#meetingTitle').fill('새 회의');
     await fillDateTime(page,'#meetingAt','2026-10-10T10:00');
-    await page.locator('#meetingTranscript').fill('회의 원문');
+    await fillRecordText(page.locator('#meetingTranscript'),'회의 원문');
     await page.locator('#meetingFiles').setInputFiles([file('keep.pdf'),file('remove.pdf')]);
     expect(await selectionDraft(page)).toBe(true);
     const remove=page.getByRole('button',{name:'remove.pdf 선택 취소',exact:true});
@@ -243,7 +244,7 @@ for(const width of [390,1280]){
     expect(state.uploads[0].raw).toContain('name="meeting_id"');expect(state.uploads[0].raw).toContain('edit-added.pdf');
     await expect(modal.locator('#mrdEditor')).toBeVisible();
     await expect(attach.locator('#mrdMaterials .mrd-file-row')).toHaveCount(3);
-    await modal.locator('#mrdEditNotes').fill('첨부 뒤 고친 특이사항');
+    await fillRecordText(modal.locator('#mrdEditNotes'),'첨부 뒤 고친 특이사항');
     await modal.locator('#mrdSaveEdit').click();
     await expect.poll(()=>state.meetingPatches.length).toBe(1);
     await expect(modal.locator('#mrdEditor')).toBeHidden();await expect(modal.locator('#mrdView')).toBeVisible();
@@ -319,7 +320,7 @@ async function openUploadScreen(page,screen){
     await page.locator('#meetingNameSelect').selectOption('__other__');
     await page.locator('#meetingTitle').fill('사본 업로드 회의');
     await fillDateTime(page,'#meetingAt','2026-10-10T10:00');
-    await page.locator('#meetingTranscript').fill('원문');
+    await fillRecordText(page.locator('#meetingTranscript'),'원문');
     return {input:'#meetingFiles',save:'#saveMeetingBtn',rows:'#meetingSelectedFiles > div',status:'#toast'};
   }
   await openMeetingResult(page,'meeting-1');

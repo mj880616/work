@@ -7,6 +7,7 @@
 import {test,expect} from '@playwright/test';
 import {openHome} from './helpers/home-entry.mjs';
 
+import {fillRecordText} from './helpers/record-doc.mjs';
 // 다른 앱으로 갔다(hidden) 돌아온다(visible). 브라우저가 실제로 보내는 차례대로.
 async function leaveAndReturn(page){
   const step=state=>page.evaluate(state=>{
@@ -22,7 +23,7 @@ async function leaveAndReturn(page){
 
 // [+ 추가] 목록 종류 → 열리는 창, 글 칸.
 const WINDOWS=[
-  {kind:'report',name:'사업 보고',box:'#meetingModal',field:'#meetingTranscript'},
+  {kind:'report',name:'사업 보고',box:'#meetingModal',field:'#meetingTranscriptDoc .ProseMirror'}, // V90-BR1: 결과 원문 = 노트 편집기
   {kind:'update',name:'잊지 말기(업데이트)',box:'#edWindow',field:'#edWindow .ed-window-body .ProseMirror'},
   {kind:'note',name:'노트',box:'#edWindow',field:'#edwNoteTitle'},
   {kind:'task',name:'할 일',box:'#eventModal',field:'#eventTitle'},
@@ -70,7 +71,7 @@ test('A1 폰 390 사업 보고: 창 안에서 내려 본 자리도 그대로',as
   await page.locator('#toplineAddMenu [data-topline-add="report"]').evaluate(b=>b.click());
   const sheet=page.locator('#reportKindSheet');await expect(sheet).toBeVisible();await sheet.locator('[data-sheet-value="meeting"]').click();
   const modal=page.locator('#meetingModal');await expect(modal).toBeVisible();
-  await page.locator('#meetingTranscript').fill('합성 결과 원문');
+  await fillRecordText(page.locator('#meetingTranscript'),'합성 결과 원문');
   // 창 안에서 스크롤되는 칸(창 자신 또는 카드)을 끝까지 내린다.
   const place=()=>page.evaluate(()=>{const m=document.querySelector('#meetingModal');const els=[m,...m.querySelectorAll('*')].filter(el=>el.scrollHeight>el.clientHeight+20&&['auto','scroll'].includes(getComputedStyle(el).overflowY));return els.map(el=>el.scrollTop)});
   await page.evaluate(()=>{const m=document.querySelector('#meetingModal');for(const el of [m,...m.querySelectorAll('*')])if(el.scrollHeight>el.clientHeight+20&&['auto','scroll'].includes(getComputedStyle(el).overflowY))el.scrollTop=el.scrollHeight});
