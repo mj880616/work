@@ -1,0 +1,66 @@
+[
+ {
+  "step": "블록 모드 켬",
+  "how": "toggled"
+ },
+ {
+  "step": "탭한 첫 줄",
+  "grip": "shown",
+  "gripTop": 170,
+  "blockTop": 169,
+  "dTop": 1,
+  "dCenter": 0.3,
+  "cursorBlock": 0,
+  "gripBlock": "0"
+ },
+ {
+  "step": "Enter 뒤 글",
+  "grip": "shown",
+  "gripTop": 204,
+  "blockTop": 202.8,
+  "dTop": 1.3,
+  "dCenter": 0.5,
+  "cursorBlock": 1,
+  "gripBlock": "1"
+ },
+ {
+  "step": "Enter 2번째",
+  "grip": "shown",
+  "gripTop": 237,
+  "blockTop": 236.5,
+  "dTop": 0.5,
+  "dCenter": -0.3,
+  "cursorBlock": 2,
+  "gripBlock": "2"
+ },
+ {
+  "step": "↓",
+  "grip": "shown",
+  "gripTop": 271,
+  "blockTop": 270.3,
+  "dTop": 0.8,
+  "dCenter": 0,
+  "cursorBlock": 3,
+  "gripBlock": "3"
+ },
+ {
+  "step": "↑↑",
+  "grip": "shown",
+  "gripTop": 204,
+  "blockTop": 202.8,
+  "dTop": 1.3,
+  "dCenter": 0.5,
+  "cursorBlock": 1,
+  "gripBlock": "1"
+ },
+ {
+  "step": "넷째 줄 손가락 탭",
+  "grip": "shown",
+  "gripTop": 271,
+  "blockTop": 270.3,
+  "dTop": 0.8,
+  "dCenter": 0,
+  "cursorBlock": 3,
+  "gripBlock": "3"
+ }
+]

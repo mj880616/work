@@ -1,0 +1,193 @@
+[
+ {
+  "step": "블록 모드 켬",
+  "how": "toggled"
+ },
+ {
+  "step": "0 마우스를 첫 줄에 둠(커서도 첫 줄)",
+  "grip": "shown",
+  "gripTop": 170,
+  "blockTop": 169,
+  "dTop": 1,
+  "dCenter": 0.3,
+  "cursorBlock": 0,
+  "gripBlock": "0"
+ },
+ {
+  "step": "글 입력 뒤",
+  "grip": "shown",
+  "gripTop": 170,
+  "blockTop": 169,
+  "dTop": 1,
+  "dCenter": 0.3,
+  "cursorBlock": 0,
+  "gripBlock": "0"
+ },
+ {
+  "step": "Enter 1번째 직후(새 줄)",
+  "grip": "shown",
+  "gripTop": 170,
+  "blockTop": 202.8,
+  "dTop": -32.8,
+  "dCenter": -33.5,
+  "cursorBlock": 1,
+  "gripBlock": "0"
+ },
+ {
+  "step": "Enter 1 뒤 글 입력",
+  "grip": "shown",
+  "gripTop": 170,
+  "blockTop": 202.8,
+  "dTop": -32.8,
+  "dCenter": -33.5,
+  "cursorBlock": 1,
+  "gripBlock": "0"
+ },
+ {
+  "step": "Enter 2번째 직후(새 줄)",
+  "grip": "shown",
+  "gripTop": 170,
+  "blockTop": 236.5,
+  "dTop": -66.5,
+  "dCenter": -67.3,
+  "cursorBlock": 2,
+  "gripBlock": "0"
+ },
+ {
+  "step": "Enter 2 뒤 글 입력",
+  "grip": "shown",
+  "gripTop": 170,
+  "blockTop": 236.5,
+  "dTop": -66.5,
+  "dCenter": -67.3,
+  "cursorBlock": 2,
+  "gripBlock": "0"
+ },
+ {
+  "step": "Enter 3번째 직후(새 줄)",
+  "grip": "shown",
+  "gripTop": 170,
+  "blockTop": 270.3,
+  "dTop": -100.3,
+  "dCenter": -101,
+  "cursorBlock": 3,
+  "gripBlock": "0"
+ },
+ {
+  "step": "Enter 3 뒤 글 입력",
+  "grip": "shown",
+  "gripTop": 170,
+  "blockTop": 270.3,
+  "dTop": -100.3,
+  "dCenter": -101,
+  "cursorBlock": 3,
+  "gripBlock": "0"
+ },
+ {
+  "step": "Backspace로 줄 합침(Home 뒤)",
+  "grip": "shown",
+  "gripTop": 170,
+  "blockTop": 236.5,
+  "dTop": -66.5,
+  "dCenter": -67.3,
+  "cursorBlock": 2,
+  "gripBlock": "0"
+ },
+ {
+  "step": "↑ 1번",
+  "grip": "shown",
+  "gripTop": 170,
+  "blockTop": 202.8,
+  "dTop": -32.8,
+  "dCenter": -33.5,
+  "cursorBlock": 1,
+  "gripBlock": "0"
+ },
+ {
+  "step": "↑ 2번",
+  "grip": "shown",
+  "gripTop": 170,
+  "blockTop": 169,
+  "dTop": 1,
+  "dCenter": 0.3,
+  "cursorBlock": 0,
+  "gripBlock": "0"
+ },
+ {
+  "step": "↓ 1번",
+  "grip": "shown",
+  "gripTop": 170,
+  "blockTop": 202.8,
+  "dTop": -32.8,
+  "dCenter": -33.5,
+  "cursorBlock": 1,
+  "gripBlock": "0"
+ },
+ {
+  "step": "↓ 3번 누적",
+  "grip": "shown",
+  "gripTop": 170,
+  "blockTop": 270.3,
+  "dTop": -100.3,
+  "dCenter": -101,
+  "cursorBlock": 3,
+  "gripBlock": "0"
+ },
+ {
+  "step": "'/' 목록 열림",
+  "slashShown": true
+ },
+ {
+  "step": "'/' 목록으로 제목 바꾼 뒤",
+  "grip": "shown",
+  "gripTop": 170,
+  "blockTop": 355.9,
+  "dTop": -185.9,
+  "dCenter": -190.1,
+  "cursorBlock": 5,
+  "gripBlock": "0"
+ },
+ {
+  "step": "블록 3개 붙여넣은 뒤",
+  "grip": "shown",
+  "gripTop": 170,
+  "blockTop": 534.1,
+  "dTop": -364.1,
+  "dCenter": -364.8,
+  "cursorBlock": 10,
+  "gripBlock": "0"
+ },
+ {
+  "step": "목록 둘째 항목에서 글",
+  "grip": "shown",
+  "gripTop": 170,
+  "blockTop": 567.8,
+  "dTop": -397.8,
+  "dCenter": -398.6,
+  "cursorBlock": 11,
+  "gripBlock": "0"
+ },
+ {
+  "step": "Tab 들여쓰기 뒤",
+  "grip": "shown",
+  "gripTop": 170,
+  "blockTop": 567.8,
+  "dTop": -397.8,
+  "dCenter": -398.6,
+  "cursorBlock": 11,
+  "gripBlock": "0"
+ },
+ {
+  "step": "마우스를 1번째 줄로 옮김",
+  "grip": "shown",
+  "gripBlockAttr": "1",
+  "hoveredBlockTop": 202.8,
+  "gripTop": 204,
+  "dTopToHovered": 1.3
+ },
+ {
+  "step": "마우스 가만히 0.6초 뒤",
+  "gripTop": 204,
+  "stayed": true
+ }
+]

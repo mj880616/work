@@ -1,0 +1,29 @@
+[
+ {
+  "step": "블록 모드 켬",
+  "how": "toggled"
+ },
+ {
+  "step": "끌어 옮기기",
+  "before": [
+   "첫째 줄",
+   "둘째 줄",
+   "셋째 줄"
+  ],
+  "after": [
+   "둘째 줄",
+   "셋째 줄",
+   "첫째 줄"
+  ],
+  "moved": true
+ },
+ {
+  "step": "손잡이 눌러 블록 메뉴",
+  "menuVisible": true,
+  "forBlock": "1"
+ },
+ {
+  "step": "블록 편집 끔 뒤 Enter·글 입력",
+  "gripVisible": false
+ }
+]

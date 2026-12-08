@@ -1,0 +1,325 @@
+// V90-VF1 검증(코드 수정 없음): PR #3758 블록 손잡이가 커서 블록을 따라오는지 실제 앱에서 잰다.
+// TAG(head|main)와 WT(작업 폴더)·OUT(결과 폴더) 환경변수로 같은 시나리오를 두 쪽에 돌려 전후를 비교한다. 합성 글만 쓴다.
+import {test, expect} from '@playwright/test';
+import fs from 'node:fs';
+import path from 'node:path';
+
+const TAG = process.env.TAG, WT = process.env.WT, OUT = process.env.OUT;
+fs.mkdirSync(OUT, {recursive: true});
+const imp = p => import(path.join(WT, 'tests/app-e2e/helpers', p));
+const {openHome} = await imp('home-entry.mjs');
+const {chooseBasketKind} = await imp('basket-kind.mjs');
+const {noteMenuAction} = await imp('note-menu.mjs');
+const {noteField} = await imp('note-editor.mjs');
+const {clickView} = await imp('shell-navigation.mjs');
+
+const SB = 'https://xmlkxfjeagycwttklxjw.supabase.co';
+const NOTE = {id: 'n-real', workspace_id: 'w', kind: 'note', title: '합성 노트', raw_text: '첫째 줄\n\n둘째 줄\n\n셋째 줄', occurred_at: '2026-10-05T01:00:00Z', created_at: '2026-10-05T01:00:00Z', updated_at: '2026-10-16T01:00:00Z', archived_at: null, ai_export_allowed: true, attachments: [], metadata: {}};
+const log = {};
+const save = name => fs.writeFileSync(path.join(OUT, `results-${TAG}-${name}.json`), JSON.stringify(log[name], null, 1));
+const rec = (name, step, v) => { (log[name] ||= []).push({step, ...v}); save(name); };
+
+// 손잡이 top과 커서 블록 첫 줄 top·가운데의 어긋남(px).
+const measure = (page, scope) => page.evaluate(scope => {
+  const root = document.querySelector(scope + ' .ProseMirror'), g = document.querySelector(scope + ' .ed-grip');
+  if (!root) return {err: 'no editor'};
+  if (!g || g.hidden) return {grip: 'none'};
+  let n = window.getSelection().anchorNode;
+  if (n && n.nodeType === 3) n = n.parentElement;
+  while (n && n.parentElement !== root) n = n.parentElement;
+  if (!n) return {grip: 'shown', err: 'no cursor block'};
+  const r = n.getBoundingClientRect(), gr = g.getBoundingClientRect(), lineH = parseFloat(getComputedStyle(n).lineHeight) || 22;
+  const idx = [...root.children].indexOf(n);
+  return {grip: 'shown', gripTop: +gr.top.toFixed(1), blockTop: +r.top.toFixed(1), dTop: +(gr.top - r.top).toFixed(1), dCenter: +((gr.top + gr.height / 2) - (r.top + Math.min(lineH, r.height) / 2)).toFixed(1), cursorBlock: idx, gripBlock: g.getAttribute('data-ed-block')};
+}, scope);
+const settle = page => page.waitForTimeout(350);
+async function check(page, name, step, scope) { await settle(page); const m = await measure(page, scope); rec(name, step, m); return m; }
+const shot = async (page, name, scope) => {
+  const el = page.locator(scope).first();
+  await el.screenshot({path: path.join(OUT, `${TAG}-${name}.png`)});
+};
+
+async function blocksOn(page, scope) {
+  const bar = page.locator(`${scope} .ed-bar`).first();
+  await expect.poll(() => bar.locator('.ed-tools > button:visible').count()).toBeGreaterThan(5);
+  if (await page.locator(`${scope} .ed-grip`).count() && await page.locator(`${scope} .ed-grip`).first().isVisible().catch(() => false)) return 'already';
+  const onRow = bar.locator('.ed-tools > button[aria-label="블록 모드"]:visible');
+  if (await onRow.count()) await onRow.click();
+  else { await bar.locator('button[aria-label="더 보기"]').click(); await bar.locator('.ed-pop button[aria-label="블록 모드"]:visible').click(); }
+  return 'toggled';
+}
+const paras = (page, scope) => page.locator(`${scope} .ProseMirror > *`);
+async function hoverBlock(page, scope, n) {
+  const b = await paras(page, scope).nth(n).boundingBox();
+  await page.mouse.move(b.x + Math.min(40, b.width / 2), b.y + Math.min(b.height / 2, 14), {steps: 4});
+}
+async function clickEnd(page, scope, n) { await paras(page, scope).nth(n).click(); await page.keyboard.press('End'); }
+
+async function openNoteBig(page, width) {
+  await page.setViewportSize({width, height: 900});
+  await openHome(page);
+  await page.route(u => u.origin === SB && u.pathname === '/rest/v1/app_notes', r => {
+    const q = new URL(r.request().url()).searchParams;
+    if (r.request().method() !== 'GET') return r.fulfill({status: 500, json: {}});
+    if (q.get('metadata')) return r.fulfill({json: []});
+    const hit = (!q.get('kind') || q.get('kind') === 'eq.note') && (!q.get('id') || q.get('id') === 'eq.' + NOTE.id);
+    return r.fulfill({json: hit ? [NOTE] : []});
+  });
+  await page.route(SB + '/rest/v1/app_record_links?**', r => r.fulfill({json: []}));
+  await page.evaluate(() => window.KPTURouter.go('basket'));
+  await chooseBasketKind(page, 'note');
+  const row = page.locator('[data-note-host] [data-note-row]').filter({hasText: '합성 노트'});
+  if (width < 761) await row.tap(); else await row.click();
+  await noteMenuAction(page, 'data-note-edit', {width});
+  await expect(noteField(page)).toBeVisible();
+  const big = page.locator('[data-note-detail] [data-note-big-write]');
+  if (width < 761) await big.tap(); else await big.click();
+  await expect(page.locator('#edWindow .ProseMirror')).toBeVisible();
+  return '#edWindow';
+}
+async function openNewNoteBig(page, width) {
+  await page.setViewportSize({width, height: 900});
+  await openHome(page);
+  await page.route(u => u.origin === SB && u.pathname === '/rest/v1/app_notes', r => r.request().method() === 'GET' ? r.fulfill({json: []}) : r.fulfill({status: 500, json: {}}));
+  await page.route(SB + '/rest/v1/app_record_links?**', r => r.fulfill({json: []}));
+  await page.evaluate(() => window.KPTURouter.go('basket'));
+  await chooseBasketKind(page, 'note');
+  await page.locator('[data-note-list] [data-quick-big]').click();
+  await expect(page.locator('#edWindow .ProseMirror')).toBeVisible();
+  const pm = page.locator('#edWindow .ProseMirror');
+  await pm.click();
+  await page.keyboard.type('첫째 줄'); await page.keyboard.press('Enter'); await page.keyboard.type('둘째 줄'); await page.keyboard.press('Enter'); await page.keyboard.type('셋째 줄');
+  return '#edWindow';
+}
+async function openOrgBig(page, width) {
+  await page.setViewportSize({width, height: 900});
+  await openHome(page);
+  await clickView(page, 'team');
+  await page.locator('[data-so-org="o"]').first().click();
+  await expect(page.locator('#wdModal')).toBeVisible();
+  await page.locator('#wdInboxText').fill('조직 첫 줄\n\n조직 둘째 줄\n\n조직 셋째 줄');
+  await page.locator('#wdInboxBig').click();
+  await expect(page.locator('#edWindow .ProseMirror')).toBeVisible();
+  return '#edWindow';
+}
+
+// 한 줄 위에 마우스를 둔 채 글 치고 Enter 3번 등 — 전체 순서.
+async function pcSequence(page, scope, name) {
+  rec(name, '블록 모드 켬', {how: await blocksOn(page, scope)});
+  await clickEnd(page, scope, 0);
+  await hoverBlock(page, scope, 0);
+  await check(page, name, '0 마우스를 첫 줄에 둠(커서도 첫 줄)', scope);
+  await shot(page, `${name}-1-before-typing`, scope);
+  await page.keyboard.type('추가 글');
+  await check(page, name, '글 입력 뒤', scope);
+  for (let i = 1; i <= 3; i++) {
+    await page.keyboard.press('Enter');
+    await check(page, name, `Enter ${i}번째 직후(새 줄)`, scope);
+    await page.keyboard.type('새 줄' + i);
+    await check(page, name, `Enter ${i} 뒤 글 입력`, scope);
+    if (i === 3) await shot(page, `${name}-2-enter3`, scope);
+  }
+  // Backspace로 줄 합치기: 새 줄을 비우고 줄 앞에서 Backspace
+  await page.keyboard.press('Home');
+  await page.keyboard.press('Backspace');
+  await check(page, name, 'Backspace로 줄 합침(Home 뒤)', scope);
+  await shot(page, `${name}-3-merge`, scope);
+  // ↑↓
+  await page.keyboard.press('ArrowUp'); await check(page, name, '↑ 1번', scope);
+  await page.keyboard.press('ArrowUp'); await check(page, name, '↑ 2번', scope);
+  await page.keyboard.press('ArrowDown'); await check(page, name, '↓ 1번', scope);
+  await page.keyboard.press('ArrowDown'); await page.keyboard.press('ArrowDown'); await check(page, name, '↓ 3번 누적', scope);
+  await shot(page, `${name}-4-arrows`, scope);
+  // '/' 목록으로 제목 바꾸기
+  await page.keyboard.press('Control+End'); await page.keyboard.press('Enter');
+  await page.keyboard.type('/');
+  const slash = page.locator('.ed-slash[aria-label="넣을 블록"]:visible').first();
+  const slashShown = await slash.isVisible().catch(() => false);
+  rec(name, "'/' 목록 열림", {slashShown});
+  if (slashShown) { await page.keyboard.type('제목'); await page.keyboard.press('Enter'); await page.keyboard.type('합성 제목'); }
+  await check(page, name, "'/' 목록으로 제목 바꾼 뒤", scope);
+  await shot(page, `${name}-6-slash-heading`, scope);
+  // 붙여넣기
+  await page.keyboard.press('Enter');
+  await page.evaluate(sc => {
+    const el = document.querySelector(sc + ' .ProseMirror');
+    const dt = new DataTransfer(); dt.setData('text/plain', '붙임 하나\n\n붙임 둘\n\n붙임 셋');
+    el.dispatchEvent(new ClipboardEvent('paste', {clipboardData: dt, bubbles: true, cancelable: true}));
+  }, scope);
+  await check(page, name, '블록 3개 붙여넣은 뒤', scope);
+  await shot(page, `${name}-7-paste`, scope);
+  // 목록 만들고 Tab 들여쓰기
+  await page.keyboard.press('Control+End'); await page.keyboard.press('Enter');
+  await page.keyboard.type('- 가'); await page.keyboard.press('Enter'); await page.keyboard.type('나');
+  await check(page, name, '목록 둘째 항목에서 글', scope);
+  await page.keyboard.press('Tab'); await check(page, name, 'Tab 들여쓰기 뒤', scope);
+  await shot(page, `${name}-5-tab`, scope);
+  // 마우스를 다른 줄로 옮기면 그 줄로
+  const hoverTo = 1;
+  await hoverBlock(page, scope, hoverTo);
+  await settle(page);
+  const g = await measure(page, scope);
+  const hb = await paras(page, scope).nth(hoverTo).boundingBox();
+  const gb = await page.locator(`${scope} .ed-grip`).first().boundingBox();
+  rec(name, `마우스를 ${hoverTo}번째 줄로 옮김`, {grip: g.grip, gripBlockAttr: g.gripBlock, hoveredBlockTop: +hb.y.toFixed(1), gripTop: +gb.y.toFixed(1), dTopToHovered: +(gb.y - hb.y).toFixed(1)});
+  await shot(page, `${name}-8-mouse-moved`, scope);
+  // 마우스 가만히 두면 그대로
+  await page.waitForTimeout(600);
+  const gb2 = await page.locator(`${scope} .ed-grip`).first().boundingBox();
+  rec(name, '마우스 가만히 0.6초 뒤', {gripTop: +gb2.y.toFixed(1), stayed: Math.abs(gb2.y - gb.y) < 1});
+}
+
+test.describe('PC 1280', () => {
+  test.use({viewport: {width: 1280, height: 900}, deviceScaleFactor: 2});
+  test('A 노트 큰 창 순서', async ({page}) => {
+    test.setTimeout(150000);
+    const scope = await openNoteBig(page, 1280);
+    await pcSequence(page, scope, 'A-note-big');
+  });
+
+  test('B 노트 큰 창: 끌어 옮기기·손잡이 눌러 메뉴·블록 편집 끔', async ({page}) => {
+    test.setTimeout(120000);
+    const name = 'B-note-big-drag-menu', scope = await openNoteBig(page, 1280);
+    rec(name, '블록 모드 켬', {how: await blocksOn(page, scope)});
+    await clickEnd(page, scope, 0);
+    const texts = () => page.locator(`${scope} .ProseMirror > *`).allInnerTexts();
+    // 끌어 옮기기: 첫 줄 손잡이를 맨 아래로
+    await hoverBlock(page, scope, 0);
+    await settle(page);
+    const grip = page.locator(`${scope} .ed-grip`).first();
+    await expect(grip).toBeVisible();
+    const gb = await grip.boundingBox();
+    const before = await texts();
+    const last = await paras(page, scope).last().boundingBox();
+    await page.mouse.move(gb.x + gb.width / 2, gb.y + gb.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(gb.x + gb.width / 2 + 30, gb.y + 40, {steps: 6});
+    await page.mouse.move(last.x + 60, last.y + last.height + 4, {steps: 12});
+    await shot(page, `${name}-1-dragging`, scope);
+    await page.mouse.up();
+    await settle(page);
+    const after = await texts();
+    rec(name, '끌어 옮기기', {before, after, moved: JSON.stringify(before) !== JSON.stringify(after)});
+    await shot(page, `${name}-2-dropped`, scope);
+    // 손잡이 눌러 메뉴
+    await hoverBlock(page, scope, 1);
+    await settle(page);
+    const g2 = await grip.boundingBox();
+    await page.mouse.click(g2.x + g2.width / 2, g2.y + g2.height / 2);
+    const menu = page.getByRole('menu', {name: '블록 메뉴'});
+    const open = await menu.isVisible().catch(() => false);
+    rec(name, '손잡이 눌러 블록 메뉴', {menuVisible: open, forBlock: open ? await menu.getAttribute('data-ed-for') : null});
+    await shot(page, `${name}-3-menu`, scope);
+    await page.keyboard.press('Escape');
+    // 블록 편집 끔
+    const bar = page.locator(`${scope} .ed-bar`).first();
+    const onRow = bar.locator('.ed-tools > button[aria-label="블록 모드"]:visible');
+    if (await onRow.count()) await onRow.click();
+    else { await bar.locator('button[aria-label="더 보기"]').click(); await bar.locator('.ed-pop button[aria-label="블록 모드"]:visible').click(); }
+    await settle(page);
+    await page.keyboard.press('Enter');
+    await hoverBlock(page, scope, 0);
+    await page.keyboard.type('끔 상태');
+    await settle(page);
+    const visible = await grip.isVisible().catch(() => false);
+    rec(name, '블록 편집 끔 뒤 Enter·글 입력', {gripVisible: visible});
+    await shot(page, `${name}-4-blocks-off`, scope);
+  });
+
+
+  test('F 노트 큰 창: 한 줄 위에 마우스를 둔 채 \'/\' 목록으로 제목 바꾸기', async ({page}) => {
+    test.setTimeout(100000);
+    const name = 'F-note-big-slash', scope = await openNoteBig(page, 1280);
+    rec(name, '블록 모드 켬', {how: await blocksOn(page, scope)});
+    await clickEnd(page, scope, 2);
+    await hoverBlock(page, scope, 0);
+    await page.keyboard.press('Enter');
+    await check(page, name, 'Enter 직후(새 빈 줄, 마우스는 첫 줄 위)', scope);
+    await page.keyboard.type('/');
+    await page.waitForTimeout(500);
+    const slash = page.locator('.ed-slash[aria-label="넣을 블록"]:visible').first();
+    rec(name, "'/' 목록", {shown: await slash.isVisible().catch(() => false), count: await page.locator('.ed-slash').count()});
+    await shot(page, `${name}-1-slash-open`, scope);
+    if (await slash.isVisible().catch(() => false)) { await page.keyboard.type('제목'); await page.keyboard.press('Enter'); await page.keyboard.type('합성 제목'); }
+    await check(page, name, "제목으로 바꾸고 글 입력 뒤", scope);
+    rec(name, '제목 블록 확인', {headings: await page.locator(`${scope} .ProseMirror h1, ${scope} .ProseMirror h2, ${scope} .ProseMirror h3`).count()});
+    await shot(page, `${name}-2-heading`, scope);
+  });
+
+  test('C 새 노트 ⤢ 큰 창(같은 편집기·블록 모드 있음) 순서', async ({page}) => {
+    test.setTimeout(150000);
+    const scope = await openNewNoteBig(page, 1280);
+    await pcSequence(page, scope, 'C-newnote-big');
+  });
+
+  test('C2 조직 상세 큰 창(조직 보고 쓰기): 블록 모드 없음 그대로 — 손잡이 없음', async ({page}) => {
+    test.setTimeout(100000);
+    const name = 'C2-org-big', scope = await openOrgBig(page, 1280);
+    const bar = page.locator(`${scope} .ed-bar`).first();
+    rec(name, '도구 줄 [블록 모드] 단추 수', {count: await page.locator(`${scope} [aria-label="블록 모드"]`).count()});
+    await clickEnd(page, scope, 0);
+    await hoverBlock(page, scope, 0);
+    await page.keyboard.type('추가'); await page.keyboard.press('Enter'); await page.keyboard.type('새 줄');
+    await hoverBlock(page, scope, 1);
+    await settle(page);
+    rec(name, '마우스를 올리고 Enter·글 뒤 손잡이', {gripCount: await page.locator(`${scope} .ed-grip`).count(), blocksOnClass: await page.locator(`${scope} .ed-blocks-on`).count()});
+    await shot(page, `${name}-1`, scope);
+  });
+});
+
+// 실제 손가락(CDP 터치): 탭 = touchStart+touchEnd, 꾹 누르기 = 사이에 쉬기.
+async function cdpTouch(page) {
+  const cdp = await page.context().newCDPSession(page);
+  const send = (type, x, y) => cdp.send('Input.dispatchTouchEvent', {type, touchPoints: type === 'touchEnd' ? [] : [{x, y, id: 1}]});
+  return {
+    tap: async (x, y) => { await send('touchStart', x, y); await page.waitForTimeout(60); await send('touchEnd', x, y); },
+    hold: async (x, y, ms) => { await send('touchStart', x, y); await page.waitForTimeout(ms); await send('touchEnd', x, y); },
+  };
+}
+
+test.describe('폰 412 · 실제 손가락', () => {
+  test.use({viewport: {width: 412, height: 900}, hasTouch: true, isMobile: true, deviceScaleFactor: 2});
+  test('D 노트 큰 창: 손잡이 없음 · 꾹 누르기(P6)', async ({page}) => {
+    test.setTimeout(120000);
+    const name = 'D-phone412', scope = await openNoteBig(page, 412), t = await cdpTouch(page);
+    const b = await paras(page, scope).nth(0).boundingBox();
+    await t.tap(b.x + 30, b.y + b.height / 2);
+    await page.keyboard.press('End');
+    await page.keyboard.press('Enter');
+    await page.keyboard.type('폰 새 줄');
+    await settle(page);
+    rec(name, 'Enter·글 뒤 손잡이', {gripCount: await page.locator(`${scope} .ed-grip`).count(), editorLeftPad: await page.locator(`${scope} .ProseMirror`).evaluate(el => getComputedStyle(el).paddingLeft)});
+    await shot(page, `${name}-1-no-grip`, scope);
+    // 글자 없는 자리(줄 끝 오른쪽)를 0.65초 꾹
+    const b2 = await paras(page, scope).nth(1).boundingBox();
+    await t.hold(b2.x + b2.width - 14, b2.y + b2.height / 2, 700);
+    await settle(page);
+    const menu = page.getByRole('menu', {name: '블록 메뉴'});
+    const open = await menu.isVisible().catch(() => false);
+    rec(name, '둘째 줄 오른쪽 여백 꾹 누르기', {menuVisible: open, forBlock: open ? await menu.getAttribute('data-ed-for') : null});
+    await page.screenshot({path: path.join(OUT, `${TAG}-${name}-2-hold-menu.png`)});
+  });
+});
+
+test.describe('폴드 펼침 884 · 실제 손가락', () => {
+  test.use({viewport: {width: 884, height: 900}, hasTouch: true, isMobile: true, deviceScaleFactor: 2});
+  test('E 노트 큰 창: 손가락으로 탭 → Enter·글·↑↓에 손잡이가 커서 블록', async ({page}) => {
+    test.setTimeout(120000);
+    const name = 'E-fold884', scope = await openNoteBig(page, 884), t = await cdpTouch(page);
+    rec(name, '블록 모드 켬', {how: await blocksOn(page, scope)});
+    const b = await paras(page, scope).nth(0).boundingBox();
+    await t.tap(b.x + 30, b.y + b.height / 2);
+    await page.keyboard.press('End');
+    await check(page, name, '탭한 첫 줄', scope);
+    await page.keyboard.press('Enter'); await page.keyboard.type('새1'); await check(page, name, 'Enter 뒤 글', scope);
+    await page.keyboard.press('Enter'); await page.keyboard.type('새2'); await check(page, name, 'Enter 2번째', scope);
+    await shot(page, `${name}-1-enter2`, scope);
+    await page.keyboard.press('ArrowDown'); await check(page, name, '↓', scope);
+    await page.keyboard.press('ArrowUp'); await page.keyboard.press('ArrowUp'); await check(page, name, '↑↑', scope);
+    // 다른 줄을 손가락으로 탭 → 커서 블록으로
+    const b3 = await paras(page, scope).nth(3).boundingBox();
+    await t.tap(b3.x + 30, b3.y + b3.height / 2);
+    await check(page, name, '넷째 줄 손가락 탭', scope);
+    await shot(page, `${name}-2-tap-other`, scope);
+  });
+});

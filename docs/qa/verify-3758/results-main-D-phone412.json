@@ -1,0 +1,12 @@
+[
+ {
+  "step": "Enter·글 뒤 손잡이",
+  "gripCount": 0,
+  "editorLeftPad": "18px"
+ },
+ {
+  "step": "둘째 줄 오른쪽 여백 꾹 누르기",
+  "menuVisible": true,
+  "forBlock": "1"
+ }
+]

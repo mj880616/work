@@ -1,0 +1,35 @@
+[
+ {
+  "step": "블록 모드 켬",
+  "how": "toggled"
+ },
+ {
+  "step": "Enter 직후(새 빈 줄, 마우스는 첫 줄 위)",
+  "grip": "shown",
+  "gripTop": 271,
+  "blockTop": 270.3,
+  "dTop": 0.8,
+  "dCenter": 0,
+  "cursorBlock": 3,
+  "gripBlock": "3"
+ },
+ {
+  "step": "'/' 목록",
+  "shown": true,
+  "count": 4
+ },
+ {
+  "step": "제목으로 바꾸고 글 입력 뒤",
+  "grip": "shown",
+  "gripTop": 293,
+  "blockTop": 288.4,
+  "dTop": 4.6,
+  "dCenter": 0.4,
+  "cursorBlock": 3,
+  "gripBlock": "3"
+ },
+ {
+  "step": "제목 블록 확인",
+  "headings": 1
+ }
+]
