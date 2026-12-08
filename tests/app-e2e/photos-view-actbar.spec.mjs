@@ -133,10 +133,10 @@ for (const [label, width, height] of [['폰 412', 412, 915], ['폴드 884', 884,
       expect(await barNames(page)).toEqual(BAR_NAMES);
       expect(await bar(page).locator('button:visible').count()).toBeLessThanOrEqual(5);
       const b = bar(page);
-      expect(await menuTexts(page, b.locator('[data-diary-share]'))).toEqual(['사진 복사', '하루 기록에 넣기', '받기', '다른 앱으로 공유…']);
+      expect(await menuTexts(page, b.locator('[data-diary-share]'))).toEqual(['사진 복사', '하루 기록으로', '내려받기', '다른 앱으로 공유…']);
       expect(await menuTexts(page, b.locator('[data-strip-act="edit"]'))).toEqual(['사진 수정']); // 정보수정은 폰 앱 0.4.15(meta)부터라 이 흉내(0.4.7)에는 없다 — photos-info-edit.spec.mjs가 본다
       const more = await menuTexts(page, b.locator('[data-strip-act="more"]'));
-      expect(more).toEqual(['정보', '폴더로 옮기기', '앨범에 넣기']);
+      expect(more).toEqual(['정보', '폴더로 옮기기…', '앨범에 넣기']);
       // 한 줄: 줄 바꿈·잘림 없음, 아이콘은 모두 선 아이콘(svg)
       const fit = await b.evaluate(el => ({ wrap: new Set([...el.querySelectorAll('button:not([hidden])')].map(x => Math.round(x.getBoundingClientRect().top))).size, over: el.scrollWidth > el.clientWidth, svg: el.querySelectorAll('button:not([hidden]) .kptu-act-ic svg').length, all: el.querySelectorAll('button:not([hidden])').length }));
       if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}/viewer-${width}.png` });
@@ -167,7 +167,7 @@ for (const [label, width, height] of [['폰 412', 412, 915], ['폴드 884', 884,
       await page.keyboard.press('Escape');
       await expect(page.locator('#photosPickMenu')).toBeHidden();
       // 폴더로 옮기기: 폴더를 고르면 지금 보는 사진 1장(O1)만 그 폴더로
-      await pickItem(page, more, '폴더로 옮기기');
+      await pickItem(page, more, '폴더로 옮기기…');
       // S69-62: [파일] '옮길 곳' 창과 같은 창(사진 위에 뜸) — 줄을 고르고 [여기에 옮기기]로만 옮긴다.
       await expect(folderSheet(page)).toBeVisible();
       await folderSheet(page).locator('.fx-dest-tree [data-fx-dest-pick="F1"]').click();
@@ -193,7 +193,7 @@ for (const [label, width, height] of [['폰 412', 412, 915], ['폴드 884', 884,
       let release; state.gate = new Promise(r => { release = r; });
       try {
         const b = bar(page);
-        await pickItem(page, b.locator('[data-strip-act="more"]'), '폴더로 옮기기');
+        await pickItem(page, b.locator('[data-strip-act="more"]'), '폴더로 옮기기…');
         await folderSheet(page).locator('.fx-dest-tree [data-fx-dest-pick="F1"]').click();
         await sheetGo(page).click();
         await expect.poll(() => state.moves).toEqual([{ ids: ['O1'], to: 'F1' }]);
@@ -217,7 +217,7 @@ for (const [label, width, height] of [['폰 412', 412, 915], ['폴드 884', 884,
       await bar(page).locator('[data-diary-share]').click();
       await expect(page.locator('#shareMenu').getByRole('button', { name: '업데이트로 보내기' })).toHaveCount(0);
       await page.keyboard.press('Escape');
-      await pickItem(page, bar(page).locator('[data-diary-share]'), '하루 기록에 넣기');
+      await pickItem(page, bar(page).locator('[data-diary-share]'), '하루 기록으로');
       // 먼저 묻는 작은 창(찍은 날 하루 기록에 넣을까요?) → [넣기].
       await page.getByRole('button', { name: '넣기', exact: true }).click();
       const note = page.locator('#kptuNotice');

@@ -755,7 +755,7 @@ if(luBackGone(scope))return;
 if(stopped?.type==='project'){try{await luLoadProjects(true);luRenderUploadProject()}catch{}}
 if(filedId){try{await luLoadFolders()}catch(e){console.error('library folders refresh after upload failed',e)}}
 const unknown=failures.some(f=>f.kind==='unknown');
-if(succeeded&&!luDrive().place())void luDrive().refresh(); // S69-20: 첫 자료를 올려 드라이브 폴더가 막 생겼으면 저장 위치를 읽는다(⋯ [드라이브에서 열기] 주소, LIB-경로줄없앰)
+if(succeeded&&!luDrive().place())void luDrive().refresh(); // S69-20: 첫 자료를 올려 드라이브 폴더가 막 생겼으면 저장 위치를 읽는다(⋯ [Drive에서 열기] 주소, LIB-경로줄없앰)
 if(succeeded||unknown){try{await (folder?.receive?luLoadAll():luLoadDocuments());luRenderLibrary()}catch(e){console.error('library list refresh after upload failed',e)}if(filedId)luFolders().revealFolder(filedId)}
 if(succeeded)window.dispatchEvent(new CustomEvent('kptu:documents-changed',{detail:{project_id:lastProjectId,...(org?{organization_id:org.id}:{}),...(meeting?{meeting_id:meeting.id}:{})}}));
 // ORG-기록자료폴더: 담당조직 자료로 올렸고 폴더를 따로 고르지 않았으면(받는 폴더 포함) 모으는 폴더 › 그 조직 폴더로(org-files-folder.js, 첫 사용 때 한 줄로 묻는다).
@@ -1004,7 +1004,7 @@ async function luOpenSummary(id){const d=luDocuments.find(x=>x.id===id);if(!d)re
 // SUMMARY-요약메뉴합치기(2026-12-04 사용자 결정 B): 요약 입구는 메뉴 한 줄. 요약 노트가 있으면 [요약 보기], 없으면 [요약 ›] → 옆 목록 [받기]·[직접 쓰기].
 // 자료 줄 메뉴(⋯·우클릭·폰 꾹 누르기)는 모두 luOpenMenu 한 곳에서 이 줄을 그린다. 옆 목록은 공용 고르기 창(library-move-picker.js, 찾기 칸 없이)이다.
 const LU_SUMMARY_CHOICES=[{id:'ai',label:'받기',name:'받기',enabled:true},{id:'write',label:'직접 쓰기',name:'직접 쓰기',enabled:true}];
-const luSummaryEntryHtml=id=>luSummaryDocs.has(id)?`<button type="button" data-lu-summary="${luEsc(id)}">요약 보기</button>`:`<button type="button" data-lu-sum-open="${luEsc(id)}" aria-haspopup="dialog" aria-expanded="false">요약<span class="lu-menu-key" aria-hidden="true">›</span></button>`;
+const luSummaryEntryHtml=id=>luSummaryDocs.has(id)?`<button type="button" data-lu-summary="${luEsc(id)}">요약 보기</button>`:`<button type="button" data-lu-sum-open="${luEsc(id)}" aria-haspopup="dialog" aria-expanded="false">요약…</button>`;
 let luSumPicker=null,luSumLoading=null;
 function luSumPickerGet(){return luSumPicker?Promise.resolve(luSumPicker):(luSumLoading??=import('./library-move-picker.js').then(m=>(luSumPicker=m.createMovePicker({esc:luEsc,id:'luSummaryPicker',label:'요약',foot:false,folderIcons:false,find:false}))))}
 async function luToggleSummary(button,forceOpen=false){
@@ -1601,7 +1601,7 @@ function luOpenMenu(trigger){
   // LIB-후속1 ②: 선택 모드에서 연 메뉴는 고른 것 모두에 대한 메뉴(누른 줄이 아직 안 골라졌으면 더한다).
   if(luPick.items&&!luSelBusy&&hwp&&!luPick.items.has(id)){luPick.items=new Set([...luPick.items,id]);luSyncPicks()}
   if(luPick.items&&luPick.items.size&&hwp){luMenuPanel.innerHTML=luManyMenuHtml(hwp);luShowMenu(trigger,id);return}
-  luMenuPanel.innerHTML=`${luCanGoFolder(trigger,hwp)?`<button type="button" data-lu-goto-folder="${luEsc(id)}">${GOTO_FOLDER_LABEL}</button>`:''}${hwp?`<button type="button" data-lu-pick-start="${luEsc(id)}">선택</button>`:''}<button type="button" data-lu-rename="${luEsc(id)}" aria-keyshortcuts="F2">이름 바꾸기<span class="lu-menu-key" aria-hidden="true">F2</span></button>${luFoldersReady&&hwp?luFolders().moveMenuHtml(hwp,1):''}${hwp?`<button type="button" data-lu-cat-open="${luEsc(id)}" aria-haspopup="true">분류 바꾸기<span class="lu-menu-key" aria-hidden="true">›</span></button>`:''}${hwp?.file_id&&isHwpName(hwp.file_name)?`<button type="button" data-lu-hwp-edit="${luEsc(id)}">수정</button>`:''}${hwp&&canOpenInDrive(luFileOf(hwp))?`<button type="button" data-lu-drive-open="${luEsc(id)}">Drive에서 열기</button>`:''}${hwp?.file_id?luSummaryEntryHtml(id):''}${[['data-lu-download','내려받기'],...(hwp?[['data-lu-memo',luMemoLabel(id)]]:[])].map(([a,t])=>`<button type="button" ${a}="${luEsc(id)}">${luEsc(t)}</button>`).join('')}<button type="button" data-lu-edit="${luEsc(id)}">정보 수정…</button><hr class="lu-menu-sep" role="separator"><button type="button" class="lu-menu-danger" data-lu-delete="${luEsc(id)}">삭제</button>`;
+  luMenuPanel.innerHTML=`${luCanGoFolder(trigger,hwp)?`<button type="button" data-lu-goto-folder="${luEsc(id)}">${GOTO_FOLDER_LABEL}</button>`:''}${hwp?`<button type="button" data-lu-pick-start="${luEsc(id)}">선택</button>`:''}<button type="button" data-lu-rename="${luEsc(id)}" aria-keyshortcuts="F2">이름 바꾸기<span class="lu-menu-key" aria-hidden="true">F2</span></button>${luFoldersReady&&hwp?luFolders().moveMenuHtml(hwp,1):''}${hwp?`<button type="button" data-lu-cat-open="${luEsc(id)}" aria-haspopup="true">분류 바꾸기…</button>`:''}${hwp?.file_id&&isHwpName(hwp.file_name)?`<button type="button" data-lu-hwp-edit="${luEsc(id)}">수정</button>`:''}${hwp&&canOpenInDrive(luFileOf(hwp))?`<button type="button" data-lu-drive-open="${luEsc(id)}">Drive에서 열기</button>`:''}${hwp?.file_id?luSummaryEntryHtml(id):''}${[['data-lu-download','내려받기'],...(hwp?[['data-lu-memo',luMemoLabel(id)]]:[])].map(([a,t])=>`<button type="button" ${a}="${luEsc(id)}">${luEsc(t)}</button>`).join('')}<button type="button" data-lu-edit="${luEsc(id)}">정보 수정…</button><hr class="lu-menu-sep" role="separator"><button type="button" class="lu-menu-danger" data-lu-delete="${luEsc(id)}">삭제</button>`;
   luShowMenu(trigger,id);
 }
 function luShowMenu(trigger,id){
@@ -1611,7 +1611,7 @@ function luShowMenu(trigger,id){
 // 선택 모드 메뉴: 'n개 골랐음' 한 줄 + 고른 것 모두에 [폴더로 옮기기 ›][분류 바꾸기 ›][선택 풀기] + [n개 삭제]. 항목 이름·차례는 한 자료 메뉴와 같은 부품.
 function luManyMenuHtml(doc){
   const n=luPick.items.size,id=luEsc(doc.id),pk=splitPicks(luPick.items);
-  return `<p class="lu-menu-head">${luEsc(pickCountLabel(pk.folders.length,pk.docs.length))}</p>${luFoldersReady?luFolders().moveMenuHtml(doc,n):''}<button type="button" data-lu-cat-open="${id}" aria-haspopup="true">분류 바꾸기<span class="lu-menu-key" aria-hidden="true">›</span></button><button type="button" data-lu-pick-stop="1">선택 풀기<span class="lu-menu-key" aria-hidden="true">Esc</span></button><hr class="lu-menu-sep" role="separator"><button type="button" class="lu-menu-danger" data-lu-delete-many="1">${pk.folders.length?'선택한 것 삭제':`${n}개 삭제`}</button>`;
+  return `<p class="lu-menu-head">${luEsc(pickCountLabel(pk.folders.length,pk.docs.length))}</p>${luFoldersReady?luFolders().moveMenuHtml(doc,n):''}<button type="button" data-lu-cat-open="${id}" aria-haspopup="true">분류 바꾸기…</button><button type="button" data-lu-pick-stop="1">선택 끝내기<span class="lu-menu-key" aria-hidden="true">Esc</span></button><hr class="lu-menu-sep" role="separator"><button type="button" class="lu-menu-danger" data-lu-delete-many="1">${pk.folders.length?'선택한 것 삭제':`${n}개 삭제`}</button>`;
 }
 function luBindMenu(){
   luMenuPanel=document.createElement('div');luMenuPanel.id='luMorePanel';luMenuPanel.className='lu-more-panel';luMenuPanel.hidden=true;luMenuPanel.setAttribute('role','group');luMenuPanel.setAttribute('aria-label','자료 관리');
@@ -1993,7 +1993,7 @@ let luTopMenu=null;
 // LIB-메뉴정리(S70-74, 명진 11/26 "폴더 업로드 이거뭐야; 왜 또 혼자 튀어"): 메뉴 줄은 글자만 — 클립 같은 그림은 단추에만 붙인다(docs/design/ui-words.md).
 // 폴더를 통째로 고르는 줄은 '폴더째 업로드'(파일은 머리 [+] 자료 등록 창·빈 자리 메뉴 [파일 업로드]).
 const LU_FOLDER_UPLOAD='폴더째 업로드';
-const LU_DRIVE_OPEN='드라이브에서 열기'; // LIB-경로줄없앰(2026-11-29): 지금 자리 드라이브 폴더를 새 창으로(폴더 안이면 위치 줄 끝 [드라이브 ↗]가 있어 메뉴에는 없음)
+const LU_DRIVE_OPEN='Drive에서 열기'; // LIB-경로줄없앰(2026-11-29): 지금 자리 드라이브 폴더를 새 창으로(폴더 안이면 위치 줄 끝 [드라이브 ↗]가 있어 메뉴에는 없음)
 function luMenuRow(attrs,label){return `<button type="button" ${attrs}>${label}</button>`}
 function luTopMenuHtml(){
   const folder=luFoldersReady&&luGroupBy==='folder';

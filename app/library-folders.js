@@ -298,7 +298,7 @@ export function mountLibraryFolders({api,esc,state,reload,status,reveal=()=>{},n
   const itemFolders=()=>new Map(s().items.map(x=>[x.document_id,x.folder_id]));
   // 끌기 중 놓을 곳 목록(폴더 토글이 없는 묶기, 아래 showDropPanel)은 같은 줄 규칙(pickerRows)을 그대로 쓴다.
   const rowsFor=(docs,query='')=>pickerRows({folders:s().folders,docs,itemFolder:itemFolders(),free:!!s().free,recent:recent.get(),query});
-  const moveMenuHtml=(doc,count=1)=>`<button type="button" data-lu-move-open="${esc(doc.id)}" aria-haspopup="dialog">${count>1?`선택한 ${count}개 폴더로 옮기기`:'폴더로 옮기기'}<span class="lu-menu-key" aria-hidden="true">›</span></button>`;
+  const moveMenuHtml=(doc,count=1)=>`<button type="button" data-lu-move-open="${esc(doc.id)}" aria-haspopup="dialog">${count>1?`선택한 ${count}개 폴더로 옮기기`:'폴더로 옮기기'}…</button>`;
   // 옮기고 나면 그 폴더를 '최근 넣은 곳' 맨 앞에 둔다(서버 기억).
   async function putDocs(docs,folderId,opt={}){const ok=await moveDocs(docs,folderId,opt);if(ok&&folderId)recent.push(folderId);return ok}
   // S69-62 폴더 고르기 = [파일] '옮길 곳' 창 하나: 위 '최근 넣은 곳' 칩, 폴더 나무(누르면 펼침·선택), 아래 '자료실 › 가 › 나' + [새 폴더] + [여기에 옮기기].

@@ -274,7 +274,7 @@ function cellMenuItems(cell){
   const empty=!cellHasText(kind,row);
   const area=cell.closest('tr[data-bp-area]')?.dataset.bpArea;
   return [{id:'clear',label:'비우기',off:empty},
-    ...(kind==='progress'&&area&&canLayout()?[{id:'hide',label:'줄 빼기',last:true}]:[])];
+    ...(kind==='progress'&&area&&canLayout()?[{id:'hide',label:'빼기',last:true}]:[])];
 }
 function cellMenuRun(id,cell){
   const kind=cell.dataset.bpCell,row=Number(cell.dataset.bpRow);
@@ -459,7 +459,7 @@ function areaMoreHtml(area,placed){
   const spec={label:`${area.name} 칸 메뉴`,data:{bpAreaMore:area.name},items:[
     {text:'다른 칸 안으로',data:{bpInto:area.name},aria:`${area.name}을(를) 다른 칸 안으로`},
     ...kids.map(k=>({text:`${k.name} 따로 두기`,data:{bpApart:k.name},aria:`${k.name}을(를) ${area.name} 칸에서 따로 두기`})),
-    {text:'이 칸 빼기',data:{bpHide:area.name},danger:true,aria:`${area.name} 칸을 주간 보고에서 빼기`}]};
+    {text:'빼기',data:{bpHide:area.name},danger:true,aria:`${area.name} 칸을 주간 보고에서 빼기`}]};
   return `<span data-bp-more="${esc(JSON.stringify(spec))}"></span>`;
 }
 // [다른 칸 안으로]를 누른 줄: 둘째 칸에 '넣을 칸' 고르기(보이는 다른 사업영역) + [취소].

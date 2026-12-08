@@ -261,9 +261,9 @@ export function mountWeeklyHwpx(host, {getWeek, onCarry, onMemory, onDraft, onFl
     const g = el('span', 'weekly-file-glyph', glyph); g.setAttribute('aria-hidden', 'true');
     b.append(g, el('span', 'weekly-file-act-t', label)); return b;
   };
-  const draftGet = act('⤓', '받기', 'hwpxDraftGet', word('주간 보고 초안 한글 파일 받기'));
+  const draftGet = act('⤓', '내려받기', 'hwpxDraftGet', word('주간 보고 초안 한글 파일 내려받기'));
   const finalPick = putUploadLabel(button('', 'hwpxFinalPick', 'row-act weekly-file-act'), '업로드'); finalPick.setAttribute('aria-label', '수정본 업로드');
-  const finalGet = act('⤓', '받기', 'hwpxFinalGet', '수정본 받기');
+  const finalGet = act('⤓', '내려받기', 'hwpxFinalGet', '수정본 내려받기');
   const finalSwap = act('⇄', '바꾸기', 'hwpxFinalSwap', '수정본 바꾸기');
   const draftSub = el('span', 'weekly-file-sub'); draftSub.dataset.weeklyFileSub = 'draft';
   const finalSub = el('span', 'weekly-file-sub'); finalSub.dataset.weeklyFileSub = 'final';

@@ -149,7 +149,7 @@ export function paintHqSchedule(slot, {model, start, rt = window.KPTURuntime, on
     if (busy || ui.editing || ui.picking) grip.disabled = true;
     // 줄 끝 ⋯ = [빼기]만(고치기는 칸을 눌러서).
     else tools.append(rowMore(doc, {label:`${row.title} 빼기`, data:{journalHqMore:row.id}, items:[
-      {text:'빼기', data:{journalHqDelete:row.id}, aria:`${row.title} 줄 빼기`, danger:true}]}));
+      {text:'빼기', data:{journalHqDelete:row.id}, aria:`줄 빼기: ${row.title}`, danger:true}]}));
     tr.append(gripCell, th, what, tools);
     return tr;
   }

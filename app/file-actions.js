@@ -133,7 +133,7 @@ export async function pressFile(file, {viewPhoto = null, viewHtml = null, api, o
 // 누르기 처리는 file-rename.js 전역 click이 한다(같은 줄 data-fr-row의 이름 칸에서 고치는 칸을 연다) — 단추는 이 한 곳에서 그린다.
 export function menuItemsHtml(file, {attrs = '', cls = '', attr = 'data-file-menu', rename = ''} = {}) {
   const item = (act, label, ok, own = '') => ok ? `<button type="button"${cls ? ` class="${esc(cls)}"` : ''} ${own || `${attr}="${act}"${attrs}`}>${label}</button>` : '';
-  return item('open', 'Drive에서 열기', canOpenInDrive(file)) + item('download', '내려받기', canDownload(file)) + item('rename', '이름 수정', !!rename, String(rename).trim());
+  return item('open', 'Drive에서 열기', canOpenInDrive(file)) + item('download', '내려받기', canDownload(file)) + item('rename', '이름 바꾸기', !!rename, String(rename).trim());
 }
 
 // 링크로 그려지는 파일 줄(할 일 첨부·담당조직 자료·프로젝트 자료)용. 줄 요소에 fileAttrs를 붙이면 아래 전역 클릭 처리가 같은 규칙을 적용한다.
