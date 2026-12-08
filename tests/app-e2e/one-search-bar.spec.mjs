@@ -49,6 +49,7 @@ for(const width of WIDTHS)test.describe(`검색 칸 하나 ${width}`,()=>{
     // ④ 맨 위 줄 [매체 ▾] → 고르기 창 → 매체 하나 → 목록이 그 매체만.
     await media.click();
     const picker=page.locator('#nwMediaPicker');await expect(picker).toBeVisible();
+    await picker.locator('[data-lu-move-pane="r:domestic"]').click();
     await picker.getByRole('button',{name:'가짜노동신문',exact:true}).click();
     await expect(media).toHaveText('매체: 가짜노동신문');
     await expect(picker).toBeHidden();await expect(media).toHaveAttribute('aria-expanded','false');
