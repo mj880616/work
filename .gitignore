@@ -16,3 +16,4 @@ Thumbs.db
 
 # Supabase CLI local state (AGENTS.md section 8)
 supabase/.temp/
+__pycache__/
