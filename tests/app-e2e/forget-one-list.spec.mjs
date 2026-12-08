@@ -100,12 +100,12 @@ const noWide=page=>page.evaluate(()=>document.documentElement.scrollWidth<=inner
 // 버튼 줄이 한 줄인가: 모든 버튼의 세로 범위가 겹친다(가장 아래 버튼의 위가 가장 위 버튼의 아래보다 위). right = 가장 오른쪽 끝.
 const oneLine=gs=>gs.map(g=>{const bs=[...g.children].filter(b=>b.getClientRects().length).map(b=>b.getBoundingClientRect());return {one:Math.max(...bs.map(b=>b.top))<Math.min(...bs.map(b=>b.bottom)),right:Math.max(...bs.map(b=>b.right))};});
 
-for(const width of [390,884,1280])test(`${width}px: 칸 나눔 없이 한 목록(새 것이 위), 같은 줄·같은 버튼(참고함 포함, 조직·사업 없음), 출처 꼬리표`,async({page},info)=>{
+for(const width of [390,884,1280])test(`${width}px: 업무·가족 두 묶음(묶음 안은 새 것이 위), 같은 줄·같은 버튼(참고함 포함, 조직·사업 없음), 출처 꼬리표`,async({page},info)=>{
   await fixture(page,{width});
   await expect(list(page).locator('[data-nbx-row]')).toHaveCount(4);
-  // 새 것이 위: 업데이트(04:00) → 챙길 것(03:00) → 가족(02:30) → 텔레그램(01:00).
-  expect(await list(page).locator('[data-nbx-row]').evaluateAll(ls=>ls.map(l=>l.dataset.nbxRow))).toEqual([`u:${uid(1)}`,`c:${cid(3)}`,`f:${famId}`,`c:${cid(1)}`]);
-  await expect(list(page).locator('.nbx-src')).toHaveText(['AI 제안','가족','텔레그램']);
+  // V89-HM2 FORGET-두묶음: 가족 기능이 있으면 업무 묶음(새 것이 위: 업데이트 04:00 → 챙길 것 03:00 → 텔레그램 01:00) 다음 가족 묶음(02:30).
+  expect(await list(page).locator('[data-nbx-row]').evaluateAll(ls=>ls.map(l=>l.dataset.nbxRow))).toEqual([`u:${uid(1)}`,`c:${cid(3)}`,`c:${cid(1)}`,`f:${famId}`]);
+  await expect(list(page).locator('.nbx-src')).toHaveText(['AI 제안','텔레그램','가족']);
   await expect(line(page,`c:${cid(1)}`).locator('.nbx-meta')).toHaveText('텔레그램가상 지부방 · 10/6›');
   await expect(line(page,`c:${cid(3)}`).locator('.nbx-meta')).toHaveText('AI 제안잊지 말기에서 · 10/6›');
   // FORGET-줄단추정리: 줄마다 같은 버튼 [이미 함][참고함][무시] + ⋯ 하나, 모든 폭에서 늘 보인다. [할 일로]·노트 갈래·[일정으로]는 ⋯ 안(아래 시험).
@@ -397,7 +397,7 @@ for(const width of [344,412,884])test(`폰 ${width}(터치): 줄에는 [이미 �
   await line(page,`u:${uid(1)}`).locator('.nbx-more').tap();
   const umenu=page.locator('#basketRowMenu');
   await expect(umenu).toBeVisible();
-  expect(await menuTexts(umenu)).toEqual(['할 일로','업무 노트에','가족 노트에','—','복사','수정','연결하기','일정으로','노트로','하루 기록으로 보내기','사업 보고로 옮기기','업무일지에 남기기','삭제']);
+  expect(await menuTexts(umenu)).toEqual(['할 일로','업무 노트에','가족 노트에','—','복사','수정','연결하기','일정으로','노트로','하루 기록으로','사업 보고로 옮기기','업무일지에 남기기','삭제']);
   await page.keyboard.press('Escape');await expect(umenu).toBeHidden();
   await line(page,`u:${uid(1)}`).locator('[data-nbx-act="dismissed"]').tap();
   await expect.poll(()=>notePatches.length).toBe(1);expect(notePatches[0].body.archived_at).toBeTruthy();
@@ -417,7 +417,7 @@ for(const width of [412,1280])test(`상대 약속 줄: 소식에서 온 상대 �
   await expect(list(page).locator('[data-forget-src="news"]')).toHaveCount(1);
   // 맨 아래 두 줄이 상대 약속(시각 없음), 꼬리표에 출처.
   await expect(list(page).locator('[data-forget-src="telegram"]').first()).toBeVisible();
-  await expect.poll(()=>rows.evaluateAll(rs=>rs.slice(-2).map(r=>r.dataset.forgetSrc))).toEqual(['promise','promise']);
+  await expect.poll(()=>list(page).locator('[data-nbx-kind="work"] [data-nbx-row]').evaluateAll(rs=>rs.slice(-2).map(r=>r.dataset.forgetSrc))).toEqual(['promise','promise']);
   await expect(list(page).locator(`[data-nbx-row="n:${nid(4)}"] .nbx-src`)).toHaveText('상대 약속 · 텔레그램');
   await expect(list(page).locator(`[data-nbx-row="n:${nid(6)}"] .nbx-src`)).toHaveText('상대 약속 · 통화');
   await expect(list(page).locator(`[data-nbx-row="n:${nid(4)}"] .nbx-why`)).toHaveText('상대 약속 · 명단 요청');

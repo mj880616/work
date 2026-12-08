@@ -10,7 +10,7 @@
       "buttonHeight": 0
     },
     "app/base-ui.css": {
-      "fontSize": 55,
+      "fontSize": 53,
       "buttonHeight": 11
     },
     "app/basket-picker.css": {
@@ -93,10 +93,6 @@
       "fontSize": 23,
       "buttonHeight": 3
     },
-    "app/help.css": {
-      "fontSize": 0,
-      "buttonHeight": 1
-    },
     "app/home-quick.css": {
       "fontSize": 13,
       "buttonHeight": 1
@@ -106,8 +102,8 @@
       "buttonHeight": 0
     },
     "app/journal.css": {
-      "fontSize": 1,
-      "buttonHeight": 2
+      "fontSize": 0,
+      "buttonHeight": 1
     },
     "app/library-upload.css": {
       "fontSize": 27,
@@ -146,16 +142,16 @@
       "buttonHeight": 0
     },
     "app/news-mark-rows.css": {
-      "fontSize": 13,
-      "buttonHeight": 1
+      "fontSize": 11,
+      "buttonHeight": 0
     },
     "app/notice-bar.css": {
       "fontSize": 2,
       "buttonHeight": 1
     },
     "app/now.css": {
-      "fontSize": 31,
-      "buttonHeight": 1
+      "fontSize": 29,
+      "buttonHeight": 0
     },
     "app/od-link.css": {
       "fontSize": 4,

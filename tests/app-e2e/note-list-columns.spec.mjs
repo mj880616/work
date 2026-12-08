@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { openNoteBlankMenu } from './helpers/note-blank-menu.mjs';
 import { openHome } from './helpers/home-entry.mjs';
 import { chooseBasketKind } from './helpers/basket-kind.mjs';
 import { installViewPrefsServer } from './helpers/view-prefs-server.mjs';
@@ -31,6 +32,7 @@ async function fixture(page, width, { prefs = null, locked = false, view = 'list
   };
   const rows = Array.from({ length: 30 }, (_, i) => row(i + 1, i % 3 === 0 ? { metadata: { folder_id: U(2), folder: '아주 긴 하위 폴더 이름입니다' } } : i % 3 === 1 ? { metadata: { folder_id: U(1), folder: '갑' } } : {}));
   rows[0].raw_text = '가짜 노트 1 본문 #준비 #회의 #가짜 #넷째';
+  rows[0].tags = ['준비', '회의', '가짜', '넷째']; // V90-TG1: 태그 원본은 태그 칸(본문 #글자는 글자 수 칸 시험용으로 그대로)
   rows[1].attachments = [{ id: 'a1', name: '가짜.pdf' }, { id: 'a2', name: '가짜2.pdf' }];
   const folders = [
     { id: U(1), workspace_id: 'w', parent_id: null, name: '갑', sort_order: 1024, created_at: '2026-10-01T00:00:00Z', color: null },
@@ -234,11 +236,11 @@ test('PC 1280: 너비 손잡이 끌기는 정렬 안 됨', async ({ page }) => {
   expect(s.errors).toEqual([]);
 });
 
-test('폰 390: 머리 줄 없는 [목록]은 ⋯ 메뉴 정렬로 같은 값, 새로 열어도 같음', async ({ page }) => {
+test('폰 390: 머리 줄 없는 [목록]은 빈 곳 메뉴 정렬로 같은 값, 새로 열어도 같음', async ({ page }) => {
   test.setTimeout(90000);
   const s = await fixture(page, 390);
   const menu = page.locator('#noteDocMenu');
-  const openMenu = async () => { await page.locator('.sf-tools [data-note-folder-more]').click(); await expect(menu).toBeVisible(); };
+  const openMenu = async () => { await openNoteBlankMenu(page); await expect(menu).toBeVisible(); };
   await openMenu();
   await expect(menu.locator('[data-nl-sort]')).toHaveText(['정렬: 제목', '정렬: 폴더', '정렬: 수정일 ▼', '정렬: 첨부']);
   await menu.locator('[data-nl-sort="title"]').click();
@@ -255,10 +257,10 @@ test('폰 390: 머리 줄 없는 [목록]은 ⋯ 메뉴 정렬로 같은 값, �
   expect(s.errors).toEqual([]);
 });
 
-test('[폴더] 보기 ⋯ 메뉴에는 [목록] 정렬 줄이 없다(폴더 보기 정렬은 지금 그대로)', async ({ page }) => {
+test('[폴더] 보기 빈 곳 메뉴에는 [목록] 정렬 줄이 없다(폴더 보기 정렬은 지금 그대로)', async ({ page }) => {
   const s = await fixture(page, 1280);
   await page.locator('#basketView [data-note-view="folder"]').click();
-  await page.locator('.sf-tools [data-note-folder-more]').click();
+  await openNoteBlankMenu(page);
   await expect(page.locator('#noteDocMenu')).toBeVisible();
   await expect(page.locator('#noteDocMenu [data-nl-sort]')).toHaveCount(0);
   expect(s.errors).toEqual([]);
@@ -298,7 +300,7 @@ for (const width of [412, 411]) {
     await expect(sortBtn).toHaveText('제목 순 ▾');
     await expect.poll(() => s.server.value?.note_list_sort ?? null).toEqual({ key: 'title', dir: 'asc' });
     // ⋯ 메뉴 정렬 줄도 같은 값을 보여 준다(상태 주인 하나).
-    await page.locator('.sf-tools [data-note-folder-more]').click();
+    await openNoteBlankMenu(page);
     await expect(page.locator('#noteDocMenu [data-nl-sort="title"]')).toHaveText('정렬: 제목 ▲');
     await page.keyboard.press('Escape');
     // 칸: PC 머리 줄 칸 고르기와 같은 메뉴·같은 서버 값(note_cols).
@@ -366,9 +368,9 @@ for (const width of [412, 344]) {
     await expect(ph(page).locator('[data-nl-ph-new]')).toHaveText('+ 새 폴더');
     await expect(page.locator('#basketView [data-nx-new-top]')).toHaveCount(1);
     await expect(page.locator('#basketView .nx-new-folder')).toHaveCount(0);
-    // 폴더 보기 정렬(수정한 날·내가 정한 순서)은 ⋯ 메뉴에 그대로 있다.
-    await page.locator('.sf-tools [data-note-folder-more]').click();
-    await expect(page.locator('#noteDocMenu [data-nx-sort]')).toContainText('노트 정렬');
+    // V91-NM1(사용자 "노트 정렬: 내가 정한 순서로 이것도 없애"): 빈 곳 메뉴에 폴더 보기 정렬 줄이 없다.
+    await openNoteBlankMenu(page);
+    await expect(page.locator('#noteDocMenu [data-nx-sort]')).toHaveCount(0);
     await page.keyboard.press('Escape');
     // 내려도 머리 줄이 위에 붙는다.
     await page.evaluate(() => window.scrollTo(0, 600)); await settle(page);
@@ -467,8 +469,8 @@ test('폰 412: 폴더 줄 ⋯(공용 .ft-dots)도 세로 점이고 머리·도�
   await expect(folderDots).toBeVisible();
   expect(await folderDots.locator('.more-dots').evaluate(el => getComputedStyle(el).transform)).toBe('matrix(0, 1, -1, 0, 0, 0)');
   expect(await folderDots.evaluate(el => el.getBoundingClientRect().width)).toBeLessThanOrEqual(28.5);
-  // 맨 위 줄 단추 상자의 화면 ⋯는 가로 점.
-  expect(await page.locator('.sf-tools [data-note-folder-more] .more-dots').evaluate(el => getComputedStyle(el).transform)).toBe('none');
+  // V91-NM1: 맨 위 줄 단추 상자의 화면 ⋯는 없다.
+  await expect(page.locator('[data-note-folder-more]')).toHaveCount(0);
   expect(s.errors).toEqual([]);
 });
 
@@ -527,7 +529,7 @@ test('제목만 남겨도(모두 끄기) 줄이 그려지고, 폰 390도 ⋯ [�
   const one = rowsBox(page).locator('[data-nx-note="n1"]');
   await expect(one.locator('[data-nl-cell]')).toHaveCount(1);
   await expect(one.locator('[data-nl-cell="day"]')).toBeVisible();
-  await page.locator('.sf-tools [data-note-folder-more]').click();
+  await openNoteBlankMenu(page);
   await colsMenu(page).locator('[data-nl-cols-open]').click();
   await expect(colsMenu(page)).toHaveAttribute('aria-label', '보일 칸');
   await colsMenu(page).locator('[data-nl-col-toggle="day"]').click();

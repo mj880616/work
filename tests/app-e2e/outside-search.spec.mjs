@@ -2,6 +2,7 @@ import { test, expect } from '@playwright/test';
 import { openHome } from './helpers/home-entry.mjs';
 import {screenFind} from './helpers/screen-find.mjs';
 import { pickNowGroup } from './helpers/now-tabs.mjs';
+import { pickMedia } from './helpers/media-picker.mjs';
 import { clickSheetSub } from './helpers/shell-navigation.mjs';
 // S48-18 사회운동 Now [문장 찾기](docs/design/outside-statements.md 3.3·4·5절) → S51-8 News 위 찾기 칸 하나(Enter = 문장 찾기 결과 칸),
 // 기간·[비슷한 말]·[내 성명] + 단체는 위 [매체 ▾], 결과 문장 칠하기·앞뒤 문장·'비슷한 말' 꼬리표·[원문]. PRESS-성명초안삭제(11/09): [초안에 쓰기]·성명 초안 창은 없다.
@@ -108,7 +109,7 @@ for (const width of [412, 1280]) {
     await box.locator('[data-osq-period="1m"]').click();
     await expect.poll(() => s.calls.filter(c => c.what === 'search').at(-1).body.p_from).toBe('2026-09-06');
     await page.locator('.sf-tools [data-nw-media]').click();
-    await page.locator('#nwMediaPicker [data-lu-move-folder="g:party"]').click();
+    await pickMedia(page, 'g:party', 'g:party');
     await expect.poll(() => s.calls.filter(c => c.what === 'search').at(-1).body.p_sources).toEqual(['laborparty']);
     expect(s.expand).toBe(1);
     // 날짜 고르기: 달력 칸 두 개.

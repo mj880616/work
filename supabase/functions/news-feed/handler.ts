@@ -8,6 +8,7 @@
 //   `probe`(NEWS-전면개편 P2b, 설계 news-overhaul 4.4절): 매체 키 하나 → 피드 1번 + 최신 기사 1개를 읽어 본문 추출 결과를 숫자·코드로만
 //   돌려준다(제목·주소·본문 없음, 저장 없음). 몸통 {}이면 카탈로그 키 목록만.
 //   `refill`(NEWS-전면개편 P2c, S51-15): 매체 키 하나 → 최근 30일 기사 중 본문을 다시 뽑을 줄(블록 없음·timeout·옛 판 실패)을 한 번에 20개까지 다시 읽는다(건수만 응답).
+//   `backfill`(V88-N1): {source, days} → 그 매체 피드의 지난 days일(최대 35) 글을 한 번에 120건까지 채운다(CC가 1회 호출, 건수만 응답, 같은 글은 건너뜀).
 //   run 단계: media(켠 매체 RSS 한 곳) · keywords(받은 매체 글에 켠 키워드 표시 — 밖에서 새로 찾지 않음, S59-1) · pending(채널 기사 원문 읽기·요약) · titles(외국어 기사 제목만 한국어로) · prune(오래된 자동 기사 정리).
 // - 화면 입구(`catalog`·`fill_now`·`open`·`translate`): 사용자 로그인을 Auth 서버로 확인 + 그 사람이 owner인 작업공간 하나를 서버가 정함.
 //   몸통은 기사 id(uuid)뿐이고 주소는 받지 않는다. 하루 한도는 app_news_days에 센다(재시작에도 유지).
@@ -57,7 +58,7 @@ import { countWhy, peekTitleWhy } from "../_shared/page-title.ts";
 import { sameArticleTitle, sameArticleUrlFilter } from "../_shared/same-article.ts";
 import { createHandPhotos, HAND_PHOTO_REQ_MAX, HandPhotoFail, photoSizeOf } from "./hand-photo.ts";
 import { BODY_LIMITS, bodyNumbers, bodyRow, failedBody, readFailReason, ruleId, type Extracted } from "../_shared/feed-extract.ts";
-import { googleKeyFrom, translateText, TRANSLATE_DAILY, TRANSLATE_INSTRUCTIONS, TRANSLATE_MAX_CHARS, TRANSLATE_SCHEMA } from "../_shared/feed-translate.ts";
+import { googleKeyFrom, googleTitles, translateText, TRANSLATE_DAILY, TRANSLATE_INSTRUCTIONS, TRANSLATE_MAX_CHARS, TRANSLATE_SCHEMA } from "../_shared/feed-translate.ts";
 import { addDay, aiMonthStop, dayRow, type DayField, kstDay, MONTHLY_LIMIT_KRW } from "../_shared/news-days.ts";
 
 export type NewsFeedDeps = { env: Env; fetch?: typeof fetch; now?: () => number; sleep?: (ms: number) => Promise<void>; log?: FeedLog };
@@ -78,6 +79,30 @@ export const MEDIA_LIST_LIMIT = 150;
 export const KEEP_HOURS = 72;
 export const tooOldForNews = (published: string | null | undefined, nowMs: number) =>
   typeof published === "string" && Number.isFinite(Date.parse(published)) && Date.parse(published) < nowMs - KEEP_HOURS * 3600000;
+// V88-N1: 예약 계획(run_plan)의 매체 순서. DB 예약(app_feed_settle)은 계획 응답의 앞 PLAN_CAP(40)개만 일로 만든다(20261106040000).
+// 카탈로그가 40곳을 넘은 뒤로는 앞 순서(국내 매체)만 매번 읽히고 뒤쪽(주제 묶음)은 한 번도 안 읽혔다. 그래서 '읽은 지 가장 오래된 매체부터'로 줄 세워
+// 어떤 매체도 굶지 않고 돌아가며 읽히게 한다(한 번도 못 읽은 매체 먼저, 같으면 카탈로그 차례). 40개 상한 자체는 DB 쪽이라 이 함수가 바꾸지 않는다.
+export const PLAN_CAP = 40;
+export function orderMediaPlan(keys: readonly string[], lastOk: ReadonlyMap<string, number>): string[] {
+  const order = new Map(NEWS_CATALOG.map((s, i) => [s.key, i] as const));
+  return [...keys].sort((a, b) => (lastOk.get(a) ?? -1) - (lastOk.get(b) ?? -1) || (order.get(a) ?? 0) - (order.get(b) ?? 0));
+}
+async function lastOkByKey(db: Db): Promise<Map<string, number>> {
+  const out = new Map<string, number>();
+  try {
+    for (const r of await db.get(`app_outside_sources?source_key=like.news-*&last_ok_at=not.is.null&select=source_key,last_ok_at&limit=5000`)) {
+      const t = Date.parse(String(r.last_ok_at));
+      if (Number.isFinite(t) && t > (out.get(String(r.source_key)) ?? -1)) out.set(String(r.source_key), t);
+    }
+  } catch { /* 읽기에 실패하면 카탈로그 차례 그대로 */ }
+  return out;
+}
+// V88-N1 소급(backfill): 지난 N일 안 글을 한 매체씩 채운다. 예약이 아니라 CC가 1회 부르는 입구(cron 비밀값). 날짜를 아는 글만 N일로 거르고(모르는 글은 그대로 받음),
+// 하루 상한(daily) 대신 한 번에 BACKFILL_MAX건까지, 같은 주소·제목은 기존 중복 방지(insertArticles·insertNew) 그대로 건너뛴다.
+export const BACKFILL_MAX_DAYS = 35;
+export const BACKFILL_MAX = 120;
+export const tooOldForDays = (published: string | null | undefined, nowMs: number, days: number) =>
+  typeof published === "string" && Number.isFinite(Date.parse(published)) && Date.parse(published) < nowMs - days * 86400000;
 // 기본값(명진이 바꿀 때 이 줄들만 고친다 — 화면은 catalog 응답의 limits로 같은 값을 보인다):
 // 키워드는 작업공간마다 KEYWORDS_PER_WORKSPACE개까지(먼저 넣은 것부터) 글자 맞추기에 쓴다.
 export const KEYWORDS_PER_WORKSPACE = 30;
@@ -143,6 +168,12 @@ export const TITLE_WINDOW_DAYS = 2;
 // 줄마다 고치기(PATCH)는 TITLE_PATCH_PARALLEL개씩 함께 보낸다.
 export const TITLE_RETRY_HOURS = 12;
 export const TITLE_PATCH_PARALLEL = 8;
+// V91-TT1(사용자 12/08 "제목부터 한국어로 번역해서 보여줘야 호기심이 감"): Google 번역 열쇠가 있으면 제목은 Google 한 요청으로 묶어 옮긴다(수집 비용 — 사람 [번역] 하루 한도와 따로).
+// AI는 영어 소개(summary) 줄이기와 Google이 못 옮긴 제목만(위 TITLE_BATCH·TITLES_DAILY·AI 월 한도 그대로, 최근 TITLE_WINDOW_DAYS일 글만).
+// 제목만은 최근 TITLE_BACKFILL_DAYS일 글까지 넓혀, 이미 들어온 글의 빈 한국어 제목도 수집 때마다 GOOGLE_TITLE_BATCH개씩 조금씩 채운다(한 번 정리 버튼 없음).
+export const GOOGLE_TITLE_BATCH = 100;
+export const GOOGLE_TITLES_DAILY = 400;
+export const TITLE_BACKFILL_DAYS = 30;
 export { MONTHLY_LIMIT_KRW };
 export const RUN_BUDGET_MS = 100000;
 export const PRUNE_LIMIT = 2000;
@@ -834,7 +865,7 @@ function oneLineLead(s: string | null): string | null {
   return t || null;
 }
 
-async function runMedia(db: Db, readers: Readers, ai: AiDeps, source: NewsSource, nowMs: number, startMs: number, clock: () => number, log: FeedLog) {
+async function runMedia(db: Db, readers: Readers, ai: AiDeps, source: NewsSource, nowMs: number, startMs: number, clock: () => number, log: FeedLog, backfillDays: number | null = null) {
   const plan = await mediaPlan(db);
   const ws = plan.on.get(source.key) ?? [];
   if (!ws.length) return { ok: true, step: "media", source: source.key, status: "no_workspace", inserted: 0 };
@@ -857,7 +888,7 @@ async function runMedia(db: Db, readers: Readers, ai: AiDeps, source: NewsSource
   //   raw와 listed가 크게 다르면 링크 호스트·https 문제다(NEWS-새매체글없음).
   let raw = 0, listed = 0, dropped = 0;
   // 하루 상한(daily, NEWS-수집처늘리기): 주제 묶음 매체는 하루(서울 날짜)에 새 글 daily건까지만 받는다. 이미 받은 글(최근 KEEP_HOURS 안)은 세지 않고 그대로 지나간다.
-  const room = source.daily ? await dailyRoom(db, source, source.daily, nowMs, log) : null;
+  const room = backfillDays ? { known: new Set<string>(), left: BACKFILL_MAX } : source.daily ? await dailyRoom(db, source, source.daily, nowMs, log) : null;
   for (const list of source.lists) {
     const got = await reader.get(list, listAccept(source));
     if (!got.ok) { status = got.code; continue; }
@@ -869,7 +900,7 @@ async function runMedia(db: Db, readers: Readers, ai: AiDeps, source: NewsSource
     for (const it of items) {
       const clean = cleanArticleUrl(it.url);
       if (!clean) continue;
-      if (tooOldForNews(it.published_at, nowMs)) { dropped++; continue; }
+      if (backfillDays ? tooOldForDays(it.published_at, nowMs, backfillDays) : tooOldForNews(it.published_at, nowMs)) { dropped++; continue; }
       const rank = newsRank({ source, list, title: it.title, summary: it.summary, url: clean, category: it.category, words: rankWords });
       if (rank === null) { dropped++; continue; }
       if (room && !room.known.has(urlKey(clean))) {
@@ -915,12 +946,12 @@ async function runMedia(db: Db, readers: Readers, ai: AiDeps, source: NewsSource
       if (marks.length) await saveMarks(db, marks, log);
     }
   }
-  await db.send("PATCH", `app_outside_sources?source_key=eq.${source.key}&workspace_id=in.(${ws.join(",")})`,
+  if (!backfillDays) await db.send("PATCH", `app_outside_sources?source_key=eq.${source.key}&workspace_id=in.(${ws.join(",")})`,
     status === "ok" ? { last_ok_at: nowIso, last_error: null } : { last_error: status.replace(/[^a-z0-9_-]/g, "_").slice(0, 40) }, "return=minimal");
   // 새 기사 본문(P2b): 피드를 읽은 같은 실행에서 글 쪽 1번씩(예산 안). 실패해도 수집 결과는 그대로.
   let bodies = { done: 0, deferred: 0 };
-  try { await readers.gap(); bodies = await runMediaBodies(db, readers.page(source), ai, source, nowMs, startMs, clock); } catch { log("bodies_failed", { source: source.key }); }
-  log("media_done", { source: source.key, inserted, status, raw, listed, dropped, bodies: bodies.done, bodies_deferred: bodies.deferred });
+  if (!backfillDays) try { await readers.gap(); bodies = await runMediaBodies(db, readers.page(source), ai, source, nowMs, startMs, clock); } catch { log("bodies_failed", { source: source.key }); }
+  log(backfillDays ? "media_backfill_done" : "media_done", { source: source.key, inserted, status, raw, listed, dropped, bodies: bodies.done, bodies_deferred: bodies.deferred });
   return { ok: true, step: "media", source: source.key, status, raw, listed, dropped, inserted, bodies: bodies.done, bodies_deferred: bodies.deferred };
 }
 
@@ -1263,25 +1294,54 @@ async function runRobotsRetry(db: Db, open: FeedReader, pageOf: (s: NewsSource) 
 //   ① 공용 기사에 이미 한국어 제목·소개가 있으면 옛 줄에 옮겨 적기만(AI 없음) ② 없으면 공용 기사 묶음으로 AI 한 번(운영자 작업공간에 셈,
 //   화면 '지금 채우기'는 누른 사람 작업공간에 셈) → 공용 기사와 그 주소의 옛 줄 모두에 적기 ③ 공용 기사가 없는 옛 줄만 예전처럼 작업공간마다.
 //   예약 실행은 옛 줄 없이 공용 표에만 있는 외국어 기사도 같은 묶음에 넣는다.
-type TitleOut = { got: Map<number, string>; sums: Map<number, string>; answered: boolean };
-async function titleBatch(db: Db, ai: AiDeps, ws: string, batch: Row[], nowMs: number, log: FeedLog): Promise<TitleOut> {
-  const material = batch.map((r, k) => `${k + 1}\t${r.title_ko ? "" : cut(oneLine(String(r.title)), 300)}\t${cut(oneLine(String(r.summary ?? "")), 400)}`).join("\n");
-  const out = await askAi(ai, "news_titles", TITLES_INSTRUCTIONS, material, TITLES_SCHEMA, Math.min(12000, batch.length * 260 + 200), 90000);
-  if (out.usage.input || out.usage.output) {
-    try { await addDay(db, ws, kstDay(nowMs), { ai_requests: 1, ai_input_tokens: out.usage.input, ai_output_tokens: out.usage.output }, nowMs); }
-    catch { log("usage_record_failed"); }
-    await recordAiEvent(db, ws, nowMs, out, log);
+// 줄 번호(1부터)별 결과. answered: 그 줄을 맡은 엔진(Google 제목·AI)이 답했음. sumAsked: 그 줄 소개를 AI에 부탁했음(안 했으면 소개 못 받음을 '시도'로 치지 않음).
+type TitleOut = { got: Map<number, string>; sums: Map<number, string>; answered: Set<number>; sumAsked: Set<number>; google: number };
+type TitleOpts = { google: string | null; aiRoom: number; aiSinceMs: number };
+const foreignSum = (r: Row) => typeof r.summary === "string" && !!r.summary.trim() && !HANGUL.test(r.summary);
+// 만든 시각을 모르는 줄(옛 시험 자료 등)은 최근 글로 본다.
+const recent = (r: Row, sinceMs: number) => { const t = Date.parse(String(r.created_at ?? "")); return !Number.isFinite(t) || t >= sinceMs; };
+async function titleBatch(db: Db, ai: AiDeps, ws: string, batch: Row[], nowMs: number, log: FeedLog, o: TitleOpts): Promise<TitleOut> {
+  const got = new Map<number, string>(), sums = new Map<number, string>(), answered = new Set<number>(), sumAsked = new Set<number>();
+  // ① 제목: Google 한 요청(열쇠가 없거나 실패하면 null → 아래 AI 또는 다음 수집 때 다시).
+  const needT = batch.map((r, k) => ({ r, k })).filter((x) => !x.r.title_ko);
+  let google = 0;
+  if (o.google && needT.length) {
+    const ko = await googleTitles(ai.doFetch, o.google, needT.map((x) => String(x.r.title)), log);
+    if (ko) {
+      needT.forEach((x, j) => { answered.add(x.k + 1); const t = ko[j]; if (t) { got.set(x.k + 1, t); google++; } });
+    }
   }
-  // AI가 답했는지(답 글이 있거나 토큰을 썼음). 답하지 않았으면 시도 시각을 적지 않는다.
-  return { got: readTitles(out.value, batch.length), sums: readTitleSums(out.value, batch.length), answered: out.value !== null || out.usage.input > 0 || out.usage.output > 0 };
+  // ② AI: 최근 글 가운데 제목이 아직 없거나 소개가 외국어인 줄만, aiRoom개까지(AI 월 한도면 aiRoom=0).
+  const forAi = batch.map((r, k) => ({ r, k })).filter((x) => recent(x.r, o.aiSinceMs) && ((!x.r.title_ko && !got.has(x.k + 1)) || foreignSum(x.r))).slice(0, o.aiRoom);
+  if (forAi.length) {
+    const material = forAi.map((x, j) => `${j + 1}\t${x.r.title_ko || got.has(x.k + 1) ? "" : cut(oneLine(String(x.r.title)), 300)}\t${cut(oneLine(String(x.r.summary ?? "")), 400)}`).join("\n");
+    const out = await askAi(ai, "news_titles", TITLES_INSTRUCTIONS, material, TITLES_SCHEMA, Math.min(12000, forAi.length * 260 + 200), 90000);
+    if (out.usage.input || out.usage.output) {
+      try { await addDay(db, ws, kstDay(nowMs), { ai_requests: 1, ai_input_tokens: out.usage.input, ai_output_tokens: out.usage.output }, nowMs); }
+      catch { log("usage_record_failed"); }
+      await recordAiEvent(db, ws, nowMs, out, log);
+    }
+    // AI가 답했는지(답 글이 있거나 토큰을 썼음). 답하지 않았으면 시도 시각을 적지 않는다.
+    const said = out.value !== null || out.usage.input > 0 || out.usage.output > 0;
+    const t = readTitles(out.value, forAi.length), s = readTitleSums(out.value, forAi.length);
+    forAi.forEach((x, j) => {
+      sumAsked.add(x.k + 1);
+      if (said) answered.add(x.k + 1);
+      const ko = t.get(j + 1), sum = s.get(j + 1);
+      if (ko && !got.has(x.k + 1) && !x.r.title_ko) got.set(x.k + 1, ko);
+      if (sum) sums.set(x.k + 1, sum);
+    });
+  }
+  return { got, sums, answered, sumAsked, google };
 }
-// 한 줄(옛 줄·공용 기사 같은 규칙)에 적을 칸. ko·sum은 AI 결과(또는 공용 기사에서 옮겨 올 값). tried: 부탁한 것 가운데 하나라도 못 받음.
-function titlePatch(r: Row, ko: string | undefined, sum: string | undefined, answered: boolean, nowIso: string): { patch: Row | null; tried: boolean } {
-  const wantSum = typeof r.summary === "string" && !!r.summary.trim() && !HANGUL.test(r.summary);
+// 한 줄(옛 줄·공용 기사 같은 규칙)에 적을 칸. ko·sum은 번역 결과(또는 공용 기사에서 옮겨 올 값). tried: 부탁한 것 가운데 하나라도 못 받음.
+// sumAsked=false: 소개를 부탁하지 않았음(오래된 글 제목만 Google) — 소개가 외국어로 남아도 '못 받음'으로 치지 않는다.
+function titlePatch(r: Row, ko: string | undefined, sum: string | undefined, answered: boolean, nowIso: string, sumAsked = true): { patch: Row | null; tried: boolean } {
+  const wantSum = foreignSum(r);
   const patch: Row = {};
   if (!r.title_ko && ko) patch.title_ko = ko;
   if (sum && wantSum) patch.summary = sum;
-  const missing = answered && ((!r.title_ko && !ko) || (wantSum && !sum));
+  const missing = answered && ((!r.title_ko && !ko) || (sumAsked && wantSum && !sum));
   if (!Object.keys(patch).length) return { patch: null, tried: missing };
   // 하루 상한은 translated_at 줄 수로 센다 — 제목을 새로 채운 줄만 찍는다.
   if (patch.title_ko) patch.translated_at = nowIso;
@@ -1299,16 +1359,21 @@ async function patchOldTitles(db: Db, list: { r: Row; patch: Row }[]) {
 }
 async function runTitles(db: Db, ai: AiDeps, nowMs: number, startMs: number, clock: () => number, log: FeedLog, onlyWs?: string) {
   const only = onlyWs ? `&workspace_id=eq.${onlyWs}` : "";
-  const since = new Date(nowMs - TITLE_WINDOW_DAYS * 86400000).toISOString();
+  const google = googleKeyFrom(ai.env);
+  const sinceMs = nowMs - TITLE_WINDOW_DAYS * 86400000;
+  const since = new Date(sinceMs).toISOString();
+  // V91-TT1: Google 열쇠가 있으면 제목 빈 글은 TITLE_BACKFILL_DAYS일까지(제목만 Google, AI는 위 최근 창 안의 글만).
+  const titleSince = google ? new Date(nowMs - TITLE_BACKFILL_DAYS * 86400000).toISOString() : since;
+  const cap = google ? { batch: GOOGLE_TITLE_BATCH, daily: GOOGLE_TITLES_DAILY } : { batch: TITLE_BATCH, daily: TITLES_DAILY };
   // ① 제목 번역이 아직 없는 외국어 기사 ② 제목은 있지만 소개(summary)가 아직 외국어 그대로인 기사(11/04: 해외 기사 본문 줄이 영어로 보임).
   // 소개 원문은 body(앞부분)에 그대로 남아 있어서 summary만 한국어로 바꿔도 원문은 [본문]·[번역]에서 본다.
   const retryBefore = new Date(nowMs - TITLE_RETRY_HOURS * 3600000).toISOString();
-  const cond = `lang=neq.ko&title=not.is.null&created_at=gte.${encodeURIComponent(since)}` +
-    `&or=(title_tried_at.is.null,title_tried_at.lt.${encodeURIComponent(retryBefore)})`;
-  const base = `${cond}${only}&select=id,workspace_id,url_key,title,title_ko,summary&order=created_at.desc&limit=1000`;
-  const foreignSum = (r: Row) => typeof r.summary === "string" && !!r.summary.trim() && !HANGUL.test(r.summary);
-  const titleRows = await db.get(`app_news_items?title_ko=is.null&${base}`);
-  const sumRows = (await db.get(`app_news_items?title_ko=not.is.null&summary=not.is.null&${base}`)).filter(foreignSum);
+  const tried = `&or=(title_tried_at.is.null,title_tried_at.lt.${encodeURIComponent(retryBefore)})`;
+  const cond = `lang=neq.ko&title=not.is.null&created_at=gte.${encodeURIComponent(since)}${tried}`;
+  const condT = `lang=neq.ko&title=not.is.null&created_at=gte.${encodeURIComponent(titleSince)}${tried}`;
+  const pick = `select=id,workspace_id,url_key,title,title_ko,summary,created_at&order=created_at.desc&limit=1000`;
+  const titleRows = await db.get(`app_news_items?title_ko=is.null&${condT}${only}&${pick}`);
+  const sumRows = (await db.get(`app_news_items?title_ko=not.is.null&summary=not.is.null&${cond}${only}&${pick}`)).filter(foreignSum);
   // NEWS-운영자만(S63-03): 'outside' 키가 없는 작업공간의 옛 줄은 제목 번역(AI)을 하지 않는다.
   const allowedWs = await newsWs(db);
   const olds = [...titleRows, ...sumRows].filter((r) => typeof r.title === "string" && r.title.trim() && newsAllowed(r.workspace_id, allowedWs));
@@ -1329,12 +1394,12 @@ async function runTitles(db: Db, ai: AiDeps, nowMs: number, startMs: number, clo
     g.olds.push(r); byArt.set(String(a.id), g);
   }
   await patchOldTitles(db, copies);
-  let done = copies.length, deferred = 0, calls = 0;
+  let done = copies.length, deferred = 0, calls = 0, googled = 0;
   // 공용 기사 묶음(기사마다 1회). 예약 실행은 옛 줄 없는 공용 외국어 기사도.
   if (!onlyWs) {
     try {
-      const artSel = `${cond}&select=${ART_SELECT}&order=created_at.desc&limit=1000`;
-      const arts = [...await db.get(`app_news_articles?title_ko=is.null&${artSel}`), ...await db.get(`app_news_articles?title_ko=not.is.null&summary=not.is.null&${artSel}`)];
+      const artSel = `select=${ART_SELECT},created_at&order=created_at.desc&limit=1000`;
+      const arts = [...await db.get(`app_news_articles?title_ko=is.null&${condT}&${artSel}`), ...await db.get(`app_news_articles?title_ko=not.is.null&summary=not.is.null&${cond}&${artSel}`)];
       for (const a of arts) {
         if (typeof a.id !== "string" || byArt.has(a.id) || typeof a.title !== "string" || !a.title.trim()) continue;
         if (a.title_ko && !foreignSum(a)) continue;
@@ -1342,70 +1407,80 @@ async function runTitles(db: Db, ai: AiDeps, nowMs: number, startMs: number, clo
       }
     } catch { log("shared_read_failed"); }
   }
-  const groups = [...byArt.values()].filter((g) => !g.a.title_ko || foreignSum(g.a));
+  // 오래된 글(최근 창 밖)은 제목만 할 일이 있을 때만(소개는 AI 몫이라 최근 글만).
+  const todo = (r: Row): boolean => !r.title_ko ? (!!google || recent(r, sinceMs)) : foreignSum(r) && recent(r, sinceMs);
+  const groups = [...byArt.values()].filter((g) => todo(g.a));
   // 공용 기사에 이미 번역이 있고 옛 줄만 소개가 다른 경우 등 — 공용 쪽에 할 일이 없는 옛 줄은 작업공간 묶음으로 돌린다.
   for (const g of byArt.values()) if (!groups.includes(g)) for (const r of g.olds) byWs.set(String(r.workspace_id), [...(byWs.get(String(r.workspace_id)) ?? []), r]);
+  // 한 묶음 준비: 하루 상한(오늘 translated_at 줄 수)·AI 월 한도. Google이 있으면 AI 한도에 걸려도 제목은 Google로 간다.
+  const plan = async (ws: string, today: number, n: number): Promise<{ take: number; aiRoom: number } | null> => {
+    const room = Math.max(0, Math.min(cap.batch, cap.daily - today));
+    if (!room) return null;
+    let aiRoom = Math.max(0, Math.min(TITLE_BATCH, TITLES_DAILY - today));
+    if (aiRoom && await aiMonthStop(db, ws, nowMs)) { log("ai_month_cap"); aiRoom = 0; if (!google) return null; }
+    if (!google && !aiRoom) return null;
+    return { take: Math.min(n, room), aiRoom };
+  };
+  const dayStart = new Date(`${kstDay(nowMs)}T00:00:00+09:00`).toISOString();
   if (groups.length) {
     const ws = onlyWs ?? await operatorWs(db);
-    const dayStart = new Date(`${kstDay(nowMs)}T00:00:00+09:00`).toISOString();
     if (!ws || clock() - startMs > RUN_BUDGET_MS) deferred += groups.length;
     else {
-      const today = (await db.get(`app_news_articles?translated_at=gte.${encodeURIComponent(dayStart)}&select=id&limit=${TITLES_DAILY + 1}`)).length;
-      const room = Math.max(0, Math.min(TITLE_BATCH, TITLES_DAILY - today));
-      if (!room) deferred += groups.length;
-      else if (await aiMonthStop(db, ws, nowMs)) { log("ai_month_cap"); deferred += groups.length; }
+      const today = (await db.get(`app_news_articles?translated_at=gte.${encodeURIComponent(dayStart)}&select=id&limit=${cap.daily + 1}`)).length;
+      const p = await plan(ws, today, groups.length);
+      if (!p) deferred += groups.length;
       else {
-        const batch = groups.slice(0, room);
+        const batch = groups.slice(0, p.take);
         deferred += groups.length - batch.length;
-        const out = await titleBatch(db, ai, ws, batch.map((g) => g.a), nowMs, log);
-        calls++;
-        const oldPatches: { r: Row; patch: Row }[] = [], tried: string[] = [];
+        const out = await titleBatch(db, ai, ws, batch.map((g) => g.a), nowMs, log, { google, aiRoom: p.aiRoom, aiSinceMs: sinceMs });
+        calls++; googled += out.google;
+        const oldPatches: { r: Row; patch: Row }[] = [], triedIds: string[] = [];
         for (const [k, g] of batch.entries()) {
-          const ko = out.got.get(k + 1), sum = out.sums.get(k + 1);
-          const ap = titlePatch(g.a, ko, sum, out.answered, nowIso);
+          const ko = out.got.get(k + 1), sum = out.sums.get(k + 1), said = out.answered.has(k + 1), asked = out.sumAsked.has(k + 1);
+          const ap = titlePatch(g.a, ko, sum, said, nowIso, asked);
           if (ap.patch) await patchArticle(db, log, g.a.id, ap.patch, `&${titleGuard(g.a)}`);
-          else if (ap.tried) tried.push(String(g.a.id));
+          else if (ap.tried) triedIds.push(String(g.a.id));
           // 옛 줄에는 공용 기사에 들어간(또는 이미 있던) 값을 적는다.
           const koAll = ko ?? (typeof g.a.title_ko === "string" ? g.a.title_ko : undefined);
           for (const r of g.olds) {
-            const op = titlePatch(r, koAll, sum, out.answered, nowIso);
+            const op = titlePatch(r, koAll, sum, said, nowIso, asked);
             if (op.patch) oldPatches.push({ r, patch: op.patch });
             else if (op.tried) await db.send("PATCH", `app_news_items?id=eq.${r.id}&workspace_id=eq.${r.workspace_id}`, { title_tried_at: nowIso }, "return=minimal");
           }
         }
         await patchOldTitles(db, oldPatches);
-        if (tried.length) {
-          try { await db.send("PATCH", `app_news_articles?id=in.(${tried.join(",")})`, { title_tried_at: nowIso }, "return=minimal"); } catch { log("shared_write_failed"); }
+        if (triedIds.length) {
+          try { await db.send("PATCH", `app_news_articles?id=in.(${triedIds.join(",")})`, { title_tried_at: nowIso }, "return=minimal"); } catch { log("shared_write_failed"); }
         }
         done += batch.length;
       }
     }
   }
   // 공용 기사가 없는 옛 줄(옮기기 사이에 옛 표에만 들어온 줄): 예전처럼 작업공간마다.
-  const dayStart = new Date(`${kstDay(nowMs)}T00:00:00+09:00`).toISOString();
-  for (const [ws, list] of byWs) {
+  for (const [ws, all] of byWs) {
+    const list = all.filter(todo);
+    if (!list.length) continue;
     if (clock() - startMs > RUN_BUDGET_MS) { deferred += list.length; continue; }
-    const today = (await db.get(`app_news_items?workspace_id=eq.${ws}&translated_at=gte.${encodeURIComponent(dayStart)}&select=id&limit=${TITLES_DAILY + 1}`)).length;
-    const room = Math.max(0, Math.min(TITLE_BATCH, TITLES_DAILY - today));
-    if (!room) { deferred += list.length; continue; }
-    if (await aiMonthStop(db, ws, nowMs)) { log("ai_month_cap"); deferred += list.length; continue; }
-    const batch = list.slice(0, room);
+    const today = (await db.get(`app_news_items?workspace_id=eq.${ws}&translated_at=gte.${encodeURIComponent(dayStart)}&select=id&limit=${cap.daily + 1}`)).length;
+    const p = await plan(ws, today, list.length);
+    if (!p) { deferred += list.length; continue; }
+    const batch = list.slice(0, p.take);
     deferred += list.length - batch.length;
-    const out = await titleBatch(db, ai, ws, batch, nowMs, log);
-    calls++;
-    const patches: { r: Row; patch: Row }[] = [], tried: string[] = [];
+    const out = await titleBatch(db, ai, ws, batch, nowMs, log, { google, aiRoom: p.aiRoom, aiSinceMs: sinceMs });
+    calls++; googled += out.google;
+    const patches: { r: Row; patch: Row }[] = [], triedIds: string[] = [];
     for (const [k, r] of batch.entries()) {
-      const p = titlePatch(r, out.got.get(k + 1), out.sums.get(k + 1), out.answered, nowIso);
-      if (p.patch) patches.push({ r, patch: p.patch }); else if (p.tried) tried.push(String(r.id));
+      const p2 = titlePatch(r, out.got.get(k + 1), out.sums.get(k + 1), out.answered.has(k + 1), nowIso, out.sumAsked.has(k + 1));
+      if (p2.patch) patches.push({ r, patch: p2.patch }); else if (p2.tried) triedIds.push(String(r.id));
     }
     await patchOldTitles(db, patches);
     done += patches.length;
     // 아무것도 못 받은 줄은 시도 시각만 한 번에 적는다(번역 칸은 건드리지 않음).
-    if (tried.length) {
-      await db.send("PATCH", `app_news_items?workspace_id=eq.${ws}&id=in.(${tried.join(",")})`, { title_tried_at: nowIso }, "return=minimal");
+    if (triedIds.length) {
+      await db.send("PATCH", `app_news_items?workspace_id=eq.${ws}&id=in.(${triedIds.join(",")})`, { title_tried_at: nowIso }, "return=minimal");
     }
   }
-  log("titles_done", { done, deferred, calls, copied: copies.length });
+  log("titles_done", { done, deferred, calls, google: googled, copied: copies.length });
   return { ok: true, step: "titles", done, deferred };
 }
 
@@ -1820,7 +1895,7 @@ export function createNewsFeedHandler(deps: NewsFeedDeps) {
       if (!/^https:\/\/[A-Za-z0-9.-]+(:\d+)?$/.test(sb) || !key) throw new Fail(500, "SERVER_CONFIG_MISSING");
       let action: string | null = null;
       try { action = new URL(req.url).searchParams.get("action"); } catch { /* ignore */ }
-      const cronActions = ["run_plan", "run", "probe", "refill"], userActions = ["catalog", "fill_now", "open", "translate", "save_url", "hand_fill", "hand_photo_put", "hand_photo"];
+      const cronActions = ["run_plan", "run", "probe", "refill", "backfill"], userActions = ["catalog", "fill_now", "open", "translate", "save_url", "hand_fill", "hand_photo_put", "hand_photo"];
       if (!(cron ? cronActions : userActions).includes(action ?? "")) throw new Fail(400, "UNKNOWN_ACTION");
       // 손으로 넣는 본문의 사진 올리기(S67-06): 몸통이 JSON이 아니라 파일 하나(multipart). 로그인·운영자 기능 키·읽을 수 있는 기사 확인 뒤에만 읽는다.
       if (action === "hand_photo_put") return await handPhotoPut(req, sb, key, auth!.slice("Bearer ".length), doFetch, log, deps.env("SUPABASE_ANON_KEY") ?? "", now());
@@ -1838,7 +1913,7 @@ export function createNewsFeedHandler(deps: NewsFeedDeps) {
 
       if (action === "run_plan") {
         if (!exactKeys(b, [])) throw new Fail(400, "INVALID_BODY");
-        const media = [...(await enabledMedia(db)).keys()];
+        const media = orderMediaPlan([...(await enabledMedia(db)).keys()], await lastOkByKey(db));
         return json({ ok: true, media, steps: ["keywords", "pending", "titles", "prune"] });
       }
       if (action === "probe") {
@@ -1855,6 +1930,14 @@ export function createNewsFeedHandler(deps: NewsFeedDeps) {
         const source = newsSourceByKey(b.source);
         if (!source) throw new Fail(400, "UNKNOWN_SOURCE");
         return json(await runRefill(db, readers, ai, source, nowMs, startMs, now, log));
+      }
+      if (action === "backfill") {
+        // 몸통 {source, days}: 카탈로그 매체 하나, 1~BACKFILL_MAX_DAYS일. 주소를 받지 않는다. 켠 작업공간이 있는 매체만(없으면 no_workspace).
+        if (!exactKeys(b, ["source", "days"])) throw new Fail(400, "INVALID_BODY");
+        const source = newsSourceByKey(b.source);
+        if (!source) throw new Fail(400, "UNKNOWN_SOURCE");
+        if (!Number.isInteger(b.days) || (b.days as number) < 1 || (b.days as number) > BACKFILL_MAX_DAYS) throw new Fail(400, "INVALID_DAYS");
+        return json(await runMedia(db, readers, ai, source, nowMs, startMs, now, log, b.days as number));
       }
       if (action === "run") {
         const step = b.step;

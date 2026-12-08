@@ -48,6 +48,7 @@ import {waitHtml, waitInlineHtml, emptyEl} from './wait-state.js'; // UI-기다�
 import {loadDisputeState} from './org-dispute-stage.js';
 import {shortDay, reportDay, todayKey} from './journal-data.js';
 import {scheduleForm, reportDateText} from './journal-weekly.js';
+import {watchLeave} from './leave-save.js';
 import {carryOver, carryCutoff, formRequests, mergeCarried} from './weekly-exec-requests.js';
 import {fitAll} from './auto-grow.js'; // UI-줄입력늘어나기
 import {dayRowForm} from './weekly-hq-schedule.js'; // S52-31: 5. 주요 일정 줄 제자리 고치기 칸 = 2) 주요 일정과 같은 공용 줄
@@ -261,9 +262,9 @@ export function mountWeeklyHwpx(host, {getWeek, onCarry, onMemory, onDraft, onFl
     const g = el('span', 'weekly-file-glyph', glyph); g.setAttribute('aria-hidden', 'true');
     b.append(g, el('span', 'weekly-file-act-t', label)); return b;
   };
-  const draftGet = act('⤓', '받기', 'hwpxDraftGet', word('주간 보고 초안 한글 파일 받기'));
+  const draftGet = act('⤓', '내려받기', 'hwpxDraftGet', word('주간 보고 초안 한글 파일 내려받기'));
   const finalPick = putUploadLabel(button('', 'hwpxFinalPick', 'row-act weekly-file-act'), '업로드'); finalPick.setAttribute('aria-label', '수정본 업로드');
-  const finalGet = act('⤓', '받기', 'hwpxFinalGet', '수정본 받기');
+  const finalGet = act('⤓', '내려받기', 'hwpxFinalGet', '수정본 내려받기');
   const finalSwap = act('⇄', '바꾸기', 'hwpxFinalSwap', '수정본 바꾸기');
   const draftSub = el('span', 'weekly-file-sub'); draftSub.dataset.weeklyFileSub = 'draft';
   const finalSub = el('span', 'weekly-file-sub'); finalSub.dataset.weeklyFileSub = 'final';
@@ -957,6 +958,12 @@ export function mountWeeklyHwpx(host, {getWeek, onCarry, onMemory, onDraft, onFl
       else if (e.key === 'Enter' && e.target.matches?.('input, textarea')) { e.preventDefault(); void saveSchedEdit(); }
     });
     form.addEventListener('focusin', e => { if (schedEdit?.form === form) schedEdit.focus = e.target.dataset?.journalSchedField || ''; });
+    // WEEKLY-줄눌러고치기(이슈 3818): 고치는 줄 상자 밖을 누르면 [저장]과 같은 길로 서버에 저장한다(leave-save.js). 상자 안·[취소]는 저장하지 않는다. 저장이 실패하면 상자 그대로 + '저장하지 못했어요'.
+    watchLeave('sched', {box: () => (schedEdit?.form === form && !schedEdit.saving && form.isConnected ? form : null), onLeave: () => {
+      // 하나도 안 고쳤으면 저장 없이 조용히 닫는다(누르고 바로 나간 것).
+      if (['day', 'time', 'title', 'place', 'who'].every(n => (form.querySelector(`[data-journal-sched-field="${n}"]`)?.value ?? f[n] ?? '') === (f[n] ?? ''))) { closeSchedEdit(); return; }
+      void saveSchedEdit();
+    }});
     return form;
   }
   function setSchedNote(start, text, error = false, keepMs = 0) {

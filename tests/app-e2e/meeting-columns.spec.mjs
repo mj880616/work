@@ -11,6 +11,7 @@ import {showAllReportWeeks,reportWeekButton,reportPeriodSelect} from './helpers/
 import {reportFilterKeys,pickReportFilter} from './helpers/report-filter.mjs';
 
 import {addReport} from './helpers/report-add.mjs';
+import {fillRecordText} from './helpers/record-doc.mjs';
 import {openReportBoxes} from './helpers/report-boxes.mjs'; // S67-75: 폰 폭이면 고르기 상자는 칩이 여는 창 안
 test.use({timezoneId:'Asia/Seoul'});
 
@@ -157,7 +158,7 @@ test('PC 오른쪽 결과: 후속 할 일(읽기)·프로젝트·회의자료 �
   await round(page,'labor-1').click();await expect(result(page)).toHaveAttribute('data-meeting-result','labor-1');await expect(result(page).locator('#mrdTasks [data-wait-empty], #mrdTasks [data-mrd-task]')).toHaveCount(0);await expect(result(page).locator('#mrdTasks')).toHaveText('');
   await round(page,'labor-2').click();await expect(result(page).locator('#mrdTasks [data-mrd-task]')).toHaveCount(2);
   // 오른쪽 칸에서 ⋯ → 수정으로 원문을 고쳐 [저장]하면 같은 칸이 보는 화면으로 돌아가 새 원문을 보인다(창 없음).
-  await mrdMenu(page,'edit');await page.locator('#mrdEditTranscript').fill('수정한 가상 원문');await page.locator('#mrdSaveEdit').click();
+  await mrdMenu(page,'edit');await fillRecordText(page.locator('#mrdEditTranscript'),'수정한 가상 원문');await page.locator('#mrdSaveEdit').click();
   await expect.poll(()=>s.meetingWrites.at(-1)?.transcript_text).toBe('수정한 가상 원문');
   await expect(result(page).locator('#mrdEditor')).toBeHidden();
   await expect(result(page).locator('#mrdResult')).toHaveText('수정한 가상 원문');await expect(result(page)).toHaveAttribute('data-meeting-result','labor-2');
@@ -293,7 +294,7 @@ test('③ 새 회의 결과에서 짧은 이름: 종류 이름은 그대로, 제
   const s=columnState();await open(page,s,1280);
   await kind(page,'궤도협의회').click();await addReport(page);
   await page.locator('#meetingRoundNo').fill('');await page.locator('#meetingShortName').fill('파생 간담회');
-  await fillDateTime(page,'#meetingAt','2026-10-19T14:00');await page.locator('#meetingTranscript').fill('가상 원문');await page.locator('#saveMeetingBtn').click();
+  await fillDateTime(page,'#meetingAt','2026-10-19T14:00');await fillRecordText(page.locator('#meetingTranscript'),'가상 원문');await page.locator('#saveMeetingBtn').click();
   await expect.poll(()=>s.meetingWrites.at(-1)?.series_name).toBe('궤도협의회');
   expect(s.meetingWrites.at(-1).title).toBe('파생 간담회');expect(s.meetingWrites.at(-1).round_no).toBeNull();
   await expect(round(page,'new-meeting').locator('.mcol-round')).toHaveText('파생 간담회');
@@ -384,7 +385,7 @@ async function checkFileMenu(page,s,rows,width){
   await view.waitForURL('https://drive.google.com/file/d/drive-labor-pdf/view');await view.close();expect(s.downloads).toEqual([]);
   // ⋯를 누르면 메뉴만 열리고 내려받기는 시작하지 않는다.
   await summary.click();await expect(more).toHaveAttribute('open','');
-  const items=more.locator('.file-line-more-panel button');await expect(items).toHaveText(['Drive에서 열기','내려받기','이름 수정','빼기','삭제']); // FILE-이름고치기연필먹통: 줄에 ✎ 없이 ⋯ 안 [이름 수정](파일 번호가 있는 자료)
+  const items=more.locator('.file-line-more-panel button');await expect(items).toHaveText(['열기','내려받기','이름 바꾸기','빼기','삭제']); // FILE-이름고치기연필먹통: 줄에 ✎ 없이 ⋯ 안 [이름 수정](파일 번호가 있는 자료)
   for(const b of await items.all()){const r=await b.boundingBox();expect(r.height).toBeGreaterThanOrEqual(44);expect(r.x+r.width).toBeLessThanOrEqual(width+1)}
   expect(s.downloads).toEqual([]);
   expect(await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(1);
@@ -493,4 +494,22 @@ for(const width of [390,1280])test(`${width}: 사업 보고 [목록] 주 단위 
   await expect.poll(shown).toEqual(['week-old','no-when']);
   expect(await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(1);
   expect(errors).toEqual([]);
+});
+
+// STAB-V92 ①: 저장을 누른 뒤 답이 오기 전에 [취소]를 눌러도(서버에는 이미 들어감) 가운데 목록·머리 줄은 저장된 이름으로 다시 그린다.
+// 전에는 수정 창이 닫힌 저장은 목록 다시 읽기를 건너뛰어, 목록이 옛 이름('파생 간담회')에 머물렀다(main 전체 시험 간헐 실패 — 저장 답이 늦을 때).
+test('저장 답이 오기 전에 [취소]해도 목록·머리 줄은 저장된 짧은 이름으로 바뀐다',async({page})=>{
+  const s=columnState();
+  s.meetings.push({id:'rail-derived',workspace_id:s.workspace.id,title:'파생 간담회',series_name:'궤도협의회',round_no:null,meeting_at:'2026-10-18T15:00:00Z',transcript_text:'궤도협의회 간담회 결과',created_by:s.user.id});
+  await open(page,s,1280);
+  let release=null;const held=new Promise(resolve=>release=resolve);let patched=false;
+  await page.route(u=>u.pathname==='/rest/v1/app_meetings',async route=>{if(route.request().method()==='PATCH'&&!patched){patched=true;await held}return route.fallback()});
+  await openMeetingResult(page,'rail-derived');await mrdMenu(page,'edit');
+  await page.locator('#mrdEditShortName').fill('파생 토론회');await page.locator('#mrdSaveEdit').click();
+  await expect.poll(()=>patched).toBe(true);
+  await page.locator('#mrdCancelEdit').click();await expect(page.locator('#mrdEditor')).toBeHidden();
+  release();
+  await expect.poll(()=>s.meetingWrites.at(-1)?.title).toBe('파생 토론회');
+  await expect(round(page,'rail-derived').locator('.mcol-round')).toHaveText('파생 토론회');
+  await expect(toplineItem(page)).toContainText('파생 토론회');
 });

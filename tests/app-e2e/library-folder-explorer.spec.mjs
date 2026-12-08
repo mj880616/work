@@ -120,8 +120,8 @@ for(const width of [390,1280])test.describe(`폴더 보기 ${width}`,()=>{
     await press(page,menuButton(page,'f:fa'),width);
     // S69-28: 탐색기(넓은 화면 한 칸)의 폴더 줄은 펼치지 않고 들어가므로 [펼치기·접기] 줄이 없다.
     // UI-폴더이름펼치기(명진 11/24 18:09): 폴더 이름 누르기는 펼치기·접기만이라 [이 폴더로 들어가기]가 첫 줄.
-    await expect(page.locator('#luFolderMenu button')).toHaveText(['이 폴더로 들어가기','이름 바꾸기F2','안에 새 폴더',...(wideOf(width)?[]:['펼치기']),'옮기기…','색 선택…','정돈 제안','폴더 삭제']);
-    await expect(page.locator('#luFolderMenu hr[role="separator"]')).toHaveCount(1);
+    await expect(page.locator('#luFolderMenu button')).toHaveText(['이 폴더로 들어가기','새 폴더','이름 바꾸기F2','폴더로 옮기기…','색 선택…',...(wideOf(width)?[]:['펼치기']),'정돈 제안','삭제']);
+    await expect(page.locator('#luFolderMenu hr[role="separator"]')).toHaveCount(2); // V91-MU1 ③ 폴더 줄 ⋯ 한 표: 곁 항목 묶음 앞 + [삭제] 앞
     // 구분선은 [폴더 지우기] 바로 앞.
     await expect(page.locator('#luFolderMenu > :nth-last-child(2)')).toHaveAttribute('role','separator');
     if(wideOf(width)){await page.keyboard.press('Escape');expect(s.writes).toEqual([]);expect(await noScroll(page)).toBe(true);expect(errors).toEqual([]);return}
@@ -142,7 +142,7 @@ for(const width of [390,1280])test.describe(`폴더 보기 ${width}`,()=>{
     await page.locator('#libraryFolderName').fill('가상 새것');await page.keyboard.press('Enter');await expect(page.locator('#libraryFolderModal')).toBeHidden();
     expect(s.writes.at(-1)).toEqual({table:'folders',method:'POST',id:null,body:{workspace_id:'workspace-1',project_id:null,parent_id:null,name:'가상 새것',sort_order:3072}});
     const made=s.folders.at(-1).id;await expect.poll(()=>tops(page)).toEqual([...TOP(width),'f:'+made]);
-    await press(page,menuButton(page,'f:fn'),width);await press(page,folderMenuItem(page,'안에 새 폴더'),width);
+    await press(page,menuButton(page,'f:fn'),width);await press(page,folderMenuItem(page,'새 폴더'),width);
     await page.locator('#libraryFolderName').fill('가상 안');await page.keyboard.press('Enter');await expect(page.locator('#libraryFolderModal')).toBeHidden();
     expect(s.writes.at(-1).body).toMatchObject({project_id:null,parent_id:'fn',name:'가상 안'});
     if(wideOf(width))await expect(page.locator('#libraryFolderNav [data-lu-nav-tog="fn"]')).toHaveAttribute('aria-expanded','false'); // 왼쪽 나무의 그 폴더에 펼치기 그림이 생긴다(들어가지 않음)
@@ -186,7 +186,7 @@ for(const width of [390,1280])test.describe(`폴더 보기 ${width}`,()=>{
     else await expect(page.locator('#documentList details[data-lu-node="f:fn"] [data-lu-document="a-2"]')).toBeAttached();
     expect(s.docs.find(d=>d.id==='a-2').project_id).toBe('top-a');expect(s.patches).toEqual([]);
     // 폴더를 다른 틀의 폴더 안으로(맨 위 폴더 fn → fc 아래): 3단 안이라 허용.
-    await press(page,menuButton(page,'f:fn'),width);await press(page,folderMenuItem(page,'옮기기…'),width);
+    await press(page,menuButton(page,'f:fn'),width);await press(page,folderMenuItem(page,'폴더로 옮기기…'),width);
     // S69-62: 폴더 옮기기도 [파일] '옮길 곳' 창 — 갈 수 있는 곳은 가상 A·가상 A › 가상 C(자기는 막힘, 맨 위는 지금 자리).
     expect(await moveEnabledNames(page)).toEqual(['가상 A','가상 C']);
     await press(page,moveFolder(page,'fc'),width);await expect(movePicker(page).locator('.fx-dest-at')).toHaveText('업무 자료 › 가상 A › 가상 C');
@@ -209,7 +209,7 @@ for(const width of [390,1280])test.describe(`폴더 보기 ${width}`,()=>{
     await pickMove(page,'fa',width);await expect(movePicker(page)).toHaveCount(0);
     await expect.poll(()=>s.items.find(x=>x.document_id==='a-2')?.folder_id).toBe('fa');
     // 폴더를 다른 틀 폴더 아래로 옮기려는 시도(fn → fa)도 같은 안내.
-    await press(page,menuButton(page,'f:fn'),width);await press(page,folderMenuItem(page,'옮기기…'),width);await pickMove(page,'fa',width);
+    await press(page,menuButton(page,'f:fn'),width);await press(page,folderMenuItem(page,'폴더로 옮기기…'),width);await pickMove(page,'fa',width);
     await expect(page.locator('#libraryFolderStatusLine')).toContainText('아직 준비 중이에요');expect(s.folders.find(f=>f.id==='fn').parent_id).toBeNull();
     expect(errors).toEqual([]);
   });
@@ -233,7 +233,7 @@ test.describe('빈 곳 우클릭(PC)',()=>{
     await expect(page.locator('#luAreaMenu')).toBeHidden();await expect(page.locator('#luMorePanel')).toBeVisible();await page.keyboard.press('Escape');
     // 폴더 줄 우클릭 = 그 줄의 ⋯ 메뉴(공용 우클릭 규칙).
     await libraryNodeHead(page,'f:fn').click({button:'right',position:{x:40,y:8}});
-    await expect(page.locator('#luFolderMenu button').first()).toContainText('이 폴더로 들어가기');await expect(page.locator('#luFolderMenu button').nth(1)).toContainText('이름 바꾸기');await page.keyboard.press('Escape'); // UI-폴더이름펼치기: 첫 줄 = 들어가기
+    await expect(page.locator('#luFolderMenu button').first()).toContainText('이 폴더로 들어가기');await expect(page.locator('#luFolderMenu button').nth(1)).toHaveText('새 폴더');await expect(page.locator('#luFolderMenu button').nth(2)).toContainText('이름 바꾸기');await page.keyboard.press('Escape'); // UI-폴더이름펼치기: 첫 줄 = 들어가기
     // 들어간 폴더의 빈 곳도 같은 메뉴(그 폴더 자리).
     await treeEnter(page.locator('#libraryFolderNav [data-lu-nav="fa"]'));
     await ctx(700,600);
@@ -302,9 +302,9 @@ for(const width of [390,1280])test.describe(`폴더 들어가기 ${width}`,()=>{
     expect(await tops(page)).toEqual(['f:fa','f:fn']);
     await press(page,menuButton(page,'f:fa'),width);
     // 넓은 화면 탐색기는 '폴더 밖' 머리가 늘 없고 맨 위 ⋯·빈 자리 우클릭 [새 폴더]가 맨 위 자리라 폴더 메뉴에 [맨 위에 새 폴더]가 없다(S69-28).
-    if(wideOf(width)){await expect(page.locator('#luFolderMenu button')).toHaveText(['이 폴더로 들어가기','이름 바꾸기F2','안에 새 폴더','옮기기…','색 선택…','정돈 제안','폴더 삭제']);await page.keyboard.press('Escape');await press(page,page.locator('#libraryTopMenuBtn'),width);await press(page,page.locator('#luTopMenu [data-lu-top="folder"]'),width)}
-    else{await expect(page.locator('#luFolderMenu button')).toHaveText(['이 폴더로 들어가기','맨 위에 새 폴더','이름 바꾸기F2','안에 새 폴더','펼치기','옮기기…','색 선택…','정돈 제안','폴더 삭제']);
-    await press(page,folderMenuItem(page,'맨 위에 새 폴더'),width)}
+    if(wideOf(width)){await expect(page.locator('#luFolderMenu button')).toHaveText(['이 폴더로 들어가기','새 폴더','이름 바꾸기F2','폴더로 옮기기…','색 선택…','정돈 제안','삭제']);await page.keyboard.press('Escape');await press(page,page.locator('#libraryTopMenuBtn'),width);await press(page,page.locator('#luTopMenu [data-lu-top="folder"]'),width)}
+    // V91-MU1 ③: 폴더 메뉴의 [맨 위에 새 폴더]는 없앴다(라-6 '새 폴더 하나') — 폰도 맨 위 ⋯ [새 폴더]가 폴더 밖 자리.
+    else{await expect(page.locator('#luFolderMenu button')).toHaveText(['이 폴더로 들어가기','새 폴더','이름 바꾸기F2','폴더로 옮기기…','색 선택…','펼치기','정돈 제안','삭제']);await page.keyboard.press('Escape');await press(page,page.locator('#libraryTopMenuBtn'),width);await press(page,page.locator('#luTopMenu [data-lu-top="folder"]'),width)}
     await expect(page.locator('#libraryFolderHint')).toContainText('폴더 밖(맨 위)에 만들어요');
     await page.locator('#libraryFolderName').fill('가상 새것');await page.keyboard.press('Enter');await expect(page.locator('#libraryFolderModal')).toBeHidden();
     expect(s.writes.at(-1)).toMatchObject({table:'folders',method:'POST',body:{project_id:null,parent_id:null,name:'가상 새것'}});

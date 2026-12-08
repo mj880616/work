@@ -85,7 +85,7 @@ export function createBizDetailBox({rt = window.KPTURuntime, kinds = false, onRe
       items.push({text: '수정', data: {bdEdit: l.id}, aria: `수정: ${l.text}`}); // WORD-수정: 보고용 글만 고치는 칸(원래 기록은 그대로)
       if (l.edited) items.push({text: '원래 글로', data: {bdOrig: l.id}});
       if (where === 'shown' && l.canFull) items.push({text: l.detail === 'full' ? '한 줄만' : '상세 포함', data: {bdDetail: l.id}, aria: `${l.detail === 'full' ? '한 줄만' : '상세 포함'}: ${l.text}`});
-      if (where === 'shown') items.push({text: '이번 보고에서 빼기', data: {bdOut: l.id}, danger: true, aria: `이번 보고에서 빼기: ${l.text}`});
+      if (where === 'shown') items.push({text: '빼기', data: {bdOut: l.id}, danger: true, aria: `이번 보고에서 빼기: ${l.text}`});
     }
     // 열기: 사업 보고 줄은 [보고 열기](보고 창 — 보고 삭제는 거기서), 사업 기록 줄은 [기록 열기] + 맨 아래 [삭제](S59-3, 명진 결정 11/11 '가').
     const openText = l.kind === 'meeting' ? '보고 열기' : '기록 열기';

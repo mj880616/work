@@ -167,7 +167,7 @@ test('1280 calendar: right-click on an event opens the small menu at the pointer
   await page.mouse.move(x, y); await page.mouse.click(x, y, { button: 'right' });
   const menu = eventMenu(page);
   await expect(menu).toBeVisible();
-  expect(await labels(menu)).toEqual(['수정', '보고할 일정', '담당조직 연결', '결과 남기기', '삭제']);
+  expect(await labels(menu)).toEqual(['수정', '보고할 일정', '담당조직 연결하기', '결과 남기기', '삭제']);
   const m = await menu.boundingBox();
   expect(Math.abs(m.x - x)).toBeLessThanOrEqual(12);
   await page.keyboard.press('Escape'); await expect(menu).toBeHidden();

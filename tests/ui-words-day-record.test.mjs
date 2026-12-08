@@ -18,8 +18,8 @@ test("일정 탭·메뉴·더하기·잊지 말기 보내기·사진 메뉴가 '
   assert.equal((html.match(/data-view="diary" aria-pressed="(?:true|false)">하루 기록<\/button>/g) || []).length, 3, '일정 탭 [달력|할 일|하루 기록] 세 화면');
   const top = readFileSync('app/topbar-actions.js', 'utf8');
   assert.match(top, /\['diary','하루 기록'\]/);
-  assert.match(readFileSync('app/basket.js', 'utf8'), /data-basket-to-diary>하루 기록으로 보내기</);
-  assert.match(readFileSync('app/photo-menu-items.mjs', 'utf8'), /diary: '하루 기록에 넣기'/);
+  assert.match(readFileSync('app/basket.js', 'utf8'), /data-basket-to-diary>하루 기록으로</);
+  assert.match(readFileSync('app/photo-menu-items.mjs', 'utf8'), /diary: '하루 기록으로'/);
   assert.match(readFileSync('app/diary.js', 'utf8'), />\+ 하루 기록<\/button>/);
   const work = targets().filter(f => /^app\/.*\.(js|mjs|html)$/.test(f)).some(f => readFileSync(f, 'utf8').includes('업무일지'));
   assert.ok(work, "'업무일지'는 바꾸지 않는다");

@@ -15,7 +15,7 @@ function paintDrag(box){
   box.classList.toggle('cwv-dragging',!!drag);
   if(!drag||!lastLine||!lastStart)return;
   const source=[...box.querySelectorAll(drag.kind==='band'?'.cwv-bands [data-google-event]':'.cwv-timeline [data-google-event]')].find(el=>sameEvent(el,drag.key));
-  source?.classList.add('cwv-drag-source');
+  if(!drag.copy)source?.classList.add('cwv-drag-source'); // 복사 끌기(V91-CD1)는 원래 일정이 그대로 남으므로 흐리게 하지 않는다
   const preview=document.createElement('div');preview.className='cwv-drag-preview'+(drag.blocked?' cwv-drag-blocked':'')+(drag.saving?' cwv-drag-saving':'');
   preview.setAttribute('aria-hidden','true');preview.textContent=drag.label||'';
   if(drag.kind==='band'){

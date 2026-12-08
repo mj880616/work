@@ -169,15 +169,21 @@ function quietItems(){if(!quietShown||!quietMod)return '';const now=quietMod.wee
 async function quietReady(){try{const [{myFeatures},m]=await Promise.all([import('./my-features.js'),import('./org-quiet-model.mjs')]);quietMod=m;const f=await myFeatures(rt);quietShown=f.includes('calls')||f.includes('telegram')}catch{quietShown=false}}
 function setQuiet(w){const prefs=window.KPTUViewPrefs;if(!prefs?.set||!quietMod)return;prefs.set('quiet_weeks',w,{rejectable:true});void prefs.flush?.();window.dispatchEvent(new CustomEvent('kptu:quiet-weeks-changed'));toast(w?word`'연락 없는 조직' 기준을 ${w}주로 바꿨어요.`:word("'연락 없는 조직' 줄을 껐어요."))}
 window.addEventListener('kptu:view-prefs-rejected',e=>{if(!e.detail?.paths?.includes('quiet_weeks'))return;notify('서버가 아직 이 기준을 받지 못해 이전 값으로 되돌렸어요.',{error:true});window.dispatchEvent(new CustomEvent('kptu:quiet-weeks-changed'))});
+// TRASH-조직기록 ②(이슈 3636번): 화면 ⋯ 맨 아래 '휴지통 N'(지운 조직 기록·메모·타임라인, trash-standard 3-1). 건수는 메뉴를 열 때마다 서버에서 한 번 읽어
+// 메뉴를 그리기 전에 받는다(열 때 한 번에 최종 모양). 서버가 아직 이 휴지통을 모르면(DB 적용 전) 줄이 없고, 0이면 흐린 줄(빈 휴지통도 열어 '비어 있음'을 본다).
+let soTrashN=null;
+async function trashReady(){try{const m=await import('./org-record-trash.js');soTrashN=await m.orgTrashCount(rt)}catch{soTrashN=''}}
+function trashItem(){if(soTrashN===null)return '';return '<hr class="so-menu-sep" role="separator">'+soMenuItem(`data-so-trash${soTrashN===0?' class="so-menu-dim"':''}`,soTrashN===''?'휴지통':`휴지통 ${soTrashN}`)}
 async function installStageMenu(trigger,org=null,from=org?'ctx':'screen'){
- await Promise.all([stageModules(),org?null:quietReady()]);const {createAnchoredMenu}=await import('./anchored-menu.js');
+ await Promise.all([stageModules(),org?null:quietReady(),org?null:trashReady()]);const {createAnchoredMenu}=await import('./anchored-menu.js');
  if(!stageMenu)stageMenu=createAnchoredMenu({id:'soTeamMenu',className:'basket-link-menu so-team-menu',label:word('조직 관리 메뉴'),historyKey:'kptuSoTeamMenu',key:()=>'team',parent:t=>t.closest('#wdModal'),
-  render:()=>{if(menuOrg&&menuFrom==='detail')return orgMenuItems(menuOrg);return (menuOrg?(menuOrg!==soSelected?soMenuItem('data-so-open-org','열기')+'<hr class="so-menu-sep" role="separator">':'')+orgMenuItems(menuOrg)+'<hr class="so-menu-sep" role="separator">':'')+(menuOrg?'':screenTopItems())+(menuOrg?'':soMenuItem('data-so-add-group','묶음 만들기'))+soMenuItem('data-so-stage-manage',word('쟁의 단계 관리'))+(menuOrg?'':soMenuItem('data-so-files-parent',word('조직 기록 자료 모으는 폴더')))+(menuOrg||!isAdmin()||!pickableIds().length?'':soMenuItem('data-so-pick-start','여러 개 선택해 삭제'))+(menuOrg?'':quietItems()+'<hr class="so-menu-sep" role="separator">'+soMenuItem('data-help-open="team"','쓰는 법'))},
-  onAction:(button,active)=>{const id=menuOrg;if(button.matches('[data-help-open]')){import('./help-link.js').then(m=>m.openHelp('team')).catch(()=>{});return}if(button.matches('[data-so-open-org]')){const row=id&&[...document.querySelectorAll('#soOrganizationList [data-so-org]')].find(r=>r.dataset.soOrg===id);row?.click();return}
+  render:()=>{if(menuOrg&&menuFrom==='detail')return orgMenuItems(menuOrg);return (menuOrg?(menuOrg!==soSelected?soMenuItem('data-so-open-org','열기')+'<hr class="so-menu-sep" role="separator">':'')+orgMenuItems(menuOrg)+'<hr class="so-menu-sep" role="separator">':'')+(menuOrg?'':screenTopItems())+(menuOrg?'':soMenuItem('data-so-add-group','묶음 만들기'))+soMenuItem('data-so-stage-manage',word('쟁의 단계 관리'))+(menuOrg?'':soMenuItem('data-so-files-parent',word('조직 기록 자료 모으는 폴더')))+(menuOrg||!isAdmin()||!pickableIds().length?'':soMenuItem('data-so-pick-start','여러 개 선택해 삭제'))+(menuOrg?'':quietItems()+trashItem())},
+  onAction:(button,active)=>{const id=menuOrg;if(button.matches('[data-so-open-org]')){const row=id&&[...document.querySelectorAll('#soOrganizationList [data-so-org]')].find(r=>r.dataset.soOrg===id);row?.click();return}
    if(button.matches('[data-so-rename]')){openEdit(id,{trigger:active.trigger});return}
    if(button.matches('[data-so-exclude]')){void toggleExcluded(id);return}
    if(button.matches('[data-so-row-delete]')){void removeOrg(id);return}
    if(button.matches('[data-so-pick-start]')){void startPick().catch(err=>console.error('org pick',err));return}
+   if(button.matches('[data-so-trash]')){const at=active.trigger;import('./org-record-trash.js').then(m=>m.openOrgRecordTrash({trigger:at,rt})).catch(()=>notify('휴지통을 불러오지 못했어요.',{error:true}));return}
    if(button.matches('[data-so-quiet]')){setQuiet(Number(button.dataset.soQuiet));return}
    if(button.matches('[data-so-add-group]')){openGroupEdit(null,active.trigger);return}
    if(button.matches('[data-so-add-org]')){openEdit(null,{trigger:active.trigger});return}

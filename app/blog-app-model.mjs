@@ -2,7 +2,9 @@
 // 공개 글 = 게시 순간의 노트 사본(app_share_pages.blocks, 결정 C '[다시 게시]'). 서버 읽기 길(share-page-read 블로그 길)이 이 사본만 읽는다.
 // 사본은 서버 링크 길의 noteBlocks(supabase/functions/share-page-read/handler.ts)와 같은 규칙으로 만든다: 사진은 이 글 페이지 사진(share:<id>)만,
 // 파일 칸은 이름·크기만(Drive 번호·첨부는 공개하지 않음). 서식이 없는 옛 노트는 줄마다 문단 하나.
+// 사진 놓는 모양(크기·정렬·글 옆·묶음 줄·글 폭 넘게·보이는 부분·전체 보이기)은 편집기 문서 거르기와 같은 photoLook(ed-schema.mjs)으로 남긴다(#3785).
 import {pageTitleFor, notePhotoSrcs} from './note-publish-model.mjs';
+import {photoLook} from './ed-schema.mjs';
 
 export const BLOG_ORIGIN = 'https://bokdoong.com';
 export const BOARD_NAME_MAX = 40;
@@ -70,6 +72,7 @@ export function blogBlocks(note, photos = new Map()) {
         const a = v && typeof v === 'object' ? v : {}, attrs = {}, shared = typeof a.src === 'string' ? photos.get(a.src) : null;
         if (shared && UUID.test(shared.id)) { attrs.src = `share:${shared.id}`; if (HEX64.test(shared.key || '')) attrs.key = shared.key; }
         if (typeof a.alt === 'string') attrs.alt = [...a.alt].slice(0, 200).join('');
+        Object.assign(attrs, photoLook(a));
         out.attrs = attrs;
       } else if (k === 'attrs' && node.type === 'file') {
         const a = v && typeof v === 'object' ? v : {}, attrs = {};
@@ -111,7 +114,6 @@ export function keyedPhotos(blocks) {
 export {pageTitleFor, notePhotoSrcs};
 
 // 노트 ⋯ 칸: 게시 상태(post)와 잠근 폴더 여부로 정한다. 잠근 폴더의 노트는 새로 올리지 않는다(이미 올라간 글은 내리기만).
-export const BLOG_PUB_LABELS = {make: '블로그에 게시', again: '다시 게시', off: '공개 끄기'};
 export function blogMenu(post, {locked = false, ready = true} = {}) {
   if (!ready) return [];
   if (post && post.live) return locked ? ['off'] : ['again', 'off'];

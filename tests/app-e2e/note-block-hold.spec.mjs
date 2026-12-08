@@ -167,7 +167,7 @@ test.describe('P6 폰 390', () => {
     await expect(menu).toHaveAttribute('data-ed-for', '1');
     await expect(menu.getByRole('menuitem', {name: '복제'})).toBeEnabled();
     await expect(menu.getByRole('menuitem', {name: '제목 1'})).toHaveCount(0); // 표 메뉴에는 바꾸기가 없다(종류별 메뉴)
-    await expect(menu.getByRole('menuitem', {name: '아래에 줄'})).toBeEnabled();
+    await expect(menu.getByRole('menuitem', {name: '아래에 행'})).toBeEnabled();
     await menu.getByRole('menuitem', {name: '복제'}).tap();
     await expect(box.locator('table')).toHaveCount(2);
   });

@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {pubStates, pageTitleFor, liveLink, pubMenu, PUB_LABELS, PUB_ON, PUB_OFF, PUB_NONE, photoKey, mirrorBlocks, readMirror, notePhotoSrcs, MIRROR_MAX} from '../app/note-publish-model.mjs';
+import {pubStates, pageTitleFor, liveLink, pubMenu, PUB_ON, PUB_OFF, PUB_NONE, photoKey, mirrorBlocks, readMirror, notePhotoSrcs, MIRROR_MAX} from '../app/note-publish-model.mjs';
 import {noteMirror, photoKey as serverKey} from '../supabase/functions/share-page-read/handler.ts';
 import {usedPhotoIds} from '../supabase/functions/share-page-media/handler.ts';
 
@@ -47,7 +47,6 @@ test('메뉴 칸: 게시 전 [공유 링크 만들기], 게시 중 [링크 복�
   assert.deepEqual(pubMenu(PUB_ON), ['copy', 'stop']);
   assert.deepEqual(pubMenu(PUB_NONE, {locked:true}), []);
   assert.deepEqual(pubMenu(PUB_ON, {locked:true}), ['stop']);
-  assert.deepEqual(PUB_LABELS, {make:'공유 링크 만들기', copy:'링크 복사', stop:'게시 멈춤'});
 });
 
 test('화면 코드 경계: 링크 값은 들고 있지 않고, 서버 쓰기는 owner REST 세 표뿐(새 RPC·기기 저장 없음)', () => {
@@ -117,7 +116,8 @@ test('NOTE-게시 ③ 화면 코드: 사진은 주인 로그인으로만(basket-
 
 test('노트 화면: 메뉴 칸은 잠근 폴더 판정을 거치고, 받는 화면은 못 올린 사진 자리에 안내 한 줄', () => {
   const notes = read('app/basket-notes.js');
-  assert.match(notes, /pubMenu\(notePub\.stateOf\(note\.id\), \{locked:pinLock\.noteInLockedFolder\(note\)\}\)/);
-  assert.match(notes, /if \(kind !== 'stop' && pinLock\.noteInLockedFolder\(note\)\) return;/);
+  // V91-NM1 ②: [공유…] 창의 칸도 같은 계산(pubMenu, note-share-panel-model.mjs)에 잠근 폴더 판정을 넘기고, 화면 쪽도 끄기만 받는다.
+  assert.match(notes, /pub:\{ready:notePub\.isReady\(\), state:notePub\.stateOf\(note\.id\), locked:pinLock\.noteInLockedFolder\(note\)\}/);
+  assert.match(notes, /if \(locked && !\['link-off', 'blog-off'\]\.includes\(act\)\) return;/);
   assert.match(read('share/share.js'), /사진은 이 링크에서 보이지 않아요\./);
 });

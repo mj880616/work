@@ -64,3 +64,49 @@ test('main-e2e-watch.yml: App browser E2E check 끝남(main)만, 권한은 읽�
   // 'App browser E2E check'의 이름이 바뀌면 이 감시가 멈춘다 — 이름을 같이 본다.
   assert.match(readFileSync(new URL('../.github/workflows/app-e2e-check.yml', import.meta.url), 'utf8'), /^name: App browser E2E check$/m);
 });
+
+// CI-main연속merge(2026-12-09 사용자 결정, 요청 #3852 4번): 연달아 merge하면 사이 커밋 실행은 '취소됨'이 된다.
+test('취소된 사이 커밋 실행은 깨짐이 아니고, 가장 최근을 고를 때도 빠진다', async () => {
+  const {latestDecided} = await import('../scripts/ops/main-e2e-watch.mjs');
+  const a = run({id: 1, conclusion: 'failure', run_started_at: '2026-12-09T01:00:00Z'});
+  const b = run({id: 2, conclusion: 'cancelled', run_started_at: '2026-12-09T01:05:00Z'});
+  const pr = run({id: 3, event: 'pull_request', conclusion: 'success', run_started_at: '2026-12-09T01:06:00Z'});
+  const latest = latestDecided([b, a, pr]);
+  assert.equal(latest.id, 1);
+  // 취소 실행이 더 늦게 끝나도 진짜 실패(a)는 이슈를 연다.
+  assert.equal(decide({run: a, latest, openIssue: 0}), 'open');
+  assert.equal(decide({run: b, latest, openIssue: 0}), 'skip');
+  // 더 새 실행이 결과를 내면 옛 실패는 그대로 묻힌다(최신이 상태를 정함).
+  const c = run({id: 4, conclusion: 'success', run_started_at: '2026-12-09T01:10:00Z'});
+  assert.equal(decide({run: a, latest: latestDecided([a, b, c]), openIssue: 0}), 'skip');
+});
+
+test('실패 글: 마지막 통과 이후 커밋 SHA·PR 번호만(커밋 글 없음), 30개 넘으면 앞을 생략', async () => {
+  const {lastGreenBefore, commitList, sinceLines, MAX_LISTED_COMMITS} = await import('../scripts/ops/main-e2e-watch.mjs');
+  const now = run({id: 9, run_started_at: '2026-12-09T03:00:00Z'});
+  const runs = [
+    run({id: 5, conclusion: 'success', run_number: 50, head_sha: '1111111111111111', run_started_at: '2026-12-09T01:00:00Z'}),
+    run({id: 6, conclusion: 'success', event: 'schedule', run_number: 51, head_sha: '2222222222222222', run_started_at: '2026-12-09T02:00:00Z'}),
+    run({id: 7, conclusion: 'cancelled', run_started_at: '2026-12-09T02:30:00Z'}),
+    run({id: 8, conclusion: 'success', run_started_at: '2026-12-09T04:00:00Z'}),
+    now,
+  ];
+  assert.equal(lastGreenBefore(runs, now).id, 6);
+  const commits = commitList([
+    {sha: 'aaaaaaaaaaaaaaaa00', commit: {message: '[V1] 비밀 업무 내용 (#3801)\n\n본문'}},
+    {sha: 'bbbbbbbbbbbbbbbb00', commit: {message: 'Merge pull request #3802 from x/y'}},
+    {sha: 'cccccccccccccccc00', commit: {message: '번호 없는 커밋'}},
+  ]);
+  assert.deepEqual(commits, [{sha: 'aaaaaaaaaaaa', pr: 3801}, {sha: 'bbbbbbbbbbbb', pr: 3802}, {sha: 'cccccccccccc', pr: 0}]);
+  const body = failureBody({run: now, specs: [], since: sinceLines({green: runs[1], commits})});
+  assert.match(body, /마지막 통과 #51 \(`222222222222`\) 이후 들어간 커밋 3개/);
+  assert.match(body, /`aaaaaaaaaaaa` #3801/);
+  assert.match(body, /`cccccccccccc`\n/);
+  assert.doesNotMatch(body, /비밀 업무|번호 없는|본문/);
+  assert.match(sinceLines({green: null}).join('\n'), /찾지 못함/);
+  assert.match(sinceLines({green: runs[1], commits: null}).join('\n'), /읽지 못함/);
+  const many = Array.from({length: MAX_LISTED_COMMITS + 5}, (_, i) => ({sha: String(i).padStart(12, '0'), pr: i}));
+  const lines = sinceLines({green: runs[1], commits: many});
+  assert.equal(lines.length, 1 + 1 + MAX_LISTED_COMMITS);
+  assert.match(lines[1], /앞 5개 생략/);
+});

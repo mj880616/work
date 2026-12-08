@@ -488,6 +488,40 @@ export const NEWS_CATALOG: readonly NewsSource[] = Object.freeze([
   { key: "news-guardian-football", name: "The Guardian 축구", group: "foreign", region: "football", beat: "football", lang: "en", mode: "rss", take: "all", on: true, daily: 4,
     // 축구 섹션 RSS [사실, 12/04: 62건(받는 것 50), 최근 3일 24건 — 많아서 하루 4건]. 무료..
     extract: false, lists: ["https://www.theguardian.com/football/rss"], hosts: ["www.theguardian.com", "theguardian.com"], kindOf: article },
+  // ---- 한국어 매체 더하기(READ-한국어매체, 사용자 2026-12-05 "한국어 매체도 좀 더 찾아봐"). 확인: 원문 점검(12/05 1~3차, 운영과 같은 robots 판정) — 열리고 robots 허용·최근 글 있는 곳만. 뺀 곳·까닭은 docs/design/news-clipping.md 3.6절.
+  //   규칙은 앞 큐레이션 묶음과 같다(beat leisure·take all·기본 켬·extract:false). 한국어라 제목·소개 번역을 부르지 않는다(lang ko).
+  // 취미·생활 — region "life"
+  { key: "news-vogue-kr", name: "보그 코리아", group: "movement", region: "life", beat: "leisure", lang: "ko", mode: "rss", take: "all", on: true, daily: 3,
+    // 패션·뷰티·라이프스타일 매거진 RSS [사실, 12/05 러너 확인: 10건·전문 10, 최근 3일 10건]. 한국어라 제목 번역 없음.
+    extract: false, lists: ["https://www.vogue.co.kr/feed/"], hosts: ["www.vogue.co.kr", "vogue.co.kr"], kindOf: article },
+  { key: "news-wkorea", name: "W 코리아", group: "movement", region: "life", beat: "leisure", lang: "ko", mode: "rss", take: "all", on: true, daily: 3,
+    // 패션·문화·인테리어 매거진 RSS [사실, 12/05 러너 확인: 10건·전문 10, 최근 3일 10건]. 한국어라 제목 번역 없음.
+    extract: false, lists: ["https://www.wkorea.com/feed/"], hosts: ["www.wkorea.com", "wkorea.com"], kindOf: article },
+  { key: "news-allurekorea", name: "얼루어 코리아", group: "movement", region: "life", beat: "leisure", lang: "ko", mode: "rss", take: "all", on: true, daily: 2,
+    // 뷰티·라이프스타일 매거진 RSS [사실, 12/05 러너 확인: 10건·전문 10, 최근 3일 10건]. 한국어라 제목 번역 없음.
+    extract: false, lists: ["https://www.allurekorea.com/feed/"], hosts: ["www.allurekorea.com", "allurekorea.com"], kindOf: article },
+  { key: "news-maisonkorea", name: "메종 코리아", group: "movement", region: "life", beat: "leisure", lang: "ko", mode: "rss", take: "all", on: true, daily: 3,
+    // 인테리어·미술·디자인 매거진 RSS [사실, 12/05 러너 확인: 12건·전문 12, 최근 3일 4건, 경로 인테리어·미술디자인·스타일]. 한국어라 제목 번역 없음.
+    extract: false, lists: ["https://www.maisonkorea.com/feed/"], hosts: ["www.maisonkorea.com", "maisonkorea.com"], kindOf: article },
+  { key: "news-noblesse", name: "노블레스", group: "movement", region: "life", beat: "leisure", lang: "ko", mode: "rss", take: "all", on: true, daily: 2,
+    // 라이프스타일·시계·미식·여행 매거진 RSS [사실, 12/05 러너 확인: 10건·전문 10, 최근 3일 9건]. 한국어라 제목 번역 없음.
+    extract: false, lists: ["https://noblesse.com/feed/"], hosts: ["noblesse.com", "www.noblesse.com"], kindOf: article },
+  // 책·문화 — region "culture"
+  { key: "news-readersnews", name: "독서신문", group: "movement", region: "culture", beat: "leisure", lang: "ko", mode: "rss", take: "all", on: true, daily: 3,
+    // 책·출판 전문지 RSS [사실, 12/05 러너 확인: 50건, 최근 30일 50건·3일 10건, 소개만(전문 아님)]. 한국어라 제목 번역 없음.
+    extract: false, lists: ["https://www.readersnews.com/rss/allArticle.xml"], hosts: ["www.readersnews.com", "readersnews.com"], kindOf: article },
+  { key: "news-mhns", name: "문화뉴스", group: "movement", region: "culture", beat: "leisure", lang: "ko", mode: "rss", take: "all", on: true, daily: 3,
+    // 공연·전시·영화·책 문화 전문지 RSS [사실, 12/05 러너 확인: 50건·전문 50, 최근 3일 50건 — 많아서 하루 3건]. 한국어라 제목 번역 없음.
+    extract: false, lists: ["https://www.mhns.co.kr/rss/allArticle.xml"], hosts: ["www.mhns.co.kr", "mhns.co.kr"], kindOf: article },
+  { key: "news-chosun-culture", name: "조선일보 문화·생활", group: "movement", region: "culture", beat: "leisure", lang: "ko", mode: "rss", take: "all", on: true, daily: 3,
+    // 문화·생활 섹션 RSS [사실, 12/05 러너 확인: 100건(받는 것 50), 경로 책 19·문화 19·공연 3, 최근 3일 43건 — 많아서 하루 3건]. 한국어라 제목 번역 없음. 주소의 쿼리는 기존 조선일보 줄과 같다.
+    extract: false, lists: ["https://www.chosun.com/arc/outboundfeeds/rss/category/culture-life/?outputType=xml"], hosts: ["www.chosun.com", "chosun.com"], kindOf: article },
+  { key: "news-yna-culture", name: "연합뉴스 문화", group: "movement", region: "culture", beat: "leisure", lang: "ko", mode: "rss", take: "all", on: true, daily: 3,
+    // 문화 섹션 통신 RSS [사실, 12/05 러너 확인: 120건(받는 것 50), 최근 3일 50건 — 많아서 하루 3건]. 한국어라 제목 번역 없음.
+    extract: false, lists: ["https://www.yna.co.kr/rss/culture.xml"], hosts: ["www.yna.co.kr", "yna.co.kr", "m.yna.co.kr"], kindOf: article },
+  { key: "news-segye-culture", name: "세계일보 문화", group: "movement", region: "culture", beat: "leisure", lang: "ko", mode: "rss", take: "all", on: true, daily: 2,
+    // 문화 섹션 RSS [사실, 12/05 러너 확인: 20건, 최근 3일 20건]. 한국어라 제목 번역 없음.
+    extract: false, lists: ["https://www.segye.com/Articles/RSSList/segye_culture.xml"], hosts: ["www.segye.com", "segye.com"], kindOf: article },
 ] as NewsSource[]);
 
 export const NEWS_SOURCE_KEYS: readonly string[] = Object.freeze(NEWS_CATALOG.map((s) => s.key));

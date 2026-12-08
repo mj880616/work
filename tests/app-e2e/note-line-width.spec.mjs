@@ -141,3 +141,30 @@ test('폰(412)은 손잡이 없음, 글은 창 폭 그대로', async ({page}) =>
   if (process.env.CAPTURE_DIR) await page.screenshot({path: `${process.env.CAPTURE_DIR}/note-width-read-412.png`});
   expect(errors).toEqual([]);
 });
+
+// UI-글폭선연하게(사용자 요청 12/07 "글 폭 조절 가상선이 좀 진해보여 더 연하게"): 평소 1px·테두리색보다 연함, 올리면 2px·진함, 끌 때·초점은 3px. 잡는 범위 24px은 그대로.
+test('글 폭 선: 평소엔 1px로 연하고, 올리면 진해지고, 끌 때·초점은 눈에 띈다 (1280)', async ({page}) => {
+  const {errors} = await fixture(page, 1280);
+  const d = await openNote(page, 'n-doc', 1280);
+  const g = grip(d);
+  await expect(g).toBeVisible();
+  const look = () => g.evaluate(el => { const s = getComputedStyle(el, '::before'), b = getComputedStyle(document.body); const probe = document.createElement('i'); probe.style.color = getComputedStyle(document.documentElement).getPropertyValue('--kptu-border'); document.body.append(probe); const border = getComputedStyle(probe).color; probe.remove(); return {w: s.width, bg: s.backgroundColor, border, box: el.getBoundingClientRect().width}; });
+  const alpha = c => { const m = c.match(/\/\s*([\d.]+)\s*\)$/) || c.match(/^rgba\((?:[^,]+,){3}\s*([\d.]+)\)$/); return m ? Number(m[1]) : 1; }; // color(srgb … / a) 또는 rgba(…, a)
+  const rest = await look();
+  expect(rest.box).toBeGreaterThanOrEqual(24);
+  expect(rest.w).toBe('1px');
+  expect(alpha(rest.bg)).toBeLessThan(alpha(rest.border)); // 테두리색보다 연함
+  const b = await g.boundingBox();
+  await page.mouse.move(b.x + b.width / 2, b.y + 40);
+  await expect.poll(async () => (await look()).w).toBe('2px');
+  expect((await look()).bg).not.toBe(rest.bg);
+  await page.mouse.down();
+  await page.mouse.move(b.x + b.width / 2 - 20, b.y + 40, {steps: 3});
+  await expect(g).toHaveClass(/is-dragging/);
+  await expect.poll(async () => (await look()).w).toBe('3px');
+  await page.mouse.up();
+  await page.mouse.move(5, 5);
+  await g.focus(); await page.keyboard.press('ArrowRight');
+  await expect.poll(async () => (await look()).w).toBe('3px');
+  expect(errors).toEqual([]);
+});

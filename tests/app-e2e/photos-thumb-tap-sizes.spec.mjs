@@ -101,6 +101,9 @@ for (const [width, input] of WIDTHS) {
         const rail = root(p).locator('[data-photos-rail]');
         const got = await p.evaluate(() => getComputedStyle(document.querySelector('#photosRoot .photos-grid')).gridTemplateColumns.split(' ').length);
         expect(got, `${width}px 칸 수`).toBe(cols);
+        // STAB-V92: 막대는 달 목록(months)을 받은 뒤에야 보인다(그 전에는 hidden). 숨은 막대는 넘기기로 깨지 않으므로, 보인 뒤에 넘긴다
+        // (전에는 칸이 먼저 그려진 틈에 넘겨 '깨어남'을 영영 못 봄 — CI 간헐 실패).
+        await expect(rail).toBeVisible();
         await p.mouse.move(Math.round(width / 2), 500); await p.mouse.wheel(0, 200);
         await expect(rail).toHaveClass(/is-awake/);
         expect(await keepAwake(rail)).toBe(true);
@@ -153,11 +156,14 @@ for (const [width, input] of WIDTHS) {
         const per = await root(page).locator('.photos-zrow').first().locator('.photos-zph').count();
         expect(per).toBeGreaterThan(0);
         // 줄 맨 오른쪽 사진도 누르면 열린다(보이는 줄 중 마지막 칸).
-        const last = await page.evaluate(() => {
+        // STAB-V92: 줄이 다 그려져 자리가 멈출 때까지(두 번 잰 값이 같을 때까지) 다시 본다. 첫 칸이 보인 직후 한 번만 재면
+        // 아직 그리는 중이라 빈 값이었다(CI 간헐 실패). 움직이는 중에 누르면 빗나가므로 '멈춤'까지 본다.
+        let last = null, prev = '';
+        await expect.poll(async () => { const now = await page.evaluate(() => {
           const rows = [...document.querySelectorAll('#photosRoot .photos-zrow')];
           for (const row of rows) { const ph = [...row.querySelectorAll('button.photos-zph.has-photo')].filter(e => { const r = e.getBoundingClientRect(); return r.width > 0 && r.top > 120 && r.bottom < innerHeight - 90; }); if (ph.length) { const r = ph.at(-1).getBoundingClientRect(); return { x: Math.round(r.left + r.width / 2), y: Math.round(r.top + r.height / 2), day: ph.at(-1).dataset.photosZopen }; } }
           return null;
-        });
+        }); const key = JSON.stringify(now), still = !!now && key === prev; prev = key; last = now; return still; }, { message: '보이는 작은 사진', intervals: [100] }).toBe(true);
         expect(last, '보이는 작은 사진').toBeTruthy();
         await tapAt(page, touch, last.x, last.y);
         await expect(viewer(page)).toBeVisible();

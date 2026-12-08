@@ -24,19 +24,27 @@ async function fixture(page,{width,records=[],marks=[],snaps=[],events=[],calFai
   const set=page.clock.setFixedTime.bind(page.clock);page.clock.setFixedTime=()=>set(new Date(NOW));
  }
  const f=await openHome(page,{beforeLoad:old?null:()=>page.route(u=>u.origin===SB&&u.pathname==='/auth/v1/token',route=>route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({access_token:'home-access',refresh_token:'home-refresh',expires_at:4102444800,user:{id:owner,email:'home@example.org'}})}))});
- const db={records:records.map(r=>({...r})),marks:marks.map(m=>({...m})),posts:[],markWrites:[],cal:[],deletes:[]};
+ const db={records:records.map(r=>({...r})),marks:marks.map(m=>({...m})),posts:[],markWrites:[],cal:[],deletes:[],trash:[],restores:[]};
  const json=(route,data,status=200)=>route.fulfill({status,contentType:'application/json',body:JSON.stringify(data)});
  await page.route(SB+'/rest/v1/app_suborganizations?**',route=>{const q=new URL(route.request().url()).searchParams,id=q.get('id');return json(route,id?orgList.filter(o=>'eq.'+o.id===id):orgList)});
  await page.route(SB+'/rest/v1/app_suborganization_assignees?**',route=>{const q=new URL(route.request().url()).searchParams;return json(route,q.get('user_id')?[{user_id:owner}]:orgList.map(o=>({organization_id:o.id,user_id:owner})))});
  await page.route(u=>u.origin===SB&&u.pathname==='/rest/v1/app_suborganization_updates',async route=>{
   const req=route.request(),q=new URL(req.url()).searchParams;
   if(req.method()==='POST'){const b=req.postDataJSON();db.posts.push(b);const row={id:uid(),created_at:'2026-11-17T01:00:05Z',detail_text:null,doc:null,end_day:null,source_kind:null,...b};db.records.push(row);return json(route,[row],201)}
-  if(req.method()==='DELETE'){const id=(q.get('id')||'').replace(/^eq\./,''),org=(q.get('organization_id')||'').replace(/^eq\./,'');db.deletes.push({id,org,select:q.get('select'),prefer:req.headers()['prefer']||''});const hit=db.records.filter(r=>r.id===id&&r.organization_id===org);db.records=db.records.filter(r=>!hit.includes(r));return json(route,hit.map(r=>({id:r.id})))}
+  // TRASH-조직기록 ②: 서버 삭제 가로채기 흉내 — 행은 휴지통으로(목록에서 빠짐), 돌려받는 줄은 없다.
+  if(req.method()==='DELETE'){const id=(q.get('id')||'').replace(/^eq\./,''),org=(q.get('organization_id')||'').replace(/^eq\./,'');db.deletes.push({id,org,select:q.get('select'),prefer:req.headers()['prefer']||''});const hit=db.records.filter(r=>r.id===id&&r.organization_id===org);db.records=db.records.filter(r=>!hit.includes(r));db.trash.push(...hit);return route.fulfill({status:204,body:''})}
   if(req.method()==='PATCH'&&db.failPatch)return json(route,{message:'down'},500);
   if(req.method()==='PATCH'){const b=req.postDataJSON(),id=(q.get('id')||'').replace(/^eq\./,'');db.patches=[...(db.patches||[]),{id,...b}];const hit=db.records.filter(r=>r.id===id);hit.forEach(r=>Object.assign(r,b));return json(route,hit)}
   if(dayNoneOff&&(q.get('select')||'').includes('day_none'))return json(route,{code:'42703',message:'column app_suborganization_updates.day_none does not exist'},400);
   const org=q.get('organization_id')||'',ids=org.startsWith('eq.')?[org.slice(3)]:org.replace(/^in\.\(|\)$/g,'').split(',');
   return json(route,db.records.filter(r=>ids.includes(r.organization_id)));
+ });
+ // TRASH-조직기록 ②: 조직 기록 휴지통 목록·되살리기(org_record) 흉내.
+ await page.route(u=>u.origin===SB&&u.pathname.startsWith('/rest/v1/rpc/app_trash_'),route=>{
+  const fn=new URL(route.request().url()).pathname.split('/').pop(),b=route.request().postDataJSON()||{};
+  if(fn==='app_trash_list')return json(route,b.p_kind==='org_record'?db.trash.map(r=>({kind:'org_record',id:r.id,table:'update',organization_id:r.organization_id,preview:r.raw_text,deleted_at:NOW,parent_in_trash:false})):[]);
+  const i=db.trash.findIndex(r=>r.id===b.p_id);if(fn!=='app_trash_restore'||i<0)return json(route,{message:'TRASH_NOT_FOUND'},400);
+  const [row]=db.trash.splice(i,1);db.records.push(row);db.restores.push(row.id);return json(route,{ok:true,kind:'org_record',id:row.id,table:'update',restored:1});
  });
  for(const t of ['app_notes','app_record_links','app_org_status_rows'])await page.route(u=>u.origin===SB&&u.pathname===`/rest/v1/${t}`,route=>json(route,[]));
  await page.route(u=>u.origin===SB&&u.pathname==='/rest/v1/app_report_line_marks',async route=>{
@@ -135,7 +143,7 @@ for(const width of [390,884,1280])test(`[전체 표] 조직보고 창: 쓰기 �
  await expect(status(page)).toHaveText('기록을 남겼어요.');
  expect(db.posts.at(-1)).toMatchObject({organization_id:OB,raw_text:'합성 점검 회의',occurred_at:'2026-11-18T12:00:00+09:00',source_kind:'user'});
  // 빼기 → '뺀 줄 1', 그 주 표시 한 행(choice out).
- await menu(page,oa(page),'합성 교섭 상견례','보고에서 빼기');
+ await menu(page,oa(page),'합성 교섭 상견례','빼기');
  await expect(status(page)).toHaveText('이번 주부터 보고에서 뺐어요.');
  expect(db.markWrites.at(-1)).toMatchObject({m:'POST',workspace_id:'w',week_start:W,section:'org',ref_kind:'org_update',choice:'out'});
  await expect(shown(oa(page))).toHaveCount(2);
@@ -185,7 +193,7 @@ test('[전체 표] 일정: 빼면 다음 주에도 빠짐 · 기록과 같은 �
  const ev=ob(page).locator('.wl-cell > .rw-line[data-rw-kind="event"]');
  await expect(ev).toContainText('공동 일정');
  await expect(oa(page).locator('.rw-line[data-rw-kind="event"]')).toHaveCount(0);
- await menu(page,ob(page),'공동 일정','보고에서 빼기');
+ await menu(page,ob(page),'공동 일정','빼기');
  await expect(status(page)).toHaveText('이번 주부터 보고에서 뺐어요.');
  expect(db.markWrites.at(-1)).toMatchObject({m:'POST',ref_kind:'event',ref_key:'ev3',choice:'out'});
  await expect(ev).toHaveCount(0);
@@ -234,7 +242,7 @@ test('[전체 표] 확정한 주 = 개인 확정본 사진 + 흐린 확정 뒤 �
  await expect(oa(page).locator('.wl-cell > .rw-line:not(.rw-after)')).toHaveText([/합성 확정 뒤 고친 글/]);
  expect(db.markWrites.at(-1)).toMatchObject({m:'POST',section:'org',ref_key:a.id,report_body:'합성 확정 뒤 고친 글',week_start:'2026-11-09'});
  // [보고에서 빼기] → 뺀 줄 1, [되돌리기]로 다시.
- await menu(page,oa(page),'합성 확정 뒤 고친 글','보고에서 빼기');
+ await menu(page,oa(page),'합성 확정 뒤 고친 글','빼기');
  await expect(oa(page).locator('.wl-cell > .rw-line:not(.rw-after)')).toHaveCount(0);
  await expect(oa(page).locator('[data-rw-fold="out"]')).toContainText('뺀 줄 1');
  expect(errors).toEqual([]);
@@ -400,7 +408,7 @@ for(const width of [412,884,1280])test(`[전체 표] [수정] 상자: 날짜와 
  await expect(line().locator('.row-more')).not.toContainText('원문 보기');
  await expect(line().locator('.row-more')).not.toContainText('원래 글로');
  const names=await line().locator('.row-more').evaluate(m=>[...m.querySelectorAll('button')].map(b=>b.textContent.trim()).filter(Boolean));
- expect(names).toEqual(['수정','보고에서 빼기','기록 열기','기록 삭제']);
+ expect(names).toEqual(['수정','빼기','기록 열기','기록 삭제']);
  await page.keyboard.press('Escape');
  // ① 날짜 누름 → 그 줄 자리 상자(날짜에 초점) → 하루 11.18만 저장(보고용 글 쓰기 없음)
  const top=await lineTop(line());
@@ -601,7 +609,7 @@ test('[전체 표] 주간보고→조직 기록 채우기: 여러 번 저장해�
  await expect(box(page)).toHaveCount(0);
  expect(db.posts).toHaveLength(1);
  // (e) 보고에서 빼도 채운 기록은 그대로(지우기 요청 없음)
- await menu(page,oa(page),'합성 현장 방문','보고에서 빼기');
+ await menu(page,oa(page),'합성 현장 방문','빼기');
  await expect(status(page)).toHaveText('이번 주부터 보고에서 뺐어요.');
  expect(db.deletes).toEqual([]);
  expect(db.records.map(r=>r.raw_text)).toEqual(['합성 현장 방문 — 요구 3건 받음']);
@@ -849,9 +857,10 @@ test('[전체 표] 줄 순서: 서버가 아직 모르는 칸이면(적용 전) 
  expect(errors).toEqual([]);
 });
 
-// UI-보기줄자리(S56-9, 11/10): 폰(~760px)은 [목록|전체 표]가 공용 아래 전환 줄(하단 탭 바로 위 가운데), 목록 맨 아래 줄은 끝까지 내리면 그 줄 위에 보인다.
-// 넓은 화면(761px~)은 ORG-탭안보기메뉴(2026-11-29)로 이 줄이 없고 큰 탭 [조직 관리 목록 ⌄] 안 메뉴(tests/app-e2e/org-tab-view-menu.spec.mjs).
-for(const width of [390,412,884,1280])test(`[목록|전체 표] 자리 ${width}px: 폰 아래 가운데·맨 아래 줄 안 가림, 넓은 화면은 줄 없이 큰 탭 안`,async({page})=>{
+// V90-TB1(2026-12-08 사용자 결정, 앞 UI-보기줄자리 S56-9를 대신함): 폰(~760px)의 [목록|전체 표]는 아래 전환 줄이 아니라 앱 머리 줄 제목 '조직·사업' 오른쪽(작은 크기)이고,
+// 아래 하단바 위 가운데 전환 줄은 큰 탭 [조직|사업|주간 보고]다. 목록 맨 아래 줄은 끝까지 내리면 그 줄 위에 보인다.
+// 넓은 화면(761px~)은 ORG-탭안보기메뉴(2026-11-29)로 이 줄이 없고 큰 탭 [조직 관리 목록 ⌄] 안 메뉴(tests/app-e2e/org-tab-view-menu.spec.mjs). 자리 전수는 org-biz-tabs-bottom.spec.mjs.
+for(const width of [390,412,884,1280])test(`[목록|전체 표] 자리 ${width}px: 폰 머리 줄 제목 오른쪽·맨 아래 줄 안 가림, 넓은 화면은 줄 없이 큰 탭 안`,async({page})=>{
  const {errors}=await fixture(page,{width});
  await clickView(page,'team');
  const tabs=page.locator('#soTeamTabs');
@@ -863,27 +872,21 @@ for(const width of [390,412,884,1280])test(`[목록|전체 표] 자리 ${width}p
   return;
  }
  await expect(tabs).toBeVisible();
- const tb=await tabs.boundingBox();
- const list=await page.locator('#soOrganizationList').boundingBox();
- if(width<=760){
-  expect(await tabs.evaluate(el=>getComputedStyle(el).position)).toBe('fixed');
-  expect(Math.abs(tb.x+tb.width/2-width/2)).toBeLessThanOrEqual(2);
-  const nav=await page.evaluate(()=>{const v=getComputedStyle(document.documentElement).getPropertyValue('--kptu-mobile-tab-height');return parseFloat(v)||0});
-  expect(Math.abs(900-nav-(tb.y+tb.height))).toBeLessThanOrEqual(8);
-  expect(tb.y).toBeGreaterThan(list.y);
-  // 목록 맨 아래 줄(옛 '참고 묶음' 입구는 S71-22에서 지움)이 아래 [목록|전체 표]에 가리지 않는다.
-  const ref=page.locator('#soOrganizationList .so-row').last();
-  await page.evaluate(()=>window.scrollTo(0,document.documentElement.scrollHeight));
-  await expect(ref).toBeVisible();
-  const rb=await ref.boundingBox(),tb2=await tabs.boundingBox();
-  expect(rb.y+rb.height).toBeLessThanOrEqual(tb2.y+1);
-  await page.locator('#soTeamTabs').getByRole('tab',{name:'전체 표'}).click();
-  await expect(page.locator('#soOverview')).toBeVisible();
-  await expect(tabs).toBeVisible();
- }else{
-  expect(await tabs.evaluate(el=>getComputedStyle(el).position)).not.toBe('fixed');
-  expect(tb.y+tb.height).toBeLessThanOrEqual(list.y+1);
- }
+ expect(await tabs.evaluate(el=>el.closest('.mobile-shell-header')!==null)).toBe(true);
+ const tb=await tabs.boundingBox(),head=await page.locator('#appView > .mobile-shell-header').boundingBox(),name=await page.locator('#appView > .mobile-shell-header [data-mobile-view-name]').boundingBox();
+ expect(tb.x).toBeGreaterThanOrEqual(name.x+name.width-1);
+ expect(tb.y+tb.height).toBeLessThanOrEqual(head.y+head.height+8);
+ // 아래 전환 줄 자리는 큰 탭 줄이 쓴다. 목록 맨 아래 줄이 그 줄에 가리지 않는다.
+ const big=page.locator('#teamView [data-orgbiz-tabs]');
+ const bb=await big.boundingBox();
+ const ref=page.locator('#soOrganizationList .so-row').last();
+ await page.evaluate(()=>window.scrollTo(0,document.documentElement.scrollHeight));
+ await expect(ref).toBeVisible();
+ const rb=await ref.boundingBox();
+ expect(rb.y+rb.height).toBeLessThanOrEqual(bb.y+1);
+ await page.locator('#soTeamTabs').getByRole('tab',{name:'전체 표'}).click();
+ await expect(page.locator('#soOverview')).toBeVisible();
+ await expect(tabs).toBeVisible();
  expect(errors).toEqual([]);
 });
 
@@ -914,7 +917,7 @@ for(const width of [412,1280])test(`[전체 표] 뺀 줄·지난 기록 줄 ⋯ 
  // 줄 끝 큰 단추([넣기]·[되돌리기])는 없고 줄마다 ⋯ 하나.
  await expect(oa(page).locator('.rw-fold .wl-btns')).toHaveCount(0);
  await expect(oa(page).locator('.rw-fold .rw-line > .row-more')).toHaveCount(3);
- const base=(await menuTexts(shown(oa(page)).first())).filter(t=>t!=='보고에서 빼기');
+ const base=(await menuTexts(shown(oa(page)).first())).filter(t=>t!=='빼기');
  expect(base).toContain('수정');expect(base).not.toContain('보고용으로 수정');expect(base.at(-1)).toBe('기록 삭제'); // WORD-수정(11/29)
  const fold1=oa(page).locator('[data-rw-fold-box="folded"] .rw-line').first(),out1=oa(page).locator('[data-rw-fold-box="out"] .rw-line').first();
  await expect(fold1.locator('.row-more')).toHaveCount(1);
@@ -950,7 +953,7 @@ test('[전체 표] 뺀 줄 ⋯ [되돌리기]·지난 기록 줄 ⋯ [넣기]는
  expect(db.deletes).toEqual([]);
  expect(errors).toEqual([]);
 });
-for(const width of [412,1280])test(`[전체 표] 줄 ⋯ [기록 삭제] ${width}px: 한 번 묻고(아니오면 요청 없음), 예면 그 조직의 그 기록 한 행 DELETE, 보이는 줄·지난 기록·뺀 줄 모두, 일정 줄은 삭제 없음`,async({page})=>{
+for(const width of [412,1280])test(`[전체 표] 줄 ⋯ [기록 삭제] ${width}px: 묻지 않고 그 조직의 그 기록 한 행을 휴지통으로(되돌리기 알림), 보이는 줄·지난 기록·뺀 줄 모두, 일정 줄은 삭제 없음`,async({page})=>{
  const {records,marks,outRec}=rowsFixture();
  const events=[EV('ev9','2026-11-19','합성 가 지부 간담회')];
  const {db,errors}=await fixture(page,{width,records,marks,events});
@@ -961,38 +964,38 @@ for(const width of [412,1280])test(`[전체 표] 줄 ⋯ [기록 삭제] ${width
  expect(await menuTexts(ev)).toContain('일정 열기');
  expect(await menuTexts(ev)).not.toContain('기록 삭제');
  await page.keyboard.press('Escape');
- // 보이는 줄: 아니오 → 요청 없음.
+ // 보이는 줄: 묻지 않고 휴지통으로(TRASH-조직기록 ② — 되돌리기 알림이 있으면 확인 없음, K1). DELETE 한 번(조직 창 삭제와 같은 주소 모양).
  const first=oa(page).locator('.wl-cell > .rw-line[data-rw-kind="org_update"]',{hasText:'합성 이번 주 줄'});
+ const undo=page.locator('[data-undo-notice]');
  await first.locator('summary').click();
  await first.locator('.row-more').getByText('기록 삭제',{exact:true}).click();
- await page.locator('.kptu-ask').waitFor({state:'visible'});
- if(SHOTS)await page.screenshot({path:`${SHOTS}/org-row-delete-ask-${width}.png`});
- expect(await answerAsk(page,false)).toBe('이 기록을 삭제할까요?');
- expect(db.deletes).toEqual([]);
- await expect(first).toHaveCount(1);
- // 예 → DELETE 한 번(조직 창 삭제와 같은 주소 모양), 줄이 사라지고 알림.
- await first.locator('summary').click();
- await first.locator('.row-more').getByText('기록 삭제',{exact:true}).click();
- await answerAsk(page,true);
- await expect(status(page)).toHaveText('기록을 삭제했어요.');
+ await expect(undo.locator('[data-undo-text]')).toHaveText('기록을 휴지통으로 옮겼어요.');
+ if(SHOTS)await page.screenshot({path:`${SHOTS}/org-row-delete-trash-${width}.png`});
+ await expect(page.locator('.kptu-ask')).toHaveCount(0);
  expect(db.deletes).toHaveLength(1);
- expect(db.deletes[0]).toMatchObject({org:OA,select:'id'});
- expect(db.deletes[0].prefer).toContain('return=representation');
+ expect(db.deletes[0]).toMatchObject({org:OA,select:null});
+ expect(db.deletes[0].prefer).toContain('return=minimal');
  expect(db.records.some(r=>r.raw_text==='합성 이번 주 줄')).toBe(false);
+ await expect(oa(page).locator('.rw-line',{hasText:'합성 이번 주 줄'})).toHaveCount(0);
+ // [되돌리기] → 휴지통에서 되살려 표에 다시 나온다. 다시 지운다.
+ await undo.getByRole('button',{name:'되돌리기'}).click();
+ await expect(oa(page).locator('.rw-line',{hasText:'합성 이번 주 줄'})).toHaveCount(1);
+ expect(db.restores).toHaveLength(1);
+ const again=oa(page).locator('.wl-cell > .rw-line[data-rw-kind="org_update"]',{hasText:'합성 이번 주 줄'});
+ await again.locator('summary').click();
+ await again.locator('.row-more').getByText('기록 삭제',{exact:true}).click();
  await expect(oa(page).locator('.rw-line',{hasText:'합성 이번 주 줄'})).toHaveCount(0);
  // 지난 기록 줄·뺀 줄도 같은 길.
  await oa(page).locator('[data-rw-fold="folded"]').click();
  const gone=oa(page).locator('[data-rw-fold-box="folded"] .rw-line',{hasText:'합성 지난 줄 7'});
  await gone.locator('summary').click();
  await gone.locator('.row-more').getByText('기록 삭제',{exact:true}).click();
- await answerAsk(page,true);
  await expect(oa(page).locator('.rw-line',{hasText:'합성 지난 줄 7'})).toHaveCount(0);
  await oa(page).locator('[data-rw-fold="out"]').click();
  await foldMenu(oa(page),'합성 뺀 줄 하나','기록 삭제');
- await answerAsk(page,true);
  await expect(oa(page).locator('[data-rw-fold="out"]')).toHaveCount(0);
  expect(db.deletes.map(d=>d.id)).toContain(outRec.id);
- expect(db.deletes).toHaveLength(3);
+ expect(db.deletes).toHaveLength(4);
  expect(db.deletes.every(d=>d.org===OA)).toBe(true);
  // 새로 읽어도(다음 주 갔다 오기) 서버에서 지워져 있다. 보고 표시 쪽 DELETE(app_report_line_marks)는 하나도 없다.
  await page.locator('#soOverview [data-week-step="1"]').click();

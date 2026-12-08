@@ -188,3 +188,72 @@
 - [파일] 화면에 영구 삭제·클라우드 휴지통 비우기를 넣지 않는다(`files-explorer.md`).
 - 휴지통을 위해 RLS를 넓히거나 운영자가 남의 휴지통 내용을 보게 하지 않는다(AGENTS.md 3절 '남의 기록 안 보기'). 자동 비움 확인은 지운 개수만 본다.
 - 일기·업무일지(하루 1행)를 휴지통에 넣지 않는다.
+
+## 6. 2026-12-07 현황 — 이미 된 것·남은 것(이슈 #3636, V89-TR1)
+
+요청 요약(이슈 #3636): 휴지통 우클릭 = [휴지통 비우기] 한 줄 / 조직 기록 → 사업 기록 → 저장한 글 → 자료실 순으로 휴지통 / 30일 자동 비우기.
+
+### 6-1. 화면별 표
+
+| 자료·화면 | 앱 휴지통 | 비우기 | 우클릭 [휴지통 비우기](C15) | 자동 비우기 | 서버 삭제 방식 |
+| --- | --- | --- | --- | --- | --- |
+| 노트 | ○ 나무 '휴지통 N'·휴지통 칸 | ○ 머리 [휴지통 비우기] | **○ 이번 PR**(나무 줄·칸) | ✕ | `deleted_at` + 삭제 가로채기 트리거, 비우기 = 줄마다 `app_trash_purge('note')` |
+| 업데이트 | △ 사업 관리 휴지통 탭에만 | ✕ | ✕(탭에 비우기 없음) | ✕ | 같은 `note` 종류 |
+| 사업영역·담당조직·사업 보고·자료실 폴더·공유 페이지 | ○ 사업 관리 › 보관 창 [휴지통] 탭 | ✕(줄마다 영구 삭제만) | ✕ — 비우기를 더할지 사용자 결정(standard-interactions 8절 표) | ✕ | `deleted_at` + 트리거, `app_trash_purge(종류)` |
+| 사진(원드라이브) | ○ [휴지통] 보기('.WORK ON+ 휴지통' 폴더) | ○ [모두 비우기] → 원드라이브 휴지통 | **○ 이번 PR**(원드라이브 상자 '휴지통' 줄·휴지통 보기 머리 줄) | ○ 30일(Edge `onedrive-photos`가 목록을 열 때 조금씩) | 원드라이브 이동 |
+| 폰 앱 휴지통([파일] 폰) | ○ 시트 | ○ [모두 비우기] | 해당 없음(폰 앱 안에서만 보임, PC 우클릭 없음 — C6) | ○ 30일 | 폰 앱 |
+| [파일] 구글 드라이브·원드라이브 휴지통 | 바깥 휴지통 보기 | ✕(일부러, `files-explorer.md` 4) | **손대지 않음 — '메뉴 없음으로 할지' 사용자 결정 대기** | 각 클라우드 30일 | 바깥 |
+| 텔레그램 소식(운영자) | △ 숨김 선반 | ✕(서버 영구 삭제 함수 없음) | ✕ | ✕ | `app_feed_set_state` trashed |
+| **조직 기록·조직 메모·조직 타임라인** | ○ 조직 관리 ⋯ 아래쪽('쓰는 법' 바로 위) '휴지통 N' 창(②) + 사업 관리 보관 창 [휴지통] 탭 | ○ 창 머리 [휴지통 비우기] | ○ 창 안 어디서나(②) | ✕ | `deleted_at` + 삭제 가로채기 트리거(②, `20261208200000`), 비우기 = 줄마다 `app_trash_purge('org_record')` |
+| **사업 기록 줄·진행 기록·진행상황** | ✕ 영구 | — | — | — | 영구 — ②-2 |
+| **저장한 글(직접 넣은 글)** | ✕ 영구 | — | — | — | 영구 — ②-3 |
+| **자료실 자료** | ✕ 6초 되돌리기 뒤 행 영구 + Drive 휴지통 | — | — | — | 영구 — ②-4(별도 설계) |
+
+### 6-2. 줄 세우는 PR(같은 영역 한 번에 하나)
+
+1. **이번 PR**: C15 우클릭 공용 길(`context-menu.js` `data-ctx-trash` → `kptu:trash-empty`, 공용 `ftTrashRowHtml({emptyKey})`) + 노트·사진. DB·Edge 없음.
+2. **조직 기록 휴지통(`org_record`)** — DB 1건 + Edge 거르기 + 화면. 조사 결과 이번 PR에 넣지 않은 까닭: 세 표를 읽는 길이 화면 REST만이 아니다. SECURITY DEFINER 함수(소유자 권한이라 restrictive 숨김 정책을 건너뜀)가 여럿 읽는다 — Claude 연결 읽기·쓰기(`app_mcp_org_status`·`app_mcp_business_reports`·`app_mcp_write`·`app_mcp_write_undo` 등), 찾기(`app_search_records`), 겹침 검사(`app_record_overlap_*`), 주간 보고 줄 지킴이(`private.app_weekly_org_lines_guard`·`app_report_line_marks_guard`·`app_report_snapshots_guard`), 묶음 공유(`app_collab_*`). service_role Edge도 `ai-assist`·`drive-summary`·`record-backup` 3곳. 이 모두에 `deleted_at is null` 거르기를 **먼저**(Expand → Deploy) 넣어야 휴지통 기록이 다른 길로 새지 않는다. 그래서 순서: (a) 함수·Edge 거르기 PR(칸이 아직 없으면 거르기가 무해하도록 `deleted_at` 칸 추가를 같은 migration 맨 앞에) → (b) 트리거·숨김 정책·`app_trash_*` 분기 → (c) 화면(삭제 확인 글 '휴지통으로', 사업 관리 휴지통 탭 종류 '조직 기록').
+3. 사업 기록(`project_record`) → 4. 저장한 글(`reading`) → 5. 자료실 자료(`document`, Edge 33곳 전수 — 별도 설계 문서부터). 모두 2와 같은 틀·같은 순서.
+
+### 6-3. 30일 자동 비우기 — 확인 결과와 설계(적용 안 함)
+
+- **확인 결과**: 앱 서버 휴지통(`deleted_at`)을 저절로 비우는 것은 **없다**. `supabase/migrations`에 휴지통 cron·자동 삭제 함수가 없고(`cron.schedule`은 `web2_feed_outside`·`web2_cron_history_trim` 등뿐), 사업 관리 휴지통 탭 안내도 '자동으로 비우지 않음'. 30일이 이미 있는 것은 사진(원드라이브, Edge)·폰 앱 휴지통·바깥 클라우드뿐이다.
+- **설계**(사용자 결정 '30일 자동'을 받은 뒤 별도 DB PR, 짝 파일 5개 `docs/ops-db-workflow.md` 확장 규칙 + cron 예약 등록 규칙):
+  - 함수 `private.app_trash_auto_purge()` 하나: SECURITY DEFINER, `search_path=''`, **실행 권한은 아무 API 역할에도 주지 않음**(cron 전용, `revoke all ... from public, anon, authenticated, service_role`). 하는 일은 종류마다 `delete from <표> where deleted_at is not null and deleted_at < now() - interval '30 days'` 뿐. 이미 휴지통인 행이라 삭제 가로채기 트리거가 실제 삭제를 통과시킨다(`app_trash_purge`와 같은 길). 한 번에 종류마다 500행까지(나머지는 다음 날).
+  - 지우지 않고 건너뛰는 것: 공유 페이지에 사진 파일이 남은 것(파일은 Edge가 먼저 지워야 함 — 지금 `app_trash_purge('share_page')`와 같은 거절 조건), 위(사업영역·폴더)가 아직 휴지통 안에 30일이 안 된 하위 행(묶음째 같이 지워짐 — `deleted_root_id` 기준으로 뿌리 행의 날짜만 봄).
+  - cron 하나 `web2_trash_auto_purge`(고정 이름, 하루 한 번 새벽, 같은 이름은 unschedule 뒤 다시 등록), 명령은 `select private.app_trash_auto_purge()` 한 줄. 권한·역할·RLS·정책·외부 주소 호출 없음.
+  - 화면: 휴지통 머리 아래 작은 회색 한 줄 '30일 지나면 저절로 지워져요'(3-2절), 사업 관리 탭의 '자동으로 비우지 않으며…' 글 교체.
+  - 시험: `supabase/tests`에 30일 지난 행만 지워지고 29일 행·휴지통 아닌 행·다른 작업공간 경계는 그대로인지(함수는 작업공간 구분 없이 날짜로만 지우므로 남의 행을 읽거나 보여 주지 않는다 — 운영 확인은 지운 개수만).
+  - 자료실 자료(`document`)는 Drive 휴지통 보내기가 필요해 SQL cron이 아니라 Edge 예약으로 따로(②-4 때).
+
+### 6-4. 조직 기록 휴지통 ①(Expand, `20261208100000_org_record_trash_cols`) — 읽는 길 전수 표(2026-12-08)
+
+6-2의 "SECURITY DEFINER 함수가 여럿 읽는다"는 저장소 원문으로 다시 보니 사실과 달랐다: 세 표를 읽는 DB 함수 7개는 **모두 SECURITY INVOKER**다(호출한 로그인 사용자 권한). 그래서 함수 본문을 고치지 않고, 숨김 정책(restrictive, authenticated, `deleted_at is null`)을 ①에서 칸과 함께 더하는 것으로 이 길들이 모두 거른다. 운영에 세 표를 읽는 DEFINER 함수·보기가 하나라도 있으면 ①의 사전 확인이 멈춘다. 시험 `tests/security/org-record-trash-readers.test.mjs`가 이 목록을 저장소 원문에서 고정한다.
+
+| 읽는 곳 | 종류 | 권한 | 거르기 |
+| --- | --- | --- | --- |
+| `public.app_mcp_org_status` | Claude 연결 읽기 | INVOKER | 숨김 정책 |
+| `public.app_mcp_write`(조직 기록 읽기·고치기) | Claude 연결 쓰기 | INVOKER | 숨김 정책(휴지통 기록은 NOT_FOUND) |
+| `public.app_mcp_write_undo` | Claude 연결 되돌리기 | INVOKER | 숨김 정책(0줄 → 되돌리기 실패로 알림) |
+| `public.app_search_records`(조직 기록·타임라인) | 찾기 | INVOKER | 숨김 정책 |
+| `private.app_record_overlap_guard` | 겹침 검사 지킴이(트리거) | INVOKER | 숨김 정책(휴지통 기록은 없는 기록으로 거절) |
+| `private.app_weekly_org_lines_guard` | 주간 보고 조직 줄 지킴이(트리거) | INVOKER | 숨김 정책 |
+| `private.app_report_line_marks_guard` | 보고 표시 지킴이(트리거) | INVOKER | 숨김 정책 |
+| `private.app_report_snapshots_guard` | 보고 확정 사진 지킴이 | — | 해당 없음(세 표를 읽지 않음) |
+| `app_collab_*` 묶음 공유 | 공유 | — | 해당 없음(세 표를 읽지 않음, 조직 기록 공유는 아직 없음) |
+| `memos_owner_insert` 정책의 조직 기록 확인 | 메모 붙이기 | 정책(INVOKER) | 숨김 정책 |
+| Edge `drive-summary`(`core.mjs`) | 요약 사본 | **service_role** | `deleted_at=is.null` 직접(①에서 더함, DB 적용 뒤 배포) |
+| Edge `ai-assist`(`handler.ts`) | AI 레이더·자동 기록·겹침·한 줄 | 사용자 토큰 | 숨김 정책 |
+| Edge `record-backup`(`model.mjs`) | 내 기록 백업 | 사용자 토큰 | 숨김 정책(휴지통 기록은 백업에 안 들어감 — 노트 휴지통과 같음) |
+| 화면 REST(`org-row-delete.js`·`workplace-detail.js`·`record-window-*` 등) | 화면 | 사용자 토큰 | 숨김 정책 |
+
+다음 ②: 삭제 가로채기 트리거 3개(`<표>_a_trash_before_delete`), `app_trash_list/restore/purge` 종류 `org_record`(조직이 휴지통이면 되살리기 `TRASH_PARENT_IN_TRASH`), 화면(삭제 확인 글 '휴지통으로', 조직 관리 ⋯ '휴지통 N' 입구, 공용 `[data-ctx-trash]` 비우기). ②의 DB 적용은 drive-summary ① 판 배포를 확인한 뒤에만 한다.
+
+### 6-5. 조직 기록 휴지통 ②(`20261208200000_org_record_trash_db` + 화면, 2026-12-08)
+
+- **DB**: 세 표에 삭제 가로채기 트리거 3개(함수 하나 `private.app_trash_org_record_before_delete`, DEFINER·실행권 없음) — 화면의 REST DELETE는 그대로 두고 `deleted_at`만 채운다. 이미 휴지통 행·조직/작업공간 삭제 cascade(트리거 깊이 2 이상)는 지금처럼 지운다. `app_trash_list/restore/purge`에 종류 `org_record`(세 표 묶음, 줄마다 `table` = update·memo·timeline, 조직 이름, 조직이 휴지통이면 `parent_in_trash`). 주인 확인은 기록이 달린 조직의 작업공간. 조직이 휴지통이면 되살리기 거절(`TRASH_PARENT_IN_TRASH`), 영구 삭제는 됨. Claude 연결 '만들기' 되돌리기(`app_mcp_write_undo`)도 휴지통으로.
+- **화면**: 조직 기록·메모·타임라인 [삭제](조직 창·조직보고 창 모두 `org-row-delete.js` 한 길)는 **묻지 않고** 휴지통으로 + '…휴지통으로 옮겼어요 · [되돌리기]'(K1: 되돌리기가 있으면 확인 없음). 서버가 아직 종류를 모르면(DB 적용 전) '준비 중' 알림만 하고 요청을 보내지 않는다.
+- **휴지통 창**: 조직 관리 ⋯ 아래쪽('쓰는 법' 바로 위) '휴지통 N'(0이면 흐린 줄, DB 적용 전이면 줄 없음) → [파일] 휴지통과 같은 아래 창(`folder-dest-sheet.css`)에 공용 줄(`trash-row.js`). 목록·되살리기·영구 삭제·비우기·고르기·폰 밀기·우클릭 비우기는 노트 휴지통과 같은 공용 부품 `app/trash-box.js` 하나(노트 휴지통 `note-trash.js`도 이것으로 옮김). 메뉴 건수와 창은 서버 목록을 받은 뒤 한 번에 그린다. 줄 = '조직 · (메모·타임라인 항목이면 그 이름 ·) 제목·본문 앞부분', 조직이 휴지통이면 되살리기 잠김 + 날짜 자리 '담당조직을 먼저 되살려 주세요.'
+- **C15**: PC 우클릭은 창 어디서나 [휴지통 비우기] 한 줄(창 머리·목록에 `data-ctx-trash`). 폰 꾹 누르기는 C6대로 줄 고르기(비우기는 머리 [휴지통 비우기]).
+- 사업 관리 보관 창 [휴지통] 탭에도 종류 '조직 기록'으로 함께 보인다(같은 서버 목록).
+- 남은 것: 30일 자동 비우기(6-3), 찾기(`app_search_records`)가 휴지통 담당조직의 기록을 거르지 않는 문제(③, 별도 PR).

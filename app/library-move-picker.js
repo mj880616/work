@@ -2,6 +2,7 @@ import {pickIconHtml} from './folder-look.js';
 import {emptyHtml,waitInlineHtml} from './wait-state.js';
 import {placeAnchored,followAnchor,clearAnchored,bottomInset} from './anchored-popup.js';
 import {partStyles} from './part-styles.js';
+import {splitPanes,paneOpen,markOf} from './picker-panes.mjs';
 // S67-41: 이 부품의 모양 파일(part-styles.js 표)을 부품이 열리기 전에 붙인다 — 화면 모양 목록에 없어도 꾸밈 없이 그려지지 않게.
 await partStyles('library-move-picker');
 // LIB-폴더로옮기기 (2026-10-27 17:01 사용자 요청): [폴더로 옮기기 ›]를 누르면 뜨는 작은 폴더 목록(PC·폰 공통, 그리는 곳은 여기 하나).
@@ -31,7 +32,9 @@ const coarse=()=>typeof matchMedia==='function'&&matchMedia('(pointer:coarse)').
 //   줄에 dot(색 토큰 var(...))이 있으면 폴더 그림 대신 작은 색 점, current 표시 글자는 currentTag로 바꾼다.
 //   folderIcons:false면(매체 고르기) 점 없는 줄에 폴더 그림을 그리지 않는다.
 //   S67-39: 줄에 tag가 있으면 그 줄만 currentTag 대신 그 글자를 꼬리표로 단다(예: 사업 보고 자료 고르기의 '다른 보고에 있음').
-export function createMovePicker({esc,id='luMovePicker',label='폴더로 옮기기',findLabel='폴더 찾기',foot:withFoot=true,currentTag='지금 여기',folderIcons=true,find:withFind=true}){
+// V91-MD1 ② 매체 고르기 C안: panes:true면 찾지 않을 때 줄을 두 칸으로 그린다(picker-panes.mjs) — 왼쪽 깊이 0 줄(묶음), 오른쪽 그 묶음의 매체(깊이 1 줄, 이름 앞 첫 글자 네모).
+//   왼쪽 묶음 줄을 누르면 오른쪽만 바뀌고(고르지 않음), 오른쪽 맨 위 「묶음」 전체 보기·매체 줄을 눌러야 고른다. 매체 없는 깊이 0 줄(전체 글 등)은 누르면 바로 고른다. 찾는 중에는 전처럼 납작한 한 줄 목록.
+export function createMovePicker({esc,id='luMovePicker',label='폴더로 옮기기',findLabel='폴더 찾기',foot:withFoot=true,currentTag='지금 여기',folderIcons=true,find:withFind=true,panes:withPanes=false}){
   let panel=null,input=null,tabs=null,list=null,note=null,foot=null,state=null,popover=false,closing=null,historyOwned=false,outside=null,keep=null,stopFollow=null;
   const HISTORY_KEY='kptuLibraryMovePicker';
 
@@ -56,6 +59,7 @@ export function createMovePicker({esc,id='luMovePicker',label='폴더로 옮기�
       const s=state;
       // S67-41 보기 단추([최근]·[폴더])와 폴더 줄(nav): 고르기가 아니라 목록만 바꾼다(고른 것은 그대로).
       if(b.dataset.luMoveTab){if(s.view!==b.dataset.luMoveTab){s.view=b.dataset.luMoveTab;s.onView?.(s.view);paintKeep(false)}return}
+      if(b.dataset.luMovePane){s.pane=b.dataset.luMovePane;paintKeep(false);list.querySelector(`[data-lu-move-pane="${CSS.escape(s.pane)}"]`)?.focus({preventScroll:true});return}
       if(b.dataset.luMoveNav!==undefined){if(s.drillOn)s.at=b.dataset.luMoveNav||null;else s.onNav?.(b.dataset.luMoveNav||null);paintKeep(false);list.querySelector('.lu-move-item')?.focus({preventScroll:true});return}
       // drill: 하위 폴더가 있는 줄 = 들어가기(옮기지 않음), 다른 줄·'이 폴더로'·[폴더 밖으로] = 선택만, [취소]·실행 단추로 끝낸다.
       if(s.drillOn){
@@ -103,9 +107,10 @@ export function createMovePicker({esc,id='luMovePicker',label='폴더로 옮기�
   // 줄 하나의 그리는 곳. nav 줄(폴더로 들어가기·위로)은 고르기 표시 없이 data-lu-move-nav만 단다.
   const item=(r,labeled)=>{
     const nav=r.nav!==undefined,chev=t=>`<span class="lu-move-chev" aria-hidden="true">${t}</span>`;
-    const attrs=nav?` class="lu-move-item lu-move-nav${r.back?' lu-move-back':''}" data-lu-move-nav="${esc(r.nav)}" title="${esc(r.label||r.name)}" style="--lu-depth:0"`
+    const attrs=r.pane?` class="lu-move-item lu-move-pane${r.open?' is-open':''}" data-lu-move-pane="${esc(r.id)}" aria-expanded="${!!r.open}" title="${esc(r.label)}" style="--lu-depth:0"`
+      :nav?` class="lu-move-item lu-move-nav${r.back?' lu-move-back':''}" data-lu-move-nav="${esc(r.nav)}" title="${esc(r.label||r.name)}" style="--lu-depth:0"`
       :` class="lu-move-item${r.here?' lu-move-here':''}" ${r.here?'data-lu-move-here':`data-lu-move-folder="${esc(r.id)}"`}${r.into?' data-lu-move-kids':''}${r.enabled||r.into?'':' aria-disabled="true"'}${r.current?' aria-current="true"':''}${state?.multi&&r.enabled?` aria-pressed="${state.chosen.has(r.id)}"`:''}${state?.drillOn&&!r.into&&r.enabled?` aria-pressed="${state.pick===r.id}"`:''}${r.reason?` title="${esc(r.reason)}"`:` title="${esc(r.label)}"`} style="--lu-depth:${labeled||state?.drillOn?0:r.depth}"`;
-    const lead=nav?(r.back?chev('‹'):pickIconHtml(r)):r.dot?`<span class="lu-move-dot ui-color-dot" style="--lu-dot:${esc(r.dot)}" aria-hidden="true"></span>`:folderIcons?pickIconHtml(r):'';
+    const lead=r.mark?`<span class="lu-move-mark" aria-hidden="true">${esc(markOf(r.name))}${r.dot?`<span class="lu-move-dot ui-color-dot" style="--lu-dot:${esc(r.dot)}"></span>`:''}</span>`:nav?(r.back?chev('‹'):pickIconHtml(r)):r.dot?`<span class="lu-move-dot ui-color-dot" style="--lu-dot:${esc(r.dot)}" aria-hidden="true"></span>`:folderIcons?pickIconHtml(r):'';
     const name=nav?r.name:r.here?'이 폴더로':labeled?r.label:r.name;
     const tag=nav?'':state?.drillOn&&state.pick===r.id?'선택됨':(r.current||r.tag)?(r.tag||currentTag):'';
     return `<button type="button"${attrs}>${lead}${nav?'':extra(r)}<span class="lu-move-name">${esc(name)}</span>${tag?`<span class="lu-move-tag">${esc(tag)}</span>`:''}${r.meta?`<span class="lu-move-meta">${esc(r.meta)}</span>`:''}${nav&&!r.back?chev('›'):''}${r.into?'<span class="lu-move-chev lu-move-into" aria-hidden="true"></span>':''}</button>`;
@@ -118,7 +123,10 @@ export function createMovePicker({esc,id='luMovePicker',label='폴더로 옮기�
     state.drillOn=!state.multi&&withFoot&&[...data.recent,...data.all].some(r=>r&&'parent' in r);
     panel.classList.toggle('lu-move-drill',!!state.drillOn);
     paintTabs();
+    const twoPane=withPanes&&!searching&&!state.multi&&!state.drillOn;
+    panel.classList.toggle('lu-move-panes-on',twoPane);
     if(state.drillOn){paintDrill(data,searching);return}
+    if(twoPane&&data.all.length){paintPanes(data);return}
     const parts=[];
     const sec={recent:'최근 넣은 폴더',all:'전체 폴더',found:'찾은 폴더',...state.sections};
     if(data.recent.length)parts.push(`<p class="lu-move-sec">${esc(sec.recent)}</p>`+data.recent.map(r=>item(r,true)).join(''));
@@ -142,6 +150,25 @@ export function createMovePicker({esc,id='luMovePicker',label='폴더로 옮기�
     foot.innerHTML=footHtml(canNew,canOut,null);
     foot.hidden=!canNew&&!canOut;
     position();
+  }
+
+  // 두 칸 그리기: 왼쪽 = 깊이 0 줄(매체가 있으면 눌러 오른쪽을 여는 줄 + 개수, 없으면 바로 고르는 줄), 오른쪽 = 연 묶음의 「전체 보기」 + 매체 줄(첫 글자 네모).
+  function paintPanes(data){
+    const sp=splitPanes(data.all),cur=data.all.find(r=>r.current)?.id||'';
+    const open=paneOpen(sp,{pick:cur,want:state.pane});state.pane=open;
+    const head=sp.left.find(r=>r.id===open);
+    const leftHtml=sp.left.map(r=>item(sp.kids.has(r.id)?{...r,pane:true,open:r.id===open,meta:String(r.count),current:false,depth:0}:{...r,depth:0},true)).join('');
+    const rightHtml=head?item({...head,name:`「${head.name}」 전체 보기`,label:`「${head.name}」 전체 보기`,depth:0},true)+(sp.kids.get(open)||[]).map(r=>item({...r,depth:0,mark:true},false)).join(''):'';
+    const keepLeft=list.querySelector('.lu-move-left')?.scrollTop??null;
+    // V92-MD3: 칸 높이는 줄 수로 정한다(가장 긴 쪽) — 안쪽 스크롤 없이 줄을 다 보이고, 묶음을 눌러도 높이는 그대로.
+    list.style.setProperty('--lu-rows',String(Math.max(sp.left.length,...[...sp.kids.values()].map(k=>k.length+1))));
+    list.innerHTML=`<div class="lu-move-left" role="group" aria-label="묶음">${leftHtml}</div><div class="lu-move-right" role="group" aria-label="${esc(head?.name||'')} 매체">${rightHtml}</div>`;
+    // 왼쪽 목록은 누르기 전 자리를 지키되(처음 열 때는 맨 위), 열린 묶음 줄이 가려져 있으면 보이게 민다.
+    const L=list.querySelector('.lu-move-left'),O=L?.querySelector('.is-open');
+    if(L){if(keepLeft!==null)L.scrollTop=keepLeft;if(O){const lr=L.getBoundingClientRect(),or=O.getBoundingClientRect();if(or.bottom>lr.bottom)L.scrollTop+=or.bottom-lr.bottom;else if(or.top<lr.top)L.scrollTop-=lr.top-or.top}}
+    note.hidden=true;note.textContent='';
+    if(!withFoot){foot.replaceChildren();position();return}
+    foot.hidden=true;position();
   }
 
   // drill 그리기: 찾는 중이면 경로 이름 목록(누르면 선택), 아니면 지금 들어간 폴더 바로 안 폴더들(하위 있는 줄은 › = 들어가기).
@@ -190,10 +217,13 @@ export function createMovePicker({esc,id='luMovePicker',label='폴더로 옮기�
   function position(){
     if(!state||panel.hidden)return;
     const maxH=Math.max(160,Math.min(440,innerHeight-EDGE*2));
+    panel.style.removeProperty('height');
     if(state.place==='below'){
       // S54-04: 버튼 아래 창은 폰·PC 모두 공용 자리 함수 하나로(새 자리 계산 없음).
       panel.classList.remove('lu-move-sheet');
-      placeAnchored(panel,state.anchor,{maxWidth:state.width||WIDTH,maxHeight:440,gap:GAP,edge:EDGE,bottomInset:bottomInset()});
+      const panes=panel.classList.contains('lu-move-panes-on'),side=placeAnchored(panel,state.anchor,{maxWidth:state.width||WIDTH,maxHeight:panes?Math.max(440,innerHeight-EDGE*2):440,gap:GAP,edge:EDGE,bottomInset:bottomInset()});
+      // V92-MD3: 폰의 두 칸 창은 누른 버튼 바로 아래(S54-04)에서 하단 메뉴 위까지 쓴다 — 칸마다 높이를 묶지 않고, 스크롤이 필요하면 창 목록 하나만 민다.
+      if(panes&&!wide()&&side==='below'){const room=Math.floor(innerHeight-bottomInset()-EDGE-panel.getBoundingClientRect().top)+'px';panel.style.height=room;panel.style.maxHeight=room}
       return;
     }
     panel.classList.toggle('lu-move-sheet',!wide());
@@ -223,7 +253,7 @@ export function createMovePicker({esc,id='luMovePicker',label='폴더로 옮기�
     ensure();
     if(closing){closing.then(()=>open(opts));return}
     if(state)void close();
-    state={...opts,place:opts.place||'below',chosen:new Set(),view:opts.view||opts.views?.[0]?.id||null,at:null,pick:null,drillOn:false};
+    state={...opts,place:opts.place||'below',chosen:new Set(),view:opts.view||opts.views?.[0]?.id||null,at:null,pick:null,drillOn:false,pane:''};
     panel.style.setProperty('--lu-move-width',(opts.width||WIDTH)+'px');
     input.value='';clearAnchored(panel);panel.style.removeProperty('right');panel.classList.remove('lu-move-sheet');panel.hidden=false;
     if(popover){try{panel.showPopover()}catch{popover=false;panel.removeAttribute('popover')}}

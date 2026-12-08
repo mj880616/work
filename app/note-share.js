@@ -1,17 +1,19 @@
 // S71-69 SHARE-글공유 ②: 노트 [공유] 화면 쪽(계산은 note-share-model.mjs). basket-notes.js가 노트 ⋯(목록 줄·노트 화면 같은 메뉴)에서 부른다.
 // - 글: 폰(좁은 화면, 기기 공유 창 있음) = 기기 공유 창 {title, text}, 폰 앱 화면(앱 0.5.38+) = 앱 다리 안드로이드 공유 창(S73-138),
 //   PC·펼친 폴드·옛 폰 앱 = 복사 + '복사했어요'.
-// - 고르기 창: 공용 아래 시트·PC 작은 목록(choice-sheet.js — 큰 쓰기 창 [내보내기]와 같은 부품).
+// - 공유 창 하나(V91-NM1 ②): 공용 아래 시트·PC 작은 창(choice-sheet.js — 큰 쓰기 창 [내보내기]와 같은 부품).
 // - 파일(HTML·PDF): 폰 = 기기 공유 창에 파일로(못 하면 내려받기), PC = 내려받기. 폰 앱 화면의 PDF는 앱 다리(app-share.js)로 안드로이드 공유 창.
 // 공유는 사용자가 누를 때만 시작한다. 파일은 이 기기 메모리에서만 만들고(서버 사본 없음), 기기 저장소에 두지 않는다.
 import {createChoiceSheet} from './choice-sheet.js';
+import {WIDE_QUERY} from './anchored-popup.js';
 import {menusSettling} from './menu-dismiss.js';
 import {copyText} from './copy-text.js';
 import {notify} from './small-notice.js';
 import {wideShare} from './link-share-model.mjs';
 import {appShare, docMimeOf} from './app-share.js';
 import {download} from './note-board-export.js';
-import {NOTE_SHARE_TITLE, NOTE_SHARE_NOTE, noteShareChoices} from './note-share-model.mjs';
+import {NOTE_SHARE_NOTE} from './note-share-model.mjs';
+import {SHARE_TITLE, SHARE_WORDS as W} from './note-share-panel-model.mjs';
 
 const say = (text, opts = {}) => notify(text, {record: false, ...opts});
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
@@ -54,24 +56,82 @@ export async function shareNoteFile(file, {nav = globalThis.navigator, wide = wi
   return 'saved';
 }
 
-// 고르기 창 하나(노트 화면마다 같은 것). open(trigger, {canLink, onPick(value)}).
-let sheet = null, pending = null;
-export function openNoteShareChoices(trigger, {canLink = true, onPick} = {}) {
-  sheet ||= createChoiceSheet({id: 'noteShareSheet', titleId: 'noteShareSheetTitle', historyKey: 'kptuNoteShare',
-    canOpen: () => !!pending, choices: async () => {},
-    render: () => ({title: NOTE_SHARE_TITLE, html: noteShareChoices({canLink: pending?.canLink}).map(([value, label]) => `<button type="button" class="home-choice-row" data-sheet-value="${esc(value)}" data-note-share="${esc(value)}">${esc(label)}</button>`).join('')}),
-    // 글만 보내기는 바로(누른 효력이 살아 있을 때 공유 창). 파일·링크는 창이 닫힌 뒤에(열린 창 밖은 눌리지 않아 내려받기·확인 창이 막힌다).
-    onSelect: (kind, value) => {
-      const p = pending; pending = null;
-      if (value === 'text') { p?.onPick?.(value); return; }
-      // 창이 감춰지는 것(dialog.open)만 보면 이르다: 창이 걷은 기록 칸의 뒤로가기(popstate)는 그보다 늦게 오고(바쁜 기기일수록),
-      // 그 사이 뜬 확인 창(small-notice askConfirm)이 자기 칸을 넣은 뒤 그 늦은 뒤로가기를 '취소'로 받아 닫혔다(S73-138).
-      // 그래서 공용 고르기 창의 closed()(뒤로가기까지 끝나야 풀림)를 기다린다. 이 함수는 창이 닫기(close)를 부르기 전에 불리므로 한 차례 넘긴 뒤 묻는다.
-      void (async () => { await null; await sheet.closed(); p?.onPick?.(value); })();
-    }});
-  pending = {canLink, onPick};
+// V91-NM1 ② NOTE-공유하나로(확정 시안 docs/design/approved/note-share-one.html): 노트 [공유…] 창 하나 — 보내기(글만·PDF·HTML) · 링크(스위치) · 블로그(스위치).
+// 폰 = 아래에서 올라오는 창, PC = 누른 ⋯ 옆 작은 창(공용 고르기 창 choice-sheet.js, 큰 쓰기 창 [내보내기]와 같은 부품). 칸·글은 note-share-panel-model.mjs.
+// - 보내기 칸(data-sheet-value)은 창을 닫은 뒤 그 일을 한다(공유 창·내려받기·고르기 창이 열린 창 밖에서 막히지 않게).
+// - 링크·블로그 칸(data-ns-act)은 창을 연 채 그 일을 하고, 끝나면 같은 창을 다시 그린다(누른 칸에 초점). 하는 일은 부른 쪽(onAct)이 서버 길로 한다.
+// 이 창은 아무것도 저장하지 않는다(서버 길은 note-publish.js·note-blog.js 그대로).
+let sheet = null, pending = null, acting = false;
+function panelHtml(v) {
+  const btn = (attrs, label, cls = 'secondary') => `<button type="button" class="ns-btn ${cls}" ${attrs}>${esc(label)}</button>`;
+  const sw = (act, on, label, onWord, offWord, enabled) => `<span class="ns-state">${esc(on ? onWord : offWord)}</span><button type="button" class="icon-btn ns-switch" role="switch" data-ns-act="${act}" aria-checked="${on}" aria-label="${esc(label)}"${enabled ? '' : ' disabled'}><span class="ns-knob" aria-hidden="true"></span></button>`;
+  const parts = [];
+  parts.push(`<section class="ns-sec" data-ns-sec="send" aria-labelledby="nsSendHead"><div class="ns-head"><h3 class="ns-name" id="nsSendHead">${esc(W.send)}</h3></div><p class="ns-note">${esc(W.sendNote)}</p><div class="ns-row">${v.send.map(([value, label]) => btn(`data-sheet-value="send:${value}" data-ns-send="${value}"`, label)).join('')}</div></section>`);
+  if (v.link) {
+    const l = v.link;
+    const act = l.on ? (l.canCopy ? btn('data-ns-act="link-copy"', W.linkCopy) : '') : (l.canOn ? btn('data-ns-act="link-make"', W.linkMake) : '');
+    parts.push(`<section class="ns-sec" data-ns-sec="link" aria-labelledby="nsLinkHead"><div class="ns-head"><h3 class="ns-name" id="nsLinkHead">${esc(W.link)}</h3>${sw('link-toggle', l.on, '링크 공유', W.linkOn, W.linkOff, l.on ? l.canOff : l.canOn)}</div><p class="ns-note">${esc(l.note)}</p>${act ? `<div class="ns-row">${act}</div>` : ''}</section>`);
+  }
+  if (v.blog) {
+    const b = v.blog;
+    let body = '';
+    if (b.on) {
+      body = `<p class="ns-note" data-ns-blog-where>${esc([b.where, b.stale ? W.blogStale : ''].filter(Boolean).join(' · '))}</p><div class="ns-row">${b.canAgain ? btn('data-ns-act="blog-again"', W.blogAgain, 'primary') : ''}${btn('data-ns-act="blog-view"', W.blogView)}${btn('data-ns-act="blog-copy"', W.blogCopy)}</div>${b.canOff ? `<p class="ns-note">${esc(W.blogNoteOnTail)}</p>` : ''}`;
+    } else if (b.canOn) {
+      const pick = b.pickFirst ? '' : `<label class="ns-board"><span class="a11y-only">${esc(W.board)}</span><select data-ns-board>${b.boards.map(x => `<option value="${esc(x.id)}">${esc(W.board)}: ${esc(x.name)}</option>`).join('')}</select></label>`;
+      body = `<p class="ns-note">${esc(b.note)}</p><div class="ns-row">${pick}${btn(`data-ns-act="${b.pickFirst ? 'blog-pick' : 'blog-up'}"`, W.blogUp, 'primary')}</div>`;
+    } else body = `<p class="ns-note">${esc(b.note)}</p>`;
+    parts.push(`<section class="ns-sec" data-ns-sec="blog" aria-labelledby="nsBlogHead"><div class="ns-head"><h3 class="ns-name" id="nsBlogHead">${esc(W.blog)}</h3>${sw(b.pickFirst && !b.on ? 'blog-pick' : 'blog-toggle', b.on, '블로그 게시', W.blogOn, W.blogOff, b.on ? b.canOff : b.canOn)}</div>${body}</section>`);
+  }
+  return `<div class="ns-panel" data-ns-panel>${parts.join('')}</div>`;
+}
+// open(trigger, {view(): sharePanelView 값, onSend(value), onAct(act, {board}) → Promise}). 열린 창은 하나.
+export function openNoteSharePanel(trigger, {view, onSend, onAct} = {}) {
+  if (!sheet) {
+    sheet = createChoiceSheet({id: 'noteShareSheet', titleId: 'noteShareSheetTitle', historyKey: 'kptuNoteShare',
+      canOpen: () => !!pending, choices: async () => {},
+      // 폰·좁은 화면 = 아래에서 올라오는 창, 넓은 화면 = 누른 ⋯ 옆 작은 창(확정 시안 ②·④).
+      anchored: () => window.matchMedia(WIDE_QUERY).matches, width: 320,
+      render: () => ({title: SHARE_TITLE, html: pending ? panelHtml(pending.view()) : ''}),
+      // 보내기·블로그 고르기 창: 공용 고르기 창의 closed()(뒤로가기까지 끝나야 풀림)를 기다린 뒤에 한다 — 그 사이 뜬 확인 창·고르기 창이
+      // 늦게 온 창의 뒤로가기를 '취소'로 받아 닫히지 않게(S73-138). 글만 보내기는 누른 효력이 살아 있을 때 바로(폰 기기 공유 창).
+      onSelect: (kind, value) => {
+        const p = pending;
+        if (value === 'send:text') { p?.onSend?.('text'); return; }
+        void (async () => { await null; await sheet.closed(); p?.onSend?.(String(value).slice(5)); })();
+      }});
+    // 링크·블로그 칸: 창을 연 채 그 일. 같은 창에서 한 번에 하나.
+    document.getElementById('noteShareSheet').addEventListener('click', e => {
+      const b = e.target instanceof Element ? e.target.closest('[data-ns-act]') : null;
+      if (!b || b.disabled || !pending || acting) return;
+      e.preventDefault();
+      const act = b.dataset.nsAct, board = document.querySelector('#noteShareSheet [data-ns-board]')?.value || '';
+      // 꺼진 블로그 스위치를 켜는 것 = [게시](고른 게시판), 켜진 것을 끄는 것 = 내리기. 링크 스위치도 같다.
+      const real = act === 'link-toggle' ? (b.getAttribute('aria-checked') === 'true' ? 'link-off' : 'link-make')
+        : act === 'blog-toggle' ? (b.getAttribute('aria-checked') === 'true' ? 'blog-off' : 'blog-up') : act;
+      // 블로그 고르기 창(블로그 이름·새 게시판)은 이 창을 닫은 뒤에 연다(창 둘이 겹치지 않게, 위 보내기와 같은 까닭).
+      if (real === 'blog-pick') { const p = pending; void sheet.close(); void (async () => { await sheet.closed(); p?.onAct?.('blog-pick', {anchor: p.trigger}); })(); return; }
+      acting = true;
+      document.querySelectorAll('#noteShareSheet [data-ns-act]').forEach(x => x.setAttribute('aria-disabled', 'true'));
+      Promise.resolve(pending.onAct?.(real, {board, anchor: b})).catch(() => {}).finally(() => {
+        acting = false;
+        if (!repaint()) return;
+        (document.querySelector(`#noteShareSheet [data-ns-act="${act}"]`) || document.querySelector(`#noteShareSheet [data-ns-act="${act === 'link-make' ? 'link-copy' : act}"]`))?.focus({preventScroll: true});
+      });
+    });
+  }
+  pending = {view, onSend, onAct, trigger};
   // ⋯ 메뉴 항목은 그 메뉴 겹의 뒤로가기(popstate)를 받은 바로 그 자리(같은 사건의 microtask)에서 불린다. 거기서 바로 열면 고르기 창이
   // 기록 칸을 넣은 뒤 같은 popstate를 늦게 받아 '내 칸이 아닌 뒤로가기'로 보고 곧장 닫힌다. 그래서 메뉴 닫기가 끝나고(menu-dismiss.js),
   // 그 사건 처리가 다 끝난 다음 차례(setTimeout 0)에 연다.
   return Promise.resolve(menusSettling()).then(() => new Promise(r => setTimeout(r, 0))).then(() => (pending ? sheet.open('share', trigger) : undefined));
 }
+// 열린 창의 칸만 다시 그린다(창 자리·크기·제목은 그대로 — 공용 창의 render()는 누른 단추 자리를 다시 재서, 메뉴가 닫혀 사라진 ⋯ 기준으로 창이 옮겨 갔다).
+function repaint() {
+  const box = document.querySelector('#noteShareSheet[open] [data-sheet-content]');
+  if (!pending || !box) return false;
+  box.innerHTML = panelHtml(pending.view());
+  return true;
+}
+// 목록을 다시 읽어 상태가 바뀐 뒤 부른다(열린 창이 있을 때만).
+export function repaintNoteSharePanel() { repaint(); }

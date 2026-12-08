@@ -5,6 +5,7 @@ import { expectPickerAtButton } from './helpers/picker-anchor.mjs';
 import { segBox } from './helpers/seg-box.mjs'; // UI-보기탭한모양(S52-17): 보기 탭은 보이는 알약 자리로 잰다
 import {screenFind} from './helpers/screen-find.mjs';
 import { pickNowGroup } from './helpers/now-tabs.mjs';
+import { openPane, pickMedia, leftNames, rightNames } from './helpers/media-picker.mjs';
 import { clickSheetSub } from './helpers/shell-navigation.mjs';
 // OUTSIDE-바깥성명 ④ 화면 1 → S51-8 NEWS-전면개편 P4b(docs/design/news-overhaul.md 6.1·6.3절, 시안 mockups/news-overhaul.html): News 목록(?view=outside).
 // 탭 [전체][사회운동][언론][밑줄] + 길 '보관 ↗'(S68-24, [보관] 탭 없앰 — 읽을 거리 [News]로) — 폰 아래 떠 있는 탭 줄·폴드 오른쪽 아래·PC 위, 좌우 밀기 = 탭 이동, 고른 탭은 서버 view_prefs.news_tab.
@@ -241,15 +242,21 @@ for (const width of [412, 884, 1280]) {
     await dd.click();
     const pick = page.locator('#nwMediaPicker');
     await expect(pick).toBeVisible();
-    await expect(pick.locator('.lu-move-item')).toHaveText([/^전체 글/, '사회운동 묶음', '언론 묶음', '노동', '민주노총', '정당', '노동당', '녹색당', '국제', 'Jacobin', '언론 국내', '가짜일보', '언론 국제', 'Fake Wire']);
+    // V91-MD1 ② 두 칸(C안): 왼쪽 = 묶음 줄 셋 + 켠 매체가 있는 중분류(처음엔 첫 중분류가 열림), 오른쪽 = 연 중분류의 '전체 보기' + 매체.
+    await expect(leftNames(page)).toHaveText(['전체 글', '사회운동 묶음', '언론 묶음', '노동', '정당', '국제', '언론 국내', '언론 국제']);
+    await expect(rightNames(page)).toHaveText(['「노동」 전체 보기', '민주노총']);
+    for (const [group, names] of [['g:party', ['「정당」 전체 보기', '노동당', '녹색당']], ['g:foreign', ['「국제」 전체 보기', 'Jacobin']], ['r:domestic', ['「언론 국내」 전체 보기', '가짜일보']], ['r:foreign', ['「언론 국제」 전체 보기', 'Fake Wire']]]) {
+      await openPane(page, group);
+      await expect(rightNames(page)).toHaveText(names);
+    }
     await expect(pick.locator('.lu-move-foot')).toBeHidden();
     if (process.env.S62_SHOT) await page.screenshot({ path: `${process.env.S62_SHOT}/news-media-picker-${width}.png` });
-    await pick.locator('[data-lu-move-folder="g:party"]').click();
+    await pickMedia(page, 'g:party', 'g:party');
     await expect(dd).toHaveText('매체: 정당');
     await expect(rows(page, '[data-nw-all]')).toHaveCount(2);
     expect(server.calls.filter(c => c.what === 'app_outside_articles').at(-1).query).toContain('source_key=in.(laborparty,kgreens)');
     await dd.click();
-    await pick.locator('[data-lu-move-folder="n:news-fake-en"]').click();
+    await pickMedia(page, 'r:foreign', 'n:news-fake-en');
     await expect(rows(page, '[data-nw-all]')).toHaveCount(1);
     expect(server.calls.filter(c => c.what === 'app_news_articles').at(-1).query).toContain('source_key=in.(news-fake-en)');
     await dd.click();
@@ -284,7 +291,13 @@ for (const width of [412, 884, 1280]) {
     await expect(root(page).locator('[data-os-when]')).toHaveText('마지막으로 읽음 어제 18:07 · 다음 곧(08:07 예정분)');
     // [사회운동] 탭의 매체 창에는 언론이 없다.
     await dd.click();
-    await expect(pick.locator('.lu-move-item')).toHaveText(['전체 글', '사회운동 묶음선택됨', '언론 묶음', '노동', '민주노총', '정당', '노동당', '녹색당', '국제', 'Jacobin']);
+    await expect(leftNames(page)).toHaveText(['전체 글', '사회운동 묶음', '언론 묶음', '노동', '정당', '국제']);
+    await expect(pick.locator('[data-lu-move-folder="t:movement"] .lu-move-tag')).toHaveText('선택됨');
+    for (const [group, names] of [['g:labor', ['「노동」 전체 보기', '민주노총']], ['g:party', ['「정당」 전체 보기', '노동당', '녹색당']], ['g:foreign', ['「국제」 전체 보기', 'Jacobin']]]) {
+      await openPane(page, group);
+      await expect(rightNames(page)).toHaveText(names);
+    }
+    await expect(pick.locator('[data-lu-move-pane^="r:"]')).toHaveCount(0);
     await page.keyboard.press('Escape');
     // 글 줄 위를 밀면 탭이 아니라 줄 밀기(숨기기·보관)의 몫 — 탭은 그대로.
     if (width < 1200) { await swipeOn(row(page, 'outside:p4'), -160); await expect(root(page)).toHaveAttribute('data-tab', 'movement'); }
@@ -341,10 +354,10 @@ for (const width of [390, 884, 1280]) test(`News 매체 고르기 창은 누른 
   const dd = page.locator('.sf-tools [data-nw-media]');
   await dd.click();
   const pick = page.locator('#nwMediaPicker');
-  await expectPickerAtButton(page, pick, dd);
+  await expectPickerAtButton(page, pick, dd, { maxWidth: 560 }); // V91-MD1 두 칸 창
   await expect(pick.locator('.lu-move-item').first()).toHaveText(/^전체/);
   await expect(pick.locator('.lu-move-item').first()).toBeInViewport({ ratio: 1 });
-  await pick.locator('[data-lu-move-folder="g:party"]').click();
+  await pickMedia(page, 'g:party', 'g:party');
   await expect(pick).toBeHidden();
   await expect(dd).toHaveText('매체: 정당');
   expect(errors).toEqual([]);
@@ -371,8 +384,10 @@ test('S69 News: 제목 없는 대기·robots 줄은 주소 조각으로, 조각�
   const dd = page.locator('.sf-tools [data-nw-media]');
   await dd.click();
   const pick = page.locator('#nwMediaPicker');
-  await expect(pick.locator('.lu-move-item')).toContainText(['언론 국내', '가짜일보', '사설·칼럼', '가짜일보 사설·칼럼', '언론 국제']);
-  await pick.locator('[data-lu-move-folder="r:opinion"]').click();
+  await expect(leftNames(page)).toContainText(['언론 국내', '사설·칼럼', '언론 국제']);
+  await openPane(page, 'r:opinion');
+  await expect(rightNames(page)).toHaveText(['「사설·칼럼」 전체 보기', '가짜일보 사설·칼럼']);
+  await pickMedia(page, 'r:opinion', 'r:opinion');
   await expect(dd).toHaveText('매체: 사설·칼럼');
   await expect(rows(page, '[data-nw-all]')).toHaveCount(1);
   await expect(row(page, 'news:o1')).toBeVisible();
@@ -397,14 +412,18 @@ for (const width of [412, 1280]) test(`읽을 거리 ${width}: [매체 ▾] AI �
   const dd = page.locator('.sf-tools [data-nw-media]');
   await dd.click();
   const pick = page.locator('#nwMediaPicker');
-  await expect(pick.locator('.lu-move-item')).toContainText(['언론 국내', '가짜일보', 'AI 코딩', 'Fake Coding Notes', '축구', 'Fake Tactics Blog', '언론 국제']);
-  await pick.locator('[data-lu-move-folder="r:tech"]').click();
+  await expect(leftNames(page)).toContainText(['언론 국내', 'AI 코딩', '축구', '언론 국제']);
+  await openPane(page, 'r:tech');
+  await expect(rightNames(page)).toHaveText(['「AI 코딩」 전체 보기', 'Fake Coding Notes']);
+  await openPane(page, 'r:football');
+  await expect(rightNames(page)).toHaveText(['「축구」 전체 보기', 'Fake Tactics Blog']);
+  await pickMedia(page, 'r:tech', 'r:tech');
   await expect(dd).toHaveText('매체: AI 코딩');
   await expect(rows(page, '[data-nw-all]')).toHaveCount(1);
   await expect(row(page, 'news:k1')).toBeVisible();
   expect(server.calls.filter(c => c.what === 'app_news_articles').at(-1).query).toContain('source_key=in.(news-fake-tech)');
   await dd.click();
-  await pick.locator('[data-lu-move-folder="r:football"]').click();
+  await pickMedia(page, 'r:football', 'r:football');
   await expect(dd).toHaveText('매체: 축구');
   await expect(rows(page, '[data-nw-all]')).toHaveCount(1);
   await expect(row(page, 'news:b1')).toBeVisible();
@@ -428,17 +447,21 @@ for (const width of [412, 1280]) test(`읽을 거리 ${width}: [매체 ▾] 취�
   const dd = page.locator('.sf-tools [data-nw-media]');
   await dd.click();
   const pick = page.locator('#nwMediaPicker');
-  await expect(pick.locator('.lu-move-item')).toContainText(['언론 국내', '가짜일보', '취미·생활', 'Fake Garden Notes', '책·문화', 'Fake Review Weekly', '역사', 'Fake History Journal', '언론 국제']);
-  const names = async () => (await pick.locator('.lu-move-item').allTextContents()).map(t => t.replace('선택됨', ''));
+  await expect(leftNames(page)).toContainText(['언론 국내', '취미·생활', '책·문화', '역사', '언론 국제']);
+  for (const [group, member] of [['r:life', 'Fake Garden Notes'], ['r:culture', 'Fake Review Weekly'], ['r:history', 'Fake History Journal']]) {
+    await openPane(page, group);
+    await expect(rightNames(page).nth(1)).toHaveText(member);
+  }
+  const names = async () => (await pick.locator('.lu-move-left .lu-move-item').allTextContents()).map(t => t.replace('선택됨', ''));
   const items = await names();
-  await pick.locator('[data-lu-move-folder="r:culture"]').click();
+  await pickMedia(page, 'r:culture', 'r:culture');
   await expect(dd).toHaveText('매체: 책·문화');
   await expect(rows(page, '[data-nw-all]')).toHaveCount(1);
   await expect(row(page, 'news:c1')).toBeVisible();
   expect(server.calls.filter(c => c.what === 'app_news_articles').at(-1).query).toContain('source_key=in.(news-fake-cult)');
   await dd.click();
   expect(await names()).toEqual(items); // 열 때마다 묶음 구성이 같다('선택됨' 표시만 다름)
-  await pick.locator('[data-lu-move-folder="r:history"]').click();
+  await pickMedia(page, 'r:history', 'r:history');
   await expect(dd).toHaveText('매체: 역사');
   await expect(row(page, 'news:h1')).toBeVisible();
   expect(await noWideScroll(page)).toBe(true);
@@ -528,10 +551,10 @@ for (const width of [344, 390, 690, 1280]) {
     await expect(lead).toHaveText('새 글 2');
     // 긴 매체 이름을 골라도 한 줄 그대로: 넘치지 않고 이름·새 글 수는 잘리지 않는다(좁으면 [매체 ▾] 칩이 먼저 줄어듦).
     await page.locator('.sf-tools [data-nw-media]').click();
-    await page.locator('#nwMediaPicker [data-lu-move-folder="g:labor"]').click();
+    await pickMedia(page, 'g:labor', 'g:labor');
     await expect(page.locator('.sf-tools [data-nw-media]')).toHaveText('매체: 노동');
     await page.locator('.sf-tools [data-nw-media]').click();
-    await page.locator('#nwMediaPicker [data-lu-move-folder="n:news-fake-a"]').click();
+    await pickMedia(page, 'r:domestic', 'n:news-fake-a');
     await expect(page.locator('.sf-tools [data-nw-media]')).toHaveText('매체: 가짜일보 아주 긴 이름 매체');
     await expect(page.locator('.sf-tools [data-nw-media]')).toHaveAttribute('aria-label', '매체: 가짜일보 아주 긴 이름 매체');
     await expect(lead).toHaveText('새 글 1');

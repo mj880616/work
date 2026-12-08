@@ -272,25 +272,25 @@ test.describe('PC 1280', () => {
   test('표 칸 우클릭 메뉴: 위·아래·왼·오른 넣기, 줄·칸 삭제, 칸 합치기·나누기, Esc로 닫힘', async ({page}) => {
     const box = await open(page, ed1(table(2, 2)));
     const ctx = page.getByRole('menu', {name: '표 칸 메뉴'});
-    // S87-07 미니 막대: 줄＋·칸＋는 막대에, 나머지는 ⋯ 목록에. 반복 항목(줄·칸 넣기)은 눌러도 열려 있고, 한 번에 끝나는 항목은 닫힌다.
-    const KEEPS = ['위에 줄 넣기', '아래에 줄 넣기', '왼쪽에 칸 넣기', '오른쪽에 칸 넣기'];
+    // S87-07 미니 막대: 행＋·열＋는 막대에, 나머지는 ⋯ 목록에. 반복 항목(줄·칸 넣기)은 눌러도 열려 있고, 한 번에 끝나는 항목은 닫힌다.
+    const KEEPS = ['위에 행 넣기', '아래에 행 넣기', '왼쪽에 열 넣기', '오른쪽에 열 넣기'];
     const pick = async name => {
       const it = ctx.getByRole('menuitem', {name, exact: true});
       if (!(await it.isVisible())) await ctx.getByRole('menuitem', {name: '표 칸 메뉴 더 열기'}).click();
       await it.click();
     };
     const cellMenu = async (loc, name) => { await loc.click({button: 'right'}); await expect(ctx).toBeVisible(); await pick(name); if (KEEPS.includes(name)) { await expect(ctx).toBeVisible(); await page.keyboard.press('Escape'); } await expect(ctx).toBeHidden(); };
-    await cellMenu(box.locator('td').first(), '위에 줄 넣기');
+    await cellMenu(box.locator('td').first(), '위에 행 넣기');
     await expect(box.locator('tr')).toHaveCount(3);
-    await cellMenu(box.locator('td').first(), '아래에 줄 넣기');
+    await cellMenu(box.locator('td').first(), '아래에 행 넣기');
     await expect(box.locator('tr')).toHaveCount(4);
-    await cellMenu(box.locator('td').first(), '왼쪽에 칸 넣기');
+    await cellMenu(box.locator('td').first(), '왼쪽에 열 넣기');
     await expect(box.locator('tr').first().locator('th,td')).toHaveCount(3);
-    await cellMenu(box.locator('td').first(), '오른쪽에 칸 넣기');
+    await cellMenu(box.locator('td').first(), '오른쪽에 열 넣기');
     await expect(box.locator('tr').first().locator('th,td')).toHaveCount(4);
-    await cellMenu(box.locator('tr').nth(1).locator('td').first(), '줄 삭제');
+    await cellMenu(box.locator('tr').nth(1).locator('td').first(), '행 삭제');
     await expect(box.locator('tr')).toHaveCount(3);
-    await cellMenu(box.locator('td').first(), '칸 삭제');
+    await cellMenu(box.locator('td').first(), '열 삭제');
     await expect(box.locator('tr').first().locator('th,td')).toHaveCount(3);
     // Merge: drag across two cells, then the menu.
     const a = await box.locator('tr').last().locator('td').nth(0).boundingBox(), b = await box.locator('tr').last().locator('td').nth(1).boundingBox();
@@ -577,7 +577,7 @@ test.describe('폰 390', () => {
     expect(c.x).toBeGreaterThanOrEqual(0);
     expect(c.x + c.width).toBeLessThanOrEqual(390);
     expect(c.y + c.height).toBeLessThanOrEqual(844 - 60);
-    await ctx.getByRole('menuitem', {name: '아래에 줄 넣기'}).tap();
+    await ctx.getByRole('menuitem', {name: '아래에 행 넣기'}).tap();
     await expect(box.locator('tr')).toHaveCount(3);
   });
 
@@ -598,17 +598,17 @@ test.describe('폰 390', () => {
     // [넓게]: only the cursor's column (the middle one) grows by about 20px.
     let ctx = await colMenu(1);
     await expect(ctx.getByRole('group', {name: '표 칸 막대'})).toBeVisible();
-    await ctx.getByRole('menuitem', {name: '열 넓게'}).tap();
+    await ctx.getByRole('menuitem', {name: '열 너비 넓게'}).tap();
     expect(await widths()).toEqual([90, 110, 90]);
     // The same colwidth sits on every row's cells.
     expect((await content(page))[0].content[1].content.map(c => c.attrs.colwidth[0])).toEqual([90, 110, 90]);
     // [좁게]: back down, and it stops at the smallest width.
-    for (let i = 0; i < 8; i++) { ctx = await colMenu(1); await ctx.getByRole('menuitem', {name: '열 좁게'}).tap(); }
+    for (let i = 0; i < 8; i++) { ctx = await colMenu(1); await ctx.getByRole('menuitem', {name: '열 너비 좁게'}).tap(); }
     const narrow = await widths();
     expect(narrow[0]).toBe(90); expect(narrow[2]).toBe(90);
     expect(narrow[1]).toBeGreaterThanOrEqual(24); expect(narrow[1]).toBeLessThanOrEqual(40);
     ctx = await colMenu(1);
-    await ctx.getByRole('menuitem', {name: '열 좁게'}).tap();
+    await ctx.getByRole('menuitem', {name: '열 너비 좁게'}).tap();
     expect(await widths()).toEqual(narrow);
     // [고르게]: all columns the same width (the total stays).
     ctx = await colMenu(0);

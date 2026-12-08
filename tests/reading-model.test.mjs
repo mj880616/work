@@ -53,7 +53,7 @@ test('목록 줄: 안 읽음 점·제목(없으면 사이트)·사이트·날짜
   assert.deepEqual(filterOptions([], 0, 0).map(o => o.label), ['전체', '안 읽음', '밑줄', '메모']);
   assert.deepEqual(filterEntries(only, 'memos'), []);
   assert.equal(emptyText('memos', 0), '남긴 메모가 없어요 · 글 아래 [메모 남기기]');
-  assert.equal(emptyText('marks', 0), '저장한 밑줄이 없어요 · 글을 선택하고 [밑줄 저장]', '저장한 글이 없어도 밑줄 탭은 밑줄 안내');
+  assert.equal(emptyText('marks', 0), '저장한 밑줄이 없어요', '저장한 글이 없어도 밑줄 탭은 밑줄 안내');
   assert.equal(keepFilter('news'), 'all', 'S68-29: [News] 칩 값은 없다');
   assert.equal(nextFilter('marks', 1), 'memos');
   assert.equal(keepFilter('x'), 'all', 'S70-24: 처음·모르는 값은 [전체]');
@@ -254,6 +254,28 @@ test('titleFixes: 손으로 넣은 기사 제목이 사본과 다를 때만 고�
   assert.deepEqual(titleFixes(null, arts), []);
   assert.equal(ownTitle('  한 줄\n제목 '), '한 줄 제목');
   assert.equal(ownTitle('   '), null);
+});
+
+// V91-TT1(사용자 12/08 "제목 부터 한국어로 번역해서 보여줘야 호기심이 감"): 수집한 외국어 글에 한국어 제목이 나중에 생기면 사본도 한국어로 — 사람이 고친 제목은 그대로.
+test('titleFixes V91-TT1: 외국어 기사 한국어 제목이 생기면 원래 제목 그대로인 사본만 한국어로(뉴스·사회운동), 손으로 고친 제목·국내 기사는 그대로', async () => {
+  const {titleFixes} = await import('../app/reading-model.mjs');
+  const R = n => `a6910000-0000-4000-8000-00000000000${n}`, A = n => `c6910000-0000-4000-8000-00000000000${n}`, O = n => `e6910000-0000-4000-8000-00000000000${n}`;
+  const rows = [
+    {id: R(1), title: 'Synthetic headline one', news_article_id: A(1)},
+    {id: R(2), title: '내가 고친 제목', news_article_id: A(2)},
+    {id: R(3), title: '국내 기사 제목', news_article_id: A(3)},
+    {id: R(4), title: 'Synthetic headline four', news_article_id: A(4)},
+    {id: R(5), title: ' Synthetic  outside five ', news_article_id: null, outside_article_id: O(5)},
+  ];
+  const arts = [
+    {id: A(1), title: 'Synthetic headline one', title_ko: '합성 제목 하나', lang: 'en', manual_at: null},
+    {id: A(2), title: 'Synthetic headline two', title_ko: '합성 제목 둘', lang: 'en', manual_at: null},
+    {id: A(3), title: '국내 기사 제목', title_ko: '다른 제목', lang: 'ko', manual_at: null},
+    {id: A(4), title: 'Synthetic headline four', title_ko: null, lang: 'en', manual_at: null},
+  ];
+  const outs = [{id: O(5), title: 'Synthetic outside five', title_ko: '합성 바깥 글 다섯', lang: 'en'}];
+  assert.deepEqual(titleFixes(rows, arts, outs), [{id: R(1), title: '합성 제목 하나'}, {id: R(5), title: '합성 바깥 글 다섯'}]);
+  assert.deepEqual(titleFixes(rows, arts), [{id: R(1), title: '합성 제목 하나'}], '사회운동 표를 안 주면 뉴스만');
 });
 
 test('저장한 글 [수정]: ⋯ 맨 앞 [수정](다른 화면과 같은 순서), News 뉴스 기사는 그 글 보기 ⋯ [수정] 창, 직접 넣은 줄은 이 화면 칸 — 새 창 부품 없음', () => {

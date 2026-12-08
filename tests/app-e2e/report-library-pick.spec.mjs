@@ -4,6 +4,7 @@ import {fillDateTime} from './helpers/date-time.mjs';
 import {openMeetingResult} from './helpers/meeting-open.mjs';
 import {answerAsk} from './helpers/small-notice.mjs';
 import {addReport} from './helpers/report-add.mjs';
+import {fillRecordText} from './helpers/record-doc.mjs';
 // S67-39(명진 11/20 20:20 "자료 + 자료실에서 추가도 가능하게", 20:25 "사업보고 사진 지우기 가능하게"):
 // ① 사업 보고 '자료 +'는 작은 메뉴 [기기에서 올리기]·[자료실에서 선택] 두 갈래다.
 // ② 자료실에서 고른 자료는 저장 전엔 '저장하면 붙어요' 칩, 저장하면 그 자료 행의 사업 보고 칸만 채운다(파일 다시 올리기 없음 — 올리기 요청 0).
@@ -102,7 +103,7 @@ for(const width of [412,1280]){
     expect(state.patches).toEqual([]);
     expect(await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(1);
     // 저장 → 그 자료 행만 이 보고에(안 붙은 줄만), 올리기 요청 없음
-    await page.locator('#meetingTranscript').fill('원문');
+    await fillRecordText(page.locator('#meetingTranscript'),'원문');
     await page.locator('#saveMeetingBtn').click();
     await expect(page.locator('#meetingModal')).toBeHidden();
     await expect.poll(()=>state.patches.length).toBe(1);

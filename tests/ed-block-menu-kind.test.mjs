@@ -16,23 +16,23 @@ test('노드 이름 → 메뉴 종류: 글 블록·접기·코드·사진·묶�
 test('사진 묶음: 사진 한 장을 골랐으면 사진 메뉴, 아니면 묶음 전체(복제·삭제)', () => {
   assert.equal(menuKindOf('photo_row', {photoChosen: true}), 'photo');
   assert.equal(menuKindOf('photo_row'), 'photoRow');
-  assert.deepEqual(menuKeysFor('photoRow'), ['copy', 'del']);
+  assert.deepEqual(menuKeysFor('photoRow'), ['x:wide', 'copy', 'del']);   // x:wide = 글 폭 넘게 보기(글 폭 쓰는 화면에서만 편집기가 준다)
 });
 
 test('사진 메뉴에는 바꾸기가 없고 자르기·정렬·크기·따로 놓기가 있다', () => {
   const keys = menuKeysFor('photo');
   assert.deepEqual(turns(keys), []);
-  for (const key of ['x:crop', 'x:align-left', 'x:align-center', 'x:align-right', 'x:size-reset', 'x:apart', 'x:join', 'copy', 'del']) assert.ok(keys.includes(key), key);
+  for (const key of ['x:crop', 'x:align-left', 'x:align-center', 'x:align-right', 'x:size-reset', 'x:apart', 'x:join', 'x:wide', 'copy', 'del']) assert.ok(keys.includes(key), key);
 });
 
 test('글 블록 메뉴에는 바꾸기(본문·제목 1~3·글머리·번호·할 일·인용·접기·코드)와 복제·삭제', () => {
   assert.deepEqual(menuKeysFor('text'), ['copy', 'del', ...['p', 'h1', 'h2', 'h3', 'bullet', 'ordered', 'check', 'quote', 'toggle', 'code'].map(k => 'turn:' + k)]);
 });
 
-test('표 메뉴: 줄·칸 넣기/빼기·머리줄·복제·삭제, 바꾸기 없음', () => {
+test('표 메뉴: 줄·칸 넣기/빼기·머리줄·들여쓰기·복제·삭제, 바꾸기 없음', () => {
   const keys = menuKeysFor('table');
   assert.deepEqual(turns(keys), []);
-  assert.deepEqual(keys, ['x:rowBefore', 'x:rowAfter', 'x:colBefore', 'x:colAfter', 'x:rowDel', 'x:colDel', 'x:head', 'copy', 'del']);
+  assert.deepEqual(keys, ['x:rowBefore', 'x:rowAfter', 'x:colBefore', 'x:colAfter', 'x:rowDel', 'x:colDel', 'x:head', 'x:indent', 'x:outdent', 'x:wide', 'copy', 'del']);
 });
 
 test('접기·코드는 본문으로만, 구분선·첨부·모르는 종류는 복제·삭제만 · 표에 없는 종류 이름은 기본', () => {

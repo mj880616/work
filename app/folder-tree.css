@@ -6,6 +6,7 @@
 :root[data-row-size="s"] { --ft-row-h:36px; --ft-sub-h:32px; --ft-item-h:32px; --ft-font:13px; --ft-ico:17px; --ft-ico-svg:16px; --ft-gap:7px; --ft-indent:18px; }
 :root[data-row-size="l"] { --ft-row-h:52px; --ft-sub-h:48px; --ft-item-h:48px; --ft-font:15px; --ft-ico:24px; --ft-ico-svg:23px; --ft-gap:10px; --ft-indent:24px; }
 :root[data-row-size="xl"] { --ft-row-h:60px; --ft-sub-h:56px; --ft-item-h:56px; --ft-font:17px; --ft-ico:28px; --ft-ico-svg:27px; --ft-gap:12px; --ft-indent:26px; }
+:root { --ft-item-shift:calc(var(--ft-ico) + var(--ft-gap) - var(--ft-indent)); }
 @media (min-width:761px) {
   :root { --ft-row-h:36px; --ft-sub-h:32px; --ft-font:var(--ds-compact-text,13px); }
   :root[data-row-size="s"] { --ft-row-h:30px; --ft-sub-h:28px; --ft-font:12px; }
@@ -70,6 +71,10 @@
 .ft-row { position:relative; box-sizing:border-box; display:flex; align-items:center; min-width:0; }
 .ft-main { flex:1 1 auto; display:flex; align-items:center; gap:var(--ft-gap); box-sizing:border-box; min-width:0; min-height:var(--ft-row-h); margin:0; padding:0 8px 0 calc(12px + var(--ft-depth,0) * var(--ft-indent)); border:0; border-radius:0; background:none; color:var(--kptu-ink); font:inherit; font-size:var(--ft-font); font-weight:400; text-align:left; cursor:pointer; }
 .ft-sub > .ft-main { min-height:var(--ft-sub-h); }
+/* UI-폴더들여쓰기(결정 B, 2026-12-01): 폴더 안 항목(폴더 그림 없는 줄)은 부모 폴더 '이름 글자'와 같은 x에서 시작한다.
+   폴더 그림은 한 단계(--ft-indent)씩 오른쪽이고 이름은 그림 + 간격 뒤라, 항목은 한 단계에서 (그림 + 간격 - 한 단계)만큼 더 들어간다(--ft-item-shift, 줄 크기 단계를 따름).
+   항목 줄 들여쓰기는 모두 이 값 한 곳을 쓴다(화면 CSS는 따로 정하지 않는다). 맨 위(--ft-depth 0) 줄에는 더하지 않는다. */
+.ft-item > .ft-main { padding-left:calc(12px + var(--ft-depth,0) * var(--ft-indent) + min(var(--ft-depth,0), 1) * var(--ft-item-shift)); }
 .ft-top > .ft-main .ft-name { font-weight:700; }
 .ft-main:hover { background:var(--kptu-surface-subtle); }
 .ft-main:focus-visible { outline:2px solid var(--kptu-primary-ink,var(--kptu-primary)); outline-offset:-2px; }
@@ -109,10 +114,10 @@
 /* 휴지통: 상자 맨 아래 회색 줄. */
 .ft-trash > .ft-main, .ft-trash > .ft-main .ft-name { color:var(--kptu-muted); font-weight:400; }
 /* 'n개 더 보기': 파일 줄 들여쓰기 자리에서 시작하는 작은 글자 줄. */
-.ft-more-row { display:block; width:100%; min-height:32px; margin:0; padding:0 8px 0 calc(12px + var(--ft-depth,0) * var(--ft-indent) + var(--ft-ico) + var(--ft-gap)); border:0; background:none; color:var(--kptu-primary-ink,var(--kptu-primary)); font:inherit; font-size:var(--ds-text-meta,12px); text-align:left; cursor:pointer; }
+.ft-more-row { display:block; width:100%; min-height:32px; margin:0; padding:0 8px 0 calc(12px + var(--ft-ico) + var(--ft-gap) + max(var(--ft-depth,0) - 1, 0) * var(--ft-indent)); border:0; background:none; color:var(--kptu-primary-ink,var(--kptu-primary)); font:inherit; font-size:var(--ds-text-meta,12px); text-align:left; cursor:pointer; }
 .ft-more-row:hover { background:var(--kptu-surface-subtle); }
-/* UI-폴더이름펼치기(11/24): 펼친 빈 폴더 안 '빈 폴더' 한 줄 — 'n개 더 보기'와 같은 들여쓰기. */
-.ft-empty-row { display:block; padding:2px 8px 2px calc(12px + var(--ft-depth,0) * var(--ft-indent) + var(--ft-ico) + var(--ft-gap)); }
+/* UI-폴더이름펼치기(11/24): 펼친 빈 폴더 안 '빈 폴더' 한 줄 — 'n개 더 보기'와 같은 들여쓰기. UI-폴더들여쓰기(결정 B): 폴더 안(--ft-depth 1 이상)이면 부모 폴더 이름 x, 맨 위(0)는 맨 위 이름 x. */
+.ft-empty-row { display:block; padding:2px 8px 2px calc(12px + var(--ft-ico) + var(--ft-gap) + max(var(--ft-depth,0) - 1, 0) * var(--ft-indent)); }
 .ft-empty-row > .wait-empty { margin:0; }
 /* FILES-빈폴더줄(S70-70): 같은 자리의 '읽는 중' 뼈대 줄·'불러오지 못했어요 [다시]' 줄도 같은 들여쓰기(빈 폴더 줄과 따로). */
 .ft-empty-row > .wait-fail { margin:0; }

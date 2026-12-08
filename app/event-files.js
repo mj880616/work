@@ -1,6 +1,6 @@
 // CAL-일정첨부(요청함 11/11 11:11, 시안 docs/design/mockups/event-attach.html ①②, 설계 docs/design/event-attach.md):
 // 일정 창 [메모] 아래 [사진·파일] 칸. 사진은 작은 그림(누르면 크게 보기), 다른 파일은 이름 한 줄, 줄 끝 ⋯
-// = 크게 보기·열기 / 내려받기 / 이름 수정 / 빼기 / 삭제. 아래 [+ 붙이기](폰: 사진 고르기·찍기·파일, PC: 끌어 놓기·붙여넣기도).
+// = 크게 보기·열기 / 내려받기 / 이름 바꾸기 / 빼기 / 삭제(V91-MU1 ② 파일 줄 ⋯ 한 표). 아래 [+ 붙이기](폰: 사진 고르기·찍기·파일, PC: 끌어 놓기·붙여넣기도).
 // - 원본: Drive '자료실 › 일정 첨부' + Google 캘린더 첨부(서버 google-calendar attach-file). Web2 표·기기 저장 없음(파일은 탭 메모리만).
 // - 고른 파일은 [변경사항 저장]·새 일정 [저장]으로 일정이 저장된 뒤, 창이 닫히고 뒤에서 하나씩 올라간다(UX-먼저묻고뒤에처리·BIZ-저장먼저닫기).
 //   줄 세우기는 공용 createAttachQueue(노트·업데이트 첨부와 같은 부품), 올리는 중 표시·끝 알림·[다시 올리기]는 공용 upload-progress.js.
@@ -14,7 +14,7 @@ import {sendUploadApi} from './upload-send.mjs';
 import {uploadTimeoutMs} from './upload-budget.mjs';
 import {mountNewTaskFilePick} from './task-files.js';
 import {rowMore} from './row-more.js';
-import {openInDrive, downloadFile, driveFileUrl} from './file-actions.js';
+import {openInDrive, downloadFile, driveFileUrl, fileRowItems, FILE_ROW_LABEL} from './file-actions.js';
 import {deleteAttachment} from './file-trash.js';
 import {renameHostAttrs, eventSpecId, applyRenamed} from './file-rename.js';
 import {holdToast} from './small-notice.js';
@@ -164,17 +164,22 @@ export function mountEventFiles(host, {isBusy = () => false, onError = () => {},
     void import('./photo-view.js').then(({openDocumentPhotoView}) => {
       const first = itemOf(at);
       const shown = openDocumentPhotoView({...first, trigger, nav: list.length > 1 ? {count: list.length, index: at, item: itemOf} : null,
-        actions: item => [{label: 'Drive에서 열기', href: item.driveHref}, {label: '내려받기', run: async () => { await downloadFile(item.file, {onError: toast}); return false; }}]});
+        actions: item => [{label: FILE_ROW_LABEL.open, href: item.driveHref}, {label: FILE_ROW_LABEL.download, run: async () => { await downloadFile(item.file, {onError: toast}); return false; }}]});
       if (!shown) openInDrive({driveId: f.drive_file_id}, {onError: toast});
     }).catch(() => openInDrive({driveId: f.drive_file_id}, {onError: toast}));
   };
-  const menu = (f, label) => rowMore(document, {label, items: [
-    {text: isEventPhoto(f) ? '크게 보기' : '열기', onClick: e => view(f, e.currentTarget)},
-    {text: '내려받기', onClick: () => void downloadFile({name: f.file_name, driveId: f.drive_file_id}, {onError: toast})},
-    {text: '이름 수정', data: {frMenuEdit: '', frTarget: 'event', frId: spec(f).id, frDrive: f.drive_file_id, frName: f.file_name}},
-    {text: '빼기', onClick: () => void detach(f)},
-    {text: '삭제', danger: true, onClick: e => void remove(f, e.currentTarget)},
-  ]});
+  // V91-MU1 ②: 파일 줄 ⋯ 한 표(file-actions.js fileRowItems) — 순서·글자는 표가, 누르면 하는 일만 여기서.
+  const menu = (f, label) => {
+    const run = {
+      view: {onClick: e => view(f, e.currentTarget)}, open: {onClick: e => view(f, e.currentTarget)},
+      download: {onClick: () => void downloadFile({name: f.file_name, driveId: f.drive_file_id}, {onError: toast})},
+      rename: {data: {frMenuEdit: '', frTarget: 'event', frId: spec(f).id, frDrive: f.drive_file_id, frName: f.file_name}},
+      remove: {onClick: () => void detach(f)},
+      delete: {onClick: e => void remove(f, e.currentTarget)},
+    };
+    const items = fileRowItems({view: isEventPhoto(f), open: !isEventPhoto(f), download: true, rename: true, remove: true, delete: true});
+    return rowMore(document, {label, items: items.map(it => ({text: it.label, ...(it.danger ? {danger: true} : {}), ...run[it.key]}))});
+  };
   async function detach(f) {
     const ev = event;
     try { const next = await detachEventFile(ev, f.drive_file_id, {rt: rt()}); if (event === ev) set(next); toast('일정에서 뺐어요. Drive에는 남아 있어요.'); }

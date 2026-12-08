@@ -101,7 +101,7 @@ for (const width of [1280, 412]) {
     // 폰 412에서도 가로로 넘치지 않는다.
     expect(await page.evaluate(() => { const c = document.querySelector('#ciGoogleModal .modal-card'); return c.scrollWidth <= c.clientWidth + 1; })).toBe(true);
     await field.locator('.ci-file-row summary').click();
-    await expect(field.locator('.ci-file-row .row-more-menu button')).toHaveText(['열기', '내려받기', '이름 수정', '빼기', '삭제']);
+    await expect(field.locator('.ci-file-row .row-more-menu button')).toHaveText(['열기', '내려받기', '이름 바꾸기', '빼기', '삭제']);
     await shot(page, `window-${width}`);
     expect(external).toEqual([]);
   });
@@ -151,7 +151,7 @@ test('⋯ 빼기·삭제(되돌리기)·이름 수정은 서버 한 곳(google-c
   expect(state.calls.find(c => c.action === 'restore-file')?.drive_file_id).toBe('ph-2');
   // 이름 수정: 확장자는 따로, 서버가 붙인다
   await field.locator('.ci-photo').first().locator('summary').click();
-  await field.locator('.ci-photo').first().locator('.row-more-menu button', {hasText: '이름 수정'}).click();
+  await field.locator('.ci-photo').first().locator('.row-more-menu button', {hasText: '이름 바꾸기'}).click();
   const input = field.locator('.fr-input');
   await expect(input).toBeVisible();
   await expect(field.locator('[data-fr-ai]')).toBeHidden();

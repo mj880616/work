@@ -121,6 +121,14 @@ export async function measureLayout(page, root = '#appView') {
         if (box.width < 2 || box.height < 4 || box.bottom < 0 || box.top > vh) continue;
         const lead = Math.max(0, (box.height - fs) / 2); // 줄 높이의 위아래 남는 몫(글자 모양 밖)
         const t = { left: box.left, right: box.right, top: box.top + lead, bottom: box.bottom - lead };
+        // V88-T1: 가로로 잘리는 칸(overflow:hidden + 말줄임) 안 글자는 잘린 만큼만 눈에 보인다 — 안 보이는 뒷부분이 옆 칸 선 곁에 걸쳐 생기는 가짜 '붙음'을 뺀다
+        // (글꼴 폭이 조금만 달라도 잘리지 않은 글자 끝이 선 4px 안에 들어와 시험이 글꼴에 따라 흔들렸다).
+        for (let p = host; p && p !== base.parentElement; p = p.parentElement) {
+          const ox = getComputedStyle(p).overflowX;
+          if (ox === 'visible') continue;
+          const pr = p.getBoundingClientRect(); t.left = Math.max(t.left, pr.left); t.right = Math.min(t.right, pr.right);
+        }
+        if (t.right - t.left < 2) continue;
         for (const L of lines) {
           if (gridLine(L, host) || bar(L.el) !== bar(host)) continue;
           if (L.el.contains(host) && L.v) {

@@ -19,8 +19,8 @@ android {
         applicationId 'kr.or.kptu.work'
         minSdk 29
         targetSdk 36
-        versionCode 96
-        versionName '0.5.39'
+        versionCode 97
+        versionName '0.5.40'
         // S73-132: ML Kit 묶음 모델의 기계어 조각이 CPU 종류마다 들어가 앱이 커진다. 이 앱은 안드로이드 폰(갤럭시) 전용이라 폰 CPU 두 종류만 담는다(x86 에뮬레이터·크롬북 빼기).
         ndk {
             abiFilters 'arm64-v8a', 'armeabi-v7a'
@@ -73,10 +73,21 @@ android {
     }
 
     // S73-132 PHOTO-찾는말 ④: 영어 라벨 → 한국어 찾는 말 표는 저장소 한 곳(app/photo-labels/words.json)을 assets로 그대로 묶는다(복사 없음).
+    // PHOTO-찾는말 ② PV2(설계 docs/design/photo-clip-words.md, 사용자 결정 2026-12-08 '모델 앱에 넣기'): 사진 뜻 모델 파일(약 178MB)은
+    // 저장소에 두지 않고 빌드 전에 android-app/scripts/fetch-photo-clip.py가 받아 지문을 확인한 폴더(photo-clip-assets, git에서 빠짐)를 github 판 assets로 묶는다.
+    // 플레이 판은 폰 사진 보기가 없어(PHONE_GALLERY=false) 이 기능·모델이 없다. 지문표·라이선스 글은 src/github/assets/photo-clip/.
     sourceSets {
         main {
             assets.srcDir('../../app/photo-labels')
         }
+        github {
+            assets.srcDir('../photo-clip-assets')
+        }
+    }
+
+    // 모델·낱말 숫자 묶음은 압축하지 않고 넣는다 → 앱이 APK 안 파일을 그대로 메모리 지도로 열어(복사 없이) 실행기에 넘긴다.
+    androidResources {
+        noCompress.addAll(['onnx', 'f16'])
     }
 
     buildFeatures {
@@ -111,7 +122,37 @@ dependencies {
     implementation 'androidx.fragment:fragment:1.8.5'
     // S48-60 PHOTO-정보고치기: 사진 EXIF 시각·위치 읽기·다시 쓰기(JPEG·PNG·WebP).
     implementation 'androidx.exifinterface:exifinterface:1.3.7'
-    // S73-132 PHOTO-찾는말 ④: 폰 안 사진 인식(ML Kit 이미지 라벨링, 모델을 앱에 묶음 — 인식에 네트워크를 쓰지 않는다. 앱 크기 약 +5~6MB).
-    implementation 'com.google.mlkit:image-labeling:17.0.9'
+    // PHOTO-찾는말 ② PV2: 폰 안 사진 뜻 모델 실행기(ONNX Runtime, MIT — 라이선스 글은 src/github/assets/photo-clip/). 인식에 네트워크를 쓰지 않는다.
+    // 옛 ML Kit 이미지 라벨링(영어 약 400개)은 이것으로 바뀌어 뺐다.
+    // github 판에만 넣는다(플레이 판은 폰 사진 보기가 없어 이 기능이 없다 — src/play/java/…/PhotoClip.kt는 빈 판).
+    githubImplementation 'com.microsoft.onnxruntime:onnxruntime-android:1.22.0'
+    // 사진 속 글자(간판·메뉴판·문서) 한국어 글자 인식. 모델을 앱에 묶음 — 기기 안에서만, 네트워크 안 씀.
+    githubImplementation 'com.google.mlkit:text-recognition-korean:16.0.1'
     testImplementation 'junit:junit:4.13.2'
 }
+
+// PHOTO-찾는말 ② PV2: github 판 assets를 묶기 전에 모델 파일이 받아져 있고 lock.json의 크기·지문과 같은지 본다(없거나 다르면 빌드 멈춤).
+// 받기는 CI가 먼저 한다: python3 -I android-app/scripts/fetch-photo-clip.py
+def photoClipLock = file('src/github/assets/photo-clip/lock.json')
+def photoClipDir = file('../photo-clip-assets/photo-clip')
+def checkPhotoClipAssets = tasks.register('checkPhotoClipAssets') {
+    inputs.file(photoClipLock)
+    doLast {
+        def lock = new groovy.json.JsonSlurper().parse(photoClipLock)
+        lock.files.each { String name, spec ->
+            def f = new File(photoClipDir, name)
+            if (!f.isFile() || f.length() != (spec.bytes as long)) {
+                throw new GradleException("사진 뜻 모델 파일이 없거나 크기가 다르다: ${name} — 먼저 python3 -I android-app/scripts/fetch-photo-clip.py")
+            }
+            def md = java.security.MessageDigest.getInstance('SHA-256')
+            f.withInputStream { input ->
+                byte[] buf = new byte[1 << 20]
+                int n
+                while ((n = input.read(buf)) > 0) md.update(buf, 0, n)
+            }
+            def hex = md.digest().collect { String.format('%02x', it) }.join('')
+            if (hex != spec.sha256) throw new GradleException("사진 뜻 모델 파일 지문이 lock.json과 다르다: ${name}")
+        }
+    }
+}
+tasks.matching { it.name ==~ /merge(Github)\w*Assets/ }.configureEach { dependsOn checkPhotoClipAssets }

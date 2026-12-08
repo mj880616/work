@@ -32,7 +32,7 @@ export function markRenameHost(el, spec) {
 }
 export function renameButtonHtml(spec, {cls = ''} = {}) {
   if (!specOk(spec)) return '';
-  return `<button type="button" class="fr-edit${cls ? ' ' + esc(cls) : ''}" data-fr-edit${specAttrs(spec)} aria-label="${esc(spec.name)} 이름 수정" title="이름 수정">✎</button>`;
+  return `<button type="button" class="fr-edit${cls ? ' ' + esc(cls) : ''}" data-fr-edit${specAttrs(spec)} aria-label="${esc(spec.name)} 이름 바꾸기" title="이름 바꾸기">✎</button>`;
 }
 // ⋯ 메뉴 안 [이름 수정] 단추의 속성 문자열(줄에 ⋯가 있을 때). 단추는 ⋯ 칸의 공용 항목 만들기(file-actions.js menuItemsHtml {rename})가 그리고,
 // 누르면 같은 줄(data-fr-row)의 이름 칸에 고치는 칸이 열린다(전역 click 처리, 아래). 정보가 모자라면 빈 글자(단추 없음).
@@ -60,7 +60,7 @@ export function applyRenamedNote(note, detail) {
 export function renameErrorText(error) {
   const status = Number(error?.status) || 0, msg = String(error?.message || '');
   if (status === 401) return '로그인을 확인하지 못했어요. 다시 로그인한 뒤 해 주세요.';
-  if (msg === 'Unknown action' || msg === 'document_id가 필요합니다.' || [403, 404, 405].includes(status)) return '이름 수정이 아직 준비되지 않았어요. 바뀐 것은 없어요.';
+  if (msg === 'Unknown action' || msg === 'document_id가 필요합니다.' || [403, 404, 405].includes(status)) return '이름 바꾸기가 아직 준비되지 않았어요. 바뀐 것은 없어요.';
   if (status === 400 && msg) return msg;
   return '이름이 바뀌었는지 확인하지 못했어요. 화면을 다시 열어 확인해 주세요.';
 }

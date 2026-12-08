@@ -207,6 +207,67 @@ for (const width of [1280, 390]) test(`휴지통 줄은 얇고 단추에 테두�
   expect(f.errors).toEqual([]);
 });
 
+// C15 휴지통 우클릭(이슈 3636번 '휴지통을 우클릭하면 [휴지통 비우기] 한 줄만'): PC 나무 '휴지통 N' 줄·휴지통 칸 어디를 우클릭해도
+// 공용 줄 메뉴에 항목 하나 [휴지통 비우기]. 고르면 머리 [휴지통 비우기]와 같은 확인(되돌릴 수 없음) → 취소면 그대로, 확인이면 모두 영구 삭제.
+// 빈 휴지통은 흐린 줄, 누르면 '휴지통 비어 있음' 한 줄. Shift+F10(C5)도 같은 메뉴.
+const rowMenu = page => page.locator('#rowMenu');
+async function menuItems(page) {
+  await expect(rowMenu(page)).toBeVisible();
+  return rowMenu(page).locator('[data-row-item]').allInnerTexts();
+}
+test('C15 PC 1280: 휴지통 줄·휴지통 칸 우클릭 = [휴지통 비우기] 한 줄, 취소하면 그대로·확인하면 모두 영구 삭제', async ({ page }) => {
+  const f = await fixture(page, 1280, { trashed: ['t1', 't2', 't3'] });
+  const navRow = page.locator('[data-nx-tree] [data-nx-trash-item]');
+  await expect(navRow).toBeVisible();
+  // 나무 줄 우클릭: 항목은 하나뿐.
+  await navRow.click({ button: 'right' });
+  expect(await menuItems(page)).toEqual(['휴지통 비우기']);
+  // 고르면 비우기 확인(3개·되돌릴 수 없음) → 취소: 아무것도 지우지 않는다.
+  await rowMenu(page).locator('[data-row-item="trash-empty"]').click();
+  await page.locator('.kptu-ask').waitFor({ state: 'visible' });
+  const ask = (await page.locator('.kptu-ask').textContent()) || '';
+  expect(ask).toContain('3개');
+  expect(ask).toContain('되돌릴 수 없');
+  await askText(page, false);
+  expect(f.trash.purged).toEqual([]);
+  // 휴지통 칸(지운 노트 줄 위)을 우클릭해도 같은 한 줄 메뉴. 확인하면 모두 영구 삭제.
+  await navRow.click();
+  const box = page.locator('[data-nx-trash]');
+  await expect(box.locator('[data-tr-row]')).toHaveCount(3);
+  await box.locator('[data-tr-row]').first().locator('.tr-name').click({ button: 'right' });
+  expect(await menuItems(page)).toEqual(['휴지통 비우기']);
+  await rowMenu(page).locator('[data-row-item="trash-empty"]').click();
+  await answerAsk(page, true);
+  await expect(box.locator('[data-tr-row]')).toHaveCount(0);
+  expect(f.trash.purged.sort()).toEqual(['t1', 't2', 't3']);
+  expect(f.trash.restored).toEqual([]);
+  // 빈 휴지통: 흐린 줄(aria-disabled), 누르면 '휴지통 비어 있음' 한 줄(확인창 없음, 서버 일 없음).
+  await box.locator('.nxt-head').click({ button: 'right' });
+  expect(await menuItems(page)).toEqual(['휴지통 비우기']);
+  await expect(rowMenu(page).locator('[data-row-item="trash-empty"]')).toHaveAttribute('aria-disabled', 'true');
+  await rowMenu(page).locator('[data-row-item="trash-empty"]').click({ force: true });
+  await expect(page.locator('#kptuNotice, #toast').filter({ hasText: '휴지통 비어 있음' })).toBeVisible();
+  await expect(page.locator('.kptu-ask')).toHaveCount(0);
+  expect(f.errors).toEqual([]);
+});
+test('C15 PC 1280: Shift+F10(키보드)도 휴지통 줄에서 같은 한 줄 메뉴, 노트 폴더 줄 우클릭은 그 줄 메뉴 그대로', async ({ page }) => {
+  const f = await fixture(page, 1280, { trashed: ['t1'] });
+  const navRow = page.locator('[data-nx-tree] [data-nx-trash-item]');
+  await navRow.focus();
+  await page.keyboard.press('Shift+F10');
+  expect(await menuItems(page)).toEqual(['휴지통 비우기']);
+  await page.keyboard.press('Escape');
+  await expect(rowMenu(page)).toBeHidden();
+  // 다른 줄(폴더)은 이 메뉴가 아니다 — 휴지통 표시가 붙은 곳에서만.
+  await tree(page).locator(`[data-nx-folder="${F}"] .ft-main`).click({ button: 'right' });
+  const other = page.locator('#noteDocMenu');
+  await expect(other).toBeVisible();
+  await expect(other).not.toContainText('휴지통 비우기');
+  await expect(rowMenu(page)).toBeHidden();
+  expect(f.trash.purged).toEqual([]);
+  expect(f.errors).toEqual([]);
+});
+
 // TRASH-줄그림단추(명진 11/28 시안 '마'): 휴지통 줄을 꾹 눌러(PC는 Ctrl+클릭) 고르면 줄 앞 동그라미·위 [모두 고르기]·[취소]·아래 막대 'N개 선택 · 되살리기 · 영구 삭제'.
 // 일괄도 줄마다 쓰는 서버 길 그대로(한 개씩). 고르기 줄에는 그림 단추가 없다(줄을 다시 그린다). 뒤로가기·Esc·취소로 끝.
 for (const width of [1280, 412, 390]) test(`휴지통 줄 고르기 모드: 고르기 줄·막대, 일괄 되살리기·영구 삭제, 취소 (${width})`, async ({ page }) => {

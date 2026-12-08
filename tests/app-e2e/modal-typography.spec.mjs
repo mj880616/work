@@ -98,7 +98,7 @@ const newStandard=p=>p.evaluate(()=>{
    // UI-버튼크기: 필터 칩·보조 버튼([분류 수정])은 32px. UI-버튼전수조사: 채운 버튼은 36px, 나머지 버튼도 32px.
    // UI-칩줄두줄(2026-10-31): 칩 줄의 칩은 26px·12px.
    const chip=e.matches('.filter-chips button');
-   const h=Math.round(e.getBoundingClientRect().height),want=chip?26:e.matches('#manageLibraryBtn')||e.matches('#newMeetingBtn')&&innerWidth>760||e.matches('[data-sp-new]')&&innerWidth>760?32:e.matches('.primary')?36:32;/* BIZ-버튼줄정리: [+ 사업 보고]는 작고 낮게 32px *//* UI-버튼전수조사(2026-10-24): 채운 버튼 36px, 나머지 32px(46px 버튼 없음) */// UI-버튼줄이기: [새 공유 페이지]는 폰도 36px.// UI-PC회의·UI-PC버튼36: PC 목록 머리 추가 버튼은 입력칸 높이(36px).
+   const h=Math.round(e.getBoundingClientRect().height),want=chip?26:e.closest('.head-btns')?28:e.matches('#manageLibraryBtn')||e.matches('#newMeetingBtn')&&innerWidth>760||e.matches('[data-sp-new]')&&innerWidth>760?32:e.matches('.primary')?36:32;/* BIZ-버튼줄정리: [+ 사업 보고]는 작고 낮게 32px *//* V91-BR3: 창 머리 줄 글자 단추(.head-btns — 사업 보고 오른쪽 칸 [녹음]·[취소][저장])는 창 아래 버튼 줄 가족 28px *//* UI-버튼전수조사(2026-10-24): 채운 버튼 36px, 나머지 32px(46px 버튼 없음) */// UI-버튼줄이기: [새 공유 페이지]는 폰도 36px.// UI-PC회의·UI-PC버튼36: PC 목록 머리 추가 버튼은 입력칸 높이(36px).
    if(h!==want||s.fontSize!==(chip?'12px':'13px'))bad.push([e.tagName,e.id||e.className,h,s.fontSize].join(' '));
   }
  }
@@ -339,7 +339,7 @@ async function d6bPrepare(page,source){
 const d6bKey=el=>[el.tag,el.id,el.class,el.fontSize,el.color].join('\u0001');
 async function d6bSnapshot(page,selectors=d6bSelectors){
  const rows=await page.evaluate(selectors=>selectors.map((selector,index)=>({line:index+195,elements:[...document.querySelectorAll(selector)].filter(el=>!el.closest('#mrdLeave,#mrdLoading,#mrdTodoCand,#mrdTodoLine')).map(el=>{
-  const style=getComputedStyle(el);return {tag:el.tagName,id:el.id,class:el.className,fontSize:style.fontSize,color:style.color,ps3Head:(!!el.closest('#ps3DetailModal')&&el.matches('.ps3-section-head>h3,.ps3-fold>summary>h3'))||undefined};
+  const style=getComputedStyle(el);return {tag:el.tagName,id:el.id,class:el.className,fontSize:style.fontSize,color:style.color,ps3Head:(!!el.closest('#ps3DetailModal')&&el.matches('.ps3-section-head>h3,.ps3-fold>summary>h3'))||undefined,recordDoc:!!el.closest('.record-doc')||undefined};
  })})),selectors);
  for(const row of rows)row.elements.sort((a,b)=>d6bKey(a)<d6bKey(b)?-1:d6bKey(a)>d6bKey(b)?1:0);
  return rows;
@@ -476,7 +476,9 @@ for(const width of [390,1280])test('D-6b all 16 rules preserve main font-size an
   const emptyText=el=>el.class==='empty'||el.class==='empty compact'||el.class==='wait-empty';
   const emptyOnlyRows=new Set(before.map((row,i)=>row.elements.length&&row.elements.every(emptyText)?i:-1).filter(i=>i>=0));
   // THEME-흙빛·탭색(2026-11-30): 화면 색 창 아래 '버튼·탭 색' 칸 제목(h3#themeToneTitle)은 main에 없던 새 요소라 양쪽 비교에서 뺀다(모양은 공용 창 h3 규칙 그대로 — theme.spec 확인).
-  const generic=el=>!(String(el.class||'').startsWith('okp-')||String(el.class||'').startsWith('aop-')||el.class==='gt-links-legend'||el.class==='gt-links-hint'||el.class==='ps3-rec-empty'||el.class==='mtg-note'||el.class==='mtg-empty'||emptyText(el)||el.id==='ps3Summary'||el.id==='themeToneTitle');
+  // V90-BR1(이슈 3757): 사업 보고 결과 원문·특이사항 칸은 노트 편집기(.record-doc 안 .ed-*)가 되었다 — 편집기 글은 자기 규칙(ed-doc.css: 본문 색·크기)을 가진
+  // 새 요소라 양쪽 비교에서 뺀다(모양은 meeting-doc-field.spec·노트 편집기 시험이 확인). 칸 이름 줄 등 나머지는 그대로 비교한다.
+  const generic=el=>!(el.recordDoc||String(el.class||'').startsWith('okp-')||String(el.class||'').startsWith('aop-')||el.class==='gt-links-legend'||el.class==='gt-links-hint'||el.class==='ps3-rec-empty'||el.class==='mtg-note'||el.class==='mtg-empty'||emptyText(el)||el.id==='ps3Summary'||el.id==='themeToneTitle');
   for(const rows of [before,after])rows.forEach((row,i)=>{if(i!==d6bSelectors.indexOf(d6bProgressLine))row.elements=row.elements.filter(generic)});
   // UI-디자인기준 3/3 3부(8-9e-3): 창 제목(h2)만 새 기준 18px. 나머지 15개 규칙과 색은 그대로 비교한다.
   for(const row of before)for(const el of row.elements)if(el.tag==='H2')el.fontSize='18px';

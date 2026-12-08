@@ -198,7 +198,7 @@ export const SWIPE_ACTIONS = Object.freeze({
   room:Object.freeze(['folder', 'archive']),
   archive:Object.freeze(['unarchive']),
 });
-export const ACTION_LABEL = Object.freeze({folder:'폴더로', edit:'수정', archive:'보관', trash:'삭제', unarchive:'꺼내기'});
+export const ACTION_LABEL = Object.freeze({folder:'폴더로', edit:'수정', archive:'보관', trash:'삭제', unarchive:'꺼내기'}); // ui-words-ok 밀기 칸 좁은 단추(메뉴 항목 아님)
 
 // ---------- TG-요약고치기 (docs/design/tg-summary-edit.md): 명진이 손으로 고친 요약은 AI 값과 따로 서버에 있다(app_feed_summary_edits).
 // 화면은 AI 값 위에 고친 값을 입혀 보여 줄 뿐이고 AI 값은 지우지 않는다. [AI 원래 요약으로]는 고친 값을 비워 AI 값이 다시 보이게 한다.

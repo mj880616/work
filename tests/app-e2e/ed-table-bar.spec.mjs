@@ -1,5 +1,5 @@
 // S87-07 표 칸 미니 막대(폰 시안 C, docs/design/approved/phone-table-menu-C.md): 셀을 꾹 누르면 그 셀 가까이에 어두운 막대
-// [줄＋][칸＋][열－][열＋][⋯]가 뜬다. 반복해서 누르는 동작은 눌러도 막대가 열려 있고 표에 바로 반영된다. 한 번에 끝나는 항목은 닫힌다.
+// [행＋][열＋][폭－][폭＋][⋯]가 뜬다. 반복해서 누르는 동작은 눌러도 막대가 열려 있고 표에 바로 반영된다. 한 번에 끝나는 항목은 닫힌다.
 // 폰 412는 실제 손가락(Playwright hasTouch + CDP 터치)으로 꾹 누르고 단추를 누른다. PC 1280은 마우스 우클릭.
 import {test, expect} from '@playwright/test';
 import {appOrigin} from './helpers/test-origin.mjs';
@@ -51,7 +51,7 @@ async function expectClear(page, width, height) {
 test.describe('폰 412 — 표 칸 미니 막대(진짜 터치)', () => {
   test.use({viewport: {width: 412, height: 915}, hasTouch: true, isMobile: true});
 
-  test('꾹 누르면 막대가 뜨고, 열－·열＋·줄＋·칸＋를 연속 5번 눌러도 열려 있고 표에 바로 반영된다', async ({page}) => {
+  test('꾹 누르면 막대가 뜨고, 폭－·폭＋·행＋·열＋를 연속 5번 눌러도 열려 있고 표에 바로 반영된다', async ({page}) => {
     const box = await open(page, ed1(para('위 글'), table(3, 3, () => ({colwidth: [60]})), para('아래 글')));
     await hold(page, box.locator('td').nth(1));
     await expect(bar(page)).toBeVisible();
@@ -59,27 +59,27 @@ test.describe('폰 412 — 표 칸 미니 막대(진짜 터치)', () => {
     const look = await bar(page).evaluate(el => { const b = el.querySelector('button:not([hidden])'); return {bg: getComputedStyle(el).backgroundColor, color: getComputedStyle(b).color, h: b.getBoundingClientRect().height}; });
     expect(look.color).toBe('rgb(255, 255, 255)');
     expect(look.h).toBeGreaterThanOrEqual(34); expect(look.h).toBeLessThanOrEqual(44.5);
-    for (const name of ['줄＋', '칸＋', '열－', '열＋', '⋯']) await expect(bar(page).getByRole('menuitem', {name: new RegExp(name === '⋯' ? '표 칸 메뉴 더 열기' : '')}).first()).toBeVisible();
-    // 열＋ 5번: 가운데 열만 20px씩 커지고(남는 자리까지), 막대는 계속 열려 있다.
+    for (const name of ['행＋', '열＋', '폭－', '폭＋', '⋯']) await expect(bar(page).getByRole('menuitem', {name: new RegExp(name === '⋯' ? '표 칸 메뉴 더 열기' : '')}).first()).toBeVisible();
+    // 폭＋ 5번: 가운데 열만 20px씩 커지고(남는 자리까지), 막대는 계속 열려 있다.
     let last = (await widths(page))[1];
     for (let i = 0; i < 5; i++) {
-      await item(page, '열 넓게').tap();
+      await item(page, '열 너비 넓게').tap();
       await expect(bar(page)).toBeVisible();
       const w = (await widths(page))[1];
       expect(w).toBeGreaterThan(last); last = w;
     }
     expect((await widths(page))[0]).toBe(60);
-    // 열－ 5번: 다시 줄어든다.
+    // 폭－ 5번: 다시 줄어든다.
     for (let i = 0; i < 5; i++) {
-      await item(page, '열 좁게').tap();
+      await item(page, '열 너비 좁게').tap();
       await expect(bar(page)).toBeVisible();
       const w = (await widths(page))[1];
       expect(w).toBeLessThan(last); last = w;
     }
     expect(last).toBe(60);
-    // 줄＋ 5번(아래에 줄), 칸＋ 5번(오른쪽에 칸): 막대가 열린 채 표에 반영.
-    for (let i = 1; i <= 5; i++) { await item(page, '아래에 줄 넣기').tap(); await expect(bar(page)).toBeVisible(); expect(await rowCount(page)).toBe(3 + i); }
-    for (let i = 1; i <= 5; i++) { await item(page, '오른쪽에 칸 넣기').tap(); await expect(bar(page)).toBeVisible(); expect(await colCount(page)).toBe(3 + i); }
+    // 행＋ 5번(아래에 행), 열＋ 5번(오른쪽에 열): 막대가 열린 채 표에 반영.
+    for (let i = 1; i <= 5; i++) { await item(page, '아래에 행 넣기').tap(); await expect(bar(page)).toBeVisible(); expect(await rowCount(page)).toBe(3 + i); }
+    for (let i = 1; i <= 5; i++) { await item(page, '오른쪽에 열 넣기').tap(); await expect(bar(page)).toBeVisible(); expect(await colCount(page)).toBe(3 + i); }
     await expectClear(page, 412, 915);
     // 되돌리기 한 번은 한 걸음만(칸 하나).
     await page.getByRole('button', {name: '되돌리기', exact: true}).tap();
@@ -89,19 +89,19 @@ test.describe('폰 412 — 표 칸 미니 막대(진짜 터치)', () => {
   test('[⋯] 목록: 위·왼쪽 넣기는 열린 채, 한 번에 끝나는 항목은 닫힘, 표 삭제는 빨간 글자', async ({page}) => {
     const box = await open(page, ed1(para('위 글'), table(3, 3), para('아래 글')));
     await hold(page, box.locator('td').first());
-    await expect(item(page, '위에 줄 넣기')).toBeHidden();
+    await expect(item(page, '위에 행 넣기')).toBeHidden();
     await item(page, '표 칸 메뉴 더 열기').tap();
-    await expect(item(page, '위에 줄 넣기')).toBeVisible();
+    await expect(item(page, '위에 행 넣기')).toBeVisible();
     // 반복 항목: 목록·막대 모두 열린 채.
-    for (let i = 1; i <= 3; i++) { await item(page, '위에 줄 넣기').tap(); await expect(item(page, '위에 줄 넣기')).toBeVisible(); expect(await rowCount(page)).toBe(3 + i); }
-    await item(page, '왼쪽에 칸 넣기').tap();
+    for (let i = 1; i <= 3; i++) { await item(page, '위에 행 넣기').tap(); await expect(item(page, '위에 행 넣기')).toBeVisible(); expect(await rowCount(page)).toBe(3 + i); }
+    await item(page, '왼쪽에 열 넣기').tap();
     await expect(bar(page)).toBeVisible();
     expect(await colCount(page)).toBe(4);
     const names = await bar(page).getByRole('menuitem').evaluateAll(l => l.map(e => e.getAttribute('aria-label') || e.textContent));
-    for (const n of ['줄 삭제', '칸 삭제', '칸 합치기', '칸 나누기', '머리줄', '표 전체 선택', '표 삭제']) expect(names).toContain(n);
-    expect(await item(page, '표 삭제').evaluate(e => getComputedStyle(e).color)).not.toBe(await item(page, '줄 삭제').evaluate(e => getComputedStyle(e).color));
+    for (const n of ['행 삭제', '열 삭제', '칸 합치기', '칸 나누기', '머리줄', '표 전체 선택', '표 삭제']) expect(names).toContain(n);
+    expect(await item(page, '표 삭제').evaluate(e => getComputedStyle(e).color)).not.toBe(await item(page, '행 삭제').evaluate(e => getComputedStyle(e).color));
     // 한 번에 끝나는 항목: 누르면 닫힌다.
-    await item(page, '줄 삭제').tap();
+    await item(page, '행 삭제').tap();
     await expect(bar(page)).toBeHidden();
     expect(await rowCount(page)).toBe(5);
     await hold(page, box.locator('td').first());
@@ -152,7 +152,7 @@ test.describe('폰 412 — 표 칸 미니 막대(진짜 터치)', () => {
     await hold(page, last);
     await expectClear(page, 412, 915);
     // 눌러서 줄·칸을 넣어 셀이 밀려도 막대는 셀을 따라간다(계속 화면 안).
-    for (let i = 0; i < 3; i++) { await item(page, '아래에 줄 넣기').tap(); await item(page, '왼쪽에 칸 넣기').count(); }
+    for (let i = 0; i < 3; i++) { await item(page, '아래에 행 넣기').tap(); await item(page, '왼쪽에 열 넣기').count(); }
     await expect(bar(page)).toBeVisible();
     await expectClear(page, 412, 915);
   });
@@ -162,11 +162,11 @@ test.describe('폰 412 — 표 칸 미니 막대(진짜 터치)', () => {
     await box.locator('td').first().tap();
     const row = page.getByRole('group', {name: '표 수정'});
     await expect(row).toBeVisible();
-    for (let i = 1; i <= 4; i++) { await row.getByRole('button', {name: '위에 줄 넣기'}).tap(); await expect(row).toBeVisible(); expect(await rowCount(page)).toBe(2 + i); }
+    for (let i = 1; i <= 4; i++) { await row.getByRole('button', {name: '위에 행 넣기'}).tap(); await expect(row).toBeVisible(); expect(await rowCount(page)).toBe(2 + i); }
     const w0 = (await widths(page))[0];
-    for (let i = 0; i < 3; i++) await row.getByRole('button', {name: '열 넓게'}).tap();
+    for (let i = 0; i < 3; i++) await row.getByRole('button', {name: '열 너비 넓게'}).tap();
     expect((await widths(page))[0]).toBeGreaterThan(w0);
-    await row.getByRole('button', {name: '열 좁게'}).tap();
+    await row.getByRole('button', {name: '열 너비 좁게'}).tap();
     await expect(row).toBeVisible();
   });
 });
@@ -179,9 +179,9 @@ test.describe('PC 1280 — 우클릭 막대(회귀 없음)', () => {
     await box.locator('td').first().click({button: 'right'});
     await expect(bar(page)).toBeVisible();
     await expectClear(page, 1280, 800);
-    for (let i = 1; i <= 3; i++) { await item(page, '아래에 줄 넣기').click(); await expect(bar(page)).toBeVisible(); expect(await rowCount(page)).toBe(3 + i); }
+    for (let i = 1; i <= 3; i++) { await item(page, '아래에 행 넣기').click(); await expect(bar(page)).toBeVisible(); expect(await rowCount(page)).toBe(3 + i); }
     await item(page, '표 칸 메뉴 더 열기').click();
-    await item(page, '줄 삭제').click();
+    await item(page, '행 삭제').click();
     await expect(bar(page)).toBeHidden();
     expect(await rowCount(page)).toBe(5);
     await box.locator('td').first().click({button: 'right'});
@@ -197,6 +197,8 @@ for (const height of [915, 700, 560]) {
     test('목록 아래 끝이 하단바 위, 막대·목록이 눌린 칸을 덮지 않음, 항목 높이 44(10회)', async ({page}) => {
       for (let i = 0; i < 10; i++) {
         const box = await open(page, ed1(para('위 글'), table(5, 3, () => ({colwidth: [60]})), para('아래 글')));
+        // 시험 화면에는 하단바가 없다: 하단바 높이 72px를 공용 값(--kptu-mobile-tab-height, anchored-popup.js bottomInset)으로 흉내 낸다(V89-BM1 — 편집기 메뉴는 이 값을 쓴다).
+        await page.evaluate(() => document.documentElement.style.setProperty('--kptu-mobile-tab-height', '72px'));
         const cell = box.locator('td').nth(4);
         await hold(page, cell);
         await item(page, '표 칸 메뉴 더 열기').tap();

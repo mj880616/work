@@ -830,6 +830,28 @@ test('휴지통의 담당조직·사업 보고와 그 조직의 기록·담당 �
   assert.equal(q('app_suborganization_assignees').get('organization.deleted_at'), 'is.null');
 });
 
+// TRASH-조직기록 ①: 살아 있는 조직의 기록이라도 그 기록이 휴지통(deleted_at)이면 사본에 들어가지 않는다. 이름은 모두 가짜다.
+test('휴지통에 든 조직 기록은 살아 있는 조직 것이라도 사본에 들어가지 않는다', async () => {
+  const gone = '2026-12-08T01:00:00Z', at = '2026-10-01T01:00:00Z';
+  const h = harness({ data: {
+    app_suborganizations: [{ id: 'org', name: '합성 살아있는 조직', active: true }],
+    app_suborganization_updates: [
+      { id: 'u-live', organization_id: 'org', occurred_at: at, raw_text: 'LIVE_ORG_RECORD' },
+      { id: 'u-gone', organization_id: 'org', occurred_at: at, raw_text: 'TRASHED_ORG_RECORD', deleted_at: gone },
+    ],
+  } });
+  assert.equal((await h.request({ Authorization: 'Bearer valid-owner' })).status, 200);
+  const body = h.uploads.map(u => u.body).join('');
+  assert.match(body, /LIVE_ORG_RECORD/);
+  assert.doesNotMatch(body, /TRASHED_ORG_RECORD/);
+  const reads = h.calls.filter(c => c.url.pathname.endsWith('/app_suborganization_updates'));
+  assert.ok(reads.length >= 1);
+  for (const c of reads) {
+    assert.equal(c.url.searchParams.get('deleted_at'), 'is.null');
+    assert.equal(c.url.searchParams.get('organization.deleted_at'), 'is.null');
+  }
+});
+
 // ---- TRASH-다른삭제 5단계: 서버 키로 읽는 바구니 줄에서 휴지통 노트(deleted_at)를 뺀다 ----
 test('basket count line leaves out trashed notes and sends deleted_at=is.null on every note read', async () => {
   const window=core.kstWindow(now);

@@ -335,3 +335,5 @@ export function mountSplitResize(o){
   return api;
 }
 export const SPLIT_DEFAULT_RATIO=DEFAULT_RATIO;
+// 이미 붙인 두 칸 경계의 api(없으면 null). 다른 부품(본문 폭 [↔])이 같은 경계 값을 쓰게 하려고 연다 — 칸 폭을 정하는 곳은 이 부품 하나.
+export const splitOf=container=>mounted.get(container)?.api??null;

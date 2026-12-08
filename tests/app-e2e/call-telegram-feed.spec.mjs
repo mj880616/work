@@ -158,7 +158,7 @@ for(const width of [390,1280])test(`통화 ${width}: 날짜별 목록 → 상세
  // 고정: ⋯ → 고정 → 서버에 pinned_at.
  await tap(page,detail.locator('[data-cf-more]'),width);
  const menu=page.locator('#cfMenu');await expect(menu).toBeVisible();
- await expect(menu.locator('button')).toHaveText([/^제목 바꾸기/,'조직·이름 수정','요약 수정','고정','조직 연결','요약 복사','Drive 원본 열기','개인 통화로 옮기기','삭제 목록에서만']);
+ await expect(menu.locator('button')).toHaveText([/^제목 바꾸기/,'조직·이름 바꾸기','요약 수정','고정','조직 연결','요약 복사','Drive 원본 열기','개인 통화로 옮기기','삭제 목록에서만']);
  await tap(page,menu.getByRole('button',{name:'고정',exact:true}),width);
  await expect.poll(()=>f.writes.filter(w=>w.id===C1&&w.body.pinned_at).length).toBe(1);
  await expect(detail.locator('[data-cf-meta]')).toContainText('· 고정');

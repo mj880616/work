@@ -1,0 +1,106 @@
+// V91-MU1(2026-12-08 사용자 결정 "모두 ㅇ", 조사 docs/qa/menu-audit-20261208.md): 메뉴 모양 규칙 MN1~MN4 + 메뉴 항목 말 한 곳(app/menu-words.mjs).
+// 기준표: docs/design/standard-interactions.md 19절(MN) · docs/design/ui-words.md '메뉴 항목 말' 행. 옛 말이 다시 늘지 않는지는 tests/ui-words.test.mjs가 센다.
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync, readdirSync} from 'node:fs';
+import {MENU_WORDS, MENU_RULES, subLabel, menuRuleIssues} from '../app/menu-words.mjs';
+import {rowMenuHtml} from '../app/row-menu.js';
+import {treeMenuItems, TREE_MENU_LABEL} from '../app/files-tree-menu.mjs';
+import {PHOTO_ACT_TEXT, PHOTO_BAR_TEXT} from '../app/photo-menu-items.mjs';
+import {eventMenuItems, DAY_MENU_ITEMS} from '../app/calendar-row-menu.mjs';
+
+const read = p => readFileSync(p, 'utf8');
+
+test('규칙 문서: standard-interactions 19절 MN1~MN4와 ui-words 메뉴 항목 말 행이 있다', () => {
+  const std = read('docs/design/standard-interactions.md');
+  for (const id of ['MN1', 'MN2', 'MN3', 'MN4']) assert.match(std, new RegExp(`\\| ${id} \\|`), id);
+  assert.match(std, /app\/menu-words\.mjs/);
+  const words = read('docs/design/ui-words.md');
+  for (const w of ['**이름 바꾸기**', '**내려받기**', '**영구 삭제**', '**빼기**', '**폴더로 옮기기…**', '**노트로**', '**하루 기록으로**', '**연결하기**', '**연결 해제**', '**연결 끊기**', '**수정한 날**', '**Drive에서 열기**']) assert.ok(words.includes(w), w);
+});
+
+test('말 한 곳: 바꾸기로 한 말이 상수에 그대로', () => {
+  assert.equal(MENU_WORDS.rename, '이름 바꾸기');
+  assert.equal(MENU_WORDS.download, '내려받기');
+  assert.equal(MENU_WORDS.delete, '삭제');
+  assert.equal(MENU_WORDS.deleteForever, '영구 삭제');
+  assert.equal(MENU_WORDS.remove, '빼기');
+  assert.equal(MENU_WORDS.newFolder, '새 폴더');
+  assert.equal(MENU_WORDS.moveToFolder, '폴더로 옮기기…');
+  assert.equal(MENU_WORDS.toNote, '노트로');
+  assert.equal(MENU_WORDS.toDay, '하루 기록으로');
+  assert.deepEqual([MENU_WORDS.link, MENU_WORDS.unlink, MENU_WORDS.disconnect], ['연결하기', '연결 해제', '연결 끊기']);
+  assert.equal(MENU_WORDS.sortModified, '수정한 날');
+  assert.equal(MENU_WORDS.openDrive, 'Drive에서 열기');
+  assert.deepEqual([MENU_WORDS.select, MENU_WORDS.selectAll, MENU_WORDS.barSelectAll], ['선택', '모두 선택', '전체 선택']);
+});
+
+test('MN4: 하위 창 표시는 늘 … 하나(옛 꺾쇠·세모는 떼고, 두 번 붙이지 않음)', () => {
+  assert.equal(subLabel('색'), '색…');
+  assert.equal(subLabel('폴더로 옮기기 ›'), '폴더로 옮기기…');
+  assert.equal(subLabel('요약›'), '요약…');
+  assert.equal(subLabel('모양 ▸'), '모양…');
+  assert.equal(subLabel('폴더로 옮기기…'), '폴더로 옮기기…');
+  assert.equal(subLabel(''), '');
+  // 공용 줄 메뉴(row-menu.js)는 popup 항목을 그릴 때 이 규칙 하나로 그린다 — 화면이 글자에 '…'를 안 붙여도 같은 모양.
+  const html = rowMenuHtml({items: [{id: 'color', label: '색', popup: true}, {id: 'move', label: '폴더로 옮기기…', popup: true}, {id: 'open', label: '열기'}]});
+  assert.match(html, /aria-haspopup="true"><svg[^>]*>.*?<\/svg><span>색…<\/span>/);
+  assert.match(html, /<span>폴더로 옮기기…<\/span>/);
+  assert.doesNotMatch(html, /……/);
+  assert.match(html, /<span>열기<\/span>/);
+});
+
+test('검사기 menuRuleIssues: MN1 8줄 · MN2 같은 갈래 3줄 · MN3 1개짜리 · MN4 표시', () => {
+  const n = k => Array.from({length: k}, (_, i) => ({label: `항목 ${i}`}));
+  assert.deepEqual(menuRuleIssues(n(8)), []);
+  assert.deepEqual(menuRuleIssues([...n(8), {sep: true, label: ''}]), [], '구분선은 세지 않는다');
+  assert.match(menuRuleIssues(n(9))[0], /^MN1/);
+  assert.match(menuRuleIssues(n(1))[0], /^MN3/);
+  assert.deepEqual(menuRuleIssues(n(1), {single: true}), [], '우클릭만 있는 줄(⋯ 그림 없음)은 1개도 된다');
+  const send = [{label: '업무 노트에'}, {label: '가족 노트에'}, {label: '다른 노트에'}, {label: '수정'}];
+  assert.match(menuRuleIssues(send, {group: it => (it.label.endsWith('노트에') ? '보낼 곳' : '')}).join(), /MN2: '보낼 곳' 갈래 3줄/);
+  assert.match(menuRuleIssues([{label: '수정'}, {label: '폴더로 옮기기 ›'}]).join(), /MN4/);
+  assert.match(menuRuleIssues([{label: '수정'}, {label: '색', popup: true}]).join(), /MN4/);
+  assert.deepEqual(menuRuleIssues([{label: '수정'}, {label: '색 선택…', popup: true}]), []);
+  assert.equal(MENU_RULES.maxItems, 8);
+});
+
+test('항목 표가 한 곳의 말을 쓴다: [파일] 줄 메뉴 · 사진 메뉴 · 달력 메뉴', () => {
+  assert.equal(TREE_MENU_LABEL.rename, MENU_WORDS.rename);
+  assert.equal(TREE_MENU_LABEL.save, MENU_WORDS.download);
+  assert.equal(TREE_MENU_LABEL.zip, MENU_WORDS.downloadMany);
+  assert.equal(TREE_MENU_LABEL.trash, MENU_WORDS.delete, "휴지통으로 가는 것도 [삭제](라-3)");
+  assert.equal(TREE_MENU_LABEL.move, MENU_WORDS.moveToFolder);
+  assert.equal(PHOTO_ACT_TEXT.rename, MENU_WORDS.rename);
+  assert.equal(PHOTO_ACT_TEXT.download, MENU_WORDS.download);
+  assert.equal(PHOTO_ACT_TEXT.down, MENU_WORDS.download);
+  assert.equal(PHOTO_ACT_TEXT.diary, MENU_WORDS.toDay);
+  assert.equal(PHOTO_BAR_TEXT.move, MENU_WORDS.moveToFolder);
+  assert.ok(eventMenuItems(true).some(it => it.label.endsWith('연결하기')), '담당조직 연결하기');
+  // MN1·MN4를 지키는 짧은 메뉴(달력)
+  assert.deepEqual(menuRuleIssues(eventMenuItems(true, {on: false})), []);
+  assert.deepEqual(menuRuleIssues(DAY_MENU_ITEMS), []);
+  assert.deepEqual(menuRuleIssues(eventMenuItems(false), {single: true}), []);
+});
+
+// MN1 남은 곳(줄여 가는 기준표): 아래 메뉴는 아직 8줄을 넘는다. 파일 줄 ⋯ 한 표(가-3)·폴더 줄 ⋯ 한 표(가-4) PR이 줄이며 숫자를 낮춘다. 늘면 실패.
+const MN1_LEFT = Object.freeze({'[파일] 클라우드 폴더 줄': 15, '[파일] 클라우드 파일 줄': 14});
+test('MN1 남은 곳은 늘지 않는다([파일] 줄 메뉴 — 가-3·가-4에서 줄임)', () => {
+  const cloudFolder = treeMenuItems({source: 'od', is_folder: true, parent_id: 'p'}, {sibIndex: 1, sibCount: 3, pinned: false, copyPath: true, select: true});
+  const cloudFile = treeMenuItems({source: 'gd', is_folder: false}, {goto: true, select: true, detail: true, share: true, copyPath: true, zip: true});
+  assert.ok(cloudFolder.length <= MN1_LEFT['[파일] 클라우드 폴더 줄'], `폴더 ${cloudFolder.length}`);
+  assert.ok(cloudFile.length <= MN1_LEFT['[파일] 클라우드 파일 줄'], `파일 ${cloudFile.length}`);
+  for (const it of [...cloudFolder, ...cloudFile]) assert.ok(!/[›▸]\s*$/.test(it.label), it.label);
+});
+
+// MN4 전수: 화면 코드에서 하위 창을 여는 메뉴 단추 글자 끝에 꺾쇠(›)를 붙이지 않는다(옛 자료실 'lu-menu-key ›'·전체 검색 '폴더로 옮기기 ›').
+// 다른 화면으로 가는 링크 단추([전체 보기 ›]·[달력 ›] 등)는 메뉴 항목이 아니라 세지 않는다.
+test('MN4 전수: 메뉴 단추 글자 끝 꺾쇠가 화면 코드에 없다', () => {
+  const hits = [];
+  for (const f of readdirSync('app').filter(f => /\.m?js$/.test(f)).sort()) {
+    const src = read(`app/${f}`);
+    if (/class="lu-menu-key" aria-hidden="true">›</.test(src)) hits.push(`${f}: lu-menu-key ›`);
+    for (const m of src.matchAll(/(?:옮기기|바꾸기|요약|넣기|색|선택|정렬|내보내기|공유)\s?\u203A<\/button>/g)) hits.push(`${f}: ${m[0]}`);
+  }
+  assert.deepEqual(hits, []);
+});
