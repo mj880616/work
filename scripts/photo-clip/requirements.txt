@@ -1,0 +1,12 @@
+# PHOTO-찾는말 ② 준비물 만들기(scripts/photo-clip/build.py) 전용. 수동 workflow photo-clip-build.yml만 설치한다.
+# torch는 workflow가 CPU 판 주소(download.pytorch.org/whl/cpu)에서 따로 받는다.
+transformers==4.53.2
+huggingface_hub>=0.33,<1
+sentencepiece==0.2.0
+protobuf>=4.25,<6
+onnx==1.18.0
+onnxruntime==1.22.0
+onnxconverter-common==1.14.0
+datasets==3.6.0
+pillow==11.2.1
+numpy==2.2.6

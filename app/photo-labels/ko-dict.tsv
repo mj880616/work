@@ -1,0 +1,4669 @@
+# 사진 찾는 말 낱말 사전(한국어) — PHOTO-찾는말 ②, 설계 docs/design/photo-clip-words.md
+# version 1
+# 칸(TAB 구분): id	분류	ko(대표 낱말, 서버에 저장되는 말)	en(영어 뜻, 영어 문장 틀 계산용)	also(같은 뜻 다른 말, ;로 구분, 저장하지 않고 찾을 때 넓히기에만)
+# 일반 낱말만 둔다(고유명사·개인 정보·민감한 말 없음). id는 한 번 정하면 바꾸지 않는다(더할 때는 그 분류 끝 번호 다음). 지운 낱말 id는 다시 쓰지 않는다.
+# 분류: food plant animal nature object tech clothing vehicle place scene sport event weather color person text art
+food-0001	food	음식	food	먹거리
+food-0002	food	점심	lunch	점심식사;런치
+food-0003	food	저녁	dinner	저녁식사;디너
+food-0004	food	아침	breakfast	아침식사;조식
+food-0005	food	브런치	brunch	
+food-0006	food	야식	late night snack	
+food-0007	food	간식	snack	군것질
+food-0008	food	한상차림	full course korean meal	
+food-0009	food	뷔페	buffet	
+food-0010	food	도시락	lunch box	도시락통
+food-0011	food	과일	fruit	
+food-0012	food	채소	vegetables	야채
+food-0013	food	사과	apple	
+food-0014	food	배	pear	선박
+food-0015	food	귤	tangerine	밀감
+food-0016	food	오렌지	orange	
+food-0017	food	포도	grapes	
+food-0018	food	샤인머스켓	shine muscat grapes	
+food-0019	food	딸기	strawberry	
+food-0020	food	수박	watermelon	
+food-0021	food	참외	korean melon	
+food-0022	food	멜론	melon	
+food-0023	food	복숭아	peach	
+food-0024	food	천도복숭아	nectarine	
+food-0025	food	자두	plum	
+food-0026	food	살구	apricot	
+food-0027	food	감	persimmon	
+food-0028	food	홍시	soft persimmon	
+food-0029	food	곶감	dried persimmon	
+food-0030	food	대추	jujube	
+food-0031	food	밤	chestnut	한밤;야간
+food-0032	food	바나나	banana	
+food-0033	food	파인애플	pineapple	
+food-0034	food	망고	mango	
+food-0035	food	키위	kiwi	
+food-0036	food	체리	cherry	
+food-0037	food	블루베리	blueberry	
+food-0038	food	라즈베리	raspberry	
+food-0039	food	블랙베리	blackberry	
+food-0040	food	크랜베리	cranberry	
+food-0041	food	레몬	lemon	
+food-0042	food	라임	lime	
+food-0043	food	자몽	grapefruit	
+food-0044	food	유자	yuzu	
+food-0045	food	석류	pomegranate	
+food-0046	food	무화과	fig	
+food-0047	food	아보카도	avocado	
+food-0048	food	코코넛	coconut	
+food-0049	food	망고스틴	mangosteen	
+food-0050	food	리치	lychee	
+food-0051	food	용과	dragon fruit	
+food-0052	food	두리안	durian	
+food-0053	food	파파야	papaya	
+food-0054	food	패션프루트	passion fruit	
+food-0055	food	구아바	guava	
+food-0056	food	람부탄	rambutan	
+food-0057	food	오디	mulberry	
+food-0058	food	앵두	korean cherry	
+food-0059	food	매실	green plum	
+food-0060	food	모과	quince	
+food-0061	food	산딸기	wild raspberry	
+food-0062	food	토마토	tomato	
+food-0063	food	방울토마토	cherry tomato	
+food-0064	food	건포도	raisin	
+food-0065	food	말린 과일	dried fruit	
+food-0066	food	과일 바구니	fruit basket	
+food-0067	food	과일 샐러드	fruit salad	
+food-0068	food	과일 주스	fruit juice	
+food-0069	food	배추	napa cabbage	
+food-0070	food	양배추	cabbage	
+food-0071	food	적양배추	red cabbage	
+food-0072	food	상추	lettuce	
+food-0073	food	깻잎	perilla leaf	
+food-0074	food	시금치	spinach	
+food-0075	food	쑥갓	garland chrysanthemum	
+food-0076	food	청경채	bok choy	
+food-0077	food	부추	chives	
+food-0078	food	미나리	water dropwort	
+food-0079	food	대파	green onion	파
+food-0080	food	쪽파	scallion	
+food-0081	food	양파	onion	
+food-0082	food	마늘	garlic	
+food-0083	food	통마늘	garlic bulb	
+food-0084	food	생강	ginger	
+food-0085	food	고추	chili pepper	
+food-0086	food	청양고추	hot green pepper	
+food-0087	food	풋고추	green chili	
+food-0088	food	피망	green pepper	
+food-0089	food	파프리카	bell pepper	
+food-0090	food	오이	cucumber	
+food-0091	food	애호박	zucchini	
+food-0092	food	호박	pumpkin	
+food-0093	food	단호박	sweet pumpkin	
+food-0094	food	가지	eggplant	
+food-0095	food	당근	carrot	
+food-0096	food	무	radish	
+food-0097	food	열무	young radish	
+food-0098	food	총각무	ponytail radish	
+food-0099	food	순무	turnip	
+food-0100	food	감자	potato	
+food-0101	food	고구마	sweet potato	
+food-0102	food	자색고구마	purple sweet potato	
+food-0103	food	옥수수	corn	
+food-0104	food	토란	taro	
+food-0105	food	연근	lotus root	
+food-0106	food	우엉	burdock root	
+food-0107	food	도라지	bellflower root	
+food-0108	food	더덕	deodeok root	
+food-0109	food	마	yam	
+food-0110	food	비트	beetroot	
+food-0111	food	셀러리	celery	
+food-0112	food	브로콜리	broccoli	
+food-0113	food	콜리플라워	cauliflower	
+food-0114	food	아스파라거스	asparagus	
+food-0115	food	죽순	bamboo shoot	
+food-0116	food	숙주	mung bean sprouts	숙주나물
+food-0117	food	콩나물	soybean sprouts	
+food-0118	food	고사리	bracken fern	
+food-0119	food	취나물	aster scaber	
+food-0120	food	냉이	shepherds purse	
+food-0121	food	달래	wild chive	
+food-0122	food	두릅	aralia shoots	
+food-0123	food	쑥	mugwort	
+food-0124	food	방풍나물	silvertop	
+food-0125	food	머위	butterbur	
+food-0126	food	곤드레	gondre thistle	
+food-0127	food	시래기	dried radish greens	
+food-0128	food	무청	radish greens	
+food-0129	food	얼갈이배추	young napa cabbage	
+food-0130	food	케일	kale	
+food-0131	food	로메인	romaine lettuce	
+food-0132	food	루꼴라	arugula	
+food-0133	food	버섯	mushroom	
+food-0134	food	표고버섯	shiitake mushroom	
+food-0135	food	느타리버섯	oyster mushroom	
+food-0136	food	팽이버섯	enoki mushroom	
+food-0137	food	새송이버섯	king oyster mushroom	
+food-0138	food	양송이버섯	button mushroom	
+food-0139	food	송이버섯	pine mushroom	
+food-0140	food	목이버섯	wood ear mushroom	
+food-0141	food	땅콩	peanut	
+food-0142	food	호두	walnut	
+food-0143	food	아몬드	almond	
+food-0144	food	잣	pine nut	
+food-0145	food	캐슈넛	cashew nut	
+food-0146	food	피스타치오	pistachio	
+food-0147	food	해바라기씨	sunflower seeds	
+food-0148	food	참깨	sesame seeds	깨
+food-0149	food	들깨	perilla seeds	
+food-0150	food	견과류	nuts	
+food-0151	food	쌀	rice grains	
+food-0152	food	현미	brown rice	
+food-0153	food	찹쌀	glutinous rice	
+food-0154	food	보리	barley	
+food-0155	food	귀리	oats	
+food-0156	food	밀가루	wheat flour	
+food-0157	food	콩	beans	
+food-0158	food	검은콩	black beans	
+food-0159	food	팥	red beans	
+food-0160	food	녹두	mung beans	
+food-0161	food	강낭콩	kidney beans	
+food-0162	food	완두콩	green peas	
+food-0163	food	렌틸콩	lentils	
+food-0164	food	병아리콩	chickpeas	
+food-0165	food	풋콩	edamame	
+food-0166	food	달걀	egg	계란
+food-0167	food	삶은 달걀	boiled egg	삶은 계란
+food-0168	food	계란말이	rolled omelette	
+food-0169	food	계란프라이	fried egg	
+food-0170	food	메추리알	quail egg	
+food-0171	food	훈제란	smoked egg	
+food-0172	food	두부	tofu	
+food-0173	food	순두부	soft tofu	
+food-0174	food	유부	fried tofu	
+food-0175	food	묵	acorn jelly	
+food-0176	food	도토리묵	acorn jelly	
+food-0177	food	청포묵	mung bean jelly	
+food-0178	food	소고기	beef	쇠고기
+food-0179	food	돼지고기	pork	
+food-0180	food	닭고기	chicken meat	
+food-0181	food	오리고기	duck meat	
+food-0182	food	양고기	lamb	
+food-0183	food	삼겹살	pork belly	
+food-0184	food	목살	pork neck	
+food-0185	food	갈비	ribs	
+food-0186	food	소갈비	beef ribs	
+food-0187	food	돼지갈비	pork ribs	
+food-0188	food	등심	sirloin	
+food-0189	food	안심	tenderloin	
+food-0190	food	차돌박이	brisket slices	
+food-0191	food	육회	beef tartare	
+food-0192	food	불고기	bulgogi	
+food-0193	food	제육볶음	spicy stir fried pork	
+food-0194	food	족발	pig trotters	
+food-0195	food	보쌈	boiled pork wraps	
+food-0196	food	곱창	beef intestines	
+food-0197	food	막창	grilled pork intestines	
+food-0198	food	순대	blood sausage	
+food-0199	food	소시지	sausage	
+food-0200	food	햄	ham	
+food-0201	food	베이컨	bacon	
+food-0202	food	육포	beef jerky	
+food-0203	food	통닭	whole roasted chicken	
+food-0204	food	치킨	fried chicken	후라이드치킨
+food-0205	food	양념치킨	seasoned fried chicken	
+food-0206	food	닭강정	sweet crispy chicken	
+food-0207	food	닭발	chicken feet	
+food-0208	food	닭갈비	spicy stir fried chicken	
+food-0209	food	닭튀김	chicken tempura	
+food-0210	food	닭다리	chicken drumstick	
+food-0211	food	닭날개	chicken wings	
+food-0212	food	해산물	seafood	
+food-0213	food	생선	fish	물고기 요리
+food-0214	food	회	raw fish	생선회
+food-0215	food	모듬회	assorted sashimi	
+food-0216	food	광어회	flatfish sashimi	
+food-0217	food	연어	salmon	
+food-0218	food	연어회	salmon sashimi	
+food-0219	food	참치	tuna	
+food-0220	food	참치회	tuna sashimi	
+food-0221	food	고등어	mackerel	
+food-0222	food	갈치	hairtail	
+food-0223	food	삼치	spanish mackerel	
+food-0224	food	조기	yellow croaker	
+food-0225	food	굴비	dried yellow croaker	
+food-0226	food	꽁치	saury	
+food-0227	food	명태	pollack	
+food-0228	food	동태	frozen pollack	
+food-0229	food	북어	dried pollack	
+food-0230	food	황태	semi dried pollack	
+food-0231	food	대구	cod	
+food-0232	food	가자미	flounder	
+food-0233	food	광어	flatfish	
+food-0234	food	도미	sea bream	
+food-0235	food	우럭	rockfish	
+food-0236	food	농어	sea bass	
+food-0237	food	장어	eel	
+food-0238	food	민물장어	freshwater eel	
+food-0239	food	붕어	crucian carp	
+food-0240	food	미꾸라지	loach	
+food-0241	food	멸치	anchovy	
+food-0242	food	뱅어포	dried whitebait	
+food-0243	food	쥐포	dried filefish	
+food-0244	food	오징어	squid	
+food-0245	food	한치	small squid	
+food-0246	food	낙지	small octopus	
+food-0247	food	문어	octopus	
+food-0248	food	주꾸미	webfoot octopus	쭈꾸미
+food-0249	food	갑오징어	cuttlefish	
+food-0250	food	새우	shrimp	
+food-0251	food	대하	king prawn	
+food-0252	food	랍스터	lobster	
+food-0253	food	바닷가재	sea lobster	
+food-0254	food	꽃게	blue crab	
+food-0255	food	대게	snow crab	
+food-0256	food	킹크랩	king crab	
+food-0257	food	게	crab	
+food-0258	food	가재	crayfish	
+food-0259	food	조개	clam	
+food-0260	food	바지락	manila clam	
+food-0261	food	꼬막	cockle	
+food-0262	food	홍합	mussel	
+food-0263	food	전복	abalone	
+food-0264	food	굴	oyster	
+food-0265	food	가리비	scallop	
+food-0266	food	소라	sea snail	
+food-0267	food	멍게	sea squirt	
+food-0268	food	해삼	sea cucumber	
+food-0269	food	성게	sea urchin	
+food-0270	food	개불	spoon worm	
+food-0271	food	김	dried seaweed	
+food-0272	food	미역	seaweed	
+food-0273	food	다시마	kelp	
+food-0274	food	파래	green laver	
+food-0275	food	톳	hijiki	
+food-0276	food	매생이	green seaweed	
+food-0277	food	젓갈	salted seafood	
+food-0278	food	명란젓	salted pollack roe	
+food-0279	food	창란젓	salted pollack guts	
+food-0280	food	새우젓	salted shrimp	
+food-0281	food	어묵	fish cake	오뎅
+food-0282	food	맛살	crab stick	게맛살
+food-0283	food	명란	pollack roe	
+food-0284	food	알탕	fish roe stew	
+food-0285	food	생선구이	grilled fish	
+food-0286	food	생선튀김	fried fish	
+food-0287	food	생선찜	steamed fish	
+food-0288	food	생선조림	braised fish	
+food-0289	food	고등어조림	braised mackerel	
+food-0290	food	갈치조림	braised hairtail	
+food-0291	food	코다리찜	braised half dried pollack	
+food-0292	food	아귀찜	braised monkfish	
+food-0293	food	해물찜	steamed seafood	
+food-0294	food	해물탕	spicy seafood stew	
+food-0295	food	매운탕	spicy fish stew	
+food-0296	food	지리	clear fish soup	
+food-0297	food	대구탕	cod stew	
+food-0298	food	동태찌개	frozen pollack stew	
+food-0299	food	꽃게탕	blue crab stew	
+food-0300	food	간장게장	soy sauce marinated crab	
+food-0301	food	양념게장	spicy marinated crab	
+food-0302	food	새우튀김	fried shrimp	
+food-0303	food	새우장	soy marinated shrimp	
+food-0304	food	오징어볶음	stir fried squid	
+food-0305	food	낙지볶음	stir fried octopus	
+food-0306	food	쭈꾸미볶음	stir fried webfoot octopus	
+food-0307	food	오징어튀김	fried squid	
+food-0308	food	조개구이	grilled shellfish	
+food-0309	food	조개탕	clam soup	
+food-0310	food	전복죽	abalone porridge	
+food-0311	food	굴전	oyster pancake	
+food-0312	food	굴국밥	oyster rice soup	
+food-0313	food	석화	raw oysters on shell	
+food-0314	food	김치	kimchi	
+food-0315	food	배추김치	napa cabbage kimchi	포기김치
+food-0316	food	깍두기	cubed radish kimchi	
+food-0317	food	총각김치	ponytail radish kimchi	
+food-0318	food	열무김치	young radish kimchi	
+food-0319	food	파김치	green onion kimchi	
+food-0320	food	갓김치	mustard leaf kimchi	
+food-0321	food	오이소박이	stuffed cucumber kimchi	
+food-0322	food	백김치	white kimchi	
+food-0323	food	물김치	water kimchi	
+food-0324	food	동치미	radish water kimchi	
+food-0325	food	묵은지	aged kimchi	
+food-0326	food	겉절이	fresh kimchi salad	
+food-0327	food	김장	kimchi making	
+food-0328	food	김치찌개	kimchi stew	
+food-0329	food	김치찜	braised kimchi	
+food-0330	food	김치전	kimchi pancake	
+food-0331	food	김치볶음밥	kimchi fried rice	
+food-0332	food	김치볶음	stir fried kimchi	
+food-0333	food	김치만두	kimchi dumpling	
+food-0334	food	된장찌개	soybean paste stew	
+food-0335	food	청국장	fermented soybean stew	
+food-0336	food	순두부찌개	soft tofu stew	
+food-0337	food	부대찌개	army stew	
+food-0338	food	고추장찌개	gochujang stew	
+food-0339	food	비지찌개	soybean pulp stew	
+food-0340	food	감자탕	pork bone potato stew	
+food-0341	food	뼈해장국	pork bone hangover soup	
+food-0342	food	해장국	hangover soup	
+food-0343	food	설렁탕	ox bone soup	
+food-0344	food	곰탕	beef bone soup	
+food-0345	food	갈비탕	beef rib soup	
+food-0346	food	삼계탕	ginseng chicken soup	
+food-0347	food	닭곰탕	chicken soup	
+food-0348	food	닭볶음탕	spicy braised chicken	
+food-0349	food	육개장	spicy beef soup	
+food-0350	food	추어탕	loach soup	
+food-0351	food	순댓국	blood sausage soup	
+food-0352	food	돼지국밥	pork rice soup	
+food-0353	food	콩나물국밥	bean sprout rice soup	
+food-0354	food	국밥	rice soup	
+food-0355	food	미역국	seaweed soup	
+food-0356	food	북엇국	dried pollack soup	
+food-0357	food	콩나물국	bean sprout soup	
+food-0358	food	시래기국	dried radish greens soup	
+food-0359	food	된장국	soybean paste soup	
+food-0360	food	소고기뭇국	beef radish soup	
+food-0361	food	떡국	rice cake soup	
+food-0362	food	만둣국	dumpling soup	
+food-0363	food	떡만둣국	rice cake dumpling soup	
+food-0364	food	어묵탕	fish cake soup	
+food-0365	food	오뎅탕	fish cake hot pot	
+food-0366	food	계란국	egg soup	
+food-0367	food	감자국	potato soup	
+food-0368	food	호박국	pumpkin soup	
+food-0369	food	얼큰한 국	spicy soup	
+food-0370	food	국	korean soup	
+food-0371	food	탕	korean stew soup	
+food-0372	food	찌개	korean stew	
+food-0373	food	전골	hot pot	
+food-0374	food	버섯전골	mushroom hot pot	
+food-0375	food	곱창전골	beef intestine hot pot	
+food-0376	food	샤브샤브	shabu shabu	
+food-0377	food	훠궈	chinese hot pot	
+food-0378	food	수제비	hand pulled dough soup	
+food-0379	food	칼국수	knife cut noodle soup	
+food-0380	food	바지락칼국수	clam noodle soup	
+food-0381	food	닭칼국수	chicken noodle soup	
+food-0382	food	잔치국수	banquet noodles	
+food-0383	food	비빔국수	spicy mixed noodles	
+food-0384	food	콩국수	cold soybean noodle	
+food-0385	food	냉면	cold noodles	
+food-0386	food	물냉면	cold noodle soup	
+food-0387	food	비빔냉면	spicy cold noodles	
+food-0388	food	막국수	buckwheat noodles	
+food-0389	food	메밀국수	soba noodles	
+food-0390	food	국수	noodles	
+food-0391	food	라면	ramen noodles	
+food-0392	food	짜장라면	black bean instant noodles	
+food-0393	food	컵라면	cup noodles	
+food-0394	food	볶음면	stir fried noodles	
+food-0395	food	쫄면	chewy spicy noodles	
+food-0396	food	우동	udon	
+food-0397	food	소바	soba	
+food-0398	food	냉모밀	cold soba	
+food-0399	food	잡채	glass noodle stir fry	
+food-0400	food	당면	glass noodles	
+food-0401	food	짜장면	black bean noodles	자장면
+food-0402	food	짬뽕	spicy seafood noodle soup	
+food-0403	food	탕수육	sweet and sour pork	
+food-0404	food	깐풍기	spicy fried chicken chinese	
+food-0405	food	유린기	fried chicken with sauce	
+food-0406	food	깐쇼새우	chili shrimp	
+food-0407	food	마파두부	mapo tofu	
+food-0408	food	볶음밥	fried rice	
+food-0409	food	짬뽕밥	spicy seafood rice soup	
+food-0410	food	잡탕밥	mixed seafood rice	
+food-0411	food	양장피	cold seafood salad chinese	
+food-0412	food	딤섬	dim sum	
+food-0413	food	마라탕	mala soup	
+food-0414	food	마라샹궈	mala stir fry	
+food-0415	food	꿔바로우	crispy sweet and sour pork	
+food-0416	food	팔보채	eight treasure stir fry	
+food-0417	food	고추잡채	pepper steak with buns	
+food-0418	food	꽃빵	steamed flower bun	
+food-0419	food	중국 만두	chinese dumpling	
+food-0420	food	중화요리	chinese food	중국음식
+food-0421	food	밥	cooked rice	쌀밥;공기밥
+food-0422	food	흰밥	white rice	
+food-0423	food	잡곡밥	multigrain rice	
+food-0424	food	현미밥	brown rice meal	
+food-0425	food	보리밥	barley rice	
+food-0426	food	콩밥	bean rice	
+food-0427	food	곤드레밥	gondre rice	
+food-0428	food	돌솥밥	stone pot rice	
+food-0429	food	영양밥	nutritious rice	
+food-0430	food	비빔밥	bibimbap	
+food-0431	food	돌솥비빔밥	stone pot bibimbap	
+food-0432	food	산채비빔밥	mountain vegetable bibimbap	
+food-0433	food	회덮밥	raw fish rice bowl	
+food-0434	food	김밥	gimbap	
+food-0435	food	참치김밥	tuna gimbap	
+food-0436	food	주먹밥	rice ball	
+food-0437	food	유부초밥	fried tofu sushi	
+food-0438	food	볶음밥 세트	fried rice set	
+food-0439	food	오므라이스	omurice	
+food-0440	food	카레라이스	curry rice	
+food-0441	food	덮밥	rice bowl	
+food-0442	food	제육덮밥	spicy pork rice bowl	
+food-0443	food	불고기덮밥	bulgogi rice bowl	
+food-0444	food	소고기덮밥	beef rice bowl	
+food-0445	food	규동	gyudon	
+food-0446	food	돈가스덮밥	pork cutlet rice bowl	
+food-0447	food	치킨마요덮밥	chicken mayo rice bowl	
+food-0448	food	낙지덮밥	octopus rice bowl	
+food-0449	food	오징어덮밥	squid rice bowl	
+food-0450	food	알밥	roe rice	
+food-0451	food	누룽지	scorched rice	
+food-0452	food	죽	porridge	
+food-0453	food	흰죽	plain rice porridge	
+food-0454	food	전복죽 한 그릇	abalone rice porridge	
+food-0455	food	호박죽	pumpkin porridge	
+food-0456	food	팥죽	red bean porridge	
+food-0457	food	잣죽	pine nut porridge	
+food-0458	food	야채죽	vegetable porridge	
+food-0459	food	닭죽	chicken porridge	
+food-0460	food	쇠고기죽	beef porridge	
+food-0461	food	쌈밥	ssambap	
+food-0462	food	쌈	leaf wraps	
+food-0463	food	보쌈 정식	boiled pork set meal	
+food-0464	food	정식	set meal	
+food-0465	food	백반	korean set meal	
+food-0466	food	한정식	korean full course	
+food-0467	food	반찬	side dishes	밑반찬
+food-0468	food	나물	seasoned vegetables	나물무침
+food-0469	food	시금치나물	seasoned spinach	
+food-0470	food	콩나물무침	seasoned bean sprouts	
+food-0471	food	고사리나물	seasoned bracken	
+food-0472	food	도라지무침	seasoned bellflower root	
+food-0473	food	무생채	seasoned radish strips	
+food-0474	food	오이무침	seasoned cucumber	
+food-0475	food	가지나물	seasoned eggplant	
+food-0476	food	애호박볶음	stir fried zucchini	
+food-0477	food	감자볶음	stir fried potato	
+food-0478	food	감자조림	braised potato	
+food-0479	food	멸치볶음	stir fried anchovies	
+food-0480	food	어묵볶음	stir fried fish cake	
+food-0481	food	진미채볶음	stir fried dried squid	
+food-0482	food	장조림	soy braised beef	
+food-0483	food	메추리알장조림	soy braised quail eggs	
+food-0484	food	콩자반	sweet braised beans	
+food-0485	food	연근조림	braised lotus root	
+food-0486	food	우엉조림	braised burdock	
+food-0487	food	두부조림	braised tofu	
+food-0488	food	두부부침	pan fried tofu	
+food-0489	food	계란찜	steamed egg	
+food-0490	food	계란장	soy marinated egg	
+food-0491	food	마늘장아찌	pickled garlic	
+food-0492	food	장아찌	korean pickles	
+food-0493	food	단무지	pickled radish	
+food-0494	food	피클	pickles	
+food-0495	food	무말랭이	dried radish strips	
+food-0496	food	쌈장	ssamjang	
+food-0497	food	된장	soybean paste	
+food-0498	food	고추장	red pepper paste	
+food-0499	food	간장	soy sauce	
+food-0500	food	참기름	sesame oil	
+food-0501	food	들기름	perilla oil	
+food-0502	food	식용유	cooking oil	
+food-0503	food	올리브유	olive oil	
+food-0504	food	식초	vinegar	
+food-0505	food	소금	salt	
+food-0506	food	설탕	sugar	
+food-0507	food	후추	black pepper	
+food-0508	food	고춧가루	red pepper flakes	
+food-0509	food	깨소금	ground sesame salt	
+food-0510	food	케첩	ketchup	
+food-0511	food	마요네즈	mayonnaise	
+food-0512	food	머스터드	mustard	
+food-0513	food	핫소스	hot sauce	
+food-0514	food	돈가스소스	pork cutlet sauce	
+food-0515	food	굴소스	oyster sauce	
+food-0516	food	꿀	honey	
+food-0517	food	잼	jam	
+food-0518	food	딸기잼	strawberry jam	
+food-0519	food	땅콩버터	peanut butter	
+food-0520	food	버터	butter	
+food-0521	food	치즈	cheese	
+food-0522	food	슬라이스 치즈	sliced cheese	
+food-0523	food	모짜렐라	mozzarella	
+food-0524	food	크림치즈	cream cheese	
+food-0525	food	요거트	yogurt	요구르트
+food-0526	food	우유	milk	
+food-0527	food	두유	soy milk	
+food-0528	food	생크림	fresh cream	
+food-0529	food	시리얼	cereal	
+food-0530	food	그래놀라	granola	
+food-0531	food	오트밀	oatmeal	
+food-0532	food	삼겹살 구이	grilled pork belly	
+food-0533	food	고기구이	grilled meat	
+food-0534	food	숯불구이	charcoal grilled meat	
+food-0535	food	갈비구이	grilled ribs	
+food-0536	food	양념갈비	marinated ribs	
+food-0537	food	소불고기	beef bulgogi	
+food-0538	food	오리구이	grilled duck	
+food-0539	food	오리훈제	smoked duck	
+food-0540	food	닭구이	grilled chicken	
+food-0541	food	닭꼬치	chicken skewers	
+food-0542	food	꼬치	skewers	
+food-0543	food	양꼬치	lamb skewers	
+food-0544	food	떡갈비	grilled minced rib patty	
+food-0545	food	너비아니	korean beef patty	
+food-0546	food	수육	boiled pork slices	
+food-0547	food	편육	pressed boiled meat	
+food-0548	food	찜닭	braised chicken	
+food-0549	food	갈비찜	braised short ribs	
+food-0550	food	돼지갈비찜	braised pork ribs	
+food-0551	food	매운갈비찜	spicy braised ribs	
+food-0552	food	김치찜 정식	braised kimchi set	
+food-0553	food	부추전	chive pancake	
+food-0554	food	파전	green onion pancake	
+food-0555	food	해물파전	seafood pancake	
+food-0556	food	감자전	potato pancake	
+food-0557	food	녹두전	mung bean pancake	빈대떡
+food-0558	food	호박전	zucchini pancake	
+food-0559	food	동그랑땡	meat patty pancake	
+food-0560	food	육전	beef pancake	
+food-0561	food	생선전	fish pancake	
+food-0562	food	꼬지전	skewered pancake	
+food-0563	food	전	korean pancake	부침개
+food-0564	food	모듬전	assorted pancakes	
+food-0565	food	깻잎전	perilla leaf pancake	
+food-0566	food	고추전	stuffed pepper pancake	
+food-0567	food	배추전	napa cabbage pancake	
+food-0568	food	명절 음식	holiday food	
+food-0569	food	잔칫상	feast table	
+food-0570	food	생일상	birthday table	
+food-0571	food	차례상	holiday ritual table	
+food-0572	food	송편	songpyeon	
+food-0573	food	인절미	injeolmi	
+food-0574	food	절편	garaetteok slices	
+food-0575	food	가래떡	long rice cake	
+food-0576	food	떡	rice cake	
+food-0577	food	시루떡	steamed layered rice cake	
+food-0578	food	백설기	white steamed rice cake	
+food-0579	food	무지개떡	rainbow rice cake	
+food-0580	food	꿀떡	honey rice cake	
+food-0581	food	찰떡	chewy rice cake	
+food-0582	food	쑥떡	mugwort rice cake	
+food-0583	food	약식	sweet rice with nuts	
+food-0584	food	경단	rice ball dessert	
+food-0585	food	바람떡	wind rice cake	
+food-0586	food	개떡	simple rice cake	
+food-0587	food	증편	fermented rice cake	
+food-0588	food	화전	flower pancake	
+food-0589	food	떡볶이	tteokbokki	
+food-0590	food	궁중떡볶이	royal court tteokbokki	
+food-0591	food	로제떡볶이	rose tteokbokki	
+food-0592	food	치즈떡볶이	cheese tteokbokki	
+food-0593	food	기름떡볶이	oil tteokbokki	
+food-0594	food	즉석떡볶이	instant tteokbokki	
+food-0595	food	떡꼬치	rice cake skewer	
+food-0596	food	떡튀김	fried rice cake	
+food-0597	food	순대볶음	stir fried blood sausage	
+food-0598	food	튀김	fried food	
+food-0599	food	야채튀김	vegetable tempura	
+food-0600	food	고구마튀김	sweet potato tempura	
+food-0601	food	김말이	fried seaweed noodle roll	
+food-0602	food	오징어순대	stuffed squid	
+food-0603	food	어묵꼬치	fish cake skewer	
+food-0604	food	핫도그	corn dog	
+food-0605	food	콘도그	korean corn dog	
+food-0606	food	호떡	hotteok	
+food-0607	food	씨앗호떡	seed hotteok	
+food-0608	food	붕어빵	fish shaped pastry	
+food-0609	food	잉어빵	carp shaped pastry	
+food-0610	food	국화빵	chrysanthemum pastry	
+food-0611	food	계란빵	egg bread	
+food-0612	food	호두과자	walnut cake	
+food-0613	food	군고구마	roasted sweet potato	
+food-0614	food	군밤	roasted chestnuts	
+food-0615	food	옥수수찜	steamed corn	
+food-0616	food	뻥튀기	puffed grain	
+food-0617	food	쥐포구이	grilled dried filefish	
+food-0618	food	오징어 구이	grilled dried squid	
+food-0619	food	번데기	silkworm pupae	
+food-0620	food	달고나	dalgona candy	
+food-0621	food	솜사탕	cotton candy	
+food-0622	food	만두	dumpling	
+food-0623	food	군만두	pan fried dumpling	
+food-0624	food	물만두	boiled dumpling	
+food-0625	food	찐만두	steamed dumpling	
+food-0626	food	고기만두	pork dumpling	
+food-0627	food	왕만두	large dumpling	
+food-0628	food	튀김만두	fried dumpling	
+food-0629	food	교자	gyoza	
+food-0630	food	샤오룽바오	soup dumpling	
+food-0631	food	초밥	sushi	스시
+food-0632	food	회전초밥	conveyor belt sushi	
+food-0633	food	연어초밥	salmon sushi	
+food-0634	food	참치초밥	tuna sushi	
+food-0635	food	새우초밥	shrimp sushi	
+food-0636	food	장어초밥	eel sushi	
+food-0637	food	모둠초밥	assorted sushi	
+food-0638	food	롤	sushi roll	
+food-0639	food	캘리포니아롤	california roll	
+food-0640	food	사시미	sashimi	
+food-0641	food	라멘	japanese ramen	
+food-0642	food	돈코츠라멘	tonkotsu ramen	
+food-0643	food	츠케멘	dipping noodles	
+food-0644	food	가츠동	katsudon	
+food-0645	food	텐동	tempura rice bowl	
+food-0646	food	오야코동	chicken and egg rice bowl	
+food-0647	food	돈가스	pork cutlet	돈까스
+food-0648	food	치즈돈가스	cheese pork cutlet	
+food-0649	food	카츠	breaded cutlet	
+food-0650	food	생선가스	fried fish cutlet	
+food-0651	food	치킨가스	chicken cutlet	
+food-0652	food	함박스테이크	hamburger steak	
+food-0653	food	튀김 우동	tempura udon	
+food-0654	food	텐푸라	tempura	템푸라
+food-0655	food	오코노미야키	okonomiyaki	
+food-0656	food	타코야키	takoyaki	
+food-0657	food	야키토리	yakitori	
+food-0658	food	이자카야 안주	izakaya snacks	
+food-0659	food	스키야키	sukiyaki	
+food-0660	food	오니기리	onigiri	
+food-0661	food	미소국	miso soup	
+food-0662	food	가라아게	karaage	
+food-0663	food	장어덮밥	eel rice bowl	
+food-0664	food	스테이크	steak	
+food-0665	food	안심스테이크	tenderloin steak	
+food-0666	food	립아이	ribeye steak	
+food-0667	food	티본스테이크	t bone steak	
+food-0668	food	바비큐	barbecue	고기 파티
+food-0669	food	바비큐 립	barbecue ribs	
+food-0670	food	햄버거	hamburger	버거
+food-0671	food	치즈버거	cheeseburger	
+food-0672	food	핫도그 빵	hot dog	
+food-0673	food	샌드위치	sandwich	
+food-0674	food	토스트	toast	
+food-0675	food	햄치즈 샌드위치	ham and cheese sandwich	
+food-0676	food	클럽 샌드위치	club sandwich	
+food-0677	food	샐러드	salad	
+food-0678	food	시저샐러드	caesar salad	
+food-0679	food	리코타치즈샐러드	ricotta cheese salad	
+food-0680	food	샐러드볼	salad bowl	
+food-0681	food	포케	poke bowl	
+food-0682	food	피자	pizza	
+food-0683	food	페퍼로니피자	pepperoni pizza	
+food-0684	food	치즈피자	cheese pizza	
+food-0685	food	콤비네이션피자	combination pizza	
+food-0686	food	고구마피자	sweet potato pizza	
+food-0687	food	마르게리타	margherita pizza	
+food-0688	food	파스타	pasta	
+food-0689	food	스파게티	spaghetti	
+food-0690	food	토마토파스타	tomato pasta	
+food-0691	food	크림파스타	cream pasta	
+food-0692	food	까르보나라	carbonara	
+food-0693	food	알리오올리오	aglio olio	
+food-0694	food	봉골레	vongole pasta	
+food-0695	food	볼로네제	bolognese	
+food-0696	food	라자냐	lasagna	
+food-0697	food	리조또	risotto	
+food-0698	food	뇨끼	gnocchi	
+food-0699	food	펜네	penne pasta	
+food-0700	food	마카로니	macaroni	
+food-0701	food	그라탕	gratin	
+food-0702	food	도리아	doria	
+food-0703	food	수프	soup	
+food-0704	food	크림수프	cream soup	
+food-0705	food	비프스튜	beef stew	
+food-0706	food	빠에야	paella	
+food-0707	food	타코	taco	
+food-0708	food	부리토	burrito	
+food-0709	food	나초	nachos	
+food-0710	food	퀘사디아	quesadilla	
+food-0711	food	케밥	kebab	
+food-0712	food	팔라펠	falafel	
+food-0713	food	후무스	hummus	
+food-0714	food	쌀국수	rice noodle soup	
+food-0715	food	팟타이	pad thai	
+food-0716	food	분짜	bun cha	
+food-0717	food	반미	banh mi	
+food-0718	food	월남쌈	vietnamese spring rolls	
+food-0719	food	짜조	fried spring rolls	
+food-0720	food	춘권	spring roll	
+food-0721	food	나시고렝	nasi goreng	
+food-0722	food	똠얌꿍	tom yum goong	
+food-0723	food	카레	curry	
+food-0724	food	커리	indian curry	
+food-0725	food	난	naan bread	
+food-0726	food	탄두리치킨	tandoori chicken	
+food-0727	food	치킨 카레	chicken curry	
+food-0728	food	돈가스 카레	pork cutlet curry	
+food-0729	food	커틀릿	cutlet	
+food-0730	food	프라이드포테이토	french fries	감자튀김;프렌치프라이
+food-0731	food	웨지감자	potato wedges	
+food-0732	food	해시브라운	hash browns	
+food-0733	food	어니언링	onion rings	
+food-0734	food	치킨너겟	chicken nuggets	
+food-0735	food	치킨텐더	chicken tenders	
+food-0736	food	코울슬로	coleslaw	
+food-0737	food	매시드포테이토	mashed potatoes	
+food-0738	food	구운 감자	baked potato	
+food-0739	food	구운 채소	grilled vegetables	
+food-0740	food	오믈렛	omelette	
+food-0741	food	스크램블에그	scrambled eggs	
+food-0742	food	에그베네딕트	eggs benedict	
+food-0743	food	수란	poached egg	
+food-0744	food	팬케이크	pancake	
+food-0745	food	와플	waffle	
+food-0746	food	크레페	crepe	
+food-0747	food	프렌치토스트	french toast	
+food-0748	food	빵	bread	
+food-0749	food	식빵	sliced bread	
+food-0750	food	바게트	baguette	
+food-0751	food	치아바타	ciabatta	
+food-0752	food	크루아상	croissant	
+food-0753	food	베이글	bagel	
+food-0754	food	모닝빵	dinner roll	
+food-0755	food	단팥빵	red bean bread	
+food-0756	food	크림빵	cream bun	
+food-0757	food	소보로빵	streusel bun	
+food-0758	food	소시지빵	sausage bread	
+food-0759	food	피자빵	pizza bread	
+food-0760	food	카스텔라	castella	
+food-0761	food	머핀	muffin	
+food-0762	food	스콘	scone	
+food-0763	food	브리오슈	brioche	
+food-0764	food	호밀빵	rye bread	
+food-0765	food	통밀빵	whole wheat bread	
+food-0766	food	깜파뉴	country bread	
+food-0767	food	마늘빵	garlic bread	
+food-0768	food	공갈빵	hollow bread	
+food-0769	food	꽈배기	twisted doughnut	
+food-0770	food	도넛	doughnut	도너츠
+food-0771	food	츄러스	churros	
+food-0772	food	프레첼	pretzel	
+food-0773	food	베이커리	bakery	
+food-0774	food	빵집 진열대	bakery display	
+food-0775	food	케이크	cake	
+food-0776	food	생일 케이크	birthday cake	
+food-0777	food	생크림 케이크	whipped cream cake	
+food-0778	food	초코 케이크	chocolate cake	
+food-0779	food	치즈케이크	cheesecake	
+food-0780	food	티라미수	tiramisu	
+food-0781	food	롤케이크	roll cake	
+food-0782	food	컵케이크	cupcake	
+food-0783	food	파운드케이크	pound cake	
+food-0784	food	당근케이크	carrot cake	
+food-0785	food	타르트	tart	
+food-0786	food	에그타르트	egg tart	
+food-0787	food	파이	pie	
+food-0788	food	애플파이	apple pie	
+food-0789	food	마카롱	macaron	
+food-0790	food	슈크림	cream puff	
+food-0791	food	에클레어	eclair	
+food-0792	food	푸딩	pudding	
+food-0793	food	쿠키	cookie	
+food-0794	food	초코칩쿠키	chocolate chip cookie	
+food-0795	food	브라우니	brownie	
+food-0796	food	비스킷	biscuit	
+food-0797	food	크래커	cracker	
+food-0798	food	과자	snack food	스낵
+food-0799	food	감자칩	potato chips	
+food-0800	food	팝콘	popcorn	
+food-0801	food	쌀과자	rice cracker	
+food-0802	food	뻥과자	puffed snack	
+food-0803	food	젤리	jelly candy	
+food-0804	food	사탕	candy	캔디
+food-0805	food	막대사탕	lollipop	
+food-0806	food	캐러멜	caramel	
+food-0807	food	초콜릿	chocolate	초콜렛
+food-0808	food	초콜릿 상자	chocolate box	
+food-0809	food	껌	chewing gum	
+food-0810	food	양갱	yokan	
+food-0811	food	한과	korean traditional sweets	
+food-0812	food	약과	yakgwa	
+food-0813	food	강정	gangjeong	
+food-0814	food	유과	yugwa	
+food-0815	food	다식	dasik	
+food-0816	food	엿	korean taffy	
+food-0817	food	정과	candied fruit root	
+food-0818	food	디저트	dessert	후식
+food-0819	food	아이스크림	ice cream	
+food-0820	food	소프트아이스크림	soft serve ice cream	
+food-0821	food	젤라또	gelato	
+food-0822	food	아이스바	ice bar	
+food-0823	food	아이스크림 콘	ice cream cone	
+food-0824	food	빙수	shaved ice	
+food-0825	food	팥빙수	red bean shaved ice	
+food-0826	food	망고빙수	mango shaved ice	
+food-0827	food	눈꽃빙수	snowflake shaved ice	
+food-0828	food	슬러시	slush	
+food-0829	food	스무디	smoothie	
+food-0830	food	셔벗	sorbet	
+food-0831	food	요거트 아이스크림	frozen yogurt	
+food-0832	food	파르페	parfait	
+food-0833	food	선데	sundae	
+food-0834	food	크림 디저트	cream dessert	
+food-0835	food	과일 케이크	fruit cake	
+food-0836	food	과일 타르트	fruit tart	
+food-0837	food	딸기 케이크	strawberry cake	
+food-0838	food	딸기 우유	strawberry milk	
+food-0839	food	탕후루	tanghulu	
+food-0840	food	꿀떡 디저트	honey rice cake dessert	
+food-0841	food	커피	coffee	
+food-0842	food	아메리카노	americano	아아
+food-0843	food	아이스 아메리카노	iced americano	
+food-0844	food	따뜻한 커피	hot coffee	
+food-0845	food	라떼	latte	카페라떼
+food-0846	food	바닐라라떼	vanilla latte	
+food-0847	food	카푸치노	cappuccino	
+food-0848	food	에스프레소	espresso	
+food-0849	food	카페모카	cafe mocha	
+food-0850	food	카라멜마키아토	caramel macchiato	
+food-0851	food	플랫화이트	flat white	
+food-0852	food	아인슈페너	einspanner	
+food-0853	food	콜드브루	cold brew	
+food-0854	food	드립커피	drip coffee	
+food-0855	food	커피콩	coffee beans	원두
+food-0856	food	믹스커피	instant coffee mix	
+food-0857	food	캡슐커피	capsule coffee	
+food-0858	food	커피잔	coffee cup	
+food-0859	food	테이크아웃 커피	takeout coffee	
+food-0860	food	카페	cafe	커피숍;커피집
+food-0861	food	카페 음료	cafe drinks	
+food-0862	food	밀크티	milk tea	
+food-0863	food	버블티	bubble tea	
+food-0864	food	타피오카	tapioca pearls	
+food-0865	food	홍차	black tea	
+food-0866	food	녹차	green tea	
+food-0867	food	말차	matcha	
+food-0868	food	말차라떼	matcha latte	
+food-0869	food	보리차	barley tea	
+food-0870	food	옥수수차	corn tea	
+food-0871	food	둥굴레차	solomons seal tea	
+food-0872	food	유자차	yuja tea	
+food-0873	food	생강차	ginger tea	
+food-0874	food	대추차	jujube tea	
+food-0875	food	쌍화차	ssanghwa tea	
+food-0876	food	오미자차	schisandra tea	
+food-0877	food	매실차	plum tea	
+food-0878	food	인삼차	ginseng tea	
+food-0879	food	국화차	chrysanthemum tea	
+food-0880	food	캐모마일	chamomile tea	
+food-0881	food	허브차	herbal tea	
+food-0882	food	페퍼민트차	peppermint tea	
+food-0883	food	아이스티	iced tea	
+food-0884	food	레몬차	lemon tea	
+food-0885	food	차	tea	
+food-0886	food	다과	tea and snacks	
+food-0887	food	주스	juice	
+food-0888	food	오렌지주스	orange juice	
+food-0889	food	사과주스	apple juice	
+food-0890	food	포도주스	grape juice	
+food-0891	food	토마토주스	tomato juice	
+food-0892	food	당근주스	carrot juice	
+food-0893	food	딸기주스	strawberry juice	
+food-0894	food	수박주스	watermelon juice	
+food-0895	food	녹즙	green vegetable juice	
+food-0896	food	착즙주스	cold pressed juice	
+food-0897	food	레모네이드	lemonade	
+food-0898	food	에이드	fruit ade	
+food-0899	food	청포도에이드	green grape ade	
+food-0900	food	자몽에이드	grapefruit ade	
+food-0901	food	식혜	sikhye	
+food-0902	food	수정과	sujeonggwa	
+food-0903	food	미숫가루	roasted grain drink	
+food-0904	food	막걸리	makgeolli	
+food-0905	food	동동주	dongdongju	
+food-0906	food	소주	soju	
+food-0907	food	맥주	beer	
+food-0908	food	생맥주	draft beer	
+food-0909	food	흑맥주	dark beer	
+food-0910	food	수제맥주	craft beer	
+food-0911	food	캔맥주	canned beer	
+food-0912	food	폭탄주	boilermaker	
+food-0913	food	소맥	soju and beer mix	
+food-0914	food	와인	wine	
+food-0915	food	레드와인	red wine	
+food-0916	food	화이트와인	white wine	
+food-0917	food	로제와인	rose wine	
+food-0918	food	스파클링와인	sparkling wine	
+food-0919	food	샴페인	champagne	
+food-0920	food	위스키	whiskey	
+food-0921	food	보드카	vodka	
+food-0922	food	브랜디	brandy	
+food-0923	food	럼	rum	
+food-0924	food	진	gin	
+food-0925	food	칵테일	cocktail	
+food-0926	food	하이볼	highball	
+food-0927	food	사케	sake	
+food-0928	food	청주	rice wine	
+food-0929	food	매실주	plum liquor	
+food-0930	food	과실주	fruit liquor	
+food-0931	food	인삼주	ginseng liquor	
+food-0932	food	술상	drinking table	
+food-0933	food	안주	drinking snacks	술안주
+food-0934	food	치맥	chicken and beer	
+food-0935	food	건배	toast cheers	
+food-0936	food	술	alcohol	
+food-0937	food	탄산음료	soda	
+food-0938	food	콜라	cola	
+food-0939	food	사이다	lemon lime soda	
+food-0940	food	탄산수	sparkling water	
+food-0941	food	생수	bottled water	
+food-0942	food	물	water	
+food-0943	food	이온음료	sports drink	
+food-0944	food	에너지드링크	energy drink	
+food-0945	food	요구르트 음료	yogurt drink	
+food-0946	food	초코우유	chocolate milk	
+food-0947	food	바나나우유	banana milk	
+food-0948	food	커피우유	coffee milk	
+food-0949	food	딸기우유	strawberry flavored milk	
+food-0950	food	핫초코	hot chocolate	
+food-0951	food	코코아	cocoa	
+food-0952	food	쉐이크	milkshake	밀크쉐이크
+food-0953	food	단백질 쉐이크	protein shake	
+food-0954	food	음료수	beverage	음료
+food-0955	food	페트병	plastic bottle	
+food-0956	food	캔 음료	canned drink	
+food-0957	food	유리병 음료	glass bottle drink	
+food-0958	food	홍삼	red ginseng	
+food-0959	food	인삼	ginseng	
+food-0960	food	수삼	fresh ginseng	
+food-0961	food	영양제	supplements	
+food-0962	food	건강식품	health food	
+food-0963	food	꿀단지	honey jar	
+food-0964	food	고구마 말랭이	dried sweet potato	
+food-0965	food	곶감 말랭이	dried persimmon slices	
+food-0966	food	말린 생선	dried fish	건어물
+food-0967	food	건어물 안주	dried seafood snacks	
+food-0968	food	쥐치포	dried leatherjacket	
+food-0969	food	황태채	shredded dried pollack	
+food-0970	food	포	dried meat strips	
+food-0971	food	마른안주	dry snack platter	
+food-0972	food	과일 안주	fruit platter	
+food-0973	food	치즈 안주	cheese platter	
+food-0974	food	모둠 안주	assorted platter	
+food-0975	food	먹방	mukbang	
+food-0976	food	푸드코트	food court	
+food-0977	food	길거리 음식	street food	
+food-0978	food	분식	korean snack food	
+food-0979	food	분식집 메뉴	snack bar menu	
+food-0980	food	배달 음식	delivery food	
+food-0981	food	포장 음식	takeout food	
+food-0982	food	패스트푸드	fast food	
+food-0983	food	세트 메뉴	set menu	
+food-0984	food	코스 요리	course meal	
+food-0985	food	식당	restaurant	음식점
+food-0986	food	맛집	famous restaurant	
+food-0987	food	밥상	korean dining table	
+food-0988	food	수저	spoon and chopsticks	
+food-0989	food	불판	grill plate	
+food-0990	food	숯불	charcoal fire	
+food-0991	food	전기 그릴	electric grill	
+food-0992	food	돌솥	stone pot	
+food-0993	food	가마솥	cauldron	
+food-0994	food	솥밥	pot rice	
+food-0995	food	요리 재료	cooking ingredients	
+food-0996	food	식재료	food ingredients	
+food-0997	food	장보기	grocery shopping	
+food-0998	food	시장 음식	market food	
+food-0999	food	정육점	butcher shop	
+food-1000	food	생선가게	fish shop	
+food-1001	food	과일가게	fruit shop	
+food-1002	food	빵집	bread shop	
+food-1003	food	마트 진열대	supermarket shelf	
+food-1004	food	냉장고 음식	refrigerator food	
+food-1005	food	홈쿡	home cooking	집밥
+food-1006	food	밀키트	meal kit	
+food-1007	food	요리하는 모습	cooking scene	
+food-1008	food	굽는 모습	grilling scene	
+food-1009	food	고기	meat	
+plant-0001	plant	꽃	flower	꽃송이
+plant-0002	plant	식물	plant	
+plant-0003	plant	나무	tree	
+plant-0004	plant	나뭇잎	tree leaf	잎사귀;이파리
+plant-0005	plant	풀	grass	
+plant-0006	plant	정원	garden	뜰;마당정원
+plant-0007	plant	장미	rose	
+plant-0008	plant	튤립	tulip	
+plant-0009	plant	해바라기	sunflower	
+plant-0010	plant	벚꽃	cherry blossom	
+plant-0011	plant	국화	chrysanthemum	
+plant-0012	plant	코스모스	cosmos flower	
+plant-0013	plant	민들레	dandelion	
+plant-0014	plant	백합	lily	
+plant-0015	plant	카네이션	carnation	
+plant-0016	plant	수국	hydrangea	
+plant-0017	plant	라벤더	lavender	
+plant-0018	plant	목련	magnolia	
+plant-0019	plant	개나리	forsythia	
+plant-0020	plant	진달래	azalea	
+plant-0021	plant	철쭉	royal azalea	
+plant-0022	plant	무궁화	rose of sharon	
+plant-0023	plant	동백꽃	camellia	동백
+plant-0024	plant	매화	plum blossom	
+plant-0025	plant	유채꽃	rapeseed flower	
+plant-0026	plant	양귀비	poppy	
+plant-0027	plant	연꽃	lotus	
+plant-0028	plant	수련	water lily	
+plant-0029	plant	작약	peony	
+plant-0030	plant	모란	tree peony	
+plant-0031	plant	프리지아	freesia	
+plant-0032	plant	안개꽃	gypsophila	
+plant-0033	plant	거베라	gerbera	
+plant-0034	plant	데이지	daisy	
+plant-0035	plant	팬지	pansy	
+plant-0036	plant	제비꽃	violet	
+plant-0037	plant	아네모네	anemone	
+plant-0038	plant	라일락	lilac	
+plant-0039	plant	재스민	jasmine	
+plant-0040	plant	히비스커스	hibiscus	
+plant-0041	plant	수선화	daffodil	
+plant-0042	plant	히아신스	hyacinth	
+plant-0043	plant	크로커스	crocus	
+plant-0044	plant	난초	orchid	
+plant-0045	plant	호접란	moth orchid	
+plant-0046	plant	봉선화	balsam flower	
+plant-0047	plant	맨드라미	cockscomb	
+plant-0048	plant	채송화	moss rose	
+plant-0049	plant	나팔꽃	morning glory	
+plant-0050	plant	금잔화	marigold	
+plant-0051	plant	달리아	dahlia	
+plant-0052	plant	글라디올러스	gladiolus	
+plant-0053	plant	백일홍	zinnia	
+plant-0054	plant	패랭이꽃	dianthus	
+plant-0055	plant	붓꽃	iris	
+plant-0056	plant	창포	sweet flag	
+plant-0057	plant	도라지꽃	balloon flower	
+plant-0058	plant	억새	silver grass	
+plant-0059	plant	갈대	reed	
+plant-0060	plant	부들	cattail	
+plant-0061	plant	할미꽃	pasque flower	
+plant-0062	plant	조팝나무	spirea	
+plant-0063	plant	이팝나무	fringe tree	
+plant-0064	plant	아카시아	acacia	
+plant-0065	plant	능소화	trumpet creeper	
+plant-0066	plant	등나무	wisteria	
+plant-0067	plant	장미덩굴	climbing rose	
+plant-0068	plant	꽃다발	flower bouquet	
+plant-0069	plant	꽃바구니	flower basket	
+plant-0070	plant	꽃밭	flower field	꽃동산
+plant-0071	plant	꽃길	flower path	
+plant-0072	plant	꽃잎	flower petal	
+plant-0073	plant	꽃봉오리	flower bud	
+plant-0074	plant	튤립밭	tulip field	
+plant-0075	plant	해바라기밭	sunflower field	
+plant-0076	plant	유채밭	rapeseed field	
+plant-0077	plant	코스모스밭	cosmos field	
+plant-0078	plant	라벤더밭	lavender field	
+plant-0079	plant	억새밭	silver grass field	
+plant-0080	plant	갈대밭	reed field	
+plant-0081	plant	보리밭	barley field	
+plant-0082	plant	밀밭	wheat field	
+plant-0083	plant	벼	rice plant	
+plant-0084	plant	벼이삭	rice ears	
+plant-0085	plant	피튜니아	petunia	
+plant-0086	plant	칸나	canna	
+plant-0087	plant	샐비어	salvia	
+plant-0088	plant	루드베키아	rudbeckia	
+plant-0089	plant	에키네시아	echinacea	
+plant-0090	plant	금계국	coreopsis	
+plant-0091	plant	메밀꽃	buckwheat flower	
+plant-0092	plant	메밀밭	buckwheat field	
+plant-0093	plant	은방울꽃	lily of the valley	
+plant-0094	plant	상사화	magic lily	
+plant-0095	plant	꽃무릇	red spider lily	
+plant-0096	plant	수레국화	cornflower	
+plant-0097	plant	카모마일	chamomile	
+plant-0098	plant	금낭화	bleeding heart	
+plant-0099	plant	복수초	amur adonis	
+plant-0100	plant	앵초	primrose	
+plant-0101	plant	물망초	forget-me-not	
+plant-0102	plant	석류꽃	pomegranate flower	
+plant-0103	plant	배꽃	pear blossom	
+plant-0104	plant	복사꽃	peach blossom	
+plant-0105	plant	사과꽃	apple blossom	
+plant-0106	plant	살구꽃	apricot blossom	
+plant-0107	plant	목화꽃	cotton flower	
+plant-0108	plant	접시꽃	hollyhock	
+plant-0109	plant	부겐빌레아	bougainvillea	
+plant-0110	plant	치자꽃	gardenia	
+plant-0111	plant	클레마티스	clematis	
+plant-0112	plant	아마릴리스	amaryllis	
+plant-0113	plant	포인세티아	poinsettia	
+plant-0114	plant	안스리움	anthurium	
+plant-0115	plant	칼라	calla lily	
+plant-0116	plant	극락조화	bird of paradise flower	
+plant-0117	plant	프로테아	protea	
+plant-0118	plant	리시안셔스	lisianthus	
+plant-0119	plant	델피니움	delphinium	
+plant-0120	plant	알스트로메리아	alstroemeria	
+plant-0121	plant	파초	banana plant	
+plant-0122	plant	소철	sago palm	
+plant-0123	plant	용설란	agave	
+plant-0124	plant	들꽃	wildflower	야생화
+plant-0125	plant	소나무	pine tree	
+plant-0126	plant	전나무	fir tree	
+plant-0127	plant	잣나무	korean pine tree	
+plant-0128	plant	삼나무	cedar tree	
+plant-0129	plant	편백나무	cypress tree	
+plant-0130	plant	측백나무	arborvitae	
+plant-0131	plant	은행나무	ginkgo tree	
+plant-0132	plant	단풍나무	maple tree	
+plant-0133	plant	참나무	oak tree	
+plant-0134	plant	느티나무	zelkova tree	
+plant-0135	plant	버드나무	willow tree	
+plant-0136	plant	수양버들	weeping willow	
+plant-0137	plant	자작나무	birch tree	
+plant-0138	plant	벚나무	cherry tree	
+plant-0139	plant	플라타너스	sycamore tree	
+plant-0140	plant	메타세쿼이아	metasequoia tree	
+plant-0141	plant	대나무	bamboo	
+plant-0142	plant	대나무숲	bamboo forest	
+plant-0143	plant	야자수	palm tree	
+plant-0144	plant	코코넛나무	coconut tree	
+plant-0145	plant	선인장	cactus	
+plant-0146	plant	감나무	persimmon tree	
+plant-0147	plant	사과나무	apple tree	
+plant-0148	plant	배나무	pear tree	
+plant-0149	plant	복숭아나무	peach tree	
+plant-0150	plant	귤나무	tangerine tree	
+plant-0151	plant	포도나무	grapevine	
+plant-0152	plant	대추나무	jujube tree	
+plant-0153	plant	밤나무	chestnut tree	
+plant-0154	plant	호두나무	walnut tree	
+plant-0155	plant	매실나무	plum tree	
+plant-0156	plant	살구나무	apricot tree	
+plant-0157	plant	올리브나무	olive tree	
+plant-0158	plant	오동나무	paulownia tree	
+plant-0159	plant	은행잎	ginkgo leaf	
+plant-0160	plant	단풍잎	maple leaf	
+plant-0161	plant	낙엽	fallen leaves	
+plant-0162	plant	단풍	autumn foliage	가을단풍
+plant-0163	plant	새싹	sprout	
+plant-0164	plant	어린잎	young leaves	
+plant-0165	plant	신록	fresh greenery	
+plant-0166	plant	이끼	moss	
+plant-0167	plant	덩굴	vine	
+plant-0168	plant	담쟁이덩굴	boston ivy	
+plant-0169	plant	나뭇가지	tree branch	
+plant-0170	plant	나무줄기	tree trunk	
+plant-0171	plant	그루터기	tree stump	
+plant-0172	plant	뿌리	plant root	
+plant-0173	plant	솔방울	pine cone	
+plant-0174	plant	도토리	acorn	
+plant-0175	plant	밤송이	chestnut burr	
+plant-0176	plant	가시	thorn	
+plant-0177	plant	풀잎	blade of grass	
+plant-0178	plant	잔디	lawn grass	
+plant-0179	plant	잔디밭	lawn	
+plant-0180	plant	클로버	clover	
+plant-0181	plant	네잎클로버	four leaf clover	
+plant-0182	plant	강아지풀	foxtail grass	
+plant-0183	plant	잡초	weed	
+plant-0184	plant	화분	flower pot	
+plant-0185	plant	다육식물	succulent	다육이
+plant-0186	plant	관엽식물	houseplant	
+plant-0187	plant	몬스테라	monstera	
+plant-0188	plant	고무나무	rubber plant	
+plant-0189	plant	알로에	aloe	
+plant-0190	plant	산세베리아	snake plant	
+plant-0191	plant	행운목	dracaena	
+plant-0192	plant	아이비	english ivy	
+plant-0193	plant	호야	hoya	
+plant-0194	plant	베고니아	begonia	
+plant-0195	plant	제라늄	geranium	
+plant-0196	plant	허브	herb plant	
+plant-0197	plant	바질	basil plant	
+plant-0198	plant	로즈마리	rosemary	
+plant-0199	plant	민트	mint plant	
+plant-0200	plant	분재	bonsai	
+plant-0201	plant	테라리움	terrarium	
+plant-0202	plant	화단	flower bed	
+plant-0203	plant	온실	greenhouse	
+plant-0204	plant	꽃집	florist	화원
+plant-0205	plant	텃밭	vegetable garden	
+plant-0206	plant	비닐하우스	plastic greenhouse	
+plant-0207	plant	수목원	arboretum	
+plant-0208	plant	식물원	botanical garden	
+plant-0209	plant	정원수	garden tree	
+plant-0210	plant	산울타리	hedge	
+plant-0211	plant	장미정원	rose garden	
+plant-0212	plant	꽃나무	flowering tree	
+plant-0213	plant	낙엽송	larch tree	
+plant-0214	plant	가로수	street tree	
+plant-0215	plant	가로수길	tree lined road	
+plant-0216	plant	벚꽃길	cherry blossom road	
+plant-0217	plant	벚꽃터널	cherry blossom tunnel	
+plant-0218	plant	낙엽길	path of fallen leaves	
+plant-0219	plant	단풍길	autumn foliage road	
+plant-0220	plant	은행나무길	ginkgo tree road	
+plant-0221	plant	꽃구름	blossom clouds	
+plant-0222	plant	만개	full bloom	
+plant-0223	plant	꽃가루	pollen	
+plant-0224	plant	씨앗	seed	
+plant-0225	plant	덤불	bush	
+plant-0226	plant	관목	shrub	
+plant-0227	plant	풀숲	grass thicket	
+plant-0228	plant	열매	tree fruit	
+plant-0229	plant	옥수수밭	corn field	
+plant-0230	plant	콩밭	soybean field	
+plant-0231	plant	고추밭	pepper field	
+plant-0232	plant	배추밭	cabbage field	
+plant-0233	plant	무밭	radish field	
+plant-0234	plant	감자밭	potato field	
+plant-0235	plant	고구마밭	sweet potato field	
+plant-0236	plant	딸기밭	strawberry field	
+plant-0237	plant	포도밭	vineyard	
+plant-0238	plant	과수원	orchard	
+plant-0239	plant	사과과수원	apple orchard	
+plant-0240	plant	귤농장	tangerine farm	
+plant-0241	plant	차밭	tea plantation	
+plant-0242	plant	목화	cotton plant	
+plant-0243	plant	사탕수수	sugar cane	
+plant-0244	plant	들깨밭	perilla field	
+plant-0245	plant	땅콩밭	peanut field	
+plant-0246	plant	볏단	rice sheaf	
+plant-0247	plant	짚단	straw bale	
+plant-0248	plant	건초더미	hay bale	
+plant-0249	plant	허수아비	scarecrow	
+plant-0250	plant	모내기	rice transplanting	
+plant-0251	plant	추수	harvest	
+plant-0252	plant	황금들판	golden rice field	
+animal-0001	animal	개	dog	멍멍이
+animal-0002	animal	강아지	puppy	
+animal-0003	animal	푸들	poodle	
+animal-0004	animal	말티즈	maltese dog	
+animal-0005	animal	포메라니안	pomeranian	
+animal-0006	animal	치와와	chihuahua	
+animal-0007	animal	시츄	shih tzu	
+animal-0008	animal	요크셔테리어	yorkshire terrier	
+animal-0009	animal	비숑프리제	bichon frise	
+animal-0010	animal	골든리트리버	golden retriever	
+animal-0011	animal	래브라도	labrador retriever	
+animal-0012	animal	셰퍼드	german shepherd	
+animal-0013	animal	허스키	husky	
+animal-0014	animal	말라뮤트	malamute	
+animal-0015	animal	사모예드	samoyed	
+animal-0016	animal	시바견	shiba inu	
+animal-0017	animal	웰시코기	corgi	
+animal-0018	animal	닥스훈트	dachshund	
+animal-0019	animal	비글	beagle	
+animal-0020	animal	불독	bulldog	
+animal-0021	animal	프렌치불독	french bulldog	
+animal-0022	animal	퍼그	pug	
+animal-0023	animal	보더콜리	border collie	
+animal-0024	animal	콜리	collie	
+animal-0025	animal	스피츠	spitz	
+animal-0026	animal	도베르만	doberman	
+animal-0027	animal	로트와일러	rottweiler	
+animal-0028	animal	달마시안	dalmatian	
+animal-0029	animal	슈나우저	schnauzer	
+animal-0030	animal	코커스패니얼	cocker spaniel	
+animal-0031	animal	잭러셀테리어	jack russell terrier	
+animal-0032	animal	그레이하운드	greyhound	
+animal-0033	animal	세인트버나드	saint bernard	
+animal-0034	animal	대형견	large dog	
+animal-0035	animal	소형견	small dog	
+animal-0036	animal	믹스견	mixed breed dog	
+animal-0037	animal	유기견	stray dog	
+animal-0038	animal	들개	wild dog	
+animal-0039	animal	고양이	cat	야옹이;냥이
+animal-0040	animal	새끼고양이	kitten	
+animal-0041	animal	길고양이	stray cat	
+animal-0042	animal	페르시안	persian cat	
+animal-0043	animal	샴고양이	siamese cat	
+animal-0044	animal	러시안블루	russian blue cat	
+animal-0045	animal	코리안숏헤어	domestic shorthair cat	
+animal-0046	animal	스코티시폴드	scottish fold cat	
+animal-0047	animal	먼치킨	munchkin cat	
+animal-0048	animal	브리티시숏헤어	british shorthair cat	
+animal-0049	animal	메인쿤	maine coon	
+animal-0050	animal	아비시니안	abyssinian cat	
+animal-0051	animal	랙돌	ragdoll cat	
+animal-0052	animal	벵갈고양이	bengal cat	
+animal-0053	animal	턱시도고양이	tuxedo cat	
+animal-0054	animal	치즈냥이	orange tabby cat	
+animal-0055	animal	삼색고양이	calico cat	
+animal-0056	animal	검은고양이	black cat	
+animal-0057	animal	흰고양이	white cat	
+animal-0058	animal	줄무늬고양이	tabby cat	
+animal-0059	animal	반려동물	pet	애완동물
+animal-0060	animal	햄스터	hamster	
+animal-0061	animal	토끼	rabbit	
+animal-0062	animal	기니피그	guinea pig	
+animal-0063	animal	고슴도치	hedgehog	
+animal-0064	animal	페럿	ferret	
+animal-0065	animal	앵무새	parrot	
+animal-0066	animal	잉꼬	parakeet	
+animal-0067	animal	카나리아	canary	
+animal-0068	animal	십자매	finch	
+animal-0069	animal	금붕어	goldfish	
+animal-0070	animal	열대어	tropical fish	
+animal-0071	animal	구피	guppy	
+animal-0072	animal	베타	betta fish	
+animal-0073	animal	거북이	turtle	거북
+animal-0074	animal	육지거북	tortoise	
+animal-0075	animal	도마뱀	lizard	
+animal-0076	animal	이구아나	iguana	
+animal-0077	animal	카멜레온	chameleon	
+animal-0078	animal	게코	gecko	
+animal-0079	animal	뱀	snake	
+animal-0080	animal	코브라	cobra	
+animal-0081	animal	비단뱀	python	
+animal-0082	animal	악어	crocodile	
+animal-0083	animal	자라	softshell turtle	
+animal-0084	animal	개구리	frog	
+animal-0085	animal	청개구리	tree frog	
+animal-0086	animal	두꺼비	toad	
+animal-0087	animal	도롱뇽	salamander	
+animal-0088	animal	올챙이	tadpole	
+animal-0089	animal	소	cow	
+animal-0090	animal	젖소	dairy cow	
+animal-0091	animal	황소	bull	
+animal-0092	animal	송아지	calf	
+animal-0093	animal	양	sheep	
+animal-0094	animal	새끼양	lamb	
+animal-0095	animal	염소	goat	
+animal-0096	animal	돼지	pig	
+animal-0097	animal	새끼돼지	piglet	
+animal-0098	animal	닭	chicken	
+animal-0099	animal	수탉	rooster	
+animal-0100	animal	병아리	chick	
+animal-0101	animal	오리	duck	
+animal-0102	animal	새끼오리	duckling	
+animal-0103	animal	거위	goose	
+animal-0104	animal	칠면조	turkey bird	
+animal-0105	animal	말	horse	
+animal-0106	animal	망아지	foal	
+animal-0107	animal	조랑말	pony	
+animal-0108	animal	당나귀	donkey	
+animal-0109	animal	낙타	camel	
+animal-0110	animal	라마	llama	
+animal-0111	animal	알파카	alpaca	
+animal-0112	animal	얼룩말	zebra	
+animal-0113	animal	순록	reindeer	
+animal-0114	animal	사자	lion	
+animal-0115	animal	호랑이	tiger	
+animal-0116	animal	표범	leopard	
+animal-0117	animal	치타	cheetah	
+animal-0118	animal	재규어	jaguar	
+animal-0119	animal	퓨마	cougar	
+animal-0120	animal	늑대	wolf	
+animal-0121	animal	여우	fox	
+animal-0122	animal	너구리	raccoon dog	
+animal-0123	animal	라쿤	raccoon	
+animal-0124	animal	곰	bear	
+animal-0125	animal	불곰	brown bear	
+animal-0126	animal	북극곰	polar bear	
+animal-0127	animal	판다	panda	
+animal-0128	animal	반달가슴곰	asian black bear	
+animal-0129	animal	코끼리	elephant	
+animal-0130	animal	기린	giraffe	
+animal-0131	animal	하마	hippopotamus	
+animal-0132	animal	코뿔소	rhinoceros	
+animal-0133	animal	사슴	deer	
+animal-0134	animal	고라니	water deer	
+animal-0135	animal	노루	roe deer	
+animal-0136	animal	멧돼지	wild boar	
+animal-0137	animal	산양	mountain goat	
+animal-0138	animal	들소	bison	
+animal-0139	animal	영양	antelope	
+animal-0140	animal	가젤	gazelle	
+animal-0141	animal	하이에나	hyena	
+animal-0142	animal	원숭이	monkey	
+animal-0143	animal	침팬지	chimpanzee	
+animal-0144	animal	고릴라	gorilla	
+animal-0145	animal	오랑우탄	orangutan	
+animal-0146	animal	긴팔원숭이	gibbon	
+animal-0147	animal	캥거루	kangaroo	
+animal-0148	animal	코알라	koala	
+animal-0149	animal	오소리	badger	
+animal-0150	animal	족제비	weasel	
+animal-0151	animal	수달	otter	
+animal-0152	animal	담비	marten	
+animal-0153	animal	다람쥐	squirrel	
+animal-0154	animal	청설모	gray squirrel	
+animal-0155	animal	생쥐	mouse	
+animal-0156	animal	쥐	rat	
+animal-0157	animal	박쥐	bat	
+animal-0158	animal	두더지	mole	
+animal-0159	animal	스컹크	skunk	
+animal-0160	animal	나무늘보	sloth	
+animal-0161	animal	미어캣	meerkat	
+animal-0162	animal	레서판다	red panda	
+animal-0163	animal	바다사자	sea lion	
+animal-0164	animal	물개	fur seal	
+animal-0165	animal	바다표범	seal	
+animal-0166	animal	해달	sea otter	
+animal-0167	animal	새	bird	
+animal-0168	animal	참새	sparrow	
+animal-0169	animal	까치	magpie	
+animal-0170	animal	까마귀	crow	
+animal-0171	animal	비둘기	pigeon	
+animal-0172	animal	제비	swallow bird	
+animal-0173	animal	직박구리	bulbul	
+animal-0174	animal	딱따구리	woodpecker	
+animal-0175	animal	부엉이	owl	
+animal-0176	animal	올빼미	tawny owl	
+animal-0177	animal	독수리	vulture	
+animal-0178	animal	수리	eagle	
+animal-0179	animal	매	falcon	
+animal-0180	animal	솔개	black kite	
+animal-0181	animal	갈매기	seagull	
+animal-0182	animal	백조	swan	
+animal-0183	animal	두루미	crane bird	
+animal-0184	animal	왜가리	grey heron	
+animal-0185	animal	백로	egret	
+animal-0186	animal	황새	stork	
+animal-0187	animal	기러기	wild goose	
+animal-0188	animal	청둥오리	mallard	
+animal-0189	animal	원앙	mandarin duck	
+animal-0190	animal	펭귄	penguin	
+animal-0191	animal	타조	ostrich	
+animal-0192	animal	공작	peacock	
+animal-0193	animal	홍학	flamingo	
+animal-0194	animal	펠리컨	pelican	
+animal-0195	animal	가마우지	cormorant	
+animal-0196	animal	물총새	kingfisher	
+animal-0197	animal	후투티	hoopoe	
+animal-0198	animal	뻐꾸기	cuckoo	
+animal-0199	animal	꿩	pheasant	
+animal-0200	animal	메추라기	quail	
+animal-0201	animal	벌새	hummingbird	
+animal-0202	animal	큰부리새	toucan	
+animal-0203	animal	동박새	white-eye bird	
+animal-0204	animal	박새	tit bird	
+animal-0205	animal	할미새	wagtail	
+animal-0206	animal	도요새	sandpiper	
+animal-0207	animal	물떼새	plover	
+animal-0208	animal	따오기	ibis	
+animal-0209	animal	철새	migratory bird	
+animal-0210	animal	새떼	flock of birds	
+animal-0211	animal	기러기떼	flock of geese	
+animal-0212	animal	부리	bird beak	
+animal-0213	animal	깃털	feather	
+animal-0214	animal	둥지	bird nest	
+animal-0215	animal	새알	bird egg	
+animal-0216	animal	날개	wing	
+animal-0217	animal	새장	bird cage	
+animal-0218	animal	물고기	fish	
+animal-0219	animal	잉어	carp	
+animal-0220	animal	메기	catfish	
+animal-0221	animal	송어	trout	
+animal-0222	animal	상어	shark	
+animal-0223	animal	고래	whale	
+animal-0224	animal	돌고래	dolphin	
+animal-0225	animal	범고래	orca	
+animal-0226	animal	흰고래	beluga whale	
+animal-0227	animal	가오리	stingray	
+animal-0228	animal	만타가오리	manta ray	
+animal-0229	animal	해파리	jellyfish	
+animal-0230	animal	불가사리	starfish	
+animal-0231	animal	산호	coral	
+animal-0232	animal	말미잘	sea anemone	
+animal-0233	animal	흰동가리	clownfish	
+animal-0234	animal	복어	pufferfish	
+animal-0235	animal	가물치	snakehead fish	
+animal-0236	animal	피라미	minnow	
+animal-0237	animal	쏘가리	mandarin fish	
+animal-0238	animal	은어	sweetfish	
+animal-0239	animal	철갑상어	sturgeon	
+animal-0240	animal	바다거북	sea turtle	
+animal-0241	animal	해마	seahorse	
+animal-0242	animal	물고기떼	school of fish	
+animal-0243	animal	어항	fish tank	
+animal-0244	animal	수족관	aquarium	아쿠아리움
+animal-0245	animal	곤충	insect	벌레
+animal-0246	animal	나비	butterfly	
+animal-0247	animal	나방	moth	
+animal-0248	animal	벌	bee	
+animal-0249	animal	꿀벌	honey bee	
+animal-0250	animal	말벌	hornet	
+animal-0251	animal	개미	ant	
+animal-0252	animal	잠자리	dragonfly	
+animal-0253	animal	메뚜기	grasshopper	
+animal-0254	animal	귀뚜라미	cricket insect	
+animal-0255	animal	매미	cicada	
+animal-0256	animal	무당벌레	ladybug	
+animal-0257	animal	풍뎅이	scarab beetle	
+animal-0258	animal	딱정벌레	beetle	
+animal-0259	animal	사슴벌레	stag beetle	
+animal-0260	animal	장수풍뎅이	rhinoceros beetle	
+animal-0261	animal	반딧불이	firefly	개똥벌레
+animal-0262	animal	파리	fly	
+animal-0263	animal	모기	mosquito	
+animal-0264	animal	바퀴벌레	cockroach	
+animal-0265	animal	사마귀	praying mantis	
+animal-0266	animal	베짱이	katydid	
+animal-0267	animal	하루살이	mayfly	
+animal-0268	animal	노린재	stink bug	
+animal-0269	animal	진딧물	aphid	
+animal-0270	animal	애벌레	caterpillar	
+animal-0271	animal	호랑나비	swallowtail butterfly	
+animal-0272	animal	배추흰나비	cabbage white butterfly	
+animal-0273	animal	부전나비	small blue butterfly	
+animal-0274	animal	쇠똥구리	dung beetle	
+animal-0275	animal	물방개	diving beetle	
+animal-0276	animal	소금쟁이	water strider	
+animal-0277	animal	하늘소	longhorn beetle	
+animal-0278	animal	거미	spider	
+animal-0279	animal	거미줄	spider web	
+animal-0280	animal	지네	centipede	
+animal-0281	animal	지렁이	earthworm	
+animal-0282	animal	전갈	scorpion	
+animal-0283	animal	달팽이	snail	
+animal-0284	animal	민달팽이	slug	
+animal-0285	animal	벌집	beehive	
+animal-0286	animal	동물	animal	
+animal-0287	animal	야생동물	wild animal	
+animal-0288	animal	발자국	animal footprint	
+animal-0289	animal	새끼동물	baby animal	
+animal-0290	animal	동물원	zoo	
+animal-0291	animal	뿔	animal horn	
+animal-0292	animal	갈기	mane	
+animal-0293	animal	동물털	animal fur	
+animal-0294	animal	꼬리	tail	
+animal-0295	animal	무리	herd of animals	
+animal-0296	animal	목장	ranch	
+animal-0297	animal	외양간	cow barn	
+animal-0298	animal	축사	livestock barn	
+animal-0299	animal	양떼	flock of sheep	
+animal-0300	animal	소떼	herd of cattle	
+animal-0301	animal	닭장	chicken coop	
+animal-0302	animal	개집	dog house	
+animal-0303	animal	캣타워	cat tree	
+nature-0001	nature	산	mountain	
+nature-0002	nature	산봉우리	mountain peak	
+nature-0003	nature	능선	mountain ridge	
+nature-0004	nature	산길	mountain trail	
+nature-0005	nature	계곡	valley stream	
+nature-0006	nature	산맥	mountain range	
+nature-0007	nature	언덕	hill	
+nature-0008	nature	고원	plateau	
+nature-0009	nature	절벽	cliff	
+nature-0010	nature	바위	rock	
+nature-0011	nature	큰바위	boulder	
+nature-0012	nature	암벽	rock face	
+nature-0013	nature	돌	stone	
+nature-0014	nature	자갈	pebbles	
+nature-0015	nature	조약돌	smooth pebbles	
+nature-0016	nature	모래	sand	
+nature-0017	nature	모래사장	sandy beach	
+nature-0018	nature	해변	beach	바닷가
+nature-0019	nature	바다	sea	
+nature-0020	nature	파도	waves	
+nature-0021	nature	물결	water ripples	
+nature-0022	nature	해안	coast	
+nature-0023	nature	해안절벽	sea cliff	
+nature-0024	nature	갯벌	tidal flat	
+nature-0025	nature	섬	island	
+nature-0026	nature	무인도	uninhabited island	
+nature-0027	nature	만	bay	
+nature-0028	nature	암초	reef	
+nature-0029	nature	해안선	coastline	
+nature-0030	nature	수평선	horizon over the sea	
+nature-0031	nature	몽돌해변	pebble beach	
+nature-0032	nature	조개껍데기	seashell	
+nature-0033	nature	해초	seaweed	
+nature-0034	nature	갯바위	coastal rocks	
+nature-0035	nature	해식동굴	sea cave	
+nature-0036	nature	석호	lagoon	
+nature-0037	nature	해협	strait	
+nature-0038	nature	하구	river estuary	
+nature-0039	nature	푸른바다	blue ocean	
+nature-0040	nature	에메랄드바다	turquoise sea	
+nature-0041	nature	모래톱	sandbar	
+nature-0042	nature	바위섬	rock island	
+nature-0043	nature	거품	sea foam	
+nature-0044	nature	강	river	
+nature-0045	nature	강변	riverside	
+nature-0046	nature	강가	riverbank	
+nature-0047	nature	강물	river water	
+nature-0048	nature	개울	brook	
+nature-0049	nature	시냇물	small stream	
+nature-0050	nature	호수	lake	
+nature-0051	nature	호숫가	lakeside	
+nature-0052	nature	연못	pond	
+nature-0053	nature	늪	swamp	
+nature-0054	nature	습지	wetland	
+nature-0055	nature	저수지	reservoir	
+nature-0056	nature	샘	natural spring	
+nature-0057	nature	온천	hot spring	
+nature-0058	nature	폭포	waterfall	
+nature-0059	nature	폭포수	falling water	
+nature-0060	nature	물줄기	water stream	
+nature-0061	nature	급류	rapids	
+nature-0062	nature	이슬	dew drops	
+nature-0063	nature	웅덩이	puddle	
+nature-0064	nature	하늘	sky	
+nature-0065	nature	푸른하늘	blue sky	
+nature-0066	nature	구름	clouds	
+nature-0067	nature	뭉게구름	cumulus clouds	
+nature-0068	nature	새털구름	cirrus clouds	
+nature-0069	nature	양떼구름	altocumulus clouds	
+nature-0070	nature	운해	sea of clouds	
+nature-0071	nature	노을	sunset glow	석양
+nature-0072	nature	일몰	sunset	
+nature-0073	nature	일출	sunrise	해돋이
+nature-0074	nature	새벽하늘	dawn sky	
+nature-0075	nature	밤하늘	night sky	
+nature-0076	nature	별	star	별빛
+nature-0077	nature	별똥별	shooting star	
+nature-0078	nature	은하수	milky way	
+nature-0079	nature	별자리	constellation	
+nature-0080	nature	오로라	aurora	
+nature-0081	nature	달	moon	
+nature-0082	nature	보름달	full moon	
+nature-0083	nature	초승달	crescent moon	
+nature-0084	nature	반달	half moon	
+nature-0085	nature	달무리	lunar halo	
+nature-0086	nature	월식	lunar eclipse	
+nature-0087	nature	일식	solar eclipse	
+nature-0088	nature	해	sun	태양
+nature-0089	nature	햇살	sunlight	햇빛
+nature-0090	nature	빛내림	crepuscular rays	
+nature-0091	nature	무지개	rainbow	
+nature-0092	nature	쌍무지개	double rainbow	
+nature-0093	nature	사막	desert	
+nature-0094	nature	모래언덕	sand dune	
+nature-0095	nature	오아시스	oasis	
+nature-0096	nature	협곡	canyon	
+nature-0097	nature	동굴	cave	
+nature-0098	nature	화산	volcano	
+nature-0099	nature	분화구	crater	
+nature-0100	nature	용암	lava	
+nature-0101	nature	현무암	basalt	
+nature-0102	nature	화강암	granite	
+nature-0103	nature	빙하	glacier	
+nature-0104	nature	빙산	iceberg	
+nature-0105	nature	얼음	ice	
+nature-0106	nature	고드름	icicle	
+nature-0107	nature	언호수	frozen lake	
+nature-0108	nature	숲	forest	
+nature-0109	nature	숲길	forest path	
+nature-0110	nature	침엽수림	coniferous forest	
+nature-0111	nature	활엽수림	broadleaf forest	
+nature-0112	nature	열대우림	rainforest	
+nature-0113	nature	정글	jungle	
+nature-0114	nature	맹그로브	mangrove	
+nature-0115	nature	들판	field	
+nature-0116	nature	초원	grassland	
+nature-0117	nature	평원	plain	
+nature-0118	nature	사바나	savanna	
+nature-0119	nature	목초지	pasture	
+nature-0120	nature	논밭	farmland	
+nature-0121	nature	논	rice paddy	
+nature-0122	nature	밭	crop field	
+nature-0123	nature	계단식논	terraced rice fields	
+nature-0124	nature	농촌풍경	rural landscape	
+nature-0125	nature	시골길	country road	
+nature-0126	nature	오솔길	footpath	
+nature-0127	nature	풍경	landscape	
+nature-0128	nature	자연	nature	
+nature-0129	nature	경치	scenery	
+nature-0130	nature	전망	panoramic view	
+nature-0131	nature	산정상	mountain summit	
+nature-0132	nature	바위산	rocky mountain	
+nature-0133	nature	기암괴석	strange rock formations	
+nature-0134	nature	기암절벽	steep rocky cliff	
+nature-0135	nature	산골짜기	mountain gorge	
+nature-0136	nature	해안도로	coastal road	
+nature-0137	nature	흙	soil	
+nature-0138	nature	진흙	mud	
+nature-0139	nature	흙길	dirt road	
+nature-0140	nature	황무지	wasteland	
+nature-0141	nature	지평선	flat horizon	
+nature-0142	nature	골짜기	ravine	
+nature-0143	nature	산기슭	foot of a mountain	
+nature-0144	nature	산비탈	mountain slope	
+nature-0145	nature	호수풍경	lake scenery	
+nature-0146	nature	강풍경	river scenery	
+nature-0147	nature	섬풍경	island scenery	
+object-0001	object	찻잔	teacup	
+object-0002	object	찻주전자	teapot	
+object-0003	object	맥주잔	beer mug	
+object-0004	object	와인잔	wine glass	
+object-0005	object	소주잔	shot glass	
+object-0006	object	술병	liquor bottle	
+object-0007	object	포장마차	food cart	
+object-0008	object	식탁	dining table	테이블
+object-0009	object	접시	plate	
+object-0010	object	그릇	bowl	
+object-0011	object	냅킨	napkin	
+object-0012	object	쟁반	tray	
+object-0013	object	냄비	pot	
+object-0014	object	프라이팬	frying pan	팬
+object-0015	object	화로	brazier	
+object-0016	object	뚝배기	earthenware pot	
+object-0017	object	도마	cutting board	
+object-0018	object	장바구니	shopping basket	
+object-0019	object	컵	cup	머그컵
+object-0020	object	책상	desk	데스크
+object-0021	object	의자	chair	
+object-0022	object	소파	sofa	쇼파;카우치
+object-0023	object	벤치	bench	긴의자
+object-0024	object	싱크대	kitchen sink	개수대
+object-0025	object	도자기	ceramics	도기;자기
+object-0026	object	장난감	toy	토이
+object-0027	object	종이	paper	
+object-0028	object	우산	umbrella	
+object-0029	object	가방	bag	백
+object-0030	object	핸드백	handbag	여성가방
+object-0031	object	깃발	flag	기
+object-0032	object	시계	clock	
+object-0033	object	풍선	balloon	
+object-0034	object	탁자	small table	
+object-0035	object	커피 테이블	coffee table	거실 테이블
+object-0036	object	사이드 테이블	side table	협탁
+object-0037	object	화장대	dressing table	드레스대
+object-0038	object	침대	bed	
+object-0039	object	이층 침대	bunk bed	
+object-0040	object	매트리스	mattress	
+object-0041	object	옷장	wardrobe	장롱
+object-0042	object	서랍장	chest of drawers	
+object-0043	object	선반	shelf	
+object-0044	object	신발장	shoe cabinet	
+object-0045	object	찬장	cupboard	
+object-0046	object	수납장	storage cabinet	캐비닛
+object-0047	object	행거	clothes rack	옷걸이대
+object-0048	object	옷걸이	hanger	
+object-0049	object	스툴	stool	
+object-0050	object	등받이 없는 의자	backless stool	
+object-0051	object	흔들의자	rocking chair	
+object-0052	object	안락의자	armchair	암체어
+object-0053	object	사무용 의자	office chair	
+object-0054	object	접이식 의자	folding chair	
+object-0055	object	식탁 의자	dining chair	
+object-0056	object	캠핑 의자	camping chair	
+object-0057	object	해먹	hammock	
+object-0058	object	그네	swing	
+object-0059	object	평상	wooden platform bed	
+object-0060	object	돗자리	picnic mat	매트;자리
+object-0061	object	방석	cushion	
+object-0062	object	쿠션	pillow cushion	
+object-0063	object	베개	pillow	
+object-0064	object	이불	blanket	
+object-0065	object	담요	throw blanket	
+object-0066	object	침대 시트	bed sheet	
+object-0067	object	요	floor mattress	
+object-0068	object	커튼	curtain	
+object-0069	object	블라인드	window blind	
+object-0070	object	러그	rug	
+object-0071	object	카펫	carpet	양탄자
+object-0072	object	발매트	doormat	
+object-0073	object	거울	mirror	
+object-0074	object	전신 거울	full length mirror	
+object-0075	object	액자	picture frame	사진틀
+object-0076	object	그림	painting	회화
+object-0077	object	꽃병	vase	화병
+object-0078	object	조화	artificial flower	
+object-0079	object	리스	wreath	
+object-0080	object	촛대	candlestick	
+object-0081	object	양초	candle	초
+object-0082	object	향초	scented candle	
+object-0083	object	방향제	air freshener	
+object-0084	object	디퓨저	diffuser	
+object-0085	object	인형	doll	
+object-0086	object	곰 인형	teddy bear	곰인형
+object-0087	object	봉제 인형	stuffed toy	
+object-0088	object	레고 블록	building blocks	블록;레고
+object-0089	object	퍼즐	puzzle	
+object-0090	object	보드게임	board game	
+object-0091	object	주사위	dice	
+object-0092	object	체스판	chess board	
+object-0093	object	바둑판	go board	
+object-0094	object	바둑돌	go stones	
+object-0095	object	윷	yut sticks	
+object-0096	object	장기판	janggi board	
+object-0097	object	팽이	spinning top	
+object-0098	object	연	kite	
+object-0099	object	연날리기 연	flying kite	
+object-0100	object	비눗방울	soap bubbles	
+object-0101	object	물총	water gun	
+object-0102	object	모래 놀이 장난감	sand toy	삽 장난감
+object-0103	object	삽	shovel	
+object-0104	object	양동이	bucket	
+object-0105	object	물뿌리개	watering can	
+object-0106	object	호스	garden hose	
+object-0107	object	스프링클러	sprinkler	
+object-0108	object	모종삽	hand trowel	
+object-0109	object	괭이	hoe	
+object-0110	object	갈퀴	rake	
+object-0111	object	낫	sickle	
+object-0112	object	톱	saw	
+object-0113	object	망치	hammer	
+object-0114	object	못	nail	
+object-0115	object	나사	screw	
+object-0116	object	볼트	bolt	
+object-0117	object	너트	nut fastener	
+object-0118	object	드라이버	screwdriver	
+object-0119	object	펜치	pliers	
+object-0120	object	스패너	wrench	렌치
+object-0121	object	줄자	tape measure	
+object-0122	object	자	ruler	
+object-0123	object	삼각자	set square	
+object-0124	object	컴퍼스	compass tool	
+object-0125	object	각도기	protractor	
+object-0126	object	수평계	spirit level	
+object-0127	object	드릴	drill	
+object-0128	object	사다리	ladder	
+object-0129	object	공구함	toolbox	
+object-0130	object	공구 벽걸이	pegboard	
+object-0131	object	페인트	paint can	
+object-0132	object	페인트 붓	paint brush	
+object-0133	object	롤러	paint roller	
+object-0134	object	사포	sandpaper	
+object-0135	object	접착제	glue	
+object-0136	object	테이프	tape	
+object-0137	object	양면테이프	double sided tape	
+object-0138	object	청테이프	duct tape	
+object-0139	object	절연 테이프	electrical tape	
+object-0140	object	끈	string	줄
+object-0141	object	밧줄	rope	로프
+object-0142	object	쇠사슬	chain	체인
+object-0143	object	철사	wire	
+object-0144	object	케이블 타이	cable tie	
+object-0145	object	고무줄	rubber band	
+object-0146	object	클립	paper clip	
+object-0147	object	집게	clamp	
+object-0148	object	빨래집게	clothespin	
+object-0149	object	안전핀	safety pin	
+object-0150	object	바늘	needle	
+object-0151	object	실	thread	
+object-0152	object	실패	spool	
+object-0153	object	바늘꽂이	pincushion	
+object-0154	object	가위	scissors	
+object-0155	object	커터칼	utility knife	칼날
+object-0156	object	펜	pen	볼펜
+object-0157	object	연필	pencil	
+object-0158	object	색연필	colored pencil	
+object-0159	object	크레용	crayon	
+object-0160	object	사인펜	marker pen	
+object-0161	object	형광펜	highlighter	
+object-0162	object	붓	paintbrush	
+object-0163	object	물감	paint set	
+object-0164	object	팔레트	palette	
+object-0165	object	스케치북	sketchbook	
+object-0166	object	지우개	eraser	
+object-0167	object	연필깎이	pencil sharpener	
+object-0168	object	필통	pencil case	
+object-0169	object	메모지	sticky note	포스트잇
+object-0170	object	탁상 달력	desk calendar	
+object-0171	object	편지봉투	envelope	
+object-0172	object	인주	ink pad	
+object-0173	object	스테이플러	stapler	
+object-0174	object	펀치	hole punch	
+object-0175	object	파일	file folder	서류철
+object-0176	object	바인더	binder	
+object-0177	object	서류 가방	briefcase	
+object-0178	object	명함꽂이	card holder	
+object-0179	object	책꽂이 받침	bookend	
+object-0180	object	분필	chalk	
+object-0181	object	칠판 지우개	board eraser	
+object-0182	object	참고서	reference book	
+object-0183	object	만화책	comic book	
+object-0184	object	동화책	picture book	
+object-0185	object	앨범	photo album	
+object-0186	object	안내판	information board	
+object-0187	object	명패	nameplate	
+object-0188	object	상패	trophy plaque	
+object-0189	object	트로피	trophy	
+object-0190	object	메달	medal	
+object-0191	object	훈장	decoration medal	
+object-0192	object	리본	ribbon	
+object-0193	object	꽃 리본	ribbon bow	
+object-0194	object	배지	badge	뱃지
+object-0195	object	열쇠	key	
+object-0196	object	열쇠고리	key chain	키링
+object-0197	object	자물쇠	padlock	
+object-0198	object	도어락	door lock	
+object-0199	object	문고리	door handle	손잡이
+object-0200	object	경첩	hinge	
+object-0201	object	초인종	doorbell	
+object-0202	object	우편함	mailbox	
+object-0203	object	택배 상자	parcel box	
+object-0204	object	상자	box	박스
+object-0205	object	종이상자	cardboard box	
+object-0206	object	선물상자	gift box	
+object-0207	object	선물	gift	
+object-0208	object	포장지	wrapping paper	
+object-0209	object	쇼핑백	shopping bag	
+object-0210	object	종이봉투	paper bag	
+object-0211	object	비닐봉지	plastic bag	비닐봉투
+object-0212	object	바구니	basket	
+object-0213	object	대나무 바구니	bamboo basket	
+object-0214	object	소쿠리	wicker strainer	
+object-0215	object	광주리	large basket	
+object-0216	object	지갑	wallet	
+object-0217	object	동전 지갑	coin purse	
+object-0218	object	카드 지갑	card wallet	
+object-0219	object	신용카드	credit card	
+object-0220	object	저금통	piggy bank	
+object-0221	object	금고	safe box	
+object-0222	object	배낭	backpack	
+object-0223	object	책가방	school bag	
+object-0224	object	숄더백	shoulder bag	
+object-0225	object	크로스백	crossbody bag	
+object-0226	object	토트백	tote bag	
+object-0227	object	에코백	canvas tote bag	
+object-0228	object	파우치	pouch	
+object-0229	object	캐리어	suitcase	여행 가방
+object-0230	object	보스턴백	duffel bag	
+object-0231	object	세면 파우치	toiletry bag	
+object-0232	object	도시락 가방	lunch bag	
+object-0233	object	슬링백	sling bag	
+object-0234	object	쇼핑 카트	shopping cart	
+object-0235	object	유모차	stroller	
+object-0236	object	보행기	baby walker	
+object-0237	object	아기 침대	crib	
+object-0238	object	아기 의자	high chair	
+object-0239	object	카시트	car seat	
+object-0240	object	젖병	baby bottle	
+object-0241	object	쪽쪽이	pacifier	
+object-0242	object	기저귀	diaper	
+object-0243	object	아기 욕조	baby bath tub	
+object-0244	object	딸랑이	rattle	
+object-0245	object	모빌	baby mobile	
+object-0246	object	턱받이	bib	
+object-0247	object	아기 담요	baby blanket	
+object-0248	object	아기 침구	baby bedding	
+object-0249	object	아기 변기	potty	
+object-0250	object	놀이 매트	play mat	
+object-0251	object	놀이방 매트	playroom floor mat	
+object-0252	object	미끄럼틀	slide	
+object-0253	object	시소	seesaw	
+object-0254	object	정글짐	jungle gym	
+object-0255	object	철봉	horizontal bar	
+object-0256	object	모래 놀이터	sandbox	
+object-0257	object	놀이터	playground equipment	
+object-0258	object	공룡 장난감	toy dinosaur	
+object-0259	object	장난감 자동차	toy car	
+object-0260	object	기차 장난감	toy train	
+object-0261	object	로봇 장난감	toy robot	
+object-0262	object	소꿉놀이	play kitchen set	
+object-0263	object	소꿉 장난감	toy kitchen	
+object-0264	object	점토	clay	
+object-0265	object	찰흙	modeling clay	
+object-0266	object	슬라임	slime	
+object-0267	object	색종이	colored paper	
+object-0268	object	종이접기	origami	
+object-0269	object	종이학	paper crane	
+object-0270	object	종이컵	paper cup	
+object-0271	object	밥그릇	rice bowl	
+object-0272	object	국그릇	soup bowl	
+object-0273	object	대접	large bowl	
+object-0274	object	솥	cauldron	
+object-0275	object	압력솥	pressure cooker	
+object-0276	object	밥솥	rice cooker	
+object-0277	object	찜기	steamer	
+object-0278	object	국자	ladle	
+object-0279	object	주걱	rice paddle	
+object-0280	object	뒤집개	spatula	
+object-0281	object	집게 주방	kitchen tongs	
+object-0282	object	거품기	whisk	
+object-0283	object	체	sieve	
+object-0284	object	채반	colander	
+object-0285	object	믹싱볼	mixing bowl	
+object-0286	object	부엌칼	kitchen knife	식칼
+object-0287	object	과도	paring knife	
+object-0288	object	칼꽂이	knife block	
+object-0289	object	가위 주방	kitchen scissors	
+object-0290	object	감자칼	peeler	
+object-0291	object	강판	grater	
+object-0292	object	병따개	bottle opener	
+object-0293	object	캔따개	can opener	
+object-0294	object	와인 오프너	corkscrew	
+object-0295	object	숟가락	spoon	
+object-0296	object	젓가락	chopsticks	
+object-0297	object	포크	fork	
+object-0298	object	나이프	table knife	
+object-0299	object	수저통	cutlery holder	
+object-0300	object	수저받침	chopstick rest	
+object-0301	object	컵받침	coaster	
+object-0302	object	물컵	water glass	유리컵
+object-0303	object	유리잔	glass tumbler	
+object-0304	object	머그	mug	
+object-0305	object	텀블러	tumbler	
+object-0306	object	보온병	thermos	
+object-0307	object	물병	water bottle	
+object-0308	object	유리병	glass bottle	
+object-0309	object	병	bottle	
+object-0310	object	항아리	jar urn	독
+object-0311	object	단지	pot jar	
+object-0312	object	장독	earthen jar	
+object-0313	object	장독대	jar stand	
+object-0314	object	옹기	earthenware	
+object-0315	object	유기그릇	brassware	
+object-0316	object	놋그릇	brass bowl	
+object-0317	object	주전자	kettle	
+object-0318	object	커피 주전자	coffee pot	
+object-0319	object	드립 커피 도구	pour over coffee set	
+object-0320	object	커피 필터	coffee filter	
+object-0321	object	설탕통	sugar bowl	
+object-0322	object	소금통	salt shaker	
+object-0323	object	후추통	pepper shaker	
+object-0324	object	양념통	spice jar	
+object-0325	object	조미료 통	seasoning container	
+object-0326	object	기름병	oil bottle	
+object-0327	object	식초병	vinegar bottle	
+object-0328	object	간장병	soy sauce bottle	
+object-0329	object	반찬통	food container	밀폐용기
+object-0330	object	물통	water jug	
+object-0331	object	얼음 틀	ice tray	
+object-0332	object	쿠키 틀	cookie cutter	
+object-0333	object	케이크 틀	cake mold	
+object-0334	object	베이킹 팬	baking pan	
+object-0335	object	오븐 장갑	oven mitt	
+object-0336	object	앞치마	apron	
+object-0337	object	행주	dishcloth	
+object-0338	object	수세미	scrubber	
+object-0339	object	설거지 통	dishpan	
+object-0340	object	식기 건조대	dish rack	
+object-0341	object	식기세척 솔	dish brush	
+object-0342	object	주방 세제	dish soap	
+object-0343	object	고무장갑	rubber gloves	
+object-0344	object	쓰레기통	trash can	휴지통
+object-0345	object	분리수거함	recycling bin	
+object-0346	object	쓰레기봉투	garbage bag	
+object-0347	object	음식물 쓰레기통	food waste bin	
+object-0348	object	빗자루	broom	
+object-0349	object	쓰레받기	dustpan	
+object-0350	object	대걸레	mop	
+object-0351	object	걸레	rag	
+object-0352	object	걸레 양동이	mop bucket	
+object-0353	object	먼지떨이	duster	
+object-0354	object	청소솔	cleaning brush	
+object-0355	object	변기 솔	toilet brush	
+object-0356	object	뚫어뻥	plunger	
+object-0357	object	세탁 바구니	laundry basket	빨래 바구니
+object-0358	object	빨래 건조대	drying rack	건조대
+object-0359	object	빨랫줄	clothesline	
+object-0360	object	다리미	iron	
+object-0361	object	다리미판	ironing board	
+object-0362	object	빨래판	washboard	
+object-0363	object	세제	detergent	
+object-0364	object	섬유 유연제	fabric softener	
+object-0365	object	비누	soap	
+object-0366	object	비누 받침	soap dish	
+object-0367	object	샴푸	shampoo bottle	
+object-0368	object	린스	conditioner	
+object-0369	object	바디워시	body wash	
+object-0370	object	손 세정제	hand sanitizer	
+object-0371	object	치약	toothpaste	
+object-0372	object	칫솔	toothbrush	
+object-0373	object	칫솔꽂이	toothbrush holder	
+object-0374	object	양치 컵	rinse cup	
+object-0375	object	수건	towel	
+object-0376	object	목욕 수건	bath towel	
+object-0377	object	욕조	bathtub	
+object-0378	object	샤워기	shower head	
+object-0379	object	샤워 커튼	shower curtain	
+object-0380	object	세면대	wash basin	
+object-0381	object	수도꼭지	faucet	
+object-0382	object	변기	toilet	
+object-0383	object	비데	bidet	
+object-0384	object	화장지	toilet paper	휴지
+object-0385	object	두루마리 휴지	toilet paper roll	
+object-0386	object	티슈	tissue	
+object-0387	object	티슈 통	tissue box	
+object-0388	object	물티슈	wet wipes	
+object-0389	object	욕실 매트	bath mat	
+object-0390	object	욕실 의자	bath stool	
+object-0391	object	체중계	bathroom scale	
+object-0392	object	손톱깎이	nail clipper	
+object-0393	object	귀이개	ear pick	
+object-0394	object	빗	comb	
+object-0395	object	헤어브러시	hairbrush	
+object-0396	object	머리끈	hair tie	
+object-0397	object	머리핀	hair pin	
+object-0398	object	머리띠	headband	
+object-0399	object	핀셋	tweezers	
+object-0400	object	화장솔	makeup brush	
+object-0401	object	파운데이션 솔	foundation brush	
+object-0402	object	립스틱	lipstick	
+object-0403	object	립밤	lip balm	
+object-0404	object	아이섀도	eyeshadow palette	
+object-0405	object	마스카라	mascara	
+object-0406	object	아이라이너	eyeliner	
+object-0407	object	매니큐어	nail polish	
+object-0408	object	향수	perfume	
+object-0409	object	로션	lotion	
+object-0410	object	화장품	cosmetics	
+object-0411	object	크림	face cream	
+object-0412	object	선크림	sunscreen	
+object-0413	object	핸드크림	hand cream	
+object-0414	object	화장 솜	cotton pad	
+object-0415	object	면봉	cotton swab	
+object-0416	object	마스크팩	sheet mask	
+object-0417	object	파우더 퍼프	powder puff	
+object-0418	object	화장품 파우치	makeup bag	
+object-0419	object	손거울	hand mirror	
+object-0420	object	탁상 거울	table mirror	
+object-0421	object	알약	pill	
+object-0422	object	약	medicine	
+object-0423	object	약병	medicine bottle	
+object-0424	object	약통	pill box	
+object-0425	object	구급상자	first aid kit	
+object-0426	object	반창고	bandage	
+object-0427	object	붕대	gauze bandage	
+object-0428	object	체온계	thermometer	
+object-0429	object	혈압계	blood pressure monitor	
+object-0430	object	안약	eye drops	
+object-0431	object	파스	medicated patch	
+object-0432	object	지팡이	cane	
+object-0433	object	휠체어	wheelchair	
+object-0434	object	보행 보조기	walker	
+object-0435	object	목발	crutch	
+object-0436	object	돋보기	magnifying glass	
+object-0437	object	텐트	tent	
+object-0438	object	타프	tarp	
+object-0439	object	침낭	sleeping bag	
+object-0440	object	캠핑 매트	camping mat	
+object-0441	object	캠핑 테이블	camping table	
+object-0442	object	랜턴	lantern	
+object-0443	object	손전등	flashlight	후레시
+object-0444	object	헤드랜턴	headlamp	
+object-0445	object	버너	portable stove	
+object-0446	object	코펠	camping cookware	
+object-0447	object	화로대	fire pit	
+object-0448	object	장작	firewood	
+object-0449	object	장작 난로	wood stove	
+object-0450	object	숯	charcoal	
+object-0451	object	숯불 그릴	charcoal grill	
+object-0452	object	석쇠	grill grate	
+object-0453	object	아이스박스	cooler box	
+object-0454	object	보냉백	cooler bag	
+object-0455	object	등산 스틱	trekking pole	
+object-0456	object	등산 가방	hiking backpack	
+object-0457	object	나침반	compass	
+object-0458	object	쌍안경	binoculars	
+object-0459	object	망원경	telescope	
+object-0460	object	현미경	microscope	
+object-0461	object	여행 가방 태그	luggage tag	
+object-0462	object	항공권	boarding pass	
+object-0463	object	입장권	admission ticket	
+object-0464	object	상품권	gift certificate	
+object-0465	object	복권	lottery ticket	
+object-0466	object	부채	hand fan	
+object-0467	object	접는 부채	folding fan	
+object-0468	object	선풍기 부채	paper fan	
+object-0469	object	양산	parasol	
+object-0470	object	튜브	swim ring	
+object-0471	object	구명조끼	life jacket	
+object-0472	object	물안경	swimming goggles	
+object-0473	object	수영 모자	swim cap	
+object-0474	object	비치볼	beach ball	
+object-0475	object	파라솔	beach umbrella	
+object-0476	object	비치 타월	beach towel	
+object-0477	object	모래성 틀	sand mold	
+object-0478	object	화분 받침	plant saucer	
+object-0479	object	화분 스탠드	plant stand	
+object-0480	object	플라스틱 화분	plastic pot	
+object-0481	object	토분	clay pot	
+object-0482	object	행잉 화분	hanging planter	
+object-0483	object	화단 울타리	garden fence	
+object-0484	object	전정 가위	pruning shears	
+object-0485	object	정원 장갑	gardening gloves	
+object-0486	object	비료 포대	fertilizer bag	
+object-0487	object	흙 포대	soil bag	
+object-0488	object	퇴비	compost	
+object-0489	object	씨앗 봉투	seed packet	
+object-0490	object	모종	seedling	
+object-0491	object	모종판	seedling tray	
+object-0492	object	지지대	plant support stake	
+object-0493	object	새집	birdhouse	
+object-0494	object	새 모이통	bird feeder	
+object-0495	object	벌집 상자	beehive	
+object-0496	object	수레	cart	
+object-0497	object	손수레	wheelbarrow	
+object-0498	object	리어카	handcart	
+object-0499	object	지게	jige carrier	
+object-0500	object	삼태기	dust basket	
+object-0501	object	멍석	straw mat	
+object-0502	object	가마니	straw sack	
+object-0503	object	볏짚	rice straw	
+object-0504	object	절구	mortar	
+object-0505	object	맷돌	millstone	
+object-0506	object	디딜방아	treadle mill	
+object-0507	object	물레	spinning wheel	
+object-0508	object	베틀	loom	
+object-0509	object	바늘 방석	needle cushion	
+object-0510	object	재봉틀	sewing machine	미싱
+object-0511	object	뜨개질 실	knitting yarn	털실
+object-0512	object	뜨개바늘	knitting needle	
+object-0513	object	자수 틀	embroidery hoop	
+object-0514	object	단추	button	
+object-0515	object	지퍼	zipper	
+object-0516	object	벨크로	velcro	
+object-0517	object	천	fabric	
+object-0518	object	원단	textile roll	
+object-0519	object	레이스	lace	
+object-0520	object	가죽	leather	
+object-0521	object	도자기 컵	ceramic cup	
+object-0522	object	도자기 접시	ceramic plate	
+object-0523	object	도자기 그릇	ceramic bowl	
+object-0524	object	도자기 인형	porcelain figurine	
+object-0525	object	청자	celadon	
+object-0526	object	백자	white porcelain	
+object-0527	object	분청사기	buncheong ware	
+object-0528	object	토기	earthenware pottery	
+object-0529	object	옹기 항아리	onggi jar	
+object-0530	object	도예 물레	potter wheel	
+object-0531	object	가마	kiln	
+object-0532	object	유리 공예품	glass craft	
+object-0533	object	유리 장식	glass ornament	
+object-0534	object	스테인드글라스	stained glass	
+object-0535	object	크리스털	crystal glass	
+object-0536	object	샹들리에	chandelier	
+object-0537	object	전등	lamp	
+object-0538	object	스탠드	desk lamp	
+object-0539	object	조명	lighting fixture	
+object-0540	object	형광등	fluorescent tube	
+object-0541	object	전구 갓	lampshade	
+object-0542	object	촛불	candle flame	
+object-0543	object	등불	oil lamp	
+object-0544	object	등	lantern light	
+object-0545	object	청사초롱	traditional lantern	
+object-0546	object	연등	lotus lantern	
+object-0547	object	종이 등	paper lantern	
+object-0548	object	꼬마전구	string lights	
+object-0549	object	네온사인	neon sign	
+object-0550	object	조명 기구	ceiling light	
+object-0551	object	벽등	wall light	
+object-0552	object	가로등	street lamp	
+object-0553	object	손잡이 지팡이	walking stick	
+object-0554	object	난로	heater	
+object-0555	object	석유 난로	kerosene heater	
+object-0556	object	연탄	coal briquette	
+object-0557	object	연탄 화로	briquette stove	
+object-0558	object	성냥	matches	
+object-0559	object	성냥갑	matchbox	
+object-0560	object	라이터 불	fire starter	
+object-0561	object	굴뚝	chimney	
+object-0562	object	벽난로	fireplace	
+object-0563	object	소화기	fire extinguisher	
+object-0564	object	소화전	fire hydrant	
+object-0565	object	비상구 표지	exit sign	
+object-0566	object	안전모	hard hat	
+object-0567	object	안전 조끼	safety vest	
+object-0568	object	안전 고깔	traffic cone	
+object-0569	object	바리케이드	barricade	
+object-0570	object	울타리	fence	
+object-0571	object	철조망	barbed wire	
+object-0572	object	대문	gate	
+object-0573	object	철문	iron door	
+object-0574	object	창문	window	
+object-0575	object	문	door	
+object-0576	object	미닫이문	sliding door	
+object-0577	object	방충망	window screen	
+object-0578	object	창틀	window frame	
+object-0579	object	유리창	glass window	
+object-0580	object	문턱	threshold	
+object-0581	object	계단	stairs	
+object-0582	object	난간	railing	
+object-0583	object	손잡이 난간	handrail	
+object-0584	object	기둥	pillar	
+object-0585	object	벽돌	brick	
+object-0586	object	시멘트 포대	cement bag	
+object-0587	object	타일	tile	
+object-0588	object	대리석	marble	
+object-0589	object	목재	lumber	
+object-0590	object	나무 판자	wooden board	
+object-0591	object	합판	plywood	
+object-0592	object	통나무	log	
+object-0593	object	각목	square timber	
+object-0594	object	파이프	pipe	
+object-0595	object	배관	plumbing pipe	
+object-0596	object	철근	rebar	
+object-0597	object	철판	steel plate	
+object-0598	object	함석	galvanized sheet	
+object-0599	object	슬레이트	slate roof tile	
+object-0600	object	기와	roof tile	
+object-0601	object	짚 지붕	thatched roof	
+object-0602	object	유리 블록	glass block	
+object-0603	object	모래 포대	sand bag	
+object-0604	object	비석	stone monument	
+object-0605	object	돌탑	stone pagoda	
+object-0606	object	장승	totem pole	
+object-0607	object	솟대	sotdae pole	
+object-0608	object	석등	stone lantern	
+object-0609	object	석상	stone statue	
+object-0610	object	동상	bronze statue	
+object-0611	object	조각상	sculpture	
+object-0612	object	조각품	carving	
+object-0613	object	목각 인형	wooden figure	
+object-0614	object	목조각	wood carving	
+object-0615	object	토우	clay figure	
+object-0616	object	도자기 조각	ceramic sculpture	
+object-0617	object	탈	mask	
+object-0618	object	탈 공예	traditional mask	
+object-0619	object	한복 인형	hanbok doll	
+object-0620	object	전통 인형	traditional doll	
+object-0621	object	매듭	knot craft	
+object-0622	object	노리개	norigae ornament	
+object-0623	object	복주머니	fortune pouch	
+object-0624	object	부적	amulet	
+object-0625	object	복조리	lucky sieve	
+object-0626	object	달항아리	moon jar	
+object-0627	object	병풍	folding screen	
+object-0628	object	족자	hanging scroll	
+object-0629	object	서예 붓	calligraphy brush	
+object-0630	object	먹	ink stick	
+object-0631	object	벼루	inkstone	
+object-0632	object	한지	hanji paper	
+object-0633	object	서예 작품	calligraphy work	
+object-0634	object	두루마리	scroll	
+object-0635	object	화선지	rice paper	
+object-0636	object	도화지	drawing paper	
+object-0637	object	캔버스	canvas	
+object-0638	object	이젤	easel	
+object-0639	object	스케치 연필	sketching pencil	
+object-0640	object	팔레트 나이프	palette knife	
+object-0641	object	석고상	plaster bust	
+object-0642	object	마네킹	mannequin	
+object-0643	object	토르소	torso mannequin	
+object-0644	object	모형	model	
+object-0645	object	미니어처	miniature	
+object-0646	object	피규어	figurine	
+object-0647	object	프라모델	plastic model kit	
+object-0648	object	지구본	globe	
+object-0649	object	세계 지도	world map	
+object-0650	object	관광 지도	tourist map	
+object-0651	object	도면	blueprint	
+object-0652	object	설계도	design drawing	
+object-0653	object	지도책	atlas	
+object-0654	object	나침반 지도	map compass	
+object-0655	object	시계탑	clock tower	
+object-0656	object	벽시계	wall clock	
+object-0657	object	탁상시계	table clock	
+object-0658	object	알람시계	alarm clock	자명종
+object-0659	object	모래시계	hourglass	
+object-0660	object	해시계	sundial	
+object-0661	object	괘종시계	pendulum clock	
+object-0662	object	스톱워치	stopwatch	
+object-0663	object	타이머	timer	
+object-0664	object	저울	scale	
+object-0665	object	전자저울	digital scale	
+object-0666	object	계량컵	measuring cup	
+object-0667	object	계량스푼	measuring spoon	
+object-0668	object	온도계	thermometer gauge	
+object-0669	object	풍향계	weather vane	
+object-0670	object	기압계	barometer	
+object-0671	object	깃대	flagpole	
+object-0672	object	태극기	national flag	
+object-0673	object	국기	country flag	
+object-0674	object	만국기	bunting flags	
+object-0675	object	삼각 깃발	pennant	
+object-0676	object	응원 깃발	cheering flag	
+object-0677	object	헬륨 풍선	helium balloon	
+object-0678	object	풍선 장식	balloon decoration	
+object-0679	object	풍선 아치	balloon arch	
+object-0680	object	열기구	hot air balloon	
+object-0681	object	생일 풍선	birthday balloon	
+object-0682	object	고깔모자	party hat	
+object-0683	object	파티 용품	party supplies	
+object-0684	object	종이 꽃가루	confetti	
+object-0685	object	색종이 조각	paper confetti	
+object-0686	object	케이크 초	birthday candle	
+object-0687	object	생일 카드	birthday card	
+object-0688	object	크리스마스 트리	christmas tree	
+object-0689	object	트리 장식	christmas ornament	
+object-0690	object	전구 장식	christmas lights	
+object-0691	object	산타 인형	santa figure	
+object-0692	object	눈사람 인형	snowman figure	
+object-0693	object	눈사람	snowman	
+object-0694	object	썰매	sled	
+object-0695	object	스노볼	snow globe	
+object-0696	object	하트 장식	heart decoration	
+object-0697	object	꽃 장식	flower decoration	
+object-0698	object	화환	flower wreath	
+object-0699	object	조화 화분	fake plant	
+object-0700	object	드라이플라워	dried flowers	
+object-0701	object	압화	pressed flower	
+object-0702	object	꽃상자	flower box	
+object-0703	object	화분 걸이	plant hanger	
+object-0704	object	마크라메	macrame	
+object-0705	object	태피스트리	tapestry	
+object-0706	object	벽걸이	wall hanging	
+object-0707	object	드림캐처	dreamcatcher	
+object-0708	object	바람개비	pinwheel	
+object-0709	object	오르골	music box	
+object-0710	object	저금통 돼지	pig bank	
+object-0711	object	장식품	ornament	
+object-0712	object	기념품	souvenir	
+object-0713	object	관광 기념품	tourist souvenir	
+object-0714	object	열쇠 장식	key charm	
+object-0715	object	마그넷	fridge magnet	
+object-0716	object	자석	magnet	
+object-0717	object	돋보기 거울	magnifier mirror	
+object-0718	object	유리 구슬	glass marble	
+object-0719	object	구슬	bead	
+object-0720	object	비즈 공예	bead craft	
+object-0721	object	수석	viewing stone	
+object-0722	object	화석	fossil	
+object-0723	object	광물	mineral	
+object-0724	object	보석 원석	gemstone	
+object-0725	object	화분 돌	decorative stone	
+object-0726	object	수조	fish tank	
+object-0727	object	고양이 집	cat house	
+object-0728	object	고양이 화장실	cat litter box	
+object-0729	object	애완동물 이동장	pet carrier	
+object-0730	object	목줄	dog leash	
+object-0731	object	목걸이 방울	pet bell	
+object-0732	object	사료 그릇	pet food bowl	
+object-0733	object	사료 포대	pet food bag	
+object-0734	object	개 장난감	dog toy	
+object-0735	object	고양이 장난감	cat toy	
+object-0736	object	애완동물 옷	pet clothes	
+object-0737	object	애완동물 침대	pet bed	
+object-0738	object	말안장	saddle	
+object-0739	object	고삐	reins	
+object-0740	object	마구간 도구	horse tack	
+object-0741	object	낚싯대	fishing rod	
+object-0742	object	낚시 도구	fishing gear	
+object-0743	object	낚싯바늘	fishing hook	
+object-0744	object	낚시 찌	fishing float	
+object-0745	object	그물	net	
+object-0746	object	어망	fishing net	
+object-0747	object	통발	fish trap	
+object-0748	object	부표	buoy	
+object-0749	object	닻	anchor	
+object-0750	object	노	oar	
+object-0751	object	구명 튜브	life ring	
+object-0752	object	밧줄 감개	rope coil	
+object-0753	object	고리	ring hook	
+object-0754	object	갈고리	hook	
+object-0755	object	걸이	wall hook	
+object-0756	object	옷걸이 고리	coat hook	
+object-0757	object	우산꽂이	umbrella stand	
+object-0758	object	우산 비닐	umbrella cover	
+object-0759	object	접이식 우산	folding umbrella	
+object-0760	object	장우산	long umbrella	
+object-0761	object	비닐우산	vinyl umbrella	
+object-0762	object	종이우산	oil paper umbrella	
+object-0763	object	현관 매트	entrance mat	
+object-0764	object	신발 정리대	shoe rack	
+object-0765	object	구둣주걱	shoehorn	
+object-0766	object	구두약	shoe polish	
+object-0767	object	구두솔	shoe brush	
+object-0768	object	쓰레기 집게	litter picker	
+object-0769	object	쓰레기 수거함	waste collection bin	
+object-0770	object	공중 쓰레기통	public trash bin	
+object-0771	object	벤치 의자	park bench	
+object-0772	object	공원 벤치	garden bench	
+object-0773	object	정자	pavilion	
+object-0774	object	평상 의자	wooden bench	
+object-0775	object	파고라	pergola	
+object-0776	object	그늘막	shade canopy	
+object-0777	object	차양	awning	
+object-0778	object	천막	canopy tent	
+object-0779	object	좌판	street stall	
+object-0780	object	노점	street vendor stand	
+object-0781	object	진열대	display stand	
+object-0782	object	진열장	display case	
+object-0783	object	쇼케이스	showcase	
+object-0784	object	마네킹 진열	display mannequin	
+object-0785	object	계산대	checkout counter	
+object-0786	object	카운터	counter	
+object-0787	object	바 의자	bar stool	
+object-0788	object	테이블 매트	placemat	
+object-0789	object	테이블보	tablecloth	
+object-0790	object	냅킨 통	napkin holder	
+object-0791	object	이쑤시개	toothpick	
+object-0792	object	이쑤시개 통	toothpick holder	
+object-0793	object	메뉴 책자	menu booklet	
+object-0794	object	번호표	number ticket	
+object-0795	object	대기 번호표	waiting ticket	
+object-0796	object	안내 데스크	information desk	
+object-0797	object	접수대	reception desk	
+object-0798	object	회의 테이블	conference table	
+object-0799	object	회의실 의자	meeting chair	
+object-0800	object	강단	podium	
+object-0801	object	연단	lectern	
+object-0802	object	무대	stage	
+object-0803	object	스피커 받침	speaker stand	
+object-0804	object	악보대	music stand	
+object-0805	object	조명 스탠드	light stand	
+object-0806	object	삼각대	tripod	
+object-0807	object	셀카봉	selfie stick	
+object-0808	object	카메라 가방	camera bag	
+object-0809	object	사진 액자	photo frame	
+object-0810	object	사진	photograph	
+object-0811	object	인화 사진	printed photo	
+object-0812	object	폴라로이드 사진	instant photo	
+object-0813	object	필름	film roll	
+object-0814	object	필름 통	film canister	
+object-0815	object	슬라이드 필름	slide film	
+object-0816	object	엑스레이 필름	x-ray film	
+object-0817	object	전화번호부	phone book	
+object-0818	object	다이얼 전화기	rotary phone	
+object-0819	object	공중전화	payphone	
+object-0820	object	우체통	post box	
+object-0821	object	소포	package	
+object-0822	object	택배	delivery parcel	
+object-0823	object	스티로폼 상자	styrofoam box	
+object-0824	object	뽁뽁이	bubble wrap	
+object-0825	object	포장 끈	packing string	
+object-0826	object	박스 테이프	packing tape	
+object-0827	object	라벨지	label sheet	
+object-0828	object	목걸이 이름표	lanyard badge	
+object-0829	object	사원증	id card	
+object-0830	object	학생증	student id	
+object-0831	object	출입증	access pass	
+object-0832	object	방문증	visitor pass	
+object-0833	object	회원증	membership card	
+object-0834	object	포인트 카드	loyalty card	
+object-0835	object	통장	bankbook	
+object-0836	object	수표	check	
+object-0837	object	어음	promissory note	
+object-0838	object	영수증 철	receipt book	
+object-0839	object	장부	ledger	
+object-0840	object	계산기	calculator	
+object-0841	object	주판	abacus	
+object-0842	object	도장 케이스	seal case	
+object-0843	object	인감 도장	personal seal	
+object-0844	object	서류	document	
+object-0845	object	서류 봉투	document envelope	
+object-0846	object	공문	official letter	
+object-0847	object	복사용지	copy paper	
+object-0848	object	휴지 조각	paper scrap	
+object-0849	object	폐지	waste paper	
+object-0850	object	신문지	newsprint	
+object-0851	object	골판지	corrugated cardboard	
+object-0852	object	포장 종이	kraft paper	
+object-0853	object	한지 공예품	hanji craft	
+object-0854	object	종이 인형	paper doll	
+object-0855	object	종이 비행기	paper airplane	
+object-0856	object	종이배	paper boat	
+object-0857	object	종이꽃	paper flower	
+object-0858	object	종이 모형	paper model	
+object-0859	object	종이 가방	paper shopping bag	
+object-0860	object	종이 접시	paper plate	
+object-0861	object	종이 쟁반	paper tray	
+object-0862	object	화장지 케이스	tissue case	
+object-0863	object	두루마리 화장지 걸이	toilet paper holder	
+object-0864	object	수건 걸이	towel rack	
+object-0865	object	수건 장	towel cabinet	
+object-0866	object	욕실 선반	bathroom shelf	
+object-0867	object	욕실 거울	bathroom mirror	
+object-0868	object	세면도구	toiletries	
+object-0869	object	빗자루 세트	broom set	
+object-0870	object	스펀지	sponge	
+object-0871	object	수세미 열매	loofah	
+object-0872	object	빨대	drinking straw	
+object-0873	object	빨대 컵	sippy cup	
+object-0874	object	유아 식기	baby dishes	
+object-0875	object	이유식 그릇	baby food bowl	
+object-0876	object	아기 숟가락	baby spoon	
+object-0877	object	아기 신발장	baby shoe shelf	
+object-0878	object	베이비 모니터 침대	bassinet	
+object-0879	object	요람	cradle	
+object-0880	object	아기 그네	baby swing	
+object-0881	object	바운서	baby bouncer	
+object-0882	object	아기 체육관	baby gym	
+object-0883	object	책 읽는 의자	reading chair	
+object-0884	object	독서대	book stand	
+object-0885	object	북엔드	book holder	
+object-0886	object	책갈피	bookmark	
+object-0887	object	책 더미	stack of books	
+object-0888	object	책꽂이 책	books on shelf	
+object-0889	object	도서관 책장	library shelf	
+object-0890	object	카드 목록함	card catalog	
+object-0891	object	서랍	drawer	
+object-0892	object	캐비닛 서랍	filing cabinet	
+object-0893	object	사물함	locker	
+object-0894	object	옷 보관함	clothes storage box	
+object-0895	object	리빙박스	storage bin	
+object-0896	object	정리함	organizer box	
+object-0897	object	수납 바구니	storage basket	
+object-0898	object	공구 선반	tool shelf	
+object-0899	object	창고 선반	warehouse shelf	
+object-0900	object	팰릿	pallet	
+object-0901	object	지게차 팰릿	wooden pallet	
+object-0902	object	드럼통	drum barrel	
+object-0903	object	통	barrel	
+object-0904	object	나무통	wooden barrel	
+object-0905	object	물통 플라스틱	plastic tank	
+object-0906	object	물탱크	water tank	
+object-0907	object	고무 대야	rubber basin	
+object-0908	object	대야	washbasin	
+object-0909	object	함지박	wooden tub	
+object-0910	object	다라이	large basin	
+object-0911	object	목욕 의자	bath chair	
+object-0912	object	물바가지	water scoop	
+object-0913	object	바가지	gourd ladle	
+object-0914	object	표주박	gourd dipper	
+object-0915	object	조롱박	bottle gourd	
+object-0916	object	호리병	gourd flask	
+object-0917	object	술잔	liquor cup	
+object-0918	object	막걸리 사발	makgeolli bowl	
+object-0919	object	술독	brewing jar	
+object-0920	object	오크통	oak barrel	
+object-0921	object	와인병	wine bottle	
+object-0922	object	와인 코르크	wine cork	
+object-0923	object	와인 랙	wine rack	
+object-0924	object	샴페인 잔	champagne flute	
+object-0925	object	칵테일 잔	cocktail glass	
+object-0926	object	셰이커	cocktail shaker	
+object-0927	object	얼음통	ice bucket	
+object-0928	object	얼음 집게	ice tongs	
+object-0929	object	신호등	traffic light	
+object-0930	object	주차 요금기	parking meter	
+object-0931	object	지폐	banknote	돈;현금
+tech-0001	tech	휴대폰	mobile phone	핸드폰;스마트폰;폰
+tech-0002	tech	태블릿	tablet computer	태블릿 피씨;탭
+tech-0003	tech	컴퓨터	computer	피씨;개인용 컴퓨터
+tech-0004	tech	노트북	laptop	랩탑;노트북 컴퓨터
+tech-0005	tech	데스크톱	desktop computer	데스크탑
+tech-0006	tech	모니터	computer monitor	
+tech-0007	tech	키보드	keyboard	자판
+tech-0008	tech	마우스	computer mouse	
+tech-0009	tech	마우스패드	mouse pad	
+tech-0010	tech	웹캠	webcam	
+tech-0011	tech	프린터	printer	인쇄기
+tech-0012	tech	복합기	multifunction printer	
+tech-0013	tech	스캐너	scanner	
+tech-0014	tech	외장하드	external hard drive	외장 하드
+tech-0015	tech	유에스비 메모리	usb flash drive	유에스비;플래시 드라이브
+tech-0016	tech	메모리카드	memory card	에스디카드
+tech-0017	tech	공유기	wifi router	와이파이 공유기;라우터
+tech-0018	tech	모뎀	modem	
+tech-0019	tech	서버실	server room	서버 랙
+tech-0020	tech	멀티탭	power strip	전원 탭;콘센트 탭
+tech-0021	tech	콘센트	wall outlet	
+tech-0022	tech	플러그	electric plug	
+tech-0023	tech	충전기	charger	
+tech-0024	tech	보조배터리	power bank	
+tech-0025	tech	충전케이블	charging cable	
+tech-0026	tech	전선	electric wire	전깃줄
+tech-0027	tech	이어폰	earphones	
+tech-0028	tech	헤드폰	headphones	
+tech-0029	tech	무선이어폰	wireless earbuds	블루투스 이어폰
+tech-0030	tech	헤드셋	headset	
+tech-0031	tech	스피커	speaker	
+tech-0032	tech	블루투스 스피커	bluetooth speaker	
+tech-0033	tech	사운드바	soundbar	
+tech-0034	tech	마이크	microphone	
+tech-0035	tech	라디오	radio	
+tech-0036	tech	카세트	cassette player	카세트 플레이어
+tech-0037	tech	턴테이블	turntable	
+tech-0038	tech	음악 플레이어	music player	엠피쓰리
+tech-0039	tech	앰프	amplifier	
+tech-0040	tech	텔레비전	television	티브이;티비;텔레비젼
+tech-0041	tech	프로젝터	projector	빔프로젝터
+tech-0042	tech	리모컨	remote control	
+tech-0043	tech	셋톱박스	set top box	
+tech-0044	tech	카메라	camera	사진기
+tech-0045	tech	디지털 카메라	digital camera	디카
+tech-0046	tech	필름 카메라	film camera	
+tech-0047	tech	즉석카메라	instant camera	
+tech-0048	tech	액션캠	action camera	
+tech-0049	tech	캠코더	camcorder	비디오 카메라
+tech-0050	tech	카메라 렌즈	camera lens	
+tech-0051	tech	짐벌	gimbal	
+tech-0052	tech	드론	drone	
+tech-0053	tech	로봇청소기	robot vacuum	
+tech-0054	tech	청소기	vacuum cleaner	
+tech-0055	tech	무선청소기	cordless vacuum cleaner	
+tech-0056	tech	냉장고	refrigerator	
+tech-0057	tech	김치냉장고	kimchi refrigerator	
+tech-0058	tech	냉동고	freezer	
+tech-0059	tech	세탁기	washing machine	
+tech-0060	tech	건조기	clothes dryer	
+tech-0061	tech	의류관리기	clothing care machine	
+tech-0062	tech	식기세척기	dishwasher	
+tech-0063	tech	에어컨	air conditioner	
+tech-0064	tech	선풍기	electric fan	
+tech-0065	tech	서큘레이터	air circulator	
+tech-0066	tech	공기청정기	air purifier	
+tech-0067	tech	가습기	humidifier	
+tech-0068	tech	제습기	dehumidifier	
+tech-0069	tech	전기히터	electric heater	히터;전열기
+tech-0070	tech	온풍기	fan heater	
+tech-0071	tech	전기장판	electric blanket	전기 담요
+tech-0072	tech	전기밥솥	rice cooker	
+tech-0073	tech	전기포트	electric kettle	전기 주전자
+tech-0074	tech	커피머신	coffee machine	커피 메이커
+tech-0075	tech	전자레인지	microwave oven	
+tech-0076	tech	오븐	oven	
+tech-0077	tech	에어프라이어	air fryer	
+tech-0078	tech	토스터	toaster	
+tech-0079	tech	믹서기	blender	믹서
+tech-0080	tech	핸드블렌더	hand blender	
+tech-0081	tech	전기그릴	electric grill	
+tech-0082	tech	인덕션	induction cooktop	전기레인지
+tech-0083	tech	가스레인지	gas stove	가스 렌지
+tech-0084	tech	정수기	water purifier	
+tech-0085	tech	전기면도기	electric shaver	
+tech-0086	tech	헤어드라이어	hair dryer	드라이기;드라이어
+tech-0087	tech	고데기	hair straightener	
+tech-0088	tech	전동칫솔	electric toothbrush	
+tech-0089	tech	디지털시계	digital clock	
+tech-0090	tech	스마트워치	smartwatch	
+tech-0091	tech	스마트밴드	fitness band	
+tech-0092	tech	가상현실 헤드셋	vr headset	브이알 기기
+tech-0093	tech	게임기	game console	콘솔
+tech-0094	tech	휴대용 게임기	handheld game console	
+tech-0095	tech	게임패드	gamepad	조이패드
+tech-0096	tech	조이스틱	joystick	
+tech-0097	tech	전자사전	electronic dictionary	
+tech-0098	tech	전자책 단말기	e-reader	전자책
+tech-0099	tech	전자칠판	interactive whiteboard	
+tech-0100	tech	전자펜	digital pen	
+tech-0101	tech	그래픽 태블릿	graphics tablet	
+tech-0102	tech	내비게이션	gps navigation device	내비
+tech-0103	tech	블랙박스	dashcam	
+tech-0104	tech	무전기	walkie talkie	
+tech-0105	tech	유선전화기	landline telephone	전화기
+tech-0106	tech	팩스	fax machine	
+tech-0107	tech	복사기	photocopier	
+tech-0108	tech	인터폰	intercom	
+tech-0109	tech	씨씨티브이	security camera	감시카메라;보안카메라
+tech-0110	tech	스마트스피커	smart speaker	인공지능 스피커
+tech-0111	tech	태양광패널	solar panel	
+tech-0112	tech	배터리	battery	건전지
+tech-0113	tech	전구	light bulb	
+tech-0114	tech	키오스크	kiosk	무인 단말기
+tech-0115	tech	카드 단말기	card reader	
+tech-0116	tech	바코드 리더기	barcode scanner	
+tech-0117	tech	포스기	point of sale terminal	
+tech-0118	tech	현금인출기	atm machine	에이티엠
+tech-0119	tech	자동판매기	vending machine	자판기
+tech-0120	tech	전동드릴	power drill	
+tech-0121	tech	전기톱	electric saw	
+tech-0122	tech	그라인더	angle grinder	
+tech-0123	tech	용접기	welding machine	
+tech-0124	tech	인두	soldering iron	
+tech-0125	tech	멀티미터	multimeter	
+tech-0126	tech	회로기판	circuit board	기판
+tech-0127	tech	그래픽카드	graphics card	
+tech-0128	tech	메인보드	motherboard	
+tech-0129	tech	중앙처리장치	cpu chip	씨피유
+tech-0130	tech	컴퓨터 본체	computer tower	본체
+tech-0131	tech	삼차원 프린터	three dimensional printer	입체 프린터
+tech-0132	tech	로봇	robot	
+tech-0133	tech	인공위성	satellite	
+tech-0134	tech	안테나	antenna	
+tech-0135	tech	위성안테나	satellite dish	
+tech-0136	tech	전신주	utility pole	전봇대
+tech-0137	tech	변압기	transformer	
+tech-0138	tech	발전기	generator	
+tech-0139	tech	풍력발전기	wind turbine	
+tech-0140	tech	전기차충전기	ev charging station	
+tech-0141	tech	거치대	phone holder	
+tech-0142	tech	휴대폰 케이스	phone case	
+tech-0143	tech	안마기	massage device	
+tech-0144	tech	안마의자	massage chair	
+tech-0145	tech	러닝머신	treadmill	런닝머신
+tech-0146	tech	제빵기	bread maker	
+tech-0147	tech	와플기	waffle maker	
+tech-0148	tech	커피분쇄기	coffee grinder	
+tech-0149	tech	착즙기	juicer	
+tech-0150	tech	빙수기	shaved ice machine	
+tech-0151	tech	팝콘기	popcorn machine	
+tech-0152	tech	튀김기	deep fryer	
+tech-0153	tech	식기건조기	dish dryer	
+tech-0154	tech	전기모기채	electric bug zapper	
+tech-0155	tech	보일러	boiler	
+tech-0156	tech	온수기	water heater	
+tech-0157	tech	환풍기	ventilation fan	
+tech-0158	tech	레인지후드	range hood	
+tech-0159	tech	스팀다리미	steam iron	
+tech-0160	tech	스마트 텔레비전	smart tv	
+clothing-0001	clothing	티셔츠	t-shirt	티;반팔티
+clothing-0002	clothing	긴팔티	long sleeve t-shirt	
+clothing-0003	clothing	셔츠	shirt	
+clothing-0004	clothing	와이셔츠	dress shirt	
+clothing-0005	clothing	블라우스	blouse	
+clothing-0006	clothing	니트	knit sweater	
+clothing-0007	clothing	스웨터	sweater	
+clothing-0008	clothing	카디건	cardigan	
+clothing-0009	clothing	후드티	hoodie	후드티셔츠
+clothing-0010	clothing	맨투맨	sweatshirt	
+clothing-0011	clothing	조끼	vest	
+clothing-0012	clothing	탱크톱	tank top	
+clothing-0013	clothing	민소매	sleeveless top	나시
+clothing-0014	clothing	폴로셔츠	polo shirt	
+clothing-0015	clothing	터틀넥	turtleneck	
+clothing-0016	clothing	집업	zip up jacket	
+clothing-0017	clothing	플리스	fleece jacket	
+clothing-0018	clothing	패딩	padded jacket	
+clothing-0019	clothing	롱패딩	long puffer coat	
+clothing-0020	clothing	패딩조끼	puffer vest	
+clothing-0021	clothing	점퍼	jumper jacket	
+clothing-0022	clothing	바람막이	windbreaker	
+clothing-0023	clothing	재킷	jacket	자켓
+clothing-0024	clothing	블레이저	blazer	
+clothing-0025	clothing	정장	suit	
+clothing-0026	clothing	양복	business suit	
+clothing-0027	clothing	코트	coat	
+clothing-0028	clothing	트렌치코트	trench coat	
+clothing-0029	clothing	외투	overcoat	
+clothing-0030	clothing	가죽재킷	leather jacket	가죽 자켓
+clothing-0031	clothing	청재킷	denim jacket	청자켓
+clothing-0032	clothing	우비	raincoat	비옷
+clothing-0033	clothing	판초	poncho	
+clothing-0034	clothing	망토	cloak	
+clothing-0035	clothing	숄	shawl	
+clothing-0036	clothing	청바지	jeans	데님 바지
+clothing-0037	clothing	바지	pants	
+clothing-0038	clothing	반바지	shorts	
+clothing-0039	clothing	치마	skirt	스커트
+clothing-0040	clothing	미니스커트	miniskirt	
+clothing-0041	clothing	롱스커트	long skirt	
+clothing-0042	clothing	주름치마	pleated skirt	
+clothing-0043	clothing	레깅스	leggings	
+clothing-0044	clothing	슬랙스	slacks	
+clothing-0045	clothing	면바지	chinos	
+clothing-0046	clothing	트레이닝바지	sweatpants	
+clothing-0047	clothing	조거팬츠	jogger pants	
+clothing-0048	clothing	카고바지	cargo pants	
+clothing-0049	clothing	멜빵바지	overalls	
+clothing-0050	clothing	칠부바지	cropped pants	
+clothing-0051	clothing	점프수트	jumpsuit	
+clothing-0052	clothing	원피스	dress	
+clothing-0053	clothing	드레스	gown	
+clothing-0054	clothing	웨딩드레스	wedding dress	
+clothing-0055	clothing	이브닝드레스	evening dress	
+clothing-0056	clothing	한복	hanbok	
+clothing-0057	clothing	저고리	jeogori	
+clothing-0058	clothing	두루마기	durumagi coat	
+clothing-0059	clothing	도포	dopo robe	
+clothing-0060	clothing	버선	beoseon socks	
+clothing-0061	clothing	고무신	rubber shoes	
+clothing-0062	clothing	꽃신	flower shoes	
+clothing-0063	clothing	짚신	straw sandals	
+clothing-0064	clothing	기모노	kimono	
+clothing-0065	clothing	유카타	yukata	
+clothing-0066	clothing	치파오	qipao	
+clothing-0067	clothing	아오자이	ao dai	
+clothing-0068	clothing	사리	sari	
+clothing-0069	clothing	하와이안 셔츠	hawaiian shirt	
+clothing-0070	clothing	작업복	work clothes	
+clothing-0071	clothing	안전조끼	safety vest	
+clothing-0072	clothing	안전화	safety boots	작업화
+clothing-0073	clothing	작업장갑	work gloves	
+clothing-0074	clothing	방진복	cleanroom suit	
+clothing-0075	clothing	가운	white coat	의사 가운
+clothing-0076	clothing	수술복	scrubs	
+clothing-0077	clothing	교복	school uniform	
+clothing-0078	clothing	체육복	gym clothes	
+clothing-0079	clothing	유니폼	uniform	
+clothing-0080	clothing	운동복	sportswear	
+clothing-0081	clothing	트레이닝복	tracksuit	
+clothing-0082	clothing	요가복	yoga clothes	
+clothing-0083	clothing	수영복	swimsuit	
+clothing-0084	clothing	래시가드	rash guard	
+clothing-0085	clothing	수영모	swim cap	
+clothing-0086	clothing	수경	swimming goggles	
+clothing-0087	clothing	잠수복	wetsuit	
+clothing-0088	clothing	스키복	ski suit	
+clothing-0089	clothing	등산복	hiking clothes	
+clothing-0090	clothing	소방복	firefighter suit	
+clothing-0091	clothing	조리복	chef uniform	
+clothing-0092	clothing	잠옷	pajamas	
+clothing-0093	clothing	파자마	pajama set	
+clothing-0094	clothing	목욕가운	bathrobe	
+clothing-0095	clothing	양말	socks	
+clothing-0096	clothing	덧신	ankle socks	
+clothing-0097	clothing	스타킹	stockings	
+clothing-0098	clothing	타이츠	tights	
+clothing-0099	clothing	내복	thermal underwear	
+clothing-0100	clothing	러닝셔츠	undershirt	
+clothing-0101	clothing	장갑	gloves	
+clothing-0102	clothing	신발	shoes	
+clothing-0103	clothing	운동화	sneakers	스니커즈
+clothing-0104	clothing	구두	dress shoes	
+clothing-0105	clothing	로퍼	loafers	
+clothing-0106	clothing	하이힐	high heels	
+clothing-0107	clothing	샌들	sandals	
+clothing-0108	clothing	슬리퍼	slippers	
+clothing-0109	clothing	부츠	boots	
+clothing-0110	clothing	장화	rain boots	
+clothing-0111	clothing	워커	combat boots	
+clothing-0112	clothing	앵클부츠	ankle boots	
+clothing-0113	clothing	롱부츠	knee high boots	
+clothing-0114	clothing	플랫슈즈	flat shoes	
+clothing-0115	clothing	쪼리	flip flops	
+clothing-0116	clothing	등산화	hiking boots	
+clothing-0117	clothing	축구화	soccer cleats	
+clothing-0118	clothing	농구화	basketball shoes	
+clothing-0119	clothing	스케이트화	ice skates	
+clothing-0120	clothing	스키부츠	ski boots	
+clothing-0121	clothing	아쿠아슈즈	water shoes	
+clothing-0122	clothing	실내화	indoor slippers	
+clothing-0123	clothing	방한화	winter boots	
+clothing-0124	clothing	통굽 신발	platform shoes	
+clothing-0125	clothing	신발끈	shoelace	
+clothing-0126	clothing	모자	hat	
+clothing-0127	clothing	야구모자	baseball cap	
+clothing-0128	clothing	비니	beanie	
+clothing-0129	clothing	베레모	beret	
+clothing-0130	clothing	중절모	fedora	
+clothing-0131	clothing	밀짚모자	straw hat	
+clothing-0132	clothing	벙거지	bucket hat	
+clothing-0133	clothing	털모자	fur hat	
+clothing-0134	clothing	챙모자	wide brim hat	
+clothing-0135	clothing	헬멧	helmet	
+clothing-0136	clothing	두건	headscarf	
+clothing-0137	clothing	스카프	scarf	
+clothing-0138	clothing	집게핀	claw clip	
+clothing-0139	clothing	면사포	wedding veil	
+clothing-0140	clothing	왕관	crown	
+clothing-0141	clothing	티아라	tiara	
+clothing-0142	clothing	삿갓	bamboo hat	
+clothing-0143	clothing	갓	gat hat	
+clothing-0144	clothing	족두리	jokduri	
+clothing-0145	clothing	마스크	face mask	
+clothing-0146	clothing	귀마개	earmuffs	
+clothing-0147	clothing	벙어리장갑	mittens	
+clothing-0148	clothing	가죽장갑	leather gloves	
+clothing-0149	clothing	목도리	muffler	머플러
+clothing-0150	clothing	넥워머	neck warmer	
+clothing-0151	clothing	손수건	handkerchief	
+clothing-0152	clothing	선글라스	sunglasses	
+clothing-0153	clothing	안경	glasses	
+clothing-0154	clothing	돋보기안경	reading glasses	
+clothing-0155	clothing	콘택트렌즈	contact lenses	
+clothing-0156	clothing	고글	goggles	
+clothing-0157	clothing	반지	ring	
+clothing-0158	clothing	목걸이	necklace	
+clothing-0159	clothing	귀걸이	earrings	
+clothing-0160	clothing	팔찌	bracelet	
+clothing-0161	clothing	발찌	anklet	
+clothing-0162	clothing	브로치	brooch	
+clothing-0163	clothing	시계줄	watch strap	
+clothing-0164	clothing	손목시계	wristwatch	
+clothing-0165	clothing	펜던트	pendant	
+clothing-0166	clothing	비녀	binyeo hairpin	
+clothing-0167	clothing	넥타이	necktie	
+clothing-0168	clothing	나비넥타이	bow tie	
+clothing-0169	clothing	커프스단추	cufflinks	
+clothing-0170	clothing	벨트	belt	허리띠
+clothing-0171	clothing	멜빵	suspenders	
+clothing-0172	clothing	토시	arm sleeves	
+clothing-0173	clothing	레그워머	leg warmers	
+clothing-0174	clothing	방한복	winter clothes	
+clothing-0175	clothing	스웨트셔츠	crewneck pullover	
+clothing-0176	clothing	가죽바지	leather pants	
+clothing-0177	clothing	트위드재킷	tweed jacket	
+clothing-0178	clothing	오버롤	dungarees	
+clothing-0179	clothing	스키니진	skinny jeans	
+clothing-0180	clothing	와이드팬츠	wide leg pants	
+clothing-0181	clothing	플레어스커트	flared skirt	
+clothing-0182	clothing	랩스커트	wrap skirt	
+clothing-0183	clothing	캐미솔	camisole	
+clothing-0184	clothing	보레로	bolero	
+clothing-0185	clothing	파카	parka	
+clothing-0186	clothing	케이프	cape	
+clothing-0187	clothing	기모 바지	fleece lined pants	
+clothing-0188	clothing	단화	flat sneakers	
+clothing-0189	clothing	웨지힐	wedge heels	
+clothing-0190	clothing	뮬	mules	
+clothing-0191	clothing	옥스퍼드화	oxford shoes	
+clothing-0192	clothing	발레화	ballet shoes	
+clothing-0193	clothing	토슈즈	pointe shoes	
+clothing-0194	clothing	탭댄스화	tap shoes	
+clothing-0195	clothing	골프화	golf shoes	
+clothing-0196	clothing	골프장갑	golf glove	
+clothing-0197	clothing	야구장갑	baseball glove	
+clothing-0198	clothing	권투장갑	boxing gloves	
+clothing-0199	clothing	스키장갑	ski gloves	
+clothing-0200	clothing	발토시	foot cover	
+clothing-0201	clothing	보호대	knee brace	
+clothing-0202	clothing	발목 보호대	ankle support	
+clothing-0203	clothing	무릎 보호대	knee pad	
+vehicle-0001	vehicle	자동차	car	승용차;자가용
+vehicle-0002	vehicle	세단	sedan	
+vehicle-0003	vehicle	해치백	hatchback	
+vehicle-0004	vehicle	에스유브이	suv	
+vehicle-0005	vehicle	승합차	passenger van	
+vehicle-0006	vehicle	미니밴	minivan	
+vehicle-0007	vehicle	스포츠카	sports car	
+vehicle-0008	vehicle	오픈카	convertible	
+vehicle-0009	vehicle	경차	compact car	
+vehicle-0010	vehicle	전기차	electric car	
+vehicle-0011	vehicle	택시	taxi	
+vehicle-0012	vehicle	버스	bus	
+vehicle-0013	vehicle	시내버스	city bus	
+vehicle-0014	vehicle	마을버스	minibus	
+vehicle-0015	vehicle	관광버스	tour bus	
+vehicle-0016	vehicle	이층버스	double decker bus	
+vehicle-0017	vehicle	통학버스	school bus	스쿨버스
+vehicle-0018	vehicle	고속버스	coach bus	
+vehicle-0019	vehicle	전기버스	electric bus	
+vehicle-0020	vehicle	트럭	truck	
+vehicle-0021	vehicle	화물차	cargo truck	
+vehicle-0022	vehicle	덤프트럭	dump truck	
+vehicle-0023	vehicle	탱크로리	tanker truck	
+vehicle-0024	vehicle	레미콘	cement mixer truck	
+vehicle-0025	vehicle	견인차	tow truck	
+vehicle-0026	vehicle	지게차	forklift	
+vehicle-0027	vehicle	굴착기	excavator	포크레인
+vehicle-0028	vehicle	불도저	bulldozer	
+vehicle-0029	vehicle	크레인	crane	
+vehicle-0030	vehicle	도로롤러	road roller	
+vehicle-0031	vehicle	청소차	garbage truck	쓰레기차
+vehicle-0032	vehicle	살수차	water truck	
+vehicle-0033	vehicle	제설차	snow plow	
+vehicle-0034	vehicle	구급차	ambulance	앰뷸런스
+vehicle-0035	vehicle	소방차	fire truck	
+vehicle-0036	vehicle	경찰차	police car	순찰차
+vehicle-0037	vehicle	사다리차	ladder truck	
+vehicle-0038	vehicle	택배차	delivery truck	
+vehicle-0039	vehicle	냉동차	refrigerated truck	
+vehicle-0040	vehicle	탑차	box truck	
+vehicle-0041	vehicle	트레일러	semi trailer	
+vehicle-0042	vehicle	캠핑카	camper van	
+vehicle-0043	vehicle	카라반	caravan	
+vehicle-0044	vehicle	리무진	limousine	
+vehicle-0045	vehicle	기차	train	열차
+vehicle-0046	vehicle	지하철	subway train	
+vehicle-0047	vehicle	전철	metro train	
+vehicle-0048	vehicle	고속열차	high speed train	
+vehicle-0049	vehicle	증기기관차	steam locomotive	
+vehicle-0050	vehicle	기관차	locomotive	
+vehicle-0051	vehicle	화물열차	freight train	
+vehicle-0052	vehicle	노면전차	tram	트램
+vehicle-0053	vehicle	모노레일	monorail	
+vehicle-0054	vehicle	케이블카	cable car	
+vehicle-0055	vehicle	곤돌라	gondola lift	
+vehicle-0056	vehicle	스키리프트	ski lift	
+vehicle-0057	vehicle	경전철	light rail	
+vehicle-0058	vehicle	자전거	bicycle	사이클
+vehicle-0059	vehicle	전기자전거	electric bicycle	
+vehicle-0060	vehicle	산악자전거	mountain bike	
+vehicle-0061	vehicle	오토바이	motorcycle	
+vehicle-0062	vehicle	스쿠터	scooter	
+vehicle-0063	vehicle	킥보드	kick scooter	
+vehicle-0064	vehicle	전동킥보드	electric scooter	
+vehicle-0065	vehicle	인라인스케이트	inline skates	
+vehicle-0066	vehicle	롤러스케이트	roller skates	
+vehicle-0067	vehicle	스케이트보드	skateboard	
+vehicle-0068	vehicle	전동휠	electric unicycle	
+vehicle-0069	vehicle	삼륜차	three wheeler	
+vehicle-0070	vehicle	인력거	rickshaw	
+vehicle-0071	vehicle	세발자전거	tricycle	
+vehicle-0072	vehicle	전동휠체어	electric wheelchair	
+vehicle-0073	vehicle	골프카트	golf cart	
+vehicle-0074	vehicle	마차	horse carriage	
+vehicle-0075	vehicle	개썰매	dog sled	
+vehicle-0076	vehicle	눈썰매	snow sled	
+vehicle-0077	vehicle	스노모빌	snowmobile	
+vehicle-0078	vehicle	사륜오토바이	quad bike	
+vehicle-0079	vehicle	경운기	cultivator	
+vehicle-0080	vehicle	트랙터	tractor	
+vehicle-0081	vehicle	콤바인	combine harvester	
+vehicle-0082	vehicle	이앙기	rice transplanter	
+vehicle-0083	vehicle	보트	motorboat	
+vehicle-0084	vehicle	요트	yacht	
+vehicle-0085	vehicle	범선	sailing ship	
+vehicle-0086	vehicle	돛단배	sailboat	
+vehicle-0087	vehicle	카누	canoe	
+vehicle-0088	vehicle	카약	kayak	
+vehicle-0089	vehicle	나룻배	ferry boat	
+vehicle-0090	vehicle	유람선	cruise boat	
+vehicle-0091	vehicle	여객선	passenger ship	
+vehicle-0092	vehicle	크루즈선	cruise ship	
+vehicle-0093	vehicle	페리	ferry	
+vehicle-0094	vehicle	화물선	cargo ship	
+vehicle-0095	vehicle	컨테이너선	container ship	
+vehicle-0096	vehicle	유조선	oil tanker	
+vehicle-0097	vehicle	어선	fishing boat	고기잡이배
+vehicle-0098	vehicle	예인선	tugboat	
+vehicle-0099	vehicle	쾌속정	speedboat	
+vehicle-0100	vehicle	제트스키	jet ski	
+vehicle-0101	vehicle	고무보트	inflatable boat	
+vehicle-0102	vehicle	뗏목	raft	
+vehicle-0103	vehicle	난파선	shipwreck	
+vehicle-0104	vehicle	구명보트	lifeboat	
+vehicle-0105	vehicle	오리배	swan pedal boat	
+vehicle-0106	vehicle	비행기	airplane	
+vehicle-0107	vehicle	여객기	passenger plane	
+vehicle-0108	vehicle	헬리콥터	helicopter	
+vehicle-0109	vehicle	비행선	airship	
+vehicle-0110	vehicle	패러글라이더	paraglider	
+vehicle-0111	vehicle	행글라이더	hang glider	
+vehicle-0112	vehicle	경비행기	light aircraft	
+vehicle-0113	vehicle	제트기	jet plane	
+vehicle-0114	vehicle	화물기	cargo plane	
+vehicle-0115	vehicle	글라이더	glider	
+vehicle-0116	vehicle	우주선	spaceship	
+vehicle-0117	vehicle	로켓	rocket	
+vehicle-0118	vehicle	우주왕복선	space shuttle	
+vehicle-0119	vehicle	컨테이너 트럭	container truck	
+vehicle-0120	vehicle	이삿짐차	moving truck	
+vehicle-0121	vehicle	푸드트럭	food truck	
+vehicle-0122	vehicle	아이스크림 트럭	ice cream truck	
+vehicle-0123	vehicle	수상택시	water taxi	
+vehicle-0124	vehicle	바나나보트	banana boat	
+vehicle-0125	vehicle	유아용 자전거	kids bicycle	
+vehicle-0126	vehicle	보조바퀴 자전거	training wheel bike	
+vehicle-0127	vehicle	짐자전거	cargo bike	
+vehicle-0128	vehicle	접이식 자전거	folding bike	
+vehicle-0129	vehicle	로드바이크	road bike	
+vehicle-0130	vehicle	사이드카	sidecar	
+vehicle-0131	vehicle	고카트	go kart	
+vehicle-0132	vehicle	경주차	race car	
+vehicle-0133	vehicle	레이싱카	formula car	
+vehicle-0134	vehicle	구형 자동차	vintage car	
+vehicle-0135	vehicle	자동차 바퀴	car wheel	
+vehicle-0136	vehicle	타이어	tire	
+vehicle-0137	vehicle	자동차 핸들	steering wheel	
+place-0001	place	채소가게	vegetable shop	
+place-0002	place	반찬가게	side dish shop	
+place-0003	place	건물	building	빌딩
+place-0004	place	고층 건물	skyscraper	고층 빌딩;초고층
+place-0005	place	아파트	apartment building	아파트 단지
+place-0006	place	주택	house	집;단독주택
+place-0007	place	빌라	villa house	연립주택
+place-0008	place	한옥	hanok traditional house	전통 가옥
+place-0009	place	초가집	thatched house	
+place-0010	place	오두막	cabin	
+place-0011	place	통나무집	log cabin	
+place-0012	place	펜션	pension house	
+place-0013	place	옥상	rooftop	지붕 위
+place-0014	place	지붕	roof	
+place-0015	place	베란다	balcony	발코니
+place-0016	place	마당	yard	
+place-0017	place	현관	entrance hall	
+place-0018	place	담장	fence wall	
+place-0019	place	골목	alley	골목길
+place-0020	place	거리	street	길거리
+place-0021	place	도로	road	
+place-0022	place	고속도로	highway	
+place-0023	place	횡단보도	crosswalk	
+place-0024	place	사거리	intersection	교차로
+place-0025	place	광장	plaza	
+place-0026	place	보도	sidewalk	인도
+place-0027	place	육교	pedestrian overpass	
+place-0028	place	지하도	underpass	지하보도
+place-0029	place	터널	tunnel	
+place-0030	place	다리	bridge	
+place-0031	place	탑	tower	
+place-0032	place	성	castle	
+place-0033	place	성벽	fortress wall	
+place-0034	place	궁궐	palace	궁
+place-0035	place	사원	temple complex	
+place-0036	place	교회	church	
+place-0037	place	절	buddhist temple	사찰
+place-0038	place	성당	cathedral	
+place-0039	place	예배당	chapel	
+place-0040	place	종탑	bell tower	
+place-0041	place	공장	factory	
+place-0042	place	발전소	power plant	
+place-0043	place	창고	warehouse	
+place-0044	place	공사장	construction site	공사 현장
+place-0045	place	항만	harbor	항구
+place-0046	place	부두	pier	
+place-0047	place	등대	lighthouse	
+place-0048	place	선착장	dock	
+place-0049	place	조선소	shipyard	
+place-0050	place	공항	airport	
+place-0051	place	활주로	runway	
+place-0052	place	기차역	train station	역
+place-0053	place	지하철역	subway station	전철역
+place-0054	place	지하철 승강장	subway platform	승강장
+place-0055	place	버스 정류장	bus stop	정류장
+place-0056	place	버스 터미널	bus terminal	터미널
+place-0057	place	주차장	parking lot	
+place-0058	place	지하 주차장	underground parking garage	
+place-0059	place	주유소	gas station	
+place-0060	place	휴게소	rest area	
+place-0061	place	톨게이트	toll gate	요금소
+place-0062	place	철길	railway track	철로
+place-0063	place	건널목	railroad crossing	
+place-0064	place	항공기 내부	airplane cabin	기내
+place-0065	place	기차 안	train interior	
+place-0066	place	버스 안	bus interior	
+place-0067	place	택시 승강장	taxi stand	
+place-0068	place	자전거 도로	bicycle lane	
+place-0069	place	경기장	stadium	
+place-0070	place	운동장	sports field	
+place-0071	place	체육관	gymnasium	
+place-0072	place	수영장	swimming pool	
+place-0073	place	실내 수영장	indoor pool	
+place-0074	place	골프장	golf course	
+place-0075	place	스키장	ski resort	
+place-0076	place	야구장	baseball stadium	
+place-0077	place	축구장	soccer field	
+place-0078	place	농구장	basketball court	
+place-0079	place	테니스장	tennis court	
+place-0080	place	볼링장	bowling alley	
+place-0081	place	당구장	billiard hall	
+place-0082	place	스케이트장	skating rink	
+place-0083	place	헬스장	gym	피트니스센터
+place-0084	place	요가원	yoga studio	
+place-0085	place	사격장	shooting range	
+place-0086	place	승마장	riding stable	
+place-0087	place	경마장	racecourse	
+place-0088	place	공원	park	
+place-0089	place	놀이공원	amusement park	테마파크
+place-0090	place	워터파크	water park	
+place-0091	place	박물관	museum	
+place-0092	place	미술관	art museum	
+place-0093	place	갤러리	gallery	화랑
+place-0094	place	전시장	exhibition hall	
+place-0095	place	영화관	movie theater	
+place-0096	place	공연장	concert hall	
+place-0097	place	극장	stage theater	
+place-0098	place	오페라 하우스	opera house	
+place-0099	place	노래방	karaoke room	
+place-0100	place	오락실	arcade	게임장
+place-0101	place	피시방	internet cafe	
+place-0102	place	만화방	comic book cafe	만화카페
+place-0103	place	보드게임 카페	board game cafe	
+place-0104	place	방탈출 카페	escape room	
+place-0105	place	찜질방	sauna spa	
+place-0106	place	목욕탕	public bathhouse	대중탕
+place-0107	place	사우나	sauna	
+place-0108	place	마사지숍	massage shop	
+place-0109	place	미용실	hair salon	
+place-0110	place	이발소	barber shop	
+place-0111	place	네일숍	nail salon	
+place-0112	place	한식당	korean restaurant	
+place-0113	place	중식당	chinese restaurant	중국집
+place-0114	place	일식당	japanese restaurant	
+place-0115	place	양식당	western restaurant	
+place-0116	place	분식집	snack bar	
+place-0117	place	고깃집	barbecue restaurant	
+place-0118	place	횟집	raw fish restaurant	
+place-0119	place	치킨집	fried chicken restaurant	
+place-0120	place	피자집	pizzeria	
+place-0121	place	햄버거 가게	burger shop	
+place-0122	place	국밥집	soup restaurant	
+place-0123	place	술집	bar	주점
+place-0124	place	호프집	beer pub	
+place-0125	place	이자카야	izakaya	
+place-0126	place	와인바	wine bar	
+place-0127	place	클럽	night club	
+place-0128	place	제과점	bakery	
+place-0129	place	떡집	rice cake shop	
+place-0130	place	편의점	convenience store	
+place-0131	place	슈퍼마켓	supermarket	
+place-0132	place	대형마트	hypermarket	마트
+place-0133	place	전통시장	traditional market	재래시장
+place-0134	place	수산시장	fish market	
+place-0135	place	벼룩시장	flea market	
+place-0136	place	야시장	night market	
+place-0137	place	백화점	department store	
+place-0138	place	쇼핑몰	shopping mall	
+place-0139	place	아울렛	outlet mall	
+place-0140	place	상점가	shopping street	
+place-0141	place	옷가게	clothing store	
+place-0142	place	신발가게	shoe store	
+place-0143	place	가방가게	bag store	
+place-0144	place	안경점	optical shop	
+place-0145	place	서점	bookstore	
+place-0146	place	문구점	stationery store	
+place-0147	place	완구점	toy store	장난감 가게
+place-0148	place	화장품 가게	cosmetics store	
+place-0149	place	약국	pharmacy	
+place-0150	place	전자제품 매장	electronics store	
+place-0151	place	가구점	furniture store	
+place-0152	place	철물점	hardware store	
+place-0153	place	세탁소	laundry shop	
+place-0154	place	빨래방	laundromat	
+place-0155	place	자동차 정비소	car repair shop	정비소
+place-0156	place	세차장	car wash	
+place-0157	place	자동차 전시장	car showroom	
+place-0158	place	중고차 매매장	used car lot	
+place-0159	place	자전거 가게	bicycle shop	
+place-0160	place	꽃시장	flower market	
+place-0161	place	골동품점	antique shop	
+place-0162	place	사진관	photo studio	
+place-0163	place	인쇄소	print shop	
+place-0164	place	복사점	copy shop	
+place-0165	place	우체국	post office	
+place-0166	place	은행	bank	
+place-0167	place	증권사	securities office	
+place-0168	place	보험사 사무실	insurance office	
+place-0169	place	부동산 중개소	real estate agency	부동산
+place-0170	place	여행사	travel agency	
+place-0171	place	학원	private academy	
+place-0172	place	학교	school	
+place-0173	place	초등학교	elementary school	
+place-0174	place	중학교	middle school	
+place-0175	place	고등학교	high school	
+place-0176	place	대학교	university	대학
+place-0177	place	캠퍼스	campus	
+place-0178	place	어린이집	daycare center	
+place-0179	place	유치원	kindergarten	
+place-0180	place	도서관	library	
+place-0181	place	열람실	reading room	
+place-0182	place	독서실	study room cafe	
+place-0183	place	교실	classroom	
+place-0184	place	복도	corridor	
+place-0185	place	급식실	school cafeteria	
+place-0186	place	구내식당	staff cafeteria	
+place-0187	place	운동장 스탠드	bleachers	
+place-0188	place	강의실	lecture room	
+place-0189	place	강당	auditorium	
+place-0190	place	대강당	large hall	
+place-0191	place	실험실	laboratory	
+place-0192	place	컴퓨터실	computer room	
+place-0193	place	음악실	music room	
+place-0194	place	미술실	art room	
+place-0195	place	과학관	science museum	
+place-0196	place	천문대	observatory	
+place-0197	place	연구소	research institute	
+place-0198	place	병원	hospital	
+place-0199	place	동네 의원	clinic	의원
+place-0200	place	치과	dental clinic	
+place-0201	place	한의원	oriental medicine clinic	
+place-0202	place	동물병원	animal hospital	
+place-0203	place	응급실	emergency room	
+place-0204	place	병실	hospital room	
+place-0205	place	수술실	operating room	
+place-0206	place	대기실	waiting room	
+place-0207	place	검진센터	health checkup center	
+place-0208	place	보건소	public health center	
+place-0209	place	요양원	nursing home	
+place-0210	place	약국 매대	pharmacy shelf	
+place-0211	place	관공서	government office	
+place-0212	place	시청	city hall	
+place-0213	place	구청	district office	
+place-0214	place	주민센터	community center	
+place-0215	place	도서벽지 분교	small village school	
+place-0216	place	법원	courthouse	
+place-0217	place	경찰서	police station	
+place-0218	place	소방서	fire station	
+place-0219	place	파출소	police box	
+place-0220	place	국회의사당	parliament building	
+place-0221	place	사무실	office	
+place-0222	place	사무실 복도	office hallway	
+place-0223	place	회의실	meeting room	
+place-0224	place	대회의실	large conference room	
+place-0225	place	소회의실	small meeting room	
+place-0226	place	휴게실	lounge	
+place-0227	place	탕비실	office pantry	
+place-0228	place	로비	lobby	
+place-0229	place	공유 오피스	coworking space	
+place-0230	place	창업 공간	startup space	
+place-0231	place	스튜디오	studio	
+place-0232	place	방송국	broadcasting station	
+place-0233	place	녹음실	recording studio	
+place-0234	place	객석	audience seats	
+place-0235	place	무대 뒤	backstage	
+place-0236	place	분장실	dressing room	
+place-0237	place	야외무대	outdoor stage	
+place-0238	place	광장 무대	plaza stage	
+place-0239	place	가설 부스	temporary booth	
+place-0240	place	행사장	event venue	
+place-0241	place	컨벤션센터	convention center	
+place-0242	place	전시 부스	exhibition booth	
+place-0243	place	연회장	banquet hall	
+place-0244	place	예식장	wedding hall	웨딩홀
+place-0245	place	장례식장	funeral hall	
+place-0246	place	호텔	hotel	
+place-0247	place	호텔 로비	hotel lobby	
+place-0248	place	호텔 객실	hotel room	
+place-0249	place	리조트	resort	
+place-0250	place	모텔	motel	
+place-0251	place	게스트하우스	guest house	
+place-0252	place	민박	bed and breakfast	
+place-0253	place	캠핑장	campground	
+place-0254	place	야영지	campsite	
+place-0255	place	글램핑장	glamping site	
+place-0256	place	방	room	
+place-0257	place	침실	bedroom	
+place-0258	place	아이 방	kids room	
+place-0259	place	서재	study	
+place-0260	place	거실	living room	
+place-0261	place	부엌	kitchen	
+place-0262	place	주방	commercial kitchen	
+place-0263	place	식당칸	dining room	
+place-0264	place	다이닝룸	formal dining room	
+place-0265	place	욕실	bathroom	
+place-0266	place	화장실	restroom	
+place-0267	place	샤워실	shower room	
+place-0268	place	세탁실	laundry room	
+place-0269	place	옷방	dressing closet	
+place-0270	place	다락방	attic	
+place-0271	place	지하실	basement	
+place-0272	place	창고방	storage room	
+place-0273	place	보일러실	boiler room	
+place-0274	place	계단참	stair landing	
+place-0275	place	엘리베이터	elevator	
+place-0276	place	에스컬레이터	escalator	
+place-0277	place	복도 창가	hallway window	
+place-0278	place	창가	window side	
+place-0279	place	출입문	doorway	
+place-0280	place	회전문	revolving door	
+place-0281	place	지하상가	underground shopping arcade	
+place-0282	place	아케이드	shopping arcade	
+place-0283	place	상가 건물	commercial building	
+place-0284	place	주상복합	mixed use tower	
+place-0285	place	오피스텔	officetel	
+place-0286	place	기숙사	dormitory	
+place-0287	place	고시원	small room dwelling	
+place-0288	place	쪽방	tiny room	
+place-0289	place	임시 주택	temporary housing	
+place-0290	place	컨테이너 건물	container building	
+place-0291	place	농장	farm	
+place-0292	place	농가	farmhouse	
+place-0293	place	양어장	fish farm	
+place-0294	place	염전	salt farm	
+place-0295	place	시골 마을	rural village	
+place-0296	place	마을 어귀	village entrance	
+place-0297	place	도시 풍경	cityscape	
+place-0298	place	도시 전경	city view	
+place-0299	place	스카이라인	city skyline	
+place-0300	place	전망대	observation deck	
+place-0301	place	구름다리	sky bridge	
+place-0302	place	한강 다리	river bridge	
+place-0303	place	부두 길	waterfront promenade	
+place-0304	place	산책로	walking trail	
+place-0305	place	둘레길	trail path	
+place-0306	place	분수대	fountain	
+place-0307	place	호수 공원	lake park	
+place-0308	place	수변공원	waterside park	
+place-0309	place	조각 공원	sculpture park	
+place-0310	place	기념탑	monument	
+place-0311	place	기념관	memorial hall	
+place-0312	place	유적지	historic site	
+place-0313	place	고택	old traditional house	
+place-0314	place	서원	confucian academy	
+place-0315	place	향교	local confucian school	
+place-0316	place	한옥마을	hanok village	
+place-0317	place	전통 찻집	traditional tea house	
+place-0318	place	민속촌	folk village	
+place-0319	place	성문	castle gate	
+place-0320	place	일주문	temple entrance gate	
+place-0321	place	대웅전	main buddhist hall	
+place-0322	place	불상	buddha statue	
+place-0323	place	사당	shrine	
+place-0324	place	기도원	prayer house	
+place-0325	place	수도원	monastery	
+place-0326	place	모스크	mosque	
+place-0327	place	회당	synagogue	
+place-0328	place	공회당	public hall	
+place-0329	place	마을회관	village hall	
+place-0330	place	경로당	senior center	
+place-0331	place	복지관	welfare center	
+place-0332	place	문화센터	culture center	
+place-0333	place	청소년 센터	youth center	
+place-0334	place	체육센터	sports center	
+place-0335	place	수영 강습실	swimming lesson pool	
+place-0336	place	탈의실	changing room	
+place-0337	place	락커룸	locker room	
+place-0338	place	식료품 저장실	pantry	
+place-0339	place	지하철 객차	subway car	
+place-0340	place	지하철 개찰구	subway gate	
+place-0341	place	환승 통로	transfer passage	
+place-0342	place	대합실	waiting hall	
+place-0343	place	매표소	ticket office	
+place-0344	place	검색대	security check	
+place-0345	place	탑승구	boarding gate	
+place-0346	place	수하물 수취대	baggage claim	
+place-0347	place	면세점	duty free shop	
+place-0348	place	비행기 날개	airplane wing	
+place-0349	place	헬기장	helipad	
+place-0350	place	정비 창고	maintenance hangar	
+place-0351	place	컨테이너 터미널	container terminal	
+place-0352	place	물류센터	logistics center	
+place-0353	place	택배 분류장	parcel sorting center	
+place-0354	place	하역장	loading dock	
+place-0355	place	철강 공장	steel mill	
+place-0356	place	제철소	ironworks	
+place-0357	place	정수장	water treatment plant	
+place-0358	place	변전소	substation	
+place-0359	place	송전탑	power pylon	
+place-0360	place	풍력 발전기	wind turbine	
+place-0361	place	태양광 발전소	solar power plant	
+place-0362	place	댐	dam	
+place-0363	place	수문	floodgate	
+place-0364	place	제방	embankment	
+place-0365	place	방파제	breakwater	
+place-0366	place	어시장	fishing market	
+place-0367	place	어촌 마을	fishing village	
+place-0368	place	양식장	aquaculture farm	
+place-0369	place	광산	mine	
+place-0370	place	채석장	quarry	
+place-0371	place	쓰레기장	dump	
+place-0372	place	재활용 센터	recycling center	
+place-0373	place	분리수거장	recycling area	
+place-0374	place	폐허	ruins	
+place-0375	place	폐건물	abandoned building	
+place-0376	place	폐공장	abandoned factory	
+place-0377	place	빈집	empty house	
+place-0378	place	재개발 지역	redevelopment area	
+place-0379	place	달동네	hillside village	
+place-0380	place	판자촌	shanty town	
+place-0381	place	전통 마을	old town	
+place-0382	place	번화가	downtown street	
+place-0383	place	먹자골목	food alley	
+place-0384	place	상점 거리	shop street	
+place-0385	place	쇼윈도	shop window	
+place-0386	place	간판 거리	signboard street	
+place-0387	place	네온사인 거리	neon street	
+place-0388	place	터널 입구	tunnel entrance	
+place-0389	place	지하 통로	underground passage	
+place-0390	place	옥상 정원	rooftop garden	
+place-0391	place	테라스	terrace	
+place-0392	place	야외 카페	outdoor cafe	
+place-0393	place	루프탑 바	rooftop bar	
+place-0394	place	야외 식당	outdoor restaurant	
+place-0395	place	이동 판매대	mobile stall	
+place-0396	place	무인 매장	unmanned store	
+place-0397	place	자판기 코너	vending machine area	
+place-0398	place	현금인출기 코너	atm booth	
+place-0399	place	공중전화 부스	phone booth	
+place-0400	place	전망 쉼터	scenic rest stop	
+place-0401	place	고가도로	overpass	
+place-0402	place	회전교차로	roundabout	
+place-0403	place	비포장도로	dirt road	
+place-0404	place	등산로 입구	trailhead	
+place-0405	place	산장	mountain lodge	
+place-0406	place	대피소	shelter	
+place-0407	place	임시 숙소	temporary shelter	
+place-0408	place	병원 복도	hospital corridor	
+place-0409	place	병원 로비	hospital lobby	
+place-0410	place	진료실	examination room	
+place-0411	place	물리치료실	physical therapy room	
+place-0412	place	조제실	dispensary	
+place-0413	place	검사실	testing room	
+place-0414	place	사무용 칸막이	office cubicle	
+place-0415	place	사무용 책상 줄	office desks	
+place-0416	place	서류 보관실	records room	
+place-0417	place	상황실	control room	
+place-0418	place	관제실	control tower room	
+place-0419	place	전시관	exhibition pavilion	
+place-0420	place	홍보관	promotion hall	
+place-0421	place	체험관	experience center	
+place-0422	place	견본주택	model house	
+place-0423	place	전망 좋은 방	room with a view	
+place-0424	place	공연 대기실	green room	
+scene-0001	scene	상차림	table spread	
+scene-0002	scene	요리	cooking	
+scene-0003	scene	식사	having a meal	밥 먹기
+scene-0004	scene	아침 식사	eating breakfast	아침밥
+scene-0005	scene	점심 식사	eating lunch	점심밥
+scene-0006	scene	저녁 식사	eating dinner	저녁밥
+scene-0007	scene	소풍	picnic	
+scene-0008	scene	술자리	drinking party	
+scene-0009	scene	커피 타임	coffee time	
+scene-0010	scene	차 마시기	drinking tea	
+scene-0011	scene	베이킹	baking	제빵
+scene-0012	scene	설거지	washing dishes	
+scene-0013	scene	쇼핑	shopping	
+scene-0014	scene	줄 서기	waiting in line	대기줄
+scene-0015	scene	계산	paying at the counter	
+scene-0016	scene	배달	food delivery	
+scene-0017	scene	회의	meeting	미팅
+scene-0018	scene	화상 회의	video conference	
+scene-0019	scene	토론	discussion	
+scene-0020	scene	발표	presentation	
+scene-0021	scene	강연	lecture talk	
+scene-0022	scene	강의	teaching class	수업
+scene-0023	scene	공부	studying	
+scene-0024	scene	시험	taking an exam	
+scene-0025	scene	독서	reading a book	책 읽기
+scene-0026	scene	필기	taking notes	
+scene-0027	scene	글쓰기	writing	
+scene-0028	scene	그림 그리기	drawing	
+scene-0029	scene	면접	job interview	
+scene-0030	scene	상담	counseling	
+scene-0031	scene	협상	negotiation	
+scene-0032	scene	워크숍	workshop	
+scene-0033	scene	세미나	seminar	
+scene-0034	scene	연수	training session	교육
+scene-0035	scene	인터뷰	interview	
+scene-0036	scene	촬영	filming	
+scene-0037	scene	사진 촬영	photo shoot	
+scene-0038	scene	셀카	selfie	셀피
+scene-0039	scene	단체 사진	group photo	
+scene-0040	scene	가족 사진	family photo	
+scene-0041	scene	증명사진	id photo	
+scene-0042	scene	기념 촬영	commemorative photo	
+scene-0043	scene	산책	taking a walk	
+scene-0044	scene	조깅	jogging	
+scene-0045	scene	여행	traveling	
+scene-0046	scene	배낭여행	backpacking	
+scene-0047	scene	해외여행	overseas trip	
+scene-0048	scene	국내 여행	domestic trip	
+scene-0049	scene	드라이브	road trip	
+scene-0050	scene	운전	driving	
+scene-0051	scene	교통 체증	traffic jam	
+scene-0052	scene	차량 행렬	line of cars	
+scene-0053	scene	주차	parking a car	
+scene-0054	scene	자전거 타기	riding a bicycle	
+scene-0055	scene	버스 타기	riding a bus	
+scene-0056	scene	지하철 타기	riding a subway	
+scene-0057	scene	기차 여행	train trip	
+scene-0058	scene	비행기 탑승	boarding a plane	
+scene-0059	scene	배 타기	boat ride	
+scene-0060	scene	캠핑	camping	
+scene-0061	scene	야영	tent camping	
+scene-0062	scene	차박	car camping	
+scene-0063	scene	등산	hiking	
+scene-0064	scene	트레킹	trekking	
+scene-0065	scene	낚시	fishing	
+scene-0066	scene	새 관찰	bird watching	탐조
+scene-0067	scene	별 보기	stargazing	
+scene-0068	scene	일출 구경	watching sunrise	
+scene-0069	scene	일몰 구경	watching sunset	
+scene-0070	scene	꽃구경	flower viewing	
+scene-0071	scene	단풍놀이	autumn leaves outing	
+scene-0072	scene	눈구경	snow viewing	
+scene-0073	scene	물놀이	playing in water	
+scene-0074	scene	갯벌 체험	mudflat experience	
+scene-0075	scene	농사	farming	
+scene-0076	scene	수확	picking crops	
+scene-0077	scene	과일 따기	fruit picking	
+scene-0078	scene	고구마 캐기	digging sweet potatoes	
+scene-0079	scene	김매기	weeding	
+scene-0080	scene	밭일	working in the field	
+scene-0081	scene	가축 돌보기	tending livestock	
+scene-0082	scene	양봉	beekeeping	
+scene-0083	scene	청소	cleaning	
+scene-0084	scene	대청소	deep cleaning	
+scene-0085	scene	정리 정돈	tidying up	
+scene-0086	scene	빨래	doing laundry	
+scene-0087	scene	빨래 널기	hanging laundry	
+scene-0088	scene	다림질	ironing	
+scene-0089	scene	바느질	sewing	
+scene-0090	scene	뜨개질	knitting	
+scene-0091	scene	집수리	home repair	
+scene-0092	scene	도배	wallpapering	
+scene-0093	scene	페인트칠	painting a wall	
+scene-0094	scene	목공	woodworking	
+scene-0095	scene	용접	welding	
+scene-0096	scene	공사	construction work	
+scene-0097	scene	철거	demolition work	
+scene-0098	scene	도로 공사	road work	
+scene-0099	scene	굴착 작업	excavation work	
+scene-0100	scene	크레인 작업	crane work	
+scene-0101	scene	이사	moving house	
+scene-0102	scene	짐 싸기	packing luggage	
+scene-0103	scene	짐 옮기기	carrying boxes	
+scene-0104	scene	쓰레기 줍기	picking up trash	
+scene-0105	scene	분리수거	sorting recycling	
+scene-0106	scene	제설 작업	snow removal	
+scene-0107	scene	배수 작업	drainage work	
+scene-0108	scene	복구 작업	recovery work	
+scene-0109	scene	자원봉사	volunteering	봉사활동
+scene-0110	scene	급식 봉사	meal service volunteering	
+scene-0111	scene	헌혈	blood donation	
+scene-0112	scene	기부	making a donation	
+scene-0113	scene	모금	fundraising	
+scene-0114	scene	서명 운동	signature campaign	
+scene-0115	scene	캠페인	public campaign	
+scene-0116	scene	홍보	promotion activity	
+scene-0117	scene	전단 나눠주기	handing out leaflets	
+scene-0118	scene	현수막 걸기	hanging a banner	
+scene-0119	scene	포스터 붙이기	putting up posters	
+scene-0120	scene	선거 운동	election campaign	
+scene-0121	scene	투표	voting	
+scene-0122	scene	연설	speech	
+scene-0123	scene	구호 외치기	chanting slogans	
+scene-0124	scene	피켓 들기	holding a picket	
+scene-0125	scene	사인회	signing event	
+scene-0126	scene	악수	handshake	
+scene-0127	scene	인사	greeting	
+scene-0128	scene	포옹	hug	껴안기
+scene-0129	scene	박수	applause	
+scene-0130	scene	웃음	laughing	미소;웃는 얼굴
+scene-0131	scene	춤추기	dancing	
+scene-0132	scene	노래 부르기	singing	
+scene-0133	scene	합창	choir singing	
+scene-0134	scene	악기 연주	playing an instrument	
+scene-0135	scene	피아노 연주	playing the piano	
+scene-0136	scene	기타 연주	playing guitar	
+scene-0137	scene	드럼 연주	playing drums	
+scene-0138	scene	버스킹	street performance	
+scene-0139	scene	연극	stage play	
+scene-0140	scene	뮤지컬	musical show	
+scene-0141	scene	영화 감상	watching a movie	
+scene-0142	scene	티브이 시청	watching television	
+scene-0143	scene	게임	playing video games	
+scene-0144	scene	카드놀이	playing cards	
+scene-0145	scene	화투	playing hwatu	
+scene-0146	scene	바둑	playing go	
+scene-0147	scene	장기	playing janggi	
+scene-0148	scene	체스	playing chess	
+scene-0149	scene	퍼즐 맞추기	doing a puzzle	
+scene-0150	scene	레고 놀이	playing with building blocks	
+scene-0151	scene	인형 놀이	playing with dolls	
+scene-0152	scene	숨바꼭질	hide and seek	
+scene-0153	scene	비눗방울 놀이	blowing soap bubbles	
+scene-0154	scene	물총 놀이	water gun play	
+scene-0155	scene	눈싸움	snowball fight	
+scene-0156	scene	눈사람 만들기	building a snowman	
+scene-0157	scene	모래놀이	playing in sand	
+scene-0158	scene	모래성 쌓기	building a sandcastle	
+scene-0159	scene	공놀이	playing with a ball	
+scene-0160	scene	공기놀이	playing gonggi	
+scene-0161	scene	윷놀이	playing yut	
+scene-0162	scene	제기차기	playing jegichagi	
+scene-0163	scene	딱지치기	playing ddakji	
+scene-0164	scene	줄넘기 놀이	jumping rope	
+scene-0165	scene	술래잡기	tag game	
+scene-0166	scene	그림 전시 관람	viewing an art exhibition	
+scene-0167	scene	전시 관람	visiting an exhibition	
+scene-0168	scene	박물관 견학	museum visit	
+scene-0169	scene	현장학습	field trip	
+scene-0170	scene	수학여행	school trip	
+scene-0171	scene	견학	site visit	
+scene-0172	scene	체험 학습	hands on activity	
+scene-0173	scene	만들기 수업	craft class	
+scene-0174	scene	도자기 만들기	making pottery	
+scene-0175	scene	공예	crafting	
+scene-0176	scene	그림 수업	painting class	
+scene-0177	scene	요리 수업	cooking class	
+scene-0178	scene	운전 연습	driving practice	
+scene-0179	scene	응급처치 교육	first aid training	
+scene-0180	scene	안전 교육	safety training	
+scene-0181	scene	소방 훈련	fire drill	
+scene-0182	scene	대피 훈련	evacuation drill	
+scene-0183	scene	병원 진료	medical checkup	
+scene-0184	scene	건강검진	health screening	
+scene-0185	scene	예방접종	vaccination	
+scene-0186	scene	주사	getting an injection	
+scene-0187	scene	물리치료	physical therapy	
+scene-0188	scene	마사지	massage	
+scene-0189	scene	미용	hair styling	
+scene-0190	scene	머리 자르기	haircut	
+scene-0191	scene	화장	putting on makeup	
+scene-0192	scene	옷 입기	getting dressed	
+scene-0193	scene	양치	brushing teeth	
+scene-0194	scene	세수	washing face	
+scene-0195	scene	샤워	taking a shower	
+scene-0196	scene	목욕	taking a bath	
+scene-0197	scene	낮잠	napping	
+scene-0198	scene	잠자기	sleeping	
+scene-0199	scene	휴식	relaxing	
+scene-0200	scene	명상	meditation	
+scene-0201	scene	기도	praying	
+scene-0202	scene	예배	worship service	
+scene-0203	scene	미사	mass service	
+scene-0204	scene	법회	buddhist service	
+scene-0205	scene	아기 돌보기	taking care of a baby	
+scene-0206	scene	아기 재우기	putting a baby to sleep	
+scene-0207	scene	수유	feeding a baby	
+scene-0208	scene	이유식	baby food time	
+scene-0209	scene	유모차 산책	stroller walk	
+scene-0210	scene	아이와 놀기	playing with a child	
+scene-0211	scene	반려견 산책	walking a dog	
+scene-0212	scene	반려동물 놀이	playing with a pet	
+scene-0213	scene	동물 먹이 주기	feeding animals	
+scene-0214	scene	길고양이 돌보기	caring for stray cats	
+scene-0215	scene	화분 가꾸기	gardening	
+scene-0216	scene	꽃꽂이	flower arranging	
+scene-0217	scene	물 주기	watering plants	
+scene-0218	scene	텃밭 가꾸기	tending a vegetable garden	
+scene-0219	scene	나무 심기	tree planting	
+scene-0220	scene	풀 베기	mowing grass	
+scene-0221	scene	벌초	grave tending	
+scene-0222	scene	낙엽 쓸기	sweeping leaves	
+scene-0223	scene	장작 패기	chopping firewood	
+scene-0224	scene	불 피우기	making a fire	
+scene-0225	scene	숯불 굽기	charcoal grilling	
+scene-0226	scene	고기 굽기	grilling meat	
+scene-0227	scene	생선 굽기	grilling fish	
+scene-0228	scene	국수 만들기	making noodles	
+scene-0229	scene	만두 빚기	making dumplings	
+scene-0230	scene	송편 빚기	making songpyeon	
+scene-0231	scene	떡 만들기	making rice cakes	
+scene-0232	scene	전 부치기	pan frying jeon	
+scene-0233	scene	장 담그기	making soy sauce	
+scene-0234	scene	술 빚기	brewing liquor	
+scene-0235	scene	커피 내리기	brewing coffee	
+scene-0236	scene	바리스타 작업	barista work	
+scene-0237	scene	음식 준비	food preparation	
+scene-0238	scene	상 차리기	setting the table	
+scene-0239	scene	회식	company dinner	
+scene-0240	scene	점심 모임	lunch gathering	
+scene-0241	scene	모임	gathering	
+scene-0242	scene	동창회	alumni gathering	
+scene-0243	scene	친목 모임	social gathering	
+scene-0244	scene	가족 모임	family gathering	
+scene-0245	scene	친구 모임	friends meetup	
+scene-0246	scene	동호회	club meeting	
+scene-0247	scene	반상회	neighborhood meeting	
+scene-0248	scene	총회	general assembly	
+scene-0249	scene	이사회	board meeting	
+scene-0250	scene	간담회	roundtable talk	
+scene-0251	scene	공청회	public hearing	
+scene-0252	scene	설명회	briefing session	
+scene-0253	scene	교육 현장	training scene	
+scene-0254	scene	전화 통화	talking on the phone	
+scene-0255	scene	문자 보내기	texting	
+scene-0256	scene	컴퓨터 작업	working on a computer	
+scene-0257	scene	재택근무	working from home	
+scene-0258	scene	야근	working late	
+scene-0259	scene	출근	commuting to work	
+scene-0260	scene	퇴근	leaving work	
+scene-0261	scene	출근길	morning commute	
+scene-0262	scene	퇴근길	evening commute	
+scene-0263	scene	등교	going to school	
+scene-0264	scene	하교	leaving school	
+scene-0265	scene	통학	school commute	
+scene-0266	scene	조회	morning assembly	
+scene-0267	scene	종례	end of day meeting	
+scene-0268	scene	쉬는 시간	school break	
+scene-0269	scene	자습	self study	
+scene-0270	scene	야간 자율학습	night study session	
+scene-0271	scene	급식	school lunch	
+scene-0272	scene	청소 시간	cleaning time	
+scene-0273	scene	칠판 수업	blackboard lesson	
+scene-0274	scene	실험	experiment	
+scene-0275	scene	관찰	observation	
+scene-0276	scene	조사	survey work	
+scene-0277	scene	측량	land surveying	
+scene-0278	scene	점검	inspection	
+scene-0279	scene	순찰	patrol	
+scene-0280	scene	검문	checkpoint	
+scene-0281	scene	교통 정리	directing traffic	
+scene-0282	scene	등굣길 안전 지도	crossing guard duty	
+scene-0283	scene	구조 활동	rescue operation	
+scene-0284	scene	화재 진압	fire fighting	
+scene-0285	scene	구급차 출동	ambulance response	
+scene-0286	scene	실내	indoors	
+scene-0287	scene	야외	outdoors	
+scene-0288	scene	야경	night view	밤경치
+scene-0289	scene	도시 야경	city night view	
+scene-0290	scene	낮 풍경	daytime scene	
+scene-0291	scene	새벽 풍경	dawn scene	
+scene-0292	scene	해질녘	dusk	
+scene-0293	scene	흐린 날	overcast day	구름 낀 날;흐림
+scene-0294	scene	역광	backlit scene	
+scene-0295	scene	불빛	city lights	
+scene-0296	scene	크리스마스 조명	christmas lights	
+scene-0297	scene	빛 번짐	light bokeh	
+scene-0298	scene	혼잡	crowded place	
+scene-0299	scene	인파	crowd of people	
+scene-0300	scene	군중	large crowd	
+scene-0301	scene	한적한 풍경	quiet place	
+scene-0302	scene	텅 빈 거리	empty street	
+scene-0303	scene	혼자 있는 사람	person alone	
+scene-0304	scene	두 사람	two people	
+scene-0305	scene	여럿이 함께	group of people	
+scene-0306	scene	아이들	children	
+scene-0307	scene	어르신	elderly people	
+scene-0308	scene	청소년	teenagers	십대
+scene-0309	scene	아기	baby	아가;갓난아기
+scene-0310	scene	가족	family	
+scene-0311	scene	커플	couple	연인
+scene-0312	scene	친구들	friends	
+scene-0313	scene	동료	coworkers	
+scene-0314	scene	학생들	students	
+scene-0315	scene	선생님	teacher	
+scene-0316	scene	의사	doctor	
+scene-0317	scene	간호사	nurse	
+scene-0318	scene	소방관	firefighter	
+scene-0319	scene	경찰관	police officer	
+scene-0320	scene	군인	soldier	
+scene-0321	scene	요리사	chef	
+scene-0322	scene	농부	farmer	
+scene-0323	scene	어부	fisherman	
+scene-0324	scene	건설 노동자	construction worker	
+scene-0325	scene	청소 노동자	cleaner	
+scene-0326	scene	배달 기사	delivery rider	
+scene-0327	scene	택시 기사	taxi driver	
+scene-0328	scene	버스 기사	bus driver	
+scene-0329	scene	연주자	musician	
+scene-0330	scene	가수	singer	
+scene-0331	scene	무용수	dancer	
+scene-0332	scene	배우	actor	
+scene-0333	scene	화가	painter	
+scene-0334	scene	사진가	photographer	
+scene-0335	scene	운동선수	athlete	
+scene-0336	scene	심판	referee	
+scene-0337	scene	응원단	cheering squad	
+scene-0338	scene	관객	audience	
+scene-0339	scene	하객	wedding guests	
+scene-0340	scene	참가자	participants	
+scene-0341	scene	사회자	master of ceremonies	
+scene-0342	scene	연설자	speaker	
+scene-0343	scene	통역	interpreting	
+scene-0344	scene	수화	sign language	
+scene-0345	scene	응원	cheering	
+scene-0346	scene	단체 행동	group activity	
+scene-0347	scene	단체 줄 서기	group lining up	
+scene-0348	scene	단체 식사	group meal	
+scene-0349	scene	단체 이동	group movement	
+sport-0001	sport	운동	exercise	
+sport-0002	sport	축구	soccer	풋볼
+sport-0003	sport	야구	baseball	
+sport-0004	sport	농구	basketball	
+sport-0005	sport	배구	volleyball	
+sport-0006	sport	핸드볼	handball	
+sport-0007	sport	럭비	rugby	
+sport-0008	sport	미식축구	american football	
+sport-0009	sport	테니스	tennis	
+sport-0010	sport	배드민턴	badminton	
+sport-0011	sport	탁구	table tennis	핑퐁
+sport-0012	sport	골프	golf	
+sport-0013	sport	스쿼시	squash	
+sport-0014	sport	하키	hockey	
+sport-0015	sport	아이스하키	ice hockey	
+sport-0016	sport	수영	swimming	
+sport-0017	sport	다이빙	diving	
+sport-0018	sport	수구	water polo	
+sport-0019	sport	서핑	surfing	
+sport-0020	sport	윈드서핑	windsurfing	
+sport-0021	sport	조정	rowing	
+sport-0022	sport	래프팅	rafting	
+sport-0023	sport	스쿠버다이빙	scuba diving	
+sport-0024	sport	스노클링	snorkeling	
+sport-0025	sport	패들보드	paddle boarding	
+sport-0026	sport	수상스키	water skiing	
+sport-0027	sport	웨이크보드	wakeboarding	
+sport-0028	sport	스키	skiing	
+sport-0029	sport	스노보드	snowboarding	
+sport-0030	sport	스케이트	ice skating	
+sport-0031	sport	피겨스케이팅	figure skating	
+sport-0032	sport	쇼트트랙	short track skating	
+sport-0033	sport	컬링	curling	
+sport-0034	sport	달리기	running	
+sport-0035	sport	마라톤	marathon	
+sport-0036	sport	단거리 달리기	sprinting	
+sport-0037	sport	계주	relay race	
+sport-0038	sport	허들	hurdles	
+sport-0039	sport	멀리뛰기	long jump	
+sport-0040	sport	높이뛰기	high jump	
+sport-0041	sport	장대높이뛰기	pole vault	
+sport-0042	sport	투창	javelin throw	
+sport-0043	sport	포환던지기	shot put	
+sport-0044	sport	원반던지기	discus throw	
+sport-0045	sport	육상	track and field	
+sport-0046	sport	체조	gymnastics	
+sport-0047	sport	기계체조	artistic gymnastics	
+sport-0048	sport	리듬체조	rhythmic gymnastics	
+sport-0049	sport	에어로빅	aerobics	
+sport-0050	sport	스트레칭	stretching	
+sport-0051	sport	요가	yoga	
+sport-0052	sport	필라테스	pilates	
+sport-0053	sport	헬스	weight training	
+sport-0054	sport	웨이트 트레이닝	weightlifting	
+sport-0055	sport	역도	weightlifting competition	
+sport-0056	sport	크로스핏	crossfit	
+sport-0057	sport	맨몸 운동	bodyweight exercise	
+sport-0058	sport	턱걸이	pull ups	
+sport-0059	sport	팔굽혀펴기	push ups	
+sport-0060	sport	복근 운동	sit ups	
+sport-0061	sport	실내 자전거	stationary bike	
+sport-0062	sport	아령	dumbbell	
+sport-0063	sport	바벨	barbell	
+sport-0064	sport	케틀벨	kettlebell	
+sport-0065	sport	요가 매트	yoga mat	
+sport-0066	sport	짐볼	exercise ball	
+sport-0067	sport	훌라후프	hula hoop	
+sport-0068	sport	줄넘기	jump rope	
+sport-0069	sport	권투	boxing	
+sport-0070	sport	복싱 글러브	boxing gloves	
+sport-0071	sport	킥복싱	kickboxing	
+sport-0072	sport	태권도	taekwondo	
+sport-0073	sport	유도	judo	
+sport-0074	sport	검도	kendo	
+sport-0075	sport	합기도	hapkido	
+sport-0076	sport	가라테	karate	
+sport-0077	sport	레슬링	wrestling	
+sport-0078	sport	씨름	ssireum	
+sport-0079	sport	주짓수	jiu jitsu	
+sport-0080	sport	펜싱	fencing	
+sport-0081	sport	양궁	archery	
+sport-0082	sport	사격	shooting sport	
+sport-0083	sport	승마	horse riding	
+sport-0084	sport	볼링	bowling	
+sport-0085	sport	당구	billiards	
+sport-0086	sport	다트	darts	
+sport-0087	sport	골프 연습장	driving range	
+sport-0088	sport	미니 골프	mini golf	
+sport-0089	sport	파크 골프	park golf	
+sport-0090	sport	게이트볼	gateball	
+sport-0091	sport	족구	foot volleyball	
+sport-0092	sport	풋살	futsal	
+sport-0093	sport	피구	dodgeball	
+sport-0094	sport	발야구	kickball	
+sport-0095	sport	킨볼	kin ball	
+sport-0096	sport	철인삼종	triathlon	
+sport-0097	sport	등반	climbing	
+sport-0098	sport	암벽 등반	rock climbing	
+sport-0099	sport	실내 클라이밍	indoor climbing	
+sport-0100	sport	번지점프	bungee jumping	
+sport-0101	sport	패러글라이딩	paragliding	
+sport-0102	sport	스카이다이빙	skydiving	
+sport-0103	sport	행글라이딩	hang gliding	
+sport-0104	sport	드론 레이싱	drone racing	
+sport-0105	sport	자동차 경주	car racing	
+sport-0106	sport	카트 레이싱	go kart racing	
+sport-0107	sport	오토바이 경주	motorcycle racing	
+sport-0108	sport	경마	horse racing	
+sport-0109	sport	사이클 경기	cycling race	
+sport-0110	sport	보트 경주	boat race	
+sport-0111	sport	공	ball	
+sport-0112	sport	축구공	soccer ball	
+sport-0113	sport	농구공	basketball ball	
+sport-0114	sport	야구공	baseball ball	
+sport-0115	sport	배구공	volleyball ball	
+sport-0116	sport	테니스공	tennis ball	
+sport-0117	sport	탁구공	table tennis ball	
+sport-0118	sport	골프공	golf ball	
+sport-0119	sport	볼링공	bowling ball	
+sport-0120	sport	럭비공	rugby ball	
+sport-0121	sport	라켓	racket	
+sport-0122	sport	배트	baseball bat	
+sport-0123	sport	글러브	baseball glove	
+sport-0124	sport	골프채	golf club	
+sport-0125	sport	하키 스틱	hockey stick	
+sport-0126	sport	스키 장비	ski gear	
+sport-0127	sport	스노보드 장비	snowboard gear	
+sport-0128	sport	호루라기	whistle	
+sport-0129	sport	스코어보드	scoreboard	
+sport-0130	sport	골대	goal post	
+sport-0131	sport	농구 골대	basketball hoop	
+sport-0132	sport	배구 네트	volleyball net	
+sport-0133	sport	트랙	running track	
+sport-0134	sport	결승선	finish line	
+sport-0135	sport	출발선	starting line	
+sport-0136	sport	시상대	podium	
+sport-0137	sport	흔들말	spring rider	
+sport-0138	sport	트램펄린	trampoline	
+sport-0139	sport	방방	bouncy castle	
+sport-0140	sport	연날리기	kite flying	
+sport-0141	sport	팽이치기	spinning top	
+sport-0142	sport	비석치기	beseokchigi	
+sport-0143	sport	고무줄놀이	rubber band jumping	
+sport-0144	sport	땅따먹기	ground claiming game	
+sport-0145	sport	굴렁쇠	hoop rolling	
+sport-0146	sport	널뛰기	seesaw jumping	
+sport-0147	sport	그네뛰기	korean swing	
+sport-0148	sport	줄다리기	tug of war	
+sport-0149	sport	이어달리기	baton relay	
+sport-0150	sport	공굴리기	big ball rolling	
+sport-0151	sport	공 던지기	ball throwing	
+sport-0152	sport	박 터뜨리기	ball popping game	
+sport-0153	sport	사방치기	hopscotch	
+sport-0154	sport	자전거 묘기	bike stunt	
+sport-0155	sport	스턴트	stunt show	
+sport-0156	sport	서커스 곡예	circus acrobatics	
+sport-0157	sport	저글링	juggling	
+sport-0158	sport	발레	ballet	
+sport-0159	sport	댄스 스포츠	dance sport	
+sport-0160	sport	치어리딩	cheerleading	
+sport-0161	sport	이벤트 경기	exhibition match	
+sport-0162	sport	서핑보드	surfboard	
+sport-0163	sport	원반	flying disc	프리스비
+event-0001	event	제사상	ancestral rite table	
+event-0002	event	행사	event	
+event-0003	event	공연	performance	
+event-0004	event	졸업	graduation	
+event-0005	event	결혼식	wedding	혼례
+event-0006	event	크리스마스	christmas	성탄절
+event-0007	event	불꽃놀이	fireworks	불꽃
+event-0008	event	모닥불	bonfire	캠프파이어
+event-0009	event	서커스	circus	
+event-0010	event	생일	birthday	
+event-0011	event	생일파티	birthday party	생일잔치
+event-0012	event	돌잔치	first birthday party	돌잡이
+event-0013	event	백일잔치	hundred day party	
+event-0014	event	환갑잔치	sixtieth birthday party	
+event-0015	event	칠순잔치	seventieth birthday party	
+event-0016	event	집들이	housewarming party	
+event-0017	event	파티	party	
+event-0018	event	깜짝 파티	surprise party	
+event-0019	event	송별회	farewell party	
+event-0020	event	환영회	welcome party	
+event-0021	event	신년회	new year party	
+event-0022	event	송년회	year end party	
+event-0023	event	돌잡이 상	first birthday table	
+event-0024	event	졸업식	graduation ceremony	
+event-0025	event	졸업 사진	graduation photo	
+event-0026	event	학사모	graduation cap	
+event-0027	event	입학식	entrance ceremony	
+event-0028	event	개학식	school opening ceremony	
+event-0029	event	종업식	closing ceremony	
+event-0030	event	수료식	completion ceremony	
+event-0031	event	시업식	opening ceremony	
+event-0032	event	체육대회	sports day	
+event-0033	event	운동회	school sports festival	
+event-0034	event	학예회	school talent show	
+event-0035	event	학교 축제	school festival	
+event-0036	event	학부모 참관	parent visit day	
+event-0037	event	발표회	recital	
+event-0038	event	졸업 공연	graduation show	
+event-0039	event	재롱잔치	kids talent show	
+event-0040	event	웨딩 촬영	wedding photo shoot	
+event-0041	event	신랑 신부	bride and groom	
+event-0042	event	폐백	pyebaek ceremony	
+event-0043	event	피로연	wedding reception	
+event-0044	event	약혼식	engagement party	
+event-0045	event	상견례	family meeting dinner	
+event-0046	event	혼인 서약	wedding vows	
+event-0047	event	신혼여행	honeymoon	
+event-0048	event	결혼기념일	wedding anniversary	
+event-0049	event	기념일	anniversary	
+event-0050	event	기념식	commemoration ceremony	
+event-0051	event	개관식	opening ceremony of a hall	
+event-0052	event	개업식	grand opening	
+event-0053	event	준공식	completion ceremony of a building	
+event-0054	event	착공식	groundbreaking ceremony	
+event-0055	event	테이프 커팅	ribbon cutting	
+event-0056	event	시상식	award ceremony	
+event-0057	event	수상	receiving an award	
+event-0058	event	표창장 수여	certificate presentation	
+event-0059	event	임명식	appointment ceremony	
+event-0060	event	취임식	inauguration ceremony	
+event-0061	event	이임식	farewell ceremony	
+event-0062	event	창립 기념식	founding anniversary	
+event-0063	event	정기 총회	annual general meeting	
+event-0064	event	기자회견	press conference	
+event-0065	event	브리핑	press briefing	
+event-0066	event	제막식	unveiling ceremony	
+event-0067	event	헌화	laying flowers	
+event-0068	event	추모제	memorial service	
+event-0069	event	장례식	funeral	
+event-0070	event	조문	paying condolences	
+event-0071	event	추석	chuseok	한가위
+event-0072	event	설날	lunar new year	
+event-0073	event	세배	new year bow	
+event-0074	event	차례	ancestral rite	
+event-0075	event	성묘	visiting ancestral graves	
+event-0076	event	명절 귀향	holiday homecoming	
+event-0077	event	윷놀이 대회	yut tournament	
+event-0078	event	정월대보름	first full moon festival	
+event-0079	event	달집태우기	moon house burning	
+event-0080	event	쥐불놀이	rat fire game	
+event-0081	event	단오	dano festival	
+event-0082	event	동지 팥죽	winter solstice porridge	
+event-0083	event	복날	hottest days	
+event-0084	event	어버이날	parents day	
+event-0085	event	어린이날	childrens day	
+event-0086	event	스승의 날	teachers day	
+event-0087	event	발렌타인데이	valentines day	
+event-0088	event	화이트데이	white day	
+event-0089	event	핼러윈	halloween	
+event-0090	event	크리스마스 파티	christmas party	
+event-0091	event	산타클로스	santa claus	
+event-0092	event	연말 분위기	year end mood	
+event-0093	event	새해 해맞이	new year sunrise watching	
+event-0094	event	카운트다운	new year countdown	
+event-0095	event	축제	festival	
+event-0096	event	지역 축제	local festival	
+event-0097	event	벚꽃 축제	cherry blossom festival	
+event-0098	event	불꽃 축제	fireworks festival	
+event-0099	event	음악 축제	music festival	
+event-0100	event	맥주 축제	beer festival	
+event-0101	event	등 축제	lantern festival	
+event-0102	event	눈 축제	snow festival	
+event-0103	event	얼음 축제	ice festival	
+event-0104	event	먹거리 축제	food festival	
+event-0105	event	거리 축제	street festival	
+event-0106	event	가장행렬	costume parade	
+event-0107	event	퍼레이드	parade	
+event-0108	event	행진	march	
+event-0109	event	가두 행진	street march	
+event-0110	event	집회	rally	
+event-0111	event	시위	demonstration	
+event-0112	event	촛불 집회	candlelight vigil	
+event-0113	event	기자 회견장	press conference scene	
+event-0114	event	토론회	debate event	
+event-0115	event	포럼	forum	
+event-0116	event	컨퍼런스	conference	
+event-0117	event	심포지엄	symposium	
+event-0118	event	박람회	expo	
+event-0119	event	전시회	exhibition	전시
+event-0120	event	사진전	photo exhibition	
+event-0121	event	미술 전시	art exhibition	
+event-0122	event	도서 전시	book fair	
+event-0123	event	취업 박람회	job fair	
+event-0124	event	벼룩장터	flea event	
+event-0125	event	바자회	charity bazaar	
+event-0126	event	플리마켓	flea market event	
+event-0127	event	장터	village fair	
+event-0128	event	오일장	five day market	
+event-0129	event	콘서트	concert	
+event-0130	event	음악회	music concert	
+event-0131	event	연주회	musical recital	
+event-0132	event	오케스트라	orchestra	
+event-0133	event	합창 공연	choir performance	
+event-0134	event	오페라	opera	
+event-0135	event	무용 공연	dance performance	
+event-0136	event	전통 공연	traditional performance	
+event-0137	event	풍물놀이	pungmul performance	
+event-0138	event	사물놀이	samulnori	
+event-0139	event	탈춤	mask dance	
+event-0140	event	마당극	madang play	
+event-0141	event	인형극	puppet show	
+event-0142	event	마술 공연	magic show	
+event-0143	event	서커스 공연	circus show	
+event-0144	event	길거리 공연	street show	
+event-0145	event	연극 공연	theater play	
+event-0146	event	뮤지컬 공연	musical performance	
+event-0147	event	콩쿠르	competition recital	
+event-0148	event	오디션	audition	
+event-0149	event	장기자랑	talent show	
+event-0150	event	노래자랑	singing contest	
+event-0151	event	패션쇼	fashion show	
+event-0152	event	경연대회	contest	
+event-0153	event	대회	tournament	
+event-0154	event	마라톤 대회	marathon event	
+event-0155	event	체육행사	sports event	
+event-0156	event	친선 경기	friendly match	
+event-0157	event	결승전	final match	
+event-0158	event	응원전	cheering event	
+event-0159	event	시구	first pitch	
+event-0160	event	개막식	opening ceremony	
+event-0161	event	폐막식	closing ceremony	
+event-0162	event	성화 봉송	torch relay	
+event-0163	event	사은회	thank you gathering	
+event-0164	event	동문회	reunion	
+event-0165	event	야유회	outing event	
+event-0166	event	워크숍 행사	retreat	
+event-0167	event	수련회	retreat camp	
+event-0168	event	엠티	membership training	
+event-0169	event	캠프	camp event	
+event-0170	event	여름 캠프	summer camp	
+event-0171	event	겨울 캠프	winter camp	
+event-0172	event	청소년 캠프	youth camp	
+event-0173	event	합숙	group lodging	
+event-0174	event	공개 행사	public event	
+event-0175	event	문화 행사	cultural event	
+event-0176	event	자선 행사	charity event	
+event-0177	event	기부 행사	donation event	
+event-0178	event	헌혈 행사	blood drive	
+event-0179	event	건강 행사	health event	
+event-0180	event	가족 행사	family event	
+event-0181	event	마을 잔치	village feast	
+event-0182	event	잔치	feast	
+event-0183	event	경로 잔치	senior feast	
+event-0184	event	동네 행사	neighborhood event	
+event-0185	event	지역 행사	community event	
+weather-0001	weather	맑은 날	sunny day	화창한 날;쾌청
+weather-0002	weather	비	rain	빗물
+weather-0003	weather	비 오는 날	rainy day	
+weather-0004	weather	눈	snow	눈송이;함박눈
+weather-0005	weather	눈 내리는 날	snowy day	
+weather-0006	weather	안개	fog	뿌연 날
+weather-0007	weather	황사	yellow dust	미세먼지
+weather-0008	weather	천둥번개	thunderstorm	천둥
+weather-0009	weather	번개	lightning	
+weather-0010	weather	태풍	typhoon	
+weather-0011	weather	폭풍	storm	
+weather-0012	weather	소나기	rain shower	
+weather-0013	weather	서리	frost	
+weather-0014	weather	봄	spring season	봄날
+weather-0015	weather	여름	summer season	여름날
+weather-0016	weather	가을	autumn season	가을날
+weather-0017	weather	겨울	winter season	겨울날
+weather-0018	weather	늦가을	late autumn	
+weather-0019	weather	한겨울	midwinter	
+weather-0020	weather	낮	daytime	한낮
+weather-0021	weather	정오	noon	
+weather-0022	weather	한밤중	midnight	
+weather-0023	weather	새벽	dawn	
+weather-0024	weather	황혼	twilight	땅거미
+weather-0025	weather	먹구름	dark clouds	
+weather-0026	weather	파란 하늘	blue sky	푸른 하늘
+weather-0027	weather	별밤	starry night	
+weather-0028	weather	달밤	moonlit night	
+weather-0029	weather	유성	shooting star	
+weather-0030	weather	눈보라	blizzard	
+weather-0031	weather	폭설	heavy snow	
+weather-0032	weather	설경	snowy landscape	눈 덮인 풍경
+weather-0033	weather	눈길	snowy road	
+weather-0034	weather	눈꽃	snow covered branches	
+weather-0035	weather	상고대	hoar frost	
+weather-0036	weather	진눈깨비	sleet	
+weather-0037	weather	우박	hail	
+weather-0038	weather	빗방울	raindrops	
+weather-0039	weather	안개비	drizzle	이슬비
+weather-0040	weather	장마	rainy season	
+weather-0041	weather	폭우	heavy rain	
+weather-0042	weather	홍수	flood	
+weather-0043	weather	가뭄	drought	
+weather-0044	weather	바람	wind	강풍
+weather-0045	weather	바람 부는 날	windy day	
+weather-0046	weather	성에	frost on window	
+weather-0047	weather	빙판	icy road	빙판길
+weather-0048	weather	빗길	wet road	젖은 길
+weather-0049	weather	물웅덩이	puddle	
+weather-0050	weather	폭염	heat wave	무더위
+weather-0051	weather	한파	cold wave	혹한
+weather-0052	weather	더운 날	hot day	
+weather-0053	weather	추운 날	cold day	
+weather-0054	weather	따뜻한 날	warm day	
+weather-0055	weather	선선한 날	cool day	
+weather-0056	weather	물안개	mist over water	
+weather-0057	weather	아지랑이	heat haze	
+color-0001	color	빨간색	red color	빨강;적색
+color-0002	color	주황색	orange color	주황
+color-0003	color	노란색	yellow color	노랑;황색
+color-0004	color	초록색	green color	초록;녹색
+color-0005	color	파란색	blue color	파랑;청색
+color-0006	color	하늘색	sky blue color	
+color-0007	color	남색	navy blue color	
+color-0008	color	보라색	purple color	보라
+color-0009	color	분홍색	pink color	분홍;핑크
+color-0010	color	갈색	brown color	
+color-0011	color	검은색	black color	검정;흑색
+color-0012	color	흰색	white color	하양;백색
+color-0013	color	회색	gray color	
+color-0014	color	금색	gold color	황금색;골드
+color-0015	color	은색	silver color	실버
+color-0016	color	베이지색	beige color	베이지
+color-0017	color	연두색	light green color	연두
+color-0018	color	청록색	teal color	
+color-0019	color	민트색	mint color	
+color-0020	color	살구색	apricot color	
+color-0021	color	자주색	magenta color	
+color-0022	color	와인색	wine color	
+color-0023	color	카키색	khaki color	카키
+color-0024	color	무지개색	rainbow colors	
+color-0025	color	파스텔 색	pastel colors	파스텔톤
+color-0026	color	원색	primary colors	
+color-0027	color	형광색	neon color	
+color-0028	color	무채색	achromatic colors	
+color-0029	color	따뜻한 색	warm colors	
+color-0030	color	차가운 색	cool colors	
+color-0031	color	흑백 사진	black and white photo	흑백;모노크롬
+color-0032	color	세피아 사진	sepia photo	
+color-0033	color	단색	single color	
+color-0034	color	알록달록	colorful	형형색색;다채로운
+color-0035	color	줄무늬	stripes	스트라이프
+color-0036	color	체크무늬	checkered pattern	체크
+color-0037	color	격자	grid	
+color-0038	color	물방울무늬	polka dots	땡땡이
+color-0039	color	꽃무늬	floral pattern	
+color-0040	color	호피무늬	leopard print	
+color-0041	color	기하학 무늬	geometric pattern	
+color-0042	color	물결무늬	wave pattern	
+color-0043	color	소용돌이	swirl	
+color-0044	color	타일 무늬	tile pattern	
+color-0045	color	벽돌 무늬	brick pattern	
+color-0046	color	나뭇결	wood grain	
+color-0047	color	대리석 무늬	marble pattern	
+color-0048	color	그라데이션	gradient	
+color-0049	color	동그라미	circle	원형
+color-0050	color	네모	square	사각형
+color-0051	color	세모	triangle	삼각형
+color-0052	color	하트	heart shape	하트 모양
+color-0053	color	별 모양	star shape	
+color-0054	color	점	dot	
+color-0055	color	선	line	
+color-0056	color	직선	straight line	
+color-0057	color	곡선	curve	
+color-0058	color	화살표	arrow	
+color-0059	color	반사	reflection	반영
+color-0060	color	거울 반사	mirror reflection	
+color-0061	color	물 반사	water reflection	
+color-0062	color	그림자	shadow	
+color-0063	color	실루엣	silhouette	
+color-0064	color	스포트라이트	spotlight	
+color-0065	color	반짝임	sparkle	반짝반짝
+color-0066	color	빛줄기	light rays	
+color-0067	color	빛망울	bokeh	보케
+color-0068	color	투명	transparent	
+color-0069	color	흐릿한 사진	blurry photo	
+color-0070	color	접사	macro shot	클로즈업
+color-0071	color	광각	wide angle	
+color-0072	color	파노라마	panorama	
+color-0073	color	어두운 사진	dark photo	
+color-0074	color	밝은 사진	bright photo	
+color-0075	color	높은 대비	high contrast	
+person-0001	person	신생아	newborn	
+person-0002	person	유아	toddler	걸음마
+person-0003	person	어린이	child	아이;꼬마
+person-0004	person	쌍둥이	twins	
+person-0005	person	청년	young adult	젊은이
+person-0006	person	어른	adult	성인
+person-0007	person	중년	middle aged person	
+person-0008	person	노인	elderly person	
+person-0009	person	부부	married couple	
+person-0010	person	부모와 아이	parent and child	
+person-0011	person	단체	group of people	집합
+person-0012	person	사람들	people	
+person-0013	person	관중	audience	
+person-0014	person	혼자	person alone	
+person-0015	person	둘이	two people	
+person-0016	person	줄 선 사람들	line of people	
+person-0017	person	회의하는 사람들	people in meeting	
+person-0018	person	거울 셀카	mirror selfie	
+person-0019	person	인물 사진	portrait	프로필 사진
+person-0020	person	전신	full body shot	
+person-0021	person	상반신	upper body	
+person-0022	person	얼굴	face	
+person-0023	person	옆모습	side profile	
+person-0024	person	뒷모습	back view of person	
+person-0025	person	웃는 아이	smiling child	
+person-0026	person	큰 웃음	laughing	폭소
+person-0027	person	우는 모습	crying person	울음
+person-0028	person	찡그린 얼굴	frowning face	
+person-0029	person	놀란 얼굴	surprised face	
+person-0030	person	잠자는 모습	sleeping person	
+person-0031	person	하품	yawn	
+person-0032	person	윙크	wink	
+person-0033	person	손	hand	
+person-0034	person	손가락	finger	
+person-0035	person	주먹	fist	
+person-0036	person	손 흔들기	waving hand	
+person-0037	person	브이 포즈	peace sign	브이
+person-0038	person	하이파이브	high five	
+person-0039	person	손잡기	holding hands	
+person-0040	person	어깨동무	arm around shoulder	
+person-0041	person	발	foot	
+person-0042	person	맨발	bare feet	
+person-0043	person	팔	arm	
+person-0044	person	머리카락	hair	
+person-0045	person	긴 머리	long hair	
+person-0046	person	짧은 머리	short hair	
+person-0047	person	곱슬머리	curly hair	
+person-0048	person	수염	beard	턱수염;콧수염
+person-0049	person	안경 쓴 사람	person wearing glasses	
+person-0050	person	모자 쓴 사람	person wearing hat	
+person-0051	person	마스크 쓴 사람	person wearing mask	
+person-0052	person	뛰는 사람	running person	
+person-0053	person	걷는 사람	walking person	
+person-0054	person	앉은 사람	sitting person	
+person-0055	person	서 있는 사람	standing person	
+person-0056	person	점프	jumping person	
+person-0057	person	춤추는 사람	dancing person	춤
+person-0058	person	노래하는 사람	singing person	
+person-0059	person	요리하는 사람	cooking person	
+person-0060	person	운동하는 사람	exercising person	
+person-0061	person	책 읽는 사람	person reading	
+person-0062	person	공부하는 사람	studying person	
+person-0063	person	일하는 사람	working person	
+person-0064	person	사진 찍는 사람	person taking photo	
+person-0065	person	통화하는 사람	person on phone	
+person-0066	person	식사하는 사람	person eating	
+text-0001	text	메뉴판	menu board	
+text-0002	text	레시피	recipe	조리법
+text-0003	text	책	book	서적
+text-0004	text	지도	map	
+text-0005	text	책장	bookshelf	책꽂이;서가
+text-0006	text	카드	card	트럼프
+text-0007	text	공책	notebook	노트
+text-0008	text	수첩	pocket notebook	
+text-0009	text	다이어리	diary	일기장
+text-0010	text	달력	calendar	
+text-0011	text	편지	letter	
+text-0012	text	엽서	postcard	
+text-0013	text	우표	postage stamp	
+text-0014	text	도장	seal stamp	
+text-0015	text	명함	business card	
+text-0016	text	칠판	blackboard	
+text-0017	text	화이트보드	whiteboard	
+text-0018	text	교과서	textbook	
+text-0019	text	사전	dictionary	
+text-0020	text	잡지	magazine	
+text-0021	text	신문	newspaper	
+text-0022	text	포스터	poster	
+text-0023	text	전단지	flyer	
+text-0024	text	현수막	banner	플래카드
+text-0025	text	간판	signboard	
+text-0026	text	표지판	road sign	
+text-0027	text	이정표	signpost	
+text-0028	text	스티커	sticker	
+text-0029	text	여권	passport	
+text-0030	text	티켓	ticket	
+text-0031	text	영수증	receipt	
+text-0032	text	쿠폰	coupon	
+text-0033	text	문패	nameplate	
+text-0034	text	약도	sketch map	
+text-0035	text	라벨	label	
+text-0036	text	이름표	name tag	
+text-0037	text	교통카드	transit card	
+text-0038	text	계약서	contract	
+text-0039	text	인쇄물	printed material	
+text-0040	text	책 표지	book cover	
+text-0041	text	전광판	electronic board	
+text-0042	text	서명	signature	사인
+text-0043	text	문서	document	
+text-0044	text	메모	memo	쪽지
+text-0045	text	붙임 메모	sticky note	
+text-0046	text	손글씨	handwriting	
+text-0047	text	노트 필기	notebook notes	
+text-0048	text	가게 간판	shop sign	
+text-0049	text	안내문	notice	공지
+text-0050	text	광고	advertisement	
+text-0051	text	광고판	billboard	
+text-0052	text	기사	news article	
+text-0053	text	펼친 책	open book	책 페이지
+text-0054	text	문제집	workbook	
+text-0055	text	시험지	exam paper	
+text-0056	text	논문	paper	
+text-0057	text	보고서	report	
+text-0058	text	안내도	guide map	
+text-0059	text	노선도	route map	
+text-0060	text	시간표	timetable	
+text-0061	text	일정표	schedule	
+text-0062	text	도표	chart	
+text-0063	text	그래프	graph	
+text-0064	text	표	table	
+text-0065	text	스프레드시트	spreadsheet	
+text-0066	text	프레젠테이션	presentation slide	슬라이드;발표 자료
+text-0067	text	화면 캡처	screenshot	스크린샷;캡처
+text-0068	text	채팅 화면	chat screen	메신저 화면;대화창
+text-0069	text	문자 메시지	text message	문자
+text-0070	text	스마트폰 화면	smartphone screen	폰 화면
+text-0071	text	컴퓨터 화면	computer screen	
+text-0072	text	텔레비전 화면	television screen	티브이 화면
+text-0073	text	앱 화면	app screen	
+text-0074	text	게임 화면	game screen	
+text-0075	text	내비게이션 화면	navigation screen	
+text-0076	text	웹페이지	web page	
+text-0077	text	뉴스 화면	news screen	
+text-0078	text	자막	subtitles	
+text-0079	text	바코드	barcode	
+text-0080	text	큐알코드	qr code	큐알
+text-0081	text	승차권	train ticket	기차표
+text-0082	text	탑승권	boarding pass	
+text-0083	text	신분증	identification card	
+text-0084	text	할인권	discount voucher	
+text-0085	text	청구서	bill	고지서
+text-0086	text	주문서	order form	
+text-0087	text	신청서	application form	서식
+text-0088	text	설문지	questionnaire	
+text-0089	text	이력서	resume	
+text-0090	text	봉투	envelope	
+text-0091	text	우편물	mail	
+text-0092	text	송장	shipping label	운송장
+text-0093	text	가격표	price tag	
+text-0094	text	현판	plaque	
+text-0095	text	상장	certificate of award	
+text-0096	text	수료증	completion certificate	
+text-0097	text	자격증	license certificate	
+text-0098	text	졸업장	diploma	
+text-0099	text	초대장	invitation	
+text-0100	text	청첩장	wedding invitation	
+text-0101	text	카드 뉴스	card news	
+text-0102	text	팸플릿	pamphlet	
+text-0103	text	브로슈어	brochure	
+text-0104	text	카탈로그	catalog	
+text-0105	text	사용 설명서	instruction manual	설명서;매뉴얼
+text-0106	text	성분표	ingredient list	
+text-0107	text	영양 정보	nutrition label	
+text-0108	text	처방전	prescription	
+text-0109	text	약 봉투	medicine bag	
+text-0110	text	출력물	printout	
+text-0111	text	문서 스캔	scanned document	스캔
+text-0112	text	타자기	typewriter	
+text-0113	text	글자	letters	
+text-0114	text	한글	korean letters	
+text-0115	text	한자	chinese characters	
+text-0116	text	영어 글자	english letters	알파벳
+text-0117	text	숫자	numbers	
+text-0118	text	점자	braille	
+text-0119	text	표어	slogan	
+text-0120	text	영업시간 안내	business hours sign	
+art-0001	art	수채화	watercolor painting	
+art-0002	art	유화	oil painting	
+art-0003	art	동양화	oriental painting	한국화
+art-0004	art	수묵화	ink painting	
+art-0005	art	민화	folk painting	
+art-0006	art	스케치	pencil sketch	데생
+art-0007	art	초상화	portrait painting	
+art-0008	art	풍경화	landscape painting	
+art-0009	art	추상화	abstract art	
+art-0010	art	정물화	still life painting	
+art-0011	art	일러스트	illustration	삽화
+art-0012	art	캐리커처	caricature	
+art-0013	art	조각	sculpture	
+art-0014	art	흉상	bust sculpture	
+art-0015	art	도예	pottery making	
+art-0016	art	벽화	mural	
+art-0017	art	낙서	graffiti	그래피티
+art-0018	art	설치미술	art installation	
+art-0019	art	판화	print art	
+art-0020	art	캘리그라피	calligraphy	
+art-0021	art	서예	korean calligraphy	붓글씨
+art-0022	art	자수	embroidery	
+art-0023	art	퀼트	quilt	
+art-0024	art	십자수	cross stitch	
+art-0025	art	종이 공예	paper craft	
+art-0026	art	목공예	woodcraft	
+art-0027	art	나무 조각	wood carving	
+art-0028	art	유리 공예	glass craft	
+art-0029	art	금속 공예	metalwork	
+art-0030	art	가죽 공예	leather craft	
+art-0031	art	한지 공예	hanji craft	
+art-0032	art	모자이크	mosaic	
+art-0033	art	디오라마	diorama	
+art-0034	art	만화	cartoon	웹툰
+art-0035	art	애니메이션	animation	
+art-0036	art	캐릭터 인형	character doll	
+art-0037	art	블록 장난감	building blocks	
+art-0038	art	그림책	picture book	
+art-0039	art	크레파스	crayons	
+art-0040	art	악기	musical instrument	
+art-0041	art	기타	guitar	
+art-0042	art	피아노	piano	
+art-0043	art	바이올린	violin	
+art-0044	art	첼로	cello	
+art-0045	art	플루트	flute	
+art-0046	art	클라리넷	clarinet	
+art-0047	art	트럼펫	trumpet	
+art-0048	art	색소폰	saxophone	
+art-0049	art	트롬본	trombone	
+art-0050	art	호른	horn	
+art-0051	art	드럼	drum set	
+art-0052	art	북	drum	
+art-0053	art	장구	janggu drum	
+art-0054	art	꽹과리	small gong	
+art-0055	art	징	large gong	
+art-0056	art	소고	small hand drum	
+art-0057	art	가야금	gayageum	
+art-0058	art	거문고	geomungo	
+art-0059	art	해금	haegeum	
+art-0060	art	대금	daegeum	
+art-0061	art	단소	danso	
+art-0062	art	피리	pipe flute	
+art-0063	art	탬버린	tambourine	
+art-0064	art	실로폰	xylophone	
+art-0065	art	오르간	organ	
+art-0066	art	아코디언	accordion	
+art-0067	art	하모니카	harmonica	
+art-0068	art	우쿨렐레	ukulele	
+art-0069	art	하프	harp	
+art-0070	art	콘트라베이스	double bass	
+art-0071	art	오카리나	ocarina	
+art-0072	art	리코더	recorder	
+art-0073	art	멜로디언	melodica	
+art-0074	art	심벌즈	cymbals	
+art-0075	art	마라카스	maracas	
+art-0076	art	악보	sheet music	
+art-0077	art	연주	musical performance	
+art-0078	art	부채춤	fan dance	
+art-0079	art	마술	magic show	
+art-0080	art	제기	jegi	
+art-0081	art	투호	tuho	
+art-0082	art	고서	old book	
+art-0083	art	유물	relic	
