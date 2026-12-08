@@ -233,7 +233,7 @@ test.describe('빈 곳 우클릭(PC)',()=>{
     await expect(page.locator('#luAreaMenu')).toBeHidden();await expect(page.locator('#luMorePanel')).toBeVisible();await page.keyboard.press('Escape');
     // 폴더 줄 우클릭 = 그 줄의 ⋯ 메뉴(공용 우클릭 규칙).
     await libraryNodeHead(page,'f:fn').click({button:'right',position:{x:40,y:8}});
-    await expect(page.locator('#luFolderMenu button').first()).toContainText('이 폴더로 들어가기');await expect(page.locator('#luFolderMenu button').nth(1)).toContainText('이름 바꾸기');await page.keyboard.press('Escape'); // UI-폴더이름펼치기: 첫 줄 = 들어가기
+    await expect(page.locator('#luFolderMenu button').first()).toContainText('이 폴더로 들어가기');await expect(page.locator('#luFolderMenu button').nth(1)).toHaveText('새 폴더');await expect(page.locator('#luFolderMenu button').nth(2)).toContainText('이름 바꾸기');await page.keyboard.press('Escape'); // UI-폴더이름펼치기: 첫 줄 = 들어가기
     // 들어간 폴더의 빈 곳도 같은 메뉴(그 폴더 자리).
     await treeEnter(page.locator('#libraryFolderNav [data-lu-nav="fa"]'));
     await ctx(700,600);
