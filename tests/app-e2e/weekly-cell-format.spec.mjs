@@ -42,8 +42,11 @@ for(const [kind,width,touch] of [['PC 마우스',1280,false],['폰 터치',412,t
     // 작은 서식 줄(노트와 같은 단추 줄)이 칸 위에 있다. 칸 글자에 남지 않는 서식(글자색·표 등)은 단추가 없다.
     await expect(docOf(row).locator('.ed-tools')).toBeVisible();
     await expect(docOf(row).locator('.ed-tools [data-ed-cmd="color"],.ed-tools [data-ed-cmd="table"],.ed-tools [data-ed-cmd="highlight"]')).toHaveCount(0);
+    // 굵게: 폰은 서식 줄 [굵게], PC는 처음 묶음 제목을 서식 줄 [굵게]로, 다음 묶음 제목을 Ctrl+B로.
+    let n=0;
     const bold=async()=>{
-      if(width>760)return page.keyboard.press('Control+b');
+      n++;
+      if(width>760&&n>2)return page.keyboard.press('Control+b');
       const b=docOf(row).locator('.ed-tools [data-ed-cmd="strong"]');
       await expect(b).toBeVisible();
       await b.click();

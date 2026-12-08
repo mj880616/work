@@ -375,7 +375,8 @@ const alignIcon = v => { const svg = svgEl('svg', {viewBox: '0 0 14 12', width: 
 // tabMoves: true leaves Tab / Shift+Tab to the page (the focus goes to the next box — a table cell is left and saved). Default false (indent).
 export async function createDocEditor({host, value = null, onChange = null, label = '본문', placeholder = '', head = null, lead = null, photos = null, files = null, onFiles = null, onBox = null, shortcuts = false, lineWidth = false, blocks = null, slash = shortcuts, noteLinks = null, tasks = null, forms = null, pictures = null, tools: showTools = true, only = null, tabMoves = false} = {}) {
   const pm = await loadEditorLib();
-  const shown = key => !only || only.includes(key);
+  // (묶음 단추·⋯ 는 안에 보일 단추가 있을 때만 서므로 only 와 상관없이 둔다.)
+  const shown = key => !only || only.includes(key) || GROUP_KEYS.includes(key) || key === 'gMore';
   const schema = buildSchema(pm);
   const N = schema.nodes, M = schema.marks;
   const start = cleanDoc(value) || emptyDoc();
@@ -3101,6 +3102,8 @@ export async function createDocEditor({host, value = null, onChange = null, labe
   function placeWide() {
     const lay = wideLayout(k => !!buttons[k] && shown(k), wideEvict);
     const row = [], starts = new Set();
+    // V91-BR2 only(표 칸): 넓은 줄에도 [굵게]를 맨 앞에 둔다 — 글자 서식은 보통 서식 창(글을 고르면 뜸)이 맡지만, 칸 줄은 단추가 적어 자리가 있다.
+    if (only && shown('strong')) { row.push(buttons.strong); if (lay.segments.length) starts.add(buttons[lay.segments[0][0]]); }
     lay.segments.forEach((seg, i) => seg.forEach((k, j) => { row.push(buttons[k]); if (i > 0 && j === 0) starts.add(buttons[k]); }));
     row.push(buttons.gMore);
     for (const k of GROUP_KEYS) { buttons[k].hidden = true; if (k !== 'gSym') fillPanel(k, []); }
