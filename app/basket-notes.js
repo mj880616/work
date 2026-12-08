@@ -147,7 +147,7 @@ import {word} from './brand/brand.mjs';
 import {sbActHtml, sbAllHtml} from './select-bar-model.mjs';
 import {fitSelectBar, paintSelectAll} from './select-bar.js';
 // UI-검색창하나로(S70-54): 노트 찾기는 맨 위 칸(화면 찾기 등록), 목록 머리 ⋯는 맨 위 줄 단추 자리(screen-find.js 상자)로.
-import {registerScreenFind, refreshScreenFind, toolsBox, findFor} from './screen-find.js';
+import {registerScreenFind, refreshScreenFind, findFor} from './screen-find.js';
 // UI-고르기막대(S69-85): 노트 고르기 막대도 공용 모양 — [전체 선택][폴더로 옮기기][삭제](좁으면 아이콘만 → ⋯).
 //   S70-64b(명진 11/26 07:46 "그만은 필요없어 폰 뒤로가기 버튼 누르면 되고 Pc는 esc가 그거야"): [✕]·'N개 선택됨' 글자는 두지 않는다.
 //   고른 개수는 화면 읽기에만(kptu-sb-sr). 끄는 동안 '옮기는 중 N개'만 눈에 보인다. 끝내기 = 뒤로가기·Esc.
@@ -237,10 +237,8 @@ export function mountNotes(host, {esc, rt = window.KPTURuntime, onOpenChange = (
   const quick = mountQuick({root:host.querySelector('[data-note-list]'), noteOnly:true, view:'basket', idPrefix:'basketNote',
     onSaved:saved => noteAdded(saved, {open:false}), onBig:(text, upload) => openNew(text, upload), onFolder:trigger => openAddPicker(trigger)});
   const list = host.querySelector('[data-note-list]'), detail = host.querySelector('[data-note-detail]'), status = host.querySelector('[data-note-list-status]');
-  // S70-54 UI-검색창하나로(명진 11/25 21:29 "검색창 두개인데 걍 맨 위 검색창 활용하면 안되나"): 옛 목록 머리 [노트 검색 칸 | ⋯] 줄의 칸은 맨 위 칸이 겸하고
-  // (치면 같은 query → renderList), ⋯는 맨 위 줄 단추 상자에 산다(누르기는 아래 host 누르기 처리 그대로 — 상자도 같은 처리로 보낸다).
-  const tools = toolsBox('notes', 'basket');
-  tools.innerHTML = `<button type="button" class="icon-btn note-folder-more sf-more" data-note-folder-more data-ctx="screen" aria-label="노트 목록 메뉴" title="메뉴" aria-haspopup="true" aria-expanded="false" aria-controls="noteDocMenu">${MORE_ICON}</button>`;
+  // S70-54 UI-검색창하나로(명진 11/25 21:29 "검색창 두개인데 걍 맨 위 검색창 활용하면 안되나"): 옛 목록 머리 [노트 검색 칸 | ⋯] 줄의 칸은 맨 위 칸이 겸한다
+  // (치면 같은 query → renderList). V91-NM1: 맨 위 줄 ⋯ 단추는 없앴다 — 그 메뉴는 목록 빈 곳 우클릭·꾹 누르기(openBlankMenu).
   let findText = '';
   registerScreenFind('notes', {
     label: '노트에서 찾기',
@@ -1218,20 +1216,20 @@ export function mountNotes(host, {esc, rt = window.KPTURuntime, onOpenChange = (
       // NOTE-폴더메뉴새노트(11/07): [새 노트](11/24부터 [이 폴더로 들어가기] 다음) — 기존 새 노트 창이 이 폴더가 골라진 채로 열린다(newNoteIn).
       // UI-폴더이름펼치기(명진 11/24 18:09): 폰 폴더 이름 누르기는 그 자리 펼치기·접기만이라, 들어가기는 이 메뉴 첫 줄.
       return [['data-nx-enter', '이 폴더로 들어가기'], ['data-nx-new-note', '새 노트'], ['data-nx-select', '선택'], ...(canEditFolders() ? [['data-nx-new-in', '새 폴더'], ['data-nx-rename', '이름 바꾸기'], ['data-nx-color', '색 선택…'],
-        ['data-nx-move-folder', '옮기기…'], ...lockItem, ['data-nx-delete-folder', '폴더 삭제', 'basket-menu-danger']] : [])];
+        ['data-nx-move-folder', '옮기기…'], ...lockItem, ['data-nx-delete-folder', '삭제', 'basket-menu-danger']] : [])];
     }
     // PRESS-성명초안삭제(11/09 명진 결정): [성명·보도자료 초안] 메뉴는 기능째 삭제했다(저장해 둔 초안 노트·폴더는 그대로).
-    if (from === 'head') return [...(isPaneAt(at) ? [] : [['data-nx-new-note', '새 노트']]), ['data-nx-form-new', '서식으로 새 노트'], ...(canEditFolders() ? [['data-nx-new-in', folderAt() ? '이 폴더에 새 폴더' : '새 폴더']] : []), ['data-nx-select', '선택'], ...(folderAt() ? [['data-nx-up', '위 폴더로']] : []),
+    // V91-NM1(2026-12-08 사용자 "서식으로 새 노트는 없애고 … 이 폴더에 새폴더 … 걍 새 폴더로 통일 / 위 폴더로 … 없애 / 노트 정렬: 내가 정한 순서로 이것도 없애 /
+    // 이 폴더 삭제도 / 걍 삭제"): 빈 곳 메뉴(머리 ⋯ 단추는 없앴다 — 아래 openBlankMenu)는 짧은 말만. 자리 말(이 폴더에·이 폴더)은 붙이지 않는다(ui-words.md).
+    if (from === 'head') return [...(isPaneAt(at) ? [] : [['data-nx-new-note', '새 노트']]), ...(canEditFolders() ? [['data-nx-new-in', '새 폴더']] : []), ['data-nx-select', '선택'],
       // ①-2: [목록] 보기 정렬(폰은 머리 줄이 없어 여기서만, PC는 머리 칸과 같은 값). 누르면 그 칸, 지금 칸이면 반대로.
       ...(view === 'list' ? [['data-nl-cols-open', '보일 칸…']] : []),
       ...(view === 'list' ? ['title', ...listCols()].filter(k => LIST_HEAD_SORT[k]).map(k => LIST_HEAD_SORT[k]).map(k => { const cur = listSort(), on = cur.key === k; return [`data-nl-sort="${k}"`, `정렬: ${LIST_SORT_NAMES[k]}${on ? ` ${arrowOf(cur.dir)}` : ''}`, on ? 'nl-sort-on' : '']; }) : []),
-      ...(view === 'folder' && canEditFolders() ? [['data-nx-sort', noteSort === 'manual' ? `노트 정렬: ${NOTE_SORT_NAMES.changed} 순으로` : `노트 정렬: ${NOTE_SORT_NAMES.manual}로`]] : []),
-      // NOTE-이 폴더 삭제(S67-34): 들어간 폴더의 ⋯에도 폴더 ⋯의 [폴더 삭제]와 같은 길(deleteFolder: 안의 노트·폴더는 한 단 위로, [되돌리기]).
-      // 맨 위 '노트'·'폴더 없음'에서는 넣지 않는다(folderAt() 없음).
-      ...(folderAt() && canEditFolders() && !(pinLock.notesHidden() && pinLock.folderCovered(folderAt())) ? [['data-nx-delete-folder', '이 폴더 삭제', 'basket-menu-danger']] : []),
-      // S71-61 HWP-노트안으로(2026-11-26 사용자 결정 "노트 안에서만 열게 하자"): HWP 편집은 메뉴가 아니라 노트 화면 ⋯ 안 한 줄(쓰는 법 바로 위).
+      // S71-61 HWP-노트안으로(2026-11-26 사용자 결정 "노트 안에서만 열게 하자"): HWP 편집은 메뉴가 아니라 노트 화면 빈 곳 메뉴 안 한 줄.
       ['data-nx-hwp', 'HWP 편집'],
-      ['data-nx-help', '쓰는 법']]; // HELP-메뉴안쓰는법: 화면 ⋯ 맨 아래
+      // NOTE-이 폴더 삭제(S67-34): 들어간 폴더의 빈 곳 메뉴에도 폴더 줄 메뉴의 [삭제]와 같은 길(deleteFolder: 안의 노트·폴더는 한 단 위로, [되돌리기]).
+      // 맨 위 '노트'·'폴더 없음'에서는 넣지 않는다(folderAt() 없음). 위험 색 줄은 맨 아래.
+      ...(folderAt() && canEditFolders() && !(pinLock.notesHidden() && pinLock.folderCovered(folderAt())) ? [['data-nx-delete-folder', '삭제', 'basket-menu-danger']] : [])];
     return [
       // LIB-최근폴더로가기(S61-12): '최근' 노트 줄(폰 첫 화면 '최근' 상자·PC 처음 '최근' 목록)이면 맨 위 [폴더로 가기].
       ...(from === 'list' && goto ? [['data-nx-goto-folder', GOTO_FOLDER_LABEL]] : []),
@@ -1617,13 +1615,13 @@ export function mountNotes(host, {esc, rt = window.KPTURuntime, onOpenChange = (
   // as letters (this tab's memory only, never browser storage).
   // NOTE-목록에파일놓기: dropped = PC files dropped on the list. Then the window has its own file batch (not the input's), the title box
   // starts with the first file's name, and closing without saving leaves nothing behind (the input's letters and files stay as they were).
-  async function openNew(text = '', upload = null, dropped = null, {formFirst = false} = {}) {
+  async function openNew(text = '', upload = null, dropped = null) {
     if (selected || busy || bigWriter || bigWindowOpen()) return;
     const owner = scope();
     const {openNoteWindow} = await import('./note-window.js');
     if (owner !== scope() || selected || bigWriter) return;
     // NOTE-파일붙이기: the window's [📎 첨부] works on the note input's own files (a saved note empties them).
-    bigWriter = openNoteWindow({text, title:'새 노트', rt, upload, dropped, blocks:true, formFirst, heading:dropped ? droppedTitle(dropped) : '', noteFolder:{label:() => folderName(addTarget()) || OUTSIDE_NAME, get:() => addTarget(), open:trigger => openAddPicker(trigger)}, onClose:({saved, text:value}) => {
+    bigWriter = openNoteWindow({text, title:'새 노트', rt, upload, dropped, blocks:true, heading:dropped ? droppedTitle(dropped) : '', noteFolder:{label:() => folderName(addTarget()) || OUTSIDE_NAME, get:() => addTarget(), open:trigger => openAddPicker(trigger)}, onClose:({saved, text:value}) => {
       bigWriter = null;
       if (owner !== scope()) return;
       if (!dropped) quick.setText(saved ? '' : value);
@@ -2147,15 +2145,6 @@ export function mountNotes(host, {esc, rt = window.KPTURuntime, onOpenChange = (
       if (owner === scope()) report(error?.code === 'note_changed' ? error.message : error?.message && /[가-힣]/.test(error.message) ? error.message : '알림을 저장하지 못했어요. 다시 해 주세요.');
     }
   }
-  // S71-65 ⋯ [서식으로 새 노트]: 내 서식이 하나도 없으면 창을 열지 않고 안내 한 줄(앱이 미리 넣은 서식은 없다). 읽지 못하면 창을 열어 고르기 창이 그 사실을 말한다.
-  async function openFormNew() {
-    const owner = scope();
-    const [{listTemplates}, {TEMPLATE_EMPTY_HINT}] = await Promise.all([import('./note-templates.js'), import('./note-templates-model.mjs')]);
-    const mine = await listTemplates({rt});
-    if (owner !== scope()) return;
-    if (mine.ok && !mine.rows.length) { showToast(TEMPLATE_EMPTY_HINT); return; }
-    void openNew('', null, null, {formFirst:true});
-  }
   // S69-97 노트 서식: 이 노트 글(옛 글은 바꾼 모양)을 이름 붙여 내 서식으로 저장(note-templates.js, 서버 표).
   async function saveForm(note, trigger) {
     if (!note || busy) return;
@@ -2164,7 +2153,7 @@ export function mountNotes(host, {esc, rt = window.KPTURuntime, onOpenChange = (
       const [{saveAsTemplate}, doc] = await Promise.all([import('./note-templates.js'), startValue(note)]);
       const result = await saveAsTemplate(trigger, {name:note.title, doc, rt});
       if (!result || owner !== scope()) return;
-      if (result.ok) showToast(`'${result.name}' 서식으로 저장했어요. 새 노트 창 [넣기] 안 [서식]에서 선택해 쓸 수 있어요.`); else report(result.message);
+      if (result.ok) showToast(`'${result.name}' 서식으로 저장했어요. 노트 쓰기 창 [넣기] 안 [서식 불러오기]에서 선택해 쓸 수 있어요.`); else report(result.message);
     } catch { if (owner === scope()) report('서식을 저장하지 못했어요. 다시 해 주세요.'); }
   }
   async function pin(target = selected) {
@@ -2485,7 +2474,8 @@ export function mountNotes(host, {esc, rt = window.KPTURuntime, onOpenChange = (
     // UI-펼친폴더안놓기전체(S60-13): 폴더로 넣을 때는 그 폴더 안 노트 줄(묶음)도 옅은 바탕 — 자료실·[파일]과 같은 표시. 판정(dropPlan)은 그대로.
     if (plan.kind === 'move' && plan.mark.inside) for (const n of notes) if ((folderOf(n) ?? null) === (plan.target ?? null)) keyEls('n:' + n.id).forEach(el => el.classList.add('nx-drop-group'));
   }
-  const reorderHint = () => notify('노트 순서를 바꾸려면 목록 ⋯ 메뉴에서 정렬을 [내가 정한 순서]로 바꿔 주세요.');
+  // V91-NM1: '내가 정한 순서'로 바꾸는 메뉴 줄은 없앴다(사용자 "노트 정렬: 내가 정한 순서로 이것도 없애") — 안내는 지금 순서만 말한다.
+  const reorderHint = () => notify('수정한 날 순으로 보여서 노트 순서는 바꿀 수 없어요.');
   function handleDrop({id, over, zone}) {
     suppressUntil = Date.now() + 600;
     const plan = dropPlan(id, over, zone); if (!plan) return;
@@ -2718,7 +2708,6 @@ export function mountNotes(host, {esc, rt = window.KPTURuntime, onOpenChange = (
       return;
     }
     if (from.from === 'board') { if (b.hasAttribute('data-nbb-newnote')) { const input = host.querySelector('[data-note-list] textarea[data-quick-input]'); input?.scrollIntoView({block:'nearest'}); input?.focus({preventScroll:true}); } else if (b.hasAttribute('data-nbb-export-pdf')) void exportThisBoard('pdf'); else if (b.hasAttribute('data-nbb-export-html')) void exportThisBoard('html'); return; }
-    if (from.from === 'head' && b.hasAttribute('data-nx-help')) { void import('./help-link.js').then(m => m.openHelp('note')); return; }
     if (from.from === 'head' && b.hasAttribute('data-nx-hwp')) { openHwpView(); return; }
     if (from.from === 'folder' || from.from === 'head') {
       const id = from.from === 'folder' ? from.folderId : at === OUTSIDE ? null : at;
@@ -2727,11 +2716,8 @@ export function mountNotes(host, {esc, rt = window.KPTURuntime, onOpenChange = (
       else if (b.hasAttribute('data-nx-select')) startSelect(from.from === 'folder' ? 'f:' + id : null);
       else if (b.hasAttribute('data-nx-new-note')) newNoteIn(from.from === 'folder' ? from.folderId : folderAt());
       else if (b.hasAttribute('data-nx-enter')) { if (from.from === 'folder' && !wideList.matches && at === null) focusFolder(from.folderId); else enter(from.from === 'folder' ? from.folderId : id); } // 폰 첫 화면 = 돌아올 나무 자리 기억(focusFolder)
-      else if (b.hasAttribute('data-nx-up')) enter(folderById(at)?.parent_id || null);
       else if (b.hasAttribute('data-nx-new-in')) void newFolder(id);
       else if (b.hasAttribute('data-nx-rename')) void renameFolder(id);
-      else if (b.hasAttribute('data-nx-form-new')) void openFormNew();
-      else if (b.hasAttribute('data-nx-sort')) setNoteSort(noteSort === 'manual' ? 'changed' : 'manual');
       else if (b.hasAttribute('data-nl-cols-open')) openMenu(from.trigger, null, 'cols');
       else if (b.dataset.nlSort && NOTE_LIST_SORT_KEYS.includes(b.dataset.nlSort)) setListSort(nextSort(listSort(), b.dataset.nlSort, {descFirst:LIST_SORT_DESC_FIRST}));
       else if (b.hasAttribute('data-nx-move-folder')) openMovePicker(from.trigger, {notes:[], folders:[id]});
@@ -2779,13 +2765,92 @@ export function mountNotes(host, {esc, rt = window.KPTURuntime, onOpenChange = (
     const cell = e.target.closest('[data-nt-cal-cell]'); if (!cell || !host.contains(cell)) return;
     closeMenu(); calDay = cell.dataset.ntCalCell; renderList();
   });
-  // S70-54: 맨 위 줄로 옮긴 목록 머리 ⋯(상자 안)도 같은 메뉴를 연다.
-  // S71-59: PC 틀은 상자가 화면 안 보기 탭 줄(host 안)에 있어 아래 host 누르기 처리가 받는다 — 여기서 또 열면 두 번 눌러 바로 닫힌다.
-  tools.addEventListener('click', e => {
-    if (host.contains(tools)) return;
-    const b = e.target.closest('[data-note-folder-more]'); if (!b || b.disabled) return;
-    if (!busy && (!selected || splitOpen())) openMenu(b, null, pick.active ? 'picked' : 'head');
-  });
+  // V91-NM1(이슈 3788, 2026-12-08 사용자 "이 ... 은 거의 쓰질 않아 아예 없애줘" / "이렇게 빈칸에서 우클릭하면 다 나와"): 노트 화면 머리 ⋯ 단추는 없다
+  // (숨김이 아니라 없음). 그 메뉴(빈 곳 메뉴 = from 'head', 고르기 중이면 'picked')는 목록 빈 곳에서 연다 — 기준표 C2·C5:
+  // PC 우클릭·Shift+F10·메뉴 키 = 누른 자리에, 폰·손가락 = 빈 곳을 꾹(BLANK_HOLD_MS, 움직이지 않고) 누른 뒤 손을 뗄 때(짧은 진동, 뗄 때 따라오는 누름은 삼킴).
+  // 줄·단추·입력칸·노트 읽기·보드 판(제 빈 곳 메뉴가 따로 있음)·메뉴 안은 빈 곳이 아니다. 목록이 짧아 그 아래가 노트 화면 바깥(화면 바탕)이어도
+  // 목록 칸과 같은 열이고 목록 위끝보다 아래면 빈 곳이다(파일 놓기 bindNoteFileDrop과 같은 판정). 메뉴 기준은 누른 자리의 점(menuAt) — 공용 pinAt.
+  const BLANK_HOLD_MS = 500, BLANK_MOVE_PX = 10;
+  const BLANK_SKIP = 'button,a[href],input,textarea,select,label,summary,[contenteditable=""],[contenteditable="true"],[contenteditable="plaintext-only"],[role="button"],[role="treeitem"],[data-reorder-id],.ft-row,[data-note-row],#noteDocMenu,[data-home-quick],[data-nx-select-bar],[data-note-detail],[data-note-board],[data-nbb],[data-nbb-side],[data-ctx-trash],[role="dialog"],.modal';
+  const menuAt = document.createElement('span');
+  menuAt.className = 'nx-menu-at'; menuAt.dataset.nxMenuAt = ''; menuAt.setAttribute('aria-hidden', 'true'); menuAt.setAttribute('aria-controls', 'noteDocMenu');
+  host.append(menuAt);
+  // 제 ⋯가 하나 있는 가장 작은 덩이(카드)는 빈 곳이 아니다(공용 우클릭 context-menu.js와 같은 뜻). 목록 칸 자체는 카드가 아니다.
+  const BLANK_LISTS = '#noteRows,[data-nx-body],.nx-pane,[data-nx-tree],.nx-recent,[data-nx-here],[data-nnm],[data-nx-trash],.note-list-head,[role="group"]';
+  const cardAt = t => {
+    for (let n = t; n && n !== list && list.contains(n); n = n.parentElement) {
+      if (n.matches(BLANK_LISTS)) return false;
+      const k = n.querySelectorAll('[aria-haspopup="true"],[aria-haspopup="menu"]').length;
+      if (k) return k === 1;
+    }
+    return false;
+  };
+  const blankMenuOk = () => !busy && (!selected || splitOpen()) && host.isConnected && !host.hidden && !!host.offsetParent && !list.hidden;
+  function blankAt(e) {
+    const t = e.target instanceof Element ? e.target : null;
+    if (!t || !blankMenuOk()) return false;
+    const sel = window.getSelection?.(); if (sel && !sel.isCollapsed && sel.toString().trim()) return false;
+    if (host.contains(t)) return list.contains(t) && !t.closest(BLANK_SKIP) && !cardAt(t);
+    if (!t.contains(host) || !e.clientX && !e.clientY) return false;
+    const r = list.getBoundingClientRect();
+    return e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top;
+  }
+  function openBlankMenu(x, y) {
+    if (!blankMenuOk()) return;
+    closeMenu();
+    menuAt.style.left = `${Math.round(x)}px`; menuAt.style.top = `${Math.round(y)}px`;
+    window.KPTUContextMenu?.pinAt?.(menuAt, x, y);
+    openMenu(menuAt, null, pick.active ? 'picked' : 'head');
+  }
+  let blankHold = null, blankSwallow = 0;
+  const onBlankContext = e => {
+    if (e.defaultPrevented || e.shiftKey || e.ctrlKey || e.altKey || e.metaKey) return;
+    const t = e.target instanceof Element ? e.target : null;
+    // 자판(Shift+F10·메뉴 키): 초점이 목록 안의 줄·입력칸이 아닌 곳(보기 탭 등)이면 그 칸 아래에 같은 메뉴.
+    const keyboard = e.button !== 2 && e.pointerType !== 'touch'; // 자판 메뉴는 button -1(또는 0), 점은 초점 칸 자리
+    if (keyboard) {
+      if (!t || !list.contains(t) || !blankMenuOk() || t.closest('[data-reorder-id],.ft-row,[data-note-row],#noteDocMenu,[data-home-quick],[data-note-detail],[data-note-board],[data-nbb],[data-nbb-side],input,textarea,select,[contenteditable="true"]')) return;
+      e.preventDefault();
+      const r = t.getBoundingClientRect(); openBlankMenu(r.left + Math.min(r.width / 2, 24), r.bottom);
+      return;
+    }
+    // '폴더 없음' 줄(PC 나무 — 이 줄은 ⋯가 없다) 우클릭 = 폰 그 줄 ⋯와 같은 메뉴([이 폴더로 들어가기][새 노트], 기준표 C1). 빈 곳 메뉴가 아니다.
+    const outside = t && list.contains(t) && e.pointerType !== 'touch' ? t.closest('[data-nx-outside]') : null;
+    if (outside && !outside.querySelector('[data-nx-folder-more]') && blankMenuOk()) {
+      e.preventDefault(); closeMenu();
+      window.KPTUContextMenu?.pinAt?.(outside, e.clientX, e.clientY);
+      openMenu(outside, null, pick.active ? 'picked' : 'folder', null, OUTSIDE);
+      return;
+    }
+    if (!blankAt(e)) return;
+    e.preventDefault();
+    // 손가락 꾹 누르기가 부르는 contextmenu(안드로이드)는 브라우저 메뉴만 막고, 메뉴는 손을 뗄 때 연다(아래).
+    if (blankHold || e.pointerType === 'touch') { if (blankHold) blankHold.ctx = true; return; }
+    openBlankMenu(e.clientX, e.clientY);
+  };
+  // 줄·보드·휴지통의 제 우클릭 처리(안쪽 칸, 먼저 돈다)가 받지 않은 것만. 공용 context-menu.js(문서)보다 먼저 본다 — 그쪽은 목록 빈 곳에서
+  // 옆 칸의 ⋯(두 칸에서 연 노트 ⋯·보드 칩 ⋯)를 누를 수 있어서. 카드(제 ⋯ 하나)는 위 cardAt이 빼므로 카드 우클릭은 공용 길 그대로.
+  host.addEventListener('contextmenu', onBlankContext);
+  // 목록 아래 화면 바탕(노트 화면 바깥 칸) — 같은 까닭으로 문서 잡기 단계에서 먼저.
+  document.addEventListener('contextmenu', e => { if (e.target instanceof Element && !host.contains(e.target) && e.target.contains(host)) onBlankContext(e); }, true);
+  document.addEventListener('pointerdown', e => {
+    if (blankHold) { clearTimeout(blankHold.timer); blankHold = null; }
+    if (e.pointerType !== 'touch' || !e.isPrimary || !blankAt(e)) return;
+    const h = {id:e.pointerId, x:e.clientX, y:e.clientY, held:false, ctx:false};
+    h.timer = setTimeout(() => { if (blankHold !== h) return; h.held = true; try { navigator.vibrate?.(10); } catch { /* 진동 없음 */ } }, BLANK_HOLD_MS);
+    blankHold = h;
+  }, true);
+  const blankEnd = e => {
+    const h = blankHold; if (!h || e.pointerId !== h.id) return;
+    if (e.type === 'pointermove' && Math.hypot(e.clientX - h.x, e.clientY - h.y) < BLANK_MOVE_PX) return;
+    clearTimeout(h.timer); blankHold = null;
+    // 브라우저가 꾹 누르기를 가로채 pointercancel을 내면(실기기: contextmenu 뒤 취소) 그 contextmenu를 받은 때만 연다 — 굴리기 시작의 취소는 열지 않는다.
+    if (!h.held || !(e.type === 'pointerup' || (e.type === 'pointercancel' && h.ctx))) return;
+    blankSwallow = Date.now() + 450;
+    openBlankMenu(h.x, h.y + 4);
+  };
+  for (const type of ['pointermove', 'pointerup', 'pointercancel']) document.addEventListener(type, blankEnd, true);
+  document.addEventListener('click', e => { if (Date.now() < blankSwallow) { blankSwallow = 0; e.preventDefault(); e.stopPropagation(); } }, true);
   host.addEventListener('click', e => {
     const line = e.target.closest('[data-note-file] .file-line-main'); if (line && host.contains(line)) { closeMenu(); pressNoteFile(line); return; }
     // NOTE-사진만보기: 바로 보이는 사진을 누르면 공용 크게 보기(같은 노트 사진끼리 넘기기).
@@ -2819,7 +2884,6 @@ export function mountNotes(host, {esc, rt = window.KPTURuntime, onOpenChange = (
     if (b.hasAttribute('data-nl-ph-sort')) { if (!busy && !selected) openMenu(b, null, 'sort'); return; }
     if (b.hasAttribute('data-nl-ph-cols')) { if (!busy && !selected) openMenu(b, null, 'cols'); return; }
     if (b.hasAttribute('data-nl-cols-menu')) { if (!busy && !selected) openMenu(b, null, 'cols'); return; }
-        if (b.hasAttribute('data-note-folder-more')) { if (!busy && (!selected || splitOpen())) openMenu(b, null, pick.active ? 'picked' : 'head'); return; }
     if (b.hasAttribute('data-note-row-more') || b.hasAttribute('data-nx-folder-more')) { rowMenu(b); return; }
     closeMenu();
     if (busy) return;
@@ -2988,7 +3052,6 @@ export function mountNotes(host, {esc, rt = window.KPTURuntime, onOpenChange = (
       endSelect(); if (selected?.id !== note.id) open(note.id, {focus:false}); void startEdit(); return true;
     },
   }, {active:() => !busy && !editing && (!selected || splitOpen()) && view !== 'board', blocked:() => !!menu || folderSheetOpen()});
-  // S70-54: 목록 머리 ⋯가 맨 위 줄 상자(tools)로 옮겨 가 메뉴를 닫은 뒤 커서가 그 ⋯에 있다 — 같은 키 규칙(Esc = 메뉴 닫기·고르기 끝)을 상자에도 붙인다.
   const onListKey = e => {
     if (e.key !== 'Escape') return;
     if (menu) { e.preventDefault(); e.stopPropagation(); closeMenu({focus:true}); return; }
@@ -3000,11 +3063,10 @@ export function mountNotes(host, {esc, rt = window.KPTURuntime, onOpenChange = (
     else void askUp(e.target instanceof Element ? e.target : null);
   };
   host.addEventListener('keydown', onListKey);
-  tools.addEventListener('keydown', e => { if (!host.contains(tools)) onListKey(e); }); // S71-59: PC 틀은 상자가 host 안 — host 처리 한 번만
   // S70-64b: 막대에 [✕]가 없으니, 누른 곳(커서)이 노트 칸 밖(문서 바탕 등)이어도 노트 화면이 보이는 동안 Esc = 고르기 끝(자료실·줄 고르기와 같음).
   // STD-Esc풀기(S71-45): 자료실·[파일]과 같은 공용 bindEscClear 하나(글 쓰는 칸·창·열린 메뉴가 먼저).
   bindEscClear(() => { if (!pick.active) return false; endSelect(); return true; }, {
-    active:e => pick.active && !selected && !busy && host.isConnected && !!host.offsetParent && !host.contains(e.target) && !tools.contains(e.target),
+    active:e => pick.active && !selected && !busy && host.isConnected && !!host.offsetParent && !host.contains(e.target),
     blocked:e => !!menu || (e.target instanceof Element && !!e.target.closest('[role="dialog"],.modal'))});
   // NOTE-보기3가지 ①: 폰은 좌우로 밀어 보기 전환(왼쪽으로 밀면 폴더 → 목록 → 보드). 보드 판 위는 판 이동이라 빼고(판이 먼저, data-nb-scroll),
   // 보드에서는 위쪽 줄(검색 칸 줄·보드 칸 줄)에서 밀거나 전환 단추를 누른다. 꾹 눌러 잡은 줄·선택 모드·열린 노트·글 칸에서는 밀기를 보지 않는다.

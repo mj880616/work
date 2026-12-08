@@ -1,7 +1,7 @@
 // S69-97 NOTE-에버노트 ①②③ (명진 11/25 03:19~03:23 "좋아 모두 다 넣어!"). 합성 데이터만, 구글 할 일은 가짜 서버(google-tasks 함수 자리).
 // ① 노트 체크칸 → [구글 할 일로] → 구글 할 일이 생기고 연결이 저장된다 → 구글에서 끝내면 노트 체크(읽기·편집)가 맞춰진다 → 노트에서 체크를 풀면 구글도 풀린다.
 // ② 노트 ⋯ [알림 걸기…] → 빠른 고르기로 예약(metadata.alarm, updated_at 그대로) → 읽기 머리 줄 → 줄을 눌러 [알림 끄기].
-// ③ 노트 ⋯ [서식으로 저장] → 서버 표에 저장 → 목록 ⋯ [서식으로 새 노트] → 그 서식을 골라 새 노트 창에 글·제목이 들어간다. 앱이 미리 넣은 기본 서식은 없고(S71-65), 서식 넣기는 도구 줄 [넣기 ▾] › [서식].
+// ③ 노트 ⋯ [서식으로 저장] → 서버 표에 저장 → 새 노트 창 [서식 불러오기] → 그 서식을 골라 새 노트 창에 글·제목이 들어간다. 앱이 미리 넣은 기본 서식은 없고(S71-65), 서식 넣기는 도구 줄 [넣기 ▾] › [서식].
 import {test, expect} from '@playwright/test';
 import {openHome} from './helpers/home-entry.mjs';
 import {noteMenuAction} from './helpers/note-menu.mjs';
@@ -140,7 +140,7 @@ for (const width of [1280, 390]) {
     expect(s.errors).toEqual([]);
   });
 
-  test(`③ 서식으로 저장 → 서식으로 새 노트 · 넣기 ▾ › 서식(내 서식만, 기본 서식 없음) ${width}`, async ({page}) => {
+  test(`③ 서식으로 저장 → 새 노트 창 [서식 불러오기](내 서식만, 기본 서식 없음) ${width}`, async ({page}) => {
     test.setTimeout(60000);
     await page.setViewportSize({width, height: 900});
     const s = await setup(page);
@@ -155,24 +155,25 @@ for (const width of [1280, 390]) {
     expect(s.templates[0].workspace_id).toBeTruthy();
     expect(s.templates[0].doc.doc.content[1].attrs).toEqual({marker: 'check'});
     await expect(page.locator('#toast')).toContainText("'내 할 일 틀' 서식으로 저장했어요.");
-    // 목록 ⋯ [서식으로 새 노트]: 새 노트 창이 열리고 고르기창이 바로 뜬다. 고르기창에는 내 서식만(앱이 미리 넣은 서식 없음).
+    // V91-NM1(2026-12-08 사용자 "서식으로 새 노트는 없애고 노트 편집화면에서 서식 불러오기로 대체"): 목록 메뉴 [서식으로 새 노트]는 없다.
+    // 새 노트 창을 열고 위 도구 줄 [서식 불러오기]로 고른다. 고르기창에는 내 서식만(앱이 미리 넣은 서식 없음).
     await page.evaluate(() => window.KPTURouter.go('home'));
     await page.evaluate(() => window.KPTURouter.go('basket'));
     await chooseBasketKind(page, 'note');
-    await expect(page.locator('[data-note-folder-more]')).toBeVisible();
-    await press(page.locator('[data-note-folder-more]'));
-    await press(page.locator('#noteDocMenu [data-nx-form-new]'));
+    await expect(page.locator('[data-note-folder-more]')).toHaveCount(0);
+    await press(page.locator('[data-note-list] [data-quick-big]'));
     await expect(edWin(page)).toBeVisible();
+    // 제목 줄에는 [서식 ▾]가 없고, 위 도구 줄 [서식 불러오기](폰은 [넣기 ▾] 안, 넓은 화면은 [⋯] 안 — NOTE-노트편집기PC ③).
+    await expect(page.locator('#edWindow [data-edw-form]')).toHaveCount(0);
+    await expect(page.locator(`#edWindow [data-ed-panel="${touch ? 'gInsert' : 'gMore'}"] [data-ed-cmd="form"]`)).toHaveText('서식 불러오기');
+    await edCmd(edWin(page), 'form', {tap: touch});
     const picks = page.locator('.kptu-ask .kptu-ask-pick');
     await expect(picks.filter({hasText: '내 할 일 틀'})).toBeVisible();
     for (const gone of ['회의록', '주간 계획', '통화 기록', '기본 서식']) await expect(page.locator('.kptu-ask')).not.toContainText(gone);
     await press(picks.filter({hasText: '내 할 일 틀'}));
     await expect(edWinText(page).locator('li')).toHaveText(['보고서 쓰기', '전화하기']);
     await expect(page.locator('#edWindow [data-edw-title]')).toHaveValue('내 할 일 틀');
-    // 제목 줄에는 [서식 ▾]가 없고, 위 도구 줄 [넣기 ▾] 안 [서식]으로 한 번 더 넣으면 쓴 글 뒤에 붙는다.
-    await expect(page.locator('#edWindow [data-edw-form]')).toHaveCount(0);
-    // 폰은 [넣기 ▾] 안, 넓은 화면은 [⋯] 안(NOTE-노트편집기PC ③).
-    await expect(page.locator(`#edWindow [data-ed-panel="${touch ? 'gInsert' : 'gMore'}"] [data-ed-cmd="form"]`)).toHaveText('서식');
+    // 한 번 더 넣으면 쓴 글 뒤에 붙는다.
     await edCmd(edWin(page), 'form', {tap: touch});
     await expect(picks).toHaveCount(2); // 내 서식 하나 + [내 서식 삭제…]
     await press(picks.filter({hasText: '내 할 일 틀'}));
@@ -180,15 +181,11 @@ for (const width of [1280, 390]) {
     expect(s.errors).toEqual([]);
   });
 
-  test(`④ 내 서식이 없으면 안내 한 줄(⋯ 서식으로 새 노트 · 넣기 ▾ › 서식) ${width}`, async ({page}) => {
+  test(`④ 내 서식이 없으면 안내 한 줄(넣기 ▾ › 서식 불러오기) ${width}`, async ({page}) => {
     await page.setViewportSize({width, height: 900});
     const s = await setup(page);
     await page.evaluate(() => window.KPTURouter.go('basket'));
     await chooseBasketKind(page, 'note');
-    await press(page.locator('[data-note-folder-more]'));
-    await press(page.locator('#noteDocMenu [data-nx-form-new]'));
-    await expect(page.locator('#toast')).toContainText('노트 ⋯ [서식으로 저장]으로 내 서식을 만들어요');
-    await expect(edWin(page)).toBeHidden();
     await press(page.locator('[data-note-list] [data-quick-big]'));
     await expect(edWin(page)).toBeVisible();
     await edCmd(edWin(page), 'form', {tap: touch});

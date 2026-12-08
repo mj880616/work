@@ -28,9 +28,10 @@ test('이 노트를 HWP로: 한 번짜리 넘김은 로그인한 사람·작업�
   assert.equal(takeHwpConvertRequest(rt('u1')), null);
 });
 
-test('노트 ⋯: 화면 ⋯에 [HWP 편집], 노트 한 개 ⋯에 [이 노트를 HWP로] — 기존 화면·변환 흐름으로 간다', () => {
+test('노트 ⋯: 화면 빈 곳 메뉴에 [HWP 편집], 노트 한 개 ⋯에 [이 노트를 HWP로] — 기존 화면·변환 흐름으로 간다', () => {
   const notes = read('app/basket-notes.js');
-  assert.match(notes, /\['data-nx-hwp', 'HWP 편집'\],\s*\n\s*\['data-nx-help', '쓰는 법'\]/, '화면 ⋯ 쓰는 법 바로 위');
+  assert.match(notes, /\['data-nx-hwp', 'HWP 편집'\],/, '빈 곳 메뉴(V91-NM1: 머리 ⋯ 없음)에 HWP 편집 한 줄');
+  assert.doesNotMatch(notes, /\['data-nx-help', '쓰는 법'\]/, 'V91-NM1: 노트 메뉴 [쓰는 법] 없음');
   assert.match(notes, /\['data-note-to-hwp', '이 노트를 HWP로'\]/);
   assert.match(notes, /from\.from === 'head' && b\.hasAttribute\('data-nx-hwp'\)\) \{ openHwpView\(\); return; \}/);
   assert.match(notes, /else if \(b\.hasAttribute\('data-note-to-hwp'\)\) noteToHwp\(note\);/);

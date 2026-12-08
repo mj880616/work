@@ -4,6 +4,7 @@ import { chooseBasketKind } from './helpers/basket-kind.mjs';
 import { installViewPrefsServer } from './helpers/view-prefs-server.mjs';
 import { checkSplit } from './helpers/split-check.mjs';
 import { folderSheet, pickInSheet } from './helpers/folder-sheet.mjs';
+import { openNoteBlankMenu } from './helpers/note-blank-menu.mjs';
 // S48-28: 폴더 이름은 공용 작은 글 입력창(.kptu-ask, app/small-notice.js askText)으로 묻는다. 글을 넣고 [확인]을 누른다.
 async function answerText(page, value) {
   const ask = page.locator('.kptu-ask');
@@ -161,7 +162,7 @@ for (const width of [390, 1280]) test(`select mode: [선택] → pick rows → m
   expect(f.rows.filter(r => r.metadata.folder_id === U(1)).map(r => r.id).sort()).toEqual(['n1', 'n3']);
   // Esc leaves select mode without writing.
   const before = f.writes.length;
-  await press(page, page.locator('[data-note-folder-more]'), width);
+  await openNoteBlankMenu(page);
   await press(page, page.locator('#noteDocMenu [data-nx-select]'), width);
   await expect(page.locator('[data-nx-select-bar]')).toBeVisible();
   await page.keyboard.press('Escape');
@@ -202,13 +203,13 @@ for (const width of [390, 1280]) test(`new folder inside a folder, delete moves 
   expect(f.errors).toEqual([]);
 });
 
-// S67-34: 들어간 폴더의 위 ⋯에 [이 폴더 삭제] — 폴더 ⋯의 [폴더 삭제]와 같은 길(안의 노트는 한 단 위로, 삭제하지 않음), 삭제 뒤 위 폴더로.
+// S67-34: 들어간 폴더의 빈 곳 메뉴에 [삭제](V91-NM1: 옛 '이 폴더 삭제', 머리 ⋯ 대신 빈 곳 우클릭·꾹 누르기) — 폴더 줄 메뉴의 [삭제]와 같은 길(안의 노트는 한 단 위로, 삭제하지 않음), 삭제 뒤 위 폴더로.
 // 맨 위 '노트'(들어간 폴더 없음)에서는 이 항목이 메뉴에 없다.
-for (const width of [390, 1280]) test(`entered folder head ⋯ [이 폴더 삭제] → notes go up, lands on the parent; not at the top ${width}`, async ({ page }) => {
+for (const width of [390, 1280]) test(`entered folder blank-spot menu [삭제] → notes go up, lands on the parent; not at the top ${width}`, async ({ page }) => {
   const sub = { id: U(2), workspace_id: 'w', parent_id: U(1), name: '하위', sort_order: 1024, created_at: '2026-10-02T00:00:00Z' };
   const f = await fixture(page, width, { more: [sub] });
   // 맨 위: 항목 없음(렌더 안 함).
-  await press(page, page.locator('[data-note-folder-more]'), width);
+  await openNoteBlankMenu(page);
   await expect(page.locator('#noteDocMenu [data-nx-select]')).toBeVisible();
   await expect(page.locator('#noteDocMenu [data-nx-delete-folder]')).toHaveCount(0);
   await page.keyboard.press('Escape');
@@ -224,9 +225,9 @@ for (const width of [390, 1280]) test(`entered folder head ⋯ [이 폴더 삭�
   if (width >= 761) { await press(page, page.locator(`[data-nx-tree] [data-nx-folder-more="${sub.id}"]`), width); await page.locator('#noteDocMenu [data-nx-enter]').click(); }
   else { await press(page, page.locator(`#noteRows [data-nx-folder-more="${sub.id}"]`).first(), width); await press(page, page.locator('#noteDocMenu [data-nx-enter]'), width); }
   await expect(here(page)).toContainText('하위');
-  await press(page, page.locator('[data-note-folder-more]'), width);
+  await openNoteBlankMenu(page);
   const del = page.locator('#noteDocMenu [data-nx-delete-folder]');
-  await expect(del).toHaveText('이 폴더 삭제');
+  await expect(del).toHaveText('삭제');
   await press(page, del, width);
   await expect(page.locator('.kptu-ask')).toContainText('노트 1개·폴더 0개');
   await press(page, page.locator('.kptu-ask button', { hasText: '삭제' }), width);

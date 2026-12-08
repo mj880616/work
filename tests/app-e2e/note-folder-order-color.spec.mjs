@@ -3,6 +3,7 @@ import { folderSheet } from './helpers/folder-sheet.mjs';
 import { openHome } from './helpers/home-entry.mjs';
 import { chooseBasketKind } from './helpers/basket-kind.mjs';
 import { installViewPrefsServer } from './helpers/view-prefs-server.mjs';
+import { openNoteBlankMenu } from './helpers/note-blank-menu.mjs';
 import { treeEnter } from './helpers/tree-enter.mjs';
 // S49-38 FOLDER-순서·색 ② (설계 docs/design/folder-color-order.md): 노트 폴더·노트 끌기 순서(줄 사이 = 순서 / 줄 가운데 = 넣기), 색 8가지(고르기·새로고침 뒤 유지·
 // 폴더 고르기 창·꼬리표·포스트잇 같은 색), 노트 정렬 [내가 정한 순서]일 때만 노트 끌기, 폰은 꾹 눌러 끌기, 키보드는 Alt+↑↓(S70-04: 메뉴 [위로][아래로]는 없앴다). 이름·내용은 모두 가짜.
@@ -205,20 +206,27 @@ test.describe('PC 1440', () => {
     expect(f.errors).toEqual([]);
   });
 
-  test('노트 순서: 정렬이 [수정한 날]이면 끌어도 안내만, [내가 정한 순서]면 끌어서 저장, 새로고침해도 같은 순서', async ({ page }) => {
+  // V91-NM1(2026-12-08 사용자 "노트 정렬: 내가 정한 순서로 이것도 없애"): 메뉴의 [노트 정렬: …] 줄은 없다. 이미 서버에 '내가 정한 순서'가 기억된
+  // 사람은 그대로 끌어서 순서를 바꾼다(아래는 서버 값으로 그 상태를 만든다).
+  test('노트 순서: 정렬이 [수정한 날]이면 끌어도 안내만(메뉴에 정렬 줄 없음), [내가 정한 순서]면 끌어서 저장, 새로고침해도 같은 순서', async ({ page }) => {
     const f = await fixture(page, 1440);
     await enterNxFolder(page, U(1));
     expect(await noteOrder(page)).toEqual(['n1', 'n2', 'n3']);
     // 고친 날 정렬: 같은 폴더 안 노트 위에 놓으면 아무것도 저장하지 않고 안내.
     await mouseDrag(page, '#noteRows [data-nx-note="n3"]', '#noteRows [data-nx-note="n1"]', 'before');
-    await expect(page.locator('#kptuNotice')).toContainText('내가 정한 순서');
+    await expect(page.locator('#kptuNotice')).toContainText('수정한 날 순');
     expect(f.writes.filter(w => w.table === 'notes')).toEqual([]);
     expect(await noteOrder(page)).toEqual(['n1', 'n2', 'n3']);
-    // 정렬을 내가 정한 순서로(서버에 기억).
-    await page.locator('[data-note-folder-more]').click();
-    await expect(page.locator('#noteDocMenu [data-nx-sort]')).toContainText('내가 정한 순서');
-    await page.locator('#noteDocMenu [data-nx-sort]').click();
-    await expect.poll(() => f.server.value?.note_sort).toBe('manual');
+    // 빈 곳 메뉴에 정렬 줄이 없다(끌기 직후 누름 삼킴 시간이 지난 뒤).
+    await tick(page);
+    await openNoteBlankMenu(page);
+    await expect(page.locator('#noteDocMenu [data-nx-sort]')).toHaveCount(0);
+    await expect(page.locator('#noteDocMenu button', { hasText: '노트 정렬' })).toHaveCount(0);
+    await page.keyboard.press('Escape');
+    // 서버에 '내가 정한 순서'가 기억된 사람(옛 메뉴로 켠 사람).
+    f.server.value = { ...(f.server.value || {}), note_sort: 'manual' };
+    await page.reload(); await f.show();
+    await enterNxFolder(page, U(1));
     // n3을 n1 앞으로 → n3 맨 앞.
     await mouseDrag(page, '#noteRows [data-nx-note="n3"]', '#noteRows [data-nx-note="n1"]', 'before');
     await expect.poll(() => noteOrder(page)).toEqual(['n3', 'n1', 'n2']);
@@ -239,11 +247,6 @@ test.describe('PC 1440', () => {
     await page.reload(); await f.show();
     await enterNxFolder(page, U(1));
     await expect.poll(() => noteOrder(page)).toEqual(['n1', 'n3', 'n2']);
-    // 다시 고친 날로.
-    await page.locator('[data-note-folder-more]').click();
-    await page.locator('#noteDocMenu [data-nx-sort]').click();
-    await expect.poll(() => f.server.value?.note_sort).toBe('changed');
-    await expect.poll(() => noteOrder(page)).toEqual(['n1', 'n2', 'n3']);
     expect(f.errors).toEqual([]);
   });
 
@@ -252,7 +255,7 @@ test.describe('PC 1440', () => {
     const f = await fixture(page, 1440);
     for (const n of [1, 2, 3]) {
       await more(page, U(n)).click();
-      await expect(rootMenu(page).locator('button')).toHaveText(['이 폴더로 들어가기', '새 노트', '선택', '새 폴더', '이름 바꾸기', '색 선택…', '옮기기…', '잠금', '폴더 삭제']);
+      await expect(rootMenu(page).locator('button')).toHaveText(['이 폴더로 들어가기', '새 노트', '선택', '새 폴더', '이름 바꾸기', '색 선택…', '옮기기…', '잠금', '삭제']);
       await page.keyboard.press('Escape');
     }
     await page.locator(`[data-nx-tree] [data-nx-folder="${U(3)}"] button`).first().focus();

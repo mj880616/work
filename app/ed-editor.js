@@ -225,8 +225,9 @@ const MORE = [
   ['strike', '취소선', null], ['quote', '인용', null], ['rule', '구분선', null], ['vrule', '세로 구분선', null],
   ['indent', '들여쓰기', null], ['outdent', '내어쓰기', null], ['clear', '서식 삭제', null],
   ['nowStamp', '지금 시각', null], ['plainPaste', '서식 없이 붙여넣기', null], ['symBracket', '「」 ▾', '괄호·단위 기호 선택'],
-  // S71-65 노트 서식: [넣기 ▾] 안 [서식] (only where the opener gives `forms`: a new note's window). It opens the opener's own picker.
-  ['form', '서식', '서식 넣기'],
+  // S71-65 노트 서식: [넣기 ▾] 안 [서식 불러오기] (only where the opener gives `forms`: a new note's window). It opens the opener's own picker.
+  // V91-NM1(2026-12-08 사용자 "서식으로 새 노트는 없애고 노트 편집화면에서 서식 불러오기로 대체"): 이름만 [서식 불러오기]로(같은 기능).
+  ['form', '서식 불러오기', '서식 불러오기'],
 ];
 const ALIGNS = [['left', '왼쪽'], ['center', '가운데'], ['right', '오른쪽'], ['justify', '양쪽']];
 // Signs that open a row of similar signs (사용자 19:33: 비슷한 기호 펼치기). The first one is the button's own sign.
