@@ -495,7 +495,7 @@ test.describe('윈도우 PC 1440 · 바구니 0.5.0 문(내 PC 쓰기)', () => {
     const folder = list(page).locator(at('data-fx-row', 'pc:C:\\문서\\하위_예시'));
     await folder.click({ button: 'right' });
     await expect(menu(page)).toBeVisible();
-    await expect(menu(page).locator('[data-row-item]')).toHaveText(['이 폴더로 들어가기', '선택', '새 폴더', '업무 자료로 보내기', '복사', '폴더로 옮기기…', '이름 바꾸기', '경로 복사', '위에 고정', '삭제']); // S53-8: 폴더째 복사·자료실로 보내기
+    await expect(menu(page).locator('[data-row-item]')).toHaveText(['이 폴더로 들어가기', '선택', '새 폴더', '이름 바꾸기', '폴더로 옮기기…', '업무 자료로 보내기', '복사', '경로 복사', '위에 고정', '삭제']); // S53-8: 폴더째 복사·자료실로 보내기
     await menu(page).getByRole('button', { name: '삭제', exact: true }).click();
     await ask(page).getByRole('button', { name: '휴지통으로' }).click();
     await expect(folder).toHaveCount(0);

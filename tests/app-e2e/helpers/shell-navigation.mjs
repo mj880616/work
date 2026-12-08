@@ -114,12 +114,13 @@ export async function clickView(page,view){
   await page.locator('#mobileMenu').waitFor({state:'hidden'});
 }
 
-// S71-61 HWP-노트안으로: 노트 화면(하단바·왼쪽 메뉴의 [노트], 없으면 [메뉴] 창) → 노트 화면 ⋯ → [HWP 편집].
+// S71-61 HWP-노트안으로: 노트 화면(하단바·왼쪽 메뉴의 [노트], 없으면 [메뉴] 창) → 노트 화면 빈 곳 메뉴(V91-NM1: 머리 ⋯ 없음 — 우클릭·꾹 누르기) → [HWP 편집].
 export async function openHwpFromNote(page){
   const {chooseBasketKind}=await import('./basket-kind.mjs');
+  const {openNoteBlankMenu}=await import('./note-blank-menu.mjs');
   if(await page.evaluate(()=>window.KPTURouter?.current!=='basket'||document.querySelector('#basketView')?.dataset.kind!=='note'))await chooseBasketKind(page,'note');
-  const more=page.locator('[data-note-folder-more]:visible').first(),item=page.locator('#noteDocMenu:not([hidden]) [data-nx-hwp]');
-  await more.click();
+  const item=page.locator('#noteDocMenu:not([hidden]) [data-nx-hwp]');
+  await openNoteBlankMenu(page);
   await item.click();
   await page.waitForFunction(()=>!document.querySelector('#hwpView')?.classList.contains('hidden'));
 }

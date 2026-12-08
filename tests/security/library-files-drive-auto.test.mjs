@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
-  createDriveAuto, planAuto, planFolders, planFollow, FOLLOW_QUIET_MS, parseAutoRequest, registeredIds, appFolderIdsFrom, skipFolder, AUTO_NOTE, EVENT_FOLDER_NAME, RECENT_MS, ADD_MAX, FOLDER_MAKE_MAX,
+  createDriveAuto, planAuto, planFolders, planFollow, topReport, topFolderSkip, FOLLOW_QUIET_MS, parseAutoRequest, registeredIds, appFolderIdsFrom, skipFolder, AUTO_NOTE, EVENT_FOLDER_NAME, RECENT_MS, ADD_MAX, FOLDER_MAKE_MAX,
 } from '../../supabase/functions/library-files/drive-auto.mjs';
 import { skipReason } from '../../supabase/functions/library-files/drive-skip.mjs';
 import { EVENT_ATTACH_FOLDER } from '../../supabase/functions/_shared/event-attach-file.ts';
@@ -142,7 +142,7 @@ function world(over = {}) {
   };
   const admin = fakeClient(tables, over.adminOpts), db = fakeClient(tables, over.dbOpts);
   const dr = fakeDrive(driveFiles, over.driveOpts);
-  const auto = createDriveAuto({ admin, db, fetch: dr.fetch, token: 't', workspaceId: 'w1', userId: 'u1', titleFor: n => n.replace(/\.[^.]+$/, ''), classify: () => ({ category: '기타', tags: [] }), now: () => NOW, log: () => {} });
+  const auto = createDriveAuto({ admin, db, fetch: dr.fetch, token: 't', workspaceId: 'w1', userId: 'u1', titleFor: n => n.replace(/\.[^.]+$/, ''), classify: () => ({ category: '기타', tags: [] }), now: () => NOW, log: () => {}, info: over.info ?? (() => {}) });
   return { auto, tables, admin, db, dr, driveFiles };
 }
 const docsOf = (tables, ws = 'w1') => tables.app_documents.filter(d => d.workspace_id === ws);
@@ -534,4 +534,70 @@ test('S70-73c planFollow: 부모가 둘 이상이면 그대로, 한 번에 max�
   const p = planFollow({ docs, files, items, appPair, pairOf, libraryId: LIB, now: NOW, max: 1 });
   assert.deepEqual(p.moves, [{ docId: 'd0', from: 'A', to: 'B' }]);
   assert.equal(p.more, true); assert.equal(p.skipped.parents, 1); assert.equal(p.skipped.unknown, 1);
+});
+
+// V92-LB1(요청 #3838): 드라이브 자료실 맨 위(폴더 밖) 파일·맨 위 폴더가 업무 자료와 어디서 어긋나는지 숫자로만 센다. 동작은 그대로.
+test('V92-LB1 topReport: 맨 위 파일을 등록 자리(폴더 밖·살아 있는 폴더·휴지통 폴더)와 건너뛴 까닭으로 센다', () => {
+  const files = [
+    file('t-out', '가.hwp', LIB), file('t-live', '나.hwp', LIB), file('t-trash', '다.hwp', LIB), file('t-new', '라.pptx', LIB),
+    file('sub-f', '하위.pdf', id('edu')), folder('t-fold', '폴더', LIB),
+  ];
+  const registered = new Set([id('t-out'), id('t-live'), id('t-trash'), id('sub-f')]);
+  const fileDoc = new Map([[id('t-out'), 'd1'], [id('t-live'), 'd2'], [id('t-trash'), 'd3'], [id('sub-f'), 'd4']]);
+  const items = [{ document_id: 'd2', folder_id: 'af-live' }, { document_id: 'd3', folder_id: 'af-gone' }, { document_id: 'd4', folder_id: 'af-live' }];
+  const plan = { add: [{}], skipped: { registered: 3, same: 2, others: 1, recent: 0 } };
+  const r = topReport({ files, libraryId: LIB, registered, fileDoc, items, liveFolders: new Set(['af-live']), plan, topFolders: { paired: 12, unpaired: 0, skipped: { app: 1 } } });
+  assert.equal(r.files, 4, '맨 위 파일만(하위 폴더 파일·폴더 자신은 빼고)');
+  assert.deepEqual(r.registered, { outside: 1, live: 1, trashed: 1 });
+  assert.equal(r.add, 1);
+  assert.deepEqual(r.skipped, { same: 2, others: 1 }, '0과 registered는 빼고 까닭만');
+  assert.deepEqual(r.folders, { paired: 12, unpaired: 0, skipped: { app: 1 } });
+});
+
+test('V92-LB1 topFolderSkip: 나무 훑기가 들어가지 않는 맨 위 폴더의 까닭(skipFolder와 같은 판정)', () => {
+  const app = new Set([id('basket')]);
+  const cases = [
+    [folder('rec', '회의 녹음', LIB, { appProperties: { kptu_meeting: 'recordings' } }), 'app'],
+    [folder('basket', '아무 이름', LIB), 'setting'],
+    [folder('keyb', '폰 키 백업', LIB), 'secret'],
+    [folder('wait', '정리 대기', LIB), 'name'],
+    [folder('plain', '교육', LIB), null],
+  ];
+  for (const [f, why] of cases) {
+    assert.equal(topFolderSkip(f, app), why, f.name);
+    assert.equal(!!why, skipFolder(f, app), '들어가지 않는 판정은 skipFolder와 같다: ' + f.name);
+  }
+});
+
+test('V92-LB1 자료실을 열 때(drive-auto) 맨 위 어긋남 숫자를 답(top)과 서버 기록 한 줄로 — 이름·id 없음, 등록 동작 그대로', async () => {
+  const lines = [];
+  const extra = [
+    folder('rec', '회의 녹음', LIB, { appProperties: { kptu_meeting: 'recordings' } }),
+    file('recf', '녹음.m4a', id('rec'), { mimeType: 'audio/mp4', md5Checksum: '8'.repeat(32), size: '11' }),
+    file('dup', '같은 내용.hwp', LIB, { md5Checksum: M1, size: '100' }),
+    file('gone', '휴지통 폴더 자료.hwp', LIB, { md5Checksum: '9'.repeat(32), size: '12' }),
+  ];
+  const base = world({ driveFiles: extra, info: t => lines.push(t),
+    docs: [{ id: 'd-gone', workspace_id: 'w1', file_id: id('gone'), file_size: 12, mime_type: 'application/x-hwp', previous_files: [] }],
+    tables: {} });
+  base.tables.app_library_folders.push({ id: 'af-trash', workspace_id: 'w1', drive_folder_id: null, deleted_at: '2026-11-30T00:00:00Z' });
+  base.tables.app_library_folder_items.push({ document_id: 'd-gone', folder_id: 'af-trash', workspace_id: 'w1' });
+  const r = await base.auto.run();
+  assert.equal(r.ok, true);
+  // 등록 동작은 그대로(첫 시험과 같은 4개 — 같은 내용·휴지통 폴더 자료·앱 표식 폴더 안 녹음은 넣지 않음).
+  assert.equal(r.added, 4);
+  assert.ok(r.top, '답에 top');
+  assert.equal(r.top.registered.trashed, 1, '휴지통 폴더에 든 자료의 드라이브 파일이 맨 위에 남음');
+  assert.equal(r.top.skipped.same, 1, '같은 내용 자료가 이미 있어 건너뜀');
+  assert.equal(r.top.skipped.others, 1);
+  assert.equal(r.top.add, 1, '맨 위 파일.hwp 하나는 이번에 들어감');
+  assert.equal(r.top.folders.skipped.app, 2, '앱 표식 맨 위 폴더(회의 녹음 등)는 들어가지 않음');
+  assert.equal(r.top.folders.unpaired, 1, '짝 없는 맨 위 폴더(드라이브에서 만든 폴더)');
+  assert.equal(lines.length, 1);
+  const text = JSON.stringify(lines[0]);
+  for (const f of base.driveFiles) {
+    assert.equal(text.includes(f.id), false, 'id를 남기지 않는다');
+    assert.equal(text.includes(String(f.name)), false, '이름을 남기지 않는다: ' + f.name);
+  }
+  assert.equal(text.includes('d-gone'), false);
 });

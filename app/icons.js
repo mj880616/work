@@ -1,6 +1,6 @@
 // V88-RD1 원문 막대 단추 통일(명진 12/7 "복사는 아이콘화, 네 버튼 디자인 통일" → A안: 선 없는 같은 크기 아이콘 단추).
 // 막대 아이콘 단추의 그림과 단추 HTML을 한 곳에서 만든다. 모양(32px·선 없음·누를 때만 연한 바탕·누르는 범위 44px)은 ui-standard.css `.ds-doc-icon` 한 곳이 정한다.
-// 쓰는 곳: 읽을 거리 글 보기 원문 막대(now-detail.js)·저장한 글 글 보기 머리(reading.js)·글자 크기 [−][+](text-size.js). 화면 CSS는 자리만.
+// 쓰는 곳: 읽을 거리 글 보기 원문 막대(now-detail.js)·저장한 글 글 보기 머리(reading.js)·글자 크기 [−][+](text-size.js)·본문 폭 [↔](reading-width.js). 화면 CSS는 자리만.
 // 그림은 16px 선 아이콘, 획 1.4·둥근 끝(select-bar-model.mjs 고르기 막대와 같은 한 벌). 새 그림은 여기에만 더한다.
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
 
@@ -9,6 +9,7 @@ export const DOC_ICON = Object.freeze({
   translate: '<circle cx="8" cy="8" r="6"/><path d="M2 8h12M8 2c-2 1.7-2.8 3.7-2.8 6S6 12.3 8 14c2-1.7 2.8-3.7 2.8-6S10 3.7 8 2z"/>',
   minus: '<path d="M4 8h8"/>',
   plus: '<path d="M4 8h8M8 4v8"/>',
+  width: '<path d="M2 8h12M5 5L2 8l3 3M11 5l3 3-3 3"/>', // READ-본문폭 [↔]
   more: '<circle cx="3.4" cy="8" r="1" fill="currentColor" stroke="none"/><circle cx="8" cy="8" r="1" fill="currentColor" stroke="none"/><circle cx="12.6" cy="8" r="1" fill="currentColor" stroke="none"/>',
 });
 

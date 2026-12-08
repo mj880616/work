@@ -609,6 +609,10 @@ export function textWithUrls(text) {
   if (at < s.length) out.push({text: s.slice(at)});
   return out;
 }
+// 글 → 안전한 HTML 조각(READ-메모링크). textWithUrls로 가른 조각마다 esc(부르는 쪽 것)로 막은 글자 + 검사를 통과한 http·https 주소의 <a>(새 탭 · noopener noreferrer)만 이어 붙인다.
+// 글 전체를 HTML로 믿고 넣지 않는다. 원문 글은 바뀌지 않는다(수정 칸에는 원문 그대로). cls = 링크 자리 클래스.
+export const urlLinksHtml = (text, esc, cls) => textWithUrls(text)
+  .map(x => (x.url ? `<a class="${esc(cls)}" href="${esc(x.url)}" target="_blank" rel="noopener noreferrer">${esc(x.text)}</a>` : esc(x.text))).join('');
 export function hostOf(url) {
   try { return new URL(String(url || '')).hostname.replace(/^www\./, ''); } catch { return ''; }
 }

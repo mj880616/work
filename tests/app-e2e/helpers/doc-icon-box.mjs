@@ -6,7 +6,7 @@ import { expect } from '@playwright/test';
 export async function expectDocIconRule(page, scope, { minCount = 3 } = {}) {
   const compact = await page.evaluate(() => parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--ds-compact-height')) || 32);
   const gap = await page.evaluate(() => parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--ds-chip-row-gap')) || 4);
-  const list = await scope.evaluate(root => [...root.querySelectorAll('.ds-doc-icon')].map(b => {
+  const list = await scope.evaluate(root => [...root.querySelectorAll('.ds-doc-icon:not([hidden])')].map(b => {
     const r = b.getBoundingClientRect(), cs = getComputedStyle(b), af = getComputedStyle(b, '::after'), sv = b.querySelector('svg');
     return {
       name: b.getAttribute('aria-label') || '', x: r.left, w: r.width, h: r.height, mid: r.top + r.height / 2,

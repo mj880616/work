@@ -186,12 +186,11 @@ export async function finishNewNote(note, {rt = window.KPTURuntime, noteFolder =
 // (target.family) always saves through target.save (a new family note too: kept out of AI material), and has no [📎 첨부]·사진·파일.
 // NOTE-목록에파일놓기: dropped = files dropped on the note list (they go into this window's own batch through the same picker add as [📎 첨부]:
 // the same size limit and the same-file question), heading = the title box's first value; the cursor then starts in the text.
-// S69-97 노트 서식(S71-65: [넣기 ▾] › [서식], only a window for a new note, not one adding to an existing note). formFirst = open the picker at once
-// (the note list ⋯ [서식으로 새 노트]). A picked form goes into the text (an empty text: the form as it is; else after what is written)
-// and its name into an empty title box.
+// S69-97 노트 서식(S71-65 → V91-NM1: [넣기 ▾] › [서식 불러오기], only a window for a new note, not one adding to an existing note).
+// A picked form goes into the text (an empty text: the form as it is; else after what is written) and its name into an empty title box.
 // NOTE-블록모드찾기 blocks: true = the editor's [블록 모드] for a new note (no target). Before the save it starts from, and changes, my default
 // (view_prefs.note_blocks, as the note screen's own switch does); the save keeps the state then on the new note (metadata.block_edit).
-export function openNoteWindow({text = '', title = '새 노트', rt = window.KPTURuntime, upload = null, noteFolder = null, target = null, dropped = null, heading: firstHeading = '', blocks = false, formFirst = false, onClose = () => {}} = {}) {
+export function openNoteWindow({text = '', title = '새 노트', rt = window.KPTURuntime, upload = null, noteFolder = null, target = null, dropped = null, heading: firstHeading = '', blocks = false, onClose = () => {}} = {}) {
   const owner = rt.session.read()?.user?.id;
   let own = upload ? null : createUploadBatch(), saved = null, busy = false, handle = null;
   const media = waitingMedia();
@@ -292,7 +291,6 @@ export function openNoteWindow({text = '', title = '새 노트', rt = window.KPT
   if (handle) {
     handle.paintFolder = head.paint;
     if (dropped?.length) { files.picker.add(dropped); void handle.ready?.then(h => { if (h && !h.closed) h.editor?.focus(); }); }
-    else if (formFirst && form) void handle.ready?.then(h => { if (h && !h.closed) void form.pick(h.editor?.root?.querySelector('.ed-tools [data-ed-cmd="gInsert"]') || head.input); });
     else queueMicrotask(() => head.input.focus());
   }
   return handle;

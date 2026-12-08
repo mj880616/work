@@ -60,8 +60,8 @@ for (const width of [412, 884, 1440]) {
     await expect(tr).toHaveClass(/ds-doc-icon/); // V88-RD1: 번역도 같은 아이콘 단추(이름은 aria-label)
     await expect(tr).toHaveAttribute('aria-pressed', 'false');
     // 머리 줄 오른쪽 차례(S52-39 NEWS-원문복사선택): [복사] [번역] [−][+] ⋯.
-    const kids = await head.locator('.nd-ob-r').evaluate(el => [...el.children].map(c => c.matches('[data-nd-copy]') ? 'copy' : c.matches('[data-nd-translate]') ? 'tr' : c.matches('[data-text-size-ctl]') ? 'size' : c.matches('[data-nd-ob-more]') ? 'more' : c.tagName.toLowerCase()));
-    expect(kids).toEqual(['copy', 'tr', 'size', 'more']);
+    const kids = await head.locator('.nd-ob-r').evaluate(el => [...el.children].map(c => c.matches('[data-nd-copy]') ? 'copy' : c.matches('[data-nd-translate]') ? 'tr' : c.matches('[data-text-size-ctl]') ? 'size' : c.matches('.rdw') ? 'width' : c.matches('[data-nd-ob-more]') ? 'more' : c.tagName.toLowerCase()));
+    expect(kids).toEqual(['copy', 'tr', 'size', 'width', 'more']); // READ-본문폭: [−][+] 곁 [↔]
     const tb = await tr.boundingBox(), sb = await head.locator('[data-text-size-ctl]').boundingBox();
     expect(tb.x + tb.width).toBeLessThanOrEqual(sb.x + 1);
     expect(Math.abs((tb.y + tb.height / 2) - (sb.y + sb.height / 2))).toBeLessThan(4);

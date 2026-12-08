@@ -16,6 +16,7 @@
 import {DEFAULT_FILTER, keepFilter, filterEntries, filterOptions, nextFilter, entriesOf, linkOf, emptyText, lineOf, stateLine, canRetry, requestLine, paragraphs, sourceOf, readingUrl, isId, refetchBatches, stopsAuto, readingNote} from './reading-model.mjs';
 import {CHANGED, listItems, getItem, addItem, removeItem, setRead, setArea, setTitle, linkedTitleFixes, saveLinkedTitles, fetchBody, fetching, folderColumn, readFolders, createFolder, renameFolder, deleteFolder, moveFolder, moveItems} from './reading-data.js';
 import {OUTSIDE, OUTSIDE_NAME, ALL, NAME_MAX, FOLDER_DEPTH_LIMIT, keepFolder, folderOfRow, inFolder, folderTreeRows, sortFolders, nextSort, folderName, nameTaken, parentOf, childrenOf, moveBlocked, canMakeIn} from './reading-folders-model.mjs';
+import {folderRowItems} from './folder-row-menu.mjs'; // V91-MU1 ③ 폴더 줄 ⋯ 한 표
 import {ftExplorePress, ftHoverExpander, ftKeepPlace, ftBindTreeArrows} from './folder-tree-press.mjs';
 import {ftBoxHtml, ftFolderRowHtml} from './folder-tree-ui.mjs';
 import {setDragGhostImage} from './drag-ghost.js';
@@ -42,6 +43,7 @@ import {shareArticleLink} from './link-share.js';
 import {textSizeHtml, paintTextSize} from './text-size.js';
 import {bindReadHeadReveal} from './read-head-reveal.js'; // V91-RD1: 위로 밀면 글 머리 다시 보이기(읽을 거리·추천과 같은 부품)
 import {docIconBtn} from './icons.js';
+import {readWidthHtml, paintReadWidth} from './reading-width.js'; // READ-본문폭
 import {copyText} from './copy-text.js';
 import {isPhoneApp} from './phone-push-model.mjs';
 import {bookmarkletLine, saveAddress} from './save-bookmarklet-model.mjs';
@@ -525,7 +527,9 @@ function bindFolderDrag(box) {
 const folderMenu = createAnchoredMenu({id: 'rdFolderMenu', className: 'feed-menu', label: '폴더 메뉴', historyKey: 'kptuReadingFolderMenu',
   key: t => t.dataset.rdFolderMore || '',
   row: t => t.closest('.ft-row'),
-  render: id => (folderById(id) ? `${canMakeIn(state.folders, id) ? '<button type="button" class="row-act" data-rd-fact="mkdir">새 폴더</button>' : ''}<button type="button" class="row-act" data-rd-fact="rename">이름 바꾸기</button><button type="button" class="row-act" data-rd-fact="move">옮기기…</button><button type="button" class="row-act feed-menu-danger" data-rd-fact="delete">삭제</button>` : ''),
+  // V91-MU1 ③ 폴더 줄 ⋯ 한 표(folder-row-menu.mjs): 새 폴더 · 이름 바꾸기 · 폴더로 옮기기… — 삭제.
+  render: id => (folderById(id) ? folderRowItems({newFolder: canMakeIn(state.folders, id), rename: true, move: true, delete: true})
+    .map(it => `<button type="button" class="row-act${it.danger ? ' feed-menu-danger' : ''}" data-rd-fact="${{newFolder: 'mkdir', rename: 'rename', move: 'move', delete: 'delete'}[it.key]}">${it.label}</button>`).join('') : ''),
   onAction: (button, active) => {
     const id = active.id, at = (active.trigger?.isConnected ? active.trigger : null) || view()?.querySelector(`[data-rd-folder-more="${CSS.escape(id)}"]`) || null;
     const act = button.dataset.rdFact;
@@ -640,7 +644,7 @@ function paintDetail() {
   src.href = row.url; src.target = '_blank'; src.rel = 'noopener noreferrer'; src.title = '원래 페이지'; src.setAttribute('aria-label', '원래 페이지 (새 창)');
   icons.append(src);
   // S68-33 READ-글자크기: [−][+](공용 text-size.js — News 글 상세와 같은 단추·같은 서버 값). 본문 칸만 커지고 작아진다.
-  icons.insertAdjacentHTML('beforeend', textSizeHtml());
+  icons.insertAdjacentHTML('beforeend', textSizeHtml() + readWidthHtml()); // READ-본문폭: [↔] 글자 크기 곁(같은 모양, 폭 단계 돌려 고르기 — 서버 값)
   icons.insertAdjacentHTML('beforeend', docIconBtn({icon: 'more', label: '이 글 메뉴', cls: 'rd-head-more', attrs: 'data-rd-head-more="1" aria-haspopup="true" aria-expanded="false"'}));
   icons.lastElementChild.dataset.rdMore = row.id;
   bar.append(meta, icons);
@@ -663,6 +667,7 @@ function paintDetail() {
   const prose = el('div', 'rd-prose');
   prose.dataset.rdProse = '1';
   prose.dataset.textSizeTarget = '';
+  prose.dataset.readWidthTarget = '';
   if (state.bodyFor === row.id) {
     for (const para of paragraphs(state.body)) prose.append(el('p', null, para));
     if (!prose.childNodes.length && !line) prose.append(el('p', 'rd-faint', '받아 둔 원문이 없어요. 원래 페이지에서 읽어 주세요.'));
@@ -681,6 +686,7 @@ function paintDetail() {
   box.hidden = false;
   if (split()) { followPane(box, {narrow: !wide(), reset: followed !== row.id}); followed = row.id; }
   paintTextSize(box);
+  paintReadWidth(box);
   if (state.bodyFor === row.id) { paintMarks(prose, marks); settleReveal(prose, row); }
 }
 // HL-밑줄위치로: 밑줄 줄에서 연 글은 본문을 그리고 밑줄을 칠한 바로 이 자리에서 한 번 그 밑줄로 옮긴다(공용 revealMark). 본문·밑줄 목록이 아직 안 왔으면 다음 그리기에서 다시.
@@ -731,6 +737,7 @@ let followed = '';
 function mountSplit() {
   const wrap = view()?.querySelector('.rd-wrap');
   if (!wrap) return;
+  wrap.dataset.readWidthPane = ''; paintReadWidth(wrap); // READ-본문폭: 글 칸 몫도 [↔] 단계가 함께 정한다(reading-width-model.mjs) — 칸을 붙이기 전에 단계 속성을 먼저 칠한다
   mountSplitResize({container: wrap, name: 'reading', label: '목록과 글 칸 폭 조절', query: SPLIT_QUERY, columns: [
     {el: () => wrap.querySelector('[data-rd-list]'), varName: '--ds-split-list', minVar: '--ds-split-list-min', minFallback: 200, share: 1},
     {el: () => wrap.querySelector('[data-rd-detail]'), varName: '--ds-split-detail', minVar: '--ds-split-detail-min', minFallback: 320, share: 2},
