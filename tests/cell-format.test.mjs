@@ -80,3 +80,29 @@ test('한글 파일: 2. 1) 칸의 빈 줄은 빈 문단, **글** 은 굵은 글�
   assert.equal(charPr(boldRun.attrs.charPrIDRef).attrs.height, charPr(plainRun.attrs.charPrIDRef).attrs.height, '크기는 같다');
   assert.deepEqual(validateHwpx(bytes, zlib).errors ?? [], []);
 });
+
+test('사업 보고 글자를 읽는 곳(주간 보고 2. 2)·주요 사업 창·한글 파일): &nbsp;·\\[·| 기호 없이, 서식 문서가 맞으면 그 줄대로 (PR #3768 남은 문제 2)', async () => {
+  const {markdownLines} = await import('../app/cell-format.mjs');
+  const {readLines, lettersOf} = await import('../app/meeting-doc.mjs');
+  const {resultLines} = await import('../app/biz-detail-model.mjs');
+  const {tableOf} = await import('../app/weekly-detail-tables.mjs');
+  // 마크다운 사본(큰 창 결과를 글자로 바꾼 모양 — 칸 안 줄은 한 줄로 이어짐)
+  const md = '위 문단\n\n&nbsp;\n\n| **합성 안건** 1\\. 첫째 2\\. 둘째 | \\[합성\\] 둘 |\n| --- | --- |\n\n## 합성 제목\n\n- 줄 &amp; 끝';
+  assert.deepEqual(markdownLines(md), ['위 문단', '', '**합성 안건** 1. 첫째 2. 둘째', '[합성] 둘', '**합성 제목**', '- 줄 & 끝']);
+  // 손으로 쓴 줄(마크다운 표시 없음)은 쓴 그대로
+  assert.deepEqual(markdownLines('1) 하나\n- 둘\n\n셋'), ['1) 하나', '- 둘', '', '셋']);
+  // 서식 문서가 맞으면(글자 = 그 문서의 사본) 표 칸 안 줄도 줄대로 읽는다
+  const doc = {v: 'ed1', doc: {type: 'doc', content: [
+    {type: 'paragraph', attrs: {style: 'body2'}, content: [{type: 'text', text: '위 문단'}]},
+    {type: 'table', content: [{type: 'table_row', content: [{type: 'table_cell', content: [
+      {type: 'paragraph', attrs: {style: 'body2'}, content: [{type: 'text', text: '합성 안건', marks: [{type: 'strong'}]}]},
+      {type: 'paragraph', attrs: {style: 'body2'}, content: [{type: 'text', text: '1) 첫째'}]},
+      {type: 'paragraph', attrs: {style: 'body2'}, content: [{type: 'text', text: '2) 둘째'}]}]}]}]},
+  ]}};
+  const row = {transcript_text: lettersOf(doc), transcript_doc: doc};
+  assert.deepEqual(readLines(row, 'transcript_text'), ['위 문단', '**합성 안건**', '1) 첫째', '2) 둘째']);
+  assert.deepEqual(resultLines(row), ['위 문단', '**합성 안건**', '1) 첫째', '2) 둘째']);
+  // 글자만 바뀐 기록(서식 문서가 옛 것)은 글자를 읽는다
+  assert.deepEqual(readLines({...row, transcript_text: '바뀐 글'}, 'transcript_text'), ['바뀐 글']);
+  assert.equal(tableOf({id: 'm1', title: '합성', transcript_text: md}, {full: true}).body, '위 문단\n**합성 안건** 1. 첫째 2. 둘째\n[합성] 둘\n**합성 제목**\n- 줄 & 끝');
+});

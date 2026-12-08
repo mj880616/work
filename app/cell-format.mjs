@@ -9,6 +9,8 @@
 //   cellDoc(text)         — 칸 글 → 편집기 서식 문서(ed1): 줄마다 문단, 빈 줄 = 빈 문단, **글** = 굵게.
 //   cellLetters(value)    — 편집기 서식 문서 → 칸 글(위 규칙). 목록·인용·표 안 글은 줄로, 줄바꿈(Shift+Enter)도 줄로.
 //   cellLineHtml(line)    — 한 줄 HTML(굵게 = <strong>, 빈 줄 = 빈 칸 한 줄 높이). 글은 모두 이스케이프.
+//   markdownLines(text)   — 사업 보고 글자(마크다운 사본, meeting-doc.mjs lettersOf)를 읽어 칸 글 줄로(PR #3768 검증 남은 문제 2: 읽는 곳에 기호가
+//                           보이던 것 — &nbsp; 줄 = 빈 줄, \[ 같은 이스케이프 = 글자, 표 줄 = 칸마다 한 줄, # 제목 = **굵게**, **굵게** 는 그대로).
 // 화면·네트워크 없음(Node 시험이 그대로 읽는다). 글은 업무 글이므로 로그에 쓰지 않는다.
 import {cleanDoc, DEFAULT_BODY, DOC_VERSION} from './ed-schema.mjs';
 
@@ -81,4 +83,29 @@ export const cellRunsHtml = line => lineRuns(line).map(r => (r.bold ? `<strong>$
 export function cellLineHtml(line, cls = 'biz-hand-line') {
   if (!String(line ?? '').trim()) return `<p class="${cls} cell-gap" aria-hidden="true"></p>`;
   return `<p class="${cls}">${cellRunsHtml(line)}</p>`;
+}
+
+// 사업 보고 글자(마크다운 사본) → 칸 글 줄. 마크다운 표시가 없는 글(손으로 쓴 줄)은 줄 그대로(빈 줄 정리만).
+const MD_HINT = /&(?:nbsp|amp|lt|gt|quot|#\d{1,6}|#x[0-9a-f]{1,6});|\\[\\`*_{}[\]()#+\-.!|>~<]|^\s*\|.*\|\s*$|^\s{0,3}#{1,6}\s/imu;
+const TABLE_RULE = /^\s*\|?\s*:?-{3,}:?\s*(?:\|\s*:?-{3,}:?\s*)*\|?\s*$/u;
+const ENTITY = {nbsp: ' ', amp: '&', lt: '<', gt: '>', quot: '"', apos: "'"};
+const unmark = t => t
+  .replace(/&(nbsp|amp|lt|gt|quot|apos);|&#(\d{1,6});|&#x([0-9a-f]{1,6});/giu, (m, name, dec, hex) => (name ? ENTITY[name.toLowerCase()] : String.fromCodePoint(Number.parseInt(dec ?? hex, dec ? 10 : 16))))
+  .replace(/\\([\\`*_{}[\]()#+\-.!|>~<])/gu, '$1');
+const tableCells = inner => { const out = []; let cur = ''; for (let i = 0; i < inner.length; i++) { const c = inner[i]; if (c === '\\' && inner[i + 1] === '|') { cur += '\\|'; i++; } else if (c === '|') { out.push(cur); cur = ''; } else cur += c; } out.push(cur); return out; };
+export function markdownLines(text) {
+  const raw = String(text ?? '').replace(/\r\n?/g, '\n');
+  if (!MD_HINT.test(raw)) return cellLines(raw);
+  const out = [];
+  // 마크다운에서 빈 줄은 문단 사이 구분일 뿐이라 빼고, 빈 문단(&nbsp; 한 줄 — docToMarkdown)만 빈 줄로 둔다.
+  for (const line of raw.split('\n')) {
+    if (!line.trim() || (TABLE_RULE.test(line) && line.includes('-'))) continue;
+    const row = /^\s*\|(.*)\|\s*$/u.exec(line);
+    for (const part of row ? tableCells(row[1]) : [line]) {
+      const head = /^\s{0,3}#{1,6}\s+(.*?)\s*#*\s*$/u.exec(part);
+      const t = unmark(head ? `**${head[1].replace(/\*\*/g, '')}**` : part).replace(/\u00a0/g, ' ');
+      out.push(t.trim() ? (row ? t.trim() : t.replace(/\s+$/u, '')) : '');
+    }
+  }
+  return cellLines(out.join('\n'));
 }

@@ -8,10 +8,14 @@
 //   liveDoc(row, key)        — the row's saved form for the letters column key, only while the stored letters are still what that
 //                              saved form writes. Any path that changes the letters alone (전사 붙이기·합치기 되돌리기·파일 글 붙이기·
 //                              AI 초안 확정) leaves an older saved form behind, and the screens then read the letters as before.
+//   readLines(row, key)      — V91-BR2(#3768 검증 남은 문제 2): the lines a reader shows (주간 보고 2. 2) 세부 내용·주요 사업 창·한글 파일):
+//                              the saved form read as lines when it is live (table cell paragraphs stay lines, blank lines stay, bold = **…**),
+//                              else the letters read as markdown (cell-format.mjs markdownLines: no &nbsp; / \[ / | marks left).
 //   docPatch(row, key, doc)  — the saved-form part of a PATCH body: {[column]: doc} when there is one to store or the row already has the
 //                              column (so a format taken out is cleared); {} otherwise (a server before the column exists is not sent it).
 import {cleanDoc, DEFAULT_BODY} from './ed-schema.mjs';
 import {docToMarkdown} from './ed-markdown-out.mjs';
+import {cellLetters, cellLines, markdownLines} from './cell-format.mjs';
 
 export const DOC_COLUMN = Object.freeze({transcript_text: 'transcript_doc', notes: 'notes_doc'});
 const letters = value => String(value ?? '').replace(/\r\n?/g, '\n');
@@ -52,4 +56,9 @@ export function sameJson(a, b) {
   const sorted = v => Array.isArray(v) ? v.map(sorted) : v && typeof v === 'object'
     ? Object.fromEntries(Object.keys(v).sort().map(k => [k, sorted(v[k])])) : v;
   return JSON.stringify(sorted(a ?? null)) === JSON.stringify(sorted(b ?? null));
+}
+
+export function readLines(row, key) {
+  const doc = liveDoc(row, key);
+  return doc ? cellLines(cellLetters(doc)) : markdownLines(row?.[key]);
 }

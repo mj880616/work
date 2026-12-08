@@ -79,9 +79,10 @@ function ensureBox(el){
     if(c&&e.key==='Enter'&&!e.isComposing){e.preventDefault();startEdit(c.dataset.bpCell,Number(c.dataset.bpRow));return}
     if(!state?.editing)return;
     const field=e.target.closest?.('[data-bp-field]');if(!field)return;
-    if(e.key==='Escape'){if(e.defaultPrevented)return;e.preventDefault();e.stopPropagation();state.editing=null;renderPaper();return}
-    // V91-BR2: 진행 칸(편집기)에서 Enter = 줄바꿈(빈 줄 가능) — 저장은 칸을 떠날 때. 담당 칸(한 줄)만 Enter 저장.
-    if(field.matches('[data-bp-doc]'))return;
+    if(e.key==='Escape'){e.preventDefault();e.stopPropagation();state.editing=null;renderPaper();return}
+    // V91-BR2: 진행 칸(편집기)에서 Enter = 줄바꿈(빈 줄 가능) — 저장은 칸을 떠날 때·Ctrl(⌘)+Enter. 담당 칸(한 줄)만 Enter 저장.
+    // (편집기 안 작은 창(기호 목록 등)이 열려 있으면 Esc는 그 창만 닫고 편집기가 여기로 보내지 않는다 — ed-editor.js NOTE-서식메뉴Esc.)
+    if(field.matches('[data-bp-doc]')){if(e.key==='Enter'&&(e.ctrlKey||e.metaKey)&&!e.isComposing){e.preventDefault();state.pendingSave=saveEdit().finally(()=>{if(state)state.pendingSave=null})}return}
     if(e.key!=='Enter'||e.isComposing||e.keyCode===229)return;
     if(field.tagName==='TEXTAREA'&&e.shiftKey)return;
     e.preventDefault();state.pendingSave=saveEdit().finally(()=>{if(state)state.pendingSave=null});
