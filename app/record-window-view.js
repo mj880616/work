@@ -13,7 +13,7 @@
 //   [수정](날짜를 눌러도 같은 상자, 초점만 날짜) = 그 줄 자리 한 상자: [하루|기간|없음] + 날짜(조직 기록 줄만) / 보고용 글 / 흐린 안내 + [원래 글로] [취소] [저장].
 //   [저장] 한 번에 날짜(원래 조직 기록)·보고용 글(그 주 표시)을 함께 — 둘 중 하나가 실패하면 앞서 고친 날짜를 원래대로 되돌려 둘 다 그대로 둔다(saveLine).
 //   [날짜 수정]·[원문 보기] 메뉴는 없다. 원문은 줄 글을 누르면 그 자리에서 펼친다(rw-expand).
-//   조직 기록 줄 ⋯ 맨 아래 [기록 삭제](빨강) = 조직 창과 같은 서버 길(org-row-delete.js) + 한 번 묻기, 지우면 표·조직 창 둘 다에서 사라진다. 일정 줄은 삭제 없이 [일정 열기].
+//   조직 기록 줄 ⋯ 맨 아래 [기록 삭제](빨강) = 조직 창과 같은 서버 길(org-row-delete.js) — 휴지통으로 옮기고 되돌리기 알림(묻지 않음), 표·조직 창 둘 다에서 사라진다. 일정 줄은 삭제 없이 [일정 열기].
 //   PC 우클릭은 공용 context-menu.js가 그 줄의 ⋯를 연다(줄마다 ⋯가 하나라 따로 붙일 것 없음).
 // - 다른 화면과는 같은 탭 이벤트 kptu:record-window-changed, 다른 기기와는 화면이 다시 보일 때 다시 읽는다.
 import {missingTable} from './feed-model.mjs';
@@ -24,8 +24,7 @@ import {rowMore} from './row-more.js';
 import {fitAll} from './auto-grow.js';
 import {waitHtml, waitInlineHtml, emptyHtml} from './wait-state.js';
 import {readChoice} from './calendar-ref-data.js';
-import {askConfirm} from './small-notice.js';
-import {deleteOrgUpdate} from './org-row-delete.js';
+import {deleteOrgRowToTrash} from './org-row-delete.js';
 import {viewPrefs} from './view-prefs.js';
 import * as M from './record-window-model.mjs';
 import * as DE from './record-day-edit.js';
@@ -50,7 +49,7 @@ export const TEXT = {
   failed: word('조직보고를 불러오지 못했어요.'), saveFailed: '저장하지 못했어요. 다시 눌러 주세요.', noBody: '내용을 적어 주세요.', badDay: '날짜를 다시 선택해 주세요.',
   badEnd: '끝나는 날은 시작일과 같거나 뒤여야 해요.', noChange: '바뀐 것이 없어요.', gone: '그 줄을 찾지 못했어요. 다시 열어 주세요.', saved: '저장했어요.', daySaved: '날짜를 바꿨어요.', added: '기록을 남겼어요.', out: '이번 주부터 보고에서 뺐어요.', back: '보고에 다시 넣었어요.',
   filled: word('저장하고 조직 기록에도 남겼어요.'), fillFailed: word('저장했어요. 조직 기록에는 남기지 못했어요.'),
-  placed: '보고에 넣었어요.', orig: '원래 글로 되돌렸어요.', deleted: '기록을 삭제했어요.', delFailed: '기록을 삭제하지 못했어요. 다시 눌러 주세요.', delAsk: '이 기록을 삭제할까요?', evFailed: '일정을 못 읽었어요', evPartial: '일정 일부만',
+  placed: '보고에 넣었어요.', orig: '원래 글로 되돌렸어요.', delFailed: '기록을 삭제하지 못했어요. 다시 눌러 주세요.', evFailed: '일정을 못 읽었어요', evPartial: '일정 일부만',
 };
 export const thisWeek = () => M.mondayOf(seoulDateKey(Date.now()));
 export {lineText} from './record-window-model.mjs';
@@ -439,17 +438,23 @@ export function createRecordWindow({rt, workspaceId, week = thisWeek(), repaint 
       return 'done';
     } catch (e) { console.warn('record window fill failed', e?.message || e); return 'failed'; }
   }
-  // 조직 기록 줄 삭제(조직 창 wdDelRow와 같은 서버 길, org-row-delete.js): 한 번 묻고 → 그 조직의 그 기록 한 행 DELETE(owner RLS) → 표에서 빼고 다른 화면(조직 창 등)은 같은 탭 알림으로 다시 읽는다.
-  // 보고용 표시(app_report_line_marks)는 줄 열쇠만 붙어 있어 기록이 없어지면 저절로 쓰이지 않는다(조직 창 삭제도 마찬가지, 새로 지우는 길을 만들지 않는다).
+  // 조직 기록 줄 삭제(조직 창과 같은 서버 길, org-row-delete.js — TRASH-조직기록 ②): 그 조직의 그 기록 한 행을 휴지통으로(서버 삭제 가로채기).
+  // 휴지통에서 확인되면 표에서 빼고 '기록을 휴지통으로 옮겼어요 · [되돌리기]'. 되돌리기 알림이 있으므로 묻지 않는다(K1). 다른 화면(조직 창 등)과
+  // 되돌린 뒤의 이 표는 'kptu:org-records-changed'로 다시 읽는다. 보고용 표시(app_report_line_marks)는 줄 열쇠만 붙어 있어 기록이 숨으면 저절로 쓰이지 않는다.
   async function deleteLine({org, line: l}, anchor) {
-    const week = ctl.week;
-    const yes = await askConfirm(anchor, {text: TEXT.delAsk, ok: '삭제', danger: true});
-    if (!yes || week !== ctl.week || ctl.busy || ctl.editing || !findLine(l.id)) return;
-    await work(async () => {
-      await deleteOrgUpdate((path, opts) => ctl.rt.api(path, opts), l.key, org);
-      ctl.records = ctl.records.filter(r => !(r.kind === 'org_update' && r.key === l.key));
+    if (ctl.busy || ctl.editing || !findLine(l.id)) return;
+    ctl.busy = true; repaint();
+    let r;
+    try { r = await deleteOrgRowToTrash({kind: 'update', id: l.key, orgId: org, rt: ctl.rt, anchor, notify: text => say(text, true)}); }
+    catch (e) { r = {status: 'failed', error: e}; }
+    finally { ctl.busy = false; }
+    if (r.status === 'moved') {
+      ctl.records = ctl.records.filter(x => !(x.kind === 'org_update' && x.key === l.key));
       ctl.focus = `[data-rw-add="${CSS.escape(org)}"]`; // 줄이 없어졌으니 초점은 그 칸의 [+ 쓰기]로
-    }, TEXT.deleted, TEXT.delFailed);
+      say('');
+    } else if (r.status === 'failed') { console.warn('record window delete failed', r.error?.message || r.error); say(TEXT.delFailed, true); }
+    redraw();
+    if (r.status === 'moved') announce();
   }
   // [수정]·날짜 누름 → 같은 상자. from 'day'면 초점은 날짜 종류(고른 것), 아니면 보고용 글(없으면 날짜).
   const openEdit = (orgId, l, from = 'menu') => {
@@ -516,6 +521,7 @@ export function createRecordWindow({rt, workspaceId, week = thisWeek(), repaint 
   const quiet = () => { if (ctl.status === 'ready' && !ctl.busy && !ctl.editing && ctl.host?.isConnected) void ctl.load(ctl.orgs, {quiet: true}); };
   window.addEventListener(EVENT, e => { if (e.detail?.source !== ctl.id) quiet(); });
   window.addEventListener('kptu:api-saved', e => { if (!ctl.busy && String(e.detail?.path || '').includes('/app_suborganization_updates')) quiet(); });
+  window.addEventListener('kptu:org-records-changed', quiet); // 조직 기록 휴지통으로 옮김·되돌리기·휴지통에서 되살리기(TRASH-조직기록 ②)
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') quiet(); });
   return ctl;
 }
