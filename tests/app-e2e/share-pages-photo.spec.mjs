@@ -72,10 +72,13 @@ for (const [label, vw, vh] of [['PC 1280', 1280, 800], ['phone 412', 412, 900]])
     const box = async n => figs.nth(n).evaluate(f => { const r = f.getBoundingClientRect(), p = f.parentElement.getBoundingClientRect(); return {w:Math.round(r.width), left:Math.round(r.left - p.left), right:Math.round(p.right - r.right), pw:Math.round(p.width)}; });
     const a = await box(0), b = await box(1), c = await box(2);
     expect(a.w).toBe(200);                                       // 노트에서 줄인 너비 그대로
-    expect(Math.abs(a.left - a.right)).toBeLessThanOrEqual(1);   // 가운데
+    // V91-BL1 ①(#3785): 노트 읽기 화면과 같은 글 폭 묶음(.line-w). PC는 가운데 사진도 글 줄 왼쪽 끝, 폰은 칸 가운데.
+    if (vw >= 600) expect(a.left).toBe(0);
+    else expect(Math.abs(a.left - a.right)).toBeLessThanOrEqual(1);
     expect(b.w).toBe(120);
     expect(b.left).toBe(0);                                      // 왼쪽
-    expect(c.w).toBe(c.pw);                                      // 본문 폭을 넘지 않는다(폰 412에서 2000 → 본문 폭)
+    // 본문 폭을 넘지 않는다: 폰 412에서 2000 → 본문 폭, PC는 노트처럼 글 줄 폭(읽기 폭 720px)까지.
+    expect(c.w).toBe(vw >= 600 ? Math.min(c.pw, 720) : c.pw);
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
     expect(consoleErrors.filter(t => /Content Security Policy/i.test(t))).toEqual([]);
     expect(errors).toEqual([]);
