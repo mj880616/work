@@ -80,11 +80,17 @@ def get(url: str, dest: Path, token: str | None = None) -> bool:
                 print(f'  받기 실패 HTTP {e.code}', flush=True)
                 return False
             req = urllib.request.Request(e.headers['Location'], headers={'User-Agent': 'web2-photo-clip-fetch'})
+        except (urllib.error.URLError, TimeoutError, OSError) as e:
+            print(f'  받기 실패 {type(e).__name__}', flush=True)
+            return False
     try:
         with urllib.request.urlopen(req, timeout=120) as r:
             return _save(r, dest)
     except urllib.error.HTTPError as e:
         print(f'  받기 실패 HTTP {e.code}', flush=True)
+        return False
+    except (urllib.error.URLError, TimeoutError, OSError) as e:
+        print(f'  받기 실패 {type(e).__name__}', flush=True)
         return False
 
 
