@@ -5417,10 +5417,15 @@ for(const [width,height] of [[412,900],[884,1000],[1280,900]])test(`WEEKLY-일�
  const [download]=await Promise.all([page.waitForEvent('download'),draftGet(page)]);
  const {report}=await savedHwpReport(download);
  expect(report.calendar.find(d=>d.day==='10.13.(화)').items.map(i=>i.what)).toEqual(['10:30 / 가상 점검 회의 / 가상 회의실','14:00 / 가상 둘째 일정 / 가상 별관']);
- // 새로고침 뒤에도 그대로.
+ // [주간보고 초안 받기]로 판이 정해지면 고친 장소를 묻지 않고 일정 기억에 쓴다(journal-hwpx.js rememberNow — 기다리지 않는 쓰기).
+ // 그 쓰기가 끝난 뒤 새로고침한다: 전에는 새로고침과 쓰기가 경합해, 쓰기가 먼저 끝난 실행만 '기억' 표시가 붙어 간헐 실패했다(#3824).
+ await expect.poll(()=>f.profile.patches.length,{timeout:15000}).toBe(1);
+ expect(f.profile.memory.find(e=>e.key==='가상둘째일정')).toMatchObject({origin:'가상 둘째 일정',title:'가상 둘째 일정',place:'가상 별관'});
+ // 새로고침 뒤에도 그대로. 이번 주 고친 값이 기억과 같으면 '기억' 표시가 남는다(journal-weekly.js withTitleEdits).
  await page.reload();
  await expect(page.locator('#journalRoot [data-journal-weekly-root]')).toBeVisible({timeout:20000});
- await expect.poll(()=>schedText(weekly(page,'calendar').locator('tr[data-journal-schedule-day="2026-10-13"] .journal-weekly-what')),{timeout:20000}).toEqual(['10:30 / 가상 점검 회의 기억 / 가상 회의실','14:00 / 가상 둘째 일정 / 가상 별관']);
+ await expect.poll(()=>schedText(weekly(page,'calendar').locator('tr[data-journal-schedule-day="2026-10-13"] .journal-weekly-what')),{timeout:20000}).toEqual(['10:30 / 가상 점검 회의 기억 / 가상 회의실','14:00 / 가상 둘째 일정 기억 / 가상 별관']);
+ expect(f.profile.patches).toHaveLength(1); // 새로고침해도 기억을 다시 쓰지 않는다
  // 화면을 여는 동안 옛 머리줄(일 | 시간/내용/장소 | 참석자)을 먼저 그렸다 바꾸지 않는다.
  expect(await page.evaluate(()=>window.__schedHead)).toBe(0);
  expect(f.errors.filter(e=>!/400|429|500|503/.test(e))).toEqual([]);
