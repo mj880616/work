@@ -11,6 +11,7 @@ for (const width of [412, 1280]) {
   test(`매체 고르기 C안 ${width}: 두 칸·묶음 누르면 오른쪽만 바뀜·고르면 닫힘·다시 열면 그 묶음·찾기는 한 줄·첫 글자 네모`, async ({ page }) => {
     test.setTimeout(90000);
     const { errors, server } = await start(page, width);
+    server.sources.set('news-fake-en', { source_key: 'news-fake-en', enabled: true, last_ok_at: '2026-10-06T00:07:00Z', last_error: null }); // 국제 묶음도 켜 둔다
     await openNews(page, width);
     const dd = page.locator('.sf-tools [data-nw-media]');
     await dd.click();
@@ -78,7 +79,8 @@ for (const width of [412, 1280]) {
 // 키보드: 찾기 칸에서 ↓로 줄에 들어가 ↓·↑로 오가고, 묶음 줄에서 Enter로 오른쪽이 바뀌며, Esc로 닫으면 [매체 ▾]로 돌아온다.
 test('매체 고르기 C안 1280: 키보드로 묶음 줄 열기·매체 고르기·Esc', async ({ page }) => {
   test.setTimeout(90000);
-  const { errors } = await start(page, 1280);
+  const { errors, server } = await start(page, 1280);
+  server.sources.set('news-fake-en', { source_key: 'news-fake-en', enabled: true, last_ok_at: '2026-10-06T00:07:00Z', last_error: null });
   await openNews(page, 1280);
   const dd = page.locator('.sf-tools [data-nw-media]');
   await dd.focus();

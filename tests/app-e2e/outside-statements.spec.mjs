@@ -354,7 +354,7 @@ for (const width of [390, 884, 1280]) test(`News 매체 고르기 창은 누른 
   const dd = page.locator('.sf-tools [data-nw-media]');
   await dd.click();
   const pick = page.locator('#nwMediaPicker');
-  await expectPickerAtButton(page, pick, dd);
+  await expectPickerAtButton(page, pick, dd, { maxWidth: 560 }); // V91-MD1 두 칸 창
   await expect(pick.locator('.lu-move-item').first()).toHaveText(/^전체/);
   await expect(pick.locator('.lu-move-item').first()).toBeInViewport({ ratio: 1 });
   await pickMedia(page, 'g:party', 'g:party');
@@ -461,7 +461,7 @@ for (const width of [412, 1280]) test(`읽을 거리 ${width}: [매체 ▾] 취�
   expect(server.calls.filter(c => c.what === 'app_news_articles').at(-1).query).toContain('source_key=in.(news-fake-cult)');
   await dd.click();
   expect(await names()).toEqual(items); // 열 때마다 묶음 구성이 같다('선택됨' 표시만 다름)
-  await pick.locator('[data-lu-move-folder="r:history"]').click();
+  await pickMedia(page, 'r:history', 'r:history');
   await expect(dd).toHaveText('매체: 역사');
   await expect(row(page, 'news:h1')).toBeVisible();
   expect(await noWideScroll(page)).toBe(true);
