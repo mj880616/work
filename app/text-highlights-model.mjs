@@ -10,10 +10,23 @@ export const HL_TYPES = Object.freeze(['news', 'outside', 'telegram', 'note', 'r
 // S70-16 UI-고른글메뉴·형광펜(시안 docs/design/mockups/highlight-underline-options.html): 같은 표의 한 줄에 모양(mark_kind)과 색(mark_color) 칸
 // (DB 20261125090000). mark_kind 비움 = 지금까지의 '밑줄 저장'(모아 보기에 나옴), 'highlight' = 형광펜(글 안에만 칠하고 모아 보기에는 안 나옴).
 // 색은 톤다운 다섯 가지(DB 검사와 같음), 비면 노랑. 표시 하나 = 원본 종류 + 원본 id + 위치(고른 글·앞뒤 글) + 모양 + 색.
-export const MARK_COLORS = Object.freeze(['yellow', 'green', 'blue', 'pink', 'orange']);
-export const MARK_COLOR_NAMES = Object.freeze({yellow: '노랑', green: '초록', blue: '파랑', pink: '분홍', orange: '주황'});
+// V89-HL2(사용자 결정 2026-12-08, 시안 docs/design/approved/read-highlight-memo-bookmark.html 1-가): 여덟 색 = 옅은 넷(노랑·초록·파랑·분홍) + 진한 넷(주황·진한 초록·진한 파랑·진한 분홍).
+// 앞 다섯 값은 DB 20261125113000 그대로(기존 줄 보존), 뒤 셋은 DB 20261208090000이 더한다. 진한 노랑 자리는 기존 주황을 그대로 쓴다(기존 주황 줄이 그대로 맞게).
+// 화면 토큰 이름은 밑줄 대신 '-'(공용 색 칸 color-swatch.mjs가 var(--소문자-숫자-줄표)만 받는다): deep_green → --kptu-hl-mark-deep-green.
+export const MARK_COLORS = Object.freeze(['yellow', 'green', 'blue', 'pink', 'orange', 'deep_green', 'deep_blue', 'deep_pink']);
+export const OLD_MARK_COLORS = Object.freeze(['yellow', 'green', 'blue', 'pink', 'orange']);
+export const MARK_COLOR_NAMES = Object.freeze({yellow: '노랑', green: '초록', blue: '파랑', pink: '분홍', orange: '주황', deep_green: '진한 초록', deep_blue: '진한 파랑', deep_pink: '진한 분홍'});
 export const DEFAULT_COLOR = 'yellow';
 export const markColor = v => (MARK_COLORS.includes(v) ? v : DEFAULT_COLOR);
+export const markToken = v => markColor(v).replace(/_/g, '-');
+// 서버(DB 20261208090000 적용 전)가 거절할 수 있는 새 색인가 — 거절되면 화면은 '옛 다섯 색으로' 한 줄 안내만 한다.
+export const isNewColor = v => MARK_COLORS.includes(v) && !OLD_MARK_COLORS.includes(v);
+// 메모(app_memos, 결정 G): 고른 글에 단 메모는 고른 글 사본(quote, DB 1~1000자)으로 글 안 자리를 찾는다. 1000자를 넘는 고른 글은 앞 1000자.
+export const MEMO_QUOTE_MAX = 1000;
+export function memoQuote(text) {
+  const t = String(text ?? '').replace(/\r\n?/g, '\n').replace(/[ \t\f\v ]+/g, ' ').replace(/ *\n */g, '\n').replace(/\n{3,}/g, '\n\n').trim();
+  return t ? t.slice(0, MEMO_QUOTE_MAX).trim() || null : null;
+}
 export const isHighlight = h => h?.mark_kind === 'highlight';
 // 모아 보기(노트 [밑줄]·저장한 글 [밑줄]·밑줄 개수)에 나오는 줄 = 형광펜이 아닌 줄.
 export const isCollected = h => !!h && !isHighlight(h);
@@ -144,6 +157,17 @@ export function markRanges(full, list) {
     if (r && !out.some(o => r.start < o.end && o.start < r.end)) out.push({...r, id: h.id});
   }
   return out.sort((a, b) => a.start - b.start);
+}
+// 결정 G 메모 한 줄: 글 칸 글자 full에서 고른 글 메모(memos = app_memos 줄, quote 있는 것)의 자리. 못 찾는 메모(원문이 바뀜)는 뺀다
+// (메모 탭에는 그대로 남는다). 답: [{id, body, start, end}] 끝 자리 차례(같은 문단의 메모는 쓴 차례 — 오래된 것이 위).
+export function memoSpots(full, memos) {
+  const out = [];
+  for (const m of Array.isArray(memos) ? memos : []) {
+    if (!m?.id || typeof m.quote !== 'string' || !m.quote.trim() || typeof m.body !== 'string') continue;
+    const r = locate(full, {quote: m.quote});
+    if (r) out.push({id: m.id, body: m.body, start: r.start, end: r.end, at: Date.parse(m.created_at || '') || 0});
+  }
+  return out.sort((a, b) => a.end - b.end || a.at - b.at).map(({at, ...x}) => x);
 }
 
 const dayOf = v => { const t = Date.parse(v || ''); if (!Number.isFinite(t)) return ''; const d = new Date(t + 9 * 3600e3); return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}-${String(d.getUTCDate()).padStart(2, '0')}`; };

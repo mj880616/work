@@ -2,7 +2,7 @@
 // 형광펜 칸이 없고, 막대가 고른 글이 아니라 왼쪽 목록 칸 아래쪽에 뜸). #3038(S70-16)은 형광펜을 브리핑 룸에서만 켰다.
 // 같은 공용 막대(text-select-bar.js)를 쓰는 글 보기 화면 전부를 아래 표 하나로 본다(PC 1280 두 칸 + 폰 390):
 //  ① 글을 고르면 막대가 고른 글 바로 위·아래(한 줄 띄움)에 뜨고, 고른 글·앞뒤 줄을 가리지 않으며, PC 두 칸 보기에서 글 칸 밖(목록 칸)으로 나가지 않는다.
-//  ② 막대에 [형광펜]·색 점 다섯·[밑줄 저장]·[복사].
+//  ② 막대에 [형광펜]·색 점 다섯·[밑줄 저장]·[복사]. → V89-HL2(결정 G): 한 줄 [색 점 여덟][메모][⋯ 안 복사…], [밑줄 저장]·[형광펜] 글자 단추는 없음.
 //  ③ 색 점을 누르면 그 색으로 바로 칠해지고 서버 줄(mark_kind highlight·mark_color) 하나.
 //  ④ 새로 불러와 다시 열어도 같은 색.
 //  ⑤ 칠한 곳을 누르면 색 바꾸기(서버 mark_color만 고침)·[삭제](서버 줄 지움).
@@ -151,10 +151,11 @@ for (const [screen, open] of SCREENS) {
       }
 
       // ② 형광펜 칸.
-      await expect(bar(page).getByRole('button', { name: '형광펜', exact: true })).toBeVisible();
-      await expect(bar(page).getByRole('button', { name: /^형광펜 (노랑|초록|파랑|분홍|주황)$/ })).toHaveCount(5);
-      await expect(bar(page).getByRole('button', { name: '밑줄 저장', exact: true })).toBeVisible();
-      await expect(bar(page).getByRole('button', { name: '복사', exact: true })).toBeVisible();
+      await expect(bar(page).getByRole('button', { name: /^형광펜 (진한 )?(노랑|초록|파랑|분홍|주황)$/ })).toHaveCount(8);
+      await expect(bar(page).getByRole('button', { name: '메모', exact: true })).toBeVisible();
+      await expect(bar(page).getByRole('button', { name: '밑줄 저장', exact: true })).toHaveCount(0);
+      await expect(bar(page).getByRole('button', { name: '선택한 글 메뉴' })).toBeVisible();
+      await expect(bar(page).getByRole('button', { name: '복사', exact: true })).toBeHidden(); // ⋯ 안
       if (process.env.SHOT_DIR) await page.screenshot({ path: `${process.env.SHOT_DIR}/${label}-${sc.type}-select.png` });
 
       // ③ 초록 → 바로 칠함 + 서버 줄.
@@ -177,8 +178,8 @@ for (const [screen, open] of SCREENS) {
       // ⑤ 칠한 곳을 누르면 색 바꾸기 → 파랑(서버는 색만).
       await zone.locator('mark.hl-mark.hl-pen').click();
       const menu = page.locator('#hlMarkMenu');
-      await expect(menu.getByRole('button', { name: '파랑' })).toBeVisible();
-      await menu.getByRole('button', { name: '파랑' }).click();
+      await expect(menu.getByRole('button', { name: '파랑', exact: true })).toBeVisible();
+      await menu.getByRole('button', { name: '파랑', exact: true }).click();
       await expect.poll(() => s.patches.length).toBe(1);
       expect(Object.keys(s.patches[0]).sort()).toEqual(['mark_color', 'updated_at']);
       expect(s.patches[0].mark_color).toBe('blue');

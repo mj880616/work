@@ -93,7 +93,7 @@ export function createNoteNewsMarks({head, box, onChange = () => {}, openNote = 
     if (!all) return hlFailed ? failHtml({retry: 'data-nnm-retry'}) : waitHtml({rows: 4, h: 56});
     const list = hlRowsOf(all, {group, query});
     return list.length ? `<div class="nh-list nw-card nnm-card">${hlRows(list)}</div>`
-      : emptyHtml(query ? '찾은 밑줄 없음' : '저장한 밑줄 없음 · 원문에서 글을 선택해 [밑줄 저장]', {attrs: 'data-nnm-empty'});
+      : emptyHtml(query ? '찾은 밑줄 없음' : '저장한 밑줄 없음', {attrs: 'data-nnm-empty'});
   }
   function listHtml(at) {
     const chips = `<div class="filter-chips nnm-chips" role="group" aria-label="저장한 글 거르기">${SAVED_KINDS.map(k => `<button type="button" class="ds-chip" data-nnm-kind="${k.id}" aria-pressed="${kind === k.id}">${esc(k.label)}</button>`).join('')}</div>`;

@@ -79,8 +79,8 @@ test('note is a highlight source; source tag; quote gone when the note text chan
 });
 
 // S70-16 UI-형광펜: 같은 표의 모양(mark_kind)·색(mark_color) 칸 — DB 검사(20261125113000)와 같은 값.
-import {MARK_COLORS, markColor, isHighlight, isCollected, lastColor, highlightAt, DEFAULT_COLOR} from '../app/text-highlights-model.mjs';
-test('highlight body: kind and one of five colors, no memo; plain underline sends no new columns', () => {
+import {MARK_COLORS, OLD_MARK_COLORS, MARK_COLOR_NAMES, markColor, markToken, isNewColor, memoQuote, memoSpots, isHighlight, isCollected, lastColor, highlightAt, DEFAULT_COLOR} from '../app/text-highlights-model.mjs';
+test('highlight body: kind and one of eight colors, no memo; plain underline sends no new columns', () => {
   const src = {type: 'brief', id: ID, title: '자료'};
   const pen = highlightBody(WS, src, '칠한 글', {prefix: '앞', suffix: '뒤'}, '메모는 빠짐', {kind: 'highlight', color: 'green'});
   assert.equal(pen.mark_kind, 'highlight');
@@ -90,9 +90,32 @@ test('highlight body: kind and one of five colors, no memo; plain underline send
   const plain = highlightBody(WS, src, '밑줄 글', {}, '메모');
   assert.equal('mark_kind' in plain || 'mark_color' in plain, false);
   assert.equal(plain.memo, '메모');
-  assert.deepEqual([...MARK_COLORS], ['yellow', 'green', 'blue', 'pink', 'orange']);
+  // V89-HL2: 옅은 넷 + 진한 넷(앞 다섯은 기존 DB 값 그대로, 뒤 셋은 DB 20261208090000).
+  assert.deepEqual([...MARK_COLORS], ['yellow', 'green', 'blue', 'pink', 'orange', 'deep_green', 'deep_blue', 'deep_pink']);
+  assert.deepEqual([...OLD_MARK_COLORS], ['yellow', 'green', 'blue', 'pink', 'orange']);
+  assert.equal(highlightBody(WS, src, '칠한 글', {}, null, {kind: 'highlight', color: 'deep_blue'}).mark_color, 'deep_blue');
   assert.equal(markColor('blue'), 'blue');
   assert.equal(markColor(undefined), 'yellow');
+  assert.equal(markToken('deep_pink'), 'deep-pink');
+  assert.equal(markToken('nope'), 'yellow');
+  assert.deepEqual(MARK_COLORS.filter(isNewColor), ['deep_green', 'deep_blue', 'deep_pink']);
+  for (const c of MARK_COLORS) assert.ok(MARK_COLOR_NAMES[c], c);
+});
+test('V89-HL2 memo: quote copy is trimmed to 1000 chars; memo spots follow the text and skip memos whose text is gone', () => {
+  assert.equal(memoQuote('  가나\n\n\n다  '), '가나\n\n다');
+  assert.equal(memoQuote('   '), null);
+  assert.equal(memoQuote('가'.repeat(1500)).length, 1000);
+  const full = '첫 문단의 글이에요. 둘째 문장이에요.세 번째 문단이에요.';
+  const memos = [
+    {id: 'm2', quote: '세 번째 문단', body: '나중 메모', created_at: '2026-12-08T02:00:00Z'},
+    {id: 'm1', quote: '둘째  문장', body: '먼저 메모', created_at: '2026-12-08T01:00:00Z'},
+    {id: 'gone', quote: '없는 글', body: 'x'},
+    {id: 'whole', quote: null, body: '글 전체 메모'},
+  ];
+  assert.deepEqual(memoSpots(full, memos).map(m => m.id), ['m1', 'm2']);
+  const [m1] = memoSpots(full, memos);
+  assert.equal(full.slice(m1.start, m1.end), '둘째 문장');
+  assert.equal(m1.body, '먼저 메모');
 });
 test('collections leave highlights out; last color = most recent painted or recolored highlight', () => {
   const rows = [
