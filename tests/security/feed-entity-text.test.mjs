@@ -87,7 +87,7 @@ test('사회운동 RSS 단체 전부(노동자연대·Socialist Worker 등): 같
 const FX=name=>readFileSync(new URL(`../fixtures/outside-feed/${name}`,import.meta.url),'utf8');
 const LISTS={kctu:['kctu.html'],kptu:['kptu.html'],kmwu:['kmwu.html'],kfsu:['kfsu.html'],hakbi:['hakbi.html'],edubonbu:['edubonbu.html'],laborparty:['laborparty.html'],kgreens:['kgreens-statement.html','kgreens-press.html'],
  jinboparty:['jinboparty-comment.html','jinboparty-press.html'],justice:['justice-telegram.html'],pssp:['pssp.html'],ws:['ws.xml'],platformc:['platformc.html'],leftall:['leftall.html'],
- socialism:['socialism.html'],socialist:['socialist-telegram.html'],jacobin:['jacobin.xml'],labornotes:['labornotes.xml'],redpepper:['redpepper.xml'],socialistworker:['socialistworker.xml']};
+ socialism:['socialism.html'],socialist:['socialist-telegram.html'],jacobin:['jacobin.xml'],labornotes:['labornotes.xml'],redpepper:['redpepper.xml'],socialistworker:['socialistworker.xml'],comeandgo:['comeandgo.xml']};
 const parse=(s,text,i)=>s.mode==='rss'?P.parseFeed(s,text,NOW):s.mode==='telegram'?P.parseTelegram(s,text,NOW):P.parseListHtml(s,text,s.lists[i],30,undefined,NOW);
 const INJECT=' lsquo;합성rsquo;middot;끝&amp;quot;표&amp;quot;hellip; ',INJECTED='‘합성’·끝"표"…';
 
