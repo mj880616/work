@@ -131,8 +131,13 @@ for (const [label, width] of [['phone-412', 412], ['pc-1280', 1280]]) {
     await expect(readingRows(page)).toHaveCount(3);
     expect(await readingRows(page).locator('.nh-q').allTextContents()).toEqual(['가상 인력 충원', '가상 노트 본', '첫 문단은 배경']);
     // 띠 색: 형광 줄 = 그 형광 색, 옛 밑줄 = 갈색 그대로.
-    const [pink, green, brown] = [await cssColor(page, '--kptu-hl-mark-deep-pink'), await cssColor(page, '--kptu-hl-mark-green'), await cssColor(page, '--kptu-warning')];
+    // V91-HL5(VF12 '옅은 4색 띠 구분이 약함'): 띠는 옅은 칠 색(--kptu-hl-mark-*, 흰 바탕과 거의 같음)이 아니라 그 색의 진한 선 색(--kptu-hl-<색>)이라 네 색이 서로 또렷이 구분된다.
+    const [pink, green, brown] = [await cssColor(page, '--kptu-hl-pink'), await cssColor(page, '--kptu-hl-green'), await cssColor(page, '--kptu-warning')];
     expect(new Set([pink, green, brown]).size).toBe(3);
+    const lines = await Promise.all(['yellow', 'green', 'blue', 'pink'].map(c => cssColor(page, `--kptu-hl-${c}`)));
+    const pales = await Promise.all(['yellow', 'green', 'blue', 'pink'].map(c => cssColor(page, `--kptu-hl-mark-${c}`)));
+    expect(new Set(lines).size, '네 색 띠 색이 서로 다름').toBe(4);
+    for (let i = 0; i < 4; i++) expect(lines[i], '띠 색은 옅은 칠 색과 다름').not.toBe(pales[i]);
     expect(await stripe(readingRows(page).nth(0))).toBe(pink);
     expect(await stripe(readingRows(page).nth(1))).toBe(green);
     expect(await stripe(readingRows(page).nth(2))).toBe(brown);
@@ -180,7 +185,7 @@ const root = page => page.locator('#outsideRoot');
 const nd = page => root(page).locator('[data-now-detail] .nd');
 const prose = page => nd(page).locator('[data-nd-prose]');
 const bar = page => page.locator('div[data-hl-bar]');
-async function openEnglish(page, width) {
+async function openEnglish(page, width, translated = false) {
   if (width <= 760) {
     await page.locator('#mobileMenuTab').click();
     await clickSheetSub(page, 'outside');
@@ -190,7 +195,9 @@ async function openEnglish(page, width) {
   const intl = root(page).locator('[data-os-list] details[data-os-intl]');
   if (!(await intl.evaluate(d => d.open))) await intl.locator('> summary').click();
   await root(page).locator(`[data-os-list] [data-nw-key="outside:${EN}"] .now-open`).click();
-  await expect(prose(page).locator('p').first()).toHaveText(EN_BLOCKS[0].text);
+  // V91-TT3 READ-번역기본: 서버에 번역본이 저장된 글은 처음부터 번역 보기로 열린다.
+  if (translated) await expect(prose(page)).toHaveAttribute('data-nd-translated', '');
+  else await expect(prose(page).locator('p').first()).toHaveText(EN_BLOCKS[0].text);
 }
 async function translate(page) {
   await nd(page).locator('[data-nd-translate]').click();
@@ -240,11 +247,10 @@ for (const [label, width] of [['phone-412', 412], ['pc-1280', 1280]]) {
     await nd(page).locator('[data-nd-translate]').click();
     await expect(prose(page).locator('mark.hl-pen')).toHaveText(KO_QUOTE);
 
-    // 다시 불러와 열고 번역 보기로 → 그대로(서버 줄). 다시 불러오면 같은 글이 원문 보기로 열려 있을 수 있다(주소에 남은 보기).
+    // 다시 불러와 열면 번역해 둔 글이라 처음부터 번역 보기 → 칠은 그대로(서버 줄). 다시 불러오면 같은 글이 이미 열려 있을 수 있다(주소에 남은 보기).
     await reloadReady(page);
-    try { await expect(prose(page).locator('p').first()).toHaveText(EN_BLOCKS[0].text, { timeout: 8000 }); } catch { await openEnglish(page, width); }
-    await expect(prose(page).locator('mark.hl-mark')).toHaveCount(0);
-    await translate(page);
+    try { await expect(prose(page)).toHaveAttribute('data-nd-translated', '', { timeout: 8000 }); } catch { await openEnglish(page, width, true); }
+    await expect(prose(page)).toHaveAttribute('data-nd-translated', '');
     await expect(prose(page).locator('mark.hl-pen')).toHaveText(KO_QUOTE);
     await expect(prose(page).locator('mark.hl-pen')).toHaveClass(/hl-c-deep-pink/);
 

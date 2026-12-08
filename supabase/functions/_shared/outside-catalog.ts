@@ -395,6 +395,15 @@ export const OUTSIDE_CATALOG: readonly OutsideSource[] = Object.freeze([
     extract: { version: 1, drop: /^(sharedaddy|sd-sharing-enabled|jp-relatedposts|addtoany_share_save_container|post-tags|author-box|wp-block-buttons)$/, caption: /^(wp-caption-text|wp-element-caption)$/ },
     lists: ["https://socialistworker.co.uk/feed/"], hosts: ["socialistworker.co.uk", "www.socialistworker.co.uk"], canon: plain, kindOf: () => "article",
   },
+  {
+    // 맨 끝에 둔다(앞선 단체 키 순서·돌려쓰기 색 칸 그대로).
+    // 개인 워드프레스 블로그(사회운동 글: 번역·깊이보기·맥락잡기·서평). 명진 12/05 "https://comeandgoansan.wordpress.com/ — 여기 글 사회운동 주제로 추가".
+    // 공식 피드 https://comeandgoansan.wordpress.com/feed/ [사실: 요청자 확인 — 최근 글 12/01·11/30·11/18, 요약+전문(content:encoded) 함께, 한국어]. 매체 이름은 블로그 화면 이름 [추정: 검색 결과 제목, 피드 title 직접 확인은 이 세션 접속 막힘 — 배포 뒤 원문 점검으로 확인].
+    // 말머리([번역]·[깊이보기]·[맥락잡기]·[서평])는 제목에 그대로 둔다(가공 안 함). 모두 기사(종류 칸 비움). 한국어라 번역을 부르지 않는다(lang ko).
+    key: "comeandgo", name: "책방 들락날락", group: "movement", lang: "ko", mode: "rss",
+    extract: { version: 1, drop: /^(sharedaddy|sd-sharing-enabled|jp-relatedposts|addtoany_share_save_container|post-tags|author-box|wp-block-buttons)$/, caption: /^(wp-caption-text|wp-element-caption)$/ },
+    lists: ["https://comeandgoansan.wordpress.com/feed/"], hosts: ["comeandgoansan.wordpress.com"], canon: plain, kindOf: () => "article",
+  },
 ] as OutsideSource[]);
 
 export const OUTSIDE_SOURCE_KEYS = OUTSIDE_CATALOG.map((s) => s.key);

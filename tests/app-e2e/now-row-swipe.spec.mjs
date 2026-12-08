@@ -195,9 +195,9 @@ test('Now 뉴스 1440: 줄에 마우스를 올리면 [보관][숨기기], 눌러
   const { errors, server } = await start(page, 1440);
   await openNews(page, 1440);
   const c1 = item(page, 'c1');
-  // S70-62: 마우스 단추도 밀기 칸과 같은 [수정][저장][숨기기].
+  // V91-HL5(시안 2-가): 마우스 아이콘 = 책갈피(저장)·메모·눈 가림(숨기기). [수정]은 줄 ⋯·우클릭·밀기 칸에만(news-row-ribbon-icons.spec.mjs).
   await expect(c1.locator('[data-now-act]')).toHaveCount(3);
-  await expect(c1.locator('.now-hov [data-now-act]')).toHaveText(['수정', '저장', '숨기기']);
+  expect(await c1.locator('.now-hov [data-now-act]').evaluateAll(els => els.map(e => e.getAttribute('aria-label')))).toEqual(['저장', '메모', '숨기기']);
   await expect(c1.locator('[data-now-act="save"]')).toBeHidden();
   await c1.hover();
   await expect(c1.locator('[data-now-act="save"]')).toBeVisible();
