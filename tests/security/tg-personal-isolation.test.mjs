@@ -21,6 +21,8 @@ const ALLOWED=new Set([
  'docs/20261122100000_reading_items.postcheck.sql','tests/auth-handoff/reading-items-db.test.mjs',
  // S71-15 SEARCH-띄어쓰기무시: 검색 함수가 개인 텔레그램 표를 읽지 않는지 보는 사후 확인·시험(이름만 나옴).
  'docs/20261126180000_search_space_insensitive.postcheck.sql','tests/auth-handoff/search-space-insensitive-db.test.mjs',
+ // TRASH-조직기록 ③: 같은 검색 함수 사후 확인(개인 텔레그램 표를 읽지 않는지 — 이름만 나옴).
+ 'docs/20261208220000_search_records_org_trash.postcheck.sql',
  'tests/auth-handoff/tg-personal-days.test.mjs','tests/auth-handoff/package.json','tests/security/tg-personal-isolation.test.mjs',
 ]);
 const SKIP=new Set(['.git','node_modules','.claude']);

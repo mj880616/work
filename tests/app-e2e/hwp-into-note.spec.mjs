@@ -80,8 +80,7 @@ for(const width of [390,1280]){
     await openNote(page);
     await press(page,page.locator('[data-note-folder-more]:visible'),width);
     const items=page.locator('#noteDocMenu:not([hidden]) button');
-    await expect(items.last()).toHaveText('쓰는 법');
-    await expect(items.nth(await items.count()-2)).toHaveText('HWP 편집');
+    await expect(items.last()).toHaveText('HWP 편집');
     await press(page,page.locator('#noteDocMenu [data-nx-hwp]'),width);
     await expect(page.locator('#hwpView')).toBeVisible();
     expect(new URL(page.url()).searchParams.get('view')).toBe('hwp');

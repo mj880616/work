@@ -1455,3 +1455,32 @@ test("NEWS-운영자만: 'outside' 키가 없는 작업공간의 화면 입구�
   assert.equal(run.status,'no_workspace');assert.equal(off.calls.site.length+off.calls.ai.length,0);
   assert.equal(off.db.app_outside_sources.length,1,'켬 줄은 지우지 않음');
 });
+
+// V91-TT1(사용자 12/08 "제목 부터 한국어로 번역해서 보여줘야 호기심이 감"): 외국 단체 글의 빈 한국어 제목은 예약 수집 때 Google 한 요청으로 채운다.
+test('V91-TT1 run (foreign): 빈 한국어 제목을 Google 한 요청으로 채움 — 있는 제목은 그대로, 실패·열쇠 없음이면 아무것도 안 씀', async () => {
+  const at=new Date(NOW-86400000).toISOString(),old=new Date(NOW-40*86400000).toISOString();
+  const art=(n,extra={})=>({id:`e0000000-0000-4000-8000-00000000009${n}`,source_key:'jacobin',kind:'article',lang:'en',title:`Synthetic headline ${n}`,title_ko:null,url:`https://jacobin.com/2026/10/synthetic-${n}`,published_at:at,fetched_at:at,summary_ko:null,key_sentences:[],has_body:false,body_ko:null,...extra});
+  const articles=[art(1),art(2),art(3,{title_ko:'이미 있는 제목'}),art(4,{fetched_at:old,published_at:old})];
+  const posts=[{id:'c0000000-0000-4000-8000-0000000000a1',workspace_id:WS,source_key:'jacobin',kind:'article',lang:'en',title:'Synthetic headline 1',title_ko:null,url:articles[0].url,published_at:at,fetched_at:at,summary_ko:null,key_sentences:[],has_body:false}];
+  const sites={'https://jacobin.com/rss':FX('jacobin.xml'),'https://jacobin.com/2026/10/fictional-strike-wave':FX('article-en.html')};
+  const GK='synthetic_google_key_0123456789abcdef';
+  const h=harness({sources:[{workspace_id:WS,source_key:'jacobin'}],sites,posts,env:{GOOGLE_TRANSLATE_API_KEY:GK},shared:{articles}});
+  const out=await (await h.cron('run',{source:'jacobin'})).json();
+  assert.equal(out.titled,2,JSON.stringify(out));
+  assert.equal(h.calls.google.length,1,'제목 묶음은 Google 한 요청');
+  assert.deepEqual(h.calls.google[0].body.q,['Synthetic headline 1','Synthetic headline 2']);
+  assert.equal(h.calls.google[0].headers['x-goog-api-key'],GK);
+  const by=id=>h.db.app_outside_articles.find(r=>r.id===id);
+  assert.equal(by(articles[0].id).title_ko,'번역 Synthetic headline 1');assert.equal(by(articles[1].id).title_ko,'번역 Synthetic headline 2');
+  assert.equal(by(articles[2].id).title_ko,'이미 있는 제목','있는 한국어 제목은 덮지 않음');
+  assert.equal(by(articles[3].id).title_ko,null,'TITLE_FILL_DAYS일보다 오래된 글은 고르지 않음');
+  assert.equal(h.db.app_outside_posts.find(p=>p.id===posts[0].id).title_ko,'번역 Synthetic headline 1','옛 표 같은 주소도');
+  assert.ok(!JSON.stringify(h.calls.logs).includes(GK),'로그에 열쇠 없음');
+  // Google 실패 → 아무것도 안 씀(다음 수집 때 다시). 열쇠 없음 → Google을 부르지 않음.
+  const bad=harness({sources:[{workspace_id:WS,source_key:'jacobin'}],sites,env:{GOOGLE_TRANSLATE_API_KEY:GK},google:()=>respond({error:{code:500}},500),shared:{articles:[art(1)]}});
+  const o2=await (await bad.cron('run',{source:'jacobin'})).json();
+  assert.equal(o2.titled,undefined);assert.equal(bad.db.app_outside_articles.find(r=>r.id===articles[0].id).title_ko,null);
+  const none=harness({sources:[{workspace_id:WS,source_key:'jacobin'}],sites,shared:{articles:[art(1)]}});
+  await none.cron('run',{source:'jacobin'});
+  assert.equal(none.calls.google.length,0);assert.equal(none.db.app_outside_articles.find(r=>r.id===articles[0].id).title_ko,null);
+});

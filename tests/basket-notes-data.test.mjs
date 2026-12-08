@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readNoteDocs, createNoteDoc, saveNoteDoc, moveToNote, moveToBasket, validateNoteTitle, validateNoteBody, suggestNoteTitle, setNoteSource, saveImportedNote } from '../app/basket-data.js';
+import { readNoteDocs, createNoteDoc, saveNoteDoc, saveNoteTags, validateNoteTags, moveToNote, moveToBasket, validateNoteTitle, validateNoteBody, suggestNoteTitle, setNoteSource, saveImportedNote } from '../app/basket-data.js';
 
 // MEMO-노트 PR 3: notes reuse the owner-RLS app_notes REST path; every write carries the kind it expects.
 const runtime = api => ({context:{read:()=>({workspace:{id:'w'}, user:{id:'u'}})}, api});
@@ -12,7 +12,24 @@ test('note list reads kind=note newest change first, with its links', async () =
   assert.deepEqual(result, {notes:[{id:'n', title:'노트'}], links:[{note_id:'n', status:'confirmed'}]});
   assert.equal(q(calls[0]).get('kind'), 'eq.note'); assert.equal(q(calls[0]).get('order'), 'updated_at.desc,id.desc');
   assert.match(q(calls[0]).get('select'), /(^|,)title(,|$)/);
+  assert.match(q(calls[0]).get('select'), /(^|,)tags(,|$)/, 'V90-TG1: 태그 칸도 함께 읽는다');
   assert.equal(q(calls[1]).get('note_id'), 'in.(n)');
+});
+
+// V90-TG1(#3777): 태그만 바꾸는 저장 — 태그 칸과 판(updated_at)만 보내고 본문·제목은 보내지 않는다. 읽은 판이 아니면 거절(note_changed).
+test('saveNoteTags: one PATCH with tags + updated_at only, guarded by the version read; bad lists refused', async () => {
+  const calls = [];
+  const rt = runtime(async (path, options = {}) => { calls.push({path, options}); return [{id:'n', ...options.body}]; });
+  const saved = await saveNoteTags('n', {tags:['가상', 'Book'], version:'2026-12-08T01:00:00Z'}, rt, new Date('2026-12-08T02:00:00Z'));
+  assert.equal(calls.length, 1);
+  const p = q(calls[0].path);
+  assert.deepEqual([calls[0].options.method, p.get('id'), p.get('workspace_id'), p.get('kind'), p.get('updated_at')], ['PATCH', 'eq.n', 'eq.w', 'eq.note', 'eq.2026-12-08T01:00:00Z']);
+  assert.deepEqual(calls[0].options.body, {tags:['가상', 'Book'], updated_at:'2026-12-08T02:00:00.000Z'});
+  assert.deepEqual(saved.tags, ['가상', 'Book']);
+  await assert.rejects(saveNoteTags('n', {tags:['가상'], version:'2026-12-08T01:00:00Z'}, runtime(async () => [])), e => e.code === 'note_changed');
+  await assert.rejects(saveNoteTags('n', {tags:['가상']}, rt), e => e.code === 'note_changed');
+  for (const bad of ['가상', [''], [3], ['가'.repeat(41)], Array.from({length:51}, (_, i) => '가' + i)]) assert.throws(() => validateNoteTags(bad));
+  assert.equal(calls.length, 1, '나쁜 목록은 보내지 않는다');
 });
 
 test('title and body limits match the database checks', () => {
@@ -107,6 +124,10 @@ test('saveNoteDoc with doc: one PATCH, guarded by the opened version, no metadat
   assert.deepEqual([p.get('id'), p.get('workspace_id'), p.get('kind'), p.get('updated_at')], ['eq.n', 'eq.w', 'eq.note', 'eq.2026-10-21T01:00:00Z']);
   assert.deepEqual(Object.keys(calls[0].options.body).sort(), ['doc', 'raw_text', 'title', 'updated_at']);
   assert.deepEqual(saved.doc, doc);
+  // V90-TG1: 고치기 화면의 [저장]은 태그 칸도 같은 PATCH에 싣는다(넘기지 않으면 태그 칸은 보내지 않음).
+  await saveNoteDoc('n', {title:'제목', raw_text:'본문', doc, version:'2026-10-21T01:00:00Z', tags:['가상']}, rt);
+  assert.deepEqual(Object.keys(calls[1].options.body).sort(), ['doc', 'raw_text', 'tags', 'title', 'updated_at']);
+  assert.deepEqual(calls[1].options.body.tags, ['가상']);
   await assert.rejects(saveNoteDoc('n', {title:'제목', raw_text:'본문', doc, version:'2026-10-21T01:00:00Z'}, runtime(async () => [])), e => e.code === 'note_changed');
   await assert.rejects(saveNoteDoc('n', {title:'제목', raw_text:'본문', doc}, rt), e => e.code === 'note_changed');
   const bodies = [];
