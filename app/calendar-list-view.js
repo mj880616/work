@@ -16,14 +16,14 @@ export function stopList(){unwatch();armedStart=null}
 // 일정은 여러 개 삭제 길이 없어 [선택] 묶음에는 [삭제]를 두지 않는다. 같은 일정이 여러 날에 보이면 함께 골라진다(같은 일정).
 // S70-65 UI-밀기메뉴통일(명진 11/26 08:16 가안): [보고할 일정][수정][삭제]. [수정] = 메뉴 [수정]과 같은 수정 창(KPTUCalendarEvents.act(…,'edit')),
 // [삭제]와 같이 쓰기 권한 있는 캘린더 일정에만(읽기만 되는 일정은 메뉴도 '열기'라 칸을 두지 않음).
-let swipeBound=false;
+let swipe=null;
 const planOf=el=>window.KPTUCalendarEvents?.planOf?.(el.dataset.googleEvent,el.dataset.googleCalendar||'primary')||null;
 // 메뉴에 [삭제]가 있는 일정인가(calendar-row-menu.mjs eventMenuItems와 같은 canDrag).
 const canDelete=el=>!!window.KPTUCalendarEvents?.act&&!!el.dataset.googleEvent&&canDrag(el.dataset.googleCalendar||'primary',window.__KPTU_GOOGLE_STATE__);
 const pickKey=el=>`${el.dataset.googleCalendar||'primary'} ${el.dataset.googleEvent}`;
 function bindSwipe(box){
-  if(swipeBound)return;swipeBound=true;
-  bindRowSwipe(box,{row:'.clv-event[data-google-event]',
+  if(swipe)return swipe;
+  return swipe=bindRowSwipe(box,{row:'.clv-event[data-google-event]',
     actions:el=>{const api=window.KPTUCalendarEvents,plan=api?.setPlan?planOf(el):null,del=canDelete(el);if(!plan&&!del)return null;
       return {start:plan?PICK:null,end:[plan?(plan.on?{key:'plan-off',label:'표시 끄기',tone:'muted',icon:'undo'}:{key:'plan-on',label:'보고할 일정',tone:'info'}):null,del?EDIT:null,del?DELETE:null]}},
     run:(key,el)=>{const id=el.dataset.googleEvent,cal=el.dataset.googleCalendar||'primary';
@@ -38,7 +38,8 @@ export function renderList(options,{start,days,tasks,busy,error,more}){
   if(armedStart!==null&&armedStart!==startKey)armedStart=null;
   const box=document.querySelector('#calendarList');if(!box)return;
   focusKey=captureDayFocus(box,focusKey);
-  bindSwipe(box);
+  // V91-ST1: 목록은 늦게 온 자료(할 일·일정 다시 읽기)마다 통째로 다시 그린다. 사용자가 밀어 연 칸·밀던 줄은 새 줄에 그대로 다시 단다(row-swipe.js hold·restore).
+  const rows=bindSwipe(box),held=rows.hold();
   box.replaceChildren();
   for(let i=0;i<days;i++){
     const date=addSeoulDays(start,i);
@@ -60,6 +61,7 @@ export function renderList(options,{start,days,tasks,busy,error,more}){
   box.append(button);
   // 줄 밀기 [선택]이 고를 열쇠(캘린더 + 일정 id). 줄 그리기(calendar-day-items.js)는 주간 보기와 같이 쓰므로 목록에서만 붙인다.
   for(const row of box.querySelectorAll('.clv-event[data-google-event]'))row.dataset.clvPick=pickKey(row);
+  rows.restore(held);
   restoreDayFocus(box,focusKey);
   // 아래로 내려 끝에 닿으면 다음 14일. UI-전수디자인점검 F05로 빈 날이 한 줄이 되어 14일이 한 화면에 들어오므로,
   // 열자마자 저절로 더 받지 않게 사용자가 한 번 내린 뒤부터 지켜본다(다 들어오면 [다음 14일 불러오기]를 누르면 된다).
