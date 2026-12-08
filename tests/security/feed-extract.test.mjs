@@ -148,6 +148,7 @@ const SAMPLES={
  labornotes:l=>wrap(`<article>${body(l)}<div class="image"><img src="/files/sample.jpg"><div class="caption">합성 캡션 글</div></div></article>`),
  redpepper:l=>wrap(`<div class="entry-content">${body(l)}<div class="wp-caption"><img src="/wp-content/uploads/sample.jpg"><p class="wp-caption-text">합성 캡션 글</p></div><div class="jp-relatedposts">빼는 칸 관련</div></div>`),
  socialistworker:l=>wrap(`<div class="entry-content">${body(l)}<figure class="wp-block-image">${'<img src="/wp-content/uploads/sample.jpg"><figcaption class="wp-element-caption">합성 캡션 글</figcaption>'}</figure><div class="addtoany_share_save_container">빼는 칸 공유</div></div>`),
+ comeandgo:l=>wrap(`<div class="entry-content">${body(l)}<figure class="wp-block-image"><img src="/wp-content/uploads/sample.jpg"><figcaption class="wp-element-caption">합성 캡션 글</figcaption></figure><div class="sharedaddy">빼는 칸 공유</div><div class="jp-relatedposts">빼는 칸 관련</div></div>`),
  'news-labortoday':l=>wrap(`<article class="article-view-header">합성 머리 칸</article><article id="article-view-content-div">${body(l)}${FIG('photo-layout')}<div class="view-copyright">빼는 칸 저작권</div></article>`),
  'news-beminor':l=>wrap(`<article id="article-view-content-div">${body(l)}${FIG('photo-layout')}<div class="view-editors">빼는 칸 기자</div></article><div class="paywall-layer"></div><aside>로그인 후 이용해 주세요</aside>`),
  'news-pressian':l=>wrap(`<article class="rel"><p>합성 머리 관련 칸</p></article><div class="article_body">${body(l)}${FIG()}<div class="byline">빼는 칸 기자</div></div><div class="comment">로그인 후 이용 가능합니다</div>`),
@@ -251,6 +252,16 @@ const SAMPLES={
  'news-oneusefulthing':l=>wrap(`<article>${body(l)}${FIG()}</article>`),
  'news-registerspill':l=>wrap(`<article>${body(l)}${FIG()}</article>`),
  'news-guardian-football':l=>wrap(`<article>${body(l)}${FIG()}</article>`),
+ 'news-vogue-kr':l=>wrap(`<article>${body(l)}${FIG()}</article>`),
+ 'news-wkorea':l=>wrap(`<article>${body(l)}${FIG()}</article>`),
+ 'news-allurekorea':l=>wrap(`<article>${body(l)}${FIG()}</article>`),
+ 'news-maisonkorea':l=>wrap(`<article>${body(l)}${FIG()}</article>`),
+ 'news-noblesse':l=>wrap(`<article>${body(l)}${FIG()}</article>`),
+ 'news-readersnews':l=>wrap(`<article>${body(l)}${FIG()}</article>`),
+ 'news-mhns':l=>wrap(`<article>${body(l)}${FIG()}</article>`),
+ 'news-chosun-culture':l=>wrap(`<article>${body(l)}${FIG()}</article>`),
+ 'news-yna-culture':l=>wrap(`<article>${body(l)}${FIG()}</article>`),
+ 'news-segye-culture':l=>wrap(`<article>${body(l)}${FIG()}</article>`),
 };
 const TELEGRAM={justice:'justice-telegram.html',socialist:'socialist-telegram.html'};
 

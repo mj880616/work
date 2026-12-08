@@ -41,6 +41,7 @@ import {useSwipe} from './gesture-claim.js';
 import {articleShare, SHARE_LABEL} from './link-share-model.mjs';
 import {shareArticleLink} from './link-share.js';
 import {textSizeHtml, paintTextSize} from './text-size.js';
+import {bindReadHeadReveal} from './read-head-reveal.js'; // V91-RD1: 위로 밀면 글 머리 다시 보이기(읽을 거리·추천과 같은 부품)
 import {docIconBtn} from './icons.js';
 import {copyText} from './copy-text.js';
 import {isPhoneApp} from './phone-push-model.mjs';
@@ -594,6 +595,7 @@ function openMark(h) {
 
 // ---------- 보기 ----------
 let detailBox = null;
+let headReveal = null; // V91-RD1
 function closeDetail({fromBack = false} = {}) {
   state.open = null; state.reveal = null; state.body = null; state.bodyFor = null; state.editing = null; state.editNote = ''; state.editBusy = false;
   if (!fromBack && layer) { const l = layer; layer = null; void l.close(); }
@@ -622,7 +624,7 @@ function paintDetail() {
   const box = detailBox, listBox = view()?.querySelector('[data-rd-list]');
   if (!box) return;
   const row = state.open ? rowOf(state.open) : null;
-  if (!row) { box.hidden = true; box.replaceChildren(); memoThread.detach(); if (listBox) listBox.hidden = false; view()?.classList.remove('rd-reading'); refreshScreenFind(); return; }
+  if (!row) { headReveal?.destroy(); headReveal = null; box.hidden = true; box.replaceChildren(); memoThread.detach(); if (listBox) listBox.hidden = false; view()?.classList.remove('rd-reading'); refreshScreenFind(); return; }
   view()?.classList.add('rd-reading');
   if (listBox) listBox.hidden = !split();
   refreshScreenFind(); // 폰은 글 보기가 목록 대신 — 그동안 맨 위 칸은 이 화면 찾기가 아니다
@@ -646,8 +648,10 @@ function paintDetail() {
   icons.lastElementChild.dataset.rdMore = row.id;
   bar.append(meta, icons);
   const title = el('h2', 'ds-doc-title rd-title rd-doc', l.title);
+  // V91-RD1: 머리(첫 줄 + 제목)는 한 묶음 — 위로 밀면 맨 위에 붙어 다시 보인다(공용 read-head-reveal.js). 수정 칸·실패 줄·본문은 묶음 밖.
+  const head = el('div', 'rh-head'); head.dataset.rhHead = ''; head.append(bar, title);
   if (state.editing === row.id) parts0.push(editForm(row));
-  const parts = [bar, title, ...parts0];
+  const parts = [head, ...parts0];
   const busy = fetching(row.id);
   const line = state.lines.get(row.id) || stateLine(row, {busy});
   if (line) {
@@ -672,7 +676,10 @@ function paintDetail() {
   // S69-94: 글 아래 메모 칸(노트·읽을 거리와 같은 부품). 칸은 한 번 만들어 다시 그려도 그대로 붙인다(쓰던 글·초점 유지).
   if (!memoHost) { memoHost = el('section', 'memo-th rd-memos'); memoHost.dataset.rdMemos = '1'; memoHost.setAttribute('aria-label', '메모'); }
   parts.push(memoHost);
-  box.replaceChildren(...parts);
+  headReveal?.destroy(); headReveal = null;
+  const zone = el('div', 'rd-zone'); zone.append(...parts); // 머리가 그 칸의 첫 자식 — 머리 위치를 재는 기준(read-head-reveal.js)
+  box.replaceChildren(zone);
+  headReveal = bindReadHeadReveal(zone);
   memoThread.attach(memoHost, {type: 'reading', id: row.id, title: l.title});
   box.hidden = false;
   if (split()) { followPane(box, {narrow: !wide(), reset: followed !== row.id}); followed = row.id; }
