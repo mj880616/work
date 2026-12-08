@@ -9,7 +9,7 @@
   --kptu-border-strong:#cfd6dc;
   --kptu-primary:#263f5f;
   --kptu-primary-hover:#1f354f;
-  --kptu-primary-soft:#eef2f6;
+  --kptu-primary-soft:#eef2f6;--kptu-primary-pressed:#d9e2ec;--kptu-primary-pressed-ink:#1c3350; /* V90-IC1 서식 줄 눌림 표시(바탕·아이콘): 앱 화면은 theme-tokens.css가 색마다 덮음. 줄 수 유지(modal-typography.spec이 줄 번호로 읽음) */
   --kptu-link:#355f86;
   --kptu-success:#2f6b4f;
   --kptu-success-soft:#eef6f1;
