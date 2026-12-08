@@ -107,7 +107,8 @@ export function createMovePicker({esc,id='luMovePicker',label='폴더로 옮기�
   // 줄 하나의 그리는 곳. nav 줄(폴더로 들어가기·위로)은 고르기 표시 없이 data-lu-move-nav만 단다.
   const item=(r,labeled)=>{
     const nav=r.nav!==undefined,chev=t=>`<span class="lu-move-chev" aria-hidden="true">${t}</span>`;
-    const attrs=nav?` class="lu-move-item lu-move-nav${r.back?' lu-move-back':''}" data-lu-move-nav="${esc(r.nav)}" title="${esc(r.label||r.name)}" style="--lu-depth:0"`
+    const attrs=r.pane?` class="lu-move-item lu-move-pane${r.open?' is-open':''}" data-lu-move-pane="${esc(r.id)}" aria-expanded="${!!r.open}" title="${esc(r.label)}" style="--lu-depth:0"`
+      :nav?` class="lu-move-item lu-move-nav${r.back?' lu-move-back':''}" data-lu-move-nav="${esc(r.nav)}" title="${esc(r.label||r.name)}" style="--lu-depth:0"`
       :` class="lu-move-item${r.here?' lu-move-here':''}" ${r.here?'data-lu-move-here':`data-lu-move-folder="${esc(r.id)}"`}${r.into?' data-lu-move-kids':''}${r.enabled||r.into?'':' aria-disabled="true"'}${r.current?' aria-current="true"':''}${state?.multi&&r.enabled?` aria-pressed="${state.chosen.has(r.id)}"`:''}${state?.drillOn&&!r.into&&r.enabled?` aria-pressed="${state.pick===r.id}"`:''}${r.reason?` title="${esc(r.reason)}"`:` title="${esc(r.label)}"`} style="--lu-depth:${labeled||state?.drillOn?0:r.depth}"`;
     const lead=r.mark?`<span class="lu-move-mark" aria-hidden="true">${esc(markOf(r.name))}${r.dot?`<span class="lu-move-dot ui-color-dot" style="--lu-dot:${esc(r.dot)}"></span>`:''}</span>`:nav?(r.back?chev('‹'):pickIconHtml(r)):r.dot?`<span class="lu-move-dot ui-color-dot" style="--lu-dot:${esc(r.dot)}" aria-hidden="true"></span>`:folderIcons?pickIconHtml(r):'';
     const name=nav?r.name:r.here?'이 폴더로':labeled?r.label:r.name;
@@ -156,9 +157,7 @@ export function createMovePicker({esc,id='luMovePicker',label='폴더로 옮기�
     const sp=splitPanes(data.all),cur=data.all.find(r=>r.current)?.id||'';
     const open=paneOpen(sp,{pick:cur,want:state.pane});state.pane=open;
     const head=sp.left.find(r=>r.id===open);
-    const leftHtml=sp.left.map(r=>sp.kids.has(r.id)
-      ?`<button type="button" class="lu-move-item lu-move-pane${r.id===open?' is-open':''}" data-lu-move-pane="${esc(r.id)}" aria-expanded="${r.id===open}" title="${esc(r.label)}" style="--lu-depth:0">${r.dot?`<span class="lu-move-dot ui-color-dot" style="--lu-dot:${esc(r.dot)}" aria-hidden="true"></span>`:''}<span class="lu-move-name">${esc(r.name)}</span><span class="lu-move-meta">${r.count}</span></button>`
-      :item({...r,depth:0},true)).join('');
+    const leftHtml=sp.left.map(r=>item(sp.kids.has(r.id)?{...r,pane:true,open:r.id===open,meta:String(r.count),current:false,depth:0}:{...r,depth:0},true)).join('');
     const rightHtml=head?item({...head,name:`「${head.name}」 전체 보기`,label:`「${head.name}」 전체 보기`,depth:0},true)+(sp.kids.get(open)||[]).map(r=>item({...r,depth:0,mark:true},false)).join(''):'';
     const keepLeft=list.querySelector('.lu-move-left')?.scrollTop??null;
     list.innerHTML=`<div class="lu-move-left" role="group" aria-label="묶음">${leftHtml}</div><div class="lu-move-right" role="group" aria-label="${esc(head?.name||'')} 매체">${rightHtml}</div>`;
