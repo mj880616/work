@@ -76,16 +76,11 @@ for (const [width, scheme] of [[1280, 'light'], [412, 'light'], [412, 'dark'], [
       await page.setViewportSize({ width, height: width > 760 ? 1180 : 1500 });
       await page.screenshot({ path: `${process.env.ID_SHOT}/news-list-${width}-${scheme}.png` });
     }
-    // 매체 고르기 창 점도 같은 막대 색(밝은 화면 두 폭만 사진).
+    // 매체 고르기 창에는 색 동그라미가 없다(V92-MD4, 요청 #3861): 매체 줄은 첫 글자 네모만.
     if (scheme === 'light') {
       await page.locator('[data-nw-media]').click();
       await openPane(page, 'r:domestic');
-      for (const [key] of NEW6) {
-        const dot = page.locator(`#nwMediaPicker [data-lu-move-folder="n:${key}"] .lu-move-dot`);
-        await dot.scrollIntoViewIfNeeded();
-        await expect(dot, `${key} 점`).toBeVisible();
-        expect(await dot.evaluate(el => getComputedStyle(el).backgroundColor), `${key} 점 색`).toBe(want('light', key).bar);
-      }
+      await expect(page.locator('#nwMediaPicker .lu-move-dot, #nwMediaPicker .ui-color-dot')).toHaveCount(0);
       if (process.env.ID_SHOT) {
         await page.locator(`#nwMediaPicker [data-lu-move-folder="n:${NEW6[0][0]}"]`).scrollIntoViewIfNeeded();
         await page.screenshot({ path: `${process.env.ID_SHOT}/picker-${width}-${scheme}.png` });

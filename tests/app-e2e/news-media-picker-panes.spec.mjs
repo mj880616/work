@@ -20,7 +20,7 @@ for (const width of [412, 1280]) {
     // 두 칸: 왼쪽 묶음 줄 셋 + 켠 매체가 있는 중분류, 오른쪽은 첫 중분류가 열려 있다.
     await expect(pick.locator('.lu-move-left')).toBeVisible();
     await expect(pick.locator('.lu-move-right')).toBeVisible();
-    await expect(leftNames(page)).toHaveText(['전체 글', '사회운동 묶음', '언론 묶음', '언론 국내', '언론 국제']);
+    await expect(leftNames(page)).toHaveText(['전체 글', '사회운동 전체', '언론 전체', '언론 국내', '언론 국제']);
     await expect(pick.locator('[data-lu-move-pane]').first()).toHaveAttribute('aria-expanded', 'true');
     // 왼쪽 중분류 줄에는 개수가 붙는다.
     await expect(pick.locator('[data-lu-move-pane="r:domestic"] .lu-move-meta')).toHaveText(/^\d+$/);
@@ -38,7 +38,7 @@ for (const width of [412, 1280]) {
     await openPane(page, 'r:foreign');
     await expect(rightNames(page)).toHaveText(['「언론 국제」 전체 보기', 'Fake Wire']);
     await expect(pick).toBeVisible();
-    await expect(dd).toHaveText('매체: 언론 묶음');
+    await expect(dd).toHaveText('매체: 언론 전체');
     expect((await pick.boundingBox()).height).toBe(before.height);
     expect(server.calls.filter(c => c.what === 'app_news_articles').length).toBe(callsBefore);
     // ③ 매체 줄 앞 첫 글자 네모: 이름 첫 글자(영문 대문자), 화면 읽기 이름에는 안 든다.
@@ -71,7 +71,7 @@ for (const width of [412, 1280]) {
     // 왼쪽 묶음 줄(언론 묶음)은 바로 고른다.
     await pick.locator('[data-lu-move-folder="t:media"]').click();
     await expect(pick).toBeHidden();
-    await expect(dd).toHaveText('매체: 언론 묶음');
+    await expect(dd).toHaveText('매체: 언론 전체');
     expect(errors).toEqual([]);
   });
 }

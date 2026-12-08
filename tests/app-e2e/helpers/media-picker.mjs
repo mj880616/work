@@ -1,5 +1,5 @@
 // V91-MD1 ② 매체 고르기 창은 두 칸(C안): 왼쪽 묶음 줄을 누르면 오른쪽에 그 묶음 매체가 열린다(고르지 않음).
-// 묶음 전체는 오른쪽 맨 위 '「묶음」 전체 보기'(data-lu-move-folder = 묶음 id), 매체 하나는 오른쪽 그 줄. 전체 글·사회운동 묶음·언론 묶음 줄(t:)은 왼쪽에서 바로 고른다.
+// 묶음 전체는 오른쪽 맨 위 '「묶음」 전체 보기'(data-lu-move-folder = 묶음 id), 매체 하나는 오른쪽 그 줄. 전체 글·사회운동 전체·언론 전체 줄(t:)은 왼쪽에서 바로 고른다.
 import { expect } from '@playwright/test';
 
 export const mediaPicker = page => page.locator('#nwMediaPicker');
