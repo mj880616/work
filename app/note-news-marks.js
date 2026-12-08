@@ -6,6 +6,7 @@ import {highlightRowHtml} from './now-highlights.js';
 import {readSavedRows} from './now-saved.js';
 import {myFeaturesOrNull} from './my-features.js';
 import {bindNowRows, hoverActsHtml} from './now-row-acts.js';
+import {ribbonHtml} from './row-marks.mjs';
 import {canDeleteNews} from './now-marks.js';
 import {requestNewsOpen} from './news-request.mjs';
 import {openOnScreen} from './source-open.js';
@@ -83,7 +84,7 @@ export function createNoteNewsMarks({head, box, onChange = () => {}, openNote = 
     const l = savedLine(r, nameOf);
     // 보관 = 별표(S67-09). S67-11: ★은 단추 — 누르면 보관에서 빼기(News 줄 ★과 같은 dropSaved, 5초 [되돌리기]). 찾기 결과 꼬리표 줄은 그대로 글자.
     const mark = tag ? `<span class="nnm-tag">${esc(tag)}</span>` : '';
-    const star = tag ? '' : '<button type="button" class="icon-btn nnm-star" data-now-act="unstar" aria-label="저장한 글에서 삭제" title="저장한 글에서 삭제"><span aria-hidden="true">★</span></button>';
+    const star = tag ? '' : ribbonHtml('nnm-star'); // V91-HL5: 별표 대신 책갈피 리본(News 줄과 같은 부품 row-marks.mjs)
     const del = r.type === 'news' && canDeleteNews(r.row);
     return `<div class="nnm-sv now-row" data-nw-key="${esc(l.key)}">${star}<button type="button" class="ghost nnm-open" data-nnm-saved="${esc(l.key)}">${mark}<span class="nnm-t">${esc(l.title)}</span><span class="nnm-m">${esc([l.media, l.day].filter(Boolean).join(' · '))}</span></button>${hoverActsHtml({saved: true, canDelete: del})}<button type="button" class="icon-btn basket-row-more" data-now-more aria-haspopup="true" aria-expanded="false" aria-label="저장한 글 메뉴">${MORE}</button></div>`;
   }
