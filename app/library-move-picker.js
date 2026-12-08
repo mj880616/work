@@ -217,21 +217,13 @@ export function createMovePicker({esc,id='luMovePicker',label='폴더로 옮기�
   function position(){
     if(!state||panel.hidden)return;
     const maxH=Math.max(160,Math.min(440,innerHeight-EDGE*2));
-    // V92-MD3: 폰의 두 칸 창은 하단 메뉴 위까지 쓰는 시트다(칸마다 높이를 묶지 않고, 스크롤이 필요하면 창 목록 하나만 민다).
-    if(panel.classList.contains('lu-move-panes-on')&&!wide()){
-      clearAnchored(panel);
-      for(const k of ['inset','margin','left','top','right','bottom','width'])panel.style.removeProperty(k);
-      panel.classList.add('lu-move-sheet');
-      const room=Math.max(160,Math.floor(innerHeight-(parseFloat(getComputedStyle(panel).bottom)||0)-EDGE-(window.visualViewport?.offsetTop||0)))+'px';
-      if(panel.style.height!==room)panel.style.height=room;
-      if(panel.style.maxHeight!==room)panel.style.maxHeight=room;
-      return;
-    }
     panel.style.removeProperty('height');
     if(state.place==='below'){
       // S54-04: 버튼 아래 창은 폰·PC 모두 공용 자리 함수 하나로(새 자리 계산 없음).
       panel.classList.remove('lu-move-sheet');
-      placeAnchored(panel,state.anchor,{maxWidth:state.width||WIDTH,maxHeight:panel.classList.contains('lu-move-panes-on')?Math.max(440,innerHeight-EDGE*2):440,gap:GAP,edge:EDGE,bottomInset:bottomInset()});
+      const panes=panel.classList.contains('lu-move-panes-on'),side=placeAnchored(panel,state.anchor,{maxWidth:state.width||WIDTH,maxHeight:panes?Math.max(440,innerHeight-EDGE*2):440,gap:GAP,edge:EDGE,bottomInset:bottomInset()});
+      // V92-MD3: 폰의 두 칸 창은 누른 버튼 바로 아래(S54-04)에서 하단 메뉴 위까지 쓴다 — 칸마다 높이를 묶지 않고, 스크롤이 필요하면 창 목록 하나만 민다.
+      if(panes&&!wide()&&side==='below'){const room=Math.floor(innerHeight-bottomInset()-EDGE-panel.getBoundingClientRect().top)+'px';panel.style.height=room;panel.style.maxHeight=room}
       return;
     }
     panel.classList.toggle('lu-move-sheet',!wide());
