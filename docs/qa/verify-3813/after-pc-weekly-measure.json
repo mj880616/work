@@ -1,0 +1,8 @@
+{
+ "coverBottom": 48,
+ "bandTop": 48,
+ "barTop": 48,
+ "barH": 37,
+ "barPressable": true,
+ "hitTag": "BUTTON."
+}

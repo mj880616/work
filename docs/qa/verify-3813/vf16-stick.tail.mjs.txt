@@ -1,0 +1,101 @@
+
+import fs from 'node:fs';
+const OUT=process.env.VF_OUT,TAG=process.env.VF_TAG;
+const shot=(page,name)=>page.screenshot({path:`${OUT}/${TAG}-${name}.png`});
+const rec={};
+// 스크롤 칸을 내려 편집기 한가운데가 위에 오게 하고 서식 띠 위치·가려짐·눌림을 잰다(시험과 같은 방식, 단언 없이 기록)
+async function measure(host,coverSelector){
+  return host.evaluate((el,coverSelector)=>{
+    const band=el.querySelector('.ed-stick'),bar=band.querySelector('.ed-bar');
+    const scroller=(()=>{for(let n=band.parentElement;n;n=n.parentElement){const s=getComputedStyle(n).overflowY;if(/(auto|scroll)/.test(s)&&n.scrollHeight>n.clientHeight+1)return n}return document.scrollingElement})();
+    const hr=el.getBoundingClientRect(),sr=scroller===document.scrollingElement?{top:0}:scroller.getBoundingClientRect();
+    scroller.scrollTop+=Math.round(hr.top+hr.height/2-sr.top);
+    const cover=document.querySelector(coverSelector)?.getBoundingClientRect(),b=bar.getBoundingClientRect();
+    const hit=document.elementFromPoint(b.left+Math.min(40,b.width/2),b.top+b.height/2);
+    return {coverBottom:cover?Math.round(cover.bottom*10)/10:null,bandTop:Math.round(band.getBoundingClientRect().top*10)/10,barTop:Math.round(b.top*10)/10,barH:Math.round(b.height*10)/10,barPressable:!!hit&&bar.contains(hit),hitTag:hit?hit.tagName+'.'+(hit.className||'').toString().slice(0,30):null};
+  },coverSelector);
+}
+for(const [name,width] of [['pc',1280],['phone',412]]){
+  const phone=width<=760;
+  test(`VF ${name}: 고치기 결과 원문 칸·키보드·큰 창`,async({page})=>{
+    const errors=await boot(page,width);
+    const modal=await openEdit(page,phone);
+    await shot(page,`${name}-01-edit-top`);
+    const small=modal.locator('.record-doc[data-record-doc="mrdEditTranscript"]');
+    await expect(small).toHaveAttribute('data-record-doc-ready','1');
+    rec[`${name}-edit`]=await measure(small,'#meetingRoundDetailModal .modal-head');
+    await page.waitForTimeout(250);await shot(page,`${name}-02-edit-scrolled`);
+    if(phone){
+      await small.locator('.ed-input').evaluate(el=>el.focus({preventScroll:true}));
+      await page.setViewportSize({width,height:520});await page.waitForTimeout(400);
+      rec[`${name}-edit-keyboard`]=await measure(small,'#meetingRoundDetailModal .modal-head');
+      await page.waitForTimeout(250);await shot(page,`${name}-03-edit-keyboard`);
+      await page.setViewportSize({width,height:900});await page.waitForTimeout(300);
+    }
+    // 위로 올라갔다 다시 내려도(왕복) 같은지
+    await small.evaluate(el=>{for(let n=el.parentElement;n;n=n.parentElement){if(/(auto|scroll)/.test(getComputedStyle(n).overflowY)&&n.scrollHeight>n.clientHeight+1){n.scrollTop=0;return}}});
+    await page.waitForTimeout(200);await shot(page,`${name}-04-edit-backtop`);
+    rec[`${name}-edit-again`]=await measure(small,'#meetingRoundDetailModal .modal-head');
+    await press(page,modal.locator('.record-big-head').filter({has:page.locator('#mrdEditTextLabel')}).locator('.record-big-write'),phone);
+    const win=page.locator('#edWindow');await expect(win.locator('.ed-input')).toBeVisible();
+    rec[`${name}-bigwin`]=await measure(win.locator('.ed-window-body .ed-editor'),'#edWindow .ed-window-head');
+    await page.waitForTimeout(250);await shot(page,`${name}-05-bigwin`);
+    rec[`${name}-errors`]=errors;
+    fs.writeFileSync(`${OUT}/${TAG}-${name}-measure.json`,JSON.stringify(rec,null,1));
+  });
+}
+test('VF phone: 새 사업 보고 작은 창',async({page})=>{
+  const errors=await boot(page,412);
+  await addReport(page);
+  const modal=page.locator('#meetingModal'),small=modal.locator('.record-doc[data-record-doc="meetingTranscript"]');
+  await expect(small).toHaveAttribute('data-record-doc-ready','1');
+  await modal.locator('#meetingTranscript').evaluate((el,v)=>{el.value=v},LONG);
+  await expect(small.locator('.ed-input')).toContainText('합성 줄 80');
+  rec['phone-new']=await measure(small,'#meetingModal .modal-head');
+  await page.waitForTimeout(250);await shot(page,'phone-06-new-report');
+  rec['phone-new-errors']=errors;
+  fs.writeFileSync(`${OUT}/${TAG}-phone-new-measure.json`,JSON.stringify(rec,null,1));
+});
+test('VF pc: 머리 끝 [취소][저장][녹음]',async({page})=>{
+  const errors=await boot(page,1280);
+  const modal=await openEdit(page,false);
+  const head=modal.locator('.modal-head');
+  await shot(page,'pc-07-head-buttons-full');
+  const hb=await head.boundingBox();
+  await page.screenshot({path:`${OUT}/${TAG}-pc-08-head-crop.png`,clip:{x:hb.x+hb.width-420,y:hb.y,width:420,height:hb.height},scale:'device'});
+  const info=await head.evaluate(h=>[...h.querySelectorAll('button')].filter(b=>b.offsetParent).map(b=>{const cs=getComputedStyle(b),r=b.getBoundingClientRect();return {id:b.id||b.textContent.trim().slice(0,8),h:Math.round(r.height*10)/10,w:Math.round(r.width),mid:Math.round((r.top+r.height/2)*10)/10,font:cs.fontSize,weight:cs.fontWeight,radius:cs.borderRadius,border:cs.borderTopWidth+' '+cs.borderTopStyle,bg:cs.backgroundColor,pad:cs.paddingLeft+'/'+cs.paddingRight}}));
+  await modal.locator('.record-doc[data-record-doc="mrdEditTranscript"] .ed-input').click();
+  await page.waitForTimeout(200);
+  const info2=await head.evaluate(h=>[...h.querySelectorAll('button')].filter(b=>b.offsetParent).map(b=>({id:b.id||b.textContent.trim().slice(0,8),h:Math.round(b.getBoundingClientRect().height*10)/10,text:b.textContent.trim().replace(/\s+/g,' ')})));
+  await page.waitForTimeout(150);
+  await page.screenshot({path:`${OUT}/${TAG}-pc-09-head-crop-focus.png`,clip:{x:hb.x+hb.width-420,y:hb.y,width:420,height:hb.height},scale:'device'});
+  fs.writeFileSync(`${OUT}/${TAG}-pc-buttons.json`,JSON.stringify({info,info2,errors},null,1));
+});
+// 주간 보고 진행 칸
+test.describe('VF 주간 보고 표 칸',()=>{
+  test.use({timezoneId:'Asia/Seoul'});
+  for(const [name,width] of [['pc',1280],['phone',412]]){
+    test(`VF ${name}: 진행 칸 긴 글`,async({page})=>{
+      await page.setViewportSize({width,height:900});
+      if(width<=760)await finger(page);
+      await page.clock.setFixedTime(new Date('2026-11-17T01:00:00Z'));
+      await mockApp(page,baseState());
+      await page.route(`${SB}/rest/v1/app_weekly_exec_requests**`,route=>route.fulfill({status:200,contentType:'application/json',body:'[]'}));
+      const db=await installBusinessNowServer(page,{});
+      await signIn(page,testOrigin+'/app/?view=reports');await page.waitForFunction(()=>window.KPTUViewLoader?.isLoaded('meetings'));
+      const box=page.locator('#meetingsView #bizWeekBox');
+      await expect(box).toBeVisible();
+      if(await box.evaluate(el=>el.tagName==='DETAILS'&&!el.open))await box.locator(':scope > summary').click();
+      await expect.poll(()=>db.fills.length).toBe(1);
+      const row=box.locator('.biz-sum-table tbody tr',{has:page.locator('td',{hasText:'산자부 대응'})}).first();
+      const inner=row.locator('[data-bp-cell="progress"]').locator('.biz-hand-line, .biz-now-empty').first();
+      await inner.scrollIntoViewIfNeeded();await inner.click();
+      await setDocValue(row,Array.from({length:60},(_,i)=>'- 합성 줄 '+(i+1)).join('\n'));
+      await expect(docOf(row).locator('.ed-input')).toContainText('합성 줄 60');
+      await page.evaluate(()=>{const p=document.createElement('div');p.id='zzStickLine';Object.assign(p.style,{position:'fixed',left:'0',top:'0',height:'var(--kptu-stick-top,0px)',width:'1px',pointerEvents:'none'});document.querySelector('#appView').append(p)});
+      const m=await measure(docOf(row),'#zzStickLine');
+      await page.waitForTimeout(250);await shot(page,`${name}-10-weekly-cell`);
+      fs.writeFileSync(`${OUT}/${TAG}-${name}-weekly-measure.json`,JSON.stringify(m,null,1));
+    });
+  }
+});

@@ -1,0 +1,27 @@
+{
+ "pc-edit": {
+  "coverBottom": 216.5,
+  "bandTop": 216.5,
+  "barTop": 216.5,
+  "barH": 37,
+  "barPressable": true,
+  "hitTag": "BUTTON.ed-style"
+ },
+ "pc-edit-again": {
+  "coverBottom": 216.5,
+  "bandTop": 216.5,
+  "barTop": 216.5,
+  "barH": 37,
+  "barPressable": true,
+  "hitTag": "BUTTON.ed-style"
+ },
+ "pc-bigwin": {
+  "coverBottom": 57,
+  "bandTop": 57,
+  "barTop": 57,
+  "barH": 45,
+  "barPressable": true,
+  "hitTag": "BUTTON.ed-style"
+ },
+ "pc-errors": []
+}

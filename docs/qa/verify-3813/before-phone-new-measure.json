@@ -1,0 +1,69 @@
+{
+ "pc-edit": {
+  "coverBottom": 224.5,
+  "bandTop": 167.5,
+  "barTop": 167.5,
+  "barH": 37,
+  "barPressable": false,
+  "hitTag": "DIV.modal-head"
+ },
+ "pc-edit-again": {
+  "coverBottom": 224.5,
+  "bandTop": 167.5,
+  "barTop": 167.5,
+  "barH": 37,
+  "barPressable": false,
+  "hitTag": "DIV.modal-head"
+ },
+ "pc-bigwin": {
+  "coverBottom": 57,
+  "bandTop": 57,
+  "barTop": 57,
+  "barH": 45,
+  "barPressable": true,
+  "hitTag": "BUTTON.ed-style"
+ },
+ "pc-errors": [],
+ "phone-edit": {
+  "coverBottom": 74.8,
+  "bandTop": 25,
+  "barTop": 25,
+  "barH": 37,
+  "barPressable": false,
+  "hitTag": "H2."
+ },
+ "phone-edit-keyboard": {
+  "coverBottom": 74.8,
+  "bandTop": 25,
+  "barTop": 25,
+  "barH": 37,
+  "barPressable": false,
+  "hitTag": "H2."
+ },
+ "phone-edit-again": {
+  "coverBottom": 74.8,
+  "bandTop": 25,
+  "barTop": 25,
+  "barH": 37,
+  "barPressable": false,
+  "hitTag": "H2."
+ },
+ "phone-bigwin": {
+  "coverBottom": 44,
+  "bandTop": 44,
+  "barTop": 44,
+  "barH": 45,
+  "barPressable": true,
+  "hitTag": "BUTTON.ed-style"
+ },
+ "phone-errors": [],
+ "phone-new": {
+  "coverBottom": 57,
+  "bandTop": 25,
+  "barTop": 25,
+  "barH": 37,
+  "barPressable": false,
+  "hitTag": "H2."
+ },
+ "phone-new-errors": []
+}

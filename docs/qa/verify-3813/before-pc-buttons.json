@@ -1,0 +1,58 @@
+{
+ "info": [
+  {
+   "id": "mrdCancelEdit",
+   "h": 36,
+   "w": 50,
+   "mid": 197.5,
+   "font": "13px",
+   "weight": "500",
+   "radius": "8px",
+   "border": "1px solid",
+   "bg": "rgb(255, 254, 250)",
+   "pad": "12px/12px"
+  },
+  {
+   "id": "mrdSaveEdit",
+   "h": 36,
+   "w": 50,
+   "mid": 197.5,
+   "font": "13px",
+   "weight": "500",
+   "radius": "8px",
+   "border": "1px solid",
+   "bg": "rgb(34, 38, 43)",
+   "pad": "12px/12px"
+  },
+  {
+   "id": "mrdRecordBtn",
+   "h": 32,
+   "w": 69,
+   "mid": 197.5,
+   "font": "13px",
+   "weight": "500",
+   "radius": "8px",
+   "border": "1px solid",
+   "bg": "rgb(255, 254, 250)",
+   "pad": "12px/12px"
+  }
+ ],
+ "info2": [
+  {
+   "id": "mrdCancelEdit",
+   "h": 36,
+   "text": "취소"
+  },
+  {
+   "id": "mrdSaveEdit",
+   "h": 36,
+   "text": "저장"
+  },
+  {
+   "id": "mrdRecordBtn",
+   "h": 32,
+   "text": "녹음"
+  }
+ ],
+ "errors": []
+}

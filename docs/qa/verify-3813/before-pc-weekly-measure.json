@@ -1,0 +1,8 @@
+{
+ "coverBottom": 48,
+ "bandTop": 0,
+ "barTop": 0,
+ "barH": 37,
+ "barPressable": false,
+ "hitTag": "INPUT.gs-input"
+}
