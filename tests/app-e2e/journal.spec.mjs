@@ -22,6 +22,7 @@ const weekTitle=(page,long)=>{
  return `${m[1]}.${m[2]}–${m[3]?`${m[3]}.`:''}${m[4]}`;
 };
 import {dueBox,pickDueDate} from './helpers/task-due-pick.mjs';
+import {docInput,expectDocOpen,expectDocValue,setDocValue,saveDoc} from './helpers/cell-doc.mjs';
 const SB='https://xmlkxfjeagycwttklxjw.supabase.co';
 // JOURNAL-일지 2단계: [일정] [달력|할 일|일지|일기] → [일지]. The clock is 2026-10-06 10:00 KST (Tuesday); the week is
 // 10/5(월)~10/11(일). The mock keeps one app_notes store, honours PostgREST filters and the database's work-line rules
@@ -3321,16 +3322,26 @@ for(const width of [390,884,1440])test(`[주간 정리] 2. 1) 사업요약(전�
  await expect(row('세부 과제 나-1').locator('.biz-now-empty')).toHaveText('—');
  // 화면에서 나-1 지금 상황을 쓰면(이번 주 행) 바로 파일에도.
  await editCell(page,row('세부 과제 나-1').locator('[data-bp-cell="progress"]'));
- await row('세부 과제 나-1').locator('textarea[data-bp-field]').fill('가상 나-1 새 상황');
- await row('세부 과제 나-1').locator('textarea[data-bp-field]').press('Enter');
- await expect(row('세부 과제 나-1').locator('.biz-hand-line')).toHaveText(['가상 나-1 새 상황']);
- expect(db.writes.at(-1)).toMatchObject({space_id:'wb1',week_start:'2026-11-16',body:'가상 나-1 새 상황'});
+ // V91-BR2(이슈 3763): 칸 글의 굵게(**…**)·사이 빈 줄도 화면·한글 파일에 그대로(굵게 = 굵은 글자 모양, 빈 줄 = 빈 문단).
+ await setDocValue(row('세부 과제 나-1'),'**가상 나-1 제목**\n\n가상 나-1 새 상황');
+ await saveDoc(row('세부 과제 나-1'));
+ await expect(row('세부 과제 나-1').locator('.biz-hand-line')).toHaveText(['가상 나-1 제목','','가상 나-1 새 상황']);
+ await expect(row('세부 과제 나-1').locator('.biz-hand-line strong')).toHaveText(['가상 나-1 제목']);
+ expect(db.writes.at(-1)).toMatchObject({space_id:'wb1',week_start:'2026-11-16',body:'**가상 나-1 제목**\n\n가상 나-1 새 상황'});
  const [download]=await Promise.all([page.waitForEvent('download'),draftGet(page)]);
- const {report}=await savedHwpReport(download);
+ const {report,pkg}=await savedHwpReport(download);
+ {
+  const {readXml}=await import('../../app/weekly-hwpx/hwpx.mjs'),{walk,kids,kid,textOf}=await import('../../app/weekly-hwpx/xml.mjs');
+  const header=readXml(pkg,'Contents/header.xml'),sec=readXml(pkg,'Contents/section0.xml');
+  const run=[...walk(sec.root)].filter(n=>n.name==='hp:run').find(r=>textOf(r)==='가상 나-1 제목');
+  const pr=[...walk(header.root)].find(n=>n.name==='hh:charPr'&&n.attrs.id===run.attrs.charPrIDRef);
+  expect(!!kid(pr,'hh:bold')).toBe(true);
+  expect(kids(sec.root,'hp:p').length).toBeGreaterThan(0);
+ }
  const grid=report.summary.map(a=>[a.area.join(' '),a.rows.map(r=>[(r.task??[]).join(' '),r.progress,r.owner])]);
  expect(grid).toEqual([
   ['사업영역 가',[['세부 과제 가-1',['가상 지금 상황 가-1','가상 둘째 줄'],['가상 담당/가상 동료']],['세부 과제 가-2',[],[]],['세부 과제 가-2',['가상 가-2 내 상황'],['가상 담당']]]],
-  ['사업영역 나',[['세부 과제 나-1',['가상 나-1 새 상황'],['가상 담당']]]],
+  ['사업영역 나',[['세부 과제 나-1',['가상 나-1 제목','','가상 나-1 새 상황'],['가상 담당']]]],
  ]);
  // B-4 ④: 그 주 개인본 저장(초안 받기, 예전 [확정]) 직후 사진에 2. 1) 줄(파일에 넣은 지금 상황·담당)도 조직 칸과 함께.
  await expect.poll(()=>snaps.length).toBe(2);
@@ -3338,7 +3349,7 @@ for(const width of [390,884,1440])test(`[주간 정리] 2. 1) 사업요약(전�
  expect(biz.map(r=>[r.ref_key,r.label,r.owner,r.lines.map(l=>l.text)])).toEqual([
   ['wa1','사업영역 가 › 세부 과제 가-1','가상 담당/가상 동료',['가상 지금 상황 가-1','가상 둘째 줄']],
   ['wa2','사업영역 가 › 세부 과제 가-2','',['가상 가-2 내 상황']],
-  ['wb1','사업영역 나 › 세부 과제 나-1','',['가상 나-1 새 상황']],
+  ['wb1','사업영역 나 › 세부 과제 나-1','',['**가상 나-1 제목**','가상 나-1 새 상황']],
  ]);
  expect(snaps[1].rows.some(r=>r.section==='org')).toBe(true);
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
@@ -3409,10 +3420,10 @@ for(const width of [412,1280])test(`[주간 정리] 2. 1) 화면 요약표 첫 �
  // [수정](WEEKLY-화면정돈 ② STD C10): 칸 전체가 글상자 하나(자기 칸 줄 + '◦ 세부 과제' 줄). 칸 고르기 상자·안내 줄 없음.
  await editCell(page,ga.locator('[data-bp-cell="progress"]'));
  await expect(ga.locator('select[data-bp-target]')).toHaveCount(0);
- await expect(ga.locator('textarea[data-bp-field]')).toHaveValue('◦ 세부 과제 가-1\n가상 가-1 상황');
+ await expectDocValue(ga,'◦ 세부 과제 가-1\n가상 가-1 상황');
  // '◦ 세부 과제 가-2' 줄을 더해 쓰면 그 칸에, 맨 위(소제목 앞) 줄은 사업영역 자기 칸에 저장된다.
- await ga.locator('textarea[data-bp-field]').fill('가상 가 자기 칸\n◦ 세부 과제 가-1\n가상 가-1 상황\n◦ 세부 과제 가-2\n가상 가-2 새 상황');
- await ga.locator('textarea[data-bp-field]').press('Enter');
+ await setDocValue(ga,'가상 가 자기 칸\n◦ 세부 과제 가-1\n가상 가-1 상황\n◦ 세부 과제 가-2\n가상 가-2 새 상황');
+ await saveDoc(ga);
  await expect(ga.locator('.biz-sub-head')).toHaveText(['◦ 세부 과제 가-1','◦ 세부 과제 가-2']);
  await expect(ga.locator('.biz-hand-line').first()).toHaveText('가상 가 자기 칸');
  expect(db.writes.slice(-2)).toEqual([expect.objectContaining({space_id:'wa',week_start:'2026-11-16',body:'가상 가 자기 칸'}),expect.objectContaining({space_id:'wa2',week_start:'2026-11-16',body:'가상 가-2 새 상황'})]);
@@ -3440,23 +3451,24 @@ for(const width of [412,1280])test(`[주간 정리] 2. 1) [수정]은 기존 글
  const table=page.locator('#journalRoot [data-weekly-flow-cells="summary"] [data-biz-summary-box] table[data-bp-grouped]');
  await expect(table).toBeVisible();
  const ga=table.locator('tbody tr').filter({has:page.locator('td',{hasText:/^사업영역 가$/})});
- const field=ga.locator('textarea[data-bp-field]');
- // [수정]은 칸 전체 글('◦ 세부 과제 가-1' + 줄)을 채워 열고 커서는 글 끝.
+ // [수정]은 칸 전체 글('◦ 세부 과제 가-1' + 줄)을 채워 열고 커서는 글 끝(V91-BR2: 노트와 같은 편집기 — 치면 글 끝에 붙는다).
  await editCell(page,ga.locator('[data-bp-cell="progress"]'));
- await expect(field).toHaveValue('◦ 세부 과제 가-1\n가상 가-1 상황');
- expect(await field.evaluate(el=>[el.selectionStart,el.selectionEnd,el.value.length])).toEqual([21,21,21]);
+ await expectDocOpen(ga);
+ await expectDocValue(ga,'◦ 세부 과제 가-1\n가상 가-1 상황');
+ await page.keyboard.insertText('끝');
+ await expectDocValue(ga,'◦ 세부 과제 가-1\n가상 가-1 상황끝');
  // 안내 줄·칸 고르기·[이 칸 글 삭제] 없음, 저장·취소 단추도 없다(Enter·바깥 누름 저장, Esc 취소).
  await expect(ga.locator('.biz-write-hint,select[data-bp-target],[data-bp-edit-clear],[data-bp-edit-save],[data-bp-edit-cancel]')).toHaveCount(0);
  // Esc = 쓰던 글을 버리고 원문 그대로, 저장 요청도 없다.
- await field.fill('◦ 세부 과제 가-1\n가상 쓰던 글');
+ await setDocValue(ga,'◦ 세부 과제 가-1\n가상 쓰던 글');
  const writes=db.writes.length;
- await field.press('Escape');
+ await docInput(ga).press('Escape');
  await expect(ga.locator('.biz-hand-line')).toHaveText(['가상 가-1 상황']);
  expect(db.writes.length).toBe(writes);
  // 저장하면 같은 칸(가-1)이 바뀐다 — 자기 칸에 새 줄이 생기지 않는다. Enter로 저장.
  await editCell(page,ga.locator('[data-bp-cell="progress"]'));
- await field.fill('◦ 세부 과제 가-1\n가상 가-1 고친 상황');
- await field.press('Enter');
+ await setDocValue(ga,'◦ 세부 과제 가-1\n가상 가-1 고친 상황');
+ await saveDoc(ga);
  await expect(ga.locator('.biz-hand-line')).toHaveText(['가상 가-1 고친 상황']);
  await expect(ga.locator('.biz-sub-head')).toHaveText(['◦ 세부 과제 가-1']);
  expect(db.writes.length).toBe(writes+1);
@@ -3500,10 +3512,9 @@ for(const width of [412,1280])test(`C10 [주간 정리] 2. 1) 0순위: 자기 �
  expect((await savedHwpReport(d1)).report.summary[0].rows[0].progress).toEqual(['◦ 세부 과제 가-1','- 가상 연구 착수']);
  // 꾹 누르기(폰)·우클릭(PC) [수정] → 글상자에 보이는 줄 그대로. 줄을 지우고 저장하면 두 칸 모두 비워진다.
  await editCell(page,ga.locator('[data-bp-cell="progress"]'),{hold:width<761});
- const field=ga.locator('textarea[data-bp-field]');
- await expect(field).toHaveValue('◦ 세부 과제 가-1\n- 가상 연구 착수');
- await field.fill('');
- await ga.locator('textarea[data-bp-field]').press('Enter');
+ await expectDocValue(ga,'◦ 세부 과제 가-1\n- 가상 연구 착수');
+ await setDocValue(ga,'');
+ await saveDoc(ga);
  await expect(ga.locator('.biz-now-empty')).toHaveText('—');
  await expect.poll(()=>['wa','wa1'].map(sp=>db.now.filter(r=>r.space_id===sp).sort((a,b)=>b.week_start.localeCompare(a.week_start))[0]?.body)).toEqual(['','']);
  const [d2]=await Promise.all([page.waitForEvent('download'),draftGet(page)]);
@@ -3589,9 +3600,9 @@ for(const width of [412,1280])test(`[주간 정리] 2. 1) 칸 빼기·다시 넣
  ]);
  // [수정] 글상자에도 넣은 칸이 '◦' 줄로 있고, 저장 자리는 원래 칸(wb1) 그대로.
  await editCell(page,row('사업영역 가').locator('[data-bp-cell="progress"]'));
- await expect(row('사업영역 가').locator('textarea[data-bp-field]')).toHaveValue('◦ 세부 과제 가-1\n가상 가-1 상황\n◦ 사업영역 나 · 세부 과제 나-1\n가상 나-1 상황');
- await row('사업영역 가').locator('textarea[data-bp-field]').fill('◦ 세부 과제 가-1\n가상 가-1 상황\n◦ 사업영역 나 · 세부 과제 나-1\n가상 나-1 고친 상황');
- await row('사업영역 가').locator('textarea[data-bp-field]').press('Enter');
+ await expectDocValue(row('사업영역 가'),'◦ 세부 과제 가-1\n가상 가-1 상황\n◦ 사업영역 나 · 세부 과제 나-1\n가상 나-1 상황');
+ await setDocValue(row('사업영역 가'),'◦ 세부 과제 가-1\n가상 가-1 상황\n◦ 사업영역 나 · 세부 과제 나-1\n가상 나-1 고친 상황');
+ await saveDoc(row('사업영역 가'));
  await expect.poll(()=>db.now.find(r=>r.space_id==='wb1'&&r.week_start==='2026-11-16')?.body).toBe('가상 나-1 고친 상황');
  // ② 따로 두기: 가 칸 ⋯ → 다시 두 줄.
  await menu('사업영역 가','사업영역 나 따로 두기');
@@ -4371,7 +4382,8 @@ for(const width of [412,1440])test(`S46-27 → 한흐름 ②: 1. 요청사항 �
  await field('title').fill('가상 안건 병');await field('title').press('Enter');
  await expectVals(titles,['가상 안건 갑','가상 안건 을','가상 안건 병']);
  await expect.poll(()=>f.exec.rows.find(r=>r.week_start==='2026-10-05')?.draft?.discuss?.at(-1)?.note).toBe('첫 줄\n둘째 줄');
- expect(await d.locator('[data-journal-discuss-row]').nth(2).locator('.journal-discuss-note').evaluate(e=>getComputedStyle(e).whiteSpace)).toBe('pre-wrap');
+ // 저장 뒤 표를 다시 그리는 동안 한 번 읽으면 떨어져 나간 옛 칸('')을 읽을 수 있다 → 다시 그린 칸을 기다려 본다(V91-BR2 CI spec-repeat에서 1/24 재현).
+ await expect(d.locator('[data-journal-discuss-row]').nth(2).locator('.journal-discuss-note')).toHaveCSS('white-space','pre-wrap');
  await pressMore(d.locator('[data-journal-discuss-row]').nth(2),'[data-journal-discuss-delete]');
  await expect(d.locator('[data-journal-discuss-row]')).toHaveCount(2);
  // 한글 파일: 1. 요청사항 아래 1) 임원 배정 요청 → 2) 주요 일정 → 3) 상집 논의 요청 + 줄.
