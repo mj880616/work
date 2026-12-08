@@ -11,7 +11,7 @@ const openPart = helper.slice(helper.indexOf('export async function openSignedIn
 
 test('openSignedIn은 앱의 세션 저장 함수로만 세션을 넣고, 앱 runtime-client.js를 그대로 불러 쓴다', () => {
   assert.match(openPart, /window\.KPTURuntime\.session\.write\(data\)/);
-  assert.doesNotMatch(openPart, /localStorage|sessionStorage/);
+  assert.doesNotMatch(openPart, /(?:local|session)Storage/); // 기기 저장소를 직접 만지지 않는다
   assert.match(helper, /<script src="\/app\/runtime-client\.js"><\/script>/);
 });
 
