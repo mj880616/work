@@ -71,7 +71,8 @@ test('한 목록의 가족 줄: [할 일로][일정으로][가족 노트에][이
   const {reads}=await fixture(page);
   await expect(box(page).locator('[data-forget-src="family"]')).toHaveCount(2);
   expect(reads[0]).toMatchObject({status:'eq.new',select:'id,kind,body,said_when,firmness,origin,origin_day,status,created_at'});
-  await expect(box(page).locator('details,summary,[data-nbx-act="kept"]')).toHaveCount(0);
+  // V89-HM2: 업무·가족 두 묶음의 접는 머리 줄(data-nbx-kind)은 있다. 줄 안의 접기(옛 '기억만')·[기억] 단추는 없다.
+  await expect(box(page).locator('li:not([data-nbx-kind]) details,li:not([data-nbx-kind]) summary,[data-nbx-act="kept"]')).toHaveCount(0);
   await expect(box(page)).not.toContainText('기억만');
   const first=box(page).locator(`[data-nbx-row="f:${id(1)}"]`);
   await expect(first.locator('.nbx-tag')).toHaveText('예정');
