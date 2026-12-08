@@ -179,6 +179,16 @@ async function rowMenu(page, id) {
   await expect(menu(page)).toBeVisible();
   return menu(page).locator('button').allTextContents();
 }
+// V91-NM1 ②: 노트 ⋯ [공유…] → 창 하나(보내기·링크·블로그). 링크는 스위치(열림·꺼짐) + [링크 열고 복사]/[링크 복사].
+const panel = page => page.locator('#noteShareSheet');
+const linkSec = page => panel(page).locator('[data-ns-sec="link"]');
+async function openSharePanel(page, id) {
+  await rowMenu(page, id);
+  await menu(page).locator('[data-note-share]').click();
+  await expect(panel(page)).toBeVisible();
+  return panel(page);
+}
+async function closePanel(page) { await page.keyboard.press('Escape'); await expect(panel(page)).toBeHidden(); }
 async function readShare(context, server) {
   const reader = await context.newPage(), heads = [], answers = [];
   await reader.route(SB + '/**', async route => {
@@ -198,28 +208,38 @@ async function readShare(context, server) {
   return { reader, heads, answers };
 }
 
-for (const width of [390, 1280]) test(`노트 게시 → 링크 복사 → 받는 화면에 그 노트만 → '게시 중' 거르기 → 게시 멈춤 → 링크 닫힘 → 다시 게시 (${width})`, async ({ page, context }) => {
+for (const width of [390, 1280]) test(`노트 [공유…] 링크 열기 → 링크 복사 → 받는 화면에 그 노트만 → '게시 중' 거르기 → 스위치로 닫기 → 링크 닫힘 → 다시 켜면 같은 링크 (${width})`, async ({ page, context }) => {
   const server = pubServer();
   await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: ORIGIN });
   await page.setViewportSize({ width, height: 860 });
   const errors = []; page.on('pageerror', e => errors.push(e.message));
   await openHome(page, { beforeLoad: () => server.install(page) });
   await openNotes(page, server);
-  // 게시 전: 거르기 칩 없음, ⋯에 [공유 링크 만들기].
+  // 게시 전: 거르기 칩 없음, ⋯에는 [공유…] 한 줄(옛 [공유]·[공유 링크 만들기]·[링크 복사]·[게시 멈춤] 없음), 켜진 것 없음.
   await expect(page.locator('[data-nt-pub]')).toHaveCount(0);
   let items = await rowMenu(page, N1);
-  expect(items).toContain('공유 링크 만들기');
-  expect(items).not.toContain('링크 복사');
-  await menu(page).locator('[data-note-pub-make]').click();
-  // 페이지(빈 블록·게시) → 짝 → 링크 한 줄씩, 링크는 복사됨.
+  expect(items).toContain('공유…');
+  for (const old of ['공유', '공유 링크 만들기', '링크 복사', '게시 멈춤', '블로그에 게시']) expect(items).not.toContain(old);
+  await menu(page).locator('[data-note-share]').click();
+  await expect(panel(page)).toBeVisible();
+  await expect(panel(page).locator('[data-ns-sec]')).toHaveCount(2); // 보내기·링크(블로그는 블로그를 켠 계정만)
+  await expect(panel(page).locator('[data-ns-sec="send"] button')).toHaveText(['글만', 'PDF', 'HTML']);
+  await expect(linkSec(page).locator('[data-ns-act="link-toggle"]')).toHaveAttribute('aria-checked', 'false');
+  await expect(linkSec(page).locator('.ns-state')).toHaveText('꺼짐');
+  expect(server.pages.length).toBe(0); // 창을 여는 것만으로는 게시하지 않는다
+  await linkSec(page).locator('[data-ns-act="link-make"]').click();
+  // 페이지(빈 블록·게시) → 짝 → 링크 한 줄씩, 링크는 복사됨. 창은 열린 채 '열림' + [링크 복사].
   await expect.poll(() => server.links.length).toBe(1);
   expect(server.pages).toEqual([{ id: PG(1), title: '게시할 노트', status: 'published', blocks: [] }]);
   expect(server.pairs).toEqual([{ page_id: PG(1), note_id: N1 }]);
   await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe(URL_OF(TOKEN));
-  // 게시 뒤 ⋯: [링크 복사]·[게시 멈춤].
+  await expect(linkSec(page).locator('[data-ns-act="link-toggle"]')).toHaveAttribute('aria-checked', 'true');
+  await expect(linkSec(page).locator('.ns-state')).toHaveText('열림');
+  await expect(linkSec(page).locator('[data-ns-act="link-copy"]')).toHaveText('링크 복사');
+  await closePanel(page);
+  // 게시 뒤 ⋯: [공유…] 오른쪽 작은 글자 '링크'.
   items = await rowMenu(page, N1);
-  expect(items).toEqual(expect.arrayContaining(['링크 복사', '게시 멈춤']));
-  expect(items).not.toContain('공유 링크 만들기');
+  await expect(menu(page).locator('[data-note-share] .note-share-on')).toHaveText('링크');
   await page.keyboard.press('Escape');
   // [목록] 거르기 '게시 중' → 그 노트만 → 다시 누르면 전체.
   const chip = page.locator('[data-nt-pub]');
@@ -230,16 +250,20 @@ for (const width of [390, 1280]) test(`노트 게시 → 링크 복사 → 받�
   await expect(page.locator(`#noteRows [data-note-row="${N1}"]`)).toBeVisible();
   await chip.click();
   await expect(page.locator('#noteRows [data-note-row]')).toHaveCount(3);
-  // 노트 머리 한 줄 '게시 중 · 링크 복사 · 게시 멈춤'.
+  // 노트 머리 한 줄 = 칩 하나 '공유 중 · 링크'(옛 '게시 중 · 링크 복사 · 게시 멈춤'), 누르면 같은 [공유…] 창.
   await page.evaluate(() => navigator.clipboard.writeText(''));
   await page.locator(`#noteRows [data-note-row="${N1}"]`).click();
   const line = page.locator('[data-note-pub-line]');
   await expect(line).toBeVisible();
-  await expect(line).toHaveText('게시 중·링크 복사·게시 멈춤');
+  await expect(line).toHaveText('공유 중 · 링크');
+  await expect(line.locator('button')).toHaveCount(1);
   const box = await line.boundingBox();
   expect(box.height).toBeLessThanOrEqual(34); // 콤팩트 한 줄
-  await line.locator('[data-pub-line="copy"]').click();
+  await line.locator('[data-note-share-chip]').click();
+  await expect(panel(page)).toBeVisible();
+  await linkSec(page).locator('[data-ns-act="link-copy"]').click();
   await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe(URL_OF(TOKEN));
+  await closePanel(page);
   // 로그인 없는 받는 화면: 그 노트 제목·글만, 노트 편집기와 같은 모양(ed-doc), 사진은 자리 + 안내 한 줄, 로그인 머리 없음.
   const { reader, heads } = await readShare(context, server);
   await expect(reader.locator('h1.sr-title')).toHaveText('게시할 노트');
@@ -252,18 +276,23 @@ for (const width of [390, 1280]) test(`노트 게시 → 링크 복사 → 받�
   await expect(reader.locator('#srMain img')).toHaveCount(0);
   expect(heads.flat()).not.toContain('authorization');
   expect(await reader.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
-  // 게시 멈춤(확인 한 번) → 머리 줄 사라짐 → 링크를 다시 열면 '열 수 없는 링크'.
-  await line.locator('[data-pub-line="stop"]').click();
-  expect(await answerAsk(page, true)).toBe('게시를 멈출까요?');
+  // 링크 스위치 끄기(창 안 글이 '끄면 닫혀요'를 말하므로 따로 묻지 않음) → 머리 줄 사라짐 → 링크를 다시 열면 '열 수 없는 링크'.
+  await line.locator('[data-note-share-chip]').click();
+  await linkSec(page).locator('[data-ns-act="link-toggle"]').click();
   await expect.poll(() => server.pages[0].status).toBe('draft');
+  await expect(page.locator('.kptu-ask')).toHaveCount(0);
+  await expect(linkSec(page).locator('[data-ns-act="link-toggle"]')).toHaveAttribute('aria-checked', 'false');
+  await closePanel(page);
   await expect(line).toBeHidden();
   await reader.reload();
   await expect(reader.locator('.sr-closed h1')).toHaveText('열 수 없는 링크예요');
   await expect(reader.locator('#srMain')).not.toContainText('게시 제목줄');
-  // 다시 게시하면 같은 페이지·같은 링크가 살아난다(새 줄을 만들지 않음).
+  // 스위치를 다시 켜면 같은 페이지·같은 링크가 살아난다(새 줄을 만들지 않음). 노트 ⋯에도 같은 [공유…].
   await page.locator('[data-note-more]').click();
-  await menu(page).locator('[data-note-pub-make]').click();
+  await menu(page).locator('[data-note-share]').click();
+  await linkSec(page).locator('[data-ns-act="link-toggle"]').click();
   await expect.poll(() => server.pages[0].status).toBe('published');
+  await closePanel(page);
   await expect(line).toBeVisible();
   expect([server.pages.length, server.pairs.length, server.links.length]).toEqual([1, 1, 1]);
   await reader.reload();
@@ -272,7 +301,7 @@ for (const width of [390, 1280]) test(`노트 게시 → 링크 복사 → 받�
   expect(errors).toEqual([]);
 });
 
-for (const width of [390, 1280]) test(`잠근 폴더의 노트는 PIN으로 풀어도 ⋯에 게시 칸이 없다 (${width})`, async ({ page }) => {
+for (const width of [390, 1280]) test(`잠근 폴더의 노트는 PIN으로 풀어도 [공유…] 창에서 링크를 새로 열 수 없다 (${width})`, async ({ page }) => {
   const server = pubServer();
   await page.setViewportSize({ width, height: 860 });
   const errors = []; page.on('pageerror', e => errors.push(e.message));
@@ -286,7 +315,12 @@ for (const width of [390, 1280]) test(`잠근 폴더의 노트는 PIN으로 풀�
   items = await rowMenu(page, N3);
   expect(items).toContain('수정');
   for (const label of ['공유 링크 만들기', '링크 복사', '게시 멈춤']) expect(items).not.toContain(label);
-  await page.keyboard.press('Escape');
+  await menu(page).locator('[data-note-share]').click();
+  await expect(panel(page)).toBeVisible();
+  await expect(linkSec(page).locator('[data-ns-act="link-toggle"]')).toBeDisabled();
+  await expect(linkSec(page).locator('[data-ns-act="link-make"]')).toHaveCount(0);
+  await expect(linkSec(page).locator('.ns-note')).toHaveText('잠근 폴더의 노트는 링크를 새로 열지 않아요');
+  await closePanel(page);
   expect(server.calls.filter(c => c.m !== 'GET' && c.q.includes(N3) || c.body?.note_id === N3)).toEqual([]);
   expect(errors).toEqual([]);
 });
@@ -299,8 +333,10 @@ for (const width of [390, 1280]) test(`③ 사진 넣은 노트 게시 → 비�
   const errors = []; page.on('pageerror', e => errors.push(e.message));
   await openHome(page, { beforeLoad: () => server.install(page) });
   await openNotes(page, server);
-  await rowMenu(page, N1);
-  await menu(page).locator('[data-note-pub-make]').click();
+  await openSharePanel(page, N1);
+  await linkSec(page).locator('[data-ns-act="link-make"]').click();
+  await expect.poll(() => server.links.length).toBe(1);
+  await closePanel(page);
   // 주인 화면이 그 노트의 사진(첨부 중 사진만) 한 장을 다시 그린 JPEG로 짝 페이지 사진에 올리고, 짝 페이지에는 지문 → 사진 id 한 줄만.
   await expect.poll(() => server.pages[0]?.blocks?.[0]?.doc?.doc?.content?.length || 0).toBe(1);
   expect(server.media.map(r => r.page_id)).toEqual([PG(1)]);
@@ -328,19 +364,22 @@ for (const width of [390, 1280]) test(`③ 사진 넣은 노트 게시 → 비�
   expect(Object.keys(JSON.parse(answers.at(-1)).media)).toEqual([server.media[0].id]);
   // 게시 멈춤 → 짝 페이지 거울 비움 → 사진 파일·기록 정리 → 받아 둔 사진 주소도 404, 링크는 닫힘.
   await page.locator(`#noteRows [data-note-row="${N1}"]`).click();
-  await page.locator('[data-note-pub-line] [data-pub-line="stop"]').click();
-  expect(await answerAsk(page, true)).toBe('게시를 멈출까요?');
+  await page.locator('[data-note-pub-line] [data-note-share-chip]').click();
+  await linkSec(page).locator('[data-ns-act="link-toggle"]').click();
   await expect.poll(() => server.pages[0].status).toBe('draft');
+  await closePanel(page);
   await expect.poll(() => server.files.size).toBe(0);
   expect(server.media).toEqual([]);
   expect(server.pages[0].blocks).toEqual([]);
   expect(await reader.evaluate(async u => (await fetch(u)).status, src)).toBe(404);
   await reader.reload();
   await expect(reader.locator('.sr-closed h1')).toHaveText('열 수 없는 링크예요');
-  // 다시 게시하면 같은 링크에서 사진도 다시 보인다(새로 올림).
+  // 스위치를 다시 켜면 같은 링크에서 사진도 다시 보인다(새로 올림).
   await page.locator('[data-note-more]').click();
-  await menu(page).locator('[data-note-pub-make]').click();
+  await menu(page).locator('[data-note-share]').click();
+  await linkSec(page).locator('[data-ns-act="link-toggle"]').click();
   await expect.poll(() => server.files.size).toBe(1);
+  await closePanel(page);
   await reader.reload();
   await expect(imgOf(reader)).toHaveCount(1);
   await expect.poll(() => imgOf(reader).evaluate(img => img.complete && img.naturalWidth)).toBeGreaterThan(0);
@@ -397,9 +436,8 @@ for (const width of [390, 1280]) test(`③ 메뉴·메뉴 수정에 '공유 페�
   expect(errors).toEqual([]);
 });
 
-// S71-69 SHARE-글공유 ②(사용자 결정 2026-11-26 "노트는 본문을 공유 / 노트가 텍스트만 있지 않은 경우 html 또는 pdf 또는 링크로 공유 묻기"):
-// 노트 ⋯ [공유] — 글만 있는 노트(N2)는 바로 '제목 + 본문 글', 머리글·굵게·사진이 있는 노트(N1)는 고르기 [HTML 파일][PDF 파일][링크][글만 보내기].
-// 폰 390 = 기기 공유 창(흉내 — 파일도 받음), PC 1280 = 복사·내려받기. [링크]는 한 줄 확인 뒤에만 기존 게시 길로 게시하고 그 주소를 보낸다.
+// S71-69 SHARE-글공유 ② → V91-NM1 ②(확정 시안 docs/design/approved/note-share-one.html): 노트 ⋯ [공유…] 창의 보내기 칸 [글만][PDF][HTML]과 링크 칸.
+// 폰 390 = 기기 공유 창(흉내 — 파일도 받음), PC 1280 = 복사·내려받기. 링크는 [링크 열고 복사]를 누를 때만 기존 게시 길로 게시하고 그 주소를 복사한다.
 async function fakeShareBox(page) {
   await page.addInitScript(() => {
     window.__copied = []; window.__shared = []; window.__saved = [];
@@ -426,10 +464,12 @@ async function startShare(page, width) {
   return { server, errors };
 }
 
-for (const width of [390, 1280]) test(`노트 공유 ${width}: 글만 있는 노트는 바로 제목 + 본문 글, [공유] 칸은 목록 줄 ⋯에`, async ({ page }) => {
+for (const width of [390, 1280]) test(`노트 공유 ${width}: 글만 있는 노트도 [공유…] 창 — [글만]이 제목 + 본문 글`, async ({ page }) => {
   const { errors } = await startShare(page, width);
-  expect(await rowMenu(page, N2)).toContain('공유');
+  expect(await rowMenu(page, N2)).toContain('공유…');
   await menu(page).locator('[data-note-share]').click();
+  await expect(sheet(page)).toBeVisible();
+  await sheet(page).locator('[data-ns-send="text"]').click();
   await expect(sheet(page)).toBeHidden();
   if (width <= 760) {
     await expect.poll(async () => (await shareLog(page)).shared.length).toBe(1);
@@ -441,14 +481,19 @@ for (const width of [390, 1280]) test(`노트 공유 ${width}: 글만 있는 노
   expect(errors).toEqual([]);
 });
 
-for (const width of [390, 1280]) test(`노트 공유 ${width}: 서식·사진 있는 노트는 고르기 → HTML·PDF 파일 · 글만 보내기`, async ({ page }) => {
+for (const width of [390, 1280]) test(`노트 공유 ${width}: 보내기 칸 → HTML·PDF 파일 · 글만`, async ({ page }) => {
   test.setTimeout(90000);
   const { errors } = await startShare(page, width);
   await rowMenu(page, N1);
   await menu(page).locator('[data-note-share]').click();
   await expect(sheet(page)).toBeVisible();
-  await expect(sheet(page).locator('[data-note-share]')).toHaveText(['HTML 파일', 'PDF 파일', '링크', '글만 보내기']);
-  const pick = async value => { if (!(await sheet(page).isVisible())) { await rowMenu(page, N1); await menu(page).locator('[data-note-share]').click(); } await sheet(page).locator(`[data-note-share="${value}"]`).click(); };
+  await expect(sheet(page).locator('h2')).toHaveText('공유');
+  await expect(sheet(page).locator('[data-ns-send]')).toHaveText(['글만', 'PDF', 'HTML']);
+  // 폰 = 아래에서 올라오는 창(공용 아래 시트), PC = 누른 ⋯ 옆 작은 창(공용 고르기 창의 붙는 모양).
+  if (width <= 760) await expect(sheet(page)).not.toHaveClass(/home-choice-anchored/); else await expect(sheet(page)).toHaveClass(/home-choice-anchored/);
+  const vp = page.viewportSize(); // 아래 시트는 올라오는 움직임이 끝난 뒤 화면 안
+  await expect.poll(async () => { const b = await sheet(page).boundingBox(); return b.x >= 0 && b.x + b.width <= vp.width + 1 && b.y >= 0 && b.y + b.height <= vp.height + 1; }).toBe(true);
+  const pick = async value => { if (!(await sheet(page).isVisible())) { await rowMenu(page, N1); await menu(page).locator('[data-note-share]').click(); } await sheet(page).locator(`[data-ns-send="${value}"]`).click(); };
   for (const [kind, head, type] of [['html', '<!doctype html>', 'text/html'], ['pdf', '%PDF-1.4', 'application/pdf']]) {
     if (width <= 760) {
       const before = (await shareLog(page)).shared.length;
@@ -474,53 +519,39 @@ for (const width of [390, 1280]) test(`노트 공유 ${width}: 서식·사진 �
   expect(errors).toEqual([]);
 });
 
-for (const width of [390, 1280]) test(`노트 공유 ${width}: [링크]는 확인 뒤에만 게시하고 게시 주소를 보낸다(취소하면 게시 없음)`, async ({ page }) => {
+for (const width of [390, 1280]) test(`노트 공유 ${width}: 링크는 [링크 열고 복사]를 누를 때만 게시하고 주소를 복사, 켜진 뒤 [링크 복사]는 같은 주소`, async ({ page }) => {
   const { server, errors } = await startShare(page, width);
   await rowMenu(page, N1);
   await menu(page).locator('[data-note-share]').click();
-  await sheet(page).locator('[data-note-share="link"]').click();
-  expect(await answerAsk(page, false)).toBe('링크로 공유할까요?');
+  await expect(sheet(page)).toBeVisible();
+  await expect(sheet(page).locator('[data-ns-sec="link"] .ns-note')).toHaveText('링크를 아는 사람은 로그인 없이 봐요 · 노트를 수정하면 같이 바뀜');
   expect(server.pages.length).toBe(0);
-  await rowMenu(page, N1);
-  await menu(page).locator('[data-note-share]').click();
-  await sheet(page).locator('[data-note-share="link"]').click();
-  expect(await answerAsk(page, true)).toBe('링크로 공유할까요?');
+  await sheet(page).locator('[data-ns-act="link-make"]').click();
   await expect.poll(() => server.links.length).toBe(1);
   expect(server.pages[0].status).toBe('published');
   expect(server.pairs).toEqual([{ page_id: server.pages[0].id, note_id: N1 }]);
-  if (width <= 760) {
-    await expect.poll(async () => (await shareLog(page)).shared.length).toBe(1);
-    expect((await shareLog(page)).shared[0]).toEqual({ title: '게시할 노트', text: '게시할 노트', url: URL_OF(TOKEN) });
-  } else await expect.poll(async () => (await shareLog(page)).copied.at(-1)).toBe('게시할 노트\n' + URL_OF(TOKEN));
-  // 이미 게시 중이면 묻지 않고 같은 주소.
-  await rowMenu(page, N1);
-  await menu(page).locator('[data-note-share]').click();
-  await sheet(page).locator('[data-note-share="link"]').click();
+  await expect.poll(async () => (await shareLog(page)).copied.at(-1)).toBe(URL_OF(TOKEN));
   await expect(page.locator('.kptu-ask')).toHaveCount(0);
-  if (width <= 760) await expect.poll(async () => (await shareLog(page)).shared.length).toBe(2);
-  else await expect.poll(async () => (await shareLog(page)).copied.length).toBe(2);
-  expect(server.pages.length).toBe(1);
+  // 켜진 뒤: [링크 복사] = 같은 주소, 새로 만들지 않음.
+  await sheet(page).locator('[data-ns-act="link-copy"]').click();
+  await expect.poll(async () => (await shareLog(page)).copied.length).toBe(2);
+  expect((await shareLog(page)).copied.at(-1)).toBe(URL_OF(TOKEN));
+  expect([server.pages.length, server.links.length]).toEqual([1, 1]);
   expect(errors).toEqual([]);
 });
 
-test('노트 공유 [링크]: 서버가 내 노트가 아니라고 거절하면(짝 표 403) 공유하지 않고 알림, 만든 빈 페이지는 거둔다', async ({ page }) => {
+test('노트 공유 링크: 서버가 내 노트가 아니라고 거절하면(짝 표 403) 링크를 열지 않고 알림, 만든 빈 페이지는 거둔다', async ({ page }) => {
   const { server, errors } = await startShare(page, 390);
   // 목록을 읽은 뒤 서버 쪽에서 그 노트가 내 작업공간에 없게(다른 사람 노트 id를 보낸 것과 같은 거절).
   server.notes = server.notes.filter(n => n.id !== N1);
-  // 바쁜 기기처럼 뒤로가기(popstate)가 늦게 와도: 고르기 창이 닫히며 걷은 기록 칸의 뒤로가기가 끝난 뒤에 확인 창이 떠야
-  // 늦은 popstate를 확인 창이 '취소'로 받지 않는다(CI 부하에서 1/48 간헐 실패하던 원인 — S73-138).
-  await page.evaluate(() => { const back = history.back.bind(history); history.back = () => { setTimeout(back, 200); }; });
   await rowMenu(page, N1);
   await menu(page).locator('[data-note-share]').click();
-  await sheet(page).locator('[data-note-share="link"]').click();
-  // 확인 창은 늦은 뒤로가기(위 200ms)가 지나간 뒤에도 그대로 떠 있다.
-  await expect(page.locator('.kptu-ask')).toBeVisible();
-  await page.waitForTimeout(400);
-  await expect(page.locator('.kptu-ask')).toBeVisible();
-  await answerAsk(page, true);
+  await sheet(page).locator('[data-ns-act="link-make"]').click();
   await expect.poll(() => server.calls.some(c => c.table === 'app_share_pages' && c.m === 'DELETE')).toBe(true);
   await expect(page.locator('#kptuNotice .kptu-notice-text')).toHaveText('링크를 만들지 못했어요. 다시 시도해 주세요.');
+  await expect(sheet(page).locator('[data-ns-act="link-toggle"]')).toHaveAttribute('aria-checked', 'false');
   expect((await shareLog(page)).shared).toEqual([]);
+  expect((await shareLog(page)).copied).toEqual([]);
   expect(server.links.length).toBe(0);
   expect(errors).toEqual([]);
 });

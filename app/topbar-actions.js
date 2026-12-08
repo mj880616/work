@@ -9,7 +9,6 @@ import {openRowMenu,appMenuPoint} from './row-menu.js'; // 왼쪽 메뉴 우클�
 import {currentFeatures} from './menu-layout.js';
 import {downloadPlan,loadPhoneAppInfo,pcPlan,loadPcAppInfo,PC_HELPER_NAME} from './app-download.mjs';
 import {shellOf} from './app-info-model.mjs'; // S69-34 APP-업데이트확인: 계정 메뉴 '앱 정보' 줄 오른쪽 판(폰 앱·옛 윈도우 앱)
-import {openHelp} from './help-link.js'; // S69-71: 계정 메뉴 '앱 정보' 아래 '쓰는 법'
 import {installPlan,isStandalone,runInstall} from './pwa-install.mjs'; // S63-09 PC도우미구분: PC 브라우저 계정 메뉴 [PC에 앱 설치] // APP-앱내려받기버튼: 계정 메뉴 '앱 내려받기'(윈도우 PC는 보조 프로그램)
 import './keyboard-keys.js'; // UI-PC손맛묶음 ②: 전체 검색 단축키·본문으로 가기·목록 ↑↓·Enter
 import {isWide,placeAnchored,followAnchor,clearAnchored} from './anchored-popup.js';
@@ -49,8 +48,6 @@ const accounts=logoutButtons.map(logout=>{
   const appInfo=document.createElement('button');appInfo.type='button';appInfo.className='account-action';appInfo.dataset.appInfoOpen='';appInfo.setAttribute('aria-haspopup','dialog');
   appInfo.innerHTML='<span class="account-action-name">앱 정보</span><span class="account-ver" data-app-info-ver></span>';
   {const shell=shellOf(navigator.userAgent||'');appInfo.querySelector('[data-app-info-ver]').textContent=shell.kind==='web'?'':shell.version}
-  // S69-71(명진 11/24 "쓰는법 계정 안으로 들여보내줘"): '쓰는 법'은 왼쪽 메뉴 맨 아래 줄이 아니라 계정 메뉴 '앱 정보' 바로 아래 한 줄(PC·폰 같은 자리).
-  const help=document.createElement('button');help.type='button';help.className='account-action';help.dataset.helpMenu='';help.textContent='쓰는 법';
   const feedback=document.createElement('button');feedback.type='button';feedback.className='account-action';feedback.dataset.feedbackOpen='';feedback.textContent='의견 보내기';feedback.setAttribute('aria-haspopup','dialog');
   const inbox=document.createElement('button');inbox.type='button';inbox.className='account-action';inbox.dataset.feedbackInbox='';inbox.hidden=true;
   inbox.innerHTML='<span class="account-action-name">받은 의견</span><span class="account-count" data-feedback-count></span>';
@@ -65,13 +62,13 @@ const accounts=logoutButtons.map(logout=>{
   const lockRow=document.createElement('button');lockRow.type='button';lockRow.className='account-action';lockRow.dataset.lockOpen='';lockRow.textContent='잠금';
   const theme=document.createElement('button');theme.type='button';theme.className='account-action';theme.dataset.themeOpen='';
   if(sidebar)theme.id='sidebarThemeBtn';theme.textContent='화면 색';theme.setAttribute('aria-haspopup','dialog');theme.setAttribute('aria-controls','themeModal');
-  logout.before(host);host.append(trigger);panel.append(...settingsRows({profile,whatsnew,appInfo,help,appInstall,appDl,menuEdit,theme,lockRow,feedback}),...opsRows({updates,signups,inbox}),logout);document.body.append(panel);
+  logout.before(host);host.append(trigger);panel.append(...settingsRows({profile,whatsnew,appInfo,appInstall,appDl,menuEdit,theme,lockRow,feedback}),...opsRows({updates,signups,inbox}),logout);document.body.append(panel);
   logout.classList.remove('ghost','sidebar-utility','hidden');logout.classList.add('account-action');
-  return {host,trigger,panel,profile,updates,whatsnew,appInfo,help,appInstall,appDl,menuEdit,theme,lockRow,signups,inbox,feedback,nativePopover};
+  return {host,trigger,panel,profile,updates,whatsnew,appInfo,appInstall,appDl,menuEdit,theme,lockRow,signups,inbox,feedback,nativePopover};
 });
-// S68-36 메뉴 창 정리(명진 11/23 확정): 계정 줄은 두 묶음 — 자주 안 쓰는 설정 링크(내 프로필 · 업데이트 소식 · 앱 정보 · 쓰는 법(S69-71) · 메뉴 수정 · 화면 색 · 잠금 · 의견 보내기)
+// S68-36 메뉴 창 정리(명진 11/23 확정): 계정 줄은 두 묶음 — 자주 안 쓰는 설정 링크(내 프로필 · 업데이트 소식 · 앱 정보 · 메뉴 수정 · 화면 색 · 잠금 · 의견 보내기)
 // 다음에 운영자 줄(업데이트 기록 · 가입자 현황 · 받은 의견 — 보이는 조건은 그대로 서버 기능 확인 결과), 맨 끝 로그아웃. PC 계정 메뉴도 같은 순서.
-function settingsRows(a){return [a.profile,a.whatsnew,a.appInfo,a.help,a.appInstall,a.appDl,a.menuEdit,a.theme,a.lockRow,a.feedback].filter(Boolean)}
+function settingsRows(a){return [a.profile,a.whatsnew,a.appInfo,a.appInstall,a.appDl,a.menuEdit,a.theme,a.lockRow,a.feedback].filter(Boolean)}
 function opsRows(a){return [UPDATES_LOG_ENTRY?a.updates:null,a.signups,a.inbox].filter(Boolean)}
 // APP-앱내려받기버튼: 계정 메뉴의 '앱 내려받기' 줄 하나(사이드바·위쪽 계정 메뉴가 같은 모양). 주소는 배포 때 정한 최신 폰 앱 판(app/phone-app.json)을 읽어 채운다.
 // BASKET-노조플러스업로드: 윈도우 PC 브라우저에서는 같은 줄이 최신 PC 보조 프로그램(WORK ON+ 파일 올리기) 설치 파일(app/pc-app.json), 누르면 설명·경고 안내.
@@ -243,7 +240,7 @@ function syncMobile(){
   const home=phone?settings:mobileAccount.panel;
   if(mobileAccount.theme.parentElement!==home){
     if(activeAccount)closeAccount();
-    // 폰: 설정 링크 묶음 / 운영 줄 + 로그아웃. PC: 계정 메뉴 한 목록에 같은 순서('쓰는 법'은 둘 다 '앱 정보' 바로 아래).
+    // 폰: 설정 링크 묶음 / 운영 줄 + 로그아웃. PC: 계정 메뉴 한 목록에 같은 순서.
     if(phone){settings.append(...settingsRows(mobileAccount));ops.append(...opsRows(mobileAccount),logoutButtons[0])}
     else{mobileAccount.panel.append(...settingsRows(mobileAccount),...opsRows(mobileAccount),logoutButtons[0])}
   }
@@ -336,7 +333,7 @@ window.addEventListener('kptu:view-changed',event=>{
   // APP-위여백: 홈은 본문 맨 위 날짜가 제목이라 폰 머리줄에 쓸 이름이 없다. 이름이 없으면 머리줄 전체가 자리를 비운다(빈 44px+12px 칸이 남지 않게).
   // S71-41 HOME-머리한줄(사용자 요청 11/26): 홈은 머리줄을 두지 않는다 — '전체 검색' 입구는
   // 본문 날짜 줄 끝 돋보기(journal.js). 전체 검색 화면은 이름('검색')이 있어 머리줄(그 칸)이 보인다(이름 글자는 topbar-actions.css가 뺀다).
-  const name=document.querySelector('[data-mobile-view-name]');if(name){name.textContent=home?'':({basket:document.getElementById('basketView')?.dataset.kind==='note'?'노트':'잊지 말기',calendar:'일정',tasks:'할 일',diary:'하루 기록',projects:word('사업영역 관리'),team:'조직·사업',meetings:'조직·사업',weekly:'조직·사업',library:'업무 자료',files:'파일',hwp:'HWP 편집',profile:'내 프로필',updates:'업데이트 기록',whatsnew:'업데이트 소식',help:'쓰는 법',lock:'잠금',feedback:'받은 의견',signups:'가입자 현황',blog:'블로그',search:'검색',photos:'사진',calls:'통화',telegram:'텔레그램 소식',arsenal:'아스날',outside:'읽을 거리',reading:'저장한 글'})[event.detail?.view]||'';const head=name.closest('.mobile-shell-header');if(head)head.hidden=!name.textContent}
+  const name=document.querySelector('[data-mobile-view-name]');if(name){name.textContent=home?'':({basket:document.getElementById('basketView')?.dataset.kind==='note'?'노트':'잊지 말기',calendar:'일정',tasks:'할 일',diary:'하루 기록',projects:word('사업영역 관리'),team:'조직·사업',meetings:'조직·사업',weekly:'조직·사업',library:'업무 자료',files:'파일',hwp:'HWP 편집',profile:'내 프로필',updates:'업데이트 기록',whatsnew:'업데이트 소식',lock:'잠금',feedback:'받은 의견',signups:'가입자 현황',blog:'블로그',search:'검색',photos:'사진',calls:'통화',telegram:'텔레그램 소식',arsenal:'아스날',recs:'추천',outside:'읽을 거리',reading:'저장한 글'})[event.detail?.view]||'';const head=name.closest('.mobile-shell-header');if(head)head.hidden=!name.textContent}
 });
 // [+ 추가] (UI-디자인손질 8, BASKET-업데이트통합 PR 2, ED③): openWriter('update') opens the update's big window (update-window.js) with no place
 // (= the basket). QUICK-입력정리: [+ 추가] no longer offers it. SHARE-노트로(2026-11-28): the phone widget [업데이트] cell is gone too, so no
@@ -618,9 +615,9 @@ paintSteps();
 // 폰 머리줄 이름은 세 탭 모두 메뉴 이름 '조직·사업'(탭 이름은 바로 아래 큰 탭 줄이 보여 준다).
 // NAV-파일·읽기합침: [파일] 아래 [업무 자료]는 '파일 › 업무 자료'(NAV-파일안브리핑: [브리핑 룸]은 '파일 › 브리핑 룸'), [읽기] 안 세 화면은 '읽기 › 읽을 거리|저장한 글|아스날'(머리 글자를 누르면 [읽기]가 여는 첫 화면).
 // 폰 머리줄 이름은 그 화면 이름([일정]의 '할 일'처럼 — 머리줄 찾기 칸 '<화면 이름>에서 찾기'와 같은 이름, 메뉴 칸은 바로 아래 하위 탭 줄이 보여 준다, menu-sub-tabs.js).
-const GROUPS={calendar:'schedule',tasks:'schedule',diary:'schedule',projects:'reports',hwp:'note',team:'orgbiz',meetings:'orgbiz',weekly:'orgbiz',library:'files',outside:'read',reading:'read',arsenal:'read'};
+const GROUPS={calendar:'schedule',tasks:'schedule',diary:'schedule',projects:'reports',hwp:'note',team:'orgbiz',meetings:'orgbiz',weekly:'orgbiz',library:'files',outside:'read',recs:'read',reading:'read',arsenal:'read'};
 const GROUP_HEAD={schedule:{name:'일정',view:'calendar'},orgbiz:{name:'조직·사업',view:'team'},reports:{name:word('사업 관리','tab'),view:'meetings'},note:{name:'노트',view:'note'},files:{name:'파일',view:'files'},read:{name:'읽기',get view(){return viewOf('read',currentFeatures())}}};
-const VIEW_NAMES={home:'홈',basket:'잊지 말기',reading:'저장한 글',calendar:'달력',tasks:'할 일',diary:'하루 기록',projects:word('사업영역 관리'),library:'업무 자료',files:'파일',meetings:word('사업 관리','tab'),team:word('조직 관리','tab'),weekly:word('주간 보고','tab'),hwp:'HWP 편집',profile:'내 프로필',updates:'업데이트 기록',whatsnew:'업데이트 소식',help:'쓰는 법',lock:'잠금',feedback:'받은 의견',signups:'가입자 현황',blog:'블로그',search:'검색',photos:'사진',calls:'통화',telegram:'텔레그램 소식',arsenal:'아스날',outside:'읽을 거리',brief:'자료 요약'};
+const VIEW_NAMES={home:'홈',basket:'잊지 말기',reading:'저장한 글',calendar:'달력',tasks:'할 일',diary:'하루 기록',projects:word('사업영역 관리'),library:'업무 자료',files:'파일',meetings:word('사업 관리','tab'),team:word('조직 관리','tab'),weekly:word('주간 보고','tab'),hwp:'HWP 편집',profile:'내 프로필',updates:'업데이트 기록',whatsnew:'업데이트 소식',lock:'잠금',feedback:'받은 의견',signups:'가입자 현황',blog:'블로그',search:'검색',photos:'사진',calls:'통화',telegram:'텔레그램 소식',arsenal:'아스날',recs:'추천',outside:'읽을 거리',brief:'자료 요약'};
 const whereList=topline?.querySelector('[data-topline-where]');
 // APP-올인원다이어리 단계 2: 앱 이름·노조 색 화면 이름은 얼굴(app/brand/brand.mjs)에서. WORK ON+ 얼굴은 글자 그대로.
 const APP_TITLE=APP_NAME;
@@ -729,7 +726,6 @@ if(addButton){
 accounts.forEach(account=>account.profile.addEventListener('click',()=>closeAccount(()=>window.KPTURouter?.go('profile',{source:'delegated'}))));
 // [업데이트 기록]: 같은 길(메뉴 닫기 → 라우터가 화면을 연다, 폰 뒤로가기 = 이전 화면). 화면 모듈은 처음 열 때 불러온다.
 accounts.forEach(account=>account.updates.addEventListener('click',()=>closeAccount(()=>window.KPTURouter?.go('updates',{source:'delegated'}))));
-accounts.forEach(account=>account.help.addEventListener('click',()=>closeAccount(()=>openHelp())));
 accounts.forEach(account=>account.whatsnew.addEventListener('click',()=>closeAccount(()=>window.KPTURouter?.go('whatsnew',{source:'delegated'}))));
 // SEC-기능PIN잠금 ②: [잠금]도 같은 길(메뉴 닫기 → 라우터). 화면 모듈은 처음 열 때 불러온다.
 accounts.forEach(account=>account.lockRow.addEventListener('click',()=>closeAccount(()=>window.KPTURouter?.go('lock',{source:'delegated'}))));
@@ -789,7 +785,7 @@ let themeAnchor=null,themeFollow=null;
 function anchorTheme(anchor){
   const card=modal?.querySelector('.theme-panel');if(!card||!isWide()||!anchor?.getClientRects?.().length)return;
   themeAnchor=card;modal.classList.add('theme-anchored');
-  const place=()=>placeAnchored(card,anchor,{maxWidth:280,maxHeight:520,minHeight:200});
+  const place=()=>placeAnchored(card,anchor,{maxWidth:280,maxHeight:640,minHeight:200});
   place();themeFollow=followAnchor(card,anchor,{place,lost:()=>closeTheme()});
 }
 function unanchorTheme(){themeFollow?.();themeFollow=null;if(themeAnchor){clearAnchored(themeAnchor);themeAnchor=null;}modal?.classList.remove('theme-anchored');}

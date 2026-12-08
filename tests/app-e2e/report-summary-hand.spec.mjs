@@ -9,6 +9,7 @@ import {baseState,mockApp,signIn} from './helpers/filter-chip-fixture.mjs';
 import {testOrigin} from './helpers/test-origin.mjs';
 import {installBusinessNowServer} from './helpers/business-now-server.mjs';
 import {editCell,cellMenu,holdCell,cellAct} from './helpers/cell-menu.mjs';
+import {expectDocOpen,setDocValue,saveDoc} from './helpers/cell-doc.mjs';
 
 test.use({timezoneId:'Asia/Seoul'});
 const SB='https://xmlkxfjeagycwttklxjw.supabase.co';
@@ -88,10 +89,9 @@ for(const width of [1440,412])test(`${width}: 이번 주 주간 보고 칸 — �
   await expect(empty.locator('[data-bp-recs]')).toHaveCount(0); // 그 주 기록이 없으면 '이번 주 기록'도 없다
   // ② 보고 없는 줄의 진행 칸: 누르면 글 칸, Ctrl+Enter 저장.
   await editCell(page,empty.locator('[data-bp-cell="progress"]'));
-  const box=empty.locator('textarea[data-bp-field]');
-  await expect(box).toBeFocused();
-  await box.fill('직접 쓴 진행 첫 줄\n직접 쓴 둘째 줄');
-  await box.press('Control+Enter');
+  await expectDocOpen(empty);
+  await setDocValue(empty,'직접 쓴 진행 첫 줄\n직접 쓴 둘째 줄');
+  await saveDoc(empty);
   await expect(dlg.locator('[data-bp-status]')).toHaveText('저장했어요.');
   await expect(empty.locator('.biz-hand-line')).toHaveText(['직접 쓴 진행 첫 줄','직접 쓴 둘째 줄']);
   // 이번 주 행(그 사업·이번 주)에 저장한다. 임시저장(옛 칸)에는 쓰지 않는다.
@@ -110,10 +110,11 @@ for(const width of [1440,412])test(`${width}: 이번 주 주간 보고 칸 — �
   // 쓰던 칸은 Esc 로 닫히고 저장하지 않는다.
   const writes=s.bizNow.writes.length;
   await editCell(page,empty.locator('[data-bp-cell="progress"]'));
-  await empty.locator('textarea[data-bp-field]').fill('저장하지 않을 글');
+  await expectDocOpen(empty);
+  await setDocValue(empty,'저장하지 않을 글');
   await page.keyboard.press('Escape');
   await expect(dlg).toBeVisible();
-  await expect(dlg.locator('textarea[data-bp-field]')).toHaveCount(0);
+  await expect(dlg.locator('[data-bp-doc]')).toHaveCount(0);
   expect(s.bizNow.writes.length).toBe(writes);
   // 팝업·HWP 버튼은 없고, 위 ⋯ 메뉴에도 미리보기 줄이 없다.
   await expect(dlg.locator('[data-bp-hwpx]')).toHaveCount(0);

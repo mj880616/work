@@ -233,7 +233,7 @@ test('news/outside retention: plan, dry-run, apply, 72h and 6-month rules, kept 
   await t.test('edge guards match the database rules',async()=>{
    const news=await read('supabase/functions/news-feed/handler.ts'),out=await read('supabase/functions/outside-feed/handler.ts');
    assert.match(news,/export const KEEP_HOURS = 72;/);assert.match(migration,/interval '72 hours'/);
-   assert.match(news,/if \(tooOldForNews\(it\.published_at, nowMs\)\) \{ dropped\+\+; continue; \}/);
+   assert.match(news,/if \(backfillDays \? tooOldForDays\(it\.published_at, nowMs, backfillDays\) : tooOldForNews\(it\.published_at, nowMs\)\) \{ dropped\+\+; continue; \}/);
    // 사회운동은 받은 날 기준이라 수집기 거르기가 필요 없다(목록에 남은 옛 글은 '이미 있음'으로 건너뜀) — 수집기는 그대로.
    assert.match(migration,/where a\.fetched_at < v_cut/);assert.match(migration,/where p\.fetched_at < v_cut/);assert.doesNotMatch(out,/KEEP_DAYS/);
   });

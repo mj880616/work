@@ -85,7 +85,8 @@ for(const width of [390,1440]){
   for(const [theme,color] of Object.entries(primary)){
    await openTheme();await expect(dialog).toBeVisible();
    const option=dialog.locator('[data-theme-choice="'+theme+'"]');
-   expect(await option.evaluate(el=>el.getBoundingClientRect().height)).toBeGreaterThanOrEqual(44);
+   // V91-TC1: PC(마우스, 761px~)는 화면 색 줄이 촘촘한 32px, 폰·터치는 그대로 44px.
+   expect(await option.evaluate(el=>el.getBoundingClientRect().height)).toBeGreaterThanOrEqual(width<=760?44:32);
    await option.click();expect(await readPrimary(page)).toBe(color);
    await expect(option).toHaveAttribute('aria-pressed','true');
    await expect.poll(()=>prefs.value?.theme).toBe(theme);
@@ -162,7 +163,7 @@ test('theme returns focus after project history listeners run',async({page})=>{
   if(close==='Escape')await page.keyboard.press('Escape');
   else if(close==='outside')await page.locator('#themeModal').click({position:{x:4,y:4}});
   else if(close==='back')await page.goBack();
-  else await page.getByRole('button',{name:'화면 색 선택 창 닫기'}).click();
+  else await page.locator('#themeModal [data-close="themeModal"]').click();
   // NAV-PC앞뒤통일: 밑의 사업영역 창도 '열린 것'이라 PC에서 자기 기록 칸을 가진다 — 화면 색 창을 닫으면 그 칸으로 돌아온다.
   await expect(page.locator('#themeModal')).toBeHidden();await expect.poll(()=>page.evaluate(()=>history.state?.kptuOverlay||null)).toBe('areaWindow');
   await expect(account).toBeFocused();
@@ -266,7 +267,7 @@ for(const width of [390,1440])test('D-3c shell owns account and orders its actio
  await expect(nav.locator(':scope > [data-theme-open], :scope > [data-kptu-logout]')).toHaveCount(0);
  await account.click();
  const panel=page.locator(width<=760?'#mobileMenu':'#sidebarAccountPanel');await expect(panel).toBeVisible();
- expect(await panel.locator(width<=760?'#mobileAccountGroup button':'button').allTextContents()).toEqual(['내 프로필','업데이트 소식','앱 정보','쓰는 법','PC에 앱 설치','앱 내려받기','메뉴 수정','화면 색','잠금','의견 보내기','가입자 현황','받은 의견','로그아웃']);
+ expect(await panel.locator(width<=760?'#mobileAccountGroup button':'button').allTextContents()).toEqual(['내 프로필','업데이트 소식','앱 정보','PC에 앱 설치','앱 내려받기','메뉴 수정','화면 색','잠금','의견 보내기','가입자 현황','받은 의견','로그아웃']);
  await page.keyboard.press('Escape');await expect(panel).toBeHidden();await expect(account).toBeFocused();
  await account.click();await page.goBack();await expect(panel).toBeHidden();
 });
@@ -477,4 +478,43 @@ test('THEME-흙빛·탭색: 뺀 색·뺀 버튼·탭 색을 저장한 사람은 
  await expect(page.locator('html')).not.toHaveAttribute('data-pick-tone',/./);
  await expect(page.locator('#calendarView .calendar-view-switch [aria-pressed="true"]:visible').first()).toHaveCSS('background-color','rgb(230, 228, 223)');
  expect(errors).toEqual([]);
+});
+
+// V91-TC1(사용자 2026-12-08 "굳이 스크롤 하게 할 필요 없잖아 / 다 보여줘 PC에서 / 닫기 버튼이 색 표랑 여백 없이 붙는 것·테두리 단추 싫음"):
+// PC(마우스)는 화면 색 9줄 + 버튼·탭 색 + 미리 보기가 스크롤 없이 한 번에 보이고, 머리 줄의 닫기는 테두리 없는 × 아이콘이다.
+test('PC 1280x720: the theme window shows everything without scrolling and closes with a borderless × icon',async({page})=>{
+ await page.setViewportSize({width:1280,height:720});await installViewPrefsServer(page);await mockApp(page);
+ await page.goto(`${appOrigin}/app/?view=calendar`);await signIn(page);
+ await accountButton(page).click();await page.locator('#sidebarThemeBtn').click();
+ const panel=page.locator('#themeModal .theme-panel');await expect(panel).toBeVisible();
+ const m=await panel.evaluate(el=>{const r=el.getBoundingClientRect(),t=document.querySelector('#themeModal .theme-tone .ui-swatch').getBoundingClientRect(),p=document.querySelector('#themeModal .pt-preview').getBoundingClientRect();
+  return {scroll:el.scrollHeight,client:el.clientHeight,top:r.top,bottom:r.bottom,swatchBottom:t.bottom,previewBottom:p.bottom,vh:innerHeight,rows:[...document.querySelectorAll('#themeModal .theme-choices button')].map(b=>Math.round(b.getBoundingClientRect().height))}});
+ expect(m.scroll).toBe(m.client);                 // 스크롤 없음
+ expect(m.bottom).toBeLessThanOrEqual(m.vh);       // 창 밖으로 안 잘림
+ expect(m.previewBottom).toBeLessThanOrEqual(m.bottom);expect(m.swatchBottom).toBeLessThanOrEqual(m.bottom);
+ expect(m.rows).toHaveLength(9);expect(new Set(m.rows)).toEqual(new Set([32]));
+ await expect(panel.locator('.theme-tone .ui-swatch').first()).toBeVisible();
+ // 목록 바깥 상자가 창 테두리 안에 또 겹치지 않는다.
+ expect(await panel.locator('.theme-choices').evaluate(el=>getComputedStyle(el).borderTopWidth)).toBe('0px');
+ const close=panel.locator('.modal-head [data-close="themeModal"]');
+ await expect(close).toHaveText('×');await expect(close).toHaveAttribute('aria-label','닫기');
+ const look=await close.evaluate(el=>{const s=getComputedStyle(el);return {border:s.borderTopColor,bg:s.backgroundColor,cls:el.className}});
+ expect(look.border).toBe('rgba(0, 0, 0, 0)');expect(look.bg).toBe('rgba(0, 0, 0, 0)');expect(look.cls).toContain('icon-btn');
+ await close.click();await expect(page.locator('#themeModal')).toBeHidden();
+});
+test('phone 412: the theme window keeps its head line on top when scrolled, with the same color as the window and a gap under it',async({page})=>{
+ await page.setViewportSize({width:412,height:420});await installViewPrefsServer(page);await mockApp(page);
+ await page.goto(`${appOrigin}/app/?view=calendar`);await signIn(page);
+ await accountButton(page).click();await page.locator('#mobileMenu [data-theme-open]').click();
+ const panel=page.locator('#themeModal .theme-panel');await expect(panel).toBeVisible();
+ expect(await panel.evaluate(el=>el.scrollHeight>el.clientHeight)).toBe(true); // 이 높이에서는 스크롤이 필요하다
+ const before=await panel.evaluate(el=>el.querySelector('.modal-head').getBoundingClientRect().top);
+ await panel.evaluate(el=>{el.scrollTop=200});
+ const after=await panel.evaluate(el=>{const h=el.querySelector('.modal-head'),r=h.getBoundingClientRect();return {top:r.top,bg:getComputedStyle(h).backgroundColor,pos:getComputedStyle(h).position,panelBg:getComputedStyle(el).backgroundColor,pad:parseFloat(getComputedStyle(h).paddingBottom)}});
+ expect(after.pos).toBe('sticky');expect(Math.abs(after.top-before)).toBeLessThanOrEqual(1);  // 스크롤해도 제자리
+ expect(after.bg).toBe(after.panelBg);expect(after.bg).not.toBe('rgba(0, 0, 0, 0)');          // 내용이 머리 밑으로 들어가도 비쳐 보이지 않는다
+ expect(after.pad).toBeGreaterThanOrEqual(8);                                                   // 아래 여백
+ const close=panel.locator('.modal-head [data-close="themeModal"]');
+ await expect(close).toHaveText('×');
+ expect(await close.evaluate(el=>getComputedStyle(el).borderTopColor)).toBe('rgba(0, 0, 0, 0)');
 });

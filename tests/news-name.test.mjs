@@ -37,7 +37,7 @@ test("화면 이름은 '읽을 거리'(라우터 outside·기능 키 outside 그
   // NAV-파일·읽기합침(2026-11-28 사용자 결정): 메뉴 칸은 [읽기] 하나(id read), 그 아래 하위 줄 [읽을 거리][저장한 글][아스날].
   const read = MENU_ITEMS.find(m => m.id === 'read');
   assert.equal(read?.label, '읽기');
-  assert.deepEqual(read.sub.map(s => [s.view, s.label, s.feature || '']), [['outside', '읽을 거리', 'outside'], ['reading', '저장한 글', ''], ['arsenal', '아스날', 'arsenal']]);
+  assert.deepEqual(read.sub.map(s => [s.view, s.label, s.feature || '']), [['outside', '읽을 거리', 'outside'], ['recs', '추천', 'outside'], ['reading', '저장한 글', ''], ['arsenal', '아스날', 'arsenal']]);
   const html = readFileSync(join(APP, 'index.html'), 'utf8');
   assert.match(html, /data-goto="outside" href="\.\/\?view=news">읽을 거리</);
   assert.match(html, /data-view="reading" href="\.\/\?view=reading">저장한 글</);

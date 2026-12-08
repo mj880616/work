@@ -371,7 +371,7 @@ test('MULTI-처음쓰는사람 ④ → NAV-파일·읽기합침: withFeatures �
   assert.equal(ITEMS.some(i => i.feature), false, '메뉴 칸 자체에는 운영자 기능 키가 없다');
   const before = withFeatures(d, null);
   assert.deepEqual(before.off, []); assert.deepEqual(before.rest, d.rest); assert.deepEqual(before.tail, d.tail);
-  assert.deepEqual(before.subs, {read: ['outside', 'reading', 'arsenal'], files: ['library', 'brief'], team: ['team', 'meetings', 'weekly']}, '답 전(null)에는 빼지 않는다');
+  assert.deepEqual(before.subs, {read: ['outside', 'recs', 'reading', 'arsenal'], files: ['library', 'brief'], team: ['team', 'meetings', 'weekly']}, '답 전(null)에는 빼지 않는다');
   assert.deepEqual(before.views, {read: 'outside', files: 'files', team: 'team'}); assert.equal(before.trimmed, false);
   const none = withFeatures(d, []);
   assert.deepEqual(none.off, []);
@@ -390,7 +390,7 @@ test('NAV-파일·읽기합침: 하위 줄·누르면 여는 화면·내 프로�
   assert.deepEqual(subsOf('files').map(s => [s.view, s.label, s.feature || '']), [['library', '업무 자료', ''], ['brief', '자료 요약', '']]);
   assert.deepEqual(subsOf('files', []).map(s => s.view), ['library', 'brief'], '기능 키 없는 계정도 자료 요약 줄이 있다(운영자 기능 아님)');
   assert.equal(viewLabel('brief'), '자료 요약'); assert.ok(iconOfView('brief'));
-  assert.deepEqual(subsOf('read').map(s => [s.view, s.label, s.feature || '']), [['outside', '읽을 거리', 'outside'], ['reading', '저장한 글', ''], ['arsenal', '아스날', 'arsenal']]);
+  assert.deepEqual(subsOf('read').map(s => [s.view, s.label, s.feature || '']), [['outside', '읽을 거리', 'outside'], ['recs', '추천', 'outside'], ['reading', '저장한 글', ''], ['arsenal', '아스날', 'arsenal']]);
   assert.deepEqual(subsOf('calendar'), [], '일정 하위 줄은 index.html 그대로(이 표 밖)');
   assert.equal(viewOf('files'), 'files'); assert.equal(viewOf('read'), 'outside'); assert.equal(viewOf('read', []), 'reading'); assert.equal(viewOf('nope'), null);
   assert.equal(viewLabel('library'), '업무 자료'); assert.equal(viewLabel('reading'), '저장한 글'); assert.equal(viewLabel('outside'), '읽을 거리');
@@ -432,7 +432,7 @@ test('MULTI-하단바기본노트: index.html 처음 모양 = 기본 구성(폰 
   // PC 하위 줄: [파일] 아래 업무 자료, [읽기] 아래 읽을 거리(머리와 같은 화면이라 data-goto)·저장한 글·아스날.
   const subRows = id => [...side.match(new RegExp(`data-nav-sub="${id}">([\\s\\S]*?)</div>`))[1].matchAll(/<a class="nav-sub-btn" data-(view|goto)="([^"]+)"[^>]*>([^<]+)</g)].map(m => [m[1], m[2], m[3]]);
   assert.deepEqual(subRows('files'), [['view', 'library', '업무 자료'], ['view', 'brief', '자료 요약']]);
-  assert.deepEqual(subRows('read'), [['goto', 'outside', '읽을 거리'], ['view', 'reading', '저장한 글'], ['view', 'arsenal', '아스날']]);
+  assert.deepEqual(subRows('read'), [['goto', 'outside', '읽을 거리'], ['view', 'recs', '추천'], ['view', 'reading', '저장한 글'], ['view', 'arsenal', '아스날']]);
   assert.doesNotMatch(main.replace(/<div class="nav-sub"[\s\S]*?<\/div>/g, '') + tabs + sheet, />자료 요약</, 'NAV-파일안브리핑: 메뉴 칸에 자료 요약 없음([파일] 하위 줄에만)');
   for (const word of ['자료실', '통화', '텔레그램']) assert.doesNotMatch(side + tabs + sheet, new RegExp(`>${word}<`), `메뉴에 '${word}' 칸 없음`);
 });

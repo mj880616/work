@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { openNoteBlankMenu } from './helpers/note-blank-menu.mjs';
 import { dragByName } from './helpers/grab-name.mjs';
 import { appOrigin } from './helpers/test-origin.mjs';
 import { bootLibrary, libFolder, libDoc, openMove, movePicker, pickMove } from './helpers/library-folder-server.mjs';
@@ -294,7 +295,7 @@ const PICK_SCREENS = [
     const menu = page.locator('#documentList details[data-lu-node="f:f0"] > summary [data-lu-node-menu], #libraryFolderNav [data-lu-nav="f0"]').first();
     if (width >= 761 && await page.locator('#libraryFolderNav [data-lu-nav="f0"]').count()) await page.locator('#libraryFolderNav [data-lu-nav="f0"]').click({ button: 'right' });
     else await menu.click();
-    await page.locator('#luFolderMenu').getByRole('button', { name: '옮기기…', exact: true }).click();
+    await page.locator('#luFolderMenu').getByRole('button', { name: '폴더로 옮기기…', exact: true }).click();
   }, req => req.url().includes('/rest/v1/app_library_folders') && req.method() === 'PATCH'],
   ['노트', notes, async page => {
     await page.locator(`[data-nx-folder-more="${U(100)}"]`).first().click();
@@ -302,7 +303,7 @@ const PICK_SCREENS = [
   }, req => req.url().includes('/rest/v1/app_note_folders') && req.method() === 'PATCH'],
   ['사진', photos, async page => {
     await page.locator('#photosRoot [data-photos-fx-more="S0"]').first().click();
-    await page.locator('#photosFolderMenu').getByRole('button', { name: '옮기기…' }).click();
+    await page.locator('#photosFolderMenu').getByRole('button', { name: '폴더로 옮기기…' }).click();
   }, req => req.url().includes('/functions/v1/onedrive-photos') && /folder-move|move/.test(req.postData() || '')],
 ];
 for (const [name, open, openMove, isWrite] of PICK_SCREENS) for (const width of [390, 1280]) test(`F1 ${name} ${width}: 폴더 옮기기 = [파일] '옮길 곳' 창 — 누르면 고르기·펼치기만, [여기에 옮기기]로만 옮김`, async ({ page }) => {
@@ -835,7 +836,29 @@ const HOLD_SCREENS = [
   ['사진 작은 그림', photoTiles, [390, 880, 1280]],
   ['사진 폴더 줄', photoFolderRows, [390, 880, 1280]],
 ];
-const centerOf = l => l.evaluate(el => { el.scrollIntoView({ block: 'center', behavior: 'instant' }); const t = el.querySelector('h3,.lu-row-title') || el; const r = t.getBoundingClientRect(); return { x: r.left + Math.min(r.width / 2, 60), y: r.top + r.height / 2 }; });
+// V89-ST2: 화면이 줄을 다시 그리는 순간(사진 폴더 보기는 첫 화면에서 나무를 두 번 그림)에 집은 줄은 떨어져 나가 크기가 0이라 (0,0)을 쟀고,
+// 손가락이 줄 사이 빈 자리에 닿아 꾹 누르기가 시작되지 않았다(S11·P4 사진 폴더 줄 간헐 실패). 줄이 붙어 있고 크기가 잡힌 것을 확인한 자리만 쓴다(없으면 다시 집어 기다림).
+async function centerOf(l) {
+  let p = null;
+  await expect.poll(async () => {
+    p = await l.evaluate(el => {
+      if (!el.isConnected) return null;
+      el.scrollIntoView({ block: 'center', behavior: 'instant' });
+      const t = el.querySelector('h3,.lu-row-title') || el; const r = t.getBoundingClientRect();
+      return r.width > 0 && r.height > 0 ? { x: r.left + Math.min(r.width / 2, 60), y: r.top + r.height / 2 } : null;
+    });
+    return !!p;
+  }, { message: '꾹 누를 줄이 붙어 있고 크기가 잡히기를 기다림' }).toBe(true);
+  return p;
+}
+// 시험 도구 자체 시험: 줄이 늦게 그려져도(처음엔 크기 0) 줄 위의 자리를 돌려준다.
+test('centerOf: 늦게 그려지는 줄도 (0,0)이 아니라 줄 위 자리를 돌려준다', async ({ page }) => {
+  await page.setContent('<main><div id="r" style="display:none;margin:40px"><h3>가상 폴더</h3></div></main>');
+  setTimeout(() => page.evaluate(() => { document.getElementById('r').style.display = 'block'; }).catch(() => {}), 300);
+  const p = await centerOf(page.locator('#r'));
+  expect(p.x).toBeGreaterThan(0); expect(p.y).toBeGreaterThan(0);
+  expect(await page.evaluate(({ x, y }) => document.elementFromPoint(x, y)?.closest('#r') !== null, p)).toBe(true);
+});
 async function holdAt(page, l) {
   const p = await centerOf(l), cdp = await page.context().newCDPSession(page);
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: p.x, y: p.y, id: 0 }] });
@@ -1536,7 +1559,7 @@ async function libraryConfirm(page) {
   const r = await bootLibrary(page, 1280, { folders: [libFolder('fa', 'top-a', { name: '가상 폴더 A' })], items: [] });
   await expandLibraryTree(page);
   await openRowMenuOn(page.locator('#documentList details[data-lu-node="f:fa"] > summary'), '[data-lu-node-menu]'); // S73-137: 마우스 PC는 머리 줄 우클릭
-  await page.locator('#luFolderMenu').getByRole('button', { name: '폴더 삭제', exact: true }).click();
+  await page.locator('#luFolderMenu').getByRole('button', { name: '삭제', exact: true }).click();
   return { errors: r.errors, writes: () => r.s.writes.length };
 }
 async function notesConfirm(page) {
@@ -1593,8 +1616,8 @@ const MENU_SCREENS = [
   ['노트 보드 빈 곳 우클릭 메뉴', [1280], page => page.locator('#noteDocMenu'), async page => { const p = await nbBlank(page); await page.mouse.click(p.x, p.y, { button: 'right' }); await expect(page.locator('#noteDocMenu')).toContainText('새 노트 쓰기'); }],
   // PC: 상자 우클릭 = 공용 줄 메뉴(row-menu.js → anchored-menu.js)
   ['노트 보드 상자 우클릭 메뉴', [1280], page => page.locator('#rowMenu'), async page => { const c = await nbCenter(nbNode(page, '가 주제')); await page.mouse.click(c.x, c.y, { button: 'right' }); }],
-  // 폰·PC: 목록 ⋯ 메뉴(보드 위 머리 줄)
-  ['노트 보드 ⋯ 메뉴', [390, 1280], page => page.locator('#noteDocMenu'), async page => { await page.locator('[data-note-folder-more]').click(); }],
+  // PC: 노트 화면 빈 곳 메뉴(V91-NM1: 머리 ⋯ 없음 — 보드 위 머리 줄 빈 곳 우클릭). 폰 보드 보기는 판이 화면을 채워 빈 곳이 없다(판 메뉴·보드 칩 ⋯).
+  ['노트 보드 빈 곳 메뉴', [1280], page => page.locator('#noteDocMenu'), async page => { await openNoteBlankMenu(page); }],
   // 폰·PC: 선 누르기 = 선 작은 창
   ['노트 보드 선 작은 창', [390, 1280], page => page.locator('.nb-link-menu'), async page => { const m = await lineMid(page); await page.mouse.click(m.x, m.y); }],
 ];
@@ -1646,20 +1669,21 @@ for (const [name, widths, panelOf, open] of MENU_SCREENS) for (const width of wi
     expect(b.errors).toEqual([]);
   });
 });
-// ④ 한 번에 하나: 선 작은 창을 연 채 ⋯ 메뉴를 열면 선 창은 닫힌다(PC는 상자 우클릭 메뉴 → ⋯도).
+// ④ 한 번에 하나: 선 작은 창을 연 채 다른 ⋯ 메뉴(보드 칩 ⋯)를 열면 선 창은 닫힌다(PC는 상자 우클릭 메뉴 → ⋯도).
+// V91-NM1: 노트 화면 머리 ⋯는 없어져, 두 번째 메뉴 단추는 보드 이름 칩의 ⋯([data-nbb-cur-more])다.
 for (const width of [390, 1280]) test(`C8 노트 보드 ${width}: 두 번째 메뉴가 열리면 첫 메뉴는 닫힌다`, async ({ page }) => {
   const b = await c8Board(page, width);
   const m = await lineMid(page); await page.mouse.click(m.x, m.y);
   await expect(page.locator('.nb-link-menu')).toBeVisible();
-  await page.locator('[data-note-folder-more]').click();
-  await expect(page.locator('#noteDocMenu')).toBeVisible();
+  await page.locator('[data-nbb-cur-more]').click();
+  await expect(page.locator('[data-nbb-menu]')).toBeVisible();
   await expect(page.locator('.nb-link-menu')).toBeHidden();
   if (width > 600) {
-    await page.keyboard.press('Escape'); await expect(page.locator('#noteDocMenu')).toBeHidden();
+    await page.keyboard.press('Escape'); await expect(page.locator('[data-nbb-menu]')).toBeHidden();
     const c = await nbCenter(nbNode(page, '가 주제')); await page.mouse.click(c.x, c.y, { button: 'right' });
     await expect(page.locator('#rowMenu')).toBeVisible();
-    await page.locator('[data-note-folder-more]').click();
-    await expect(page.locator('#noteDocMenu')).toBeVisible();
+    await page.locator('[data-nbb-cur-more]').click();
+    await expect(page.locator('[data-nbb-menu]')).toBeVisible();
     await expect(page.locator('#rowMenu')).toBeHidden();
   }
   expect(b.errors).toEqual([]);
@@ -2315,9 +2339,30 @@ async function filesTrashScreen(page, width) {
   await expect(box.locator('[data-tr-row]')).toHaveCount(3);
   return { errors, box, rows: box.locator('[data-tr-row]'), writes: () => server.calls.filter(c => c.what === 'edge' && (c.action === 'untrash' || c.action === 'purge')).length, canPurge: true };
 }
+// TRASH-조직기록 ②: 조직 관리 ⋯ 아래쪽('쓰는 법' 바로 위) '휴지통 N' → 조직 기록 휴지통 창(공용 trash-box.js → trash-row.js). 서버 흉내는 목록 3줄·되살리기·영구 삭제 개수만 센다.
+async function orgRecordTrashScreen(page, width) {
+  await page.setViewportSize({ width, height: 900 });
+  const errors = [], writes = [];
+  page.on('pageerror', e => errors.push(e.message));
+  await openHome(page, { beforeLoad: () => page.route(`${SB}/rest/v1/rpc/app_trash_*`, route => {
+    const fn = new URL(route.request().url()).pathname.split('/').pop(), body = route.request().postDataJSON() || {};
+    if (fn !== 'app_trash_list') { writes.push(fn); return route.fulfill({ status: 400, json: { message: 'TRASH_NOT_FOUND' } }); }
+    return route.fulfill({ json: body.p_kind === 'org_record' ? ['t1', 't2', 't3'].map((id, i) => ({ kind: 'org_record', id, table: 'update', organization_id: 'o', organization_name: '가상 조직', title: '', preview: `가상 지운 기록 ${i + 1}`, deleted_at: '2026-12-08T01:00:00Z', parent_in_trash: false })) : [] });
+  }) });
+  await clickView(page, 'team');
+  const more = page.locator('#soTeamMore');
+  await (width < 761 ? more.tap() : more.click());
+  const item = page.locator('#soTeamMenu [data-so-trash]');
+  await expect(item).toHaveText('휴지통 3');
+  await (width < 761 ? item.tap() : item.click());
+  const box = page.locator('dialog[data-org-trash-sheet][open]');
+  await expect(box.locator('[data-tr-row]')).toHaveCount(3);
+  return { errors, box, rows: box.locator('[data-tr-row]'), writes: () => writes.length, canPurge: true };
+}
 const TRASH_PICK_SCREENS = [
   ['노트 휴지통', noteTrashScreen, [412, 1280]],
   ['[파일] 구글 드라이브 휴지통', filesTrashScreen, [412, 1280]],
+  ['조직 기록 휴지통', orgRecordTrashScreen, [412, 1280]],
 ];
 test.describe('S13 휴지통 줄 그림 단추·꾹 눌러 고르기', () => {
   test.use({ hasTouch: true });
@@ -2370,7 +2415,7 @@ async function orgBizTabs(page) {
       const panel = { team: '#teamView', meetings: '#meetingsView', weekly: '#homeView' }[view];
       await page.evaluate(({ panel, dx }) => {
         const box = document.querySelector(`${panel} [data-orgbiz-tabs]`).getBoundingClientRect();
-        const x = Math.round(innerWidth / 2), y = Math.round(box.bottom + 2), target = document.elementFromPoint(x, y) || document.querySelector(panel);
+        const x = Math.round(innerWidth / 2), y = Math.round(box.top - 24), target = document.querySelector(panel); // V90-TB1: 큰 탭 줄은 하단바 위 — 줄 위 칸 안 빈 곳에서 시작
         const t = cx => new Touch({ identifier: 3, target, clientX: cx, clientY: y });
         target.dispatchEvent(new TouchEvent('touchstart', { bubbles: true, cancelable: true, touches: [t(x)], changedTouches: [t(x)] }));
         target.dispatchEvent(new TouchEvent('touchend', { bubbles: true, cancelable: true, touches: [], changedTouches: [t(x + dx)] }));

@@ -1,6 +1,7 @@
 import {test, expect} from '@playwright/test';
 import {makeState, openReportCalendar, SB} from './helpers/report-calendar-plan-server.mjs';
 
+import {fillRecordText} from './helpers/record-doc.mjs';
 // S59-23 CAL-일정첨부 요청 6번 '사업 보고로 넘기기'(시안 docs/design/mockups/event-attach.html ③, 설계 docs/design/event-attach.md 5절).
 // 일정에서 연 사업 보고 쓰기 창(사업 보고 달력 [보고 쓰기] — 일정 창 [결과 남기기]도 같은 KPTUReportEntry.open({event}))의 사진 칸 아래
 // '일정에 붙인 사진 n · 넣으려면 누르기'. 처음엔 안 고른 상태, 누르면 넣기·빼기, [저장]하면 창이 먼저 닫히고 고른 사진만
@@ -91,7 +92,7 @@ test('[저장]: 창이 먼저 닫히고 고른 사진만 같은 Drive 원본으�
   await expect(tiles(page)).toHaveCount(2);
   await tiles(page).nth(1).click();
   expect(await pressed(page)).toEqual([false, true]);
-  await page.locator('#meetingTranscript').fill('가짜 결과 내용');
+  await fillRecordText(page.locator('#meetingTranscript'),'가짜 결과 내용');
   await page.locator('#saveMeetingBtn').click();
   await expect(page.locator('#meetingModal')).toBeHidden();
   expect(state.reportPosts).toHaveLength(1);
@@ -109,7 +110,7 @@ test('하나도 안 고르고 [저장]하면 아무것도 넣지 않는다 · �
   const cal = await openReportCalendar(page, state, {routes: photoRoutes(state)});
   await writeFromPlan(page, cal);
   await expect(tiles(page)).toHaveCount(2);
-  await page.locator('#meetingTranscript').fill('가짜 결과 내용');
+  await fillRecordText(page.locator('#meetingTranscript'),'가짜 결과 내용');
   await page.locator('#saveMeetingBtn').click();
   await expect(page.locator('#meetingModal')).toBeHidden();
   await page.waitForTimeout(300);
@@ -131,7 +132,7 @@ test('못 넣은 사진은 아래 한 줄 [다시 넣기]로 그 사진만 다�
   await tiles(page).nth(0).click();
   await tiles(page).nth(1).click();
   state.ev.fail.set('ph-1', {status: 400, body: {error: '일정 창에서 붙인 사진만 사업 보고로 넣을 수 있습니다.', code: 'NOT_EVENT_FILE'}});
-  await page.locator('#meetingTranscript').fill('가짜 결과 내용');
+  await fillRecordText(page.locator('#meetingTranscript'),'가짜 결과 내용');
   await page.locator('#saveMeetingBtn').click();
   await expect(page.locator('#meetingModal')).toBeHidden();
   await expect(dock(page).locator('.up-dock-text')).toHaveText('일정 사진 1장 못 넣었어요');
@@ -149,7 +150,7 @@ test('넣었는지 모르면(503) [다시 넣기] 없이 사업 보고를 열어
   await expect(tiles(page)).toHaveCount(2);
   await tiles(page).nth(0).click();
   state.ev.fail.set('ph-1', {status: 503, body: {error: '자료실 등록 결과를 확인하지 못했습니다.', code: 'RESULT_UNKNOWN'}});
-  await page.locator('#meetingTranscript').fill('가짜 결과 내용');
+  await fillRecordText(page.locator('#meetingTranscript'),'가짜 결과 내용');
   await page.locator('#saveMeetingBtn').click();
   await expect(dock(page).locator('.up-dock-text')).toHaveText('일정 사진 1장 못 넣었어요');
   await expect(dock(page)).toContainText('사업 보고를 열어 확인');

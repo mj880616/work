@@ -1,18 +1,23 @@
 // S67-48 노트 태그 칸: 노트 읽기·고치기 화면의 #태그 칩 줄(칩 × = 빼기) + [+ 태그] → 바로 아래 펼치는 고르기 칸
 // (지금까지 쓴 태그 많이 쓴 순·찾기·새 태그). 여러 개를 이어서 고를 수 있고 [닫기]·Esc로 접는다.
-// 이 파일은 그리기와 고르기만 한다. 태그 원본은 노트 본문의 #태그 하나(note-tags.mjs), 저장은 basket-notes.js의 노트 저장 길(서버) 하나다.
+// V90-TG1(이슈 3777): 태그 원본은 노트 표의 태그 칸(app_notes.tags) 하나다 — 이 칸에서 더하고·고치고·빼도 본문은 바뀌지 않는다(note-tags.mjs).
+// 고치기 화면의 칩 이름은 [이름 바꾸기] 단추(data-tag-rename), 읽기 화면의 칩 이름은 [태그] 보기로 가는 단추(data-note-tag).
+// 이 파일은 그리기와 고르기만 한다. 저장은 basket-notes.js의 노트 저장 길(서버) 하나다.
 import {cleanTagInput, tagKey, TAG_INPUT_HELP} from './note-tags.mjs';
 
 const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
 const SHOW_MAX = 30;
 
-// 칩 줄 글(span 안에 넣는다). link: 칩 이름을 누르면 [태그] 보기로 가는 단추(data-note-tag), 아니면 글자만.
-export function tagChipsHtml(tags, {link = true, removable = true, addOpen = false, ready = true} = {}) {
+// 칩 줄 글(span 안에 넣는다). link: 칩 이름을 누르면 [태그] 보기로 가는 단추(data-note-tag). rename: 칩 이름을 누르면 이름 바꾸기(data-tag-rename).
+// 둘 다 아니면 글자만.
+export function tagChipsHtml(tags, {link = true, rename = false, removable = true, addOpen = false, ready = true} = {}) {
   // ready=false: 고치기 화면에서 편집기가 아직 뜨기 전 — 단추는 같은 자리·크기로 두되 눌리지 않게 한다(뜨면 같은 자리에서 켜진다).
   const off = ready ? '' : ' disabled';
   const chips = tags.map(tag => {
     const key = tagKey(tag), name = `#${esc(tag)}`;
-    const label = link ? `<button type="button" class="row-act note-meta-tag" data-note-tag="${esc(key)}">${name}</button>` : `<span class="note-meta-tag">${name}</span>`;
+    const label = link ? `<button type="button" class="row-act note-meta-tag" data-note-tag="${esc(key)}">${name}</button>`
+      : rename ? `<button type="button" class="row-act note-meta-tag" data-tag-rename="${esc(key)}" aria-label="${name} 이름 바꾸기" title="이름 바꾸기"${off}>${name}</button>`
+      : `<span class="note-meta-tag">${name}</span>`;
     const x = removable ? `<button type="button" class="row-act ntf-x" data-tag-remove="${esc(key)}" aria-label="${name} 빼기" title="빼기"${off}>×</button>` : '';
     return `<span class="ntf-chip" data-tag-chip="${esc(key)}">${label}${x}</span>`;
   }).join('');

@@ -51,16 +51,17 @@ for (const width of [412, 884, 1440]) {
     const d = nd(page);
     await expect(d.locator('.nd-sum')).toHaveText('가짜 상세 요약.');
     // 순서: 꼬리 줄 → 제목 → 원문 전체 → 요약 → 시사점 → 단추 줄.
-    const order = await d.evaluate(el => [...el.children].map(c => c.dataset.ndSummary !== undefined ? 'sum' : c.dataset.ndImplications !== undefined ? 'imp' : c.dataset.ndBody !== undefined ? 'body' : c.matches('[data-nd-acts]') ? 'acts' : c.matches('.nd-title') ? 'title' : c.matches('.nd-top') ? 'top' : '').filter(Boolean));
+    const order = await d.evaluate(el => [...el.children].flatMap(c => (c.matches('[data-rh-head]') ? [...c.children] : [c])).map(c => c.dataset.ndSummary !== undefined ? 'sum' : c.dataset.ndImplications !== undefined ? 'imp' : c.dataset.ndBody !== undefined ? 'body' : c.matches('[data-nd-acts]') ? 'acts' : c.matches('.nd-title') ? 'title' : c.matches('.nd-top') ? 'top' : '').filter(Boolean));
     expect(order).toEqual(['top', 'title', 'body', 'sum', 'imp', 'acts']);
     // [번역]은 원문 칸 머리 줄, 글자 크기 단추 왼쪽.
     const head = d.locator('[data-nd-body] .nd-ob');
     const tr = head.locator('[data-nd-translate]');
-    await expect(tr).toHaveText('번역');
+    await expect(tr).toHaveText('');
+    await expect(tr).toHaveClass(/ds-doc-icon/); // V88-RD1: 번역도 같은 아이콘 단추(이름은 aria-label)
     await expect(tr).toHaveAttribute('aria-pressed', 'false');
     // 머리 줄 오른쪽 차례(S52-39 NEWS-원문복사선택): [복사] [번역] [−][+] ⋯.
-    const kids = await head.locator('.nd-ob-r').evaluate(el => [...el.children].map(c => c.matches('[data-nd-copy]') ? 'copy' : c.matches('[data-nd-translate]') ? 'tr' : c.matches('[data-text-size-ctl]') ? 'size' : c.matches('[data-nd-ob-more]') ? 'more' : c.tagName.toLowerCase()));
-    expect(kids).toEqual(['copy', 'tr', 'size', 'more']);
+    const kids = await head.locator('.nd-ob-r').evaluate(el => [...el.children].map(c => c.matches('[data-nd-copy]') ? 'copy' : c.matches('[data-nd-translate]') ? 'tr' : c.matches('[data-text-size-ctl]') ? 'size' : c.matches('.rdw') ? 'width' : c.matches('[data-nd-ob-more]') ? 'more' : c.tagName.toLowerCase()));
+    expect(kids).toEqual(['copy', 'tr', 'size', 'width', 'more']); // READ-본문폭: [−][+] 곁 [↔]
     const tb = await tr.boundingBox(), sb = await head.locator('[data-text-size-ctl]').boundingBox();
     expect(tb.x + tb.width).toBeLessThanOrEqual(sb.x + 1);
     expect(Math.abs((tb.y + tb.height / 2) - (sb.y + sb.height / 2))).toBeLessThan(4);
@@ -104,8 +105,9 @@ for (const width of [412, 884, 1440]) {
     await expect(nd(page).locator('[data-nd-translate]')).toHaveAttribute('aria-pressed', 'false');
     if (width <= 760) await page.goBack();
     await item(page, T1).locator('.now-open').click();
-    await nd(page).locator('[data-nd-translate]').click();
+    // V91-TT3 READ-번역기본: 한 번 번역한 기사는 다시 열면 처음부터 번역본(서버 번역은 다시 부르지 않음). 지구본을 누르면 원문.
     await expect(nd(page).locator('[data-nd-translated] p').first()).toHaveText('가짜 첫 문단.');
+    await expect(nd(page).locator('[data-nd-translate]')).toHaveAttribute('aria-pressed', 'true');
     expect(s.translate.filter(t => t.body.id === T1)).toHaveLength(1);
 
     // 한글 기사에는 [번역]이 없다.

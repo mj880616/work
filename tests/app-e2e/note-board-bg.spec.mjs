@@ -65,12 +65,13 @@ async function pick(page, width, color) {
     await sw.click();
     await expect(page.locator('[data-nbb-menu]')).toBeHidden();
   } else {
-    await page.locator('[data-note-folder-more]').click();
-    await page.locator('#noteDocMenu [data-nbb-bg-open]').click();
-    const sw = page.locator(`#noteDocMenu .nbb-bg [role="radio"][aria-label="${label}"]`);
+    // V91-NM1: 노트 화면 머리 ⋯는 없다 — 폰 보드 보기는 판이 화면을 채워 빈 곳이 없으므로 보드 이름 칩 ⋯(같은 [배경색] 한 줄)로.
+    await page.locator('[data-nbb-cur-more]').click();
+    await page.locator('[data-nbb-menu] [data-nbb-bg-open]').click();
+    const sw = page.locator(`[data-nbb-menu] .nbb-bg [role="radio"][aria-label="${label}"]`);
     await expect(sw).toBeVisible();
     await sw.click();
-    await expect(page.locator('#noteDocMenu')).toBeHidden();
+    await expect(page.locator('[data-nbb-menu]')).toBeHidden();
   }
 }
 
@@ -93,9 +94,9 @@ for (const width of [1280, 390]) {
       await page.screenshot({ path: test.info().outputPath(`board-bg-menu-${width}.png`) });
       await page.keyboard.press('Escape');
     } else {
-      await page.locator('[data-note-folder-more]').click();
-      await page.locator('#noteDocMenu [data-nbb-bg-open]').click();
-      await expect(page.locator('#noteDocMenu .nbb-bg [aria-label="쑥"]')).toHaveAttribute('aria-checked', 'true');
+      await page.locator('[data-nbb-cur-more]').click();
+      await page.locator('[data-nbb-menu] [data-nbb-bg-open]').click();
+      await expect(page.locator('[data-nbb-menu] .nbb-bg [aria-label="쑥"]')).toHaveAttribute('aria-checked', 'true');
       await page.screenshot({ path: test.info().outputPath(`board-bg-menu-${width}.png`) });
       await page.keyboard.press('Escape');
     }
@@ -106,6 +107,10 @@ for (const width of [1280, 390]) {
     await pickBoard(page, '색 보드');
     await expect(scroll(page)).toHaveAttribute('data-nb-bg', 'sage');
     // 새로 불러오기(다른 기기 흉내 — 바탕색은 서버 표 값만으로 그린다).
+    // 마지막에 연 보드(화면 기억)는 0.4초 모았다 서버로 간다 — 보내는 중에 새로고침하면 앞 보드(둘째)가 서버에 남아 다른 보드가 열린다.
+    // 모인 변경을 앱 공용 flush로 다 보낸 뒤(조건 기다림) 서버 흉내 값이 '색 보드'인 것을 보고 새로고침한다.
+    await page.evaluate(() => window.KPTUViewPrefs.flush());
+    await expect.poll(() => server.value?.note_board).toBe(BID);
     await page.reload();
     await expect(page.locator('#appView')).toHaveClass(/kptu-ui-ready/, { timeout: 15000 });
     await openBoard(page);

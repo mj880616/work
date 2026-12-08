@@ -1,0 +1,62 @@
+// V91-NM1 ② NOTE-공유하나로(이슈 3790, 사용자 2026-12-08 14:31 "이거 4개를 각각 따로 둘 필요가 있을까? … 다 공유에서 파생된 세부 옵션이잖아",
+// 확정 시안 docs/design/approved/note-share-one.html): 노트 메뉴의 [공유]·[공유 링크 만들기·링크 복사·게시 멈춤]·[블로그에 게시·다시 게시·공개 끄기]를
+// [공유…] 한 줄로 합치고, 누르면 창 하나에 세 칸(보내기·링크·블로그). 이 파일은 그 창이 무엇을 보일지의 계산 한 곳(화면 없음, 시험 가능).
+// 켜고 끌 수 있는지는 기존 계산(링크 pubMenu · 블로그 blogMenu)을 그대로 따른다 — 잠근 폴더 노트는 새로 열지 않고, 켜진 것만 끈다.
+import {pubMenu, PUB_ON} from './note-publish-model.mjs';
+import {blogMenu, shortDate, noteChanged} from './blog-app-model.mjs';
+
+export const SHARE_MENU_LABEL = '공유…';
+export const SHARE_TITLE = '공유';
+export const SHARE_SEND = Object.freeze([['text', '글만'], ['pdf', 'PDF'], ['html', 'HTML']]);
+export const SHARE_WORDS = Object.freeze({
+  send: '보내기', sendNote: '지금 한 번 보내요 · 보낸 뒤 노트를 수정해도 안 바뀜',
+  link: '링크', linkOn: '열림', linkOff: '꺼짐',
+  linkNoteOff: '링크를 아는 사람은 로그인 없이 봐요 · 노트를 수정하면 같이 바뀜',
+  linkNoteOn: '스위치를 끄면 링크가 닫혀요(받은 사람도 못 봄) · 다시 켜면 같은 링크',
+  linkLocked: '잠근 폴더의 노트는 링크를 새로 열지 않아요',
+  linkMake: '링크 열고 복사', linkCopy: '링크 복사',
+  blog: '블로그', blogOn: '올라감', blogOff: '안 올림',
+  blogNoteOff: '내 블로그 게시판에 올려요 · 누구나 볼 수 있음',
+  blogLocked: '잠근 폴더의 노트는 블로그에 새로 올리지 않아요',
+  blogNoteOnTail: '스위치를 끄면 블로그에서 내려요(글은 노트에 그대로)',
+  blogStale: '노트를 수정한 뒤 아직 안 바꿈',
+  blogUp: '게시', blogAgain: '지금 노트로 바꾸기', blogView: '글 보기', blogCopy: '링크 복사', board: '게시판',
+});
+
+// 메뉴 [공유…] 오른쪽 작은 글자 · 노트 읽기 머리 칩: 지금 켜진 것('링크·블로그' · '링크' · '블로그' · '').
+export function shareOnParts({linkOn = false, blogOn = false} = {}) {
+  return [linkOn ? '링크' : '', blogOn ? '블로그' : ''].filter(Boolean);
+}
+export const shareOnText = state => shareOnParts(state).join('·');
+// 노트 읽기 머리 한 줄 칩 글자: 켜진 것이 있을 때만 '공유 중 · 링크 · 블로그'.
+export const shareChipText = state => { const parts = shareOnParts(state); return parts.length ? ['공유 중', ...parts].join(' · ') : ''; };
+
+// 창 한 번 그릴 값. pub: {ready, state, locked} · blog: {available, post, locked, enabled, boards:[{id,name}], note}.
+export function sharePanelView({pub = {}, blog = {}} = {}) {
+  const linkKeys = pub.ready ? pubMenu(pub.state, {locked: !!pub.locked}) : [];
+  const linkOn = !!pub.ready && pub.state === PUB_ON;
+  const link = pub.ready ? {
+    on: linkOn,
+    canOn: linkKeys.includes('make'), canOff: linkKeys.includes('stop'), canCopy: linkKeys.includes('copy'),
+    note: linkOn ? SHARE_WORDS.linkNoteOn : pub.locked ? SHARE_WORDS.linkLocked : SHARE_WORDS.linkNoteOff,
+  } : null;
+  const blogKeys = blog.available ? blogMenu(blog.post, {locked: !!blog.locked}) : [];
+  const blogOn = !!blog.available && !!blog.post?.live;
+  let blogView = null;
+  if (blog.available) {
+    const boards = Array.isArray(blog.boards) ? blog.boards : [];
+    const boardName = blogOn ? (boards.find(b => b.id === blog.post.boardId)?.name || '') : '';
+    const day = blogOn ? shortDate(blog.post.republishedAt || blog.post.publishedAt) : '';
+    blogView = {
+      on: blogOn,
+      canOn: blogKeys.includes('make'), canOff: blogKeys.includes('off'), canAgain: blogKeys.includes('again'),
+      // 블로그가 꺼져 있거나 게시판이 없으면 블로그 게시 창(블로그 이름·새 게시판)을 거쳐 올린다 — 창 안 [게시판 ▾]는 게시판이 있을 때만.
+      pickFirst: !blog.enabled || !boards.length,
+      boards,
+      where: blogOn ? [boardName ? `${boardName} 게시판` : '', day ? `${day} 올림` : ''].filter(Boolean).join(' · ') : '',
+      stale: blogOn && noteChanged(blog.post, blog.note),
+      note: blogOn ? '' : blog.locked ? SHARE_WORDS.blogLocked : SHARE_WORDS.blogNoteOff,
+    };
+  }
+  return {send: SHARE_SEND, link, blog: blogView, on: shareOnText({linkOn, blogOn})};
+}

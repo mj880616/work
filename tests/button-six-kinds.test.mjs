@@ -8,7 +8,7 @@ const block = ui.slice(ui.indexOf('/* ===== UI-버튼6가지')); // 다른 규�
 
 test('6가지 공용 규칙이 ui-standard.css 한 곳에 있고 값은 토큰만 쓴다', () => {
   assert.ok(ui.indexOf('/* ===== UI-버튼6가지') > 0);
-  assert.deepEqual(KIND_CLASSES, ['primary', 'secondary', 'ghost', 'danger', 'row-act', 'ds-chip', 'ds-seg-btn', 'icon-btn', 'ds-pick']);
+  assert.deepEqual(KIND_CLASSES, ['primary', 'secondary', 'ghost', 'danger', 'row-act', 'ds-chip', 'ds-seg-btn', 'icon-btn', 'ds-doc-icon', 'ds-pick']);
   // ④ 칩: 알약, 28px, 고른 것만 선택 표시 색(연한 바탕 + 선)
   assert.match(block, /button\.ds-chip\{[^}]*height:var\(--ds-compact-height-sm\)[^}]*border-radius:var\(--ds-chip-radius\)/);
   assert.match(block, /button\.ds-chip:is\(\[aria-pressed="true"\],\[aria-checked="true"\]\)\{[^}]*background:var\(--ds-select-bg\)[^}]*border-color:var\(--ds-select-line\)/);

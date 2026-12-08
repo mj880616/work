@@ -347,7 +347,7 @@ test.describe('폰 앱 412', () => {
     st.fs.Documents.push({ p: 'Documents/가짜 하나.txt', n: '가짜 하나.txt', d: false, s: Buffer.byteLength(TEXT), m: ms('2026-10-02T00:00:00Z'), t: 'text/plain' },
       { p: 'Documents/가짜 둘.txt', n: '가짜 둘.txt', d: false, s: Buffer.byteLength(TEXT), m: ms('2026-10-02T00:00:00Z'), t: 'text/plain' });
     await tree(page).locator('[data-fx-fold="ph:Documents"] [data-fx-tmenu]').click();
-    await menu.getByRole('button', { name: '옮기기', exact: true }).click();
+    await menu.getByRole('button', { name: '폴더로 옮기기…', exact: true }).click();
     await sheet.locator('[data-fx-dest-pick="od:"]').first().click();
     await sheet.locator('[data-fx-dest-go]').click();
     await expect.poll(() => edgeCalls(server, 'mkdir').map(c => c.body), { timeout: 30000 }).toEqual([{ action: 'mkdir', source: 'od', parent: null, name: 'Documents', confirm: true }]);
@@ -481,7 +481,7 @@ test.describe('폰 앱 412 · 0.5.33 다리(move·rmdir)', () => {
     await openFiles(page, 412);
     await tree(page).locator('[data-fx-tog="ph:DCIM"]').click();
     const menu = page.locator('#rowMenu'), ask = page.locator('.kptu-ask');
-    const del = async p => { await pfold(page, p).locator('[data-fx-tmenu]').click(); await menu.getByRole('button', { name: '휴지통', exact: true }).click(); };
+    const del = async p => { await pfold(page, p).locator('[data-fx-tmenu]').click(); await menu.getByRole('button', { name: '삭제', exact: true }).click(); };
     // ① 처음부터 빈 폴더.
     await del('DCIM/가짜 웨딩 당일');
     await expect(ask).toContainText("빈 '가짜 웨딩 당일' 폴더를 삭제할까요?");
@@ -522,7 +522,7 @@ test.describe('폰 앱 412 · 옛 다리(move·rmdir 없음)', () => {
     await openFiles(page, 412);
     await tree(page).locator('[data-fx-tog="ph:DCIM"]').click();
     await pfold(page, 'DCIM/가짜 웨딩 당일').locator('[data-fx-tmenu]').click();
-    await page.locator('#rowMenu').getByRole('button', { name: '휴지통', exact: true }).click();
+    await page.locator('#rowMenu').getByRole('button', { name: '삭제', exact: true }).click();
     await expect(notice(page)).toContainText("'가짜 웨딩 당일' 폴더 안에 보낼 파일이 없어요(폴더는 빈 채로 남아요");
     expect(st.ops.filter(o => o.includes('rmdir'))).toEqual([]);
     expect(errors).toEqual([]);

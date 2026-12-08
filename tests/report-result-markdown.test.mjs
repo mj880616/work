@@ -64,13 +64,15 @@ test('사업 보고 screens use the shared reader and the one write window', () 
   assert.match(mrd, /paintRecordText\(document\.querySelector\('#mrdResult'\)/);
   assert.match(mrd, /paintRecordText\(document\.querySelector\('#mrdSpecial'\)/);
   assert.doesNotMatch(mrd, /#mrdResult'\)\.textContent=/);
-  assert.match(mrd, /mountBigWrite\(document\.querySelector\('#mrdEditTranscript'\)/);
-  assert.match(team, /mountBigWrite\(\$\('#meetingTranscript'\)/);
+  // V90-BR1: 글 칸은 노트와 같은 편집기(작은 서식 줄) + [⤢] 같은 쓰기 창, 서식 문서를 글자와 함께 저장.
+  assert.match(mrd, /mountRecordDoc\(document\.querySelector\('#mrdEditTranscript'\)/);
+  assert.match(team, /mountRecordDoc\(\$\('#meetingTranscript'\)/);
   assert.match(loader, /meetings:\[[^\]]*'\.\/markdown-view\.css'/);
   const view = read('app/record-text-view.js'), write = read('app/record-text-write.js');
   assert.match(view, /import\('\.\/markdown-view\.js'\)/); // DOMPurify 정화를 거치는 공용 보기
   assert.match(write, /openEdWindow\(/);
-  assert.match(write, /docToMarkdown\(value\)/);
+  assert.match(write, /createDocEditor\(/);
+  assert.doesNotMatch(write, /docToMarkdown\(value\)/); // 큰 창 결과를 글자로 바꿔 넣지 않는다(서식 문서 그대로)
 });
 
 // ED-빈줄읽기: 편집기에서 넣은 빈 줄(빈 문단)이 글자 칸에 저장·읽기에서 그 수대로 남는다.

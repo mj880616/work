@@ -18,7 +18,7 @@ test('단추: 글자 버튼(ghost) + 선 아이콘(글자색) + 짧은 글자, �
   assert.doesNotMatch(sbActHtml({ label: '글자만' }), /kptu-act-ic/);
   assert.match(sbActHtml({ label: '<&>' }), /&lt;&amp;&gt;/);
   const x = sbCloseHtml('data-fx-unpick');
-  assert.match(x, /class="ghost kptu-sb-act kptu-sb-close" data-fx-unpick aria-label="선택 풀기" title="선택 풀기"/);
+  assert.match(x, /class="ghost kptu-sb-act kptu-sb-close" data-fx-unpick aria-label="선택 끝내기" title="선택 끝내기"/);
   for (const k of ['copy', 'move', 'tolib', 'rename', 'star', 'trash', 'color', 'up', 'down', 'close', 'all', 'paste', 'send']) assert.ok(SB_ICON[k], k);
   assert.match(sbIconHtml('more'), /<circle/);
 });

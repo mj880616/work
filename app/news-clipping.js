@@ -1,4 +1,5 @@
 import {waitHtml, waitInlineHtml, failHtml, emptyHtml} from './wait-state.js';
+import {folderRowItems} from './folder-row-menu.mjs'; // V91-MU1 ③ 폴더 줄 ⋯ 한 표
 import {createAnchoredMenu, keepMenus} from './anchored-menu.js';
 import {openFolderSheet} from './folder-dest-sheet.js'; // S69-62 폴더 고르기 = [파일] '옮길 곳' 창 하나
 import {folderSiblings, nextSortOrder, cleanFolderName, folderErrorText} from './library-tree.js';
@@ -124,7 +125,7 @@ const find = createFind({
 });
 const found = () => (find.active() && Array.isArray(find.get().result) ? find.get().result : []);
 // 목록 줄: 제목 중심(껍데기 rowOf). 마우스 단추 [보관][숨기기]는 PC·중간 폭에서만(폰은 줄 밀기).
-const itemHtml = it => now()?.rowOf?.('news', it, {openAttr: 'data-nc-open', rowAttr: 'data-nc-item', acts: hoverActsHtml({isSaved: !!it.starred_at, canDelete: canDeleteNews(it), canEdit: true})}) || '';
+const itemHtml = it => now()?.rowOf?.('news', it, {openAttr: 'data-nc-open', rowAttr: 'data-nc-item', acts: hoverActsHtml({isSaved: !!it.starred_at, canDelete: canDeleteNews(it), canMemo: true})}) || '';
 // 별표 폴더 칸의 줄: 같은 줄 + ☆(별표 빼기)·[폴더] 단추.
 function treeItemHtml(it) {
   const starred = !!it.starred_at, fid = itemFolderId(it, state.folders), note = state.notes.get(it.id);
@@ -523,6 +524,7 @@ bindNowRows(root?.querySelector('[data-nc-list]'), {row: '[data-nc-item]', itemO
   canDelete: item => canDeleteNews(itemById(item.id)),
   // S70-62: 줄 [수정] = 그 기사 글 보기 + 기존 ⋯ [수정] 창(껍데기 KPTUNow.edit — 다른 탭과 같은 길).
   canEdit: item => !!itemById(item.id), onEdit: item => { const it = itemById(item.id); if (it) window.KPTUNow?.edit?.(item, window.KPTUNow.describe('news', it)); },
+  onMemo: item => { const it = itemById(item.id); if (it) window.KPTUNow?.memo?.(item, window.KPTUNow.describe('news', it)); }, // V91-HL5: 줄 아이콘·메뉴 [메모]
   // S71-69 SHARE-글공유: 줄 밀기·⋯·우클릭 [공유] = 제목 + 원래 주소(link-share.js).
   shareOf: item => { const it = itemById(item.id); return it && window.KPTUNow?.describe ? window.KPTUNow.describe('news', it) : null; },
   changed: rowChanged});
@@ -592,7 +594,8 @@ async function deleteFolder(id, trigger) {
   } catch (e) { if (scope === state.scope) { state.treeNote = folderErrorText(e); paint(); } }
 }
 const folderMenu = createAnchoredMenu({id: 'ncFolderMenu', className: 'topline-add-menu nc-menu', label: '폴더 메뉴', historyKey: 'kptuNewsFolderMenu', key: b => b.dataset.ncFolderMore,
-  render: () => '<button type="button" data-nc-fact="child">안에 폴더 만들기</button><button type="button" data-nc-fact="rename">이름 바꾸기</button><button type="button" data-nc-fact="delete">삭제</button>',
+  // V91-MU1 ③ 폴더 줄 ⋯ 한 표(folder-row-menu.mjs): 새 폴더(누른 폴더 안) · 이름 바꾸기 — 삭제.
+  render: () => folderRowItems({newFolder: true, rename: true, delete: true}).map(it => `<button type="button" data-nc-fact="${{newFolder: 'child', rename: 'rename', delete: 'delete'}[it.key]}">${it.label}</button>`).join(''),
   onAction: (button, active) => { const trigger = active?.trigger, id = trigger?.dataset?.ncFolderMore; if (!id) return; const a = button.dataset.ncFact; if (a === 'child') newFolder(id, trigger); else if (a === 'rename') renameFolder(id, trigger); else if (a === 'delete') deleteFolder(id, trigger); }});
 ncMenus = [folderMenu];
 

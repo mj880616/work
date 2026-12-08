@@ -1,0 +1,157 @@
+// PHOTO-찾는말 ② PV1(설계 docs/design/photo-clip-words.md): 낱말 사전(app/photo-labels/ko-dict.tsv) 모양,
+// 평가표(scripts/photo-clip/eval-map.json), 준비물 만드는 수동 workflow(.github/workflows/photo-clip-build.yml) 정적 검사.
+// 결과에는 낱말 원문을 찍지 않고 줄 번호만 찍는다(공개 금지 낱말 검사와 같은 원칙).
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {spawnSync} from 'node:child_process';
+import {findWords, parseList} from '../scripts/check-public-words.mjs';
+
+const read = p => readFileSync(new URL(`../${p}`, import.meta.url), 'utf8');
+
+export const CATS = ['food', 'plant', 'animal', 'nature', 'object', 'tech', 'clothing', 'vehicle', 'place', 'scene',
+  'sport', 'event', 'weather', 'color', 'person', 'text', 'art'];
+const KO = /^[가-힣]+( [가-힣]+)*$/u;
+const EN = /^[a-z][a-z -]*[a-z]$/;
+const ID = /^([a-z]+)-(\d{4})$/;
+
+export function parseDict(text) {
+  let version = null;
+  const rows = [];
+  const errors = [];
+  text.split('\n').forEach((line, i) => {
+    if (!line.trim()) return;
+    if (line.startsWith('#')) {
+      const m = line.match(/^# version (\d+)$/);
+      if (m) version = Number(m[1]);
+      return;
+    }
+    const p = line.split('\t');
+    if (p.length !== 5) return errors.push(`${i + 1}: 칸 수`);
+    const [id, cat, ko, en, also] = p;
+    rows.push({line: i + 1, id, cat, ko, en, also: also ? also.split(';') : []});
+  });
+  return {version, rows, errors};
+}
+
+const dictText = read('app/photo-labels/ko-dict.tsv');
+const dict = parseDict(dictText);
+
+test('사전: 판 번호와 칸 모양', () => {
+  assert.ok(Number.isInteger(dict.version) && dict.version >= 1, 'version 줄');
+  assert.deepEqual(dict.errors, []);
+  assert.ok(dict.rows.length >= 4000 && dict.rows.length <= 6000, `낱말 수 ${dict.rows.length}`);
+});
+
+test('사전: id·분류·낱말 모양, 겹침 없음', () => {
+  const bad = [];
+  const ids = new Set();
+  const kos = new Set();
+  for (const r of dict.rows) {
+    const m = r.id.match(ID);
+    if (!m || m[1] !== r.cat) bad.push(`${r.line}: id`);
+    if (!CATS.includes(r.cat)) bad.push(`${r.line}: 분류`);
+    if (!KO.test(r.ko) || [...r.ko].length > 15) bad.push(`${r.line}: ko`);
+    if (!EN.test(r.en)) bad.push(`${r.line}: en`);
+    if (ids.has(r.id)) bad.push(`${r.line}: id 겹침`);
+    if (kos.has(r.ko)) bad.push(`${r.line}: ko 겹침`);
+    ids.add(r.id);
+    kos.add(r.ko);
+  }
+  assert.deepEqual(bad, []);
+});
+
+test('사전: 분류마다 낱말이 있고 번호는 1부터 빈틈없이', () => {
+  for (const c of CATS) {
+    const nums = dict.rows.filter(r => r.cat === c).map(r => Number(r.id.slice(-4))).sort((a, b) => a - b);
+    assert.ok(nums.length >= 20, `${c}: ${nums.length}개`);
+    // 지금 판은 빈틈이 없다. 낱말을 지우게 되면 번호는 다시 쓰지 않으므로 이 검사를 '겹침 없음'으로만 바꾼다.
+    assert.deepEqual(nums, nums.map((_, i) => i + 1), `${c} 번호`);
+  }
+});
+
+test('사전: 같은 뜻 다른 말(also)은 3개까지, 대표 낱말·다른 줄과 겹치지 않음', () => {
+  const kos = new Set(dict.rows.map(r => r.ko));
+  const seen = new Set();
+  const bad = [];
+  for (const r of dict.rows) {
+    if (r.also.length > 3) bad.push(`${r.line}: also 수`);
+    for (const a of r.also) {
+      if (!KO.test(a) || [...a].length > 15) bad.push(`${r.line}: also 모양`);
+      if (kos.has(a)) bad.push(`${r.line}: also = 다른 대표 낱말`);
+      if (seen.has(a)) bad.push(`${r.line}: also 겹침`);
+      seen.add(a);
+    }
+  }
+  assert.deepEqual(bad, []);
+});
+
+test('사전: 지금 자동 찾는 말(ML Kit 낱말표)의 한국어 낱말을 모두 같은 글자로 담는다(옮길 때 같은 말 유지)', () => {
+  const kos = new Set(dict.rows.map(r => r.ko));
+  const table = JSON.parse(read('app/photo-labels/words.json'));
+  const missing = table.labels.map(l => l.ko).filter(k => !kos.has(k));
+  assert.equal(missing.length, 0, `빠진 낱말 ${missing.length}개`);
+});
+
+test('사전: 개인 정보처럼 보이는 글이 없다(숫자·메일·주소·영문 대문자 이름)', () => {
+  const body = dict.rows.map(r => [r.ko, r.en, ...r.also].join(' ')).join('\n');
+  assert.doesNotMatch(body, /\d/);
+  assert.doesNotMatch(body, /@|https?:|www\./i);
+  assert.doesNotMatch(body, /[A-Z]/);
+});
+
+test('사전: 공개 금지 낱말 없음(비밀 목록이 있는 곳에서만 — CI는 public-words-check가 새 줄 전부를 본다)', t => {
+  const list = parseList(process.env.PUBLIC_WORDS_LIST || '');
+  if (!list.length) return t.skip('목록 없음');
+  const hits = findWords(dictText, list);
+  assert.equal(hits.length, 0, `걸린 줄: ${hits.map(h => h.line).join(',')}`);
+});
+
+test('평가표: 모든 정답 낱말이 사전에 있다', () => {
+  const kos = new Set(dict.rows.map(r => r.ko));
+  const map = JSON.parse(read('scripts/photo-clip/eval-map.json'));
+  assert.equal(Object.keys(map.coco).length, 80);
+  assert.ok(Object.keys(map.food101).length >= 40);
+  for (const part of ['coco', 'food101']) {
+    for (const [k, ws] of Object.entries(map[part])) {
+      assert.ok(Array.isArray(ws) && ws.length >= 1, `${part}/${k}`);
+      for (const w of ws) assert.ok(kos.has(w), `${part}/${k}: 사전에 없음`);
+    }
+  }
+});
+
+const wf = read('.github/workflows/photo-clip-build.yml');
+
+test('workflow: 수동 실행만', () => {
+  const on = wf.match(/^on:\n([\s\S]*?)^\S/m)[1];
+  const events = [...on.matchAll(/^ {2}([a-z_]+):/gm)].map(m => m[1]);
+  assert.deepEqual(events, ['workflow_dispatch']);
+  assert.doesNotMatch(wf, /^\s*(schedule|push|pull_request|pull_request_target|workflow_run|repository_dispatch):/m);
+});
+
+test('workflow: 비밀값·토큰·쓰기 권한을 쓰지 않는다', () => {
+  assert.doesNotMatch(wf, /secrets\./);
+  assert.doesNotMatch(wf, /GITHUB_TOKEN|github\.token|GH_TOKEN/);
+  assert.doesNotMatch(wf, /:\s*write\b/);
+  assert.match(wf, /^permissions:\n {2}contents: read\n\n/m);
+  assert.match(wf, /persist-credentials: false/);
+  // 릴리스·배포·저장소 쓰기를 하지 않는다(결과는 artifact뿐).
+  assert.doesNotMatch(wf, /gh release|git push|softprops|action-gh-release|supabase/i);
+});
+
+test('workflow: 바깥 action은 커밋 번호로 고정, 입력값은 env로만 run에 넘긴다', () => {
+  for (const m of wf.matchAll(/uses:\s*(\S+)/g)) assert.match(m[1], /^[\w.-]+\/[\w.-]+@[0-9a-f]{40}$/, m[1]);
+  for (const line of wf.split('\n').filter(l => l.includes('${{'))) {
+    assert.match(line, /^\s+([A-Z_]+|name):\s/, `run 안 직접 끼워 넣기 금지: ${line.trim()}`);
+  }
+});
+
+test('build.py: 허용 라이선스는 apache-2.0·mit뿐, 파이썬 문법 통과', () => {
+  const py = read('scripts/photo-clip/build.py');
+  assert.match(py, /ALLOWED_LICENSES = \{'apache-2.0', 'mit'\}/);
+  assert.match(py, /raise SystemExit\(f'라이선스 허용 밖/);
+  const r = spawnSync('python3', ['-I', 'scripts/photo-clip/build.py', '--check-only'],
+    {cwd: new URL('..', import.meta.url), encoding: 'utf8'});
+  if (r.error) return; // 파이썬 없는 곳
+  assert.equal(r.status, 0, r.stderr);
+});

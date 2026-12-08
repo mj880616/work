@@ -1,0 +1,54 @@
+@import url('./feedback-panel.css'); /* 공용 의견 칸(V89-RC4) */
+/* READ-추천 ③: '읽기 › 추천' 화면(#recsView). 콤팩트·톤다운(색은 theme-tokens.css 토큰만), 단추는 테두리 없는 글자·그림 단추(UI-반복단추줄이기), 누르는 범위 44px.
+   글자 크기·높이는 --ds-* 기준값만. 줄 모양은 읽을 거리 줄(news-row)과 같은 순서: 제목 / 매체·날짜 / 흐린 이유 한 줄, 오른쪽 끝 평가. */
+#appView #recsView .rc{ display:flex; flex-direction:column; gap:6px; min-width:0; font-size:var(--ds-text-row,14px); color:var(--kptu-ink); }
+#appView #recsView .rc-bar{ position:sticky; top:var(--kptu-stick-top,0px); z-index:2; display:flex; flex-wrap:nowrap; align-items:center; gap:6px; padding:4px 0; background:var(--kptu-bg); }
+#appView #recsView .rc-select{ width:auto; min-height:0; height:var(--ds-compact-height,32px); margin:0; padding:0 8px; font-size:var(--ds-compact-text,13px); color:var(--kptu-ink); background:var(--kptu-surface);
+  border:var(--ds-line-width,.5px) solid var(--ds-line); border-radius:var(--ds-radius-control,6px); box-shadow:none; }
+#appView #recsView .rc-size{ margin-left:auto; }
+#appView #recsView .rc-count{ min-width:3.5em; font-size:var(--ds-text-meta,12px); color:var(--kptu-muted); white-space:nowrap; }
+#appView #recsView .rc-fold{ min-width:0; border-top:var(--ds-line-width,.5px) solid var(--ds-line); }
+#appView #recsView .rc-fold-sum{ display:flex; align-items:center; min-height:var(--ds-compact-height,32px); padding:0 4px; font-size:var(--ds-compact-text,13px); color:var(--kptu-muted); cursor:pointer; }
+#appView #recsView .rc-kw-box{ padding:2px 4px 8px; }
+#appView #recsView .rc-list{ min-width:0; border-top:var(--ds-line-width,.5px) solid var(--ds-line); }
+#appView #recsView .rc-row{ display:flex; align-items:center; gap:4px; min-width:0; padding:6px 0 6px 4px; border-bottom:var(--ds-line-width,.5px) solid var(--ds-line); }
+#appView #recsView .rc-main{ flex:1 1 auto; min-width:0; }
+#appView #recsView .rc-title{ margin:0; font-size:var(--ds-text-row,14px); font-weight:var(--ds-weight-regular,400); line-height:1.35; }
+#appView #recsView .rc-open{ display:block; width:100%; min-height:0; margin:0; padding:0; text-align:left; color:var(--kptu-ink); background:transparent; border:0; border-radius:0; box-shadow:none;
+  font:inherit; font-weight:inherit; cursor:pointer; overflow:hidden; text-overflow:ellipsis; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; }
+#appView #recsView .rc-row.is-new .rc-open{ font-weight:var(--ds-weight-medium,500); }
+#appView #recsView .rc-row.is-read .rc-open{ color:var(--kptu-muted); }
+#appView #recsView .rc-open:focus-visible,#appView #recsView .rc-thumb:focus-visible{ outline:2px solid var(--kptu-primary-ink); outline-offset:-2px; }
+#appView #recsView .rc-meta{ display:flex; flex-wrap:wrap; align-items:center; gap:0 6px; margin:2px 0 0; font-size:var(--ds-text-meta,12px); color:var(--kptu-muted); font-variant-numeric:tabular-nums; }
+#appView #recsView .rc-src{ min-width:0; max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+#appView #recsView .rc-why{ margin:1px 0 0; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:var(--ds-text-meta,12px); color:var(--kptu-muted); opacity:.85; }
+#appView #recsView .rc-rate{ flex:none; display:flex; align-items:center; }
+#appView #recsView .rc-thumb{ display:inline-grid; place-items:center; width:var(--kptu-touch-target,44px); min-width:0; height:var(--kptu-touch-target,44px); min-height:0; margin:0; padding:0;
+  color:var(--kptu-muted); background:transparent; border:0; border-radius:var(--ds-radius-control,6px); box-shadow:none; cursor:pointer; }
+#appView #recsView .rc-thumb:hover{ background:var(--kptu-surface-subtle); }
+#appView #recsView .rc-thumb[aria-pressed="true"]{ color:var(--kptu-primary-ink); }
+#appView #recsView .rc-row.is-down{ opacity:.55; }
+#appView #recsView .rc-row.is-down .rc-thumb[aria-pressed="true"]{ color:var(--kptu-ink); }
+
+/* 관심 키워드 칸: 홈 [관심 주제] 창(journal.css .hrt-modal)·읽을 거리(now.css)와 같은 부품(now-interests.js)의 같은 모양 — 이 화면 안 범위만 붙인다. */
+#appView #recsView .now-interests{ display:flex; flex-direction:column; gap:6px; min-width:0; }
+#appView #recsView .ni-note{ margin:0; font-size:var(--ds-text-meta,12px); line-height:1.5; color:var(--kptu-muted); }
+#appView #recsView .ni-h{ margin:6px 0 2px; font-size:var(--ds-text-meta,12px); font-weight:var(--ds-weight-medium,500); color:var(--kptu-muted); }
+#appView #recsView .ni-row{ display:flex; align-items:baseline; gap:var(--kptu-space-1) var(--kptu-space-2); min-height:var(--ds-compact-height); padding:2px 0; border-bottom:var(--ds-line-width,.5px) solid var(--ds-line); }
+#appView #recsView .ni-main{ display:flex; flex:1 1 auto; flex-direction:column; min-width:0; }
+#appView #recsView .ni-title{ display:flex; align-items:baseline; gap:var(--kptu-space-1); min-width:0; }
+#appView #recsView .ni-topic{ min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:var(--ds-text-row); color:var(--kptu-ink); }
+#appView #recsView .ni-tag{ flex:none; font-size:var(--ds-text-meta); color:var(--kptu-muted); }
+/* 까닭 한 줄: 흐린 글자·말줄임, 누르면 펼침(<details>) — '긴 내용은 한 문장 + 접기'. */
+#appView #recsView .ni-reason{ min-width:0; font-size:var(--ds-text-meta); line-height:1.4; color:var(--kptu-muted); }
+#appView #recsView .ni-reason > summary{ display:block; list-style:none; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; cursor:pointer; }
+#appView #recsView .ni-reason > summary::-webkit-details-marker{ display:none; }
+#appView #recsView .ni-reason[open] > summary{ white-space:normal; overflow-wrap:anywhere; }
+#appView #recsView .nd-act{ min-height:0; height:26px; padding:0 8px; font:inherit; font-size:var(--ds-text-meta,12px); color:var(--kptu-ink); background:transparent;
+  border:var(--ds-line-width,.5px) solid var(--ds-line); border-radius:var(--ds-radius-control,6px); box-shadow:none; cursor:pointer; }
+#appView #recsView .ni-row input,#appView #recsView .ni-add input{ flex:1 1 auto; min-width:0; max-width:20em; height:var(--ds-compact-height,32px); box-sizing:border-box; font-size:var(--ds-text-row,14px); }
+#appView #recsView .ni-add{ display:flex; gap:6px; align-items:center; padding-top:4px; }
+
+/* V89-RC4 의견 칸: PC(1100px~)는 목록 오른쪽 옆 칸(.fb-aside, feedback-panel.css), 폰·폴드는 머리 줄 '의견 n' → 아래 판. */
+#appView #recsView .rc-split{ display:flex; align-items:flex-start; gap:var(--kptu-space-2,8px); min-width:0; }
+#appView #recsView .rc-col{ flex:1 1 auto; display:flex; flex-direction:column; gap:6px; min-width:0; }

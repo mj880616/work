@@ -4,11 +4,11 @@
    3단계 1부(8-9e-1)는 담당조직·자료실·회의(#teamView·#libraryView·#meetingsView)를 이 파일 끝에 더한다.
    3단계 2부(8-9e-2)는 폰(760px 이하) 배치(입력칸 하단 고정·[달력 | 할 일]·바구니 [⋯] 메뉴·담당조직 추가 링크)를 이 파일 끝에 더한다. */
 
-/* 굵기: 보통(400)과 중간(500) 두 가지만. 글 본문(.md-body) 안의 강조는 내용이므로 그대로 둔다. */
+/* 굵기: 보통(400)과 중간(500) 두 가지만. 글 본문(.md-body)과 편집기·서식 보기(.ed-doc) 안의 강조는 내용이므로 그대로 둔다(굵게 = 편집기 자체 굵기 700). */
 /* 일정의 월간·주간 칸(#calendarGrid·#calendarWeek)은 이번 단계에서 모양을 바꾸지 않으므로 굵기도 그대로 둔다. */
 /* 목록 줄(행 버튼)과 그 안의 이름은 아래 '목록 글자' 규칙이 굵기를 정한다(3/3). 노트 보드 카드 글자 굵기는 카드 칸(basket.css, BOARD-칸한종류 — 글 상자와 같음)이 정한다. */
-#appView :is(#basketView,#calendarView,#tasksView,#projectsView,#teamView,#libraryView,#meetingsView) :is(h2,h3,h4,b,strong,button,summary,[aria-pressed="true"],[aria-checked="true"]):not(.md-body *,#calendarGrid *,#calendarWeek *,.basket-row,.basket-row *,.nbx-body-btn,.nbx-meta-open,.kptu-list-name,.lu-row-title,.meeting-list-title h3,.gt-main b,.clv-title,.ds-seg-btn,.nb-card .nb-open,.hs-btn),
-#ps3DetailModal :is(h2,h3,h4,b,strong,button,summary,[aria-pressed="true"]):not(.md-body *,.ps3-child-link strong,.ps3-row-main > b,.ps3-row-title b,.ps3-rec-line,.ps3-rec-line *,.ps3-line-main b,.ps3-add-plus){ font-weight:var(--ds-weight-medium); }
+#appView :is(#basketView,#calendarView,#tasksView,#projectsView,#teamView,#libraryView,#meetingsView) :is(h2,h3,h4,b,strong,button,summary,[aria-pressed="true"],[aria-checked="true"]):not(.md-body *,.ed-doc *,.biz-hand-line strong,#calendarGrid *,#calendarWeek *,.basket-row,.basket-row *,.nbx-body-btn,.nbx-meta-open,.kptu-list-name,.lu-row-title,.meeting-list-title h3,.gt-main b,.clv-title,.ds-seg-btn,.nb-card .nb-open,.hs-btn),
+#ps3DetailModal :is(h2,h3,h4,b,strong,button,summary,[aria-pressed="true"]):not(.md-body *,.ed-doc *,.ps3-child-link strong,.ps3-row-main > b,.ps3-row-title b,.ps3-rec-line,.ps3-rec-line *,.ps3-line-main b,.ps3-add-plus){ font-weight:var(--ds-weight-medium); }
 
 :where(#basketView) label{ font-weight:var(--ds-weight-medium); }
 /* HOME-업무일지홈: 홈 본문(업무일지)은 journal.css가 굵기를 정하고, 빠른 입력 버튼만 정리함과 같은 중간 굵기. */
@@ -26,18 +26,19 @@
 /* 버튼(8-9c2): 높이 하나(--ds-control-height = 홈 빠른 입력 [추가] 높이)·모서리 8px·13px·굵기 500, 그림자·그라데이션 없음.
    종류는 넷만: ① 채운 버튼(계정 테마색, 화면당 1개) ② 종류 색(연한 바탕 + 진한 글자) ③ 흰 바탕 + 0.5px 테두리(기본) ④ 빨간 테두리(삭제).
    목록 행·첨부 클립·× 아이콘·글자 링크·글 본문 안 요소·고르기 시트의 칩은 버튼 모양이 아니므로 뺀다. 노트 [달력]의 날짜 칸(.rv-table)은 사업 관리 달력과 같은 month-cal.css 모양. */
-#appView #basketView :is(button:not(.basket-row,.basket-clip,.icon-btn,.quick-text-link,.home-quick-big,.basket-icon-button,.basket-row-copy,.basket-row-more,.kptu-act,.kptu-sb-act,.basket-file-thumb,.note-photo-open,.basket-file-link,.basket-photo-view *,.md-body *,.ed-video *,.md-share-cards *,.home-choice-sheet *,.basket-more-menu *,.inbox-find,.inbox-chip,.ft-btn,.nbx *,.nb-node-bar *,.nb-text *,.ds-seg-btn,.rv-table *,.ed-grip,.ed-toggle-btn,.nxt-q,.hs-btn,.row-swipe-acts *),[data-basket-attachments] a:where(:not(.basket-file-link))):where(:not([hidden])){
+#appView #basketView :is(button:not(.basket-row,.basket-clip,.icon-btn,.quick-text-link,.home-quick-big,.basket-icon-button,.basket-row-copy,.basket-row-more,.kptu-act,.kptu-sb-act,.basket-file-thumb,.note-photo-open,.basket-file-link,.basket-photo-view *,.md-body *,.ed-editor *,.ed-video *,.md-share-cards *,.home-choice-sheet *,.basket-more-menu *,.inbox-find,.inbox-chip,.ft-btn,.nbx *,.nb-node-bar *,.nb-text *,.ds-seg-btn,.rv-table *,.ed-grip,.ed-toggle-btn,.nxt-q,.hs-btn,.row-swipe-acts *),[data-basket-attachments] a:where(:not(.basket-file-link))):where(:not([hidden])){
   box-sizing:border-box; display:inline-flex; align-items:center; justify-content:center; gap:6px;
   height:auto; min-height:var(--ds-compact-height); max-width:100%; margin:0; padding:0 var(--ds-compact-pad-x);
   font-family:inherit; font-size:var(--ds-text-button); font-weight:var(--ds-weight-medium); line-height:1.3; text-align:center; text-decoration:none;
   color:var(--kptu-ink); background:var(--kptu-surface); border:var(--ds-line-width) solid var(--ds-line); border-radius:var(--ds-radius-control);
   box-shadow:none; background-image:none;
 }
+/* V88-UI2 ③: 편집기(.ed-editor) 안 단추는 ed-doc.css가 모양·누르는 범위(::after)를 정한다. 정리함 공용 규칙(아래 두 줄 포함)에서 뺀다 — #id 규칙이 .ed-* 규칙을 이겼고, 클래스 없는 [⋯] 단추의 ::after 최소 44px이 편집 줄 폭을 넘겨 도구가 모두 [⋯]로 접혔다. */
 /* UI-버튼전수조사(2026-10-24 사용자 결정): 기본 버튼은 작은 버튼(보이는 --ds-compact-height 32px). 누르는 범위 44px은
    .primary·.secondary·.ghost·.mini는 base-ui.css ::after, 알약 칩·연결 칸·수정 줄은 각자의 ::after가 맡는다. 그 밖의 버튼(이름표 없는 [취소]·[다시 시도] 등)은
    아래 ::after(base-ui.css와 같은 식, :where()로 우선순위 0)가 맡는다. */
-:where(#appView #basketView) :where(button:not([class]),button.quick-pill-primary,button.ai-summary-run,button.basket-manual-record-toggle):where(:not(.basket-more-menu *,.home-choice-sheet *,.md-body *)){ position:relative; }
-:where(#appView #basketView) :where(button:not([class]),button.quick-pill-primary,button.ai-summary-run,button.basket-manual-record-toggle):where(:not(.basket-more-menu *,.home-choice-sheet *,.md-body *))::after{ content:""; position:absolute; inset:min(0px,calc((100% - var(--kptu-touch-target,44px)) / 2)); min-width:var(--kptu-touch-target,44px); min-height:var(--kptu-touch-target,44px); }
+:where(#appView #basketView) :where(button:not([class]),button.quick-pill-primary,button.ai-summary-run,button.basket-manual-record-toggle):where(:not(.basket-more-menu *,.home-choice-sheet *,.md-body *,.ed-editor *)){ position:relative; }
+:where(#appView #basketView) :where(button:not([class]),button.quick-pill-primary,button.ai-summary-run,button.basket-manual-record-toggle):where(:not(.basket-more-menu *,.home-choice-sheet *,.md-body *,.ed-editor *))::after{ content:""; position:absolute; inset:min(0px,calc((100% - var(--kptu-touch-target,44px)) / 2)); min-width:var(--kptu-touch-target,44px); min-height:var(--kptu-touch-target,44px); }
 /* ① 채운 버튼: 빠른 입력 [추가], 읽기 [연결하기], 수정 [수정 저장], 패널 안 확정 버튼. 위 기본 규칙과 같은 우선순위로 맞춰 뒤에서 덮는다.
    UI-버튼전수조사: 채운 버튼(주 동작)은 입력칸 높이 --kptu-control-height(36px). 줄 안 작은 버튼으로 정한 곳(연결 칸·수정 줄)은 그 규칙이 이긴다. */
 #appView #basketView :is(.home-quick button.home-quick-save,button.primary,button.quick-pill-primary,button[data-basket-save]){ color:var(--kptu-on-primary); background:var(--kptu-primary); border-color:var(--kptu-primary); }
@@ -104,6 +105,25 @@
 
 /* 목록: 큰 카드 대신 테두리 상자 안의 줄 단위 행(행 사이 얇은 선, 행 안쪽 8~10px). */
 #appView #basketView [data-basket-rows]:not(:empty){ overflow:hidden; background:var(--kptu-surface); margin:8px 0; }
+/* V90-HM3 잊지 말기 두 묶음(시안 C, 구간 'UI-요청상자통일' 끝의 V90-HM3 규칙과 한 짝): 바깥 목록 상자는 두 묶음을 감싸지 않고(상자 모양 없음, 머리 줄 누르는 범위가 잘리지 않게 overflow 보임),
+   머리 줄 보이는 높이는 --ds-compact-height(정리함 공용 '#basketView details > summary{min-height:44px}'를 이 묶음에만 같은 아이디 수준으로 덮음 — 누르는 범위 44px는 ::after로 유지). */
+#appView #basketView [data-basket-rows]:not(:empty):has(> .nbx-group[data-nbx-kind]){ overflow:visible; border-width:0; border-radius:0; background:transparent; }
+#basketView .nbx-group[data-nbx-kind] > details > summary{ min-height:var(--ds-compact-height,32px); }
+/* 네 덩어리 순서(가족 기능이 있어 두 묶음이 그려질 때): 업무 기억할 것 → 업무 제안 → 가족 기억할 것 → 가족 제안. 그리는 쪽은 그대로 둘(기억할 것 상자 = family-remind.js, 제안 묶음 = forget-list.js)이고,
+   순서는 여기 CSS 한 곳이 정한다(화면 id가 필요해 위 '목록' 규칙 곁에 둔다 — 아래 요청 상자 구간에는 화면 id 선언을 두지 않는다): 잊지 말기 틀([data-basket-list])을 세로 한 줄로 쌓고, 목록 틀·목록(<ul>)은 상자 모양 없이 내용만 내어(display:contents) 두 묶음이 기억할 것 상자와 같은 줄에 선다.
+   묶음이 없는 한 목록(가족 기능 없음)은 이 규칙에 걸리지 않아 지금처럼 위에서 아래(업무 기억할 것 → 가족 기억할 것 → 목록)로 그린다. 간격은 --ds-chip-row-gap 두 칸. */
+/* V91-HM6 FORGET-노트새어나옴(사용자 요청 3816): 이 틀을 펴는 규칙은 보일 때(:not([hidden]))만 건다. 아이디 둘 수준의 display:flex가 basket.css의
+   '#basketView [hidden]{display:none}'을 이겨, 노트 쪽(목록 틀 hidden)에 네 덩어리가 남았다(묶음이 그려진 뒤 노트로 옮길 때만). 숨김은 hidden 하나가 정한다. */
+#appView #basketView [data-basket-list]:not([hidden]):has(.nbx-group[data-nbx-kind]){ display:flex; flex-direction:column; gap:calc(var(--ds-chip-row-gap,4px) * 2); }
+#appView #basketView [data-basket-list]:has(.nbx-group[data-nbx-kind]) > [data-basket-retry]{ align-self:flex-start; }
+#appView #basketView [data-basket-list]:has(.nbx-group[data-nbx-kind]) > .fam-remind{ margin:0; }
+#appView #basketView [data-basket-list]:has(.nbx-group[data-nbx-kind]) > [data-work-remind]{ order:1; }
+#appView #basketView [data-basket-list]:has(.nbx-group[data-nbx-kind]) > [data-fam-remind]{ order:3; }
+#appView #basketView [data-basket-list]:has(.nbx-group[data-nbx-kind]) > [data-forget-section],
+#appView #basketView [data-basket-list]:has(.nbx-group[data-nbx-kind]) > [data-forget-section] > [data-basket-rows]{ display:contents; }
+#appView #basketView [data-basket-list]:has(.nbx-group[data-nbx-kind]) [data-nbx-kind="work"]{ order:2; }
+#appView #basketView [data-basket-list]:has(.nbx-group[data-nbx-kind]) [data-nbx-kind="family"]{ order:4; }
+#appView #basketView [data-basket-list]:has(.nbx-group[data-nbx-kind]) [data-forget-status]{ order:5; }
 #appView #basketView .basket-row{ font-weight:var(--ds-weight-regular); gap:2px; margin:0; padding:var(--ds-row-pad-y) var(--ds-row-pad-x); min-height:var(--kptu-touch-target,44px); border:0; border-radius:0; background:transparent; font-size:var(--ds-text-meta); color:var(--kptu-muted); }
 #appView #basketView :is(.basket-row + .basket-row,.basket-row-item + .basket-row-item){ border-top:var(--ds-line-width) solid var(--ds-line); }
 #appView #basketView .basket-row:focus-visible{ outline-offset:-2px; }
@@ -450,6 +470,9 @@
 
 /* 공용 창: 닫기 ×는 테두리 없는 아이콘(크기·누르는 범위는 그대로). */
 .modal .modal-head .icon-btn{ border-color:transparent; background:transparent; color:var(--kptu-muted); }
+/* V91-TC1 머리 줄 고정(.modal-head-pin): 안이 스크롤되는 창의 제목·닫기 줄은 위에 붙어 있고, 바탕은 창과 같은 색으로 채워 내용이 머리 밑으로 들어가도 겹쳐 보이지 않는다.
+   머리 줄이 창의 위·옆 여백을 맡는다(창 padding 0, 몸통은 옆 여백만). 여백 크기는 창이 --pin-pad-x·--pin-pad-y로 정한다. */
+.modal .modal-card>.modal-head.modal-head-pin{ position:sticky; top:0; z-index:2; margin:0; background:inherit; padding:var(--pin-pad-y,var(--kptu-space-4)) var(--pin-pad-x,var(--kptu-space-4)) var(--kptu-space-2,8px); }
 
 /* 고르기 시트: 제목 18px, 줄 44px·13px·400, 줄 사이 0.5px, 모서리 12px. 칩 모양은 그대로(굵기만 두 가지 안에서). */
 .home-choice-sheet{ border-radius:var(--ds-radius-box) var(--ds-radius-box) 0 0; }
@@ -462,6 +485,12 @@
 .theme-panel .theme-choices button:first-child{ border-top:0; }
 .theme-panel .theme-choices button[aria-pressed="true"]{ color:var(--ds-kind-other-ink); background:var(--ds-kind-other-soft); }
 .theme-panel .theme-selected{ font-size:var(--ds-text-meta); }
+/* V91-TC1: PC(마우스, 761px~)는 화면 색 줄을 촘촘하게(공용 작은 높이) — 색 9줄 + 버튼·탭 색 + 미리 보기가 스크롤 없이 한 번에 보인다.
+   목록 바깥 상자·줄 사이 선은 없앤다(창 테두리 안에 상자가 또 겹치지 않게). 폰·터치는 위 44px 줄 그대로. */
+@media (min-width:761px) and (pointer:fine){
+  .theme-panel .theme-choices{ border:0; border-radius:0; }
+  .theme-panel .theme-choices button{ min-height:var(--ds-compact-height); padding-block:0; border-top:0; border-radius:var(--kptu-radius-sm); }
+}
 
 /* 계정 메뉴(PC 사이드바 [계정 ▾]): 메뉴 줄 44px·13px·400, 로그아웃은 빨강. */
 .account-panel{ border-radius:var(--ds-radius-box); box-shadow:var(--kptu-shadow-float); }
@@ -599,7 +628,6 @@
   /* 설정 링크의 작은 그림(14px, 글자색). [화면 색]의 ▾ 자리(::before)도 이 그림이 쓴다. */
   #appView #mobileMenu .mobile-menu-panel #mobileAccountGroup .mobile-menu-settings .account-action::before{ content:""; float:none; order:0; flex:none; width:14px; height:14px; margin:0; color:inherit; background:currentColor; -webkit-mask:var(--mm-ico) center / 14px 14px no-repeat; mask:var(--mm-ico) center / 14px 14px no-repeat; }
   #appView #mobileMenu .mobile-menu-panel #mobileAccountGroup .mobile-menu-settings [data-profile-open]{ --mm-ico:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4.5 20.5a7.5 7.5 0 0 1 15 0' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); }
-  #appView #mobileMenu .mobile-menu-panel #mobileAccountGroup .mobile-menu-settings [data-help-menu]{ --mm-ico:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6v.6M12 17h.01' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); }
   /* NAV-파일·읽기합침 D: 내 프로필 줄로 옮긴 [통화]·[텔레그램 소식]의 그림은 옛 메뉴 칸 그림 그대로(menu-model.mjs ACCOUNT_VIEWS). */
   #appView #mobileMenu .mobile-menu-panel #mobileAccountGroup .mobile-menu-settings [data-account-view="calls"]{ --mm-ico:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M5 4h4l2 5-3 2a11 11 0 0 0 5 5l2-3 5 2v4a2 2 0 0 1-2 2A17 17 0 0 1 3 6a2 2 0 0 1 2-2z' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); }
   #appView #mobileMenu .mobile-menu-panel #mobileAccountGroup .mobile-menu-settings [data-account-view="telegram"]{ --mm-ico:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M21 4 3 11l6 2 2 6 3-4 5 4z' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); }
@@ -859,8 +887,10 @@
   html:has(:where(#appView :is(#calendarView,#tasksView,#diaryView):not(.hidden) > .schedule-switch:not([hidden]))){ --kptu-switch-dock:var(--kptu-touch-target,44px); }
   /* FOLDER-나무새기준 ⑧(01:25 탭 자리 규칙): 폰 노트 [폴더|목록|포스트잇|태그|댓글]도 같은 전환 줄(아래 가운데), 노트 입력칸은 그 위. */
   html:has(:where(#appView #basketView:not(.hidden) > [data-note-host]:not([hidden]) > [data-note-list]:not([hidden]) .nv-switch)){ --kptu-switch-dock:var(--kptu-touch-target,44px); }
-  /* UI-보기줄자리(S56-9, 11/10): 폰 담당조직 [목록|전체 표](org-overview.js #soTeamTabs)도 같은 전환 줄(아래 가운데). 목록 맨 아래 줄은 위 #teamView 끝 여백(전환 줄 몫)으로 가리지 않는다. */
-  html:has(:where(#appView #teamView:not(.hidden) > #soTeamSection > #soTeamTabs:not([hidden]))){ --kptu-switch-dock:var(--kptu-touch-target,44px); }
+  /* V90-TB1(2026-12-08 사용자 결정, docs/design/approved/org-biz-tabs-bottom.html): 폰·폴드(~760px) [조직·사업] 세 칸(조직 관리·사업 관리·주간 보고)의 큰 탭 줄
+     [조직|사업|주간 보고](org-biz-tabs.js, .orgbiz-tabs)이 같은 전환 줄(아래 가운데)이다 — 맨 위 따로 있던 탭 줄은 없다. 담당조직 [목록|전체 표](#soTeamTabs)는 이 줄을 떠나
+     앱 머리 줄 제목 오른쪽(아래 .screen-seg-slot, org-overview.js)으로 올라갔다. 끝 여백은 아래 #teamView·#meetingsView·#homeView 규칙이 --kptu-switch-dock 몫을 이미 비운다. */
+  html:has(:where(#appView :is(#teamView,#meetingsView,#homeView):not(.hidden) > [data-orgbiz-tabs].orgbiz-tabs:not([hidden]))){ --kptu-switch-dock:var(--kptu-touch-target,44px); }
   /* S68-48 READ-보기탭아래(명진 11/23 12:42): 폰 저장한 글 [안 읽음 n|전체|밑줄](reading.js .rd-switch)도 같은 전환 줄(아래 가운데). 글을 연 폰 화면(목록 숨김)에는 없다. */
   html:has(:where(#appView #readingView:not(.hidden) [data-rd-list]:not([hidden]) .rd-switch)){ --kptu-switch-dock:var(--kptu-touch-target,44px); }
   /* LIB-위쪽한줄: 자료실은 아래 알약이 없어 --kptu-switch-dock을 쓰지 않는다. S70-54: 앱 머리 '자료실'에 찾기 돋보기·[+]·⋯(맨 위 칸 하나로), 화면 첫 줄은 고르기 둘. */
@@ -875,14 +905,14 @@
 
   /* 자리만(UI-보기탭한모양 S52-17): 모양은 공용 ⑤ 보기 바꾸기(.ds-seg) 그대로. 이 줄은 아래 탭 바로 위 화면 기준 fixed 한 줄(44px)이고,
      묶음 밖 줄 바탕은 아래 탭과 같은 색으로 화면 폭을 채운다(뒤 목록이 비치지 않게). 칸이 적어 옆으로 밀 일이 없으므로 줄 바탕 판이 잘리지 않게 넘침은 보이게 둔다. */
-  #appView :is(.schedule-switch,.nv-switch,.so-team-tabs,.rd-switch):not([hidden]){
+  #appView :is(.schedule-switch,.nv-switch,.orgbiz-tabs,.rd-switch):not([hidden]){
     position:fixed; z-index:28; left:0; right:0; bottom:calc(var(--kptu-mobile-tab-height,0px) + env(safe-area-inset-bottom));
     display:flex; max-width:calc(100% - 24px); margin:0 auto; overflow:visible;
     background:var(--kptu-surface);
     box-shadow:0 0 0 100vmax var(--kptu-surface); clip-path:inset(0 -100vmax);
   }
   /* 칠한 줄 바탕은 누름을 받지 않으므로, 같은 자리에 보이지 않는 판을 깔아 알약 옆을 눌러도 뒤 화면이 눌리지 않게 한다. */
-  #appView :is(.schedule-switch,.nv-switch,.so-team-tabs,.rd-switch):not([hidden])::before{
+  #appView :is(.schedule-switch,.nv-switch,.orgbiz-tabs,.rd-switch):not([hidden])::before{
     content:""; position:absolute; z-index:-1; left:-100vmax; right:-100vmax; top:0; bottom:0;
   }
   /* UI-폴드보기탭가운데(S68-44, 명진 11/23 11:43): 펼친 폴드(600~760px, 폰 틀 — 공용 판정 screen-width.mjs)도 접은 폰과 같이 이 줄 하나로 아래 가운데.
@@ -1569,6 +1599,14 @@ button.report-filter-chip.is-on{ border-color:var(--ds-select-line,var(--kptu-bo
 :root .ui-swatch:focus-visible{ outline:2px solid var(--kptu-link); outline-offset:-2px; }
 :root .ui-swatch[disabled]{ opacity:.5; cursor:default; }
 @media (max-width:700px),(pointer:coarse){ :root .ui-swatch{ --ui-swatch-hit:var(--kptu-touch-target,44px); } }
+/* V89-HL2 촘촘한 색 칸(.ui-swatches-tight): 한 줄 도구 줄에 색 여럿을 늘어놓는 곳(고른 글 줄 형광펜 여덟 색)만. 폰에서도 칸 가로 30px(V90-HL3).
+   여덟 색 + [메모] + ⋯이 폰 412 화면 한 줄(380px 안)에 들어가야 해서다(사용자 결정 2026-12-08, 시안 docs/design/approved/read-highlight-memo-bookmark.html 1-가). */
+:root .ui-swatches-tight{ flex-wrap:nowrap; }
+/* V90-HL3(시안 1-가): 고른 글 줄 높이 34px(--ds-select-bar-height)에 맞춰 칸을 줄이고(가로 30px), 세로 누르는 범위는 ::after로 위아래로 늘려 --kptu-touch-target(44px)을 지킨다. */
+:root .ui-swatches-tight .ui-swatch{ --ui-swatch-hit:var(--ds-swatch-dot-hit); height:calc(var(--ds-select-bar-height) - 2 * var(--ds-line-width,1px)); min-height:0; }
+:root .ui-swatches-tight .ui-swatch::after{ content:""; position:absolute; inset:calc((100% - var(--kptu-touch-target,44px)) / 2) 0; }
+/* V90-HL3 동그라미 칸(shape 'round' — color-swatch.mjs): 보이는 칸만 동그라미(--ds-swatch-dot 20px). 누르는 칸·고름 표시는 그대로. 쓰는 곳: 고른 글 줄 형광펜 색. */
+:root .ui-swatch-round .ui-swatch-fill{ width:var(--ds-swatch-dot); height:var(--ds-swatch-dot); border-radius:50%; }
 /* UI-고른것접기(PROFILE-담당사업장접기, pick-fold.mjs): 긴 체크 목록 = 고른 것 + 접힌 '그 외 n'(맨 위 찾기 칸). 새 색·카드 없음, 토큰만. */
 :root .pick-fold>summary,:root .pick-others>summary{ display:flex; align-items:center; gap:6px; min-height:var(--ds-compact-height); cursor:pointer; list-style:none; }
 :root .pick-fold>summary::-webkit-details-marker,:root .pick-others>summary::-webkit-details-marker{ display:none; }
@@ -1658,12 +1696,12 @@ button.report-filter-chip.is-on{ border-color:var(--ds-select-line,var(--kptu-bo
    폰에서 자판이 열리면(accessibility-dialog.js 공용 감지 하나: body.kptu-mobile-keyboard, 쓰는 칸에 data-keyboard-field)
    화면 아래에 붙은 줄은 모두 숨는다. 그 줄 안의 칸에 쓰는 중일 때만 그 줄이 남는다(홈 빠른 입력에 쓰면 빠른 입력은 자판 위에).
    자판을 내리면 돌아온다. 아래에 붙는 줄을 새로 만들면 이 목록에 더한다(tests/ui-keyboard-cover.test.mjs가 CSS 전체를 보고 막는다).
-   목록: 아래 탭, 일정·일기 [+](전환 줄 안), 빠른 입력(홈·정리함·할 일), 전환 줄([달력·할 일·업무일지·일기]·노트 보기·조직 보고 [목록|전체 표]·저장한 글 [안 읽음|전체|밑줄]), 긴 글 저장 줄, 사진 도구줄·빠른 넘김 막대, 되돌리기 알림, [파일] 전송 줄, 원문 고른 글 줄(S53-5 .hl-bar), 홈 잊지 말기 줄(HOME-잊지말기줄하단). 주간 보고 아래 파일 칸은 고정을 풀어(WEEKLY-파일칸고정풀기) 목록에서 뺐다. */
+   목록: 아래 탭, 일정·일기 [+](전환 줄 안), 빠른 입력(홈·정리함·할 일), 전환 줄([달력·할 일·업무일지·일기]·노트 보기·[조직·사업] 큰 탭 [조직|사업|주간 보고](V90-TB1)·저장한 글 [안 읽음|전체|밑줄]), 긴 글 저장 줄, 사진 도구줄·빠른 넘김 막대, 되돌리기 알림, [파일] 전송 줄, 원문 고른 글 줄(S53-5 .hl-bar), 홈 잊지 말기 줄(HOME-잊지말기줄하단). 주간 보고 아래 파일 칸은 고정을 풀어(WEEKLY-파일칸고정풀기) 목록에서 뺐다. */
 body.kptu-mobile-keyboard :is(
   .mobile-tabs,
   #appView :is(#calendarView .calendar-toolbar #newEventBtn,#diaryView #newDiaryBtn),
   #appView :is(#basketView,#tasksView) .home-quick[data-home-quick],
-  #appView :is(.schedule-switch,.nv-switch,.so-team-tabs,.rd-switch),
+  #appView :is(.schedule-switch,.nv-switch,.orgbiz-tabs,.rd-switch),
   .save-row-sticky,
   #appView #photosView .photos-act,
   #appView #photosView .photos-rail,
@@ -1933,7 +1971,7 @@ body:has(.modal:not(.hidden):not([role="region"]), #appView .view-panel:not(.hid
    켜진 큰 탭 안 = 지금 보기 이름(작은 글자, 굵지 않게) + 가는 꺾쇠 — ORGBIZ-보기단추짧게(2026-12-01 사용자 결정 시안 '나'): 화면 이름은 왼쪽 메뉴가 보여 주므로
    단추 글자는 보기 이름만('목록 ⌄'), 그 글자가 단추의 이름이라 흐리게 하지 않는다. 꺾쇠(▾ 거르기 상자와 같은 --ds-pick-chev). 보기 이름 자리는
    보기 이름들을 한 칸에 겹쳐 가장 긴 폭으로 미리 잡는다(보기를 바꿔도 탭 폭 그대로). 큰 탭 줄 모양·자리(NAV-조직사업합침)는 아래 UI-버튼6가지 묶음 안 .orgbiz-tabs 규칙. 그리는 곳은 org-biz-tabs.js 하나, 보기 상태 주인은 각 화면.
-   큰 탭 아래 보기 줄(조직 관리 [목록|전체 표] #soTeamTabs)·보기 상자(사업 관리 [목록 ▾] #reportViewSelect)는 PC에서 없다(폰·폴드는 그대로 —
+   보기 줄(조직 관리 [목록|전체 표] #soTeamTabs — 폰·폴드는 앱 머리 줄 제목 오른쪽, V90-TB1)·보기 상자(사업 관리 [목록 ▾] #reportViewSelect)는 PC에서 없다(폰·폴드는 그대로 —
    같은 상태를 폭마다 다른 한 부품이 맡는다). 조직 관리 ⋯·사업 관리 첫 줄(#reportTop)은 큰 탭 줄과 같은 한 줄에 놓는다(넘치면 아래로 접힘). */
 #appView .orgbiz-tabs > .ds-seg-btn[data-orgbiz-menu]{ display:inline-flex; align-items:center; gap:var(--kptu-space-1); }
 #appView .orgbiz-view{ display:inline-grid; }
@@ -1959,6 +1997,11 @@ body:has(.modal:not(.hidden):not([role="region"]), #appView .view-panel:not(.hid
   #appView :is(#teamView,#meetingsView):not(.hidden) > *{ flex:1 0 100%; min-width:0; }
   #appView :is(#teamView,#meetingsView):not(.hidden) > :is([data-orgbiz-tabs],.screen-line-slot){ flex:none; }
   #appView #teamView:not(.hidden) > .screen-line-slot{ margin-top:0; margin-right:0; margin-left:auto; }
+  /* V90-TB2(2026-12-08 사용자 결정 '[목록|전체 표]도 폴드 펼침·PC에서 화면 전용 단추는 맨 윗줄 오른쪽 규칙대로 같은 자리로', UI-화면메뉴안으로): 조직 탭의 보기 단추 [목록 ▾]는
+     그 화면 첫 줄 오른쪽 끝, ⋯ 바로 앞(사업 관리 첫 줄이 본보기). 오른쪽 맞춤은 이 단추의 자동 여백이 맡고 ⋯(.screen-line-slot)는 단추 바로 뒤에 붙는다.
+     사업 관리의 [목록 ▾]는 그대로(조직 탭만). 큰 탭 줄 자체가 안 그려지면(.orgbiz-tabs 없음) ⋯가 예전처럼 오른쪽 끝을 맡는다. */
+  #appView #teamView:not(.hidden) > [data-orgbiz-tabs].orgbiz-tabs{ margin-left:auto; }
+  #appView #teamView:not(.hidden) > [data-orgbiz-tabs].orgbiz-tabs + .screen-line-slot{ margin-left:0; }
   #appView #meetingsView:not(.hidden) > .report-top{ flex:1 0 auto; width:auto; }
 }
 
@@ -2032,6 +2075,30 @@ body:has(.modal:not(.hidden):not([role="region"]), #appView .view-panel:not(.hid
 .nbx-group > details > summary::before{ content:"›" / ""; display:inline-block; width:1em; color:var(--kptu-muted); transition:transform .15s; }
 .nbx-group > details[open] > summary::before{ transform:rotate(90deg); }
 .nbx-group-rows{ margin:0; padding:0; list-style:none; }
+/* V89-HM2 FORGET-두묶음(시안 C, docs/design/approved/home-forget-two-groups.html) · V90-HM5 FORGET-색으로묶기(시안 docs/design/approved/home-forget-color-groups.html):
+   잊지 말기 '업무 · 잊지 말기 제안 n'·'가족 · 잊지 말기 제안 n' 머리 줄. 색은 톤다운 연한 바탕 + 같은 계열 글자색(토큰 --kptu-group-*, 밝은·어두운 값은 base-ui.css·theme-tokens.css)이고,
+   앞 표시(■·●) 없이 '업무'·'가족' 글자와 숫자로도 가른다. 위 '기억할 것' 상자·아래 출처 표시도 같은 쪽끼리 같은 색 쌍. 단추는 테두리 없음, 크기는 --ds-* 기준값만. */
+.nbx-group[data-nbx-kind] > details > summary{ position:relative; padding:0 var(--ds-row-pad-x,10px); border:0; border-radius:var(--ds-radius-control); font-size:var(--ds-text-row,13px); font-weight:var(--ds-weight-medium,500); gap:var(--ds-chip-row-gap,4px); }
+.nbx-group[data-nbx-kind] > details > summary::before{ order:2; margin-left:auto; width:auto; }
+.nbx-group[data-nbx-kind="work"] > details > summary{ background:var(--kptu-group-work-bg); color:var(--kptu-group-work-ink); }
+.nbx-group[data-nbx-kind="family"] > details > summary{ background:var(--kptu-group-family-bg); color:var(--kptu-group-family-ink); }
+.nbx-group[data-nbx-kind="work"] .nbx-src{ background:var(--kptu-group-work-bg); color:var(--kptu-group-work-ink); }
+.nbx-group[data-nbx-kind="family"] .nbx-src{ background:var(--kptu-group-family-bg); color:var(--kptu-group-family-ink); }
+/* 기억할 것 상자(family-remind.js, 공용 상자 tone forget): 업무·가족 색 쌍(머리 줄 글자색은 --nbx-ink가 상자 머리에 이미 쓰인다). 목록 규칙 앞뒤 순서는 아래 '네 덩어리'. */
+.nbx.fam-remind[data-work-remind]{ --nbx-ink:var(--kptu-group-work-ink); --nbx-bg:var(--kptu-group-work-bg); }
+.nbx.fam-remind[data-fam-remind]{ --nbx-ink:var(--kptu-group-family-ink); --nbx-bg:var(--kptu-group-family-bg); }
+.nbx-group[data-nbx-kind] > details > summary:focus-visible{ outline:var(--ds-line-width,1px) solid currentColor; outline-offset:calc(var(--ds-line-width,1px) * -2); }
+.nbx-gcount{ font-weight:var(--ds-weight-regular,400); }
+/* V90-HM3 시안 C 맞춤(검증 판정 남은 문제 ①②, 이 목록 두 묶음에만 — 다른 화면의 .nbx-group 모양은 그대로):
+   ① 머리 줄 보이는 높이는 시안대로 --ds-compact-height(32px)이고, 누르는 범위는 공용 규칙처럼 ::after로 위아래를 늘려 --kptu-touch-target(44px) 유지.
+   ② 묶음마다 따로 둥근 박스: 공용 목록 상자(위 '목록' 규칙)를 두 묶음을 감싸는 바깥 박스로 쓰지 않고(선·바탕·모서리 없음, 누르는 범위가 잘리지 않게 overflow 보임),
+   머리 줄은 박스 밖 위, 줄들은 묶음 박스(같은 선·모서리·바탕) 안. 머리 줄 없는 한 목록(가족 기능 없음)은 이 규칙에 걸리지 않아 지금처럼 바깥 박스 하나.
+   (이 구간에는 화면 id 선언을 두지 않는다 — tests/notice-box.test.mjs. 아이디 수준이 필요한 두 규칙[머리 줄 보이는 높이·바깥 상자 풀기]은 위쪽 '목록' 규칙 바로 아래에 있다.) */
+.nbx-group[data-nbx-kind] > details > summary::after{ content:""; position:absolute; left:0; right:0; top:calc(50% - var(--kptu-touch-target,44px) / 2); height:var(--kptu-touch-target,44px); }
+.nbx[data-nbx-tone="list"] > .nbx-list > .nbx-group[data-nbx-kind]{ padding-left:0; padding-right:0; }
+.nbx-group[data-nbx-kind] > details > .nbx-group-rows{ margin-top:var(--ds-chip-row-gap,4px); padding:calc(var(--ds-chip-row-gap,4px) / 2) var(--ds-row-pad-x,12px) var(--ds-chip-row-gap,4px); border:var(--ds-line-width,1px) solid var(--ds-line); border-radius:var(--ds-radius-box); background:var(--kptu-surface); overflow:hidden; }
+.nbx-group[data-nbx-kind] > details > .nbx-group-rows:empty{ display:none; }
+.nbx-group[data-nbx-kind] > details > .nbx-group-rows > .nbx-item:first-child{ border-top:0; }
 
 /* ===== UI-색점·색점칩(S52-18 CAL-캘린더색칩, 2026-11-07 명진 14:33 '캘린더 종류 옆에 색상 표시 버튼 크기', 시안 docs/design/mockups/calendar-color-chip.html 14:35 'A') =====
    이름 옆 색 표시는 사이트 어디서나 같은 점 하나: .ui-color-dot = 지름 --ds-color-dot(12px) 동그라미 + 옅은 테두리 한 겹(연한 색도 바탕에서 보이게).
@@ -2052,16 +2119,38 @@ button.ds-chip[data-dot-toggle][aria-pressed="false"] > .ui-color-dot{ backgroun
 .ds-doc-top{ display:flex; align-items:center; gap:var(--ds-chip-row-gap,4px); min-width:0; height:var(--ds-compact-height); margin:0; }
 .ds-doc-meta{ flex:1 1 auto; min-width:0; margin:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:var(--kptu-muted); font-size:var(--ds-text-meta); }
 .ds-doc-icons{ display:flex; align-items:center; gap:var(--ds-chip-row-gap,4px); flex:none; margin-left:auto; }
-.ds-doc-icons > .ds-doc-icon{ position:relative; box-sizing:border-box; display:inline-grid; place-items:center; flex:none; width:auto; min-width:var(--ds-compact-height); height:var(--ds-compact-height); min-height:0;
+.ds-doc-icons .ds-doc-icon{ position:relative; box-sizing:border-box; display:inline-grid; place-items:center; flex:none; width:auto; min-width:var(--ds-compact-height); height:var(--ds-compact-height); min-height:0;
   margin:0; padding:0 var(--ds-seg-inset,4px); border:0; border-radius:var(--ds-radius-control); background:transparent; box-shadow:none;
   color:var(--kptu-muted); font:inherit; font-size:var(--ds-text-row); line-height:1; text-decoration:none; cursor:pointer; }
-.ds-doc-icons > .ds-doc-icon:is(:hover,:focus-visible){ background:var(--kptu-surface-subtle); color:var(--kptu-ink); }
-.ds-doc-icons > .ds-doc-icon::after{ content:""; position:absolute; inset:min(0px,calc((100% - var(--kptu-touch-target,44px)) / 2)); min-width:var(--kptu-touch-target,44px); min-height:var(--kptu-touch-target,44px); }
+.ds-doc-icons .ds-doc-icon:is(:hover,:focus-visible,:active,[aria-expanded="true"]){ background:var(--kptu-surface-subtle); color:var(--kptu-ink); }
+/* V88-RD1 원문 막대 A안(명진 12/7 "A안처럼 테두리 없는 디자인"): 막대 아이콘 단추는 [복사][번역][−][+][⋯] 모두 이 한 규격(보이는 32px 정사각·선 없음·누를 때만 연한 바탕, 그림 = icons.js).
+   고른 상태(번역해서 보는 중)는 고른 칸 바탕(--ds-pick-bg), 꺼짐(끝 단계 −+)은 흐리게. [−][+] 한 쌍(.ds-doc-icon-grp)은 틀 없이 단추 둘이 나란히. */
+.ds-doc-icons .ds-doc-icon[aria-pressed="true"]{ background:var(--ds-pick-bg); color:var(--ds-pick-ink); }
+.ds-doc-icons .ds-doc-icon:disabled{ opacity:.4; cursor:default; }
+.ds-doc-icons .ds-doc-icon[hidden]{ display:none; } /* READ-본문폭: 폰(600px 미만)은 [↔] 없음 — 위 inline-grid가 hidden을 이기지 못하게 */
+.ds-doc-icon > svg{ display:block; pointer-events:none; }
+.ds-doc-icon-grp{ display:inline-flex; align-items:center; gap:var(--ds-chip-row-gap,4px); flex:none; }
+.ds-doc-icons .ds-doc-icon::after{ content:""; position:absolute; inset:min(0px,calc((100% - var(--kptu-touch-target,44px)) / 2)); min-width:var(--kptu-touch-target,44px); min-height:var(--kptu-touch-target,44px); }
 /* UI-두칸높이(2026-11-26): 맨 끝 아이콘의 누르는 범위는 머리 줄 오른쪽 끝을 넘지 않게 안쪽으로(넓이 그대로) — 넘으면 글 칸(스크롤 틀)에 가로 막대가 생겼다. */
 .ds-doc-icons > .ds-doc-icon:last-child::after{ left:auto; right:0; }
 .ds-doc-title{ margin:0; font-size:var(--ds-text-title); line-height:1.4; font-weight:var(--ds-weight-medium); color:var(--kptu-ink); overflow-wrap:anywhere; white-space:normal; outline:none; }
 .ds-doc-fail{ margin:0; color:var(--kptu-muted); font-size:var(--ds-text-meta); }
 
+
+/* V91-RD1 읽기-머리다시보기(명진 2026-12-08, 시안 docs/design/approved/read-head-reveal.html): 글 읽기 화면(읽을 거리·추천·저장한 글) 공용.
+   글 머리 묶음 [data-rh-head](매체·날짜 줄 + 제목)과 원문 막대 [data-rh-bar](있을 때만)는 sticky — 제자리에서는 지금과 똑같고,
+   내려 읽다가 위로 조금 밀면 맨 위에 붙은 채 다시 보인다. 자리를 그대로 차지하므로(겹쳐 붙음) 보이고 숨을 때 글이 움직이지 않는다.
+   붙는 자리 --rh-top: 화면 전체 스크롤은 PC 맨 위 줄 아래(--kptu-stick-top, 폰 0), 따라오는 오른쪽 칸(.kptu-follow-pane, 칸 안 스크롤)은 칸 맨 위.
+   보임/숨김은 read-head-reveal.js 한 곳이 칸에 data-rh-off를 켜고 끈다(붙은 때만). 키보드로 머리 안 단추에 초점이 있거나 메뉴가 열려 있으면 숨기지 않는다(글을 연 뒤 제목에 가는 코드 초점은 해당 없음). */
+.kptu-follow-pane{ --rh-top:0px; }
+[data-rh-head]{ position:sticky; top:var(--rh-top,var(--kptu-stick-top,0px)); z-index:3; display:flow-root; background:var(--kptu-bg); transition:opacity .15s ease, visibility 0s linear 0s; }
+[data-rh-bar]{ position:sticky; top:calc(var(--rh-top,var(--kptu-stick-top,0px)) + var(--rh-head-h,0px)); z-index:3; transition:opacity .15s ease, visibility 0s linear 0s; }
+[data-rh-stuck] > [data-rh-head]{ box-shadow:0 var(--ds-line-width,.5px) 0 var(--ds-line,var(--kptu-border)); }
+[data-rh-off] > [data-rh-head]:not(:has(:is(a,button,input,select,textarea):focus-visible)):not(:has([aria-expanded="true"])),
+[data-rh-off] [data-rh-bar]:not(:has(:is(a,button,input,select,textarea):focus-visible)):not(:has([aria-expanded="true"])){ opacity:0; visibility:hidden; pointer-events:none; transition:opacity .15s ease, visibility 0s linear .15s; }
+@media (prefers-reduced-motion:reduce){
+  [data-rh-head],[data-rh-bar],[data-rh-off] > [data-rh-head],[data-rh-off] [data-rh-bar]{ transition:none; }
+}
 
 /* ===== UI-버튼6가지(2026-11-06 명진 요청 23:23 '버튼 모양 크기 색깔 테두리 등 전수조사 통일감', 시안 docs/design/mockups/button-six-kinds.html 승인 'ㅇ') =====
    사이트 버튼은 이 6가지뿐이고 모양(높이·모서리·바탕·테두리·글자)은 여기 한 곳이 정한다. 화면 CSS는 자리(간격·순서)만 정한다.
@@ -2098,8 +2187,6 @@ button.ds-chip:is([aria-pressed="true"],[aria-checked="true"]){ color:var(--ds-s
 .ds-seg > button.ds-seg-btn:first-child,.ds-seg > .ds-seg-group:first-child > button.ds-seg-btn:first-child{ border-top-left-radius:var(--ds-pick-radius); border-bottom-left-radius:var(--ds-pick-radius); }
 .ds-seg > button.ds-seg-btn:last-child,.ds-seg > .ds-seg-group:last-child > button.ds-seg-btn:last-child{ border-top-right-radius:var(--ds-pick-radius); border-bottom-right-radius:var(--ds-pick-radius); }
 .ds-seg button.ds-seg-btn[hidden]{ display:none; }
-/* 글자 크기 [−][+](S68-33 READ-글자크기, text-size.js): 기호 한 글자 칸이라 폭만 작은 칸 높이만큼(좁은 머리 줄에 들어가게). 누르는 범위 높이는 ::after 그대로. */
-.ds-seg.txs button.ds-seg-btn{ min-width:var(--ds-compact-height); padding:0 var(--ds-seg-inset); }
 /* 작은 판(.ds-seg-sm, WEEKLY-막대한줄 2026-11-28): 좁은 한 줄 막대 안(주간 보고 확정 막대)에서 쓰는 보기 바꾸기 — 칸 높이 = 작은 버튼 높이(--ds-compact-height-sm), 칸 최소 폭도 같음.
    묶음 모양·고른 칸 색·굵기는 위 기본 그대로, 누르는 범위(::after·--ds-seg-hit)도 그대로. 이 클래스를 단 곳만 바뀐다. */
 .ds-seg.ds-seg-sm{ --ds-seg-hit:calc((var(--kptu-touch-target,44px) - var(--ds-compact-height-sm)) / 2); height:calc(var(--ds-compact-height-sm) + var(--ds-seg-hit) * 2); }
@@ -2151,24 +2238,27 @@ button.icon-btn{ border-color:transparent; background:transparent; box-shadow:no
      저장(주 동작 .primary) = 진한 주 색 채움 · 완료·취소 같은 보조(.secondary·.ghost) = 바탕·테두리 없는 회색 글자 · 삭제(.danger·.tl-danger 등 지우기 클래스) = 바탕 없는 빨간 글자.
    자리: 삭제는 줄 왼쪽 끝(글 순서도 맨 앞), 보조는 오른쪽, 저장은 맨 오른쪽(UI-저장자리 그대로). 지우기를 확인하는 창의 주 동작(.primary)은 채움 그대로다.
    화면 CSS에 남은 줄 안 버튼의 높이·바탕·테두리 규칙이 많아(#id·#appView …) 여기 한 곳이 !important로 고정한다(.save-row-start와 같은 방식).
-   ③ 글자 버튼·④ 칩·⑥ 아이콘·.mini는 이 가족이 아니다. 재발 방지: tests/sheet-footer-buttons.test.mjs, tests/app-e2e/sheet-footer-buttons.spec.mjs. */
-:is(.modal-action-footer,.save-row,.home-choice-foot,.record-sheet-foot,.diary-od-foot,.sfm-foot) button:is(.primary,.secondary,.ghost,.danger,.tl-danger,.wd-danger,.ps3-danger,.ps3-danger-btn,.ps3-record-danger,.ps-danger,.ci-delete):not(.icon-btn,.row-act,.ds-chip,.ds-seg-btn,.mini){
+   V91-BR3(이슈 3800, 2026-12-08 사용자 "[취소][↵ 저장][● 녹음] 버튼 크기 다른 거 수정"): 창·옆 칸 머리 줄 오른쪽 끝의 글자 단추 줄(.head-btns — PC 사업 보고
+     오른쪽 칸의 [취소][저장][녹음])도 같은 가족이다. 아래 줄의 [취소][저장]이 칸에서는 머리 줄로 올라가는데(meeting-round-detail.js mrdPlaceActions) 거기서는
+     화면별 규칙이 [저장]을 주 동작 높이(--kptu-control-height)로, [취소]를 그 높이로 늘이고 [녹음]만 작은 버튼 높이·테두리로 그려 셋이 제각각이었다(원인). 같은 줄의 ⋯·× 아이콘은 ⑥ 그대로.
+   ③ 글자 버튼·④ 칩·⑥ 아이콘·.mini는 이 가족이 아니다. 재발 방지: tests/sheet-footer-buttons.test.mjs, tests/app-e2e/sheet-footer-buttons.spec.mjs, tests/app-e2e/report-edit-stick.spec.mjs. */
+:is(.modal-action-footer,.save-row,.home-choice-foot,.record-sheet-foot,.diary-od-foot,.sfm-foot,.head-btns) button:is(.primary,.secondary,.ghost,.danger,.tl-danger,.wd-danger,.ps3-danger,.ps3-danger-btn,.ps3-record-danger,.ps-danger,.ci-delete):not(.icon-btn,.row-act,.ds-chip,.ds-seg-btn,.mini){
   position:relative !important; box-sizing:border-box !important; height:var(--ds-compact-height-sm) !important; min-height:var(--ds-compact-height-sm) !important;
   padding:0 var(--ds-compact-pad-x) !important; border:0 !important; border-radius:var(--ds-radius-control) !important;
   font-size:var(--ds-text-button) !important; font-weight:var(--ds-weight-medium) !important;
 }
 /* DESIGN-단추정리 ③: 보이는 높이는 --ds-compact-height-sm이지만 누르는 범위는 위아래로 늘려 --kptu-touch-target 그대로. */
-:is(.modal-action-footer,.save-row,.home-choice-foot,.record-sheet-foot,.diary-od-foot,.sfm-foot) button:is(.primary,.secondary,.ghost,.danger,.tl-danger,.wd-danger,.ps3-danger,.ps3-danger-btn,.ps3-record-danger,.ps-danger,.ci-delete):not(.icon-btn,.row-act,.ds-chip,.ds-seg-btn,.mini)::after{
+:is(.modal-action-footer,.save-row,.home-choice-foot,.record-sheet-foot,.diary-od-foot,.sfm-foot,.head-btns) button:is(.primary,.secondary,.ghost,.danger,.tl-danger,.wd-danger,.ps3-danger,.ps3-danger-btn,.ps3-record-danger,.ps-danger,.ci-delete):not(.icon-btn,.row-act,.ds-chip,.ds-seg-btn,.mini)::after{
   content:""; position:absolute; left:0; right:0; top:calc(50% - var(--kptu-touch-target) / 2); height:var(--kptu-touch-target);
 }
 /* PROFILE-바뀜것없음글자빼기(S62-24): 진한 채움은 누를 수 있을 때만. 누를 수 없는 저장(:disabled)은 위 'WEEKLY-주간정리다듬기 ③' 꺼짐 모양 하나(옅은 주 색 바탕)를 그대로 쓴다 — 전에는 이 줄이 이겨 꺼진 [저장]도 진하게 보였다. */
-:is(.modal-action-footer,.save-row,.home-choice-foot,.record-sheet-foot,.diary-od-foot,.sfm-foot) button.primary:not(:disabled,.icon-btn,.row-act,.ds-chip,.ds-seg-btn,.mini){ background:var(--kptu-primary) !important; color:var(--kptu-on-primary) !important; }
-:is(.modal-action-footer,.save-row,.home-choice-foot,.record-sheet-foot,.diary-od-foot,.sfm-foot) button:is(.secondary,.ghost):not(.primary,.danger,.tl-danger,.wd-danger,.ps3-danger,.ps3-danger-btn,.ps3-record-danger,.ps-danger,.ci-delete,.icon-btn,.row-act,.ds-chip,.ds-seg-btn,.mini){ background:transparent !important; box-shadow:none !important; color:var(--kptu-muted) !important; }
-@media (hover:hover){ :is(.modal-action-footer,.save-row,.home-choice-foot,.record-sheet-foot,.diary-od-foot,.sfm-foot) button:is(.secondary,.ghost):not(:disabled,.primary,.danger,.tl-danger,.wd-danger,.ps3-danger,.ps3-danger-btn,.ps3-record-danger,.ps-danger,.ci-delete,.icon-btn,.row-act,.ds-chip,.ds-seg-btn,.mini):hover{ color:var(--kptu-ink) !important; } }
-:is(.modal-action-footer,.save-row,.home-choice-foot,.record-sheet-foot,.diary-od-foot,.sfm-foot) button:is(.danger,.tl-danger,.wd-danger,.ps3-danger,.ps3-danger-btn,.ps3-record-danger,.ps-danger,.ci-delete):not(.primary,.icon-btn,.row-act,.ds-chip,.ds-seg-btn,.mini){ background:transparent !important; color:var(--kptu-danger) !important; margin-right:auto !important; margin-left:0 !important; }
+:is(.modal-action-footer,.save-row,.home-choice-foot,.record-sheet-foot,.diary-od-foot,.sfm-foot,.head-btns) button.primary:not(:disabled,.icon-btn,.row-act,.ds-chip,.ds-seg-btn,.mini){ background:var(--kptu-primary) !important; color:var(--kptu-on-primary) !important; }
+:is(.modal-action-footer,.save-row,.home-choice-foot,.record-sheet-foot,.diary-od-foot,.sfm-foot,.head-btns) button:is(.secondary,.ghost):not(.primary,.danger,.tl-danger,.wd-danger,.ps3-danger,.ps3-danger-btn,.ps3-record-danger,.ps-danger,.ci-delete,.icon-btn,.row-act,.ds-chip,.ds-seg-btn,.mini){ background:transparent !important; box-shadow:none !important; color:var(--kptu-muted) !important; }
+@media (hover:hover){ :is(.modal-action-footer,.save-row,.home-choice-foot,.record-sheet-foot,.diary-od-foot,.sfm-foot,.head-btns) button:is(.secondary,.ghost):not(:disabled,.primary,.danger,.tl-danger,.wd-danger,.ps3-danger,.ps3-danger-btn,.ps3-record-danger,.ps-danger,.ci-delete,.icon-btn,.row-act,.ds-chip,.ds-seg-btn,.mini):hover{ color:var(--kptu-ink) !important; } }
+:is(.modal-action-footer,.save-row,.home-choice-foot,.record-sheet-foot,.diary-od-foot,.sfm-foot,.head-btns) button:is(.danger,.tl-danger,.wd-danger,.ps3-danger,.ps3-danger-btn,.ps3-record-danger,.ps-danger,.ci-delete):not(.primary,.icon-btn,.row-act,.ds-chip,.ds-seg-btn,.mini){ background:transparent !important; color:var(--kptu-danger) !important; margin-right:auto !important; margin-left:0 !important; }
 /* 마우스를 올리면 삭제만 옅은 빨강 바탕(저장·보조는 창 안 기존대로 바탕 그대로, 누름은 공용 눌림). */
 @media (hover:hover){
-  :is(.modal-action-footer,.save-row,.home-choice-foot,.record-sheet-foot,.diary-od-foot,.sfm-foot) button:is(.danger,.tl-danger,.wd-danger,.ps3-danger,.ps3-danger-btn,.ps3-record-danger,.ps-danger,.ci-delete):not(:disabled,.primary,.icon-btn,.row-act,.ds-chip,.ds-seg-btn,.mini):hover{ background:var(--kptu-danger-soft) !important; }
+  :is(.modal-action-footer,.save-row,.home-choice-foot,.record-sheet-foot,.diary-od-foot,.sfm-foot,.head-btns) button:is(.danger,.tl-danger,.wd-danger,.ps3-danger,.ps3-danger-btn,.ps3-record-danger,.ps-danger,.ci-delete):not(:disabled,.primary,.icon-btn,.row-act,.ds-chip,.ds-seg-btn,.mini):hover{ background:var(--kptu-danger-soft) !important; }
 }
 
 /* S67-25 그 자리 풀기: '잠김' 줄(data-lock-here)은 줄 전체를 눌러도 그 자리 PIN 창(lock-pad.js). 줄 끝 [풀기]는 ③ 줄 버튼(row-act) 그대로. */
@@ -2178,7 +2268,7 @@ button.icon-btn{ border-color:transparent; background:transparent; box-shadow:no
 .forget-locked{margin:0;padding:.5em var(--ds-row-pad-x)}
 
 /* NAV-조직사업합침(2026-11-28 사용자 결정): [조직·사업] 큰 탭 줄 [조직 관리][사업 관리][주간 보고](org-biz-tabs.js가 그림). 모양은 공용 ⑤ 보기 바꾸기(.ds-seg)
-   그대로, 여기는 자리만 — 세 칸(조직 관리·사업 관리·주간 보고) 맨 위 첫 줄, 아래 화면 첫 줄과 단추 사이 간격(--ds-button-gap). 폰·PC 같은 자리(작은 탭 [목록|전체 표]는 폰 아래 전환 줄 그대로). */
+   그대로, 여기는 자리만 — 세 칸(조직 관리·사업 관리·주간 보고) 맨 위 첫 줄, 아래 화면 첫 줄과 단추 사이 간격(--ds-button-gap). 폰은 V90-TB1부터 하단바 위 전환 줄(위 폰 전환 줄 규칙), PC 틀은 칸 맨 위 줄. 작은 탭 [목록|전체 표]는 폰 앱 머리 줄 제목 오른쪽(org-overview.js). */
 #appView .orgbiz-tabs{ margin-bottom:calc(var(--ds-seg-hit) * -1 + var(--ds-button-gap)); }
 #appView .orgbiz-tabs[hidden]{ display:none; }
 /* NAV-파일·읽기합침(2026-11-28·11-29 사용자 결정): 폰 [파일]·[읽기] 칸 맨 위 하위 탭 줄(menu-sub-tabs.js가 폰에서만 그림 — PC는 왼쪽 메뉴 하위 줄).

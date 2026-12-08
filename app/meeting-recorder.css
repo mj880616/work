@@ -31,8 +31,9 @@ body.rec-on{padding-top:var(--rec-band-height,32px)}
   body.rec-on #appView{--kptu-fixed-top:var(--rec-band-height,32px);--kptu-topline-space:calc(var(--kptu-topline-height) + var(--kptu-topline-gap) + var(--rec-band-height,32px))}
   body.rec-on #appView>.app-nav{top:calc(12px + var(--rec-band-height,32px));height:calc(100dvh - 24px - var(--rec-band-height,32px))}
 }
-/* S61-36 회의(사업 보고) 상세 머리 줄 [녹음]: ⋯ 왼쪽의 작은 낮은 버튼(32px). 보임·꺼짐은 meeting-recorder.js가 정한다. */
-#meetingRoundDetailModal .mrd-head-ends>#mrdRecordBtn{box-sizing:border-box;display:inline-flex;align-items:center;height:var(--ds-compact-height,32px);min-height:var(--ds-compact-height,32px);margin:0;padding:0 var(--ds-compact-pad-x,10px);font-size:var(--ds-compact-text,13px);white-space:nowrap}
+/* S61-36 회의(사업 보고) 상세 머리 줄 [녹음]: ⋯ 왼쪽의 작은 낮은 버튼. 보임·꺼짐은 meeting-recorder.js가 정한다. */
+/* V91-BR3(이슈 3800): 높이·글자·여백·바탕은 창 머리 줄 단추 가족(.head-btns, ui-standard.css 'UI-창아래버튼통일' 한 곳 — 옆 [취소][저장]과 같은 모양). 여기는 줄 안 자리와 빨간 점만. */
+#meetingRoundDetailModal .mrd-head-ends>#mrdRecordBtn{display:inline-flex;align-items:center;margin:0;white-space:nowrap}
 #meetingRoundDetailModal .mrd-head-ends>#mrdRecordBtn[hidden]{display:none}
 #meetingRoundDetailModal .mrd-head-ends>#mrdRecordBtn::before{content:"";display:inline-block;width:7px;height:7px;margin-right:6px;border-radius:50%;background:var(--kptu-danger)}
 #meetingRoundDetailModal .mrd-head-ends>#mrdRecordBtn[aria-pressed="true"]::before{outline:2px solid var(--kptu-danger);outline-offset:1px}

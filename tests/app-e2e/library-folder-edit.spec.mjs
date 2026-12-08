@@ -94,7 +94,7 @@ for(const width of [390,1280])test.describe(`폴더 수정 ${width}`,()=>{
     const f2=s.folders[1].id;expect(s.folders[1].sort_order).toBe(2048);
     expect(await body(page,'p:top-a')).toEqual(['p:child-a1','f:'+f1,'f:'+f2,'a-1','a-2']);
     // LIB-폴더끌어순서(S61-14): 메뉴에는 [위로]·[아래로]가 없다(끌어서 바꾼다). 키보드만 쓰는 길은 폴더 줄 초점 + Alt+↑(옮기는 줄 하나만 저장).
-    await press(page,menuOf(page,'f:'+f2),width);await expect(page.locator('#luFolderMenu button')).toHaveText(['이름 바꾸기F2','안에 새 폴더','펼치기','옮기기…','색 선택…','폴더 삭제']);
+    await press(page,menuOf(page,'f:'+f2),width);await expect(page.locator('#luFolderMenu button')).toHaveText(['새 폴더','이름 바꾸기F2','폴더로 옮기기…','색 선택…','펼치기','삭제']);
     await page.keyboard.press('Escape');await expect(page.locator('#luFolderMenu')).toBeHidden();
     await libraryNodeHead(page,'f:'+f2).focus();await page.keyboard.press('Alt+ArrowUp');await expect.poll(()=>body(page,'p:top-a')).toEqual(['p:child-a1','f:'+f2,'f:'+f1,'a-1','a-2']);
     expect(s.writes.slice(-1).map(w=>[w.method,w.id,w.body.sort_order])).toEqual([['PATCH',f2,0]]);
@@ -110,11 +110,11 @@ for(const width of [390,1280])test.describe(`폴더 수정 ${width}`,()=>{
     expect(s.writes.at(-1)).toEqual({table:'folders',method:'PATCH',id:f1,body:{name:'가상 회의록'}});
     // LIB-폴더100단: 안에 새 폴더 → 3단을 넘어 5단까지 만든다. 5단 폴더 메뉴에도 '안에 새 폴더'가 있고, 들여쓰기는 4단에서 멈춘다.
     let parent=f1;
-    for(const name of ['2단','3단','4단','5단']){await press(page,menuOf(page,'f:'+parent),width);await press(page,action(page,'안에 새 폴더'),width);await page.locator('#libraryFolderName').fill(name);await page.keyboard.press('Enter');await expect(page.locator('#libraryFolderModal')).toBeHidden();parent=s.folders.at(-1).id;expect(s.folders.at(-1).parent_id).not.toBeNull()}
+    for(const name of ['2단','3단','4단','5단']){await press(page,menuOf(page,'f:'+parent),width);await press(page,action(page,'새 폴더'),width);await page.locator('#libraryFolderName').fill(name);await page.keyboard.press('Enter');await expect(page.locator('#libraryFolderModal')).toBeHidden();parent=s.folders.at(-1).id;expect(s.folders.at(-1).parent_id).not.toBeNull()}
     await libraryTopMenu(page,'expand');
     await expect(libraryNode(page,'f:'+parent)).toHaveAttribute('style',/--lu-depth:4(;|$)/);
     await expect(libraryNode(page,'f:'+s.folders.at(-2).id)).toHaveAttribute('style',/--lu-depth:4(;|$)/);
-    await press(page,menuOf(page,'f:'+parent),width);await expect(action(page,'안에 새 폴더')).toHaveCount(1);await page.keyboard.press('Escape');await expect(page.locator('#luFolderMenu')).toBeHidden();
+    await press(page,menuOf(page,'f:'+parent),width);await expect(action(page,'새 폴더')).toHaveCount(1);await page.keyboard.press('Escape');await expect(page.locator('#luFolderMenu')).toBeHidden();
     // '프로젝트 없음' 안에도 폴더를 만든다. 보관·확인 불가 토글에는 ⋯가 없다.
     await press(page,menuOf(page,'p:none'),width);await press(page,action(page,'새 폴더'),width);await page.locator('#libraryFolderName').fill('가상 정리함');await page.keyboard.press('Enter');await expect(page.locator('#libraryFolderModal')).toBeHidden();
     expect(s.folders.at(-1)).toMatchObject({project_id:null,parent_id:null,name:'가상 정리함'});
@@ -134,7 +134,7 @@ for(const width of [390,1280])test.describe(`폴더 수정 ${width}`,()=>{
     const {s,errors}=await boot(page,width,{folders,items:[{document_id:'a-2',folder_id:'00000000-0000-4000-8000-0000000000b1'}]});
     await libraryTopMenu(page,'expand');
     // 옮기기: 같은 프로젝트 틀의 폴더만(다른 틀 '프로젝트 없음'의 폴더는 나무에 없다), 자기는 고르면 까닭과 함께 [여기에 옮기기]가 꺼진다.
-    await press(page,menuOf(page,'f:fb'),width);await press(page,action(page,'옮기기…'),width);
+    await press(page,menuOf(page,'f:fb'),width);await press(page,action(page,'폴더로 옮기기…'),width);
     await expect(folderSheet(page)).toBeVisible();
     await expect(folderSheet(page).locator('.fx-dest-tree [data-fx-dest-pick]:not([data-fx-dest-pick="__root__"])')).toHaveText(['가상 A','가상 B']);
     await expect(sheetRowId(page,ROOT_KEY).locator('.ft-tag')).toHaveText('지금 여기'); // 지금 맨 위에 있다
@@ -148,12 +148,12 @@ for(const width of [390,1280])test.describe(`폴더 수정 ${width}`,()=>{
     await expect(page.locator('#documentList details[data-lu-node="f:fa"] details[data-lu-node="f:fb"] details[data-lu-node="f:00000000-0000-4000-8000-0000000000b1"] [data-lu-document="a-2"]')).toBeAttached();
     // LIB-폴더100단: 00000000-0000-4000-8000-0000000000b1은 이제 3단이지만 100단 안이라 메뉴에 '안에 새 폴더'가 있다.
     await libraryTopMenu(page,'expand');await libraryTopMenu(page,'expand');
-    await press(page,menuOf(page,'f:00000000-0000-4000-8000-0000000000b1'),width);await expect(action(page,'안에 새 폴더')).toHaveCount(1);await page.keyboard.press('Escape');
+    await press(page,menuOf(page,'f:00000000-0000-4000-8000-0000000000b1'),width);await expect(action(page,'새 폴더')).toHaveCount(1);await page.keyboard.press('Escape');
     // 지우기(휴지통으로): 확인 창이 아래 폴더·자료 수와 '함께 들어간다'를 알린다. 취소하면 아무것도 안 바뀐다.
     const before=s.writes.length;let message='';
-    await press(page,menuOf(page,'f:fb'),width);await press(page,action(page,'폴더 삭제'),width);message=await answerAsk(page,false);
+    await press(page,menuOf(page,'f:fb'),width);await press(page,action(page,'삭제'),width);message=await answerAsk(page,false);
     expect(message).toContain('“가상 B” 폴더를 휴지통으로 옮길까요?');expect(message).toContain('아래 폴더 1개·자료 1개도 함께 들어가고');expect(message).toContain('자료와 Drive 파일은 삭제되지 않고, 휴지통에서 되돌리면 원래 자리로');expect(message).not.toContain('한 단 위');expect(s.writes.length).toBe(before);
-    await press(page,menuOf(page,'f:fb'),width);await press(page,action(page,'폴더 삭제'),width);await answerAsk(page,true);
+    await press(page,menuOf(page,'f:fb'),width);await press(page,action(page,'삭제'),width);await answerAsk(page,true);
     await expect(libraryNode(page,'f:fb')).toHaveCount(0);
     expect(s.writes.at(-1)).toEqual({table:'folders',method:'DELETE',id:'fb',body:null});
     // 아래 폴더(00000000-0000-4000-8000-0000000000b1)도 함께 빠지고, 그 안의 자료(a-2)는 '폴더 없음' 자리에 나오지 않고 자료실 목록에서 함께 숨는다. 자료 연결은 그대로.
@@ -168,7 +168,7 @@ for(const width of [390,1280])test.describe(`폴더 수정 ${width}`,()=>{
     // 자료 ⋯ → 폴더로 옮기기 ›(이름 바꾸기 바로 아래): 같은 프로젝트 틀의 폴더를 고를 수 있고, 하위는 들여쓴다.
     await libraryTopMenu(page,'expand');if((await libraryExpandItem(page)).text!=='모두 접기')await libraryTopMenu(page,'expand');
     await press(page,docMenuOf(page,'a-1'),width);
-    expect(await page.locator('#luMorePanel button').evaluateAll(xs=>xs.slice(0,4).map(x=>x.textContent.trim()))).toEqual(['선택','이름 바꾸기F2','폴더로 옮기기›','분류 바꾸기›']);
+    expect(await page.locator('#luMorePanel button').evaluateAll(xs=>xs.slice(0,4).map(x=>x.textContent.trim()))).toEqual(['선택','이름 바꾸기F2','폴더로 옮기기…','분류 바꾸기…']);
     await press(page,page.locator('#luMorePanel [data-lu-move-open="a-1"]'),width);await expect(folderSheet(page)).toBeVisible();await expect(page.locator('#luMorePanel')).toBeHidden();
     // 다른 틀 폴더('가상 없음 폴더')는 고르면 까닭과 함께 꺼짐. 하위 폴더는 위 폴더를 눌러 펼쳐야 보이고 들여쓴다.
     await press(page,sheetRowId(page,'fn'),width);await expect(sheetGo(page)).toBeDisabled();await expect(sheetAt(page)).toContainText('사업영역이 달라 넣을 수 없어요');
@@ -204,7 +204,7 @@ for(const width of [390,1280])test.describe(`폴더 수정 ${width}`,()=>{
   test(`휴지통이 아직 준비 중이면(DB 적용 전) 폴더 삭제는 '준비 중'만 알리고 확인 창도 삭제 요청도 없다 ${width}`,async({page})=>{
     const {s,errors}=await boot(page,width,{folders:[{id:'fa',project_id:'top-a',name:'가상 A',sort_order:1024}],items:[{document_id:'a-1',folder_id:'fa'}],trashMode:'missing'});
     let asked=0;page.on('dialog',d=>{asked++;d.dismiss()});await libraryTopMenu(page,'expand');
-    await press(page,menuOf(page,'f:fa'),width);await press(page,action(page,'폴더 삭제'),width);
+    await press(page,menuOf(page,'f:fa'),width);await press(page,action(page,'삭제'),width);
     await expect(page.locator('#libraryFolderStatusLine')).toContainText('업무 자료 폴더 휴지통은 준비 중입니다');
     expect(asked).toBe(0);expect(s.writes.filter(w=>w.method==='DELETE')).toEqual([]);expect(s.rpc.map(r=>r.fn)).toEqual(['app_trash_list']);
     await expect(libraryNode(page,'f:fa')).toBeAttached();expect(s.folders.map(f=>f.id)).toEqual(['fa']);
@@ -213,7 +213,7 @@ for(const width of [390,1280])test.describe(`폴더 수정 ${width}`,()=>{
   test(`휴지통 상태를 읽지 못하면(일시 실패) 삭제하지 않고 다시 해 보라고 알린다 ${width}`,async({page})=>{
     const {s,errors}=await boot(page,width,{folders:[{id:'fa',project_id:'top-a',name:'가상 A',sort_order:1024}],trashMode:'failed'});
     let asked=0;page.on('dialog',d=>{asked++;d.dismiss()});await libraryTopMenu(page,'expand');
-    await press(page,menuOf(page,'f:fa'),width);await press(page,action(page,'폴더 삭제'),width);
+    await press(page,menuOf(page,'f:fa'),width);await press(page,action(page,'삭제'),width);
     await expect(page.locator('#libraryFolderStatusLine')).toContainText('휴지통 상태를 확인하지 못해 삭제하지 않았어요');
     expect(asked).toBe(0);expect(s.writes.filter(w=>w.method==='DELETE')).toEqual([]);
     expect(errors.filter(e=>!/500/.test(e))).toEqual([]);
@@ -226,7 +226,7 @@ test('DB가 거절하면(DB 적용 전 3단 규칙) 일상어 한 줄로 알리�
   // 화면이 모르는 사이 서버에서 3단이 이미 찼다고 하자: 2단 아래로 새 폴더를 시도 → 거절.
   s.folders.push({id:'x',workspace_id:'workspace-1',project_id:'top-a',parent_id:'f3',name:'숨은 4단',sort_order:0});
   await libraryTopMenu(page,'expand');
-  await press(page,menuOf(page,'f:f2'),1280);await action(page,'안에 새 폴더').click();
+  await press(page,menuOf(page,'f:f2'),1280);await action(page,'새 폴더').click();
   // 화면 규칙상 2단 아래는 허용이므로 요청은 가고, 가짜 서버가 3단 초과로 막는다(f3 아래 x가 생겨 f2의 깊이 판단과 무관하게 거절하게 함).
   await page.route(`${SB}/rest/v1/app_library_folders`,route=>route.request().method()==='POST'?route.fulfill({status:400,contentType:'application/json',body:JSON.stringify({code:'23514',message:'LIB_FOLDER_DEPTH: folders are limited to 3 levels'})}):route.fallback());
   await page.locator('#libraryFolderName').fill('새 폴더');await page.keyboard.press('Enter');
@@ -317,7 +317,7 @@ for(const width of [412,1440])test.describe(`폴더 삭제 확인창 자리 ${wi
     const {s,errors}=await boot(page,width,{folders});
     await libraryTopMenu(page,'expand');
     const more=menuOf(page,'f:fb');await more.scrollIntoViewIfNeeded();
-    await press(page,more,width);await press(page,action(page,'폴더 삭제'),width);
+    await press(page,more,width);await press(page,action(page,'삭제'),width);
     const {gap,aboveBar}=await askGap(page,more);
     if(width===412)await page.screenshot({path:info.outputPath('folder-delete-ask-412.png')});else await page.screenshot({path:info.outputPath('folder-delete-ask-1440.png')});
     expect(gap).toBeLessThanOrEqual(12);expect(aboveBar).toBe(true);

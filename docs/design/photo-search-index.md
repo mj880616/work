@@ -7,6 +7,7 @@
   → CC 제안(폰 앱이 안드로이드 기본 사진 인식으로 폰 안에서 꼬리표를 붙임 · 사진은 폰 밖으로 안 나감 · AI 비용 없음 · 처음 한 번은 충전 중 천천히 /
   찾기는 꼬리표·날짜·장소·적어 둔 설명을 사진 전체에서 한 번에, [더 찾기] 없앰 / 원드라이브에만 있는 사진은 나중에)
   → "ㄱ 그리고 사진마다 검색어 색인 정보 확인 추가 수정 삭제 가능하게 해줘".
+- 다음 단계(2026-12-08 사용자 결정, 이슈 #3756): 4절 폰 안 인식기를 ML Kit 기본 라벨에서 **사진 뜻 공개 모델 + 한국어 낱말 사전(약 5천 개) + 기기 안 한국어 글자 인식**으로 바꾼다 → `docs/design/photo-clip-words.md`(PV1 설계). 표·찾기 함수·칩 규칙은 이 문서 그대로.
 - 표시: [사실] = 저장소에서 확인, [추정] = 구현 PR에서 확인 필요.
 - 공개 저장소 주의: 실제 사진·파일 이름·찾는 말 내용·사람 이름은 이 문서·시험·PR·로그에 쓰지 않는다(시험 자료는 '가짜사진1' 같은 이름).
 
@@ -95,6 +96,8 @@
 
 ## 4. (b) 폰 안 인식
 
+> 2026-12-08: 인식기 교체 설계는 `docs/design/photo-clip-words.md`. 아래 4-1~4-3은 ML Kit 1차 판(지금 앱)의 기록이다.
+
 ### 4-1. 후보
 
 | 후보 | 기기 안 | 네트워크 | 앱 크기 [추정] | 판별 | 판단 |
@@ -131,6 +134,7 @@
 
 - `public.app_photo_find(p_words text[], p_from date, p_to date, p_limit int default 2000)` → `table(source text, item_key text, taken_at timestamptz, name text, why text)`.
 - **`security invoker`**(주인 RLS가 그대로 걸림), `stable`, `set search_path = ''`, `revoke all from public, anon` → `grant execute to authenticated`. DEFINER 아님 → 남의 작업공간 행은 RLS가 막는다. 작업공간은 `private.app_is_workspace_owner`를 통과한 행만 나옴(화면이 보낸 작업공간 id를 받지 않는다).
+- **V91-PS1(#3829) 읽는 양**: 처음 판은 표 전체를 읽으며 줄마다 주인 확인을 불렀다(`lower(word)` 색인은 RLS 아래에서 못 씀). `20261209010000_photo_find_fast`부터 생성 칸 `word_key`(= `lower(word)`) 색인 + 부른 사람의 주인 작업공간(`app_workspace_members` 자기 줄)으로 그 낱말로 시작하는 줄만 읽는다(결과는 같음). 화면은 서버 찾기가 실패하면 '맞는 사진이 없어요' 대신 '사진을 찾지 못했어요 [다시]'를 보이고, 찾는 말로 걸린 사진이 목록에서 다른 출처의 같은 사진(예: 원드라이브 사본)으로 보이면 그 칸을 걸린 칸으로 본다(`app/photos.js` withHits).
 - 입력 검사: 낱말 1~10개·각 1~30자, 날짜 범위 거꾸로면 거절, `p_limit` 1~2000.
 - 걸리는 것(낱말마다 '모두 들어 있게', 낱말 안에서는 이것들 중 하나):
   1. `app_photo_words` 숨김 아님 + `word` 앞부분 맞음(`like 'w%'`) — 모든 출처

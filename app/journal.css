@@ -847,8 +847,6 @@
 #appView #homeView .journal-read{ position:relative; cursor:pointer; } /* HOME-읽을만한글넓힘: 줄을 누르면 글 보기 */
 #appView #homeView .journal-read .now-hov{ position:absolute; z-index:2; right:0; bottom:4px; display:none; gap:2px; }
 #appView #homeView .journal-read:hover > .now-hov,#appView #homeView .journal-read:focus-within > .now-hov{ display:inline-flex; }
-#appView #homeView .journal-read .now-hov-btn{ min-height:0; height:20px; padding:0 6px; font-size:11px; line-height:1; color:var(--kptu-muted); background:var(--kptu-surface); border:1px solid var(--kptu-line,currentColor); border-radius:var(--ds-radius-control,6px); cursor:pointer; }
-#appView #homeView .journal-read .now-hov-btn:hover{ color:var(--kptu-ink); }
 @media(max-width:760px){
   #appView #homeView .journal-read{ touch-action:pan-y; }
   #appView #homeView .journal-read .now-hov{ display:none !important; }
@@ -976,7 +974,9 @@
   #appView #homeView:has(> .journal[data-journal-mode="week"]){ display:flex; flex-wrap:wrap; align-items:center; align-content:flex-start; column-gap:var(--ds-button-gap); row-gap:10px; }
   #appView #homeView:has(> .journal[data-journal-mode="week"]) > *,
   #appView #homeView > .journal[data-journal-mode="week"] > *{ flex:1 0 100%; min-width:0; } /* 상자 없는 업무일지 칸의 줄들도 칸의 줄 — 폭은 칸 폭 안(긴 글이 칸을 넓히지 않음) */
-  #appView #homeView:has(> .journal[data-journal-mode="week"]) > [data-orgbiz-tabs]{ flex:none; margin-bottom:calc(var(--ds-seg-hit) * -1); }
+  /* V90-TB1(2026-12-08): 폰·폴드(~760px)의 큰 탭 줄은 아래 가운데 고정 줄이라 이 줄 안 자리가 없다(자리 높이 0 — 날짜 묶음은 줄 왼쪽부터, PC와 같음). PC 틀은 원래 주간 보고에 그릴 탭이 없다. */
+  #appView #homeView:has(> .journal[data-journal-mode="week"]) > [data-orgbiz-tabs]{ flex:none; }
+  @media (max-width:760px){ #appView #homeView:has(> [data-orgbiz-tabs]) .journal[data-journal-mode="week"] > .journal-head{ justify-content:flex-start; } }
   #appView #homeView > .journal[data-journal-mode="week"]{ display:contents; }
   #appView #homeView .journal[data-journal-mode="week"] > .journal-head{ flex:1 1 0; flex-wrap:nowrap; justify-content:flex-end; gap:0; min-width:0; }
   /* NAV-조직사업하위줄: PC 틀(761~884px)은 큰 탭 바꾸기가 왼쪽 메뉴 하위 줄이라 칸 위 줄에 그린 탭이 없다(org-biz-tabs.js) — 날짜 묶음은 줄 왼쪽부터. */

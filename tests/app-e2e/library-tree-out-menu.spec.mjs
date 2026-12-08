@@ -76,7 +76,7 @@ for(const width of [1440,884])test.describe(`자료실 ${width}`,()=>{
     await enterNav(page,'fa');await expect.poll(()=>tops(page)).toEqual(['f:fc']);
     await page.mouse.click(blank.x,(await page.locator('#libraryListCard').boundingBox()).y+(await page.locator('#libraryListCard').boundingBox()).height-6,{button:'right'});
     await areaMenu(page).getByRole('button',{name:'새 폴더'}).click();
-    await expect(page.locator('#libraryFolderTitle')).toHaveText('안에 폴더 만들기');
+    await expect(page.locator('#libraryFolderTitle')).toHaveText('새 폴더');
     await page.locator('#libraryFolderName').fill('가상 안');await page.locator('#libraryFolderSave').click();
     await expect.poll(()=>s.folders.find(f=>f.name==='가상 안')?.parent_id).toBe('fa');
     // 오른쪽 목록 바탕(어느 폴더도 아님) = 같은 메뉴, [파일 올리기] = 등록 창.
@@ -88,7 +88,7 @@ for(const width of [1440,884])test.describe(`자료실 ${width}`,()=>{
     await page.keyboard.press('Escape');await expect(page.locator('#documentModal')).toBeHidden();
     // 나무 폴더 줄 우클릭 = 오른쪽 폴더 줄 ⋯와 같은 메뉴, [이름 바꾸기]는 그 나무 줄에서 바로.
     await page.locator(nav('fn')).click({button:'right'});
-    await expect(folderMenu(page)).toBeVisible();await expect(folderMenu(page).locator('button').first()).toContainText('이 폴더로 들어가기');await expect(folderMenu(page).locator('button').nth(1)).toContainText('이름 바꾸기'); // UI-폴더이름펼치기: 첫 줄 = 들어가기
+    await expect(folderMenu(page)).toBeVisible();await expect(folderMenu(page).locator('button').first()).toContainText('이 폴더로 들어가기');await expect(folderMenu(page).getByRole('button',{name:/이름 바꾸기/})).toBeVisible(); // V91-MU1 ③: 순서는 표(들어가기·새 폴더·이름 바꾸기…) // UI-폴더이름펼치기: 첫 줄 = 들어가기
     await expect(areaMenu(page)).toBeHidden();
     await folderMenu(page).getByRole('button',{name:/이름 바꾸기/}).click();
     const input=page.locator('#libraryFolderNav input.lu-fnav-rename');await expect(input).toBeFocused();

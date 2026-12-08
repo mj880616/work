@@ -65,15 +65,16 @@ test('organization record edit: an empty text is not saved and leaving with an u
  await expect.poll(()=>asked).toContain('저장하지 않은 기록 수정');await expect(row.locator('[data-wd-up-input]')).toHaveValue('저장 안 한 수정');
 });
 
-test('organization record delete asks once more and only deletes after yes',async({page})=>{
+// TRASH-조직기록 ②(이슈 3636번): 조직 기록 [삭제]는 묻지 않고 휴지통으로(되돌리기 알림이 있으면 확인 없음, K1) — [되돌리기]로 원래 자리.
+test('organization record delete goes to the trash without asking and comes back with [되돌리기]',async({page})=>{
  await ready(page);await openOrg(page);const row=page.locator('#wdUpdates [data-wd-up="old-log"]');
  await row.locator('[data-wd-up-menu]').click();await menu(page).getByRole('button',{name:'삭제'}).click();
- expect(await answerAsk(page,false)).toBe('이 기록을 삭제할까요?');await expect(row).toBeVisible();
- expect(await page.evaluate(()=>window.__detailState.calls.filter(c=>c.method==='DELETE').length)).toBe(0);
- await row.locator('[data-wd-up-menu]').click();await menu(page).getByRole('button',{name:'삭제'}).click();
- await answerAsk(page,true);
+ const undo=page.locator('[data-undo-notice]');
+ await expect(undo.locator('[data-undo-text]')).toHaveText('기록을 휴지통으로 옮겼어요.');await expect(page.locator('.kptu-ask')).toHaveCount(0);
  await expect(page.locator('#wdUpdates [data-wd-up]')).toHaveCount(0);
  const del=await page.evaluate(()=>window.__detailState.calls.filter(c=>c.method==='DELETE').map(c=>c.path));expect(del).toHaveLength(1);expect(del[0]).toContain('app_suborganization_updates?id=eq.old-log');
+ await undo.getByRole('button',{name:'되돌리기'}).click();
+ await expect(row).toBeVisible();
 });
 
 const memoItem=(page,menuId)=>page.locator(menuId).getByRole('button',{name:/^메모( \d+)?$/});

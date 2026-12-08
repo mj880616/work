@@ -9,6 +9,7 @@ import {mrdMenu,openMeetingResult} from './helpers/meeting-open.mjs';
 import {pickReportKind} from './helpers/report-filter.mjs';
 
 import {addReport} from './helpers/report-add.mjs';
+import {fillRecordText} from './helpers/record-doc.mjs';
 test.use({timezoneId:'Asia/Seoul'});
 const SHOTS=process.env.KPTU_SHOTS==='1';
 const shot=async(target,name)=>{if(SHOTS)await target.screenshot({path:`docs/design/screens/s56-31/${name}.png`})};
@@ -41,12 +42,12 @@ for(const width of [412,1280])test(`${width}: 쓰기 창 [회의] 칸 — 회의
   const row=page.locator('#meetingAttendeesRow'),input=page.locator('#meetingAttendees');
   await expect(row).toBeVisible();await expect(row).toContainText('참석인원');await expect(row).not.toContainText('안 써도 됨');
   await expect(input).toHaveValue('');await expect(input).toHaveAttribute('maxlength','200');
-  expect(await above(page,'#meetingAttendeesRow','#meetingTranscript')).toBe(true);
+  expect(await above(page,'#meetingAttendeesRow','#meetingTranscriptDoc')).toBe(true);
   // 장소 칸과 같은 부품·높이.
   const [h1,h2]=await page.evaluate(()=>['#meetingAttendees','#meetingLocation'].map(s=>Math.round(document.querySelector(s).getBoundingClientRect().height)));
   expect(h1).toBe(h2);
   await nameOther(page);await page.locator('#meetingTitle').fill('합성 운영위원회');await fillDateTime(page,'#meetingAt','2026-10-22T10:00');
-  await input.fill('8명 (위원장 외 7명)');await page.locator('#meetingTranscript').fill('합성 결과 원문');
+  await input.fill('8명 (위원장 외 7명)');await fillRecordText(page.locator('#meetingTranscript'),'합성 결과 원문');
   await row.evaluate(el=>el.scrollIntoView({block:'center'}));await shot(modal.locator('.modal-card'),width>760?'pc-1280-write':'phone-412-write');
   // 다른 칸으로 바꾸면 숨고, 다시 [회의]면 쓴 값이 남는다.
   const pick=page.locator('#meetingKindPick');
@@ -75,7 +76,7 @@ for(const width of [412,1280])test(`${width}: 보고 상세 머리 줄에 참석
   await mrdMenu(page,'edit');
   const row=page.locator('#mrdEditAttendeesRow'),input=page.locator('#mrdEditAttendees');
   await expect(row).toBeVisible();await expect(input).toHaveValue('12명 (위원장 외 11명)');
-  expect(await above(page,'#mrdEditAttendeesRow','#mrdEditTranscript')).toBe(true);
+  expect(await above(page,'#mrdEditAttendeesRow','#mrdEditTranscriptDoc')).toBe(true);
   await input.fill('13명 (위원장 외 12명)');
   await row.evaluate(el=>el.scrollIntoView({block:'center'}));await shot(page,width>760?'pc-1280-edit':'phone-412-edit');
   await page.locator('#mrdSaveEdit').click();
@@ -93,7 +94,7 @@ test('1280: 다른 칸 기록 고치기에는 참석인원 줄이 없고 보내�
   await pickReportKind(page,'정책');
   await expect(page.locator('#meetingList #mcolResult')).toHaveAttribute('data-meeting-result','q-1');
   await mrdMenu(page,'edit');await expect(page.locator('#mrdEditAttendeesRow')).toBeHidden();
-  await page.locator('#mrdEditTranscript').fill('합성 정책 결과 고침');await page.locator('#mrdSaveEdit').click();
+  await fillRecordText(page.locator('#mrdEditTranscript'),'합성 정책 결과 고침');await page.locator('#mrdSaveEdit').click();
   await expect.poll(()=>s.meetingWrites.at(-1)?.transcript_text).toBe('합성 정책 결과 고침');
   expect(Object.hasOwn(s.meetingWrites.at(-1),'attendees')).toBe(false);
 });
@@ -112,7 +113,7 @@ test('412: 서버에 칸이 아직 없으면 쓰기 창·고치기 모두 참석
   await expect(page.locator('#meetingModal')).toBeHidden();
   await openMeetingResult(page,'m-1');await mrdMenu(page,'edit');
   await expect(page.locator('#mrdEditLocationRow')).toBeVisible();await expect(page.locator('#mrdEditAttendeesRow')).toBeHidden();
-  await page.locator('#mrdEditTranscript').fill('합성 결과 고침');await page.locator('#mrdSaveEdit').click();
+  await fillRecordText(page.locator('#mrdEditTranscript'),'합성 결과 고침');await page.locator('#mrdSaveEdit').click();
   await expect.poll(()=>s.meetingWrites.at(-1)?.transcript_text).toBe('합성 결과 고침');
   expect(Object.hasOwn(s.meetingWrites.at(-1),'attendees')).toBe(false);
   expect(errors).toEqual([]);

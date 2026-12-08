@@ -2,6 +2,7 @@ import {test, expect} from '@playwright/test';
 import {makeState, openReportCalendar, SB} from './helpers/report-calendar-plan-server.mjs';
 
 import {addReport} from './helpers/report-add.mjs';
+import {fillRecordText} from './helpers/record-doc.mjs';
 // S59-13 BIZ-보고할일정 PR D(요청 ⑤, 설계 docs/design/biz-report-plan-link.md 10절, 시안 docs/design/mockups/biz-report-plan-link.html ④).
 // 사업 보고 달력 [보고 쓰기] → 쓰기 창을 열면 그 일정 시각의 사진이 미리 골라져 있다(시작 30분 전 ~ 3시간 뒤). 고르기만 한다:
 // 칸을 누르면 빼기·더하기, 서버에는 아무것도 가지 않는다. [저장]을 누르면 창이 먼저 닫히고, 그때 고른 사진만 파일로 만들어
@@ -128,7 +129,7 @@ test('1280 [보고 쓰기]: 그 시각 사진이 미리 골라져 있고(서버�
   await expect(tiles(page).nth(2)).toHaveCSS('opacity', '0.45'); // 뺀 칸은 흐리게
   expect(state.photo.uploads).toEqual([]);
   // [저장]: 글 저장이 끝나면 창이 먼저 닫히고, 그때 고른 사진만 받아 같은 한 묶음 올리기 길로 하나씩.
-  await page.locator('#meetingTranscript').fill('가짜 결과 내용');
+  await fillRecordText(page.locator('#meetingTranscript'),'가짜 결과 내용');
   state.photo.hold = true;
   await page.locator('#saveMeetingBtn').click();
   await expect(page.locator('#meetingModal')).toBeHidden();

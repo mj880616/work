@@ -8,6 +8,9 @@
 .memo-th-row time { flex:none; font-size:12px; color:var(--kptu-muted); }
 .memo-th-text { flex:1 1 auto; min-width:0; overflow-wrap:anywhere; }
 .memo-th-text p { margin:0; white-space:pre-wrap; }
+/* READ-메모링크: 메모 글 속 주소(링크만 글자와 다르게 — 밑줄 + 앱 링크 색). 긴 주소는 칸 안에서 줄을 바꾼다. */
+a.memo-th-link { color:var(--kptu-link,var(--kptu-primary-ink)); text-decoration:underline; text-underline-offset:2px; overflow-wrap:anywhere; word-break:break-all; }
+a.memo-th-link:focus-visible { outline:2px solid var(--kptu-link,var(--kptu-primary-ink)); outline-offset:1px; border-radius:2px; }
 .memo-th-quote, .memo-line-text q { display:block; margin:0 0 2px; font-size:12px; color:var(--kptu-muted); }
 .memo-line-text q { display:inline; }
 /* 줄 단추는 공용 6가지 그대로([수정] 글자 버튼 .row-act, ✕ 아이콘 .icon-btn) — 자리만 정한다. */

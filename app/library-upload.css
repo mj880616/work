@@ -200,9 +200,9 @@
 #appView #libraryView #documentList .lu-node-head .lu-node-count{font-weight:var(--ds-weight-regular,400)}
 #appView #libraryView #documentList .lu-node-head > .lu-node-more{width:28px;height:32px;margin:0 2px 0 auto;border-radius:var(--kptu-radius-sm,6px);font-size:inherit;font-weight:400}
 #appView #libraryView #documentList .lu-node-head > .lu-node-more::after{inset:calc((32px - var(--kptu-touch-target,44px)) / 2) -8px}
-#appView #libraryView #documentList .lu-node-body > .lu-row{padding-left:calc(12px + (var(--lu-depth,0) + 1) * var(--ft-indent,22px))}
-#appView #libraryView #documentList .lu-node-body > .ft-more-row{padding-left:calc(12px + (var(--lu-depth,0) + 1) * var(--ft-indent,22px))}
-#appView #libraryView #documentList .lu-node-body > .lu-node-empty{padding-left:calc(12px + (var(--lu-depth,0) + 1) * var(--ft-indent,22px))}
+#appView #libraryView #documentList .lu-node-body > .lu-row{padding-left:calc(12px + (var(--lu-depth,0) + 1) * var(--ft-indent,22px) + var(--ft-item-shift,0px))}
+#appView #libraryView #documentList .lu-node-body > .ft-more-row{padding-left:calc(12px + (var(--lu-depth,0) + 1) * var(--ft-indent,22px) + var(--ft-item-shift,0px))}
+#appView #libraryView #documentList .lu-node-body > .lu-node-empty{padding-left:calc(12px + (var(--lu-depth,0) + 1) * var(--ft-indent,22px) + var(--ft-item-shift,0px))}
 /* 폰: 목록 상자 안쪽 여백도 [파일] 상자처럼 없다(줄이 상자 테두리까지, 구분선이 상자 끝까지). 상자 안 다른 줄(안내·고르기 줄)은 [파일] 줄과 같은 12px 안쪽. */
 @media(max-width:760px){
   #appView #libraryView #libraryListCard{padding:0;overflow:hidden}
@@ -416,6 +416,20 @@
 .lu-move-acts{display:flex;gap:6px;margin-top:4px}
 .lu-move-picker .lu-move-acts button{flex:1 1 0}
 @media(max-width:760px){.lu-move-picker button{min-height:40px}.lu-move-find{height:40px}}
+/* V91-MD1 ② 매체 고르기 C안(panes): PC·폴드 펼침 = 왼쪽 묶음 | 오른쪽 매체, 폰 = 위 묶음 두 줄 격자 + 아래 매체. 열 때부터 높이를 정해 두어 묶음을 눌러도 창이 늘고 줄지 않는다. */
+/* V92-MD3: 칸 높이 = 가장 긴 쪽 줄 수(--lu-rows, 줄 32px) — 줄이 칸 안에서 잘리지 않는다. 화면이 모자랄 때만 칸 안이 밀린다. */
+.lu-move-panes-on .lu-move-list{display:grid;grid-template-columns:minmax(0,38%) minmax(0,1fr);grid-template-rows:minmax(0,1fr);height:min(calc(var(--lu-rows,10)*32px + 8px),calc(100vh - 160px));overflow:hidden}
+.lu-move-left,.lu-move-right{min-width:0;min-height:0;overflow:auto;overscroll-behavior:contain}
+.lu-move-right{border-left:var(--ds-line-width,1px) solid var(--ds-line,var(--kptu-border));padding-left:4px}
+.lu-move-left{padding-right:4px}
+.lu-move-pane.is-open{background:var(--kptu-primary-soft);font-weight:var(--ds-weight-medium,500)}
+.lu-move-mark{position:relative;flex:none;display:inline-grid;place-items:center;box-sizing:border-box;width:22px;height:22px;border-radius:var(--kptu-radius-sm,4px);background:var(--kptu-primary-soft);color:var(--kptu-ink);font-size:var(--ds-text-meta,12px);font-weight:var(--ds-weight-medium,500);line-height:1}
+.lu-move-picker .lu-move-mark .lu-move-dot{position:absolute;right:-3px;bottom:-3px;flex:none;width:8px;height:8px;min-width:8px}
+@media(max-width:760px){
+  .lu-move-panes-on .lu-move-list{display:block;height:auto;overflow-x:hidden;overflow-y:auto}
+  .lu-move-panes-on .lu-move-left{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-content:start;overflow:visible;padding:0 0 4px}
+  .lu-move-panes-on .lu-move-right{overflow:visible;border-left:0;border-top:var(--ds-line-width,1px) solid var(--ds-line,var(--kptu-border));padding:4px 0 0}
+}
 
 /* LIB-폴더로옮기기 ③: 종류·담당조직·월별로 묶은 화면에서 파일을 끌기 시작하면 왼쪽에 뜨는 작은 폴더 목록(놓을 곳). */
 .lu-drop-panel{position:fixed;left:8px;top:72px;z-index:90;box-sizing:border-box;display:flex;flex-direction:column;width:208px;max-height:calc(100vh - 96px);padding:6px;border:1px solid var(--kptu-border);border-radius:var(--kptu-radius-md);background:var(--kptu-surface);color:var(--kptu-ink);box-shadow:var(--kptu-shadow-float);overflow:hidden}

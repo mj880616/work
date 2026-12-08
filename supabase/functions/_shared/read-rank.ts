@@ -236,6 +236,9 @@ export const REC_SIGNAL_SCORE = 1; // 별표·보관·메모한 글의 매체 +1
 export const REC_SIGNAL_BACK_DAYS = 60;
 export const REC_FOREIGN_MIN = 2; // 묶음 안 외국 글 자리 2~3(있을 때만)
 export const REC_FOREIGN_MAX = 3;
+export const REC_OPINION_MIN = 3; // 묶음 안 분류별 최소 자리(2026-12-08 사용자 결정): 사설·칼럼 3
+export const REC_ORG_MIN = 2; // 단체 글(사회운동 글, type=outside) 2~3(있을 때만)
+export const REC_ORG_MAX = 3;
 export const REC_WHY_CHARS = 40;
 export const REC_AVOID_MAX = 30; // 제외 키워드 최대 수(읽는 줄 상한)
 
@@ -344,23 +347,34 @@ export function scoreRecs(rows: RecRow[], o: RecOptions = {}): RecCandidate[] {
   return out.sort((a, b) => b.score - a.score || (b.at > a.at ? 1 : b.at < a.at ? -1 : 0));
 }
 
-// 묶음 고르기(설계 4-1): 점수 차례로 size개. 한 매체는 묶음의 1/3까지, 외국 글은 2~3개(있을 때만).
-// 자리가 남으면(글이 모자라면) 매체·외국 상한을 풀어 채운다. 같은 제목은 scoreRecs가 이미 하나만 남겼다.
+// 묶음 고르기(설계 4-1): 먼저 분류별 최소 자리(사설·칼럼 3 → 외국 2 → 단체 글 2)를 점수 차례로 채우고(후보가 모자라면 있는 만큼),
+// 나머지는 점수 차례로 size개까지. 한 매체는 묶음의 1/3까지, 외국 글·단체 글은 3개까지(자리가 남으면 상한을 풀어 채운다).
+// size가 작으면 최소 자리도 size를 넘지 못한다(하루 개수 rec_size 그대로). 같은 제목은 scoreRecs가 이미 하나만 남겼다.
+// 분류는 기존 값 재사용(새 표·칸 없음): type='outside' → 단체 글, group='opinion' → 사설·칼럼, group='foreign' → 외국.
 // 제외 키워드에 걸린 글(avoided)은 다른 글로 다 채우지 못할 때만 맨 마지막에 넣는다(상한 때문에 앞으로 끼어들지 않게).
+export type RecCategory = "opinion" | "foreign" | "org" | "other";
+export const recCategoryOf = (r: Pick<RecCandidate, "type" | "group">): RecCategory =>
+  r.type === "outside" ? "org" : r.group === "opinion" ? "opinion" : r.group === "foreign" ? "foreign" : "other";
 export function pickRecs(pool: RecCandidate[], size: number): RecCandidate[] {
   const n = Math.max(0, Math.min(REC_MAX, Math.floor(size)));
   const cap = Math.max(1, Math.floor(n / 3));
   const picked = new Set<string>(), bySource = new Map<string, number>();
-  let foreign = 0;
+  let foreign = 0, org = 0;
   const srcOf = (r: RecCandidate) => r.sourceKey || r.publisher || "";
-  const fits = (r: RecCandidate) => (!srcOf(r) || (bySource.get(srcOf(r)) || 0) < cap) && (r.group !== "foreign" || foreign < REC_FOREIGN_MAX);
+  const fits = (r: RecCandidate) => (!srcOf(r) || (bySource.get(srcOf(r)) || 0) < cap)
+    && (r.group !== "foreign" || foreign < REC_FOREIGN_MAX) && (r.type !== "outside" || org < REC_ORG_MAX);
   const add = (r: RecCandidate) => {
     picked.add(r.id);
     if (srcOf(r)) bySource.set(srcOf(r), (bySource.get(srcOf(r)) || 0) + 1);
     if (r.group === "foreign") foreign++;
+    if (r.type === "outside") org++;
   };
   const clean = pool.filter((r) => !r.avoided);
-  for (const r of clean) { if (picked.size >= n || foreign >= REC_FOREIGN_MIN) break; if (r.group === "foreign" && fits(r)) add(r); }
+  const mins: [RecCategory, number][] = [["opinion", REC_OPINION_MIN], ["foreign", REC_FOREIGN_MIN], ["org", REC_ORG_MIN]];
+  for (const [cat, min] of mins) {
+    let got = 0;
+    for (const r of clean) { if (picked.size >= n || got >= min) break; if (recCategoryOf(r) === cat && fits(r)) { add(r); got++; } }
+  }
   for (const r of clean) { if (picked.size >= n) break; if (!picked.has(r.id) && fits(r)) add(r); }
   for (const r of clean) { if (picked.size >= n) break; if (!picked.has(r.id)) add(r); }
   for (const r of pool) { if (picked.size >= n) break; if (!picked.has(r.id)) add(r); }

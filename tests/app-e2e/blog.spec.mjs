@@ -1,4 +1,4 @@
-// BLOG ③(docs/design/blog.md 2·9절): 앱 안 [블로그] — 내 프로필 › 블로그 → 켜기 → 게시판 만들기 → 노트 ⋯ [블로그에 게시] → 글 목록·미리보기(공개 주소) →
+// BLOG ③(docs/design/blog.md 2·9절): 앱 안 [블로그] — 내 프로필 › 블로그 → 켜기 → 게시판 만들기 → 노트 ⋯ [공유…] 창 블로그 칸(V91-NM1 ②) → 글 목록·미리보기(공개 주소) →
 // [공개 끄기] → 새로 고침 뒤에도 서버 상태 그대로. 운영자 기능 blog가 없는 이용자에게는 줄·메뉴 칸이 없다. 서버는 page.route 메모리 표로 흉내 낸다
 // (표 정책·공개 읽기 처리 코드는 tests/security/blog-*.test.mjs, 서버 길 순서는 tests/blog-store.test.mjs). 값은 모두 합성.
 import { test, expect } from '@playwright/test';
@@ -103,27 +103,38 @@ for (const width of [412, 1280]) test(`운영자: 블로그 켜기 → 게시판
   await expect(view.locator('.bg-row .bg-name')).toHaveText(['일기']);
   expect(server.boards.map(b => b.name)).toEqual(['일기']);
 
-  // 노트 ⋯ → [블로그에 게시] → 게시판 선택 → 올리기
+  // V91-NM1 ②: 노트 ⋯ [공유…] → 창의 블로그 칸(스위치 '안 올림' + [게시판 ▾] + [올리기]) → 고른 게시판에 바로 올리기(창은 열린 채)
   await go(page, 'basket');
   const menu = await openNoteMenu(page);
-  await expect(menu.locator('[data-note-blog-make]')).toHaveText('블로그에 게시');
-  await expect(menu.locator('[data-note-blog-again],[data-note-blog-off]')).toHaveCount(0);
-  await menu.locator('[data-note-blog-make]').click();
-  const modal = page.locator('#blogPublishModal');
-  await expect(modal).toBeVisible();
-  await expect(modal.locator('input[name="bgBoard"]:checked + span')).toHaveText('일기');
-  await modal.locator('[data-sfm-ok]').click();
+  await expect(menu.locator('[data-note-share]')).toHaveText('공유…');
+  await expect(menu.locator('[data-note-blog-make],[data-note-blog-again],[data-note-blog-off]')).toHaveCount(0);
+  await menu.locator('[data-note-share]').click();
+  const panel = page.locator('#noteShareSheet');
+  await expect(panel).toBeVisible();
+  const blog = panel.locator('[data-ns-sec="blog"]');
+  await expect(blog.locator('.ns-state')).toHaveText('안 올림');
+  await expect(blog.locator('[data-ns-act="blog-toggle"]')).toHaveAttribute('aria-checked', 'false');
+  await expect(blog.locator('[data-ns-board] option')).toHaveText(['게시판: 일기']);
+  await blog.locator('[data-ns-act="blog-up"]').click();
   await expect.poll(() => server.posts.length).toBe(1);
   expect(Object.keys(server.posts[0]).filter(k => !['id', 'public_key', 'published_at', 'republished_at'].includes(k)).sort()).toEqual(['board_id', 'note_id', 'page_id', 'workspace_id']);
+  expect(server.posts[0].board_id).toBe(server.boards[0].id);
   expect(server.pages).toMatchObject([{ title: '오늘 쓴 글', status: 'published' }]);
   expect(JSON.stringify(server.pages[0].blocks)).toContain('본문 한 줄');
   expect(JSON.stringify(server.pages[0].blocks)).not.toContain('drive:');
 
-  // 올린 뒤 ⋯: [다시 게시]·[공개 끄기]
+  // 올린 뒤 같은 창: '올라감' · '일기 게시판 · 날짜 올림' · [지금 노트로 바꾸기][글 보기][링크 복사]
+  await expect(blog.locator('.ns-state')).toHaveText('올라감');
+  await expect(blog.locator('[data-ns-act="blog-toggle"]')).toHaveAttribute('aria-checked', 'true');
+  await expect(blog.locator('[data-ns-blog-where]')).toContainText('일기 게시판 · 12.05 올림');
+  await expect(blog.locator('button.ns-btn')).toHaveText(['지금 노트로 바꾸기', '글 보기', '링크 복사']);
+  await blog.locator('[data-ns-act="blog-again"]').click();
+  await expect.poll(() => server.posts[0].republished_at).toBeTruthy();
   await page.keyboard.press('Escape');
+  await expect(panel).toBeHidden();
+  // 메뉴 [공유…] 오른쪽 작은 글자 = 켜진 것
   await page.locator(`#noteRows [data-note-row-more="${N1}"]`).click();
-  await expect(page.locator('#noteDocMenu [data-note-blog-again]')).toHaveText('다시 게시');
-  await expect(page.locator('#noteDocMenu [data-note-blog-off]')).toHaveText('공개 끄기');
+  await expect(page.locator('#noteDocMenu [data-note-share] .note-share-on')).toHaveText('블로그');
   await page.keyboard.press('Escape');
 
   // 블로그 화면: 게시판 목록(글 1) → 글 목록 → 글 미리보기(공개 주소)
@@ -156,7 +167,39 @@ for (const width of [412, 1280]) test(`운영자: 블로그 켜기 → 게시판
   expect(errors).toEqual([]);
 });
 
-test('이용자(blog 기능 없음): 내 프로필에 블로그 줄이 없고 노트 ⋯에 블로그 칸이 없으며 블로그 표를 읽지 않는다', async ({ page }) => {
+// V91-NM1 ②: 창의 블로그 스위치를 끄면 블로그에서 내린다(짝 줄·페이지 삭제, 노트는 그대로). 블로그가 꺼져 있으면 [올리기]는 고르기 창(블로그 이름·게시판)을 거친다.
+for (const width of [412, 1280]) test(`운영자: [공유…] 창 블로그 스위치 끄기 = 내리기, 꺼진 블로그는 [올리기]가 고르기 창 (${width}px)`, async ({ page }) => {
+  const server = blogServer({ features: ['blog'] });
+  server.blogs.push({ id: 'b1', workspace_id: workspace.id, title: '내 글 모음', intro: '', enabled: false, indexable: false });
+  server.boards.push({ id: 'bd1', workspace_id: workspace.id, name: '일기', sort: 0, public_key: 'a'.repeat(10) });
+  await page.setViewportSize({ width, height: 860 });
+  const errors = []; page.on('pageerror', e => errors.push(e.message));
+  await boot(page, server);
+  const menu = await openNoteMenu(page);
+  await menu.locator('[data-note-share]').click();
+  const blog = page.locator('#noteShareSheet [data-ns-sec="blog"]');
+  // 꺼진 블로그: 게시판 고르기 칸 없이 [올리기] → 창을 닫고 고르기 창.
+  await expect(blog.locator('[data-ns-board]')).toHaveCount(0);
+  await blog.locator('[data-ns-act="blog-pick"]').first().click();
+  const modal = page.locator('#blogPublishModal');
+  await expect(modal).toBeVisible();
+  await expect(page.locator('#noteShareSheet')).toBeHidden();
+  await modal.locator('[data-sfm-ok]').click();
+  await expect.poll(() => server.posts.length).toBe(1);
+  expect(server.blogs[0].enabled).toBe(true);
+  // 다시 연 창: 스위치 켜짐 → 끄기 = 내리기.
+  await page.locator(`#noteRows [data-note-row-more="${N1}"]`).click();
+  await page.locator('#noteDocMenu [data-note-share]').click();
+  await expect(blog.locator('[data-ns-act="blog-toggle"]')).toHaveAttribute('aria-checked', 'true');
+  await blog.locator('[data-ns-act="blog-toggle"]').click();
+  await expect.poll(() => server.posts.length).toBe(0);
+  await expect.poll(() => server.pages.length).toBe(0);
+  await expect(blog.locator('[data-ns-act="blog-toggle"]')).toHaveAttribute('aria-checked', 'false');
+  await expect(blog.locator('.ns-state')).toHaveText('안 올림');
+  expect(errors).toEqual([]);
+});
+
+test('이용자(blog 기능 없음): 내 프로필에 블로그 줄이 없고 노트 [공유…] 창에 블로그 칸이 없으며 블로그 표를 읽지 않는다', async ({ page }) => {
   const server = blogServer({ features: [] });
   await page.setViewportSize({ width: 412, height: 860 });
   await boot(page, server);
@@ -165,8 +208,65 @@ test('이용자(blog 기능 없음): 내 프로필에 블로그 줄이 없고 �
   await expect(page.locator('[data-ps-goto="blog"]')).toHaveCount(0);
   const menu = await openNoteMenu(page);
   await expect(menu.locator('[data-note-blog-make],[data-note-blog-again],[data-note-blog-off]')).toHaveCount(0);
+  await menu.locator('[data-note-share]').click();
+  await expect(page.locator('#noteShareSheet [data-ns-sec="send"]')).toBeVisible();
+  await expect(page.locator('#noteShareSheet [data-ns-sec="blog"]')).toHaveCount(0);
+  await page.keyboard.press('Escape');
   await go(page, 'blog');
   await expect(page.locator('#blogView')).toContainText('쓸 수 없는 기능');
   expect(server.app_blogsCalls || []).toEqual([]);
   expect(server.app_blog_postsCalls || []).toEqual([]);
+});
+
+// V91-NM3 [공유…] 창 모양 지킴: ① 스위치 = 알약 바탕(--ds-switch-* 크기) 안에 손잡이 칸이 들어가고, 공용 단추 규칙의 '누르는 면'(::after 44px)이 손잡이를 키우지 않는다.
+// ② 주 동작 단추([지금 노트로 바꾸기])의 글자가 바탕과 구분되고(밝은·어두운 모드 둘 다) 옆 단추와 같은 높이.
+for (const [width, scheme] of [[1280, 'light'], [412, 'light'], [1280, 'dark'], [412, 'dark']]) test(`[공유…] 창 모양: 스위치 크기·주 단추 글자색·높이 (${width}px ${scheme})`, async ({ page }) => {
+  const server = blogServer({ features: ['blog'] });
+  server.blogs.push({ id: 'b1', workspace_id: workspace.id, title: '내 글 모음', intro: '', enabled: true, indexable: false });
+  server.boards.push({ id: 'bd1', workspace_id: workspace.id, name: '일기', sort: 0, public_key: 'a'.repeat(10) });
+  await page.emulateMedia({ colorScheme: scheme });
+  await page.setViewportSize({ width, height: 860 });
+  const errors = []; page.on('pageerror', e => errors.push(e.message));
+  await boot(page, server);
+  const menu = await openNoteMenu(page);
+  await menu.locator('[data-note-share]').click();
+  const panel = page.locator('#noteShareSheet');
+  await expect(panel).toBeVisible();
+  // 링크·블로그 둘 다 켠다(스위치 켜짐 모양 + 올라감 칸의 주 단추).
+  const blog = panel.locator('[data-ns-sec="blog"]');
+  await blog.locator('[data-ns-act="blog-up"]').click();
+  await expect(blog.locator('.ns-state')).toHaveText('올라감');
+  await panel.locator('[data-ns-sec="link"] [data-ns-act="link-make"]').click();
+  await expect(panel.locator('[data-ns-sec="link"] .ns-state')).toHaveText('열림');
+  const m = await panel.evaluate(root => {
+    const px = v => parseFloat(v), rgb = c => (c.match(/[\d.]+/g) || []).map(Number);
+    const lum = ([r, g, b]) => { const f = x => { x /= 255; return x <= .03928 ? x / 12.92 : ((x + .055) / 1.055) ** 2.4; }; return .2126 * f(r) + .7152 * f(g) + .0722 * f(b); };
+    const ratio = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x + .05) / (y + .05); };
+    const tok = n => px(getComputedStyle(document.documentElement).getPropertyValue(n));
+    const sws = [...root.querySelectorAll('.ns-switch')].map(sw => {
+      const r = sw.getBoundingClientRect(), k = sw.querySelector('.ns-knob').getBoundingClientRect(), a = getComputedStyle(sw, '::after'), b = getComputedStyle(sw, '::before');
+      return { checked: sw.getAttribute('aria-checked'), w: r.width, h: r.height, kw: k.width, kh: k.height, inside: k.left >= r.left - .5 && k.right <= r.right + .5 && k.top >= r.top - .5 && k.bottom <= r.bottom + .5,
+        beforeW: px(b.width), beforeH: px(b.height), afterW: px(a.width), afterH: px(a.height), track: getComputedStyle(sw, '::before').backgroundColor, knob: getComputedStyle(sw.querySelector('.ns-knob')).backgroundColor };
+    });
+    const prim = root.querySelector('[data-ns-act="blog-again"]'), sec = root.querySelector('[data-ns-act="blog-view"]'), ps = getComputedStyle(prim);
+    return { sws, tw: tok('--ds-switch-width'), th: tok('--ds-switch-height'), tk: tok('--ds-switch-knob'), primCls: prim.className, primColor: rgb(ps.color), primBg: rgb(ps.backgroundColor),
+      contrast: ratio(rgb(ps.color), rgb(ps.backgroundColor)), primH: prim.getBoundingClientRect().height, secH: sec.getBoundingClientRect().height };
+  });
+  expect(m.sws).toHaveLength(2);
+  for (const s of m.sws) {
+    expect(s.checked).toBe('true');
+    // 상자 = 바탕 = 토큰 크기, 손잡이는 토큰 크기로 상자 안(44px로 커지지 않음).
+    expect([s.w, s.h]).toEqual([m.tw, m.th]);
+    expect([s.beforeW, s.beforeH]).toEqual([m.tw, m.th]);
+    expect([s.kw, s.kh]).toEqual([m.tk, m.tk]);
+    expect(s.inside).toBe(true);
+    // 누르는 면(공용 ::after)은 손잡이를 키우지 않고 44px 이상으로 남는다.
+    expect(Math.min(s.afterW, s.afterH)).toBeGreaterThanOrEqual(44);
+    expect(s.track).not.toBe(s.knob);
+  }
+  // 주 동작 단추: 글자와 바탕이 구분(대비 4.5 이상), 옆 단추와 같은 높이.
+  expect(m.primCls).toContain('primary');
+  expect(m.contrast).toBeGreaterThanOrEqual(4.5);
+  expect(m.primH).toBe(m.secH);
+  expect(errors).toEqual([]);
 });

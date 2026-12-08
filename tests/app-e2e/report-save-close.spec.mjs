@@ -11,6 +11,7 @@ import {signInWithSession} from './helpers/session-login.mjs';
 import {openMeetingResult,closeMeetingResult} from './helpers/meeting-open.mjs';
 
 import {addReport} from './helpers/report-add.mjs';
+import {fillRecordText} from './helpers/record-doc.mjs';
 const BASE=process.env.APP_E2E_ORIGIN||'http://127.0.0.1:8123';
 const SB='https://xmlkxfjeagycwttklxjw.supabase.co';
 const NEW_ID='11111111-1111-4111-8111-111111111111';
@@ -78,7 +79,7 @@ async function fillReport(page,{photos=7,papers=['자료.hwp']}={}){
   const select=page.locator('#meetingNameSelect');if(await select.isVisible())await select.selectOption('__other__');
   await page.locator('#meetingTitle').fill('가짜 회의');
   await fillDateTime(page,'#meetingAt','2026-11-10T10:00');
-  await page.locator('#meetingTranscript').fill('가짜 결과');
+  await fillRecordText(page.locator('#meetingTranscript'),'가짜 결과');
   if(photos)await page.locator('#meetingPhotoFiles').setInputFiles(Array.from({length:photos},(_,i)=>photo(i+1)));
   if(papers.length)await page.locator('#meetingFiles').setInputFiles(papers.map(name=>paper(name)));
 }

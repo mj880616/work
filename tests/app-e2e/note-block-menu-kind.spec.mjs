@@ -74,7 +74,7 @@ for (const s of [{name: '폰 412', w: 412, h: 800}]) {
       const m = await menu.boundingBox();
       expect(m.y + m.height).toBeLessThanOrEqual(800 - 60); // 하단바에 안 가림
       await expect(menu.locator('[data-ed-block-cmd]').first()).toBeVisible();
-      expect(m.height).toBeLessThan(260); // 항목이 줄어 짧다(글 블록 메뉴는 400px 가까이)
+      expect(m.height).toBeLessThan(360); // 항목이 줄어 짧다(폰 한 줄 44px: 글 블록 메뉴는 600px 가까이)
       // 바깥을 눌러 닫고, 이번엔 브라우저가 pointercancel을 낸 경우.
       await page.touchscreen.tap(200, 700); await expect(menu).toBeHidden();
       await finger(page, fig, ['down', 'wait', 'native', 'cancel']);
@@ -102,7 +102,7 @@ for (const s of [{name: '폰 412', w: 412, h: 800}]) {
       await expect.poll(() => page.evaluate(() => window.ed.getValue().doc.content[1].attrs?.width ?? null)).toBe(null);
     });
 
-    test('글 블록 메뉴에는 바꾸기가 있고, 표·코드·구분선 메뉴는 그 블록에 쓸 수 있는 항목만 · 표 [아래에 줄]이 적용된다', async ({page}) => {
+    test('글 블록 메뉴에는 바꾸기가 있고, 표·코드·구분선 메뉴는 그 블록에 쓸 수 있는 항목만 · 표 [아래에 행]이 적용된다', async ({page}) => {
       await open(page, ed1(p('글'), table, {type: 'code_block', content: [{type: 'text', text: 'a'}]}, {type: 'horizontal_rule'}), 'blocks=on');
       const menu = page.getByRole('menu', {name: '블록 메뉴'}), btn = page.locator('.ed-bar .ed-tools > [data-ed-cmd="blocks"]');
       await page.locator('.ed-input p').first().tap();
@@ -113,8 +113,8 @@ for (const s of [{name: '폰 412', w: 412, h: 800}]) {
       await page.locator('.ed-input td').first().tap();
       await btn.tap();
       await expect(menu).toHaveAttribute('data-ed-kind', 'table');
-      expect(await items(menu)).toEqual(['위에 줄', '아래에 줄', '왼쪽에 칸', '오른쪽에 칸', '줄 삭제', '칸 삭제', '머리줄', '복제', '삭제']);
-      await menu.getByRole('menuitem', {name: '아래에 줄'}).tap();
+      expect(await items(menu)).toEqual(['위에 행', '아래에 행', '왼쪽에 열', '오른쪽에 열', '행 삭제', '열 삭제', '머리줄', '들여쓰기', '내어쓰기', '복제', '삭제']);
+      await menu.getByRole('menuitem', {name: '아래에 행'}).tap();
       await expect(page.locator('.ed-input tr')).toHaveCount(3);
       await page.locator('.ed-input pre').first().tap();
       await btn.tap();

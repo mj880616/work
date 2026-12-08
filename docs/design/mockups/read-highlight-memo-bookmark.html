@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>시안 — 읽기 형광펜·메모 · 읽을 거리 줄 · 책갈피 리본 (V89-HL1)</title>
+<style>
+:root{--ink:#2b2f33;--muted:#6b7177;--faint:#9aa0a6;--line:#dfe2e5;--bg:#f6f7f8;--surface:#fff;--soft:#eef1f3;--accent:#3d6f8f;--accent-soft:#e6eef3;
+--hl-y:#f3e7a6;--hl-g:#cfe5c4;--hl-b:#c5dbea;--hl-p:#ecd0d8;--hd-y:#e0c24a;--hd-g:#8fc07a;--hd-b:#6fa3c9;--hd-p:#d58aa0;--h:32px}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--ink:#e3e5e7;--muted:#a3a9ae;--faint:#7c8287;--line:#3a3f44;--bg:#1d2023;--surface:#25292c;--soft:#2f3438;--accent:#8db6cf;--accent-soft:#2d3b45;
+--hl-y:#5b5326;--hl-g:#2f4a2b;--hl-b:#2b4457;--hl-p:#573441;--hd-y:#a88f2a;--hd-g:#5c9348;--hd-b:#4a7ea3;--hd-p:#a85d77}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:13px/1.5 system-ui,-apple-system,"Apple SD Gothic Neo","Noto Sans KR",sans-serif}
+.page{max-width:1340px;margin:0 auto;padding:16px}
+h1{font-size:18px;margin:0 0 4px}h2{font-size:15px;margin:30px 0 6px;padding-top:12px;border-top:1px solid var(--line)}
+p.lead,.note{color:var(--muted);margin:0 0 8px}
+.row{display:flex;flex-wrap:wrap;gap:16px;align-items:flex-start}
+.opt{margin:0}.cap{font-weight:600;margin:8px 0 4px}.cap small{color:var(--muted);font-weight:400}
+.ph{width:412px;background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:8px 12px;position:relative}
+.pc{width:1280px;background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:10px 16px;position:relative;overflow:auto}
+.scroll{overflow-x:auto}
+/* 글 */
+.art p{margin:6px 0;font-size:14px;line-height:1.7}
+.hl{padding:0 1px;border-radius:2px}.hl.y{background:var(--hl-y)}.hl.g{background:var(--hl-g)}.hl.b{background:var(--hl-b)}
+.memoln{display:block;margin:-2px 0 6px 10px;padding-left:8px;border-left:2px solid var(--hd-y);font-size:12px;color:var(--muted);font-family:"Noto Serif KR",Georgia,serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.memoln.g{border-color:var(--hd-g)}.memoln.b{border-color:var(--hd-b)}
+/* 선택 창 */
+.bar{display:inline-flex;align-items:center;gap:2px;height:34px;padding:0 6px;background:var(--surface);border:1px solid var(--line);border-radius:8px;box-shadow:0 2px 8px #0002}
+.bar i{width:20px;height:20px;border-radius:50%;display:inline-block;margin:0 2px}
+.bar .sep{width:1px;height:18px;background:var(--line);margin:0 4px}
+.bar b{font-weight:400;font-size:12px;padding:0 8px;color:var(--ink)}
+.bar.col{flex-direction:column;height:auto;padding:6px;align-items:flex-start;gap:4px}
+.bar.col .l{display:flex;align-items:center;gap:2px}
+.y1{background:var(--hl-y)}.g1{background:var(--hl-g)}.b1{background:var(--hl-b)}.p1{background:var(--hl-p)}
+.y2{background:var(--hd-y)}.g2{background:var(--hd-g)}.b2{background:var(--hd-b)}.p2{background:var(--hd-p)}
+.sel{background:var(--accent-soft);outline:1px solid var(--accent)}
+/* 줄 */
+.li{display:flex;align-items:center;gap:8px;min-height:48px;padding:6px 4px;border-bottom:1px solid var(--line);position:relative}
+.li .t{flex:1;min-width:0}.li .t b{display:block;font-size:14px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.li .t span{color:var(--muted);font-size:12px}
+.li.hover{background:var(--soft)}
+.ic{display:inline-grid;place-items:center;width:28px;height:28px;border-radius:6px;color:var(--muted);font-size:14px;flex:none}
+.ic.faint{color:var(--faint)}
+.ic svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:1.6}
+.ic.on svg{fill:var(--accent);stroke:var(--accent)}
+.ctx{position:absolute;right:8px;top:44px;width:150px;background:var(--surface);border:1px solid var(--line);border-radius:8px;box-shadow:0 2px 8px #0002;padding:4px;z-index:2}
+.ctx div{padding:5px 8px;border-radius:5px;font-size:12px}.ctx div:hover{background:var(--soft)}
+/* 리본 */
+.rb{position:absolute;top:0;right:12px;width:12px;height:20px;background:var(--accent);clip-path:polygon(0 0,100% 0,100% 100%,50% 70%,0 100%)}
+.rb.l{right:auto;left:0;top:6px;bottom:6px;height:auto;width:3px;clip-path:none}
+.ttl{display:flex;align-items:center;gap:4px}.ttl svg{width:11px;height:14px;fill:var(--accent);flex:none}
+.thumb{width:84px;height:84px;background:var(--soft);border-radius:6px;position:relative;display:inline-block;margin:4px}
+.thumb .rb{right:6px;width:14px;height:22px}
+.thumb .st{position:absolute;right:6px;top:4px;color:var(--faint);font-size:16px}
+.tbl{border-collapse:collapse;margin:6px 0}.tbl td,.tbl th{border:1px solid var(--line);padding:4px 8px;text-align:left;font-size:12px}
+.ask{background:var(--accent-soft);padding:8px 12px;border-radius:6px;margin-top:20px}
+</style>
+</head>
+<body><div class="page">
+<h1>읽기 형광펜·메모 · 읽을 거리 줄 · 책갈피 리본 시안 (V89-HL1)</h1>
+<p class="lead">합성 글·가짜 매체만 씁니다. 화면 폭 412(폰)·1280(PC). 콤팩트·테두리 없는 단추·톤다운. 이미 정한 말(결정 G·H): 이름은 <b>'메모' 하나</b>, 밑줄 기능 없음(형광펜만), 메모는 붙은 자리에 보임, 저장 표시는 별표 대신 책갈피 리본(꽉 찬 강조색).</p>
+
+<h2>1. 글을 읽다가 고르면 뜨는 창 — 형광펜 8색(옅은 4 + 진한 4)·메모</h2>
+<p class="note">지금 앱은 형광펜 5색 + [밑줄 저장][메모(노트로)][노트로][복사][공유]. 새 안은 8색으로 늘리고 '메모'를 그 자리에 붙입니다(8색은 서버 검사 변경이 필요한 DB 일 — CC가 별도로 처리).</p>
+<div class="row">
+ <div class="opt"><div class="cap">1-가 한 줄 창 <small>(결정 G 그대로)</small></div>
+  <div class="ph art"><p>어제 열린 <span class="hl sel">가상 지역 토론회에서 나온 이야기는 크게 세 가지였다.</span> 첫째는 시간이다.</p>
+   <div class="bar"><i class="y1"></i><i class="g1"></i><i class="b1"></i><i class="p1"></i><span class="sep"></span><i class="y2"></i><i class="g2"></i><i class="b2"></i><i class="p2"></i><span class="sep"></span><b>메모</b><b>⋯</b></div>
+   <p class="note" style="margin-top:6px">폰 412 — 색 8개 + 메모 + ⋯ 한 줄(약 380px). ⋯ 안: 복사·공유·노트로·지우기.</p></div></div>
+ <div class="opt"><div class="cap">1-나 두 줄 창 <small>(색 위, 동작 아래)</small></div>
+  <div class="ph art"><p>어제 열린 <span class="hl sel">가상 지역 토론회에서 나온 이야기는 크게 세 가지였다.</span> 첫째는 시간이다.</p>
+   <div class="bar col"><div class="l"><i class="y1"></i><i class="g1"></i><i class="b1"></i><i class="p1"></i><span class="sep"></span><i class="y2"></i><i class="g2"></i><i class="b2"></i><i class="p2"></i></div><div class="l"><b>메모</b><b>복사</b><b>공유</b><b>노트로</b><b>⋯</b></div></div>
+   <p class="note" style="margin-top:6px">색과 동작이 섞이지 않고 좁은 폭(접은 폴드 344)에서도 안전. 대신 높이 2배.</p></div></div>
+ <div class="opt"><div class="cap">1-다 색은 한 점, 누르면 펼침</div>
+  <div class="ph art"><p>어제 열린 <span class="hl sel">가상 지역 토론회에서 나온 이야기는 크게 세 가지였다.</span> 첫째는 시간이다.</p>
+   <div class="bar"><i class="y1"></i><b>▾</b><span class="sep"></span><b>메모</b><b>복사</b><b>공유</b><b>⋯</b></div>
+   <p class="note" style="margin-top:6px">가장 콤팩트. 마지막에 쓴 색을 한 번에 칠하고, ▾로 8색.</p></div></div>
+</div>
+<div class="cap" style="margin-top:14px">1-라 칠한 뒤 글 모양 <small>(세 안 공통 · 결정 G: 메모는 칠한 문단 아래 한 줄, 길면 …, 누르면 펼침)</small></div>
+<div class="ph art"><p>어제 열린 <span class="hl y">가상 지역 토론회에서 나온 이야기는 크게 세 가지였다.</span> 첫째는 시간이다.</p><span class="memoln">회의 시간을 늦추자는 의견, 다음 모임 때 다시 확인하기 …</span>
+<p>둘째는 <span class="hl g">장소를 돌아가며 정하는 방식</span>이다.</p><span class="memoln g">장소 순서표 만들기</span></div>
+<table class="tbl"><tr><th>메모 탭</th><td>날짜순 한 목록. 부분 메모는 흐린 원문 한 줄 + 메모, 글 전체 메모는 '글 전체' 표시. 누르면 그 글 그 자리로.</td></tr><tr><th>글 전체 메모</th><td>글 맨 위 한 줄.</td></tr></table>
+
+<h2>2. 읽을 거리 줄 — 줄에 올리면 나오는 작은 아이콘(책갈피·메모·눈 가림)</h2>
+<p class="note">폰은 올리기가 없어서 세 안 모두 ⋯ 또는 줄 밀기로 같은 동작에 닿습니다. PC는 우클릭 메뉴도 같은 항목.</p>
+<div class="row">
+ <div class="opt"><div class="cap">2-가 올리면 오른쪽 끝에 3개 <small>(결정 H)</small></div>
+  <div class="scroll"><div class="pc" style="width:640px"><div class="li"><div class="t"><b>가상 지역 토론회, 세 가지 쟁점</b><span>가상일보 · 칼럼 · 오늘 08:10</span></div></div>
+  <div class="li hover"><div class="t"><b>합성 글 제목 — 올려 둔 줄</b><span>예시신문 · 사설 · 오늘 07:30</span></div>
+   <span class="ic"><svg viewBox="0 0 16 16"><path d="M4 2h8v12l-4-3-4 3z"/></svg></span><span class="ic"><svg viewBox="0 0 16 16"><path d="M3 13l1-3 7-7 2 2-7 7z"/></svg></span><span class="ic"><svg viewBox="0 0 16 16"><path d="M2 8c2-3 4-4 6-4s4 1 6 4c-2 3-4 4-6 4s-4-1-6-4zM3 13L13 3"/></svg></span></div>
+  <div class="li"><div class="t"><b>다른 합성 글</b><span>예시신문 · 해설 · 어제</span></div></div></div></div></div>
+ <div class="opt"><div class="cap">2-나 아이콘을 늘 흐리게 <small>(올리면 진해짐)</small></div>
+  <div class="ph"><div class="li"><div class="t"><b>가상 지역 토론회, 세 가지 쟁점</b><span>가상일보 · 칼럼 · 08:10</span></div><span class="ic faint"><svg viewBox="0 0 16 16"><path d="M4 2h8v12l-4-3-4 3z"/></svg></span><span class="ic faint">⋯</span></div>
+  <div class="li"><div class="t"><b>다른 합성 글</b><span>예시신문 · 해설 · 어제</span></div><span class="ic faint"><svg viewBox="0 0 16 16"><path d="M4 2h8v12l-4-3-4 3z"/></svg></span><span class="ic faint">⋯</span></div>
+  <p class="note">폰·PC 같은 모양. 폰에서도 책갈피는 바로 보이고 나머지는 ⋯ 안.</p></div></div>
+ <div class="opt"><div class="cap">2-다 줄 밀기·우클릭 메뉴만 <small>(아이콘 없음)</small></div>
+  <div class="ph"><div class="li"><div class="t"><b>가상 지역 토론회, 세 가지 쟁점</b><span>가상일보 · 칼럼 · 08:10</span></div></div>
+  <div class="li hover"><div class="t"><b>합성 글 제목 — 우클릭한 줄</b><span>예시신문 · 사설 · 07:30</span></div></div><div class="ctx"><div>책갈피 저장</div><div>메모 남기기</div><div>눈 가림(관심 없음)</div></div>
+  <p class="note" style="height:70px"></p></div></div>
+</div>
+
+<h2>3. 저장 표시 — 책갈피 리본 (별표 대신, 사진 별표도 같은 모양)</h2>
+<div class="row">
+ <div class="opt"><div class="cap">3-가 줄 오른쪽 위에 걸린 리본</div>
+  <div class="ph"><div class="li" style="padding-right:30px"><span class="rb"></span><div class="t"><b>저장해 둔 합성 글</b><span>가상일보 · 칼럼 · 어제</span></div></div><div class="li"><div class="t"><b>저장 안 한 합성 글</b><span>예시신문 · 해설 · 어제</span></div></div></div></div>
+ <div class="opt"><div class="cap">3-나 제목 앞 작은 리본</div>
+  <div class="ph"><div class="li"><div class="t"><b class="ttl"><svg viewBox="0 0 11 14"><path d="M0 0h11v14l-5.5-4L0 14z"/></svg>저장해 둔 합성 글</b><span>가상일보 · 칼럼 · 어제</span></div></div><div class="li"><div class="t"><b>저장 안 한 합성 글</b><span>예시신문 · 해설 · 어제</span></div></div></div></div>
+ <div class="opt"><div class="cap">3-다 왼쪽 가장자리 세로 띠</div>
+  <div class="ph"><div class="li" style="padding-left:12px"><span class="rb l"></span><div class="t"><b>저장해 둔 합성 글</b><span>가상일보 · 칼럼 · 어제</span></div></div><div class="li"><div class="t"><b>저장 안 한 합성 글</b><span>예시신문 · 해설 · 어제</span></div></div><p class="note">매체 색 띠와 겹침 주의(지금 줄 왼쪽에 매체 색 띠가 있음).</p></div></div>
+</div>
+<div class="cap" style="margin-top:14px">사진 칸도 같은 리본 <small>(3-가 모양 기준)</small></div>
+<div class="thumb"><span class="rb"></span></div><div class="thumb"><span class="st">☆</span></div>
+<p class="note">왼쪽: 저장한 사진(리본, 강조색 꽉 참) / 오른쪽: 저장 안 한 사진(비어 있음, 올릴 때만 윤곽 리본).</p>
+
+<div class="ask"><b>명진 결정 필요</b><br>① 선택 창은 1-가·1-나·1-다 중 어느 것? ② 줄 아이콘은 2-가·2-나·2-다? ③ 리본은 3-가·3-나·3-다? (추천: 1-가, 2-가, 3-가 — 이미 정한 말에 가장 가깝습니다.) 고르시면 형광펜·메모 → 줄·리본 → 사진 순서로 PR을 나눠 만듭니다. 형광펜 8색은 서버 검사 변경(DB)이 따라옵니다.</div>
+</div></body></html>

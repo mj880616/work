@@ -99,6 +99,15 @@ export function appFolderIdsFrom(settings) {
 //   S70-69 비밀값 보관 폴더(폰 열쇠 백업 등, 공용 거름 isSecretFolder) 안도 들어가지 않는다 — 그 안 파일은 이름과 상관없이 넣지 않음.
 export const skipFolder = (f, appFolderIds) => !f || appFolderIds.has(f.id) || appMarked(f) || isSecretFolder(f) || SKIP_FOLDER_NAMES.includes(String(f.name || '').normalize('NFC').trim());
 
+// V92-LB1: 들어가지 않는 폴더의 까닭(숫자 세기용, skipFolder와 같은 판정). null = 들어감.
+export function topFolderSkip(f, appFolderIds) {
+  if (!f) return null;
+  if (appFolderIds.has(f.id)) return 'setting';
+  if (appMarked(f)) return 'app';
+  if (isSecretFolder(f)) return 'secret';
+  if (SKIP_FOLDER_NAMES.includes(String(f.name || '').normalize('NFC').trim())) return 'name';
+  return null;
+}
 const nfc = v => String(v ?? '').normalize('NFC');
 // 예전에 짝이었던 표식(S69-52 맞추기가 짝 드라이브 폴더에 붙임).
 export const wasPaired = f => !!f?.appProperties && typeof f.appProperties === 'object' && (SYNC_NAME in f.appProperties || SYNC_PARENT in f.appProperties);
@@ -190,6 +199,29 @@ export function planFollow({ docs, files, items, appPair = new Map(), pairOf = n
   return { moves, skipped, more };
 }
 
+/**
+ * V92-LB1(요청 #3838 '자료실 폴더에 있는 파일들이 업무 자료에 안 나타남'): 드라이브 'WORK ON+ › 자료실' 맨 위(폴더 밖)와 업무 자료가
+ * 어디서 어긋나는지 숫자로만 센다(이름·id·내용 없음 — AGENTS.md 3절 '남의 기록 안 보기', 운영 확인은 개수만). 동작은 바꾸지 않는다.
+ * files: 이번 훑기의 파일(맨 위 = 부모가 libraryId인 것만 센다) · registered: 등록된 드라이브 id · fileDoc: Map(드라이브 id → 자료 id)
+ * items: [{document_id, folder_id}] · liveFolders: Set(휴지통 아닌 자료실 폴더 id) · plan: 맨 위 파일만으로 돌린 planAuto 답
+ * topFolders: {paired, unpaired, skipped:{app, secret, name, setting}} — 나무 훑기가 센 맨 위 폴더 수.
+ * 답: {files, registered:{outside, live, trashed}, add, skipped:{…planAuto 까닭}, folders:{…}}
+ */
+export function topReport({ files, libraryId, registered = new Set(), fileDoc = new Map(), items = [], liveFolders = new Set(), plan = null, topFolders = null }) {
+  const top = (Array.isArray(files) ? files : []).filter(f => isDriveId(f?.id) && f.mimeType !== FOLDER_MIME && (Array.isArray(f.parents) ? f.parents : []).includes(libraryId));
+  const itemOf = new Map((Array.isArray(items) ? items : []).filter(i => i?.document_id).map(i => [i.document_id, i.folder_id || null]));
+  const reg = { outside: 0, live: 0, trashed: 0 };
+  for (const f of top) {
+    if (!registered.has(f.id)) continue;
+    const doc = fileDoc.get(f.id);
+    const folder = doc ? itemOf.get(doc) : undefined;
+    if (!folder) reg.outside++; else if (liveFolders.has(folder)) reg.live++; else reg.trashed++;
+  }
+  const skipped = {};
+  for (const [k, v] of Object.entries(plan?.skipped || {})) if (k !== 'registered' && v) skipped[k] = v;
+  return { files: top.length, registered: reg, add: Array.isArray(plan?.add) ? plan.add.length : 0, skipped, folders: topFolders || { paired: 0, unpaired: 0, skipped: {} } };
+}
+
 export function parseAutoRequest(input) {
   if (!input || typeof input !== 'object' || Array.isArray(input)) return null;
   return input.action === 'drive-auto' && Object.keys(input).join(',') === 'action' ? { action: 'auto' } : null;
@@ -204,6 +236,8 @@ export function createDriveAuto(deps) {
   const request = deps.fetch ?? globalThis.fetch;
   const now = deps.now ?? Date.now;
   const log = deps.log ?? (code => console.error('library-files drive-auto', { code }));
+  // V92-LB1: 숫자만 담은 한 줄(topReport — 이름·id·내용 없음).
+  const info = deps.info ?? (top => console.info('library-files drive-auto top', JSON.stringify(top)));
   const auth = { Authorization: `Bearer ${token}` };
   class AutoFail extends Error { constructor(code, status = 503) { super(code); this.code = code; this.status = status; } }
 
@@ -239,7 +273,7 @@ export function createDriveAuto(deps) {
 
   // 자료실 나무 훑기: 부모 폴더 몇십 개씩 묶어 바로 아래를 묻고, 나온 폴더(들어가도 되는 것만)를 다음 차례에 묻는다.
   async function walk(libraryId, appFolderIds) {
-    const files = [], folders = [], seen = new Set([libraryId]);
+    const files = [], folders = [], seen = new Set([libraryId]), topSkip = {};
     let queue = [libraryId], partial = false, count = 0;
     while (queue.length) {
       const batch = queue.slice(0, PARENTS_PER_QUERY);
@@ -258,6 +292,8 @@ export function createDriveAuto(deps) {
         for (const f of Array.isArray(d?.files) ? d.files : []) {
           if (!isDriveId(f?.id)) continue;
           if (f.mimeType === FOLDER_MIME) {
+            // V92-LB1: 자료실 맨 위 폴더 중 들어가지 않는 것을 까닭별로 센다(숫자만, topReport).
+            if (!seen.has(f.id) && (Array.isArray(f.parents) ? f.parents : []).includes(libraryId)) { const why = topFolderSkip(f, appFolderIds); if (why) topSkip[why] = (topSkip[why] || 0) + 1; }
             if (seen.has(f.id) || skipFolder(f, appFolderIds)) continue;
             if (seen.size >= FOLDERS_MAX) { partial = true; continue; }
             seen.add(f.id); queue.push(f.id); folders.push(f);
@@ -270,7 +306,7 @@ export function createDriveAuto(deps) {
         if (!pageToken) break;
       }
     }
-    return { files, folders, partial };
+    return { files, folders, partial, topSkip };
   }
 
   // S70-73b: 짝 없는 드라이브 하위 폴더 → 자료실 폴더(만들기 또는 같은 이름에 연결). pairOf를 채운다. 드라이브에는 쓰지 않는다.
@@ -312,7 +348,7 @@ export function createDriveAuto(deps) {
     const skip = { follow_off: 0, follow_lost: 0 };
     let items;
     try { items = await pages((a, b) => db.from('app_library_folder_items').select('document_id,folder_id,moved_at').eq('workspace_id', workspaceId).order('document_id').range(a, b), 'items'); }
-    catch { return { moved: 0, more: false, skipped: { ...skip, follow_off: 1 } }; }
+    catch { return { moved: 0, more: false, items: null, skipped: { ...skip, follow_off: 1 } }; }
     const appPair = new Map();
     for (const f of folders) if (f?.id && !f.deleted_at) appPair.set(f.id, isDriveId(f.drive_folder_id) ? f.drive_folder_id : null);
     for (const [drive, app] of pairOf) if (!appPair.has(app) || !appPair.get(app)) appPair.set(app, drive); // S70-73b가 이번에 만든·연결한 폴더
@@ -334,7 +370,7 @@ export function createDriveAuto(deps) {
         moved += n; skipped.follow_lost += ids.length - n;
       }
     }
-    return { moved, more: plan.more, skipped };
+    return { moved, more: plan.more, items, skipped };
   }
 
   async function run() {
@@ -424,7 +460,19 @@ export function createDriveAuto(deps) {
         placed += ids.length;
       }
     }
-    return { ok: true, added, placed, failed, followed: followed.moved, folders_made: made.made, folders_linked: made.linked, more: plan.more || tree.partial || made.more || followed.more, skipped: { ...plan.skipped, ...made.skipped, ...followed.skipped } };
+    // V92-LB1: 맨 위(폴더 밖) 어긋남 숫자. 서버 기록에 숫자 한 줄(이름·id 없음) + 답의 top. 판정·등록은 위 그대로.
+    const liveFolders = new Set(folders.filter(f => f?.id && !f.deleted_at).map(f => f.id));
+    const topFiles = tree.files.filter(f => (Array.isArray(f.parents) ? f.parents : []).includes(libraryId));
+    const topPlan = planAuto({ files: topFiles, libraryId, registered, used, pairOf, knownKeys, waitSizes, hold: made.hold, now: now() });
+    const topDrive = tree.folders.filter(f => (Array.isArray(f.parents) ? f.parents : []).includes(libraryId));
+    const top = topReport({
+      files: topFiles, libraryId, registered, fileDoc: new Map(docs.filter(d => isDriveId(d?.file_id)).map(d => [d.file_id, d.id])),
+      items: followed.items || [], liveFolders, plan: topPlan,
+      topFolders: { paired: topDrive.filter(f => pairOf.has(f.id)).length, unpaired: topDrive.filter(f => !pairOf.has(f.id)).length, skipped: { ...tree.topSkip } },
+    });
+    if (followed.items === null) top.items_unread = true;
+    info(top);
+    return { ok: true, added, placed, failed, followed: followed.moved, top, folders_made: made.made, folders_linked: made.linked, more: plan.more || tree.partial || made.more || followed.more, skipped: { ...plan.skipped, ...made.skipped, ...followed.skipped } };
   }
   return { run, AutoFail };
 }

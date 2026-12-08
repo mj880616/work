@@ -9,7 +9,8 @@
 // SHARE-미리보기풍부(S86-09): preview:true는 제목·글 첫머리(글자만, 약 120자)·첫 사진이 있는지만, image:true는 그 첫 사진의 줄인 그림 한 장만 돌려준다.
 // 둘 다 링크 값을 아는 요청에만 열리고, 링크가 꺼짐·기한 지남·초안이면 다른 요청과 같은 404다. Drive 번호·원본 사진 주소·작성자 정보는 담지 않는다.
 // BLOG ①(docs/design/blog.md 4절): {blog:…} 모양은 블로그 길(./blog.ts)로 간다. 링크 길 코드는 그대로다.
-import { type BlogReader, parseBlogRequest, readBlog } from "./blog.ts";
+import { type BlogReader, type BlogRequest, parseBlogRequest, readBlog } from "./blog.ts";
+import { photoLook } from "../_shared/ed-schema.mjs";
 
 export type ShareLinkRow = {
   page_id: string;
@@ -80,9 +81,9 @@ export function noteBlocks(note: NoteRow, photos: Map<string, string> = new Map(
         const shared = typeof a.src === "string" ? photos.get(a.src) : undefined;
         if (shared && UUID.test(shared)) attrs.src = `share:${shared}`;
         if (typeof a.alt === "string") attrs.alt = [...a.alt].slice(0, 200).join("");
-        // 사진 크기·정렬: 노트 화면과 같은 모양으로 그리도록 값만 남긴다(편집기 문서 값 거르기 app/ed-schema.mjs와 같은 범위: 정수 48~2000px, 왼쪽·가운데·오른쪽).
-        if (typeof a.width === "number" && Number.isInteger(a.width) && a.width >= 48 && a.width <= 2000) attrs.width = a.width;
-        if (a.align === "left" || a.align === "center" || a.align === "right") attrs.align = a.align;
+        // 사진 놓는 모양(크기·정렬·글 옆·묶음 줄·글 폭 넘게·보이는 부분·전체 보이기): 노트 화면과 같은 크기·자리로 그리도록 값만 남긴다.
+        // 편집기 문서 거르기와 같은 photoLook 하나(_shared/ed-schema.mjs = app/ed-schema.mjs 사본, 정수 범위·고정 낱말만)를 쓴다(#3785).
+        Object.assign(attrs, photoLook(a));
         out.attrs = attrs;
       } else if (k === "attrs" && o.type === "file") {
         const a = v && typeof v === "object" ? v as Record<string, unknown> : {};
@@ -321,11 +322,28 @@ export function createShareReadHandler(
     const o = body as Record<string, unknown>;
     // BLOG ①: 블로그 모양은 링크 길과 섞이지 않는다. 모양이 틀린 블로그 요청도 같은 404.
     if (Object.hasOwn(o, "blog")) {
-      const want = parseBlogRequest(o);
-      if (!want || !reader.blog) return notFound();
+      // 링크 미리보기(preview·image)는 글 한 편(blog:"post")에만 열린다. 나머지 모양은 기존 그대로.
+      const bm = ["preview", "image"].filter((k) => Object.hasOwn(o, k));
+      if (bm.length > 1 || bm.some((k) => o[k] !== true)) return notFound();
+      const rest: Record<string, unknown> = { ...o };
+      delete rest.preview; delete rest.image;
+      const want = parseBlogRequest(rest);
+      if (!want || !reader.blog || (bm.length && want.kind !== "post")) return notFound();
       try {
-        const result = await readBlog(reader.blog, want, { ids: sharePhotoIds, seconds: SIGN_SECONDS, log });
-        return result.status === 200 ? reply(result.body, 200) : notFound();
+        const mode = bm[0] === "preview" || bm[0] === "image" ? bm[0] : undefined;
+        const result = await readBlog(reader.blog, mode ? { ...want, mode } as BlogRequest : want, { ids: sharePhotoIds, seconds: SIGN_SECONDS, log });
+        if (result.status !== 200) return notFound();
+        if (!mode) return reply(result.body, 200);
+        const pv = result.preview;
+        if (!pv) return notFound();
+        if (mode === "image") {
+          let img: { bytes: Uint8Array; type: string } | null = null;
+          try { img = pv.path && reader.imageForPath ? await reader.imageForPath(pv.path) : null; } catch { log("blog_media_unavailable"); }
+          if (!img || !IMAGE_TYPES.has(img.type) || img.bytes.byteLength < 1 || img.bytes.byteLength > MAX_IMAGE_BYTES) return notFound();
+          return new Response(img.bytes as unknown as BodyInit, { status: 200, headers: { ...headers, "Content-Type": img.type } });
+        }
+        const description = blocksPreviewText(pv.blocks);
+        return reply({ ok: true, page: { title: pv.title, ...(description ? { description } : {}), ...(pv.path ? { image: true } : {}) } }, 200);
       } catch {
         log("blog_read_unavailable");
         return reply({ error: "unavailable" }, 503);

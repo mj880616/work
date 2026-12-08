@@ -91,7 +91,7 @@ test.describe('PC 1280 자료실 폴더 끌어 순서',()=>{
     await expandLibraryTree(page);
     await openRowMenuOn(page.locator(head('f:pol')),'[data-lu-node-menu]');await expect(page.locator('#luFolderMenu')).toBeVisible();
     await expect(page.locator('#luFolderMenu [data-lu-folder-action="up"],#luFolderMenu [data-lu-folder-action="down"]')).toHaveCount(0);
-    await expect(page.locator('#luFolderMenu').getByRole('button',{name:'옮기기…'})).toBeVisible();
+    await expect(page.locator('#luFolderMenu').getByRole('button',{name:'폴더로 옮기기…'})).toBeVisible();
     expect(errors).toEqual([]);
   });
 });

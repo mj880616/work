@@ -36,7 +36,7 @@ for(const width of [390,1280])test(`통화 ${width}: 업무 통화함 기본 + �
  await expect(detail.locator('[data-cf-script],[data-cf-raw-empty]')).toHaveCount(1);
  await tap(page,detail.locator('[data-cf-more]'),width);
  const menu=page.locator('#cfMenu');await expect(menu).toBeVisible();
- await expect(menu.locator('button')).toHaveText([/^제목 바꾸기/,'이름 수정','요약 수정','업무 통화로 옮기기','요약 복사','삭제 목록에서만']);
+ await expect(menu.locator('button')).toHaveText([/^제목 바꾸기/,'이름 바꾸기','요약 수정','업무 통화로 옮기기','요약 복사','삭제 목록에서만']);
  await page.keyboard.press('Escape');
  // 폰: 뒤로가기 한 칸 = 개인 통화함 목록, 한 칸 더 = 업무 통화함.
  if(width<761){
@@ -121,7 +121,7 @@ test('통화 1280: 목록 줄을 오른쪽 클릭하면 같은 메뉴가 누른 
  const view=page.locator('#callsView');
  await view.locator(`[data-cf-row="${W2}"]`).click({button:'right'});
  const menu=page.locator('#cfMenu');await expect(menu).toBeVisible();
- await expect(menu.locator('button')).toHaveText([/^제목 바꾸기/,'조직·이름 수정','요약 수정','고정','요약 복사','개인 통화로 옮기기','삭제 목록에서만']);
+ await expect(menu.locator('button')).toHaveText([/^제목 바꾸기/,'조직·이름 바꾸기','요약 수정','고정','요약 복사','개인 통화로 옮기기','삭제 목록에서만']);
  await menu.getByRole('button',{name:'개인 통화로 옮기기'}).click();
  await expect.poll(()=>f.moves).toEqual([{p_id:W2,p_to:'personal'}]);
  expect(f.errors).toEqual([]);

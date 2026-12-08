@@ -1,6 +1,7 @@
 import { test, expect } from '@playwright/test';
 import { openHome } from './helpers/home-entry.mjs';
 
+// V90-TB1(2026-12-08): 큰 탭은 하단바 위 가운데로 내려가 날짜 묶음 줄에 탭이 없다(아래 expectOneLine). 아래 옛 설명은 11/29 결정 당시 모양.
 // WEEKLY-머리한줄(2026-11-29 20:25 사용자 결정 "폰에서 여기 파란색 부분 한줄화" → 시안 A "A안" · "폴드 펼침도요",
 // docs/design/approved/org-tab-view-menu.md 'D'): 폰·폴드(앱 폭 884px까지)의 [조직·사업] › [주간 보고]는 큰 탭 줄 한 줄 =
 // 왼쪽 큰 탭 · 오른쪽 끝 ‹ 날짜(짧은 꼴) › [이번 주](다른 주일 때만). 좁은 폭(폰 412·폴드 접힘 344)은 큰 탭 짧은 이름 '조직'·'사업'
@@ -19,21 +20,26 @@ async function openWeekly(page, width) {
   else await expect(strip(page).locator('[data-view="weekly"]')).toHaveAttribute('aria-pressed', 'true');
   await expect(page.locator('#journalRoot [data-journal-weekly-root]')).toBeVisible();
 }
-// 한 줄: 날짜 글자의 세로 가운데가 큰 탭 [주간 보고]와 같은 줄(3px 안), 날짜는 탭 오른쪽.
+// 한 줄: ‹ 날짜 › [이번 주]의 세로 가운데가 같은 줄(3px 안), 줄 왼쪽부터(탭이 없으니 오른쪽 끝에 홀로 붙지 않는다).
+// V90-TB1(2026-12-08 사용자 결정): 큰 탭 줄은 이 줄에서 하단바 위 가운데 고정 줄로 내려갔다 — 날짜 줄과 같은 줄이 아니다(화면 아래쪽, 겹침 없음).
 async function expectOneLine(page) {
-  const tab = strip(page).locator('[data-view="weekly"]');
-  for (const other of [title(page), page.locator('#journalRoot [data-journal-prev]'), page.locator('#journalRoot [data-journal-next]')]) {
+  const prev = page.locator('#journalRoot [data-journal-prev]');
+  for (const other of [title(page), page.locator('#journalRoot [data-journal-next]')]) {
     await expect.poll(async () => {
-      const [a, b] = [await tab.boundingBox(), await other.boundingBox()];
+      const [a, b] = [await prev.boundingBox(), await other.boundingBox()];
       return a && b ? Math.abs((a.y + a.height / 2) - (b.y + b.height / 2)) : 999;
     }).toBeLessThanOrEqual(3);
   }
-  const [t, d] = [await tab.boundingBox(), await title(page).boundingBox()];
-  expect(d.x).toBeGreaterThan(t.x + t.width);
+  const [p, d, panel] = [await prev.boundingBox(), await title(page).boundingBox(), await page.locator('#homeView').boundingBox()];
+  expect(d.x).toBeGreaterThanOrEqual(p.x + p.width - 0.5);
+  expect(p.x - panel.x).toBeLessThan(40);
   if (await thisWeek(page).isVisible()) {
     const b = await thisWeek(page).boundingBox();
-    expect(Math.abs((t.y + t.height / 2) - (b.y + b.height / 2))).toBeLessThanOrEqual(3);
+    expect(Math.abs((p.y + p.height / 2) - (b.y + b.height / 2))).toBeLessThanOrEqual(3);
   }
+  const tabs = await strip(page).boundingBox(), nav = await page.locator('.mobile-tabs').boundingBox();
+  expect(tabs.y).toBeGreaterThan(p.y + p.height + 100);
+  expect(tabs.y + tabs.height).toBeLessThanOrEqual(nav.y + 1);
 }
 // 가로 넘침·글자 잘림 없음: 문서·큰 탭 줄(옆으로 굴러가는 칸)·날짜 글자 모두 제 폭 안.
 async function expectNoOverflow(page) {
@@ -45,7 +51,9 @@ async function expectNoOverflow(page) {
     const panel = document.querySelector('#homeView').getBoundingClientRect();
     // 누르는 범위 44px(공용 ::after, 보이는 칸 가운데)도 화면 안 — 글꼴 폭이 조금 달라도 가로 넘침이 생기지 않게.
     const hit = Math.max(...nav.filter(el => el.matches('button')).map(el => { const r = el.getBoundingClientRect(); return r.right + Math.max(0, (44 - r.width) / 2); }));
-    return { doc: doc.scrollWidth - doc.clientWidth, strip: s.scrollWidth - s.clientWidth, title: t.scrollWidth - t.clientWidth, right: right - panel.right, hit: hit - innerWidth };
+    // 큰 탭 줄: 폰은 하단바 위 고정 줄(V90-TB1 — 줄 바탕 판이 화면 밖으로 깔려 scrollWidth가 크다)이라 칸 단추들이 화면 안인지로 본다.
+    const btns = [...s.querySelectorAll('button')], clipX = btns.length ? Math.max(0, -Math.min(...btns.map(b => b.getBoundingClientRect().left)), Math.max(...btns.map(b => b.getBoundingClientRect().right)) - innerWidth) : 0;
+    return { doc: doc.scrollWidth - doc.clientWidth, strip: Math.round(clipX), title: t.scrollWidth - t.clientWidth, right: right - panel.right, hit: hit - innerWidth };
   });
   expect(m).toEqual({ doc: 0, strip: 0, title: 0, right: expect.any(Number), hit: expect.any(Number) });
   expect(m.right).toBeLessThanOrEqual(1);
@@ -53,7 +61,7 @@ async function expectNoOverflow(page) {
 }
 
 for (const [width, short] of [[344, true], [412, true], [690, false]]) {
-  test(`${width}px 주간 보고 머리 한 줄: 큰 탭 · ‹ 짧은 날짜 › · 이번 주면 [이번 주] 없음 · 지난주로 가면 생기고 누르면 돌아옴`, async ({ page }) => {
+  test(`${width}px 주간 보고 머리 한 줄: ‹ 짧은 날짜 › · 큰 탭은 아래 가운데 · 이번 주면 [이번 주] 없음 · 지난주로 가면 생기고 누르면 돌아옴`, async ({ page }) => {
     const errors = [];
     page.on('pageerror', e => errors.push(e.message));
     await openWeekly(page, width);

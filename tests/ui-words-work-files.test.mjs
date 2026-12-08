@@ -9,7 +9,6 @@ import {targets, jsStrings, htmlStrings} from './ui-words.mjs';
 // - 서버(Edge) 오류 글과 글자로 맞춰 실패 코드를 되찾는 표(meeting-server-job.mjs SERVER_TEXT 두 줄) — 서버 글을 바꿀 때 같이 바꾼다.
 // 폰 앱(android-app, 따로 출시)·옛 업데이트 기록은 세지 않는다.
 const KEEP = [
-  ['app/help-content.mjs', "'WORK ON+ › 자료실'"],
   ['app/home-quick.js', 'Drive "자료실/할 일 첨부"'],
   ['app/hwp-drive.js', 'Drive 자료실 폴더'],
   ['app/library-drive-auto.mjs', '드라이브 자료실 폴더'],

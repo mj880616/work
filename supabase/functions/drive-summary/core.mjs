@@ -299,7 +299,9 @@ export function createHandler({ env, fetcher = fetch, now = () => new Date(), dr
     const [organizations, organizationUpdates, projects, workstreams, progress, milestones, taskLinks, documents, meetings] = await Promise.all([
       // TRASH-Edge거르기2: 서버 키는 RLS를 건너뛰므로 휴지통에 든 담당조직·사업 보고(deleted_at)는 여기서 직접 뺀다.
       dbRows('app_suborganizations', { select: 'id,name,active,recent_month_summary', ...scope, deleted_at: 'is.null' }),
-      dbRows('app_suborganization_updates', timeParams('id,organization_id,raw_text,occurred_at,organization:app_suborganizations!organization_id!inner(workspace_id)', { 'organization.workspace_id': `eq.${workspaceId}`, 'organization.deleted_at': 'is.null' }, 'occurred_at', window.start, window.end)),
+      // TRASH-조직기록 ①: 휴지통에 든 조직 기록(app_suborganization_updates.deleted_at)도 뺀다. 이 칸은 20261208100000_org_record_trash_cols가
+      // 만든다(이 판은 그 DB 적용 뒤에 배포한다 — 칸이 없으면 읽기가 400으로 실패해 요약이 멈춘다).
+      dbRows('app_suborganization_updates', timeParams('id,organization_id,raw_text,occurred_at,organization:app_suborganizations!organization_id!inner(workspace_id)', { deleted_at: 'is.null', 'organization.workspace_id': `eq.${workspaceId}`, 'organization.deleted_at': 'is.null' }, 'occurred_at', window.start, window.end)),
       dbRows('app_spaces', { select: 'id,parent_id,name,status,sort_order,project_system:metadata->>project_system,management_version:metadata->>management_version', ...scope, deleted_at: 'is.null' }),
       dbRows('app_project_workstreams', { select: projectSelect('id,project_id,phase,title,sort_order'), ...projectScope }),
       dbRows('app_project_progress_updates', timeParams(projectSelect('id,project_id,workstream_id,effective_on,status_label,summary,next_step'), projectScope, 'effective_on', window.startDate, window.today)),

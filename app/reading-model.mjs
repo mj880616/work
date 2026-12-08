@@ -85,7 +85,7 @@ export function nextFilter(current, dir) {
 }
 // 빈 목록 한 줄.
 export function emptyText(filter, total) {
-  if (filter === 'marks') return '저장한 밑줄이 없어요 · 글을 선택하고 [밑줄 저장]';
+  if (filter === 'marks') return '저장한 밑줄이 없어요';
   if (filter === 'memos') return '남긴 메모가 없어요 · 글 아래 [메모 남기기]';
   if (!total) return '저장한 글이 없어요 — [+ 추가]에 주소를 넣거나 폰에서 공유 → WORK ON+ 저장한 글';
   return '안 읽은 글이 없어요';
@@ -191,13 +191,26 @@ export const stopsAuto = reason => ['daily_limit', 'login', 'forbidden'].include
 // News에서 온 줄의 제목은 이 표의 사본이고, 사람이 글 보기 [직접 넣기]·⋯ [수정]으로 고치는 곳은 공용 기사(app_news_articles, 손으로 넣은 기사 manual_at)다.
 // 그래서 손으로 넣은 기사의 제목이 사본과 다르면 그 제목이 이긴다 — 목록·글 보기·검색·홈·밑줄 출처가 모두 이 표 제목을 읽으므로 사본을 맞춘다.
 // articles: [{id, title, manual_at}] (기사 표에서 읽은 줄). 고칠 줄 [{id: 이 표 줄 id, title}]만 돌려준다(수집 기사·빈 제목·같은 제목은 그대로).
-export function titleFixes(rows, articles) {
-  const by = new Map((Array.isArray(articles) ? articles : []).filter(a => isId(a?.id) && a?.manual_at).map(a => [String(a.id).toLowerCase(), oneLine(a.title, TITLE_MAX)]));
+// V91-TT1(사용자 12/08 "제목부터 한국어로"): 수집한 외국어 기사(lang이 ko가 아님)에 한국어 제목(title_ko)이 나중에 생겼고 사본이 아직 원래 외국어 제목 그대로면
+// 사본을 한국어 제목으로(넣은 뒤 사람이 제목을 고쳤으면 원래 제목과 달라 그대로 둔다). 사회운동 외국 글(outside: outside_article_id)도 같은 규칙.
+// outside: [{id, title, title_ko, lang}] (사회운동 공용 글 표에서 읽은 줄).
+const koOf = a => (typeof a?.lang === 'string' && a.lang !== 'ko' ? oneLine(a?.title_ko, TITLE_MAX) : '');
+export function titleFixes(rows, articles, outside = []) {
+  const by = new Map(), byOut = new Map();
+  for (const a of Array.isArray(articles) ? articles : []) {
+    if (!isId(a?.id)) continue;
+    if (a.manual_at) by.set(String(a.id).toLowerCase(), {manual: oneLine(a.title, TITLE_MAX)});
+    else if (koOf(a)) by.set(String(a.id).toLowerCase(), {orig: oneLine(a.title, TITLE_MAX), ko: koOf(a)});
+  }
+  for (const a of Array.isArray(outside) ? outside : []) if (isId(a?.id) && koOf(a)) byOut.set(String(a.id).toLowerCase(), {orig: oneLine(a.title, TITLE_MAX), ko: koOf(a)});
   const out = [];
   for (const row of Array.isArray(rows) ? rows : []) {
-    if (!isId(row?.id) || !isId(row?.news_article_id)) continue;
-    const t = by.get(row.news_article_id.toLowerCase());
-    if (t && t !== oneLine(row.title, TITLE_MAX)) out.push({id: row.id, title: t});
+    if (!isId(row?.id)) continue;
+    const a = isId(row?.news_article_id) ? by.get(row.news_article_id.toLowerCase()) : isId(row?.outside_article_id) ? byOut.get(row.outside_article_id.toLowerCase()) : null;
+    if (!a) continue;
+    const now = oneLine(row.title, TITLE_MAX);
+    const t = a.manual || (a.ko && now === a.orig ? a.ko : '');
+    if (t && t !== now) out.push({id: row.id, title: t});
   }
   return out;
 }

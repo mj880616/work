@@ -148,12 +148,27 @@ export function sameMedia(a, b) {
   const nameEq = !!lower(a.name) && lower(a.name) === lower(b.name);
   return (nameEq && (sizeEq || close)) || (sizeEq && close);
 }
-// 원드라이브 칸들로 찾기표를 만든다(크기·이름으로 후보만 본다).
-export function dupFinder(odItems) {
+// 칸들로 찾기표를 만든다(크기·이름으로 후보만 본다). 답: p와 같은 사진인 후보 칸들.
+function sameCandidates(list) {
   const bySize = new Map(), byName = new Map();
   const put = (m, k, it) => { if (!k) return; const l = m.get(k); if (l) l.push(it); else m.set(k, [it]); };
-  for (const it of odItems || []) { if (it.size_bytes > 0) put(bySize, it.size_bytes, it); put(byName, lower(it.name), it); }
-  return p => [...(bySize.get(p.size_bytes) || []), ...(byName.get(lower(p.name)) || [])].some(o => sameMedia(p, o));
+  for (const it of list || []) { if (it.size_bytes > 0) put(bySize, it.size_bytes, it); put(byName, lower(it.name), it); }
+  return p => [...(bySize.get(p.size_bytes) || []), ...(byName.get(lower(p.name)) || [])].filter(o => sameMedia(p, o));
+}
+// 원드라이브 칸들로 찾기표를 만든다: 같은 사진이 있나(참/거짓).
+export function dupFinder(odItems) {
+  const same = sameCandidates(odItems);
+  return p => same(p).length > 0;
+}
+// V91-PS1: 다른 출처의 같은 사진 칸 찾기표. find(p) = 표 안에서 p와 같은 사진인 다른 출처 칸 하나(목록에서 그 사진을 대신 보이는 칸) 또는 null,
+// add(칸) = 표에 더하기(찾기로 더한 칸끼리도 한 장만 보이게). 찾기로 걸린 사진의 '보이는 짝'을 찾을 때 쓴다.
+export function twinIndex(list = []) {
+  const bySize = new Map(), byName = new Map();
+  const put = (m, k, it) => { if (!k) return; const l = m.get(k); if (l) l.push(it); else m.set(k, [it]); };
+  const add = it => { if (!it) return; if (it.size_bytes > 0) put(bySize, it.size_bytes, it); put(byName, lower(it.name), it); };
+  for (const it of list || []) add(it);
+  const find = p => (p ? [...(bySize.get(p.size_bytes) || []), ...(byName.get(lower(p.name)) || [])].find(o => o.source !== p.source && sameMedia(p, o)) || null : null);
+  return {add, find};
 }
 
 // ---- 섞기 ----

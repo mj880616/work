@@ -1,0 +1,51 @@
+name: News backfill
+
+# NEWS 소급 수집(V88-N): Edge news-feed `?action=backfill`(본문 {source, days}, 한 번에 최대 120건, cron 비밀값 필수)을 손으로 한 번 돌린다.
+# 웹 세션·커맨드센터는 비밀값 NEWS_FEED_CRON_SECRET에 접근하지 못하므로 사용자가 Actions에서 직접 실행한다. 예약 실행 없음(workflow_dispatch만).
+# source: 매체 키 하나(예: news-geeknews) 또는 topic-all(주제 묶음 life·culture·history·football·tech 매체 전부, 한 곳씩 순서대로, 한 곳 실패해도 계속).
+# 결과는 이 실행의 summary 표(매체별 받음·건너뜀·오류, 건수만). 비밀값·기사 제목은 로그에 쓰지 않는다. 되돌리기: 같은 글은 건너뛰므로 다시 실행해도 중복되지 않는다.
+on:
+  workflow_dispatch:
+    inputs:
+      source:
+        description: "매체 키 하나(예: news-geeknews) 또는 topic-all(주제 묶음 전부)"
+        required: true
+        default: topic-all
+        type: string
+      days:
+        description: "지난 며칠(1~35, 기본 30)"
+        required: false
+        default: "30"
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: news-backfill
+  cancel-in-progress: false
+
+jobs:
+  backfill:
+    if: github.repository == 'mj880616/work'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          sparse-checkout: |
+            scripts/ops
+            supabase/functions/_shared
+          persist-credentials: false
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+
+      - name: Backfill news sources
+        env:
+          NEWS_FEED_CRON_SECRET: ${{ secrets.NEWS_FEED_CRON_SECRET }}
+          NEWS_BACKFILL_SOURCE: ${{ inputs.source }}
+          NEWS_BACKFILL_DAYS: ${{ inputs.days }}
+        run: node scripts/ops/news-backfill.mjs

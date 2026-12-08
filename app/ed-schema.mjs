@@ -110,7 +110,33 @@ const cleanString = function (v) { return typeof v === 'string' ? v.replace(/[\u
 const intIn = function (v, lo, hi, fallback) { return typeof v === 'number' && v % 1 === 0 && v >= lo && v <= hi ? v : fallback; };
 // 그림 가로 크기 허용 범위(px). 편집기 손잡이 하한·상한과 같은 값을 쓴다.
 export const PHOTO_W_MIN = 48, PHOTO_W_MAX = 2000;
+// 전체 보이기(이슈 3703)에 저장하는 사진 가로÷세로 × 1000의 범위(1:10 ~ 10:1).
+export const PHOTO_WHOLE_MIN = 100, PHOTO_WHOLE_MAX = 10000;
 const alignOf = function (v) { return v === 'center' || v === 'right' || v === 'justify' ? v : null; };
+// 사진 놓는 모양(크기·정렬·글 옆·묶음 줄·글 폭 넘게·보이는 부분·전체 보이기)의 값만 걸러 낸다(사진 주소·설명·올리는 중 표는 빼고).
+// 편집기 문서 거르기(아래 attrsOf)와 블로그 공개 사본(blog-app-model.mjs blogBlocks)이 이 하나를 쓴다. 서버 링크 길
+// (supabase/functions/share-page-read/handler.ts noteBlocks)도 이 파일의 Edge 사본(_shared/ed-schema.mjs)으로 같은 함수를 쓴다.
+export function photoLook(a) {
+  a = isObject(a) ? a : {};
+  var out = {};
+  // 사진은 왼쪽·가운데·오른쪽을 따로 저장한다. 값이 없는 옛 사진은 가운데 모양 그대로(양쪽 맞춤은 사진에 뜻이 없어 버린다).
+  if (a.align === 'left' || a.align === 'center' || a.align === 'right') out.align = a.align;
+  // 그림 가로 크기(px, 정수만). 숫자가 아니거나 범위 밖이면 버린다(= 크기 지정 없음, 옛 그림과 같은 모양).
+  if (intIn(a.width, PHOTO_W_MIN, PHOTO_W_MAX, 0)) out.width = a.width;
+  // 사진 옆에 글(S86-11): 'left'면 사진 왼쪽·글 오른쪽, 'right'면 반대. 값이 없으면 지금처럼 사진이 한 줄을 차지한다. 이때 크기는 칸이 정해 저장 폭은 버린다.
+  if (a.wrap === 'left' || a.wrap === 'right') { out.wrap = a.wrap; delete out.width; }
+  // 위아래 붙임(S87-03): 묶음 안에서 몇째 줄인지. 묶음 밖 사진·옛 한 줄 묶음에는 없다(cleanChildren·묶음 정리가 맞춘다).
+  if (intIn(a.row, 0, PHOTO_ROW_MAX, -1) >= 0) out.row = a.row;
+  // 글 폭 넘게 보기(NOTE-글폭 사진, 이슈 3698): 켜면 글 폭 선을 넘어 본문 칸 끝까지. 사진 옆 글(wrap)·묶음 안 사진에는 뜻이 없어 버린다(묶음은 묶음 자체가 가진다).
+  if (a.wide === true && !out.wrap) out.wide = true;
+  // 보이는 부분(NOTE-사진위치, 이슈 3703): 4:3 칸에 잘려 보이는 사진(묶음·위아래 묶음·사진 옆 글)이 어느 쪽을 보여 줄지. 가로·세로 0~100(%, 50이 가운데 = 값 없음과 같아 저장하지 않는다).
+  var px = intIn(a.posx, 0, 100, 50), py = intIn(a.posy, 0, 100, 50);
+  if (px !== 50) out.posx = px;
+  if (py !== 50) out.posy = py;
+  // 전체 보이기(이슈 3703): 켜면 잘리지 않고 사진이 다 보이며 그만큼 폭이 줄어든다. 값 = 사진의 가로÷세로 × 1000(정수). 그려 주는 쪽이 사진을 불러오기 전에도 자리 폭을 알도록 같이 저장한다.
+  if (intIn(a.whole, PHOTO_WHOLE_MIN, PHOTO_WHOLE_MAX, 0)) out.whole = a.whole;
+  return out;
+}
 
 function cleanMarks(marks) {
   var out = [], seen = {};
@@ -172,19 +198,26 @@ function attrsOf(type, a) {
   if (type === 'toggle') return a.open === false ? {open:false} : null;
   if (type === 'image') {
     var img = {src:typeof a.src === 'string' && PHOTO_SRC.test(a.src) ? a.src : null, alt:cleanString(a.alt).slice(0, LIMITS.alt)};
-    // 사진은 왼쪽·가운데·오른쪽을 따로 저장한다. 값이 없는 옛 사진은 가운데 모양 그대로(양쪽 맞춤은 사진에 뜻이 없어 버린다).
-    var ia = a.align === 'left' || a.align === 'center' || a.align === 'right' ? a.align : null; if (ia) img.align = ia;
-    // 그림 가로 크기(px, 정수만). 숫자가 아니거나 범위 밖이면 버린다(= 크기 지정 없음, 옛 그림과 같은 모양).
-    if (intIn(a.width, PHOTO_W_MIN, PHOTO_W_MAX, 0)) img.width = a.width;
-    // 사진 옆에 글(S86-11): 'left'면 사진 왼쪽·글 오른쪽, 'right'면 반대. 값이 없으면 지금처럼 사진이 한 줄을 차지한다. 이때 크기는 칸이 정해 저장 폭은 버린다.
-    if (a.wrap === 'left' || a.wrap === 'right') { img.wrap = a.wrap; delete img.width; }
+    // 크기·정렬·글 옆·묶음 줄·글 폭 넘게·보이는 부분·전체 보이기: 위 photoLook 하나가 거른다.
+    var look = photoLook(a);
+    for (var lk in look) img[lk] = look[lk];
     // 올리는 중 표(S87-05): 사진 주소가 아직 없는 자리에만 남는다(주소가 생기면 버린다).
     if (!img.src && typeof a.wait === 'string' && WAIT_ID.test(a.wait)) img.wait = a.wait;
-    // 위아래 붙임(S87-03): 묶음 안에서 몇째 줄인지. 묶음 밖 사진·옛 한 줄 묶음에는 없다(cleanChildren·묶음 정리가 맞춘다).
-    if (intIn(a.row, 0, PHOTO_ROW_MAX, -1) >= 0) img.row = a.row;
     return img;
   }
-  if (type === 'photo_row') return intIn(a.tile, PHOTO_TILE_MIN, PHOTO_TILE_MAX, 0) ? {tile:a.tile} : null;
+  if (type === 'photo_row') {
+    var pr = intIn(a.tile, PHOTO_TILE_MIN, PHOTO_TILE_MAX, 0) ? {tile:a.tile} : {};
+    if (a.wide === true) pr.wide = true;
+    return pr.tile || pr.wide ? pr : null;
+  }
+  // 표: 글 폭 넘게 보기(켜면 본문 칸 폭에 맞춤).
+  if (type === 'table') {
+    // 표 들여쓰기(이슈 3718): 문단·제목과 같은 1–8단계. 값이 없으면 들여쓰기 없음.
+    var tb = {};
+    if (a.wide === true) tb.wide = true;
+    var ti = intIn(a.indent, 0, LIMITS.indent, 0); if (ti) tb.indent = ti;
+    return tb.wide || tb.indent ? tb : null;
+  }
   if (type === 'file') {
     var file = {src:typeof a.src === 'string' && FILE_SRC.test(a.src) ? a.src : null, name:cleanString(a.name).replace(/[\r\n\t]+/g, ' ').slice(0, LIMITS.alt)};
     if (intIn(a.size, 1, FILE_SIZE_MAX, 0)) file.size = a.size;
@@ -264,11 +297,15 @@ function tidyPhotoRow(content, attrs) {
   var lines = stackLines(content.map(function (c) { return c.attrs && typeof c.attrs.row === 'number' ? c.attrs.row : null; }));
   for (i = 0; i < content.length; i++) {
     var a = {}, src = content[i].attrs || {};
-    for (var k in src) if (k !== 'row') a[k] = src[k];
+    for (var k in src) if (k !== 'row' && k !== 'wide') a[k] = src[k];
     if (any) a.row = lines[i];
     out.push({type:'image', attrs:a});
   }
-  return {content:out, attrs:any ? attrs : null};
+  // 칸 크기(tile)는 위아래 묶음만 가진다. 글 폭 넘게 보기(wide)는 묶음 종류와 상관없이 남는다.
+  var keep = {}, has = false;
+  if (any && attrs && attrs.tile) { keep.tile = attrs.tile; has = true; }
+  if (attrs && attrs.wide) { keep.wide = true; has = true; }
+  return {content:out, attrs:has ? keep : null};
 }
 
 function cleanChildren(parentType, list, depth, budget) {

@@ -6,6 +6,8 @@
 #appView :is(#outsideView, #basketView, #readingView) .nh-pick{ flex:0 0 auto; margin:4px 2px 0 0; }
 #appView :is(#outsideView, #basketView, #readingView) .nh-row .nh-open{ flex:1 1 auto; min-width:0; height:auto; min-height:0; display:flex; flex-direction:column; align-items:stretch; justify-content:flex-start; gap:3px; margin:0; padding:0; border:0; background:transparent; color:var(--kptu-ink); font:inherit; text-align:left; cursor:pointer; }
 #appView :is(#outsideView, #basketView, #readingView) .nh-q{ display:-webkit-box; -webkit-line-clamp:4; -webkit-box-orient:vertical; overflow:hidden; padding-left:8px; border-left:3px solid var(--kptu-warning); font-size:13.5px; line-height:1.55; white-space:pre-line; overflow-wrap:anywhere; }
+/* V91-HL4·HL5: 형광 줄(칠하기 = 저장)은 띠 색 = 그 줄의 형광 선 색(공용 색 칸 .hl-c-<색>의 --hl-line, base-ui.css). 옅은 칠 색(--hl-c)은 흰 바탕과 거의 같아 네 색 띠가 구분되지 않았다(VF12). 옛 밑줄 줄은 위 갈색 띠 그대로. */
+#appView :is(#outsideView, #basketView, #readingView) .nh-row.nh-pen .nh-q{ border-left-color:var(--hl-line, var(--kptu-warning)); }
 #appView :is(#outsideView, #basketView, #readingView) .nh-memo{ margin-left:11px; font-size:12.5px; color:var(--kptu-ink); opacity:.85; overflow-wrap:anywhere; }
 #appView :is(#outsideView, #basketView, #readingView) .nh-k,.hl-menu .hl-menu-k{ margin-right:4px; font-size:11px; color:var(--kptu-muted); }
 #appView :is(#outsideView, #basketView, #readingView) .nh-meta{ display:flex; flex-wrap:wrap; gap:0 6px; margin-left:11px; font-size:11.5px; color:var(--kptu-muted); }
@@ -31,16 +33,16 @@
 #appView #basketView .nnm-sv .nnm-open{ flex:1 1 auto; display:flex; align-items:baseline; justify-content:flex-start; gap:8px; min-width:0; height:auto; min-height:36px; margin:0; padding:8px 0; border:0; background:transparent; color:var(--kptu-ink); font:inherit; font-size:13.5px; text-align:left; cursor:pointer; }
 #basketView .nnm-t{ flex:1 1 auto; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 #basketView .nnm-m{ flex:0 0 auto; font-size:11.5px; color:var(--kptu-muted); white-space:nowrap; }
-/* S67-11 NEWS-보관빼기: ★은 단추(누르면 보관에서 빼기, 5초 [되돌리기]). 보이는 크기는 작게, 누르는 면은 ::before로 44px(줄 높이는 그대로). */
-#appView #basketView .nnm-sv .nnm-star{ all:unset; box-sizing:border-box; position:relative; z-index:2; flex:0 0 auto; display:inline-flex; align-items:center; justify-content:center; width:20px; min-height:36px; color:var(--kptu-warning); font-size:13px; cursor:pointer; }
-#appView #basketView .nnm-sv .nnm-star::before{ content:""; position:absolute; top:50%; left:50%; width:44px; height:44px; transform:translate(-50%,-50%); }
-#appView #basketView .nnm-sv .nnm-star:focus-visible{ outline:2px solid var(--kptu-primary-ink,var(--kptu-primary)); outline-offset:1px; border-radius:2px; }
+/* V91-HL5(시안 3-가): 저장 표시는 줄 오른쪽 위 책갈피 리본(모양 row-swipe.css 한 곳). 이 줄은 오른쪽 끝 ⋯가 있어 리본을 그 왼쪽에 걸고, 저장한 줄은 글 자리를 그만큼 비운다. */
+#basketView .nnm-sv{ --row-ribbon-right:calc(var(--ds-row-icon) + 12px); }
+#basketView .nnm-sv:has(.row-ribbon){ padding-right:calc(var(--ds-row-icon) * 2 + 16px); }
+/* 노트 칸의 공용 버튼 규칙(흰 바탕·선·최소 높이)이 리본 단추를 덮지 않게 이 자리에서 리본 모양을 되돌린다. */
+#appView #basketView .nnm-sv .row-ribbon{ position:absolute; top:0; min-height:0; margin:0; padding:0; border:0; background:transparent; box-shadow:none; }
 #basketView .nnm-tag{ flex:0 0 auto; align-self:flex-start; padding:0 4px; font-size:10.5px; line-height:16px; color:var(--kptu-muted); border:var(--ds-line-width,.5px) solid var(--ds-line); border-radius:4px; }
 #basketView .nh-open .nnm-tag{ margin-bottom:1px; }
 /* 노트 칸의 ⋯는 노트 줄과 같은 오른쪽 위 ⋯(ui-standard.css .basket-row-more) — 글 자리를 비워 둔다. */
 #appView #basketView .nnm .nh-row{ position:relative; padding-right:44px; }
-/* 보관한 글 줄의 [보관 풀기](PC 마우스, now-row-acts.js hoverActsHtml) — News 보관 줄과 같은 작은 단추. 폰은 밀기·⋯. */
+/* 보관한 글 줄의 마우스 아이콘(PC, now-row-acts.js hoverActsHtml) — 모양은 row-swipe.css 한 곳. 폰은 밀기·⋯. */
 #basketView .nnm-sv .now-hov{ display:none; gap:2px; }
 #basketView .nnm-sv:hover > .now-hov, #basketView .nnm-sv:focus-within > .now-hov{ display:inline-flex; }
-#appView #basketView .nnm-sv .now-hov-btn{ min-height:0; height:20px; padding:0 6px; font-size:11px; line-height:1; color:var(--kptu-muted); background:var(--kptu-surface); border:1px solid var(--kptu-line,currentColor); border-radius:var(--ds-radius-control,6px); cursor:pointer; }
 @media(max-width:760px){ #basketView .nnm-sv .now-hov{ display:none !important; } }
