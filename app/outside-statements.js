@@ -200,7 +200,7 @@ const allFind = createFind({
 const findNews = () => allFind.get().result?.news || [];
 const findPosts = () => allFind.get().result?.posts || [];
 let mediaPicker = null;
-const picker = () => (mediaPicker ||= createMovePicker({esc, id: 'nwMediaPicker', label: '매체 선택', findLabel: '매체 찾기', foot: false, currentTag: '선택됨', folderIcons: false}));
+const picker = () => (mediaPicker ||= createMovePicker({esc, id: 'nwMediaPicker', label: '매체 선택', findLabel: '매체 찾기', foot: false, currentTag: '선택됨', folderIcons: false, panes: true}));
 function paintMediaButton() {
   const b = $('[data-nw-media]');
   if (!b) return;
@@ -212,10 +212,11 @@ function paintMediaButton() {
   fitHead();
 }
 // ▾ 창: 맨 위 묶음 줄(전체 글·사회운동 묶음·언론 묶음 — 고르면 그 글 칸) + 지금 글 칸의 매체 줄. [밑줄]·[메모]에서 고르면 '글' 탭으로 돌아온다.
+// V91-MD1 ② C안(사용자 선택): 두 칸 — 왼쪽 묶음·중분류(개수), 오른쪽 그 묶음의 매체(이름 앞 첫 글자 네모). 폰은 위 묶음 두 줄 격자 + 아래 매체. 찾을 때는 한 줄 목록(library-move-picker.js panes).
 function openMediaPicker(anchor) {
   const tab = state.textTab;
   anchor.setAttribute('aria-expanded', 'true');
-  picker().open({anchor, place: 'below', history: PHONE.matches, canNew: false, canOut: false,
+  picker().open({anchor, place: 'below', width: 560, history: PHONE.matches, canNew: false, canOut: false,
     rows: query => pickRows({tab, oc: state.catalog || [], on: enabledNow(), nc: newsCatalog(), non: state.newsMeta.enabled || [], pick: state.media, query, dot: dotOf}),
     onPick: id => pickFrom(id), onClosed: () => anchor.setAttribute('aria-expanded', 'false')});
 }

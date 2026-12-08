@@ -2,6 +2,7 @@ import { test, expect } from '@playwright/test';
 import { start, openNews } from './helpers/news-server.mjs';
 import {screenFind} from './helpers/screen-find.mjs';
 import { pickNowGroup } from './helpers/now-tabs.mjs';
+import { openPane, pickMedia, leftNames, rightNames } from './helpers/media-picker.mjs';
 // NEWS-클리핑 C1(docs/design/news-clipping.md) → S51-8 NEWS-전면개편 P4b: News [언론] 탭(?view=outside).
 // 제목 중심 줄(색 띠·매체 이름·국제 꼬리표·시각, 요약·접기·번역은 상세로) · 위 찾기 칸 서버 찾기(S63-11) · [매체 ▾] 거르기
 // · 껍데기 ⋯ [지금 채우기]·[키워드 고치기]·[언론 매체 켜고 끄기](서버 저장, 뒤로가기 한 번 = 목록) · 폰 좌우 밀기로 탭 이동.
@@ -107,8 +108,12 @@ for (const width of [412, 884, 1440]) {
     await expect(items(page)).toHaveCount(5);
     // [매체 ▾] → 'Fake Wire'만: 서버에 그 news- 키만 묻는다.
     await page.locator('.sf-tools [data-nw-media]').click();
-    await expect(page.locator('#nwMediaPicker .lu-move-item')).toHaveText(['전체 글', '사회운동 묶음', '언론 묶음선택됨', '언론 국내', '가짜노동신문', '언론 국제', 'Fake Wire']);
-    await page.locator('#nwMediaPicker [data-lu-move-folder="n:news-fake-en"]').click();
+    await expect(leftNames(page)).toHaveText(['전체 글', '사회운동 묶음', '언론 묶음', '언론 국내', '언론 국제']);
+    await expect(page.locator('#nwMediaPicker [data-lu-move-folder="t:media"] .lu-move-tag')).toHaveText('선택됨');
+    await expect(rightNames(page)).toHaveText(['「언론 국내」 전체 보기', '가짜노동신문']);
+    await openPane(page, 'r:foreign');
+    await expect(rightNames(page)).toHaveText(['「언론 국제」 전체 보기', 'Fake Wire']);
+    await pickMedia(page, 'r:foreign', 'n:news-fake-en');
     await expect(items(page)).toHaveCount(1);
     expect(server.calls.filter(c => c.what === 'app_news_articles').at(-1).query).toContain('source_key=in.(news-fake-en)');
     expect(await noWideScroll(page)).toBe(true);
