@@ -11,6 +11,7 @@ import {pickReportKind} from './helpers/report-filter.mjs';
 
 import {addReport} from './helpers/report-add.mjs';
 import {readRecItem} from './helpers/report-rec.mjs';
+import {fillRecordText} from './helpers/record-doc.mjs';
 test.use({timezoneId:'Asia/Seoul'});
 const SB='https://xmlkxfjeagycwttklxjw.supabase.co';
 const SHOTS=process.env.KPTU_SHOTS==='1';
@@ -36,7 +37,7 @@ for(const [width,label] of [[1280,'pc-1280'],[412,'phone-412']])test(`${label}: 
   // 손으로 쓰는 회의 보고는 그대로.
   if(await page.locator('#meetingNameSelect').isVisible())await page.locator('#meetingNameSelect').selectOption('__other__');
   await page.locator('#meetingTitle').fill('합성 운영회의');await fillDateTime(page,'#meetingAt','2026-11-13T10:00');
-  await page.locator('#meetingTranscript').fill('합성 결정 하나');
+  await fillRecordText(page.locator('#meetingTranscript'),'합성 결정 하나');
   await page.locator('#meetingTranscript').evaluate(el=>el.scrollIntoView({block:'center'}));
   await shot(page,`${label}-entry`);
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);

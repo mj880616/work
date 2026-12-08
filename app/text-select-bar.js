@@ -1,15 +1,15 @@
 import {copyText} from './copy-text.js';
 import {notify} from './small-notice.js';
-import {copyOf, draftOf, cleanQuote, tooLong, MARK_COLORS, MARK_COLOR_NAMES, markColor} from './text-highlights-model.mjs';
+import {copyOf, draftOf, cleanQuote, tooLong, MARK_COLORS, MARK_COLOR_NAMES, markColor, markToken} from './text-highlights-model.mjs';
 import {clearAnchored, followAnchor, bottomInset, isWide, keepInside, dragByTitle} from './anchored-popup.js';
 import {pickBarSpot} from './select-bar-place-model.mjs';
 import {swatchHtml, setSwatchOn} from './color-swatch.mjs';
 // S53-5 NEWS-밑줄모으기 ①(시안 docs/design/mockups/news-highlights.html ①): 원문에서 글을 고르면(손가락으로 끌기·[모두 선택] 모두)
-// 뜨는 Web2 줄 [형광펜 ●●●●●][밑줄 저장][메모][노트로][복사][공유] ✕. 폰 자체 선택 메뉴는 그대로 두고 덧붙인다.
+// 뜨는 Web2 줄(V89-HL2부터 [형광펜 여덟 색][메모][⋯ 복사·공유·노트로·지우기]). 폰 자체 선택 메뉴는 그대로 두고 덧붙인다.
 // - [모두 선택](프로그램이 고른 글)에는 폰 메뉴가 뜨지 않아 복사·공유를 못 하던 문제(11/08 09:56)를 이 줄이 메운다.
-// - 글 칸(zone)은 화면 주인이 bindSelectZone(container, {zone, source, onSave, onNote, marks})로 알린다. 고른 글의 처음과 끝이 같은 글 칸 안일 때만 뜬다.
-// - 줄 버튼을 누르는 사이 폰이 고른 글을 풀어도, 줄이 뜰 때 받아 둔 글자·자리로 실행한다(이 탭 메모리만, 서버 저장은 onSave·marks가 맡는다).
-// - 모양은 공용 고르기 줄(base-ui.css .kptu-actbar-text · .kptu-act, app/action-bar.mjs). 줄은 하나(문서에 한 번만 만든다).
+// - 글 칸(zone)은 화면 주인이 bindSelectZone(container, {zone, source, onNote, marks})로 알린다. 고른 글의 처음과 끝이 같은 글 칸 안일 때만 뜬다.
+// - 줄 버튼을 누르는 사이 폰이 고른 글을 풀어도, 줄이 뜰 때 받아 둔 글자·자리로 실행한다(이 탭 메모리만, 서버 저장은 marks가 맡는다).
+// - 모양은 base-ui.css .hl-bar·.hl-bar-act(색 칸은 공용 color-swatch.mjs). 줄은 하나(문서에 한 번만 만든다).
 // S70-16 UI-고른글메뉴·형광펜(명진 2026-11-25 09:51·09:54, 시안 docs/design/mockups/highlight-underline-options.html):
 // - 자리: 고른 글과 앞뒤 줄을 가리지 않는 곳. 순수 계산은 select-bar-place-model.mjs. 마우스로 끌어 고르는 동안(누른 채)에는 뜨지 않고 뗀 뒤 뜬다.
 //   S70-80(11/26): 옛 '글 칸 옆 여백' 자리는 두 칸 보기에서 목록 칸 위에 떠서 없앴다. PC = 고른 글 위(한 줄 띄움) → 아래, 폰 = 아래(손잡이 자리 띄움) → 위.
@@ -18,14 +18,23 @@ import {swatchHtml, setSwatchOn} from './color-swatch.mjs';
 //   옮긴 자리는 같은 글 칸을 읽는 동안만 쓴다(다른 글·다른 화면이면 잊음, 어디에도 저장하지 않음).
 // - 형광펜: marks(text-highlights.js markActions)를 준 글 칸에서만 [형광펜]과 색 점 다섯이 보인다(S70-80: 읽을 거리·저장한 글·노트·브리핑 룸·텔레그램 모두 켬). [형광펜] = 마지막 색, 점 = 그 색으로 칠함.
 //   이미 칠한 곳을 고르면 점은 '색 바꾸기', [삭제]가 보인다.
+// V89-HL2 읽기 형광펜·메모 ①(사용자 결정 2026-12-08 결정 G, 시안 docs/design/approved/read-highlight-memo-bookmark.html 1-가):
+// - 줄 = 한 줄 [형광펜 여덟 색(옅은 넷 | 진한 넷)] [메모] [⋯]. ⋯ 안 = 복사·공유·노트로·삭제(시안의 '지우기' — 용어 기준표 docs/design/ui-words.md대로 '삭제', 이미 칠한 곳을 골랐을 때만).
+//   색 점을 누르면 그 색으로 칠한다(칠한 곳이면 색 바꾸기). [메모] = 고른 글에 메모(메모 표 app_memos, text-highlights.js memoFromSelection) — 문단 아래 한 줄로 보인다.
+// - '선택한 글' 글자·✕·[밑줄 저장]은 없앴다(이름은 '메모' 하나, 밑줄 기능 없음). 닫기 = 줄 밖 누르기·Esc. 기존 밑줄 자료는 그대로(글 안에서 형광펜으로 보임).
 
-const zones = []; // {container, zone, source, onSave, onNote, onReply, marks}
+const zones = []; // {container, zone, source, onNote, marks}
 let bar = null, picked = null, hideTimer = 0, pressAt = 0, stopFollow = null, mouseHeld = false, movedSpot = null;
 const canShare = () => typeof navigator !== 'undefined' && typeof navigator.share === 'function';
 
 function host() { return document.getElementById('appView') || document.body; }
 // 색 점은 공용 색 칸(color-swatch.mjs) — 칸 색은 형광 칠과 같은 토큰(base-ui.css --kptu-hl-mark-*).
-const dotsHtml = () => MARK_COLORS.map(c => swatchHtml({color: `var(--kptu-hl-mark-${c})`, label: `형광펜 ${MARK_COLOR_NAMES[c]}`, attrs: {'data-hl-bar': 'color', 'data-hl-color': c}})).join('');
+// 색 점은 공용 색 칸(color-swatch.mjs) — 칸 색은 형광 칠과 같은 토큰(base-ui.css --kptu-hl-mark-*). 옅은 넷 | 진한 넷 두 묶음(사이 얇은 칸막이).
+// 한 줄에 들어가게 공용 '촘촘한 색 칸'(ui-standard.css .ui-swatches-tight)을 쓴다.
+// V90-HL3(시안 1-가): 동그라미(shape 'round'), 옅은 넷은 칠한 글 색 그대로·진한 넷은 시안처럼 진한 색(base-ui.css --kptu-hl-dot-*).
+const dotHtml = c => swatchHtml({color: `var(--kptu-hl-dot-${markToken(c)})`, label: `형광펜 ${MARK_COLOR_NAMES[c]}`, shape: 'round', attrs: {'data-hl-bar': 'color', 'data-hl-color': c}});
+const dotsHtml = () => `<span class="ui-swatches ui-swatches-tight">${MARK_COLORS.slice(0, 4).map(dotHtml).join('')}</span><span class="hl-dots-sep" aria-hidden="true"></span><span class="ui-swatches ui-swatches-tight">${MARK_COLORS.slice(4).map(dotHtml).join('')}</span>`;
+const actHtml = (kind, label) => `<button type="button" class="row-act hl-bar-act" data-hl-bar="${kind}">${label}</button>`;
 function ensureBar() {
   if (bar?.isConnected) return bar;
   bar = document.createElement('div');
@@ -34,7 +43,7 @@ function ensureBar() {
   bar.setAttribute('role', 'toolbar');
   bar.setAttribute('aria-label', '선택한 글');
   bar.hidden = true;
-  bar.innerHTML = `<span class="hl-bar-label"><span class="hl-bar-grip" aria-hidden="true">⋮⋮</span>선택한 글</span><span class="hl-bar-marks"><button type="button" class="ghost kptu-act hl-bar-pen" data-hl-bar="mark">형광펜</button><span class="hl-dots ui-swatches" role="group" aria-label="형광펜 색">${dotsHtml()}</span><button type="button" class="ghost kptu-act" data-hl-bar="erase">삭제</button></span><span class="kptu-actbar kptu-actbar-text hl-bar-acts"><button type="button" class="ghost kptu-act" data-hl-bar="save">밑줄 저장</button><button type="button" class="ghost kptu-act" data-hl-bar="reply">메모</button><button type="button" class="ghost kptu-act" data-hl-bar="note">노트로</button><button type="button" class="ghost kptu-act" data-hl-bar="copy">복사</button><button type="button" class="ghost kptu-act" data-hl-bar="share">공유</button></span><button type="button" class="icon-btn hl-bar-close" data-hl-bar="close" aria-label="선택 끝내기">✕</button>`;
+  bar.innerHTML = `<span class="hl-dots" role="group" aria-label="형광펜 색">${dotsHtml()}</span><button type="button" class="ghost hl-bar-act" data-hl-bar="memo">메모</button><button type="button" class="icon-btn hl-bar-act" data-hl-bar="more" data-ctx="off" aria-label="선택한 글 메뉴" aria-haspopup="true" aria-expanded="false"><span class="more-dots" aria-hidden="true">⋯</span></button><div class="hl-bar-more" role="group" aria-label="선택한 글 메뉴" hidden>${actHtml('copy', '복사')}${actHtml('share', '공유')}${actHtml('note', '노트로')}${actHtml('erase', '삭제')}</div>`;
   // 줄을 누를 때 PC는 고른 글이 풀리지 않게(폰은 풀려도 받아 둔 글로 실행). 빈 곳을 잡고 끌 때도 고른 글이 풀리지 않게 mousedown은 늘 막는다.
   bar.addEventListener('pointerdown', e => { pressAt = Date.now(); if (e.target.closest('button')) e.preventDefault(); });
   bar.addEventListener('mousedown', e => { pressAt = Date.now(); e.preventDefault(); });
@@ -47,19 +56,30 @@ function ensureBar() {
   host().append(bar);
   return bar;
 }
+// ⋯ 안 목록 열고 닫기. 줄 아래 자리가 모자라면 위로 연다.
+function setMore(open) {
+  const b = bar;
+  if (!b) return;
+  const box = b.querySelector('.hl-bar-more'), btn = b.querySelector('[data-hl-bar="more"]');
+  box.hidden = !open;
+  btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+  delete b.dataset.moreUp;
+  if (!open) return;
+  const r = b.getBoundingClientRect(), need = box.offsetHeight + 8;
+  if (r.bottom + need > window.innerHeight - bottomInset() && r.top - need >= 0) b.dataset.moreUp = '1';
+}
 function paint() {
   const b = ensureBar(), z = picked?.z;
-  b.querySelector('[data-hl-bar="save"]').hidden = !z?.onSave;
-  b.querySelector('[data-hl-bar="note"]').hidden = !z?.onNote;
-  b.querySelector('[data-hl-bar="reply"]').hidden = !z?.onReply;
-  b.querySelector('[data-hl-bar="share"]').hidden = !canShare();
   const marks = z?.marks || null, on = picked?.mark || null;
-  b.querySelector('.hl-bar-marks').hidden = !marks;
-  b.querySelector('[data-hl-bar="mark"]').hidden = !!on;
+  b.querySelector('.hl-dots').hidden = !marks;
+  b.querySelector('[data-hl-bar="memo"]').hidden = !marks?.memo;
+  b.querySelector('[data-hl-bar="note"]').hidden = !z?.onNote;
+  b.querySelector('[data-hl-bar="share"]').hidden = !canShare();
   b.querySelector('[data-hl-bar="erase"]').hidden = !on;
   const now = on ? markColor(on.mark_color) : marks?.lastColor?.();
-  for (const d of b.querySelectorAll('[data-hl-color]')) setSwatchOn(d, d.dataset.hlColor === now);
+  for (const d of b.querySelectorAll('[data-hl-color]')) setSwatchOn(d, !!marks && d.dataset.hlColor === now);
   b.dataset.hlOn = on ? '1' : '';
+  setMore(false);
   b.hidden = !picked;
   if (picked) place(); else unfollow();
 }
@@ -81,14 +101,6 @@ function lineHeight(el) {
   return Number.isFinite(lh) ? lh : (parseFloat(cs?.fontSize) || 14) * 1.5;
 }
 function fallback(b) { clearAnchored(b); }
-// 줄 폭 = 글자 + 보이는 버튼 수 × 버튼 칸(공용 고르기 줄 칸 64px) + 색 점 + ✕ + 안쪽 여백. 버튼 칸은 grid auto-fit이라 max-content로 재면 접히므로 센다.
-function barWidth(b) {
-  const vw = document.documentElement.clientWidth;
-  const acts = [...b.querySelectorAll('.kptu-act')].filter(x => !x.hidden && !x.closest('[hidden]')).length;
-  const dots = b.querySelector('.hl-bar-marks')?.hidden ? 0 : (b.querySelector('.hl-dots')?.offsetWidth || MARK_COLORS.length * 32);
-  const label = b.querySelector('.hl-bar-label')?.offsetWidth || 0, close = b.querySelector('.hl-bar-close')?.offsetWidth || 0;
-  return Math.min(Math.ceil(label + close + acts * 64 + dots + 28), 640, vw - 16);
-}
 const WRAP_MIN = 300; // 이보다 좁은 글 칸이면 접지 않고 화면 안에만 둔다
 function place() {
   const b = bar;
@@ -100,8 +112,10 @@ function place() {
   const col = picked.zoneEl?.getBoundingClientRect?.() || null;
   // S70-80: 폰도 같은 자리 계산(고른 글 아래 → 위). 폭은 CSS 기본 폭(화면 − 16px, 480px까지) 그대로.
   // PC 두 칸 보기에서 글 칸이 막대보다 좁으면 막대를 글 칸 폭으로 두 줄로 접는다(옆 목록 칸으로 넘어가지 않게, base-ui.css .hl-bar[data-wrap]).
+  // V89-HL2: 줄 폭 = 내용 폭(CSS width:max-content, 화면 − 16px까지). 재기 전에 먼저 준 폭을 걷는다.
   delete b.dataset.wrap;
-  let w = wide ? barWidth(b) : Math.min(vw - 16, 480);
+  b.style.width = '';
+  let w = Math.min(Math.ceil(b.getBoundingClientRect().width) || 0, vw - 16);
   if (wide && col && w > col.width && col.width >= WRAP_MIN) { b.dataset.wrap = '1'; w = Math.floor(col.width); }
   b.style.width = w + 'px';
   const h = Math.ceil(b.offsetHeight) || 36;
@@ -126,7 +140,7 @@ function follow() {
   stopFollow = followAnchor(bar, {getBoundingClientRect: () => selBox() || picked?.zoneEl?.getBoundingClientRect?.() || {top: 0, bottom: 0, left: 0, right: 0, width: 0, height: 0}}, {place, lost: () => { if (bar && !bar.dataset.anchorMoved) fallback(bar); }});
 }
 function unfollow() { stopFollow?.(); stopFollow = null; }
-function hide() { clearTimeout(hideTimer); picked = null; unfollow(); if (bar) { bar.hidden = true; clearAnchored(bar); delete bar.dataset.wrap; } }
+function hide() { clearTimeout(hideTimer); picked = null; unfollow(); if (bar) { setMore(false); bar.hidden = true; clearAnchored(bar); delete bar.dataset.wrap; } }
 function forgetMove() { movedSpot = null; hide(); }
 function zoneOf(node) {
   const el = node?.nodeType === 1 ? node : node?.parentElement;
@@ -166,7 +180,7 @@ function onSelection() {
 }
 async function act(kind, button) {
   const p = picked;
-  if (kind === 'close') { window.getSelection?.()?.removeAllRanges(); hide(); return; }
+  if (kind === 'more') { setMore(bar?.querySelector('.hl-bar-more')?.hidden); return; }
   if (!p) return;
   const m = p.z.marks;
   if (kind === 'erase' || (kind === 'color' && p.mark)) {
@@ -176,7 +190,7 @@ async function act(kind, button) {
     if (kind === 'erase') await m.erase(p.mark); else await m.recolor(p.mark, button.dataset.hlColor);
     return;
   }
-  if (tooLong(p.text) && (kind === 'save' || kind === 'note' || kind === 'reply' || kind === 'mark' || kind === 'color')) { notify('선택한 글이 너무 길어요 · 4000자까지', {error: true, record: false}); return; }
+  if (tooLong(p.text) && (kind === 'note' || kind === 'memo' || kind === 'mark' || kind === 'color')) { notify('선택한 글이 너무 길어요 · 4000자까지', {error: true, record: false}); return; }
   const src = p.z.source?.(p.zoneEl) || null;
   const draft = draftOf(src, p.text);
   if (!draft.quote && kind !== 'copy' && kind !== 'share') return;
@@ -194,28 +208,36 @@ async function act(kind, button) {
     catch (e) { if (e?.name !== 'AbortError') notify('공유 창을 열지 못했어요', {error: true, record: false}); }
     return;
   }
+  const info = {zoneEl: p.zoneEl, source: src, quote: draft.quote, start: p.start, end: p.end, anchor: button, mark: p.mark};
   if (kind === 'mark' || kind === 'color') {
     if (!m) return;
     window.getSelection?.()?.removeAllRanges();
     hide();
-    await m.save({zoneEl: p.zoneEl, source: src, quote: draft.quote, start: p.start, end: p.end, anchor: button}, kind === 'color' ? button.dataset.hlColor : m.lastColor());
+    await m.save(info, kind === 'color' ? button.dataset.hlColor : m.lastColor());
     return;
   }
-  const run = kind === 'save' ? p.z.onSave : kind === 'reply' ? p.z.onReply : p.z.onNote;
-  if (!run) return;
+  if (kind === 'memo') {
+    if (!m?.memo) return;
+    window.getSelection?.()?.removeAllRanges();
+    hide();
+    // 입력창은 줄 자리(곧 사라짐) 대신 고른 글 칸 아래 가운데(공용 작은 입력창이 정한다).
+    await m.memo({...info, anchor: null});
+    return;
+  }
+  if (kind !== 'note' || !p.z.onNote) return;
   window.getSelection?.()?.removeAllRanges();
   hide();
-  await run({zoneEl: p.zoneEl, source: src, quote: draft.quote, start: p.start, end: p.end, anchor: button});
+  await p.z.onNote(info);
 }
 
 let bound = false;
 // container: 글 칸이 들어 있는 화면 칸(상세 칸 등). zone: 글 칸 선택자. source(zoneEl) → {type, id, title, media, date, url}.
-// onSave·onNote·onReply(info): 없으면 그 버튼을 감춘다. info = {zoneEl, source, quote, start, end, anchor}.
-// onReply(S69-86 BRIEF-밑줄노트): [답글] — 고른 글에 메모를 달아 노트로(지금은 브리핑 룸만 켠다).
-// marks(S70-16): 형광펜 — text-highlights.js markActions {save(info, color), recolor(h, color), erase(h), lastColor(), find(zoneEl, start, end)}. 없으면 형광펜 칸을 감춘다.
-export function bindSelectZone(container, {zone, source, onSave = null, onNote = null, onReply = null, marks = null} = {}) {
+// onNote(info): [노트로](⋯ 안) — 없으면 감춘다. info = {zoneEl, source, quote, start, end, anchor, mark}.
+// marks(S70-16·V89-HL2): 형광펜·메모 — text-highlights.js markActions {save(info, color), recolor(h, color), erase(h), lastColor(), find(zoneEl, start, end), memo(info)}.
+// 없으면 색 칸·[메모]를 감춘다(복사·공유만). V89-HL2: [밑줄 저장](onSave)·[답글](onReply)은 없앴다(결정 G).
+export function bindSelectZone(container, {zone, source, onNote = null, marks = null} = {}) {
   if (!container || !zone) return;
-  zones.push({container, zone, source, onSave, onNote, onReply, marks});
+  zones.push({container, zone, source, onNote, marks});
   if (!bound) {
     bound = true;
     document.addEventListener('selectionchange', onSelection);
@@ -228,6 +250,11 @@ export function bindSelectZone(container, {zone, source, onSave = null, onNote =
     document.addEventListener('pointercancel', release, true);
     // 줄·고른 글 칸 밖을 누르면 거둔다(고른 글이 남아 있어도 — 다른 일을 시작한 것). 칸 안을 누르면 고르기를 이어 가는 중일 수 있어 둔다.
     document.addEventListener('pointerdown', e => { if (picked && !bar?.contains(e.target) && !picked.zoneEl.contains(e.target)) hide(); }, true);
+    // Esc: ⋯ 목록이 열려 있으면 그것만, 아니면 줄을 닫는다(✕ 단추 대신).
+    document.addEventListener('keydown', e => {
+      if (e.key !== 'Escape' || !bar || bar.hidden) return;
+      if (!bar.querySelector('.hl-bar-more')?.hidden) setMore(false); else { window.getSelection?.()?.removeAllRanges(); hide(); }
+    });
   }
 }
 export const hideSelectBar = hide;
@@ -238,16 +265,20 @@ export const hideSelectBar = hide;
 export function selectBarActs(zoneEl) {
   const z = zoneEl ? zoneOf(zoneEl)?.z : picked?.z;
   if (!z) return [];
-  // [형광펜](S70-16)은 칠할 수 있는 글 칸에서만, 마지막에 쓴 색으로(색 고르기·삭제는 막대에서).
-  const off = {save: !z.onSave, note: !z.onNote, reply: !z.onReply, share: !canShare(), mark: !z.marks};
-  return [...ensureBar().querySelectorAll('.hl-bar-marks button[data-hl-bar="mark"], .hl-bar-acts button[data-hl-bar]')]
-    .filter(b => b.dataset.hlBar !== 'close' && !off[b.dataset.hlBar])
-    .map(b => ({id: b.dataset.hlBar, label: b.textContent.trim()}))
-    .filter(a => a.label);
+  // [형광펜](S70-16)은 칠할 수 있는 글 칸에서만, 마지막에 쓴 색으로(색 고르기·지우기는 막대에서).
+  return [z.marks && {id: 'mark', label: '형광펜'}, z.marks?.memo && {id: 'memo', label: '메모'}, z.onNote && {id: 'note', label: '노트로'},
+    {id: 'copy', label: '복사'}, canShare() && {id: 'share', label: '공유'}].filter(Boolean);
 }
 export async function runSelectBarAct(kind, anchor = null) {
   const now = readSelection();
   if (!now) return;
   picked = now;
   await act(kind, anchor);
+}
+
+// V89-HL2: 글 칸의 출처(메모 한 줄을 그릴 때 그 글의 메모를 고른다 — text-highlights.js paintMarks). 묶인 글 칸이 아니면 null.
+export function zoneSourceOf(zoneEl) {
+  const hit = zoneEl ? zoneOf(zoneEl) : null;
+  if (!hit || hit.zoneEl !== zoneEl) return null;
+  try { return hit.z.source?.(zoneEl) || null; } catch { return null; }
 }

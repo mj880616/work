@@ -44,7 +44,8 @@ async function swipePick(page, locator) {
     const cell = page.locator('[data-row-swipe-key="select"]').first();
     await expect(cell).toBeVisible({ timeout: 1000 });
     await expect(page.locator('.row-swipe-pickbar:visible, .kptu-selbar:visible')).toHaveCount(0);
-    await cell.click();
+    // 칸 누르기에 시간 상한을 둔다: 상한이 없으면 칸이 빠졌을 때 click이 끝없이 기다려 바깥 toPass가 다시 해 보지 못한다(V91-ST1).
+    await cell.click({ timeout: 2000 });
     await expect(page.locator('.row-swipe-pickbar:visible, .kptu-selbar:visible').first()).toBeVisible({ timeout: 1000 });
   }).toPass({ timeout: 15000 });
   await expect(page.locator('[data-row-swipe-key="select"]')).toHaveCount(0);

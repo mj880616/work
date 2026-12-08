@@ -171,7 +171,8 @@ def export_vision(model, spec, out: Path):
     onnx.save(m16, str(files['fp16']))
     from onnxruntime.quantization import QuantType, quantize_dynamic
     files['int8'] = out / 'vision-int8.onnx'
-    quantize_dynamic(str(fp32), str(files['int8']), weight_type=QuantType.QInt8)
+    # 합성곱(Conv)까지 바꾸면 ConvInteger가 생겨 CPU 실행기가 못 돌린다(NOT_IMPLEMENTED) → 행렬곱만 8비트로.
+    quantize_dynamic(str(fp32), str(files['int8']), weight_type=QuantType.QInt8, op_types_to_quantize=['MatMul', 'Gemm'])
     return files
 
 
