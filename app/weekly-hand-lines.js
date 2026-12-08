@@ -13,6 +13,7 @@ import {lineField, fitAll} from './auto-grow.js'; // UI-줄입력늘어나기
 import {formDay} from './weekly-exec-requests.js';
 import {TIME_HINT} from './time-input.js';
 import {rowMore, partAdd} from './row-more.js';
+import {watchLeave} from './leave-save.js';
 import {waitHtml} from './wait-state.js';
 import {notify} from './small-notice.js'; // WEEKLY-주간정리다듬기 ⑤: 더했어요·삭제했어요·수정했어요는 화면 아래 5초 알림 하나(표 아래에 쌓지 않음)
 
@@ -68,6 +69,15 @@ export function paintHandLines(slot, {part, model, start, rt = window.KPTURuntim
     const row = ui.editing === 'new' ? null : rows.find(r => r.id === ui.editing);
     const form = dayRowForm(doc, {values:ui.draft, busy, invalid:ui.invalid, idBase:`journalHand-${ui.editing}`, field:'journalHandField', cancel:'journalHandCancel', save:'journalHandSave', tag:part, min:days[0] ?? '', max:days.at(-1) ?? ''});
     form.dataset.journalHandForm = row?.id ?? 'new';
+    // WEEKLY-줄눌러고치기(이슈 3818): 고치던 줄(새 줄 아님) 상자 밖을 누르면 [저장]과 같은 길로 저장한다(leave-save.js). 상자 안·[취소]는 저장하지 않는다.
+    if (row) {
+      watchLeave(`hand:${part}`, {box: () => (ui.editing === row.id && !ui.saving && slot.isConnected ? slot.querySelector('[data-journal-hand-form]') : null), onLeave: () => {
+        const live = slot.querySelector('[data-journal-hand-form]');
+        // 하나도 안 고쳤으면 저장 없이 조용히 닫는다(누르고 바로 나간 것).
+        if (part === 'calendar' && ['day', 'time', 'title', 'place'].every(n => (live?.querySelector(`[data-journal-hand-field="${n}"]`)?.value ?? row[n] ?? '') === (row[n] ?? ''))) { set(fresh(start)); redraw(); return; }
+        void saveEdit();
+      }});
+    }
     parts.push(form);
   }
   const say = el('p', 'journal-line-status', ui.status || ''); say.dataset.journalHandStatus = part; say.setAttribute('role', 'status'); say.setAttribute('aria-live', 'polite');

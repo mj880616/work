@@ -20,6 +20,7 @@ import {missingTable} from './feed-model.mjs';
 import {seoulDateKey} from './meeting-time.js';
 import {chevHtml} from './fold-chevron.mjs';
 import {windowSaveKey} from './enter-save.js';
+import {watchLeave} from './leave-save.js';
 import {rowMore} from './row-more.js';
 import {fitAll} from './auto-grow.js';
 import {waitHtml, waitInlineHtml, emptyHtml} from './wait-state.js';
@@ -81,11 +82,21 @@ let seq = 0;
 // host = 칸들이 들어 있는 상자(클릭·키를 여기서 받음), repaint = 그 화면 다시 그리기, say(text, error) = 상태 한 줄.
 // openSource({org, record}, trigger) = [기록 열기](그 조직 상세를 열고 그 기록을 밝힘 — 화면 쪽).
 // section = 'org'(4. 1) 조직보고, 기본) | 'site'(3. 2) 투쟁 사업장 칸 — 같은 조직 기록, 표시는 section 'site'로 따로, 3~7줄, 일정 줄은 M.SITE_EVENTS일 때만).
-export function createRecordWindow({rt, workspaceId, week = thisWeek(), repaint = () => {}, say = () => {}, openSource = null, withEvents = true, section = 'org', getOrder = () => viewPrefs.getOrgRowOrder()} = {}) {
+export function createRecordWindow({rt, workspaceId, week = thisWeek(), repaint: paintHost = () => {}, say = () => {}, openSource = null, withEvents = true, section = 'org', getOrder = () => viewPrefs.getOrgRowOrder()} = {}) {
   if (section !== 'org') { section = 'site'; withEvents = withEvents && M.SITE_EVENTS; }
   const ctl = {
     id: `rw${++seq}`, rt, workspaceId, week, openSource, section, status: 'idle', orgs: [], orgIds: [], records: [], marks: [], marksOn: true, snaps: new Map(), legacy: new Map(),
     ev: {status: 'idle', items: [], partial: false, run: 0}, foldOpen: new Set(), outOpen: new Set(), expanded: new Set(), editing: null, draft: null, invalid: '', busy: false, run: 0, host: null, focus: '', cols: {},
+  };
+  // WEEKLY-줄눌러고치기: 줄을 눌러 바로 고치는 중에는 일정이 늦게 오는 등 어떤 이유로 칸이 다시 그려져도 쓰던 글 칸의 초점·커서를 그대로 둔다
+  // (줄을 누르기 쉬워져, 일정 읽기와 겹치는 일이 잦아졌다). 다시 그린 뒤 afterPaint 가 되살린다.
+  const repaint = () => {
+    const f = document.activeElement;
+    if (ctl.editing && !ctl.focus && f?.matches?.('[data-rw-field]') && ctl.host?.contains(f)) {
+      const form = f.closest('[data-rw-form]');
+      if (form) { ctl.focus = `[data-rw-form="${CSS.escape(form.dataset.rwForm)}"] [data-rw-field="${f.dataset.rwField}"]`; ctl.focusSel = f.selectionStart == null ? null : [f.selectionStart, f.selectionEnd]; }
+    }
+    paintHost();
   };
   const c = () => ({rt: ctl.rt, ws: ctl.workspaceId});
   const announce = () => window.dispatchEvent(new CustomEvent(EVENT, {detail: {source: ctl.id, week: ctl.week}}));
@@ -224,7 +235,10 @@ export function createRecordWindow({rt, workspaceId, week = thisWeek(), repaint 
     const joined = fullLines(l).join(' '), text = String(l.text);
     return !!joined && joined !== text && M.dropLineDay(joined, l) !== text;
   };
+  // WEEKLY-줄눌러고치기(이슈 3818): 고칠 수 있는 줄은 글을 누르면 그 자리에서 바로 고친다(줄 ⋯ [수정]과 같은 상자·같은 저장 길). 한 줄로 줄인 '…' 줄·AI 한 줄(원문이 따로 있고 아직 고치지 않은 줄)은 글 누르기 = 원문 펼침 그대로(S67-30 B) — 그 줄은 날짜를 누르거나 ⋯ [수정]으로 고치고, 한 번 고친 줄부터는 글 누르기 = 고치기.
+  const editable = l => !(ctl.readOnly() || ctl.disabled()) && (ctl.marksOn || l.kind === 'org_update');
   const textHtml = l => {
+    if (editable(l) && (!cut(l) || l.edited)) return `<button type="button" class="row-act wl-text rw-text-edit" data-rw-edit="${esc(l.id)}" aria-label="${esc(`수정: ${l.text}`)}">${esc(l.text)}</button>`;
     if (!cut(l)) return `<span class="wl-text">${esc(l.text)}</span>`;
     const open = ctl.expanded.has(l.id);
     return `<button type="button" class="row-act wl-text rw-expand${open ? ' is-open' : ''}" data-rw-expand="${esc(l.id)}" aria-expanded="${open}" aria-label="${esc(`${open ? '접기' : '원문 펼쳐 보기'}: ${l.text}`)}">${esc(open ? fullLines(l).join('\n') : l.text)}</button>`;
@@ -311,9 +325,13 @@ export function createRecordWindow({rt, workspaceId, week = thisWeek(), repaint 
       if (spec) slot.replaceWith(rowMore(document, spec)); else slot.remove();
     }
     fitAll(ctl.host);
+    // WEEKLY-줄눌러고치기: 고치는 중에 화면 쪽 다른 다시 그리기가 글 칸을 갈아 끼워 초점이 사라졌으면(사용자는 아무 데도 누르지 않음) 쓰던 글 칸으로 돌려놓는다.
+    if (ctl.host && !ctl.focus && ctl.editing && ctl.lastField && (!document.activeElement || document.activeElement === document.body)) ctl.focus = ctl.lastField;
     if (!ctl.host || !ctl.focus) return;
     const el = ctl.host.querySelector(ctl.focus);
     el?.focus({preventScroll: true});
+    if (el && ctl.focusSel) { try { el.setSelectionRange(ctl.focusSel[0], ctl.focusSel[1]); } catch { /* 글 칸이 아님 */ } }
+    ctl.focusSel = null;
     if (el?.matches('input, textarea')) el.scrollIntoView({block: 'nearest'});
     ctl.focus = '';
   };
@@ -336,7 +354,7 @@ export function createRecordWindow({rt, workspaceId, week = thisWeek(), repaint 
     let ok = true;
     try { await fn(); } catch (e) { ok = false; console.warn('record window write failed', e?.message || e); }
     ctl.busy = false;
-    if (ok) { ctl.editing = null; ctl.draft = null; ctl.invalid = ''; }
+    if (ok) { ctl.editing = null; ctl.lastField = ''; ctl.draft = null; ctl.invalid = ''; }
     say(ok ? done : failed, !ok);
     redraw();
     if (ok) announce();
@@ -359,7 +377,7 @@ export function createRecordWindow({rt, workspaceId, week = thisWeek(), repaint 
       ctl.marks = ctl.marks.filter(m => m.id !== p.id);
     }
   }
-  ctl.save = async () => {
+  ctl.save = async (opts = {}) => {
     const e = ctl.editing; if (!e || ctl.busy) return;
     if (e.id === 'new') {
       const v = M.checkRecord(newDay(), {noneOn: ctl.cols.day_none === true, today: seoulDateKey(Date.now())});
@@ -379,13 +397,13 @@ export function createRecordWindow({rt, workspaceId, week = thisWeek(), repaint 
     }
     const hit = findLine(e.id);
     if (!hit) { ctl.cancel(); say(TEXT.gone, true); return; } // 줄이 다시 읽기로 바뀌어 없어졌다: 조용히 넘기지 않고 알린다
-    await saveLine(hit.line);
+    await saveLine(hit.line, opts);
   };
   // RECORD-수정한상자 [저장]: 날짜(원래 조직 기록 occurred_at(서울 시각 그대로 날짜만)·end_day·day_none — 기존 owner RLS 길 DE.patchRecordDay, 글은 그대로)와
   // 보고용 글(그 주 표시 app_report_line_marks — 기존 writeMark 길)을 한 번에. 서버 길이 둘이라 순서를 정해 반쪽 저장을 막는다:
   // ① 날짜 PATCH → ② 보고용 글 쓰기. ②가 실패하면 ①을 원래 값(그 기록의 처음 occurred_at·end_day·day_none)으로 다시 PATCH해 되돌리고 실패로 알린다.
   // 되돌리기마저 실패하면(드묾) 서버 그대로 다시 읽어 화면을 서버와 맞춘다. 화면 기록 목록은 둘 다 된 뒤에만 바꾼다. 바뀐 것이 없으면 그냥 닫는다.
-  async function saveLine(l) {
+  async function saveLine(l, {leave = false} = {}) {
     const draft = ctl.draft || editDraft(l), noneOn = ctl.cols.day_none === true;
     let day = null;
     if (dated(l)) {
@@ -399,9 +417,9 @@ export function createRecordWindow({rt, workspaceId, week = thisWeek(), repaint 
       if (!v.ok) { ctl.invalid = 'body'; say(TEXT.noBody, true); ctl.focus = '[data-rw-field="body"]'; redraw(); return; }
       body = {changed: (v.value ?? null) !== (l.report ?? null), value: v.value};
     }
-    if (!day && !body.changed) { ctl.cancel(); say(TEXT.noChange); return; } // 바뀐 것이 없으면 닫고 한 줄로 알린다(저장된 줄로 오해하지 않게)
+    if (!day && !body.changed) { ctl.cancel(leave); say(leave ? '' : TEXT.noChange); return; } // 바뀐 것이 없으면 닫고 한 줄로 알린다(저장된 줄로 오해하지 않게)
     let resync = false, fill = 'none';
-    await work(async () => {
+    const saved = await work(async () => {
       const cols = DE.colsOf(UPD_COLS, ctl.cols);
       let row = null;
       if (day) row = await DE.patchRecordDay(ctl.rt, {id: l.key, org: l.org, value: day, cols});
@@ -418,6 +436,8 @@ export function createRecordWindow({rt, workspaceId, week = thisWeek(), repaint 
       if (row) { const item = M.recordItem(row); ctl.records = ctl.records.filter(r => !(r.kind === 'org_update' && r.key === l.key)).concat(item ? [item] : []); }
       if (body.changed) fill = await fillRecord(l, body.value);
     }, day && !body.changed ? TEXT.daySaved : TEXT.saved);
+    // 상자 밖을 눌러 저장하다 실패하면 줄은 그대로(쓰던 글은 상자에 남음) + 알림, 초점을 글 칸에 돌려 다시 나가면 다시 시도한다.
+    if (!saved && leave) { ctl.focus = ctl.marksOn ? `[data-rw-form="${CSS.escape(l.id)}"] [data-rw-field="body"]` : `[data-rw-form="${CSS.escape(l.id)}"] [aria-pressed="true"]`; redraw(); }
     if (fill === 'done') say(TEXT.filled); else if (fill === 'failed') say(TEXT.fillFailed, true);
     if (resync) void ctl.load(ctl.orgs, {quiet: true});
   }
@@ -458,12 +478,12 @@ export function createRecordWindow({rt, workspaceId, week = thisWeek(), repaint 
   }
   // [수정]·날짜 누름 → 같은 상자. from 'day'면 초점은 날짜 종류(고른 것), 아니면 보고용 글(없으면 날짜).
   const openEdit = (orgId, l, from = 'menu') => {
-    ctl.editing = {orgId, id: l.id, from}; ctl.draft = editDraft(l); ctl.invalid = ''; say('');
+    ctl.editing = {orgId, id: l.id, from}; ctl.lastField = ''; ctl.draft = editDraft(l); ctl.invalid = ''; say('');
     const box = `[data-rw-form="${CSS.escape(l.id)}"]`;
     ctl.focus = from === 'day' || !ctl.marksOn ? `${box} [aria-pressed="true"]` : `${box} [data-rw-field="body"]`;
     redraw();
   };
-  ctl.cancel = () => { const e = ctl.editing; ctl.editing = null; ctl.draft = null; ctl.invalid = ''; ctl.focus = e ? (e.id === 'new' ? `[data-rw-add="${e.orgId}"]` : e.from === 'day' ? `[data-rw-day="${CSS.escape(e.id)}"]` : '') : ''; say(''); redraw(); };
+  ctl.cancel = (quiet = false) => { const e = ctl.editing; ctl.editing = null; ctl.lastField = ''; ctl.draft = null; ctl.invalid = ''; ctl.focus = e && !quiet ? (e.id === 'new' ? `[data-rw-add="${e.orgId}"]` : e.from === 'day' ? `[data-rw-day="${CSS.escape(e.id)}"]` : '') : ''; say(''); redraw(); };
   const openAdd = (orgId, d = null) => {
     const today = seoulDateKey(Date.now());
     ctl.editing = {orgId, id: 'new'}; ctl.draft = d || {...DE.newDayDraft(today), body: ''}; ctl.dayPick = false; ctl.invalid = ''; ctl.focus = '[data-rw-field="body"]'; say(''); redraw();
@@ -477,6 +497,12 @@ export function createRecordWindow({rt, workspaceId, week = thisWeek(), repaint 
     host.addEventListener('change', e => { const t = e.target; if (!t.matches?.('[data-rw-field]')) return; ctl.draft = {...(ctl.draft || {}), [t.dataset.rwField]: t.value}; if (t.dataset.rwField === 'day') t.closest('.wl-form')?.querySelector('[data-rw-field="end_day"]')?.setAttribute('min', t.value);
       // 새 기록 날짜 칸: 칩 글자만 바로 바꾼다(칸을 다시 그리지 않아 달력 초점이 그대로).
       if (ctl.editing?.id === 'new' && t.dataset.rwField !== 'body') { const chip = host.querySelector('[data-rw-day-chip]'); if (chip) chip.outerHTML = DE.dayChipHtml(newDay(), {prefix: 'rw', open: !!ctl.dayPick, today: seoulDateKey(Date.now()), busy: ctl.busy}); } });
+    // WEEKLY-줄눌러고치기: 고치는 줄 상자 밖을 누르면 [저장]과 같은 길로 저장한다(leave-save.js). 상자 안(날짜·종류·[원래 글로]·[취소])은 저장하지 않는다.
+    host.addEventListener('focusin', e => {
+      const t = e.target, form = t.closest?.('[data-rw-form]');
+      if (ctl.editing && t.matches?.('[data-rw-field]') && form) ctl.lastField = `[data-rw-form="${CSS.escape(form.dataset.rwForm)}"] [data-rw-field="${t.dataset.rwField}"]`;
+    });
+    watchLeave(`rw:${ctl.id}`, {box: () => (ctl.editing && ctl.editing.id !== 'new' ? host.querySelector('[data-rw-edit-box]') : null), onLeave: () => { if (!ctl.busy) void ctl.save({leave: true}); }});
     host.addEventListener('keydown', e => {
       if (!e.target.matches?.('[data-rw-field]')) return;
       if (windowSaveKey(e)) { e.preventDefault(); void ctl.save(); }
