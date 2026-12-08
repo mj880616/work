@@ -148,7 +148,8 @@ for (const width of [1280, 412]) test.describe(`${width}`, () => {
     expect(st.rpc.filter(r => r.fn === 'app_trash_purge')).toEqual([{fn: 'app_trash_purge', kind: 'org_record', id: U1}]);
     await press(sheet(page).locator('[data-ort-close]'));
     // 5) 다시 불러와도: 기록은 없고 휴지통도 비어 있다(서버 상태 그대로, 기기 저장 없음).
-    await page.reload();
+    // 새로 열기: 같은 주소를 새로 연다(새로고침은 뒤로가기 기록의 열린 창 복원과 겹쳐 폰에서 조직 상세가 다시 뜰 수 있어 화면 상태가 흔들렸다 — 여기서 보는 것은 서버 상태).
+    await page.goto(page.url());
     await expect(page.locator('#appView')).toHaveClass(/kptu-ui-ready/, {timeout: 20000});
     await clickView(page, 'team');
     if (width <= 760) await page.locator('[data-ps-workplace-org="o"]').first().tap();
