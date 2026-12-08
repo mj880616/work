@@ -7,7 +7,7 @@ begin;
 -- 무엇: app_profiles_view_prefs_check 하나만 바꾼다(지우고 같은 이름으로 다시 만듦). 20261205030000 profile_view_prefs_photo_burst 판 규칙 그대로에 칸 하나(forget_shut)만 더한다.
 -- 권한: grant·revoke·정책·RLS·함수·트리거·새 열·외래 키 변경 없음. 프로필 정책은 task12a 두 개 그대로.
 -- 앞 단계: 20261205030000_profile_view_prefs_photo_burst 기록이 있어야 한다(없으면 멈춘다).
--- 짝: docs/20261208130000_profile_view_prefs_forget_shut.{precheck,snapshot,postcheck,rollback}.sql, .summary.md
+-- 짝: docs/20261208160000_profile_view_prefs_forget_shut.{precheck,snapshot,postcheck,rollback}.sql, .summary.md
 set local lock_timeout = '5s';
 set local statement_timeout = '60s';
 lock table public.app_profiles in access exclusive mode;
@@ -15,7 +15,7 @@ lock table public.app_profiles in access exclusive mode;
 
 do $$
 begin
-  if exists (select 1 from supabase_migrations.schema_migrations where version = '20261208130000')
+  if exists (select 1 from supabase_migrations.schema_migrations where version = '20261208160000')
      or (select count(*) from supabase_migrations.schema_migrations
          where version = '20261205030000' and name = 'profile_view_prefs_photo_burst') <> 1
      or exists (select 1 from supabase_migrations.schema_migrations where version > '20261205030000' and name like 'profile_view_prefs%')
@@ -371,5 +371,5 @@ end
 $$;
 
 insert into supabase_migrations.schema_migrations (version, name, statements)
-values ('20261208130000', 'profile_view_prefs_forget_shut', array['FORGET-two-groups: app_profiles_view_prefs_check rebuilt on the profile_view_prefs_photo_burst version with one more key: forget_shut = array of 1..2 distinct names from work|family (collapsed groups of the forget list); every other key and rule unchanged']);
+values ('20261208160000', 'profile_view_prefs_forget_shut', array['FORGET-two-groups: app_profiles_view_prefs_check rebuilt on the profile_view_prefs_photo_burst version with one more key: forget_shut = array of 1..2 distinct names from work|family (collapsed groups of the forget list); every other key and rule unchanged']);
 commit;

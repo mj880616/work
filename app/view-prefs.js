@@ -264,7 +264,7 @@ export function validValue(key, value) {
     case 'note_open': return noteOpenOk(value);
     // S73-123 UI-칸접기: split_shut = 두 칸 화면에서 왼쪽 칸을 접어 둔 화면 이름 배열(이름은 split_ratio와 같은 목록, 겹침 없이 1~17개). 모든 기기 같음.
     // 접어도 split_ratio(끌어 놓은 폭)는 그대로라 펼치면 그 폭으로 돌아온다. migration 20261202020000. 뜻은 split-resize.js 칸 접기.
-    // V89-HM2 FORGET-두묶음: forget_shut = 잊지 말기 목록에서 접어 둔 묶음 이름 배열('work'·'family' 중, 겹침 없이 1~2개). 모든 기기 같음. migration 20261208130000.
+    // V89-HM2 FORGET-두묶음: forget_shut = 잊지 말기 목록에서 접어 둔 묶음 이름 배열('work'·'family' 중, 겹침 없이 1~2개). 모든 기기 같음. migration 20261208160000.
     case 'forget_shut': return Array.isArray(value) && value.length >= 1 && value.length <= FORGET_GROUPS.length && new Set(value).size === value.length && value.every(v => FORGET_GROUPS.includes(v));
     case 'split_shut': return Array.isArray(value) && value.length >= 1 && value.length <= SPLIT_SCREENS.length && new Set(value).size === value.length && value.every(v => SPLIT_SCREENS.includes(v));
     case 'diary_onedrive':

@@ -1,5 +1,5 @@
 // Fresh local PostgreSQL only. No Supabase or production credentials. All data synthetic.
-// FORGET-두묶음(20261208130000_profile_view_prefs_forget_shut): app_profiles_view_prefs_check accepts one more key —
+// FORGET-두묶음(20261208160000_profile_view_prefs_forget_shut): app_profiles_view_prefs_check accepts one more key —
 // forget_shut = 잊지 말기 목록에서 접어 둔 묶음 이름 배열('work'·'family' 중 겹침 없이 1~2개) — through the approved DB workflow runner.
 // - 다른 칸 규칙 그대로(앞 판 profile_view_prefs_photo_burst의 칸을 그대로 받고, 전에 거절하던 값은 계속 거절).
 // - 권한 그대로: 프로필은 내 행만, anon은 못 읽는다. 표 권한·정책 수 그대로.
@@ -17,7 +17,7 @@ import {trackPool,closePool} from './pg-close.mjs';
 import {fixture,OWNER,STRANGER,WS_A,WS_B} from './basket4-fixture.mjs';
 import {prepareMigration} from '../../scripts/ops/db-migration-plan.mjs';
 import {runMigrationPlan} from '../../scripts/ops/db-migration-run.mjs';
-const version='20261208130000',name='profile_view_prefs_forget_shut',stem=version+'_'+name;
+const version='20261208160000',name='profile_view_prefs_forget_shut',stem=version+'_'+name;
 const read=path=>readFile(new URL('../../'+path,import.meta.url),'utf8');
 const root=new URL('../../',import.meta.url).pathname;
 const OUTSIDER='20000000-0000-4000-8000-000000000003';
