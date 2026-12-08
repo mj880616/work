@@ -392,6 +392,10 @@
 /* S51-16 끌기 손맛: 끄는 동안 커서를 따라다니는 반투명 조각(calendar-drag.js가 만들고 지움)과 끄는 동안 글자 선택 막기. */
 .cal-drag-ghost{pointer-events:none!important;box-shadow:var(--kptu-shadow-float)!important}
 html.cal-drag-on,html.cal-drag-on *{user-select:none!important;-webkit-user-select:none!important;cursor:grabbing!important}
+/* V91-CD1 Ctrl+끌기 = 복사: 조각 모서리에 + 표시, 커서 copy. 옮기기 모양과 같은 자리에서 바로 바뀐다. */
+.cal-drag-ghost .cal-drag-plus{display:none}
+.cal-drag-ghost.cal-drag-ghost-copy .cal-drag-plus{display:flex;position:absolute;right:2px;top:2px;width:14px;height:14px;align-items:center;justify-content:center;border-radius:50%;background:var(--kptu-primary);color:var(--kptu-on-primary);font-size:var(--ds-text-meta);line-height:1;font-weight:700}
+html.cal-drag-on.cal-drag-copy,html.cal-drag-on.cal-drag-copy *{cursor:copy!important}
 
 /* S51-27 UI-PC우클릭 ③: 마우스가 있는 PC에서 날짜 칸에 올리면 작은 [+]. 폰·폴드 손가락 화면에는 없다.
    명진 11/24: 자리는 날짜 숫자 옆이 아니라 그 칸의 오른쪽 위 모서리(날짜 숫자와 같은 줄). 일정 줄은 날짜 줄(--cmv-date-header-height) 아래라 겹치지 않는다. */
