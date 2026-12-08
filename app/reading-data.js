@@ -79,16 +79,23 @@ export const setTitle = (id, title, site) => patchItem(id, {title: ownTitle(titl
 // ---- 제목 주인 하나(S69 READ-제목하나) ----
 // News에서 온 줄 중 손으로 넣은 기사(manual_at)의 제목이 사본과 다르면 사본을 그 제목으로(reading-model titleFixes). 내 로그인으로 읽고(공용 기사 읽기 권한 그대로),
 // 내 줄만 고친다(owner RLS). 고친 줄 [{id,title,row}]를 돌려준다. 못 읽으면 [](다음에 열 때 다시).
-export async function fixLinkedTitles(rows) {
-  const ids = [...new Set((Array.isArray(rows) ? rows : []).map(r => r?.news_article_id).filter(isId).map(v => v.toLowerCase()))];
-  if (!ids.length || !ws()) return [];
-  const arts = [];
-  for (let i = 0; i < ids.length; i += 80) {
-    const got = await api(`/rest/v1/app_news_articles?id=in.(${ids.slice(i, i + 80).join(',')})&manual_at=not.is.null&select=id,title,manual_at`);
-    if (Array.isArray(got)) arts.push(...got);
-  }
+// V91-TT1: 외국어 기사(뉴스·사회운동)에 한국어 제목이 생겼고 사본이 원래 외국어 제목 그대로면 한국어 제목으로(같은 titleFixes).
+const linkedIds = (rows, col) => [...new Set((Array.isArray(rows) ? rows : []).map(r => r?.[col]).filter(isId).map(v => v.toLowerCase()))];
+async function readLinked(table, ids, filter, cols) {
   const out = [];
-  for (const f of titleFixes(rows, arts)) {
+  for (let i = 0; i < ids.length; i += 80) {
+    const got = await api(`/rest/v1/${table}?id=in.(${ids.slice(i, i + 80).join(',')})&${filter}&select=${cols}`);
+    if (Array.isArray(got)) out.push(...got);
+  }
+  return out;
+}
+export async function fixLinkedTitles(rows) {
+  const ids = linkedIds(rows, 'news_article_id'), outIds = linkedIds(rows, 'outside_article_id');
+  if ((!ids.length && !outIds.length) || !ws()) return [];
+  const arts = ids.length ? await readLinked('app_news_articles', ids, 'or=(manual_at.not.is.null,title_ko.not.is.null)', 'id,title,title_ko,lang,manual_at') : [];
+  const outs = outIds.length ? await readLinked('app_outside_articles', outIds, 'title_ko=not.is.null', 'id,title,title_ko,lang') : [];
+  const out = [];
+  for (const f of titleFixes(rows, arts, outs)) {
     try { out.push({...f, row: await patchItem(f.id, {title: f.title})}); } catch { /* 다음에 열 때 다시 */ }
   }
   return out;
