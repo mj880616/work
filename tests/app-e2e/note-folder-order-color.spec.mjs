@@ -206,27 +206,34 @@ test.describe('PC 1440', () => {
     expect(f.errors).toEqual([]);
   });
 
-  // V91-NM1(2026-12-08 사용자 "노트 정렬: 내가 정한 순서로 이것도 없애"): 메뉴의 [노트 정렬: …] 줄은 없다. 이미 서버에 '내가 정한 순서'가 기억된
-  // 사람은 그대로 끌어서 순서를 바꾼다(아래는 서버 값으로 그 상태를 만든다).
-  test('노트 순서: 정렬이 [수정한 날]이면 끌어도 안내만(메뉴에 정렬 줄 없음), [내가 정한 순서]면 끌어서 저장, 새로고침해도 같은 순서', async ({ page }) => {
+  // V91-NM1(2026-12-08 사용자 "노트 정렬: 내가 정한 순서로 이것도 없애"): 메뉴의 [노트 정렬: …] 줄은 없다.
+  test('노트 순서: 정렬이 [수정한 날]이면 끌어도 안내만, 빈 곳 메뉴에 정렬 줄이 없다', async ({ page }) => {
     const f = await fixture(page, 1440);
     await enterNxFolder(page, U(1));
     expect(await noteOrder(page)).toEqual(['n1', 'n2', 'n3']);
-    // 고친 날 정렬: 같은 폴더 안 노트 위에 놓으면 아무것도 저장하지 않고 안내.
-    await mouseDrag(page, '#noteRows [data-nx-note="n3"]', '#noteRows [data-nx-note="n1"]', 'before');
-    await expect(page.locator('#kptuNotice')).toContainText('수정한 날 순');
-    expect(f.writes.filter(w => w.table === 'notes')).toEqual([]);
-    expect(await noteOrder(page)).toEqual(['n1', 'n2', 'n3']);
-    // 빈 곳 메뉴에 정렬 줄이 없다(끌기 직후 누름 삼킴 시간이 지난 뒤).
-    await tick(page);
+    await expect(page.locator('#noteRows [data-nl-head] .hs-on')).toHaveCount(1); // 수정한 날 순 = 머리 칸 정렬 표시 하나
+    // 빈 곳 메뉴에 정렬 줄이 없다(끌기 전에 연다 — 끌기 직후 누름 삼킴과 겹치지 않게).
     await openNoteBlankMenu(page);
     await expect(page.locator('#noteDocMenu [data-nx-sort]')).toHaveCount(0);
     await expect(page.locator('#noteDocMenu button', { hasText: '노트 정렬' })).toHaveCount(0);
     await page.keyboard.press('Escape');
-    // 서버에 '내가 정한 순서'가 기억된 사람(옛 메뉴로 켠 사람).
-    f.server.value = { ...(f.server.value || {}), note_sort: 'manual' };
-    await page.reload(); await f.show();
+    await expect(page.locator('#noteDocMenu')).toBeHidden();
+    // 고친 날 정렬: 같은 폴더 안 노트 위에 놓으면 아무것도 저장하지 않고 안내(없는 메뉴를 가리키지 않는다).
+    await mouseDrag(page, '#noteRows [data-nx-note="n3"]', '#noteRows [data-nx-note="n1"]', 'before');
+    await expect(page.locator('#kptuNotice')).toContainText('수정한 날 순');
+    expect(f.writes.filter(w => w.table === 'notes')).toEqual([]);
+    expect(await noteOrder(page)).toEqual(['n1', 'n2', 'n3']);
+    expect(f.errors).toEqual([]);
+  });
+
+  // 이미 서버에 '내가 정한 순서'가 기억된 사람(옛 메뉴로 켠 사람)은 그대로 끌어서 순서를 바꾼다 — 그 상태는 처음 읽는 서버 값으로 만든다
+  // (시험 중에 서버 값을 바꾸고 새로 열면 앞 화면이 늦게 보낸 설정 쓰기가 그 값을 덮을 수 있어, 처음부터 그 값으로 연다).
+  test('노트 순서: [내가 정한 순서]면 끌어서 저장, 키보드 Alt+↓, 새로고침해도 같은 순서', async ({ page }) => {
+    await installViewPrefsServer(page, { note_sort: 'manual' });
+    const f = await fixture(page, 1440);
     await enterNxFolder(page, U(1));
+    await expect(page.locator('#noteRows [data-nl-head]')).toHaveCount(1);
+    await expect(page.locator('#noteRows [data-nl-head] .hs-on')).toHaveCount(0); // 내가 정한 순서 = 머리 칸 정렬 표시 없음
     // n3을 n1 앞으로 → n3 맨 앞.
     await mouseDrag(page, '#noteRows [data-nx-note="n3"]', '#noteRows [data-nx-note="n1"]', 'before');
     await expect.poll(() => noteOrder(page)).toEqual(['n3', 'n1', 'n2']);
