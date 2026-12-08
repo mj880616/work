@@ -104,7 +104,7 @@ test('폰 412: 메뉴마다 첫 화면 위 머리줄 아래에 빈 띠가 없다
   expect(errors).toEqual([]);
 });
 
-for (const width of [412, 884, 1440]) test(`노트 첫 화면 ${width}: 맨 위 '최근' 5개(폴더 상관없이, 고친 노트가 바로 맨 위) + 위쪽 빈 띠 없음`, async ({ page }) => {
+for (const width of [412, 884, 1440]) test(`노트 첫 화면 ${width}: 맨 위 '최근'(폰 5개·넓은 화면 전부, 폴더 상관없이, 고친 노트가 바로 맨 위) + 위쪽 빈 띠 없음`, async ({ page }) => {
   const { errors, writes } = await boot(page, width);
   await show(page, 'note');
   const m = await topGap(page);
@@ -113,16 +113,18 @@ for (const width of [412, 884, 1440]) test(`노트 첫 화면 ${width}: 맨 위 
   expect(m.gap, JSON.stringify(m)).toBeLessThanOrEqual(LIMIT);
   const wide = width>=761;
   const recent = wide ? page.locator('#noteRows [data-nx-recent-row]') : page.locator('[data-nx-recent] [data-nx-recent-row]');
-  // 최근 고친 순 5개, 폴더가 섞여 있고, 줄 오른쪽에 작은 폴더 이름(폴더 없음 노트는 비움).
-  await expect(recent).toHaveCount(5);
-  expect(await recent.evaluateAll(els => els.map(e => e.dataset.nxNote))).toEqual(['n6', 'n5', 'n4', 'n3', 'n2']);
+  // 최근 고친 순, 폴더가 섞여 있고, 줄 오른쪽에 작은 폴더 이름(폴더 없음 노트는 비움).
+  // 폰은 5개, 넓은 화면(폴드 펼침·PC)은 5개로 묶지 않고 전부(요청 #3801, PR #3847) — 가짜 노트 6개.
+  const count = wide ? 6 : 5;
+  await expect(recent).toHaveCount(count);
+  expect(await recent.evaluateAll(els => els.map(e => e.dataset.nxNote))).toEqual(['n6', 'n5', 'n4', 'n3', 'n2', 'n1'].slice(0, count));
   await expect(recent.first().locator('[data-nx-recent-folder]')).toContainText('회의');
   await expect(recent.nth(1).locator('[data-nx-recent-folder]')).toContainText('개발');
   await expect(recent.nth(3).locator('[data-nx-recent-folder]')).toHaveCount(0);
   if (wide) {
     await expect(page.locator('[data-nx-tree] .ft-row').first()).toHaveAttribute('data-nx-recent-item', '');
     await expect(page.locator('[data-nx-tree] [data-nx-recent-item]')).toHaveClass(/ft-current/);
-    await expect(page.locator('[data-nx-here]')).toHaveText('최근 · 5');
+    await expect(page.locator('[data-nx-here]')).toHaveText(`최근 · ${count}`);
   } else {
     // 그 아래 지금처럼 폴더 목록.
     await expect(page.locator(`#noteRows [data-nx-folder="${U(1)}"]`)).toBeVisible();
@@ -141,11 +143,11 @@ for (const width of [412, 884, 1440]) test(`노트 첫 화면 ${width}: 맨 위 
   await page.locator('[data-note-detail] [data-note-save]').click();
   await expect.poll(() => writes.length).toBeGreaterThan(0);
   await expect(page.locator('#toast')).toContainText('노트를 저장했습니다.');
-  // PC: 열린 노트를 닫으면(Esc) 목록 — 왼쪽 나무 맨 위 [최근]을 누르면 오른쪽에 최근 5개.
+  // PC: 열린 노트를 닫으면(Esc) 목록 — 왼쪽 나무 맨 위 [최근]을 누르면 오른쪽에 최근 전부.
   if (wide) { await page.keyboard.press('Escape'); await expect(page.locator('[data-note-detail]')).toBeHidden(); await treeEnter(page.locator('[data-nx-tree] [data-nx-open="recent"]')); }
   else { await page.goBack(); await expect(page.locator('[data-note-detail]')).toBeHidden(); await page.goBack(); }
   await expect(recent.first()).toHaveAttribute('data-nx-note', 'n1');
   await expect(recent.first()).toContainText('가 노트 고침');
-  await expect(recent).toHaveCount(5);
+  await expect(recent).toHaveCount(count);
   expect(errors).toEqual([]);
 });
