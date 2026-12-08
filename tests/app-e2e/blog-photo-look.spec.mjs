@@ -1,13 +1,12 @@
 // V91-BL1 ①(#3785): 노트에서 정한 사진 크기·정렬·놓는 방법이 밖 블로그 글과 공유 페이지에서도 노트 화면과 같은 크기·자리로 보인다.
 // 노트 편집기가 실제로 저장하는 사진 값 모양(app/ed-editor.js 사진 칸: width·align·wrap·wide·posx·posy·whole·row, 묶음 tile)의 가짜 노트를
-// 블로그는 게시 사본 만들기(app/blog-app-model.mjs blogBlocks), 공유 페이지는 서버 링크 길(share-page-read handler.ts noteBlocks)로 바꿔
-// 그 결과를 읽기 함수 응답으로 내려 준다. 노트 읽기 화면 규칙(ed-doc.css .line-w): PC(600px 이상)는 왼쪽·가운데 = 글 줄 왼쪽 끝,
+// 블로그는 게시 사본 만들기(app/blog-app-model.mjs blogBlocks)로 바꿔 그 결과를 읽기 함수 응답으로 내려 준다. 공유 페이지(서버 링크 길
+// handler.ts noteBlocks)의 결과는 블로그 사본에서 key 칸만 뺀 것과 같다(tests/blog-app-model.test.mjs가 맞춰 봄. 화면 시험은 .ts를 부르지 않음). 노트 읽기 화면 규칙(ed-doc.css .line-w): PC(600px 이상)는 왼쪽·가운데 = 글 줄 왼쪽 끝,
 // 오른쪽 = 글 줄 오른쪽 끝, 글 폭 넘게 = 칸 가운데. 폰은 가운데 = 칸 가운데, 어떤 사진도 화면 폭을 넘지 않는다.
 import {test, expect} from '@playwright/test';
 import {existsSync, readFileSync, statSync} from 'node:fs';
 import {extname} from 'node:path';
 import {blogBlocks} from '../../app/blog-app-model.mjs';
-import {noteBlocks} from '../../supabase/functions/share-page-read/handler.ts';
 
 const SB = 'https://xmlkxfjeagycwttklxjw.supabase.co';
 const READ = SB + '/functions/v1/share-page-read';
@@ -32,7 +31,7 @@ const note = {id:'n1', title:'가짜 글', raw_text:'', doc:{v:'ed1', doc:{type:
 const ids = [1, 2, 3, 4, 5, 6, 7, 8].map(ID);
 const media = Object.fromEntries(ids.map(id => [id, `${SB}/storage/v1/object/sign/share-page-media/p/${id}.png?token=t`]));
 const blogPhotos = new Map(ids.map((id, i) => [`drive:FAKE${i + 1}`, {id, key:KEY}]));
-const sharePhotos = new Map(ids.map((id, i) => [`drive:FAKE${i + 1}`, id]));
+const noKey = v => JSON.parse(JSON.stringify(v, (k, x) => (k === 'key' ? undefined : x)));
 
 const board = {key:'a'.repeat(10), name:'게시판'};
 function blogAnswer(ask) {
@@ -40,7 +39,7 @@ function blogAnswer(ask) {
   if (ask.blog === 'board') return {ok:true, blog:{title:'시험 블로그'}, board, posts:[{key:'b'.repeat(10), title:'가짜 글', date:'2026-12-01'}], more:false};
   return {ok:true, blog:{title:'시험 블로그'}, board, post:{key:'b'.repeat(10), title:'가짜 글', date:'2026-12-01', blocks:blogBlocks(note, blogPhotos)}, media};
 }
-const shareAnswer = () => ({ok:true, page:{title:'가짜 글', blocks:noteBlocks(note, sharePhotos)}, media});
+const shareAnswer = () => ({ok:true, page:{title:'가짜 글', blocks:noKey(blogBlocks(note, blogPhotos))}, media});
 
 async function open(page, width, where) {
   await page.setViewportSize({width, height:900});
