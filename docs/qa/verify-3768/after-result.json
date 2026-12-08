@@ -1,0 +1,676 @@
+{
+ "label": "after",
+ "base": "http://127.0.0.1:8123",
+ "dev": {
+  "pc": {
+   "checks": [
+    {
+     "name": "큰 창 모양(표 칸 안 줄·빈 줄)",
+     "pass": true,
+     "detail": "[[[\"**합성 안건\",\"1) 첫째 항목\",\"2) 둘째 항목\",\"3) 셋째 항목\",\"\"],[\"[합성] 알림 줄\",\"[합성] 둘째 알림\"]]] 표 밖 빈 줄 1, 칸 안 빈 줄 1"
+    },
+    {
+     "name": "① 작은 칸: 기호(&nbsp;·\\-·| ** |) 없음",
+     "pass": true,
+     "detail": "\"합성 위 문단 첫 줄\\n\\n합성 위 문단 둘째 줄\\n\\n\\n\\n\\n합성 안건\\n\\n1) 첫째 항목\\n\\n2) 둘째 항목\\n\\n3) 셋째 항목\\n\\n\\n\\n\\n\\t\\n\\n[합성] 알림 줄\\n\\n[합성] 둘째 알림\\n\\n합성 끝 줄\""
+    },
+    {
+     "name": "① 작은 칸 모양 = 큰 창 모양(표 칸 안 줄 그대로)",
+     "pass": true,
+     "detail": "[[[\"**합성 안건\",\"1) 첫째 항목\",\"2) 둘째 항목\",\"3) 셋째 항목\",\"\"],[\"[합성] 알림 줄\",\"[합성] 둘째 알림\"]]]"
+    },
+    {
+     "name": "① 작은 칸 빈 줄 수(표 밖·칸 안) ≥ 큰 창",
+     "pass": true,
+     "detail": "표 밖 1/1, 칸 안 1/1"
+    },
+    {
+     "name": "② 보기: 표 칸 2개, 칸 안 줄이 뭉치지 않음",
+     "pass": true,
+     "detail": "[[[\"**합성 안건\",\"1) 첫째 항목\",\"2) 둘째 항목\",\"3) 셋째 항목\",\"\"],[\"[합성] 알림 줄\",\"[합성] 둘째 알림\"]]]"
+    },
+    {
+     "name": "② 보기: [..]로 시작하는 줄이 표 밖으로 떨어지지 않음",
+     "pass": true,
+     "detail": "표 밖 [ 줄: []"
+    },
+    {
+     "name": "② 보기: 기호 노출 없음",
+     "pass": true,
+     "detail": "\"합성 위 문단 첫 줄\\n\\n합성 위 문단 둘째 줄\\n\\n\\n\\n\\n합성 안건\\n\\n1) 첫째 항목\\n\\n2) 둘째 항목\\n\\n3) 셋째 항목\\n\\n\\n\\n\\n\\t\\n\\n[합성] 알림 줄\\n\\n[합성] 둘째 알림\\n\\n합성 끝 줄\""
+    },
+    {
+     "name": "② 보기: 둘째 칸 [..] 줄이 가운데 정렬 아님",
+     "pass": true,
+     "detail": "left"
+    },
+    {
+     "name": "② 저장 본문: 서식 문서(transcript_doc ed1) + 글자 함께",
+     "pass": true,
+     "detail": "keys=meeting_at,round_no,transcript_text,notes,transcript_doc,updated_at; doc=true"
+    },
+    {
+     "name": "⑥ 글자 칸(transcript_text)에 같은 내용 남음",
+     "pass": true,
+     "detail": "9개 글 모두 있음"
+    },
+    {
+     "name": "③ 다시 열어도 같음",
+     "pass": true,
+     "detail": "[[[\"**합성 안건\",\"1) 첫째 항목\",\"2) 둘째 항목\",\"3) 셋째 항목\",\"\"],[\"[합성] 알림 줄\",\"[합성] 둘째 알림\"]]]"
+    },
+    {
+     "name": "화면 오류(pageerror·console.error) 없음",
+     "pass": true,
+     "detail": ""
+    },
+    {
+     "name": "④ 굵게·목록 됨",
+     "pass": true,
+     "detail": "굵게=[\"합성 굵은 줄\"] 목록=[\"합성 목록 줄\"]"
+    },
+    {
+     "name": "④ Enter 두 번 = 빈 줄이 칸에 남음",
+     "pass": true,
+     "detail": "[\"P:합성 굵은 줄\",\"UL:합성 목록 줄\",\"P:합성 문단 줄\",\"P:\",\"P:합성 마지막 줄\",\"P:\"]"
+    },
+    {
+     "name": "④ 저장 뒤 보기: 굵게·목록·빈 줄 같음",
+     "pass": true,
+     "detail": "[\"DIV:합성 굵은 줄합성 목록 줄합성 문단 줄합성 마지막 줄\"] 글자=\"**합성 굵은 줄**\\n\\n- 합성 목록 줄\\n\\n합성 문단 줄\\n\\n&nbsp;\\n\\n합성 마지막 줄\""
+    },
+    {
+     "name": "⑦ 작은 줄 = 노트 편집줄과 같은 부품(같은 단추 순서·같은 클래스)",
+     "pass": true,
+     "detail": "작은 [\"style\",\"bullet\",\"ordered\",\"check\",\"align\",\"table\",\"link\",\"symDot\",\"symNote\",\"symArrow\",\"symCircled\",\"symBracket\",\"undo\",\"redo\",\"indent\",\"outdent\",\"quote\",\"rule\",\"vrule\",\"nowStamp\",\"plainPaste\"] / 큰창 [\"style\",\"bullet\",\"ordered\",\"check\",\"align\",\"table\",\"link\",\"symDot\",\"symNote\",\"symArrow\",\"symCircled\",\"symBracket\",\"undo\",\"redo\",\"indent\",\"outdent\",\"quote\",\"rule\",\"vrule\",\"nowStamp\",\"plainPaste\"]; class ed-tools vs ed-tools"
+    },
+    {
+     "name": "⑦ 작은 줄 콤팩트·테두리 없음·바탕 투명(노트 편집줄과 같은 단추 28px)",
+     "pass": true,
+     "detail": "작은 줄 37px(도구 36px)/단추 [28]/테두리 있는 단추 []/바탕 있는 단추 0; 큰 창 줄 45px(도구 44px)/단추 [28]"
+    },
+    {
+     "name": "화면 오류 없음(④⑦)",
+     "pass": true,
+     "detail": ""
+    },
+    {
+     "name": "⑤ 옛 기록 보기: 머리·목록·표 그대로",
+     "pass": true,
+     "detail": "목록 [\"합성 하나\",\"합성 둘\"], 표 칸 2"
+    },
+    {
+     "name": "⑤ 옛 기록 보기: 기호 노출 없음",
+     "pass": true,
+     "detail": ""
+    },
+    {
+     "name": "⑤ 옛 기록 고치기: 같은 글이 서식으로 열림",
+     "pass": true,
+     "detail": "머리 [\"합성 머리\"] 목록 [\"합성 하나\",\"합성 둘\"] 표칸 2"
+    },
+    {
+     "name": "⑤ 고친 것 없이 저장: 글자 그대로(옛 글 안 깨짐)",
+     "pass": true,
+     "detail": "PATCH 1건, 달라진 글자 0건 "
+    },
+    {
+     "name": "⑤ 저장 뒤 보기 회귀 없음",
+     "pass": true,
+     "detail": ""
+    },
+    {
+     "name": "화면 오류 없음(⑤)",
+     "pass": true,
+     "detail": ""
+    }
+   ],
+   "patch": {
+    "meeting_at": "2026-10-10T10:00:00.000Z",
+    "round_no": null,
+    "transcript_text": "합성 위 문단 첫 줄\n\n합성 위 문단 둘째 줄\n\n&nbsp;\n\n| **합성 안건** 1) 첫째 항목 2) 둘째 항목 3) 셋째 항목 | \\[합성\\] 알림 줄 \\[합성\\] 둘째 알림 |\n| --- | --- |\n\n합성 끝 줄",
+    "notes": "",
+    "transcript_doc": {
+     "v": "ed1",
+     "doc": {
+      "type": "doc",
+      "content": [
+       {
+        "type": "paragraph",
+        "attrs": {
+         "style": "body2"
+        },
+        "content": [
+         {
+          "type": "text",
+          "text": "합성 위 문단 첫 줄"
+         }
+        ]
+       },
+       {
+        "type": "paragraph",
+        "attrs": {
+         "style": "body2"
+        },
+        "content": [
+         {
+          "type": "text",
+          "text": "합성 위 문단 둘째 줄"
+         }
+        ]
+       },
+       {
+        "type": "paragraph",
+        "attrs": {
+         "style": "body2"
+        }
+       },
+       {
+        "type": "table",
+        "content": [
+         {
+          "type": "table_row",
+          "content": [
+           {
+            "type": "table_cell",
+            "attrs": {
+             "colspan": 1,
+             "rowspan": 1
+            },
+            "content": [
+             {
+              "type": "paragraph",
+              "attrs": {
+               "style": "body2"
+              },
+              "content": [
+               {
+                "type": "text",
+                "text": "합성 안건",
+                "marks": [
+                 {
+                  "type": "strong"
+                 }
+                ]
+               }
+              ]
+             },
+             {
+              "type": "paragraph",
+              "attrs": {
+               "style": "body2"
+              },
+              "content": [
+               {
+                "type": "text",
+                "text": "1) 첫째 항목"
+               }
+              ]
+             },
+             {
+              "type": "paragraph",
+              "attrs": {
+               "style": "body2"
+              },
+              "content": [
+               {
+                "type": "text",
+                "text": "2) 둘째 항목"
+               }
+              ]
+             },
+             {
+              "type": "paragraph",
+              "attrs": {
+               "style": "body2"
+              },
+              "content": [
+               {
+                "type": "text",
+                "text": "3) 셋째 항목"
+               }
+              ]
+             },
+             {
+              "type": "paragraph",
+              "attrs": {
+               "style": "body2"
+              }
+             }
+            ]
+           },
+           {
+            "type": "table_cell",
+            "attrs": {
+             "colspan": 1,
+             "rowspan": 1
+            },
+            "content": [
+             {
+              "type": "paragraph",
+              "attrs": {
+               "style": "body2"
+              },
+              "content": [
+               {
+                "type": "text",
+                "text": "[합성] 알림 줄"
+               }
+              ]
+             },
+             {
+              "type": "paragraph",
+              "attrs": {
+               "style": "body2"
+              },
+              "content": [
+               {
+                "type": "text",
+                "text": "[합성] 둘째 알림"
+               }
+              ]
+             }
+            ]
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "type": "paragraph",
+        "attrs": {
+         "style": "body2"
+        },
+        "content": [
+         {
+          "type": "text",
+          "text": "합성 끝 줄"
+         }
+        ]
+       }
+      ]
+     }
+    },
+    "updated_at": "2026-12-08T04:05:08.470Z"
+   },
+   "transcript_text": "합성 위 문단 첫 줄\n\n합성 위 문단 둘째 줄\n\n&nbsp;\n\n| **합성 안건** 1) 첫째 항목 2) 둘째 항목 3) 셋째 항목 | \\[합성\\] 알림 줄 \\[합성\\] 둘째 알림 |\n| --- | --- |\n\n합성 끝 줄",
+   "errors": [],
+   "barPatchText": "**합성 굵은 줄**\n\n- 합성 목록 줄\n\n합성 문단 줄\n\n&nbsp;\n\n합성 마지막 줄",
+   "bar": {
+    "small": {
+     "bar": 37,
+     "tools": 36,
+     "n": 11,
+     "btnH": [
+      28
+     ],
+     "visibleBorder": [],
+     "bgFilled": 0,
+     "font": "13px",
+     "barCls": "ed-bar",
+     "cls": "ed-tools"
+    },
+    "big": {
+     "bar": 45,
+     "tools": 44,
+     "n": 11,
+     "btnH": [
+      28
+     ],
+     "visibleBorder": [],
+     "bgFilled": 0,
+     "font": "13px",
+     "barCls": "ed-bar",
+     "cls": "ed-tools"
+    }
+   }
+  },
+  "phone": {
+   "checks": [
+    {
+     "name": "큰 창 모양(표 칸 안 줄·빈 줄)",
+     "pass": true,
+     "detail": "[[[\"**합성 안건\",\"1) 첫째 항목\",\"2) 둘째 항목\",\"3) 셋째 항목\",\"\"],[\"[합성] 알림 줄\",\"[합성] 둘째 알림\"]]] 표 밖 빈 줄 1, 칸 안 빈 줄 1"
+    },
+    {
+     "name": "① 작은 칸: 기호(&nbsp;·\\-·| ** |) 없음",
+     "pass": true,
+     "detail": "\"합성 위 문단 첫 줄\\n\\n합성 위 문단 둘째 줄\\n\\n\\n\\n\\n합성 안건\\n\\n1) 첫째 항목\\n\\n2) 둘째 항목\\n\\n3) 셋째 항목\\n\\n\\n\\n\\n\\t\\n\\n[합성] 알림 줄\\n\\n[합성] 둘째 알림\\n\\n합성 끝 줄\""
+    },
+    {
+     "name": "① 작은 칸 모양 = 큰 창 모양(표 칸 안 줄 그대로)",
+     "pass": true,
+     "detail": "[[[\"**합성 안건\",\"1) 첫째 항목\",\"2) 둘째 항목\",\"3) 셋째 항목\",\"\"],[\"[합성] 알림 줄\",\"[합성] 둘째 알림\"]]]"
+    },
+    {
+     "name": "① 작은 칸 빈 줄 수(표 밖·칸 안) ≥ 큰 창",
+     "pass": true,
+     "detail": "표 밖 1/1, 칸 안 1/1"
+    },
+    {
+     "name": "② 보기: 표 칸 2개, 칸 안 줄이 뭉치지 않음",
+     "pass": true,
+     "detail": "[[[\"**합성 안건\",\"1) 첫째 항목\",\"2) 둘째 항목\",\"3) 셋째 항목\",\"\"],[\"[합성] 알림 줄\",\"[합성] 둘째 알림\"]]]"
+    },
+    {
+     "name": "② 보기: [..]로 시작하는 줄이 표 밖으로 떨어지지 않음",
+     "pass": true,
+     "detail": "표 밖 [ 줄: []"
+    },
+    {
+     "name": "② 보기: 기호 노출 없음",
+     "pass": true,
+     "detail": "\"합성 위 문단 첫 줄\\n\\n합성 위 문단 둘째 줄\\n\\n\\n\\n\\n합성 안건\\n\\n1) 첫째 항목\\n\\n2) 둘째 항목\\n\\n3) 셋째 항목\\n\\n\\n\\n\\n\\t\\n\\n[합성] 알림 줄\\n\\n[합성] 둘째 알림\\n\\n합성 끝 줄\""
+    },
+    {
+     "name": "② 보기: 둘째 칸 [..] 줄이 가운데 정렬 아님",
+     "pass": true,
+     "detail": "left"
+    },
+    {
+     "name": "② 저장 본문: 서식 문서(transcript_doc ed1) + 글자 함께",
+     "pass": true,
+     "detail": "keys=meeting_at,round_no,transcript_text,notes,transcript_doc,updated_at; doc=true"
+    },
+    {
+     "name": "⑥ 글자 칸(transcript_text)에 같은 내용 남음",
+     "pass": true,
+     "detail": "9개 글 모두 있음"
+    },
+    {
+     "name": "③ 다시 열어도 같음",
+     "pass": true,
+     "detail": "[[[\"**합성 안건\",\"1) 첫째 항목\",\"2) 둘째 항목\",\"3) 셋째 항목\",\"\"],[\"[합성] 알림 줄\",\"[합성] 둘째 알림\"]]]"
+    },
+    {
+     "name": "화면 오류(pageerror·console.error) 없음",
+     "pass": true,
+     "detail": ""
+    },
+    {
+     "name": "④ 굵게·목록 됨",
+     "pass": true,
+     "detail": "굵게=[\"합성 굵은 줄\"] 목록=[\"합성 목록 줄\"]"
+    },
+    {
+     "name": "④ Enter 두 번 = 빈 줄이 칸에 남음",
+     "pass": true,
+     "detail": "[\"P:합성 굵은 줄\",\"UL:합성 목록 줄\",\"P:합성 문단 줄\",\"P:\",\"P:합성 마지막 줄\",\"P:\"]"
+    },
+    {
+     "name": "④ 저장 뒤 보기: 굵게·목록·빈 줄 같음",
+     "pass": true,
+     "detail": "[\"DIV:합성 굵은 줄합성 목록 줄합성 문단 줄합성 마지막 줄\"] 글자=\"**합성 굵은 줄**\\n\\n- 합성 목록 줄\\n\\n합성 문단 줄\\n\\n&nbsp;\\n\\n합성 마지막 줄\""
+    },
+    {
+     "name": "⑦ 작은 줄 = 노트 편집줄과 같은 부품(같은 단추 순서·같은 클래스)",
+     "pass": true,
+     "detail": "작은 [\"style\",\"strong\",\"symDot\",\"em\",\"underline\",\"strike\",\"color\",\"highlight\",\"clear\",\"align\",\"bullet\",\"ordered\",\"indent\",\"outdent\",\"quote\",\"table\",\"link\",\"rule\",\"vrule\",\"nowStamp\",\"plainPaste\",\"symNote\",\"symArrow\",\"symCircled\",\"symBracket\",\"undo\",\"redo\"] / 큰창 [\"style\",\"strong\",\"symDot\",\"em\",\"underline\",\"strike\",\"color\",\"highlight\",\"clear\",\"align\",\"bullet\",\"ordered\",\"indent\",\"outdent\",\"quote\",\"table\",\"link\",\"rule\",\"vrule\",\"nowStamp\",\"plainPaste\",\"symNote\",\"symArrow\",\"symCircled\",\"symBracket\",\"undo\",\"redo\"]; class ed-tools vs ed-tools"
+    },
+    {
+     "name": "⑦ 작은 줄 콤팩트·테두리 없음·바탕 투명(노트 편집줄과 같은 단추 28px)",
+     "pass": true,
+     "detail": "작은 줄 37px(도구 36px)/단추 [28]/테두리 있는 단추 []/바탕 있는 단추 0; 큰 창 줄 45px(도구 44px)/단추 [28]"
+    },
+    {
+     "name": "화면 오류 없음(④⑦)",
+     "pass": true,
+     "detail": ""
+    },
+    {
+     "name": "⑤ 옛 기록 보기: 머리·목록·표 그대로",
+     "pass": true,
+     "detail": "목록 [\"합성 하나\",\"합성 둘\"], 표 칸 2"
+    },
+    {
+     "name": "⑤ 옛 기록 보기: 기호 노출 없음",
+     "pass": true,
+     "detail": ""
+    },
+    {
+     "name": "⑤ 옛 기록 고치기: 같은 글이 서식으로 열림",
+     "pass": true,
+     "detail": "머리 [\"합성 머리\"] 목록 [\"합성 하나\",\"합성 둘\"] 표칸 2"
+    },
+    {
+     "name": "⑤ 고친 것 없이 저장: 글자 그대로(옛 글 안 깨짐)",
+     "pass": true,
+     "detail": "PATCH 1건, 달라진 글자 0건 "
+    },
+    {
+     "name": "⑤ 저장 뒤 보기 회귀 없음",
+     "pass": true,
+     "detail": ""
+    },
+    {
+     "name": "화면 오류 없음(⑤)",
+     "pass": true,
+     "detail": ""
+    }
+   ],
+   "patch": {
+    "meeting_at": "2026-10-10T10:00:00.000Z",
+    "round_no": null,
+    "transcript_text": "합성 위 문단 첫 줄\n\n합성 위 문단 둘째 줄\n\n&nbsp;\n\n| **합성 안건** 1) 첫째 항목 2) 둘째 항목 3) 셋째 항목 | \\[합성\\] 알림 줄 \\[합성\\] 둘째 알림 |\n| --- | --- |\n\n합성 끝 줄",
+    "notes": "",
+    "transcript_doc": {
+     "v": "ed1",
+     "doc": {
+      "type": "doc",
+      "content": [
+       {
+        "type": "paragraph",
+        "attrs": {
+         "style": "body2"
+        },
+        "content": [
+         {
+          "type": "text",
+          "text": "합성 위 문단 첫 줄"
+         }
+        ]
+       },
+       {
+        "type": "paragraph",
+        "attrs": {
+         "style": "body2"
+        },
+        "content": [
+         {
+          "type": "text",
+          "text": "합성 위 문단 둘째 줄"
+         }
+        ]
+       },
+       {
+        "type": "paragraph",
+        "attrs": {
+         "style": "body2"
+        }
+       },
+       {
+        "type": "table",
+        "content": [
+         {
+          "type": "table_row",
+          "content": [
+           {
+            "type": "table_cell",
+            "attrs": {
+             "colspan": 1,
+             "rowspan": 1
+            },
+            "content": [
+             {
+              "type": "paragraph",
+              "attrs": {
+               "style": "body2"
+              },
+              "content": [
+               {
+                "type": "text",
+                "text": "합성 안건",
+                "marks": [
+                 {
+                  "type": "strong"
+                 }
+                ]
+               }
+              ]
+             },
+             {
+              "type": "paragraph",
+              "attrs": {
+               "style": "body2"
+              },
+              "content": [
+               {
+                "type": "text",
+                "text": "1) 첫째 항목"
+               }
+              ]
+             },
+             {
+              "type": "paragraph",
+              "attrs": {
+               "style": "body2"
+              },
+              "content": [
+               {
+                "type": "text",
+                "text": "2) 둘째 항목"
+               }
+              ]
+             },
+             {
+              "type": "paragraph",
+              "attrs": {
+               "style": "body2"
+              },
+              "content": [
+               {
+                "type": "text",
+                "text": "3) 셋째 항목"
+               }
+              ]
+             },
+             {
+              "type": "paragraph",
+              "attrs": {
+               "style": "body2"
+              }
+             }
+            ]
+           },
+           {
+            "type": "table_cell",
+            "attrs": {
+             "colspan": 1,
+             "rowspan": 1
+            },
+            "content": [
+             {
+              "type": "paragraph",
+              "attrs": {
+               "style": "body2"
+              },
+              "content": [
+               {
+                "type": "text",
+                "text": "[합성] 알림 줄"
+               }
+              ]
+             },
+             {
+              "type": "paragraph",
+              "attrs": {
+               "style": "body2"
+              },
+              "content": [
+               {
+                "type": "text",
+                "text": "[합성] 둘째 알림"
+               }
+              ]
+             }
+            ]
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "type": "paragraph",
+        "attrs": {
+         "style": "body2"
+        },
+        "content": [
+         {
+          "type": "text",
+          "text": "합성 끝 줄"
+         }
+        ]
+       }
+      ]
+     }
+    },
+    "updated_at": "2026-12-08T04:05:23.568Z"
+   },
+   "transcript_text": "합성 위 문단 첫 줄\n\n합성 위 문단 둘째 줄\n\n&nbsp;\n\n| **합성 안건** 1) 첫째 항목 2) 둘째 항목 3) 셋째 항목 | \\[합성\\] 알림 줄 \\[합성\\] 둘째 알림 |\n| --- | --- |\n\n합성 끝 줄",
+   "errors": [],
+   "barPatchText": "**합성 굵은 줄**\n\n- 합성 목록 줄\n\n합성 문단 줄\n\n&nbsp;\n\n합성 마지막 줄",
+   "bar": {
+    "small": {
+     "bar": 37,
+     "tools": 36,
+     "n": 9,
+     "btnH": [
+      28
+     ],
+     "visibleBorder": [],
+     "bgFilled": 0,
+     "font": "13px",
+     "barCls": "ed-bar",
+     "cls": "ed-tools"
+    },
+    "big": {
+     "bar": 45,
+     "tools": 44,
+     "n": 9,
+     "btnH": [
+      28
+     ],
+     "visibleBorder": [],
+     "bgFilled": 0,
+     "font": "13px",
+     "barCls": "ed-bar",
+     "cls": "ed-tools"
+    }
+   }
+  }
+ },
+ "shots": [
+  "after-pc-01-edit-open.png",
+  "after-pc-02-big-window.png",
+  "after-pc-03-small-after-big-save.png",
+  "after-pc-04-view-after-save.png",
+  "after-pc-05-reopen-edit.png",
+  "after-pc-06-small-bar-empty.png",
+  "after-pc-07-small-bar-typed.png",
+  "after-pc-08-bar-view.png",
+  "after-pc-09-big-window-bar.png",
+  "after-pc-10-old-view.png",
+  "after-pc-11-old-edit.png",
+  "after-phone-01-edit-open.png",
+  "after-phone-02-big-window.png",
+  "after-phone-03-small-after-big-save.png",
+  "after-phone-04-view-after-save.png",
+  "after-phone-05-reopen-edit.png",
+  "after-phone-06-small-bar-empty.png",
+  "after-phone-07-small-bar-typed.png",
+  "after-phone-08-bar-view.png",
+  "after-phone-09-big-window-bar.png",
+  "after-phone-10-old-view.png",
+  "after-phone-11-old-edit.png"
+ ]
+}
