@@ -81,13 +81,6 @@ const detail = page => page.locator('#readingView [data-rd-detail]');
 const headMenu = async page => { await detail(page).locator('[data-rd-head-more]').click(); const m = page.locator('#rdRowMenu'); await expect(m).toBeVisible(); return m; };
 const headAct = async (page, act) => (await headMenu(page)).locator(`[data-rd-act="${act}"]`).click();
 const readLabel = async page => { const m = await headMenu(page); const t = (await m.locator('[data-rd-act="read"]').textContent()).trim(); await page.keyboard.press('Escape'); await expect(m).toBeHidden(); return t; };
-const bar = page => page.locator('div[data-hl-bar]');
-const pick = (page, text) => page.evaluate(t => {
-  const p = [...document.querySelectorAll('#readingView [data-rd-prose] p')].find(x => x.textContent.includes(t));
-  const node = [...p.childNodes].find(n => n.nodeType === 3 && n.data.includes(t));
-  const i = node.data.indexOf(t), r = document.createRange(); r.setStart(node, i); r.setEnd(node, i + t.length);
-  const sel = getSelection(); sel.removeAllRanges(); sel.addRange(r);
-}, text);
 
 for (const [label, width] of [['phone-412', 412], ['pc-1280', 1280]]) {
   test(`읽을 거리 목록·글 보기·밑줄·노트로·읽음 (${label})`, async ({ page }) => {
@@ -97,9 +90,12 @@ for (const [label, width] of [['phone-412', 412], ['pc-1280', 1280]]) {
     page.on('pageerror', e => errors.push(e.message));
     await openHome(page);
     const s = await server(page);
+    // V89-HL2(결정 G): [밑줄 저장]은 없앴다. 그 전에 저장해 둔 밑줄 한 줄(서버 자료)이 글 안에 그대로 칠해지고 [밑줄을 노트로]에 쓰이는지 본다.
+    s.hl.push({ id: 'b6800000-0000-4000-8000-000000000009', workspace_id: 'w', source_type: 'reading', source_id: A, quote: QUOTE, quote_prefix: '둘째 문단: ', quote_suffix: '을 짚어 봐요.', memo: null,
+      source_title: '예시 기사 하나', source_media: 'example.com', source_date: null, source_url: 'https://example.com/a', mark_kind: null, mark_color: null, created_at: '2026-11-22T04:00:00Z', updated_at: '2026-11-22T04:00:00Z' });
     await goReading(page, width);
     // 처음은 [전체](S70-24): 두 줄. 칩은 [전체][안 읽음 1][밑줄][메모] — News 기능이 있는 계정(기본 운영자 흉내)도 [News] 칩 없음(S68-29).
-    await expect(list(page).locator('.rd-switch [data-filter-value]')).toHaveText(['전체', '안 읽음 1', '밑줄', '메모']);
+    await expect(list(page).locator('.rd-switch [data-filter-value]')).toHaveText(['전체', '안 읽음 1', '밑줄 1', '메모']); // 밑줄 1 = 저장해 둔 밑줄(V89-HL2 시험 자료)
     await expect(list(page).locator('.rd-row')).toHaveCount(2);
     await list(page).locator('.rd-switch [data-filter-value="unread"]').click();
     await expect(list(page).locator('.rd-row')).toHaveCount(1);
@@ -121,12 +117,8 @@ for (const [label, width] of [['phone-412', 412], ['pc-1280', 1280]]) {
     await expect(detail(page).locator('[data-rd-prose] p')).toHaveCount(3);
     if (width > 760) await expect(list(page)).toBeVisible(); else await expect(list(page)).toBeHidden();
 
-    await pick(page, QUOTE);
-    await expect(bar(page)).toBeVisible();
-    await bar(page).getByRole('button', { name: '밑줄 저장' }).click();
-    await expect.poll(() => s.hlPosts.length).toBe(1);
-    expect(s.hlPosts[0]).toMatchObject({ workspace_id: 'w', source_type: 'reading', source_id: A, quote: QUOTE, source_title: '예시 기사 하나', source_media: 'example.com', source_url: 'https://example.com/a' });
     await expect(detail(page).locator('[data-rd-prose] mark.hl-mark')).toHaveText(QUOTE);
+    expect(s.hlPosts).toEqual([]);
 
     // [밑줄을 노트로]: 밑줄 문장 + 출처(제목·사이트·주소)로 노트 하나.
     await headAct(page, 'note');

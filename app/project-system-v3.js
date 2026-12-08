@@ -934,7 +934,7 @@ function paintArchive(){
  tabs.querySelectorAll('[data-ps3-archive-tab]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.ps3ArchiveTab===tab)));
  head.textContent=tab==='trash'?'휴지통':word('보관한 사업영역');
  hint.hidden=tab==='trash'&&trash.merged!==TRASH_STATE.READY;
- hint.textContent=tab==='trash'?word('삭제한 사업영역·담당조직·사업 보고·업무 자료 폴더·노트·잊지 말기·공유 페이지입니다. 자동으로 비우지 않으며, 영구 삭제는 직접 누를 때만 됩니다.'):word('삭제하지 않고 목록에서만 숨긴 사업영역입니다.');
+ hint.textContent=tab==='trash'?word('삭제한 사업영역·담당조직·조직 기록·사업 보고·업무 자료 폴더·노트·잊지 말기·공유 페이지입니다. 자동으로 비우지 않으며, 영구 삭제는 직접 누를 때만 됩니다.'):word('삭제하지 않고 목록에서만 숨긴 사업영역입니다.');
  if(tab==='trash')paintTrashList(box);else{trashSwipe?.stopPicking();void renderArchiveList()}
 }
 async function refreshTrash(){
@@ -961,10 +961,10 @@ async function syncTrash(){
 async function reloadAfterTrash(){const epoch=projectEpoch;await syncTrash();if(epoch!==projectEpoch)return;await renderGrid();if(epoch===projectEpoch&&splitWanted())void resumeProjects()}
 async function trashRestore(id,kind=TRASH_KIND){
  try{await api('/rest/v1/rpc/app_trash_restore',{method:'POST',body:{p_kind:kind,p_id:id},singleFlight:false});return{ok:true}}
- catch(e){return{ok:false,message:trashErrorText(e,TRASH_TEXT.UNDO_FAILED)}}
+ catch(e){return{ok:false,message:trashErrorText(e,TRASH_TEXT.UNDO_FAILED,kind)}}
 }
 // 담당조직·사업 보고를 되돌리거나 영구 삭제하면 그 화면도 다시 읽게 알린다(프로젝트는 reloadAfterTrash가 그린다).
-function tellOtherViews(kind){if(kind==='organization')window.dispatchEvent(new Event('kptu:suborganization-updated'));else if(kind==='report')window.dispatchEvent(new CustomEvent('kptu:meetings-changed'));else if(kind==='library_folder')window.dispatchEvent(new Event('kptu:library-folders-changed'));else if(kind==='note')window.dispatchEvent(new Event('kptu:basket-notes-restored'));else if(kind==='share_page')window.dispatchEvent(new Event('kptu:share-pages-changed'))}
+function tellOtherViews(kind){if(kind==='organization')window.dispatchEvent(new Event('kptu:suborganization-updated'));else if(kind==='report')window.dispatchEvent(new CustomEvent('kptu:meetings-changed'));else if(kind==='library_folder')window.dispatchEvent(new Event('kptu:library-folders-changed'));else if(kind==='note')window.dispatchEvent(new Event('kptu:basket-notes-restored'));else if(kind==='share_page')window.dispatchEvent(new Event('kptu:share-pages-changed'));else if(kind==='org_record')window.dispatchEvent(new Event('kptu:org-records-changed'))}
 async function restoreFromTrash(id){
  const row=trash.rows.find(x=>x.id===id);if(!row||trash.busy)return;trash.busy=true;
  try{const r=await trashRestore(id,row.kind);toast(r.ok?restoredText(row.kind):r.message)}finally{trash.busy=false}

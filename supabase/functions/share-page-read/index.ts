@@ -128,6 +128,18 @@ Deno.serve(createShareReadHandler({
       }
       return out;
     },
+    // V91-BL1 ②: 목록은 제목·상태만(글 사본 blocks는 글 한 편을 열 때만 위 pagesByIds로).
+    async pageHeadsByIds(ids) {
+      const out = [];
+      for (let i = 0; i < ids.length; i += 100) {
+        const { data, error } = await admin.from("app_share_pages")
+          .select("id,title,status")
+          .in("id", ids.slice(i, i + 100));
+        if (error) throw new Error("blog pages lookup failed");
+        out.push(...(data || []));
+      }
+      return out;
+    },
     async notesByIds(ids) {
       const out = [];
       for (let i = 0; i < ids.length; i += 100) {
@@ -150,6 +162,17 @@ Deno.serve(createShareReadHandler({
     async signMedia(path, seconds) {
       const { data, error } = await admin.storage.from("share-page-media").createSignedUrl(path, seconds);
       return error || !data ? null : data.signedUrl;
+    },
+    // V91-BL1 ②: 글 한 편의 사진 주소를 한 번에 받는다(사진마다 따로 묻지 않음). 못 받은 경로는 빠진다(그 사진은 자리만).
+    async signMediaMany(paths, seconds) {
+      const out = new Map<string, string>();
+      if (!paths.length) return out;
+      const { data, error } = await admin.storage.from("share-page-media").createSignedUrls(paths, seconds);
+      if (error || !Array.isArray(data)) throw new Error("media sign failed");
+      for (const row of data) {
+        if (row && !row.error && typeof row.path === "string" && typeof row.signedUrl === "string" && paths.includes(row.path)) out.set(row.path, row.signedUrl);
+      }
+      return out;
     },
   },
   async signMedia(path, seconds) {
