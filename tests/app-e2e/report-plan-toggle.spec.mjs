@@ -3,6 +3,7 @@ import {loginEntry} from './helpers/login-entry.mjs';
 import {signInWithSession} from './helpers/session-login.mjs';
 import {installViewPrefsServer} from './helpers/view-prefs-server.mjs';
 
+import {fillRecordText} from './helpers/record-doc.mjs';
 // S57-20 BIZ-보고할일정 PR A(설계 docs/design/biz-report-plan-link.md 4-2·4-3, 시안 docs/design/mockups/biz-report-plan-link.html ②).
 // 일정 메뉴(PC 우클릭 = 공용 줄 메뉴 #rowMenu)·일정 창에서 [보고할 일정]을 켜고 끄면 서버 표(app_calendar_report_plans)에 저장되고 새로 고쳐도 유지된다.
 // [결과 남기기]로 쓴 사업 보고는 그 일정 id와 이어져 저장된다. 표·칸이 없는 서버(적용 전·되돌린 뒤)에서는 표시 없이 예전 그대로.
@@ -254,7 +255,7 @@ for(const width of [412,1280])test(`${width} [결과 남기기]로 쓴 보고는
   await expect(page.locator('#meetingModal')).toBeVisible();
   await expect(page.locator('#meetingTitle')).toHaveValue('주간 점검 회의');
   await expect(page.locator('#meetingLocation')).toHaveValue('가짜 회의실');
-  await page.locator('#meetingTranscript').fill('가짜 결과 내용');
+  await fillRecordText(page.locator('#meetingTranscript'),'가짜 결과 내용');
   await page.locator('#saveMeetingBtn').click();
   await expect(page.locator('#meetingModal')).toBeHidden();
   expect(state.reportPosts).toHaveLength(1);
@@ -266,7 +267,7 @@ for(const width of [412,1280])test(`${width} [결과 남기기]로 쓴 보고는
   // [+]로 그냥 쓰는 보고에는 일정 연결이 남지 않는다(앞 창의 일정이 따라오지 않음).
   await page.evaluate(()=>window.KPTUReportEntry.open({name:'가짜 보고',kind:'press',at:'2026-11-12T10:00'}));
   await expect(page.locator('#meetingModal')).toBeVisible();
-  await page.locator('#meetingTranscript').fill('가짜 내용');
+  await fillRecordText(page.locator('#meetingTranscript'),'가짜 내용');
   await page.locator('#saveMeetingBtn').click();
   await expect(page.locator('#meetingModal')).toBeHidden();
   expect(state.reportPosts).toHaveLength(2);
@@ -291,7 +292,7 @@ for(const width of [412,1280])test(`${width} 표·칸이 없는 서버(적용 �
   await page.locator('#ciGoogleReport').click();
   await page.locator('#reportKindSheet [data-sheet-value="press"]').click();
   await expect(page.locator('#meetingModal')).toBeVisible();
-  await page.locator('#meetingTranscript').fill('가짜 결과 내용');
+  await fillRecordText(page.locator('#meetingTranscript'),'가짜 결과 내용');
   await page.locator('#saveMeetingBtn').click();
   await expect(page.locator('#meetingModal')).toBeHidden();
   expect(state.reportPosts).toHaveLength(1);

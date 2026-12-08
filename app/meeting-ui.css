@@ -581,6 +581,15 @@
 .record-big-head{display:flex;align-items:center;flex-wrap:wrap;gap:0 6px}
 button.record-big-write,:is(#meetingModal,#meetingRoundDetailModal) .record-big-head button.record-big-write{display:inline-flex;align-items:center;justify-content:center;flex:none;box-sizing:border-box;width:22px;min-width:22px;height:22px;min-height:22px;margin:0 0 0 2px;padding:0;color:var(--kptu-muted);background:transparent;border-color:transparent;border-radius:var(--kptu-radius-sm,6px)}
 :is(button.record-big-write):hover{color:var(--kptu-ink)}
+/* V90-BR1 사업 보고 서식 저장(이슈 3757): 결과 원문·특이사항 칸 = 노트 편집기의 작은 모양(record-text-write.js). 다른 입력 칸과 같은 테두리 한 줄 상자 안에
+   서식 줄(노트와 같은 단추·묶음, 테두리 없는 단추, 줄 높이는 누르는 칸 --ds-bar-touch만큼) + 글. 글 모양은 큰 창·보기 화면과 같은 ed-doc 그대로.
+   편집기가 뜨기 전에도 같은 높이를 잡아 둔다(열 때 한 번에 최종 모양). 창 안 스크롤에서 서식 줄은 칸 맨 위에 붙는다. */
+:is(#meetingModal,#meetingRoundDetailModal) .record-doc{display:block;min-width:0;box-sizing:border-box;border:var(--ds-line-width,1px) solid var(--kptu-border-strong);border-radius:var(--kptu-radius-md);background:var(--kptu-surface)}
+:is(#meetingModal,#meetingRoundDetailModal) .record-doc:not([data-record-doc-ready]){min-height:calc(var(--ds-bar-touch,36px) + 7em)}
+:is(#meetingModal,#meetingRoundDetailModal) .record-doc .ed-stick{top:0}
+:is(#meetingModal,#meetingRoundDetailModal) .record-doc .ed-tools{min-height:var(--ds-bar-touch,36px);padding:0 var(--kptu-space-1,4px)}
+:is(#meetingModal,#meetingRoundDetailModal) .record-doc .ed-input{min-height:6em;padding:var(--kptu-space-2,8px) var(--kptu-space-3,12px)}
+.mrd-text.record-doc-view{white-space:normal}
 /* S62-02 MTG-원문칸넘침(11/15 명진): 결과·내용 안 주소는 눌러 새 창으로 여는 링크, 주소만 있는 줄은 작은 북마크 줄(도메인 + 주소).
    북마크는 줄 하나 높이의 얇은 줄(크고 굵은 카드 아님), 주소는 칸 안에서 줄을 바꾼다. */
 .mrd-text a.record-link{color:var(--kptu-primary-text);text-decoration:underline;text-underline-offset:2px}

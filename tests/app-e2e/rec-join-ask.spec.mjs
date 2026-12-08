@@ -11,6 +11,7 @@ import {test,expect} from '@playwright/test';
 import {signInWithSession} from './helpers/session-login.mjs';
 import {appOrigin} from './helpers/test-origin.mjs';
 
+import {fillRecordText} from './helpers/record-doc.mjs';
 test.use({timezoneId:'Asia/Seoul'});
 
 const BASE=appOrigin;
@@ -196,7 +197,7 @@ test('④ 수정 저장은 읽었을 때 그대로일 때만: 그 사이 바뀌�
   await detail.locator('#mrdMore').click();
   await page.locator('[data-mrd-more="edit"]').click();
   await expect(page.locator('#mrdEditTranscript')).toHaveValue(BEFORE_RESULT);
-  await page.locator('#mrdEditTranscript').fill('내가 수정한 예시 결과');
+  await fillRecordText(page.locator('#mrdEditTranscript'),'내가 수정한 예시 결과');
   // 그 사이 서버에서 이 보고에 녹음을 이어 붙임(다른 기기).
   const m1=s.meetings.find(m=>m.id===M1);
   Object.assign(m1,{transcript_text:RESULT,notes:MERGED_NOTES,updated_at:'2026-11-11T02:31:00.654321+00:00'});
