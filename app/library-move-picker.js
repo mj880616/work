@@ -159,7 +159,7 @@ export function createMovePicker({esc,id='luMovePicker',label='폴더로 옮기�
     const leftHtml=sp.left.map(r=>sp.kids.has(r.id)
       ?`<button type="button" class="lu-move-item lu-move-pane${r.id===open?' is-open':''}" data-lu-move-pane="${esc(r.id)}" aria-expanded="${r.id===open}" title="${esc(r.label)}" style="--lu-depth:0">${r.dot?`<span class="lu-move-dot ui-color-dot" style="--lu-dot:${esc(r.dot)}" aria-hidden="true"></span>`:''}<span class="lu-move-name">${esc(r.name)}</span><span class="lu-move-meta">${r.count}</span></button>`
       :item({...r,depth:0},true)).join('');
-    const rightHtml=head?item({...head,name:`「${head.name}」 전체 보기`,label:`${head.name} 전체 보기`,depth:0},true)+(sp.kids.get(open)||[]).map(r=>item({...r,depth:0,mark:true},false)).join(''):'';
+    const rightHtml=head?item({...head,name:`「${head.name}」 전체 보기`,label:`「${head.name}」 전체 보기`,depth:0},true)+(sp.kids.get(open)||[]).map(r=>item({...r,depth:0,mark:true},false)).join(''):'';
     const keepLeft=list.querySelector('.lu-move-left')?.scrollTop??null;
     list.innerHTML=`<div class="lu-move-left" role="group" aria-label="묶음">${leftHtml}</div><div class="lu-move-right" role="group" aria-label="${esc(head?.name||'')} 매체">${rightHtml}</div>`;
     // 왼쪽 목록은 누르기 전 자리를 지키되(처음 열 때는 맨 위), 열린 묶음 줄이 가려져 있으면 보이게 민다.
