@@ -455,6 +455,9 @@
 
 /* 공용 창: 닫기 ×는 테두리 없는 아이콘(크기·누르는 범위는 그대로). */
 .modal .modal-head .icon-btn{ border-color:transparent; background:transparent; color:var(--kptu-muted); }
+/* V91-TC1 머리 줄 고정(.modal-head-pin): 안이 스크롤되는 창의 제목·닫기 줄은 위에 붙어 있고, 바탕은 창과 같은 색으로 채워 내용이 머리 밑으로 들어가도 겹쳐 보이지 않는다.
+   머리 줄이 창의 위·옆 여백을 맡는다(창 padding 0, 몸통은 옆 여백만). 여백 크기는 창이 --pin-pad-x·--pin-pad-y로 정한다. */
+.modal .modal-card>.modal-head.modal-head-pin{ position:sticky; top:0; z-index:2; margin:0; background:inherit; padding:var(--pin-pad-y,var(--kptu-space-4)) var(--pin-pad-x,var(--kptu-space-4)) var(--kptu-space-2,8px); }
 
 /* 고르기 시트: 제목 18px, 줄 44px·13px·400, 줄 사이 0.5px, 모서리 12px. 칩 모양은 그대로(굵기만 두 가지 안에서). */
 .home-choice-sheet{ border-radius:var(--ds-radius-box) var(--ds-radius-box) 0 0; }
