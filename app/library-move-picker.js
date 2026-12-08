@@ -75,6 +75,8 @@ export function createMovePicker({esc,id='luMovePicker',label='폴더로 옮기�
       // 다른 길 단추는 누른 그 자리에서 바로 부른다(기기 파일 고르기 창은 누른 순간에만 열린다) — 그다음 창을 닫는다.
       if(s.multi&&b.hasAttribute('data-lu-move-device')){const run=s.device?.run;if(typeof run==='function'){run();void close(false,false)}return}
       if(s.multi&&b.hasAttribute('data-lu-move-done')){const ids=[...s.chosen];if(ids.length)void finish(()=>s.onPickMany(ids));return}
+      // V93-MD5: 아래 단추 없는 창(foot:false)의 딸린 단추 하나(act:{label,run} — 매체 창 [매체 삭제]). 창을 닫은 뒤 부른다.
+      if(b.hasAttribute('data-lu-move-act')){const run=s.act?.run;if(typeof run==='function')void finish(()=>run());return}
       if(b.dataset.luMoveFolder)void finish(()=>s.onPick(b.dataset.luMoveFolder));
       // 값 없는 표시(data-lu-move-new·data-lu-move-out)는 dataset 값이 ''라 참/거짓으로 보면 안 된다: 있는지로 본다.
       else if(b.hasAttribute('data-lu-move-new'))void finish(()=>s.onNew());
@@ -140,11 +142,11 @@ export function createMovePicker({esc,id='luMovePicker',label='폴더로 옮기�
     if(state.multi){
       const n=state.chosen.size;
       // BOARD-파일바로: device = {label, run} 이면 [넣기 n개] 아래 맨 끝 줄에 다른 길 단추 하나(예: [기기에서 업로드]).
-      foot.innerHTML=`<button type="button" class="primary lu-move-done" data-lu-move-done${n?'':' disabled'}>${esc(state.doneLabel?.(n)||`넣기 ${n}개`)}</button>`
+      foot.innerHTML=`<button type="button" class="${state.doneDanger?'danger':'primary'} lu-move-done" data-lu-move-done${n?'':' disabled'}>${esc(state.doneLabel?.(n)||`넣기 ${n}개`)}</button>`
         +(state.device?.label&&typeof state.device.run==='function'?`<button type="button" class="secondary lu-move-device" data-lu-move-device>${esc(state.device.label)}</button>`:'');
       foot.hidden=false;position();return;
     }
-    if(!withFoot){foot.replaceChildren();position();return}
+    if(!withFoot){paintAct();position();return}
     // S61-46 UI-새폴더넣기안됨: [+ 새 폴더 만들어 넣기]는 만들 수 있는 곳(canNew + onNew)에만 그린다 — 흐린 채 눌러도 안 되는 단추는 두지 않는다.
     const canNew=!!state.canNew&&typeof state.onNew==='function',canOut=!!state.canOut&&typeof state.onOut==='function';
     foot.innerHTML=footHtml(canNew,canOut,null);
@@ -167,8 +169,14 @@ export function createMovePicker({esc,id='luMovePicker',label='폴더로 옮기�
     const L=list.querySelector('.lu-move-left'),O=L?.querySelector('.is-open');
     if(L){if(keepLeft!==null)L.scrollTop=keepLeft;if(O){const lr=L.getBoundingClientRect(),or=O.getBoundingClientRect();if(or.bottom>lr.bottom)L.scrollTop+=or.bottom-lr.bottom;else if(or.top<lr.top)L.scrollTop-=lr.top-or.top}}
     note.hidden=true;note.textContent='';
-    if(!withFoot){foot.replaceChildren();position();return}
+    if(!withFoot){paintAct();position();return}
     foot.hidden=true;position();
+  }
+  // V93-MD5: foot:false 창의 딸린 단추(act:{label,run}) — 있으면 아래 줄에 가벼운 단추 하나, 없으면 아래 줄 없음.
+  function paintAct(){
+    const a=state?.act;
+    if(a?.label&&typeof a.run==='function'){foot.innerHTML=`<button type="button" class="lu-move-foot-btn lu-move-act" data-lu-move-act>${esc(a.label)}</button>`;foot.hidden=false}
+    else{foot.replaceChildren();foot.hidden=true}
   }
 
   // drill 그리기: 찾는 중이면 경로 이름 목록(누르면 선택), 아니면 지금 들어간 폴더 바로 안 폴더들(하위 있는 줄은 › = 들어가기).
@@ -248,6 +256,8 @@ export function createMovePicker({esc,id='luMovePicker',label='폴더로 옮기�
   // 줄(rows): kind(형식 꼬리표)·meta(날짜)·nav(폴더로 들어가는 줄, back:true면 위로)·allLabel(아래 묶음 이름 바꾸기, data에).
   // okLabel(drill 실행 단추 글자, 기본 '여기로 옮기기' — 옮기지 않고 정하기만 하는 곳은 '선택').
   // BOARD-파일바로: device:{label, run} = 여러 개 고르기 창 아래 맨 끝 단추 하나(누르면 run() 뒤 닫힘).
+  // doneDanger:true = 여러 개 고르기 아래 단추를 경고색(공용 .danger — 매체 [삭제 n개]).
+  // act:{label, run} = 아래 단추 없는 창(foot:false)의 딸린 단추 하나(누르면 창을 닫은 뒤 run()).
   // opts: {anchor, place:'side'|'below', rows(query)->{recent,all,total}, multi, doneLabel(n), onPickMany(ids), sections:{recent,all,found}, canOut, outLabel(기본 '폴더 밖으로'), canNew, history, onPick(id), onNew(), onOut(), onClosed()}
   function open(opts){
     ensure();

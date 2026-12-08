@@ -405,6 +405,9 @@
 .lu-move-foot .lu-move-done:disabled{opacity:.5;cursor:default}
 /* BOARD-파일바로: [넣기 n개] 아래 다른 길 단추([기기에서 업로드])도 가운데 글자. */
 .lu-move-foot .lu-move-device{justify-content:center}
+/* V93-MD5 매체 창 아래 [매체 삭제]: 가벼운 글자 단추, 삭제라 글자색만 경고색(S8). */
+.lu-move-foot button.lu-move-act{color:var(--kptu-danger)}
+.lu-move-foot button.lu-move-done.danger{color:var(--kptu-on-primary)}
 /* LIB-폴더창들어가기: 들어가기 + 선택 + 실행 단추. 선택한 줄은 굵은 글자 + '선택됨'(네모 칸 없음 — 여러 개 고르기와 구별). 아래 [취소]·[여기로 옮기기](공용 secondary·primary). */
 .lu-move-drill .lu-move-item[aria-pressed]::before,.lu-move-drill .lu-move-foot-btn[aria-pressed]::before{content:none}
 .lu-move-drill [aria-pressed="true"]{color:var(--ds-select-ink,var(--kptu-ink));font-weight:var(--ds-weight-medium,500)}

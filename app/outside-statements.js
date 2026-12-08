@@ -12,7 +12,7 @@ import {SPLIT_QUERY, NARROW_QUERY} from './screen-width.mjs';
 import {followPane} from './follow-pane.js';
 import {hasNewsItem, takeNewsTab, takeNewsOpen} from './news-request.mjs';
 import {itemView, whenOf} from './news-clipping-model.mjs';
-import {VIEW_TABS, TEXT_TABS, viewTabOf, tabFromView, pickRows, pickName, pickIsSet, SAVED_TAB_IDS, keepNowTab, nowTabAt, startTab, openTabFor, itemKey, isUuid, interestHit, dateText, MEDIA_ALL, keepMedia, outsideKeysOf, newsKeysOf, mergeFeed, tabForItem} from './now-model.mjs';
+import {VIEW_TABS, TEXT_TABS, viewTabOf, tabFromView, pickRows, pickName, pickIsSet, SAVED_TAB_IDS, keepNowTab, nowTabAt, startTab, openTabFor, itemKey, isUuid, interestHit, dateText, MEDIA_ALL, keepMedia, outsideKeysOf, newsKeysOf, mergeFeed, tabForItem, removeRows, removePlan, mediaAfterRemove} from './now-model.mjs';
 import {outsideColor, outsideBar, newsColor, newsBar, postTag, newsTag, tagLabel} from './news-colors.mjs';
 import {rowHtml, runsHtml, daysListHtml, leadText} from './news-row.mjs';
 import {foldRuns, liftRelated, LIFT_LABEL} from './news-fold.mjs';
@@ -21,7 +21,7 @@ import {createNowDetail} from './now-detail.js';
 import {createNowHighlights} from './now-highlights.js';
 import {createNowMemos} from './now-memos.js';
 import {shortDay} from './text-highlights-model.mjs';
-import {notify} from './small-notice.js';
+import {notify, askConfirm} from './small-notice.js';
 import {openTelegramItem} from './source-open.js';
 import {createNowInterests} from './now-interests.js';
 import {createNowHidden} from './now-hidden.js';
@@ -217,7 +217,51 @@ function openMediaPicker(anchor) {
   anchor.setAttribute('aria-expanded', 'true');
   picker().open({anchor, place: 'below', width: 560, history: PHONE.matches, canNew: false, canOut: false,
     rows: query => pickRows({tab, oc: state.catalog || [], on: enabledNow(), nc: newsCatalog(), non: state.newsMeta.enabled || [], pick: state.media, query}),
+    act: {label: '매체 삭제', run: () => openRemovePicker(anchor)},
     onPick: id => pickFrom(id), onClosed: () => anchor.setAttribute('aria-expanded', 'false')});
+}
+// V93-MD5 매체 삭제(2026-12-09 사용자 요청 "매체 수집을 아예 멈추는 기능도 … 골라서 멈출 수 있게 아예 목록에서 삭제"):
+// [매체 ▾] 창 아래 [매체 삭제] → 같은 창이 여러 개 고르기(켠 매체 한 줄 목록 '묶음 › 매체')로 열리고 [삭제 n개] → 확인 한 번 →
+// 고른 매체를 서버에서 끈다(app_outside_sources.enabled=false, 내 작업공간 줄만). 끈 매체는 [매체 ▾] 창에서 빠지고 내 쪽 새 글 받기가 멈춘다
+// (수집 함수가 켠 작업공간에만 넣고, 아무도 안 켠 매체는 읽지 않는다). 이미 받은 글은 지우지 않는다. 다시 받기 = ⋯ [단체 켜고 끄기]·[언론 매체 켜고 끄기]에서 켬.
+function openRemovePicker(anchor) {
+  anchor.setAttribute('aria-expanded', 'true');
+  picker().open({anchor, place: 'below', width: 360, history: PHONE.matches, multi: true, doneDanger: true,
+    sections: {all: '켠 매체', found: '찾은 매체'}, doneLabel: n => `삭제 ${n}개`,
+    rows: query => removeRows({oc: state.catalog || [], on: enabledNow(), nc: newsCatalog(), non: state.newsMeta.enabled || [], query}),
+    onPickMany: ids => removeMedia(ids, anchor), onClosed: () => anchor.setAttribute('aria-expanded', 'false')});
+}
+let removing = false;
+async function removeMedia(ids, anchor) {
+  const plan = removePlan(ids), n = plan.outside.length + plan.news.length;
+  if (!workspaceOf() || !n || removing) return;
+  const ok = await askConfirm(anchor, {text: `매체 ${n}곳을 목록에서 삭제할까요?`, note: '새 글 받기가 멈춥니다. 받은 글은 그대로이고, 다시 받기는 ⋯ 메뉴의 켜고 끄기에서 켭니다.', ok: '삭제', danger: true});
+  if (!ok) return;
+  const done = await setMediaOn(plan, false);
+  const back = {outside: plan.outside.filter(k => done.includes('s:' + k)), news: plan.news.filter(k => done.includes('n:' + k))};
+  // 표준 R2: 지운 직후 알림의 [되돌리기] = 끈 매체를 다시 켬(다시 받기).
+  if (done.length === n) notify(`매체 ${n}곳 삭제함`, {label: `매체 삭제 ${n}곳`, undo: async () => (await setMediaOn(back, true)).length === done.length});
+  else notify(`매체 ${n}곳 중 ${done.length}곳만 삭제함 · 잠시 뒤 다시`, {error: true, record: false});
+}
+// 고른 매체 켜고 끄기 한 곳(삭제·되돌리기). 사회운동 단체는 이 화면 표(writeSource), 언론 매체는 그 칸 주인(KPTUNews.setSources). 내 작업공간 줄만.
+// 바뀐 줄 id(s:·n:)를 돌려준다. 끈 뒤 고른 매체가 사라졌으면 '전체'로.
+async function setMediaOn(plan, on) {
+  const w = workspaceOf(), done = [];
+  if (!w) return done;
+  removing = true;
+  try {
+    for (const key of plan.outside) {
+      if (!catalogOf(key) || (state.sources.get(key)?.enabled === true) === on) continue;
+      try { state.sources.set(key, await writeSource(w, key, on)); state.readNote.delete(key); done.push('s:' + key); } catch { /* 나머지는 계속 */ }
+    }
+    if (plan.news.length) for (const key of (await window.KPTUNews?.setSources?.(plan.news, on)) || []) done.push('n:' + key);
+  } finally { removing = false; }
+  if (done.length) {
+    const next = on ? state.media : mediaAfterRemove(state.media, done, {oc: state.catalog || [], on: enabledNow(), nc: newsCatalog(), non: state.newsMeta.enabled || []});
+    if (next !== state.media) setMedia(next); else { paintMediaButton(); reloadLists(); }
+    paint();
+  }
+  return done;
 }
 function pickFrom(id) {
   if (String(id).startsWith('t:')) { const text = id.slice(2); if (!TEXT_TABS.includes(text)) return; setTab(text); setMedia(MEDIA_ALL); return; }
