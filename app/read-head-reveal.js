@@ -1,0 +1,66 @@
+// V91-RD1 읽기-머리다시보기: 글 읽기 화면 세 곳(읽을 거리·추천 = now-detail.js, 저장한 글 = reading.js)이 같이 쓰는 공용 부품 한 곳.
+// 판정은 read-head-reveal-model.mjs, 모양(sticky·보임/숨김)은 ui-standard.css [data-rh-*] 한 곳. 서버·기기 저장 없음.
+// - 글 머리 묶음([data-rh-head]: 매체·날짜 줄 + 제목)과 원문 막대([data-rh-bar], 있을 때만)는 CSS sticky라 자리를 그대로 차지한다 →
+//   머리가 나타나고 사라질 때 글이 움직이지 않는다(겹쳐 붙음). 새로 만드는 복사본 없음 — 화면에 그려진 그 요소가 붙는다.
+// - 붙은 때(제자리를 벗어나 맨 위에 붙은 때)만 보임/숨김을 정한다. 맨 위까지 올라오면 제자리라 늘 보인다.
+// - 스크롤 위치는 머리를 품은 칸(머리가 그 칸의 첫 자식)의 화면 위치로 잰다 → 화면 전체 스크롤(폰)이든 오른쪽 칸 안 스크롤(PC)이든 같은 값.
+//   머리가 제자리에 있으면 칸 위 끝 + 칸 위 안쪽 여백에 서 있고, 그보다 아래로 내려와 있으면(sticky가 밀어 내림) 붙은 때다.
+// - 키보드·보조기술: 키보드로 머리 안 단추에 초점이 있거나 메뉴(aria-expanded)가 열려 있으면 숨기지 않는다(CSS). 글을 고르는 중에는 새로 보이지 않는다(고른 글 줄과 겹침 방지).
+import {nextReveal, idleReveal, revealVisible} from './read-head-reveal-model.mjs';
+
+const SLACK = 0.5;
+
+/** scope: 글 한 편을 그린 칸(머리·원문 막대를 품음). 그 안의 [data-rh-head](머리를 품은 칸의 첫 자식)를 찾는다. 글을 다시 그리면 destroy 뒤 다시 부른다. */
+export function bindReadHeadReveal(scope) {
+  const head = scope?.querySelector?.('[data-rh-head]');
+  const root = head?.parentElement;
+  if (!head || !root || typeof document === 'undefined') return {destroy() {}, refresh() {}};
+  let st = idleReveal(), raf = 0, gone = false, lastOff = null;
+  const picking = () => {
+    const sel = document.getSelection?.();
+    return !!sel && !sel.isCollapsed && !!sel.anchorNode && root.contains(sel.anchorNode);
+  };
+  const measure = () => {
+    const r = root.getBoundingClientRect().top, cs = getComputedStyle(root), hs = getComputedStyle(head);
+    const natural = r + (parseFloat(cs.paddingTop) || 0) + (parseFloat(cs.borderTopWidth) || 0) + (parseFloat(hs.marginTop) || 0);
+    return {y: -r, stuck: head.getBoundingClientRect().top - natural > SLACK};
+  };
+  function sync() {
+    raf = 0;
+    if (gone) return;
+    const {y, stuck} = measure();
+    st = nextReveal(st, {y, stuck});
+    const off = !revealVisible({shown: st.shown, stuck, picking: picking()});
+    if (off !== lastOff) {
+      lastOff = off;
+      if (off) root.setAttribute('data-rh-off', ''); else root.removeAttribute('data-rh-off');
+    }
+    if (stuck) root.setAttribute('data-rh-stuck', ''); else root.removeAttribute('data-rh-stuck');
+  }
+  const queue = () => { if (!raf && !gone) raf = requestAnimationFrame(sync); };
+  // 원문 막대는 머리 바로 아래에 붙는다: 머리 높이를 칸 변수로 알린다(머리 글이 길어져 줄이 늘면 다시).
+  const paintHeadHeight = () => { root.style.setProperty('--rh-head-h', head.offsetHeight + 'px'); };
+  paintHeadHeight();
+  const ro = typeof ResizeObserver === 'function' ? new ResizeObserver(() => { paintHeadHeight(); queue(); }) : null;
+  ro?.observe(head);
+  // 스크롤은 안 번지므로 잡아서(capture) 본다: 화면 전체(document)와 이 글을 품은 칸 안 스크롤만.
+  const onScroll = e => { const t = e.target; if (t === document || t === document.documentElement || (t?.contains && t.contains(root))) queue(); };
+  document.addEventListener('scroll', onScroll, {capture: true, passive: true});
+  window.addEventListener('resize', queue, {passive: true});
+  document.addEventListener('selectionchange', queue);
+  queue();
+  return {
+    refresh: queue,
+    destroy() {
+      gone = true;
+      if (raf) cancelAnimationFrame(raf);
+      ro?.disconnect();
+      document.removeEventListener('scroll', onScroll, {capture: true});
+      window.removeEventListener('resize', queue);
+      document.removeEventListener('selectionchange', queue);
+      root.removeAttribute('data-rh-off');
+      root.removeAttribute('data-rh-stuck');
+      root.style.removeProperty('--rh-head-h');
+    },
+  };
+}
