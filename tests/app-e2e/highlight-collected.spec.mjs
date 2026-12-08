@@ -180,7 +180,7 @@ const root = page => page.locator('#outsideRoot');
 const nd = page => root(page).locator('[data-now-detail] .nd');
 const prose = page => nd(page).locator('[data-nd-prose]');
 const bar = page => page.locator('div[data-hl-bar]');
-async function openEnglish(page, width) {
+async function openEnglish(page, width, translated = false) {
   if (width <= 760) {
     await page.locator('#mobileMenuTab').click();
     await clickSheetSub(page, 'outside');
@@ -190,7 +190,9 @@ async function openEnglish(page, width) {
   const intl = root(page).locator('[data-os-list] details[data-os-intl]');
   if (!(await intl.evaluate(d => d.open))) await intl.locator('> summary').click();
   await root(page).locator(`[data-os-list] [data-nw-key="outside:${EN}"] .now-open`).click();
-  await expect(prose(page).locator('p').first()).toHaveText(EN_BLOCKS[0].text);
+  // V91-TT3 READ-번역기본: 서버에 번역본이 저장된 글은 처음부터 번역 보기로 열린다.
+  if (translated) await expect(prose(page)).toHaveAttribute('data-nd-translated', '');
+  else await expect(prose(page).locator('p').first()).toHaveText(EN_BLOCKS[0].text);
 }
 async function translate(page) {
   await nd(page).locator('[data-nd-translate]').click();
@@ -240,11 +242,10 @@ for (const [label, width] of [['phone-412', 412], ['pc-1280', 1280]]) {
     await nd(page).locator('[data-nd-translate]').click();
     await expect(prose(page).locator('mark.hl-pen')).toHaveText(KO_QUOTE);
 
-    // 다시 불러와 열고 번역 보기로 → 그대로(서버 줄). 다시 불러오면 같은 글이 원문 보기로 열려 있을 수 있다(주소에 남은 보기).
+    // 다시 불러와 열면 번역해 둔 글이라 처음부터 번역 보기 → 칠은 그대로(서버 줄). 다시 불러오면 같은 글이 이미 열려 있을 수 있다(주소에 남은 보기).
     await reloadReady(page);
-    try { await expect(prose(page).locator('p').first()).toHaveText(EN_BLOCKS[0].text, { timeout: 8000 }); } catch { await openEnglish(page, width); }
-    await expect(prose(page).locator('mark.hl-mark')).toHaveCount(0);
-    await translate(page);
+    try { await expect(prose(page)).toHaveAttribute('data-nd-translated', '', { timeout: 8000 }); } catch { await openEnglish(page, width, true); }
+    await expect(prose(page)).toHaveAttribute('data-nd-translated', '');
     await expect(prose(page).locator('mark.hl-pen')).toHaveText(KO_QUOTE);
     await expect(prose(page).locator('mark.hl-pen')).toHaveClass(/hl-c-deep-pink/);
 

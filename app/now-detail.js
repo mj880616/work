@@ -30,7 +30,8 @@ import {readEdit, saveEdit as saveEditRow, dropEdit, marksOf, dropMarks} from '.
 //   → '함께 볼 것'(접기) → [☆ 별표][보관][메모][관심 없음] … [원래 사이트 ↗].
 // - [번역]: 누르면 news-feed translate(뉴스 기사) 또는 outside-feed translate(사회운동 영어 소식, S52-36)(로그인·owner·하루 한도·저장은 서버,
 //   한 번 번역한 글은 저장본을 바로) 뒤 그 글 줄의 body_ko(뉴스는 body도)를 읽어
-//   글자 블록만 한국어로 바꿔 그린다(문단·소제목·인용·사진·캡션 자리는 그대로, now-model.mjs translatedBlocks). 다시 누르면 원문. 번역 중엔 원문 칸에 기다림 표시.
+//   글자 블록만 한국어로 바꿔 그린다(문단·소제목·인용·사진·캡션 자리는 그대로, now-model.mjs translatedBlocks). 다시 누르면 원문.
+//   READ-번역기본(#3806): 서버에 번역본(body_ko)이 저장된 글은 열 때 원문과 함께 읽어 처음부터 번역으로 한 번에 그린다(adoptStored — 원문을 먼저 그리지 않음, 서버 번역 요청 없음). 원문 = 지구본. 번역 중엔 원문 칸에 기다림 표시.
 // - 누르면 원문 전체가 바로: 저장 원문(app_feed_bodies 블록 — 문단·소제목·인용·사진·캡션)을 사용자 로그인으로 읽는다(작업공간 소유자 RLS).
 //   동시에 요약·시사점 만들기를 시작한다(ai-assist kind now_detail — 서버가 저장 원문을 재료로 먼저 씀). 기다림 표시는 요약·시사점 칸에만,
 //   다 되면 그 칸만 채운다(원문 칸은 다시 그리지 않음). 이미 만든 것(app_now_details)은 서버가 바로 돌려준다. 화면은 글 id만 보낸다.
@@ -117,7 +118,8 @@ export function createNowDetail({box, topics = () => [], onClose, onChanged, onS
     const text = (Array.isArray(rows) ? rows : []).filter(r => r && typeof r.text === 'string').sort((a, b) => a.idx - b.idx).map(r => r.text.trim()).filter(Boolean).join(' ');
     return legacyBody(text);
   }
-  const readTranslation = item => readArticleCols(item, item.type === 'news' ? 'body,body_ko' : 'body_ko');
+  // 번역 한 줄(저장본): 뉴스는 원문 줄 맞추기용 body도 함께. title_ko = [번역] 뒤 머리·목록 제목을 한국어로 바꾸는 값(서버가 저장한 것).
+  const readTranslation = item => readArticleCols(item, item.type === 'news' ? 'body,body_ko,title_ko' : 'body_ko,title_ko');
   const readNewsRow = item => readArticleCols(item, NEWS_ROW_COLS);
   const freshened = new Set(); // freshenHead를 이미 부른 기사(화면 메모리)
   const gaveUp = new Set(); // [원문 다시 가져오기]를 서버가 해 보고도 못 읽은 글(이 탭 메모리 — 같은 글 잦은 재시도 막기, S68-49)
@@ -189,8 +191,10 @@ export function createNowDetail({box, topics = () => [], onClose, onChanged, onS
   function trHtml(b) {
     if (cur.hand.open || cur.edit.open || b?.edited || !canTranslate(cur.item, cur.head) || !b || b.failedLoad || !b.blocks.some(x => x.t !== 'img')) return '';
     const t = cur.tr;
-    return `${t.note ? `<span class="nd-tr-note" data-nd-tr-note role="status">${esc(t.note)}</span>` : ''}${docIconBtn({icon: 'translate', label: t.on ? '원문으로 보기' : '한국어로 번역', cls: 'nd-tr', attrs: `data-nd-translate aria-pressed="${!!t.on}"${t.busy ? ' disabled aria-busy="true"' : ''}`})}`;
+    return `${docIconBtn({icon: 'translate', label: t.on ? '원문으로 보기' : '한국어로 번역', cls: 'nd-tr', attrs: `data-nd-translate aria-pressed="${!!t.on}"${t.busy ? ' disabled aria-busy="true"' : ''}`})}`;
   }
+  // [번역] 실패 안내 한 줄: 머리 줄 안(글자 크기·⋯ 단추 곁)이면 좁은 칸에서 잘리므로 원문 칸 맨 위 줄에 따로 둔다(줄바꿈으로 다 보임).
+  const trNoteHtml = b => (cur.tr.note && trHtml(b) ? `<p class="nd-faint nd-tr-note" data-nd-tr-note role="status">${esc(cur.tr.note)}</p>` : '');
   // [복사]·⋯: 원문을 다 읽었을 때만(기다림·불러오기 실패·번역 중에는 없음).
   const canCopy = b => !!b && !b.failedLoad && !cur.tr.busy && !cur.hand.open && !cur.edit.open;
   const copyHtml = b => (canCopy(b) ? docIconBtn({icon: 'copy', label: '복사', cls: 'nd-copy', attrs: 'data-nd-copy'}) : '');
@@ -239,7 +243,7 @@ export function createNowDetail({box, topics = () => [], onClose, onChanged, onS
       const line = !why && (cur.refetching || note) ? `<p class="nd-faint nd-refetch-line" data-nd-refetch-line role="status">${cur.refetching ? '<span data-nd-refetching>원문을 다시 가져오는 중</span>' : note.trim()}</p>` : '';
       inner = b.state === 'failed' ? why : moveUrlHtml(b) + prose + why + line;
     }
-    return head + `<div class="nd-ob-body" data-nd-body-inner>${inner}</div>`;
+    return head + `<div class="nd-ob-body" data-nd-body-inner>${trNoteHtml(b)}${inner}</div>`;
   }
   // S71-68 ②·READ-수정한창: 원문 직접 수정 칸(원문 칸 안, 같은 자리). 위 줄 안내·[제목·정보], 가운데 원문 전체 한 창(공용 편집기 — 자리만 두고 placeField가 붙인다), 아래 [취소][저장].
   function editHtml() {
@@ -377,11 +381,12 @@ export function createNowDetail({box, topics = () => [], onClose, onChanged, onS
     // S68-40: 저장 원문 읽기가 실패(잠깐의 오류)하면 한 번 더 읽고, 그래도 못 읽으면 [다시]. '줄이 없음'과 같은 길(예전 저장 글자)로 가지 않는다 —
     // 예전 저장 글자는 글만 있어 손으로 넣은 사진 등이 빠진 본문이 '진짜 본문'처럼 보였다. 줄이 정말 없을 때(null)만 예전 저장 글자.
     // S71-68 ②: 내 직접 수정본도 함께 읽는다(있으면 그것을 그림 — 공용 원문을 먼저 보였다 바꾸지 않게).
-    let [row] = await Promise.all([readBodyRow(item), loadEdit(item)]);
+    // READ-번역기본(#3806): 서버에 번역본(body_ko)이 저장된 외국어 글은 원문과 함께 읽어 두었다가, 원문을 그리기 전에 번역본으로 한 번에 그린다.
+    let [row, , stored] = await Promise.all([readBodyRow(item), loadEdit(item), canTranslate(item, cur?.head) ? readTranslation(item).catch(() => null) : null]);
     if (my !== seq) return {stale: true};
     if (row === LOAD_FAILED) { bodies.set(key, {failedLoad: true}); paintBody(); return {hadRow: false}; }
     // 저장 원문 줄이 있으면 그것을 그린다. 뉴스 기사에서 그 줄이 잠깐의 오류(state failed — 늦은 답·사이트 오류)면 아래 '기사 먼저 읽기'로 한 번 다시 읽는다.
-    if (row && !(item.type === 'news' && reopenBody(row))) { bodies.set(key, viewOf(row, item.type)); paintBody(); if (item.type === 'news') void freshenHead(item); return {hadRow: true}; }
+    if (row && !(item.type === 'news' && reopenBody(row))) { const v = viewOf(row, item.type); bodies.set(key, v); adoptStored(item, v, stored); paintBody(); if (item.type === 'news') void freshenHead(item); return {hadRow: true}; }
     let pre = {ok: true};
     if (item.type === 'news') {
       pre = await readFirst(item, my, !!row, !row).catch(() => ({ok: true}));
@@ -397,6 +402,22 @@ export function createNowDetail({box, topics = () => [], onClose, onChanged, onS
     if (legacy.state === 'failed' && pre && !pre.ok && pre.why) legacy = {...legacy, reason: pre.why};
     bodies.set(key, legacyView(legacy)); paintBody();
     return {hadRow: false, pre};
+  }
+  // READ-번역기본: 저장된 번역본이 있으면 이 글을 번역 보기로 연다(원문 보기는 지구본). 직접 수정본·글자 블록 없음·번역 줄 어긋남은 원문 기본.
+  // 번역본을 못 읽었어도(null) 이 탭에서 이미 번역해 본 글이면 그 번역을 쓴다. 서버 번역은 부르지 않는다(하루 한도 안 씀).
+  function adoptStored(item, view, stored) {
+    const key = itemKey(item), c = cur;
+    if (!c || itemKey(c.item) !== key || edited.has(key) || !canTranslate(item, c.head) || !view || view.failedLoad || view.state === 'failed' || !view.blocks?.some(x => x.t !== 'img')) return;
+    const tv = (stored && translatedBlocks(view.blocks, item.type === 'news' ? stored.body : blocksBody(view.blocks), stored.body_ko)) || translations.get(key);
+    if (!tv) return;
+    translations.set(key, tv);
+    c.tr.on = true; c.tr.note = '';
+    syncTitle(item, stored);
+  }
+  // 서버에 한국어 제목이 저장돼 있는데 머리·목록 줄은 아직 원래 제목이면 줄 주인(onRead)에게 알려 한국어로 바꾼다(그 줄만).
+  function syncTitle(item, stored) {
+    const ko = typeof stored?.title_ko === 'string' ? stored.title_ko.trim() : '';
+    if (ko && cur && itemKey(cur.item) === itemKey(item) && cur.head.title !== ko && !cur.head.origTitle) onRead?.(item, {title_ko: ko});
   }
   // 저장 원문 줄 → 그릴 모양. 다시 읽을 실패(reopenBody)면 [원문 다시 가져오기]를 단다(again).
   // S68-49: 봇 확인도 단추(canRefetch). 열 때 저절로 다시 읽는 것은 여전히 reopenBody(뉴스 — 늦은 답·사이트 오류·예전 robots)뿐.
@@ -550,7 +571,8 @@ export function createNowDetail({box, topics = () => [], onClose, onChanged, onS
     if (!item || !head) return;
     const same = cur && itemKey(cur.item) === itemKey(item);
     if (!same) { dropPics(cur?.hand); dropField(cur?.edit); }
-    if (!same) cur = {item, head, detail: null, failed: '', unread: '', reading: false, note: '', marks: null, memo: null, busy: false, tr: {on: false, busy: false, note: ''}, hand: idleHand(), edit: idleEdit()};
+    // READ-번역기본: 이 탭에서 서버 저장 번역본을 이미 받은 글(translations — 서버 body_ko에서만 채워짐)은 닫았다 다시 열어도 처음부터 번역 보기.
+    if (!same) cur = {item, head, detail: null, failed: '', unread: '', reading: false, note: '', marks: null, memo: null, busy: false, tr: {on: translations.has(itemKey(item)) && !edited.has(itemKey(item)) && canTranslate(item, head), busy: false, note: ''}, hand: idleHand(), edit: idleEdit()};
     else cur.head = head;
     cur.reveal = highlight;
     cur.revealTr = false;
@@ -613,9 +635,10 @@ export function createNowDetail({box, topics = () => [], onClose, onChanged, onS
     const key = itemKey(c.item);
     if (c.tr.on || translations.has(key)) { c.tr.on = !c.tr.on; c.tr.note = ''; paintBody(); focusTr(); return; }
     c.tr.busy = true; c.tr.note = ''; paintBody();
+    let row = null;
     try {
       await rt().api(`/functions/v1/${TRANSLATE_FUNCTION[c.item.type]}?action=translate`, {method: 'POST', body: {id: c.item.id}, singleFlight: false, timeoutMs: 130000});
-      const row = await readTranslation(c.item);
+      row = await readTranslation(c.item);
       const b = bodies.get(key);
       const tv = translatedBlocks(b?.blocks, c.item.type === 'news' ? row?.body : blocksBody(b?.blocks), row?.body_ko);
       if (!tv) throw Object.assign(new Error('NOTHING_TO_TRANSLATE'), {status: 0});
@@ -623,6 +646,8 @@ export function createNowDetail({box, topics = () => [], onClose, onChanged, onS
       c.tr.on = true;
     } catch (e) { c.tr.note = translateError(e); }
     c.tr.busy = false;
+    // [번역] 뒤 글 머리·목록 줄 제목도 서버가 저장한 한국어 제목으로(머리를 다시 그려도 번역 보기는 그대로).
+    if (cur === c && c.tr.on) syncTitle(c.item, row);
     if (cur === c) { paintBody(); focusTr(); }
   }
   // [직접 넣기]·⋯ [수정]: 기사 줄(서버)의 지금 값 + 지금 원문 글자로 입력 칸을 채운다. 번역해서 보던 중이면 원문으로 돌린다.

@@ -299,6 +299,19 @@ function newsFresh(rows, {from = ''} = {}) {
   if (changed) paintList();
   if (from !== 'news') window.KPTUNews?.fresh?.(list);
 }
+// READ-번역기본(#3806): [번역] 뒤 서버가 저장한 한국어 제목(사회운동 글)을 이 화면의 같은 글 줄과 열린 상세 머리에 반영한다(한국어 제목이 없던 글만 — 있는 제목은 안 덮음).
+function postFresh(item, row) {
+  const ko = typeof row?.title_ko === 'string' ? row.title_ko.trim() : '';
+  if (!ko) return;
+  let changed = false;
+  for (const it of [...state.posts, ...findPosts()]) if (it.id === item.id && !it.title_ko) { it.title_ko = ko; changed = true; }
+  const c = detail.current();
+  if (c?.type === 'outside' && c.id === item.id) {
+    const mine = state.posts.find(x => x.id === c.id) || findPosts().find(x => x.id === c.id);
+    if (mine) { const head = describe('outside', mine); if (JSON.stringify(head) !== JSON.stringify(detail.head())) detail.setHead(head); }
+  }
+  if (changed) paintList();
+}
 let detailLayer = null, interestsLayer = null, hiddenLayer = null, interestsAsk = 0;
 const detail = createNowDetail({box: detailBox, topics: () => interests.topics(),
   onClose: () => closeDetail(),
@@ -311,7 +324,7 @@ const detail = createNowDetail({box: detailBox, topics: () => interests.topics()
     if (state.tab === 'memos' && (act === 'memo' || act === 'dismiss' || act === 'delete')) void memos.load();
   },
   onSignal: () => askInterests(),
-  onRead: (item, row) => { newsFresh([{...row, id: item.id}]); },
+  onRead: (item, row) => { if (item.type === 'outside') postFresh(item, row); else newsFresh([{...row, id: item.id}]); },
   onRelated: r => openRelated(r)});
 // [밑줄] 탭: 줄을 누르면 그 글을 읽어 상세를 열고 그 밑줄 자리로. 텔레그램 원문 밑줄은 텔레그램 화면에서 그 방·날·소식 원문을 열고 그 밑줄 자리로
 // (S61-51a, source-open.js openTelegramItem — 뒤로가기 한 번 = [밑줄] 탭).
