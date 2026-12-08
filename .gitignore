@@ -17,3 +17,6 @@ Thumbs.db
 # Supabase CLI local state (AGENTS.md section 8)
 supabase/.temp/
 __pycache__/
+
+# PHOTO-찾는말 ② PV2: 빌드가 받는 사진 뜻 모델 파일(약 178MB — 저장소에 두지 않음, lock.json 지문으로 확인)
+android-app/photo-clip-assets/
