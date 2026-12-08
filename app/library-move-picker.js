@@ -175,7 +175,7 @@ export function createMovePicker({esc,id='luMovePicker',label='폴더로 옮기�
   // V93-MD5: foot:false 창의 딸린 단추(act:{label,run}) — 있으면 아래 줄에 가벼운 단추 하나, 없으면 아래 줄 없음.
   function paintAct(){
     const a=state?.act;
-    if(a?.label&&typeof a.run==='function'){foot.innerHTML=`<button type="button" class="lu-move-foot-btn lu-move-act" data-lu-move-act>${esc(a.label)}</button>`;foot.hidden=false}
+    if(a?.label&&typeof a.run==='function'){foot.innerHTML=`<button type="button" class="ghost lu-move-foot-btn lu-move-act" data-lu-move-act>${esc(a.label)}</button>`;foot.hidden=false}
     else{foot.replaceChildren();foot.hidden=true}
   }
 
