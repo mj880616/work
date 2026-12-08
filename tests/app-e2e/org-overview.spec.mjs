@@ -143,7 +143,7 @@ for(const width of [390,884,1280])test(`[전체 표] 조직보고 창: 쓰기 �
  await expect(status(page)).toHaveText('기록을 남겼어요.');
  expect(db.posts.at(-1)).toMatchObject({organization_id:OB,raw_text:'합성 점검 회의',occurred_at:'2026-11-18T12:00:00+09:00',source_kind:'user'});
  // 빼기 → '뺀 줄 1', 그 주 표시 한 행(choice out).
- await menu(page,oa(page),'합성 교섭 상견례','보고에서 빼기');
+ await menu(page,oa(page),'합성 교섭 상견례','빼기');
  await expect(status(page)).toHaveText('이번 주부터 보고에서 뺐어요.');
  expect(db.markWrites.at(-1)).toMatchObject({m:'POST',workspace_id:'w',week_start:W,section:'org',ref_kind:'org_update',choice:'out'});
  await expect(shown(oa(page))).toHaveCount(2);
@@ -193,7 +193,7 @@ test('[전체 표] 일정: 빼면 다음 주에도 빠짐 · 기록과 같은 �
  const ev=ob(page).locator('.wl-cell > .rw-line[data-rw-kind="event"]');
  await expect(ev).toContainText('공동 일정');
  await expect(oa(page).locator('.rw-line[data-rw-kind="event"]')).toHaveCount(0);
- await menu(page,ob(page),'공동 일정','보고에서 빼기');
+ await menu(page,ob(page),'공동 일정','빼기');
  await expect(status(page)).toHaveText('이번 주부터 보고에서 뺐어요.');
  expect(db.markWrites.at(-1)).toMatchObject({m:'POST',ref_kind:'event',ref_key:'ev3',choice:'out'});
  await expect(ev).toHaveCount(0);
@@ -242,7 +242,7 @@ test('[전체 표] 확정한 주 = 개인 확정본 사진 + 흐린 확정 뒤 �
  await expect(oa(page).locator('.wl-cell > .rw-line:not(.rw-after)')).toHaveText([/합성 확정 뒤 고친 글/]);
  expect(db.markWrites.at(-1)).toMatchObject({m:'POST',section:'org',ref_key:a.id,report_body:'합성 확정 뒤 고친 글',week_start:'2026-11-09'});
  // [보고에서 빼기] → 뺀 줄 1, [되돌리기]로 다시.
- await menu(page,oa(page),'합성 확정 뒤 고친 글','보고에서 빼기');
+ await menu(page,oa(page),'합성 확정 뒤 고친 글','빼기');
  await expect(oa(page).locator('.wl-cell > .rw-line:not(.rw-after)')).toHaveCount(0);
  await expect(oa(page).locator('[data-rw-fold="out"]')).toContainText('뺀 줄 1');
  expect(errors).toEqual([]);
@@ -408,7 +408,7 @@ for(const width of [412,884,1280])test(`[전체 표] [수정] 상자: 날짜와 
  await expect(line().locator('.row-more')).not.toContainText('원문 보기');
  await expect(line().locator('.row-more')).not.toContainText('원래 글로');
  const names=await line().locator('.row-more').evaluate(m=>[...m.querySelectorAll('button')].map(b=>b.textContent.trim()).filter(Boolean));
- expect(names).toEqual(['수정','보고에서 빼기','기록 열기','기록 삭제']);
+ expect(names).toEqual(['수정','빼기','기록 열기','기록 삭제']);
  await page.keyboard.press('Escape');
  // ① 날짜 누름 → 그 줄 자리 상자(날짜에 초점) → 하루 11.18만 저장(보고용 글 쓰기 없음)
  const top=await lineTop(line());
@@ -609,7 +609,7 @@ test('[전체 표] 주간보고→조직 기록 채우기: 여러 번 저장해�
  await expect(box(page)).toHaveCount(0);
  expect(db.posts).toHaveLength(1);
  // (e) 보고에서 빼도 채운 기록은 그대로(지우기 요청 없음)
- await menu(page,oa(page),'합성 현장 방문','보고에서 빼기');
+ await menu(page,oa(page),'합성 현장 방문','빼기');
  await expect(status(page)).toHaveText('이번 주부터 보고에서 뺐어요.');
  expect(db.deletes).toEqual([]);
  expect(db.records.map(r=>r.raw_text)).toEqual(['합성 현장 방문 — 요구 3건 받음']);
@@ -917,7 +917,7 @@ for(const width of [412,1280])test(`[전체 표] 뺀 줄·지난 기록 줄 ⋯ 
  // 줄 끝 큰 단추([넣기]·[되돌리기])는 없고 줄마다 ⋯ 하나.
  await expect(oa(page).locator('.rw-fold .wl-btns')).toHaveCount(0);
  await expect(oa(page).locator('.rw-fold .rw-line > .row-more')).toHaveCount(3);
- const base=(await menuTexts(shown(oa(page)).first())).filter(t=>t!=='보고에서 빼기');
+ const base=(await menuTexts(shown(oa(page)).first())).filter(t=>t!=='빼기');
  expect(base).toContain('수정');expect(base).not.toContain('보고용으로 수정');expect(base.at(-1)).toBe('기록 삭제'); // WORD-수정(11/29)
  const fold1=oa(page).locator('[data-rw-fold-box="folded"] .rw-line').first(),out1=oa(page).locator('[data-rw-fold-box="out"] .rw-line').first();
  await expect(fold1.locator('.row-more')).toHaveCount(1);

@@ -232,7 +232,7 @@ for(const [width,dark] of [[390,false],[390,true],[1280,false]])test(`메모 읽
  // [⋯] = 수정·보관·삭제(같은 색), keyboard and Esc. 원문 보기 is the small toggle icon near the text.
  const more=detail.locator('[data-basket-note-more]'),menu=detail.locator('#basketNoteMenu');
  await expect(menu).toBeHidden();await more.click();await expect(menu).toBeVisible();await expect(more).toHaveAttribute('aria-expanded','true');
- await expect(menu.locator('button')).toHaveText(['수정','보류로','하루 기록으로 보내기','삭제']);
+ await expect(menu.locator('button')).toHaveText(['수정','보류로','하루 기록으로','삭제']);
  await expect(menu.locator('[data-basket-edit]')).toBeFocused();
  const menuColor=sel=>menu.locator(sel).evaluate(el=>getComputedStyle(el).color);
  expect(await menuColor('[data-basket-delete]')).toBe(await menuColor('[data-basket-edit]'));expect(await menuColor('[data-basket-delete]')).not.toBe(await token('--kptu-danger'));

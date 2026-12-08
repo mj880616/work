@@ -130,9 +130,9 @@ export function paintDiscuss(slot, {model, start, rt = window.KPTURuntime, onSav
     if (busy || ui.editing) grip.disabled = true;
     // 줄 끝 ⋯ = [한글 파일 업로드]([연결 빼기])·[빼기](고치기는 칸을 눌러서).
     else tools.append(rowMore(doc, {label:`${row.title} 한글 파일·빼기`, data:{journalDiscussMore:row.id}, items:[
-      row.file ? {text:'한글 파일 연결 빼기', data:{journalDiscussFileOut:row.id}, aria:`${row.title} 한글 파일 연결 빼기`}
+      row.file ? {text:'연결 해제', data:{journalDiscussFileOut:row.id}, aria:`${row.title} 한글 파일 연결 해제`}
         : {text:'한글 파일 업로드', data:{journalDiscussFilePick:row.id}, aria:`${row.title} 한글 파일 업로드(.hwp·.hwpx, 줄에 끌어 놓아도 돼요)`, disabled:ui.fileBusy},
-      {text:'빼기', data:{journalDiscussDelete:row.id}, aria:`${row.title} 줄 빼기`, danger:true}]}));
+      {text:'빼기', data:{journalDiscussDelete:row.id}, aria:`줄 빼기: ${row.title}`, danger:true}]}));
     tr.append(gripCell, th, noteCell, orgCell, tools);
     return tr;
   }

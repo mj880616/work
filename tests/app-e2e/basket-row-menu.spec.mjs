@@ -78,7 +78,7 @@ for (const width of [390, 1280]) {
     await press(page, more, width);
     await expect(menu(page)).toBeVisible(); await expect(more).toHaveAttribute('aria-expanded', 'true');
     // FORGET-줄단추정리: 잊지 말기 줄 ⋯는 맨 위 [할 일로] 노트 갈래 · 가는 줄 · 나머지, [참고함]·[보류로]는 줄 단추([참고함][무시])라 없음.
-    await expect(menu(page).locator('button')).toHaveText(['할 일로', '업무 노트에', '복사', '수정', '연결하기', '일정으로', '노트로', '하루 기록으로 보내기', '사업 보고로 옮기기', '업무일지에 남기기', '삭제']);
+    await expect(menu(page).locator('button')).toHaveText(['할 일로', '업무 노트에', '복사', '수정', '연결하기', '일정으로', '노트로', '하루 기록으로', '사업 보고로 옮기기', '업무일지에 남기기', '삭제']);
     await expect(menu(page).locator('hr.nbx-menu-sep')).toHaveCount(1);
     await expect(menu(page).locator('button').last()).toHaveClass(/basket-menu-danger/);
     for (const b of await menu(page).locator('button').all()) expect((await b.boundingBox()).height).toBeGreaterThanOrEqual(44);

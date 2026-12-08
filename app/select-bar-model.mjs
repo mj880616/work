@@ -33,7 +33,7 @@ export function sbActHtml({attrs = '', icon = '', label = '', danger = false, ra
     + (icon ? `<span class="kptu-act-ic" aria-hidden="true">${sbIconHtml(icon)}</span> ` : '') + `<span class="kptu-act-tx">${esc(label)}</span></button>`;
 }
 // 왼쪽 [✕](고르기 풀기). 이름은 화면 읽기·마우스 글로만(아이콘 하나).
-export function sbCloseHtml(attrs = '', label = '선택 풀기') {
+export function sbCloseHtml(attrs = '', label = '선택 끝내기') {
   return `<button type="button" class="ghost kptu-sb-act kptu-sb-close"${attrs ? ' ' + attrs : ''} aria-label="${esc(label)}" title="${esc(label)}">${sbIconHtml('close')}</button>`;
 }
 

@@ -114,7 +114,7 @@ test('1280 우클릭: [보고할 일정] 켜기 → 서버 저장 → ✓, 새�
   const errors=[];page.on('pageerror',e=>errors.push(e.message));
   const state=await open(page,server());await plansRead(page);
   await rightClick(page,'etc1');
-  expect(await labels(page)).toEqual(['수정','보고할 일정','담당조직 연결','결과 남기기','삭제']);
+  expect(await labels(page)).toEqual(['수정','보고할 일정','담당조직 연결하기','결과 남기기','삭제']);
   await expect(menu(page).locator('button').last()).toHaveClass(/row-menu-last/);
   await menu(page).getByRole('button',{name:'보고할 일정'}).click();
   await expect(page.locator('#toast')).toHaveText('보고할 일정으로 표시했어요.');
@@ -125,7 +125,7 @@ test('1280 우클릭: [보고할 일정] 켜기 → 서버 저장 → ✓, 새�
   expect(state.planWrites[0].body).toMatchObject({workspace_id:'rp-ws',google_event_id:'etc1',google_calendar_id:'own',state:'on',decided_by:'user',title:'자료 정리',event_day:'2026-11-12',starts_at:iso('2026-11-12','10:00')});
   expect(Object.keys(state.planWrites[0].body)).not.toContain('created_at');
   await rightClick(page,'etc1');
-  expect(await labels(page)).toEqual(['수정','보고할 일정 ✓','담당조직 연결','결과 남기기','삭제']);
+  expect(await labels(page)).toEqual(['수정','보고할 일정 ✓','담당조직 연결하기','결과 남기기','삭제']);
   await closeMenu(page);
   // 다른 이름의 일정은 그대로 꺼져 있다.
   await rightClick(page,'wk1');expect(await labels(page)).toContain('보고할 일정');await closeMenu(page);
@@ -142,7 +142,7 @@ test('1280 우클릭: [보고할 일정] 켜기 → 서버 저장 → ✓, 새�
   // 고칠 수 없는 칸(작업공간·일정 id)은 보내지 않는다.
   expect(Object.keys(state.planWrites[1].body).sort()).toEqual(['decided_at','decided_by','state']);
   await rightClick(page,'etc1');
-  expect(await labels(page)).toEqual(['수정','보고할 일정','담당조직 연결','결과 남기기','삭제']);
+  expect(await labels(page)).toEqual(['수정','보고할 일정','담당조직 연결하기','결과 남기기','삭제']);
   expect(state.plans).toHaveLength(1);
   expect(errors).toEqual([]);
 });
@@ -283,7 +283,7 @@ for(const width of [412,1280])test(`${width} 표·칸이 없는 서버(적용 �
   await expect.poll(()=>page.evaluate(async()=>{const m=await import('./report-plan-data.js');const s=await m.loadReportPlans();return s?[s.plans,s.reports]:'none'})).toEqual([null,null]);
   if(width>760){
     await rightClick(page,'wk1');
-    expect(await labels(page)).toEqual(['수정','담당조직 연결','결과 남기기','삭제']);
+    expect(await labels(page)).toEqual(['수정','담당조직 연결하기','결과 남기기','삭제']);
     await closeMenu(page);
     await rightClick(page,'ref1');expect(await labels(page)).toEqual(['열기']);await closeMenu(page);
   }

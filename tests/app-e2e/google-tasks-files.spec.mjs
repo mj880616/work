@@ -380,7 +380,7 @@ for(const viewport of [{width:412,height:915},{width:1280,height:800}]){
     await expect(dialog.locator('.gt-files-list li button:visible')).toHaveCount(0);
     for(const name of await dialog.locator('.gt-files-list .gt-file').all())expect(await name.evaluate(el=>el.scrollWidth<=el.clientWidth)).toBe(true);
     await dialog.locator('[data-gt-file-more="old1"] > summary').click();
-    await expect(dialog.locator('[data-gt-file-more="old1"] .row-more-menu button')).toHaveText(['이름 수정','Drive에서 열기','내려받기','빼기','삭제']);
+    await expect(dialog.locator('[data-gt-file-more="old1"] .row-more-menu button')).toHaveText(['이름 바꾸기','Drive에서 열기','내려받기','빼기','삭제']);
     if(process.env.CAPTURE_DIR)await page.screenshot({path:`${process.env.CAPTURE_DIR}/task-file-menu-${viewport.width}.png`});
     await page.keyboard.press('Escape');
     expect(await noSideScroll(page)).toBe(true);
@@ -431,7 +431,7 @@ test('412px: 파일 붙이기 창 ⋯ [이름 수정]는 이름 칸을 그 자�
   const dialog=page.locator('#gtFilesModal');
   const name=dialog.locator('.gt-files-list .gt-file');
   await expect(name).toHaveText('아주 긴 합성 회의 자료 이름 두 번째 차수 정리본.pdf');
-  await fileMenu(dialog,'old1','이름 수정');
+  await fileMenu(dialog,'old1','이름 바꾸기');
   await expect(dialog.locator('.fr-input')).toBeFocused();
   await expect(dialog.locator('.fr-input')).toHaveValue('아주 긴 합성 회의 자료 이름 두 번째 차수 정리본');
   await expectRenameBoxInside(dialog); // UI-이름고치기칸넘침: 이름 칸·단추가 창 칸 안
@@ -443,7 +443,7 @@ test('412px: 파일 붙이기 창 ⋯ [이름 수정]는 이름 칸을 그 자�
   await expect.poll(()=>state.calls.attach.length).toBe(1);
   await dialog.locator('[data-gt-file-more="old1"] > summary').click();
   const menu=dialog.locator('[data-gt-file-more="old1"] .row-more-menu');
-  for(const label of ['이름 수정','빼기','삭제'])await expect(menu.getByRole('button',{name:label,exact:true})).toBeDisabled();
+  for(const label of ['이름 바꾸기','빼기','삭제'])await expect(menu.getByRole('button',{name:label,exact:true})).toBeDisabled();
   for(const label of ['Drive에서 열기','내려받기'])await expect(menu.getByRole('button',{name:label,exact:true})).toBeEnabled();
   state.hold=null;release();
   await expect(page.locator('#uploadDock:not([hidden]) .up-dock-text')).toContainText('1개 붙였습니다');
