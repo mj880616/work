@@ -11,11 +11,12 @@
 //   · Drive 파일 번호만 있는 첨부(바구니·노트·할 일): Drive의 내려받기 주소(uc?export=download). Drive가 원래 이름을 보낸다.
 //     서버를 거치지 않으므로 Edge 변경도 인증 변경도 없다. 보는 사람이 Drive에서 그 파일을 열 권한이 있어야 하는 것은
 //     기존 [Drive에서 열기]와 같다.
-// ⋯ 메뉴에는 어느 파일이든 [Drive에서 열기]와 [내려받기]를 둘 다 둔다(menuItemsHtml).
+// ⋯ 메뉴에는 어느 파일이든 [열기](Drive)와 [내려받기]를 둘 다 둔다(menuItemsHtml — 파일 줄 ⋯ 한 표).
 import {holdToast as kptuHoldToast} from './small-notice.js'; // UI-작은알림자리: #toast도 위쪽·2초·올려 두면 멈춤(시계 하나)
 import {fileKind} from './meeting-compact.js';
 import {isViewableImage} from './library-tree.js';
 import {isGifPhoto} from './photo-viewer-model.mjs';
+import {MENU_WORDS} from './menu-words.mjs'; // V91-MU1: 메뉴 항목 글자 한 곳
 
 // Drive 보기 주소(번호가 올바를 때만). 할 일 첨부(task-files.js)도 이것을 다시 내보내 쓴다.
 export function driveFileUrl(id) {
@@ -99,7 +100,7 @@ export async function viewDocumentPhoto(file, {api = (...a) => window.KPTURuntim
   return openDocumentPhotoView({file, trigger, driveHref: driveOpenUrl(file), getUrl: () => documentPhotoUrl(file.documentId, api, file), preview: () => documentPhotoPreview(file.documentId)});
 }
 // ACT-사진 3단계: 사업 보고 사진 줄의 크게 보기. files = 같은 사업 보고의 사진들({name,mime,documentId,driveId,driveUrl}), index = 누른 사진.
-// 좌우로 넘기고(‹ › / ←→), ⋯ 에 [Drive에서 열기] [내려받기]와 부른 화면이 주는 extraActions(file)(예: [지우기], run()이 true를 주면 닫힘)가 든다.
+// 좌우로 넘기고(‹ › / ←→), ⋯ 에 [열기](Drive) [내려받기]와 부른 화면이 주는 extraActions(file)(예: [빼기]·[삭제], run()이 true를 주면 닫힘)가 든다 — 파일 줄 ⋯ 한 표(FILE_ROW_LABEL)와 같은 글자.
 export async function viewDocumentPhotos(files, index, {api = (...a) => window.KPTURuntime.api(...a), trigger = null, extraActions = null, onError = () => {}} = {}) {
   const list = (files || []).filter(f => f?.documentId);
   if (!list.length) return false;
@@ -107,8 +108,8 @@ export async function viewDocumentPhotos(files, index, {api = (...a) => window.K
   const {openDocumentPhotoView} = await import('./photo-view.js');
   const itemOf = i => ({file: list[i], getUrl: () => documentPhotoUrl(list[i].documentId, api, list[i]), preview: () => documentPhotoPreview(list[i].documentId), driveHref: driveOpenUrl(list[i])});
   return openDocumentPhotoView({...itemOf(at), trigger, nav: {count: list.length, index: at, item: itemOf}, actions: item => [
-    ...(canOpenInDrive(item.file) ? [{label: 'Drive에서 열기', href: driveOpenUrl(item.file)}] : []),
-    ...(canDownload(item.file) ? [{label: '내려받기', run: async () => { await downloadFile(item.file, {api, onError}); return false; }}] : []),
+    ...(canOpenInDrive(item.file) ? [{label: FILE_ROW_LABEL.open, href: driveOpenUrl(item.file)}] : []),
+    ...(canDownload(item.file) ? [{label: FILE_ROW_LABEL.download, run: async () => { await downloadFile(item.file, {api, onError}); return false; }}] : []),
     ...((extraActions && extraActions(item.file)) || [])
   ]});
 }
@@ -128,12 +129,45 @@ export async function pressFile(file, {viewPhoto = null, viewHtml = null, api, o
   return 'download';
 }
 
-// ⋯ 메뉴 두 항목. attr는 호출한 메뉴가 줄을 찾는 데 쓰는 속성 문자열(예: ' data-x="id"'), 각 항목은 attr(기본 data-file-menu)="open|download".
-// FILE-이름고치기연필먹통: rename = file-rename.js renameMenuAttrs(spec)의 속성 문자열이면 [내려받기] 뒤에 [이름 수정]을 더한다(✎를 따로 두지 않는 ⋯ 줄).
+// V91-MU1 ② 파일 줄 ⋯ 한 표(2026-12-08 사용자 결정 "모두 ㅇ", 조사 docs/qa/menu-audit-20261208.md 가-3): 어느 화면의 파일 줄 ⋯든
+// [열기(사진은 크게 보기)] · [내려받기] · [이름 바꾸기] · (곁 항목) — [빼기] · [삭제] 순서와 글자가 이 표 하나다. 화면은 할 수 있는 칸만 켠다(없는 일은 빠짐).
+// 곁 항목(side): 그 화면에만 있는 일(교체·정보 수정…·본문에 넣기 등) — [이름 바꾸기] 다음, [빼기] 앞. 글자는 화면이 준다.
+export const FILE_ROW_LABEL = Object.freeze({open: MENU_WORDS.open, view: MENU_WORDS.openBig, download: MENU_WORDS.download, rename: MENU_WORDS.rename, remove: MENU_WORDS.remove, delete: MENU_WORDS.delete});
+export const FILE_ROW_ORDER = Object.freeze(['open', 'download', 'rename', 'side', 'remove', 'delete']);
+// on: {open?, view?(사진 줄 — 열기 자리가 [크게 보기]), download?, rename?, side?: [{key, label}], remove?, delete?} → [{key, label, sep?, danger?}]
+export function fileRowItems(on = {}) {
+  const out = [];
+  for (const k of FILE_ROW_ORDER) {
+    if (k === 'side') { for (const x of on.side || []) if (x && x.label) out.push({key: x.key || 'side', label: x.label, side: true}); continue; }
+    if (k === 'open') { if (on.view) out.push({key: 'view', label: FILE_ROW_LABEL.view}); else if (on.open) out.push({key: 'open', label: FILE_ROW_LABEL.open}); continue; }
+    if (on[k]) out.push({key: k, label: FILE_ROW_LABEL[k], ...(k === 'delete' ? {danger: true} : {})});
+  }
+  // 빼기·삭제 묶음 앞 가는 선(앞에 다른 항목이 있을 때만)
+  const cut = out.findIndex(x => x.key === 'remove' || x.key === 'delete');
+  if (cut > 0) out[cut] = {...out[cut], sep: true};
+  return out;
+}
+
+// ⋯ 칸 안 단추 HTML(위 표 순서). attr는 호출한 메뉴가 줄을 찾는 데 쓰는 속성 문자열(예: ' data-x="id"'), 열기·내려받기 항목은 attr(기본 data-file-menu)="open|download".
+// FILE-이름고치기연필먹통: rename = file-rename.js renameMenuAttrs(spec)의 속성 문자열이면 [이름 바꾸기](✎를 따로 두지 않는 ⋯ 줄).
 // 누르기 처리는 file-rename.js 전역 click이 한다(같은 줄 data-fr-row의 이름 칸에서 고치는 칸을 연다) — 단추는 이 한 곳에서 그린다.
-export function menuItemsHtml(file, {attrs = '', cls = '', attr = 'data-file-menu', rename = ''} = {}) {
-  const item = (act, label, ok, own = '') => ok ? `<button type="button"${cls ? ` class="${esc(cls)}"` : ''} ${own || `${attr}="${act}"${attrs}`}>${label}</button>` : '';
-  return item('open', 'Drive에서 열기', canOpenInDrive(file)) + item('download', '내려받기', canDownload(file)) + item('rename', '이름 바꾸기', !!rename, String(rename).trim());
+// side: [[속성 문자열, 글자, 읽는 이름?]] · remove·del: 그 화면의 [빼기]·[삭제] 단추 속성 문자열(누르기는 그 화면 처리) · removeAria·delAria: 읽는 이름
+// dangerCls: [삭제] 단추에 더할 class(그 칸의 빨강 모양) · sepHtml: 빼기 묶음 앞 가는 선 HTML(그 칸에 선 모양이 있을 때만)
+export function menuItemsHtml(file, {attrs = '', cls = '', attr = 'data-file-menu', rename = '', side = [], remove = '', del = '', removeAria = '', delAria = '', dangerCls = '', sepHtml = ''} = {}) {
+  const btn = (own, label, aria = '', extra = '') => {
+    const c = [cls, extra].filter(Boolean).join(' ');
+    return `<button type="button"${c ? ` class="${esc(c)}"` : ''} ${own}${aria ? ` aria-label="${esc(aria)}"` : ''}>${esc(label)}</button>`;
+  };
+  const sides = (side || []).filter(x => x && x[0] && x[1]);
+  const items = fileRowItems({open: canOpenInDrive(file), download: canDownload(file), rename: !!String(rename).trim(), side: sides.map((x, i) => ({key: `side${i}`, label: x[1]})), remove: !!remove, delete: !!del});
+  return items.map(it => {
+    const pre = it.sep && sepHtml ? sepHtml : '';
+    if (it.key === 'open' || it.key === 'download') return pre + btn(`${attr}="${it.key}"${attrs}`, it.label);
+    if (it.key === 'rename') return pre + btn(String(rename).trim(), it.label);
+    if (it.key === 'remove') return pre + btn(String(remove).trim(), it.label, removeAria);
+    if (it.key === 'delete') return pre + btn(String(del).trim(), it.label, delAria, dangerCls);
+    const x = sides[Number(it.key.slice(4))]; return pre + btn(String(x[0]).trim(), it.label, x[2] || '');
+  }).join('');
 }
 
 // 링크로 그려지는 파일 줄(할 일 첨부·담당조직 자료·프로젝트 자료)용. 줄 요소에 fileAttrs를 붙이면 아래 전역 클릭 처리가 같은 규칙을 적용한다.

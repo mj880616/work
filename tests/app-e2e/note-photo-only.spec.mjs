@@ -84,7 +84,7 @@ for(const width of [412,1280]){
   await cap.locator('[data-note-file-more]').click();
   const menu=page.locator('#noteDocMenu');
   await expect(menu).toBeVisible();
-  await expect(menu.getByRole('button',{name:'Drive에서 열기'})).toBeVisible();
+  await expect(menu.getByRole('button',{name:'열기',exact:true})).toBeVisible();
   await expect(menu.getByRole('button',{name:'내려받기'})).toBeVisible();
   await expect(menu.getByRole('button',{name:'빼기'})).toBeVisible();
   await page.keyboard.press('Escape');
@@ -92,7 +92,7 @@ for(const width of [412,1280]){
   // PC: 사진 위 우클릭 = 그 사진의 ⋯ 메뉴(공용 우클릭).
   if(width>=761){
    await fig.locator('[data-note-photo-open]').click({button:'right'});
-   await expect(menu.getByRole('button',{name:'Drive에서 열기'})).toBeVisible();
+   await expect(menu.getByRole('button',{name:'열기',exact:true})).toBeVisible();
    await page.keyboard.press('Escape');
    await expect(menu).toBeHidden();
   }

@@ -22,11 +22,14 @@ const slot = view => (window.matchMedia(PC).matches ? lineSlot(view) : head());
 // S71-59: PC 틀 화면 안 첫 줄. line = 줄 하나(가로 줄)면 그 줄 끝에 붙이고, grid = 격자 첫 줄을 가로로 차지하는 탭이면 그 옆(같은 첫 줄 오른쪽 끝),
 // 둘 다 없는 화면(첫 줄이 없거나 아직 그리기 전 — 브리핑 룸·사진 등)은 화면 맨 위에 그 자리 한 줄을 둔다(own).
 // top = 맨 위 줄 찾기 칸 오른쪽(index.html [data-screen-tools="top"]) — 사용자가 그 자리를 따로 정한 화면만.
+// topKeys = 그 화면의 찾기 단추 상자 중 맨 위 줄로 가는 것(screen-find.js toolsBox 이름) — 한 화면 칸을 둘이 같이 쓰는 노트·잊지 말기.
 // 사업 관리는 첫 줄(#reportTop)이 원래 화면 안이라 표에 없다({wide:false} — 본보기).
 const LINES = {
   // 노트·잊지 말기는 한 화면 칸(#basketView)을 같이 쓴다. line이 여럿이면 지금 보이는 첫 줄(없으면 맨 앞 것):
   //   노트 = 보기 탭 줄(폴더·목록·보드·태그·메모·달력), 잊지 말기 = 화면 머리 줄(.basket-head — ↻ 등, S71-29 둘째 줄 없앤 뒤 첫 줄. [처리 전 ▾]는 S71-58에서 없앰).
-  basket: {line: ['[data-note-list] > .note-list-head', ':scope > .basket-head']},
+  // V91-HM6(2026-12-08 사용자 "잊지말기 탭에 저 새로고침 버튼은 맨윗줄에 합쳐도되잖아"): 잊지 말기 쪽 ↻(찾기 상자 'forget')는 화면 안에 그 단추 하나뿐이라
+  // 따로 한 줄이 되었다 → PC도 맨 위 줄 찾기 칸 오른쪽(topKeys — 그 상자만. 노트 쪽 상자는 보기 탭 줄 끝 그대로).
+  basket: {line: ['[data-note-list] > .note-list-head', ':scope > .basket-head'], topKeys: ['forget']},
   library: {line: '.library-filter-toolbar > .lu-search-row'}, // 자료실: 고르기 줄(폴더·분류)
   // 예외 — 찾기 칸 옆 ＋ 하나만 있고 사용자가 그 자리를 정한 화면은 맨 위 줄 찾기 칸 오른쪽 그대로(⋯ 메뉴는 없음):
   reading: {top: true}, // 저장한 글 ＋(S71-26 SAVED-머리한줄 "+ 를 돋보기 우측으로", 2026-11-26 사용자 PC 화면 확인 '위치 좋음')
@@ -44,11 +47,12 @@ function firstRow(panel, line) {
   return rows.find(seen) || rows[0] || null;
 }
 const slots = new Map(); // view → 자리 요소(처음 부를 때 만들고 계속 같은 것 — 줄이 다시 그려지면 다시 붙인다)
-export function lineSlot(view) {
+// key: screen-find.js 단추 상자 이름(있으면). 표의 topKeys에 든 상자는 그 화면의 다른 상자와 달리 맨 위 줄 자리.
+export function lineSlot(view, key = null) {
   const panel = view && document.getElementById(panelId(view));
   if (!panel) return null;
   const spec = LINES[view] || {};
-  if (spec.top) return document.querySelector('[data-screen-tools="top"]');
+  if (spec.top || (key && spec.topKeys?.includes(key))) return document.querySelector('[data-screen-tools="top"]');
   let s = slots.get(view);
   if (!s) {
     s = document.createElement('div');
