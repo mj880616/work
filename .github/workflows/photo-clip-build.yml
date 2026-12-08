@@ -1,0 +1,86 @@
+name: Photo clip words build
+
+# PHOTO-찾는말 ②(설계 docs/design/photo-clip-words.md 6절): 사진 뜻 모델(공개·허용 라이선스만)과 낱말 사전 숫자 묶음을 만들고
+# 공개 사진 묶음으로 정확도 숫자를 낸다. 결과는 workflow artifact(30일)로만 둔다 — 릴리스 첨부·배포는 CC가 결과를 보고 따로 한다.
+# 수동 실행만(사람이 Actions에서 누름). 비밀값·쓰기 권한 없음. 사용자 사진·작업공간 자료는 쓰지 않는다.
+on:
+  workflow_dispatch:
+    inputs:
+      model:
+        description: '모델 후보(설계 2절 표)'
+        type: choice
+        default: siglip2-b32-256
+        options:
+          - siglip2-b32-256
+          - siglip2-b16-224
+          - siglip-b16-256-multi
+          - clip-b32
+      coco:
+        description: 'COCO val2017 시험 사진 수(10~2000)'
+        type: number
+        default: 500
+      food_per_class:
+        description: 'Food-101 분류마다 시험 사진 수(1~50)'
+        type: number
+        default: 20
+
+permissions:
+  contents: read
+
+concurrency:
+  group: photo-clip-build
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 150
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
+        with:
+          python-version: '3.12'
+
+      - name: Check inputs
+        env:
+          COCO: ${{ inputs.coco }}
+          FOOD: ${{ inputs.food_per_class }}
+        run: |
+          [[ "$COCO" =~ ^[0-9]+$ ]] && (( COCO >= 10 && COCO <= 2000 )) || { echo "coco 범위 밖"; exit 1; }
+          [[ "$FOOD" =~ ^[0-9]+$ ]] && (( FOOD >= 1 && FOOD <= 50 )) || { echo "food_per_class 범위 밖"; exit 1; }
+
+      - name: Check dictionary
+        run: python3 -I scripts/photo-clip/build.py --check-only
+
+      - name: Install
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install torch==2.7.1 --index-url https://download.pytorch.org/whl/cpu
+          python -m pip install -r scripts/photo-clip/requirements.txt
+
+      - name: Build and measure
+        env:
+          MODEL: ${{ inputs.model }}
+          COCO: ${{ inputs.coco }}
+          FOOD: ${{ inputs.food_per_class }}
+          HF_HUB_DISABLE_TELEMETRY: '1'
+        run: python3 scripts/photo-clip/build.py --model "$MODEL" --coco "$COCO" --food-per-class "$FOOD" --out dist/photo-clip
+
+      - name: Summary
+        if: always()
+        run: |
+          if [ -f dist/photo-clip/report.md ]; then cat dist/photo-clip/report.md >> "$GITHUB_STEP_SUMMARY"; fi
+          ls -la dist/photo-clip || true
+
+      - name: Upload
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: photo-clip-${{ inputs.model }}
+          path: dist/photo-clip
+          retention-days: 30
+          if-no-files-found: error
