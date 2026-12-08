@@ -1,0 +1,440 @@
+{
+ "note": "공개 사진 묶음의 영어 분류 → 낱말 사전 ko(맞으면 정답으로 치는 낱말들). 시험용 정확도 숫자를 내는 데만 쓴다. scripts/photo-clip/build.py",
+ "coco": {
+  "person": [
+   "사람들",
+   "인물 사진"
+  ],
+  "bicycle": [
+   "자전거"
+  ],
+  "car": [
+   "자동차"
+  ],
+  "motorcycle": [
+   "오토바이"
+  ],
+  "airplane": [
+   "비행기"
+  ],
+  "bus": [
+   "버스"
+  ],
+  "train": [
+   "기차"
+  ],
+  "truck": [
+   "트럭"
+  ],
+  "boat": [
+   "배"
+  ],
+  "traffic light": [
+   "신호등"
+  ],
+  "fire hydrant": [
+   "소화전"
+  ],
+  "stop sign": [
+   "표지판"
+  ],
+  "parking meter": [
+   "주차 요금기"
+  ],
+  "bench": [
+   "벤치"
+  ],
+  "bird": [
+   "새"
+  ],
+  "cat": [
+   "고양이"
+  ],
+  "dog": [
+   "개"
+  ],
+  "horse": [
+   "말"
+  ],
+  "sheep": [
+   "양"
+  ],
+  "cow": [
+   "소"
+  ],
+  "elephant": [
+   "코끼리"
+  ],
+  "bear": [
+   "곰"
+  ],
+  "zebra": [
+   "얼룩말"
+  ],
+  "giraffe": [
+   "기린"
+  ],
+  "backpack": [
+   "배낭"
+  ],
+  "umbrella": [
+   "우산"
+  ],
+  "handbag": [
+   "핸드백"
+  ],
+  "tie": [
+   "넥타이"
+  ],
+  "suitcase": [
+   "캐리어"
+  ],
+  "frisbee": [
+   "원반"
+  ],
+  "skis": [
+   "스키"
+  ],
+  "snowboard": [
+   "스노보드"
+  ],
+  "sports ball": [
+   "공"
+  ],
+  "kite": [
+   "연"
+  ],
+  "baseball bat": [
+   "배트"
+  ],
+  "baseball glove": [
+   "글러브"
+  ],
+  "skateboard": [
+   "스케이트보드"
+  ],
+  "surfboard": [
+   "서핑보드"
+  ],
+  "tennis racket": [
+   "라켓"
+  ],
+  "bottle": [
+   "병"
+  ],
+  "wine glass": [
+   "와인잔"
+  ],
+  "cup": [
+   "컵"
+  ],
+  "fork": [
+   "포크"
+  ],
+  "knife": [
+   "나이프"
+  ],
+  "spoon": [
+   "숟가락"
+  ],
+  "bowl": [
+   "그릇"
+  ],
+  "banana": [
+   "바나나"
+  ],
+  "apple": [
+   "사과"
+  ],
+  "sandwich": [
+   "샌드위치"
+  ],
+  "orange": [
+   "오렌지"
+  ],
+  "broccoli": [
+   "브로콜리"
+  ],
+  "carrot": [
+   "당근"
+  ],
+  "hot dog": [
+   "핫도그 빵"
+  ],
+  "pizza": [
+   "피자"
+  ],
+  "donut": [
+   "도넛"
+  ],
+  "cake": [
+   "케이크"
+  ],
+  "chair": [
+   "의자"
+  ],
+  "couch": [
+   "소파"
+  ],
+  "potted plant": [
+   "화분"
+  ],
+  "bed": [
+   "침대"
+  ],
+  "dining table": [
+   "식탁"
+  ],
+  "toilet": [
+   "변기"
+  ],
+  "tv": [
+   "텔레비전"
+  ],
+  "laptop": [
+   "노트북"
+  ],
+  "mouse": [
+   "마우스"
+  ],
+  "remote": [
+   "리모컨"
+  ],
+  "keyboard": [
+   "키보드"
+  ],
+  "cell phone": [
+   "휴대폰"
+  ],
+  "microwave": [
+   "전자레인지"
+  ],
+  "oven": [
+   "오븐"
+  ],
+  "toaster": [
+   "토스터"
+  ],
+  "sink": [
+   "싱크대"
+  ],
+  "refrigerator": [
+   "냉장고"
+  ],
+  "book": [
+   "책"
+  ],
+  "clock": [
+   "시계"
+  ],
+  "vase": [
+   "꽃병"
+  ],
+  "scissors": [
+   "가위"
+  ],
+  "teddy bear": [
+   "곰 인형"
+  ],
+  "hair drier": [
+   "헤어드라이어"
+  ],
+  "toothbrush": [
+   "칫솔"
+  ]
+ },
+ "food101": {
+  "apple_pie": [
+   "애플파이"
+  ],
+  "beef_tartare": [
+   "육회"
+  ],
+  "beet_salad": [
+   "샐러드"
+  ],
+  "bibimbap": [
+   "비빔밥"
+  ],
+  "caesar_salad": [
+   "시저샐러드",
+   "샐러드"
+  ],
+  "caprese_salad": [
+   "샐러드"
+  ],
+  "carrot_cake": [
+   "당근케이크",
+   "케이크"
+  ],
+  "cheesecake": [
+   "치즈케이크",
+   "케이크"
+  ],
+  "chicken_curry": [
+   "치킨 카레"
+  ],
+  "chicken_wings": [
+   "닭날개"
+  ],
+  "chocolate_cake": [
+   "초코 케이크",
+   "케이크"
+  ],
+  "churros": [
+   "츄러스"
+  ],
+  "club_sandwich": [
+   "클럽 샌드위치",
+   "샌드위치"
+  ],
+  "cup_cakes": [
+   "컵케이크"
+  ],
+  "donuts": [
+   "도넛"
+  ],
+  "dumplings": [
+   "만두"
+  ],
+  "edamame": [
+   "풋콩"
+  ],
+  "eggs_benedict": [
+   "에그베네딕트"
+  ],
+  "falafel": [
+   "팔라펠"
+  ],
+  "french_fries": [
+   "프라이드포테이토"
+  ],
+  "french_toast": [
+   "프렌치토스트"
+  ],
+  "fried_calamari": [
+   "오징어튀김"
+  ],
+  "fried_rice": [
+   "볶음밥"
+  ],
+  "frozen_yogurt": [
+   "요거트 아이스크림"
+  ],
+  "garlic_bread": [
+   "마늘빵"
+  ],
+  "gnocchi": [
+   "뇨끼"
+  ],
+  "greek_salad": [
+   "샐러드"
+  ],
+  "grilled_salmon": [
+   "생선구이"
+  ],
+  "gyoza": [
+   "교자",
+   "만두"
+  ],
+  "hamburger": [
+   "햄버거"
+  ],
+  "hot_dog": [
+   "핫도그 빵"
+  ],
+  "hummus": [
+   "후무스"
+  ],
+  "ice_cream": [
+   "아이스크림"
+  ],
+  "lasagna": [
+   "라자냐"
+  ],
+  "macaroni_and_cheese": [
+   "마카로니"
+  ],
+  "macarons": [
+   "마카롱"
+  ],
+  "miso_soup": [
+   "미소국"
+  ],
+  "mussels": [
+   "홍합"
+  ],
+  "nachos": [
+   "나초"
+  ],
+  "omelette": [
+   "오믈렛"
+  ],
+  "onion_rings": [
+   "어니언링"
+  ],
+  "oysters": [
+   "굴"
+  ],
+  "pad_thai": [
+   "팟타이"
+  ],
+  "paella": [
+   "빠에야"
+  ],
+  "pancakes": [
+   "팬케이크"
+  ],
+  "pho": [
+   "쌀국수"
+  ],
+  "pizza": [
+   "피자"
+  ],
+  "ramen": [
+   "라멘"
+  ],
+  "red_velvet_cake": [
+   "케이크"
+  ],
+  "risotto": [
+   "리조또"
+  ],
+  "sashimi": [
+   "사시미"
+  ],
+  "scallops": [
+   "가리비"
+  ],
+  "spaghetti_bolognese": [
+   "스파게티"
+  ],
+  "spaghetti_carbonara": [
+   "스파게티"
+  ],
+  "spring_rolls": [
+   "춘권"
+  ],
+  "steak": [
+   "스테이크"
+  ],
+  "strawberry_shortcake": [
+   "케이크"
+  ],
+  "sushi": [
+   "초밥"
+  ],
+  "tacos": [
+   "타코"
+  ],
+  "takoyaki": [
+   "타코야키"
+  ],
+  "tiramisu": [
+   "티라미수"
+  ],
+  "waffles": [
+   "와플"
+  ]
+ }
+}
