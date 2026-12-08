@@ -102,7 +102,7 @@ jobs:
             usage=true; [ "$EVENT_NAME" = "merge_group" ] && usage=false
             echo "event $EVENT_NAME: complete browser E2E"
             {
-              echo "e2e=true"; echo "full=true"; echo "deferred=false"; echo "shards=[$(seq -s, 1 16)]"; echo "specs=tests/app-e2e/app-info.spec.mjs tests/app-e2e/basket-row-menu.spec.mjs tests/app-e2e/basket-note-menu.spec.mjs tests/app-e2e/blog.spec.mjs tests/app-e2e/basket.spec.mjs tests/app-e2e/app-download.spec.mjs"; echo "usage=$usage"
+              echo "e2e=true"; echo "full=true"; echo "deferred=false"; echo "shards=[$(seq -s, 1 16)]"; echo "specs=tests/app-e2e"; echo "usage=$usage"
             } >> "$GITHUB_OUTPUT"
             exit 0
           fi
