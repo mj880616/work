@@ -148,8 +148,10 @@ for (const width of [1280, 412]) test.describe(`${width}`, () => {
     expect(st.rpc.filter(r => r.fn === 'app_trash_purge')).toEqual([{fn: 'app_trash_purge', kind: 'org_record', id: U1}]);
     await press(sheet(page).locator('[data-ort-close]'));
     // 5) 다시 불러와도: 기록은 없고 휴지통도 비어 있다(서버 상태 그대로, 기기 저장 없음).
-    // 새로 열기: 같은 주소를 새로 연다(새로고침은 뒤로가기 기록의 열린 창 복원과 겹쳐 폰에서 조직 상세가 다시 뜰 수 있어 화면 상태가 흔들렸다 — 여기서 보는 것은 서버 상태).
-    await page.goto(page.url());
+    // 새로 열기: 앱 주소를 새로 연다. 주소의 org(열린 조직 상세)는 빼고 연다 — 폰에서 상세 창 닫기(뒤로가기)와 휴지통 창 기록이 겹치면 주소에 org가 남아
+    // 열자마자 상세 창이 떠 목록을 가렸다(CI). 여기서 보는 것은 화면 자리가 아니라 서버 상태다.
+    const fresh = new URL(page.url()); fresh.searchParams.delete('org');
+    await page.goto(fresh.href);
     await expect(page.locator('#appView')).toHaveClass(/kptu-ui-ready/, {timeout: 20000});
     await clickView(page, 'team');
     if (width <= 760) await page.locator('[data-ps-workplace-org="o"]').first().tap();
