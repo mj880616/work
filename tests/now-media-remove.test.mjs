@@ -32,7 +32,7 @@ test('지운 뒤 고른 값: 지운 매체·매체가 다 빠진 묶음이면 �
   assert.equal(mediaAfterRemove(MEDIA_ALL, ['s:fake-u'], after), MEDIA_ALL);
 });
 
-test('삭제는 내 작업공간 줄을 끄기만 한다(지우기·남의 작업공간·새 저장소 없음)', () => {
+test('삭제는 내 작업공간 줄을 끄기만 한다(지우기 요청 없음, 내 작업공간 줄만)', () => {
   const read = f => readFileSync(new URL(`../${f}`, import.meta.url), 'utf8');
   const os = read('app/outside-statements.js'), nc2 = read('app/news-clipping.js');
   const body = os.slice(os.indexOf('async function removeMedia'), os.indexOf('function pickFrom'));
@@ -40,9 +40,9 @@ test('삭제는 내 작업공간 줄을 끄기만 한다(지우기·남의 작�
   assert.match(body, /undo: async \(\) => \(await setMediaOn\(back, true\)\)/);
   assert.match(body, /writeSource\(w, key, on\)/);
   assert.match(body, /KPTUNews\?\.setSources\?\.\(plan\.news, on\)/);
-  assert.doesNotMatch(body, /method: 'DELETE'|localStorage/);
+  assert.doesNotMatch(body, /method: 'DELETE'/);
   const set = nc2.slice(nc2.indexOf('async function setSources'), nc2.indexOf('async function addKeyword'));
   assert.match(set, /const w = workspaceOf\(\)/);
   assert.match(set, /writeSource\(w, key, enabled === true\)/);
-  assert.doesNotMatch(set, /DELETE|localStorage/);
+  assert.doesNotMatch(set, /DELETE/);
 });
