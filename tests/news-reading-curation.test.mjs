@@ -2,6 +2,7 @@
 // 카탈로그 모양·묶음 이름·거르기 규칙·추천 재료 분리(업무 묶음 한도를 밀어내지 않음)·화면 매체 고르기 줄을 본다. 네트워크 없음.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
 
 const C = await import('../supabase/functions/_shared/news-catalog.ts');
 const R = await import('../supabase/functions/_shared/news-rank.ts');
@@ -83,4 +84,26 @@ test('기본 관심 주제: 서버 사본과 화면 사본이 같다(이번 작�
   const {DEFAULT_READ_TOPIC_NAMES} = await import('../app/home-read-topics.mjs');
   assert.deepEqual([...RR.DEFAULT_READ_TOPICS.map(t => t.topic)], [...DEFAULT_READ_TOPIC_NAMES]);
   assert.equal(DEFAULT_READ_TOPIC_NAMES.length, 9);
+});
+
+// READ-한국어매체(사용자 2026-12-05 "한국어 매체도 좀 더 찾아봐"): 한국어 매체를 더했다. 번역 호출은 늘지 않는다(한국어 글은 제목 번역 대상이 아님).
+const KO_ADDED = ['news-vogue-kr', 'news-wkorea', 'news-allurekorea', 'news-maisonkorea', 'news-noblesse', 'news-readersnews', 'news-mhns', 'news-chosun-culture', 'news-yna-culture', 'news-segye-culture'];
+test('한국어 매체: 새로 더한 곳은 한국어·같은 큐레이션 규칙이고 묶음마다 한국어 매체가 있다', () => {
+  for (const k of KO_ADDED) {
+    const s = C.newsSourceByKey(k);
+    assert.ok(s, k);
+    assert.equal(s.lang, 'ko', k);
+    assert.ok(['life', 'culture'].includes(s.region), k);
+    assert.deepEqual([s.beat, s.on, s.take, s.extract, s.mode], ['leisure', true, 'all', false, 'rss'], k);
+  }
+  const ko = r => LEISURE.filter(s => s.region === r && s.lang === 'ko').length;
+  assert.ok(ko('life') >= 5 && ko('culture') >= 5, `한국어 취미·생활 ${ko('life')}곳·책·문화 ${ko('culture')}곳`);
+  // 한국어 새 매체도 업무 묶음과 따로 읽는 추천 재료 묶음에 든다.
+  for (const k of KO_ADDED) assert.ok(RR.READS_LEISURE_KEYS.includes(k), k);
+});
+
+test('번역 호출 불변: 수집은 매체 lang을 그대로 글에 적고, 제목 번역 조회는 한국어 글을 뺀다', () => {
+  const src = readFileSync(new URL('../supabase/functions/news-feed/handler.ts', import.meta.url), 'utf8');
+  assert.match(src, /lang: source\.lang, publisher: source\.name, source_key: source\.key/, '글 lang = 매체 lang');
+  assert.match(src, /lang=neq\.ko&title=not\.is\.null/, '제목 번역 대상에서 한국어 글 제외');
 });
