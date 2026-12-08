@@ -6,5 +6,5 @@ union all select 'words column',a.attname::text,format_type(a.atttypid,a.atttypm
   from pg_attribute a where a.attrelid=to_regclass('public.app_photo_words') and a.attnum>0 and not a.attisdropped
 union all select 'words index',c.relname::text,i.indisunique::text||':'||i.indnatts::text
   from pg_index i join pg_class c on c.oid=i.indexrelid where i.indrelid=to_regclass('public.app_photo_words')
-union all select 'history',version,name from supabase_migrations.schema_migrations where version in('20261130150000','20261130150100','20261208230000')
+union all select 'history',version,name from supabase_migrations.schema_migrations where version in('20261130150000','20261130150100','20261209010000')
 order by 1,2;

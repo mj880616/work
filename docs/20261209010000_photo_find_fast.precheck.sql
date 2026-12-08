@@ -2,7 +2,7 @@
 -- 적용 전 기대: 아래 예/아니오 항목 모두 예. 함수 해시·최근 기록은 값만 남긴다.
 -- expect: find function source hash = 기록
 -- expect: recent migrations = 기록
-select 'new migration absent' as item,case when not exists(select 1 from supabase_migrations.schema_migrations where version='20261208230000') then '예' else '아니오' end as value
+select 'new migration absent' as item,case when not exists(select 1 from supabase_migrations.schema_migrations where version='20261209010000') then '예' else '아니오' end as value
 union all select 'photo words and photo find steps applied',case when (select count(*) from supabase_migrations.schema_migrations where (version='20261130150000' and name='photo_words') or (version='20261130150100' and name='photo_find'))=2 then '예' else '아니오' end
 union all select 'one find function',case when (select count(*) from pg_proc where proname='app_photo_find' and pronamespace='public'::regnamespace)=1 then '예' else '아니오' end
 union all select 'find function is the 20261130150100 file text',case when exists(select 1 from pg_proc where oid=to_regprocedure('public.app_photo_find(text[],date,date,integer)')

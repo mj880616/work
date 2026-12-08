@@ -12,15 +12,15 @@ begin;
 --     → 읽는 줄 = 내 작업공간에서 그 낱말로 시작하는 줄뿐. 주인 RLS는 그대로 걸린다(INVOKER, 작업공간 조건은 더 좁히기만 함).
 --  결과(돌려주는 모양·걸리는 사진·순서·상한·입력 검사)는 20261130150100 판과 같다(시험: tests/auth-handoff/photo-find-fast-db.test.mjs).
 -- 적용은 커맨드센터가 docs/ops-db-workflow.md "승인 한 번 흐름"으로만 한다. 이 브랜치는 적용 직전 정지.
--- 되돌리기: docs/20261208230000_photo_find_fast.rollback.sql(SQL Editor 전용: 함수를 20261130150100 판으로, 새 색인·칸을 지우고 기록 1행을 지운다).
--- 짝: docs/20261208230000_photo_find_fast.{precheck,snapshot,postcheck,rollback}.sql, .summary.md
+-- 되돌리기: docs/20261209010000_photo_find_fast.rollback.sql(SQL Editor 전용: 함수를 20261130150100 판으로, 새 색인·칸을 지우고 기록 1행을 지운다).
+-- 짝: docs/20261209010000_photo_find_fast.{precheck,snapshot,postcheck,rollback}.sql, .summary.md
 set local lock_timeout = '5s';
 set local statement_timeout = '120s';
 
 -- 사전 조건이 다르면 아무것도 바꾸지 않고 멈춘다. 찾기 함수는 20261130150100 원문 판(길이·해시 같음), 찾는 말 표에 word_key 칸이 아직 없어야 한다.
 do $$
 begin
-  if exists (select 1 from supabase_migrations.schema_migrations where version = '20261208230000')
+  if exists (select 1 from supabase_migrations.schema_migrations where version = '20261209010000')
      or (select count(*) from supabase_migrations.schema_migrations where version = '20261130150000' and name = 'photo_words') <> 1
      or (select count(*) from supabase_migrations.schema_migrations where version = '20261130150100' and name = 'photo_find') <> 1
      or to_regclass('public.app_photo_words') is null
@@ -152,5 +152,5 @@ end
 $$;
 
 insert into supabase_migrations.schema_migrations (version, name, statements)
-values ('20261208230000', 'photo_find_fast', array['V91-PS1: app_photo_words.word_key generated lower(word) + index (workspace_id, word_key text_pattern_ops) where hidden_at is null; app_photo_find same signature and result, filters owned workspaces and word_key range so the index is used (SECURITY INVOKER, authenticated only, no policy/grant change)']);
+values ('20261209010000', 'photo_find_fast', array['V91-PS1: app_photo_words.word_key generated lower(word) + index (workspace_id, word_key text_pattern_ops) where hidden_at is null; app_photo_find same signature and result, filters owned workspaces and word_key range so the index is used (SECURITY INVOKER, authenticated only, no policy/grant change)']);
 commit;

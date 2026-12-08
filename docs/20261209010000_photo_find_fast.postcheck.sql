@@ -2,7 +2,7 @@
 with f as (
   select to_regprocedure('public.app_photo_find(text[],date,date,integer)') as fn
 ), history as (
-  select count(*) filter(where name='photo_find_fast') as named, count(*) as n from supabase_migrations.schema_migrations where version='20261208230000'
+  select count(*) filter(where name='photo_find_fast') as named, count(*) as n from supabase_migrations.schema_migrations where version='20261209010000'
 ), col as (
   select count(*) as n from pg_attribute a join pg_attrdef d on d.adrelid=a.attrelid and d.adnum=a.attnum
    where a.attrelid=to_regclass('public.app_photo_words') and a.attname='word_key' and not a.attisdropped

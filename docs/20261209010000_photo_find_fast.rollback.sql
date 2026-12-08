@@ -1,5 +1,5 @@
 begin;
--- 20261208230000_photo_find_fast의 짝 되돌리기. SQL Editor(폰 경로 C) 전용이다.
+-- 20261209010000_photo_find_fast의 짝 되돌리기. SQL Editor(폰 경로 C) 전용이다.
 -- 찾기 함수를 20261130150100 판(원문 그대로)으로 다시 정의하고, 새 색인·생성 칸 word_key와 이번 기록 1행을 지운다.
 -- 찾는 말 줄(낱말·자동/직접·숨김)은 그대로다(word_key는 word에서 계산한 칸이라 지워도 잃는 값이 없다). 화면은 그대로 둬도 된다(같은 서명·같은 결과).
 set local lock_timeout = '5s';
@@ -8,7 +8,7 @@ set local statement_timeout = '120s';
 do $$
 begin
   if (select count(*) from supabase_migrations.schema_migrations
-      where version = '20261208230000' and name = 'photo_find_fast') <> 1 then
+      where version = '20261209010000' and name = 'photo_find_fast') <> 1 then
     raise exception 'PHOTO_FIND_FAST_ROLLBACK_BLOCKED: migration record differs';
   end if;
 end
@@ -86,5 +86,5 @@ drop index public.app_photo_words_key_idx;
 alter table public.app_photo_words drop column word_key;
 
 delete from supabase_migrations.schema_migrations
-  where version = '20261208230000' and name = 'photo_find_fast';
+  where version = '20261209010000' and name = 'photo_find_fast';
 commit;

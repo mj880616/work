@@ -1,5 +1,5 @@
 // Fresh local PostgreSQL only. No Supabase or production credentials. All data synthetic.
-// V91-PS1(이슈 3829번) 사진 찾기 빠르게(20261208230000_photo_find_fast): 찾는 말 표 전체를 읽지 않고 내 작업공간·낱말 앞부분 색인으로만 읽는다.
+// V91-PS1(이슈 3829번) 사진 찾기 빠르게(20261209010000_photo_find_fast): 찾는 말 표 전체를 읽지 않고 내 작업공간·낱말 앞부분 색인으로만 읽는다.
 // 지킬 것: ① 고치기 전 함수는 찾을 때마다 표 전체를 읽는다(seq scan) — 원인 재현. ② 적용 뒤 같은 물음에 같은 답(모양·순서·상한·more 그대로),
 // 묶어 둔 계획(generic plan, 6번째 부르기부터)에서도 표 전체를 읽지 않고 새 색인만 쓴다. ③ 주인 RLS·남의 작업공간·anon·service_role 거절 그대로,
 // word_key는 사람이 넣거나 고칠 수 없고 늘 lower(word). ④ dry-run은 아무것도 안 바꾸고, rollback은 snapshot으로 돌아간다(찾는 말 줄은 그대로).
@@ -16,7 +16,7 @@ import {trackPool,closePool} from './pg-close.mjs';
 import {fixture,OWNER,STRANGER,WS_A,WS_B} from './basket4-fixture.mjs';
 import {prepareMigration,toDryRun} from '../../scripts/ops/db-migration-plan.mjs';
 import {runMigrationPlan} from '../../scripts/ops/db-migration-run.mjs';
-const version='20261208230000',name='photo_find_fast',stem=version+'_'+name;
+const version='20261209010000',name='photo_find_fast',stem=version+'_'+name;
 const read=path=>readFile(new URL('../../'+path,import.meta.url),'utf8');
 const root=new URL('../../',import.meta.url).pathname;
 for(const key of Object.keys(process.env))if(key.startsWith('PG'))delete process.env[key];
