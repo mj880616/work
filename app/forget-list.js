@@ -167,10 +167,8 @@ export function mountForgetList(host, {rt = window.KPTURuntime, win = window, st
     // V89-HM2 FORGET-두묶음(2026-12-08 사용자 결정 시안 C, docs/design/approved/home-forget-two-groups.html): 가족 기능이 켜진 작업공간(서버 판정 hasFamily)에서만
     // 목록을 '업무 n'·'가족 n' 두 묶음(접는 머리 줄)으로 가른다. 묶음 안은 새 것이 위. 가족 기능이 없으면 머리 줄 없이 지금처럼 한 목록. 홈 입구 줄은 합계만(home-asks.js, 그대로).
     if (!fOn) return sorted;
-    // V90-HM5 FORGET-색으로묶기(2026-12-08 사용자 결정 이슈 3776, 시안 docs/design/approved/home-forget-color-groups.html): 머리 줄 글자는 기억할 것 상자 머리와 같은 꼴
-    // '업무 · 잊지 말기 제안 n'·'가족 · 잊지 말기 제안 n'(앞 표시 ■·● 없음). 업무·가족은 바탕색으로 가른다. 위·아래 기억할 것 상자와의 순서·색은 CSS 한 곳(ui-standard.css)이 정한다.
-    const fam = newestFirst(famOut), shown = (kind, label, rowsIn) => ({html: groupHtml({key: kind, kind, label: `${label} · 잊지 말기 제안`, count: rowsIn.length, rows: rowsIn.map(x => x.html), open: !groupShut(kind)})});
-    return sorted.length || fam.length ? [shown('work', '업무', sorted), shown('family', '가족', fam)] : [];
+    const fam = newestFirst(famOut), shown = (kind, label, mark, rowsIn) => ({html: groupHtml({key: kind, kind, label, mark, count: rowsIn.length, rows: rowsIn.map(x => x.html), open: !groupShut(kind)})});
+    return sorted.length || fam.length ? [shown('work', '업무', '■', sorted), shown('family', '가족', '●', fam)] : [];
   }
   // FILES-다시그리기메뉴자리: 메뉴가 열린 채 다시 그려도(재조회·다른 화면 알림) 열린 ⋯ 메뉴는 같은 줄의 새 칸에 붙는다(공용 keepMenus).
   function paint() { return keepMenus([more], {attrs:['data-forget-more']}, paintNow); }

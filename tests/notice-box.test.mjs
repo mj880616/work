@@ -36,7 +36,7 @@ test('같은 부품 하나: 정리함 한 목록의 줄은 notice-box.mjs로 그
   const fl = read('forget-list.js');
   assert.match(fl, /from '\.\/notice-box\.mjs'/); assert.match(fl, /rowHtml\(\{id: `c:/); assert.match(fl, /rowHtml\(\{id: `f:/); assert.match(fl, /rowHtml\(\{id: `u:/);
   assert.doesNotMatch(fl, /<li class=|class="[^"]*nbx-(act|x|head|item)/, 'forget-list.js: 줄·버튼 HTML은 공용 부품만');
-  assert.match(read('basket.js'), /<section class="nbx forget-list" data-nbx-tone="list" data-forget-section[^>]*><ul class="nbx-list"(?: role="list")? data-basket-rows id="basketRows"><\/ul>/); // V90-HM5: 두 묶음이 그려지면 목록(ul)이 내용만 내므로(display:contents) 목록 뜻(role="list")을 분명히 단다
+  assert.match(read('basket.js'), /<section class="nbx forget-list" data-nbx-tone="list" data-forget-section[^>]*><ul class="nbx-list" data-basket-rows id="basketRows"><\/ul>/);
   // QUICK-입력정리(2026-11-28): 홈의 잊지 말기 칩은 입력 막대째 지웠다 — home-summary.js는 숫자만 센다(그리는 것 없음).
   const hs = read('home-summary.js');
   assert.doesNotMatch(hs, /forgetChipHtml|innerHTML|headHtml|markBox|mountAsksBox|<li |class="[^"]*nbx-(act|x|head|item)/);
