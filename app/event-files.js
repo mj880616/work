@@ -171,7 +171,7 @@ export function mountEventFiles(host, {isBusy = () => false, onError = () => {},
   const menu = (f, label) => rowMore(document, {label, items: [
     {text: isEventPhoto(f) ? '크게 보기' : '열기', onClick: e => view(f, e.currentTarget)},
     {text: '내려받기', onClick: () => void downloadFile({name: f.file_name, driveId: f.drive_file_id}, {onError: toast})},
-    {text: '이름 수정', data: {frMenuEdit: '', frTarget: 'event', frId: spec(f).id, frDrive: f.drive_file_id, frName: f.file_name}},
+    {text: '이름 바꾸기', data: {frMenuEdit: '', frTarget: 'event', frId: spec(f).id, frDrive: f.drive_file_id, frName: f.file_name}},
     {text: '빼기', onClick: () => void detach(f)},
     {text: '삭제', danger: true, onClick: e => void remove(f, e.currentTarget)},
   ]});

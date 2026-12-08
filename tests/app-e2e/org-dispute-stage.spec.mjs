@@ -319,9 +319,10 @@ for(const width of [390,412,690,884,900,1280])test(`조직 관리 ⋯ 자리(폰
   const search=page.locator('.mobile-shell-search:visible').first();
   if(await search.count()){const s=await search.boundingBox();expect(s.x+s.width).toBeLessThanOrEqual(m.x+1)}
   // 따로 한 줄이 없다: 목록은 머리 줄 바로 아래(NAV-조직사업합침: 그 사이는 [조직·사업] 큰 탭 줄 하나 — 줄 아래 간격만), 오른쪽 상세 칸은 목록과 같은 높이.
+  // V90-TB1(2026-12-08): [조직·사업] 큰 탭 줄은 하단바 위 가운데로 내려갔다 — 머리 줄 아래 바로 목록(줄 아래 간격만).
   const T=await page.locator('#teamView [data-orgbiz-tabs]').boundingBox();
-  expect(T.y-(L.y+L.height)).toBeLessThanOrEqual(16);
-  expect(list.y-(T.y+T.height)).toBeLessThanOrEqual(16);
+  expect(T.y).toBeGreaterThan(list.y);
+  expect(list.y-(L.y+L.height)).toBeLessThanOrEqual(16);
   if(width>=600){const pane=await page.locator('#wdDetailPane').boundingBox();expect(Math.abs(pane.y-list.y)).toBeLessThanOrEqual(1)}
  }else{
   // 맨 위 줄에는 없고, 탭 줄과 같은 줄 오른쪽 끝. 탭 줄 아래 바로 목록·상세 칸.

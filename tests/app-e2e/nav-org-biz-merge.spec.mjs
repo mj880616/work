@@ -56,11 +56,11 @@ async function openOrgBizMenu(page, width) {
   await page.locator('#mobileMenuTab').click();
   await page.locator(`${SHEET} button[data-view="team"]`).click();
 }
-// 한 손가락 좌우 밀기(손 떼기까지). 줄 밖 빈 곳(탭 줄 아래 여백)에서 시작한다.
+// 한 손가락 좌우 밀기(손 떼기까지). 칸 안 빈 곳(탭 줄 위)에서 시작한다.
 async function swipe(page, panel, dx) {
   await page.evaluate(({ panel, dx }) => {
     const box = document.querySelector(`${panel} [data-orgbiz-tabs]`).getBoundingClientRect();
-    const x = Math.round(innerWidth / 2), y = Math.round(box.bottom + 2), target = document.elementFromPoint(x, y) || document.querySelector(panel);
+    const x = Math.round(innerWidth / 2), y = Math.round(box.top - 24), target = document.querySelector(panel); // V90-TB1: 큰 탭 줄은 아래 가운데 — 줄 위 칸 안 빈 곳에서 시작
     const touch = (cx) => new Touch({ identifier: 7, target, clientX: cx, clientY: y });
     target.dispatchEvent(new TouchEvent('touchstart', { bubbles: true, cancelable: true, touches: [touch(x)], changedTouches: [touch(x)] }));
     target.dispatchEvent(new TouchEvent('touchend', { bubbles: true, cancelable: true, touches: [], changedTouches: [touch(x + dx)] }));

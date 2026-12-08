@@ -49,7 +49,7 @@ test('파일 폰 412: 펼친 폴더 안 파일 ⋯ = 그 줄 바로 옆 작은 �
   await expect(menu(page).locator('.row-menu-info')).toHaveText(/원드라이브 › 가짜 문서함 · \S+ · \d{4}-\d\d-\d\d \d\d:\d\d/);
   await expect(menu(page)).toHaveAttribute('aria-label', '가짜 안내문.pdf 메뉴');
   // S73-121: 상세 창이 없어져 그 창의 [받기]도 메뉴에(공유 창이 없는 브라우저라 [공유]는 없음).
-  await expect(menu(page).locator('button')).toHaveText(['선택', '열기', '받기', '업무 자료로 보내기', '복사', '옮기기', '이름 바꾸기', '경로 복사', '별표', '휴지통']); // S52-43 ③ [경로 복사]
+  await expect(menu(page).locator('button')).toHaveText(['선택', '열기', '내려받기', '업무 자료로 보내기', '복사', '폴더로 옮기기…', '이름 바꾸기', '경로 복사', '별표', '삭제']); // S52-43 ③ [경로 복사]
   await expect(menu(page).locator('button').last()).toHaveClass(/row-menu-last/);
   await expect(menu(page).locator('button .row-menu-ico')).toHaveCount(10);
   await expect(menu(page).locator('[data-row-item="trash"]')).toHaveCSS('color', await page.evaluate(() => { const d = document.createElement('i'); d.style.color = 'var(--kptu-danger)'; document.body.append(d); const c = getComputedStyle(d).color; d.remove(); return c; }));
@@ -81,7 +81,7 @@ test('파일 폰 412: 펼친 폴더 안 파일 ⋯ = 그 줄 바로 옆 작은 �
   // 휴지통: 맨 아래 항목 → 한 번 묻기 → 보냄, 나무 그대로.
   const memo = od.locator('[data-ft-parent="od:OD!1"]').filter({ hasText: '가짜 메모.txt' });
   await memo.locator('[data-fx-tmenu]').click();
-  await menu(page).getByRole('button', { name: '휴지통' }).click();
+  await menu(page).getByRole('button', { name: '삭제', exact: true }).click();
   await expect(ask(page)).toContainText('휴지통으로 보낼까요?');
   await ask(page).getByRole('button', { name: '휴지통으로' }).click();
   await expect.poll(() => edgeCalls(server, 'trash').length).toBe(1);
@@ -95,7 +95,7 @@ test('파일 폰 412: 폴더 줄 ⋯ = 새 폴더·올리기·복사·옮기기�
   await openFiles(page, 412);
   const od = tree(page).locator('[data-fx-box="od"]');
   await od.locator('[data-fx-fold="od:OD!1"] [data-fx-tmenu]').click();
-  await expect(menu(page).locator('button')).toHaveText(['이 폴더로 들어가기', '선택', '새 폴더', '업로드', '업무 자료로 보내기', '복사', '옮기기', '이름 바꾸기', '경로 복사', '위에 고정', '별표', '색', '아래로', '휴지통']); // S52-41 ④: 폴더는 [위에 고정] · S53-8 ②: 폴더째 [자료실로 보내기]
+  await expect(menu(page).locator('button')).toHaveText(['이 폴더로 들어가기', '선택', '새 폴더', '업로드', '업무 자료로 보내기', '복사', '폴더로 옮기기…', '이름 바꾸기', '경로 복사', '위에 고정', '별표', '색…', '아래로', '삭제']); // S52-41 ④: 폴더는 [위에 고정] · S53-8 ②: 폴더째 [자료실로 보내기]
   await expect(menu(page).locator('.row-menu-sep')).toHaveText(['위에 고정']);
   await smallBoxBy(page, od.locator('[data-fx-fold="od:OD!1"]'));
   await page.screenshot({ path: 'test-results/files-tree-row-menu-folder-phone.png' });

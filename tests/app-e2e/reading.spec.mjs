@@ -222,7 +222,7 @@ test('＋(글 추가): 주소 → 넣기 → note-import로 원문을 받아 글
   // 우클릭(PC): 줄의 ⋯ 메뉴가 열린다(공통 context-menu.js).
   await list(page).locator(`.rd-row[data-rd-open="${A}"] .rd-nm`).click({ button: 'right' });
   await expect(page.locator('#rdRowMenu')).toBeVisible();
-  await expect(page.locator('#rdRowMenu button')).toHaveText(['수정', '읽음', '사업에 연결', '폴더로 옮기기', '공유', '삭제']);
+  await expect(page.locator('#rdRowMenu button')).toHaveText(['수정', '읽음', '사업에 연결하기', '폴더로 옮기기', '공유', '삭제']);
 });
 
 test('남의 작업공간 줄: 서버가 거절하면 바꾸지 않고 한 줄 알림(화면이 다른 작업공간 열쇠를 보내지 않음)', async ({ page }) => {
@@ -427,7 +427,7 @@ for (const [label, width] of [['phone-390', 390], ['pc-1280', 1280]]) {
     await expect(detail(page).locator('[data-rd-prose] p')).toHaveCount(3);
     // S70-40b 글 보기 머리: [노트로 만들기]는 머리 ⋯ 메뉴 안(테두리 단추 줄 없음).
     const make = (await headMenu(page)).locator('[data-rd-act="make"]');
-    await expect(make).toHaveText('노트로 만들기');
+    await expect(make).toHaveText('노트로');
     await expect(make).toBeEnabled();
     const before = s.patches.length;
     s.noteDelay = 800;
@@ -455,7 +455,7 @@ for (const [label, width] of [['phone-390', 390], ['pc-1280', 1280]]) {
     expect(s.calls.some(c => c.method === 'DELETE')).toBe(false);
     await expect(detail(page).locator('a.rd-src')).toHaveAttribute('href', 'https://example.com/a');
     const after = (await headMenu(page)).locator('[data-rd-act="make"]');
-    await expect(after).toHaveText('노트로 만들기');
+    await expect(after).toHaveText('노트로');
     await page.keyboard.press('Escape');
     const over = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
     expect(over).toBeLessThanOrEqual(1);

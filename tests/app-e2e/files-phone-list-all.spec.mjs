@@ -133,7 +133,7 @@ test.describe('폰 412 · 0.5.34 앱 폴더째 삭제', () => {
     await tree(page).locator('[data-fx-tog="ph:DCIM/Camera"]').click();
     await expect(tree(page).locator('[data-fx-photos="ph:DCIM/Camera"]')).toHaveText(/사진 3500/);
     await tree(page).locator('[data-fx-fold="ph:DCIM/Camera"] [data-fx-tmenu]').first().click();
-    await page.locator('#rowMenu').getByRole('button', { name: '휴지통', exact: true }).click();
+    await page.locator('#rowMenu').getByRole('button', { name: '삭제', exact: true }).click();
     const ask = page.locator('.kptu-ask');
     await expect(ask).toContainText('안 파일 3500개');
     await ask.getByRole('button', { name: '삭제' }).click();
