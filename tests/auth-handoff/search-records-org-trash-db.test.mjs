@@ -1,5 +1,5 @@
 // Fresh local PostgreSQL only. No Supabase or production credentials. All data synthetic (no real organization or record text).
-// TRASH-조직기록 ③(20261208210000_search_records_org_trash, 이슈 3636번 — #3753 범위 밖 발견):
+// TRASH-조직기록 ③(20261208220000_search_records_org_trash, 이슈 3636번 — #3753 범위 밖 발견):
 // - 전체 검색 app_search_records가 휴지통에 든 담당조직의 조직 기록·타임라인을 찾지 않는다(전에는 left join이라 조직 이름 없이 나왔다 — 적용 전 시험이 그 버그를 보인다).
 // - 휴지통에 든 기록·타임라인 항목도 찾지 않는다(숨김 정책 + 함수 안 조건). 살아 있는 조직의 살아 있는 기록은 그대로 찾는다.
 // - 남의 작업공간 기록은 안 나오고 anon·service_role은 부를 수 없다(권한 모양 그대로). 같은 서명 하나, SECURITY INVOKER.
@@ -18,7 +18,7 @@ import {fixture,OWNER,STRANGER,WS_A,WS_B,ORG_A,ORG_B} from './basket4-fixture.mj
 import {askSchema,askChain} from './ask-web2-fixture.mjs';
 import {prepareMigration} from '../../scripts/ops/db-migration-plan.mjs';
 import {runMigrationPlan} from '../../scripts/ops/db-migration-run.mjs';
-const FN='20261208210000',FN_NAME='search_records_org_trash',stem=FN+'_'+FN_NAME;
+const FN='20261208220000',FN_NAME='search_records_org_trash',stem=FN+'_'+FN_NAME;
 const BEFORE=['20261029061500_ask_web2.sql','20261108070000_news_highlights.sql','20261115194000_news_highlights_note.sql','20261122100000_reading_items.sql','20261126180000_search_space_insensitive.sql'];
 const read=path=>readFile(new URL('../../'+path,import.meta.url),'utf8');
 const root=new URL('../../',import.meta.url).pathname;

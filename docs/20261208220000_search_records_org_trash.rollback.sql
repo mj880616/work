@@ -1,30 +1,17 @@
 begin;
--- TRASH-조직기록 ③(이슈 3636번, #3753 범위 밖 발견): 전체 검색 public.app_search_records가 휴지통에 든 담당조직(app_suborganizations.deleted_at)의
--- 조직 기록·조직 타임라인을 거르지 않았다 — 조직 줄은 숨김 정책으로 숨지만 기록 쪽은 left join(타임라인은 조인 없음)이라 조직 이름 없이 찾기 결과에 나왔다.
--- 같은 서명·같은 권한 모양(SECURITY INVOKER·stable·search_path 빈칸·authenticated만)으로 함수 정의만 다시 만들어 세 곳에 휴지통 거르기를 둔다:
---  · 조직 기록(org_updates)·조직 타임라인(org_timeline): 살아 있는 담당조직에 달린 것만(join … o.deleted_at is null) + 기록 자체도 휴지통이 아닌 것만(deleted_at is null).
---    기록 자체의 휴지통 행은 ①(20261208100000)의 숨김 정책이 이미 거르지만(INVOKER), 함수 안에서도 같은 조건을 적어 정책이 바뀌어도 새지 않게 한다.
---  · 담당조직(orgs): o.deleted_at is null(숨김 정책과 같은 조건을 함수 안에도).
---  · 그 밖의 종류·낱말 맞추기·순서·건수·돌려주는 모양은 20261126180000 판 그대로. 표·칸·정책·권한·트리거 변경, 새 함수 없음.
--- 적용은 커맨드센터가 docs/ops-db-workflow.md "승인 한 번 흐름"으로만 한다(① 적용 뒤 — deleted_at 칸이 있어야 한다).
--- 되돌리기: docs/20261208210000_search_records_org_trash.rollback.sql(SQL Editor 전용: 함수를 20261126180000 판으로 다시 정의하고 기록 1행을 지운다).
--- 짝: docs/20261208210000_search_records_org_trash.{precheck,snapshot,postcheck,rollback}.sql, .summary.md
+-- 20261208220000_search_records_org_trash의 짝 되돌리기(SQL Editor 전용: 함수를 이전 판으로 다시 정의하므로 승인형 workflow rollback 모드 대상 아님).
+-- 검색 함수를 20261126180000_search_space_insensitive 원문 판으로 되돌리고 이번 기록 1행을 지운다. 표·자료는 바뀌지 않는다.
+-- 되돌린 뒤에는 휴지통에 든 담당조직의 기록·타임라인이 다시 찾기 결과에 (조직 이름 없이) 나온다. 기록 자체의 휴지통 행은 ①의 숨김 정책이 계속 거른다.
 set local lock_timeout = '5s';
 set local statement_timeout = '60s';
 
--- 사전 조건이 다르면 아무것도 바꾸지 않고 멈춘다. 검색 함수는 20261126180000 원문 판(길이·해시 같음), ①의 칸이 세 표·담당조직 표에 있어야 한다.
 do $$
 begin
-  if exists (select 1 from supabase_migrations.schema_migrations where version = '20261208210000')
-     or (select count(*) from supabase_migrations.schema_migrations where version = '20261126180000' and name = 'search_space_insensitive') <> 1
-     or (select count(*) from supabase_migrations.schema_migrations where version = '20261208100000' and name = 'org_record_trash_cols') <> 1
+  if (select count(*) from supabase_migrations.schema_migrations where version = '20261208220000' and name = 'search_records_org_trash') <> 1
      or (select count(*) from pg_proc where proname = 'app_search_records' and pronamespace = 'public'::regnamespace) <> 1
      or not exists (select 1 from pg_proc where oid = to_regprocedure('public.app_search_records(text,text[],integer,integer,text)')
-         and not prosecdef and provolatile = 's' and proconfig = array['search_path=""']
-         and length(prosrc) = 16215 and md5(prosrc) = 'b71987c1b2865f47de66c1f1bc3645ec')
-     or (select count(*) from pg_attribute where attrelid in (to_regclass('public.app_suborganizations'), to_regclass('public.app_suborganization_updates'),
-         to_regclass('public.app_suborganization_timeline')) and attname = 'deleted_at' and atttypid = 'timestamptz'::regtype and not attisdropped) <> 3 then
-    raise exception 'SEARCH_ORG_TRASH_PREREQUISITE_CHANGED; stop';
+         and length(prosrc) = 16541 and md5(prosrc) = 'dcc9239d609c601903969f3b06b8b301') then
+    raise exception 'SEARCH_ORG_TRASH_ROLLBACK_BLOCKED: migration record or function differs';
   end if;
 end
 $$;
@@ -157,16 +144,15 @@ begin
     select 'organization'::text, 'organization'::text, o.id, o.name, pg_catalog.concat_ws(' ', o.aliases::text, o.description), null::jsonb,
       o.updated_at::timestamptz, null::date, null::text, null::uuid, o.id, null::uuid, null::text
     from public.app_suborganizations o
-    where 'organization' = any (v_kinds) and o.deleted_at is null
+    where 'organization' = any (v_kinds)
       and pg_catalog.concat_ws(' ', o.name, o.aliases::text, o.description) ~* all (v_rx)
   ),
   org_updates as (
     select 'organization'::text, 'org_update'::text, u.id, o.name, pg_catalog.concat_ws(' ', u.raw_text, u.detail_text), null::jsonb,
       u.occurred_at::timestamptz, null::date, null::text, null::uuid, u.organization_id, null::uuid, null::text
     from public.app_suborganization_updates u
-    -- TRASH-조직기록 ③: 휴지통에 든 담당조직의 기록·휴지통에 든 기록은 찾지 않는다(전에는 left join이라 조직 이름 없이 나왔다).
-    join public.app_suborganizations o on o.id = u.organization_id and o.deleted_at is null
-    where 'organization' = any (v_kinds) and u.deleted_at is null
+    left join public.app_suborganizations o on o.id = u.organization_id
+    where 'organization' = any (v_kinds)
       and pg_catalog.concat_ws(' ', u.raw_text, u.detail_text) ~* all (v_rx)
   ),
   org_timeline as (
@@ -176,9 +162,7 @@ begin
       null::date, null::text,
       null::uuid, t.organization_id, null::uuid, null::text
     from public.app_suborganization_timeline t
-    -- TRASH-조직기록 ③: 위와 같다(휴지통 담당조직·휴지통 타임라인 항목 제외).
-    join public.app_suborganizations o on o.id = t.organization_id and o.deleted_at is null
-    where 'organization' = any (v_kinds) and t.deleted_at is null
+    where 'organization' = any (v_kinds)
       and pg_catalog.concat_ws(' ', t.title, t.summary) ~* all (v_rx)
   ),
   -- 업무 통화(app_feed_items source call)만. 개인 통화함 표는 읽지 않는다. 지운 통화 제외.
@@ -304,23 +288,5 @@ $$;
 revoke all on function public.app_search_records(text, text[], integer, integer, text) from public, anon, service_role;
 grant execute on function public.app_search_records(text, text[], integer, integer, text) to authenticated;
 
--- 사후 확인: 검색 함수 하나(INVOKER·stable·search_path 빈칸·authenticated만, anon·service_role·PUBLIC 실행 없음), 새 판(휴지통 거르기). 다르면 전체 취소.
-do $$
-declare f regprocedure := to_regprocedure('public.app_search_records(text,text[],integer,integer,text)');
-begin
-  if f is null
-     or (select count(*) from pg_proc where proname = 'app_search_records' and pronamespace = 'public'::regnamespace) <> 1
-     or exists (select 1 from pg_proc where oid = f and (prosecdef or provolatile <> 's' or proconfig is distinct from array['search_path=""']))
-     or not exists (select 1 from pg_proc where oid = f and prosrc like '%o.id = u.organization_id and o.deleted_at is null%'
-         and prosrc like '%o.id = t.organization_id and o.deleted_at is null%' and prosrc not like '%left join public.app_suborganizations o on o.id = u.organization_id%')
-     or exists (select 1 from pg_proc where oid = f and (proacl is null or proacl::text ~ '(^|[{,])='))
-     or has_function_privilege('anon', f, 'execute') or has_function_privilege('service_role', f, 'execute')
-     or not has_function_privilege('authenticated', f, 'execute') then
-    raise exception 'SEARCH_ORG_TRASH_POSTCHECK_FAILED; stop';
-  end if;
-end
-$$;
-
-insert into supabase_migrations.schema_migrations (version, name, statements)
-values ('20261208210000', 'search_records_org_trash', array['TRASH-조직기록 ③: app_search_records skips organization records and timeline of trashed organizations and trashed records (deleted_at is null), and trashed organizations (same signature, SECURITY INVOKER, authenticated only, no table/policy/grant change)']);
+delete from supabase_migrations.schema_migrations where version = '20261208220000' and name = 'search_records_org_trash';
 commit;

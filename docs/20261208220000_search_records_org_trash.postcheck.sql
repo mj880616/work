@@ -2,7 +2,7 @@
 with f as (
   select to_regprocedure('public.app_search_records(text,text[],integer,integer,text)') as fn
 ), history as (
-  select count(*) filter(where name='search_records_org_trash') as named, count(*) as n from supabase_migrations.schema_migrations where version='20261208210000'
+  select count(*) filter(where name='search_records_org_trash') as named, count(*) as n from supabase_migrations.schema_migrations where version='20261208220000'
 )
 select 'function and history agree' as item,case when f.fn is not null and (
   (history.n=0 and exists(select 1 from pg_proc where oid=f.fn and length(prosrc)=16215 and md5(prosrc)='b71987c1b2865f47de66c1f1bc3645ec'))
