@@ -143,3 +143,42 @@ test('하루 개수와 저장 모양',()=>{
   assert.deepEqual(items.map(i=>i.id),[id(1),id(4)]);assert.equal([...items[1].why].length,rr.REC_WHY_CHARS);
   assert.deepEqual([...rr.recSeenIds([{recs:[{type:'news',id:id(5),score:1,why:''}]},{recs:'bad'}])],[id(5)]);
 });
+
+// 분류별 최소 자리(2026-12-08 사용자 결정, 설계 4-1): 사설·칼럼 3 · 외국 2~3 · 단체 글 2~3, 나머지는 점수 순.
+const mix=(opN,orgN)=>[
+  ...Array.from({length:30},(_,i)=>row(100+i,`가상 국내 글 ${i}`,{sourceKey:`n${i}-x`,summary:'가'.repeat(130)})),
+  ...Array.from({length:opN},(_,i)=>row(200+i,`가상 사설 ${i}`,{sourceKey:`op${i}-x`,group:'opinion'})),
+  ...Array.from({length:6},(_,i)=>row(300+i,`가상 해외 ${i}`,{sourceKey:`fo${i}-x`,group:'foreign'})),
+  ...Array.from({length:orgN},(_,i)=>row(400+i,`가상 단체 글 ${i}`,{sourceKey:`og${i}-x`,group:'reads',type:'outside'})),
+];
+const cnt=(got,cat)=>got.filter(r=>rr.recCategoryOf(r)===cat).length;
+test('분류별 최소 자리: 점수가 낮아도 사설 3·외국 2~3·단체 글 2~3이 들어간다',()=>{
+  const pool=rr.scoreRecs(mix(8,8),{});
+  const got=rr.pickRecs(pool,10);
+  assert.equal(got.length,10);
+  assert.ok(cnt(got,'opinion')>=3,'사설 '+cnt(got,'opinion'));
+  const f=cnt(got,'foreign'),o=cnt(got,'org');
+  assert.ok(f>=2&&f<=3,'외국 '+f);
+  assert.ok(o>=2&&o<=3,'단체 '+o);
+  assert.equal(new Set(got.map(r=>r.id)).size,10);
+});
+test('분류 후보가 모자라면 있는 만큼, 나머지는 점수 순으로 하루 개수를 채운다',()=>{
+  const got=rr.pickRecs(rr.scoreRecs(mix(1,0),{}),12);
+  assert.equal(got.length,12);
+  assert.equal(cnt(got,'opinion'),1,'있는 만큼');
+  assert.equal(cnt(got,'org'),0);
+  assert.ok(cnt(got,'foreign')>=2);
+  assert.equal(got.length,12,'rec_size 그대로');
+});
+test('하루 개수가 작아도 개수를 넘지 않는다(최소 자리 합 7 > size 5)',()=>{
+  const pool=rr.scoreRecs(mix(8,8),{});
+  const got=rr.pickRecs(pool,5);
+  assert.equal(got.length,5);
+  assert.equal(cnt(got,'opinion'),3,'앞 분류부터 채운다');
+  assert.equal(cnt(got,'foreign'),2);
+  for(const n of [10,12,15,20])assert.equal(rr.pickRecs(pool,n).length,n);
+});
+test('단체 글은 3개까지(점수가 높아도 다른 글이 있으면)',()=>{
+  const rows=[...Array.from({length:10},(_,i)=>row(500+i,`가상 단체 ${i}`,{sourceKey:`og${i}-x`,group:'reads',type:'outside',summary:'가'.repeat(130)})),...Array.from({length:12},(_,i)=>row(600+i,`가상 국내 ${i}`,{sourceKey:`dn${i}-x`}))];
+  assert.equal(cnt(rr.pickRecs(rr.scoreRecs(rows,{}),10),'org'),3);
+});
