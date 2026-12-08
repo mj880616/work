@@ -56,8 +56,6 @@ const routeStyles={
   lock:['./lock.css','./ui-standard.css'],
   // S68-09 READ-읽을거리함: 읽을 거리 목록·글 보기(줄 메뉴는 feed.css 공용 작은 메뉴).
   reading:['./feed.css','./choice-sheet.css','./area-org-picker.css','./filter-chips.css','./news-mark-rows.css','./folder-look.css','./folder-tree.css','./row-swipe.css','./reading.css','./memo-thread.css','./od-link.css','./ui-standard.css'],
-  // HELP-메뉴안쓰는법: 쓰는 법 화면. 앱 내려받기 탭·단계는 빈 화면 안내와 같은 모양(first-use.css).
-  help:['./help.css','./first-use.css','./ui-standard.css']
 };
 // PERF-첫로딩 P4: 화면 프로그램을 처음 부를 때(첫 화면은 이 도구가 실행되는 즉시 — loader-v2.js) 그 화면 첫 프로그램의 정적 사슬 전체를
 // 받기만 먼저 걸어 둔다(실행 순서는 아래 loaders 그대로). 사슬은 Pages 빌드가 채운다(/*static-chain*/, scripts/build-pages.mjs).
@@ -229,15 +227,13 @@ async function blog(){ await module('./blog-view.js'); return {ok:true} }
 // SUMMARY-자료요약노트 ③: 옛 [브리핑 룸] 화면(?view=brief)은 없앴다 — 노트의 '자료 요약' 폴더를 연다(라우터 ALIAS, 이 파일 VIEW_ALIAS와 같은 값).
 // S68-09 READ-읽을거리함: [읽을 거리](?view=reading, 위 메뉴 잊지 말기 다음). 열 때만 불러온다(모듈이 #readingView를 만든다).
 async function reading(){ await screen('./reading.js','__KPTU_READING_READY__'); return {ok:true} }
-// HELP-메뉴안쓰는법: [쓰는 법](?view=help, 계정 › 쓰는 법·각 화면 ⋯ 맨 아래). loadAll에 넣지 않고 열 때만 불러온다(모듈이 #helpView를 만든다).
 // SEC-기능PIN잠금 ②: [잠금](?view=lock, 계정 메뉴) — 잠긴 기능을 열 때도 문지기(feature-lock.js)가 이 화면으로 보낸다. 열 때만 불러온다(모듈이 #lockView를 만든다).
 async function lock(){ await module('./lock-ui.js'); return {ok:true} }
-async function help(){ await module('./help.js'); return {ok:true} }
-const loaders={home,weekly,basket,calendar,tasks,diary,projects,library,meetings,team:organizations,hwp:hwpLab,profile,search,photos,calls,telegram,arsenal,recs,outside,files,updates,whatsnew,feedback,signups,blog,reading,help,lock};
+const loaders={home,weekly,basket,calendar,tasks,diary,projects,library,meetings,team:organizations,hwp:hwpLab,profile,search,photos,calls,telegram,arsenal,recs,outside,files,updates,whatsnew,feedback,signups,blog,reading,lock};
 // Retired addresses that open another view (옛 시험판 ?view=hwp-lab → hwp, 새 주소 ?view=reports → meetings 화면, 옛 ?view=media(성명·보도자료) → 자료실). The router uses the same map.
 // NOTE-게시 ③: 옛 [공유 페이지] 화면(?view=pages)은 없앴다 — 노트(정리함 노트 쪽, 라우터 ALIAS_SUB)를 연다.
 // UPDATE-기록숨김(2026-11-28 사용자 결정): 업데이트 기록 화면은 입구를 뺐다 — ?view=updates는 홈(라우터 VIEW_ALIAS와 같은 값, 처음 여는 주소도 화면 모듈을 받지 않음).
-const VIEW_ALIAS={updates:'home','hwp-lab':'hwp',reports:'meetings',media:'library',news:'outside',now:'outside',journal:'home',pages:'basket',brief:'basket'};
+const VIEW_ALIAS={updates:'home',help:'home','hwp-lab':'hwp',reports:'meetings',media:'library',news:'outside',now:'outside',journal:'home',pages:'basket',brief:'basket'};
 function normalize(view){
   view=VIEW_ALIAS[view]||view;
   return loaders[view]?view:'home'
@@ -287,8 +283,7 @@ const warmModules={
   photos:/*static-chain*/['./photos.js'],
   outside:/*static-chain*/['./outside-statements.js','./news-clipping.js'],
   files:/*static-chain*/['./files.js'],
-  reading:/*static-chain*/['./reading.js'],
-  help:/*static-chain*/['./help.js']
+  reading:/*static-chain*/['./reading.js']
 };
 const warmed=new Set();
 function hint(rel,path,as){

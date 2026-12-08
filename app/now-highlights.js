@@ -1,9 +1,9 @@
 import {waitHtml, failHtml, emptyHtml} from './wait-state.js';
-import {loadHighlights, highlightsNow, onHighlights, openMarkMenu, noteWithNotice} from './text-highlights.js';
-import {hlHit, shortDay} from './text-highlights-model.mjs';
+import {loadHighlights, highlightsNow, onHighlightRows, openMarkMenu, noteWithNotice, rowMemoText} from './text-highlights.js';
+import {hlHit, shortDay, rowColorClass} from './text-highlights-model.mjs';
 import {lockedLineHtml} from './locked-line.mjs';
 // S53-5 NEWS-밑줄모으기 ③(시안 docs/design/mockups/news-highlights.html ③): News [밑줄] 탭. 이 칸(box)의 유일한 그리기 주인.
-// - 새 것이 위. 줄 = 고른 글(노란 띠) · 메모 · 매체 · 날짜 · 제목. 줄을 누르면 그 글의 그 자리로(onOpen), ⋯ = 메모·노트로·복사·지우기(밑줄 메뉴와 같은 부품).
+// - 새 것이 위. 줄 = 고른 글(옛 밑줄은 갈색 띠, 형광 줄은 그 형광 색 띠 — V91-HL4) · 메모 · 매체 · 날짜 · 제목. 줄을 누르면 그 글의 그 자리로(onOpen), ⋯ = 메모·노트로·복사·지우기(밑줄 메뉴와 같은 부품).
 // - [여러 개 고르기] → 줄마다 고르기 칸 + 위쪽 고르기 줄 'n개 고름 [노트로] [모두 고르기] ✕'(공용 고르기 줄 .kptu-actbar-text) → 고른 밑줄을 노트 하나로.
 // - 위 찾기 칸 글자로 밑줄 글·메모·제목·매체를 거른다(query).
 // 읽기는 서버(app_news_highlights, 작업공간 소유자 RLS). 기기 저장 없음. 바깥 글자는 모두 esc로 그린다.
@@ -19,7 +19,9 @@ export function highlightRowHtml(h, {picking = false, picked = false, tag = '', 
   const media = h.source_media || TYPE_LABEL[h.source_type] || '';
   const meta = [src ? `<b class="nh-src">${esc(src)}</b>` : '', ...[media === src ? '' : media, shortDay(h.source_date || h.created_at), h.source_title || ''].filter(Boolean).map(esc)].filter(Boolean);
   const pick = picking ? `<input type="checkbox" class="nh-pick" data-nh-pick="${esc(h.id)}" aria-label="이 밑줄 선택"${picked ? ' checked' : ''}>` : '';
-  return `<div class="nh-row" data-nh-row="${esc(h.id)}">${pick}<button type="button" class="ghost nh-open" data-nh-open="${esc(h.id)}">${tag ? `<span class="nnm-tag">${esc(tag)}</span>` : ''}<span class="nh-q">${esc(h.quote)}</span>${h.memo ? `<span class="nh-memo"><span class="nh-k">메모</span>${esc(h.memo)}</span>` : ''}<span class="nh-meta">${meta.map(m => `<span>${m}</span>`).join('')}${gone ? '<span class="nh-gone" data-nh-gone>원문이 바뀌었어요</span>' : ''}</span></button><button type="button" class="icon-btn basket-row-more nh-more" data-nh-more data-hl-id="${esc(h.id)}" aria-haspopup="true" aria-expanded="false" aria-label="밑줄 메뉴">${MORE}</button></div>`;
+  // V91-HL4: 형광 줄은 줄 앞 띠 = 그 형광 색(hl-c-<색>, 옛 밑줄은 갈색 띠 그대로), 메모 = 그 자리에 단 메모(rowMemoText).
+  const color = rowColorClass(h), memo = rowMemoText(h);
+  return `<div class="nh-row${color ? ` nh-pen ${color}` : ''}" data-nh-row="${esc(h.id)}"${color ? ' data-nh-pen' : ''}>${pick}<button type="button" class="ghost nh-open" data-nh-open="${esc(h.id)}">${tag ? `<span class="nnm-tag">${esc(tag)}</span>` : ''}<span class="nh-q">${esc(h.quote)}</span>${memo ? `<span class="nh-memo"><span class="nh-k">메모</span>${esc(memo)}</span>` : ''}<span class="nh-meta">${meta.map(m => `<span>${m}</span>`).join('')}${gone ? '<span class="nh-gone" data-nh-gone>원문이 바뀌었어요</span>' : ''}</span></button><button type="button" class="icon-btn basket-row-more nh-more" data-nh-more data-hl-id="${esc(h.id)}" aria-haspopup="true" aria-expanded="false" aria-label="밑줄 메뉴">${MORE}</button></div>`;
 }
 
 // News [밑줄] 탭은 News·텔레그램 원문 밑줄만(노트에서 저장한 밑줄은 노트 › 밑줄에서 보고 연다 — 여기서 누르면 News 상세로 가므로, S62-17).
@@ -52,7 +54,7 @@ export function createNowHighlights({box, query = () => '', onOpen} = {}) {
     if (!list.length) { box.innerHTML = head + (hidden && !query() ? '' : emptyHtml(query() ? '찾은 밑줄 없음' : '저장한 밑줄 없음', {attrs: 'data-nh-empty'})) + lockedLine; return; }
     box.innerHTML = head + `<div class="nh-list nw-card">${list.map(rowHtml).join('')}</div>` + lockedLine;
   }
-  onHighlights(() => paint());
+  onHighlightRows(() => paint()); // V91-HL4: 형광 줄 메모가 줄에 보이므로 메모가 바뀌어도
   window.addEventListener('kptu:feature-lock-changed', () => paint());
   box?.addEventListener('change', e => {
     const c = e.target.closest?.('[data-nh-pick]');

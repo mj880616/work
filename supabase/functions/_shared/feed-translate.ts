@@ -3,7 +3,7 @@
 //   없거나 Google이 실패하면 부르는 쪽 AI(askAi 콜백 — 각 함수의 한 곳 callOpenAi). AI는 월 한도(monthCapped) 안에서만.
 // - 로그인·owner 확인·하루 한도(translate_n)·저장은 부르는 쪽이 한다. 여기는 글자만 받고 글자만 돌려준다(DB·주소 없음).
 // - body는 글자 블록(p·h·quote)을 한 줄씩 이은 것이어야 한다(화면 app/now-model.mjs translatedBlocks가 같은 순서로 블록에 넣는다).
-import { googleKeyFrom, googleTranslateItem, TRANSLATE_REST_MARK } from "./google-translate.ts";
+import { googleKeyFrom, googleTranslateItem, googleTranslateLines, TRANSLATE_REST_MARK } from "./google-translate.ts";
 import { cut, oneLine } from "../outside-feed/parse.ts";
 
 export { googleKeyFrom, TRANSLATE_REST_MARK };
@@ -51,6 +51,18 @@ export async function translateText(o: {
   if (!got) return { ok: false, code: "AI_UNAVAILABLE" };
   const body_ko = got.body_ko && chars(o.text) > TRANSLATE_MAX_CHARS ? `${got.body_ko}\n\n${TRANSLATE_REST_MARK}` : got.body_ko;
   return { ok: true, tr: { title_ko: got.title_ko, body_ko }, engine: "ai" };
+}
+
+// V91-TT1(사용자 12/08 "제목부터 한국어로"): 수집할 때 외국어 글 제목 여러 개를 Google 번역 한 요청으로(묶음은 google-translate.ts batches —
+// 보통 한 번, 줄 수·글자 수 상한을 넘을 때만 나뉨). 원문 언어는 Google이 알아서 판단(글마다 언어가 다를 수 있음).
+// 돌려줌: 같은 순서의 한국어 제목(한 줄·500자 안쪽, 비면 null). 열쇠가 없거나 Google이 실패하면 null(부르는 쪽은 비워 두고 다음 수집 때 다시).
+// 하루 [번역] 한도(사람이 누른 것)와 따로 — 수집 비용이다(사용자 11/24 결정).
+export const TITLE_SEGMENT_MAX = 300;
+export async function googleTitles(doFetch: typeof fetch, key: string | null, titles: string[], log: Log): Promise<(string | null)[] | null> {
+  if (!key || !titles.length) return null;
+  const lines = await googleTranslateLines(doFetch, key, titles.map((t) => cut(oneLine(t), TITLE_SEGMENT_MAX) || "-"), null, log);
+  if (!lines || lines.length !== titles.length) return null;
+  return lines.map((t) => cut(oneLine(t), 500) || null);
 }
 
 // 저장 본문 블록(app_feed_bodies.blocks) → 번역할 글(글자 블록 p·h·quote를 한 줄씩). 화면 translatedBlocks와 같은 순서·같은 줄 나누기.

@@ -78,20 +78,36 @@ export const setTitle = (id, title, site) => patchItem(id, {title: ownTitle(titl
 
 // ---- 제목 주인 하나(S69 READ-제목하나) ----
 // News에서 온 줄 중 손으로 넣은 기사(manual_at)의 제목이 사본과 다르면 사본을 그 제목으로(reading-model titleFixes). 내 로그인으로 읽고(공용 기사 읽기 권한 그대로),
-// 내 줄만 고친다(owner RLS). 고친 줄 [{id,title,row}]를 돌려준다. 못 읽으면 [](다음에 열 때 다시).
-export async function fixLinkedTitles(rows) {
-  const ids = [...new Set((Array.isArray(rows) ? rows : []).map(r => r?.news_article_id).filter(isId).map(v => v.toLowerCase()))];
-  if (!ids.length || !ws()) return [];
-  const arts = [];
-  for (let i = 0; i < ids.length; i += 80) {
-    const got = await api(`/rest/v1/app_news_articles?id=in.(${ids.slice(i, i + 80).join(',')})&manual_at=not.is.null&select=id,title,manual_at`);
-    if (Array.isArray(got)) arts.push(...got);
-  }
+// 내 줄만 고친다(owner RLS).
+// V91-TT1: 외국어 기사(뉴스·사회운동)에 한국어 제목이 생겼고 사본이 원래 외국어 제목 그대로면 한국어 제목으로(같은 titleFixes).
+const linkedIds = (rows, col) => [...new Set((Array.isArray(rows) ? rows : []).map(r => r?.[col]).filter(isId).map(v => v.toLowerCase()))];
+async function readLinked(table, ids, filter, cols) {
   const out = [];
-  for (const f of titleFixes(rows, arts)) {
-    try { out.push({...f, row: await patchItem(f.id, {title: f.title})}); } catch { /* 다음에 열 때 다시 */ }
+  for (let i = 0; i < ids.length; i += 80) {
+    const got = await api(`/rest/v1/${table}?id=in.(${ids.slice(i, i + 80).join(',')})&${filter}&select=${cols}`);
+    if (Array.isArray(got)) out.push(...got);
   }
   return out;
+}
+// V91-TT2(저장한 글 첫 열기 깜박임): 맞춤 값은 목록을 그리기 *전에* 받는다 — 읽기(linkedTitleFixes)와 서버 저장(saveLinkedTitles)을 나눠,
+// 화면은 읽은 값을 메모리 줄에 먼저 적용한 뒤 한 번에 그리고, 저장은 그리기와 무관하게 뒤에서 한다(저장이 실패해도 다음에 열 때 같은 맞춤이 그리기 전에 다시 적용된다).
+// linkedTitleFixes: 못 읽으면 throw(화면이 원래 제목 그대로 그리고 다음에 열 때 다시). 고칠 줄 [{id,title}].
+export async function linkedTitleFixes(rows) {
+  const ids = linkedIds(rows, 'news_article_id'), outIds = linkedIds(rows, 'outside_article_id');
+  if ((!ids.length && !outIds.length) || !ws()) return [];
+  const [arts, outs] = await Promise.all([
+    ids.length ? readLinked('app_news_articles', ids, 'or=(manual_at.not.is.null,title_ko.not.is.null)', 'id,title,title_ko,lang,manual_at') : [],
+    outIds.length ? readLinked('app_outside_articles', outIds, 'title_ko=not.is.null', 'id,title,title_ko,lang') : [],
+  ]);
+  return titleFixes(rows, arts, outs);
+}
+// 내 줄만 고친다(owner RLS). 못 고친 줄은 다음에 열 때 다시. 고친 줄 수를 돌려준다.
+export async function saveLinkedTitles(fixes) {
+  let n = 0;
+  for (const f of Array.isArray(fixes) ? fixes : []) {
+    try { await patchItem(f.id, {title: f.title}); n += 1; } catch { /* 다음에 열 때 다시 */ }
+  }
+  return n;
 }
 // 글 보기 [직접 넣기]·⋯ [수정]으로 기사 제목을 저장한 직후(now-detail.js): 그 기사에 이어진 내 줄의 제목 사본을 같은 제목으로. 줄이 없으면 아무것도 안 함.
 export async function syncNewsTitle(articleId, title) {
@@ -101,7 +117,7 @@ export async function syncNewsTitle(articleId, title) {
   let n = 0;
   for (const r of Array.isArray(rows) ? rows : []) {
     if (r?.title === t) continue;
-    try { await patchItem(r.id, {title: t}); n += 1; } catch { /* 목록을 열 때 fixLinkedTitles가 다시 맞춘다 */ }
+    try { await patchItem(r.id, {title: t}); n += 1; } catch { /* 목록을 열 때 linkedTitleFixes가 다시 맞춘다 */ }
   }
   return n;
 }
