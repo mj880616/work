@@ -10,6 +10,7 @@ import {reportFilterKeys,reportFilterLabels,pickReportKind,pickedReportKind} fro
 import {addReport} from './helpers/report-add.mjs';
 import {openReportBoxes,closeReportBoxes} from './helpers/report-boxes.mjs';
 
+import {fillRecordText} from './helpers/record-doc.mjs';
 test.use({timezoneId:'Asia/Seoul'});
 const CHIPS=['전체','회의','정책','교섭','언론','국회','투쟁','교육','기타'];
 
@@ -105,7 +106,7 @@ for(const width of [390,1280])test(`${width}: [전체]에서 [+] → 칸 선택 
   await expect(page.locator('#meetingTitleLabel')).toHaveText('제목');await expect(page.locator('[data-rw="meetingResultLegend"]')).toHaveText('내용');
   await expect(page.locator('#meetingMaterialsHead')).toHaveText('자료');await expect(page.locator('.meeting-create-modes')).toBeHidden();
   await page.locator('#meetingTitle').fill('합성 의원실 면담');await fillDateTime(page,'#meetingAt','2026-10-22T10:00');
-  await page.locator('#meetingTranscript').fill('합성 면담 결과');await page.locator('#saveMeetingBtn').click();
+  await fillRecordText(page.locator('#meetingTranscript'),'합성 면담 결과');await page.locator('#saveMeetingBtn').click();
   await expect.poll(()=>s.meetingWrites.at(-1)?.activity_kind).toBe('assembly');
   expect(s.meetingWrites.at(-1)).toMatchObject({series_name:'합성 의원실 면담',transcript_text:'합성 면담 결과'});
   await expect(page.locator('#meetingModal')).toBeHidden();
@@ -239,7 +240,7 @@ for(const width of [390,1280])test(`${width}: 상세 창 - 정리함 담기·안
   // [수정]: 차수 줄은 회의 칸이라 있고, 원문이 비어도 저장된다.
   await mrdMenu(page,'edit');
   await expect(modal.locator('#mrdEditRound')).toHaveValue('3');await expect(modal.locator('#mrdEditTranscript')).toHaveValue('');
-  await modal.locator('#mrdEditNotes').fill('합성 특이사항');
+  await fillRecordText(modal.locator('#mrdEditNotes'),'합성 특이사항');
   await modal.locator('#mrdSaveEdit').click();
   await expect.poll(()=>s.meetingWrites.at(-1)?.notes).toBe('합성 특이사항');
   expect(s.meetingWrites.at(-1)).toMatchObject({transcript_text:'',round_no:3});
@@ -268,7 +269,7 @@ test('수정 창: 다른 칸은 차수 줄이 없고, 옛 차수가 든 기록�
   const modal=page.locator('#meetingRoundDetailModal');await expect(modal).toBeVisible();
   await mrdMenu(page,'edit');
   await expect(modal.locator('#mrdEditRound')).toHaveCount(0);await expect(modal.locator('#mrdEditShortName')).toHaveCount(0);
-  await modal.locator('#mrdEditTranscript').fill('수정한 합성 원문');await modal.locator('#mrdSaveEdit').click();
+  await fillRecordText(modal.locator('#mrdEditTranscript'),'수정한 합성 원문');await modal.locator('#mrdSaveEdit').click();
   await expect.poll(()=>s.meetingWrites.at(-1)?.transcript_text).toBe('수정한 합성 원문');
   expect('round_no' in s.meetingWrites.at(-1)).toBe(false);
   await closeMeetingResult(page);

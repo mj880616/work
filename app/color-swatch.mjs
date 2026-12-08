@@ -13,14 +13,16 @@ export const swatchColor = value => { const s = String(value ?? '').trim(); retu
  * 색 칸 단추 하나의 HTML.
  * role 'radio'(하나 고르기, aria-checked) 또는 'toggle'(여러 개 켜고 끄기, aria-pressed).
  * text는 색을 모를 때만 네모 안에 보이는 짧은 글자(예: 번호).
+ * shape 'round'(V90-HL3 시안 1-가): 칸 모양을 동그라미로. 그 밖(기본)은 둥근 네모 그대로 — 다른 화면 모양은 바뀌지 않는다.
  */
-export function swatchHtml({color, ink = '', label, on = false, role = 'toggle', attrs = {}, disabled = false, text = ''} = {}) {
+export function swatchHtml({color, ink = '', label, on = false, role = 'toggle', attrs = {}, disabled = false, text = '', shape = ''} = {}) {
   const fill = swatchColor(color), fg = swatchColor(ink);
   const state = role === 'radio' ? `role="radio" aria-checked="${on ? 'true' : 'false'}"` : `aria-pressed="${on ? 'true' : 'false'}"`;
   const extra = Object.entries(attrs).filter(([k, v]) => SAFE_ATTR.test(k) && v != null).map(([k, v]) => ` ${k}="${esc(v)}"`).join('');
   const style = [fill ? `background:${fill}` : '', fg ? `--ui-swatch-ink:${fg}` : ''].filter(Boolean).join(';');
   const fillAttrs = `${style ? ` style="${style}"` : ''}${!fill && text ? ` data-text="${esc(text)}"` : ''}`;
-  return `<button type="button" class="ui-swatch" ${state} aria-label="${esc(label)}"${extra}${disabled ? ' disabled' : ''}><span class="ui-swatch-fill" aria-hidden="true"${fillAttrs}></span></button>`;
+  const cls = shape === 'round' ? 'ui-swatch ui-swatch-round' : 'ui-swatch';
+  return `<button type="button" class="${cls}" ${state} aria-label="${esc(label)}"${extra}${disabled ? ' disabled' : ''}><span class="ui-swatch-fill" aria-hidden="true"${fillAttrs}></span></button>`;
 }
 
 /** 같은 단추를 DOM으로. 화면 코드가 직접 단추를 만들지 않도록 이것을 쓴다. */

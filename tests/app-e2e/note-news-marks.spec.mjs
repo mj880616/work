@@ -209,7 +209,7 @@ test('1280: 밑줄 줄을 누르면 News [밑줄] 탭에서 그 글이 열린다
   expect(errors).toEqual([]);
 });
 
-// S62-17 NOTE-노트에서도밑줄: 노트 본문에서 글을 골라 [밑줄 저장] → 노트 › 밑줄에 노트 꼬리표로 함께, 누르면 그 노트 그 자리, 노트를 고쳐 글이 없어지면 작은 표시.
+// S62-17 NOTE-노트에서도밑줄: 노트 본문에서 글을 골라 [밑줄 저장](V89-HL2부터 형광펜) → 노트 › 밑줄에 노트 꼬리표로 함께, 누르면 그 노트 그 자리, 노트를 고쳐 글이 없어지면 작은 표시.
 const NSHOTS = process.env.S62_SHOT || '';
 const pickInNote = (page, t) => page.evaluate(t => {
   const z = document.querySelector('#basketView [data-basket-read-text]');
@@ -246,14 +246,17 @@ for (const width of [412, 880, 1280]) {
     await read.locator(`mark.hl-mark[data-hl-id="${HL3}"]`).click();
     await expect(page.locator('#hlMarkMenu button')).toHaveText(['메모 달기', '복사', '삭제']);
     await page.keyboard.press('Escape');
-    // 본문에서 글을 골라 [밑줄 저장] → 서버에 note 종류·노트 id·제목, 노란 띠.
+    // 본문에서 글을 골라 형광펜 노랑(V89-HL2: [밑줄 저장]은 없앰) → 서버에 note 종류·노트 id·제목, 노란 칠.
     await pickInNote(page, '가상');
     const bar = page.locator('div[data-hl-bar]');
     await expect(bar).toBeVisible();
-    await expect(bar.locator('.kptu-act:visible')).toHaveText(['형광펜', '밑줄 저장', '복사', ...(await page.evaluate(() => typeof navigator.share === 'function') ? ['공유'] : [])]);
-    await bar.getByRole('button', { name: '밑줄 저장' }).click();
+    await expect(bar.locator('.ui-swatch')).toHaveCount(8);
+    await expect(bar.getByRole('button', { name: '밑줄 저장' })).toHaveCount(0);
+    await bar.getByRole('button', { name: '선택한 글 메뉴' }).click();
+    await expect(bar.locator('.hl-bar-more button:visible')).toHaveText(['복사', ...(await page.evaluate(() => typeof navigator.share === 'function') ? ['공유'] : [])]); // 노트 안이라 [노트로] 없음
+    await bar.getByRole('button', { name: '형광펜 노랑' }).click();
     await expect.poll(() => s.posts.length).toBe(1);
-    expect(s.posts[0]).toMatchObject({ source_type: 'note', source_id: NOTE4, quote: '가상', source_title: '가상 메모 노트', source_media: '노트', source_url: null });
+    expect(s.posts[0]).toMatchObject({ source_type: 'note', source_id: NOTE4, quote: '가상', source_title: '가상 메모 노트', source_media: '노트', source_url: null, mark_kind: 'highlight', mark_color: 'yellow' });
     await expect(read.locator('mark.hl-mark')).toHaveCount(2);
     if (NSHOTS) await page.screenshot({ path: `${NSHOTS}/note-body-mark-${width}.png` });
     // 바뀐 원문 밑줄을 누르면: 노트는 열리고 작은 알림(밑줄은 지우지 않음).

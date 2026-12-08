@@ -81,11 +81,11 @@ test('PC 수정 화면: 결과 칸에 결과 파일을 끌어 놓으면 본문�
   await modal.locator('#mrdMoreMenu [data-mrd-more="edit"]').click();
   await expect(modal.locator('#mrdEditor')).toBeVisible();
   // 놓는 동안 결과 칸에만 '여기에 놓기' 테두리.
-  await drag(page,'#mrdEditTranscript',[pdf('drop-result.pdf',['Dropped result body'])],['dragenter','dragover']);
+  await drag(page,'#mrdEditTranscriptDoc .ed-input',[pdf('drop-result.pdf',['Dropped result body'])],['dragenter','dragover']);
   await expect(modal.locator('.drop-zone-active')).toHaveCount(1);
   await expect(modal.locator('label[data-drop-zone="result"]')).toHaveClass(/drop-zone-active/);
   expect(await modal.locator('label[data-drop-zone="result"]').evaluate(el=>getComputedStyle(el,'::after').content)).toBe('"여기에 놓기"');
-  await drag(page,'#mrdEditTranscript',[pdf('drop-result.pdf',['Dropped result body'])],['drop']);
+  await drag(page,'#mrdEditTranscriptDoc .ed-input',[pdf('drop-result.pdf',['Dropped result body'])],['drop']);
   expect(await answerAsk(page,true)).toBe('본문도 결과 칸에 넣을까요?');
   // 고른 뒤에는 창 없이 뒤에서 올리고(자료 등록 창이 뜨지 않음), 본문은 수정 칸에 더해진다.
   await expect.poll(()=>state.uploads.length).toBe(1);

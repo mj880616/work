@@ -4,6 +4,7 @@ import {openSeoulApp} from './helpers/seoul-time-fixture.mjs';
 import {baseState,mockApp,signIn} from './helpers/filter-chip-fixture.mjs';
 
 import {addReport} from './helpers/report-add.mjs';
+import {fillRecordText} from './helpers/record-doc.mjs';
 // FORM-시간입력: one 4-digit time cell for every form, event end follows the start, events keep a place.
 // Fixture time is 2026-10-01 00:10 in Korea; every request is answered by the synthetic fixture.
 for(const width of [390,1280])test.describe(`${width}px`,()=>{
@@ -72,7 +73,7 @@ for(const width of [390,1280])test.describe(`${width}px`,()=>{
     await expect(date).toHaveAttribute('type','date');await expect(time).toHaveAttribute('inputmode','numeric');
     await expect(page.getByRole('textbox',{name:'일시 시간'})).toBeVisible();
     await page.locator('#meetingTitle').fill('시간 입력 회의');await date.fill('2026-10-11');await time.fill('2460');await time.press('Tab');
-    await expect(time).toHaveAttribute('aria-invalid','true');await page.locator('#meetingTranscript').fill('원문');await page.locator('#saveMeetingBtn').click();
+    await expect(time).toHaveAttribute('aria-invalid','true');await fillRecordText(page.locator('#meetingTranscript'),'원문');await page.locator('#saveMeetingBtn').click();
     await expect(page.locator('#meetingStatus')).toContainText('일시');expect(s.meetingWrites).toEqual([]);
     await time.fill('1405');await expect(time).toHaveValue('14:05');await expect(page.locator('#meetingAt')).toHaveValue('2026-10-11T14:05');
     await page.locator('#saveMeetingBtn').click();await expect.poll(()=>s.meetingWrites.at(-1)?.meeting_at).toBe('2026-10-11T05:05:00.000Z');

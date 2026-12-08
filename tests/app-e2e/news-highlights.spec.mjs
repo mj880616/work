@@ -6,6 +6,8 @@ import { pickNowGroup } from './helpers/now-tabs.mjs';
 import { clickSheetSub } from './helpers/shell-navigation.mjs';
 // S53-5 NEWS-밑줄모으기(시안 docs/design/mockups/news-highlights.html #2090): 원문에서 글을 고르면(끌기·⋯ [모두 선택]) 하단바 위 줄
 // [밑줄 저장][노트로][복사][공유] ✕. [밑줄 저장] → 노란 밑줄(누르면 메모·노트로·복사·지우기) → News [밑줄] 탭에 모임(찾기 칸이 밑줄 글도 찾음, 누르면 그 글로).
+// V89-HL2(결정 G): 줄은 [형광펜 여덟 색][메모][⋯ 복사·공유·노트로]로 바뀌고 [밑줄 저장]은 없앴다. 지금까지 저장한 밑줄(서버 줄)은 그대로 —
+// 이 시험은 저장해 둔 밑줄 한 줄을 서버에 두고, 글 안 노란 칠·밑줄 메뉴·[밑줄] 탭이 그대로인지 본다(새 줄 동작은 read-highlight-memo.spec.mjs).
 // 서버는 흉내(app_news_highlights·app_notes 넣기만 적어 둠), 글은 모두 가상.
 const SB = 'https://xmlkxfjeagycwttklxjw.supabase.co';
 const EN = 'a2000000-0000-4000-8000-000000000001', KO = 'a2000000-0000-4000-8000-000000000002';
@@ -62,7 +64,7 @@ async function server(page) {
   });
   return s;
 }
-async function start(page, width) {
+async function start(page, width, { seed = [] } = {}) {
   await page.setViewportSize({ width, height: 900 });
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));
@@ -75,6 +77,7 @@ async function start(page, width) {
   });
   await openHome(page);
   const s = await server(page);
+  s.hl.push(...seed);
   if (width <= 760) {
     await page.locator('#mobileMenuTab').click();
     await clickSheetSub(page, 'outside'); // NAV-파일·읽기합침: [읽기] 칸 → 읽을 거리
@@ -91,28 +94,35 @@ const nd = page => root(page).locator('[data-now-detail] .nd');
 const open = (page, id) => root(page).locator(`[data-os-list] [data-nw-key="outside:${id}"] .now-open`).click();
 
 
+// V89-HL2 전에 [밑줄 저장]으로 남은 밑줄 한 줄(모양 칸 비움 — 서버에 그대로 남아 있는 자료).
+const OLD_LINE = { id: 'b3000000-0000-4000-8000-000000000001', workspace_id: 'w', source_type: 'outside', source_id: KO, quote: QUOTE, quote_prefix: '첫 문장이 여기 있어요. ', quote_suffix: ' 끝 문장이에요.', memo: null,
+  source_title: '가상 글 2', source_media: SOURCES[0].name, source_date: '2026-10-06T00:30:00Z', source_url: post(KO).url, mark_kind: null, mark_color: null, created_at: '2026-11-08T01:00:00Z', updated_at: '2026-11-08T01:00:00Z' };
 const copied = page => page.evaluate(() => window.__copied.at(-1) ?? null);
 const bar = page => page.locator('div[data-hl-bar]');
 // 원문 글자 일부를 고른다(손가락으로 끈 것과 같은 선택 — 폰 기본 메뉴는 브라우저 몫이라 여기서는 보지 않는다).
 const pick = (page, text) => page.evaluate(t => {
-  const p = document.querySelector('#outsideRoot [data-now-detail] [data-nd-prose] p'), node = [...p.childNodes].find(n => n.nodeType === 3 && n.data.includes(t));
+  const p = document.querySelector('#outsideRoot [data-now-detail] [data-nd-prose] p'), w = document.createTreeWalker(p, NodeFilter.SHOW_TEXT);
+  let node = w.nextNode(); while (node && !node.data.includes(t)) node = w.nextNode(); // 칠한 글(mark) 안 글자도 찾는다
   const i = node.data.indexOf(t), r = document.createRange(); r.setStart(node, i); r.setEnd(node, i + t.length);
   const sel = getSelection(); sel.removeAllRanges(); sel.addRange(r);
 }, text);
 
 for (const width of [412, 1440]) {
-  test(`원문 선택 줄 · 밑줄 저장 · [밑줄] 탭 ${width}`, async ({ page }) => {
+  test(`원문 선택 줄 · 저장해 둔 밑줄 · [밑줄] 탭 ${width}`, async ({ page }) => {
     test.setTimeout(90000);
-    const { errors, s } = await start(page, width);
+    const { errors, s } = await start(page, width, { seed: [OLD_LINE] });
     await open(page, KO);
     const d = nd(page);
     await expect(d.locator('[data-nd-prose] p').first()).toHaveText(QUOTE_LINE);
 
-    // ⋯ [모두 선택] 뒤에도 줄이 떠서 복사·공유가 된다(11/08 09:56 고장).
+    // ⋯ [모두 선택] 뒤에도 줄이 떠서 복사·공유가 된다(11/08 09:56 고장). V89-HL2: 복사·공유·노트로는 줄의 ⋯ 안.
     await d.locator('[data-nd-ob-more]').click();
     await page.locator('#ndObMenu').getByRole('button', { name: '모두 선택' }).click();
     await expect(bar(page)).toBeVisible();
-    await expect(bar(page).locator('.kptu-act:visible')).toHaveText(['형광펜', '밑줄 저장', '노트로', '복사', '공유']);
+    await expect(bar(page).locator('.ui-swatch')).toHaveCount(8);
+    await expect(bar(page).getByRole('button', { name: '밑줄 저장' })).toHaveCount(0);
+    await bar(page).getByRole('button', { name: '선택한 글 메뉴' }).click();
+    await expect(bar(page).locator('.hl-bar-more button:visible')).toHaveText(['복사', '공유', '노트로']);
     await bar(page).getByRole('button', { name: '복사' }).click();
     await expect.poll(() => copied(page)).toContain(QUOTE_LINE);
     expect(await copied(page)).toContain('https://nodong.org/statement/2');
@@ -123,24 +133,21 @@ for (const width of [412, 1440]) {
     const bb = await bar(page).boundingBox();
     expect(bb.x).toBeGreaterThanOrEqual(0); expect(bb.x + bb.width).toBeLessThanOrEqual(width + 1);
     if (width <= 760) { const tabs = await page.locator('.mobile-tabs').boundingBox(); if (tabs) expect(bb.y + bb.height).toBeLessThanOrEqual(tabs.y + 1); }
+    await bar(page).getByRole('button', { name: '선택한 글 메뉴' }).click();
     await bar(page).getByRole('button', { name: '공유' }).click();
     await expect.poll(() => page.evaluate(() => window.__shared.length)).toBe(1);
     expect((await page.evaluate(() => window.__shared[0])).text).toContain(QUOTE);
 
-    // [밑줄 저장] → 서버에 고른 글·앞뒤 글·출처, 원문 위 노란 밑줄.
-    await pick(page, QUOTE);
-    await bar(page).getByRole('button', { name: '밑줄 저장' }).click();
-    await expect.poll(() => s.hlPosts.length).toBe(1);
-    const sent = s.hlPosts[0];
-    expect(sent).toMatchObject({ source_type: 'outside', source_id: KO, quote: QUOTE, source_media: '민주노총', source_title: '가상 글 2', source_url: 'https://nodong.org/statement/2', memo: null });
-    expect(sent.quote_prefix).toBe('첫 문장이 여기 있어요. '); expect(sent.quote_suffix).toBe(' 끝 문장이에요.');
-    expect(Object.keys(sent).sort()).toEqual(['memo', 'quote', 'quote_prefix', 'quote_suffix', 'source_date', 'source_id', 'source_media', 'source_title', 'source_type', 'source_url', 'workspace_id']);
-    await expect.poll(() => noticeText(page)).toContain('밑줄 저장함');
+    // 저장해 둔 밑줄(옛 [밑줄 저장] 줄)은 글 안에 노란 형광으로 그대로 보인다(V89-HL2 결정 G — 자료 보존).
     const mark = d.locator('[data-nd-prose] mark.hl-mark');
     await expect(mark).toHaveText(QUOTE);
+    await expect(mark).not.toHaveClass(/hl-pen/);
+    expect(await mark.evaluate(m => getComputedStyle(m).backgroundColor)).not.toMatch(/rgba\(0, 0, 0, 0\)|transparent/);
     await expect(d.locator('[data-nd-prose] p').first()).toHaveText(QUOTE_LINE);
+    expect(s.hlPosts).toEqual([]);
 
-    // 밑줄을 누르면 작은 메뉴 → [노트로] = 고른 글 + 출처.
+    // 밑줄을 누르면 작은 메뉴 → [노트로] = 고른 글 + 출처. (공유 창 뒤 고른 글이 남아 있으면 메뉴 대신 고르기를 이어 가므로 먼저 푼다.)
+    await page.evaluate(() => getSelection().removeAllRanges());
     await mark.click();
     const menu = page.locator('#hlMarkMenu');
     await expect(menu).toBeVisible();
@@ -214,7 +221,7 @@ for (const width of [412, 760, 1280]) {
     // 스크롤해도 가리지 않는다.
     await p.evaluate(el => { let s = el.parentElement; while (s && !(s.scrollHeight > s.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(s).overflowY))) s = s.parentElement; (s || document.scrollingElement).scrollBy(0, 250); });
     await expect.poll(async () => clear(await bar(page).boundingBox(), await selBox(page), line)).toBe(true);
-    await bar(page).getByRole('button', { name: '선택 끝내기' }).click();
+    await page.keyboard.press('Escape'); // V89-HL2: ✕ 대신 Esc(또는 줄 밖 누르기)
     await expect(bar(page)).toBeHidden();
     expect(errors).toEqual([]);
   });

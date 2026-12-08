@@ -6,8 +6,12 @@
 // S62-02 MTG-원문칸넘침(11/15 명진): the [원문]/[서식] button beside the heading is gone (사업 보고 상세 only used it). Addresses
 // (http·https only, record-links.mjs) open in a new window (the app hands them to the outside browser); a line that is only an
 // address is a small bookmark row (domain + address). Nothing is fetched from the address. Long words wrap inside the box (CSS).
-// paintRecordText(el, raw, {isCurrent}).
+// V90-BR1 사업 보고 서식 저장(이슈 3757): {doc} = the text's saved form (meeting-doc.mjs liveDoc — only while the letters are still what it
+// writes). It is drawn by the one saved-form reader (ed-render.mjs, the note's look), so the view is what the write box and the big window showed.
+// paintRecordText(el, raw, {isCurrent, doc}).
 import {markdownSource, writtenText} from './note-preview.mjs';
+import {renderDoc} from './ed-render.mjs';
+import {cleanDoc} from './ed-schema.mjs';
 import {recordLinkParts, bookmarkLine, linkHost} from './record-links.mjs';
 
 let view = null;
@@ -65,8 +69,24 @@ function draw(el, state) {
     .then(r => { if (r?.ok && live()) bookmarkParagraphs(el); }).catch(() => {});
 }
 
-export function paintRecordText(el, raw, {isCurrent = null} = {}) {
+function ensureDocStyles() {
+  const have = [...document.querySelectorAll('link[rel="stylesheet"]')].some(l => (l.getAttribute('href') || '').split('?')[0].endsWith('ed-doc.css'));
+  if (have) return;
+  const link = document.createElement('link'); link.rel = 'stylesheet'; link.href = './ed-doc.css'; link.dataset.kptuViewStyle = '1'; document.head.append(link);
+}
+
+export function paintRecordText(el, raw, {isCurrent = null, doc = null} = {}) {
   if (!el) return;
+  const saved = cleanDoc(doc);
+  if (saved) {
+    states.set(el, {seq: 0});
+    ensureDocStyles();
+    el.classList.remove('md-body');
+    el.classList.add('record-doc-view');
+    el.replaceChildren(renderDoc(saved));
+    return;
+  }
+  el.classList.remove('record-doc-view');
   const text = String(raw ?? ''), md = markdownSource(text);
   const state = {text, md, seq: 0, isCurrent};
   states.set(el, state);

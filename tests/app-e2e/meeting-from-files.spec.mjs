@@ -86,7 +86,7 @@ test('the meeting [+] window switches between writing by hand and files·text; t
   await expect(create(page)).toBeDisabled();
   await page.locator('[data-meeting-mode="manual"]').click();
   await expect(page.locator('#mffPanel')).toBeHidden();
-  await expect(page.locator('#meetingTranscript')).toBeVisible();
+  await expect(page.locator('#meetingTranscriptDoc')).toBeVisible();
   await expect(page.locator('#saveMeetingBtn')).toBeVisible();
   // Reopening starts on the hand form with an empty files panel.
   await page.locator('[data-meeting-mode="files"]').click();

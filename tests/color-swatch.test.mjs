@@ -42,6 +42,15 @@ test('공용 부품: 칸은 고른 색 그대로 채운 네모이고, 고름은 
   assert.match(radio, /style="background:var\(--ds-project-blue\)"/);
 });
 
+test('공용 부품: shape round는 동그라미 칸 이름만 더하고, 기본은 그대로(다른 화면 모양 불변)', () => {
+  const base = swatchHtml({color: '#a4bdfc', label: 'x'});
+  const round = swatchHtml({color: '#a4bdfc', label: 'x', shape: 'round'});
+  assert.match(base, /class="ui-swatch"/);
+  assert.match(round, /class="ui-swatch ui-swatch-round"/);
+  assert.equal(round.replace(' ui-swatch-round', ''), base);
+  assert.equal(swatchHtml({color: '#a4bdfc', label: 'x', shape: 'weird'}), base);
+});
+
 test('공용 부품: 이상한 색 값·속성은 넣지 않는다', () => {
   for (const bad of ['red;background:url(x)', 'url(javascript:1)', 'expression(1)', '#12345', 'var(--x);color:red', '" onclick="x']) assert.equal(swatchColor(bad), '', bad);
   const html = swatchHtml({color: 'red;background:url(x)', label: '"><img>', text: '3', attrs: {onclick: 'x', 'data-ok': '"q'}});

@@ -53,7 +53,7 @@ test('목록 줄: 안 읽음 점·제목(없으면 사이트)·사이트·날짜
   assert.deepEqual(filterOptions([], 0, 0).map(o => o.label), ['전체', '안 읽음', '밑줄', '메모']);
   assert.deepEqual(filterEntries(only, 'memos'), []);
   assert.equal(emptyText('memos', 0), '남긴 메모가 없어요 · 글 아래 [메모 남기기]');
-  assert.equal(emptyText('marks', 0), '저장한 밑줄이 없어요 · 글을 선택하고 [밑줄 저장]', '저장한 글이 없어도 밑줄 탭은 밑줄 안내');
+  assert.equal(emptyText('marks', 0), '저장한 밑줄이 없어요', '저장한 글이 없어도 밑줄 탭은 밑줄 안내');
   assert.equal(keepFilter('news'), 'all', 'S68-29: [News] 칩 값은 없다');
   assert.equal(nextFilter('marks', 1), 'memos');
   assert.equal(keepFilter('x'), 'all', 'S70-24: 처음·모르는 값은 [전체]');
