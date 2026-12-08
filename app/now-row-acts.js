@@ -1,7 +1,8 @@
 import {bindRowSwipe, PICK, EDIT} from './row-swipe.js';
 import {notify} from './small-notice.js';
 import {setMark, setSaved, sendSignal, unstar, restoreStar, removeMine, restoreMine} from './now-marks.js';
-import {openRowMenu, appMenuPoint} from './row-menu.js';
+import {openRowMenu, appMenuPoint, ROW_MENU_ICON} from './row-menu.js';
+import {BOOKMARK_PATH, rowIconButtonHtml} from './row-marks.mjs';
 import {articleShare, SHARE_LABEL} from './link-share-model.mjs';
 import {shareArticleLink} from './link-share.js'; // 미리 불러 둔다 — 기기 공유 창은 누른 효력이 살아 있을 때만 열린다
 import {loadRatings, ratingOf, rate as rateItem} from './read-ratings.js';
@@ -24,7 +25,7 @@ export const PICK_HIDE_LABEL = '삭제';
 // S71-69 SHARE-글공유(사용자 결정 2026-11-26 "기사는 링크로 공유"): shareOf(item)가 {title, url}을 주는 화면은 줄 ⋯·우클릭 메뉴의
 //   숨기기·삭제 바로 앞에 [공유] — 누르면 link-share.js(폰 = 기기 공유 창 '제목 + 원래 주소', PC = 복사 + '복사했어요').
 //   왼쪽 밀기 칸은 S70-65 세 칸 기준([주 동작][수정][숨기기·삭제]) 그대로라 넣지 않고, 마우스 단추 줄에도 두지 않는다.
-export const HIDE_LABEL = '숨기기', SAVE_LABEL = '저장', EDIT_LABEL = '수정', RELEASE_LABEL = '삭제', RELEASE_ARIA = '저장한 글에서 삭제', DELETE_LABEL = '삭제', DELETE_BOTH_LABEL = '기사 삭제';
+export const HIDE_LABEL = '숨기기', SAVE_LABEL = '저장', EDIT_LABEL = '수정', MEMO_LABEL = '메모', RELEASE_LABEL = '삭제', RELEASE_ARIA = '저장한 글에서 삭제', DELETE_LABEL = '삭제', DELETE_BOTH_LABEL = '기사 삭제';
 // S69-03(명진 11/24 06:48 "저장된 글에서 저장 버튼이 눌린 것 표현한 것이었다면 글자도 저장됨v 이런식으로 바뀌면 인정"): 글 상세 아래 줄의
 //   저장 단추는 켜고 끄는 단추(aria-pressed)라 눌린 상태 글자는 '저장됨 ✓'([관심 없음 ✓]와 같은 꼴). 누르면 저장한 글에서 삭제(5초 [되돌리기]).
 //   줄 밀기·마우스 단추·⋯·우클릭은 하는 일 이름이라 그대로 [삭제].
@@ -56,22 +57,31 @@ export async function deleteMine(item, {changed = () => {}} = {}) {
   notify('삭제했어요', {label: '기사 삭제', ms: UNDO_MS, undo: async () => { await restoreMine(item, prev); if (prev?.starred_at) sendSignal(item, 'star'); changed(item, 'delete', false); }});
 }
 
-// 줄에 넣는 마우스 단추(밀기를 못 하는 기기용). 폰 폭에서는 CSS가 감춘다. canDelete: 내가 넣은 기사면 [숨기기] 대신 [삭제]([보관] 탭은 [보관 풀기] 뒤에).
-export function hoverActsHtml({saved = false, isSaved = false, canDelete = false, canEdit = false} = {}) {
-  return hoverButtonsHtml(rowMenuItems({saved, isSaved, canDelete, canEdit}));
+// 줄에 올리면 나오는 마우스 아이콘(밀기를 못 하는 기기용, V91-HL5 시안 2-가): 책갈피(저장 · 저장 풀기)·메모·눈 가림(숨기기). 폰 폭에서는 CSS가 감춘다.
+// 테두리 없는 아이콘 단추이고 글자는 aria-label·title로만(저장·저장한 글에서 삭제·메모·숨기기·삭제). [수정]은 줄 ⋯·우클릭·밀기 칸에만 있다(사용자 2026-12-08 "[수정]은 ⋯·우클릭으로").
+// canDelete: 내가 넣은 기사면 [숨기기] 자리에 [삭제]. canMemo: 메모를 받는 화면(읽을 거리 줄)만. [저장한 글] 탭(saved)은 책갈피 하나가 저장 풀기.
+export function hoverActsHtml({saved = false, isSaved = false, canDelete = false, canMemo = false} = {}) {
+  const mark = {id: saved ? 'release' : 'save', d: BOOKMARK_PATH, pressed: saved || isSaved, label: saved || isSaved ? RELEASE_ARIA : SAVE_LABEL};
+  const memo = !saved && canMemo ? [{id: 'memo', label: MEMO_LABEL, d: ROW_MENU_ICON.edit}] : [];
+  const last = canDelete ? {id: 'delete', label: saved || isSaved ? DELETE_BOTH_LABEL : DELETE_LABEL, d: ROW_MENU_ICON.delete}
+    : saved ? null : {id: 'hide', label: HIDE_LABEL, d: ROW_MENU_ICON.hide};
+  return hoverButtonsHtml([mark, ...memo, ...(last ? [last] : [])]);
 }
 // 마우스 단추 묶음 하나(같은 모양). attr: 누른 단추를 알아볼 칸 이름(숨긴 글 칸은 'data-nhd-act' — now-hidden.js). 글자는 이 파일·부르는 쪽이 정한 고정 글자.
 export function hoverButtonsHtml(items, {attr = 'data-now-act'} = {}) {
-  const btn = ({id, label, aria}) => `<button type="button" class="now-hov-btn" ${attr}="${id}"${aria ? ` aria-label="${aria}" title="${aria}"` : ''}>${label}</button>`;
+  // d(그림 경로)가 있으면 테두리 없는 아이콘 단추(row-marks.mjs), 없으면 글자 단추(숨긴 글 칸 [다시 보이기]).
+  const btn = ({id, label, aria, d, pressed}) => (d ? rowIconButtonHtml({id, label: aria || label, d, pressed: pressed ?? null, attr})
+    : `<button type="button" class="now-hov-btn" ${attr}="${id}"${aria ? ` aria-label="${aria}" title="${aria}"` : ''}>${label}</button>`);
   return `<span class="now-hov" role="group" aria-label="이 글 처리">${items.map(btn).join('')}</span>`;
 }
 // 줄 ⋯·우클릭 메뉴 항목(밀기·단추와 같은 이름). canEdit: 맨 앞 [수정](S70-62 — 읽을 거리 줄 = [수정][저장][숨기기]).
-export function rowMenuItems({saved = false, isSaved = false, canDelete = false, canEdit = false, canShare = false} = {}) {
+export function rowMenuItems({saved = false, isSaved = false, canDelete = false, canEdit = false, canShare = false, canMemo = false} = {}) {
   const del = canDelete ? [{id: 'delete', label: saved || isSaved ? DELETE_BOTH_LABEL : DELETE_LABEL}] : [];
   const edit = canEdit ? [{id: 'edit', label: EDIT_LABEL}] : [];
   const share = canShare ? [{id: 'share', label: SHARE_LABEL}] : [];
+  const memo = canMemo ? [{id: 'memo', label: MEMO_LABEL}] : []; // V91-HL5: 줄 메모 = 그 글 보기를 열고 메모 쓰기 칸으로
   if (saved) return [...edit, ...share, {id: 'release', label: RELEASE_LABEL, aria: RELEASE_ARIA}, ...del];
-  return [...edit, isSaved ? {id: 'save', label: RELEASE_LABEL, aria: RELEASE_ARIA} : {id: 'save', label: SAVE_LABEL}, ...share, ...(del.length ? del : [{id: 'hide', label: HIDE_LABEL}])];
+  return [...edit, isSaved ? {id: 'save', label: RELEASE_LABEL, aria: RELEASE_ARIA} : {id: 'save', label: SAVE_LABEL}, ...memo, ...share, ...(del.length ? del : [{id: 'hide', label: HIDE_LABEL}])];
 }
 
 // titleOf: 우클릭 메뉴 머리에 보일 줄 제목(기본은 News 줄의 .nw-title — 다른 화면이 같은 줄 밀기를 쓸 때 줄 제목 위치를 알려 준다: 홈 읽을 만한 글).
@@ -82,7 +92,7 @@ const nwTitle = el => el.querySelector('.nw-title')?.textContent || '';
 //   rate가 참인 목록(홈 '읽을 만한 글'·읽을 거리 줄 — [저장한 글] 탭 빼고)은 밀기 칸 맨 왼쪽에 평가 칸 하나(위 [좋아요]·아래 [별로예요], 누른 것은 aria-pressed),
 //   ⋯·우클릭 메뉴 맨 앞에 [좋아요]·[별로예요](누른 것은 끝에 ✓). 다시 누르면 취소. 값은 서버(read-ratings.js → feed-shared.js), 다음 추천(ai-assist home_day_picks)에 쓴다.
 //   PC 마우스 올림 단추에는 넣지 않는다(줄 모양이 평가 값에 따라 다시 그려지지 않게 — 평가 칸·메뉴는 열 때 그 자리에서 만든다).
-export function bindNowRows(host, {row, itemOf, isSaved = () => false, canDelete = () => false, canEdit = () => false, onEdit = null, shareOf = null, saved = false, changed = () => {}, enabled = () => true, titleOf = nwTitle, rate = false} = {}) {
+export function bindNowRows(host, {row, itemOf, isSaved = () => false, canDelete = () => false, canEdit = () => false, onEdit = null, onMemo = null, shareOf = null, saved = false, changed = () => {}, enabled = () => true, titleOf = nwTitle, rate = false} = {}) {
   if (!host) return {close() {}};
   const rates = !!rate && !saved;
   if (rates) { loadRatings(); globalThis.window?.addEventListener?.('kptu:view-changed', () => { if (host.isConnected) loadRatings(); }); }
@@ -92,6 +102,7 @@ export function bindNowRows(host, {row, itemOf, isSaved = () => false, canDelete
   async function run(key, item) {
     const id = item.type + ':' + item.id;
     if (key === 'edit') { if (onEdit && editable(item)) onEdit(item); return; }
+    if (key === 'memo') { if (onMemo) onMemo(item); return; }
     if (key === 'share') { const d = shareData(item); if (d) await shareArticleLink(d); return; }
     if (busy.has(id)) return;
     busy.add(id);
@@ -118,7 +129,7 @@ export function bindNowRows(host, {row, itemOf, isSaved = () => false, canDelete
   }
   const editable = item => !!onEdit && !!canEdit(item);
   const shareData = item => { if (typeof shareOf !== 'function') return null; try { const d = shareOf(item); return d && articleShare(d) ? d : null; } catch { return null; } };
-  const menuItems = item => [...(rates ? rateMenuItems(ratingOf(item)) : []), ...rowMenuItems({saved, isSaved: isSaved(item), canDelete: canDelete(item), canEdit: editable(item), canShare: !!shareData(item)})];
+  const menuItems = item => [...(rates ? rateMenuItems(ratingOf(item)) : []), ...rowMenuItems({saved, isSaved: isSaved(item), canDelete: canDelete(item), canEdit: editable(item), canShare: !!shareData(item), canMemo: !!onMemo && !saved})];
   // UI-줄밀기 Raindrop식(S68-26, 명진 11/22): 왼쪽으로 밀기 = 오른쪽 끝 칸 [보관]/[보관 풀기]·[숨기기](내가 넣은 기사는 [삭제]).
   // 끝까지 밀어도 칸만 열린다(S70-60) — 일은 칸을 누를 때만. 오른쪽으로 밀기 = 여러 개 선택.
   // S70-64b(명진 11/26 07:46 "전체선택 저장 삭제 만 있음 될 듯? 읽을 거리 선택 메뉴에서는"): 막대 = [전체 선택][저장][삭제].

@@ -46,3 +46,20 @@
 .row-swipe-pair > .row-swipe-half + .row-swipe-half{ border-top:var(--ds-line-width,.5px) solid var(--ds-line,var(--kptu-border)); }
 .row-swipe-half[aria-pressed="true"]{ --rs-c:var(--kptu-info); }
 .row-swipe-half[aria-pressed="true"] svg :is(path){ fill:currentColor; }
+
+/* V91-HL5(시안 docs/design/approved/read-highlight-memo-bookmark.html 2-가·3-가): 읽을 거리 줄의 저장 표시(책갈피 리본)와 줄에 올리면 나오는 아이콘 — 모양은 이 한 곳(News·홈 읽을 만한 글·노트 'News에서'·저장한 글이 같은 부품을 쓴다).
+   자리(어디에 걸리고 어디에 뜨는지)는 각 화면 CSS. 크기는 theme-tokens.css --ds-row-icon·--ds-ribbon-*. 테두리 없는 아이콘, 색은 글자 색·강조색(--kptu-info)만. */
+#appView .row-ribbon{ all:unset; box-sizing:border-box; position:absolute; z-index:2; top:0; right:var(--row-ribbon-right,4px); width:var(--ds-row-icon); height:var(--ds-row-icon); cursor:pointer; -webkit-tap-highlight-color:transparent; }
+#appView .row-ribbon::before{ content:""; position:absolute; inset:0 -8px -12px; } /* 누르는 범위(폰 44px 가까이): 리본 아래·옆으로 늘림, 줄 높이는 그대로 */
+#appView .row-ribbon-mark{ position:absolute; top:0; left:50%; width:var(--ds-ribbon-w); height:var(--ds-ribbon-h); transform:translateX(-50%); background:var(--kptu-info); clip-path:polygon(0 0,100% 0,100% 100%,50% 70%,0 100%); }
+#appView .row-ribbon:focus-visible{ outline:2px solid var(--kptu-info); outline-offset:1px; border-radius:2px; }
+#appView .now-hov{ align-items:center; }
+#appView .now-hov-ico{ all:unset; box-sizing:border-box; display:inline-grid; place-items:center; width:var(--ds-row-icon); height:var(--ds-row-icon); border-radius:var(--ds-radius-control,6px); color:var(--kptu-muted); cursor:pointer; -webkit-tap-highlight-color:transparent; }
+#appView .now-hov-ico svg{ width:var(--ds-row-icon-glyph); height:var(--ds-row-icon-glyph); fill:none; stroke:currentColor; stroke-width:1.6; stroke-linecap:round; stroke-linejoin:round; }
+#appView .now-hov-ico:hover{ color:var(--kptu-ink); background:color-mix(in srgb,var(--kptu-ink) 8%,transparent); }
+#appView .now-hov-ico[aria-pressed="true"]{ color:var(--kptu-info); }
+#appView .now-hov-ico[aria-pressed="true"] svg{ fill:currentColor; }
+#appView .now-hov-ico:focus-visible{ outline:2px solid var(--kptu-info); outline-offset:-2px; }
+/* 숨긴 글 칸의 글자 단추 [다시 보이기](now-hidden.js)는 그대로 글자 단추. */
+#appView .now-hov-btn{ padding:2px 6px; font-size:var(--ds-text-meta); line-height:1.2; color:var(--kptu-muted); background:var(--kptu-surface); border:var(--ds-line-width,1px) solid var(--ds-line,currentColor); border-radius:var(--ds-radius-control,6px); cursor:pointer; }
+#appView .now-hov-btn:hover{ color:var(--kptu-ink); }
