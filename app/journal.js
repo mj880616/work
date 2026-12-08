@@ -1813,6 +1813,15 @@ function openFind() {
   void Promise.resolve(window.KPTUViewLoader?.load?.('search')).then(open).catch(() => {});
 }
 root.addEventListener('click', event => {
+  // WEEKLY-줄눌러고치기(이슈 3818): 5. 주요 일정 줄의 빈 곳(시간·장소·여백)을 눌러도 그 줄을 그 자리에서 고친다 — 줄의 [수정]과 같은 단추를 누른 것으로 본다.
+  // 단추·링크·입력 칸·글을 끌어 고른 때는 건드리지 않는다. 다른 줄을 고치는 중이면 그 줄 ⋯가 없어 아무 일 없다.
+  {
+    const what = event.target.closest?.('tr[data-journal-schedule-day] .journal-weekly-what');
+    if (what && root.contains(what) && !event.target.closest('button, a, input, textarea, select, summary, details, label') && !String(root.ownerDocument.getSelection?.() ?? '')) {
+      const fix = what.closest('tr').querySelector('button[data-journal-schedule-fix], button[data-journal-hand-fix]');
+      if (fix && !fix.disabled) { event.preventDefault(); fix.click(); return; }
+    }
+  }
   const button = event.target.closest('button');
   if (!button || !root.contains(button) || button.disabled) return;
   if (button.matches('[data-journal-find]')) return openFind();
