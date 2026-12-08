@@ -255,7 +255,7 @@ test('one toolbar model on every width: grouping only moves the same button node
   assert.doesNotMatch(fn,/btn\(|createElement|cloneNode/);
   // Wider (NOTE-노트편집기PC ③): the row of ed-toolbar-model.mjs, the same nodes again (no copies).
   const wide=/function placeWide\(\)[\s\S]*?\n  \}\n/.exec(edSource)[0];
-  assert.match(wide,/wideLayout\(k => !!buttons\[k\], wideEvict\)/);
+  assert.match(wide,/wideLayout\(k => !!buttons\[k\] && shown\(k\), wideEvict\)/); // V91-BR2: only(표 칸)이면 그 단추만
   assert.match(wide,/row\.push\(buttons\[k\]\)/);
   assert.doesNotMatch(wide,/btn\(|cloneNode/);
   // UI-화면정리 C: 폰도 PC와 같은 [· ▾] 한 칸. 따로 떨어진 [·]·[▾] 두 칸(점 넣기 단추·ed-pair)은 다시 생기지 않는다.

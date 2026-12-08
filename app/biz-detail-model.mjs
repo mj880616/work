@@ -21,7 +21,7 @@ const seoulDay = value => { const t = Date.parse(String(value ?? '')); return Nu
 export const resultText = m => (String(m?.transcript_text ?? '').trim() ? String(m.transcript_text) : String(m?.decisions ?? '').trim() ? String(m.decisions) : '');
 // 본문 줄: 줄바꿈으로 나누고 줄마다 제어문자·겹친 띄어쓰기를 정리, 빈 줄은 뺀다(앞 들여쓰기 깊이는 번호 모양이 대신 말한다).
 export const bodyLines = text => String(text ?? '').replace(/\r\n?/g, '\n').split('\n').map(cleanBody).filter(Boolean);
-// V91-BR2(PR #3768 검증 남은 문제 2): 결과 본문을 읽어서 줄로 — 서식 문서가 맞으면 그것(표 칸 안 줄도 줄대로), 아니면 글자를 마크다운으로 읽는다
+// V91-BR2(PR 3768 검증 남은 문제 2): 결과 본문을 읽어서 줄로 — 서식 문서가 맞으면 그것(표 칸 안 줄도 줄대로), 아니면 글자를 마크다운으로 읽는다
 // (&nbsp;·\[·| 기호 없이, 굵게·제목은 **…** — 한글 파일에서 굵은 글자). 빈 줄은 지금처럼 뺀다.
 export const resultLines = m => (String(m?.transcript_text ?? '').trim() ? readLines(m, 'transcript_text') : markdownLines(m?.decisions)).map(cleanBody).filter(Boolean);
 

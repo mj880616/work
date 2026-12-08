@@ -1,5 +1,5 @@
 // V91-BR2 표 칸 서식(이슈 3763): 주간 보고 표 칸을 고칠 때 쓰는 글 칸 = 노트와 같은 편집기(ed-editor.js createDocEditor)의 작은 모양.
-// 사업 보고 글 칸(record-text-write.js, #3768)과 같은 부품·같은 작은 서식 줄을 쓰고, 표 칸 글자에 남는 단추만 둔다(cell-format.mjs CELL_TOOLS:
+// 사업 보고 글 칸(record-text-write.js, PR 3768)과 같은 부품·같은 작은 서식 줄을 쓰고, 표 칸 글자에 남는 단추만 둔다(cell-format.mjs CELL_TOOLS:
 // 굵게·기호·되돌리기 — PC는 글을 고르면 뜨는 서식 창의 [B]와 Ctrl+B, 폰은 서식 줄의 [굵게]).
 // - Enter = 줄바꿈(두 번 = 빈 줄), Shift+Enter도 줄바꿈. Tab = 칸을 떠남(편집기가 들여쓰기로 쓰지 않음 — tabMoves).
 // - 저장·취소는 이 부품이 하지 않는다: 표가 칸을 떠날 때(바깥 누름·Tab) host.value 를 읽어 서버에 저장하고, Esc 면 버린다(표마다 지금 길 그대로).

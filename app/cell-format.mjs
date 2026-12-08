@@ -9,7 +9,7 @@
 //   cellDoc(text)         — 칸 글 → 편집기 서식 문서(ed1): 줄마다 문단, 빈 줄 = 빈 문단, **글** = 굵게.
 //   cellLetters(value)    — 편집기 서식 문서 → 칸 글(위 규칙). 목록·인용·표 안 글은 줄로, 줄바꿈(Shift+Enter)도 줄로.
 //   cellLineHtml(line)    — 한 줄 HTML(굵게 = <strong>, 빈 줄 = 빈 칸 한 줄 높이). 글은 모두 이스케이프.
-//   markdownLines(text)   — 사업 보고 글자(마크다운 사본, meeting-doc.mjs lettersOf)를 읽어 칸 글 줄로(PR #3768 검증 남은 문제 2: 읽는 곳에 기호가
+//   markdownLines(text)   — 사업 보고 글자(마크다운 사본, meeting-doc.mjs lettersOf)를 읽어 칸 글 줄로(PR 3768 검증 남은 문제 2: 읽는 곳에 기호가
 //                           보이던 것 — &nbsp; 줄 = 빈 줄, \[ 같은 이스케이프 = 글자, 표 줄 = 칸마다 한 줄, # 제목 = **굵게**, **굵게** 는 그대로).
 // 화면·네트워크 없음(Node 시험이 그대로 읽는다). 글은 업무 글이므로 로그에 쓰지 않는다.
 import {cleanDoc, DEFAULT_BODY, DOC_VERSION} from './ed-schema.mjs';
