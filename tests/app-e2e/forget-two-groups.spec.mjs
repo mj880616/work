@@ -5,7 +5,7 @@
 // 서버는 흉내, 글은 모두 지어낸 것.
 import {test,expect} from '@playwright/test';
 import {openHome} from './helpers/home-entry.mjs';
-import {installViewPrefsServer} from './helpers/view-prefs-server.mjs';
+import {installViewPrefsServer,leftoverDeviceKeys} from './helpers/view-prefs-server.mjs';
 const SB='https://xmlkxfjeagycwttklxjw.supabase.co';
 const cid=n=>`c0000000-0000-4000-8000-${String(n).padStart(12,'0')}`;
 const fid=n=>`a0000000-0000-4000-8000-${String(n).padStart(12,'0')}`;
@@ -69,7 +69,7 @@ test('접힘은 서버 view_prefs.forget_shut에 기억하고, 새로 열어도 
   await expect.poll(()=>server.value?.forget_shut?.slice().sort()).toEqual(['family','work']);
   await head(page,'work').click();
   await expect.poll(()=>server.value?.forget_shut).toEqual(['family']);
-  expect(await page.evaluate(()=>JSON.stringify([Object.keys(localStorage),Object.keys(sessionStorage)]).includes('forget'))).toBe(false);
+  expect(await leftoverDeviceKeys(page)).toEqual([]); // 기기 저장 없음(저장은 서버 view_prefs.forget_shut 하나)
   // 서버에 접힘이 있으면 열 때부터 접힌 모양(펼친 채 그렸다가 접히지 않음).
   await page.reload();
   await expect(page.locator('#basketView [data-forget-section]')).toBeVisible();
