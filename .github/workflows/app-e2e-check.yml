@@ -40,12 +40,17 @@ jobs:
   changes:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
+    # actions: read — PR 고르기가 가장 최근 성공한 main 전체 시험의 사용 지도 artifact를 읽는다(CI-사용지도). 쓰기 권한 없음.
+    permissions:
+      contents: read
+      actions: read
     outputs:
       e2e: ${{ steps.decide.outputs.e2e }}
       full: ${{ steps.decide.outputs.full }}
       deferred: ${{ steps.decide.outputs.deferred }}
       specs: ${{ steps.decide.outputs.specs }}
       shards: ${{ steps.decide.outputs.shards }}
+      usage: ${{ steps.decide.outputs.usage }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         if: github.event_name == 'pull_request'
@@ -58,6 +63,29 @@ jobs:
           node-version: 24
           package-manager-cache: false
 
+      # CI-사용지도(2026-12-09 사용자 결정, 요청 #3852 2번): 가장 최근 성공한 main 전체 시험(push·밤 정기·수동)의 사용 지도
+      # (시험 파일마다 실제로 불러온 app/ 파일)를 받는다. 못 받으면 지도 없이 전과 같이 고른다(공용 부품 → 전체).
+      - name: Fetch latest main usage map
+        if: github.event_name == 'pull_request'
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -uo pipefail
+          mkdir -p /tmp/e2e-usage-map
+          runs="$(gh api "repos/$REPO/actions/workflows/app-e2e-check.yml/runs?branch=main&status=success&per_page=30" \
+            --jq '.workflow_runs[] | select(.event=="push" or .event=="schedule" or .event=="workflow_dispatch") | .id' | head -n 10)" || runs=""
+          for id in $runs; do
+            art="$(gh api "repos/$REPO/actions/runs/$id/artifacts?name=e2e-usage-map" --jq '[.artifacts[] | select(.expired==false)][0].id // empty')" || art=""
+            [ -n "$art" ] || continue
+            if gh api "repos/$REPO/actions/artifacts/$art/zip" > /tmp/e2e-usage-map.zip && unzip -o -q /tmp/e2e-usage-map.zip -d /tmp/e2e-usage-map; then
+              echo "사용 지도: 실행 $id의 artifact를 받음"
+              exit 0
+            fi
+          done
+          echo "사용 지도: 받을 것이 없음(지도 없이 고름)"
+
       - name: Decide whether browser E2E is needed
         id: decide
         env:
@@ -67,6 +95,8 @@ jobs:
           REPO: ${{ github.repository }}
           HEAD_COMMIT: ${{ github.sha }}
           PR_DRAFT: ${{ github.event.pull_request.draft }}
+          E2E_USAGE_MAP: /tmp/e2e-usage-map/e2e-usage-map.json
+          E2E_BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: |
           set -euo pipefail
           if [ "$EVENT_NAME" != "pull_request" ]; then
@@ -77,20 +107,23 @@ jobs:
                 "https://api.github.com/repos/$REPO/actions/workflows/app-e2e-check.yml/runs?event=schedule&status=success&branch=main&per_page=1" \
                 | jq -r '.workflow_runs[0].head_sha // empty' || true)"
               if [ -n "$last_sha" ] && [ "$last_sha" = "$HEAD_COMMIT" ]; then
-                { echo "e2e=false"; echo "full=false"; echo "deferred=false"; echo "shards=[1]"; } >> "$GITHUB_OUTPUT"
+                { echo "e2e=false"; echo "full=false"; echo "deferred=false"; echo "shards=[1]"; echo "usage=false"; } >> "$GITHUB_OUTPUT"
                 echo "밤 정기 실행 건너뜀: 마지막 성공한 정기 실행 이후 main에 새 커밋 없음 (${HEAD_COMMIT:0:7})" | tee -a "$GITHUB_STEP_SUMMARY"
                 exit 0
               fi
               echo "last successful scheduled run sha: ${last_sha:-unknown}; running"
             fi
             # merge_group·push·workflow_dispatch·schedule은 늘 전체.
+            # push·밤 정기·수동 전체는 사용 지도도 모은다(usage=true, CI-사용지도). merge_group은 모으지 않는다.
             echo "event $EVENT_NAME: complete browser E2E"
+            usage=true; [ "$EVENT_NAME" = "merge_group" ] && usage=false
             {
-              echo "e2e=true"; echo "full=true"; echo "deferred=false"; echo "shards=[$(seq -s, 1 16)]"; echo "specs=tests/app-e2e"
+              echo "e2e=true"; echo "full=true"; echo "deferred=false"; echo "shards=[$(seq -s, 1 16)]"; echo "specs=tests/app-e2e"; echo "usage=$usage"
             } >> "$GITHUB_OUTPUT"
             exit 0
           fi
           case "$PR_DRAFT" in true|false) ;; *) echo "unknown draft state: $PR_DRAFT"; exit 1;; esac
+          echo "usage=false" >> "$GITHUB_OUTPUT"
           git diff --no-renames --name-only -z "$BASE_SHA...$HEAD_SHA" > /tmp/e2e-changed-files
           tr '\0' '\n' < /tmp/e2e-changed-files
           # 고친 파일 → 관련 시험(대응을 못 찾거나 공용 부품·시험 도구·workflow면 전체, 앱·시험과 무관하면 없음).
@@ -154,10 +187,14 @@ jobs:
           npx playwright test $E2E_SPECS --browser=chromium --list --reporter=json > /tmp/e2e-list.json
           node scripts/ci/e2e-shard.mjs plan /tmp/e2e-list.json "$SHARD_INDEX" "$SHARD_TOTAL" /tmp/e2e-shard.json /tmp/e2e-shard-grep.txt
 
+      # CI-사용지도: main 전체 실행(usage=true)일 때만 시험마다 불러온 app/ 파일을 적는 기록기를 붙인다(scripts/ci/e2e-usage-preload.cjs,
+      # 시험 코드·결과·판정은 그대로, 기록이 실패해도 시험은 그대로). PR 실행에는 붙지 않는다(두 값 모두 빈칸).
       - name: Run browser regression suite (complete or related specs)
         env:
           PLAYWRIGHT_JSON_OUTPUT_FILE: /tmp/e2e-result.json
           E2E_SPECS: ${{ needs.changes.outputs.specs }}
+          E2E_USAGE_DIR: ${{ needs.changes.outputs.usage == 'true' && '/tmp/e2e-usage' || '' }}
+          NODE_OPTIONS: ${{ needs.changes.outputs.usage == 'true' && format('--require {0}/scripts/ci/e2e-usage-preload.cjs', github.workspace) || '' }}
         run: >-
           npx playwright test $E2E_SPECS
           --browser=chromium --workers=2 --fully-parallel --reporter=line,github,json
@@ -176,6 +213,27 @@ jobs:
             node scripts/ci/e2e-shard.mjs timing /tmp/e2e-result.json /tmp/e2e-timing.json
             echo "E2E_TIMING_JSON $(cat /tmp/e2e-timing.json)"
           fi
+
+      # CI-사용지도: 이 갈래의 사용 기록을 한 파일로 올린다(아래 usage-map job이 합친다). 실패해도 시험 판정과 상관없다.
+      - name: Pack this shard's usage record
+        if: always() && needs.changes.outputs.usage == 'true'
+        continue-on-error: true
+        env:
+          SHARD_INDEX: ${{ matrix.shardIndex }}
+          SHARD_TOTAL: ${{ strategy.job-total }}
+        run: |
+          mkdir -p /tmp/e2e-usage-out
+          node scripts/ci/e2e-usage.mjs pack /tmp/e2e-usage "$SHARD_INDEX" "$SHARD_TOTAL" "/tmp/e2e-usage-out/e2e-usage-shard-$SHARD_INDEX.json"
+
+      - name: Upload this shard's usage record
+        if: always() && needs.changes.outputs.usage == 'true'
+        continue-on-error: true
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: e2e-usage-shard-${{ matrix.shardIndex }}
+          path: /tmp/e2e-usage-out/
+          if-no-files-found: ignore
+          retention-days: 3
 
       # UI-화면정리: 세 폭 화면 사진(tests/app-e2e/ui-screen-audit.spec.mjs)을 전후 비교용으로 남긴다. 사진이 없는 shard는 건너뛴다.
       - name: Upload UI audit screenshots
@@ -219,6 +277,58 @@ jobs:
             playwright-report/
             test-results/
           if-no-files-found: ignore
+
+  # CI-사용지도(2026-12-09 사용자 결정, 요청 #3852 2번): 갈래별 사용 기록을 지도 하나(e2e-usage-map)로 합쳐 올린다.
+  # 모든 갈래가 성공했을 때만 만들고, 갈래가 빠지면 지도에 complete:false를 적어 PR 고르기가 쓰지 않는다.
+  # 이 job은 browser-e2e 판정에 들어가지 않고 실패해도 실행 결과를 실패로 만들지 않는다(continue-on-error — main-e2e-watch에 영향 없음).
+  usage-map:
+    needs: [changes, browser-e2e-shard]
+    if: always() && needs.changes.outputs.usage == 'true' && needs.browser-e2e-shard.result == 'success'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    continue-on-error: true
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+
+      - name: Download shard usage records
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/e2e-usage-in
+          gh api "repos/$REPO/actions/runs/$RUN_ID/artifacts?per_page=100" \
+            --jq '.artifacts[] | select(.name | startswith("e2e-usage-shard-")) | "\(.id) \(.name)"' > /tmp/e2e-usage-arts
+          while read -r id name; do
+            gh api "repos/$REPO/actions/artifacts/$id/zip" > "/tmp/$name.zip"
+            unzip -o -q "/tmp/$name.zip" -d /tmp/e2e-usage-in
+          done < /tmp/e2e-usage-arts
+          ls /tmp/e2e-usage-in
+
+      - name: Merge usage map
+        env:
+          HEAD_SHA: ${{ github.sha }}
+        run: |
+          mkdir -p /tmp/e2e-usage-map
+          node scripts/ci/e2e-usage.mjs merge /tmp/e2e-usage-in 16 "$HEAD_SHA" /tmp/e2e-usage-map/e2e-usage-map.json | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload usage map
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: e2e-usage-map
+          path: /tmp/e2e-usage-map/e2e-usage-map.json
+          retention-days: 14
 
   # 시작 시간 측정(main과 P6 비교)은 검사 묶음과 별개라 따로 한 번 돈다. 전에는 shard 1 안에서 돌아
   # 그 갈래만 1분 남짓 늦게 끝났다(OPS-작업속도). 결과는 browser-e2e가 함께 본다.
