@@ -7,7 +7,7 @@ begin;
 --
 -- 무엇: 칸 하나와 모양 검사 하나(Expand만, 기존 칸·기록·본문은 그대로).
 --   tags text[] not null default '{}' — 이 노트의 태그(앞의 # 없이). 기존 행은 모두 빈 목록(기본값이 상수라 표를 다시 쓰지 않는다).
---   검사 app_notes_tags_check: 비었거나, 50개 이하·1차원·빈 칸(null) 없음이고, 낱말마다
+--   검사 app_notes_tags_check: 비었거나, 50개 이하·1차원·빈 칸(null) 없음·낱말 안 줄바꿈 없음이고, 낱말마다
 --     1~40자, 쓸 수 있는 글자는 ASCII 글자·숫자·_·- 와 ASCII 밖 글자(띄어쓰기 종류 빼고), '-'로 시작하지 않음,
 --     숫자·_·-만으로 된 낱말이 아님(글자가 하나는 있어야 함). 화면 규칙(app/note-tags.mjs cleanTagInput)이 더 좁고, 이 검사는 서버 안전망이다.
 --   같은 태그 두 번(대소문자 무시)은 화면이 저장 전에 하나로 합친다(검사 식에서 표를 다시 읽을 수 없어 서버 검사는 모양만 본다).
@@ -50,6 +50,8 @@ alter table public.app_notes
       cardinality(tags) <= 50
       and array_ndims(tags) = 1
       and array_position(tags, null) is null
+      -- 낱말 안에 줄바꿈이 있으면 이어 붙인 글에서 낱말 수가 늘어난다(아래 모양 검사가 낱말을 줄바꿈으로 나눠 보므로 먼저 막는다).
+      and cardinality(string_to_array(array_to_string(tags, chr(10)), chr(10))) = cardinality(tags)
       and array_to_string(tags, chr(10)) ~ '^(?!-)(?![0-9_\-]*(\n|$))[^\x01-\x2c\x2e\x2f\x3a-\x40\x5b-\x5e\x60\x7b-\x7f   -​    　﻿]{1,40}(\n(?!-)(?![0-9_\-]*(\n|$))[^\x01-\x2c\x2e\x2f\x3a-\x40\x5b-\x5e\x60\x7b-\x7f   -​    　﻿]{1,40})*$', false));
 
 -- 사후 확인: 권한 경계 그대로, 새 칸은 text[]·not null·기본값 '{}'·칸 단위 권한 없음·모두 빈 목록, 검사 하나(검증됨),
