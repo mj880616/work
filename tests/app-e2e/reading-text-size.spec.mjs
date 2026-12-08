@@ -117,9 +117,9 @@ for (const [label, width] of [['phone-390', 390], ['pc-1280', 1280]]) {
     expect((await expectDocIconRule(page, acts)).map(b => b.name)).toEqual(['원래 페이지 (새 창)', '글자 작게', '글자 크게', '이 글 메뉴']);
     expect((await bigger.boundingBox()).height).toBeLessThanOrEqual(32);
 
-    // 밑줄 하나 긋고 시작.
+    // 형광펜 하나 칠하고 시작(V89-HL2: [밑줄 저장] 대신 색 점).
     await pick(page, QUOTE);
-    await page.locator('div[data-hl-bar]').getByRole('button', { name: '밑줄 저장' }).click();
+    await page.locator('div[data-hl-bar]').getByRole('button', { name: '형광펜 노랑' }).click();
     await expect.poll(() => s.hlPosts.length).toBe(1);
     const mark = prose(page).locator('mark.hl-mark');
     await expect(mark).toHaveText(QUOTE);

@@ -4,6 +4,7 @@ import {signInWithSession} from './helpers/session-login.mjs';
 import {installViewPrefsServer} from './helpers/view-prefs-server.mjs';
 import {server,installServer} from './helpers/report-plan-marks-server.mjs';
 
+import {fillRecordText} from './helpers/record-doc.mjs';
 // S58-4 BIZ-보고할일정 PR B(설계 docs/design/biz-report-plan-link.md 4-1 · 6절 B, 시안 docs/design/mockups/biz-report-plan-link.html ①).
 // 일정 달력(월·주·목록·그날 창)과 홈 그날 일정 줄에서 보고할 일정 앞에 □, 그 일정에 이어 보고를 썼으면 ✓.
 // ✓를 누르면 그 보고가 열리고, □를 누르면 그 일정이 채워진 사업 보고 쓰기 창이 열린다([결과 남기기]와 같은 길).
@@ -103,7 +104,7 @@ for(const width of [412,1280])test(`${width} 월 보기: □를 누르면 그 �
   await expectMark(page,'month','todo2','todo');
   await mark(page,'month','todo2').click();
   await expectWriteWindow(page,'분기 계획 모임');
-  await page.locator('#meetingTranscript').fill('가짜 결과 내용');
+  await fillRecordText(page.locator('#meetingTranscript'),'가짜 결과 내용');
   await page.locator('#saveMeetingBtn').click();
   await expect(page.locator('#meetingModal')).toBeHidden();
   expect(state.reportPosts).toHaveLength(1);

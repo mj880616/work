@@ -397,7 +397,7 @@ test('C9 조직 줄 우클릭: 고르지 않은 줄은 [열기]·[쟁의 단계 
  // ⋯ 그냥 누르기는 [열기] 없이
  await page.keyboard.press('Escape');await expect(menu).toBeHidden();
  await page.locator('#soTeamMore').click();
- await expect(menu).toBeVisible();expect(await menuLabels(page)).toEqual(['새 담당조직','부서 묶음 만들기','노조 묶음 만들기','묶음 만들기','쟁의 단계 관리','조직 기록 자료 모으는 폴더','여러 개 선택해 삭제','쓰는 법']); // HELP-메뉴안쓰는법: 화면 ⋯ 맨 아래 '쓰는 법'. S71-35: 맨 위 '새 담당조직' ─ 부서·노조 묶음 만들기 ─ 그다음 원래 항목([묶음 만들기]부터)
+ await expect(menu).toBeVisible();expect(await menuLabels(page)).toEqual(['새 담당조직','부서 묶음 만들기','노조 묶음 만들기','묶음 만들기','쟁의 단계 관리','조직 기록 자료 모으는 폴더','여러 개 선택해 삭제','휴지통 0','쓰는 법']); // HELP-메뉴안쓰는법: 화면 ⋯ 맨 아래 '쓰는 법'. S71-35: 맨 위 '새 담당조직' ─ 부서·노조 묶음 만들기 ─ 그다음 원래 항목([묶음 만들기]부터)
  await page.keyboard.press('Escape');
  // 우클릭 메뉴의 [쟁의 단계 관리]도 그대로 열린다
  await row(page,other).click({button:'right'});

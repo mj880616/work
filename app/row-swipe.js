@@ -9,7 +9,10 @@
 // - 상태는 화면 메모리에만(열린 줄 하나, 고른 줄 묶음). 기기에 저장하지 않는다.
 // 쓰는 법: bindRowSwipe(목록을 담은 고정 칸, {row:'줄 선택자', enabled:()=>bool,
 //   actions:row=>({start:PICK|{key,label,tone,icon}|null, end:[{key,label,tone,icon}, …]|{…}|null}), run:(key,row)=>void,
-//   select:{attr:'줄 id 속성', acts:()=>[{key,label,danger}], run:(key,ids)=>Promise, open?:row=>void(그 목록에 이미 있는 고르기를 여는 길)}})
+//   select:{attr:'줄 id 속성', acts:()=>[{key,label,danger}], run:(key,ids)=>Promise, open?:row=>void(그 목록에 이미 있는 고르기를 여는 길)},
+//   key?:row=>'줄 열쇠'(없으면 select.attr)})
+// 돌려주는 것: {close, picking, stopPicking, hold, restore, keep} — 목록을 통째로 다시 그리는 주인은 그리기를 keep(paint)로 감싼다
+//   (또는 그리기 전 hold(), 그린 뒤 restore(held) — 아래 '열린 칸 지키기').
 import {swipeIntent, swipeEdge, rowOffset, rowSettle, openOffset, cellWidth, endCells, isPair, sides, pickedLabel, SWIPE_BTN} from './row-swipe-model.mjs';
 import {claimGesture, claimedSince} from './gesture-claim.js';
 import {partStyles} from './part-styles.js';
@@ -39,8 +42,8 @@ let roots = 0;
 // 누가 손짓을 가졌으면 아무것도 하지 않는다. claimedSince는 지금까지처럼 여기서도 부를 수 있다.
 export {claimedSince};
 
-export function bindRowSwipe(root, {row, enabled = () => true, actions, run, select = null}) {
-  const none = {close() {}, picking:() => false, stopPicking() {}};
+export function bindRowSwipe(root, {row, enabled = () => true, actions, run, select = null, key = null}) {
+  const none = {close() {}, picking:() => false, stopPicking() {}, hold:() => null, restore() {}, keep:paint => paint()};
   if (!root || root.dataset.rowSwipe) return none;
   const rootId = String(++roots);
   root.dataset.rowSwipe = rootId;
@@ -229,5 +232,47 @@ export function bindRowSwipe(root, {row, enabled = () => true, actions, run, sel
   }, true);
   document.addEventListener('pointerdown', e => { if (open && !root.contains(e.target)) close(); }, true);
   window.addEventListener('scroll', e => { if (open && !drag && e.target instanceof Node && e.target.contains?.(open.el)) close(); }, {capture:true, passive:true});
-  return {close, picking, stopPicking};
+
+  // ---- 목록을 통째로 다시 그릴 때 열린 칸 지키기 ----
+  // V91-ST1: 목록 주인이 늦게 온 자료(예: 일정 목록의 할 일)로 줄을 모두 새로 그리면, 열려 있던 칸(줄 바로 뒤에 붙인 칸 묶음)이 옛 줄과 함께 빠져
+  // 사용자가 연 칸이 말없이 사라지고, 칸을 누르던 손가락의 click도 허공에 떨어졌다. 목록 주인은 다시 그리기 전에 hold(), 그린 뒤 restore(held)를 부른다.
+  // 같은 줄(줄 열쇠 + 같은 열쇠 중 몇 번째)을 새로 그린 줄에서 찾아, 열린 칸은 새 줄의 지금 칸 목록으로 같은 쪽에 움직임 없이 다시 열고,
+  // 밀던 손가락은 새 줄을 이어 민다. 그 줄이 없어졌거나 그쪽 칸이 없어졌으면 닫는다. 지연·덮어쓰기 없이 다시 그리는 그 자리에서 한 번에 끝난다.
+  const keyOf = el => (key ? key(el) : select ? idOf(el) : '') || '';
+  const same = k => [...root.querySelectorAll(row)].filter(r => keyOf(r) === k);
+  const mark = el => { const k = keyOf(el); return k ? {k, n:same(k).indexOf(el)} : null; };
+  const find = m => (m ? same(m.k)[Math.max(0, m.n)] || null : null);
+  // 새 줄에 칸 묶음을 붙이고 x 자리에 바로 그린다(밀리는 움직임 없이 — 밀던 중이면 is-drag를 그대로 둔다).
+  function reopen(el, acts, has, x, side, dragging) {
+    const state = squeezeBase({el, acts, has, layer:layerFor(el, acts), x:0}); state.side = side;
+    el.classList.add('is-drag'); paint(state, x); void el.offsetWidth;
+    if (!dragging) el.classList.remove('is-drag');
+    return state;
+  }
+  function hold() {
+    return {open:open?.el.isConnected ? {state:open, at:mark(open.el), side:open.side} : null,
+      drag:drag?.el.isConnected ? {d:drag, at:mark(drag.el), x:drag.state?.x || 0} : null};
+  }
+  function restore(held) {
+    if (!held) return;
+    const o = held.open, h = held.drag;
+    let moved = null; // 옛 열린 칸 → 새 열린 칸
+    if (o && open === o.state && !o.state.el.isConnected) {
+      open = null;
+      const el = find(o.at), acts = el && actsOf(el), has = acts ? sides(acts) : {};
+      const dragging = !!(h && drag === h.d && h.d.state === o.state && h.d.on);
+      if (el && has[o.side]) open = moved = reopen(el, acts, has, dragging ? h.x : openOffset(o.side, has.end), o.side, dragging);
+    }
+    if (!h || drag !== h.d || h.d.el.isConnected) return;
+    const d = drag, el = find(h.at), acts = el && actsOf(el), has = acts ? sides(acts) : {};
+    if (!el || (!has.start && !has.end)) { drag = null; return; }
+    Object.assign(d, {el, acts, has});
+    if (d.on) try { el.setPointerCapture(d.id); } catch { /* 손가락이 이미 떨어졌거나 합성 손가락: 잡지 못해도 목록(root)이 받는다. */ }
+    if (o && d.state === o.state) d.state = moved;
+    else if (d.on && d.state) d.state = reopen(el, acts, has, h.x, d.state.side, true);
+    if (d.on && !d.state) d.state = reopen(el, acts, has, h.x, undefined, true);
+  }
+  // keep(paint): 그리기 하나를 hold·restore로 감싼다(공용 keepMenus와 같은 꼴).
+  function keep(paint) { const held = hold(); try { return paint(); } finally { restore(held); } }
+  return {close, picking, stopPicking, hold, restore, keep};
 }

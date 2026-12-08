@@ -11,7 +11,9 @@ const {originAfterEdit}=await import('../app/library-ai-fill.js');
 const {lastSeen}=await import('../app/split-last.js');
 const {reportKindOf}=await import('../app/report-kinds.mjs');
 const {createReportSummaries}=await import('../app/report-link-summaries.js');
-const pureModels={createReportSummaries,...await import('../app/meeting-when.js'),...await import('../app/report-kinds.mjs'),...await import('../app/report-words.mjs'),...await import('../app/report-links-model.mjs'),...await import('../app/record-doc.mjs'),...await import('../app/note-preview.mjs'),...await import('../app/pick-fold.mjs')};
+const pureModels={createReportSummaries,...await import('../app/meeting-when.js'),...await import('../app/report-kinds.mjs'),...await import('../app/report-words.mjs'),...await import('../app/report-links-model.mjs'),...await import('../app/record-doc.mjs'),...await import('../app/note-preview.mjs'),...await import('../app/pick-fold.mjs'),...await import('../app/meeting-doc.mjs'),
+  // V90-BR1: 사업 보고 글 칸은 편집기(record-text-write.js, DOM)이지만 저장이 읽는 글자는 그대로 글 상자 값이다 — 이 시험은 글자 길만 본다.
+  setRecordDoc:(box,{text=''}={})=>{box.value=text;},recordDocOf:()=>null,recordDocTouched:()=>false};
 
 // Execute actual declarations unchanged; omit startup, imported presentation and events.
 // API/DOM here are synthetic. Active route/click behavior is covered by the browser spec.

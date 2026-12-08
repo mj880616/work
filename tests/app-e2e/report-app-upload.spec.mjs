@@ -10,6 +10,7 @@ import {signInWithSession} from './helpers/session-login.mjs';
 import {openMeetingResult,closeMeetingResult} from './helpers/meeting-open.mjs';
 
 import {addReport} from './helpers/report-add.mjs';
+import {fillRecordText} from './helpers/record-doc.mjs';
 const BASE=process.env.APP_E2E_ORIGIN||'http://127.0.0.1:8123';
 const SB='https://xmlkxfjeagycwttklxjw.supabase.co';
 const ANDROID='Mozilla/5.0 (Linux; Android 14; wv) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0 Mobile Safari/537.36 KPTUAndroid/0.5.7';
@@ -184,7 +185,7 @@ test.describe('폰 앱(가짜 다리)',()=>{
     const select=page.locator('#meetingNameSelect');if(await select.isVisible())await select.selectOption('__other__');
     await page.locator('#meetingTitle').fill('가짜 새 회의');
     await fillDateTime(page,'#meetingAt','2026-11-10T10:00');
-    await page.locator('#meetingTranscript').fill('가짜 결과');
+    await fillRecordText(page.locator('#meetingTranscript'),'가짜 결과');
     await page.locator('#meetingPhotoFiles').setInputFiles([photo(1),photo(2)]);
     await page.locator('#meetingFiles').setInputFiles([paper()]);
     await page.locator('#saveMeetingBtn').click();

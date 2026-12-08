@@ -3,9 +3,11 @@
    html·body 같은 페이지 바탕은 share/share.css에 둔다(편집 화면에 새지 않게). */
 .sr-wrap,.sr-wrap *{box-sizing:border-box}
 .sr-wrap{display:flex;flex-direction:column;gap:14px;padding:20px 16px 12px;color:var(--kptu-ink);font-family:-apple-system,BlinkMacSystemFont,"Noto Sans KR","Apple SD Gothic Neo","Malgun Gothic",sans-serif;font-size:var(--ds-text-read);line-height:1.65}
-/* 글 줄 폭: 제목·요약·글 칸은 읽기 폭까지만. 글 칸(.sr-doc) 안의 사진·표·사진 묶음은 제한하지 않는다. */
+/* 글 줄 폭: 제목·요약·글 칸은 읽기 폭까지만. 글 칸(.sr-doc) 안의 표·코드는 제한하지 않는다.
+   V91-BL1 ①(#3785): 글 칸은 노트 읽기와 같은 글 폭 묶음(.line-w, ed-doc.css)으로 그려 사진이 노트 화면과 같은 크기·자리에 놓인다. 그 글 폭 = 읽기 폭. */
 .sr-title,.sr-summary,.sr-block:not(.sr-doc){max-width:var(--ds-read-line-width)}
 .sr-doc .ed-doc>:is(p,h1,h2,h3,h4,h5,h6,ul,ol,blockquote,pre,details,hr){max-width:var(--ds-read-line-width)}
+.sr-doc.line-w,.sr-doc.line-w>.ed-doc{--line-w:var(--ds-read-line-width)}
 .sr-title{margin:4px 0 0;font-size:22px;font-weight:var(--ds-weight-medium);line-height:1.35;word-break:normal;overflow-wrap:anywhere}
 .sr-h{margin:0 0 10px;font-size:var(--ds-text-section);font-weight:var(--ds-weight-medium);color:var(--ds-section-ink)}
 .sr-summary{padding:14px 16px;border-radius:var(--ds-radius-box);background:var(--ds-select-bg);box-shadow:var(--kptu-shadow-select);color:var(--kptu-ink)}

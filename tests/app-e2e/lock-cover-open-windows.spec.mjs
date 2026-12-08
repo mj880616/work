@@ -6,6 +6,7 @@
 import { test, expect } from '@playwright/test';
 import { openHome } from './helpers/home-entry.mjs';
 
+import {fillRecordText} from './helpers/record-doc.mjs';
 const SB = 'https://xmlkxfjeagycwttklxjw.supabase.co';
 const WORDS = '쓰던 글 S71-38';
 
@@ -82,9 +83,9 @@ const CASES = [
       await addMenu(page, 'report');
       await page.locator('#reportKindSheet [data-sheet-value="meeting"]').click();
       await expect(page.locator('#meetingModal')).toBeVisible();
-      await page.locator('#meetingTranscript').fill(WORDS);
+      await fillRecordText(page.locator('#meetingTranscript'),WORDS);
       await page.locator('#meetingTranscript').evaluate(el => { el.dataset.s71Mark = '1'; });
-      await page.locator('#meetingTranscript').focus();
+      await page.locator('#meetingTranscriptDoc .ProseMirror').focus(); // V90-BR1: 결과 원문 = 노트 편집기
     },
     hidden: [WORDS, '회의명'],
     after: async page => {
@@ -155,7 +156,7 @@ test('S71-38 PC 1280 사업 보고: 잠긴 동안 친 숫자는 가린 칸에 �
   await page.keyboard.type('1234');
   await expect(page.locator('#meetingModal')).toBeVisible();
   await expect(page.locator('#meetingTranscript')).toHaveValue(WORDS);
-  await expect(page.locator('#meetingTranscript')).toBeFocused();
+  await expect(page.locator('#meetingTranscriptDoc .ProseMirror')).toBeFocused();
 });
 
 test('S71-38 폰 390 기능 잠금(하루 기록, 앱 닫을 때): 하루 기록 위에 메뉴를 연 채 갔다 오면 잠금 화면이 맨 위, [✕]도 눌림', async ({ page }) => {
