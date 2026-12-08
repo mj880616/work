@@ -1966,6 +1966,11 @@ body:has(.modal:not(.hidden):not([role="region"]), #appView .view-panel:not(.hid
   #appView :is(#teamView,#meetingsView):not(.hidden) > *{ flex:1 0 100%; min-width:0; }
   #appView :is(#teamView,#meetingsView):not(.hidden) > :is([data-orgbiz-tabs],.screen-line-slot){ flex:none; }
   #appView #teamView:not(.hidden) > .screen-line-slot{ margin-top:0; margin-right:0; margin-left:auto; }
+  /* V90-TB2(2026-12-08 사용자 결정 '[목록|전체 표]도 폴드 펼침·PC에서 화면 전용 단추는 맨 윗줄 오른쪽 규칙대로 같은 자리로', UI-화면메뉴안으로): 조직 탭의 보기 단추 [목록 ▾]는
+     그 화면 첫 줄 오른쪽 끝, ⋯ 바로 앞(사업 관리 첫 줄이 본보기). 오른쪽 맞춤은 이 단추의 자동 여백이 맡고 ⋯(.screen-line-slot)는 단추 바로 뒤에 붙는다.
+     사업 관리의 [목록 ▾]는 그대로(조직 탭만). 큰 탭 줄 자체가 안 그려지면(.orgbiz-tabs 없음) ⋯가 예전처럼 오른쪽 끝을 맡는다. */
+  #appView #teamView:not(.hidden) > [data-orgbiz-tabs].orgbiz-tabs{ margin-left:auto; }
+  #appView #teamView:not(.hidden) > [data-orgbiz-tabs].orgbiz-tabs + .screen-line-slot{ margin-left:0; }
   #appView #meetingsView:not(.hidden) > .report-top{ flex:1 0 auto; width:auto; }
 }
 

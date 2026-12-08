@@ -23,6 +23,7 @@ import {SPLIT_QUERY} from './screen-width.mjs';
 import {waitHtml, emptyHtml} from './wait-state.js';
 import {flashRecord, orgRecordSelector} from './record-flash.js';
 import {word} from './brand/brand.mjs';
+import {teamSegHtml} from './org-team-seg.mjs';
 import {register as registerTabView, refresh as refreshTabView} from './org-biz-tabs.js'; // ORG-탭안보기메뉴: PC 큰 탭 [조직 관리] 안 보기 메뉴
 
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
@@ -53,7 +54,7 @@ function install() {
   const {section} = st;
   if (!section.querySelector('#soTeamTabs')) {
     section.insertAdjacentHTML('afterbegin', // S70-54: 옛 머리 줄(#soTeamHead)은 없다 — 보기 탭이 화면 첫 줄
-      word('<div id="soTeamTabs" class="so-team-tabs ds-seg" role="tablist" aria-label="조직 관리 보기"><button type="button" role="tab" class="so-team-tab ds-seg-btn" data-so-view="list" aria-selected="true" tabindex="0">목록</button><button type="button" role="tab" class="so-team-tab ds-seg-btn" data-so-view="table" aria-selected="false" tabindex="-1">전체 표</button></div>'));
+      teamSegHtml());
   }
   if (!section.querySelector('#soOverview')) section.insertAdjacentHTML('beforeend', word('<section id="soOverview" class="oa wd-st" aria-label="조직 관리 이번 주 보고" hidden></section>'));
   // PC 좌우 격자에서 소탭 줄이 맨 위 한 줄을 갖고 목록·상세 칸은 그 아래 같은 줄에 머문다(suborganizations.css .so-has-tabs).
@@ -99,6 +100,8 @@ function placeTabs() {
   tabs.classList.toggle('ds-seg-sm', up);
   if (up) { if (tabs.parentElement !== host) host.append(tabs); }
   else if (tabs.parentElement !== st.section) st.section.prepend(tabs);
+  // V90-TB2: 진짜 탭이 들어왔으니 org-biz-tabs.js가 미리 둔 같은 폭의 자리 표시(org-team-seg.mjs)는 임무 끝 — 탭이 놓이는 같은 작업 안에서 치워 한 번에 최종 모양(찾기 칸 폭 그대로).
+  host?.querySelector('.screen-seg-hold')?.remove();
 }
 function bindTabsPlace() {
   if (placeBound) return; placeBound = true;

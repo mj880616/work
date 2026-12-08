@@ -97,8 +97,8 @@ test('탭 안 보기 메뉴 표: 조직 관리 [목록|전체 표], 사업 관�
   // 사업 관리 보기 값·글자는 사업 보고 보기 목록(report-views-model.mjs)·서버 칸(view-prefs.js REPORT_VIEWS)과 같다.
   assert.match(read('app/report-views-model.mjs'), /\{value: 'list', label: '목록'\},\n  \{value: 'calendar', label: '달력'\},\n  \{value: 'photo', label: '사진'\}/);
   assert.match(read('app/view-prefs.js'), /export const REPORT_VIEWS = Object\.freeze\(\['list', 'calendar', 'photo'\]\)/);
-  // 조직 관리 보기 값은 org-overview.js의 [목록|전체 표](data-so-view list·table).
-  assert.match(read('app/org-overview.js'), /data-so-view="list"[^>]*>목록<\/button>[^]*data-so-view="table"[^>]*>전체 표<\/button>/);
+  // 조직 관리 보기 값은 [목록|전체 표](data-so-view list·table) — 글자·모양 정의는 org-team-seg.mjs 한 곳(org-overview.js가 그린다).
+  assert.match(read('app/org-team-seg.mjs'), /data-so-view="list"[^>]*>목록<\/button>[^]*data-so-view="table"[^>]*>전체 표<\/button>/);
 });
 
 test('탭 안 보기 메뉴 주인: 상태는 각 화면, 탭은 읽고 그 화면의 바꾸기를 부른다(한 곳·한 길)', () => {

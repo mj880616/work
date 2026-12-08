@@ -9,6 +9,7 @@ import {word} from './brand/brand.mjs';
 import {visibleTabs, stepTab, PC_TAB_MENU_QUERY, SHORT_TAB_QUERY, tabText, tabViews, hasViewMenu, tabViewOf, tabViewLabel, viewButtonName} from './org-biz-tabs.mjs';
 import {bindTabSwipe} from './tab-swipe.js';
 import {createAnchoredMenu} from './anchored-menu.js';
+import {teamSegHoldHtml} from './org-team-seg.mjs';
 
 // 서버 기능 목록(app_my_features 답). loader-v2.js의 고친 이름 약속이 같이 준다(기다려도 이미 끝나 있음). 없으면 null = 빼지 않음.
 const boot = globalThis.__KPTU_CUSTOM_WORDS__;
@@ -140,6 +141,11 @@ function placeHome(view = window.KPTURouter?.current) {
 // 좌우 밀기: 공용 tab-swipe.js 한 곳(NAV-파일안브리핑에서 [파일] 하위 탭 줄과 함께 쓰려고 옮김, 동작 그대로).
 const bindSwipe = (panel, viewNow) => bindTabSwipe(panel, viewNow, (view, dir) => stepTab(view, dir, features));
 const onView = names => () => { const v = window.KPTURouter?.current; return names.includes(v) ? v : null; };
+
+// V90-TB2(2026-12-08): 폰·폴드 앱 머리 줄의 [목록|전체 표] 자리(index.html [data-screen-seg="head"])는 늦게 오는 org-overview.js가 채운다. 들어오기 전 찾기 칸이 넓었다가 좁아지지 않게
+// 같은 폭의 자리 표시를 이 모듈이 첫 화면 전에 미리 둔다(보이는 때는 topbar-actions.css .screen-seg-hold — 조직 관리 칸이 열려 있을 때만, 진짜 탭이 놓이면 org-overview.js placeTabs가 치운다).
+const segSlot = document.querySelector('#appView [data-screen-seg="head"]');
+if (segSlot && !segSlot.querySelector('.screen-seg-hold') && visibleTabs(features).some(tab => tab.id === 'team')) segSlot.insertAdjacentHTML('beforeend', teamSegHoldHtml());
 
 paint();
 for (const slot of slots()) bindMenu(slot);

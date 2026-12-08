@@ -78,7 +78,9 @@ test('같은 줄 판정(sameLine·similarBody): 같은 날(±1일)·비슷한 �
 test('DESK-전체현황표 → ORG-기록하나로 O-4 화면 연결: 소탭 [목록|전체 표]는 org-overview.js 하나, 칸은 조직보고 창 공용 부품(record-window-view.js)이 그린다', () => {
   const ov = read('app/org-overview.js'), so = read('app/suborganizations.js');
   assert.match(so, /import\('\.\/org-overview\.js'\)/);
-  assert.match(ov, /data-so-view="list"[^>]*>목록</);assert.match(ov, /data-so-view="table"[^>]*>전체 표</);
+  const seg = read('app/org-team-seg.mjs'); // [목록|전체 표] 글자·모양 정의 한 곳(V90-TB2) — org-overview.js가 이것으로 그린다
+  assert.match(ov, /import \{teamSegHtml\} from '\.\/org-team-seg\.mjs'/);
+  assert.match(seg, /data-so-view="list"[^>]*>목록</);assert.match(seg, /data-so-view="table"[^>]*>전체 표</);
   assert.match(ov, /import \{[^}]*createRecordWindow[^}]*\} from '\.\/record-window-view\.js'/);
   assert.doesNotMatch(ov, /weekly-org-lines\.js/, '담당조직 표는 옛 주별 줄 부품을 쓰지 않는다');
   assert.match(ov, /import \{[^}]*weekPickHtml[^}]*\} from '\.\/week-pick\.js'/);

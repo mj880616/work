@@ -91,7 +91,7 @@ for(const width of [390,412,700])test(`${width}px: [목록|전체 표]는 조직
  expect(errors).toEqual([]);
 });
 
-for(const width of [884,1280])test(`${width}px(PC 틀): 큰 탭은 왼쪽 메뉴 하위 줄·보기는 켜진 큰 탭 안 메뉴 그대로, 아래 고정 줄·머리 줄 [목록|전체 표] 없음`,async({page})=>{
+for(const width of [884,1280])test(`${width}px(PC 틀): 큰 탭은 왼쪽 메뉴 하위 줄·보기는 켜진 큰 탭 안 메뉴, 아래 고정 줄·머리 줄 [목록|전체 표] 없음`,async({page})=>{
  const errors=await fixture(page,width,900);
  await openTab(page,'team');
  const tabs=page.locator('#teamView [data-orgbiz-tabs]');
@@ -101,19 +101,33 @@ for(const width of [884,1280])test(`${width}px(PC 틀): 큰 탭은 왼쪽 메뉴
  await expect(page.locator('#teamView [data-orgbiz-menu="team"] [data-orgbiz-view-now]')).toHaveText('목록');
  const tb=await rect(tabs);
  expect(tb.y).toBeLessThan(200);
+ // V90-TB2: 조직 탭의 [목록 ▾]는 그 화면 첫 줄 오른쪽 끝(⋯ 바로 앞) — '화면 전용 단추는 첫 줄 오른쪽 끝' 규칙, 사업 관리 첫 줄이 본보기. 첫 줄 왼쪽에 남지 않는다.
+ const menuBtn=await rect(page.locator('#teamView [data-orgbiz-menu="team"]')),panel=await rect(page.locator('#teamView')),tools=page.locator('#teamView > .screen-line-slot');
+ await expect(tools).toBeVisible();
+ const tl=await rect(tools);
+ expect(menuBtn.x,'[목록 ▾]가 첫 줄 왼쪽에 있음').toBeGreaterThan(panel.x+panel.w/2);
+ expect(tl.x-menuBtn.r,'[목록 ▾]는 ⋯ 바로 앞').toBeGreaterThanOrEqual(-1);
+ expect(tl.x-menuBtn.r,'[목록 ▾]와 ⋯ 사이가 벌어짐').toBeLessThanOrEqual(16);
+ expect(Math.abs(menuBtn.y+menuBtn.h/2-(tl.y+tl.h/2)),'[목록 ▾]와 ⋯가 같은 줄').toBeLessThanOrEqual(3);
+ expect(panel.r-tl.r,'⋯가 줄 오른쪽 끝').toBeLessThanOrEqual(2);
+ // 조직 탭에서만: 사업 관리의 [목록 ▾]는 원래 자리(첫 줄 왼쪽) 그대로.
+ await openTab(page,'meetings');
+ const mb=await rect(page.locator('#meetingsView [data-orgbiz-menu="meetings"]')),mp=await rect(page.locator('#meetingsView'));
+ expect(mb.x,'사업 관리 [목록 ▾]가 옮겨짐').toBeLessThan(mp.x+mp.w/2);
  expect(errors).toEqual([]);
 });
 
 // 열 때 한 번에 최종 모양: 탭이 위에 그려졌다가 내려가거나, [목록|전체 표]가 자리를 옮기지 않는다(매 프레임 기록).
-test('412px: 조직·사업을 열 때 큰 탭이 맨 위에 그려졌다 내려가지 않고, [목록|전체 표]도 자리가 한 번 정해진 뒤 바뀌지 않는다',async({page})=>{
- const errors=await fixture(page,412);
+for(const width of [360,412,700])test(`${width}px: 조직·사업을 열 때 큰 탭이 맨 위에 그려졌다 내려가지 않고, [목록|전체 표]·찾기 칸도 자리가 한 번 정해진 뒤 바뀌지 않는다`,async({page})=>{
+ const errors=await fixture(page,width);
  await page.evaluate(()=>{
   const log=window.__tbLog=[];
   const sample=()=>{
    const t=document.querySelector('#teamView [data-orgbiz-tabs]'),s=document.querySelector('#soTeamTabs');
    const vis=el=>el&&el.checkVisibility&&el.checkVisibility();
    const r=el=>{const b=el.getBoundingClientRect();return [Math.round(b.x),Math.round(b.y),Math.round(b.width),Math.round(b.height)]};
-   log.push({big:vis(t)?r(t):null,seg:vis(s)?r(s):null,segIn:s?(s.closest('.mobile-shell-header')?'head':'body'):null});
+   const f=document.querySelector('.mobile-shell-header .mobile-shell-find'),inp=f&&f.querySelector('input,button,.gs-field');
+   log.push({big:vis(t)?r(t):null,seg:vis(s)?r(s):null,segIn:s?(s.closest('.mobile-shell-header')?'head':'body'):null,find:vis(f)?r(f):null,inner:vis(inp)?r(inp):null});
    window.__tbRaf=requestAnimationFrame(sample);
   };
   sample();
@@ -129,6 +143,12 @@ test('412px: 조직·사업을 열 때 큰 탭이 맨 위에 그려졌다 내려
  expect(segs.length).toBeGreaterThan(0);
  expect(segs.every(l=>l.segIn==='head'),'[목록|전체 표]가 머리 줄 밖에 보인 프레임').toBe(true);
  expect(new Set(segs.map(l=>l.seg.join(','))).size,'[목록|전체 표] 자리가 바뀜').toBe(1);
+ // 늦게 오는 [목록|전체 표]의 자리·폭을 처음부터 잡는다: 찾기 칸 자리·폭이 처음 그린 프레임부터 끝까지 같다(조직 탭이 열린 프레임부터).
+ const finds=log.filter(l=>l.find&&l.big);
+ expect(finds.length,'찾기 칸이 그려진 프레임').toBeGreaterThan(0);
+ expect(new Set(finds.map(l=>l.find.join(','))).size,`찾기 칸 자리·폭이 바뀜: ${[...new Set(finds.map(l=>l.find.join(',')))].join(' → ')}`).toBe(1);
+ const inners=finds.filter(l=>l.inner);
+ if(inners.length)expect(new Set(inners.map(l=>l.inner.join(','))).size,'찾기 단추 자리가 바뀜').toBe(1);
  expect(errors).toEqual([]);
 });
 
