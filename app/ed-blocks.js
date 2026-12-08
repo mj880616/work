@@ -138,6 +138,7 @@ export function mountBlocks({pm, view, schema, root, box, bar = root, handles = 
     if (!b || (!chosen && (!on || phone()))) { grip.hidden = true; shown = null; if (phone() && grip.isConnected) grip.remove(); return; }
     if (chosen && !grip.isConnected) box.insertBefore(grip, line);
     shown = b; shown.chosen = chosen;
+    shown.doc = view.state.doc; shown.sel = view.state.selection; // 이 손잡이를 놓았을 때의 글·커서(update가 마우스 자리를 쓸지 가름)
     const r = b.dom.getBoundingClientRect(), host = box.getBoundingClientRect();
     const lineH = parseFloat(getComputedStyle(b.dom).lineHeight) || 22;
     grip.hidden = false;
@@ -834,8 +835,11 @@ export function mountBlocks({pm, view, schema, root, box, bar = root, handles = 
     const c = chosenTop();
     if (c) { place(c, true); return; }
     if (!on) { place(null); return; }
-    if (touchy() || !shown || !shown.dom.isConnected || shown.chosen) place(topOfSelection());
-    else if (shown) { const b = tops().find(x => x.index === shown.index); place(b || topOfSelection()); }
+    // 손잡이 자리는 여기 한 곳에서 정한다: 글이 바뀌었거나 커서가 움직였으면(Enter·글 입력·↑↓·붙여넣기·지우기·'/'·Alt+↑↓) 커서 블록이 이기고,
+    // 둘 다 그대로면(마우스만 움직임) 마지막으로 마우스가 가리킨 블록(pointermove가 place)을 그대로 둔다.
+    const hover = !touchy() && shown && !shown.chosen && shown.dom.isConnected && shown.doc === view.state.doc && shown.sel.eq(view.state.selection);
+    if (hover) { const b = tops().find(x => x.index === shown.index); place(b || topOfSelection()); }
+    else place(topOfSelection());
   }
   function setOn(next) {
     on = !!next;
