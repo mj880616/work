@@ -102,8 +102,8 @@ const labelOfRoom = key => state.rooms.get(key)?.room_label || state.lines.find(
 
 // ---------- data
 async function readLines(from, to) { return (await readRoomDayLines(chunksOf(from, to), rt)).map(lineOf).filter(Boolean); }
-// TG-불러오기속도(S70-31): 읽기는 모두 처음에 함께 부르고, 첫 목록은 LOAD_PLAN.first(방·날 줄·방 상태·폴더·고친 요약)만 기다려 그린다.
-// 나머지(LOAD_PLAN.later)는 다 오면 한 번 더 그린다(fillLater). 요청·꼬리표·안 본 것·제목·고정 칸은 그때 채워진다(실패해도 목록은 그대로).
+// TG-불러오기속도(S70-31): 읽기는 모두 처음에 함께 부르고, 첫 목록은 LOAD_PLAN.first(방·날 줄·방 상태·폴더·고친 요약·고정한 소식 띠)만 기다려 그린다.
+// 나머지(LOAD_PLAN.later)는 다 오면 한 번 더 그린다(fillLater). 요청·꼬리표·안 본 것·제목·고정 방 줄은 그때 채워진다(실패해도 목록은 그대로).
 // 다시 그릴 때 꾹 누르는 중이면 손을 뗀 뒤 그린다(STAB-텔레그램방고정시험: 누르던 줄이 바뀌어 메뉴가 열리지 않던 문제).
 let laterWait = null;
 function startReads(from, today) {
@@ -124,13 +124,13 @@ function startReads(from, today) {
 async function load() {
   const owner = scopeOf(rt), me = ++run; if (!state.loaded) paint();
   const today = kstDay(), first = firstWindow(today), from = state.from && state.from < first.from ? state.from : first.from;
-  const reads = startReads(from, today);
+  const reads = startReads(from, today), pinsWas = state.pins; // 읽는 사이 화면에서 바꾼 고정은 덮지 않는다(같은 목록일 때만 바꿈)
   laterWait = fillLater(reads, me, owner).catch(() => {});
   try {
-    const {lines, rooms:roomState, folders, edits} = await reads.first;
+    const {lines, rooms:roomState, folders, edits, pins} = await reads.first;
     if (me !== run || owner !== scopeOf(rt)) return;
     const {rooms, pinReady, newsReady = false} = roomState;
-    Object.assign(state, {owner, loaded:true, missing:false, error:'', pinReady, newsReady, pinLines:withRoomState(state.pinLines, rooms), lines:withRoomState(lines, rooms), from, end:reachedEnd(from, today), folders, rooms, edits, se:null, dcache:new Map(), swipe:null});
+    Object.assign(state, {owner, loaded:true, missing:false, error:'', pinReady, newsReady, pinLines:withRoomState(state.pinLines, rooms), lines:withRoomState(lines, rooms), from, end:reachedEnd(from, today), folders, rooms, edits, pins:state.pins === pinsWas ? pins : state.pins, se:null, dcache:new Map(), swipe:null});
     if (state.folder && !folders.some(f => f.id === state.folder)) state.folder = '';
     if (state.mode === 'archive' && !archivedRooms(rooms, state.lines).length) leaveShelf();
   } catch (error) {
@@ -152,13 +152,12 @@ async function fillLater(reads, me, owner) {
     if (me !== run || owner !== scopeOf(rt)) return; setSenders(data);
     hold.afterHold(() => { if (me !== run) return; if (state.mode === 'senders') paintList(); if (state.sel || state.rsel) paintDetail(); });
   });
-  const was = {pins:state.pins, trashed:state.trashed, trashedDays:state.trashedDays};
+  const was = {trashed:state.trashed, trashedDays:state.trashedDays};
   let got; try { got = await reads.later; } catch { return; }
   try { await reads.first; } catch { return; }
   if (me !== run || owner !== scopeOf(rt) || state.error || state.missing) return;
-  const {days, orgs, pins, trashed, trashedDays, asks, marks, seen, titles, pinLines} = got;
+  const {days, orgs, trashed, trashedDays, asks, marks, seen, titles, pinLines} = got;
   if (titles) state.titles = titles;
-  if (state.pins === was.pins) state.pins = pins;
   if (state.trashed === was.trashed) state.trashed = trashed;
   if (state.trashedDays === was.trashedDays) state.trashedDays = trashedDays;
   const firstSeen = !state.seen;

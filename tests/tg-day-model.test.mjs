@@ -147,11 +147,12 @@ test('S70-65 밀기 칸(공용 줄 밀기): 날짜별 [폴더로][수정][삭제
   assert.deepEqual(ACTION_LABEL, {folder:'폴더로', edit:'수정', archive:'보관', trash:'삭제', unarchive:'꺼내기'});
 });
 
-// TG-불러오기속도(S70-31): 화면을 열 때 부르는 읽기의 차례. 첫 목록은 방·날 줄을 그리는 데 꼭 필요한 넷만 기다린다.
-test('요청 계획: 첫 목록은 방·날 줄·방 상태·폴더·고친 요약만, 나머지는 함께 부르되 늦게 채움, 겹치는 이름 없음', async () => {
+// TG-불러오기속도(S70-31): 화면을 열 때 부르는 읽기의 차례. 첫 목록은 방·날 줄을 그리는 데 꼭 필요한 것만 기다린다.
+// V92-STAB2: 목록 위 고정한 소식 띠(pins)도 첫 목록과 함께 — 늦게 끼어들면 목록이 아래로 밀린다.
+test('요청 계획: 첫 목록은 방·날 줄·방 상태·폴더·고친 요약·고정한 소식 띠만, 나머지는 함께 부르되 늦게 채움, 겹치는 이름 없음', async () => {
   const {LOAD_PLAN} = await import('../app/tg-day-model.mjs');
-  assert.deepEqual([...LOAD_PLAN.first], ['lines', 'rooms', 'folders', 'edits']);
-  for (const heavy of ['trashed', 'pins', 'marks', 'titles', 'senders', 'asks', 'seen', 'orgs']) assert.ok(LOAD_PLAN.later.includes(heavy), heavy);
+  assert.deepEqual([...LOAD_PLAN.first], ['lines', 'rooms', 'folders', 'edits', 'pins']);
+  for (const heavy of ['trashed', 'marks', 'titles', 'senders', 'asks', 'seen', 'orgs']) assert.ok(LOAD_PLAN.later.includes(heavy), heavy);
   const all = [...LOAD_PLAN.first, ...LOAD_PLAN.later];
   assert.equal(new Set(all).size, all.length);
   assert.ok(Object.isFrozen(LOAD_PLAN) && Object.isFrozen(LOAD_PLAN.first) && Object.isFrozen(LOAD_PLAN.later));
