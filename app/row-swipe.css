@@ -54,12 +54,13 @@
 #appView .row-ribbon-mark{ position:absolute; top:0; left:50%; width:var(--ds-ribbon-w); height:var(--ds-ribbon-h); transform:translateX(-50%); background:var(--kptu-info); clip-path:polygon(0 0,100% 0,100% 100%,50% 70%,0 100%); }
 #appView .row-ribbon:focus-visible{ outline:2px solid var(--kptu-info); outline-offset:1px; border-radius:2px; }
 #appView .now-hov{ align-items:center; }
-#appView .now-hov-ico{ all:unset; box-sizing:border-box; display:inline-grid; place-items:center; width:var(--ds-row-icon); height:var(--ds-row-icon); border-radius:var(--ds-radius-control,6px); color:var(--kptu-muted); cursor:pointer; -webkit-tap-highlight-color:transparent; }
-#appView .now-hov-ico svg{ width:var(--ds-row-icon-glyph); height:var(--ds-row-icon-glyph); fill:none; stroke:currentColor; stroke-width:1.6; stroke-linecap:round; stroke-linejoin:round; }
-#appView .now-hov-ico:hover{ color:var(--kptu-ink); background:color-mix(in srgb,var(--kptu-ink) 8%,transparent); }
-#appView .now-hov-ico[aria-pressed="true"]{ color:var(--kptu-info); }
-#appView .now-hov-ico[aria-pressed="true"] svg{ fill:currentColor; }
-#appView .now-hov-ico:focus-visible{ outline:2px solid var(--kptu-info); outline-offset:-2px; }
+#appView .now-hov .now-hov-ico{ all:unset; min-width:0; min-height:0; margin:0; padding:0; border:0; background:transparent; box-shadow:none; box-sizing:border-box; display:inline-grid; place-items:center; width:var(--ds-row-icon); height:var(--ds-row-icon); border-radius:var(--ds-radius-control,6px); color:var(--kptu-muted); cursor:pointer; -webkit-tap-highlight-color:transparent; }
+#appView .now-hov .now-hov-ico::before,#appView .now-hov .now-hov-ico::after{ content:none; } /* 공용 아이콘 단추(.icon-btn)가 늘려 붙이는 누르는 면은 아이콘끼리 겹쳐 서로 가리므로 끈다 — 아이콘 자체가 28px */
+#appView .now-hov .now-hov-ico svg{ width:var(--ds-row-icon-glyph); height:var(--ds-row-icon-glyph); fill:none; stroke:currentColor; stroke-width:1.6; stroke-linecap:round; stroke-linejoin:round; }
+#appView .now-hov .now-hov-ico:hover{ color:var(--kptu-ink); background:color-mix(in srgb,var(--kptu-ink) 8%,transparent); }
+#appView .now-hov .now-hov-ico[aria-pressed="true"]{ color:var(--kptu-info); }
+#appView .now-hov .now-hov-ico[aria-pressed="true"] svg{ fill:currentColor; }
+#appView .now-hov .now-hov-ico:focus-visible{ outline:2px solid var(--kptu-info); outline-offset:-2px; }
 /* 숨긴 글 칸의 글자 단추 [다시 보이기](now-hidden.js)는 그대로 글자 단추. */
 #appView .now-hov-btn{ padding:2px 6px; font-size:var(--ds-text-meta); line-height:1.2; color:var(--kptu-muted); background:var(--kptu-surface); border:var(--ds-line-width,1px) solid var(--ds-line,currentColor); border-radius:var(--ds-radius-control,6px); cursor:pointer; }
 #appView .now-hov-btn:hover{ color:var(--kptu-ink); }

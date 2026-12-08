@@ -9,5 +9,5 @@ export const ribbonHtml = (cls = '') => `<button type="button" class="icon-btn r
 // 줄 아이콘 단추 하나. pressed: 켜고 끄는 단추(책갈피)의 눌린 상태. 글자(aria-label)는 부르는 쪽이 정한 고정 글자.
 export function rowIconButtonHtml({id, label, d, pressed = null, attr = 'data-now-act'}) {
   const press = pressed === null ? '' : ` aria-pressed="${pressed ? 'true' : 'false'}"`;
-  return `<button type="button" class="now-hov-ico" ${attr}="${esc(id)}" aria-label="${esc(label)}" title="${esc(label)}"${press}><svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="${esc(d)}"/></svg></button>`;
+  return `<button type="button" class="icon-btn now-hov-ico" ${attr}="${esc(id)}" aria-label="${esc(label)}" title="${esc(label)}"${press}><svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="${esc(d)}"/></svg></button>`;
 }
