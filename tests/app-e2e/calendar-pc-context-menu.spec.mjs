@@ -91,7 +91,7 @@ test('1280 월간: 일정 우클릭 → [수정][보고할 일정][담당조직 
   await expect.poll(()=>page.evaluate(()=>window.KPTUCalendarEvents.planOf('e0','own')!==null)).toBe(true);
   await rightAt(page,page.locator('#calendarGrid [data-google-event="e0"]').first());
   await expect(menu(page)).toBeVisible();
-  expect(await labels(page)).toEqual(['수정','보고할 일정','담당조직 연결','결과 남기기','삭제']);
+  expect(await labels(page)).toEqual(['수정','보고할 일정','담당조직 연결하기','결과 남기기','삭제']);
   const last=menu(page).locator('button').last();
   await expect(last).toHaveClass(/row-menu-last/);
   const [red,ink,danger]=await last.evaluate(b=>{const d=document.createElement('i');d.style.color='var(--kptu-danger)';document.body.append(d);const c=getComputedStyle(d).color;d.remove();return [getComputedStyle(b).color,getComputedStyle(b.previousElementSibling).color,c]});expect(red).toBe(danger);expect(red).not.toBe(ink);

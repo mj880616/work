@@ -319,9 +319,10 @@ for(const width of [390,412,690,884,900,1280])test(`조직 관리 ⋯ 자리(폰
   const search=page.locator('.mobile-shell-search:visible').first();
   if(await search.count()){const s=await search.boundingBox();expect(s.x+s.width).toBeLessThanOrEqual(m.x+1)}
   // 따로 한 줄이 없다: 목록은 머리 줄 바로 아래(NAV-조직사업합침: 그 사이는 [조직·사업] 큰 탭 줄 하나 — 줄 아래 간격만), 오른쪽 상세 칸은 목록과 같은 높이.
+  // V90-TB1(2026-12-08): [조직·사업] 큰 탭 줄은 하단바 위 가운데로 내려갔다 — 머리 줄 아래 바로 목록(줄 아래 간격만).
   const T=await page.locator('#teamView [data-orgbiz-tabs]').boundingBox();
-  expect(T.y-(L.y+L.height)).toBeLessThanOrEqual(16);
-  expect(list.y-(T.y+T.height)).toBeLessThanOrEqual(16);
+  expect(T.y).toBeGreaterThan(list.y);
+  expect(list.y-(L.y+L.height)).toBeLessThanOrEqual(16);
   if(width>=600){const pane=await page.locator('#wdDetailPane').boundingBox();expect(Math.abs(pane.y-list.y)).toBeLessThanOrEqual(1)}
  }else{
   // 맨 위 줄에는 없고, 탭 줄과 같은 줄 오른쪽 끝. 탭 줄 아래 바로 목록·상세 칸.
@@ -396,7 +397,7 @@ test('C9 조직 줄 우클릭: 고르지 않은 줄은 [열기]·[쟁의 단계 
  // ⋯ 그냥 누르기는 [열기] 없이
  await page.keyboard.press('Escape');await expect(menu).toBeHidden();
  await page.locator('#soTeamMore').click();
- await expect(menu).toBeVisible();expect(await menuLabels(page)).toEqual(['새 담당조직','부서 묶음 만들기','노조 묶음 만들기','묶음 만들기','쟁의 단계 관리','조직 기록 자료 모으는 폴더','여러 개 선택해 삭제','휴지통 0','쓰는 법']); // HELP-메뉴안쓰는법: 화면 ⋯ 맨 아래 '쓰는 법'. S71-35: 맨 위 '새 담당조직' ─ 부서·노조 묶음 만들기 ─ 그다음 원래 항목([묶음 만들기]부터)
+ await expect(menu).toBeVisible();expect(await menuLabels(page)).toEqual(['새 담당조직','부서 묶음 만들기','노조 묶음 만들기','묶음 만들기','쟁의 단계 관리','조직 기록 자료 모으는 폴더','여러 개 선택해 삭제','휴지통 0']); // 쓰는 법 줄 없음(HELP-쓰는법삭제). S71-35: 맨 위 '새 담당조직' ─ 부서·노조 묶음 만들기 ─ 그다음 원래 항목([묶음 만들기]부터)
  await page.keyboard.press('Escape');
  // 우클릭 메뉴의 [쟁의 단계 관리]도 그대로 열린다
  await row(page,other).click({button:'right'});

@@ -6,8 +6,8 @@
 //   한글 파일에는 그 사람 양식(profile.boxLabels)에 있는 칸 이름을 쓴다(같은 칸의 다른 이름 — 제목·회의 내용·*차기회의 — 만 있으면 그 이름). 다시 읽을 때 상자로 알아보게(template.mjs isBoxTable, 세 줄 이상).
 // - 제안: 이번 주 회의·활동(weekly 모델 meetings 줄 — 한 줄 기록·늘 빼는 종류는 이미 빠짐) 가운데 아직 표로 넣지 않고 빼지 않은 것. 답 저장은 지금 길(동작 기록 picks 칸 'details', take·drop·none).
 // 브라우저 저장소에 아무것도 두지 않는다. 내용은 업무 글이라 로그에 쓰지 않는다.
-import {cleanBody} from './record-window-model.mjs';
 import {nextPlanLines} from './business-area-model.mjs';
+import {resultLines} from './biz-detail-model.mjs';
 
 export const TABLES_MAX = 30;
 export const FIELDS = Object.freeze([
@@ -76,12 +76,11 @@ export function whenText(at, place = '') {
 // 결과 본문 = 전사 글, 없으면 예전 회의결과(회의 화면과 같은 차례 — meeting-columns.js resultText, biz-detail-model.mjs resultText).
 export const resultOf = m => (String(m?.transcript_text ?? '').trim() ? String(m.transcript_text) : String(m?.decisions ?? '').trim() ? String(m.decisions) : '');
 export const hasResult = m => !!resultOf(m).trim();
-const bodyText = text => String(text ?? '').replace(/\r\n?/g, '\n').split('\n').map(cleanBody).filter(Boolean).join('\n');
 // [넣기]: 제목·일시·장소만. [불러오기]: 회의 결과에서 모든 칸. nameOf(meeting) = 회의 이름(journal-data.js meetingName).
 export function tableOf(m, {full = false, nameOf = x => String(x?.series_name || x?.title || '')} = {}) {
   const out = {title: one(nameOf(m)), when: whenText(m?.meeting_at, m?.location), ...(m?.id ? {from: `meeting:${String(m.id).toLowerCase()}`} : {})};
   if (!full) return out;
-  return {...out, who: one(m?.attendees), body: bodyText(resultOf(m)), next: nextPlanLines(m?.next_plan).map(t => `- ${t}`).join('\n')};
+  return {...out, who: one(m?.attendees), body: resultLines(m).join('\n'), next: nextPlanLines(m?.next_plan).map(t => `- ${t}`).join('\n')};
 }
 
 // ---- 제안 ----

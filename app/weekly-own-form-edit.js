@@ -57,7 +57,7 @@ export function mountOwnFormEditor(host, {form, name = '', fresh = false, read =
     grip.setAttribute('aria-label', `${s.title} 끌어서 순서 바꾸기`);
     let title;
     if (editing?.id === s.id && editing.col == null) title = nameInput(s.title, TITLE_MAX, '항목 이름', v => change(renameSection(cur, s.id, v)));
-    else { title = el('button', 'row-act journal-own-form-title', s.title); title.type = 'button'; title.dataset.ownFormTitle = s.id; title.setAttribute('aria-label', `${s.title} 이름 수정`); }
+    else { title = el('button', 'row-act journal-own-form-title', s.title); title.type = 'button'; title.dataset.ownFormTitle = s.id; title.setAttribute('aria-label', `${s.title} 이름 바꾸기`); }
     const pick = el('select', 'journal-own-form-fill'); pick.dataset.ownFormFill = s.id; pick.setAttribute('aria-label', `${s.title} 채울 기록`);
     for (const f of FILLS) { const o = el('option', '', FILL_LABEL[f]); o.value = f; o.selected = f === s.fill; pick.append(o); }
     const more = el('button', 'icon-btn'); more.type = 'button'; { const dots = el('span', 'more-dots', '⋯'); dots.setAttribute('aria-hidden', 'true'); more.append(dots); } more.dataset.ownFormMore = s.id; more.dataset.ctx = 'off';
@@ -70,7 +70,7 @@ export function mountOwnFormEditor(host, {form, name = '', fresh = false, read =
       const cols = el('div', 'journal-own-form-cols');
       s.columns.forEach((c, k) => {
         if (editing?.id === s.id && editing.col === k) { cols.append(nameInput(c, COLUMN_MAX, '칸 이름(비우면 빼기)', v => change(renameColumn(cur, s.id, k, v)))); return; }
-        const chip = el('button', 'ds-chip', c); chip.type = 'button'; chip.dataset.ownFormCol = `${s.id}:${k}`; chip.setAttribute('aria-label', `칸 ${c} 이름 수정`);
+        const chip = el('button', 'ds-chip', c); chip.type = 'button'; chip.dataset.ownFormCol = `${s.id}:${k}`; chip.setAttribute('aria-label', `칸 ${c} 이름 바꾸기`);
         cols.append(chip);
       });
       if (s.columns.length < MAX_COLUMNS) { const plus = el('button', 'row-act', EDIT_TEXT.addColumn); plus.type = 'button'; plus.dataset.ownFormAddCol = s.id; cols.append(plus); }

@@ -176,7 +176,8 @@ test('창 밖 보고 메뉴 1280(달력 칸 제목 우클릭): 연 채 달력을
   state.meetings.find(m => m.id === ID(821)).title = '예시 넷 바뀜';
   state.meetings.find(m => m.id === ID(821)).series_name = '예시 넷 바뀜';
   await redraw(title(), reload(page));
-  await expect(cal.locator(`[data-mrd-meeting="${ID(821)}"]`)).toContainText('예시 넷 바뀜');
+  // 달력 칸 안에서만 찾는다: 오늘이 그날(FOUR)이면 아래 그날 목록(.rv-day-list)에도 같은 보고 줄이 그려진다.
+  await expect(cal.locator(`[data-rv-cell="${state.key(FOUR)}"] [data-mrd-meeting="${ID(821)}"]`)).toContainText('예시 넷 바뀜');
   await expect(more).toBeVisible();
   await expect(title()).toHaveAttribute('aria-expanded', 'true');
   await samePlace(page, more, before);
@@ -185,7 +186,7 @@ test('창 밖 보고 메뉴 1280(달력 칸 제목 우클릭): 연 채 달력을
   await expect.poll(() => state.patches.length).toBe(1);
   expect(state.patches[0]).toMatchObject({ id: target, body: { activity_kind: 'education' } });
   // 다시 연 채 그 보고가 없어지면 닫힌다.
-  const other = () => cal.locator(`[data-mrd-meeting="${ID(823)}"]`);
+  const other = () => cal.locator(`[data-rv-cell="${state.key(FOUR)}"] [data-mrd-meeting="${ID(823)}"]`);
   await other().click({ button: 'right' });
   await expect(more).toBeVisible();
   state.meetings = state.meetings.filter(m => m.id !== ID(823));

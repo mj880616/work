@@ -138,7 +138,7 @@ test('통화 1280: F2로 제목 입력, Esc는 취소(서버 호출 없음), 바
  expect(f.errors).toEqual([]);
 });
 
-for(const width of [390,1280])test(`통화 ${width}: 조직·이름 수정 — 상세의 상대 표를 눌러 이름·직함·조직을 수정하고 서버에 사용자 값으로 저장`,async({page})=>{
+for(const width of [390,1280])test(`통화 ${width}: 조직·이름 바꾸기 — 상세의 상대 표를 눌러 이름·직함·조직을 수정하고 서버에 사용자 값으로 저장`,async({page})=>{
  const f=await fixture(page,{width});
  await openCalls(page,width);
  const view=page.locator('#callsView');
@@ -236,8 +236,8 @@ test('통화 1280: 개인 통화도 제목·이름·핵심내용은 수정하지
  const view=page.locator('#callsView');
  await view.locator(`[data-cf-row="${U1}"]`).click();
  await view.locator('#cfDetail [data-cf-more]').click();
- await expect(page.locator('#cfMenu').getByRole('button',{name:'이름 수정'})).toBeVisible();
- await page.locator('#cfMenu').getByRole('button',{name:'이름 수정'}).click();
+ await expect(page.locator('#cfMenu').getByRole('button',{name:'이름 바꾸기'})).toBeVisible();
+ await page.locator('#cfMenu').getByRole('button',{name:'이름 바꾸기'}).click();
  await expect(view.locator('#cfDetail [data-cf-who-pick]')).toHaveCount(0);
  await view.locator('#cfDetail [data-cf-who-name]').fill('가상 상대');
  await view.locator('#cfDetail [data-cf-who-save]').click();

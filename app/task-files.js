@@ -5,7 +5,7 @@ import {bindPaste} from './paste-files.mjs';
 // file in the task's notes, so the Google Tasks app shows a link. Detaching or deleting the task never deletes the Drive file.
 // Deploy order: google-tasks Edge first, then the table. The menu item and file names appear only once the table answers,
 // so an older Edge never gets an attach request.
-import { fileAttrs, driveFileUrl } from './file-actions.js';
+import { fileAttrs, driveFileUrl, fileRowItems } from './file-actions.js';
 import { uploadTimeoutMs } from './upload-budget.mjs';
 import { sendUploadApi } from './upload-send.mjs';
 import { trackUpload, mountUploadRows, announceDock } from './upload-progress.js';
@@ -161,13 +161,11 @@ function paint() {
   list.querySelectorAll('[data-gt-file-row]').forEach(li => {
     const f = s.files.find(x => x.drive_file_id === li.dataset.gtFileRow); if (!f) return;
     const fa = {faName: f.file_name, faId: f.drive_file_id};
-    li.append(rowMore(document, {label: `${f.file_name} 메뉴`, data: {gtFileMore: f.drive_file_id}, items: [
-      {text: '이름 수정', data: {gtFileRename: f.drive_file_id}, disabled: lock},
-      {text: 'Drive에서 열기', data: {faMenu: 'open', ...fa}},
-      {text: '내려받기', data: {faMenu: 'download', ...fa}},
-      {text: '빼기', data: {gtFileDetach: f.drive_file_id}, disabled: lock},
-      {text: '삭제', data: {gtFileDelete: f.drive_file_id}, danger: true, disabled: lock},
-    ]}));
+    // V91-MU1 ②: 파일 줄 ⋯ 한 표(file-actions.js fileRowItems) — [열기] · [내려받기] · [이름 바꾸기] — [빼기] · [삭제].
+    const run = {open: {data: {faMenu: 'open', ...fa}}, download: {data: {faMenu: 'download', ...fa}}, rename: {data: {gtFileRename: f.drive_file_id}, disabled: lock},
+      remove: {data: {gtFileDetach: f.drive_file_id}, disabled: lock}, delete: {data: {gtFileDelete: f.drive_file_id}, disabled: lock}};
+    li.append(rowMore(document, {label: `${f.file_name} 메뉴`, data: {gtFileMore: f.drive_file_id},
+      items: fileRowItems({open: true, download: true, rename: true, remove: true, delete: true}).map(it => ({text: it.label, ...(it.danger ? {danger: true} : {}), ...run[it.key]}))}));
   });
   list.querySelectorAll('[data-gt-file-rename]').forEach(b => { b.onclick = () => { const li = b.closest('li'); li?.querySelector('details.row-more')?.removeAttribute('open'); const host = li?.querySelector('[data-fr-host]'); if (host && !(dialog?.state?.busy || dialog?.state?.uploading)) openRenameEditor(host); }; });
   list.querySelectorAll('[data-gt-file-detach]').forEach(b => { b.onclick = () => void detach(b.dataset.gtFileDetach); });
@@ -446,8 +444,11 @@ export function taskAttachHtml({base = [], edits = new Map(), added = [], editab
     const rn = editable && taskId && f.inTable ? {target: 'task', id: taskId, driveId: f.drive_file_id, name: f.file_name} : null;
     return `<div class="gt-att-row" data-gt-att-id="${id}" data-fr-row>${ATT_ICON}<span class="gt-att-name gt-att-open" title="${name}" role="button" tabindex="0" data-fa-menu="open"${attrs} aria-label="첨부 열기: ${name}"${renameHostAttrs(rn)}>${name}</span>${busy ? '' : renameButtonHtml(rn)}`
       + `<details class="journal-kind-more row-more gt-att-more-menu"><summary data-ctx="off" aria-label="${name} 메뉴"><span class="more-dots" aria-hidden="true">⋯</span></summary><div class="row-more-menu" role="group" aria-label="${name} 메뉴">`
-      + item('내려받기', `data-fa-menu="download"${attrs}`, `첨부 내려받기: ${f.file_name}`, false)
-      + (editable ? item('교체', `data-gt-att-swap="${id}"`, `첨부 교체: ${f.file_name}`, busy) + item('빼기', `data-gt-att-remove="${id}"`, `첨부 빼기: ${f.file_name}`, busy, 'row-more-danger') : '')
+      // V91-MU1 ②: 파일 줄 ⋯ 한 표 — [내려받기] · (곁 항목 [교체]) — [빼기]. 열기는 이름 누르기(위 gt-att-open).
+      + fileRowItems({download: true, side: editable ? [{key: 'swap', label: '교체'}] : [], remove: editable}).map(it => it.key === 'download'
+        ? item(it.label, `data-fa-menu="download"${attrs}`, `첨부 내려받기: ${f.file_name}`, false)
+        : it.key === 'swap' ? item(it.label, `data-gt-att-swap="${id}"`, `첨부 교체: ${f.file_name}`, busy)
+          : item(it.label, `data-gt-att-remove="${id}"`, `첨부 빼기: ${f.file_name}`, busy, 'row-more-danger')).join('')
       + `</div></details></div>`;
   });
   const fresh = added.map((f, i) => `<div class="gt-att-row is-new">${ATT_ICON}<span class="gt-att-name" title="${esc(f.name)}">${esc(f.name)}</span><small class="gt-att-tag">새 파일</small>${btn('취소', `data-gt-att-drop="${i}"`, `붙이기 취소: ${f.name}`, busy)}</div>`);

@@ -126,7 +126,8 @@ export function listHtml(rows,{selectedId,label,nameOf,kindOf=()=>'',colorOf,whe
 export function meetingFileFile(d){return {name:d?.file_name||d?.title||'',mime:d?.mime_type||'',documentId:d?.file_id?d.id:'',driveId:d?.file_id||'',driveUrl:d?.drive_url||''}}
 // extra: 부른 화면이 더하는 메뉴 단추 글(이미 이스케이프된 HTML, 예: 회의 결과 창의 [전사해서 결과에 넣기]).
 // rename: file-rename.js renameMenuAttrs(spec) 속성 문자열 — 있으면 [내려받기] 뒤 [이름 수정](FILE-이름고치기연필먹통: ⋯가 있는 줄은 ✎를 따로 두지 않는다).
-export function fileMoreHtml(d,name=d?.file_name||d?.title||'파일',extra='',rename=''){
-  const fa=meetingFileFile(d),items=menuItemsHtml(fa,{attrs:fileAttrs(fa),attr:'data-fa-menu',rename})+String(extra||'');
+// own(V91-MU1 ②, 파일 줄 ⋯ 한 표): 부른 화면의 [빼기]·[삭제] 단추 속성 {remove, del, removeAria, delAria} — 표 순서대로 [이름 바꾸기] 뒤 가는 선 아래에 그린다.
+export function fileMoreHtml(d,name=d?.file_name||d?.title||'파일',extra='',rename='',own={}){
+  const fa=meetingFileFile(d),items=menuItemsHtml(fa,{attrs:fileAttrs(fa),attr:'data-fa-menu',rename,...own,dangerCls:'file-line-more-danger',sepHtml:'<hr class="file-line-more-sep" role="separator">'})+String(extra||'');
   return items?`<details class="file-line-more"><summary class="icon-btn" aria-label="파일 메뉴: ${esc(name)}"><span class="more-dots" aria-hidden="true">⋯</span></summary><div class="file-line-more-panel" role="group" aria-label="파일 메뉴">${items}</div></details>`:'';
 }

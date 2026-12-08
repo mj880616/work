@@ -7,6 +7,8 @@
 // S51-27 UI-PC우클릭(시안 docs/design/mockups/pc-rightclick-menu.html): PC 우클릭·Shift+F10·메뉴 키도 이 부품을 누른 자리에 연다(at).
 import {createAnchoredMenu} from './anchored-menu.js';
 import {mouseOnly} from './input-kind.mjs';
+// MN4(V91-MU1): 하위 창을 여는 항목(popup)의 글자는 늘 '…'로 끝난다 — 화면마다 '›'·'…'·없음이 섞이던 것을 그리는 곳 하나에서 맞춘다.
+import {subLabel} from './menu-words.mjs';
 // S67-41: 모양(od-link.css)은 공용 부품 표(part-styles.js). 이 모듈은 첫 화면 준비 사슬(topbar-actions.js)에 있어 맨 위에서 기다리지 않고,
 // 여는 함수가 아직 없을 때만 붙을 때까지 기다린 뒤 연다(홈처럼 화면 목록에 없는 곳에서도 꾸밈 있는 메뉴).
 import {partStyles, partStylesReady} from './part-styles.js';
@@ -48,7 +50,7 @@ export function rowMenuHtml({title = '', info = '', items = [], note = ''} = {})
     + list.map((it, i) => {
       const cls = [it.last ? 'row-menu-last' : '', it.sep && i && !it.last ? 'row-menu-sep' : '', it.off ? 'row-menu-off' : ''].filter(Boolean).join(' ');
       return `<button type="button" data-row-item="${esc(it.id)}"${cls ? ` class="${cls}"` : ''}${it.disabled ? ' disabled' : ''}${it.off ? ' aria-disabled="true"' : ''}${it.popup ? ' aria-haspopup="true"' : ''}>`
-        + `${icons ? icoHtml(it.icon || ROW_MENU_ICON[it.id]) : ''}<span>${esc(it.label)}</span></button>`;
+        + `${icons ? icoHtml(it.icon || ROW_MENU_ICON[it.id]) : ''}<span>${esc(it.popup ? subLabel(it.label) : it.label)}</span></button>`;
     }).join('')
     + (note ? `<p class="od-link-status">${esc(note)}</p>` : '');
 }

@@ -186,7 +186,7 @@ test('첨부 파일 줄이 있는 화면마다 같은 부품을 쓴다', () => {
     // FILE-이름고치기연필먹통: ⋯가 있는 줄은 ✎ 없이 ⋯ 안 [이름 수정](renameMenuAttrs → menuItemsHtml {rename}).
     'workplace-detail.js': /rename:renameMenuAttrs\(rn\)/,
     'project-system-v3.js': /rename:renameMenuAttrs\(rn\)/,
-    'meeting-round-detail.js#menu': /mrdFileOwnItems\(d\),mrdRename\(d\)\)/,
+    'meeting-round-detail.js#menu': /mrdRename\(d\),mrdFileOwn\(d,name\)\)/,
     // 빠짐12: 자료실 [이름 바꾸기]·F2 — 보이는 이름이 파일 이름인 줄은 같은 부품(target document).
     'library-upload.js': /fileNameShown\(d\)\)\{[^}]*markRenameHost\(title,\{target:'document',id:d\.id,driveId:d\.file_id,name:d\.file_name\}\);openRenameEditor\(title\)/,
   };
@@ -213,10 +213,10 @@ test('⋯ 메뉴 항목: [이름 수정] 속성(줄 정보 담김, 값 이스케
   const {menuItemsHtml} = await import('../app/file-actions.js');
   const file = {name: '216079.jpg', mime: 'image/jpeg', driveId: 'F1', documentId: 'd1'};
   const withRename = menuItemsHtml(file, {attrs: ' data-x="1"', attr: 'data-fa-menu', rename: attrs});
-  assert.match(withRename, /내려받기<\/button><button type="button" data-fr-menu-edit data-fr-target="document"[^>]*>이름 수정<\/button>$/);
+  assert.match(withRename, /내려받기<\/button><button type="button" data-fr-menu-edit data-fr-target="document"[^>]*>이름 바꾸기<\/button>$/);
   assert.equal((withRename.match(/<button/g) || []).length, 3);
   assert.equal((menuItemsHtml(file, {attrs: ' data-x="1"', attr: 'data-fa-menu'}).match(/<button/g) || []).length, 2);
-  assert.doesNotMatch(menuItemsHtml(file, {attrs: '', rename: ui.renameMenuAttrs(null)}), /이름 수정/);
+  assert.doesNotMatch(menuItemsHtml(file, {attrs: '', rename: ui.renameMenuAttrs(null)}), /이름 바꾸기/);
 });
 
 test('⋯가 있는 파일 줄 전수: ✎(renameButtonHtml)를 그리지 않고 ⋯ 안에 [이름 수정]을 둔다', () => {
@@ -227,11 +227,12 @@ test('⋯가 있는 파일 줄 전수: ✎(renameButtonHtml)를 그리지 않고
   }
   const mrd = read('../app/meeting-round-detail.js');
   // ⋯ 칸(fileMoreHtml)의 extra 첫머리에 [이름 수정], 덮개(.file-line-open) 앞에는 ✎ 없음.
-  assert.match(mrd, /fileMoreHtml\(d,name,mrdFileOwnItems\(d\),mrdRename\(d\)\)/);
+  assert.match(mrd, /fileMoreHtml\(d,name,'',mrdRename\(d\),mrdFileOwn\(d,name\)\)/);
   assert.doesNotMatch(mrd, /\$\{mrdRename\(d\)\}<button class="file-line-open"/);
-  assert.match(read('../app/workplace-detail.js'), /menuItemsHtml\(fa,\{attrs:fileAttrs\(fa\),attr:'data-fa-menu',rename:renameMenuAttrs\(rn\)\}\)\}<button type="button" data-wd-doc-remove/);
-  assert.match(read('../app/project-system-v3.js'), /menuItemsHtml\(fa,\{attrs:fileAttrs\(fa\),attr:'data-fa-menu',rename:renameMenuAttrs\(rn\)\}\)\}<button type="button" data-ps3-edit-doc/);
-  assert.match(read('../app/meeting-columns.js'), /export function fileMoreHtml\(d,name=d\?\.file_name\|\|d\?\.title\|\|'파일',extra='',rename=''\)/);
+  // V91-MU1 ②: [빼기]·정보 수정…은 파일 줄 ⋯ 한 표(menuItemsHtml remove·side)가 순서대로 그린다.
+  assert.match(read('../app/workplace-detail.js'), /menuItemsHtml\(fa,\{attrs:fileAttrs\(fa\),attr:'data-fa-menu',rename:renameMenuAttrs\(rn\),remove:`data-wd-doc-remove=/);
+  assert.match(read('../app/project-system-v3.js'), /menuItemsHtml\(fa,\{attrs:fileAttrs\(fa\),attr:'data-fa-menu',rename:renameMenuAttrs\(rn\),side:\[\[`data-ps3-edit-doc=/);
+  assert.match(read('../app/meeting-columns.js'), /export function fileMoreHtml\(d,name=d\?\.file_name\|\|d\?\.title\|\|'파일',extra='',rename='',own=\{\}\)/);
   const notes = read('../app/basket-notes.js');
   assert.match(notes, /\['data-note-file-rename', '이름 수정'\], \['data-note-file-detach', '빼기'\]/);
   assert.match(notes, /b\.hasAttribute\('data-note-file-rename'\)[^\n]*\[data-fr-host\][^\n]*openRenameEditor\(host\)/);

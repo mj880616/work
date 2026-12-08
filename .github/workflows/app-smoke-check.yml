@@ -215,7 +215,7 @@ on:
       - 'tests/blog-app-model.test.mjs'
       - 'tests/blog-store.test.mjs'
       - 'tests/org-biz-tabs.test.mjs'
-      - 'tests/help-content.test.mjs'
+      - 'tests/help-removed.test.mjs'
       - 'tests/phone-app-download.test.mjs'
       - 'tests/app-info-model.test.mjs'
       - 'app/app-info-model.mjs'
@@ -582,7 +582,7 @@ on:
       - 'tests/blog-app-model.test.mjs'
       - 'tests/blog-store.test.mjs'
       - 'tests/org-biz-tabs.test.mjs'
-      - 'tests/help-content.test.mjs'
+      - 'tests/help-removed.test.mjs'
       - 'tests/phone-app-download.test.mjs'
       - 'tests/app-info-model.test.mjs'
       - 'app/app-info-model.mjs'
@@ -942,6 +942,8 @@ jobs:
         run: node --test tests/business-now-model.test.mjs
       - name: Check weekly area cell lines (WEEKLY-화면정돈 ② 0순위)
         run: node --test tests/weekly-area-cell.test.mjs
+      - name: Check weekly table cell format (V91-BR2 빈 줄·굵게, 이슈 3763)
+        run: node --test tests/cell-format.test.mjs
       - name: Check business detail window model (BIZ-기록하나로 B-4 ②)
         run: node --test tests/biz-detail-model.test.mjs
 
@@ -1091,7 +1093,7 @@ jobs:
         run: node --test tests/report-library-pick-model.test.mjs
 
       - name: Check phone bottom tab selection rule
-        run: node --test tests/mobile-tab-selection.test.mjs tests/menu-model.test.mjs tests/blog-app-model.test.mjs tests/blog-store.test.mjs tests/org-biz-tabs.test.mjs tests/menu-home-prefs.test.mjs tests/record-backup-model.test.mjs tests/mcp-read-model.test.mjs tests/help-content.test.mjs
+        run: node --test tests/mobile-tab-selection.test.mjs tests/menu-model.test.mjs tests/blog-app-model.test.mjs tests/blog-store.test.mjs tests/org-biz-tabs.test.mjs tests/menu-home-prefs.test.mjs tests/record-backup-model.test.mjs tests/mcp-read-model.test.mjs tests/help-removed.test.mjs
 
       - name: Check basket data and sequential file uploads
         run: node --test tests/basket-data.test.mjs tests/upload-done-model.test.mjs tests/upload-done-open.test.mjs tests/basket-upload.test.mjs tests/paste-files.test.mjs tests/record-attach.test.mjs tests/basket-ocr-text.test.mjs tests/basket-ocr.test.mjs tests/basket-ocr-runtime.test.mjs tests/basket-classification.test.mjs tests/basket-link-records.test.mjs tests/basket-record-delete.test.mjs tests/basket-manual-link.test.mjs tests/basket-ai-summary.test.mjs tests/todo-radar-data.test.mjs tests/todo-feedback-model.test.mjs tests/basket-note-tasks.test.mjs tests/basket-kind-filter.test.mjs tests/basket-library-send.test.mjs tests/diary-data.test.mjs tests/journal-data.test.mjs tests/google-link.test.mjs tests/connect-note.test.mjs tests/journal-weekly.test.mjs tests/weekly-file-lines.test.mjs tests/journal-org-summary.test.mjs tests/journal-meeting-kinds.test.mjs tests/project-order.test.mjs tests/basket-file-docs.test.mjs tests/document-categories.test.mjs tests/basket-note-pin.test.mjs tests/update-requests.test.mjs tests/update-journal.test.mjs tests/task-files.test.mjs tests/task-note-files.test.mjs tests/file-actions.test.mjs tests/chip-no-ellipsis.test.mjs tests/color-swatch.test.mjs tests/grid-fr-guard.test.mjs tests/library-ai-fill.test.mjs tests/library-drop.test.mjs tests/open-window.test.mjs tests/quick-links.test.mjs tests/feed-model.test.mjs tests/call-row-tag.test.mjs tests/org-write-in.test.mjs tests/call-personal-screen.test.mjs tests/call-user-edit.test.mjs tests/project-trash-model.test.mjs tests/summary-part-unify.test.mjs tests/tg-sender-model.test.mjs tests/tg-day-model.test.mjs tests/tg-mark-model.test.mjs tests/ai-tone.test.mjs tests/quick-links-groups.test.mjs tests/tg-summary-edit-model.test.mjs
@@ -1130,6 +1132,8 @@ jobs:
         run: node --test tests/screen-width.test.mjs
       - name: S51-22 파일 나무 줄 ⋯ 그 자리 메뉴 항목·공용 줄 메뉴 시험
         run: node --test tests/files-tree-menu.test.mjs
+      - name: V91-MU1 메뉴 규칙 MN1~MN4·메뉴 항목 말 한 곳 시험
+        run: node --test tests/menu-words.test.mjs
       - name: S51-27 PC 우클릭 달력 메뉴 항목·공용 줄 메뉴 시험
         run: node --test tests/calendar-row-menu.test.mjs
       - name: S57-20 BIZ-보고할일정 규칙 모듈·읽고 쓰는 길(서버 저장만) 시험

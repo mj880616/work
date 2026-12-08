@@ -36,7 +36,7 @@ import { newsAllowed, newsWorkspace } from "../_shared/news-access.ts";
 import { cronKeyMatches } from "../_shared/cron-key.ts";
 import { bodyNumbers, bodyRow, extractBlocks, failedBody, readFailReason, ruleId, textBlocks, withPageJson, type Extracted, type ExtractRule } from "../_shared/feed-extract.ts";
 import { makeUserReads, readSharedArticle } from "../_shared/shared-article.ts";
-import { blocksText, googleKeyFrom, translateText, TRANSLATE_DAILY, TRANSLATE_INSTRUCTIONS, TRANSLATE_SCHEMA } from "../_shared/feed-translate.ts";
+import { blocksText, googleKeyFrom, googleTitles, translateText, TRANSLATE_DAILY, TRANSLATE_INSTRUCTIONS, TRANSLATE_SCHEMA } from "../_shared/feed-translate.ts";
 import { addDay, aiMonthStop, kstDay, takeDaily } from "../_shared/news-days.ts";
 import { betterTitle, pageTitleFrom, tidySummary, tidyTitle } from "../_shared/outside-tidy.ts";
 import { BODY_MAX_CHARS, cut, decodeBody, isUrlTitle, looksLikeBotCheck, NO_TITLE, oneLine, pageDate, parseFeed, parseListHtml, parseTelegram, robotsAllows, splitSentences, usableTitle, type ListItem, type ListStats } from "./parse.ts";
@@ -507,7 +507,7 @@ async function runPlan(db: Db, nowMs: number, log: Log, newsWs: string | null) {
   return { ok: true, sources: OUTSIDE_CATALOG.filter((s) => on.has(s.key)).map((s) => s.key), pruned };
 }
 
-type RunOut = { ok: true; source: string; status: string; workspaces: number; listed: number; fresh: number; inserted: number; skipped: number; deferred: number; refilled: number; redated?: number };
+type RunOut = { ok: true; source: string; status: string; workspaces: number; listed: number; fresh: number; inserted: number; skipped: number; deferred: number; refilled: number; redated?: number; titled?: number };
 
 async function markSources(db: Db, key: string, workspaces: string[], error: string | null, nowIso: string) {
   const body = error ? { last_error: error, updated_at: nowIso } : { last_ok_at: nowIso, last_error: null, updated_at: nowIso };
@@ -806,6 +806,36 @@ async function probeSource(reader: Reader, source: OutsideSource, nowMs: number)
     from: source.mode === "telegram" ? "telegram" : feedBody ? "feed" : "page", ...bodyNumbers(ex) };
 }
 
+// V91-TT1(사용자 12/08 "제목 부터 한국어로 번역해서 보여줘야 호기심이 감"): 외국 단체 글의 한국어 제목이 빈 글(AI 소개가 제목을 못 줬거나 옛 글)을
+// 예약 수집 때마다 Google 번역 한 요청으로 채운다(그 단체 글 최근 TITLE_FILL_DAYS일, 한 번에 TITLE_FILL_MAX개 — 이미 들어온 글도 조금씩).
+// 열쇠가 없거나 Google이 실패하면 아무것도 안 쓰고 다음 수집 때 다시. 이미 있는 한국어 제목은 덮지 않는다(title_ko=is.null). 사람 [번역] 하루 한도와 따로(수집 비용).
+export const TITLE_FILL_DAYS = 30;
+export const TITLE_FILL_MAX = 100;
+async function fillTitles(db: Db, ai: AiDeps, source: OutsideSource, nowMs: number): Promise<number> {
+  const key = googleKeyFrom(ai.env);
+  if (!key) return 0;
+  const since = new Date(nowMs - TITLE_FILL_DAYS * 86400000).toISOString();
+  const rows = (await db.get(`app_outside_articles?source_key=eq.${source.key}&lang=eq.en&title_ko=is.null&fetched_at=gte.${encodeURIComponent(since)}` +
+    `&select=id,url,title&order=fetched_at.desc&limit=${TITLE_FILL_MAX}`))
+    .filter((r) => typeof r.id === "string" && UUID.test(r.id) && typeof r.title === "string" && r.title.trim() && r.title !== NO_TITLE);
+  if (!rows.length) return 0;
+  const ko = await googleTitles(ai.doFetch, key, rows.map((r) => String(r.title)), ai.log);
+  if (!ko) return 0;
+  let n = 0;
+  for (const [i, r] of rows.entries()) {
+    const t = ko[i];
+    if (!t) continue;
+    await db.send("PATCH", `app_outside_articles?id=eq.${r.id}&title_ko=is.null`, { title_ko: t }, "return=minimal");
+    n++;
+    // 옮기는 동안 남은 작업공간별 옛 표(같은 주소)도 비어 있을 때만.
+    if (typeof r.url === "string") {
+      try { await db.send("PATCH", `app_outside_posts?url=eq.${encodeURIComponent(r.url)}&title_ko=is.null`, { title_ko: t }, "return=minimal"); } catch { ai.log("old_title_write_failed"); }
+    }
+  }
+  ai.log("titles_filled", { source: source.key, n });
+  return n;
+}
+
 async function runSource(db: Db, reader: Reader, ai: AiDeps, source: OutsideSource, nowMs: number, startMs: number, clock: () => number, limits: RunLimits): Promise<RunOut> {
   const out: RunOut = { ok: true, source: source.key, status: "ok", workspaces: 0, listed: 0, fresh: 0, inserted: 0, skipped: 0, deferred: 0, refilled: 0 };
   const budget = limits.budgetMs ?? RUN_BUDGET_MS, maxNew = limits.maxNew ?? MAX_NEW_PER_RUN;
@@ -999,6 +1029,9 @@ async function runSource(db: Db, reader: Reader, ai: AiDeps, source: OutsideSour
   // S68-43: 예약 실행이면 robots 때문에 원문이 빈 지난 글을 몇 개 다시 읽는다(화면 바로 읽기에서는 하지 않음).
   if (!limits.onlyWorkspace) {
     try { await retryRobotsBodies(db, reader, ai.log, source, nowMs, startMs, clock, budget); } catch { ai.log("robots_retry_failed", { source: source.key }); }
+    if (source.lang !== "ko") {
+      try { const n = await fillTitles(db, ai, source, nowMs); if (n) out.titled = n; } catch { ai.log("titles_failed", { source: source.key }); }
+    }
   }
   await markSources(db, source.key, workspaces, null, nowIso);
   ai.log("source_done", { source: source.key, older: olderRead, listed: out.listed, fresh: out.fresh, inserted: out.inserted, skipped: out.skipped, deferred: out.deferred, refilled: out.refilled });

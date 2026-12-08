@@ -125,7 +125,7 @@ for(const width of [412,1280])test.describe(`요약 입구 한 줄 ${width}`,()=
     const {seen,errors}=await boot(page,width,[]);
     await openAt(page,docMenu(page,D1),width);
     const all=(await lines(page)).map(t=>t.replace(/\s+/g,' ').trim());
-    expect(all.filter(t=>t.startsWith('요약'))).toEqual(['요약›']);
+    expect(all.filter(t=>t.startsWith('요약'))).toEqual(['요약…']);
     expect(all).not.toContain('요약 받기');expect(all).not.toContain('요약 쓰기');expect(all).not.toContain('요약 보기');
     await expect(sumOpen(page)).toHaveAttribute('aria-expanded','false');
     await press(page,sumOpen(page),width);

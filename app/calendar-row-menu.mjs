@@ -13,7 +13,7 @@ export const planMenuItem = plan => (plan ? {id: 'plan', label: plan.on ? '보�
 export function eventMenuItems(writable, plan = null) {
   const item = planMenuItem(plan), mark = item ? [item] : [];
   if (!writable) return [{id: 'edit', label: '열기'}, ...mark];
-  return [{id: 'edit', label: '수정'}, ...mark, {id: 'orgs', label: word('담당조직 연결')}, {id: 'report', label: '결과 남기기'}, {id: 'delete', label: '삭제', last: true}];
+  return [{id: 'edit', label: '수정'}, ...mark, {id: 'orgs', label: word('담당조직 연결하기')}, {id: 'report', label: '결과 남기기'}, {id: 'delete', label: '삭제', last: true}];
 }
 export const DAY_MENU_ITEMS = Object.freeze([{id: 'event', label: '이날 일정 등록'}, {id: 'task', label: '이날 할 일'}, {id: 'day', label: '이날 하루 보기'}]);
 // 'YYYY-MM-DD' → 메뉴 머리 '11월 10일 (화)'. 날짜가 아니면 ''.

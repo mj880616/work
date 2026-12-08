@@ -96,6 +96,8 @@ jobs:
       contents: write
       id-token: write
       attestations: write
+      # PHOTO-찾는말 ② PV2: 사진 뜻 모델 릴리스가 아직 없을 때 모델을 만든 실행의 artifact에서 받는다(읽기만).
+      actions: read
     env:
       TAG: ${{ needs.verify.outputs.tag }}
       VERSION: ${{ needs.verify.outputs.version }}
@@ -138,6 +140,12 @@ jobs:
           gradle-version: '9.6.0'
           # 서명하는 실행은 다른 실행이 만든 캐시를 쓰지 않는다
           cache-disabled: true
+
+      # PHOTO-찾는말 ② PV2: 앱에 넣을 사진 뜻 모델(약 178MB)을 받아 lock.json 지문과 맞춰 본다(저장소에 없는 큰 파일). 다르면 멈춘다.
+      - name: Fetch photo clip model (sha256 checked)
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: python3 -I android-app/scripts/fetch-photo-clip.py
 
       - name: Unit tests
         run: gradle -p android-app :app:testGithubReleaseUnitTest --stacktrace
@@ -238,3 +246,25 @@ jobs:
             gh release create "$TAG" out/web2-phone-*.apk --verify-tag --draft --latest=false --title "$TITLE" --notes "$NOTES"
           fi
           gh release edit "$TAG" --draft=false --prerelease=false --latest=false --title "$TITLE" --notes "$NOTES"
+
+      # PHOTO-찾는말 ② PV2(설계 docs/design/photo-clip-words.md 7절): 앱에 넣은 사진 뜻 모델 파일(빌드 앞 단계가 lock.json 지문으로 이미 확인)을
+      # 우리 공개 릴리스(lock.json의 release, 예 photo-clip-1)에 한 번 올려 둔다. 모델을 만든 실행의 artifact는 30일 뒤 사라지므로 다음 빌드들이 여기서 받는다.
+      # 이미 있으면 건드리지 않는다. 앱 스스로 업데이트는 phone-app-v* 태그만 보므로 섞이지 않는다(미리 보기·최신 아님).
+      - name: Keep the photo clip model files in a release (once)
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          lock=android-app/app/src/github/assets/photo-clip/lock.json
+          MTAG="$(python3 -I -c "import json,sys;print(json.load(open(sys.argv[1]))['release'])" "$lock")"
+          [[ "$MTAG" =~ ^photo-clip-[0-9]{1,4}$ ]] || { echo "lock.json release 이름 모양"; exit 1; }
+          if gh api "repos/$GITHUB_REPOSITORY/releases/tags/$MTAG" > /dev/null 2>&1; then
+            echo "$MTAG 이미 있음"
+            exit 0
+          fi
+          files=()
+          while IFS= read -r name; do files+=("android-app/photo-clip-assets/photo-clip/$name"); done < <(python3 -I -c "import json,sys;[print(n) for n in json.load(open(sys.argv[1]))['files']]" "$lock")
+          files+=("$lock" android-app/app/src/github/assets/photo-clip/LICENSE-siglip2.txt android-app/app/src/github/assets/photo-clip/LICENSE-onnxruntime.txt)
+          gh release create "$MTAG" --target "$RELEASE_SHA" --prerelease --latest=false --title "사진 뜻 모델 $MTAG" \
+            --notes "폰 앱(github 판)에 넣는 사진 뜻 모델 파일. 앱 빌드가 받아 lock.json 지문으로 확인한다. SigLIP 2 B/16-224(Apache-2.0) 사진 쪽 ONNX float16 + 한국어 낱말 숫자 묶음. 라이선스 글 함께." \
+            "${files[@]}"

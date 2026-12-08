@@ -8,6 +8,7 @@ import {baseState,mockApp,signIn} from './helpers/filter-chip-fixture.mjs';
 import {testOrigin} from './helpers/test-origin.mjs';
 import {installBusinessNowServer} from './helpers/business-now-server.mjs';
 import {editCell,cellMenu,holdCell,cellAct} from './helpers/cell-menu.mjs';
+import {expectDocOpen,expectDocValue,setDocValue,saveDoc} from './helpers/cell-doc.mjs';
 
 test.use({timezoneId:'Asia/Seoul'});
 const SB='https://xmlkxfjeagycwttklxjw.supabase.co',NOW='2026-11-17T01:00:00Z',FROM='2026-11-09',W='2026-11-16';
@@ -77,11 +78,10 @@ for(const width of [390,884,1280])test(`${width}px: 사업요약표 지금 상�
   await expect(list).not.toContainText('지난주');
   // ② 이번 주에 고치면 이번 주 행이 새로 생기고(담당은 앞 행에서 이어 받음), 전환 주 행은 그대로.
   await editCell(page,task.locator('[data-bp-cell="progress"]'));
-  const field=task.locator('textarea[data-bp-field]');
-  await expect(field).toBeFocused();
-  await expect(field).toHaveValue('- 합성 지난 상황');
-  await field.fill('합성 이번 주 상황');
-  await field.press('Control+Enter');
+  await expectDocOpen(task);
+  await expectDocValue(task,'- 합성 지난 상황');
+  await setDocValue(task,'합성 이번 주 상황');
+  await saveDoc(task);
   await expect(box.locator('[data-bp-status]')).toHaveText('저장했어요.');
   await expect(task.locator('.biz-hand-line')).toHaveText(['합성 이번 주 상황']);
   expect(db.writes.at(-1)).toMatchObject({m:'POST',workspace_id:s.workspace.id,space_id:'child-a1',week_start:W,body:'합성 이번 주 상황',owner_text:'합성 담당'});
@@ -138,16 +138,15 @@ for(const [kind,width,touch] of [['PC 마우스',1280,false],['폰 터치',412,t
     // 칸 안 글 줄(없으면 '—' 표시·담당 글)을 누른다 — 칸 아래 '이번 주 기록 n' 단추를 잘못 누르지 않게.
     const press=async cell=>{const inner=cell.locator('.biz-hand-line, .biz-now-empty, [data-bp-box="owner"]').first(),hit=(await inner.count())?inner:cell;await hit.scrollIntoViewIfNeeded();await hit.click()}; // 손가락 tap 은 누르고 떼는 사이가 0.5초를 넘으면 '꾹 누르기 = 칸 메뉴'(cell-menu.js)가 되어, 부하가 큰 CI 에서 흔들린다. 폰 폭·터치 기기 설정은 그대로 두고 클릭으로 누른다(꾹 누르기 메뉴는 cell-menu 시험이 지킨다).
     await press(task.locator('[data-bp-cell="progress"]'));
-    const first=task.locator('textarea[data-bp-field]');
-    await expect(first).toBeFocused();
-    await first.fill('합성 이어 쓴 상황');
+    await expectDocOpen(task);
+    await setDocValue(task,'합성 이어 쓴 상황');
     const writes=db.writes.length;
     await press(empty.locator('[data-bp-cell="progress"]')); // 한 번만
-    await expect(empty.locator('textarea[data-bp-field]')).toBeFocused();
+    await expectDocOpen(empty);
     await expect(task.locator('.biz-hand-line')).toHaveText(['합성 이어 쓴 상황']);
     expect(db.writes.length).toBe(writes+1);
     // 같은 줄 담당 칸으로도 한 번에.
-    await empty.locator('textarea[data-bp-field]').fill('합성 둘째 상황');
+    await setDocValue(empty,'합성 둘째 상황');
     await press(empty.locator('[data-bp-cell="owner"]'));
     await expect(empty.locator('input[data-bp-field]')).toBeFocused();
     await expect(empty.locator('.biz-hand-line')).toHaveText(['합성 둘째 상황']);

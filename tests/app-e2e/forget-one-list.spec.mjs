@@ -397,7 +397,7 @@ for(const width of [344,412,884])test(`폰 ${width}(터치): 줄에는 [이미 �
   await line(page,`u:${uid(1)}`).locator('.nbx-more').tap();
   const umenu=page.locator('#basketRowMenu');
   await expect(umenu).toBeVisible();
-  expect(await menuTexts(umenu)).toEqual(['할 일로','업무 노트에','가족 노트에','—','복사','수정','연결하기','일정으로','노트로','하루 기록으로 보내기','사업 보고로 옮기기','업무일지에 남기기','삭제']);
+  expect(await menuTexts(umenu)).toEqual(['할 일로','업무 노트에','가족 노트에','—','복사','수정','연결하기','일정으로','노트로','하루 기록으로','사업 보고로 옮기기','업무일지에 남기기','삭제']);
   await page.keyboard.press('Escape');await expect(umenu).toBeHidden();
   await line(page,`u:${uid(1)}`).locator('[data-nbx-act="dismissed"]').tap();
   await expect.poll(()=>notePatches.length).toBe(1);expect(notePatches[0].body.archived_at).toBeTruthy();

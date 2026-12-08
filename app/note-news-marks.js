@@ -1,11 +1,12 @@
 import {waitHtml, failHtml, emptyHtml} from './wait-state.js';
 import {ftFolderRowHtml, ftFocusHtml} from './folder-tree-ui.mjs';
 import {treeIconHtml} from './tree-icons.js';
-import {loadHighlights, highlightsNow, onHighlights, openMarkMenu} from './text-highlights.js';
+import {loadHighlights, highlightsNow, onHighlightRows, openMarkMenu} from './text-highlights.js';
 import {highlightRowHtml} from './now-highlights.js';
 import {readSavedRows} from './now-saved.js';
 import {myFeaturesOrNull} from './my-features.js';
 import {bindNowRows, hoverActsHtml} from './now-row-acts.js';
+import {ribbonHtml} from './row-marks.mjs';
 import {canDeleteNews} from './now-marks.js';
 import {requestNewsOpen} from './news-request.mjs';
 import {openOnScreen} from './source-open.js';
@@ -62,7 +63,7 @@ export function createNoteNewsMarks({head, box, onChange = () => {}, openNote = 
     try { const got = await readSavedRows(); if (my === seq && got) { saved = got; savedFailed = false; } } catch { /* 그대로 */ }
     if (my === seq) onChange();
   }
-  onHighlights(() => { if (!off) onChange(); });
+  onHighlightRows(() => { if (!off) onChange(); }); // V91-HL4: 밑줄·형광 줄 메모가 바뀌면
   const svCount = () => saved?.length ?? null;
 
   // '저장한 글' 줄(운영자 기능일 때만, 노트 폴더 줄과 같은 공용 줄 — 끌어 놓을 곳이 아니다). at: 지금 고른 곳(PC 나무에서 표시).
@@ -83,7 +84,7 @@ export function createNoteNewsMarks({head, box, onChange = () => {}, openNote = 
     const l = savedLine(r, nameOf);
     // 보관 = 별표(S67-09). S67-11: ★은 단추 — 누르면 보관에서 빼기(News 줄 ★과 같은 dropSaved, 5초 [되돌리기]). 찾기 결과 꼬리표 줄은 그대로 글자.
     const mark = tag ? `<span class="nnm-tag">${esc(tag)}</span>` : '';
-    const star = tag ? '' : '<button type="button" class="icon-btn nnm-star" data-now-act="unstar" aria-label="저장한 글에서 삭제" title="저장한 글에서 삭제"><span aria-hidden="true">★</span></button>';
+    const star = tag ? '' : ribbonHtml('nnm-star'); // V91-HL5: 별표 대신 책갈피 리본(News 줄과 같은 부품 row-marks.mjs)
     const del = r.type === 'news' && canDeleteNews(r.row);
     return `<div class="nnm-sv now-row" data-nw-key="${esc(l.key)}">${star}<button type="button" class="ghost nnm-open" data-nnm-saved="${esc(l.key)}">${mark}<span class="nnm-t">${esc(l.title)}</span><span class="nnm-m">${esc([l.media, l.day].filter(Boolean).join(' · '))}</span></button>${hoverActsHtml({saved: true, canDelete: del})}<button type="button" class="icon-btn basket-row-more" data-now-more aria-haspopup="true" aria-expanded="false" aria-label="저장한 글 메뉴">${MORE}</button></div>`;
   }

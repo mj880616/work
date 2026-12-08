@@ -17,7 +17,8 @@ import {notify, askText, askConfirm} from './small-notice.js';
 import {openOnScreen} from './source-open.js';
 import {flashDone} from './press-feedback.js';
 import {bindSelectZone} from './text-select-bar.js';
-import {paintMarks, bindMarks, sourceMarks, loadHighlights, highlightsNow, onHighlights, noteFromSelection, revealMark, markActions} from './text-highlights.js';
+import {paintMarks, bindMarks, sourceMarks, loadHighlights, highlightsNow, highlightById, onHighlights, noteFromSelection, revealMark, markActions} from './text-highlights.js';
+import {spotOf} from './text-highlights-model.mjs';
 import {detailBody, detailView, detailError, itemKey, RELATED_LABEL, interestHit, needsRead, titlePending, hasMaterial, unreadReason, bodyView, legacyBody, reopenBody, canTranslate, translatedBlocks, translateError, TRANSLATE_FUNCTION, blocksBody, copyArticleText, canHandFill, handInitial, handRequest, handError, HAND_LIMITS, handPhotoKind, handPhotoLine, insertPhotoLine, insertPhotoLines, ownPhotoOf, photoToken, tokensIn, photoFileError, HAND_PHOTOS_MAX, handPhotoCount, bodyFirstUrl, movedUrlValues, textWithUrls, handNoText, handShort, noMaterialLine, SHORT_SUMMARY_TEXT, NO_BODY_SUMMARY_TEXT, editFeedsSummary, canRefetch, canRefetchMenu, unreadLead, isNoMaterial, handBodyRequest, HAND_BODY_MAX, sameDetail, savedUsable} from './now-model.mjs';
 import {clipboardFiles} from './paste-files.mjs';
 import {editBlocks, editView, sameBlocks, lostMarks, lostNote, EDIT_LABEL} from './body-edit-model.mjs';
@@ -47,8 +48,8 @@ import {readEdit, saveEdit as saveEditRow, dropEdit, marksOf, dropMarks} from '.
 //   선택된 상태로 → 폰 기본 메뉴 복사·공유·검색)·[복사]·[공유](폰 공유 창 navigator.share — 제목·주소만, 그 길이 없는 화면에는 [공유]를 두지 않는다).
 //   PC 우클릭은 공용 context-menu.js가 이 ⋯를 누른다(글자를 고른 채면 브라우저 기본 메뉴). 복사·선택은 이 화면 안에서만(서버 저장·전송 없음).
 // - 원문에서 글을 고르면(끌기·⋯ [모두 선택]) 하단바 위 공용 줄 [형광펜 여덟 색][메모][⋯ 복사·공유·노트로](S53-5 NEWS-밑줄모으기·V89-HL2, text-select-bar.js).
-//   [모두 선택] 뒤에는 폰 기본 메뉴가 뜨지 않아 이 줄이 복사·공유를 맡는다. 저장한 밑줄은 원문 칸을 그린 뒤 노란 바탕으로 칠한다(text-highlights.js paintMarks,
-//   번역해서 보는 중에는 칠하지 않음). 밑줄을 누르면 작은 메뉴(메모·노트로·복사·지우기). [밑줄] 탭에서 열면 그 자리로(open의 highlight).
+//   [모두 선택] 뒤에는 폰 기본 메뉴가 뜨지 않아 이 줄이 복사·공유를 맡는다. 저장한 밑줄·형광은 원문 칸을 그린 뒤 칠한다(text-highlights.js paintMarks —
+//   V91-HL4: 원문 보기·번역 보기 모두. 고른 글자로 자리를 찾으므로 번역 보기에서 칠한 것은 번역 보기에, 원문 보기에서 칠한 것은 원문 보기에 보인다). 밑줄을 누르면 작은 메뉴(메모·노트로·복사·지우기). [밑줄] 탭에서 열면 그 자리로(open의 highlight).
 // - 직접 넣기(S67-02 NEWS-직접넣기): 원문을 못 읽은 뉴스 기사는 원문 칸 까닭 줄 끝에 [직접 넣기], 읽은 기사는 원문 ⋯ [수정] — 같은 자리 같은 입력 칸
 //   (제목·매체·기자·기사 시각(달력+시각, 비우면 넣은 시각)·본문). 저장은 서버 news-feed hand_fill(운영자 기능 키 작업공간만, 서버가 길이·모양 검사)뿐.
 //   저장 뒤 기사 줄을 다시 읽어 줄 주인(onRead)이 목록·머리를 고치고, 원문·요약은 새 본문으로 다시 읽는다(요약 저장본은 서버가 지움). 넣은 값은 글자로만 그린다.
@@ -323,17 +324,23 @@ export function createNowDetail({box, topics = () => [], onClose, onChanged, onS
   function paintBody() { keepOb(() => { const el = cur && part('[data-nd-body]'); if (el) { el.innerHTML = bodyHtml(); marksNow(); fillOwn(el); if (cur.edit?.open) placeField(el); } }); }
   // READ-수정한창: 다시 그린 원문 칸의 빈 자리에 같은 편집기 칸을 옮겨 붙인다(쓰던 글·되돌리기 그대로).
   function placeField(el) { const slot = el.querySelector('[data-nd-edit-slot]'), host = cur.edit.host; if (slot && host) slot.replaceWith(host); }
-  // 저장한 밑줄 칠하기(원문 그대로 볼 때만). [밑줄] 탭에서 연 밑줄이 칠해지면 그 자리로 한 번 옮긴다.
+  // 저장한 밑줄·형광 칠하기 — 지금 보이는 글 칸(원문 또는 번역, V91-HL4). 번역 보기에서 칠한 줄은 한국어 글자로 저장되어(앞뒤 글도 번역 글 기준)
+  // 번역 보기에서만 자리가 찾아지고, 원문 보기에서 칠한 줄은 원문 보기에서만 찾아진다(서로 다른 글자 — 다른 보기에 억지로 옮겨 칠하지 않는다).
+  // [밑줄] 탭에서 연 밑줄이 칠해지면 그 자리로 한 번 옮긴다.
   function marksNow() {
-    const z = cur && !cur.tr.on ? part('[data-nd-prose]') : null;
+    const z = cur ? part('[data-nd-prose]') : null;
     if (!z) return;
     paintMarks(z, sourceMarks(cur.item.type, cur.item.id)); // S70-80: 밑줄 + 형광펜
     if (cur.reveal && !cur.revealing) { // HL-밑줄위치로: 사진·밑줄 목록이 다 온 뒤 한 번(공용 revealMark). 끝나기 전 다시 그려져도 두 번 부르지 않는다.
       const c = cur, id = c.reveal, final = !!highlightsNow();
+      // V91-HL4: 연 줄이 지금(원문) 보기에 없고 번역 보기에서 칠한 줄(한국어 글)이면 번역 보기로 한 번 바꾼다 — 바뀐 칸을 그리면 여기로 다시 온다.
+      // 번역을 못 하면(한도·오류) 원문 보기 그대로 아래 공용 길이 '자리를 못 찾음' 안내를 한다.
+      if (!c.tr.on && !c.revealTr && madeInTranslation(z, highlightById(id))) { c.revealTr = true; void toggleTranslate(); return; }
       c.revealing = true;
       void revealMark(z, id, {final}).then(r => { c.revealing = false; if (c.reveal !== id) return; if (r || (final && r === false)) c.reveal = null; else if (r === null && cur === c) marksNow(); });
     }
   }
+  const madeInTranslation = (z, row) => !!row && /[가-힣]/.test(row.quote || '') && !spotOf(z.textContent, row) && canTranslate(cur.item, cur.head) && !viewNow(itemKey(cur.item))?.edited;
   function paintActs() {
     if (!cur) return;
     const a = part('[data-nd-acts]'), m = part('[data-nd-memo]');
@@ -550,6 +557,7 @@ export function createNowDetail({box, topics = () => [], onClose, onChanged, onS
     if (!same) cur = {item, head, detail: null, failed: '', unread: '', reading: false, note: '', marks: null, memo: null, busy: false, tr: {on: false, busy: false, note: ''}, hand: idleHand(), edit: idleEdit()};
     else cur.head = head;
     cur.reveal = highlight;
+    cur.revealTr = false;
     cur.from = from;
     paint();
     void loadHighlights().catch(() => {});
@@ -1079,5 +1087,16 @@ export function createNowDetail({box, topics = () => [], onClose, onChanged, onS
     await openHand();
     return cur === c && !!c.hand.open;
   }
-  return {open, close, paint, edit, setHead: head => { if (cur && head) { cur.head = head; paint(); } }, head: () => (cur ? cur.head : null), current: () => (cur ? cur.item : null), reset: () => { details.clear(); bodies.clear(); translations.clear(); edited.clear(); freshened.clear(); for (const f of ownViews.values()) f.then(u => URL.revokeObjectURL(u), () => {}); ownViews.clear(); close(); }};
+  // V91-HL5 줄 [메모](아이콘·줄 메뉴): 지금 연 글의 메모 쓰기 칸으로 간다(새 창 없음 — 글 보기 아래 기존 메모 칸 memo-thread.js). 칸은 글을 그린 뒤 붙으므로 잠깐(최대 3초) 기다린다.
+  async function memo() {
+    const c = cur;
+    if (!c) return false;
+    for (let i = 0; i < 60 && cur === c; i++) {
+      const ta = box?.querySelector('[data-nd-memos] [data-cm-text]');
+      if (ta) { ta.classList.add('memo-th-open'); ta.scrollIntoView({block: 'center'}); ta.focus({preventScroll: true}); return true; }
+      await new Promise(r => setTimeout(r, 50));
+    }
+    return false;
+  }
+  return {open, close, paint, edit, memo, setHead: head => { if (cur && head) { cur.head = head; paint(); } }, head: () => (cur ? cur.head : null), current: () => (cur ? cur.item : null), reset: () => { details.clear(); bodies.clear(); translations.clear(); edited.clear(); freshened.clear(); for (const f of ownViews.values()) f.then(u => URL.revokeObjectURL(u), () => {}); ownViews.clear(); close(); }};
 }

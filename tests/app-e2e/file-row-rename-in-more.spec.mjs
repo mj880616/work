@@ -61,10 +61,10 @@ for(const width of [412,1280])test(`보고 자료 ⋯ [이름 수정]: ✎ 없�
   await expect(page.locator('#mrdMaterials .fr-edit')).toHaveCount(0); // 줄에 ✎ 따로 없음
   await rowMore(page,'doc-0').click();
   const panel=page.locator('#mrdMaterials [data-mrd-doc-row="doc-0"] .file-line-more-panel');
-  await expect(panel.getByRole('button')).toHaveText(['Drive에서 열기','내려받기','이름 수정','빼기','삭제']);
+  await expect(panel.getByRole('button')).toHaveText(['열기','내려받기','이름 바꾸기','빼기','삭제']);
   expect(await noOverflow(page)).toBeLessThanOrEqual(1);
   if(process.env.CAPTURE_DIR)await page.screenshot({path:`${process.env.CAPTURE_DIR}/rename-menu-${width}.png`});
-  await panel.getByRole('button',{name:/이름 수정/}).click();
+  await panel.getByRole('button',{name:/이름 바꾸기/}).click();
   const row=page.locator('#mrdMaterials [data-mrd-doc-row="doc-0"]'),input=row.locator('.fr-input');
   await expect(input).toBeVisible();await expect(input).toBeFocused();await expect(input).toHaveValue('first');
   await expect(row.locator('.fr-ext')).toHaveText('.pdf');
@@ -88,7 +88,7 @@ test('보고 자료 ⋯ [이름 수정]: 고치는 동안 줄의 빈 자리를 �
   const state=await boot(page,412);
   await openMeetingResult(page,'meeting-1');
   await rowMore(page,'doc-1').click();
-  await page.locator('#mrdMaterials [data-mrd-doc-row="doc-1"] .file-line-more-panel').getByRole('button',{name:/이름 수정/}).click();
+  await page.locator('#mrdMaterials [data-mrd-doc-row="doc-1"] .file-line-more-panel').getByRole('button',{name:/이름 바꾸기/}).click();
   const row=page.locator('#mrdMaterials [data-mrd-doc-row="doc-1"]'),input=row.locator('.fr-input');
   await expect(input).toBeVisible();
   // 줄 맨 왼쪽 종류 표시 자리를 눌러 본다 — 고치는 동안 덮개는 눌림을 받지 않는다.

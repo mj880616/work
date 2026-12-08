@@ -81,6 +81,7 @@ test('표의 부품은 따로 link를 만들어 모양을 붙이지 않는다(�
 // 3) 부품 모양 빌려 쓰기 검사. KNOWN: 표의 모양 파일 이름표를 그리지만 부품을 import하지 않는 모듈과 그 이유.
 //    routes가 있으면 그 화면 목록마다 그 모양 파일이 있어야 한다(그 화면에서만 쓰는 모듈).
 const KNOWN = {
+  'row-swipe.css': {'row-marks.mjs': {why: '리본·줄 아이콘 글자만 만드는 순수 함수 — 쓰는 곳(news-row.mjs·now-row-acts.js·note-news-marks.js)은 읽을 거리·홈·노트·저장한 글 화면이고, 그 화면 목록(view-loader.js)이 row-swipe.css를 모두 싣는다(V91-HL5)'}},
   'library-upload.css': {
     'library-drop.js': {routes: ['library']}, 'library-html-view.js': {routes: ['library']},
     'library-tree.js': {routes: ['library'], why: '자료실 나무 줄 그리기(다른 화면은 이 파일의 계산 함수만 씀)'},
@@ -110,7 +111,9 @@ const KNOWN = {
     'org-dispute-stage-ui.js': {routes: ['team']}, 'week-pick.js': {routes: ['team']},
     'record-day-edit.js': {routes: ['team'], why: '그 밖에는 record-window-view.js(부품) 안에서만 열림'},
   },
-  'biz-summary.css': {'biz-week-skeleton.mjs': {why: 'weekly-summary-table.js(부품) 안에서만 씀'}},
+  'biz-summary.css': {'biz-week-skeleton.mjs': {why: 'weekly-summary-table.js(부품) 안에서만 씀'},
+    'cell-doc-edit.js': {why: 'V91-BR2 표 칸 편집기 — weekly-summary-table.js(부품)가 진행 칸에 붙인다'},
+    'cell-format.mjs': {why: 'V91-BR2 표 칸 글 규칙 — 줄 HTML(빈 줄·굵게)은 weekly-summary-table.js(부품)·cell-doc-edit.js가 그린다'}},
   'diary.css': {
     'diary-context.js': {routes: ['diary']}, 'diary-list.js': {routes: ['diary']}, 'od-settings.js': {routes: ['diary', 'photos']},
     'diary-data.js': {why: "'diary' 등은 자료 종류 이름(모양 이름표가 아님)"},

@@ -173,7 +173,7 @@ test('텔레그램 1280: 머리줄 ⋯ → 보낸 사람 이름: 목록, 이름 
 
  // 이름 고치기.
  await row(P1).locator('[data-tg-person-more]').click();
- await page.locator('#tgPersonMenu').getByRole('button',{name:'이름 수정',exact:true}).click();
+ await page.locator('#tgPersonMenu').getByRole('button',{name:'이름 바꾸기',exact:true}).click();
  const box=view.locator('[data-tg-sbox]');await expect(box).toBeVisible();
  await expect(box.locator('.feed-scope')).toHaveText('같은 사람의 다른 소식에도 보입니다');
  await box.locator('[data-tg-sbox-input]').fill('새이름');
