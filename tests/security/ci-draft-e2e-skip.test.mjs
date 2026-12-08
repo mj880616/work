@@ -1,5 +1,7 @@
 // S54-01 CI-초안줄서기: 줄 뒤에 선 PR은 초안(draft)으로 두고, 초안일 때는 화면 시험(Playwright E2E) job만 건너뛴다.
 // 초안을 풀면(ready_for_review) 다시 돌아 전체 검사가 된다. 빠른 검사(보안·lint·node 시험·build 등)는 초안이어도 돈다.
+// CI-초안관련만(2026-12-09 사용자 결정, 요청 #3852 1번): 앱 화면 시험(app-e2e-check)만은 초안이어도 관련 시험은 돌고,
+// 전체여야 하면 미룬 뒤 결과 칸(browser-e2e)이 '대기'로 실패한다(건너뜀은 통과로 보이므로 쓰지 않음). 판단은 e2e-select.mjs prPlan.
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -14,7 +16,6 @@ const TYPES = '    types: [opened, synchronize, reopened, ready_for_review]';
 
 // 화면 시험 workflow와 초안이면 건너뛰는 job(job 이름은 바꾸지 않는다).
 const E2E_JOBS = {
-  'app-e2e-check.yml': ['browser-e2e-shard', 'startup-benchmark', 'browser-e2e'],
   'arsenal-archive-check.yml': ['archive'],
   'calendar-edit-move-e2e.yml': ['calendar-edit-move'],
   'profile-single-render-check.yml': ['browser'],
@@ -29,6 +30,8 @@ const E2E_JOBS = {
 // 브라우저를 쓰지만 초안이어도 도는 PR 검사: Pages 빌드 검사(빌드 결과 확인이 주 목적인 한 job).
 // 반복 검사 plan: 반복 대상이 있으면 Playwright를 설치해 --list로 실제 시험 수만 센다(브라우저를 띄우지 않음, CI-반복갈래실제수).
 const KEEP_ON_DRAFT = { 'pages-build-check.yml': ['build-output'], 'spec-repeat-check.yml': ['plan'] };
+// 초안이면 무엇을 돌지 판정 job이 정하는 workflow(초안에서도 관련 시험은 돈다): 브라우저 job과 초안 값을 읽는 판정 job.
+const PLANNED_ON_DRAFT = { 'app-e2e-check.yml': { browser: ['browser-e2e-shard', 'startup-benchmark'], reads: ['changes'] } };
 
 const jobBlocks = source => {
   const jobs = source.slice(source.indexOf('\njobs:\n'));
@@ -44,7 +47,7 @@ test('every PR job that runs a browser is either skipped on draft or listed as k
     const source = workflow(name);
     if (pullRequestBlock(source) === undefined) continue;
     const browserJobs = Object.entries(jobBlocks(source)).filter(([, block]) => usesBrowser(block)).map(([job]) => job);
-    const listed = [...(E2E_JOBS[name] ?? []).filter(job => usesBrowser(jobBlocks(source)[job] ?? '')), ...(KEEP_ON_DRAFT[name] ?? [])];
+    const listed = [...(E2E_JOBS[name] ?? []).filter(job => usesBrowser(jobBlocks(source)[job] ?? '')), ...(KEEP_ON_DRAFT[name] ?? []), ...(PLANNED_ON_DRAFT[name]?.browser ?? [])];
     assert.deepEqual(browserJobs.sort(), [...new Set(listed)].sort(), `${name}: 브라우저 job 목록`);
   }
 });
@@ -68,17 +71,25 @@ test('E2E workflows listen to ready_for_review and skip their browser jobs on dr
   }
 });
 
-test('app-e2e-check still decides on draft PRs and only skips the shards and the aggregate', () => {
-  const blocks = jobBlocks(workflow('app-e2e-check.yml'));
+test('app-e2e-check: 초안 판단은 판정 job(prPlan) 한 곳, 시험 칸은 판정을 따르고 결과 칸은 늘 돈다', () => {
+  const source = workflow('app-e2e-check.yml');
+  assert.ok(pullRequestBlock(source).split('\n').includes(TYPES));
+  const blocks = jobBlocks(source);
   assert.deepEqual(Object.keys(blocks), ['changes', 'browser-e2e-shard', 'startup-benchmark', 'browser-e2e']);
   assert.equal(jobIf(blocks.changes), undefined);
-  assert.equal(jobIf(blocks['browser-e2e-shard']), `needs.changes.outputs.e2e == 'true' && (${DRAFT})`);
-  // OPS-작업속도: 시작 시간 측정은 shard 1에서 떼어 따로 돌지만, 판정 job이 결과를 함께 본다.
-  // OPS-시험줄(S70-39): 시작 시간 측정은 전체 시험일 때만 돈다(관련 시험만 도는 PR은 merge queue에서).
-  assert.equal(jobIf(blocks['startup-benchmark']), `needs.changes.outputs.full == 'true' && (${DRAFT})`);
+  assert.match(blocks.changes, /PR_DRAFT: \$\{\{ github\.event\.pull_request\.draft \}\}/);
+  assert.match(blocks.changes, /e2e-select\.mjs --plan \/tmp\/e2e-select\.json "\$PR_DRAFT"/);
+  assert.equal(jobIf(blocks['browser-e2e-shard']), "needs.changes.outputs.e2e == 'true'");
+  // OPS-시험줄(S70-39): 시작 시간 측정은 전체 시험일 때만 돈다(초안 전체는 미루므로 full=false).
+  assert.equal(jobIf(blocks['startup-benchmark']), "needs.changes.outputs.full == 'true'");
   assert.match(blocks['browser-e2e'], /needs: \[changes, browser-e2e-shard, startup-benchmark\]/);
   assert.match(blocks['browser-e2e'], /test "\$BENCHMARK_RESULT" = "success"/);
-  assert.equal(jobIf(blocks['browser-e2e']), `always() && (${DRAFT})`);
+  assert.match(blocks['browser-e2e'], /if \[ "\$E2E_DEFERRED" = "true" \]; then[\s\S]*?exit 1/);
+  assert.equal(jobIf(blocks['browser-e2e']), 'always()');
+  for (const job of Object.keys(blocks)) {
+    if (PLANNED_ON_DRAFT['app-e2e-check.yml'].reads.includes(job)) continue;
+    assert.doesNotMatch(blocks[job], /pull_request\.draft/, `app-e2e-check/${job}`);
+  }
 });
 
 test('fast checks are not skipped on draft PRs', () => {
@@ -86,10 +97,10 @@ test('fast checks are not skipped on draft PRs', () => {
     const source = workflow(name);
     const skippedJobs = E2E_JOBS[name] ?? [];
     for (const [job, block] of Object.entries(jobBlocks(source))) {
-      if (skippedJobs.includes(job)) continue;
+      if (skippedJobs.includes(job) || PLANNED_ON_DRAFT[name]?.reads.includes(job)) continue;
       assert.doesNotMatch(block, /pull_request\.draft/, `${name}/${job} must run on draft PRs`);
     }
-    if (!E2E_JOBS[name]) assert.doesNotMatch(onBlock(source), /ready_for_review/, `${name}: only E2E workflows add ready_for_review`);
+    if (!E2E_JOBS[name] && !PLANNED_ON_DRAFT[name]) assert.doesNotMatch(onBlock(source), /ready_for_review/, `${name}: only E2E workflows add ready_for_review`);
   }
   assert.equal(jobIf(jobBlocks(workflow('profile-single-render-check.yml')).structure), undefined);
 });
