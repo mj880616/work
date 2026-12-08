@@ -34,7 +34,6 @@ export function pubMenu(state, {locked = false} = {}) {
   if (state === PUB_ON) return locked ? ['stop'] : ['copy', 'stop'];
   return locked ? [] : ['make'];
 }
-export const PUB_LABELS = {make:'공유 링크 만들기', copy:'링크 복사', stop:'게시 멈춤'};
 
 // NOTE-게시 ③ 사진 거울(docs/design/note-publish.md 5절): 받는 사람이 노트 사진을 보게, 주인이 로그인한 상태(게시할 때·게시 중 노트를 저장할 때)에
 // 주인 화면이 그 노트 사진을 짝 공유 페이지 사진(share-page-media, 비공개 버킷·share:<id>)으로 올리고, 짝 페이지 블록에 '노트 사진 → 페이지 사진' 줄만 적는다.

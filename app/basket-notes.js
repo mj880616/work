@@ -135,12 +135,12 @@ import { noteLinkUrl } from './note-import-model.mjs';
 // NOTE-게시 ②(docs/design/note-publish.md): 노트 ⋯ [공유 링크 만들기]·[링크 복사]·[게시 멈춤], 읽기 머리 한 줄, [목록] '게시 중' 거르기.
 import { createNotePublish } from './note-publish.js';
 // BLOG ③(docs/design/blog.md 2-2절): 노트 ⋯ [블로그에 올리기]·[다시 올리기]·[공개 끄기] — 운영자 기능 blog인 계정에만 칸이 있다(note-blog.js).
-import { createNoteBlog, BLOG_PUB_LABELS } from './note-blog.js';
+import { createNoteBlog } from './note-blog.js';
 // S71-69 SHARE-글공유 ②: 노트 ⋯ [공유] — 글만 있는 노트는 바로 '제목 + 본문 글', 아니면 고르기 [HTML 파일][PDF 파일][링크][글만 보내기].
-import { noteIsPlain, noteShareText, noteFileName, NOTE_LINK_ASK, NOTE_SHARE_NOTE } from './note-share-model.mjs';
-import { shareNoteText, shareNoteFile, openNoteShareChoices } from './note-share.js';
-import { shareArticleLink } from './link-share.js';
-import { pubMenu, PUB_LABELS, PUB_ON } from './note-publish-model.mjs';
+import { noteShareText, noteFileName, NOTE_SHARE_NOTE } from './note-share-model.mjs';
+import { shareNoteText, shareNoteFile, openNoteSharePanel, repaintNoteSharePanel } from './note-share.js';
+import { sharePanelView, shareOnText, shareChipText, SHARE_MENU_LABEL } from './note-share-panel-model.mjs';
+import { PUB_ON } from './note-publish-model.mjs';
 import { paintNoteSource } from './note-import-view.js';
 import { busyTitle, noteSource } from './note-import-model.mjs';
 import {word} from './brand/brand.mjs';
@@ -963,13 +963,13 @@ export function mountNotes(host, {esc, rt = window.KPTURuntime, onOpenChange = (
     const text = alarmLine(selected); line.hidden = !text;
     const b = line.querySelector('[data-note-alarm-open]'); if (b) { b.textContent = text; b.setAttribute('aria-label', `${text} — 알림 바꾸기`); }
   }
-  // NOTE-게시 ② 읽기 머리 한 줄: 게시 중일 때만 '게시 중 · 링크 복사 · 게시 멈춤'(잠근 폴더 노트는 [링크 복사] 없이).
+  // V91-NM1 ② 읽기 머리 한 줄(옛 '게시 중 · 링크 복사 · 게시 멈춤'): 링크나 블로그가 켜져 있을 때만 칩 하나 '공유 중 · 링크 · 블로그'(누르면 [공유…] 창).
+  const shareOnOf = note => ({linkOn:notePub.isOn(note.id), blogOn:noteBlog.isLive(note.id)});
   function paintPub() {
     const line = detail.querySelector('[data-note-pub-line]'); if (!line || !selected) return;
-    const on = notePub.isOn(selected.id), locked = pinLock.noteInLockedFolder(selected);
-    const dot = '<span class="note-pub-dot" aria-hidden="true">·</span>';
-    line.hidden = !on;
-    line.innerHTML = on ? `<span class="note-pub-on">게시 중</span>${locked ? '' : `${dot}<button type="button" class="row-act note-pub-act" data-pub-line="copy">링크 복사</button>`}${dot}<button type="button" class="row-act note-pub-act" data-pub-line="stop">게시 멈춤</button>` : '';
+    const text = shareChipText(shareOnOf(selected));
+    line.hidden = !text;
+    line.innerHTML = text ? `<button type="button" class="ds-chip note-share-chip" data-note-share-chip aria-haspopup="dialog">${esc(text)}</button>` : '';
   }
   // NOTE-게시 ③: 게시할 때·게시 중 노트를 저장한 뒤 사진을 받는 사람 쪽에도 맞춘다(뒤에서, 화면을 막지 않음). 못 올린 사진만 한 줄로 알린다.
   function pubPhotos(note) {
@@ -979,61 +979,60 @@ export function mountNotes(host, {esc, rt = window.KPTURuntime, onOpenChange = (
       if (owner === scope() && r?.failed) notify(`사진 ${r.failed}장은 링크에서 보이지 않아요. 노트를 다시 저장하면 다시 올려요.`, {error:true, record:false});
     }, () => { if (owner === scope()) notify('게시한 노트 사진을 맞추지 못했어요. 노트를 다시 저장해 주세요.', {error:true, record:false}); });
   }
+  // V91-NM1 ② NOTE-공유하나로(이슈 3790, 확정 시안 docs/design/approved/note-share-one.html): 옛 [공유]·[공유 링크 만들기·링크 복사·게시 멈춤]·
+  // [블로그에 게시·다시 게시·공개 끄기]를 [공유…] 한 줄 → 창 하나(note-share.js)로. 서버 길은 그대로: 링크 = notePub(owner RLS, note-publish.js),
+  // 블로그 = noteBlog(blog-store.js). 잠근 폴더 노트는 새로 열지 않고 켜진 것만 끈다(pubMenu·blogMenu 계산 그대로). 한 번에 하나(pubBusy).
   let pubBusy = false;
-  async function pubAct(kind, note, anchor) {
-    if (pubBusy || !note) return;
-    if (kind !== 'stop' && pinLock.noteInLockedFolder(note)) return;
-    if (kind === 'stop' && !await askConfirm(anchor, {text:'게시를 멈출까요?', note:'링크를 받은 사람도 더 이상 볼 수 없어요. 다시 게시하면 같은 링크가 다시 열려요.', ok:'게시 멈춤', danger:true})) return;
-    pubBusy = true;
-    const owner = scope(), fail = (e, text) => notify(e?.status === 401 || e?.code === 'session_required' ? '로그인이 끝났어요. 다시 로그인해 주세요.' : text, {error:true, record:false});
-    try {
-      if (kind === 'make') {
-        await notePub.publish(note);
-        const copied = await notePub.copy(note).catch(() => false);
-        notify(copied ? '게시했어요 · 링크를 복사했어요' : '게시했어요 · [링크 복사]로 보내세요', {record:false});
-        pubPhotos(note);
-      } else if (kind === 'copy') {
-        const copied = await notePub.copy(note);
-        if (copied && anchor?.isConnected) flashDone(anchor);
-        notify(copied ? '링크를 복사했어요 · 메신저에 붙여 넣어 보내세요' : '복사하지 못했어요. 다시 눌러 주세요.', {error:!copied, record:false});
-      } else {
-        await notePub.stop(note);
-        notify('게시를 멈췄어요', {record:false});
-      }
-    } catch (e) {
-      fail(e, kind === 'make' ? '게시하지 못했어요. 다시 시도해 주세요.' : kind === 'copy' ? '링크를 복사하지 못했어요.' : '게시를 멈추지 못했어요. 다시 시도해 주세요.');
-    } finally {
-      pubBusy = false;
-      if (kind !== 'copy' && owner === scope()) { if (selected) paintPub(); if (!selected || splitOpen()) renderList(); }
-    }
-  }
-  // S71-69 SHARE-글공유 ②(사용자 결정 2026-11-26 "노트는 본문을 공유 / 노트가 텍스트만 있지 않은 경우 html 또는 pdf 또는 링크로 공유 묻기").
-  // 고르기 창 [링크]는 기존 게시 길(notePub — owner RLS)만 쓰고, 아직 게시하지 않은 노트는 한 줄 확인 뒤에만 게시한다(기본 꺼짐 그대로).
+  const sessionFail = (e, text) => notify(e?.status === 401 || e?.code === 'session_required' ? '로그인이 끝났어요. 다시 로그인해 주세요.' : text, {error:true, record:false});
+  const shareViewOf = note => sharePanelView({
+    pub:{ready:notePub.isReady(), state:notePub.stateOf(note.id), locked:pinLock.noteInLockedFolder(note)},
+    blog:noteBlog.panelState(note, {locked:pinLock.noteInLockedFolder(note)})});
   function shareNote(note, trigger) {
     if (!note || pinLock.noteHidden(note)) return;
-    const data = noteShareText(note);
-    if (noteIsPlain(note)) { void shareNoteText(data); return; }
     const anchor = (trigger?.isConnected ? trigger : null) || detail.querySelector('[data-note-more]') || host;
-    const canLink = notePub.isReady() && !pinLock.noteInLockedFolder(note);
-    void openNoteShareChoices(anchor, {canLink, onPick:value => {
-      if (value === 'text') void shareNoteText(data);
-      else if (value === 'link') void shareNoteLink(note, anchor);
-      else if (value === 'html' || value === 'pdf') void shareNoteAs(value, note);
-    }});
+    const id = note.id, cur = () => notes.find(n => n.id === id) || note;
+    void openNoteSharePanel(anchor, {
+      view:() => shareViewOf(cur()),
+      onSend:value => {
+        if (value === 'text') { const data = noteShareText(cur()); void shareNoteText(data); }
+        else if (value === 'html' || value === 'pdf') void shareNoteAs(value, cur());
+      },
+      onAct:(act, {board = '', anchor:at = anchor} = {}) => shareAct(act, cur(), {board, anchor:at})});
   }
-  async function shareNoteLink(note, anchor) {
-    if (pubBusy || pinLock.noteInLockedFolder(note)) return;
-    const owner = scope();
-    if (!notePub.isOn(note.id)) {
-      if (!await askConfirm(anchor, NOTE_LINK_ASK)) return;
-      pubBusy = true;
-      try { await notePub.publish(note); pubPhotos(note); }
-      catch (e) { notify(e?.status === 401 || e?.code === 'session_required' ? '로그인이 끝났어요. 다시 로그인해 주세요.' : NOTE_SHARE_NOTE.linkFail, {error:true, record:false}); return; }
-      finally { pubBusy = false; if (owner === scope()) { if (selected) paintPub(); if (!selected || splitOpen()) renderList(); } }
+  async function shareAct(act, note, {board = '', anchor = null} = {}) {
+    if (pubBusy || !note) return;
+    const locked = pinLock.noteInLockedFolder(note), owner = scope();
+    // 잠근 폴더 노트: 새로 열기(링크 열기·블로그 올리기)·복사는 하지 않는다. 끄기만.
+    if (locked && !['link-off', 'blog-off'].includes(act)) return;
+    pubBusy = true;
+    try {
+      if (act === 'link-make') {
+        try {
+          if (!notePub.isOn(note.id)) { await notePub.publish(note); pubPhotos(note); }
+          const copied = await notePub.copy(note).catch(() => false);
+          notify(copied ? '링크를 열었어요 · 링크를 복사했어요' : '링크를 열었어요 · [링크 복사]로 보내세요', {record:false});
+        } catch (e) { sessionFail(e, NOTE_SHARE_NOTE.linkFail); }
+      } else if (act === 'link-copy') {
+        try {
+          const copied = await notePub.copy(note);
+          if (copied && anchor?.isConnected) flashDone(anchor);
+          notify(copied ? '링크를 복사했어요 · 메신저에 붙여 넣어 보내세요' : '복사하지 못했어요. 다시 눌러 주세요.', {error:!copied, record:false});
+        } catch (e) { sessionFail(e, '링크를 복사하지 못했어요.'); }
+      } else if (act === 'link-off') {
+        try { await notePub.stop(note); notify('링크를 닫았어요', {record:false}); }
+        catch (e) { sessionFail(e, '링크를 닫지 못했어요. 다시 시도해 주세요.'); }
+      } else if (act === 'blog-view' || act === 'blog-copy') {
+        const url = noteBlog.url(note.id);
+        if (!url) notify('블로그 주소를 찾지 못했어요.', {error:true, record:false});
+        else if (act === 'blog-view') window.open(url, '_blank', 'noopener');
+        else { const copied = await copyText(url).catch(() => false); if (copied && anchor?.isConnected) flashDone(anchor); notify(copied ? '블로그 주소를 복사했어요' : '복사하지 못했어요. 다시 눌러 주세요.', {error:!copied, record:false}); }
+      } else if (act === 'blog-pick' || act === 'blog-up' || act === 'blog-again' || act === 'blog-off') {
+        await noteBlog.act({'blog-pick':'make', 'blog-up':'up', 'blog-again':'again', 'blog-off':'off'}[act], note, {notify, anchor, board});
+      }
+    } finally {
+      pubBusy = false;
+      if (owner === scope() && !['link-copy', 'blog-view', 'blog-copy'].includes(act)) { if (selected) paintPub(); if (!selected || splitOpen()) renderList(); repaintNoteSharePanel(); }
     }
-    let url = '';
-    try { url = await notePub.link(note); } catch { notify(NOTE_SHARE_NOTE.linkFail, {error:true, record:false}); return; }
-    if (owner === scope()) await shareArticleLink({title:note.title || '노트', url});
   }
   // HTML·PDF: 노트 읽기와 같은 그리기(paintDoc·마크다운·있는 그대로)로 화면 밖 칸에 그린 뒤 보드 내보내기 부품(note-board-export.js)으로 파일 하나.
   let noteFileBusy = false;
@@ -1250,25 +1249,15 @@ export function mountNotes(host, {esc, rt = window.KPTURuntime, onOpenChange = (
       // FAMILY-기억알림: 가족 '잊지 말기' 노트만 [줄 정리] — 줄을 고르면 홈 '가족 · 기억할 것' 줄 ⋯와 같은 메뉴(family-remind-menu.js, [과거 기록으로]).
       // FORGET-업무노트: 업무 노트(metadata.work_list)도 같은 [줄 정리](같은 메뉴, 같은 폴더 '과거 기록' 업무 노트로).
       ...(from === 'detail' && (note?.metadata?.family_list === true || note?.metadata?.work_list === true) ? [['data-note-remind-lines', '줄 정리']] : []),
-      // S71-69 SHARE-글공유 ②: [공유](목록 줄·노트 화면 같은 메뉴). 잠겨 내용이 가려진 노트는 칸이 없다.
-      ...(!pinLock.noteHidden(note) ? [['data-note-share', '공유']] : []),
-      // NOTE-게시 ②: 잠근 폴더의 노트는 게시를 새로 열지 않는다(이미 게시 중이면 [게시 멈춤]만). 게시 상태를 못 읽었으면 칸을 내지 않는다.
-      ...(notePub.isReady() ? pubMenu(notePub.stateOf(note.id), {locked:pinLock.noteInLockedFolder(note)}).map(k => [`data-note-pub-${k}`, PUB_LABELS[k]]) : []),
-      // BLOG ③: 블로그에 올리기(운영자 기능 blog만 — 칸 자체를 내지 않음). 링크 게시와 따로 켠다.
-      ...noteBlog.keys(note, {locked:pinLock.noteInLockedFolder(note)}).map(k => [`data-note-blog-${k}`, BLOG_PUB_LABELS[k]]),
+      // V91-NM1 ②: [공유…] 한 줄(목록 줄·노트 화면·우클릭 같은 메뉴) — 보내기·링크·블로그가 창 하나에. 오른쪽 작은 글자 = 지금 켜진 것('링크·블로그').
+      // 잠겨 내용이 가려진 노트는 메뉴가 열리지 않는다(openMenu → PIN).
+      ...(!pinLock.noteHidden(note) ? [['data-note-share', `${SHARE_MENU_LABEL}${(on => on ? `<span class="note-share-on">${on}</span>` : '')(shareOnText(shareOnOf(note)))}`, 'note-share-item']] : []),
       // S69-97 노트 알림·서식: [알림 걸기…](걸려 있으면 [알림 수정…]) · [서식으로 저장](이 노트 글을 내 서식으로).
       ['data-note-alarm', noteAlarmAt(note) ? '알림 수정…' : '알림 걸기…'], ['data-note-form-save', '서식으로 저장'],
       ['data-note-to-hwp', '이 노트를 HWP로'], // S71-61: 이 노트 글로 HWP 편집 [노조 서식으로 만들기](노트는 그대로)
       ['data-note-to-diary', '하루 기록으로 보내기'], // S48-56: 그날 일기 끝에 글·사진을 더하고 노트는 휴지통(diary-send.js)
       ['data-note-delete', '삭제', 'basket-menu-danger']];
   };
-  // BLOG ③: 블로그 올리기·다시 올리기·공개 끄기 한 번에 하나(링크 게시와 같은 잠금). 서버 길·사본은 note-blog.js → blog-store.js.
-  async function blogAct(kind, note, anchor) {
-    if (pubBusy || !note) return;
-    if (kind === 'make' && pinLock.noteInLockedFolder(note)) return;
-    pubBusy = true;
-    try { await noteBlog.act(kind, note, {notify, askConfirm, anchor}); } finally { pubBusy = false; }
-  }
   // FILE-누르면동작: a stored attachment as the shared file shape (file-actions.js).
   const noteFile = (note, fileId) => { const f = (note?.attachments || []).find(x => x.drive_file_id === fileId); return f ? {name: attachmentName(f), mime: f.mime_type, driveId: fileId, noteId: note.id} : null; };
   const fileFail = text => say(text);
@@ -2737,12 +2726,6 @@ export function mountNotes(host, {esc, rt = window.KPTURuntime, onOpenChange = (
     else if (b.hasAttribute('data-note-copy')) void telegram(note, from.trigger); // UI-눌림느낌: the menu is closed, so the row's ⋯ shows the ✓
     else if (b.hasAttribute('data-note-pin')) void pin(note);
     else if (b.hasAttribute('data-note-share')) shareNote(note, from.trigger);
-    else if (b.hasAttribute('data-note-pub-make')) void pubAct('make', note, from.trigger);
-    else if (b.hasAttribute('data-note-pub-copy')) void pubAct('copy', note, from.trigger);
-    else if (b.hasAttribute('data-note-pub-stop')) void pubAct('stop', note, from.trigger);
-    else if (b.hasAttribute('data-note-blog-make')) void blogAct('make', note, from.trigger);
-    else if (b.hasAttribute('data-note-blog-again')) void blogAct('again', note, from.trigger);
-    else if (b.hasAttribute('data-note-blog-off')) void blogAct('off', note, from.trigger);
     else if (b.hasAttribute('data-nx-goto-folder')) gotoFolder(note);
     else if (b.hasAttribute('data-nx-select')) startSelect('n:' + note.id);
     else if (b.hasAttribute('data-note-folder-move')) openMovePicker(from.trigger, {notes:[note.id], folders:[]});
@@ -2927,7 +2910,7 @@ export function mountNotes(host, {esc, rt = window.KPTURuntime, onOpenChange = (
     else if (b.hasAttribute('data-hl-group')) { hlGroup = b.dataset.hlGroup || ''; renderList(); host.querySelector(`[data-hl-group="${CSS.escape(hlGroup)}"]`)?.focus({preventScroll:true}); }
     else if (b.hasAttribute('data-memo-open')) openMemoLine(b.dataset.memoOpen);
     else if (b.hasAttribute('data-nt-pub')) { pubOnly = !pubOnly; renderList(); host.querySelector('[data-nt-pub]')?.focus({preventScroll:true}); }
-    else if (b.dataset.pubLine && selected) void pubAct(b.dataset.pubLine, selected, b);
+    else if (b.hasAttribute('data-note-share-chip') && selected) shareNote(selected, b);
     else if (b.hasAttribute('data-note-alarm-open') && selected) void setAlarm(selected, b);
     else if (b.hasAttribute('data-nt-cal-nav')) { const next = navMonth(calMonth, b.dataset.ntCalNav); calMonth = next.month; calDay = next.day; renderList(); }
     else if (b.hasAttribute('data-nt-cal-day')) { calDay = b.dataset.ntCalDay; renderList(); }

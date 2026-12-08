@@ -757,10 +757,31 @@ html.nb-drag-on, html.nb-drag-on body { overscroll-behavior:none; }
 @media (min-width:600px){ #appView #basketView [data-note-read] [data-basket-read-text]:not(.md-body):not(:has(>.ed-doc)) { padding-right:max(12px, calc(100% - var(--line-w) - 12px)); } }
 /* S67-25: 잊지 말기 맨 아래 '잠김' 줄은 위 줄들과 같은 안쪽 여백(전에는 카드 가장자리에 붙었다). 끝 [풀기]는 ③ 줄 버튼. */
 
-/* NOTE-게시 ②: 게시 중인 노트 읽기 맨 위 한 줄 '게시 중 · 링크 복사 · 게시 멈춤'(콤팩트 글자 단추, 게시 중일 때만). */
+/* V91-NM1 ② (옛 NOTE-게시 ② '게시 중 · 링크 복사 · 게시 멈춤'): 링크나 블로그가 켜진 노트 읽기 맨 위 칩 하나 '공유 중 · 링크 · 블로그'(누르면 [공유…] 창). */
 #appView #basketView .note-pub-line { display:flex; flex-wrap:wrap; align-items:center; gap:2px 6px; margin:0 0 8px; font-size:var(--ds-text-meta); color:var(--kptu-muted); }
 #appView #basketView .note-pub-line[hidden] { display:none; }
-#appView #basketView .note-pub-on { color:var(--kptu-ink); font-weight:600; }
+/* V91-NM1 ②: 노트 메뉴 [공유…] 한 줄 — 오른쪽 작은 글자 = 지금 켜진 것(링크·블로그). */
+#noteDocMenu button.note-share-item { display:flex; align-items:center; justify-content:space-between; gap:var(--kptu-space-2,8px); }
+#noteDocMenu .note-share-on { font-size:var(--ds-text-meta); color:var(--kptu-primary-text); }
+/* V91-NM1 ② [공유…] 창(note-share.js, 공용 고르기 창 안): 보내기 · 링크 · 블로그 세 칸. 시안 docs/design/approved/note-share-one.html. */
+#noteShareSheet .ns-panel { display:flex; flex-direction:column; gap:var(--kptu-space-3,12px); padding:var(--kptu-space-1,4px) var(--kptu-space-3,12px) var(--kptu-space-3,12px); }
+#noteShareSheet .ns-sec { display:flex; flex-direction:column; gap:var(--kptu-space-1,4px); }
+#noteShareSheet .ns-sec + .ns-sec { border-top:var(--ds-line-width,1px) solid var(--ds-line); padding-top:var(--kptu-space-3,12px); }
+#noteShareSheet .ns-head { display:flex; align-items:center; gap:var(--kptu-space-2,8px); }
+#noteShareSheet .ns-name { margin:0; font-size:var(--ds-text-row); font-weight:var(--ds-weight-bold,700); }
+#noteShareSheet .ns-state { margin-left:auto; font-size:var(--ds-text-meta); color:var(--kptu-muted); }
+#noteShareSheet .ns-note { margin:0; font-size:var(--ds-text-meta); color:var(--kptu-muted); line-height:1.45; }
+#noteShareSheet .ns-row { display:flex; flex-wrap:wrap; align-items:center; gap:var(--ds-button-gap,6px); }
+#noteShareSheet .ns-btn { flex:1 1 auto; margin:0; white-space:nowrap; }
+#noteShareSheet .ns-btn[aria-disabled="true"], #noteShareSheet .ns-switch[aria-disabled="true"] { opacity:.6; pointer-events:none; }
+#noteShareSheet .ns-board { flex:1 1 10em; min-width:0; }
+#noteShareSheet .ns-board select { width:100%; height:var(--ds-compact-height); font-size:var(--ds-text-button); }
+#noteShareSheet .ns-switch { position:relative; flex:none; width:40px; min-width:40px; height:var(--ds-compact-height); min-height:0; margin:0; padding:0; background:transparent; border:0; box-shadow:none; }
+#noteShareSheet .ns-switch::before { content:""; position:absolute; left:4px; top:50%; width:32px; height:18px; margin-top:-9px; border-radius:9px; background:var(--ds-line); transition:background .12s; }
+#noteShareSheet .ns-switch::after { content:""; position:absolute; left:7px; top:50%; width:12px; height:12px; margin-top:-6px; border-radius:50%; background:var(--kptu-surface); transition:transform .12s; }
+#noteShareSheet .ns-switch[aria-checked="true"]::before { background:var(--kptu-primary,var(--ds-kind-other-ink)); }
+#noteShareSheet .ns-switch[aria-checked="true"]::after { transform:translateX(14px); }
+#noteShareSheet .ns-switch:disabled { opacity:.45; }
 /* NOTE-하위노트: 읽기 맨 위 '상위 노트 › 이 노트' 줄(위로 돌아가기)과 글 아래 '하위 노트' 목록. 글 크기·줄 높이는 공용 기준값만. */
 #basketView .note-crumb { display:flex; flex-wrap:wrap; align-items:center; gap:0 var(--kptu-space-1); margin:0 0 var(--kptu-space-2); font-size:var(--ds-text-meta); color:var(--kptu-muted); }
 #basketView .note-crumb[hidden], #basketView .note-sub-box[hidden] { display:none; }

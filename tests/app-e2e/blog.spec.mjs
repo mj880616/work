@@ -1,4 +1,4 @@
-// BLOG ③(docs/design/blog.md 2·9절): 앱 안 [블로그] — 내 프로필 › 블로그 → 켜기 → 게시판 만들기 → 노트 ⋯ [블로그에 게시] → 글 목록·미리보기(공개 주소) →
+// BLOG ③(docs/design/blog.md 2·9절): 앱 안 [블로그] — 내 프로필 › 블로그 → 켜기 → 게시판 만들기 → 노트 ⋯ [공유…] 창 블로그 칸(V91-NM1 ②) → 글 목록·미리보기(공개 주소) →
 // [공개 끄기] → 새로 고침 뒤에도 서버 상태 그대로. 운영자 기능 blog가 없는 이용자에게는 줄·메뉴 칸이 없다. 서버는 page.route 메모리 표로 흉내 낸다
 // (표 정책·공개 읽기 처리 코드는 tests/security/blog-*.test.mjs, 서버 길 순서는 tests/blog-store.test.mjs). 값은 모두 합성.
 import { test, expect } from '@playwright/test';
@@ -103,27 +103,38 @@ for (const width of [412, 1280]) test(`운영자: 블로그 켜기 → 게시판
   await expect(view.locator('.bg-row .bg-name')).toHaveText(['일기']);
   expect(server.boards.map(b => b.name)).toEqual(['일기']);
 
-  // 노트 ⋯ → [블로그에 게시] → 게시판 선택 → 올리기
+  // V91-NM1 ②: 노트 ⋯ [공유…] → 창의 블로그 칸(스위치 '안 올림' + [게시판 ▾] + [올리기]) → 고른 게시판에 바로 올리기(창은 열린 채)
   await go(page, 'basket');
   const menu = await openNoteMenu(page);
-  await expect(menu.locator('[data-note-blog-make]')).toHaveText('블로그에 게시');
-  await expect(menu.locator('[data-note-blog-again],[data-note-blog-off]')).toHaveCount(0);
-  await menu.locator('[data-note-blog-make]').click();
-  const modal = page.locator('#blogPublishModal');
-  await expect(modal).toBeVisible();
-  await expect(modal.locator('input[name="bgBoard"]:checked + span')).toHaveText('일기');
-  await modal.locator('[data-sfm-ok]').click();
+  await expect(menu.locator('[data-note-share]')).toHaveText('공유…');
+  await expect(menu.locator('[data-note-blog-make],[data-note-blog-again],[data-note-blog-off]')).toHaveCount(0);
+  await menu.locator('[data-note-share]').click();
+  const panel = page.locator('#noteShareSheet');
+  await expect(panel).toBeVisible();
+  const blog = panel.locator('[data-ns-sec="blog"]');
+  await expect(blog.locator('.ns-state')).toHaveText('안 올림');
+  await expect(blog.locator('[data-ns-act="blog-toggle"]')).toHaveAttribute('aria-checked', 'false');
+  await expect(blog.locator('[data-ns-board] option')).toHaveText(['게시판: 일기']);
+  await blog.locator('[data-ns-act="blog-up"]').click();
   await expect.poll(() => server.posts.length).toBe(1);
   expect(Object.keys(server.posts[0]).filter(k => !['id', 'public_key', 'published_at', 'republished_at'].includes(k)).sort()).toEqual(['board_id', 'note_id', 'page_id', 'workspace_id']);
+  expect(server.posts[0].board_id).toBe(server.boards[0].id);
   expect(server.pages).toMatchObject([{ title: '오늘 쓴 글', status: 'published' }]);
   expect(JSON.stringify(server.pages[0].blocks)).toContain('본문 한 줄');
   expect(JSON.stringify(server.pages[0].blocks)).not.toContain('drive:');
 
-  // 올린 뒤 ⋯: [다시 게시]·[공개 끄기]
+  // 올린 뒤 같은 창: '올라감' · '일기 게시판 · 날짜 올림' · [지금 노트로 바꾸기][글 보기][링크 복사]
+  await expect(blog.locator('.ns-state')).toHaveText('올라감');
+  await expect(blog.locator('[data-ns-act="blog-toggle"]')).toHaveAttribute('aria-checked', 'true');
+  await expect(blog.locator('[data-ns-blog-where]')).toContainText('일기 게시판 · 12.05 올림');
+  await expect(blog.locator('button.ns-btn')).toHaveText(['지금 노트로 바꾸기', '글 보기', '링크 복사']);
+  await blog.locator('[data-ns-act="blog-again"]').click();
+  await expect.poll(() => server.posts[0].republished_at).toBeTruthy();
   await page.keyboard.press('Escape');
+  await expect(panel).toBeHidden();
+  // 메뉴 [공유…] 오른쪽 작은 글자 = 켜진 것
   await page.locator(`#noteRows [data-note-row-more="${N1}"]`).click();
-  await expect(page.locator('#noteDocMenu [data-note-blog-again]')).toHaveText('다시 게시');
-  await expect(page.locator('#noteDocMenu [data-note-blog-off]')).toHaveText('공개 끄기');
+  await expect(page.locator('#noteDocMenu [data-note-share] .note-share-on')).toHaveText('블로그');
   await page.keyboard.press('Escape');
 
   // 블로그 화면: 게시판 목록(글 1) → 글 목록 → 글 미리보기(공개 주소)
@@ -156,7 +167,39 @@ for (const width of [412, 1280]) test(`운영자: 블로그 켜기 → 게시판
   expect(errors).toEqual([]);
 });
 
-test('이용자(blog 기능 없음): 내 프로필에 블로그 줄이 없고 노트 ⋯에 블로그 칸이 없으며 블로그 표를 읽지 않는다', async ({ page }) => {
+// V91-NM1 ②: 창의 블로그 스위치를 끄면 블로그에서 내린다(짝 줄·페이지 삭제, 노트는 그대로). 블로그가 꺼져 있으면 [올리기]는 고르기 창(블로그 이름·게시판)을 거친다.
+for (const width of [412, 1280]) test(`운영자: [공유…] 창 블로그 스위치 끄기 = 내리기, 꺼진 블로그는 [올리기]가 고르기 창 (${width}px)`, async ({ page }) => {
+  const server = blogServer({ features: ['blog'] });
+  server.blogs.push({ id: 'b1', workspace_id: workspace.id, title: '내 글 모음', intro: '', enabled: false, indexable: false });
+  server.boards.push({ id: 'bd1', workspace_id: workspace.id, name: '일기', sort: 0, public_key: 'a'.repeat(10) });
+  await page.setViewportSize({ width, height: 860 });
+  const errors = []; page.on('pageerror', e => errors.push(e.message));
+  await boot(page, server);
+  const menu = await openNoteMenu(page);
+  await menu.locator('[data-note-share]').click();
+  const blog = page.locator('#noteShareSheet [data-ns-sec="blog"]');
+  // 꺼진 블로그: 게시판 고르기 칸 없이 [올리기] → 창을 닫고 고르기 창.
+  await expect(blog.locator('[data-ns-board]')).toHaveCount(0);
+  await blog.locator('[data-ns-act="blog-pick"]').first().click();
+  const modal = page.locator('#blogPublishModal');
+  await expect(modal).toBeVisible();
+  await expect(page.locator('#noteShareSheet')).toBeHidden();
+  await modal.locator('[data-sfm-ok]').click();
+  await expect.poll(() => server.posts.length).toBe(1);
+  expect(server.blogs[0].enabled).toBe(true);
+  // 다시 연 창: 스위치 켜짐 → 끄기 = 내리기.
+  await page.locator(`#noteRows [data-note-row-more="${N1}"]`).click();
+  await page.locator('#noteDocMenu [data-note-share]').click();
+  await expect(blog.locator('[data-ns-act="blog-toggle"]')).toHaveAttribute('aria-checked', 'true');
+  await blog.locator('[data-ns-act="blog-toggle"]').click();
+  await expect.poll(() => server.posts.length).toBe(0);
+  await expect.poll(() => server.pages.length).toBe(0);
+  await expect(blog.locator('[data-ns-act="blog-toggle"]')).toHaveAttribute('aria-checked', 'false');
+  await expect(blog.locator('.ns-state')).toHaveText('안 올림');
+  expect(errors).toEqual([]);
+});
+
+test('이용자(blog 기능 없음): 내 프로필에 블로그 줄이 없고 노트 [공유…] 창에 블로그 칸이 없으며 블로그 표를 읽지 않는다', async ({ page }) => {
   const server = blogServer({ features: [] });
   await page.setViewportSize({ width: 412, height: 860 });
   await boot(page, server);
@@ -165,6 +208,10 @@ test('이용자(blog 기능 없음): 내 프로필에 블로그 줄이 없고 �
   await expect(page.locator('[data-ps-goto="blog"]')).toHaveCount(0);
   const menu = await openNoteMenu(page);
   await expect(menu.locator('[data-note-blog-make],[data-note-blog-again],[data-note-blog-off]')).toHaveCount(0);
+  await menu.locator('[data-note-share]').click();
+  await expect(page.locator('#noteShareSheet [data-ns-sec="send"]')).toBeVisible();
+  await expect(page.locator('#noteShareSheet [data-ns-sec="blog"]')).toHaveCount(0);
+  await page.keyboard.press('Escape');
   await go(page, 'blog');
   await expect(page.locator('#blogView')).toContainText('쓸 수 없는 기능');
   expect(server.app_blogsCalls || []).toEqual([]);

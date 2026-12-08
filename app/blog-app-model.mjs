@@ -111,7 +111,6 @@ export function keyedPhotos(blocks) {
 export {pageTitleFor, notePhotoSrcs};
 
 // 노트 ⋯ 칸: 게시 상태(post)와 잠근 폴더 여부로 정한다. 잠근 폴더의 노트는 새로 올리지 않는다(이미 올라간 글은 내리기만).
-export const BLOG_PUB_LABELS = {make: '블로그에 게시', again: '다시 게시', off: '공개 끄기'};
 export function blogMenu(post, {locked = false, ready = true} = {}) {
   if (!ready) return [];
   if (post && post.live) return locked ? ['off'] : ['again', 'off'];
