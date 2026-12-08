@@ -296,7 +296,7 @@ async function ciSaveCopy(eventId,calendarId,expected,next){
 async function ciRemoveCopy(eventId,calendarId,epoch=null){
   const reload=()=>window.__KPTU_RELOAD_GOOGLE_EVENTS__?.()?.catch?.(()=>{});
   try{await ciGoogleCall('',{method:'POST',body:{action:'delete-event',calendar_id:calendarId,event_id:eventId},...(epoch==null?{}:{expectedSessionEpoch:epoch})})}
-  catch(e){if(!ciGoneError(e)){reload();return {status:'failed',text:'복사본을 지우지 못했어요. 달력에서 직접 지워 주세요.'}}}
+  catch(e){if(!ciGoneError(e)){reload();return {status:'failed',text:'복사본을 삭제하지 못했어요. 달력에서 직접 삭제해 주세요.'}}}
   window.KPTUCalendarPersistence?.forget?.(eventId,calendarId);reload();return {status:'saved'};
 }
 // SEARCH-전체검색: a Google event found by search opens in the same edit window as a click on it in the calendar.

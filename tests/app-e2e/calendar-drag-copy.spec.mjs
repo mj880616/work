@@ -105,7 +105,7 @@ test('주간 시간 일정: Ctrl+끌기 = 새 일정 1번(같은 내용·길이�
   await notice(page).getByRole('button',{name:'되돌리기'}).click();
   await expect.poll(()=>state.writes.length).toBe(2);
   expect(state.writes[1]).toEqual({action:'delete-event',calendar_id:'own',event_id:'copy-1'});
-  await expect(notice(page)).toContainText('복사한 일정을 지웠어요');
+  await expect(notice(page)).toContainText('복사한 일정을 삭제했어요');
   await expect(page.locator('[data-google-event="copy-1"]')).toHaveCount(0);
   await expect(page.locator('.cwv-day[data-date="2026-10-20"] [data-google-event="timed"]')).toBeVisible();
 });

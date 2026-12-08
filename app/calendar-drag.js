@@ -156,7 +156,7 @@ async function dropCopy(){
   const copy=result.event;
   offerUndoNotice({text:result.recurring?'일정을 복사했어요 · 반복 없이 이 일정만':'일정을 복사했어요',onUndo:async()=>{
     const back=await window.KPTUCalendarEvents.removeCopy(copy.id,copy.calendarId,result.epoch);
-    if(back.status==='saved')return {status:'restored',message:'복사한 일정을 지웠어요.'};
+    if(back.status==='saved')return {status:'restored',message:'복사한 일정을 삭제했어요.'};
     return {status:'failed',message:back.text||'되돌리지 못했어요.'};
   }});
 }
