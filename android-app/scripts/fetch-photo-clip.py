@@ -2,14 +2,13 @@
 """PHOTO-찾는말 ② PV2: 앱에 넣을 사진 뜻 모델 파일을 받아 지문(SHA-256)·크기를 확인한다.
 
 모델 파일(약 178MB)은 깃(저장소)에 두지 않는다(파일 하나 100MB 한도·공개 저장소 크기). 대신
-  1) 우리 저장소 공개 릴리스(lock.json의 release, 예 photo-clip-1)에서 받고,
+  1) 우리 저장소 공개 릴리스(lock.json의 release, 예 photo-clip-1 — 폰 앱 릴리스 workflow가 처음 한 번 올림)에서 받고,
   2) 릴리스가 아직 없으면 모델을 만든 workflow 실행(lock.json의 build_run)의 artifact에서 받는다(GITHUB_TOKEN, actions: read).
 어디서 받든 lock.json(android-app/app/src/github/assets/photo-clip/lock.json)의 지문·크기와 같아야 쓴다. 다르면 멈춘다.
 또 낱말 사전(app/photo-labels/ko-dict.tsv)이 모델을 만들 때의 사전과 같은지(지문) 본다 — 사전 줄 순서 = 낱말 숫자 묶음 줄 순서라서.
 
 쓰는 법:
   python3 -I android-app/scripts/fetch-photo-clip.py                 # 빌드용: android-app/photo-clip-assets/photo-clip/ 에 둔다
-  python3 -I android-app/scripts/fetch-photo-clip.py --source artifact --out dist/photo-clip   # 릴리스 올리기용(photo-clip-publish.yml)
 비밀값을 출력하지 않는다. 사용자 사진·자료는 없다(공개 모델 파일뿐).
 """
 from __future__ import annotations
