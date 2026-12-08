@@ -1,0 +1,155 @@
+{
+ "label": "hp1",
+ "mode": "phone",
+ "hits": [],
+ "views": {
+  "home": {
+   "current": "home",
+   "more": 0,
+   "menus": []
+  },
+  "calendar": {
+   "current": "calendar",
+   "more": 0,
+   "menus": []
+  },
+  "tasks": {
+   "current": "tasks",
+   "more": 1,
+   "menus": []
+  },
+  "diary": {
+   "current": "diary",
+   "more": 0,
+   "menus": []
+  },
+  "library": {
+   "current": "library",
+   "more": 3,
+   "menus": [
+    "분류 선택 × 모두 풀기 전체 0 교섭 0 투쟁 0 교육 0 선전 0 정책 0 회의 0 기타 0 ✎ 분류 수정 6개 선택됨 취소 적용"
+   ]
+  },
+  "files": {
+   "current": "files",
+   "more": 1,
+   "menus": []
+  },
+  "photos": {
+   "current": "photos",
+   "more": 4,
+   "menus": []
+  },
+  "outside": {
+   "current": "outside",
+   "more": 3,
+   "menus": []
+  },
+  "recs": {
+   "current": "recs",
+   "more": 1,
+   "menus": [
+    "이런 걸 추천해 줘 닫기 아직 의견이 없어요 · 아래에 적어 보세요 이런 걸 추천해 줘 남기기"
+   ]
+  },
+  "reading": {
+   "current": "reading",
+   "more": 0,
+   "menus": []
+  },
+  "arsenal": {
+   "current": "arsenal",
+   "more": 0,
+   "menus": []
+  },
+  "team": {
+   "current": "team",
+   "more": 2,
+   "menus": []
+  },
+  "meetings": {
+   "current": "meetings",
+   "more": 1,
+   "menus": []
+  },
+  "projects": {
+   "current": "meetings",
+   "more": 0,
+   "menus": []
+  },
+  "weekly": {
+   "current": "weekly",
+   "more": 0,
+   "menus": []
+  },
+  "basket": {
+   "current": "basket",
+   "more": 0,
+   "menus": []
+  },
+  "profile": {
+   "current": "profile",
+   "more": 0,
+   "menus": []
+  },
+  "search": {
+   "current": "search",
+   "more": 0,
+   "menus": []
+  },
+  "lock": {
+   "current": "lock",
+   "more": 0,
+   "menus": []
+  },
+  "feedback": {
+   "current": "feedback",
+   "more": 0,
+   "menus": []
+  },
+  "telegram": {
+   "current": "telegram",
+   "more": 0,
+   "menus": []
+  },
+  "calls": {
+   "current": "calls",
+   "more": 0,
+   "menus": []
+  },
+  "hwp": {
+   "current": "hwp",
+   "more": 2,
+   "menus": []
+  },
+  "whatsnew": {
+   "current": "whatsnew",
+   "more": 0,
+   "menus": []
+  },
+  "help": {
+   "current": "home",
+   "more": 0,
+   "menus": []
+  }
+ },
+ "accountMenu": [
+  "내 프로필",
+  "업데이트 소식",
+  "앱 정보",
+  "PC에 앱 설치",
+  "앱 내려받기",
+  "메뉴 수정",
+  "화면 색",
+  "잠금",
+  "의견 보내기",
+  "로그아웃",
+  "읽기",
+  "조직·사업"
+ ],
+ "errors": [
+  "console: profile backup TypeError",
+  "console: profile backup TypeError"
+ ],
+ "failed": []
+}

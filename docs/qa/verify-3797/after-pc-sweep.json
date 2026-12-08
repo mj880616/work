@@ -1,0 +1,142 @@
+{
+ "label": "hp1",
+ "mode": "pc",
+ "hits": [],
+ "views": {
+  "home": {
+   "current": "home",
+   "more": 2,
+   "menus": []
+  },
+  "calendar": {
+   "current": "calendar",
+   "more": 2,
+   "menus": []
+  },
+  "tasks": {
+   "current": "tasks",
+   "more": 3,
+   "menus": []
+  },
+  "diary": {
+   "current": "diary",
+   "more": 2,
+   "menus": []
+  },
+  "library": {
+   "current": "library",
+   "more": 5,
+   "menus": [
+    "분류 선택 × 모두 풀기 전체 0 교섭 0 투쟁 0 교육 0 선전 0 정책 0 회의 0 기타 0 ✎ 분류 수정 6개 선택됨 취소 적용"
+   ]
+  },
+  "files": {
+   "current": "files",
+   "more": 3,
+   "menus": []
+  },
+  "photos": {
+   "current": "photos",
+   "more": 6,
+   "menus": []
+  },
+  "outside": {
+   "current": "outside",
+   "more": 5,
+   "menus": []
+  },
+  "recs": {
+   "current": "recs",
+   "more": 2,
+   "menus": []
+  },
+  "reading": {
+   "current": "reading",
+   "more": 2,
+   "menus": []
+  },
+  "arsenal": {
+   "current": "arsenal",
+   "more": 2,
+   "menus": []
+  },
+  "team": {
+   "current": "team",
+   "more": 5,
+   "menus": []
+  },
+  "meetings": {
+   "current": "meetings",
+   "more": 5,
+   "menus": []
+  },
+  "projects": {
+   "current": "meetings",
+   "more": 5,
+   "menus": []
+  },
+  "weekly": {
+   "current": "weekly",
+   "more": 2,
+   "menus": []
+  },
+  "basket": {
+   "current": "basket",
+   "more": 2,
+   "menus": []
+  },
+  "profile": {
+   "current": "profile",
+   "more": 2,
+   "menus": []
+  },
+  "search": {
+   "current": "search",
+   "more": 2,
+   "menus": []
+  },
+  "lock": {
+   "current": "lock",
+   "more": 2,
+   "menus": []
+  },
+  "feedback": {
+   "current": "feedback",
+   "more": 2,
+   "menus": []
+  },
+  "telegram": {
+   "current": "telegram",
+   "more": 2,
+   "menus": []
+  },
+  "calls": {
+   "current": "calls",
+   "more": 2,
+   "menus": []
+  },
+  "hwp": {
+   "current": "hwp",
+   "more": 2,
+   "menus": []
+  },
+  "whatsnew": {
+   "current": "whatsnew",
+   "more": 2,
+   "menus": []
+  },
+  "help": {
+   "current": "home",
+   "more": 2,
+   "menus": []
+  }
+ },
+ "accountMenu": [
+  "▴"
+ ],
+ "errors": [
+  "console: profile backup TypeError",
+  "console: profile backup TypeError"
+ ],
+ "failed": []
+}

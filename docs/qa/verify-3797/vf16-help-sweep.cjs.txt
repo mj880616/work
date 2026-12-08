@@ -1,0 +1,90 @@
+// VF16 #3797 전수 확인: 모든 화면·계정 메뉴·⋯ 메뉴에서 '쓰는 법' 글자와 옛 주소 처리 확인 (코드 수정 없음, 가짜 서버)
+const {chromium}=require('/opt/npm-tools/node_modules/playwright');
+const fs=require('fs');
+const [port,label,mode,outDir]=process.argv.slice(2);
+const BASE=`http://127.0.0.1:${port}`;
+const SB='https://xmlkxfjeagycwttklxjw.supabase.co';
+const user={id:'vf-user',email:'owner@example.org',user_metadata:{display_name:'합성 사용자'}};
+const ws={id:'vf-ws',slug:'vf',name:'웹2'};
+const RE=/쓰는\s?법|도움말|사용법/;
+const VIEWS=['home','calendar','tasks','diary','library','files','photos','outside','recs','reading','arsenal','team','meetings','projects','weekly','basket','profile','search','lock','feedback','telegram','calls','hwp','whatsnew','help'];
+(async()=>{
+  fs.mkdirSync(outDir,{recursive:true});
+  const browser=await chromium.launch();
+  const phone=mode==='phone';
+  const ctx=await browser.newContext({viewport:phone?{width:412,height:900}:{width:1280,height:900},hasTouch:phone,isMobile:phone,deviceScaleFactor:1,locale:'ko-KR',timezoneId:'Asia/Seoul'});
+  const page=await ctx.newPage();
+  const errors=[],failed=[];
+  page.on('pageerror',e=>errors.push('pageerror: '+e.message));
+  page.on('console',m=>{if(m.type()==='error')errors.push('console: '+m.text().slice(0,160))});
+  page.on('response',r=>{if(r.status()>=400&&r.url().startsWith(BASE))failed.push(r.status()+' '+r.url().replace(BASE,''))});
+  await page.route(`${SB}/**`,async route=>{
+    const path=new URL(route.request().url()).pathname;
+    const ok=d=>route.fulfill({status:200,contentType:'application/json',body:JSON.stringify(d??null)});
+    if(path==='/auth/v1/token')return ok({access_token:'a',refresh_token:'r',expires_in:3600,expires_at:Math.floor(Date.now()/1000)+3600,user});
+    if(path==='/auth/v1/user')return ok(user);
+    if(path==='/auth/v1/logout')return ok({});
+    if(path==='/functions/v1/google-calendar')return ok({connected:false,enabled:false,selected:[],calendars:[],events:[],eventColors:{}});
+    if(path==='/functions/v1/google-tasks')return ok({connected:true,authorized:true,pending_scope:'all',tasks:[]});
+    if(path==='/functions/v1/push-notifications')return ok({enabled:false,web_enabled:false,native_enabled:false,public_key:'qa'});
+    if(path.startsWith('/functions/v1/'))return ok({});
+    if(path.startsWith('/rest/v1/rpc/'))return ok(null);
+    if(path==='/rest/v1/app_workspace_members')return ok([{workspace_id:ws.id,user_id:user.id,role:'owner',email:user.email}]);
+    if(path==='/rest/v1/app_workspaces')return ok([ws]);
+    if(path==='/rest/v1/app_profiles')return ok([{user_id:user.id,display_name:'합성 사용자',job_title:'합성 직책'}]);
+    if(path.startsWith('/rest/v1/'))return ok([]);
+    return ok({});
+  });
+  // 로그인
+  await page.goto(`${BASE}/app/login/?return=${encodeURIComponent(BASE+'/app/')}`);
+  await page.waitForFunction(()=>location.pathname.endsWith('/app/login/')&&!!window.KPTUAuth&&!!window.KPTURuntime&&!!document.querySelector('#googleLoginBtn'));
+  await page.evaluate(async address=>{
+    const {url,key}=window.KPTURuntime.config;
+    const r=await fetch(url+'/auth/v1/token?grant_type=password',{method:'POST',headers:{apikey:key,'Content-Type':'application/json'},body:JSON.stringify({email:address,password:'x'})});
+    const d=await r.json();d.expires_at=d.expires_at||Math.floor(Date.now()/1000)+3600;
+    window.KPTURuntime.session.write(d);
+    const t=window.KPTUAuth.safeReturn(new URLSearchParams(location.search).get('return'));
+    const c=new MessageChannel();c.port1.onmessage=()=>location.replace(t);c.port2.postMessage(0);
+  },user.email);
+  await page.waitForSelector('#appView.kptu-ui-ready',{timeout:20000});
+  const report={label,mode,hits:[],views:{},accountMenu:null,errors,failed};
+  const bodyHit=async tag=>{const t=await page.evaluate(()=>document.body.innerText);const m=t.match(RE);if(m)report.hits.push(`${tag}: ${m[0]} … ${t.slice(Math.max(0,t.indexOf(m[0])-20),t.indexOf(m[0])+30).replace(/\n/g,' ')}`)};
+  // 계정 메뉴
+  const acc=page.locator('#appView>.app-topline [data-account-open]:visible,#mobileMenuOpen:visible,#mobileMenuTab:visible').first();
+  await acc.click();await page.waitForTimeout(500);
+  const menuTexts=await page.evaluate(()=>[...document.querySelectorAll('#mobileMenu *, [data-account-menu] *, .account-menu *, [role=menu] *')].filter(e=>e.children.length===0&&e.offsetParent!==null).map(e=>e.textContent.trim()).filter(Boolean));
+  report.accountMenu=[...new Set(menuTexts)];
+  await bodyHit('계정 메뉴');
+  await page.screenshot({path:`${outDir}/${label}-${mode}-account-menu.png`});
+  await page.keyboard.press('Escape');await page.waitForTimeout(300);
+  // 화면 전수
+  for(const v of VIEWS){
+    await page.goto(`${BASE}/app/?view=${v}`);
+    try{await page.waitForSelector('#appView.kptu-ui-ready',{timeout:15000})}catch{}
+    await page.waitForTimeout(900);
+    const cur=await page.evaluate(()=>window.KPTURouter?.current||null);
+    const moreBtns=page.locator('button:visible').filter({hasText:/^\s*⋯\s*$|^\s*…\s*$/});
+    const ariaBtns=page.locator('button:visible[aria-label*="더보기"],button:visible[aria-label*="메뉴"],button:visible[aria-haspopup]');
+    const info={current:cur,more:0,menus:[]};
+    await bodyHit(`화면 ${v}`);
+    for(const group of [moreBtns,ariaBtns]){
+      const n=Math.min(await group.count(),8);
+      for(let i=0;i<n;i++){
+        const b=group.nth(i);
+        try{
+          if(!await b.isVisible())continue;
+          await b.click({timeout:2000});await page.waitForTimeout(350);info.more++;
+          const t=await page.evaluate(()=>[...document.querySelectorAll('[role=menu],.more-menu,.menu-panel,[data-menu],dialog[open],.popover')].filter(e=>e.offsetParent!==null||e.tagName==='DIALOG').map(e=>e.innerText.replace(/\s+/g,' ').slice(0,200)));
+          if(t.length)info.menus.push(t.join(' | '));
+          await bodyHit(`화면 ${v} 메뉴#${info.more}`);
+          await page.keyboard.press('Escape');await page.waitForTimeout(250);
+        }catch(e){}
+      }
+    }
+    report.views[v]=info;
+    if(v==='help'||v==='home'||v==='profile'||v==='library')await page.screenshot({path:`${outDir}/${label}-${mode}-view-${v}.png`});
+  }
+  fs.writeFileSync(`${outDir}/${label}-${mode}-help-report.json`,JSON.stringify(report,null,1));
+  console.log(JSON.stringify({label,mode,hits:report.hits,accountMenu:report.accountMenu,helpCurrent:report.views.help&&report.views.help.current,menusOpened:Object.fromEntries(Object.entries(report.views).map(([k,x])=>[k,x.more])),errors:errors.slice(0,6),failed:failed.slice(0,10)},null,1));
+  await browser.close();
+})().catch(e=>{console.error('FAIL',e);process.exit(1)});

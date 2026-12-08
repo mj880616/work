@@ -1,0 +1,169 @@
+{
+ "label": "main",
+ "mode": "pc",
+ "hits": [
+  "계정 메뉴: 쓰는 법 …  내 프로필 업데이트 소식 앱 정보 쓰는 법 PC에 앱 설치 앱 내려받기 메뉴 수정 화면 ",
+  "화면 library 메뉴#1: 쓰는 법 …   없음  여러 개 선택 모두 펴기 쓰는 법",
+  "화면 library 메뉴#5: 쓰는 법 …   없음  여러 개 선택 모두 펴기 쓰는 법",
+  "화면 outside 메뉴#1: 쓰는 법 … 수정 별표 폴더 관심 주제 숨긴 글 쓰는 법",
+  "화면 outside 메뉴#5: 쓰는 법 … 수정 별표 폴더 관심 주제 숨긴 글 쓰는 법",
+  "화면 team: 쓰는 법 … '조직' 칸으로 모여요 새 담당조직 쓰는 법 보기 내 묶음",
+  "화면 team 메뉴#1: 쓰는 법 … '조직' 칸으로 모여요 새 담당조직 쓰는 법 보기 내 묶음 새 담당조직 부서 묶음 만들기 ",
+  "화면 team 메뉴#2: 쓰는 법 … '조직' 칸으로 모여요 새 담당조직 쓰는 법 보기 내 묶음 자주 가는 링크 수정  자주 가",
+  "화면 team 메뉴#3: 쓰는 법 … '조직' 칸으로 모여요 새 담당조직 쓰는 법 보기 내 묶음",
+  "화면 team 메뉴#4: 쓰는 법 … '조직' 칸으로 모여요 새 담당조직 쓰는 법 보기 내 묶음 ✓ 목록 전체 표",
+  "화면 team 메뉴#5: 쓰는 법 … '조직' 칸으로 모여요 새 담당조직 쓰는 법 보기 내 묶음 새 담당조직 부서 묶음 만들기 ",
+  "화면 meetings: 쓰는 법 … 진행 상황에 모여요 + 사업 만들기 쓰는 법 보기",
+  "화면 meetings 메뉴#1: 쓰는 법 … 진행 상황에 모여요 + 사업 만들기 쓰는 법 보기 자주 가는 링크 수정  자주 가는 주소를",
+  "화면 meetings 메뉴#2: 쓰는 법 … 진행 상황에 모여요 + 사업 만들기 쓰는 법 보기",
+  "화면 meetings 메뉴#3: 쓰는 법 … 진행 상황에 모여요 + 사업 만들기 쓰는 법 보기 ✓ 목록 달력 사진",
+  "화면 meetings 메뉴#4: 쓰는 법 … 진행 상황에 모여요 + 사업 만들기 쓰는 법 보기",
+  "화면 meetings 메뉴#5: 쓰는 법 … 진행 상황에 모여요 + 사업 만들기 쓰는 법 보기 새 사업 보고 녹음 사업영역 관리",
+  "화면 projects: 쓰는 법 … 진행 상황에 모여요 + 사업 만들기 쓰는 법 보기",
+  "화면 projects 메뉴#1: 쓰는 법 … 진행 상황에 모여요 + 사업 만들기 쓰는 법 보기 자주 가는 링크 수정  자주 가는 주소를",
+  "화면 projects 메뉴#2: 쓰는 법 … 진행 상황에 모여요 + 사업 만들기 쓰는 법 보기",
+  "화면 projects 메뉴#3: 쓰는 법 … 진행 상황에 모여요 + 사업 만들기 쓰는 법 보기 ✓ 목록 달력 사진",
+  "화면 projects 메뉴#4: 쓰는 법 … 진행 상황에 모여요 + 사업 만들기 쓰는 법 보기",
+  "화면 projects 메뉴#5: 쓰는 법 … 진행 상황에 모여요 + 사업 만들기 쓰는 법 보기 새 사업 보고 녹음 사업영역 관리",
+  "화면 help: 쓰는 법 … 관리 주간 보고 자주 가는 링크 › 쓰는 법 쓰는 법에서 찾기 + 추가 계정 ▾  많이 쓰",
+  "화면 help 메뉴#1: 쓰는 법 … 관리 주간 보고 자주 가는 링크 › 쓰는 법 쓰는 법에서 찾기 + 추가 계정 ▾  많이 쓰",
+  "화면 help 메뉴#2: 쓰는 법 … 본문으로 가기 쓰는 법 쓰는 법에서 찾기 + 추가 계정 ▾  많이 쓰"
+ ],
+ "views": {
+  "home": {
+   "current": "home",
+   "more": 2,
+   "menus": []
+  },
+  "calendar": {
+   "current": "calendar",
+   "more": 2,
+   "menus": []
+  },
+  "tasks": {
+   "current": "tasks",
+   "more": 3,
+   "menus": []
+  },
+  "diary": {
+   "current": "diary",
+   "more": 2,
+   "menus": []
+  },
+  "library": {
+   "current": "library",
+   "more": 5,
+   "menus": [
+    "분류 선택 × 모두 풀기 전체 0 교섭 0 투쟁 0 교육 0 선전 0 정책 0 회의 0 기타 0 ✎ 분류 수정 6개 선택됨 취소 적용"
+   ]
+  },
+  "files": {
+   "current": "files",
+   "more": 3,
+   "menus": []
+  },
+  "photos": {
+   "current": "photos",
+   "more": 6,
+   "menus": []
+  },
+  "outside": {
+   "current": "outside",
+   "more": 5,
+   "menus": []
+  },
+  "recs": {
+   "current": "recs",
+   "more": 2,
+   "menus": []
+  },
+  "reading": {
+   "current": "reading",
+   "more": 2,
+   "menus": []
+  },
+  "arsenal": {
+   "current": "arsenal",
+   "more": 2,
+   "menus": []
+  },
+  "team": {
+   "current": "team",
+   "more": 5,
+   "menus": []
+  },
+  "meetings": {
+   "current": "meetings",
+   "more": 5,
+   "menus": []
+  },
+  "projects": {
+   "current": "meetings",
+   "more": 5,
+   "menus": []
+  },
+  "weekly": {
+   "current": "weekly",
+   "more": 2,
+   "menus": []
+  },
+  "basket": {
+   "current": "basket",
+   "more": 2,
+   "menus": []
+  },
+  "profile": {
+   "current": "profile",
+   "more": 2,
+   "menus": []
+  },
+  "search": {
+   "current": "search",
+   "more": 2,
+   "menus": []
+  },
+  "lock": {
+   "current": "lock",
+   "more": 2,
+   "menus": []
+  },
+  "feedback": {
+   "current": "feedback",
+   "more": 2,
+   "menus": []
+  },
+  "telegram": {
+   "current": "telegram",
+   "more": 2,
+   "menus": []
+  },
+  "calls": {
+   "current": "calls",
+   "more": 2,
+   "menus": []
+  },
+  "hwp": {
+   "current": "hwp",
+   "more": 2,
+   "menus": []
+  },
+  "whatsnew": {
+   "current": "whatsnew",
+   "more": 2,
+   "menus": []
+  },
+  "help": {
+   "current": "help",
+   "more": 2,
+   "menus": []
+  }
+ },
+ "accountMenu": [
+  "▴"
+ ],
+ "errors": [
+  "console: profile backup TypeError",
+  "console: profile backup TypeError"
+ ],
+ "failed": []
+}
