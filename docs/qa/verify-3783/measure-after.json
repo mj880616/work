@@ -1,0 +1,700 @@
+{
+ "light-412": {
+  "work_remind": {
+   "top": 72,
+   "bottom": 236,
+   "left": 12,
+   "right": 400,
+   "h": 164,
+   "bg": "rgb(228, 235, 241)",
+   "fg": "rgb(42, 42, 35)",
+   "text": "업무 · 기억할 것3/3노트 열기 ›"
+  },
+  "fam_remind": {
+   "top": 423,
+   "bottom": 587,
+   "left": 12,
+   "right": 400,
+   "h": 164,
+   "bg": "rgb(241, 232, 214)",
+   "fg": "rgb(42, 42, 35)",
+   "text": "가족 · 기억할 것3/3노트 열기 ›"
+  },
+  "work_group": {
+   "top": 244,
+   "bottom": 415,
+   "left": 12,
+   "right": 400,
+   "h": 171,
+   "bg": "rgba(0, 0, 0, 0)",
+   "fg": "rgb(42, 42, 35)",
+   "text": "업무 · 잊지 말기 제안 2"
+  },
+  "fam_group": {
+   "top": 595,
+   "bottom": 703,
+   "left": 12,
+   "right": 400,
+   "h": 108,
+   "bg": "rgba(0, 0, 0, 0)",
+   "fg": "rgb(42, 42, 35)",
+   "text": "가족 · 잊지 말기 제안 1"
+  },
+  "gmark": 0,
+  "markChars": false,
+  "src": [
+   {
+    "txt": "AI 제안",
+    "bg": "rgb(228, 235, 241)",
+    "fg": "rgb(58, 87, 116)",
+    "inKind": "work"
+   },
+   {
+    "txt": "텔레그램",
+    "bg": "rgb(228, 235, 241)",
+    "fg": "rgb(58, 87, 116)",
+    "inKind": "work"
+   },
+   {
+    "txt": "가족",
+    "bg": "rgb(241, 232, 214)",
+    "fg": "rgb(111, 83, 28)",
+    "inKind": "family"
+   }
+  ],
+  "heads": [
+   {
+    "cls": "nbx-head",
+    "cs": "12px/400",
+    "h": 28,
+    "bg": "rgba(0, 0, 0, 0)"
+   },
+   {
+    "cls": "nbx-head",
+    "cs": "12px/400",
+    "h": 28,
+    "bg": "rgba(0, 0, 0, 0)"
+   },
+   {
+    "cls": "nbx-group-head",
+    "cs": "13px/500",
+    "h": 32,
+    "bg": "rgb(228, 235, 241)"
+   },
+   {
+    "cls": "nbx-group-head",
+    "cs": "13px/500",
+    "h": 32,
+    "bg": "rgb(241, 232, 214)"
+   }
+  ],
+  "tabTop": 952,
+  "vw": 412,
+  "sw": 412,
+  "bodyBg": "rgb(243, 241, 234)",
+  "touch": true
+ },
+ "light-700": {
+  "work_remind": {
+   "top": 60,
+   "bottom": 224,
+   "left": 12,
+   "right": 688,
+   "h": 164,
+   "bg": "rgb(228, 235, 241)",
+   "fg": "rgb(42, 42, 35)",
+   "text": "업무 · 기억할 것3/3노트 열기 ›"
+  },
+  "fam_remind": {
+   "top": 411,
+   "bottom": 575,
+   "left": 12,
+   "right": 688,
+   "h": 164,
+   "bg": "rgb(241, 232, 214)",
+   "fg": "rgb(42, 42, 35)",
+   "text": "가족 · 기억할 것3/3노트 열기 ›"
+  },
+  "work_group": {
+   "top": 232,
+   "bottom": 403,
+   "left": 12,
+   "right": 688,
+   "h": 171,
+   "bg": "rgba(0, 0, 0, 0)",
+   "fg": "rgb(42, 42, 35)",
+   "text": "업무 · 잊지 말기 제안 2"
+  },
+  "fam_group": {
+   "top": 583,
+   "bottom": 691,
+   "left": 12,
+   "right": 688,
+   "h": 108,
+   "bg": "rgba(0, 0, 0, 0)",
+   "fg": "rgb(42, 42, 35)",
+   "text": "가족 · 잊지 말기 제안 1"
+  },
+  "gmark": 0,
+  "markChars": false,
+  "src": [
+   {
+    "txt": "AI 제안",
+    "bg": "rgb(228, 235, 241)",
+    "fg": "rgb(58, 87, 116)",
+    "inKind": "work"
+   },
+   {
+    "txt": "텔레그램",
+    "bg": "rgb(228, 235, 241)",
+    "fg": "rgb(58, 87, 116)",
+    "inKind": "work"
+   },
+   {
+    "txt": "가족",
+    "bg": "rgb(241, 232, 214)",
+    "fg": "rgb(111, 83, 28)",
+    "inKind": "family"
+   }
+  ],
+  "heads": [
+   {
+    "cls": "nbx-head",
+    "cs": "12px/400",
+    "h": 28,
+    "bg": "rgba(0, 0, 0, 0)"
+   },
+   {
+    "cls": "nbx-head",
+    "cs": "12px/400",
+    "h": 28,
+    "bg": "rgba(0, 0, 0, 0)"
+   },
+   {
+    "cls": "nbx-group-head",
+    "cs": "13px/500",
+    "h": 32,
+    "bg": "rgb(228, 235, 241)"
+   },
+   {
+    "cls": "nbx-group-head",
+    "cs": "13px/500",
+    "h": 32,
+    "bg": "rgb(241, 232, 214)"
+   }
+  ],
+  "tabTop": 952,
+  "vw": 700,
+  "sw": 700,
+  "bodyBg": "rgb(243, 241, 234)",
+  "touch": true
+ },
+ "light-1280": {
+  "work_remind": {
+   "top": 116,
+   "bottom": 280,
+   "left": 196,
+   "right": 1252,
+   "h": 164,
+   "bg": "rgb(228, 235, 241)",
+   "fg": "rgb(42, 42, 35)",
+   "text": "업무 · 기억할 것3/3노트 열기 ›"
+  },
+  "fam_remind": {
+   "top": 467,
+   "bottom": 631,
+   "left": 196,
+   "right": 1252,
+   "h": 164,
+   "bg": "rgb(241, 232, 214)",
+   "fg": "rgb(42, 42, 35)",
+   "text": "가족 · 기억할 것3/3노트 열기 ›"
+  },
+  "work_group": {
+   "top": 288,
+   "bottom": 459,
+   "left": 196,
+   "right": 1252,
+   "h": 171,
+   "bg": "rgba(0, 0, 0, 0)",
+   "fg": "rgb(42, 42, 35)",
+   "text": "업무 · 잊지 말기 제안 2"
+  },
+  "fam_group": {
+   "top": 639,
+   "bottom": 747,
+   "left": 196,
+   "right": 1252,
+   "h": 108,
+   "bg": "rgba(0, 0, 0, 0)",
+   "fg": "rgb(42, 42, 35)",
+   "text": "가족 · 잊지 말기 제안 1"
+  },
+  "gmark": 0,
+  "markChars": false,
+  "src": [
+   {
+    "txt": "AI 제안",
+    "bg": "rgb(228, 235, 241)",
+    "fg": "rgb(58, 87, 116)",
+    "inKind": "work"
+   },
+   {
+    "txt": "텔레그램",
+    "bg": "rgb(228, 235, 241)",
+    "fg": "rgb(58, 87, 116)",
+    "inKind": "work"
+   },
+   {
+    "txt": "가족",
+    "bg": "rgb(241, 232, 214)",
+    "fg": "rgb(111, 83, 28)",
+    "inKind": "family"
+   }
+  ],
+  "heads": [
+   {
+    "cls": "nbx-head",
+    "cs": "12px/400",
+    "h": 28,
+    "bg": "rgba(0, 0, 0, 0)"
+   },
+   {
+    "cls": "nbx-head",
+    "cs": "12px/400",
+    "h": 28,
+    "bg": "rgba(0, 0, 0, 0)"
+   },
+   {
+    "cls": "nbx-group-head",
+    "cs": "13px/500",
+    "h": 32,
+    "bg": "rgb(228, 235, 241)"
+   },
+   {
+    "cls": "nbx-group-head",
+    "cs": "13px/500",
+    "h": 32,
+    "bg": "rgb(241, 232, 214)"
+   }
+  ],
+  "tabTop": null,
+  "vw": 1280,
+  "sw": 1280,
+  "bodyBg": "rgb(243, 241, 234)",
+  "touch": false
+ },
+ "dark-412": {
+  "work_remind": {
+   "top": 72,
+   "bottom": 236,
+   "left": 12,
+   "right": 400,
+   "h": 164,
+   "bg": "rgb(31, 45, 58)",
+   "fg": "rgb(235, 233, 225)",
+   "text": "업무 · 기억할 것3/3노트 열기 ›"
+  },
+  "fam_remind": {
+   "top": 423,
+   "bottom": 587,
+   "left": 12,
+   "right": 400,
+   "h": 164,
+   "bg": "rgb(51, 41, 26)",
+   "fg": "rgb(235, 233, 225)",
+   "text": "가족 · 기억할 것3/3노트 열기 ›"
+  },
+  "work_group": {
+   "top": 244,
+   "bottom": 415,
+   "left": 12,
+   "right": 400,
+   "h": 171,
+   "bg": "rgba(0, 0, 0, 0)",
+   "fg": "rgb(235, 233, 225)",
+   "text": "업무 · 잊지 말기 제안 2"
+  },
+  "fam_group": {
+   "top": 595,
+   "bottom": 703,
+   "left": 12,
+   "right": 400,
+   "h": 108,
+   "bg": "rgba(0, 0, 0, 0)",
+   "fg": "rgb(235, 233, 225)",
+   "text": "가족 · 잊지 말기 제안 1"
+  },
+  "gmark": 0,
+  "markChars": false,
+  "src": [
+   {
+    "txt": "AI 제안",
+    "bg": "rgb(31, 45, 58)",
+    "fg": "rgb(157, 187, 216)",
+    "inKind": "work"
+   },
+   {
+    "txt": "텔레그램",
+    "bg": "rgb(31, 45, 58)",
+    "fg": "rgb(157, 187, 216)",
+    "inKind": "work"
+   },
+   {
+    "txt": "가족",
+    "bg": "rgb(51, 41, 26)",
+    "fg": "rgb(220, 193, 137)",
+    "inKind": "family"
+   }
+  ],
+  "heads": [
+   {
+    "cls": "nbx-head",
+    "cs": "12px/400",
+    "h": 28,
+    "bg": "rgba(0, 0, 0, 0)"
+   },
+   {
+    "cls": "nbx-head",
+    "cs": "12px/400",
+    "h": 28,
+    "bg": "rgba(0, 0, 0, 0)"
+   },
+   {
+    "cls": "nbx-group-head",
+    "cs": "13px/500",
+    "h": 32,
+    "bg": "rgb(31, 45, 58)"
+   },
+   {
+    "cls": "nbx-group-head",
+    "cs": "13px/500",
+    "h": 32,
+    "bg": "rgb(51, 41, 26)"
+   }
+  ],
+  "tabTop": 952,
+  "vw": 412,
+  "sw": 412,
+  "bodyBg": "rgb(22, 22, 19)",
+  "touch": true
+ },
+ "dark-700": {
+  "work_remind": {
+   "top": 60,
+   "bottom": 224,
+   "left": 12,
+   "right": 688,
+   "h": 164,
+   "bg": "rgb(31, 45, 58)",
+   "fg": "rgb(235, 233, 225)",
+   "text": "업무 · 기억할 것3/3노트 열기 ›"
+  },
+  "fam_remind": {
+   "top": 411,
+   "bottom": 575,
+   "left": 12,
+   "right": 688,
+   "h": 164,
+   "bg": "rgb(51, 41, 26)",
+   "fg": "rgb(235, 233, 225)",
+   "text": "가족 · 기억할 것3/3노트 열기 ›"
+  },
+  "work_group": {
+   "top": 232,
+   "bottom": 403,
+   "left": 12,
+   "right": 688,
+   "h": 171,
+   "bg": "rgba(0, 0, 0, 0)",
+   "fg": "rgb(235, 233, 225)",
+   "text": "업무 · 잊지 말기 제안 2"
+  },
+  "fam_group": {
+   "top": 583,
+   "bottom": 691,
+   "left": 12,
+   "right": 688,
+   "h": 108,
+   "bg": "rgba(0, 0, 0, 0)",
+   "fg": "rgb(235, 233, 225)",
+   "text": "가족 · 잊지 말기 제안 1"
+  },
+  "gmark": 0,
+  "markChars": false,
+  "src": [
+   {
+    "txt": "AI 제안",
+    "bg": "rgb(31, 45, 58)",
+    "fg": "rgb(157, 187, 216)",
+    "inKind": "work"
+   },
+   {
+    "txt": "텔레그램",
+    "bg": "rgb(31, 45, 58)",
+    "fg": "rgb(157, 187, 216)",
+    "inKind": "work"
+   },
+   {
+    "txt": "가족",
+    "bg": "rgb(51, 41, 26)",
+    "fg": "rgb(220, 193, 137)",
+    "inKind": "family"
+   }
+  ],
+  "heads": [
+   {
+    "cls": "nbx-head",
+    "cs": "12px/400",
+    "h": 28,
+    "bg": "rgba(0, 0, 0, 0)"
+   },
+   {
+    "cls": "nbx-head",
+    "cs": "12px/400",
+    "h": 28,
+    "bg": "rgba(0, 0, 0, 0)"
+   },
+   {
+    "cls": "nbx-group-head",
+    "cs": "13px/500",
+    "h": 32,
+    "bg": "rgb(31, 45, 58)"
+   },
+   {
+    "cls": "nbx-group-head",
+    "cs": "13px/500",
+    "h": 32,
+    "bg": "rgb(51, 41, 26)"
+   }
+  ],
+  "tabTop": 952,
+  "vw": 700,
+  "sw": 700,
+  "bodyBg": "rgb(22, 22, 19)",
+  "touch": true
+ },
+ "dark-1280": {
+  "work_remind": {
+   "top": 116,
+   "bottom": 280,
+   "left": 196,
+   "right": 1252,
+   "h": 164,
+   "bg": "rgb(31, 45, 58)",
+   "fg": "rgb(235, 233, 225)",
+   "text": "업무 · 기억할 것3/3노트 열기 ›"
+  },
+  "fam_remind": {
+   "top": 467,
+   "bottom": 631,
+   "left": 196,
+   "right": 1252,
+   "h": 164,
+   "bg": "rgb(51, 41, 26)",
+   "fg": "rgb(235, 233, 225)",
+   "text": "가족 · 기억할 것3/3노트 열기 ›"
+  },
+  "work_group": {
+   "top": 288,
+   "bottom": 459,
+   "left": 196,
+   "right": 1252,
+   "h": 171,
+   "bg": "rgba(0, 0, 0, 0)",
+   "fg": "rgb(235, 233, 225)",
+   "text": "업무 · 잊지 말기 제안 2"
+  },
+  "fam_group": {
+   "top": 639,
+   "bottom": 747,
+   "left": 196,
+   "right": 1252,
+   "h": 108,
+   "bg": "rgba(0, 0, 0, 0)",
+   "fg": "rgb(235, 233, 225)",
+   "text": "가족 · 잊지 말기 제안 1"
+  },
+  "gmark": 0,
+  "markChars": false,
+  "src": [
+   {
+    "txt": "AI 제안",
+    "bg": "rgb(31, 45, 58)",
+    "fg": "rgb(157, 187, 216)",
+    "inKind": "work"
+   },
+   {
+    "txt": "텔레그램",
+    "bg": "rgb(31, 45, 58)",
+    "fg": "rgb(157, 187, 216)",
+    "inKind": "work"
+   },
+   {
+    "txt": "가족",
+    "bg": "rgb(51, 41, 26)",
+    "fg": "rgb(220, 193, 137)",
+    "inKind": "family"
+   }
+  ],
+  "heads": [
+   {
+    "cls": "nbx-head",
+    "cs": "12px/400",
+    "h": 28,
+    "bg": "rgba(0, 0, 0, 0)"
+   },
+   {
+    "cls": "nbx-head",
+    "cs": "12px/400",
+    "h": 28,
+    "bg": "rgba(0, 0, 0, 0)"
+   },
+   {
+    "cls": "nbx-group-head",
+    "cs": "13px/500",
+    "h": 32,
+    "bg": "rgb(31, 45, 58)"
+   },
+   {
+    "cls": "nbx-group-head",
+    "cs": "13px/500",
+    "h": 32,
+    "bg": "rgb(51, 41, 26)"
+   }
+  ],
+  "tabTop": null,
+  "vw": 1280,
+  "sw": 1280,
+  "bodyBg": "rgb(22, 22, 19)",
+  "touch": false
+ },
+ "workonly-412": {
+  "gmark": 0,
+  "kinds": 0,
+  "rows": 2,
+  "remindTop": 64,
+  "listTop": 236
+ },
+ "workonly-1280": {
+  "gmark": 0,
+  "kinds": 0,
+  "rows": 2,
+  "remindTop": 108,
+  "listTop": 280
+ },
+ "bottom-412": {
+  "scroller": "HTML.",
+  "lastBottom": 661,
+  "tabTop": 712,
+  "vh": 760,
+  "overlap": -51
+ },
+ "bottom-700": {
+  "scroller": "HTML.",
+  "lastBottom": 661,
+  "tabTop": 712,
+  "vh": 760,
+  "overlap": -51
+ },
+ "flicker-d0-412": {
+  "changes": 4,
+  "sigs": [
+   [
+    578,
+    "[data-work-r:-|[data-fam-re:-|.nbx-list > :-|.nbx-list > :-|[data-forget-sec:110/56/rgb(255, 254, 250)/|gmark:0"
+   ],
+   [
+    657,
+    "[data-work-r:-|[data-fam-re:-|.nbx-list > [dat:72/32/rgba(0, 0, 0, 0)/업무 · 잊지 말기 제안 0|.nbx-list > [dat:112/108/rgba(0, 0, 0, 0)/가족 · 잊지 말기 제안 1예정 지어낸 |[data-forget:-|gmark:0"
+   ],
+   [
+    683,
+    "[data-work-r:-|[data-fam-re:-|.nbx-list > [dat:72/171/rgba(0, 0, 0, 0)/업무 · 잊지 말기 제안 2지어낸 챙길 |.nbx-list > [dat:251/108/rgba(0, 0, 0, 0)/가족 · 잊지 말기 제안 1예정 지어낸 |[data-forget:-|gmark:0"
+   ],
+   [
+    735,
+    "[data-work-remin:72/164/rgb(228, 235, 241)/업무 · 기억할 것3/3노트 열기 ›☐ |[data-fam-remind:423/164/rgb(241, 232, 214)/가족 · 기억할 것3/3노트 열기 ›☐ |.nbx-list > [dat:244/171/rgba(0, 0, 0, 0)/업무 · 잊지 말기 제안 2지어낸 챙길 |.nbx-list > [dat:595/108/rgba(0, 0, 0, 0)/가족 · 잊지 말기 제안 1예정 지어낸 |[data-forget:-|gmark:0"
+   ]
+  ]
+ },
+ "flicker-d0-1280": {
+  "changes": 5,
+  "sigs": [
+   [
+    628,
+    "[data-work-r:-|[data-fam-re:-|.nbx-list > :-|.nbx-list > :-|[data-forget-sec:150/56/rgb(255, 254, 250)/|gmark:0"
+   ],
+   [
+    683,
+    "[data-work-r:-|[data-fam-re:-|.nbx-list > [dat:116/32/rgba(0, 0, 0, 0)/업무 · 잊지 말기 제안 0|.nbx-list > [dat:156/108/rgba(0, 0, 0, 0)/가족 · 잊지 말기 제안 1예정 지어낸 |[data-forget:-|gmark:0"
+   ],
+   [
+    742,
+    "[data-work-r:-|[data-fam-re:-|.nbx-list > [dat:116/171/rgba(0, 0, 0, 0)/업무 · 잊지 말기 제안 2지어낸 챙길 |.nbx-list > [dat:295/108/rgba(0, 0, 0, 0)/가족 · 잊지 말기 제안 1예정 지어낸 |[data-forget:-|gmark:0"
+   ],
+   [
+    778,
+    "[data-work-r:-|[data-fam-remind:295/164/rgb(241, 232, 214)/가족 · 기억할 것3/3노트 열기 ›☐ |.nbx-list > [dat:116/171/rgba(0, 0, 0, 0)/업무 · 잊지 말기 제안 2지어낸 챙길 |.nbx-list > [dat:467/108/rgba(0, 0, 0, 0)/가족 · 잊지 말기 제안 1예정 지어낸 |[data-forget:-|gmark:0"
+   ],
+   [
+    805,
+    "[data-work-remin:116/164/rgb(228, 235, 241)/업무 · 기억할 것3/3노트 열기 ›☐ |[data-fam-remind:467/164/rgb(241, 232, 214)/가족 · 기억할 것3/3노트 열기 ›☐ |.nbx-list > [dat:288/171/rgba(0, 0, 0, 0)/업무 · 잊지 말기 제안 2지어낸 챙길 |.nbx-list > [dat:639/108/rgba(0, 0, 0, 0)/가족 · 잊지 말기 제안 1예정 지어낸 |[data-forget:-|gmark:0"
+   ]
+  ]
+ },
+ "flicker-d500-412": {
+  "changes": 6,
+  "sigs": [
+   [
+    689,
+    "[data-work-r:-|[data-fam-re:-|.nbx-list > :-|.nbx-list > :-|[data-forget-sec:110/56/rgb(255, 254, 250)/|gmark:0"
+   ],
+   [
+    735,
+    "[data-work-r:-|[data-fam-re:-|.nbx-list > [dat:118/32/rgba(0, 0, 0, 0)/업무 · 잊지 말기 제안 0|.nbx-list > [dat:158/108/rgba(0, 0, 0, 0)/가족 · 잊지 말기 제안 1예정 지어낸 |[data-forget:-|gmark:0"
+   ],
+   [
+    817,
+    "[data-work-r:-|[data-fam-re:-|.nbx-list > [dat:118/171/rgba(0, 0, 0, 0)/업무 · 잊지 말기 제안 2지어낸 챙길 |.nbx-list > [dat:297/108/rgba(0, 0, 0, 0)/가족 · 잊지 말기 제안 1예정 지어낸 |[data-forget:-|gmark:0"
+   ],
+   [
+    1166,
+    "[data-work-r:-|[data-fam-re:-|.nbx-list > [dat:72/171/rgba(0, 0, 0, 0)/업무 · 잊지 말기 제안 2지어낸 챙길 |.nbx-list > [dat:251/108/rgba(0, 0, 0, 0)/가족 · 잊지 말기 제안 1예정 지어낸 |[data-forget:-|gmark:0"
+   ],
+   [
+    1364,
+    "[data-work-remin:72/164/rgb(228, 235, 241)/업무 · 기억할 것3/3노트 열기 ›☐ |[data-fam-re:-|.nbx-list > [dat:244/171/rgba(0, 0, 0, 0)/업무 · 잊지 말기 제안 2지어낸 챙길 |.nbx-list > [dat:423/108/rgba(0, 0, 0, 0)/가족 · 잊지 말기 제안 1예정 지어낸 |[data-forget:-|gmark:0"
+   ],
+   [
+    1374,
+    "[data-work-remin:72/164/rgb(228, 235, 241)/업무 · 기억할 것3/3노트 열기 ›☐ |[data-fam-remind:423/164/rgb(241, 232, 214)/가족 · 기억할 것3/3노트 열기 ›☐ |.nbx-list > [dat:244/171/rgba(0, 0, 0, 0)/업무 · 잊지 말기 제안 2지어낸 챙길 |.nbx-list > [dat:595/108/rgba(0, 0, 0, 0)/가족 · 잊지 말기 제안 1예정 지어낸 |[data-forget:-|gmark:0"
+   ]
+  ]
+ },
+ "flicker-d500-1280": {
+  "changes": 5,
+  "sigs": [
+   [
+    817,
+    "[data-work-r:-|[data-fam-re:-|.nbx-list > :-|.nbx-list > :-|[data-forget-sec:150/56/rgb(255, 254, 250)/|gmark:0"
+   ],
+   [
+    877,
+    "[data-work-r:-|[data-fam-re:-|.nbx-list > [dat:162/32/rgba(0, 0, 0, 0)/업무 · 잊지 말기 제안 0|.nbx-list > [dat:202/108/rgba(0, 0, 0, 0)/가족 · 잊지 말기 제안 1예정 지어낸 |[data-forget:-|gmark:0"
+   ],
+   [
+    912,
+    "[data-work-r:-|[data-fam-re:-|.nbx-list > [dat:162/171/rgba(0, 0, 0, 0)/업무 · 잊지 말기 제안 2지어낸 챙길 |.nbx-list > [dat:341/108/rgba(0, 0, 0, 0)/가족 · 잊지 말기 제안 1예정 지어낸 |[data-forget:-|gmark:0"
+   ],
+   [
+    1295,
+    "[data-work-r:-|[data-fam-re:-|.nbx-list > [dat:116/171/rgba(0, 0, 0, 0)/업무 · 잊지 말기 제안 2지어낸 챙길 |.nbx-list > [dat:295/108/rgba(0, 0, 0, 0)/가족 · 잊지 말기 제안 1예정 지어낸 |[data-forget:-|gmark:0"
+   ],
+   [
+    1456,
+    "[data-work-remin:116/164/rgb(228, 235, 241)/업무 · 기억할 것3/3노트 열기 ›☐ |[data-fam-remind:467/164/rgb(241, 232, 214)/가족 · 기억할 것3/3노트 열기 ›☐ |.nbx-list > [dat:288/171/rgba(0, 0, 0, 0)/업무 · 잊지 말기 제안 2지어낸 챙길 |.nbx-list > [dat:639/108/rgba(0, 0, 0, 0)/가족 · 잊지 말기 제안 1예정 지어낸 |[data-forget:-|gmark:0"
+   ]
+  ]
+ }
+}
