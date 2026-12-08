@@ -3,7 +3,7 @@ import {openHome} from './helpers/home-entry.mjs';
 import {clickView} from './helpers/shell-navigation.mjs';
 import {answerAsk} from './helpers/small-notice.mjs';
 import {finger, openRowMenuOn} from './helpers/finger.mjs';
-// TRASH-조직기록 ②(이슈 #3636): 조직 기록·메모·타임라인 [삭제] = 휴지통으로(묻지 않음, '…휴지통으로 옮겼어요 · [되돌리기]'), 조직 관리 ⋯ 맨 아래 '휴지통 N' →
+// TRASH-조직기록 ②(이슈 #3636): 조직 기록·메모·타임라인 [삭제] = 휴지통으로(묻지 않음, '…휴지통으로 옮겼어요 · [되돌리기]'), 조직 관리 ⋯ 아래쪽('쓰는 법' 바로 위) '휴지통 N' →
 // 휴지통 창(노트 휴지통과 같은 공용 줄: 이름·지운 날·↶ 되살리기·영구 삭제), 머리 [휴지통 비우기]·PC 우클릭 [휴지통 비우기](C15) — 되돌릴 수 없다는 확인 뒤 모두 영구 삭제.
 // 서버는 시험 안의 가짜(삭제 가로채기·app_trash_list/restore/purge 'org_record' 흉내). 조직·기록 이름은 모두 합성. 실제 앱 CSS·화면 그대로.
 const SB = 'https://xmlkxfjeagycwttklxjw.supabase.co';

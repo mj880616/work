@@ -2337,7 +2337,7 @@ async function filesTrashScreen(page, width) {
   await expect(box.locator('[data-tr-row]')).toHaveCount(3);
   return { errors, box, rows: box.locator('[data-tr-row]'), writes: () => server.calls.filter(c => c.what === 'edge' && (c.action === 'untrash' || c.action === 'purge')).length, canPurge: true };
 }
-// TRASH-조직기록 ②: 조직 관리 ⋯ 맨 아래 '휴지통 N' → 조직 기록 휴지통 창(공용 trash-box.js → trash-row.js). 서버 흉내는 목록 3줄·되살리기·영구 삭제 개수만 센다.
+// TRASH-조직기록 ②: 조직 관리 ⋯ 아래쪽('쓰는 법' 바로 위) '휴지통 N' → 조직 기록 휴지통 창(공용 trash-box.js → trash-row.js). 서버 흉내는 목록 3줄·되살리기·영구 삭제 개수만 센다.
 async function orgRecordTrashScreen(page, width) {
   await page.setViewportSize({ width, height: 900 });
   const errors = [], writes = [];
