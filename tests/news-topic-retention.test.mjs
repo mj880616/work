@@ -34,10 +34,12 @@ test('topic list in the migration equals the catalog topic sources (new migratio
   const catalog = catalogTopicKeys(), fixed = migrationKeys();
   assert.ok(catalog.length >= 50, 'catalog regex found the topic sources');
   assert.equal(new Set(fixed).size, fixed.length, 'no duplicate keys');
-  assert.deepEqual([...fixed].sort(), [...catalog].sort(),
-    '카탈로그의 주제 묶음 매체(life·culture·history·football·tech)가 바뀌었다 → app_news_prune 목록을 다시 만드는 새 migration이 필요하다');
+  // 이 migration의 목록은 처음 56곳이다. 카탈로그에 주제 매체가 더해지면 뒤 migration(20261208230000_news_topic_retention_more 등)이 목록을 늘리고,
+  // 카탈로그 전체와 같은지는 가장 뒤 migration 시험(tests/news-topic-retention-more.test.mjs)이 지킨다 — 여기서는 이 목록이 카탈로그 안에 그대로 있는지만 본다.
+  assert.equal(fixed.length, 56);
+  for (const k of fixed) assert.ok(catalog.includes(k), k + ' 가 카탈로그에서 빠졌다');
   for (const k of fixed) assert.match(k, /^news-[a-z0-9][a-z0-9-]{1,34}$/);
-  assert.match(pair['summary.md'], new RegExp(catalog.length + '곳'));
+  assert.match(pair['summary.md'], /56곳/);
 });
 
 test('function: only the topic rule is added to the 20261122230000 version', () => {
