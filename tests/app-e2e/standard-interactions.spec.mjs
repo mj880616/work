@@ -2337,9 +2337,30 @@ async function filesTrashScreen(page, width) {
   await expect(box.locator('[data-tr-row]')).toHaveCount(3);
   return { errors, box, rows: box.locator('[data-tr-row]'), writes: () => server.calls.filter(c => c.what === 'edge' && (c.action === 'untrash' || c.action === 'purge')).length, canPurge: true };
 }
+// TRASH-조직기록 ②: 조직 관리 ⋯ 아래쪽('쓰는 법' 바로 위) '휴지통 N' → 조직 기록 휴지통 창(공용 trash-box.js → trash-row.js). 서버 흉내는 목록 3줄·되살리기·영구 삭제 개수만 센다.
+async function orgRecordTrashScreen(page, width) {
+  await page.setViewportSize({ width, height: 900 });
+  const errors = [], writes = [];
+  page.on('pageerror', e => errors.push(e.message));
+  await openHome(page, { beforeLoad: () => page.route(`${SB}/rest/v1/rpc/app_trash_*`, route => {
+    const fn = new URL(route.request().url()).pathname.split('/').pop(), body = route.request().postDataJSON() || {};
+    if (fn !== 'app_trash_list') { writes.push(fn); return route.fulfill({ status: 400, json: { message: 'TRASH_NOT_FOUND' } }); }
+    return route.fulfill({ json: body.p_kind === 'org_record' ? ['t1', 't2', 't3'].map((id, i) => ({ kind: 'org_record', id, table: 'update', organization_id: 'o', organization_name: '가상 조직', title: '', preview: `가상 지운 기록 ${i + 1}`, deleted_at: '2026-12-08T01:00:00Z', parent_in_trash: false })) : [] });
+  }) });
+  await clickView(page, 'team');
+  const more = page.locator('#soTeamMore');
+  await (width < 761 ? more.tap() : more.click());
+  const item = page.locator('#soTeamMenu [data-so-trash]');
+  await expect(item).toHaveText('휴지통 3');
+  await (width < 761 ? item.tap() : item.click());
+  const box = page.locator('dialog[data-org-trash-sheet][open]');
+  await expect(box.locator('[data-tr-row]')).toHaveCount(3);
+  return { errors, box, rows: box.locator('[data-tr-row]'), writes: () => writes.length, canPurge: true };
+}
 const TRASH_PICK_SCREENS = [
   ['노트 휴지통', noteTrashScreen, [412, 1280]],
   ['[파일] 구글 드라이브 휴지통', filesTrashScreen, [412, 1280]],
+  ['조직 기록 휴지통', orgRecordTrashScreen, [412, 1280]],
 ];
 test.describe('S13 휴지통 줄 그림 단추·꾹 눌러 고르기', () => {
   test.use({ hasTouch: true });

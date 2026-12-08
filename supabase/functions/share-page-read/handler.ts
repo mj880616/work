@@ -10,6 +10,7 @@
 // 둘 다 링크 값을 아는 요청에만 열리고, 링크가 꺼짐·기한 지남·초안이면 다른 요청과 같은 404다. Drive 번호·원본 사진 주소·작성자 정보는 담지 않는다.
 // BLOG ①(docs/design/blog.md 4절): {blog:…} 모양은 블로그 길(./blog.ts)로 간다. 링크 길 코드는 그대로다.
 import { type BlogReader, type BlogRequest, parseBlogRequest, readBlog } from "./blog.ts";
+import { photoLook } from "../_shared/ed-schema.mjs";
 
 export type ShareLinkRow = {
   page_id: string;
@@ -80,9 +81,9 @@ export function noteBlocks(note: NoteRow, photos: Map<string, string> = new Map(
         const shared = typeof a.src === "string" ? photos.get(a.src) : undefined;
         if (shared && UUID.test(shared)) attrs.src = `share:${shared}`;
         if (typeof a.alt === "string") attrs.alt = [...a.alt].slice(0, 200).join("");
-        // 사진 크기·정렬: 노트 화면과 같은 모양으로 그리도록 값만 남긴다(편집기 문서 값 거르기 app/ed-schema.mjs와 같은 범위: 정수 48~2000px, 왼쪽·가운데·오른쪽).
-        if (typeof a.width === "number" && Number.isInteger(a.width) && a.width >= 48 && a.width <= 2000) attrs.width = a.width;
-        if (a.align === "left" || a.align === "center" || a.align === "right") attrs.align = a.align;
+        // 사진 놓는 모양(크기·정렬·글 옆·묶음 줄·글 폭 넘게·보이는 부분·전체 보이기): 노트 화면과 같은 크기·자리로 그리도록 값만 남긴다.
+        // 편집기 문서 거르기와 같은 photoLook 하나(_shared/ed-schema.mjs = app/ed-schema.mjs 사본, 정수 범위·고정 낱말만)를 쓴다(#3785).
+        Object.assign(attrs, photoLook(a));
         out.attrs = attrs;
       } else if (k === "attrs" && o.type === "file") {
         const a = v && typeof v === "object" ? v as Record<string, unknown> : {};

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {snap,canDrag,moveTimed,resizeTimed,moveBand,resizeBand,moveDays,original,same,updateBody,label,dayDiff} from '../app/calendar-drag-model.js';
+import {snap,canDrag,moveTimed,resizeTimed,moveBand,resizeBand,moveDays,original,same,updateBody,createBody,label,dayDiff} from '../app/calendar-drag-model.js';
 
 const T=(d,t)=>new Date(`${d}T${t}:00+09:00`).toISOString();
 const timed={id:'e1',calendarId:'c',start:'2026-10-21T10:00:00+09:00',end:'2026-10-21T11:30:00+09:00'};
@@ -63,4 +63,17 @@ test('저장 본문: 수정 창과 같은 update-event, 시간만 바뀌고 제�
   assert.equal('color_hex' in b,false);assert.equal('target_calendar_id' in b,false);
   const all=updateBody(fresh,{allDay:true,start:'2026-11-02',end:'2026-11-05'});
   assert.equal(all.all_day,true);assert.equal(all.start_date,'2026-11-02');assert.equal(all.end_date,'2026-11-04');assert.equal('start_iso' in all,false);
+});
+
+test('V91-CD1 복사 본문: create-event, 같은 내용·캘린더, 시간만 놓은 자리, 반복·event_id 없음',()=>{
+  const fresh={id:'e1',calendarId:'c',title:'가짜 회의',description:'메모',location:'가상 회의실',organizationIds:['o1'],color:'#d50000',recurring:true,start:'2026-10-21T10:00:00+09:00',end:'2026-10-21T11:30:00+09:00'};
+  const next=moveTimed(fresh,{dayDelta:2});
+  const body=createBody(fresh,next);
+  assert.deepEqual(body,{action:'create-event',calendar_id:'c',title:'가짜 회의',memo:'메모',location:'가상 회의실',all_day:false,organization_ids:['o1'],start_date:'2026-10-23',end_date:'2026-10-23',start_iso:T('2026-10-23','10:00'),end_iso:T('2026-10-23','11:30'),color_hex:'#d50000'});
+  assert.equal('event_id' in body,false);assert.equal('recurrence' in body,false);
+});
+test('V91-CD1 복사 본문: 종일 여러 날은 마지막 날(포함)로, 일정 색이 없으면 color_hex 없음',()=>{
+  const band={id:'b',calendarId:'c',title:'종일',start:'2026-10-22',end:'2026-10-24',allDay:true};
+  const body=createBody(band,moveBand(band,{dayDelta:7}));
+  assert.deepEqual(body,{action:'create-event',calendar_id:'c',title:'종일',memo:'',location:'',all_day:true,organization_ids:[],start_date:'2026-10-29',end_date:'2026-10-30'});
 });

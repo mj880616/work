@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>시안 — 잊지 말기 업무·가족 색으로 묶기 (폰 412·PC 1280, 밝게·어둡게)</title>
+<!-- V90-HM5 / 이슈 #3776. 사용자 2026-12-08 13:34 시안 확인 "맞아". 시안 전용(앱 코드 아님). 모든 글자·자료는 합성(예시)이다.
+     값은 앱 토큰 --kptu-group-work-*·--kptu-group-family-*(app/base-ui.css 밝은 값, app/theme-tokens.css 어두운 값)와 같다. -->
+<style>
+  :root{--pg:#e9e8ee;--pgink:#2b2930;--pgfaint:#6b6874}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--pg);color:var(--pgink);font-family:system-ui,-apple-system,"Noto Sans KR",sans-serif;font-size:14px}
+  h1{font-size:16px;margin:16px 16px 4px}
+  p.note{margin:0 16px 8px;color:var(--pgfaint);font-size:13px;line-height:1.5;max-width:920px}
+  .ctl{margin:6px 16px 0;font-size:13px}
+  .wrap{display:flex;flex-wrap:wrap;gap:14px;padding:6px 16px 4px;align-items:flex-start}
+  .pcrow{padding:6px 16px 12px;display:grid;gap:14px;overflow-x:auto}
+  .cap{font-size:12px;color:var(--pgfaint);margin:0 0 4px}
+  body.gray .scr{filter:grayscale(1)}
+
+  .t-l{--bg:#f3f1ea;--surface:#fffefa;--ink:#2a2a23;--muted:#6e6c60;--faint:#8f8c7f;--border:#e2ddd0;--bstrong:#cfc8b6;
+       --work-bg:#e4ebf1;--work-ink:#3a5774;--fam-bg:#f1e8d6;--fam-ink:#6f531c}
+  .t-d{--bg:#161613;--surface:#1f1f1b;--ink:#ebe9e1;--muted:#b1aea2;--faint:#938f84;--border:#34332d;--bstrong:#4a4840;
+       --work-bg:#1f2d3a;--work-ink:#9dbbd8;--fam-bg:#33291a;--fam-ink:#dcc189}
+  .scr{background:var(--bg);color:var(--ink);border:1px solid var(--bstrong);border-radius:14px;overflow:hidden;font-size:13px}
+  .phone{width:412px}.pc{width:1280px;display:grid;grid-template-columns:200px 1fr}
+  .menu{border-right:.5px solid var(--bstrong);padding:12px 10px;color:var(--muted);font-size:13px;line-height:2}
+  .menu b{color:var(--ink);font-weight:500}
+  .main{padding:10px 12px;min-width:0;display:flex;flex-direction:column;gap:8px}
+  .pc .main{max-width:760px;padding:14px 20px}
+  .top{display:flex;align-items:center;gap:8px;min-height:28px;font-size:15px}
+  .top .sub{margin-left:auto;color:var(--faint);font-size:12px}
+  ul{list-style:none;margin:0;padding:0}
+
+  /* 기억할 것 상자: 같은 쪽 색 쌍 바탕 + 같은 쪽 글자색. 머리 '업무 · 기억할 것 3/5' */
+  .remind{border:.5px solid var(--bstrong);border-radius:8px;padding:2px 10px 4px}
+  .remind .hd{display:flex;align-items:center;gap:6px;min-height:28px}
+  .remind .hd b{font-weight:500}.remind .hd .f{color:var(--faint);font-weight:400}.remind .hd .go{margin-left:auto}
+  .remind li{padding:5px 0;border-top:.5px solid var(--bstrong);color:var(--ink)}
+  .remind li:first-child{border-top:0}
+  .remind.work{background:var(--work-bg)}.remind.work .hd{color:var(--work-ink)}
+  .remind.fam{background:var(--fam-bg)}.remind.fam .hd{color:var(--fam-ink)}
+
+  /* 제안 묶음: 머리 줄(같은 색 쌍, 글자 '업무 · 잊지 말기 제안 n', 앞 표시 없음) + 줄 박스 */
+  details{margin:0}
+  summary{list-style:none;display:flex;align-items:center;gap:6px;min-height:32px;padding:0 10px;border-radius:8px;cursor:default;font-size:13px;font-weight:500}
+  summary::-webkit-details-marker{display:none}
+  summary .chev{margin-left:auto;font-weight:400}
+  .g.work summary{background:var(--work-bg);color:var(--work-ink)}
+  .g.fam summary{background:var(--fam-bg);color:var(--fam-ink)}
+  .box{background:var(--surface);border:.5px solid var(--bstrong);border-radius:8px;padding:2px 10px 4px;margin-top:4px}
+  li.it{padding:6px 0 4px;border-top:.5px solid var(--bstrong)}
+  li.it:first-child{border-top:0}
+  .body{margin:0;font-size:13px;line-height:1.4}
+  .row2{display:flex;align-items:center;gap:4px;margin-top:3px;min-height:28px}
+  .meta{flex:1 1 0;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--faint);font-size:12px}
+  .src{display:inline-block;margin-right:4px;padding:0 4px;border-radius:6px}
+  .g.work .src{background:var(--work-bg);color:var(--work-ink)}
+  .g.fam .src{background:var(--fam-bg);color:var(--fam-ink)}
+  .acts{flex:none;display:flex;align-items:center;margin-left:auto}
+  .acts button{border:0;background:transparent;color:var(--muted);font:inherit;font-size:12px;height:28px;padding:0 7px;cursor:default}
+</style>
+</head>
+<body>
+<h1>시안 — 잊지 말기 업무·가족 색으로 묶기</h1>
+<p class="note">이슈 #3776. 순서는 위에서부터 <b>업무 · 기억할 것 → 업무 · 잊지 말기 제안 → 가족 · 기억할 것 → 가족 · 잊지 말기 제안</b>. 머리 줄 앞의 ■·● 표시는 빼고 바탕색(업무 = 푸른 회색, 가족 = 옅은 베이지)과 '업무'·'가족' 글자로 가른다. 기억할 것 상자·제안 머리 줄·출처 표시가 같은 쪽끼리 같은 색 쌍. 자료는 모두 예시.</p>
+<div class="ctl"><label><input type="checkbox" id="gray"> 흑백으로 보기(색 없이도 글자·순서로 갈리는지 확인)</label></div>
+<div id="out"></div>
+<script>
+const WORK=[['예시 거래처 회신 여부 확인','텔레그램','가상 지부방 · 12.05'],['가상 회의 자료 챙기기','AI 제안','잊지 말기에서 · 12.04']];
+const FAM=[['예시 집안 준비물 목록 정리','가족','12.03']];
+const RW=['예시: 회의 자료 미리 보내기','예시: 견적 다시 받기','예시: 방문 일정 확인'],RF=['예시: 집안 준비물 챙기기','예시: 가상 모임 시간 확인','예시: 가상 서류 제출'];
+const acts='<span class="acts"><button>이미 함</button><button>참고함</button><button>무시</button><button>⋯</button></span>';
+const remind=(k,t,ls)=>`<section class="remind ${k}"><div class="hd"><b>${t} · 기억할 것</b><span class="f">3/5</span><span class="go">↻ 다른 줄 · 노트 열기 ›</span></div><ul>${ls.map(x=>`<li>☐ ${x}</li>`).join('')}</ul></section>`;
+const grp=(k,t,rows)=>`<div class="g ${k}"><details open><summary>${t} · 잊지 말기 제안 ${rows.length}<span class="chev">⌃</span></summary><div class="box"><ul>${rows.map(r=>`<li class="it"><p class="body">${r[0]}</p><div class="row2"><span class="meta"><span class="src">${r[1]}</span>${r[2]}</span>${acts}</div></li>`).join('')}</ul></div></details></div>`;
+const body=remind('work','업무',RW)+grp('work','업무',WORK)+remind('fam','가족',RF)+grp('fam','가족',FAM);
+const head='<div class="top"><b style="font-weight:500">잊지 말기</b><span class="sub">처리 전 3</span></div>';
+const screen=(th,kind)=>kind==='phone'?`<div class="scr phone ${th}"><div class="main">${head}${body}</div></div>`
+  :`<div class="scr pc ${th}"><nav class="menu"><b>홈</b><br>업무일지<br>일정<br>할 일<br>노트<br>자료실</nav><div class="main">${head}${body}</div></div>`;
+document.getElementById('out').innerHTML=`<div class="wrap"><div><p class="cap">폰 412 · 밝게</p>${screen('t-l','phone')}</div><div><p class="cap">폰 412 · 어둡게</p>${screen('t-d','phone')}</div></div>
+<div class="pcrow"><div><p class="cap">PC 1280 · 밝게</p>${screen('t-l','pc')}</div><div><p class="cap">PC 1280 · 어둡게</p>${screen('t-d','pc')}</div></div>`;
+document.getElementById('gray').addEventListener('change',e=>document.body.classList.toggle('gray',e.target.checked));
+</script>
+</body>
+</html>

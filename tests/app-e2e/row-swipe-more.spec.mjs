@@ -56,7 +56,8 @@ async function swipePick(page, locator, how = swipe) {
     const cell = page.locator('[data-row-swipe-key="select"]').first();
     await expect(cell).toBeVisible({ timeout: 1000 });
     await expect(page.locator('.row-swipe-pickbar:visible, .kptu-selbar:visible')).toHaveCount(0);
-    await cell.click();
+    // 칸 누르기에 시간 상한을 둔다: 상한이 없으면 칸이 빠졌을 때 click이 끝없이 기다려 바깥 toPass가 다시 해 보지 못한다(V91-ST1).
+    await cell.click({ timeout: 2000 });
     await expect(page.locator('.row-swipe-pickbar:visible, .kptu-selbar:visible').first()).toBeVisible({ timeout: 1000 });
   }).toPass({ timeout: 15000 });
   await expect(page.locator('[data-row-swipe-key="select"]')).toHaveCount(0);
@@ -363,6 +364,63 @@ test.describe('일정 목록', () => {
     await expect.poll(() => state.planWrites.length).toBe(4);
     await expect(bar).toBeHidden();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    expect(errors).toEqual([]);
+  });
+
+  // V91-ST1(main 시험 간헐 실패 원인): 일정 목록은 늦게 온 자료(할 일 목록 등)마다 통째로 다시 그린다. 그때 사용자가 밀어 연 칸·밀던 줄이
+  // 옛 줄과 함께 빠져 칸이 말없이 사라지고 칸 누르기가 허공에 떨어졌다. 다시 그려도 같은 줄에 같은 칸이 그대로 열려 있어야 한다.
+  const repaint = page => page.evaluate(() => new Promise(done => {
+    const old = document.querySelector('#calendarList .clv-event[data-google-event]');
+    window.__KPTU_RENDER_CALENDAR__();
+    requestAnimationFrame(() => requestAnimationFrame(() => done(!old.isConnected)));
+  }));
+  test('412: 칸을 연 뒤 목록이 다시 그려져도 연 칸([표시 끄기][수정][삭제]·[선택])은 같은 줄에 그대로, 밀던 줄도 이어 밀린다', async ({ page }) => {
+    test.setTimeout(90000);
+    const { errors, list } = await openList(page, 412);
+    await expect(async () => { await swipe(ev(list, 'todo2'), -60); await expect(ends(list)).toHaveCount(3, { timeout: 1000 }); }).toPass({ timeout: 15000 });
+    expect(await repaint(page)).toBe(true); // 정말 줄을 모두 새로 그렸다
+    await expect(ends(list)).toHaveCount(3);
+    await expect(ev(list, 'todo2')).toHaveClass(/is-squeezed/);
+    await expect(ev(list, 'todo2')).not.toHaveClass(/is-drag/);
+    await expect(list.locator('.row-swipe-acts')).toHaveCount(1);
+    // 다시 단 칸을 누르면 그 줄의 일: [삭제] = 일정 창 + 한 번 묻기.
+    await touchTap(cell(list, 'delete'));
+    const ask = page.locator('.kptu-ask');
+    await expect(ask).toContainText('이 Google 일정을 삭제할까요?');
+    await ask.locator('.kptu-ask-actions .secondary').click();
+    await expect(ask).toHaveCount(0);
+    await expect(page.locator('#ciGoogleModal')).toBeHidden();
+    // 오른쪽 밀기 [선택] 칸도 다시 그려진 뒤 그대로 — 누르면 선택이 시작된다.
+    await tick(page);
+    await swipe(ev(list, 'todo2'), 320);
+    await expect(cell(list, 'select')).toBeVisible();
+    expect(await repaint(page)).toBe(true);
+    await expect(cell(list, 'select')).toBeVisible();
+    await expect(list.locator('.row-swipe-acts')).toHaveCount(1);
+    await touchTap(cell(list, 'select'));
+    const bar = page.locator('.row-swipe-pickbar:visible').first();
+    await expect(bar).toBeVisible();
+    await expect(bar.locator('.row-swipe-pick-count')).toHaveText('1개 선택됨');
+    await page.keyboard.press('Escape');
+    await expect(bar).toBeHidden();
+    // 밀던 도중 다시 그려져도 손가락은 새 줄을 이어 밀고, 떼면 칸이 열린다.
+    await tick(page);
+    const opened = await page.evaluate(() => new Promise(done => {
+      const q = () => document.querySelector('#calendarList .clv-event[data-google-event="none1"]');
+      const at = el => { const r = el.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; };
+      const [x, y] = at(q());
+      const fire = (el, type, cx) => el.dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, pointerId: 11, pointerType: 'touch', isPrimary: true, clientX: cx, clientY: y }));
+      const first = q(); fire(first, 'pointerdown', x); for (let i = 1; i <= 4; i++) fire(first, 'pointermove', x - 6 * i);
+      window.__KPTU_RENDER_CALENDAR__();
+      requestAnimationFrame(() => requestAnimationFrame(() => {
+        const next = q(); if (next === first) return done('not repainted');
+        for (let i = 5; i <= 10; i++) fire(next, 'pointermove', x - 6 * i); fire(next, 'pointerup', x - 60);
+        done(next.classList.contains('is-squeezed') && !next.classList.contains('is-drag') ? 'open' : next.className);
+      }));
+    }));
+    expect(opened).toBe('open');
+    await expect(ends(list)).toHaveCount(3);
+    await expect(list.locator('.row-swipe-acts')).toHaveCount(1);
     expect(errors).toEqual([]);
   });
 
