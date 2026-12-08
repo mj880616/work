@@ -758,10 +758,35 @@ html.nb-drag-on, html.nb-drag-on body { overscroll-behavior:none; }
 @media (min-width:600px){ #appView #basketView [data-note-read] [data-basket-read-text]:not(.md-body):not(:has(>.ed-doc)) { padding-right:max(12px, calc(100% - var(--line-w) - 12px)); } }
 /* S67-25: 잊지 말기 맨 아래 '잠김' 줄은 위 줄들과 같은 안쪽 여백(전에는 카드 가장자리에 붙었다). 끝 [풀기]는 ③ 줄 버튼. */
 
-/* NOTE-게시 ②: 게시 중인 노트 읽기 맨 위 한 줄 '게시 중 · 링크 복사 · 게시 멈춤'(콤팩트 글자 단추, 게시 중일 때만). */
+/* V91-NM1 ② (옛 NOTE-게시 ② '게시 중 · 링크 복사 · 게시 멈춤'): 링크나 블로그가 켜진 노트 읽기 맨 위 칩 하나 '공유 중 · 링크 · 블로그'(누르면 [공유…] 창). */
 #appView #basketView .note-pub-line { display:flex; flex-wrap:wrap; align-items:center; gap:2px 6px; margin:0 0 8px; font-size:var(--ds-text-meta); color:var(--kptu-muted); }
 #appView #basketView .note-pub-line[hidden] { display:none; }
-#appView #basketView .note-pub-on { color:var(--kptu-ink); font-weight:600; }
+/* V91-NM1 ②: 노트 메뉴 [공유…] 한 줄 — 오른쪽 작은 글자 = 지금 켜진 것(링크·블로그). */
+#noteDocMenu button.note-share-item { display:flex; align-items:center; justify-content:space-between; gap:var(--kptu-space-2,8px); }
+#noteDocMenu .note-share-on { font-size:var(--ds-text-meta); color:var(--kptu-primary-text); }
+/* V91-NM1 ② [공유…] 창(note-share.js, 공용 고르기 창 안): 보내기 · 링크 · 블로그 세 칸. 시안 docs/design/approved/note-share-one.html. */
+#noteShareSheet .ns-panel { display:flex; flex-direction:column; gap:var(--kptu-space-3,12px); padding:var(--kptu-space-1,4px) var(--kptu-space-3,12px) var(--kptu-space-3,12px); }
+#noteShareSheet .ns-sec { display:flex; flex-direction:column; gap:var(--kptu-space-1,4px); }
+#noteShareSheet .ns-sec + .ns-sec { border-top:var(--ds-line-width,1px) solid var(--ds-line); padding-top:var(--kptu-space-3,12px); }
+#noteShareSheet .ns-head { display:flex; align-items:center; gap:var(--kptu-space-2,8px); }
+#noteShareSheet .ns-name { margin:0; font-size:var(--ds-text-row); font-weight:var(--ds-weight-bold,700); }
+#noteShareSheet .ns-state { margin-left:auto; font-size:var(--ds-text-meta); color:var(--kptu-muted); }
+#noteShareSheet .ns-note { margin:0; font-size:var(--ds-text-meta); color:var(--kptu-muted); line-height:1.45; }
+#noteShareSheet .ns-row { display:flex; flex-wrap:wrap; align-items:center; gap:var(--ds-button-gap,6px); }
+#noteShareSheet .ns-btn { flex:1 1 auto; margin:0; white-space:nowrap; height:var(--ds-compact-height); min-height:var(--ds-compact-height); } /* 한 줄의 주 단추도 옆 단추와 같은 높이 */
+#noteShareSheet .ns-btn[aria-disabled="true"], #noteShareSheet .ns-switch[aria-disabled="true"] { opacity:.6; pointer-events:none; }
+#noteShareSheet .ns-board { flex:1 1 10em; min-width:0; }
+#noteShareSheet .ns-board select { width:100%; height:var(--ds-compact-height); font-size:var(--ds-text-button); }
+/* 스위치(V91-NM3): 단추 상자 자체가 알약 바탕(크기는 --ds-switch-*), 동그란 손잡이는 안쪽 칸(.ns-knob). 공용 단추 규칙(base-ui.css)이 ::after를 '누르는 면 44px'로 쓰므로
+   ::before·::after를 손잡이로 쓰지 않는다 — 누르는 면은 공용 규칙 그대로 두고, 그림은 ::before(바탕)와 칸(손잡이)만. 단추 종류는 icon-btn(⑥) 그대로. */
+#noteShareSheet .ns-switch { flex:none; box-sizing:border-box; width:var(--ds-switch-width); min-width:var(--ds-switch-width); height:var(--ds-switch-height); min-height:0; margin:0; padding:0; border:0; background:transparent; box-shadow:none; }
+#noteShareSheet .ns-switch:not(:disabled):hover { background:transparent; }
+#noteShareSheet .ns-switch::before { content:""; position:absolute; inset:0; border-radius:var(--kptu-radius-pill,999px); background:var(--ds-line); transition:background .12s; }
+#noteShareSheet .ns-switch .ns-knob { position:absolute; top:var(--ds-switch-inset); left:var(--ds-switch-inset); width:var(--ds-switch-knob); height:var(--ds-switch-knob); border-radius:var(--kptu-radius-pill,999px); background:var(--kptu-surface); pointer-events:none; transition:transform .12s; }
+#noteShareSheet .ns-switch[aria-checked="true"]::before { background:var(--kptu-primary,var(--ds-kind-other-ink)); }
+#noteShareSheet .ns-switch[aria-checked="true"] .ns-knob { transform:translateX(calc(var(--ds-switch-width) - var(--ds-switch-knob) - 2 * var(--ds-switch-inset))); }
+#noteShareSheet .ns-switch:disabled { opacity:.45; }
+@media (prefers-reduced-motion:reduce) { #noteShareSheet .ns-switch::before, #noteShareSheet .ns-switch .ns-knob { transition:none; } }
 /* NOTE-하위노트: 읽기 맨 위 '상위 노트 › 이 노트' 줄(위로 돌아가기)과 글 아래 '하위 노트' 목록. 글 크기·줄 높이는 공용 기준값만. */
 #basketView .note-crumb { display:flex; flex-wrap:wrap; align-items:center; gap:0 var(--kptu-space-1); margin:0 0 var(--kptu-space-2); font-size:var(--ds-text-meta); color:var(--kptu-muted); }
 #basketView .note-crumb[hidden], #basketView .note-sub-box[hidden] { display:none; }

@@ -11,7 +11,9 @@
 body:has(.home-choice-sheet[open]) { overflow:hidden; }
 .home-choice-sheet header { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:10px; flex-shrink:0; }
 .home-choice-sheet h2 { margin:0; font-size:16px; font-weight:700; }
-.home-choice-sheet button { font-family:inherit; cursor:pointer; color:var(--kptu-ink); }
+.home-choice-sheet button { font-family:inherit; cursor:pointer; }
+/* V91-NM3: 기본 글자색이 주 동작 단추(button.primary, 공용 6가지 ①)의 흰 글자(--kptu-on-primary)를 덮어 진한 바탕에 진한 글자가 되던 것 — 주 동작 단추는 제 색을 쓴다. */
+.home-choice-sheet button:where(:not(.primary)) { color:var(--kptu-ink); }
 .home-choice-sheet [data-sheet-close] { position:relative; box-sizing:border-box; width:32px; height:32px; padding:0; font-size:24px; color:var(--kptu-muted); }
 .home-choice-sheet [data-sheet-close]::after { content:""; position:absolute; inset:-6px; }
 .home-choice-sheet [data-sheet-content] { overflow:auto; overscroll-behavior:contain; min-height:0; padding:6px; margin:-6px; }

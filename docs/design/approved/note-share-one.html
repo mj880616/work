@@ -1,0 +1,179 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>노트 공유 하나로 합치기 — 확정 시안</title>
+<!-- V91-NM1 ② (이슈 #3790): 사용자 2026-12-08 14:32 "좋아"로 확정한 시안 원본(디자인 캔버스 Main 판)을 그대로 옮김. 글·사진 예시는 가짜. -->
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700&display=swap">
+<style>
+body{margin:0;font-family:'Noto Sans KR',system-ui,sans-serif;color:#1f2328}
+a{color:#3b5b8a}a:hover{color:#2a4266}
+button{font-family:inherit}
+</style>
+</head>
+<body>
+<div style="width:1680px;min-height:960px;box-sizing:border-box;padding:36px 44px;background:#eef0f2;display:flex;flex-direction:column;gap:20px">
+<div style="display:flex;flex-direction:column;gap:4px">
+<h1 style="margin:0;font-size:22px;font-weight:700">노트 공유 메뉴 하나로 — 보내기 · 링크 · 블로그</h1>
+<p style="margin:0;font-size:13px;color:#57606a">지금 노트 ⋯에 따로 있는 [공유] [공유 링크 만들기·링크 복사·게시 멈춤] [블로그에 게시·다시 게시·공개 끄기]를 [공유…] 한 줄로 합치고, 누르면 세 칸짜리 창 하나에서 다 함. 켜고 끄는 것은 스위치 하나로.</p>
+</div>
+
+<div style="display:flex;gap:36px;align-items:flex-start">
+
+<!-- ① ⋯ 메뉴 전·후 -->
+<div style="display:flex;flex-direction:column;gap:8px;width:360px">
+<div style="font-size:13px;font-weight:700;color:#3b4652">① 노트 ⋯ 메뉴 — 전 / 후</div>
+<div style="display:flex;gap:10px">
+<div style="flex:1;background:#fff;border-radius:10px;box-shadow:0 2px 10px rgba(0,0,0,.08);padding:6px 0;font-size:13px">
+<div style="padding:3px 12px;font-size:11px;color:#8a949e">지금</div>
+<div style="padding:7px 12px">연결하기</div>
+<div style="padding:7px 12px;background:#fbeee6">공유</div>
+<div style="padding:7px 12px;background:#fbeee6">링크 복사</div>
+<div style="padding:7px 12px;background:#fbeee6">게시 멈춤</div>
+<div style="padding:7px 12px;background:#fbeee6">다시 게시</div>
+<div style="padding:7px 12px;background:#fbeee6">공개 끄기</div>
+<div style="padding:7px 12px">알림 걸기…</div>
+<div style="padding:7px 12px">서식으로 저장</div>
+<div style="padding:7px 12px">이 노트를 HWP로</div>
+<div style="padding:7px 12px">하루 기록으로 보내기</div>
+<div style="padding:7px 12px;color:#b42318">삭제</div>
+</div>
+<div style="flex:1;background:#fff;border-radius:10px;box-shadow:0 2px 10px rgba(0,0,0,.08);padding:6px 0;font-size:13px">
+<div style="padding:3px 12px;font-size:11px;color:#8a949e">바꾼 뒤</div>
+<div style="padding:7px 12px">연결하기</div>
+<div style="padding:7px 12px;background:#e7eef7;display:flex;justify-content:space-between;align-items:center"><span>공유…</span><span style="font-size:11px;color:#3b5b8a">링크·블로그</span></div>
+<div style="padding:7px 12px">알림 걸기…</div>
+<div style="padding:7px 12px">서식으로 저장</div>
+<div style="padding:7px 12px">이 노트를 HWP로</div>
+<div style="padding:7px 12px">하루 기록으로 보내기</div>
+<div style="padding:7px 12px;color:#b42318">삭제</div>
+</div>
+</div>
+<p style="margin:0;font-size:12px;color:#57606a;line-height:1.5">[공유…] 오른쪽 작은 글자 = 지금 켜져 있는 것(링크·블로그). 아무것도 안 켜졌으면 빈칸. 목록 줄 ⋯·우클릭 메뉴도 같은 한 줄.</p>
+<div style="font-size:13px;font-weight:700;color:#3b4652;margin-top:10px">노트 읽기 머리 한 줄</div>
+<div style="background:#fff;border-radius:8px;padding:10px 12px;font-size:12px;display:flex;flex-direction:column;gap:6px">
+<div style="color:#8a949e">지금: <span style="color:#1f2328">게시 중 · 링크 복사 · 게시 멈춤</span></div>
+<div style="color:#8a949e">바꾼 뒤: <span style="display:inline-block;padding:1px 8px;border-radius:9px;background:#e7eef7;color:#3b5b8a">공유 중 · 링크 · 블로그</span> <span style="color:#57606a">(누르면 ② 창)</span></div>
+</div>
+</div>
+
+<!-- ② 아무것도 안 켜진 공유 창 (폰) -->
+<div style="display:flex;flex-direction:column;gap:8px;width:360px">
+<div style="font-size:13px;font-weight:700;color:#3b4652">② 폰 · [공유…] 눌렀을 때 (아무것도 안 켜짐)</div>
+<div style="width:360px;height:720px;border-radius:22px;background:#9aa1a8;position:relative;overflow:hidden">
+<div style="position:absolute;left:0;right:0;bottom:0;background:#fff;border-radius:16px 16px 0 0;padding:14px 16px 20px;display:flex;flex-direction:column;gap:14px">
+<div style="width:36px;height:4px;border-radius:2px;background:#d0d5da;align-self:center"></div>
+<div style="font-size:15px;font-weight:700">공유</div>
+
+<div style="display:flex;flex-direction:column;gap:6px">
+<div style="font-size:13px;font-weight:700">보내기</div>
+<div style="font-size:11px;color:#57606a">지금 한 번 보내요 · 보낸 뒤 노트를 고쳐도 안 바뀜</div>
+<div style="display:flex;gap:6px">
+<button type="button" style="flex:1;height:36px;border:1px solid #d0d5da;border-radius:8px;background:#fff;font-size:13px">글만</button>
+<button type="button" style="flex:1;height:36px;border:1px solid #d0d5da;border-radius:8px;background:#fff;font-size:13px">PDF</button>
+<button type="button" style="flex:1;height:36px;border:1px solid #d0d5da;border-radius:8px;background:#fff;font-size:13px">HTML</button>
+</div>
+</div>
+<div style="height:1px;background:#eceff1"></div>
+
+<div style="display:flex;flex-direction:column;gap:6px">
+<div style="display:flex;justify-content:space-between;align-items:center">
+<div style="font-size:13px;font-weight:700">링크</div>
+<div style="display:flex;align-items:center;gap:6px;font-size:12px;color:#8a949e">꺼짐<span style="width:36px;height:20px;border-radius:10px;background:#d0d5da;position:relative;display:inline-block"><span style="position:absolute;left:2px;top:2px;width:16px;height:16px;border-radius:8px;background:#fff"></span></span></div>
+</div>
+<div style="font-size:11px;color:#57606a">링크를 아는 사람은 로그인 없이 봐요 · 노트를 고치면 같이 바뀜</div>
+<button type="button" style="height:36px;border:1px solid #d0d5da;border-radius:8px;background:#fff;font-size:13px">링크 열고 복사</button>
+</div>
+<div style="height:1px;background:#eceff1"></div>
+
+<div style="display:flex;flex-direction:column;gap:6px">
+<div style="display:flex;justify-content:space-between;align-items:center">
+<div style="font-size:13px;font-weight:700">블로그</div>
+<div style="display:flex;align-items:center;gap:6px;font-size:12px;color:#8a949e">안 올림<span style="width:36px;height:20px;border-radius:10px;background:#d0d5da;position:relative;display:inline-block"><span style="position:absolute;left:2px;top:2px;width:16px;height:16px;border-radius:8px;background:#fff"></span></span></div>
+</div>
+<div style="font-size:11px;color:#57606a">내 블로그 게시판에 올려요 · 누구나 볼 수 있음</div>
+<div style="display:flex;gap:6px">
+<div style="flex:1;height:36px;border:1px solid #d0d5da;border-radius:8px;display:flex;align-items:center;justify-content:space-between;padding:0 10px;box-sizing:border-box;font-size:13px"><span>게시판: 패션</span><span style="color:#8a949e">▾</span></div>
+<button type="button" style="height:36px;padding:0 14px;border:0;border-radius:8px;background:#2f4a6d;color:#fff;font-size:13px">올리기</button>
+</div>
+</div>
+</div>
+</div>
+</div>
+
+<!-- ③ 링크·블로그 켜진 공유 창 (폰) -->
+<div style="display:flex;flex-direction:column;gap:8px;width:360px">
+<div style="font-size:13px;font-weight:700;color:#3b4652">③ 폰 · 링크·블로그가 켜져 있을 때</div>
+<div style="width:360px;height:720px;border-radius:22px;background:#9aa1a8;position:relative;overflow:hidden">
+<div style="position:absolute;left:0;right:0;bottom:0;background:#fff;border-radius:16px 16px 0 0;padding:14px 16px 20px;display:flex;flex-direction:column;gap:14px">
+<div style="width:36px;height:4px;border-radius:2px;background:#d0d5da;align-self:center"></div>
+<div style="font-size:15px;font-weight:700">공유</div>
+
+<div style="display:flex;flex-direction:column;gap:6px">
+<div style="font-size:13px;font-weight:700">보내기</div>
+<div style="display:flex;gap:6px">
+<button type="button" style="flex:1;height:36px;border:1px solid #d0d5da;border-radius:8px;background:#fff;font-size:13px">글만</button>
+<button type="button" style="flex:1;height:36px;border:1px solid #d0d5da;border-radius:8px;background:#fff;font-size:13px">PDF</button>
+<button type="button" style="flex:1;height:36px;border:1px solid #d0d5da;border-radius:8px;background:#fff;font-size:13px">HTML</button>
+</div>
+</div>
+<div style="height:1px;background:#eceff1"></div>
+
+<div style="display:flex;flex-direction:column;gap:6px">
+<div style="display:flex;justify-content:space-between;align-items:center">
+<div style="font-size:13px;font-weight:700">링크</div>
+<div style="display:flex;align-items:center;gap:6px;font-size:12px;color:#2f4a6d">열림<span style="width:36px;height:20px;border-radius:10px;background:#2f4a6d;position:relative;display:inline-block"><span style="position:absolute;right:2px;top:2px;width:16px;height:16px;border-radius:8px;background:#fff"></span></span></div>
+</div>
+<div style="font-size:11px;color:#57606a">스위치를 끄면 링크가 닫혀요(받은 사람도 못 봄) · 다시 켜면 같은 링크</div>
+<button type="button" style="height:36px;border:1px solid #d0d5da;border-radius:8px;background:#fff;font-size:13px">링크 복사</button>
+</div>
+<div style="height:1px;background:#eceff1"></div>
+
+<div style="display:flex;flex-direction:column;gap:6px">
+<div style="display:flex;justify-content:space-between;align-items:center">
+<div style="font-size:13px;font-weight:700">블로그</div>
+<div style="display:flex;align-items:center;gap:6px;font-size:12px;color:#2f4a6d">올라감<span style="width:36px;height:20px;border-radius:10px;background:#2f4a6d;position:relative;display:inline-block"><span style="position:absolute;right:2px;top:2px;width:16px;height:16px;border-radius:8px;background:#fff"></span></span></div>
+</div>
+<div style="font-size:11px;color:#57606a">패션 게시판 · 12.08 올림 · 노트를 고친 뒤 아직 안 바꿈</div>
+<div style="display:flex;gap:6px">
+<button type="button" style="flex:1;height:36px;border:0;border-radius:8px;background:#2f4a6d;color:#fff;font-size:13px">지금 노트로 바꾸기</button>
+<button type="button" style="height:36px;padding:0 12px;border:1px solid #d0d5da;border-radius:8px;background:#fff;font-size:13px">글 보기</button>
+<button type="button" style="height:36px;padding:0 12px;border:1px solid #d0d5da;border-radius:8px;background:#fff;font-size:13px">링크 복사</button>
+</div>
+<div style="font-size:11px;color:#8a949e">스위치를 끄면 블로그에서 내려요(글은 노트에 그대로)</div>
+</div>
+</div>
+</div>
+</div>
+
+<!-- ④ PC -->
+<div style="display:flex;flex-direction:column;gap:8px;width:360px">
+<div style="font-size:13px;font-weight:700;color:#3b4652">④ PC · ⋯ 옆에 같은 창(작은 팝업)</div>
+<div style="width:360px;height:420px;border-radius:10px;background:#f6f7f8;border:1px solid #dfe3e7;position:relative;overflow:hidden">
+<div style="height:34px;border-bottom:1px solid #e4e7ea;display:flex;align-items:center;justify-content:space-between;padding:0 12px;font-size:12px;color:#57606a;background:#fff"><span>노트 › 치노팬츠에 대하여</span><span style="font-size:15px;color:#1f2328">⋯</span></div>
+<div style="position:absolute;right:10px;top:40px;width:300px;background:#fff;border-radius:10px;box-shadow:0 4px 18px rgba(0,0,0,.14);padding:12px 14px;display:flex;flex-direction:column;gap:10px;font-size:12px">
+<div style="font-size:13px;font-weight:700">공유</div>
+<div style="display:flex;align-items:center;gap:6px"><span style="width:48px;font-weight:700">보내기</span><button type="button" style="height:28px;padding:0 10px;border:1px solid #d0d5da;border-radius:6px;background:#fff;font-size:12px">글만</button><button type="button" style="height:28px;padding:0 10px;border:1px solid #d0d5da;border-radius:6px;background:#fff;font-size:12px">PDF</button><button type="button" style="height:28px;padding:0 10px;border:1px solid #d0d5da;border-radius:6px;background:#fff;font-size:12px">HTML</button></div>
+<div style="height:1px;background:#eceff1"></div>
+<div style="display:flex;align-items:center;gap:6px"><span style="width:48px;font-weight:700">링크</span><span style="color:#2f4a6d">열림</span><button type="button" style="margin-left:auto;height:28px;padding:0 10px;border:1px solid #d0d5da;border-radius:6px;background:#fff;font-size:12px">링크 복사</button><span style="width:32px;height:18px;border-radius:9px;background:#2f4a6d;position:relative;display:inline-block"><span style="position:absolute;right:2px;top:2px;width:14px;height:14px;border-radius:7px;background:#fff"></span></span></div>
+<div style="height:1px;background:#eceff1"></div>
+<div style="display:flex;align-items:center;gap:6px"><span style="width:48px;font-weight:700">블로그</span><span style="color:#2f4a6d">패션 · 12.08</span><span style="margin-left:auto;width:32px;height:18px;border-radius:9px;background:#2f4a6d;position:relative;display:inline-block"><span style="position:absolute;right:2px;top:2px;width:14px;height:14px;border-radius:7px;background:#fff"></span></span></div>
+<div style="display:flex;gap:6px;padding-left:54px"><button type="button" style="height:28px;padding:0 10px;border:0;border-radius:6px;background:#2f4a6d;color:#fff;font-size:12px">지금 노트로 바꾸기</button><button type="button" style="height:28px;padding:0 10px;border:1px solid #d0d5da;border-radius:6px;background:#fff;font-size:12px">글 보기</button></div>
+</div>
+</div>
+<div style="background:#fff;border-radius:8px;padding:10px 12px;font-size:12px;line-height:1.6;color:#3b4652">
+<div style="font-weight:700;margin-bottom:2px">말 바꿈</div>
+<div>공유 링크 만들기 → <b>링크 열고 복사</b></div>
+<div>게시 멈춤 → <b>링크 스위치 끄기</b></div>
+<div>블로그에 게시 → <b>블로그 올리기</b></div>
+<div>다시 게시 → <b>지금 노트로 바꾸기</b></div>
+<div>공개 끄기 → <b>블로그 스위치 끄기</b></div>
+<div style="color:#8a949e">블로그 칸은 블로그를 켠 계정에만 보임(지금과 같음)</div>
+</div>
+</div>
+
+</div>
+</div>
+</body>
+</html>
