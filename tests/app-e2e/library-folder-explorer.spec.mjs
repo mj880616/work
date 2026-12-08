@@ -121,7 +121,7 @@ for(const width of [390,1280])test.describe(`폴더 보기 ${width}`,()=>{
     // S69-28: 탐색기(넓은 화면 한 칸)의 폴더 줄은 펼치지 않고 들어가므로 [펼치기·접기] 줄이 없다.
     // UI-폴더이름펼치기(명진 11/24 18:09): 폴더 이름 누르기는 펼치기·접기만이라 [이 폴더로 들어가기]가 첫 줄.
     await expect(page.locator('#luFolderMenu button')).toHaveText(['이 폴더로 들어가기','새 폴더','이름 바꾸기F2','폴더로 옮기기…','색 선택…',...(wideOf(width)?[]:['펼치기']),'정돈 제안','삭제']);
-    await expect(page.locator('#luFolderMenu hr[role="separator"]')).toHaveCount(1);
+    await expect(page.locator('#luFolderMenu hr[role="separator"]')).toHaveCount(2); // V91-MU1 ③ 폴더 줄 ⋯ 한 표: 곁 항목 묶음 앞 + [삭제] 앞
     // 구분선은 [폴더 지우기] 바로 앞.
     await expect(page.locator('#luFolderMenu > :nth-last-child(2)')).toHaveAttribute('role','separator');
     if(wideOf(width)){await page.keyboard.press('Escape');expect(s.writes).toEqual([]);expect(await noScroll(page)).toBe(true);expect(errors).toEqual([]);return}
