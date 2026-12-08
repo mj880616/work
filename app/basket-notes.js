@@ -109,7 +109,7 @@ import { noteAlarmAt, alarmLabel } from './note-alarm-model.mjs'; // S69-97 노�
 import { requestHwpConvert } from './hwp-drive.js'; // S71-61 HWP-노트안으로: 노트 ⋯ [이 노트를 HWP로] 한 번짜리 넘김
 import { noteConvertText } from './hwp-convert-model.mjs';
 import { alarmLine } from './note-alarm.js';
-// NOTE-읽생기아이디어 1단계 해시태그 → V90-TG1(#3777): 태그 원본은 노트 표 태그 칸(app_notes.tags) 하나. 본문 #글자는 태그가 아니다.
+// NOTE-읽생기아이디어 1단계 해시태그 → V90-TG1(이슈 3777): 태그 원본은 노트 표 태그 칸(app_notes.tags) 하나. 본문 #글자는 태그가 아니다.
 // S69-94 NOTE-메모통일: 노트 아래 '메모'(옛 댓글 — 생각·질문·인용 구분 없앰)와 [메모] 모아 보기(노트·읽을 거리·저장한 글 모든 메모, 줄을 누르면 그 원문 그 메모로).
 //   목록은 memo-store.js 하나(서버 표 app_memos), 칸은 memo-thread.js, 원문 열기는 memo-open.js(memo-model.mjs MEMO_OPEN 표).
 import { tagGroups, tagsOfNote, tagKey, noteHasTag, addTag, removeTag, renameTag, sameTags, cleanTagInput } from './note-tags.mjs';
@@ -1424,7 +1424,7 @@ export function mountNotes(host, {esc, rt = window.KPTURuntime, onOpenChange = (
       if (file) markRenameHost(line.querySelector('.file-line-main b'), {target:'note', id:selected.id, driveId:file.drive_file_id, name:String(file.file_name || '')});
     });
   }
-  // S67-48 태그 칸 → V90-TG1(#3777): 원본은 노트 표의 태그 칸(app_notes.tags) 하나. 본문·제목의 #글자는 태그가 아니다(더하기·빼기·이름 바꾸기가 본문을 건드리지 않음).
+  // S67-48 태그 칸 → V90-TG1(이슈 3777): 원본은 노트 표의 태그 칸(app_notes.tags) 하나. 본문·제목의 #글자는 태그가 아니다(더하기·빼기·이름 바꾸기가 본문을 건드리지 않음).
   // 읽기 화면: 더하기·빼기가 곧 태그 저장(saveNoteTags, 읽은 판 updated_at이 그대로일 때만 — 다른 곳에서 바뀌었으면 거절하고 다시 읽음).
   // 고치기 화면: 이 화면의 태그 목록(editTagList)만 바꾼다(저장은 [저장] 그대로, [취소]하면 버림). 칩 이름 = 이름 바꾸기.
   // 고르기 칸의 태그 목록은 잠긴 폴더 노트의 태그를 빼고 모은다(잠금 전 태그 이름도 가림).
