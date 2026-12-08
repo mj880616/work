@@ -198,7 +198,7 @@ export function paintFlowCells(slot, ctx) {
       box.dataset.reorderId = c.key;
       const grip = btn('⠿', {reorderHandle:''}, 'mini journal-hwpx-grip'); grip.setAttribute('aria-label', `${c.key} 순서 옮기기(위·아래 화살표)`); grip.disabled = busy;
       head.prepend(grip);
-      head.append(rowMore(doc, {label:word`${c.key} 사업장 칸 메뉴`, data:{flowSiteMore:c.key}, items:[{text:hideText, data:{flowSiteHide:c.key}, disabled:busy, aria:`${hideText}: ${c.key}`}]}));
+      head.append(rowMore(doc, {label:word`${c.key} 사업장 칸 메뉴`, data:{flowSiteMore:c.key}, items:[{text:'빼기', data:{flowSiteHide:c.key}, disabled:busy, aria:`${hideText}: ${c.key}`}]}));
     }
     box.append(head);
     if (win) { box.append(win); return box; }

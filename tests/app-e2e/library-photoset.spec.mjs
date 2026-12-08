@@ -208,7 +208,7 @@ test('photo set row menu moves the whole set into a folder', async ({page}) => {
   await expandLibraryTree(page);
   await openPhotoFolds(page);
   await page.locator(`[data-lu-photoset="${M1}"] [data-lu-menu]`).click();
-  await expect(page.locator('#luMorePanel button')).toHaveText(['폴더로 옮기기›']);
+  await expect(page.locator('#luMorePanel button')).toHaveText(['폴더로 옮기기…']);
   await page.locator(`#luMorePanel [data-lu-move-open="photoset:${M1}"]`).click();
   // S69-62: [파일] '옮길 곳' 창과 같은 창 — 고르고 [여기에 옮기기].
   await expect(folderSheet(page).locator('#fdSheetTitle')).toHaveText('5개 옮길 곳');

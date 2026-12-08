@@ -6,12 +6,12 @@ import { basketKindButton, openKindMenu } from './helpers/basket-kind.mjs';
 // 합성 데이터, 390·1280.
 test.use({hasTouch:true});
 const SB='https://xmlkxfjeagycwttklxjw.supabase.co';
-const note=(id,title,raw,at)=>({id,workspace_id:'w',kind:'note',title,raw_text:raw,occurred_at:at,created_at:at,updated_at:at,archived_at:null,ai_export_allowed:true,attachments:[],metadata:{},doc:null});
+const note=(id,title,raw,at,tags=[])=>({id,workspace_id:'w',kind:'note',title,raw_text:raw,occurred_at:at,created_at:at,updated_at:at,archived_at:null,ai_export_allowed:true,attachments:[],metadata:{},doc:null,tags});
 async function fixture(page,width){
  await page.setViewportSize({width,height:900});
  const notes=[
-  note('n-me','교섭 준비 메모','임금 교섭 준비 #교섭\n사측 제안 검토','2026-11-20T01:00:00Z'),
-  note('n-tag','지난 회의','이번 결과 #교섭','2026-11-19T01:00:00Z'),
+  note('n-me','교섭 준비 메모','임금 교섭 준비\n사측 제안 검토','2026-11-20T01:00:00Z',['교섭']),
+  note('n-tag','지난 회의','이번 결과','2026-11-19T01:00:00Z',['교섭']),
   note('n-word','임금 교섭 일정','교섭 날짜 정리','2026-11-18T01:00:00Z'),
   note('n-other','여행 계획','바다 산','2026-11-17T01:00:00Z'),
  ];

@@ -162,7 +162,7 @@ function paint() {
     const f = s.files.find(x => x.drive_file_id === li.dataset.gtFileRow); if (!f) return;
     const fa = {faName: f.file_name, faId: f.drive_file_id};
     li.append(rowMore(document, {label: `${f.file_name} 메뉴`, data: {gtFileMore: f.drive_file_id}, items: [
-      {text: '이름 수정', data: {gtFileRename: f.drive_file_id}, disabled: lock},
+      {text: '이름 바꾸기', data: {gtFileRename: f.drive_file_id}, disabled: lock},
       {text: 'Drive에서 열기', data: {faMenu: 'open', ...fa}},
       {text: '내려받기', data: {faMenu: 'download', ...fa}},
       {text: '빼기', data: {gtFileDetach: f.drive_file_id}, disabled: lock},

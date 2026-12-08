@@ -66,7 +66,7 @@ test('the strip offers rename on files (✎) and pictures (⋯ [이름 수정]) 
   assert.match(html, /class="record-file" data-fr-row><button[^>]*data-record-file="d2"[^>]*data-fr-host data-fr-target="note" data-fr-id="n1" data-fr-drive="d2" data-fr-name="b\.pdf"/);
   assert.match(html, /class="fr-edit" data-fr-edit[^>]*data-fr-drive="d2"/);
   assert.match(html, /data-photo-tile="d1" data-fr-row>.*<span class="record-photo-name" data-fr-host[^>]*data-fr-drive="d1"/);
-  assert.match(html, /data-fr-menu-edit[^>]*data-fr-drive="d1"[^>]*>이름 수정<\/button>/);
+  assert.match(html, /data-fr-menu-edit[^>]*data-fr-drive="d1"[^>]*>이름 바꾸기<\/button>/);
   // UI-기록카드하나로(S70-42): 접는 [사진 n] 없이 작은 그림 줄. 3장 넘으면 [+n], open이면 모두 편 채로.
   assert.doesNotMatch(html, /<details class="record-photos"|photo-fold-toggle/);
   const many = {...row, attachments: ['p1', 'p2', 'p3', 'p4', 'p5', 'p6'].map(id => pic(id, id + '.jpg'))};

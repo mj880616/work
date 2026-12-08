@@ -11,7 +11,7 @@ const read = p => readFileSync(new URL('../' + p, import.meta.url), 'utf8');
 test('이름은 하나: 일기에 넣기, 좁은 칸 앞부분은 같은 이름의 앞 — SHARE-노트로: 업데이트로 보내기는 없음', () => {
   assert.equal(PHOTO_ACT_TEXT.basket, undefined);
   assert.equal(Object.values(PHOTO_ACT_TEXT).includes('업데이트로 보내기'), false);
-  assert.equal(PHOTO_ACT_TEXT.diary, '하루 기록에 넣기');
+  assert.equal(PHOTO_ACT_TEXT.diary, '하루 기록으로');
   for (const id of Object.keys(PHOTO_ACT_SHORT)) assert.ok(PHOTO_ACT_TEXT[id].startsWith(PHOTO_ACT_SHORT[id]), id);
   assert.deepEqual(SEND_ROWS, ['diary']);
   for (const k of ['basketBusy', 'basketDone', 'basketFail', 'basketOpen']) assert.equal(SEND_NOTE[k], undefined, k);

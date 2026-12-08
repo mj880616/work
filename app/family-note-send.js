@@ -218,7 +218,7 @@ export async function openFamilyNoteWindow({rt = window.KPTURuntime, line, body,
       return sendLine(rt, {doc: value, title: heading, body, where: pick.kind === 'list' ? 'list' : 'new', folder: s.folder, create: s.create, lists: s.lists, folders: s.folders});
     }});
   folder.watch(() => target.paint());
-  const args = {rt, text: line, title: '노트로 보내기', noteFolder: folder, target,
+  const args = {rt, text: line, title: '노트로 보내기', noteFolder: folder, target, // ui-words-ok 보낼 노트를 고르는 창 제목(메뉴 항목 아님)
     onClose: ({saved}) => { if (saved) onSent?.({noteId: saved.id, folderName: saved.folderName}); }};
   // FORGET-노트작은창: 누른 줄 아래 작은 창이 먼저(note-quick.js), [크게 수정 ↗]로 큰 창. 누른 버튼이 없으면 큰 창.
   if (!anchor?.isConnected) return openNoteWindow(args);

@@ -79,7 +79,7 @@ function paintBoards(s) {
     const open = el('button', 'bg-row'); open.type = 'button'; open.dataset.bgBoard = b.id;
     open.append(el('span', 'bg-name', b.name), el('span', 'bg-m', String(b.count)));
     const acts = el('span', 'bg-acts');
-    const ren = button('이름', 'bgRename'), del = button('삭제', 'bgDelete', 'row-act row-act-danger');
+    const ren = button('이름 바꾸기', 'bgRename'), del = button('삭제', 'bgDelete', 'row-act row-act-danger');
     ren.dataset.id = b.id; del.dataset.id = b.id;
     acts.append(ren, del);
     li.append(grip, open, acts);
@@ -204,7 +204,7 @@ async function movePost(post, anchor) {
 async function settings(anchor) {
   const {openFormModal} = await import('./small-form-modal.js');
   const s = store(), cur = s.get().blog;
-  const modal = openFormModal({id: 'blogSettingsModal', title: '블로그 설정', okLabel: '이름 수정', trigger: anchor,
+  const modal = openFormModal({id: 'blogSettingsModal', title: '블로그 설정', okLabel: '이름 바꾸기', trigger: anchor,
     foot: '블로그를 끄면 bokdoong.com 주소가 모두 열리지 않아요. 글과 게시판은 남고, 다시 켜면 그대로 보여요.',
     fill(body) {
       body.innerHTML = '<label class="bg-pick-field">블로그 이름<input data-bg-newtitle maxlength="60" autocomplete="off"></label><div class="bg-set-off"><button type="button" class="secondary row-act-danger" data-bg-disable>블로그 끄기</button></div>';

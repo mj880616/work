@@ -241,7 +241,7 @@ test('PC 1280: 자료실 결과 우클릭 메뉴 [선택]·[열기], [선택]은
   await panel(page).locator('[data-gs-group="document"] .gs-row').first().click({button:'right'});
   const menu=page.locator('#gsRowMenu');
   await expect(menu).toBeVisible();await expect(panel(page)).toBeVisible();
-  await expect(menu.getByRole('button')).toHaveText(['선택','폴더로 옮기기 ›','열기']);
+  await expect(menu.getByRole('button')).toHaveText(['선택','폴더로 옮기기…','열기']);
   await menu.getByRole('button',{name:'선택',exact:true}).click();
   await expect(page.locator('#libraryView')).toBeVisible();
   await expect(panel(page)).toBeHidden();
@@ -276,7 +276,7 @@ test('PC 1280: 자료실 결과 줄에 지금 폴더 표시, 옮기면 바뀜',a
 
 // 빠짐11(SEARCH-선택옮기기 남은 일): 자료실 결과도 검색 결과 안에서 바로 폴더로 — 자료실 화면으로 넘어가지 않고, 자료실과 같은 고르기 창·같은 쓰기 길.
 // 옮긴 뒤 결과 줄의 '📁 이름'이 바로 바뀌고 '되돌리기'는 원래 폴더로.
-test('PC 1280: 자료실 결과 우클릭 [폴더로 옮기기 ›] → 그 자리에서 옮기기·되돌리기',async({page})=>{
+test('PC 1280: 자료실 결과 우클릭 [폴더로 옮기기…] → 그 자리에서 옮기기·되돌리기',async({page})=>{
   await page.setViewportSize({width:1280,height:860});
   const errors=[];page.on('pageerror',e=>errors.push(e.message));
   const calls=[],writes=[];
@@ -298,7 +298,7 @@ test('PC 1280: 자료실 결과 우클릭 [폴더로 옮기기 ›] → 그 자�
   await expect(row.locator('.gs-row-folder')).toHaveText('회의자료');
   await row.click({button:'right'});
   const menu=page.locator('#gsRowMenu');
-  await menu.getByRole('button',{name:'폴더로 옮기기 ›'}).click();
+  await menu.getByRole('button',{name:'폴더로 옮기기…'}).click();
   // S69-62: [파일] '옮길 곳' 창과 같은 창. 지금 든 폴더는 '지금 여기'로 [여기에 옮기기]가 꺼져 있고, 맨 위 줄 '자료실' = 폴더 밖.
   const sheet=folderSheet(page);
   await expect(sheet).toBeVisible();
@@ -323,9 +323,9 @@ test('PC 1280: 자료실 결과 우클릭 [폴더로 옮기기 ›] → 그 자�
   expect(errors).toEqual([]);
 });
 
-// NOTE-탐색기 후속 ⑥(2026-10-28 10:44 ②): 노트 결과 줄 우클릭 = [폴더로 옮기기 ›]·[자료실 결과 n개 모두 선택]·[열기]. 노트는 노트 폴더(노트 화면과 같은
+// NOTE-탐색기 후속 ⑥(2026-10-28 10:44 ②): 노트 결과 줄 우클릭 = [폴더로 옮기기…]·[자료실 결과 n개 모두 선택]·[열기]. 노트는 노트 폴더(노트 화면과 같은
 // 폴더 나무 고르기 창)로 그 자리에서 옮기고, 자료실 자료는 자료실 선택 모드로 넘긴다(종류별로 나눠 묻기). 옮긴 뒤 '되돌리기'는 원래 폴더(폴더 밖)로.
-test('PC 1280: 노트 결과 우클릭 [폴더로 옮기기 ›] → 노트 폴더 나무 창 → 옮기기·되돌리기',async({page})=>{
+test('PC 1280: 노트 결과 우클릭 [폴더로 옮기기…] → 노트 폴더 나무 창 → 옮기기·되돌리기',async({page})=>{
   await page.setViewportSize({width:1280,height:860});
   const errors=[];page.on('pageerror',e=>errors.push(e.message));
   const calls=[],patches=[];let meta={},stamp=1;
@@ -344,8 +344,8 @@ test('PC 1280: 노트 결과 우클릭 [폴더로 옮기기 ›] → 노트 폴�
   await panel(page).locator('[data-gs-group="note"] .gs-row').first().click({button:'right'});
   const menu=page.locator('#gsRowMenu');
   await expect(menu).toBeVisible();
-  await expect(menu.getByRole('button')).toHaveText(['폴더로 옮기기 ›','업무 자료 결과 1개 모두 선택','열기']);
-  await menu.getByRole('button',{name:'폴더로 옮기기 ›'}).click();
+  await expect(menu.getByRole('button')).toHaveText(['폴더로 옮기기…','업무 자료 결과 1개 모두 선택','열기']);
+  await menu.getByRole('button',{name:'폴더로 옮기기…'}).click();
   // S69-62: [파일] '옮길 곳' 창과 같은 창 — 맨 위 줄 '노트'(= 폴더 밖), 하위 폴더는 위 폴더를 눌러 펼쳐야 보인다.
   const sheet=folderSheet(page);
   await expect(sheet).toBeVisible();
@@ -361,9 +361,9 @@ test('PC 1280: 노트 결과 우클릭 [폴더로 옮기기 ›] → 노트 폴�
   expect(errors).toEqual([]);
 });
 
-// S61-46 UI-새폴더넣기안됨: 전체 검색 결과의 [폴더로 옮기기 ›] 창에서도 [+ 새 폴더 만들어 넣기]가 동작한다(흐린 채 안 되던 단추) —
+// S61-46 UI-새폴더넣기안됨: 전체 검색 결과의 [폴더로 옮기기…] 창에서도 [+ 새 폴더 만들어 넣기]가 동작한다(흐린 채 안 되던 단추) —
 // 이름을 받아 맨 위에 새 폴더를 만들고(노트 폴더 표·자료실 폴더 표에 POST 한 번, 화면과 같은 쓰기) 곧바로 그 폴더로 옮긴다.
-test('PC 1280: 노트 결과 [폴더로 옮기기 ›] → [+ 새 폴더 만들어 넣기]',async({page})=>{
+test('PC 1280: 노트 결과 [폴더로 옮기기…] → [+ 새 폴더 만들어 넣기]',async({page})=>{
   await page.setViewportSize({width:1280,height:860});
   const errors=[];page.on('pageerror',e=>errors.push(e.message));
   const calls=[],patches=[],made=[];let meta={};
@@ -381,7 +381,7 @@ test('PC 1280: 노트 결과 [폴더로 옮기기 ›] → [+ 새 폴더 만들�
   }});
   await top(page).click();await top(page).fill('교섭');
   await panel(page).locator('[data-gs-group="note"] .gs-row').first().click({button:'right'});
-  await page.locator('#gsRowMenu').getByRole('button',{name:'폴더로 옮기기 ›'}).click();
+  await page.locator('#gsRowMenu').getByRole('button',{name:'폴더로 옮기기…'}).click();
   // S69-62: [새 폴더]는 고른 곳(맨 위 줄 '노트') 안에 만들고 그 폴더를 고른다 — 옮기기는 [여기에 옮기기]로.
   await pickInSheet(page,['노트'],{go:false});
   const make=folderSheet(page).locator('[data-fx-dest-mkdir]');
@@ -400,7 +400,7 @@ test('PC 1280: 노트 결과 [폴더로 옮기기 ›] → [+ 새 폴더 만들�
   expect(errors).toEqual([]);
 });
 
-test('PC 1280: 자료실 결과 [폴더로 옮기기 ›] → [+ 새 폴더 만들어 넣기]',async({page})=>{
+test('PC 1280: 자료실 결과 [폴더로 옮기기…] → [+ 새 폴더 만들어 넣기]',async({page})=>{
   await page.setViewportSize({width:1280,height:860});
   const errors=[];page.on('pageerror',e=>errors.push(e.message));
   const calls=[],writes=[],made=[];
@@ -421,7 +421,7 @@ test('PC 1280: 자료실 결과 [폴더로 옮기기 ›] → [+ 새 폴더 만�
   await top(page).click();await top(page).fill('교섭');
   const row=panel(page).locator('[data-gs-group="document"] .gs-row').first();
   await row.click({button:'right'});
-  await page.locator('#gsRowMenu').getByRole('button',{name:'폴더로 옮기기 ›'}).click();
+  await page.locator('#gsRowMenu').getByRole('button',{name:'폴더로 옮기기…'}).click();
   // S69-62: 폴더에 들지 않은 자료라 맨 위 줄 '자료실'이 '지금 여기'. [새 폴더]는 고른 곳 안에 만들고 그 폴더를 고른다.
   await expect(sheetRow(page,'업무 자료')).toHaveAttribute('aria-current','true');
   await folderSheet(page).locator('[data-fx-dest-mkdir]').click();

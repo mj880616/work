@@ -2400,20 +2400,20 @@ function lookDo(act, button) {
 //   폭이 모자라면 select-bar.js가 아이콘만 → 덜 쓰는 것부터 ⋯로 접는다(rank가 클수록 먼저 접힘: 위로·아래로 > 색 > 이름 > 자료실로 > 별표 > 옮기기 > 복사).
 const COPY_CUT_HTML = sbActHtml({attrs: 'data-fx-copy', icon: 'copy', label: '복사', rank: 5}) + sbActHtml({attrs: 'data-fx-cut', icon: 'move', label: '옮기기', rank: 10});
 const UNPICK_HTML = sbCloseHtml('data-fx-unpick');
-const renameHtml = keys => sbActHtml({attrs: 'data-fx-rename', icon: 'rename', label: `이름${keys ? ' (F2)' : ''}`, rank: 40});
+const renameHtml = keys => sbActHtml({attrs: 'data-fx-rename', icon: 'rename', label: `이름 바꾸기${keys ? ' (F2)' : ''}`, rank: 40});
 const starHtml = p => sbActHtml({attrs: 'data-fx-star', icon: 'star', label: starLabel(pickedRows(p)).replace(/^[☆★]\s*/, ''), rank: 20}); // 별 모양은 아이콘이 맡는다
 const countHtml = (text, title = '') => `<span class="fx-bar-t kptu-sb-count"${title ? ` title="${esc(title)}"` : ''}>${esc(text)}</span>`;
 // S53-12 메뉴 모양 통일(⋯ 메뉴와 같은 규칙): 고르기 막대의 [휴지통]도(S73-121: 미리보기 아래 줄은 없앰) 지금 못 보내면(폰에 쓸 수 없음 'ph' · 바구니 PC 앱이 휴지통을 모름 'pc')
 // 숨기지 않고 흐리게(aria-disabled) 두고, 누르면 이유·할 일 한 줄(offText — ⋯ 메뉴의 흐린 [휴지통]과 같은 글). 실제로 막는 것은 지금처럼 앱·바구니 문이다.
 //   흐린 단추는 같은 자리의 켜진 [휴지통] 글을 그대로 쓰고 표시만 더한다(모양을 새로 만들지 않음).
-const trashHtml = (keys = false) => sbActHtml({attrs: 'data-fx-trash', icon: 'trash', label: `휴지통${keys ? ' (Del)' : ''}`, danger: true});
+const trashHtml = (keys = false) => sbActHtml({attrs: 'data-fx-trash', icon: 'trash', label: `삭제${keys ? ' (Del)' : ''}`, danger: true});
 const PH_TRASH_HTML = trashHtml();
 const trashOff = (html, code) => html.replace(/data-fx-trash(?=[\s>])/, m => `${m} aria-disabled="true" data-fx-off="${code}"`);
 // S73-121: 손가락 화면의 목록 줄(⋯가 없는 줄 — 폰·폴드 두 칸·찾기 결과)은 상세 창이 없어졌으니, 파일 하나를 고르면 막대 ⋯ 안에 [받기]·[공유](상세 창에 있던 것).
 const oneFileHtml = p => {
   const rows = tapOpens() ? pickedRows(p) : [];
   if (rows.length !== 1 || rows[0].is_folder || rows[0].source === PC) return '';
-  return sbActHtml({attrs: 'data-fx-save-one', label: '받기', more: true}) + (canShare() ? sbActHtml({attrs: 'data-fx-share-one', label: '공유', more: true}) : '');
+  return sbActHtml({attrs: 'data-fx-save-one', label: '내려받기', more: true}) + (canShare() ? sbActHtml({attrs: 'data-fx-share-one', label: '공유', more: true}) : '');
 };
 const sendButtonsHtml = (i, off, keys) => ['copy', 'move'].map(m => sbActHtml({attrs: `data-fx-send="${m}"${off}`, icon: m === 'copy' ? 'copy' : 'send', label: `${sendLabel(i, m, VERT())}${keys ? (m === 'copy' ? ' (F5)' : ' (F6)') : ''}`, rank: m === 'copy' ? 5 : 10})).join('');
 // S69-89 UI-고르기모드통일(명진 11/25): 고른 줄이 있으면(= 고르기 모드) 폰·브라우저 뒤로가기 한 번 = 고른 것을 모두 풀고 이 화면에 그대로(공용 select-mode.js createBackLayer).

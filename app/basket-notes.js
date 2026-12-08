@@ -27,7 +27,7 @@ import { formatSeoulTime, seoulDateKey } from './meeting-time.js';
 // note window (note-window.js, ED③ 노트).
 // basket.js owns the [메모 | 노트] switch and decides when this host is shown.
 import './enter-save.js'; // UI-엔터저장: shared Enter-to-save rule for the data-enter-save roots below
-import { noteParentReady, createNoteDoc, readNoteDocs, readNoteDoc, detachNoteFile, saveNoteDoc, moveToBasket, noteState, validateNoteTitle, validateNoteBody, sortNotes, notePinnedAt, setNotePinned, setNoteFolderRef, setNoteOrder, noteBlockEdit, setNoteBlockEdit } from './basket-data.js';
+import { noteParentReady, createNoteDoc, readNoteDocs, readNoteDoc, detachNoteFile, saveNoteDoc, saveNoteTags, moveToBasket, noteState, validateNoteTitle, validateNoteBody, sortNotes, notePinnedAt, setNotePinned, setNoteFolderRef, setNoteOrder, noteBlockEdit, setNoteBlockEdit } from './basket-data.js';
 // NOTE-탐색기(2026-10-28 09:24·10:34·11:01): 폴더 안 폴더(app_note_folders, 100단), 한 줄 노트, 끌어 옮기기·선택 모드·되돌리기.
 import { readNoteFolders, createNoteFolder, updateNoteFolder, deleteNoteFolder, setNoteFolderColor } from './note-folders-data.js';
 // FOLDER-순서·색 ②(S49-38): 폴더 색·끌기 순서 공용 부품(folder-look-model.mjs 계산, folder-look.js 그림, reorder-drag.js 끌기).
@@ -109,11 +109,11 @@ import { noteAlarmAt, alarmLabel } from './note-alarm-model.mjs'; // S69-97 노�
 import { requestHwpConvert } from './hwp-drive.js'; // S71-61 HWP-노트안으로: 노트 ⋯ [이 노트를 HWP로] 한 번짜리 넘김
 import { noteConvertText } from './hwp-convert-model.mjs';
 import { alarmLine } from './note-alarm.js';
-// NOTE-읽생기아이디어 1단계: 해시태그(본문 #낱말을 읽어 모음, 따로 저장 없음).
+// NOTE-읽생기아이디어 1단계 해시태그 → V90-TG1(이슈 3777): 태그 원본은 노트 표 태그 칸(app_notes.tags) 하나. 본문 #글자는 태그가 아니다.
 // S69-94 NOTE-메모통일: 노트 아래 '메모'(옛 댓글 — 생각·질문·인용 구분 없앰)와 [메모] 모아 보기(노트·읽을 거리·저장한 글 모든 메모, 줄을 누르면 그 원문 그 메모로).
 //   목록은 memo-store.js 하나(서버 표 app_memos), 칸은 memo-thread.js, 원문 열기는 memo-open.js(memo-model.mjs MEMO_OPEN 표).
-import { tagGroups, tagsOfNote, tagKey, noteHasTag, addTagToDoc, removeTagFromDoc, removeTagFromTitle, cleanTagInput, TAG_INPUT_HELP } from './note-tags.mjs';
-// S67-48 태그 칸: 노트 읽기·고치기의 칩 줄 + [+ 태그] 고르기(원본은 본문 #태그, 저장은 아래 노트 저장 길).
+import { tagGroups, tagsOfNote, tagKey, noteHasTag, addTag, removeTag, renameTag, sameTags, cleanTagInput } from './note-tags.mjs';
+// S67-48 태그 칸: 노트 읽기·고치기의 칩 줄 + [+ 태그] 고르기(원본은 태그 칸, 저장은 아래 노트 저장 길).
 import { tagChipsHtml, createTagPick } from './note-tag-field.js';
 import { memoText, memoRows, memoGroupsPresent, keepMemoGroup } from './memo-model.mjs';
 import { memosNow, memoState, loadMemos, onMemos, memoExists, resetMemos } from './memo-store.js';
@@ -362,12 +362,12 @@ export function mountNotes(host, {esc, rt = window.KPTURuntime, onOpenChange = (
     const name = link[kind]?.name || link[kind]?.title || link[kind]?.series_name || '연결 대상 없음';
     return `<span class="basket-chip" data-chip-kind="${esc(kind)}"><span class="basket-chip-dot ui-color-dot" aria-hidden="true"></span><span class="a11y-only">${esc(label)}: </span>${esc(name)}</span>`;
   }).join('');
-  // 검색은 제목·본문(해시태그 포함)과 그 노트 메모까지.
+  // 검색은 제목·본문·태그(태그 칸, '#이름'으로도 찾힘)와 그 노트 메모까지.
   // 잠겨 가려진 노트는 찾기에 걸리지 않는다(내용으로 찾아지면 그 글자가 들어 있다는 것이 드러남).
   // S70-67: 공용 판정(screen-find.js findFor)으로 — 그리기마다 renderList 맨 앞에서 새로 받는다(noteFind). 비슷한 말로 맞은 노트는 기간(있으면) 안의 것만.
   let noteFind = null;
   const findNow = () => noteFind || (noteFind = findFor('notes', findText));
-  const noteTexts = note => [note.title || '', note.raw_text || '', memoText(memosNow(), 'note', note.id)];
+  const noteTexts = note => [note.title || '', note.raw_text || '', tagsOfNote(note).map(t => '#' + t).join(' '), memoText(memosNow(), 'note', note.id)];
   const matches = note => !query || !pinLock.noteHidden(note) && !!findNow().hitAt(String(note.updated_at || '').slice(0, 10), ...noteTexts(note));
   const folderOf = note => foldersReady ? noteFolderId(note, folders) : noteFolderIdLegacy(note, folders);
   // NOTE-하위노트: 폴더 목록·나무에는 하위 노트를 상위 노트 안에서만 보인다(찾는 중에는 모두 — 하위 노트도 찾아진다). 다른 보기(목록·태그·달력·보드)는 모든 노트.
@@ -1171,7 +1171,7 @@ export function mountNotes(host, {esc, rt = window.KPTURuntime, onOpenChange = (
   let field = null, fieldBase = null, bodyCursor = false, photoTouched = false; // photoTouched: 이 편집에서 사진 올리기를 한 번이라도 시작했다(서버 판이 옮겨졌을 수 있다)
   detail.addEventListener('focusin', e => { if (editing && e.target?.closest?.('.ProseMirror')) bodyCursor = true; });
   const fields = () => ({title: detail.querySelector('[data-note-title-input]')});
-  const textDirty = () => { if (!selected || !editing) return false; const f = fields(); return f.title.value !== (selected.title || '') || !!field?.isChanged(); };
+  const textDirty = () => { if (!selected || !editing) return false; const f = fields(); return f.title.value !== (selected.title || '') || !!field?.isChanged() || tagsDirty(); };
   // A note with only HTML hides its empty body box; focus then goes to the HTML area (or, with other files only, the file cards).
   const readFocus = () => { const text = detail.querySelector('[data-basket-read-text]'), views = detail.querySelector('[data-basket-html-views]');
     const photos = detail.querySelector('[data-note-photos]');
@@ -1411,12 +1411,14 @@ export function mountNotes(host, {esc, rt = window.KPTURuntime, onOpenChange = (
       if (file) markRenameHost(line.querySelector('.file-line-main b'), {target:'note', id:selected.id, driveId:file.drive_file_id, name:String(file.file_name || '')});
     });
   }
-  // S67-48 태그 칸. 원본은 본문(과 제목)의 #태그 하나 — 따로 저장하는 표를 두지 않는다(같은 자료 두 번 저장 금지).
-  // 읽기 화면: 붙이기·빼기가 곧 노트 저장(saveNoteDoc, 읽은 판 updated_at이 그대로일 때만 — 다른 곳에서 바뀌었으면 거절하고 다시 읽음).
-  // 고치기 화면: 편집기 글만 바꾼다(저장은 [저장] 그대로). 고르기 칸의 태그 목록은 잠긴 폴더 노트의 태그를 빼고 모은다(잠금 전 태그 이름도 가림).
-  let readPick = null, editPick = null, editTagTimer = 0;
+  // S67-48 태그 칸 → V90-TG1(이슈 3777): 원본은 노트 표의 태그 칸(app_notes.tags) 하나. 본문·제목의 #글자는 태그가 아니다(더하기·빼기·이름 바꾸기가 본문을 건드리지 않음).
+  // 읽기 화면: 더하기·빼기가 곧 태그 저장(saveNoteTags, 읽은 판 updated_at이 그대로일 때만 — 다른 곳에서 바뀌었으면 거절하고 다시 읽음).
+  // 고치기 화면: 이 화면의 태그 목록(editTagList)만 바꾼다(저장은 [저장] 그대로, [취소]하면 버림). 칩 이름 = 이름 바꾸기.
+  // 고르기 칸의 태그 목록은 잠긴 폴더 노트의 태그를 빼고 모은다(잠금 전 태그 이름도 가림).
+  let readPick = null, editPick = null, editTagList = null;
   const allTags = () => tagGroups(notes.filter(n => !pinLock.noteHidden(n)));
-  const editTags = () => field ? tagsOfNote({title:fields().title?.value || '', raw_text:toPlain(field.getValue())}) : tagsOfNote(selected);
+  const editTags = () => editTagList ?? tagsOfNote(selected);
+  const tagsDirty = () => !!editTagList && !!selected && !sameTags(editTagList, tagsOfNote(selected));
   function makeTagPicks() {
     const addOf = sel => () => detail.querySelector(`${sel} [data-tag-add]`);
     const opts = (sel, have) => ({all:allTags, have, onAdd:tag => changeTags({add:tag}), findTrigger:addOf(sel), onToggle:open => addOf(sel)()?.setAttribute('aria-expanded', String(open))});
@@ -1425,38 +1427,33 @@ export function mountNotes(host, {esc, rt = window.KPTURuntime, onOpenChange = (
   }
   function paintEditTags() {
     const box = detail.querySelector('[data-note-edit-tag-chips]'); if (!box || !selected) return;
-    box.innerHTML = tagChipsHtml(editTags(), {link:false, addOpen:!!editPick?.isOpen(), ready:!!field});
+    box.innerHTML = tagChipsHtml(editTags(), {link:false, rename:true, addOpen:!!editPick?.isOpen(), ready:!!field});
     editPick?.refresh();
   }
-  // 바꾸기: {add:태그} 또는 {remove:key}. 되돌림 {ok, message}.
-  async function changeTags({add = null, remove = null}) {
+  // 바꾸기: {add:태그} · {remove:key} · {rename:key, to:새 이름}. 되돌림 {ok, message}.
+  async function changeTags({add = null, remove = null, rename = null, to = ''}) {
     if (!selected || busy) return {ok:false, message:'지금은 태그를 바꿀 수 없어요.'};
-    const word = add === null ? null : cleanTagInput(add);
-    if (add !== null && !word) return {ok:false, message:TAG_INPUT_HELP};
-    const step = (doc, title) => {
-      if (word) { if (tagsOfNote({title, raw_text:toPlain(doc)}).some(t => tagKey(t) === tagKey(word))) return null; const next = addTagToDoc(doc, word); return next ? {doc:next, title} : null; }
-      const next = removeTagFromDoc(doc, remove), t = removeTagFromTitle(title, remove);
-      return next || t !== title ? {doc:next || doc, title:t.trim() ? t : '노트'} : null;
+    const step = list => {
+      if (add !== null) { const r = addTag(list, add); return r.ok ? {ok:true, tags:r.tags} : r; }
+      if (rename !== null) return renameTag(list, rename, to);
+      return {ok:true, tags:removeTag(list, remove)};
     };
     if (editing) {
       if (!field) return {ok:false, message:'지금은 태그를 바꿀 수 없어요. 잠시 뒤 다시 눌러 주세요.'};
-      const f = fields(), next = step(field.getValue(), f.title.value);
-      if (next) { field.setValue(next.doc); if (next.title !== f.title.value) { f.title.value = next.title; fitHeight(f.title); } }
-      paintEditTags();
+      const next = step(editTags());
+      if (!next.ok) return next;
+      editTagList = next.tags; paintEditTags();
       return {ok:true};
     }
-    if (filesGoing(selected.id)) return {ok:false, message:'첨부가 다 올라간 뒤 다시 눌러 주세요.'};
-    const note = selected, id = note.id, run = ++epoch, owner = scope(); lock(true); say('태그 저장 중…');
+    const note = selected, id = note.id, next = step(tagsOfNote(note));
+    if (!next.ok) return next;
+    if (sameTags(next.tags, tagsOfNote(note))) return {ok:true};
+    const run = ++epoch, owner = scope(); lock(true); say('태그 저장 중…');
     try {
-      const next = step(await startValue(note), String(note.title || ''));
-      if (run !== epoch || owner !== scope() || selected?.id !== id) return {ok:false, message:'화면이 바뀌어 태그를 저장하지 못했어요.'};
-      if (!next) { say(''); return {ok:true}; }
-      const prep = prepareSave({value:next.doc, limit:100000});
-      if (!prep.ok) { say(prep.message); return {ok:false, message:prep.message}; }
-      const saved = await saveNoteDoc(id, {title:next.title, raw_text:prep.text, doc:prep.value, version:note.updated_at}, rt);
+      const saved = await saveNoteTags(id, {tags:next.tags, version:note.updated_at}, rt);
       if (run !== epoch || owner !== scope()) return {ok:false, message:'화면이 바뀌어 저장 결과를 확인하지 못했어요.'};
       notes = notes.map(n => n.id === id ? saved : n); renderList(); pubPhotos(saved);
-      if (selected?.id === id) { selected = saved; paintRead(); paintMeta(); }
+      if (selected?.id === id) { selected = saved; paintMeta(); paintRelatedNow(); }
       say(''); readPick?.refresh();
       return {ok:true};
     } catch (error) {
@@ -1466,6 +1463,15 @@ export function mountNotes(host, {esc, rt = window.KPTURuntime, onOpenChange = (
       if (changed) { showToast(message); lock(false); void reload(); }
       return {ok:false, message};
     } finally { if (run === epoch) lock(false); else busy = false; }
+  }
+  // 고치기 화면 칩 이름 → 이름 바꾸기(작은 묻기 창, 지금 이름이 채워짐). 빈 칸·같은 이름은 그대로.
+  async function askRenameTag(key, anchor) {
+    const now = editTags().find(t => tagKey(t) === key); if (!now) return;
+    const typed = await askText(anchor, {text:'태그 이름 바꾸기 (40자까지)', value:now, max:41});
+    if (typed === null || !editing || !typed.trim() || typed.trim().replace(/^#+/, '') === now) return;
+    const r = await changeTags({rename:key, to:typed});
+    if (!r.ok && r.message) say(r.message);
+    detail.querySelector(`[data-note-edit-tag-chips] [data-tag-rename="${CSS.escape(tagKey(cleanTagInput(typed) || now))}"]`)?.focus({preventScroll:true});
   }
   // UI-상단줄제목: with the PC top line (761px~) the open note's title is already in the place, so the head has no title line of its
   // own there (the element is not made); below that width it is made, as before.
@@ -1693,7 +1699,7 @@ export function mountNotes(host, {esc, rt = window.KPTURuntime, onOpenChange = (
     if (!selected || editing || busy) return;
     if (waitLine.going(selected.id)) { report('사진을 올리는 중이에요. 다 올라간 뒤에 수정할 수 있어요.'); return; }
     editing = true; bodyCursor = false; const f = fields(), id = selected.id, run = epoch; f.title.value = selected.title || ''; say('');
-    fieldBase = selected.updated_at; photoTouched = false;
+    fieldBase = selected.updated_at; photoTouched = false; editTagList = tagsOfNote(selected);
     paintMode(); fitHeight(f.title); f.title.focus(); // UI-줄입력늘어나기: 긴 제목도 열자마자 전체가 보이게
     const host = detail.querySelector('[data-note-body-field]');
     try {
@@ -1703,7 +1709,7 @@ export function mountNotes(host, {esc, rt = window.KPTURuntime, onOpenChange = (
       field?.destroy(); field = made; paintEditTags();
     } catch { if (run === epoch && editing) say('수정 화면을 열지 못했어요. 다시 눌러 주세요.'); }
   }
-  const dropField = () => { field?.destroy(); field = null; fieldBase = null; photoTouched = false; };
+  const dropField = () => { field?.destroy(); field = null; fieldBase = null; photoTouched = false; editTagList = null; };
   // NOTE-노션편집 ①(나): '블록 편집'(손잡이 ⋮⋮) 켜기·끄기. 이 노트에서 고른 값(metadata.block_edit)이 먼저, 없으면 내 기본값(view_prefs.note_blocks), 없으면 끔(글쓰기).
   // [블록]을 누르면 이 노트 값과 내 기본값을 함께 기억한다(서버 저장, 기기 저장 없음). 노트 값 쓰기는 고치기가 아니라 updated_at·저장 판은 그대로다.
   const blocksFor = id => ({
@@ -1943,7 +1949,7 @@ export function mountNotes(host, {esc, rt = window.KPTURuntime, onOpenChange = (
     if (!textDirty() && !handOff) return await saveFiles();
     const prep = prepareSave({value:field.getValue(handOff ? {waiting:true} : undefined), limit:100000});
     if (!prep.ok) { say(prep.message); return {ok:false, message:prep.message}; }
-    const changes = {title:f.title.value, raw_text:prep.text, doc:prep.value, version:fieldBase};
+    const changes = {title:f.title.value, raw_text:prep.text, doc:prep.value, version:fieldBase, tags:editTags()};
     try { validateNoteTitle(changes.title); validateNoteBody(changes.raw_text); } catch (error) { say(error.message); return {ok:false, message:error.message}; }
     const id = selected.id, run = ++epoch, owner = scope(); lock(true); say('저장 중…');
     try {
@@ -2671,10 +2677,6 @@ export function mountNotes(host, {esc, rt = window.KPTURuntime, onOpenChange = (
     catch { if (run === epoch && owner === scope()) say('노트를 다시 불러오지 못했어요. 다시 시도해 주세요.'); }
   }
 
-  host.addEventListener('input', e => {
-    // S67-48: 고치는 중 제목·본문에 #을 직접 써도 아래 태그 칩 줄이 따라온다(잠깐 쉬었다가).
-    if (editing && e.target.closest?.('[data-note-editor]') && !e.target.closest('[data-note-edit-tags]')) { clearTimeout(editTagTimer); editTagTimer = setTimeout(paintEditTags, 250); }
-  });
   // S71-61 HWP-노트안으로: HWP 편집은 노트 안 화면(위치 줄 '노트 › HWP 편집', 뒤로 = 이 노트 화면). 새 화면·새 저장 길 없이 기존 화면(?view=hwp)을 연다.
   const openHwpView = () => { window.KPTURouter?.go?.('hwp', {source:'delegated'}); };
   // [이 노트를 HWP로]: 노트 글을 HWP 편집 [노조 서식으로 만들기] 글 칸에 넣어 연다(hwp-lab.js startConvert). 저장은 그 화면의 [저장 ▾] 그대로.
@@ -2903,6 +2905,7 @@ export function mountNotes(host, {esc, rt = window.KPTURuntime, onOpenChange = (
     else if (b.hasAttribute('data-note-back')) void askClose(b); // UI-화면정리 C: 폰 노트 읽기·수정의 '‹ 노트'(정리함 상세의 '‹ 정리함'과 같은 모양)
     else if (b.hasAttribute('data-note-reload')) void reload();
     else if (b.hasAttribute('data-tag-add')) (editing ? editPick : readPick)?.toggle();
+    else if (b.hasAttribute('data-tag-rename')) void askRenameTag(b.dataset.tagRename, b);
     else if (b.hasAttribute('data-tag-remove')) { const key = b.dataset.tagRemove; void changeTags({remove:key}).then(r => { if (!r.ok && r.message) say(r.message); (detail.querySelector(editing ? '[data-note-edit-tag-chips] [data-tag-add]' : '[data-note-meta-tags] [data-tag-add]'))?.focus({preventScroll:true}); }); }
     else if (b.hasAttribute('data-nt-tag')) { const key = b.dataset.ntTag; tagSel = tagSel.includes(key) ? tagSel.filter(k => k !== key) : [...tagSel, key]; tagTouched = true; renderList(); }
     else if (b.hasAttribute('data-nt-clear')) { tagSel = []; tagTouched = true; renderList(); }
