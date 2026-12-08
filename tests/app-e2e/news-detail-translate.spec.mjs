@@ -51,7 +51,7 @@ for (const width of [412, 884, 1440]) {
     const d = nd(page);
     await expect(d.locator('.nd-sum')).toHaveText('가짜 상세 요약.');
     // 순서: 꼬리 줄 → 제목 → 원문 전체 → 요약 → 시사점 → 단추 줄.
-    const order = await d.evaluate(el => [...el.children].map(c => c.dataset.ndSummary !== undefined ? 'sum' : c.dataset.ndImplications !== undefined ? 'imp' : c.dataset.ndBody !== undefined ? 'body' : c.matches('[data-nd-acts]') ? 'acts' : c.matches('.nd-title') ? 'title' : c.matches('.nd-top') ? 'top' : '').filter(Boolean));
+    const order = await d.evaluate(el => [...el.children].flatMap(c => (c.matches('[data-rh-head]') ? [...c.children] : [c])).map(c => c.dataset.ndSummary !== undefined ? 'sum' : c.dataset.ndImplications !== undefined ? 'imp' : c.dataset.ndBody !== undefined ? 'body' : c.matches('[data-nd-acts]') ? 'acts' : c.matches('.nd-title') ? 'title' : c.matches('.nd-top') ? 'top' : '').filter(Boolean));
     expect(order).toEqual(['top', 'title', 'body', 'sum', 'imp', 'acts']);
     // [번역]은 원문 칸 머리 줄, 글자 크기 단추 왼쪽.
     const head = d.locator('[data-nd-body] .nd-ob');

@@ -420,3 +420,13 @@ W2 화면별 칸(2026-11-26, S70-65 — 결정 장부 W2 — 왼쪽으로 밀었
 | MN4 | 하위 창(작은 메뉴·고르기 창)을 여는 항목의 표시는 늘 **`…` 하나**(글자 끝). 꺾쇠 `›`·세모 `▸`·표시 없음은 쓰지 않는다. 공용 줄 메뉴는 `popup` 항목을 그릴 때 저절로 `…`를 붙인다. | 같은 시험 'MN4 전수'(화면 코드에 메뉴 단추 끝 꺾쇠 없음)·`subLabel`·`rowMenuHtml` | `row-menu.js` `rowMenuHtml` · `menu-words.mjs` `subLabel` |
 | MN5 | 메뉴 항목 글자는 `MENU_WORDS` 한 곳의 말을 쓴다(이름 바꾸기·내려받기·삭제/영구 삭제·빼기·새 폴더·폴더로 옮기기…·노트로·하루 기록으로·연결하기/연결 해제/연결 끊기·수정한 날·Drive에서 열기·선택 갈래). 말 기준은 `docs/design/ui-words.md` '메뉴 항목 말(MU1)' 행. | `tests/menu-words.test.mjs` '항목 표가 한 곳의 말을 쓴다' + `tests/ui-words.test.mjs`(옛 말이 늘지 않음) | `app/menu-words.mjs` `MENU_WORDS` |
 | MN6 | **파일 줄 ⋯ 한 표**(조사 가-3, V91-MU1 ②): 일정 첨부·할 일 파일 창·할 일 수정 창 첨부·조직 자료·기록 사진·사업 보고 자료·사업영역 자료·사진 크게 보기 ⋯는 **[열기](사진 줄은 [크게 보기]) · [내려받기] · [이름 바꾸기] · (그 화면 곁 항목: 교체·정보 수정… 등) — [빼기] · [삭제]** 순서·글자 하나. 화면은 할 수 있는 칸만 켜고(없는 일은 빠짐), 표 밖에서 덧붙이지 않는다. 노트 첨부 ⋯는 열린 노트 PR(NM1) 뒤 같은 표로. | `tests/file-actions.test.mjs` '파일 줄 ⋯ 한 표'·'파일 줄 ⋯ 전수', E2E `event-attach`·`google-tasks-files`·`meeting-columns`·`file-row-rename-in-more` | `app/file-actions.js` `fileRowItems`·`menuItemsHtml`(`FILE_ROW_ORDER`) |
+
+## 20. 글 읽기 머리 다시 보기 (RH)
+
+2026-12-08 사용자 요청(V91-RD1 #3773, 시안 확인 "맞아", 시안 `docs/design/approved/read-head-reveal.html`): "읽기 화면(폰)에서 아래로 밀 땐 지금처럼, 위로 밀면 글 머리(매체·날짜 줄·제목·원문 막대)가 위에 다시 보이게". 읽을 거리·추천·저장한 글의 글 화면은 공용 부품 한 곳(`app/read-head-reveal.js` 그리는 쪽, `app/read-head-reveal-model.mjs` 판정, 모양은 `ui-standard.css [data-rh-*]`)을 쓴다.
+
+| ID | 기대 동작 | 시험 방법 | 공용 부품 |
+| --- | --- | --- | --- |
+| RH1 | 글을 아래로 밀면 글 머리(매체·날짜 줄 + 제목, 원문 막대가 있는 화면은 그 막대까지)는 지금처럼 위로 사라진다. **위로 조금(약 28px) 밀면** 그 머리가 화면 맨 위(PC 맨 위 줄·오른쪽 칸 맨 위 아래)에 붙어 다시 보이고, 맨 위까지 올라가면 원래 자리다. 머리가 나타나도 글이 밀리지 않고(겹쳐 붙음, 글은 민 만큼만 움직임), 작게 흔드는 스크롤(문턱 아래)에는 반응하지 않는다. 한 번에 크게 옮겨 가는 이동(밑줄 위치로 등)에는 머리가 비켜 준다. 붙은 채로도 원문 막대 [복사]·[−][+]·⋯가 눌린다. | `tests/app-e2e/read-head-reveal.spec.mjs`(폰 412 화면 스크롤·PC 1280 휠 칸 안 스크롤, 읽을 거리·저장한 글: 숨음·문턱·붙은 자리(top)·글 안 밀림·[복사]·맨 위 복귀) + `tests/read-head-reveal-model.test.mjs` | `read-head-reveal.js`·`read-head-reveal-model.mjs`·`ui-standard.css [data-rh-*]` |
+| RH2 | 글을 고르는 중(고른 글 줄이 떠 있을 때)에는 머리를 새로 보이지 않는다(숨기고, 줄과 겹치지 않음). 키보드로 머리 안 단추에 초점이 있거나 메뉴가 열려 있으면 숨기지 않는다. | 같은 시험의 글 고르기 단계 | 같음 |
+| RH3 | 머리를 다시 보이는 방식은 화면마다 따로 만들지 않는다 — 글 화면 머리는 `[data-rh-head]`(묶음)·`[data-rh-bar]`(원문 막대)만 붙이고 `bindReadHeadReveal`을 부른다. | 위 시험이 세 화면(읽을 거리·추천은 같은 글 화면, 저장한 글)에서 같은 결과 | 같음 |

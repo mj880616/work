@@ -787,6 +787,9 @@ jobs:
       - name: Check phone note reading head bar shows only while pulling down (NOTE-머리줄스크롤표시)
         run: node --test tests/note-head-peek.test.mjs
 
+      - name: Check reading head reappears on scroll up model (V91-RD1 읽기-머리다시보기)
+        run: node --test tests/read-head-reveal-model.test.mjs
+
       - name: Check sticky bars are not white bands on the page background (UI-위쪽줄흰띠·여백)
         run: node --test tests/sticky-bar-background.test.mjs
 
