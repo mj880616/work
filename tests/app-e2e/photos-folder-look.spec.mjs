@@ -98,10 +98,10 @@ for (const width of [1440, 412]) test.describe(`사진 폴더·앨범 색·순�
     await plainIcon(page, 'S2');
     // 메뉴: 가운데 줄은 [색 고르기…][위로][아래로](끝 줄은 한쪽만).
     await openFolderMenu(page, 'S2');
-    await expect(page.locator('#photosFolderMenu button')).toHaveText([...enterItem(width), '새 하위 폴더', '이름 바꾸기', '옮기기…', '색 선택…', '위로', '아래로', '삭제']);
+    await expect(page.locator('#photosFolderMenu button')).toHaveText([...enterItem(width), '새 폴더', '이름 바꾸기', '폴더로 옮기기…', '색 선택…', '위로', '아래로', '삭제']);
     await page.keyboard.press('Escape');
     await openFolderMenu(page, 'S1');
-    await expect(page.locator('#photosFolderMenu button')).toHaveText([...enterItem(width), '새 하위 폴더', '이름 바꾸기', '옮기기…', '색 선택…', '아래로', '삭제']);
+    await expect(page.locator('#photosFolderMenu button')).toHaveText([...enterItem(width), '새 폴더', '이름 바꾸기', '폴더로 옮기기…', '색 선택…', '아래로', '삭제']);
     await page.keyboard.press('Escape');
     expect(s.prefCalls).toEqual([]);
 
@@ -130,7 +130,7 @@ for (const width of [1440, 412]) test.describe(`사진 폴더·앨범 색·순�
 
     // 맨 위 폴더는 [위로]가 없고 [아래로]만. [기본]으로 돌리면 지금 모양(📁), 서버에는 null.
     await openFolderMenu(page, 'S2');
-    await expect(page.locator('#photosFolderMenu button')).toHaveText([...enterItem(width), '새 하위 폴더', '이름 바꾸기', '옮기기…', '색 선택…', '아래로', '삭제']);
+    await expect(page.locator('#photosFolderMenu button')).toHaveText([...enterItem(width), '새 폴더', '이름 바꾸기', '폴더로 옮기기…', '색 선택…', '아래로', '삭제']);
     await page.keyboard.press('Escape');
     await pickFolderColor(page, 'S2', '기본');
     await expect.poll(() => s.prefCalls.length).toBe(3);

@@ -1,4 +1,5 @@
 import {waitHtml, waitInlineHtml, failHtml, emptyHtml} from './wait-state.js';
+import {folderRowItems} from './folder-row-menu.mjs'; // V91-MU1 ③ 폴더 줄 ⋯ 한 표
 import {createAnchoredMenu, keepMenus} from './anchored-menu.js';
 import {openFolderSheet} from './folder-dest-sheet.js'; // S69-62 폴더 고르기 = [파일] '옮길 곳' 창 하나
 import {folderSiblings, nextSortOrder, cleanFolderName, folderErrorText} from './library-tree.js';
@@ -592,7 +593,8 @@ async function deleteFolder(id, trigger) {
   } catch (e) { if (scope === state.scope) { state.treeNote = folderErrorText(e); paint(); } }
 }
 const folderMenu = createAnchoredMenu({id: 'ncFolderMenu', className: 'topline-add-menu nc-menu', label: '폴더 메뉴', historyKey: 'kptuNewsFolderMenu', key: b => b.dataset.ncFolderMore,
-  render: () => '<button type="button" data-nc-fact="child">안에 폴더 만들기</button><button type="button" data-nc-fact="rename">이름 바꾸기</button><button type="button" data-nc-fact="delete">삭제</button>',
+  // V91-MU1 ③ 폴더 줄 ⋯ 한 표(folder-row-menu.mjs): 새 폴더(누른 폴더 안) · 이름 바꾸기 — 삭제.
+  render: () => folderRowItems({newFolder: true, rename: true, delete: true}).map(it => `<button type="button" data-nc-fact="${{newFolder: 'child', rename: 'rename', delete: 'delete'}[it.key]}">${it.label}</button>`).join(''),
   onAction: (button, active) => { const trigger = active?.trigger, id = trigger?.dataset?.ncFolderMore; if (!id) return; const a = button.dataset.ncFact; if (a === 'child') newFolder(id, trigger); else if (a === 'rename') renameFolder(id, trigger); else if (a === 'delete') deleteFolder(id, trigger); }});
 ncMenus = [folderMenu];
 

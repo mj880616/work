@@ -16,6 +16,7 @@
 import {DEFAULT_FILTER, keepFilter, filterEntries, filterOptions, nextFilter, entriesOf, linkOf, emptyText, lineOf, stateLine, canRetry, requestLine, paragraphs, sourceOf, readingUrl, isId, refetchBatches, stopsAuto, readingNote} from './reading-model.mjs';
 import {CHANGED, listItems, getItem, addItem, removeItem, setRead, setArea, setTitle, fixLinkedTitles, fetchBody, fetching, folderColumn, readFolders, createFolder, renameFolder, deleteFolder, moveFolder, moveItems} from './reading-data.js';
 import {OUTSIDE, OUTSIDE_NAME, ALL, NAME_MAX, FOLDER_DEPTH_LIMIT, keepFolder, folderOfRow, inFolder, folderTreeRows, sortFolders, nextSort, folderName, nameTaken, parentOf, childrenOf, moveBlocked, canMakeIn} from './reading-folders-model.mjs';
+import {folderRowItems} from './folder-row-menu.mjs'; // V91-MU1 ③ 폴더 줄 ⋯ 한 표
 import {ftExplorePress, ftHoverExpander, ftKeepPlace, ftBindTreeArrows} from './folder-tree-press.mjs';
 import {ftBoxHtml, ftFolderRowHtml} from './folder-tree-ui.mjs';
 import {setDragGhostImage} from './drag-ghost.js';
@@ -508,7 +509,9 @@ function bindFolderDrag(box) {
 const folderMenu = createAnchoredMenu({id: 'rdFolderMenu', className: 'feed-menu', label: '폴더 메뉴', historyKey: 'kptuReadingFolderMenu',
   key: t => t.dataset.rdFolderMore || '',
   row: t => t.closest('.ft-row'),
-  render: id => (folderById(id) ? `${canMakeIn(state.folders, id) ? '<button type="button" class="row-act" data-rd-fact="mkdir">새 폴더</button>' : ''}<button type="button" class="row-act" data-rd-fact="rename">이름 바꾸기</button><button type="button" class="row-act" data-rd-fact="move">옮기기…</button><button type="button" class="row-act feed-menu-danger" data-rd-fact="delete">삭제</button>` : ''),
+  // V91-MU1 ③ 폴더 줄 ⋯ 한 표(folder-row-menu.mjs): 새 폴더 · 이름 바꾸기 · 폴더로 옮기기… — 삭제.
+  render: id => (folderById(id) ? folderRowItems({newFolder: canMakeIn(state.folders, id), rename: true, move: true, delete: true})
+    .map(it => `<button type="button" class="row-act${it.danger ? ' feed-menu-danger' : ''}" data-rd-fact="${{newFolder: 'mkdir', rename: 'rename', move: 'move', delete: 'delete'}[it.key]}">${it.label}</button>`).join('') : ''),
   onAction: (button, active) => {
     const id = active.id, at = (active.trigger?.isConnected ? active.trigger : null) || view()?.querySelector(`[data-rd-folder-more="${CSS.escape(id)}"]`) || null;
     const act = button.dataset.rdFact;

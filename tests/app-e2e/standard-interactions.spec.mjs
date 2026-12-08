@@ -294,7 +294,7 @@ const PICK_SCREENS = [
     const menu = page.locator('#documentList details[data-lu-node="f:f0"] > summary [data-lu-node-menu], #libraryFolderNav [data-lu-nav="f0"]').first();
     if (width >= 761 && await page.locator('#libraryFolderNav [data-lu-nav="f0"]').count()) await page.locator('#libraryFolderNav [data-lu-nav="f0"]').click({ button: 'right' });
     else await menu.click();
-    await page.locator('#luFolderMenu').getByRole('button', { name: '옮기기…', exact: true }).click();
+    await page.locator('#luFolderMenu').getByRole('button', { name: '폴더로 옮기기…', exact: true }).click();
   }, req => req.url().includes('/rest/v1/app_library_folders') && req.method() === 'PATCH'],
   ['노트', notes, async page => {
     await page.locator(`[data-nx-folder-more="${U(100)}"]`).first().click();
@@ -302,7 +302,7 @@ const PICK_SCREENS = [
   }, req => req.url().includes('/rest/v1/app_note_folders') && req.method() === 'PATCH'],
   ['사진', photos, async page => {
     await page.locator('#photosRoot [data-photos-fx-more="S0"]').first().click();
-    await page.locator('#photosFolderMenu').getByRole('button', { name: '옮기기…' }).click();
+    await page.locator('#photosFolderMenu').getByRole('button', { name: '폴더로 옮기기…' }).click();
   }, req => req.url().includes('/functions/v1/onedrive-photos') && /folder-move|move/.test(req.postData() || '')],
 ];
 for (const [name, open, openMove, isWrite] of PICK_SCREENS) for (const width of [390, 1280]) test(`F1 ${name} ${width}: 폴더 옮기기 = [파일] '옮길 곳' 창 — 누르면 고르기·펼치기만, [여기에 옮기기]로만 옮김`, async ({ page }) => {
@@ -1558,7 +1558,7 @@ async function libraryConfirm(page) {
   const r = await bootLibrary(page, 1280, { folders: [libFolder('fa', 'top-a', { name: '가상 폴더 A' })], items: [] });
   await expandLibraryTree(page);
   await openRowMenuOn(page.locator('#documentList details[data-lu-node="f:fa"] > summary'), '[data-lu-node-menu]'); // S73-137: 마우스 PC는 머리 줄 우클릭
-  await page.locator('#luFolderMenu').getByRole('button', { name: '폴더 삭제', exact: true }).click();
+  await page.locator('#luFolderMenu').getByRole('button', { name: '삭제', exact: true }).click();
   return { errors: r.errors, writes: () => r.s.writes.length };
 }
 async function notesConfirm(page) {

@@ -179,7 +179,7 @@ export function phoneWriteText(code, {del = true} = {}) {
 export const PHONE_TRASH_BATCH = 50;
 // 옛 앱(폴더째 앱 휴지통 apptrash·빈 폴더 지우기 rmdir 없음)에서만 쓰는 글. 0.5.35+ 앱은 폴더째 앱 휴지통(PHONE-폴더휴지통). 0.5.33+ 앱은 휴지통 뒤 비게 된 폴더를 지운다(FILES-옮기기한도없앰, 사용자 결정 "삭제가 내 의도").
 export const PHONE_FOLDER_LEFT_NOTE = '폴더는 빈 채로 남아요(안드로이드에는 폴더째 휴지통이 없어요)';
-export const PHONE_FOLDER_GONE = '폴더 삭제';
+export const PHONE_FOLDER_GONE = '폴더 삭제'; // ui-words-ok 다 지운 뒤 알림 글(메뉴 항목 아님)
 export const PHONE_FOLDER_KEPT_TEXT = '폴더 안에 아직 파일이 있어 폴더는 남겨 뒀어요';
 export const PHONE_FOLDER_TRASHED_TEXT = '폰 휴지통에 든 파일이 폴더 안에 30일 동안 남아 있어 폴더는 남겨 뒀어요(폰 휴지통을 비우면 삭제할 수 있어요)';
 // 이 폰 폴더 [삭제] 끝 알림 한 줄: 'n개 휴지통으로 · 폴더 삭제'. trashed = 휴지통으로 간 파일 수, gone = 지운 폴더 수(고른 폴더 기준).

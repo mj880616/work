@@ -76,7 +76,7 @@ for(const width of [1440,884])test.describe(`자료실 ${width}`,()=>{
     await enterNav(page,'fa');await expect.poll(()=>tops(page)).toEqual(['f:fc']);
     await page.mouse.click(blank.x,(await page.locator('#libraryListCard').boundingBox()).y+(await page.locator('#libraryListCard').boundingBox()).height-6,{button:'right'});
     await areaMenu(page).getByRole('button',{name:'새 폴더'}).click();
-    await expect(page.locator('#libraryFolderTitle')).toHaveText('안에 폴더 만들기');
+    await expect(page.locator('#libraryFolderTitle')).toHaveText('새 폴더');
     await page.locator('#libraryFolderName').fill('가상 안');await page.locator('#libraryFolderSave').click();
     await expect.poll(()=>s.folders.find(f=>f.name==='가상 안')?.parent_id).toBe('fa');
     // 오른쪽 목록 바탕(어느 폴더도 아님) = 같은 메뉴, [파일 올리기] = 등록 창.

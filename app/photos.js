@@ -98,6 +98,7 @@ import {bindEdgeBack} from './edge-back-swipe.js';
 import {boxShut, toggleBoxShut} from './box-fold.js';
 import {bindFolderPinch} from './folder-pinch.js';
 import {FOLDER_ENTER_LABEL, ftKeepPlace, ftExplorePress, ftBindTreeArrows, ftHoverExpander} from './folder-tree-press.mjs';
+import {FOLDER_ROW_ORDER, FOLDER_ROW_LABEL} from './folder-row-menu.mjs'; // V91-MU1 ③ 폴더 줄 ⋯ 한 표
 import {fillGestureArea, settleGestureAreas} from './gesture-fill.js';
 import {originKey} from './diary-list-model.mjs';
 import {SELECT_MAX, PAGE_SIZE, STAR_CHUNK, FILTER_TEXT, DOWNLOAD_MAX, SHARE_MAX, validTab, TABS, TAB_TEXT, validFilter, monthKey, prevMonth, nextMonth, groupByDay, dayHead, starPlan,
@@ -3737,7 +3738,9 @@ function albumClick(b) {
 // ---- 메뉴(공용 anchored-menu.js, 모양은 원드라이브 아이콘 메뉴와 같은 od-link-menu). PC 우클릭은 context-menu.js가 ⋯를 눌러 누른 자리에 연다. ----
 const menuBtn = (attr, label, cls = '') => `<button type="button" ${attr}${cls ? ` class="${cls}"` : ''}>${label}</button>`;
 // S53-10 메뉴 모양 통일: 폴더 ⋯ [지우기]는 늘 맨 아래. 지금 못 지우면 흐리게(aria-disabled) — 누르면 이유 한 줄만(offPressed).
-const delBtn = (attr, off) => menuBtn(off ? `${attr} aria-disabled="true" data-off="${off}"` : attr, '삭제', 'od-link-danger');
+const delBtn = (attr, off) => menuBtn(off ? `${attr} aria-disabled="true" data-off="${off}"` : attr, FOLDER_ROW_LABEL.delete, 'od-link-danger');
+// V91-MU1 ③ 폴더 줄 ⋯ 한 표(folder-row-menu.mjs): 칸 HTML을 표 순서(열기·새 폴더·이름 바꾸기·폴더로 옮기기…·색 선택… — 곁 항목 — 삭제)로 잇는다. 빈 칸은 빠짐.
+const folderMenuRowsHtml = parts => FOLDER_ROW_ORDER.flatMap(k => (k === 'top' || k === 'side' ? parts[k] || [] : [parts[k] || ''])).join('');
 function offPressed(b) {
   const off = b?.dataset?.off;
   if (!off) return false;
@@ -3748,9 +3751,10 @@ function offPressed(b) {
 // FOLDER-순서·색 ③-2: 사진 폴더(원드라이브·구글 드라이브) ⋯ 메뉴의 [색 고르기…][위로][아래로]. 값은 서버 app_folder_prefs에만 적고 클라우드의 실제 폴더는 바뀌지 않는다(이 앱에서만 보임).
 const lookMode = {od: createColorMode(), gd: createColorMode()};
 const sibsOf = (src, id) => { const t = src === 'gd' ? gdTree() : tree, f = photoFolderById(t, id); return f ? photoSubfolders(t, f.parent_id).map(x => x.id) : []; };
-function lookItems(src, id) {
+const lookColor = () => menuBtn('data-fl-act="color"', FOLDER_ROW_LABEL.color);
+function lookOrder(src, id) {
   const sib = sibsOf(src, id), i = sib.indexOf(id);
-  return menuBtn('data-fl-act="color"', '색 선택…') + (i > 0 ? menuBtn('data-fl-act="up"', '위로') : '') + (i >= 0 && i < sib.length - 1 ? menuBtn('data-fl-act="down"', '아래로') : '');
+  return (i > 0 ? menuBtn('data-fl-act="up"', '위로') : '') + (i >= 0 && i < sib.length - 1 ? menuBtn('data-fl-act="down"', '아래로') : '');
 }
 async function lookSave(job, failText) { try { await job(); } catch { notify(`${failText} 잠시 뒤 다시 해 주세요.`, {error:true}); } }
 // 메뉴 항목이 색·순서 것이면 처리하고 true.
@@ -3771,9 +3775,9 @@ const folderMenu = createAnchoredMenu({id:'photosFolderMenu', className:'od-link
     const sw = tree?.whole && !top && !treeWide() ? menuBtn('data-fm-sw', photoFolderById(tree, id)?.enabled === false ? '켜기(사진에 보이기)' : '끄기(사진에 안 보이기)') : '';
     // UI-폴더누르기한규칙·UI-폴더이름펼치기(11/24): 폰 나무 이름 누르기도 펼치기·접기만이라 들어가기는 이 메뉴 첫 줄(PC·폰 모두).
     const enter = !top ? menuBtn('data-fm-enter', FOLDER_ENTER_LABEL) : '';
-    return [enter, sw, can ? menuBtn('data-fm-new', '새 하위 폴더') : '', !top && can ? menuBtn('data-fm-rename', '이름 바꾸기') : '', !top && can ? menuBtn('data-fm-move', '옮기기…') : '',
-      !top ? lookItems('od', id) : '',
-      delBtn('data-fm-delete', folderDeleteOff('od', {top, can})), can ? '' : '<p class="od-link-status">바꾸려면 원드라이브를 다시 연결해 주세요</p>'].join('');
+    return folderMenuRowsHtml({open: enter, newFolder: can ? menuBtn('data-fm-new', FOLDER_ROW_LABEL.newFolder) : '', rename: !top && can ? menuBtn('data-fm-rename', FOLDER_ROW_LABEL.rename) : '',
+      move: !top && can ? menuBtn('data-fm-move', FOLDER_ROW_LABEL.move) : '', color: !top ? lookColor() : '', side: [sw, !top ? lookOrder('od', id) : ''],
+      delete: delBtn('data-fm-delete', folderDeleteOff('od', {top, can}))}) + (can ? '' : '<p class="od-link-status">바꾸려면 원드라이브를 다시 연결해 주세요</p>');
   },
   onAction:(b, {id, trigger}) => {
     if (offPressed(b)) return;
@@ -3797,8 +3801,9 @@ const phoneFolderMenu = createAnchoredMenu({id:'photosPhoneFolderMenu', classNam
     // 경로에서 만든 묶음 줄(사진이 직접 없음)은 들어갈 사진이 없어 들어가기·켜기·끄기가 없다(PHOTO-폰폴더나무).
     const enter = f && !f.group ? menuBtn('data-pfm-enter', FOLDER_ENTER_LABEL) : '';
     if (!phoneOps()) return enter + sw;
-    return [enter, sw, can ? menuBtn('data-pfm-new', '새 하위 폴더') : '', mov ? menuBtn('data-pfm-rename', '이름 바꾸기') : '', mov && !f.pending ? menuBtn('data-pfm-move', '옮기기…') : '',
-      f ? delBtn('data-pfm-delete', folderDeleteOff('phone', {ops: phoneOps(), trashable: !!f.pending || isPhoneTrashable(id)})) : '', mov || !can ? '' : '<p class="od-link-status">DCIM·Pictures 아래 폴더만 이름·위치를 바꿀 수 있어요</p>'].join('');
+    return folderMenuRowsHtml({open: enter, newFolder: can ? menuBtn('data-pfm-new', FOLDER_ROW_LABEL.newFolder) : '', rename: mov ? menuBtn('data-pfm-rename', FOLDER_ROW_LABEL.rename) : '',
+      move: mov && !f.pending ? menuBtn('data-pfm-move', FOLDER_ROW_LABEL.move) : '', side: [sw],
+      delete: f ? delBtn('data-pfm-delete', folderDeleteOff('phone', {ops: phoneOps(), trashable: !!f.pending || isPhoneTrashable(id)})) : ''}) + (mov || !can ? '' : '<p class="od-link-status">DCIM·Pictures 아래 폴더만 이름·위치를 바꿀 수 있어요</p>');
   },
   onAction:(b, {id, trigger}) => {
     if (offPressed(b)) return;
@@ -3813,7 +3818,7 @@ const phoneFolderMenu = createAnchoredMenu({id:'photosPhoneFolderMenu', classNam
 const gdEnterBtn = id => (treeWide() && id !== GDRIVE_TOP ? menuBtn('data-gfm-enter', FOLDER_ENTER_LABEL) : ''); // UI-폴더누르기한규칙: PC 나무 누르기는 펼침만이라 들어가기는 이 메뉴
 const gdFolderMenu = createAnchoredMenu({id:'photosGdFolderMenu', className:'od-link-menu', label:'구글 드라이브 폴더 메뉴', historyKey:'kptuPhotosGdFolderMenu',
   key:t => t.dataset.photosGfMore || '', onClose:() => lookMode.gd.onClose(),
-  render:id => (lookMode.gd.active(id) ? colorChoiceHtml(folderLook.color('gd', id)) : gdUsable() ? [gdEnterBtn(id), menuBtn('data-gfm-new', '새 하위 폴더'), menuBtn('data-gfm-rename', '이름 바꾸기'), lookItems('gd', id), delBtn('data-gfm-delete', '')].join('') : '<p class="od-link-status">구글 드라이브 · <span class="photos-gd-state">권한 없음</span></p>' + gdEnterBtn(id) + lookItems('gd', id) + delBtn('data-gfm-delete', folderDeleteOff('gd', {can: false}))),
+  render:id => (lookMode.gd.active(id) ? colorChoiceHtml(folderLook.color('gd', id)) : gdUsable() ? folderMenuRowsHtml({open: gdEnterBtn(id), newFolder: menuBtn('data-gfm-new', FOLDER_ROW_LABEL.newFolder), rename: menuBtn('data-gfm-rename', FOLDER_ROW_LABEL.rename), color: lookColor(), side: [lookOrder('gd', id)], delete: delBtn('data-gfm-delete', '')}) : '<p class="od-link-status">구글 드라이브 · <span class="photos-gd-state">권한 없음</span></p>' + gdEnterBtn(id) + lookItems('gd', id) + delBtn('data-gfm-delete', folderDeleteOff('gd', {can: false}))),
   onAction:(b, {id, trigger}) => {
     if (offPressed(b)) return;
     if (lookAction('gd', b, id, trigger, gdFolderMenu)) return;

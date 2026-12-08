@@ -28,7 +28,8 @@ function pressKeepFocus(tog, keep) {
 const togOf = row => row?.querySelector(':scope > button.ft-tog[aria-expanded]') || null;
 
 // 그 폴더만 보기(들어가기) 메뉴 글자 — 자료실·[파일]·노트·사진이 같은 이름을 쓴다(UI-폴더누르기한규칙).
-export const FOLDER_ENTER_LABEL = '이 폴더로 들어가기';
+// V91-MU1 ③: 글자는 폴더 줄 ⋯ 한 표(folder-row-menu.mjs)에 있다.
+export {FOLDER_ENTER_LABEL} from './folder-row-menu.mjs';
 
 // 탐색기 나무 누르기 한 곳(ftExplorePress) — 왼쪽 나무 | 오른쪽 그 폴더 내용인 화면(자료실·[파일]·노트 [폴더] 보기·사진 [폴더] — PC·펼친 폴드).
 // TREE-탐색기꺾쇠(S70-81b, 명진 2026-11-26 09:25 최종 결정, docs/design/standard-interactions.md T10 — 윈도 탐색기와 같게):
