@@ -33,6 +33,7 @@ import {isWeekendLabel} from './schedule.mjs';
 import {embedDoc, bodyWidthOf} from './embed.mjs';
 // 한글 파일 글자 색 기준 한 곳(앱 화면 색 토큰과 같은 값 — colors.mjs).
 import {DETAIL_HEADING_COLOR, CELL_TEXT_COLOR} from './colors.mjs';
+import {lineRuns} from '../cell-format.mjs';
 
 export const CHANGED_COLOR = '#0000FF';
 export const lineText = line => (typeof line === 'string' ? line : line.text);
@@ -412,6 +413,53 @@ export function colorizer(header) {
   };
   return {use, get added() { return added; }};
 }
+// V91-BR2(이슈 3763): 표 칸 글의 굵게 표기(**글**, cell-format.mjs) → 굵은 글자. 양식 글자 모양(charPr)을 복제해 <hh:bold/>만 더한 모양을
+// 머리에 더한다(같은 모양이 이미 있으면 그 번호). 색·크기·글꼴은 원래 모양 그대로. 붙인 문서(EMBEDDED)는 건드리지 않는다.
+export function bolder(header) {
+  const list = [...walk(header.root)].find(n => n.name === 'hh:charProperties');
+  const cache = new Map();
+  let added = 0;
+  const sig = n => JSON.stringify(('text' in n) ? n.text : [n.name, Object.entries(n.attrs).filter(([k]) => k !== 'id').sort(), n.children.map(sig)]);
+  const use = id => {
+    if (!list || id == null) return id;
+    if (cache.has(String(id))) return cache.get(String(id));
+    const chars = kids(list, 'hh:charPr');
+    const base = chars.find(c => c.attrs.id === String(id));
+    let out = String(id);
+    if (base && !kid(base, 'hh:bold')) {
+      const want = clone(base);
+      const at = want.children.findIndex(c => c?.name === 'hh:underline' || c?.name === 'hh:strikeout' || c?.name === 'hh:outline' || c?.name === 'hh:shadow');
+      want.children.splice(at < 0 ? want.children.length : at, 0, el('hh:bold'));
+      const hit = chars.find(c => c !== base && sig(c) === sig(want));
+      if (hit) out = hit.attrs.id;
+      else {
+        want.attrs.id = String(Math.max(0, ...chars.map(c => Number(c.attrs.id) || 0)) + 1);
+        list.children.push(want);
+        list.attrs.itemCnt = String(kids(list, 'hh:charPr').length);
+        added++; out = want.attrs.id;
+      }
+    }
+    cache.set(String(id), out);
+    return out;
+  };
+  return {use, get added() { return added; }};
+}
+// 글 한 덩이(hp:run 하나, 글 hp:t 하나)에 짝이 맞는 ** 가 있으면 굵은 덩이·보통 덩이로 나눈다. 그 밖의 덩이(그림·칸·여러 글)는 그대로.
+export function boldRuns(root, bold) {
+  const visit = node => {
+    if (EMBEDDED.has(node) || !Array.isArray(node.children)) return;
+    if (node.name === 'hp:p') {
+      node.children = node.children.flatMap(run => {
+        if (run?.name !== 'hp:run' || run.children.length !== 1 || run.children[0]?.name !== 'hp:t' || !run.children[0].children.every(c => c && 'text' in c)) return [run];
+        const text = textOf(run.children[0]), parts = lineRuns(text);
+        if (!parts.some(r => r.bold)) return [run];
+        return parts.filter(r => r.text).map(r => el('hp:run', {...run.attrs, charPrIDRef: r.bold ? bold.use(run.attrs.charPrIDRef) : run.attrs.charPrIDRef}, [el('hp:t', {}, [{text: r.text}])]));
+      });
+    }
+    for (const c of node.children) if (c && typeof c === 'object' && 'name' in c) visit(c);
+  };
+  visit(root);
+}
 // 표 칸(hp:tc) 안 모든 글(칸 안 칸 포함)의 글자 모양을 검정으로. 붙인 문서(EMBEDDED)는 그 문서 모양 그대로 둔다.
 export function blackenCells(root, paint) {
   const visit = (node, inCell) => {
@@ -505,8 +553,10 @@ export function buildReport(template, data, {profile} = {}) {
   ];
   sec.root.children = body;
   plainParagraphs(sec.root, header);
+  const bold = bolder(header);
+  boldRuns(sec.root, bold);
   blackenCells(sec.root, paint);
-  headerChanged ||= paint.added > 0;
+  headerChanged ||= paint.added > 0 || bold.added > 0;
   renumber(sec.root);
   const metrics = headerMetrics(header);
   for (const tbl of [...walk(sec.root)].filter(n => n.name === 'hp:tbl' && !EMBEDDED.has(n))) layoutTable(tbl, metrics);
