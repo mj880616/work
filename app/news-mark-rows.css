@@ -6,6 +6,8 @@
 #appView :is(#outsideView, #basketView, #readingView) .nh-pick{ flex:0 0 auto; margin:4px 2px 0 0; }
 #appView :is(#outsideView, #basketView, #readingView) .nh-row .nh-open{ flex:1 1 auto; min-width:0; height:auto; min-height:0; display:flex; flex-direction:column; align-items:stretch; justify-content:flex-start; gap:3px; margin:0; padding:0; border:0; background:transparent; color:var(--kptu-ink); font:inherit; text-align:left; cursor:pointer; }
 #appView :is(#outsideView, #basketView, #readingView) .nh-q{ display:-webkit-box; -webkit-line-clamp:4; -webkit-box-orient:vertical; overflow:hidden; padding-left:8px; border-left:3px solid var(--kptu-warning); font-size:13.5px; line-height:1.55; white-space:pre-line; overflow-wrap:anywhere; }
+/* V91-HL4: 형광 줄(칠하기 = 저장)은 띠 색 = 그 줄의 형광 색(공용 색 칸 .hl-c-<색>의 --hl-c, base-ui.css). 옛 밑줄 줄은 위 갈색 띠 그대로. */
+#appView :is(#outsideView, #basketView, #readingView) .nh-row.nh-pen .nh-q{ border-left-color:var(--hl-c, var(--kptu-warning)); }
 #appView :is(#outsideView, #basketView, #readingView) .nh-memo{ margin-left:11px; font-size:12.5px; color:var(--kptu-ink); opacity:.85; overflow-wrap:anywhere; }
 #appView :is(#outsideView, #basketView, #readingView) .nh-k,.hl-menu .hl-menu-k{ margin-right:4px; font-size:11px; color:var(--kptu-muted); }
 #appView :is(#outsideView, #basketView, #readingView) .nh-meta{ display:flex; flex-wrap:wrap; gap:0 6px; margin-left:11px; font-size:11.5px; color:var(--kptu-muted); }
