@@ -108,7 +108,7 @@ for (const width of [412, 884, 1440]) {
     await expect(items(page)).toHaveCount(5);
     // [매체 ▾] → 'Fake Wire'만: 서버에 그 news- 키만 묻는다.
     await page.locator('.sf-tools [data-nw-media]').click();
-    await expect(leftNames(page)).toHaveText(['전체 글', '사회운동 묶음', '언론 묶음', '언론 국내', '언론 국제']);
+    await expect(leftNames(page)).toHaveText(['전체 글', '사회운동 전체', '언론 전체', '언론 국내', '언론 국제']);
     await expect(page.locator('#nwMediaPicker [data-lu-move-folder="t:media"] .lu-move-tag')).toHaveText('선택됨');
     await expect(rightNames(page)).toHaveText(['「언론 국내」 전체 보기', '가짜노동신문']);
     await openPane(page, 'r:foreign');

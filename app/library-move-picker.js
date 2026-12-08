@@ -29,7 +29,7 @@ const wide=()=>typeof matchMedia==='function'&&matchMedia('(min-width:761px)').m
 const coarse=()=>typeof matchMedia==='function'&&matchMedia('(pointer:coarse)').matches;
 
 // S51-8 NEWS-전면개편 P4b: News [매체: 전체 ▾]도 같은 창을 쓴다 — id·창 이름·찾기 칸 글자·아래 단추 줄(foot:false면 없음)만 바꿔 연다. 기본값은 지금 그대로(폴더로 옮기기).
-//   줄에 dot(색 토큰 var(...))이 있으면 폴더 그림 대신 작은 색 점, current 표시 글자는 currentTag로 바꾼다.
+//   current 표시 글자는 currentTag로 바꾼다.
 //   folderIcons:false면(매체 고르기) 점 없는 줄에 폴더 그림을 그리지 않는다.
 //   S67-39: 줄에 tag가 있으면 그 줄만 currentTag 대신 그 글자를 꼬리표로 단다(예: 사업 보고 자료 고르기의 '다른 보고에 있음').
 // V91-MD1 ② 매체 고르기 C안: panes:true면 찾지 않을 때 줄을 두 칸으로 그린다(picker-panes.mjs) — 왼쪽 깊이 0 줄(묶음), 오른쪽 그 묶음의 매체(깊이 1 줄, 이름 앞 첫 글자 네모).
@@ -107,10 +107,10 @@ export function createMovePicker({esc,id='luMovePicker',label='폴더로 옮기�
   // 줄 하나의 그리는 곳. nav 줄(폴더로 들어가기·위로)은 고르기 표시 없이 data-lu-move-nav만 단다.
   const item=(r,labeled)=>{
     const nav=r.nav!==undefined,chev=t=>`<span class="lu-move-chev" aria-hidden="true">${t}</span>`;
-    const attrs=r.pane?` class="lu-move-item lu-move-pane${r.open?' is-open':''}" data-lu-move-pane="${esc(r.id)}" aria-expanded="${!!r.open}" title="${esc(r.label)}" style="--lu-depth:0"`
+    const attrs=r.pane?` class="lu-move-item lu-move-pane${r.open?' is-open':''}${r.sub?' lu-move-sub':''}" data-lu-move-pane="${esc(r.id)}" aria-expanded="${!!r.open}" title="${esc(r.label)}" style="--lu-depth:0"`
       :nav?` class="lu-move-item lu-move-nav${r.back?' lu-move-back':''}" data-lu-move-nav="${esc(r.nav)}" title="${esc(r.label||r.name)}" style="--lu-depth:0"`
-      :` class="lu-move-item${r.here?' lu-move-here':''}" ${r.here?'data-lu-move-here':`data-lu-move-folder="${esc(r.id)}"`}${r.into?' data-lu-move-kids':''}${r.enabled||r.into?'':' aria-disabled="true"'}${r.current?' aria-current="true"':''}${state?.multi&&r.enabled?` aria-pressed="${state.chosen.has(r.id)}"`:''}${state?.drillOn&&!r.into&&r.enabled?` aria-pressed="${state.pick===r.id}"`:''}${r.reason?` title="${esc(r.reason)}"`:` title="${esc(r.label)}"`} style="--lu-depth:${labeled||state?.drillOn?0:r.depth}"`;
-    const lead=r.mark?`<span class="lu-move-mark" aria-hidden="true">${esc(markOf(r.name))}${r.dot?`<span class="lu-move-dot ui-color-dot" style="--lu-dot:${esc(r.dot)}"></span>`:''}</span>`:nav?(r.back?chev('‹'):pickIconHtml(r)):r.dot?`<span class="lu-move-dot ui-color-dot" style="--lu-dot:${esc(r.dot)}" aria-hidden="true"></span>`:folderIcons?pickIconHtml(r):'';
+      :` class="lu-move-item${r.here?' lu-move-here':''}${r.sub?' lu-move-sub':''}" ${r.here?'data-lu-move-here':`data-lu-move-folder="${esc(r.id)}"`}${r.into?' data-lu-move-kids':''}${r.enabled||r.into?'':' aria-disabled="true"'}${r.current?' aria-current="true"':''}${state?.multi&&r.enabled?` aria-pressed="${state.chosen.has(r.id)}"`:''}${state?.drillOn&&!r.into&&r.enabled?` aria-pressed="${state.pick===r.id}"`:''}${r.reason?` title="${esc(r.reason)}"`:` title="${esc(r.label)}"`} style="--lu-depth:${labeled||state?.drillOn?0:r.depth}"`;
+    const lead=r.mark?`<span class="lu-move-mark" aria-hidden="true">${esc(markOf(r.name))}</span>`:nav?(r.back?chev('‹'):pickIconHtml(r)):folderIcons?pickIconHtml(r):'';
     const name=nav?r.name:r.here?'이 폴더로':labeled?r.label:r.name;
     const tag=nav?'':state?.drillOn&&state.pick===r.id?'선택됨':(r.current||r.tag)?(r.tag||currentTag):'';
     return `<button type="button"${attrs}>${lead}${nav?'':extra(r)}<span class="lu-move-name">${esc(name)}</span>${tag?`<span class="lu-move-tag">${esc(tag)}</span>`:''}${r.meta?`<span class="lu-move-meta">${esc(r.meta)}</span>`:''}${nav&&!r.back?chev('›'):''}${r.into?'<span class="lu-move-chev lu-move-into" aria-hidden="true"></span>':''}</button>`;

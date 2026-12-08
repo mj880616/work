@@ -80,7 +80,7 @@
 #nwMediaPicker .lu-move-item{ justify-content:flex-start; gap:6px; }
 #nwMediaPicker .lu-move-item .lu-move-tag{ margin-left:auto; }
 #nwMediaPicker .lu-move-item[aria-current="true"]{ opacity:1; cursor:pointer; font-weight:var(--ds-weight-medium,500); }
-#nwMediaPicker .lu-move-dot{ background:var(--lu-dot); } /* 크기·모양은 공용 .ui-color-dot */
+#nwMediaPicker .lu-move-sub{ padding-left:calc(var(--ds-space-3,12px) + 6px); } /* 중분류 줄은 자기 묶음 줄 아래에 들여 쓴다 */
 
 /* 글 줄 전체가 눌린다: 제목 단추의 ::after가 줄을 덮고, 줄 안 다른 단추·접기·칩은 그 위에 둔다(키보드는 제목 단추 하나에 Enter). */
 #appView #outsideView .now-row{ position:relative; }

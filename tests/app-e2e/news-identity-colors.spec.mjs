@@ -69,13 +69,12 @@ for (const [width, scheme] of [[1280, 'light'], [412, 'light'], [412, 'dark'], [
     expect((await paint(page, 'p7')).img).toBe('none');
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     if (process.env.ID_SHOT) await page.screenshot({ path: `${process.env.ID_SHOT}/news-${width}-${scheme}.png` });
-    // 매체 고르기 창 점도 막대와 같은 색(공공운수노조 3색).
+    // 매체 고르기 창에는 색 동그라미가 없다(V92-MD4, 요청 #3861).
     if (width === 1280 && scheme === 'light') {
       await page.locator('[data-nw-media]').click();
       await openPane(page, 'g:labor');
-      const dot = page.locator('#nwMediaPicker [data-lu-move-folder="s:kptu"] .lu-move-dot');
-      await expect(dot).toBeVisible();
-      expect(await dot.evaluate(el => getComputedStyle(el).backgroundImage)).toMatch(/^linear-gradient/);
+      await expect(page.locator('#nwMediaPicker [data-lu-move-folder="s:kptu"]')).toBeVisible();
+      await expect(page.locator('#nwMediaPicker .lu-move-dot, #nwMediaPicker .ui-color-dot')).toHaveCount(0);
       if (process.env.ID_SHOT) await page.screenshot({ path: `${process.env.ID_SHOT}/picker-${width}-${scheme}.png` });
     }
     expect(errors).toEqual([]);
