@@ -164,7 +164,7 @@ export function topDown(folders) {
  */
 export async function mirrorLibrary({ libraryId, db, drive, now = Date.now, clock = Date.now, budgetMs = MIRROR_BUDGET_MS }) {
   const started = now();
-  const out = { ok: true, state: 'not_aligned', folders_made: 0, folders_fixed: 0, files_moved: 0, cant: 0, pending: 0, left: 0, more: false, stopped: false, stage: null, app_renamed: 0, app_moved: 0, conflicts: 0, stamped: 0, drive_wins: 0 };
+  const out = { ok: true, state: 'not_aligned', folders_made: 0, folders_fixed: 0, files_moved: 0, cant: 0, pending: 0, left: 0, more: false, stopped: false, stage: null, app_renamed: 0, app_moved: 0, conflicts: 0, stamped: 0, drive_wins: 0, not_owned: 0 };
   if (typeof libraryId !== 'string' || !DRIVE_ID.test(libraryId)) return { ...out, state: 'none' };
   let lib;
   try { lib = await drive.get(libraryId); } catch (e) { return { ...out, ok: false, code: 'drive_unavailable', stage: 'library', pending: 1 }; }
@@ -266,8 +266,8 @@ export async function mirrorLibrary({ libraryId, db, drive, now = Date.now, cloc
     const managed = [libraryId, ...pair.values()];
     try { await listMany(managed); } catch (e) { failed(e, 'list'); }
     if (!out.stopped) {
-      const where = new Map(), parentsOf = new Map();
-      for (const folderId of managed) for (const c of childrenOf(folderId)) if (c.mimeType !== FOLDER_MIME) { where.set(c.id, folderId); parentsOf.set(c.id, Array.isArray(c.parents) && c.parents.length ? c.parents : [folderId]); }
+      const where = new Map(), parentsOf = new Map(), notOwned = new Set();
+      for (const folderId of managed) for (const c of childrenOf(folderId)) if (c.mimeType !== FOLDER_MIME) { where.set(c.id, folderId); parentsOf.set(c.id, Array.isArray(c.parents) && c.parents.length ? c.parents : [folderId]); if (c.ownedByMe === false) notOwned.add(c.id); }
       const itemOf = new Map((await db.items()).map(i => [i.document_id, i]));
       const followNow = clock(); // 옮긴 시각과 견주는 실제 시각(now는 시간 한도용 — 시험이 작은 수로 돌림)
       const todo = [];
@@ -279,6 +279,8 @@ export async function mirrorLibrary({ libraryId, db, drive, now = Date.now, cloc
         const target = folderId ? pair.get(folderId) : libraryId;
         if (!target) { out.pending++; continue; }
         if (target === cur) continue;
+        // V93-LB2(요청 #3838 ③): 내 파일이 아닌 원본(공유받은 파일)은 드라이브에서 옮기지 않는다(앱 자리만 바뀜 — 남의 원본 자리를 건드리지 않음).
+        if (notOwned.has(file)) { out.not_owned++; continue; }
         // S71-05: 드라이브에서 사람이 옮긴 것(따라가기가 자료실을 고칠 것)은 덮지 않는다 — followTarget 한 곳의 규칙.
         if (followTarget({ item, parents: parentsOf.get(file), appPair: pair, pairOf: appOfDrive, libraryId, now: followNow }).to) { out.drive_wins++; continue; }
         todo.push([file, cur, target]);
