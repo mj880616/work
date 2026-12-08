@@ -10,6 +10,8 @@
 //   끌어오는 파일(공용 부품의 속 — 예: anchored-menu.js·details-menu-back.js가 부르는 menu-dismiss.js)도 전체(OPS-시험선택구멍, 2026-11-27).
 // - 문서 등 앱·시험과 상관없는 파일만 고쳤으면 시험 없음.
 // - merge queue(merge_group)·main push·매일 정기 실행은 이 계산 없이 늘 전체다(workflow가 정함).
+// - 화면 사진 시험(visual-baseline.spec.mjs, 주요 화면 약 20개 × PC·폰)은 PR에서 '화면 파일'을 고쳤을 때만 돈다(CI-사진시험좁히기,
+//   2026-12-09 사용자 결정). 전체(mode 'full')여도 화면 파일이 없으면 사진 시험만 빼고 나머지는 그대로 전체다(결과의 visual·fullSpecs).
 //
 //   node scripts/ci/e2e-select.mjs <changed-list-file> <out.json>
 //       changed-list-file = `git diff --name-only -z base...head` 결과(NUL 또는 줄바꿈 구분).
@@ -331,11 +333,43 @@ export function shardsFor(selection, timingFiles = loadTimingFiles()) {
   return Math.min(MAX_SHARDS, Math.max(1, Math.ceil(weight / SPECS_PER_SHARD)));
 }
 
+// CI-사진시험좁히기(2026-12-09 사용자 결정 "무거운 검사(화면 사진 20개)는 화면 PR에만"): 화면 사진 시험을 돌릴지 가르는 '화면 파일'.
+// 화면 파일 = app/ 아래 IGNORE가 아닌 파일 + 사진 시험 파일·기준 사진 폴더 + 사진 시험이 (정적 import로) 부르는 시험 도구 파일
+// + 브라우저 판이 바뀌는 파일(setup-playwright·package(-lock).json). 사진 시험이 부르는 도구는 손 목록이 아니라 import를 따라 계산한다.
+export const VISUAL_SPEC = `${SPEC_DIR}/visual-baseline.spec.mjs`;
+const BROWSER_VERSION_PATTERNS = [/^\.github\/actions\/setup-playwright\//, /^(package|package-lock)\.json$/];
+// 사진 시험이 정적 import로 (여러 층) 부르는 시험 안 파일들.
+export function visualDeps(testFiles) {
+  const deps = new Set();
+  const stack = [VISUAL_SPEC];
+  while (stack.length) {
+    const cur = stack.pop();
+    for (const m of (testFiles.get(cur) || '').matchAll(STATIC_IMPORT)) {
+      const target = posix.normalize(posix.join(posix.dirname(cur), m[1]));
+      if (!testFiles.has(target) || deps.has(target)) continue;
+      deps.add(target);
+      stack.push(target);
+    }
+  }
+  return deps;
+}
+export function isVisualFile(file, testFiles, deps = visualDeps(testFiles)) {
+  if (file.startsWith('app/')) return !IGNORE_PATTERNS.some(re => re.test(file));
+  if (file === VISUAL_SPEC || file.startsWith(VISUAL_SPEC + '-snapshots/')) return true;
+  if (deps.has(file)) return true;
+  return BROWSER_VERSION_PATTERNS.some(re => re.test(file));
+}
+
 // changed: 고친 파일 목록. appFiles·testFiles: Map<경로, 내용>(지금 PR head 기준).
 export function select(changed, appFiles, testFiles) {
   const reasons = [];
+  // 사진 시험 포함 여부: 고친 파일 중에 화면 파일이 있을 때만(전체일 때 결과의 visual·fullSpecs로 workflow가 따른다).
+  const visualDepsSet = visualDeps(testFiles);
+  const visual = changed.some(f => isVisualFile(f, testFiles, visualDepsSet));
   const full = reason => {
-    const out = {mode: 'full', specs: [], reasons: [...reasons, reason]};
+    const out = {mode: 'full', specs: [], visual, reasons: [...reasons, reason]};
+    // 화면 파일이 없으면 전체에서 사진 시험만 뺀 목록(파일 하나씩). 있으면 이 필드 없음 = 폴더 통째(사진 포함).
+    if (!visual) out.fullSpecs = [...testFiles.keys()].filter(f => /^tests\/app-e2e\/[^/]+\.spec\.mjs$/.test(f) && f !== VISUAL_SPEC).sort();
     out.shards = shardsFor(out);
     return out;
   };
@@ -415,7 +449,7 @@ export function select(changed, appFiles, testFiles) {
     hits.forEach(s => picked.add(s));
     reasons.push(`${file}: 시험 ${hits.size}개`);
   }
-  const out = picked.size ? {mode: 'some', specs: [...picked].sort(), reasons} : {mode: 'none', specs: [], reasons};
+  const out = picked.size ? {mode: 'some', specs: [...picked].sort(), visual: picked.has(VISUAL_SPEC), reasons} : {mode: 'none', specs: [], visual: false, reasons};
   out.shards = shardsFor(out);
   return out;
 }
@@ -458,7 +492,9 @@ function main(argv) {
   if (argv[0] === '--has') {
     const sel = JSON.parse(readFileSync(argv[1], 'utf8'));
     const wanted = argv.slice(2);
-    process.stdout.write(sel.mode === 'full' || wanted.some(s => sel.specs.includes(s)) ? 'true' : 'false');
+    // 전체여도 사진 시험을 뺀 전체(visual:false)면 사진 시험만 찾는 질문은 false.
+    const inFull = s => !(sel.visual === false && s === VISUAL_SPEC);
+    process.stdout.write((sel.mode === 'full' && wanted.some(inFull)) || wanted.some(s => sel.specs.includes(s)) ? 'true' : 'false');
     return;
   }
   const [listFile, outFile] = argv;
@@ -467,7 +503,7 @@ function main(argv) {
   const {appFiles, testFiles} = loadRepo('.');
   const sel = select(changed, appFiles, testFiles);
   writeFileSync(outFile, JSON.stringify(sel, null, 2));
-  console.log(`mode=${sel.mode} specs=${sel.specs.length} shards=${sel.shards}`);
+  console.log(`mode=${sel.mode} specs=${sel.specs.length} shards=${sel.shards} visual=${sel.visual}${sel.fullSpecs ? ` fullSpecs=${sel.fullSpecs.length}(사진 시험 뺌)` : ''}`);
   for (const r of sel.reasons) console.log(`- ${r}`);
   for (const s of sel.specs) console.log(`  ${s}`);
 }
