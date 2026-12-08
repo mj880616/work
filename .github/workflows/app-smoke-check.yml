@@ -5,6 +5,9 @@ on:
     branches: [main]
     paths:
       - 'app/**'
+      - 'scripts/photo-clip/**'
+      - '.github/workflows/photo-clip-build.yml'
+      - 'tests/photo-clip-dict.test.mjs'
       - 'cloudflare/**'
       - 'tests/domain/bokdoong-router.test.mjs'
       - 'tests/web2-csp.test.mjs'
@@ -379,6 +382,9 @@ on:
     branches: [main]
     paths:
       - 'app/**'
+      - 'scripts/photo-clip/**'
+      - '.github/workflows/photo-clip-build.yml'
+      - 'tests/photo-clip-dict.test.mjs'
       - 'cloudflare/**'
       - 'tests/domain/bokdoong-router.test.mjs'
       - 'tests/web2-csp.test.mjs'
@@ -1436,6 +1442,9 @@ jobs:
 
       - name: Check phone photo words switch line (PHOTO-찾는말 ④)
         run: node --test tests/phone-photo-words-line.test.mjs
+
+      - name: Check photo clip words dictionary and build workflow (PHOTO-찾는말 ② PV1)
+        run: node --test tests/photo-clip-dict.test.mjs
 
       - name: Check shared settings rows (UI-설정줄, S71-36 PROFILE-설정화면)
         run: node --test tests/settings-list.test.mjs
