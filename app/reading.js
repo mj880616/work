@@ -1,6 +1,6 @@
 // S68-09 READ-읽을거리함 화면(?view=reading, 메뉴 '읽을 거리'). #readingView의 유일한 그리기 주인. 명진 11/22 13:28 "Raindrop 가져올 것 ㄱ", 13:42 "B: 메뉴에 새 칸".
 // - 목록(시안 ②): 줄마다 안 읽음 점 · 제목 · 사이트 · 날짜 한 줄, 사업영역 꼬리표. 보기 탭 [안 읽음 n][전체][밑줄](공용 ⑤, 폰은 하단바 위 가운데 · 좌우로 밀어 옆 탭 — S68-48). [+ 추가]는 주소 한 칸.
-// - 보기(시안 ③): 받아 둔 원문 사본 + 고른 글 [밑줄 저장]·메모(공용 text-select-bar.js·text-highlights.js, 밑줄 표 app_news_highlights 종류 'reading')
+// - 보기(시안 ③): 받아 둔 원문 사본 + 고른 글 형광펜·메모(공용 text-select-bar.js·text-highlights.js, 밑줄 표 app_news_highlights 종류 'reading')
 //   + [밑줄을 노트로](밑줄 문장 + 출처 → 기존 노트 만들기 길) · [사업에 연결](공용 사업영역 고르기 창) · [읽음]. 폰은 목록 대신(뒤로 = 목록), 761px~는 오른쪽 칸.
 // - 원래 페이지 링크는 늘 보인다. 저장·원문 받기 실패는 한 줄 상태로. 원문은 글자로만 그린다(textContent — HTML·스크립트 실행 없음).
 // - 서버 저장만(reading-data.js, owner RLS). 기기 저장 없음.
@@ -19,7 +19,7 @@ import {OUTSIDE, OUTSIDE_NAME, ALL, NAME_MAX, FOLDER_DEPTH_LIMIT, keepFolder, fo
 import {ftExplorePress, ftHoverExpander, ftKeepPlace, ftBindTreeArrows} from './folder-tree-press.mjs';
 import {ftBoxHtml, ftFolderRowHtml} from './folder-tree-ui.mjs';
 import {setDragGhostImage} from './drag-ghost.js';
-import {loadHighlights, highlightsNow, sourceHighlights, sourceMarks, highlightById, onHighlights, paintMarks, bindMarks, saveFromSelection, noteFromSelection, noteWithNotice, revealMark, openMarkMenu, markActions} from './text-highlights.js';
+import {loadHighlights, highlightsNow, sourceHighlights, sourceMarks, highlightById, onHighlights, paintMarks, bindMarks, noteFromSelection, noteWithNotice, revealMark, openMarkMenu, markActions} from './text-highlights.js';
 import {highlightRowHtml} from './now-highlights.js';
 import {sourceTag} from './text-highlights-model.mjs';
 import {visibleMarks, marksNewsOn} from './note-news-marks-model.mjs';
@@ -844,7 +844,7 @@ async function makeNote(id) {
 }
 async function marksToNote(id) {
   const marks = sourceHighlights('reading', id);
-  if (!marks.length) { notify('밑줄이 없어요 · 글을 선택하고 [밑줄 저장]을 먼저 눌러 주세요', {record: false}); return; }
+  if (!marks.length) { notify('밑줄이 없어요', {record: false}); return; }
   await noteWithNotice([...marks].reverse());
 }
 async function remove(id, anchor) {
@@ -1050,7 +1050,7 @@ function bind() {
   ftBindTreeArrows(); // 폴더 나무 → ← ↑ ↓(공용, 문서에 한 번만 붙음)
   detailBox = v.querySelector('[data-rd-detail]');
   bindMarks(detailBox);
-  bindSelectZone(detailBox, {zone: '[data-rd-prose]', source: () => sourceOf(rowOf(state.open)), onSave: saveFromSelection, onNote: noteFromSelection, marks: markActions}); // S70-80: 형광펜 켬
+  bindSelectZone(detailBox, {zone: '[data-rd-prose]', source: () => sourceOf(rowOf(state.open)), onNote: noteFromSelection, marks: markActions}); // S70-80: 형광펜 켬, V89-HL2: [밑줄 저장] 없앰·[메모]
   onHighlights(() => { if (window.KPTURouter?.current === 'reading') draw(); });
   // 노트 폴더 잠금이 풀리거나 잠기면 [밑줄] 탭의 노트 밑줄이 바뀐다(노트 › 밑줄과 같게).
   window.addEventListener('kptu:feature-lock-changed', () => { if (window.KPTURouter?.current === 'reading') drawList(); });
