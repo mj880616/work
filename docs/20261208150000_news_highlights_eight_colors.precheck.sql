@@ -2,7 +2,7 @@
 -- 적용 전 기대: 모두 예. 운영의 형광 색 검사 정의를 직접 판정한다(저장소 이력만으로 확정하지 않음).
 -- expect: mark check definition = 기록
 -- expect: recent migrations = 기록
-select 'new migration absent' as item,case when not exists(select 1 from supabase_migrations.schema_migrations where version='20261208110000') then '예' else '아니오' end as value
+select 'new migration absent' as item,case when not exists(select 1 from supabase_migrations.schema_migrations where version='20261208150000') then '예' else '아니오' end as value
 union all select 'marks migration recorded',case when exists(select 1 from supabase_migrations.schema_migrations where version='20261125113000' and name='news_highlights_marks') then '예' else '아니오' end
 union all select 'exactly one mark check, validated, five colors',case when (select count(*) from pg_constraint where connamespace='public'::regnamespace and conname='app_news_highlights_mark_check')=1
   and (select count(*) from pg_constraint where conrelid=to_regclass('public.app_news_highlights') and conname='app_news_highlights_mark_check' and contype='c' and convalidated

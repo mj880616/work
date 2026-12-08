@@ -141,7 +141,7 @@ export async function replyFromSelection(info) {
 // 글 안에만 칠하는 표시(같은 표, mark_kind 'highlight'). 내 작업공간 주인만(기존 RLS 그대로). 메모·모아 보기 없음.
 // 색 기억 = 가장 최근에 칠하거나 색을 바꾼 형광 줄의 색(서버 줄 — 기기 저장 없음, 다른 기기에서도 같다).
 const markFail = e => (e?.status === 400 ? '형광펜을 아직 쓸 수 없어요 · 곧 열려요' : failNote(e));
-// V89-HL2: 새 세 색(진한 초록·파랑·분홍)은 서버 검사(DB 20261208110000)가 적용되기 전에는 거절된다 — 깨지지 않고 한 줄 안내만.
+// V89-HL2: 새 세 색(진한 초록·파랑·분홍)은 서버 검사(DB 20261208150000)가 적용되기 전에는 거절된다 — 깨지지 않고 한 줄 안내만.
 export const NEW_COLOR_REFUSED = '이 색은 아직 저장되지 않아요 · 옅은 네 색이나 주황으로 칠해 주세요';
 const colorFail = (e, color) => (e?.status === 400 && isNewColor(color) ? NEW_COLOR_REFUSED : markFail(e));
 let usedNow = ''; // 이 탭에서 막 쓴 색(칠한 표시를 다 지워도 이어 쓰게). 서버 줄에서 읽은 색이 기본.

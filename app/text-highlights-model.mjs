@@ -11,7 +11,7 @@ export const HL_TYPES = Object.freeze(['news', 'outside', 'telegram', 'note', 'r
 // (DB 20261125090000). mark_kind 비움 = 지금까지의 '밑줄 저장'(모아 보기에 나옴), 'highlight' = 형광펜(글 안에만 칠하고 모아 보기에는 안 나옴).
 // 색은 톤다운 다섯 가지(DB 검사와 같음), 비면 노랑. 표시 하나 = 원본 종류 + 원본 id + 위치(고른 글·앞뒤 글) + 모양 + 색.
 // V89-HL2(사용자 결정 2026-12-08, 시안 docs/design/approved/read-highlight-memo-bookmark.html 1-가): 여덟 색 = 옅은 넷(노랑·초록·파랑·분홍) + 진한 넷(주황·진한 초록·진한 파랑·진한 분홍).
-// 앞 다섯 값은 DB 20261125113000 그대로(기존 줄 보존), 뒤 셋은 DB 20261208110000이 더한다. 진한 노랑 자리는 기존 주황을 그대로 쓴다(기존 주황 줄이 그대로 맞게).
+// 앞 다섯 값은 DB 20261125113000 그대로(기존 줄 보존), 뒤 셋은 DB 20261208150000이 더한다. 진한 노랑 자리는 기존 주황을 그대로 쓴다(기존 주황 줄이 그대로 맞게).
 // 화면 토큰 이름은 밑줄 대신 '-'(공용 색 칸 color-swatch.mjs가 var(--소문자-숫자-줄표)만 받는다): deep_green → --kptu-hl-mark-deep-green.
 export const MARK_COLORS = Object.freeze(['yellow', 'green', 'blue', 'pink', 'orange', 'deep_green', 'deep_blue', 'deep_pink']);
 export const OLD_MARK_COLORS = Object.freeze(['yellow', 'green', 'blue', 'pink', 'orange']);
@@ -19,7 +19,7 @@ export const MARK_COLOR_NAMES = Object.freeze({yellow: '노랑', green: '초록'
 export const DEFAULT_COLOR = 'yellow';
 export const markColor = v => (MARK_COLORS.includes(v) ? v : DEFAULT_COLOR);
 export const markToken = v => markColor(v).replace(/_/g, '-');
-// 서버(DB 20261208110000 적용 전)가 거절할 수 있는 새 색인가 — 거절되면 화면은 '옛 다섯 색으로' 한 줄 안내만 한다.
+// 서버(DB 20261208150000 적용 전)가 거절할 수 있는 새 색인가 — 거절되면 화면은 '옛 다섯 색으로' 한 줄 안내만 한다.
 export const isNewColor = v => MARK_COLORS.includes(v) && !OLD_MARK_COLORS.includes(v);
 // 메모(app_memos, 결정 G): 고른 글에 단 메모는 고른 글 사본(quote, DB 1~1000자)으로 글 안 자리를 찾는다. 1000자를 넘는 고른 글은 앞 1000자.
 export const MEMO_QUOTE_MAX = 1000;
