@@ -160,6 +160,8 @@ export function createMovePicker({esc,id='luMovePicker',label='폴더로 옮기�
     const leftHtml=sp.left.map(r=>item(sp.kids.has(r.id)?{...r,pane:true,open:r.id===open,meta:String(r.count),current:false,depth:0}:{...r,depth:0},true)).join('');
     const rightHtml=head?item({...head,name:`「${head.name}」 전체 보기`,label:`「${head.name}」 전체 보기`,depth:0},true)+(sp.kids.get(open)||[]).map(r=>item({...r,depth:0,mark:true},false)).join(''):'';
     const keepLeft=list.querySelector('.lu-move-left')?.scrollTop??null;
+    // V92-MD3: 칸 높이는 줄 수로 정한다(가장 긴 쪽) — 안쪽 스크롤 없이 줄을 다 보이고, 묶음을 눌러도 높이는 그대로.
+    list.style.setProperty('--lu-rows',String(Math.max(sp.left.length,...[...sp.kids.values()].map(k=>k.length+1))));
     list.innerHTML=`<div class="lu-move-left" role="group" aria-label="묶음">${leftHtml}</div><div class="lu-move-right" role="group" aria-label="${esc(head?.name||'')} 매체">${rightHtml}</div>`;
     // 왼쪽 목록은 누르기 전 자리를 지키되(처음 열 때는 맨 위), 열린 묶음 줄이 가려져 있으면 보이게 민다.
     const L=list.querySelector('.lu-move-left'),O=L?.querySelector('.is-open');
@@ -215,10 +217,21 @@ export function createMovePicker({esc,id='luMovePicker',label='폴더로 옮기�
   function position(){
     if(!state||panel.hidden)return;
     const maxH=Math.max(160,Math.min(440,innerHeight-EDGE*2));
+    // V92-MD3: 폰의 두 칸 창은 하단 메뉴 위까지 쓰는 시트다(칸마다 높이를 묶지 않고, 스크롤이 필요하면 창 목록 하나만 민다).
+    if(panel.classList.contains('lu-move-panes-on')&&!wide()){
+      clearAnchored(panel);
+      for(const k of ['inset','margin','left','top','right','bottom','width'])panel.style.removeProperty(k);
+      panel.classList.add('lu-move-sheet');
+      const room=Math.max(160,Math.floor(innerHeight-(parseFloat(getComputedStyle(panel).bottom)||0)-EDGE-(window.visualViewport?.offsetTop||0)))+'px';
+      if(panel.style.height!==room)panel.style.height=room;
+      if(panel.style.maxHeight!==room)panel.style.maxHeight=room;
+      return;
+    }
+    panel.style.removeProperty('height');
     if(state.place==='below'){
       // S54-04: 버튼 아래 창은 폰·PC 모두 공용 자리 함수 하나로(새 자리 계산 없음).
       panel.classList.remove('lu-move-sheet');
-      placeAnchored(panel,state.anchor,{maxWidth:state.width||WIDTH,maxHeight:440,gap:GAP,edge:EDGE,bottomInset:bottomInset()});
+      placeAnchored(panel,state.anchor,{maxWidth:state.width||WIDTH,maxHeight:panel.classList.contains('lu-move-panes-on')?Math.max(440,innerHeight-EDGE*2):440,gap:GAP,edge:EDGE,bottomInset:bottomInset()});
       return;
     }
     panel.classList.toggle('lu-move-sheet',!wide());
