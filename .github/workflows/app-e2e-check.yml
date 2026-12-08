@@ -40,10 +40,6 @@ jobs:
   changes:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
-    # actions: read — PR 고르기가 가장 최근 성공한 main 전체 시험의 사용 지도 artifact를 읽는다(CI-사용지도). 쓰기 권한 없음.
-    permissions:
-      contents: read
-      actions: read
     outputs:
       e2e: ${{ steps.decide.outputs.e2e }}
       full: ${{ steps.decide.outputs.full }}
@@ -63,28 +59,16 @@ jobs:
           node-version: 24
           package-manager-cache: false
 
-      # CI-사용지도(2026-12-09 사용자 결정, 요청 #3852 2번): 가장 최근 성공한 main 전체 시험(push·밤 정기·수동)의 사용 지도
-      # (시험 파일마다 실제로 불러온 app/ 파일)를 받는다. 못 받으면 지도 없이 전과 같이 고른다(공용 부품 → 전체).
-      - name: Fetch latest main usage map
+      # CI-사용지도(2026-12-09 사용자 결정, 요청 #3852 2번): 가장 최근 성공한 main 전체 시험(push·밤 정기·수동)이 남긴 사용 지도
+      # (시험 파일마다 실제로 불러온 app/ 파일)를 캐시에서 받는다. 권한을 넓히지 않는다(캐시는 main이 저장, PR은 읽기만).
+      # 못 받으면 지도 없이 전과 같이 고른다(공용 부품 → 전체). 지도가 오래됐는지는 고르기가 지도 안의 커밋으로 판정한다.
+      - name: Restore latest main usage map
         if: github.event_name == 'pull_request'
-        continue-on-error: true
-        env:
-          GH_TOKEN: ${{ github.token }}
-          REPO: ${{ github.repository }}
-        run: |
-          set -uo pipefail
-          mkdir -p /tmp/e2e-usage-map
-          runs="$(gh api "repos/$REPO/actions/workflows/app-e2e-check.yml/runs?branch=main&status=success&per_page=30" \
-            --jq '.workflow_runs[] | select(.event=="push" or .event=="schedule" or .event=="workflow_dispatch") | .id' | head -n 10)" || runs=""
-          for id in $runs; do
-            art="$(gh api "repos/$REPO/actions/runs/$id/artifacts?name=e2e-usage-map" --jq '[.artifacts[] | select(.expired==false)][0].id // empty')" || art=""
-            [ -n "$art" ] || continue
-            if gh api "repos/$REPO/actions/artifacts/$art/zip" > /tmp/e2e-usage-map.zip && unzip -o -q /tmp/e2e-usage-map.zip -d /tmp/e2e-usage-map; then
-              echo "사용 지도: 실행 $id의 artifact를 받음"
-              exit 0
-            fi
-          done
-          echo "사용 지도: 받을 것이 없음(지도 없이 고름)"
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: /tmp/e2e-usage-map
+          key: e2e-usage-map-${{ github.event.pull_request.base.sha }}
+          restore-keys: e2e-usage-map-
 
       - name: Decide whether browser E2E is needed
         id: decide
@@ -115,8 +99,8 @@ jobs:
             fi
             # merge_group·push·workflow_dispatch·schedule은 늘 전체.
             # push·밤 정기·수동 전체는 사용 지도도 모은다(usage=true, CI-사용지도). merge_group은 모으지 않는다.
-            echo "event $EVENT_NAME: complete browser E2E"
             usage=true; [ "$EVENT_NAME" = "merge_group" ] && usage=false
+            echo "event $EVENT_NAME: complete browser E2E"
             {
               echo "e2e=true"; echo "full=true"; echo "deferred=false"; echo "shards=[$(seq -s, 1 16)]"; echo "specs=tests/app-e2e"; echo "usage=$usage"
             } >> "$GITHUB_OUTPUT"
@@ -217,17 +201,16 @@ jobs:
       # CI-사용지도: 이 갈래의 사용 기록을 한 파일로 올린다(아래 usage-map job이 합친다). 실패해도 시험 판정과 상관없다.
       - name: Pack this shard's usage record
         if: always() && needs.changes.outputs.usage == 'true'
-        continue-on-error: true
         env:
           SHARD_INDEX: ${{ matrix.shardIndex }}
           SHARD_TOTAL: ${{ strategy.job-total }}
         run: |
           mkdir -p /tmp/e2e-usage-out
-          node scripts/ci/e2e-usage.mjs pack /tmp/e2e-usage "$SHARD_INDEX" "$SHARD_TOTAL" "/tmp/e2e-usage-out/e2e-usage-shard-$SHARD_INDEX.json"
+          node scripts/ci/e2e-usage.mjs pack /tmp/e2e-usage "$SHARD_INDEX" "$SHARD_TOTAL" "/tmp/e2e-usage-out/e2e-usage-shard-$SHARD_INDEX.json" \
+            || echo "사용 기록 묶기 실패(시험 판정과 무관, 이 실행의 지도는 덜 모임으로 남음)"
 
       - name: Upload this shard's usage record
         if: always() && needs.changes.outputs.usage == 'true'
-        continue-on-error: true
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: e2e-usage-shard-${{ matrix.shardIndex }}
@@ -278,18 +261,16 @@ jobs:
             test-results/
           if-no-files-found: ignore
 
-  # CI-사용지도(2026-12-09 사용자 결정, 요청 #3852 2번): 갈래별 사용 기록을 지도 하나(e2e-usage-map)로 합쳐 올린다.
-  # 모든 갈래가 성공했을 때만 만들고, 갈래가 빠지면 지도에 complete:false를 적어 PR 고르기가 쓰지 않는다.
-  # 이 job은 browser-e2e 판정에 들어가지 않고 실패해도 실행 결과를 실패로 만들지 않는다(continue-on-error — main-e2e-watch에 영향 없음).
+  # CI-사용지도(2026-12-09 사용자 결정, 요청 #3852 2번): 갈래별 사용 기록을 지도 하나(e2e-usage-map)로 합쳐 캐시(PR 고르기가 읽음)와
+  # artifact(사람이 볼 때)로 남긴다. 모든 갈래가 성공했을 때만 만들고, 갈래가 빠지면 지도에 complete:false를 적어 PR 고르기가 쓰지 않는다.
+  # 이 job은 browser-e2e 판정에 들어가지 않고 실패해도 실행 결과를 실패로 만들지 않는다(아래 job 설정의 실패 허용 — main-e2e-watch에 영향 없음).
+  # 권한은 workflow 기본(contents: read) 그대로: 같은 실행의 artifact 받기·캐시 저장은 실행 토큰으로 된다.
   usage-map:
     needs: [changes, browser-e2e-shard]
     if: always() && needs.changes.outputs.usage == 'true' && needs.browser-e2e-shard.result == 'success'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     continue-on-error: true
-    permissions:
-      contents: read
-      actions: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -301,20 +282,11 @@ jobs:
           package-manager-cache: false
 
       - name: Download shard usage records
-        env:
-          GH_TOKEN: ${{ github.token }}
-          REPO: ${{ github.repository }}
-          RUN_ID: ${{ github.run_id }}
-        run: |
-          set -euo pipefail
-          mkdir -p /tmp/e2e-usage-in
-          gh api "repos/$REPO/actions/runs/$RUN_ID/artifacts?per_page=100" \
-            --jq '.artifacts[] | select(.name | startswith("e2e-usage-shard-")) | "\(.id) \(.name)"' > /tmp/e2e-usage-arts
-          while read -r id name; do
-            gh api "repos/$REPO/actions/artifacts/$id/zip" > "/tmp/$name.zip"
-            unzip -o -q "/tmp/$name.zip" -d /tmp/e2e-usage-in
-          done < /tmp/e2e-usage-arts
-          ls /tmp/e2e-usage-in
+        uses: actions/download-artifact@fa0a91b85d4f404e444e00e005971372dc801d16 # v4.1.8
+        with:
+          pattern: e2e-usage-shard-*
+          path: /tmp/e2e-usage-in
+          merge-multiple: true
 
       - name: Merge usage map
         env:
@@ -322,6 +294,12 @@ jobs:
         run: |
           mkdir -p /tmp/e2e-usage-map
           node scripts/ci/e2e-usage.mjs merge /tmp/e2e-usage-in 16 "$HEAD_SHA" /tmp/e2e-usage-map/e2e-usage-map.json | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Save usage map for PR selection
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: /tmp/e2e-usage-map
+          key: e2e-usage-map-${{ github.sha }}
 
       - name: Upload usage map
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
