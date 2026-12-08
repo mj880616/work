@@ -31,7 +31,7 @@ import {readEdit, saveEdit as saveEditRow, dropEdit, marksOf, dropMarks} from '.
 // - [번역]: 누르면 news-feed translate(뉴스 기사) 또는 outside-feed translate(사회운동 영어 소식, S52-36)(로그인·owner·하루 한도·저장은 서버,
 //   한 번 번역한 글은 저장본을 바로) 뒤 그 글 줄의 body_ko(뉴스는 body도)를 읽어
 //   글자 블록만 한국어로 바꿔 그린다(문단·소제목·인용·사진·캡션 자리는 그대로, now-model.mjs translatedBlocks). 다시 누르면 원문.
-//   READ-번역기본(#3806): 서버에 번역본(body_ko)이 저장된 글은 열 때 원문과 함께 읽어 처음부터 번역으로 한 번에 그린다(adoptStored — 원문을 먼저 그리지 않음, 서버 번역 요청 없음). 원문 = 지구본. 번역 중엔 원문 칸에 기다림 표시.
+//   READ-번역기본(이슈 3806): 서버에 번역본(body_ko)이 저장된 글은 열 때 원문과 함께 읽어 처음부터 번역으로 한 번에 그린다(adoptStored — 원문을 먼저 그리지 않음, 서버 번역 요청 없음). 원문 = 지구본. 번역 중엔 원문 칸에 기다림 표시.
 // - 누르면 원문 전체가 바로: 저장 원문(app_feed_bodies 블록 — 문단·소제목·인용·사진·캡션)을 사용자 로그인으로 읽는다(작업공간 소유자 RLS).
 //   동시에 요약·시사점 만들기를 시작한다(ai-assist kind now_detail — 서버가 저장 원문을 재료로 먼저 씀). 기다림 표시는 요약·시사점 칸에만,
 //   다 되면 그 칸만 채운다(원문 칸은 다시 그리지 않음). 이미 만든 것(app_now_details)은 서버가 바로 돌려준다. 화면은 글 id만 보낸다.
@@ -381,7 +381,7 @@ export function createNowDetail({box, topics = () => [], onClose, onChanged, onS
     // S68-40: 저장 원문 읽기가 실패(잠깐의 오류)하면 한 번 더 읽고, 그래도 못 읽으면 [다시]. '줄이 없음'과 같은 길(예전 저장 글자)로 가지 않는다 —
     // 예전 저장 글자는 글만 있어 손으로 넣은 사진 등이 빠진 본문이 '진짜 본문'처럼 보였다. 줄이 정말 없을 때(null)만 예전 저장 글자.
     // S71-68 ②: 내 직접 수정본도 함께 읽는다(있으면 그것을 그림 — 공용 원문을 먼저 보였다 바꾸지 않게).
-    // READ-번역기본(#3806): 서버에 번역본(body_ko)이 저장된 외국어 글은 원문과 함께 읽어 두었다가, 원문을 그리기 전에 번역본으로 한 번에 그린다.
+    // READ-번역기본(이슈 3806): 서버에 번역본(body_ko)이 저장된 외국어 글은 원문과 함께 읽어 두었다가, 원문을 그리기 전에 번역본으로 한 번에 그린다.
     let [row, , stored] = await Promise.all([readBodyRow(item), loadEdit(item), canTranslate(item, cur?.head) ? readTranslation(item).catch(() => null) : null]);
     if (my !== seq) return {stale: true};
     if (row === LOAD_FAILED) { bodies.set(key, {failedLoad: true}); paintBody(); return {hadRow: false}; }

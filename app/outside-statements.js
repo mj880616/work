@@ -299,7 +299,7 @@ function newsFresh(rows, {from = ''} = {}) {
   if (changed) paintList();
   if (from !== 'news') window.KPTUNews?.fresh?.(list);
 }
-// READ-번역기본(#3806): [번역] 뒤 서버가 저장한 한국어 제목(사회운동 글)을 이 화면의 같은 글 줄과 열린 상세 머리에 반영한다(한국어 제목이 없던 글만 — 있는 제목은 안 덮음).
+// READ-번역기본(이슈 3806): [번역] 뒤 서버가 저장한 한국어 제목(사회운동 글)을 이 화면의 같은 글 줄과 열린 상세 머리에 반영한다(한국어 제목이 없던 글만 — 있는 제목은 안 덮음).
 function postFresh(item, row) {
   const ko = typeof row?.title_ko === 'string' ? row.title_ko.trim() : '';
   if (!ko) return;
