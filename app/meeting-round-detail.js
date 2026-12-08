@@ -459,7 +459,9 @@ async function mrdSaveEdit(opts){
       if(!same||changedText){const r=await saveReportTargets({id:e.id,updated_at:row.updated_at},next,undefined,summaries);if(r.ok&&!r.legacy)box?.afterSave();
         if(!r.ok)linkMsg='연결은 저장하지 못했어요. '+(r.message||'');else{if(r.legacy&&r.skippedOrgs)linkMsg=LEGACY_NOTE;row.project_id=firstProjectId(next);if(r.updated_at)row.updated_at=r.updated_at;mrdEditTargetsStart=next;await window.KPTUTeamData?.refreshReportLinks?.()}}}
     mrdOwnVersion(e,row);if(mrdCurrent?.id===e.id&&mrdCurrent.workspace_id===e.scope.workspace)Object.assign(mrdCurrent,row);
-    if(!mrdEditCurrent(e))return;
+    // STAB-V92: 답을 받기 전에 [취소]·다른 보고로 옮겨 수정 창이 닫혔어도 저장은 서버에 들어갔다. 입력 칸은 건드리지 않고,
+    // 보던 머리 줄(같은 보고를 보고 있고 새 수정 중이 아닐 때)과 목록은 저장된 판으로 다시 그린다(전에는 목록이 옛 이름에 머묾).
+    if(!mrdEditCurrent(e)){const shown=()=>mrdEditSameScope(e.scope)&&e.view===mrdRequestEpoch&&mrdCurrent?.id===e.id&&!mrdEditor;if(shown())mrdRenderMeetingInfo(mrdCurrent);await window.__KPTU_RELOAD_MEETINGS__?.();if(shown())window.dispatchEvent(new CustomEvent('kptu:meetings-changed'));return}
     if(mrdEditDraft()!==a.draft){mrdEditNotice(e,'제출한 내용은 저장했습니다. 추가 입력은 남겨두었습니다.');return}
     mrdRenderMeetingInfo(mrdCurrent);btn.disabled=false;btn.textContent=label;mrdSetEdit(false);if(linkMsg){const ms=document.querySelector('#mrdStatus');if(ms){ms.textContent=linkMsg;ms.className='status error'}}
     const sequence=mrdEditSequence;await window.__KPTU_RELOAD_MEETINGS__?.();
