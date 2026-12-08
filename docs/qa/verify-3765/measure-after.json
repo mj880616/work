@@ -1,0 +1,7386 @@
+{
+ "note-pc-rest": {
+  "barBg": [
+   255,
+   254,
+   250,
+   255
+  ],
+  "tools": [
+   [
+    "style",
+    72,
+    28
+   ],
+   [
+    "bullet",
+    36,
+    28
+   ],
+   [
+    "ordered",
+    36,
+    28
+   ],
+   [
+    "check",
+    36,
+    28
+   ],
+   [
+    "align",
+    32,
+    28
+   ],
+   [
+    "table",
+    34,
+    28
+   ],
+   [
+    "photo",
+    34,
+    28
+   ],
+   [
+    "file",
+    34,
+    28
+   ],
+   [
+    "link",
+    34,
+    28
+   ],
+   [
+    "scan",
+    34,
+    28
+   ],
+   [
+    "gSym",
+    34,
+    28
+   ],
+   [
+    "blocks",
+    34,
+    28
+   ],
+   [
+    "undo",
+    28.9,
+    28
+   ],
+   [
+    "redo",
+    28.9,
+    28
+   ],
+   [
+    "gMore",
+    31,
+    28
+   ]
+  ],
+  "list": {
+   "bullet": {
+    "visible": true,
+    "btn": [
+     36,
+     28
+    ],
+    "pressed": "false",
+    "expanded": "false",
+    "bg": "rgba(0, 0, 0, 0)",
+    "ink": "rgb(42, 42, 35)",
+    "bgVsBar": 20.81,
+    "inkVsBg": 14.31,
+    "svg": [
+     18,
+     18
+    ],
+    "kids": [
+     "circle"
+    ],
+    "outline": "none 3px rgb(42, 42, 35)",
+    "focusVisible": false,
+    "focused": false
+   },
+   "ordered": {
+    "visible": true,
+    "btn": [
+     36,
+     28
+    ],
+    "pressed": "false",
+    "expanded": "false",
+    "bg": "rgba(0, 0, 0, 0)",
+    "ink": "rgb(42, 42, 35)",
+    "bgVsBar": 20.81,
+    "inkVsBg": 14.31,
+    "svg": [
+     18,
+     18
+    ],
+    "kids": [
+     "path"
+    ],
+    "outline": "none 3px rgb(42, 42, 35)",
+    "focusVisible": false,
+    "focused": false
+   },
+   "check": {
+    "visible": true,
+    "btn": [
+     36,
+     28
+    ],
+    "pressed": "false",
+    "expanded": null,
+    "bg": "rgba(0, 0, 0, 0)",
+    "ink": "rgb(42, 42, 35)",
+    "bgVsBar": 20.81,
+    "inkVsBg": 14.31,
+    "svg": [
+     18,
+     18
+    ],
+    "kids": [
+     "rect"
+    ],
+    "outline": "none 3px rgb(42, 42, 35)",
+    "focusVisible": false,
+    "focused": false
+   }
+  }
+ },
+ "note-pc-open-bullet": {
+  "barBg": [
+   255,
+   254,
+   250,
+   255
+  ],
+  "tools": [
+   [
+    "style",
+    72,
+    28
+   ],
+   [
+    "bullet",
+    36,
+    28
+   ],
+   [
+    "ordered",
+    36,
+    28
+   ],
+   [
+    "check",
+    36,
+    28
+   ],
+   [
+    "align",
+    32,
+    28
+   ],
+   [
+    "table",
+    34,
+    28
+   ],
+   [
+    "photo",
+    34,
+    28
+   ],
+   [
+    "file",
+    34,
+    28
+   ],
+   [
+    "link",
+    34,
+    28
+   ],
+   [
+    "scan",
+    34,
+    28
+   ],
+   [
+    "gSym",
+    34,
+    28
+   ],
+   [
+    "blocks",
+    34,
+    28
+   ],
+   [
+    "undo",
+    28.9,
+    28
+   ],
+   [
+    "redo",
+    28.9,
+    28
+   ],
+   [
+    "gMore",
+    31,
+    28
+   ]
+  ],
+  "list": {
+   "bullet": {
+    "visible": true,
+    "btn": [
+     36,
+     28
+    ],
+    "pressed": "false",
+    "expanded": "true",
+    "bg": "color(srgb 0.844 0.843608 0.834275)",
+    "ink": "color(srgb 0.142745 0.153725 0.159216)",
+    "bgVsBar": 1.43,
+    "inkVsBg": 10.43,
+    "svg": [
+     18,
+     18
+    ],
+    "kids": [
+     "circle"
+    ],
+    "outline": "none 3px color(srgb 0.142745 0.153725 0.159216)",
+    "focusVisible": false,
+    "focused": false
+   },
+   "ordered": {
+    "visible": true,
+    "btn": [
+     36,
+     28
+    ],
+    "pressed": "false",
+    "expanded": "false",
+    "bg": "rgba(0, 0, 0, 0)",
+    "ink": "rgb(42, 42, 35)",
+    "bgVsBar": 20.81,
+    "inkVsBg": 14.31,
+    "svg": [
+     18,
+     18
+    ],
+    "kids": [
+     "path"
+    ],
+    "outline": "none 3px rgb(42, 42, 35)",
+    "focusVisible": false,
+    "focused": false
+   },
+   "check": {
+    "visible": true,
+    "btn": [
+     36,
+     28
+    ],
+    "pressed": "false",
+    "expanded": null,
+    "bg": "rgba(0, 0, 0, 0)",
+    "ink": "rgb(42, 42, 35)",
+    "bgVsBar": 20.81,
+    "inkVsBg": 14.31,
+    "svg": [
+     18,
+     18
+    ],
+    "kids": [
+     "rect"
+    ],
+    "outline": "none 3px rgb(42, 42, 35)",
+    "focusVisible": false,
+    "focused": false
+   }
+  }
+ },
+ "note-pc-open-ordered": {
+  "barBg": [
+   255,
+   254,
+   250,
+   255
+  ],
+  "tools": [
+   [
+    "style",
+    72,
+    28
+   ],
+   [
+    "bullet",
+    36,
+    28
+   ],
+   [
+    "ordered",
+    36,
+    28
+   ],
+   [
+    "check",
+    36,
+    28
+   ],
+   [
+    "align",
+    32,
+    28
+   ],
+   [
+    "table",
+    34,
+    28
+   ],
+   [
+    "photo",
+    34,
+    28
+   ],
+   [
+    "file",
+    34,
+    28
+   ],
+   [
+    "link",
+    34,
+    28
+   ],
+   [
+    "scan",
+    34,
+    28
+   ],
+   [
+    "gSym",
+    34,
+    28
+   ],
+   [
+    "blocks",
+    34,
+    28
+   ],
+   [
+    "undo",
+    28.9,
+    28
+   ],
+   [
+    "redo",
+    28.9,
+    28
+   ],
+   [
+    "gMore",
+    31,
+    28
+   ]
+  ],
+  "list": {
+   "bullet": {
+    "visible": true,
+    "btn": [
+     36,
+     28
+    ],
+    "pressed": "false",
+    "expanded": "false",
+    "bg": "rgba(0, 0, 0, 0)",
+    "ink": "rgb(42, 42, 35)",
+    "bgVsBar": 20.81,
+    "inkVsBg": 14.31,
+    "svg": [
+     18,
+     18
+    ],
+    "kids": [
+     "circle"
+    ],
+    "outline": "none 3px rgb(42, 42, 35)",
+    "focusVisible": false,
+    "focused": false
+   },
+   "ordered": {
+    "visible": true,
+    "btn": [
+     36,
+     28
+    ],
+    "pressed": "false",
+    "expanded": "true",
+    "bg": "color(srgb 0.844 0.843608 0.834275)",
+    "ink": "color(srgb 0.142745 0.153725 0.159216)",
+    "bgVsBar": 1.43,
+    "inkVsBg": 10.43,
+    "svg": [
+     18,
+     18
+    ],
+    "kids": [
+     "path"
+    ],
+    "outline": "none 3px color(srgb 0.142745 0.153725 0.159216)",
+    "focusVisible": false,
+    "focused": false
+   },
+   "check": {
+    "visible": true,
+    "btn": [
+     36,
+     28
+    ],
+    "pressed": "false",
+    "expanded": null,
+    "bg": "rgba(0, 0, 0, 0)",
+    "ink": "rgb(42, 42, 35)",
+    "bgVsBar": 20.81,
+    "inkVsBg": 14.31,
+    "svg": [
+     18,
+     18
+    ],
+    "kids": [
+     "rect"
+    ],
+    "outline": "none 3px rgb(42, 42, 35)",
+    "focusVisible": false,
+    "focused": false
+   }
+  }
+ },
+ "note-pc-open-check": {
+  "barBg": [
+   255,
+   254,
+   250,
+   255
+  ],
+  "tools": [
+   [
+    "style",
+    72,
+    28
+   ],
+   [
+    "bullet",
+    36,
+    28
+   ],
+   [
+    "ordered",
+    36,
+    28
+   ],
+   [
+    "check",
+    36,
+    28
+   ],
+   [
+    "align",
+    32,
+    28
+   ],
+   [
+    "table",
+    34,
+    28
+   ],
+   [
+    "photo",
+    34,
+    28
+   ],
+   [
+    "file",
+    34,
+    28
+   ],
+   [
+    "link",
+    34,
+    28
+   ],
+   [
+    "scan",
+    34,
+    28
+   ],
+   [
+    "gSym",
+    34,
+    28
+   ],
+   [
+    "blocks",
+    34,
+    28
+   ],
+   [
+    "undo",
+    28.9,
+    28
+   ],
+   [
+    "redo",
+    28.9,
+    28
+   ],
+   [
+    "gMore",
+    31,
+    28
+   ]
+  ],
+  "list": {
+   "bullet": {
+    "visible": true,
+    "btn": [
+     36,
+     28
+    ],
+    "pressed": "true",
+    "expanded": "false",
+    "bg": "color(srgb 0.844 0.843608 0.834275)",
+    "ink": "color(srgb 0.142745 0.153725 0.159216)",
+    "bgVsBar": 1.43,
+    "inkVsBg": 10.43,
+    "svg": [
+     18,
+     18
+    ],
+    "kids": [
+     "circle"
+    ],
+    "outline": "none 3px color(srgb 0.142745 0.153725 0.159216)",
+    "focusVisible": false,
+    "focused": false
+   },
+   "ordered": {
+    "visible": true,
+    "btn": [
+     36,
+     28
+    ],
+    "pressed": "false",
+    "expanded": "false",
+    "bg": "rgba(0, 0, 0, 0)",
+    "ink": "rgb(42, 42, 35)",
+    "bgVsBar": 20.81,
+    "inkVsBg": 14.31,
+    "svg": [
+     18,
+     18
+    ],
+    "kids": [
+     "path"
+    ],
+    "outline": "none 3px rgb(42, 42, 35)",
+    "focusVisible": false,
+    "focused": false
+   },
+   "check": {
+    "visible": true,
+    "btn": [
+     36,
+     28
+    ],
+    "pressed": "true",
+    "expanded": null,
+    "bg": "color(srgb 0.844 0.843608 0.834275)",
+    "ink": "color(srgb 0.142745 0.153725 0.159216)",
+    "bgVsBar": 1.43,
+    "inkVsBg": 10.43,
+    "svg": [
+     18,
+     18
+    ],
+    "kids": [
+     "rect"
+    ],
+    "outline": "none 3px color(srgb 0.142745 0.153725 0.159216)",
+    "focusVisible": false,
+    "focused": false
+   }
+  }
+ },
+ "note-pc-on-bullet": {
+  "barBg": [
+   255,
+   254,
+   250,
+   255
+  ],
+  "tools": [
+   [
+    "style",
+    72,
+    28
+   ],
+   [
+    "bullet",
+    36,
+    28
+   ],
+   [
+    "ordered",
+    36,
+    28
+   ],
+   [
+    "check",
+    36,
+    28
+   ],
+   [
+    "align",
+    32,
+    28
+   ],
+   [
+    "table",
+    34,
+    28
+   ],
+   [
+    "photo",
+    34,
+    28
+   ],
+   [
+    "file",
+    34,
+    28
+   ],
+   [
+    "link",
+    34,
+    28
+   ],
+   [
+    "scan",
+    34,
+    28
+   ],
+   [
+    "gSym",
+    34,
+    28
+   ],
+   [
+    "blocks",
+    34,
+    28
+   ],
+   [
+    "undo",
+    28.9,
+    28
+   ],
+   [
+    "redo",
+    28.9,
+    28
+   ],
+   [
+    "gMore",
+    31,
+    28
+   ]
+  ],
+  "list": {
+   "bullet": {
+    "visible": true,
+    "btn": [
+     36,
+     28
+    ],
+    "pressed": "true",
+    "expanded": "false",
+    "bg": "color(srgb 0.844 0.843608 0.834275)",
+    "ink": "color(srgb 0.142745 0.153725 0.159216)",
+    "bgVsBar": 1.43,
+    "inkVsBg": 10.43,
+    "svg": [
+     18,
+     18
+    ],
+    "kids": [
+     "circle"
+    ],
+    "outline": "none 3px color(srgb 0.142745 0.153725 0.159216)",
+    "focusVisible": false,
+    "focused": false
+   },
+   "ordered": {
+    "visible": true,
+    "btn": [
+     36,
+     28
+    ],
+    "pressed": "false",
+    "expanded": "false",
+    "bg": "rgba(0, 0, 0, 0)",
+    "ink": "rgb(42, 42, 35)",
+    "bgVsBar": 20.81,
+    "inkVsBg": 14.31,
+    "svg": [
+     18,
+     18
+    ],
+    "kids": [
+     "path"
+    ],
+    "outline": "none 3px rgb(42, 42, 35)",
+    "focusVisible": false,
+    "focused": false
+   },
+   "check": {
+    "visible": true,
+    "btn": [
+     36,
+     28
+    ],
+    "pressed": "false",
+    "expanded": null,
+    "bg": "rgba(0, 0, 0, 0)",
+    "ink": "rgb(42, 42, 35)",
+    "bgVsBar": 20.81,
+    "inkVsBg": 14.31,
+    "svg": [
+     18,
+     18
+    ],
+    "kids": [
+     "rect"
+    ],
+    "outline": "none 3px rgb(42, 42, 35)",
+    "focusVisible": false,
+    "focused": false
+   }
+  }
+ },
+ "note-pc-rings-after-click-bullet": [],
+ "note-pc-on-ordered": {
+  "barBg": [
+   255,
+   254,
+   250,
+   255
+  ],
+  "tools": [
+   [
+    "style",
+    72,
+    28
+   ],
+   [
+    "bullet",
+    36,
+    28
+   ],
+   [
+    "ordered",
+    36,
+    28
+   ],
+   [
+    "check",
+    36,
+    28
+   ],
+   [
+    "align",
+    32,
+    28
+   ],
+   [
+    "table",
+    34,
+    28
+   ],
+   [
+    "photo",
+    34,
+    28
+   ],
+   [
+    "file",
+    34,
+    28
+   ],
+   [
+    "link",
+    34,
+    28
+   ],
+   [
+    "scan",
+    34,
+    28
+   ],
+   [
+    "gSym",
+    34,
+    28
+   ],
+   [
+    "blocks",
+    34,
+    28
+   ],
+   [
+    "undo",
+    28.9,
+    28
+   ],
+   [
+    "redo",
+    28.9,
+    28
+   ],
+   [
+    "gMore",
+    31,
+    28
+   ]
+  ],
+  "list": {
+   "bullet": {
+    "visible": true,
+    "btn": [
+     36,
+     28
+    ],
+    "pressed": "false",
+    "expanded": "false",
+    "bg": "rgba(0, 0, 0, 0)",
+    "ink": "rgb(42, 42, 35)",
+    "bgVsBar": 20.81,
+    "inkVsBg": 14.31,
+    "svg": [
+     18,
+     18
+    ],
+    "kids": [
+     "circle"
+    ],
+    "outline": "none 3px rgb(42, 42, 35)",
+    "focusVisible": false,
+    "focused": false
+   },
+   "ordered": {
+    "visible": true,
+    "btn": [
+     36,
+     28
+    ],
+    "pressed": "true",
+    "expanded": "false",
+    "bg": "color(srgb 0.844 0.843608 0.834275)",
+    "ink": "color(srgb 0.142745 0.153725 0.159216)",
+    "bgVsBar": 1.43,
+    "inkVsBg": 10.43,
+    "svg": [
+     18,
+     18
+    ],
+    "kids": [
+     "path"
+    ],
+    "outline": "none 3px color(srgb 0.142745 0.153725 0.159216)",
+    "focusVisible": false,
+    "focused": false
+   },
+   "check": {
+    "visible": true,
+    "btn": [
+     36,
+     28
+    ],
+    "pressed": "false",
+    "expanded": null,
+    "bg": "rgba(0, 0, 0, 0)",
+    "ink": "rgb(42, 42, 35)",
+    "bgVsBar": 20.81,
+    "inkVsBg": 14.31,
+    "svg": [
+     18,
+     18
+    ],
+    "kids": [
+     "rect"
+    ],
+    "outline": "none 3px rgb(42, 42, 35)",
+    "focusVisible": false,
+    "focused": false
+   }
+  }
+ },
+ "note-pc-rings-after-click-ordered": [],
+ "note-pc-on-check": {
+  "barBg": [
+   255,
+   254,
+   250,
+   255
+  ],
+  "tools": [
+   [
+    "style",
+    72,
+    28
+   ],
+   [
+    "bullet",
+    36,
+    28
+   ],
+   [
+    "ordered",
+    36,
+    28
+   ],
+   [
+    "check",
+    36,
+    28
+   ],
+   [
+    "align",
+    32,
+    28
+   ],
+   [
+    "table",
+    34,
+    28
+   ],
+   [
+    "photo",
+    34,
+    28
+   ],
+   [
+    "file",
+    34,
+    28
+   ],
+   [
+    "link",
+    34,
+    28
+   ],
+   [
+    "scan",
+    34,
+    28
+   ],
+   [
+    "gSym",
+    34,
+    28
+   ],
+   [
+    "blocks",
+    34,
+    28
+   ],
+   [
+    "undo",
+    28.9,
+    28
+   ],
+   [
+    "redo",
+    28.9,
+    28
+   ],
+   [
+    "gMore",
+    31,
+    28
+   ]
+  ],
+  "list": {
+   "bullet": {
+    "visible": true,
+    "btn": [
+     36,
+     28
+    ],
+    "pressed": "true",
+    "expanded": "false",
+    "bg": "color(srgb 0.844 0.843608 0.834275)",
+    "ink": "color(srgb 0.142745 0.153725 0.159216)",
+    "bgVsBar": 1.43,
+    "inkVsBg": 10.43,
+    "svg": [
+     18,
+     18
+    ],
+    "kids": [
+     "circle"
+    ],
+    "outline": "none 3px color(srgb 0.142745 0.153725 0.159216)",
+    "focusVisible": false,
+    "focused": false
+   },
+   "ordered": {
+    "visible": true,
+    "btn": [
+     36,
+     28
+    ],
+    "pressed": "false",
+    "expanded": "false",
+    "bg": "rgba(0, 0, 0, 0)",
+    "ink": "rgb(42, 42, 35)",
+    "bgVsBar": 20.81,
+    "inkVsBg": 14.31,
+    "svg": [
+     18,
+     18
+    ],
+    "kids": [
+     "path"
+    ],
+    "outline": "none 3px rgb(42, 42, 35)",
+    "focusVisible": false,
+    "focused": false
+   },
+   "check": {
+    "visible": true,
+    "btn": [
+     36,
+     28
+    ],
+    "pressed": "true",
+    "expanded": null,
+    "bg": "color(srgb 0.844 0.843608 0.834275)",
+    "ink": "color(srgb 0.142745 0.153725 0.159216)",
+    "bgVsBar": 1.43,
+    "inkVsBg": 10.43,
+    "svg": [
+     18,
+     18
+    ],
+    "kids": [
+     "rect"
+    ],
+    "outline": "none 3px color(srgb 0.142745 0.153725 0.159216)",
+    "focusVisible": false,
+    "focused": false
+   }
+  }
+ },
+ "note-pc-rings-after-click-check": [],
+ "note-pc-on-open-bullet": {
+  "barBg": [
+   255,
+   254,
+   250,
+   255
+  ],
+  "tools": [
+   [
+    "style",
+    72,
+    28
+   ],
+   [
+    "bullet",
+    36,
+    28
+   ],
+   [
+    "ordered",
+    36,
+    28
+   ],
+   [
+    "check",
+    36,
+    28
+   ],
+   [
+    "align",
+    32,
+    28
+   ],
+   [
+    "table",
+    34,
+    28
+   ],
+   [
+    "photo",
+    34,
+    28
+   ],
+   [
+    "file",
+    34,
+    28
+   ],
+   [
+    "link",
+    34,
+    28
+   ],
+   [
+    "scan",
+    34,
+    28
+   ],
+   [
+    "gSym",
+    34,
+    28
+   ],
+   [
+    "blocks",
+    34,
+    28
+   ],
+   [
+    "undo",
+    28.9,
+    28
+   ],
+   [
+    "redo",
+    28.9,
+    28
+   ],
+   [
+    "gMore",
+    31,
+    28
+   ]
+  ],
+  "list": {
+   "bullet": {
+    "visible": true,
+    "btn": [
+     36,
+     28
+    ],
+    "pressed": "true",
+    "expanded": "true",
+    "bg": "color(srgb 0.844 0.843608 0.834275)",
+    "ink": "color(srgb 0.142745 0.153725 0.159216)",
+    "bgVsBar": 1.43,
+    "inkVsBg": 10.43,
+    "svg": [
+     18,
+     18
+    ],
+    "kids": [
+     "circle"
+    ],
+    "outline": "none 3px color(srgb 0.142745 0.153725 0.159216)",
+    "focusVisible": false,
+    "focused": false
+   },
+   "ordered": {
+    "visible": true,
+    "btn": [
+     36,
+     28
+    ],
+    "pressed": "false",
+    "expanded": "false",
+    "bg": "rgba(0, 0, 0, 0)",
+    "ink": "rgb(42, 42, 35)",
+    "bgVsBar": 20.81,
+    "inkVsBg": 14.31,
+    "svg": [
+     18,
+     18
+    ],
+    "kids": [
+     "path"
+    ],
+    "outline": "none 3px rgb(42, 42, 35)",
+    "focusVisible": false,
+    "focused": false
+   },
+   "check": {
+    "visible": true,
+    "btn": [
+     36,
+     28
+    ],
+    "pressed": "false",
+    "expanded": null,
+    "bg": "rgba(0, 0, 0, 0)",
+    "ink": "rgb(42, 42, 35)",
+    "bgVsBar": 20.81,
+    "inkVsBg": 14.31,
+    "svg": [
+     18,
+     18
+    ],
+    "kids": [
+     "rect"
+    ],
+    "outline": "none 3px rgb(42, 42, 35)",
+    "focusVisible": false,
+    "focused": false
+   }
+  }
+ },
+ "note-dark-barbg": {
+  "barBg": [
+   31,
+   31,
+   27,
+   255
+  ],
+  "tools": [
+   [
+    "style",
+    72,
+    28
+   ],
+   [
+    "bullet",
+    36,
+    28
+   ],
+   [
+    "ordered",
+    36,
+    28
+   ],
+   [
+    "check",
+    36,
+    28
+   ],
+   [
+    "align",
+    32,
+    28
+   ],
+   [
+    "table",
+    34,
+    28
+   ],
+   [
+    "photo",
+    34,
+    28
+   ],
+   [
+    "file",
+    34,
+    28
+   ],
+   [
+    "link",
+    34,
+    28
+   ],
+   [
+    "scan",
+    34,
+    28
+   ],
+   [
+    "gSym",
+    34,
+    28
+   ],
+   [
+    "blocks",
+    34,
+    28
+   ],
+   [
+    "undo",
+    28.9,
+    28
+   ],
+   [
+    "redo",
+    28.9,
+    28
+   ],
+   [
+    "gMore",
+    31,
+    28
+   ]
+  ],
+  "list": {
+   "bullet": {
+    "visible": true,
+    "btn": [
+     36,
+     28
+    ],
+    "pressed": "true",
+    "expanded": "false",
+    "bg": "color(srgb 0.271216 0.269804 0.252)",
+    "ink": "color(srgb 0.943529 0.935686 0.907059)",
+    "bgVsBar": 1.72,
+    "inkVsBg": 8.37,
+    "svg": [
+     18,
+     18
+    ],
+    "kids": [
+     "circle"
+    ],
+    "outline": "none 3px color(srgb 0.943529 0.935686 0.907059)",
+    "focusVisible": false,
+    "focused": false
+   },
+   "ordered": {
+    "visible": true,
+    "btn": [
+     36,
+     28
+    ],
+    "pressed": "false",
+    "expanded": "false",
+    "bg": "rgba(0, 0, 0, 0)",
+    "ink": "rgb(235, 233, 225)",
+    "bgVsBar": 1.27,
+    "inkVsBg": 13.6,
+    "svg": [
+     18,
+     18
+    ],
+    "kids": [
+     "path"
+    ],
+    "outline": "none 3px rgb(235, 233, 225)",
+    "focusVisible": false,
+    "focused": false
+   },
+   "check": {
+    "visible": true,
+    "btn": [
+     36,
+     28
+    ],
+    "pressed": "false",
+    "expanded": null,
+    "bg": "rgba(0, 0, 0, 0)",
+    "ink": "rgb(235, 233, 225)",
+    "bgVsBar": 1.27,
+    "inkVsBg": 13.6,
+    "svg": [
+     18,
+     18
+    ],
+    "kids": [
+     "rect"
+    ],
+    "outline": "none 3px rgb(235, 233, 225)",
+    "focusVisible": false,
+    "focused": false
+   }
+  }
+ },
+ "note-dark-on-bullet": {
+  "barBg": [
+   31,
+   31,
+   27,
+   255
+  ],
+  "tools": [
+   [
+    "style",
+    72,
+    28
+   ],
+   [
+    "bullet",
+    36,
+    28
+   ],
+   [
+    "ordered",
+    36,
+    28
+   ],
+   [
+    "check",
+    36,
+    28
+   ],
+   [
+    "align",
+    32,
+    28
+   ],
+   [
+    "table",
+    34,
+    28
+   ],
+   [
+    "photo",
+    34,
+    28
+   ],
+   [
+    "file",
+    34,
+    28
+   ],
+   [
+    "link",
+    34,
+    28
+   ],
+   [
+    "scan",
+    34,
+    28
+   ],
+   [
+    "gSym",
+    34,
+    28
+   ],
+   [
+    "blocks",
+    34,
+    28
+   ],
+   [
+    "undo",
+    28.9,
+    28
+   ],
+   [
+    "redo",
+    28.9,
+    28
+   ],
+   [
+    "gMore",
+    31,
+    28
+   ]
+  ],
+  "list": {
+   "bullet": {
+    "visible": true,
+    "btn": [
+     36,
+     28
+    ],
+    "pressed": "true",
+    "expanded": "false",
+    "bg": "color(srgb 0.271216 0.269804 0.252)",
+    "ink": "color(srgb 0.943529 0.935686 0.907059)",
+    "bgVsBar": 1.72,
+    "inkVsBg": 8.37,
+    "svg": [
+     18,
+     18
+    ],
+    "kids": [
+     "circle"
+    ],
+    "outline": "none 3px color(srgb 0.943529 0.935686 0.907059)",
+    "focusVisible": false,
+    "focused": false
+   },
+   "ordered": {
+    "visible": true,
+    "btn": [
+     36,
+     28
+    ],
+    "pressed": "false",
+    "expanded": "false",
+    "bg": "rgba(0, 0, 0, 0)",
+    "ink": "rgb(235, 233, 225)",
+    "bgVsBar": 1.27,
+    "inkVsBg": 13.6,
+    "svg": [
+     18,
+     18
+    ],
+    "kids": [
+     "path"
+    ],
+    "outline": "none 3px rgb(235, 233, 225)",
+    "focusVisible": false,
+    "focused": false
+   },
+   "check": {
+    "visible": true,
+    "btn": [
+     36,
+     28
+    ],
+    "pressed": "false",
+    "expanded": null,
+    "bg": "rgba(0, 0, 0, 0)",
+    "ink": "rgb(235, 233, 225)",
+    "bgVsBar": 1.27,
+    "inkVsBg": 13.6,
+    "svg": [
+     18,
+     18
+    ],
+    "kids": [
+     "rect"
+    ],
+    "outline": "none 3px rgb(235, 233, 225)",
+    "focusVisible": false,
+    "focused": false
+   }
+  }
+ },
+ "note-dark-on-ordered": {
+  "barBg": [
+   31,
+   31,
+   27,
+   255
+  ],
+  "tools": [
+   [
+    "style",
+    72,
+    28
+   ],
+   [
+    "bullet",
+    36,
+    28
+   ],
+   [
+    "ordered",
+    36,
+    28
+   ],
+   [
+    "check",
+    36,
+    28
+   ],
+   [
+    "align",
+    32,
+    28
+   ],
+   [
+    "table",
+    34,
+    28
+   ],
+   [
+    "photo",
+    34,
+    28
+   ],
+   [
+    "file",
+    34,
+    28
+   ],
+   [
+    "link",
+    34,
+    28
+   ],
+   [
+    "scan",
+    34,
+    28
+   ],
+   [
+    "gSym",
+    34,
+    28
+   ],
+   [
+    "blocks",
+    34,
+    28
+   ],
+   [
+    "undo",
+    28.9,
+    28
+   ],
+   [
+    "redo",
+    28.9,
+    28
+   ],
+   [
+    "gMore",
+    31,
+    28
+   ]
+  ],
+  "list": {
+   "bullet": {
+    "visible": true,
+    "btn": [
+     36,
+     28
+    ],
+    "pressed": "false",
+    "expanded": "false",
+    "bg": "rgba(0, 0, 0, 0)",
+    "ink": "rgb(235, 233, 225)",
+    "bgVsBar": 1.27,
+    "inkVsBg": 13.6,
+    "svg": [
+     18,
+     18
+    ],
+    "kids": [
+     "circle"
+    ],
+    "outline": "none 3px rgb(235, 233, 225)",
+    "focusVisible": false,
+    "focused": false
+   },
+   "ordered": {
+    "visible": true,
+    "btn": [
+     36,
+     28
+    ],
+    "pressed": "true",
+    "expanded": "false",
+    "bg": "color(srgb 0.271216 0.269804 0.252)",
+    "ink": "color(srgb 0.943529 0.935686 0.907059)",
+    "bgVsBar": 1.72,
+    "inkVsBg": 8.37,
+    "svg": [
+     18,
+     18
+    ],
+    "kids": [
+     "path"
+    ],
+    "outline": "none 3px color(srgb 0.943529 0.935686 0.907059)",
+    "focusVisible": false,
+    "focused": false
+   },
+   "check": {
+    "visible": true,
+    "btn": [
+     36,
+     28
+    ],
+    "pressed": "false",
+    "expanded": null,
+    "bg": "rgba(0, 0, 0, 0)",
+    "ink": "rgb(235, 233, 225)",
+    "bgVsBar": 1.27,
+    "inkVsBg": 13.6,
+    "svg": [
+     18,
+     18
+    ],
+    "kids": [
+     "rect"
+    ],
+    "outline": "none 3px rgb(235, 233, 225)",
+    "focusVisible": false,
+    "focused": false
+   }
+  }
+ },
+ "note-dark-on-check": {
+  "barBg": [
+   31,
+   31,
+   27,
+   255
+  ],
+  "tools": [
+   [
+    "style",
+    72,
+    28
+   ],
+   [
+    "bullet",
+    36,
+    28
+   ],
+   [
+    "ordered",
+    36,
+    28
+   ],
+   [
+    "check",
+    36,
+    28
+   ],
+   [
+    "align",
+    32,
+    28
+   ],
+   [
+    "table",
+    34,
+    28
+   ],
+   [
+    "photo",
+    34,
+    28
+   ],
+   [
+    "file",
+    34,
+    28
+   ],
+   [
+    "link",
+    34,
+    28
+   ],
+   [
+    "scan",
+    34,
+    28
+   ],
+   [
+    "gSym",
+    34,
+    28
+   ],
+   [
+    "blocks",
+    34,
+    28
+   ],
+   [
+    "undo",
+    28.9,
+    28
+   ],
+   [
+    "redo",
+    28.9,
+    28
+   ],
+   [
+    "gMore",
+    31,
+    28
+   ]
+  ],
+  "list": {
+   "bullet": {
+    "visible": true,
+    "btn": [
+     36,
+     28
+    ],
+    "pressed": "true",
+    "expanded": "false",
+    "bg": "color(srgb 0.271216 0.269804 0.252)",
+    "ink": "color(srgb 0.943529 0.935686 0.907059)",
+    "bgVsBar": 1.72,
+    "inkVsBg": 8.37,
+    "svg": [
+     18,
+     18
+    ],
+    "kids": [
+     "circle"
+    ],
+    "outline": "none 3px color(srgb 0.943529 0.935686 0.907059)",
+    "focusVisible": false,
+    "focused": false
+   },
+   "ordered": {
+    "visible": true,
+    "btn": [
+     36,
+     28
+    ],
+    "pressed": "false",
+    "expanded": "false",
+    "bg": "rgba(0, 0, 0, 0)",
+    "ink": "rgb(235, 233, 225)",
+    "bgVsBar": 1.27,
+    "inkVsBg": 13.6,
+    "svg": [
+     18,
+     18
+    ],
+    "kids": [
+     "path"
+    ],
+    "outline": "none 3px rgb(235, 233, 225)",
+    "focusVisible": false,
+    "focused": false
+   },
+   "check": {
+    "visible": true,
+    "btn": [
+     36,
+     28
+    ],
+    "pressed": "true",
+    "expanded": null,
+    "bg": "color(srgb 0.271216 0.269804 0.252)",
+    "ink": "color(srgb 0.943529 0.935686 0.907059)",
+    "bgVsBar": 1.72,
+    "inkVsBg": 8.37,
+    "svg": [
+     18,
+     18
+    ],
+    "kids": [
+     "rect"
+    ],
+    "outline": "none 3px color(srgb 0.943529 0.935686 0.907059)",
+    "focusVisible": false,
+    "focused": false
+   }
+  }
+ },
+ "note-dark-on-open-bullet": {
+  "barBg": [
+   31,
+   31,
+   27,
+   255
+  ],
+  "tools": [
+   [
+    "style",
+    72,
+    28
+   ],
+   [
+    "bullet",
+    36,
+    28
+   ],
+   [
+    "ordered",
+    36,
+    28
+   ],
+   [
+    "check",
+    36,
+    28
+   ],
+   [
+    "align",
+    32,
+    28
+   ],
+   [
+    "table",
+    34,
+    28
+   ],
+   [
+    "photo",
+    34,
+    28
+   ],
+   [
+    "file",
+    34,
+    28
+   ],
+   [
+    "link",
+    34,
+    28
+   ],
+   [
+    "scan",
+    34,
+    28
+   ],
+   [
+    "gSym",
+    34,
+    28
+   ],
+   [
+    "blocks",
+    34,
+    28
+   ],
+   [
+    "undo",
+    28.9,
+    28
+   ],
+   [
+    "redo",
+    28.9,
+    28
+   ],
+   [
+    "gMore",
+    31,
+    28
+   ]
+  ],
+  "list": {
+   "bullet": {
+    "visible": true,
+    "btn": [
+     36,
+     28
+    ],
+    "pressed": "true",
+    "expanded": "true",
+    "bg": "color(srgb 0.271216 0.269804 0.252)",
+    "ink": "color(srgb 0.943529 0.935686 0.907059)",
+    "bgVsBar": 1.72,
+    "inkVsBg": 8.37,
+    "svg": [
+     18,
+     18
+    ],
+    "kids": [
+     "circle"
+    ],
+    "outline": "none 3px color(srgb 0.943529 0.935686 0.907059)",
+    "focusVisible": false,
+    "focused": false
+   },
+   "ordered": {
+    "visible": true,
+    "btn": [
+     36,
+     28
+    ],
+    "pressed": "false",
+    "expanded": "false",
+    "bg": "rgba(0, 0, 0, 0)",
+    "ink": "rgb(235, 233, 225)",
+    "bgVsBar": 1.27,
+    "inkVsBg": 13.6,
+    "svg": [
+     18,
+     18
+    ],
+    "kids": [
+     "path"
+    ],
+    "outline": "none 3px rgb(235, 233, 225)",
+    "focusVisible": false,
+    "focused": false
+   },
+   "check": {
+    "visible": true,
+    "btn": [
+     36,
+     28
+    ],
+    "pressed": "false",
+    "expanded": null,
+    "bg": "rgba(0, 0, 0, 0)",
+    "ink": "rgb(235, 233, 225)",
+    "bgVsBar": 1.27,
+    "inkVsBg": 13.6,
+    "svg": [
+     18,
+     18
+    ],
+    "kids": [
+     "rect"
+    ],
+    "outline": "none 3px rgb(235, 233, 225)",
+    "focusVisible": false,
+    "focused": false
+   }
+  }
+ },
+ "note-keyboard": {
+  "bullet": {
+   "focused": "bullet",
+   "ringByKeyboard": [
+    "bullet"
+   ],
+   "outline": "solid 2px rgb(34, 38, 43)",
+   "ringAfterMouse": []
+  },
+  "ordered": {
+   "focused": "ordered",
+   "ringByKeyboard": [
+    "ordered"
+   ],
+   "outline": "solid 2px rgb(34, 38, 43)",
+   "ringAfterMouse": []
+  },
+  "check": {
+   "focused": "check",
+   "ringByKeyboard": [
+    "check"
+   ],
+   "outline": "solid 2px rgb(34, 38, 43)",
+   "ringAfterMouse": []
+  },
+  "shiftTab": {
+   "cmd": null,
+   "tag": "DIV",
+   "fv": true,
+   "rings": []
+  }
+ },
+ "notewin-pc-rest": {
+  "barBg": [
+   255,
+   254,
+   250,
+   255
+  ],
+  "tools": [
+   [
+    "style",
+    72,
+    28
+   ],
+   [
+    "bullet",
+    36,
+    28
+   ],
+   [
+    "ordered",
+    36,
+    28
+   ],
+   [
+    "check",
+    36,
+    28
+   ],
+   [
+    "align",
+    32,
+    28
+   ],
+   [
+    "table",
+    34,
+    28
+   ],
+   [
+    "photo",
+    34,
+    28
+   ],
+   [
+    "file",
+    34,
+    28
+   ],
+   [
+    "link",
+    34,
+    28
+   ],
+   [
+    "scan",
+    34,
+    28
+   ],
+   [
+    "gSym",
+    34,
+    28
+   ],
+   [
+    "blocks",
+    34,
+    28
+   ],
+   [
+    "undo",
+    28.9,
+    28
+   ],
+   [
+    "redo",
+    28.9,
+    28
+   ],
+   [
+    "gMore",
+    31,
+    28
+   ]
+  ],
+  "list": {
+   "bullet": {
+    "visible": true,
+    "btn": [
+     36,
+     28
+    ],
+    "pressed": "false",
+    "expanded": "false",
+    "bg": "rgba(0, 0, 0, 0)",
+    "ink": "rgb(42, 42, 35)",
+    "bgVsBar": 20.81,
+    "inkVsBg": 14.31,
+    "svg": [
+     18,
+     18
+    ],
+    "kids": [
+     "circle"
+    ],
+    "outline": "none 3px rgb(42, 42, 35)",
+    "focusVisible": false,
+    "focused": false
+   },
+   "ordered": {
+    "visible": true,
+    "btn": [
+     36,
+     28
+    ],
+    "pressed": "false",
+    "expanded": "false",
+    "bg": "rgba(0, 0, 0, 0)",
+    "ink": "rgb(42, 42, 35)",
+    "bgVsBar": 20.81,
+    "inkVsBg": 14.31,
+    "svg": [
+     18,
+     18
+    ],
+    "kids": [
+     "path"
+    ],
+    "outline": "none 3px rgb(42, 42, 35)",
+    "focusVisible": false,
+    "focused": false
+   },
+   "check": {
+    "visible": true,
+    "btn": [
+     36,
+     28
+    ],
+    "pressed": "false",
+    "expanded": null,
+    "bg": "rgba(0, 0, 0, 0)",
+    "ink": "rgb(42, 42, 35)",
+    "bgVsBar": 20.81,
+    "inkVsBg": 14.31,
+    "svg": [
+     18,
+     18
+    ],
+    "kids": [
+     "rect"
+    ],
+    "outline": "none 3px rgb(42, 42, 35)",
+    "focusVisible": false,
+    "focused": false
+   }
+  }
+ },
+ "notewin-pc-open-bullet": {
+  "barBg": [
+   255,
+   254,
+   250,
+   255
+  ],
+  "tools": [
+   [
+    "style",
+    72,
+    28
+   ],
+   [
+    "bullet",
+    36,
+    28
+   ],
+   [
+    "ordered",
+    36,
+    28
+   ],
+   [
+    "check",
+    36,
+    28
+   ],
+   [
+    "align",
+    32,
+    28
+   ],
+   [
+    "table",
+    34,
+    28
+   ],
+   [
+    "photo",
+    34,
+    28
+   ],
+   [
+    "file",
+    34,
+    28
+   ],
+   [
+    "link",
+    34,
+    28
+   ],
+   [
+    "scan",
+    34,
+    28
+   ],
+   [
+    "gSym",
+    34,
+    28
+   ],
+   [
+    "blocks",
+    34,
+    28
+   ],
+   [
+    "undo",
+    28.9,
+    28
+   ],
+   [
+    "redo",
+    28.9,
+    28
+   ],
+   [
+    "gMore",
+    31,
+    28
+   ]
+  ],
+  "list": {
+   "bullet": {
+    "visible": true,
+    "btn": [
+     36,
+     28
+    ],
+    "pressed": "false",
+    "expanded": "true",
+    "bg": "color(srgb 0.844 0.843608 0.834275)",
+    "ink": "color(srgb 0.142745 0.153725 0.159216)",
+    "bgVsBar": 1.43,
+    "inkVsBg": 10.43,
+    "svg": [
+     18,
+     18
+    ],
+    "kids": [
+     "circle"
+    ],
+    "outline": "none 3px color(srgb 0.142745 0.153725 0.159216)",
+    "focusVisible": false,
+    "focused": false
+   },
+   "ordered": {
+    "visible": true,
+    "btn": [
+     36,
+     28
+    ],
+    "pressed": "false",
+    "expanded": "false",
+    "bg": "rgba(0, 0, 0, 0)",
+    "ink": "rgb(42, 42, 35)",
+    "bgVsBar": 20.81,
+    "inkVsBg": 14.31,
+    "svg": [
+     18,
+     18
+    ],
+    "kids": [
+     "path"
+    ],
+    "outline": "none 3px rgb(42, 42, 35)",
+    "focusVisible": false,
+    "focused": false
+   },
+   "check": {
+    "visible": true,
+    "btn": [
+     36,
+     28
+    ],
+    "pressed": "false",
+    "expanded": null,
+    "bg": "rgba(0, 0, 0, 0)",
+    "ink": "rgb(42, 42, 35)",
+    "bgVsBar": 20.81,
+    "inkVsBg": 14.31,
+    "svg": [
+     18,
+     18
+    ],
+    "kids": [
+     "rect"
+    ],
+    "outline": "none 3px rgb(42, 42, 35)",
+    "focusVisible": false,
+    "focused": false
+   }
+  }
+ },
+ "notewin-pc-open-ordered": {
+  "barBg": [
+   255,
+   254,
+   250,
+   255
+  ],
+  "tools": [
+   [
+    "style",
+    72,
+    28
+   ],
+   [
+    "bullet",
+    36,
+    28
+   ],
+   [
+    "ordered",
+    36,
+    28
+   ],
+   [
+    "check",
+    36,
+    28
+   ],
+   [
+    "align",
+    32,
+    28
+   ],
+   [
+    "table",
+    34,
+    28
+   ],
+   [
+    "photo",
+    34,
+    28
+   ],
+   [
+    "file",
+    34,
+    28
+   ],
+   [
+    "link",
+    34,
+    28
+   ],
+   [
+    "scan",
+    34,
+    28
+   ],
+   [
+    "gSym",
+    34,
+    28
+   ],
+   [
+    "blocks",
+    34,
+    28
+   ],
+   [
+    "undo",
+    28.9,
+    28
+   ],
+   [
+    "redo",
+    28.9,
+    28
+   ],
+   [
+    "gMore",
+    31,
+    28
+   ]
+  ],
+  "list": {
+   "bullet": {
+    "visible": true,
+    "btn": [
+     36,
+     28
+    ],
+    "pressed": "false",
+    "expanded": "false",
+    "bg": "rgba(0, 0, 0, 0)",
+    "ink": "rgb(42, 42, 35)",
+    "bgVsBar": 20.81,
+    "inkVsBg": 14.31,
+    "svg": [
+     18,
+     18
+    ],
+    "kids": [
+     "circle"
+    ],
+    "outline": "none 3px rgb(42, 42, 35)",
+    "focusVisible": false,
+    "focused": false
+   },
+   "ordered": {
+    "visible": true,
+    "btn": [
+     36,
+     28
+    ],
+    "pressed": "false",
+    "expanded": "true",
+    "bg": "color(srgb 0.844 0.843608 0.834275)",
+    "ink": "color(srgb 0.142745 0.153725 0.159216)",
+    "bgVsBar": 1.43,
+    "inkVsBg": 10.43,
+    "svg": [
+     18,
+     18
+    ],
+    "kids": [
+     "path"
+    ],
+    "outline": "none 3px color(srgb 0.142745 0.153725 0.159216)",
+    "focusVisible": false,
+    "focused": false
+   },
+   "check": {
+    "visible": true,
+    "btn": [
+     36,
+     28
+    ],
+    "pressed": "false",
+    "expanded": null,
+    "bg": "rgba(0, 0, 0, 0)",
+    "ink": "rgb(42, 42, 35)",
+    "bgVsBar": 20.81,
+    "inkVsBg": 14.31,
+    "svg": [
+     18,
+     18
+    ],
+    "kids": [
+     "rect"
+    ],
+    "outline": "none 3px rgb(42, 42, 35)",
+    "focusVisible": false,
+    "focused": false
+   }
+  }
+ },
+ "notewin-pc-open-check": {
+  "barBg": [
+   255,
+   254,
+   250,
+   255
+  ],
+  "tools": [
+   [
+    "style",
+    72,
+    28
+   ],
+   [
+    "bullet",
+    36,
+    28
+   ],
+   [
+    "ordered",
+    36,
+    28
+   ],
+   [
+    "check",
+    36,
+    28
+   ],
+   [
+    "align",
+    32,
+    28
+   ],
+   [
+    "table",
+    34,
+    28
+   ],
+   [
+    "photo",
+    34,
+    28
+   ],
+   [
+    "file",
+    34,
+    28
+   ],
+   [
+    "link",
+    34,
+    28
+   ],
+   [
+    "scan",
+    34,
+    28
+   ],
+   [
+    "gSym",
+    34,
+    28
+   ],
+   [
+    "blocks",
+    34,
+    28
+   ],
+   [
+    "undo",
+    28.9,
+    28
+   ],
+   [
+    "redo",
+    28.9,
+    28
+   ],
+   [
+    "gMore",
+    31,
+    28
+   ]
+  ],
+  "list": {
+   "bullet": {
+    "visible": true,
+    "btn": [
+     36,
+     28
+    ],
+    "pressed": "true",
+    "expanded": "false",
+    "bg": "color(srgb 0.844 0.843608 0.834275)",
+    "ink": "color(srgb 0.142745 0.153725 0.159216)",
+    "bgVsBar": 1.43,
+    "inkVsBg": 10.43,
+    "svg": [
+     18,
+     18
+    ],
+    "kids": [
+     "circle"
+    ],
+    "outline": "none 3px color(srgb 0.142745 0.153725 0.159216)",
+    "focusVisible": false,
+    "focused": false
+   },
+   "ordered": {
+    "visible": true,
+    "btn": [
+     36,
+     28
+    ],
+    "pressed": "false",
+    "expanded": "false",
+    "bg": "rgba(0, 0, 0, 0)",
+    "ink": "rgb(42, 42, 35)",
+    "bgVsBar": 20.81,
+    "inkVsBg": 14.31,
+    "svg": [
+     18,
+     18
+    ],
+    "kids": [
+     "path"
+    ],
+    "outline": "none 3px rgb(42, 42, 35)",
+    "focusVisible": false,
+    "focused": false
+   },
+   "check": {
+    "visible": true,
+    "btn": [
+     36,
+     28
+    ],
+    "pressed": "true",
+    "expanded": null,
+    "bg": "color(srgb 0.844 0.843608 0.834275)",
+    "ink": "color(srgb 0.142745 0.153725 0.159216)",
+    "bgVsBar": 1.43,
+    "inkVsBg": 10.43,
+    "svg": [
+     18,
+     18
+    ],
+    "kids": [
+     "rect"
+    ],
+    "outline": "none 3px color(srgb 0.142745 0.153725 0.159216)",
+    "focusVisible": false,
+    "focused": false
+   }
+  }
+ },
+ "notewin-pc-on-bullet": {
+  "barBg": [
+   255,
+   254,
+   250,
+   255
+  ],
+  "tools": [
+   [
+    "style",
+    72,
+    28
+   ],
+   [
+    "bullet",
+    36,
+    28
+   ],
+   [
+    "ordered",
+    36,
+    28
+   ],
+   [
+    "check",
+    36,
+    28
+   ],
+   [
+    "align",
+    32,
+    28
+   ],
+   [
+    "table",
+    34,
+    28
+   ],
+   [
+    "photo",
+    34,
+    28
+   ],
+   [
+    "file",
+    34,
+    28
+   ],
+   [
+    "link",
+    34,
+    28
+   ],
+   [
+    "scan",
+    34,
+    28
+   ],
+   [
+    "gSym",
+    34,
+    28
+   ],
+   [
+    "blocks",
+    34,
+    28
+   ],
+   [
+    "undo",
+    28.9,
+    28
+   ],
+   [
+    "redo",
+    28.9,
+    28
+   ],
+   [
+    "gMore",
+    31,
+    28
+   ]
+  ],
+  "list": {
+   "bullet": {
+    "visible": true,
+    "btn": [
+     36,
+     28
+    ],
+    "pressed": "true",
+    "expanded": "false",
+    "bg": "color(srgb 0.844 0.843608 0.834275)",
+    "ink": "color(srgb 0.142745 0.153725 0.159216)",
+    "bgVsBar": 1.43,
+    "inkVsBg": 10.43,
+    "svg": [
+     18,
+     18
+    ],
+    "kids": [
+     "circle"
+    ],
+    "outline": "none 3px color(srgb 0.142745 0.153725 0.159216)",
+    "focusVisible": false,
+    "focused": false
+   },
+   "ordered": {
+    "visible": true,
+    "btn": [
+     36,
+     28
+    ],
+    "pressed": "false",
+    "expanded": "false",
+    "bg": "rgba(0, 0, 0, 0)",
+    "ink": "rgb(42, 42, 35)",
+    "bgVsBar": 20.81,
+    "inkVsBg": 14.31,
+    "svg": [
+     18,
+     18
+    ],
+    "kids": [
+     "path"
+    ],
+    "outline": "none 3px rgb(42, 42, 35)",
+    "focusVisible": false,
+    "focused": false
+   },
+   "check": {
+    "visible": true,
+    "btn": [
+     36,
+     28
+    ],
+    "pressed": "false",
+    "expanded": null,
+    "bg": "rgba(0, 0, 0, 0)",
+    "ink": "rgb(42, 42, 35)",
+    "bgVsBar": 20.81,
+    "inkVsBg": 14.31,
+    "svg": [
+     18,
+     18
+    ],
+    "kids": [
+     "rect"
+    ],
+    "outline": "none 3px rgb(42, 42, 35)",
+    "focusVisible": false,
+    "focused": false
+   }
+  }
+ },
+ "notewin-pc-rings-after-click-bullet": [],
+ "notewin-pc-on-ordered": {
+  "barBg": [
+   255,
+   254,
+   250,
+   255
+  ],
+  "tools": [
+   [
+    "style",
+    72,
+    28
+   ],
+   [
+    "bullet",
+    36,
+    28
+   ],
+   [
+    "ordered",
+    36,
+    28
+   ],
+   [
+    "check",
+    36,
+    28
+   ],
+   [
+    "align",
+    32,
+    28
+   ],
+   [
+    "table",
+    34,
+    28
+   ],
+   [
+    "photo",
+    34,
+    28
+   ],
+   [
+    "file",
+    34,
+    28
+   ],
+   [
+    "link",
+    34,
+    28
+   ],
+   [
+    "scan",
+    34,
+    28
+   ],
+   [
+    "gSym",
+    34,
+    28
+   ],
+   [
+    "blocks",
+    34,
+    28
+   ],
+   [
+    "undo",
+    28.9,
+    28
+   ],
+   [
+    "redo",
+    28.9,
+    28
+   ],
+   [
+    "gMore",
+    31,
+    28
+   ]
+  ],
+  "list": {
+   "bullet": {
+    "visible": true,
+    "btn": [
+     36,
+     28
+    ],
+    "pressed": "false",
+    "expanded": "false",
+    "bg": "rgba(0, 0, 0, 0)",
+    "ink": "rgb(42, 42, 35)",
+    "bgVsBar": 20.81,
+    "inkVsBg": 14.31,
+    "svg": [
+     18,
+     18
+    ],
+    "kids": [
+     "circle"
+    ],
+    "outline": "none 3px rgb(42, 42, 35)",
+    "focusVisible": false,
+    "focused": false
+   },
+   "ordered": {
+    "visible": true,
+    "btn": [
+     36,
+     28
+    ],
+    "pressed": "true",
+    "expanded": "false",
+    "bg": "color(srgb 0.844 0.843608 0.834275)",
+    "ink": "color(srgb 0.142745 0.153725 0.159216)",
+    "bgVsBar": 1.43,
+    "inkVsBg": 10.43,
+    "svg": [
+     18,
+     18
+    ],
+    "kids": [
+     "path"
+    ],
+    "outline": "none 3px color(srgb 0.142745 0.153725 0.159216)",
+    "focusVisible": false,
+    "focused": false
+   },
+   "check": {
+    "visible": true,
+    "btn": [
+     36,
+     28
+    ],
+    "pressed": "false",
+    "expanded": null,
+    "bg": "rgba(0, 0, 0, 0)",
+    "ink": "rgb(42, 42, 35)",
+    "bgVsBar": 20.81,
+    "inkVsBg": 14.31,
+    "svg": [
+     18,
+     18
+    ],
+    "kids": [
+     "rect"
+    ],
+    "outline": "none 3px rgb(42, 42, 35)",
+    "focusVisible": false,
+    "focused": false
+   }
+  }
+ },
+ "notewin-pc-rings-after-click-ordered": [],
+ "notewin-pc-on-check": {
+  "barBg": [
+   255,
+   254,
+   250,
+   255
+  ],
+  "tools": [
+   [
+    "style",
+    72,
+    28
+   ],
+   [
+    "bullet",
+    36,
+    28
+   ],
+   [
+    "ordered",
+    36,
+    28
+   ],
+   [
+    "check",
+    36,
+    28
+   ],
+   [
+    "align",
+    32,
+    28
+   ],
+   [
+    "table",
+    34,
+    28
+   ],
+   [
+    "photo",
+    34,
+    28
+   ],
+   [
+    "file",
+    34,
+    28
+   ],
+   [
+    "link",
+    34,
+    28
+   ],
+   [
+    "scan",
+    34,
+    28
+   ],
+   [
+    "gSym",
+    34,
+    28
+   ],
+   [
+    "blocks",
+    34,
+    28
+   ],
+   [
+    "undo",
+    28.9,
+    28
+   ],
+   [
+    "redo",
+    28.9,
+    28
+   ],
+   [
+    "gMore",
+    31,
+    28
+   ]
+  ],
+  "list": {
+   "bullet": {
+    "visible": true,
+    "btn": [
+     36,
+     28
+    ],
+    "pressed": "true",
+    "expanded": "false",
+    "bg": "color(srgb 0.844 0.843608 0.834275)",
+    "ink": "color(srgb 0.142745 0.153725 0.159216)",
+    "bgVsBar": 1.43,
+    "inkVsBg": 10.43,
+    "svg": [
+     18,
+     18
+    ],
+    "kids": [
+     "circle"
+    ],
+    "outline": "none 3px color(srgb 0.142745 0.153725 0.159216)",
+    "focusVisible": false,
+    "focused": false
+   },
+   "ordered": {
+    "visible": true,
+    "btn": [
+     36,
+     28
+    ],
+    "pressed": "false",
+    "expanded": "false",
+    "bg": "rgba(0, 0, 0, 0)",
+    "ink": "rgb(42, 42, 35)",
+    "bgVsBar": 20.81,
+    "inkVsBg": 14.31,
+    "svg": [
+     18,
+     18
+    ],
+    "kids": [
+     "path"
+    ],
+    "outline": "none 3px rgb(42, 42, 35)",
+    "focusVisible": false,
+    "focused": false
+   },
+   "check": {
+    "visible": true,
+    "btn": [
+     36,
+     28
+    ],
+    "pressed": "true",
+    "expanded": null,
+    "bg": "color(srgb 0.844 0.843608 0.834275)",
+    "ink": "color(srgb 0.142745 0.153725 0.159216)",
+    "bgVsBar": 1.43,
+    "inkVsBg": 10.43,
+    "svg": [
+     18,
+     18
+    ],
+    "kids": [
+     "rect"
+    ],
+    "outline": "none 3px color(srgb 0.142745 0.153725 0.159216)",
+    "focusVisible": false,
+    "focused": false
+   }
+  }
+ },
+ "notewin-pc-rings-after-click-check": [],
+ "notewin-pc-on-open-bullet": {
+  "barBg": [
+   255,
+   254,
+   250,
+   255
+  ],
+  "tools": [
+   [
+    "style",
+    72,
+    28
+   ],
+   [
+    "bullet",
+    36,
+    28
+   ],
+   [
+    "ordered",
+    36,
+    28
+   ],
+   [
+    "check",
+    36,
+    28
+   ],
+   [
+    "align",
+    32,
+    28
+   ],
+   [
+    "table",
+    34,
+    28
+   ],
+   [
+    "photo",
+    34,
+    28
+   ],
+   [
+    "file",
+    34,
+    28
+   ],
+   [
+    "link",
+    34,
+    28
+   ],
+   [
+    "scan",
+    34,
+    28
+   ],
+   [
+    "gSym",
+    34,
+    28
+   ],
+   [
+    "blocks",
+    34,
+    28
+   ],
+   [
+    "undo",
+    28.9,
+    28
+   ],
+   [
+    "redo",
+    28.9,
+    28
+   ],
+   [
+    "gMore",
+    31,
+    28
+   ]
+  ],
+  "list": {
+   "bullet": {
+    "visible": true,
+    "btn": [
+     36,
+     28
+    ],
+    "pressed": "true",
+    "expanded": "true",
+    "bg": "color(srgb 0.844 0.843608 0.834275)",
+    "ink": "color(srgb 0.142745 0.153725 0.159216)",
+    "bgVsBar": 1.43,
+    "inkVsBg": 10.43,
+    "svg": [
+     18,
+     18
+    ],
+    "kids": [
+     "circle"
+    ],
+    "outline": "none 3px color(srgb 0.142745 0.153725 0.159216)",
+    "focusVisible": false,
+    "focused": false
+   },
+   "ordered": {
+    "visible": true,
+    "btn": [
+     36,
+     28
+    ],
+    "pressed": "false",
+    "expanded": "false",
+    "bg": "rgba(0, 0, 0, 0)",
+    "ink": "rgb(42, 42, 35)",
+    "bgVsBar": 20.81,
+    "inkVsBg": 14.31,
+    "svg": [
+     18,
+     18
+    ],
+    "kids": [
+     "path"
+    ],
+    "outline": "none 3px rgb(42, 42, 35)",
+    "focusVisible": false,
+    "focused": false
+   },
+   "check": {
+    "visible": true,
+    "btn": [
+     36,
+     28
+    ],
+    "pressed": "false",
+    "expanded": null,
+    "bg": "rgba(0, 0, 0, 0)",
+    "ink": "rgb(42, 42, 35)",
+    "bgVsBar": 20.81,
+    "inkVsBg": 14.31,
+    "svg": [
+     18,
+     18
+    ],
+    "kids": [
+     "rect"
+    ],
+    "outline": "none 3px rgb(42, 42, 35)",
+    "focusVisible": false,
+    "focused": false
+   }
+  }
+ },
+ "notewin-dark-barbg": {
+  "barBg": [
+   31,
+   31,
+   27,
+   255
+  ],
+  "tools": [
+   [
+    "style",
+    72,
+    28
+   ],
+   [
+    "bullet",
+    36,
+    28
+   ],
+   [
+    "ordered",
+    36,
+    28
+   ],
+   [
+    "check",
+    36,
+    28
+   ],
+   [
+    "align",
+    32,
+    28
+   ],
+   [
+    "table",
+    34,
+    28
+   ],
+   [
+    "photo",
+    34,
+    28
+   ],
+   [
+    "file",
+    34,
+    28
+   ],
+   [
+    "link",
+    34,
+    28
+   ],
+   [
+    "scan",
+    34,
+    28
+   ],
+   [
+    "gSym",
+    34,
+    28
+   ],
+   [
+    "blocks",
+    34,
+    28
+   ],
+   [
+    "undo",
+    28.9,
+    28
+   ],
+   [
+    "redo",
+    28.9,
+    28
+   ],
+   [
+    "gMore",
+    31,
+    28
+   ]
+  ],
+  "list": {
+   "bullet": {
+    "visible": true,
+    "btn": [
+     36,
+     28
+    ],
+    "pressed": "true",
+    "expanded": "false",
+    "bg": "color(srgb 0.271216 0.269804 0.252)",
+    "ink": "color(srgb 0.943529 0.935686 0.907059)",
+    "bgVsBar": 1.72,
+    "inkVsBg": 8.37,
+    "svg": [
+     18,
+     18
+    ],
+    "kids": [
+     "circle"
+    ],
+    "outline": "none 3px color(srgb 0.943529 0.935686 0.907059)",
+    "focusVisible": false,
+    "focused": false
+   },
+   "ordered": {
+    "visible": true,
+    "btn": [
+     36,
+     28
+    ],
+    "pressed": "false",
+    "expanded": "false",
+    "bg": "rgba(0, 0, 0, 0)",
+    "ink": "rgb(235, 233, 225)",
+    "bgVsBar": 1.27,
+    "inkVsBg": 13.6,
+    "svg": [
+     18,
+     18
+    ],
+    "kids": [
+     "path"
+    ],
+    "outline": "none 3px rgb(235, 233, 225)",
+    "focusVisible": false,
+    "focused": false
+   },
+   "check": {
+    "visible": true,
+    "btn": [
+     36,
+     28
+    ],
+    "pressed": "false",
+    "expanded": null,
+    "bg": "rgba(0, 0, 0, 0)",
+    "ink": "rgb(235, 233, 225)",
+    "bgVsBar": 1.27,
+    "inkVsBg": 13.6,
+    "svg": [
+     18,
+     18
+    ],
+    "kids": [
+     "rect"
+    ],
+    "outline": "none 3px rgb(235, 233, 225)",
+    "focusVisible": false,
+    "focused": false
+   }
+  }
+ },
+ "notewin-dark-on-bullet": {
+  "barBg": [
+   31,
+   31,
+   27,
+   255
+  ],
+  "tools": [
+   [
+    "style",
+    72,
+    28
+   ],
+   [
+    "bullet",
+    36,
+    28
+   ],
+   [
+    "ordered",
+    36,
+    28
+   ],
+   [
+    "check",
+    36,
+    28
+   ],
+   [
+    "align",
+    32,
+    28
+   ],
+   [
+    "table",
+    34,
+    28
+   ],
+   [
+    "photo",
+    34,
+    28
+   ],
+   [
+    "file",
+    34,
+    28
+   ],
+   [
+    "link",
+    34,
+    28
+   ],
+   [
+    "scan",
+    34,
+    28
+   ],
+   [
+    "gSym",
+    34,
+    28
+   ],
+   [
+    "blocks",
+    34,
+    28
+   ],
+   [
+    "undo",
+    28.9,
+    28
+   ],
+   [
+    "redo",
+    28.9,
+    28
+   ],
+   [
+    "gMore",
+    31,
+    28
+   ]
+  ],
+  "list": {
+   "bullet": {
+    "visible": true,
+    "btn": [
+     36,
+     28
+    ],
+    "pressed": "true",
+    "expanded": "false",
+    "bg": "color(srgb 0.271216 0.269804 0.252)",
+    "ink": "color(srgb 0.943529 0.935686 0.907059)",
+    "bgVsBar": 1.72,
+    "inkVsBg": 8.37,
+    "svg": [
+     18,
+     18
+    ],
+    "kids": [
+     "circle"
+    ],
+    "outline": "none 3px color(srgb 0.943529 0.935686 0.907059)",
+    "focusVisible": false,
+    "focused": false
+   },
+   "ordered": {
+    "visible": true,
+    "btn": [
+     36,
+     28
+    ],
+    "pressed": "false",
+    "expanded": "false",
+    "bg": "rgba(0, 0, 0, 0)",
+    "ink": "rgb(235, 233, 225)",
+    "bgVsBar": 1.27,
+    "inkVsBg": 13.6,
+    "svg": [
+     18,
+     18
+    ],
+    "kids": [
+     "path"
+    ],
+    "outline": "none 3px rgb(235, 233, 225)",
+    "focusVisible": false,
+    "focused": false
+   },
+   "check": {
+    "visible": true,
+    "btn": [
+     36,
+     28
+    ],
+    "pressed": "false",
+    "expanded": null,
+    "bg": "rgba(0, 0, 0, 0)",
+    "ink": "rgb(235, 233, 225)",
+    "bgVsBar": 1.27,
+    "inkVsBg": 13.6,
+    "svg": [
+     18,
+     18
+    ],
+    "kids": [
+     "rect"
+    ],
+    "outline": "none 3px rgb(235, 233, 225)",
+    "focusVisible": false,
+    "focused": false
+   }
+  }
+ },
+ "notewin-dark-on-ordered": {
+  "barBg": [
+   31,
+   31,
+   27,
+   255
+  ],
+  "tools": [
+   [
+    "style",
+    72,
+    28
+   ],
+   [
+    "bullet",
+    36,
+    28
+   ],
+   [
+    "ordered",
+    36,
+    28
+   ],
+   [
+    "check",
+    36,
+    28
+   ],
+   [
+    "align",
+    32,
+    28
+   ],
+   [
+    "table",
+    34,
+    28
+   ],
+   [
+    "photo",
+    34,
+    28
+   ],
+   [
+    "file",
+    34,
+    28
+   ],
+   [
+    "link",
+    34,
+    28
+   ],
+   [
+    "scan",
+    34,
+    28
+   ],
+   [
+    "gSym",
+    34,
+    28
+   ],
+   [
+    "blocks",
+    34,
+    28
+   ],
+   [
+    "undo",
+    28.9,
+    28
+   ],
+   [
+    "redo",
+    28.9,
+    28
+   ],
+   [
+    "gMore",
+    31,
+    28
+   ]
+  ],
+  "list": {
+   "bullet": {
+    "visible": true,
+    "btn": [
+     36,
+     28
+    ],
+    "pressed": "false",
+    "expanded": "false",
+    "bg": "rgba(0, 0, 0, 0)",
+    "ink": "rgb(235, 233, 225)",
+    "bgVsBar": 1.27,
+    "inkVsBg": 13.6,
+    "svg": [
+     18,
+     18
+    ],
+    "kids": [
+     "circle"
+    ],
+    "outline": "none 3px rgb(235, 233, 225)",
+    "focusVisible": false,
+    "focused": false
+   },
+   "ordered": {
+    "visible": true,
+    "btn": [
+     36,
+     28
+    ],
+    "pressed": "true",
+    "expanded": "false",
+    "bg": "color(srgb 0.271216 0.269804 0.252)",
+    "ink": "color(srgb 0.943529 0.935686 0.907059)",
+    "bgVsBar": 1.72,
+    "inkVsBg": 8.37,
+    "svg": [
+     18,
+     18
+    ],
+    "kids": [
+     "path"
+    ],
+    "outline": "none 3px color(srgb 0.943529 0.935686 0.907059)",
+    "focusVisible": false,
+    "focused": false
+   },
+   "check": {
+    "visible": true,
+    "btn": [
+     36,
+     28
+    ],
+    "pressed": "false",
+    "expanded": null,
+    "bg": "rgba(0, 0, 0, 0)",
+    "ink": "rgb(235, 233, 225)",
+    "bgVsBar": 1.27,
+    "inkVsBg": 13.6,
+    "svg": [
+     18,
+     18
+    ],
+    "kids": [
+     "rect"
+    ],
+    "outline": "none 3px rgb(235, 233, 225)",
+    "focusVisible": false,
+    "focused": false
+   }
+  }
+ },
+ "notewin-dark-on-check": {
+  "barBg": [
+   31,
+   31,
+   27,
+   255
+  ],
+  "tools": [
+   [
+    "style",
+    72,
+    28
+   ],
+   [
+    "bullet",
+    36,
+    28
+   ],
+   [
+    "ordered",
+    36,
+    28
+   ],
+   [
+    "check",
+    36,
+    28
+   ],
+   [
+    "align",
+    32,
+    28
+   ],
+   [
+    "table",
+    34,
+    28
+   ],
+   [
+    "photo",
+    34,
+    28
+   ],
+   [
+    "file",
+    34,
+    28
+   ],
+   [
+    "link",
+    34,
+    28
+   ],
+   [
+    "scan",
+    34,
+    28
+   ],
+   [
+    "gSym",
+    34,
+    28
+   ],
+   [
+    "blocks",
+    34,
+    28
+   ],
+   [
+    "undo",
+    28.9,
+    28
+   ],
+   [
+    "redo",
+    28.9,
+    28
+   ],
+   [
+    "gMore",
+    31,
+    28
+   ]
+  ],
+  "list": {
+   "bullet": {
+    "visible": true,
+    "btn": [
+     36,
+     28
+    ],
+    "pressed": "true",
+    "expanded": "false",
+    "bg": "color(srgb 0.271216 0.269804 0.252)",
+    "ink": "color(srgb 0.943529 0.935686 0.907059)",
+    "bgVsBar": 1.72,
+    "inkVsBg": 8.37,
+    "svg": [
+     18,
+     18
+    ],
+    "kids": [
+     "circle"
+    ],
+    "outline": "none 3px color(srgb 0.943529 0.935686 0.907059)",
+    "focusVisible": false,
+    "focused": false
+   },
+   "ordered": {
+    "visible": true,
+    "btn": [
+     36,
+     28
+    ],
+    "pressed": "false",
+    "expanded": "false",
+    "bg": "rgba(0, 0, 0, 0)",
+    "ink": "rgb(235, 233, 225)",
+    "bgVsBar": 1.27,
+    "inkVsBg": 13.6,
+    "svg": [
+     18,
+     18
+    ],
+    "kids": [
+     "path"
+    ],
+    "outline": "none 3px rgb(235, 233, 225)",
+    "focusVisible": false,
+    "focused": false
+   },
+   "check": {
+    "visible": true,
+    "btn": [
+     36,
+     28
+    ],
+    "pressed": "true",
+    "expanded": null,
+    "bg": "color(srgb 0.271216 0.269804 0.252)",
+    "ink": "color(srgb 0.943529 0.935686 0.907059)",
+    "bgVsBar": 1.72,
+    "inkVsBg": 8.37,
+    "svg": [
+     18,
+     18
+    ],
+    "kids": [
+     "rect"
+    ],
+    "outline": "none 3px color(srgb 0.943529 0.935686 0.907059)",
+    "focusVisible": false,
+    "focused": false
+   }
+  }
+ },
+ "notewin-dark-on-open-bullet": {
+  "barBg": [
+   31,
+   31,
+   27,
+   255
+  ],
+  "tools": [
+   [
+    "style",
+    72,
+    28
+   ],
+   [
+    "bullet",
+    36,
+    28
+   ],
+   [
+    "ordered",
+    36,
+    28
+   ],
+   [
+    "check",
+    36,
+    28
+   ],
+   [
+    "align",
+    32,
+    28
+   ],
+   [
+    "table",
+    34,
+    28
+   ],
+   [
+    "photo",
+    34,
+    28
+   ],
+   [
+    "file",
+    34,
+    28
+   ],
+   [
+    "link",
+    34,
+    28
+   ],
+   [
+    "scan",
+    34,
+    28
+   ],
+   [
+    "gSym",
+    34,
+    28
+   ],
+   [
+    "blocks",
+    34,
+    28
+   ],
+   [
+    "undo",
+    28.9,
+    28
+   ],
+   [
+    "redo",
+    28.9,
+    28
+   ],
+   [
+    "gMore",
+    31,
+    28
+   ]
+  ],
+  "list": {
+   "bullet": {
+    "visible": true,
+    "btn": [
+     36,
+     28
+    ],
+    "pressed": "true",
+    "expanded": "true",
+    "bg": "color(srgb 0.271216 0.269804 0.252)",
+    "ink": "color(srgb 0.943529 0.935686 0.907059)",
+    "bgVsBar": 1.72,
+    "inkVsBg": 8.37,
+    "svg": [
+     18,
+     18
+    ],
+    "kids": [
+     "circle"
+    ],
+    "outline": "none 3px color(srgb 0.943529 0.935686 0.907059)",
+    "focusVisible": false,
+    "focused": false
+   },
+   "ordered": {
+    "visible": true,
+    "btn": [
+     36,
+     28
+    ],
+    "pressed": "false",
+    "expanded": "false",
+    "bg": "rgba(0, 0, 0, 0)",
+    "ink": "rgb(235, 233, 225)",
+    "bgVsBar": 1.27,
+    "inkVsBg": 13.6,
+    "svg": [
+     18,
+     18
+    ],
+    "kids": [
+     "path"
+    ],
+    "outline": "none 3px rgb(235, 233, 225)",
+    "focusVisible": false,
+    "focused": false
+   },
+   "check": {
+    "visible": true,
+    "btn": [
+     36,
+     28
+    ],
+    "pressed": "false",
+    "expanded": null,
+    "bg": "rgba(0, 0, 0, 0)",
+    "ink": "rgb(235, 233, 225)",
+    "bgVsBar": 1.27,
+    "inkVsBg": 13.6,
+    "svg": [
+     18,
+     18
+    ],
+    "kids": [
+     "rect"
+    ],
+    "outline": "none 3px rgb(235, 233, 225)",
+    "focusVisible": false,
+    "focused": false
+   }
+  }
+ },
+ "notewin-keyboard": {
+  "bullet": {
+   "focused": "bullet",
+   "ringByKeyboard": [
+    "bullet"
+   ],
+   "outline": "solid 2px rgb(34, 38, 43)",
+   "ringAfterMouse": []
+  },
+  "ordered": {
+   "focused": "ordered",
+   "ringByKeyboard": [
+    "ordered"
+   ],
+   "outline": "solid 2px rgb(34, 38, 43)",
+   "ringAfterMouse": []
+  },
+  "check": {
+   "focused": "check",
+   "ringByKeyboard": [
+    "check"
+   ],
+   "outline": "solid 2px rgb(34, 38, 43)",
+   "ringAfterMouse": []
+  },
+  "shiftTab": {
+   "cmd": null,
+   "tag": "DIV",
+   "fv": true,
+   "rings": []
+  }
+ },
+ "record-pc-rest": {
+  "barBg": [
+   255,
+   254,
+   250,
+   255
+  ],
+  "tools": [
+   [
+    "style",
+    72,
+    28
+   ],
+   [
+    "bullet",
+    36,
+    28
+   ],
+   [
+    "ordered",
+    36,
+    28
+   ],
+   [
+    "check",
+    36,
+    28
+   ],
+   [
+    "align",
+    32,
+    28
+   ],
+   [
+    "table",
+    34,
+    28
+   ],
+   [
+    "link",
+    34,
+    28
+   ],
+   [
+    "gSym",
+    34,
+    28
+   ],
+   [
+    "undo",
+    28.9,
+    28
+   ],
+   [
+    "redo",
+    28.9,
+    28
+   ],
+   [
+    "gMore",
+    31,
+    28
+   ]
+  ],
+  "list": {
+   "bullet": {
+    "visible": true,
+    "btn": [
+     36,
+     28
+    ],
+    "pressed": "false",
+    "expanded": "false",
+    "bg": "rgba(0, 0, 0, 0)",
+    "ink": "rgb(42, 42, 35)",
+    "bgVsBar": 20.81,
+    "inkVsBg": 14.31,
+    "svg": [
+     18,
+     18
+    ],
+    "kids": [
+     "circle"
+    ],
+    "outline": "none 3px rgb(42, 42, 35)",
+    "focusVisible": false,
+    "focused": false
+   },
+   "ordered": {
+    "visible": true,
+    "btn": [
+     36,
+     28
+    ],
+    "pressed": "false",
+    "expanded": "false",
+    "bg": "rgba(0, 0, 0, 0)",
+    "ink": "rgb(42, 42, 35)",
+    "bgVsBar": 20.81,
+    "inkVsBg": 14.31,
+    "svg": [
+     18,
+     18
+    ],
+    "kids": [
+     "path"
+    ],
+    "outline": "none 3px rgb(42, 42, 35)",
+    "focusVisible": false,
+    "focused": false
+   },
+   "check": {
+    "visible": true,
+    "btn": [
+     36,
+     28
+    ],
+    "pressed": "false",
+    "expanded": null,
+    "bg": "rgba(0, 0, 0, 0)",
+    "ink": "rgb(42, 42, 35)",
+    "bgVsBar": 20.81,
+    "inkVsBg": 14.31,
+    "svg": [
+     18,
+     18
+    ],
+    "kids": [
+     "rect"
+    ],
+    "outline": "none 3px rgb(42, 42, 35)",
+    "focusVisible": false,
+    "focused": false
+   }
+  }
+ },
+ "record-pc-open-bullet": {
+  "barBg": [
+   255,
+   254,
+   250,
+   255
+  ],
+  "tools": [
+   [
+    "style",
+    72,
+    28
+   ],
+   [
+    "bullet",
+    36,
+    28
+   ],
+   [
+    "ordered",
+    36,
+    28
+   ],
+   [
+    "check",
+    36,
+    28
+   ],
+   [
+    "align",
+    32,
+    28
+   ],
+   [
+    "table",
+    34,
+    28
+   ],
+   [
+    "link",
+    34,
+    28
+   ],
+   [
+    "gSym",
+    34,
+    28
+   ],
+   [
+    "undo",
+    28.9,
+    28
+   ],
+   [
+    "redo",
+    28.9,
+    28
+   ],
+   [
+    "gMore",
+    31,
+    28
+   ]
+  ],
+  "list": {
+   "bullet": {
+    "visible": true,
+    "btn": [
+     36,
+     28
+    ],
+    "pressed": "false",
+    "expanded": "true",
+    "bg": "color(srgb 0.844 0.843608 0.834275)",
+    "ink": "color(srgb 0.142745 0.153725 0.159216)",
+    "bgVsBar": 1.43,
+    "inkVsBg": 10.43,
+    "svg": [
+     18,
+     18
+    ],
+    "kids": [
+     "circle"
+    ],
+    "outline": "none 3px color(srgb 0.142745 0.153725 0.159216)",
+    "focusVisible": false,
+    "focused": false
+   },
+   "ordered": {
+    "visible": true,
+    "btn": [
+     36,
+     28
+    ],
+    "pressed": "false",
+    "expanded": "false",
+    "bg": "rgba(0, 0, 0, 0)",
+    "ink": "rgb(42, 42, 35)",
+    "bgVsBar": 20.81,
+    "inkVsBg": 14.31,
+    "svg": [
+     18,
+     18
+    ],
+    "kids": [
+     "path"
+    ],
+    "outline": "none 3px rgb(42, 42, 35)",
+    "focusVisible": false,
+    "focused": false
+   },
+   "check": {
+    "visible": true,
+    "btn": [
+     36,
+     28
+    ],
+    "pressed": "false",
+    "expanded": null,
+    "bg": "rgba(0, 0, 0, 0)",
+    "ink": "rgb(42, 42, 35)",
+    "bgVsBar": 20.81,
+    "inkVsBg": 14.31,
+    "svg": [
+     18,
+     18
+    ],
+    "kids": [
+     "rect"
+    ],
+    "outline": "none 3px rgb(42, 42, 35)",
+    "focusVisible": false,
+    "focused": false
+   }
+  }
+ },
+ "record-pc-open-ordered": {
+  "barBg": [
+   255,
+   254,
+   250,
+   255
+  ],
+  "tools": [
+   [
+    "style",
+    72,
+    28
+   ],
+   [
+    "bullet",
+    36,
+    28
+   ],
+   [
+    "ordered",
+    36,
+    28
+   ],
+   [
+    "check",
+    36,
+    28
+   ],
+   [
+    "align",
+    32,
+    28
+   ],
+   [
+    "table",
+    34,
+    28
+   ],
+   [
+    "link",
+    34,
+    28
+   ],
+   [
+    "gSym",
+    34,
+    28
+   ],
+   [
+    "undo",
+    28.9,
+    28
+   ],
+   [
+    "redo",
+    28.9,
+    28
+   ],
+   [
+    "gMore",
+    31,
+    28
+   ]
+  ],
+  "list": {
+   "bullet": {
+    "visible": true,
+    "btn": [
+     36,
+     28
+    ],
+    "pressed": "false",
+    "expanded": "false",
+    "bg": "rgba(0, 0, 0, 0)",
+    "ink": "rgb(42, 42, 35)",
+    "bgVsBar": 20.81,
+    "inkVsBg": 14.31,
+    "svg": [
+     18,
+     18
+    ],
+    "kids": [
+     "circle"
+    ],
+    "outline": "none 3px rgb(42, 42, 35)",
+    "focusVisible": false,
+    "focused": false
+   },
+   "ordered": {
+    "visible": true,
+    "btn": [
+     36,
+     28
+    ],
+    "pressed": "false",
+    "expanded": "true",
+    "bg": "color(srgb 0.844 0.843608 0.834275)",
+    "ink": "color(srgb 0.142745 0.153725 0.159216)",
+    "bgVsBar": 1.43,
+    "inkVsBg": 10.43,
+    "svg": [
+     18,
+     18
+    ],
+    "kids": [
+     "path"
+    ],
+    "outline": "none 3px color(srgb 0.142745 0.153725 0.159216)",
+    "focusVisible": false,
+    "focused": false
+   },
+   "check": {
+    "visible": true,
+    "btn": [
+     36,
+     28
+    ],
+    "pressed": "false",
+    "expanded": null,
+    "bg": "rgba(0, 0, 0, 0)",
+    "ink": "rgb(42, 42, 35)",
+    "bgVsBar": 20.81,
+    "inkVsBg": 14.31,
+    "svg": [
+     18,
+     18
+    ],
+    "kids": [
+     "rect"
+    ],
+    "outline": "none 3px rgb(42, 42, 35)",
+    "focusVisible": false,
+    "focused": false
+   }
+  }
+ },
+ "record-pc-open-check": {
+  "barBg": [
+   255,
+   254,
+   250,
+   255
+  ],
+  "tools": [
+   [
+    "style",
+    72,
+    28
+   ],
+   [
+    "bullet",
+    36,
+    28
+   ],
+   [
+    "ordered",
+    36,
+    28
+   ],
+   [
+    "check",
+    36,
+    28
+   ],
+   [
+    "align",
+    32,
+    28
+   ],
+   [
+    "table",
+    34,
+    28
+   ],
+   [
+    "link",
+    34,
+    28
+   ],
+   [
+    "gSym",
+    34,
+    28
+   ],
+   [
+    "undo",
+    28.9,
+    28
+   ],
+   [
+    "redo",
+    28.9,
+    28
+   ],
+   [
+    "gMore",
+    31,
+    28
+   ]
+  ],
+  "list": {
+   "bullet": {
+    "visible": true,
+    "btn": [
+     36,
+     28
+    ],
+    "pressed": "true",
+    "expanded": "false",
+    "bg": "color(srgb 0.844 0.843608 0.834275)",
+    "ink": "color(srgb 0.142745 0.153725 0.159216)",
+    "bgVsBar": 1.43,
+    "inkVsBg": 10.43,
+    "svg": [
+     18,
+     18
+    ],
+    "kids": [
+     "circle"
+    ],
+    "outline": "none 3px color(srgb 0.142745 0.153725 0.159216)",
+    "focusVisible": false,
+    "focused": false
+   },
+   "ordered": {
+    "visible": true,
+    "btn": [
+     36,
+     28
+    ],
+    "pressed": "false",
+    "expanded": "false",
+    "bg": "rgba(0, 0, 0, 0)",
+    "ink": "rgb(42, 42, 35)",
+    "bgVsBar": 20.81,
+    "inkVsBg": 14.31,
+    "svg": [
+     18,
+     18
+    ],
+    "kids": [
+     "path"
+    ],
+    "outline": "none 3px rgb(42, 42, 35)",
+    "focusVisible": false,
+    "focused": false
+   },
+   "check": {
+    "visible": true,
+    "btn": [
+     36,
+     28
+    ],
+    "pressed": "true",
+    "expanded": null,
+    "bg": "color(srgb 0.844 0.843608 0.834275)",
+    "ink": "color(srgb 0.142745 0.153725 0.159216)",
+    "bgVsBar": 1.43,
+    "inkVsBg": 10.43,
+    "svg": [
+     18,
+     18
+    ],
+    "kids": [
+     "rect"
+    ],
+    "outline": "none 3px color(srgb 0.142745 0.153725 0.159216)",
+    "focusVisible": false,
+    "focused": false
+   }
+  }
+ },
+ "record-pc-on-bullet": {
+  "barBg": [
+   255,
+   254,
+   250,
+   255
+  ],
+  "tools": [
+   [
+    "style",
+    72,
+    28
+   ],
+   [
+    "bullet",
+    36,
+    28
+   ],
+   [
+    "ordered",
+    36,
+    28
+   ],
+   [
+    "check",
+    36,
+    28
+   ],
+   [
+    "align",
+    32,
+    28
+   ],
+   [
+    "table",
+    34,
+    28
+   ],
+   [
+    "link",
+    34,
+    28
+   ],
+   [
+    "gSym",
+    34,
+    28
+   ],
+   [
+    "undo",
+    28.9,
+    28
+   ],
+   [
+    "redo",
+    28.9,
+    28
+   ],
+   [
+    "gMore",
+    31,
+    28
+   ]
+  ],
+  "list": {
+   "bullet": {
+    "visible": true,
+    "btn": [
+     36,
+     28
+    ],
+    "pressed": "true",
+    "expanded": "false",
+    "bg": "color(srgb 0.844 0.843608 0.834275)",
+    "ink": "color(srgb 0.142745 0.153725 0.159216)",
+    "bgVsBar": 1.43,
+    "inkVsBg": 10.43,
+    "svg": [
+     18,
+     18
+    ],
+    "kids": [
+     "circle"
+    ],
+    "outline": "none 3px color(srgb 0.142745 0.153725 0.159216)",
+    "focusVisible": false,
+    "focused": false
+   },
+   "ordered": {
+    "visible": true,
+    "btn": [
+     36,
+     28
+    ],
+    "pressed": "false",
+    "expanded": "false",
+    "bg": "rgba(0, 0, 0, 0)",
+    "ink": "rgb(42, 42, 35)",
+    "bgVsBar": 20.81,
+    "inkVsBg": 14.31,
+    "svg": [
+     18,
+     18
+    ],
+    "kids": [
+     "path"
+    ],
+    "outline": "none 3px rgb(42, 42, 35)",
+    "focusVisible": false,
+    "focused": false
+   },
+   "check": {
+    "visible": true,
+    "btn": [
+     36,
+     28
+    ],
+    "pressed": "false",
+    "expanded": null,
+    "bg": "rgba(0, 0, 0, 0)",
+    "ink": "rgb(42, 42, 35)",
+    "bgVsBar": 20.81,
+    "inkVsBg": 14.31,
+    "svg": [
+     18,
+     18
+    ],
+    "kids": [
+     "rect"
+    ],
+    "outline": "none 3px rgb(42, 42, 35)",
+    "focusVisible": false,
+    "focused": false
+   }
+  }
+ },
+ "record-pc-rings-after-click-bullet": [],
+ "record-pc-on-ordered": {
+  "barBg": [
+   255,
+   254,
+   250,
+   255
+  ],
+  "tools": [
+   [
+    "style",
+    72,
+    28
+   ],
+   [
+    "bullet",
+    36,
+    28
+   ],
+   [
+    "ordered",
+    36,
+    28
+   ],
+   [
+    "check",
+    36,
+    28
+   ],
+   [
+    "align",
+    32,
+    28
+   ],
+   [
+    "table",
+    34,
+    28
+   ],
+   [
+    "link",
+    34,
+    28
+   ],
+   [
+    "gSym",
+    34,
+    28
+   ],
+   [
+    "undo",
+    28.9,
+    28
+   ],
+   [
+    "redo",
+    28.9,
+    28
+   ],
+   [
+    "gMore",
+    31,
+    28
+   ]
+  ],
+  "list": {
+   "bullet": {
+    "visible": true,
+    "btn": [
+     36,
+     28
+    ],
+    "pressed": "false",
+    "expanded": "false",
+    "bg": "rgba(0, 0, 0, 0)",
+    "ink": "rgb(42, 42, 35)",
+    "bgVsBar": 20.81,
+    "inkVsBg": 14.31,
+    "svg": [
+     18,
+     18
+    ],
+    "kids": [
+     "circle"
+    ],
+    "outline": "none 3px rgb(42, 42, 35)",
+    "focusVisible": false,
+    "focused": false
+   },
+   "ordered": {
+    "visible": true,
+    "btn": [
+     36,
+     28
+    ],
+    "pressed": "true",
+    "expanded": "false",
+    "bg": "color(srgb 0.844 0.843608 0.834275)",
+    "ink": "color(srgb 0.142745 0.153725 0.159216)",
+    "bgVsBar": 1.43,
+    "inkVsBg": 10.43,
+    "svg": [
+     18,
+     18
+    ],
+    "kids": [
+     "path"
+    ],
+    "outline": "none 3px color(srgb 0.142745 0.153725 0.159216)",
+    "focusVisible": false,
+    "focused": false
+   },
+   "check": {
+    "visible": true,
+    "btn": [
+     36,
+     28
+    ],
+    "pressed": "false",
+    "expanded": null,
+    "bg": "rgba(0, 0, 0, 0)",
+    "ink": "rgb(42, 42, 35)",
+    "bgVsBar": 20.81,
+    "inkVsBg": 14.31,
+    "svg": [
+     18,
+     18
+    ],
+    "kids": [
+     "rect"
+    ],
+    "outline": "none 3px rgb(42, 42, 35)",
+    "focusVisible": false,
+    "focused": false
+   }
+  }
+ },
+ "record-pc-rings-after-click-ordered": [],
+ "record-pc-on-check": {
+  "barBg": [
+   255,
+   254,
+   250,
+   255
+  ],
+  "tools": [
+   [
+    "style",
+    72,
+    28
+   ],
+   [
+    "bullet",
+    36,
+    28
+   ],
+   [
+    "ordered",
+    36,
+    28
+   ],
+   [
+    "check",
+    36,
+    28
+   ],
+   [
+    "align",
+    32,
+    28
+   ],
+   [
+    "table",
+    34,
+    28
+   ],
+   [
+    "link",
+    34,
+    28
+   ],
+   [
+    "gSym",
+    34,
+    28
+   ],
+   [
+    "undo",
+    28.9,
+    28
+   ],
+   [
+    "redo",
+    28.9,
+    28
+   ],
+   [
+    "gMore",
+    31,
+    28
+   ]
+  ],
+  "list": {
+   "bullet": {
+    "visible": true,
+    "btn": [
+     36,
+     28
+    ],
+    "pressed": "true",
+    "expanded": "false",
+    "bg": "color(srgb 0.844 0.843608 0.834275)",
+    "ink": "color(srgb 0.142745 0.153725 0.159216)",
+    "bgVsBar": 1.43,
+    "inkVsBg": 10.43,
+    "svg": [
+     18,
+     18
+    ],
+    "kids": [
+     "circle"
+    ],
+    "outline": "none 3px color(srgb 0.142745 0.153725 0.159216)",
+    "focusVisible": false,
+    "focused": false
+   },
+   "ordered": {
+    "visible": true,
+    "btn": [
+     36,
+     28
+    ],
+    "pressed": "false",
+    "expanded": "false",
+    "bg": "rgba(0, 0, 0, 0)",
+    "ink": "rgb(42, 42, 35)",
+    "bgVsBar": 20.81,
+    "inkVsBg": 14.31,
+    "svg": [
+     18,
+     18
+    ],
+    "kids": [
+     "path"
+    ],
+    "outline": "none 3px rgb(42, 42, 35)",
+    "focusVisible": false,
+    "focused": false
+   },
+   "check": {
+    "visible": true,
+    "btn": [
+     36,
+     28
+    ],
+    "pressed": "true",
+    "expanded": null,
+    "bg": "color(srgb 0.844 0.843608 0.834275)",
+    "ink": "color(srgb 0.142745 0.153725 0.159216)",
+    "bgVsBar": 1.43,
+    "inkVsBg": 10.43,
+    "svg": [
+     18,
+     18
+    ],
+    "kids": [
+     "rect"
+    ],
+    "outline": "none 3px color(srgb 0.142745 0.153725 0.159216)",
+    "focusVisible": false,
+    "focused": false
+   }
+  }
+ },
+ "record-pc-rings-after-click-check": [],
+ "record-pc-on-open-bullet": {
+  "barBg": [
+   255,
+   254,
+   250,
+   255
+  ],
+  "tools": [
+   [
+    "style",
+    72,
+    28
+   ],
+   [
+    "bullet",
+    36,
+    28
+   ],
+   [
+    "ordered",
+    36,
+    28
+   ],
+   [
+    "check",
+    36,
+    28
+   ],
+   [
+    "align",
+    32,
+    28
+   ],
+   [
+    "table",
+    34,
+    28
+   ],
+   [
+    "link",
+    34,
+    28
+   ],
+   [
+    "gSym",
+    34,
+    28
+   ],
+   [
+    "undo",
+    28.9,
+    28
+   ],
+   [
+    "redo",
+    28.9,
+    28
+   ],
+   [
+    "gMore",
+    31,
+    28
+   ]
+  ],
+  "list": {
+   "bullet": {
+    "visible": true,
+    "btn": [
+     36,
+     28
+    ],
+    "pressed": "true",
+    "expanded": "true",
+    "bg": "color(srgb 0.844 0.843608 0.834275)",
+    "ink": "color(srgb 0.142745 0.153725 0.159216)",
+    "bgVsBar": 1.43,
+    "inkVsBg": 10.43,
+    "svg": [
+     18,
+     18
+    ],
+    "kids": [
+     "circle"
+    ],
+    "outline": "none 3px color(srgb 0.142745 0.153725 0.159216)",
+    "focusVisible": false,
+    "focused": false
+   },
+   "ordered": {
+    "visible": true,
+    "btn": [
+     36,
+     28
+    ],
+    "pressed": "false",
+    "expanded": "false",
+    "bg": "rgba(0, 0, 0, 0)",
+    "ink": "rgb(42, 42, 35)",
+    "bgVsBar": 20.81,
+    "inkVsBg": 14.31,
+    "svg": [
+     18,
+     18
+    ],
+    "kids": [
+     "path"
+    ],
+    "outline": "none 3px rgb(42, 42, 35)",
+    "focusVisible": false,
+    "focused": false
+   },
+   "check": {
+    "visible": true,
+    "btn": [
+     36,
+     28
+    ],
+    "pressed": "false",
+    "expanded": null,
+    "bg": "rgba(0, 0, 0, 0)",
+    "ink": "rgb(42, 42, 35)",
+    "bgVsBar": 20.81,
+    "inkVsBg": 14.31,
+    "svg": [
+     18,
+     18
+    ],
+    "kids": [
+     "rect"
+    ],
+    "outline": "none 3px rgb(42, 42, 35)",
+    "focusVisible": false,
+    "focused": false
+   }
+  }
+ },
+ "record-dark-barbg": {
+  "barBg": [
+   31,
+   31,
+   27,
+   255
+  ],
+  "tools": [
+   [
+    "style",
+    72,
+    28
+   ],
+   [
+    "bullet",
+    36,
+    28
+   ],
+   [
+    "ordered",
+    36,
+    28
+   ],
+   [
+    "check",
+    36,
+    28
+   ],
+   [
+    "align",
+    32,
+    28
+   ],
+   [
+    "table",
+    34,
+    28
+   ],
+   [
+    "link",
+    34,
+    28
+   ],
+   [
+    "gSym",
+    34,
+    28
+   ],
+   [
+    "undo",
+    28.9,
+    28
+   ],
+   [
+    "redo",
+    28.9,
+    28
+   ],
+   [
+    "gMore",
+    31,
+    28
+   ]
+  ],
+  "list": {
+   "bullet": {
+    "visible": true,
+    "btn": [
+     36,
+     28
+    ],
+    "pressed": "true",
+    "expanded": "false",
+    "bg": "color(srgb 0.271216 0.269804 0.252)",
+    "ink": "color(srgb 0.943529 0.935686 0.907059)",
+    "bgVsBar": 1.72,
+    "inkVsBg": 8.37,
+    "svg": [
+     18,
+     18
+    ],
+    "kids": [
+     "circle"
+    ],
+    "outline": "none 3px color(srgb 0.943529 0.935686 0.907059)",
+    "focusVisible": false,
+    "focused": false
+   },
+   "ordered": {
+    "visible": true,
+    "btn": [
+     36,
+     28
+    ],
+    "pressed": "false",
+    "expanded": "false",
+    "bg": "rgba(0, 0, 0, 0)",
+    "ink": "rgb(235, 233, 225)",
+    "bgVsBar": 1.27,
+    "inkVsBg": 13.6,
+    "svg": [
+     18,
+     18
+    ],
+    "kids": [
+     "path"
+    ],
+    "outline": "none 3px rgb(235, 233, 225)",
+    "focusVisible": false,
+    "focused": false
+   },
+   "check": {
+    "visible": true,
+    "btn": [
+     36,
+     28
+    ],
+    "pressed": "false",
+    "expanded": null,
+    "bg": "rgba(0, 0, 0, 0)",
+    "ink": "rgb(235, 233, 225)",
+    "bgVsBar": 1.27,
+    "inkVsBg": 13.6,
+    "svg": [
+     18,
+     18
+    ],
+    "kids": [
+     "rect"
+    ],
+    "outline": "none 3px rgb(235, 233, 225)",
+    "focusVisible": false,
+    "focused": false
+   }
+  }
+ },
+ "record-dark-on-bullet": {
+  "barBg": [
+   31,
+   31,
+   27,
+   255
+  ],
+  "tools": [
+   [
+    "style",
+    72,
+    28
+   ],
+   [
+    "bullet",
+    36,
+    28
+   ],
+   [
+    "ordered",
+    36,
+    28
+   ],
+   [
+    "check",
+    36,
+    28
+   ],
+   [
+    "align",
+    32,
+    28
+   ],
+   [
+    "table",
+    34,
+    28
+   ],
+   [
+    "link",
+    34,
+    28
+   ],
+   [
+    "gSym",
+    34,
+    28
+   ],
+   [
+    "undo",
+    28.9,
+    28
+   ],
+   [
+    "redo",
+    28.9,
+    28
+   ],
+   [
+    "gMore",
+    31,
+    28
+   ]
+  ],
+  "list": {
+   "bullet": {
+    "visible": true,
+    "btn": [
+     36,
+     28
+    ],
+    "pressed": "true",
+    "expanded": "false",
+    "bg": "color(srgb 0.271216 0.269804 0.252)",
+    "ink": "color(srgb 0.943529 0.935686 0.907059)",
+    "bgVsBar": 1.72,
+    "inkVsBg": 8.37,
+    "svg": [
+     18,
+     18
+    ],
+    "kids": [
+     "circle"
+    ],
+    "outline": "none 3px color(srgb 0.943529 0.935686 0.907059)",
+    "focusVisible": false,
+    "focused": false
+   },
+   "ordered": {
+    "visible": true,
+    "btn": [
+     36,
+     28
+    ],
+    "pressed": "false",
+    "expanded": "false",
+    "bg": "rgba(0, 0, 0, 0)",
+    "ink": "rgb(235, 233, 225)",
+    "bgVsBar": 1.27,
+    "inkVsBg": 13.6,
+    "svg": [
+     18,
+     18
+    ],
+    "kids": [
+     "path"
+    ],
+    "outline": "none 3px rgb(235, 233, 225)",
+    "focusVisible": false,
+    "focused": false
+   },
+   "check": {
+    "visible": true,
+    "btn": [
+     36,
+     28
+    ],
+    "pressed": "false",
+    "expanded": null,
+    "bg": "rgba(0, 0, 0, 0)",
+    "ink": "rgb(235, 233, 225)",
+    "bgVsBar": 1.27,
+    "inkVsBg": 13.6,
+    "svg": [
+     18,
+     18
+    ],
+    "kids": [
+     "rect"
+    ],
+    "outline": "none 3px rgb(235, 233, 225)",
+    "focusVisible": false,
+    "focused": false
+   }
+  }
+ },
+ "record-dark-on-ordered": {
+  "barBg": [
+   31,
+   31,
+   27,
+   255
+  ],
+  "tools": [
+   [
+    "style",
+    72,
+    28
+   ],
+   [
+    "bullet",
+    36,
+    28
+   ],
+   [
+    "ordered",
+    36,
+    28
+   ],
+   [
+    "check",
+    36,
+    28
+   ],
+   [
+    "align",
+    32,
+    28
+   ],
+   [
+    "table",
+    34,
+    28
+   ],
+   [
+    "link",
+    34,
+    28
+   ],
+   [
+    "gSym",
+    34,
+    28
+   ],
+   [
+    "undo",
+    28.9,
+    28
+   ],
+   [
+    "redo",
+    28.9,
+    28
+   ],
+   [
+    "gMore",
+    31,
+    28
+   ]
+  ],
+  "list": {
+   "bullet": {
+    "visible": true,
+    "btn": [
+     36,
+     28
+    ],
+    "pressed": "false",
+    "expanded": "false",
+    "bg": "rgba(0, 0, 0, 0)",
+    "ink": "rgb(235, 233, 225)",
+    "bgVsBar": 1.27,
+    "inkVsBg": 13.6,
+    "svg": [
+     18,
+     18
+    ],
+    "kids": [
+     "circle"
+    ],
+    "outline": "none 3px rgb(235, 233, 225)",
+    "focusVisible": false,
+    "focused": false
+   },
+   "ordered": {
+    "visible": true,
+    "btn": [
+     36,
+     28
+    ],
+    "pressed": "true",
+    "expanded": "false",
+    "bg": "color(srgb 0.271216 0.269804 0.252)",
+    "ink": "color(srgb 0.943529 0.935686 0.907059)",
+    "bgVsBar": 1.72,
+    "inkVsBg": 8.37,
+    "svg": [
+     18,
+     18
+    ],
+    "kids": [
+     "path"
+    ],
+    "outline": "none 3px color(srgb 0.943529 0.935686 0.907059)",
+    "focusVisible": false,
+    "focused": false
+   },
+   "check": {
+    "visible": true,
+    "btn": [
+     36,
+     28
+    ],
+    "pressed": "false",
+    "expanded": null,
+    "bg": "rgba(0, 0, 0, 0)",
+    "ink": "rgb(235, 233, 225)",
+    "bgVsBar": 1.27,
+    "inkVsBg": 13.6,
+    "svg": [
+     18,
+     18
+    ],
+    "kids": [
+     "rect"
+    ],
+    "outline": "none 3px rgb(235, 233, 225)",
+    "focusVisible": false,
+    "focused": false
+   }
+  }
+ },
+ "record-dark-on-check": {
+  "barBg": [
+   31,
+   31,
+   27,
+   255
+  ],
+  "tools": [
+   [
+    "style",
+    72,
+    28
+   ],
+   [
+    "bullet",
+    36,
+    28
+   ],
+   [
+    "ordered",
+    36,
+    28
+   ],
+   [
+    "check",
+    36,
+    28
+   ],
+   [
+    "align",
+    32,
+    28
+   ],
+   [
+    "table",
+    34,
+    28
+   ],
+   [
+    "link",
+    34,
+    28
+   ],
+   [
+    "gSym",
+    34,
+    28
+   ],
+   [
+    "undo",
+    28.9,
+    28
+   ],
+   [
+    "redo",
+    28.9,
+    28
+   ],
+   [
+    "gMore",
+    31,
+    28
+   ]
+  ],
+  "list": {
+   "bullet": {
+    "visible": true,
+    "btn": [
+     36,
+     28
+    ],
+    "pressed": "true",
+    "expanded": "false",
+    "bg": "color(srgb 0.271216 0.269804 0.252)",
+    "ink": "color(srgb 0.943529 0.935686 0.907059)",
+    "bgVsBar": 1.72,
+    "inkVsBg": 8.37,
+    "svg": [
+     18,
+     18
+    ],
+    "kids": [
+     "circle"
+    ],
+    "outline": "none 3px color(srgb 0.943529 0.935686 0.907059)",
+    "focusVisible": false,
+    "focused": false
+   },
+   "ordered": {
+    "visible": true,
+    "btn": [
+     36,
+     28
+    ],
+    "pressed": "false",
+    "expanded": "false",
+    "bg": "rgba(0, 0, 0, 0)",
+    "ink": "rgb(235, 233, 225)",
+    "bgVsBar": 1.27,
+    "inkVsBg": 13.6,
+    "svg": [
+     18,
+     18
+    ],
+    "kids": [
+     "path"
+    ],
+    "outline": "none 3px rgb(235, 233, 225)",
+    "focusVisible": false,
+    "focused": false
+   },
+   "check": {
+    "visible": true,
+    "btn": [
+     36,
+     28
+    ],
+    "pressed": "true",
+    "expanded": null,
+    "bg": "color(srgb 0.271216 0.269804 0.252)",
+    "ink": "color(srgb 0.943529 0.935686 0.907059)",
+    "bgVsBar": 1.72,
+    "inkVsBg": 8.37,
+    "svg": [
+     18,
+     18
+    ],
+    "kids": [
+     "rect"
+    ],
+    "outline": "none 3px color(srgb 0.943529 0.935686 0.907059)",
+    "focusVisible": false,
+    "focused": false
+   }
+  }
+ },
+ "record-dark-on-open-bullet": {
+  "barBg": [
+   31,
+   31,
+   27,
+   255
+  ],
+  "tools": [
+   [
+    "style",
+    72,
+    28
+   ],
+   [
+    "bullet",
+    36,
+    28
+   ],
+   [
+    "ordered",
+    36,
+    28
+   ],
+   [
+    "check",
+    36,
+    28
+   ],
+   [
+    "align",
+    32,
+    28
+   ],
+   [
+    "table",
+    34,
+    28
+   ],
+   [
+    "link",
+    34,
+    28
+   ],
+   [
+    "gSym",
+    34,
+    28
+   ],
+   [
+    "undo",
+    28.9,
+    28
+   ],
+   [
+    "redo",
+    28.9,
+    28
+   ],
+   [
+    "gMore",
+    31,
+    28
+   ]
+  ],
+  "list": {
+   "bullet": {
+    "visible": true,
+    "btn": [
+     36,
+     28
+    ],
+    "pressed": "true",
+    "expanded": "true",
+    "bg": "color(srgb 0.271216 0.269804 0.252)",
+    "ink": "color(srgb 0.943529 0.935686 0.907059)",
+    "bgVsBar": 1.72,
+    "inkVsBg": 8.37,
+    "svg": [
+     18,
+     18
+    ],
+    "kids": [
+     "circle"
+    ],
+    "outline": "none 3px color(srgb 0.943529 0.935686 0.907059)",
+    "focusVisible": false,
+    "focused": false
+   },
+   "ordered": {
+    "visible": true,
+    "btn": [
+     36,
+     28
+    ],
+    "pressed": "false",
+    "expanded": "false",
+    "bg": "rgba(0, 0, 0, 0)",
+    "ink": "rgb(235, 233, 225)",
+    "bgVsBar": 1.27,
+    "inkVsBg": 13.6,
+    "svg": [
+     18,
+     18
+    ],
+    "kids": [
+     "path"
+    ],
+    "outline": "none 3px rgb(235, 233, 225)",
+    "focusVisible": false,
+    "focused": false
+   },
+   "check": {
+    "visible": true,
+    "btn": [
+     36,
+     28
+    ],
+    "pressed": "false",
+    "expanded": null,
+    "bg": "rgba(0, 0, 0, 0)",
+    "ink": "rgb(235, 233, 225)",
+    "bgVsBar": 1.27,
+    "inkVsBg": 13.6,
+    "svg": [
+     18,
+     18
+    ],
+    "kids": [
+     "rect"
+    ],
+    "outline": "none 3px rgb(235, 233, 225)",
+    "focusVisible": false,
+    "focused": false
+   }
+  }
+ },
+ "record-keyboard": {
+  "bullet": {
+   "focused": "bullet",
+   "ringByKeyboard": [
+    "bullet"
+   ],
+   "outline": "solid 2px rgb(34, 38, 43)",
+   "ringAfterMouse": []
+  },
+  "ordered": {
+   "focused": "ordered",
+   "ringByKeyboard": [
+    "ordered"
+   ],
+   "outline": "solid 2px rgb(34, 38, 43)",
+   "ringAfterMouse": []
+  },
+  "check": {
+   "focused": "check",
+   "ringByKeyboard": [
+    "check"
+   ],
+   "outline": "solid 2px rgb(34, 38, 43)",
+   "ringAfterMouse": []
+  },
+  "shiftTab": {
+   "cmd": null,
+   "tag": "DIV",
+   "fv": true,
+   "rings": []
+  }
+ },
+ "notewin-fresh": {
+  "barBg": [
+   255,
+   254,
+   250,
+   255
+  ],
+  "tools": [
+   [
+    "style",
+    72,
+    28
+   ],
+   [
+    "bullet",
+    36,
+    28
+   ],
+   [
+    "ordered",
+    36,
+    28
+   ],
+   [
+    "check",
+    36,
+    28
+   ],
+   [
+    "align",
+    32,
+    28
+   ],
+   [
+    "table",
+    34,
+    28
+   ],
+   [
+    "photo",
+    34,
+    28
+   ],
+   [
+    "file",
+    34,
+    28
+   ],
+   [
+    "link",
+    34,
+    28
+   ],
+   [
+    "scan",
+    34,
+    28
+   ],
+   [
+    "gSym",
+    34,
+    28
+   ],
+   [
+    "blocks",
+    34,
+    28
+   ],
+   [
+    "undo",
+    28.9,
+    28
+   ],
+   [
+    "redo",
+    28.9,
+    28
+   ],
+   [
+    "gMore",
+    31,
+    28
+   ]
+  ],
+  "list": {
+   "bullet": {
+    "visible": true,
+    "btn": [
+     36,
+     28
+    ],
+    "pressed": "false",
+    "expanded": "false",
+    "bg": "rgba(0, 0, 0, 0)",
+    "ink": "rgb(42, 42, 35)",
+    "bgVsBar": 20.81,
+    "inkVsBg": 14.31,
+    "svg": [
+     18,
+     18
+    ],
+    "kids": [
+     "circle"
+    ],
+    "outline": "none 3px rgb(42, 42, 35)",
+    "focusVisible": false,
+    "focused": false
+   },
+   "ordered": {
+    "visible": true,
+    "btn": [
+     36,
+     28
+    ],
+    "pressed": "false",
+    "expanded": "false",
+    "bg": "rgba(0, 0, 0, 0)",
+    "ink": "rgb(42, 42, 35)",
+    "bgVsBar": 20.81,
+    "inkVsBg": 14.31,
+    "svg": [
+     18,
+     18
+    ],
+    "kids": [
+     "path"
+    ],
+    "outline": "none 3px rgb(42, 42, 35)",
+    "focusVisible": false,
+    "focused": false
+   },
+   "check": {
+    "visible": true,
+    "btn": [
+     36,
+     28
+    ],
+    "pressed": "false",
+    "expanded": null,
+    "bg": "rgba(0, 0, 0, 0)",
+    "ink": "rgb(42, 42, 35)",
+    "bgVsBar": 20.81,
+    "inkVsBg": 14.31,
+    "svg": [
+     18,
+     18
+    ],
+    "kids": [
+     "rect"
+    ],
+    "outline": "none 3px rgb(42, 42, 35)",
+    "focusVisible": false,
+    "focused": false
+   }
+  }
+ },
+ "notewin-slash-icons": [
+  [
+   "제목 1",
+   [
+    16,
+    16
+   ],
+   117
+  ],
+  [
+   "제목 2",
+   [
+    16,
+    16
+   ],
+   117
+  ],
+  [
+   "제목 3",
+   [
+    16,
+    16
+   ],
+   117
+  ],
+  [
+   "글머리 목록",
+   [
+    16,
+    16
+   ],
+   220
+  ],
+  [
+   "번호 목록",
+   [
+    16,
+    16
+   ],
+   337
+  ],
+  [
+   "할 일 체크",
+   [
+    16,
+    16
+   ],
+   108
+  ],
+  [
+   "인용",
+   [
+    16,
+    16
+   ],
+   68
+  ],
+  [
+   "접기 블록",
+   [
+    16,
+    16
+   ],
+   71
+  ],
+  [
+   "코드",
+   [
+    16,
+    16
+   ],
+   44
+  ],
+  [
+   "구분선",
+   [
+    16,
+    16
+   ],
+   26
+  ],
+  [
+   "세로 구분선",
+   [
+    16,
+    16
+   ],
+   26
+  ],
+  [
+   "표",
+   [
+    16,
+    16
+   ],
+   55
+  ],
+  [
+   "사진",
+   [
+    16,
+    16
+   ],
+   93
+  ],
+  [
+   "하위 노트",
+   [
+    16,
+    16
+   ],
+   93
+  ]
+ ],
+ "notewin-blockmenu-items": [
+  "복제",
+  "삭제",
+  "본문",
+  "제목 1",
+  "제목 2",
+  "제목 3",
+  "글머리 목록",
+  "번호 목록",
+  "할 일 체크",
+  "인용",
+  "접기 블록",
+  "코드"
+ ],
+ "note-phone-rest": {
+  "barBg": [
+   255,
+   254,
+   250,
+   255
+  ],
+  "tools": [
+   [
+    "style",
+    50.4,
+    28
+   ],
+   [
+    "strong",
+    36.9,
+    28
+   ],
+   [
+    "symDot",
+    20,
+    28
+   ],
+   [
+    "gText",
+    43.9,
+    28
+   ],
+   [
+    "gPara",
+    38.9,
+    28
+   ],
+   [
+    "gInsert",
+    38.9,
+    28
+   ],
+   [
+    "gSym",
+    38.9,
+    28
+   ],
+   [
+    "blocks",
+    32,
+    28
+   ],
+   [
+    "undo",
+    20,
+    28
+   ],
+   [
+    "redo",
+    20,
+    28
+   ]
+  ],
+  "list": {
+   "gPara": {
+    "visible": true,
+    "btn": [
+     38.9,
+     28
+    ],
+    "pressed": null,
+    "expanded": "false",
+    "bg": "rgba(0, 0, 0, 0)",
+    "ink": "rgb(42, 42, 35)",
+    "bgVsBar": 20.81,
+    "inkVsBg": 14.31,
+    "svg": null,
+    "kids": null,
+    "outline": "none 3px rgb(42, 42, 35)",
+    "focusVisible": false,
+    "focused": false
+   },
+   "strong": {
+    "visible": true,
+    "btn": [
+     36.9,
+     28
+    ],
+    "pressed": "false",
+    "expanded": null,
+    "bg": "rgba(0, 0, 0, 0)",
+    "ink": "rgb(42, 42, 35)",
+    "bgVsBar": 20.81,
+    "inkVsBg": 14.31,
+    "svg": null,
+    "kids": null,
+    "outline": "none 3px rgb(42, 42, 35)",
+    "focusVisible": false,
+    "focused": false
+   }
+  }
+ },
+ "note-phone-open-gPara": {
+  "barBg": [
+   255,
+   254,
+   250,
+   255
+  ],
+  "tools": [
+   [
+    "style",
+    50.4,
+    28
+   ],
+   [
+    "strong",
+    36.9,
+    28
+   ],
+   [
+    "symDot",
+    20,
+    28
+   ],
+   [
+    "gText",
+    43.9,
+    28
+   ],
+   [
+    "gPara",
+    38.9,
+    28
+   ],
+   [
+    "gInsert",
+    38.9,
+    28
+   ],
+   [
+    "gSym",
+    38.9,
+    28
+   ],
+   [
+    "blocks",
+    32,
+    28
+   ],
+   [
+    "undo",
+    20,
+    28
+   ],
+   [
+    "redo",
+    20,
+    28
+   ]
+  ],
+  "list": {
+   "gPara": {
+    "visible": true,
+    "btn": [
+     38.9,
+     28
+    ],
+    "pressed": null,
+    "expanded": "true",
+    "bg": "color(srgb 0.844 0.843608 0.834275)",
+    "ink": "color(srgb 0.142745 0.153725 0.159216)",
+    "bgVsBar": 1.43,
+    "inkVsBg": 10.43,
+    "svg": null,
+    "kids": null,
+    "outline": "none 3px color(srgb 0.142745 0.153725 0.159216)",
+    "focusVisible": false,
+    "focused": false
+   },
+   "strong": {
+    "visible": true,
+    "btn": [
+     36.9,
+     28
+    ],
+    "pressed": "false",
+    "expanded": null,
+    "bg": "rgba(0, 0, 0, 0)",
+    "ink": "rgb(42, 42, 35)",
+    "bgVsBar": 20.81,
+    "inkVsBg": 14.31,
+    "svg": null,
+    "kids": null,
+    "outline": "none 3px rgb(42, 42, 35)",
+    "focusVisible": false,
+    "focused": false
+   }
+  }
+ },
+ "note-phone-para-list-rowicon": {
+  "text": "목록 ▾",
+  "wideIcShown": false
+ },
+ "note-phone-bullet-on": {
+  "barBg": [
+   255,
+   254,
+   250,
+   255
+  ],
+  "tools": [
+   [
+    "style",
+    50.4,
+    28
+   ],
+   [
+    "strong",
+    36.9,
+    28
+   ],
+   [
+    "symDot",
+    20,
+    28
+   ],
+   [
+    "gText",
+    43.9,
+    28
+   ],
+   [
+    "gPara",
+    38.9,
+    28
+   ],
+   [
+    "gInsert",
+    38.9,
+    28
+   ],
+   [
+    "gSym",
+    38.9,
+    28
+   ],
+   [
+    "blocks",
+    32,
+    28
+   ],
+   [
+    "undo",
+    20,
+    28
+   ],
+   [
+    "redo",
+    20,
+    28
+   ]
+  ],
+  "list": {
+   "gPara": {
+    "visible": true,
+    "btn": [
+     38.9,
+     28
+    ],
+    "pressed": null,
+    "expanded": "false",
+    "bg": "rgba(0, 0, 0, 0)",
+    "ink": "rgb(42, 42, 35)",
+    "bgVsBar": 20.81,
+    "inkVsBg": 14.31,
+    "svg": null,
+    "kids": null,
+    "outline": "none 3px rgb(42, 42, 35)",
+    "focusVisible": false,
+    "focused": false
+   },
+   "strong": {
+    "visible": true,
+    "btn": [
+     36.9,
+     28
+    ],
+    "pressed": "false",
+    "expanded": null,
+    "bg": "rgba(0, 0, 0, 0)",
+    "ink": "rgb(42, 42, 35)",
+    "bgVsBar": 20.81,
+    "inkVsBg": 14.31,
+    "svg": null,
+    "kids": null,
+    "outline": "none 3px rgb(42, 42, 35)",
+    "focusVisible": false,
+    "focused": false
+   }
+  }
+ },
+ "note-phone-rings": [],
+ "note-phone-strong-on": {
+  "barBg": [
+   255,
+   254,
+   250,
+   255
+  ],
+  "tools": [
+   [
+    "style",
+    50.4,
+    28
+   ],
+   [
+    "strong",
+    36.9,
+    28
+   ],
+   [
+    "symDot",
+    20,
+    28
+   ],
+   [
+    "gText",
+    43.9,
+    28
+   ],
+   [
+    "gPara",
+    38.9,
+    28
+   ],
+   [
+    "gInsert",
+    38.9,
+    28
+   ],
+   [
+    "gSym",
+    38.9,
+    28
+   ],
+   [
+    "blocks",
+    32,
+    28
+   ],
+   [
+    "undo",
+    20,
+    28
+   ],
+   [
+    "redo",
+    20,
+    28
+   ]
+  ],
+  "list": {
+   "gPara": {
+    "visible": true,
+    "btn": [
+     38.9,
+     28
+    ],
+    "pressed": null,
+    "expanded": "false",
+    "bg": "rgba(0, 0, 0, 0)",
+    "ink": "rgb(42, 42, 35)",
+    "bgVsBar": 20.81,
+    "inkVsBg": 14.31,
+    "svg": null,
+    "kids": null,
+    "outline": "none 3px rgb(42, 42, 35)",
+    "focusVisible": false,
+    "focused": false
+   },
+   "strong": {
+    "visible": true,
+    "btn": [
+     36.9,
+     28
+    ],
+    "pressed": "true",
+    "expanded": null,
+    "bg": "color(srgb 0.844 0.843608 0.834275)",
+    "ink": "color(srgb 0.142745 0.153725 0.159216)",
+    "bgVsBar": 1.43,
+    "inkVsBg": 10.43,
+    "svg": null,
+    "kids": null,
+    "outline": "none 3px color(srgb 0.142745 0.153725 0.159216)",
+    "focusVisible": false,
+    "focused": false
+   }
+  }
+ },
+ "notewin-phone-rest": {
+  "barBg": [
+   255,
+   254,
+   250,
+   255
+  ],
+  "tools": [
+   [
+    "style",
+    50.6,
+    28
+   ],
+   [
+    "strong",
+    36.9,
+    28
+   ],
+   [
+    "symDot",
+    20,
+    28
+   ],
+   [
+    "gText",
+    44,
+    28
+   ],
+   [
+    "gPara",
+    39,
+    28
+   ],
+   [
+    "gInsert",
+    39,
+    28
+   ],
+   [
+    "gSym",
+    39,
+    28
+   ],
+   [
+    "blocks",
+    32,
+    28
+   ],
+   [
+    "undo",
+    20,
+    28
+   ],
+   [
+    "redo",
+    20,
+    28
+   ]
+  ],
+  "list": {
+   "gPara": {
+    "visible": true,
+    "btn": [
+     39,
+     28
+    ],
+    "pressed": null,
+    "expanded": "false",
+    "bg": "rgba(0, 0, 0, 0)",
+    "ink": "rgb(42, 42, 35)",
+    "bgVsBar": 20.81,
+    "inkVsBg": 14.31,
+    "svg": null,
+    "kids": null,
+    "outline": "none 3px rgb(42, 42, 35)",
+    "focusVisible": false,
+    "focused": false
+   },
+   "strong": {
+    "visible": true,
+    "btn": [
+     36.9,
+     28
+    ],
+    "pressed": "false",
+    "expanded": null,
+    "bg": "rgba(0, 0, 0, 0)",
+    "ink": "rgb(42, 42, 35)",
+    "bgVsBar": 20.81,
+    "inkVsBg": 14.31,
+    "svg": null,
+    "kids": null,
+    "outline": "none 3px rgb(42, 42, 35)",
+    "focusVisible": false,
+    "focused": false
+   }
+  }
+ },
+ "notewin-phone-open-gPara": {
+  "barBg": [
+   255,
+   254,
+   250,
+   255
+  ],
+  "tools": [
+   [
+    "style",
+    50.6,
+    28
+   ],
+   [
+    "strong",
+    36.9,
+    28
+   ],
+   [
+    "symDot",
+    20,
+    28
+   ],
+   [
+    "gText",
+    44,
+    28
+   ],
+   [
+    "gPara",
+    39,
+    28
+   ],
+   [
+    "gInsert",
+    39,
+    28
+   ],
+   [
+    "gSym",
+    39,
+    28
+   ],
+   [
+    "blocks",
+    32,
+    28
+   ],
+   [
+    "undo",
+    20,
+    28
+   ],
+   [
+    "redo",
+    20,
+    28
+   ]
+  ],
+  "list": {
+   "gPara": {
+    "visible": true,
+    "btn": [
+     39,
+     28
+    ],
+    "pressed": null,
+    "expanded": "true",
+    "bg": "color(srgb 0.844 0.843608 0.834275)",
+    "ink": "color(srgb 0.142745 0.153725 0.159216)",
+    "bgVsBar": 1.43,
+    "inkVsBg": 10.43,
+    "svg": null,
+    "kids": null,
+    "outline": "none 3px color(srgb 0.142745 0.153725 0.159216)",
+    "focusVisible": false,
+    "focused": false
+   },
+   "strong": {
+    "visible": true,
+    "btn": [
+     36.9,
+     28
+    ],
+    "pressed": "false",
+    "expanded": null,
+    "bg": "rgba(0, 0, 0, 0)",
+    "ink": "rgb(42, 42, 35)",
+    "bgVsBar": 20.81,
+    "inkVsBg": 14.31,
+    "svg": null,
+    "kids": null,
+    "outline": "none 3px rgb(42, 42, 35)",
+    "focusVisible": false,
+    "focused": false
+   }
+  }
+ },
+ "notewin-phone-para-list-rowicon": {
+  "text": "목록 ▾",
+  "wideIcShown": false
+ },
+ "notewin-phone-bullet-on": {
+  "barBg": [
+   255,
+   254,
+   250,
+   255
+  ],
+  "tools": [
+   [
+    "style",
+    50.6,
+    28
+   ],
+   [
+    "strong",
+    36.9,
+    28
+   ],
+   [
+    "symDot",
+    20,
+    28
+   ],
+   [
+    "gText",
+    44,
+    28
+   ],
+   [
+    "gPara",
+    39,
+    28
+   ],
+   [
+    "gInsert",
+    39,
+    28
+   ],
+   [
+    "gSym",
+    39,
+    28
+   ],
+   [
+    "blocks",
+    32,
+    28
+   ],
+   [
+    "undo",
+    20,
+    28
+   ],
+   [
+    "redo",
+    20,
+    28
+   ]
+  ],
+  "list": {
+   "gPara": {
+    "visible": true,
+    "btn": [
+     39,
+     28
+    ],
+    "pressed": null,
+    "expanded": "false",
+    "bg": "rgba(0, 0, 0, 0)",
+    "ink": "rgb(42, 42, 35)",
+    "bgVsBar": 20.81,
+    "inkVsBg": 14.31,
+    "svg": null,
+    "kids": null,
+    "outline": "none 3px rgb(42, 42, 35)",
+    "focusVisible": false,
+    "focused": false
+   },
+   "strong": {
+    "visible": true,
+    "btn": [
+     36.9,
+     28
+    ],
+    "pressed": "false",
+    "expanded": null,
+    "bg": "rgba(0, 0, 0, 0)",
+    "ink": "rgb(42, 42, 35)",
+    "bgVsBar": 20.81,
+    "inkVsBg": 14.31,
+    "svg": null,
+    "kids": null,
+    "outline": "none 3px rgb(42, 42, 35)",
+    "focusVisible": false,
+    "focused": false
+   }
+  }
+ },
+ "notewin-phone-rings": [],
+ "notewin-phone-strong-on": {
+  "barBg": [
+   255,
+   254,
+   250,
+   255
+  ],
+  "tools": [
+   [
+    "style",
+    50.6,
+    28
+   ],
+   [
+    "strong",
+    36.9,
+    28
+   ],
+   [
+    "symDot",
+    20,
+    28
+   ],
+   [
+    "gText",
+    44,
+    28
+   ],
+   [
+    "gPara",
+    39,
+    28
+   ],
+   [
+    "gInsert",
+    39,
+    28
+   ],
+   [
+    "gSym",
+    39,
+    28
+   ],
+   [
+    "blocks",
+    32,
+    28
+   ],
+   [
+    "undo",
+    20,
+    28
+   ],
+   [
+    "redo",
+    20,
+    28
+   ]
+  ],
+  "list": {
+   "gPara": {
+    "visible": true,
+    "btn": [
+     39,
+     28
+    ],
+    "pressed": null,
+    "expanded": "false",
+    "bg": "rgba(0, 0, 0, 0)",
+    "ink": "rgb(42, 42, 35)",
+    "bgVsBar": 20.81,
+    "inkVsBg": 14.31,
+    "svg": null,
+    "kids": null,
+    "outline": "none 3px rgb(42, 42, 35)",
+    "focusVisible": false,
+    "focused": false
+   },
+   "strong": {
+    "visible": true,
+    "btn": [
+     36.9,
+     28
+    ],
+    "pressed": "true",
+    "expanded": null,
+    "bg": "color(srgb 0.844 0.843608 0.834275)",
+    "ink": "color(srgb 0.142745 0.153725 0.159216)",
+    "bgVsBar": 1.43,
+    "inkVsBg": 10.43,
+    "svg": null,
+    "kids": null,
+    "outline": "none 3px color(srgb 0.142745 0.153725 0.159216)",
+    "focusVisible": false,
+    "focused": false
+   }
+  }
+ },
+ "record-phone-rest": {
+  "barBg": [
+   255,
+   254,
+   250,
+   255
+  ],
+  "tools": [
+   [
+    "style",
+    50.6,
+    28
+   ],
+   [
+    "strong",
+    36.9,
+    28
+   ],
+   [
+    "symDot",
+    20,
+    28
+   ],
+   [
+    "gText",
+    44,
+    28
+   ],
+   [
+    "gPara",
+    39,
+    28
+   ],
+   [
+    "gInsert",
+    39,
+    28
+   ],
+   [
+    "gSym",
+    39,
+    28
+   ],
+   [
+    "undo",
+    23.9,
+    28
+   ],
+   [
+    "redo",
+    20,
+    28
+   ]
+  ],
+  "list": {
+   "gPara": {
+    "visible": true,
+    "btn": [
+     39,
+     28
+    ],
+    "pressed": null,
+    "expanded": "false",
+    "bg": "rgba(0, 0, 0, 0)",
+    "ink": "rgb(42, 42, 35)",
+    "bgVsBar": 20.81,
+    "inkVsBg": 14.31,
+    "svg": null,
+    "kids": null,
+    "outline": "none 3px rgb(42, 42, 35)",
+    "focusVisible": false,
+    "focused": false
+   },
+   "strong": {
+    "visible": true,
+    "btn": [
+     36.9,
+     28
+    ],
+    "pressed": "false",
+    "expanded": null,
+    "bg": "rgba(0, 0, 0, 0)",
+    "ink": "rgb(42, 42, 35)",
+    "bgVsBar": 20.81,
+    "inkVsBg": 14.31,
+    "svg": null,
+    "kids": null,
+    "outline": "none 3px rgb(42, 42, 35)",
+    "focusVisible": false,
+    "focused": false
+   }
+  }
+ },
+ "record-phone-open-gPara": {
+  "barBg": [
+   255,
+   254,
+   250,
+   255
+  ],
+  "tools": [
+   [
+    "style",
+    50.6,
+    28
+   ],
+   [
+    "strong",
+    36.9,
+    28
+   ],
+   [
+    "symDot",
+    20,
+    28
+   ],
+   [
+    "gText",
+    44,
+    28
+   ],
+   [
+    "gPara",
+    39,
+    28
+   ],
+   [
+    "gInsert",
+    39,
+    28
+   ],
+   [
+    "gSym",
+    39,
+    28
+   ],
+   [
+    "undo",
+    23.9,
+    28
+   ],
+   [
+    "redo",
+    20,
+    28
+   ]
+  ],
+  "list": {
+   "gPara": {
+    "visible": true,
+    "btn": [
+     39,
+     28
+    ],
+    "pressed": null,
+    "expanded": "true",
+    "bg": "color(srgb 0.844 0.843608 0.834275)",
+    "ink": "color(srgb 0.142745 0.153725 0.159216)",
+    "bgVsBar": 1.43,
+    "inkVsBg": 10.43,
+    "svg": null,
+    "kids": null,
+    "outline": "none 3px color(srgb 0.142745 0.153725 0.159216)",
+    "focusVisible": false,
+    "focused": false
+   },
+   "strong": {
+    "visible": true,
+    "btn": [
+     36.9,
+     28
+    ],
+    "pressed": "false",
+    "expanded": null,
+    "bg": "rgba(0, 0, 0, 0)",
+    "ink": "rgb(42, 42, 35)",
+    "bgVsBar": 20.81,
+    "inkVsBg": 14.31,
+    "svg": null,
+    "kids": null,
+    "outline": "none 3px rgb(42, 42, 35)",
+    "focusVisible": false,
+    "focused": false
+   }
+  }
+ },
+ "record-phone-para-list-rowicon": {
+  "text": "목록 ▾",
+  "wideIcShown": false
+ },
+ "record-phone-bullet-on": {
+  "barBg": [
+   255,
+   254,
+   250,
+   255
+  ],
+  "tools": [
+   [
+    "style",
+    50.6,
+    28
+   ],
+   [
+    "strong",
+    36.9,
+    28
+   ],
+   [
+    "symDot",
+    20,
+    28
+   ],
+   [
+    "gText",
+    44,
+    28
+   ],
+   [
+    "gPara",
+    39,
+    28
+   ],
+   [
+    "gInsert",
+    39,
+    28
+   ],
+   [
+    "gSym",
+    39,
+    28
+   ],
+   [
+    "undo",
+    23.9,
+    28
+   ],
+   [
+    "redo",
+    20,
+    28
+   ]
+  ],
+  "list": {
+   "gPara": {
+    "visible": true,
+    "btn": [
+     39,
+     28
+    ],
+    "pressed": null,
+    "expanded": "false",
+    "bg": "rgba(0, 0, 0, 0)",
+    "ink": "rgb(42, 42, 35)",
+    "bgVsBar": 20.81,
+    "inkVsBg": 14.31,
+    "svg": null,
+    "kids": null,
+    "outline": "none 3px rgb(42, 42, 35)",
+    "focusVisible": false,
+    "focused": false
+   },
+   "strong": {
+    "visible": true,
+    "btn": [
+     36.9,
+     28
+    ],
+    "pressed": "false",
+    "expanded": null,
+    "bg": "rgba(0, 0, 0, 0)",
+    "ink": "rgb(42, 42, 35)",
+    "bgVsBar": 20.81,
+    "inkVsBg": 14.31,
+    "svg": null,
+    "kids": null,
+    "outline": "none 3px rgb(42, 42, 35)",
+    "focusVisible": false,
+    "focused": false
+   }
+  }
+ },
+ "record-phone-rings": [],
+ "record-phone-strong-on": {
+  "barBg": [
+   255,
+   254,
+   250,
+   255
+  ],
+  "tools": [
+   [
+    "style",
+    50.6,
+    28
+   ],
+   [
+    "strong",
+    36.9,
+    28
+   ],
+   [
+    "symDot",
+    20,
+    28
+   ],
+   [
+    "gText",
+    44,
+    28
+   ],
+   [
+    "gPara",
+    39,
+    28
+   ],
+   [
+    "gInsert",
+    39,
+    28
+   ],
+   [
+    "gSym",
+    39,
+    28
+   ],
+   [
+    "undo",
+    23.9,
+    28
+   ],
+   [
+    "redo",
+    20,
+    28
+   ]
+  ],
+  "list": {
+   "gPara": {
+    "visible": true,
+    "btn": [
+     39,
+     28
+    ],
+    "pressed": null,
+    "expanded": "false",
+    "bg": "rgba(0, 0, 0, 0)",
+    "ink": "rgb(42, 42, 35)",
+    "bgVsBar": 20.81,
+    "inkVsBg": 14.31,
+    "svg": null,
+    "kids": null,
+    "outline": "none 3px rgb(42, 42, 35)",
+    "focusVisible": false,
+    "focused": false
+   },
+   "strong": {
+    "visible": true,
+    "btn": [
+     36.9,
+     28
+    ],
+    "pressed": "true",
+    "expanded": null,
+    "bg": "color(srgb 0.844 0.843608 0.834275)",
+    "ink": "color(srgb 0.142745 0.153725 0.159216)",
+    "bgVsBar": 1.43,
+    "inkVsBg": 10.43,
+    "svg": null,
+    "kids": null,
+    "outline": "none 3px color(srgb 0.142745 0.153725 0.159216)",
+    "focusVisible": false,
+    "focused": false
+   }
+  }
+ }
+}

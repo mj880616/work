@@ -1,0 +1,228 @@
+import {test, expect} from '/home/claude/work/node_modules/@playwright/test/index.mjs';
+import fs from 'node:fs';
+import {openRealNoteEditor, edBar} from '/home/claude/work/tests/app-e2e/helpers/real-note-editor.mjs';
+import {openHome} from '/home/claude/work/tests/app-e2e/helpers/home-entry.mjs';
+
+const LABEL = process.env.LABEL, OUT = process.env.OUT;
+fs.mkdirSync(OUT, {recursive: true});
+const RF = `${OUT}/${LABEL}-results.json`;
+const results = fs.existsSync(RF) ? JSON.parse(fs.readFileSync(RF, 'utf8')) : {};
+const save = (key, v) => { results[key] = v; fs.writeFileSync(RF, JSON.stringify(results, null, 1)); };
+
+// 편집줄(+열린 작은 상자) 사진: 줄과 보이는 .ed-pop 상자의 합친 영역
+async function shot(page, scope, name) {
+  const clip = await scope.evaluate(root => {
+    const bar = root.querySelector('.ed-bar'); const boxes = [bar, ...bar.querySelectorAll('.ed-pop:not([hidden])')].map(e => e.getBoundingClientRect()).filter(r => r.width > 0);
+    const l = Math.min(...boxes.map(r => r.left)), t = Math.min(...boxes.map(r => r.top)), r = Math.max(...boxes.map(r => r.right)), b = Math.max(...boxes.map(r => r.bottom));
+    return {x: Math.max(0, l - 4), y: Math.max(0, t - 4), width: r - l + 8, height: b - t + 8};
+  });
+  await page.screenshot({path: `${OUT}/${LABEL}-${name}.png`, clip});
+}
+// 계산 값 측정
+async function measure(page, scope) {
+  return scope.evaluate(root => {
+    const cv = document.createElement('canvas'); cv.width = cv.height = 1; const g = cv.getContext('2d', {willReadFrequently: true});
+    const rgb = c => { g.fillStyle = '#000'; g.fillStyle = c; g.clearRect(0, 0, 1, 1); g.fillRect(0, 0, 1, 1); return [...g.getImageData(0, 0, 1, 1).data].slice(0, 4); };
+    const lum = ([r, gg, b]) => { const f = v => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }; return 0.2126 * f(r) + 0.7152 * f(gg) + 0.0722 * f(b); };
+    const ratio = (a, b) => { const x = lum(a), y = lum(b); return +((Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05)).toFixed(2); };
+    const bar = root.querySelector('.ed-bar'); const barBg = rgb(getComputedStyle(bar).backgroundColor);
+    const out = {barBg, tools: [], list: {}};
+    for (const b of bar.querySelectorAll('.ed-tools > button')) { const r = b.getBoundingClientRect(); if (r.width) out.tools.push([b.dataset.edCmd, Math.round(r.width * 10) / 10, Math.round(r.height * 10) / 10]); }
+    for (const cmd of ['bullet', 'ordered', 'check', 'gPara', 'strong']) {
+      const b = bar.querySelector(`.ed-tools > [data-ed-cmd="${cmd}"]`); if (!b) continue;
+      const cs = getComputedStyle(b), r = b.getBoundingClientRect(); const bg = rgb(cs.backgroundColor), ink = rgb(cs.color);
+      const svg = b.querySelector('.ed-wide-ic svg') || b.querySelector('svg'); const sr = svg?.getBoundingClientRect();
+      const visible = r.width > 0;
+      out.list[cmd] = {visible, btn: [Math.round(r.width * 10) / 10, Math.round(r.height * 10) / 10], pressed: b.getAttribute('aria-pressed'), expanded: b.getAttribute('aria-expanded'),
+        bg: cs.backgroundColor, ink: cs.color, bgVsBar: ratio(bg, barBg), inkVsBg: ratio(ink, bg.every(v => v === 0) ? barBg : bg),
+        svg: sr && sr.width ? [Math.round(sr.width), Math.round(sr.height)] : null, kids: svg ? [...svg.children].map(k => k.tagName.toLowerCase()) : null,
+        outline: cs.outlineStyle + ' ' + cs.outlineWidth + ' ' + cs.outlineColor, focusVisible: b.matches(':focus-visible'), focused: b === document.activeElement};
+    }
+    return out;
+  });
+}
+const rings = page => page.evaluate(() => [...document.querySelectorAll('.ed-bar button')].filter(b => { const c = getComputedStyle(b); return c.outlineStyle !== 'none' && c.outlineWidth !== '0px' && b.getBoundingClientRect().width > 0; }).map(b => b.dataset.edCmd));
+const cmdBtn = (scope, cmd) => scope.locator(`.ed-bar .ed-tools > [data-ed-cmd="${cmd}"]`);
+const paras = scope => scope.locator('.ProseMirror').first();
+
+// 실제 마우스(PC) 또는 CDP 터치(폰)로 누르기
+async function press(page, loc, phone) {
+  await loc.scrollIntoViewIfNeeded();
+  const b = await loc.boundingBox(); const x = b.x + b.width / 2, y = b.y + b.height / 2;
+  if (phone) {
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send('Input.dispatchTouchEvent', {type: 'touchStart', touchPoints: [{x, y}]});
+    await cdp.send('Input.dispatchTouchEvent', {type: 'touchEnd', touchPoints: []});
+    await cdp.detach();
+  } else { await page.mouse.move(x, y); await page.mouse.down(); await page.mouse.up(); }
+  await page.waitForTimeout(150);
+}
+async function clickPara(page, scope, i, phone) {
+  const p = paras(scope).locator('p').nth(i); await press(page, p, phone);
+}
+async function applyList(page, scope, cmd, phone) {
+  await press(page, cmdBtn(scope, cmd), phone);
+  const m = scope.locator('.ed-pop:not([hidden]) [data-ed-list-marker]').first();
+  if (await m.count() && await m.isVisible()) await press(page, m, phone);
+  else if (await scope.locator('.ed-pop:not([hidden])').count()) await page.keyboard.press('Escape');
+  await page.waitForTimeout(100);
+}
+
+async function surfaceRun(page, scope, surf, mode) {
+  const phone = mode === 'phone';
+  const pre = `${surf}-${mode}`;
+  await expect(paras(scope)).toBeVisible();
+  await clickPara(page, scope, 0, phone);
+  // ① 쉬는 모양
+  save(`${pre}-rest`, await measure(page, scope)); await shot(page, scope, `${pre}-rest`);
+  // ② ▾ 펼침(줄 평문에서 각 단추를 눌러 목록을 연다)
+  const cmds = phone ? ['gPara'] : ['bullet', 'ordered', 'check'];
+  for (const c of cmds) {
+    await press(page, cmdBtn(scope, c), phone);
+    save(`${pre}-open-${c}`, await measure(page, scope)); await shot(page, scope, `${pre}-open-${c}`);
+    await page.keyboard.press('Escape'); await clickPara(page, scope, 0, phone);
+    if (await scope.locator('.ed-pop:not([hidden])').count()) await press(page, cmdBtn(scope, c), phone);
+  }
+  await clickPara(page, scope, 0, phone);
+  if (phone) {
+    // 폰: 글머리·번호는 [문단 ▾] 안 → 목록에서 글머리 고르고 켜짐 표시 확인
+    await press(page, cmdBtn(scope, 'gPara'), phone);
+    const row = scope.locator('.ed-pop:not([hidden]) [data-ed-cmd="bullet"]'); await shot(page, scope, `${pre}-para-list`);
+    save(`${pre}-para-list-rowicon`, await row.evaluate(r => ({text: r.textContent.trim(), wideIcShown: !!r.querySelector('.ed-wide-ic') && r.querySelector('.ed-wide-ic').getBoundingClientRect().width > 0})));
+    await press(page, row, phone);
+    const m = scope.locator('.ed-pop:not([hidden]) [data-ed-list-marker]').first(); if (await m.count() && await m.isVisible()) await press(page, m, phone);
+    await clickPara(page, scope, 0, phone);
+    save(`${pre}-bullet-on`, await measure(page, scope)); await shot(page, scope, `${pre}-bullet-on`);
+    save(`${pre}-rings`, await rings(page));
+    await clickPara(page, scope, 1, phone); await press(page, cmdBtn(scope, 'strong'), phone);
+    save(`${pre}-strong-on`, await measure(page, scope)); await shot(page, scope, `${pre}-strong-on`);
+    return;
+  }
+  // ③ 켜짐: 1줄 글머리, 2줄 번호, 3줄 할 일
+  await clickPara(page, scope, 0, phone); await applyList(page, scope, 'bullet', phone);
+  await clickPara(page, scope, 1, phone); await applyList(page, scope, 'ordered', phone);
+  await clickPara(page, scope, 2, phone); await applyList(page, scope, 'check', phone);
+  const rowOf = {bullet: 0, ordered: 1, check: 2};
+  for (const c of ['bullet', 'ordered', 'check']) {
+    await clickPara(page, scope, rowOf[c], phone);
+    save(`${pre}-on-${c}`, await measure(page, scope)); await shot(page, scope, `${pre}-on-${c}`);
+    save(`${pre}-rings-after-click-${c}`, await rings(page));
+  }
+  // 켜진 줄에서 ▾도 연 모양(눌림 + 펼침)
+  await clickPara(page, scope, 0, phone); await press(page, cmdBtn(scope, 'bullet'), phone);
+  save(`${pre}-on-open-bullet`, await measure(page, scope)); await shot(page, scope, `${pre}-on-open-bullet`);
+  await page.keyboard.press('Escape');
+}
+
+// 키보드: Alt+F10으로 줄에 들어가 ←→로 단추 초점 → 테두리, 마우스로 다시 누르면 테두리 없음
+async function keyboardRun(page, scope, surf) {
+  const out = {};
+  for (const c of ['bullet', 'ordered', 'check']) {
+    await clickPara(page, scope, 3 > 0 ? 0 : 0, false);
+    await page.keyboard.press('Alt+F10');
+    for (let i = 0; i < 12 && (await page.evaluate(() => document.activeElement?.dataset?.edCmd)) !== c; i++) await page.keyboard.press('ArrowRight');
+    const got = await page.evaluate(() => document.activeElement?.dataset?.edCmd);
+    const ring = await rings(page); const m = await measure(page, scope);
+    out[c] = {focused: got, ringByKeyboard: ring, outline: m.list[c].outline};
+    if (got === c) await shot(page, scope, `${surf}-kbd-focus-${c}`);
+    await press(page, cmdBtn(scope, c), false); // 마우스로 같은 단추를 누름
+    out[c].ringAfterMouse = await rings(page);
+    await page.keyboard.press('Escape'); await page.mouse.click(5, 5);
+  }
+  // 실제 Tab: 본문에서 Shift+Tab / Tab 눌러 단추에 초점이 가는지
+  await clickPara(page, scope, 0, false);
+  await page.keyboard.press('Shift+Tab');
+  out.shiftTab = await page.evaluate(() => ({cmd: document.activeElement?.dataset?.edCmd || null, tag: document.activeElement?.tagName, fv: document.activeElement?.matches(':focus-visible')}));
+  out.shiftTab.rings = await rings(page);
+  save(`${surf}-keyboard`, out);
+}
+
+const darkPass = async (page, scope, surf) => {
+  await page.emulateMedia({colorScheme: 'dark'}); await page.waitForTimeout(200);
+  const rowOf = {bullet: 0, ordered: 1, check: 2};
+  save(`${surf}-dark-barbg`, await measure(page, scope));
+  for (const c of ['bullet', 'ordered', 'check']) {
+    await clickPara(page, scope, rowOf[c], false);
+    save(`${surf}-dark-on-${c}`, await measure(page, scope)); await shot(page, scope, `${surf}-dark-on-${c}`);
+  }
+  await clickPara(page, scope, 0, false); await press(page, cmdBtn(scope, 'bullet'), false);
+  save(`${surf}-dark-on-open-bullet`, await measure(page, scope)); await shot(page, scope, `${surf}-dark-on-open-bullet`);
+  await page.keyboard.press('Escape');
+  await page.emulateMedia({colorScheme: 'light'});
+};
+
+// '/' 목록·블록 메뉴 사진(회귀 비교용: main과 PR 그림이 같아야 한다)
+async function slashAndBlockMenu(page, scope, surf) {
+  const body = paras(scope);
+  await body.click(); await page.keyboard.press('Control+End'); await page.keyboard.press('Enter'); await page.keyboard.type('/');
+  const sl = scope.locator('.ed-slash:not([hidden])'); await expect(sl).toBeVisible();
+  const b = await sl.boundingBox(); await page.screenshot({path: `${OUT}/${LABEL}-${surf}-slash.png`, clip: {x: b.x - 4, y: b.y - 4, width: b.width + 8, height: b.height + 8}});
+  save(`${surf}-slash-icons`, await sl.evaluate(s => [...s.querySelectorAll('[role=option]')].map(o => { const v = o.querySelector('svg'); const r = v?.getBoundingClientRect(); return [o.querySelector('.ed-slash-name')?.textContent, r ? [Math.round(r.width), Math.round(r.height)] : null, v ? v.innerHTML.length : 0]; })));
+  await page.keyboard.press('Escape'); await page.keyboard.press('Backspace');
+  // 블록 메뉴(⠿)
+  try {
+    const tg = scope.locator('.ed-bar .ed-tools > [data-ed-cmd="blocks"]'); if (await tg.count() && await tg.isVisible() && (await tg.getAttribute('aria-pressed')) !== 'true') await tg.click();
+    const p = body.locator('p').first(); await p.hover(); await page.waitForTimeout(250);
+    const grip = scope.locator('.ed-grip').first(); await grip.click({timeout: 3000});
+    const menu = scope.locator('.ed-block-menu:not([hidden])'); await expect(menu).toBeVisible({timeout: 3000});
+    const mb = await menu.boundingBox(); await page.screenshot({path: `${OUT}/${LABEL}-${surf}-blockmenu.png`, clip: {x: mb.x - 4, y: mb.y - 4, width: mb.width + 8, height: mb.height + 8}});
+    save(`${surf}-blockmenu-items`, await menu.evaluate(m => [...m.querySelectorAll('button')].map(x => x.textContent.trim())));
+    await page.keyboard.press('Escape');
+  } catch (e) { save(`${surf}-blockmenu-error`, String(e).slice(0, 200)); }
+}
+
+async function openRecord(page, width) {
+  await page.setViewportSize({width, height: 900});
+  await openHome(page);
+  await page.evaluate(async () => {
+    const m = await import('/app/record-window.js');
+    window.__rw = m.openRecordEditWindow({title: '사업 보고 큰 창', text: '첫째 줄\n\n둘째 줄\n\n셋째 줄', save: async () => ({ok: true})});
+    await window.__rw.ready;
+  });
+  const w = page.locator('#edWindow'); await expect(w).toBeVisible(); return w;
+}
+
+test.describe('PC 1280', () => {
+  test.use({viewport: {width: 1280, height: 900}});
+  test('노트 인라인 편집줄', async ({page}) => {
+    await openRealNoteEditor(page, 1280);
+    const scope = page.locator('[data-note-detail]');
+    await surfaceRun(page, scope, 'note', 'pc'); await darkPass(page, scope, 'note'); await keyboardRun(page, scope, 'note');
+  });
+  test('노트 큰 창', async ({page}) => {
+    await openRealNoteEditor(page, 1280);
+    await page.locator('[data-note-detail] [data-note-big-write]').click();
+    const scope = page.locator('#edWindow'); await expect(scope).toBeVisible();
+    await surfaceRun(page, scope, 'notewin', 'pc'); await darkPass(page, scope, 'notewin'); await keyboardRun(page, scope, 'notewin');
+    // 회귀: 새로 연 큰 창에서 '/' 목록·블록 메뉴
+  });
+  test('사업 기록 큰 창', async ({page}) => {
+    const scope = await openRecord(page, 1280);
+    await surfaceRun(page, scope, 'record', 'pc'); await darkPass(page, scope, 'record'); await keyboardRun(page, scope, 'record');
+  });
+  test('회귀: 슬래시 목록·블록 메뉴·다른 단추 크기', async ({page}) => {
+    await openRealNoteEditor(page, 1280);
+    await page.locator('[data-note-detail] [data-note-big-write]').click();
+    const scope = page.locator('#edWindow'); await expect(scope).toBeVisible();
+    save('notewin-fresh', await measure(page, scope));
+    await slashAndBlockMenu(page, scope, 'notewin');
+  });
+});
+
+test.describe('폰 412 CDP 터치', () => {
+  test.use({viewport: {width: 412, height: 900}, hasTouch: true, isMobile: true});
+  test('노트 인라인', async ({page}) => {
+    await openRealNoteEditor(page, 412);
+    await surfaceRun(page, page.locator('[data-note-detail]'), 'note', 'phone');
+  });
+  test('노트 큰 창', async ({page}) => {
+    await openRealNoteEditor(page, 412);
+    await page.locator('[data-note-detail] [data-note-big-write]').tap();
+    const scope = page.locator('#edWindow'); await expect(scope).toBeVisible();
+    await surfaceRun(page, scope, 'notewin', 'phone');
+  });
+  test('사업 기록 큰 창', async ({page}) => {
+    const scope = await openRecord(page, 412);
+    await surfaceRun(page, scope, 'record', 'phone');
+  });
+});
