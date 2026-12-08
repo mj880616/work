@@ -16,11 +16,13 @@ html.ed-window-open body > .kptu-ask { z-index:1001; }
 /* NOTE-크게쓰기틀(S70-38): 넓은 화면은 본문 칸 틀 그대로 — 위·아래 끝은 왼쪽 메뉴 카드와 같고(ed-window.js가 --ed-window-top/bottom),
    좌우는 본문 칸(머리줄) 좌우, 모서리·테두리는 메뉴 카드와 같은 둥근 카드(desktop-ui.css .app-nav). 폰은 지금처럼 화면 전체. */
 html .modal.ed-window[data-ed-nav="side"] { right:var(--ed-window-right, 0px); bottom:var(--ed-window-bottom, 0px); border:1px solid var(--kptu-border); border-radius:var(--kptu-radius-lg, 12px); }
-/* EW-창가장자리(V90-EW1, 2026-12-08): 창 뒤 본문 칸을 덮는 화면 바탕색 한 겹(창 안쪽 z-index:-1 → 창 바로 뒤, 다른 화면 위). 분수 배율(125%·150%·175%)에서 뒤 본문 칸의 카드·줄 테두리가
-   창 가장자리와 장치 픽셀 1칸 어긋나 가늘게 비치던 것을 덮는다. 창 자리 계산(ed-window.js placeBesideNav)이 본문 칸 바깥으로 장치 픽셀 올림을 하고, 이 덮개가 남는 반올림 차이를 맡는다.
-   덮개는 창 둘레 3px만 넓다 — 메뉴 카드(창과 12px 떨어짐)·화면 가장자리(12px 이상)에 닿지 않는다. 창 테두리·모서리 곡선은 그대로다(S70-38). */
-html .modal.ed-window[data-ed-nav="side"]::before { content:""; position:fixed; z-index:-1; pointer-events:auto; background:var(--kptu-bg);
-  left:calc(var(--ed-window-left, 0px) - 3px); top:calc(var(--ed-window-top, 0px) - 3px); right:calc(var(--ed-window-right, 0px) - 3px); bottom:calc(var(--ed-window-bottom, 0px) - 3px); }
+/* EW-창가장자리(V90-EW1·V91-EW2, 2026-12-08): 분수 배율(125%·150%·175%)에서 뒤 본문 칸의 카드·줄 테두리가 창 가장자리와 장치 픽셀 1칸 어긋나 가늘게 비치던 것을 막는다.
+   창 자리 계산(ed-window.js placeBesideNav)이 본문 칸 바깥으로 장치 픽셀 올림을 하고, 창 바로 뒤 화면 바탕색 한 겹(.ed-window-edge)이 남는 차이를 덮는다.
+   덮개는 창과 따로 있는 요소다 — EW1의 창 안 ::before(z-index:-1)는 창 자신의 쌓임 맥락 안이라 창 배경·테두리 *위*에 그려져 머리줄·아래 줄이 바탕색이 되고 테두리·모서리가 사라졌다.
+   창 둘레 장치 픽셀 4칸(ed-window.js가 --ed-window-ring으로 정함, 100%에서 4px)만 넓다: 메뉴 카드(창과 12px 떨어짐)·화면 가장자리(12px 이상)에 닿지 않는다. 누름은 받지 않는다(창 밖 누름은 원래대로 뒤 화면이 받는다). */
+.ed-window-edge { position:fixed; z-index:999; pointer-events:none; background:var(--kptu-bg); will-change:transform;
+  left:calc(var(--ed-window-left, 0px) - var(--ed-window-ring, 3px)); top:calc(var(--ed-window-top, 0px) - var(--ed-window-ring, 3px)); right:calc(var(--ed-window-right, 0px) - var(--ed-window-ring, 3px)); bottom:calc(var(--ed-window-bottom, 0px) - var(--ed-window-ring, 3px)); }
+.ed-window-edge[hidden] { display:none; }
 html .modal.ed-window { align-items:stretch !important; overflow:hidden !important; padding:env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left) !important; }
 /* 폰: 하단 탭 높이(창이 열린 동안 0) + 안전 여백 위에서 끝난다. 자판이 열리면 위 기본값(자판 위)으로 돌아간다. */
 @media (max-width:760px) {

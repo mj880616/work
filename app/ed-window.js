@@ -161,8 +161,15 @@ export function openEdWindow({title = '크게 쓰기', doc = null, text = '', co
   // The window now spans the column outward — left/top down and right/bottom up to the next whole DEVICE pixel — so it always covers what is behind it.
   const DEV_EPS = 1e-6;
   const devFloor = value => { const dpr = window.devicePixelRatio || 1; return Math.floor(value * dpr + DEV_EPS) / dpr; };
-  const devCeil = value => { const dpr = window.devicePixelRatio || 1; return Math.ceil(value * dpr - DEV_EPS) / dpr; };
-  const px = value => (Math.round(value * 1000) / 1000) + 'px';
+  // Layout keeps CSS lengths in 1/64 px steps, so a length that is whole in device pixels (212.8px at 125% = 266 device px) lands a hair short of it (212.796875px = 265.996),
+  // and a window edge that is not on a device pixel is painted blurred next to the screen-colored layer. Lengths are rounded up to the next 1/64 px exactly (0.03 device px at most).
+  const px = value => (Math.ceil(value * 64 - 1e-9) / 64) + 'px';
+  // EW-창가장자리(V91-EW2): the screen-colored layer right behind the window (ed-window.css .ed-window-edge). It is its own element, not a ::before of the window:
+  // inside the window's stacking context even a z-index:-1 pseudo is painted above the window's own background and border (EW1 turned the head line and the
+  // bottom row into the page color and hid the border and the rounded corners). A separate layer below the window leaves the window exactly as it was.
+  const EDGE_DEVICE_PX = 4;
+  const edge = document.createElement('div');
+  edge.className = 'ed-window-edge'; edge.setAttribute('aria-hidden', 'true'); edge.hidden = true;
   function placeBesideNav() {
     const nav = PHONE.matches ? null : document.querySelector(NAV);
     const box = nav?.getClientRects().length ? nav.getBoundingClientRect() : null;
@@ -171,14 +178,15 @@ export function openEdWindow({title = '크게 쓰기', doc = null, text = '', co
       const line = document.querySelector(COLUMN), col = line?.getClientRects().length ? line.getBoundingClientRect() : null;
       const width = document.documentElement.clientWidth, height = window.innerHeight;
       const left = col && col.left >= box.right ? col.left : box.right + NAV_GAP, right = col ? width - col.right : box.left;
+      const frame = {'--ed-window-left': px(devFloor(left)), '--ed-window-right': px(Math.max(0, devFloor(right))), '--ed-window-top': px(Math.max(0, devFloor(box.top))), '--ed-window-bottom': px(Math.max(0, devFloor(height - box.bottom)))};
       shell.dataset.edNav = side;
-      shell.style.setProperty('--ed-window-left', px(devFloor(left)));
-      shell.style.setProperty('--ed-window-right', px(Math.max(0, devFloor(right))));
-      shell.style.setProperty('--ed-window-top', px(Math.max(0, devFloor(box.top))));
-      shell.style.setProperty('--ed-window-bottom', px(Math.max(0, devFloor(height - box.bottom))));
+      for (const [name, value] of Object.entries(frame)) { shell.style.setProperty(name, value); edge.style.setProperty(name, value); }
+      edge.style.setProperty('--ed-window-ring', px(EDGE_DEVICE_PX / (window.devicePixelRatio || 1))); // a whole number of device pixels, so the layer's own outer edge is not blurred either
+      edge.hidden = false;
     } else {
       delete shell.dataset.edNav;
-      for (const name of FRAME_VARS) shell.style.removeProperty(name);
+      for (const name of [...FRAME_VARS, '--ed-window-ring']) { shell.style.removeProperty(name); edge.style.removeProperty(name); }
+      edge.hidden = true;
     }
     shell.setAttribute('aria-modal', String(!side));
   }
@@ -311,6 +319,7 @@ export function openEdWindow({title = '크게 쓰기', doc = null, text = '', co
     if (current === handle) current = null;
     editor?.destroy(); editor = null;
     // Let mobile-modal-history see the hidden state (and step back) before the node goes.
+    edge.remove();
     queueMicrotask(() => shell.remove());
     if (!silent) onClose(result);
     else if (trigger?.isConnected) trigger.focus?.({preventScroll: true});
@@ -322,7 +331,7 @@ export function openEdWindow({title = '크게 쓰기', doc = null, text = '', co
     ready: null,
   };
 
-  document.body.append(shell);
+  document.body.append(edge, shell);
   document.documentElement.classList.add('ed-window-open');
   placeBesideNav();
   window.KPTUA11y?.dialog.activate?.(shell, {trigger, initialFocus: done, onRequestClose: () => { if (editor?.closeBoxes() || asking) return; requestClose(); },
