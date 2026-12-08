@@ -11,6 +11,7 @@ import {appOrigin} from './helpers/test-origin.mjs';
 import {answerAsk} from './helpers/small-notice.mjs';
 import {startRecord,readRecItem,recMenuItem} from './helpers/report-rec.mjs';
 
+import {fillRecordText} from './helpers/record-doc.mjs';
 test.use({timezoneId:'Asia/Seoul'});
 
 const BASE=appOrigin;
@@ -118,7 +119,7 @@ test('초안 지키기 ④ 폰: 뒤로가기로 닫을 때도 묻고, [계속 �
   await page.evaluate(()=>window.KPTUReportEntry.open({kind:'meeting'}));
   await expect(modal).toBeVisible();
   await expect.poll(()=>page.evaluate(()=>history.state?.kptuOverlay||'')).toBe('meetingModal');
-  await result.fill('가짜 폰에서 쓴 메모');
+  await fillRecordText(result,'가짜 폰에서 쓴 메모');
 
   await page.goBack();
   await expect(askBox(page).locator('.kptu-ask-text')).toHaveText('쓰던 사업 보고를 저장하지 않고 닫을까요?');

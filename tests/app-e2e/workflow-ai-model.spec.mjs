@@ -8,6 +8,7 @@ import {fillDateTime} from './helpers/date-time.mjs';
 import { signInWithSession } from './helpers/session-login.mjs';
 
 import {addReport} from './helpers/report-add.mjs';
+import {fillRecordText} from './helpers/record-doc.mjs';
 const SB='https://xmlkxfjeagycwttklxjw.supabase.co';
 const BASE=process.env.APP_E2E_ORIGIN||'http://127.0.0.1:8123';
 const now=()=>new Date().toISOString();
@@ -97,8 +98,8 @@ test('new meeting stores raw result exactly and creates linked Google follow-up 
   await fillDateTime(page,'#meetingAt','2026-09-24T11:00');
   await page.locator('#meetingPlaces').click();await page.locator('#reportPlacesSheet').getByRole('button',{name:/상위 프로젝트/}).first().click();await page.locator('#reportPlacesSheet').getByRole('button',{name:'저장',exact:true}).click();
   await page.locator('#meetingRoundNo').fill('9');
-  await page.locator('#meetingTranscript').fill(raw);
-  await page.locator('#meetingNotes').fill(special);
+  await fillRecordText(page.locator('#meetingTranscript'),raw);
+  await fillRecordText(page.locator('#meetingNotes'),special);
   // UI-회의결과창정리: 입력 한 줄에 쓰고 [추가] 없이 저장해도 그 줄의 할 일을 함께 만든다.
   await page.locator('#meetingActionTitle').fill('후속 자료 정리');
   await page.locator('#meetingActionDue').fill('2026-09-25');

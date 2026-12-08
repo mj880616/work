@@ -12,6 +12,7 @@ import {openMeetingResult,mrdMenu,closeMeetingResult,showReportsOf} from './help
 import {screenFind} from './helpers/screen-find.mjs';
 import {fingerIfPhone,openRowMenuOn} from './helpers/finger.mjs';
 
+import {fillRecordText} from './helpers/record-doc.mjs';
 const SB='https://xmlkxfjeagycwttklxjw.supabase.co';
 const now=()=>new Date().toISOString();
 const eq=(url,key)=>String(url.searchParams.get(key)||'').replace(/^eq\./,'');
@@ -379,7 +380,7 @@ for(const width of [390,1280]){
       await expect(page.locator('#mrdMaterials [data-wait-empty], #mrdMaterials [data-mrd-doc-row]')).toHaveCount(0);await expect(page.locator('#mrdMaterials')).toHaveText('');// S59-20: 자료가 없으면 칸 제목만
       // Refresh the open material list through the same signal that the edit save emitted.
       // It must leave an in-progress meeting editor intact.
-      await mrdMenu(page,'edit');await page.locator('#mrdEditTranscript').fill('작성 중 원문');
+      await mrdMenu(page,'edit');await fillRecordText(page.locator('#mrdEditTranscript'),'작성 중 원문');
       state.docs[0].meeting_id='recent';
       await page.evaluate(()=>window.dispatchEvent(new CustomEvent('kptu:documents-changed')));
       await expect(page.locator('#mrdMaterials')).toContainText('report.pdf');

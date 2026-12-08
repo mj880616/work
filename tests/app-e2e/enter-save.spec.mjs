@@ -55,9 +55,10 @@ for(const width of [1280,390])test.describe(`${width}px`,()=>{
     const s=baseState();s.meetingWrites=[];s.meetings=[];await mockApp(page,s);await signIn(page,`${appOrigin}/app/?view=meetings`);await page.waitForFunction(()=>window.KPTUViewLoader?.isLoaded('meetings'));
     await addReport(page);
     await page.locator('#meetingTitle').fill('엔터 회의');await page.locator('#meetingAtDate').fill('2026-10-11');await page.locator('#meetingAtTime').fill('1405');
-    const transcript=page.locator('#meetingTranscript');
-    await transcript.fill('1. 안건');await transcript.press('Enter');await transcript.pressSequentially('2. 결과');
-    await expect(transcript).toHaveValue('1. 안건\n2. 결과');
+    // V90-BR1: 결과 원문 칸은 노트와 같은 편집기(여러 줄 칸 규칙 그대로). 저장되는 글자는 숨은 글 상자(#meetingTranscript)가 가진다.
+    const transcript=page.locator('#meetingTranscriptDoc .ProseMirror'),letters=page.locator('#meetingTranscript');
+    await transcript.click();await transcript.pressSequentially('안건 하나');await transcript.press('Enter');await transcript.pressSequentially('결과 둘');
+    await expect(letters).toHaveValue('안건 하나\n\n결과 둘');
     // Shift+Enter is a new line too, and a composing Ctrl+Enter is ignored.
     await transcript.press('Shift+Enter');expect(await composingEnter(transcript,{ctrl:true})).toBe(false);
     await page.waitForTimeout(100);expect(s.meetingWrites).toEqual([]);
@@ -67,7 +68,7 @@ for(const width of [1280,390])test.describe(`${width}px`,()=>{
     if(phone){await transcript.press('Control+Enter');await page.waitForTimeout(100);await page.locator('#meetingTitle').press('Enter')}
     else await transcript.press('Control+Enter');
     await expect.poll(()=>s.meetingWrites.length).toBe(1);
-    expect(s.meetingWrites[0]).toMatchObject({title:'엔터 회의',transcript_text:'1. 안건\n2. 결과\n'});
+    expect(s.meetingWrites[0]).toMatchObject({title:'엔터 회의',transcript_text:'안건 하나\n\n결과 둘'});
   });
 
   test('프로젝트 만들기: 이름 칸 엔터 = 저장 요청, 엔터를 빨리 두 번 눌러도 한 번만 보냄',async({page})=>{
