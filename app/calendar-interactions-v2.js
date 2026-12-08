@@ -5,7 +5,7 @@ import './enter-save.js'; // UI-엔터저장: shared Enter-to-save rule for the 
 import {seoulInputValue,seoulDateKey,seoulClock,seoulDayStart,addSeoulDays,toSeoulISO} from './meeting-time.js';
 import {linkEventEnd,normalizeTime,paintTimeHint} from './time-input.js';
 import {googleSaveFailure,unknownRetryText,addressConfirmedText,calendarName,logSaveDetail} from './calendar-save-notice.js';
-import {updateBody,same as ciSameTimes} from './calendar-drag-model.js';
+import {updateBody,createBody,same as ciSameTimes} from './calendar-drag-model.js';
 import {clickSlot,allDaySlot,dateSlot,minuteAtY} from './calendar-create-slot.js';
 import {word} from './brand/brand.mjs';
 import {eventAreaRows,syncEventAreas} from './quick-save.js'; // CAL-일정사업영역: 일정의 사업영역 = 사업영역 주요 일정 행
@@ -268,6 +268,37 @@ async function ciSaveMoved(eventId,calendarId,expected,next){
     return f.kind==='rejected'?{status:'rejected',text:'옮기지 못했어요. 일정은 그대로입니다.'}:{status:'unknown',text:'저장 결과를 확인하지 못했어요. 달력을 다시 불러와 실제 시간을 보여 드립니다.'};
   }finally{if(ciPendingWrites.get(key)===r)ciPendingWrites.delete(key);r.finish()}
 }
+// V91-CD1 Ctrl+끌기 = 복사: 놓은 자리에 같은 내용의 새 일정을 일정 만들기(create-event)로 만든다. 원래 일정은 쓰지 않는다(잠금·결과 모름 표시도 원래 일정 것은 건드리지 않음).
+// 같은 캘린더에 만든다(끌 수 있는 = 쓸 수 있는 캘린더만 여기까지 온다). 최신 내용은 Google에서 방금 읽고, 끌기 전과 시간이 다르면 쓰지 않는다. 반복 일정은 그 한 회차만 규칙 없이.
+// 결과: {status:'saved',event,recurring,epoch} | 'gone' | 'changed' | 'rejected' | 'unknown' | 'stale', text = 화면 안내.
+async function ciSaveCopy(eventId,calendarId,expected,next){
+  const rt=ciRuntime(),owner=rt.session.read()?.user?.id,epoch=rt.session.epoch();
+  const alive=()=>owner===ciRuntime().session.read()?.user?.id&&epoch===ciRuntime().session.epoch();
+  if(!owner)return {status:'rejected',text:'로그인이 풀려 복사하지 않았어요.'};
+  try{
+    let fresh;
+    try{fresh=(await ciGoogleCall('event',{expectedSessionEpoch:epoch,params:{eventId,calendarId}}))?.event}catch(e){if(!alive())return {status:'stale'};if(ciGoneError(e)){window.KPTUCalendarPersistence?.forget?.(eventId,calendarId);return {status:'gone',text:'삭제된 항목입니다. 다른 곳에서 삭제돼 목록에서 뺐습니다.'}}throw e}
+    if(!alive())return {status:'stale'};
+    if(fresh?.id!==eventId)throw new Error('Google 일정을 확인하지 못했어요.');
+    if(!ciSameTimes(fresh,expected))return {status:'changed',text:'다른 곳에서 시간이 바뀐 일정이라 복사하지 않았어요. 최신 시간으로 다시 불러옵니다.'};
+    const result=await ciGoogleCall('',{method:'POST',body:createBody({...fresh,calendarId},next),expectedSessionEpoch:epoch});
+    if(!alive())return {status:'stale'};
+    if(result?.ok!==true||typeof result.event?.id!=='string'||!result.event.id||result.event.calendarId!==calendarId)throw new Error('일정 복사 결과를 확인하지 못했어요.');
+    window.__KPTU_RELOAD_GOOGLE_EVENTS__?.()?.catch?.(()=>{});
+    return {status:'saved',event:result.event,recurring:!!fresh.recurring,epoch};
+  }catch(e){
+    if(!alive())return {status:'stale'};
+    const f=googleSaveFailure(e,{create:true});logSaveDetail(f.detail);
+    return f.kind==='rejected'?{status:'rejected',text:'복사하지 못했어요. 원래 일정은 그대로입니다.'}:{status:'unknown',text:'복사 결과를 확인하지 못했어요. 달력을 다시 불러와 실제 일정을 보여 드립니다.'};
+  }
+}
+// 복사 [되돌리기]: 방금 만든 복사본만 지운다(원래 일정은 건드리지 않음). 이미 지워졌으면 지운 것으로 본다.
+async function ciRemoveCopy(eventId,calendarId,epoch=null){
+  const reload=()=>window.__KPTU_RELOAD_GOOGLE_EVENTS__?.()?.catch?.(()=>{});
+  try{await ciGoogleCall('',{method:'POST',body:{action:'delete-event',calendar_id:calendarId,event_id:eventId},...(epoch==null?{}:{expectedSessionEpoch:epoch})})}
+  catch(e){if(!ciGoneError(e)){reload();return {status:'failed',text:'복사본을 삭제하지 못했어요. 달력에서 직접 삭제해 주세요.'}}}
+  window.KPTUCalendarPersistence?.forget?.(eventId,calendarId);reload();return {status:'saved'};
+}
 // SEARCH-전체검색: a Google event found by search opens in the same edit window as a click on it in the calendar.
 // UI-우클릭전수: the calendar's right-click menu (calendar-context-menu.js) runs the edit window's own buttons: the window opens the way a click
 // opens it, and once it is ready the same function behind [담당조직] / [결과 남기기] / [일정 삭제] runs. A cancelled delete closes the window again.
@@ -281,7 +312,7 @@ async function ciActOn(eventId,calendarId,what){
   else if(what==='report')await ciLeaveReport();
   else if(what==='delete'&&(await ciDeleteGoogle())===false&&ciGoogleOpenSeq===ready.seq){ciGoogleOpenSeq++;ciGoogleCurrent=null;ciClose('#ciGoogleModal')}
 }
-window.KPTUCalendarEvents={open:(eventId,calendarId)=>{if(eventId)ciCloseDay(()=>ciOpenGoogle(String(eventId),calendarId||'primary'))},act:ciActOn,saveMove:ciSaveMoved,toast:ciToast,createSlot:ciCreateSlot,slotFor:ciSlotFor,planOf:ciPlanOf,setPlan:ciSetPlan};
+window.KPTUCalendarEvents={open:(eventId,calendarId)=>{if(eventId)ciCloseDay(()=>ciOpenGoogle(String(eventId),calendarId||'primary'))},act:ciActOn,saveMove:ciSaveMoved,saveCopy:ciSaveCopy,removeCopy:ciRemoveCopy,toast:ciToast,createSlot:ciCreateSlot,slotFor:ciSlotFor,planOf:ciPlanOf,setPlan:ciSetPlan};
 // BIZ-보고할일정: 메뉴가 누른 자리에서 바로 열리도록 '보고할 일정' 줄을 미리 읽어 둔다(표가 없는 서버면 없음으로 끝난다).
 void loadReportPlans().catch(()=>{});
 window.__KPTU_CALENDAR_INTERACTIONS_READY__=Promise.resolve(true);
