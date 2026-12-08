@@ -19,7 +19,7 @@ import {flashDone} from './press-feedback.js';
 import {bindSelectZone} from './text-select-bar.js';
 import {paintMarks, bindMarks, sourceMarks, loadHighlights, highlightsNow, highlightById, onHighlights, noteFromSelection, revealMark, markActions} from './text-highlights.js';
 import {spotOf} from './text-highlights-model.mjs';
-import {detailBody, detailView, detailError, itemKey, RELATED_LABEL, interestHit, needsRead, titlePending, hasMaterial, unreadReason, bodyView, legacyBody, reopenBody, canTranslate, translatedBlocks, translateError, TRANSLATE_FUNCTION, blocksBody, copyArticleText, canHandFill, handInitial, handRequest, handError, HAND_LIMITS, handPhotoKind, handPhotoLine, insertPhotoLine, insertPhotoLines, ownPhotoOf, photoToken, tokensIn, photoFileError, HAND_PHOTOS_MAX, handPhotoCount, bodyFirstUrl, movedUrlValues, textWithUrls, handNoText, handShort, noMaterialLine, SHORT_SUMMARY_TEXT, NO_BODY_SUMMARY_TEXT, editFeedsSummary, canRefetch, canRefetchMenu, unreadLead, isNoMaterial, handBodyRequest, HAND_BODY_MAX, sameDetail, savedUsable} from './now-model.mjs';
+import {detailBody, detailView, detailError, itemKey, RELATED_LABEL, interestHit, needsRead, titlePending, hasMaterial, unreadReason, bodyView, legacyBody, reopenBody, canTranslate, translatedBlocks, translateError, TRANSLATE_FUNCTION, blocksBody, copyArticleText, canHandFill, handInitial, handRequest, handError, HAND_LIMITS, handPhotoKind, handPhotoLine, insertPhotoLine, insertPhotoLines, ownPhotoOf, photoToken, tokensIn, photoFileError, HAND_PHOTOS_MAX, handPhotoCount, bodyFirstUrl, movedUrlValues, textWithUrls, handNoText, handShort, noMaterialLine, SHORT_SUMMARY_TEXT, NO_BODY_SUMMARY_TEXT, editFeedsSummary, canRefetch, canRefetchMenu, unreadLead, isNoMaterial, handBodyRequest, HAND_BODY_MAX, sameDetail, savedUsable, urlLinksHtml} from './now-model.mjs';
 import {clipboardFiles} from './paste-files.mjs';
 import {editBlocks, editView, sameBlocks, lostMarks, lostNote, EDIT_LABEL} from './body-edit-model.mjs';
 import {blocksToDoc, docToBlocks} from './body-edit-doc.mjs';
@@ -304,7 +304,7 @@ export function createNowDetail({box, topics = () => [], onClose, onChanged, onS
     if (!cur.memo) return '';
     // S69 보드잠금가림 전수: 메모 노트를 잠근 노트 폴더로 옮겼고 아직 안 풀었으면 메모 글 대신 '잠김'. 판정은 feature-lock.js 한 곳.
     if (window.KPTUFeatureLock?.noteHidden?.(cur.memo)) return `<p class="nd-memo-text" data-nd-memo-locked data-lock-here="notes"><span class="nd-memo-label">노트 메모</span>잠김 <button type="button" class="row-act lk-open">풀기</button></p>`;
-    return cur.memo.raw_text ? `<p class="nd-memo-text" data-nd-memo-text><span class="nd-memo-label">노트 메모</span>${esc(cur.memo.raw_text)} <button type="button" class="row-act" data-nd-oldmemo-open>노트에서 보기</button></p>` : '';
+    return cur.memo.raw_text ? `<p class="nd-memo-text" data-nd-memo-text><span class="nd-memo-label">노트 메모</span>${urlLinksHtml(cur.memo.raw_text, esc, 'memo-th-link')} <button type="button" class="row-act" data-nd-oldmemo-open>노트에서 보기</button></p>` : '';
   }
   // 글 아래 메모 칸(이 칸의 그리기 주인은 memo-thread.js, 메모 목록이 바뀌면 칸이 스스로 다시 그린다). 메모를 남기거나 지우면 [메모] 탭(껍데기)만 맞춘다 — 아래 줄은 메모와 무관해 다시 그리지 않는다.
   const memoThread = createMemoThread({onChange: () => { if (!cur) return; signal(cur.item, 'memo'); onChanged?.(cur.item, 'memo', true); }});
