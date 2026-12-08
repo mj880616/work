@@ -299,6 +299,19 @@ function newsFresh(rows, {from = ''} = {}) {
   if (changed) paintList();
   if (from !== 'news') window.KPTUNews?.fresh?.(list);
 }
+// READ-번역기본(이슈 3806): [번역] 뒤 서버가 저장한 한국어 제목(사회운동 글)을 이 화면의 같은 글 줄과 열린 상세 머리에 반영한다(한국어 제목이 없던 글만 — 있는 제목은 안 덮음).
+function postFresh(item, row) {
+  const ko = typeof row?.title_ko === 'string' ? row.title_ko.trim() : '';
+  if (!ko) return;
+  let changed = false;
+  for (const it of [...state.posts, ...findPosts()]) if (it.id === item.id && !it.title_ko) { it.title_ko = ko; changed = true; }
+  const c = detail.current();
+  if (c?.type === 'outside' && c.id === item.id) {
+    const mine = state.posts.find(x => x.id === c.id) || findPosts().find(x => x.id === c.id);
+    if (mine) { const head = describe('outside', mine); if (JSON.stringify(head) !== JSON.stringify(detail.head())) detail.setHead(head); }
+  }
+  if (changed) paintList();
+}
 let detailLayer = null, interestsLayer = null, hiddenLayer = null, interestsAsk = 0;
 const detail = createNowDetail({box: detailBox, topics: () => interests.topics(),
   onClose: () => closeDetail(),
@@ -311,7 +324,7 @@ const detail = createNowDetail({box: detailBox, topics: () => interests.topics()
     if (state.tab === 'memos' && (act === 'memo' || act === 'dismiss' || act === 'delete')) void memos.load();
   },
   onSignal: () => askInterests(),
-  onRead: (item, row) => { newsFresh([{...row, id: item.id}]); },
+  onRead: (item, row) => { if (item.type === 'outside') postFresh(item, row); else newsFresh([{...row, id: item.id}]); },
   onRelated: r => openRelated(r)});
 // [밑줄] 탭: 줄을 누르면 그 글을 읽어 상세를 열고 그 밑줄 자리로. 텔레그램 원문 밑줄은 텔레그램 화면에서 그 방·날·소식 원문을 열고 그 밑줄 자리로
 // (S61-51a, source-open.js openTelegramItem — 뒤로가기 한 번 = [밑줄] 탭).
@@ -463,7 +476,7 @@ function backFromInterests() {
 // 날짜 묶음 → 흰 상자 안 줄. entries = [{type, row}] (그려 둘 순서대로). 묶음 머리에 안 읽은 글 수.
 // 돌려줌 {html, lead}: lead=true(목록 맨 위)면 맨 위 '오늘' 묶음은 머리 없이 그리고 그 새 글 수를 lead로(S71-27, news-row.mjs daysListHtml).
 function daysHtml(entries, now, {lift = true, lead = true} = {}) {
-  const rowFn = e => rowOf(e.type, e.row, {openAttr: 'data-now-open', acts: hoverActsHtml({isSaved: e.type === 'news' ? !!e.row.starred_at : markOf(e.row.id).starred, canDelete: e.type === 'news' && canDeleteNews(e.row), canEdit: e.type === 'news'})});
+  const rowFn = e => rowOf(e.type, e.row, {openAttr: 'data-now-open', acts: hoverActsHtml({isSaved: e.type === 'news' ? !!e.row.starred_at : markOf(e.row.id).starred, canDelete: e.type === 'news' && canDeleteNews(e.row), canMemo: true})});
   const unreadOf = list => list.filter(e => readState({type: e.type, id: e.row.id}) === false).length;
   // NEWS-도배막기 C: 관심 주제에 걸린 최근 글은 위 칸에 먼저(시간순 그대로), 나머지는 아래 날짜별.
   const atOf = e => (e.type === 'news' ? whenOf(e.row) : Date.parse(e.row.published_at || ''));
@@ -1043,7 +1056,7 @@ for (const sel of ['[data-os-list]', '[data-nw-all]']) {
   bindNowRows(root?.querySelector(sel), {row: '[data-nw-key]', itemOf: itemOfRow, rate: true, // HOME-읽을거리평가: 밀기·⋯ [좋아요]·[별로예요]
     isSaved: item => (item.type === 'news' ? !!(state.news.find(x => x.id === item.id) || findNews().find(x => x.id === item.id))?.starred_at : markOf(item.id).starred),
     canDelete: item => item.type === 'news' && canDeleteNews(state.news.find(x => x.id === item.id) || findNews().find(x => x.id === item.id)), changed: rowChanged,
-    canEdit: item => item.type === 'news', onEdit: item => editRow(item),
+    canEdit: item => item.type === 'news', onEdit: item => editRow(item), onMemo: item => memoRow(item), // V91-HL5: 줄 아이콘·메뉴 [메모]
     // S71-69 SHARE-글공유: 줄 밀기·⋯·우클릭 [공유] = 제목 + 원래 주소(link-share.js).
     shareOf: item => { const row = rowById(item.type, item.id); return row ? describe(item.type, row) : null; }});
 }
@@ -1059,6 +1072,14 @@ function editRow(item, head = null) {
   if (!h) return;
   openDetail(item, h, {picked: true});
   if (detail.current()) void detail.edit();
+}
+// V91-HL5 줄 [메모]: 그 글 보기를 열고 메모 쓰기 칸으로(글 보기 아래 기존 메모 칸 — 새 창 없음). 뉴스·사회운동 글 모두.
+function memoRow(item, head = null) {
+  const row = rowById(item?.type, item?.id);
+  const h = head || (row ? describe(item.type, row) : null);
+  if (!h) return;
+  openDetail(item, h, {picked: true});
+  if (detail.current()) void detail.memo();
 }
 window.addEventListener('kptu:view-changed', event => {
   if (event.detail?.view === 'outside') return;
@@ -1109,7 +1130,7 @@ window.KPTUOutside = {refresh: () => load(), sourceName: key => catalogOf(key)?.
   }};
 // [언론] 탭 칸 주인(news-clipping.js)이 쓰는 입구: 상세 열기·머리 만들기·줄 그리기·확정 관심 주제·환류 기록 뒤 후보 묻기·지금 탭·찾는 말·고른 매체.
 window.KPTUNow = {
-  open: (item, head) => openDetail(item, head), edit: (item, head) => editRow(item, head), listed: () => autoOpenTop(), describe, rowOf, topics: () => interests.topics(), hitOf, foldedHtml, selected: () => { const c = detail.current(); return c ? itemKey(c) : ''; },
+  open: (item, head) => openDetail(item, head), edit: (item, head) => editRow(item, head), memo: (item, head) => memoRow(item, head), listed: () => autoOpenTop(), describe, rowOf, topics: () => interests.topics(), hitOf, foldedHtml, selected: () => { const c = detail.current(); return c ? itemKey(c) : ''; },
   signaled: () => askInterests(), tab: () => state.tab, lead: n => setLead('media', n), newsFresh: (rows, o) => newsFresh(rows, o), openInterests: () => openInterests(), query: () => state.query, newsKeys: () => newsKeys(),
   metaChanged: m => { if (m) state.newsMeta = {catalog: m.catalog || [], enabled: m.enabled || []}; state.media = keepMedia(state.tab || 'all', state.media); paintMediaButton(); },
 };

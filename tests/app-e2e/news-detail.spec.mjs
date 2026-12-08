@@ -78,7 +78,7 @@ for (const width of [412, 884, 1440]) {
     await expect(d.locator('.nd-title')).toHaveText('가상 글 1');
     // 순서(S52-12 NEWS-원문먼저번역): 꼬리 줄 → 제목 → 원문 전체 → 요약 → 시사점 → 단추 줄.
     await expect(d.locator('.nd-meta > span')).toHaveText(['민주노총', '성명', '2026. 10. 6. 09:30', '가상 글쓴이']);
-    const order = await d.evaluate(el => [...el.children].map(c => c.dataset.ndSummary !== undefined ? 'sum' : c.dataset.ndImplications !== undefined ? 'imp' : c.dataset.ndBody !== undefined ? 'body' : c.matches('[data-nd-acts]') ? 'acts' : c.matches('.nd-title') ? 'title' : c.matches('.nd-top') ? 'top' : '').filter(Boolean));
+    const order = await d.evaluate(el => [...el.children].flatMap(c => (c.matches('[data-rh-head]') ? [...c.children] : [c])).map(c => c.dataset.ndSummary !== undefined ? 'sum' : c.dataset.ndImplications !== undefined ? 'imp' : c.dataset.ndBody !== undefined ? 'body' : c.matches('[data-nd-acts]') ? 'acts' : c.matches('.nd-title') ? 'title' : c.matches('.nd-top') ? 'top' : '').filter(Boolean));
     expect(order).toEqual(['top', 'title', 'body', 'sum', 'imp', 'acts']);
     // 한글 사회운동 글에는 [번역]이 없다.
     await expect(d.locator('[data-nd-translate]')).toHaveCount(0);

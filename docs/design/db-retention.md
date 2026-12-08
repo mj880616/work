@@ -99,3 +99,5 @@ workflow가 받지 못하는 부분(②·③·④)과 이유는 `docs/ops/retent
 
 - 매일 정리: `docs/ops/retention-daily.rollback.sql`(예약·함수·백업 기록 표 지움) → 정리 함수: `docs/20261120130000_news_outside_retention.rollback.sql`(언론 정리 함수를 이전 30일·180일 규칙으로, 사회운동 정리 함수·기록 1행 지움) → Edge news-feed 이전 SHA 재배포.
 - **지운 기사·본문·읽음·자세히·실행 기록·백업 사본은 되살릴 수 없다.** 다시 수집되는 글만 돌아온다.
+
+사용자 요청(12/05) 한국어 매체 10곳 추가(V91-MD1): 새 매체가 모두 취미·생활·책·문화(주제 묶음)라 보관 목록도 56곳 → 66곳으로 늘려야 한다. 이전 migration은 건드리지 않고 뒤 migration `20261208230000_news_topic_retention_more`이 같은 함수를 목록만 늘려 다시 만든다(적용은 앞 판 뒤, 커맨드센터 승인형 workflow). 카탈로그의 주제 매체가 또 바뀌면 같은 방식으로 다음 migration이 필요하다(시험 `tests/news-topic-retention-more.test.mjs`가 알려 줌).
