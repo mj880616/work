@@ -29,6 +29,7 @@ import {openCandidates, forgetOpenCount} from './inbox-count.js';
 import {esc, rowHtml, groupHtml, menuActs, menuHtml, openFromMeta, plainText, NB_NOTE_ACTS} from './notice-box.mjs';
 import {listLine} from './family-note-send.mjs';
 import {waitHtml, emptyHtml} from './wait-state.js';
+import {viewPrefs, FORGET_GROUPS} from './view-prefs.js';
 import {copyText} from './copy-text.js';
 import {offerUndoNotice} from './basket-record-delete.js';
 import {seoulDateKey} from './meeting-time.js';
@@ -85,6 +86,9 @@ export function mountForgetList(host, {rt = window.KPTURuntime, win = window, st
   let query = ''; // S70-57 UI-메뉴별검색: '잊지 말기에서 찾기' 글자(맨 위 칸, basket.js가 setQuery로 넘김). 메모리만, 거르기는 아래 items() 한 곳.
   let news = [], nOn = false, nPicks = false, nRun = 0; // 소식 줄(FORGET-소식합치기)
   const busy = new Set(), openBundles = new Set();
+  let fKnown = false; // 가족 기능 판정이 끝났나 — 끝나기 전에는 목록을 그리지 않는다(한 목록이었다가 두 묶음으로 바뀌는 깜박임 방지)
+  const shutMem = new Map(); // 묶음 접힘: 서버 view_prefs.forget_shut이 기준, 서버가 거절하면 이번 접속만 이 메모리(기기 저장 없음)
+  const groupShut = name => shutMem.has(name) ? shutMem.get(name) : !!viewPrefs.getForgetShut?.(name);
   const ws = () => rt.context?.read?.()?.workspace?.id || '';
   const changed = () => win.dispatchEvent(new CustomEvent(CHANGED, {detail: {reload: true}}));
   const byId = id => rows.find(r => r.id === id);
@@ -126,8 +130,9 @@ export function mountForgetList(host, {rt = window.KPTURuntime, win = window, st
         open: {attrs: `data-forget-source="${esc(c.id)}" aria-label="${esc(`${plainText(c.summary)} — 출처 열기: ${sourceText(c)}`)}"`},
         more: `data-forget-more="c:${esc(c.id)}"`, attrs: `data-forget-src="${s}"${star ? ' data-nbx-star' : ''}`})});
     }
+    const famOut = [];
     if (fOn) {
-      for (const n of notes) { if (hit(n.body, metaLine(n))) out.push({at: n.at || n.day, html: rowHtml({id: `f:${n.id}`, body: n.body, meta: metaLine(n), src: SOURCE_TAG.family, busy: busy.has(`f:${n.id}`), notes: noteActsFor('f', fOn),
+      for (const n of notes) { if (hit(n.body, metaLine(n))) famOut.push({at: n.at || n.day, html: rowHtml({id: `f:${n.id}`, body: n.body, meta: metaLine(n), src: SOURCE_TAG.family, busy: busy.has(`f:${n.id}`), notes: noteActsFor('f', fOn),
         prefix: FIRM_LABEL[n.firmness] ? `<span class="nbx-tag">${esc(FIRM_LABEL[n.firmness])}</span> ` : '', more: `data-forget-more="f:${esc(n.id)}"`, attrs: 'data-forget-src="family"'})}); }
     }
     if (nOn) {
@@ -159,7 +164,11 @@ export function mountForgetList(host, {rt = window.KPTURuntime, win = window, st
         open: {attrs: `data-forget-news-open="${esc(r.id)}" aria-label="${esc(`${label} — 원본 ${r.source === 'telegram' ? '텔레그램' : '통화'} 열기`)}"`},
         why: r.reason, acts: PROMISE_NEWS_ACTS, attrs: 'data-forget-src="promise" data-forget-promise-news'})});
     }
-    return sorted;
+    // V89-HM2 FORGET-두묶음(2026-12-08 사용자 결정 시안 C, docs/design/approved/home-forget-two-groups.html): 가족 기능이 켜진 작업공간(서버 판정 hasFamily)에서만
+    // 목록을 '업무 n'·'가족 n' 두 묶음(접는 머리 줄)으로 가른다. 묶음 안은 새 것이 위. 가족 기능이 없으면 머리 줄 없이 지금처럼 한 목록. 홈 입구 줄은 합계만(home-asks.js, 그대로).
+    if (!fOn) return sorted;
+    const fam = newestFirst(famOut), shown = (kind, label, mark, rowsIn) => ({html: groupHtml({key: kind, kind, label, mark, count: rowsIn.length, rows: rowsIn.map(x => x.html), open: !groupShut(kind)})});
+    return sorted.length || fam.length ? [shown('work', '업무', '■', sorted), shown('family', '가족', '●', fam)] : [];
   }
   // FILES-다시그리기메뉴자리: 메뉴가 열린 채 다시 그려도(재조회·다른 화면 알림) 열린 ⋯ 메뉴는 같은 줄의 새 칸에 붙는다(공용 keepMenus).
   function paint() { return keepMenus([more], {attrs:['data-forget-more']}, paintNow); }
@@ -168,10 +177,10 @@ export function mountForgetList(host, {rt = window.KPTURuntime, win = window, st
     { const n = api.openCount(updateCount()); if (n !== null) setHomeAsks(n); }
     const list = items(), u = updates();
     const focus = host.contains(document.activeElement) ? {row: document.activeElement.closest('[data-nbx-row]')?.dataset.nbxRow, act: document.activeElement.dataset.nbxAct || ''} : null;
-    if (list.length) host.innerHTML = list.map(x => x.html).join('');
+    if (list.length && fKnown) host.innerHTML = list.map(x => x.html).join('');
     // 업데이트를 읽는 동안의 기다림은 정리함의 상태 줄(basket.js)이 보인다. 여기서는 후보만 기다릴 때 그린다(기다림 표시 하나).
-    else if (u.loading) host.innerHTML = '';
-    else if (cState === 'loading') host.innerHTML = `<li>${waitHtml({rows: 2})}</li>`;
+    else if (u.loading && fKnown) host.innerHTML = '';
+    else if (cState === 'loading' || !fKnown) host.innerHTML = `<li>${waitHtml({rows: 2})}</li>`;
     else host.innerHTML = `<li>${emptyHtml('없음', {attrs: 'data-forget-empty'})}</li>`;
     if (statusEl) {
       const fail = cState === 'failed' ? 'AI 제안을 불러오지 못했어요. <button type="button" class="row-act" data-forget-retry>다시 시도</button>' : '';
@@ -190,11 +199,11 @@ export function mountForgetList(host, {rt = window.KPTURuntime, win = window, st
   }
   async function loadFamily() {
     const workspace = ws();
-    if (!workspace) { fOn = false; notes = []; return; }
-    if (fWs !== workspace) { fWs = workspace; fOn = await hasFamily(rt).catch(() => false); }
-    if (!fOn) { notes = []; paint(); return; }
-    try { const got = await readNotes(rt, workspace); if (workspace === ws()) { notes = got; paint(); } }
-    catch { notes = []; paint(); } // 못 읽으면 가족 줄만 빠진다(업무 화면에 오류 줄을 남기지 않음)
+    if (!workspace) { fOn = false; notes = []; fKnown = true; return; }
+    if (fWs !== workspace) { fWs = workspace; fKnown = false; fOn = await hasFamily(rt).catch(() => false); }
+    if (!fOn) { notes = []; fKnown = true; paint(); return; }
+    try { const got = await readNotes(rt, workspace); if (workspace === ws()) { notes = got; fKnown = true; paint(); } }
+    catch { notes = []; fKnown = true; paint(); } // 못 읽으면 가족 줄만 빠진다(업무 화면에 오류 줄을 남기지 않음)
   }
   // 소식(FORGET-소식합치기): 운영자 작업공간에서만 읽는다(서버가 다시 판정). 저장된 줄을 먼저 그리고, 오늘 고르기를 부탁해 새로 골랐으면 다시 읽는다.
   async function loadNews() {
@@ -363,7 +372,12 @@ export function mountForgetList(host, {rt = window.KPTURuntime, win = window, st
     }
   }
   // 묶음을 펼친 채로 다시 그리기(줄을 처리해도 접히지 않게). 이 화면 동안만 기억한다(저장하지 않음).
-  host.addEventListener('toggle', e => { const b = e.target?.closest?.('[data-nbx-group]'); if (!b) return; if (e.target.open) openBundles.add(b.dataset.nbxGroup); else openBundles.delete(b.dataset.nbxGroup); }, true);
+  host.addEventListener('toggle', e => {
+    const b = e.target?.closest?.('[data-nbx-group]'), kind = b?.dataset.nbxKind;
+    // V89-HM2: 업무·가족 묶음의 접힘은 서버(view_prefs.forget_shut)에 기억한다. 그릴 때 생기는 toggle은 값이 같아 저장하지 않는다.
+    if (kind && FORGET_GROUPS.includes(kind) && groupShut(kind) === !!e.target.open) { shutMem.set(kind, !e.target.open); void viewPrefs.setForgetShut?.(kind, !e.target.open); }
+  }, true);
+  host.addEventListener('toggle', e => { const b = e.target?.closest?.('[data-nbx-group]'); if (!b || b.dataset.nbxKind) return; if (e.target.open) openBundles.add(b.dataset.nbxGroup); else openBundles.delete(b.dataset.nbxGroup); }, true);
   // [내 일 아님]: [무시]처럼 빼고, 다음 찾기에서 비슷한 것을 거르는 예시를 남긴다(기존 길). [되돌리기]는 둘 다 되돌린다.
   async function notMine(c) {
     if (c.status !== 'open' || busy.has(c.id)) return;
