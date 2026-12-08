@@ -47,7 +47,7 @@ async function openCells(host, row) {
 }
 const deletes = page => page.evaluate(() => (window.__detailState.deletes || []).length);
 
-test(`조직 관리 기록 폰 ${W}: 직접 쓴 기록 줄 왼쪽 밀기 [수정][삭제] — 끝까지 밀어도 실행 없음, [수정]은 고쳐 쓰기 칸, [삭제]는 한 번 묻기, 오른쪽 밀기 없음`, async ({ page }) => {
+test(`조직 관리 기록 폰 ${W}: 직접 쓴 기록 줄 왼쪽 밀기 [수정][삭제] — 끝까지 밀어도 실행 없음, [수정]은 고쳐 쓰기 칸, [삭제]는 묻지 않고 휴지통으로(TRASH-조직기록 ②), 오른쪽 밀기 없음`, async ({ page }) => {
   const { errors, host } = await ready(page, 'organization');
   const row = host.locator('[data-wd-up="old-log"]');
   await expect(row).toBeVisible();
@@ -60,13 +60,15 @@ test(`조직 관리 기록 폰 ${W}: 직접 쓴 기록 줄 왼쪽 밀기 [수정
   await expect(ends).toHaveCount(0);
   await row.locator('[data-wd-up-edit]').getByRole('button', { name: '취소' }).click();
   await expect(row.locator('[data-wd-up-edit]')).toHaveCount(0);
-  await openCells(host, row);
-  await tap(host.locator('[data-row-swipe-key="delete"]'));
-  expect(await answerAsk(page, false)).toContain('삭제');
-  await expect(row).toBeVisible(); expect(await deletes(page)).toBe(0);
   // 오른쪽 밀기: 칸도 고르기 막대도 없다.
   await swipe(row, W + 40); await page.waitForTimeout(300);
   await expect(host.locator('[data-row-swipe-act]')).toHaveCount(0); await expect(page.locator('.row-swipe-pickbar:visible')).toHaveCount(0);
+  // [삭제] 칸: ⋯ [삭제]와 같은 길 — 묻지 않고 휴지통으로, [되돌리기] 알림.
+  await openCells(host, row);
+  await tap(host.locator('[data-row-swipe-key="delete"]'));
+  await expect(page.locator('[data-undo-notice] [data-undo-text]')).toHaveText('기록을 휴지통으로 옮겼어요.');
+  await expect(page.locator('.kptu-ask')).toHaveCount(0);
+  await expect(row).toHaveCount(0);
   expect(errors).toEqual([]);
 });
 

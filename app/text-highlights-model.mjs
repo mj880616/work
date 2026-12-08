@@ -8,7 +8,8 @@ export const QUOTE_MAX = 4000, EDGE = 60, MEMO_MAX = 2000;
 // brief: 브리핑 룸 자료 보기에서 고른 밑줄(S69-86 BRIEF-밑줄노트, DB 20261125010000 — source_id = app_documents.id, 출처 사본은 자료 이름·브리핑 날짜).
 export const HL_TYPES = Object.freeze(['news', 'outside', 'telegram', 'note', 'reading', 'brief']);
 // S70-16 UI-고른글메뉴·형광펜(시안 docs/design/mockups/highlight-underline-options.html): 같은 표의 한 줄에 모양(mark_kind)과 색(mark_color) 칸
-// (DB 20261125090000). mark_kind 비움 = 지금까지의 '밑줄 저장'(모아 보기에 나옴), 'highlight' = 형광펜(글 안에만 칠하고 모아 보기에는 안 나옴).
+// (DB 20261125090000). mark_kind 비움 = 지금까지의 '밑줄 저장', 'highlight' = 형광펜. V91-HL4(사용자 2026-12-08 '형광펜 칠하는게 곧 밑줄 저장'):
+// 칠하기 = 저장 — 형광 줄도 옛 밑줄 줄과 함께 모아 보기([밑줄] 목록·개수·찾기)에 나온다(isCollected).
 // 색은 톤다운 다섯 가지(DB 검사와 같음), 비면 노랑. 표시 하나 = 원본 종류 + 원본 id + 위치(고른 글·앞뒤 글) + 모양 + 색.
 // V89-HL2(사용자 결정 2026-12-08, 시안 docs/design/approved/read-highlight-memo-bookmark.html 1-가): 여덟 색 = 옅은 넷(노랑·초록·파랑·분홍) + 진한 넷(주황·진한 초록·진한 파랑·진한 분홍).
 // 앞 다섯 값은 DB 20261125113000 그대로(기존 줄 보존), 뒤 셋은 DB 20261208170000이 더한다. 진한 노랑 자리는 서버 이름 orange를 그대로 쓴다(기존 줄이 그대로 맞게 — V90-HL3: 화면 색·이름만 시안의 진한 노랑).
@@ -28,8 +29,25 @@ export function memoQuote(text) {
   return t ? t.slice(0, MEMO_QUOTE_MAX).trim() || null : null;
 }
 export const isHighlight = h => h?.mark_kind === 'highlight';
-// 모아 보기(노트 [밑줄]·저장한 글 [밑줄]·밑줄 개수)에 나오는 줄 = 형광펜이 아닌 줄.
-export const isCollected = h => !!h && !isHighlight(h);
+// 모아 보기(노트 [밑줄]·저장한 글 [밑줄]·News [밑줄]·밑줄 개수·찾기)에 나오는 줄 = 모든 줄(옛 밑줄 + 형광펜, V91-HL4 — S70-16의 '형광은 글 안에만'을 바꿈).
+export const isCollected = h => !!h && typeof h === 'object';
+// 목록 줄 앞 세로 띠 색: 형광 줄은 그 형광 색(공용 색 칸 hl-c-<색>), 옛 밑줄 줄은 ''(갈색 띠 그대로).
+export const rowColorClass = h => (isHighlight(h) ? `hl-c-${markToken(h.mark_color)}` : '');
+// 형광 줄에 단 메모(결정 G — 메모 표 app_memos, 고른 글 사본 quote로 자리를 찾는다): 같은 글(대상 종류·id)의 메모 중
+// 고른 글이 이 형광 줄의 글 안에 드는 것(빈칸 무시). 같은 메모가 더 짧은 다른 형광 줄에도 들면 그 줄(가장 좁게 덮는 줄)에만 붙인다.
+// others = 같은 글의 다른 형광 줄들. 옛 밑줄 줄(메모는 그 줄의 memo 칸)은 []. 순수 계산.
+export function memosOfRow(h, memos, others = []) {
+  if (!isHighlight(h) || typeof h.quote !== 'string') return [];
+  const mine = strip(h.quote);
+  if (!mine) return [];
+  const rest = (Array.isArray(others) ? others : []).filter(x => isHighlight(x) && x.id !== h.id && x.source_type === h.source_type && x.source_id === h.source_id).map(x => strip(x.quote)).filter(Boolean);
+  return (Array.isArray(memos) ? memos : []).filter(m => {
+    if (!m || m.target_type !== h.source_type || m.target_id !== h.source_id || typeof m.quote !== 'string') return false;
+    const q = strip(m.quote);
+    if (!q || !mine.includes(q)) return false;
+    return !rest.some(r => r.length < mine.length && r.includes(q));
+  });
+}
 // 마지막에 쓴 형광 색: 내 형광 줄 중 가장 최근에 칠하거나 색을 바꾼 줄의 색(서버 줄에서 읽으므로 다른 기기에서도 같다). 없으면 노랑.
 export function lastColor(list) {
   let best = null, at = -Infinity;

@@ -478,7 +478,7 @@ import {addTip} from './calendar-tip.js';
     grid.classList.toggle('cmv-dragging',!!drag);
     if(!drag)return;
     if(drag.kind==='task')grid.querySelectorAll('[data-calendar-task]').forEach(el=>{if(el.dataset.calendarTask===drag.key.id)el.classList.add('cmv-drag-source')});
-    else grid.querySelectorAll('[data-google-event]').forEach(el=>{if(el.dataset.googleEvent===drag.key.id&&el.dataset.googleCalendar===drag.key.calendarId)el.classList.add('cmv-drag-source')});
+    else if(!drag.copy)grid.querySelectorAll('[data-google-event]').forEach(el=>{if(el.dataset.googleEvent===drag.key.id&&el.dataset.googleCalendar===drag.key.calendarId)el.classList.add('cmv-drag-source')});
     const first=key(drag.next.start),last=key(drag.next.allDay?addSeoulDays(drag.next.end,-1):new Date(Math.max(dateOnly(drag.next.start).getTime(),Date.parse(drag.next.end)-1)));
     const cells=[...grid.querySelectorAll('.cal-cell[data-date]')].filter(c=>dragDayDiff(first,c.dataset.date)>=0&&dragDayDiff(c.dataset.date,last)>=0);
     cells.forEach(c=>c.classList.add('cmv-drop',...(drag.blocked?['cmv-drop-blocked']:[])));

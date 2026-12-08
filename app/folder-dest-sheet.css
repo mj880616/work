@@ -43,6 +43,8 @@ dialog.fd-sheet::backdrop { background:color-mix(in srgb,var(--kptu-ink) 28%,tra
 .fx-ptr-main { flex-direction:column; align-items:stretch; gap:0; }
 .fx-ptr-sub { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:var(--ds-text-meta); color:var(--kptu-muted); }
 .fx-trash .fx-ptr-empty { margin-left:auto; }
+/* TRASH-조직기록 ②: 앱 서버 휴지통 창(조직 기록)의 머리 [휴지통 비우기]는 글자색만 경고색(trash-standard 3-2). */
+.fx-trash button.row-act.nxt-empty { color:var(--kptu-danger); }
 .fx-ptr-menu { display:flex; justify-content:flex-end; gap:var(--ds-button-gap); padding:0 var(--ds-row-pad-x) var(--ds-gap-bar); }
 /* 단추 크기: 모양(높이·테두리·바탕)은 공용 글자 버튼(ui-standard.css row-act) 그대로, 글자는 폴더 줄 글자(--ft-font, 줄 크기 단계를 따라감), 누르는 범위는 공용 row-act(::after)
    위아래 44px + 좌우 최소 44px. ⋯는 폴더 줄 공용 ⋯(.ft-dots)를 그대로 쓴다. */

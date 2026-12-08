@@ -13,8 +13,8 @@ import java.net.URI
 object UpdateRules {
     const val RELEASES_URL = "https://api.github.com/repos/mj880616/work/releases?per_page=50"
     const val PACKAGE = "kr.or.kptu.work"
-    /** 받을 APK 크기 상한(지금 판은 8MB 안팎). */
-    const val MAX_APK_BYTES = 64L * 1024 * 1024
+    /** 받을 APK 크기 상한. PHOTO-찾는말 ② PV2부터 사진 뜻 모델(약 178MB)이 앱에 들어 약 250MB(사용자 결정 2026-12-08 '모델 앱에 넣기'). */
+    const val MAX_APK_BYTES = 512L * 1024 * 1024
     const val MAX_REDIRECTS = 5
     /** 앱이 뒤로 간 뒤 이만큼(분) 다시 열지 않으면 그때 설치한다. */
     const val BACKGROUND_DELAY_MIN = 10L

@@ -51,13 +51,37 @@ const KNOWN_READERS = [
   'public.app_search_records',
 ];
 
-test('세 표를 읽는 DB 함수는 정해진 7개뿐이고 모두 SECURITY INVOKER다(숨김 정책이 거른다)', () => {
+// TRASH-조직기록 ②(20261208200000): 휴지통을 다루는 DEFINER 함수 넷은 일부러 휴지통 행을 읽는다(삭제 가로채기 트리거, 휴지통 목록·되살리기·영구 삭제).
+// 이 넷은 세 표에서 휴지통 행(deleted_at is not null)만 다루고, 휴지통 함수 셋은 기록이 달린 조직의 작업공간 주인만 통과시킨다.
+const TRASH_DEFINERS = [
+  'private.app_trash_org_record_before_delete',
+  'public.app_trash_list',
+  'public.app_trash_purge',
+  'public.app_trash_restore',
+];
+
+test('세 표를 읽는 DB 함수: INVOKER 7개(숨김 정책이 거른다) + 휴지통 DEFINER 4개(주인·휴지통 행만)', () => {
   const readers = [...latestFunctions()].filter(([, f]) => TABLE_RX.test(f.body));
-  assert.deepEqual(readers.map(([n]) => n).sort(), KNOWN_READERS,
+  const definers = readers.filter(([, f]) => /security\s+definer/i.test(f.header));
+  const invokers = readers.filter(([, f]) => !/security\s+definer/i.test(f.header));
+  assert.deepEqual(invokers.map(([n]) => n).sort(), KNOWN_READERS,
     '세 표를 읽는 함수가 바뀌었다: INVOKER면 이 목록과 migration 사전 확인 목록에 더하고, DEFINER면 deleted_at is null 거르기를 넣는다');
-  for (const [name, f] of readers) {
-    assert.match(f.header, /security\s+invoker/i, `${name}(${f.file}): INVOKER여야 숨김 정책이 닿는다`);
-    assert.doesNotMatch(f.header, /security\s+definer/i, name);
+  for (const [name, f] of invokers) assert.match(f.header, /security\s+invoker/i, `${name}(${f.file}): INVOKER여야 숨김 정책이 닿는다`);
+  assert.deepEqual(definers.map(([n]) => n).sort(), TRASH_DEFINERS, '세 표를 읽는 새 DEFINER 함수: 휴지통 함수가 아니면 deleted_at is null 거르기와 주인 확인을 넣는다');
+  for (const [name, f] of definers) {
+    assert.match(f.header, /set\s+search_path\s*=\s*''/i, name);
+    // 세 표를 가리키는 줄마다(조인 포함) 같은 구문 안에 휴지통 행 조건이 있다.
+    for (const t of ['updates', 'status_items', 'timeline']) {
+      const uses = f.body.split(/;\s*\n/).filter((s) => new RegExp(`public\\.app_suborganization_${t}(?![a-z0-9_])`).test(s));
+      assert.ok(uses.length, `${name}: ${t}`);
+      for (const s of uses) assert.match(s, /deleted_at is (not )?null/, `${name}: ${t} 구문에 휴지통 조건`);
+    }
+    if (name.startsWith('public.')) {
+      const branch = f.body.slice(f.body.indexOf("p_kind = 'org_record'"));
+      // 목록은 줄마다 o.workspace_id, 되살리기·영구 삭제는 찾은 조직의 o.workspace_id를 v_ws에 담아 확인한다.
+      assert.match(branch, /private\.app_is_workspace_owner\((o\.workspace_id|v_ws)\)/, `${name}: 조직 작업공간 주인 확인`);
+      if (!/app_is_workspace_owner\(o\.workspace_id\)/.test(branch)) assert.match(branch, /select '(update|memo|timeline)', o\.workspace_id, o\.deleted_at into v_tab, v_ws, v_odel/, name);
+    }
   }
 });
 
