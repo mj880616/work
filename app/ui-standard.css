@@ -876,8 +876,10 @@
   html:has(:where(#appView :is(#calendarView,#tasksView,#diaryView):not(.hidden) > .schedule-switch:not([hidden]))){ --kptu-switch-dock:var(--kptu-touch-target,44px); }
   /* FOLDER-나무새기준 ⑧(01:25 탭 자리 규칙): 폰 노트 [폴더|목록|포스트잇|태그|댓글]도 같은 전환 줄(아래 가운데), 노트 입력칸은 그 위. */
   html:has(:where(#appView #basketView:not(.hidden) > [data-note-host]:not([hidden]) > [data-note-list]:not([hidden]) .nv-switch)){ --kptu-switch-dock:var(--kptu-touch-target,44px); }
-  /* UI-보기줄자리(S56-9, 11/10): 폰 담당조직 [목록|전체 표](org-overview.js #soTeamTabs)도 같은 전환 줄(아래 가운데). 목록 맨 아래 줄은 위 #teamView 끝 여백(전환 줄 몫)으로 가리지 않는다. */
-  html:has(:where(#appView #teamView:not(.hidden) > #soTeamSection > #soTeamTabs:not([hidden]))){ --kptu-switch-dock:var(--kptu-touch-target,44px); }
+  /* V90-TB1(2026-12-08 사용자 결정, docs/design/approved/org-biz-tabs-bottom.html): 폰·폴드(~760px) [조직·사업] 세 칸(조직 관리·사업 관리·주간 보고)의 큰 탭 줄
+     [조직|사업|주간 보고](org-biz-tabs.js, .orgbiz-tabs)이 같은 전환 줄(아래 가운데)이다 — 맨 위 따로 있던 탭 줄은 없다. 담당조직 [목록|전체 표](#soTeamTabs)는 이 줄을 떠나
+     앱 머리 줄 제목 오른쪽(아래 .screen-seg-slot, org-overview.js)으로 올라갔다. 끝 여백은 아래 #teamView·#meetingsView·#homeView 규칙이 --kptu-switch-dock 몫을 이미 비운다. */
+  html:has(:where(#appView :is(#teamView,#meetingsView,#homeView):not(.hidden) > [data-orgbiz-tabs].orgbiz-tabs:not([hidden]))){ --kptu-switch-dock:var(--kptu-touch-target,44px); }
   /* S68-48 READ-보기탭아래(명진 11/23 12:42): 폰 저장한 글 [안 읽음 n|전체|밑줄](reading.js .rd-switch)도 같은 전환 줄(아래 가운데). 글을 연 폰 화면(목록 숨김)에는 없다. */
   html:has(:where(#appView #readingView:not(.hidden) [data-rd-list]:not([hidden]) .rd-switch)){ --kptu-switch-dock:var(--kptu-touch-target,44px); }
   /* LIB-위쪽한줄: 자료실은 아래 알약이 없어 --kptu-switch-dock을 쓰지 않는다. S70-54: 앱 머리 '자료실'에 찾기 돋보기·[+]·⋯(맨 위 칸 하나로), 화면 첫 줄은 고르기 둘. */
@@ -892,14 +894,14 @@
 
   /* 자리만(UI-보기탭한모양 S52-17): 모양은 공용 ⑤ 보기 바꾸기(.ds-seg) 그대로. 이 줄은 아래 탭 바로 위 화면 기준 fixed 한 줄(44px)이고,
      묶음 밖 줄 바탕은 아래 탭과 같은 색으로 화면 폭을 채운다(뒤 목록이 비치지 않게). 칸이 적어 옆으로 밀 일이 없으므로 줄 바탕 판이 잘리지 않게 넘침은 보이게 둔다. */
-  #appView :is(.schedule-switch,.nv-switch,.so-team-tabs,.rd-switch):not([hidden]){
+  #appView :is(.schedule-switch,.nv-switch,.orgbiz-tabs,.rd-switch):not([hidden]){
     position:fixed; z-index:28; left:0; right:0; bottom:calc(var(--kptu-mobile-tab-height,0px) + env(safe-area-inset-bottom));
     display:flex; max-width:calc(100% - 24px); margin:0 auto; overflow:visible;
     background:var(--kptu-surface);
     box-shadow:0 0 0 100vmax var(--kptu-surface); clip-path:inset(0 -100vmax);
   }
   /* 칠한 줄 바탕은 누름을 받지 않으므로, 같은 자리에 보이지 않는 판을 깔아 알약 옆을 눌러도 뒤 화면이 눌리지 않게 한다. */
-  #appView :is(.schedule-switch,.nv-switch,.so-team-tabs,.rd-switch):not([hidden])::before{
+  #appView :is(.schedule-switch,.nv-switch,.orgbiz-tabs,.rd-switch):not([hidden])::before{
     content:""; position:absolute; z-index:-1; left:-100vmax; right:-100vmax; top:0; bottom:0;
   }
   /* UI-폴드보기탭가운데(S68-44, 명진 11/23 11:43): 펼친 폴드(600~760px, 폰 틀 — 공용 판정 screen-width.mjs)도 접은 폰과 같이 이 줄 하나로 아래 가운데.
@@ -1683,12 +1685,12 @@ button.report-filter-chip.is-on{ border-color:var(--ds-select-line,var(--kptu-bo
    폰에서 자판이 열리면(accessibility-dialog.js 공용 감지 하나: body.kptu-mobile-keyboard, 쓰는 칸에 data-keyboard-field)
    화면 아래에 붙은 줄은 모두 숨는다. 그 줄 안의 칸에 쓰는 중일 때만 그 줄이 남는다(홈 빠른 입력에 쓰면 빠른 입력은 자판 위에).
    자판을 내리면 돌아온다. 아래에 붙는 줄을 새로 만들면 이 목록에 더한다(tests/ui-keyboard-cover.test.mjs가 CSS 전체를 보고 막는다).
-   목록: 아래 탭, 일정·일기 [+](전환 줄 안), 빠른 입력(홈·정리함·할 일), 전환 줄([달력·할 일·업무일지·일기]·노트 보기·조직 보고 [목록|전체 표]·저장한 글 [안 읽음|전체|밑줄]), 긴 글 저장 줄, 사진 도구줄·빠른 넘김 막대, 되돌리기 알림, [파일] 전송 줄, 원문 고른 글 줄(S53-5 .hl-bar), 홈 잊지 말기 줄(HOME-잊지말기줄하단). 주간 보고 아래 파일 칸은 고정을 풀어(WEEKLY-파일칸고정풀기) 목록에서 뺐다. */
+   목록: 아래 탭, 일정·일기 [+](전환 줄 안), 빠른 입력(홈·정리함·할 일), 전환 줄([달력·할 일·업무일지·일기]·노트 보기·[조직·사업] 큰 탭 [조직|사업|주간 보고](V90-TB1)·저장한 글 [안 읽음|전체|밑줄]), 긴 글 저장 줄, 사진 도구줄·빠른 넘김 막대, 되돌리기 알림, [파일] 전송 줄, 원문 고른 글 줄(S53-5 .hl-bar), 홈 잊지 말기 줄(HOME-잊지말기줄하단). 주간 보고 아래 파일 칸은 고정을 풀어(WEEKLY-파일칸고정풀기) 목록에서 뺐다. */
 body.kptu-mobile-keyboard :is(
   .mobile-tabs,
   #appView :is(#calendarView .calendar-toolbar #newEventBtn,#diaryView #newDiaryBtn),
   #appView :is(#basketView,#tasksView) .home-quick[data-home-quick],
-  #appView :is(.schedule-switch,.nv-switch,.so-team-tabs,.rd-switch),
+  #appView :is(.schedule-switch,.nv-switch,.orgbiz-tabs,.rd-switch),
   .save-row-sticky,
   #appView #photosView .photos-act,
   #appView #photosView .photos-rail,
@@ -1958,7 +1960,7 @@ body:has(.modal:not(.hidden):not([role="region"]), #appView .view-panel:not(.hid
    켜진 큰 탭 안 = 지금 보기 이름(작은 글자, 굵지 않게) + 가는 꺾쇠 — ORGBIZ-보기단추짧게(2026-12-01 사용자 결정 시안 '나'): 화면 이름은 왼쪽 메뉴가 보여 주므로
    단추 글자는 보기 이름만('목록 ⌄'), 그 글자가 단추의 이름이라 흐리게 하지 않는다. 꺾쇠(▾ 거르기 상자와 같은 --ds-pick-chev). 보기 이름 자리는
    보기 이름들을 한 칸에 겹쳐 가장 긴 폭으로 미리 잡는다(보기를 바꿔도 탭 폭 그대로). 큰 탭 줄 모양·자리(NAV-조직사업합침)는 아래 UI-버튼6가지 묶음 안 .orgbiz-tabs 규칙. 그리는 곳은 org-biz-tabs.js 하나, 보기 상태 주인은 각 화면.
-   큰 탭 아래 보기 줄(조직 관리 [목록|전체 표] #soTeamTabs)·보기 상자(사업 관리 [목록 ▾] #reportViewSelect)는 PC에서 없다(폰·폴드는 그대로 —
+   보기 줄(조직 관리 [목록|전체 표] #soTeamTabs — 폰·폴드는 앱 머리 줄 제목 오른쪽, V90-TB1)·보기 상자(사업 관리 [목록 ▾] #reportViewSelect)는 PC에서 없다(폰·폴드는 그대로 —
    같은 상태를 폭마다 다른 한 부품이 맡는다). 조직 관리 ⋯·사업 관리 첫 줄(#reportTop)은 큰 탭 줄과 같은 한 줄에 놓는다(넘치면 아래로 접힘). */
 #appView .orgbiz-tabs > .ds-seg-btn[data-orgbiz-menu]{ display:inline-flex; align-items:center; gap:var(--kptu-space-1); }
 #appView .orgbiz-view{ display:inline-grid; }
@@ -1984,6 +1986,11 @@ body:has(.modal:not(.hidden):not([role="region"]), #appView .view-panel:not(.hid
   #appView :is(#teamView,#meetingsView):not(.hidden) > *{ flex:1 0 100%; min-width:0; }
   #appView :is(#teamView,#meetingsView):not(.hidden) > :is([data-orgbiz-tabs],.screen-line-slot){ flex:none; }
   #appView #teamView:not(.hidden) > .screen-line-slot{ margin-top:0; margin-right:0; margin-left:auto; }
+  /* V90-TB2(2026-12-08 사용자 결정 '[목록|전체 표]도 폴드 펼침·PC에서 화면 전용 단추는 맨 윗줄 오른쪽 규칙대로 같은 자리로', UI-화면메뉴안으로): 조직 탭의 보기 단추 [목록 ▾]는
+     그 화면 첫 줄 오른쪽 끝, ⋯ 바로 앞(사업 관리 첫 줄이 본보기). 오른쪽 맞춤은 이 단추의 자동 여백이 맡고 ⋯(.screen-line-slot)는 단추 바로 뒤에 붙는다.
+     사업 관리의 [목록 ▾]는 그대로(조직 탭만). 큰 탭 줄 자체가 안 그려지면(.orgbiz-tabs 없음) ⋯가 예전처럼 오른쪽 끝을 맡는다. */
+  #appView #teamView:not(.hidden) > [data-orgbiz-tabs].orgbiz-tabs{ margin-left:auto; }
+  #appView #teamView:not(.hidden) > [data-orgbiz-tabs].orgbiz-tabs + .screen-line-slot{ margin-left:0; }
   #appView #meetingsView:not(.hidden) > .report-top{ flex:1 0 auto; width:auto; }
 }
 
@@ -2231,7 +2238,7 @@ button.icon-btn{ border-color:transparent; background:transparent; box-shadow:no
 .forget-locked{margin:0;padding:.5em var(--ds-row-pad-x)}
 
 /* NAV-조직사업합침(2026-11-28 사용자 결정): [조직·사업] 큰 탭 줄 [조직 관리][사업 관리][주간 보고](org-biz-tabs.js가 그림). 모양은 공용 ⑤ 보기 바꾸기(.ds-seg)
-   그대로, 여기는 자리만 — 세 칸(조직 관리·사업 관리·주간 보고) 맨 위 첫 줄, 아래 화면 첫 줄과 단추 사이 간격(--ds-button-gap). 폰·PC 같은 자리(작은 탭 [목록|전체 표]는 폰 아래 전환 줄 그대로). */
+   그대로, 여기는 자리만 — 세 칸(조직 관리·사업 관리·주간 보고) 맨 위 첫 줄, 아래 화면 첫 줄과 단추 사이 간격(--ds-button-gap). 폰은 V90-TB1부터 하단바 위 전환 줄(위 폰 전환 줄 규칙), PC 틀은 칸 맨 위 줄. 작은 탭 [목록|전체 표]는 폰 앱 머리 줄 제목 오른쪽(org-overview.js). */
 #appView .orgbiz-tabs{ margin-bottom:calc(var(--ds-seg-hit) * -1 + var(--ds-button-gap)); }
 #appView .orgbiz-tabs[hidden]{ display:none; }
 /* NAV-파일·읽기합침(2026-11-28·11-29 사용자 결정): 폰 [파일]·[읽기] 칸 맨 위 하위 탭 줄(menu-sub-tabs.js가 폰에서만 그림 — PC는 왼쪽 메뉴 하위 줄).

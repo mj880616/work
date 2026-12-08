@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>시안 — 조직·사업 탭 아래로, 목록·전체 표 제목 줄로</title>
+<style>
+/* 승인된 시안(2026-12-08 11:16 사용자 확인 "맞아", 이슈 #3767, V90-TB1). 폰 세로 412px 기준 세 대: 지금 · 조직 탭 · 사업 탭.
+   합성 자료만 쓴다(실제 조직·단체 이름 없음). 이 파일은 보관용이고 앱 코드가 부르지 않는다. */
+:root{--bg:#f4f4f2;--surface:#fff;--ink:#222;--muted:#6b6b66;--line:#d6d6d0;--pick:#e4e8ef;--pick-ink:#1f2d4a}
+*{box-sizing:border-box}
+body{margin:0;padding:20px 16px 40px;background:var(--bg);color:var(--ink);font:14px/1.45 system-ui,"Noto Sans KR",sans-serif}
+h1{font-size:16px;margin:0 0 4px}
+p.note{margin:0 0 16px;color:var(--muted);font-size:12px}
+.row{display:flex;flex-wrap:wrap;gap:24px;align-items:flex-start}
+figure{margin:0}
+figcaption{margin:0 0 8px;font-weight:700;font-size:13px}
+figcaption small{display:block;font-weight:400;color:var(--muted);font-size:12px}
+.phone{position:relative;width:300px;height:560px;border:1px solid #bdbdb6;border-radius:18px;background:var(--surface);overflow:hidden}
+.head{display:flex;align-items:center;gap:8px;height:40px;padding:0 10px}
+.head .mark{width:18px;height:18px;border-radius:5px;background:#9aa3b5}
+.head .name{font-weight:700;font-size:15px;white-space:nowrap}
+.head .sp{flex:1}
+.ico{width:22px;height:22px;color:var(--muted);display:inline-flex;align-items:center;justify-content:center;font-size:15px}
+.seg{display:inline-flex;border-radius:6px;overflow:hidden;box-shadow:inset 0 0 0 1px var(--line)}
+.seg b{display:inline-flex;align-items:center;justify-content:center;font-weight:400;color:var(--muted);background:var(--surface);box-shadow:inset 0 0 0 1px var(--line);margin-left:-1px;height:28px;padding:0 12px;font-size:12px}
+.seg b.on{background:var(--pick);color:var(--pick-ink);font-weight:700}
+.seg.sm b{height:22px;padding:0 8px;font-size:11px}
+.seg.top{margin:6px 10px 8px}
+.list{padding:4px 10px}
+.item{display:flex;align-items:center;height:38px;border-bottom:1px solid #ececE8;font-size:13px}
+.item i{width:6px;height:6px;border-radius:50%;background:#9aa3b5;margin-right:8px}
+.item em{margin-left:auto;font-style:normal;color:var(--muted);font-size:11px}
+.dock{position:absolute;left:0;right:0;bottom:44px;height:42px;display:flex;align-items:center;justify-content:center;background:var(--surface)}
+.nav{position:absolute;left:0;right:0;bottom:0;height:44px;display:flex;border-top:1px solid var(--line);background:var(--surface)}
+.nav span{flex:1;display:flex;align-items:center;justify-content:center;font-size:11px;color:var(--muted)}
+.tag{position:absolute;right:8px;top:48px;font-size:10px;color:#a33;border:1px dashed #a33;border-radius:4px;padding:1px 5px;background:#fff}
+</style>
+</head>
+<body>
+<h1>조직·사업 — 큰 탭은 하단바 위, [목록|전체 표]는 제목 줄</h1>
+<p class="note">폰 세로(412px 기준을 줄여 그림). 폴드 펼침(~760px)도 같은 자리. PC 틀(761px~)은 그대로: 큰 탭 바꾸기는 왼쪽 메뉴 하위 줄, 보기 고르기는 켜진 큰 탭 안 메뉴.</p>
+<div class="row">
+
+<figure>
+<figcaption>① 지금<small>맨 위 큰 탭 줄 · 아래 [목록|전체 표]</small></figcaption>
+<div class="phone">
+  <div class="head"><span class="mark"></span><span class="name">조직·사업</span><span class="sp"></span><span class="ico">⌕</span><span class="ico">⋯</span></div>
+  <div class="seg top"><b class="on">조직</b><b>사업</b><b>주간 보고</b></div>
+  <div class="list">
+    <div class="item"><i></i>합성 가 지부<em>조직</em></div>
+    <div class="item"><i></i>합성 나 지회<em>조직</em></div>
+    <div class="item"><i></i>합성 다 분회<em>조직</em></div>
+  </div>
+  <div class="dock"><div class="seg"><b class="on">목록</b><b>전체 표</b></div></div>
+  <div class="nav"><span>홈</span><span>노트</span><span>일정</span><span>파일</span><span>더 보기</span></div>
+</div>
+</figure>
+
+<figure>
+<figcaption>② 조직 탭 (바뀐 모양)<small>제목 오른쪽·돋보기 앞에 작은 [목록|전체 표] · 큰 탭은 하단바 바로 위 가운데</small></figcaption>
+<div class="phone">
+  <div class="head"><span class="mark"></span><span class="name">조직·사업</span><div class="seg sm"><b class="on">목록</b><b>전체 표</b></div><span class="sp"></span><span class="ico">⌕</span><span class="ico">⋯</span></div>
+  <div class="list">
+    <div class="item"><i></i>합성 가 지부<em>조직</em></div>
+    <div class="item"><i></i>합성 나 지회<em>조직</em></div>
+    <div class="item"><i></i>합성 다 분회<em>조직</em></div>
+  </div>
+  <div class="dock"><div class="seg"><b class="on">조직</b><b>사업</b><b>주간 보고</b></div></div>
+  <div class="nav"><span>홈</span><span>노트</span><span>일정</span><span>파일</span><span>더 보기</span></div>
+</div>
+</figure>
+
+<figure>
+<figcaption>③ 사업 탭 (바뀐 모양)<small>제목 줄에는 돋보기·⋯만(빈자리 없음). 주간 보고 탭도 같음</small></figcaption>
+<div class="phone">
+  <div class="head"><span class="mark"></span><span class="name">조직·사업</span><span class="sp"></span><span class="ico">⌕</span><span class="ico">⋯</span></div>
+  <div class="list">
+    <div class="item"><i></i>합성 가 사업 보고<em>12.3</em></div>
+    <div class="item"><i></i>합성 나 사업 보고<em>12.1</em></div>
+    <div class="item"><i></i>합성 다 사업 보고<em>11.28</em></div>
+  </div>
+  <div class="dock"><div class="seg"><b>조직</b><b class="on">사업</b><b>주간 보고</b></div></div>
+  <div class="nav"><span>홈</span><span>노트</span><span>일정</span><span>파일</span><span>더 보기</span></div>
+</div>
+</figure>
+
+</div>
+</body>
+</html>
