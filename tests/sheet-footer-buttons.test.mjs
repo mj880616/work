@@ -7,8 +7,9 @@ import {readFileSync, readdirSync} from 'node:fs';
 const ui = readFileSync('app/ui-standard.css', 'utf8');
 const head = '/* ===== UI-창아래버튼통일';
 const block = ui.slice(ui.indexOf(head));
-const FOOT = ':is(.modal-action-footer,.save-row,.home-choice-foot,.record-sheet-foot,.diary-od-foot,.sfm-foot)';
-const FOOT_CLASS = 'modal-action-footer|save-row|home-choice-foot|record-sheet-foot|diary-od-foot|sfm-foot';
+// V91-BR3: 창·칸 머리 줄의 글자 단추 줄(.head-btns — PC 사업 보고 오른쪽 칸 [취소][저장][녹음])도 같은 가족.
+const FOOT = ':is(.modal-action-footer,.save-row,.home-choice-foot,.record-sheet-foot,.diary-od-foot,.sfm-foot,.head-btns)';
+const FOOT_CLASS = 'modal-action-footer|save-row|home-choice-foot|record-sheet-foot|diary-od-foot|sfm-foot'; // 머리 줄(.head-btns)은 ⑥ 아이콘(⋯·×)과 함께 서므로 줄 안 버튼 세기에서는 뺀다
 const FAMILY = ['primary', 'secondary', 'ghost', 'danger', 'tl-danger', 'wd-danger', 'ps3-danger', 'ps3-danger-btn', 'ps3-record-danger', 'ps-danger', 'ci-delete'];
 const DANGER = FAMILY.slice(3);
 const NOT_FAMILY = ['icon-btn', 'row-act', 'ds-chip', 'ds-seg-btn', 'mini'];
@@ -90,3 +91,12 @@ test('② 이름이 다른 창 아래 줄(고르기·노트 기록·원드라이
   assert.match(cs, /class="secondary home-choice-cancel" data-sheet-cancel/);
   assert.match(cs, /class="primary home-choice-save" data-sheet-save/);
 });
+
+test('V91-BR3 창 머리 줄 글자 단추(.head-btns): 사업 보고 오른쪽 칸 머리 끝이 이 가족이고, 화면별 높이·글자 규칙이 없다', () => {
+  const mrd = readFileSync('app/meeting-round-detail.js', 'utf8');
+  assert.match(mrd, /<div class="mrd-head-ends head-btns">/, '머리 끝 줄 = .head-btns');
+  const meeting = readFileSync('app/meeting-ui.css', 'utf8'), rec = readFileSync('app/meeting-recorder.css', 'utf8');
+  assert.doesNotMatch(meeting, /mrd-head-ends \.mrd-editor-actions button\{[^}]*height/, '[취소][저장] 화면별 높이 규칙 없음');
+  assert.doesNotMatch(rec, /#mrdRecordBtn\{[^}]*(height|font-size|padding)/, '[녹음] 화면별 높이·글자·여백 규칙 없음(점 표시만)');
+});
+
