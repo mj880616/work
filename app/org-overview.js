@@ -59,6 +59,8 @@ function install() {
   // PC 좌우 격자에서 소탭 줄이 맨 위 한 줄을 갖고 목록·상세 칸은 그 아래 같은 줄에 머문다(suborganizations.css .so-has-tabs).
   section.classList.add('so-has-tabs');
   st.tabs = section.querySelector('#soTeamTabs');
+  bindTabsPlace();
+  placeTabs();
   // S71-59 UI-화면메뉴안으로: 탭 줄이 생겼으니 PC 틀 화면 단추(⋯)를 이 줄 오른쪽 끝으로(자리 표·옮기기는 공용 screen-tools.js).
   import('./screen-tools.js').then(m => m.placeScreenTools()).catch(err => console.error('screen tools', err?.name || 'Error'));
   st.panel = section.querySelector('#soOverview');
@@ -82,6 +84,26 @@ function install() {
   window.addEventListener('kptu:dispute-stages-changed', () => { if (st?.view === 'table') paint(); });
   // [조직] 열 맞춤 폭은 표 폭(45% 상한)·글꼴에 기대므로 화면 폭이 바뀌거나(폴드 펼침·접음, 창 크기) 글꼴이 늦게 오면 다시 잰다.
   if (!fitBound) { fitBound = true; window.addEventListener('resize', () => { if (st?.view === 'table') fitOrgColumn(); }); document.fonts?.ready?.then(() => { if (st?.view === 'table') fitOrgColumn(); }).catch(() => {}); }
+}
+
+// V90-TB1(2026-12-08 사용자 결정, docs/design/approved/org-biz-tabs-bottom.html): 폰·폴드(~760px)의 [목록|전체 표]는 조직 탭 앱 머리 줄 제목 오른쪽(index.html [data-screen-seg="head"],
+// 모양은 공용 ⑤ 보기 바꾸기의 작은 판 .ds-seg-sm)에 있다 — 아래 전환 줄은 큰 탭 [조직|사업|주간 보고](org-biz-tabs.js)가 쓴다. 같은 요소를 옮길 뿐이라 상태 주인(st.view)·누르기·키보드는 그대로다.
+// 조직 탭이 아닌 화면·PC 틀(761px~, 큰 탭 안 보기 메뉴가 맡음)에서는 화면 안 원래 자리(칸 맨 위)로 돌아가 숨는다. 화면이 바뀌는 바로 그때(kptu:view-changed, 이름·찾기 자리와 같은 한 번) 옮긴다.
+const PHONE_QUERY = '(max-width:760px)';
+let placeBound = false, activeView = null;
+function placeTabs() {
+  const tabs = st?.tabs, host = document.querySelector('[data-screen-seg="head"]');
+  if (!tabs || !st.section.isConnected) return;
+  const teamShown = activeView ? activeView === 'team' : !document.getElementById('teamView')?.classList.contains('hidden');
+  const up = !!host && teamShown && window.matchMedia(PHONE_QUERY).matches;
+  tabs.classList.toggle('ds-seg-sm', up);
+  if (up) { if (tabs.parentElement !== host) host.append(tabs); }
+  else if (tabs.parentElement !== st.section) st.section.prepend(tabs);
+}
+function bindTabsPlace() {
+  if (placeBound) return; placeBound = true;
+  window.addEventListener('kptu:view-changed', e => { activeView = e.detail?.view || null; placeTabs(); });
+  window.matchMedia(PHONE_QUERY).addEventListener?.('change', placeTabs);
 }
 
 function setView(view, {focus = false} = {}) {

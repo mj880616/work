@@ -208,4 +208,10 @@ a.account-action{text-decoration:none;box-sizing:border-box}
 .mobile-shell-header>.screen-note-slot{margin-left:-4px}
 .app-topline .screen-note-slot{margin-left:8px}
 .mobile-shell-header.sf-open>.screen-note-slot{display:none}
+/* V90-TB1(2026-12-08 사용자 결정): 폰·폴드 앱 머리 줄 이름 오른쪽·찾기 앞, 그 화면 전용 작은 보기 탭 자리(조직 관리 [목록|전체 표], org-overview.js). 들어 있는 것이 없으면 자리째 없다(빈자리 없음).
+   모양은 공용 ⑤ 보기 바꾸기(.ds-seg-sm) 그대로 — 누르는 범위 여백만큼 위아래로 나가 줄 높이는 보이는 칸 높이 그대로(.ds-seg 기본 음수 여백). 찾기 칸을 펼치면 이름·메모와 함께 비켜 준다. */
+.screen-seg-slot{display:flex;align-items:center;flex:none;min-width:0}
+.screen-seg-slot:not(:has(>:not([hidden]))){display:none}
+.mobile-shell-header.sf-open>.screen-seg-slot{display:none}
+.screen-seg-slot>.so-team-tabs{margin-bottom:calc(var(--ds-seg-hit) * -1)}
 .screen-tools:not([data-screen-tools-placed]){display:none}
