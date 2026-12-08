@@ -46,7 +46,9 @@ test('위쪽 [전체 선택]·[취소], 아래 막대 \'N개 선택 · 되살리
 });
 
 test('두 휴지통이 같은 공용 부품을 쓰고, 옛 글자 단추·⋯ 칸·display:none 땜질이 없다', () => {
-  for (const f of ['app/note-trash.js', 'app/files-trash.js']) {
+  // TRASH-조직기록 ②: 앱 서버 휴지통 칸(노트·조직 기록)은 공용 trash-box.js 하나가 trash-row.js 줄을 그린다.
+  for (const f of ['app/note-trash.js', 'app/org-record-trash.js']) assert.match(read(f), /import \{createTrashBox\} from '\.\/trash-box\.js'/, f);
+  for (const f of ['app/trash-box.js', 'app/files-trash.js']) {
     let code = read(f).split('\n').filter(l => !l.trim().startsWith('//')).join('\n');
     assert.match(code, /from '\.\/trash-row\.js'/, f);
     // PHONE-폴더휴지통(2026-11-30 사용자 시안 ②③): 이 폰 앱 휴지통 줄만 [복구] + ⋯(시트 안 펼침). 그 줄 함수 하나에만 있고, 클라우드 휴지통 줄은 '마' 그대로.

@@ -302,7 +302,7 @@
     --kptu-danger:#f0918a;--kptu-danger-soft:#3b201d;
     --kptu-success:#86c79f;--kptu-success-soft:#1d3124;
     --kptu-warning:#e2b866;--kptu-warning-soft:#372c17;
-    --kptu-info:#9dbbd8;--kptu-info-soft:#1d2a37;
+    --kptu-info:#9dbbd8;--kptu-info-soft:#1d2a37;--kptu-group-work-bg:#1f2d3a;--kptu-group-work-ink:#9dbbd8;--kptu-group-family-bg:#33291a;--kptu-group-family-ink:#dcc189;
     --kptu-accent:#c3b0e8;
     /* 기본(먹) 어두운 값: 먹을 뒤집어 강조는 #f3f1ea. 강조 위 글자는 위 --kptu-on-primary #22262b(먹). */
     --kptu-primary:#f3f1ea;--kptu-primary-hover:#e2dfd6;--kptu-primary-ink:#f3f1ea;

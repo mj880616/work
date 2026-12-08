@@ -86,3 +86,50 @@ test('주소·날짜·노트 바뀜', () => {
   assert.equal(noteChanged({publishedAt: '2026-12-01T00:00:00Z'}, {updated_at: '2026-12-02T00:00:00Z'}), true);
   assert.equal(noteChanged({publishedAt: '2026-12-02T00:00:00Z'}, {updated_at: '2026-12-02T00:00:00Z'}), false);
 });
+
+// V91-BL1 ①(#3785): 노트에서 정한 사진 크기·정렬·놓는 방법이 블로그 사본에 그대로 남아야 밖 화면이 노트와 같은 크기·자리로 그린다.
+// 편집기(app/ed-editor.js 사진 칸)가 실제로 저장하는 값 모양: 크기 손잡이 width, 정렬 align, 글 옆 wrap, 글 폭 넘게 wide,
+// 보이는 부분 posx·posy, 전체 보이기 whole, 위아래 묶음 줄 row + 묶음 칸 크기 tile. 올리는 중 표(wait)·사진 주소는 남지 않는다.
+const U2 = '61000000-0000-4000-8000-000000000002', U3 = '61000000-0000-4000-8000-000000000003', U4 = '61000000-0000-4000-8000-000000000004';
+const looks = {v: 'ed1', doc: {type: 'doc', content: [
+  {type: 'paragraph', attrs: {style: 'body2', align: null, indent: 0}, content: [{type: 'text', text: '가짜 글'}]},
+  {type: 'image', attrs: {src: 'drive:D1', alt: '', align: 'left', width: 150, wrap: null, row: null, wait: null, wide: null, posx: null, posy: null, whole: null}},
+  {type: 'image', attrs: {src: 'drive:D2', alt: '', align: 'right', width: 240, wrap: null, row: null, wait: null, wide: true, posx: 20, posy: 80, whole: 1500}},
+  {type: 'image', attrs: {src: 'drive:D3', alt: '', align: null, width: null, wrap: 'left', row: null, wait: null, wide: null, posx: null, posy: null, whole: null}},
+  {type: 'photo_row', attrs: {tile: 120, wide: null}, content: [
+    {type: 'image', attrs: {src: 'drive:D4', alt: '', align: null, width: null, wrap: null, row: 0, wait: null, wide: null, posx: 10, posy: null, whole: null}},
+    {type: 'image', attrs: {src: 'drive:D1', alt: '', align: null, width: null, wrap: null, row: 1, wait: 'WAIT123', wide: null, posx: null, posy: null, whole: null}}]}]}};
+const lookPhotos = new Map([['drive:D1', {id: U1, key: K}], ['drive:D2', {id: U2, key: K}], ['drive:D3', {id: U3, key: K}], ['drive:D4', {id: U4, key: K}]]);
+test('blogBlocks: 사진 크기·정렬·글 옆·글 폭 넘게·보이는 부분·전체 보이기·묶음 줄은 사본에 남는다(#3785)', () => {
+  const c = blogBlocks({doc: looks}, lookPhotos)[0].doc.doc.content;
+  assert.deepEqual(c[1].attrs, {src: `share:${U1}`, key: K, alt: '', align: 'left', width: 150});
+  assert.deepEqual(c[2].attrs, {src: `share:${U2}`, key: K, alt: '', align: 'right', width: 240, wide: true, posx: 20, posy: 80, whole: 1500});
+  assert.deepEqual(c[3].attrs, {src: `share:${U3}`, key: K, alt: '', wrap: 'left'});
+  assert.deepEqual(c[4].attrs, {tile: 120, wide: null});
+  assert.deepEqual(c[4].content.map(n => n.attrs), [{src: `share:${U4}`, key: K, alt: '', row: 0, posx: 10}, {src: `share:${U1}`, key: K, alt: '', row: 1}]);
+  assert.ok(!JSON.stringify(c).includes('WAIT123'), '올리는 중 표는 남지 않음');
+});
+test('blogBlocks: 사진 모양 값은 편집기 문서 거르기와 같은 범위만(틀린 값은 버림)', () => {
+  const bad = {src: 'drive:D1', width: '150', align: 'justify', wrap: 'up', row: -1, wide: 'yes', posx: 101, posy: 2.5, whole: 50};
+  const c = blogBlocks({doc: {v: 'ed1', doc: {type: 'doc', content: [{type: 'image', attrs: bad},
+    {type: 'image', attrs: {src: 'drive:D1', width: 47}}, {type: 'image', attrs: {src: 'drive:D1', width: 2001, whole: 10001, row: 61}},
+    {type: 'image', attrs: {src: 'drive:D1', wrap: 'right', width: 300, wide: true}}]}}}, lookPhotos)[0].doc.doc.content;
+  const base = {src: `share:${U1}`, key: K};
+  assert.deepEqual(c.map(n => n.attrs), [base, base, base, {...base, wrap: 'right'}], '글 옆 사진은 칸이 크기를 정해 저장 폭·글 폭 넘게를 버림(ed-schema와 같음)');
+});
+test('blogBlocks: 사진 모양 값도 서버 링크 길(noteBlocks)과 같은 사본(#3785)', async () => {
+  const {noteBlocks} = await import('../supabase/functions/share-page-read/handler.ts');
+  const ids = new Map([...lookPhotos].map(([src, v]) => [src, v.id]));
+  const dropKey = v => JSON.parse(JSON.stringify(v, (k, x) => (k === 'key' ? undefined : x)));
+  assert.deepEqual(dropKey(blogBlocks({doc: looks}, lookPhotos)), dropKey(noteBlocks({doc: looks}, ids)));
+});
+test('blogBlocks: 사본의 사진 모양 값은 읽기 그리기(cleanDoc)를 지나도 그대로', async () => {
+  const {cleanDoc} = await import('../app/ed-schema.mjs');
+  const doc = blogBlocks({doc: looks}, lookPhotos)[0].doc;
+  const clean = cleanDoc(doc).doc.content;
+  assert.deepEqual(clean[1].attrs, {src: `share:${U1}`, alt: '', align: 'left', width: 150});
+  assert.deepEqual(clean[2].attrs, {src: `share:${U2}`, alt: '', align: 'right', width: 240, wide: true, posx: 20, posy: 80, whole: 1500});
+  assert.deepEqual(clean[3].attrs, {src: `share:${U3}`, alt: '', wrap: 'left'});
+  assert.deepEqual(clean[4].attrs, {tile: 120});
+  assert.deepEqual(clean[4].content.map(n => n.attrs.row), [0, 1]);
+});

@@ -182,8 +182,9 @@ export function holdToast(el,{ms}={}){
 export function noticeHost(doc=globalThis.document){
   const host=pickNoticeHost(doc);syncNoticeTop(doc,host===doc.body?null:host);return host;
 }
+// TRASH-조직기록 ②: 화면에 보이지 않는 창(PC 조직 관리 [전체 표]일 때 숨은 오른쪽 담당조직 칸 등)은 알림 자리가 아니다 — 그 안에 넣으면 [되돌리기]가 보이지 않았다.
 function pickNoticeHost(doc){
-  const open=[...doc.querySelectorAll('.modal:not(.hidden)')],docked=isDockedPane;
+  const open=[...doc.querySelectorAll('.modal:not(.hidden)')].filter(m=>typeof m.getClientRects!=='function'||m.getClientRects().length>0),docked=isDockedPane;
   const top=open.filter(m=>!docked(m)).at(-1);
   if(top)return open.filter(m=>docked(m)&&top.contains(m)).at(-1)||top;
   return open.at(-1)||doc.body;

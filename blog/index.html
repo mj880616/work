@@ -12,6 +12,8 @@
 <!-- 화면 주소가 /board/<key>여도 파일은 /work/blog/에서 부르도록(공용 그리기 파일 경로를 저장소 그대로 둠). -->
 <base href="/work/blog/">
 <title>블로그</title>
+<!-- V91-BL1 ②: 읽기 함수 연결을 화면 파일을 받는 동안 미리 열어 둔다(요청은 credentials omit = 익명 연결이라 crossorigin). -->
+<link rel="preconnect" href="https://xmlkxfjeagycwttklxjw.supabase.co" crossorigin>
 <link rel="icon" href="../favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="../app/theme-tokens.css">
 <link rel="stylesheet" href="../app/sr-blocks.css">

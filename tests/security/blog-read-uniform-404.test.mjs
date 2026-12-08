@@ -29,8 +29,12 @@ test('success bodies carry no uuid, workspace, note, page or e-mail field',async
  }
  // 사진 id는 그 글 페이지 소속으로 서명한 것만 media 키에(글 블록의 share:<id>와 짝) — 그 밖에 uuid 없음.
  const post=JSON.parse((await read(h,{blog:'post',post:KEYS.postA})).text);
- assert.deepEqual(Object.keys(post).sort(),['blog','board','media','ok','post']);
+ // V91-BL1 ②: 글 응답 하나로 화면을 다 그린다 — 게시판 목록(boards)·이 게시판 글 목록(list)도 함께(첫 화면·게시판 화면이 이미 공개하는 것과 같은 칸).
+ assert.deepEqual(Object.keys(post).sort(),['blog','board','boards','list','media','ok','post']);
  assert.deepEqual(Object.keys(post.post).sort(),['blocks','date','key','title','updated']);
+ assert.deepEqual(post.boards.map(b=>Object.keys(b).sort()),[['count','key','name'],['count','key','name']]);
+ assert.deepEqual(Object.keys(post.list).sort(),['more','posts']);
+ assert.deepEqual(post.list.posts.map(p=>Object.keys(p).sort()),[['date','key','title'],['date','key','title']]);
  assert.equal(post.post.date,'2026-11-25');
 });
 test('CORS: bokdoong.com allowed for the blog page; other origins refused before any lookup',async()=>{
