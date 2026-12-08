@@ -204,7 +204,7 @@
 #appView #outsideView .nd-ob-r > *{ flex:none; }
 /* 막대 바탕이 이미 연한 회색이라 누를 때 바탕은 한 단계 진하게(고른 칸 색은 번역 켜짐 표시). */
 #appView #outsideView .nd-ob .ds-doc-icon:is(:hover,:active,[aria-expanded="true"]){ background:var(--ds-line,var(--kptu-border)); }
-#appView #outsideView .nd-ob-r > .nd-tr-note{ flex:0 1 auto; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:11px; color:var(--kptu-muted); }
+#appView #outsideView .nd-ob-body > .nd-tr-note{ margin:0 0 6px; overflow-wrap:anywhere; }
 #appView #outsideView .nd-ob-body{ padding:8px 10px 10px; }
 #appView #outsideView .nd-prose{ --nd-fs:calc(16px * var(--txs,1)); max-width:42em; font-size:var(--nd-fs); line-height:1.8; color:var(--kptu-ink); overflow-wrap:anywhere; word-break:normal; }
 #appView #outsideView .nd-prose p{ margin:0 0 .85em; }
