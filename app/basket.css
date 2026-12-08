@@ -772,16 +772,20 @@ html.nb-drag-on, html.nb-drag-on body { overscroll-behavior:none; }
 #noteShareSheet .ns-state { margin-left:auto; font-size:var(--ds-text-meta); color:var(--kptu-muted); }
 #noteShareSheet .ns-note { margin:0; font-size:var(--ds-text-meta); color:var(--kptu-muted); line-height:1.45; }
 #noteShareSheet .ns-row { display:flex; flex-wrap:wrap; align-items:center; gap:var(--ds-button-gap,6px); }
-#noteShareSheet .ns-btn { flex:1 1 auto; margin:0; white-space:nowrap; }
+#noteShareSheet .ns-btn { flex:1 1 auto; margin:0; white-space:nowrap; height:var(--ds-compact-height); min-height:var(--ds-compact-height); } /* 한 줄의 주 단추도 옆 단추와 같은 높이 */
 #noteShareSheet .ns-btn[aria-disabled="true"], #noteShareSheet .ns-switch[aria-disabled="true"] { opacity:.6; pointer-events:none; }
 #noteShareSheet .ns-board { flex:1 1 10em; min-width:0; }
 #noteShareSheet .ns-board select { width:100%; height:var(--ds-compact-height); font-size:var(--ds-text-button); }
-#noteShareSheet .ns-switch { position:relative; flex:none; width:40px; min-width:40px; height:var(--ds-compact-height); min-height:0; margin:0; padding:0; background:transparent; border:0; box-shadow:none; }
-#noteShareSheet .ns-switch::before { content:""; position:absolute; left:4px; top:50%; width:32px; height:18px; margin-top:-9px; border-radius:9px; background:var(--ds-line); transition:background .12s; }
-#noteShareSheet .ns-switch::after { content:""; position:absolute; left:7px; top:50%; width:12px; height:12px; margin-top:-6px; border-radius:50%; background:var(--kptu-surface); transition:transform .12s; }
+/* 스위치(V91-NM3): 단추 상자 자체가 알약 바탕(크기는 --ds-switch-*), 동그란 손잡이는 안쪽 칸(.ns-knob). 공용 단추 규칙(base-ui.css)이 ::after를 '누르는 면 44px'로 쓰므로
+   ::before·::after를 손잡이로 쓰지 않는다 — 누르는 면은 공용 규칙 그대로 두고, 그림은 ::before(바탕)와 칸(손잡이)만. 단추 종류는 icon-btn(⑥) 그대로. */
+#noteShareSheet .ns-switch { flex:none; box-sizing:border-box; width:var(--ds-switch-width); min-width:var(--ds-switch-width); height:var(--ds-switch-height); min-height:0; margin:0; padding:0; border:0; background:transparent; box-shadow:none; }
+#noteShareSheet .ns-switch:not(:disabled):hover { background:transparent; }
+#noteShareSheet .ns-switch::before { content:""; position:absolute; inset:0; border-radius:var(--kptu-radius-pill,999px); background:var(--ds-line); transition:background .12s; }
+#noteShareSheet .ns-switch .ns-knob { position:absolute; top:var(--ds-switch-inset); left:var(--ds-switch-inset); width:var(--ds-switch-knob); height:var(--ds-switch-knob); border-radius:var(--kptu-radius-pill,999px); background:var(--kptu-surface); pointer-events:none; transition:transform .12s; }
 #noteShareSheet .ns-switch[aria-checked="true"]::before { background:var(--kptu-primary,var(--ds-kind-other-ink)); }
-#noteShareSheet .ns-switch[aria-checked="true"]::after { transform:translateX(14px); }
+#noteShareSheet .ns-switch[aria-checked="true"] .ns-knob { transform:translateX(calc(var(--ds-switch-width) - var(--ds-switch-knob) - 2 * var(--ds-switch-inset))); }
 #noteShareSheet .ns-switch:disabled { opacity:.45; }
+@media (prefers-reduced-motion:reduce) { #noteShareSheet .ns-switch::before, #noteShareSheet .ns-switch .ns-knob { transition:none; } }
 /* NOTE-하위노트: 읽기 맨 위 '상위 노트 › 이 노트' 줄(위로 돌아가기)과 글 아래 '하위 노트' 목록. 글 크기·줄 높이는 공용 기준값만. */
 #basketView .note-crumb { display:flex; flex-wrap:wrap; align-items:center; gap:0 var(--kptu-space-1); margin:0 0 var(--kptu-space-2); font-size:var(--ds-text-meta); color:var(--kptu-muted); }
 #basketView .note-crumb[hidden], #basketView .note-sub-box[hidden] { display:none; }

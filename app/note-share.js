@@ -64,7 +64,7 @@ export async function shareNoteFile(file, {nav = globalThis.navigator, wide = wi
 let sheet = null, pending = null, acting = false;
 function panelHtml(v) {
   const btn = (attrs, label, cls = 'secondary') => `<button type="button" class="ns-btn ${cls}" ${attrs}>${esc(label)}</button>`;
-  const sw = (act, on, label, onWord, offWord, enabled) => `<span class="ns-state">${esc(on ? onWord : offWord)}</span><button type="button" class="icon-btn ns-switch" role="switch" data-ns-act="${act}" aria-checked="${on}" aria-label="${esc(label)}"${enabled ? '' : ' disabled'}></button>`;
+  const sw = (act, on, label, onWord, offWord, enabled) => `<span class="ns-state">${esc(on ? onWord : offWord)}</span><button type="button" class="icon-btn ns-switch" role="switch" data-ns-act="${act}" aria-checked="${on}" aria-label="${esc(label)}"${enabled ? '' : ' disabled'}><span class="ns-knob" aria-hidden="true"></span></button>`;
   const parts = [];
   parts.push(`<section class="ns-sec" data-ns-sec="send" aria-labelledby="nsSendHead"><div class="ns-head"><h3 class="ns-name" id="nsSendHead">${esc(W.send)}</h3></div><p class="ns-note">${esc(W.sendNote)}</p><div class="ns-row">${v.send.map(([value, label]) => btn(`data-sheet-value="send:${value}" data-ns-send="${value}"`, label)).join('')}</div></section>`);
   if (v.link) {

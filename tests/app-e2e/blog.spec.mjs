@@ -217,3 +217,56 @@ test('이용자(blog 기능 없음): 내 프로필에 블로그 줄이 없고 �
   expect(server.app_blogsCalls || []).toEqual([]);
   expect(server.app_blog_postsCalls || []).toEqual([]);
 });
+
+// V91-NM3 [공유…] 창 모양 지킴: ① 스위치 = 알약 바탕(--ds-switch-* 크기) 안에 손잡이 칸이 들어가고, 공용 단추 규칙의 '누르는 면'(::after 44px)이 손잡이를 키우지 않는다.
+// ② 주 동작 단추([지금 노트로 바꾸기])의 글자가 바탕과 구분되고(밝은·어두운 모드 둘 다) 옆 단추와 같은 높이.
+for (const [width, scheme] of [[1280, 'light'], [412, 'light'], [1280, 'dark'], [412, 'dark']]) test(`[공유…] 창 모양: 스위치 크기·주 단추 글자색·높이 (${width}px ${scheme})`, async ({ page }) => {
+  const server = blogServer({ features: ['blog'] });
+  server.blogs.push({ id: 'b1', workspace_id: workspace.id, title: '내 글 모음', intro: '', enabled: true, indexable: false });
+  server.boards.push({ id: 'bd1', workspace_id: workspace.id, name: '일기', sort: 0, public_key: 'a'.repeat(10) });
+  await page.emulateMedia({ colorScheme: scheme });
+  await page.setViewportSize({ width, height: 860 });
+  const errors = []; page.on('pageerror', e => errors.push(e.message));
+  await boot(page, server);
+  const menu = await openNoteMenu(page);
+  await menu.locator('[data-note-share]').click();
+  const panel = page.locator('#noteShareSheet');
+  await expect(panel).toBeVisible();
+  // 링크·블로그 둘 다 켠다(스위치 켜짐 모양 + 올라감 칸의 주 단추).
+  const blog = panel.locator('[data-ns-sec="blog"]');
+  await blog.locator('[data-ns-act="blog-up"]').click();
+  await expect(blog.locator('.ns-state')).toHaveText('올라감');
+  await panel.locator('[data-ns-sec="link"] [data-ns-act="link-make"]').click();
+  await expect(panel.locator('[data-ns-sec="link"] .ns-state')).toHaveText('열림');
+  const m = await panel.evaluate(root => {
+    const px = v => parseFloat(v), rgb = c => (c.match(/[\d.]+/g) || []).map(Number);
+    const lum = ([r, g, b]) => { const f = x => { x /= 255; return x <= .03928 ? x / 12.92 : ((x + .055) / 1.055) ** 2.4; }; return .2126 * f(r) + .7152 * f(g) + .0722 * f(b); };
+    const ratio = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x + .05) / (y + .05); };
+    const tok = n => px(getComputedStyle(document.documentElement).getPropertyValue(n));
+    const sws = [...root.querySelectorAll('.ns-switch')].map(sw => {
+      const r = sw.getBoundingClientRect(), k = sw.querySelector('.ns-knob').getBoundingClientRect(), a = getComputedStyle(sw, '::after'), b = getComputedStyle(sw, '::before');
+      return { checked: sw.getAttribute('aria-checked'), w: r.width, h: r.height, kw: k.width, kh: k.height, inside: k.left >= r.left - .5 && k.right <= r.right + .5 && k.top >= r.top - .5 && k.bottom <= r.bottom + .5,
+        beforeW: px(b.width), beforeH: px(b.height), afterW: px(a.width), afterH: px(a.height), track: getComputedStyle(sw, '::before').backgroundColor, knob: getComputedStyle(sw.querySelector('.ns-knob')).backgroundColor };
+    });
+    const prim = root.querySelector('[data-ns-act="blog-again"]'), sec = root.querySelector('[data-ns-act="blog-view"]'), ps = getComputedStyle(prim);
+    return { sws, tw: tok('--ds-switch-width'), th: tok('--ds-switch-height'), tk: tok('--ds-switch-knob'), primCls: prim.className, primColor: rgb(ps.color), primBg: rgb(ps.backgroundColor),
+      contrast: ratio(rgb(ps.color), rgb(ps.backgroundColor)), primH: prim.getBoundingClientRect().height, secH: sec.getBoundingClientRect().height };
+  });
+  expect(m.sws).toHaveLength(2);
+  for (const s of m.sws) {
+    expect(s.checked).toBe('true');
+    // 상자 = 바탕 = 토큰 크기, 손잡이는 토큰 크기로 상자 안(44px로 커지지 않음).
+    expect([s.w, s.h]).toEqual([m.tw, m.th]);
+    expect([s.beforeW, s.beforeH]).toEqual([m.tw, m.th]);
+    expect([s.kw, s.kh]).toEqual([m.tk, m.tk]);
+    expect(s.inside).toBe(true);
+    // 누르는 면(공용 ::after)은 손잡이를 키우지 않고 44px 이상으로 남는다.
+    expect(Math.min(s.afterW, s.afterH)).toBeGreaterThanOrEqual(44);
+    expect(s.track).not.toBe(s.knob);
+  }
+  // 주 동작 단추: 글자와 바탕이 구분(대비 4.5 이상), 옆 단추와 같은 높이.
+  expect(m.primCls).toContain('primary');
+  expect(m.contrast).toBeGreaterThanOrEqual(4.5);
+  expect(m.primH).toBe(m.secH);
+  expect(errors).toEqual([]);
+});
