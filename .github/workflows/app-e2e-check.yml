@@ -86,14 +86,6 @@ jobs:
           done
           echo "사용 지도: 받을 것이 없음(지도 없이 고름)"
 
-      - name: TEMP dump map
-        if: github.event_name == 'pull_request'
-        continue-on-error: true
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          gh api repos/${{ github.repository }}/actions/artifacts/16219541385/zip > /tmp/t.zip && unzip -p /tmp/t.zip | gzip -9 | base64 -w0 | fold -w 4000 | sed 's/^/MAPB64 /'
-
       - name: Decide whether browser E2E is needed
         id: decide
         env:
