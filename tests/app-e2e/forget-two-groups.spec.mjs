@@ -1,7 +1,7 @@
 // V89-HM2 FORGET-두묶음(2026-12-08 사용자 결정, 시안 C — docs/design/approved/home-forget-two-groups.html): 잊지 말기 목록을 '업무 n'·'가족 n' 두 묶음(접는 머리 줄)으로 가른다.
 // - 가족 기능이 켜진 작업공간(서버 기능 목록 family)에서만. 없으면 머리 줄 없이 지금처럼 한 목록. 묶음 안은 새 것이 위. 홈 입구 줄(합계)은 그대로.
 // - 접힘은 서버 view_prefs.forget_shut에만 기억한다(기기 저장 없음). 서버가 칸을 아직 모르면(적용 전) 이번 접속만 접힌다.
-// - 색만으로 구분하지 않는다(■ 업무·● 가족 모양·글자·숫자). 화면을 열 때 한 번에 최종 모양(머리 줄 구성이 바뀌지 않음). 폰 412·PC 1280.
+// - 색만으로 구분하지 않는다(머리 줄 글자 '업무 · 잊지 말기 제안 n'·숫자 — V90-HM5부터 ■·● 표시는 없고 바탕색은 forget-color-groups.spec). 화면을 열 때 한 번에 최종 모양(머리 줄 구성이 바뀌지 않음). 폰 412·PC 1280.
 // 서버는 흉내, 글은 모두 지어낸 것.
 import {test,expect} from '@playwright/test';
 import {openHome} from './helpers/home-entry.mjs';
@@ -34,22 +34,21 @@ const list=page=>page.locator('#basketView [data-forget-section] .nbx-list');
 const grp=(page,kind)=>list(page).locator(`[data-nbx-kind="${kind}"]`);
 const head=(page,kind)=>grp(page,kind).locator('> details > summary');
 // 목록이 최종 모양(두 묶음, 줄 수 확정)이 될 때까지 기다린다 — 다시 그려지는 중에 요소를 잡지 않게.
-const settled=async page=>{await expect(head(page,'work')).toHaveText('■업무 2');await expect(head(page,'family')).toHaveText('●가족 1');await expect(grp(page,'family').locator('[data-nbx-row]')).toHaveCount(1);};
+const settled=async page=>{await expect(head(page,'work')).toHaveText('업무 · 잊지 말기 제안 2');await expect(head(page,'family')).toHaveText('가족 · 잊지 말기 제안 1');await expect(grp(page,'family').locator('[data-nbx-row]')).toHaveCount(1);};
 const rowsBox=(page,kind)=>grp(page,kind).locator('> details > .nbx-group-rows');
 const boxLook=loc=>loc.evaluate(e=>{const s=getComputedStyle(e);return {w:parseFloat(s.borderTopWidth),r:parseFloat(s.borderTopLeftRadius),transparent:s.backgroundColor==='rgba(0, 0, 0, 0)'};});
 
 for(const width of [412,1280])test(`가족 기능이 있으면 '업무 n'·'가족 n' 두 묶음, 묶음 안은 새 것이 위, 머리 줄은 모양+글자+숫자 ${width}`,async({page})=>{
   await fixture(page,{width});
   await expect(list(page).locator('[data-nbx-kind]')).toHaveCount(2);
-  await expect(head(page,'work')).toHaveText('■업무 2');
-  await expect(head(page,'family')).toHaveText('●가족 1');
+  await expect(head(page,'work')).toHaveText('업무 · 잊지 말기 제안 2');
+  await expect(head(page,'family')).toHaveText('가족 · 잊지 말기 제안 1');
   // 업무 묶음 = 챙길 것(03:00) → 텔레그램(01:00), 가족 묶음 = 가족 줄. 업무가 위.
   expect(await grp(page,'work').locator('[data-nbx-row]').evaluateAll(ls=>ls.map(l=>l.dataset.nbxRow))).toEqual([`c:${cid(3)}`,`c:${cid(1)}`]);
   expect(await grp(page,'family').locator('[data-nbx-row]').evaluateAll(ls=>ls.map(l=>l.dataset.nbxRow))).toEqual([`f:${famId}`]);
   expect(await list(page).locator('> li').evaluateAll(ls=>ls.map(l=>l.dataset.nbxKind))).toEqual(['work','family']);
-  // 색만으로 가르지 않는다: 두 머리 줄의 모양 글자가 다르다. (머리 줄 보이는 높이·누르는 범위는 아래 별도 시험)
-  await expect(head(page,'work').locator('.nbx-gmark')).toHaveText('■');
-  await expect(head(page,'family').locator('.nbx-gmark')).toHaveText('●');
+  // 색만으로 가르지 않는다: 두 머리 줄의 글자('업무'·'가족')가 다르다. 앞 표시(■·●)는 없다. (머리 줄 보이는 높이·누르는 범위는 아래 별도 시험)
+  await expect(list(page).locator('.nbx-gmark')).toHaveCount(0);
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
   // 줄 모양·버튼은 그대로(같은 부품): 가족 줄에도 [이미 함][참고함][무시] ⋯.
   await expect(grp(page,'family').locator('[data-nbx-row] [data-nbx-act]')).toHaveCount(3);
@@ -88,7 +87,7 @@ for(const width of [412,1280])test(`묶음마다 따로 박스 — 묶음 수 = 
     expect(b.w,`${kind} 박스 선`).toBeGreaterThan(0);expect(b.r,`${kind} 박스 모서리`).toBeGreaterThan(0);expect(b.transparent,`${kind} 박스 바탕`).toBe(false);
     const g=await page.evaluate(k=>{
       const li=document.querySelector(`#basketView [data-forget-section] .nbx-list > [data-nbx-kind="${k}"]`),box=li.querySelector('.nbx-group-rows'),sum=li.querySelector('summary');
-      const bx=box.getBoundingClientRect(),sx=sum.getBoundingClientRect(),lx=li.parentElement.getBoundingClientRect();
+      const bx=box.getBoundingClientRect(),sx=sum.getBoundingClientRect(),lx=li.closest('[data-basket-list]').getBoundingClientRect();
       return {inBox:box.contains(sum),headAbove:sx.bottom<=bx.top,fullWidth:Math.abs(bx.width-lx.width)<=1&&Math.abs(sx.width-lx.width)<=1,rows:box.querySelectorAll('[data-nbx-row]').length};
     },kind);
     expect(g.inBox,`${kind} 머리 줄은 박스 밖`).toBe(false);
@@ -146,6 +145,6 @@ test('서버가 접힘 칸을 아직 모르면(적용 전) 이번 접속만 접�
   await fixture(page,{width:412});
   await head(page,'family').click();
   await expect(grp(page,'family').locator('[data-nbx-row]')).toBeHidden();
-  await expect(head(page,'work')).toHaveText('■업무 2');
+  await expect(head(page,'work')).toHaveText('업무 · 잊지 말기 제안 2');
   await expect(grp(page,'work').locator('[data-nbx-row]')).toHaveCount(2);
 });

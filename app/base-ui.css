@@ -18,7 +18,7 @@
   --kptu-danger:#9a4048;
   --kptu-danger-soft:#faeeee;
   --kptu-info:#496b8c;
-  --kptu-info-soft:#eef4f8;
+  --kptu-info-soft:#eef4f8;--kptu-group-work-bg:#e4ebf1;--kptu-group-work-ink:#3a5774;--kptu-group-family-bg:#f1e8d6;--kptu-group-family-ink:#6f531c; /* V90-HM5 업무=푸른 회색·가족=옅은 베이지 한 쌍(잊지 말기 기억할 것 상자·제안 머리 줄·출처 표시). 줄 수 유지 */
   --kptu-accent:#66508c;
   --kptu-space-1:4px;
   --kptu-space-2:8px;
