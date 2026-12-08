@@ -164,8 +164,9 @@ def export_vision(model, spec, out: Path):
                       opset_version=17, dynamo=False)
     files = {'fp32': fp32}
     import onnx
-    from onnxconverter_common import float16
-    m16 = float16.convert_float_to_float16(onnx.load(str(fp32)), keep_io_types=True)
+    # float16 바꾸기는 onnxruntime 안의 같은 도구를 쓴다(onnxconverter-common 1.14는 protobuf 3.20.2에 묶여 onnx 1.18과 함께 못 깔림).
+    from onnxruntime.transformers.float16 import convert_float_to_float16
+    m16 = convert_float_to_float16(onnx.load(str(fp32)), keep_io_types=True)
     files['fp16'] = out / 'vision-fp16.onnx'
     onnx.save(m16, str(files['fp16']))
     from onnxruntime.quantization import QuantType, quantize_dynamic

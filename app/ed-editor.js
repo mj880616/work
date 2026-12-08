@@ -419,7 +419,9 @@ export async function createDocEditor({host, value = null, onChange = null, labe
   // their letters in the lists (a phone's, and [⋯]). [⋯] is the wide row's own last button; it opens the list of the less used buttons.
   buttons.gMore = btn('⋯', {edCmd: 'gMore', edGroup: 'wide'}, '더 보기');
   buttons.gMore.setAttribute('aria-haspopup', 'true'); buttons.gMore.setAttribute('aria-expanded', 'false');
-  for (const key of ['bullet', 'ordered', 'check', 'table']) wideIcon(buttons[key], blockIcon(key === 'ordered' ? 'orderedLine' : key));
+  // V90-IC1: 글머리·번호·할 일은 표시 하나만 크게(18px, ed-icons.js *Mark), 표는 그대로 16px 줄 그림.
+  for (const [key, icon] of [['bullet', 'bulletMark'], ['ordered', 'orderedMark'], ['check', 'checkMark']]) wideIcon(buttons[key], blockIcon(icon, 18));
+  wideIcon(buttons.table, blockIcon('table'));
   wideIcon(buttons.align, alignIcon('left'));
   wideIcon(buttons.gSym, (() => { const svg = svgEl('svg', {viewBox: '0 0 24 24', width: '16', height: '16', 'aria-hidden': 'true', focusable: 'false', fill: 'none', stroke: 'currentColor', 'stroke-width': '1.7', 'stroke-linecap': 'round'}); svg.append(svgEl('path', {d: 'M12 4v16M5.2 8l13.6 8M18.8 8 5.2 16'})); return svg; })());
   const panels = {};
@@ -2993,7 +2995,14 @@ export async function createDocEditor({host, value = null, onChange = null, labe
   // (the editor then kept the old cursor although letters were chosen on screen).
   view.dom.addEventListener('keyup', syncSelection);
   window.addEventListener('pointerup', syncSelection, true);
-  const keepFocus = e => { const b = e.target.closest('button'); if (b && !view.composing && view.hasFocus()) { syncSelection(); e.preventDefault(); } };
+  // V90-IC1(원인 — 사실): 키보드(Alt+F10·←→)로 줄 단추에 초점이 간 뒤 같은 단추를 마우스·손가락으로 누르면, 이미 :focus-visible인 단추라 누른 뒤에도 굵은 테두리가 남았다
+  // (마우스만으로는 재현되지 않음). 눌림이 포인터면 단추에서 초점을 한 번 놓아, 이어지는 누름이 포인터 초점(테두리 없음)으로 다시 잡게 한다.
+  const keepFocus = e => {
+    const b = e.target.closest('button');
+    if (!b || view.composing) return;
+    if (view.hasFocus()) { syncSelection(); e.preventDefault(); return; }
+    if (e.type === 'pointerdown' && b === document.activeElement && b.matches(':focus-visible')) b.blur();
+  };
   bar.addEventListener('pointerdown', keepFocus);
   bar.addEventListener('mousedown', keepFocus);
   ctx.addEventListener('mousedown', e => e.preventDefault());
