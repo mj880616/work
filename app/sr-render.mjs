@@ -91,8 +91,10 @@ function updates(block) {
 }
 // ED-통합편집기 ①b: one 'doc' block is the new editor's document, drawn by ed-render.mjs (cleaned allowlist, textContent
 // only, links http(s)·mailto, a photo only with a short https address from share-page-read) in the ed-doc.css look.
+// V91-BL1 ①(#3785): 글 칸은 노트 읽기와 같은 글 폭 묶음(ed-doc.css .line-w)을 쓴다 — 사진의 크기·자리(왼쪽·가운데 = 글 줄 왼쪽 끝,
+// 오른쪽 = 글 줄 오른쪽 끝, 글 폭 넘게 = 칸 가운데)가 노트 화면과 같아진다. 글 폭은 읽기 폭(sr-blocks.css가 --line-w를 --ds-read-line-width로).
 function doc(block, media) {
-  const box = el('section', 'sr-block sr-doc');
+  const box = el('section', 'sr-block sr-doc line-w');
   box.append(renderDoc(block.doc, media));
   return box;
 }

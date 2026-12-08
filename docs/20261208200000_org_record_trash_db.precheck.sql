@@ -1,0 +1,30 @@
+-- SELECT only. Run before dry-run/apply (approved DB workflow or SQL Editor, phone path C). pg_catalog·migration 기록만 읽는다(앱 표 줄·행 수·이름·본문 없음).
+-- 적용 전 기대: 예/아니오 항목은 모두 예. 해시 항목은 사후 확인과 비교용으로 값만 남긴다(기록).
+-- expect: new migration absent = 예
+-- expect: step one applied = 예
+-- expect: deleted_at on three = 예
+-- expect: trash hidden policies on three = 예
+-- expect: trash trigger function absent = 예
+-- expect: trash triggers absent = 예
+-- expect: trash indexes absent = 예
+-- expect: no other delete trigger on three = 예
+-- expect: needed columns present = 예
+-- expect: replaced functions match repository = 예
+-- expect: RLS enabled and not forced on three = 예
+-- expect: owner policies hash = 기록
+-- expect: table grants hash = 기록
+-- expect: columns hash = 기록
+select 'new migration absent' as item,case when not exists(select 1 from supabase_migrations.schema_migrations where version='20261208200000') then '예' else '아니오' end as value
+union all select 'step one applied',case when (select count(*) from supabase_migrations.schema_migrations where version='20261208100000' and name='org_record_trash_cols')=1 then '예' else '아니오' end
+union all select 'deleted_at on three',case when (select count(*) from pg_attribute where attrelid in (to_regclass('public.app_suborganization_updates'),to_regclass('public.app_suborganization_status_items'),to_regclass('public.app_suborganization_timeline')) and attname='deleted_at' and atttypid='timestamptz'::regtype and not attisdropped)=3 then '예' else '아니오' end
+union all select 'trash hidden policies on three',case when (select count(*) from pg_policy where polrelid in (to_regclass('public.app_suborganization_updates'),to_regclass('public.app_suborganization_status_items'),to_regclass('public.app_suborganization_timeline')) and polname like 'app_suborganization_%_trash_hidden' and not polpermissive and polroles=array['authenticated'::regrole]::oid[])=3 then '예' else '아니오' end
+union all select 'trash trigger function absent',case when to_regprocedure('private.app_trash_org_record_before_delete()') is null then '예' else '아니오' end
+union all select 'trash triggers absent',case when not exists(select 1 from pg_trigger where tgrelid in (to_regclass('public.app_suborganization_updates'),to_regclass('public.app_suborganization_status_items'),to_regclass('public.app_suborganization_timeline')) and tgname like '%trash%') then '예' else '아니오' end
+union all select 'trash indexes absent',case when to_regclass('public.app_suborganization_updates_trash_idx') is null and to_regclass('public.app_suborganization_status_items_trash_idx') is null and to_regclass('public.app_suborganization_timeline_trash_idx') is null then '예' else '아니오' end
+union all select 'no other delete trigger on three',case when not exists(select 1 from pg_trigger where tgrelid in (to_regclass('public.app_suborganization_updates'),to_regclass('public.app_suborganization_status_items'),to_regclass('public.app_suborganization_timeline')) and not tgisinternal and (tgtype::integer & 8)<>0) then '예' else '아니오' end
+union all select 'needed columns present',case when (select count(*) from pg_attribute where attrelid=to_regclass('public.app_suborganization_updates') and not attisdropped and attname in ('id','organization_id','raw_text','occurred_at','updated_at'))=5 and (select count(*) from pg_attribute where attrelid=to_regclass('public.app_suborganization_status_items') and not attisdropped and attname in ('id','organization_id','title','body'))=4 and (select count(*) from pg_attribute where attrelid=to_regclass('public.app_suborganization_timeline') and not attisdropped and attname in ('id','organization_id','title','summary','event_date'))=5 and (select count(*) from pg_attribute where attrelid=to_regclass('public.app_suborganizations') and not attisdropped and attname in ('id','workspace_id','name','deleted_at'))=4 then '예' else '아니오' end
+union all select 'replaced functions match repository',case when (select count(*) from pg_proc where (oid=to_regprocedure('public.app_trash_list(text)') and prosecdef and md5(prosrc)='f92a676a4f05feedd77d36a5c8e9cb86') or (oid=to_regprocedure('public.app_trash_restore(text,uuid)') and prosecdef and md5(prosrc)='952f0e4b40b3618fe73efe0f83f68cb3') or (oid=to_regprocedure('public.app_trash_purge(text,uuid)') and prosecdef and md5(prosrc)='066989be7ae51a8e933d6908f598103f') or (oid=to_regprocedure('public.app_mcp_write_undo(uuid)') and not prosecdef and md5(prosrc)='ae109383d39373285766dd7e232c067d'))=4 then '예' else '아니오' end
+union all select 'RLS enabled and not forced on three',case when (select count(*) from pg_class where oid in (to_regclass('public.app_suborganization_updates'),to_regclass('public.app_suborganization_status_items'),to_regclass('public.app_suborganization_timeline')) and relrowsecurity and not relforcerowsecurity)=3 then '예' else '아니오' end
+union all select 'owner policies hash',(select md5(string_agg(polrelid::regclass::text||'.'||polname||':'||polcmd::text||':'||polpermissive::text||':'||polroles::text||':'||coalesce(pg_get_expr(polqual,polrelid),'')||':'||coalesce(pg_get_expr(polwithcheck,polrelid),''),'|' order by polrelid::regclass::text,polname)) from pg_policy where polrelid in (to_regclass('public.app_suborganization_updates'),to_regclass('public.app_suborganization_status_items'),to_regclass('public.app_suborganization_timeline')))
+union all select 'table grants hash',(select md5(string_agg(relname||':'||coalesce(relacl::text,'none'),'|' order by relname)) from pg_class where oid in (to_regclass('public.app_suborganization_updates'),to_regclass('public.app_suborganization_status_items'),to_regclass('public.app_suborganization_timeline')))
+union all select 'columns hash',(select md5(string_agg(attrelid::regclass::text||'.'||attname||':'||format_type(atttypid,atttypmod)||':'||attnotnull::text||':'||coalesce(attacl::text,'none'),'|' order by attrelid::regclass::text,attnum)) from pg_attribute where attrelid in (to_regclass('public.app_suborganization_updates'),to_regclass('public.app_suborganization_status_items'),to_regclass('public.app_suborganization_timeline')) and attnum>0 and not attisdropped);

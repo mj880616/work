@@ -206,69 +206,70 @@ test('편집 권한이 없으면 입력칸과 저장 버튼이 보이지 않고 
   expect(await page.evaluate(()=>window.__updatePosts.length)).toBe(0);
 });
 
-test('기록 삭제는 확인 후 해당 항목만 지우고, 취소하면 요청 없이 그대로 둔다',async({page})=>{
+// TRASH-조직기록 ②(이슈 #3636): 조직 기록·메모 [삭제]는 묻지 않고 휴지통으로(서버 삭제 가로채기) + '…휴지통으로 옮겼어요 · [되돌리기]'(K1: 되돌리기가 있으면 확인 없음).
+const undoLine=page=>page.locator('[data-undo-notice]');
+test('기록 [삭제]는 묻지 않고 그 항목만 휴지통으로 옮기고, [되돌리기]로 원래 자리에 돌아온다',async({page})=>{
   await openRail(page);
   await page.locator('#wdInboxText').fill('삭제할 기록');
   await page.locator('#wdInboxSave').click();
   const rows=page.locator('#wdUpdates .wd-log-row');
   await expect(rows).toHaveCount(2);
-  // ORG-기록수정삭제: [삭제] sits in the record's ⋯ (no separate red button) and still asks once more.
+  // ORG-기록수정삭제: [삭제] sits in the record's ⋯ (no separate red button).
   await expect(rows.nth(0).getByRole('button',{name:'기록 삭제'})).toHaveCount(0);
   await deleteRecord(page,rows.nth(0));
-  expect(await answerAsk(page,false)).toBe('이 기록을 삭제할까요?');
-  await expect(rows).toHaveCount(2);
-  expect(await page.evaluate(()=>window.__deletes.length)).toBe(0);
-  await deleteRecord(page,rows.nth(0));
-  await answerAsk(page,true);
+  await expect(undoLine(page).locator('[data-undo-text]')).toHaveText('기록을 휴지통으로 옮겼어요.');
+  await expect(page.locator('.kptu-ask')).toHaveCount(0);
   await expect(rows).toHaveCount(1);
   await expect(rows.nth(0).locator('p')).toHaveText('지난주 지부장 통화: 인력 요구안 확정');
-  await expect(page.locator('#toast')).toHaveText('기록을 삭제했습니다.');
   const deletes=await page.evaluate(()=>window.__deletes);
-  expect(deletes).toEqual([{path:'/rest/v1/app_suborganization_updates?id=eq.up-2&organization_id=eq.org-rail&select=id',prefer:'return=representation'}]);
+  expect(deletes).toEqual([{path:'/rest/v1/app_suborganization_updates?id=eq.up-2&organization_id=eq.org-rail',prefer:'return=minimal'}]);
+  await undoLine(page).getByRole('button',{name:'되돌리기'}).click();
+  await expect(rows).toHaveCount(2);
+  await expect(rows.filter({hasText:'삭제할 기록'})).toHaveCount(1);
+  expect(await page.evaluate(()=>window.__recRestores)).toEqual(['up-2']);
 });
 
-test('예전 메모는 읽기 전용이고 확인 후 삭제만 할 수 있다',async({page})=>{
+test('예전 메모는 읽기 전용이고 [삭제]는 묻지 않고 휴지통으로 옮긴다',async({page})=>{
   await openRail(page);
   await page.locator('#wdMore [data-wd-tab="recent"]').click();
   const memo=page.locator('#wdItems .wd-row');
   await expect(memo).toHaveCount(1);
   await memo.getByRole('button',{name:'메모 삭제'}).click();
-  await answerAsk(page,false);
-  await expect(memo).toHaveCount(1);
-  expect(await page.evaluate(()=>window.__deletes.length)).toBe(0);
-  await memo.getByRole('button',{name:'메모 삭제'}).click();
-  expect(await answerAsk(page,true)).toBe('이 메모를 삭제할까요?');
+  await expect(undoLine(page).locator('[data-undo-text]')).toHaveText('메모를 휴지통으로 옮겼어요.');
+  await expect(page.locator('.kptu-ask')).toHaveCount(0);
   await expect(page.locator('#wdItems [data-wait-empty]')).toHaveText('없음');
-  await expect(page.locator('#toast')).toHaveText('메모를 삭제했습니다.');
   const deletes=await page.evaluate(()=>window.__deletes);
-  expect(deletes).toEqual([{path:'/rest/v1/app_suborganization_status_items?id=eq.memo-1&organization_id=eq.org-rail&select=id',prefer:'return=representation'}]);
+  expect(deletes).toEqual([{path:'/rest/v1/app_suborganization_status_items?id=eq.memo-1&organization_id=eq.org-rail',prefer:'return=minimal'}]);
   await expect(page.locator('#wdMonthSummary')).toHaveText('9월 정책교섭과 인력대응 진행 중');
   await expect(page.locator('#wdYearSummary')).toHaveText('산별전환과 안전인력 사업 추진');
   await expect(page.locator('#wdMonthSummary button,#wdYearSummary button')).toHaveCount(0);
 });
 
-test('삭제 요청이 실패하거나 지워진 행이 없으면 항목을 그대로 두고 안내한다',async({page})=>{
+test('삭제 요청이 실패하거나 휴지통에서 확인하지 못하면 항목을 그대로 두고 안내하고, 휴지통 준비 전에는 요청을 보내지 않는다',async({page})=>{
   await openRail(page);
   const row=page.locator('#wdUpdates .wd-log-row');
   const del=row.getByRole('button',{name:'기록 메뉴'});
   await page.evaluate(()=>{window.__failDelete=true});
   await deleteRecord(page,row);
-  await answerAsk(page,true);
-  await expect(page.locator('#toast')).toHaveText('기록을 삭제하지 못했어요. 네트워크 오류');
+  await expect(page.locator('#toast')).toHaveText('삭제하지 못했어요. 네트워크 오류');
   await expect(row).toHaveCount(1);
   await expect(del).toBeEnabled();
   await page.evaluate(()=>{window.__failDelete=false;window.__deleteNoRows=true});
   await deleteRecord(page,row);
-  await answerAsk(page,true);
-  await expect(page.locator('#toast')).toHaveText('기록을 삭제하지 못했어요. 권한이 없거나 이미 없는 항목입니다.');
+  await expect(page.locator('#toast')).toHaveText('삭제 요청은 보냈지만 휴지통에서 확인하지 못했어요. 보관 창의 휴지통을 확인해 주세요.');
   await expect(row).toHaveCount(1);
   await expect(row.locator('p')).toHaveText('지난주 지부장 통화: 인력 요구안 확정');
   await page.locator('#wdMore [data-wd-tab="recent"]').click();
   await page.locator('#wdItems').getByRole('button',{name:'메모 삭제'}).click();
-  await answerAsk(page,true);
-  await expect(page.locator('#toast')).toHaveText('메모를 삭제하지 못했어요. 권한이 없거나 이미 없는 항목입니다.');
+  await expect(page.locator('#toast')).toHaveText('삭제 요청은 보냈지만 휴지통에서 확인하지 못했어요. 보관 창의 휴지통을 확인해 주세요.');
   await expect(page.locator('#wdItems .wd-row')).toHaveCount(1);
   expect(await page.evaluate(()=>window.__deletes.length)).toBe(3);
+  // 서버에 조직 기록 휴지통이 아직 없으면(DB 적용 전) 영구 삭제가 되지 않게 요청을 보내지 않는다.
+  await page.evaluate(()=>{window.__deleteNoRows=false;window.__trashMissing=true});
+  await page.locator('#wdItems').getByRole('button',{name:'메모 삭제'}).click();
+  await expect(page.locator('#toast')).toHaveText('조직 기록 휴지통은 준비 중입니다. 준비가 끝나기 전에는 삭제할 수 없어요.');
+  expect(await page.evaluate(()=>window.__deletes.length)).toBe(3);
+  await expect(page.locator('#wdItems .wd-row')).toHaveCount(1);
 });
 
 test('편집 권한이 없으면 기록·메모 삭제 버튼이 없고 삭제 요청도 보내지 않는다',async({page})=>{
@@ -293,6 +294,7 @@ test('편집 권한이 없으면 기록·메모 삭제 버튼이 없고 삭제 �
   await page.locator('#forged-wdMemoDel').click();
   expect(dialogs).toBe(0);
   await expect(page.locator('.kptu-ask')).toHaveCount(0);
+  await expect(page.locator('[data-undo-notice]')).toHaveCount(0);
   expect(await page.evaluate(()=>window.__deletes.length)).toBe(0);
   await expect(page.locator('#wdUpdates .wd-log-row')).toHaveCount(1);
   await expect(page.locator('#wdItems .wd-row')).toHaveCount(1);

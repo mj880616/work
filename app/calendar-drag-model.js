@@ -68,6 +68,14 @@ export function updateBody(fresh,next){
   return body;
 }
 
+// V91-CD1 Ctrl+끌기 = 복사: 일정 만들기(create-event) 요청 본문. 제목·메모·장소·담당조직·종일 여부·캘린더는 Google에서 방금 읽은 값 그대로,
+// 시간만 놓은 자리(next)다. 일정 자신의 색이 있을 때만 color_hex를 보낸다(없으면 캘린더 색을 그대로 따른다). 반복 규칙은 보내지 않는다 = 그 한 회차만 복사.
+export function createBody(fresh,next){
+  const body=updateBody(fresh,next);delete body.event_id;body.action='create-event';
+  if(fresh.color)body.color_hex=String(fresh.color);
+  return body;
+}
+
 // 끄는 동안 카드에 보일 바뀔 시간.
 const md=key=>{const p=seoulParts(key);return `${p.month+1}월 ${p.day}일`};
 export function label(next){
