@@ -470,6 +470,12 @@
 .theme-panel .theme-choices button:first-child{ border-top:0; }
 .theme-panel .theme-choices button[aria-pressed="true"]{ color:var(--ds-kind-other-ink); background:var(--ds-kind-other-soft); }
 .theme-panel .theme-selected{ font-size:var(--ds-text-meta); }
+/* V91-TC1: PC(마우스, 761px~)는 화면 색 줄을 촘촘하게(공용 작은 높이) — 색 9줄 + 버튼·탭 색 + 미리 보기가 스크롤 없이 한 번에 보인다.
+   목록 바깥 상자·줄 사이 선은 없앤다(창 테두리 안에 상자가 또 겹치지 않게). 폰·터치는 위 44px 줄 그대로. */
+@media (min-width:761px) and (pointer:fine){
+  .theme-panel .theme-choices{ border:0; border-radius:0; }
+  .theme-panel .theme-choices button{ min-height:var(--ds-compact-height); padding-block:0; border-top:0; border-radius:var(--kptu-radius-sm); }
+}
 
 /* 계정 메뉴(PC 사이드바 [계정 ▾]): 메뉴 줄 44px·13px·400, 로그아웃은 빨강. */
 .account-panel{ border-radius:var(--ds-radius-box); box-shadow:var(--kptu-shadow-float); }

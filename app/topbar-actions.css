@@ -186,12 +186,6 @@ a.account-action{text-decoration:none;box-sizing:border-box}
 .account-action[data-theme-open]::before{content:"▾";content:"▾" / "";float:right;order:2;margin-left:6px;font-size:.85em;color:var(--kptu-muted)}
 #themeModal.theme-anchored .theme-panel{position:fixed;overflow:auto;--pin-pad-x:var(--kptu-space-3,10px);--pin-pad-y:var(--kptu-space-2,8px);box-shadow:var(--kptu-shadow-float)}
 #themeModal.theme-anchored .theme-panel>.theme-tone{margin-bottom:var(--kptu-space-3,10px)}
-/* V91-TC1(명진 12/08 "스크롤 하게 할 필요 없잖아"): PC(마우스)는 화면 색 줄을 촘촘하게(공용 작은 높이) — 색 9줄 + 버튼·탭 색 + 미리 보기가 스크롤 없이 한 번에.
-   목록 바깥 상자·줄 사이 선은 없앤다(창 테두리 안에 상자가 또 겹치지 않게). 폰·터치는 그대로 44px 줄. */
-@media (min-width:761px) and (pointer:fine){
-  #themeModal .theme-panel .theme-choices{border:0;border-radius:0}
-  #themeModal .theme-panel .theme-choices button{min-height:var(--ds-compact-height);padding-block:0;border-top:0;border-radius:var(--kptu-radius-sm)}
-}
 
 /* UI-화면이름줄도구(S70-53 ORG-머리줄한줄): 화면 이름 줄 오른쪽 끝의 그 화면 만들기·⋯ 자리(screen-tools.js가 채움 — 지금은 조직 관리 #soTeamTools).
    폰·폴드(~760px)는 앱 머리 줄 [아이콘 · 이름 · (폴드: 찾기)] 오른쪽 끝. PC 틀(761px~)은 S71-59부터 화면 안 첫 줄 오른쪽 끝(아래 .screen-line-slot).

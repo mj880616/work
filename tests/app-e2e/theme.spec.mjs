@@ -480,7 +480,7 @@ test('THEME-흙빛·탭색: 뺀 색·뺀 버튼·탭 색을 저장한 사람은 
  expect(errors).toEqual([]);
 });
 
-// V91-TC1(명진 2026-12-08 "굳이 스크롤 하게 할 필요 없잖아 / 다 보여줘 PC에서 / 닫기 버튼이 색 표랑 여백 없이 붙는 것·테두리 단추 싫음"):
+// V91-TC1(사용자 2026-12-08 "굳이 스크롤 하게 할 필요 없잖아 / 다 보여줘 PC에서 / 닫기 버튼이 색 표랑 여백 없이 붙는 것·테두리 단추 싫음"):
 // PC(마우스)는 화면 색 9줄 + 버튼·탭 색 + 미리 보기가 스크롤 없이 한 번에 보이고, 머리 줄의 닫기는 테두리 없는 × 아이콘이다.
 test('PC 1280x720: the theme window shows everything without scrolling and closes with a borderless × icon',async({page})=>{
  await page.setViewportSize({width:1280,height:720});await installViewPrefsServer(page);await mockApp(page);
