@@ -6,6 +6,7 @@ import {testOrigin} from './helpers/test-origin.mjs';
 import {showAllReportWeeks} from './helpers/report-week.mjs';
 import {selectMeetingRound,openMeetingResult,mrdMenu,showReportsOf} from './helpers/meeting-open.mjs';
 
+import {fillRecordText} from './helpers/record-doc.mjs';
 test.use({timezoneId:'Asia/Seoul'});
 
 function state(){
@@ -50,7 +51,7 @@ test('PC 1280: 수정한 내용이 있는데 다른 차수를 누르면 그 자�
   // MTG-프로젝트합치기 3단계: 세 차수가 서로 다른 주라 [전체]로 모든 주를 보고 차수를 옮겨 다닌다.
   await showAllReportWeeks(page);
   await expect(result(page)).toHaveAttribute('data-meeting-result','rail-3');
-  await mrdMenu(page,'edit');await result(page).locator('#mrdEditNotes').fill('수정한 특이사항');
+  await mrdMenu(page,'edit');await fillRecordText(result(page).locator('#mrdEditNotes'),'수정한 특이사항');
   await round(page,'rail-2').click();
   const line=result(page).locator('#mrdLeave');await expect(line).toBeVisible();await expect(line).toContainText('수정한 내용을 저장할까요?');
   await expect(line.locator('button')).toHaveText(['저장','저장 안 함']);
@@ -59,7 +60,7 @@ test('PC 1280: 수정한 내용이 있는데 다른 차수를 누르면 그 자�
   await line.getByRole('button',{name:'저장 안 함'}).click();
   await expect(result(page)).toHaveAttribute('data-meeting-result','rail-2');await expect(result(page).locator('#mrdEditor')).toBeHidden();expect(s.meetingWrites).toHaveLength(0);
   // 저장을 고르면 저장한 뒤 넘어간다.
-  await mrdMenu(page,'edit');await result(page).locator('#mrdEditNotes').fill('저장할 특이사항');
+  await mrdMenu(page,'edit');await fillRecordText(result(page).locator('#mrdEditNotes'),'저장할 특이사항');
   await round(page,'rail-1').click();await expect(result(page).locator('#mrdLeave')).toBeVisible();
   await result(page).locator('#mrdLeaveSave').click();
   await expect.poll(()=>s.meetingWrites.at(-1)?.notes).toBe('저장할 특이사항');

@@ -15,6 +15,7 @@ import { SHEET, chosenKeys, openPicker, offeredKeys, toggleKeys, removeKey } fro
 
 import {addReport} from './helpers/report-add.mjs';
 import {reportBoxesInChip,openReportBoxes,closeReportBoxes} from './helpers/report-boxes.mjs';
+import {fillRecordText} from './helpers/record-doc.mjs';
 test.use({timezoneId:'Asia/Seoul'});
 
 const BASE=process.env.APP_E2E_ORIGIN||'http://127.0.0.1:8123';
@@ -130,8 +131,8 @@ test('new meeting creates a Google follow-up linked to the meeting and project',
   await fillDateTime(page,'#meetingAt','2026-09-25T14:00');
   await page.locator('#meetingPlaces').click();await openFolds(page.locator('#reportPlacesSheet'));await page.locator('#reportPlacesSheet [data-sheet-value]').filter({hasText:/하위/}).first().click();await page.locator('#reportPlacesSheet').getByRole('button',{name:'저장',exact:true}).click();
   const raw='  첫 줄\n둘째 줄\n마지막 줄  ';
-  await page.locator('#meetingTranscript').fill(raw);
-  await page.locator('#meetingNotes').fill('특이사항\n둘째 줄');
+  await fillRecordText(page.locator('#meetingTranscript'),raw);
+  await fillRecordText(page.locator('#meetingNotes'),'특이사항\n둘째 줄');
   // 넣은 할 일은 할 일 화면과 같은 줄(동그라미·이름·기한·⋯)로 보이고, 저장할 때 함께 만든다.
   await page.locator('#meetingActionTitle').fill('결과 공유');
   await page.locator('#meetingActionDue').fill('2026-09-30');
@@ -200,7 +201,7 @@ test('repeated meeting save submits one meeting and one Google follow-up',async(
   await addReport(page);
   await fillMeetingName(page,'중복 방지 회의');
   await fillDateTime(page,'#meetingAt','2026-09-29T09:00');
-  await page.locator('#meetingTranscript').fill('결과');
+  await fillRecordText(page.locator('#meetingTranscript'),'결과');
   await page.locator('.meeting-action-title').fill('후속');
   await page.locator('#saveMeetingBtn').evaluate(button=>{button.click();button.click()});
   await expect.poll(()=>meetingPosts).toBeGreaterThanOrEqual(1);
@@ -229,7 +230,7 @@ test('meeting follow-ups without a picked day are due today, picked days stay',a
   await addReport(page);
   await fillMeetingName(page,'기한 회의');
   await fillDateTime(page,'#meetingAt','2026-09-29T09:00');
-  await page.locator('#meetingTranscript').fill('결과');
+  await fillRecordText(page.locator('#meetingTranscript'),'결과');
   await page.locator('#meetingActionTitle').fill('선택한 날 후속');
   await page.locator('#meetingActionDue').fill('2026-09-30');
   await page.locator('#meetingActionAdd').click();
@@ -256,7 +257,7 @@ test('failed meeting create restores its save button for a retry',async({page})=
   await addReport(page);
   await fillMeetingName(page,'재시도 회의');
   await fillDateTime(page,'#meetingAt','2026-09-29T09:00');
-  await page.locator('#meetingTranscript').fill('결과');
+  await fillRecordText(page.locator('#meetingTranscript'),'결과');
   await page.locator('#saveMeetingBtn').click();
   await expect(page.locator('#meetingStatus')).toHaveClass(/error/);
   await expect(page.locator('#saveMeetingBtn')).toBeEnabled();
@@ -277,7 +278,7 @@ test('a Google follow-up failure leaves the saved meeting available without anot
   await addReport(page);
   await fillMeetingName(page,'새 회의');
   await fillDateTime(page,'#meetingAt','2026-09-25T14:00');
-  await page.locator('#meetingTranscript').fill('회의 결과');
+  await fillRecordText(page.locator('#meetingTranscript'),'회의 결과');
   await page.locator('.meeting-action-title').fill('후속');
   await page.locator('#saveMeetingBtn').click();
   await expect(page.locator('#meetingModal')).toBeHidden();
@@ -306,7 +307,7 @@ test('meeting material upload attempts every selected file and reports partial f
   await addReport(page);
   await fillMeetingName(page,'자료 첨부 회의');
   await fillDateTime(page,'#meetingAt','2026-09-25T14:00');
-  await page.locator('#meetingTranscript').fill('회의 결과 원문');
+  await fillRecordText(page.locator('#meetingTranscript'),'회의 결과 원문');
   await page.locator('#meetingFiles').setInputFiles([
     {name:'자료1.txt',mimeType:'text/plain',buffer:Buffer.from('one')},
     {name:'자료2.txt',mimeType:'text/plain',buffer:Buffer.from('two')}
@@ -419,7 +420,7 @@ test('meeting names keep colors after reload and after older meetings are added'
   await addReport(page);
   await page.locator('#meetingNameSelect').selectOption({label:'궤도협의회'});
   await fillDateTime(page,'#meetingAt','2026-10-03T10:00');
-  await page.locator('#meetingTranscript').fill('모의 결과');
+  await fillRecordText(page.locator('#meetingTranscript'),'모의 결과');
   await page.locator('#saveMeetingBtn').click();
   await expect(byId('added')).toBeVisible();
   expect(await stripe(byId('added'))).toBe(original.a1);
@@ -691,8 +692,8 @@ test('meeting edit preserves legacy name fields when the user does not rename th
   await expect(page.locator('#mrdEditAt')).toHaveValue('2026-09-17T19:00');
   await expect(page.locator('#mrdEditProject option[value="child"]')).toContainText('↳');
   const raw='  수정 원문 첫 줄\n둘째 줄\n마지막 줄  ';
-  await page.locator('#mrdEditTranscript').fill(raw);
-  await page.locator('#mrdEditNotes').fill('수정 특이사항\n둘째 줄');
+  await fillRecordText(page.locator('#mrdEditTranscript'),raw);
+  await fillRecordText(page.locator('#mrdEditNotes'),'수정 특이사항\n둘째 줄');
   await page.locator('#mrdSaveEdit').click();
   await expect.poll(()=>saved).not.toBeNull();
   expect(saved.transcript_text).toBe(raw);
