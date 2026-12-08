@@ -134,9 +134,24 @@ export function filedProjects(note, docs = []) {
   }
   return [...seen.values()];
 }
+// V90-TG1 노트 태그 칸: 태그만 바꾸는 저장(읽기 화면의 [+ 태그]·칩 ×). 본문·제목은 보내지 않는다(본문 #글자는 태그가 아니다).
+// 다른 노트 저장과 같은 owner-RLS PATCH, 읽은 판(updated_at)이 그대로일 때만 바뀐다(다른 곳에서 바뀌었으면 note_changed).
+export function validateNoteTags(tags) {
+  if (!Array.isArray(tags) || tags.length > 50 || tags.some(t => typeof t !== 'string' || !t || [...t].length > 40)) throw new Error('태그를 확인해 주세요.');
+  return tags;
+}
+export async function saveNoteTags(id, {tags, version}, rt = window.KPTURuntime, now = new Date()) {
+  const checked = validateNoteTags(tags);
+  if (typeof version !== 'string' || !Number.isFinite(Date.parse(version))) throw Object.assign(new Error('노트를 다시 불러온 뒤 저장해 주세요.'), {code:'note_changed'});
+  const where = `/rest/v1/app_notes?id=eq.${encodeURIComponent(id)}&workspace_id=eq.${workspace(rt)}&kind=eq.note&updated_at=eq.${encodeURIComponent(version)}&select=${noteFields()}`;
+  const saved = await rt.api(where, {method:'PATCH', prefer:'return=representation', body:{tags:checked, updated_at:now.toISOString()}});
+  if (!Array.isArray(saved) || saved.length !== 1) throw Object.assign(new Error('노트가 그사이 바뀌었어요. 다시 불러온 뒤 저장해 주세요.'), {code:'note_changed'});
+  return saved[0];
+}
 // MEMO-노트: notes are listed by the day they were last changed.
 // ED③ 노트: doc = the new editor's saved form ({v:'ed1', doc}; null = a note written before it, shown the old way).
-const NOTE_FIELDS = 'id,title,raw_text,occurred_at,created_at,updated_at,archived_at,ai_export_allowed,attachments,metadata,doc';
+// V90-TG1: tags = 노트 태그 칸(app_notes.tags, migration 20261208210000 — 이 화면은 그 칸이 운영에 적용된 뒤에만 배포한다).
+const NOTE_FIELDS = 'id,title,raw_text,occurred_at,created_at,updated_at,archived_at,ai_export_allowed,attachments,metadata,doc,tags';
 // NOTE-하위노트: 상위 노트 칸(app_notes.parent_note_id, migration 20261203120000)이 서버에 아직 없으면 지금 칸들로만 읽고(parentColumn=false)
 // 하위 노트 기능만 '준비 중'으로 둔다(메뉴 항목 없음). 칸이 있으면 모든 노트 읽기·저장 답에 같이 받아, 저장 뒤에도 하위 노트가 최상위로 튀지 않는다.
 let parentColumn = null;
@@ -243,8 +258,10 @@ export async function createNoteDoc({title, raw_text, markdown, doc, ai_export_a
 // (a pin or folder write does not move updated_at, so it never blocks this save either).
 // FORGET-노트고르기 aiExcluded: the PATCH applies only to a note kept out of AI material (ai_export_allowed=false, family notes); another
 // note is refused the same way (code note_changed), so a family line never lands in a note the AI reads.
-export async function saveNoteDoc(id, {title, raw_text, markdown, doc, version, aiExcluded = false}, rt = window.KPTURuntime) {
+export async function saveNoteDoc(id, {title, raw_text, markdown, doc, version, tags, aiExcluded = false}, rt = window.KPTURuntime) {
   const body = {title:validateNoteTitle(title), raw_text:validateNoteBody(raw_text)};
+  // V90-TG1: 고치기 화면의 [저장]은 태그 칸도 함께 보낸다(넘기지 않으면 태그 칸은 그대로).
+  if (tags !== undefined) body.tags = validateNoteTags(tags);
   if (doc !== undefined) {
     if (!doc || typeof doc !== 'object') throw new Error('노트 서식을 확인해 주세요.');
     if (typeof version !== 'string' || !Number.isFinite(Date.parse(version))) throw Object.assign(new Error('노트를 다시 불러온 뒤 저장해 주세요.'), {code:'note_changed'});

@@ -1,26 +1,28 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {noteTags, tagGroups, noteHasTag, tagKey} from '../app/note-tags.mjs';
+import {tagsOfNote, tagGroups, noteHasTag, tagKey, normalTags} from '../app/note-tags.mjs';
 
-// NOTE-읽생기아이디어 1단계: 해시태그 읽기(따로 저장 없음). 이름·글은 지어낸 것. 옛 댓글 계산은 S69-94에서 메모(tests/memo-model.test.mjs)로 옮겼다.
-test('hashtags: #word at line start or after a space/bracket; headings, ##, url anchors and numbers are not tags', () => {
-  assert.deepEqual(noteTags('#읽기 오늘 글\n본문 #생각정리, (#질문) "#인용"'), ['읽기', '생각정리', '질문', '인용']);
-  assert.deepEqual(noteTags('# 제목\n## 소제목\n###\nhttps://a.example/p#part 와 page#x'), []);
-  assert.deepEqual(noteTags('#1755 #2026 #a1 #_x'), ['a1', '_x']);
-  assert.deepEqual(noteTags('#Book #book #BOOK'), ['Book'], '대소문자는 하나로, 처음 모양');
-  assert.deepEqual(noteTags('#끝- #a_b-c'), ['끝', 'a_b-c']);
-  assert.equal(noteTags('#' + '가'.repeat(41)).length, 0, '41자는 태그 아님');
-  assert.deepEqual(noteTags('#' + '가'.repeat(40)), ['가'.repeat(40)]);
-  assert.deepEqual(noteTags(null), []);
+// V90-TG1(#3777): 노트 태그 원본은 노트 표의 태그 칸(tags) 하나. 본문·제목의 #글자는 태그가 아니다. 이름·글은 지어낸 것.
+test('tags come from the tags column only: #words in the title or body are plain letters', () => {
+  assert.deepEqual(tagsOfNote({title: '가상 회의 #제목글자', raw_text: '#본문글자 오늘 글\n#가상줄', tags: []}), []);
+  assert.deepEqual(tagsOfNote({title: '가상', raw_text: '#본문글자', tags: ['가상태그']}), ['가상태그']);
+  assert.deepEqual(tagsOfNote({title: '칸 없는 옛 행', raw_text: '#본문글자'}), [], '칸이 없으면 빈 목록(본문을 읽지 않음)');
+  assert.deepEqual(tagsOfNote(null), []);
 });
 
-test('tag groups: count per tag (one per note), most used first then by name; filter by key', () => {
+test('stored list is cleaned for the screen: same tag once (any case, first shape), non-strings dropped', () => {
+  assert.deepEqual(normalTags(['Book', 'book', 'BOOK', '가상']), ['Book', '가상']);
+  assert.deepEqual(normalTags(['가상', null, 3, '', '나']), ['가상', '나']);
+  assert.deepEqual(normalTags('가상'), []);
+});
+
+test('tag groups: count per tag (one per note), most used first then by name; filter by key — body #words do not count', () => {
   const notes = [
-    {id: 'a', title: '가 #읽기', raw_text: '#읽기 #생각'},
-    {id: 'b', title: '나', raw_text: '본문 #생각'},
-    {id: 'c', title: '다', raw_text: '#가나다 #생각'},
+    {id: 'a', title: '가 #읽기', raw_text: '#생각', tags: ['읽기', '생각']},
+    {id: 'b', title: '나', raw_text: '본문 #생각 #읽기', tags: ['생각']},
+    {id: 'c', title: '다', raw_text: '#가나다', tags: ['가나다', '생각']},
   ];
   assert.deepEqual(tagGroups(notes).map(g => [g.tag, g.count]), [['생각', 3], ['가나다', 1], ['읽기', 1]]);
   assert.equal(noteHasTag(notes[0], tagKey('읽기')), true);
-  assert.equal(noteHasTag(notes[1], tagKey('읽기')), false);
+  assert.equal(noteHasTag(notes[1], tagKey('읽기')), false, '본문에 #읽기가 있어도 태그 칸에 없으면 아님');
 });
