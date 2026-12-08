@@ -1,0 +1,341 @@
+[
+ {
+  "vp": "pc",
+  "results": {
+   "A 글 열기": {
+    "ms": 1300,
+    "asks": 3,
+    "askList": [
+     "home",
+     "post:11",
+     "board:aa"
+    ],
+    "documents": 1,
+    "files": 12,
+    "url": "/post/1111111111",
+    "seq": [
+     "loading|b0|p0||busy",
+     "post|b2|p2|첫 글|"
+    ]
+   },
+   "B 게시판 누르기": {
+    "ms": 918,
+    "asks": 2,
+    "askList": [
+     "home",
+     "board:bb"
+    ],
+    "documents": 1,
+    "files": 12,
+    "url": "/board/bbbbbbbbbb",
+    "seq": [
+     "loading|b0|p0||busy",
+     "board|b2|p1||"
+    ]
+   },
+   "C 글 누르기": {
+    "ms": 1271,
+    "asks": 3,
+    "askList": [
+     "home",
+     "post:33",
+     "board:bb"
+    ],
+    "documents": 1,
+    "files": 12,
+    "url": "/post/3333333333",
+    "seq": [
+     "loading|b0|p0||busy",
+     "post|b2|p1|기록 글|"
+    ]
+   },
+   "D1 뒤로(게시판)": {
+    "ms": 889,
+    "asks": 2,
+    "askList": [
+     "home",
+     "board:bb"
+    ],
+    "documents": 1,
+    "files": 12,
+    "url": "/board/bbbbbbbbbb",
+    "seq": [
+     "loading|b0|p0||busy",
+     "board|b2|p1||"
+    ]
+   },
+   "D2 뒤로(첫 글)": {
+    "ms": 1243,
+    "asks": 3,
+    "askList": [
+     "home",
+     "post:11",
+     "board:aa"
+    ],
+    "documents": 1,
+    "files": 12,
+    "url": "/post/1111111111",
+    "seq": [
+     "loading|b0|p0||busy",
+     "post|b2|p2|첫 글|"
+    ]
+   },
+   "D3 앞으로(게시판)": {
+    "ms": 925,
+    "asks": 2,
+    "askList": [
+     "home",
+     "board:bb"
+    ],
+    "documents": 1,
+    "files": 12,
+    "url": "/board/bbbbbbbbbb",
+    "seq": [
+     "loading|b0|p0||busy",
+     "board|b2|p1||"
+    ]
+   },
+   "E1 게시판 누르기(다시 게시 뒤)": {
+    "ms": 906,
+    "asks": 2,
+    "askList": [
+     "home",
+     "board:aa"
+    ],
+    "documents": 1,
+    "files": 12,
+    "url": "/board/aaaaaaaaaa",
+    "seq": [
+     "loading|b0|p0||busy",
+     "board|b2|p2||"
+    ]
+   },
+   "E2 다시 게시 뒤 글 누르기": {
+    "ms": 1283,
+    "asks": 3,
+    "askList": [
+     "home",
+     "post:11",
+     "board:aa"
+    ],
+    "documents": 1,
+    "files": 12,
+    "url": "/post/1111111111",
+    "seq": [
+     "loading|b0|p0||busy",
+     "post|b2|p2|첫 글 (고침 v2)|"
+    ]
+   },
+   "E3 다시 한 번 게시 뒤 새로 고침": {
+    "ms": 1256,
+    "asks": 3,
+    "askList": [
+     "home",
+     "post:11",
+     "board:aa"
+    ],
+    "documents": 1,
+    "files": 12,
+    "url": "/post/1111111111",
+    "seq": [
+     "loading|b0|p0||busy",
+     "post|b2|p2|첫 글 (고침 v3)|"
+    ]
+   },
+   "F1 게시판 누르기": {
+    "ms": 902,
+    "asks": 2,
+    "askList": [
+     "home",
+     "board:aa"
+    ],
+    "documents": 1,
+    "files": 12,
+    "url": "/board/aaaaaaaaaa",
+    "seq": [
+     "loading|b0|p0||busy",
+     "board|b2|p2||"
+    ]
+   },
+   "F2 (v4로 고친 뒤) 뒤로가기": {
+    "ms": 1261,
+    "asks": 3,
+    "askList": [
+     "home",
+     "post:11",
+     "board:aa"
+    ],
+    "documents": 1,
+    "files": 12,
+    "url": "/post/1111111111",
+    "seq": [
+     "loading|b0|p0||busy",
+     "post|b2|p2|첫 글 (고침 v4)|"
+    ],
+    "shownTitle": "첫 글 (고침 v4)"
+   }
+  }
+ },
+ {
+  "vp": "phone",
+  "results": {
+   "A 글 열기": {
+    "ms": 1241,
+    "asks": 3,
+    "askList": [
+     "home",
+     "post:11",
+     "board:aa"
+    ],
+    "documents": 1,
+    "files": 12,
+    "url": "/post/1111111111",
+    "seq": [
+     "loading|b0|p0||busy",
+     "post|b2|p2|첫 글|"
+    ]
+   },
+   "B 게시판 누르기(‹ 게시판 링크)": {
+    "ms": 905,
+    "asks": 2,
+    "askList": [
+     "home",
+     "board:aa"
+    ],
+    "documents": 1,
+    "files": 12,
+    "url": "/board/aaaaaaaaaa",
+    "seq": [
+     "loading|b0|p0||busy",
+     "board|b2|p2||"
+    ]
+   },
+   "C 글 누르기": {
+    "ms": 1278,
+    "asks": 3,
+    "askList": [
+     "home",
+     "post:22",
+     "board:aa"
+    ],
+    "documents": 1,
+    "files": 12,
+    "url": "/post/2222222222",
+    "seq": [
+     "loading|b0|p0||busy",
+     "post|b2|p2|둘째 글|"
+    ]
+   },
+   "D1 뒤로(게시판)": {
+    "ms": 873,
+    "asks": 2,
+    "askList": [
+     "home",
+     "board:aa"
+    ],
+    "documents": 1,
+    "files": 12,
+    "url": "/board/aaaaaaaaaa",
+    "seq": [
+     "loading|b0|p0||busy",
+     "board|b2|p2||"
+    ]
+   },
+   "D2 뒤로(첫 글)": {
+    "ms": 1242,
+    "asks": 3,
+    "askList": [
+     "home",
+     "post:11",
+     "board:aa"
+    ],
+    "documents": 1,
+    "files": 12,
+    "url": "/post/1111111111",
+    "seq": [
+     "loading|b0|p0||busy",
+     "post|b2|p2|첫 글|"
+    ]
+   },
+   "D3 앞으로(게시판)": {
+    "ms": 876,
+    "asks": 2,
+    "askList": [
+     "home",
+     "board:aa"
+    ],
+    "documents": 1,
+    "files": 12,
+    "url": "/board/aaaaaaaaaa",
+    "seq": [
+     "loading|b0|p0||busy",
+     "board|b2|p2||"
+    ]
+   },
+   "E2 다시 게시 뒤 글 누르기": {
+    "ms": 1274,
+    "asks": 3,
+    "askList": [
+     "home",
+     "post:11",
+     "board:aa"
+    ],
+    "documents": 1,
+    "files": 12,
+    "url": "/post/1111111111",
+    "seq": [
+     "loading|b0|p0||busy",
+     "post|b2|p2|첫 글 (고침 v2)|"
+    ]
+   },
+   "E3 다시 한 번 게시 뒤 새로 고침": {
+    "ms": 1239,
+    "asks": 3,
+    "askList": [
+     "home",
+     "post:11",
+     "board:aa"
+    ],
+    "documents": 1,
+    "files": 12,
+    "url": "/post/1111111111",
+    "seq": [
+     "loading|b0|p0||busy",
+     "post|b2|p2|첫 글 (고침 v3)|"
+    ]
+   },
+   "F1 게시판 누르기": {
+    "ms": 897,
+    "asks": 2,
+    "askList": [
+     "home",
+     "board:aa"
+    ],
+    "documents": 1,
+    "files": 12,
+    "url": "/board/aaaaaaaaaa",
+    "seq": [
+     "loading|b0|p0||busy",
+     "board|b2|p2||"
+    ]
+   },
+   "F2 (v4로 고친 뒤) 뒤로가기": {
+    "ms": 1254,
+    "asks": 3,
+    "askList": [
+     "home",
+     "post:11",
+     "board:aa"
+    ],
+    "documents": 1,
+    "files": 12,
+    "url": "/post/1111111111",
+    "seq": [
+     "loading|b0|p0||busy",
+     "post|b2|p2|첫 글 (고침 v4)|"
+    ],
+    "shownTitle": "첫 글 (고침 v4)"
+   }
+  }
+ }
+]
