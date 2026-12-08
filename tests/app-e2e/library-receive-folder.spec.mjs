@@ -40,7 +40,7 @@ test.describe('PC 1280 한 칸(왼쪽 나무 | 목록)',()=>{
     await expect(receiveItem(page)).toHaveAttribute('aria-pressed','false');
     const names=await page.locator('#luFolderMenu button').allTextContents();
     expect(names.indexOf('폴더 안 정한 자료 받기')).toBe(names.indexOf('색 선택…')+1);
-    expect(names.at(-1)).toBe('폴더 삭제');
+    expect(names.at(-1)).toBe('삭제');
     await receiveItem(page).click();
     const asked=await answerAsk(page,true);
     expect(asked).toBe('폴더 밖 자료 3개도 ‘잡동사니’ 폴더로 옮길까요?');
@@ -111,7 +111,7 @@ test.describe('PC 1280 한 칸(왼쪽 나무 | 목록)',()=>{
     const {s,errors}=await bootLibrary(page,1280,{folders:FOLDERS,items:ITEMS,group:'폴더',init:{viewPrefs:{library_two:false},receiveFolder:RECV}});
     await expect(head(page,RECV).locator('.lu-receive-mark')).toHaveText('받는 폴더');
     await openFolderMenu(page,RECV,1280);
-    await folderMenuItem(page,'폴더 삭제').click();
+    await folderMenuItem(page,'삭제').click();
     await answerAsk(page,true);
     await expect(head(page,RECV)).toHaveCount(0);
     await expect(page.locator('.lu-receive-mark,#libraryFolderNav .ft-tag')).toHaveCount(0);

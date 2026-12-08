@@ -62,7 +62,7 @@ for (const width of [412, 884, 1440]) {
     await expect(root(page).locator('.nc-folder-name')).toHaveText('가짜 폴더');
     // 폴더 ⋯ → 안에 폴더 만들기 → 기사 [폴더] → 안 폴더로.
     await root(page).locator('[data-nc-folder-more]').click();
-    await page.locator('#ncFolderMenu').getByRole('button', { name: '안에 폴더 만들기' }).click();
+    await page.locator('#ncFolderMenu').getByRole('button', { name: '새 폴더' }).click();
     await answerName(page, '가짜 안 폴더', '만들기');
     await expect(root(page).locator('[data-nc-folder-toggle]')).toHaveCount(2);
     expect(server.folders[1].parent_id).toBe(server.folders[0].id);

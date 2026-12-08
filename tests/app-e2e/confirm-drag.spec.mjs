@@ -45,7 +45,7 @@ async function bootLibrary(page){
 const box=askBox,dragFrom=dragAsk,textSpot=askTextSpot;
 const openFolderDelete=async(page,id)=>{
   await openRowMenuOn(libraryNodeHead(page,'f:'+id),'[data-lu-node-menu]');
-  await page.locator('#luFolderMenu').getByRole('button',{name:'폴더 삭제',exact:true}).click();
+  await page.locator('#luFolderMenu').getByRole('button',{name:'삭제',exact:true}).click();
   const ask=page.locator('.kptu-ask');await expect(ask).toBeVisible();await expect(ask).toContainText('폴더를 휴지통으로 옮길까요?');
   return ask;
 };

@@ -16,12 +16,15 @@
 //   'ph' = 폰에 쓸 수 없음(옛 앱·권한), 'pc' = 바구니 PC 앱이 휴지통을 모르는 판, 'drive' = 내 PC 드라이브 줄(C:\ 등).
 //   이 폰 폴더는 폰에 쓸 수 있으면 [휴지통] = 안 파일을 모두 안드로이드 휴지통으로(폴더는 빈 채로 남음 — files.js trashRows).
 export const TREE_MENU_LABEL = Object.freeze({
-  goto: GOTO_FOLDER_LABEL, select: '선택', open: '열기', only: '이 폴더로 들어가기', mkdir: '새 폴더', upload: '업로드', copy: '복사', move: '폴더로 옮기기…', tocloud: '클라우드에 복사',
-  rename: '이름 바꾸기', color: '색', up: '위로', down: '아래로', star: '별표', unstar: '별표 빼기', trash: '삭제',
+  goto: GOTO_FOLDER_LABEL, select: '선택', open: '열기', only: FOLDER_ROW_LABEL.open, mkdir: FOLDER_ROW_LABEL.newFolder, upload: '업로드', copy: '복사', move: FOLDER_ROW_LABEL.move, tocloud: '클라우드에 복사',
+  rename: FOLDER_ROW_LABEL.rename, color: FOLDER_ROW_LABEL.color, up: '위로', down: '아래로', star: '별표', unstar: '별표 빼기', trash: FOLDER_ROW_LABEL.delete,
   tolib: '업무 자료로 보내기', libview: '업무 자료에서 보기', pin: '위에 고정', unpin: '고정 풀기', path: '경로 복사', zip: '여러 개 내려받기',
   ext: '새 창에서 열기', pcopen: '이 PC에서 열기', reveal: '탐색기에서 위치', save: '내려받기', share: '공유'
 });
 import {GOTO_FOLDER_LABEL} from './goto-folder.mjs';
+// V91-MU1 ③: 폴더 줄 ⋯ 한 표(열기·새 폴더·이름 바꾸기·폴더로 옮기기…·색 선택… — 삭제). 폴더 줄은 이 표 순서, 파일 줄은 아래 세 묶음 그대로.
+import {folderRowItems, FOLDER_ROW_LABEL} from './folder-row-menu.mjs';
+const FOLDER_SIDE = ['upload', 'tolib', 'tocloud', 'copy', 'path', 'pin', 'unpin', 'star', 'unstar', 'up', 'down'];
 const CLOUD = ['od', 'gd'];
 // S70-72: 옮겨 온 항목의 작은 그림(공용 ROW_MENU_ICON에 없는 id만 여기서 준다 — 열기 꼴·받기 화살표·내보내기·폴더 위치).
 const OPEN_ICO = 'M6.5 3H3v10h10V9.5M9 3h4v4M13 3L7.5 8.5';
@@ -77,6 +80,16 @@ export function treeMenuItems(row, {phoneWrite = false, pcWrite = false, pcEdit 
   if (folder && typeof pinned === 'boolean') ids.push(pinned ? 'unpin' : 'pin');
   if (copyPath) ids.push('path');
   if (zip) ids.push('zip');
+  if (folder) {
+    const has = id => ids.includes(id), side = FOLDER_SIDE.filter(has);
+    const items = folderRowItems({open: has('only'), top: has('select') ? [{key: 'select', label: TREE_MENU_LABEL.select}] : [], newFolder: has('mkdir'), rename: has('rename'), move: has('move'), color: has('color'),
+      side: side.map(id => ({key: id, label: TREE_MENU_LABEL[id]})), delete: has('trash')});
+    const ID = {open: 'only', newFolder: 'mkdir', delete: 'trash'};
+    return items.map(it => {
+      const id = ID[it.key] || it.key;
+      return {id, label: TREE_MENU_LABEL[id], ...(DETAIL_ICON[id] ? {icon: DETAIL_ICON[id]} : {}), ...(id === 'trash' ? {last: true, ...(off ? {off} : {})} : {}), ...(it.popup ? {popup: true} : {}), ...(it.sep && id !== 'trash' ? {sep: true} : {})};
+    });
+  }
   const group = id => (SECOND.includes(id) ? 2 : id === 'trash' ? 3 : 1);
   const rank = (id, i) => (group(id) === 2 ? SECOND.indexOf(id) : i);
   const sorted = ids.map((id, i) => ({id, i})).sort((a, b) => group(a.id) - group(b.id) || rank(a.id, a.i) - rank(b.id, b.i)).map(x => x.id);

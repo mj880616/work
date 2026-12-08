@@ -1,4 +1,5 @@
 import {waitHtml, waitInlineHtml, emptyHtml} from './wait-state.js';
+import {FOLDER_ROW_LABEL} from './folder-row-menu.mjs'; // V91-MU1 ③ 폴더 줄 ⋯ 한 표
 import {createMemoSlots, memoSlotHtml} from './memo-thread.js'; // S69-95: 소식 원문 아래 메모 칸
 // TG-방날짜묶기 4-가 (docs/design/tg-room-day-group.md 2절, 시안 mockups/tg-room-day-group.html): 텔레그램 소식 화면(?view=telegram, 사이드바 맨 아래).
 // 이 모듈이 #telegramView의 유일한 renderer다. 머리줄 '텔레그램 소식' + "오늘 n개 중 중요한 m개 · 방 k곳" + 방 거르기, 고정 띠, 작은 가운데 날짜,
@@ -1182,7 +1183,8 @@ const fmenu = createAnchoredMenu({id:'tgFolderPick', className:'feed-menu', labe
   onClose:() => hold.unpin()});
 const femenu = createAnchoredMenu({id:'tgFolderMenu', className:'feed-menu', label:'폴더 메뉴', historyKey:'kptuTelegramFolderMenu',
   key:() => 'folder:' + state.folder,
-  render:() => '<button type="button" data-tg-fact="rename">이름 바꾸기</button><button type="button" class="feed-menu-danger" data-tg-fact="delete">폴더 삭제 <span class="feed-faint">방은 그대로</span></button>',
+  // V91-MU1 ③ 폴더 줄 ⋯ 한 표(folder-row-menu.mjs): 이름 바꾸기 — 삭제(방은 그대로).
+  render:() => `<button type="button" data-tg-fact="rename">${FOLDER_ROW_LABEL.rename}</button><button type="button" class="feed-menu-danger" data-tg-fact="delete">${FOLDER_ROW_LABEL.delete} <span class="feed-faint">방은 그대로</span></button>`,
   onAction:button => { if (state.folder) startFolderEdit(button.dataset.tgFact === 'rename' ? 'rename' : 'delete'); }});
 tgMenus = [menu, pmenu, rmenu, fmenu, femenu];
 const hold = createFeedHold({menu:rmenu, itemSelector:'[data-tg-rd]', moreSelector:'[data-tg-rdmore]', skipSelector:'[data-row-swipe-act],[data-tg-unarchive],[data-tg-unpin]', busy:() => state.busy, isPhone:() => !pc.matches});

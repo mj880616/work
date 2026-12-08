@@ -33,7 +33,7 @@ test.describe('자료실 PC 오른쪽 클릭 1280',()=>{
     expect(items[0]).toBe('새 폴더');expect(items[1]).toBe('파일 업로드');
     await page.screenshot({path:info.outputPath('library-pc-after-right-click.png')});
     await areaMenu(page).getByRole('button',{name:'새 폴더',exact:true}).click();
-    await expect(page.locator('#libraryFolderTitle')).toHaveText('안에 폴더 만들기');
+    await expect(page.locator('#libraryFolderTitle')).toHaveText('새 폴더');
     await page.locator('#libraryFolderName').fill('가상 새것');await page.locator('#libraryFolderSave').click();
     await expect.poll(()=>s.folders.find(f=>f.name==='가상 새것')?.parent_id).toBe('fa');
     // STAB(S70-74): 가짜 서버가 저장을 받은 뒤에도 앱이 응답을 받아 창을 닫기 전까지는 창이 화면을 덮어 우클릭이 창에 간다.

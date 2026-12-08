@@ -51,7 +51,9 @@ test('⋯ 메뉴: 고정할 수 있는 폴더만 [위에 고정]·[고정 풀기
   assert.ok(!ids({source: 'od', is_folder: true}).includes('pin'));
   assert.ok(!ids({source: 'od'}, {pinned: false}).includes('pin'));
   const items = treeMenuItems({source: 'od', is_folder: true}, {pinned: false});
-  assert.equal(items.find(x => x.id === 'pin').sep, true);
+  // V91-MU1 ③ 폴더 줄 ⋯ 한 표: [위에 고정]은 [색 선택…] 다음 곁 항목 묶음(묶음 앞 가는 선)에.
+  assert.ok(items.findIndex(x => x.id === 'pin') > items.findIndex(x => x.id === 'color'));
+  assert.equal(items.find(x => x.sep).id, 'upload');
   assert.deepEqual(ids({source: 'pc', is_folder: true}, {pinned: false}), ['only', 'pin', 'trash']); // S53-10: 휴지통은 늘 맨 아래(여기선 흐리게)
 });
 

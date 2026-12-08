@@ -89,13 +89,15 @@ test('⋯ 메뉴 첫 줄 = [이 폴더로 들어가기] — 자료실·[파일]�
     assert.equal(items[0].label, FOLDER_ENTER_LABEL, row.source);
   }
   // 자료실: 폴더 메뉴 render가 들어가기 단추로 시작한다.
-  assert.match(src('library-folders.js'), /return \(enter&&s\(\)\.free\?'<button type="button" data-lu-folder-action="enter">이 폴더로 들어가기<\/button>':''\)\+top\+/);
+  // V91-MU1 ③: 폴더 줄 ⋯ 한 표(folder-row-menu.mjs)의 첫 칸 open = 들어가기.
+  assert.match(src('library-folders.js'), /folderRowItems\(\{open:!!\(enter&&s\(\)\.free\),newFolder:/);
+  assert.match(src('library-folders.js'), /open:`<button type="button" data-lu-folder-action="enter">\$\{FOLDER_ROW_LABEL\.open\}<\/button>`/);
   // 노트: 폴더 메뉴 항목 배열의 첫 줄.
   assert.match(src('basket-notes.js'), /return \[\['data-nx-enter', '이 폴더로 들어가기'\], \['data-nx-new-note'/);
   // 사진: 원드라이브·폰 저장소 폴더 메뉴는 폰에서도 들어가기 줄이 맨 앞(treeWide 조건 없음).
   const ph = src('photos.js');
   assert.match(ph, /const enter = !top \? menuBtn\('data-fm-enter', FOLDER_ENTER_LABEL\) : '';/);
-  assert.match(ph, /return \[enter, sw, can \? menuBtn\('data-fm-new'/);
+  assert.match(ph, /return folderMenuRowsHtml\(\{open: enter, newFolder: can \? menuBtn\('data-fm-new'/); // V91-MU1 ③ 표 첫 칸 open
   assert.match(ph, /const enter = f && !f\.group \? menuBtn\('data-pfm-enter', FOLDER_ENTER_LABEL\) : '';/);
-  assert.match(ph, /return \[enter, sw, can \? menuBtn\('data-pfm-new'/);
+  assert.match(ph, /return folderMenuRowsHtml\(\{open: enter, newFolder: can \? menuBtn\('data-pfm-new'/);
 });
