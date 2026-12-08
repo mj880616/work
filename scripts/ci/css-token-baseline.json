@@ -93,10 +93,6 @@
       "fontSize": 23,
       "buttonHeight": 3
     },
-    "app/help.css": {
-      "fontSize": 0,
-      "buttonHeight": 1
-    },
     "app/home-quick.css": {
       "fontSize": 13,
       "buttonHeight": 1

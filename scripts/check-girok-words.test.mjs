@@ -39,10 +39,10 @@ test('금지어 목록은 노조 색 낱말을 잡고 일반어는 그냥 둔다
   for (const w of ['활동 기록', '프로젝트', '거래처·부서·직원', '관리 대상', '주요 거래처', '회의', '기획', '협의', '홍보', '외근', '행사']) assert.doesNotMatch(w, FORBIDDEN, w);
 });
 
-// S67-63: 사용 안내 글(쓰는 법·빈 화면 안내)은 금지어에 더해 노조 업무 예시 낱말·'주간 보고'까지 예외 없이 본다.
+// S67-63: 사용 안내 글(빈 화면 안내)은 금지어에 더해 노조 업무 예시 낱말·'주간 보고'까지 예외 없이 본다.
 test('사용 안내 글 파일은 더 엄한 낱말 목록으로 본다', () => {
   const src = "import {word} from './brand/brand.mjs';\nconst a = word('회의·면담·집회처럼 날짜 있는 활동');\nconst b = '[하루 | 주간 보고]';\nconst c = word('예: 11/18 사측 실무 교섭 — 인력 충원안 회신 요구');";
-  const guide = why(scanScript('app/help-content.mjs', src));
+  const guide = why(scanScript('app/guide-content.mjs', src));
   // 2: 표에 없는 조각('…집회처럼 날짜 있는 활동')은 거쳐도 남음, 3: word()를 안 거친 '주간 보고'. 4는 표 문장이라 통과.
   assert.deepEqual(guide.map(line => line.split(':')[0] + ':' + line.split(':')[1]), ['2:단어표를 거쳐도 남음', '3:word()를 거치지 않음']);
   assert.deepEqual(scanScript('app/other.js', "const b = '[하루 | 주간 보고]';"), [], '안내 글 밖은 지금 목록 그대로');
