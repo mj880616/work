@@ -24,19 +24,27 @@ async function fixture(page,{width,records=[],marks=[],snaps=[],events=[],calFai
   const set=page.clock.setFixedTime.bind(page.clock);page.clock.setFixedTime=()=>set(new Date(NOW));
  }
  const f=await openHome(page,{beforeLoad:old?null:()=>page.route(u=>u.origin===SB&&u.pathname==='/auth/v1/token',route=>route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({access_token:'home-access',refresh_token:'home-refresh',expires_at:4102444800,user:{id:owner,email:'home@example.org'}})}))});
- const db={records:records.map(r=>({...r})),marks:marks.map(m=>({...m})),posts:[],markWrites:[],cal:[],deletes:[]};
+ const db={records:records.map(r=>({...r})),marks:marks.map(m=>({...m})),posts:[],markWrites:[],cal:[],deletes:[],trash:[],restores:[]};
  const json=(route,data,status=200)=>route.fulfill({status,contentType:'application/json',body:JSON.stringify(data)});
  await page.route(SB+'/rest/v1/app_suborganizations?**',route=>{const q=new URL(route.request().url()).searchParams,id=q.get('id');return json(route,id?orgList.filter(o=>'eq.'+o.id===id):orgList)});
  await page.route(SB+'/rest/v1/app_suborganization_assignees?**',route=>{const q=new URL(route.request().url()).searchParams;return json(route,q.get('user_id')?[{user_id:owner}]:orgList.map(o=>({organization_id:o.id,user_id:owner})))});
  await page.route(u=>u.origin===SB&&u.pathname==='/rest/v1/app_suborganization_updates',async route=>{
   const req=route.request(),q=new URL(req.url()).searchParams;
   if(req.method()==='POST'){const b=req.postDataJSON();db.posts.push(b);const row={id:uid(),created_at:'2026-11-17T01:00:05Z',detail_text:null,doc:null,end_day:null,source_kind:null,...b};db.records.push(row);return json(route,[row],201)}
-  if(req.method()==='DELETE'){const id=(q.get('id')||'').replace(/^eq\./,''),org=(q.get('organization_id')||'').replace(/^eq\./,'');db.deletes.push({id,org,select:q.get('select'),prefer:req.headers()['prefer']||''});const hit=db.records.filter(r=>r.id===id&&r.organization_id===org);db.records=db.records.filter(r=>!hit.includes(r));return json(route,hit.map(r=>({id:r.id})))}
+  // TRASH-조직기록 ②: 서버 삭제 가로채기 흉내 — 행은 휴지통으로(목록에서 빠짐), 돌려받는 줄은 없다.
+  if(req.method()==='DELETE'){const id=(q.get('id')||'').replace(/^eq\./,''),org=(q.get('organization_id')||'').replace(/^eq\./,'');db.deletes.push({id,org,select:q.get('select'),prefer:req.headers()['prefer']||''});const hit=db.records.filter(r=>r.id===id&&r.organization_id===org);db.records=db.records.filter(r=>!hit.includes(r));db.trash.push(...hit);return route.fulfill({status:204,body:''})}
   if(req.method()==='PATCH'&&db.failPatch)return json(route,{message:'down'},500);
   if(req.method()==='PATCH'){const b=req.postDataJSON(),id=(q.get('id')||'').replace(/^eq\./,'');db.patches=[...(db.patches||[]),{id,...b}];const hit=db.records.filter(r=>r.id===id);hit.forEach(r=>Object.assign(r,b));return json(route,hit)}
   if(dayNoneOff&&(q.get('select')||'').includes('day_none'))return json(route,{code:'42703',message:'column app_suborganization_updates.day_none does not exist'},400);
   const org=q.get('organization_id')||'',ids=org.startsWith('eq.')?[org.slice(3)]:org.replace(/^in\.\(|\)$/g,'').split(',');
   return json(route,db.records.filter(r=>ids.includes(r.organization_id)));
+ });
+ // TRASH-조직기록 ②: 조직 기록 휴지통 목록·되살리기(org_record) 흉내.
+ await page.route(u=>u.origin===SB&&u.pathname.startsWith('/rest/v1/rpc/app_trash_'),route=>{
+  const fn=new URL(route.request().url()).pathname.split('/').pop(),b=route.request().postDataJSON()||{};
+  if(fn==='app_trash_list')return json(route,b.p_kind==='org_record'?db.trash.map(r=>({kind:'org_record',id:r.id,table:'update',organization_id:r.organization_id,preview:r.raw_text,deleted_at:NOW,parent_in_trash:false})):[]);
+  const i=db.trash.findIndex(r=>r.id===b.p_id);if(fn!=='app_trash_restore'||i<0)return json(route,{message:'TRASH_NOT_FOUND'},400);
+  const [row]=db.trash.splice(i,1);db.records.push(row);db.restores.push(row.id);return json(route,{ok:true,kind:'org_record',id:row.id,table:'update',restored:1});
  });
  for(const t of ['app_notes','app_record_links','app_org_status_rows'])await page.route(u=>u.origin===SB&&u.pathname===`/rest/v1/${t}`,route=>json(route,[]));
  await page.route(u=>u.origin===SB&&u.pathname==='/rest/v1/app_report_line_marks',async route=>{
@@ -950,7 +958,7 @@ test('[전체 표] 뺀 줄 ⋯ [되돌리기]·지난 기록 줄 ⋯ [넣기]는
  expect(db.deletes).toEqual([]);
  expect(errors).toEqual([]);
 });
-for(const width of [412,1280])test(`[전체 표] 줄 ⋯ [기록 삭제] ${width}px: 한 번 묻고(아니오면 요청 없음), 예면 그 조직의 그 기록 한 행 DELETE, 보이는 줄·지난 기록·뺀 줄 모두, 일정 줄은 삭제 없음`,async({page})=>{
+for(const width of [412,1280])test(`[전체 표] 줄 ⋯ [기록 삭제] ${width}px: 묻지 않고 그 조직의 그 기록 한 행을 휴지통으로(되돌리기 알림), 보이는 줄·지난 기록·뺀 줄 모두, 일정 줄은 삭제 없음`,async({page})=>{
  const {records,marks,outRec}=rowsFixture();
  const events=[EV('ev9','2026-11-19','합성 가 지부 간담회')];
  const {db,errors}=await fixture(page,{width,records,marks,events});
@@ -961,38 +969,38 @@ for(const width of [412,1280])test(`[전체 표] 줄 ⋯ [기록 삭제] ${width
  expect(await menuTexts(ev)).toContain('일정 열기');
  expect(await menuTexts(ev)).not.toContain('기록 삭제');
  await page.keyboard.press('Escape');
- // 보이는 줄: 아니오 → 요청 없음.
+ // 보이는 줄: 묻지 않고 휴지통으로(TRASH-조직기록 ② — 되돌리기 알림이 있으면 확인 없음, K1). DELETE 한 번(조직 창 삭제와 같은 주소 모양).
  const first=oa(page).locator('.wl-cell > .rw-line[data-rw-kind="org_update"]',{hasText:'합성 이번 주 줄'});
+ const undo=page.locator('[data-undo-notice]');
  await first.locator('summary').click();
  await first.locator('.row-more').getByText('기록 삭제',{exact:true}).click();
- await page.locator('.kptu-ask').waitFor({state:'visible'});
- if(SHOTS)await page.screenshot({path:`${SHOTS}/org-row-delete-ask-${width}.png`});
- expect(await answerAsk(page,false)).toBe('이 기록을 삭제할까요?');
- expect(db.deletes).toEqual([]);
- await expect(first).toHaveCount(1);
- // 예 → DELETE 한 번(조직 창 삭제와 같은 주소 모양), 줄이 사라지고 알림.
- await first.locator('summary').click();
- await first.locator('.row-more').getByText('기록 삭제',{exact:true}).click();
- await answerAsk(page,true);
- await expect(status(page)).toHaveText('기록을 삭제했어요.');
+ await expect(undo.locator('[data-undo-text]')).toHaveText('기록을 휴지통으로 옮겼어요.');
+ if(SHOTS)await page.screenshot({path:`${SHOTS}/org-row-delete-trash-${width}.png`});
+ await expect(page.locator('.kptu-ask')).toHaveCount(0);
  expect(db.deletes).toHaveLength(1);
- expect(db.deletes[0]).toMatchObject({org:OA,select:'id'});
- expect(db.deletes[0].prefer).toContain('return=representation');
+ expect(db.deletes[0]).toMatchObject({org:OA,select:null});
+ expect(db.deletes[0].prefer).toContain('return=minimal');
  expect(db.records.some(r=>r.raw_text==='합성 이번 주 줄')).toBe(false);
+ await expect(oa(page).locator('.rw-line',{hasText:'합성 이번 주 줄'})).toHaveCount(0);
+ // [되돌리기] → 휴지통에서 되살려 표에 다시 나온다. 다시 지운다.
+ await undo.getByRole('button',{name:'되돌리기'}).click();
+ await expect(oa(page).locator('.rw-line',{hasText:'합성 이번 주 줄'})).toHaveCount(1);
+ expect(db.restores).toHaveLength(1);
+ const again=oa(page).locator('.wl-cell > .rw-line[data-rw-kind="org_update"]',{hasText:'합성 이번 주 줄'});
+ await again.locator('summary').click();
+ await again.locator('.row-more').getByText('기록 삭제',{exact:true}).click();
  await expect(oa(page).locator('.rw-line',{hasText:'합성 이번 주 줄'})).toHaveCount(0);
  // 지난 기록 줄·뺀 줄도 같은 길.
  await oa(page).locator('[data-rw-fold="folded"]').click();
  const gone=oa(page).locator('[data-rw-fold-box="folded"] .rw-line',{hasText:'합성 지난 줄 7'});
  await gone.locator('summary').click();
  await gone.locator('.row-more').getByText('기록 삭제',{exact:true}).click();
- await answerAsk(page,true);
  await expect(oa(page).locator('.rw-line',{hasText:'합성 지난 줄 7'})).toHaveCount(0);
  await oa(page).locator('[data-rw-fold="out"]').click();
  await foldMenu(oa(page),'합성 뺀 줄 하나','기록 삭제');
- await answerAsk(page,true);
  await expect(oa(page).locator('[data-rw-fold="out"]')).toHaveCount(0);
  expect(db.deletes.map(d=>d.id)).toContain(outRec.id);
- expect(db.deletes).toHaveLength(3);
+ expect(db.deletes).toHaveLength(4);
  expect(db.deletes.every(d=>d.org===OA)).toBe(true);
  // 새로 읽어도(다음 주 갔다 오기) 서버에서 지워져 있다. 보고 표시 쪽 DELETE(app_report_line_marks)는 하나도 없다.
  await page.locator('#soOverview [data-week-step="1"]').click();
