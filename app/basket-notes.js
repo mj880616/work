@@ -1209,7 +1209,7 @@ export function mountNotes(host, {esc, rt = window.KPTURuntime, onOpenChange = (
       return ['title', ...listCols()].filter(k => LIST_HEAD_SORT[k]).map(k => LIST_HEAD_SORT[k]).map(k => [`data-nl-sort="${k}"`, check(cur.key === k) + phoneSortName(k) + (cur.key === k ? ` ${arrowOf(cur.dir)}` : ''), cur.key === k ? 'nl-sort-on' : '']);
     }
     if (from === 'picked') return [['data-nx-sel-move', `${pick.size}개 — 폴더로 옮기기`], ['data-nx-sel-delete', '삭제', 'basket-menu-danger'], ['data-nx-sel-close', '선택 끝내기']];
-    if (from === 'folder' && folderId === OUTSIDE) return [['data-nx-enter', '이 폴더로 들어가기']];
+    if (from === 'folder' && folderId === OUTSIDE) return [['data-nx-enter', '이 폴더로 들어가기'], ['data-nx-new-note', '새 노트']];
     if (from === 'folder') {
       // SEC-기능PIN잠금: 잠겨 가려진 폴더(하위 포함)는 [열기](PIN)·[잠금 해제]만. 잠그기·풀기는 표 폴더(id가 있는 폴더)만.
       const lockable = canEditFolders() && !!folderById(folderId) && !String(folderId).startsWith('name:');
@@ -1221,7 +1221,7 @@ export function mountNotes(host, {esc, rt = window.KPTURuntime, onOpenChange = (
         ['data-nx-move-folder', '옮기기…'], ...lockItem, ['data-nx-delete-folder', '폴더 삭제', 'basket-menu-danger']] : [])];
     }
     // PRESS-성명초안삭제(11/09 명진 결정): [성명·보도자료 초안] 메뉴는 기능째 삭제했다(저장해 둔 초안 노트·폴더는 그대로).
-    if (from === 'head') return [...(folderAt() ? [['data-nx-new-note', '이 폴더에 새 노트']] : []), ['data-nx-form-new', '서식으로 새 노트'], ...(canEditFolders() ? [['data-nx-new-in', folderAt() ? '이 폴더에 새 폴더' : '새 폴더']] : []), ['data-nx-select', '선택'], ...(folderAt() ? [['data-nx-up', '위 폴더로']] : []),
+    if (from === 'head') return [...(isPaneAt(at) ? [] : [['data-nx-new-note', '새 노트']]), ['data-nx-form-new', '서식으로 새 노트'], ...(canEditFolders() ? [['data-nx-new-in', folderAt() ? '이 폴더에 새 폴더' : '새 폴더']] : []), ['data-nx-select', '선택'], ...(folderAt() ? [['data-nx-up', '위 폴더로']] : []),
       // ①-2: [목록] 보기 정렬(폰은 머리 줄이 없어 여기서만, PC는 머리 칸과 같은 값). 누르면 그 칸, 지금 칸이면 반대로.
       ...(view === 'list' ? [['data-nl-cols-open', '보일 칸…']] : []),
       ...(view === 'list' ? ['title', ...listCols()].filter(k => LIST_HEAD_SORT[k]).map(k => LIST_HEAD_SORT[k]).map(k => { const cur = listSort(), on = cur.key === k; return [`data-nl-sort="${k}"`, `정렬: ${LIST_SORT_NAMES[k]}${on ? ` ${arrowOf(cur.dir)}` : ''}`, on ? 'nl-sort-on' : '']; }) : []),
@@ -2251,9 +2251,11 @@ export function mountNotes(host, {esc, rt = window.KPTURuntime, onOpenChange = (
   }
   // NOTE-폴더메뉴새노트: 폴더 ⋯ [새 노트] = 입력 줄 [폴더 ▾]에서 그 폴더를 고른 것과 같게 한 뒤, 입력 줄의 [크게]로 기존 새 노트 창을 연다
   // (쓰던 글·파일도 그대로 넘어감). 저장은 noteAdded → addTarget 그대로 — 새 저장 길 없음.
+  // NN1(2026-12-08): 같은 길을 폴더 밖에도 쓴다 — id가 없거나 '폴더 없음'(OUTSIDE)이면 폴더 없이(addPick.folder = null), 폴더면 그 폴더에.
   function newNoteIn(id) {
-    if (!id || !folderById(id)) return;
-    addPick = {at, folder:id}; quick.setFolder(folderName(addTarget()), colorOf(folderById(addTarget()))); bigWriter?.paint?.();
+    const folder = id && id !== OUTSIDE ? id : null;
+    if (folder && !folderById(folder)) return;
+    addPick = {at, folder}; quick.setFolder(folderName(addTarget()), colorOf(folderById(addTarget()))); bigWriter?.paint?.();
     host.querySelector('[data-note-list] [data-quick-big]')?.click();
   }
   // The big edit window's [폴더 ▾]: the same folder sheet; the window writes the change after its text save (moveFromWindow).
@@ -2723,7 +2725,7 @@ export function mountNotes(host, {esc, rt = window.KPTURuntime, onOpenChange = (
       if (b.hasAttribute('data-nx-lock-open')) pinLock.askNotes();
       else if (b.hasAttribute('data-nx-lock-folder')) { const f = folderById(id); if (f) pinLock.askNotes({folder:{id:f.id, name:f.name, locked:!pinLock.folderLocked(f.id)}}); }
       else if (b.hasAttribute('data-nx-select')) startSelect(from.from === 'folder' ? 'f:' + id : null);
-      else if (b.hasAttribute('data-nx-new-note')) newNoteIn(id);
+      else if (b.hasAttribute('data-nx-new-note')) newNoteIn(from.from === 'folder' ? from.folderId : folderAt());
       else if (b.hasAttribute('data-nx-enter')) { if (from.from === 'folder' && !wideList.matches && at === null) focusFolder(from.folderId); else enter(from.from === 'folder' ? from.folderId : id); } // 폰 첫 화면 = 돌아올 나무 자리 기억(focusFolder)
       else if (b.hasAttribute('data-nx-up')) enter(folderById(at)?.parent_id || null);
       else if (b.hasAttribute('data-nx-new-in')) void newFolder(id);

@@ -97,7 +97,7 @@ for (const width of [1280, 390]) test(`the note input names the folder a new not
 });
 
 // NOTE-폴더메뉴새노트(11/07): 폴더 줄 ⋯ 맨 위 [새 노트] → 기존 새 노트 창이 그 폴더가 골라진 채로 열리고, 저장하면 그 폴더에 들어간다.
-// 폴더 안 화면의 머리 ⋯ 에는 [이 폴더에 새 노트]. 폰 412 · PC 1280.
+// 폴더 안 화면의 머리 ⋯ 에도 같은 이름 [새 노트](NN1 2026-12-08: 옛 '이 폴더에 새 노트'를 '새 노트' 하나로 통일). 폰 412 · PC 1280.
 for (const width of [1280, 412]) test(`folder ⋯ [새 노트] opens the new note window in that folder and saves there ${width}`, async ({ page }) => {
   const f = await fixture(page, width);
   const win = page.locator('#edWindow');
@@ -121,15 +121,118 @@ for (const width of [1280, 412]) test(`folder ⋯ [새 노트] opens the new not
   expect(f.errors).toEqual([]);
 });
 
-for (const width of [1280, 412]) test(`inside a folder the head ⋯ has [이 폴더에 새 노트] ${width}`, async ({ page }) => {
+for (const width of [1280, 412]) test(`inside a folder the head ⋯ has [새 노트] ${width}`, async ({ page }) => {
   await fixture(page, width);
   await press(page, page.locator(`[data-nx-folder-more="${U(1)}"]`).first(), width);
   await press(page, page.locator('#noteDocMenu [data-nx-enter]'), width);
   await expect(folderBtn(page)).toHaveAccessibleName('폴더: 회의');
   await press(page, page.locator('[data-note-folder-more]'), width);
-  await expect(page.locator('#noteDocMenu button').first()).toHaveText('이 폴더에 새 노트');
+  await expect(page.locator('#noteDocMenu button').first()).toHaveText('새 노트');
+  await expect(page.locator('#noteDocMenu button').nth(1)).toHaveText('서식으로 새 노트');
   await press(page, page.locator('#noteDocMenu [data-nx-new-note]'), width);
   await expect(page.locator('#edWindow [data-edw-folder]')).toHaveText('회의 ▾');
+});
+
+// NN1(이슈 #3779, 사용자 2026-12-08 "폴더 없음 줄이나 폴더 안 목록 빈 곳 메뉴에 새 노트가 없다 / 새 노트가 필요한 곳엔 다 넣어줘"):
+// 머리 ⋯(= PC 빈 곳 우클릭)의 맨 위 [새 노트]·그 아래 [서식으로 새 노트], '폴더 없음' 줄 ⋯의 [새 노트] — 모두 [추가] 옆 [크게]와 같은 큰 노트 창 하나.
+// 폴더 밖·'폴더 없음'이면 폴더 없이(창 [폴더 ▾] = 폴더 없음), 저장하면 폴더 칸 없이 들어간다.
+const win = page => page.locator('#edWindow');
+async function saveInWindow(page, title) {
+  await win(page).locator('[data-edw-title]').fill(title);
+  await win(page).locator('.ed-window-body .ProseMirror').click(); await page.keyboard.type('합성 본문');
+  await win(page).locator('[data-edw-save]').click();
+  await expect(win(page)).toHaveCount(0);
+}
+// 폰은 손가락(CDP 터치)으로, PC는 마우스로 ⋯를 연다. 손을 떼는 자리가 ⋯ 안이어야 열린다.
+async function tapMore(page, l, width) {
+  await expect(l).toBeVisible();
+  if (width >= 761) { await l.click(); return; }
+  const b = await l.boundingBox(), x = b.x + b.width / 2, y = b.y + b.height / 2, cdp = await page.context().newCDPSession(page);
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y, radiusX: 4, radiusY: 4, force: 1, id: 1 }] });
+  await page.waitForTimeout(120);
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+}
+const menuTop = page => page.locator('#noteDocMenu button');
+
+for (const width of [1280, 412]) test(`top level head ⋯ has [새 노트] then [서식으로 새 노트]; it opens the same window with no folder ${width}`, async ({ page }) => {
+  const f = await fixture(page, width);
+  await tapMore(page, page.locator('[data-note-folder-more]'), width);
+  await expect(menuTop(page).first()).toHaveText('새 노트');
+  await expect(menuTop(page).nth(1)).toHaveText('서식으로 새 노트');
+  await press(page, page.locator('#noteDocMenu [data-nx-new-note]'), width);
+  await expect(page.locator('#noteDocMenu')).toBeHidden();
+  await expect(win(page)).toBeVisible();
+  await expect(win(page).locator('[data-edw-folder]')).toHaveText('폴더 없음 ▾');
+  await saveInWindow(page, '맨 위 새 노트');
+  await expect.poll(() => f.rows.find(r => r.id === 'n-new')?.title).toBe('맨 위 새 노트');
+  expect(f.rows.find(r => r.id === 'n-new').metadata.folder_id).toBeUndefined();
+  expect(f.writes.filter(w => w.method === 'POST' && !w.folder)).toHaveLength(1);
+  expect(f.errors).toEqual([]);
+});
+
+for (const width of [1280, 412]) test(`[폴더 없음] row menu has [새 노트]; inside [폴더 없음] the head ⋯ has it too, both with no folder ${width}`, async ({ page }) => {
+  const f = await fixture(page, width, row => [row('n1', '가 노트', '2026-10-16T01:00:00Z'), row('n2', '나 노트', '2026-10-12T01:00:00Z', { folder_id: U(1), folder: '회의' })]);
+  const outsideRow = page.locator('[data-nx-outside]').first();
+  if (width >= 761) {
+    // PC: '폴더 없음' 줄 우클릭 = 머리 ⋯와 같은 메뉴(이 줄은 ⋯가 없다) — 사용자가 본 그 메뉴. 맨 위 [새 노트], 바로 아래 [서식으로 새 노트].
+    await outsideRow.click({ button: 'right' });
+    await expect(menuTop(page).first()).toHaveText('새 노트');
+    await expect(menuTop(page).nth(1)).toHaveText('서식으로 새 노트');
+  } else {
+    // 폰: '폴더 없음' 줄 ⋯ = [이 폴더로 들어가기] 다음 [새 노트] (다른 폴더 줄과 같은 차례).
+    await press(page, page.locator('[data-nx-folder-more="out"]').first(), width);
+    await expect(menuTop(page).first()).toHaveText('이 폴더로 들어가기');
+    await expect(menuTop(page).nth(1)).toHaveText('새 노트');
+  }
+  await press(page, page.locator('#noteDocMenu [data-nx-new-note]'), width);
+  await expect(win(page).locator('[data-edw-folder]')).toHaveText('폴더 없음 ▾');
+  await win(page).locator('[data-edw-cancel]').click();
+  await expect(win(page)).toHaveCount(0);
+  // '폴더 없음' 안으로 들어가 머리 ⋯.
+  if (width >= 761) await page.locator('[data-nx-open="out"]').first().click();
+  else { await press(page, page.locator('[data-nx-folder-more="out"]').first(), width); await press(page, page.locator('#noteDocMenu [data-nx-enter]'), width); }
+  await expect(folderBtn(page)).toHaveAccessibleName('폴더: 폴더 없음');
+  await tapMore(page, page.locator('[data-note-folder-more]'), width);
+  await expect(menuTop(page).first()).toHaveText('새 노트');
+  await expect(menuTop(page).nth(1)).toHaveText('서식으로 새 노트');
+  await press(page, page.locator('#noteDocMenu [data-nx-new-note]'), width);
+  await expect(win(page).locator('[data-edw-folder]')).toHaveText('폴더 없음 ▾');
+  await saveInWindow(page, '폴더 없음 새 노트');
+  await expect.poll(() => f.rows.find(r => r.id === 'n-new')?.title).toBe('폴더 없음 새 노트');
+  expect(f.rows.find(r => r.id === 'n-new').metadata.folder_id).toBeUndefined();
+  expect(f.errors).toEqual([]);
+});
+
+// PC 1280: 폴더 안 목록 빈 곳을 마우스로 우클릭 = 머리 ⋯와 같은 메뉴(맨 위 [새 노트]).
+test('PC right-click on the empty list area opens the head menu with [새 노트] at the top 1280', async ({ page }) => {
+  const f = await fixture(page, 1280);
+  await page.mouse.click(1, 1); // 초점 정리
+  const last = page.locator('[data-note-row]').last();
+  await expect(last).toBeVisible();
+  const b = await last.boundingBox(), lane = await page.locator('#noteRows').boundingBox();
+  await page.mouse.click(b.x + b.width / 2, b.y + b.height + 40, { button: 'right' }); // 마지막 줄 아래 빈 곳
+  await expect(page.locator('#noteDocMenu')).toBeVisible();
+  await expect(menuTop(page).first()).toHaveText('새 노트');
+  await expect(menuTop(page).nth(1)).toHaveText('서식으로 새 노트');
+  await press(page, page.locator('#noteDocMenu [data-nx-new-note]'), 1280);
+  await expect(win(page).locator('[data-edw-folder]')).toHaveText('폴더 없음 ▾');
+  expect(f.errors).toEqual([]);
+});
+
+// 보기 탭마다(목록·보드·태그·메모·밑줄·달력) 머리 ⋯ 맨 위가 [새 노트] — 눌러 열리는 창은 같은 큰 노트 창, 폴더 없음. 폴더 보기는 위 시험들.
+for (const width of [1280, 412]) for (const v of ['list', 'board', 'tag', 'comment', 'highlight', 'calendar']) test(`${v} view head ⋯ has [새 노트] that opens the same window ${width}`, async ({ page }) => {
+  const f = await fixture(page, width);
+  await page.locator(`[data-note-view="${v}"]`).first().click();
+  await expect(page.locator(`[data-note-view="${v}"]`).first()).toHaveAttribute('aria-pressed', 'true');
+  await tapMore(page, page.locator('[data-note-folder-more]'), width);
+  await expect(page.locator('#noteDocMenu [data-nx-new-note]')).toHaveText('새 노트');
+  await expect(page.locator('#noteDocMenu [data-nx-form-new]')).toHaveText('서식으로 새 노트');
+  const names = await menuTop(page).allTextContents();
+  expect(names.indexOf('새 노트')).toBeLessThan(2);
+  expect(names.indexOf('서식으로 새 노트')).toBe(names.indexOf('새 노트') + 1);
+  await press(page, page.locator('#noteDocMenu [data-nx-new-note]'), width);
+  await expect(win(page).locator('[data-edw-folder]')).toHaveText('폴더 없음 ▾');
+  expect(f.errors).toEqual([]);
 });
 
 // S69-62(명진 11/24 18:16 "파일 메뉴에서 사용하는 게 제일 좋아"): 노트 입력 줄 [폴더 ▾] 창도 [파일] '옮길 곳' 창과 같은 창 —
@@ -217,3 +320,4 @@ for (const width of [1280, 412]) test(`크게 쓰기 창 [폴더 ▾] → [새 �
   await expect.poll(() => f.rows.find(r => r.id === 'n-new')?.metadata?.folder_id).toBe(U(9));
   expect(f.errors).toEqual([]);
 });
+
