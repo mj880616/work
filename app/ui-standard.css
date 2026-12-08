@@ -470,6 +470,9 @@
 
 /* 공용 창: 닫기 ×는 테두리 없는 아이콘(크기·누르는 범위는 그대로). */
 .modal .modal-head .icon-btn{ border-color:transparent; background:transparent; color:var(--kptu-muted); }
+/* V91-TC1 머리 줄 고정(.modal-head-pin): 안이 스크롤되는 창의 제목·닫기 줄은 위에 붙어 있고, 바탕은 창과 같은 색으로 채워 내용이 머리 밑으로 들어가도 겹쳐 보이지 않는다.
+   머리 줄이 창의 위·옆 여백을 맡는다(창 padding 0, 몸통은 옆 여백만). 여백 크기는 창이 --pin-pad-x·--pin-pad-y로 정한다. */
+.modal .modal-card>.modal-head.modal-head-pin{ position:sticky; top:0; z-index:2; margin:0; background:inherit; padding:var(--pin-pad-y,var(--kptu-space-4)) var(--pin-pad-x,var(--kptu-space-4)) var(--kptu-space-2,8px); }
 
 /* 고르기 시트: 제목 18px, 줄 44px·13px·400, 줄 사이 0.5px, 모서리 12px. 칩 모양은 그대로(굵기만 두 가지 안에서). */
 .home-choice-sheet{ border-radius:var(--ds-radius-box) var(--ds-radius-box) 0 0; }
@@ -482,6 +485,12 @@
 .theme-panel .theme-choices button:first-child{ border-top:0; }
 .theme-panel .theme-choices button[aria-pressed="true"]{ color:var(--ds-kind-other-ink); background:var(--ds-kind-other-soft); }
 .theme-panel .theme-selected{ font-size:var(--ds-text-meta); }
+/* V91-TC1: PC(마우스, 761px~)는 화면 색 줄을 촘촘하게(공용 작은 높이) — 색 9줄 + 버튼·탭 색 + 미리 보기가 스크롤 없이 한 번에 보인다.
+   목록 바깥 상자·줄 사이 선은 없앤다(창 테두리 안에 상자가 또 겹치지 않게). 폰·터치는 위 44px 줄 그대로. */
+@media (min-width:761px) and (pointer:fine){
+  .theme-panel .theme-choices{ border:0; border-radius:0; }
+  .theme-panel .theme-choices button{ min-height:var(--ds-compact-height); padding-block:0; border-top:0; border-radius:var(--kptu-radius-sm); }
+}
 
 /* 계정 메뉴(PC 사이드바 [계정 ▾]): 메뉴 줄 44px·13px·400, 로그아웃은 빨강. */
 .account-panel{ border-radius:var(--ds-radius-box); box-shadow:var(--kptu-shadow-float); }
@@ -2127,6 +2136,21 @@ button.ds-chip[data-dot-toggle][aria-pressed="false"] > .ui-color-dot{ backgroun
 .ds-doc-title{ margin:0; font-size:var(--ds-text-title); line-height:1.4; font-weight:var(--ds-weight-medium); color:var(--kptu-ink); overflow-wrap:anywhere; white-space:normal; outline:none; }
 .ds-doc-fail{ margin:0; color:var(--kptu-muted); font-size:var(--ds-text-meta); }
 
+
+/* V91-RD1 읽기-머리다시보기(명진 2026-12-08, 시안 docs/design/approved/read-head-reveal.html): 글 읽기 화면(읽을 거리·추천·저장한 글) 공용.
+   글 머리 묶음 [data-rh-head](매체·날짜 줄 + 제목)과 원문 막대 [data-rh-bar](있을 때만)는 sticky — 제자리에서는 지금과 똑같고,
+   내려 읽다가 위로 조금 밀면 맨 위에 붙은 채 다시 보인다. 자리를 그대로 차지하므로(겹쳐 붙음) 보이고 숨을 때 글이 움직이지 않는다.
+   붙는 자리 --rh-top: 화면 전체 스크롤은 PC 맨 위 줄 아래(--kptu-stick-top, 폰 0), 따라오는 오른쪽 칸(.kptu-follow-pane, 칸 안 스크롤)은 칸 맨 위.
+   보임/숨김은 read-head-reveal.js 한 곳이 칸에 data-rh-off를 켜고 끈다(붙은 때만). 키보드로 머리 안 단추에 초점이 있거나 메뉴가 열려 있으면 숨기지 않는다(글을 연 뒤 제목에 가는 코드 초점은 해당 없음). */
+.kptu-follow-pane{ --rh-top:0px; }
+[data-rh-head]{ position:sticky; top:var(--rh-top,var(--kptu-stick-top,0px)); z-index:3; display:flow-root; background:var(--kptu-bg); transition:opacity .15s ease, visibility 0s linear 0s; }
+[data-rh-bar]{ position:sticky; top:calc(var(--rh-top,var(--kptu-stick-top,0px)) + var(--rh-head-h,0px)); z-index:3; transition:opacity .15s ease, visibility 0s linear 0s; }
+[data-rh-stuck] > [data-rh-head]{ box-shadow:0 var(--ds-line-width,.5px) 0 var(--ds-line,var(--kptu-border)); }
+[data-rh-off] > [data-rh-head]:not(:has(:is(a,button,input,select,textarea):focus-visible)):not(:has([aria-expanded="true"])),
+[data-rh-off] [data-rh-bar]:not(:has(:is(a,button,input,select,textarea):focus-visible)):not(:has([aria-expanded="true"])){ opacity:0; visibility:hidden; pointer-events:none; transition:opacity .15s ease, visibility 0s linear .15s; }
+@media (prefers-reduced-motion:reduce){
+  [data-rh-head],[data-rh-bar],[data-rh-off] > [data-rh-head],[data-rh-off] [data-rh-bar]{ transition:none; }
+}
 
 /* ===== UI-버튼6가지(2026-11-06 명진 요청 23:23 '버튼 모양 크기 색깔 테두리 등 전수조사 통일감', 시안 docs/design/mockups/button-six-kinds.html 승인 'ㅇ') =====
    사이트 버튼은 이 6가지뿐이고 모양(높이·모서리·바탕·테두리·글자)은 여기 한 곳이 정한다. 화면 CSS는 자리(간격·순서)만 정한다.

@@ -22,7 +22,7 @@ const FN='https://synthetic.supabase.test/functions/v1/outside-feed';
 // 단체 키 → 목록 표본(카탈로그 lists 순서대로).
 const LISTS={kctu:['kctu.html'],kptu:['kptu.html'],kmwu:['kmwu.html'],kfsu:['kfsu.html'],hakbi:['hakbi.html'],edubonbu:['edubonbu.html'],laborparty:['laborparty.html'],kgreens:['kgreens-statement.html','kgreens-press.html'],
   jinboparty:['jinboparty-comment.html','jinboparty-press.html'],justice:['justice-telegram.html'],pssp:['pssp.html','pssp-focus.html','pssp-j2021.html','pssp-report.html','pssp-pamphlet.html','pssp-document.html'],ws:['ws.xml'],platformc:['platformc.html'],leftall:['leftall.html','leftall-newsletter.html'],
-  socialism:['socialism.html'],socialist:['socialist-telegram.html'],jacobin:['jacobin.xml'],labornotes:['labornotes.xml'],redpepper:['redpepper.xml'],socialistworker:['socialistworker.xml']};
+  socialism:['socialism.html'],socialist:['socialist-telegram.html'],jacobin:['jacobin.xml'],labornotes:['labornotes.xml'],redpepper:['redpepper.xml'],socialistworker:['socialistworker.xml'],comeandgo:['comeandgo.xml']};
 // 단체별 기대: [정규화한 주소, 종류] 순서.
 const EXPECT={
   kctu:[['https://nodong.org/statement/310002','statement'],['https://nodong.org/statement/310000','press']],
@@ -47,13 +47,14 @@ const EXPECT={
   labornotes:[['https://labornotes.org/2026/10/fictional-organizing','article']],
   redpepper:[['https://www.redpepper.org.uk/fictional-red-essay/','article']],
   socialistworker:[['https://socialistworker.co.uk/news/fictional-picket-report/','article']],
+  comeandgo:[['https://comeandgoansan.wordpress.com/2026/12/01/fictional-translated-essay/','article']],
 };
 const itemsOf=s=>LISTS[s.key].flatMap((f,i)=>s.mode==='rss'?P.parseFeed(s,FX(f),NOW):s.mode==='telegram'?P.parseTelegram(s,FX(f),NOW):P.parseListHtml(s,FX(f),s.lists[i]));
 
 // ---- 카탈로그 ------------------------------------------------------------------------------------------------------
 
 test('catalog = decided sources only (Q1·Q2·Q3·Q4·Q5): 정의당은 홈페이지 없이 텔레그램 채널만, no NLR, kptu·leftall·socialist·4 foreign', () => {
-  assert.deepEqual(OUTSIDE_SOURCE_KEYS,['kctu','kptu','kmwu','kfsu','hakbi','edubonbu','laborparty','kgreens','jinboparty','justice','pssp','ws','platformc','leftall','socialism','socialist','jacobin','labornotes','redpepper','socialistworker']);
+  assert.deepEqual(OUTSIDE_SOURCE_KEYS,['kctu','kptu','kmwu','kfsu','hakbi','edubonbu','laborparty','kgreens','jinboparty','justice','pssp','ws','platformc','leftall','socialism','socialist','jacobin','labornotes','redpepper','socialistworker','comeandgo']);
   const all=JSON.stringify(OUTSIDE_CATALOG.map(s=>[s.lists,s.hosts]));
   assert.doesNotMatch(all,/justice21|newleftreview|inthesetimes|thenation|tribunemag|spectrejournal/);
   assert.deepEqual(sourceByKey('kptu').lists,['https://www.kptu.net/board/list.aspx?mid=F686C1F3']);

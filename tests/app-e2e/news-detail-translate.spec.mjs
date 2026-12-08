@@ -51,7 +51,7 @@ for (const width of [412, 884, 1440]) {
     const d = nd(page);
     await expect(d.locator('.nd-sum')).toHaveText('가짜 상세 요약.');
     // 순서: 꼬리 줄 → 제목 → 원문 전체 → 요약 → 시사점 → 단추 줄.
-    const order = await d.evaluate(el => [...el.children].map(c => c.dataset.ndSummary !== undefined ? 'sum' : c.dataset.ndImplications !== undefined ? 'imp' : c.dataset.ndBody !== undefined ? 'body' : c.matches('[data-nd-acts]') ? 'acts' : c.matches('.nd-title') ? 'title' : c.matches('.nd-top') ? 'top' : '').filter(Boolean));
+    const order = await d.evaluate(el => [...el.children].flatMap(c => (c.matches('[data-rh-head]') ? [...c.children] : [c])).map(c => c.dataset.ndSummary !== undefined ? 'sum' : c.dataset.ndImplications !== undefined ? 'imp' : c.dataset.ndBody !== undefined ? 'body' : c.matches('[data-nd-acts]') ? 'acts' : c.matches('.nd-title') ? 'title' : c.matches('.nd-top') ? 'top' : '').filter(Boolean));
     expect(order).toEqual(['top', 'title', 'body', 'sum', 'imp', 'acts']);
     // [번역]은 원문 칸 머리 줄, 글자 크기 단추 왼쪽.
     const head = d.locator('[data-nd-body] .nd-ob');
@@ -105,8 +105,9 @@ for (const width of [412, 884, 1440]) {
     await expect(nd(page).locator('[data-nd-translate]')).toHaveAttribute('aria-pressed', 'false');
     if (width <= 760) await page.goBack();
     await item(page, T1).locator('.now-open').click();
-    await nd(page).locator('[data-nd-translate]').click();
+    // V91-TT3 READ-번역기본: 한 번 번역한 기사는 다시 열면 처음부터 번역본(서버 번역은 다시 부르지 않음). 지구본을 누르면 원문.
     await expect(nd(page).locator('[data-nd-translated] p').first()).toHaveText('가짜 첫 문단.');
+    await expect(nd(page).locator('[data-nd-translate]')).toHaveAttribute('aria-pressed', 'true');
     expect(s.translate.filter(t => t.body.id === T1)).toHaveLength(1);
 
     // 한글 기사에는 [번역]이 없다.

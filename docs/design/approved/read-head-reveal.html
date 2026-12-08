@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>읽기 화면 위로 밀면 글 머리</title>
+<!-- 확정 시안(명진 2026-12-08 12:48 "맞아", V91-RD1 읽기-머리다시보기). 글은 모양을 보이기 위한 예시. 디자인 도구 원본에서 풀어 낸 단독 HTML. -->
+<style>body{margin:0}</style>
+<style>
+body{margin:0}
+.ph{width:380px;height:800px;background:#f4f5f7;border-radius:28px;overflow:hidden;display:flex;flex-direction:column;box-shadow:0 0 0 1px #dde1e6;position:relative}
+.seg{display:inline-flex;border-radius:10px;box-shadow:0 0 0 1px #d6dbe0;background:#fff;overflow:hidden}
+.seg button{border:0;background:transparent;font:inherit;font-size:14px;padding:9px 13px;color:#3d4650}
+.seg button+button{box-shadow:-1px 0 0 #d6dbe0}
+.seg button.on{background:#e4eadf;color:#1f2933;font-weight:700}
+.meta{display:flex;gap:7px;align-items:center;font-size:12.5px;color:#5b6673;padding:6px 0}
+.tt{font-size:17px;font-weight:700;padding:6px 0 10px;color:#1f2933}
+.bar{display:flex;align-items:center;gap:6px;font-size:13px;padding:10px 14px;background:#f8f9fa;border-bottom:1px solid #e6e9ec}
+.card{flex:1;overflow:hidden;background:#fff;margin:0 10px;border-radius:12px 12px 0 0;box-shadow:0 0 0 1px #e3e6ea}
+.bd{padding:14px 16px;font-size:15.5px;line-height:1.75;color:#1f2933}
+.stick{background:#f4f5f7;box-shadow:0 2px 6px rgba(20,30,40,.12);position:relative;z-index:1}
+.nav{display:flex;justify-content:space-around;padding:10px 4px 16px;background:#fff;border-top:1px solid #e6e9ec;font-size:11px;color:#5b6673}
+</style>
+</head>
+<body>
+<div style="width:1320px;box-sizing:border-box;padding:28px 32px;background:#fff;font-family:'Pretendard','Noto Sans KR',system-ui,sans-serif;color:#1f2933;display:flex;flex-direction:column;gap:16px">
+<h1 style="margin:0;font-size:22px">읽기 화면 — 위로 밀면 글 머리 다시 보이기 (폰)</h1>
+<p style="margin:0;font-size:12px;color:#5b6673">글은 모양을 보이기 위한 예시입니다.</p>
+<div style="display:flex;gap:40px;align-items:flex-start">
+<div style="display:flex;flex-direction:column;gap:8px;width:380px"><div style="font-size:15px;font-weight:700">① 글 맨 위 (지금 그대로)</div><div style="font-size:12px;color:#5b6673;min-height:34px">탭 줄 · 글 머리(매체·날짜 줄, 제목, 원문 막대) · 본문</div><div class="ph" style=""><div style="padding:16px 12px 6px"><div class="seg"><button class="on">읽을 거리</button><button>추천</button><button>저장한 글</button><button>아스날</button></div></div><div style="padding:0 14px"><div class="meta"><span>‹</span><span>가 신문 사설·칼럼</span><span>·</span><span>기사</span><span>·</span><span>2026. 12. 7. 20:05</span><span style="margin-left:auto">↗</span></div><div class="tt">[세상 읽기] 예시 칼럼 제목</div></div><div class="card"><div class="bar"><b>원문 전체</b><span style="color:#6b737c">· 가 신문 사설·칼럼</span><span style="margin-left:auto;display:flex;gap:18px;color:#4a525b"><span>⧉</span><span>−</span><span>+</span><span>⋯</span></span></div><div class="bd"><p style="margin:0 0 14px">요즘 자주 듣는 말 하나를 두고 생각해 본다. 문제의 원인을 사회가 아니라 개인에게 돌리는 말버릇은 해결도 개인에게 떠넘긴다.</p><p style="margin:0 0 14px">사회 차원에서 찾아야 할 원인과 해법이 개인의 관리 능력 문제로 바뀌면, 불안은 더 깊어진다. 바깥을 바꾸기 어려우니 자신을 탓하게 되는 것이다.</p><p style="margin:0 0 14px">오래 보고 싶던 영화를 극장에서 봤다. 꿈을 이루지 못한 이들이 함께 여행을 떠나며 저마다의 상처를 마주하는 이야기다.</p><p style="margin:0 0 14px">등장인물들은 서로의 아픈 곳을 건드리다가 결국 자신도 꺼내지 못한 아픔이 있다고 털어놓는다. 상처는 혼자서만 다룰 수 없다.</p><p style="margin:0 0 14px">이야기를 따라가다 보면 치료가 필요한 것은 개인만이 아니라는 생각에 닿는다. 함께 돌보는 방법을 찾는 일이 먼저다.</p></div></div><div class="nav"><span>홈</span><span>노트</span><span>일정</span><span>조직·사업</span><span>사진</span><span>메뉴</span></div></div></div>
+<div style="display:flex;flex-direction:column;gap:8px;width:380px"><div style="font-size:15px;font-weight:700">② 아래로 밀며 읽는 중 (지금처럼)</div><div style="font-size:12px;color:#5b6673;min-height:34px">머리는 위로 올라가 사라지고 본문만 화면 가득</div><div class="ph" style=""><div class="card" style="border-radius:0;margin:0;box-shadow:none"><div class="bd" style="padding-top:20px"><p style="margin:0 0 14px">요즘 자주 듣는 말 하나를 두고 생각해 본다. 문제의 원인을 사회가 아니라 개인에게 돌리는 말버릇은 해결도 개인에게 떠넘긴다.</p><p style="margin:0 0 14px">사회 차원에서 찾아야 할 원인과 해법이 개인의 관리 능력 문제로 바뀌면, 불안은 더 깊어진다. 바깥을 바꾸기 어려우니 자신을 탓하게 되는 것이다.</p><p style="margin:0 0 14px">오래 보고 싶던 영화를 극장에서 봤다. 꿈을 이루지 못한 이들이 함께 여행을 떠나며 저마다의 상처를 마주하는 이야기다.</p><p style="margin:0 0 14px">등장인물들은 서로의 아픈 곳을 건드리다가 결국 자신도 꺼내지 못한 아픔이 있다고 털어놓는다. 상처는 혼자서만 다룰 수 없다.</p><p style="margin:0 0 14px">이야기를 따라가다 보면 치료가 필요한 것은 개인만이 아니라는 생각에 닿는다. 함께 돌보는 방법을 찾는 일이 먼저다.</p><p style="margin:0 0 14px">요즘 자주 듣는 말 하나를 두고 생각해 본다. 문제의 원인을 사회가 아니라 개인에게 돌리는 말버릇은 해결도 개인에게 떠넘긴다.</p><p style="margin:0 0 14px">사회 차원에서 찾아야 할 원인과 해법이 개인의 관리 능력 문제로 바뀌면, 불안은 더 깊어진다. 바깥을 바꾸기 어려우니 자신을 탓하게 되는 것이다.</p><p style="margin:0 0 14px">오래 보고 싶던 영화를 극장에서 봤다. 꿈을 이루지 못한 이들이 함께 여행을 떠나며 저마다의 상처를 마주하는 이야기다.</p><p style="margin:0 0 14px">등장인물들은 서로의 아픈 곳을 건드리다가 결국 자신도 꺼내지 못한 아픔이 있다고 털어놓는다. 상처는 혼자서만 다룰 수 없다.</p><p style="margin:0 0 14px">이야기를 따라가다 보면 치료가 필요한 것은 개인만이 아니라는 생각에 닿는다. 함께 돌보는 방법을 찾는 일이 먼저다.</p></div></div><div class="nav"><span>홈</span><span>노트</span><span>일정</span><span>조직·사업</span><span>사진</span><span>메뉴</span></div></div></div>
+<div style="display:flex;flex-direction:column;gap:8px;width:380px"><div style="font-size:15px;font-weight:700">③ 위로 조금 밀면</div><div style="font-size:12px;color:#5b6673;min-height:34px">파란 표시 부분(매체·날짜 줄 + 제목 + 원문 막대)이 화면 맨 위에 붙어 나타남. 탭 줄은 안 나옴. 다시 아래로 밀면 숨음</div><div class="ph" style="outline:2px solid #263f5f;outline-offset:6px;"><div class="stick"><div style="padding:14px 14px 0"><div class="meta"><span>‹</span><span>가 신문 사설·칼럼</span><span>·</span><span>기사</span><span>·</span><span>2026. 12. 7. 20:05</span><span style="margin-left:auto">↗</span></div><div class="tt">[세상 읽기] 예시 칼럼 제목</div></div><div class="bar"><b>원문 전체</b><span style="color:#6b737c">· 가 신문 사설·칼럼</span><span style="margin-left:auto;display:flex;gap:18px;color:#4a525b"><span>⧉</span><span>−</span><span>+</span><span>⋯</span></span></div></div><div class="card" style="border-radius:0;margin:0;box-shadow:none"><div class="bd"><p style="margin:0 0 14px">요즘 자주 듣는 말 하나를 두고 생각해 본다. 문제의 원인을 사회가 아니라 개인에게 돌리는 말버릇은 해결도 개인에게 떠넘긴다.</p><p style="margin:0 0 14px">사회 차원에서 찾아야 할 원인과 해법이 개인의 관리 능력 문제로 바뀌면, 불안은 더 깊어진다. 바깥을 바꾸기 어려우니 자신을 탓하게 되는 것이다.</p><p style="margin:0 0 14px">오래 보고 싶던 영화를 극장에서 봤다. 꿈을 이루지 못한 이들이 함께 여행을 떠나며 저마다의 상처를 마주하는 이야기다.</p><p style="margin:0 0 14px">등장인물들은 서로의 아픈 곳을 건드리다가 결국 자신도 꺼내지 못한 아픔이 있다고 털어놓는다. 상처는 혼자서만 다룰 수 없다.</p><p style="margin:0 0 14px">이야기를 따라가다 보면 치료가 필요한 것은 개인만이 아니라는 생각에 닿는다. 함께 돌보는 방법을 찾는 일이 먼저다.</p></div></div><div class="nav"><span>홈</span><span>노트</span><span>일정</span><span>조직·사업</span><span>사진</span><span>메뉴</span></div></div></div>
+</div>
+</div>
+</body>
+</html>
