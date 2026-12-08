@@ -495,3 +495,21 @@ for(const width of [390,1280])test(`${width}: 사업 보고 [목록] 주 단위 
   expect(await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(1);
   expect(errors).toEqual([]);
 });
+
+// STAB-V92 ①: 저장을 누른 뒤 답이 오기 전에 [취소]를 눌러도(서버에는 이미 들어감) 가운데 목록·머리 줄은 저장된 이름으로 다시 그린다.
+// 전에는 수정 창이 닫힌 저장은 목록 다시 읽기를 건너뛰어, 목록이 옛 이름('파생 간담회')에 머물렀다(main 전체 시험 간헐 실패 — 저장 답이 늦을 때).
+test('저장 답이 오기 전에 [취소]해도 목록·머리 줄은 저장된 짧은 이름으로 바뀐다',async({page})=>{
+  const s=columnState();
+  s.meetings.push({id:'rail-derived',workspace_id:s.workspace.id,title:'파생 간담회',series_name:'궤도협의회',round_no:null,meeting_at:'2026-10-18T15:00:00Z',transcript_text:'궤도협의회 간담회 결과',created_by:s.user.id});
+  await open(page,s,1280);
+  let release=null;const held=new Promise(resolve=>release=resolve);let patched=false;
+  await page.route(u=>u.pathname==='/rest/v1/app_meetings',async route=>{if(route.request().method()==='PATCH'&&!patched){patched=true;await held}return route.fallback()});
+  await openMeetingResult(page,'rail-derived');await mrdMenu(page,'edit');
+  await page.locator('#mrdEditShortName').fill('파생 토론회');await page.locator('#mrdSaveEdit').click();
+  await expect.poll(()=>patched).toBe(true);
+  await page.locator('#mrdCancelEdit').click();await expect(page.locator('#mrdEditor')).toBeHidden();
+  release();
+  await expect.poll(()=>s.meetingWrites.at(-1)?.title).toBe('파생 토론회');
+  await expect(round(page,'rail-derived').locator('.mcol-round')).toHaveText('파생 토론회');
+  await expect(toplineItem(page)).toContainText('파생 토론회');
+});
