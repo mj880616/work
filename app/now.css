@@ -24,6 +24,8 @@
 }
 /* 펼친 폴드(약 690px): 칸 최소 폭을 좁혀(공용 기본 240·360px) 두 칸이 기본 2 : 3(outside-statements.js mountSplit)으로 들어오게. */
 @media (min-width:600px) and (max-width:760px){ #appView #outsideView .os.now{ --ds-split-list-min:220px; --ds-split-detail-min:280px; } }
+/* READ-본문폭: 넓게·가득은 목록 칸을 더 줄여 글 칸을 넓힌다(단계 속성 data-read-width는 reading-width.js가 칠함). */
+@media (min-width:600px){ #appView #outsideView .os.now:is([data-read-width="wide"],[data-read-width="full"]){ --ds-split-list-min:120px; } }
 /* PC 오른쪽 글 칸의 붙기·높이는 공용 follow-pane(.kptu-follow-pane, desktop-ui.css UI-두칸높이) 한 곳이 정한다(outside-statements.js openDetail). */
 @media(max-width:599px){ #appView #outsideView .os.now[data-detail="open"] > .os-tabs{ display:none; } }
 #appView #outsideView :is([data-now-panel-all],[data-now-panel-news],.now-interests)[hidden]{ display:none; }
@@ -196,7 +198,7 @@
 #appView #outsideView .nd-orig-box{ padding:0; overflow:hidden; }
 #appView #outsideView .nd-ob{ display:flex; align-items:center; gap:6px; min-height:30px; padding:2px 6px 2px 10px; font-size:var(--ds-text-meta,12px); color:var(--kptu-muted); background:var(--kptu-surface-subtle); }
 #appView #outsideView .nd-ob b{ font-weight:var(--ds-weight-medium,500); color:var(--kptu-ink); }
-#appView #outsideView .nd-ob-src{ min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+#appView #outsideView .nd-ob-src{ flex:0 100 auto; /* 좁은 칸에서는 출처 이름이 먼저 줄고(…), 오른쪽 단추 묶음은 안 잘림 */ min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 #appView #outsideView .nd-ob-src::before{ content:"·"; margin-right:6px; }
 /* 머리 줄 오른쪽 묶음: [복사](S52-39) [번역](S52-12, 외국어 글만) [−][+] ⋯. 모양은 전부 공용 아이콘 단추(.ds-doc-icon, V88-RD1 — 선 없는 32px), 여기는 자리만. */
 #appView #outsideView .nd-ob b{ flex:none; }
@@ -206,7 +208,7 @@
 #appView #outsideView .nd-ob .ds-doc-icon:is(:hover,:active,[aria-expanded="true"]){ background:var(--ds-line,var(--kptu-border)); }
 #appView #outsideView .nd-ob-r > .nd-tr-note{ flex:0 1 auto; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:11px; color:var(--kptu-muted); }
 #appView #outsideView .nd-ob-body{ padding:8px 10px 10px; }
-#appView #outsideView .nd-prose{ --nd-fs:calc(16px * var(--txs,1)); max-width:42em; font-size:var(--nd-fs); line-height:1.8; color:var(--kptu-ink); overflow-wrap:anywhere; word-break:normal; }
+#appView #outsideView .nd-prose{ --nd-fs:calc(16px * var(--txs,1)); max-width:var(--rd-w,42em); font-size:var(--nd-fs); line-height:1.8; color:var(--kptu-ink); overflow-wrap:anywhere; word-break:normal; }
 #appView #outsideView .nd-prose p{ margin:0 0 .85em; }
 /* S68-39: 본문 안 주소는 작은 줄바꿈 링크(긴 주소가 큰 글자 덩어리로 보이지 않게) · 옛 직접 넣기 첫 줄 주소 옮기기 한 줄 */
 #appView #outsideView .nd-prose a.nd-url{ font-size:var(--ds-text-meta,12px); line-height:1.5; color:var(--kptu-muted); overflow-wrap:anywhere; word-break:break-all; text-decoration:underline; text-underline-offset:2px; }

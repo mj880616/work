@@ -2118,6 +2118,7 @@ button.ds-chip[data-dot-toggle][aria-pressed="false"] > .ui-color-dot{ backgroun
    고른 상태(번역해서 보는 중)는 고른 칸 바탕(--ds-pick-bg), 꺼짐(끝 단계 −+)은 흐리게. [−][+] 한 쌍(.ds-doc-icon-grp)은 틀 없이 단추 둘이 나란히. */
 .ds-doc-icons .ds-doc-icon[aria-pressed="true"]{ background:var(--ds-pick-bg); color:var(--ds-pick-ink); }
 .ds-doc-icons .ds-doc-icon:disabled{ opacity:.4; cursor:default; }
+.ds-doc-icons .ds-doc-icon[hidden]{ display:none; } /* READ-본문폭: 폰(600px 미만)은 [↔] 없음 — 위 inline-grid가 hidden을 이기지 못하게 */
 .ds-doc-icon > svg{ display:block; pointer-events:none; }
 .ds-doc-icon-grp{ display:inline-flex; align-items:center; gap:var(--ds-chip-row-gap,4px); flex:none; }
 .ds-doc-icons .ds-doc-icon::after{ content:""; position:absolute; inset:min(0px,calc((100% - var(--kptu-touch-target,44px)) / 2)); min-width:var(--kptu-touch-target,44px); min-height:var(--kptu-touch-target,44px); }

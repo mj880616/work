@@ -6,7 +6,7 @@ import { DOC_SCREENS } from './helpers/doc-view.mjs';
 // ② 머리 아이콘 높이 같음: 머리 첫 줄 아이콘([↗ 원래 페이지]·[−][+]·[⋯])의 보이는 높이가 모두 --ds-compact-height이고 세로 가운데가 1px 안.
 const rect = loc => loc.evaluate(el => { const r = el.getBoundingClientRect(); return { top: r.top, bottom: r.bottom, height: r.height, mid: r.top + r.height / 2 }; });
 // 보이는 높이: 아이콘 단추([↗][−][+][⋯], 공용 .ds-doc-icon)는 상자 그대로.
-const icons = detail => detail.locator('.ds-doc-top .ds-doc-icons').evaluate(el => [...el.querySelectorAll('.ds-doc-icon')].map(b => {
+const icons = detail => detail.locator('.ds-doc-top .ds-doc-icons').evaluate(el => [...el.querySelectorAll('.ds-doc-icon:not([hidden])')].map(b => {
   const r = b.getBoundingClientRect(), cs = getComputedStyle(b), pt = parseFloat(cs.paddingTop) || 0, pb = parseFloat(cs.paddingBottom) || 0;
   const top = r.top + pt, height = r.height - pt - pb, row = el.closest('.ds-doc-top').getBoundingClientRect();
   // 가운데 차이는 머리 줄과 같은 순간에 잰다(폰 글 보기 칸이 들어오는 중이어도 둘이 함께 움직여 차이만 남는다).
