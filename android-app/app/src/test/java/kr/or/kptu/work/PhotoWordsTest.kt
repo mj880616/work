@@ -9,52 +9,14 @@ import java.io.File
 import java.time.ZoneId
 
 /**
- * S73-132 PHOTO-찾는말 ④: 폰 안 사진 인식 → 찾는 말(설계 docs/design/photo-search-index.md 4절).
- * 낱말 표·문턱·사진당 개수, 진행 위치(처음 전체·새 사진만), 서버 줄 모양(자동 말·폰 사진만·겹침 무시), 작업 조건을 고정한다.
+ * S73-132 PHOTO-찾는말 ④ → ② PV2: 폰 안 사진 인식 → 찾는 말(설계 docs/design/photo-search-index.md 4절, docs/design/photo-clip-words.md).
+ * 낱말 고르기는 PhotoClipTest. 여기는 진행 위치(처음 전체·새 사진만), 서버 줄 모양(자동 말·폰 사진만·겹침 무시), 작업 조건을 고정한다.
  * 시험 자료는 가짜 열쇠·가짜 작업공간만 쓴다.
  */
 class PhotoWordsTest {
     private val user = "11111111-2222-4333-8444-555555555555"
     private val ws = "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee"
     private val base = "https://xmlkxfjeagycwttklxjw.supabase.co"
-
-    private val realTable by lazy { PhotoWordsRules.table(File("../../app/photo-labels/words.json").readText()) }
-
-    private val tiny = PhotoWordsRules.table(
-        """{"version":3,"minScore":0.7,"maxPerPhoto":2,"labels":[
-        {"en":"Alpha","ko":"가짜말1","also":["가짜말1b"]},{"en":"Beta","ko":"가짜말2"},{"en":"Gamma","ko":"가짜말3"},{"en":"Delta","ko":"가짜말1"}]}""",
-    )
-
-    // ── 낱말 표 ──
-
-    @Test
-    fun repoTableIsTheOneSourceAndWellFormed() {
-        val t = realTable
-        assertTrue(t.size >= 100)
-        assertEquals(0.7f, t.minScore)
-        assertEquals(5, t.maxPerPhoto)
-        // 영어 대소문자·앞뒤 빈칸을 가리지 않는다.
-        assertEquals(t.ko("Dog"), t.ko("  dog "))
-        // 표에 없는 라벨은 영어 그대로 붙이지 않는다.
-        assertNull(t.ko("NoSuchLabelXyz"))
-        // 앱은 저장소 파일을 assets로 그대로 묶는다(복사본 없음).
-        val gradle = File("build.gradle").readText()
-        assertTrue(gradle.contains("assets.srcDir('../../app/photo-labels')"))
-        assertFalse(File("src/main/assets/" + PhotoWordsRules.TABLE_ASSET).exists())
-    }
-
-    @Test
-    fun badTablesAreRefused() {
-        val bad = listOf(
-            """{"version":1,"minScore":0.7,"maxPerPhoto":5,"labels":[]}""",
-            """{"version":1,"minScore":1.5,"maxPerPhoto":5,"labels":[{"en":"A","ko":"가"}]}""",
-            """{"version":1,"minScore":0.7,"maxPerPhoto":9,"labels":[{"en":"A","ko":"가"}]}""",
-            """{"version":1,"minScore":0.7,"maxPerPhoto":5,"labels":[{"en":"A","ko":"가"},{"en":"a","ko":"나"}]}""",
-            """{"version":1,"minScore":0.7,"maxPerPhoto":5,"labels":[{"en":"A","ko":""}]}""",
-            """{"version":1,"minScore":0.7,"maxPerPhoto":5,"labels":[{"en":"A","ko":"${"가".repeat(31)}"}]}""",
-        )
-        for (b in bad) assertTrue(b, runCatching { PhotoWordsRules.table(b) }.isFailure)
-    }
 
     @Test
     fun tidyWordMatchesServerRule() {
@@ -63,26 +25,6 @@ class PhotoWordsTest {
         assertNull(PhotoWordsRules.tidyWord("가\u0001나"))
         assertEquals("가".repeat(30), PhotoWordsRules.tidyWord("가".repeat(30)))
         assertNull(PhotoWordsRules.tidyWord("가".repeat(31)))
-    }
-
-    // ── 라벨 → 찾는 말 ──
-
-    @Test
-    fun labelsBecomeWordsWithThresholdAndCap() {
-        val labels = listOf(
-            PhotoWordsRules.Label("Gamma", 30, 0.75f),
-            PhotoWordsRules.Label("Alpha", 10, 0.80f),
-            PhotoWordsRules.Label("Delta", 40, 0.95f), // 같은 낱말(가짜말1) — 확신도 높은 쪽 하나만
-            PhotoWordsRules.Label("Beta", 20, 0.69f), // 문턱 아래
-            PhotoWordsRules.Label("Unknown", 50, 0.99f), // 표에 없음
-        )
-        val got = PhotoWordsRules.words(labels, tiny)
-        assertEquals(listOf("가짜말1", "가짜말3"), got.map { it.word })
-        assertEquals("mlkit:40", got[0].label)
-        assertEquals(0.95f, got[0].score)
-        // 사진당 최대 개수(표 값).
-        assertEquals(2, got.size)
-        assertTrue(PhotoWordsRules.words(listOf(PhotoWordsRules.Label("Alpha", -1, 0.9f), PhotoWordsRules.Label("Alpha", 1, Float.NaN)), tiny).isEmpty())
     }
 
     // ── 진행 위치 ──
@@ -131,17 +73,17 @@ class PhotoWordsTest {
 
     private fun sampleRows() = PhotoWordsRules.rows(
         123L, PhotoWordsRules.day(1_700_000_000_000L, ZoneId.of("Asia/Seoul")),
-        listOf(PhotoWordsRules.Word("가짜말1", "mlkit:10", 0.8123f)),
+        listOf(PhotoWordsRules.Word("가짜말1", "clip:1:food-0001", 0.8123f)),
     )
 
     @Test
     fun rowsAreAutoWordsOfPhonePhotosOnly() {
         assertEquals("2023-11-15", PhotoWordsRules.day(1_700_000_000_000L, ZoneId.of("Asia/Seoul")))
         assertNull(PhotoWordsRules.day(0L))
-        val body = PhotoWordsRules.body(ws, sampleRows() + PhotoWordsRules.Row("ms:5", "가짜말2", "mlkit:2", 1f, null))
+        val body = PhotoWordsRules.body(ws, sampleRows() + PhotoWordsRules.Row("ms:5", "가짜말2", "ocr:1", 1f, null))
         assertEquals(
-            "[{\"workspace_id\":\"$ws\",\"source\":\"phone\",\"item_key\":\"ms:123\",\"word\":\"가짜말1\",\"origin\":\"auto\",\"label\":\"mlkit:10\",\"score\":0.812,\"taken_day\":\"2023-11-15\"}," +
-                "{\"workspace_id\":\"$ws\",\"source\":\"phone\",\"item_key\":\"ms:5\",\"word\":\"가짜말2\",\"origin\":\"auto\",\"label\":\"mlkit:2\",\"score\":1.000,\"taken_day\":null}]",
+            "[{\"workspace_id\":\"$ws\",\"source\":\"phone\",\"item_key\":\"ms:123\",\"word\":\"가짜말1\",\"origin\":\"auto\",\"label\":\"clip:1:food-0001\",\"score\":0.8123,\"taken_day\":\"2023-11-15\"}," +
+                "{\"workspace_id\":\"$ws\",\"source\":\"phone\",\"item_key\":\"ms:5\",\"word\":\"가짜말2\",\"origin\":\"auto\",\"label\":\"ocr:1\",\"score\":1.0000,\"taken_day\":null}]",
             body,
         )
         assertTrue(PhotoWordsRules.allowedBody(body))
@@ -153,15 +95,22 @@ class PhotoWordsTest {
             body.replace(",\"taken_day\":null}", ",\"taken_day\":null,\"hidden_at\":null}"),
             body.replaceFirst(ws, other),
             body.replace("\"item_key\":\"ms:5\"", "\"item_key\":\"gd:5\""),
-            body.replace("\"label\":\"mlkit:2\"", "\"label\":\"gd:x\""),
-            body.replace("\"score\":1.000", "\"score\":1.5"),
+            body.replace("\"label\":\"ocr:1\"", "\"label\":\"gd:x\""),
+            // 옛 ML Kit 모양·판 번호 없는 모양·사전 id 모양이 아닌 것은 더 보내지 않는다(allowedBody label 정리).
+            body.replace("\"label\":\"ocr:1\"", "\"label\":\"mlkit:2\""),
+            body.replace("\"label\":\"ocr:1\"", "\"label\":\"ocr:\""),
+            body.replace("\"label\":\"ocr:1\"", "\"label\":\"ocr:1:x\""),
+            body.replace("\"label\":\"clip:1:food-0001\"", "\"label\":\"clip:1\""),
+            body.replace("\"label\":\"clip:1:food-0001\"", "\"label\":\"clip:x:food-0001\""),
+            body.replace("\"label\":\"clip:1:food-0001\"", "\"label\":\"clip:1:Food-1\""),
+            body.replace("\"score\":1.0000", "\"score\":1.5"),
             "[]",
             "{}",
         )
         for (b in bad) assertFalse(b, PhotoWordsRules.allowedBody(b))
-        val tooMany = PhotoWordsRules.body(ws, List(PhotoWordsRules.BATCH) { PhotoWordsRules.Row("ms:$it", "가", "mlkit:1", 0.9f, null) })
+        val tooMany = PhotoWordsRules.body(ws, List(PhotoWordsRules.BATCH) { PhotoWordsRules.Row("ms:$it", "가", "clip:1:food-0001", 0.9f, null) })
         assertTrue(PhotoWordsRules.allowedBody(tooMany))
-        assertTrue(runCatching { PhotoWordsRules.body(ws, List(PhotoWordsRules.BATCH + 1) { PhotoWordsRules.Row("ms:$it", "가", "mlkit:1", 0.9f, null) }) }.isFailure)
+        assertTrue(runCatching { PhotoWordsRules.body(ws, List(PhotoWordsRules.BATCH + 1) { PhotoWordsRules.Row("ms:$it", "가", "clip:1:food-0001", 0.9f, null) }) }.isFailure)
     }
 
     @Test
@@ -224,7 +173,7 @@ class PhotoWordsTest {
         val session = signedIn(server)
         // 사람이 지운 자동 말(숨긴 줄)이 이미 있다.
         server.rows["ms:1|가짜말1"] = true
-        val rows = (1..(PhotoWordsRules.BATCH + 5)).map { PhotoWordsRules.Row("ms:$it", "가짜말1", "mlkit:1", 0.9f, null) }
+        val rows = (1..(PhotoWordsRules.BATCH + 5)).map { PhotoWordsRules.Row("ms:$it", "가짜말1", "clip:2:text-0001", 0.9f, null) }
         assertEquals(PhotoWordsRules.Sent.Ok, session.sendPhotoWords(rows))
         val posts = server.sent.filter { it.method == "POST" }
         assertEquals(2, posts.size)
