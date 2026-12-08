@@ -1,0 +1,512 @@
+{
+ "width": 412,
+ "tag": "before",
+ "listTitles": [
+  {
+   "id": "c1",
+   "text": "가짜 채널 기사",
+   "lang": null
+  },
+  {
+   "id": "k1",
+   "text": "가짜 키워드 기사",
+   "lang": null
+  },
+  {
+   "id": "e1",
+   "text": "가짜 외국 기사",
+   "lang": null
+  },
+  {
+   "id": "p1",
+   "text": "가짜 유료 기사",
+   "lang": null
+  },
+  {
+   "id": "w1",
+   "text": "가짜 대기 기사",
+   "lang": null
+  },
+  {
+   "id": "d9100000-0000-4000-8000-000000000002",
+   "text": "A fake story without Korean title yet",
+   "lang": "en"
+  },
+  {
+   "id": "d9100000-0000-4000-8000-000000000003",
+   "text": "A fake story whose translation fails",
+   "lang": "en"
+  }
+ ],
+ "hist": {
+  "c1": [
+   "가짜 채널 기사"
+  ],
+  "k1": [
+   "가짜 키워드 기사"
+  ],
+  "e1": [
+   "가짜 외국 기사"
+  ],
+  "p1": [
+   "가짜 유료 기사"
+  ],
+  "w1": [
+   "가짜 대기 기사"
+  ],
+  "d9100000-0000-4000-8000-000000000002": [
+   "A fake story without Korean title yet"
+  ],
+  "d9100000-0000-4000-8000-000000000003": [
+   "A fake story whose translation fails"
+  ]
+ },
+ "e1": {
+  "title": {
+   "x": 12,
+   "y": 142,
+   "w": 388,
+   "h": 23,
+   "fs": "16px",
+   "fw": "500",
+   "color": "rgb(42, 42, 35)",
+   "text": "가짜 외국 기사",
+   "lang": null
+  },
+  "orig": {
+   "x": 12,
+   "y": 171,
+   "w": 388,
+   "h": 19,
+   "fs": "12px",
+   "fw": "400",
+   "color": "rgb(110, 108, 96)",
+   "text": "A fake foreign story",
+   "lang": "en"
+  },
+  "meta": {
+   "x": 50,
+   "y": 111,
+   "w": 312,
+   "h": 19,
+   "fs": "12px",
+   "fw": "400",
+   "color": "rgb(110, 108, 96)",
+   "text": "Fake Wire국제2026. 10. 5. 12:00",
+   "lang": null
+  },
+  "tr": {
+   "x": 253,
+   "y": 199,
+   "w": 32,
+   "h": 32,
+   "fs": "13px",
+   "fw": "400",
+   "color": "rgb(110, 108, 96)",
+   "text": "",
+   "lang": null
+  },
+  "box": {
+   "x": 12,
+   "y": 196,
+   "w": 388,
+   "h": 98,
+   "fs": "13px",
+   "fw": "400",
+   "color": "rgb(42, 42, 35)",
+   "text": "원문 전체Fake WireFake body paragraph.",
+   "lang": null
+  },
+  "back": {
+   "x": 12,
+   "y": 104,
+   "w": 32,
+   "h": 32,
+   "fs": "20px",
+   "fw": "400",
+   "color": "rgb(110, 108, 96)",
+   "text": "‹",
+   "lang": null
+  },
+  "hScroll": false
+ },
+ "e1tr": {
+  "title": {
+   "x": 12,
+   "y": 142,
+   "w": 388,
+   "h": 23,
+   "fs": "16px",
+   "fw": "500",
+   "color": "rgb(42, 42, 35)",
+   "text": "가짜 외국 기사",
+   "lang": null
+  },
+  "orig": {
+   "x": 12,
+   "y": 171,
+   "w": 388,
+   "h": 19,
+   "fs": "12px",
+   "fw": "400",
+   "color": "rgb(110, 108, 96)",
+   "text": "A fake foreign story",
+   "lang": "en"
+  },
+  "meta": {
+   "x": 50,
+   "y": 111,
+   "w": 312,
+   "h": 19,
+   "fs": "12px",
+   "fw": "400",
+   "color": "rgb(110, 108, 96)",
+   "text": "Fake Wire국제2026. 10. 5. 12:00",
+   "lang": null
+  },
+  "tr": {
+   "x": 253,
+   "y": 199,
+   "w": 32,
+   "h": 32,
+   "fs": "13px",
+   "fw": "400",
+   "color": "rgb(42, 42, 35)",
+   "text": "",
+   "lang": null
+  },
+  "box": {
+   "x": 12,
+   "y": 196,
+   "w": 388,
+   "h": 98,
+   "fs": "13px",
+   "fw": "400",
+   "color": "rgb(42, 42, 35)",
+   "text": "원문 전체한국어 번역가짜 번역 본문.",
+   "lang": null
+  },
+  "back": {
+   "x": 12,
+   "y": 104,
+   "w": 32,
+   "h": 32,
+   "fs": "20px",
+   "fw": "400",
+   "color": "rgb(110, 108, 96)",
+   "text": "‹",
+   "lang": null
+  },
+  "hScroll": false
+ },
+ "e2": {
+  "title": {
+   "x": 12,
+   "y": 142,
+   "w": 388,
+   "h": 23,
+   "fs": "16px",
+   "fw": "500",
+   "color": "rgb(42, 42, 35)",
+   "text": "A fake story without Korean title yet",
+   "lang": "en"
+  },
+  "orig": null,
+  "meta": {
+   "x": 50,
+   "y": 111,
+   "w": 312,
+   "h": 19,
+   "fs": "12px",
+   "fw": "400",
+   "color": "rgb(110, 108, 96)",
+   "text": "Fake Wire국제2026. 10. 5. 11:55",
+   "lang": null
+  },
+  "tr": {
+   "x": 253,
+   "y": 174,
+   "w": 32,
+   "h": 32,
+   "fs": "13px",
+   "fw": "400",
+   "color": "rgb(110, 108, 96)",
+   "text": "",
+   "lang": null
+  },
+  "box": {
+   "x": 12,
+   "y": 171,
+   "w": 388,
+   "h": 98,
+   "fs": "13px",
+   "fw": "400",
+   "color": "rgb(42, 42, 35)",
+   "text": "원문 전체Fake WireSecond fake body.",
+   "lang": null
+  },
+  "back": {
+   "x": 12,
+   "y": 104,
+   "w": 32,
+   "h": 32,
+   "fs": "20px",
+   "fw": "400",
+   "color": "rgb(110, 108, 96)",
+   "text": "‹",
+   "lang": null
+  },
+  "hScroll": false
+ },
+ "e2tr": {
+  "title": {
+   "x": 12,
+   "y": 142,
+   "w": 388,
+   "h": 23,
+   "fs": "16px",
+   "fw": "500",
+   "color": "rgb(42, 42, 35)",
+   "text": "A fake story without Korean title yet",
+   "lang": "en"
+  },
+  "orig": null,
+  "meta": {
+   "x": 50,
+   "y": 111,
+   "w": 312,
+   "h": 19,
+   "fs": "12px",
+   "fw": "400",
+   "color": "rgb(110, 108, 96)",
+   "text": "Fake Wire국제2026. 10. 5. 11:55",
+   "lang": null
+  },
+  "tr": {
+   "x": 253,
+   "y": 174,
+   "w": 32,
+   "h": 32,
+   "fs": "13px",
+   "fw": "400",
+   "color": "rgb(42, 42, 35)",
+   "text": "",
+   "lang": null
+  },
+  "box": {
+   "x": 12,
+   "y": 171,
+   "w": 388,
+   "h": 98,
+   "fs": "13px",
+   "fw": "400",
+   "color": "rgb(42, 42, 35)",
+   "text": "원문 전체한국어 번역가짜 번역 본문.",
+   "lang": null
+  },
+  "back": {
+   "x": 12,
+   "y": 104,
+   "w": 32,
+   "h": 32,
+   "fs": "20px",
+   "fw": "400",
+   "color": "rgb(110, 108, 96)",
+   "text": "‹",
+   "lang": null
+  },
+  "hScroll": false
+ },
+ "e3": {
+  "title": {
+   "x": 12,
+   "y": 142,
+   "w": 388,
+   "h": 23,
+   "fs": "16px",
+   "fw": "500",
+   "color": "rgb(42, 42, 35)",
+   "text": "A fake story whose translation fails",
+   "lang": "en"
+  },
+  "orig": null,
+  "meta": {
+   "x": 50,
+   "y": 111,
+   "w": 312,
+   "h": 19,
+   "fs": "12px",
+   "fw": "400",
+   "color": "rgb(110, 108, 96)",
+   "text": "Other Wire국제2026. 10. 5. 14:00",
+   "lang": null
+  },
+  "tr": {
+   "x": 253,
+   "y": 174,
+   "w": 32,
+   "h": 32,
+   "fs": "13px",
+   "fw": "400",
+   "color": "rgb(110, 108, 96)",
+   "text": "",
+   "lang": null
+  },
+  "box": {
+   "x": 12,
+   "y": 171,
+   "w": 388,
+   "h": 98,
+   "fs": "13px",
+   "fw": "400",
+   "color": "rgb(42, 42, 35)",
+   "text": "원문 전체Other WireThird fake body.",
+   "lang": null
+  },
+  "back": {
+   "x": 12,
+   "y": 104,
+   "w": 32,
+   "h": 32,
+   "fs": "20px",
+   "fw": "400",
+   "color": "rgb(110, 108, 96)",
+   "text": "‹",
+   "lang": null
+  },
+  "hScroll": false
+ },
+ "e3fail": {
+  "title": {
+   "x": 12,
+   "y": 142,
+   "w": 388,
+   "h": 23,
+   "fs": "16px",
+   "fw": "500",
+   "color": "rgb(42, 42, 35)",
+   "text": "A fake story whose translation fails",
+   "lang": "en"
+  },
+  "orig": null,
+  "meta": {
+   "x": 50,
+   "y": 111,
+   "w": 312,
+   "h": 19,
+   "fs": "12px",
+   "fw": "400",
+   "color": "rgb(110, 108, 96)",
+   "text": "Other Wire국제2026. 10. 5. 14:00",
+   "lang": null
+  },
+  "tr": {
+   "x": 253,
+   "y": 174,
+   "w": 32,
+   "h": 32,
+   "fs": "13px",
+   "fw": "400",
+   "color": "rgb(42, 42, 35)",
+   "text": "",
+   "lang": null
+  },
+  "box": {
+   "x": 12,
+   "y": 171,
+   "w": 388,
+   "h": 98,
+   "fs": "13px",
+   "fw": "400",
+   "color": "rgb(42, 42, 35)",
+   "text": "원문 전체Other Wire번역할 본문이 없어요Third fake body.",
+   "lang": null
+  },
+  "back": {
+   "x": 12,
+   "y": 104,
+   "w": 32,
+   "h": 32,
+   "fs": "20px",
+   "fw": "400",
+   "color": "rgb(110, 108, 96)",
+   "text": "‹",
+   "lang": null
+  },
+  "hScroll": false
+ },
+ "e3note": "‹\n\nOther Wire\n국제\n2026. 10. 5. 14:00\n\n↗\nA fake story whose translation fails\n원문 전체\nOther Wire\n번역할 본문이 없어요\n\nThird fake body.\n\n요약\n\n상세를 만들지 못함 · 잠시 뒤 다시\n다시 만들기\n\n관심 없음\n저장\n메모 0\n메모 남기기\n남기기",
+ "c1": {
+  "title": {
+   "x": 12,
+   "y": 142,
+   "w": 388,
+   "h": 23,
+   "fs": "16px",
+   "fw": "500",
+   "color": "rgb(42, 42, 35)",
+   "text": "가짜 채널 기사",
+   "lang": null
+  },
+  "orig": null,
+  "meta": {
+   "x": 50,
+   "y": 111,
+   "w": 312,
+   "h": 19,
+   "fs": "12px",
+   "fw": "400",
+   "color": "rgb(110, 108, 96)",
+   "text": "가짜노동신문기사2026. 10. 6. 09:00",
+   "lang": null
+  },
+  "tr": null,
+  "box": {
+   "x": 12,
+   "y": 171,
+   "w": 388,
+   "h": 98,
+   "fs": "13px",
+   "fw": "400",
+   "color": "rgb(42, 42, 35)",
+   "text": "원문 전체가짜노동신문가짜 본문 첫 문단.",
+   "lang": null
+  },
+  "back": {
+   "x": 12,
+   "y": 104,
+   "w": 32,
+   "h": 32,
+   "fs": "20px",
+   "fw": "400",
+   "color": "rgb(110, 108, 96)",
+   "text": "‹",
+   "lang": null
+  },
+  "hScroll": false
+ },
+ "histAfter": {
+  "c1": [
+   "가짜 채널 기사"
+  ],
+  "k1": [
+   "가짜 키워드 기사"
+  ],
+  "e1": [
+   "가짜 외국 기사"
+  ],
+  "p1": [
+   "가짜 유료 기사"
+  ],
+  "w1": [
+   "가짜 대기 기사"
+  ],
+  "d9100000-0000-4000-8000-000000000002": [
+   "A fake story without Korean title yet"
+  ],
+  "d9100000-0000-4000-8000-000000000003": [
+   "A fake story whose translation fails"
+  ]
+ },
+ "errors": []
+}
