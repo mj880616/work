@@ -11,6 +11,7 @@ import {showAllReportWeeks,reportWeekButton,reportPeriodSelect} from './helpers/
 import {reportFilterKeys,pickReportFilter} from './helpers/report-filter.mjs';
 
 import {addReport} from './helpers/report-add.mjs';
+import {fillRecordText} from './helpers/record-doc.mjs';
 import {openReportBoxes} from './helpers/report-boxes.mjs'; // S67-75: 폰 폭이면 고르기 상자는 칩이 여는 창 안
 test.use({timezoneId:'Asia/Seoul'});
 
@@ -157,7 +158,7 @@ test('PC 오른쪽 결과: 후속 할 일(읽기)·프로젝트·회의자료 �
   await round(page,'labor-1').click();await expect(result(page)).toHaveAttribute('data-meeting-result','labor-1');await expect(result(page).locator('#mrdTasks [data-wait-empty], #mrdTasks [data-mrd-task]')).toHaveCount(0);await expect(result(page).locator('#mrdTasks')).toHaveText('');
   await round(page,'labor-2').click();await expect(result(page).locator('#mrdTasks [data-mrd-task]')).toHaveCount(2);
   // 오른쪽 칸에서 ⋯ → 수정으로 원문을 고쳐 [저장]하면 같은 칸이 보는 화면으로 돌아가 새 원문을 보인다(창 없음).
-  await mrdMenu(page,'edit');await page.locator('#mrdEditTranscript').fill('수정한 가상 원문');await page.locator('#mrdSaveEdit').click();
+  await mrdMenu(page,'edit');await fillRecordText(page.locator('#mrdEditTranscript'),'수정한 가상 원문');await page.locator('#mrdSaveEdit').click();
   await expect.poll(()=>s.meetingWrites.at(-1)?.transcript_text).toBe('수정한 가상 원문');
   await expect(result(page).locator('#mrdEditor')).toBeHidden();
   await expect(result(page).locator('#mrdResult')).toHaveText('수정한 가상 원문');await expect(result(page)).toHaveAttribute('data-meeting-result','labor-2');
@@ -293,7 +294,7 @@ test('③ 새 회의 결과에서 짧은 이름: 종류 이름은 그대로, 제
   const s=columnState();await open(page,s,1280);
   await kind(page,'궤도협의회').click();await addReport(page);
   await page.locator('#meetingRoundNo').fill('');await page.locator('#meetingShortName').fill('파생 간담회');
-  await fillDateTime(page,'#meetingAt','2026-10-19T14:00');await page.locator('#meetingTranscript').fill('가상 원문');await page.locator('#saveMeetingBtn').click();
+  await fillDateTime(page,'#meetingAt','2026-10-19T14:00');await fillRecordText(page.locator('#meetingTranscript'),'가상 원문');await page.locator('#saveMeetingBtn').click();
   await expect.poll(()=>s.meetingWrites.at(-1)?.series_name).toBe('궤도협의회');
   expect(s.meetingWrites.at(-1).title).toBe('파생 간담회');expect(s.meetingWrites.at(-1).round_no).toBeNull();
   await expect(round(page,'new-meeting').locator('.mcol-round')).toHaveText('파생 간담회');

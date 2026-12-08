@@ -1,6 +1,7 @@
 import {test, expect} from '@playwright/test';
 import {makeState, openReportCalendar, DAY, WS, REPORT} from './helpers/report-calendar-plan-server.mjs';
 
+import {fillRecordText} from './helpers/record-doc.mjs';
 // S58-10 BIZ-보고할일정 PR C(설계 docs/design/biz-report-plan-link.md 4절, 시안 docs/design/mockups/biz-report-plan-link.html ③).
 // 사업 보고 [달력]: ● 쓴 보고 · □ 보고할 일정 · 점선 □ 보고할까요?, 그날 목록 [보고 쓰기]·[보고할까요?]·⋯ [빼기], 저절로 골라 주기, '안 쓴 보고 n'.
 // 저장은 모두 서버(app_calendar_report_plans). 새 표가 없는 서버에서는 표시 없이 예전 그대로. 서버는 흉내, 일정·이름은 모두 가짜다(오늘 = 2026-11-11 수).
@@ -146,7 +147,7 @@ test('1280 [보고 쓰기] → 일정이 채워진 쓰기 창 → 저장하면 �
   await expect(page.locator('#meetingTitle')).toHaveValue('가짜 지부 간담회');
   await expect(page.locator('#meetingAt')).toHaveValue('2026-11-11T10:00');
   await expect(page.locator('#meetingLocation')).toHaveValue('가짜 회의실');
-  await page.locator('#meetingTranscript').fill('가짜 결과 내용');
+  await fillRecordText(page.locator('#meetingTranscript'),'가짜 결과 내용');
   await page.locator('#saveMeetingBtn').click();
   await expect(page.locator('#meetingModal')).toBeHidden();
   expect(state.reportPosts).toHaveLength(1);

@@ -15,6 +15,6 @@ for(const width of [1280,412])test(`사업 보고 등록 창 ${width}: [녹음·
   await addReport(page);await expect(page.locator('#meetingModal')).toBeVisible();
   await expect(page.locator('#mtdBar, #mtdOpen, #mtdPanel')).toHaveCount(0);
   await expect(page.locator('#meetingModal').getByText(/녹음·전사 넣기|녹음 요약하기/)).toHaveCount(0);
-  const box=await page.evaluate(()=>{const l=document.querySelector('#meetingTranscript').closest('label'),f=l.closest('fieldset')||l.parentElement,r=l.getBoundingClientRect(),fr=f.getBoundingClientRect();return {left:r.left-fr.left,right:fr.right-r.right,width:r.width,fieldWidth:fr.width}});
+  const box=await page.evaluate(()=>{const l=document.querySelector('#meetingTranscriptDoc').closest('label'),f=l.closest('fieldset')||l.parentElement,r=l.getBoundingClientRect(),fr=f.getBoundingClientRect();return {left:r.left-fr.left,right:fr.right-r.right,width:r.width,fieldWidth:fr.width}});
   expect(box.left).toBeLessThan(40);expect(box.right).toBeGreaterThanOrEqual(0);expect(box.width).toBeGreaterThan(box.fieldWidth/2);
 });
