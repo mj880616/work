@@ -319,8 +319,8 @@ test('끝 알림은 내 폰 알림 설정을 따른다(회의 요약 끔·조용
 // S61-5 REC-전사삭제: 회의자료 소리 파일 ⋯ [녹음 글로 옮기고 요약하기]와 그 결과를 [수정] 창에 넣는 길은 지금은 없다.
 test('지금은 없음: 회의자료 소리 파일 ⋯에 전사·요약 항목이 없고, 녹음 띠는 회의자료 전사(kind attached)를 맡기지 않는다',()=>{
   const detail=read('app/meeting-round-detail.js'),rec=read('app/meeting-recorder.js'),cols=read('app/meeting-columns.js');
-  assert.match(cols,/export function fileMoreHtml\(d,name=d\?\.file_name\|\|d\?\.title\|\|'파일',extra='',rename=''\)/); // FILE-이름고치기연필먹통: [이름 수정] 속성
-  assert.match(detail,/\$\{fileMoreHtml\(d,name,mrdFileOwnItems\(d\),mrdRename\(d\)\)\}/); // FILE-첨부삭제 결정 3: 같은 ⋯ 안 [빼기]·[삭제]
+  assert.match(cols,/export function fileMoreHtml\(d,name=d\?\.file_name\|\|d\?\.title\|\|'파일',extra='',rename='',own=\{\}\)/); // FILE-이름고치기연필먹통: [이름 수정] 속성
+  assert.match(detail,/\$\{fileMoreHtml\(d,name,'',mrdRename\(d\),mrdFileOwn\(d,name\)\)\}/); // FILE-첨부삭제 결정 3: 같은 ⋯ 안 [빼기]·[삭제]
   for(const gone of ['data-mrd-transcribe','녹음 글로 옮기고 요약하기','mrdFillTranscript','fillTranscript','transcribeAttached'])assert.ok(!detail.includes(gone),gone);
   for(const gone of ["kind:'attached'",'transcribeAttached','fillTranscript'])assert.ok(!rec.includes(gone),gone);
   assert.match(rec,/window\.KPTUMeetingRecorder=\{state:\(\)=>state,mime:MIME,start:/);
