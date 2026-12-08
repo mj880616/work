@@ -168,7 +168,7 @@ for(const width of [390,1280])test.describe(`폴더 수정 ${width}`,()=>{
     // 자료 ⋯ → 폴더로 옮기기 ›(이름 바꾸기 바로 아래): 같은 프로젝트 틀의 폴더를 고를 수 있고, 하위는 들여쓴다.
     await libraryTopMenu(page,'expand');if((await libraryExpandItem(page)).text!=='모두 접기')await libraryTopMenu(page,'expand');
     await press(page,docMenuOf(page,'a-1'),width);
-    expect(await page.locator('#luMorePanel button').evaluateAll(xs=>xs.slice(0,4).map(x=>x.textContent.trim()))).toEqual(['선택','이름 바꾸기F2','폴더로 옮기기›','분류 바꾸기›']);
+    expect(await page.locator('#luMorePanel button').evaluateAll(xs=>xs.slice(0,4).map(x=>x.textContent.trim()))).toEqual(['선택','이름 바꾸기F2','폴더로 옮기기…','분류 바꾸기…']);
     await press(page,page.locator('#luMorePanel [data-lu-move-open="a-1"]'),width);await expect(folderSheet(page)).toBeVisible();await expect(page.locator('#luMorePanel')).toBeHidden();
     // 다른 틀 폴더('가상 없음 폴더')는 고르면 까닭과 함께 꺼짐. 하위 폴더는 위 폴더를 눌러 펼쳐야 보이고 들여쓴다.
     await press(page,sheetRowId(page,'fn'),width);await expect(sheetGo(page)).toBeDisabled();await expect(sheetAt(page)).toContainText('사업영역이 달라 넣을 수 없어요');

@@ -77,7 +77,9 @@ test('390: 세로 글씨 칸 ⋯ 메뉴는 가로 모양이고, 담당·진행 �
   expect((await measure(table)).modes).toEqual(['vertical-rl','vertical-rl','horizontal-tb','vertical-rl']);
   // 진행 상황 칸은 좁히지 않은 넓은 열 그대로 고칠 수 있다.
   await table.locator('[data-bp-cell="progress"]').first().click();
-  const pbox=table.locator('td[data-bp-box="progress"] .cell-edit textarea').first();
+  // V91-BR2: 진행 칸 글 칸 = 노트와 같은 편집기 작은 모양(app/cell-doc-edit.js).
+  const pbox=table.locator('td[data-bp-box="progress"] .cell-edit [data-bp-doc]').first();
+  await expect(pbox).toHaveAttribute('data-cell-doc-ready','1');
   await expect(pbox).toBeVisible();
   expect((await pbox.boundingBox()).width).toBeGreaterThanOrEqual(150);
 });

@@ -1108,5 +1108,16 @@ export function createNowDetail({box, topics = () => [], onClose, onChanged, onS
     await openHand();
     return cur === c && !!c.hand.open;
   }
-  return {open, close, paint, edit, setHead: head => { if (cur && head) { cur.head = head; paint(); } }, head: () => (cur ? cur.head : null), current: () => (cur ? cur.item : null), reset: () => { details.clear(); bodies.clear(); translations.clear(); edited.clear(); freshened.clear(); for (const f of ownViews.values()) f.then(u => URL.revokeObjectURL(u), () => {}); ownViews.clear(); close(); }};
+  // V91-HL5 줄 [메모](아이콘·줄 메뉴): 지금 연 글의 메모 쓰기 칸으로 간다(새 창 없음 — 글 보기 아래 기존 메모 칸 memo-thread.js). 칸은 글을 그린 뒤 붙으므로 잠깐(최대 3초) 기다린다.
+  async function memo() {
+    const c = cur;
+    if (!c) return false;
+    for (let i = 0; i < 60 && cur === c; i++) {
+      const ta = box?.querySelector('[data-nd-memos] [data-cm-text]');
+      if (ta) { ta.classList.add('memo-th-open'); ta.scrollIntoView({block: 'center'}); ta.focus({preventScroll: true}); return true; }
+      await new Promise(r => setTimeout(r, 50));
+    }
+    return false;
+  }
+  return {open, close, paint, edit, memo, setHead: head => { if (cur && head) { cur.head = head; paint(); } }, head: () => (cur ? cur.head : null), current: () => (cur ? cur.item : null), reset: () => { details.clear(); bodies.clear(); translations.clear(); edited.clear(); freshened.clear(); for (const f of ownViews.values()) f.then(u => URL.revokeObjectURL(u), () => {}); ownViews.clear(); close(); }};
 }

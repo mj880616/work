@@ -1,5 +1,5 @@
 // ORG-탭안보기메뉴(2026-11-29 사용자 결정, docs/design/approved/org-tab-view-menu.md): 조직 관리 [목록|전체 표]·사업 관리 [목록|달력|사진] 보기 고르기.
-// PC(앱 틀 761px~)는 켜진 큰 탭을 다시 눌러 뜨는 작은 메뉴, 폰·폴드는 지금 그대로(조직 관리 아래 전환 줄 #soTeamTabs, 사업 관리 [목록 ▾] 상자).
+// PC(앱 틀 761px~)는 켜진 큰 탭을 다시 눌러 뜨는 작은 메뉴, 폰·폴드는 조직 관리 앱 머리 줄 제목 오른쪽 #soTeamTabs(V90-TB1), 사업 관리 [목록 ▾] 상자.
 import { expect } from '@playwright/test';
 
 const PANEL = { team: '#teamView', meetings: '#meetingsView' };

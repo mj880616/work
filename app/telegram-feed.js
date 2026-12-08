@@ -702,7 +702,7 @@ function startPersonEdit(id) {
   const p = personOf(id); if (!p || state.busy) return;
   if (!p.last) { state.status = '이 사람이 나온 소식이 없어서 이름을 붙일 수 없어요.'; paintList(); return; }
   endEdit(); state.sman = null;
-  state.sedit = {kind:'person', personId:id, room_key:p.last.room_key, day:p.last.day, label:p.last.label, title:p.unnamed ? '이름 붙이기' : '이름 수정', value:p.hasName ? p.shown.text : '', chipId:'', keyed:p.keyed, excludeId:id, allowEmpty:p.hasName, status:'', busy:false};
+  state.sedit = {kind:'person', personId:id, room_key:p.last.room_key, day:p.last.day, label:p.last.label, title:p.unnamed ? '이름 붙이기' : '이름 바꾸기', value:p.hasName ? p.shown.text : '', chipId:'', keyed:p.keyed, excludeId:id, allowEmpty:p.hasName, status:'', busy:false};
   state.status = ''; paintList(); $('#tgList [data-tg-sbox-input]')?.focus({preventScroll:false});
 }
 function startMan(id, kind) {
@@ -1135,7 +1135,7 @@ const pmenu = createAnchoredMenu({id:'tgPersonMenu', className:'feed-menu', labe
   render:id => {
     const p = personOf(id.slice(id.indexOf(':') + 1)); if (!p) return '';
     const self = personSelf(p.id) ? '<button type="button" data-tg-pact="unself">나 표시 빼기</button>' : '<button type="button" data-tg-pact="self">나로 표시 <span class="feed-faint">내가 한 부탁은 잊지 말기에서 빠짐</span></button>';
-    return `<button type="button" data-tg-pact="rename">${p.unnamed ? '이름 붙이기' : '이름 수정'}</button>${self}${peopleList().length > 1 ? '<button type="button" data-tg-pact="merge">다른 사람과 합치기</button>' : ''}<button type="button" class="feed-menu-danger" data-tg-pact="forget">삭제 <span class="feed-faint">소식 글은 그대로</span></button>`;
+    return `<button type="button" data-tg-pact="rename">${p.unnamed ? '이름 붙이기' : '이름 바꾸기'}</button>${self}${peopleList().length > 1 ? '<button type="button" data-tg-pact="merge">다른 사람과 합치기</button>' : ''}<button type="button" class="feed-menu-danger" data-tg-pact="forget">삭제 <span class="feed-faint">소식 글은 그대로</span></button>`;
   },
   onAction:(button, active) => {
     const id = active.id.slice(active.id.indexOf(':') + 1), act = button.dataset.tgPact;

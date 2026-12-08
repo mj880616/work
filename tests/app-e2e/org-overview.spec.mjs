@@ -143,7 +143,7 @@ for(const width of [390,884,1280])test(`[전체 표] 조직보고 창: 쓰기 �
  await expect(status(page)).toHaveText('기록을 남겼어요.');
  expect(db.posts.at(-1)).toMatchObject({organization_id:OB,raw_text:'합성 점검 회의',occurred_at:'2026-11-18T12:00:00+09:00',source_kind:'user'});
  // 빼기 → '뺀 줄 1', 그 주 표시 한 행(choice out).
- await menu(page,oa(page),'합성 교섭 상견례','보고에서 빼기');
+ await menu(page,oa(page),'합성 교섭 상견례','빼기');
  await expect(status(page)).toHaveText('이번 주부터 보고에서 뺐어요.');
  expect(db.markWrites.at(-1)).toMatchObject({m:'POST',workspace_id:'w',week_start:W,section:'org',ref_kind:'org_update',choice:'out'});
  await expect(shown(oa(page))).toHaveCount(2);
@@ -193,7 +193,7 @@ test('[전체 표] 일정: 빼면 다음 주에도 빠짐 · 기록과 같은 �
  const ev=ob(page).locator('.wl-cell > .rw-line[data-rw-kind="event"]');
  await expect(ev).toContainText('공동 일정');
  await expect(oa(page).locator('.rw-line[data-rw-kind="event"]')).toHaveCount(0);
- await menu(page,ob(page),'공동 일정','보고에서 빼기');
+ await menu(page,ob(page),'공동 일정','빼기');
  await expect(status(page)).toHaveText('이번 주부터 보고에서 뺐어요.');
  expect(db.markWrites.at(-1)).toMatchObject({m:'POST',ref_kind:'event',ref_key:'ev3',choice:'out'});
  await expect(ev).toHaveCount(0);
@@ -242,7 +242,7 @@ test('[전체 표] 확정한 주 = 개인 확정본 사진 + 흐린 확정 뒤 �
  await expect(oa(page).locator('.wl-cell > .rw-line:not(.rw-after)')).toHaveText([/합성 확정 뒤 고친 글/]);
  expect(db.markWrites.at(-1)).toMatchObject({m:'POST',section:'org',ref_key:a.id,report_body:'합성 확정 뒤 고친 글',week_start:'2026-11-09'});
  // [보고에서 빼기] → 뺀 줄 1, [되돌리기]로 다시.
- await menu(page,oa(page),'합성 확정 뒤 고친 글','보고에서 빼기');
+ await menu(page,oa(page),'합성 확정 뒤 고친 글','빼기');
  await expect(oa(page).locator('.wl-cell > .rw-line:not(.rw-after)')).toHaveCount(0);
  await expect(oa(page).locator('[data-rw-fold="out"]')).toContainText('뺀 줄 1');
  expect(errors).toEqual([]);
@@ -408,7 +408,7 @@ for(const width of [412,884,1280])test(`[전체 표] [수정] 상자: 날짜와 
  await expect(line().locator('.row-more')).not.toContainText('원문 보기');
  await expect(line().locator('.row-more')).not.toContainText('원래 글로');
  const names=await line().locator('.row-more').evaluate(m=>[...m.querySelectorAll('button')].map(b=>b.textContent.trim()).filter(Boolean));
- expect(names).toEqual(['수정','보고에서 빼기','기록 열기','기록 삭제']);
+ expect(names).toEqual(['수정','빼기','기록 열기','기록 삭제']);
  await page.keyboard.press('Escape');
  // ① 날짜 누름 → 그 줄 자리 상자(날짜에 초점) → 하루 11.18만 저장(보고용 글 쓰기 없음)
  const top=await lineTop(line());
@@ -609,7 +609,7 @@ test('[전체 표] 주간보고→조직 기록 채우기: 여러 번 저장해�
  await expect(box(page)).toHaveCount(0);
  expect(db.posts).toHaveLength(1);
  // (e) 보고에서 빼도 채운 기록은 그대로(지우기 요청 없음)
- await menu(page,oa(page),'합성 현장 방문','보고에서 빼기');
+ await menu(page,oa(page),'합성 현장 방문','빼기');
  await expect(status(page)).toHaveText('이번 주부터 보고에서 뺐어요.');
  expect(db.deletes).toEqual([]);
  expect(db.records.map(r=>r.raw_text)).toEqual(['합성 현장 방문 — 요구 3건 받음']);
@@ -857,9 +857,10 @@ test('[전체 표] 줄 순서: 서버가 아직 모르는 칸이면(적용 전) 
  expect(errors).toEqual([]);
 });
 
-// UI-보기줄자리(S56-9, 11/10): 폰(~760px)은 [목록|전체 표]가 공용 아래 전환 줄(하단 탭 바로 위 가운데), 목록 맨 아래 줄은 끝까지 내리면 그 줄 위에 보인다.
-// 넓은 화면(761px~)은 ORG-탭안보기메뉴(2026-11-29)로 이 줄이 없고 큰 탭 [조직 관리 목록 ⌄] 안 메뉴(tests/app-e2e/org-tab-view-menu.spec.mjs).
-for(const width of [390,412,884,1280])test(`[목록|전체 표] 자리 ${width}px: 폰 아래 가운데·맨 아래 줄 안 가림, 넓은 화면은 줄 없이 큰 탭 안`,async({page})=>{
+// V90-TB1(2026-12-08 사용자 결정, 앞 UI-보기줄자리 S56-9를 대신함): 폰(~760px)의 [목록|전체 표]는 아래 전환 줄이 아니라 앱 머리 줄 제목 '조직·사업' 오른쪽(작은 크기)이고,
+// 아래 하단바 위 가운데 전환 줄은 큰 탭 [조직|사업|주간 보고]다. 목록 맨 아래 줄은 끝까지 내리면 그 줄 위에 보인다.
+// 넓은 화면(761px~)은 ORG-탭안보기메뉴(2026-11-29)로 이 줄이 없고 큰 탭 [조직 관리 목록 ⌄] 안 메뉴(tests/app-e2e/org-tab-view-menu.spec.mjs). 자리 전수는 org-biz-tabs-bottom.spec.mjs.
+for(const width of [390,412,884,1280])test(`[목록|전체 표] 자리 ${width}px: 폰 머리 줄 제목 오른쪽·맨 아래 줄 안 가림, 넓은 화면은 줄 없이 큰 탭 안`,async({page})=>{
  const {errors}=await fixture(page,{width});
  await clickView(page,'team');
  const tabs=page.locator('#soTeamTabs');
@@ -871,27 +872,21 @@ for(const width of [390,412,884,1280])test(`[목록|전체 표] 자리 ${width}p
   return;
  }
  await expect(tabs).toBeVisible();
- const tb=await tabs.boundingBox();
- const list=await page.locator('#soOrganizationList').boundingBox();
- if(width<=760){
-  expect(await tabs.evaluate(el=>getComputedStyle(el).position)).toBe('fixed');
-  expect(Math.abs(tb.x+tb.width/2-width/2)).toBeLessThanOrEqual(2);
-  const nav=await page.evaluate(()=>{const v=getComputedStyle(document.documentElement).getPropertyValue('--kptu-mobile-tab-height');return parseFloat(v)||0});
-  expect(Math.abs(900-nav-(tb.y+tb.height))).toBeLessThanOrEqual(8);
-  expect(tb.y).toBeGreaterThan(list.y);
-  // 목록 맨 아래 줄(옛 '참고 묶음' 입구는 S71-22에서 지움)이 아래 [목록|전체 표]에 가리지 않는다.
-  const ref=page.locator('#soOrganizationList .so-row').last();
-  await page.evaluate(()=>window.scrollTo(0,document.documentElement.scrollHeight));
-  await expect(ref).toBeVisible();
-  const rb=await ref.boundingBox(),tb2=await tabs.boundingBox();
-  expect(rb.y+rb.height).toBeLessThanOrEqual(tb2.y+1);
-  await page.locator('#soTeamTabs').getByRole('tab',{name:'전체 표'}).click();
-  await expect(page.locator('#soOverview')).toBeVisible();
-  await expect(tabs).toBeVisible();
- }else{
-  expect(await tabs.evaluate(el=>getComputedStyle(el).position)).not.toBe('fixed');
-  expect(tb.y+tb.height).toBeLessThanOrEqual(list.y+1);
- }
+ expect(await tabs.evaluate(el=>el.closest('.mobile-shell-header')!==null)).toBe(true);
+ const tb=await tabs.boundingBox(),head=await page.locator('#appView > .mobile-shell-header').boundingBox(),name=await page.locator('#appView > .mobile-shell-header [data-mobile-view-name]').boundingBox();
+ expect(tb.x).toBeGreaterThanOrEqual(name.x+name.width-1);
+ expect(tb.y+tb.height).toBeLessThanOrEqual(head.y+head.height+8);
+ // 아래 전환 줄 자리는 큰 탭 줄이 쓴다. 목록 맨 아래 줄이 그 줄에 가리지 않는다.
+ const big=page.locator('#teamView [data-orgbiz-tabs]');
+ const bb=await big.boundingBox();
+ const ref=page.locator('#soOrganizationList .so-row').last();
+ await page.evaluate(()=>window.scrollTo(0,document.documentElement.scrollHeight));
+ await expect(ref).toBeVisible();
+ const rb=await ref.boundingBox();
+ expect(rb.y+rb.height).toBeLessThanOrEqual(bb.y+1);
+ await page.locator('#soTeamTabs').getByRole('tab',{name:'전체 표'}).click();
+ await expect(page.locator('#soOverview')).toBeVisible();
+ await expect(tabs).toBeVisible();
  expect(errors).toEqual([]);
 });
 
@@ -922,7 +917,7 @@ for(const width of [412,1280])test(`[전체 표] 뺀 줄·지난 기록 줄 ⋯ 
  // 줄 끝 큰 단추([넣기]·[되돌리기])는 없고 줄마다 ⋯ 하나.
  await expect(oa(page).locator('.rw-fold .wl-btns')).toHaveCount(0);
  await expect(oa(page).locator('.rw-fold .rw-line > .row-more')).toHaveCount(3);
- const base=(await menuTexts(shown(oa(page)).first())).filter(t=>t!=='보고에서 빼기');
+ const base=(await menuTexts(shown(oa(page)).first())).filter(t=>t!=='빼기');
  expect(base).toContain('수정');expect(base).not.toContain('보고용으로 수정');expect(base.at(-1)).toBe('기록 삭제'); // WORD-수정(11/29)
  const fold1=oa(page).locator('[data-rw-fold-box="folded"] .rw-line').first(),out1=oa(page).locator('[data-rw-fold-box="out"] .rw-line').first();
  await expect(fold1.locator('.row-more')).toHaveCount(1);

@@ -96,7 +96,7 @@ async function openPhone(page, width, opts) {
 }
 async function deleteFolder(page) {
   await openRowMenuOn(folderRow(page).first(), '[data-fx-tmenu]');
-  await page.locator('#rowMenu').getByRole('button', { name: '휴지통', exact: true }).click();
+  await page.locator('#rowMenu').getByRole('button', { name: '삭제', exact: true }).click();
   const ask = page.locator('.kptu-ask');
   await expect(ask).toContainText("'가짜모음' 폴더를 삭제할까요?");
   await ask.getByRole('button', { name: '삭제' }).click();
@@ -185,7 +185,7 @@ for (const [label, width, vp] of [['폰 412', 412, { width: 412, height: 915 }],
         await tree(page).locator('[data-fx-go="ph"][data-fx-id=""]').first().click();
         await root(page).locator('[data-fx-row="ph:가짜.txt"]').first().click({ button: 'right' });
       }
-      await page.locator('#rowMenu').getByRole('button', { name: '휴지통', exact: true }).click();
+      await page.locator('#rowMenu').getByRole('button', { name: '삭제', exact: true }).click();
       await page.locator('.kptu-ask').getByRole('button', { name: '휴지통으로' }).click();
       await expect(page.locator('#kptuNotice')).toContainText('휴지통');
       expect(ops(st, 'trash')).toEqual([{ op: 'trash', paths: ['가짜.txt'], confirm: true }]);

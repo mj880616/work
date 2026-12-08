@@ -4,6 +4,7 @@ import {test,expect} from '@playwright/test';
 import {baseState,mockApp,signIn} from './helpers/filter-chip-fixture.mjs';
 import {testOrigin} from './helpers/test-origin.mjs';
 import {installBusinessNowServer} from './helpers/business-now-server.mjs';
+import {docInput,expectDocOpen,expectDocValue,setDocValue,saveDoc} from './helpers/cell-doc.mjs';
 
 test.use({timezoneId:'Asia/Seoul'});
 const SB='https://xmlkxfjeagycwttklxjw.supabase.co',NOW='2026-11-17T01:00:00Z',FROM='2026-11-09';
@@ -56,10 +57,10 @@ for(const width of [1280,412])test(`${width}: 진행 칸이 비면 이번 주 �
   // 칸 맨 위 모서리는 바로 윗줄 '이번 주 기록 n' 단추의 누르는 자리와 겹칠 수 있어 키보드(칸 → Enter = 수정)로 연다.
   await empty.locator('[data-bp-cell="progress"]').focus();
   await page.keyboard.press('Enter');
-  const field=empty.locator('textarea[data-bp-field]');
-  await expect(field).toHaveValue('');
-  await field.fill('합성 직접 쓴 진행');
-  await field.press('Control+Enter');
+  await expectDocOpen(empty);
+  await expectDocValue(empty,'');
+  await setDocValue(empty,'합성 직접 쓴 진행');
+  await saveDoc(empty);
   await expect(box.locator('[data-bp-status]')).toHaveText('저장했어요.');
   expect(db.writes.at(-1)).toMatchObject({space_id:'child-a2',body:'합성 직접 쓴 진행'});
   await expect(empty.locator('.biz-hand-line')).toHaveText(['합성 직접 쓴 진행']);

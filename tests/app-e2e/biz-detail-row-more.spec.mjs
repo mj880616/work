@@ -53,10 +53,10 @@ for(const width of [412,1280])test(`사업 보고 상세 창 뺀 줄 ${width}px:
  await expect(out.locator('> .row-more')).toHaveCount(1);
  if(SHOTS)await page.screenshot({path:`${SHOTS}/biz-row-more-${width}.png`});
  await page.screenshot({path:info.outputPath(`biz-row-more-${width}.png`)});
- const base=(await menuTexts(shown.first())).filter(t=>t!=='이번 보고에서 빼기'&&t!=='한 줄만'&&t!=='상세 포함');
+ const base=(await menuTexts(shown.first())).filter(t=>t!=='빼기'&&t!=='한 줄만'&&t!=='상세 포함');
  await out.locator('summary').click();
  expect(await menuTexts(out)).toEqual(['되돌리기',...base]);
- expect(await menuTexts(out)).not.toContain('이번 보고에서 빼기');
+ expect(await menuTexts(out)).not.toContain('빼기');
  if(SHOTS)await page.screenshot({path:`${SHOTS}/biz-row-more-menu-${width}.png`});
  expect(await noWide(page)).toBe(true);
  // [되돌리기] = 예전 단추와 같은 길(그 주 표시 지우기 한 번) → 보이는 줄 3개, 뺀 줄 단추 없음.

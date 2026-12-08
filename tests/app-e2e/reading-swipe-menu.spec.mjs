@@ -85,13 +85,13 @@ test('읽을 거리 390: 숨긴 글은 머리 ⋯ [숨긴 글]에서 밀어 [다
   expect(errors).toEqual([]);
 });
 
-test('읽을 거리 1280: PC는 줄 마우스 단추 [수정][저장][숨기기], 숨긴 글 칸은 마우스 단추 [다시 보이기]', async ({ page }) => {
+test('읽을 거리 1280: PC는 줄 마우스 아이콘 저장·메모·숨기기([수정]은 우클릭 메뉴), 숨긴 글 칸은 마우스 단추 [다시 보이기]', async ({ page }) => {
   test.setTimeout(90000);
   const { errors, server } = await start(page, 1280);
   await openNews(page, 1280);
   const c1 = item(page, 'c1');
   await c1.hover();
-  await expect(c1.locator('.now-hov [data-now-act]')).toHaveText(['수정', '저장', '숨기기']);
+  expect(await c1.locator('.now-hov [data-now-act]').evaluateAll(els => els.map(e => e.getAttribute('aria-label')))).toEqual(['저장', '메모', '숨기기']);
   await c1.locator('[data-now-act="hide"]').click();
   await expect(item(page, 'c1')).toHaveCount(0);
   await page.locator('[data-os-more]').click();

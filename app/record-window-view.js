@@ -208,7 +208,7 @@ export function createRecordWindow({rt, workspaceId, week = thisWeek(), repaint 
     if (where === 'out') items.push({text: '되돌리기', data: {rwBack: l.id}, aria: `보고에 되돌리기: ${l.text}`});
     // RECORD-수정한상자: [수정] = 날짜(조직 기록 줄)와 보고용 글 한 상자. [원래 글로]는 상자 안, [날짜 수정]·[원문 보기]는 없음(원문은 줄 글 펼침).
     if (ctl.marksOn || l.kind === 'org_update') items.push({text: '수정', data: {rwEdit: l.id}, aria: `수정: ${l.text}`});
-    if (ctl.marksOn && where === 'shown') items.push({text: '보고에서 빼기', data: {rwOut: l.id}, danger: true, aria: `보고에서 빼기: ${l.text}`});
+    if (ctl.marksOn && where === 'shown') items.push({text: '빼기', data: {rwOut: l.id}, danger: true, aria: `보고에서 빼기: ${l.text}`});
     if (l.kind === 'event') { items.push({text: '기록으로 남기기', data: {rwKeep: l.id}}); items.push({text: '일정 열기', data: {rwEvent: l.id}}); } // 일정 줄 = 삭제 없음(원래 주인은 달력)
     else {
       if (typeof ctl.openSource === 'function') items.push({text: '기록 열기', data: {rwOpen: l.id}});

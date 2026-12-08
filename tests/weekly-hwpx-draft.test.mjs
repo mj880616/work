@@ -61,7 +61,8 @@ test('고친 줄도 바탕 그대로인 줄도 표 칸 글자는 검정(12/5 지
   assert.deepEqual(validateHwpx(bytes, zlib).errors, []);
   const pkg = openHwpx(bytes, zlib);
   const back = readReport(pkg);
-  assert.deepEqual(back.summary[0].rows[0].progress, ['- 가짜 진행 하나 완료', '- 가짜 계획 하나 바뀜', '- 가짜 새 줄']);
+  // V91-BR2(이슈 3763, 사용자 2026-12-08 "묶음 사이 빈 줄"): 사이 빈 줄은 빈 문단으로 남는다(전에는 뺐다).
+  assert.deepEqual(back.summary[0].rows[0].progress, ['- 가짜 진행 하나 완료', '- 가짜 계획 하나 바뀜', '', '- 가짜 새 줄']);
   assert.deepEqual(back.summary[0].rows[1].progress, []); // 남의 줄은 빈칸
   assert.deepEqual(back.orgs.map(o => o.org), [['가짜조직 갑']]);
   assert.deepEqual(back.requests, []); // 요청 표는 그 주 요청 줄로만 채운다(여기서는 넣지 않음)

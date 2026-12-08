@@ -213,10 +213,10 @@ test('⋯ 메뉴 항목: [이름 수정] 속성(줄 정보 담김, 값 이스케
   const {menuItemsHtml} = await import('../app/file-actions.js');
   const file = {name: '216079.jpg', mime: 'image/jpeg', driveId: 'F1', documentId: 'd1'};
   const withRename = menuItemsHtml(file, {attrs: ' data-x="1"', attr: 'data-fa-menu', rename: attrs});
-  assert.match(withRename, /내려받기<\/button><button type="button" data-fr-menu-edit data-fr-target="document"[^>]*>이름 수정<\/button>$/);
+  assert.match(withRename, /내려받기<\/button><button type="button" data-fr-menu-edit data-fr-target="document"[^>]*>이름 바꾸기<\/button>$/);
   assert.equal((withRename.match(/<button/g) || []).length, 3);
   assert.equal((menuItemsHtml(file, {attrs: ' data-x="1"', attr: 'data-fa-menu'}).match(/<button/g) || []).length, 2);
-  assert.doesNotMatch(menuItemsHtml(file, {attrs: '', rename: ui.renameMenuAttrs(null)}), /이름 수정/);
+  assert.doesNotMatch(menuItemsHtml(file, {attrs: '', rename: ui.renameMenuAttrs(null)}), /이름 바꾸기/);
 });
 
 test('⋯가 있는 파일 줄 전수: ✎(renameButtonHtml)를 그리지 않고 ⋯ 안에 [이름 수정]을 둔다', () => {
