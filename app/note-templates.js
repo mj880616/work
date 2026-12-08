@@ -1,6 +1,6 @@
 // S69-97 노트 서식(NOTE-에버노트 ③): 서식 읽기·저장·지우기와 고르기창.
 // 내 서식은 서버 표 app_note_templates(주인만 읽고 쓰는 RLS, migration 20261125131000) — 기기 저장 없음. 앱이 미리 넣은 서식은 없다(S71-65).
-//   - 새 노트 창 도구 줄 [넣기 ▾] › [서식](note-window.js → ed-editor.js forms)·노트 목록 ⋯ [서식으로 새 노트]에서 골라 쓴다.
+//   - 새 노트 창 도구 줄 [넣기 ▾] › [서식 불러오기](note-window.js → ed-editor.js forms)에서 골라 쓴다.
 //   - 노트 ⋯ [서식으로 저장]: 그 노트 글을 이름을 붙여 저장한다(같은 이름이 있으면 바꿀지 묻는다).
 //   - 내 서식이 없으면 고르기 창은 안내 한 줄(TEMPLATE_EMPTY_HINT)만. 표를 읽지 못하면 그 사실 한 줄.
 import {askChoice, askConfirm, askText} from './small-notice.js';

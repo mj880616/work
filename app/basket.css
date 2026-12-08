@@ -246,6 +246,8 @@ body.kptu-mobile-keyboard #basketView .basket-approval-footer { position:static;
 #appView #basketView [data-note-list] button.nx-new-folder { display:flex; margin:2px 0 0; }
 #appView #basketView [data-note-list] button:is(.nx-new-folder,.nx-back):hover { color:var(--kptu-ink); background:var(--kptu-surface-subtle); }
 .nx-pane { min-width:0; }
+/* V91-NM1: 빈 곳 메뉴의 기준 점(누른 자리, basket-notes.js openBlankMenu). 크기 없는 점 — 그림·누르기 없음. */
+.nx-menu-at { position:fixed; width:0; height:0; pointer-events:none; }
 /* S69-27 '왼쪽은 목록 오른쪽에는 노트 내용'(PC·펼친 폴드 [폴더] 보기): 노트를 열면 오른쪽 칸 자리에 그 노트(basket-notes.js placeDetail). */
 [data-note-list].nx-reading .nx-body > [data-note-detail] { min-width:0; }
 /* 왼쪽 나무 안 노트 줄: 제목 한 줄(태그·날짜 없음)·⋯ 한 칸만 비움. 지금 연 노트는 옅은 바탕(폴더 줄 '지금 고른 곳'과 같은 색).

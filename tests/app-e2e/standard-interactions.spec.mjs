@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { openNoteBlankMenu } from './helpers/note-blank-menu.mjs';
 import { dragByName } from './helpers/grab-name.mjs';
 import { appOrigin } from './helpers/test-origin.mjs';
 import { bootLibrary, libFolder, libDoc, openMove, movePicker, pickMove } from './helpers/library-folder-server.mjs';
@@ -1615,8 +1616,8 @@ const MENU_SCREENS = [
   ['노트 보드 빈 곳 우클릭 메뉴', [1280], page => page.locator('#noteDocMenu'), async page => { const p = await nbBlank(page); await page.mouse.click(p.x, p.y, { button: 'right' }); await expect(page.locator('#noteDocMenu')).toContainText('새 노트 쓰기'); }],
   // PC: 상자 우클릭 = 공용 줄 메뉴(row-menu.js → anchored-menu.js)
   ['노트 보드 상자 우클릭 메뉴', [1280], page => page.locator('#rowMenu'), async page => { const c = await nbCenter(nbNode(page, '가 주제')); await page.mouse.click(c.x, c.y, { button: 'right' }); }],
-  // 폰·PC: 목록 ⋯ 메뉴(보드 위 머리 줄)
-  ['노트 보드 ⋯ 메뉴', [390, 1280], page => page.locator('#noteDocMenu'), async page => { await page.locator('[data-note-folder-more]').click(); }],
+  // PC: 노트 화면 빈 곳 메뉴(V91-NM1: 머리 ⋯ 없음 — 보드 위 머리 줄 빈 곳 우클릭). 폰 보드 보기는 판이 화면을 채워 빈 곳이 없다(판 메뉴·보드 칩 ⋯).
+  ['노트 보드 빈 곳 메뉴', [1280], page => page.locator('#noteDocMenu'), async page => { await openNoteBlankMenu(page); }],
   // 폰·PC: 선 누르기 = 선 작은 창
   ['노트 보드 선 작은 창', [390, 1280], page => page.locator('.nb-link-menu'), async page => { const m = await lineMid(page); await page.mouse.click(m.x, m.y); }],
 ];
@@ -1668,20 +1669,21 @@ for (const [name, widths, panelOf, open] of MENU_SCREENS) for (const width of wi
     expect(b.errors).toEqual([]);
   });
 });
-// ④ 한 번에 하나: 선 작은 창을 연 채 ⋯ 메뉴를 열면 선 창은 닫힌다(PC는 상자 우클릭 메뉴 → ⋯도).
+// ④ 한 번에 하나: 선 작은 창을 연 채 다른 ⋯ 메뉴(보드 칩 ⋯)를 열면 선 창은 닫힌다(PC는 상자 우클릭 메뉴 → ⋯도).
+// V91-NM1: 노트 화면 머리 ⋯는 없어져, 두 번째 메뉴 단추는 보드 이름 칩의 ⋯([data-nbb-cur-more])다.
 for (const width of [390, 1280]) test(`C8 노트 보드 ${width}: 두 번째 메뉴가 열리면 첫 메뉴는 닫힌다`, async ({ page }) => {
   const b = await c8Board(page, width);
   const m = await lineMid(page); await page.mouse.click(m.x, m.y);
   await expect(page.locator('.nb-link-menu')).toBeVisible();
-  await page.locator('[data-note-folder-more]').click();
-  await expect(page.locator('#noteDocMenu')).toBeVisible();
+  await page.locator('[data-nbb-cur-more]').click();
+  await expect(page.locator('[data-nbb-menu]')).toBeVisible();
   await expect(page.locator('.nb-link-menu')).toBeHidden();
   if (width > 600) {
-    await page.keyboard.press('Escape'); await expect(page.locator('#noteDocMenu')).toBeHidden();
+    await page.keyboard.press('Escape'); await expect(page.locator('[data-nbb-menu]')).toBeHidden();
     const c = await nbCenter(nbNode(page, '가 주제')); await page.mouse.click(c.x, c.y, { button: 'right' });
     await expect(page.locator('#rowMenu')).toBeVisible();
-    await page.locator('[data-note-folder-more]').click();
-    await expect(page.locator('#noteDocMenu')).toBeVisible();
+    await page.locator('[data-nbb-cur-more]').click();
+    await expect(page.locator('[data-nbb-menu]')).toBeVisible();
     await expect(page.locator('#rowMenu')).toBeHidden();
   }
   expect(b.errors).toEqual([]);

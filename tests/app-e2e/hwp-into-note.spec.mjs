@@ -1,4 +1,5 @@
 import {test,expect} from '@playwright/test';
+import { openNoteBlankMenu } from './helpers/note-blank-menu.mjs';
 import {readFileSync} from 'node:fs';
 import {openHome} from './helpers/home-entry.mjs';
 import {OPERATOR_MENU_LAYOUT} from '../org-order-fixture.mjs';
@@ -75,12 +76,12 @@ for(const width of [390,1280]){
     expect(f.errors).toEqual([]);
   });
 
-  test(`S71-61 ${width}: 노트 화면 ⋯ [HWP 편집] → HWP 편집(노트 › HWP 편집), 뒤로가기는 노트`,async({page})=>{
+  test(`S71-61 ${width}: 노트 화면 빈 곳 메뉴 [HWP 편집] → HWP 편집(노트 › HWP 편집), 뒤로가기는 노트`,async({page})=>{
     const f=await fixture(page,width);
     await openNote(page);
-    await press(page,page.locator('[data-note-folder-more]:visible'),width);
-    const items=page.locator('#noteDocMenu:not([hidden]) button');
-    await expect(items.last()).toHaveText('HWP 편집');
+    await openNoteBlankMenu(page); // V91-NM1: 머리 ⋯ 없음 — 빈 곳 우클릭·꾹 누르기. [쓰는 법] 없음.
+    await expect(page.locator('#noteDocMenu:not([hidden]) [data-nx-hwp]')).toHaveText('HWP 편집');
+    await expect(page.locator('#noteDocMenu:not([hidden]) [data-nx-help]')).toHaveCount(0);
     await press(page,page.locator('#noteDocMenu [data-nx-hwp]'),width);
     await expect(page.locator('#hwpView')).toBeVisible();
     expect(new URL(page.url()).searchParams.get('view')).toBe('hwp');
