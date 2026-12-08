@@ -11,11 +11,11 @@ export const HL_TYPES = Object.freeze(['news', 'outside', 'telegram', 'note', 'r
 // (DB 20261125090000). mark_kind 비움 = 지금까지의 '밑줄 저장'(모아 보기에 나옴), 'highlight' = 형광펜(글 안에만 칠하고 모아 보기에는 안 나옴).
 // 색은 톤다운 다섯 가지(DB 검사와 같음), 비면 노랑. 표시 하나 = 원본 종류 + 원본 id + 위치(고른 글·앞뒤 글) + 모양 + 색.
 // V89-HL2(사용자 결정 2026-12-08, 시안 docs/design/approved/read-highlight-memo-bookmark.html 1-가): 여덟 색 = 옅은 넷(노랑·초록·파랑·분홍) + 진한 넷(주황·진한 초록·진한 파랑·진한 분홍).
-// 앞 다섯 값은 DB 20261125113000 그대로(기존 줄 보존), 뒤 셋은 DB 20261208150000이 더한다. 진한 노랑 자리는 기존 주황을 그대로 쓴다(기존 주황 줄이 그대로 맞게).
+// 앞 다섯 값은 DB 20261125113000 그대로(기존 줄 보존), 뒤 셋은 DB 20261208150000이 더한다. 진한 노랑 자리는 서버 이름 orange를 그대로 쓴다(기존 줄이 그대로 맞게 — V90-HL3: 화면 색·이름만 시안의 진한 노랑).
 // 화면 토큰 이름은 밑줄 대신 '-'(공용 색 칸 color-swatch.mjs가 var(--소문자-숫자-줄표)만 받는다): deep_green → --kptu-hl-mark-deep-green.
 export const MARK_COLORS = Object.freeze(['yellow', 'green', 'blue', 'pink', 'orange', 'deep_green', 'deep_blue', 'deep_pink']);
 export const OLD_MARK_COLORS = Object.freeze(['yellow', 'green', 'blue', 'pink', 'orange']);
-export const MARK_COLOR_NAMES = Object.freeze({yellow: '노랑', green: '초록', blue: '파랑', pink: '분홍', orange: '주황', deep_green: '진한 초록', deep_blue: '진한 파랑', deep_pink: '진한 분홍'});
+export const MARK_COLOR_NAMES = Object.freeze({yellow: '노랑', green: '초록', blue: '파랑', pink: '분홍', orange: '진한 노랑', deep_green: '진한 초록', deep_blue: '진한 파랑', deep_pink: '진한 분홍'});
 export const DEFAULT_COLOR = 'yellow';
 export const markColor = v => (MARK_COLORS.includes(v) ? v : DEFAULT_COLOR);
 export const markToken = v => markColor(v).replace(/_/g, '-');
@@ -157,6 +157,17 @@ export function markRanges(full, list) {
     if (r && !out.some(o => r.start < o.end && o.start < r.end)) out.push({...r, id: h.id});
   }
   return out.sort((a, b) => a.start - b.start);
+}
+// V90-HL3: 칠한 곳(mark)을 지울 때 함께 지울 메모 = 그 칠 자리와 겹치는 메모 중, 같은 글의 다른 칠이 아직 덮고 있지 않은 것.
+// full = 글 칸 글자, memos = 그 글의 메모들(quote 있는 것), mark = 지울 형광 줄, others = 그 글의 다른 형광 줄들. 순수 계산(DOM·서버 없음).
+export function memosUnderMark(full, memos, mark, others) {
+  const ranges = list => markRanges(full, list);
+  const mine = ranges([mark]).find(r => r.id === mark?.id);
+  if (!mine) return [];
+  const rest = ranges((Array.isArray(others) ? others : []).filter(h => h && h.id !== mark.id));
+  const hit = (a, b) => a.start < b.end && b.start < a.end;
+  const byId = new Map((Array.isArray(memos) ? memos : []).map(m => [m.id, m]));
+  return memoSpots(full, memos).filter(sp => hit(sp, mine) && !rest.some(r => hit(sp, r))).map(sp => byId.get(sp.id)).filter(Boolean);
 }
 // 결정 G 메모 한 줄: 글 칸 글자 full에서 고른 글 메모(memos = app_memos 줄, quote 있는 것)의 자리. 못 찾는 메모(원문이 바뀜)는 뺀다
 // (메모 탭에는 그대로 남는다). 답: [{id, body, start, end}] 끝 자리 차례(같은 문단의 메모는 쓴 차례 — 오래된 것이 위).

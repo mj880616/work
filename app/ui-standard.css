@@ -1570,10 +1570,14 @@ button.report-filter-chip.is-on{ border-color:var(--ds-select-line,var(--kptu-bo
 :root .ui-swatch:focus-visible{ outline:2px solid var(--kptu-link); outline-offset:-2px; }
 :root .ui-swatch[disabled]{ opacity:.5; cursor:default; }
 @media (max-width:700px),(pointer:coarse){ :root .ui-swatch{ --ui-swatch-hit:var(--kptu-touch-target,44px); } }
-/* V89-HL2 촘촘한 색 칸(.ui-swatches-tight): 한 줄 도구 줄에 색 여럿을 늘어놓는 곳(고른 글 줄 형광펜 여덟 색)만. 폰에서도 칸 34px(보이는 네모는 그대로 22px).
+/* V89-HL2 촘촘한 색 칸(.ui-swatches-tight): 한 줄 도구 줄에 색 여럿을 늘어놓는 곳(고른 글 줄 형광펜 여덟 색)만. 폰에서도 칸 가로 30px(V90-HL3).
    여덟 색 + [메모] + ⋯이 폰 412 화면 한 줄(380px 안)에 들어가야 해서다(사용자 결정 2026-12-08, 시안 docs/design/approved/read-highlight-memo-bookmark.html 1-가). */
 :root .ui-swatches-tight{ flex-wrap:nowrap; }
-:root .ui-swatches-tight .ui-swatch{ --ui-swatch-hit:34px; }
+/* V90-HL3(시안 1-가): 고른 글 줄 높이 34px(--ds-select-bar-height)에 맞춰 칸을 줄이고(가로 30px), 세로 누르는 범위는 ::after로 위아래로 늘려 --kptu-touch-target(44px)을 지킨다. */
+:root .ui-swatches-tight .ui-swatch{ --ui-swatch-hit:var(--ds-swatch-dot-hit); height:calc(var(--ds-select-bar-height) - 2 * var(--ds-line-width,1px)); min-height:0; }
+:root .ui-swatches-tight .ui-swatch::after{ content:""; position:absolute; inset:calc((100% - var(--kptu-touch-target,44px)) / 2) 0; }
+/* V90-HL3 동그라미 칸(shape 'round' — color-swatch.mjs): 보이는 칸만 동그라미(--ds-swatch-dot 20px). 누르는 칸·고름 표시는 그대로. 쓰는 곳: 고른 글 줄 형광펜 색. */
+:root .ui-swatch-round .ui-swatch-fill{ width:var(--ds-swatch-dot); height:var(--ds-swatch-dot); border-radius:50%; }
 /* UI-고른것접기(PROFILE-담당사업장접기, pick-fold.mjs): 긴 체크 목록 = 고른 것 + 접힌 '그 외 n'(맨 위 찾기 칸). 새 색·카드 없음, 토큰만. */
 :root .pick-fold>summary,:root .pick-others>summary{ display:flex; align-items:center; gap:6px; min-height:var(--ds-compact-height); cursor:pointer; list-style:none; }
 :root .pick-fold>summary::-webkit-details-marker,:root .pick-others>summary::-webkit-details-marker{ display:none; }

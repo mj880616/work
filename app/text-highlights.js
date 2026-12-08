@@ -3,8 +3,8 @@ import {createAnchoredMenu} from './anchored-menu.js';
 import {copyText} from './copy-text.js';
 import {articleOf, knownArticleId} from './feed-shared.js';
 import {notify, askText, askConfirm} from './small-notice.js';
-import {highlightBody, edgesOf, markRanges, spotOf, jumpDelta, noteOf, copyOf, cleanMemo, draftOf, replyNoteOf, MEMO_MAX, MARK_COLORS, MARK_COLOR_NAMES, markColor, markToken, isNewColor, memoQuote, memoSpots, isHighlight, isCollected, lastColor, highlightAt} from './text-highlights-model.mjs';
-import {loadMemos, memosNow, onMemos, leaveMemo, removeMemo} from './memo-store.js';
+import {highlightBody, edgesOf, markRanges, spotOf, jumpDelta, noteOf, copyOf, cleanMemo, draftOf, replyNoteOf, MEMO_MAX, MARK_COLORS, MARK_COLOR_NAMES, markColor, markToken, isNewColor, memoQuote, memoSpots, memosUnderMark, isHighlight, isCollected, lastColor, highlightAt} from './text-highlights-model.mjs';
+import {loadMemos, memosNow, onMemos, leaveMemo, removeMemo, restoreMemo} from './memo-store.js';
 import {MEMO_TYPES} from './memo-model.mjs';
 import {zoneSourceOf} from './text-select-bar.js';
 import {partStyles} from './part-styles.js';
@@ -142,7 +142,7 @@ export async function replyFromSelection(info) {
 // 색 기억 = 가장 최근에 칠하거나 색을 바꾼 형광 줄의 색(서버 줄 — 기기 저장 없음, 다른 기기에서도 같다).
 const markFail = e => (e?.status === 400 ? '형광펜을 아직 쓸 수 없어요 · 곧 열려요' : failNote(e));
 // V89-HL2: 새 세 색(진한 초록·파랑·분홍)은 서버 검사(DB 20261208150000)가 적용되기 전에는 거절된다 — 깨지지 않고 한 줄 안내만.
-export const NEW_COLOR_REFUSED = '이 색은 아직 저장되지 않아요 · 옅은 네 색이나 주황으로 칠해 주세요';
+export const NEW_COLOR_REFUSED = '이 색은 아직 저장되지 않아요 · 옅은 네 색이나 진한 노랑으로 칠해 주세요';
 const colorFail = (e, color) => (e?.status === 400 && isNewColor(color) ? NEW_COLOR_REFUSED : markFail(e));
 let usedNow = ''; // 이 탭에서 막 쓴 색(칠한 표시를 다 지워도 이어 쓰게). 서버 줄에서 읽은 색이 기본.
 window.addEventListener('kptu:session-changed', () => { usedNow = ''; });
@@ -170,13 +170,33 @@ export async function recolorMark(h, color) {
     return row;
   } catch (e) { notify(e?.code === 'gone' ? '이미 삭제한 형광펜이에요' : colorFail(e, c), {error: true, record: false}); return null; }
 }
-// 지우기: 확인 없이 지우고 [되돌리기](같은 글·같은 색으로 다시).
+// V90-HL3: 칠한 곳을 지울 때 그 칠에 단 메모(그 자리와 겹치고 다른 칠이 덮지 않은 메모)도 함께 지운다 — 메모만 남지 않게.
+// 글 칸은 지금 그 칠이 그려진 칸(memoZones)에서 찾는다. 칸을 못 찾으면(이미 닫힘) 메모는 그대로 둔다(메모 탭에서 따로 지움).
+function memosOfMark(h) {
+  const id = String(h?.id || '').replace(/[^0-9a-zA-Z-]/g, '');
+  const zone = id ? [...memoZones].find(z => z.isConnected && z.querySelector(`mark.hl-pen[data-hl-id="${id}"]`)) : null;
+  const src = zone ? zoneSourceOf(zone) : null;
+  if (!zone || !src?.id) return [];
+  const mine = (memosNow() || []).filter(m => m.target_type === src.type && m.target_id === src.id && m.quote);
+  if (!mine.length) return [];
+  const others = sourceMarks(h.source_type, h.source_id).filter(x => isHighlight(x) && x.id !== h.id);
+  return memosUnderMark(zone.textContent, mine, h, others);
+}
+// 지우기: 확인 없이 지우고 [되돌리기](5초 — 같은 글·같은 색으로 다시 칠하고, 함께 지운 메모도 되살림).
 export async function eraseMark(h) {
   if (!h?.id) return false;
+  const memos = memosOfMark(h);
   try { await removeHighlight(h.id); }
   catch (e) { notify(failNote(e), {error: true, record: false}); return false; }
+  const gone = [];
+  for (const m of memos) { try { if (await removeMemo(m.id)) gone.push(m); } catch { /* 아래에서 알린다 */ } }
   const src = {type: h.source_type, id: h.source_id, title: h.source_title, media: h.source_media, date: h.source_date, url: h.source_url};
-  notify('형광펜을 삭제했어요', {label: '형광펜 삭제', undo: async () => { await addHighlight(src, h.quote, {prefix: h.quote_prefix || '', suffix: h.quote_suffix || ''}, null, {kind: 'highlight', color: h.mark_color}); }});
+  const left = memos.length - gone.length; // 서버가 못 지운 메모(알림 한 줄에 함께 알림 — 알림은 한 번에 하나만 보인다)
+  const text = (gone.length ? '형광펜과 메모를 삭제했어요' : '형광펜을 삭제했어요') + (left ? ` · 메모 ${left}개는 남았어요 · 메모 탭에서 삭제해 주세요` : '');
+  notify(text, {ms: 5000, label: gone.length ? '형광펜·메모 삭제' : '형광펜 삭제', undo: async () => {
+    await addHighlight(src, h.quote, {prefix: h.quote_prefix || '', suffix: h.quote_suffix || ''}, null, {kind: 'highlight', color: h.mark_color});
+    for (const m of gone) await restoreMemo(m);
+  }});
   return true;
 }
 // 고른 자리 [start, end)가 이미 칠한 형광 위인가(글 칸에 칠해 둔 표시로 찾는다).

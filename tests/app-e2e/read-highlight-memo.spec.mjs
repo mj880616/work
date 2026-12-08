@@ -10,7 +10,9 @@ import { clickSheetSub } from './helpers/shell-navigation.mjs';
 //  ③ [메모] → 한 줄 입력 → 메모 표(app_memos)에 고른 글 사본과 함께, 같은 곳이 마지막 색으로 칠해지고 문단 아래 메모 한 줄(길면 …, 누르면 펼침).
 //     다시 불러온 뒤에도 문단 아래 그대로. 메모 글자는 글 칸 글자에 섞이지 않는다(칠한 자리 계산이 그대로).
 //  ④ 서버가 새 세 색을 아직 거절하면(DB 적용 전) 깨지지 않고 한 줄 안내만, 옛 다섯 색은 그대로 된다.
-//  ⑤ PC 1280: 같은 한 줄, ⋯ 안 = 복사·공유·노트로, Esc로 목록 → 줄 차례로 닫힘.
+//  ⑤ V90-HL3(시안 1-가 대조): 색 칸은 동그라미(20px), 줄 높이 34px(누르는 범위 위아래 44px), 진한 네 색은 옅은 넷보다 확실히 진하고(진한 노랑 자리 = 서버 이름 orange),
+//     칠한 글 배경 여덟 색은 서로 다르다. 칠한 곳을 ⋯ [삭제]하면 그 칠에 단 메모도 함께 지우고(다른 문단 메모는 그대로), 알림 [되돌리기]로 형광·메모를 함께 되살린다.
+//  ⑥ PC 1280: 같은 한 줄, ⋯ 안 = 복사·공유·노트로, Esc로 목록 → 줄 차례로 닫힘.
 // 서버는 흉내(app_news_highlights·app_memos만 기억), 글은 모두 가상.
 const SB = 'https://xmlkxfjeagycwttklxjw.supabase.co';
 const KO = 'a2000000-0000-4000-8000-000000000002';
@@ -23,7 +25,7 @@ const SOURCES = [{ key: 'ex-a', name: '가상매체', group: 'labor', lang: 'ko'
 const DETAIL = { level: 'full', summary: '가상 상세 요약.', key_sentences: [], relevance: null, implications: { kptu: '가상 시사점.', labor: '' }, related: [], generated_at: '2026-10-06T01:00:00Z', context_at: null };
 
 async function server(page, { refuseNew = false } = {}) {
-  const s = { hl: [], hlPosts: [], hlDeletes: [], memos: [], memoPosts: [], refuseNew };
+  const s = { hl: [], hlPosts: [], hlDeletes: [], memos: [], memoPosts: [], memoDeletes: [], refuseNew };
   let n = 0;
   await page.route(SB + '/**', async route => {
     const req = route.request(), u = new URL(req.url()), p = u.pathname, method = req.method();
@@ -52,7 +54,7 @@ async function server(page, { refuseNew = false } = {}) {
         const row = { id: 'c4000000-0000-4000-8000-0000000000' + String(++n).padStart(2, '0'), target_type: body.target_type, target_id: body.target_id, target_title: body.target_title ?? null, body: body.body, quote: body.quote ?? null, kind: body.kind ?? null, created_at: `2026-12-08T02:${String(n).padStart(2, '0')}:00Z`, updated_at: `2026-12-08T02:${String(n).padStart(2, '0')}:00Z` };
         s.memoPosts.push(body); s.memos.unshift(row); return ok([row], 201);
       }
-      if (method === 'DELETE') { const id = idOf(), had = s.memos.some(m => m.id === id); s.memos = s.memos.filter(m => m.id !== id); return ok(had ? [{ id }] : []); }
+      if (method === 'DELETE') { const id = idOf(), had = s.memos.some(m => m.id === id); if (had) s.memoDeletes.push(id); s.memos = s.memos.filter(m => m.id !== id); return ok(had ? [{ id }] : []); }
       return ok(s.memos);
     }
     if (table === 'app_outside_reads' || table === 'app_feed_reads') return method === 'POST' ? route.fulfill({ status: 201 }) : ok([]);
@@ -144,6 +146,32 @@ async function reload(page, width) {
 }
 const markBg = page => prose(page).locator('mark.hl-mark').first().evaluate(m => getComputedStyle(m).backgroundColor);
 
+// V90-HL3 시안 1-가 대조: 동그라미·높이 34px·세로 누르는 범위 44px·진한 색이 확실히 진함.
+async function expectSketchShape(page) {
+  const m = await page.evaluate(() => {
+    const b = document.querySelector('div[data-hl-bar]'), br = b.getBoundingClientRect();
+    const sw = [...b.querySelectorAll('.ui-swatch')];
+    const lum = css => { const c = css.match(/[\d.]+/g).map(Number).slice(0, 3).map(v => (/^color\(/.test(css) ? v * 255 : v)); const f = v => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }; return 0.2126 * f(c[0]) + 0.7152 * f(c[1]) + 0.0722 * f(c[2]); };
+    const fills = sw.map(x => x.querySelector('.ui-swatch-fill'));
+    const round = fills.map(f => { const cs = getComputedStyle(f), r = f.getBoundingClientRect(); return { w: Math.round(r.width), h: Math.round(r.height), radius: cs.borderTopLeftRadius }; });
+    const lums = fills.map(f => lum(getComputedStyle(f).backgroundColor));
+    // 누르는 범위: 줄 위·아래로 5px 벗어난 곳(34 → 44)에서도 그 색 단추가 눌린다. 세로 높이 계산.
+    const hits = sw.map(x => { const r = x.getBoundingClientRect(), cx = r.left + r.width / 2; const up = document.elementFromPoint(cx, br.top - 4), down = document.elementFromPoint(cx, br.bottom + 4); return [up === x, down === x]; });
+    return { height: br.height, round, lums, hits };
+  });
+  expect(m.height).toBeGreaterThanOrEqual(33); expect(m.height).toBeLessThanOrEqual(36); // 시안 34px
+  for (const r of m.round) { expect(r.w).toBe(20); expect(r.h).toBe(20); expect(r.radius === '50%' || parseFloat(r.radius) >= 10).toBe(true); } // 동그라미
+  for (let i = 0; i < 4; i++) expect(m.lums[i + 4]).toBeLessThan(m.lums[i] - 0.04); // 진한 칸이 옅은 칸보다 확실히 진함(노랑·초록·파랑·분홍 짝)
+  for (const [up, down] of m.hits) { expect(up).toBe(true); expect(down).toBe(true); } // 세로 누르는 범위 44px
+}
+// 칠한 글 배경 여덟 색(색 이름마다)이 서로 다르다.
+async function paintedBackgrounds(page) {
+  return page.evaluate(() => ['yellow', 'green', 'blue', 'pink', 'orange', 'deep-green', 'deep-blue', 'deep-pink'].map(t => {
+    const d = document.createElement('div'); d.style.background = `var(--kptu-hl-mark-${t})`; document.body.append(d);
+    const c = getComputedStyle(d).backgroundColor; d.remove(); return c;
+  }));
+}
+
 test.describe('폰 412 손가락', () => {
   test.use({ hasTouch: true, isMobile: true });
   test('한 줄 창(380px 안) · 진한 색 칠하기 · 다시 불러와도 그대로 · ⋯ 삭제', async ({ page }) => {
@@ -162,9 +190,10 @@ test.describe('폰 412 손가락', () => {
     expect(line.spread).toBeLessThanOrEqual(2);
     expect(line.width).toBeLessThanOrEqual(380);
     expect(line.height).toBeLessThanOrEqual(44);
+    await expectSketchShape(page);
     expect(line.left).toBeGreaterThanOrEqual(0); expect(line.right).toBeLessThanOrEqual(412);
     const names = await bar(page).locator('.ui-swatch').evaluateAll(xs => xs.map(x => x.getAttribute('aria-label')));
-    expect(names).toEqual(['형광펜 노랑', '형광펜 초록', '형광펜 파랑', '형광펜 분홍', '형광펜 주황', '형광펜 진한 초록', '형광펜 진한 파랑', '형광펜 진한 분홍']);
+    expect(names).toEqual(['형광펜 노랑', '형광펜 초록', '형광펜 파랑', '형광펜 분홍', '형광펜 진한 노랑', '형광펜 진한 초록', '형광펜 진한 파랑', '형광펜 진한 분홍']);
     if (process.env.SHOT_DIR) await page.screenshot({ path: `${process.env.SHOT_DIR}/hl-bar-412.png` });
 
     // 진한 파랑을 손가락으로 누르면 그 색으로 칠한다(서버에 그 색, 글 안에 그 색).
@@ -239,6 +268,69 @@ test.describe('폰 412 손가락', () => {
     expect(errors).toEqual([]);
   });
 
+  test('V90-HL3: 칠한 곳 ⋯ [삭제] → 그 칠에 단 메모도 함께 지움(다른 문단 메모는 그대로) → [되돌리기]로 형광·메모 함께 되살림', async ({ page }) => {
+    test.setTimeout(150000);
+    const { errors, s } = await start(page, 412);
+    // 칠한 글 배경 여덟 색은 서로 구분된다.
+    expect(new Set(await paintedBackgrounds(page)).size).toBe(8);
+    const leave = async (text, nth, body) => {
+      await touchPick(page, text, { nth });
+      await bar(page).getByRole('button', { name: '메모', exact: true }).tap();
+      await page.locator('#kptuAskField').fill(body);
+      await page.locator('.kptu-ask-actions').getByRole('button', { name: '저장' }).tap();
+    };
+    await leave(QUOTE, 0, '첫째 메모');
+    await expect.poll(() => s.memoPosts.length).toBe(1);
+    await expect.poll(() => s.hlPosts.length).toBe(1);
+    await leave('다른 이야기', 1, '둘째 메모');
+    await expect.poll(() => s.memoPosts.length).toBe(2);
+    await expect.poll(() => s.hlPosts.length).toBe(2);
+    await expect(prose(page).locator('.hl-memo-line')).toHaveCount(2);
+    await expect(prose(page).locator('mark.hl-mark')).toHaveCount(2);
+    // 첫 문단의 칠을 지운다 → 그 칠의 메모(첫째)도 함께, 둘째 문단의 칠·메모는 그대로.
+    await touchPick(page, QUOTE, { nth: 0 });
+    await bar(page).getByRole('button', { name: '선택한 글 메뉴' }).tap();
+    await bar(page).locator('.hl-bar-more').getByRole('button', { name: '삭제' }).tap();
+    await expect.poll(() => s.hlDeletes.length).toBe(1);
+    await expect.poll(() => s.memoDeletes.length).toBe(1);
+    expect(s.memos.map(m => m.body)).toEqual(['둘째 메모']);
+    await expect(prose(page).locator('p').first().locator('.hl-memo-line')).toHaveCount(0);
+    await expect(prose(page).locator('p').first().locator('mark.hl-mark')).toHaveCount(0);
+    await expect(prose(page).locator('p').nth(1).locator('.hl-memo-line')).toHaveAttribute('data-memo', '둘째 메모');
+    await expect(prose(page).locator('p').nth(1).locator('mark.hl-mark')).toHaveCount(1);
+    const note = page.locator('#kptuNotice:not([hidden])');
+    await expect(note.locator('.kptu-notice-text')).toContainText('형광펜과 메모를 삭제했어요');
+    await expect(note.getByRole('button', { name: '되돌리기' })).toBeVisible();
+    // [되돌리기] → 같은 색·같은 글로 다시 칠하고, 지운 메모도 같은 글·같은 말로 되살린다.
+    await note.getByRole('button', { name: '되돌리기' }).tap();
+    await expect.poll(() => s.hlPosts.length).toBe(3);
+    await expect.poll(() => s.memoPosts.length).toBe(3);
+    expect(s.hlPosts[2]).toMatchObject({ quote: QUOTE, mark_kind: 'highlight', mark_color: 'yellow' });
+    expect(s.memoPosts[2]).toMatchObject({ target_id: KO, body: '첫째 메모', quote: QUOTE });
+    await expect(prose(page).locator('p').first().locator('mark.hl-mark')).toHaveText(QUOTE);
+    await expect(prose(page).locator('p').first().locator('.hl-memo-line')).toHaveAttribute('data-memo', '첫째 메모');
+    // 메모만 따로 지우는 길(메모 표 지우기)은 그대로: 칠은 남는다.
+    await reload(page, 412);
+    await expect(prose(page).locator('p').first().locator('.hl-memo-line')).toHaveAttribute('data-memo', '첫째 메모');
+    expect(errors).toEqual([]);
+  });
+
+  test('V90-HL3: 메모 없는 칠을 지우면 메모 표는 건드리지 않고 알림은 형광펜만', async ({ page }) => {
+    test.setTimeout(90000);
+    const { errors, s } = await start(page, 412);
+    await touchPick(page, QUOTE);
+    await bar(page).getByRole('button', { name: '형광펜 초록' }).tap();
+    await expect.poll(() => s.hlPosts.length).toBe(1);
+    await expect(prose(page).locator('mark.hl-mark')).toHaveText(QUOTE); // 칠이 그려진 뒤에 다시 고른다(그리기 전이면 손가락이 칠 위에 닿는다)
+    await touchPick(page, QUOTE);
+    await bar(page).getByRole('button', { name: '선택한 글 메뉴' }).tap();
+    await bar(page).locator('.hl-bar-more').getByRole('button', { name: '삭제' }).tap();
+    await expect.poll(() => s.hlDeletes.length).toBe(1);
+    expect(s.memoDeletes).toEqual([]);
+    await expect.poll(() => noticeText(page)).toContain('형광펜을 삭제했어요');
+    expect(errors).toEqual([]);
+  });
+
   test('서버가 새 세 색을 아직 거절하면 한 줄 안내만, 옛 색은 그대로 칠해짐', async ({ page }) => {
     test.setTimeout(90000);
     const { errors, s } = await start(page, 412, { refuseNew: true });
@@ -247,8 +339,9 @@ test.describe('폰 412 손가락', () => {
     await expect.poll(() => noticeText(page)).toContain('이 색은 아직 저장되지 않아요');
     await expect(prose(page).locator('mark.hl-mark')).toHaveCount(0);
     await touchPick(page, QUOTE);
-    await bar(page).getByRole('button', { name: '형광펜 주황' }).tap();
+    await bar(page).getByRole('button', { name: '형광펜 진한 노랑' }).tap();
     await expect.poll(() => s.hlPosts.length).toBe(1);
+    expect(s.hlPosts[0].mark_color).toBe('orange'); // 서버 이름은 그대로
     await expect(prose(page).locator('mark.hl-mark')).toHaveClass(/hl-c-orange/);
     expect(errors).toEqual([]);
   });
@@ -266,6 +359,7 @@ test('PC 1280: 같은 한 줄, ⋯ 안 복사·공유·노트로, Esc는 목록 
   const line = await oneLine(page);
   expect(line.count).toBe(10);
   expect(line.spread).toBeLessThanOrEqual(2);
+  await expectSketchShape(page);
   if (process.env.SHOT_DIR) await page.screenshot({ path: `${process.env.SHOT_DIR}/hl-bar-1280.png` });
   await bar(page).getByRole('button', { name: '선택한 글 메뉴' }).click();
   const more = bar(page).locator('.hl-bar-more');

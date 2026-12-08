@@ -31,7 +31,8 @@ function host() { return document.getElementById('appView') || document.body; }
 // 색 점은 공용 색 칸(color-swatch.mjs) — 칸 색은 형광 칠과 같은 토큰(base-ui.css --kptu-hl-mark-*).
 // 색 점은 공용 색 칸(color-swatch.mjs) — 칸 색은 형광 칠과 같은 토큰(base-ui.css --kptu-hl-mark-*). 옅은 넷 | 진한 넷 두 묶음(사이 얇은 칸막이).
 // 한 줄에 들어가게 공용 '촘촘한 색 칸'(ui-standard.css .ui-swatches-tight)을 쓴다.
-const dotHtml = c => swatchHtml({color: `var(--kptu-hl-mark-${markToken(c)})`, label: `형광펜 ${MARK_COLOR_NAMES[c]}`, attrs: {'data-hl-bar': 'color', 'data-hl-color': c}});
+// V90-HL3(시안 1-가): 동그라미(shape 'round'), 옅은 넷은 칠한 글 색 그대로·진한 넷은 시안처럼 진한 색(base-ui.css --kptu-hl-dot-*).
+const dotHtml = c => swatchHtml({color: `var(--kptu-hl-dot-${markToken(c)})`, label: `형광펜 ${MARK_COLOR_NAMES[c]}`, shape: 'round', attrs: {'data-hl-bar': 'color', 'data-hl-color': c}});
 const dotsHtml = () => `<span class="ui-swatches ui-swatches-tight">${MARK_COLORS.slice(0, 4).map(dotHtml).join('')}</span><span class="hl-dots-sep" aria-hidden="true"></span><span class="ui-swatches ui-swatches-tight">${MARK_COLORS.slice(4).map(dotHtml).join('')}</span>`;
 const actHtml = (kind, label) => `<button type="button" class="row-act hl-bar-act" data-hl-bar="${kind}">${label}</button>`;
 function ensureBar() {

@@ -501,13 +501,13 @@ html .img-slot[data-img-preview="shown"]:not([data-img-state="shown"]){backgroun
    V89-HL2(사용자 결정 2026-12-08, 시안 docs/design/approved/read-highlight-memo-bookmark.html 1-가): 한 줄 = 형광펜 여덟 색(옅은 넷 | 진한 넷) + [메모] + ⋯.
    ⋯ 안(작은 목록, 줄 위·아래 자리 남는 쪽): 복사·공유·노트로·삭제. '선택한 글' 글자·✕·[밑줄 저장]은 없앴다(줄 밖을 누르거나 Esc로 닫음).
    줄 폭은 내용 폭(폰 412에서 380px 안 — tests/app-e2e/read-highlight-memo.spec.mjs). */
-.hl-bar{position:fixed;left:50%;transform:translateX(-50%);z-index:60;box-sizing:border-box;width:max-content;max-width:calc(100vw - 16px);bottom:calc(var(--kptu-mobile-tab-height,0px) + var(--kptu-switch-dock,0px) + env(safe-area-inset-bottom,0px) + 8px);display:flex;align-items:center;gap:2px;padding:2px 4px;border:var(--ds-line-width,1px) solid var(--kptu-border-strong,var(--kptu-border));border-radius:var(--kptu-radius-md,10px);background:var(--kptu-surface);color:var(--kptu-ink);box-shadow:var(--kptu-shadow-float,none);font-size:var(--ds-compact-text,13px)}
+.hl-bar{position:fixed;left:50%;transform:translateX(-50%);z-index:60;box-sizing:border-box;width:max-content;max-width:calc(100vw - 16px);bottom:calc(var(--kptu-mobile-tab-height,0px) + var(--kptu-switch-dock,0px) + env(safe-area-inset-bottom,0px) + 8px);display:flex;align-items:center;gap:2px;height:var(--ds-select-bar-height);padding:0 4px;border:var(--ds-line-width,1px) solid var(--kptu-border-strong,var(--kptu-border));border-radius:var(--kptu-radius-md,10px);background:var(--kptu-surface);color:var(--kptu-ink);box-shadow:var(--kptu-shadow-float,none);font-size:var(--ds-compact-text,13px)}
 .hl-bar[hidden]{display:none}
 /* S61-38 UI-선택줄글아래: 고른 글 바로 아래(자리가 없으면 위)에 둘 때는 text-select-bar.js가 left·top·width를 직접 준다(가운데 맞춤 끔). */
 .hl-bar[data-anchor-side]{transform:none}
 .hl-bar.anchored-dragging{cursor:grabbing;user-select:none}
 /* S70-80 PC 두 칸: 글 칸이 줄보다 좁으면 글 칸 폭으로 접는다(옆 목록 칸으로 넘어가지 않게). */
-.hl-bar[data-wrap]{flex-wrap:wrap;row-gap:0}
+.hl-bar[data-wrap]{flex-wrap:wrap;row-gap:0;height:auto;min-height:var(--ds-select-bar-height)}
 /* 색 칸은 공용 '촘촘한 색 칸'(ui-standard.css .ui-swatches-tight — 여덟 색 + 메모 + ⋯이 폰 한 줄에 들어가게). 옅은 넷과 진한 넷 사이에 얇은 칸막이. */
 .hl-dots{display:inline-flex;align-items:center;flex:none}
 .hl-dots[hidden]{display:none}
@@ -525,10 +525,13 @@ mark.hl-mark{background:var(--kptu-hl-mark-yellow);color:inherit;border-radius:2
 mark.hl-mark:focus-visible{outline:2px solid currentColor;outline-offset:1px}
 /* S70-16 형광 색(톤다운 — 바탕색에 섞어 어두운 바탕에서도 눈부시지 않게). V89-HL2: 옅은 넷(노랑·초록·파랑·분홍) + 진한 넷(주황·진한 초록·진한 파랑·진한 분홍).
    옛 밑줄 줄(모양 칸 비움)도 옅은 노랑 형광으로 보인다(결정 G '밑줄 기능 없음' — 자료는 그대로). */
-:root{--kptu-hl-yellow:#e8c84a;--kptu-hl-green:#7fb36a;--kptu-hl-blue:#6f9cc8;--kptu-hl-pink:#d68a9c;--kptu-hl-orange:#dc9a5a}
-:root{--kptu-hl-mark-yellow:color-mix(in srgb,var(--kptu-hl-yellow) 34%,var(--kptu-surface));--kptu-hl-mark-green:color-mix(in srgb,var(--kptu-hl-green) 32%,var(--kptu-surface));--kptu-hl-mark-blue:color-mix(in srgb,var(--kptu-hl-blue) 32%,var(--kptu-surface));--kptu-hl-mark-pink:color-mix(in srgb,var(--kptu-hl-pink) 32%,var(--kptu-surface));--kptu-hl-mark-orange:color-mix(in srgb,var(--kptu-hl-orange) 55%,var(--kptu-surface));--kptu-hl-mark-deep-green:color-mix(in srgb,var(--kptu-hl-green) 58%,var(--kptu-surface));--kptu-hl-mark-deep-blue:color-mix(in srgb,var(--kptu-hl-blue) 58%,var(--kptu-surface));--kptu-hl-mark-deep-pink:color-mix(in srgb,var(--kptu-hl-pink) 58%,var(--kptu-surface))}
-.hl-c-yellow{--hl-c:var(--kptu-hl-mark-yellow);--hl-line:var(--kptu-hl-yellow)}.hl-c-green{--hl-c:var(--kptu-hl-mark-green);--hl-line:var(--kptu-hl-green)}.hl-c-blue{--hl-c:var(--kptu-hl-mark-blue);--hl-line:var(--kptu-hl-blue)}.hl-c-pink{--hl-c:var(--kptu-hl-mark-pink);--hl-line:var(--kptu-hl-pink)}.hl-c-orange{--hl-c:var(--kptu-hl-mark-orange);--hl-line:var(--kptu-hl-orange)}
+:root{--kptu-hl-yellow:#e8c84a;--kptu-hl-green:#7fb36a;--kptu-hl-blue:#6f9cc8;--kptu-hl-pink:#d68a9c}
+:root{--kptu-hl-mark-yellow:color-mix(in srgb,var(--kptu-hl-yellow) 34%,var(--kptu-surface));--kptu-hl-mark-green:color-mix(in srgb,var(--kptu-hl-green) 32%,var(--kptu-surface));--kptu-hl-mark-blue:color-mix(in srgb,var(--kptu-hl-blue) 32%,var(--kptu-surface));--kptu-hl-mark-pink:color-mix(in srgb,var(--kptu-hl-pink) 32%,var(--kptu-surface));--kptu-hl-mark-orange:color-mix(in srgb,var(--kptu-hl-yellow) 62%,var(--kptu-surface));--kptu-hl-mark-deep-green:color-mix(in srgb,var(--kptu-hl-green) 58%,var(--kptu-surface));--kptu-hl-mark-deep-blue:color-mix(in srgb,var(--kptu-hl-blue) 58%,var(--kptu-surface));--kptu-hl-mark-deep-pink:color-mix(in srgb,var(--kptu-hl-pink) 58%,var(--kptu-surface))}
+.hl-c-yellow{--hl-c:var(--kptu-hl-mark-yellow);--hl-line:var(--kptu-hl-yellow)}.hl-c-green{--hl-c:var(--kptu-hl-mark-green);--hl-line:var(--kptu-hl-green)}.hl-c-blue{--hl-c:var(--kptu-hl-mark-blue);--hl-line:var(--kptu-hl-blue)}.hl-c-pink{--hl-c:var(--kptu-hl-mark-pink);--hl-line:var(--kptu-hl-pink)}.hl-c-orange{--hl-c:var(--kptu-hl-mark-orange);--hl-line:var(--kptu-hl-yellow)}
 .hl-c-deep-green{--hl-c:var(--kptu-hl-mark-deep-green);--hl-line:var(--kptu-hl-green)}.hl-c-deep-blue{--hl-c:var(--kptu-hl-mark-deep-blue);--hl-line:var(--kptu-hl-blue)}.hl-c-deep-pink{--hl-c:var(--kptu-hl-mark-deep-pink);--hl-line:var(--kptu-hl-pink)}
+/* V90-HL3(시안 1-가): 줄의 색 동그라미. 옅은 넷 = 칠한 글 배경과 같은 색, 진한 넷 = 시안처럼 바탕에 섞지 않은 진한 색(진한 노랑·진한 초록·진한 파랑·진한 분홍).
+   서버 색 이름은 그대로(orange = 진한 노랑 자리 — DB 검사 값 불변), 칠한 글 배경 여덟 색은 서로 구분된다. */
+:root{--kptu-hl-dot-yellow:var(--kptu-hl-mark-yellow);--kptu-hl-dot-green:var(--kptu-hl-mark-green);--kptu-hl-dot-blue:var(--kptu-hl-mark-blue);--kptu-hl-dot-pink:var(--kptu-hl-mark-pink);--kptu-hl-dot-orange:var(--kptu-hl-yellow);--kptu-hl-dot-deep-green:var(--kptu-hl-green);--kptu-hl-dot-deep-blue:var(--kptu-hl-blue);--kptu-hl-dot-deep-pink:var(--kptu-hl-pink)}
 mark.hl-mark.hl-pen{background:var(--hl-c)}
 /* V89-HL2 결정 G: 고른 글에 단 메모는 그 문단 아래 한 줄(길면 …, 누르면 펼침). 글자는 data-memo를 ::before로만 그려 글 칸 글자(밑줄 자리 계산)에 섞이지 않는다. */
 .hl-memo-line{display:block;margin:2px 0 6px 10px;-webkit-tap-highlight-color:transparent;padding-left:8px;border-left:2px solid var(--hl-line,var(--kptu-hl-yellow));color:var(--kptu-muted);font-size:var(--ds-text-meta,12px);line-height:1.5;text-indent:0;cursor:pointer;-webkit-user-select:none;user-select:none}

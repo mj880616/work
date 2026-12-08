@@ -79,7 +79,7 @@ test('note is a highlight source; source tag; quote gone when the note text chan
 });
 
 // S70-16 UI-형광펜: 같은 표의 모양(mark_kind)·색(mark_color) 칸 — DB 검사(20261125113000)와 같은 값.
-import {MARK_COLORS, OLD_MARK_COLORS, MARK_COLOR_NAMES, markColor, markToken, isNewColor, memoQuote, memoSpots, isHighlight, isCollected, lastColor, highlightAt, DEFAULT_COLOR} from '../app/text-highlights-model.mjs';
+import {MARK_COLORS, OLD_MARK_COLORS, MARK_COLOR_NAMES, markColor, markToken, isNewColor, memoQuote, memoSpots, memosUnderMark, isHighlight, isCollected, lastColor, highlightAt, DEFAULT_COLOR} from '../app/text-highlights-model.mjs';
 test('highlight body: kind and one of eight colors, no memo; plain underline sends no new columns', () => {
   const src = {type: 'brief', id: ID, title: '자료'};
   const pen = highlightBody(WS, src, '칠한 글', {prefix: '앞', suffix: '뒤'}, '메모는 빠짐', {kind: 'highlight', color: 'green'});
@@ -100,6 +100,25 @@ test('highlight body: kind and one of eight colors, no memo; plain underline sen
   assert.equal(markToken('nope'), 'yellow');
   assert.deepEqual(MARK_COLORS.filter(isNewColor), ['deep_green', 'deep_blue', 'deep_pink']);
   for (const c of MARK_COLORS) assert.ok(MARK_COLOR_NAMES[c], c);
+  // V90-HL3: 진한 노랑 자리는 서버 이름 orange 그대로, 화면 이름만 '진한 노랑'(시안 1-가). 이름 여덟 개는 서로 다르다.
+  assert.equal(MARK_COLOR_NAMES.orange, '진한 노랑');
+  assert.equal(new Set(MARK_COLORS.map(c => MARK_COLOR_NAMES[c])).size, 8);
+});
+test('V90-HL3: 칠한 곳을 지울 때 함께 지울 메모 = 그 칠과 겹치고 다른 칠이 덮지 않은 메모', () => {
+  const full = '첫 문단의 글이에요. 둘째 문장이에요. 세 번째 문단이에요.';
+  const pen = (id, quote) => ({id, quote, mark_kind: 'highlight', mark_color: 'yellow'});
+  const memo = (id, quote) => ({id, quote, body: '메모 ' + id, created_at: '2026-12-08T02:00:00Z'});
+  const a = pen('a', '둘째 문장이에요'), b = pen('b', '세 번째 문단이에요');
+  const m1 = memo('m1', '둘째 문장이에요'), m2 = memo('m2', '세 번째 문단이에요'), m3 = memo('m3', '둘째');
+  // 칠 a를 지우면 a 자리의 메모(m1, 그 안에 든 m3)만. b 자리 메모(m2)는 남는다.
+  assert.deepEqual(memosUnderMark(full, [m1, m2, m3], a, [b]).map(m => m.id).sort(), ['m1', 'm3']);
+  // 다른 칠이 같은 자리를 아직 덮고 있으면 메모는 그 칠에 달린 것으로 남긴다.
+  const a2 = pen('a2', '둘째 문장이에요');
+  assert.deepEqual(memosUnderMark(full, [m1], a, [a2]), []);
+  // 칠한 자리를 글에서 못 찾으면(글이 바뀜) 아무것도 지우지 않는다. 메모 없는 칠은 빈 목록.
+  assert.deepEqual(memosUnderMark(full, [m1], pen('x', '없는 글'), []), []);
+  assert.deepEqual(memosUnderMark(full, [], a, []), []);
+  assert.deepEqual(memosUnderMark(full, [m2], a, [b]), []);
 });
 test('V89-HL2 memo: quote copy is trimmed to 1000 chars; memo spots follow the text and skip memos whose text is gone', () => {
   assert.equal(memoQuote('  가나\n\n\n다  '), '가나\n\n다');
