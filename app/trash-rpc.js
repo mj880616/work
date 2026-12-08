@@ -18,7 +18,7 @@ export async function restoreFromTrashKind(kind, id, rt = window.KPTURuntime) {
     await rpc(rt, 'app_trash_restore', {p_kind: kind, p_id: id});
     return {ok: true};
   } catch (error) {
-    return {ok: false, message: trashErrorText(error, TRASH_TEXT.UNDO_FAILED)};
+    return {ok: false, message: trashErrorText(error, TRASH_TEXT.UNDO_FAILED, kind)};
   }
 }
 
