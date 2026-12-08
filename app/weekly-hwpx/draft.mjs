@@ -325,6 +325,8 @@ export function withAreaRows(base, names, me) {
 // - 짝이 없는 내 줄(지난주 바탕에만 있는 줄)은 진행 칸을 비운다(지난 개인본 글을 깔지 않음 — 줄을 지우지는 않음).
 // - 진행 칸 = 지금 상황 줄 그대로, 담당 = 화면 담당(비면 바탕 담당 그대로 — assembleDraft owners 규칙).
 // 돌려주는 값: {base(줄을 더한 바탕), summary: Map(index → 줄), owners: Map(index → 담당), added: [양식에 자리가 없어 새 줄로 넣은 사업영역 이름]} — index는 assembleDraft와 같은 effectiveOwners 순서.
+const keepGaps = list => { const out = (list ?? []).map(l => String(l ?? '').trim()); while (out.length && !out[0]) out.shift(); return out; };
+const tailCut = list => { const out = [...list]; while (out.length && !out[out.length - 1]) out.pop(); return out; };
 export function applyBizWindow(base, me, rows, {places = null} = {}) {
   const out = structuredClone(base);
   out.summary = out.summary ?? [];
@@ -349,7 +351,9 @@ export function applyBizWindow(base, me, rows, {places = null} = {}) {
   for (const r of rows ?? []) {
     const area = String(r?.area ?? '').trim(), task = String(r?.task ?? '').trim();
     if (!area) continue;
-    const lines = (r.lines ?? []).map(l => String(l ?? '').trim()).filter(Boolean), owner = String(r.owner ?? '').trim();
+    // V91-BR2(이슈 3763): 칸 글의 사이 빈 줄·굵게 표기(**글**)는 그대로 한글 파일로(빈 줄 = 빈 문단, 굵게 = report.mjs 굵은 글자 모양).
+    // 맨 앞 빈 줄만 뺀다. 맨 뒤 빈 줄 하나는 다음 묶음('◦ 세부 과제') 앞 빈 줄 — 칸 끝에 남으면 아래에서 뺀다.
+    const lines = keepGaps(r.lines), owner = String(r.owner ?? '').trim();
     const free = mine.filter(e => !used.has(e.row) && norm(areaOf(e)) === norm(area));
     let row = free.find(e => norm(e.task.join(' ')) === norm(task))?.row ?? null;
     if (!row) {
@@ -358,25 +362,25 @@ export function applyBizWindow(base, me, rows, {places = null} = {}) {
         // 자리 한 칸에 그 사업영역을 모은다: 사업영역 자기 줄이 먼저, 세부 과제는 '◦ 이름' 소제목 + 줄(팀 완성본 모양). 기록 없는 세부 과제는 넣지 않는다.
         const w = want.get(slot);
         if (!task) { w.head.push(...lines); if (owner) w.owner = owner; }
-        else if (lines.length) w.subs.push([task, lines]);
+        else if (lines.some(Boolean)) w.subs.push([task, lines]);
         used.add(slot);
         continue;
       }
       // 지금 상황이 빈 줄은 더하지 않는다(남이 맡은 같은 이름 줄 옆에 빈 내 줄이 생기지 않게 — 내 사업영역 빈 칸은 바탕이 이미 더함, withAreaRows).
       // 담당을 알 수 없어도 더하지 않는다(내 줄로 다시 찾을 수 없음).
-      if (!lines.length || (!name && !owner)) continue;
+      if (!lines.some(Boolean) || (!name && !owner)) continue;
       row = {task: task ? [task] : [], progress: [], paras: [], owner: [owner || name], keyArea: area};
       const group = out.summary.find(a => norm(a.area.join('')) === norm(area));
       if (group) group.rows.push(row); else out.summary.push({area: [area], rows: [row]});
     }
     if (row.keyArea !== undefined && !added.some(n => sameName(n, area))) added.push(area); // 앱이 더한 줄(양식에 없던 자리)
-    used.add(row); want.set(row, {lines, owner});
+    used.add(row); want.set(row, {lines: tailCut(lines), owner});
   }
   const summary = new Map(), owners = new Map();
   effectiveOwners(out.summary).forEach((e, index) => {
     const w = want.get(e.row);
     if (w) {
-      summary.set(index, w.slot ? [...w.head, ...w.subs.flatMap(([t, l]) => [`◦ ${t}`, ...l])] : w.lines);
+      summary.set(index, w.slot ? tailCut([...w.head, ...w.subs.flatMap(([t, l]) => [`◦ ${t}`, ...l])]) : w.lines);
       if (w.owner) owners.set(index, w.owner);
     } else if (mine.some(m => m.row === e.row)) summary.set(index, []);
   });
@@ -489,7 +493,8 @@ export function weekMaterial(model, rows, orgs, {aliases = new Map()} = {}) {
 }
 
 // 화면에서 고친 줄 → 보고 자료. edits = {summary: Map(index → [줄]), orgs: Map(index → [줄]), sites: Map(…)}.
-// 바탕(지난주 확정본의 내 칸)에 그대로 있는 줄은 검은 글씨, 그 밖의 줄(새 줄·고친 줄)은 파란 글씨. 빈 줄은 뺀다.
+// 바탕(지난주 확정본의 내 칸)에 그대로 있는 줄은 검은 글씨, 그 밖의 줄(새 줄·고친 줄)은 파란 글씨. 맨 앞·맨 뒤 빈 줄은 빼고, 사이 빈 줄은
+// 빈 문단으로 둔다(V91-BR2 이슈 3763 — 칸 글의 묶음 사이 빈 줄, 모양은 바로 위 줄).
 // 줄마다 문단 모양(paras, 확정본의 왼쪽 여백·들여쓰기 — WEEKLY-한글파일다듬기 ⑥): 바탕에 같은 글이 있으면 그 줄의 모양, 고친 줄은 같은 자리 바탕 줄의
 // 모양, 새로 더한 줄은 바로 위 줄의 모양을 따른다(바탕에 모양이 없으면 칸 견본 모양).
 export function assembleDraft(base, edits = {}) {
@@ -499,8 +504,12 @@ export function assembleDraft(base, edits = {}) {
     const kept = new Set(before.map(lineText)), used = new Set();
     const lines = [], paras = [];
     const texts = after.map(s => String(s ?? '').replace(/\s+$/, ''));
+    const first = texts.findIndex(t => t.trim()), last = texts.findLastIndex(t => t.trim());
     texts.forEach((text, i) => {
-      if (!text.trim()) return;
+      if (!text.trim()) {
+        if (i > first && i < last) { lines.push(''); paras.push(paras.length ? paras.at(-1) : null); }
+        return;
+      }
       let at = before.findIndex((l, j) => !used.has(j) && lineText(l) === text);
       if (at >= 0) used.add(at);
       const para = at >= 0 ? beforeParas[at] : (beforeParas[i] ?? (paras.length ? paras.at(-1) : beforeParas.at(-1)) ?? null);

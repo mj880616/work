@@ -370,8 +370,13 @@ const alignIcon = v => { const svg = svgEl('svg', {viewBox: '0 0 14 12', width: 
 // pictures: null, or {url(src) -> Promise<address|null>} — photos already in the text are shown (read-only: no [사진] button, nothing new put in;
 //   a photo can still be chosen and removed). Ignored where photos is given (photos.url is used).
 // tools: false leaves the button row out (the letters are the whole edit; the notes it shows go above the text box). Default true.
-export async function createDocEditor({host, value = null, onChange = null, label = '본문', placeholder = '', head = null, lead = null, photos = null, files = null, onFiles = null, onBox = null, shortcuts = false, lineWidth = false, blocks = null, slash = shortcuts, noteLinks = null, tasks = null, forms = null, pictures = null, tools: showTools = true} = {}) {
+// only: V91-BR2 표 칸(이슈 3763) — null, or the button keys the row and the format popover show (a place that stores its text as letters
+//   with only some marks, cell-format.mjs: 굵게·기호·되돌리기). The other buttons stay off the row and their shortcuts do nothing there.
+// tabMoves: true leaves Tab / Shift+Tab to the page (the focus goes to the next box — a table cell is left and saved). Default false (indent).
+export async function createDocEditor({host, value = null, onChange = null, label = '본문', placeholder = '', head = null, lead = null, photos = null, files = null, onFiles = null, onBox = null, shortcuts = false, lineWidth = false, blocks = null, slash = shortcuts, noteLinks = null, tasks = null, forms = null, pictures = null, tools: showTools = true, only = null, tabMoves = false} = {}) {
   const pm = await loadEditorLib();
+  // (묶음 단추·⋯ 는 안에 보일 단추가 있을 때만 서므로 only 와 상관없이 둔다.)
+  const shown = key => !only || only.includes(key) || GROUP_KEYS.includes(key) || key === 'gMore';
   const schema = buildSchema(pm);
   const N = schema.nodes, M = schema.marks;
   const start = cleanDoc(value) || emptyDoc();
@@ -946,6 +951,14 @@ export async function createDocEditor({host, value = null, onChange = null, labe
     Delete: pm.chainCommands(removeWholeTable, chooseNeighbour(1)),
     'Mod-Backspace': removeWholeTable,
   };
+  // V91-BR2 only: a shortcut of a button that is not shown is used up and does nothing (the letters would not keep that mark; the browser's
+  // own Ctrl+I in an editable box is not let through). tabMoves: Tab / Shift+Tab are not taken (the page moves the focus out of the box).
+  if (only) {
+    const OF = {'Mod-b': 'strong', 'Mod-i': 'em', 'Mod-u': 'underline', [FORMAT_SHORTCUTS.strike]: 'strike', [FORMAT_SHORTCUTS.highlight]: 'highlight', 'Mod-k': 'link',
+      'Mod-Alt-1': 'style', 'Mod-Alt-2': 'style', 'Mod-Alt-3': 'style'};
+    for (const [k, key] of Object.entries(OF)) if (!shown(key)) keys[k] = () => true;
+  }
+  if (tabMoves) { delete keys.Tab; delete keys['Shift-Tab']; }
   // ED③ 노트 shortcuts (only with shortcuts: true). Headings and lists stay what the buttons make (body style, automatic markers).
   // A list or quote is not started inside a table cell, a list item or a code block (only a plain top-level line).
   const topLine = $s => $s.depth === 1 && $s.parent.type === N.paragraph;
@@ -2877,7 +2890,7 @@ export async function createDocEditor({host, value = null, onChange = null, labe
       else if (name === 'link') openPanel('link');
       else RUN[name]?.();
     },
-    busy: () => pointerHeld || view.composing || !!openName || !ctx.hidden || !!blockPart?.isOpen() || !!noteLinkPart?.isOpen()});
+    busy: () => pointerHeld || view.composing || !!openName || !ctx.hidden || !!blockPart?.isOpen() || !!noteLinkPart?.isOpen(), only});
   view.dom.addEventListener('blur', () => queueMicrotask(() => fmtPop?.update()));
   view.dom.addEventListener('focus', () => fmtPop?.update());
   window.addEventListener('scroll', followQuote, true);
@@ -3063,7 +3076,7 @@ export async function createDocEditor({host, value = null, onChange = null, labe
   // A phone: the grouped row (PHONE_ORDER; every group's buttons in its list). Wider (NOTE-노트편집기PC ③, A안): the row of ed-toolbar-model.mjs
   // (icons only, a thin line between parts, [⋯] at the right end); when the row does not fit, its last buttons go into [⋯] from the right end.
   const phone = window.matchMedia ? window.matchMedia('(max-width: 760px)') : null;
-  const groupItems = key => GROUPS.find(g => g[0] === key)[3].map(k => buttons[k]).filter(Boolean);
+  const groupItems = key => GROUPS.find(g => g[0] === key)[3].filter(shown).map(k => buttons[k]).filter(Boolean);
   // (The same nodes in the same order are left where they are: no detaching, so focus and an open popover's anchor stay.)
   const fillPanel = (key, nodes) => {
     const p = panels[key];
@@ -3087,12 +3100,14 @@ export async function createDocEditor({host, value = null, onChange = null, labe
   };
   let wideEvict = 0;
   function placeWide() {
-    const lay = wideLayout(k => !!buttons[k], wideEvict);
+    const lay = wideLayout(k => !!buttons[k] && shown(k), wideEvict);
     const row = [], starts = new Set();
+    // V91-BR2 only(표 칸): 넓은 줄에도 [굵게]를 맨 앞에 둔다 — 글자 서식은 보통 서식 창(글을 고르면 뜸)이 맡지만, 칸 줄은 단추가 적어 자리가 있다.
+    if (only && shown('strong')) { row.push(buttons.strong); if (lay.segments.length) starts.add(buttons[lay.segments[0][0]]); }
     lay.segments.forEach((seg, i) => seg.forEach((k, j) => { row.push(buttons[k]); if (i > 0 && j === 0) starts.add(buttons[k]); }));
     row.push(buttons.gMore);
     for (const k of GROUP_KEYS) { buttons[k].hidden = true; if (k !== 'gSym') fillPanel(k, []); }
-    buttons.gSym.hidden = false;
+    buttons.gSym.hidden = !lay.symbols.length;
     fillPanel('gSym', lay.symbols.map(k => buttons[k]));
     const moreNodes = lay.more.map(k => buttons[k]);
     fillPanel('gMore', [...moreNodes, shortcutsNode()]);
@@ -3101,7 +3116,7 @@ export async function createDocEditor({host, value = null, onChange = null, labe
   function placeTools() {
     const row = [];
     for (const k of PHONE_ORDER) {
-      if (!GROUP_KEYS.includes(k)) { if (buttons[k]) row.push(buttons[k]); continue; }
+      if (!GROUP_KEYS.includes(k)) { if (buttons[k] && shown(k)) row.push(buttons[k]); continue; }
       const items = groupItems(k);
       row.push(buttons[k]);
       fillPanel(k, items);
@@ -3117,7 +3132,7 @@ export async function createDocEditor({host, value = null, onChange = null, labe
     wideEvict = 0;
     placeWide();
     if (tools.clientWidth) {
-      const max = wideLayout(k => !!buttons[k]).maxEvict;
+      const max = wideLayout(k => !!buttons[k] && shown(k)).maxEvict;
       while (wideEvict < max && tools.scrollWidth > tools.clientWidth) { wideEvict++; placeWide(); }
     }
     paint();

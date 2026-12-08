@@ -14,19 +14,17 @@ import androidx.work.PeriodicWorkRequest
 import androidx.work.WorkManager
 import androidx.work.Worker
 import androidx.work.WorkerParameters
-import com.google.android.gms.tasks.Tasks
-import com.google.mlkit.vision.common.InputImage
-import com.google.mlkit.vision.label.ImageLabeling
-import com.google.mlkit.vision.label.defaults.ImageLabelerOptions
 import java.util.concurrent.TimeUnit
 
 /**
- * S73-132 PHOTO-찾는말 ④: 폰 사진 찾는 말 만들기(규칙은 PhotoWordsRules, JVM 시험).
+ * S73-132 PHOTO-찾는말 ④ → ② PV2: 폰 사진 찾는 말 만들기(규칙은 PhotoWordsRules·PhotoClipRules, JVM 시험).
  * - 폰 앱 설정 줄 '폰 사진 찾는 말 만들기'(기본 켬, 사용자 결정 2026-11-30). 켜져 있고 폰 사진 보기가 있는 판(github)이면 WorkManager 주기 작업을 건다.
  * - 작업은 배터리 부족 아님·인터넷 연결일 때 돈다(충전·기기 쉼 조건 없음, 사용자 결정 2026-12-02). 6시간 주기(안전망) + 사진이 남으면 1분 뒤 바로 이어 하는 한 번짜리 작업, 한 번에 사진 300장 또는 8분.
  * - 서버 저장·사진 목록 읽기 실패는 Result.retry()(지수 간격)로 이어 한다. 로그인 풀림·사진 접근 없음은 앱을 열 때 다시 건다.
- * - 사진마다 작은 그림(loadThumbnail, 원본 안 읽음)을 ML Kit 이미지 라벨링(앱에 묶인 기본 모델 — 인식에 네트워크 안 씀)으로 보고,
- *   낱말 표(assets words.json = 저장소 app/photo-labels/words.json)에 있는 라벨만 한국어 찾는 말로 바꿔 위젯 세션으로 서버 표에 넣는다.
+ * - 사진마다 작은 그림(loadThumbnail, 원본 안 읽음)을 앱에 묶인 사진 뜻 모델(PhotoClip — 인식에 네트워크 안 씀)로 보고 한국어 낱말 사전
+ *   (assets ko-dict.tsv = 저장소 app/photo-labels/ko-dict.tsv)에서 잘 맞는 낱말을, 글이 있을 법한 사진은 사진 속 글자 낱말도 골라 위젯 세션으로 서버 표에 넣는다.
+ * - 옛 ML Kit 자동 말은 그대로 두고 새 모델로 처음부터 다시 훑어 더한다(겹치는 말은 서버가 하나로, 사람이 지운 말은 숨긴 채로 — 사용자 결정 2026-12-08).
+ * - 위젯 로그인이 없으면 조용히 멈춘다(설정 줄이 '위젯 로그인 필요'를 보임, 사용자 결정 2026-12-08).
  * - 진행 위치는 앱 전용 설정 파일에(이 폰 사진 번호 기준 작업 위치 — 서버에 둘 사용자 데이터가 아님). 앱 저장 공간은 백업에서 빠진다.
  * - 사진·작은 그림·인식 결과는 로그에 남기지 않는다.
  */
@@ -34,7 +32,8 @@ object PhotoWords {
     private const val WORK = "photo-words"
     private const val PREFS = "photo_words"
     private const val KEY_ON = "on"
-    private const val KEY_PROGRESS = "progress"
+    /** 진행 위치. 옛 ML Kit 훑기의 'progress'와 따로 둔다 → 새 모델은 처음부터 전체를 다시 훑는다. */
+    private const val KEY_PROGRESS = "progress_clip"
     const val TAG = "PhotoWords"
 
     /** 이 판에 기능이 있는지(플레이 판은 폰 사진 보기가 없어 사진 권한도 없다). */
@@ -118,12 +117,6 @@ object PhotoWords {
         return PhotoWordsRules.stateMessage(isOn(context), ready, done, total)
     }
 
-    fun loadTable(context: Context): PhotoWordsRules.Table? = try {
-        context.assets.open(PhotoWordsRules.TABLE_ASSET).use { PhotoWordsRules.table(it.readBytes().toString(Charsets.UTF_8)) }
-    } catch (e: Exception) {
-        Log.w(TAG, "table " + e.javaClass.simpleName)
-        null
-    }
 }
 
 /** 한 번 돌기: 새 사진 먼저, 그다음 처음 전체의 남은 것. CHUNK장마다 서버에 보내고 받은 만큼 진행 위치를 옮긴다. 끝나면 남았는지·실패인지에 따라 이어 하기·다시 시도를 정한다(PhotoWordsRules.decide). */
@@ -138,28 +131,29 @@ class PhotoWordsWorker(context: Context, params: WorkerParameters) : Worker(cont
     private fun run(ctx: Context): PhotoWordsRules.End {
         if (!PhotoWords.isOn(ctx)) return PhotoWordsRules.End.Blocked
         if (PhotoWords.ready(ctx) != "ok") return PhotoWordsRules.End.Blocked
-        val table = PhotoWords.loadTable(ctx) ?: return PhotoWordsRules.End.Blocked
         val list = PhotoWords.photoIds(ctx) ?: return PhotoWordsRules.End.ListFailed
         val byId = list.associateBy { it.id }
         val ids = list.map { it.id }
-        var p = PhotoWordsRules.begin(ids, PhotoWords.progress(ctx), table.version)
+        // 훑기 판(지문표 scan_version)이 바뀌면 처음부터 다시 훑어 더한다. 볼 사진이 없으면 큰 모델을 열지 않는다.
+        val lock = PhotoClip.readLock(ctx) ?: return PhotoWordsRules.End.Blocked
+        var p = PhotoWordsRules.begin(ids, PhotoWords.progress(ctx), lock.scanVersion)
         PhotoWords.saveProgress(ctx, p)
         val todo = PhotoWordsRules.plan(ids, p)
         if (todo.isEmpty()) return PhotoWordsRules.End.Finished
         val session = WidgetGuard.get { WidgetHub.session(ctx) } ?: return PhotoWordsRules.End.SignedOut
-        val until = SystemClock.elapsedRealtime() + PhotoWordsRules.RUN_MS
-        // 문턱은 낱말 표 값(ML Kit도 같은 값으로 먼저 거른다). 모델은 앱에 묶인 기본 모델 — 인식에 네트워크를 쓰지 않는다.
-        val labeler = ImageLabeling.getClient(ImageLabelerOptions.Builder().setConfidenceThreshold(table.minScore).build())
-        try {
+        // 모델은 앱에 묶여 있다(인식에 네트워크를 쓰지 않음). 못 열면(모양 틀림·메모리) 아무것도 하지 않는다.
+        val clip = PhotoClip.open(ctx) ?: return PhotoWordsRules.End.Blocked
+        clip.use {
+            val until = SystemClock.elapsedRealtime() + PhotoWordsRules.RUN_MS
             for (chunk in todo.chunked(PhotoWordsRules.CHUNK)) {
                 val done = ArrayList<Long>()
                 val rows = ArrayList<PhotoWordsRules.Row>()
                 for (id in chunk) {
                     if (isStopped || SystemClock.elapsedRealtime() > until) break
                     val m = byId[id] ?: continue
-                    val labels = WidgetGuard.get { label(ctx, labeler, m) }
+                    val words = WidgetGuard.get { scan(ctx, clip, m) }
                     // 읽지 못한 사진(지워짐·깨짐)도 본 것으로 친다(다음에 막히지 않게). 다시 보내도 겹침 무시.
-                    if (labels != null) rows += PhotoWordsRules.rows(id, PhotoWordsRules.day(m.takenMs), PhotoWordsRules.words(labels, table))
+                    if (words != null) rows += PhotoWordsRules.rows(id, PhotoWordsRules.day(m.takenMs), words)
                     done += id
                 }
                 if (done.isEmpty()) break
@@ -174,18 +168,15 @@ class PhotoWordsWorker(context: Context, params: WorkerParameters) : Worker(cont
                 }
                 if (done.size < chunk.size) break
             }
-        } finally {
-            WidgetGuard.run { labeler.close() }
+            return PhotoWordsRules.endOf(null, ids, p)
         }
-        return PhotoWordsRules.endOf(null, ids, p)
     }
 
-    private fun label(ctx: Context, labeler: com.google.mlkit.vision.label.ImageLabeler, m: PhoneMediaRules.Media): List<PhotoWordsRules.Label> {
+    private fun scan(ctx: Context, clip: PhotoClip, m: PhoneMediaRules.Media): List<PhotoWordsRules.Word> {
         val side = PhotoWordsRules.THUMB
         val bitmap = ctx.contentResolver.loadThumbnail(PhoneMedia.uriOf(m), Size(side, side), null)
         try {
-            val found = Tasks.await(labeler.process(InputImage.fromBitmap(bitmap, 0)), 30, TimeUnit.SECONDS)
-            return found.map { PhotoWordsRules.Label(it.text, it.index, it.confidence) }
+            return clip.scan(bitmap)
         } finally {
             bitmap.recycle()
         }

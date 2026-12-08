@@ -16,6 +16,7 @@ const LONG = ['예시 보고서 첫 문단: 청년층 고용률이 하락하고 
 const line = extra => ({ url: '', title: null, site: null, read_at: null, body_state: 'ok', body_at: '2026-11-23T00:30:00Z', business_area_id: null, updated_at: '2026-11-23T00:30:00Z', origin: 'direct', news_article_id: null, outside_article_id: null, ...extra });
 const DETAIL = { ok: true, kind: 'now_detail', detail: { level: 'full', summary: '다시 가져온 본문으로 만든 가짜 요약.', key_sentences: [], relevance: null, implications: null, related: [], generated_at: '2026-11-24T01:00:00Z', context_at: null }, stale: false };
 
+const SAMPLE_NEWS = () => ({ lane: 'channel', source_key: null, keywords: [], published_at: '2026-11-23T00:21:00Z', scrapped_at: null, created_at: '2026-11-23T00:21:00Z', state: 'ok', summary: null, body_kind: 'full', author: null, body: 'Fake body.' });
 async function server(page) {
   const s = {
     reading: [
@@ -51,7 +52,7 @@ async function server(page) {
     const table = p.startsWith('/rest/v1/') ? p.slice('/rest/v1/'.length) : '';
     const eq = k => (u.searchParams.get(k) || '').replace(/^eq\./, '');
     if (table === 'app_reading_items') {
-      if (method === 'PATCH') { s.patches.push({ id: eq('id'), body }); const r = s.reading.find(x => x.id === eq('id')); if (r) Object.assign(r, body); return ok(r ? [{ ...r }] : []); }
+      if (method === 'PATCH') { s.patches.push({ id: eq('id'), body }); if (s.failSave) return ok({ message: 'fake save failure' }, 500); const r = s.reading.find(x => x.id === eq('id')); if (r) Object.assign(r, body); return ok(r ? [{ ...r }] : []); }
       if (eq('id')) return ok(s.reading.filter(r => r.id === eq('id')).map(r => ({ ...r, body: '저장해 둔 원문 사본.' })));
       const nid = u.searchParams.get('news_article_id');
       if (nid) return ok(s.reading.filter(r => nid === 'not.is.null' ? r.news_article_id : r.news_article_id === nid.replace(/^eq\./, '')).map(r => ({ ...r, app_news_articles: { ...s.news.find(n => n.id === r.news_article_id), app_news_marks: [] } })));
@@ -60,7 +61,7 @@ async function server(page) {
     }
     if (table === 'app_news_articles') {
       const raw = u.searchParams.get('id') || '';
-      if (raw.startsWith('in.(')) { s.titleReads.push(decodeURIComponent(u.search)); const ids = raw.slice(4, -1).split(','); return ok(s.news.filter(n => ids.includes(n.id) && n.manual_at).map(n => ({ id: n.id, title: n.title, manual_at: n.manual_at }))); }
+      if (raw.startsWith('in.(')) { s.titleReads.push(decodeURIComponent(u.search)); const ids = raw.slice(4, -1).split(','); return ok(s.news.filter(n => ids.includes(n.id) && (n.manual_at || n.title_ko)).map(n => ({ id: n.id, title: n.title, title_ko: n.title_ko, lang: n.lang, manual_at: n.manual_at }))); }
       return ok(s.news.filter(n => !eq('id') || n.id === eq('id')).map(n => ({ ...n, app_news_marks: [], app_reading_items: [{ saved_at: '2026-11-23T00:21:00Z' }] })));
     }
     if (table === 'app_news_article_bodies') return ok(eq('article_id') === N1 ? [s.body] : []);
@@ -70,12 +71,14 @@ async function server(page) {
   });
   return s;
 }
-async function start(page, width) {
+async function start(page, width, prep, beforeNav) {
   await page.setViewportSize({ width, height: 900 });
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));
   await openHome(page);
   const s = await server(page);
+  prep?.(s);
+  await beforeNav?.(page);
   if (width <= 760) {
     await page.locator('#mobileMenuTab').click();
     await clickSheetSub(page, 'reading'); // NAV-파일·읽기합침: [읽기] 칸 → 저장한 글
@@ -84,6 +87,14 @@ async function start(page, width) {
   await rlist(page).locator('.rd-switch [data-filter-value="all"]').click();
   return { errors, s };
 }
+// V91-TT2: 저장한 글 목록 제목(.rd-nm)이 화면에 그려진 모든 글자를 순서대로 기록한다(그릴 때마다 한 번씩 훑음). 기록 장치는 화면을 열기 전에 켠다.
+const watchTitles = page => page.evaluate(() => {
+  window.__rdTitles = [];
+  const seen = new Set();
+  const scan = () => { for (const el of document.querySelectorAll('#readingView .rd-nm')) { const t = el.textContent; if (!seen.has(t)) { seen.add(t); window.__rdTitles.push(t); } } };
+  new MutationObserver(scan).observe(document.documentElement, { childList: true, subtree: true, characterData: true });
+});
+const paintedTitles = page => page.evaluate(() => window.__rdTitles);
 const rlist = page => page.locator('#readingView [data-rd-list]');
 const rdetail = page => page.locator('#readingView [data-rd-detail]');
 const row = (page, id) => rlist(page).locator(`.rd-row[data-rd-open="${id}"]`);
@@ -95,7 +106,7 @@ for (const width of [412, 1280]) {
     const { errors, s } = await start(page, width);
     await expect(row(page, RN1).locator('.rd-nm')).toHaveText(MINE);
     await expect.poll(() => s.patches.find(x => x.id === RN1 && x.body.title)?.body.title).toBe(MINE);
-    expect(s.titleReads.every(q => q.includes('manual_at=not.is.null'))).toBe(true);
+    expect(s.titleReads.every(q => decodeURIComponent(q).includes('manual_at.not.is.null'))).toBe(true); // V91-TT1: 손으로 넣은 기사 또는 한국어 제목이 생긴 외국어 기사
     // 직접 넣은 줄 제목은 그대로(고치지 않음).
     await expect(row(page, D1).locator('.rd-nm')).toHaveText('직접 넣은 예시 글');
     expect(s.patches.some(x => x.id === D1)).toBe(false);
@@ -105,6 +116,50 @@ for (const width of [412, 1280]) {
     else { await expect(rdetail(page).locator('.ds-doc-title')).toHaveText(MINE); await expect(rlist(page)).toBeVisible(); }
     expect(errors).toEqual([]);
   });
+
+  // V91-TT1(사용자 12/08 "제목 부터 한국어로"): 영어 제목 그대로 저장한 외국어 기사에 한국어 제목이 생기면 목록 사본도 한국어로. 사람이 고친 제목은 그대로.
+  test(`외국어 기사 한국어 제목 ${width}: 원래 제목 그대로인 사본만 한국어로 맞춤`, async ({ page }) => {
+    test.setTimeout(90000);
+    const N2 = 'b6900000-0000-4000-8000-000000000012', RN2 = 'c6900000-0000-4000-8000-000000000012', N3 = 'b6900000-0000-4000-8000-000000000013', RN3 = 'c6900000-0000-4000-8000-000000000013';
+    const foreign = (id, title, ko) => ({ ...SAMPLE_NEWS(), id, url: 'https://example.org/en/' + id.slice(-2), title, lang: 'en', publisher: 'Fake Wire', title_ko: ko, translated_at: '2026-11-23T01:00:00Z', manual_at: null, origin: 'site' });
+    const { errors, s } = await start(page, width, s => {
+      s.news.push(foreign(N2, 'A fake foreign headline', '가짜 외국 제목'), foreign(N3, 'Another fake headline', '다른 가짜 제목'));
+      s.reading.push(
+        line({ id: RN2, url: 'https://example.org/en/12', title: 'A fake foreign headline', site: 'Fake Wire', saved_at: '2026-11-23T00:25:00Z', origin: 'news', news_article_id: N2 }),
+        line({ id: RN3, url: 'https://example.org/en/13', title: '내가 고친 제목', site: 'Fake Wire', saved_at: '2026-11-23T00:24:00Z', origin: 'news', news_article_id: N3 }));
+    });
+    await expect(row(page, RN2).locator('.rd-nm')).toHaveText('가짜 외국 제목');
+    await expect.poll(() => s.patches.find(x => x.id === RN2 && x.body.title)?.body.title).toBe('가짜 외국 제목');
+    await expect(row(page, RN3).locator('.rd-nm')).toHaveText('내가 고친 제목');
+    expect(s.patches.some(x => x.id === RN3)).toBe(false);
+    expect(errors).toEqual([]);
+  });
+
+  // V91-TT2(검증 판정: 저장한 글 첫 열기 때 영어 제목이 먼저 그려졌다가 한국어로 바뀜): 맞춤 값을 그리기 전에 받아 한 번에 최종 모양으로 그린다.
+  // 서버 저장이 실패해도(failSave) 다음에 열 때 같은 맞춤이 그리기 전에 다시 적용되므로 영어는 그려지지 않는다.
+  for (const failSave of [false, true]) {
+    test(`저장한 글 첫 열기 ${width}${failSave ? '(서버 저장 실패)' : ''}: 영어 제목이 한 번도 그려지지 않음`, async ({ page }) => {
+      test.setTimeout(90000);
+      const N2 = 'b6900000-0000-4000-8000-000000000012', RN2 = 'c6900000-0000-4000-8000-000000000012', N3 = 'b6900000-0000-4000-8000-000000000013', RN3 = 'c6900000-0000-4000-8000-000000000013';
+      const foreign = (id, title, ko) => ({ ...SAMPLE_NEWS(), id, url: 'https://example.org/en/' + id.slice(-2), title, lang: 'en', publisher: 'Fake Wire', title_ko: ko, translated_at: '2026-11-23T01:00:00Z', manual_at: null, origin: 'site' });
+      const { errors, s } = await start(page, width, s => {
+        s.failSave = failSave;
+        s.news.push(foreign(N2, 'A fake foreign headline', '가짜 외국 제목'), foreign(N3, 'Another fake headline', '다른 가짜 제목'));
+        s.reading.push(
+          line({ id: RN2, url: 'https://example.org/en/12', title: 'A fake foreign headline', site: 'Fake Wire', saved_at: '2026-11-23T00:25:00Z', origin: 'news', news_article_id: N2 }),
+          line({ id: RN3, url: 'https://example.org/en/13', title: '내가 고친 제목', site: 'Fake Wire', saved_at: '2026-11-23T00:24:00Z', origin: 'news', news_article_id: N3 }));
+      }, watchTitles);
+      await expect(row(page, RN2).locator('.rd-nm')).toHaveText('가짜 외국 제목');
+      await expect.poll(() => s.patches.some(x => x.id === RN2 && x.body.title === '가짜 외국 제목')).toBe(true); // 저장 시도는 그대로(성공이든 실패든)
+      const painted = await paintedTitles(page);
+      expect(painted).toContain('가짜 외국 제목');
+      expect(painted).not.toContain('A fake foreign headline'); // 외국어 기사: 원래(영어) 제목 사본
+      expect(painted).not.toContain(ORIG); // 사람이 고친 기사: 원래 쪽 제목 사본
+      expect(painted).toContain(MINE);
+      expect(painted).toContain('내가 고친 제목'); // 사람이 고친 사본은 그대로
+      expect(errors).toEqual([]);
+    });
+  }
 
   test(`목록 ⋯ [수정] ${width}: 직접 넣은 줄은 이 화면 칸 → 저장 → 목록 갱신`, async ({ page }) => {
     test.setTimeout(90000);

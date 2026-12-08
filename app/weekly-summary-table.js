@@ -37,6 +37,9 @@ import {word} from './brand/brand.mjs';
 import {partStyles} from './part-styles.js';
 import {bindCellMenu} from './cell-menu.js'; // WEEKLY-화면정돈 ②: 칸 우클릭·꾹 누르기 메뉴(STD C10)
 import {areaCellParts,cellText,splitCellText} from './weekly-area-cell.mjs'; // 0순위: 묶음 칸 줄 목록 한 곳(화면·고치기·한글 파일)
+// V91-BR2(이슈 3763): 진행 칸 글 = 줄·빈 줄·**굵게** 규칙(cell-format.mjs), 고치기 = 노트와 같은 편집기 작은 모양(cell-doc-edit.js).
+import {cellLines,cellLineHtml} from './cell-format.mjs';
+import {mountCellDoc,dropCellDoc} from './cell-doc-edit.js';
 // S67-41: 이 부품의 모양 파일(part-styles.js 표)을 부품이 열리기 전에 붙인다 — 화면 모양 목록에 없어도 꾸밈 없이 그려지지 않게.
 await partStyles('weekly-summary-table');
 
@@ -77,12 +80,15 @@ function ensureBox(el){
     if(!state?.editing)return;
     const field=e.target.closest?.('[data-bp-field]');if(!field)return;
     if(e.key==='Escape'){e.preventDefault();e.stopPropagation();state.editing=null;renderPaper();return}
+    // V91-BR2: 진행 칸(편집기)에서 Enter = 줄바꿈(빈 줄 가능) — 저장은 칸을 떠날 때·Ctrl(⌘)+Enter. 담당 칸(한 줄)만 Enter 저장.
+    // (편집기 안 작은 창(기호 목록 등)이 열려 있으면 Esc는 그 창만 닫고 편집기가 여기로 보내지 않는다 — ed-editor.js NOTE-서식메뉴Esc.)
+    if(field.matches('[data-bp-doc]')){if(e.key==='Enter'&&(e.ctrlKey||e.metaKey)&&!e.isComposing){e.preventDefault();state.pendingSave=saveEdit().finally(()=>{if(state)state.pendingSave=null})}return}
     if(e.key!=='Enter'||e.isComposing||e.keyCode===229)return;
     if(field.tagName==='TEXTAREA'&&e.shiftKey)return;
     e.preventDefault();state.pendingSave=saveEdit().finally(()=>{if(state)state.pendingSave=null});
   });
   box.addEventListener('focusout',e=>{
-    if(!state?.editing||state.rendering||!e.target.matches?.('[data-bp-field]'))return;
+    if(!state?.editing||state.rendering||!e.target.closest?.('[data-bp-field]'))return;
     const to=e.relatedTarget;if(to&&box.contains(to)&&to.closest?.('[data-bp-field]'))return;
     if(state.pendingSave)return;
     state.pendingSave=saveEdit().finally(()=>{if(state)state.pendingSave=null});
@@ -239,7 +245,9 @@ function renderPaper(){
   if(!state?.view)return;
   const {placed,records,untagged,all,lineOf}=state.view;
   state.rendering=true;
-  try{$in('[data-bp-paper]').innerHTML=paperHtml(laidOut(placed),records,untagged,all,lineOf)}finally{state.rendering=false}
+  try{const old=$in('[data-bp-doc]');if(old)dropCellDoc(old);$in('[data-bp-paper]').innerHTML=paperHtml(laidOut(placed),records,untagged,all,lineOf)}finally{state.rendering=false}
+  const docField=$in('[data-bp-doc]');
+  if(docField){const ed=state.editing,start=ed?.value??docField.dataset.bpValue??'';delete docField.dataset.bpValue;mountCellDoc(docField,{value:start,label:docField.dataset.bpLabel||'',onInput:v=>{if(state?.editing===ed)ed.value=v}})}
   for(const slot of box.querySelectorAll('[data-bp-more]')){let spec=null;try{spec=JSON.parse(slot.dataset.bpMore)}catch{/* 깨진 자리표는 ⋯ 없이 */}if(spec)slot.replaceWith(rowMore(document,spec));else slot.remove()}
   placeDetail();
   box.dataset.bpReady=''; // 표가 처음 그려짐 — 이제부터 자리 잡기(CSS min-height)를 풀고 표 높이를 따른다
@@ -310,11 +318,12 @@ function factsHtml(items,records){
 }
 // WEEKLY-화면정돈 ②: 칸 자리 글상자 — 칸 크기 그대로(글 따라 높이 늘어남). 저장·취소 단추 없음(Enter·칸 떠나기 저장, Esc 취소). 안내 줄·칸 고르기·삭제 단추 없음.
 // 쓰던 글(state.editing.value)이 있으면 그것(다시 그려도 그대로).
+// V91-BR2(이슈 3763, 사용자 2026-12-08): 진행 칸 = 노트와 같은 편집기 작은 모양(cell-doc-edit.js — renderPaper가 이 자리에 붙인다).
+// Enter = 줄바꿈(빈 줄), 굵게 = Ctrl+B·서식 줄, 저장 = 칸을 떠날 때(바깥 누름·Tab), Esc = 버리기. 글자 수는 저장 때 검사(checkNowBody).
 function editBox(kind,value,label,max=kind==='owner'?60:2000){
   const v=state?.editing?.value??value;
-  const input=kind==='owner'?`<input type="text" maxlength="${max}" value="${esc(v)}" data-bp-field aria-label="${esc(label)}">`
-    :`<textarea data-autogrow rows="2" maxlength="${max}" data-bp-field aria-label="${esc(label)}">${esc(v)}</textarea>`;
-  return `<div class="cell-edit">${input}</div>`;
+  if(kind==='owner')return `<div class="cell-edit"><input type="text" maxlength="${max}" value="${esc(v)}" data-bp-field aria-label="${esc(label)}"></div>`;
+  return `<div class="cell-edit cell-edit-doc"><div data-bp-field data-bp-doc data-bp-label="${esc(label)}" data-bp-value="${esc(v)}"></div></div>`;
 }
 function progressCell(ref,row,items,records){
   if(state.now)return nowProgressCell(ref,row,items,records);
@@ -324,7 +333,7 @@ function progressCell(ref,row,items,records){
     const value=saved.length?saved.join('\n'):items.map(it=>`- ${it.label&&it.issue?it.label.split(' › ').at(-1)+': ':''}${it.text}`).join('\n');
     return editBox('progress',value,`${ref.area} ${ref.task} 진행 상황 및 이후 계획`);
   }
-  return saved.length?saved.map(l=>`<p class="biz-hand-line">${esc(l)}</p>`).join(''):facts;
+  return saved.length?saved.map(l=>cellLineHtml(l)).join(''):facts;
 }
 function ownerCell(ref,row){
   if(state.now)return nowOwnerCell(ref,row);
@@ -413,9 +422,9 @@ function recsHtml(ref,items,records,body=''){
 function nowProgressCell(ref,row,items,records){
   const {NM}=state.kit,ed=state.editing,v=NM.nowView(state.now.rows,ref.space,state.from);
   if(ed&&ed.kind==='progress'&&ed.row===row)return editBox('progress',v.body,`${ref.area} ${ref.task} 지금 상황`,NM.NOW_BODY_MAX);
-  const lines=v.body?v.body.split('\n'):[];
+  const lines=cellLines(v.body);
   const inline=inlineRecsHtml(ref,items,records,v.body);
-  const body=lines.length?lines.map(l=>`<p class="biz-hand-line">${esc(l)}</p>`).join(''):(inline||'<span class="biz-now-empty">—</span>');
+  const body=lines.length?lines.map(l=>cellLineHtml(l)).join(''):(inline||'<span class="biz-now-empty">—</span>');
   const recs=recsHtml(ref,items,records,v.body);
   return `${body}${recs?`<div class="biz-now-foot">${recs}</div>`:''}`;
 }
@@ -501,7 +510,7 @@ async function saveAreaCell(ed,field){
   const g=state.groupRefs?.get(ed.row);if(!g)return;
   const {NM}=state.kit,parts=areaParts(g.own,g.subs),{bodies,unknown}=splitCellText(field.value,parts);
   const list=[g.own,...g.subs].map(ref=>({ref,body:bodies.get(ref.space)??''}));
-  for(const x of list){const v=NM.checkNowBody(x.body);if(!v.ok){field.setAttribute('aria-invalid','true');say(`${x.ref.task||x.ref.area} 칸은 ${v.max}자까지 쓸 수 있어요.`);return}x.body=v.value}
+  for(const x of list){const v=NM.checkNowBody(x.body,{gapEnd:true});if(!v.ok){field.setAttribute('aria-invalid','true');say(`${x.ref.task||x.ref.area} 칸은 ${v.max}자까지 쓸 수 있어요.`);return}x.body=v.value}
   const changed=list.filter(x=>x.body!==NM.nowView(state.now.rows,x.ref.space,state.from).body);
   if(!changed.length){state.editing=null;renderPaper();return}
   const ok=await writeBodies(changed);
@@ -555,10 +564,13 @@ function groupedHtml(placed,records){
       let cell;
       if(editing)cell=editBox('progress',cellText(parts),`${area.name} 진행 상황 및 이후 계획`,NM.NOW_BODY_MAX*(1+subs.length));
       else{
-        const lineHtml=l=>`<p class="biz-hand-line">${esc(l)}</p>`;
+        const lineHtml=l=>cellLineHtml(l);
         const recN=(ref,items)=>items.length+(state.now.recs.get(ref.space)||[]).length;
-        const ownBody=parts.own.lines.map(lineHtml).join(''),subOnly=parts.subs.some((x,j)=>x.lines.length||recN(subs[j].ref,subs[j].row.items||[])),ownBodyText=parts.own.lines.join('\n'),ownGate=subOnly?ownBodyText||'-':ownBodyText,ownInline=inlineRecsHtml(ownRef,own.items||[],records,ownGate),ownRecs=recsHtml(ownRef,own.items||[],records,ownGate);
-        const subHtml=subs.map((x,j)=>{const ls=parts.subs[j].lines;if(!ls.length&&!recN(x.ref,x.row.items||[]))return '';return `<p class="biz-sub-head">◦ ${esc(x.ref.task)}</p>${ls.length?ls.map(lineHtml).join(''):inlineRecsHtml(x.ref,x.row.items||[],records,'')}${recsHtml(x.ref,x.row.items||[],records,ls.join('\n'))}`}).join('');
+        // 묶음 사이 빈 줄(칸 맨 뒤 빈 줄)은 뒤에 묶음이 보일 때만 — 마지막으로 보이는 묶음 뒤에는 그리지 않는다.
+        const shownSubs=subs.map((x,j)=>parts.subs[j].lines.length||recN(x.ref,x.row.items||[])?j:-1).filter(j=>j>=0),lastSub=shownSubs.at(-1)??-1;
+        const tailCut=ls=>{const o=[...ls];while(o.length&&!o[o.length-1])o.pop();return o};
+        const ownBody=(lastSub<0?tailCut(parts.own.lines):parts.own.lines).map(lineHtml).join(''),subOnly=parts.subs.some((x,j)=>x.lines.length||recN(subs[j].ref,subs[j].row.items||[])),ownBodyText=parts.own.lines.join('\n'),ownGate=subOnly?ownBodyText||'-':ownBodyText,ownInline=inlineRecsHtml(ownRef,own.items||[],records,ownGate),ownRecs=recsHtml(ownRef,own.items||[],records,ownGate);
+        const subHtml=subs.map((x,j)=>{const ls=j===lastSub?tailCut(parts.subs[j].lines):parts.subs[j].lines;if(!ls.length&&!recN(x.ref,x.row.items||[]))return '';return `<p class="biz-sub-head">◦ ${esc(x.ref.task)}</p>${ls.length?ls.map(lineHtml).join(''):inlineRecsHtml(x.ref,x.row.items||[],records,'')}${recsHtml(x.ref,x.row.items||[],records,ls.join('\n'))}`}).join('');
         cell=`${ownBody||ownInline}${subHtml}${ownBody||subHtml||ownInline?'':'<span class="biz-now-empty">—</span>'}${ownRecs?`<div class="biz-now-foot">${ownRecs}</div>`:''}`;
       }
       rows.push(`<tr data-bp-area="${esc(area.name)}">${i===0?`<th scope="rowgroup" class="biz-cv" rowspan="${list.length}">${esc(k)}</th>`:''}<td class="biz-cv">${k===area.name&&list.length===1?'':esc(area.name)}${intoPickHtml(area,placed)}</td><td data-bp-box="progress"${cellAttrs('progress',ownAt,`${area.name} 진행 상황`)}>${cell}</td><td class="biz-cv" data-bp-box="owner"${cellAttrs('owner',ownAt,`${area.name} 담당`)}>${ownerCell(ownRef,ownAt)}${areaMoreHtml(area,placed)}</td></tr>`);
@@ -609,7 +621,7 @@ self.fileRows=week=>{
     }
     for(const row of area.rows){
     const space=String(row.task?.id??area.id),v=NM.nowView(state.now.rows,space,week);
-    rows.push({space,area:area.name,task:row.task?.name||'',lines:v.body?v.body.split('\n').map(l=>l.trim()).filter(Boolean):[],owner:v.owner});
+    rows.push({space,area:area.name,task:row.task?.name||'',lines:cellLines(v.body).map(l=>l.trim()),owner:v.owner});
   }}
   return {status:'ready',rows};
 };

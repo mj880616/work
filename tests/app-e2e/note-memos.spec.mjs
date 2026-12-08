@@ -9,7 +9,7 @@ import {screenFind} from './helpers/screen-find.mjs';
 // - 노트·저장한 글(읽을 거리 글은 now-detail.spec·news-clipping-star.spec)이 같은 메모 칸(memo-thread.js): 시간순 줄 · [수정] · ✕ · [메모 남기기]. 생각·질문·인용 칩 없음.
 // - 노트 보기 탭 [메모](옛 [댓글]) = 모든 메모 모아 보기: 출처 칩(전체·노트·저장한 글…), 줄 = 메모 + 출처 꼬리표 + 원문 제목.
 //   줄을 누르면 그 원문이 열리고 그 메모로 내려가 잠깐 칠해진다. 원문이 지워졌으면 메모는 남고 '원래 기록이 없어요'(링크만 꺼짐).
-// - 폴더 목록 '밑줄' 아래 '메모' 한 줄 = 같은 [메모] 보기. 본문 #낱말 → [태그] 모아 보기는 그대로. 새 표가 없으면(DB 적용 전) 옛 댓글을 메모로 읽음.
+// - 폴더 목록 '밑줄' 아래 '메모' 한 줄 = 같은 [메모] 보기. 태그 칸(V90-TG1) → [태그] 모아 보기는 그대로. 새 표가 없으면(DB 적용 전) 옛 댓글을 메모로 읽음.
 // 폰 390·PC 1280. 이름·글은 지어낸 것.
 test.use({ hasTouch: true });
 const SB = 'https://xmlkxfjeagycwttklxjw.supabase.co';
@@ -23,10 +23,10 @@ async function fixture(page, width, { table = true } = {}) {
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));
   await openHome(page);
-  const row = (id, title, raw_text, updated_at) => ({ id, workspace_id: 'w', kind: 'note', title, raw_text, occurred_at: updated_at, created_at: updated_at, updated_at, archived_at: null, ai_export_allowed: true, attachments: [], metadata: {} });
+  const row = (id, title, raw_text, updated_at, tags = []) => ({ id, workspace_id: 'w', kind: 'note', title, raw_text, occurred_at: updated_at, created_at: updated_at, updated_at, archived_at: null, ai_export_allowed: true, attachments: [], metadata: {}, tags });
   const notes = [
-    row(N1, '바다 책', '바다는 넓고 깊다.\n#읽기 #바다', '2026-10-16T01:00:00Z'),
-    row(N2, '회의 메모', '안건 정리 #회의 #읽기', '2026-10-12T01:00:00Z'),
+    row(N1, '바다 책', '바다는 넓고 깊다.', '2026-10-16T01:00:00Z', ['읽기', '바다']),
+    row(N2, '회의 메모', '안건 정리', '2026-10-12T01:00:00Z', ['회의', '읽기']),
     row(N3, '태그 없는 노트', '그냥 글 # 제목 아님', '2026-10-10T01:00:00Z'),
   ];
   const items = [{ id: R1, url: 'https://example.com/col', title: '가상 칼럼', site: 'example.com', saved_at: '2026-11-22T01:00:00Z', read_at: '2026-11-22T02:00:00Z', body_state: 'ok', body_at: '2026-11-22T01:00:10Z', business_area_id: null, updated_at: '2026-11-22T01:00:10Z', news_article_id: null, outside_article_id: null, body: '칼럼 첫 문단.\n\n칼럼 둘째 문단.' }];

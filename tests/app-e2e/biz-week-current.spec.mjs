@@ -12,6 +12,7 @@ import {editCell,cellMenu,holdCell,cellAct} from './helpers/cell-menu.mjs';
 import {reportPeriodSelect} from './helpers/report-week.mjs';
 import {installViewPrefsServer} from './helpers/view-prefs-server.mjs';
 import {openReportBoxes} from './helpers/report-boxes.mjs'; // S67-75: 폰 폭이면 고르기 상자는 칩이 여는 창 안
+import {docInput,expectDocOpen,expectDocValue,setDocValue,saveDoc} from './helpers/cell-doc.mjs';
 
 test.use({timezoneId:'Asia/Seoul'});
 const SB='https://xmlkxfjeagycwttklxjw.supabase.co',NOW='2026-11-09T00:30:00Z';
@@ -51,8 +52,8 @@ for(const width of [390,884,1280])test(`${width}: 월요일에 열면 이번 주
   const write=box.locator('[data-bp-cell="progress"]').first();
   await expect(write).toHaveText('—');
   await editCell(page,write);
-  await expect(box.locator('textarea[data-bp-field]')).toBeFocused();
-  await box.locator('textarea[data-bp-field]').press('Escape');
+  await expectDocOpen(box);
+  await docInput(box).press('Escape');
   // ③ ‹ 지난주(전환 주 앞)는 그때 글을 읽기만.
   await page.locator('#bizWeekBox [data-report-week="prev"]').click();
   await expect(label(page)).toHaveText('11.2~11.8');

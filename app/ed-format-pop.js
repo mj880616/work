@@ -8,7 +8,9 @@ const WIDE = () => (typeof matchMedia === 'function' ? matchMedia('(min-width: 7
 
 // root: 편집기 바깥 상자. view·pm: 편집기. read.mark(name) → 켜짐 여부, read.named(name) → 지금 색 이름. act(name, value): 편집기 명령 하나.
 // busy(): 다른 창·끌기·한글 조합 중이면 true(그동안 서식 창은 숨는다). 폰·좁은 화면은 이번 범위 밖이라 뜨지 않는다.
-export function mountFormatPop({root, view, pm, read, act, busy}) {
+export function mountFormatPop({root, view, pm, read, act, busy, only = null}) {
+  // only: 편집기가 받은 단추 목록(표 칸처럼 글자만 저장하는 곳 — createDocEditor only). 그 밖의 서식은 창에 두지 않는다.
+  const LIST = only ? FORMAT_BUTTONS.filter(([k]) => only.includes(k)) : FORMAT_BUTTONS;
   const box = make('div', 'ed-fmtpop'); box.hidden = true; box.setAttribute('role', 'toolbar'); box.setAttribute('aria-label', '글자 서식');
   root.append(box);
   let mode = 'main', shut = null, focusAt = 0, drawn = '';
@@ -18,13 +20,13 @@ export function mountFormatPop({root, view, pm, read, act, busy}) {
   const buttons = () => [...box.querySelectorAll('button')];
 
   function draw() {
-    const sig = mode + '|' + FORMAT_BUTTONS.map(([k]) => (['strong', 'em', 'underline', 'strike'].includes(k) ? read.mark(k) : '')).join('') + read.named('highlight') + read.named('color');
+    const sig = mode + '|' + LIST.map(([k]) => (['strong', 'em', 'underline', 'strike'].includes(k) ? read.mark(k) : '')).join('') + read.named('highlight') + read.named('color');
     if (sig === drawn && !box.hidden) return;
     drawn = sig;
     const rows = [];
     if (mode === 'main') {
       let group = '';
-      for (const [key, label, name, short, g] of FORMAT_BUTTONS) {
+      for (const [key, label, name, short, g] of LIST) {
         if (group && g !== group) rows.push(make('span', 'ed-fmtpop-sep'));
         group = g;
         const b = make('button', `ed-fmt ed-fmt-${key}`, label);
@@ -71,7 +73,7 @@ export function mountFormatPop({root, view, pm, read, act, busy}) {
   // 색 한 줄에서 단추 줄로(초점은 그 색 단추로).
   function backToMain(keepFocus) {
     const was = mode; mode = 'main'; drawn = ''; draw();
-    if (keepFocus) setFocus(Math.max(0, FORMAT_BUTTONS.findIndex(([k]) => k === was)));
+    if (keepFocus) setFocus(Math.max(0, LIST.findIndex(([k]) => k === was)));
   }
   function leave() { shut = keyOf(view.state); mode = 'main'; drawn = ''; view.focus(); place(); }
 

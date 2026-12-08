@@ -857,9 +857,10 @@ test('[전체 표] 줄 순서: 서버가 아직 모르는 칸이면(적용 전) 
  expect(errors).toEqual([]);
 });
 
-// UI-보기줄자리(S56-9, 11/10): 폰(~760px)은 [목록|전체 표]가 공용 아래 전환 줄(하단 탭 바로 위 가운데), 목록 맨 아래 줄은 끝까지 내리면 그 줄 위에 보인다.
-// 넓은 화면(761px~)은 ORG-탭안보기메뉴(2026-11-29)로 이 줄이 없고 큰 탭 [조직 관리 목록 ⌄] 안 메뉴(tests/app-e2e/org-tab-view-menu.spec.mjs).
-for(const width of [390,412,884,1280])test(`[목록|전체 표] 자리 ${width}px: 폰 아래 가운데·맨 아래 줄 안 가림, 넓은 화면은 줄 없이 큰 탭 안`,async({page})=>{
+// V90-TB1(2026-12-08 사용자 결정, 앞 UI-보기줄자리 S56-9를 대신함): 폰(~760px)의 [목록|전체 표]는 아래 전환 줄이 아니라 앱 머리 줄 제목 '조직·사업' 오른쪽(작은 크기)이고,
+// 아래 하단바 위 가운데 전환 줄은 큰 탭 [조직|사업|주간 보고]다. 목록 맨 아래 줄은 끝까지 내리면 그 줄 위에 보인다.
+// 넓은 화면(761px~)은 ORG-탭안보기메뉴(2026-11-29)로 이 줄이 없고 큰 탭 [조직 관리 목록 ⌄] 안 메뉴(tests/app-e2e/org-tab-view-menu.spec.mjs). 자리 전수는 org-biz-tabs-bottom.spec.mjs.
+for(const width of [390,412,884,1280])test(`[목록|전체 표] 자리 ${width}px: 폰 머리 줄 제목 오른쪽·맨 아래 줄 안 가림, 넓은 화면은 줄 없이 큰 탭 안`,async({page})=>{
  const {errors}=await fixture(page,{width});
  await clickView(page,'team');
  const tabs=page.locator('#soTeamTabs');
@@ -871,27 +872,21 @@ for(const width of [390,412,884,1280])test(`[목록|전체 표] 자리 ${width}p
   return;
  }
  await expect(tabs).toBeVisible();
- const tb=await tabs.boundingBox();
- const list=await page.locator('#soOrganizationList').boundingBox();
- if(width<=760){
-  expect(await tabs.evaluate(el=>getComputedStyle(el).position)).toBe('fixed');
-  expect(Math.abs(tb.x+tb.width/2-width/2)).toBeLessThanOrEqual(2);
-  const nav=await page.evaluate(()=>{const v=getComputedStyle(document.documentElement).getPropertyValue('--kptu-mobile-tab-height');return parseFloat(v)||0});
-  expect(Math.abs(900-nav-(tb.y+tb.height))).toBeLessThanOrEqual(8);
-  expect(tb.y).toBeGreaterThan(list.y);
-  // 목록 맨 아래 줄(옛 '참고 묶음' 입구는 S71-22에서 지움)이 아래 [목록|전체 표]에 가리지 않는다.
-  const ref=page.locator('#soOrganizationList .so-row').last();
-  await page.evaluate(()=>window.scrollTo(0,document.documentElement.scrollHeight));
-  await expect(ref).toBeVisible();
-  const rb=await ref.boundingBox(),tb2=await tabs.boundingBox();
-  expect(rb.y+rb.height).toBeLessThanOrEqual(tb2.y+1);
-  await page.locator('#soTeamTabs').getByRole('tab',{name:'전체 표'}).click();
-  await expect(page.locator('#soOverview')).toBeVisible();
-  await expect(tabs).toBeVisible();
- }else{
-  expect(await tabs.evaluate(el=>getComputedStyle(el).position)).not.toBe('fixed');
-  expect(tb.y+tb.height).toBeLessThanOrEqual(list.y+1);
- }
+ expect(await tabs.evaluate(el=>el.closest('.mobile-shell-header')!==null)).toBe(true);
+ const tb=await tabs.boundingBox(),head=await page.locator('#appView > .mobile-shell-header').boundingBox(),name=await page.locator('#appView > .mobile-shell-header [data-mobile-view-name]').boundingBox();
+ expect(tb.x).toBeGreaterThanOrEqual(name.x+name.width-1);
+ expect(tb.y+tb.height).toBeLessThanOrEqual(head.y+head.height+8);
+ // 아래 전환 줄 자리는 큰 탭 줄이 쓴다. 목록 맨 아래 줄이 그 줄에 가리지 않는다.
+ const big=page.locator('#teamView [data-orgbiz-tabs]');
+ const bb=await big.boundingBox();
+ const ref=page.locator('#soOrganizationList .so-row').last();
+ await page.evaluate(()=>window.scrollTo(0,document.documentElement.scrollHeight));
+ await expect(ref).toBeVisible();
+ const rb=await ref.boundingBox();
+ expect(rb.y+rb.height).toBeLessThanOrEqual(bb.y+1);
+ await page.locator('#soTeamTabs').getByRole('tab',{name:'전체 표'}).click();
+ await expect(page.locator('#soOverview')).toBeVisible();
+ await expect(tabs).toBeVisible();
  expect(errors).toEqual([]);
 });
 
