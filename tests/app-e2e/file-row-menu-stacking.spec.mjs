@@ -1,8 +1,7 @@
 import {test, expect} from '@playwright/test';
 import {mkdirSync} from 'node:fs';
 import {openMeetingResult} from './helpers/meeting-open.mjs';
-import {signInWithSession} from './helpers/session-login.mjs';
-import {loginEntry} from './helpers/login-entry.mjs';
+import { openSignedIn } from './helpers/session-login.mjs';
 import {coveredPoints} from './helpers/menu-on-top.mjs';
 // S57-23 UI-파일줄메뉴비침(CC가 S57-4 화면 사진에서 봄, 전부터 있던 것): 창 안 파일 줄 ⋯ 메뉴를 열면 아래 줄의 ⋯ 단추가 메뉴 위로 비쳤다.
 // 원인: 사업 보고 자료 줄 ⋯(<details class="file-line-more">, ui-standard.css)가 줄마다 position:relative + z-index:2로 제 쌓임 칸을 만들어, 안의 메뉴(z-index:8)는
@@ -37,8 +36,7 @@ for (const [label, size] of SIZES) {
       if (path.startsWith('/rest/v1/rpc/')) return ok(null);
       return ok([]);
     });
-    await page.goto(`${BASE}/app/login/?return=${encodeURIComponent(BASE + '/app/?view=meetings')}`);
-    await signInWithSession(page, 'owner@example.org');
+    await openSignedIn(page, BASE + '/app/?view=meetings', 'owner@example.org');
     await expect(page.locator('#appView')).toHaveClass(/kptu-ui-ready/, {timeout: 15000});
     await openMeetingResult(page, 'meeting-1');
     await expect(page.locator('#mrdMaterials .mrd-file-row')).toHaveCount(4);
@@ -82,8 +80,7 @@ for (const [label, size] of SIZES) {
       if (p.startsWith('/rest/v1/') || p.startsWith('/functions/v1/')) return ok(route, []);
       return ok(route, {});
     });
-    await page.goto(loginEntry(`${BASE}/app/`));
-    await signInWithSession(page, 'qa@example.org');
+    await openSignedIn(page, `${BASE}/app/`, 'qa@example.org');
     await expect(page.locator('#appView')).toHaveClass(/kptu-ui-ready/, {timeout: 10000});
     await expect.poll(() => page.evaluate(() => typeof window.KPTURouter?.go === 'function'), {timeout: 10000}).toBeTruthy();
     await page.evaluate(() => window.KPTURouter.go('tasks', {source: 'qa'}));

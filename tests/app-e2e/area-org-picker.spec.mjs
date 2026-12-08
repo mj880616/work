@@ -2,8 +2,7 @@
 // 평소 두 줄만(없으면 '없음'), [+ 고르기] → 찾기·자주 쓴 것·큰 묶음만(꺾쇠로 펼침)·여러 개 → [넣기], 바깥·Esc·뒤로 키 = 취소,
 // 고른 것은 '상위 › 하위' 꼬리표(✕로 빼기). 저장 값(create links·link·unlink)은 전과 같다. 폰은 같은 창이 아래에서(아래 탭 위).
 import { test, expect } from '@playwright/test';
-import { loginEntry } from './helpers/login-entry.mjs';
-import { signInWithSession } from './helpers/session-login.mjs';
+import { openSignedIn } from './helpers/session-login.mjs';
 import { SHEET, chosenKeys, openPicker, offeredKeys, pressRow, toggleKeys, removeKey } from './helpers/area-org-picker.mjs';
 import { expectChoiceAtButton } from './helpers/choice-anchor.mjs';
 import { OPERATOR_ORG_ORDER } from '../org-order-fixture.mjs';
@@ -46,8 +45,7 @@ async function setup(page,{saved=new Map(),used=[]}={}){
     if(p.startsWith('/rest/v1/')||p.startsWith('/functions/v1/'))return ok([]);
     return ok({});
   });
-  await page.goto(loginEntry(`${TEST_ORIGIN}/app/?view=calendar`));
-  await signInWithSession(page,'qa@example.org');
+  await openSignedIn(page, `${TEST_ORIGIN}/app/?view=calendar`, 'qa@example.org');
   await expect(page.locator('#appView')).toHaveClass(/kptu-ui-ready/,{timeout:10000});
   await page.evaluate(()=>window.KPTURouter.go('tasks',{source:'qa'}));
   await page.waitForFunction(()=>window.KPTUGoogleTasks?.openEditor);

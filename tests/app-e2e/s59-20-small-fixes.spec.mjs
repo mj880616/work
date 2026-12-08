@@ -8,8 +8,7 @@ import {baseState, mockApp, signIn} from './helpers/filter-chip-fixture.mjs';
 import {testOrigin} from './helpers/test-origin.mjs';
 import {openMeetingResult} from './helpers/meeting-open.mjs';
 import {openHome} from './helpers/home-entry.mjs';
-import {loginEntry} from './helpers/login-entry.mjs';
-import {signInWithSession} from './helpers/session-login.mjs';
+import { openSignedIn } from './helpers/session-login.mjs';
 import {installViewPrefsServer} from './helpers/view-prefs-server.mjs';
 import {makeState, openReportCalendar} from './helpers/report-calendar-plan-server.mjs';
 
@@ -190,8 +189,7 @@ async function openCalendar(page) {
     if (url.pathname === '/functions/v1/google-tasks') return ok({connected: true, authorized: true, needs_reconnect: false, tasks: [], links: [], meeting_links: [], pending_scope: 'all'});
     return ok([]);
   });
-  await page.goto(loginEntry(BASE + '/app/?view=calendar'));
-  await signInWithSession(page, 'qa@example.org');
+  await openSignedIn(page, BASE + '/app/?view=calendar', 'qa@example.org');
   await expect(page.locator('#appView')).toHaveClass(/kptu-ui-ready/);
   const bar = id => page.locator(`#calendarGrid [data-google-event="${id}"]`).first();
   await expect(bar('wk1')).toBeVisible();

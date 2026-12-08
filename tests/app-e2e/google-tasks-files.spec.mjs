@@ -1,7 +1,6 @@
 import { test, expect } from '@playwright/test';
-import { loginEntry } from './helpers/login-entry.mjs';
 import {expectRenameBoxInside} from './helpers/rename-buttons.mjs';
-import { signInWithSession } from './helpers/session-login.mjs';
+import { openSignedIn } from './helpers/session-login.mjs';
 import { answerAsk } from './helpers/small-notice.mjs';
 
 // TASK-파일붙이기: ⋯ → 파일 붙이기 on the task screen. File names sit small under the task and open Drive; the dialog attaches
@@ -71,8 +70,7 @@ async function openTasks(browser,{viewport={width:900,height:800},supported=true
     if(p.startsWith('/rest/v1/')||p.startsWith('/functions/v1/'))return ok(route,[]);
     return ok(route,{});
   });
-  await page.goto(loginEntry(`${APP_ORIGIN}/app/`));
-  await signInWithSession(page,'qa@example.org');
+  await openSignedIn(page, `${APP_ORIGIN}/app/`, 'qa@example.org');
   await expect(page.locator('#appView')).toHaveClass(/kptu-ui-ready/,{timeout:10000});
   await expect.poll(()=>page.evaluate(()=>typeof window.KPTURouter?.go==='function'),{timeout:10000}).toBeTruthy();
   await page.evaluate(()=>window.KPTURouter.go('tasks',{source:'qa'}));

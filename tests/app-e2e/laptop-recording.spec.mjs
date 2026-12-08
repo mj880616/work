@@ -2,7 +2,7 @@
 // S61-5 REC-전사삭제(명진 11/13): 전사·요약·초안은 없다 — 전사·서버 정리 호출이 0번인지 시험마다 확인한다.
 // 실제 마이크·운영 서버는 쓰지 않는다: 가짜 MediaRecorder·getUserMedia(addInitScript)와 가짜 Supabase(page.route).
 import {test,expect} from '@playwright/test';
-import {signInWithSession} from './helpers/session-login.mjs';
+import { openSignedIn } from './helpers/session-login.mjs';
 import {clickView} from './helpers/shell-navigation.mjs';
 import {startRecord,readRecItem,recMenuItem} from './helpers/report-rec.mjs';
 
@@ -83,8 +83,7 @@ async function signIn(page,opts){
   await fakeRecorder(page);
   const calls=await mock(page,opts);
   const returnTo=`${BASE}/app/?view=meetings`;
-  await page.goto(`${BASE}/app/login/?return=${encodeURIComponent(returnTo)}`);
-  await signInWithSession(page,'rec@example.org');
+  await openSignedIn(page, returnTo, 'rec@example.org');
   await expect(page.locator('#meetingsView')).toBeVisible({timeout:10000});
   await expect(page.locator('#appView')).toHaveClass(/kptu-ui-ready/,{timeout:15000});
   return calls;

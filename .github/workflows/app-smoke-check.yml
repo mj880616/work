@@ -296,6 +296,8 @@ on:
       - 'tests/ci-e2e-shard.test.mjs'
       - 'scripts/ci/e2e-select.mjs'
       - 'tests/ci-e2e-select.test.mjs'
+      - 'tests/ci-e2e-signed-in.test.mjs'
+      - 'tests/app-e2e/helpers/session-login.mjs'
       - 'scripts/ci/e2e-flaky.mjs'
       - 'tests/ci-e2e-flaky.test.mjs'
       - 'tests/ci-fixtures/**'
@@ -665,6 +667,8 @@ on:
       - 'tests/ci-e2e-shard.test.mjs'
       - 'scripts/ci/e2e-select.mjs'
       - 'tests/ci-e2e-select.test.mjs'
+      - 'tests/ci-e2e-signed-in.test.mjs'
+      - 'tests/app-e2e/helpers/session-login.mjs'
       - 'scripts/ci/e2e-flaky.mjs'
       - 'tests/ci-e2e-flaky.test.mjs'
       - 'tests/ci-fixtures/**'
@@ -1014,6 +1018,8 @@ jobs:
 
       - name: Check related browser E2E selection (OPS-시험줄)
         run: node --test tests/ci-e2e-select.test.mjs
+      - name: Check signed-in start helper and login-boundary specs (OPS-CI속도 ③)
+        run: node --test tests/ci-e2e-signed-in.test.mjs
       - name: Check flaky test detection (CI-흔들림막기)
         run: node --test tests/ci-e2e-flaky.test.mjs
       - name: Check files top row two-pane icon button (UI-파일검색줄)

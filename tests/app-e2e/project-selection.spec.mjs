@@ -1,7 +1,7 @@
 import {clickView} from './helpers/shell-navigation.mjs';
 import {test,expect} from '@playwright/test';
 import {calendarToday} from './helpers/calendar-today.mjs';
-import { signInWithSession } from './helpers/session-login.mjs';
+import { openSignedIn } from './helpers/session-login.mjs';
 import {openMeetingResult,mrdMenu} from './helpers/meeting-open.mjs';
 
 import {addReport} from './helpers/report-add.mjs';
@@ -51,8 +51,7 @@ async function signIn(page,view,writes){
     return ok({});
   });
   const returnTo=`${BASE}/app/?view=${view}`;
-  await page.goto(`${BASE}/app/login/?return=${encodeURIComponent(returnTo)}`);
-  await signInWithSession(page,'selection@example.org');
+  await openSignedIn(page, returnTo, 'selection@example.org');
   await expect(page.locator('#appView')).toHaveClass(/kptu-ui-ready/,{timeout:15000});
   await expect(page.locator(`#${view}View`)).toBeVisible();
 }

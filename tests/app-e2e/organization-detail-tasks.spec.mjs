@@ -2,8 +2,7 @@ import {OPERATOR_ORG_ORDER,OPERATOR_REPORT_CALENDAR} from '../org-order-fixture.
 const operatorViewPrefs=()=>({org_order:OPERATOR_ORG_ORDER,report_calendar:OPERATOR_REPORT_CALENDAR});
 import {clickView} from './helpers/shell-navigation.mjs';
 import { test, expect } from '@playwright/test';
-import { loginEntry } from './helpers/login-entry.mjs';
-import { signInWithSession } from './helpers/session-login.mjs';
+import { openSignedIn } from './helpers/session-login.mjs';
 import { SHEET, chosenKeys, openPicker, offeredKeys, toggleKeys, removeKey } from './helpers/area-org-picker.mjs';
 
 // TASK-조직상세 and TASK-조직순서 in the whole app: the organization detail shows the Google tasks linked to the organization,
@@ -61,8 +60,7 @@ async function mock(page,calls){
 
 async function openTeam(page,calls){
   await mock(page,calls);
-  await page.goto(loginEntry(`${TEST_ORIGIN}/app/`));
-  await signInWithSession(page,user.email);
+  await openSignedIn(page, `${TEST_ORIGIN}/app/`, user.email);
   await expect(page.locator('#appView')).toHaveClass(/kptu-ui-ready/,{timeout:10000});
   await clickView(page,'team');
   await expect(page.locator('#soOrganizationList .so-card')).toHaveCount(orgs.length+(calls.extraOrganizations||0),{timeout:10000});

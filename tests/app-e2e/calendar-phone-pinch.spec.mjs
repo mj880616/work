@@ -5,8 +5,7 @@
 // ③ 처음·커진 크기 모두: ☐ = 바로 완료(5초 되돌리기), 제목 = 상세, 일정 = 열기, 빈 곳 = 그날로 새 일정.
 // 실제 화면·저장 길을 그대로 쓰고 바깥 API만 흉내 낸다(가짜 일정·할 일).
 import {test,expect} from '@playwright/test';
-import {loginEntry} from './helpers/login-entry.mjs';
-import {signInWithSession} from './helpers/session-login.mjs';
+import { openSignedIn } from './helpers/session-login.mjs';
 import {installViewPrefsServer} from './helpers/view-prefs-server.mjs';
 
 const ORIGIN=process.env.APP_E2E_ORIGIN||'http://127.0.0.1:8123';
@@ -60,8 +59,7 @@ async function fixture(page,{width=412,hasTouch=true}={}){
     }
     return ok([]);
   });
-  await page.goto(loginEntry(ORIGIN+'/app/?view=calendar'));
-  await signInWithSession(page,'qa@example.org');
+  await openSignedIn(page, ORIGIN+'/app/?view=calendar', 'qa@example.org');
   await expect(page.locator('#appView')).toHaveClass(/kptu-ui-ready/);
   await expect(page.locator('#calendarGrid [data-google-event="timed"]')).toBeVisible();
   await expect(page.locator('#calendarGrid .cmv-cell-task[data-calendar-task="cell"]')).toBeVisible();

@@ -2,7 +2,7 @@
 // 편집기 자체 굵기(굵게 = 700)를 따른다. 규칙 한 곳(:not(.ed-doc *))에서 풀리는지 사업 보고 작은 칸·보기 화면·노트 화면 편집기에서 본다.
 // 편집기 밖 화면 제목(의도된 500)은 그대로. 실제 앱 CSS 전부로 PC 1280, 가짜 서버만 쓴다(합성 자료).
 import {test, expect} from '@playwright/test';
-import {signInWithSession} from './helpers/session-login.mjs';
+import { openSignedIn } from './helpers/session-login.mjs';
 import {openMeetingResult} from './helpers/meeting-open.mjs';
 import {openRealNoteEditor} from './helpers/real-note-editor.mjs';
 
@@ -33,8 +33,7 @@ async function bootMeeting(page) {
     if (path.startsWith('/rest/v1/rpc/')) return ok(null);
     return ok([]);
   });
-  await page.goto(`${BASE}/app/login/?return=${encodeURIComponent(BASE + '/app/?view=meetings')}`);
-  await signInWithSession(page, 'owner@example.org');
+  await openSignedIn(page, BASE + '/app/?view=meetings', 'owner@example.org');
   await expect(page.locator('#appView')).toHaveClass(/kptu-ui-ready/, {timeout: 15000});
   return state;
 }

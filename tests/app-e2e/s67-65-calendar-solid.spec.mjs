@@ -1,6 +1,5 @@
 import {test,expect} from '@playwright/test';
-import {loginEntry} from './helpers/login-entry.mjs';
-import {signInWithSession} from './helpers/session-login.mjs';
+import { openSignedIn } from './helpers/session-login.mjs';
 import {installViewPrefsServer} from './helpers/view-prefs-server.mjs';
 import {server,installServer} from './helpers/report-plan-marks-server.mjs';
 import {expectGoogleDisplay} from './helpers/calendar-google-display.mjs';
@@ -26,8 +25,7 @@ async function open(page,{width,view='month',target='calendar',dark=false}){
   await page.clock.setFixedTime(new Date('2026-11-10T00:00:00Z'));
   await installViewPrefsServer(page,{calendar_view:view});
   await installServer(page,coloredServer(),{base:BASE});
-  await page.goto(loginEntry(BASE+'/app/?view='+target));
-  await signInWithSession(page,'qa@example.org');
+  await openSignedIn(page, BASE+'/app/?view='+target, 'qa@example.org');
   await expect(page.locator('#appView')).toHaveClass(/kptu-ui-ready/);
 }
 const chip=(page,root,id)=>page.locator(`${root} [data-google-event="${id}"]`).first();
