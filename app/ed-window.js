@@ -155,6 +155,14 @@ export function openEdWindow({title = '크게 쓰기', doc = null, text = '', co
   // NOTE-크게쓰기틀(S70-38, 2026-11-25 명진 "가"): the window sits in the body column's own frame — the same top and bottom as the menu card,
   // the same left and right as the screen's body column (the top line above every screen), and the same rounded card (ed-window.css).
   const FRAME_VARS = ['--ed-window-left', '--ed-window-top', '--ed-window-right', '--ed-window-bottom'];
+  // EW-창가장자리(V90-EW1, 2026-12-08): the screen behind lays its cards out at fractional positions (the body column is e.g. 209.67 → 1408.33 wide),
+  // and on a 125%/150%/175% screen each edge is painted on the device pixel nearest to it. Rounding the window to whole CSS px put its edge on a
+  // different device pixel than the card behind, so one thin line of that card (list card, tool row) showed outside the window's side.
+  // The window now spans the column outward — left/top down and right/bottom up to the next whole DEVICE pixel — so it always covers what is behind it.
+  const DEV_EPS = 1e-6;
+  const devFloor = value => { const dpr = window.devicePixelRatio || 1; return Math.floor(value * dpr + DEV_EPS) / dpr; };
+  const devCeil = value => { const dpr = window.devicePixelRatio || 1; return Math.ceil(value * dpr - DEV_EPS) / dpr; };
+  const px = value => (Math.round(value * 1000) / 1000) + 'px';
   function placeBesideNav() {
     const nav = PHONE.matches ? null : document.querySelector(NAV);
     const box = nav?.getClientRects().length ? nav.getBoundingClientRect() : null;
@@ -164,10 +172,10 @@ export function openEdWindow({title = '크게 쓰기', doc = null, text = '', co
       const width = document.documentElement.clientWidth, height = window.innerHeight;
       const left = col && col.left >= box.right ? col.left : box.right + NAV_GAP, right = col ? width - col.right : box.left;
       shell.dataset.edNav = side;
-      shell.style.setProperty('--ed-window-left', Math.round(left) + 'px');
-      shell.style.setProperty('--ed-window-right', Math.max(0, Math.round(right)) + 'px');
-      shell.style.setProperty('--ed-window-top', Math.max(0, Math.round(box.top)) + 'px');
-      shell.style.setProperty('--ed-window-bottom', Math.max(0, Math.round(height - box.bottom)) + 'px');
+      shell.style.setProperty('--ed-window-left', px(devFloor(left)));
+      shell.style.setProperty('--ed-window-right', px(Math.max(0, devFloor(right))));
+      shell.style.setProperty('--ed-window-top', px(Math.max(0, devFloor(box.top))));
+      shell.style.setProperty('--ed-window-bottom', px(Math.max(0, devFloor(height - box.bottom))));
     } else {
       delete shell.dataset.edNav;
       for (const name of FRAME_VARS) shell.style.removeProperty(name);
