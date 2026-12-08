@@ -1107,7 +1107,7 @@ for(const width of [390,1440])test(`[주간 정리] 탭: 상집보고 순서(1. 
  const confirmRow=page.locator('#journalRoot [data-journal-weekly] > [data-weekly-flow-confirm]');
  // WEEKLY-아래칸파일만: 아래 칸은 파일 줄 둘 — 초안 [받기]·수정본 [업로드](수정본 전), 확정·⋯·글로 복사 없음.
  await expect(fileActs(confirmRow)).toHaveText(['내려받기','업로드']);
- await expect(confirmRow.locator('[data-hwpx-draft-get]')).toHaveAccessibleName('주간 보고 초안 한글 파일 받기');
+ await expect(confirmRow.locator('[data-hwpx-draft-get]')).toHaveAccessibleName('주간 보고 초안 한글 파일 내려받기');
  await expect(confirmRow.locator('[data-hwpx-confirm],[data-hwpx-copy],details.row-more')).toHaveCount(0);
  // [하루]로 돌아오면 날짜 줄·하루 카드 그대로.
  await openDayHome(page);
