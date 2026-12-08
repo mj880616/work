@@ -12,8 +12,8 @@
  "pick": {"threshold": 0.001, "top": 8, "near": 0.9, "text_top": 5},
  "ocr": {"max": 8},
  "files": {
-  "vision-fp16.onnx": {"sha256": "", "bytes": 186107095},
-  "words-mix.f16": {"sha256": "", "bytes": 7163904},
-  "manifest.json": {"sha256": "", "bytes": 1499}
+  "vision-fp16.onnx": {"sha256": "f2768a77b9ede511e34dbffce2a2db09e25056027e404442db6e69a93f0d9f4e", "bytes": 186107095},
+  "words-mix.f16": {"sha256": "399fac5e56363689a654b33f1597cc7afb57c6bc38073321074c6c4966769ad5", "bytes": 7163904},
+  "manifest.json": {"sha256": "52dbfce1c9b9f674c34d1ecf0cb03e24900f2c052100b8c0b6500dab5f1739b5", "bytes": 1499}
  }
 }
