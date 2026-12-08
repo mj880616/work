@@ -85,7 +85,7 @@ export function nextFilter(current, dir) {
 }
 // 빈 목록 한 줄.
 export function emptyText(filter, total) {
-  if (filter === 'marks') return '저장한 밑줄이 없어요 · 글을 선택하고 [밑줄 저장]';
+  if (filter === 'marks') return '저장한 밑줄이 없어요';
   if (filter === 'memos') return '남긴 메모가 없어요 · 글 아래 [메모 남기기]';
   if (!total) return '저장한 글이 없어요 — [+ 추가]에 주소를 넣거나 폰에서 공유 → WORK ON+ 저장한 글';
   return '안 읽은 글이 없어요';

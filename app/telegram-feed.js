@@ -24,7 +24,7 @@ import {esc, newLinkBox, linkBoxHtml, openOrgPicker, saveLinkBox, orgName} from 
 import {askConfirm} from './small-notice.js';
 import {bindSelectZone} from './text-select-bar.js';
 import {bindRowSwipe, EDIT, DELETE} from './row-swipe.js';
-import {paintMarks, bindMarks, sourceMarks, markActions, loadHighlights, onHighlights, saveFromSelection, noteFromSelection, revealMark} from './text-highlights.js';
+import {paintMarks, bindMarks, sourceMarks, markActions, loadHighlights, onHighlights, noteFromSelection, revealMark} from './text-highlights.js';
 import {buildIndex, rawRows, peopleRows, chipsOf, cleanName, linkKey, dayShort, NAME_ERROR_TEXT, SENDER_FAIL_TEXT, MERGE_NOTE, MERGE_BOTH_KEYED} from './tg-sender-model.mjs';
 import {readSenders, setSenderName, mergeSenders, forgetSender, setSenderSelf} from './tg-sender-data.js';
 import {lineOf, rdKey, splitRdKey, liveLines, groupLines, neighborDays, daysNeedingTitles, titleIndex, lineText, daySummary, openTarget, COPY_NOTE,
@@ -67,10 +67,10 @@ function install() {
   $('#appView')?.insertAdjacentHTML('beforeend', `<section id="telegramView" class="view-panel feed-view hidden" aria-labelledby="tgTitle"><h2 id="tgTitle" class="a11y-only">텔레그램 소식</h2><div class="feed-split" id="tgSplit"><div class="feed-list" id="tgList"></div><section class="feed-pane" id="tgDetail" aria-label="텔레그램 방 상세"></section></div></section>`);
 }
 install();
-// S53-5 NEWS-밑줄모으기: 소식 원문([data-tg-raw])에서 글을 고르면(끌기·⋯ [원문 모두 선택]) 하단바 위 공용 줄 [밑줄 저장][노트로][복사][공유] ✕(text-select-bar.js).
+// S53-5 NEWS-밑줄모으기: 소식 원문([data-tg-raw])에서 글을 고르면(끌기·⋯ [원문 모두 선택]) 하단바 위 공용 줄 [형광펜 여덟 색][메모][⋯](text-select-bar.js).
 // 출처 = 방 이름·시각. 저장한 밑줄은 원문을 그린 뒤 노란 바탕(text-highlights.js paintMarks), 누르면 메모·노트로·복사·지우기. 모아보기는 News [밑줄] 탭.
 const tgSource = el => { const r = itemOf(el.closest('[data-tg-di]')?.dataset.tgDi || ''); return r ? {type:'telegram', id:r.id, title:oneLineOf(r.room_label) || '텔레그램', media:'텔레그램', date:r.occurred_at || null, url:''} : null; };
-bindSelectZone($('#telegramView'), {zone:'[data-tg-raw]', source:tgSource, onSave:saveFromSelection, onNote:noteFromSelection, marks:markActions}); // S70-80: 형광펜 켬
+bindSelectZone($('#telegramView'), {zone:'[data-tg-raw]', source:tgSource, onNote:noteFromSelection, marks:markActions}); // S70-80: 형광펜 켬, V89-HL2: [밑줄 저장] 없앰·[메모]
 bindMarks($('#telegramView'));
 // 원문 칸마다 그 소식의 밑줄을 칠한다(칸은 paintDetail·paintRoomDetail이 그린 그대로, 글자 마디만 감쌈).
 function paintTgMarks(box) { for (const el of box?.querySelectorAll('[data-tg-di] [data-tg-raw]') || []) paintMarks(el, sourceMarks('telegram', el.closest('[data-tg-di]').dataset.tgDi)); }
