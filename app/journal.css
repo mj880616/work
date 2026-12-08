@@ -847,8 +847,6 @@
 #appView #homeView .journal-read{ position:relative; cursor:pointer; } /* HOME-읽을만한글넓힘: 줄을 누르면 글 보기 */
 #appView #homeView .journal-read .now-hov{ position:absolute; z-index:2; right:0; bottom:4px; display:none; gap:2px; }
 #appView #homeView .journal-read:hover > .now-hov,#appView #homeView .journal-read:focus-within > .now-hov{ display:inline-flex; }
-#appView #homeView .journal-read .now-hov-btn{ min-height:0; height:20px; padding:0 6px; font-size:11px; line-height:1; color:var(--kptu-muted); background:var(--kptu-surface); border:1px solid var(--kptu-line,currentColor); border-radius:var(--ds-radius-control,6px); cursor:pointer; }
-#appView #homeView .journal-read .now-hov-btn:hover{ color:var(--kptu-ink); }
 @media(max-width:760px){
   #appView #homeView .journal-read{ touch-action:pan-y; }
   #appView #homeView .journal-read .now-hov{ display:none !important; }
