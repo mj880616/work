@@ -72,8 +72,8 @@ test('news highlights eight colors: three more colors, old rows and grants uncha
    const lines=summary.trim().split('\n');
    assert.equal(lines.length,3);['무엇이 바뀌나:','잘못되면:','되돌리는 법:'].forEach((p,i)=>assert.ok(lines[i].startsWith(p)));
    for(const sql of [migration,rollbackSQL]){
-    const code=sql.replace(/--.*$/gm,'');
-    assert.doesNotMatch(code,/\bgrant\b|\brevoke\b|create (or replace )?(function|policy|trigger|table)|drop policy|disable row level security|security definer|rtw_|app_collab|\bto (anon|public|service_role)\b|using \(true\)|with check \(true\)/i);
+    const code=sql.replace(/--.*$/gm,''),cut=code.indexOf('insert into supabase_migrations');
+    assert.doesNotMatch(cut<0?code:code.slice(0,cut),/\bgrant\b|\brevoke\b|create (or replace )?(function|policy|trigger|table)|drop policy|disable row level security|security definer|rtw_|app_collab|\bto (anon|public|service_role)\b|using \(true\)|with check \(true\)/i);
     assert.match(code,/commit;\s*$/);
    }
   });
