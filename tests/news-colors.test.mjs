@@ -190,8 +190,18 @@ const NO_FIXED_COLOR_NEWS = {'news-segye-opinion': '세계일보는 사설·칼�
   'news-oneusefulthing': '개인 블로그·뉴스레터·주제 묶음 매체라 정해진 상징색이 없어 언론 묶음 돌려쓰기 칸(READ-큐레이션 12/04)',
   'news-registerspill': '개인 블로그·뉴스레터·주제 묶음 매체라 정해진 상징색이 없어 언론 묶음 돌려쓰기 칸(READ-큐레이션 12/04)',
   'news-guardian-football': '개인 블로그·뉴스레터·주제 묶음 매체라 정해진 상징색이 없어 언론 묶음 돌려쓰기 칸(READ-큐레이션 12/04)',
+  'news-vogue-kr': '개인 블로그·뉴스레터·주제 묶음 매체라 정해진 상징색이 없어 언론 묶음 돌려쓰기 칸(READ-한국어매체 12/05)',
+  'news-wkorea': '개인 블로그·뉴스레터·주제 묶음 매체라 정해진 상징색이 없어 언론 묶음 돌려쓰기 칸(READ-한국어매체 12/05)',
+  'news-allurekorea': '개인 블로그·뉴스레터·주제 묶음 매체라 정해진 상징색이 없어 언론 묶음 돌려쓰기 칸(READ-한국어매체 12/05)',
+  'news-maisonkorea': '개인 블로그·뉴스레터·주제 묶음 매체라 정해진 상징색이 없어 언론 묶음 돌려쓰기 칸(READ-한국어매체 12/05)',
+  'news-noblesse': '개인 블로그·뉴스레터·주제 묶음 매체라 정해진 상징색이 없어 언론 묶음 돌려쓰기 칸(READ-한국어매체 12/05)',
+  'news-readersnews': '개인 블로그·뉴스레터·주제 묶음 매체라 정해진 상징색이 없어 언론 묶음 돌려쓰기 칸(READ-한국어매체 12/05)',
+  'news-mhns': '개인 블로그·뉴스레터·주제 묶음 매체라 정해진 상징색이 없어 언론 묶음 돌려쓰기 칸(READ-한국어매체 12/05)',
+  'news-chosun-culture': '개인 블로그·뉴스레터·주제 묶음 매체라 정해진 상징색이 없어 언론 묶음 돌려쓰기 칸(READ-한국어매체 12/05)',
+  'news-yna-culture': '개인 블로그·뉴스레터·주제 묶음 매체라 정해진 상징색이 없어 언론 묶음 돌려쓰기 칸(READ-한국어매체 12/05)',
+  'news-segye-culture': '개인 블로그·뉴스레터·주제 묶음 매체라 정해진 상징색이 없어 언론 묶음 돌려쓰기 칸(READ-한국어매체 12/05)',
 };
-const NO_FIXED_COLOR_OUTSIDE = {};
+const NO_FIXED_COLOR_OUTSIDE = {'comeandgo': '개인 블로그라 정해진 상징색이 없어 사회운동 묶음 돌려쓰기 칸(사회운동 블로그 12/05)'};
 const missingFixed = (catalog, fixed, skip) => catalog.filter(k => !fixed.includes(baseKey(k)) && !(k in skip));
 
 test('카탈로그의 모든 키는 고정 색 표에 있다 — 고유색을 빼먹은 새 매체를 시험이 알려 준다(일부러 뺀 키는 까닭과 함께)', () => {

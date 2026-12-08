@@ -785,7 +785,7 @@ let themeAnchor=null,themeFollow=null;
 function anchorTheme(anchor){
   const card=modal?.querySelector('.theme-panel');if(!card||!isWide()||!anchor?.getClientRects?.().length)return;
   themeAnchor=card;modal.classList.add('theme-anchored');
-  const place=()=>placeAnchored(card,anchor,{maxWidth:280,maxHeight:520,minHeight:200});
+  const place=()=>placeAnchored(card,anchor,{maxWidth:280,maxHeight:640,minHeight:200});
   place();themeFollow=followAnchor(card,anchor,{place,lost:()=>closeTheme()});
 }
 function unanchorTheme(){themeFollow?.();themeFollow=null;if(themeAnchor){clearAnchored(themeAnchor);themeAnchor=null;}modal?.classList.remove('theme-anchored');}

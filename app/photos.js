@@ -37,7 +37,7 @@ import {within, isLoadTimeout, onResume} from './load-deadline.js';
 import {keptText, COPY_BATCH, LOG_BATCH, copyPairs, copyCheckPair} from './photo-keep-model.mjs';
 import {parsePhoneOff, phoneOffValue, remapPhoneOff, knownAfterOff, remapPhoneKnown, knownWith, cleanPhoneName, isPhoneMovable, isPhoneTrashable, newPhonePath, renamedPhonePath, movedPhonePath, phonePickRows, phoneOpText, phoneTrashText, phoneFolderTree, phoneTreeTotal, PHONE_TREE_TOP, phoneParent, phoneLeaf, under as phoneUnder, isPhoneTarget} from './phone-folders-model.mjs';
 import {syncPhoneFolders, quickPhoneFolders, onPhoneFoldersLateAdded, savePhoneKnown, currentPhoneKnown} from './phone-folders-sync.js';
-import {parseSources, sourcesValue, toggleSource, sourceButtons, activeSources, activeCount, mergeSources, dupFinder, mergeDays, mergeMonths, daysFromItems, phoneIdOfKey, phoneErrorText, SOURCE_TEXT,
+import {parseSources, sourcesValue, toggleSource, sourceButtons, activeSources, activeCount, mergeSources, dupFinder, twinIndex, mergeDays, mergeMonths, daysFromItems, phoneIdOfKey, phoneErrorText, SOURCE_TEXT,
   gdriveToItem, gdriveBefore, gdriveFrom, gdriveKey, gdriveErrorText, gdriveCode, gdriveNeedsReconnect, gdriveState, GDRIVE_RECONNECT, gdriveLinkMode} from './photo-sources-model.mjs';
 import {connectNoteFor, connectText, cloudNoneHtml} from './connect-note.mjs'; // S62-16: 연결 안내 공용 부품(처음 = 연결, 권한 빠짐 = 다시 연결)
 // S46-24 ④ 구글 드라이브 칸(운영자 기능 gdrive_photos가 있는 작업공간만, 서버가 네 겹으로 다시 막음). 같은 사진 한 장 규칙·출처 표시는 원드라이브·폰과 같다.
@@ -184,33 +184,39 @@ const byDesc = item => { const d = descOf(item); return !!d && hitText(d); };
 // 이름으로 거르기(hitText)는 아직 받은 칸에만 남는다: 폰 사진 이름은 폰 앱에 '찾기' 요청이 없고(설계 ③-앱, 앱 새 판),
 // 원드라이브·구글 드라이브 이름 찾기 문(설계 5-1 ②-b, Edge)도 아직 없어서다 — 서버 찾기와 겹치는 일이 아니라 그 사이 메우기.
 // wordKeys = 찾는 말·앨범으로 걸린 (출처, 열쇠), wordHits = 그 사진 칸. 이 화면 메모리만.
-let wordSig = '', wordHits = [], wordKeys = new Set(), wordRun = 0, wordTimer = 0, wordBusy = false, wordMore = false;
+// V91-PS1(이슈 3829번): wordFail = 서버 찾기(또는 걸린 사진 받기)를 못 함({reason}, null = 아님) — 밑 줄이 '맞는 사진이 없어요' 대신 '사진을 찾지 못했어요 [다시]'.
+// wordTwins = 찾는 말로 걸린 사진이 목록에서 다른 출처의 같은 사진 칸으로 보일 때 그 보이는 칸 id(withHits가 정함). 찾는 말은 폰 사진 열쇠에
+// 붙는데 목록은 원드라이브 사본을 보이므로, 사본도 걸린 칸으로 본다.
+let wordSig = '', wordHits = [], wordKeys = new Set(), wordRun = 0, wordTimer = 0, wordBusy = false, wordMore = false, wordFail = null, wordTwins = new Set();
 const wordKeyOf = item => `${item?.source}\u0000${item?.key}`;
-const byWord = item => !!photoQ && wordKeys.has(wordKeyOf(item));
+const byWord = item => !!photoQ && (wordKeys.has(wordKeyOf(item)) || wordTwins.has(item?.id));
 const photoHit = item => hitText(item?.name) || byContent(item) || byWord(item);
 const wordOnly = item => byWord(item) && !hitText(item?.name);
 const contentOnly = item => !wordOnly(item) && byContent(item) && !hitText(item?.name);
+const FIND_FAILED = Object.freeze({failed:true}); // 서버 찾기 물음 하나가 실패함(mergeFound는 items 없는 답을 건너뛴다)
 // 찾는 글(비슷한 말 포함)이 바뀌면 한 번 묻는다. 답이 오면 그 사진만 받아 더하고 다시 그린다. 실패하면 이름·설명 찾기만 남는다.
 function askWords({force = false} = {}) {
   clearTimeout(wordTimer);
   const q = photoQ, f = photoFinder(), also = f.also || [], period = f.period || null;
   const sig = q ? `${q}\u0000${also.join('\u0001')}\u0000${period?.from || ''}~${period?.to || ''}` : '';
-  if (wordSig !== sig || force) { wordSig = ''; wordHits = []; wordKeys = new Set(); wordMore = false; }
+  if (wordSig !== sig || force) { wordSig = ''; wordHits = []; wordKeys = new Set(); wordMore = false; wordFail = null; }
   const my = ++wordRun;
   if (!q || !anyUse()) { wordBusy = false; return; }
   wordBusy = true;
   wordTimer = setTimeout(async () => {
-    let got = [], keys = new Set(), more = false;
+    let got = [], keys = new Set(), more = false, fail = null;
     try {
-      const answers = await Promise.all(findQueries(photoQRaw, {also, period}).map(x => findPhotoWords(rt, x).catch(() => null)));
+      // 친 글 물음(맨 앞)이 실패하면 찾기 실패다(비슷한 말 물음만 실패하면 친 글 결과는 그대로 보인다).
+      const answers = await Promise.all(findQueries(photoQRaw, {also, period}).map(x => findPhotoWords(rt, x).catch(() => FIND_FAILED)));
       if (my !== wordRun) return;
+      if (answers[0] === FIND_FAILED) fail = {reason:''};
       const found = mergeFound(answers);
       more = found.more;
       keys = new Set(found.list.map(wordKeyOf));
       got = await wordItems(found.list, () => my !== wordRun);
-    } catch { /* 서버 찾기를 못 하면 이름·설명 찾기만 */ }
+    } catch (error) { fail = fail || {reason:readErrorText(error)}; } // 걸린 사진을 못 받음 — 받아 둔 칸은 열쇠로 그대로 보이고 밑 줄이 실패를 알린다
     if (my !== wordRun) return;
-    wordSig = sig; wordHits = got; wordKeys = keys; wordMore = more; wordBusy = false;
+    wordSig = sig; wordHits = got; wordKeys = keys; wordMore = more; wordFail = fail; wordBusy = false;
     remerge(); repaintShown();
   }, CONTENT_WAIT_MS);
 }
@@ -582,17 +588,29 @@ function remerge() {
 // 구글 드라이브를 쓸 수 없거나(권한 문제) 거르기가 별표·스크린샷이면(구글 드라이브를 섞지 않는 거르기) 더하지 않는다.
 // S73-129: 서버 찾기(찾는 말·앨범)로 걸린 사진(wordHits)도 같은 자리에서 더한다(거르기 ★·동영상·스크린샷은 칸마다 맞춰 봄).
 const passFilter = it => filter === 'all' || (filter === 'video' && it.video) || (filter === 'star' && isStarred(it)) || (filter === 'shot' && it.screenshot === true);
+// V91-PS1(이슈 3829번: 자동 찾는 말이 붙은 사진이 그 말로 안 나옴): 같은 사진이 목록에 다른 출처 칸으로 이미 보이면 걸린 칸을 더하지 않고 그 보이는 칸을
+// 걸린 칸(wordTwins)으로 본다. 전에는 원드라이브 사본이 보이면 폰 칸을 버리기만 해서, 폰 열쇠에 붙은 찾는 말로는 아무 칸도 걸리지 않았다.
+// 걸린 칸 후보 = 서버가 준 칸(wordHits) + 받아 둔 폰·구글 드라이브 칸 중 열쇠가 걸린 것(섞기에서 사본에 가려진 칸). 원드라이브 > 구글 드라이브 > 폰 순서로
+// 남기는 섞기(mergeSources)와 같은 순서로 본다.
+const SOURCE_RANK = {onedrive:0, gdrive:1, phone:2};
 function withHits(list) {
-  hitsAdded = 0;
+  hitsAdded = 0; wordTwins = new Set();
   if (!photoQ) return list;
-  const extra = [];
-  if (contentQ === photoQ && contentHits.length && gdUsable() && gdFilterOk()) extra.push(...contentHits.filter(it => filter !== 'video' || it.video));
-  if (wordHits.length) extra.push(...wordHits.filter(it => passFilter(it) && (it.source !== 'gdrive' || (gdUsable() && gdFilterOk()))));
-  if (!extra.length) return list;
-  const have = new Set(list.map(x => x.id)), od = list.filter(x => x.source === 'onedrive');
-  const odDup = od.length ? dupFinder(od) : () => false;
-  const add = [];
-  for (const it of extra) if (!have.has(it.id) && !hidden.has(it.id) && (it.source === 'onedrive' || !odDup(it))) { have.add(it.id); add.push(it); }
+  const have = new Set(list.map(x => x.id)), twins = twinIndex(list), add = [];
+  const put = it => { have.add(it.id); twins.add(it); add.push(it); };
+  if (contentQ === photoQ && contentHits.length && gdUsable() && gdFilterOk()) {
+    const od = list.filter(x => x.source === 'onedrive'), odDup = od.length ? dupFinder(od) : () => false;
+    for (const it of contentHits) if ((filter !== 'video' || it.video) && !have.has(it.id) && !hidden.has(it.id) && !odDup(it)) put(it);
+  }
+  const gdOk = it => it.source !== 'gdrive' || (gdUsable() && gdFilterOk());
+  const keyed = wordKeys.size ? [...phList, ...gdItems].filter(it => wordKeys.has(wordKeyOf(it))) : [];
+  const words = [...wordHits, ...keyed].filter(it => passFilter(it) && gdOk(it)).sort((a, b) => (SOURCE_RANK[a.source] ?? 9) - (SOURCE_RANK[b.source] ?? 9));
+  for (const it of words) {
+    if (have.has(it.id) || hidden.has(it.id)) continue;
+    const twin = twins.find(it);
+    if (twin) { if (!hidden.has(twin.id)) wordTwins.add(twin.id); continue; }
+    put(it);
+  }
   if (!add.length) return list;
   hitsAdded = add.length;
   return [...list, ...add].sort(sortCompare(listSort()));
@@ -942,7 +960,7 @@ function paintListEnd(list) {
   rendered = items.length; renderedIds = items.map(x => x.id);
   list.querySelectorAll('[data-photos-day]').forEach(h => { const n = h.querySelector('[data-photos-day-n]'); if (n) n.textContent = `· ${counts.get(h.dataset.photosDay) || 0}장`; });
   const foot = body.querySelector('[data-photos-foot]');
-  foot.innerHTML = gridFootHtml({failed, retry:'data-photos-more', loading:!!loading, ended, got:items.length - hitsAdded, shown, found:{busy:wordBusy, more:wordMore},
+  foot.innerHTML = gridFootHtml({failed, retry:'data-photos-more', loading:!!loading, ended, got:items.length - hitsAdded, shown, found:{busy:wordBusy, more:wordMore, failed:wordFail},
     nothing: (t => (ended && !items.length && !photoQ ? emptyFoot(t) : t))(filter === 'all' ? '사진이 없어요.' : `${FILTER_TEXT[filter]} 사진이 없어요.`)});
   paintSize(); paintSelect(); paintRail(); paintNewest();
   const upEl = body.querySelector('[data-photos-up]');
@@ -962,9 +980,11 @@ const FIND_NONE = '맞는 사진이 없어요.';
 // [폴더] 안 격자(found 없음)는 서버 찾기에 폴더 범위가 없어 아직 받은 칸 거르기 + [더 찾기] 그대로(설계 8절 밖, PR 범위 밖 발견사항).
 function gridFootHtml({failed, retry, loading, ended, got, shown, nothing, more, found = null}) {
   if (failed) return failHtml({retry, reason:failed});
-  if (ended && !got && !shown && !(photoQ && found?.busy)) return nothing; // 찾기로 더한 칸(S73-126)만 보여도 '없음'이 아니다
+  if (ended && !got && !shown && !(photoQ && (found?.busy || found?.failed))) return nothing; // 찾기로 더한 칸(S73-126)만 보여도 '없음'이 아니다
   if (photoQ && found) {
     if (found.busy) return waitHtml({rows:1, h:72});
+    // V91-PS1: 서버 찾기를 못 했으면 '없음'이 아니라 실패 줄 + [다시](보이는 칸은 이름·받아 둔 칸만이라 모자랄 수 있다).
+    if (found.failed) return failHtml({retry:'data-photos-word-retry', text:'사진을 찾지 못했어요', reason:found.failed.reason});
     return shown ? esc(foundText(shown, found.more)) : FIND_NONE;
   }
   if (photoQ && !loading) {
@@ -4281,6 +4301,7 @@ root.addEventListener('click', event => {
   if (b.matches('[data-photos-name-cancel]')) return nameDone(null);
   if (b.matches('[data-photos-up-retry]')) { if (up) up.failed = ''; paintList(); return loadUp(); }
   if (b.matches('[data-photos-more]')) { failed = ''; paintList(); return loadMore(); }
+  if (b.matches('[data-photos-word-retry]')) { askWords({force:true}); return paintList(); } // V91-PS1: 찾는 말 서버 찾기 다시
   // 찾기 밑 줄 [더 찾기]: 한 쪽 더(누른 동안만 기다림)
   if (b.matches('[data-photos-connect]')) return connectFromNone('onedrive');
   if (b.matches('[data-photos-folder]')) return settings.run(settings.startBrowse);
