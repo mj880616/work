@@ -8,5 +8,5 @@ union all select 'index',i.relname,pg_get_indexdef(i.oid) from pg_index x join p
 union all select 'policy',p.polname,p.polcmd::text||' '||p.polroles::text||' '||coalesce(pg_get_expr(p.polqual,p.polrelid),'')||' | '||coalesce(pg_get_expr(p.polwithcheck,p.polrelid),'')
   from pg_policy p where p.polrelid=to_regclass('public.app_news_highlights')
 union all select 'table acl','public.app_news_highlights',coalesce(c.relacl::text,'') from pg_class c where c.oid=to_regclass('public.app_news_highlights')
-union all select 'history',version,name from supabase_migrations.schema_migrations where version='20261208090000'
+union all select 'history',version,name from supabase_migrations.schema_migrations where version='20261208110000'
 order by 1,2;

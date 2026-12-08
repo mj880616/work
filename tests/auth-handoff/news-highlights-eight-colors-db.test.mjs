@@ -1,5 +1,5 @@
 // Fresh local PostgreSQL only. No Supabase, Edge or production credentials. All data synthetic.
-// V89-HL2 읽기 형광펜 8색 DB(20261208090000_news_highlights_eight_colors): 형광 색 검사를 다섯 색 → 여덟 색(새 셋 추가)으로 다시 만든다.
+// V89-HL2 읽기 형광펜 8색 DB(20261208110000_news_highlights_eight_colors): 형광 색 검사를 다섯 색 → 여덟 색(새 셋 추가)으로 다시 만든다.
 // - 승인형 DB workflow 확장 규칙(검사 교체)을 통과하고, apply 뒤 사후 확인이 모두 예. 앞 단계(20261125113000 marks)가 없으면 멈춘다.
 // - 기존 다섯 색·옛 밑줄 줄은 그대로 유효(데이터 변경 없음). 새 세 색은 apply 전 거절, 뒤 받음. 모르는 색·메모 붙은 형광은 계속 거절.
 // - 권한을 넓히지 않는다: 정책·표 권한·칸 권한 그대로. 남의 작업공간 주인은 내 형광을 못 보고 못 고친다. 익명·service_role은 못 본다.
@@ -17,7 +17,7 @@ import {trackPool,closePool} from './pg-close.mjs';
 import {fixture,OWNER,STRANGER,WS_A,WS_B} from './basket4-fixture.mjs';
 import {askSchema,askChain} from './ask-web2-fixture.mjs';
 import {prepareMigration,toDryRun,checkSQL} from '../../scripts/ops/db-migration-plan.mjs';
-const version='20261208090000',name='news_highlights_eight_colors',stem=version+'_'+name;
+const version='20261208110000',name='news_highlights_eight_colors',stem=version+'_'+name;
 const read=path=>readFile(new URL('../../'+path,import.meta.url),'utf8');
 const root=new URL('../../',import.meta.url).pathname;
 for(const key of Object.keys(process.env))if(key.startsWith('PG'))delete process.env[key];
