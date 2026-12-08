@@ -119,6 +119,8 @@
    S70-63: 왼쪽 찾기 줄(.nw-top, 위 2px)은 S70-54 UI-검색창하나로에서 맨 위 칸으로 옮겨 없어졌다 — 왼쪽 칸(.now-main)이 첫 줄부터 바로 시작하므로 위 여백 없음. */
 #appView #outsideView .nd{ display:flex; flex-direction:column; gap:6px; min-width:0; padding:0 0 16px; }
 #appView #outsideView .nd-empty{ margin:12px 0; font-size:13px; color:var(--kptu-muted); }
+/* V91-RD1: 글 머리 묶음(공용 [data-rh-head], ui-standard.css) 안 간격은 예전 .nd의 칸 사이 간격 그대로. */
+#appView #outsideView .nd .rh-head{ display:flex; flex-direction:column; gap:6px; min-width:0; }
 #appView #outsideView .nd-top{ display:flex; align-items:center; gap:6px; min-width:0; }
 #appView #outsideView .nd-back{ flex:none; display:inline-grid; place-items:center; width:32px; height:32px; min-height:0; padding:0; font-size:20px; color:var(--kptu-muted); background:transparent; border:0; box-shadow:none; cursor:pointer; }
 /* S70-58: 두 칸(600px~)에서는 [‹ 목록으로]가 없다(목록이 옆에 있음). 위 모양 규칙보다 뒤에 둬야 이긴다(전에는 앞 미디어 규칙이 이 줄에 져서 PC에도 보였다). */
@@ -201,7 +203,8 @@
 #appView #outsideView .nd-fold{ margin-top:4px; font-size:13px; }
 #appView #outsideView .nd-fold > summary{ min-height:24px; font-size:var(--ds-text-meta,12px); color:var(--kptu-muted); cursor:pointer; }
 #appView #outsideView .nd-sub{ margin:6px 0 2px; font-size:11px; color:var(--kptu-muted); }
-#appView #outsideView .nd-orig-box{ padding:0; overflow:hidden; }
+/* V91-RD1: 원문 막대([data-rh-bar])가 붙으려면 위 칸이 넘침을 '숨김'(스크롤 칸이 됨)으로 막으면 안 된다 — clip은 같은 모양으로 잘라도 스크롤 칸이 아니다(숨김은 못 쓰는 낡은 브라우저의 대비). */
+#appView #outsideView .nd-orig-box{ padding:0; overflow:hidden; overflow:clip; }
 #appView #outsideView .nd-ob{ display:flex; align-items:center; gap:6px; min-height:30px; padding:2px 6px 2px 10px; font-size:var(--ds-text-meta,12px); color:var(--kptu-muted); background:var(--kptu-surface-subtle); }
 #appView #outsideView .nd-ob b{ font-weight:var(--ds-weight-medium,500); color:var(--kptu-ink); }
 #appView #outsideView .nd-ob-src{ min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }

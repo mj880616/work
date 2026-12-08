@@ -6,6 +6,7 @@ import {createMemoThread} from './memo-thread.js';
 import {requestNoteDocOpen} from './basket-note-tasks.js';
 import {plainText} from './news-clipping-model.mjs';
 import {textSizeHtml, textSize} from './text-size.js';
+import {bindReadHeadReveal} from './read-head-reveal.js'; // V91-RD1: 위로 밀면 글 머리 다시 보이기(저장한 글과 같은 부품)
 import {docIconBtn} from './icons.js';
 import {textScale} from './text-size-model.mjs';
 import {createAnchoredMenu, keepMenus} from './anchored-menu.js';
@@ -97,6 +98,7 @@ export function createNowDetail({box, topics = () => [], onClose, onChanged, onS
     if (v) edited.set(itemKey(item), v); else edited.delete(itemKey(item));
   }
   let seq = 0;
+  let headReveal = null; // V91-RD1
 
   // ---------- 서버 ----------
   // S69-01: 화면 쪽 시간 한도 75초(서버 AI 한 요청 30초·잠깐 막힘 한 번 다시 시도 안쪽). 넘으면 기다림을 멈추고 [다시 만들기].
@@ -206,7 +208,7 @@ export function createNowDetail({box, topics = () => [], onClose, onChanged, onS
     const src = tv ? '한국어 번역' : cur.head.meta?.[0] || '';
     const tr = trHtml(b);
     const mark = b?.edited && !tv ? `<span class="nd-ob-edited" data-nd-edited>${EDIT_LABEL}</span>` : '';
-    const head = `<div class="nd-ob"><b>원문 전체</b>${src ? `<span class="nd-ob-src">${esc(src)}</span>` : ''}${mark}<span class="nd-ob-r ds-doc-icons">${copyHtml(b)}${tr}${textSizeHtml()}${moreHtmlOb(b)}</span></div>`;
+    const head = `<div class="nd-ob" data-rh-bar><b>원문 전체</b>${src ? `<span class="nd-ob-src">${esc(src)}</span>` : ''}${mark}<span class="nd-ob-r ds-doc-icons">${copyHtml(b)}${tr}${textSizeHtml()}${moreHtmlOb(b)}</span></div>`;
     let inner;
     if (cur.hand.open) inner = handHtml();
     else if (cur.edit.open) inner = editHtml();
@@ -343,13 +345,14 @@ export function createNowDetail({box, topics = () => [], onClose, onChanged, onS
   window.addEventListener('kptu:feature-lock-changed', () => paintActs()); // 메모 노트 잠금이 풀리거나 다시 잠기면 메모 칸만 다시
   function paintNow() {
     if (!box) return;
+    headReveal?.destroy(); headReveal = null; // 글 머리를 다시 그리면 새 머리에 다시 붙인다
     if (!cur) { box.innerHTML = '<p class="nd-empty" data-nd-empty>왼쪽 목록에서 글을 선택하세요</p>'; return; }
     const h = cur.head;
     const hit = interestHit([h.title, h.origTitle], topics());
     const imp = impHtml();
     box.innerHTML = `<article class="nd" data-nd="${esc(itemKey(cur.item))}" data-text-size-target data-text-size="${textSize()}" style="--txs:${textScale(textSize())}" aria-label="글 상세">
-<div class="ds-doc-top nd-top"><button type="button" class="nd-back" data-nd-close aria-label="목록으로"><span aria-hidden="true">‹</span></button><p class="ds-doc-meta nd-meta">${h.meta.filter(Boolean).map(m => `<span>${esc(m)}</span>`).join('')}${h.manual ? '<span class="nd-hand-mark" data-nd-manual>직접 넣음</span>' : ''}${hit ? `<span class="now-hit">${esc(hit)}</span>` : ''}</p>${h.url ? `<span class="ds-doc-icons">${siteLink('↗', 'ds-doc-icon nd-link nd-site', '원래 페이지')}</span>` : ''}</div>
-<h3 class="ds-doc-title nd-title" tabindex="-1"${h.titleLang ? ` lang="${esc(h.titleLang)}"` : ''}>${esc(h.title)}</h3>${h.origTitle ? `<p class="nd-orig" lang="${esc(h.lang || 'en')}">${esc(h.origTitle)}</p>` : ''}
+<div class="rh-head" data-rh-head><div class="ds-doc-top nd-top"><button type="button" class="nd-back" data-nd-close aria-label="목록으로"><span aria-hidden="true">‹</span></button><p class="ds-doc-meta nd-meta">${h.meta.filter(Boolean).map(m => `<span>${esc(m)}</span>`).join('')}${h.manual ? '<span class="nd-hand-mark" data-nd-manual>직접 넣음</span>' : ''}${hit ? `<span class="now-hit">${esc(hit)}</span>` : ''}</p>${h.url ? `<span class="ds-doc-icons">${siteLink('↗', 'ds-doc-icon nd-link nd-site', '원래 페이지')}</span>` : ''}</div>
+<h3 class="ds-doc-title nd-title" tabindex="-1"${h.titleLang ? ` lang="${esc(h.titleLang)}"` : ''}>${esc(h.title)}</h3>${h.origTitle ? `<p class="nd-orig" lang="${esc(h.lang || 'en')}">${esc(h.origTitle)}</p>` : ''}</div>
 <section class="nd-box nd-orig-box" data-nd-body aria-label="원문 전체">${bodyHtml()}</section>
 <section class="nd-box" data-nd-summary aria-label="요약">${sumHtml()}</section>
 <section class="nd-box" data-nd-implications aria-label="시사점"${imp ? '' : ' hidden'}>${imp}</section>
@@ -357,6 +360,7 @@ export function createNowDetail({box, topics = () => [], onClose, onChanged, onS
 <div class="nd-acts" data-nd-acts role="group" aria-label="이 글 표시">${actsHtml()}</div><div data-nd-memo>${oldMemoHtml()}</div><section class="memo-th nd-memos" data-nd-memos aria-label="메모"></section></article>`;
     marksNow();
     attachMemos();
+    headReveal = bindReadHeadReveal(box.querySelector('.nd'));
     // S68-40: 상세 전체를 다시 그리면(같은 글 다시 열기·머리 고침 setHead·관심 주제 바뀜) 원문 칸도 새로 그려진다. 내가 올린 사진은
     // 그린 뒤 받아 넣어야 보이므로(받기 전 hidden) 원문 칸만 다시 그릴 때(paintBody)처럼 여기서도 채운다 — 빠지면 사진이 '없어진' 것처럼 보였다.
     const body = part('[data-nd-body]');
