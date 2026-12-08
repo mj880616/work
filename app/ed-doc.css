@@ -142,8 +142,9 @@
 /* V88-E1: 위 줄(.ed-tools) 단추의 누르는 칸은 36px(폰 줄이 좁아 이웃 단추와 겹치지 않게). 목록·펼침 상자 안 항목은 그대로 44px. */
 .ed-bar .ed-tools>button::after{height:var(--ds-bar-touch,36px)}
 .ed-bar button:focus-visible{outline:2px solid var(--kptu-primary-ink);outline-offset:1px}
-/* V88-E1(시안 A): 줄 안 단추는 테두리가 없다 — 눌린·펼친 상태도 바탕색과 글자색만 바꾼다. */
-.ed-bar button[aria-pressed="true"],.ed-bar button[aria-expanded="true"]{background:var(--kptu-primary-soft);color:var(--kptu-primary-ink)}
+/* V88-E1(시안 A): 줄 안 단추는 테두리가 없다 — 눌린·펼친 상태도 바탕색과 글자색만 바꾼다.
+   V90-IC1: 눌림 = 진한 바탕 + 진한 아이콘(토큰은 theme-tokens.css). 옅은 바탕은 흰 바탕과 거의 같아 켜졌는지 안 보였다. */
+.ed-bar button[aria-pressed="true"],.ed-bar button[aria-expanded="true"]{background:var(--kptu-primary-pressed);color:var(--kptu-primary-pressed-ink)}
 .ed-bar button:disabled{opacity:.4;cursor:default}
 .ed-bar .ed-tools>.ed-icon-btn{display:inline-flex;align-items:center;justify-content:center;padding:0 6px}
 .ed-bar .ed-tool-icon{flex:0 0 auto;display:block}

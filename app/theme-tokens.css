@@ -159,6 +159,9 @@
      꽉 칠한 주 색(--kptu-primary)은 [저장] 같은 누르는 주 버튼에만. 오늘 날짜는 칸 둘레 네모 선(--ds-today-line), 숫자는 강조 글자색(--ds-today-ink).
      선 색은 글자로 쓰는 강조색(--kptu-primary-text)이라 열 가지 색·밝은/어두운 화면 모두 연한 바탕 위에서 3:1 이상(tests/theme-contrast.test.mjs). */
   --ds-select-bg:var(--kptu-primary-soft);--ds-select-ink:var(--kptu-ink);--ds-select-line:var(--kptu-primary-text);
+  /* V90-IC1(2026-12-08 사용자 결정 "가", docs/design/approved/editor-list-icons.html): 눌린·펼친 편집줄 단추 = 진한 바탕 + 진한 아이콘. 옅은 바탕(--kptu-primary-soft)은 흰 바탕과 거의 같아 구분이 안 됐다.
+     바탕 = 그 색의 강조 글자색 18%를 바탕에 섞은 값, 아이콘 = 주 색 70% + 글자색 30%(밝은 화면은 더 진하게, 어두운 화면은 더 밝게). 밝은·어두운 화면 모든 색에서 같은 식(대비는 tests/ed-list-icons-model.test.mjs). */
+  --kptu-primary-pressed:color-mix(in srgb,var(--kptu-primary-ink) 18%,var(--kptu-surface));--kptu-primary-pressed-ink:color-mix(in srgb,var(--kptu-primary) 70%,var(--kptu-ink));
   /* 선 그림자는 Design System 1.0 규칙(box-shadow는 --kptu-shadow-* 토큰만)을 따라 --kptu-shadow-* 이름이다. */
   --kptu-shadow-select:inset 2px 0 0 var(--ds-select-line);
   --ds-today-ink:var(--kptu-primary-text);

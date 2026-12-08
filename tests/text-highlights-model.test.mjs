@@ -90,7 +90,7 @@ test('highlight body: kind and one of eight colors, no memo; plain underline sen
   const plain = highlightBody(WS, src, '밑줄 글', {}, '메모');
   assert.equal('mark_kind' in plain || 'mark_color' in plain, false);
   assert.equal(plain.memo, '메모');
-  // V89-HL2: 옅은 넷 + 진한 넷(앞 다섯은 기존 DB 값 그대로, 뒤 셋은 DB 20261208150000).
+  // V89-HL2: 옅은 넷 + 진한 넷(앞 다섯은 기존 DB 값 그대로, 뒤 셋은 DB 20261208170000).
   assert.deepEqual([...MARK_COLORS], ['yellow', 'green', 'blue', 'pink', 'orange', 'deep_green', 'deep_blue', 'deep_pink']);
   assert.deepEqual([...OLD_MARK_COLORS], ['yellow', 'green', 'blue', 'pink', 'orange']);
   assert.equal(highlightBody(WS, src, '칠한 글', {}, null, {kind: 'highlight', color: 'deep_blue'}).mark_color, 'deep_blue');

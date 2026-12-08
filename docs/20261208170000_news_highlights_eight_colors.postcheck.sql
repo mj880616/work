@@ -1,6 +1,6 @@
 -- SELECT only. pg_catalog와 migration 기록만 읽는다. 적용 뒤 모두 예, 되돌린 뒤에도 모두 예(기록·검사 정의가 함께 맞음).
 with t as (select to_regclass('public.app_news_highlights') as f),
-history as (select count(*) filter(where name='news_highlights_eight_colors') as named,count(*) as n from supabase_migrations.schema_migrations where version='20261208150000'),
+history as (select count(*) filter(where name='news_highlights_eight_colors') as named,count(*) as n from supabase_migrations.schema_migrations where version='20261208170000'),
 chk as (select count(*) as n,
     count(*) filter(where convalidated and pg_get_constraintdef(oid) like '%''orange''%' and pg_get_constraintdef(oid) like '%''deep_green''%'
       and pg_get_constraintdef(oid) like '%''deep_blue''%' and pg_get_constraintdef(oid) like '%''deep_pink''%' and pg_get_constraintdef(oid) like '%memo IS NULL%') as new_def,

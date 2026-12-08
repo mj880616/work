@@ -105,6 +105,10 @@
 
 /* 목록: 큰 카드 대신 테두리 상자 안의 줄 단위 행(행 사이 얇은 선, 행 안쪽 8~10px). */
 #appView #basketView [data-basket-rows]:not(:empty){ overflow:hidden; background:var(--kptu-surface); margin:8px 0; }
+/* V90-HM3 잊지 말기 두 묶음(시안 C, 구간 'UI-요청상자통일' 끝의 V90-HM3 규칙과 한 짝): 바깥 목록 상자는 두 묶음을 감싸지 않고(상자 모양 없음, 머리 줄 누르는 범위가 잘리지 않게 overflow 보임),
+   머리 줄 보이는 높이는 --ds-compact-height(정리함 공용 '#basketView details > summary{min-height:44px}'를 이 묶음에만 같은 아이디 수준으로 덮음 — 누르는 범위 44px는 ::after로 유지). */
+#appView #basketView [data-basket-rows]:not(:empty):has(> .nbx-group[data-nbx-kind]){ overflow:visible; border-width:0; border-radius:0; background:transparent; }
+#basketView .nbx-group[data-nbx-kind] > details > summary{ min-height:var(--ds-compact-height,32px); }
 #appView #basketView .basket-row{ font-weight:var(--ds-weight-regular); gap:2px; margin:0; padding:var(--ds-row-pad-y) var(--ds-row-pad-x); min-height:var(--kptu-touch-target,44px); border:0; border-radius:0; background:transparent; font-size:var(--ds-text-meta); color:var(--kptu-muted); }
 #appView #basketView :is(.basket-row + .basket-row,.basket-row-item + .basket-row-item){ border-top:var(--ds-line-width) solid var(--ds-line); }
 #appView #basketView .basket-row:focus-visible{ outline-offset:-2px; }
@@ -2041,6 +2045,26 @@ body:has(.modal:not(.hidden):not([role="region"]), #appView .view-panel:not(.hid
 .nbx-group > details > summary::before{ content:"›" / ""; display:inline-block; width:1em; color:var(--kptu-muted); transition:transform .15s; }
 .nbx-group > details[open] > summary::before{ transform:rotate(90deg); }
 .nbx-group-rows{ margin:0; padding:0; list-style:none; }
+/* V89-HM2 FORGET-두묶음(시안 C, docs/design/approved/home-forget-two-groups.html): 잊지 말기 '업무 n'·'가족 n' 머리 줄. 색은 톤다운 연한 바탕 + 같은 계열 글자색이고,
+   색만으로 가르지 않게 모양(■ 업무·● 가족)·글자·숫자를 함께 둔다. 단추는 테두리 없음, 크기는 --ds-* 기준값만. 묶음 사이는 --ds-chip-row-gap 두 칸. */
+.nbx-group[data-nbx-kind] + .nbx-group[data-nbx-kind]{ margin-top:calc(var(--ds-chip-row-gap,4px) * 2); }
+.nbx-group[data-nbx-kind] > details > summary{ position:relative; padding:0 var(--ds-row-pad-x,10px); border:0; border-radius:var(--ds-radius-control); font-size:var(--ds-text-row,13px); font-weight:var(--ds-weight-medium,500); gap:var(--ds-chip-row-gap,4px); }
+.nbx-group[data-nbx-kind] > details > summary::before{ order:2; margin-left:auto; width:auto; }
+.nbx-group[data-nbx-kind="work"] > details > summary{ background:var(--kptu-info-soft); color:var(--kptu-info); }
+.nbx-group[data-nbx-kind="family"] > details > summary{ background:var(--kptu-warning-soft); color:var(--kptu-warning); }
+.nbx-group[data-nbx-kind] > details > summary:focus-visible{ outline:var(--ds-line-width,1px) solid currentColor; outline-offset:calc(var(--ds-line-width,1px) * -2); }
+.nbx-gmark{ flex:none; font-size:var(--ds-text-meta,12px); }
+.nbx-gcount{ font-weight:var(--ds-weight-regular,400); }
+/* V90-HM3 시안 C 맞춤(검증 판정 남은 문제 ①②, 이 목록 두 묶음에만 — 다른 화면의 .nbx-group 모양은 그대로):
+   ① 머리 줄 보이는 높이는 시안대로 --ds-compact-height(32px)이고, 누르는 범위는 공용 규칙처럼 ::after로 위아래를 늘려 --kptu-touch-target(44px) 유지.
+   ② 묶음마다 따로 둥근 박스: 공용 목록 상자(위 '목록' 규칙)를 두 묶음을 감싸는 바깥 박스로 쓰지 않고(선·바탕·모서리 없음, 누르는 범위가 잘리지 않게 overflow 보임),
+   머리 줄은 박스 밖 위, 줄들은 묶음 박스(같은 선·모서리·바탕) 안. 머리 줄 없는 한 목록(가족 기능 없음)은 이 규칙에 걸리지 않아 지금처럼 바깥 박스 하나.
+   (이 구간에는 화면 id 선언을 두지 않는다 — tests/notice-box.test.mjs. 아이디 수준이 필요한 두 규칙[머리 줄 보이는 높이·바깥 상자 풀기]은 위쪽 '목록' 규칙 바로 아래에 있다.) */
+.nbx-group[data-nbx-kind] > details > summary::after{ content:""; position:absolute; left:0; right:0; top:calc(50% - var(--kptu-touch-target,44px) / 2); height:var(--kptu-touch-target,44px); }
+.nbx[data-nbx-tone="list"] > .nbx-list > .nbx-group[data-nbx-kind]{ padding-left:0; padding-right:0; }
+.nbx-group[data-nbx-kind] > details > .nbx-group-rows{ margin-top:var(--ds-chip-row-gap,4px); padding:calc(var(--ds-chip-row-gap,4px) / 2) var(--ds-row-pad-x,12px) var(--ds-chip-row-gap,4px); border:var(--ds-line-width,1px) solid var(--ds-line); border-radius:var(--ds-radius-box); background:var(--kptu-surface); overflow:hidden; }
+.nbx-group[data-nbx-kind] > details > .nbx-group-rows:empty{ display:none; }
+.nbx-group[data-nbx-kind] > details > .nbx-group-rows > .nbx-item:first-child{ border-top:0; }
 
 /* ===== UI-색점·색점칩(S52-18 CAL-캘린더색칩, 2026-11-07 명진 14:33 '캘린더 종류 옆에 색상 표시 버튼 크기', 시안 docs/design/mockups/calendar-color-chip.html 14:35 'A') =====
    이름 옆 색 표시는 사이트 어디서나 같은 점 하나: .ui-color-dot = 지름 --ds-color-dot(12px) 동그라미 + 옅은 테두리 한 겹(연한 색도 바탕에서 보이게).
