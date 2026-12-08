@@ -96,6 +96,8 @@ jobs:
       contents: write
       id-token: write
       attestations: write
+      # PHOTO-찾는말 ② PV2: 사진 뜻 모델 릴리스가 아직 없을 때 모델을 만든 실행의 artifact에서 받는다(읽기만).
+      actions: read
     env:
       TAG: ${{ needs.verify.outputs.tag }}
       VERSION: ${{ needs.verify.outputs.version }}
@@ -138,6 +140,12 @@ jobs:
           gradle-version: '9.6.0'
           # 서명하는 실행은 다른 실행이 만든 캐시를 쓰지 않는다
           cache-disabled: true
+
+      # PHOTO-찾는말 ② PV2: 앱에 넣을 사진 뜻 모델(약 178MB)을 받아 lock.json 지문과 맞춰 본다(저장소에 없는 큰 파일). 다르면 멈춘다.
+      - name: Fetch photo clip model (sha256 checked)
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: python3 -I android-app/scripts/fetch-photo-clip.py
 
       - name: Unit tests
         run: gradle -p android-app :app:testGithubReleaseUnitTest --stacktrace
