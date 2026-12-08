@@ -459,7 +459,9 @@ async function mrdSaveEdit(opts){
       if(!same||changedText){const r=await saveReportTargets({id:e.id,updated_at:row.updated_at},next,undefined,summaries);if(r.ok&&!r.legacy)box?.afterSave();
         if(!r.ok)linkMsg='연결은 저장하지 못했어요. '+(r.message||'');else{if(r.legacy&&r.skippedOrgs)linkMsg=LEGACY_NOTE;row.project_id=firstProjectId(next);if(r.updated_at)row.updated_at=r.updated_at;mrdEditTargetsStart=next;await window.KPTUTeamData?.refreshReportLinks?.()}}}
     mrdOwnVersion(e,row);if(mrdCurrent?.id===e.id&&mrdCurrent.workspace_id===e.scope.workspace)Object.assign(mrdCurrent,row);
-    if(!mrdEditCurrent(e))return;
+    // STAB-V92: 답을 받기 전에 [취소]·창 닫기·다른 보고로 옮겨 수정 창이 닫혔어도 저장은 서버에 들어갔다(다른 화면으로 떠난 때는 빼고 — 그 화면에 늦게 그리지 않음). 입력 칸은 건드리지 않고,
+    // 보던 머리 줄(같은 보고를 보고 있고 새 수정 중이 아닐 때)과 목록은 저장된 판으로 다시 그린다(전에는 목록이 옛 이름에 머묾).
+    if(!mrdEditCurrent(e)){if(e.left)return;const shown=()=>mrdEditSameScope(e.scope)&&e.view===mrdRequestEpoch&&mrdCurrent?.id===e.id&&!mrdEditor;if(shown())mrdRenderMeetingInfo(mrdCurrent);await window.__KPTU_RELOAD_MEETINGS__?.();if(shown())window.dispatchEvent(new CustomEvent('kptu:meetings-changed'));return}
     if(mrdEditDraft()!==a.draft){mrdEditNotice(e,'제출한 내용은 저장했습니다. 추가 입력은 남겨두었습니다.');return}
     mrdRenderMeetingInfo(mrdCurrent);btn.disabled=false;btn.textContent=label;mrdSetEdit(false);if(linkMsg){const ms=document.querySelector('#mrdStatus');if(ms){ms.textContent=linkMsg;ms.className='status error'}}
     const sequence=mrdEditSequence;await window.__KPTU_RELOAD_MEETINGS__?.();
@@ -488,7 +490,7 @@ window.addEventListener('kptu:meeting-join-changed',event=>{
   void mrdReload(id);
 });
 function mrdEditGone(e){if(!mrdEditCurrent(e))return;const st=document.querySelector('#mrdEditStatus');st.className='status error';st.textContent='이 보고는 다른 보고에 합쳐 휴지통으로 옮겼어요. 입력은 남겨 뒀어요.'}
-window.addEventListener('kptu:view-changed',()=>{if(mrdEditor)mrdSetEdit(false)});
+window.addEventListener('kptu:view-changed',()=>{if(mrdEditor){mrdEditor.left=true;mrdSetEdit(false)}});// left: 화면을 떠나 접힌 수정 — 늦은 저장 답이 그리거나 다시 읽지 않는다(mrdSaveEdit)
 window.addEventListener('kptu:session-changed',()=>{if(mrdEditSameScope(mrdEditObservedScope))return;mrdEditObservedScope=null;mrdEditAttempts.clear();mrdEditSequence++;mrdEditor=null;mrdEditInputs.forEach(k=>{const input=document.querySelector('#mrdEdit'+k);if(input)input.value=''})});
 window.addEventListener('kptu:dialog-closed',event=>{if(event.detail?.modal?.id==='meetingRoundDetailModal')mrdSetEdit(false)});
 // S58-16: out = 창 밖 줄에서 연 메뉴의 보고 — 창 없이 같은 휴지통 흐름(한 번 묻기 → 지우기 → 목록 다시 읽기 → 되돌리기 알림). 묻는 상자는 누른 줄 옆에 둔다.
