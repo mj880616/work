@@ -8,6 +8,7 @@ import {createTrashBox} from './trash-box.js';
 import {readTrashKind} from './trash-rpc.js';
 import {TRASH_STATE, TRASH_TEXT, orgRecordWord} from './project-trash-model.mjs';
 import {partStyles} from './part-styles.js';
+import {word} from './brand/brand.mjs'; // 사람마다 고친 이름(조직 기록 등)으로 보인다(APP-기록+이름바꾸기)
 await partStyles('folder-dest-sheet');
 
 export const ORG_TRASH_KEY = 'org-record-trash';
@@ -30,7 +31,7 @@ function ensure(rt) {
   sheet.setAttribute('aria-labelledby', 'ortTitle');
   sheet.setAttribute('role', 'dialog'); // 창 안에서 여는 공용 줄 메뉴(C15 우클릭)가 이 창 안에 붙게(row-menu.js는 [role="dialog"] 안에 붙인다 — 모달 창 밖은 누를 수 없음)
   document.body.append(sheet);
-  tb = createTrashBox({box: sheet, kind: 'org_record', unit: '기록', listLabel: '휴지통에 있는 조직 기록', restoredMsg: '기록을 되살렸어요.', emptyKey: ORG_TRASH_KEY,
+  tb = createTrashBox({box: sheet, kind: 'org_record', unit: '기록', listLabel: word('휴지통에 있는 조직 기록'), restoredMsg: '기록을 되살렸어요.', emptyKey: ORG_TRASH_KEY,
     layer: 'org-trash-pick', rt: rtNow || rt, rowName: orgTrashRowName, restoreHint: r => (r.parent_in_trash ? TRASH_TEXT.PARENT_FIRST_ORG : ''),
     onChange: () => paint(), onRestored: () => window.dispatchEvent(new Event('kptu:org-records-changed'))});
   sheet.addEventListener('cancel', e => { e.preventDefault(); close(); });
