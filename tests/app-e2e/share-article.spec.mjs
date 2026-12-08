@@ -3,7 +3,7 @@ import { openSavedDoc, openNewsDoc, READ_ID } from './helpers/doc-view.mjs';
 import { noticeText } from './helpers/small-notice.mjs';
 // S71-69 SHARE-글공유 ①(사용자 결정 2026-11-26 "기사는 링크로 공유"): 읽을 거리·저장한 글 [공유] = 제목 + 원래 주소.
 // - 2026-12-01 사용자 결정 "저장도 저기 넣어줘 ... 안에": 글 보기 머리 줄에는 [공유] 아이콘을 두지 않고 글 보기 ⋯ 안에 [공유].
-//   저장한 글 목록 줄 ⋯ [공유], 읽을 거리 줄 우클릭·⋯ [공유](숨기기 바로 앞).
+//   저장한 글 목록 줄 ⋯ [공유], 읽을 거리 줄 우클릭·⋯ [공유](숨기기 바로 앞, V91-HL5 [메모]가 저장 뒤에 더해짐).
 // - 폰 390 = 기기 공유 창(navigator.share 흉내), PC 1280 = 복사 + '복사했어요'(공유 창을 열지 않음). 주소는 http·https만.
 // 서버로 새로 보내는 요청 없음(공유는 이 기기 안에서만). 서버는 흉내, 글·주소는 모두 예시.
 async function fakeShare(page) {
@@ -78,14 +78,14 @@ for (const width of [390, 1280]) {
   });
 }
 
-test('읽을 거리 1280: 줄 우클릭 메뉴 [공유] = 제목 + 원래 주소 복사(숨기기 바로 앞)', async ({ page }) => {
+test('읽을 거리 1280: 줄 우클릭 메뉴 [공유] = 제목 + 원래 주소 복사(숨기기 바로 앞, V91-HL5 [메모]가 저장 뒤에 더해짐)', async ({ page }) => {
   test.setTimeout(60000);
   await fakeShare(page);
   const { errors } = await openNewsDoc(page, 1280);
   const row = page.locator('#newsRoot [data-nc-item="c1"]');
   await row.locator('.nw-title').click({ button: 'right' });
   const items = page.locator('[data-row-item]:visible');
-  await expect(items).toHaveText(['좋아요', '별로예요', '수정', '저장', '공유', '숨기기']); // 평가 두 항목(W4)이 맨 앞
+  await expect(items).toHaveText(['좋아요', '별로예요', '수정', '저장', '메모', '공유', '숨기기']); // 평가 두 항목(W4)이 맨 앞
   await items.filter({ hasText: '공유' }).click();
   await expect.poll(async () => (await got(page)).copied.at(-1)).toBe('가짜 채널 기사\nhttps://example.org/c1');
   expect(errors).toEqual([]);
