@@ -27,13 +27,14 @@ export function toast(message) {
 // [📎 첨부] row under the text: the basket picker part on a file batch. Returns {node, picker, pending(), sent}.
 // going(job): UX-먼저묻고뒤에처리 — files already saved and now going up behind the screen for this row's note or update
 // (the shared upload rows: bar · % · ✕, a failure with [다시]); the chosen-file list above shows only what is not saved yet.
-export function attachRow({id, getBatch, isBusy, say, going = null}) {
+// existing: 같은 자료 안내의 [있는 자료 붙이기](DUP1, 요청 3969) — 노트 창만 켠다(글을 먼저 저장하고 그 노트 id로 붙임).
+export function attachRow({id, getBatch, isBusy, say, going = null, existing = false}) {
   const node = document.createElement('div'), pickerHost = document.createElement('div'), files = document.createElement('div');
   node.dataset.edwAttach = ''; files.dataset.edwAttachFiles = '';
   node.append(pickerHost, files);
   let sent = null;
   if (going) { const host = document.createElement('div'); host.dataset.edwAttachSent = ''; node.append(host); sent = mountUploadRows(host, {has: going}); }
-  const picker = mountBasketPicker(pickerHost, {id, filesHost: files, dropTarget: node, getBatch, isBusy, onChange: () => say(''), onError: say});
+  const picker = mountBasketPicker(pickerHost, {id, filesHost: files, dropTarget: node, getBatch, isBusy, onChange: () => say(''), onError: say, existing});
   return {node, picker, sent, pending: () => getBatch().entries.filter(entry => entry.kind !== 'success').length};
 }
 // S48-30 잘림: 폴더 이름은 8글자까지 다 보이고 그보다 길면 뒤를 '…'로 줄인다(▾는 늘 보임). 버튼은 줄어들지 않고 제목 칸이 양보한다(ed-window.css).
@@ -211,7 +212,8 @@ export function openNoteWindow({text = '', title = '새 노트', rt = window.KPT
   const blockSwitch = blocks && !target ? {on: blockOn, onToggle: on => { blockOn = !!on; viewPrefs.set('note_blocks', blockOn, {rejectable: true}); }} : null;
   // The title box's Enter goes on to the text (it is not a save).
   head.input.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); handle?.editor?.focus(); } });
-  const files = attachRow({id: 'edwNoteAttach', getBatch: batch, isBusy: () => busy || !!upload?.isBusy?.(), say: message => { upload?.onChange?.(); say(message); }});
+  // DUP1: 이 창의 첨부 묶음일 때만 [있는 자료 붙이기](빠른 입력칸 묶음은 그 칸의 다른 저장 길로도 나가므로 끄고 둔다).
+  const files = attachRow({id: 'edwNoteAttach', getBatch: batch, isBusy: () => busy || !!upload?.isBusy?.(), say: message => { upload?.onChange?.(); say(message); }, existing: !upload});
   // 저장을 누른 뒤 글 안 사진·파일이 새 노트의 첨부로 올라가는 동안: 첨부 줄 위에 같은 올리는 줄(사진은 흐린 미리보기 위 막대).
   const waitingHost = document.createElement('div');
   files.node.prepend(waitingHost);
@@ -305,7 +307,7 @@ export function openNoteEditWindow({value, photos, files: edFiles = null, save, 
   let handle = null, savedTitle = title, savedFolder = folder?.get?.() || null;
   const head = titleRow({value: title, folder, placeholder: '제목'});
   head.input.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); handle?.editor?.focus(); } });
-  const files = attach ? attachRow({id: 'edwNoteEditAttach', getBatch: attach.getBatch, isBusy: attach.isBusy, going: attach.going || null, say: message => handle?.say(message)}) : null;
+  const files = attach ? attachRow({id: 'edwNoteEditAttach', getBatch: attach.getBatch, isBusy: attach.isBusy, going: attach.going || null, say: message => handle?.say(message), existing: true}) : null;
   const extra = () => ({title: head.input.value, folder: folder ? (folder.get() || null) : undefined});
   handle = openEdWindow({title: '큰 창에서 수정', doc: value, keepOpen: true, limit: NOTE_TEXT_MAX, head: head.row, foot: files?.node || null, shortcuts: true, photos, files: edFiles, blocks, noteLinks, tasks,
     dirty: () => (files?.pending() || 0) > 0 || head.input.value !== savedTitle || (!!folder && (folder.get() || null) !== savedFolder), placeholder: '노트 본문을 쓰세요',

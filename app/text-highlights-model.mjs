@@ -29,6 +29,35 @@ export function memoQuote(text) {
   return t ? t.slice(0, MEMO_QUOTE_MAX).trim() || null : null;
 }
 export const isHighlight = h => h?.mark_kind === 'highlight';
+// HLS1(요청 3946번, 사용자 2026-12-09): 읽을 거리 글 아래 AI '요약'·'시사점' 칸에도 칠한다. 줄마다 어느 칸인지(source_part, DB 20261209230000):
+// 비움 = 글 본문(지금까지의 모든 줄), 'summary' = 요약 칸, 'implications' = 시사점 칸. 위치(고른 글·앞뒤 글)는 그 칸 글자 기준이라
+// 칠하기·자리 찾기·메모 한 줄·지우기는 모두 같은 칸 줄끼리만 본다(같은 글자가 본문과 요약에 함께 있어도 섞이지 않게). 칸은 넣을 때만 정한다.
+export const PART_BODY = 'body';
+export const HL_PARTS = Object.freeze(['summary', 'implications']);
+export const PART_NAMES = Object.freeze({summary: '요약', implications: '시사점'});
+export const markPart = h => (HL_PARTS.includes(h?.source_part) ? h.source_part : PART_BODY);
+export const partOf = src => (HL_PARTS.includes(src?.part) ? src.part : PART_BODY);
+export const partName = h => PART_NAMES[markPart(h)] || '';
+// 칸 글이 다시 만들어져(AI 요약 갱신) 그 칸 형광펜 자리를 못 찾을 때 그 칸 아래 한 줄(형광펜·메모는 지우지 않는다 — 밑줄 목록에 그대로).
+export const partGoneLine = (part, n) => `${PART_NAMES[part] || '이 칸'}이 새로 만들어져 형광펜 ${n}개 자리를 못 찾았어요 · 형광펜·메모는 밑줄 목록에 그대로 있어요`;
+// 칸 형광펜을 열었는데 그 칸에서 자리를 못 찾을 때(공용 revealMark의 안내 대신).
+export const partGone = part => `${PART_NAMES[part] || '이 칸'}이 새로 만들어져 형광펜 자리를 못 찾았어요 · 형광펜은 그대로 있어요`;
+// 메모(app_memos)는 칸 칸이 없다 — 그 메모의 고른 글을 덮는 형광 줄의 칸을 따른다(memosOfRow와 같은 '고른 글이 칠한 글 안' 규칙).
+// 본문 형광 줄이 덮으면 본문, 아니면 가장 좁게 덮는 칸 줄의 칸, 덮는 줄이 없으면 본문(지금까지의 메모 그대로). marks = 같은 글의 모든 줄.
+export function memoPart(memo, marks) {
+  const q = strip(memo?.quote);
+  if (!q) return PART_BODY;
+  let best = null;
+  for (const h of Array.isArray(marks) ? marks : []) {
+    if (!isHighlight(h) || h.source_type !== memo.target_type || h.source_id !== memo.target_id) continue;
+    const t = strip(h.quote);
+    if (!t || !t.includes(q)) continue;
+    const part = markPart(h);
+    if (part === PART_BODY) return PART_BODY;
+    if (!best || t.length < best.len) best = {part, len: t.length};
+  }
+  return best ? best.part : PART_BODY;
+}
 // 모아 보기(노트 [밑줄]·저장한 글 [밑줄]·News [밑줄]·밑줄 개수·찾기)에 나오는 줄 = 모든 줄(옛 밑줄 + 형광펜, V91-HL4 — S70-16의 '형광은 글 안에만'을 바꿈).
 export const isCollected = h => !!h && typeof h === 'object';
 // 목록 줄 앞 세로 띠 색: 형광 줄은 그 형광 색(공용 색 칸 hl-c-<색>), 옛 밑줄 줄은 ''(갈색 띠 그대로).
@@ -90,7 +119,8 @@ export function edgesOf(full, start, end) {
 // 출처: {type, id, title, media, date, url}. 모양이 틀리면 null(저장하지 않음).
 export function cleanSource(src) {
   if (!src || !HL_TYPES.includes(src.type) || !UUID.test(String(src.id || ''))) return null;
-  return {type: src.type, id: String(src.id), title: oneLine(src.title, 500) || null, media: oneLine(src.media, 200) || null, date: iso(src.date), url: httpUrl(src.url) || null};
+  return {type: src.type, id: String(src.id), title: oneLine(src.title, 500) || null, media: oneLine(src.media, 200) || null, date: iso(src.date), url: httpUrl(src.url) || null,
+    ...(HL_PARTS.includes(src.part) ? {part: src.part} : {})}; // 칸은 요약·시사점 칸에서 고른 글만(본문 출처 모양은 그대로)
 }
 // 서버에 넣을 한 줄(authenticated가 넣을 수 있는 열만). 모양이 틀리면 null.
 // mark: {kind: 'highlight', color} 이면 형광 줄(메모 없음). 비우면 지금까지의 밑줄 줄 — 새 칸을 보내지 않는다(DB 적용 전에도 밑줄 저장은 그대로 된다).
@@ -100,6 +130,7 @@ export function highlightBody(workspaceId, src, quote, {prefix = '', suffix = ''
   const body = {workspace_id: workspaceId, source_type: s.type, source_id: s.id, quote: q, quote_prefix: String(prefix).slice(-EDGE), quote_suffix: String(suffix).slice(0, EDGE),
     memo: cleanMemo(memo), source_title: s.title, source_media: s.media, source_date: s.date, source_url: s.url};
   if (mark?.kind === 'highlight') Object.assign(body, {memo: null, mark_kind: 'highlight', mark_color: markColor(mark.color)});
+  if (s.part) body.source_part = s.part; // HLS1: 본문은 칸을 보내지 않는다(DB 적용 전에도 본문 칠하기는 그대로 된다)
   return body;
 }
 // 출처 꼬리표(노트 › 밑줄 목록 줄 앞): 노트 · 텔레그램 · News(뉴스 기사·사회운동 글).
@@ -201,9 +232,9 @@ export function memoSpots(full, memos) {
 
 const dayOf = v => { const t = Date.parse(v || ''); if (!Number.isFinite(t)) return ''; const d = new Date(t + 9 * 3600e3); return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}-${String(d.getUTCDate()).padStart(2, '0')}`; };
 export const shortDay = v => { const d = dayOf(v); return d ? `${d.slice(5, 7)}/${d.slice(8)}` : ''; };
-// 출처 한 줄: 매체 · 날짜 · 제목.
+// 출처 한 줄: 매체 · 날짜 · 제목 · 칸(요약·시사점 칸 줄만, HLS1).
 export function sourceLine(h) {
-  return [h?.source_media, dayOf(h?.source_date), h?.source_title].map(v => (typeof v === 'string' ? v.trim() : '')).filter(Boolean).join(' · ');
+  return [h?.source_media, dayOf(h?.source_date), h?.source_title, partName(h)].map(v => (typeof v === 'string' ? v.trim() : '')).filter(Boolean).join(' · ');
 }
 // [노트로]: 고른 글(밑줄 여러 개면 차례로) + 메모 + 출처(매체·제목·날짜·원래 주소). 노트 제목은 첫 출처 제목(없으면 '밑줄').
 export function noteOf(list) {
@@ -236,7 +267,7 @@ export function hlHit(h, query) {
 // 고른 칸 출처 → 밑줄 한 줄 모양(저장 전 [노트로]·[복사]에 쓴다).
 export function draftOf(src, quote) {
   const s = cleanSource(src) || {};
-  return {quote: cleanQuote(quote), memo: null, source_title: s.title || null, source_media: s.media || null, source_date: s.date || null, source_url: s.url || null};
+  return {quote: cleanQuote(quote), memo: null, source_title: s.title || null, source_media: s.media || null, source_date: s.date || null, source_url: s.url || null, ...(s.part ? {source_part: s.part} : {})};
 }
 // MML1(요청 3961 '메모를 밑줄처럼'): 메모 하나가 달린 형광 줄 — memosOfRow의 거꾸로. 같은 글(대상 종류·id)의 형광 줄 중
 // 메모의 고른 글(quote)이 그 줄 글 안에 드는 것, 여럿이면 가장 좁게 덮는 줄(memosOfRow와 같은 판정 — 목록 줄의 색 막대가 그 형광 색).

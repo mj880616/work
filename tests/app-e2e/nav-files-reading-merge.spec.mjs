@@ -54,7 +54,8 @@ for (const width of [412, 690, 1280]) test(`${width}: 메뉴 [파일](하위 업
     // 하위 줄 모양은 [일정] 아래 줄과 같은 부품(.nav-sub-btn).
     await expect(page.locator('#appView > .app-nav [data-nav-sub="read"]')).toHaveClass(/nav-sub/);
   } else {
-    await expect(page.locator('#appView .mobile-tabs > button')).toHaveText(['홈', '노트', '일정', '파일', '사진', '메뉴']);
+    // FBB1 펼친폴드하단바: 펼친 폴드(600~760px)는 메뉴 순서의 다음 2칸(읽기·조직·사업)이 하단바에 더 들어간다.
+    await expect(page.locator('#appView .mobile-tabs > button')).toHaveText(width >= 600 ? ['홈', '노트', '일정', '파일', '사진', '읽기', '조직·사업', '메뉴'] : ['홈', '노트', '일정', '파일', '사진', '메뉴']);
   }
   // [파일] → 파일 화면, 하위 [업무 자료] → 업무 자료 화면(옛 자료실).
   await openMenuItem(page, width, 'files');
