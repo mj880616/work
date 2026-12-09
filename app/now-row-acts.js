@@ -126,7 +126,7 @@ const nwTitle = el => el.querySelector('.nw-title')?.textContent || '';
 //   ⋯·우클릭 메뉴 맨 앞에 [좋아요]·[별로예요](누른 것은 끝에 ✓). 다시 누르면 취소. 값은 서버(read-ratings.js → feed-shared.js), 다음 추천(ai-assist home_day_picks)에 쓴다.
 //   PC 마우스 올림 단추에는 넣지 않는다(줄 모양이 평가 값에 따라 다시 그려지지 않게 — 평가 칸·메뉴는 열 때 그 자리에서 만든다).
 // V93-MD7 줄 메뉴 [매체 삭제](2026-12-09 사용자 결정 "ㅇㅇ" — 글 보기 ⋯ [매체 삭제](요청 3895)를 읽을 거리 목록 줄 ⋯·우클릭에도):
-//   mediaOf(item)이 {id, name}을 주는 줄(켠 매체의 글)만 메뉴 맨 끝 경고색 한 줄 [매체 삭제]. 누르면 onRemoveMedia(item, 누른 줄) —
+//   mediaOf(item)이 {id, name}을 주는 줄(켠 매체의 글)만, 마우스 우클릭·Shift+F10 메뉴(V93-MD8 — 손가락 꾹 누르기·⋯ 메뉴에는 없음) 맨 끝 경고색 한 줄 [매체 삭제]. 누르면 onRemoveMedia(item, 누른 줄) —
 //   부르는 화면의 매체 삭제 한 곳(outside-statements.js removeMedia: 확인 → 서버 끔 → 알림 [되돌리기]). 넘기지 않은 화면(홈·노트)은 전처럼 항목 없음.
 //   항목은 메뉴를 열 때 한 번에 정한다(늦게 붙거나 빠지지 않음). 밀기 칸·마우스 단추에는 넣지 않는다(세 칸 기준 S70-65).
 export function bindNowRows(host, {row, itemOf, isSaved = () => false, canDelete = () => false, canEdit = () => false, onEdit = null, onMemo = null, shareOf = null, saved = false, changed = () => {}, enabled = () => true, titleOf = nwTitle, rate = false, mediaOf = null, onRemoveMedia = null} = {}) {
@@ -160,8 +160,13 @@ export function bindNowRows(host, {row, itemOf, isSaved = () => false, canDelete
   const editable = item => !!onEdit && !!canEdit(item);
   const shareData = item => { if (typeof shareOf !== 'function') return null; try { const d = shareOf(item); return d && articleShare(d) ? d : null; } catch { return null; } };
   const mediaData = item => { if (typeof mediaOf !== 'function' || typeof onRemoveMedia !== 'function') return null; try { return mediaOf(item) || null; } catch { return null; } };
-  const mediaItems = item => (mediaData(item) ? [{id: 'media-remove', label: MEDIA_REMOVE_LABEL, icon: ROW_MENU_ICON.delete, last: true}] : []);
-  const menuItems = item => [...(rates ? rateMenuItems(ratingOf(item)) : []), ...rowMenuItems({saved, isSaved: isSaved(item), canDelete: canDelete(item), canEdit: editable(item), canShare: !!shareData(item), canMemo: !!onMemo && !saved}), ...mediaItems(item)];
+  // V93-MD8(2026-12-09 사용자 결정 "폰 목록 줄에는 넣지 않는다 — PC는 우클릭 메뉴, 폰은 글을 열고 ⋯"): 메뉴 항목은 여는 길(via)을 받아 이 한 곳에서 고른다.
+  //   'mouse' = 마우스 우클릭·Shift+F10(넓은 화면 — appMenuPoint가 손가락·좁은 폭을 이미 거름), 'touch' = 손가락 꾹 누르기·줄 ⋯·좁은 폭 고르기 막대 [메뉴].
+  //   [매체 삭제]는 'mouse'에만. 나머지 항목은 두 길이 같다.
+  const mediaItems = (item, via) => (via === 'mouse' && mediaData(item) ? [{id: 'media-remove', label: MEDIA_REMOVE_LABEL, icon: ROW_MENU_ICON.delete, last: true}] : []);
+  const menuItems = (item, via = 'touch') => [...(rates ? rateMenuItems(ratingOf(item)) : []), ...rowMenuItems({saved, isSaved: isSaved(item), canDelete: canDelete(item), canEdit: editable(item), canShare: !!shareData(item), canMemo: !!onMemo && !saved}), ...mediaItems(item, via)];
+  // 우클릭 사건의 여는 길: 손가락이 보낸 것·좁은 폭에서 고르기 막대 [메뉴](PCM3 e.kptuBarMenu)가 보낸 것은 'touch'.
+  const viaOf = e => (e?.pointerType === 'touch' || (e?.kptuBarMenu && !globalThis.matchMedia?.('(min-width:761px)').matches) ? 'touch' : 'mouse');
   // UI-줄밀기 Raindrop식(S68-26, 명진 11/22): 왼쪽으로 밀기 = 오른쪽 끝 칸 [보관]/[보관 풀기]·[숨기기](내가 넣은 기사는 [삭제]).
   // 끝까지 밀어도 칸만 열린다(S70-60) — 일은 칸을 누를 때만. 오른쪽으로 밀기 = 여러 개 선택.
   // S70-64b(명진 11/26 07:46 "전체선택 저장 삭제 만 있음 될 듯? 읽을 거리 선택 메뉴에서는"): 막대 = [전체 선택][저장][삭제].
@@ -201,7 +206,7 @@ export function bindNowRows(host, {row, itemOf, isSaved = () => false, canDelete
     const b = event.target.closest?.('[data-now-more]'); if (!b || !host.contains(b) || !enabled()) return;
     const el = b.closest(row), item = el && itemOf(el); if (!item) return;
     event.preventDefault(); event.stopPropagation();
-    openRowMenu(b, {key: 'now:' + item.type + ':' + item.id, title: (titleOf(el) || '').replace(/\s+/g, ' ').trim(), items: menuItems(item), run: key => run(key, item, el)});
+    openRowMenu(b, {key: 'now:' + item.type + ':' + item.id, title: (titleOf(el) || '').replace(/\s+/g, ' ').trim(), items: menuItems(item, 'touch'), run: key => run(key, item, el)});
   }, true);
   // S51-27 UI-PC우클릭: PC에서 줄을 우클릭(또는 Shift+F10)하면 크롬 기본 메뉴 대신 누른 자리에 같은 [보관][숨기기]([보관] 탭은 [보관 풀기]) — 공용 줄 메뉴(row-menu.js).
   host.addEventListener('contextmenu', event => {
@@ -209,13 +214,13 @@ export function bindNowRows(host, {row, itemOf, isSaved = () => false, canDelete
     const item = itemOf(el); if (!item) return;
     const at = appMenuPoint(event, el); if (!at) return;
     const title = (titleOf(el) || '').replace(/\s+/g, ' ').trim();
-    if (openRowMenu(el, {key: 'now:' + item.type + ':' + item.id, title, items: menuItems(item), at, run: key => run(key, item, el)})) event.preventDefault();
+    if (openRowMenu(el, {key: 'now:' + item.type + ':' + item.id, title, items: menuItems(item, viaOf(event)), at, run: key => run(key, item, el)})) event.preventDefault();
   });
   // PCM2(사용자 결정 2026-12-09 "꾹누르면 우클릭으로 작동"): 손가락 꾹 누르기 = 위 우클릭과 같은 줄 메뉴(누른 자리에). 이 줄은 꾹 누르기가
   // 다른 일에 쓰이지 않는다(고르기는 오른쪽 밀기) — 우클릭은 위 처리 그대로 두고 꾹 누르기만 더한다.
   bindRowMenuInput(host, {item: row, rightClick: false, enabled: () => enabled(), open: (el, at) => {
     const item = itemOf(el); if (!item) return;
-    openRowMenu(el, {key: 'now:' + item.type + ':' + item.id, title: (titleOf(el) || '').replace(/\s+/g, ' ').trim(), items: menuItems(item), at, run: key => run(key, item)});
+    openRowMenu(el, {key: 'now:' + item.type + ':' + item.id, title: (titleOf(el) || '').replace(/\s+/g, ' ').trim(), items: menuItems(item, 'touch'), at, run: key => run(key, item, el)});
   }});
   return swipe;
 }

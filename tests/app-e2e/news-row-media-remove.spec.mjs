@@ -1,9 +1,11 @@
 import { test, expect } from '@playwright/test';
 import { start, openNews } from './helpers/news-server.mjs';
+import { finger, holdTouch } from './helpers/finger.mjs';
 // V93-MD7 (요청 #3908, 사용자 결정 2026-12-09 "ㅇㅇ" — 글 보기 ⋯ [매체 삭제](#3897)를 읽을 거리 목록 줄 메뉴에도):
 // 목록 줄 우클릭·Shift+F10(공용 줄 메뉴 row-menu.js, now-row-acts.js bindNowRows 한 곳) 맨 끝 경고색 [매체 삭제] → 확인 창(매체 이름 한 줄) → [삭제]
 // → 글 보기 ⋯·[매체 ▾] 창과 같은 서버 요청(끔 저장 1건, 지우기 0건) → 알림 [되돌리기]로 다시 켬. 매체 없는 글·꺼진 매체 글은 항목 자체가 없다.
-// 폰(손가락)은 줄 메뉴가 없다(C6 꾹 누르기 = 고르기, 밀기 칸은 세 칸 기준 S70-65 그대로) — 폰의 길은 글 보기 ⋯(news-detail-media-remove.spec.mjs).
+// V93-MD8(사용자 결정 2026-12-09 "폰 목록 줄에는 넣지 않는다"): 손가락 꾹 누르기 줄 메뉴(PCM2)에는 [매체 삭제]가 없다 — 메뉴 항목을 고르는 한 곳
+// (now-row-acts.js menuItems(item, via))이 여는 길을 받아 'mouse'(우클릭·Shift+F10)에만 넣는다. 밀기 칸은 세 칸 기준 S70-65 그대로. 폰의 길은 글 보기 ⋯(news-detail-media-remove.spec.mjs).
 // 서버는 흉내(helpers/news-server.mjs), 매체·글은 가짜.
 const item = (page, id) => page.locator(`#newsRoot [data-nc-item="${id}"]`);
 const menu = page => page.locator('#rowMenu');
@@ -113,8 +115,8 @@ test('목록 줄 우클릭 1280: 매체 없는 글·꺼진 매체 글은 [매체
   expect(errors).toEqual([]);
 });
 
-// 폰 412: 손가락 꾹 누르기는 메뉴가 아니라 고르기(C6), 줄 밀기 칸은 세 칸 기준 그대로 — [매체 삭제]는 글 보기 ⋯가 길(#3897).
-test('목록 줄 412: 밀기 칸은 [수정][저장][숨기기] 그대로 · 줄 메뉴 없음', async ({ page }) => {
+// 폰 412: 줄 밀기 칸은 세 칸 기준 그대로 — [매체 삭제]는 글 보기 ⋯가 길(#3897).
+test('목록 줄 412: 밀기 칸은 [수정][저장][숨기기] 그대로', async ({ page }) => {
   test.setTimeout(90000);
   const { errors, server } = await start(page, 412);
   server.items.find(i => i.id === 'c1').source_key = 'news-fake-a';
@@ -133,4 +135,29 @@ test('목록 줄 412: 밀기 칸은 [수정][저장][숨기기] 그대로 · 줄
   await expect(menu(page)).toBeHidden();
   expect(server.calls.filter(c => c.what === 'app_outside_sources' && c.method !== 'GET')).toEqual([]);
   expect(errors).toEqual([]);
+});
+
+// V93-MD8: 폰 412 손가락 꾹 누르기 = 우클릭과 같은 줄 메뉴(PCM2)지만 [매체 삭제]만 없다. 나머지 항목은 PC 우클릭 메뉴와 같은 차례.
+test('목록 줄 412 꾹 누르기 메뉴: [매체 삭제] 없음 · 나머지는 1280 우클릭 메뉴와 같음', async ({ page }) => {
+  test.setTimeout(90000);
+  const pc = await start(page, 1280);
+  pc.server.items.find(i => i.id === 'c1').source_key = 'news-fake-a';
+  await openNews(page, 1280);
+  const byMouse = await rightClick(page, 'c1');
+  expect(byMouse.at(-1)).toBe('매체 삭제');
+  await page.keyboard.press('Escape');
+  await expect(menu(page)).toBeHidden();
+
+  const phone = await page.context().newPage();
+  await finger(phone);
+  const { errors, server } = await start(phone, 412);
+  server.items.find(i => i.id === 'c1').source_key = 'news-fake-a';
+  await openNews(phone, 412);
+  await holdTouch(item(phone, 'c1'));
+  const byFinger = await names(phone);
+  expect(byFinger).not.toContain('매체 삭제');
+  expect(byFinger).toEqual(byMouse.slice(0, -1));
+  expect(server.calls.filter(c => c.what === 'app_outside_sources' && c.method !== 'GET')).toEqual([]);
+  expect(errors).toEqual([]);
+  expect(pc.errors).toEqual([]);
 });
