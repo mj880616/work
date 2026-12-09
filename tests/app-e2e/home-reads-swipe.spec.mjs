@@ -123,7 +123,7 @@ test('폰 412: 왼쪽 끝까지 밀어도 칸 [보관][숨기기]만 열림(S70-
   await touchTap(page.locator('[data-row-swipe-key="hide"]'));
   await expect(item(page, 1)).toHaveCount(0);
   await expect(reads(page).locator('.journal-head-count')).toHaveText('2');
-  expect(f.patches.at(-1).id).toBe(uid(1));
+  await expect.poll(() => f.patches.at(-1)?.id).toBe(uid(1)); // UI-바로반영(#3885): 화면이 먼저, 서버 쓰기는 뒤에서
   expect(Object.keys(f.patches.at(-1).body).sort()).toEqual(['hidden_at', 'updated_at']);
   expect(f.patches.at(-1).body.hidden_at).toBeTruthy();
   await expect.poll(() => f.signals.some(s => s.article_id === uid(1) && s.action === 'dismiss')).toBe(true);
@@ -131,17 +131,20 @@ test('폰 412: 왼쪽 끝까지 밀어도 칸 [보관][숨기기]만 열림(S70-
   await page.locator('#kptuNotice .kptu-notice-undo').click();
   await expect(item(page, 1)).toBeVisible();
   await expect(reads(page).locator('.journal-head-count')).toHaveText('3');
-  expect(f.patches.at(-1).body.hidden_at).toBeNull();
+  await expect.poll(() => f.patches.at(-1)?.body.hidden_at).toBeNull();
+  expect(f.patches.length).toBe(2);
 
   await swipeTap(page, item(page, 2), 'save');
   await expect(item(page, 2)).toHaveCount(0);
   // S68-27: 보관 = 내 읽을 거리 한 줄(서버 함수) — 표시 표의 별표 칸에는 쓰지 않는다.
+  await expect.poll(() => f.keeps.length).toBe(1);
   expect(f.keeps.at(-1)).toEqual({ p_workspace: 'w', p_source: 'news', p_article: uid(2), p_on: true, p_saved_at: null });
   expect(f.patches.some(p => 'starred_at' in p.body)).toBe(false);
   await expect.poll(() => f.signals.some(s => s.article_id === uid(2) && s.action === 'star')).toBe(true);
   expect(await noticeText(page)).toBe('저장한 글에 넣었어요');
   await page.locator('#kptuNotice .kptu-notice-undo').click();
   await expect(item(page, 2)).toBeVisible();
+  await expect.poll(() => f.keeps.length).toBe(2);
   expect(f.keeps.at(-1)).toMatchObject({ p_article: uid(2), p_on: false });
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   expect(f.errors).toEqual([]);
@@ -225,7 +228,7 @@ test('폰 412: 접힌 \'1개 더\' 안 글도 같은 밀기, 다 처리하면 \'
 
   await swipeTap(page, item(page, 3), 'hide');
   await expect(item(page, 3)).toHaveCount(0);
-  expect(f.patches.at(-1)).toMatchObject({ id: uid(3) });
+  await expect.poll(() => f.patches.at(-1)?.id).toBe(uid(3));
   expect(f.patches.at(-1).body.hidden_at).toBeTruthy();
   await expect(more).toHaveCount(0); // 남은 둘이 모두 펼쳐 보인다
   await expect(shown(page)).toHaveCount(2);
@@ -253,6 +256,7 @@ test('PC 1440: 줄에 마우스를 올리면 [보관][숨기기], 눌러서 보�
   await expect(first.locator('[data-now-act="hide"]')).toBeVisible();
   await first.locator('[data-now-act="save"]').click();
   await expect(item(page, 1)).toHaveCount(0);
+  await expect.poll(() => f.keeps.at(-1)?.p_article).toBe(uid(1));
   expect(f.keeps.at(-1)).toMatchObject({ p_article: uid(1), p_on: true });
   expect(await noticeText(page)).toBe('저장한 글에 넣었어요');
 
@@ -260,7 +264,7 @@ test('PC 1440: 줄에 마우스를 올리면 [보관][숨기기], 눌러서 보�
   await second.hover();
   await second.locator('[data-now-act="hide"]').click();
   await expect(item(page, 2)).toHaveCount(0);
-  expect(f.patches.at(-1)).toMatchObject({ id: uid(2) });
+  await expect.poll(() => f.patches.at(-1)?.id).toBe(uid(2));
   expect(f.patches.at(-1).body.hidden_at).toBeTruthy();
   expect(await noticeText(page)).toBe('숨겼어요');
 
@@ -273,6 +277,6 @@ test('PC 1440: 줄에 마우스를 올리면 [보관][숨기기], 눌러서 보�
   await expect(menu.locator('.row-menu-title')).toHaveText('가상 소식 3');
   await menu.locator('[data-row-item="hide"]').click();
   await expect(item(page, 3)).toHaveCount(0);
-  expect(f.patches.at(-1)).toMatchObject({ id: uid(3) });
+  await expect.poll(() => f.patches.at(-1)?.id).toBe(uid(3));
   expect(f.errors).toEqual([]);
 });

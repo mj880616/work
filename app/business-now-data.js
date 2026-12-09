@@ -8,6 +8,12 @@ import * as M from './business-now-model.mjs';
 const NOW = '/rest/v1/app_business_now';
 const RECS = '/rest/v1/app_business_records';
 const NOW_COLS = 'id,space_id,week_start,body,owner_text,updated_at';
+// V93-BR6: 칸에 덧붙인 자동 줄 표시(auto_lines, migration 20261209110000). 적용 전 서버는 이 칸 읽기·쓰기를 400(42703/PGRST204)으로 거절하므로
+// 칸 없이 다시 읽고(autoReady() false) 화면은 전처럼 기록을 읽기만으로 보인다(덧붙이지 않음). 지울 때: 운영 적용이 확인되면 이 되돌아가기 길을 지운다.
+let withAuto = true;
+const cols = () => (withAuto ? `${NOW_COLS},auto_lines` : NOW_COLS);
+const autoMissing = e => Number(e?.status) === 400 && /42703|PGRST204|auto_lines/.test(`${e?.code || ''} ${e?.message || ''}`);
+export const autoReady = () => withAuto;
 const REC_COLS = 'id,space_id,day,end_day,body,source_kind,source_id,created_at';
 const enc = encodeURIComponent;
 export const BIZ_NOW_EVENT = 'kptu:business-now-changed';
@@ -15,8 +21,10 @@ const wsOf = rt => rt?.context?.read?.()?.workspace?.id || '';
 
 // 지금 상황 행 전부(모든 주 — 처음 채우기는 '행이 하나도 없는 사업'을 봐야 함). 표가 아직 없으면 {missing:true}.
 export async function readNow(rt, workspaceId = wsOf(rt)) {
+  const get = () => rt.api(`${NOW}?workspace_id=eq.${enc(workspaceId)}&select=${cols()}&order=week_start.asc,id.asc&limit=5000`, {singleFlight: false});
   try {
-    const rows = await rt.api(`${NOW}?workspace_id=eq.${enc(workspaceId)}&select=${NOW_COLS}&order=week_start.asc,id.asc&limit=5000`, {singleFlight: false});
+    let rows;
+    try { rows = await get(); } catch (e) { if (!withAuto || !autoMissing(e)) throw e; withAuto = false; rows = await get(); }
     if (!Array.isArray(rows)) throw new Error('now');
     return {missing: false, rows};
   } catch (e) { if (missingTable(e)) return {missing: true, rows: []}; throw e; }
@@ -33,13 +41,14 @@ export async function readWeekRecords(rt, week, workspaceId = wsOf(rt)) {
 }
 // 그 주 지금 상황·담당 쓰기(모델 nextNow가 넣기·고치기를 정함). rows = 읽어 둔 행. 돌려주는 값 = 바뀐 뒤 행 목록.
 export async function writeNow(rt, {rows, spaceId, week, change}, workspaceId = wsOf(rt)) {
+  if ('auto_lines' in (change || {}) && !withAuto) return rows; // 칸이 아직 없는 서버에는 덧붙이지 않는다
   const p = M.nextNow(rows, {spaceId, week}, change);
   if (p.op === 'none') return rows;
   let saved;
   if (p.op === 'insert') {
-    saved = await rt.api(`${NOW}?select=${NOW_COLS}`, {method: 'POST', prefer: 'return=representation', singleFlight: false, body: {workspace_id: workspaceId, ...p.row}});
+    saved = await rt.api(`${NOW}?select=${cols()}`, {method: 'POST', prefer: 'return=representation', singleFlight: false, body: {workspace_id: workspaceId, ...p.row}});
   } else {
-    saved = await rt.api(`${NOW}?id=eq.${enc(p.id)}&workspace_id=eq.${enc(workspaceId)}&select=${NOW_COLS}`, {method: 'PATCH', prefer: 'return=representation', singleFlight: false, body: p.row});
+    saved = await rt.api(`${NOW}?id=eq.${enc(p.id)}&workspace_id=eq.${enc(workspaceId)}&select=${cols()}`, {method: 'PATCH', prefer: 'return=representation', singleFlight: false, body: p.row});
   }
   if (!Array.isArray(saved) || !saved[0]) throw new Error('now');
   window.dispatchEvent(new CustomEvent(BIZ_NOW_EVENT, {detail: {week}}));

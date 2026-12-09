@@ -78,6 +78,15 @@ for(const width of [412,1280])test.describe(`다시 그려도 메뉴 유지 ${wi
     await expandLibraryTree(page);
     const row=page.locator('#documentList [data-lu-document="a-1"] .lu-row-title'),panel=page.locator('#luMorePanel');
     const box=await row.boundingBox(),x=Math.round(box.x+20),y=Math.round(box.y+box.height/2);
+    // STAB-흔들림 #3654: 처음 여는 그 틀부터 누른 자리다(폭을 정하기 전에 자리를 재어 한 틀 동안 어긋났다가 다음 틀에 뛰지 않음).
+    // 연 그 순간(같은 틀)의 자리와 두 틀 뒤 자리를 한 번에 잰다 — 시험이 언제 재든 같은 자리여야 한다.
+    const first=await page.evaluate(({x,y})=>new Promise(done=>{
+      document.elementFromPoint(x,y).dispatchEvent(new MouseEvent('contextmenu',{bubbles:true,cancelable:true,clientX:x,clientY:y,button:2}));
+      const p=document.getElementById('luMorePanel'),a=p.getBoundingClientRect();
+      requestAnimationFrame(()=>requestAnimationFrame(()=>{const b=p.getBoundingClientRect();done({open:!p.hidden,dx:Math.abs(a.x-b.x),dy:Math.abs(a.y-b.y),left:a.x})}));
+    }),{x,y});
+    expect(first.open).toBe(true);expect(first.dx).toBeLessThan(2);expect(first.dy).toBeLessThan(2);expect(Math.abs(first.left-x)).toBeLessThan(2);
+    await page.keyboard.press('Escape');await expect(panel).toBeHidden();
     await page.mouse.click(x,y,{button:'right'});await expect(panel).toBeVisible();
     const before=await panel.boundingBox();
     s.docs.find(d=>d.id==='a-1').title='자료 a-1 바뀜';

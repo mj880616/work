@@ -1,5 +1,6 @@
 import {bindRowSwipe, PICK, EDIT} from './row-swipe.js';
 import {notify} from './small-notice.js';
+import {quickAct} from './quick-act.js'; // UI-바로반영(이슈 3885): 누르면 화면부터, 서버는 뒤에서
 import {setMark, setSaved, sendSignal, unstar, restoreStar, removeMine, restoreMine} from './now-marks.js';
 import {openRowMenu, appMenuPoint, ROW_MENU_ICON} from './row-menu.js';
 import {BOOKMARK_PATH, rowIconButtonHtml} from './row-marks.mjs';
@@ -33,28 +34,59 @@ export const SAVED_LABEL = '저장됨 ✓', SAVED_ARIA = '저장됨 — 누르�
 export const SAVED_TEXT = '저장한 글에 넣었어요', RELEASED_TEXT = '저장한 글에서 삭제했어요';
 export const UNDO_MS = 5000; // 보관 빼기·삭제 되돌리기 알림은 5초(명진 11/19)
 
+// UI-바로반영(요청 이슈 3885, 사용자 2026-12-09 "화면에서는 빠릿하게 보여주고 실제 처리는 백그라운드에서"): 저장·숨기기·저장 빼기·삭제는
+//   누르는 즉시 changed(화면 최종 모양)와 '…했어요 [되돌리기]' 알림을 띄우고, 서버 쓰기(now-marks.js)는 quick-act.js 대기 줄로 뒤에서 보낸다.
+//   한 글(type:id)의 쓰기는 한 줄로 차례대로 — 빠르게 저장→빼기→저장을 눌러도 마지막 뜻만 남는다. 서버가 거절하면 화면을 되돌리고
+//   '저장하지 못했어요 [다시 시도]'. [되돌리기]도 같은 줄로(누르면 바로 되돌아 보이고, 서버는 앞 쓰기가 끝난 뒤에). 환류 기록은 쓰기가 들어간 뒤에.
+export const keyOf = item => `now:${item?.type}:${item?.id}`;
+// 한 글에 한 뜻: apply(화면) · undo(되돌린 화면) · send(서버, opt.keepalive). 알림 [되돌리기]는 거꾸로 한 뜻을 같은 줄에.
+function act(item, {apply, revert, send}) { return quickAct({key: keyOf(item), apply, revert, send}); }
+
 // 보관에서 빼기(별표 끄기) 하나 — 줄 ★·밀기·단추·⋯·우클릭이 모두 부른다. saved: [보관] 목록 칸이면 true(changed 'release'), 아니면 changed('save', false).
 // S68-29: 읽을 거리 화면은 같은 길을 '삭제'로 부른다(text·label로 알림 글만 바꿈 — 서버 일은 같다).
-export async function dropSaved(item, {changed = () => {}, saved = false, text = RELEASED_TEXT, label = RELEASE_ARIA} = {}) {
-  const prev = await unstar(item);
-  sendSignal(item, 'unstar');
-  if (saved) changed(item, 'release', true); else changed(item, 'save', false);
-  notify(text, {label, ms: UNDO_MS, undo: async () => { await restoreStar(item, prev); sendSignal(item, 'star'); changed(item, 'save', true); }});
+// 화면은 곧바로 바뀌고 알림도 곧바로 뜬다. 돌려주는 값({done}: 서버 결과 Promise)은 보통 기다리지 않는다.
+export function dropSaved(item, {changed = () => {}, saved = false, text = RELEASED_TEXT, label = RELEASE_ARIA} = {}) {
+  const ref = {prev: null};
+  const done = act(item, {apply: () => (saved ? changed(item, 'release', true) : changed(item, 'save', false)), revert: () => changed(item, 'save', true),
+    send: async opt => { ref.prev = await unstar(item, opt); sendSignal(item, 'unstar'); }});
+  notify(text, {label, ms: UNDO_MS, undo: () => { restoreSaved(item, ref, changed); }});
+  return {done};
 }
-// 여러 개를 한 번에(읽을 거리 고르기 [삭제]): 하나씩 같은 서버 길, 알림은 하나 — 되돌리면 뺀 것 모두 원래대로. 뺀 개수를 돌려준다.
-export async function dropSavedMany(items, {changed = () => {}, text = n => `${n}개 ${RELEASED_TEXT}`, label = RELEASE_ARIA} = {}) {
-  const done = [];
-  try { for (const item of items) { const prev = await unstar(item); sendSignal(item, 'unstar'); changed(item, 'release', true); done.push({item, prev}); } }
-  catch { notify('저장하지 못했어요 · 잠시 뒤 다시', {error: true}); }
-  if (done.length) notify(text(done.length), {label, ms: UNDO_MS, undo: async () => { for (const {item, prev} of done) { await restoreStar(item, prev); sendSignal(item, 'star'); changed(item, 'save', true); } }});
+// 저장 빼기 되돌리기: 앞 쓰기에서 읽어 둔 원래 보관 시각·폴더로(같은 줄 — 앞 쓰기가 끝난 뒤에 보내므로 ref.prev가 채워져 있다).
+function restoreSaved(item, ref, changed) {
+  return act(item, {apply: () => changed(item, 'save', true), revert: () => changed(item, 'save', false),
+    send: async opt => { await restoreStar(item, ref.prev, opt); sendSignal(item, 'star'); }});
+}
+// 여러 개를 한 번에(읽을 거리 고르기 [삭제]): 글마다 같은 줄, 알림은 하나 — 되돌리면 뺀 것 모두 원래대로. 뺀 개수를 돌려준다.
+export function dropSavedMany(items, {changed = () => {}, text = n => `${n}개 ${RELEASED_TEXT}`, label = RELEASE_ARIA} = {}) {
+  const done = (items || []).filter(Boolean).map(item => {
+    const ref = {prev: null};
+    act(item, {apply: () => changed(item, 'release', true), revert: () => changed(item, 'save', true),
+      send: async opt => { ref.prev = await unstar(item, opt); sendSignal(item, 'unstar'); }});
+    return {item, ref};
+  });
+  if (done.length) notify(text(done.length), {label, ms: UNDO_MS, undo: () => { for (const {item, ref} of done) restoreSaved(item, ref, changed); }});
   return done.length;
 }
 // 내가 넣은 기사 [삭제] — 줄 단추·⋯·우클릭·밀기와 상세 [삭제]가 같이 부른다. 공용 기사 행은 지우지 않는다(now-marks.js removeMine).
-export async function deleteMine(item, {changed = () => {}} = {}) {
-  const prev = await removeMine(item);
-  if (prev?.starred_at) sendSignal(item, 'unstar');
-  changed(item, 'delete', true);
-  notify('삭제했어요', {label: '기사 삭제', ms: UNDO_MS, undo: async () => { await restoreMine(item, prev); if (prev?.starred_at) sendSignal(item, 'star'); changed(item, 'delete', false); }});
+export function deleteMine(item, {changed = () => {}} = {}) {
+  const ref = {prev: null};
+  const done = act(item, {apply: () => changed(item, 'delete', true), revert: () => changed(item, 'delete', false),
+    send: async opt => { ref.prev = await removeMine(item, opt); if (ref.prev?.starred_at) sendSignal(item, 'unstar'); }});
+  notify('삭제했어요', {label: '기사 삭제', ms: UNDO_MS, undo: () => {
+    act(item, {apply: () => changed(item, 'delete', false), revert: () => changed(item, 'delete', true),
+      send: async opt => { await restoreMine(item, ref.prev, opt); if (ref.prev?.starred_at) sendSignal(item, 'star'); }});
+  }});
+  return {done};
+}
+// 숨기기·저장 켜고 끄기 한 뜻(on): 화면 changed(kind, on) → 서버 → 환류 기록. 되돌리기는 같은 함수에 !on.
+function setHidden(item, on, changed) {
+  return act(item, {apply: () => changed(item, 'hide', on), revert: () => changed(item, 'hide', !on),
+    send: async opt => { await setMark(item, 'dismiss', on, opt); sendSignal(item, on ? 'dismiss' : 'undismiss'); }});
+}
+function setStar(item, on, changed) {
+  return act(item, {apply: () => changed(item, 'save', on), revert: () => changed(item, 'save', !on),
+    send: async opt => { await setSaved(item, on, opt); sendSignal(item, on ? 'star' : 'unstar'); }});
 }
 
 // 줄에 올리면 나오는 마우스 아이콘(밀기를 못 하는 기기용, V91-HL5 시안 2-가): 책갈피(저장 · 저장 풀기)·메모·눈 가림(숨기기). 폰 폭에서는 CSS가 감춘다.
@@ -97,35 +129,33 @@ export function bindNowRows(host, {row, itemOf, isSaved = () => false, canDelete
   const rates = !!rate && !saved;
   if (rates) { loadRatings(); globalThis.window?.addEventListener?.('kptu:view-changed', () => { if (host.isConnected) loadRatings(); }); }
   const fail = () => notify('저장하지 못했어요 · 잠시 뒤 다시', {error: true});
-  const busy = new Set(); // 같은 글을 빠르게 두 번 눌러도 한 번만
-  // 하나를 하고 되돌리기 길을 알림에 건다.
+  const busy = new Set(); // 평가만: 같은 글을 빠르게 두 번 눌러도 한 번만(저장·숨기기는 quick-act 줄이 마지막 뜻만 남긴다)
+  // 하나를 하고 되돌리기 길을 알림에 건다. 저장·숨기기·빼기·삭제는 화면을 곧바로 바꾸고 서버는 뒤에서(UI-바로반영 이슈 3885).
   async function run(key, item) {
-    const id = item.type + ':' + item.id;
     if (key === 'edit') { if (onEdit && editable(item)) onEdit(item); return; }
     if (key === 'memo') { if (onMemo) onMemo(item); return; }
     if (key === 'share') { const d = shareData(item); if (d) await shareArticleLink(d); return; }
-    if (busy.has(id)) return;
-    busy.add(id);
-    try {
-      if (rates && RATE_KEYS[key]) {
-        // 평가는 목록 줄을 바꾸지 않는다(changed를 부르지 않음 — 칸·메뉴는 열 때 read-ratings.js 값으로 만든다).
-        const pressed = RATE_KEYS[key], next = await rateItem(item, pressed);
-        notify(ratedText(next, pressed));
-        return;
-      }
-      if (key === 'hide') {
-        await setMark(item, 'dismiss', true); sendSignal(item, 'dismiss'); changed(item, 'hide', true);
-        notify('숨겼어요', {label: '글 숨기기', undo: async () => { await setMark(item, 'dismiss', false); sendSignal(item, 'undismiss'); changed(item, 'hide', false); }});
-      } else if (key === 'release' || key === 'unstar' || (key === 'save' && isSaved(item))) {
-        await dropSaved(item, {changed, saved});
-      } else if (key === 'save') {
-        await setSaved(item, true); sendSignal(item, 'star'); changed(item, 'save', true);
-        notify(SAVED_TEXT, {label: SAVE_LABEL, undo: async () => { await setSaved(item, false); sendSignal(item, 'unstar'); changed(item, 'save', false); }});
-      } else if (key === 'delete' && canDelete(item)) {
-        await deleteMine(item, {changed});
-      }
-    } catch { fail(); }
-    finally { busy.delete(id); }
+    if (rates && RATE_KEYS[key]) {
+      const id = item.type + ':' + item.id;
+      if (busy.has(id)) return;
+      busy.add(id);
+      // 평가는 목록 줄을 바꾸지 않는다(changed를 부르지 않음 — 칸·메뉴는 열 때 read-ratings.js 값으로 만든다).
+      try { const pressed = RATE_KEYS[key], next = await rateItem(item, pressed); notify(ratedText(next, pressed)); }
+      catch { fail(); }
+      finally { busy.delete(id); }
+      return;
+    }
+    if (key === 'hide') {
+      setHidden(item, true, changed);
+      notify('숨겼어요', {label: '글 숨기기', undo: () => { setHidden(item, false, changed); }});
+    } else if (key === 'release' || key === 'unstar' || (key === 'save' && isSaved(item))) {
+      dropSaved(item, {changed, saved});
+    } else if (key === 'save') {
+      setStar(item, true, changed);
+      notify(SAVED_TEXT, {label: SAVE_LABEL, undo: () => { setStar(item, false, changed); }});
+    } else if (key === 'delete' && canDelete(item)) {
+      deleteMine(item, {changed});
+    }
   }
   const editable = item => !!onEdit && !!canEdit(item);
   const shareData = item => { if (typeof shareOf !== 'function') return null; try { const d = shareOf(item); return d && articleShare(d) ? d : null; } catch { return null; } };
@@ -148,25 +178,15 @@ export function bindNowRows(host, {row, itemOf, isSaved = () => false, canDelete
     run: (key, el) => { const item = itemOf(el); if (item) run(key, item); },
     select: attr ? {attr, label: '선택한 글', acts: () => saved ? [{key: 'release', label: RELEASE_LABEL, danger: true}] : [{key: 'save', label: SAVE_LABEL}, {key: 'hide', label: PICK_HIDE_LABEL, danger: true}],
       run: (key, ids) => runMany(key, ids.map(id => host.querySelector(`${row.slice(0, -1)}="${CSS.escape(id)}"]`)).map(el => el && itemOf(el)).filter(Boolean))} : null});
-  // 고른 글 여러 개를 한 번에: 하나씩 같은 서버 길(now-marks.js)로 하고, 알림은 하나 'n개 …했어요 [되돌리기]'(되돌리면 고른 것 모두 원래대로).
-  async function runMany(key, items) {
-    const done = [];
-    try {
-      for (const item of items) {
-        if (key === 'hide') { await setMark(item, 'dismiss', true); sendSignal(item, 'dismiss'); changed(item, 'hide', true); done.push({item}); }
-        else if (key === 'save') { if (isSaved(item)) continue; await setSaved(item, true); sendSignal(item, 'star'); changed(item, 'save', true); done.push({item}); }
-        else if (key === 'release') { const prev = await unstar(item); sendSignal(item, 'unstar'); if (saved) changed(item, 'release', true); else changed(item, 'save', false); done.push({item, prev}); }
-      }
-    } catch { fail(); }
+  // 고른 글 여러 개를 한 번에: 글마다 같은 서버 길(now-marks.js)·같은 줄(quick-act)로 화면부터 바꾸고, 알림은 하나 'n개 …했어요 [되돌리기]'(되돌리면 고른 것 모두 원래대로).
+  function runMany(key, items) {
+    if (key === 'release') { dropSavedMany(items, {changed: (item, k, on) => (saved || k !== 'release' ? changed(item, k, on) : changed(item, 'save', false))}); return; }
+    const done = items.filter(item => key === 'hide' || (key === 'save' && !isSaved(item)));
     if (!done.length) return;
-    const n = done.length, text = key === 'hide' ? `${n}개 숨겼어요` : key === 'save' ? `${n}개 ${SAVED_TEXT}` : `${n}개 ${RELEASED_TEXT}`;
-    notify(text, {label: key === 'hide' ? '글 숨기기' : key === 'save' ? SAVE_LABEL : RELEASE_ARIA, ms: UNDO_MS, undo: async () => {
-      for (const {item, prev} of done) {
-        if (key === 'hide') { await setMark(item, 'dismiss', false); sendSignal(item, 'undismiss'); changed(item, 'hide', false); }
-        else if (key === 'save') { await setSaved(item, false); sendSignal(item, 'unstar'); changed(item, 'save', false); }
-        else { await restoreStar(item, prev); sendSignal(item, 'star'); changed(item, 'save', true); }
-      }
-    }});
+    const one = key === 'hide' ? setHidden : setStar;
+    for (const item of done) one(item, true, changed);
+    const n = done.length, text = key === 'hide' ? `${n}개 숨겼어요` : `${n}개 ${SAVED_TEXT}`;
+    notify(text, {label: key === 'hide' ? '글 숨기기' : SAVE_LABEL, ms: UNDO_MS, undo: () => { for (const item of done) one(item, false, changed); }});
   }
   host.addEventListener('click', event => {
     const b = event.target.closest?.('[data-now-act]'); if (!b || !host.contains(b)) return;

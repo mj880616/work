@@ -83,8 +83,10 @@ for(const width of [1440,412])test(`${width}: 이번 주 주간 보고 칸 — �
   const rowOf=name=>dlg.locator('.biz-sum-table tbody tr',{has:page.locator('td:nth-child(1)',{hasText:name})});
   const withReport=dlg.locator('.biz-sum-table tbody tr',{hasText:TASK_WITH}).first();
   const empty=dlg.locator('.biz-sum-table tbody tr',{hasText:TASK_EMPTY}).first();
-  await expect(withReport.locator('[data-bp-recs]')).toHaveCount(0); // 진행 칸 글이 비어 있으면 보고 제목은 접지 않고 칸에 바로 보인다(12/5 결정)
-  await expect(withReport.locator('[data-bp-rec-inline]')).toContainText('합성 간담회');
+  // V93-BR6(12/9, 12/5 '읽기만으로 바로 보임'을 바꿈): 빈 칸이던 보고 있는 줄은 보고 제목이 칸 글(사람 글과 같은 줄)로 들어오고, 원본은 접힘으로.
+  await expect(withReport.locator('.biz-hand-line')).toContainText(['합성 간담회']);
+  await expect(withReport.locator('[data-bp-rec-inline]')).toHaveCount(0);
+  await expect(withReport.locator('[data-bp-recs]')).toHaveText(/이번 주 기록 1/);
   await expect(empty).toBeVisible();
   await expect(empty.locator('[data-bp-recs]')).toHaveCount(0); // 그 주 기록이 없으면 '이번 주 기록'도 없다
   // ② 보고 없는 줄의 진행 칸: 누르면 글 칸, Ctrl+Enter 저장.

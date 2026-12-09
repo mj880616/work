@@ -37,6 +37,7 @@ for (const width of [412, 884, 1440]) {
     await page.locator('#nowDetail [data-nd-act="star"]').click();
     await expect(page.locator('#nowDetail [data-nd-act="star"]')).toHaveAttribute('aria-pressed', 'true');
     // S68-27 READ-보관기록일원화: 보관(별표)의 원본은 읽을 거리 줄 — 표시 표의 별표 칸에는 쓰지 않는다.
+    await expect.poll(() => server.calls.filter(c => c.what === 'reading_keep').length).toBeGreaterThan(0); // UI-바로반영(#3885): 화면이 먼저, 서버 쓰기는 뒤에서
     expect(server.calls.filter(c => c.what === 'reading_keep')[0].body).toEqual({ p_workspace: 'w', p_source: 'news', p_article: 'c1', p_on: true, p_saved_at: null });
     expect(server.calls.some(c => c.what === 'app_news_marks' && c.method !== 'GET' && c.body && 'starred_at' in c.body)).toBe(false);
     if (width <= 760) await page.goBack();
@@ -85,7 +86,9 @@ for (const width of [412, 884, 1440]) {
     // 별표 빼기 = 읽을 거리 줄을 지우고 폴더도 서버가 함께 비움, 이 칸에서 빠짐. 뒤로가기 한 번 = 목록.
     await item(page, 'c1').locator('[data-nc-star]').click();
     await expect(root(page).locator('[data-nc-item]')).toHaveCount(0);
+    await expect.poll(() => server.calls.filter(c => c.what === 'reading_keep').at(-1)?.body.p_on).toBe(false); // UI-바로반영(#3885): 화면이 먼저, 서버 쓰기는 뒤에서
     expect(server.calls.filter(c => c.what === 'reading_keep').at(-1).body).toMatchObject({ p_article: 'c1', p_on: false });
+    await expect.poll(() => server.items.find(i => i.id === 'c1').folder_id).toBeNull();
     expect(server.items.find(i => i.id === 'c1')).toMatchObject({ starred_at: null, folder_id: null });
     await page.goBack();
     await expect(root(page).locator('[data-nc-item]')).toHaveCount(5);
