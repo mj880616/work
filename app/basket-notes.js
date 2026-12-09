@@ -743,6 +743,7 @@ export function mountNotes(host, {esc, rt = window.KPTURuntime, onOpenChange = (
         await boardLinks.removeMany({textIds:[id], boardId})?.saved;
         showToast('노트로 만들었어요.');
       },
+      textsLoaded:() => boardLinks.load(), // 연 직후 붙여넣기: 상자 목록 읽기가 끝날 때까지(이미 읽었으면 바로)
       canText:() => boardLinks.checkTexts(), mapReady:() => boardLinks.mindmapReady(), canMap:() => boardLinks.checkMindmap(), frameReady:() => boardLinks.frameReady(),
       // S69-91 ①: 글자·도형·꾸미기(꾸미기 칸)·선 넣기(선 점 끝 칸) — 칸이 없는 서버면 단추를 빼고, 눌러도 '준비 중' 한 줄.
       decorReady:() => boardLinks.decorReady(), canDecor:() => boardLinks.checkDecor(), branchReady:() => boardLinks.branchReady(), canBranch:() => boardLinks.checkBranch(), linesReady:() => boardLinks.linesReady(), canLines:() => boardLinks.checkLines(), toast:showToast,

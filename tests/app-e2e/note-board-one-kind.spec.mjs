@@ -18,6 +18,7 @@ const lookOf = l => l.evaluate(el => {
 });
 // 고른 칸 위 막대의 보이는 단추 글자(줄 하나).
 const barLabels = page => bar(page).locator('.nb-bar-main > button').evaluateAll(bs => bs.filter(b => !b.hidden && b.getClientRects().length).map(b => b.textContent.trim()));
+const CARD_BAR = ['글자', '가−', '가+', '+ 하위', '+ 형제', '수정', '삭제', '…']; // S87-09b: 아이콘 + 제목 카드는 색·테두리·모양이 그려지지 않아 막대에도 없다
 const FULL = ['색', '테두리', '글자', '모양', '가−', '가+', '+ 하위', '+ 형제', '수정', '삭제', '…'];
 const cardPlace = (rows, id = 'n1') => rows.find(r => r.id === id).metadata.boards[BID];
 
@@ -73,14 +74,16 @@ test('PC 1280: [+ 상자]·연결점에서 뻗은 칸·[+ 하위]·노트 카드
   const card = page.locator('[data-nb-card="n1"]');
   await expect(async () => { // 새로 그린 칸(저장 뒤 다시 그림)이 자리 잡을 때까지
     const looks = await Promise.all([nbNode(page, '상자 칸'), nbNode(page, '뻗은 칸'), nbNode(page, '하위 칸'), start, card].map(lookOf));
-    for (const [i, l] of looks.entries()) expect(l, `칸 ${i}`).toEqual(looks[0]);
+    const last = looks.length - 1;
+    for (const [i, l] of looks.slice(0, last).entries()) expect(l, `칸 ${i}`).toEqual(looks[0]); // 노트 카드(마지막)는 S87-09 A안: 상자 없는 아이콘 + 제목 — 글자만 같은 크기·굵기
+    expect(looks[last]).toMatchObject({ size: '14px', weight: '400', shadow: 'none' });
     expect(looks[0]).toMatchObject({ size: '14px', weight: '400', style: 'solid', border: '1px' });
   }).toPass({ timeout: 5000 });
   // 같은 막대(카드의 [수정] = 보드에 보일 글자, […] = 노트 메뉴).
   for (const l of [nbNode(page, '상자 칸'), nbNode(page, '뻗은 칸'), nbNode(page, '하위 칸'), card]) {
     await page.keyboard.press('Escape');
     await choose(page, l, false);
-    expect(await barLabels(page), await l.textContent()).toEqual(FULL);
+    expect(await barLabels(page), await l.textContent()).toEqual(await l.getAttribute('data-nb-card') !== null ? CARD_BAR : FULL);
   }
   // 카드 막대로 글자 크게·굵게 → 노트 자리 정보에 저장, 상자와 같은 크기 단계.
   await bar(page).locator('[data-nb-font="1"]').click();
@@ -156,7 +159,9 @@ test('폰 412: [+ 상자]·[+ 하위]·노트 카드가 같은 모양·같은 �
   const card = page.locator('[data-nb-card="n1"]');
   await expect(async () => {
     const looks = await Promise.all([nbNode(page, '상자 칸'), nbNode(page, '하위 칸'), start, card].map(lookOf));
-    for (const [i, l] of looks.entries()) expect(l, `칸 ${i}`).toEqual(looks[0]);
+    const last = looks.length - 1;
+    for (const [i, l] of looks.slice(0, last).entries()) expect(l, `칸 ${i}`).toEqual(looks[0]); // 노트 카드(마지막)는 S87-09 A안: 상자 없는 아이콘 + 제목 — 글자만 같은 크기·굵기
+    expect(looks[last]).toMatchObject({ size: '14px', weight: '400', shadow: 'none' });
     expect(looks[0]).toMatchObject({ size: '14px', weight: '400', style: 'solid', border: '1px' });
   }).toPass({ timeout: 5000 });
   const unselect = async () => { const b = await nbBlank(page); await page.touchscreen.tap(b.x, b.y); await expect(bar(page)).toBeHidden(); }; // 고른 칸을 다시 누르면 고치기, 고른 채 꾹 누르면 함께 고르기
@@ -165,7 +170,7 @@ test('폰 412: [+ 상자]·[+ 하위]·노트 카드가 같은 모양·같은 �
   const boxBar = await barLabels(page);
   await unselect();
   await choose(page, card, true);
-  expect(await barLabels(page)).toEqual(boxBar);
+  expect(await barLabels(page)).toEqual(CARD_BAR);
   expect(boxBar).toEqual(FULL);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await bar(page).locator('[data-nb-bar-del]').tap();
