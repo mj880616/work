@@ -7,6 +7,7 @@
 //   배율을 넣어 다시 그린다(칸막이의 sandbox·CSP는 그대로 — 바깥에서 안을 만지지 않는다).
 import {viewPrefs, NOTE_ZOOMS} from './view-prefs.js';
 import {bindZoomPct} from './zoom-pct.js';
+import {docIconSvg} from './icons.js'; // RT1 읽기 도구 줄 A안: [−][+]는 공용 아이콘 단추 그림(icons.js)
 
 export {NOTE_ZOOMS};
 export const NOTE_ZOOM_EVENT = 'kptu:note-zoom';
@@ -36,11 +37,13 @@ export function stepNoteZoom(dir) {
 export const zoomScale = (zoom = noteZoom()) => zoom / 100;
 
 // [−] 100% [+] 작은 묶음. 모든 묶음이 같은 값을 보인다(하나를 누르면 다른 곳도 바뀜).
+// RT1(요청 #3677, UI-원문막대A안): 단추 모양은 저장한 글·읽을 거리 [복사][−][+][⋯]와 같은 공용 아이콘 단추(.ds-doc-icon, 선·틀 없음) —
+// 묶음 틀(.ds-seg)은 없다. 묶음 칸이 곧 아이콘 줄(.ds-doc-icons)이라 어디에 두어도 같은 모양이다. 가운데 비율은 같은 단추에 글자(100% ▾).
 export function zoomControl() {
   const node = document.createElement('span');
-  node.className = 'nz-zoom ds-seg'; node.dataset.noteZoom = ''; node.setAttribute('role', 'group'); node.setAttribute('aria-label', '내용 크기');
-  const make = (key, text, label) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'ds-seg-btn'; b.dataset[key] = ''; b.textContent = text; b.setAttribute('aria-label', label); b.title = label; return b; };
-  const out = make('noteZoomOut', '−', '내용 작게'), reset = make('noteZoomReset', '100%', '내용 크기'), into = make('noteZoomIn', '+', '내용 크게');
+  node.className = 'nz-zoom ds-doc-icons'; node.dataset.noteZoom = ''; node.setAttribute('role', 'group'); node.setAttribute('aria-label', '내용 크기');
+  const make = (key, icon, label) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'ds-doc-icon'; b.dataset[key] = ''; if (icon) b.innerHTML = docIconSvg(icon); b.setAttribute('aria-label', label); b.title = label; return b; };
+  const out = make('noteZoomOut', 'minus', '내용 작게'), reset = make('noteZoomReset', '', '내용 크기'), into = make('noteZoomIn', 'plus', '내용 크게');
   node.append(out, reset, into);
   const pct = bindZoomPct(reset, {levels: NOTE_ZOOMS, now: noteZoom, choose: setNoteZoom, label: '내용 크기'});
   const paint = () => {
@@ -65,7 +68,7 @@ export function zoomFoldControl() {
   const id = 'nzPop' + Math.random().toString(36).slice(2, 8);
   zoom.node.id = id;
   const btn = document.createElement('button');
-  btn.type = 'button'; btn.className = 'basket-icon-button nz-fold-btn'; btn.dataset.noteZoomToggle = '';
+  btn.type = 'button'; btn.className = 'ds-doc-icon nz-fold-btn'; // RT1: 같은 아이콘 단추 모양 btn.dataset.noteZoomToggle = '';
   btn.setAttribute('aria-label', '글 크기'); btn.title = '글 크기';
   btn.setAttribute('aria-expanded', 'false'); btn.setAttribute('aria-controls', id);
   btn.innerHTML = '<span class="nz-fz" aria-hidden="true"><b>가</b><i>가</i></span>';

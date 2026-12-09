@@ -737,7 +737,7 @@ html.nb-drag-on, html.nb-drag-on body { overscroll-behavior:none; }
 #appView #basketView .nz-fz b { font-size:17px; font-weight:var(--ds-weight-medium); }
 #appView #basketView .nz-fz i { font-style:normal; font-size:11px; margin-left:-1px; }
 @media (max-width:599px) {
-  #appView #basketView .note-head-main .nz-fold > button.nz-fold-btn { display:inline-flex; }
+  #appView #basketView .note-head-main .nz-fold > button.nz-fold-btn { display:inline-grid; } /* RT1: 모양은 공용 .ds-doc-icon */
   #appView #basketView .note-head-main .nz-fold > .nz-zoom { position:absolute; z-index:20; top:calc(100% + 4px); right:0; width:max-content; max-width:none; overflow:visible; flex-wrap:nowrap; padding:4px; background:var(--kptu-surface); border:var(--ds-line-width) solid var(--ds-line); border-radius:var(--ds-radius-box); box-shadow:var(--kptu-shadow-float); }
   #appView #basketView .note-head-main .nz-fold:not(.nz-open) > .nz-zoom { display:none; }
 }
