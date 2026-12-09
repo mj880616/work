@@ -27,8 +27,10 @@ for(const width of [1280,760,412]){
     await openHome(page,{features:[],menuLayout:null});await settle(page);
     await expect.poll(async()=>{const p=await placed(page);return [...p.sheet,...p.pc].filter(v=>OP.includes(v)||v==='ledger')}).toEqual([]);
     const p=await placed(page);
-    expect(p.sheet).toEqual(['read','team']); // NAV-잊지말기메뉴뺌: 잊지 말기 칸 없음(홈 줄로만). // NAV-파일안브리핑: 브리핑 룸은 [파일] 안. // S71-61: HWP 편집은 메뉴가 아님(노트 안). NAV-파일·읽기합침: [읽기]·[파일] 칸
-    expect(p.bar).toEqual(['home','note','calendar','files','photos']);
+    // FBB1 펼친폴드하단바: 펼친 폴드(600~760px)는 하단바에 그 다음 2칸(읽기·조직·사업)이 더 들어가고 [메뉴] 창에서 빠진다.
+    const wide=width>=600&&width<=760;
+    expect(p.sheet).toEqual(wide?[]:['read','team']); // NAV-잊지말기메뉴뺌: 잊지 말기 칸 없음(홈 줄로만). // NAV-파일안브리핑: 브리핑 룸은 [파일] 안. // S71-61: HWP 편집은 메뉴가 아님(노트 안). NAV-파일·읽기합침: [읽기]·[파일] 칸
+    expect(p.bar).toEqual(wide?['home','note','calendar','files','photos','read','team']:['home','note','calendar','files','photos']);
     // [읽기] 칸은 있고(저장한 글은 모두에게), 그 안 운영자 줄(읽을 거리·아스날)만 빠진다 — 칸을 누르면 저장한 글.
     expect(await page.locator('#appView [data-menu-id="read"]').first().getAttribute('data-view')).toBe('reading');
     if(width>760)await expect(page.locator('#appNav [data-nav-sub="read"] .nav-sub-btn')).toHaveText(['저장한 글']);
@@ -52,10 +54,11 @@ for(const width of [1280,760,412]){
     await openHome(page,{features:OPERATOR_MENU_FEATURES});await settle(page);
     const p=await placed(page);
     // NAV-파일·읽기합침: 저장값의 옛 자료실·파일은 [파일] 한 칸, 읽을 거리·저장한 글·아스날은 [읽기] 한 칸, 통화·텔레그램은 내 프로필 줄이라 빠진다.
-    expect(p.sheet).toEqual(['files','photos','read']); // NAV-파일안브리핑: 저장값 brief는 [파일]로 읽음. // S71-61: 저장값의 hwp는 건너뜀
+    const wide=width>=600&&width<=760; // FBB1: 펼친 폴드는 위 메뉴 맨 앞 2칸(파일·사진)이 하단바로
+    expect(p.sheet).toEqual(wide?['read']:['files','photos','read']); // NAV-파일안브리핑: 저장값 brief는 [파일]로 읽음. // S71-61: 저장값의 hwp는 건너뜀
     // 운영자는 메뉴 순서를 저장해 둔 사람(OPERATOR_MENU_LAYOUT)이라 PC 왼쪽 메뉴도 그 저장 순서(하단바 칸 → 위 메뉴 → 아래 칸)다.
     expect(p.pc).toEqual(['home','note','calendar','team','files','photos','read']); // NAV-잊지말기메뉴뺌: 저장값의 하단바 잊지 말기 자리에는 다른 기본 칸(노트)이 선다. // S69-71: '쓰는 법'은 계정 메뉴 안
-    expect(p.bar).toEqual(['home','note','calendar','team']);
+    expect(p.bar).toEqual(wide?['home','note','calendar','team','files','photos']:['home','note','calendar','team']);
     await page.screenshot({path:`docs/design/screens/s61-41/menu-operator-${width}.png`});
     expect(errors).toEqual([]);
   });
