@@ -149,7 +149,7 @@ import { paintNoteSource } from './note-import-view.js';
 import { busyTitle, noteSource } from './note-import-model.mjs';
 import {word} from './brand/brand.mjs';
 import {sbActHtml, sbAllHtml} from './select-bar-model.mjs';
-import {fitSelectBar, paintSelectAll} from './select-bar.js';
+import {fitSelectBar, paintSelectAll, bindSelectBarMenu} from './select-bar.js'; // PCM3 막대 [메뉴]
 // UI-검색창하나로(S70-54): 노트 찾기는 맨 위 칸(화면 찾기 등록), 목록 머리 ⋯는 맨 위 줄 단추 자리(screen-find.js 상자)로.
 import {registerScreenFind, refreshScreenFind, findFor} from './screen-find.js';
 // UI-고르기막대(S69-85): 노트 고르기 막대도 공용 모양 — [전체 선택][폴더로 옮기기][삭제](좁으면 아이콘만 → ⋯).
@@ -585,7 +585,10 @@ export function mountNotes(host, {esc, rt = window.KPTURuntime, onOpenChange = (
   // [폴더로 옮기기]·[삭제]·[전체 선택]은 그동안 막대에서 떼어 둔다(숨김 아님 — 이 함수 하나가 떼고 붙임). 끝나면 원래대로.
   let selDragging = false; // 끄는 중인가(showHover가 공용 끌기 부품 표시 re-active로 바꾼다)
   let parkedActs = null; // 끄는 동안 막대에서 떼어 둔 단추(끝나면 제자리)
-  function paintSelectBar() { paintSelectBarNow(); fitSelectBar(host.querySelector('[data-nx-select-bar]')); }
+  function paintSelectBar() { paintSelectBarNow(); const bar = host.querySelector('[data-nx-select-bar]'); bindSelectBarMenu(bar, {count:barCount, rows:barRows}); fitSelectBar(bar); }
+  // PCM3(2026-12-09 사용자 결정, 대안 ①): 막대 [메뉴] = 고른 줄의 메뉴(여러 개면 막대 동작만 — 공용 select-bar.js). 여기서는 '고른 줄'과 개수만(끄는 중은 0개).
+  function barCount() { return pick.active && !selDragging ? pick.size : 0; }
+  function barRows() { return [...host.querySelectorAll('.nx-row.nx-picked, .ft-row.nx-folder.ft-picked')]; }
   // S70-35: [목록] 머리 줄은 고르기 막대가 떠 있으면 막대 바로 아래에 붙는다(둘이 겹치지 않게 막대 높이를 --nx-bar-h로 넘긴다, 숨으면 0).
   if (globalThis.ResizeObserver) new ResizeObserver(([e]) => { const h = `${Math.ceil(e.target.hidden ? 0 : e.borderBoxSize?.[0]?.blockSize ?? e.target.offsetHeight)}px`; if (list.style.getPropertyValue('--nx-bar-h') !== h) list.style.setProperty('--nx-bar-h', h); }).observe(host.querySelector('[data-nx-select-bar]'));
   function paintSelectBarNow() {
@@ -2646,13 +2649,14 @@ export function mountNotes(host, {esc, rt = window.KPTURuntime, onOpenChange = (
     noteSort = next; viewPrefs.set('note_sort', next, {rejectable:true}); renderList();
     notify(next === 'manual' ? '노트를 끌어서 순서를 바꿀 수 있어요.' : '노트를 수정한 날 순서로 보여요.');
   }
-  // A row's ⋯ (pressed, right-clicked or long-pressed): in select mode a picked row's menu is for all picked ones.
+  // A row's ⋯ (pressed, right-clicked or long-pressed): in select mode a picked row's menu is for all picked ones (only that row picked = its own menu).
   function rowMenu(b) {
     if (busy || (selected && (!splitOpen() || editing))) return; // 두 칸에서 노트를 읽을 때도 왼쪽 나무 줄 메뉴가 열린다(고칠 때는 아님)
     const noteId = b.dataset.noteRowMore, folderId = b.dataset.nxFolderMore;
     const key = noteId ? 'n:' + noteId : 'f:' + folderId;
     if (pick.active && folderId === OUTSIDE) return;
-    if (pick.active) { if (!pick.has(key)) { pick.add(key); renderList(); b = host.querySelector(noteId ? `[data-note-row-more="${CSS.escape(noteId)}"]` : `[data-nx-folder-more="${CSS.escape(folderId)}"]`) || b; } openMenu(b, null, 'picked'); return; }
+    // PCM3(1개 = 그 줄 메뉴): 고른 것이 이 줄 하나뿐이면 고르기 중에도 그 줄의 메뉴(고르기 막대 [메뉴]와 같은 규칙 — select-bar-model.mjs sbMenuPlan).
+    if (pick.active && !(pick.size === 1 && pick.has(key))) { if (!pick.has(key)) { pick.add(key); renderList(); b = host.querySelector(noteId ? `[data-note-row-more="${CSS.escape(noteId)}"]` : `[data-nx-folder-more="${CSS.escape(folderId)}"]`) || b; } openMenu(b, null, 'picked'); return; }
     if (noteId) openMenu(b, notes.find(n => n.id === noteId), 'list');
     else openMenu(b, null, 'folder', null, folderId);
   }

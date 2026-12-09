@@ -12,7 +12,7 @@
 // Every change is one ordinary editor step (↶ undoes it).
 import {DEFAULT_BODY, CHECK_MARKER, PHOTO_ROW_MAX} from './ed-schema.mjs';
 import {createEdgeScroll} from './drag-edge-scroll.js';
-import {menuKindOf, menuKeysFor, COMMON_LABELS} from './ed-block-menu-model.mjs';
+import {menuKindOf, menuKeysFor, COMMON_LABELS, HEAD_TURNS} from './ed-block-menu-model.mjs';
 import {blockIcon} from './ed-icons.js';
 import {placeMenuBox, visibleRoom} from './anchored-popup.js';
 
@@ -483,7 +483,7 @@ export function mountBlocks({pm, view, schema, root, box, bar = root, handles = 
   bar.append(menu);
   let menuFor = -1, opener = null, extras = [], menuPhoto = null; // menuPhoto: 메뉴가 가리키는 사진 한 장의 자리(없으면 null)
   const item = (key, text) => { const b = make('button', '', text); b.type = 'button'; b.dataset.edBlockCmd = key; b.setAttribute('role', 'menuitem'); return b; };
-  const turnName = new Map(TURN_ITEMS);
+  const turnName = new Map(TURN_ITEMS), headName = new Map(HEAD_TURNS);
   // at: null = beside the handle (below it, else above; the first item takes the focus); {x, y} = beside a finger (above it when it
   // fits, else below, never under it; the focus stays in the text); {el} = under a toolbar button (the focus stays in the text).
   // 메뉴가 가리키는 사진(NOTE-사진우클릭, 2026-12-07): 사진 한 장을 직접 가리킨 곳(우클릭)의 사진 → 아니면 이 블록 안에서 골라진 사진 → 한 줄 사진 블록은 그 사진.
@@ -510,7 +510,7 @@ export function mountBlocks({pm, view, schema, root, box, bar = root, handles = 
     extras = insert.extras ? insert.extras(node, index, menuPhoto) : [];
     const kind = menuKindOf(node.type.name, {photoChosen: node.type.name === 'photo_row' && menuPhoto !== null && extras.some(e => e.key !== 'wide')});
     menu.replaceChildren();
-    let sepDone = false;
+    let sepDone = false, headSep = false;
     for (const key of menuKeysFor(kind)) {
       if (key.startsWith('x:')) {
         const x = extras.find(e => 'x:' + e.key === key);
@@ -518,6 +518,12 @@ export function mountBlocks({pm, view, schema, root, box, bar = root, handles = 
         const b = item(key, x.text); b.dataset.edBlockExtra = '1'; b.disabled = !!x.disabled;
         // 켜고 끄는 항목(글 폭 넘게 보기): 켜짐이면 ✓(CSS)로 보이고 보조기기에도 알린다.
         if (typeof x.on === 'boolean') { b.setAttribute('role', 'menuitemcheckbox'); b.setAttribute('aria-checked', x.on ? 'true' : 'false'); }
+        menu.append(b);
+      } else if (key.startsWith('head:')) {
+        // TGH1(요청 3973): 접기 블록 ▸ 줄의 크기(본문·제목 1~3). 접기는 그대로, 지금 크기에 ✓.
+        if (!headSep) { menu.append(make('span', 'ed-block-sep ed-block-sep-turn', '바꾸기')); headSep = true; }
+        const b = item(key, headName.get(key.slice(5)) || key.slice(5));
+        const now = node.type === N.toggle && key === 'head:' + kindOf(node.firstChild); b.setAttribute('aria-pressed', String(now)); b.dataset.edCurrent = now ? '1' : '';
         menu.append(b);
       } else if (key.startsWith('turn:')) {
         if (!sepDone) { menu.append(make('span', 'ed-block-sep ed-block-sep-turn', kind === 'text' ? '바꾸기' : '다른 블록으로')); sepDone = true; }
@@ -674,8 +680,22 @@ export function mountBlocks({pm, view, schema, root, box, bar = root, handles = 
       }
       if (doc.childCount === 1) tr.replaceWith(pos, end, para()); else tr.delete(pos, end);
       tr.setSelection(pm.TextSelection.near(tr.doc.resolve(Math.min(pos, tr.doc.content.size)), -1));
+    } else if (cmd.startsWith('head:')) {
+      // TGH1: the ▸ line of a fold becomes body text or 제목 1~3 (the same heading node as anywhere else); the fold stays.
+      const want = cmd.slice(5), first = node.type === N.toggle ? node.firstChild : null;
+      if (!first || !first.isTextblock || first.type === N.code_block || kindOf(first) === want) return;
+      const keep = {align: first.attrs.align ?? null, indent: first.attrs.indent || 0};
+      tr.setNodeMarkup(pos + 1, want === 'p' ? N.paragraph : N.heading, want === 'p' ? {style: DEFAULT_BODY, ...keep} : {level: +want[1], ...keep});
+      tr.setSelection(pm.TextSelection.near(tr.doc.resolve(pos + 2)));
     } else if (cmd.startsWith('turn:')) {
       if (!isTextual(node)) return;
+      // TGH1: a heading turned into a fold keeps its size as the ▸ line.
+      if (cmd === 'turn:toggle' && node.type === N.heading) {
+        tr.replaceWith(pos, end, N.toggle.create(null, node));
+        tr.setSelection(pm.TextSelection.near(tr.doc.resolve(pos + 2)));
+        view.dispatch(tr.scrollIntoView());
+        return;
+      }
       const made = build(cmd.slice(5), linesOf(node));
       if (!made) return;
       tr.replaceWith(pos, end, made);

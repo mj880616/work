@@ -4,7 +4,8 @@ import {openHome,OPERATOR_MENU_FEATURES} from './helpers/home-entry.mjs';
 // [메뉴] 단추가 있는 오른쪽 아래에 붙은 좁은 창(폭은 내용만큼, 줄이 세로로 쌓임)이다. 하단바를 가리지 않고, 뒤로가기로 닫힌다.
 // 접은 폰(412px)은 그대로 가로 전체 판. 884px('화면 크기 작게' 폴드·작은 노트북)는 PC 틀이라 하단바·[메뉴] 단추가 없다.
 const OPERATOR=[...OPERATOR_MENU_FEATURES,'dev_inbox'];
-const LAYOUT={bar:['home','note','calendar','team'],rest:['pages','library','basket','reading','files','brief','hwp','photos','outside','bottom','calls','telegram','arsenal']};
+// FBB1(펼친 폴드는 하단바 +2칸, 그 2칸은 창에서 빠짐): 창 안 메뉴 칸이 둘 넘게 남도록 하단바는 세 칸으로 둔다(조직·사업은 위 메뉴로).
+const LAYOUT={bar:['home','note','calendar'],rest:['pages','library','basket','reading','files','brief','hwp','photos','outside','bottom','calls','telegram','arsenal']};
 const rect=locator=>locator.evaluate(el=>{const r=el.getBoundingClientRect();return {top:r.top,bottom:r.bottom,left:r.left,right:r.right,width:r.width};});
 
 async function openSheet(page){

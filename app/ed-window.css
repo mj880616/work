@@ -55,6 +55,10 @@ body.kptu-mobile-keyboard .modal.ed-window .ed-window-actions { display:none; }
 .ed-window-status { margin:0; padding:6px 12px; font-size:var(--kptu-text-meta, 12px); color:var(--kptu-muted); border-top:1px solid var(--kptu-border); }
 .ed-window-status:empty { display:none; }
 /* ED③ 노트: 창 아래 [📎 첨부] 줄(노트 첨부, 고른 파일 목록)과 글 위 제목 줄. 크기·색은 옛 큰 창의 것을 옮긴 것이다. */
+/* DUP1 B(요청 #3969): 창은 세로 flex라 글 칸 밖의 줄(머리·첨부 칸·알림·상태)은 줄어들지 않는다(flex:none) — 글 칸만 남는 높이를 쓰고 스크롤한다.
+   첨부 칸이 줄어들 수 있던 때(flex-shrink 1 + 최소 높이 44px 직접값)는 본문이 길면 44px로 눌려 '파일당 100MiB까지'·첨부 줄들이 본문 끝·[첨부]·[저장] 위에 겹쳐 그려졌다.
+   첨부 줄이 많으면 줄 목록이 제 칸(max-height 30vh) 안에서 스크롤한다. */
+.modal.ed-window > :is(.ed-window-head, .ed-window-foot, .ed-window-note, .ed-window-status) { flex:none; }
 .ed-window-foot { display:flex; flex-wrap:wrap; align-items:center; gap:6px 10px; min-height:var(--kptu-touch-target, 44px); padding:0 8px; border-top:1px solid var(--kptu-border); box-sizing:border-box; }
 .ed-window-foot [data-edw-attach-files] { flex:1 1 220px; min-width:0; max-height:30vh; overflow:auto; }
 /* UX-먼저묻고뒤에처리: [저장] 뒤 뒤에서 올라가는 파일 줄(공용 올리는 줄). 고른 파일 목록과 같은 폭 규칙, 없으면 자리를 차지하지 않는다. */

@@ -125,8 +125,10 @@ function blocksHtml(blocks, pad = '', depth = {bullet: 0, ordered: 0}) {
       case 'blockquote': return blocksHtml(node.content, pad + '&nbsp;&nbsp;', depth);
       case 'toggle': {
         const [first, ...rest] = node.content || [];
-        const head = first && first.type === 'paragraph' ? `<p style="${P}">${pad}${inlineHtml(first)}</p>` : '';
-        return head + blocksHtml(first && first.type === 'paragraph' ? rest : node.content, pad + '&nbsp;&nbsp;', depth);
+        // TGH1: a heading ▸ line goes to 한글 as the same heading (size·bold) as anywhere else.
+        const line = first && (first.type === 'paragraph' || first.type === 'heading');
+        const head = !line ? '' : first.type === 'heading' ? blocksHtml([first], pad, depth) : `<p style="${P}">${pad}${inlineHtml(first)}</p>`;
+        return head + blocksHtml(line ? rest : node.content, pad + '&nbsp;&nbsp;', depth);
       }
       case 'bullet_list': case 'ordered_list': {
         const start = node.type === 'ordered_list' ? (node.attrs?.order ?? 1) : 0;
