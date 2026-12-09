@@ -77,7 +77,7 @@ const twoDay = day => `${day.slice(5, 7)}.${day.slice(8, 10)}`;
 // 고르기 줄 이름 'n주차 (MM.DD~MM.DD)'.
 export const isoWeekLabel = (year, week) => { const from = isoWeekStart(year, week); return `${week}주차 (${twoDay(from)}~${twoDay(shiftDays(from, 6))})`; };
 
-// V93-BR5(요청 #3870 "사업영역으로 관리는 하지만 주간보고 사업요약표에는 안 넣는 것도 있다"): 사업영역(1단)마다 '주간 보고 사업요약표에 넣기' 켜기/끄기.
+// V93-BR5(요청 이슈 3870: 사업영역으로 관리하되 요약표에는 넣지 않는 것을 고르게): 사업영역(1단)마다 '주간 보고 사업요약표에 넣기' 켜기/끄기.
 // 저장 = 그 사업영역 줄의 기존 app_spaces.metadata.weekly_summary(false = 뺌, 없음 = 넣음 — 기존 자료는 모두 넣음 그대로). 소유자 PATCH(project-fold.mjs
 // metadata.folded와 같은 길, 새 칸·새 표·권한 변경 없음). 뺀 사업영역은 그 아래 세부 과제·사안과 함께 사업요약표(화면 표·한글 파일 줄·AI 초안 재료)에서만 빠진다 —
 // 사업영역 화면·사업 기록·2) 주요 사업 등 다른 칸은 그대로. 거르는 곳은 요약표 줄 세우기 두 곳(journal-weekly.js placeRecords, 아래 fullTable)이 함께 쓰는 summaryOffIds 하나.

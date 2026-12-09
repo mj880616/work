@@ -676,7 +676,7 @@ async function setFold(id,on){
  if(current)await refreshDetail();
  toast(on?'아래로 접었어요.':'다시 위로 올렸어요.')
 }
-// V93-BR5(요청 #3870): 사업영역 관리 ⋯ 메뉴의 '요약표에서 빼기' ↔ '요약표에 넣기'(1단 사업영역만, 짝이라 어디서 빼는지 글자에 둔다 — ui-words MU1 '앨범에서 빼기'와 같은 예외).
+// V93-BR5(요청 이슈 3870): 사업영역 관리 ⋯ 메뉴의 '요약표에서 빼기' ↔ '요약표에 넣기'(1단 사업영역만, 짝이라 어디서 빼는지 글자에 둔다 — ui-words MU1 '앨범에서 빼기'와 같은 예외).
 // 저장 = 그 줄 metadata.weekly_summary(소유자 PATCH, owner_id 조건). 사업영역·기록은 그대로이고 주간 보고 사업요약표(화면·한글 파일·AI 초안 재료)에서만 빠진다.
 let summaryBusy=false;
 const summaryMenuItem=p=>canToggleSummary(p)?(inWeeklySummary(p)?`<button type="button" data-ps3-summary-toggle="off" aria-label="${esc(word('주간 보고 사업요약표에서 빼기'))}">요약표에서 빼기</button>`:`<button type="button" data-ps3-summary-toggle="on" aria-label="${esc(word('주간 보고 사업요약표에 넣기'))}">요약표에 넣기</button>`):'';

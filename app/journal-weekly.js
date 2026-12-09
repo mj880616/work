@@ -74,7 +74,7 @@ const ok = (materials, source) => materials?.[source]?.status === 'ok' ? materia
 // 사업영역 → 세부 과제 rows of the week. tree: the project catalog's [{project, depth}] (null when it could not be read).
 // records: [{id, name, day, at, text, requests}]. Returns {areas:[{id, name, rows:[{task, items}]}], others:[{name, items}],
 // quiet:[area names without a record]}; without the tree every record goes under its project name in `others`.
-// V93-BR5(요청 #3870): 요약표에서 뺀 사업영역(metadata.weekly_summary = false, business-area-model.mjs summaryOffIds)은 그 아래 줄과 함께
+// V93-BR5(요청 이슈 3870): 요약표에서 뺀 사업영역(metadata.weekly_summary = false, business-area-model.mjs summaryOffIds)은 그 아래 줄과 함께
 // 사업영역 줄(areas·quiet·names)에도, 그 사업영역에 달린 기록(사업영역 밖 others)에도 넣지 않는다 — 화면 표·한글 파일·AI 초안 재료가 모두 이 결과를 쓴다.
 export function placeRecords(records, fullTree) {
   const nodes = new Map(), areas = [], byArea = new Map();
