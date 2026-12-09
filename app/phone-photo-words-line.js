@@ -7,7 +7,7 @@ import {groupHtml, switchRow} from './settings-list.mjs';
 
 const BRIDGE = 'KPTUAppShell';
 const READY = ['ok', 'signin', 'access'];
-// 멈춤 기록(요청 #3653): 앱이 보낸 마지막 실행의 끝 모양 이름(PhotoWordsRules.End.code와 같음) → 한 줄 글.
+// 멈춤 기록(요청 3653번): 앱이 보낸 마지막 실행의 끝 모양 이름(PhotoWordsRules.End.code와 같음) → 한 줄 글.
 const LAST = {
   done: '다 봄',
   more: '이어 하는 중',
