@@ -315,9 +315,8 @@
   }
   // SEARCH-전체검색: 첫 화면을 그린 뒤 검색칸(PC 상단 줄)·메뉴 검색 입구를 붙인다. 기다리지 않는다.
   viewLoader.load('search').catch(err=>console.warn('search load failed',err?.name||'Error'));
-  // MTG-노트북녹음: 노트북 [녹음]·녹음 띠의 주인(앱 껍데기 한 곳). 첫 화면 뒤 한 번 붙여 메뉴를 옮겨도 녹음이 이어진다. 기다리지 않는다.
-  import('./meeting-recorder.js').catch(err=>console.warn('meeting recorder load failed',err?.name||'Error'));
-  // REC-한회의로잇기 PR-3: 두 번 녹음한 회의를 한 보고로 — 정리 결과 앞 물음·[그 보고에 잇기]·맨 위 잇는 중/이어 붙였어요 줄의 주인(meeting-join.js). 기다리지 않는다.
+  // V93-RM1(2026-12-09 사용자 결정 '녹음 기능 전체 삭제, 녹음은 앱 밖에서만'): 노트북·폰 앱 녹음기는 불러오지 않는다(파일째 지움).
+  // REC-한회의로잇기 PR-4: 보고 ⋯ [다른 보고에 합치기]·맨 위 합치는 중/합쳤어요 줄·되돌리기의 주인(meeting-join.js). 기다리지 않는다.
   import('./meeting-join.js').catch(err=>console.warn('meeting join load failed',err?.name||'Error'));
   const {startVersionNotice}=await import('./version-notice.js');
   startVersionNotice(window.__KPTU_APP_SCRIPT_URL__);
@@ -351,8 +350,6 @@
   import('./basket-share.js').catch(err=>console.warn('share intake load failed',err?.name||'Error'));
   // APP-폰앱새로 ③: 폰 앱이면 위젯 자동 로그인 다리(phone-widget-auth.js)를 붙인다. 로그인된 화면에서만 여기까지 온다. 앱이 아니면 아무것도 하지 않는다.
   if(/KPTUAndroid/i.test(navigator.userAgent||''))import('./phone-widget-auth.js').catch(err=>console.warn('widget auth load failed',err?.name||'Error'));
-  // MTG-폰녹음: 폰 앱이면 [녹음](앱이 녹음, 화면이 꺼져도 계속)을 붙인다. 앱이 rec:hello에 답해야(0.3.3+) 버튼이 보인다. 기다리지 않는다.
-  if(/KPTUAndroid/i.test(navigator.userAgent||''))import('./phone-recorder.js').catch(err=>console.warn('phone recorder load failed',err?.name||'Error'));
   // WIDGET-여러개 ①: 폰 앱 홈 위젯 [업데이트]·[할 일]·[노트] 칸이 여는 쓰기 창(?write= 또는 앱 다리 write:open). 앱이 아니면 아무것도 하지 않는다.
   if(/KPTUAndroid/i.test(navigator.userAgent||''))import('./phone-widget-write.js').catch(err=>console.warn('widget write load failed',err?.name||'Error'));
   // APP-당겨서새로고침: 폰 앱이면 맨 위에서 당겨 새로고침을 켜고 끄는 다리(pull:on/off)와 저장 안 한 글 확인을 붙인다. 앱이 아니면 아무것도 하지 않는다.

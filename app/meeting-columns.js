@@ -124,7 +124,7 @@ export function listHtml(rows,{selectedId,label,nameOf,kindOf=()=>'',colorOf,whe
 // file-actions.js의 [Drive에서 열기]·[내려받기](menuItemsHtml, 누르면 file-actions.js 전역 클릭 처리)를 둔다. 줄 누르기 동작은 그대로다.
 // 결과 창(meeting-round-detail.js)도 이 함수를 쓴다. 두 항목이 다 없으면(열 길·내려받을 길 없음) ⋯를 그리지 않는다.
 export function meetingFileFile(d){return {name:d?.file_name||d?.title||'',mime:d?.mime_type||'',documentId:d?.file_id?d.id:'',driveId:d?.file_id||'',driveUrl:d?.drive_url||''}}
-// extra: 부른 화면이 더하는 메뉴 단추 글(이미 이스케이프된 HTML, 예: 회의 결과 창의 [전사해서 결과에 넣기]).
+// extra: 부른 화면이 더하는 메뉴 단추 글(이미 이스케이프된 HTML). 녹음 파일 [전사해서 결과에 넣기]는 S61-5·V93-RM1에 지웠다.
 // rename: file-rename.js renameMenuAttrs(spec) 속성 문자열 — 있으면 [내려받기] 뒤 [이름 수정](FILE-이름고치기연필먹통: ⋯가 있는 줄은 ✎를 따로 두지 않는다).
 // own(V91-MU1 ②, 파일 줄 ⋯ 한 표): 부른 화면의 [빼기]·[삭제] 단추 속성 {remove, del, removeAria, delAria} — 표 순서대로 [이름 바꾸기] 뒤 가는 선 아래에 그린다.
 export function fileMoreHtml(d,name=d?.file_name||d?.title||'파일',extra='',rename='',own={}){

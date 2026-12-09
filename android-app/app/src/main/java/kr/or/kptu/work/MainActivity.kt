@@ -1,6 +1,5 @@
 package kr.or.kptu.work
 
-import android.Manifest
 import android.annotation.SuppressLint
 import android.content.ActivityNotFoundException
 import android.content.Intent
@@ -83,19 +82,12 @@ class MainActivity : ComponentActivity() {
     private val ui = Handler(Looper.getMainLooper())
     private val widgetTimeout = Runnable { onWidgetAutoTimeout() }
     @Volatile private var alive = true
-    /** MTG-폰녹음: 웹2 화면(phone-recorder.js)이 'rec:hello'로 연 다리. 녹음 상태가 바뀌면 여기로 알린다. */
-    private var recReply: JavaScriptReplyProxy? = null
     /** WIDGET-여러개 ①: 쓰기 창 다리(app/phone-widget-write.js가 write:hello로 알림). 새 화면을 열기 시작하면 버린다. */
     private var writeReply: JavaScriptReplyProxy? = null
-    private val recListener: (String) -> Unit = { message -> postRec(message) }
     /** APP-스스로업데이트: 업데이트 상태가 바뀌면 위쪽 줄을 다시 그린다. */
     private val updateListener: () -> Unit = { ui.post { renderUpdate() } }
     /** [닫기]를 누른 상태(그 상태가 바뀌면 다시 보인다). */
     private var updateClosedFor: UpdateRules.Phase? = null
-    private val recPermissions = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { _ ->
-        postRec(if (micGranted()) "rec:ready" else "rec:denied")
-    }
-
     /** APP-폰알림 N4: 내 프로필 '폰 알림'(app/phone-push-settings.js)이 push:hello로 연 다리. 새 화면을 열기 시작하면 버린다. */
     private var pushReply: JavaScriptReplyProxy? = null
     private val pushPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
@@ -264,13 +256,12 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         barColor = ContextCompat.getColor(this, R.color.web_bg)
-        RecordHub.init(this)
-        RecordHub.listener = recListener
-        RecordHub.changed = { AppUpdater.poke(applicationContext) }
         AppUpdater.listener = updateListener
         BackUpload.listener = upListener
         // S73-132 PHOTO-찾는말 ④: 폰 사진 찾는 말 만들기(기본 켬) 주기 작업을 맞춘다(켜져 있으면 걸고, 꺼져 있으면 지움).
         WidgetGuard.run { PhotoWords.sync(applicationContext) }
+        // 앱 안 녹음 삭제(2026-12-09 사용자 결정): 옛 판이 만든 '녹음' 알림 종류를 폰 설정의 알림 목록에서도 지운다. 녹음 파일은 건드리지 않는다.
+        WidgetGuard.run { getSystemService(android.app.NotificationManager::class.java)?.deleteNotificationChannel(OLD_RECORDING_CHANNEL) }
 
         // targetSdk 35부터 화면 끝까지 그린다. 바 자리는 앱이 비우고 웹 바탕색으로 칠한다.
         WindowCompat.setDecorFitsSystemWindows(window, false)
@@ -343,7 +334,6 @@ class MainActivity : ComponentActivity() {
                 if (data.startsWith("bar:")) ShellRules.parseColor(data.substring(4))?.let(::applyBarColor)
                 else if (data.startsWith("share:")) onShareMessage(data, reply)
                 else if (data.startsWith("widget:")) onWidgetMessage(data, reply)
-                else if (data.startsWith("rec:")) onRecordMessage(data, reply)
                 else if (data.startsWith("photos:")) onPhotoMessage(data, reply)
                 else if (data.startsWith("pfiles:")) onPhoneFilesMessage(data, reply)
                 else if (data.startsWith("out:")) onShareOutMessage(data, reply)
@@ -363,8 +353,7 @@ class MainActivity : ComponentActivity() {
         ) {
             ServiceWorkerControllerCompat.getInstance().setServiceWorkerClient(object : ServiceWorkerClientCompat() {
                 override fun shouldInterceptRequest(request: WebResourceRequest): WebResourceResponse? =
-                    RecordHub.serve(request.url.toString(), request.method)
-                        ?: ShareIntake.serve(request.url.toString(), request.method, applicationContext.contentResolver)
+                    ShareIntake.serve(request.url.toString(), request.method, applicationContext.contentResolver)
                         ?: PhoneFiles.serve(request.url.toString(), request.method, applicationContext)
                         ?: PhoneMedia.serve(request.url.toString(), request.method, applicationContext, PhoneMediaRules.rangeOf(request.requestHeaders))
             })
@@ -432,8 +421,7 @@ class MainActivity : ComponentActivity() {
             }
 
             override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? =
-                RecordHub.serve(request.url.toString(), request.method)
-                    ?: ShareIntake.serve(request.url.toString(), request.method, applicationContext.contentResolver)
+                ShareIntake.serve(request.url.toString(), request.method, applicationContext.contentResolver)
                     ?: PhoneFiles.serve(request.url.toString(), request.method, applicationContext)
                     ?: PhoneMedia.serve(request.url.toString(), request.method, applicationContext, PhoneMediaRules.rangeOf(request.requestHeaders))
 
@@ -554,11 +542,6 @@ class MainActivity : ComponentActivity() {
         if (intent.action == PushRules.ACTION_OPEN) {
             // APP-다시열림: 알림을 눌러도 떠 있는 화면은 다시 열지 않고 그 자리로만 옮긴다.
             openInPlace(PushRules.openUrl(intent.getStringExtra(PushRules.EXTRA_OPEN)), "push")
-            return
-        }
-        if (intent.action == RecordHub.ACTION_OPEN) {
-            // 알림줄 [멈추고 정리]·녹음 시작: 웹2 화면이 떠 있으면 상태만 알린다(웹이 정리·시작을 이어 함). 아니면 웹2를 연다.
-            if (ShellRules.isInternalApp(webView.url)) RecordHub.pushState() else webView.loadUrl(ShellRules.HOME)
             return
         }
         val data = intent.data?.toString()
@@ -801,64 +784,6 @@ class MainActivity : ComponentActivity() {
     }
 
     /**
-     * MTG-폰녹음 다리(app/phone-recorder.js). 허용 Origin 최상위 화면만 이 다리를 본다.
-     * 웹이 rec_start·rec_piece 같은 서버 호출을 웹2 로그인 세션으로 하고, 앱은 녹음기·조각 대기열·임시 파일만 맡는다.
-     */
-    private fun onRecordMessage(data: String, reply: JavaScriptReplyProxy) {
-        val m = RecordRules.message(data) ?: return
-        recReply = reply
-        when (m) {
-            RecordRules.Message.Hello -> postRec(RecordHub.stateMessage())
-            RecordRules.Message.Prepare -> {
-                RecordHub.wantStart(false)
-                val prefs = getSharedPreferences(REC_PREFS, MODE_PRIVATE)
-                val notifyGranted = Build.VERSION.SDK_INT < 33 ||
-                    ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
-                val ask = RecordRules.permissionsToAsk(Build.VERSION.SDK_INT, micGranted(), notifyGranted, prefs.getBoolean(REC_NOTIFY_ASKED, false))
-                if (ask.isEmpty()) {
-                    postRec("rec:ready")
-                    return
-                }
-                if (RecordRules.Perm.NOTIFY in ask) prefs.edit().putBoolean(REC_NOTIFY_ASKED, true).apply()
-                val names = ask.map { if (it == RecordRules.Perm.MIC) Manifest.permission.RECORD_AUDIO else Manifest.permission.POST_NOTIFICATIONS }
-                try {
-                    recPermissions.launch(names.toTypedArray())
-                } catch (_: Exception) {
-                    postRec(if (micGranted()) "rec:ready" else "rec:denied")
-                }
-            }
-            is RecordRules.Message.Begin -> when {
-                !micGranted() -> postRec("rec:denied")
-                !RecordHub.begin(m) -> postRec("rec:busy")
-                else -> try {
-                    // S70-45: 플레이 판은 앞쪽 서비스가 없어 보통 서비스로 연다(앱이 켜진 동안만 녹음).
-                    if (BuildConfig.FG_SERVICES) ContextCompat.startForegroundService(this, RecorderService.intent(this, RecorderService.ACTION_START))
-                    else startService(RecorderService.intent(this, RecorderService.ACTION_START))
-                } catch (_: Exception) {
-                    RecordHub.failStart()
-                }
-            }
-            RecordRules.Message.Pause -> recService(RecorderService.ACTION_PAUSE)
-            RecordRules.Message.Resume -> recService(RecorderService.ACTION_RESUME)
-            RecordRules.Message.Stop -> if (RecordHub.active()) recService(RecorderService.ACTION_STOP) else RecordHub.pushState()
-            RecordRules.Message.Discard ->
-                if (RecordHub.active()) startService(RecorderService.intent(this, RecorderService.ACTION_STOP).putExtra(RecorderService.EXTRA_DISCARD, true))
-                else RecordHub.update { it.copy(discard = true, autoFinish = false) }
-            RecordRules.Message.Next -> postRec(RecordHub.next())
-            is RecordRules.Message.Sent -> RecordHub.update(push = false) { RecordRules.sent(it, m.no, m.seq) }
-            is RecordRules.Message.Opened -> RecordHub.update(push = false) { RecordRules.opened(it, m.no, m.recordingId) }
-            is RecordRules.Message.Failed -> {
-                val wait = RecordHub.failed(m)
-                // 구간이 가득 참(옛 서버 상한): 녹음 중이면 새 구간으로 넘긴다.
-                if (m.outcome == RecordRules.Outcome.FULL && RecordHub.active()) recService(RecorderService.ACTION_ROLL)
-                postRec("rec:wait:$wait")
-            }
-            RecordRules.Message.Finishing -> RecordHub.update(push = false) { it.copy(autoFinish = false) }
-            RecordRules.Message.Clear -> if (!RecordHub.active()) RecordHub.clear() else RecordHub.pushState()
-        }
-    }
-
-    /**
      * APP-폰알림 N4 다리(app/phone-push-settings.js). 허용 Origin 최상위 화면만 이 다리를 본다.
      * push:hello = 지금 상태, push:enable = 이 폰에서 받기(알림 권한 한 번 묻기 + 토큰), push:forget = 이 폰 끊기(토큰 지움).
      * 토큰은 웹 화면에만 넘기고(push:on:<토큰>), 웹 화면이 웹 세션으로 서버에 등록한다. 앱은 서버를 부르지 않는다.
@@ -906,17 +831,6 @@ class MainActivity : ComponentActivity() {
                 pushReply?.postMessage(message)
             } catch (_: Exception) {
             }
-        }
-    }
-
-    private fun recService(action: String) {
-        if (!RecordHub.active()) {
-            RecordHub.pushState()
-            return
-        }
-        try {
-            startService(RecorderService.intent(this, action))
-        } catch (_: Exception) {
         }
     }
 
@@ -978,18 +892,6 @@ class MainActivity : ComponentActivity() {
                     webView.reload()
                 }
             }
-        }
-    }
-
-    private fun micGranted(): Boolean =
-        ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
-
-    private fun postRec(message: String) {
-        val reply = recReply ?: return
-        try {
-            reply.postMessage(message)
-        } catch (_: Exception) {
-            recReply = null
         }
     }
 
@@ -1676,7 +1578,7 @@ class MainActivity : ComponentActivity() {
         if (filesReply != null) postFiles(PhoneFiles.stateMessage())
         // FIX-위젯: 앱을 열면 위젯도 바로 새로(마지막 갱신에서 5분이 지났을 때만, 같은 이름 작업은 KEEP).
         WidgetGuard.run { WidgetJobs.refreshOnOpen(applicationContext) }
-        // APP-알림숫자지우기 ①: 앱이 앞에 나오면 알림창에 남은 웹2 폰 알림을 지운다(아이콘 숫자도 사라짐). 녹음·업데이트 알림은 두고, 웹2 안 알림 줄·최근 알림은 서버 기록이 정한다.
+        // APP-알림숫자지우기 ①: 앱이 앞에 나오면 알림창에 남은 웹2 폰 알림을 지운다(아이콘 숫자도 사라짐). 업데이트 알림은 두고, 웹2 안 알림 줄·최근 알림은 서버 기록이 정한다.
         PushSetup.clearAll(this)
         // S68-15: 앱을 닫지 않고 다른 앱에 다녀와도 새 판을 확인한다(마지막 확인에서 10분이 지났고, 확인 중이 아닐 때만).
         checkForUpdate(force = false)
@@ -1696,8 +1598,6 @@ class MainActivity : ComponentActivity() {
     override fun onStop() {
         super.onStop()
         AppUpdater.onBackground(this)
-        // S70-45: 플레이 판은 앞쪽 서비스가 없어 화면을 나가면 마이크가 막힌다. 빈 소리가 녹음되지 않게 나갈 때 일시정지한다(돌아와서 [이어서]).
-        if (!BuildConfig.FG_SERVICES && RecordHub.session()?.state == RecordRules.State.RECORDING) recService(RecorderService.ACTION_PAUSE)
         // 앱을 닫거나 뒤로 보낼 때 위젯을 한 번 새로 그린다(같은 이름 작업은 KEEP).
         if (WidgetHub.session(this).signedIn() && HomeWidgets.any(this)) WidgetJobs.refreshNow(this)
     }
@@ -1973,7 +1873,6 @@ class MainActivity : ComponentActivity() {
         fileCallback?.onReceiveValue(null)
         fileCallback = null
         widgetReply = null
-        recReply = null
         writeReply = null
         photoReply = null
         filesReply = null
@@ -1984,7 +1883,6 @@ class MainActivity : ComponentActivity() {
         saveCancel()
         PhoneFilesWrite.worker.execute { PhoneFilesWrite.drop() }
         saveWorker.shutdown()
-        if (RecordHub.listener === recListener) RecordHub.listener = null
         if (AppUpdater.listener === updateListener) AppUpdater.listener = null
         if (BackUpload.listener === upListener) BackUpload.listener = null
         webView.stopLoading()
@@ -1998,9 +1896,8 @@ class MainActivity : ComponentActivity() {
         /** PHOTO-갤러리편집: 편집기를 열지 않은 상태. */
         const val EDIT_IDLE = Long.MIN_VALUE
         const val STATE_WIDGET_LOGIN = "widget_login_since"
-        /** 앱 설정(소리·토큰 아님): 알림 권한을 이미 한 번 물었는지. */
-        const val REC_PREFS = "recording"
-        const val REC_NOTIFY_ASKED = "notify_asked"
+        /** 없앤 앱 안 녹음(0.5.40까지)의 알림 종류 이름. 폰 설정에 남지 않게 지울 때만 쓴다. */
+        const val OLD_RECORDING_CHANNEL = "recording"
         /** 웹2 화면이 뜨고 로그인을 확인해 widget:ready를 보낼 때까지(앱이 꺼져 있었으면 화면을 처음 여는 시간 포함). */
         const val READY_WAIT_MS = 12_000L
         /** widget:mint 뒤 봉인이 올 때까지. */
