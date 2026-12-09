@@ -513,3 +513,11 @@
 .ed-fmtpop .ed-fmt-strike{text-decoration:line-through;font-size:var(--ds-text-row,13px)}
 .ed-fmtpop .ed-fmt-swatch .ed-hl,.ed-fmtpop .ed-fmt-swatch .ed-c{padding:0 5px;border-radius:3px;font-size:var(--ds-text-row,13px)}
 .ed-fmtpop-sep{align-self:stretch;width:var(--ds-line-width,1px);margin:4px 3px;background:var(--ds-line,var(--kptu-border))}
+/* NTR2 기록 노트(docs/design/note-records-stage2.md): 날짜 줄 = 날짜 칩 + 한 줄, 상세·결과 = 왼쪽 가는 선. 서버가 맞추는 블록이라 편집기에서는 고르기만 된다. */
+.ed-doc .ed-rec-line{display:flex;align-items:baseline;gap:.5em;margin:.9em 0 .3em;font-weight:var(--ds-weight-medium,500)}
+.ed-doc .ed-rec-date{flex:none;padding:.05em .55em;border-radius:var(--ds-chip-radius,999px);background:var(--kptu-surface-subtle);color:var(--kptu-muted);font-size:var(--ds-text-meta);font-weight:var(--ds-weight-regular,400);font-variant-numeric:tabular-nums}
+.ed-doc .ed-rec-text{min-width:0;overflow-wrap:anywhere}
+.ed-doc .ed-rec-block{margin:.2em 0 .6em;padding-left:.75em;border-left:var(--ds-line-width,1px) solid var(--ds-line,var(--kptu-border))}
+.ed-doc .ed-record-body{margin-top:0}
+.ed-input .ed-rec-locked{cursor:default}
+.ed-input .ed-rec-locked.ProseMirror-selectednode{outline:var(--ds-line-width,1px) solid var(--kptu-accent,var(--ds-line));outline-offset:.15em;border-radius:var(--ds-radius-control,8px)}
