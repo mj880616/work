@@ -13,13 +13,24 @@ export async function fingerIfPhone(page, width) {
 // PCM2 꾹 누르기(손가락): 줄 가운데를 손가락으로 ms 동안 움직이지 않고 누른 뒤 뗀다(CDP 손가락 — 화면에는 pointerType 'touch').
 export async function holdTouch(locator, ms = 650) {
   const page = locator.page();
-  // 줄이 다시 그려지는 중이면(늦게 온 자료) 새 줄을 다시 찾는다 — locator는 부를 때마다 다시 찾는다.
-  let b = null;
-  for (let i = 0; i < 5 && !b; i++) {
-    try { await locator.scrollIntoViewIfNeeded({ timeout: 2000 }); b = await locator.boundingBox({ timeout: 2000 }); } catch { await page.waitForTimeout(100); }
+  // Playwright 클릭처럼 누르기 전에 확인한다: 줄이 다시 그려지는 중이면(늦게 온 자료) 새 줄을 다시 찾고, 두 번 잰 자리가 같고
+  // 그 자리 맨 위 요소가 그 줄(안)일 때만 손가락을 댄다 — 자리를 잰 뒤 화면이 바뀌어 다른 곳을 누르던 것을 막는다.
+  let at = null;
+  for (let i = 0; i < 40 && !at; i++) {
+    try {
+      await locator.scrollIntoViewIfNeeded({ timeout: 2000 });
+      const a = await locator.boundingBox({ timeout: 2000 });
+      await page.waitForTimeout(50);
+      const b = await locator.boundingBox({ timeout: 2000 });
+      if (a && b && a.x === b.x && a.y === b.y && a.width === b.width && a.height === b.height) {
+        const x = b.x + Math.min(b.width / 2, 40), y = b.y + b.height / 2;
+        if (await locator.evaluate((el, [px, py]) => { const hit = document.elementFromPoint(px, py); return !!hit && (hit === el || el.contains(hit)); }, [x, y])) at = { x, y };
+      }
+    } catch { /* 다시 그려지는 중 — 다시 찾는다 */ }
+    if (!at) await page.waitForTimeout(100);
   }
-  if (!b) throw new Error('꾹 누를 줄을 찾지 못함');
-  const x = b.x + Math.min(b.width / 2, 40), y = b.y + b.height / 2;
+  if (!at) throw new Error('꾹 누를 줄을 찾지 못함');
+  const { x, y } = at;
   const cdp = await page.context().newCDPSession(page);
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y, id: 1 }] });
   await page.waitForTimeout(ms);

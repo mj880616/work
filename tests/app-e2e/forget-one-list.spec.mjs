@@ -24,9 +24,9 @@ const notes=()=>[{...base,id:uid(1),raw_text:'지어낸 업데이트 하나\n둘
 // FORGET-소식합치기: AI가 고른 그날 업무 통화·텔레그램 소식(서버 표 app_journal_memorable) — 지어낸 글·지어낸 조직 이름.
 const nid=n=>`b0000000-0000-4000-8000-${String(n).padStart(12,'0')}`;
 const newsRow=(n,over={})=>({id:nid(n),day:'2026-10-06',source:'telegram',feed_item_id:fid(n),org_name:null,line:`가상 소식 ${n}`,status:'suggested',final_line:null,picked_at:`2026-10-06T0${n}:10:00Z`,decided_at:null,...over});
-async function fixture(page,{failReopen=false,width=390,features=['telegram','family'],lockFeatures=null,news=[],cands=[cand(1),cand(3,{source_kind:'basket',summary:'지어낸 챙길 것'}),cand(5,{status:'tasked',decided_at:'2026-10-06T06:00:00Z'})]}={}){
+async function fixture(page,{failReopen=false,width=390,touch=true,features=['telegram','family'],lockFeatures=null,news=[],cands=[cand(1),cand(3,{source_kind:'basket',summary:'지어낸 챙길 것'}),cand(5,{status:'tasked',decided_at:'2026-10-06T06:00:00Z'})]}={}){
   await page.setViewportSize({width,height:900});
-  await fingerIfPhone(page,width); // 폰 폭 시험은 손가락 기기(helpers/finger.mjs)
+  if(touch)await fingerIfPhone(page,width); // 폰 폭 시험은 손가락 기기(helpers/finger.mjs)
   const lockChecks=[],patches=[],feedback=[],famPatches=[],notePatches=[],rows=notes(),newsPatches=[],orgPosts=[],asked=[],fixes=[],orgDeletes=[],bizPosts=[],bizDeletes=[];
   await openHome(page,{beforeLoad:async()=>{
     await page.route(u=>u.origin===SB&&u.pathname==='/rest/v1/rpc/app_my_features',r=>r.fulfill({json:features}));
@@ -525,7 +525,8 @@ for(const width of [344,412,1280])test(`FORGET-줄단추정리 ${width}px: 줄 [
   expect(u.filter(x=>x==='할 일로')).toHaveLength(1);
 });
 test('FORGET-줄단추정리 412: 가족 기능이 없으면 ⋯ 맨 위는 [할 일로][업무 노트에]만',async({page})=>{
-  await fixture(page,{width:412,features:['telegram']});
+  // 메뉴 항목만 보는 시험 — 마우스 창(좁은 창 우클릭, C11)으로 연다. 손가락 흉내로 ⋯를 누르면 CI에서 180번 중 1번 메뉴가 안 열렸다(원인 미확정, PR #3918 남은 위험).
+  await fixture(page,{width:412,features:['telegram'],touch:false});
   await openRowMenuOn(line(page,`c:${cid(1)}`),'.nbx-more');
   const menu=page.locator('#forgetRowMenu');await expect(menu).toBeVisible();
   expect(await menu.locator('button, hr').evaluateAll(xs=>xs.map(x=>x.tagName==='HR'?'—':x.textContent.trim()))).toEqual(['할 일로','업무 노트에','—','일정으로','다른 노트에']);
