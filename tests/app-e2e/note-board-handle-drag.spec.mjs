@@ -145,7 +145,9 @@ test('폰: 상자를 고르면 연결점, 손가락으로 끌면 선이 동그�
   await expect(nbNode(page, '폰 주제')).toHaveCount(0);
   await expect.poll(() => textRows.length).toBe(1);
   expect(linkRows).toHaveLength(0);
-  // 고른 상자 막대 … → [노트로 만들기].
+  // 고른 상자 막대 … → [노트로 만들기]. 끌어 새 주제를 놓는 동안 판이 따라 움직였으므로 다시 [맞추기]로 모두 보이게 한 뒤 누른다
+  // (NQ1부터 폰 판 보이는 높이가 노트 입력 줄 몫만큼 커져, 판이 움직인 자리에서는 시작 주제가 왼쪽 위 도구 줄 밑에 들어갈 수 있다).
+  await page.locator('[data-nb-fit]').tap();
   await start.locator('.nb-tx').tap();
   await expect(start).toHaveClass(/nb-sel/);
   await page.locator('.nb-node-bar [data-nb-bar-open="more"]').tap();

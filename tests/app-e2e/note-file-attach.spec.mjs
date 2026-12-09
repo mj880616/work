@@ -85,15 +85,16 @@ for (const width of [390, 1280]) {
     await win.locator('#edwNoteAttach').setInputFiles([fileBuffer('교섭 일정.pdf')]);
     await expect(win.locator('[data-basket-file]')).toContainText('교섭 일정.pdf');
     await win.locator('[data-edw-title]').fill('교섭 준비');
+    await win.locator('.ed-window-body .ProseMirror').click(); await page.keyboard.type('교섭 준비 본문');
     if (process.env.CAPTURE_DIR) await page.screenshot({path: `${process.env.CAPTURE_DIR}/note-window-clip-${width}.png`});
     await win.locator('[data-edw-save]').click();
     // BIZ-저장먼저닫기 2차: 글(노트)이 저장되면 창은 바로 닫히고, 파일은 그 노트 id로 뒤에서 올라간다(끝은 하단바 위 한 줄).
     await expect(page.locator('#edWindow')).toHaveCount(0);
-    expect(f.writes[0]).toMatchObject({method: 'POST', body: {workspace_id: 'w', kind: 'note', title: '교섭 준비'}});
+    expect(f.writes[0]).toMatchObject({method: 'POST', body: {workspace_id: 'w', kind: 'note', title: '교섭 준비', raw_text: '교섭 준비 본문'}});
     await expect.poll(() => f.uploads).toEqual([{noteId: 'new-1', name: '교섭 일정.pdf', rawText: false}]);
     await expect(page.locator('#uploadDock')).toContainText('노트에 파일 1개 올렸어요');
     // Files only: the first file's name is the title, the body stays empty.
-    if (width < 761) { await page.goBack(); await expect(page.locator('[data-note-detail]')).toBeHidden(); }
+    if (width < 761) { await page.locator('[data-note-detail] [data-basket-read-text]').press('Escape'); await expect(page.locator('[data-note-detail]')).toBeHidden(); }
     // NOTE-탐색기 ②: the one-line row marks files with 📎 (its name says how many).
     await expect(page.locator('[data-note-row="new-1"] .nx-clip').first()).toHaveAttribute('aria-label', '첨부 1개');
     win = await openNew();

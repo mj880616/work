@@ -925,10 +925,10 @@
     bottom:calc(var(--kptu-mobile-tab-height,0px) + env(safe-area-inset-bottom) + (var(--kptu-touch-target,44px) - var(--ds-compact-height)) / 2);
   }
   /* NQ1(2026-12-09 사용자 결정 요청 3950, 시안 A docs/design/mockups/note-new-button.html): 노트 [+ 새 노트]도 같은 자리(전환 줄 오른쪽 끝).
-     보기 탭이 일곱 칸이라 가운데 두면 [+]와 겹치므로, 노트 보기 탭은 왼쪽에 붙이고 [+] 몫(네모 + 사이 8px)을 비운다. */
-  #appView #basketView [data-note-list] .nv-switch:not([hidden]){ margin-left:calc(12px + env(safe-area-inset-left)); margin-right:auto; max-width:calc(100% - 24px - var(--ds-compact-height) - 8px); }
-  /* 아주 좁은 폰(폴드 접은 화면 344px 등): 일곱 칸이 남은 폭을 나눠 가진다(칸 최소 폭만 풀어 줄어들게 — 글자·높이는 그대로, 넘쳐 잘리지 않게). */
-  @media(max-width:400px){ #appView #basketView [data-note-list] .nv-switch:not([hidden]) > button.ds-seg-btn{ flex:0 1 auto; min-width:0; } }
+     보기 탭은 가운데 그대로(UI-폴드보기탭가운데 S68-44)이고, 양쪽에 [+] 몫(12px + 네모 + 사이 8px)을 비워 [+]와 겹치지 않는다.
+     일곱 칸이 그 폭보다 넓으면(좁은 폰·폴드 접은 화면) 칸 최소 폭만 풀어 함께 줄어든다(글자·높이는 그대로, 넘쳐 잘리지 않게). */
+  #appView #basketView [data-note-list] .nv-switch:not([hidden]){ max-width:calc(100% - 2 * (12px + var(--ds-compact-height) + 8px)); }
+  #appView #basketView [data-note-list] .nv-switch:not([hidden]) > button.ds-seg-btn{ flex:0 1 auto; min-width:0; }
   /* 일기 목록 끝 여백: [+]가 전환 줄 안이라 전환 줄 + 16px만. */
   #appView #diaryView.view-panel{ padding-bottom:calc(var(--kptu-switch-dock,0px) + 16px + env(safe-area-inset-bottom))!important; }
 
