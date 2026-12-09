@@ -61,8 +61,8 @@ jobs:
           only_in 'MESSAGING_EVENT' "$P/PushService.kt|android-app/app/src/main/AndroidManifest.xml"
           only_in 'FirebaseApp' "$P/PushSetup.kt"
           only_in 'firebase-messaging' 'android-app/app/build.gradle'
-          # 알림 권한: 선언(매니페스트), 녹음 알림줄 권한 묻기(MTG-폰녹음, MainActivity), 폰 알림 권한 묻기(PushSetup)만.
-          only_in 'POST_NOTIFICATIONS' "android-app/app/src/main/AndroidManifest.xml|$P/MainActivity.kt|$P/PushSetup.kt"
+          # 알림 권한: 선언(매니페스트), 폰 알림 권한 묻기(PushSetup)만(녹음 알림줄 권한 묻기는 V93-RM1 2026-12-09 사용자 결정으로 녹음과 함께 삭제).
+          only_in 'POST_NOTIFICATIONS' "android-app/app/src/main/AndroidManifest.xml|$P/PushSetup.kt"
           # google-services.json·구글 서비스 Gradle 플러그인은 쓰지 않는다(Firebase 설정은 빌드 변수로만).
           if find android-app -name 'google-services.json' | grep -q . || grep -rEq 'com\.google\.gms' android-app/build.gradle android-app/app/build.gradle android-app/settings.gradle; then
             echo 'google-services file or plugin is not allowed'; exit 1

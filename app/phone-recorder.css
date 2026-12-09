@@ -1,3 +1,0 @@
-/* MTG-폰녹음: 폰 앱 녹음 띠(#phoneRecBand)([녹음]은 사업 관리 [+] 메뉴 줄, BIZ-머리한줄). 그리는 곳은 phone-recorder.js 하나.
-   띠 모양은 노트북 녹음과 같은 .rec-band·.rec-btn(meeting-recorder.css)을 그대로 쓰고, 여기서는 본문 내림만 둔다. */
-body.phone-rec-on{padding-top:var(--rec-band-height,32px)}

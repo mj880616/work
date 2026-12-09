@@ -1,9 +1,10 @@
 """S62-34 APP-플레이스토어비공개테스트: 빌드된 두 판의 매니페스트(병합 결과)를 aapt2로 읽어 본다.
 
 - play 판(com.workonplus.app): 스스로 업데이트·설치 요청·'모든 파일 접근' 권한이 없어야 한다.
-  S70-45: 앞쪽 서비스 권한(FOREGROUND_SERVICE·_MICROPHONE·_DATA_SYNC)과 서비스의 foregroundServiceType,
+  S70-45: 앞쪽 서비스 권한(FOREGROUND_SERVICE·_DATA_SYNC)과 서비스의 foregroundServiceType,
   사진·동영상 권한(READ_MEDIA_*·READ_EXTERNAL_STORAGE·ACCESS_MEDIA_LOCATION·MANAGE_MEDIA)도 없어야 한다.
-  github 판은 위 권한이 모두 있고 서비스 종류도 dataSync·microphone 그대로여야 한다.
+  github 판은 위 권한이 모두 있고 서비스 종류도 dataSync 그대로여야 한다.
+- 두 판 모두: 앱 안 녹음을 없앴으므로(2026-12-09 사용자 결정) 마이크·앞쪽 서비스(마이크) 권한이 없어야 한다.
 - github 판(kr.or.kptu.work): 지금과 같다(위 권한이 그대로 있다).
 - 두 판 모두: 플레이에서 신고서 없이는 막히는 권한(통화·SMS·통화 기록·백그라운드 위치·모든 앱 보기·접근성 등)이 라이브러리를 통해서도 들어오지 않았다.
 - FileProvider 이름(authorities)이 판의 앱 ID를 따른다.
@@ -25,7 +26,6 @@ PLAY_REMOVED = [
     'android.permission.MANAGE_EXTERNAL_STORAGE',
     # S70-45 APP-플레이판권한줄이기
     'android.permission.FOREGROUND_SERVICE',
-    'android.permission.FOREGROUND_SERVICE_MICROPHONE',
     'android.permission.FOREGROUND_SERVICE_DATA_SYNC',
     'android.permission.READ_MEDIA_IMAGES',
     'android.permission.READ_MEDIA_VIDEO',
@@ -63,6 +63,9 @@ NEVER = [
     'android.permission.WRITE_CONTACTS',
     'android.permission.GET_ACCOUNTS',
     'android.permission.CAMERA',
+    # 앱 안 녹음 삭제(2026-12-09 사용자 결정, 녹음은 앱 밖에서만). 라이브러리가 끌어와도 잡는다.
+    'android.permission.RECORD_AUDIO',
+    'android.permission.FOREGROUND_SERVICE_MICROPHONE',
 ]
 
 # 있으면 플레이 콘솔 '광고 ID' 질문의 답이 달라진다. 실패로 보지 않고 알려만 준다.
@@ -107,8 +110,8 @@ def check(aapt2, apk, flavor):
             fail(f'github 판에서 권한이 빠졌습니다(github 판은 바뀌면 안 됨): {p}')
     if flavor == 'play' and fgs_types:
         fail(f'play 판에 앞쪽 서비스 종류(foregroundServiceType)가 {fgs_types}개 남았습니다')
-    if flavor == 'github' and fgs_types < 2:
-        fail(f'github 판의 앞쪽 서비스 종류가 빠졌습니다(dataSync·microphone 2개여야 함): {fgs_types}')
+    if flavor == 'github' and fgs_types < 1:
+        fail(f'github 판의 앞쪽 서비스 종류(dataSync)가 빠졌습니다: {fgs_types}')
     if f'{want}.shareout' not in authorities:
         fail(f'{flavor} 판 FileProvider 이름이 {want}.shareout이 아닙니다')
     for p in NOTICE:

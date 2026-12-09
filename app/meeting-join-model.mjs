@@ -123,7 +123,7 @@ export function candidateItems(draft,taskTitles=[]){
   return out;
 }
 
-// ---- 잇기 작업 하나를 끝까지 지켜보기(join_read). 녹음 정리의 watchServerJob(meeting-server-job.mjs)과 같은 간격·같은 끊김 규칙. ----
+// ---- 잇기 작업 하나를 끝까지 지켜보기(join_read). 5초 간격(숨으면 30초)·끊김은 다시 본다. ----
 // deps: {call(action,body,extra), sleep(ms), hidden()→bool, alive()→bool, onProgress(job)}
 // 돌려줌: {kind:'done'|'failed'|'undone', job} | {kind:'gone', job}
 export const JOIN_POLL_MS=5000,JOIN_POLL_HIDDEN_MS=30000;

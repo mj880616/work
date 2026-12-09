@@ -1,8 +1,5 @@
 package kr.or.kptu.work
 
-import kr.or.kptu.work.RecordRules.Segment
-import kr.or.kptu.work.RecordRules.Session
-import kr.or.kptu.work.RecordRules.State
 import kr.or.kptu.work.UpdateRules.Archive
 import kr.or.kptu.work.UpdateRules.Go
 import kr.or.kptu.work.UpdateRules.Phase
@@ -117,25 +114,18 @@ class UpdateRulesTest {
 
     // ── 언제 설치하나 ──
 
-    private fun session(state: State) = Session(
-        "11111111-2222-4333-8444-555555555555", "99999999-8888-4777-8666-555555555555", "2026-10-30T05:00:00.000Z", state, 900,
-        listOf(Segment(no = 1, id = null, file = RecordRules.segmentFile("11111111-2222-4333-8444-555555555555", 1))),
-    )
-
-    @Test fun 녹음_중_조각_올리는_중에는_미룸() {
-        assertTrue(UpdateRules.recordingBusy(session(State.RECORDING)))
-        assertTrue(UpdateRules.recordingBusy(session(State.PAUSED)))
-        assertTrue(UpdateRules.recordingBusy(session(State.STOPPED)))
-        assertFalse(UpdateRules.recordingBusy(session(State.INTERRUPTED)))
-        assertFalse(UpdateRules.recordingBusy(null))
-        assertEquals(Go.WAIT_RECORDING, UpdateRules.decide(busy = true, canInstall = true, inForeground = false, userAsked = true))
+    @Test fun 녹음_기다림_단계는_없음() {
+        // 앱 안 녹음은 2026-12-09 사용자 결정으로 없앴다: 녹음 끝을 기다리는 단계·안내 줄이 남지 않는다.
+        assertFalse(Go.entries.any { it.name.contains("RECORD") })
+        assertFalse(Phase.entries.any { it.name.contains("RECORD") })
+        for (p in Phase.entries) assertFalse(p.name, UpdateRules.barText(p, "0.3.9")?.first.orEmpty().contains("녹음"))
     }
 
     @Test fun 설치_허용_화면_앞뒤() {
-        assertEquals(Go.NEED_PERMISSION, UpdateRules.decide(busy = false, canInstall = false, inForeground = false, userAsked = true))
-        assertEquals(Go.WAIT_BACKGROUND, UpdateRules.decide(busy = false, canInstall = true, inForeground = true, userAsked = false))
-        assertEquals(Go.INSTALL, UpdateRules.decide(busy = false, canInstall = true, inForeground = true, userAsked = true))
-        assertEquals(Go.INSTALL, UpdateRules.decide(busy = false, canInstall = true, inForeground = false, userAsked = false))
+        assertEquals(Go.NEED_PERMISSION, UpdateRules.decide(canInstall = false, inForeground = false, userAsked = true))
+        assertEquals(Go.WAIT_BACKGROUND, UpdateRules.decide(canInstall = true, inForeground = true, userAsked = false))
+        assertEquals(Go.INSTALL, UpdateRules.decide(canInstall = true, inForeground = true, userAsked = true))
+        assertEquals(Go.INSTALL, UpdateRules.decide(canInstall = true, inForeground = false, userAsked = false))
         assertFalse(UpdateRules.askNoUserAction(30))
         assertTrue(UpdateRules.askNoUserAction(31))
     }
@@ -145,7 +135,6 @@ class UpdateRulesTest {
         assertNull(UpdateRules.barText(Phase.IDLE, "0.3.9"))
         assertEquals("허용하기", UpdateRules.barText(Phase.NEED_PERMISSION, "0.3.9")!!.second)
         assertEquals("업데이트", UpdateRules.barText(Phase.CONFIRM, "0.3.9")!!.second)
-        assertNull(UpdateRules.barText(Phase.WAIT_RECORDING, "0.3.9")!!.second)
         assertEquals("WORK ON+ 0.3.9 받는 중", UpdateRules.noteText(Phase.DOWNLOADING, "0.3.9"))
         assertEquals("WORK ON+ 0.3.9 설치 중", UpdateRules.noteText(Phase.INSTALLING, "0.3.9"))
         assertNull(UpdateRules.noteText(Phase.FAILED, "0.3.9"))

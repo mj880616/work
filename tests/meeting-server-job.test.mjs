@@ -5,8 +5,7 @@ import {readFileSync} from 'node:fs';
 import * as sj from '../supabase/functions/meeting-transcribe/server-job.mjs';
 import * as prompt from '../supabase/functions/_shared/meeting-draft-prompt.mjs';
 import * as appModel from '../app/meeting-transcript-model.mjs';
-import {watchServerJob,unavailable,progressNote,failText,canRetry,STAGE_STEP} from '../app/meeting-server-job.mjs';
-import {createPhoneRecorder} from '../app/phone-recorder-core.mjs';
+import {joinFailText} from '../app/meeting-server-job.mjs';
 
 const read=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8');
 const ID='3f0c8a52-6a1e-4d6b-9b8e-2a6f1c0d9e11',WS='7b1d2e3f-4a5b-4c6d-8e7f-9a0b1c2d3e4f',SID='0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d';
@@ -261,51 +260,8 @@ test('DB migration: 새 표 1개, owner 읽기만, anon·PUBLIC 없음, service_
   for(const col of sj.SERVER_JOB_COLUMNS.split(','))assert.match(sql,new RegExp(`\\n  ${col} `),col);
 });
 
-test('화면 지켜보기: 시작 → 진행 → 끝(결과 포함)',async()=>{
-  const calls=[],seen=[];
-  const answers=[{job:{id:ID,status:'queued',stage:'combine'}},{job:{id:ID,status:'running',stage:'transcribe',parts_done:0,parts_total:2}},
-    {job:{id:ID,status:'done',stage:'done',transcript_text:'글',draft:{decisions:'x'}}}];
-  const r=await watchServerJob({call:async(a,b)=>{calls.push([a,b]);return answers.shift()},sleep:async()=>{},onProgress:j=>seen.push(j.stage)},{start:{workspace_id:WS,kind:'recording',session_id:SID}});
-  assert.equal(r.kind,'done');assert.equal(r.job.transcript_text,'글');
-  assert.deepEqual(calls.map(c=>c[0]),['job_start','job_read','job_read']);
-  assert.deepEqual(seen,['combine','transcribe','done']);
-  assert.equal(progressNote({stage:'transcribe',parts_done:0,parts_total:2}),'1/2');
-  assert.equal(STAGE_STEP.summary,'요약');
-});
-test('화면 지켜보기: 옛 서버(모르는 action)·표 없음이면 화면 정리 길로, 실패는 이유별 글',async()=>{
-  const fail=e=>async()=>{throw e};
-  assert.equal((await watchServerJob({call:fail({status:400,code:'bad_request'}),sleep:async()=>{}},{start:{}})).kind,'unavailable');
-  assert.equal((await watchServerJob({call:fail({status:503,code:'jobs_unavailable'}),sleep:async()=>{}},{start:{}})).kind,'unavailable');
-  assert.equal((await watchServerJob({call:async()=>({ok:true}),sleep:async()=>{}},{start:{}})).kind,'unavailable','작업 없이 {ok:true}만 = 모르는 서버');
-  await assert.rejects(watchServerJob({call:fail({status:429,code:'monthly_limit'}),sleep:async()=>{}},{start:{}}));
-  const r=await watchServerJob({call:async()=>({job:{id:ID,status:'failed',error_code:'draft_failed'}}),sleep:async()=>{}},{jobId:ID,retry:true});
-  assert.equal(r.kind,'failed');
-  assert.match(failText('draft_failed'),/요약을 만들지 못했어요/);assert.equal(canRetry('draft_failed'),true);
-  // REC-글못찾음: 글 못 찾음도 [다시]가 있다(11/11 전엔 전사 서비스의 빈 답도 이 코드였음). 전사 서비스 빈 답·일부만은 따로 알린다.
-  assert.equal(canRetry('empty_transcript'),true);
-  for(const c of ['gemini_empty','gemini_incomplete']){assert.equal(canRetry(c),true,c);assert.match(failText(c),/^전사 서비스가 /,c);assert.match(failText(c),/소리는 Drive에 남아 있어요/,c);assert.match(failText(c),/\[다시\]/,c);}
-  assert.equal(new Set(['empty_transcript','gemini_empty','gemini_incomplete','gemini_failed','gemini_timeout'].map(failText)).size,5,'원인마다 다른 글');
-  for(const c of ['not_found','bad_type','too_large','too_long'])assert.equal(canRetry(c),false,c);
-  assert.match(failText('gemini_failed'),/소리는 Drive에 남아 있어요/);
-  assert.equal(unavailable({status:409,code:'busy'}),false);
-});
-
-// S61-5 REC-전사삭제(명진 11/13): 폰 녹음은 서버 정리(job_start)를 맡기지 않는다 — rec_finish → rec_save로 자료실에 저장만.
-test('지금은 없음: 폰 녹음은 job_start·transcribe를 부르지 않고 rec_finish → rec_save로 저장한다',async()=>{
-  const calls=[],sent=[];
-  const core=createPhoneRecorder({
-    send:t=>sent.push(t),workspace:()=>WS,sleep:async()=>{},paint:()=>{},
-    call:async(a,b)=>{calls.push(a);if(a==='rec_save')return {files:[{document_id:'d',file_name:'n.ogg'}]};if(a==='rec_pending')return {sessions:[]};return {}},
-  });
-  core.receive(`rec:state:${JSON.stringify({state:'interrupted',session_id:SID,started_at:'2026-11-03T01:24:00Z',elapsed_ms:3000000,queued:0})}`);
-  core.resume(SID);
-  for(let i=0;i<40&&core.view.state!=='saved';i++)await new Promise(r=>setTimeout(r,5));
-  assert.equal(core.view.state,'saved');
-  assert.ok(calls.includes('rec_finish'));assert.ok(calls.includes('rec_save'));
-  assert.ok(!calls.includes('job_start'));assert.ok(!calls.includes('transcribe'));
-  assert.ok(sent.includes('rec:clear'));
-});
-
+// V93-RM1(2026-12-09 사용자 결정 '올린 녹음 파일을 글로 바꾸는 기능도 같이 지워'): 녹음 정리(전사) 작업을 지켜보던 화면 순서(watchServerJob·
+// progressNote·STAGE_STEP·띠 글·requestFail)는 지웠다. 없음 확인은 tests/recording-removed.test.mjs. 아래 서버(Edge) 규칙은 함수가 남아 있어 그대로 본다.
 test('끝 알림은 내 폰 알림 설정을 따른다(회의 요약 끔·조용한 시간)',()=>{
   const at=h=>Date.UTC(2026,10,3,h-9,30); // 서울 h시 30분
   assert.equal(sj.pushDecision(null,at(14)),'send');
@@ -317,41 +273,25 @@ test('끝 알림은 내 폰 알림 설정을 따른다(회의 요약 끔·조용
 });
 
 // S61-5 REC-전사삭제: 회의자료 소리 파일 ⋯ [녹음 글로 옮기고 요약하기]와 그 결과를 [수정] 창에 넣는 길은 지금은 없다.
-test('지금은 없음: 회의자료 소리 파일 ⋯에 전사·요약 항목이 없고, 녹음 띠는 회의자료 전사(kind attached)를 맡기지 않는다',()=>{
-  const detail=read('app/meeting-round-detail.js'),rec=read('app/meeting-recorder.js'),cols=read('app/meeting-columns.js');
+test('지금은 없음: 회의자료 소리 파일 ⋯에 전사·요약 항목이 없다(녹음 띠는 V93-RM1에 파일째 지움)',()=>{
+  const detail=read('app/meeting-round-detail.js'),cols=read('app/meeting-columns.js');
   assert.match(cols,/export function fileMoreHtml\(d,name=d\?\.file_name\|\|d\?\.title\|\|'파일',extra='',rename='',own=\{\}\)/); // FILE-이름고치기연필먹통: [이름 수정] 속성
   assert.match(detail,/\$\{fileMoreHtml\(d,name,'',mrdRename\(d\),mrdFileOwn\(d,name\)\)\}/); // FILE-첨부삭제 결정 3: 같은 ⋯ 안 [빼기]·[삭제]
   for(const gone of ['data-mrd-transcribe','녹음 글로 옮기고 요약하기','mrdFillTranscript','fillTranscript','transcribeAttached'])assert.ok(!detail.includes(gone),gone);
-  for(const gone of ["kind:'attached'",'transcribeAttached','fillTranscript'])assert.ok(!rec.includes(gone),gone);
-  assert.match(rec,/window\.KPTUMeetingRecorder=\{state:\(\)=>state,mime:MIME,start:/);
 });
 
-test('REC-정리멈춤반복: 서버가 남길 수 있는 실패 코드는 모두 이유별 띠 글이 있고, 그 밖 문구는 표에 없는 이유에만',async()=>{
+test('서버가 남길 수 있는 실패 코드는 모두 잇기·합치기 실패 글(joinFailText)이 있고, 그 밖 문구는 표에 없는 이유에만',async()=>{
   const {MESSAGES}=await import('../supabase/functions/meeting-transcribe/model.mjs');
-  const generic=failText('__unknown__');
-  assert.match(generic,/서버에서 정리하다 멈췄어요/);
+  const generic=joinFailText('__unknown__');
+  assert.match(generic,/보고는 그대로예요/);
   // 요청 모양·서버 안 오류(작업 행에는 남지 않거나 원인을 모름)만 그 밖 문구를 쓴다.
-  const requestOnly=new Set(['bad_request','not_done','failed','jobs_unavailable']);
+  const requestOnly=new Set(['bad_request','failed','jobs_unavailable']);
   for(const code of Object.keys(MESSAGES)){
     if(requestOnly.has(code))continue;
-    assert.notEqual(failText(code),generic,`${code} 띠 글 없음`);
+    assert.notEqual(joinFailText(code),generic,`${code} 글 없음`);
   }
-  for(const code of ['interrupted','step_cut','draft_cut','gemini_timeout','busy'])assert.notEqual(failText(code),generic,code);
-  // 이유가 서로 구분된다: 시간 초과 · 끊김 · 서버 시간 · 요약.
-  assert.match(failText('gemini_timeout'),/전사가 오래 걸려 멈췄어요/);
-  assert.match(failText('interrupted'),/중간에 끊겼어요/);
-  assert.match(failText('busy'),/중간에 끊겼어요/);
-  assert.match(failText('step_cut'),/서버 시간 안에 끝나지 않아/);
-  assert.match(failText('draft_failed'),/요약을 만들지 못했어요/);
-  assert.match(failText('draft_cut'),/요약이 중간에 잘렸어요/);
-  // 다시 하면 될 수 있는 이유는 [다시]·소리 남음 안내를 그대로 둔다.
-  for(const code of ['gemini_timeout','interrupted','busy','step_cut','gemini_failed','gemini_upload','drive_failed']){
-    assert.match(failText(code),/소리는 Drive에 남아 있어요/,code);
-    assert.match(failText(code),/\[다시\]/,code);
-    assert.equal(canRetry(code),true,code);
-  }
-  // 띠는 두 줄까지: 글이 너무 길지 않게.
-  for(const code of [...Object.keys(MESSAGES),'interrupted','step_cut','draft_cut'])assert.ok(failText(code).length<=70,`${code} ${failText(code).length}자`);
+  // 알림 줄은 두 줄까지: 글이 너무 길지 않게.
+  for(const code of [...Object.keys(MESSAGES),'interrupted','step_cut','draft_cut'])assert.ok(joinFailText(code).length<=70,`${code} ${joinFailText(code).length}자`);
 });
 
 // REC-한회의로잇기 PR-2(설계 docs/design/rec-join.md 3-1절): 잇기 작업도 서버 정리 작업과 같은 단계 돌리기(runStep)를 쓴다. 흐름 시험은 tests/meeting-join-job.test.mjs.
@@ -373,56 +313,27 @@ test('REC-한회의로잇기: 단계 돌리기를 두 표가 함께 쓴다 — �
   assert.equal(await sj.tickSign('server-key',ID,exp,'join'),sign('meeting-join-tick'));
   // 잇기 작업이 남기는 새 실패 코드도 서버 코드 목록·화면 문구 표에 같이 있다(녹음 정리 문구와 섞이지 않는다).
   const {MESSAGES}=await import('../supabase/functions/meeting-transcribe/model.mjs');
-  const generic=failText('__unknown__');
+  const generic=joinFailText('__unknown__');
   for(const code of ['report_changed','report_gone','source_changed','source_gone','already_joined','no_first_transcript','bad_target','not_applied','text_too_long']){
-    assert.ok(MESSAGES[code],code);assert.notEqual(failText(code),generic,code);
-    assert.doesNotMatch(failText(code),/소리는 Drive에 남아 있어요/,code);
+    assert.ok(MESSAGES[code],code);assert.notEqual(joinFailText(code),generic,code);
+    assert.doesNotMatch(joinFailText(code),/소리는 Drive에 남아 있어요/,code);
   }
-  assert.match(failText('report_changed'),/\[다시\]/);
+  assert.match(joinFailText('report_changed'),/\[다시\]/);
 });
 
-// REC-정리상태확인못함(S60-3): 정리 입구(job_start·job_retry·job_read)의 거절 이유가 띠 글까지 온다(전에는 '정리 상태를 확인하지 못했어요'로 뭉개짐).
-test('REC-정리상태확인못함: 서버 글 표는 Edge MESSAGES와 글자 그대로 같고, 거절 답(status·서버 글)에서 code를 되찾아 그 이유 글로',async()=>{
+// REC-정리상태확인못함(S60-3): 서버 거절 답의 글로 이유 코드를 되찾는다(지금은 잇기·합치기가 쓴다).
+test('REC-정리상태확인못함: 서버 글 표는 Edge MESSAGES와 글자 그대로 같고, 거절 답(status·서버 글)에서 code를 되찾는다',async()=>{
   const {MESSAGES,STATUS}=await import('../supabase/functions/meeting-transcribe/model.mjs');
-  const {SERVER_TEXT,serverErrorCode,requestFail,OFFLINE_TEXT}=await import('../app/meeting-server-job.mjs');
+  const {SERVER_TEXT,serverErrorCode}=await import('../app/meeting-server-job.mjs');
   assert.deepEqual({...SERVER_TEXT},{...MESSAGES},'서버 MESSAGES에 코드를 더하면 화면 표에도 더한다');
   const err=code=>({status:STATUS[code],code:`http_${STATUS[code]}`,message:MESSAGES[code]});
   for(const code of Object.keys(MESSAGES))assert.equal(serverErrorCode(err(code)),code,code);
-  // 운영 11/12: job_retry → 429 monthly_limit.
-  const limit=requestFail(err('monthly_limit'));
-  assert.equal(limit.code,'monthly_limit');assert.equal(limit.auto,false);
-  assert.match(limit.text,/이번 달 녹음 전사 한도에 닿았어요/);assert.match(limit.text,/\[다시\]도 같아요/);
-  assert.doesNotMatch(limit.text,/확인하지 못했어요/);
-  assert.equal(failText('monthly_limit'),limit.text,'작업 행 실패와 요청 거절이 같은 글(문구표 한 곳)');
-  assert.match(requestFail(err('not_ready')).text,/준비가 끝나기 전엔 \[다시\]도 같아요/);
-  assert.match(requestFail(err('busy')).text,/다른 녹음을 정리하는 중이에요/,'요청의 busy는 작업 행 busy(끊김)와 뜻이 다르다');
-  const gone=requestFail(err('not_found'));assert.equal(gone.retry,false);assert.match(gone.text,/정리 작업을 찾지 못했어요/);
-  assert.match(requestFail(err('usage_unavailable')).text,/사용량을 확인하지 못했어요/);
-  // 모르는 거절은 HTTP 상태를 사실대로.
-  assert.match(requestFail({status:418,code:'http_418',message:'?'}).text,/HTTP 418/);
-  // 진짜 잠깐 끊김만 '확인하지 못했어요' + 저절로 다시 확인.
-  for(const e of [{code:'network_error',status:0},{code:'timeout',status:0},{status:504,code:'http_504',message:'Gateway Timeout'},{status:546,code:'http_546',message:''},{status:502,code:'http_502',message:'Bad Gateway'}]){
-    const f=requestFail(e);assert.equal(f.auto,true,JSON.stringify(e));assert.equal(f.text,OFFLINE_TEXT);assert.equal(f.retry,true);
-  }
-  // 서버 글이 있는 503(준비 중·표 없음)은 끊김이 아니다.
-  assert.equal(requestFail(err('not_ready')).auto,false);assert.equal(requestFail(err('jobs_unavailable')).auto,false);
-  assert.equal(requestFail({status:401,code:'session_required',message:''}).code,'session_required');
-  for(const code of Object.keys(MESSAGES))assert.ok(requestFail(err(code)).text.length<=70,`${code} ${requestFail(err(code)).text.length}자`);
+  assert.equal(serverErrorCode({status:401,code:'http_401',message:'?'}),'session_required');
+  assert.equal(serverErrorCode({code:'network_error',status:0}),'network_error');
 });
 
-test('REC-정리상태확인못함: [다시](job_retry)가 끝난 작업을 돌려주면 결과(done)로, 거절은 code를 단 채 던진다',async()=>{
-  const done={id:ID,status:'done',stage:'done',transcript_text:'글',draft:null};
-  const r=await watchServerJob({call:async a=>{assert.equal(a,'job_retry');return {ok:true,job:done}},sleep:async()=>{}},{jobId:ID,retry:true});
-  assert.equal(r.kind,'done');
-  const refused=Object.assign(new Error('이번 달 녹음 전사 한도에 닿았어요.'),{status:429,code:'http_429'});
-  await assert.rejects(watchServerJob({call:async()=>{throw refused},sleep:async()=>{}},{jobId:ID,retry:true}),e=>e===refused);
-});
-
-// S61-5 REC-전사삭제: 녹음 띠는 서버 정리를 지켜보지 않는다(저장만). 잇는 중 줄은 그대로 연결이 돌아오면 다시 본다.
-test('지금은 없음: 녹음 띠·폰 녹음에 서버 정리 지켜보기(serverFinish·recheck·requestFail)가 없고, 잇는 중 줄은 다시 본다',()=>{
-  const rec=read('app/meeting-recorder.js'),phone=read('app/phone-recorder-core.mjs');
-  for(const gone of ['serverFinish','recheckNow','requestFail','watchServerJob','OPEN_FAIL_TEXT','meeting-server-job'])assert.ok(!rec.includes(gone),gone);
-  for(const gone of ['requestFail','job_start','meeting-server-job'])assert.ok(!phone.includes(gone),gone);
+// 녹음 띠·폰 녹음은 V93-RM1(2026-12-09 사용자 결정 '녹음 기능 전체 삭제')에 파일째 지웠다. 보고 합치기의 잇는 중 줄은 그대로 연결이 돌아오면 다시 본다.
+test('합치는 중 줄은 연결이 돌아오면 다시 본다',()=>{
   const join=read('app/meeting-join.js');
   assert.match(join,/window\.addEventListener\('online',rewatch\)/,'잇는 중 줄도 연결이 돌아오면 다시 본다');
 });
