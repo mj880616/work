@@ -3754,6 +3754,51 @@ for(const width of [412,1280])test(`[주간 정리] 2. 1) 칸 빼기·다시 넣
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
  expect(f.errors.filter(e=>!/400/.test(e))).toEqual([]);
 });
+// SC1-요약표안쪽스크롤없음(요청 #3927, 사용자 결정 '창·화면 안에 또 작은 스크롤 상자를 두지 않는다'): 주간 보고 2. 1) 요약표 상자는
+// 줄이 많아도·표 아래 '뺀 칸 [다시 넣기]' 줄이 있어도 안쪽 세로 스크롤이 없다(상자 scrollHeight == clientHeight, 표~본문 사이 스크롤 칸 0),
+// 머리 줄은 상자 위에 다 보이고, 화면 스크롤 하나로 표 끝까지 보인다. 폰도 가로로 넘치지 않는다. 이름·글은 합성 값.
+for(const width of [412,1280,1920])test(`[주간 정리] 2. 1) 요약표는 안쪽 스크롤 상자 없이 화면 스크롤 하나로 ${width}`,async({page})=>{
+ test.setTimeout(90000);
+ const team={summary:[{area:['가상 묶음'],rows:[{task:['사업영역 가'],progress:['- 지난 글'],owner:['가상 담당']},{task:['남의 칸'],progress:['- 남의 글'],owner:['다른 담당']}]}]};
+ const f=await weekLinesFixture(page,{width,hwpx:true,team});
+ await page.route(u=>u.origin===SB&&u.pathname==='/rest/v1/app_report_line_marks',r=>r.request().method()==='GET'?r.fulfill({json:[]}):r.fulfill({status:405,json:{}}));
+ await page.route(u=>u.origin===SB&&u.pathname==='/rest/v1/app_report_snapshots',r=>r.request().method()==='GET'?r.fulfill({json:[]}):r.fulfill({status:405,json:{}}));
+ const now=(id,space,week,body)=>({id,workspace_id:'w',space_id:space,week_start:week,body,owner_text:'',updated_at:'2026-11-10T00:00:00Z'});
+ const long=Array.from({length:30},(_,i)=>`- 가상 진행 줄 ${i+1}`).join('\n');
+ await installBusinessNowServer(page,{now:[now('n1','wa1','2026-11-09',long),now('n3','wb1','2026-11-16','가상 나-1 상황')]});
+ await openJournal(page,width);await openWeekly(page);
+ for(let i=0;i<6;i++)await page.locator('#journalRoot [data-journal-next]').click();
+ const box=page.locator('#journalRoot [data-weekly-flow-cells="summary"] [data-biz-summary-box]');
+ const table=box.locator('table[data-bp-grouped]');
+ await expect(table.locator('tbody th')).toHaveText(['가상 묶음','사업영역 나']);
+ // 표 아래 '뺀 칸 [다시 넣기]' 줄(글자 버튼의 넓힌 누르는 자리가 상자 아래로 몇 px 넘친다)을 실제 동작으로 만든다.
+ const m=table.locator('tbody tr[data-bp-area="사업영역 나"] details.row-more');
+ await m.locator('summary').click();await m.locator('.row-more-menu button',{hasText:'빼기'}).first().click();
+ expect(await answerAsk(page,true)).toContain('사업영역 나 칸에 이번 주 글이 있어요');
+ await expect(box.locator('[data-bp-hidden-line]')).toContainText('다시 넣기');
+ await expect(table.locator('tbody .biz-hand-line,tbody .biz-cell-line').filter({hasText:'가상 진행 줄 30'})).toHaveCount(1);
+ const probe=()=>box.evaluate(b=>{
+  const t=b.querySelector('table');const scrollers=[];
+  for(let e=t.parentElement;e&&e!==document.body;e=e.parentElement){const s=getComputedStyle(e);if(/auto|scroll|hidden/.test(s.overflowY)&&e.scrollHeight>e.clientHeight)scrollers.push(e.className||e.tagName)}
+  for(let e=t.parentElement;e&&e!==document.body;e=e.parentElement){const s=getComputedStyle(e);if(/auto|scroll/.test(s.overflowY))scrollers.push('scroll-container:'+(e.className||e.tagName))}
+  const head=t.querySelector('thead').getBoundingClientRect(),br=b.getBoundingClientRect();
+  return {sh:b.scrollHeight,ch:b.clientHeight,sw:b.scrollWidth,cw:b.clientWidth,top:b.scrollTop,scrollers:[...new Set(scrollers)],headIn:head.top>=br.top-0.5,pageW:document.documentElement.scrollWidth<=innerWidth};
+ });
+ const r=await probe();
+ expect(r.scrollers).toEqual([]);
+ expect(r.sh).toBe(r.ch);
+ expect(r.top).toBe(0);
+ expect(r.headIn).toBe(true);
+ expect(r.sw).toBe(r.cw);
+ expect(r.pageW).toBe(true);
+ // 머리 줄 → 마지막 줄까지 화면 스크롤로: 마지막 줄을 화면에 들이면 상자는 그대로(scrollTop 0)이고 그 줄이 창 안에 보인다.
+ const lastLine=table.locator('tbody').getByText('가상 진행 줄 30',{exact:false}).first();
+ await lastLine.scrollIntoViewIfNeeded();
+ await expect(lastLine).toBeInViewport();
+ expect(await box.evaluate(b=>b.scrollTop)).toBe(0);
+ expect(await page.evaluate(()=>scrollY)).toBeGreaterThan(0);
+ expect(f.errors.filter(e=>!/400/.test(e))).toEqual([]);
+});
 
 // ORG-쟁의단계 ②(2026-10-24 명진 결정): 3. 2) 투쟁 사업장 현황을 쟁의 단계로 채운다. 이 주(10.5~10.11): 투쟁 중은 첫 줄 '- 단계(M.D)' + 직전 확정본 줄 그대로,
 // 이번 주 끝남은 한 줄만, 직전 확정본에 있던 줄인데 더는 투쟁 중이 아니면 말없이 지우지 않고 '삭제할까요?' 고칠 목록. 단계를 못 읽으면 직전 확정본 그대로.
