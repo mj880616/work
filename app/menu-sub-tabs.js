@@ -95,11 +95,21 @@ function lift(panel) {
 
 // 앱 머리 줄의 보이는 부품이 모두 제 폭 그대로 들어가는가: 이름 글자가 눌리지 않았고, 줄의 칸마다 안의 보이는 단추가 그 칸 안에 있고(찾기·⋯ 칸이 눌리면 단추가 칸 밖으로 나간다),
 // 줄 끝을 넘지 않는다. 보이는 상자로만 잰다(단추마다 붙은 44px 누르는 범위 ::after는 세지 않는다 — fits와 같은 까닭). 머리 줄이 안 보이면(그리기 전) 따지지 않는다.
+const SF_BUTTON = 36, HEAD_SLACK = 6;
 function headFits() {
   const head = headSlot()?.closest('.mobile-shell-header');
   if (!head || !head.getClientRects().length) return true;
   const name = head.querySelector(':scope > [data-mobile-view-name]');
   if (name?.getClientRects().length && name.scrollWidth > name.clientWidth) return false;
+  // 남는 폭은 찾기 칸(.mobile-shell-find, 늘어나는 칸)에 모인다. 그 칸에 돋보기 폭 + 여유(HEAD_SLACK)가 남아야 들어간 것으로 본다 —
+  // 딱 맞는 폭에서는 글꼴·반올림 차이로 들어감/안 들어감이 오가며 단추가 오르내리지 않게. 돋보기(global-search.js)가 아직 안 붙었으면 그 폭(topbar-actions.css .sf-open 36px)을
+  // 미리 센다(붙는 순간 단추가 화면 줄로 내려가는 흔들림을 막는다 — AGENTS 4절 '늦는 값의 자리를 미리 잡는다'). 찾기 칸을 펼쳐 둔 폴드 펼침은 칸 글이 줄어들 수 있어 따지지 않는다.
+  const find = head.querySelector(':scope > .mobile-shell-find');
+  if (find?.getClientRects().length && document.documentElement.dataset.screenFind) {
+    const kids = [...find.children].filter(el => el.getClientRects().length), field = kids.some(el => el.matches('.gs-field'));
+    const need = kids.length ? kids.reduce((w, el) => w + el.getBoundingClientRect().width, 0) : SF_BUTTON;
+    if (!field && find.getBoundingClientRect().width < need + HEAD_SLACK) return false;
+  }
   const end = head.getBoundingClientRect().right + 0.5;
   return [...head.children].every(box => {
     if (!box.getClientRects().length) return true;
