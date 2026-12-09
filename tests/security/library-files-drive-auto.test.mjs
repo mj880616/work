@@ -58,11 +58,12 @@ function fakeClient(tables, { failInsert = false, failRead = [] } = {}) {
             return Promise.resolve({ data: wantRows ? made : null, error: null }).then(res, rej);
           }
           if (op === 'delete') {
+            if (typeof tables.__onUpdate === 'function') tables.__onUpdate(name);
             const hit = rows();
             if (name === 'app_library_folders') for (const r of hit) r.deleted_at = 'now'; // 자료실 폴더 지우기 = 휴지통(트리거)
             else for (const r of hit) t.splice(t.indexOf(r), 1); // 연결 줄 지우기 = 줄 없앰(폴더 밖)
             calls.push({ name, op, n: hit.length });
-            return Promise.resolve({ data: null, error: null }).then(res, rej);
+            return Promise.resolve({ data: wantRows ? hit : null, error: null }).then(res, rej);
           }
           if (op === 'update') {
             if (typeof tables.__onUpdate === 'function') tables.__onUpdate(name);
@@ -540,16 +541,17 @@ test('S70-73c planFollow: 부모가 둘 이상이면 그대로, 한 번에 max�
 // V92-LB1(요청 #3838): 드라이브 자료실 맨 위(폴더 밖) 파일·맨 위 폴더가 업무 자료와 어디서 어긋나는지 숫자로만 센다. 동작은 그대로.
 test('V92-LB1 topReport: 맨 위 파일을 등록 자리(폴더 밖·살아 있는 폴더·휴지통 폴더)와 건너뛴 까닭으로 센다', () => {
   const files = [
-    file('t-out', '가.hwp', LIB), file('t-live', '나.hwp', LIB), file('t-trash', '다.hwp', LIB), file('t-new', '라.pptx', LIB),
+    file('t-out', '가.hwp', LIB), file('t-live', '나.hwp', LIB), file('t-trash', '다.hwp', LIB), file('t-new', '라.pptx', LIB), file('t-old', '마.hwp', LIB),
     file('sub-f', '하위.pdf', id('edu')), folder('t-fold', '폴더', LIB),
   ];
-  const registered = new Set([id('t-out'), id('t-live'), id('t-trash'), id('sub-f')]);
+  // t-old: 교체로 남긴 옛 파일(previous_files)로만 등록 — 자료 줄이 없으므로 '폴더 밖'이 아니라 previous로 센다(V93-LB3).
+  const registered = new Set([id('t-out'), id('t-live'), id('t-trash'), id('sub-f'), id('t-old')]);
   const fileDoc = new Map([[id('t-out'), 'd1'], [id('t-live'), 'd2'], [id('t-trash'), 'd3'], [id('sub-f'), 'd4']]);
   const items = [{ document_id: 'd2', folder_id: 'af-live' }, { document_id: 'd3', folder_id: 'af-gone' }, { document_id: 'd4', folder_id: 'af-live' }];
   const plan = { add: [{}], skipped: { registered: 3, same: 2, others: 1, recent: 0 } };
   const r = topReport({ files, libraryId: LIB, registered, fileDoc, items, liveFolders: new Set(['af-live']), plan, topFolders: { paired: 12, unpaired: 0, skipped: { app: 1 } } });
-  assert.equal(r.files, 4, '맨 위 파일만(하위 폴더 파일·폴더 자신은 빼고)');
-  assert.deepEqual(r.registered, { outside: 1, live: 1, trashed: 1 });
+  assert.equal(r.files, 5, '맨 위 파일만(하위 폴더 파일·폴더 자신은 빼고)');
+  assert.deepEqual(r.registered, { outside: 1, live: 1, trashed: 1, previous: 1 });
   assert.equal(r.add, 1);
   assert.deepEqual(r.skipped, { same: 2, others: 1 }, '0과 registered는 빼고 까닭만');
   assert.deepEqual(r.folders, { paired: 12, unpaired: 0, skipped: { app: 1 } });
@@ -703,4 +705,82 @@ test('V93-LB2 같은 내용 판정 부품(same-content.mjs)은 쓰는 곳이 없
   const auto = readFileSync(new URL('../../supabase/functions/library-files/drive-auto.mjs', import.meta.url), 'utf8');
   assert.doesNotMatch(src + auto, /same-content|lookupKeys|createSameContent|parseSameRequest|top-files-|createTopFiles|parseTopFilesRequest|drive-import|createDriveImport/);
   assert.match(src, /if\(input\?\.action!=='previous-keep'\)throw new UploadError\('지원하지 않는 작업입니다\.'/, '지운 요청은 지원하지 않는 작업으로 거절');
+});
+
+// ── V93-LB3(요청 #3838): 사용자 결정 ①(드라이브 맨 위 = 업무 자료 폴더 밖)을 이미 등록된 자료에도 ──
+// 등록 자료 'd-mv'(파일 mv)가 드라이브 자료실 맨 위에 있고, 업무 자료에서는 연결 줄이 item 자리에 있다.
+function topWorld(item, over = {}) {
+  const w = followWorld(LIB, { item, ...over });
+  w.tables.app_library_folders.push({ id: 'af-trash', workspace_id: 'w1', drive_folder_id: null, deleted_at: '2026-12-01T00:00:00Z' });
+  return w;
+}
+test('V93-LB3 ① 휴지통 폴더 안 자료인데 드라이브 파일이 맨 위 → 업무 자료에서 폴더 밖(연결 줄만 거둠, 자료 행·폴더·드라이브 그대로), 화면은 그 자리에서 다시 읽음', async () => {
+  const { auto, tables, dr, admin } = topWorld({ folder_id: 'af-trash', moved_at: LONG_AGO });
+  const doc = JSON.stringify(tables.app_documents.find(d => d.id === 'd-mv'));
+  const r = await auto.run();
+  assert.equal(folderOfMv(tables), undefined, '폴더 밖');
+  assert.equal(r.followed, 1, '화면이 목록을 다시 읽는 숫자(followed)에 든다');
+  assert.equal(r.followed_outside, 1);
+  assert.equal(JSON.stringify(tables.app_documents.find(d => d.id === 'd-mv')), doc, '자료 행은 그대로');
+  assert.equal(tables.app_documents.filter(d => d.file_id === id('mv')).length, 1, '새 자료로 또 넣지 않음');
+  assert.equal(tables.app_library_folders.find(f => f.id === 'af-trash').deleted_at, '2026-12-01T00:00:00Z', '휴지통 폴더는 그대로');
+  assert.equal(admin.calls.some(c => c.name === 'app_library_folder_items'), false, '연결 줄은 내 토큰으로만');
+  for (const u of dr.seen) assert.ok(u.startsWith('https://www.googleapis.com/drive/v3/files?') || /\/files\/[^?]+\?fields=/.test(u) || u.startsWith('https://oauth2.googleapis.com/tokeninfo'), '드라이브는 읽기만: ' + u);
+  const r2 = await auto.run();
+  assert.equal(r2.followed, 0, '두 번째는 할 일 없음');
+  assert.equal(r2.top.registered.outside >= 1, true);
+  assert.equal(r2.top.registered.trashed, 0);
+});
+
+test('V93-LB3 ① 휴지통 폴더 자료라도 앱에서 막 옮겼거나(30분 안) 옮긴 시각을 모르면 그대로, 드라이브 부모가 다른 폴더면 지금처럼 그대로', async () => {
+  const a = topWorld({ folder_id: 'af-trash', moved_at: JUST_NOW });
+  const ra = await a.auto.run();
+  assert.equal(folderOfMv(a.tables), 'af-trash'); assert.equal(ra.skipped.follow_quiet, 1);
+  const b = topWorld({ folder_id: 'af-trash' });
+  const rb = await b.auto.run();
+  assert.equal(folderOfMv(b.tables), 'af-trash'); assert.equal(rb.skipped.follow_unknown, 1);
+  const c = followWorld(id('sub'), { item: { folder_id: 'af-trash', moved_at: LONG_AGO } });
+  c.tables.app_library_folders.push({ id: 'af-trash', workspace_id: 'w1', drive_folder_id: null, deleted_at: 'old' });
+  const rc = await c.auto.run();
+  assert.equal(folderOfMv(c.tables), 'af-trash', '드라이브 부모가 맨 위가 아니면 이 PR 범위 밖(지금 동작)'); assert.equal(rc.skipped.follow_trashed, 1);
+});
+
+test('V93-LB3 ① 읽은 뒤 거두기 전에 앱이 옮기면(폴더·옮긴 시각이 바뀜) 거두지 않음', async () => {
+  const { auto, tables } = topWorld({ folder_id: 'af-trash', moved_at: LONG_AGO });
+  tables.__onUpdate = name => {
+    if (name !== 'app_library_folder_items') return;
+    const it = tables.app_library_folder_items.find(i => i.document_id === 'd-mv');
+    if (it) Object.assign(it, { folder_id: 'af-edu', moved_at: new Date(NOW).toISOString() });
+  };
+  const r = await auto.run();
+  assert.equal(folderOfMv(tables), 'af-edu', '앱이 옮긴 값 그대로');
+  assert.equal(r.followed, 0); assert.equal(r.skipped.follow_lost, 1);
+});
+
+test('V93-LB3 ① 살아 있는 폴더(받는 폴더 잡동사니·짝 폴더) 안 자료의 드라이브 파일이 맨 위면 지금처럼 그대로(드라이브 맞추기가 폴더로 옮김 — 앱에서 올린 파일은 먼저 맨 위에 생김)', async () => {
+  for (const folder_id of ['af-recv', 'af-edu']) {
+    const { auto, tables } = topWorld({ folder_id, moved_at: LONG_AGO });
+    const r = await auto.run();
+    assert.equal(folderOfMv(tables), folder_id, folder_id);
+    assert.equal(r.followed, 0); assert.equal(r.skipped.follow_top, 1);
+    assert.equal(r.top.registered.live, 1);
+  }
+});
+
+test('V93-LB3 맨 위 경우별 표: 처음 보는 파일(같은 내용·공유받은)은 폴더 밖으로 들어오고, 10분 안 파일은 다음에, 교체로 남은 옛 파일은 새 자료로 안 넣음(previous로 셈)', async () => {
+  const extra = [
+    file('t-same', '같은 내용.hwp', LIB, { md5Checksum: M1, size: '100' }),
+    file('t-shared', '공유받음.hwp', LIB, { ownedByMe: false, md5Checksum: '8'.repeat(32), size: '13' }),
+    file('t-new10', '방금.hwp', LIB, { createdTime: new Date(NOW - 60000).toISOString(), md5Checksum: '9'.repeat(32), size: '14' }),
+    file('t-old', '수정 전.hwp', LIB, { md5Checksum: 'A'.repeat(32), size: '15' }),
+  ];
+  const w = world({ driveFiles: extra, docs: [{ id: 'd-new', workspace_id: 'w1', file_id: id('cur'), file_size: 16, mime_type: 'application/x-hwp', previous_files: [{ file_id: id('t-old') }] }] });
+  const r = await w.auto.run();
+  const at = key => { const d = w.tables.app_documents.find(x => x.file_id === id(key)); return d ? (w.tables.app_library_folder_items.find(i => i.document_id === d.id)?.folder_id ?? 'outside') : 'none'; };
+  assert.equal(at('t-same'), 'outside');
+  assert.equal(at('t-shared'), 'outside');
+  assert.equal(at('t-new10'), 'none', '10분 안 파일은 다음 열 때');
+  assert.equal(at('t-old'), 'none', '옛 파일은 자료 줄을 새로 만들지 않음');
+  assert.equal(r.top.registered.previous, 1);
+  assert.equal(r.top.skipped.recent >= 1, true);
 });
