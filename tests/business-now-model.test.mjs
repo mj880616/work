@@ -114,8 +114,11 @@ test('이번 주 기록 보이는 방식(12/5 결정): 기록 없음 → none, �
   assert.equal(M.recsMode(undefined, 1), 'inline');
   assert.equal(M.recsMode('합성 글', 1), 'fold');
 });
-test('표 부품은 보이는 방식을 recsMode 한 곳에서만 정하고, 기록을 진행 글로 복사 저장하지 않는다', () => {
+// V93-BR6(12/9 사용자 결정이 12/5 '복사하지 않음'을 바꿈): 기록은 칸 글로 한 번 덧붙는다 — 그 길은 모델 seedChange 한 곳뿐이고(tests/business-now-auto-lines.test.mjs),
+// 표 부품이 기록 줄을 진행 글에 직접 이어 쓰지 않는다.
+test('표 부품은 보이는 방식을 recsMode 한 곳에서만 정하고, 기록을 진행 글로 직접 이어 쓰지 않는다(덧붙이기는 seedChange 한 곳)', () => {
   const src = read('app/weekly-summary-table.js');
   assert.match(src, /NM\.recsMode\(/);
+  assert.match(src, /NM\.seedChange\(/);
   assert.doesNotMatch(src, /body:\s*recs|writeNow\([^)]*recLine/);
 });
