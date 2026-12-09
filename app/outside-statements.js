@@ -2,6 +2,7 @@ import {waitHtml, waitInlineHtml, failHtml, emptyHtml} from './wait-state.js';
 import {createAnchoredMenu, anyMenuOpen, whenMenusClosed} from './anchored-menu.js';
 import {claimedSince} from './row-swipe.js';
 import {useSwipe} from './gesture-claim.js';
+import {bindSideSwipe} from './side-swipe.js';
 import {createOutsideSearch} from './outside-search.js';
 import {createMovePicker} from './library-move-picker.js';
 import {GROUPS, PAGE_SIZE, normalizeCatalog, enabledKeys, ownSourceRows, groupPosts, postView, sourceState, feedWhen, intlSplitOn, splitIntl, INTL_LABEL} from './outside-statements-model.mjs';
@@ -84,7 +85,7 @@ function install() {
 <div class="now-interests now-hidden" data-now-hidden hidden><div class="os-src-head"><button type="button" class="os-back" data-now-hidden-back aria-label="목록으로"><span aria-hidden="true">‹</span></button><b>숨긴 글</b><span class="os-faint" data-now-hidden-count></span></div><div data-now-hidden-box></div></div>
 <div class="now-interests" data-now-interests hidden><div class="os-src-head"><button type="button" class="os-back" data-now-interests-back aria-label="목록으로"><span aria-hidden="true">‹</span></button><b>관심 주제</b></div><div data-now-interests-box></div></div>
 </div>
-<div class="now-detail" id="nowDetail" data-now-detail aria-label="글 상세"></div>
+<div class="now-detail" id="nowDetail" data-now-detail data-no-tab-swipe aria-label="글 상세"></div>
 </div></section>`);
 }
 install();
@@ -1018,23 +1019,19 @@ root?.addEventListener('keydown', event => {
 // 가로로 충분히 민 것만. 상세가 전체 화면일 때·다른 칸(단체·관심 주제)일 때는 하지 않는다.
 // S51-24 UI-빈칸손짓: 글이 짧아도 아래 빈 곳까지 밀기 칸(gesture-fill.js).
 fillGestureArea(root);
-let swipe = null;
-const SWIPE_SKIP = '.now-row, input, textarea, select, [data-os-search], .now-detail';
-root?.addEventListener('touchstart', e => {
-  swipe = null;
-  if (DESK.matches && !e.target.closest('[data-os-tabs]')) return;
-  if (state.mode !== 'list' || (NARROW.matches && root.dataset.detail === 'open') || e.touches.length !== 1 || e.target.closest(SWIPE_SKIP)) return;
-  const p = e.touches[0]; swipe = {x: p.clientX, y: p.clientY, t: Date.now()};
-}, {passive: true});
-root?.addEventListener('touchend', e => {
-  const s = swipe; swipe = null;
-  if (!s || !e.changedTouches.length || claimedSince(s.t)) return;
-  const p = e.changedTouches[0], dx = p.clientX - s.x, dy = p.clientY - s.y;
-  if (Math.abs(dx) < 70 || Math.abs(dx) < Math.abs(dy) * 2 || Date.now() - s.t > 800) return;
-  const next = nowTabAt(state.tab, dx < 0 ? 1 : -1, state.textTab);
-  if (next) { useSwipe(e); setTab(next); }
-}, {passive: true});
-root?.addEventListener('touchcancel', () => { swipe = null; }, {passive: true});
+// V93-SW1(요청 #3882): 손가락 판정(방향 잠금·세로 굴리기와 구분·표·사진 줄 안 무시)은 공용 side-swipe.js 한 곳.
+// 글 줄(.now-row)·찾기 칸·글 보기 칸(.now-detail, data-no-tab-swipe)에서 시작한 밀기는 받지 않는다.
+const SWIPE_SKIP = '.now-row, [data-os-search], .now-detail';
+bindSideSwipe(root, {
+  key: 'nowSwipe',
+  enabled: () => state.mode === 'list' && !(NARROW.matches && root.dataset.detail === 'open'),
+  skip: target => (DESK.matches && !target.closest('[data-os-tabs]')) || !!target.closest(SWIPE_SKIP),
+  onSwipe: (dir, e, t0) => {
+    if (claimedSince(t0)) return;
+    const next = nowTabAt(state.tab, dir, state.textTab);
+    if (next) { useSwipe(e); setTab(next); }
+  }
+});
 
 // 글 줄 밀기·마우스 단추(왼쪽 = 숨기기, 오른쪽 = 보관). [전체]·[사회운동]은 여기서, [언론]은 news-clipping.js가 같은 부품(now-row-acts.js)을 붙인다.
 const itemOfRow = el => { const [type, id] = String(el.dataset.nwKey || '').split(':'); return (type === 'outside' || type === 'news') && id ? {type, id} : null; };

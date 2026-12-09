@@ -41,17 +41,7 @@ export function stepTab(view, dir, features = null) {
   return list[at + dir]?.view || null;
 }
 
-// 좌우 밀기 판정(읽을 거리 보기 탭 넘김과 같은 기준): 가로 60px 이상이고 세로의 2배 이상. 화면 왼쪽 끝 24px 안에서 시작하면
-// 폰 뒤로가기 밀기(edge-back-swipe.js EDGE_START)와 겹치므로 넘기지 않는다.
-export const SWIPE_MIN = 60;
-export const EDGE_SKIP = 24;
-/** 손가락 한 번 → -1(앞 탭) | 1(다음 탭) | 0(넘기지 않음). 왼쪽으로 밀면 다음 탭. */
-export function swipeStep({x0, y0, x1, y1}) {
-  const dx = Number(x1) - Number(x0), dy = Number(y1) - Number(y0);
-  if (![dx, dy, Number(x0)].every(Number.isFinite) || Number(x0) <= EDGE_SKIP) return 0;
-  if (Math.abs(dx) < SWIPE_MIN || Math.abs(dx) < Math.abs(dy) * 2) return 0;
-  return dx < 0 ? 1 : -1;
-}
+// 좌우 밀기 판정은 공용 side-swipe-model.mjs 한 곳으로 옮겼다(V93-SW1 — 방향 잠금, 요청 #3882).
 
 // ORG-탭안보기메뉴(2026-11-29 사용자 결정 "PC만 이 시안대로"·"B안", docs/design/approved/org-tab-view-menu.md):
 // PC(앱 틀 넓은 폭)에서는 큰 탭 아래 보기 줄([목록|전체 표])·보기 상자([목록 ▾])를 없애고, 켜진 큰 탭 안에 지금 보기 이름 + 꺾쇠를 넣는다.
