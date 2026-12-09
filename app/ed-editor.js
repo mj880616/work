@@ -1710,7 +1710,7 @@ export async function createDocEditor({host, value = null, onChange = null, labe
     const drawn = renderDoc({v: 'ed1', doc: {type: 'doc', content: [node.toJSON()]}}).firstElementChild || document.createElement('div');
     drawn.contentEditable = 'false';
     drawn.classList.add('ed-rec-locked');
-    drawn.title = node.type.name === 'record_line' ? '기록 화면에서 고칩니다' : '사업 보고 화면에서 고칩니다';
+    drawn.title = '기록 화면에서 고칩니다';
     return {dom: drawn, ignoreMutation: () => true, update: n => n.type === node.type && n.eq(node)};
   }
   function toggleView(node, v, getPos) {
