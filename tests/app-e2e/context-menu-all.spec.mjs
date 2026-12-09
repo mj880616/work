@@ -1,8 +1,7 @@
 import { test, expect } from '@playwright/test';
 import { answerAsk } from './helpers/small-notice.mjs';
 import { openHome } from './helpers/home-entry.mjs';
-import { loginEntry } from './helpers/login-entry.mjs';
-import { signInWithSession } from './helpers/session-login.mjs';
+import { openSignedIn } from './helpers/session-login.mjs';
 import { installViewPrefsServer } from './helpers/view-prefs-server.mjs';
 import { appOrigin } from './helpers/test-origin.mjs';
 
@@ -146,8 +145,7 @@ async function openCalendar(page, { calendarId = 'source', view = 'week' } = {})
     if (url.pathname === '/functions/v1/google-tasks') return ok({ connected: true, authorized: true, tasks: [], links: [], meeting_links: [] });
     return ok([]);
   });
-  await page.goto(loginEntry(BASE + '/app/?view=calendar'));
-  await signInWithSession(page, 'qa@example.org');
+  await openSignedIn(page, BASE + '/app/?view=calendar', 'qa@example.org');
   await expect(page.locator('#appView')).toHaveClass(/kptu-ui-ready/);
   const chip = page.locator('#calendarWeek [data-google-event="ctx-event"]').first();
   await expect(chip).toBeVisible();

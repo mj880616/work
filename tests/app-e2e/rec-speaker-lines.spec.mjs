@@ -4,7 +4,7 @@
 import {test,expect} from '@playwright/test';
 import {mkdirSync} from 'node:fs';
 import {testOrigin} from './helpers/test-origin.mjs';
-import {signInWithSession} from './helpers/session-login.mjs';
+import { openSignedIn } from './helpers/session-login.mjs';
 import {openMeetingResult} from './helpers/meeting-open.mjs';
 
 test.use({timezoneId:'Asia/Seoul'});
@@ -80,8 +80,7 @@ async function mock(page,{segmentSeconds=1740,meetings=[]}={}){
 }
 async function signIn(page,opts){
   const calls=await mock(page,opts);
-  await page.goto(`${BASE}/app/login/?return=${encodeURIComponent(`${BASE}/app/?view=meetings`)}`);
-  await signInWithSession(page,'rec@example.org');
+  await openSignedIn(page, `${BASE}/app/?view=meetings`, 'rec@example.org');
   await expect(page.locator('#meetingsView')).toBeVisible({timeout:10000});
   await expect(page.locator('#appView')).toHaveClass(/kptu-ui-ready/,{timeout:15000});
   return calls;

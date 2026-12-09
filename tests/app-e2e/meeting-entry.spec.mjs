@@ -6,7 +6,7 @@ import {readFileSync} from 'node:fs';
 import {fileURLToPath} from 'node:url';
 import {dirname,resolve} from 'node:path';
 import {fillDateTime} from './helpers/date-time.mjs';
-import { signInWithSession } from './helpers/session-login.mjs';
+import { openSignedIn } from './helpers/session-login.mjs';
 import {openMeetingResult,mrdMenu,closeMeetingResult} from './helpers/meeting-open.mjs';
 import {showAllReportWeeks} from './helpers/report-week.mjs';
 import {installViewPrefsServer} from './helpers/view-prefs-server.mjs';
@@ -66,8 +66,7 @@ async function signIn(page){
   await page.clock.setFixedTime(new Date(PAGE_NOW));
   await mock(page);
   const returnTo=`${BASE}/app/?view=meetings&chip=meeting`;
-  await page.goto(`${BASE}/app/login/?return=${encodeURIComponent(returnTo)}`);
-  await signInWithSession(page,'meeting@example.org');
+  await openSignedIn(page, returnTo, 'meeting@example.org');
   await expect(page.locator('#appView')).toBeVisible({timeout:10000});
   await expect(page.locator('#meetingsView')).toBeVisible({timeout:10000});
   await expect(page.locator('#appView')).toHaveClass(/kptu-ui-ready/,{timeout:15000});

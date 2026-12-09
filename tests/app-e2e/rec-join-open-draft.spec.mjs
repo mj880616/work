@@ -6,7 +6,7 @@
 // ④ 폰: 뒤로가기로 닫을 때도 묻고, 두기로 하면 창과 뒤로가기 칸이 그대로다.
 // 실제 마이크·운영 서버는 쓰지 않는다: 가짜 MediaRecorder·getUserMedia(addInitScript)와 가짜 Supabase(page.route). 글은 모두 가짜다.
 import {test,expect} from '@playwright/test';
-import {signInWithSession} from './helpers/session-login.mjs';
+import { openSignedIn } from './helpers/session-login.mjs';
 import {appOrigin} from './helpers/test-origin.mjs';
 import {answerAsk} from './helpers/small-notice.mjs';
 import {startRecord,readRecItem,recMenuItem} from './helpers/report-rec.mjs';
@@ -87,8 +87,7 @@ async function signIn(page){
   await fakeRecorder(page);
   const calls=await mock(page);
   const returnTo=`${BASE}/app/?view=meetings`;
-  await page.goto(`${BASE}/app/login/?return=${encodeURIComponent(returnTo)}`);
-  await signInWithSession(page,'rec@example.org');
+  await openSignedIn(page, returnTo, 'rec@example.org');
   await expect(page.locator('#meetingsView')).toBeVisible({timeout:10000});
   await expect(page.locator('#appView')).toHaveClass(/kptu-ui-ready/,{timeout:15000});
   return calls;

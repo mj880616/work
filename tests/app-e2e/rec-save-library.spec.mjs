@@ -5,7 +5,7 @@
 // KPTU_SHOTS=1이면 docs/design/screens/s61-5/에 화면 사진을 남긴다.
 import {test,expect} from '@playwright/test';
 import {mkdirSync} from 'node:fs';
-import {signInWithSession} from './helpers/session-login.mjs';
+import { openSignedIn } from './helpers/session-login.mjs';
 import {startRecord,readRecItem,recMenuItem} from './helpers/report-rec.mjs';
 
 test.use({timezoneId:'Asia/Seoul'});
@@ -56,8 +56,7 @@ async function mock(page,ext){
   return calls;
 }
 async function signIn(page){
-  await page.goto(`${BASE}/app/login/?return=${encodeURIComponent(`${BASE}/app/?view=meetings`)}`);
-  await signInWithSession(page,'rec@example.org');
+  await openSignedIn(page, `${BASE}/app/?view=meetings`, 'rec@example.org');
   await expect(page.locator('#meetingsView')).toBeVisible({timeout:10000});
   await expect(page.locator('#appView')).toHaveClass(/kptu-ui-ready/,{timeout:15000});
 }

@@ -2,7 +2,7 @@ import { appOrigin } from './helpers/test-origin.mjs';
 import {clickView} from './helpers/shell-navigation.mjs';
 import { test, expect } from '@playwright/test';
 import {serveBuiltShell,shellVersion} from './helpers/built-shell.mjs';
-import { signInWithSession } from './helpers/session-login.mjs';
+import { openSignedIn } from './helpers/session-login.mjs';
 import {answerAsk} from './helpers/small-notice.mjs';
 
 const origin=appOrigin;
@@ -60,8 +60,7 @@ async function boot(page,{connected=false,featuresDown=null}={}){
     else if(path.startsWith('/functions/'))data={connected:false,enabled:false,tasks:[],events:[],calendars:[]};
     return route.fulfill({contentType:'application/json',body:JSON.stringify(data)});
   });
-  await page.goto(origin+'/app/login/?return='+encodeURIComponent(origin+'/app/?view=calendar'));
-  await signInWithSession(page,user.email);
+  await openSignedIn(page, origin+'/app/?view=calendar', user.email);
   await expect(page.locator('#appView')).toHaveClass(/kptu-ui-ready/);
 }
 async function visible(page){

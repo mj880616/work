@@ -8,7 +8,7 @@
 // 실제 마이크·운영 서버는 쓰지 않는다: 가짜 녹음기와 가짜 Supabase(page.route). 이름·글은 모두 지어낸 것(시안과 같은 '예시 …').
 // KPTU_SHOTS=1이면 docs/design/screens/s59-14/에 화면 사진을 남긴다(PR 첨부용).
 import {test,expect} from '@playwright/test';
-import {signInWithSession} from './helpers/session-login.mjs';
+import { openSignedIn } from './helpers/session-login.mjs';
 import {appOrigin} from './helpers/test-origin.mjs';
 
 import {fillRecordText} from './helpers/record-doc.mjs';
@@ -172,8 +172,7 @@ async function signIn(page,s,{width=1280,view='reports',extra=''}={}){
   await fakeRecorder(page);
   await mock(page,s);
   const returnTo=`${BASE}/app/?view=${view}${extra}`;
-  await page.goto(`${BASE}/app/login/?return=${encodeURIComponent(returnTo)}`);
-  await signInWithSession(page,'rec@example.org');
+  await openSignedIn(page, returnTo, 'rec@example.org');
   await expect(page.locator('#appView')).toHaveClass(/kptu-ui-ready/,{timeout:15000});
   await page.waitForFunction(()=>!!window.KPTUMeetingJoin&&!!window.KPTUMeetingRecorder);
 }

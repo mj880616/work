@@ -1,7 +1,6 @@
 import {test,expect} from '@playwright/test';
 import {showReportsOf} from './helpers/meeting-open.mjs';
-import {loginEntry} from './helpers/login-entry.mjs';
-import { signInWithSession } from './helpers/session-login.mjs';
+import { openSignedIn } from './helpers/session-login.mjs';
 import {expectProjectDetail} from './helpers/project-detail.mjs';
 import {reportFilterKeys,reportFilterLabels,pickReportFilter} from './helpers/report-filter.mjs';
 
@@ -41,8 +40,7 @@ async function openApp(page,view,{entryView='calendar'}={}){
     if(p.startsWith('/rest/v1/')||p.startsWith('/functions/v1/'))return ok(route,[]);
     return ok(route,{});
   });
-  await page.goto(loginEntry(`${BASE}/app/?view=${entryView}`));
-  await signInWithSession(page,user.email);
+  await openSignedIn(page, `${BASE}/app/?view=${entryView}`, user.email);
   await expect(page.locator('#appView')).toHaveClass(/kptu-ui-ready/,{timeout:15000});
   await page.evaluate(v=>window.KPTURouter.go(v,{source:'placement-test'}),view==='project_detail'?'projects':view);
   await expect(page.locator(`#${view==='project_detail'?'projects':view}View`)).toBeVisible({timeout:15000});
