@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>시안 — 메모 줄 글 폭 넓히기 (MTL1)</title>
+<style>
+/* 글 아래 '메모 n' 칸의 메모 줄 시안. 글은 모두 지어낸 가짜 글. 색·크기는 앱 기준값(글 14px·작은 글 12px·회색)을 흉내만 낸다. */
+:root{--ink:#1f2a27;--muted:#6b7773;--line:#d9e3df;--surface:#fbfdfc;--soft:#dcefe8;--pri:#2f6f5e;--red:#b4473c}
+*{box-sizing:border-box}
+body{margin:0;padding:12px;font:13px/1.45 system-ui,-apple-system,"Noto Sans KR",sans-serif;color:var(--ink);background:#f4f6f5}
+h1{font-size:15px;margin:0 0 4px}p.s{margin:0 0 12px;color:var(--muted)}
+h2{font-size:14px;margin:18px 0 4px}h2 .rec{color:var(--pri);font-size:12px;border:1px solid var(--pri);border-radius:999px;padding:0 6px;margin-left:6px}
+.why{margin:0 0 8px;color:var(--muted);font-size:12px}
+.wrap{display:flex;gap:16px;flex-wrap:wrap;align-items:flex-start}
+.dev h3{font-size:12px;margin:0 0 4px;color:var(--muted);font-weight:500}
+.p412{width:412px;max-width:100%}.p1280{width:720px;max-width:100%}
+.box{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:8px 12px}
+.head{font-size:12px;color:var(--muted);margin:0 0 4px}
+ol{margin:0 0 6px;padding:0;list-style:none}
+li{border-bottom:1px solid var(--line);padding:4px 2px;font-size:14px}
+li p{margin:0;white-space:pre-wrap;overflow-wrap:anywhere}
+.m{font-size:12px;color:var(--muted)}
+.btn{font-size:12px;color:var(--muted);border:1px solid var(--line);border-radius:6px;padding:0 6px;background:transparent}
+.x{color:var(--muted)}
+.write{display:flex;gap:6px}.write span{flex:1;border:1px solid var(--line);border-radius:8px;padding:5px 8px;color:var(--muted)}.write b{font-weight:400;border:1px solid var(--line);border-radius:8px;padding:5px 10px;color:var(--muted)}
+/* 지금 */
+.now li{display:flex;gap:6px;align-items:baseline}.now li p{flex:1;min-width:0}.now li .m{flex:none}
+/* A */
+.a li .meta{display:flex;gap:8px;align-items:center;margin-top:1px}
+.a li .meta a{color:var(--muted);text-decoration:none;font-size:12px}
+/* B */
+.b li .m{float:right;margin:0 0 0 8px;line-height:20px}
+/* C */
+.c li .tail{float:right;margin:0 0 0 8px;display:inline-flex;gap:4px;align-items:center;line-height:20px}
+.c .dots{color:var(--muted);letter-spacing:1px;padding:0 2px}
+.menu{display:inline-block;margin:4px 0 0;background:var(--surface);border:1px solid var(--line);border-radius:8px;box-shadow:0 4px 12px rgba(0,0,0,.12);padding:4px;font-size:13px}
+.menu div{padding:4px 10px;border-radius:6px}.menu .del{color:var(--red)}
+.note{margin:6px 0 0;color:var(--muted);font-size:12px}
+table{border-collapse:collapse;font-size:12px;margin-top:6px}td,th{border:1px solid var(--line);padding:3px 6px;text-align:left;vertical-align:top}
+</style></head><body>
+<h1>메모 줄: 긴 메모일 때 글이 폭을 다 쓰게</h1>
+<p class="s">글 맨 아래 '메모 n' 칸(노트·저장한 글·읽을 거리 글·자료실 자료·사업 보고·담당조직 기록·텔레그램 소식이 같은 칸)의 줄 모양. 짧은 메모·긴 메모 둘 다. 글은 모두 가짜.</p>
+
+<h2>지금</h2>
+<p class="why">오른쪽에 날짜·[수정]·✕가 세로 칸을 차지해, 긴 메모는 폭의 70%쯤에서 계속 꺾인다.</p>
+<div class="wrap">
+ <div class="dev p412"><h3>폰 412</h3><div class="box now"><p class="head">메모 2</p><ol>
+  <li><p>다음 주에 다시 보기</p><span class="m">12/08</span><button class="btn">수정</button><span class="x">✕</span></li>
+  <li><p>가상 기사에서 말한 세 가지 중 둘째가 지금 일과 가장 가깝다. 표로 정리해서 다음 회의 자료에 붙이고, 숫자는 원문 표와 한 번 더 맞춰 보기. 셋째는 아직 근거가 약하니 따로 모아 두기.</p><span class="m">12/09</span><button class="btn">수정</button><span class="x">✕</span></li>
+ </ol><div class="write"><span>메모 남기기…</span><b>남기기</b></div></div></div>
+</div>
+
+<h2>A — 글은 칸 폭 전부, 날짜·[수정]·[삭제]는 글 아래 작은 회색 한 줄</h2>
+<p class="why">누를 곳이 늘 보인다. 대신 짧은 메모도 두 줄이 되어 칸이 길어진다(메모가 많을수록 차이가 큼).</p>
+<div class="wrap">
+ <div class="dev p412"><h3>폰 412</h3><div class="box a"><p class="head">메모 2</p><ol>
+  <li><p>다음 주에 다시 보기</p><div class="meta"><span class="m">12/08</span><a href="#">수정</a><a href="#">삭제</a></div></li>
+  <li><p>가상 기사에서 말한 세 가지 중 둘째가 지금 일과 가장 가깝다. 표로 정리해서 다음 회의 자료에 붙이고, 숫자는 원문 표와 한 번 더 맞춰 보기. 셋째는 아직 근거가 약하니 따로 모아 두기.</p><div class="meta"><span class="m">12/09</span><a href="#">수정</a><a href="#">삭제</a></div></li>
+ </ol><div class="write"><span>메모 남기기…</span><b>남기기</b></div></div></div>
+ <div class="dev p1280"><h3>PC 1280 (글 칸)</h3><div class="box a"><p class="head">메모 2</p><ol>
+  <li><p>다음 주에 다시 보기</p><div class="meta"><span class="m">12/08</span><a href="#">수정</a><a href="#">삭제</a></div></li>
+  <li><p>가상 기사에서 말한 세 가지 중 둘째가 지금 일과 가장 가깝다. 표로 정리해서 다음 회의 자료에 붙이고, 숫자는 원문 표와 한 번 더 맞춰 보기. 셋째는 아직 근거가 약하니 따로 모아 두기.</p><div class="meta"><span class="m">12/09</span><a href="#">수정</a><a href="#">삭제</a></div></li>
+ </ol><div class="write"><span>메모 남기기…</span><b>남기기</b></div></div></div>
+</div>
+
+<h2>B — 글은 칸 폭 전부, 날짜만 작게 오른쪽 위, 수정·삭제는 우클릭·꾹 누르기 메뉴</h2>
+<p class="why">가장 촘촘하다(형광펜 메모 줄 HLM1과 같은 꼴). 대신 폰에서 수정·삭제 길이 꾹 누르기 하나뿐이라 눈에 안 보인다(폰은 줄 ⋯를 남기는 기준 C11과 어긋남).</p>
+<div class="wrap">
+ <div class="dev p412"><h3>폰 412</h3><div class="box b"><p class="head">메모 2</p><ol>
+  <li><span class="m">12/08</span><p>다음 주에 다시 보기</p></li>
+  <li><span class="m">12/09</span><p>가상 기사에서 말한 세 가지 중 둘째가 지금 일과 가장 가깝다. 표로 정리해서 다음 회의 자료에 붙이고, 숫자는 원문 표와 한 번 더 맞춰 보기. 셋째는 아직 근거가 약하니 따로 모아 두기.</p></li>
+ </ol><div class="menu"><div>메모 수정</div><div class="del">메모 삭제</div></div><p class="note">↑ 둘째 줄을 꾹 눌렀을 때(PC는 우클릭)</p><div class="write"><span>메모 남기기…</span><b>남기기</b></div></div></div>
+ <div class="dev p1280"><h3>PC 1280 (글 칸)</h3><div class="box b"><p class="head">메모 2</p><ol>
+  <li><span class="m">12/08</span><p>다음 주에 다시 보기</p></li>
+  <li><span class="m">12/09</span><p>가상 기사에서 말한 세 가지 중 둘째가 지금 일과 가장 가깝다. 표로 정리해서 다음 회의 자료에 붙이고, 숫자는 원문 표와 한 번 더 맞춰 보기. 셋째는 아직 근거가 약하니 따로 모아 두기.</p></li>
+ </ol><div class="write"><span>메모 남기기…</span><b>남기기</b></div></div></div>
+</div>
+
+<h2>C — 글은 칸 폭 전부, 글 끝에 작은 '날짜 ⋯' 꼬리, 수정·삭제는 ⋯·우클릭·꾹 누르기 메뉴 <span class="rec">추천</span></h2>
+<p class="why">날짜(폰은 + ⋯)가 글 마지막 줄 오른쪽 끝에 붙는다. 짧은 메모는 지금처럼 한 줄, 긴 메모는 글이 폭을 다 쓰고 꼬리는 마지막 줄 끝(자리가 없으면 그 아래 오른쪽). 폰은 ⋯가 보여 누를 길이 눈에 보이고, PC는 줄 ⋯ 없음·우클릭(기준 C11과 같음).</p>
+<div class="wrap">
+ <div class="dev p412"><h3>폰 412</h3><div class="box c"><p class="head">메모 2</p><ol>
+  <li><p>다음 주에 다시 보기<span class="tail"><span class="m">12/08</span><span class="dots">⋯</span></span></p></li>
+  <li><p>가상 기사에서 말한 세 가지 중 둘째가 지금 일과 가장 가깝다. 표로 정리해서 다음 회의 자료에 붙이고, 숫자는 원문 표와 한 번 더 맞춰 보기. 셋째는 아직 근거가 약하니 따로 모아 두기.<span class="tail"><span class="m">12/09</span><span class="dots">⋯</span></span></p></li>
+ </ol><div class="menu"><div>메모 수정</div><div>복사</div><div class="del">메모 삭제</div></div><p class="note">↑ ⋯를 눌렀을 때(꾹 누르기도 같은 메뉴). [메모 삭제]는 지금처럼 바로 지우고 알림 [되돌리기]. 꾹 누르기가 메뉴라 글 고르기 대신 [복사]를 둔다.</p><div class="write"><span>메모 남기기…</span><b>남기기</b></div></div></div>
+ <div class="dev p1280"><h3>PC 1280 (글 칸)</h3><div class="box c"><p class="head">메모 2</p><ol>
+  <li><p>다음 주에 다시 보기<span class="tail"><span class="m">12/08</span></span></p></li>
+  <li><p>가상 기사에서 말한 세 가지 중 둘째가 지금 일과 가장 가깝다. 표로 정리해서 다음 회의 자료에 붙이고, 숫자는 원문 표와 한 번 더 맞춰 보기. 셋째는 아직 근거가 약하니 따로 모아 두기.<span class="tail"><span class="m">12/09</span></span></p></li>
+ </ol><div class="write"><span>메모 남기기…</span><b>남기기</b></div></div></div>
+</div>
+
+<h2>비교</h2>
+<table>
+<tr><th></th><th>긴 메모 글 폭</th><th>짧은 메모 높이</th><th>수정·삭제 찾기(폰)</th><th>다른 화면 규칙과</th></tr>
+<tr><td>지금</td><td>약 70%</td><td>한 줄</td><td>늘 보임</td><td>—</td></tr>
+<tr><td>A</td><td>전부</td><td>두 줄</td><td>늘 보임</td><td>글자 단추가 줄마다 되풀이</td></tr>
+<tr><td>B</td><td>전부(날짜 옆만 비움)</td><td>한 줄</td><td>꾹 누르기만(안 보임)</td><td>형광펜 메모 줄과 같음, 폰 ⋯ 기준(C11)과 어긋남</td></tr>
+<tr><td>C</td><td>전부(마지막 줄 끝만 꼬리)</td><td>한 줄</td><td>⋯ 보임 + 꾹 누르기</td><td>줄 메뉴 기준(C1·C5·C6·C11)과 같음</td></tr>
+</table>
+<p class="note">추천 C 근거: 긴 메모가 폭을 다 쓰고, 짧은 메모는 지금처럼 한 줄이라 칸이 길어지지 않으며, 줄 메뉴 공통 규칙(넓은 화면은 ⋯ 없이 우클릭, 폰은 ⋯ + 꾹 누르기)을 그대로 따른다. 줄 누르기는 아무 동작도 붙이지 않는다(메모 줄을 누르면 본문 자리로 가는 일은 따로 잡힌 작업이 맡는다).</p>
+</body></html>
