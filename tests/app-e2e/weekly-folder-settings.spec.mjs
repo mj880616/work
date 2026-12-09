@@ -11,15 +11,17 @@ const FOLDERS=[
 ];
 const P='주간보고›개인 확정본';
 const DOCS=[libDoc('w-new',null,{category:P})];
-const boot=(page,width,init)=>bootLibrary(page,width,{folders:FOLDERS,items:[],docs:DOCS,group:'폴더',init:{viewPrefs:null,...init}});
+const boot=(page,width,init)=>bootLibrary(page,width,{folders:FOLDERS,items:[],docs:DOCS,group:'폴더',init:{viewPrefs:null,downloads:[],...init}}); // downloads: 내 프로필 '구글 드라이브' 장 읽기를 가짜 서버가 받게
 const target=page=>page.evaluate(()=>import('/app/weekly-save-folder.js').then(m=>m.weeklyTarget({kind:'personal',day:'2026-12-07'})).then(f=>f?.id||null));
 const openProfile=page=>page.evaluate(()=>window.KPTURouter.go('profile',{source:'delegated'}));
 const root=page=>page.locator('#psRoot');
 const panel=page=>page.locator('#psWeeklyFolderPanel');
+// 이 가짜 서버는 자료실용이라 내 프로필의 다른 장(백업·알림 등) 읽기는 받지 않는다 — 그 장 줄만 빼고 본다(이 장·앱 오류는 그대로 센다).
+const mine=errors=>errors.filter(e=>!/^profile (backup|push|mcp|drive|home|status) /.test(e));
 
 for(const width of [1280,412]){
   test.describe(`${width}`,()=>{
-    test.use({hasTouch:false});
+    test.use({hasTouch:width<761});
     test('설정에서 폴더 선택 → 서버 칸 저장 → 다음 내보내기가 그 폴더 · 비우기 → 저장 뒤 다시 묻기',async({page})=>{
       const {s,errors}=await boot(page,width,{weeklyFolder:null});
       expect(await target(page)).toBeNull();
@@ -57,7 +59,7 @@ for(const width of [1280,412]){
       // ‹ → 첫 화면 요약도 서버 값 그대로.
       await page.locator('[data-ps-page="weekly"] [data-ps-back]').click();
       await expect(root(page).locator('[data-ps-open="weekly"] .sl-sum')).toHaveText('정하지 않음');
-      expect(errors).toEqual([]);
+      expect(mine(errors)).toEqual([]);
     });
   });
 }
@@ -82,7 +84,7 @@ test.describe('PC 1280',()=>{
     // 비우기는 된다.
     await panel(page).locator('[data-wfs-clear]').click();
     await expect.poll(()=>s.weeklyFolder).toBeNull();
-    expect(errors).toEqual([]);
+    expect(mine(errors)).toEqual([]);
   });
 
   test('서버 칸이 아직 없으면 첫 화면에 줄이 없다',async({page})=>{
@@ -90,7 +92,7 @@ test.describe('PC 1280',()=>{
     await openProfile(page);
     await expect(root(page).locator('[data-ps-open="account"]')).toBeVisible();
     await expect(root(page).locator('[data-ps-open="weekly"]')).toHaveCount(0);
-    expect(errors).toEqual([]);
+    expect(mine(errors)).toEqual([]);
   });
 
   test('저장 뒤 안내 [설정] → 내 프로필 주간 보고 폴더 장',async({page})=>{
@@ -101,6 +103,6 @@ test.describe('PC 1280',()=>{
     await notice.getByRole('button',{name:'설정',exact:true}).click();
     await expect(page.locator('[data-ps-page="weekly"]')).toBeVisible();
     await expect(panel(page).locator('[data-wfs-path]')).toHaveText('가상 팀 › 가상 보고');
-    expect(errors).toEqual([]);
+    expect(mine(errors)).toEqual([]);
   });
 });
