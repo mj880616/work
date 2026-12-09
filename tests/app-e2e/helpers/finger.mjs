@@ -31,8 +31,10 @@ export async function holdTouch(locator, ms = 650) {
 // row: 줄 Locator, dots: 그 줄 안 ⋯ 선택자.
 export async function openRowMenuOn(row, dots) {
   const more = row.locator(dots).first();
-  if (await more.count() && await more.isVisible()) { await more.click(); return 'dots'; }
-  if (!await row.page().evaluate(() => matchMedia('(any-pointer:fine)').matches)) { await holdTouch(row); return 'hold'; }
+  const fine = await row.page().evaluate(() => matchMedia('(any-pointer:fine)').matches);
+  // 손가락 기기(마우스 없음)는 손가락으로 ⋯를 짧게 누른다 — 손가락 흉내 페이지에 마우스 클릭을 보내면 기기 흉내와 어긋나 메뉴가 열리지 않을 때가 있었다.
+  if (await more.count() && await more.isVisible()) { if (fine) await more.click(); else await holdTouch(more, 60); return 'dots'; }
+  if (!fine) { await holdTouch(row); return 'hold'; }
   // 따로 스크롤하지 않는다: click이 스스로 화면 안으로 옮기고, 그 사이 줄이 다시 그려지면(서버 설정 도착 등) 새 줄을 다시 찾는다.
   // (전에 부르던 scrollIntoViewIfNeeded는 다시 그려진 순간 떨어진 줄을 잡아 'not attached'로 실패했다 — 반복 시험 80번 중 1번.)
   await row.click({ button: 'right', position: { x: 10, y: 6 } });
