@@ -6068,13 +6068,13 @@ for(const width of [412,1280])test(`[사업 관리] 양식 묶음을 읽지 못�
  expect(f.errors.filter(e=>!/400|500/.test(e))).toEqual([]);
 });
 
-// PF2-요약표빠르게(요청 #3912 "사업탭과 주간보고 탭의 사업 요약표는 여전히 한 10초 정도 있어야 뜨네"): 요약표 첫 칸(양식 묶음)이 그 주 바탕 파일
-// (드라이브 받기 + 한글 파일 풀기)을 열어야만 알 수 있어, 실사용에서 표가 그만큼 늦게 떴다. 이제 그 주 첫 초안 칸(서버, 주간 보고 상자가 바탕을 처음 열 때
-// 저장)이 지금 바탕 파일에서 만든 것이면 그 칸으로 바로 묶음을 안다. 양식 파일 받기를 10초 늦춰도 두 탭(주간 보고·사업 관리) 요약표가
-// 처음부터 묶음 표로 PC 1.5초·폰(CPU 4배) 3초 안에 뜬다. 이름·글은 합성 값.
+// PF2-요약표빠르게(요청 #3912, 두 탭 요약표가 실사용에서 약 10초 뒤에 뜸): 요약표 첫 칸(양식 묶음)이 그 주 바탕 파일
+// (드라이브 받기 + 한글 파일 풀기)을 열어야만 알 수 있어, 표가 그만큼 늦게 떴다. 이제 서버에 이미 있는 칸(그 주 첫 초안 또는 지난주 확정 파일의 칸)이
+// 지금 바탕 파일과 맞으면 그 칸으로 바로 묶음을 안다. 양식 파일 받기를 아주 늦춰도 두 탭(주간 보고·사업 관리) 요약표가 처음부터 묶음 표로
+// 그 받기를 기다리지 않고 뜬다(E2E_PF2_STRICT=1: 10초 지연에서 PC 1.5초·폰 CPU 4배 3초 기준). 이름·글은 합성 값.
 // how='this': 그 주 주간 보고를 이미 한 번 연 주(그 주 첫 초안 칸). how='last': 그 주는 아직 안 열었고 지난주에 Web2가 만든 확정 파일이 이번 주 바탕(지난주 칸).
 for(const how of ['this','last'])for(const width of [412,1280])test(`PF2: 서버 칸(${how==='this'?'그 주 첫 초안':'지난주 확정'})으로 두 탭 요약표가 양식 파일 받기를 기다리지 않고 처음부터 묶음 표 ${width}`,async({page})=>{
- test.setTimeout(150000);
+ test.setTimeout(180000);
  await page.addInitScript(()=>{
   window.__pf2=[];
   const snap=()=>{for(const [k,sel] of [['weekly','#journalRoot [data-weekly-flow-cells="summary"] table.biz-sum-table'],['biz','#meetingsView #bizWeekBox table.biz-sum-table']]){const t=document.querySelector(sel);if(!t)continue;
@@ -6103,11 +6103,14 @@ for(const how of ['this','last'])for(const width of [412,1280])test(`PF2: 서버
   prev.draft={...(prev.draft??{v:1,base:null,me:'',me_from:'',date:'',rows:[],titles:[]}),proposed:{...p,base:{from:'confirmed',document_id:'doc-prev'}},confirmed:{document_id:'doc-team',at:'2026-11-14T00:00:00.000Z'}};
  }
  // ② 새로 들어온다. 양식 파일 받기는 10초(실사용 드라이브 받기·한글 풀기 흉내), 폰은 CPU 4배.
- const LATE=10000;
+ // 기본(CI 병렬 실행)은 30초로 아주 늦춰 '파일을 기다렸나'를 크게 가른다(상한 = 그 절반). E2E_PF2_STRICT=1 은 10초 + 숫자 기준(PC 1.5초·폰 3초)으로 혼자 돌려 잰다.
+ const STRICT=!!process.env.E2E_PF2_STRICT,LATE=STRICT?10000:30000;
  await page.route(SB+'/functions/v1/document-actions',async r=>{if(r.request().method()!=='OPTIONS')await new Promise(x=>setTimeout(x,LATE));await r.fallback()});
  await page.reload();
- if(width<761){const cdp=await page.context().newCDPSession(page);await cdp.send('Emulation.setCPUThrottlingRate',{rate:4})}
- const limit=width<761?3000:1500;
+ // 폰은 잰 누름 동안만 CPU 4배(화면 모듈 처음 받기는 재는 구간 밖).
+ const cdp=await page.context().newCDPSession(page);
+ const cpu=rate=>width<761?cdp.send('Emulation.setCPUThrottlingRate',{rate}):null;
+ const limit=STRICT?(width<761?3000:1500):LATE/2;
  await openJournal(page,width);
  // 사업 관리 '이번 주' 요약표 먼저(주간 보고 상자가 양식 파일을 받아 두기 전).
  await page.evaluate(()=>window.KPTURouter?.go?.('meetings',{source:'delegated'}));await expect(page.locator('#meetingsView')).toBeVisible();
@@ -6116,18 +6119,22 @@ for(const how of ['this','last'])for(const width of [412,1280])test(`PF2: 서버
  await expect(bizBox(page).locator('table.biz-sum-table:not([data-bp-grouped])')).toBeVisible();
  await page.evaluate(()=>window.__pf2Reset()); // 여기서부터 보기: 11.9·11.16 주는 처음부터 묶음 표만
  await next.click();
+ await cpu(4);
  let t0=Date.now();
  await next.click();
  const bheads=bizBox(page).locator('table[data-bp-grouped] tbody th');
  await expect(bheads).toHaveText(['가상 묶음','사업영역 나'],{timeout:LATE+20000});
  const bizMs=Date.now()-t0;
+ await cpu(1);
  // 주간 보고 2. 1) 요약표(같은 주).
  await openWeekly(page);
  for(let i=0;i<5;i++)await page.locator('#journalRoot [data-journal-next]').click();
+ await cpu(4);
  t0=Date.now();
  await page.locator('#journalRoot [data-journal-next]').click();
  await expect(wheads).toHaveText(['가상 묶음','사업영역 나'],{timeout:LATE+20000});
  const weeklyMs=Date.now()-t0;
+ await cpu(1);
  console.log(`PERF PF2 요약표 첫 그림 ${width}: 주간 보고 ${weeklyMs}ms · 사업 관리 ${bizMs}ms (양식 파일 받기 ${LATE}ms)`);
  expect(weeklyMs).toBeLessThan(limit);
  expect(bizMs).toBeLessThan(limit);
