@@ -2399,7 +2399,7 @@ export function mountNotes(host, {esc, rt = window.KPTURuntime, onOpenChange = (
       let result; busy = true;
       const alive = () => true;
       try { result = await deleteNoteOriginal(id, {rt, trash:true, confirmed:true, isCurrent:alive}); } catch { result = {status:'unknown'}; } finally { busy = false; }
-      if (['deleted', 'missing'].includes(result?.status)) { ok++; const gone = new Set(subtreeIds(notes, id)); notes = notes.filter(n => !gone.has(String(n.id).toLowerCase())); links = links.filter(l => !gone.has(String(l.note_id || '').toLowerCase())); pick.remove('n:' + id); } // NT3: 하위 노트도 함께(서버가 함께 휴지통에)
+      if (['deleted', 'missing'].includes(result?.status)) { ok++; dropTrashed(id); pick.remove('n:' + id); }
       if (result?.status === 'cancelled') break;
     }
     if (pick.active && !pick.size) endSelect(); else renderList();
@@ -2639,11 +2639,16 @@ export function mountNotes(host, {esc, rt = window.KPTURuntime, onOpenChange = (
     finally { busy = false; }
     if (!current()) return;
     if (result.status === 'sent' && result.trash === 'deleted') {
-      notes = notes.filter(n => n.id !== id); links = links.filter(l => l.note_id !== id);
+      dropTrashed(id);
       if (fromList) renderList(); else close({force:true});
       return;
     }
     lock(false);
+  }
+  // NT3: 휴지통에 보낸 노트를 목록에서 뺀다 — 서버가 하위 노트까지 함께 휴지통에 넣으므로(app_notes_trash_cascade) 하위 노트도 함께. [되돌리기]는 함께 되살리고 목록을 다시 읽는다.
+  function dropTrashed(id) {
+    const gone = new Set(subtreeIds(notes, id));
+    notes = notes.filter(n => !gone.has(String(n.id).toLowerCase())); links = links.filter(l => !gone.has(String(l.note_id || '').toLowerCase()));
   }
   // [삭제] from the open note or from a list row: the same confirmation (what goes with it) and the same delete path.
   async function remove(id = selected?.id, {confirmed = false} = {}) {
@@ -2658,9 +2663,7 @@ export function mountNotes(host, {esc, rt = window.KPTURuntime, onOpenChange = (
     finally { busy = false; }
     if (!current() || result.status === 'stale') return;
     if (['deleted', 'missing'].includes(result.status)) {
-      // NT3: 서버가 하위 노트까지 함께 휴지통에 넣는다(app_notes_trash_cascade) — 목록에서도 함께 뺀다. [되돌리기]는 함께 되살리고 목록을 다시 읽는다.
-      const gone = new Set(subtreeIds(notes, id));
-      notes = notes.filter(n => !gone.has(String(n.id).toLowerCase())); links = links.filter(l => !gone.has(String(l.note_id || '').toLowerCase()));
+      dropTrashed(id);
       loadTrash(); // 나무 맨 아래 '휴지통 N'
       const message = String(result.message || '').replace(/^글을/, '노트를').replace(/^글이/, '노트가').replace(/^글은/, '노트는');
       if (fromList) { renderList(); if (message) status.textContent = message; return; }
