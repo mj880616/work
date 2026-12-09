@@ -44,6 +44,9 @@ import {mountCellDoc,dropCellDoc} from './cell-doc-edit.js';
 await partStyles('weekly-summary-table');
 
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+// WEEKLY-세로숫자(요청 3661 ②): 폰 세로 글씨 칸(.biz-cv, biz-summary.css)에서 숫자가 옆으로 누워 보이지 않게, 숫자 덩어리만 표시한다 —
+// 1~2자리는 가로로 한 칸에 모으고(biz-tcy), 3자리 넘는 것은 한 자씩 바로 세운다(biz-up). 글은 그대로이고 가로 표(PC)에서는 아무 효과 없음.
+const cv=v=>String(v??'').split(/([0-9]+)/).map((p,i)=>i%2?`<span class="${p.length<=2?'biz-tcy':'biz-up'}">${p}</span>`:esc(p)).join('');
 const shortDay=day=>{const [,m,d]=day.split('-');return `${Number(m)}.${Number(d)}`};
 // 지금 상황을 쓰는 부품(다른 부품은 그 글을 다시 읽는다 — 자기가 쓴 것은 다시 읽지 않음).
 let writing=null,filledWs=''; // filledWs: 처음 한 번 채우기를 끝낸 작업공간(부품끼리 함께 — 한 번만 채움)
@@ -339,7 +342,7 @@ function ownerCell(ref,row){
   if(state.now)return nowOwnerCell(ref,row);
   const ed=state.editing,mine=ed&&ed.kind==='owner'&&ed.row===row,value=savedOwner(ref.area,ref.task);
   if(mine)return editBox('owner',value,`${ref.area} ${ref.task} 담당`);
-  return esc(value);
+  return cv(value);
 }
 // 고칠 수 있는 칸 표시(STD C10): 칸 메뉴·두 번 누르기·Enter가 이 표시로 칸을 찾는다. 쓸 수 없으면(옛 주·읽는 중) 표시 없음.
 function cellAttrs(kind,row,label){
@@ -431,7 +434,7 @@ function nowProgressCell(ref,row,items,records){
 function nowOwnerCell(ref,row){
   const {NM}=state.kit,ed=state.editing,v=NM.nowView(state.now.rows,ref.space,state.from);
   if(ed&&ed.kind==='owner'&&ed.row===row)return editBox('owner',v.owner,`${ref.area} ${ref.task} 담당`,NM.OWNER_MAX);
-  return esc(v.owner);
+  return cv(v.owner);
 }
 async function saveNowEdit(ed,field,ref){
   const {NM,ND}=state.kit,owner=ed.kind==='owner';
@@ -573,11 +576,11 @@ function groupedHtml(placed,records){
         const subHtml=subs.map((x,j)=>{const ls=j===lastSub?tailCut(parts.subs[j].lines):parts.subs[j].lines;if(!ls.length&&!recN(x.ref,x.row.items||[]))return '';return `<p class="biz-sub-head">◦ ${esc(x.ref.task)}</p>${ls.length?ls.map(lineHtml).join(''):inlineRecsHtml(x.ref,x.row.items||[],records,'')}${recsHtml(x.ref,x.row.items||[],records,ls.join('\n'))}`}).join('');
         cell=`${ownBody||ownInline}${subHtml}${ownBody||subHtml||ownInline?'':'<span class="biz-now-empty">—</span>'}${ownRecs?`<div class="biz-now-foot">${ownRecs}</div>`:''}`;
       }
-      rows.push(`<tr data-bp-area="${esc(area.name)}">${i===0?`<th scope="rowgroup" class="biz-cv" rowspan="${list.length}">${esc(k)}</th>`:''}<td class="biz-cv">${k===area.name&&list.length===1?'':esc(area.name)}${intoPickHtml(area,placed)}</td><td data-bp-box="progress"${cellAttrs('progress',ownAt,`${area.name} 진행 상황`)}>${cell}</td><td class="biz-cv" data-bp-box="owner"${cellAttrs('owner',ownAt,`${area.name} 담당`)}>${ownerCell(ownRef,ownAt)}${areaMoreHtml(area,placed)}</td></tr>`);
+      rows.push(`<tr data-bp-area="${esc(area.name)}">${i===0?`<th scope="rowgroup" class="biz-cv" rowspan="${list.length}">${cv(k)}</th>`:''}<td class="biz-cv">${k===area.name&&list.length===1?'':cv(area.name)}${intoPickHtml(area,placed)}</td><td data-bp-box="progress"${cellAttrs('progress',ownAt,`${area.name} 진행 상황`)}>${cell}</td><td class="biz-cv" data-bp-box="owner"${cellAttrs('owner',ownAt,`${area.name} 담당`)}>${ownerCell(ownRef,ownAt)}${areaMoreHtml(area,placed)}</td></tr>`);
     });
   }
   state.rowRefs=refs;state.groupRefs=groups;
-  for(const other of placed.others){const lines=factsHtml(other.items,records);rows.push(`<tr><th scope="row" class="biz-cv">${esc(other.name==='미분류'?word('보관된 사업영역'):other.name)}</th><td class="biz-cv"></td><td>${lines}</td><td class="biz-cv"></td></tr>`)}
+  for(const other of placed.others){const lines=factsHtml(other.items,records);rows.push(`<tr><th scope="row" class="biz-cv">${cv(other.name==='미분류'?word('보관된 사업영역'):other.name)}</th><td class="biz-cv"></td><td>${lines}</td><td class="biz-cv"></td></tr>`)}
   return (rows.length?word`<table class="biz-sum-table biz-sum-grouped" data-bp-grouped><thead><tr><th scope="col">사업영역</th><th scope="col">세부 과제</th><th scope="col">진행 상황 및 이후 계획</th><th scope="col">담당</th></tr></thead><tbody>${rows.join('')}</tbody></table>`:emptyHtml(word('사업영역 없음')))+hiddenLineHtml(placed);
 }
 function paperHtml(placed,records,untagged,all,lineOf){
@@ -588,11 +591,11 @@ function paperHtml(placed,records,untagged,all,lineOf){
   if(compact&&grouped)return grouped;
   if(!grouped)for(const area of placed.areas)area.rows.forEach((row,i)=>{
     const ref={area:area.name,task:row.task?.name||'',space:String(row.task?.id??area.id)},n=refs.push(ref)-1;
-    rows.push(`<tr${i===0?` data-bp-area="${esc(area.name)}"`:''}>${i===0?`<th scope="rowgroup" class="biz-cv" rowspan="${area.rows.length}">${esc(area.name)}${compact?intoPickHtml(area,placed):''}</th>`:''}<td class="biz-cv">${esc(ref.task)}</td><td data-bp-box="progress"${cellAttrs('progress',n,`${ref.area}${ref.task?' '+ref.task:''} 진행 상황`)}>${progressCell(ref,n,row.items,records)}</td><td class="biz-cv" data-bp-box="owner"${cellAttrs('owner',n,`${ref.area}${ref.task?' '+ref.task:''} 담당`)}>${ownerCell(ref,n)}${i===0&&compact?areaMoreHtml(area,placed):''}</td></tr>`);
+    rows.push(`<tr${i===0?` data-bp-area="${esc(area.name)}"`:''}>${i===0?`<th scope="rowgroup" class="biz-cv" rowspan="${area.rows.length}">${cv(area.name)}${compact?intoPickHtml(area,placed):''}</th>`:''}<td class="biz-cv">${cv(ref.task)}</td><td data-bp-box="progress"${cellAttrs('progress',n,`${ref.area}${ref.task?' '+ref.task:''} 진행 상황`)}>${progressCell(ref,n,row.items,records)}</td><td class="biz-cv" data-bp-box="owner"${cellAttrs('owner',n,`${ref.area}${ref.task?' '+ref.task:''} 담당`)}>${ownerCell(ref,n)}${i===0&&compact?areaMoreHtml(area,placed):''}</td></tr>`);
   });
   if(!grouped){state.rowRefs=refs;state.groupRefs=null}
   // 사업영역을 못 찾은 보고(보관된 사업영역 등)는 읽기만(칸 이름이 없어 직접 쓰기 없음).
-  if(!grouped)for(const other of placed.others){const lines=factsHtml(other.items,records);rows.push(`<tr><th scope="row" class="biz-cv">${esc(other.name==='미분류'?word('보관된 사업영역'):other.name)}</th><td class="biz-cv"></td><td>${lines}</td><td class="biz-cv"></td></tr>`)}
+  if(!grouped)for(const other of placed.others){const lines=factsHtml(other.items,records);rows.push(`<tr><th scope="row" class="biz-cv">${cv(other.name==='미분류'?word('보관된 사업영역'):other.name)}</th><td class="biz-cv"></td><td>${lines}</td><td class="biz-cv"></td></tr>`)}
   const table=grouped||(rows.length?word`<table class="biz-sum-table"><thead><tr><th scope="col">사업영역</th><th scope="col">세부 과제</th><th scope="col">진행 상황 및 이후 계획</th><th scope="col">담당</th></tr></thead><tbody>${rows.join('')}</tbody></table>`:emptyHtml(word('사업영역 없음')));
   if(compact)return table+hiddenLineHtml(placed);
   const miss=untagged.length?word`<details class="biz-untagged"><summary>사업영역 안 단 보고 ${untagged.length}건</summary>${untagged.map(m=>`<button type="button" class="biz-cell-line" data-bp-open="${esc(m.id)}">${esc(lineOf(m))}</button>`).join('')}</details>`:'';

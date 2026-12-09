@@ -24,7 +24,7 @@ const note = {id:'n1', title:'가짜 글', raw_text:'', doc:{v:'ed1', doc:{type:
   img(2, {width:150, align:'center'}),
   img(3, {width:150, align:'right'}),
   img(4, {width:240, align:'center', wide:true}),
-  img(5, {wrap:'left', posx:20}),
+  img(5, {wrap:'left', posx:20, zoom:200}), // 칸에 맞춰 자른 사진(#3663): 2배·왼쪽 20%
   text('사진 옆 글 '.repeat(30)),
   {type:'photo_row', attrs:{tile:120, wide:null}, content:[img(6, {row:0}), img(7, {row:0}), img(8, {row:1})]},
 ]}}};
@@ -66,6 +66,7 @@ async function boxes(doc) {
     const stack = d.querySelector('.ed-stack');
     return {doc:r(d), line:r(d.querySelector('p')), left:r(figs[0]), center:r(figs[1]), right:r(figs[2]), wide:r(figs[3]), wrap:r(figs[4]),
       wrapFloat:getComputedStyle(figs[4]).float, wrapPos:getComputedStyle(figs[4]).getPropertyValue('--ed-pos-x').trim(),
+      wrapZoom:figs[4].classList.contains('ed-zoom') ? getComputedStyle(figs[4].querySelector('img')).transform : '', wrapClip:getComputedStyle(figs[4].querySelector('img')).clipPath,
       tiles:stack ? [...stack.querySelectorAll('figure')].map(f => Math.round(f.getBoundingClientRect().width)) : [],
       over:document.documentElement.scrollWidth - innerWidth};
   });
@@ -84,6 +85,8 @@ for (const where of ['blog', 'share']) {
     expect(b.wrapFloat).toBe('left');
     near(b.wrap.x, b.line.x);
     expect(b.wrapPos).toBe('20%');
+    expect(b.wrapZoom).toMatch(/^matrix\(2, 0, 0, 2,/); // 노트에서 칸에 맞춰 자른 모양 그대로(원본 사진을 2배로 키워 칸 모양대로 잘라 보임)
+    expect(b.wrapClip).toMatch(/^inset\(/);
     expect(b.tiles).toEqual([120, 120, 120]);
     expect(b.over).toBeLessThanOrEqual(0);
   });
