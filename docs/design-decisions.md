@@ -1730,4 +1730,5 @@ PC(1024px~) 담당조직 상세 칸만 바꾼다. 왼쪽 조직 목록과 폰·7
 - 받는 폴더(잡동사니) 규칙(migration `20261111181000`, 넣기 뒤 트리거)은 그대로다: 폴더를 정하지 않고 들어오는 새 자료는 받는 폴더로 간다.
 - 예외 하나: 드라이브 '자료실' 맨 위(폴더 밖)에 있던 파일을 드라이브 자동 등록(`library-files` drive-auto)이 넣을 때는 업무 자료에서도 '폴더 밖'에 둔다(받는 폴더로 옮기지 않고, 드라이브 맞추기도 그 파일을 잡동사니 짝 폴더로 옮기지 않음). 앱에서 폴더 없이 올리는 다른 길은 바꾸지 않는다.
 - 함께 정한 것: 드라이브 '회의 녹음' 폴더는 업무 자료 맨 위 '회의 녹음' 폴더와 짝을 지어 늘 보인다(안의 녹음 조각·저장 전 녹음은 지금처럼 넣지 않음). 공유받은 파일·같은 내용 파일도 등록한다 — 공유받은 파일은 앱에서 지워도 드라이브 원본은 두고, 이름 바꾸기는 서버가 거절하고, 드라이브 맞추기는 옮기지 않는다.
-- 시험: `tests/security/library-files-drive-auto.test.mjs`(V93-LB2), `tests/security/basket-document-origin.test.mjs`, `tests/file-rename.test.mjs`, `tests/library-drive-mirror.test.mjs`.
+- 이미 등록된 자료에도(V93-LB3, 같은 결정 ①, 추천으로 진행): 업무 자료에서 휴지통에 넣은 폴더 안 자료(목록에 안 보임)인데 드라이브 파일이 자료실 맨 위에 있으면, 자료실을 열 때 따라가기가 연결 줄을 거둬 '폴더 밖'에 보인다(판정 `_shared/library-mirror.mjs` `followTarget` 한 곳, 앱에서 옮긴 지 30분 안·옮긴 시각 모름은 그대로). 자료 행·드라이브 파일·휴지통 폴더는 그대로이고, 그 폴더를 되살려도 이 자료는 폴더 밖에 남는다. 살아 있는 폴더(받는 폴더 포함) 안 자료의 드라이브 파일이 맨 위인 것은 지금처럼 앱이 이긴다(앱에서 올리거나 바꾼 파일은 먼저 자료실 맨 위에 생기고 드라이브 맞추기가 폴더로 옮김). 교체로 남은 옛 파일(`previous_files`)은 새 자료로 넣지 않는다.
+- 시험: `tests/security/library-files-drive-auto.test.mjs`(V93-LB2·LB3), `tests/library-drive-follow-order.test.mjs`(LB3), `tests/security/basket-document-origin.test.mjs`, `tests/file-rename.test.mjs`, `tests/library-drive-mirror.test.mjs`.
