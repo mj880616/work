@@ -347,8 +347,8 @@ object BackUploadRules {
         SIGNED_OUT -> "앱 로그인을 확인하지 못했어요"
         TOO_BIG -> "파일이 너무 커요(100MB까지)"
         FORBIDDEN -> "올릴 권한을 확인하지 못했어요"
-        GONE -> "사업 보고를 찾지 못했어요"
-        UNKNOWN -> "올렸는지 확인하지 못했어요 · 사업 보고를 확인해 주세요"
+        GONE -> "기록을 찾지 못했어요"
+        UNKNOWN -> "올렸는지 확인하지 못했어요 · 기록을 확인해 주세요"
         MISSING -> "임시 파일이 사라졌어요 · 다시 선택해 주세요"
         INTERNAL -> "앱이 올리기를 잇지 못했어요"
         else -> "서버가 받지 않았어요"
@@ -360,9 +360,9 @@ object BackUploadRules {
     private fun obj(photos: Boolean): String = if (photos) "을" else "를"
 
     fun doneText(run: Run.Done): String = when {
-        run.failed <= 0 -> "사업 보고에 ${counted(run.saved, run.photos)}${obj(run.photos)} 올렸어요"
-        run.saved <= 0 -> "사업 보고에 ${counted(run.total, run.photos)}${obj(run.photos)} 올리지 못했어요 · " + reasonText(run.first)
-        else -> "사업 보고에 ${counted(run.total, run.photos)} 중 ${run.failed}${if (run.photos) "장" else "개"}${obj(run.photos)} 올리지 못했어요 · " + reasonText(run.first)
+        run.failed <= 0 -> "기록에 ${counted(run.saved, run.photos)}${obj(run.photos)} 올렸어요"
+        run.saved <= 0 -> "기록에 ${counted(run.total, run.photos)}${obj(run.photos)} 올리지 못했어요 · " + reasonText(run.first)
+        else -> "기록에 ${counted(run.total, run.photos)} 중 ${run.failed}${if (run.photos) "장" else "개"}${obj(run.photos)} 올리지 못했어요 · " + reasonText(run.first)
     }
 
     /**
@@ -380,7 +380,7 @@ object BackUploadRules {
     fun stoppedText(run: Run.Stopped): String {
         // S67-38: 위젯 로그인이 없어도 앱 화면이 열리면 앱 로그인으로 다시 이어 올린다(up:login).
         val tail = if (run.reason == SIGNED_OUT) "앱을 열면 로그인을 확인하고 이어 올려요" else "앱을 열면 남은 것부터 다시 올려요"
-        return "사업 보고 올리기가 멈췄어요(${run.left}개 남음) · " + reasonText(run.reason) + " · " + tail
+        return "기록 올리기가 멈췄어요(${run.left}개 남음) · " + reasonText(run.reason) + " · " + tail
     }
 }
 

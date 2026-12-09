@@ -375,7 +375,7 @@ async function registerDriveFile(userId: string, body: { drive_file_id?: unknown
 // - 그 파일이 지금 그 일정의 사진 첨부인지는 부른 사람 자기 캘린더 토큰으로 일정을 다시 읽어 확인한다(_shared/event-attach-file.ts).
 // - 이 작업공간 '자료실 › 일정 첨부' 폴더의 원본만 넘긴다. 그래야 사업 보고에서 그 자료를 지울 때 'Drive 원본은 둔다'(deleteDocument)가 늘 맞는다.
 // - 같은 보고에 같은 원본 자료가 이미 있으면 새로 만들지 않는다(exists). 종류·날짜는 화면이 고른 값(모양만 확인, 없으면 '기타'·빈 값).
-const EVENT_PHOTO_NOTE = '일정에 붙인 사진에서 사업 보고로(같은 Drive 원본)';
+const EVENT_PHOTO_NOTE = '일정에 붙인 사진에서 기록으로(같은 Drive 원본)';
 const CATEGORY_TEXT = /^[^\u0000-\u001f\u007f]{1,60}$/;
 const DAY_TEXT = /^\d{4}-\d{2}-\d{2}$/;
 const CALENDAR_TEXT: Record<string, [string, string]> = {
@@ -385,7 +385,7 @@ const CALENDAR_TEXT: Record<string, [string, string]> = {
   calendar_token_failed: ['CALENDAR_UNAVAILABLE', 'Google 캘린더를 확인하지 못했습니다. 잠시 뒤 다시 시도해 주세요.'],
   event_not_found: ['EVENT_NOT_FOUND', 'Google 일정을 찾을 수 없습니다.'],
   attachment_not_found: ['ATTACHMENT_NOT_FOUND', '이 일정에 붙어 있지 않은 사진입니다.'],
-  not_photo: ['NOT_PHOTO', '사진만 사업 보고로 넣을 수 있습니다.'],
+  not_photo: ['NOT_PHOTO', '사진만 기록에 넣을 수 있습니다.'],
   invalid_request: ['INVALID_REQUEST', '넣을 사진을 확인할 수 없습니다.'],
 };
 const calendarFail = (e: unknown) => {
@@ -406,7 +406,7 @@ async function linkEventPhoto(userId: string, body: Record<string, unknown>) {
   // TRASH-Edge거르기2와 같게 휴지통 사업 보고에는 잇지 않는다.
   const rows = await db(`app_meetings?id=eq.${encodeURIComponent(meetingId)}&deleted_at=is.null&select=id,workspace_id,project_id,business_area_id&limit=1`);
   const meeting = Array.isArray(rows) ? rows[0] : null;
-  if (!meeting || meeting.id !== meetingId || typeof meeting.workspace_id !== 'string') throw fail('사업 보고를 찾을 수 없습니다.', 'MEETING_NOT_FOUND');
+  if (!meeting || meeting.id !== meetingId || typeof meeting.workspace_id !== 'string') throw fail('그 기록을 찾을 수 없습니다.', 'MEETING_NOT_FOUND');
   const own = await callerOwnerWorkspace({ rest: (path: string) => db(path) }, userId);
   if (!own || own !== meeting.workspace_id) throw fail('워크스페이스 소유자 권한이 필요합니다.', 'FORBIDDEN');
   try {
@@ -424,7 +424,7 @@ async function linkEventPhoto(userId: string, body: Record<string, unknown>) {
     throw e;
   }
   if (where === 'missing') throw fail('Drive 원본을 찾을 수 없습니다.', 'DRIVE_FILE_MISSING');
-  if (where !== 'event') throw fail('일정 창에서 붙인 사진만 사업 보고로 넣을 수 있습니다.', 'NOT_EVENT_FILE');
+  if (where !== 'event') throw fail('일정 창에서 붙인 사진만 기록에 넣을 수 있습니다.', 'NOT_EVENT_FILE');
   const existing = await registeredDocument(own, fileId, meetingId);
   if (existing) return { ok: true, result: 'exists', document: existing };
   const projectId = typeof meeting.business_area_id === 'string' && meeting.business_area_id ? meeting.business_area_id : typeof meeting.project_id === 'string' && meeting.project_id ? meeting.project_id : null;
