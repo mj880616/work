@@ -99,7 +99,7 @@ export function openNoteSharePanel(trigger, {view, onSend, onAct} = {}) {
     sheet = createChoiceSheet({id: 'noteShareSheet', titleId: 'noteShareSheetTitle', historyKey: 'kptuNoteShare',
       canOpen: () => !!pending, choices: async () => {},
       // 폰·좁은 화면 = 아래에서 올라오는 창, 넓은 화면 = 누른 ⋯ 옆 작은 창(확정 시안 ②·④).
-      anchored: () => window.matchMedia(WIDE_QUERY).matches, width: 360, // SHR2: 블로그 세 단추가 같은 폭에서 글자가 잘리지 않게(옛 320)
+      anchored: () => window.matchMedia(WIDE_QUERY).matches, width: 320,
       render: () => ({title: SHARE_TITLE, html: pending ? panelHtml(pending.view()) : ''}),
       // 보내기·블로그 고르기 창: 공용 고르기 창의 closed()(뒤로가기까지 끝나야 풀림)를 기다린 뒤에 한다 — 그 사이 뜬 확인 창·고르기 창이
       // 늦게 온 창의 뒤로가기를 '취소'로 받아 닫히지 않게(S73-138). 글만 보내기는 누른 효력이 살아 있을 때 바로(폰 기기 공유 창).

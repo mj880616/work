@@ -56,8 +56,8 @@ test('SHR2 링크 칸 [다른 앱으로 공유]: 공유 창 길이 있을 때만
   assert.equal(v({ready: true, state: PUB_ON, locked: true}, true), '');
 });
 
-test('SHR2 단추 글자: 링크 [다른 앱으로 공유] · 블로그 [노트로 바꾸기](옛 지금 노트로 바꾸기)', async () => {
+test('SHR2 단추 글자: 링크 [다른 앱으로 공유] · 블로그 [노트 반영](옛 지금 노트로 바꾸기)', async () => {
   const {SHARE_WORDS} = await import('../app/note-share-panel-model.mjs');
   assert.equal(SHARE_WORDS.linkShare, '다른 앱으로 공유');
-  assert.equal(SHARE_WORDS.blogAgain, '노트로 바꾸기');
+  assert.equal(SHARE_WORDS.blogAgain, '노트 반영');
 });

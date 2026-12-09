@@ -122,11 +122,11 @@ for (const width of [412, 1280]) test(`운영자: 블로그 켜기 → 게시판
   expect(JSON.stringify(server.pages[0].blocks)).toContain('본문 한 줄');
   expect(JSON.stringify(server.pages[0].blocks)).not.toContain('drive:');
 
-  // 올린 뒤 같은 창: '올라감' · '일기 게시판 · 날짜 올림' · [노트로 바꾸기][글 보기][링크 복사](SHR2: 옛 '지금 노트로 바꾸기', 같은 폭)
+  // 올린 뒤 같은 창: '올라감' · '일기 게시판 · 날짜 올림' · [노트 반영][글 보기][링크 복사](SHR2: 옛 '지금 노트 반영', 같은 폭)
   await expect(blog.locator('.ns-state')).toHaveText('올라감');
   await expect(blog.locator('[data-ns-act="blog-toggle"]')).toHaveAttribute('aria-checked', 'true');
   await expect(blog.locator('[data-ns-blog-where]')).toContainText('일기 게시판 · 12.05 올림');
-  await expect(blog.locator('button.ns-btn')).toHaveText(['노트로 바꾸기', '글 보기', '링크 복사']);
+  await expect(blog.locator('button.ns-btn')).toHaveText(['노트 반영', '글 보기', '링크 복사']);
   await blog.locator('[data-ns-act="blog-again"]').click();
   await expect.poll(() => server.posts[0].republished_at).toBeTruthy();
   await page.keyboard.press('Escape');
@@ -218,7 +218,7 @@ test('이용자(blog 기능 없음): 내 프로필에 블로그 줄이 없고 �
 });
 
 // V91-NM3 [공유…] 창 모양 지킴: ① 스위치 = 알약 바탕(--ds-switch-* 크기) 안에 손잡이 칸이 들어가고, 공용 단추 규칙의 '누르는 면'(::after 44px)이 손잡이를 키우지 않는다.
-// ② 주 동작 단추([노트로 바꾸기])의 글자가 바탕과 구분되고(밝은·어두운 모드 둘 다) 옆 단추와 같은 높이.
+// ② 주 동작 단추([노트 반영])의 글자가 바탕과 구분되고(밝은·어두운 모드 둘 다) 옆 단추와 같은 높이.
 // ③ SHR2(요청 #3960): 블로그 칸 세 단추 같은 폭, 글자가 잘리지 않음.
 for (const [width, scheme] of [[1280, 'light'], [412, 'light'], [1280, 'dark'], [412, 'dark']]) test(`[공유…] 창 모양: 스위치 크기·주 단추 글자색·높이 (${width}px ${scheme})`, async ({ page }) => {
   const server = blogServer({ features: ['blog'] });

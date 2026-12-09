@@ -20,7 +20,7 @@ export const SHARE_WORDS = Object.freeze({
   blogLocked: '잠근 폴더의 노트는 블로그에 새로 올리지 않아요',
   blogNoteOnTail: '스위치를 끄면 블로그에서 내려요(글은 노트에 그대로)',
   blogStale: '노트를 수정한 뒤 아직 안 바꿈',
-  blogUp: '게시', blogAgain: '노트로 바꾸기', blogView: '글 보기', blogCopy: '링크 복사', board: '게시판',
+  blogUp: '게시', blogAgain: '노트 반영', blogView: '글 보기', blogCopy: '링크 복사', board: '게시판',
 });
 
 // 메뉴 [공유…] 오른쪽 작은 글자 · 노트 읽기 머리 칩: 지금 켜진 것('링크·블로그' · '링크' · '블로그' · '').
