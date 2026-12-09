@@ -4,7 +4,7 @@
 //     자료실·사업 보고 회의자료·사진·조직 기록 파일(app_documents.file_name·file_size), 정리함·노트·업데이트 첨부(app_notes.attachments의 file_name·size_bytes),
 //     할 일 첨부(app_task_attachments.file_name·size_bytes). 휴지통 노트는 DB 정책이 이미 숨긴다. 일정 첨부는 Web2 표가 없어(구글 캘린더에만 있음) 찾는 대상이 아니다.
 // - 묻기: 같은 것이 있는 파일만 모아 작은 확인창 하나(small-notice.js askActions) — '이미 있는 자료예요' + 위치 줄 + [그래도 업로드] [올리지 않기]
-//     (DUP1, 요청 #3969: 그 자리가 있는 자료를 붙일 수 있으면 useExisting을 주어 진한 [있는 자료 붙이기]가 앞, [그래도 업로드]는 보조). 같은 것이 없는 파일은 묻지 않고 그대로 올린다.
+//     (DUP1, 요청 3969: 그 자리가 있는 자료를 붙일 수 있으면 useExisting을 주어 진한 [있는 자료 붙이기]가 앞, [그래도 업로드]는 보조). 같은 것이 없는 파일은 묻지 않고 그대로 올린다.
 // - 찾기가 안 되면(로그인 없음·표 없음·인터넷·4초 넘음) 묻지 않고 그대로 올린다. 넣기를 막지 않는다. 기기에 아무것도 저장하지 않는다.
 import {sameTargets, inList, noteContains, noteHas, docHit, noteHits, taskHit, matchFiles, askLines, splitByAnswer, canAttachHit} from './same-file-model.mjs';
 import {askActions} from './small-notice.js';

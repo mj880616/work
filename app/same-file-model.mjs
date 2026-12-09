@@ -77,7 +77,7 @@ export function askLines(found) {
   return [...found.values()].map(list => list.length > 1 ? `${list[0].line} 외 ${list.length - 1}곳` : list[0].line);
 }
 
-// DUP1(요청 #3969): 찾은 곳을 그 자리(노트 첨부)에 그대로 붙일 수 있는가 — Drive 파일 id가 있는 자료실·사업 보고·조직 기록 자료, 또는 노트·잊지 말기 첨부.
+// DUP1(요청 3969): 찾은 곳을 그 자리(노트 첨부)에 그대로 붙일 수 있는가 — Drive 파일 id가 있는 자료실·사업 보고·조직 기록 자료, 또는 노트·잊지 말기 첨부.
 // 할 일 첨부는 붙이지 않는다(노트를 지울 때 '다른 곳이 쓰는 파일인가' 서버 확인이 자료·노트만 보므로 — basket-files note-delete).
 const DRIVE_ID = /^[A-Za-z0-9_-]{1,255}$/;
 export function canAttachHit(h) {

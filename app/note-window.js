@@ -27,7 +27,7 @@ export function toast(message) {
 // [📎 첨부] row under the text: the basket picker part on a file batch. Returns {node, picker, pending(), sent}.
 // going(job): UX-먼저묻고뒤에처리 — files already saved and now going up behind the screen for this row's note or update
 // (the shared upload rows: bar · % · ✕, a failure with [다시]); the chosen-file list above shows only what is not saved yet.
-// existing: 같은 자료 안내의 [있는 자료 붙이기](DUP1, 요청 #3969) — 노트 창만 켠다(글을 먼저 저장하고 그 노트 id로 붙임).
+// existing: 같은 자료 안내의 [있는 자료 붙이기](DUP1, 요청 3969) — 노트 창만 켠다(글을 먼저 저장하고 그 노트 id로 붙임).
 export function attachRow({id, getBatch, isBusy, say, going = null, existing = false}) {
   const node = document.createElement('div'), pickerHost = document.createElement('div'), files = document.createElement('div');
   node.dataset.edwAttach = ''; files.dataset.edwAttachFiles = '';

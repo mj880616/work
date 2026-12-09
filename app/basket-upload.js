@@ -178,7 +178,7 @@ export async function uploadBasketFile(fd, file, rt = window.KPTURuntime, fetche
     throw e;
   }
 }
-// DUP1(요청 #3969): '있는 자료' 줄 — 파일을 다시 올리지 않고, 이미 저장된 노트(batch.note_id)에 그 자료의 Drive 파일을 첨부 한 칸으로 붙인다
+// DUP1(요청 3969): '있는 자료' 줄 — 파일을 다시 올리지 않고, 이미 저장된 노트(batch.note_id)에 그 자료의 Drive 파일을 첨부 한 칸으로 붙인다
 // (basket-data.js attachExistingNoteFile: 서버에서 그 자료 줄을 다시 읽어 칸을 만들고 소유자 RLS로 씀). 노트가 아직 없으면(글을 먼저 만들지 않는 길) 붙이지 않는다.
 // 붙인 Drive 파일 id는 batch.linked에 남겨 사진 글자 읽기(OCR)가 원래 자료를 새 사진으로 읽지 않게 한다.
 async function attachExisting(batch, entry, {rt, isCurrent, onChange}) {

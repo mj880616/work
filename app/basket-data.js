@@ -194,7 +194,7 @@ export async function detachNoteFile(id, fileId, rt = window.KPTURuntime, now = 
   if (!Array.isArray(saved) || saved.length !== 1) throw Object.assign(new Error('노트가 그사이 바뀌었어요. 다시 불러온 뒤 빼 주세요.'), {code:'note_changed'});
   return {row:saved[0], already:false};
 }
-// DUP1(요청 #3969) [있는 자료 붙이기]: 이미 내 작업공간에 있는 자료(자료실·사업 보고·조직 기록 자료, 또는 다른 노트·잊지 말기 첨부)의 Drive 파일을
+// DUP1(요청 3969) [있는 자료 붙이기]: 이미 내 작업공간에 있는 자료(자료실·사업 보고·조직 기록 자료, 또는 다른 노트·잊지 말기 첨부)의 Drive 파일을
 // 다시 올리지 않고 이 노트의 첨부 한 칸으로 붙인다. Drive 파일은 건드리지 않는다(복사·옮기기·지우기 없음).
 // - 붙일 칸은 화면이 가진 찾기 결과가 아니라 서버에서 그 자료 줄을 다시 읽어(소유자 RLS — 내 작업공간 줄만 돌아옴) 만든다. 못 읽으면 붙이지 않는다.
 // - 쓰기는 [빼기]와 같은 소유자 RLS PATCH(읽은 판 updated_at일 때만) — attachments와 updated_at만. 같은 Drive 파일이 이미 붙어 있으면 다시 붙이지 않는다.
