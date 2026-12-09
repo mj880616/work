@@ -65,7 +65,10 @@ for (const width of [412, 1280]) {
 
     // 표준 R2: 알림 [되돌리기] = 다시 켬(같은 서버 길).
     await page.locator('#kptuNotice .kptu-notice-undo').click();
-    await expect.poll(() => server.sources.get('news-fake-a').enabled).toBe(true);
+    // 화면 쪽 매체 표가 다시 켜진 표시 = '되돌렸어요' 알림(서버 답을 받아 화면 표를 고친 뒤 띄운다). 가짜 서버 값은 요청이 닿을 때 이미 바뀌어,
+    // 그것만 보고 메뉴를 열면 화면 갱신보다 앞서 [매체 삭제]가 아직 빠진 메뉴를 읽는다(main 실행에서 한 번 남, #3925).
+    await expect(page.locator('#kptuNotice')).toContainText('되돌렸어요');
+    expect(server.sources.get('news-fake-a').enabled).toBe(true);
     expect(patches(server, before).length).toBe(2);
     expect(await openMenu(page)).toEqual(names);
     await page.keyboard.press('Escape');

@@ -68,7 +68,7 @@ async function box(loc) {
 }
 
 for (const width of [412, 390]) {
-  test(`저장한 글 ${width} 실제 손가락: 안 읽음·전체·밑줄 탭마다 오른쪽 끝(⋯ 자리)에서 시작한 왼쪽 밀기는 칸을 열고, 오른쪽 밀기는 [선택], 줄 밖 밀기만 탭 넘김`, async ({ page }) => {
+  test(`저장한 글 ${width} 실제 손가락: 안 읽음·전체·밑줄 탭마다 오른쪽 끝(⋯ 자리)에서 시작한 왼쪽 밀기는 칸을 열고, 오른쪽 밀기는 [선택], 줄 밖 밀기도 탭 그대로(RSW1)`, async ({ page }) => {
     test.setTimeout(150000);
     const { s, errors, list, cdp } = await openReading(page, width);
     const menu = page.locator('#readingView [data-rd-more][aria-expanded="true"]');
@@ -122,7 +122,7 @@ for (const width of [412, 390]) {
     await expect(tab(list, 'marks')).toHaveAttribute('aria-checked', 'true');
     await expect(list.locator('[data-rd-marks] .nh-row')).toHaveCount(3);
     await expect(rows(list)).toHaveCount(0);
-    // ⑤ 줄 밖에서 밀면 탭을 넘긴다: 밑줄 → (오른쪽 밀기) 안 읽음 → (왼쪽 밀기) 밑줄. S70-24: 탭 차례 [전체·안 읽음·밑줄·메모].
+    // ⑤ 줄 밖에서 밀어도 탭은 [밑줄] 그대로(RSW1(2026-12-10 사용자 결정, 요청 3976번): [읽기]는 좌우 밀기로 탭을 옮기지 않는다). S70-24: 탭 차례 [전체·안 읽음·밑줄·메모].
     // S71-26: ＋만 있던 목록 머리 줄이 없어져 줄 밖 = 목록 마지막 줄 아래 빈 곳(화면 칸 안). 높이 32 띠로 잰다.
     const gapBox = async () => {
       const l = await box(list.locator('.rd-row[data-rd-open], [data-rd-marks] .nh-row').last()); // 지금 탭 목록 마지막 줄
@@ -131,11 +131,13 @@ for (const width of [412, 390]) {
     await tick(page);
     let h = await gapBox();
     await finger(page, cdp, path(h.x + 20, h.y + h.height / 2, 160, 0));
-    await expect(tab(list, 'unread')).toHaveAttribute('aria-checked', 'true');
+    await page.waitForTimeout(200);
+    await expect(tab(list, 'marks')).toHaveAttribute('aria-checked', 'true');
     await expect(page.locator('#readingView .row-swipe-acts')).toHaveCount(0);
     await tick(page);
     h = await gapBox();
     await finger(page, cdp, path(h.x + h.width / 2 + 60, h.y + h.height / 2, -160, 0));
+    await page.waitForTimeout(200);
     await expect(tab(list, 'marks')).toHaveAttribute('aria-checked', 'true');
     await expect(page.locator('#readingView .row-swipe-acts')).toHaveCount(0);
     // 왼쪽 가장자리(24px 안)에서 시작한 오른쪽 밀기는 줄 밀기가 아니다(뒤로가기 손동작 몫) — 줄은 그대로.

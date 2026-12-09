@@ -1,8 +1,5 @@
 import {waitHtml, waitInlineHtml, failHtml, emptyHtml} from './wait-state.js';
 import {createAnchoredMenu, anyMenuOpen, whenMenusClosed} from './anchored-menu.js';
-import {claimedSince} from './row-swipe.js';
-import {useSwipe} from './gesture-claim.js';
-import {bindSideSwipe} from './side-swipe.js';
 import {createOutsideSearch} from './outside-search.js';
 import {createMovePicker} from './library-move-picker.js';
 import {GROUPS, PAGE_SIZE, normalizeCatalog, enabledKeys, ownSourceRows, groupPosts, postView, sourceState, feedWhen, intlSplitOn, splitIntl, INTL_LABEL} from './outside-statements-model.mjs';
@@ -34,7 +31,6 @@ import {createFind} from './news-find.js';
 import {FIND_LIMIT, FIND_EMPTY, FIND_SHORT, findTab, sinceIso, mergeFound} from './news-find-model.mjs';
 import {chevHtml} from './fold-chevron.mjs';
 import {newsPage} from './feed-shared-model.mjs';
-import {fillGestureArea} from './gesture-fill.js';
 import {sortByName} from './name-order.mjs';
 // UI-검색창하나로(S70-54): 찾기 칸은 맨 위 칸(화면 찾기 등록), [매체 ▾]·⋯는 맨 위 줄 단추 자리(screen-find.js 상자)로.
 import {registerScreenFind, refreshScreenFind, toolsBox, noteBox, onScreenFind, finderOf} from './screen-find.js';
@@ -86,7 +82,7 @@ function install() {
 <div class="now-interests now-hidden" data-now-hidden hidden><div class="os-src-head"><button type="button" class="os-back" data-now-hidden-back aria-label="목록으로"><span aria-hidden="true">‹</span></button><b>숨긴 글</b><span class="os-faint" data-now-hidden-count></span></div><div data-now-hidden-box></div></div>
 <div class="now-interests" data-now-interests hidden><div class="os-src-head"><button type="button" class="os-back" data-now-interests-back aria-label="목록으로"><span aria-hidden="true">‹</span></button><b>관심 주제</b></div><div data-now-interests-box></div></div>
 </div>
-<div class="now-detail" id="nowDetail" data-now-detail data-no-tab-swipe aria-label="글 상세"></div>
+<div class="now-detail" id="nowDetail" data-now-detail aria-label="글 상세"></div>
 </div></section>`);
 }
 install();
@@ -303,7 +299,6 @@ const PC = window.matchMedia(SPLIT_QUERY);
 const NARROW = window.matchMedia(NARROW_QUERY);
 const FRAME_PC = window.matchMedia('(min-width:761px)'); // 앱 틀이 PC인가(아니면 폴드 펼침 — 상세 칸 붙이기를 follow-pane narrow로)
 const PHONE = window.matchMedia('(max-width:760px)');
-const DESK = window.matchMedia('(min-width:1200px)'); // PC: 탭 줄이 위(밀기는 탭 줄 위에서만). 폰·폴드 펼침은 줄 밖 어디서나 밀어 탭 이동.
 const mainBox = root?.querySelector('#nowMain'), detailBox = root?.querySelector('[data-now-detail]');
 // 글 하나 → 상세 머리(꼬리 줄·제목·원문). 사회운동 글과 뉴스 기사 두 쪽 모두 여기서(보관 탭·함께 볼 것도 같은 길).
 function describe(type, row) {
@@ -1073,23 +1068,8 @@ root?.addEventListener('keydown', event => {
   const next = event.key === 'Home' ? tabFromView(VIEW_TABS[0].id, state.textTab) : event.key === 'End' ? tabFromView(VIEW_TABS.at(-1).id, state.textTab) : nowTabAt(state.tab, event.key === 'ArrowLeft' ? -1 : 1, state.textTab);
   if (next) setTab(next, {focus: true});
 });
-// 폰·폴드: 좌우로 밀어 탭 이동(NEWS P4b). 글 줄 위 밀기는 숨기기·보관(NOW-줄밀기, 명진 11/03)이 가지므로 줄·입력 칸 밖(탭 줄·날짜 머리·빈 곳)에서만.
-// 가로로 충분히 민 것만. 상세가 전체 화면일 때·다른 칸(단체·관심 주제)일 때는 하지 않는다.
-// S51-24 UI-빈칸손짓: 글이 짧아도 아래 빈 곳까지 밀기 칸(gesture-fill.js).
-fillGestureArea(root);
-// V93-SW1(요청 3882번): 손가락 판정(방향 잠금·세로 굴리기와 구분·표·사진 줄 안 무시)은 공용 side-swipe.js 한 곳.
-// 글 줄(.now-row)·찾기 칸·글 보기 칸(.now-detail, data-no-tab-swipe)에서 시작한 밀기는 받지 않는다.
-const SWIPE_SKIP = '.now-row, [data-os-search], .now-detail';
-bindSideSwipe(root, {
-  key: 'nowSwipe',
-  enabled: () => state.mode === 'list' && !(NARROW.matches && root.dataset.detail === 'open'),
-  skip: target => (DESK.matches && !target.closest('[data-os-tabs]')) || !!target.closest(SWIPE_SKIP),
-  onSwipe: (dir, e, t0) => {
-    if (claimedSince(t0)) return;
-    const next = nowTabAt(state.tab, dir, state.textTab);
-    if (next) { useSwipe(e); setTab(next); }
-  }
-});
+// RSW1(2026-12-10 사용자 결정, 요청 3976번): [글|밑줄|메모] 보기는 눌러서·키보드(위)로만 옮긴다 — 좌우 밀기로 보기를 넘기던 것(NEWS P4b·V93-SW1)과
+// 그 밀기 칸을 아래 빈 곳까지 늘리던 것(S51-24 gesture-fill.js)은 없앴다. 글 줄 밀기(아래)는 그대로.
 
 // 글 줄 밀기·마우스 단추(왼쪽 = 숨기기, 오른쪽 = 보관). [전체]·[사회운동]은 여기서, [언론]은 news-clipping.js가 같은 부품(now-row-acts.js)을 붙인다.
 const itemOfRow = el => { const [type, id] = String(el.dataset.nwKey || '').split(':'); return (type === 'outside' || type === 'news') && id ? {type, id} : null; };
