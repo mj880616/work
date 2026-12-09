@@ -113,11 +113,14 @@ function block(n) {
       var det = make('details', 'ed-toggle');
       if (a.open !== false) det.setAttribute('open', '');
       var list = n.content || [], head = list[0], sum = make('summary', 'ed-toggle-sum');
-      if (head && head.type === 'paragraph') textBlock(sum, head.content); else sum.appendChild(make('br', 'ed-trail'));
+      // TGH1(요청 3973): a heading ▸ line is the same heading as anywhere else (h2~h4 inside <summary>, same size and level).
+      var headLine = head && (head.type === 'paragraph' || head.type === 'heading');
+      if (head && head.type === 'heading') { sum.className = 'ed-toggle-sum ed-toggle-sum-h ed-toggle-sum-h' + head.attrs.level; sum.appendChild(block(head)); }
+      else if (headLine) textBlock(sum, head.content); else sum.appendChild(make('br', 'ed-trail'));
       // UI-접기꺾쇠: the site's one fold sign (turned when the <details> is open, ui-standard.css; the share page has its own copy of the look).
       var chev = make('i', 'kptu-chev'); chev.setAttribute('aria-hidden', 'true'); sum.insertBefore(chev, sum.firstChild);
       det.appendChild(sum);
-      det.appendChild(blocks(make('div', 'ed-toggle-body'), head && head.type === 'paragraph' ? list.slice(1) : list));
+      det.appendChild(blocks(make('div', 'ed-toggle-body'), headLine ? list.slice(1) : list));
       return det;
     }
     case 'horizontal_rule': return make('hr', 'ed-hr');

@@ -132,7 +132,8 @@ function buildSchema(pm) {
           return ['li', a, 0];
         }},
       // NOTE-노션편집 ①(나) 접기: the first paragraph is the ▸ line; open false folds the rest (saved). Drawn by toggleView in the editor.
-      toggle: {group: 'block', content: 'paragraph block*', defining: true, attrs: {open: {default: true}},
+      // TGH1(요청 3973): the ▸ line may be a heading too — [본문 ▾] 제목 1~3 and the block menu set it (same heading node, same size).
+      toggle: {group: 'block', content: '(paragraph | heading) block*', defining: true, attrs: {open: {default: true}},
         parseDOM: [{tag: 'div.ed-toggle', contentElement: '.ed-toggle-body', getAttrs: el => ({open: !el.classList.contains('is-closed')})},
           {tag: 'details', getAttrs: el => ({open: el.hasAttribute('open')})}],
         toDOM: n => ['div', {class: n.attrs.open ? 'ed-toggle' : 'ed-toggle is-closed'}, ['div', {class: 'ed-toggle-body'}, 0]]},
@@ -1690,7 +1691,9 @@ export async function createDocEditor({host, value = null, onChange = null, labe
     btnEl.append(Object.assign(document.createElement('i'), {className: 'kptu-chev'})); btnEl.firstChild.setAttribute('aria-hidden', 'true');
     body.className = 'ed-toggle-body';
     dom.append(btnEl, body);
-    const show = n => { dom.className = n.attrs.open ? 'ed-toggle' : 'ed-toggle is-closed'; btnEl.setAttribute('aria-expanded', String(n.attrs.open)); btnEl.setAttribute('aria-label', n.attrs.open ? '접기' : '펼치기'); };
+    // TGH1: a heading ▸ line marks the block (ed-toggle-hh ed-toggle-hN) so the [▸] stands in the middle of that heading's line (ed-doc.css).
+    const headClass = n => n.firstChild?.type.name === 'heading' ? ` ed-toggle-hh ed-toggle-h${n.firstChild.attrs.level}` : '';
+    const show = n => { dom.className = (n.attrs.open ? 'ed-toggle' : 'ed-toggle is-closed') + headClass(n); btnEl.setAttribute('aria-expanded', String(n.attrs.open)); btnEl.setAttribute('aria-label', n.attrs.open ? '접기' : '펼치기'); };
     show(node);
     btnEl.addEventListener('mousedown', e => e.preventDefault());
     btnEl.addEventListener('click', e => {
