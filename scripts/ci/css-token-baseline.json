@@ -206,7 +206,7 @@
       "buttonHeight": 3
     },
     "app/ui-standard.css": {
-      "fontSize": 39,
+      "fontSize": 37,
       "buttonHeight": 18
     },
     "app/weekly-org-lines.css": {

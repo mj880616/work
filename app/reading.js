@@ -13,7 +13,7 @@
 //   ② [삭제]는 News 줄 ★ 끄기와 같은 dropSaved(서버 함수 app_reading_keep — 이 줄을 지우고 News 쪽 표시도 끔, 5초 [되돌리기]). 이름은 똑같이 '삭제'.
 //   키가 없거나 답을 모르면 News 쪽 길은 부르지 않는다(연결된 줄도 이 화면 보기로 열고, 삭제는 읽을 거리 지우기).
 // - S68-33 READ-글자크기(명진 11/23 02:30 "+ - 버튼 텍스트 크기"): 글 보기 머리 단추줄 끝 [−][+] — 공용 text-size.js(News 글 상세와 같은 다섯 단계·서버 값 news_font).
-import {DEFAULT_FILTER, keepFilter, filterEntries, filterOptions, nextFilter, entriesOf, linkOf, emptyText, lineOf, stateLine, canRetry, requestLine, paragraphs, sourceOf, readingUrl, isId, refetchBatches, stopsAuto, readingNote} from './reading-model.mjs';
+import {DEFAULT_FILTER, keepFilter, filterEntries, filterOptions, entriesOf, linkOf, emptyText, lineOf, stateLine, canRetry, requestLine, paragraphs, sourceOf, readingUrl, isId, refetchBatches, stopsAuto, readingNote} from './reading-model.mjs';
 import {CHANGED, listItems, getItem, addItem, removeItem, setRead, setArea, setTitle, linkedTitleFixes, saveLinkedTitles, fetchBody, fetching, folderColumn, readFolders, createFolder, renameFolder, deleteFolder, moveFolder, moveItems} from './reading-data.js';
 import {OUTSIDE, OUTSIDE_NAME, ALL, NAME_MAX, FOLDER_DEPTH_LIMIT, keepFolder, folderOfRow, inFolder, folderTreeRows, sortFolders, nextSort, folderName, nameTaken, parentOf, childrenOf, moveBlocked, canMakeIn} from './reading-folders-model.mjs';
 import {folderRowItems} from './folder-row-menu.mjs'; // V91-MU1 ③ 폴더 줄 ⋯ 한 표
@@ -36,9 +36,7 @@ import {waitHtml, failHtml, emptyEl} from './wait-state.js';
 import {notify, askConfirm, askText} from './small-notice.js';
 import {word, APP_NAME} from './brand/brand.mjs';
 import {myFeaturesOrNull} from './my-features.js';
-import {bindRowSwipe, claimedSince, PICK, EDIT} from './row-swipe.js';
-import {useSwipe} from './gesture-claim.js';
-import {bindSideSwipe} from './side-swipe.js';
+import {bindRowSwipe, PICK, EDIT} from './row-swipe.js';
 import {articleShare, SHARE_LABEL} from './link-share-model.mjs';
 import {shareArticleLink} from './link-share.js';
 import {textSizeHtml, paintTextSize} from './text-size.js';
@@ -48,7 +46,8 @@ import {readWidthHtml, paintReadWidth} from './reading-width.js'; // READ-본문
 import {copyText} from './copy-text.js';
 import {isPhoneApp} from './phone-push-model.mjs';
 import {bookmarkletLine, saveAddress} from './save-bookmarklet-model.mjs';
-import {createMemoThread, memoRowHtml} from './memo-thread.js';
+import {createMemoThread} from './memo-thread.js';
+import {memoRowHtml, bindMemoLines} from './memo-lines.js'; // MML1: 노트 [메모]와 같은 메모 줄·⋯ 메뉴
 import {memoRows} from './memo-model.mjs';
 import {memosNow, memoState, loadMemos, onMemos, memoExists} from './memo-store.js';
 import {openMemoSource} from './memo-open.js';
@@ -75,7 +74,7 @@ const bookmarklet = () => bookmarkletLine(saveAddress(window.KPTUAuth?.APP_ROOT 
 
 function install() {
   if (document.getElementById('readingView')) return;
-  document.getElementById('appView')?.insertAdjacentHTML('beforeend', '<section id="readingView" class="view-panel hidden" aria-label="저장한 글"><div class="rd-wrap"><div class="rd-list" data-rd-list></div><div class="rd-detail" data-rd-detail data-no-tab-swipe hidden></div></div></section>');
+  document.getElementById('appView')?.insertAdjacentHTML('beforeend', '<section id="readingView" class="view-panel hidden" aria-label="저장한 글"><div class="rd-wrap"><div class="rd-list" data-rd-list></div><div class="rd-detail" data-rd-detail hidden></div></div></section>');
 }
 
 const state = {rows: [], loaded: false, failed: false, filter: DEFAULT_FILTER, open: null, body: null, bodyFor: null, adding: false, addError: '', lines: new Map(), scope: '',
@@ -573,7 +572,7 @@ function memosEl() {
   if (!st.ready) { list.append(emptyEl(st.missing ? '메모는 준비 중이에요.' : '메모를 읽지 못했어요.')); return list; }
   const rows = ranked(myMemos(), m => [readingMemoTitle(m), m.quote, m.body]);
   if (!rows.length) list.append(emptyEl(emptyText('memos', 0)));
-  else list.insertAdjacentHTML('beforeend', `<div class="memo-lines">${rows.map(m => memoRowHtml(m, {titleOf: readingMemoTitle, exists: readingMemoExists})).join('')}</div>`);
+  else list.insertAdjacentHTML('beforeend', `<div class="nh-list memo-lines">${rows.map(m => memoRowHtml(m, {titleOf: readingMemoTitle, exists: readingMemoExists})).join('')}</div>`);
   return list;
 }
 function openMemoLine(id) {
@@ -984,20 +983,7 @@ const menu = createAnchoredMenu({id: 'rdRowMenu', className: 'feed-menu', label:
     else if (act === 'delete') void removeAny(id, at);
   }});
 
-// 좌우 밀기: 목록 칸에서 옆으로 밀면 옆 칩으로. 손가락 판정(방향 잠금·세로 굴리기와 구분)은 공용 side-swipe.js 한 곳(V93-SW1, 요청 3882번).
-// UI-줄밀기 Raindrop식(S68-26 2/2): 줄 위에서 시작한 밀기는 줄 밀기가 먼저다(claimedSince) — 그때는 칩을 넘기지 않는다.
-// S71-26: 줄 밖 밀기 자리였던 목록 머리 줄(＋만 있던 줄)이 없어져, 화면 칸 전체(목록 아래 빈 곳 포함)에서 받는다. 글 보기 칸에서 시작한 밀기는 넘기지 않는다.
-function bindSwipe(box) {
-  bindSideSwipe(box, {
-    key: 'rdSwipe',
-    skip: target => !!target.closest('.rd-switch,[data-rd-detail]'),
-    onSwipe: (dir, e, t0) => {
-      if (claimedSince(t0)) return;
-      const next = nextFilter(state.filter, dir);
-      if (next !== state.filter) { useSwipe(e); setFilter(next); drawList(); }
-    }
-  });
-}
+// RSW1(2026-12-10 사용자 결정, 요청 3976번): 칩은 눌러서만 옮긴다 — 목록 칸을 좌우로 밀어 옆 칩으로 넘기던 것(V93-SW1)은 없앴다. 줄 밀기(아래)는 그대로.
 
 // S70-62부터 왼쪽 밀기 칸은 [수정][삭제](아래). 옛 설명 — UI-줄밀기 Raindrop식(S68-26 2/2, 명진 11/22 21:31): 폰 읽을 거리 줄 — 왼쪽으로 밀면 [사업에 연결]·[읽음]/[안 읽음으로],
 // 오른쪽으로 밀면 여러 개 선택(막대 '[전체 선택][삭제]' 두 칸, S70-64b — 읽음은 줄 밀기·⋯로). News에서 보낸 줄도 같은 단추(S68-29).
@@ -1030,6 +1016,8 @@ function bind() {
   const v = view();
   if (!v || v.dataset.rdBound) return;
   v.dataset.rdBound = '1';
+  // MML1: [메모] 탭 줄 ⋯·우클릭·꾹 누르기 = 메모 줄 메뉴(원문에서 보기·메모 수정·복사·삭제 — memo-lines.js 한 곳).
+  bindMemoLines(v.querySelector('[data-rd-list]'), {openLine: openMemoLine, exists: readingMemoExists});
   v.addEventListener('click', e => {
     const t = e.target;
     const hm = t.closest?.('[data-rd-marks] [data-nh-more]');
@@ -1080,7 +1068,7 @@ function bind() {
   // S71-26: ＋는 화면 이름 줄 상자(이 화면 칸 밖)에 있어 같은 동작을 상자에도 붙인다(목록 안 [닫기]와 같은 상태·같은 그리기).
   tools.addEventListener('click', e => { if (e.target.closest?.('[data-rd-add]')) { state.adding = !state.adding; state.addError = ''; drawList(); } });
   const listBox = v.querySelector('[data-rd-list]');
-  if (listBox) { bindSwipe(v); bindRows(listBox); bindFolderDrag(listBox); }
+  if (listBox) { bindRows(listBox); bindFolderDrag(listBox); }
   ftBindTreeArrows(); // 폴더 나무 → ← ↑ ↓(공용, 문서에 한 번만 붙음)
   detailBox = v.querySelector('[data-rd-detail]');
   bindMarks(detailBox);

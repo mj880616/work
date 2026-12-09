@@ -98,12 +98,13 @@ async function bootNotes(page, { folded }) {
 // 노트 [폴더]: 나무 상자 끝까지('+ 새 폴더'는 NOTE-머리한줄로 머리 줄 오른쪽 끝에 있다).
 const NOTE_END = '[data-nx-body] .ft-box, [data-nx-body] .ft-row, [data-nx-body] button';
 
-for (const folded of [true, false]) test(`노트 폰 412 [폴더] 최근 ${folded ? '접힘' : '펼침'}: 폴더 12개, 어느 높이에서도 맨 아래까지 밀면 마지막 줄이 입력 줄 위에 보임`, async ({ page }) => {
+for (const folded of [true, false]) test(`노트 폰 412 [폴더] 최근 ${folded ? '접힘' : '펼침'}: 폴더 12개, 어느 높이에서도 맨 아래까지 밀면 마지막 줄이 보기 바꾸기 줄 위에 보임`, async ({ page }) => {
   const errors = await bootNotes(page, { folded });
-  // 입력 줄·보기 바꾸기 줄이 화면 아래에 떠 있는 화면이다(이 둘을 넘어 가리지 않아야 한다).
-  await expect(page.locator('.home-quick[data-home-quick]:visible, .nv-switch:visible').first()).toBeVisible();
+  // 보기 바꾸기 줄([+ 새 노트] 포함)이 화면 아래에 떠 있는 화면이다(이 줄을 넘어 가리지 않아야 한다). NQ1(2026-12-09): 노트 입력 줄은 없다.
+  await expect(page.locator('[data-note-list] .nv-switch:visible')).toBeVisible();
   await expectEndVisible(page, NOTE_END);
-  await expectTouchToEnd(page, NOTE_END, 915);
+  // 손가락 밀기는 내용이 화면보다 긴 높이에서 본다(입력 줄이 빠져 915에서는 접힌 목록이 화면에 다 들어온다).
+  await expectTouchToEnd(page, NOTE_END, folded ? 700 : 915);
   // 줄 위가 아닌 상자 왼쪽 끝·오른쪽 ⋯ 자리에서 밀어도 같다(손짓 칸이 세로 밀기를 막지 않는다).
   expect(await page.evaluate(() => getComputedStyle(document.querySelector('[data-nx-body]')).touchAction)).toBe('pan-x pan-y');
   expect(errors).toEqual([]);

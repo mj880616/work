@@ -18,6 +18,7 @@
 // 라우터가 칸을 보이는 바로 그 일 안(kptu:view-changed)에서 줄을 맞추므로 칸이 보일 때 줄은 이미 최종 모양이다(늦게 생기거나 항목 수가 바뀌지 않음).
 // 서버 기능 목록은 loader-v2.js가 첫 그리기 전에 받아 둔 답(고친 이름 약속과 같은 답)을 쓴다. 없으면 null = 빼지 않음(org-biz-tabs.js와 같은 규칙).
 import {ITEMS, subsOf} from './menu-model.mjs';
+import {OPS_CLASS, isOpsEntry} from './ops-mark.mjs';
 import {bindTabSwipe} from './tab-swipe.js';
 
 const boot = globalThis.__KPTU_CUSTOM_WORDS__;
@@ -31,18 +32,18 @@ const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '
 const GROUPS = ITEMS.filter(item => item.sub && !item.ownTabs).map(item => {
   const list = subsOf(item.id, features);
   const tabs = item.firstSub ? list : [{view: item.view, label: item.label}, ...list];
-  return {id: item.id, label: item.label, tabs, dock: item.subDock === 'bottom'};
+  return {id: item.id, label: item.label, tabs, dock: item.subDock === 'bottom', swipe: item.tabSwipe !== false};
 }).filter(group => group.tabs.length > 1);
 const groupOf = view => GROUPS.find(group => group.tabs.some(tab => tab.view === view)) || null;
 const PANEL = {files: 'filesView', library: 'libraryView', outside: 'outsideView', recs: 'recsView', reading: 'readingView', arsenal: 'arsenalView'};
-// 좌우 밀기로 옆 하위 탭(NAV-파일안브리핑 "좌우 스와이프로 탭 이동", V89-SW1): 하위 탭이 둘 이상인 묶음(GROUPS)은 모두 같은 규칙으로 받는다(묶음 이름 목록을 두지 않음).
-// 화면 자기 보기 줄 밀기([읽을 거리] 탭·[저장한 글] 칩)가 있는 화면은 그 줄이 옮길 수 있을 때 먼저 그 손짓을 쓰고(gesture-claim.js useSwipe), 끝에서만 옆 하위 탭으로 넘어간다.
+// 좌우 밀기로 옆 하위 탭(NAV-파일안브리핑 "좌우 스와이프로 탭 이동", V89-SW1): 하위 탭이 둘 이상인 묶음(GROUPS)은 같은 규칙으로 받는다(묶음 이름 목록을 두지 않음).
+// 받지 않는 묶음은 메뉴 표(menu-model.mjs)의 tabSwipe: false 한 곳이 정한다 — RSW1(2026-12-10 사용자 결정, 요청 3976번): [읽기]는 눌러서만 옮긴다.
 const stepIn = (view, dir) => { const tabs = groupOf(view)?.tabs || [], at = tabs.findIndex(tab => tab.view === view); return at < 0 ? null : tabs[at + dir]?.view || null; };
 
 /** 줄 안쪽 단추들(시험이 같은 글자를 본다). short = 짧은 이름(있는 탭만, 읽기 이름은 긴 이름). */
 export const tabsHtml = (group, current, short = false) => group.tabs.map(tab => {
   const text = short && tab.short ? tab.short : tab.label;
-  return `<button type="button" class="ds-seg-btn" data-view="${esc(tab.view)}" aria-pressed="${tab.view === current}"${text !== tab.label ? ` aria-label="${esc(tab.label)}"` : ''}>${esc(text)}</button>`;
+  return `<button type="button" class="ds-seg-btn${isOpsEntry(tab) ? ` ${OPS_CLASS}` : ''}" data-view="${esc(tab.view)}" aria-pressed="${tab.view === current}"${text !== tab.label ? ` aria-label="${esc(tab.label)}"` : ''}>${esc(text)}</button>`;
 }).join('');
 // 화면 머리 줄(자리)에 같이 서야 하는 단추가 모두 탭 줄과 같은 줄에 있고 줄 오른쪽 끝 안에 있는가. 보이지 않는 단추는 따지지 않는다.
 // (줄의 scrollWidth는 단추마다 붙은 44px 누르는 범위(::after)까지 세어 쓰지 않는다 — 보이는 단추 자리로만 본다.)
@@ -128,7 +129,7 @@ function place(view = window.KPTURouter?.current) {
   // 다른 화면(하위 줄이 없는 화면 포함)이 되면 앞 화면에서 올렸던 단추는 그 화면 머리 줄로 돌아간다.
   lower(group?.dock && panel ? panel : null);
   if (!group || !panel) return;
-  bindTabSwipe(panel, () => (window.KPTURouter?.current === view && PHONE.matches ? view : null), stepIn);
+  if (group.swipe) bindTabSwipe(panel, () => (window.KPTURouter?.current === view && PHONE.matches ? view : null), stepIn);
   let strip = panel.querySelector('[data-menu-sub-tabs]'); // 칸 맨 위 또는 머리 줄 자리 안(FILES-머리한줄)
   if (!strip) {
     strip = document.createElement('div');

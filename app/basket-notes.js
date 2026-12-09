@@ -22,9 +22,9 @@ import { bindFolderPinch } from './folder-pinch.js';
 import { formatSeoulTime, seoulDateKey } from './meeting-time.js';
 // MEMO-노트: the [노트] side of the basket tab. Notes are app_notes rows with kind=note (20261017052234), read and
 // written through the existing owner-RLS REST paths in basket-data.js; there is no new save path.
-// This module owns everything drawn into its host: list (search, newest change first) → read → edit. The list's own input
-// (BASKET-노트입력창: the basket update input, home-quick.js, in its note mode) adds a note; its [크게] opens the shared
-// note window (note-window.js, ED③ 노트).
+// This module owns everything drawn into its host: list (search, newest change first) → read → edit. NQ1(2026-12-09 사용자 결정 요청 3950,
+// 시안 docs/design/mockups/note-new-button.html): 옛 목록 입력 줄(BASKET-노트입력창, home-quick.js 노트 모드)은 지웠고, 보기 탭 줄 오른쪽 끝
+// [+ 새 노트](data-note-new, 폰은 아래 전환 줄 끝 네모 작은 +)가 처음부터 큰 쓰기 창(note-window.js, ED③ 노트)을 연다.
 // basket.js owns the [메모 | 노트] switch and decides when this host is shown.
 import './enter-save.js'; // UI-엔터저장: shared Enter-to-save rule for the data-enter-save roots below
 import { noteParentReady, createNoteDoc, readNoteDocs, readNoteDoc, detachNoteFile, saveNoteDoc, saveNoteTags, moveToBasket, noteState, validateNoteTitle, validateNoteBody, sortNotes, notePinnedAt, setNotePinned, setNoteFolderRef, setNoteOrder, noteBlockEdit, setNoteBlockEdit } from './basket-data.js';
@@ -70,7 +70,6 @@ import { mountLineWidth } from './line-width.js'; // NOTE-글폭: 노트 글 줄
 import { paintDoc, docCopy, mountEditField, notePhotos, noteFiles, startValue } from './note-body.js';
 import { prepareSave } from './ed-window-model.mjs';
 import { toPlain } from './ed-text.mjs';
-import { mountQuick } from './home-quick.js';
 import { driveFileUrl, fileSize, createUploadBatch, uploadNoteFiles, noteFileLine } from './basket-upload.js';
 import { createWaitLine } from './note-wait-photos.js';
 import { fillWaitPhotos } from './ed-wait-model.mjs';
@@ -120,7 +119,8 @@ import { tagGroups, tagsOfNote, tagKey, noteHasTag, addTag, removeTag, renameTag
 import { tagChipsHtml, createTagPick } from './note-tag-field.js';
 import { memoText, memoRows, memoGroupsPresent, keepMemoGroup } from './memo-model.mjs';
 import { memosNow, memoState, loadMemos, onMemos, memoExists, resetMemos } from './memo-store.js';
-import { createMemoThread, memoRowHtml, memoChipsHtml } from './memo-thread.js';
+import { createMemoThread, memoChipsHtml } from './memo-thread.js';
+import { memoRowHtml, bindMemoLines } from './memo-lines.js'; // MML1: 메모 모아 보기 줄 = 밑줄 목록 줄과 같은 공용 줄 부품 + ⋯ 메뉴
 import { paintRelated } from './note-related.js'; // S69-98 NOTE-에버노트 ⑦ 관련 노트
 import { requestLibraryDocument } from './basket-library-send.js';
 import { sourceLine, sourceSlot, findSummaryFolder } from './summary-note-model.mjs';
@@ -234,11 +234,14 @@ export function mountNotes(host, {esc, rt = window.KPTURuntime, onOpenChange = (
   const scope = () => { const c = rt.context.read(); return `${c?.user?.id || ''}:${c?.workspace?.id || ''}`; };
   // 오른쪽 칸을 따로 그리는 자리: 'News에서' 두 줄(note-news-marks.js)·휴지통(note-trash.js). 폴더가 아니고 끌어 놓을 곳도 아니다.
   const isPaneAt = v => isNewsAt(v) || isTrashAt(v);
-  host.innerHTML = `<div data-note-list><div class="home-quick-placeholder" aria-hidden="true"></div><div class="note-list-head"><span class="nv-switch ds-seg" role="group" aria-label="노트 보기"><button type="button" class="ds-seg-btn" data-note-view="folder" aria-pressed="true">폴더</button><button type="button" class="ds-seg-btn" data-note-view="list" aria-pressed="false">목록</button><button type="button" class="ds-seg-btn" data-note-view="board" aria-pressed="false">보드</button><button type="button" class="ds-seg-btn" data-note-view="tag" aria-pressed="false">태그</button><button type="button" class="ds-seg-btn" data-note-view="comment" aria-pressed="false">메모</button><button type="button" class="ds-seg-btn" data-note-view="highlight" aria-pressed="false">밑줄</button><button type="button" class="ds-seg-btn" data-note-view="calendar" aria-pressed="false">달력</button></span><span class="a11y-only" data-nx-count aria-live="polite"></span><div class="nl-ph" data-nl-ph hidden><span class="nl-ph-lead"><button type="button" class="row-act nl-ph-btn nl-ph-recent" data-nx-recent-fold data-nl-ph-recent aria-expanded="true" aria-controls="noteRecentBox" hidden>최근<span data-nl-ph-caret></span></button><span class="nl-ph-count" data-nl-ph-count aria-hidden="true" hidden>노트</span></span><span class="nl-ph-acts"><button type="button" class="row-act nl-ph-btn" data-nl-ph-sort aria-haspopup="true" aria-expanded="false" aria-controls="noteDocMenu" hidden><span data-nl-ph-sort-label>수정한 날 순</span><span aria-hidden="true"> ▾</span></button><button type="button" class="row-act nl-ph-btn" data-nl-ph-cols aria-label="보일 칸" aria-haspopup="true" aria-expanded="false" aria-controls="noteDocMenu" hidden>칸</button><button type="button" class="row-act nl-ph-btn nl-ph-new" data-nx-new-top data-nl-ph-new hidden>+ 새 폴더</button></span></div></div><div class="nx-select-bar kptu-selbar" data-nx-select-bar role="toolbar" aria-label="선택한 노트" hidden>${NX_SEL_BAR}</div><nav class="fp-path nx-where" data-nx-where aria-label="지금 위치" hidden></nav><p class="note-folder-status" data-note-folder-status role="status" hidden></p><div data-note-list-status role="status"></div><button type="button" data-note-retry hidden>다시 시도</button><div class="nx-body" data-nx-body><div class="nx-tree" data-nx-tree data-reorder-list="tree" role="tree" aria-label="노트 폴더" hidden></div><div class="nx-pane"><div class="filter-chips nt-chips" data-nt-chips role="group" hidden></div><div class="nx-here" data-nx-here hidden></div><div class="nx-recent" id="noteRecentBox" data-nx-recent data-reorder-list="recent" role="group" aria-label="최근 노트" hidden></div><div class="nnm-found-head" data-nnm-head role="status" hidden></div><p class="summary-making" data-summary-making role="status" hidden></p><div data-note-rows id="noteRows" data-reorder-list="rows" class="nx-rows"></div><div class="nnm" data-nnm hidden></div><div class="nxt" data-nx-trash hidden></div></div></div><div class="nbw" data-note-board-wrap hidden><div class="nbw-body"><div class="nbb-side" data-nbb-side hidden></div><div class="nbw-main" data-nbw-main><div class="nbb" data-nbb role="toolbar" aria-label="보드"></div><div class="nb" data-note-board></div><p class="wait-empty" data-wait-empty data-nbw-none hidden>보드가 없어요. [+ 새 보드]로 만들어 보세요.</p></div></div></div></div><div data-note-detail hidden></div><div id="noteDocMenu" class="basket-more-menu note-pop-menu" role="group" aria-label="노트 메뉴" hidden></div>`;
-  // BASKET-노트입력창 (2026-10-22 사용자 결정): notes are added like updates — the same input box at the top of the list on a PC
-  // and docked above the tabs on a phone — instead of the old [+ 노트] (phone: floating ⊕).
-  const quick = mountQuick({root:host.querySelector('[data-note-list]'), noteOnly:true, view:'basket', idPrefix:'basketNote',
-    onSaved:saved => noteAdded(saved, {open:false}), onBig:(text, upload) => openNew(text, upload), onFolder:trigger => openAddPicker(trigger)});
+  host.innerHTML = `<div data-note-list><div class="note-list-head"><span class="nv-switch ds-seg" role="group" aria-label="노트 보기"><button type="button" class="ds-seg-btn" data-note-view="folder" aria-pressed="true">폴더</button><button type="button" class="ds-seg-btn" data-note-view="list" aria-pressed="false">목록</button><button type="button" class="ds-seg-btn" data-note-view="board" aria-pressed="false">보드</button><button type="button" class="ds-seg-btn" data-note-view="tag" aria-pressed="false">태그</button><button type="button" class="ds-seg-btn" data-note-view="comment" aria-pressed="false">메모</button><button type="button" class="ds-seg-btn" data-note-view="highlight" aria-pressed="false">밑줄</button><button type="button" class="ds-seg-btn" data-note-view="calendar" aria-pressed="false">달력</button></span><button type="button" class="secondary nv-new" data-note-new aria-label="새 노트" aria-haspopup="dialog"><span aria-hidden="true">+</span> 새 노트</button><span class="a11y-only" data-nx-count aria-live="polite"></span><div class="nl-ph" data-nl-ph hidden><span class="nl-ph-lead"><button type="button" class="row-act nl-ph-btn nl-ph-recent" data-nx-recent-fold data-nl-ph-recent aria-expanded="true" aria-controls="noteRecentBox" hidden>최근<span data-nl-ph-caret></span></button><span class="nl-ph-count" data-nl-ph-count aria-hidden="true" hidden>노트</span></span><span class="nl-ph-acts"><button type="button" class="row-act nl-ph-btn" data-nl-ph-sort aria-haspopup="true" aria-expanded="false" aria-controls="noteDocMenu" hidden><span data-nl-ph-sort-label>수정한 날 순</span><span aria-hidden="true"> ▾</span></button><button type="button" class="row-act nl-ph-btn" data-nl-ph-cols aria-label="보일 칸" aria-haspopup="true" aria-expanded="false" aria-controls="noteDocMenu" hidden>칸</button><button type="button" class="row-act nl-ph-btn nl-ph-new" data-nx-new-top data-nl-ph-new hidden>+ 새 폴더</button></span></div></div><div class="nx-select-bar kptu-selbar" data-nx-select-bar role="toolbar" aria-label="선택한 노트" hidden>${NX_SEL_BAR}</div><nav class="fp-path nx-where" data-nx-where aria-label="지금 위치" hidden></nav><p class="note-folder-status" data-note-folder-status role="status" hidden></p><div data-note-list-status role="status"></div><button type="button" data-note-retry hidden>다시 시도</button><div class="nx-body" data-nx-body><div class="nx-tree" data-nx-tree data-reorder-list="tree" role="tree" aria-label="노트 폴더" hidden></div><div class="nx-pane"><div class="filter-chips nt-chips" data-nt-chips role="group" hidden></div><div class="nx-here" data-nx-here hidden></div><div class="nx-recent" id="noteRecentBox" data-nx-recent data-reorder-list="recent" role="group" aria-label="최근 노트" hidden></div><div class="nnm-found-head" data-nnm-head role="status" hidden></div><p class="summary-making" data-summary-making role="status" hidden></p><div data-note-rows id="noteRows" data-reorder-list="rows" class="nx-rows"></div><div class="nnm" data-nnm hidden></div><div class="nxt" data-nx-trash hidden></div></div></div><div class="nbw" data-note-board-wrap hidden><div class="nbw-body"><div class="nbb-side" data-nbb-side hidden></div><div class="nbw-main" data-nbw-main><div class="nbb" data-nbb role="toolbar" aria-label="보드"></div><div class="nb" data-note-board></div><p class="wait-empty" data-wait-empty data-nbw-none hidden>보드가 없어요. [+ 새 보드]로 만들어 보세요.</p></div></div></div></div><div data-note-detail hidden></div><div id="noteDocMenu" class="basket-more-menu note-pop-menu" role="group" aria-label="노트 메뉴" hidden></div>`;
+  // NQ1: [+ 새 노트] = 큰 쓰기 창. 새 노트는 지금 보던 폴더(addTarget)에 만들어진다 — 창의 [폴더 ▾]에서 바꿀 수 있다.
+  // PC는 노트를 연 채로도 목록 옆에 이 단추가 보이므로, 열린 노트를 먼저 닫고(고치던 글이 있으면 공용 작은 확인창으로 물음) 연다.
+  host.querySelector('[data-note-new]').addEventListener('click', async e => {
+    const anchor = e.currentTarget;
+    if (selected && !(await askClose(anchor))) return;
+    void openNew();
+  });
   const list = host.querySelector('[data-note-list]'), detail = host.querySelector('[data-note-detail]'), status = host.querySelector('[data-note-list-status]');
   // S70-54 UI-검색창하나로(명진 11/25 21:29 "검색창 두개인데 걍 맨 위 검색창 활용하면 안되나"): 옛 목록 머리 [노트 검색 칸 | ⋯] 줄의 칸은 맨 위 칸이 겸한다
   // (치면 같은 query → renderList). V91-NM1: 맨 위 줄 ⋯ 단추는 없앴다 — 그 메뉴는 목록 빈 곳 우클릭·꾹 누르기(openBlankMenu).
@@ -282,13 +285,13 @@ export function mountNotes(host, {esc, rt = window.KPTURuntime, onOpenChange = (
   bindMarks(detail);
   onHighlights(() => noteMarksNow());
   // NOTE-목록에파일놓기(S61-16 ①): PC 파일을 오른쪽 목록(노트 줄 위·빈 자리·포스트잇 보기)에 놓으면 그 파일을 붙인 새 노트 창(⤢와 같은 창).
-  // 노트 줄 위에 놓아도 그 노트에 붙이지 않고 새 노트다. 위 입력칸은 제 첨부로 받고, 왼쪽 폴더 나무·보드 목록은 받지 않는다.
+  // 노트 줄 위에 놓아도 그 노트에 붙이지 않고 새 노트다. 왼쪽 폴더 나무·보드 목록은 받지 않는다.
   // 끌기는 문서 전체에서 듣는다: 목록이 짧으면 그 아래 빈 자리는 노트 화면 바깥 칸이라, 목록 칸과 같은 열(가로 범위)이고 목록 위끝보다
-  // 아래면 받는다. 저장 폴더는 입력칸 [폴더 ▾]와 같은 addTarget().
-  bindNoteFileDrop({zone:document, onFiles:files => void openNew('', null, files), target:e => {
+  // 아래면 받는다. 저장 폴더는 [+ 새 노트]와 같은 addTarget()(지금 보던 폴더).
+  bindNoteFileDrop({zone:document, onFiles:files => void openNew(files), target:e => {
     if (!host.isConnected || host.hidden || !host.offsetParent || list.hidden || selected || busy || bigWriter || bigWindowOpen()) return null;
     const t = e.target instanceof Element ? e.target : null;
-    if (!t || t.closest('[data-home-quick], [data-nx-tree], [data-nbb-side], [data-nx-select-bar], #noteDocMenu, [data-note-detail], [role="dialog"], nav, header')) return null;
+    if (!t || t.closest('[data-nx-tree], [data-nbb-side], [data-nx-select-bar], #noteDocMenu, [data-note-detail], [role="dialog"], nav, header')) return null;
     const board = host.querySelector('[data-note-board-wrap]'), pane = board && !board.hidden ? board : host.querySelector('.nx-pane');
     if (!pane?.offsetParent) return null;
     if (list.contains(t)) {
@@ -358,6 +361,8 @@ export function mountNotes(host, {esc, rt = window.KPTURuntime, onOpenChange = (
   const noteComments = createMemoThread();
   // [폴더] 보기는 '메모' 줄 수 때문에 — 목록을 읽는 중(marksRun)·끄는 중에는 다시 그리지 않는다(STAB-노트폴더끌기시험, refresh가 한 번 그린다).
   onMemos(() => { if (loaded && !selected && !marksRun && !dragging && view === 'comment') renderList(); });
+  // MML1: 메모 줄 색 막대 = 그 메모가 달린 형광 줄 색 — 형광 줄이 바뀌면(색 바꾸기·지우기) [메모] 보기도 같은 규칙으로 다시 그린다.
+  onHighlights(() => { if (loaded && !selected && !marksRun && !dragging && view === 'comment') renderList(); });
   // UI-노트고정: pinned notes first, then by last change.
   const sorted = () => sortNotes(notes);
   const chips = note => links.filter(l => l.note_id === note.id && l.status === 'confirmed').map(link => {
@@ -813,7 +818,6 @@ export function mountNotes(host, {esc, rt = window.KPTURuntime, onOpenChange = (
     if (at && at !== OUTSIDE && !isPaneAt(at) && !folderById(at)) at = null;
     placeDetail();
     if (!wideList.matches) syncFolderLayer();
-    quick.setFolder(folderName(addTarget()), colorOf(folderById(addTarget())));
     let followTree = false, headRecent = false, headNew = false;
     const wide = wideList.matches, tree = host.querySelector('[data-nx-tree]'), rowsBox = host.querySelector('[data-note-rows]'), recentBox = host.querySelector('[data-nx-recent]');
     noteFind = query ? findFor('notes', findText) : null;
@@ -1107,7 +1111,7 @@ export function mountNotes(host, {esc, rt = window.KPTURuntime, onOpenChange = (
     if (focus) rowsBox.querySelector(focus)?.focus({preventScroll:true});
   }
   // S69-94 NOTE-메모통일 [메모] 모아 보기(옛 [댓글]): 노트·읽을 거리·저장한 글에 남긴 모든 메모 한 목록(최근 쓴 순), 출처 칩(전체·노트·읽을 거리·저장한 글)으로 거른다.
-  // 줄 = 출처 꼬리표 + 메모 글 + 원문 제목(노트는 지금 제목, 그 밖은 남길 때 사본) + 날짜. 누르면 그 원문을 열고 그 메모로 내려가 칠한다(memo-open.js).
+  // 줄 = [밑줄] 보기와 같은 흰 카드 안 공용 줄(MML1, memo-lines.js): 색 막대 + 메모 글(여러 줄) + 인용 한 줄 + '종류 · 날짜 · 원문 제목' + ⋯. 누르면 그 원문을 열고 그 메모로 내려가 칠한다(memo-open.js).
   // 원문이 없으면(지운 노트·삭제된 글) 메모는 남고 '원래 기록이 없어요'(링크만 꺼짐). 잠긴 폴더 노트의 메모는 글·제목 대신 '잠김'(누르면 잠금 풀기).
   const noteMemoTitle = m => { const n = notes.find(x => x.id === m.target_id); return n ? noteLineTitle(n) : m.target_title; };
   const noteMemoExists = m => (m.target_type === 'note' ? notes.some(x => x.id === m.target_id) : memoExists(m));
@@ -1122,7 +1126,7 @@ export function mountNotes(host, {esc, rt = window.KPTURuntime, onOpenChange = (
     if (!st.loaded) { rowsBox.innerHTML = waitHtml({rows:3, h:40}); return; }
     if (!st.ready) { rowsBox.innerHTML = emptyHtml(st.missing ? '메모는 준비 중이에요.' : '메모를 읽지 못했어요.'); return; }
     const rows = memoRows(all, {group:memoGroup, query, titleOf:noteMemoTitle, hidden:noteMemoHidden});
-    rowsBox.innerHTML = rows.length ? `<div class="memo-lines" data-memo-lines>${rows.map(m => memoRowHtml(m, {titleOf:noteMemoTitle, exists:noteMemoExists, hidden:noteMemoHidden})).join('')}</div>`
+    rowsBox.innerHTML = rows.length ? `<div class="memo-lines nh-list nw-card nnm-card" data-memo-lines>${rows.map(m => memoRowHtml(m, {titleOf:noteMemoTitle, exists:noteMemoExists, hidden:noteMemoHidden})).join('')}</div>`
       : emptyHtml(query ? '맞는 메모 없음' : '메모 없음 · 노트·읽을 거리·저장한 글 아래 [메모 남기기]');
   }
   // NOTE-밑줄탭 [밑줄] 모아 보기: 위 출처 칩([메모] 보기와 같은 칩 꼴·개수), 아래 밑줄 목록은 note-news-marks.js가 그린다([폴더] 옛 '밑줄' 줄 목록과 같은 줄).
@@ -1142,6 +1146,8 @@ export function mountNotes(host, {esc, rt = window.KPTURuntime, onOpenChange = (
     if (noteMemoHidden(m)) { pinLock.askNotes(); return; }
     openMemoSource(m, {exists:noteMemoExists, inPlace:o => { if (o.type !== 'note') return false; open(o.id); return true; }});
   }
+  // MML1: [메모] 보기 줄 ⋯·우클릭·꾹 누르기 = 메모 줄 메뉴(원문에서 보기 = 위 줄 누르기와 같은 길 · 메모 수정 · 복사 · 삭제 — memo-lines.js 한 곳).
+  bindMemoLines(host.querySelector('[data-note-rows]'), {openLine:openMemoLine, exists:noteMemoExists});
   // 폭이 바뀌면(폴드 접기·펴기) 두 칸 ↔ 한 화면도 다시 정한다(열린 노트는 그대로).
   wideList.addEventListener?.('change', () => { if (loaded) renderList(); else placeDetail(); });
   const lateSent = new Map(); // BIZ-저장먼저닫기 2차: 목록에 아직 없던 새 노트의 뒤 올리기가 끝남(id → 글을 고쳤는지)
@@ -1204,7 +1210,7 @@ export function mountNotes(host, {esc, rt = window.KPTURuntime, onOpenChange = (
   const canEditFolders = () => foldersReady;
   const menuItems = (note, from, folderId = null, {goto = false} = {}) => {
     if (from === 'file') return [['data-note-file-rename', '이름 수정'], ['data-note-file-detach', '빼기'], ['data-note-file-delete', '삭제', 'basket-menu-danger']];
-    // UI-우클릭전수(2026-11-03): 빈 보드 우클릭 메뉴. 새 노트는 목록 맨 위 입력칸에서 쓴다(입력칸으로 초점).
+    // UI-우클릭전수(2026-11-03): 빈 보드 우클릭 메뉴. [새 노트 쓰기]는 [+ 새 노트]와 같은 큰 쓰기 창(NQ1).
     if (from === 'board') return [['data-nbb-newnote', '새 노트 쓰기'], ['data-nbb-export-pdf', 'PDF로 내보내기'], ['data-nbb-export-html', 'HTML로 내보내기']]; // S70-32 ③ (S71-50: 위에 배경색 고르기 — openMenu)
     // ② '보일 칸': 체크 줄(누르면 그 칸 켜기·끄기, 메뉴는 열린 채). 제목은 늘 켜짐이라 없다. 맨 아래 [기본으로].
     if (from === 'cols') { const on = listCols(); return [...NOTE_COLS.map(k => [`data-nl-col-toggle="${k}" role="menuitemcheckbox" aria-checked="${on.includes(k)}"`, `<span class="nl-check" aria-hidden="true">${on.includes(k) ? '✓' : ''}</span>${LIST_COL_NAMES[k]}`]), ['data-nl-cols-reset', '기본으로']]; }
@@ -1617,30 +1623,31 @@ export function mountNotes(host, {esc, rt = window.KPTURuntime, onOpenChange = (
     open(id);
   }
   // ED③ 노트: the new big window (note-window.js) with a title row, [폴더 ▾], [📎 첨부] and the line shortcuts. It saves a note (createNoteDoc
-  // with its saved form) and closes; the saved note then opens here in its read view. Text closed without saving goes back into the input
-  // as letters (this tab's memory only, never browser storage).
-  // NOTE-목록에파일놓기: dropped = PC files dropped on the list. Then the window has its own file batch (not the input's), the title box
-  // starts with the first file's name, and closing without saving leaves nothing behind (the input's letters and files stay as they were).
-  async function openNew(text = '', upload = null, dropped = null) {
+  // with its saved form) and closes; the saved note then opens here in its read view. ✕·[취소] with unsaved text asks first (the shared big
+  // window's leave check); Back closes at once and the text is kept for the next [+ 새 노트] (newDraft below).
+  // NOTE-목록에파일놓기: dropped = PC files dropped on the list; the title box starts with the first file's name.
+  // NQ1: 여는 길은 [+ 새 노트]·폴더 ⋯ [새 노트]·보드 빈 곳 [새 노트 쓰기]·파일 놓기 넷이고 모두 이 창 하나(옛 입력 줄은 없다).
+  // 저장하지 않고 닫은(뒤로 가기 등) 새 노트 글은 이 탭 메모리에만 두었다가 다음 [+ 새 노트] 창에 다시 채운다(옛 입력 줄이 받아 두던 것과 같음,
+  // 브라우저 저장소 쓰지 않음). 파일 놓기로 연 창은 제 글만 쓰고 이 글을 건드리지 않는다. 계정·작업공간이 바뀌면 버린다.
+  let newDraft = {owner:'', text:''};
+  async function openNew(dropped = null) {
     if (selected || busy || bigWriter || bigWindowOpen()) return;
     const owner = scope();
+    if (newDraft.owner !== owner) newDraft = {owner, text:''};
     const {openNoteWindow} = await import('./note-window.js');
     if (owner !== scope() || selected || bigWriter) return;
-    // NOTE-파일붙이기: the window's [📎 첨부] works on the note input's own files (a saved note empties them).
-    bigWriter = openNoteWindow({text, title:'새 노트', rt, upload, dropped, blocks:true, heading:dropped ? droppedTitle(dropped) : '', noteFolder:{label:() => folderName(addTarget()) || OUTSIDE_NAME, get:() => addTarget(), open:trigger => openAddPicker(trigger)}, onClose:({saved, text:value}) => {
+    bigWriter = openNoteWindow({text:dropped ? '' : newDraft.text, title:'새 노트', rt, dropped, blocks:true, heading:dropped ? droppedTitle(dropped) : '', noteFolder:{label:() => folderName(addTarget()) || OUTSIDE_NAME, get:() => addTarget(), open:trigger => openAddPicker(trigger)}, onClose:({saved, text:letters}) => {
       bigWriter = null;
       if (owner !== scope()) return;
-      if (!dropped) quick.setText(saved ? '' : value);
+      if (!dropped) newDraft = {owner, text:saved ? '' : String(letters || '')};
       // NOTE-주소로 가져오기: [가져오기]로 만든 노트는 폴더까지 넣은 채 만들어졌고 목록 줄은 아래 syncImported가 올린다(열지 않고 목록에 둔다).
-      if (saved?.imported) { quick.focus(); return; }
-      if (saved?.kind === 'note') { noteAdded(saved, {open:true}); return; }
-      quick.focus();
+      if (saved?.kind === 'note' && !saved.imported) { noteAdded(saved, {open:true}); return; }
+      const again = host.querySelector('[data-note-new]'); if (again?.getClientRects().length) again.focus({preventScroll:true});
     }});
     if (bigWriter) bigWriter.paint = () => bigWriter?.paintFolder?.();
   }
-  // A new note (input [추가] or the write window) goes into the folder named on the input's [폴더 ▾] (addTarget): the folder chip
-  // that is shown, unless another one was picked there; the list is read again.
-  // From the write window it then opens; from the input the list stays (like an update added in the basket).
+  // A new note (the write window) goes into the folder named on the window's [폴더 ▾] (addTarget): the folder being viewed,
+  // unless another one was picked there. It then opens.
   // NOTE-바로보이기(2026-11-30 사용자 "새로고침 안 해도 방금 추가한 노트가 보였으면 함"): 목록 전체를 다시 읽지 않고 서버가 돌려준 새 줄을
   // 목록 자료에 넣어(takeNote) 한 번 그린다. 그 노트가 든 폴더는 왼쪽 나무·오른쪽 칸에서 펼쳐 새 줄이 바로 보인다.
   function noteAdded(saved, {open}) {
@@ -2210,8 +2217,8 @@ export function mountNotes(host, {esc, rt = window.KPTURuntime, onOpenChange = (
   window.addEventListener(NOTE_IMPORT_EVENT, e => { void syncImported(e.detail?.id, e.detail?.phase); });
   function folderSay(text) { const p = host.querySelector('[data-note-folder-status]'); p.textContent = text; p.hidden = !text; }
   const notReady = () => { folderSay(foldersMissing ? '폴더 정리는 준비 중이에요. 지금은 폴더를 볼 수만 있어요.' : '폴더 목록을 읽지 못했어요. 다시 불러온 뒤 해 주세요.'); };
-  // NOTE-추가폴더표시: the folder a NEW note goes into — the entered folder (at), unless another was picked on the input's [폴더 ▾]
-  // while in that folder (screen memory only).
+  // NOTE-추가폴더표시: the folder a NEW note goes into — the entered folder (at), unless another was picked on the write window's
+  // [폴더 ▾] (or by a folder ⋯ [새 노트]) while in that folder (screen memory only).
   let addPick = null;
   const addTarget = () => {
     if (addPick && addPick.at !== at) addPick = null;
@@ -2241,19 +2248,20 @@ export function mountNotes(host, {esc, rt = window.KPTURuntime, onOpenChange = (
       blocked:items.folders.length ? id => ok(id) ? '' : '자기 안이나 지금 자리로는 옮길 수 없어요' : null,
       onGo:id => moveItems(items, id)});
   }
-  // 입력 줄·크게 쓰기 창의 [폴더 ▾]: 새 노트가 들어갈 폴더를 정한다(옮기지 않음).
+  // 새 노트 쓰기 창의 [폴더 ▾]: 새 노트가 들어갈 폴더를 정한다(옮기지 않음).
   function openAddPicker(trigger) {
-    if (!foldersReady) { addPick = null; quick.setFolder(null); notReady(); return; }
-    sheet({anchor:trigger, title:'노트를 넣을 폴더', current:addTarget(), choose:true, onGo:id => { addPick = {at, folder:id}; quick.setFolder(folderName(addTarget()), colorOf(folderById(addTarget()))); bigWriter?.paint?.(); }});
+    if (!foldersReady) { addPick = null; notReady(); return; }
+    sheet({anchor:trigger, title:'노트를 넣을 폴더', current:addTarget(), choose:true, onGo:id => { addPick = {at, folder:id}; bigWriter?.paint?.(); }});
   }
-  // NOTE-폴더메뉴새노트: 폴더 ⋯ [새 노트] = 입력 줄 [폴더 ▾]에서 그 폴더를 고른 것과 같게 한 뒤, 입력 줄의 [크게]로 기존 새 노트 창을 연다
-  // (쓰던 글·파일도 그대로 넘어감). 저장은 noteAdded → addTarget 그대로 — 새 저장 길 없음.
+  // NOTE-폴더메뉴새노트: 폴더 ⋯ [새 노트] = 그 폴더를 새 노트 폴더로 고른 뒤 [+ 새 노트]와 같은 큰 쓰기 창을 연다.
+  // 저장은 noteAdded → addTarget 그대로 — 새 저장 길 없음.
   // NN1(2026-12-08): 같은 길을 폴더 밖에도 쓴다 — id가 없거나 '폴더 없음'(OUTSIDE)이면 폴더 없이(addPick.folder = null), 폴더면 그 폴더에.
   function newNoteIn(id) {
     const folder = id && id !== OUTSIDE ? id : null;
     if (folder && !folderById(folder)) return;
-    addPick = {at, folder}; quick.setFolder(folderName(addTarget()), colorOf(folderById(addTarget()))); bigWriter?.paint?.();
-    host.querySelector('[data-note-list] [data-quick-big]')?.click();
+    if (bigWriter || bigWindowOpen()) return;
+    addPick = {at, folder};
+    void openNew();
   }
   // The big edit window's [폴더 ▾]: the same folder sheet; the window writes the change after its text save (moveFromWindow).
   function windowFolderPick(initial) {
@@ -2736,7 +2744,7 @@ export function mountNotes(host, {esc, rt = window.KPTURuntime, onOpenChange = (
       else if (b.hasAttribute('data-nx-sel-close')) endSelect();
       return;
     }
-    if (from.from === 'board') { if (b.hasAttribute('data-nbb-newnote')) { const input = host.querySelector('[data-note-list] textarea[data-quick-input]'); input?.scrollIntoView({block:'nearest'}); input?.focus({preventScroll:true}); } else if (b.hasAttribute('data-nbb-export-pdf')) void exportThisBoard('pdf'); else if (b.hasAttribute('data-nbb-export-html')) void exportThisBoard('html'); return; }
+    if (from.from === 'board') { if (b.hasAttribute('data-nbb-newnote')) void openNew(); else if (b.hasAttribute('data-nbb-export-pdf')) void exportThisBoard('pdf'); else if (b.hasAttribute('data-nbb-export-html')) void exportThisBoard('html'); return; }
     if (from.from === 'head' && b.hasAttribute('data-nx-hwp')) { openHwpView(); return; }
     if (from.from === 'folder' || from.from === 'head') {
       const id = from.from === 'folder' ? from.folderId : at === OUTSIDE ? null : at;
@@ -2794,7 +2802,7 @@ export function mountNotes(host, {esc, rt = window.KPTURuntime, onOpenChange = (
   // 줄·단추·입력칸·노트 읽기·보드 판(제 빈 곳 메뉴가 따로 있음)·메뉴 안은 빈 곳이 아니다. 목록이 짧아 그 아래가 노트 화면 바깥(화면 바탕)이어도
   // 목록 칸과 같은 열이고 목록 위끝보다 아래면 빈 곳이다(파일 놓기 bindNoteFileDrop과 같은 판정). 메뉴 기준은 누른 자리의 점(menuAt) — 공용 pinAt.
   const BLANK_HOLD_MS = 500, BLANK_MOVE_PX = 10;
-  const BLANK_SKIP = 'button,a[href],input,textarea,select,label,summary,[contenteditable=""],[contenteditable="true"],[contenteditable="plaintext-only"],[role="button"],[role="treeitem"],[data-reorder-id],.ft-row,[data-note-row],#noteDocMenu,[data-home-quick],[data-nx-select-bar],[data-note-detail],[data-note-board],[data-nbb],[data-nbb-side],[data-ctx-trash],[role="dialog"],.modal';
+  const BLANK_SKIP = 'button,a[href],input,textarea,select,label,summary,[contenteditable=""],[contenteditable="true"],[contenteditable="plaintext-only"],[role="button"],[role="treeitem"],[data-reorder-id],.ft-row,[data-note-row],#noteDocMenu,[data-nx-select-bar],[data-note-detail],[data-note-board],[data-nbb],[data-nbb-side],[data-ctx-trash],[role="dialog"],.modal';
   const menuAt = document.createElement('span');
   menuAt.className = 'nx-menu-at'; menuAt.dataset.nxMenuAt = ''; menuAt.setAttribute('aria-hidden', 'true'); menuAt.setAttribute('aria-controls', 'noteDocMenu');
   host.append(menuAt);
@@ -2832,7 +2840,7 @@ export function mountNotes(host, {esc, rt = window.KPTURuntime, onOpenChange = (
     // 자판(Shift+F10·메뉴 키): 초점이 목록 안의 줄·입력칸이 아닌 곳(보기 탭 등)이면 그 칸 아래에 같은 메뉴.
     const keyboard = e.button !== 2 && e.pointerType !== 'touch'; // 자판 메뉴는 button -1(또는 0), 점은 초점 칸 자리
     if (keyboard) {
-      if (!t || !list.contains(t) || !blankMenuOk() || t.closest('[data-reorder-id],.ft-row,[data-note-row],#noteDocMenu,[data-home-quick],[data-note-detail],[data-note-board],[data-nbb],[data-nbb-side],input,textarea,select,[contenteditable="true"]')) return;
+      if (!t || !list.contains(t) || !blankMenuOk() || t.closest('[data-reorder-id],.ft-row,[data-note-row],#noteDocMenu,[data-note-detail],[data-note-board],[data-nbb],[data-nbb-side],input,textarea,select,[contenteditable="true"]')) return;
       e.preventDefault();
       const r = t.getBoundingClientRect(); openBlankMenu(r.left + Math.min(r.width / 2, 24), r.bottom);
       return;

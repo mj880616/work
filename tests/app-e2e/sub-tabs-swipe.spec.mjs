@@ -1,9 +1,9 @@
 import { test, expect } from '@playwright/test';
 import { openHome } from './helpers/home-entry.mjs';
 
-// V89-SW1 P1(결정 장부): 폰 하위 탭 줄([읽기]의 읽을 거리·추천·저장한 글·아스날, [파일]의 파일·업무 자료 — V93-FT1부터 하단바 위)은 좌우로 밀어 옆 탭으로 간다.
-// 하위 탭이 둘 이상인 묶음은 모두 같은 규칙(menu-sub-tabs.js GROUPS). 손짓은 실제 터치(CDP Input.dispatchTouchEvent)로 넣는다. 가짜 서버·합성 자료만 쓴다.
-// 화면 자기 보기 줄 밀기([읽을 거리] 탭·[저장한 글] 칩)는 옮길 수 있을 때 먼저 가지고, 끝에서만 옆 하위 탭으로 넘어간다.
+// V89-SW1 P1(결정 장부): 폰 하위 탭 줄은 좌우로 밀어 옆 탭으로 간다(공용 tab-swipe.js). 손짓은 실제 터치(CDP Input.dispatchTouchEvent)로 넣는다. 가짜 서버·합성 자료만 쓴다.
+// RSW1(2026-12-10 사용자 결정, 요청 3976번 "읽기에서 좌우 스와이프로 탭 이동 아예 빼자"): [읽기](읽을 거리·추천·저장한 글·아스날)는 하위 탭·[글|밑줄|메모]·
+// [저장한 글] 칩 모두 밀어도 그대로(눌러서만 옮김). 켜고 끄는 판정은 menu-model.mjs의 tabSwipe 한 곳. [파일] 하위 탭 밀기와 줄 밀기는 그대로.
 test.use({ hasTouch: true });
 
 const PANEL = { files: '#filesView', library: '#libraryView', outside: '#outsideView', recs: '#recsView', reading: '#readingView', arsenal: '#arsenalView' };
@@ -29,22 +29,20 @@ async function open(page, query) {
 }
 async function expectStays(page, v) { await page.waitForTimeout(400); expect(await view(page)).toBe(v); }
 
-test('P1 [읽기] 하위 탭 폰 412: 좌우 밀기로 옆 탭, 끝에서는 그대로, 뒤로가기 = 이전 하위 화면', async ({ page }) => {
+const url = page => page.evaluate(() => location.pathname + location.search + location.hash);
+const osTab = page => page.locator('#outsideView [data-os-tab][aria-selected="true"]').getAttribute('data-os-tab');
+const rdChip = page => page.evaluate(() => document.querySelector('#readingView [data-filter-value][aria-checked="true"]')?.dataset.filterValue || '');
+
+test('P1 [읽기] 하위 탭 폰 412(RSW1): 네 하위 탭 어디서 좌우로 밀어도 화면·주소 그대로, 누르면 옮김, 뒤로가기 = 이전 하위 화면', async ({ page }) => {
   const errors = []; page.on('pageerror', e => errors.push(e.message));
   await open(page, '?view=recs');
   await expect(page.locator('#recsView [data-menu-sub-tabs] button')).toHaveCount(4);
-  await swipe(page, 'recs', -140); // 추천 → 저장한 글
-  await expect.poll(() => view(page)).toBe('reading');
-  await swipe(page, 'reading', 140); // 저장한 글(첫 칩) → 앞 하위 탭
-  await expect.poll(() => view(page)).toBe('recs');
-  await swipe(page, 'recs', -140);
-  await expect.poll(() => view(page)).toBe('reading');
-  // 저장한 글은 칩 [전체|안 읽음|밑줄|메모]를 먼저 넘긴다(칩 끝에서만 옆 하위 탭).
-  for (let i = 0; i < 3; i++) { await swipe(page, 'reading', -140); await expectStays(page, 'reading'); }
-  await swipe(page, 'reading', -140);
-  await expect.poll(() => view(page)).toBe('arsenal');
-  await swipe(page, 'arsenal', -140); // 맨 끝
-  await expectStays(page, 'arsenal');
+  for (const v of ['recs', 'reading', 'arsenal']) {
+    if (v !== 'recs') { await page.locator(`${PANEL[await view(page)]} [data-menu-sub-tabs] [data-view="${v}"]`).click(); await expect.poll(() => view(page)).toBe(v); }
+    const before = await url(page);
+    for (const dx of [-140, 140]) { await swipe(page, v, dx); await expectStays(page, v); }
+    expect(await url(page)).toBe(before);
+  }
   await page.goBack();
   await expect.poll(() => view(page)).toBe('reading');
   await page.goForward();
@@ -52,31 +50,39 @@ test('P1 [읽기] 하위 탭 폰 412: 좌우 밀기로 옆 탭, 끝에서는 그
   expect(errors).toEqual([]);
 });
 
-test('P1 [읽기] 읽을 거리: 화면 자기 탭을 먼저 넘기고 끝에서 옆 하위 탭(추천)으로, 첫 탭에서 오른쪽 밀기는 그대로', async ({ page }) => {
+test('P1 [읽기] 읽을 거리·저장한 글 폰 412(RSW1): [글|밑줄|메모] 보기와 [저장한 글] 칩도 좌우로 밀어도 그대로', async ({ page }) => {
+  const errors = []; page.on('pageerror', e => errors.push(e.message));
   await open(page, '?view=outside');
-  await swipe(page, 'outside', 140);
-  await expectStays(page, 'outside'); // 맨 앞 하위 탭
-  await swipe(page, 'outside', -140);
-  await expectStays(page, 'outside'); // 화면 자기 탭이 먼저 옮겨진다
-  let left = 0;
-  while ((await view(page)) === 'outside' && left++ < 8) { await swipe(page, 'outside', -140); await page.waitForTimeout(250); }
-  expect(await view(page)).toBe('recs');
-  expect(left).toBeGreaterThanOrEqual(1);
+  await expect(page.locator('#outsideView [data-os-tab]')).toHaveCount(3);
+  const before = await url(page);
+  for (const dx of [-140, -140, 140]) { await swipe(page, 'outside', dx); await expectStays(page, 'outside'); expect(await osTab(page)).toBe('text'); }
+  expect(await url(page)).toBe(before);
+  // 누르면 옮긴다(대조).
+  await page.locator('#outsideView [data-os-tab="marks"]').click();
+  await expect.poll(() => osTab(page)).toBe('marks');
+  await page.locator('#outsideView [data-menu-sub-tabs] [data-view="reading"]').click();
+  await expect.poll(() => view(page)).toBe('reading');
+  await expect.poll(() => rdChip(page)).not.toBe('');
+  const chip = await rdChip(page), at = await url(page);
+  for (const dx of [-140, -140, 140]) { await swipe(page, 'reading', dx); await expectStays(page, 'reading'); expect(await rdChip(page)).toBe(chip); }
+  expect(await url(page)).toBe(at);
+  expect(errors).toEqual([]);
 });
 
 test('P1 하위 탭 밀기: 가로 스크롤 칸·입력 칸·글 쓰는 칸·끈 칸 안에서 시작한 밀기는 넘기지 않는다', async ({ page }) => {
-  await open(page, '?view=recs');
+  // RSW1: [읽기]는 밀기 자체가 없어 밀기가 남은 [파일] 하위 탭 줄에서 본다.
+  await open(page, '?view=files');
   await page.evaluate(() => {
-    const host = document.querySelector('#recsView');
+    const host = document.querySelector('#filesView');
     const box = (id, html, style = '') => { const d = document.createElement('div'); d.id = id; d.style.cssText = `position:fixed;left:0;width:412px;height:40px;z-index:99999;background:#eee;${style}`; d.innerHTML = html; host.appendChild(d); return d; };
     box('swScroll', '<div style="width:1200px;height:40px">가로로 긴 표</div>', 'top:560px;overflow-x:auto');
     box('swInput', '<textarea style="width:100%;height:36px"></textarea>', 'top:620px');
     box('swEdit', '<div contenteditable="true" style="height:36px">편집기</div>', 'top:680px');
     box('swOff', '<div style="height:36px">끈 칸</div>', 'top:740px').setAttribute('data-no-tab-swipe', '');
   });
-  for (const y of [580, 640, 700, 760]) { await swipe(page, 'recs', -140, { at: { x: 206, y } }); await expectStays(page, 'recs'); }
-  await swipe(page, 'recs', -140); // 그 밖에서는 넘어간다(대조)
-  await expect.poll(() => view(page)).toBe('reading');
+  for (const y of [580, 640, 700, 760]) { await swipe(page, 'files', -140, { at: { x: 206, y } }); await expectStays(page, 'files'); }
+  await swipe(page, 'files', -140, { at: { x: 206, y: 500 } }); // 그 밖에서는 넘어간다(대조)
+  await expect.poll(() => view(page)).toBe('library');
 });
 
 test('P1 [파일] 하위 탭 폰 412: 회귀 없음 — 왼쪽으로 업무 자료, 맨 끝·맨 앞에서 그대로(V93-FT1: 자료 요약 없음), 뒤로가기', async ({ page }) => {

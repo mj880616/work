@@ -100,7 +100,8 @@ test('자료실 폰 412: 그 폴더만 아래 빈 곳에서 오므리기 = 줄 �
   expect(errors).toEqual([]);
 });
 
-test('News 폰 412: 글 아래 빈 곳에서 좌우 밀기 = 탭 이동', async ({ page }) => {
+// RSW1(2026-12-10 사용자 결정, 요청 3976번): [읽기]는 좌우 밀기로 탭을 옮기지 않는다 — 빈 곳에서 밀어도 그대로(밀기 칸을 아래까지 늘리던 것도 없앰).
+test('News 폰 412: 글 아래 빈 곳에서 좌우로 밀어도 탭은 그대로', async ({ page }) => {
   const { start, openNews } = await import('./helpers/news-server.mjs');
   const { errors } = await start(page, 412);
   await openNews(page, 412);
@@ -108,10 +109,15 @@ test('News 폰 412: 글 아래 빈 곳에서 좌우 밀기 = 탭 이동', async 
   // 글 줄을 다 그린 뒤에 빈 곳을 잰다(늦게 그려진 줄 위를 밀면 줄 밀기가 가져간다).
   await expect(page.locator('#outsideRoot [data-nc-item]')).toHaveCount(5);
   await page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))));
-  const spot = await emptyIn(page, '#outsideRoot > *:not([hidden])', '#outsideRoot');
+  // 밀기 칸을 아래까지 늘리던 것(gesture-fill.js)을 없앴으니 빈 곳이 #outsideRoot 안이 아니어도 된다 — 글 아래 화면 빈 곳.
+  const { inside: _inside, ...spot } = await settledEmptySpot(page, '#outsideRoot > *:not([hidden])', '#outsideRoot');
+  expect(spot.y).toBeLessThan(spot.barTop - 8);
   expect(await page.evaluate(([x, y]) => !document.elementFromPoint(x, y)?.closest('[data-nc-item], .now-row'), [spot.x, spot.y])).toBe(true);
-  await swipeAt(page, spot.x + 100, spot.y, -200);
-  await expect(page.locator('#outsideRoot [data-os-tab="marks"]')).toHaveAttribute('aria-selected', 'true'); // S68-24 [보관] 탭 없앰 → 다음 탭은 [밑줄]
+  for (const dx of [-200, 200]) {
+    await swipeAt(page, spot.x + (dx < 0 ? 100 : -100), spot.y, dx);
+    await page.waitForTimeout(300);
+    await expect(page.locator('#outsideRoot [data-os-tab="text"]')).toHaveAttribute('aria-selected', 'true');
+  }
   expect(errors).toEqual([]);
 });
 

@@ -371,11 +371,13 @@ export function askActions(anchor,{text,note='',lines=[],actions=[],className=''
 }
 // S48-28 작은 글 입력창: 브라우저 기본 prompt 대신. 누른 자리 근처, 하단바 위. 엔터 = [확인](한글 조합 중 엔터는 제외), Esc·바깥·뒤로가기 = 취소.
 // 반환: 쓴 글(앞뒤 빈칸 그대로) 또는 null(취소). max가 있으면 그 글자 수까지만 받는다.
-export function askText(anchor,{text='',value='',ok='확인',cancel='취소',placeholder='',max=0,doc=globalThis.document}={}){
+// lines(MML1): 2 이상이면 여러 줄 칸(textarea, 그 줄 수 높이) — 줄바꿈이 든 글(메모)을 고칠 때. 엔터는 줄바꿈, Ctrl·Cmd+엔터 = [확인].
+export function askText(anchor,{text='',value='',ok='확인',cancel='취소',placeholder='',max=0,lines=0,doc=globalThis.document}={}){
   return askPanel(anchor,{doc,none:null,build:(panel,finish)=>{
     panel.classList.add('kptu-ask-input');
     const msg=doc.createElement('label');msg.className='kptu-ask-text';msg.id='kptuAskText';msg.textContent=String(text??'').trim();panel.setAttribute('aria-labelledby',msg.id);
-    const field=doc.createElement('input');field.type='text';field.className='kptu-ask-field';field.value=String(value??'');field.setAttribute('data-enter-field','off');
+    const multi=lines>1;
+    const field=doc.createElement(multi?'textarea':'input');if(multi)field.rows=lines;else field.type='text';field.className='kptu-ask-field';field.value=String(value??'');field.setAttribute('data-enter-field','off');
     if(placeholder)field.placeholder=String(placeholder);if(max>0)field.maxLength=max;msg.htmlFor=field.id='kptuAskField';
     panel.append(msg,field);
     const row=doc.createElement('div');row.className='kptu-ask-actions';
@@ -383,7 +385,7 @@ export function askText(anchor,{text='',value='',ok='확인',cancel='취소',pla
     const yes=doc.createElement('button');yes.type='button';yes.className='primary';yes.textContent=ok;
     row.append(no,yes);panel.append(row);
     no.addEventListener('click',()=>finish(null));yes.addEventListener('click',()=>finish(field.value));
-    field.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.isComposing&&e.keyCode!==229){e.preventDefault();finish(field.value)}});
+    field.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.isComposing&&e.keyCode!==229&&(!multi||e.ctrlKey||e.metaKey)){e.preventDefault();finish(field.value)}});
     queueMicrotask(()=>field.select?.());
     return field;
   }});

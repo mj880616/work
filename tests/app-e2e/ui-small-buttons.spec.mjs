@@ -160,7 +160,9 @@ test('③ 폰: 일정·정리함 전환은 아래 탭 바로 위 한 줄(알약 
  await openKindMenu(page,'note');await basketKindButton(page,'note').tap();
  await expect(page.locator('[data-note-row="n1"]')).toBeVisible();
  await expect(page.locator('#basketView #newNoteBtn')).toHaveCount(0);
- const noteQuick=await page.locator('#basketView [data-note-list] .home-quick').boundingBox();expect(noteQuick.y+noteQuick.height).toBeLessThanOrEqual(basketTabsTop+1);
+ // NQ1(2026-12-09): 노트 목록에는 입력 줄이 없고 [+ 새 노트]는 아래 탭 바로 위 전환 줄 오른쪽 끝(네모 작은 +).
+ await expect(page.locator('#basketView [data-note-list] .home-quick')).toHaveCount(0);
+ const noteNew=await page.locator('#basketView [data-note-list] [data-note-new]').boundingBox();expect(noteNew.y+noteNew.height).toBeLessThanOrEqual(basketTabsTop+1);
  // An opened note (head: title and ⋯, no back button) keeps the list head hidden, as before (#660 ⑥); it comes back on close.
  await page.locator('[data-note-row="n1"]').tap();await expect(page.locator('[data-note-more]')).toBeVisible();
  await closeNote(page);await expect(page.locator('[data-note-row="n1"]')).toBeVisible();
@@ -193,7 +195,7 @@ test('③ 폰: 자판이 뜨면 전환 줄·아래 탭이 함께 숨고, 내려�
  // 노트 검색칸도 같은 공용 감지.
  await openKindMenu(page,'note');await basketKindButton(page,'note').tap();await (await screenFind(page)).focus();await keyboard(page,true);
  await expect(tabs).toBeHidden();await expect(sw).toBeHidden();
- await keyboard(page,false);await expect(tabs).toBeVisible();await expect(sw).toBeVisible();await expect(page.locator('#basketView [data-note-list] .home-quick')).toBeVisible();
+ await keyboard(page,false);await expect(tabs).toBeVisible();await expect(sw).toBeVisible();await expect(page.locator('#basketView [data-note-list] [data-note-new]')).toBeVisible();
  // 일정 [일기]: 글 칸에 초점 → 자판.
  await (await screenFind(page)).blur();
  await page.locator('.mobile-tabs [data-mobile-schedule-tab]').tap();

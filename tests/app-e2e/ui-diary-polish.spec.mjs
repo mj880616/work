@@ -94,9 +94,9 @@ test('① the shared [+] stays at the bottom right whatever is pressed (calendar
  await openForget(page);
  await chooseBasketKind(page,'note');
  await expect(page.locator('[data-note-row="n1"]')).toBeVisible();
- // BASKET-노트입력창: notes have no [+] any more; the note input docked above the tabs stays put the same way.
+ // NQ1(2026-12-09): the note [+ 새 노트] sits at the right end of the switch row above the tabs and stays put the same way.
  await expect(page.locator('#basketView #newNoteBtn')).toHaveCount(0);
- const dockSel='#basketView [data-note-list] [data-home-quick]',dock=await fabSpot(page,dockSel);
+ const dockSel='#basketView [data-note-list] [data-note-new]',dock=await fabSpot(page,dockSel);
  const seen=await pressAndMeasure(page,'.mobile-shell-header .sf-open',dockSel);/* S70-54: 노트 찾기는 머리 줄 돋보기 */
  expect(seen.during).toEqual(dock);expect(seen.after).toEqual(dock);
  expect(f.writes).toEqual([]);expect(f.errors).toEqual([]);

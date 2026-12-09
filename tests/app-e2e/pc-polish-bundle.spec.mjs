@@ -121,9 +121,9 @@ for(const width of [1024,1280,1920])test(`UI-PC다듬기묶음 ③ PC ${width}: 
  await chooseBasketKind(page,'note');
  await expect((await screenFind(page))).toBeVisible();
  await check('노트');
- for(const sel of ['#basketView [data-note-list] [data-home-quick]']){const b=await box(page.locator(sel));expect(b.left-nav.right,sel).toBeLessThanOrEqual(48);}
- // 노트 입력칸의 [추가]는 오른쪽 끝(본문 칸 안쪽)에 있다([+ 노트] 자리).
- const root=await box(page.locator('#basketView')),add=await box(page.locator('#basketView [data-note-list] [data-quick-save]'));expect(add.right).toBeLessThanOrEqual(root.right+.5);expect(add.right).toBeGreaterThanOrEqual(root.right-48);
+ for(const sel of ['#basketView [data-note-list] .nv-switch']){const b=await box(page.locator(sel));expect(b.left-nav.right,sel).toBeLessThanOrEqual(48);}
+ // NQ1(2026-12-09): 노트 입력 줄은 없고 [+ 새 노트]가 보기 탭 줄 오른쪽 끝(본문 칸 안쪽)에 있다.
+ const root=await box(page.locator('#basketView')),add=await box(page.locator('#basketView [data-note-list] [data-note-new]'));expect(add.right).toBeLessThanOrEqual(root.right+.5);expect(add.right).toBeGreaterThanOrEqual(root.right-48);
  expect(await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(1);
 });
 

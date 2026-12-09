@@ -85,25 +85,6 @@ test('PC 1280: 오른쪽 칸에서 펼친 하위 폴더에 새 노트를 만들�
   expect(f.errors).toEqual([]);
 });
 
-test('PC 1280: 빠른 입력칸 [추가]도 목록을 다시 읽지 않고 그 자리에 새 줄 · 개수 +1', async ({ page }) => {
-  const f = await fixture(page, 1280);
-  let listReads = 0;
-  page.on('request', r => { const u = new URL(r.url()); if (u.origin === SB && u.pathname === '/rest/v1/app_notes' && r.method() === 'GET' && !u.searchParams.get('id')) listReads++; });
-  await f.go();
-  await treeEnter(tree(page).locator(`[data-nx-folder="${A}"] .ft-main`));
-  await pane(page).locator(`[data-nx-folder="${B}"] [data-nx-open]`).first().click();
-  await expect(pane(page).locator('[data-nx-note="n1"]')).toBeVisible();
-  const before = listReads;
-  await page.locator('[data-note-list] [data-quick-input]').fill('빠른 가상 노트');
-  await page.locator('[data-note-list] [data-quick-save]').click();
-  await expect(pane(page).locator('[data-nx-note="n-new1"]')).toBeVisible();
-  await expect(page.locator('[data-nx-count]')).toHaveText('노트 · 4');
-  await expect(pane(page).locator('[data-nx-note="n1"]')).toBeVisible(); // 펼친 하위 폴더 그대로
-  expect(f.rows.find(r => r.id === 'n-new1').metadata.folder_id).toBe(A);
-  expect(listReads).toBe(before); // 목록 전체 다시 읽기 없음
-  expect(f.errors).toEqual([]);
-});
-
 // 그리는 동안 접힌 모양이 한 번이라도 보였는지(새로고침 직후부터): 펼친 폴더 줄은 있는데 그 안 줄이 없는 순간을 센다.
 async function watchCollapsed(page, box, parent, child) {
   await page.addInitScript(({ box, parent, child }) => {
