@@ -30,6 +30,9 @@ export async function notesNewsFixture(page, width) {
     if (table === 'app_reading_items' && method === 'GET' && q.get('outside_article_id') === 'not.is.null') return r.fulfill({ json: [] });
     if (table === 'app_reading_items' && method === 'GET' && q.get('news_article_id') === 'not.is.null')
       return r.fulfill({ json: news.map(a => ({ id: 'r-' + a.id, saved_at: a.starred_at, app_news_articles: { ...article(a), app_reading_items: undefined } })) });
+    // SVN1: 노트 '저장한 글' 칸은 저장한 글 화면과 같은 읽기(저장한 글 표 전체 — 연결 칸으로 거르지 않음).
+    if (table === 'app_reading_items' && method === 'GET' && !q.get('outside_article_id') && !q.get('news_article_id'))
+      return r.fulfill({ json: news.filter(a => !one || 'r-' + a.id === one).map(a => ({ id: 'r-' + a.id, url: a.url, title: a.title, site: 'example.org', saved_at: a.starred_at, read_at: null, body_state: 'ok', body_at: null, business_area_id: null, updated_at: a.starred_at, origin: 'news', news_article_id: a.id, outside_article_id: null, folder_id: null })) });
     if (table === 'app_news_articles' && method === 'GET') return r.fulfill({ json: (one ? news.filter(a => a.id === one) : news).map(article) });
     if (table === 'app_record_links' || table === 'app_note_comments') return r.fulfill({ json: [] });
     if (table.startsWith('app_now_') || table.startsWith('app_news_') || table.startsWith('app_outside_') || table === 'app_feed_reads' || table === 'app_feed_bodies' || table === 'app_reading_items') return method === 'GET' ? r.fulfill({ json: [] }) : r.fulfill({ status: 201, json: [] });
