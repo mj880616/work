@@ -37,7 +37,7 @@ export function stepNoteZoom(dir) {
 export const zoomScale = (zoom = noteZoom()) => zoom / 100;
 
 // [−] 100% [+] 작은 묶음. 모든 묶음이 같은 값을 보인다(하나를 누르면 다른 곳도 바뀜).
-// RT1(요청 #3677, UI-원문막대A안): 단추 모양은 저장한 글·읽을 거리 [복사][−][+][⋯]와 같은 공용 아이콘 단추(.ds-doc-icon, 선·틀 없음) —
+// RT1(요청 3677, UI-원문막대A안): 단추 모양은 저장한 글·읽을 거리 [복사][−][+][⋯]와 같은 공용 아이콘 단추(.ds-doc-icon, 선·틀 없음) —
 // 묶음 틀(.ds-seg)은 없다. 묶음 칸이 곧 아이콘 줄(.ds-doc-icons)이라 어디에 두어도 같은 모양이다. 가운데 비율은 같은 단추에 글자(100% ▾).
 export function zoomControl() {
   const node = document.createElement('span');
