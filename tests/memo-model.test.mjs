@@ -3,7 +3,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {MEMO_TARGETS, MEMO_TYPES, MEMO_OPEN, MEMO_GROUPS, MEMO_LIMITS, memoFeature, memoDraft, titleCopy, memosOf, memoText, memoRows, memoGroupsPresent, keepMemoGroup,
-  memoLink, memoSource, GONE_LINE, fromNoteComment, latestByTarget, isMemoTarget} from '../app/memo-model.mjs';
+  memoLink, memoSource, GONE_LINE, fromNoteComment, latestByTarget, isMemoTarget, memoMenuItems} from '../app/memo-model.mjs';
+import {menuRuleIssues, MENU_WORDS} from '../app/menu-words.mjs';
 import {tableEntries, mergeEntries, entryLine, memoHit} from '../app/now-memos-model.mjs';
 
 const N1 = '11111111-1111-4111-8111-111111111111', A1 = '22222222-2222-4222-8222-222222222222', R1 = '33333333-3333-4333-8333-333333333333';
@@ -119,4 +120,13 @@ test('읽을 거리 [메모] 탭: 새 메모 + 옛 노트 메모를 글마다 �
   assert.equal(merged[0].memo.id, MID(1), '같은 글이면 더 최근 메모가 줄을 대표');
   assert.equal(entryLine(merged[1]), '성명 메모');
   assert.equal(memoHit(merged[0], '새메모'), true);
+});
+
+// MML1(요청 #3961): 메모 모아 보기 줄 ⋯ 메뉴 한 표 — MN 규칙(8줄 안쪽·항목 2개 이상·삭제는 맨 아래, 글자는 menu-words.mjs).
+test('MML1: 메모 줄 메뉴 항목(원문에서 보기 · 메모 수정 · 복사 — 삭제)', () => {
+  assert.deepEqual(memoMenuItems().map(it => it.label), ['원문에서 보기', '메모 수정', '복사', MENU_WORDS.delete]);
+  assert.equal(memoMenuItems().at(-1).last, true);
+  assert.deepEqual(memoMenuItems({open: false}).map(it => it.id), ['edit', 'copy', 'delete']); // 원문이 없어진 메모
+  assert.deepEqual(memoMenuItems({edit: false}).map(it => it.id), ['open', 'copy', 'delete']); // 옛 댓글 표로 읽는 동안
+  for (const o of [{}, {open: false}, {edit: false}, {open: false, edit: false}]) assert.deepEqual(menuRuleIssues(memoMenuItems(o)), []);
 });

@@ -23,6 +23,8 @@
 //   NAV-프로필안수집, 2026-11-29 19:59 사용자 "통화 텔레그램 소식은 아예 내 프로필을 누르면 나오게 하라는 말").
 // sub: 하위 줄(PC 왼쪽 메뉴의 .nav-sub · 폰은 그 화면 맨 위 하위 탭 줄 menu-sub-tabs.js). feature가 있는 하위 줄은 서버 허용 표에 그 키가 있을 때만
 //   목록에 남는다(subsOf — 화면 숨김이 아니라 목록에서 빼기, 데이터는 서버가 같은 표로 거절한다). firstSub: 칸을 누르면 보이는 첫 하위 화면을 연다.
+// tabSwipe: false — 폰 하위 탭 줄을 좌우 밀기로 넘기지 않는 칸(탭은 눌러서만 옮김). 켜고 끄는 판정은 이 표 한 곳이고 menu-sub-tabs.js가 읽는다.
+//   RSW1(2026-12-10 사용자 결정, 요청 3976번 "읽기에서 좌우 스와이프로 탭 이동 아예 빼자"): [읽기]는 끈다.
 // 화면 내용은 그대로이고 들어가는 길과 이름만 바뀌었다(라우터 화면 이름·주소·서버 이름은 그대로).
 const ICON = Object.freeze({
   library: 'M4 4h16v5H4zM5 9v11h14V9M10 13h4',
@@ -48,7 +50,7 @@ export const ITEMS = Object.freeze([
   // 저장된 메뉴 순서의 'basket'은 메뉴 이름이 아니다(normalizeLayout — 저장값은 손대지 않음): 하단바에 있었으면 그 자리에 다른 기본 하단바 칸이 서고(barFill), 다른 칸이면 버려진다.
   // S68-09 READ-읽을거리함: 저장한 글은 모든 사람. NEWS-운영자만(S63-03): 읽을 거리(id outside 시절)는 운영자 기능 키 'outside'. 주소 개편 ② E1: 아스날은 키 'arsenal'.
   // NAV-파일·읽기합침: 셋을 [읽기] 한 칸으로. 자리는 옛 저장한 글 자리(위 메뉴 맨 앞), 옛 reading·outside·news·arsenal 칸은 OLD_IDS가 read로 읽는다.
-  {id: 'read', label: '읽기', view: 'outside', firstSub: true, group: ['outside', 'recs', 'reading', 'arsenal'], icon: ICON.reading,
+  {id: 'read', label: '읽기', view: 'outside', firstSub: true, tabSwipe: false, group: ['outside', 'recs', 'reading', 'arsenal'], icon: ICON.reading,
     sub: Object.freeze([sub('outside', '읽을 거리', 'outside'), sub('recs', '추천', 'outside'), sub('reading', '저장한 글'), sub('arsenal', '아스날', 'arsenal')])},
   {id: 'calendar', label: '일정', view: 'calendar', group: ['calendar', 'tasks', 'diary'], icon: 'M5 5h14v16H5zM8 3v4m8-4v4M5 10h14', pc: ['tasks', 'diary']},
   {id: 'note', label: '노트', kind: 'note', icon: 'M4 20l1-4L16 5l3 3L8 19zM14 7l3 3'},
@@ -310,12 +312,24 @@ export function pcMoveFor(layout, id, slot) {
   return a === 'rest' ? after('rest', prev) : before('rest', next);
 }
 // 폰 하단바에서 이 화면이 어느 칸의 것인가. 칸 이름은 항목 id. 하단바에 없는 화면은 null([메뉴] 칸이 지금 화면).
-export function barItemForView(layout, view, noteMode = false) {
-  const bar = normalizeLayout(layout).bar;
+export const barItemForView = (layout, view, noteMode = false) => barItemIn(normalizeLayout(layout).bar, view, noteMode);
+// FBB1 펼친폴드하단바(요청 3951번): 펼친 폴드(screen-width.mjs WIDE_BAR_QUERY)의 폰 하단바는 저장된 하단바 칸 + 그 다음 WIDE_BAR_EXTRA개다.
+// '그 다음'은 메뉴 수정의 사용자 순서(위 메뉴 → 아래 붙는 메뉴, 숨긴 메뉴 제외) 그대로이고, 저장 칸은 새로 만들지 않는다(bar·BAR_MAX 그대로).
+// 하단바로 올라간 칸은 [메뉴] 창 목록에서 빠진다(같은 메뉴가 두 번 보이지 않게). layout은 화면에 그리는 순서(withFeatures 결과)를 그대로 받는다.
+// fromRest·fromTail: 위 메뉴·아래 칸 맨 앞에서 하단바로 올라간 개수([메뉴] 창 끌기의 자리 번호를 저장 순서 자리로 바꿀 때 쓴다).
+export const WIDE_BAR_EXTRA = 2;
+export function phoneSplit(layout, wide = false) {
+  const bar = [...(layout?.bar || [])], rest = [...(layout?.rest || [])], tail = [...(layout?.tail || [])];
+  if (!wide) return {bar, rest, tail, fromRest: 0, fromTail: 0};
+  const fromRest = Math.min(WIDE_BAR_EXTRA, rest.length), fromTail = Math.min(WIDE_BAR_EXTRA - fromRest, tail.length);
+  return {bar: [...bar, ...rest.slice(0, fromRest), ...tail.slice(0, fromTail)], rest: rest.slice(fromRest), tail: tail.slice(fromTail), fromRest, fromTail};
+}
+// 하단바 칸 목록(그려진 그대로, 펼친 폴드면 +2 포함)에서 이 화면이 어느 칸의 것인가.
+export function barItemIn(bar, view, noteMode = false) {
   if (noteMode) return bar.includes('note') ? 'note' : null;
   for (const id of bar) {
     const item = KNOWN.get(id);
-    if (id === 'note') continue;
+    if (!item || id === 'note') continue;
     if (item.view === view || item.group?.includes(view)) return id;
   }
   return null;

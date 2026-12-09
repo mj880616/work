@@ -78,11 +78,6 @@ export function filterOptions(entries, marks = null, memos = null) {
   const n = unreadCount(list), m = Number.isInteger(marks) ? marks : 0, c = Number.isInteger(memos) ? memos : 0;
   return [{value: 'all', label: '전체'}, {value: 'unread', label: n ? `안 읽음 ${n}` : '안 읽음'}, {value: 'marks', label: m ? `밑줄 ${m}` : '밑줄'}, {value: 'memos', label: c ? `메모 ${c}` : '메모'}];
 }
-// 좌우 밀기: 지금 칩에서 옆 칩으로(끝에서는 그대로).
-export function nextFilter(current, dir) {
-  const i = FILTERS.indexOf(keepFilter(current)), j = Math.min(FILTERS.length - 1, Math.max(0, i + (dir > 0 ? 1 : -1)));
-  return FILTERS[j];
-}
 // 빈 목록 한 줄.
 export function emptyText(filter, total) {
   if (filter === 'marks') return '저장한 밑줄이 없어요';

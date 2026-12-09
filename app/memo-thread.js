@@ -7,12 +7,13 @@
 //  - 생각·질문·인용 같은 종류는 없다(옛 댓글의 종류 값은 표에 그대로 두고 화면에서 쓰지 않음). 옛 인용 글이 있는 메모는 그 글을 작게 위에 보인다.
 //  - [메모 수정]은 그 줄이 쓰기 칸이 되고 [취소][저장]. [메모 삭제]는 바로 지우고 알림 '메모를 삭제했어요 · [되돌리기]'(같은 글로 다시 남김).
 //  - 쓰다 만 글은 이 화면 메모리에만 둔다(원문마다, 기기 저장 없음). Ctrl+Enter(PC) 저장은 공용 규칙(enter-save.js, 가장 가까운 칸).
-//  - 모아 보기에서 이 원문을 열었으면(memo-open.js) 붙을 때 그 메모 줄로 내려가 잠깐 칠한다(reveal).
-// 모아 보기 줄(memoRowHtml): 메모 글 + 출처 꼬리표(노트·읽을 거리·저장한 글) + 원문 제목. 원문이 없으면 '원래 기록이 없어요'(링크만 꺼짐).
+//  - 모아 보기에서 이 원문을 열었으면(memo-open.js) 붙을 때 그 메모 줄로 내려가 잠깐 칠한다(reveal). 글 일부에 단 메모(quote)는 본문 속 그 자리가 먼저다
+//    (HLJ1, text-highlights.js) — 이 칸은 글 전체 메모와 본문에서 못 찾은 메모만 받는다(memo-reveal.js 두 갈래).
+// 모아 보기 줄(memoRowHtml)은 memo-lines.js(MML1 — 밑줄 목록 줄과 같은 공용 줄 부품·⋯ 메뉴). 여기는 칩 줄(memoChipsHtml)만.
 import {partStyles} from './part-styles.js';
-import {MEMO_LIMITS, memoDraft, memosOf, memoSource, memoLink, memoFeature, GONE_LINE} from './memo-model.mjs';
+import {MEMO_LIMITS, memoDraft, memosOf} from './memo-model.mjs';
 import {memosNow, memoState, loadMemos, onMemos, leaveMemo, editMemo, removeMemo, restoreMemo} from './memo-store.js';
-import {takeMemoReveal} from './memo-reveal.js';
+import {takeMemoReveal, onMemoReveal} from './memo-reveal.js';
 import {noteLineDate} from './note-tree.mjs';
 import {notify} from './small-notice.js';
 import {waitInlineHtml} from './wait-state.js';
@@ -154,6 +155,12 @@ export function createMemoThread({onChange = () => {}} = {}) {
     else if (e.target.matches('[data-cm-edit-text]')) editText = e.target.value;
   }
   const off = onMemos(() => { if (box?.isConnected && !busy) paint(); });
+  // HLJ1: 글 전체 메모 요청이 뒤에 왔거나(같은 화면 안에서 연 경우) 본문에서 못 찾은 메모가 이 칸으로 넘어왔으면, 붙어 보이는 칸이 그 줄로 내려간다.
+  const offReveal = onMemoReveal(() => {
+    if (!box?.isConnected || !target || !box.getClientRects().length) return;
+    const want = takeMemoReveal(target.type, target.id);
+    if (want) { reveal = want; waitLeft = 180; showReveal(); }
+  });
   let unbindMenu = () => {};
   function detach() { box?.removeEventListener('click', onClick); box?.removeEventListener('input', onInput); box?.removeEventListener('pointerdown', onPress); unbindMenu(); unbindMenu = () => {}; box = null; target = null; }
   return {
@@ -179,27 +186,10 @@ export function createMemoThread({onChange = () => {}} = {}) {
     detach,
     hasDraft: () => !!(box && target && String(drafts.get(key()) || '').trim()),
     reset() { detach(); drafts.clear(); editing = null; editText = ''; busy = false; reveal = null; },
-    destroy() { this.reset(); off(); },
+    destroy() { this.reset(); off(); offReveal(); },
   };
 }
 
-// 모아 보기 줄 하나. titleOf(memo) = 지금 원문 제목(모르면 사본), exists(memo) = 원문 있나(true·false·undefined), hidden(memo) = 잠긴 노트(글·제목 가림).
-export function memoRowHtml(m, {titleOf = x => x.target_title || '', exists = () => undefined, hidden = () => false} = {}) {
-  const locked = hidden(m), link = memoLink(m, exists);
-  // S69-95: 운영자 기능(텔레그램)이 잠겨 가린 줄은 누르면 그 자리 잠금 풀기 창(feature-lock.js data-lock-here — 노트 잠금은 부르는 화면이 묻는다).
-  const lockHere = locked && memoFeature(m) ? ` data-lock-here="${esc(memoFeature(m))}"` : '';
-  const title = locked ? '잠김' : [...String(titleOf(m) || m.target_title || '제목 없음')].slice(0, 60).join('');
-  const text = locked ? '잠김' : `${m.quote ? `<q>${esc([...m.quote].slice(0, 80).join(''))}</q> ` : ''}${esc([...String(m.body || '')].slice(0, 200).join(''))}`;
-  const src = `<span class="memo-src" data-memo-src="${esc(m.target_type)}">${esc(memoSource(m))}</span>`;
-  const tail = `<span class="row-tail memo-title"><span class="a11y-only">원문: </span>${esc(title)}</span>${link.gone ? `<span class="row-tail memo-gone" data-memo-gone>${esc(GONE_LINE)}</span>` : ''}`;
-  const day = `<time class="row-tail" datetime="${esc(m.created_at || '')}">${esc(noteLineDate(m.created_at))}</time>`;
-  // NOTE-밑줄탭 ①(2026-11-30 사용자 '메모 보기는 1번 좋아'): 두 줄 왼쪽 정렬 — 첫 줄 메모 글(인용이 있으면 흐린 인용 + 글), 둘째 줄 흐린 작은 글자
-  // [출처 꼬리표] 원문 제목 … 날짜(제목이 먼저 '…'로 줄어듦). 줄 사이는 가는 선만(테두리 상자 없음) — 모양은 memo-thread.css 한 곳.
-  const inner = `<span class="memo-line-text">${text}</span><span class="memo-line-meta">${src}${tail}${day}</span>`;
-  return link.open
-    ? `<div class="memo-line" data-memo-line="${esc(m.id)}"${lockHere}><button type="button" class="ghost memo-line-open" data-memo-open="${esc(m.id)}">${inner}</button></div>`
-    : `<div class="memo-line memo-line-off" data-memo-line="${esc(m.id)}"${lockHere}><div class="memo-line-open" aria-disabled="true">${inner}</div></div>`;
-}
 // 모아 보기 칩(출처 묶음) 줄. NOTE-밑줄탭: 칩마다 개수(groups[].count — '전체 3'), 노트 [밑줄] 보기도 같은 꼴(attr = 'data-hl-group').
 export const memoChipsHtml = (groups, current, {attr = 'data-memo-group'} = {}) => groups.map(g => `<button type="button" class="ds-chip nt-chip" ${attr}="${esc(g.key)}" aria-pressed="${(current || '') === g.key}">${esc(g.label)}${g.count === undefined ? '' : ` <span class="nt-num">${esc(g.count)}</span>`}</button>`).join('');
 

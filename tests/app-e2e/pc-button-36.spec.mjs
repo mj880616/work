@@ -81,18 +81,17 @@ test('PC 1280: 큰 버튼은 회의 [+ 회의 결과]와 같은 36px, 옆 입력
  await open(page,'library');{const b=await page.locator('#newDocumentBtn').boundingBox();expect([b.width,b.height],'#newDocumentBtn').toEqual([32,32]);}/* LIB-위쪽한줄(11/09): 자료실 [+]는 위 줄 작은 아이콘 32px */
  await open(page,'projects');await pcCompact(page.locator('#newProjectBtn'),'사업영역');
  await open(page,'home');await pcButton(page.locator('#homeView [data-journal-save]'),'업무일지 저장');
- // QUICK-입력정리(2026-11-28): 홈·잊지 말기 손 입력칸은 지웠다 — 남은 [할 일]·노트 입력 줄을 본다.
+ // QUICK-입력정리(2026-11-28): 홈·잊지 말기 손 입력칸은 지웠다 — 남은 [할 일] 입력 줄을 본다.
  // 할 일: 입력칸·칸 안 [+]·[추가].
  await open(page,'tasks');const tq=page.locator('#tasksView [data-home-quick]');
  const ti=await measure(tq.locator('[data-quick-input]')),ts=await pcButton(tq.locator('[data-quick-save]'),'할 일 추가',40),td=await measure(tq.locator('[data-quick-detail]'));
  expect(ti.height).toBe(40);expect(td.height).toBe(38);expect(td.touch).toBeGreaterThanOrEqual(44);expect(Math.abs(ti.top-ts.top)).toBeLessThanOrEqual(0.5);
- // 잊지 말기·노트: 입력 줄 [추가] 40px(NOTE-입력줄높이), 클립은 칸 안. 노트 찾기 칸 36px.
+ // 노트(NQ1 2026-12-09: 입력 줄 없음): 보기 탭 줄 끝 [+ 새 노트]는 공용 ② 작은 버튼 32px. 노트 찾기 칸 36px.
  await open(page,'basket');
  await chooseBasketKind(page,'note');
- const nb=await pcButton(page.locator('#basketView [data-note-list] [data-quick-save]'),'노트 추가',40),ns=await measure((await screenFind(page)));
+ const nb=await measure(page.locator('#basketView [data-note-list] [data-note-new]')),ns=await measure((await screenFind(page)));
  expect(ns.height).toBe(36); // S70-54 UI-검색창하나로: 노트 찾기는 상단 줄 칸이 겸한다(높이 36 그대로)
- // 입력 줄 버튼은 40px(입력칸과 같은 높이). 창(모달) 버튼은 그대로.
- expect(nb.height).toBe(40);
+ expect(nb.height).toBe(32);
  await open(page,'projects');await page.locator('#newProjectBtn').click();
  expect((await measure(page.locator('#ps3CreateSave'))).height).toBe(28);/* DESIGN-단추정리 ③(2026-11-28 사용자 선택 B): 창 아래 버튼 줄 28px */
  expect(await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(1);

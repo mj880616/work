@@ -145,7 +145,7 @@ test('News [언론] 1440: 매체 창 읽기가 늦게 와도 방금 켠 매체�
   expect(errors).toEqual([]);
 });
 
-test('News [언론] 폰 412: 좌우로 밀면 탭 이동, ⋯ 메뉴는 하단바에 가리지 않음', async ({ page }) => {
+test('News [언론] 폰 412: 좌우로 밀어도 탭은 그대로(RSW1), ⋯ 메뉴는 하단바에 가리지 않음', async ({ page }) => {
   test.setTimeout(60000);
   const { errors } = await start(page, 412);
   await openNews(page, 412);
@@ -157,12 +157,14 @@ test('News [언론] 폰 412: 좌우로 밀면 탭 이동, ⋯ 메뉴는 하단�
     el.dispatchEvent(new TouchEvent('touchstart', { bubbles: true, touches: [t(x)], changedTouches: [t(x)] }));
     el.dispatchEvent(new TouchEvent('touchend', { bubbles: true, touches: [], changedTouches: [t(x + d)] }));
   }, dx);
-  // 탭 줄 [전체] [사회운동] [언론] [밑줄](S68-24 [보관] 탭 없앰) — 왼쪽으로 밀면 다음 탭.
-  await swipe(-120);
-  await expect(page.locator('#outsideRoot [data-os-tab="marks"]')).toHaveAttribute('aria-selected', 'true');
-  await expect(page.locator('#nowPanelNews')).toBeHidden();
-  await swipe(120);
-  await expect(page.locator('#outsideRoot')).toHaveAttribute('data-tab', 'media');
+  // 탭 줄 [글|밑줄|메모]. RSW1(2026-12-10 사용자 결정, 요청 3976번): 좌우로 밀어도 탭·글 칸은 그대로(눌러서만 옮김).
+  for (const dx of [-120, 120]) {
+    await swipe(dx);
+    await page.waitForTimeout(150);
+    await expect(page.locator('#outsideRoot [data-os-tab="text"]')).toHaveAttribute('aria-selected', 'true');
+    await expect(page.locator('#nowPanelNews')).toBeVisible();
+    await expect(page.locator('#outsideRoot')).toHaveAttribute('data-tab', 'media');
+  }
   await expect(items(page)).toHaveCount(5);
   await page.locator('.sf-tools [data-os-more]').click();
   const menu = page.locator('#osMenu');

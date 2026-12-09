@@ -57,10 +57,8 @@ async function fixture(page){
  return {rows,writes,errors};
 }
 const noteList=page=>page.locator('[data-note-host] [data-note-row]');
-// BASKET-노트입력창: the note list's own input (the basket update input in its note mode): [크게] and [추가].
-const noteInput=page=>page.locator('[data-note-list] [data-quick-input]');
-const noteBig=page=>page.locator('[data-note-list] [data-quick-big]');
-const noteAdd=page=>page.locator('[data-note-list] [data-quick-save]');
+// NQ1(2026-12-09, 요청 3950): the note list's input row is gone; [+ 새 노트] at the end of the view tabs opens the big write window.
+const noteBig=page=>page.locator('[data-note-list] [data-note-new]');
 
 for(const width of [390,1280]){
  test(`[메모 | 노트] switch lists notes by last change with search, no dot and link chip ${width}`,async({page})=>{
@@ -152,77 +150,31 @@ for(const width of [390,1280]){
  });
 }
 
-// BASKET-노트입력창 (2026-10-22): notes are added like updates. The note list has the update input (phone: docked above the
-// tabs; PC: at the top). One line + [추가] saves a note titled by that line (마크다운 off) and the list stays; [크게] opens the
-// one write window (same as menu [쓰기]) with [노트] chosen on the typed text, which saves, closes and opens the new note.
+// BASKET-노트입력창 (2026-10-22) → NQ1(2026-12-09, 요청 3950 '노트 빠른 입력창 안씀 … 처음부터 큰 화면으로'): the note list has no input row
+// (no clip, input, ⤢, folder, [추가]) on any width; one [+ 새 노트] opens the one write window, which saves, closes and opens the new note.
 for(const width of [390,1280]){
- test(`note input: one line + [추가] adds a note titled by that line; no [+ 노트]·⊕ ${width}`,async({page})=>{
+ test(`note list: no input row, one [+ 새 노트] that opens the big window ${width}`,async({page})=>{
   await page.setViewportSize({width,height:900});const f=await fixture(page);
   await chooseBasketKind(page,'note');
   await expect(noteList(page)).toHaveCount(2);
-  await expect(page.locator('#newNoteBtn,[data-note-new]')).toHaveCount(0);
-  await expect(page.getByRole('button',{name:'새 노트',exact:true})).toHaveCount(0);
-  const input=noteInput(page),add=noteAdd(page),big=noteBig(page);
-  await expect(input).toBeVisible();await expect(input).toHaveAttribute('placeholder','노트를 입력하세요');await expect(input).toHaveAccessibleName('노트 입력');
-  await expect(big).toBeVisible();await expect(add).toBeVisible();
-  // NOTE-파일붙이기: the note input has the update input's clip too (inside the input at its left on every width — S71-67).
-  const clip=page.locator('[data-note-list] [data-quick-file-picker] .basket-clip');await expect(clip).toBeVisible();
-  const folder=page.locator('[data-note-list] [data-quick-folder]');await expect(folder).toBeVisible();
-  const [ib,bb,ab,cb,fb]=await Promise.all([input.boundingBox(),big.boundingBox(),add.boundingBox(),clip.boundingBox(),folder.boundingBox()]);
-  // [크게] sits at the right end of the input, right before [추가] (on a PC with the clip between them); one row.
-  expect(bb.x+bb.width).toBeLessThanOrEqual(ab.x+1);expect(Math.abs((bb.y+bb.height/2)-(ib.y+Math.min(ib.height,46)/2))).toBeLessThan(24);
-  // NOTE-입력줄높이(S71-67): 폰·PC 모두 한 줄 = 입력칸(안 왼쪽 클립, 안 오른쪽 [크게]) → [폴더] → [추가], 간격 작고 세 칸 같은 높이.
-  expect(cb.x).toBeGreaterThanOrEqual(ib.x-1);expect(cb.x+cb.width).toBeLessThanOrEqual(bb.x);
-  expect(fb.x).toBeGreaterThanOrEqual(bb.x+bb.width-1);expect(ab.x).toBeGreaterThanOrEqual(fb.x+fb.width-1);
-  for(const gap of [fb.x-(bb.x+bb.width),ab.x-(fb.x+fb.width)]){expect(gap).toBeGreaterThanOrEqual(-1);expect(gap).toBeLessThan(16);}
-  expect(Math.abs(fb.height-ab.height)).toBeLessThanOrEqual(1);expect(Math.abs(ib.height-ab.height)).toBeLessThanOrEqual(1);
-  expect(Math.abs((fb.y+fb.height/2)-(ab.y+ab.height/2))).toBeLessThan(8);
-  const listTop=(await noteList(page).nth(0).boundingBox()).y;
-  if(width<=760){
-   // Phone: docked above the bottom tabs, like the update input.
-   const dock=await page.locator('[data-note-list] [data-home-quick]').evaluate(el=>({position:getComputedStyle(el).position,bottom:el.getBoundingClientRect().bottom}));
-   expect(dock.position).toBe('fixed');
-   const tabsBox=await page.locator('.mobile-tabs').boundingBox();expect(dock.bottom).toBeLessThanOrEqual(tabsBox.y+1);
-  }else{
-   // PC: the top row of the note list, above the notes (like the update input).
-   expect(ib.y).toBeLessThan(listTop);
-  }
-  // Empty → a small hint, nothing saved.
-  await add.click();await expect(page.locator('[data-note-list] [data-quick-hint]')).toHaveText('글을 입력해 주세요.');expect(f.writes).toEqual([]);
-  await input.fill('교섭 준비 메모');
-  await add.click();
-  await expect(page.locator('#toast')).toContainText('노트를 추가했습니다.');
-  expect(f.writes).toEqual([{method:'POST',body:{workspace_id:'w',kind:'note',title:'교섭 준비 메모',raw_text:'교섭 준비 메모',metadata:{markdown:false}}}]);
-  await expect(input).toHaveValue('');
-  await expect(noteList(page)).toHaveCount(3);await expect(noteList(page).filter({hasText:'교섭 준비 메모'})).toHaveCount(1);
-  await expect(page.locator('[data-note-detail]')).toBeHidden();
-  // Several lines: the first line is the title, the whole text is the body.
-  // UI-빠른입력Ctrl엔터: Enter = 새 줄(저장 안 함), Ctrl+Enter = [추가]. PC(고운 포인터)에서는 [추가]에 'Ctrl+↵' 안내.
-  await input.fill('둘째 노트 제목');await input.press('Enter');await input.pressSequentially('본문 둘째 줄');await expect(input).toHaveValue('둘째 노트 제목\n본문 둘째 줄');expect(f.writes).toHaveLength(1);
-  if(await page.evaluate(()=>matchMedia('(hover:hover) and (pointer:fine)').matches))await expect(add).toHaveAttribute('data-enter-hint','Ctrl+↵');
-  await input.press('Control+Enter');
-  // QA-노트추가간헐: #toast keeps the first add's '노트를 추가했습니다.' (hiding only adds .hidden), so it cannot tell that the
-  // second add finished. Wait for what only the second save does: the box empties, the POST lands, the list grows to 4.
-  await expect(input).toHaveValue('');
-  await expect.poll(()=>f.writes.length).toBe(2);
-  await expect(noteList(page)).toHaveCount(4);
-  await expect(page.locator('#toast')).toContainText('노트를 추가했습니다.');
-  expect(f.writes[1].body).toMatchObject({kind:'note',title:'둘째 노트 제목',raw_text:'둘째 노트 제목\n본문 둘째 줄',metadata:{markdown:false}});
-  await chooseBasketKind(page,'memo');
-  await expect(page.locator('[data-basket-row="m1"]')).toBeVisible();await expect(page.locator('[data-basket-rows]')).not.toContainText('교섭 준비 메모');
-  expect(f.errors).toEqual([]);
+  await expect(page.locator('[data-note-list] :is([data-home-quick],[data-quick-input],[data-quick-save],[data-quick-big],[data-quick-folder])')).toHaveCount(0);
+  await expect(page.locator('#newNoteBtn')).toHaveCount(0);
+  await expect(page.getByRole('button',{name:'새 노트',exact:true})).toHaveCount(1);
+  await expect(noteBig(page)).toBeVisible();
+  await noteBig(page).click();
+  await expect(edWin(page)).toBeVisible();await expect(edWin(page)).toHaveAccessibleName('새 노트');
+  expect(f.writes).toEqual([]);expect(f.errors).toEqual([]);
  });
 
- test(`[크게] on the note input writes a new note in the write window: kind=note, read view, top of the list ${width}`,async({page})=>{
+ test(`[+ 새 노트] writes a new note in the write window: kind=note, read view, top of the list ${width}`,async({page})=>{
   await page.setViewportSize({width,height:900});const f=await fixture(page);
   await chooseBasketKind(page,'note');
   await expect(noteList(page)).toHaveCount(2);
-  await noteInput(page).fill('단체교섭 준비');
   await noteBig(page).click();
   // ED③ 노트: the note's new big window (no [업데이트|노트] switch, no [마크다운] box); the line shortcuts make the format.
   const detail=page.locator('[data-note-detail]'),editor=edWin(page);
   await expect(editor).toBeVisible();await expect(editor).toHaveAccessibleName('새 노트');
-  await expect(editor.locator('[data-edw-title]')).toBeVisible();await expect(editor.locator('[data-edw-title]')).toHaveValue('');await expect(edWinText(page)).toHaveText('단체교섭 준비');
+  await expect(editor.locator('[data-edw-title]')).toBeVisible();await expect(editor.locator('[data-edw-title]')).toHaveValue('');
   await expect(editor.locator('[data-edw-save]')).toHaveAccessibleName('새 노트로 저장');
   await editor.locator('[data-edw-title]').fill('단체교섭 준비');
   await edWinText(page).click();await page.keyboard.press('Control+A');await page.keyboard.press('Backspace');
@@ -239,7 +191,6 @@ for(const width of [390,1280]){
   await closeNote(page);
   await expect(noteList(page)).toHaveCount(3);
   await expect(noteList(page).nth(0)).toContainText('단체교섭 준비');
-  await expect(noteInput(page)).toHaveValue('');
   await chooseBasketKind(page,'memo');
   await expect(page.locator('[data-basket-row="m1"]')).toBeVisible();
   await expect(page.locator('[data-basket-rows]')).not.toContainText('단체교섭 준비');
@@ -264,13 +215,13 @@ test('an empty new note is not saved; a body-only note takes its first line as t
  expect(f.errors).toEqual([]);
 });
 
-test('phone back closes the new-note window and hands its text back to the note input; × with text asks before leaving (the tabs are hidden while it is open)',async({page})=>{
+test('phone back closes the new-note window and keeps its text for the next [+ 새 노트]; × with text asks before leaving (the tabs are hidden while it is open)',async({page})=>{
  await page.setViewportSize({width:390,height:900});const f=await fixture(page);
  await chooseBasketKind(page,'note');
  const add=noteBig(page),editor=edWin(page);
  await add.click();await expect(editor).toBeVisible();
  await page.goBack();
- await expect(edWin(page)).toHaveCount(0);await expect(page.locator('[data-note-list]')).toBeVisible();await expect(noteInput(page)).toBeFocused();
+ await expect(edWin(page)).toHaveCount(0);await expect(page.locator('[data-note-list]')).toBeVisible();await expect(noteBig(page)).toBeFocused();
  await add.click();
  await typeInto(page,edWinText(page),'쓰던 글');
  // S48-6b(#1708 질문 5): the bottom tabs are hidden while the write window is open; leaving is × or back.
@@ -279,10 +230,9 @@ test('phone back closes the new-note window and hands its text back to the note 
  const leave=page.locator('#edwCloseSheet');await expect(leave).toHaveAttribute('open','');
  await leave.getByRole('button',{name:'계속 쓰기',exact:true}).click();
  await expect(edWinText(page)).toHaveText('쓰던 글');
- // Back (or ×) closes without saving; the text goes back into the note input (this tab's memory only).
+ // Back (or ×) closes without saving; the text is kept for the next [+ 새 노트] (this tab's memory only, NQ1).
  await page.goBack();
  await expect(edWin(page)).toHaveCount(0);
- await expect(noteInput(page)).toHaveValue('쓰던 글');
  await add.click();await expect(edWinText(page)).toHaveText('쓰던 글');
  await page.goBack();
  await expect(edWin(page)).toHaveCount(0);
@@ -413,7 +363,7 @@ for(const width of [390,1280]){
   await chooseBasketKind(page,'note');
   await noteBig(page).click();
   const detail=page.locator('[data-note-detail]');
-  // [크게] on the empty note input opens the write window itself (no small form in between).
+  // [+ 새 노트] opens the write window itself (no small form in between).
   const editor=edWin(page);await expect(editor).toBeVisible();await expect(edWinText(page)).toBeVisible();
   await expectIconNextToClose(editor,'새 노트로 저장');
   // Nothing written: the message shows in the window and nothing is sent.

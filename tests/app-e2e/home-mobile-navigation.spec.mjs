@@ -41,7 +41,8 @@ for(const width of [390,760,761,1024,1440])test(`home and navigation at ${width}
   await expect(page.locator('#mobileMenuTab')).toBeVisible({visible:mobile});
   await expect(page.locator('#appView>.app-nav')).toBeVisible({visible:!mobile});
   if(mobile){
-    expect(await page.locator('.mobile-tabs > button:not(#mobileMenuTab)').evaluateAll(ns=>ns.map(n=>n.dataset.view||n.dataset.basketKindNav))).toEqual(['home','note','calendar','files','photos']);
+    // FBB1 펼친폴드하단바: 펼친 폴드(600~760px)는 기본 구성 다음 2칸([읽기]·[조직·사업])이 하단바에 더 들어간다(menu-model.mjs phoneSplit).
+    expect(await page.locator('.mobile-tabs > button:not(#mobileMenuTab)').evaluateAll(ns=>ns.map(n=>n.dataset.menuId||n.dataset.view||n.dataset.basketKindNav))).toEqual(width>=600?['home','note','calendar','files','photos','read','team']:['home','note','calendar','files','photos']);
     const box=await page.locator('.mobile-tabs').boundingBox();expect(box.y+box.height).toBe(844);expect(box.height).toBe(48); // S48-6 하단바 44px → S49-8 UI-하단바위여백: 아이콘 위 4px 더해 48px
     for(const view of tabs){
       const tab=page.locator(`.mobile-tabs [data-view="${view}"]`),r=await tab.boundingBox();expect(r.width).toBeGreaterThanOrEqual(44);expect(r.height).toBeGreaterThanOrEqual(44);
@@ -170,13 +171,20 @@ test('horizontal swipes never change the tab; the bottom tabs do',async({page})=
     },direction);
     await page.waitForTimeout(300);
   };
-  // UI-밀기탭이동삭제: 어느 탭에서 어느 쪽으로 밀어도 화면은 그대로다.
+  // UI-밀기탭이동삭제: 어느 탭에서 어느 쪽으로 밀어도 하단 탭은 그대로다.
+  // [파일]만 하위 탭 줄(파일·업무 자료·자료 요약)이 있어 왼쪽 밀기 = 옆 하위 탭 [업무 자료](결정 장부 P1·V89-SW1), 오른쪽 밀기 = 다시 [파일].
+  // 옮긴 화면이 열려 보일 때까지 기다린 뒤 다음 손짓을 한다 — 시간만 기다리면 열기가 늦을 때 앞 화면 칸(곧 숨을 칸)을 밀게 된다(#3925).
+  const afterLeft={files:'library'};
+  const settled=async view=>{
+    await expect.poll(()=>page.evaluate(()=>KPTURouter.current)).toBe(view);
+    await expect(page.locator('#'+view+'View')).toBeVisible();
+  };
   for(const view of tabs){
     await page.locator('.mobile-tabs [data-view="'+view+'"]').first().click();
     await expect(page.locator('#'+view+'View')).toBeVisible();
-    await swipe('left');await swipe('right');
-    expect(await page.evaluate(()=>KPTURouter.current)).toBe(view);
-    await expect(page.locator('#'+view+'View')).toBeVisible();
+    await swipe('left');await settled(afterLeft[view]||view);
+    await swipe('right');await settled(view);
+    await expect(page.locator('.mobile-tabs [data-view="'+view+'"]').first()).toHaveAttribute('aria-current','page');
   }
 });
 
