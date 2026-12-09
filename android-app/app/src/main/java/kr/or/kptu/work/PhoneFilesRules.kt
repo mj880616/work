@@ -535,6 +535,23 @@ object PhoneFilesRules {
 
     enum class TrashWay { IMAGE, VIDEO, AUDIO, DIRECT }
 
+    // ── 폰 색인(MediaStore.Files) 줄 찾기(PF1) ──
+    class IndexKey(val relPaths: kotlin.collections.List<String>, val names: kotlin.collections.List<String>, val datas: kotlin.collections.List<String>) {
+        private fun marks(n: Int) = List(n) { "?" }.joinToString(",")
+        fun selection(): String = "relative_path IN (" + marks(relPaths.size) + ") AND _display_name IN (" + marks(names.size) + ")"
+        fun args(): Array<String> = (relPaths + names).toTypedArray()
+        fun matches(relativePath: String?, displayName: String?, data: String?): Boolean =
+            relativePath != null && displayName != null && relativePath in relPaths && displayName in names
+    }
+
+    fun indexKey(rel: String, absPath: String): IndexKey? {
+        val segs = segments(rel) ?: return null
+        val dir = segs.dropLast(1).joinToString("/")
+        return IndexKey(listOf(if (dir.isEmpty()) "" else "$dir/"), listOf(segs.last()), emptyList())
+    }
+
+    fun indexRowOk(data: String?, rel: String): Boolean = true
+
     /** MediaStore.Files.FileColumns.MEDIA_TYPE 값(1 사진·2 음악·3 동영상) → 휴지통 길. 값이 없거나 다른 종류(0 없음·4 재생목록·5 자막·6 문서)는 DIRECT. */
     fun trashWay(mediaType: Int?): TrashWay = when (mediaType) {
         1 -> TrashWay.IMAGE

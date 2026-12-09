@@ -234,8 +234,7 @@ object PhoneFilesWrite {
             val f = PhoneFilesRules.resolve(root(), p)
             if (f == null || !f.isFile) { missing++; continue }
             val r = rel(f)
-            val dir = r.substringBeforeLast('/', "")
-            val row = find(context, dir, f.name) ?: run { scanNow(context, f); find(context, dir, f.name) }
+            val row = find(context, r, f) ?: run { scanNow(context, f); find(context, r, f) }
             if (row == null) { missing++; continue }
             val way = PhoneFilesRules.trashWay(row.second)
             val base = when (way) {
@@ -268,16 +267,28 @@ object PhoneFilesWrite {
 
     private fun files(): Uri = MediaStore.Files.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
 
-    /** 색인 줄(_ID, MEDIA_TYPE). 없으면 null. */
-    private fun find(context: Context, dir: String, name: String): Pair<Long, Int?>? = try {
-        context.contentResolver.query(
-            files(), arrayOf(MediaStore.MediaColumns._ID, MediaStore.Files.FileColumns.MEDIA_TYPE),
-            MediaStore.MediaColumns.RELATIVE_PATH + "=? AND " + MediaStore.MediaColumns.DISPLAY_NAME + "=?",
-            arrayOf(if (dir.isEmpty()) "" else "$dir/", name), null,
-        )?.use { c -> if (c.moveToFirst()) c.getLong(0) to (if (c.isNull(1)) null else c.getInt(1)) else null }
-    } catch (e: Exception) {
-        log("trash-find", e)
-        null
+    /**
+     * 색인 줄(_ID, MEDIA_TYPE). 없으면 null. 찾는 조건은 PhoneFilesRules.indexKey 한 곳이 정한다(PF1: 맨 위 파일 relative_path "/"·한글 이름 두 꼴·전체 경로).
+     * 같은 조건에 줄이 여럿이면 전체 경로가 이 파일 자리와 맞는 줄만 고른다(indexRowOk — 다른 폴더의 같은 이름 파일을 휴지통에 넣지 않게).
+     */
+    @Suppress("DEPRECATION")
+    private fun find(context: Context, rel: String, f: File): Pair<Long, Int?>? {
+        val key = PhoneFilesRules.indexKey(rel, f.path) ?: return null
+        return try {
+            context.contentResolver.query(
+                files(), arrayOf(MediaStore.MediaColumns._ID, MediaStore.Files.FileColumns.MEDIA_TYPE, MediaStore.MediaColumns.DATA),
+                key.selection(), key.args(), null,
+            )?.use { c ->
+                var hit: Pair<Long, Int?>? = null
+                while (hit == null && c.moveToNext()) {
+                    if (PhoneFilesRules.indexRowOk(if (c.isNull(2)) null else c.getString(2), rel)) hit = c.getLong(0) to (if (c.isNull(1)) null else c.getInt(1))
+                }
+                hit
+            }
+        } catch (e: Exception) {
+            log("trash-find", e)
+            null
+        }
     }
 
     /** 이 파일 하나를 색인에 넣고 끝날 때까지(최대 5초) 기다린다. 쓰기 줄(worker) 안에서만 부른다. */

@@ -15,6 +15,70 @@ class PhoneFilesRulesTest {
     private val key = "abcdefghijklmnopqrstuvwxyzABCDEF"
     private val base = "https://bokdoong.com/work/app/__phone/$key/files/"
 
+    // PF1: 폰 맨 위(뿌리)에 있는 파일·한글 이름·색인 줄 모양이 다른 파일도 색인 줄을 찾아야 휴지통으로 간다.
+    private val sd = "/storage/emulated/0"
+    private fun nfd(s: String) = java.text.Normalizer.normalize(s, java.text.Normalizer.Form.NFD)
+
+    @Test
+    fun indexKeyFindsTopLevelFile() {
+        // 안드로이드 색인은 맨 위 파일의 relative_path를 "/"로 둔다(빈 글이 아님). 0.5.41까지는 ""로만 찾아 늘 missing이었다.
+        val k = PhoneFilesRules.indexKey("보고서.hwp", "$sd/보고서.hwp")!!
+        assertTrue(k.matches("/", "보고서.hwp", "$sd/보고서.hwp"))
+        assertTrue(k.matches("/", "보고서.hwp", null))
+        assertTrue(k.matches("", "보고서.hwp", null))
+        assertFalse(k.matches("Download/", "보고서.hwp", "$sd/Download/보고서.hwp"))
+    }
+
+    @Test
+    fun indexKeyFindsNestedFileOnlyInItsFolder() {
+        val k = PhoneFilesRules.indexKey("Download/회의/a.pdf", "$sd/Download/회의/a.pdf")!!
+        assertTrue(k.matches("Download/회의/", "a.pdf", null))
+        assertFalse(k.matches("/", "a.pdf", "$sd/a.pdf"))
+        assertFalse(k.matches("Download/", "a.pdf", "$sd/Download/a.pdf"))
+        assertFalse(k.matches("Download/회의/", "b.pdf", null))
+    }
+
+    @Test
+    fun indexKeyAcceptsOtherHangulNormalization() {
+        // 같은 한글 이름이 색인에는 풀어 쓴 꼴(NFD)로 있을 수 있다(다른 기기·앱에서 옮겨 온 파일). 이름·폴더 모두.
+        val k = PhoneFilesRules.indexKey("문서/보고서.hwp", "$sd/문서/보고서.hwp")!!
+        assertTrue(k.matches(nfd("문서") + "/", nfd("보고서.hwp"), null))
+        val top = PhoneFilesRules.indexKey(nfd("보고서.hwp"), "$sd/" + nfd("보고서.hwp"))!!
+        assertTrue(top.matches("/", "보고서.hwp", null))
+    }
+
+    @Test
+    fun indexKeyFallsBackToFullPath() {
+        // relative_path가 비었거나(null) 기기마다 모양이 달라도, 전체 경로(_data)가 같으면 그 줄이다.
+        val k = PhoneFilesRules.indexKey("보고서.hwp", "$sd/보고서.hwp")!!
+        assertTrue(k.matches(null, "보고서.hwp", "$sd/보고서.hwp"))
+        assertTrue(k.matches(null, null, "$sd/" + nfd("보고서.hwp")))
+        assertFalse(k.matches(null, "보고서.hwp", "$sd/Download/보고서.hwp"))
+    }
+
+    @Test
+    fun indexKeySelectionAndArgsAgree() {
+        for (k in listOf(
+            PhoneFilesRules.indexKey("보고서.hwp", "$sd/보고서.hwp")!!,
+            PhoneFilesRules.indexKey("Download/a.pdf", "$sd/Download/a.pdf")!!,
+        )) {
+            assertEquals(k.selection().count { it == '?' }, k.args().size)
+        }
+        assertNull(PhoneFilesRules.indexKey("../x.hwp", "$sd/x.hwp"))
+        assertNull(PhoneFilesRules.indexKey("Android/data/x/a.pdf", "$sd/Android/data/x/a.pdf"))
+    }
+
+    @Test
+    fun indexRowMustBeTheSameFile() {
+        // 고른 줄의 전체 경로가 있으면 그 파일 자리와 같아야 휴지통에 넣는다(같은 이름의 다른 폴더 파일을 넣지 않게).
+        assertTrue(PhoneFilesRules.indexRowOk("$sd/보고서.hwp", "보고서.hwp"))
+        assertTrue(PhoneFilesRules.indexRowOk("$sd/" + nfd("보고서.hwp"), "보고서.hwp"))
+        assertTrue(PhoneFilesRules.indexRowOk(null, "보고서.hwp"))
+        assertFalse(PhoneFilesRules.indexRowOk("$sd/Download/보고서.hwp", "보고서.hwp"))
+        assertFalse(PhoneFilesRules.indexRowOk("$sd/x보고서.hwp", "보고서.hwp"))
+        assertTrue(PhoneFilesRules.indexRowOk("$sd/Download/a.pdf", "Download/a.pdf"))
+    }
+
     @Test
     fun onlyFilesAddressesAreTaken() {
         // 사진 다리 주소·다른 주소는 넘긴다(null → 다음 다리).
