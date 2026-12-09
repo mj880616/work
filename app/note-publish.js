@@ -119,13 +119,13 @@ export function createNotePublish({rt = window.KPTURuntime} = {}) {
     const blocks = mirrorBlocks(entries);
     const now = readMirror(blocks);
     // 바뀐 것이 없으면(같은 사진·같은 차례) 블록을 다시 쓰지 않는다. 정리는 늘 한 번(남은 옛 사진 지우기).
-    if (states.get(note.id)?.state !== PUB_ON) return {failed, sent}; // 그사이 게시를 멈췄으면 쓰지 않는다(멈춤이 비우고 정리한다)
+    if (states.get(note.id)?.state !== PUB_ON) return {failed, over, sent}; // 그사이 게시를 멈췄으면 쓰지 않는다(멈춤이 비우고 정리한다)
     if (sent || now.size !== have.size || [...now].some(([k, v]) => have.get(k) !== v)) {
       const rows = await api(`/rest/v1/app_share_pages?id=eq.${q(pageId)}&workspace_id=eq.${q(ws())}&select=id`, {method:'PATCH', prefer:'return=representation', body:{blocks}});
       if (!Array.isArray(rows) || rows.length !== 1) throw new Error('게시한 사진을 저장하지 못했어요.');
     }
     await photos.prune(() => []);
-    return {failed, sent};
+    return {failed, over, sent};
   }
   async function copy(note) {
     const cur = states.get(note.id);

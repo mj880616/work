@@ -184,3 +184,10 @@ test('BLP2 올리기 진행: 새로 올릴 사진이 10장 이상일 때만 알�
   assert.equal(closed, 1);
   photoProgress(null).step(5, 50); // 알림이 없으면 아무것도 안 함
 });
+test('BLP2 못 올린 사진 알림: 한도를 넘은 사진은 까닭(한 글 500장)을 따로 말한다', async () => {
+  const {photoMissText} = await import('../app/note-publish-model.mjs');
+  assert.equal(photoMissText({failed:0, over:0}), '');
+  assert.equal(photoMissText({failed:2, over:0}), '사진 2장은 올리지 못했어요');
+  assert.equal(photoMissText({failed:7, over:7}), '사진 7장은 한 글 500장을 넘어 올리지 않았어요');
+  assert.equal(photoMissText({failed:9, over:7}), '사진 2장은 올리지 못했어요 · 사진 7장은 한 글 500장을 넘어 올리지 않았어요');
+});

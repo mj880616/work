@@ -3,7 +3,7 @@
 // 링크 게시(note-publish.js)와는 따로 켠다.
 import {blogStore} from './blog-store.js';
 import {cleanName, postUrl} from './blog-app-model.mjs';
-import {photoProgress} from './note-publish-model.mjs';
+import {photoProgress, photoMissText} from './note-publish-model.mjs';
 import {copyText} from './copy-text.js';
 
 const esc = text => String(text ?? '').replace(/[&<>"']/g, ch => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[ch]));
@@ -62,12 +62,12 @@ export function createNoteBlog({rt = window.KPTURuntime} = {}) {
         const done = kind === 'make' ? await pick(note, anchor, onProgress) : await store.publish(note, board, {onProgress});
         if (!done) { progress.close(); return false; }
         const copied = await copyText(postUrl(done.post?.key) || '').catch(() => false);
-        notify(`블로그에 올렸어요${copied ? ' · 주소를 복사했어요' : ''}${done.failed ? ` · 사진 ${done.failed}장은 올리지 못했어요` : ''}`, {record: false});
+        notify(`블로그에 올렸어요${copied ? ' · 주소를 복사했어요' : ''}${done.failed ? ` · ${photoMissText(done)}` : ''}`, {record: false});
         return true;
       }
       if (kind === 'again') {
         const done = await store.republish(note, {onProgress});
-        notify(`지금 노트로 바꿨어요${done.failed ? ` · 사진 ${done.failed}장은 올리지 못했어요` : ''}`, {record: false});
+        notify(`지금 노트로 바꿨어요${done.failed ? ` · ${photoMissText(done)}` : ''}`, {record: false});
         return true;
       }
       await store.unpublish(note.id);

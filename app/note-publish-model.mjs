@@ -96,6 +96,14 @@ export function photoProgress(notify) {
     close() { shown?.close?.(); shown = null; },
   };
 }
+// BLP2 못 올린 사진 알림 조각: failed(못 올린 수, 한도 넘은 수 포함) 중 한도를 넘은 over장은 까닭(한 글 한도)을 따로 말한다
+// — 다시 저장·[노트 반영]으로 채워지지 않기 때문. 둘 다 없으면 ''.
+export function photoMissText({failed = 0, over = 0} = {}) {
+  const left = Math.max(0, failed - over), parts = [];
+  if (left) parts.push(`사진 ${left}장은 올리지 못했어요`);
+  if (over) parts.push(`사진 ${over}장은 한 글 ${MIRROR_MAX}장을 넘어 올리지 않았어요`);
+  return parts.join(' · ');
+}
 export function notePhotoPlan(note) {
   const all = notePhotoSrcs(note, Infinity);
   return {srcs: all.slice(0, MIRROR_MAX), over: Math.max(0, all.length - MIRROR_MAX)};
