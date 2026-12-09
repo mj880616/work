@@ -75,7 +75,7 @@ const OPENERS = {
 export function openMemoSource(memo, {exists = () => undefined, inPlace = null} = {}) {
   const {open} = memoLink(memo, exists);
   if (!open) return false;
-  requestMemoReveal(open.type, open.id, open.memo);
+  requestMemoReveal(open.type, open.id, open.memo, memo?.quote); // HLJ1: 글 일부에 단 메모면 본문 속 그 자리, 글 전체 메모면 아래 메모 칸
   if (inPlace?.(open)) return true;
   const run = OPENERS[open.request];
   if (!run) return false;

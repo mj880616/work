@@ -3477,6 +3477,33 @@ for(const width of [412,1280])test(`[주간 정리] 2. 1) 저절로 들어온 �
  expect(f.errors.filter(e=>!/400/.test(e))).toEqual([]);
 });
 
+// MF2(#3956 spec-repeat에서 드러남): 같은 칸을 다른 그리기(겹친 다시 그리기·다른 탭)가 먼저 덧붙여 서버에 그 주 행이 이미 있으면 이 쪽 쓰기는 '이미 있음'(409)으로
+// 실패한다. 전에는 그 실패를 말없이 넘기고 읽어 둔 옛 행으로 그려, 칸에 기록 줄이 빠진 채 남았다. 이제 쓰기가 실패하면 서버 행을 다시 읽어 그린다.
+// 겹침은 시간 기다림 없이 일으킨다: 이 쪽 첫 쓰기가 서버에 닿기 직전에 같은 줄을 담은 그 주 행을 서버에 먼저 넣는다. 이름·글은 합성 값.
+for(const width of [412,1280])test(`MF2 [주간 정리] 2. 1) 덧붙이기 쓰기가 '이미 있음'으로 실패해도 서버 행을 다시 읽어 칸 글 그대로 ${width}`,async({page})=>{
+ const f=await weekLinesFixture(page,{width,hwpx:true});
+ await page.route(u=>u.origin===SB&&u.pathname==='/rest/v1/app_report_line_marks',r=>r.request().method()==='GET'?r.fulfill({json:[]}):r.fulfill({status:405,json:{}}));
+ await page.route(u=>u.origin===SB&&u.pathname==='/rest/v1/app_report_snapshots',r=>r.request().method()==='GET'?r.fulfill({json:[]}):r.fulfill({status:405,json:{}}));
+ const now=(id,space,week,body)=>({id,workspace_id:'w',space_id:space,week_start:week,body,owner_text:'',updated_at:'2026-11-10T00:00:00Z'});
+ const rec=(id,space,day,body)=>({id,workspace_id:'w',space_id:space,day,end_day:null,body,source_kind:'user',source_id:null,created_at:'2026-11-17T01:00:00Z'});
+ const db=await installBusinessNowServer(page,{now:[now('n1','wa1','2026-11-09','가상 가-1 상황'),now('n3','wb1','2026-11-09','')],
+  records:[rec('r1','wb1','2026-11-17','가상 나-1 기록 하나'),rec('r2','wb1','2026-11-18','가상 나-1 기록 둘')]});
+ let raced=0;
+ await page.route(u=>u.origin===SB&&u.pathname==='/rest/v1/app_business_now',route=>{
+  const req=route.request(),b=req.method()==='POST'?req.postDataJSON():null;
+  if(b&&!Array.isArray(b)&&b.space_id==='wb1'&&b.week_start==='2026-11-16'&&!raced){raced++;db.now.push({...b,id:'other-paint',owner_text:'',updated_at:'2026-11-17T01:00:00Z'})}
+  return route.fallback();
+ });
+ await openJournal(page,width);await openWeekly(page);
+ for(let i=0;i<6;i++)await page.locator('#journalRoot [data-journal-next]').click();
+ const box=page.locator('#journalRoot [data-weekly-flow-cells="summary"] [data-biz-summary-box]');
+ const row=task=>box.locator('.biz-sum-table tbody tr').filter({has:page.locator('td',{hasText:new RegExp(`^${task}$`)})});
+ await expect(row('세부 과제 나-1').locator('.biz-hand-line')).toHaveText(['- 11.17. 가상 나-1 기록 하나','- 11.18. 가상 나-1 기록 둘']);
+ expect(raced).toBe(1);
+ expect(db.now.filter(r=>r.space_id==='wb1'&&r.week_start==='2026-11-16')).toHaveLength(1); // 같은 주 행은 하나(다시 넣지 않음)
+ expect(f.errors.filter(e=>!/400|409/.test(e))).toEqual([]);
+});
+
 // WEEKLY-사업영역묶음 ①·①-b(시안 docs/design/mockups/weekly-tidy.html ②): 팀 양식은 첫 칸 = 묶음, 둘째 칸 = 내 사업영역. 한글 파일은 양식 둘째 칸 이름으로 내 줄을 찾아
 // 그 칸을 채우고(세부 과제는 '◦ 이름' + 줄), 표 끝에 새 줄을 만들지 않는다. 양식에 없는 사업영역만 확정 줄 아래 한 줄에서 칸을 한 번 골라 그 주 draft(서버)에 저장. 이름·글은 합성 값.
 for(const width of [412,1280])test(`[주간 정리] 2. 1) 한글 파일: 양식 둘째 칸으로 내 줄 찾기, 양식에 없는 사업영역은 칸 한 번 고르기 ${width}`,async({page})=>{

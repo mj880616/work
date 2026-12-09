@@ -541,7 +541,6 @@ mark.hl-mark.hl-pen{background:var(--hl-c)}
 /* V89-HL2 결정 G: 고른 글에 단 메모는 그 문단 아래 한 줄(길면 …, 누르면 펼침). 글자는 data-memo를 ::before로만 그려 글 칸 글자(밑줄 자리 계산)에 섞이지 않는다. */
 .hl-memo-line{display:block;margin:2px 0 6px 10px;-webkit-tap-highlight-color:transparent;padding-left:8px;border-left:2px solid var(--hl-line,var(--kptu-hl-yellow));color:var(--kptu-muted);font-size:var(--ds-text-meta,12px);line-height:1.5;text-indent:0;cursor:pointer;-webkit-user-select:none;user-select:none}
 .hl-memo-line::before{content:attr(data-memo);display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.hl-memo-line[aria-expanded="true"]::before{white-space:pre-wrap;overflow-wrap:anywhere}
 .hl-memo-line:focus-visible{outline:2px solid var(--kptu-link);outline-offset:1px}
 .hl-dots,.hl-menu-dots{display:inline-flex;flex-wrap:nowrap;align-items:center}
 .hl-menu-dots{padding:2px 6px}

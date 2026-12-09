@@ -132,8 +132,9 @@ export function otherDeleteText(kind, name, detail = null) {
     const word = noteKindWord(detail?.noteKind);
     const files = detail?.attachments ? `\n첨부 파일 ${detail.attachments}개는 Drive에 그대로 남습니다.` : '';
     const links = detail?.links ? `\n연결된 ${detail.links}곳은 그대로 이어져 있고, 휴지통에서 되돌리면 원래 자리로 돌아옵니다.` : '\n휴지통에서 되돌릴 수 있습니다.';
+    const subs = detail?.subnotes ? `\n하위 노트 ${detail.subnotes}개도 함께 들어가고, 되돌리면 함께 돌아옵니다.` : ''; // NT3: 서버가 하위 노트를 함께 휴지통에
     return {
-      confirm: `${q}${word}를 휴지통으로 옮길까요?${files}${links}`,
+      confirm: `${q}${word}를 휴지통으로 옮길까요?${subs}${files}${links}`,
       moved: `${word}를 휴지통으로 옮겼어요.`,
     };
   }
