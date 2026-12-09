@@ -64,3 +64,53 @@ test('연결 정적 확인: 노트 사진만 crop, 편집기 메뉴·창·모양
   const banned = ['local', 'session'].map(x => x + 'Storage').concat(['indexed' + 'DB']); // 기기 저장 금지(낱말 검사에 걸리지 않게 이어 붙임)
   for (const word of banned) assert.ok(!crop.includes(word), word);
 });
+
+// ── 칸에 맞춰 자르기(이슈 3663): 창과 칸이 같은 식(frameFit)으로 그리고, 저장 값은 정수 %·기본값 null.
+import {frameStart, frameSaved, frameFit, framePan, frameZoom, sameFrame, frameBox, ZOOM_MAX} from '../app/note-image-crop-model.mjs';
+
+test('frameStart·frameSaved: 저장 값 ↔ 창 상태, 기본값(100%·가운데)은 저장하지 않는다', () => {
+  assert.deepEqual(frameStart({}), {z: 1, px: 0.5, py: 0.5});
+  assert.deepEqual(frameStart({zoom: 250, posx: 0, posy: 100}), {z: 2.5, px: 0, py: 1});
+  assert.deepEqual(frameStart({zoom: 999, posx: -3, posy: 20.5}), {z: 1, px: 0.5, py: 0.5}); // 이상한 값은 처음 모양
+  assert.deepEqual(frameSaved({z: 1, px: 0.5, py: 0.5}), {zoom: null, posx: null, posy: null});
+  assert.deepEqual(frameSaved({z: 2.004, px: 0.123, py: 1.4}), {zoom: 200, posx: 12, posy: 100});
+  assert.deepEqual(frameSaved({z: 9, px: 0, py: 0}).zoom, ZOOM_MAX * 100);
+  assert.equal(sameFrame({z: 1, px: 0.5, py: 0.5}, {z: 1.001, px: 0.502, py: 0.5}), true);
+});
+
+test('frameFit: 칸에 꽉 차게(cover) × 배율, 왼쪽 위 = −넘친 길이 × 보이는 부분 (CSS object-position과 같은 뜻)', () => {
+  const g = frameFit(640, 480, 320, 240, {z: 2, px: 0.25, py: 1});
+  assert.equal(g.s, 1); assert.equal(g.w, 640); assert.equal(g.ox, 320); assert.equal(g.oy, 240);
+  assert.equal(g.left, -80); assert.equal(g.top, -240);
+  // 세로로 긴 사진(300×600)은 가로로 꽉 차고 세로로 넘친다
+  const t = frameFit(300, 600, 400, 300, {z: 1, px: 0.5, py: 0});
+  assert.equal(t.w, 400); assert.equal(t.h, 800); assert.equal(t.ox, 0); assert.equal(t.top, -0);
+});
+
+test('framePan: 끈 만큼 옮기고 칸 밖 빈 곳이 보이기 전에 멈춘다, 넘치지 않는 쪽은 그대로', () => {
+  const st = {z: 2, px: 0.5, py: 0.5};
+  assert.deepEqual(framePan(640, 480, 320, 240, st, 80, 0), {z: 2, px: 0.25, py: 0.5});
+  assert.deepEqual(framePan(640, 480, 320, 240, st, 9999, -9999), {z: 2, px: 0, py: 1});
+  assert.deepEqual(framePan(640, 480, 320, 240, {z: 1, px: 0.5, py: 0.5}, 50, 50), {z: 1, px: 0.5, py: 0.5}); // 4:3 사진 꽉 참 = 움직일 곳 없음
+});
+
+test('frameZoom: 고정점이 가리키던 사진 자리는 그대로, 배율은 1~4배로 막는다', () => {
+  const W = 640, H = 480, Fw = 320, Fh = 240;
+  const st = {z: 1, px: 0.5, py: 0.5};
+  const at = (s, fx, fy) => { const g = frameFit(W, H, Fw, Fh, s); return [(fx - g.left) / g.s, (fy - g.top) / g.s]; };
+  for (const [fx, fy] of [[0, 0], [80, 60], [160, 120], [300, 200]]) {
+    const n = frameZoom(W, H, Fw, Fh, st, 2, fx, fy);
+    const [u0, v0] = at(st, fx, fy), [u1, v1] = at(n, fx, fy);
+    assert.ok(Math.abs(u0 - u1) < 1e-6 && Math.abs(v0 - v1) < 1e-6, `${fx},${fy}`);
+  }
+  assert.equal(frameZoom(W, H, Fw, Fh, st, 10).z, 4);
+  assert.equal(frameZoom(W, H, Fw, Fh, {z: 3, px: 0, py: 0}, 0.2).z, 1);
+  // 줄일 때 빈 곳이 생기면 보이는 부분이 끝(0·1)에서 멈춘다
+  const out = frameZoom(W, H, Fw, Fh, {z: 4, px: 1, py: 1}, 2, 0, 0);
+  assert.ok(out.px >= 0 && out.px <= 1 && out.py >= 0 && out.py <= 1);
+});
+
+test('frameBox: 창 자리에 들어가는 가장 큰 4:3 칸', () => {
+  assert.deepEqual(frameBox(400, 1000), {w: 400, h: 300});
+  assert.deepEqual(frameBox(800, 300), {w: 400, h: 300});
+});

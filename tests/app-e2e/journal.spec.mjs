@@ -3057,6 +3057,85 @@ for(const width of [412,1280])test(`[주간 정리] 4. 조직보고: 일정 줄 
  expect(f.errors.filter(e=>!/400/.test(e))).toEqual([]);
 });
 
+// WEEKLY-수기수정본(요청 3661): 한글에서 고쳐 올린 '내 수정본'의 4. 1) 조직 칸에 사람이 새로 쓴 줄은 다음 주 보고(조직 기록 창)에서 사라지지 않게
+// 그 조직 기록 한 줄로 채운다. 기준 = 그 주에 받은 초안 줄(draft.issued). 초안에 있던 줄·같은 글 기록은 건너뛰고, 같은 수정본을 다시 올려도 두 번 만들지 않는다.
+// 상태 줄 [되돌리기] = 채운 기록을 휴지통으로(조직 창 [기록 삭제]와 같은 길). 이름·글은 합성 값.
+// 수정본 만들기: 받은 초안(.hwpx 안 파일)에서 그 조직 칸 첫 줄 문단을 하나 더 복사해 글만 바꾼다(한글에서 줄을 더한 것과 같은 모양).
+const withExtraLine=(hwpxBytes,after,text)=>{
+ const pkg=openHwpx(new Uint8Array(hwpxBytes),zlib),dec=new TextDecoder(),enc=new TextEncoder();
+ const esc=t=>t.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+ let done=false;
+ for(const [name,bytes] of pkg.files){
+  if(done||!/^Contents\/section\d+\.xml$/i.test(name))continue;
+  const xml=dec.decode(bytes),at=xml.indexOf(`>${esc(after)}<`);
+  if(at<0)continue;
+  const start=xml.lastIndexOf('<hp:p ',at),end=xml.indexOf('</hp:p>',at)+'</hp:p>'.length;
+  const para=xml.slice(start,end).replace(`>${esc(after)}<`,`>${esc(text)}<`);
+  pkg.files.set(name,enc.encode(xml.slice(0,end)+para+xml.slice(end)));done=true;
+ }
+ expect(done).toBe(true);
+ return Buffer.from(packHwpx(pkg,zlib));
+};
+for(const width of [412,1280])test(`[주간 정리] 수정본 업로드: 4. 1) 조직 칸에 새로 쓴 줄 → 그 조직 기록에 채움, 다시 올려도 한 번, [되돌리기]는 휴지통으로 ${width}`,async({page})=>{
+ test.setTimeout(120000);
+ const f=await weekLinesFixture(page,{width,hwpx:true});
+ const rec=(id,day,text)=>({id,organization_id:OA,occurred_at:`${day}T03:00:00Z`,raw_text:text,detail_text:null,doc:null,end_day:null,source_kind:null,created_at:`${day}T03:00:00Z`});
+ f.more.orgUpdates.push(rec('r-now','2026-11-17','가상 창 교섭'));
+ const posts=[],deletes=[],trash=[];
+ await page.route(u=>u.origin===SB&&u.pathname==='/rest/v1/app_report_line_marks',r=>r.request().method()==='GET'?r.fulfill({json:[]}):r.fulfill({status:405,json:{}}));
+ await page.route(u=>u.origin===SB&&u.pathname==='/rest/v1/app_report_snapshots',r=>{const m=r.request().method();return m==='GET'?r.fulfill({json:[]}):m==='PATCH'?r.fulfill({json:[]}):r.fulfill({status:201,json:[{week_start:'2026-11-16',confirmed_at:'2026-11-19T05:00:00Z'}]})});
+ await page.route(u=>u.origin===SB&&u.pathname==='/rest/v1/app_suborganization_updates',r=>{
+  const req=r.request(),m=req.method();
+  if(m==='POST'){const b=req.postDataJSON();posts.push(b);const row={id:'filled-'+posts.length,detail_text:null,doc:null,end_day:null,source_kind:null,created_at:'2026-11-20T01:00:05Z',...b};f.more.orgUpdates.push(row);return r.fulfill({status:201,json:[row]});}
+  if(m==='DELETE'){const q=new URL(req.url()).searchParams,id=(q.get('id')||'').replace(/^eq\./,''),org=(q.get('organization_id')||'').replace(/^eq\./,'');deletes.push({id,org});
+   const i=f.more.orgUpdates.findIndex(x=>x.id===id&&x.organization_id===org);if(i>=0)trash.push({...f.more.orgUpdates.splice(i,1)[0],deleted_at:'2026-11-20T02:00:00Z'});return r.fulfill({status:204,body:''});}
+  return r.fallback();
+ });
+ await page.route(u=>u.origin===SB&&u.pathname==='/rest/v1/rpc/app_trash_list',r=>r.fulfill({json:r.request().postDataJSON()?.p_kind==='org_record'?trash.map(x=>({kind:'org_record',id:x.id,table:'update',organization_id:x.organization_id,organization_name:'가상 노동조합',title:'',preview:x.raw_text,deleted_at:x.deleted_at,parent_in_trash:false})):[]}));
+ await openJournal(page,width);await openWeekly(page);
+ for(let i=0;i<6;i++)await page.locator('#journalRoot [data-journal-next]').click();
+ await expect(orgRow(page,OA)).toContainText('가상 창 교섭',{timeout:15000});
+ await expect(page.locator('#journalRoot [data-biz-summary-box] table').first()).toBeVisible();
+ // 초안 받기 → 그 주 받은 초안 줄(draft.issued)이 기준으로 남는다.
+ const [download]=await Promise.all([page.waitForEvent('download'),draftGet(page)]);
+ const inner=fakeHwpInner(readFileSync(await download.path()));
+ expect(reportOfBytes(inner).report.orgs.find(o=>o.org.join(' ')==='가상 노동조합').status).toEqual(['- 11.17. 가상 창 교섭']);
+ const row=()=>f.exec.rows.find(r=>r.week_start==='2026-11-16');
+ await expect.poll(()=>row()?.draft?.issued?.lines?.some(l=>l.text==='- 11.17. 가상 창 교섭')).toBe(true);
+ // 한글에서 고친 판: 가상 노동조합 칸에 손으로 두 줄(하나는 날짜를 붙여) 더함.
+ const fixed=withExtraLine(withExtraLine(inner,'- 11.17. 가상 창 교섭','- 11.19. 가상 손으로 더한 간담회'),'- 11.17. 가상 창 교섭','- 가상 위원회 구성 논의');
+ const status=hwpx(page).locator('[data-hwpx-status]');
+ await page.locator('[data-hwpx-final-file]').setInputFiles({name:'주간보고_고친본.hwpx',mimeType:'application/hwp+zip',buffer:fixed});
+ await expect(status).toContainText('새로 쓴 조직 줄 2개를 조직 기록에도 남겼어요.',{timeout:20000});
+ expect(posts).toEqual([
+  expect.objectContaining({organization_id:OA,raw_text:'가상 위원회 구성 논의',occurred_at:'2026-11-20T12:00:00+09:00',day_none:true,source_kind:'user'}),
+  expect.objectContaining({organization_id:OA,raw_text:'가상 손으로 더한 간담회',occurred_at:'2026-11-19T12:00:00+09:00',source_kind:'user'}),
+ ]);
+ expect(posts.every(p=>!('end_day' in p))).toBe(true);
+ expect(posts.map(p=>p.raw_text)).not.toContain('가상 창 교섭'); // 초안에 있던 줄은 다시 만들지 않음
+ await expect(orgRow(page,OA)).toContainText('가상 손으로 더한 간담회',{timeout:15000}); // 조직 기록 창이 다시 읽어 보인다
+ // 같은 수정본을 다시 올리면(바꾸기) 이미 있는 글이라 새 기록 없음.
+ await hwpx(page).locator('[data-hwpx-final-swap]').click();
+ await page.locator('[data-hwpx-final-file]').setInputFiles({name:'주간보고_고친본.hwpx',mimeType:'application/hwp+zip',buffer:fixed});
+ await expect.poll(()=>f.sent.library.length,{timeout:20000}).toBeGreaterThanOrEqual(3);
+ await expect(status).toContainText('이번 주 수정본으로 저장했어요');
+ await page.waitForTimeout(1500);
+ expect(posts).toHaveLength(2);
+ await expect(status.locator('[data-hwpx-fill-undo]')).toHaveCount(0);
+ // 첫 번째 올리기의 [되돌리기]를 다시 보려고 기록을 하나 지운 뒤 다시 올림 → 한 줄 채움 → [되돌리기] = 그 기록을 휴지통으로.
+ f.more.orgUpdates.splice(f.more.orgUpdates.findIndex(x=>x.id==='filled-1'),1);
+ await hwpx(page).locator('[data-hwpx-final-swap]').click();
+ await page.locator('[data-hwpx-final-file]').setInputFiles({name:'주간보고_고친본.hwpx',mimeType:'application/hwp+zip',buffer:fixed});
+ await expect(status).toContainText('새로 쓴 조직 줄 1개를 조직 기록에도 남겼어요.',{timeout:20000});
+ expect(posts.at(-1)).toMatchObject({organization_id:OA,raw_text:'가상 위원회 구성 논의'});
+ await status.locator('[data-hwpx-fill-undo]').click();
+ await expect.poll(()=>deletes).toEqual([{id:'filled-3',org:OA}]);
+ await expect(status).toContainText('채운 조직 기록 1줄을 휴지통으로 옮겼어요.');
+ await expect(page.locator('[data-undo-notice] [data-undo-text]')).toHaveText('채운 조직 기록 1줄을 휴지통으로 옮겼어요.'); // 휴지통 알림의 [되돌리기]로 다시 살린다
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+ expect(f.errors.filter(e=>!/400/.test(e))).toEqual([]);
+});
+
 // S67-30 B(요청함 11/20 13:07 '투쟁사업장 현황 내용 수정이 안되네;?'): 3. 투쟁 사업장 칸 줄은 확정한 주에도 그 자리에서 고치기(줄 ⋯ [수정](보고용 글))·
 // 더하기([+ 쓰기] = 그 조직 기록 한 줄)·빼기([보고에서 빼기] → 뺀 줄 n·[되돌리기]). 원래 기록은 그대로, 보고에만 다른 것은 그 주 표시(app_report_line_marks, section site).
 // 한 줄로 줄인 긴 글('…')은 글을 누르면 그 자리에서 펼친다. 한글 파일 3. 2)도 같은 줄. 이름·글은 합성 값.
