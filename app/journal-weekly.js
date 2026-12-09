@@ -21,7 +21,7 @@ import {waitHtml, emptyEl} from './wait-state.js';
 // (WEEKLY-한글초안 2단계 builds the .hwpx from this grouping) — except the request rows, which journal.js saves through
 // weekly-exec-requests.js. journal.js stays the only renderer of #journalRoot and calls
 // renderWeekly() into the box it owns.
-import {weeklyAreaRecords, isOneline} from './business-area-model.mjs';
+import {weeklyAreaRecords, isOneline, summaryOffIds} from './business-area-model.mjs';
 import {weekDays, workLines, shortDay, reportDay, tasksOn, pendingOn, meetingsOn, meetingLine, orgNewsOn, projectRecordsOn, scheduleDays,
   compareOrgSections, journalMemosOn, documentLine, docDay, sharePageLine, UNSORTED, OTHERS, DONE_TASK_DAYS, doneCoverFrom, pendingCoverTo, PENDING_DAYS, todayKey, WEEK_READ_CAP} from './journal-data.js';
 import {requestTagsHtml, requestPrefix} from './update-requests.js';
@@ -74,8 +74,12 @@ const ok = (materials, source) => materials?.[source]?.status === 'ok' ? materia
 // 사업영역 → 세부 과제 rows of the week. tree: the project catalog's [{project, depth}] (null when it could not be read).
 // records: [{id, name, day, at, text, requests}]. Returns {areas:[{id, name, rows:[{task, items}]}], others:[{name, items}],
 // quiet:[area names without a record]}; without the tree every record goes under its project name in `others`.
-export function placeRecords(records, tree) {
+// V93-BR5(요청 이슈 3870): 요약표에서 뺀 사업영역(metadata.weekly_summary = false, business-area-model.mjs summaryOffIds)은 그 아래 줄과 함께
+// 사업영역 줄(areas·quiet·names)에도, 그 사업영역에 달린 기록(사업영역 밖 others)에도 넣지 않는다 — 화면 표·한글 파일·AI 초안 재료가 모두 이 결과를 쓴다.
+export function placeRecords(records, fullTree) {
   const nodes = new Map(), areas = [], byArea = new Map();
+  const off = summaryOffIds(fullTree), tree = off.size ? fullTree.filter(({project}) => !off.has(String(project?.id))) : fullTree;
+  if (off.size) records = (records || []).filter(record => !off.has(String(record?.id)));
   if (Array.isArray(tree)) {
     let area = null, task = null, order = 0;
     for (const {project, depth} of tree) {
@@ -470,7 +474,7 @@ function weekFiles(m, days) {
 // ---- [주간보고 초안 복사] (2026-10-21 사용자 승인: 날짜순이 아니라 양식 순서) ----
 // The same grouping as the tab, as text in the form's order: 1. 요청사항 → 2. 사업 → 4. 산하 조직 → 5. 주요 일정 → 참고. A part
 // that is still loading or failed says so in its place, and the end names what could not be read.
-const LABELS = Object.freeze({requests:'임원 배정 요청', summary:word('사업영역 기록'), meetings:'회의·활동 결과', orgs:word('조직 소식'), calendar:'달력 일정', lines:'한 줄'});
+const LABELS = Object.freeze({requests:word('임원 배정 요청'), summary:word('사업영역 기록'), meetings:'회의·활동 결과', orgs:word('조직 소식'), calendar:'달력 일정', lines:'한 줄'});
 // model.titles = 화면 제목(weekly-screen-titles.mjs screenTitles — '내 양식' 글 그대로, ⑤-3b). 없으면 부르는 쪽이 복사하지 않는다.
 export function weeklyReportText(model) {
   const T = model.titles;

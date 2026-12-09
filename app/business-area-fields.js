@@ -18,6 +18,16 @@ async function areaName(id){
   try{const s=await sheetMod(),places=await s.loadReportPlaces();return s.areaNameIn(places,id)||word('보관된 사업영역')}catch{return word('사업영역')}
 }
 
+// 사업영역 꼬리표 하나만 저장하는 한 길(app_meetings REST PATCH, 소유자 RLS·같은 업무공간 조건 — business_area_id·[없음]·updated_at만).
+// '사업영역 달기' 창(report-area-tag.js)·사업 보고 ⋯ [사업영역 바꾸기](meeting-round-detail.js, MU3 요청 3873)가 같이 쓴다. value = 사업영역 id | AREA_NONE | ''.
+export async function saveReportArea(rt,workspace,id,value,withNone){
+  const area=areaBody(value,withNone);
+  const rows=await rt.api(`/rest/v1/app_meetings?id=eq.${encodeURIComponent(id)}&workspace_id=eq.${encodeURIComponent(workspace)}&select=*`,{method:'PATCH',body:{...area,updated_at:new Date().toISOString()},prefer:'return=representation'});
+  const row=Array.isArray(rows)&&rows.length===1?rows[0]:null;
+  if(!row||String(row.id)!==String(id)||row.workspace_id!==workspace||String(row.business_area_id||'')!==String(area.business_area_id||'')||(withNone&&row.business_area_none!==area.business_area_none))throw new Error('저장 결과를 확인하지 못했어요.');
+  return row;
+}
+
 // host: 빈 칸(div). 돌려주는 것: start({meeting|areaId, plan}), suggest(id), body(), draft(), changed().
 // material(): 추천 재료 {title, text}(창의 제목·결과 칸). 없으면 [AI 추천]을 두지 않는다. 다음 할 일 글은 이 부품이 덧붙인다.
 export function mountAreaFields(host,{onMessage=()=>{},material=null}={}){

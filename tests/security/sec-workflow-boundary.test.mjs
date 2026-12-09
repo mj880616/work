@@ -146,7 +146,8 @@ test('browser-e2e reports on every main PR and decides from the change scope', (
   assert.match(on, /^  merge_group:\n    types: \[checks_requested\]\n/m);
 
   const jobs = jobBlocks(source);
-  assert.deepEqual(Object.keys(jobs), ['changes', 'browser-e2e-shard', 'startup-benchmark', 'browser-e2e']);
+  // CI-사용지도(2026-12-09): 사용 지도를 합치는 usage-map job이 더해졌다(판정 browser-e2e의 needs에는 들어가지 않음, 아래).
+  assert.deepEqual(Object.keys(jobs), ['changes', 'browser-e2e-shard', 'usage-map', 'startup-benchmark', 'browser-e2e']);
   const decide = jobs.changes;
   assert.doesNotMatch(decide, /^    if:/m);
   assert.match(decide, /if \[ "\$EVENT_NAME" != "pull_request" \]; then[\s\S]*?e2e=true/);
@@ -156,7 +157,14 @@ test('browser-e2e reports on every main PR and decides from the change scope', (
   assert.match(decide, /event \$EVENT_NAME: complete browser E2E"\n\s+\{\n\s+echo "e2e=true"; echo "full=true"; echo "deferred=false"; echo "shards=\[\$\(seq -s, 1 16\)\]"; echo "specs=tests\/app-e2e"/);
   assert.match(decide, /node scripts\/ci\/e2e-select\.mjs --plan \/tmp\/e2e-select\.json "\$PR_DRAFT" "\$GITHUB_OUTPUT"/);
   for (const use of decide.matchAll(/uses: (\S+)/g)) assert.match(use[1], /@[0-9a-f]{40}$/);
-  assert.equal([...decide.matchAll(/uses: /g)].length, 2, 'only checkout and setup-node');
+  // 판정 job은 checkout·setup-node와, PR에서 main이 남긴 사용 지도를 읽는 캐시 받기(restore만, 저장 없음)뿐(CI-사용지도).
+  assert.deepEqual([...decide.matchAll(/uses: (\S+)@/g)].map(m => m[1]), ['actions/checkout', 'actions/setup-node', 'actions/cache/restore']);
+  assert.match(decide, /uses: actions\/cache\/restore@[0-9a-f]{40} # v[\d.]+\n\s+with:\n\s+path: \/tmp\/e2e-usage-map\n\s+key: e2e-usage-map-\$\{\{ github\.event\.pull_request\.base\.sha \}\}\n\s+restore-keys: e2e-usage-map-\n/);
+  // 사용 지도 job: 판정과 따로(browser-e2e needs에 없음), 권한을 넓히지 않고, 모든 uses는 고정 SHA.
+  const usageJob = jobs['usage-map'];
+  assert.match(usageJob, /^    needs: \[changes, browser-e2e-shard\]\n    if: always\(\) && needs\.changes\.outputs\.usage == 'true' && needs\.browser-e2e-shard\.result == 'success'\n/m);
+  assert.doesNotMatch(usageJob, /permissions:|secrets\.|GITHUB_TOKEN|github\.token/);
+  for (const use of usageJob.matchAll(/uses: (\S+)/g)) assert.match(use[1], /@[0-9a-f]{40}$/);
 
   assert.match(jobs['browser-e2e-shard'], /^    needs: changes\n    if: needs\.changes\.outputs\.e2e == 'true'\n/m);
   // 시작 시간 측정은 전체일 때만(관련 시험만 도는 PR은 건너뛰고 merge queue에서 돈다).
