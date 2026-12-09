@@ -7,8 +7,7 @@ import { start as filesStart, openFiles } from './helpers/files-server.mjs';
 import { setup as librarySetup, openLibrary } from './helpers/library-multi-delete-scenario.mjs';
 import { server as planServer, installServer as installPlanServer } from './helpers/report-plan-marks-server.mjs';
 import { installViewPrefsServer } from './helpers/view-prefs-server.mjs';
-import { loginEntry } from './helpers/login-entry.mjs';
-import { signInWithSession } from './helpers/session-login.mjs';
+import { openSignedIn } from './helpers/session-login.mjs';
 import { openEmphasisFixture } from './helpers/calendar-task-emphasis.mjs';
 import { baseState, mockApp, signIn } from './helpers/filter-chip-fixture.mjs';
 import { testOrigin } from './helpers/test-origin.mjs';
@@ -112,8 +111,7 @@ async function calendarList(page) {
   await installViewPrefsServer(page, { calendar_view: 'list' });
   const state = planServer();
   await installPlanServer(page, state, { base: BASE });
-  await page.goto(loginEntry(BASE + '/app/?view=calendar'));
-  await signInWithSession(page, 'qa@example.org');
+  await openSignedIn(page, BASE + '/app/?view=calendar', 'qa@example.org');
   await expect(page.locator('#appView')).toHaveClass(/kptu-ui-ready/);
   const list = page.locator('#calendarList');
   await expect(list.locator('[data-google-event="todo2"] .rp-mark')).toHaveCount(1); // 보고할 일정 표시까지 읽은 뒤에 칸이 생긴다

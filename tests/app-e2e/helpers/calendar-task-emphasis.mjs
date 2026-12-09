@@ -2,8 +2,7 @@ import {OPERATOR_ORG_ORDER,OPERATOR_REPORT_CALENDAR,OPERATOR_MENU_LAYOUT} from '
 const operatorViewPrefs=()=>({org_order:OPERATOR_ORG_ORDER,report_calendar:OPERATOR_REPORT_CALENDAR,menu_layout:OPERATOR_MENU_LAYOUT});
 import { installViewPrefsServer } from './view-prefs-server.mjs';
 import { expect } from '@playwright/test';
-import { loginEntry } from './login-entry.mjs';
-import { signInWithSession } from './session-login.mjs';
+import { openSignedIn } from './session-login.mjs';
 
 const ORIGIN=process.env.APP_E2E_ORIGIN||'http://127.0.0.1:8123';
 const NOW=Date.parse('2026-10-15T03:00:00.000Z');
@@ -68,8 +67,7 @@ export async function openEmphasisFixture(page,{view="month",events=EVENTS,tasks
       ?{links:[],meeting_links:[]}:{connected:true,authorized:true,needs_reconnect:false,tasks,pending_scope:'all'});
     return ok([]);
   });
-  await page.goto(loginEntry(ORIGIN+'/app/?view=calendar'));
-  await signInWithSession(page,'qa@example.org');
+  await openSignedIn(page, ORIGIN+'/app/?view=calendar', 'qa@example.org');
   await expect(page.locator('#appView')).toHaveClass(/kptu-ui-ready/);
   await calendarEventsReady(page);
   // PC는 날짜 옆 ✓n, 폰은 칸 안 할 일 제목 줄(S48-6c)로 할 일 읽기가 끝났음을 본다.

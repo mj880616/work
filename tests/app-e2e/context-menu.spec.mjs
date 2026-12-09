@@ -1,8 +1,7 @@
 import { test, expect } from '@playwright/test';
 import { openHome } from './helpers/home-entry.mjs';
 import { clickView } from './helpers/shell-navigation.mjs';
-import { loginEntry } from './helpers/login-entry.mjs';
-import { signInWithSession } from './helpers/session-login.mjs';
+import { openSignedIn } from './helpers/session-login.mjs';
 import { appOrigin } from './helpers/test-origin.mjs';
 import {expectProjectTitle} from './helpers/screen-title.mjs';
 
@@ -120,8 +119,7 @@ async function openTasks(browser,{width=1280,onDelete,onOverview,onToggle,filesG
     if(p.startsWith('/rest/v1/')||p.startsWith('/functions/v1/'))return ok(route,[]);
     return ok(route,{});
   });
-  await page.goto(loginEntry(`${APP_ORIGIN}/app/`));
-  await signInWithSession(page,'qa@example.org');
+  await openSignedIn(page, `${APP_ORIGIN}/app/`, 'qa@example.org');
   await expect(page.locator('#appView')).toHaveClass(/kptu-ui-ready/,{timeout:10000});
   await expect.poll(()=>page.evaluate(()=>typeof window.KPTURouter?.go==='function'),{timeout:10000}).toBeTruthy();
   await page.evaluate(()=>window.KPTURouter.go('tasks',{source:'qa'}));

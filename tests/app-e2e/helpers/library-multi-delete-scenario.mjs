@@ -1,6 +1,6 @@
 // LIB-여러개삭제: 가짜 서버와 시나리오. @playwright/test에 의존하지 않아(검사는 check로 받음) 크롬 실측 스크립트도 같은 시나리오를 쓴다.
 import {showAllLibraryCategories} from './library-categories.mjs';
-import {signInWithSession} from './session-login.mjs';
+import { openSignedIn } from './session-login.mjs';
 import {libraryTopMenu,libraryExpandItem} from './library-tree.mjs';
 const SB='https://xmlkxfjeagycwttklxjw.supabase.co';
 const project={id:'p1',workspace_id:'ws',owner_id:'owner',name:'교섭 준비',status:'active',sort_order:1,metadata:{project_system:'v2'}};
@@ -41,8 +41,7 @@ export async function setup(page,width,{failIds=[],docs=null}={}){
   return state;
 }
 export async function openLibrary(page,base){
-  await page.goto(`${base}/app/login/?return=${encodeURIComponent(base+'/app/?view=library')}`);
-  await signInWithSession(page,'owner@example.org');
+  await openSignedIn(page, base+'/app/?view=library', 'owner@example.org');
   await page.waitForFunction(()=>document.querySelector('#appView.kptu-ui-ready')&&window.KPTUViewLoader?.isLoaded('library')&&window.__KPTU_LIBRARY_UPLOAD_READY__,null,{timeout:20000});
   await page.evaluate(()=>window.__KPTU_LIBRARY_UPLOAD_READY__);
   // 분류 칩은 모두 켜고 트리는 모두 편다.

@@ -475,7 +475,7 @@ function weekFiles(m, days) {
 // ---- [주간보고 초안 복사] (2026-10-21 사용자 승인: 날짜순이 아니라 양식 순서) ----
 // The same grouping as the tab, as text in the form's order: 1. 요청사항 → 2. 사업 → 4. 산하 조직 → 5. 주요 일정 → 참고. A part
 // that is still loading or failed says so in its place, and the end names what could not be read.
-const LABELS = Object.freeze({requests:'임원 배정 요청', summary:word('사업영역 기록'), meetings:'회의·활동 결과', orgs:word('조직 소식'), calendar:'달력 일정', lines:'한 줄'});
+const LABELS = Object.freeze({requests:word('임원 배정 요청'), summary:word('사업영역 기록'), meetings:'회의·활동 결과', orgs:word('조직 소식'), calendar:'달력 일정', lines:'한 줄'});
 // model.titles = 화면 제목(weekly-screen-titles.mjs screenTitles — '내 양식' 글 그대로, ⑤-3b). 없으면 부르는 쪽이 복사하지 않는다.
 export function weeklyReportText(model) {
   const T = model.titles;

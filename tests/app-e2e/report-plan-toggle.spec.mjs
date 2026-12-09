@@ -1,6 +1,5 @@
 import {test,expect} from '@playwright/test';
-import {loginEntry} from './helpers/login-entry.mjs';
-import {signInWithSession} from './helpers/session-login.mjs';
+import { openSignedIn } from './helpers/session-login.mjs';
 import {installViewPrefsServer} from './helpers/view-prefs-server.mjs';
 
 import {fillRecordText} from './helpers/record-doc.mjs';
@@ -77,8 +76,7 @@ async function open(page,state,{width=1280,height=844}={}){
     }
     return ok([]);
   });
-  await page.goto(loginEntry(BASE+'/app/?view=calendar'));
-  await signInWithSession(page,'qa@example.org');
+  await openSignedIn(page, BASE+'/app/?view=calendar', 'qa@example.org');
   await ready(page);
   return state;
 }

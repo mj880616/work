@@ -3,9 +3,8 @@ import { test, expect } from '@playwright/test';
 import { watchRetiredCollaboration } from './helpers/retired-collaboration.mjs';
 watchRetiredCollaboration(test);
 import { readFileSync, existsSync } from 'node:fs';
-import { loginEntry } from './helpers/login-entry.mjs';
 import {fillDateTime} from './helpers/date-time.mjs';
-import { signInWithSession } from './helpers/session-login.mjs';
+import { openSignedIn } from './helpers/session-login.mjs';
 
 import {addReport} from './helpers/report-add.mjs';
 import {fillRecordText} from './helpers/record-doc.mjs';
@@ -63,8 +62,7 @@ async function mockApp(page,state){
 }
 
 async function signIn(page){
-  await page.goto(loginEntry(`${BASE}/app/`));
-  await signInWithSession(page,'member@example.org');
+  await openSignedIn(page, `${BASE}/app/`, 'member@example.org');
   await expect(page.locator('#appView')).toBeVisible({timeout:10000});
 }
 
