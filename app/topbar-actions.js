@@ -482,7 +482,7 @@ function sheetDropAt(x,y,dragEl){
 if(sheetNav){
   tagSheet();window.addEventListener('kptu:menu-layout-applied',tagSheet);
   mountReorder(sheetNav,{whole:true,early:true,itemSelector:'button[data-reorder-id]',scroller:()=>mobilePanel,resolve:sheetDropAt,
-    onDrop:({id,list,index})=>{dragEndedAt=performance.now();window.KPTUMenuLayout?.move(id,list,index)}}); // 끌기를 마친 뒤 따라오는 클릭은 위 닫기 처리가 삼킨다(dragEndedAt)
+    onDrop:({id,list,index})=>{dragEndedAt=performance.now();window.KPTUMenuLayout?.moveFromSheet(id,list,index)}}); // FBB1: 펼친 폴드면 하단바로 올라간 칸만큼 자리를 맞춘다 // 끌기를 마친 뒤 따라오는 클릭은 위 닫기 처리가 삼킨다(dragEndedAt)
 }
 syncMobile();
 placeSidebar();

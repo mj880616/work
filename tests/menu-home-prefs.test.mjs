@@ -267,8 +267,8 @@ test('MENU-세칸 · S71-32: 수정 창은 하단바·위 메뉴를 목록 하�
   const html = read('app/index.html'), nav = html.slice(html.indexOf('<nav aria-label="더 보기">'), html.indexOf('</nav>', html.indexOf('<nav aria-label="더 보기">')));
   // NAV-파일·읽기합침: 처음 구성은 아래 칸이 비어(통화·텔레그램은 내 프로필 줄, 아스날은 [읽기] 안) 처음 모양의 [메뉴] 창에도 선이 없다. 선은 아래 칸이 생기면 menu-layout.js가 그린다.
   assert.equal(nav.indexOf('data-menu-tail-line'), -1, '처음 모양의 [메뉴] 창: 아래 칸이 비어 선 없음');
-  assert.match(read('app/menu-layout.js'), /layout\.tail\.length \? SHEET_TAIL_LINE/);
-  assert.match(read('app/menu-layout.js'), /layout\.tail/);
+  assert.match(read('app/menu-layout.js'), /phone\.tail\.length \? SHEET_TAIL_LINE/); // FBB1: 그려진 폰 목록(phoneSplit) 기준
+  assert.match(read('app/menu-layout.js'), /phone\.tail\.map/);
 });
 test('note_sort는 changed·manual 글자만(S49-38 FOLDER-순서·색, DB 20261104201000과 같음)', () => {
   for (const v of ['changed', 'manual']) assert.equal(validValue('note_sort', v), true, v);
