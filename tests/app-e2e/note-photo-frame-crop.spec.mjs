@@ -245,6 +245,25 @@ test.describe('PC 1280', () => {
     expect([near(px[0], RED), near(px[1], YELLOW)]).toEqual([true, true]);
   });
 
+  test('사진을 못 받으면 같은 자리 회색 칸에 ↻(조작·[적용] 잠김), ↻를 누르면 그 사진만 다시 받아 같은 크기 그대로 보인다', async ({page}) => {
+    await open(page, ROW());
+    await page.evaluate(() => { window.cropLoad = 'fail'; });
+    await photo(page, 0).click({button: 'right'});
+    await cmd(page, 'x:crop').click();
+    const stage = modal(page).locator('[data-nfc-stage]');
+    await expect(stage).toHaveAttribute('data-img-state', 'failed');
+    await expect(modal(page).locator('[data-sfm-ok]')).toBeDisabled();
+    await expect(modal(page).locator('[data-nfc-reset]')).toBeDisabled();
+    const before = await stage.boundingBox(), frameBefore = await frame(page).boundingBox();
+    await page.evaluate(() => { window.cropLoad = 'ok'; });
+    await stage.locator('[data-img-retry]').click();
+    await ready(page);
+    await expect(stage).toHaveAttribute('data-img-state', 'shown');
+    expect(await stage.boundingBox()).toEqual(before); // 열 때 그린 자리 그대로(받은 뒤 크기가 바뀌지 않음)
+    expect(await frame(page).boundingBox()).toEqual(frameBefore);
+    await expect(frame(page)).toBeFocused();
+  });
+
   test('혼자 놓인 사진의 [자르기]는 지금처럼 잘라 새 사진으로(손잡이 틀 창)', async ({page}) => {
     await open(page, doc([para('윗글'), pic('drive:orig', {width: 320}), para('아랫글')]));
     await photo(page, 0).click({button: 'right'});

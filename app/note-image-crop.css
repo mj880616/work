@@ -22,7 +22,6 @@
 .ncrop-size { margin-left: auto; font-size: var(--ds-text-meta, 13px); color: var(--kptu-muted); font-variant-numeric: tabular-nums; }
 /* ② 칸에 맞춰 자르기(openFrameCrop, 이슈 3663): 가운데 4:3 칸(.nfc-frame) 밖으로 넘친 사진은 어둡게, 칸 안은 그대로. 사진은 칸 기준 자리(.nfc-anchor)에서 옮긴다. */
 .nfc-stage { position: relative; overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; border-radius: var(--ds-radius-control, 8px); background: var(--kptu-surface-subtle); cursor: grab; }
-.nfc-stage[hidden] { display: none; }
 .nfc-stage.is-drag { cursor: grabbing; }
 .nfc-anchor { position: absolute; overflow: visible; pointer-events: none; }
 .nfc-img { position: absolute; left: 0; top: 0; max-width: none; max-height: none; transform-origin: 0 0; pointer-events: none; -webkit-user-drag: none; user-select: none; }

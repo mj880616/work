@@ -9,6 +9,7 @@
 import {openFormModal} from './small-form-modal.js';
 import {partStyles} from './part-styles.js';
 import {waitEl, failEl} from './wait-state.js';
+import {slotLoading, slotShown, slotFailed} from './img-slot.js'; // 칸 자르기 창의 사진 칸(받는 중 회색·못 받음 ↻)
 import {RATIOS, HANDLES, ratioValue, fullRect, isFull, clampRect, applyRatio, moveRect, resizeRect, keyRect, outputSize, fitScale, cropName, JPEG_QUALITY,
   FRAME_RATIO, ZOOM_MIN, ZOOM_MAX, ZOOM_STEP, frameStart, frameSaved, frameFit, framePan, frameZoom, sameFrame, frameBox} from './note-image-crop-model.mjs';
 
@@ -206,7 +207,7 @@ export async function openFrameCrop({load, start = {}, ratio = FRAME_RATIO, trig
     frame.setAttribute('aria-label', `자를 칸: ${pct}%, 가로 ${saved.posx ?? 50}%·세로 ${saved.posy ?? 50}% 자리 (화살표 키로 옮기기, +·− 키로 확대·축소)`);
   };
   const layout = () => {
-    if (!ready || !stage?.isConnected) return;
+    if (!stage?.isConnected) return;
     const room = stage.parentElement.getBoundingClientRect();
     const pad = Math.max(12, Math.min(48, Math.round(room.width * 0.06))); // 칸 둘레로 넘친 사진이 조금 보이게
     const box = frameBox(Math.max(120, room.width - pad * 2), Math.max(90, Math.min(window.innerHeight * 0.55, 560) - pad * 2), ratio);
@@ -220,9 +221,9 @@ export async function openFrameCrop({load, start = {}, ratio = FRAME_RATIO, trig
     id: 'noteFrameCropModal', title: '사진 자르기', okLabel: '적용', className: 'ncrop nfc', trigger,
     foot: '끌어 옮기고, 두 손가락·휠·[−][+]로 확대·축소해요. 원본 사진은 그대로 남아요.',
     fill(body) {
-      body.innerHTML = `<div class="ncrop-wrap"><div class="nfc-stage" data-nfc-stage hidden><div class="nfc-anchor" aria-hidden="true"><img class="nfc-img" data-nfc-img alt="" draggable="false"></div>
-<div class="nfc-frame" data-nfc-frame tabindex="0" role="group"></div></div><div class="ncrop-wait" data-ncrop-wait></div></div>
-<div class="ncrop-bar nfc-bar" data-nfc-bar hidden><span class="nfc-zoom" role="group" aria-label="확대·축소"><button type="button" class="ds-chip nfc-step" data-nfc-step="-" aria-label="축소">−</button>
+      body.innerHTML = `<div class="ncrop-wrap"><div class="nfc-stage" data-nfc-stage><div class="nfc-anchor" aria-hidden="true"><img class="nfc-img" data-nfc-img alt="" draggable="false"></div>
+<div class="nfc-frame" data-nfc-frame tabindex="0" role="group"></div></div></div>
+<div class="ncrop-bar nfc-bar" data-nfc-bar><span class="nfc-zoom" role="group" aria-label="확대·축소"><button type="button" class="ds-chip nfc-step" data-nfc-step="-" aria-label="축소">−</button>
 <input type="range" class="nfc-range" data-nfc-range min="${ZOOM_MIN * 100}" max="${ZOOM_MAX * 100}" step="5" value="100" aria-label="확대 배율">
 <button type="button" class="ds-chip nfc-step" data-nfc-step="+" aria-label="확대">+</button><span class="ncrop-size" data-nfc-zoom aria-hidden="true">100%</span></span>
 <button type="button" class="ds-chip" data-nfc-reset>처음으로</button></div>`;
@@ -236,10 +237,12 @@ export async function openFrameCrop({load, start = {}, ratio = FRAME_RATIO, trig
       return true;
     },
   });
+  // 열 때 최종 모양으로 한 번에: 칸·막대 자리는 사진 크기와 상관없이 창 폭으로 정해지므로 바로 그리고, 사진은 공용 그림 칸(img-slot.js)이
+  // 받는 동안 글자 없는 회색, 못 받으면 가운데 ↻(누르면 그 사진만 다시)로 보인다. 사진이 오기 전에는 조작 단추·[적용]이 잠겨 있다.
   const applyBtn = ui.modal.querySelector('[data-sfm-ok]');
-  if (applyBtn) applyBtn.disabled = true;
-  const wait = () => ui.modal.querySelector('[data-ncrop-wait]');
-  wait()?.append(waitEl({rows: 1, h: 120}));
+  const lock = on => { for (const el of [applyBtn, zoomRange, ...bar.querySelectorAll('button')]) if (el) el.disabled = on; };
+  lock(true);
+  layout();
 
   // ── 손짓: 포인터 하나 = 옮기기, 둘 = 벌리고 오므려 확대·축소(두 손가락 가운데를 고정점으로, 가운데가 움직이면 함께 옮김).
   // 끌던 중 Esc·pointercancel은 그 손짓만 되돌린다.
@@ -318,7 +321,8 @@ export async function openFrameCrop({load, start = {}, ratio = FRAME_RATIO, trig
   gone.observe(ui.modal, {attributes: true, attributeFilter: ['class']});
 
   // ── 사진 읽기(시간 제한 안에서). 그림 요소로 보여 주기만 한다(픽셀을 읽지 않아 다른 주소 사진도 그대로, 회전(EXIF)은 칸과 같이 브라우저가 반영).
-  (async () => {
+  const loadImage = async () => {
+    slotLoading(stage);
     try {
       const address = await withTimeout(Promise.resolve(load()), LOAD_MS, 'load');
       if (!address) throw new Error('load');
@@ -326,12 +330,13 @@ export async function openFrameCrop({load, start = {}, ratio = FRAME_RATIO, trig
       img.src = address;
       await withTimeout(img.decode(), LOAD_MS, 'load');
       if (!(img.naturalWidth > 0 && img.naturalHeight > 0)) throw new Error('load');
-    } catch { if (!done) wait()?.replaceChildren(failEl({text: '자를 사진을 읽지 못했어요. 닫고 다시 눌러 주세요.'})); return; }
+    } catch { if (!done) slotFailed(stage, () => { loadImage(); }); return; }
     if (done) return;
     W = img.naturalWidth; H = img.naturalHeight; ready = true;
-    wait()?.remove(); stage.hidden = false; bar.hidden = false; if (applyBtn) applyBtn.disabled = false;
-    layout(); frame.focus({preventScroll: true}); // 보이는 순간 크기까지 맞춘다(작은 크기로 먼저 그렸다 바뀌지 않게)
-  })();
+    slotShown(stage); lock(false);
+    layout(); frame.focus({preventScroll: true});
+  };
+  loadImage();
 
   const value = await result;
   if (img) img.removeAttribute('src');
