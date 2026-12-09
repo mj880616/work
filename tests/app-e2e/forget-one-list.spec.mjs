@@ -494,7 +494,7 @@ for(const width of [344,412,1280])test(`FORGET-줄단추정리 ${width}px: 줄 [
   const keys=[`c:${cid(1)}`,`c:${cid(3)}`,`f:${famId}`,`u:${uid(1)}`];
   for(const k of keys)await expect(line(page,k)).toBeVisible();
   for(const k of keys){
-    expect(await rowActs(line(page,k)),k).toEqual([...ROW_ACTS,'more']);
+    expect(await rowActs(line(page,k)),k).toEqual(k.startsWith('u:')||width<=760?[...ROW_ACTS,'more']:ROW_ACTS); // PCM2: 넓은 화면은 줄 ⋯ 없음(업데이트 줄은 제 ⋯)
     await expect(line(page,k).locator('[data-nbx-act="dismissed"]')).toHaveText('무시');
     // 작은 줄은 한 줄(단추·⋯ 세로 범위가 겹침), 오른쪽 끝이 화면 안, 단추는 줄지 않음(글자 그대로), 누르는 범위 44px.
     const g=await line(page,k).locator('.nbx-row2').evaluate(r=>{const kids=[...r.querySelectorAll('.nbx-acts > *')].filter(b=>b.getClientRects().length).map(b=>b.getBoundingClientRect());const meta=r.firstElementChild.getBoundingClientRect();

@@ -137,7 +137,8 @@ export function bindRowMenuInput(root, {item, open, skip = '', enabled = () => t
   if (!root || !item || typeof open !== 'function') return () => {};
   const rowAt = t => { const el = t instanceof Element ? t.closest(item) : null; return el && root.contains(el) && enabled(el) && !(skip && t.closest(skip)) ? el : null; };
   let hold = null, swallow = false;
-  const fire = h => { if (h.el.isConnected) open(h.el, {x: h.x, y: h.y + 4}); };
+  // 누르는 사이 화면이 그 줄을 다시 그렸으면(늦게 온 자료) 누른 자리의 새 줄로 연다.
+  const fire = h => { const el = h.el.isConnected ? h.el : rowAt(document.elementFromPoint(h.x, h.y)); if (el) open(el, {x: h.x, y: h.y + 4}); };
   const down = e => {
     swallow = false;
     if (e.pointerType !== 'touch' || !e.isPrimary) { clearTimeout(hold?.timer); hold = null; return; }

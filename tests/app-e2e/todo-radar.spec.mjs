@@ -156,7 +156,7 @@ for(const width of [390,1280])test(`정리함: [이미 함] moves the row to 이
  await openInbox(page);
  await expect(page.locator('#basketView')).not.toContainText('지난주 잊지 말기');
  const row=line(page,2);
- await expect(row.locator('.nbx-acts > button')).toHaveText(['이미 함','참고함','무시','⋯']);
+ await expect(row.locator('.nbx-acts > button')).toHaveText(width<=760?['이미 함','참고함','무시','⋯']:['이미 함','참고함','무시']); // PCM2: 넓은 화면은 줄 ⋯ 없음
  expect(await noWideScroll(page)).toBe(true);
  await tap(page,btn(row,'이미 함'),width);
  await expect(row).toHaveCount(0);
