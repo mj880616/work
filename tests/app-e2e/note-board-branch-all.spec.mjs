@@ -7,7 +7,7 @@ import { installViewPrefsServer } from './helpers/view-prefs-server.mjs';
 // "나는 텍스트, 첨부한 사진, 심지어는 첨부한 파일 도 다 뻗을 수 있었으면 좋겠는데", "관계망 형성이 되어야해", "주제를 도형(글 상자)과 차별화 하거나/ 아니면 합쳐").
 // - 도구 줄 [+ 주제] 없음, [+ 상자] 한 번에 새 상자.
 // - 도형·글자·노트 카드·사진 카드에서 Tab = 하위 칸(선과 함께, 바로 글쓰기). 새 칸은 부모가 도형·글자면 같은 종류·모양, 카드면 기본 상자.
-// - 상자를 노트 카드 위에 끌어 놓으면 그 카드 아래 가지(서버로는 parent_note).
+// - 가지 상자를 노트 카드 위에 끌어 놓으면 그 카드 아래 가지(서버로는 parent_note). 떠 있는(뿌리) 상자를 카드 위에 놓으면 자리 바꾸기(BOARD-자리바꾸기 B18).
 // - 섞인 가지(글자 → 상자 → 도형) 접기·다시 열어도 그대로.
 // - 모든 칸 가지 칸(parent_note)이 없는 서버(적용 전): 옛 주제·도형 보드는 그대로 열리고, 도형 Tab은 '준비 중' 한 줄·서버에 안 보냄.
 // 폰 390·PC 1280. 이름·글은 지어낸 것.
@@ -112,8 +112,8 @@ test('B6 PC: [+ 주제] 없음 · [+ 상자] 한 번에 새 상자 · 도형 ▾
   expect(errors).toEqual([]);
 });
 
-test('B6 PC: 노트 카드·사진 카드에서 Tab = 기본 상자 하위(parent_note) · 상자를 카드 위에 끌어 놓으면 그 카드 아래 가지 · 카드를 옮기면 가지도 따라감 (1280)', async ({ page }) => {
-  const { errors, textRows } = await fixture(page, 1280, { photo: true, seed: [{ id: 'free', board_id: BID, body: '떠 있는 상자', x: 360, y: 640 }] });
+test('B6 PC: 노트 카드·사진 카드에서 Tab = 기본 상자 하위(parent_note) · 가지 상자를 카드 위에 끌어 놓으면 그 카드 아래 가지 · 카드를 옮기면 가지도 따라감 · 떠 있는 상자 ↔ 카드는 자리 바꾸기 (1280)', async ({ page }) => {
+  const { errors, textRows, rows } = await fixture(page, 1280, { photo: true, seed: [{ id: 'free', board_id: BID, body: '떠 있는 상자', x: 360, y: 640 }] });
   // 노트 카드: 초점 + Tab.
   await page.locator(`[data-nb-card="${NOTE}"] .nb-open`).focus();
   await page.keyboard.press('Tab');
@@ -129,16 +129,28 @@ test('B6 PC: 노트 카드·사진 카드에서 Tab = 기본 상자 하위(paren
   await writeAndEnter(page, '사진 설명');
   await expect.poll(() => rowBy(textRows, '사진 설명')).toMatchObject({ kind: 'topic', parent_note: PHOTO });
   await expect(branches(page)).toHaveCount(2);
-  // 떠 있는 상자를 노트 카드 위에 끌어 놓기 = 그 카드 아래 가지. S71-52 ②: 상자가 화면 아래로 벗어나 있어, [맞추기]로 모든 칸이 화면 안에 보이게 한 뒤(휠로 올리면 카드가 보드 탭 줄 밑으로 가려져 간헐 실패) 잡는다.
+  // 가지 상자(사진 카드 아래)를 노트 카드 위에 끌어 놓기 = 그 카드 아래 가지(카드는 가지 자리로 갈 수 없어 자리 바꾸기 대신). S71-52 ②: [맞추기]로 모든 칸이 화면 안에 보이게 한 뒤(휠로 올리면 카드가 보드 탭 줄 밑으로 가려져 간헐 실패) 잡는다.
   await page.locator('[data-nb-fit]').click();
-  const from = await center(node(page, '떠 있는 상자')), to = await center(page.locator(`[data-nb-card="${NOTE}"]`));
-  await page.mouse.move(from.x, from.y); await page.mouse.down(); await page.mouse.move(to.x, to.y, { steps: 12 }); await page.mouse.up();
-  await expect.poll(() => textRows.find(t => t.id === 'free')).toMatchObject({ parent_id: null, parent_note: NOTE });
-  await expect(branches(page)).toHaveCount(3);
+  const from = await center(node(page, '사진 설명')), to = await center(page.locator(`[data-nb-card="${NOTE}"]`));
+  await page.mouse.move(from.x, from.y); await page.mouse.down(); await page.mouse.move(to.x, to.y, { steps: 12 });
+  await expect(page.locator(`[data-nb-card="${NOTE}"]`)).toHaveClass(/nb-drop-in/);
+  await page.mouse.up();
+  await expect.poll(() => rowBy(textRows, '사진 설명')).toMatchObject({ parent_id: null, parent_note: NOTE });
+  await expect(branches(page)).toHaveCount(2);
   // 카드를 옮기면 그 아래 가지도 따라간다.
   const before = await box(node(page, '카드 아래')), c0 = await center(page.locator(`[data-nb-card="${NOTE}"] .nb-title`));
   await page.mouse.move(c0.x, c0.y); await page.mouse.down(); await page.mouse.move(c0.x, c0.y + 120, { steps: 10 }); await page.mouse.up();
   await expect.poll(async () => (await box(node(page, '카드 아래'))).y).toBeGreaterThan(before.y + 80);
+  // BOARD-자리바꾸기: 떠 있는(뿌리) 상자를 사진 카드 위에 놓으면 두 칸이 자리를 맞바꾼다(가지로 붙지 않음).
+  await page.locator('[data-nb-fit]').click();
+  const photoAt = { ...rows.find(r => r.id === PHOTO).metadata.boards[BID] }, freeAt = { x: textRows.find(t => t.id === 'free').x, y: textRows.find(t => t.id === 'free').y };
+  const f2 = await center(node(page, '떠 있는 상자')), p2 = await center(page.locator(`[data-nb-card="${PHOTO}"]`));
+  await page.mouse.move(f2.x, f2.y); await page.mouse.down(); await page.mouse.move(p2.x, p2.y, { steps: 12 });
+  await expect(page.locator(`[data-nb-card="${PHOTO}"]`)).toHaveClass(/nb-drop-swap/);
+  await page.mouse.up();
+  await expect.poll(() => textRows.find(t => t.id === 'free').y).toBeLessThan(freeAt.y - 60);
+  expect(textRows.find(t => t.id === 'free')).toMatchObject({ parent_id: null, parent_note: null });
+  await expect.poll(() => rows.find(r => r.id === PHOTO).metadata.boards[BID].y).toBeGreaterThan(photoAt.y + 60);
   expect(errors).toEqual([]);
 });
 

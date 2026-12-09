@@ -25,7 +25,7 @@ const SOURCES = [{ key: 'ex-a', name: '가상매체', group: 'labor', lang: 'ko'
 const DETAIL = { level: 'full', summary: '가상 상세 요약.', key_sentences: [], relevance: null, implications: { kptu: '가상 시사점.', labor: '' }, related: [], generated_at: '2026-10-06T01:00:00Z', context_at: null };
 
 async function server(page, { refuseNew = false } = {}) {
-  const s = { hl: [], hlPosts: [], hlDeletes: [], memos: [], memoPosts: [], memoDeletes: [], refuseNew };
+  const s = { hl: [], hlPosts: [], hlDeletes: [], memos: [], memoPosts: [], memoDeletes: [], memoPatches: [], refuseNew };
   let n = 0;
   await page.route(SB + '/**', async route => {
     const req = route.request(), u = new URL(req.url()), p = u.pathname, method = req.method();
@@ -54,6 +54,7 @@ async function server(page, { refuseNew = false } = {}) {
         const row = { id: 'c4000000-0000-4000-8000-0000000000' + String(++n).padStart(2, '0'), target_type: body.target_type, target_id: body.target_id, target_title: body.target_title ?? null, body: body.body, quote: body.quote ?? null, kind: body.kind ?? null, created_at: `2026-12-08T02:${String(n).padStart(2, '0')}:00Z`, updated_at: `2026-12-08T02:${String(n).padStart(2, '0')}:00Z` };
         s.memoPosts.push(body); s.memos.unshift(row); return ok([row], 201);
       }
+      if (method === 'PATCH') { const m = s.memos.find(x => x.id === idOf()); s.memoPatches.push({ id: idOf(), ...body }); if (m) Object.assign(m, body); return ok(m ? [m] : []); }
       if (method === 'DELETE') { const id = idOf(), had = s.memos.some(m => m.id === id); if (had) s.memoDeletes.push(id); s.memos = s.memos.filter(m => m.id !== id); return ok(had ? [{ id }] : []); }
       return ok(s.memos);
     }
@@ -144,6 +145,29 @@ async function reload(page, width) {
   try { await expect(prose(page).locator('p').first()).toHaveText(QUOTE_LINE, { timeout: 15000 }); }
   catch { await openArticle(page, width); }
 }
+// 고른 글 [메모]로 메모 하나(그 자리 칠함).
+async function leaveMemo(page, s, body) {
+  const before = s.memoPosts.length;
+  await touchPick(page, QUOTE);
+  await bar(page).getByRole('button', { name: '메모', exact: true }).tap();
+  await page.locator('#kptuAskField').fill(body);
+  await page.locator('.kptu-ask-actions').getByRole('button', { name: '저장' }).tap();
+  await expect.poll(() => s.memoPosts.length).toBe(before + 1);
+  await expect(prose(page).locator('mark.hl-mark')).toHaveCount(1);
+  await page.evaluate(() => getSelection().removeAllRanges());
+}
+// 손가락 꾹 누르기(0.5초 넘게 움직이지 않고 → 뗌): CDP 터치로 누르고 기다렸다가 뗀다. 뜬 줄 메뉴(#rowMenu)를 돌려준다.
+async function holdOpen(page, loc) {
+  const b = await loc.boundingBox();
+  const x = b.x + Math.min(b.width / 2, 40), y = b.y + b.height / 2;
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] });
+  await page.waitForTimeout(700);
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  const menu = page.locator('#rowMenu');
+  await expect(menu).toBeVisible();
+  return menu;
+}
 const markBg = page => prose(page).locator('mark.hl-mark').first().evaluate(m => getComputedStyle(m).backgroundColor);
 
 // V90-HL3 시안 1-가 대조: 동그라미·높이 34px·세로 누르는 범위 44px·진한 색이 확실히 진함.
@@ -232,7 +256,7 @@ test.describe('폰 412 손가락', () => {
     expect(errors).toEqual([]);
   });
 
-  test('[메모] → 메모 표에 고른 글과 함께, 그 자리 칠함 + 문단 아래 한 줄(…, 누르면 펼침), 다시 불러와도 그대로', async ({ page }) => {
+  test('[메모] → 메모 표에 고른 글과 함께, 그 자리 칠함 + 문단 아래 한 줄(…, 누르면 고치는 칸에 전체), 다시 불러와도 그대로', async ({ page }) => {
     test.setTimeout(120000);
     const { errors, s } = await start(page, 412);
     await touchPick(page, QUOTE);
@@ -251,15 +275,16 @@ test.describe('폰 412 손가락', () => {
     const memoLine = p1.locator('.hl-memo-line');
     await expect(memoLine).toHaveCount(1);
     await expect(memoLine).toHaveAttribute('data-memo', LONG_MEMO);
-    await expect(memoLine).toHaveAttribute('aria-expanded', 'false');
     // 메모 글자는 글 칸 글자에 섞이지 않는다(형광 자리 계산·복사 글이 그대로).
     await expect(p1).toHaveText(QUOTE_LINE);
-    // 접힘: 한 줄(…), 누르면 펼침(여러 줄).
-    const h1 = (await memoLine.boundingBox()).height;
-    await memoLine.tap();
-    await expect(memoLine).toHaveAttribute('aria-expanded', 'true');
-    expect((await memoLine.boundingBox()).height).toBeGreaterThan(h1 * 1.5);
+    // 한 줄(…). HLM1: 누르면 펼침 대신 고치는 칸 — 긴 메모 전체가 칸에 들어 있다. 그대로 닫으면 저장 요청 없음.
     if (process.env.SHOT_DIR) await page.screenshot({ path: `${process.env.SHOT_DIR}/hl-memo-412.png` });
+    await memoLine.tap();
+    await expect(field).toBeVisible();
+    await expect(field).toHaveValue(LONG_MEMO);
+    await page.locator('.kptu-ask-actions').getByRole('button', { name: '취소' }).tap();
+    await expect(field).toBeHidden();
+    expect(s.memoPatches).toEqual([]);
 
     await reload(page, 412);
     await expect(prose(page).locator('p').first().locator('.hl-memo-line')).toHaveAttribute('data-memo', LONG_MEMO);
@@ -331,6 +356,80 @@ test.describe('폰 412 손가락', () => {
     expect(errors).toEqual([]);
   });
 
+  // HLM1(요청 #3944): 메모 줄을 누르면 바로 고치기, 꾹 누르면 메모 메뉴 [메모 수정]·[메모 삭제](글 전체 메뉴 아님), 삭제는 메모만(칠 그대로) + 되돌리기.
+  test('HLM1: 메모 줄 누르기 → 고치는 칸·저장, 꾹 누르기 → [메모 수정]·[메모 삭제]만, 삭제 뒤 칠은 남음·되돌리기', async ({ page }) => {
+    test.setTimeout(120000);
+    const { errors, s } = await start(page, 412);
+    await leaveMemo(page, s, '처음 메모');
+    const line = () => prose(page).locator('p').first().locator('.hl-memo-line');
+    await expect(line()).toHaveAttribute('data-memo', '처음 메모');
+    // ① 누르기 = 고치는 칸(지금 메모가 들어 있음) → 저장하면 서버 메모 줄을 고치고 그 줄 글자가 바뀐다.
+    await line().tap();
+    const field = page.locator('#kptuAskField');
+    await expect(field).toHaveValue('처음 메모');
+    await expect(page.locator('#kptuAskText')).toHaveText('메모 수정');
+    await field.fill('고친 메모');
+    await page.locator('.kptu-ask-actions').getByRole('button', { name: '저장' }).tap();
+    await expect.poll(() => s.memoPatches.length).toBe(1);
+    expect(s.memoPatches[0]).toMatchObject({ id: s.memos[0].id, body: '고친 메모' });
+    await expect(line()).toHaveAttribute('data-memo', '고친 메모');
+    await expect.poll(() => noticeText(page)).toContain('메모를 저장했어요');
+    expect(s.memoPosts.length).toBe(1);
+    // ② 꾹 누르기(0.5초) = 메모 줄 메뉴 두 줄만(글 전체 ⋯ 메뉴 아님).
+    const menu = await holdOpen(page, line());
+    await expect(menu.locator('button')).toHaveText(['메모 수정', '메모 삭제']);
+    await expect(page.locator('#ndObMenu:not([hidden])')).toHaveCount(0);
+    if (process.env.SHOT_DIR) await page.screenshot({ path: `${process.env.SHOT_DIR}/hl-memo-menu-412.png` });
+    // ③ [메모 삭제] → 메모만 지운다(칠은 그대로) + [되돌리기].
+    await menu.getByRole('button', { name: '메모 삭제' }).tap();
+    await expect.poll(() => s.memoDeletes.length).toBe(1);
+    expect(s.hlDeletes).toEqual([]);
+    await expect(line()).toHaveCount(0);
+    await expect(prose(page).locator('p').first().locator('mark.hl-mark')).toHaveText(QUOTE);
+    const note = page.locator('#kptuNotice:not([hidden])');
+    await expect(note.locator('.kptu-notice-text')).toContainText('메모를 삭제했어요');
+    await note.getByRole('button', { name: '되돌리기' }).tap();
+    await expect.poll(() => s.memoPosts.length).toBe(2);
+    expect(s.memoPosts[1]).toMatchObject({ target_id: KO, body: '고친 메모', quote: QUOTE });
+    await expect(line()).toHaveAttribute('data-memo', '고친 메모');
+    expect(errors).toEqual([]);
+  });
+
+  test('HLM1: 메모 없는 칠을 누르면 메뉴에 [메모 달기] → 저장하면 문단 아래 메모 줄, 다시 누르면 [메모 수정]', async ({ page }) => {
+    test.setTimeout(120000);
+    const { errors, s } = await start(page, 412);
+    await touchPick(page, QUOTE);
+    await bar(page).getByRole('button', { name: '형광펜 초록' }).tap();
+    await expect.poll(() => s.hlPosts.length).toBe(1);
+    const mark = prose(page).locator('mark.hl-mark');
+    await expect(mark).toHaveText(QUOTE);
+    await page.evaluate(() => getSelection().removeAllRanges());
+    const menu = page.locator('#hlMarkMenu');
+    await mark.first().tap();
+    await expect(menu).toBeVisible();
+    await expect(menu.locator('button.row-act')).toHaveText(['메모 달기', '복사', '삭제']);
+    if (process.env.SHOT_DIR) await page.screenshot({ path: `${process.env.SHOT_DIR}/hl-pen-menu-412.png` });
+    await menu.getByRole('button', { name: '메모 달기' }).tap();
+    const field = page.locator('#kptuAskField');
+    await expect(page.locator('#kptuAskText')).toHaveText('메모 달기');
+    await field.fill('칠에 단 메모');
+    await page.locator('.kptu-ask-actions').getByRole('button', { name: '저장' }).tap();
+    await expect.poll(() => s.memoPosts.length).toBe(1);
+    expect(s.memoPosts[0]).toMatchObject({ target_type: 'outside', target_id: KO, body: '칠에 단 메모', quote: QUOTE });
+    expect(s.hlPosts.length).toBe(1); // 이미 칠한 곳 — 다시 칠하지 않는다
+    await expect(prose(page).locator('p').first().locator('.hl-memo-line')).toHaveAttribute('data-memo', '칠에 단 메모');
+    // 메모가 있으면 같은 자리 메뉴는 [메모 수정] — 그 메모를 고친다.
+    await mark.first().tap();
+    await expect(menu.locator('button.row-act')).toHaveText(['메모 수정', '복사', '삭제']);
+    await menu.getByRole('button', { name: '메모 수정' }).tap();
+    await expect(field).toHaveValue('칠에 단 메모');
+    await field.fill('칠 메모 고침');
+    await page.locator('.kptu-ask-actions').getByRole('button', { name: '저장' }).tap();
+    await expect.poll(() => s.memoPatches.length).toBe(1);
+    await expect(prose(page).locator('p').first().locator('.hl-memo-line')).toHaveAttribute('data-memo', '칠 메모 고침');
+    expect(errors).toEqual([]);
+  });
+
   test('서버가 새 세 색을 아직 거절하면 한 줄 안내만, 옛 색은 그대로 칠해짐', async ({ page }) => {
     test.setTimeout(90000);
     const { errors, s } = await start(page, 412, { refuseNew: true });
@@ -385,5 +484,46 @@ test('PC 1280: 같은 한 줄, ⋯ 안 복사·공유·노트로, Esc는 목록 
   await expect(bar(page)).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(bar(page)).toBeHidden();
+  expect(errors).toEqual([]);
+});
+
+// HLM1 PC 1280: 메모 줄 우클릭 = 메모 줄 메뉴 두 줄(브라우저 메뉴·글 전체 ⋯ 메뉴 아님), Shift+F10도 같다. 누르기 = 고치는 칸.
+test('HLM1 PC 1280: 메모 줄 우클릭 → [메모 수정]·[메모 삭제]만, [메모 수정] 저장', async ({ page }) => {
+  test.setTimeout(90000);
+  const { errors, s } = await start(page, 1280);
+  await prose(page).locator('p').first().evaluate((el, q) => {
+    const node = [...el.childNodes].find(n => n.nodeType === 3 && n.data.includes(q));
+    const i = node.data.indexOf(q), r = document.createRange(); r.setStart(node, i); r.setEnd(node, i + q.length);
+    const sel = getSelection(); sel.removeAllRanges(); sel.addRange(r);
+  }, QUOTE);
+  await expect(bar(page)).toBeVisible();
+  await bar(page).getByRole('button', { name: '메모', exact: true }).click();
+  await page.locator('#kptuAskField').fill('피시 메모');
+  await page.locator('.kptu-ask-actions').getByRole('button', { name: '저장' }).click();
+  await expect.poll(() => s.memoPosts.length).toBe(1);
+  await page.evaluate(() => getSelection().removeAllRanges());
+  const line = prose(page).locator('p').first().locator('.hl-memo-line');
+  await expect(line).toHaveAttribute('data-memo', '피시 메모');
+  const prevented = page.evaluate(() => new Promise(done => document.addEventListener('contextmenu', e => done(e.defaultPrevented), { once: true })));
+  await line.click({ button: 'right' });
+  expect(await prevented).toBe(true);
+  const menu = page.locator('#rowMenu');
+  await expect(menu).toBeVisible();
+  await expect(menu.locator('button')).toHaveText(['메모 수정', '메모 삭제']);
+  await expect(page.locator('#ndObMenu:not([hidden])')).toHaveCount(0);
+  if (process.env.SHOT_DIR) await page.screenshot({ path: `${process.env.SHOT_DIR}/hl-memo-menu-1280.png` });
+  await menu.getByRole('button', { name: '메모 수정' }).click();
+  const field = page.locator('#kptuAskField');
+  await expect(field).toHaveValue('피시 메모');
+  await field.fill('피시 메모 고침');
+  await page.keyboard.press('Enter');
+  await expect.poll(() => s.memoPatches.length).toBe(1);
+  await expect(line).toHaveAttribute('data-memo', '피시 메모 고침');
+  // 누르기 = 고치는 칸(펼침 아님), Esc = 그대로.
+  await line.click();
+  await expect(field).toHaveValue('피시 메모 고침');
+  await page.keyboard.press('Escape');
+  await expect(field).toBeHidden();
+  expect(s.memoPatches.length).toBe(1);
   expect(errors).toEqual([]);
 });
