@@ -15,7 +15,7 @@ const APK='https://github.com/mj880616/work/releases/download/phone-app-v0.5.10/
 const LIST='https://github.com/mj880616/work/releases?q=phone-app-v&expanded=true';
 const SETUP='https://github.com/mj880616/work/releases/download/basket-pc-v0.6.0/BasketDropApp-win-Setup.exe';
 const PC_LIST='https://github.com/mj880616/work/releases?q=basket-pc-v&expanded=true';
-const PC_DESC='도우미는 WORK ON+ 자체가 아니에요. WORK ON+ [파일]에서 이 PC 폴더를 보고, 클라우드와 파일을 복사·옮기게 돕는 작은 프로그램이에요';
+const PC_DESC='이 프로그램은 WORK ON+ 자체가 아니에요. WORK ON+ [파일]에서 이 PC 폴더를 보고, 클라우드와 파일을 복사·옮기게 돕는 작은 프로그램이에요';
 const PC_BROWSER="WORK ON+는 크롬·엣지 같은 인터넷 브라우저에서 씁니다. PC에서는 브라우저로 열거나 크롬 '앱 설치'로 바탕화면에 두세요.";
 const INSTALL_FALLBACK='크롬·엣지 주소창 오른쪽의 설치 아이콘을 눌러 주세요(이미 설치했으면 바탕화면·시작 메뉴의 WORK ON+를 여세요)';
 // 브라우저가 진짜 설치 창을 보내더라도 시험이 흔들리지 않게 막는다(설치 창이 있는 경우는 가짜 이벤트로 따로 본다).

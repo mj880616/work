@@ -593,14 +593,14 @@ function paintMeetingUploads(){
 watchUploads(()=>{if(meetingSavePending)paintMeetingUploads()});
 // BIZ-저장먼저닫기: 창이 닫힌 뒤 고른 사진·자료를 공용 뒤 줄 한 묶음으로 넘긴다. 자료실 올리기를 불러오지 못하면 하단바 위 한 줄에 알리고 [다시 올리기]로 같은 파일을 다시 넘긴다(파일은 이 탭 메모리에만).
 // BIZ-보고할일정 PR D(요청 ⑤): picks = 쓰기 창에 미리 골라 둔 그 시각 사진(폰·원드라이브 칸). 창이 닫힌 뒤 여기서 파일로 만들어(prepareTimePhotos) 고른 사진·자료와 한 묶음으로 넘긴다(새 올리기 줄 없음).
-async function sendReportFiles(target,files,ready=null,picks=[]){if(picks?.length){const made=await prepareTimePhotos(target,picks);if(!made)return;files=[...files,...made]}if(!files.length)return;try{await (ready||ensureLibraryUpload());if(typeof window.KPTULibrary?.sendForMeeting!=='function')throw new Error('업무 자료 업로드를 불러오지 못했어요.');window.KPTULibrary.sendForMeeting(target,files)}catch(e){console.warn('report files hand-off failed',e);const photos=files.filter(file=>isPhotoFile?.(file)).length;announceDock({text:sendFailLine({badPhotos:photos,badFiles:files.length-photos}),note:'업무 자료 업로드를 불러오지 못했어요. 잠시 후 다시 올려 주세요.',error:true,ms:0,actions:[{label:'다시 업로드',aria:'못 올린 파일 다시 업로드',run:()=>sendReportFiles(target,files)}]})}}
+async function sendReportFiles(target,files,ready=null,picks=[]){if(picks?.length){const made=await prepareTimePhotos(target,picks);if(!made)return;files=[...files,...made]}if(!files.length)return;try{await (ready||ensureLibraryUpload());if(typeof window.KPTULibrary?.sendForMeeting!=='function')throw new Error('업무 자료 업로드를 불러오지 못했어요.');window.KPTULibrary.sendForMeeting(target,files)}catch(e){console.warn('report files hand-off failed',e);const photos=files.filter(file=>isPhotoFile?.(file)).length;announceDock({text:sendFailLine({badPhotos:photos,badFiles:files.length-photos}),note:'업무 자료 업로드를 불러오지 못했어요. 잠시 후 다시 올려 주세요.',error:true,ms:0,actions:[{label:'다시 올리기',aria:'못 올린 파일 다시 올리기',run:()=>sendReportFiles(target,files)}]})}}
 // 미리 골라 둔 사진을 파일로 만든다(한 장씩 원본 받기 — time-photos.js timePhotoFiles). 그동안은 하단바 위 한 줄 '사진 n장 준비 중'.
 // 읽지 못한 사진은 그 한 줄에 [다시 올리기](그 사진만 다시 읽어 같은 길로). 만드는 사이 계정이 바뀌면 보내지 않는다(null).
 async function prepareTimePhotos(target,picks){const who=user?.id||'';timePhotosPreparing++;const live=announceDock({text:`사진 ${picks.length}장 준비 중`,ms:0});let made={files:[],failed:picks};
   try{const m=await import('./time-photos.js');made=await m.timePhotoFiles(picks)}catch(e){console.warn('time photos prepare failed',e?.message||e)}
   finally{timePhotosPreparing--;live.close()}
   if(!who||user?.id!==who)return null;
-  if(made.failed.length)announceDock({text:sendFailLine({badPhotos:made.failed.length}),note:'사진을 읽지 못했어요. 폰·원드라이브 연결을 확인한 뒤 다시 올려 주세요.',error:true,ms:0,actions:[{label:'다시 업로드',aria:'못 올린 사진 다시 업로드',run:()=>sendReportFiles(target,[],null,made.failed)}]});
+  if(made.failed.length)announceDock({text:sendFailLine({badPhotos:made.failed.length}),note:'사진을 읽지 못했어요. 폰·원드라이브 연결을 확인한 뒤 다시 올려 주세요.',error:true,ms:0,actions:[{label:'다시 올리기',aria:'못 올린 사진 다시 올리기',run:()=>sendReportFiles(target,[],null,made.failed)}]});
   return made.files}
 // S46-20 사진 정리 ⑥(명진 11/01 01:04): 사진 줄 안 '그 시각 사진 [골라 붙이기]'(time-photos.js). 고른 사진만 위 사진 파일과 같은 길(저장할 때 차례로 올림, Drive 첨부).
 // BIZ-보고할일정 PR D: 일정에서 연 창(일정 id + 시각)이면 창을 열 때 그 시각 사진을 미리 골라 둔다(preset). [저장]하면 chosen()을 받아 창을 닫은 뒤 위 길로 올린다.

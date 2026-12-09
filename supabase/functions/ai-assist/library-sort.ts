@@ -4,6 +4,8 @@
 // - AI에는 폴더를 f1·f2…, 자료를 d1·d2… 짧은 번호로만 보낸다(실제 id 없음). 답의 번호를 서버가 실제 id로 바꾸고, 없는 번호는 버린다.
 // - 저장하지 않는다(제안만). 새 폴더도 화면에서 명진이 [옮기기]를 눌러야 만든다.
 // - 재료: 제목(없으면 파일 이름)·분류·이미 읽어 둔 본문 앞 300자(비밀 모양 가림, 연락처 지움). 새로 읽지 않는다.
+// - LIB-나누기재료사진설명: 서버가 미리 만들어 둔 기록 사진 설명(자료별 AI 요약 표의 'b1:' 지문 + 'photo:' 모델 행, library-files photo-brief)이
+//   있으면 desc(앞 200자, 같은 가림)로 더한다. 새로 만들지 않고, 없으면 그 자료 재료는 예전과 똑같다(desc 열쇠 없음).
 import { maskSecret } from "./note-secret.ts";
 import { OWNER_ROLE } from "./owner-role.ts"; // S67-51: 고정 '노동조합 …' 대신 부른 사람 프로필 소속·직책(보낼 때 바꿈)
 
@@ -12,6 +14,9 @@ export const LIBRARY_SORT_MAX_DOCS = 40;
 export const LIBRARY_SORT_MAX_FOLDERS = 300;
 export const LIBRARY_SORT_TEXT_CHARS = 300;
 export const LIBRARY_SORT_MAX_OUTPUT_TOKENS = 3000;
+export const LIBRARY_SORT_DESC_CHARS = 200;
+const PHOTO_BRIEF_HASH = /^b1:[0-9a-f]{32}$/;
+const PHOTO_BRIEF_MODEL = "photo:"; // library-files/photo-brief.ts PHOTO_BRIEF_MODEL_PREFIX 와 같은 값
 const CONTROL = /[\u0000-\u0008\u000b-\u001f\u007f-\u009f\u200b-\u200f\u202a-\u202e\u2028\u2029\u2060-\u2069]/;
 const PHONE = /(?:\+?82[-\s]?)?0\d{1,2}[-\s.]?\d{3,4}[-\s.]?\d{4}/g;
 const EMAIL = /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g;
@@ -28,7 +33,15 @@ export function parseLibrarySortRequest(b: Record<string, unknown>): LibrarySort
 }
 
 export type SortFolder = { id: string; name: string; parent_id: string | null };
-export type SortDoc = { id: string; title: string; category: string | null; text: string };
+export type SortDoc = { id: string; title: string; category: string | null; text: string; desc?: string };
+
+// 요약 표 행 → 사진 설명(없으면 ""). 'b1:' 지문이고 사진 설명 모델 행인 것만(글 자료의 한두 줄 요약·옛 행은 쓰지 않음).
+export function photoDescOf(row: Record<string, unknown> | null | undefined): string {
+  if (!row || typeof row !== "object") return "";
+  if (typeof row.content_hash !== "string" || !PHOTO_BRIEF_HASH.test(row.content_hash)) return "";
+  if (typeof row.summary_model !== "string" || !row.summary_model.startsWith(PHOTO_BRIEF_MODEL)) return "";
+  return typeof row.summary === "string" ? row.summary : "";
+}
 
 // 폴더 경로 이름(가 › 나 › 다). 순환이 있어도 멈춘다.
 export function folderPaths(folders: SortFolder[]): Map<string, string> {
@@ -51,12 +64,19 @@ export function librarySortMaterial(docs: SortDoc[], folders: SortFolder[], excl
   const paths = folderPaths(folders);
   const fref = new Map<string, string>(), dref = new Map<string, string>();
   const list = folders.filter((f) => !exclude.has(f.id)).slice(0, LIBRARY_SORT_MAX_FOLDERS).map((f, i) => { const ref = `f${i + 1}`; fref.set(ref, f.id); return { ref, path: cut(paths.get(f.id) ?? f.name, 200) }; });
-  const items = docs.map((d, i) => { const ref = `d${i + 1}`; dref.set(ref, d.id); return { ref, title: cut(clean(d.title), 120), category: d.category ? cut(d.category, 40) : "", text: cut(clean(d.text), LIBRARY_SORT_TEXT_CHARS) }; });
+  const items = docs.map((d, i) => {
+    const ref = `d${i + 1}`; dref.set(ref, d.id);
+    const item: Record<string, string> = { ref, title: cut(clean(d.title), 120), category: d.category ? cut(d.category, 40) : "", text: cut(clean(d.text), LIBRARY_SORT_TEXT_CHARS) };
+    const desc = cut(clean(d.desc ?? ""), LIBRARY_SORT_DESC_CHARS);
+    if (desc) item.desc = desc;
+    return item;
+  });
   return { material: JSON.stringify({ folders: list, documents: items }), fref, dref };
 }
 
 export const LIBRARY_SORT_INSTRUCTIONS = [
-  "너는 " + OWNER_ROLE + "의 자료실 정리를 돕는다. 사용자 메시지는 JSON 하나다: folders(ref, path = 폴더 경로 '가 › 나'), documents(ref, title, category, text = 본문 앞부분).",
+  "너는 " + OWNER_ROLE + "의 자료실 정리를 돕는다. 사용자 메시지는 JSON 하나다: folders(ref, path = 폴더 경로 '가 › 나'), documents(ref, title, category, text = 본문 앞부분, desc = 그림·사진 설명(있을 때만)).",
+  "그림·사진 자료는 제목이 기본 이름일 수 있으니 desc가 있으면 desc로 주제를 판단한다.",
   "자료마다 가장 알맞은 기존 폴더 하나를 folder에 ref로 고른다. 제목·분류·본문이 폴더 경로의 주제와 분명히 맞을 때만 고른다.",
   "기존 폴더 어디에도 담기 어렵고 비슷한 주제가 분명하면 new_name에 새 폴더 이름(짧은 명사, 20자 안)을 쓰고, new_parent에 그 새 폴더를 놓을 기존 폴더 ref(맨 위면 빈 문자열)를 쓴다. 이때 folder는 빈 문자열이다.",
   "비슷한 자료 여러 개는 같은 새 폴더 이름·같은 new_parent로 묶는다. 기존 폴더와 같은 이름의 새 폴더는 만들지 않는다.",

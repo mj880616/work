@@ -1612,6 +1612,9 @@ jobs:
       - name: Check business screen summary table group reading (WEEKLY-요약표사업관리마감)
         run: node --test tests/weekly-area-groups.test.mjs
 
+      - name: Check summary table groups from saved draft cells equal opened-file groups (PF2-요약표빠르게)
+        run: node --test tests/weekly-area-group-rows.test.mjs
+
       - name: Check business report one-line update (MTG-한줄업데이트)
         run: node --test tests/report-oneline.test.mjs
 

@@ -15,12 +15,14 @@ import androidx.work.WorkManager
 import androidx.work.Worker
 import androidx.work.WorkerParameters
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * S73-132 PHOTO-찾는말 ④ → ② PV2: 폰 사진 찾는 말 만들기(규칙은 PhotoWordsRules·PhotoClipRules, JVM 시험).
  * - 폰 앱 설정 줄 '폰 사진 찾는 말 만들기'(기본 켬, 사용자 결정 2026-11-30). 켜져 있고 폰 사진 보기가 있는 판(github)이면 WorkManager 주기 작업을 건다.
  * - 작업은 배터리 부족 아님·인터넷 연결일 때 돈다(충전·기기 쉼 조건 없음, 사용자 결정 2026-12-02). 6시간 주기(안전망) + 사진이 남으면 1분 뒤 바로 이어 하는 한 번짜리 작업, 한 번에 사진 300장 또는 8분.
- * - 서버 저장·사진 목록 읽기 실패는 Result.retry()(지수 간격)로 이어 한다. 로그인 풀림·사진 접근 없음은 앱을 열 때 다시 건다.
+ * - 서버 저장·사진 목록 읽기 실패·모델 못 엶·뜻밖의 오류는 Result.retry()(지수 간격)로 이어 한다. 로그인 풀림·사진 접근 없음은 앱을 열 때 다시 건다.
+ * - 서버가 거절한 줄(400)은 그 줄만 버리고 나머지를 저장한다. 주기·이어 하기 작업은 한 번에 하나만 돈다. 마지막 실행의 끝 모양·시각을 설정 줄에 보인다(요청 #3653).
  * - 사진마다 작은 그림(loadThumbnail, 원본 안 읽음)을 앱에 묶인 사진 뜻 모델(PhotoClip — 인식에 네트워크 안 씀)로 보고 한국어 낱말 사전
  *   (assets ko-dict.tsv = 저장소 app/photo-labels/ko-dict.tsv)에서 잘 맞는 낱말을, 글이 있을 법한 사진은 사진 속 글자 낱말도 골라 위젯 세션으로 서버 표에 넣는다.
  * - 옛 ML Kit 자동 말은 그대로 두고 새 모델로 처음부터 다시 훑어 더한다(겹치는 말은 서버가 하나로, 사람이 지운 말은 숨긴 채로 — 사용자 결정 2026-12-08).
@@ -34,6 +36,8 @@ object PhotoWords {
     private const val KEY_ON = "on"
     /** 진행 위치. 옛 ML Kit 훑기의 'progress'와 따로 둔다 → 새 모델은 처음부터 전체를 다시 훑는다. */
     private const val KEY_PROGRESS = "progress_clip"
+    /** 멈춤 기록(요청 #3653): 마지막으로 한 번 돈 끝 모양·시각. 이 폰의 작업 상태일 뿐 사용자 데이터가 아니다. */
+    private const val KEY_LAST = "last_run"
     const val TAG = "PhotoWords"
 
     /** 이 판에 기능이 있는지(플레이 판은 폰 사진 보기가 없어 사진 권한도 없다). */
@@ -53,6 +57,13 @@ object PhotoWords {
 
     fun saveProgress(context: Context, p: PhotoWordsRules.Progress) {
         prefs(context).edit().putString(KEY_PROGRESS, PhotoWordsRules.encode(p)).apply()
+    }
+
+    fun last(context: Context): PhotoWordsRules.Last? = PhotoWordsRules.decodeLast(prefs(context).getString(KEY_LAST, null))
+
+    fun saveLast(context: Context, end: PhotoWordsRules.End) {
+        if (end == PhotoWordsRules.End.Busy) return
+        prefs(context).edit().putString(KEY_LAST, PhotoWordsRules.encodeLast(PhotoWordsRules.Last(end, System.currentTimeMillis()))).apply()
     }
 
     private fun constraints(): Constraints {
@@ -114,7 +125,7 @@ object PhotoWords {
         val ids = list.map { it.id }
         val p = progress(context)
         val (done, total) = PhotoWordsRules.counted(ids, p)
-        return PhotoWordsRules.stateMessage(isOn(context), ready, done, total)
+        return PhotoWordsRules.stateMessage(isOn(context), ready, done, total, last(context))
     }
 
 }
@@ -123,9 +134,24 @@ object PhotoWords {
 class PhotoWordsWorker(context: Context, params: WorkerParameters) : Worker(context, params) {
     override fun doWork(): Result {
         val ctx = applicationContext
-        val d = PhotoWordsRules.decide(run(ctx))
-        if (d.chain) PhotoWords.continueSoon(ctx)
+        // 6시간 주기 작업과 이어 하기 작업이 겹치면 하나만 돈다(요청 #3653: 모델을 두 번 올려 메모리가 모자라거나 진행 위치를 서로 덮어쓰던 길).
+        val end = if (!RUNNING.compareAndSet(false, true)) PhotoWordsRules.End.Busy else try {
+            run(ctx)
+        } catch (e: Throwable) {
+            // 메모리 부족(OutOfMemoryError) 같은 오류도 '실패'로 끝내지 않는다 — 실패로 끝나면 이어 하기·다시 시도가 둘 다 끊긴다(요청 #3653).
+            Log.w(PhotoWords.TAG, "run " + e.javaClass.simpleName)
+            PhotoWordsRules.End.Crashed
+        } finally {
+            RUNNING.set(false)
+        }
+        WidgetGuard.run { PhotoWords.saveLast(ctx, end) }
+        val d = PhotoWordsRules.decide(end)
+        if (d.chain) WidgetGuard.run { PhotoWords.continueSoon(ctx) }
         return if (d.verdict == PhotoWordsRules.Verdict.Retry) Result.retry() else Result.success()
+    }
+
+    companion object {
+        private val RUNNING = AtomicBoolean(false)
     }
 
     private fun run(ctx: Context): PhotoWordsRules.End {
@@ -142,7 +168,7 @@ class PhotoWordsWorker(context: Context, params: WorkerParameters) : Worker(cont
         if (todo.isEmpty()) return PhotoWordsRules.End.Finished
         val session = WidgetGuard.get { WidgetHub.session(ctx) } ?: return PhotoWordsRules.End.SignedOut
         // 모델은 앱에 묶여 있다(인식에 네트워크를 쓰지 않음). 못 열면(모양 틀림·메모리) 아무것도 하지 않는다.
-        val clip = PhotoClip.open(ctx) ?: return PhotoWordsRules.End.Blocked
+        val clip = PhotoClip.open(ctx) ?: return PhotoWordsRules.End.ModelFailed
         clip.use {
             val until = SystemClock.elapsedRealtime() + PhotoWordsRules.RUN_MS
             for (chunk in todo.chunked(PhotoWordsRules.CHUNK)) {
@@ -151,13 +177,15 @@ class PhotoWordsWorker(context: Context, params: WorkerParameters) : Worker(cont
                 for (id in chunk) {
                     if (isStopped || SystemClock.elapsedRealtime() > until) break
                     val m = byId[id] ?: continue
-                    val words = WidgetGuard.get { scan(ctx, clip, m) }
+                    val words = scanOrNull(ctx, clip, m)
                     // 읽지 못한 사진(지워짐·깨짐)도 본 것으로 친다(다음에 막히지 않게). 다시 보내도 겹침 무시.
                     if (words != null) rows += PhotoWordsRules.rows(id, PhotoWordsRules.day(m.takenMs), words)
                     done += id
                 }
                 if (done.isEmpty()) break
-                val sent = session.sendPhotoWords(rows)
+                // 거절된 줄만 버리고 나머지는 저장한다(한 장의 낱말이 전체를 막지 않게 — 요청 #3653).
+                val (sent, dropped) = PhotoWordsRules.sendTolerant(rows) { session.sendPhotoWords(it) }
+                if (dropped > 0) Log.w(PhotoWords.TAG, "rejected " + dropped)
                 if (sent == PhotoWordsRules.Sent.Ok) {
                     p = PhotoWordsRules.advance(p, done, ids)
                     PhotoWords.saveProgress(ctx, p)
@@ -171,6 +199,12 @@ class PhotoWordsWorker(context: Context, params: WorkerParameters) : Worker(cont
             return PhotoWordsRules.endOf(null, ids, p)
         }
     }
+
+    /**
+     * 사진 한 장 보기. 읽지 못하면(지워짐·깨짐) null — 그 사진만 건너뛴다.
+     * 메모리 부족(OutOfMemoryError) 같은 Error는 건너뛰지 않고 이번 실행을 끝내 다시 시도한다(doWork가 Crashed로 받음) — 잠깐 모자란 메모리 때문에 사진을 '본 것'으로 치지 않게.
+     */
+    private fun scanOrNull(ctx: Context, clip: PhotoClip, m: PhoneMediaRules.Media): List<PhotoWordsRules.Word>? = WidgetGuard.get { scan(ctx, clip, m) }
 
     private fun scan(ctx: Context, clip: PhotoClip, m: PhoneMediaRules.Media): List<PhotoWordsRules.Word> {
         val side = PhotoWordsRules.THUMB
