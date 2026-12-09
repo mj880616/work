@@ -38,8 +38,17 @@ const clockOptions=options=>{
   const date=dateStyle?{year:'numeric',month:'numeric',day:'numeric'}:{};
   return {...date,...rest,hour:'2-digit',minute:'2-digit',hourCycle:'h23'};
 };
+// V93-PF1(요청 3880): 같은 옵션의 날짜 꼴 만들기(Intl.DateTimeFormat)는 한 번만 만들어 다시 쓴다 — 주간 보고처럼 줄 수백 개의 날짜를 쓰는 화면에서
+// 부를 때마다 새로 만들던 비용을 없앤다(결과 글자는 같다). 옵션 종류는 몇 가지뿐이고, 많아지면 처음부터 다시 모은다.
+const formatters=new Map();
+function seoulFormatter(options){
+  const key=JSON.stringify(options);
+  let f=formatters.get(key);
+  if(!f){if(formatters.size>=64)formatters.clear();f=new Intl.DateTimeFormat('ko-KR',{...clockOptions(options),timeZone:TIME_ZONE});formatters.set(key,f)}
+  return f;
+}
 export function formatSeoulTime(value,options={}){
-  return value?new Intl.DateTimeFormat('ko-KR',{...clockOptions(options),timeZone:TIME_ZONE}).format(instant(value)):'';
+  return value?seoulFormatter(options||{}).format(instant(value)):'';
 }
 export function formatMeetingTime(value,options={}){
   return formatSeoulTime(value,{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit',...options});
