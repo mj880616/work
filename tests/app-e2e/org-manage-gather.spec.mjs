@@ -2,9 +2,11 @@ import { appOrigin } from './helpers/test-origin.mjs';
 import {test,expect} from '@playwright/test';
 // S71-35 ORG-조직관리로모으기(2026-11-26 사용자 "관련 대상 현황 이것도 걍 없애 / 조직관리에서 추가수정 삭제 보관 가능하게",
 // "내 묶음도 여기서 삭제 조직 관리에서 처리 가능하게"):
-// - 머리줄: [W] 조직 관리 · 찾기 · ⋯ — [+ 담당조직] 없음. ⋯ 맨 위 '새 담당조직' ─ 부서·노조 묶음 만들기 ─ 그다음 원래 항목.
+// - 머리줄: [W] 조직 관리 · 찾기 · ⋯ — [+ 담당조직] 없음. ⋯ = [새 담당조직 · 목록 구분 만들기] ─ [쟁의 단계 관리 · 첨부 파일 저장 폴더… · '연락 없는 조직' 기준]
+//   ─ [여러 개 선택 · 휴지통](ORGM1, 2026-12-09 사용자 결정 — 요청 3940번).
 // - 보관(옛 '담당 조직에서 제외', 같은 값 org_order.hidden): 상세 ⋯·폰 줄 밀기 → 목록 맨 아래 접힌 '보관한 조직 n곳' → 줄 [꺼내기].
-// - 내 묶음(옛 내 프로필 칸): 목록 아래('연락 없는 조직' 줄 앞) 접힌 '내 묶음 n'. 만들기는 ⋯ 안, 초대 링크(?join=)로 오면 그 칸이 펼쳐진다. 서버 함수는 그대로(가짜 서버).
+// - 내 묶음: ORGM1(2026-12-09 사용자 결정)로 화면에서 내렸다 — 접힌 '내 묶음' 칸·⋯ 부서·노조 묶음 만들기 줄이 DOM에 없고 app_collab_*를 부르지 않는다.
+//   받은 초대 링크(?join=)는 주소에서 지우기만 한다(서버에 묻지 않음). 서버 함수는 그대로(가짜 서버로 부르지 않음을 본다).
 // 내 프로필에 두 칸이 없는 것은 profile-workplaces.spec.mjs가 본다. 이름은 모두 합성 값.
 const base=`${appOrigin}/tests/app-e2e/suborganization-filters-canonical-fixture.html`;
 const menuLabels=page=>page.locator('#soTeamMenu button').allTextContents().then(xs=>xs.map(x=>x.trim()));
@@ -22,18 +24,19 @@ async function swipe(row,dx){
 }
 const tap=async l=>{await l.dispatchEvent('pointerdown',{pointerType:'touch',isPrimary:true,bubbles:true});await l.dispatchEvent('click')};
 
-for(const width of [390,1280])test(`머리줄에 [+ 담당조직] 없음 · ⋯ 맨 위 '새 담당조직'으로 추가 · 구분선 뒤 부서·노조 묶음 만들기 ${width}px`,async({page})=>{
+for(const width of [390,1280])test(`머리줄에 [+ 담당조직] 없음 · ⋯ 항목·차례·구분선(ORGM1) · 맨 위 '새 담당조직'으로 추가 ${width}px`,async({page})=>{
  const errors=[];page.on('pageerror',e=>errors.push(e.message));
- await page.setViewportSize({width,height:860});await page.goto(base+'?orgs=none&collab');
+ await page.setViewportSize({width,height:860});await page.goto(base+'?orgs=order&collab');
  await expect(page.locator('#soTeamMore')).toBeVisible();
  await expect(page.locator('#soAddOrg,.so-team-add,#soAddOrgLink')).toHaveCount(0);
  await expect(page.locator('#soTeamTools button')).toHaveCount(1);
  const menu=await openScreenMenu(page);
- const labels=await menuLabels(page);
- expect(labels.slice(0,4)).toEqual(['새 담당조직','부서 묶음 만들기','노조 묶음 만들기','묶음 만들기']);
- // 구분선: '새 담당조직' ─ 묶음 만들기 둘 ─ 원래 항목
- const order=await menu.evaluate(m=>[...m.querySelectorAll('button,hr')].slice(0,6).map(x=>x.tagName==='HR'?'|':x.textContent.trim()));
- expect(order).toEqual(['새 담당조직','|','부서 묶음 만들기','노조 묶음 만들기','|','묶음 만들기']);
+ // ORGM1: [새 담당조직 · 목록 구분 만들기] ─ [쟁의 단계 관리 · 첨부 파일 저장 폴더…] ─ [여러 개 선택 · 휴지통]
+ const order=await menu.evaluate(m=>[...m.querySelectorAll('button,hr')].map(x=>x.tagName==='HR'?'|':x.textContent.trim()));
+ expect(order.map(x=>x.replace(/^휴지통( \d+)?$/,'휴지통'))).toEqual(['새 담당조직','목록 구분 만들기','|','쟁의 단계 관리','첨부 파일 저장 폴더…','|','여러 개 선택','휴지통']);
+ // 옛 항목·묶음 만들기 줄은 DOM에 없다
+ for(const old of ['부서 묶음 만들기','노조 묶음 만들기','묶음 만들기','조직 기록 자료 모으는 폴더','여러 개 선택해 삭제'])await expect(menu.getByRole('button',{name:old,exact:true})).toHaveCount(0);
+ await expect(page.locator('[data-so-collab-new]')).toHaveCount(0);
  await menu.getByRole('button',{name:'새 담당조직'}).click();
  await expect(page.locator('#soEditModal')).toBeVisible();await expect(page.locator('#soEditHeading')).toHaveText('담당조직 추가');
  await page.locator('#soEditName').fill('가상새지부');await page.locator('#soSaveOrg').click();await expect(page.locator('#soEditModal')).toBeHidden();
@@ -41,6 +44,13 @@ for(const width of [390,1280])test(`머리줄에 [+ 담당조직] 없음 · ⋯ 
  expect(await page.evaluate(()=>window.__orgPosts.length)).toBe(1);
  expect(await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(1);
  expect(errors).toEqual([]);
+});
+
+test('조직이 없고 고를 것이 없으면 [여러 개 선택] 없이 구분선이 겹치지 않는다',async({page})=>{
+ await page.setViewportSize({width:390,height:860});await page.goto(base+'?orgs=none');
+ const menu=await openScreenMenu(page);
+ const order=await menu.evaluate(m=>[...m.querySelectorAll('button,hr')].map(x=>x.tagName==='HR'?'|':x.textContent.trim()));
+ expect(order.map(x=>x.replace(/^휴지통( \d+)?$/,'휴지통'))).toEqual(['새 담당조직','목록 구분 만들기','|','쟁의 단계 관리','첨부 파일 저장 폴더…','|','휴지통']);
 });
 
 for(const width of [412,1280])test(`보관한 조직은 맨 아래 접힌 '보관한 조직 n곳' → 펼쳐 [꺼내기] · 상세 ⋯ [보관]·[꺼내기] · 값은 org_order.hidden 그대로 ${width}px`,async({page})=>{
@@ -93,7 +103,7 @@ test('폰 390 줄 밀기: 왼쪽 [보관][이름 바꾸기][삭제](밀기만으
  await tap(page.locator('#soOrganizationList [data-row-swipe-key="rename"]'));
  await expect(page.locator('#soEditHeading')).toHaveText('이름 바꾸기');await expect(page.locator('#soEditName')).toHaveValue(second);
  await page.locator('[data-so-close="soEditModal"]').click();await expect(page.locator('#soEditModal')).toBeHidden();
- // 오른쪽 밀기 = 이 화면의 '여러 개 선택해 삭제'를 그 줄로 연다(선택만, 서버 쓰기 없음)
+ // 오른쪽 밀기 = 이 화면의 '여러 개 선택'을 그 줄로 연다(선택만, 서버 쓰기 없음)
  await expect(async()=>{await swipe(r2,200);const pc=page.locator('#soOrganizationList [data-row-swipe-key="select"]');await expect(pc).toBeVisible({timeout:1000});await expect(page.locator('#soOrganizationList .so-pick-bar')).toBeHidden();await pc.dispatchEvent('click');if(!await page.locator('#soOrganizationList .so-pick-bar').isVisible())await pc.dispatchEvent('click');await expect(page.locator('#soOrganizationList .so-pick-bar')).toBeVisible({timeout:1000})}).toPass({timeout:10000});
  await expect(page.locator('#soOrganizationList [data-so-pick="ord-1"]')).toBeChecked();
  expect(await page.evaluate(()=>window.__orgDeletes)).toEqual([]);
@@ -112,66 +122,28 @@ test('밀기 [삭제]는 지금 [삭제]와 같은 길(휴지통 + 확인 그대
  await expect(rowById(page,FIRST)).toHaveCount(0);
 });
 
-for(const width of [390,1280])test(`내 묶음: 목록 맨 아래 접힌 '내 묶음 n' · 목록·관리(초대 링크·나가기) 그대로 · ⋯ [부서 묶음 만들기]로 만들기 ${width}px`,async({page})=>{
+for(const width of [412,1280])test(`내 묶음 칸·묶음 만들기는 화면에서 내림(ORGM1): DOM에 없고 묶음 서버 함수를 부르지 않는다 ${width}px`,async({page})=>{
  const errors=[];page.on('pageerror',e=>errors.push(e.message));
  await page.setViewportSize({width,height:900});await page.goto(base+'?orgs=order&collab=one');
- const fold=page.locator('#soOrganizationList details.so-collab');
- await expect(fold).toHaveCount(1);await expect(fold.locator(':scope > summary')).toHaveText('내 묶음1');
- await expect(fold).not.toHaveAttribute('open','');
- // 자리: 목록(보관한 조직 묶음) 바로 다음, '연락 없는 조직' 줄(있으면 맨 아래) 앞
- expect(await page.evaluate(()=>{const c=document.querySelector('#soOrganizationList details.so-collab'),n=c.nextElementSibling;return {prev:c.previousElementSibling?.matches('.so-excluded-group'),next:n?n.matches('[data-team-quiet]'):null}})).toEqual({prev:true,next:true});
- await fold.locator(':scope > summary').click();
- const g=fold.locator('[data-cg-group="g-1"]');await expect(g).toBeVisible();await expect(g.locator('.cg-gname')).toHaveText('가상노조 가상사업 부서');
- await g.locator(':scope > summary').click();
- await g.getByRole('button',{name:'초대 링크 만들기'}).click();
- await expect(fold.locator('[data-cg-link]')).toContainText('view=team');
- await expect(fold.locator('[data-cg-link]')).toContainText('join='+'b'.repeat(64));
- // 옛 칸의 [+ 만들기] 단추·초대 안내 두 줄은 없다(만들기는 ⋯ 안)
- await expect(fold.locator('[data-cg="new"]')).toHaveCount(0);
- // ⋯ [부서 묶음 만들기] → 접힌 칸 안에 만들기 칸
- await page.locator('[data-cg="link-close"]').click();
- await fold.locator(':scope > summary').click();await expect(fold).not.toHaveAttribute('open','');
- const menu=await openScreenMenu(page);await menu.getByRole('button',{name:'부서 묶음 만들기'}).click();
- await expect(fold).toHaveAttribute('open','');
- const form=fold.locator('[data-cg-form]');await expect(form).toBeVisible();await expect(form.locator('.cg-form-title')).toHaveText('부서 묶음 만들기');
- await expect(form.locator('[data-cg-in="union"]')).toBeFocused();
- await form.locator('[data-cg-in="union"]').fill('가상노조');await form.locator('[data-cg-in="dept"]').fill('새부서');
- await form.locator('[data-cg="form-ok"]').click();
- await expect(fold.locator(':scope > summary')).toHaveText('내 묶음2');
- const made=(await page.evaluate(()=>window.__collabCalls)).filter(c=>c.name==='app_collab_group_create');
- expect(made).toEqual([{name:'app_collab_group_create',body:{p_kind:'dept',p_union_name:'가상노조',p_dept_name:'새부서',p_agree:true}}]);
- // 나가기 = 지금 확인 그대로 → 서버 함수
- const g2=fold.locator('[data-cg-group="g-2"]');await g2.locator(':scope > summary').click();
- await g2.getByRole('button',{name:'묶음 나가기'}).click();
- await page.getByRole('button',{name:'나가기',exact:true}).click();
- await expect(fold.locator(':scope > summary')).toHaveText('내 묶음1');
- expect((await page.evaluate(()=>window.__collabCalls)).some(c=>c.name==='app_collab_leave'&&c.body.p_group==='g-2')).toBe(true);
- expect(await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(1);
+ await expect(page.locator('#soOrganizationList .so-row').first()).toBeVisible();
+ await expect(page.locator('#soOrganizationList details.so-archived')).toHaveCount(1);
+ await expect(page.locator('details.so-collab,#soCollabPanel,[data-team-collab],[data-cg-group],[data-cg-form]')).toHaveCount(0);
+ await expect(page.locator('#soOrganizationList')).not.toContainText('내 묶음');
+ await openScreenMenu(page);
+ await expect(page.locator('#soTeamMenu')).not.toContainText('묶음');
+ await page.keyboard.press('Escape');
+ expect(await page.evaluate(()=>window.__collabCalls||[])).toEqual([]);
  expect(errors).toEqual([]);
 });
 
-test('⋯ [노조 묶음 만들기]는 부서명 칸 없이 노조 묶음 만들기 칸을 연다',async({page})=>{
- await page.setViewportSize({width:390,height:900});await page.goto(base+'?orgs=order&collab');
- await expect(page.locator('#soOrganizationList details.so-collab summary')).toHaveText('내 묶음0');
- const menu=await openScreenMenu(page);await menu.getByRole('button',{name:'노조 묶음 만들기'}).click();
- const form=page.locator('#soOrganizationList details.so-collab[open] [data-cg-form]');await expect(form).toBeVisible();
- await expect(form.locator('.cg-form-title')).toHaveText('노조 묶음 만들기');await expect(form.locator('[data-cg-in="dept"]')).toHaveCount(0);
- await page.locator('[data-cg="form-cancel"]').click();await expect(form).toHaveCount(0);
- // 빈 칸 안내는 한 줄
- await expect(page.locator('#soCollabPanel .cg-muted')).toHaveCount(1);
-});
-
-test('초대 링크(?view=team&join=…)로 오면 접힌 내 묶음이 펼쳐지고 초대 카드가 보인다, 링크 글자는 주소에서 바로 지운다',async({page})=>{
+test('초대 링크(?view=team&join=…)로 와도 아무 일도 하지 않고 링크 글자만 주소에서 지운다(ORGM1)',async({page})=>{
  const errors=[];page.on('pageerror',e=>errors.push(e.message));
  const token='c'.repeat(64);
  await page.setViewportSize({width:390,height:900});await page.goto(base+'?orgs=order&collab&view=team&join='+token);
- const fold=page.locator('#soOrganizationList details.so-collab');
- await expect(fold).toHaveAttribute('open','');
- await expect(fold.locator('.cg-join-title')).toHaveText('묶음에 초대받았어요');
- expect(new URL(page.url()).searchParams.has('join')).toBe(false);
- const peek=(await page.evaluate(()=>window.__collabCalls)).find(c=>c.name==='app_collab_invite_peek');expect(peek.body).toEqual({p_token:token});
- await fold.getByRole('button',{name:'들어가기',exact:true}).click();
- await expect(fold.locator('[data-cg-group="g-in"]')).toBeVisible();
- await expect(fold.locator(':scope > summary')).toHaveText('내 묶음1');
+ await expect(page.locator('#soOrganizationList .so-row').first()).toBeVisible();
+ await expect.poll(()=>new URL(page.url()).searchParams.has('join')).toBe(false);
+ expect(new URL(page.url()).searchParams.get('orgs')).toBe('order'); // 다른 주소 칸은 그대로
+ await expect(page.locator('.cg-join,details.so-collab')).toHaveCount(0);
+ expect(await page.evaluate(()=>window.__collabCalls||[])).toEqual([]); // 초대 엿보기·들어가기 모두 부르지 않음
  expect(errors).toEqual([]);
 });
