@@ -43,6 +43,14 @@ test('정책: 스크립트는 eval·인라인 없이, 플러그인·base 바꾸�
   assert.equal(WEB2_REFERRER_POLICY, 'strict-origin-when-cross-origin');
 });
 
+// OPS1(#3646) CSP 2단계 준비: 지운 Web1 게시판 원문 읽기 주소와 쓰지 않는 실시간(wss:)은 정책에 없다(넓히지 않고 좁히기만).
+test('정책: 옛 Web1 게시판 원문 주소·wss: 없음, 앱 코드도 그 주소를 부르지 않는다', () => {
+  const connect = directive('connect-src');
+  assert.ok(!connect.includes('https://raw.githubusercontent.com'));
+  assert.ok(!connect.some(v => v.startsWith('wss:')));
+  for (const file of ['app/index.html', 'app/app.js', 'app/loader-v2.js']) assert.doesNotMatch(readFileSync(file, 'utf8'), /raw\.githubusercontent\.com/);
+});
+
 // SEC-Web2CSP I-5 보고 받는 곳: 보고 전용 정책에 report-to(새 방식)·report-uri(옛 방식)가 붙고, 둘 다 Edge csp-report 하나를 가리킨다.
 test('정책: report-to·report-uri가 Edge csp-report를 가리키고, 여전히 보고 전용(막는 정책에는 없음)', () => {
   assert.equal(CSP_REPORT_URL, 'https://xmlkxfjeagycwttklxjw.supabase.co/functions/v1/csp-report');
