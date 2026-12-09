@@ -49,7 +49,7 @@ test.describe('안드로이드 폰 브라우저',()=>{
     await expect(page.locator('[data-login-app-hint]')).toHaveText("받은 뒤 '알 수 없는 앱 설치 허용'을 한 번 켜야 해요");
     expect(seen.length).toBe(1);
     // BASKET-노조플러스업로드: 폰에서는 안드로이드 줄이 위, 그 아래 윈도우 PC 안내 한 줄(내려받기 버튼 없음).
-    await expect(page.locator('[data-login-pc-hint]')).toHaveText('윈도우 PC에서 열면 PC 파일 올리기 도우미를 받을 수 있어요');
+    await expect(page.locator('[data-login-pc-hint]')).toHaveText('윈도우 PC에서 열면 WORK ON+ 파일 올리기를 받을 수 있어요');
     await expect(page.locator('[data-login-pwa]')).toBeHidden(); // 폰에는 PC 앱 설치 없음
     await expect(page.locator('[data-login-pc-link]')).toHaveCount(0);
     const order=await page.locator('[data-login-pc],[data-login-app]').evaluateAll(list=>list.map(el=>el.hasAttribute('data-login-pc')?'pc':'android'));
@@ -101,14 +101,14 @@ test.describe('폰 앱 안',()=>{
 
 for(const width of [840,1280])test.describe(`PC·폴드 펼침 ${width}`,()=>{
   test.use({userAgent:PC,viewport:{width,height:900}});
-  test('로그인 화면: 맨 위 브라우저 안내 + [PC에 앱 설치], 그 아래 [PC 파일 올리기 도우미 내려받기] = 최신 Setup.exe + 설명·경고, 그 아래 안드로이드 안내',async({page})=>{
+  test('로그인 화면: 맨 위 브라우저 안내 + [PC에 앱 설치], 그 아래 [WORK ON+ 파일 올리기 내려받기] = 최신 Setup.exe + 설명·경고, 그 아래 안드로이드 안내',async({page})=>{
     const errors=[];page.on('pageerror',e=>errors.push(e.message));
     await noRealPrompt(page);await phoneAppJson(page);const seen=await pcAppJson(page);
     await login(page);
     const pcLink=page.locator('[data-login-pc-link]');
     await expect(pcLink).toBeVisible();
     await expect(pcLink).toHaveAttribute('href',SETUP);
-    await expect(pcLink).toHaveText('PC 파일 올리기 도우미 내려받기 (0.6.0)');
+    await expect(pcLink).toHaveText('WORK ON+ 파일 올리기 내려받기 (0.6.0)');
     await expect(page.locator('[data-login-pc-browser]')).toHaveText(PC_BROWSER);
     await expect(page.locator('[data-login-install]')).toHaveText('PC에 앱 설치');
     await expect(page.locator('[data-login-pc-hint]')).toHaveText(PC_DESC);
@@ -136,10 +136,10 @@ for(const width of [840,1280])test.describe(`PC·폴드 펼침 ${width}`,()=>{
   test('로그인 화면: 배포 파일이 없으면 PC 릴리스 목록으로',async({page})=>{
     await phoneAppJson(page);await pcAppJson(page,{missing:true});
     await login(page);
-    await expect(page.locator('[data-login-pc-link]')).toHaveText('PC 파일 올리기 도우미 내려받기');
+    await expect(page.locator('[data-login-pc-link]')).toHaveText('WORK ON+ 파일 올리기 내려받기');
     await expect(page.locator('[data-login-pc-link]')).toHaveAttribute('href',PC_LIST);
   });
-  test('계정 메뉴: [PC에 앱 설치] + 도우미 내려받기(최신 PC 설치 파일·판 번호), 누르면 브라우저 안내·설명·경고',async({page})=>{
+  test('계정 메뉴: [PC에 앱 설치] + WORK ON+ 파일 올리기 내려받기(최신 PC 설치 파일·판 번호), 누르면 브라우저 안내·설명·경고',async({page})=>{
     const errors=[];page.on('pageerror',e=>errors.push(e.message));
     await noRealPrompt(page);await phoneAppJson(page);await pcAppJson(page);
     await openHome(page);
@@ -148,7 +148,7 @@ for(const width of [840,1280])test.describe(`PC·폴드 펼침 ${width}`,()=>{
     await expect(row).toBeVisible();
     await expect(row).toHaveAttribute('href',SETUP);
     await expect(row.locator('[data-app-download-ver]')).toHaveText('0.6.0');
-    await expect(row.locator('.account-action-name')).toHaveText('WORK ON+ 파일 올리기 도우미 내려받기');
+    await expect(row.locator('.account-action-name')).toHaveText('WORK ON+ 파일 올리기 내려받기');
     const install=page.locator('#sidebarAccountPanel [data-app-install]');
     await expect(install).toHaveText('PC에 앱 설치');
     await shot(page,`${width}-2-account`);

@@ -95,7 +95,8 @@ export function placeRecords(records, fullTree) {
   const ordered = records.map((record, index) => ({record, index, node:nodes.get(record.id)}))
     .sort((a, b) => (a.node?.order ?? 0) - (b.node?.order ?? 0) || (b.record.first ? 1 : 0) - (a.record.first ? 1 : 0) || String(a.record.day).localeCompare(String(b.record.day)) || Date.parse(a.record.at) - Date.parse(b.record.at) || a.index - b.index);
   for (const {record, node} of ordered) {
-    const item = {day:record.day, text:record.text, requests:record.requests || [], ...(record.file ? {file:record.file} : {}), ...(record.body ? {body:record.body} : {})};
+    // V93-BR6: 사업 보고 줄은 그 보고 id(meeting)·한 줄 업데이트 표시를 함께 — 요약표 칸에 바탕 글로 한 번 덧붙일 때 열쇠(business-now-model.mjs autoItems).
+    const item = {day:record.day, text:record.text, requests:record.requests || [], ...(record.file ? {file:record.file} : {}), ...(record.body ? {body:record.body} : {}), ...(record.meeting ? {meeting:String(record.meeting)} : {}), ...(record.oneline ? {oneline:true} : {})};
     if (!node) {
       const name = record.name || UNSORTED;
       if (!others.has(name)) others.set(name, {items:[], folded:[], dropped:[]});
