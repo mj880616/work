@@ -185,6 +185,34 @@ test('자료실 폰 412: 폴더 그림 열림/닫힘·점 없음·⋯ 그 폴더
   expect(errors).toEqual([]);
 });
 
+// STAB-흔들림 #3654: [‹]로 나무에 돌아오며 닫은 '그 폴더만' 겹의 뒤로가기가 아직 오지 않았을 때 ⋯를 눌러도, 그 늦은 뒤로가기가
+// 막 연 메뉴를 닫지 않는다(공용 메뉴는 앞 겹의 뒤로가기가 온 뒤에 제 기록 칸을 넣는다 — menu-dismiss.js menusSettling).
+// [‹] 누름과 ⋯ 누름을 한 작업 안에서 차례로 일으켜, 뒤로가기가 오기 전에 메뉴가 열리는 순간을 일부러 만든다.
+test('파일 폰 412: [‹]로 나무에 돌아온 바로 그때 ⋯를 눌러도 메뉴가 열린 채 남는다', async ({ page }) => {
+  const { start, openFiles, phoneFolder } = await import('./helpers/files-server.mjs');
+  const { errors } = await start(page, 412);
+  await openFiles(page, 412);
+  const tree = page.locator('#filesRoot [data-fx-tree]');
+  const box = tree.locator('[data-fx-box="od"] [data-fx-fold="od:OD!2"]');
+  await expect(box).toBeVisible();
+  await phoneFolder(page, 'od', 'OD!2');
+  await expect(tree).toBeHidden();
+  await page.evaluate(() => {
+    document.querySelector('#filesRoot [data-fx-list] [data-fx-up]').click();
+    document.querySelector('#filesRoot [data-fx-tree] [data-fx-fold="od:OD!1"] [data-fx-tmenu]').click();
+  });
+  const enter = page.locator('#rowMenu').getByRole('button', { name: '이 폴더로 들어가기' });
+  await expect(enter).toBeVisible();
+  // 겹의 뒤로가기가 다 온 뒤에도 열린 채다.
+  await page.waitForFunction(() => !window.KPTURouter?.layer?.settling?.());
+  await expect(enter).toBeVisible();
+  await enter.click();
+  await expect(tree).toBeHidden();
+  await page.goBack();
+  await expect(tree).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
 // [파일](② S51-12): 폰 나무 = '최근' 상자 + 별표·큰 파일 상자 + 저장소마다 상자(머리를 누르면 접기). 폴더는 그 자리에서 하위 폴더·파일까지,
 // 파일이 많으면 5개 + 'n개 더 보기'. ⋯ = 그 폴더만(폴더 목록 화면), [‹]·뒤로 키 = 펼친 자리 그대로 나무(S69-99: 두 손가락은 줄 크기).
 test('파일 폰 412: 저장소 상자·그 자리 펼치기(파일까지)·n개 더 보기·⋯ 그 폴더만·뒤로 키로 나무', async ({ page }) => {

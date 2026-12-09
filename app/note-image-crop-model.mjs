@@ -97,3 +97,52 @@ export const cropName = (when = new Date()) => {
   const p = n => String(n).padStart(2, '0');
   return `사진 자름 ${when.getFullYear()}${p(when.getMonth() + 1)}${p(when.getDate())}-${p(when.getHours())}${p(when.getMinutes())}${p(when.getSeconds())}.jpg`;
 };
+
+// ── 칸에 맞춰 자르기(NOTE-사진칸자르기, 이슈 3663): 사진 묶음 칸(4:3)에 사진을 꽉 채우고 확대·옮겨 자른 자리만 정한다(원본 파일은 그대로).
+// 상태 {z, px, py}: z = 칸에 꽉 찬 크기의 몇 배(1~4), px·py = 보이는 부분(0~1, CSS object-position과 같은 뜻 — 칸 밖으로 넘친 길이 중 왼쪽·위로 밀린 몫).
+// 저장 값은 사진 마디의 zoom(%, 100은 저장 안 함)·posx·posy(0~100, 50은 저장 안 함) — ed-schema.mjs photoLook, 그리기는 ed-doc.css .ed-zoom.
+// 창(note-image-crop.js openFrameCrop)과 칸(ed-doc.css)이 같은 식이라 창에서 본 모양 그대로 칸에 보인다:
+//   그린 배율 s = 꽉 참 배율 c × z, 사진 왼쪽 끝 = −(사진 폭×s − 칸 폭) × px.
+export const FRAME_RATIO = 4 / 3;
+export const ZOOM_MIN = 1, ZOOM_MAX = 4;
+export const ZOOM_STEP = 0.25;   // [+]·[−] 한 번
+const clamp01 = v => Math.min(1, Math.max(0, v));
+const zoomIn = z => Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, finite(z) ? z : ZOOM_MIN));
+/** 저장된 사진 마디 값 → 창의 처음 상태. 값이 없거나 이상하면 꽉 참·가운데. */
+export function frameStart(attrs = {}) {
+  const pct = (v, lo, hi, d) => (typeof v === 'number' && Number.isInteger(v) && v >= lo && v <= hi ? v : d);
+  return {z: pct(attrs.zoom, 100, 400, 100) / 100, px: pct(attrs.posx, 0, 100, 50) / 100, py: pct(attrs.posy, 0, 100, 50) / 100};
+}
+/** 창 상태 → 사진 마디에 저장할 값(정수 %, 기본값은 null = 저장 안 함). */
+export function frameSaved(st) {
+  const zoom = Math.round(zoomIn(st.z) * 100), posx = Math.round(clamp01(st.px) * 100), posy = Math.round(clamp01(st.py) * 100);
+  return {zoom: zoom === 100 ? null : zoom, posx: posx === 50 ? null : posx, posy: posy === 50 ? null : posy};
+}
+/** 사진(W×H)을 칸(Fw×Fh)에 그릴 자리: 배율 s, 그린 크기 w·h, 칸 기준 왼쪽 위 left·top(0 이하), 넘친 길이 ox·oy. */
+export function frameFit(W, H, Fw, Fh, st) {
+  const c = W > 0 && H > 0 ? Math.max(Fw / W, Fh / H) : 1, s = c * zoomIn(st.z);
+  const w = W * s, h = H * s, ox = Math.max(0, w - Fw), oy = Math.max(0, h - Fh);
+  return {c, s, w, h, ox, oy, left: -ox * clamp01(st.px), top: -oy * clamp01(st.py)};
+}
+// 넘친 길이가 거의 없는 쪽(사진이 칸과 딱 맞는 쪽)은 보이는 부분 값을 그대로 둔다(움직일 곳이 없다).
+const posOf = (edge, over, keep) => (over > 0.5 ? clamp01(-edge / over) : keep);
+/** 끌어 옮기기: 사진을 화면에서 (dx, dy)px 옮긴 상태. 칸 밖으로 빈 곳이 보이지 않게 멈춘다. */
+export function framePan(W, H, Fw, Fh, st, dx, dy) {
+  const g = frameFit(W, H, Fw, Fh, st);
+  return {z: zoomIn(st.z), px: posOf(g.left + dx, g.ox, st.px), py: posOf(g.top + dy, g.oy, st.py)};
+}
+/** 확대·축소: 칸 안의 한 점(fx, fy — 손가락 사이 가운데·휠 자리·칸 가운데)이 가리키던 사진 자리를 그대로 두고 배율을 z로. */
+export function frameZoom(W, H, Fw, Fh, st, z, fx = Fw / 2, fy = Fh / 2) {
+  const g = frameFit(W, H, Fw, Fh, st), nz = zoomIn(z);
+  const u = (fx - g.left) / g.s, v = (fy - g.top) / g.s; // 그 점이 가리키는 사진 자리(사진 픽셀)
+  const n = frameFit(W, H, Fw, Fh, {z: nz, px: 0, py: 0});
+  return {z: nz, px: posOf(fx - u * n.s, n.ox, st.px), py: posOf(fy - v * n.s, n.oy, st.py)};
+}
+/** 같은 모양인가(저장 값 기준). */
+export const sameFrame = (a, b) => { const x = frameSaved(a), y = frameSaved(b); return x.zoom === y.zoom && x.posx === y.posx && x.posy === y.posy; };
+/** 칸 크기: 창 안 자리(roomW×roomH)에 4:3 칸이 들어가는 가장 큰 크기(정수 px). */
+export function frameBox(roomW, roomH, ratio = FRAME_RATIO) {
+  let w = Math.max(80, roomW), h = w / ratio;
+  if (h > roomH) { h = Math.max(60, roomH); w = h * ratio; }
+  return {w: Math.round(w), h: Math.round(h)};
+}

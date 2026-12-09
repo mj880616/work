@@ -10,7 +10,7 @@ import { pickReportFilter } from './helpers/report-filter.mjs';
 // 폰·폴드 = 앱 머리 줄 하나 [W] 사업 관리 · [전체 ▾] · n건 ……… 찾기 · [+]. 예전 둘째 줄(날짜 ‹ ›·녹음 ●·⋯)은 없다.
 // 머리줄 오른쪽 끝 순서는 SAVED-머리한줄(S71-26) 규칙 '… · 찾기 · [+]'(+가 맨 오른쪽, S71-43에서 맞춤).
 // PC = 화면 안 첫 줄 하나 [고르기 상자들] · n건 ……… [+]. 주 넘기기 ‹ 11.23~11.29 ›는 '이번 주 주간 보고' 상자 제목 줄.
-// [+] 메뉴 = [새 사업 보고][녹음] / 구분선 / [사업영역 관리](옅은 글자). '쓰는 법'은 없다.
+// [+] 메뉴 = [새 사업 보고] / 구분선 / [사업영역 관리](옅은 글자). '쓰는 법'·[녹음](V93-RM1 2026-12-09 사용자 결정으로 삭제)은 없다.
 // (예전 S71-10 report-filter-chip-week.spec.mjs '주 줄 첫 줄 안'은 이 결정으로 거두고 이 시험이 대신한다. 모든 이름은 합성 값.)
 test.use({timezoneId: 'Asia/Seoul'});
 const SB = 'https://xmlkxfjeagycwttklxjw.supabase.co';
@@ -172,24 +172,23 @@ for (const width of [390, 1280]) test(`${width}: ‹ ›(주간 보고 상자 �
 
 const ITEMS = el => [...el.querySelectorAll('button, hr')].filter(e => e.getClientRects().length).map(e => e.tagName === 'HR' ? '—' : e.textContent.trim());
 
-test('1280: [+] 메뉴 = 새 사업 보고 · 녹음 / 구분선 / 사업영역 관리(옅은 글자) — 쓰는 법 없음, 녹음·사업영역 관리·새 사업 보고가 여기서 열림', async ({page}) => {
+// V93-RM1(2026-12-09 사용자 결정 '녹음 기능 전체 삭제, 녹음은 앱 밖에서만'): [+] 메뉴에 [녹음] 줄이 없다 — 폰 앱 안(옛 녹음기 이름이 있어도)도 같다.
+test('1280: [+] 메뉴 = 새 사업 보고 / 구분선 / 사업영역 관리(옅은 글자) — 녹음·쓰는 법 없음, 사업영역 관리·새 사업 보고가 여기서 열림', async ({page}) => {
   await open(page, 1280);
-  await page.waitForFunction(() => !!window.KPTUMeetingRecorder); // 녹음기는 첫 화면 뒤에 붙는다(loader-v2.js)
   const add = page.locator('#newMeetingBtn'), menu = page.locator('#bizAddMenu');
   await add.click();
   await expect(menu).toBeVisible();
   await expect(add).toHaveAttribute('aria-expanded', 'true');
-  // 녹음 가능 브라우저(PC)면 세 줄과 구분선 하나.
-  expect(await menu.evaluate(ITEMS)).toEqual(['새 사업 보고', '녹음', '—', '사업영역 관리']);
+  expect(await menu.evaluate(ITEMS)).toEqual(['새 사업 보고', '—', '사업영역 관리']);
   await expect(menu.locator('hr[role="separator"]')).toHaveCount(1);
+  await expect(menu.locator('[data-report-rec]')).toHaveCount(0);
   const [areaColor, newColor] = await Promise.all([menu.locator('[data-report-areas]').evaluate(e => getComputedStyle(e).color), menu.locator('[data-report-new]').evaluate(e => getComputedStyle(e).color)]);
   expect(areaColor).not.toBe(newColor);
   await expect(menu).not.toContainText('쓰는 법');
-  // 녹음: 녹음기(meeting-recorder.js)의 시작 길을 부른다(마이크는 시험에서 켜지 않는다 — 시작 함수만 바꿔 끼워 확인).
-  await page.evaluate(() => { window.__recStarted = 0; window.KPTUMeetingRecorder.startRecord = () => { window.__recStarted++; }; });
-  await menu.locator('[data-report-rec]').click();
-  await expect(menu).toBeHidden();
-  await expect.poll(() => page.evaluate(() => window.__recStarted)).toBe(1);
+  await expect(menu).not.toContainText('녹음');
+  expect(await page.evaluate(() => 'KPTUMeetingRecorder' in window || 'KPTUPhoneRecorder' in window)).toBe(false);
+  await expect(page.locator('#recBand, #phoneRecBand, #recPendingLine')).toHaveCount(0);
+  await page.keyboard.press('Escape');
   // 사업영역 관리: 사업영역 관리 창.
   await add.click();
   await menu.locator('[data-report-areas]').click();
@@ -202,7 +201,7 @@ test('1280: [+] 메뉴 = 새 사업 보고 · 녹음 / 구분선 / 사업영역 
   await expect(page.locator('#reportKindSheet')).toBeVisible();
 });
 
-test('390: 폰 [+] 메뉴 — 녹음기가 없으면 두 줄(새 사업 보고 / 사업영역 관리), 폰 앱 녹음기가 있으면 녹음 줄이 생기고 그 녹음기를 시작', async ({page}) => {
+test('390: 폰 [+] 메뉴 — 두 줄(새 사업 보고 / 사업영역 관리), 옛 폰 앱 녹음기 이름이 창에 있어도 녹음 줄은 생기지 않는다', async ({page}) => {
   await open(page, 390);
   const add = page.locator('#newMeetingBtn'), menu = page.locator('#bizAddMenu');
   // 앱 머리 줄 안의 [+].
@@ -211,17 +210,11 @@ test('390: 폰 [+] 메뉴 — 녹음기가 없으면 두 줄(새 사업 보고 /
   expect(await menu.evaluate(ITEMS)).toEqual(['새 사업 보고', '—', '사업영역 관리']);
   await page.keyboard.press('Escape');
   await expect(menu).toBeHidden();
-  // 폰 앱 녹음기(phone-recorder.js가 붙이는 KPTUPhoneRecorder)와 같은 모양의 대역.
-  await page.evaluate(() => { window.__phoneRec = 0; window.KPTUPhoneRecorder = {recordItem: () => ({shown: true, disabled: false, label: '녹음', pressed: false}), startRecord: () => { window.__phoneRec++; }}; });
+  // 예전 폰 앱 녹음기(phone-recorder.js가 붙이던 KPTUPhoneRecorder) 모양의 대역을 넣어도 메뉴는 그것을 읽지 않는다.
+  await page.evaluate(() => { window.KPTUPhoneRecorder = {recordItem: () => ({shown: true, disabled: false, label: '녹음', pressed: false}), startRecord: () => {}}; });
   await add.click();
-  expect(await menu.evaluate(ITEMS)).toEqual(['새 사업 보고', '녹음', '—', '사업영역 관리']);
-  await menu.locator('[data-report-rec]').click();
-  await expect.poll(() => page.evaluate(() => window.__phoneRec)).toBe(1);
-  // 녹음 중이면 '녹음 중'으로 꺼진다.
-  await page.evaluate(() => { window.KPTUPhoneRecorder.recordItem = () => ({shown: true, disabled: true, label: '녹음 중', pressed: true}); });
-  await add.click();
-  await expect(menu.locator('[data-report-rec]')).toHaveText('녹음 중');
-  await expect(menu.locator('[data-report-rec]')).toBeDisabled();
+  expect(await menu.evaluate(ITEMS)).toEqual(['새 사업 보고', '—', '사업영역 관리']);
+  await expect(menu.locator('[data-report-rec]')).toHaveCount(0);
 });
 
 test('390: 기간 정하기 창은 첫 줄 아래 한 칸, 정한 기간은 첫 줄 건수 앞에 [기간 ×]', async ({page}) => {

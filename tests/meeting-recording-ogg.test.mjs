@@ -7,7 +7,6 @@ import {readFileSync} from 'node:fs';
 import * as ogg from '../supabase/functions/meeting-transcribe/ogg.mjs';
 import * as m from '../supabase/functions/meeting-transcribe/model.mjs';
 import {joinPieces} from '../supabase/functions/meeting-transcribe/recording.mjs';
-import {transcribeFailText,TRANSCRIBE_DISCONNECTED} from '../app/meeting-transcript-model.mjs';
 
 const read=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8');
 
@@ -153,35 +152,18 @@ test('Edge: 전사 전에 Ogg를 고쳐 보내고(원본 Drive 파일은 그대�
   assert.doesNotMatch(index,/console\.warn\([^)]*(file\.uri|drive_file_id|text)/);
 });
 
-test('실패 코드: Gemini 답 상태 → 코드, 화면 갈래(전사 서비스·파일 형식), 서버 문구 = 화면 문구',()=>{
+test('실패 코드: Gemini 답 상태 → 코드, 서버 갈래(전사 서비스·파일 형식)마다 서버 문구·상태',()=>{
   assert.equal(m.geminiCode(400),'gemini_rejected');assert.equal(m.geminiCode(422),'gemini_rejected');
   assert.equal(m.geminiCode(504),'gemini_timeout');assert.equal(m.geminiCode(500),'gemini_failed');assert.equal(m.geminiCode(429),'gemini_failed');
   for(const [code,kind] of Object.entries(m.FAIL_KIND)){
     assert.ok(m.MESSAGES[code],code);assert.ok(m.STATUS[code],code);
-    assert.equal(transcribeFailText(m.MESSAGES[code]),m.MESSAGES[code],'화면이 서버 줄을 그대로 보여 줌: '+code);
-    assert.equal(transcribeFailText(code),m.MESSAGES[code]);
     if(kind==='format'&&code!=='bad_type')assert.match(m.MESSAGES[code],/형식/);
     if(kind==='gemini')assert.match(m.MESSAGES[code],/전사 서비스\(Gemini\)/);
   }
   assert.match(m.MESSAGES.bad_format,/Drive에 그대로/);
-  // 세 갈래 문구가 서로 다르다.
-  const texts=new Set([m.MESSAGES.gemini_failed,m.MESSAGES.gemini_file_failed,TRANSCRIBE_DISCONNECTED]);assert.equal(texts.size,3);
+  // 두 갈래 문구가 서로 다르다.
+  assert.notEqual(m.MESSAGES.gemini_failed,m.MESSAGES.gemini_file_failed);
 });
 
-test('연결 끊김: 화면이 받은 시간 초과·네트워크 오류·서버 강제 종료(546·504 일반 글)는 따로 알린다',()=>{
-  assert.equal(transcribeFailText({code:'timeout',message:'요청 시간이 초과되었습니다. 다시 시도해 주세요.'}),TRANSCRIBE_DISCONNECTED);
-  assert.equal(transcribeFailText({code:'network_error',message:'네트워크 연결을 확인한 뒤 다시 시도해 주세요.'}),TRANSCRIBE_DISCONNECTED);
-  assert.equal(transcribeFailText({status:546,code:'http_546',message:'요청 실패 546'}),TRANSCRIBE_DISCONNECTED);
-  assert.equal(transcribeFailText({status:504,code:'http_504',message:'요청 실패 504'}),TRANSCRIBE_DISCONNECTED);
-  // 서버가 정한 504(Gemini 늦음)는 그 줄 그대로.
-  assert.equal(transcribeFailText({status:504,code:'http_504',message:m.MESSAGES.gemini_timeout}),m.MESSAGES.gemini_timeout);
-  assert.equal(transcribeFailText({status:422,code:'http_422',message:m.MESSAGES.bad_format}),m.MESSAGES.bad_format);
-  assert.match(transcribeFailText({status:500,message:'요청 실패 500'}),/^전사하지 못했어요/);
-  assert.match(transcribeFailText(null),/^전사하지 못했어요/);
-});
-
-// S61-5 REC-전사삭제(명진 11/13): 세 화면 모두 전사를 하지 않으므로 전사 실패 글(transcribeFailText)을 부르지 않는다. 녹음 저장 실패는 오류 객체째 saveFailText로.
-test('지금은 없음: 화면 두 곳(폰 녹음·노트북 녹음)이 전사 실패 글을 쓰지 않고, 녹음 저장 실패는 오류 객체째 넘긴다',()=>{
-  for(const f of ['app/phone-recorder-core.mjs','app/meeting-recorder.js'])assert.doesNotMatch(read(f),/transcribeFailText/,f);
-  for(const f of ['app/phone-recorder-core.mjs','app/meeting-recorder.js'])assert.match(read(f),/saveFailText\(e,/,f);
-});
+// V93-RM1(2026-12-09 사용자 결정 '올린 녹음 파일을 글로 바꾸는 기능도 같이 지워'): 화면 쪽 전사 실패 글(transcribeFailText·TRANSCRIBE_DISCONNECTED)은 지웠다.
+// 위 서버(Edge) 규칙은 함수가 남아 있어 그대로 본다. 없음 확인은 tests/recording-removed.test.mjs.

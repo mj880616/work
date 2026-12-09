@@ -10,7 +10,7 @@ import * as sj from '../supabase/functions/meeting-transcribe/server-job.mjs';
 import {Fail,MESSAGES,STATUS} from '../supabase/functions/meeting-transcribe/model.mjs';
 import {parseMeetingDraft} from '../supabase/functions/meeting-ai-draft/parse.mjs';
 import * as appModel from '../app/meeting-transcript-model.mjs';
-import {failText} from '../app/meeting-server-job.mjs';
+import {joinFailText,joinUnknown} from '../app/meeting-server-job.mjs';
 
 const read=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8');
 const id=n=>`${String(n).padStart(8,'0')}-0000-4000-8000-000000000000`;
@@ -212,10 +212,10 @@ test('DB 함수 오류 → 실패 코드: 고정 글자 6개만 바꾸고, 그 �
   for(const c of ['PGRST202','42883','42P01','PGRST205'])assert.equal(jj.joinRpcCode({code:c,message:'x'}),'jobs_unavailable',c);
   assert.equal(jj.joinRpcCode(null),'');
   // 새 실패 코드는 서버 문구·HTTP 상태·화면 문구가 모두 있다(없으면 Fail이 failed로 바꿔 버린다).
-  const generic=failText('__unknown__');
+  const generic=joinFailText('__unknown__');
   for(const c of [...Object.values(map),'no_first_transcript','bad_target','text_too_long']){
     assert.equal(new Fail(c).code,c,c);assert.ok(MESSAGES[c]&&STATUS[c]>=400,c);
-    assert.notEqual(failText(c),generic,c);assert.ok(failText(c).length<=70,c);
+    assert.notEqual(joinFailText(c),generic,c);assert.ok(joinFailText(c).length<=70,c);
     assert.match(c,/^[a-z_]{1,40}$/,'작업 행 error_code 제약');
   }
   // apply 답: 이번에 적용 / 앞 실행이 이미 적용 / 없는 작업 / 적용할 차례 아님.
@@ -429,9 +429,8 @@ test('표가 아직 없으면(적용 전) 모름(jobs_unavailable): 시작·목�
   assert.equal(await code(jj.joinCandidates(w.io(ME),ME,{job_id:w.J.id})),'jobs_unavailable');
   assert.equal(await code(jj.joinCandidates(w.io(ME),ME,{meeting_id:w.T.id})),'jobs_unavailable');
   assert.equal(new Fail('jobs_unavailable').code,'jobs_unavailable');assert.equal(STATUS.jobs_unavailable,503);
-  // 화면은 이 코드를 '서버가 아직 모름'으로 본다(app/meeting-server-job.mjs unavailable).
-  const {unavailable}=await import('../app/meeting-server-job.mjs');
-  assert.equal(unavailable({status:503,code:'jobs_unavailable'}),true);assert.equal(unavailable({status:400,code:'bad_request'}),true);
+  // 화면은 이 코드를 '서버가 아직 모름'으로 본다(app/meeting-server-job.mjs joinUnknown).
+  assert.equal(joinUnknown({status:503,code:'jobs_unavailable'}),true);assert.equal(joinUnknown({status:400,code:'bad_request'}),true);
 });
 
 const joinRow=(w,over={})=>{const j={id:id(60),workspace_id:WS,created_by:ME,mode:'job',target_meeting_id:w.T.id,source_job_id:w.J.id,source_meeting_id:null,source_text:null,source_record_jobs:[w.R.id],

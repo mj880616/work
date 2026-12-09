@@ -9,6 +9,11 @@
 // - 칸 A 를 고치다 칸 B 를 누르면(마우스·터치·Tab): 저장은 A 를 떠나는 순간(focusout)에 시작하고, 그때 초점이 가는 칸 B 의 이름을 적어 둔다(carry).
 //   표를 다시 그려 B 가 새 칸으로 바뀌어도 holdCell 이 그 이름으로 새 B 에 초점을 준다 — 한 번 누름으로 B 가 열린다(원인: 전에는 change 에서 바로 저장·다시 그려
 //   초점이 가기 전에 B 가 표에서 사라졌고, 초점이 화면 바탕으로 갔다).
+// - 다시 그리기가 쓰던 칸을 문서에서 떼어 내도(저장 답·다른 읽기가 도착해 표를 다시 그림) 그것은 '칸을 떠남'이 아니다(STAB-흔들림 3654).
+//   크롬은 초점 있는 칸을 떼어 낼 때 change·focusout 을 보내는데, 전에는 이것을 떠남으로 받아 쓰던 글을 저장하고 새 줄을 닫아 버렸다
+//   (쓰는 중에 줄이 저절로 저장되고 커서가 빠짐). 다시 그리는 쪽이 holdCell 로 잡아 둔 자리 안의 칸은 그동안 저장하지 않고,
+//   holdCell 이 쓰던 글·초점·커서를 새 칸으로 옮긴다. 저장할 글인지는 칸을 떠날 때 원래 글(data-wce-orig)과 지금 글을 비교해 정한다
+//   (옮겨 받은 새 칸도 떠날 때 그대로 저장된다).
 import {oneLine} from './auto-grow.js';
 
 // 칸을 떠나며 초점이 옮겨 가는 칸 이름(저장 때문에 표를 다시 그리는 동안만). 누름·키·초점이 새로 생기면 지운다.
@@ -51,15 +56,12 @@ export function cellField(doc, {value = '', key, label = '', max = 0, placeholde
       event.preventDefault(); t.blur();
     }
   });
-  // 바뀐 글은 change 에서 받아 두고, 칸을 떠나는 순간(focusout)에 저장을 시작한다 — 그때 어느 칸으로 가는지(relatedTarget)를 알아 다시 그린 뒤에도 그 칸을 연다.
-  let pending = null;
-  t.addEventListener('change', () => {
-    const next = single ? oneLine(t.value) : t.value;
-    pending = next === t.dataset.wceOrig ? null : next;
-  });
+  // 칸을 떠나는 순간(focusout)에 원래 글과 다르면 저장을 시작한다 — 그때 어느 칸으로 가는지(relatedTarget)를 알아 다시 그린 뒤에도 그 칸을 연다.
+  // 다시 그리기가 떼어 내는 칸(holdCell 로 잡은 자리 안)은 떠남이 아니다 — 저장하지 않고 holdCell 이 글을 새 칸으로 옮긴다.
   t.addEventListener('focusout', event => {
-    if (pending === null) return;
-    const next = pending; pending = null;
+    if (redrawing(t)) return;
+    const next = single ? oneLine(t.value) : t.value;
+    if (next === t.dataset.wceOrig) return;
     carry = event.relatedTarget?.dataset?.wceKey || null;
     onCommit?.(next, t);
     t.dispatchEvent(new CustomEvent('wce-commit', {bubbles:true, detail:{value:next}}));
@@ -67,8 +69,18 @@ export function cellField(doc, {value = '', key, label = '', max = 0, placeholde
   return t;
 }
 
+// 지금 다시 그리는 자리들(holdCell 부터 되살리기까지 — 같은 작업 안). 그 안의 칸이 떼어지며 오는 focusout 은 떠남이 아니다.
+const holding = new Set();
+const redrawing = t => { for (const r of holding) if (r.contains(t)) return true; return false; };
+
 // 쓰던 칸(초점·아직 저장 안 한 글·커서)을 잡아 두었다가 다시 그린 뒤 되살린다. root = 다시 그릴 자리.
+// 돌려준 함수(되살리기)를 부를 때까지 root 안의 칸은 떼어져도 저장하지 않는다. 되살리기를 못 불러도 이번 작업이 끝나면 풀린다.
 export function holdCell(root) {
+  if (root) { holding.add(root); queueMicrotask(() => holding.delete(root)); }
+  const done = restore => () => { if (root) holding.delete(root); restore(); };
+  return done(holdRestore(root));
+}
+function holdRestore(root) {
   const doc = root?.ownerDocument, at = doc?.activeElement;
   // 다른 칸으로 옮겨 가는 중이면(carry) 그 칸 이름으로, 아니면 지금 쓰던 칸으로.
   const going = carry;
@@ -80,13 +92,15 @@ export function holdCell(root) {
       try { const end = back.value?.length ?? 0; back.setSelectionRange(end, end); } catch { /* 글 칸이 아님(날짜 칸) */ }
     };
   }
-  if (!at || !root.contains(at) || !at.dataset?.wceCell || !at.dataset.wceKey) return () => {};
+  // data-wce-cell 은 값이 빈 표시라('') 있는지로 본다 — 전에는 빈 값을 '없음'으로 읽어 쓰던 칸을 한 번도 잡지 못했다.
+  if (!at || !root.contains(at) || at.dataset?.wceCell === undefined || !at.dataset.wceKey) return () => {};
   const key = at.dataset.wceKey, value = at.value, pos = [at.selectionStart, at.selectionEnd];
   return () => {
     const back = root.querySelector(`[data-wce-key="${CSS.escape(key)}"]`);
-    if (!back || back === doc.activeElement) return;
+    if (!back) return;
+    // 그리는 쪽이 새 칸에 먼저 초점을 주었어도(새 줄 첫 칸 등) 쓰던 글은 옮긴다.
     if (back.value !== value) back.value = value;
-    back.focus({preventScroll:true});
+    if (back !== doc.activeElement) back.focus({preventScroll:true});
     try { back.setSelectionRange(pos[0], pos[1]); } catch { /* 글 칸이 아님 */ }
   };
 }

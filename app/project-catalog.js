@@ -22,7 +22,7 @@ function publish({workspaceId,userId,spaces}){
   const rows=Array.isArray(spaces)?spaces:[];
   version+=1;
   state={workspaceId,userId,spaces:rows,projects:selectOrdered(rows),loaded:true};
-  const next=JSON.stringify([workspaceId,userId,rows.map(p=>[p.id,p.name,p.parent_id,p.status,p.sort_order,p.updated_at,isProject(p),p.metadata?.folded===true])]);
+  const next=JSON.stringify([workspaceId,userId,rows.map(p=>[p.id,p.name,p.parent_id,p.status,p.sort_order,p.updated_at,isProject(p),p.metadata?.folded===true,p.metadata?.weekly_summary===false])]); // V93-BR5: 요약표 넣기·빼기가 바뀌어도 알린다(사업요약표가 다시 그림)
   if(next!==key){key=next;window.dispatchEvent(new CustomEvent('kptu:project-catalog-updated',{detail:{workspaceId,userId}}))}
   return snapshot()
 }

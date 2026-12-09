@@ -1587,8 +1587,12 @@ function luFollowMenus(doc,folder){
 }
 function luPositionMenu(){
   if(!luActiveMenu)return;
-  const panel=luMenuPanel,rect=luActiveMenu.trigger.getBoundingClientRect(),margin=12,gap=8,width=Math.min(200,innerWidth-margin*2);
-  panel.style.width=width+'px';panel.style.left=Math.max(margin,Math.min(rect.right-width,innerWidth-width-margin))+'px';
+  // 폭을 먼저 정하고 나서 칸 자리를 잰다: 우클릭 자리에 붙인 칸(context-menu.js pinAt)은 메뉴 폭으로 오른쪽 끝을 정하므로,
+  // 폭을 정하기 전에 재면 처음 열 때만 메뉴의 원래 폭으로 재어 왼쪽으로 어긋났다가 다음 틀에서 제자리로 뛰었다(STAB-흔들림 3654).
+  const panel=luMenuPanel,margin=12,gap=8,width=Math.min(200,innerWidth-margin*2);
+  panel.style.width=width+'px';
+  const rect=luActiveMenu.trigger.getBoundingClientRect();
+  panel.style.left=Math.max(margin,Math.min(rect.right-width,innerWidth-width-margin))+'px';
   placeMenuBox(panel,rect,{margin,gap,floor:innerHeight-bottomInset()-8}); // STD-C12: 스크롤 없이 한 번에(공용 부품)
 }
 function luOpenMenu(trigger){

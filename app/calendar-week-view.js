@@ -7,7 +7,7 @@ import {dayItems,calendarDateKey,appendDayRows,captureDayFocus,restoreDayFocus,w
 let focusKey=null,clipWatch=null,nowTimer=null;
 // CAL-끌어옮기기: 끄는 동안의 미리보기도 이 renderer가 그린다. 상태는 calendar-drag.js가 setWeekDrag로 넘기고(메모리만),
 // 주간을 다시 그려도 끝에서 같은 미리보기를 다시 그린다. lastLine·lastStart = 마지막으로 그린 시간표 위치 계산과 주 시작.
-let drag=null,lastLine=null,lastStart=null;
+let drag=null,lastLine=null,lastStart=null,shownSig='';
 const sameEvent=(el,key)=>el.dataset.googleEvent===key.id&&el.dataset.googleCalendar===key.calendarId;
 function paintDrag(box){
   box.querySelectorAll('.cwv-drag-preview').forEach(el=>el.remove());
@@ -63,15 +63,13 @@ export function renderWeek(options,{start,tasks}){
   // 같은 주를 다시 그릴 때는 보던 자리를 그대로 둔다(그리기 전에 읽어 둔다). 주가 바뀌었거나 안 보이는 상태면 7시 맞춤을 보류한다.
   const key=calendarDateKey(start);if(shownKey!==key)pendingTop=true;if(!laidOut(box))pendingTop=true;
   const kept=pendingTop?null:box.scrollTop;shownKey=key;
-  focusKey=captureDayFocus(box,focusKey);box.replaceChildren();
   const {week,keys}=weekBands(options,start);
-  box.style.setProperty('--cwv-band-height',`${week.laneCount*48}px`);
+  const out=[]; // 새로 그릴 칸들(아직 화면에 붙이지 않음). 지금 화면과 같으면 붙이지 않는다(아래 shownSig).
   // CAL-주간시간표: timed events per day first, so the whole week decides which early hours (0~7시) unfold.
   const days=Array.from({length:7},(_,i)=>{const date=addSeoulDays(start,i),items=dayItems(options,date,tasks);
     return {date,items,timed:items.filter(e=>e.source==='google'&&!keys.has('google:'+e.calendarId+':'+e.id)).sort((a,b)=>a.start-b.start||String(a.title).localeCompare(String(b.title),'ko'))}});
   const line=weekTimeline(days.map(d=>({date:calendarDateKey(d.date),events:d.timed})));
-  box.style.setProperty('--cwv-timeline-height',`${line.height}px`);
-  box.dataset.week=key;startTop=line.startTop;lastLine=line;lastStart=start;
+  startTop=line.startTop;lastLine=line;lastStart=start;
   const state=options.googleState;
   for(let i=0;i<7;i++){
     const {date,items,timed}=days[i];
@@ -85,7 +83,8 @@ export function renderWeek(options,{start,tasks}){
       const overdue=pending.some(t=>t.overdue);count.classList.toggle('cmv-task-count-overdue',overdue);
       count.innerHTML=`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 4 4L19 6"/></svg><span>${pending.length}</span>`;
       count.setAttribute('aria-label',`할 일 ${pending.length}개`+(overdue?', 기한 지남 포함':''));
-      count.addEventListener('click',()=>window.KPTUCalendarDayOverflow?.open(date,items));header.append(count);
+      // 누른 때의 그날 목록(같은 모양이면 칸을 다시 만들지 않으므로, 만든 때의 목록을 붙잡아 두지 않는다).
+      count.addEventListener('click',()=>window.KPTUCalendarDayOverflow?.open(date,window.KPTUCalendarView?.dayItems?.(date)??items));header.append(count);
     }
     const create=document.createElement('button');create.type='button';create.className='cwv-create';
     create.setAttribute('aria-label',formatSeoulTime(date,{month:'long',day:'numeric',weekday:'long'})+' 일정 추가');
@@ -104,12 +103,12 @@ export function renderWeek(options,{start,tasks}){
       }
     }
     const cap=document.createElement('div');cap.className='cwv-cap';cap.setAttribute('aria-hidden','true');
-    rows.append(cap,grid);section.append(header,create,rows);box.append(section);
+    rows.append(cap,grid);section.append(header,create,rows);out.push(section);
   }
   const axis=document.createElement('div');axis.className='cwv-axis';axis.setAttribute('aria-hidden','true');
   const ticks=document.createElement('div');ticks.className='cwv-axis-ticks';
   for(const tick of line.ticks){const label=document.createElement('span');label.className='cwv-tick';label.style.top=tick.top+'px';label.textContent=tick.hour+'시';ticks.append(label)}
-  axis.append(ticks);box.append(axis);
+  axis.append(ticks);out.push(axis);
   const bands=document.createElement('div');bands.className='cwv-bands';
   for(const seg of week.segments){
     const button=window.KPTUCalendarMonthView.eventButton(seg);
@@ -118,8 +117,18 @@ export function renderWeek(options,{start,tasks}){
     bands.append(button);
   }
   bands.hidden=!week.segments.length;
-  box.append(bands);
-  placeNow(box,line);paintDrag(box);restoreDayFocus(box,focusKey);
+  out.push(bands);
+  // STAB-흔들림 3654: 저장 뒤 다시 읽기·할 일 도착처럼 같은 주를 같은 모양으로 또 그리라는 부름이 이어 온다(옮긴 뒤 두세 번).
+  // 그때마다 칸을 통째로 새로 만들면 마우스를 올리거나 막 끌기 시작한 일정 칸이 사라져 손에서 빠진다. 모양(칸 HTML·높이 값)이
+  // 지금 화면과 같으면 칸을 그대로 두고, 끌기 미리보기·지금 선·잘림 표시만 맞춘다. 모양이 다르면 지금처럼 한 번에 바꿔 그린다.
+  const bandHeight=`${week.laneCount*48}px`,lineHeight=`${line.height}px`;
+  const sig=[key,bandHeight,lineHeight,dayKey(),...out.map(n=>n.outerHTML)].join('\n');
+  if(sig!==shownSig||!box.childElementCount){
+    focusKey=captureDayFocus(box,focusKey);
+    box.style.setProperty('--cwv-band-height',bandHeight);box.style.setProperty('--cwv-timeline-height',lineHeight);box.dataset.week=key;
+    box.replaceChildren(...out);shownSig=sig;
+    placeNow(box,line);paintDrag(box);restoreDayFocus(box,focusKey);
+  }else paintDrag(box);
   if(pendingTop)applyStart(box);else if(kept!==null)box.scrollTop=kept;
   markClipped(box);
   if(!clipWatch&&typeof ResizeObserver==='function'){clipWatch=new ResizeObserver(()=>{const current=document.querySelector('#calendarWeek');if(!current)return;const was=boxHeight;boxHeight=current.clientHeight;if(!was&&boxHeight)pendingTop=true;applyStart(current);markClipped(current)});clipWatch.observe(box)}

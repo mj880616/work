@@ -668,6 +668,9 @@ function renderWeekly_({refreshBox = true, only = ''} = {}) {
   const going = W.carriedCellKey?.(), was = document.activeElement;
   const keep = going ? {id:W.cellIdOf(going), at:[null, null]} : was && was.id && host.contains(was) && /^(INPUT|TEXTAREA|SELECT)$/.test(was.tagName) ? {id:was.id, at:[was.selectionStart, was.selectionEnd]} : null;
   const restoreKeep = () => { if (keep && (document.activeElement === document.body || !document.activeElement)) { const back = document.getElementById(keep.id); if (back && !back.disabled) { back.focus({preventScroll:true}); try { if (keep.at[0] != null) back.setSelectionRange(keep.at[0], keep.at[1]); } catch { /* 글 칸이 아님 */ } } } };
+  // STAB-흔들림 3654: 주간 정리를 다시 그리는 동안 쓰던 표 칸(공용 칸 부품)이 떼어져도 '칸을 떠남'으로 저장하지 않고, 쓰던 글·초점·커서를
+  // 새로 그린 같은 칸으로 옮긴다(전에는 떼어질 때 저장돼 새 줄이 저절로 닫히고 커서가 빠졌다). 표 자리(slot)들도 잠깐 떼었다 다시 붙이므로 주간 정리 전체를 잡는다.
+  const held = W.holdCell?.(host) ?? (() => {});
   // Keep which 원문 folds are open and the text being typed across redraws (a read landing must not lose them).
   // (a fold not drawn right now — its summary is being read again — keeps its last state.)
   // The request edit row keeps what is being typed and which field has the focus across redraws too.
@@ -686,9 +689,10 @@ function renderWeekly_({refreshBox = true, only = ''} = {}) {
   // S67-31: 1. 1) 임원 배정 요청 줄 [수정]·[+ 추가] 칸 열기·닫기·저장도 같은 방식으로 그 칸만(only 'ask').
   if (W.renderWeekly(host, weekModel, esc, orgUi, execUi, memoryUi, fileUi, {only}) === true) {
     const table = host.querySelector(`[data-journal-weekly="${only === 'ask' ? 'ask' : 'calendar'}"] table[data-wk-cols]`); if (table) W.mountWeeklyCols(table, table.dataset.wkCols);
-    if (only === 'ask') { placeRequestNote(host); restoreKeep(); if (refreshBox) hwpx?.refresh(); return; }
+    if (only === 'ask') { placeRequestNote(host); held(); restoreKeep(); if (refreshBox) hwpx?.refresh(); return; }
     paintCalendarHand(host, weekModel);
     hwpx?.afterRender?.();
+    held();
     return;
   }
   // WEEKLY-주요일정칸 B: 1. 2) 주요 일정 수기 표(weekly-hq-schedule.js가 그 자리만 그림). 쓰면 그 주 임시저장 행을 바꾸고 열린 한글 파일 상자도 맞춘다.
@@ -714,6 +718,7 @@ function renderWeekly_({refreshBox = true, only = ''} = {}) {
   if (fileFocus || (fileUi.editing && fileUi.focus)) { const f = host.querySelector('[data-journal-file-edit-input]'); if (f) { f.focus(); if (fileUi.focus) { f.select(); fileUi.focus = false; } } }
   // 상자가 임시저장한 뒤 다시 그릴 때(onDraft)는 상자를 건드리지 않는다(칸 옆 재료 버튼이 고치는 중에 바뀌지 않게).
   if (refreshBox) hwpx?.refresh();
+  held();
   restoreKeep();
 }
 function paintCalendarHand(host, weekModel, part = 'calendar') {

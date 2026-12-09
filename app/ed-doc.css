@@ -340,6 +340,13 @@
 .ed-doc .ed-photo-row.ed-stack>.ed-photo.ed-whole:not(.is-place) .ed-photo-img{max-width:100%}
 .ed-doc .ed-photo.ed-whole.ed-wrap-left:not(.is-place) .ed-photo-img,.ed-doc .ed-photo.ed-whole.ed-wrap-right:not(.is-place) .ed-photo-img{height:auto;aspect-ratio:auto;object-fit:contain}
 .ed-input .ed-photo.ed-whole>.ed-photo-handle{display:none}
+/* 칸에 맞춰 자르기(이슈 3663): 4:3 칸에 꽉 찬 사진(줄·위아래 묶음·사진 옆 글)을 --ed-z배로 키워, 보이는 부분(--ed-pos-x/y) 점을 고정점으로 보여 준다.
+   사진 자리(칸)는 그대로이고, 칸 밖으로 커진 부분은 clip-path가 칸 모양대로 잘라 낸다(변환 전 좌표: 고정점에서 1/z만 남김 → 변환 뒤 정확히 칸, 모서리 둥글기도 칸과 같게).
+   보이는 부분 p%와 배율 z로 정해지는 모양은 자르기 창(note-image-crop.js openFrameCrop)과 같다: 사진 왼쪽 끝 = (칸 폭 − 사진 폭×z) × p. 원본 사진 파일은 그대로다. */
+.ed-doc .ed-photo-row>.ed-photo.ed-zoom:not(.is-place):not(.ed-whole) .ed-photo-img,
+.ed-doc .ed-photo.ed-zoom.ed-wrap-left:not(.is-place):not(.ed-whole) .ed-photo-img,.ed-doc .ed-photo.ed-zoom.ed-wrap-right:not(.is-place):not(.ed-whole) .ed-photo-img{
+  --ed-cut:calc(1 - 1 / var(--ed-z,1));transform:scale(var(--ed-z,1));transform-origin:var(--ed-pos-x,50%) var(--ed-pos-y,50%);
+  clip-path:inset(calc(var(--ed-pos-y,50%) * var(--ed-cut)) calc((100% - var(--ed-pos-x,50%)) * var(--ed-cut)) calc((100% - var(--ed-pos-y,50%)) * var(--ed-cut)) calc(var(--ed-pos-x,50%) * var(--ed-cut)) round calc(var(--ds-radius-control,8px) / var(--ed-z,1)))}
 /* 보이는 부분 옮기는 중(.ed-pos-mode, ed-editor.js): 사진을 위·아래·옆으로 끌면 보이는 부분이 바뀐다. 손가락도 끌 수 있게 브라우저 스크롤을 막는다. */
 .ed-input .ed-photo.ed-pos-mode{outline:2px solid var(--kptu-primary);outline-offset:1px}
 .ed-input .ed-photo.ed-pos-mode .ed-photo-img{cursor:grab;touch-action:none;-webkit-user-drag:none;user-select:none}

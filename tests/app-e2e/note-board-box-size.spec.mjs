@@ -226,6 +226,28 @@ test('PC: 가지를 빈 곳에 끌어 두면 그 자리(자동 배치가 덮어�
   expect(errors).toEqual([]);
 });
 
+// STAB-흔들림 3654: 새 가지(Tab → 쓰기 → Enter)의 저장 답이 늦게 와도, 그사이 사람이 고른 다른 상자의 초점을 빼앗지 않는다.
+// 전에는 늦은 답이 새 상자로 초점을 옮겨, 다른 가지에서 누른 화살표·Alt+화살표가 엉뚱한 상자로 갔다. 만들기(POST) 답을 붙잡아 그 순간을 만든다.
+test('PC: 새 가지 저장 답이 늦게 와도 그사이 고른 상자의 초점은 그대로 (1280)', async ({ page }) => {
+  const { errors, textRows } = await fixture(page, 1280, { seed: [{ id: 'r', board_id: BID, body: '가운데 주제', x: 160, y: 380, font: 3 }, { id: 'g1', board_id: BID, body: '가지 하나', parent_id: 'r', ord: 0, side: 1 }] });
+  let release = null;
+  const gate = new Promise(r => { release = r; });
+  await page.route(u => u.pathname === '/rest/v1/app_note_board_texts', async r => { if (r.request().method() === 'POST') await gate; return r.fallback(); });
+  await node(page, '가운데 주제').locator('.nb-tx').click();
+  await page.keyboard.press('Tab');
+  await page.keyboard.type('가지 둘'); await page.keyboard.press('Enter');
+  // 답을 기다리는 동안 다른 가지를 고르고 화살표로 옆 상자(부모)로 간다.
+  await node(page, '가지 하나').locator('.nb-tx').focus();
+  await page.keyboard.press('Alt+ArrowLeft');
+  await expect(node(page, '가운데 주제').locator('.nb-tx')).toBeFocused();
+  release();
+  await expect.poll(() => rowBy(textRows, '가지 둘')?.parent_id).toBe('r');
+  await expect(node(page, '가지 둘')).toHaveCount(1);
+  await page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))));
+  await expect(node(page, '가운데 주제').locator('.nb-tx')).toBeFocused();
+  expect(errors).toEqual([]);
+});
+
 test('PC: 노트 카드 크기 손잡이·새로고침 뒤 유지, [보드에 보일 글자] — 눌러도 원래 노트가 열리고 노트 제목 그대로, 비우면 제목 (1280)', async ({ page }) => {
   const { errors, noteRows } = await fixture(page, 1280);
   const card = page.locator('[data-nb-card="n1"]');

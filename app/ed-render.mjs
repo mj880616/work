@@ -35,12 +35,14 @@ function withWidth(fig, attrs) {
   if (attrs && typeof attrs.width === 'number' && attrs.width > 0) { fig.classList.add('ed-photo-sized'); fig.style.width = attrs.width + 'px'; }
   return fig;
 }
-// 사진 보이는 부분·전체 보이기(이슈 3703): 값은 cleanDoc이 이미 정수·범위로 걸렀다. 모양은 CSS(ed-doc.css)가 변수 3개와 .ed-whole로 그린다(편집기 ed-editor.js photoView와 같은 이름).
+// 사진 보이는 부분·전체 보이기(이슈 3703)·칸 자르기 배율(이슈 3663): 값은 cleanDoc이 이미 정수·범위로 걸렀다. 모양은 CSS(ed-doc.css)가 변수 3개와 .ed-whole로 그린다(편집기 ed-editor.js photoView와 같은 이름).
 function withPhotoLook(fig, attrs) {
   if (!attrs) return fig;
   if (typeof attrs.posx === 'number') fig.style.setProperty('--ed-pos-x', attrs.posx + '%');
   if (typeof attrs.posy === 'number') fig.style.setProperty('--ed-pos-y', attrs.posy + '%');
   if (typeof attrs.whole === 'number' && attrs.whole > 0) { fig.classList.add('ed-whole'); fig.style.setProperty('--ed-ar', String(attrs.whole / 1000)); if (typeof attrs.width === 'number' && attrs.width > 0) fig.style.setProperty('--ed-h', (attrs.width * 0.75) + 'px'); }
+  // 칸에 맞춰 자르기(이슈 3663): 확대 배율(.ed-zoom + --ed-z). 자른 자리는 보이는 부분(--ed-pos-x/y)과 함께 CSS가 그린다(원본 사진 그대로).
+  else if (typeof attrs.zoom === 'number' && attrs.zoom > 100) { fig.classList.add('ed-zoom'); fig.style.setProperty('--ed-z', String(attrs.zoom / 100)); }
   return fig;
 }
 // The address handed in for one photo src, only when it is an https address.

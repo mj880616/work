@@ -128,5 +128,6 @@ test('칩 줄 CSS는 줄바꿈이고 가로 스크롤이 없다(자료실·담�
 
 test('노트 보기 밀기는 보드 칸 줄(data-nbb)을 더 이상 피하지 않는다(그 줄이 옆으로 밀리지 않으므로)', () => {
   const notes = read('basket-notes.js');
-  assert.match(notes, /e\.target\.closest\('\[data-nb-scroll\],\[data-nbb-side\],input,textarea,\[contenteditable\]'\)/);
+  // V93-SW1: 입력 칸·글 쓰는 칸은 공용 side-swipe.js(SIDE_SWIPE_SKIP)가 거른다 — 노트 몫은 판·옆 칸만.
+  assert.match(notes, /skip:target => !!target\.closest\('\[data-nb-scroll\],\[data-nbb-side\]'\)/);
 });
