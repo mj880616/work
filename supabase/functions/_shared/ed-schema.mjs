@@ -114,8 +114,10 @@ const intIn = function (v, lo, hi, fallback) { return typeof v === 'number' && v
 export const PHOTO_W_MIN = 48, PHOTO_W_MAX = 2000;
 // 전체 보이기(이슈 3703)에 저장하는 사진 가로÷세로 × 1000의 범위(1:10 ~ 10:1).
 export const PHOTO_WHOLE_MIN = 100, PHOTO_WHOLE_MAX = 10000;
+// 칸에 맞춰 자르기(이슈 3663)의 확대 배율(%, 정수). 100 = 칸에 꽉 차게(지금 모양, 저장 안 함), 최대 4배.
+export const PHOTO_ZOOM_MIN = 100, PHOTO_ZOOM_MAX = 400;
 const alignOf = function (v) { return v === 'center' || v === 'right' || v === 'justify' ? v : null; };
-// 사진 놓는 모양(크기·정렬·글 옆·묶음 줄·글 폭 넘게·보이는 부분·전체 보이기)의 값만 걸러 낸다(사진 주소·설명·올리는 중 표는 빼고).
+// 사진 놓는 모양(크기·정렬·글 옆·묶음 줄·글 폭 넘게·보이는 부분·전체 보이기·칸 자르기 배율)의 값만 걸러 낸다(사진 주소·설명·올리는 중 표는 빼고).
 // 편집기 문서 거르기(아래 attrsOf)와 블로그 공개 사본(blog-app-model.mjs blogBlocks)이 이 하나를 쓴다. 서버 링크 길
 // (supabase/functions/share-page-read/handler.ts noteBlocks)도 이 파일의 Edge 사본(_shared/ed-schema.mjs)으로 같은 함수를 쓴다.
 export function photoLook(a) {
@@ -137,6 +139,10 @@ export function photoLook(a) {
   if (py !== 50) out.posy = py;
   // 전체 보이기(이슈 3703): 켜면 잘리지 않고 사진이 다 보이며 그만큼 폭이 줄어든다. 값 = 사진의 가로÷세로 × 1000(정수). 그려 주는 쪽이 사진을 불러오기 전에도 자리 폭을 알도록 같이 저장한다.
   if (intIn(a.whole, PHOTO_WHOLE_MIN, PHOTO_WHOLE_MAX, 0)) out.whole = a.whole;
+  // 칸에 맞춰 자르기(NOTE-사진칸자르기, 이슈 3663): 4:3 칸에 꽉 찬 사진을 몇 %로 키워 보여 줄지(보이는 부분 posx·posy와 함께 = 자른 자리).
+  // 원본 사진은 그대로이고 이 값만 저장한다. 100(꽉 차게)은 값 없음과 같아 저장하지 않고, 전체 보이기를 켠 사진은 잘리지 않으니 버린다.
+  var zoom = intIn(a.zoom, PHOTO_ZOOM_MIN, PHOTO_ZOOM_MAX, PHOTO_ZOOM_MIN);
+  if (zoom !== PHOTO_ZOOM_MIN && !out.whole) out.zoom = zoom;
   return out;
 }
 
