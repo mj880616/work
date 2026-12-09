@@ -21,7 +21,7 @@ test('기본값 한 곳: 글자 크기 보통(2), 뿌리용 큰 글자 기본값
 test('상자와 노트 카드가 같은 모양 표시(lookAttrs) — 뿌리 표시(nb-root)·카드 안 ×·⋯ 없음', () => {
   assert.equal(lookAttrs({}), lookAttrs({shape:'round', font:2}));
   assert.equal(lookAttrs({font:3, bold:true, dash:true, color:-1}), ' data-shape="round" data-font="3" data-fill-none data-dash data-bold');
-  assert.equal((board.match(/\$\{lookAttrs\((t|p)\)\}/g) || []).length, 2); // 상자 그리기·카드 그리기 둘 다 같은 함수
+  assert.equal((board.match(/\$\{(?:plain \? '' : )?lookAttrs\((t|p)\)\}/g) || []).length, 2); // 상자 그리기·카드 그리기 둘 다 같은 함수
   assert.doesNotMatch(board, /nb-root/);
   assert.doesNotMatch(board, /class="nb-x"|nb-more" data-note-row-more/);
   assert.doesNotMatch(css, /nb-root|data-kind="sticky"\]/);

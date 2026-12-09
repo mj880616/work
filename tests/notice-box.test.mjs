@@ -150,3 +150,14 @@ test('줄 단추 정리: 줄 [이미 함][참고함][무시] ⋯ · ⋯ 맨 위 
   assert.doesNotMatch(bk, /\['org',word\('조직'\)\]|\['area','사업'\]|act === 'org' \|\| act === 'area'/);
   assert.doesNotMatch(bk, /'할 일 만들기'\]|'노트로 옮기기'\]/, '줄 ⋯ 메뉴에 옛 이름 없음');
 });
+
+// PCM2: 넓은 화면(dots:false)은 줄 ⋯ 없이 메뉴 주인 표시(more·메뉴 굵게)를 줄(li)에 단다. 처리 중 줄은 달지 않는다.
+test('PCM2 rowHtml dots:false — ⋯ 없음, 줄이 메뉴 주인', async () => {
+  const {rowHtml} = await import('../app/notice-box.mjs');
+  const on = rowHtml({id: 'c:1', body: '가상 요청', more: 'data-forget-more="c:1"'});
+  assert.match(on, /class="icon-btn nbx-more" data-forget-more="c:1"/);
+  const off = rowHtml({id: 'c:1', body: '가상 요청', more: 'data-forget-more="c:1"', hint: 'task', dots: false});
+  assert.doesNotMatch(off, /nbx-more/);
+  assert.match(off, /<li class="nbx-item" data-nbx-row="c:1" data-forget-more="c:1" data-nbx-menu-hint="task">/);
+  assert.doesNotMatch(rowHtml({id: 'c:1', body: 'x', more: 'data-forget-more="c:1"', dots: false, busy: true}), /data-forget-more/);
+});
