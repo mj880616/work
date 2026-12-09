@@ -23,7 +23,8 @@ const PHONE = window.matchMedia('(max-width:760px)');
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
 // 화면 이름 → 그 화면이 속한 메뉴 칸(하위 줄이 둘 이상인 칸만 — 하위 줄 하나뿐인 [파일]은 칸 화면 + 그 하위 화면을 함께 오간다).
 // NAV-조직사업하위줄: [조직·사업](ownTabs)의 폰 큰 탭 줄은 org-biz-tabs.js가 그린다(같은 하위 줄 목록 — 짧은 이름·보기 메뉴·주간 보고 한 줄 머리까지 그 줄이 맡음).
-const GROUPS = ITEMS.filter(item => item.sub && !item.ownTabs).map(item => {
+// RTB2: bottomBar 칸([읽기])은 맨 위 탭 줄이 없다 — 아래 막대(read-bar.js)가 그 자리다.
+const GROUPS = ITEMS.filter(item => item.sub && !item.ownTabs && !item.bottomBar).map(item => {
   const list = subsOf(item.id, features);
   const tabs = item.firstSub ? list : [{view: item.view, label: item.label}, ...list];
   return {id: item.id, label: item.label, tabs, swipe: item.tabSwipe !== false};
