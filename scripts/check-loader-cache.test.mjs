@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { checkSourceVersions } from './check-loader-cache.mjs';
+import { checkSourceVersions, batches } from './check-loader-cache.mjs';
 
 // CI-버전자동화 3단계: the repository writes paths without ?v=; the Pages build adds hashes.
 const baseline = {
@@ -121,3 +121,14 @@ test('working-tree CLI follows a staged HTML rename', t => {
   writeFileSync(join(dir, 'new.html'), html.replace('./dep.js', './dep.js?v=2'));
   assert.equal(spawnSync(process.execPath, [cli, '--base', 'HEAD'], { cwd: dir, encoding: 'utf8' }).status, 1);
 });
+
+// 저장소 글자 파일 합이 커져도 한 번에 읽지 않는다(ENOBUFS 막기): 크기 합이 한도 안인 묶음으로, 차례·빠짐 없이.
+test('source reads are split into size-bounded batches', () => {
+  const rows = [5, 5, 5, 20, 1, 1].map((size, i) => ({ file: `f${i}`, size }));
+  const out = batches(rows, 10);
+  assert.deepEqual(out.map(b => b.map(r => r.file)), [['f0', 'f1'], ['f2'], ['f3'], ['f4', 'f5']]);
+  assert.deepEqual(out.flat(), rows);
+  assert.deepEqual(batches([], 10), []);
+  assert.deepEqual(batches([{ file: 'a' }, { file: 'b', size: 'x' }], 10).length, 1);
+});
+
