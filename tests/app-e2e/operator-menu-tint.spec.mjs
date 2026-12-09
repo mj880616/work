@@ -1,0 +1,112 @@
+// 운영자 전용 항목 배경색(2026-12-09 사용자 요청, docs/design-decisions.md '운영자 전용 항목 배경색'): 서버 허용 표로만 켜지는 메뉴 줄은 공용 표시(.ds-ops-only)와
+// 톤다운 바탕(--ds-ops-row-bg)을 갖고, 모두에게 있는 줄은 표시도 바탕도 없다. 운영자가 아니면 운영자 줄이 아예 없다(서버 판정 그대로 — 이 PR은 권한을 바꾸지 않는다).
+// 서버는 page.route로 흉내 낸다(app_my_features — 운영자면 운영자 기능 키, 아니면 빈 목록). 사진: OPS_TINT_SHOTS=1이면 docs/design/screens/ops-tint/.
+import { appOrigin } from './helpers/test-origin.mjs';
+import { test, expect } from '@playwright/test';
+import {serveBuiltShell} from './helpers/built-shell.mjs';
+import { openSignedIn } from './helpers/session-login.mjs';
+
+const origin=appOrigin;
+const SHOTS=process.env.OPS_TINT_SHOTS?'docs/design/screens/ops-tint/':'test-results/';
+const OPS_FEATURES=['dev_inbox','calls','telegram','blog','outside','arsenal'];
+async function boot(page,{operator=false,view='calendar'}={}){
+  await serveBuiltShell(page,origin);
+  const user={id:'ot-user',email:'ot@example.org'},workspace={id:'ot-workspace',name:'QA',slug:'qa'};
+  await page.route('https://xmlkxfjeagycwttklxjw.supabase.co/**',route=>{
+    const req=route.request(),url=new URL(req.url()),path=url.pathname;let data=[];
+    if(path==='/auth/v1/token')data={access_token:'qa',refresh_token:'qa-refresh',expires_in:86400,expires_at:Math.floor(Date.now()/1000)+86400,user};
+    else if(path==='/auth/v1/user')data=user;
+    else if(path==='/rest/v1/app_workspace_members')data=[{workspace_id:workspace.id,user_id:user.id,role:'owner'}];
+    else if(path==='/rest/v1/app_workspaces')data=[workspace];
+    else if(path==='/rest/v1/app_profiles')data=[{user_id:user.id,display_name:'QA',notify_prefs:null}];
+    else if(path==='/rest/v1/rpc/app_my_features')data=operator?OPS_FEATURES:[];
+    else if(path==='/rest/v1/rpc/app_feedback_open_count'){
+      if(!operator)return route.fulfill({status:403,contentType:'application/json',body:JSON.stringify({code:'42501',message:'OPERATOR_FEATURE_REQUIRED'})});
+      data=0;
+    }
+    else if(path==='/functions/v1/push-notifications')data={enabled:false,web_enabled:false,native_enabled:false,public_key:'qa'};
+    else if(path==='/functions/v1/phone-push')data={ok:true,items:[],devices:[]};
+    else if(path.startsWith('/functions/'))data={connected:false,enabled:false,tasks:[],events:[],calendars:[]};
+    return route.fulfill({contentType:'application/json',body:JSON.stringify(data)});
+  });
+  await openSignedIn(page, origin+`/app/?view=${view}`, user.email);
+  await expect(page.locator('#appView')).toHaveClass(/kptu-ui-ready/);
+}
+const phoneLike=width=>width<=760;
+async function openAccount(page,width){
+  await page.locator('#appView>.app-topline [data-account-open]:visible,#mobileMenuTab:visible').click();
+  const panel=page.locator(phoneLike(width)?'#mobileMenu':'#sidebarAccountPanel');
+  await expect(panel).toBeVisible();
+  return panel;
+}
+// 줄의 바탕색과 같은 곳에서 읽은 --ds-ops-row-bg(색 이름으로 맞춰 본다).
+const tintOf=loc=>loc.evaluate(el=>{
+  const probe=document.createElement('i');probe.style.background='var(--ds-ops-row-bg)';el.parentElement.append(probe);
+  const want=getComputedStyle(probe).backgroundColor;probe.remove();
+  return {bg:getComputedStyle(el).backgroundColor,want};
+});
+const OPS_ROWS='[data-signups-open],[data-feedback-inbox]';
+const PLAIN_ROWS=['[data-profile-open]','[data-whatsnew-open]','[data-feedback-open]','[data-kptu-logout]'];
+
+for(const width of [412,1280])test(`운영자: 계정 메뉴의 운영자 줄만 표시·톤다운 바탕 (${width}px)`,async({page})=>{
+  test.setTimeout(60000);
+  await page.setViewportSize({width,height:860});
+  await boot(page,{operator:true});
+  const panel=await openAccount(page,width);
+  const ops=panel.locator(OPS_ROWS);
+  await expect(ops).toHaveCount(2);
+  for(const row of await ops.all()){
+    await expect(row).toBeVisible();
+    await expect(row).toHaveClass(/(^|\s)ds-ops-only(\s|$)/);
+    const {bg,want}=await tintOf(row);
+    expect(bg).toBe(want);
+    expect(bg).not.toBe('rgba(0, 0, 0, 0)');
+  }
+  for(const sel of PLAIN_ROWS){
+    const row=panel.locator(sel).first();
+    if(!await row.count()||!await row.isVisible())continue;
+    await expect(row).not.toHaveClass(/(^|\s)ds-ops-only(\s|$)/);
+    const {bg,want}=await tintOf(row);
+    expect(bg).not.toBe(want);
+  }
+  // 운영자 줄은 한데 모여 로그아웃 바로 위(로그아웃은 맨 아래 그대로).
+  const order=await panel.locator('.account-action:visible').evaluateAll(rows=>rows.map(r=>r.classList.contains('ds-ops-only')?'o':r.matches('[data-kptu-logout]')?'L':'s').join(''));
+  expect(order).toMatch(/^s+o+L$/);
+  await page.mouse.move(0,0);
+  await page.screenshot({path:`${SHOTS}account-${width}.png`});
+});
+
+test('운영자: PC 왼쪽 메뉴 하위 줄·내 프로필 줄도 같은 표시 (1280px)',async({page})=>{
+  test.setTimeout(60000);
+  await page.setViewportSize({width:1280,height:860});
+  await boot(page,{operator:true});
+  const nav=page.locator('#appView>.app-nav');
+  // 읽기 하위 줄: 읽을 거리·추천·아스날은 운영자 기능 키, 저장한 글은 모두에게.
+  for(const view of ['recs','reading','arsenal']){
+    const row=nav.locator(`.nav-sub-btn[data-view="${view}"],.nav-sub-btn[data-goto="${view}"]`);
+    await expect(row).toHaveCount(1);
+    if(view==='reading')await expect(row).not.toHaveClass(/(^|\s)ds-ops-only(\s|$)/);
+    else await expect(row).toHaveClass(/(^|\s)ds-ops-only(\s|$)/);
+  }
+  await page.goto(origin+'/app/?view=profile');
+  await expect(page.locator('#appView')).toHaveClass(/kptu-ui-ready/);
+  for(const view of ['calls','telegram','blog']){
+    const row=page.locator(`#profileView [data-ps-goto="${view}"]`);
+    await expect(row).toBeVisible();
+    await expect(row).toHaveClass(/(^|\s)ds-ops-only(\s|$)/);
+    const {bg,want}=await tintOf(row);
+    expect(bg).toBe(want);
+  }
+  await expect(page.locator('#profileView .sl-row:not(.ds-ops-only)').first()).toBeVisible();
+});
+
+for(const width of [412,1280])test(`이용자: 운영자 줄 0개 (${width}px)`,async({page})=>{
+  test.setTimeout(60000);
+  await page.setViewportSize({width,height:860});
+  await boot(page,{operator:false});
+  const panel=await openAccount(page,width);
+  await expect(panel.locator('[data-profile-open]')).toBeVisible();
+  await expect(panel.locator(`${OPS_ROWS}`).filter({visible:true})).toHaveCount(0);
+  await expect(page.locator('.ds-ops-only').filter({visible:true})).toHaveCount(0);
+  await page.screenshot({path:`${SHOTS}account-user-${width}.png`});
+});
