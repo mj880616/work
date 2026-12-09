@@ -13,7 +13,7 @@ import {SPLIT_QUERY, NARROW_QUERY} from './screen-width.mjs';
 import {followPane} from './follow-pane.js';
 import {hasNewsItem, takeNewsTab, takeNewsOpen} from './news-request.mjs';
 import {itemView, whenOf} from './news-clipping-model.mjs';
-import {VIEW_TABS, TEXT_TABS, viewTabOf, tabFromView, pickRows, pickName, pickIsSet, SAVED_TAB_IDS, keepNowTab, nowTabAt, startTab, openTabFor, itemKey, isUuid, interestHit, dateText, MEDIA_ALL, keepMedia, outsideKeysOf, newsKeysOf, mergeFeed, tabForItem, removeRows, removePlan, mediaAfterRemove} from './now-model.mjs';
+import {VIEW_TABS, TEXT_TABS, viewTabOf, tabFromView, pickRows, pickName, pickIsSet, SAVED_TAB_IDS, keepNowTab, nowTabAt, startTab, openTabFor, itemKey, isUuid, interestHit, dateText, MEDIA_ALL, keepMedia, outsideKeysOf, newsKeysOf, mergeFeed, tabForItem, removeRows, removePlan, mediaAfterRemove, mediaOfItem, MEDIA_REMOVE_LABEL} from './now-model.mjs';
 import {outsideColor, outsideBar, newsColor, newsBar, postTag, newsTag, tagLabel} from './news-colors.mjs';
 import {rowHtml, runsHtml, daysListHtml, leadText} from './news-row.mjs';
 import {foldRuns, liftRelated, LIFT_LABEL} from './news-fold.mjs';
@@ -220,7 +220,7 @@ function openMediaPicker(anchor) {
   anchor.setAttribute('aria-expanded', 'true');
   picker().open({anchor, place: 'below', width: 560, history: PHONE.matches, canNew: false, canOut: false,
     rows: query => pickRows({tab, oc: state.catalog || [], on: enabledNow(), nc: newsCatalog(), non: state.newsMeta.enabled || [], pick: state.media, query}),
-    act: {label: '매체 삭제', run: () => openRemovePicker(anchor)},
+    act: {label: MEDIA_REMOVE_LABEL, run: () => openRemovePicker(anchor)},
     onPick: id => pickFrom(id), onClosed: () => anchor.setAttribute('aria-expanded', 'false')});
 }
 // V93-MD5 매체 삭제(2026-12-09 사용자 요청 "매체 수집을 아예 멈추는 기능도 … 골라서 멈출 수 있게 아예 목록에서 삭제"):
@@ -235,10 +235,11 @@ function openRemovePicker(anchor) {
     onPickMany: ids => removeMedia(ids, anchor), onClosed: () => anchor.setAttribute('aria-expanded', 'false')});
 }
 let removing = false;
-async function removeMedia(ids, anchor) {
+// name: 매체 하나만 지울 때 확인 창에 보일 이름(글 읽기 ⋯ [매체 삭제], V93-MD6).
+async function removeMedia(ids, anchor, {name = ''} = {}) {
   const plan = removePlan(ids), n = plan.outside.length + plan.news.length;
   if (!workspaceOf() || !n || removing) return;
-  const ok = await askConfirm(anchor, {text: `매체 ${n}곳을 목록에서 삭제할까요?`, note: '새 글 받기가 멈춥니다. 받은 글은 그대로이고, 다시 받기는 ⋯ 메뉴의 켜고 끄기에서 켭니다.', ok: '삭제', danger: true});
+  const ok = await askConfirm(anchor, {text: n === 1 && name ? `'${name}' 매체를 목록에서 삭제할까요?` : `매체 ${n}곳을 목록에서 삭제할까요?`, note: '새 글 받기가 멈춥니다. 받은 글은 그대로이고, 다시 받기는 ⋯ 메뉴의 켜고 끄기에서 켭니다.', ok: '삭제', danger: true});
   if (!ok) return;
   const done = await setMediaOn(plan, false);
   const back = {outside: plan.outside.filter(k => done.includes('s:' + k)), news: plan.news.filter(k => done.includes('n:' + k))};
@@ -265,6 +266,14 @@ async function setMediaOn(plan, on) {
     paint();
   }
   return done;
+}
+// V93-MD6 글 읽기 ⋯ [매체 삭제](2026-12-09 사용자 요청 "글을 읽다가 그 위에 메뉴에서 그 점점점 누르면은 매체 삭제가 나오고 거기서 삭제를 누르면은
+// 그 해당 글 매체가 삭제되는 방식으로"): 지금 읽는 글의 매체(켠 매체만 — 없거나 이미 끈 매체면 null이라 메뉴에 항목이 없다).
+// 누르면 위 매체 창 [매체 삭제]와 같은 removeMedia 한 곳(확인 → 서버 끔 → 알림 [되돌리기]). 보던 글은 그대로 둔다.
+const mediaOfHead = (item, head) => mediaOfItem(item?.type, head?.sourceKey, {oc: state.catalog || [], on: enabledNow(), nc: newsCatalog(), non: state.newsMeta.enabled || []});
+function removeMediaOf(item, head, anchor) {
+  const m = mediaOfHead(item, head);
+  if (m) void removeMedia([m.id], anchor, {name: m.name});
 }
 function pickFrom(id) {
   if (String(id).startsWith('t:')) { const text = id.slice(2); if (!TEXT_TABS.includes(text)) return; setTab(text); setMedia(MEDIA_ALL); return; }
@@ -300,12 +309,12 @@ function describe(type, row) {
   if (type === 'news') {
     const v = itemView(row || {});
     // 꼬리 줄 = 매체 · 분류 · 날짜 · 기자(손으로 넣은 기사만, S67-02). 손으로 넣은 기사는 머리 줄에 작은 '직접 넣음'(now-detail.js).
-    return {meta: [v.publisher, tagLabel(newsTag(row)) || '기사', dateText(row?.published_at || row?.created_at), typeof row?.author === 'string' ? row.author.trim().slice(0, 60) : ''], title: v.title, origTitle: v.origTitle, titleLang: v.titleLang, lang: row?.lang || 'ko', url: v.url, at: row?.published_at || row?.created_at || null, manual: !!row?.manual_at, mine: canDeleteNews(row)};
+    return {meta: [v.publisher, tagLabel(newsTag(row)) || '기사', dateText(row?.published_at || row?.created_at), typeof row?.author === 'string' ? row.author.trim().slice(0, 60) : ''], title: v.title, origTitle: v.origTitle, titleLang: v.titleLang, lang: row?.lang || 'ko', url: v.url, at: row?.published_at || row?.created_at || null, manual: !!row?.manual_at, mine: canDeleteNews(row), sourceKey: row?.manual_at ? '' : (row?.source_key || '')};
   }
   const v = postView(row || {}), tag = postTag(row || {});
   // 꼬리 줄 = 매체 · 분류(성명은 글 종류 그대로, 국제는 '국제 · 종류') · 날짜 · 글쓴이(있을 때만).
   const kind = tag === 'intl' ? `${tagLabel(tag)} · ${v.kind}` : (tag && tag !== 'statement' ? tagLabel(tag) : v.kind);
-  return {meta: [nameOf(row?.source_key), kind, dateText(row?.published_at), typeof row?.author === 'string' ? row.author.trim().slice(0, 60) : ''], title: v.title, origTitle: v.origTitle, titleLang: row?.lang === 'en' && !row?.title_ko ? 'en' : '', lang: row?.lang || 'ko', url: v.url, at: row?.published_at || row?.fetched_at || null};
+  return {meta: [nameOf(row?.source_key), kind, dateText(row?.published_at), typeof row?.author === 'string' ? row.author.trim().slice(0, 60) : ''], title: v.title, origTitle: v.origTitle, titleLang: row?.lang === 'en' && !row?.title_ko ? 'en' : '', lang: row?.lang || 'ko', url: v.url, at: row?.published_at || row?.fetched_at || null, sourceKey: row?.source_key || ''};
 }
 // 줄 하나(세 목록 공통 모양 news-row.mjs). 사회운동 글·언론 기사 → 그릴 값.
 // memo = [메모] 탭 줄의 메모 첫 줄(S69-70, 꼬리 줄 아래 작게). day = 시각 대신 날짜(MM/DD — 날짜 묶음 머리가 없는 [메모] 탭).
@@ -373,7 +382,8 @@ const detail = createNowDetail({box: detailBox, topics: () => interests.topics()
   },
   onSignal: () => askInterests(),
   onRead: (item, row) => { if (item.type === 'outside') postFresh(item, row); else newsFresh([{...row, id: item.id}]); },
-  onRelated: r => openRelated(r)});
+  onRelated: r => openRelated(r),
+  mediaOf: (item, head) => mediaOfHead(item, head), onRemoveMedia: (item, head, anchor) => removeMediaOf(item, head, anchor)});
 // [밑줄] 탭: 줄을 누르면 그 글을 읽어 상세를 열고 그 밑줄 자리로. 텔레그램 원문 밑줄은 텔레그램 화면에서 그 방·날·소식 원문을 열고 그 밑줄 자리로
 // (S61-51a, source-open.js openTelegramItem — 뒤로가기 한 번 = [밑줄] 탭).
 const marks = createNowHighlights({box: root?.querySelector('[data-now-panel-marks]'), query: () => state.query, onOpen: h => openHighlight(h)});
