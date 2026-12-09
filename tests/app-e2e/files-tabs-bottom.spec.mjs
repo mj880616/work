@@ -49,7 +49,9 @@ async function recordFrames(page, v) {
     const ch = new MessageChannel(), tick = () => ch.port2.postMessage(0);
     ch.port1.onmessage = () => {
       const p = document.querySelector(sel);
-      if (p && !p.classList.contains('hidden') && p.getClientRects().length) {
+      // 업무 자료의 [+]·⋯는 화면 모듈이 처음 열 때 앱 머리 줄에 붙인다(이 작업 전부터 — 늦게 붙는 그림은 범위 밖 발견사항). 붙은 뒤부터 잰다.
+      const ready = sel !== '#libraryView' || !!document.querySelector(`${head} #libraryTopMenuBtn`);
+      if (ready && p && !p.classList.contains('hidden') && p.getClientRects().length) {
         const s = p.querySelector(':scope > [data-menu-sub-tabs]'), seg = document.querySelector(`${head} [data-screen-seg="head"]`);
         const rr = el => el ? [el.getBoundingClientRect().x, el.getBoundingClientRect().y, el.getBoundingClientRect().width].map(Math.round).join(',') : '-';
         const kids = [...seg.children].filter(el => el.getClientRects().length && getComputedStyle(el).visibility !== 'hidden').map(el => `${el.id || el.className.split(' ')[0]}@${rr(el)}`);
@@ -76,7 +78,12 @@ async function expectDock(page, v, width) {
   return g;
 }
 
-async function swipe(page, dx, y = 500) {
+// 밀기는 칸 안 끝 여백(목록 끝 빈 곳 — 줄 밀기·가로 스크롤 칸이 없는 곳, 탭 줄 위)에서 시작한다. 칸 밖(내용이 짧을 때 그 아래)에서 시작하면 칸의 밀기가 받지 않는다.
+async function swipe(page, dx) {
+  const y = await page.evaluate(() => {
+    const panel = document.querySelector(`#${window.KPTURouter.current}View`), strip = panel.querySelector(':scope > [data-menu-sub-tabs]');
+    return Math.round(Math.min(panel.getBoundingClientRect().bottom - 8, strip.getBoundingClientRect().top - 12)); // 칸 안(끝 여백)
+  });
   const cdp = await page.context().newCDPSession(page);
   const x0 = 206 - dx / 2;
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: x0, y }] });

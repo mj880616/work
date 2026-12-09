@@ -133,7 +133,7 @@ function place(view = window.KPTURouter?.current) {
     if (panel.firstElementChild !== strip) panel.prepend(strip);
     paint(strip, tabsHtml(group, view));
     // 앱 머리 줄 찾기 칸을 펼친 동안(.sf-open — 제목·이 자리가 찾기 칸에 비켜 준다)은 단추를 화면 머리 줄에 둔다(찾는 동안에도 [분류 ▾] 등을 쓸 수 있게).
-    // 찾기 칸이 열리고 닫힐 때 제목이 숨었다 나타나므로 아래 headName 크기 알림이 다시 부른다.
+    // 찾기 칸이 열리고 닫힐 때 제목이 숨었다 나타나므로 아래 머리 줄 칸 크기 알림(headSize)이 다시 부른다.
     if (headSlot()?.closest('.mobile-shell-header')?.classList.contains('sf-open')) { lower(); return; }
     lift(panel);
     // 앱 머리 줄에 다 들어가지 않으면(좁은 폭 — 이름이 눌리거나 찾기·⋯가 밀림) 올리지 않고 화면 머리 줄에 그대로 둔다(글자를 자르지 않음, FILES-머리한줄과 같은 '다음 줄로').
@@ -168,7 +168,12 @@ function place(view = window.KPTURouter?.current) {
   if (slot) slot.querySelectorAll('[data-sub-tabs-line]').forEach(el => lineSize?.observe(el));
 }
 
-window.addEventListener('kptu:view-changed', event => place(event.detail?.view));
+// V93-FT1: 하단 묶음 화면은 같은 화면 바꿈의 다른 받는 곳(앱 머리 줄 이름 글자 — topbar-actions.js)이 끝난 뒤 한 번 더 잰다(같은 일 안, 그리기 전 — 이름이 바뀐 그림에서 크기 알림을 기다리면 한 그림 늦을 수 있다).
+window.addEventListener('kptu:view-changed', event => {
+  const view = event.detail?.view;
+  place(view);
+  if (groupOf(view)?.dock) queueMicrotask(() => { if (PHONE.matches && !document.getElementById(PANEL[view])?.classList.contains('hidden')) place(view); });
+});
 // FILES-폴드한줄: 화면이 머리 줄 부품을 바꿔 그렸을 때(위치 길 글자, 단추 보이기·숨기기 — 크기 알림이 오지 않는 바뀜) 그 화면 줄을 다시 잰다. 같은 일 안.
 window.addEventListener('kptu:sub-tabs-line-changed', event => { if (PHONE.matches) place(event.detail?.view); });
 PHONE.addEventListener?.('change', () => place());
@@ -181,9 +186,17 @@ const lineSize = typeof ResizeObserver === 'function' ? new ResizeObserver(entri
   // V93-FT1: 앱 머리 줄로 올린 단추는 원래 자리(화면 머리 줄)의 칸으로 센다.
   new Set(entries.map(e => VIEW_OF[(e.target.closest('.view-panel') || lifted.get(e.target)?.slot.closest('.view-panel'))?.id]).filter(Boolean)).forEach(view => place(view));
 }) : null;
-// V93-FT1: 앱 머리 줄 이름 글자가 바뀌면(화면 이름은 라우터가 같은 화면 바꿈 안에서 쓴다 — 이 모듈보다 늦을 수 있다) 머리 줄에 들어가는지 다시 잰다. 그리기 바로 전 알림이라 첫 그림부터 최종 모양.
-const headName = document.querySelector('#appView > .mobile-shell-header > [data-mobile-view-name]');
-if (headName && typeof ResizeObserver === 'function') new ResizeObserver(() => { if (PHONE.matches && groupOf(window.KPTURouter?.current)?.dock) place(); }).observe(headName);
+// V93-FT1: 앱 머리 줄의 다른 칸(이름 글자 — 라우터가 같은 화면 바꿈 안에서 이 모듈보다 늦게 쓸 수 있다, 찾기 단추·화면 단추 묶음 — 화면 모듈이 늦게 붙일 수 있다)의
+// 크기가 바뀌면 머리 줄에 들어가는지 다시 잰다. 크기 알림은 그 그림을 그리기 바로 전에 오므로 그 칸이 바뀐 그림부터 단추 자리도 최종 모양이다.
+const shownDock = () => Object.keys(PANEL).find(v => groupOf(v)?.dock && document.getElementById(PANEL[v]) && !document.getElementById(PANEL[v]).classList.contains('hidden')) || null;
+// 화면 단추 상자(＋·⋯ 등)가 앱 머리 줄에서 보이거나 숨으면(screen-find.js — 화면 모듈이 처음 열 때 늦게 등록할 수 있다) 같은 일 안에서 다시 잰다.
+window.addEventListener('kptu:head-tools-changed', () => { if (!PHONE.matches) return; const v = shownDock(); if (v) place(v); });
+const headBoxes = [...document.querySelectorAll('#appView > .mobile-shell-header > :is([data-mobile-view-name], .mobile-shell-find, [data-screen-tools="head"])')];
+if (headBoxes.length && typeof ResizeObserver === 'function') {
+  // 다시 잴 화면은 지금 보이는 하단 묶음 칸의 화면이다(라우터의 '지금 화면'이 아직 앞 화면일 수 있는 화면 바꿈 도중에도 맞춘다 — 위 lineSize와 같은 까닭).
+  const headSize = new ResizeObserver(() => { if (!PHONE.matches) return; const v = shownDock(); if (v) place(v); });
+  headBoxes.forEach(el => headSize.observe(el));
+}
 // 폭이 바뀌면(폴드 접기·펴기, 창 크기) 짧은/긴 이름을 다시 잰다. 지금 화면의 줄만, 같은 일 안에서.
 window.addEventListener('resize', () => { if (PHONE.matches) place(); });
 place();
