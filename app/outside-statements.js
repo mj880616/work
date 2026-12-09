@@ -879,7 +879,8 @@ function enter() {
   const asked = takeNewsTab(), wanted = takeNewsOpen();
   if (hasNewsItem()) { state.tab = ''; setTab('media', {save: false}); }
   // NOTE-News밑줄보관보기: 노트 'News에서'의 밑줄 → [밑줄] 탭 + 그 글 그 자리로, 보관한 글 → 그 글이 든 탭([언론]·[사회운동]) + 그 글 상세(S68-24 [보관] 탭 없앰).
-  else if (wanted) { setTab(openTabFor(wanted.type, !!wanted.highlight), {save: false}); void openWanted(wanted); }
+  // HLJ1: 다른 화면(노트 [메모]·'News에서')이 연 글은 목록에서 고른 글이 아니다 — PC에서도 뒤로가기 한 번 = 그 화면(openFrom 한 걸음), 고르기 걸음(pick)을 더하지 않는다.
+  else if (wanted) { setTab(openTabFor(wanted.type, !!wanted.highlight), {save: false}); void openWanted(wanted, {picked: false}); }
   else if (asked) setTab(asked, {save: false});
   else if (!state.tabSet) {
     restoreTab();
