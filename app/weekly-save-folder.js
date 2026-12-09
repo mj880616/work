@@ -9,12 +9,13 @@
 // S70-11 WEEKLY-저장폴더나누기: 종류별 두 칸 — 'personal'(내 주간 보고) = weekly_folder, 'confirmed'(팀 보고 취합) = weekly_team_folder(migration 20261125193000).
 // 팀 칸이 아직 없는 서버(400)면 S69-67 그대로(개인 쪽만, 한 폴더). 규칙(종류별 고르기·하위 폴더가 생기면 한 번 다시 묻기·이름 권하기)은 모델 planWeeklySave 한 곳.
 // 남의 기록 안 보기(AGENTS.md 3절): 내 로그인·내 작업공간만 읽고 쓴다.
-import {readLibraryFolders, putDocumentInFolder} from './library-folder-data.js';
+import {readLibraryFolders, putDocumentInFolder, createLibraryFolder} from './library-folder-data.js';
+import {folderSiblings, nextSortOrder} from './library-tree.js';
 import {askDriveFollow} from './drive-follow.mjs';
 import {profileUrl} from './library-view-pref.js';
 import {notify} from './small-notice.js';
 import {weeklyCategoryFilter} from './document-categories.js';
-import {isFolderId, isWeeklyKind, WEEKLY_FOLDER_COLUMNS as COL, planWeeklySave, folderPath, WEEKLY_FOLDER_TEXT as T} from './weekly-save-folder-model.mjs';
+import {isFolderId, isWeeklyKind, WEEKLY_FOLDER_COLUMNS as COL, planWeeklySave, planYearFolder, liveWeeklyFolder, folderPath, WEEKLY_FOLDER_TEXT as T} from './weekly-save-folder-model.mjs';
 
 const enc = encodeURIComponent;
 const ctxOf = rt => { const c = rt?.context?.read?.(); return {ws: c?.workspace?.id || '', user: c?.user?.id || ''}; };
@@ -99,9 +100,42 @@ async function choose(folder, docId, rt, kind, legacy) {
   notify(legacy ? T.chosen(path) : T.chosenKind(kind, path));
 }
 
+// 요청 3838 LB4: 내보내기를 저장하기 전에 넣을 폴더를 정한다 — 그 종류의 저장 폴더(내 프로필 칸), 보고일의 해가 다르면 연도 폴더 규칙(planYearFolder).
+// 없는 연도 폴더·그 안 폴더는 내 작업공간에 만든다(owner RLS REST, 자료실 폴더 만들기와 같은 길). 드라이브 짝 폴더는 그 뒤 드라이브 맞추기가 만든다.
+// 반환 폴더 줄 | null(정하지 않음·서버 칸 없음·못 읽음 → 지금처럼 저장 뒤 fileWeeklyReport가 묻거나 넣는다). 던지지 않는다.
+export function weeklyTarget({rt = window.KPTURuntime, kind = 'personal', day = ''} = {}) {
+  if (!isWeeklyKind(kind)) return Promise.resolve(null);
+  const owner = ctxOf(rt).user;
+  return queued(async () => {
+    try {
+      const {ws, user} = ctxOf(rt); if (!ws || !user || user !== owner) return null;
+      const pref = await readWeeklyFolders(rt);
+      if (pref.status !== 'ok' || (pref.legacy && kind !== 'personal')) return null;
+      const api = rt.api.bind(rt), got = await readLibraryFolders(api, ws), list = Array.isArray(got) ? [...got] : [];
+      const folder = liveWeeklyFolder(kind === 'personal' ? pref.personal : pref.team, list);
+      if (!folder) return null;
+      const plan = planYearFolder({folder, folders: list, day});
+      if (plan.kind === 'use') return plan.folder;
+      if (plan.kind !== 'make') return null;
+      let year = plan.yearFolder;
+      if (!year) {
+        year = await createLibraryFolder(api, {workspace: ws, project_id: plan.projectId, parent_id: plan.grand, name: plan.year,
+          sort_order: nextSortOrder(folderSiblings(list, {free: true, parentId: plan.grand}))});
+        if (!isFolderId(year?.id)) return folder;
+        list.push(year);
+      }
+      const made = await createLibraryFolder(api, {workspace: ws, project_id: plan.projectId, parent_id: year.id, name: plan.name,
+        sort_order: nextSortOrder(folderSiblings(list, {free: true, parentId: year.id}))});
+      try { window.dispatchEvent(new CustomEvent('kptu:library-folders-changed', {detail: {folder_id: made?.id || year.id}})); } catch { /* 목록 새로 고침 알림만 */ }
+      return isFolderId(made?.id) ? made : folder;
+    } catch (error) { console.warn('weekly target folder', error?.status || '', error?.message || ''); return null; }
+  });
+}
+
 // 막 저장한 주간보고 자료 하나(docId)를 그 종류(kind: 'personal' 내 주간 보고 | 'confirmed' 팀 보고 취합)의 저장 폴더에.
 // 반환 {status:'filed'|'same'|'asked'|'off'|'error'}.
-export function fileWeeklyReport({docId, rt = window.KPTURuntime, kind = 'personal', ask = true, quiet = false} = {}) {
+// target = weeklyTarget이 정한 폴더 id(연도 폴더 포함). 주면 그 폴더가 살아 있을 때 묻지 않고 그 폴더에(서버가 이미 넣었으면 'same').
+export function fileWeeklyReport({docId, rt = window.KPTURuntime, kind = 'personal', ask = true, quiet = false, target = ''} = {}) {
   if (!isFolderId(docId) || !isWeeklyKind(kind)) return Promise.resolve({status: 'off'});
   const owner = ctxOf(rt).user;
   return queued(async () => {
@@ -113,8 +147,9 @@ export function fileWeeklyReport({docId, rt = window.KPTURuntime, kind = 'person
       if (pref.legacy && kind !== 'personal') return {status: 'off'};
       const api = rt.api.bind(rt), folders = await readLibraryFolders(api, ws), list = Array.isArray(folders) ? folders : [];
       const saved = kind === 'personal' ? pref.personal : pref.team;
-      const past = await pastOf(rt, ws, pref.legacy ? ['personal', 'confirmed'] : [kind]);
-      const plan = planWeeklySave({kind, saved, personal: pref.personal, legacy: pref.legacy, folders: list, items: past.items, docIds: past.docIds, skip: docId});
+      const fixed = target ? liveWeeklyFolder(target, list) : null;
+      const past = fixed ? null : await pastOf(rt, ws, pref.legacy ? ['personal', 'confirmed'] : [kind]);
+      const plan = fixed ? {kind: 'put', folder: fixed} : planWeeklySave({kind, saved, personal: pref.personal, legacy: pref.legacy, folders: list, items: past.items, docIds: past.docIds, skip: docId});
       if (plan.kind === 'off') return {status: 'off'};
       let asked = false;
       if (plan.kind === 'ask' && ask && !asking) {

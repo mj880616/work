@@ -72,3 +72,64 @@ test.describe('PC 1440',()=>{
     expect(errors).toEqual([]);
   });
 });
+
+// 요청 #3838 LB4(사용자 결정 2026-12-09 13:58·13:59): 내 주간 보고 내보내기는 저장 전에 넣을 폴더를 정해(weeklyTarget) 서버가 처음부터 그 폴더에 만든다.
+// 정해 둔 폴더의 부모가 연도 이름이면 보고일의 해 폴더 → 같은 이름 폴더를 쓰고, 없으면 한 번만 만든다.
+test.describe('LB4 내보내기 폴더',()=>{
+  test.use({hasTouch:false});
+  const YF=[
+    libFolder('team',null,{name:'가상 팀',sort_order:1024}),
+    libFolder('wkroot',null,{name:'가상 보고',parent_id:'team',sort_order:1024}),
+    libFolder('y26',null,{name:'2026',parent_id:'wkroot',sort_order:1024}),
+    libFolder('mine26',null,{name:'가상 개인 주간보고',parent_id:'y26',sort_order:1024}),
+  ];
+  const target=(page,day)=>page.evaluate(d=>import('/app/weekly-save-folder.js').then(m=>m.weeklyTarget({kind:'personal',day:d})).then(f=>f?.id||null),day);
+  const bootY=(page,init)=>bootLibrary(page,1440,{folders:YF,items:[],docs:DOCS,group:'폴더',init:{viewPrefs:null,...init}});
+
+  test('같은 해: 정해 둔 폴더 그대로(만들기 없음) · 해가 바뀌면 그 해 폴더와 같은 이름 폴더를 한 번만 만든다',async({page})=>{
+    const {s,errors}=await bootY(page,{weeklyFolder:'mine26'});
+    expect(await target(page,'2026-12-07')).toBe('mine26');
+    expect(s.writes.filter(w=>w.table==='folders')).toEqual([]);
+    const made=await target(page,'2027-01-04');
+    const y27=s.folders.find(f=>f.name==='2027');
+    expect(y27?.parent_id).toBe('wkroot');
+    const mine27=s.folders.find(f=>f.parent_id===y27.id);
+    expect(mine27?.name).toBe('가상 개인 주간보고');
+    expect(made).toBe(mine27.id);
+    // 다시 불러도 새로 만들지 않는다.
+    const posts=s.writes.filter(w=>w.table==='folders'&&w.method==='POST').length;
+    expect(await target(page,'2027-01-11')).toBe(mine27.id);
+    expect(s.writes.filter(w=>w.table==='folders'&&w.method==='POST').length).toBe(posts);
+    expect(posts).toBe(2);
+    // 저장 뒤 넣기(target)는 묻지 않고 그 해 폴더에, 업무 자료에는 한 줄.
+    expect(await page.evaluate(id=>import('/app/weekly-save-folder.js').then(m=>m.fileWeeklyReport({docId:'w-new',target:id})).then(r=>r.status),mine27.id)).toBe('filed');
+    expect(s.items.filter(x=>x.document_id==='w-new').map(x=>x.folder_id)).toEqual([mine27.id]);
+    expect(s.weeklyPatches||[]).toEqual([]);
+    expect(errors).toEqual([]);
+  });
+
+  test('폴더를 정하지 않았으면 null — 저장 뒤 지금처럼 한 번 묻는다',async({page})=>{
+    const {s}=await bootY(page,{weeklyFolder:null});
+    expect(await target(page,'2026-12-07')).toBeNull();
+    expect(s.writes.filter(w=>w.table==='folders')).toEqual([]);
+    expect(await file(page,'w-new')).toBe('asked');
+    await expect(page.locator('#kptuNotice .kptu-notice-text')).toHaveText('주간 보고 파일을 모을 업무 자료 폴더를 선택할까요?');
+  });
+
+  test('저장(saveWeeklyReport)은 정한 폴더를 서버에 보내고, 서버가 폴더를 거절하면 폴더 없이 한 번 더 보낸다',async({page})=>{
+    await bootY(page,{weeklyFolder:'mine26'});
+    const sent=[];
+    await page.route('**/functions/v1/library-files',async route=>{
+      const body=route.request().postDataBuffer()?.toString('utf8')||'';
+      const folder=/name="folder_id"\r\n\r\n([^\r]+)/.exec(body)?.[1]||null;
+      sent.push(folder);
+      if(folder==='gone-folder')return route.fulfill({status:404,contentType:'application/json',body:JSON.stringify({code:'folder_not_found',error:'x'})});
+      return route.fulfill({json:{ok:true,document:{id:'d-'+sent.length,title:'가상'},folder_id:folder}});
+    });
+    const save=folderId=>page.evaluate(f=>import('/app/hwp-drive.js').then(m=>m.saveWeeklyReport(new Uint8Array([1,2]),{fileName:'주간보고_20261207_가상.hwp',title:'가상',documentDate:'2026-12-07',folderId:f})).then(r=>({kind:r.kind,placed:r.placed})),folderId);
+    expect(await save('mine26')).toEqual({kind:'created',placed:true});
+    expect(sent).toEqual(['mine26']);
+    expect(await save('gone-folder')).toEqual({kind:'created',placed:false});
+    expect(sent).toEqual(['mine26','gone-folder',null]);
+  });
+});
