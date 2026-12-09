@@ -28,6 +28,21 @@ export const MENU_WORDS = Object.freeze({
   selectEnd: '선택 끝내기', // 선택 풀기·선택 해제 아님
 });
 
+// 조직 관리 화면 ⋯ 항목과 '목록 구분'(내 조직 목록을 칸으로 나누는 것, 값은 org_order 그대로) 글자 한 곳(ORGM1, 2026-12-09 사용자 결정 — 요청 3940번).
+// 차례·구분선: [새 담당조직 · 목록 구분 만들기] ─ [쟁의 단계 관리 · 첨부 파일 저장 폴더… · '연락 없는 조직' 기준] ─ [여러 개 선택 · 휴지통]
+// (그리는 곳 suborganizations.js screenMenuHtml). 부서·노조 묶음 만들기·'내 묶음' 칸은 화면에서 내렸다(서버 app_collab_*는 그대로).
+// '새 담당조직'·'쟁의 단계 관리'·''연락 없는 조직' 기준'은 노조 색 낱말이라 부르는 곳(suborganizations.js)에 word('…') 글자 그대로 둔다
+// (기록+ 금지어 검사 scripts/check-girok-words.mjs는 word() 안의 글자만 통과시키고, 사람마다 고친 이름도 그릴 때 읽어야 한다).
+export const ORG_MENU_WORDS = Object.freeze({
+  newSection: '목록 구분 만들기',
+  renameSection: '목록 구분 이름 바꾸기',
+  ungroupSection: '목록 구분 풀기',
+  section: '목록 구분', // 목록 머리·알림·창 칸 이름에 쓰는 이름(옛 '묶음')
+  filesFolderTitle: '첨부 파일 저장 폴더', // 창 제목(하위 창을 여는 메뉴 줄은 끝에 '…' — 아래 ORG_FILES_FOLDER_ITEM)
+  pick: '여러 개 선택', // 고른 뒤 고르기 막대에서 [삭제](옛 '여러 개 선택해 삭제')
+  trash: '휴지통',
+});
+
 // 메뉴 모양 규칙(standard-interactions.md 19절):
 // MN1 한 메뉴는 구분선 빼고 8줄 안쪽 · MN2 같은 갈래가 3줄 이상이면 '…' 하위 창 하나 · MN3 항목 1개짜리 ⋯는 두지 않고 바깥 단추로 · MN4 하위 창을 여는 항목 표시는 늘 '…'.
 export const MENU_RULES = Object.freeze({maxItems: 8, groupMin: 3, minItems: 2, more: '…'});
@@ -58,3 +73,6 @@ export function menuRuleIssues(items, {group = null, single = false} = {}) {
   }
   return out;
 }
+
+// ORGM1: 조직 관리 ⋯ [첨부 파일 저장 폴더…](하위 창을 여는 줄이라 MN4 '…').
+export const ORG_FILES_FOLDER_ITEM = subLabel(ORG_MENU_WORDS.filesFolderTitle);

@@ -2,6 +2,8 @@ import {word} from './brand/brand.mjs';
 import {UNION_WORD, UNION_LABEL} from './profile-words.mjs';
 // COLLAB-묶인사람끼리공유 1단계 '묶기' 화면 모델(설계 docs/design/collab-sharing.md 3절, 시안 docs/design/mockups/collab-groups-3.html).
 // 화면(collab-groups.js)이 쓰는 글자·모양을 계산만 한다. 서버 호출·저장 없음. 권한 판정은 서버 함수(app_collab_*)가 한다 — 여기 값은 표시용.
+// ORGM1(2026-12-09 사용자 결정): 묶음 화면(collab-groups.js·조직 관리 '내 묶음' 칸·⋯ 만들기 줄)은 내렸다. 서버 함수·자료는 그대로이고, 이 모델은
+// 받은 초대 링크를 주소에서 지우는 일(dropInviteToken)과 서버 약속 시험(tests/collab-groups-model.test.mjs)에 쓴다 — 화면을 다시 올릴 때 그대로 쓴다.
 
 // 묶음 종류 이름(서버 값 kind는 'dept'·'union' 그대로, 화면 글자만). '노조' 자리는 소속 칸 이름(app/profile-words.mjs).
 export const KIND_NAME = {dept: '부서 묶음', union: `${UNION_WORD} 묶음`};
@@ -100,6 +102,15 @@ export function urlWithoutToken(href) {
   const u = new URL(href);
   u.searchParams.delete(INVITE_PARAM);
   return u.pathname + (u.search || '') + u.hash;
+}
+// ORGM1: 받은 초대 링크(?join=…)는 화면이 아무 일도 하지 않고 주소에서만 지운다(뒤로가기·새로고침·화면 캡처에 남지 않게). 서버에 묻지 않는다.
+// 조직 관리(suborganizations.js, 링크의 ?view=team)와 내 프로필(profile-settings.js, 옛 ?view=profile 링크)이 이것 하나를 부른다. 지웠으면 true.
+export function dropInviteToken(win = globalThis.window) {
+  try {
+    if (!win?.location || !new URL(win.location.href).searchParams.has(INVITE_PARAM)) return false;
+    win.history.replaceState(win.history.state, '', urlWithoutToken(win.location.href));
+    return true;
+  } catch { return false; }
 }
 export function inviteSummary(peek) {
   if (!peek) return '';

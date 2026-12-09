@@ -1,4 +1,6 @@
 import {word} from './brand/brand.mjs';
+import {ORG_MENU_WORDS} from './menu-words.mjs'; // ORGM1: 화면 글자 '목록 구분'(옛 '묶음') — 값 이름(groups)·한도는 그대로
+const SEC = ORG_MENU_WORDS.section;
 // MULTI-다른담당자맞춤 ①: 조직 보고 화면에서 담당조직 이름을 바꾸거나 [담당 조직에서 제외]/[담당 조직으로 추가]를 누를 때
 // 내 프로필 화면 기억 org_order({groups:[{name, orgs:[조직 이름…]}…], hidden:[조직 이름…]}, view-prefs.js)를 어떻게 고치는지 한 곳.
 // 값은 같은 org_order 하나에만 있고(새 저장소 없음), 조직은 이름으로 맞춘다(organization-order.js와 같음).
@@ -60,10 +62,10 @@ export const TAIL_GROUP = '그 외';
 // 묶음 이름 검사. names: 이미 있는 묶음 이름(값 + 빈 묶음). except: 이름을 바꾸는 그 묶음의 지금 이름.
 export function groupNameProblem(name, names = [], except = null) {
   const v = String(name ?? '').trim();
-  if (!v) return '묶음 이름을 입력해 주세요.';
-  if ([...v].length > GROUP_NAME_MAX) return `묶음 이름은 ${GROUP_NAME_MAX}자까지예요.`;
-  if (v === TAIL_GROUP || v === EXCLUDED_GROUP) return `'${v}'는 묶음 이름으로 쓸 수 없어요.`;
-  if (names.some(n => n === v && n !== except)) return '같은 이름의 묶음이 이미 있어요.';
+  if (!v) return `${SEC} 이름을 입력해 주세요.`;
+  if ([...v].length > GROUP_NAME_MAX) return `${SEC} 이름은 ${GROUP_NAME_MAX}자까지예요.`;
+  if (v === TAIL_GROUP || v === EXCLUDED_GROUP) return `'${v}'는 ${SEC} 이름으로 쓸 수 없어요.`;
+  if (names.some(n => n === v && n !== except)) return `같은 이름의 ${SEC}이 이미 있어요.`;
   return null;
 }
 
@@ -98,13 +100,13 @@ export function moveOrg(order, name, to = {}, groupAt = null) {
   if (target !== null) {
     let gi = out.groups.findIndex(g => g.name === target);
     if (gi < 0) {
-      if (out.groups.filter(g => g.orgs.length).length >= ORG_GROUPS_MAX) return {changed: false, value: clean(order), error: `묶음은 ${ORG_GROUPS_MAX}개까지예요.`};
+      if (out.groups.filter(g => g.orgs.length).length >= ORG_GROUPS_MAX) return {changed: false, value: clean(order), error: `${SEC}은 ${ORG_GROUPS_MAX}개까지예요.`};
       const at = Number.isInteger(groupAt) ? Math.max(0, Math.min(groupAt, out.groups.length)) : out.groups.length;
       out.groups.splice(at, 0, {name: target, orgs: []});
       gi = at;
     }
     const g = out.groups[gi];
-    if (g.orgs.length >= ORG_GROUP_ORGS_MAX) return {changed: false, value: clean(order), error: word`한 묶음에 조직은 ${ORG_GROUP_ORGS_MAX}곳까지예요.`};
+    if (g.orgs.length >= ORG_GROUP_ORGS_MAX) return {changed: false, value: clean(order), error: word`한 ${SEC}에 조직은 ${ORG_GROUP_ORGS_MAX}곳까지예요.`};
     const at = to.before == null ? -1 : g.orgs.indexOf(String(to.before));
     if (at < 0) g.orgs.push(key); else g.orgs.splice(at, 0, key);
   }

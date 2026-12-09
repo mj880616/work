@@ -57,14 +57,15 @@ test('이름 저장이 실패하면 알리고 고친 이름은 칸에 남는다,
   expect(await page.evaluate(()=>window.__state.profile[0].display_name)).toBe('실패이름');
 });
 
-// S71-35: 옛 초대 링크(?view=profile&join=…)로 내 프로필이 열리면 '내 묶음'이 옮겨 간 조직 관리로 넘긴다(주소의 join은 그대로 둔다).
-test('옛 초대 링크로 내 프로필이 열리면 조직 관리로 넘긴다(join은 주소에 그대로)',async({page})=>{
+// ORGM1(2026-12-09 사용자 결정): 묶음 화면을 내려 옛 초대 링크(?view=profile&join=…)는 아무 일도 하지 않는다 — join만 주소에서 지우고 내 프로필 그대로.
+test('옛 초대 링크로 내 프로필이 열리면 join만 주소에서 지우고 내 프로필에 머문다',async({page})=>{
   await openProfile(page);
   const token='a'.repeat(64);
   await page.evaluate(t=>history.replaceState(null,'',location.pathname+'?view=profile&join='+t),token);
   await page.evaluate(()=>window.KPTURouter.go('profile'));
-  await expect.poll(()=>page.evaluate(()=>window.KPTURouter.current)).toBe('team');
-  expect(new URL(page.url()).searchParams.get('join')).toBe(token);
+  await expect.poll(()=>new URL(page.url()).searchParams.has('join')).toBe(false);
+  expect(await page.evaluate(()=>window.KPTURouter.current)).toBe('profile');
+  expect(new URL(page.url()).searchParams.get('view')).toBe('profile');
 });
 
 test('이름: 바꾸면 바로 저장(저장 단추 없음), 이름이 비면 저장하지 않고 되돌린다',async({page})=>{
