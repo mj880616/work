@@ -23,7 +23,7 @@ type Folder = {
 type Row = Record<string, unknown>;
 type Origin = {
   preserveDrive: boolean;
-  reason: "note_reference" | "private_basket_original" | "ordinary_library";
+  reason: "note_reference" | "private_basket_original" | "ordinary_library" | "linked_original";
   missing?: boolean;
   trashed?: boolean;
 };
@@ -193,7 +193,7 @@ export async function inspectBasketOriginal(
     const r = await deps.fetch(
       `https://www.googleapis.com/drive/v3/files/${
         encodeURIComponent(input.fileId)
-      }?fields=id,trashed,parents`,
+      }?fields=id,trashed,parents,ownedByMe`,
       { headers: { Authorization: `Bearer ${token}` }, redirect: "error" },
     );
     if (r.status === 404) {
@@ -209,6 +209,11 @@ export async function inspectBasketOriginal(
       file.id !== input.fileId || typeof file.trashed !== "boolean" ||
       !Array.isArray(file.parents) || !file.parents.every(validId)
     ) throw unknownOrigin();
+    // V93-LB2(요청 #3838 ③): 내 파일이 아닌 드라이브 원본(공유받은 파일 — 드라이브 자동 등록이 자료실 나무에서 넣음)은
+    // 자료 행만 지우고 원본은 건드리지 않는다('연결만 한 원본'과 같은 답 — 화면 안내도 같음). 드라이브가 ownedByMe를 거짓으로 줄 때만.
+    if (file.ownedByMe === false) {
+      return { preserveDrive: true, reason: "linked_original", trashed: file.trashed };
+    }
     const storedIds: unknown[] = [], appRoots: string[] = [];
     for (const member of members) {
       const settings = await allRows(
