@@ -5,7 +5,7 @@
 // 네트워크 없음(지어낸 서버·지어낸 앱). 토큰은 가짜 글.
 import { appOrigin } from './helpers/test-origin.mjs';
 import { test, expect } from '@playwright/test';
-import { signInWithSession } from './helpers/session-login.mjs';
+import { openSignedIn } from './helpers/session-login.mjs';
 
 const ANDROID = 'Mozilla/5.0 (Linux; Android 14; wv) AppleWebKit/537.36 Chrome/141.0 Mobile Safari/537.36 KPTUAndroid/0.4.4';
 const TOKEN = 'fake_fcm_token-0123456789abcdefghij:XYZ';
@@ -79,8 +79,7 @@ async function boot(page, {app = false, prefs = null, devices = [], features = [
     return route.fulfill({status, contentType: 'application/json', body: JSON.stringify(data)});
   });
   // S71-36 PROFILE-설정화면: 내 프로필 '알림 설정' 장(?view=profile&pane=push)으로 바로.
-  await page.goto(appOrigin + '/app/login/?return=' + encodeURIComponent(appOrigin + '/app/?view=profile&pane=push'));
-  await signInWithSession(page, user.email);
+  await openSignedIn(page, appOrigin + '/app/?view=profile&pane=push', user.email);
   await expect(page.locator('#appView')).toHaveClass(/kptu-ui-ready/);
   await expect(page.locator('#profileView [data-ps-page="push"]')).toBeVisible({timeout: 15000});
   await expect(page.locator('#psPushPanel [data-ps-push-kind]')).toHaveCount(chips, {timeout: 15000});

@@ -6,7 +6,7 @@
 // 서버·앱은 흉내(page.route · 가짜 다리), 파일·이름은 모두 가짜다. 화면 사진은 SHOTS_DIR을 줄 때만 찍는다(docs/design/screens/s58-12/).
 import {test,expect} from '@playwright/test';
 import {fillDateTime} from './helpers/date-time.mjs';
-import {signInWithSession} from './helpers/session-login.mjs';
+import { openSignedIn } from './helpers/session-login.mjs';
 import {openMeetingResult,closeMeetingResult} from './helpers/meeting-open.mjs';
 
 import {addReport} from './helpers/report-add.mjs';
@@ -98,8 +98,7 @@ async function boot(page,width,{app=null,height=900}={}){
     if(path.startsWith('/rest/v1/rpc/'))return ok(null);
     return ok([]);
   });
-  await page.goto(`${BASE}/app/login/?return=${encodeURIComponent(BASE+'/app/?view=meetings')}`);
-  await signInWithSession(page,'owner@example.org');
+  await openSignedIn(page, BASE+'/app/?view=meetings', 'owner@example.org');
   await expect(page.locator('#appView')).toHaveClass(/kptu-ui-ready/,{timeout:15000});
   return state;
 }

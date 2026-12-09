@@ -4,7 +4,7 @@
 // 값은 서버(내 프로필 meeting_name_sorts)에만 있다 — 새로 고침·다른 기기(새 브라우저)에서도 같은 목록.
 // 서버는 가짜, 이름은 모두 지어낸 값(실제 회의·단체 이름 없음).
 import {test, expect} from '@playwright/test';
-import {signInWithSession} from './helpers/session-login.mjs';
+import { openSignedIn } from './helpers/session-login.mjs';
 
 import {addReport} from './helpers/report-add.mjs';
 test.use({timezoneId: 'Asia/Seoul'});
@@ -55,8 +55,7 @@ async function openModal(page) {
 }
 async function openEntry(page, state) {
   await mock(page, state);
-  await page.goto(`${BASE}/app/login/?return=${encodeURIComponent(`${BASE}/app/?view=meetings`)}`);
-  await signInWithSession(page, 'mp@example.org');
+  await openSignedIn(page, `${BASE}/app/?view=meetings`, 'mp@example.org');
   await openModal(page);
 }
 const panel = page => page.locator('#kptuNamePanel');

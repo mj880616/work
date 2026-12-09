@@ -134,7 +134,7 @@ test('C: 읽은 글자가 없다는 서버 답은 칸을 그대로 두고 한 �
 });
 
 // ---- B①: 사업 보고 수정 창 — 연결한 곳마다 요약 칸 + [요약 만들기](재료 = 이 사업 보고 본문), 저장은 [수정 저장] ----
-import {signInWithSession} from './helpers/session-login.mjs';
+import { openSignedIn } from './helpers/session-login.mjs';
 import {openMeetingResult,mrdMenu} from './helpers/meeting-open.mjs';
 const BASE=process.env.APP_E2E_ORIGIN||'http://127.0.0.1:8123';
 const MID='70000000-0000-4000-8000-000000000001',PROJ='70000000-0000-4000-8000-000000000002',LINK='70000000-0000-4000-8000-000000000003';
@@ -165,8 +165,7 @@ async function meetingFixture(page,{linkSummary=null}={}){
   if(path.startsWith('/rest/v1/')||path.startsWith('/functions/v1/'))return ok([]);
   return ok({});
  });
- await page.goto(`${BASE}/app/login/?return=${encodeURIComponent(`${BASE}/app/?view=meetings`)}`);
- await signInWithSession(page,'meeting@example.org');
+ await openSignedIn(page, `${BASE}/app/?view=meetings`, 'meeting@example.org');
  await expect(page.locator('#appView')).toHaveClass(/kptu-ui-ready/,{timeout:15000});
  return {sets,ai,errors};
 }

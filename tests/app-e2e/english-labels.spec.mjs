@@ -1,7 +1,6 @@
 import {test,expect} from '@playwright/test';
-import {loginEntry} from './helpers/login-entry.mjs';
 import {clickView} from './helpers/shell-navigation.mjs';
-import { signInWithSession } from './helpers/session-login.mjs';
+import { openSignedIn } from './helpers/session-login.mjs';
 
 import {addReport} from './helpers/report-add.mjs';
 const BASE=process.env.APP_E2E_ORIGIN||'http://127.0.0.1:8123';
@@ -24,8 +23,7 @@ async function boot(page,view){
     if(p.startsWith('/rest/v1/rpc/'))return ok(null);
     return ok([]);
   });
-  await page.goto(loginEntry(`${BASE}/app/?view=${view}`));
-  await signInWithSession(page,'labels@example.invalid');
+  await openSignedIn(page, `${BASE}/app/?view=${view}`, 'labels@example.invalid');
   await ready(page,view);
 }
 async function ready(page,view){

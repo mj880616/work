@@ -134,7 +134,7 @@ test('넘기기: 고른 일정 사진이 같은 Drive 원본을 가리키는 자
   assert.deepEqual(posts(h)[0].body, {
     workspace_id: 'ws-1', project_id: 'area-1', meeting_id: MEETING, title: '예시 현장', category: '회의', source: null, document_date: '2026-11-12', description: null, tags: [],
     drive_url: 'https://drive.google.com/file/d/ev-photo_1/view', file_id: PHOTO, file_name: '예시 현장.jpg', mime_type: 'image/jpeg', file_size: 2048,
-    visibility: 'private', uploaded_by: 'owner-1', auto_classified: false, classification_note: '일정에 붙인 사진에서 사업 보고로(같은 Drive 원본)',
+    visibility: 'private', uploaded_by: 'owner-1', auto_classified: false, classification_note: '일정에 붙인 사진에서 기록으로(같은 Drive 원본)',
   });
   assert.deepEqual(driveWrites(h), []);
   // 일정은 부른 사람 자기 캘린더 토큰으로 한 번 읽기만 했다(Google 캘린더 쓰기 없음).
