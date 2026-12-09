@@ -436,6 +436,21 @@ async function toggleSource(key) {
   catch (e) { state.panelNote = saveFailNote(e); }
   finally { state.saving.delete(tag); paint(); focusAfter(`[data-nc-source="${CSS.escape(key)}"]`); }
 }
+// V93-MD5 매체 삭제(읽을 거리 [매체 ▾] 창 [매체 삭제]): 고른 언론 매체를 한 번에 끈다(서버 app_outside_sources의 news- 줄, 내 작업공간만 — RLS 소유자 전용).
+// 다시 받기는 [언론 매체 켜고 끄기]에서 켠다. 이미 받은 기사는 지우지 않는다. 끈 키 목록을 돌려준다(실패한 키는 빠짐).
+async function setSources(keys, enabled) {
+  const w = workspaceOf();
+  if (!w) return [];
+  await meta();
+  const done = [];
+  for (const key of keys || []) {
+    if (!state.catalog?.some(s => s.key === key)) continue;
+    try { const row = await writeSource(w, key, enabled === true); sourcesRev++; state.sources.set(key, row); done.push(key); }
+    catch { /* 하나 실패해도 나머지는 끈다 — 부른 쪽이 개수로 알린다 */ }
+  }
+  if (done.length) { listDirty = true; now()?.metaChanged?.(metaOf()); paint(); }
+  return done;
+}
 async function addKeyword(raw) {
   const w = workspaceOf();
   if (!w) return;
@@ -653,7 +668,7 @@ window.addEventListener('kptu:view-changed', event => {
 // News 껍데기가 [언론] 탭을 보일 때 enter()를 부른다(라우터 화면 이름은 outside). 이 모듈이 늦게 불러와졌으면 지금 들어간다.
 // act(): 껍데기 ⋯의 언론 쪽 항목. meta(): 언론 매체 표. repaint(): 위 찾기 칸 글자가 바뀌면 제목 거르기만 다시.
 // repaint({submit}): 찾는 말이 바뀌면 서버 찾기(Enter는 바로). fresh(rows): 다른 칸(상세·[전체])에서 새로 읽은 줄 내용을 이 칸 줄에 반영.
-window.KPTUNews = {refresh: () => { if (find.active()) find.again(); return load(); }, enter: () => enter(), meta: () => meta(), fresh: rows => freshRows(rows),
+window.KPTUNews = {refresh: () => { if (find.active()) find.again(); return load(); }, enter: () => enter(), meta: () => meta(), setSources: (keys, enabled) => setSources(keys, enabled), fresh: rows => freshRows(rows),
   repaint: ({submit = false} = {}) => { find.set(now()?.query?.() || '', {now: submit}); if (state.mode === 'list') paint(); },
   act: mode => { resetIfOwnerChanged(); if (mode === 'fill') fillNow(); else if (mode === 'sources' || mode === 'keywords' || mode === 'folders') openPanel(mode); }};
 if (window.KPTURouter?.current === 'outside' && now()?.tab?.() === 'media') enter();

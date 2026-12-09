@@ -354,6 +354,31 @@ export function pickRows({tab, pick = MEDIA_ALL, query = '', ...rest}) {
   const all = [groups[0], groups[1], ...sub(rows.filter(r => /^[gs]:/.test(r.id))), groups[2], ...sub(rows.filter(r => /^[rn]:/.test(r.id)))];
   return {recent: [], all, total: all.length};
 }
+// V93-MD5 매체 삭제(2026-12-09 사용자 요청 "매체 수집을 아예 멈추는 기능 … 골라서 … 목록에서 삭제"): 삭제할 매체 고르기 창의 줄.
+// 켠 매체만(사회운동 단체 s: + 언론 매체 n:), 한 줄 목록 '묶음 › 매체'. 묶음 줄(g:·r:)·글 칸 줄(t:)은 고를 수 없다(매체 하나씩만 끈다).
+export function removeRows({oc = [], on = [], nc = [], non = [], query = ''} = {}) {
+  const all = mediaRows({tab: 'all', oc, on, nc, non, query}).all.filter(r => /^[sn]:/.test(r.id)).map(r => ({...r, name: r.label, depth: 0, current: false}));
+  return {recent: [], all, total: all.length};
+}
+// 고른 줄 id → 서버에 끌 키. outside = app_outside_sources의 사회운동 키, news = 언론 매체(news-) 키. 모르는 id·겹친 id는 뺀다.
+export function removePlan(ids = []) {
+  const outside = new Set(), news = new Set();
+  for (const id of ids || []) {
+    const s = String(id || '');
+    if (s.startsWith('s:') && s.length > 2) outside.add(s.slice(2));
+    else if (s.startsWith('n:') && s.length > 2) news.add(s.slice(2));
+  }
+  return {outside: [...outside], news: [...news]};
+}
+// 지운 뒤 고른 매체가 남아 있나: 지운 매체(또는 매체가 다 빠진 묶음)를 고르고 있었으면 '전체'로 돌린다.
+export function mediaAfterRemove(pick, ids = [], {oc = [], on = [], nc = [], non = []} = {}) {
+  if (!pick || pick === MEDIA_ALL) return MEDIA_ALL;
+  if ((ids || []).includes(pick)) return MEDIA_ALL;
+  const g = pick.slice(2);
+  if (pick.startsWith('g:')) return (oc || []).some(s => s?.group === g && (on || []).includes(s.key)) ? pick : MEDIA_ALL;
+  if (pick.startsWith('r:')) return (nc || []).some(s => s?.region === g && (non || []).includes(s.key)) ? pick : MEDIA_ALL;
+  return pick;
+}
 // 단추 글자 '매체: 전체 글 ▾'(VIEW-탭거르기통일): 매체를 고르면 그 이름, 아니면 지금 글 칸 묶음 이름.
 export const pickName = (tab, pick, catalogs) => (pick && pick !== MEDIA_ALL ? mediaName(pick, catalogs) : TEXT_GROUP_LABEL[TEXT_TABS.includes(tab) ? tab : DEFAULT_NOW_TAB]);
 export const pickIsSet = (tab, pick) => (!!pick && pick !== MEDIA_ALL) || (TEXT_TABS.includes(tab) && tab !== DEFAULT_NOW_TAB);
