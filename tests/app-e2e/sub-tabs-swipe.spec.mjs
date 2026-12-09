@@ -99,6 +99,8 @@ test('P1 [파일] 하위 탭 폰 412: 회귀 없음 — 왼쪽으로 업무 자�
     window.addEventListener('popstate', () => log.push(`${t()} popstate ${location.search}`));
     window.addEventListener('scroll', () => log.push(`${t()} scroll ${scrollY}`), { capture: true, passive: true });
     for (const k of ['pushState', 'replaceState', 'go', 'back', 'forward']) { const f = history[k].bind(history); history[k] = (...a) => { log.push(`${t()} history.${k} ${JSON.stringify(a.slice(0, 1)).slice(0, 60)} ${String(a[2] || '').slice(0, 60)}`); return f(...a); }; }
+    log.push(`${t()} start bound=${document.getElementById('libraryView')?.dataset.tabSwipe} files=${document.getElementById('filesView')?.dataset.tabSwipe} entry=${window.navigation?.currentEntry?.index}/${window.navigation?.entries?.().length}`);
+    let n = 0; const tick = () => { log.push(`${t()} tick cur=${window.KPTURouter?.current} url=${location.search}`); if (++n < 20) setTimeout(tick, 100); }; setTimeout(tick, 100);
     const go = window.KPTURouter.go; window.KPTURouter.go = (v, o) => { const r = go(v, o); log.push(`${t()} router.go ${v} ${o?.source} -> ${r}`); return r; };
   });
   await swipe(page, 'library', 140);
