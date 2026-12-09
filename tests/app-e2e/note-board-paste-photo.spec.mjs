@@ -192,6 +192,25 @@ test('[가] PC: 빈 곳 클릭 → Ctrl+V 글자 = 누른 자리에 배경 없�
   expect(errors).toEqual([]);
 });
 
+test('[가] PC: 보드를 연 직후(상자 목록을 아직 불러오는 중) Ctrl+V 글자도 버리지 않고 불러온 뒤 글자 칸으로 (1280)', async ({ page }) => {
+  const { errors, textRows } = await fixture(page, 1280);
+  // 새로고침 뒤 상자 목록 응답을 붙잡아 두고(불러오는 중) 붙여넣는다 — 예전에는 '상자를 불러오지 못했어요'와 함께 버려졌다.
+  let release; const held = new Promise(r => { release = r; });
+  await page.route(u => u.origin === SB && u.pathname === '/rest/v1/app_note_board_texts', async r => { if (r.request().method() === 'GET') await held; await r.fallback(); });
+  await page.reload();
+  await expect(page.locator('#appView')).toHaveClass(/kptu-ui-ready/, { timeout: 20000 });
+  await page.waitForFunction(() => window.KPTURouter?.go);
+  await openBoard(page, 1);
+  await pasteText(page, '열자마자 붙인 글');
+  await page.waitForTimeout(300);
+  expect(textRows.length).toBe(0); // 아직 불러오는 중
+  release();
+  await expect.poll(() => textRows.length).toBe(1);
+  expect(textRows[0]).toMatchObject({ kind: 'label', body: '열자마자 붙인 글' });
+  await expect(page.locator('.kptu-notice-text')).not.toContainText('불러오지 못했어요');
+  expect(errors).toEqual([]);
+});
+
 test('[가] 글 쓰는 칸 편집 중 붙여넣기는 그 칸 몫(보드에 새 칸 없음) (1280)', async ({ page }) => {
   const { errors, textRows, uploads } = await fixture(page, 1280);
   await page.locator('[data-nb-add-text]').click();
