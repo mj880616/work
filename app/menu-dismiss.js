@@ -14,7 +14,11 @@ const held = [];
 const settling = new Set();
 const track = r => { if (r && typeof r.then === 'function') { const p = Promise.resolve(r).catch(() => {}); settling.add(p); p.then(() => settling.delete(p)); } };
 // 앞 메뉴 닫기가 끝나길 기다릴 것이 있으면 그 약속, 없으면 null(anchored-menu.js open이 기다린다).
-export const menusSettling = () => (settling.size ? Promise.all([...settling]) : null);
+// 라우터 겹(그 폴더만·상세 등)을 닫으며 부른 뒤로가기가 아직 오지 않은 것도 함께 기다린다(STAB-흔들림 3654: 겹을 닫자마자 연 메뉴를 늦은 뒤로가기가 닫았다).
+export const menusSettling = () => {
+  const router = globalThis.window?.KPTURouter?.layer?.settling?.() || null;
+  return settling.size || router ? Promise.all([...settling, ...(router ? [router] : [])]) : null;
+};
 const now = () => (globalThis.performance?.now?.() ?? Date.now());
 const SCROLL_GRACE = 300; // 열면서 생기는 스크롤(초점 옮김·자리 맞춤)은 닫지 않는다
 const MORE = new Set(['\u22EF', '\u22EE']); // ⋯ ⋮ 글자 단추(그리는 파일이 아니라 알아보기만 — context-menu-sites 검사 대상 아님)

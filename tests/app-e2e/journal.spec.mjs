@@ -5851,6 +5851,53 @@ for(const width of [412,1440])test(`[주간 정리] 2) 주요 일정·3) 상집 
  await expect(notes.first()).toBeFocused();
  expect(f.errors).toEqual([]);
 });
+// STAB-흔들림 #3654: 쓰는 중에 다른 칸의 저장 답이 늦게 와 주간 정리 전체가 다시 그려져도, 쓰던 칸(새 줄·있는 줄)은 저절로 저장되지 않고
+// 글·초점이 그대로 남는다(전에는 다시 그리며 떼어 낸 칸을 '떠남'으로 받아 새 줄이 저절로 저장·닫혀 Enter 를 칠 칸이 없어졌고, 쓰던 글이 빠졌다).
+// 앞 칸(주요 일정)의 저장 답을 붙잡아 두었다가 쓰는 도중에 풀어 다시 그리기를 일부러 그 순간에 일으킨다. 이름·글은 합성 값.
+for(const width of [412,1440])test(`[주간 정리] 3) 상집 논의 표: 쓰는 도중 다른 칸 저장 답으로 다시 그려져도 쓰던 글·초점 그대로, 떠날 때 한 번 저장 ${width}`,async({page})=>{
+ const f=await hwpxFixture(page,{width});
+ await openJournal(page,width);await openWeekly(page);await openDraft(page);
+ 
+ const week=()=>f.exec.rows.find(r=>r.week_start==='2026-10-05');
+ await hqBox(page).locator('[data-journal-hq-add]').click();
+ const hqDraft=name=>hqBox(page).locator(`[data-journal-hq-draft] [data-journal-hq-field="${name}"]`);
+ await hqDraft('day').fill('2026-10-16');await hqDraft('what').fill('13:00 / 가상 회의');await hqDraft('what').press('Enter');
+ await expectVals(hqTexts(page),['13:00 / 가상 회의']);
+ // 앞 칸 저장 답 붙잡기: 주간 행 쓰기(PATCH)를 풀어 줄 때까지 기다리게 한다.
+ let release=null;
+ await page.route(u=>u.origin===SB&&u.pathname==='/rest/v1/app_weekly_exec_requests',async r=>{if(release&&r.request().method()==='PATCH')await release.wait;return r.fallback();});
+ const hold=()=>{let open;release={wait:new Promise(r=>{open=r;}),open:()=>{const o=open;release=null;o();}};};
+ const d=discussBox(page),draftTitle=d.locator('[data-journal-discuss-draft] [data-journal-discuss-field="title"]');
+ const titles=d.locator('[data-journal-discuss-row] [data-journal-discuss-field="title"]'),notes=d.locator('[data-journal-discuss-row] [data-journal-discuss-field="note"]');
+ // ① 새 줄: 주요 일정 칸을 고치다 [+ 추가] → 그 저장 답은 붙잡힘 → 새 줄 안건을 쓰는 도중 답이 와서 다시 그려짐.
+ hold();
+ await hqTexts(page).nth(0).click();await hqTexts(page).nth(0).fill('13:00 / 가상 회의 둘');
+ await d.locator('[data-journal-discuss-add]').click();
+ await draftTitle.fill('가상 안건 갑');
+ await draftTitle.evaluate(el=>{el.dataset.oldDraw='1'});
+ release.open();
+ await expect.poll(()=>week()?.draft?.hq?.[0]?.title).toBe('가상 회의 둘');
+ await expect(draftTitle).not.toHaveAttribute('data-old-draw','1'); // 정말 다시 그려졌다(새 칸)
+ await expect(draftTitle).toHaveValue('가상 안건 갑');await expect(draftTitle).toBeFocused();
+ expect(week()?.draft?.discuss??[]).toEqual([]); // 다시 그리기로는 저장하지 않는다
+ await draftTitle.press('Enter');
+ await expectVals(titles,['가상 안건 갑']);
+ await expect.poll(()=>week()?.draft?.discuss?.[0]?.title).toBe('가상 안건 갑');
+ // ② 있는 줄: 안건을 고치는 도중 다시 그려져도 고친 글·초점 그대로, 설명 칸으로 옮겨 가면 그때 저장.
+ hold();
+ await hqTexts(page).nth(0).click();await hqTexts(page).nth(0).fill('13:00 / 가상 회의 셋');
+ await titles.first().click();await titles.first().fill('가상 안건 갑 고침');
+ await titles.first().evaluate(el=>{el.dataset.oldDraw='1'});
+ release.open();
+ await expect.poll(()=>week()?.draft?.hq?.[0]?.title).toBe('가상 회의 셋');
+ await expect(titles.first()).not.toHaveAttribute('data-old-draw','1');
+ await expect(titles.first()).toHaveValue('가상 안건 갑 고침');await expect(titles.first()).toBeFocused();
+ expect(week()?.draft?.discuss?.[0]?.title).toBe('가상 안건 갑');
+ await notes.first().click();await expect(notes.first()).toBeFocused();
+ await expect.poll(()=>week()?.draft?.discuss?.[0]?.title).toBe('가상 안건 갑 고침');
+ await expect(notes.first()).toBeFocused();
+ expect(f.errors).toEqual([]);
+});
 // WEEKLY-요약표처음부터묶음: 주간 보고 요약표는 양식(묶음 첫 칸) 읽기가 늦어도 '한 단계 밀린 모양'(묶음 없는 표)을 한 번도 그리지 않고, 묶음이 오면 처음부터 묶음 표로만 그린다.
 // 가짜 서버가 양식 읽기를 일부러 늦게 준다. 표가 바뀔 때마다 그 모양(묶음 표인지·첫 칸 글자)을 기록해 틀린 모양이 한 번도 없었는지 본다. 이름·글은 합성 값.
 for(const width of [412,884,1280])test(`[주간 정리] 2. 1) 요약표는 양식이 늦게 와도 묶음 없는 밀린 모양을 그리지 않는다 ${width}`,async({page})=>{

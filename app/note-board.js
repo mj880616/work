@@ -1412,7 +1412,10 @@ export function mountNoteBoard(box, {esc, cardText, onMenu = () => {}, onCardLab
         held?.done(Promise.resolve(linkAsk).then(() => ({texts:[saved.id], links:[], cards:[]})));
         if (held) notify('새 상자를 이었어요', {label:'새 상자 잇기', entry:held.entry});
       } else held?.done({texts:[saved.id], links:[], cards:[]});
-      if (refocus && !editing && textOn.has(saved.id)) focusNode(saved.id);
+      // 서버 답이 늦게 와도 그동안 사람이 다른 상자·칸으로 옮긴 초점은 빼앗지 않는다(STAB-흔들림 3654: 다른 가지를 고르고 화살표·Alt+화살표를
+      // 누르는 중에 늦은 답이 새 상자로 초점을 가져갔다). 쓰던 칸을 닫아 초점이 바탕에 있을 때만 새 상자로 돌려준다.
+      const idle = !document.activeElement || document.activeElement === document.body;
+      if (refocus && !editing && idle && textOn.has(saved.id)) focusNode(saved.id);
       return saved;
     }
     const t = textById.get(ed.id);

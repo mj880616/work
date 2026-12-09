@@ -259,6 +259,9 @@
     if(!releasing){landing=null;flushPending();settleReleased()}
   }
   function settleReleased(){const list=released;released=[];list.forEach(resolve=>queueMicrotask(resolve))}
+  // STAB-흔들림 3654: 닫은 겹의 뒤로가기가 아직 오지 않았으면 그 약속(없으면 null). 제 기록 칸을 넣는 메뉴·작은 창(menu-dismiss.js menusSettling)이
+  // 그 뒤에 열어야, 늦게 온 뒤로가기가 막 연 메뉴의 칸을 지워 메뉴를 닫지 않는다.
+  function layerSettling(){return releasing?new Promise(resolve=>released.push(resolve)):null}
   // A view change ends the layers of the view left; their owners close them on kptu:view-changed.
   function forgetLayers(){layers.length=0;deferred=[];releasing=0;closing=null;landing=null;pendingSub=null;pendingPlace=null;settleReleased()}
   function flushPending(){
@@ -884,7 +887,7 @@
   // go() was asked meanwhile (then the late press must not take the screen back from it).
   const askGo=()=>++goSeq;
   const stillLatest=token=>token===goSeq;
-  const api={current:null,sub:null,summaryAsked,panelOf,go,leaveToBrowser,askGo,stillLatest,setSub,place,setPlace,dropPlaces,on,noteAlias,takeEntry,detect,bind,restoreFromUrl,keepActiveNavigationVisible,back,forward,canBack,canForward,openFrom,adoptSourceWindow,layer:{open:openLayer},pick:{record:recordPick,on:onPick},syncNavigation:()=>{if(api.current)syncNavigationState(api.current)}};
+  const api={current:null,sub:null,summaryAsked,panelOf,go,leaveToBrowser,askGo,stillLatest,setSub,place,setPlace,dropPlaces,on,noteAlias,takeEntry,detect,bind,restoreFromUrl,keepActiveNavigationVisible,back,forward,canBack,canForward,openFrom,adoptSourceWindow,layer:{open:openLayer,settling:layerSettling},pick:{record:recordPick,on:onPick},syncNavigation:()=>{if(api.current)syncNavigationState(api.current)}};
   window.KPTURouter=api;
   // NAV-PC앞뒤통일: one notice after the history position or the screen changed, so the top line repaints ‹ › from canBack/canForward.
   let moveQueued=false;
