@@ -5,7 +5,7 @@ import { routeMemos } from './helpers/memo-server.mjs';
 // 읽기 › 저장한 글 글 아래 메모(댓글) 속 주소 링크(명진 12/04 "글에 남긴 메모(댓글)에서도 링크가 작동하게").
 // - 메모 글 속 http·https 주소는 눌러서 새 탭으로 열리는 링크(<a target=_blank rel="noopener noreferrer">), 끝 문장부호는 주소 밖.
 // - javascript: 같은 주소는 링크가 아니라 글자, <script>·<img onerror> 글자는 실행되지 않고 글자 그대로.
-// - 링크를 눌러도 메모 [수정]으로 넘어가지 않고, [수정]을 누르면 칸에는 원문 그대로(링크 변환은 보기에서만).
+// - 링크를 눌러도 메모 [메모 수정]으로 넘어가지 않고, [메모 수정]을 누르면 칸에는 원문 그대로(링크 변환은 보기에서만).
 // - 같은 메모 칸 부품을 쓰는 노트 글도 같은 모양(공용 글 가르기 now-model.mjs textWithUrls 한 곳을 재사용). 폰 390·PC 1280. 이름·글은 지어낸 것.
 test.use({ hasTouch: true });
 const SB = 'https://xmlkxfjeagycwttklxjw.supabase.co';
@@ -53,22 +53,22 @@ for (const width of [390, 1280]) {
     await expect(a1).toHaveAttribute('target', '_blank');
     await expect(a1).toHaveAttribute('rel', 'noopener noreferrer');
     await expect(a1).toHaveText(YT);
-    await expect(row(th, 1).locator('p')).toHaveText(`영상 ${YT}.`);
+    await expect(row(th, 1).locator('.memo-th-body')).toHaveText(`영상 ${YT}.`);
 
     // 2) 괄호·쉼표 분리, 주소 둘.
     const a2 = row(th, 2).locator('a');
     await expect(a2).toHaveCount(2);
     await expect(a2.nth(0)).toHaveAttribute('href', YT);
     await expect(a2.nth(1)).toHaveAttribute('href', 'https://a.example.com/x');
-    await expect(row(th, 2).locator('p')).toHaveText(`(${YT}) 와 https://a.example.com/x, 둘 다`);
+    await expect(row(th, 2).locator('.memo-th-body')).toHaveText(`(${YT}) 와 https://a.example.com/x, 둘 다`);
 
     // 3) javascript:·data:·mailto:·ftp: 는 링크가 아니라 글자.
     await expect(row(th, 3).locator('a')).toHaveCount(0);
-    await expect(row(th, 3).locator('p')).toContainText('javascript:alert(1)');
+    await expect(row(th, 3).locator('.memo-th-body')).toContainText('javascript:alert(1)');
 
     // 4) <script>·<img onerror> 글자는 실행되지 않고 글자 그대로, 그 뒤 주소는 링크.
-    await expect(row(th, 4).locator('p')).toContainText('<script>window.__memoXss=1</script>');
-    await expect(row(th, 4).locator('p')).toContainText('<img src=x onerror="window.__memoXss=2">');
+    await expect(row(th, 4).locator('.memo-th-body')).toContainText('<script>window.__memoXss=1</script>');
+    await expect(row(th, 4).locator('.memo-th-body')).toContainText('<img src=x onerror="window.__memoXss=2">');
     await expect(row(th, 4).locator('script, img')).toHaveCount(0);
     await expect(row(th, 4).locator('a')).toHaveAttribute('href', 'https://b.example.com/ok');
     expect(await page.evaluate(() => window.__memoXss)).toBeUndefined();
@@ -100,10 +100,11 @@ for (const width of [390, 1280]) {
     expect(tab.url()).toBe(YT);
     await tab.close();
     await expect(th.locator('[data-cm-edit-text]')).toHaveCount(0);
-    await expect(row(th, 1).locator('p')).toBeVisible();
+    await expect(row(th, 1).locator('.memo-th-body')).toBeVisible();
 
-    // [수정] → 원문 그대로(주소·끝 마침표 포함).
-    await row(th, 1).locator('[data-cm-edit]').click();
+    // [메모 수정](MTL1: 줄 메뉴 — 폰 꼬리 ⋯, PC 우클릭) → 원문 그대로(주소·끝 마침표 포함).
+    if (width < 761) await row(th, 1).locator('[data-cm-more]').tap(); else await row(th, 1).click({ button: 'right', position: { x: 4, y: 8 } });
+    await page.locator('#rowMenu').getByRole('button', { name: '메모 수정' }).click();
     await expect(th.locator('[data-cm-edit-text]')).toHaveValue(`영상 ${YT}.`);
     await th.locator('[data-cm-edit-cancel]').click();
     expect(memos.patches).toEqual([]);

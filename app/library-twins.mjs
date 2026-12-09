@@ -4,6 +4,8 @@
 //           웹 원본(.html 등)이 하나 이상 + 웹이 아닌 원본(PDF·HWP 등)이 하나 이상. 사진 묶음 줄은 묶지 않는다.
 // 대표 줄 = 토글 차례에서 처음 나오는 웹이 아닌 원본. 나머지는 '같은 글' 줄로 대표 줄 아래 접힌다(펼치면 모두 보임).
 
+import {isPictureDoc} from './photo-fold-model.mjs';
+
 const WEB=/\.(html?|mhtml?)$/i;
 const EXT=/\.[A-Za-z0-9]{1,6}$/;
 export const isWebOriginal=d=>WEB.test(String(d?.file_name||''))||/^text\/html\b/i.test(String(d?.mime_type||''));
@@ -37,12 +39,15 @@ export function findTwins(files){
 
 // LIB-같은시각그림묶기: 같은 시각(앞 그림과 PASTE_GAP_MS 안)에 올라온 그림 여러 장을 같은 토글 안에서 한 줄로 묶는다.
 // 화면에서만(자료 행·원본 그대로, 새 저장소 없음). 사진 묶음 줄(사업 보고 사진)·같은 글 묶음에 든 자료는 빼고, 한 장뿐이면 묶지 않는다.
+// MF1: Drive 파일이 있는 사진 자료(isPictureDoc)는 줄이 아니라 [사진 n] 안 작은 그림으로 그려지므로 묶지 않는다
+//      (묶으면 작은 그림 하나를 고를 때 같은 시각 사진이 함께 골라지고 옮겨진다).
+
 // 대표 줄 = 토글 차례에서 처음 나오는 그림. 나머지는 대표 줄 아래 접힌다([그림 n]으로 풀어 봄).
 export const PASTE_GAP_MS=10000;
 const IMAGE=/\.(png|jpe?g|gif|webp|heic|heif|bmp|svg|avif|tiff?)$/i;
 export const isImageDoc=d=>/^image\//i.test(String(d?.mime_type||''))||IMAGE.test(String(d?.file_name||''));
 export function findPasteSets(files,skip=new Set()){
-  const list=(Array.isArray(files)?files:[]).filter(d=>d?.id&&!d.photoset&&!skip.has(d.id)&&isImageDoc(d)&&Number.isFinite(Date.parse(d.created_at||'')));
+  const list=(Array.isArray(files)?files:[]).filter(d=>d?.id&&!d.photoset&&!skip.has(d.id)&&isImageDoc(d)&&!isPictureDoc(d)&&Number.isFinite(Date.parse(d.created_at||'')));
   const byTime=[...list].sort((a,b)=>Date.parse(a.created_at)-Date.parse(b.created_at));
   const groups=[];let cur=[];
   for(const d of byTime){
