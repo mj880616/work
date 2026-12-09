@@ -129,3 +129,28 @@ test('사진 폰 412: 본문 아래 빈 곳도 손짓 칸(아래 바 바로 위�
   })).toBe(true);
   expect(state.errors || []).toEqual([]);
 });
+
+// FT2(PR #3886 흔들림): 화면을 바꾼 그 일 안에서(다음 그림 전에) 손짓 칸이 이미 아래 바 위까지 차 있어야 한다.
+// 원인(사실, CI 진단 기록): 숨었다 다시 보인 [업무 자료] 칸의 높이를 다음 그림 틀(requestAnimationFrame)에서야 채워,
+// 그 틀 첫머리에 들어온 손가락은 아직 짧은 칸 밖(빈 곳 = 칸 바깥 main)에 떨어져 좌우 밀기를 놓쳤다.
+// 손가락 입력은 그림 틀 맨 앞(rAF 전)에 처리되므로, 화면 바꿈과 같은 일 안에서 칸 높이가 최종이어야 한다(AGENTS 4절 '열 때 한 번에 최종 모양').
+test('파일·업무 자료 폰 412: 화면을 바꾼 그 일 안에서 아래 빈 곳이 이미 손짓 칸(다음 그림을 기다리지 않음)', async ({ page }) => {
+  await page.setViewportSize({ width: 412, height: 860 });
+  await openHome(page, { menuLayout: null, query: '?view=files' });
+  await expect.poll(() => page.evaluate(() => window.KPTURouter?.current)).toBe('files');
+  // 두 화면 프로그램을 먼저 받아 둔다(아래 바꿈은 받은 화면 사이의 바꿈만 잰다).
+  await page.evaluate(() => window.KPTUDeferredFeatures.openView('library'));
+  await expect.poll(() => page.evaluate(() => window.KPTURouter?.current)).toBe('library');
+  await page.evaluate(() => window.KPTUDeferredFeatures.openView('files'));
+  await expect.poll(() => page.evaluate(() => window.KPTURouter?.current)).toBe('files');
+  for (const [to, host] of [['library', '#libraryView'], ['files', '#filesView'], ['library', '#libraryView'], ['files', '#filesView']]) {
+    const at = await page.evaluate(([to, host]) => {
+      window.KPTURouter.go(to, { source: 'delegated' });
+      const el = document.elementFromPoint(Math.round(innerWidth / 2), Math.round(innerHeight / 2));
+      return { current: window.KPTURouter.current, inside: !!el?.closest(host), el: el?.id || el?.tagName };
+    }, [to, host]);
+    expect(at.current).toBe(to);
+    expect(at, `${to}: 화면 가운데가 ${host} 안`).toMatchObject({ inside: true });
+    await page.waitForTimeout(150);
+  }
+});
