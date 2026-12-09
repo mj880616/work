@@ -114,6 +114,16 @@ test('PC 도우미 이름·안내: 보조 프로그램임이 드러나고 WORK O
     assert.doesNotMatch(readFileSync(new URL(file, import.meta.url), 'utf8'), /윈도우 PC 프로그램 내려받기|노조\+ 업로드 프로그램/, file);
 });
 
+// PC-설명도우미빼기(사용자 12/09 "도우미 빼"): PC 프로그램을 가리키는 화면 글자(설명·알림·안내·앱 정보·프로그램 창·릴리스 제목) 어디에도 '도우미'가 없다.
+// 주석은 빼고 본다(코드 안 '시험 도우미' 같은 다른 뜻 주석은 화면에 나오지 않는다).
+const noComments = text => text.replace(/\/\*[\s\S]*?\*\//g, '').replace(/<!--[\s\S]*?-->/g, '').split('\n').map(line => line.replace(/(^|[^:'"`])\/\/.*$/, '$1').replace(/^\s*#.*$/, '').replace(/^\s*\/\/\/.*$/, '')).join('\n');
+test("PC 프로그램 화면 글자: '도우미' 없음(설명·알림·안내·앱 정보·프로그램 창·릴리스 제목)", () => {
+  assert.doesNotMatch(PC_DESC, /도우미/);
+  assert.match(PC_DESC, /^이 프로그램은 WORK ON\+ 자체가 아니에요\./);
+  for (const file of ['../app/app-download.mjs', '../app/pc-files-model.mjs', '../app/files.js', '../app/guide-content.mjs', '../app/app-info.js', '../app/login/index.html', '../app/login/app-download.js', '../app/topbar-actions.js', '../app/app-download-guide.js', '../basket-pc/src/BasketDrop/HelperForm.cs', '../basket-pc/src/BasketDrop/TrayApp.cs', '../basket-pc/src/BasketDrop.Core/TrayStatus.cs', '../.github/workflows/basket-pc-release.yml'])
+    assert.doesNotMatch(noComments(readFileSync(new URL(file, import.meta.url), 'utf8')), /도우미/, file);
+});
+
 test('PC 앱 설치 단추: PC 브라우저에서만, 폰·폰 앱·설치한 창 안에서는 없음, 설치 창이 없으면 안내 한 줄', async () => {
   const pc = {kind: 'pc', label: INSTALL_BUTTON, fallback: INSTALL_FALLBACK};
   for (const ua of ['Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/130', 'Mozilla/5.0 (Macintosh; Intel Mac OS X 14_0) Chrome/130', 'Mozilla/5.0 (X11; Linux x86_64) Chrome/130'])

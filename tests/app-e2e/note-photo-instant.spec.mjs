@@ -203,13 +203,15 @@ test('큰 사진은 올리기 전에 기기 안에서 긴 변 2560px 이하로 �
  expect(Buffer.compare(small,PNG)).toBe(0);
 });
 
-test('못 올린 사진 자리에는 [다시 업로드]·[이 사진만 삭제]가 있고, 지우면 그 한 장만 지워진다(나머지 사진은 그대로 올라간다)',async({page})=>{
+test('못 올린 사진 자리에는 [다시 올리기]·[지우기]가 있고, 지우면 그 한 장만 지워진다(나머지 사진은 그대로 올라간다)',async({page})=>{
  const f=await fixture(page,{upDelay:300,failFirst:true});
  await pick(page,f.box,[1,2].map(n=>({name:`가짜${n}.png`,mimeType:'image/png',buffer:PNG})));
  const fail=f.field.locator('figure.ed-photo .ed-photo-fail');
  await expect(fail).toHaveCount(1,{timeout:6000}); // 첫 장만 실패
- await expect(fail.locator('.ed-photo-retry')).toHaveText('↻ 다시 업로드');
- await expect(fail.locator('.ed-photo-del')).toHaveText('이 사진만 삭제');
+ await expect(fail.locator('.ed-photo-retry')).toHaveText('↻ 다시 올리기');
+ await expect(fail.locator('.ed-photo-del')).toHaveText('지우기');
+ await expect(fail.locator('.ed-photo-retry')).toHaveAttribute('aria-label', /다시 올리기$/);
+ await expect(fail.locator('.ed-photo-del')).toHaveAttribute('aria-label', '못 올린 사진 지우기');
  await expect.poll(()=>f.uploads.length,{timeout:6000}).toBe(1); // 한 장 실패가 다음 장을 막지 않는다
  expect(f.uploads[0].name).toBe('가짜2.png');
  await fail.locator('.ed-photo-del').dispatchEvent('click');
@@ -220,7 +222,7 @@ test('못 올린 사진 자리에는 [다시 업로드]·[이 사진만 삭제]�
  expect(saved).toContain('"src":"drive:photo_1"');expect(saved).not.toMatch(/blob:|wait/);
 });
 
-test('파일을 읽지 못한 사진은 그 자리에서 바로 실패로 보이고, 다른 사진을 선택해 [다시 업로드]로 올린다(다른 사진은 그대로 올라간다)',async({page})=>{
+test('파일을 읽지 못한 사진은 그 자리에서 바로 실패로 보이고, 다른 사진을 선택해 [다시 올리기]로 올린다(다른 사진은 그대로 올라간다)',async({page})=>{
  await page.addInitScript(()=>{const read=File.prototype.arrayBuffer;File.prototype.arrayBuffer=function(){return /^못읽는/.test(this.name)?Promise.reject(new DOMException('손잡이가 끊겼어요','NotReadableError')):read.call(this);};});
  const f=await fixture(page,{upDelay:300});
  await pick(page,f.box,[{name:'못읽는.png',mimeType:'image/png',buffer:PNG},{name:'읽는.png',mimeType:'image/png',buffer:PNG}]);
@@ -282,13 +284,13 @@ for(const {width,count,upDelay} of [{width:412,count:4,upDelay:600},{width:1280,
 }
 
 // S87-05c: 앞 사진이 올라간 뒤 마지막(또는 일부) 장이 실패한 편집도 저장 직전에 판을 맞춘다(남은 사진이 없어도).
-//  마지막 실패 → 이 사진만 삭제 → 저장 / 실패 상태로 저장 / 실패 뒤 다시 업로드 성공 → 저장 / 가운데 실패 / 전부 실패.
+//  마지막 실패 → 지우기 → 저장 / 실패 상태로 저장 / 실패 뒤 다시 올리기 성공 → 저장 / 가운데 실패 / 전부 실패.
 const OWN=['가짜1.png','가짜2.png','가짜3.png'];
 const three=name=>({name,mimeType:'image/png',buffer:PNG});
 const save=page=>page.locator('[data-note-detail] [data-note-save]');
 const noStale=async page=>expect(page.locator('body')).not.toContainText('그사이 바뀌었어요');
 for(const width of [412,1280]){
- test(`2장 올라간 뒤 마지막 장 실패 → [이 사진만 삭제] → 저장(${width}): 창이 닫히고 '그사이 바뀌었어요'가 없다`,async({page})=>{
+ test(`2장 올라간 뒤 마지막 장 실패 → [지우기] → 저장(${width}): 창이 닫히고 '그사이 바뀌었어요'가 없다`,async({page})=>{
   const f=await fixture(page,{width,upDelay:200,failMap:{'가짜3.png':99}});
   await pick(page,f.box,OWN.map(three));
   const fail=f.field.locator('figure.ed-photo .ed-photo-fail');
@@ -314,7 +316,7 @@ for(const width of [412,1280]){
   await expect.poll(()=>{const w=JSON.stringify(f.writes.at(-1).body.doc);return [1,2,3].every(n=>w.includes(`"src":"drive:photo_${n}"`))&&!w.includes('"wait"');},{timeout:10000}).toBe(true);
   expect(f.errors).toEqual([]);
  });
- test(`2장 올라간 뒤 마지막 장 실패 → [다시 업로드] 성공 → 저장(${width})`,async({page})=>{
+ test(`2장 올라간 뒤 마지막 장 실패 → [다시 올리기] 성공 → 저장(${width})`,async({page})=>{
   const f=await fixture(page,{width,upDelay:200,failMap:{'가짜3.png':1}});
   await pick(page,f.box,OWN.map(three));
   const fail=f.field.locator('figure.ed-photo .ed-photo-fail');
@@ -340,7 +342,7 @@ for(const width of [412,1280]){
   await expect(f.box).toBeHidden();await noStale(page);
   expect(f.errors).toEqual([]);
  });
- test(`전부 실패 → 이 사진만 삭제 두 번 → 저장(${width})`,async({page})=>{
+ test(`전부 실패 → 지우기 두 번 → 저장(${width})`,async({page})=>{
   const f=await fixture(page,{width,upDelay:150,failMap:{'가짜1.png':99,'가짜2.png':99}});
   await pick(page,f.box,OWN.slice(0,2).map(three));
   const fail=f.field.locator('figure.ed-photo .ed-photo-fail');

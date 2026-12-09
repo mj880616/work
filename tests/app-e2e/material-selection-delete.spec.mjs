@@ -333,7 +333,7 @@ const READ_ERROR='파일을 읽지 못했어요. 파일을 다시 선택해 주�
 // 자료실·사업 보고 상세는 같은 자료 등록 창(#documentModal)으로 올린다 — [저장] 뒤 바로 닫히고 끝·실패는 공용 작은 알림.
 // BIZ-저장먼저닫기(S58-1): 새 사업 보고 창도 [저장] 뒤 바로 닫힌다 — 끝·실패는 하단바 위 한 줄(#uploadDock: 글 + 작은 둘째 줄 까닭, 못 올린 것만 [다시 올리기]).
 const viaWindow=screen=>screen!=='new meeting',noticeLine=page=>page.locator('#uploadDock:not([hidden]) .up-dock-text');
-const dockLine=page=>page.locator('#uploadDock:not([hidden])'),dockRetry=page=>dockLine(page).getByRole('button',{name:'못 올린 파일 다시 업로드'});
+const dockLine=page=>page.locator('#uploadDock:not([hidden])'),dockRetry=page=>dockLine(page).getByRole('button',{name:'못 올린 파일 다시 올리기'});
 for(const width of [390,1280])for(const screen of ['library','new meeting','meeting detail']){
   test(`memory copy: ${screen} sends metadata-preserving copies sequentially ${width}px`,async({page})=>{
     await observeSelectedFiles(page);

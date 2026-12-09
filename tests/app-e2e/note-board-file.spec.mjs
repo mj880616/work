@@ -6,7 +6,7 @@ import { installViewPrefsServer } from './helpers/view-prefs-server.mjs';
 // BOARD-파일바로(사용자 결정 2026-11-28 21:18 "보드에 파일 드래그드롭하면 … 노트 입력 화면창이 켜지고 … 내가 원하는 건 걍 그 파일이 노트에 바로
 // 삽입되는 거임", 21:30 "파일 첨부 기능도 있어야 해. 첨부된 파일은 '보드에서 올린 파일'이나 '잡동사니'로 자동으로 올라가", 21:28 "복붙하더라도 실제 파일이나
 // 노트가 2개 3개 되는 건 아냐"; standard-interactions.md B13).
-// - 사진 아닌 파일을 끌어 놓으면 창 없이 놓은 자리에 파일 칸(종류·이름·크기). 올리는 동안 그 자리에 진행 칸, 실패하면 그 칸에 한 줄 + [다시 업로드].
+// - 사진 아닌 파일을 끌어 놓으면 창 없이 놓은 자리에 파일 칸(종류·이름·크기). 올리는 동안 그 자리에 진행 칸, 실패하면 그 칸에 한 줄 + [다시 올리기].
 // - 올리기는 기존 노트 첨부 길(basket-files)에 place=board_file만 더한다(폴더 id는 보내지 않음 — 서버가 'WORK ON+ › 보드에서 올린 파일'을 정함,
 //   서버 규칙 시험은 tests/security/basket-files-board-file.test.mjs).
 // - [파일] 단추 = 고르기 창(이미 올린 파일 · 맨 아래 [기기에서 업로드]). 있는 파일을 고르면 올리기 요청 없이 칸만.
@@ -150,7 +150,7 @@ test('PC: 사진과 파일을 함께 놓으면 사진은 지금처럼 사진 칸
   expect(errors).toEqual([]);
 });
 
-test('PC: 올리기가 실패하면 그 자리 칸에 까닭 한 줄 + [다시 업로드] → 누르면 파일 칸, 빈 노트는 지움 (1280)', async ({ page }) => {
+test('PC: 올리기가 실패하면 그 자리 칸에 까닭 한 줄 + [다시 올리기] → 누르면 파일 칸, 빈 노트는 지움 (1280)', async ({ page }) => {
   const { errors, uploads, deleted } = await fixture(page, 1280, { failOnce: ['잘 안 되는 자료.pdf'] });
   await dropFiles(page, [['잘 안 되는 자료.pdf', 'application/pdf']], { x: 380, y: 220 });
   const pend = page.locator('[data-nb-pend].nb-pend-fail');
