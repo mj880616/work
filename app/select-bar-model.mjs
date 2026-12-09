@@ -16,8 +16,22 @@ export const SB_ICON = Object.freeze({
   paste: 'M5 3H3.5v10.5h9V3H11M6 2h4v2H6zM8 6.5v5M5.8 9.3L8 11.5l2.2-2.2',
   send: 'M2 8h10M9 5l3 3-3 3',
   folder: 'M2 4.5h4l1.3 1.5H14v6.5H2z',
+  // PCM3: 고른 줄의 메뉴(우클릭 메뉴와 같은 것)를 여는 [메뉴] — 목록 그림(⋯와 다른 그림: ⋯는 막대가 접은 단추 모음).
+  menu: 'M3 4.5h10M3 8h10M3 11.5h10',
   more: '',
 });
+
+// PCM3(2026-12-09 사용자 결정, 대안 ①: "꾹 누르기 = 고르기 그대로 + 고른 뒤 아래 막대에 [메뉴] 단추"): 막대 [메뉴]를 누르면 무엇을 여는가.
+// count = 고른 개수(화면 상태), rows = 지금 화면에 보이는 고른 줄 수.
+//  · 1개를 골랐고 그 줄이 보이면 'row' — 그 줄의 우클릭 메뉴(같은 항목·같은 순서).
+//  · 여러 개(또는 고른 줄이 접혀 안 보임)면 'bar' — 막대의 동작 단추(여러 개에 쓰는 것 — 기존 다중 막대 규칙)만 메뉴로.
+//  · 0개면 null(단추 흐림).
+export function sbMenuPlan({count = 0, rows = 0} = {}) {
+  const n = Number(count) || 0;
+  if (n <= 0) return null;
+  return n === 1 && Number(rows) > 0 ? 'row' : 'bar';
+}
+export const SB_MENU_LABEL = '메뉴';
 const DOTS = '<circle cx="3.4" cy="8" r="1" fill="currentColor"/><circle cx="8" cy="8" r="1" fill="currentColor"/><circle cx="12.6" cy="8" r="1" fill="currentColor"/>';
 
 export function sbIconHtml(key) {

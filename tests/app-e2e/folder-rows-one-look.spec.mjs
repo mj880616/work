@@ -153,7 +153,10 @@ for (const width of [390, 880, 1280]) for (const [name, slug, open] of SCREENS) 
     expect(got.old, `${name}: 옛 줄 모양(.nx-row)이 없다`).toBe(false);
     // UI-폴더줄크기(S69-99, 명진 11/25 08:23 "자료실 파일 폴더크기 위아래 간격 등 다름 파일 기준으로"): 자료실 폰 목록 폴더 묶음 머리도 모든 값이 [파일]과 같다
     // (전의 LIB-목록간격 ②·LIB-토글트리 ③ 예외를 대신함).
-    const keys = ['height', 'font', 'icon', 'dotsW', 'dotsH', 'dotsRight', 'numFont', ...(width < 761 ? ['iconLeft'] : [])];
+    // PCM3(C11): 넓은 화면은 [파일] 줄 ⋯가 없어(기준값 없음) ⋯ 크기·자리는 [파일]에 ⋯가 있는 폭에서만 비교한다. 노트·사진·저장한 글 폴더 줄
+    // ⋯ 없애기는 C11 전수 표 '다음 PR'(PCM5) — 그 PR이 넓은 화면에서도 ⋯ 없음으로 [파일]과 같게 맞춘다.
+    const dotsKeys = base.dotsW == null ? [] : ['dotsW', 'dotsH', 'dotsRight'];
+    const keys = ['height', 'font', 'icon', ...dotsKeys, 'numFont', ...(width < 761 ? ['iconLeft'] : [])];
     for (const k of keys) expect(got[k], `${name} ${width} ${k}`).toBe(base[k]);
     expect(o.errors).toEqual([]);
   });
