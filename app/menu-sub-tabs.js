@@ -25,13 +25,13 @@ const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '
 const GROUPS = ITEMS.filter(item => item.sub && !item.ownTabs).map(item => {
   const list = subsOf(item.id, features);
   const tabs = item.firstSub ? list : [{view: item.view, label: item.label}, ...list];
-  return {id: item.id, label: item.label, tabs};
+  return {id: item.id, label: item.label, tabs, swipe: item.tabSwipe !== false};
 }).filter(group => group.tabs.length > 1);
 const groupOf = view => GROUPS.find(group => group.tabs.some(tab => tab.view === view)) || null;
 // SUMMARY-자료요약노트 ③: [자료 요약](brief) 줄은 화면 칸이 없는 링크다 — 누르면 라우터가 노트의 '자료 요약' 폴더로 보낸다(옛 briefView 칸은 없앴다).
 const PANEL = {files: 'filesView', library: 'libraryView', outside: 'outsideView', recs: 'recsView', reading: 'readingView', arsenal: 'arsenalView'};
-// 좌우 밀기로 옆 하위 탭(NAV-파일안브리핑 "좌우 스와이프로 탭 이동", V89-SW1): 하위 탭이 둘 이상인 묶음(GROUPS)은 모두 같은 규칙으로 받는다(묶음 이름 목록을 두지 않음).
-// 화면 자기 보기 줄 밀기([읽을 거리] 탭·[저장한 글] 칩)가 있는 화면은 그 줄이 옮길 수 있을 때 먼저 그 손짓을 쓰고(gesture-claim.js useSwipe), 끝에서만 옆 하위 탭으로 넘어간다.
+// 좌우 밀기로 옆 하위 탭(NAV-파일안브리핑 "좌우 스와이프로 탭 이동", V89-SW1): 하위 탭이 둘 이상인 묶음(GROUPS)은 같은 규칙으로 받는다(묶음 이름 목록을 두지 않음).
+// 받지 않는 묶음은 메뉴 표(menu-model.mjs)의 tabSwipe: false 한 곳이 정한다 — RSW1(2026-12-10 사용자 결정, 요청 #3976): [읽기]는 눌러서만 옮긴다.
 const stepIn = (view, dir) => { const tabs = groupOf(view)?.tabs || [], at = tabs.findIndex(tab => tab.view === view); return at < 0 ? null : tabs[at + dir]?.view || null; };
 
 /** 줄 안쪽 단추들(시험이 같은 글자를 본다). short = 짧은 이름(있는 탭만, 읽기 이름은 긴 이름). */
@@ -64,7 +64,7 @@ function place(view = window.KPTURouter?.current) {
   if (!PHONE.matches) { document.querySelectorAll('#appView [data-menu-sub-tabs]').forEach(el => el.remove()); return; }
   const group = groupOf(view), panel = document.getElementById(PANEL[view] || '');
   if (!group || !panel) return;
-  bindTabSwipe(panel, () => (window.KPTURouter?.current === view && PHONE.matches ? view : null), stepIn);
+  if (group.swipe) bindTabSwipe(panel, () => (window.KPTURouter?.current === view && PHONE.matches ? view : null), stepIn);
   let strip = panel.querySelector('[data-menu-sub-tabs]'); // 칸 맨 위 또는 머리 줄 자리 안(FILES-머리한줄)
   if (!strip) {
     strip = document.createElement('div');
