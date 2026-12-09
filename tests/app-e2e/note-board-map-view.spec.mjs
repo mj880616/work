@@ -180,6 +180,9 @@ test('⑩ 4%로 멀리 볼 때 가까운 큰 가지 이름표끼리 겹치지 �
 
 test('⑪ 보드가 화면 아래로 넘치는 크기(1280×1000)에서도 미니맵은 화면 안에 다 들어온다', async ({ page }) => {
   const { errors } = await boardFixture(page, 1280, { bid: BID, seed: SEED });
+  // NQ1(2026-12-09): 노트 입력 줄이 없어져 이 크기에서 판이 화면 안에 딱 들어오게 됐다(아래끝 998 < 1000). 이 시험이 지키는 조건
+  // (판이 화면 아래로 넘칠 때도 미니맵은 화면 안)은 그대로 보도록, 판 칸 높이를 화면보다 크게 잡는다(미니맵 자리는 CSS sticky라 그대로 따라온다).
+  await page.locator('[data-nb-scroll]').evaluate(el => { el.style.height = (innerHeight + 200) + 'px'; });
   const m = await page.locator('[data-nb-mini]').boundingBox();
   const vh = page.viewportSize().height, s = await page.locator('[data-nb-scroll]').boundingBox();
   expect(s.y + s.height).toBeGreaterThan(vh); // 이 화면에서는 판이 화면 아래로 넘친다(미니맵이 판 끝에 붙어 있으면 잘리던 조건)
