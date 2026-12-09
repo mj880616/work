@@ -6,7 +6,8 @@ import {readFileSync} from 'node:fs';
 import * as r from '../supabase/functions/meeting-transcribe/recording.mjs';
 import {MAX_SECONDS} from '../supabase/functions/meeting-transcribe/model.mjs';
 import {CHUNK_SECONDS,chunkRanges} from '../supabase/functions/meeting-transcribe/split.mjs';
-import {PIECE_SECONDS,ROLL_PIECES,SEGMENT_SECONDS,pieceSecondsOf,rollPiecesOf,shouldRoll} from '../app/meeting-recorder-model.mjs';
+// V93-RM1(2026-12-09 사용자 결정 '녹음 기능 전체 삭제'): 화면 녹음기(meeting-recorder*.js)는 지웠다. 서버 규칙(Edge, 지우지 않음)만 본다.
+const PIECE_SECONDS=r.REC_PIECE_SECONDS,ROLL_PIECES=r.REC_ROLL_PIECES,SEGMENT_SECONDS=r.REC_SEGMENT_SECONDS;
 
 const read=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8');
 const enc=new TextEncoder();
@@ -24,10 +25,10 @@ async function readAll(stream){
 }
 const ids=(n,prefix='p')=>Array.from({length:n},(_,i)=>`${prefix}${String(i+1).padStart(2,'0')}aaaaaaaaaa`);
 
-test('간격: 화면·서버 모두 1분, 구간 29분, 조각 한도 60(상한 64 안)',()=>{
-  assert.equal(PIECE_SECONDS,r.REC_PIECE_SECONDS);assert.equal(PIECE_SECONDS,60);
-  assert.equal(ROLL_PIECES,r.REC_ROLL_PIECES);
-  assert.equal(SEGMENT_SECONDS,r.REC_SEGMENT_SECONDS);assert.equal(SEGMENT_SECONDS,29*60);
+test('간격: 서버 1분, 구간 29분, 조각 한도 60(상한 64 안)',()=>{
+  assert.equal(PIECE_SECONDS,60);
+  assert.equal(ROLL_PIECES,60);
+  assert.equal(SEGMENT_SECONDS,29*60);
   assert.ok(r.REC_ROLL_PIECES+1<=r.REC_MAX_PIECES);
   // 29분 = 1분 조각 29개 + 넘길 때 1개 = 30: 시간이 먼저 넘긴다(조각 수 한도는 일시정지 중 조각이 나오는 브라우저용).
   assert.ok(Math.ceil(SEGMENT_SECONDS/PIECE_SECONDS)+1<=ROLL_PIECES);
@@ -46,22 +47,7 @@ test('구간 길이는 전사 조각 길이 안: 29분 구간(넘김이 조각 �
   assert.ok(r.REC_MAX_SEGMENTS*SEGMENT_SECONDS>=11*3600);
 });
 
-test('화면은 서버가 알려 준 간격을 따른다: 새 서버 60초, 옛 서버 300초, 이상한 값은 1분',()=>{
-  assert.equal(pieceSecondsOf({piece_seconds:60}),60);
-  assert.equal(pieceSecondsOf({piece_seconds:300}),300); // 옛 서버(5분·16조각): 화면이 먼저 배포돼도 5분으로
-  for(const bad of [null,{},{piece_seconds:0},{piece_seconds:5},{piece_seconds:3600},{piece_seconds:'60x'},{piece_seconds:60.5}])assert.equal(pieceSecondsOf(bad),60);
-  assert.equal(rollPiecesOf({max_pieces:60}),60);
-  assert.equal(rollPiecesOf({}),12); // 옛 서버: 16조각 상한 안(5분 × 12 = 60분이라 29분이 먼저)
-  assert.equal(rollPiecesOf({max_pieces:2}),12);
-});
 
-test('구간 넘김: 29분이 되거나 조각이 한도에 닿으면(일시정지가 길어도 상한을 넘지 않음)',()=>{
-  assert.equal(shouldRoll(1739,SEGMENT_SECONDS,29,60),false);
-  assert.equal(shouldRoll(1740,SEGMENT_SECONDS,29,60),true);
-  assert.equal(shouldRoll(1200,SEGMENT_SECONDS,60,60),true);
-  assert.equal(shouldRoll(1200,SEGMENT_SECONDS,59,60),false);
-  assert.equal(shouldRoll(1739),false);assert.equal(shouldRoll(1740),true); // 조각 수를 안 주면 시간만
-});
 
 test('60조각 구간을 서버가 모두 받는다(61번째부터 rec_full·64까지 순서 강제)',()=>{
   let rec={status:'recording',piece_ids:[],size_bytes:0,duration_sec:null};
@@ -161,7 +147,7 @@ test('섞인 녹음: 옛 5분 조각 구간 + 1분 조각 구간이 한 녹음�
   assert.equal(r.pendingSessions([rows[0],quiet],[],now).length,1);
 });
 
-test('Edge: 조각 길이를 고정으로 쓰는 곳 없음, 공용 이어 붙이기·나눠 호출·more 반복을 쓴다, rec_start가 간격·한도를 알려 준다',()=>{
+test('Edge: 조각 길이를 고정으로 쓰는 곳 없음, 공용 이어 붙이기·나눠 호출·more 반복을 쓴다, rec_start가 간격·한도를 알려 준다(옛 판 앱용)',()=>{
   const index=read('supabase/functions/meeting-transcribe/index.ts');
   assert.match(index,/joinPieces\(pieceMedia\(token\), seg\.piece_ids\)/);
   assert.doesNotMatch(index,/function joinPieces/);
@@ -174,12 +160,6 @@ test('Edge: 조각 길이를 고정으로 쓰는 곳 없음, 공용 이어 붙�
   assert.equal([...index.matchAll(/REC_PIECE_SECONDS/g)].length,2);
   const rec=read('supabase/functions/meeting-transcribe/recording.mjs');
   assert.equal([...rec.matchAll(/REC_PIECE_SECONDS(?! =)/g)].length,0);
-  // 화면: 녹음기 timeslice는 서버 간격, 구간 넘김은 시간 + 조각 수.
-  const js=read('app/meeting-recorder.js');
-  assert.match(js,/pieceMs=pieceSecondsOf\(r\)\*1000;rollPieces=rollPiecesOf\(r\);/);
-  assert.equal([...js.matchAll(/rec\.start\(pieceMs\)/g)].length,3);
-  assert.doesNotMatch(js,/rec\.start\(PIECE_SECONDS/);
-  assert.match(js,/shouldRoll\(segSec,SEGMENT_SECONDS,current\.seg\.seq,rollPieces\)/);
 });
 
 test('liveSessions(S49-7): 열린 구간이 7분 안쪽이면 live로 따로 주고(새로고침 직후 이어 녹음), 조용해지면 pendingSessions로 넘어간다',()=>{

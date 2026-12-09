@@ -337,7 +337,7 @@
 ### 16.8 다른 길과 겹치지 않음
 
 - 위젯 [사진](13.7절): 폴더(`quick-photo/`)·작업 이름(`quick-photo-<묶음>`)·서버 입구(`basket-files`)가 다르다. 묶음 폴더·목록·남은 파일 읽기와 한도·묶음 이름 규칙은 같은 코드(`QuickPhotoStore`·`QuickPhotoRules`)를 함께 쓰고, 대상·결과·멈춘 까닭만 `BackUploadStore`가 더한다. 위젯 [사진]의 동작은 바꾸지 않는다(HTTP 도구의 `once`는 뒤에서 올리기 요청에만 켠다).
-- 폰 녹음(`RecorderService`·`RecordHub`): 녹음 조각은 웹 화면이 `__rec` 가로채기로 받아 올리는 다른 길이고 폴더(`rec/`)도 다르다. 이 작업에서 바꾸지 않는다.
+- 폰 녹음(`RecorderService`·`RecordHub`, 2026-12-09 사용자 결정으로 삭제 — V93-RM1): 녹음 조각은 웹 화면이 `__rec` 가로채기로 받아 올리는 다른 길이고 폴더(`rec/`)도 다르다. 이 작업에서 바꾸지 않는다.
 - 공유 받기(`ShareIntake`)·[공유](`ShareOut`, 캐시 `share-out/`)와도 폴더·다리 접두사가 다르다.
 
 ### 16.9 한계·실기기 확인

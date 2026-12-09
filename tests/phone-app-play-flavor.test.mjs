@@ -7,7 +7,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 
 const read = path => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
 const gradle = read('android-app/app/build.gradle');
@@ -44,7 +44,6 @@ const PLAY_REMOVED = [
   'android.permission.ACCESS_MEDIA_LOCATION',
   'android.permission.FOREGROUND_SERVICE',
   'android.permission.FOREGROUND_SERVICE_DATA_SYNC',
-  'android.permission.FOREGROUND_SERVICE_MICROPHONE',
   'android.permission.MANAGE_EXTERNAL_STORAGE',
   'android.permission.MANAGE_MEDIA',
   'android.permission.READ_EXTERNAL_STORAGE',
@@ -59,8 +58,13 @@ test('play 판 매니페스트는 정한 권한만 빼고, github 판(main)은 �
   const removed = [...playManifest.matchAll(/<uses-permission android:name="([^"]+)" tools:node="remove" \/>/g)].map(m => m[1]).sort();
   assert.deepEqual(removed, PLAY_REMOVED);
   for (const p of removed) assert.match(mainManifest, new RegExp(`android:name="${p.replaceAll('.', '\\.')}"`));
-  // 녹음 마이크·알림은 두 판 모두 남긴다(앱이 켜진 동안 녹음, 플레이 신고 대상 아님).
-  for (const keep of ['RECORD_AUDIO', 'POST_NOTIFICATIONS', 'INTERNET']) assert.doesNotMatch(playManifest, new RegExp(`permission\\.${keep}"`));
+  // 알림·인터넷은 두 판 모두 남긴다(플레이 신고 대상 아님).
+  for (const keep of ['POST_NOTIFICATIONS', 'INTERNET']) assert.doesNotMatch(playManifest, new RegExp(`permission\\.${keep}"`));
+  // 앱 안 녹음 삭제(2026-12-09 사용자 결정, 녹음은 앱 밖에서만): 마이크·앞쪽 서비스(마이크) 권한은 두 판 어디에도 없다.
+  for (const gone of ['RECORD_AUDIO', 'FOREGROUND_SERVICE_MICROPHONE']) {
+    assert.doesNotMatch(mainManifest, new RegExp(`permission\\.${gone}"`));
+    assert.doesNotMatch(playManifest, new RegExp(`permission\\.${gone}"`));
+  }
   // 판마다 앱 ID를 따르는 FileProvider 이름(두 판을 한 폰에 깔아도 부딪히지 않음).
   assert.match(mainManifest, /android:authorities="\$\{applicationId\}\.shareout"/);
   assert.doesNotMatch(mainManifest, /android:authorities="kr\.or\.kptu\.work/);
@@ -150,12 +154,14 @@ test('phone-app-release.yml은 github 판만 만들고 APK 이름·태그 모양
   assert.doesNotMatch(release, /[Pp]lay(Release|Debug)/);
 });
 
-test('S70-45: play 판은 두 서비스의 앞쪽 서비스 종류만 지우고, github 판(main)은 dataSync·microphone 그대로', () => {
+test('S70-45: play 판은 뒤에서 올리기 서비스의 앞쪽 서비스 종류만 지우고, github 판(main)은 dataSync 그대로', () => {
   const services = [...playManifest.matchAll(/<service\s+android:name="([^"]+)"\s+tools:remove="android:foregroundServiceType" \/>/g)].map(m => m[1]).sort();
-  assert.deepEqual(services, ['.RecorderService', 'androidx.work.impl.foreground.SystemForegroundService']);
+  assert.deepEqual(services, ['androidx.work.impl.foreground.SystemForegroundService']);
   assert.doesNotMatch(playManifest, /tools:node="remove"[^>]*<service|<service[^>]*tools:node="remove"/, '서비스 자체는 지우지 않는다');
   assert.match(mainManifest, /SystemForegroundService"\s+android:foregroundServiceType="dataSync"/);
-  assert.match(mainManifest, /\.RecorderService"\s+android:exported="false"\s+android:foregroundServiceType="microphone"/);
+  // 앱 안 녹음 삭제(2026-12-09 사용자 결정): 녹음 서비스·마이크 종류 앞쪽 서비스는 없다.
+  assert.doesNotMatch(mainManifest, /RecorderService|foregroundServiceType="microphone"/);
+  assert.doesNotMatch(playManifest, /RecorderService/);
   // 판 구분은 build.gradle 한 곳: github 켬, play 끔.
   assert.match(flavorBlock('github'), /'FG_SERVICES', 'true'/);
   assert.match(flavorBlock('github'), /'PHONE_GALLERY', 'true'/);
@@ -168,9 +174,10 @@ test('S70-45: play 판은 두 서비스의 앞쪽 서비스 종류만 지우고,
 
 test('S70-45: 코드가 판 값을 읽는다 — 앞쪽 서비스·폰 사진은 play 판에서 열지 않는다', () => {
   const kt = f => read(`android-app/app/src/main/java/kr/or/kptu/work/${f}`);
-  assert.match(kt('RecorderService.kt'), /private fun goForeground[^}]*if \(!BuildConfig\.FG_SERVICES\) return/);
-  assert.match(kt('MainActivity.kt'), /if \(BuildConfig\.FG_SERVICES\) ContextCompat\.startForegroundService\([^\n]*\n\s*else startService\(/);
-  assert.match(kt('MainActivity.kt'), /!BuildConfig\.FG_SERVICES && RecordHub\.session\(\)\?\.state == RecordRules\.State\.RECORDING\) recService\(RecorderService\.ACTION_PAUSE\)/);
+  // 앱 안 녹음(RecorderService·RecordHub)은 2026-12-09 사용자 결정으로 없앴다. 앞쪽 서비스는 뒤에서 올리기만 쓴다.
+  assert.ok(!existsSync(new URL('../android-app/app/src/main/java/kr/or/kptu/work/RecorderService.kt', import.meta.url)));
+  assert.ok(!existsSync(new URL('../android-app/app/src/main/java/kr/or/kptu/work/RecordHub.kt', import.meta.url)));
+  assert.doesNotMatch(kt('MainActivity.kt'), /RecordHub|RecorderService|RecordRules|onRecordMessage|"rec:/);
   assert.match(kt('BackUpload.kt'), /if \(BuildConfig\.FG_SERVICES\) WidgetGuard\.run \{ setForegroundAsync/);
   assert.match(kt('PhoneMedia.kt'), /if \(!BuildConfig\.PHONE_GALLERY\) PhoneMediaRules\.OFF_MESSAGE/);
   assert.match(kt('PhoneMediaRules.kt'), /OFF_MESSAGE = "photos:state:\{\\"access\\":\\"none\\",\\"off\\":true\}"/);

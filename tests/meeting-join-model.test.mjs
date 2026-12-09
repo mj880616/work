@@ -6,7 +6,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import * as jm from '../app/meeting-join-model.mjs';
-import {joinFailText,joinCanRetry,joinErrorCode,joinUnknown,undoFailText,JOIN_SERVER_TEXT,failText} from '../app/meeting-server-job.mjs';
+import {joinFailText,joinCanRetry,joinErrorCode,joinUnknown,undoFailText,JOIN_SERVER_TEXT} from '../app/meeting-server-job.mjs';
 import {MESSAGES,STATUS} from '../supabase/functions/meeting-transcribe/model.mjs';
 import * as edge from '../supabase/functions/meeting-transcribe/join-job.mjs';
 
@@ -122,7 +122,7 @@ test('잇기 문구 표: 서버 글로 실패 코드를 되찾고(서버 표와 
   assert.equal(joinUnknown({status:409,code:'http_409',message:MESSAGES.busy}),false);
   assert.match(joinFailText('busy'),/그 보고는 지금 잇는 중이에요/);
   assert.doesNotMatch(joinFailText('busy'),/전사/,'녹음 정리 글이 아님');
-  assert.equal(joinFailText('daily_limit'),failText('daily_limit'),'요약 한도 등은 녹음 정리와 같은 글');
+  assert.match(joinFailText('daily_limit'),/한도/,'요약 한도 등은 공용 실패 글');
   assert.match(joinFailText('__x__'),/보고는 그대로예요/);
   for(const c of ['report_gone','source_gone','already_joined','no_first_transcript','bad_target','not_found'])assert.equal(joinCanRetry(c),false,c);
   for(const c of ['report_changed','source_changed','draft_failed','interrupted','daily_limit'])assert.equal(joinCanRetry(c),true,c);
@@ -132,8 +132,9 @@ test('잇기 문구 표: 서버 글로 실패 코드를 되찾고(서버 표와 
 
 // S61-5 REC-전사삭제(명진 11/13): 녹음 정리 결과를 열기 전 물음(ask·join_start {job_id})은 지금은 없다. 보고 합치기(merge)는 그대로.
 test('화면 연결: 녹음 결과 잇기 물음은 지금은 없음, 합치기만 사람이 고른 뒤 join_start(id만), 할 일은 후보로만', ()=>{
-  const rec=read('app/meeting-recorder.js'),join=read('app/meeting-join.js'),loader=read('app/loader-v2.js');
-  for(const gone of ['KPTUMeetingJoin','openServerResult'])assert.ok(!rec.includes(gone),gone);
+  // V93-RM1(2026-12-09 사용자 결정 '녹음 기능 전체 삭제'): 녹음기(meeting-recorder.js)는 파일째 지웠다.
+  const join=read('app/meeting-join.js'),loader=read('app/loader-v2.js');
+  assert.doesNotMatch(loader,/meeting-recorder|phone-recorder/);
   for(const gone of ['async function ask(','async function askAttached(','source:{job_id:job.id}','toBand(','KPTUMeetingRecorder'])assert.ok(!join.includes(gone),gone);
   assert.match(join,/window\.KPTUMeetingJoin=\{paintDetail,/);
   assert.match(loader,/import\('\.\/meeting-join\.js'\)/);

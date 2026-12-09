@@ -6,7 +6,6 @@ import java.net.URI
  * 앱 스스로 업데이트(APP-스스로업데이트, 명진 결정 A안)의 판단 규칙. 안드로이드 API를 쓰지 않아 JVM 단위 시험으로 확인한다.
  * - 받을 주소: 이 저장소 공개 릴리스 phone-app-v<버전>의 .apk(ShellRules.isTrustedApk)와, 그 주소가 넘기는(302) GitHub 파일 저장 호스트만.
  * - 받은 파일: 크기·sha256(릴리스 정보에 있으면)·앱 ID·버전 이름·버전 번호가 릴리스와 맞고, 서명이 지금 앱 서명과 같아야 설치한다.
- * - 녹음 중·조각 올리는 중에는 설치하지 않는다(설치하면 앱이 닫힌다). 끝난 뒤로 미룬다.
  * - 하나라도 어긋나면 앱 안 설치를 멈추고 예전처럼 [받기](브라우저)로 돌아간다.
  * 토큰·로그인은 쓰지 않는다.
  */
@@ -158,15 +157,8 @@ object UpdateRules {
 
     // ── 언제 설치하나 ──
 
-    /** 녹음 중·일시정지·[멈추고 정리] 뒤 조각 올리는 중이면 설치를 미룬다. 앱이 죽어 남은 녹음(INTERRUPTED)은 앱 전용 공간에 남아 업데이트 뒤에도 이어서 정리된다. */
-    fun recordingBusy(session: RecordRules.Session?): Boolean = when (session?.state) {
-        RecordRules.State.RECORDING, RecordRules.State.PAUSED, RecordRules.State.STOPPED -> true
-        RecordRules.State.INTERRUPTED, null -> false
-    }
-
+    // 앱 안 녹음은 2026-12-09 사용자 결정으로 없앴다(녹음은 앱 밖에서만). 녹음 끝을 기다리는 단계도 없다.
     enum class Go {
-        /** 녹음·조각 올리기가 끝나면 다시 본다. */
-        WAIT_RECORDING,
         /** '이 앱에서 설치 허용'이 꺼져 있다: 안내 줄 [허용하기]. */
         NEED_PERMISSION,
         /**
@@ -177,8 +169,7 @@ object UpdateRules {
         INSTALL,
     }
 
-    fun decide(busy: Boolean, canInstall: Boolean, inForeground: Boolean, userAsked: Boolean): Go = when {
-        busy -> Go.WAIT_RECORDING
+    fun decide(canInstall: Boolean, inForeground: Boolean, userAsked: Boolean): Go = when {
         !canInstall -> Go.NEED_PERMISSION
         inForeground && !userAsked -> Go.WAIT_BACKGROUND
         else -> Go.INSTALL
@@ -189,7 +180,7 @@ object UpdateRules {
 
     // ── 상태 줄 ──
 
-    enum class Phase { IDLE, FOUND, DOWNLOADING, READY, NEED_PERMISSION, WAIT_RECORDING, INSTALLING, CONFIRM, FAILED }
+    enum class Phase { IDLE, FOUND, DOWNLOADING, READY, NEED_PERMISSION, INSTALLING, CONFIRM, FAILED }
 
     /** 앱 위쪽 안내 줄 글과 단추 이름(없으면 null). FAILED는 예전처럼 브라우저 [받기]. */
     fun barText(phase: Phase, version: String): Pair<String, String?>? = when (phase) {
@@ -197,7 +188,6 @@ object UpdateRules {
         Phase.FOUND, Phase.DOWNLOADING -> "앱 새 버전 $version 받는 중" to null
         Phase.READY -> "앱 새 버전 $version 준비됨 · 앱을 닫아 두면 업데이트" to "지금 업데이트"
         Phase.NEED_PERMISSION -> "앱 새 버전 $version · 처음 한 번 설치 허용 필요" to "허용하기"
-        Phase.WAIT_RECORDING -> "앱 새 버전 $version · 녹음이 끝나면 업데이트" to null
         Phase.INSTALLING -> "앱 새 버전 $version 설치 중" to null
         Phase.CONFIRM -> "앱 새 버전 $version · 한 번 눌러 설치" to "업데이트"
         Phase.FAILED -> "앱 새 버전 $version" to "받기"

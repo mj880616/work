@@ -20,10 +20,9 @@
          UPDATE_PACKAGES_WITHOUT_USER_ACTION(안드로이드 14+, 일반 권한)은 이 앱이 설치한 이 앱을 확인 없이 업데이트할 때 쓴다. -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION" />
-    <!-- MTG-폰녹음(0.3.3): [녹음]에만 쓰는 마이크·앞쪽 서비스(마이크)·알림. 마이크·알림은 처음 녹음할 때만 묻는다. 저장소 권한은 없다(앱 전용 공간만). -->
-    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <!-- 앱 안 녹음(MTG-폰녹음)은 2026-12-09 사용자 결정으로 없앴다(녹음은 앱 밖에서만). 마이크·앞쪽 서비스(마이크) 권한은 두지 않는다.
+         앞쪽 서비스는 아래 뒤에서 올리기(dataSync)가 쓰고, 알림 권한은 폰 알림(PushService)·올리는 중 알림이 쓴다. -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
-    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <!-- S67-38 APP-뒤에서올리기: 사진·자료를 뒤에서 올리는 동안 앞쪽 작업 알림('사진 2장 올리는 중')으로 돈다(앱을 나가도·화면을 꺼도 끝까지).
          WorkManager의 뒤에서 올리기 작업만 쓰는 종류 dataSync. 사용자에게 묻지 않는 권한이다. -->
@@ -150,16 +149,8 @@
             android:excludeFromRecents="true"
             android:noHistory="true"
             android:theme="@android:style/Theme.NoDisplay" />
-        <!-- MTG-폰녹음: 알림줄 [멈추고 정리]·녹음 시작 인텐트(홈 위젯 [녹음] 칸 자리)를 받는 화면. 내보내지 않아 다른 앱은 열 수 없다. 그리지 않고 바로 닫는다. -->
-        <activity
-            android:name=".RecordActionActivity"
-            android:exported="false"
-            android:excludeFromRecents="true"
-            android:noHistory="true"
-            android:taskAffinity=""
-            android:theme="@android:style/Theme.NoDisplay" />
         <!-- APP-폰알림 N4: 서버(phone-push)가 보낸 알림을 받는 서비스. 내보내지 않는다(구글 Play 서비스가 이 앱 안으로만 전달).
-             알림 권한(POST_NOTIFICATIONS)은 위 녹음 줄의 선언을 함께 쓴다. 내 프로필 '폰 알림'에서 [이 폰에서 받기]·[시험 알림] 때 한 번 묻는다. -->
+             알림 권한(POST_NOTIFICATIONS)은 위 선언을 쓴다. 내 프로필 '폰 알림'에서 [이 폰에서 받기]·[시험 알림] 때 한 번 묻는다. -->
         <service
             android:name=".PushService"
             android:exported="false">
@@ -177,11 +168,6 @@
             android:name=".WeekListService"
             android:exported="false"
             android:permission="android.permission.BIND_REMOTEVIEWS" />
-        <!-- MTG-폰녹음: 화면이 꺼져도 녹음을 잇는 앞쪽 서비스(마이크). 내보내지 않는다. -->
-        <service
-            android:name=".RecorderService"
-            android:exported="false"
-            android:foregroundServiceType="microphone" />
         <!-- WIDGET-여러개 ①: 위젯 [사진] 칸. 사진 고르기·카메라 → 공유 받기 길로 정리함. 내보내지 않는다. 저장소·카메라 권한 없음(고른 사진의 임시 읽기, 카메라 앱이 찍어 사진첩에 저장). -->
         <activity
             android:name=".PhotoPickActivity"
