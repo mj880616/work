@@ -297,7 +297,9 @@ export async function ensureWeeklyPersonalCategory({rt=window.KPTURuntime}={}){
   for(const name of missing){try{if((await addDocumentCategory(name,{rt})).ok!==true)return false;}catch{return false}}
   return !!weeklyCategoryOf('personal');
 }
-export async function saveWeeklyReport(bytes,{fileName,title,documentDate},{rt=window.KPTURuntime,fetcher}={}){
+// 요청 3838 LB4: folderId(사람마다 정한 주간 보고 폴더 — weekly-save-folder.js weeklyTarget)를 주면 서버가 처음부터 그 폴더(짝 드라이브 폴더)에 만든다.
+// 서버가 넣었으면 placed:true. 폴더 확인이 거절되면(404 — 그 사이 휴지통 등) 폴더 없이 한 번 더 보낸다(지금처럼 맨 위 + 화면이 폴더에 넣기).
+export async function saveWeeklyReport(bytes,{fileName,title,documentDate,folderId=''},{rt=window.KPTURuntime,fetcher}={}){
   await ensureWeeklyPersonalCategory({rt});
   const category=weeklySaveCategory('personal');
   const form=new FormData();
@@ -305,10 +307,12 @@ export async function saveWeeklyReport(bytes,{fileName,title,documentDate},{rt=w
   form.append('title',title);
   form.append('category',category);
   if(documentDate)form.append('document_date',documentDate);
+  if(folderId)form.append('folder_id',folderId);
   let response;
   try{response=await send(rt,'/functions/v1/library-files',form,{fetcher})}catch(error){return newFileOutcome({error},'업무 자료')}
   const data=await readJson(response);
-  if(response.ok&&data?.ok===true&&typeof data.document?.id==='string'){readTextLater(data.document,{rt});return {kind:'created',document:{id:data.document.id,title:String(data.document.title||'')},message:`업무 자료에 "${weeklyCategoryLabel('personal')}" 분류로 저장했어요(Drive 자료실 폴더).`};}
+  if(folderId&&response.status===404&&data?.code==='folder_not_found')return saveWeeklyReport(bytes,{fileName,title,documentDate},{rt,fetcher});
+  if(response.ok&&data?.ok===true&&typeof data.document?.id==='string'){readTextLater(data.document,{rt});const placed=!!folderId&&data.folder_id===folderId;return {kind:'created',placed,document:{id:data.document.id,title:String(data.document.title||'')},message:`업무 자료에 "${weeklyCategoryLabel('personal')}" 분류로 저장했어요(Drive 자료실 폴더).`};}
   return newFileOutcome(response.ok?{status:0}:{status:response.status,data},'업무 자료');
 }
 
