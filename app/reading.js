@@ -55,7 +55,7 @@ import {SPLIT_QUERY} from './screen-width.mjs';
 import {mountSplitResize} from './split-resize.js';
 import {followPane} from './follow-pane.js';
 import {registerScreenFind, refreshScreenFind, finderOf, toolsBox} from './screen-find.js';
-import {freshRead, quickAct, isPending} from './quick-act.js'; // UI-바로반영(이슈 3885): 저장 빼기 등 누른 뜻이 서버에 들어간 뒤에 목록을 읽는다
+import {freshRead, quickAct, isPending, touched} from './quick-act.js'; // UI-바로반영(이슈 3885): 저장 빼기 등 누른 뜻이 서버에 들어간 뒤에 목록을 읽는다
 
 const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; };
 const btn = (cls, text, data) => { const b = el('button', cls, text); b.type = 'button'; for (const [k, v] of Object.entries(data || {})) b.dataset[k] = v; return b; };
@@ -139,15 +139,14 @@ async function load() {
   // S70-83: 폴더 표(app_reading_folders)는 목록과 함께 읽는다. 표나 글의 폴더 칸이 없는 서버(DB 적용 전)면 폴더 없이 지금처럼.
   const folders = readFolders().catch(() => ({ready: false, folders: []}));
   // V91-TT2(저장한 글 첫 열기 깜박임): 줄은 사본 제목 맞춤(matchTitles)까지 마친 뒤 한 번에 state에 넣는다 — 영어 제목이 먼저 그려졌다가 한국어로 바뀌지 않게.
+  // UI-바로반영(이슈 3885): 읽기부터 제목 맞춤까지를 freshRead 한 번으로 — 그 사이 [읽음]을 누르거나 글을 열면(열면 읽음) 다시 읽어, 옛 줄이 방금 바꾼 표시를 덮지 않게.
   let listed = null;
-  try { listed = await freshRead(() => listItems()); } catch { /* 아래에서 실패로 */ }
+  try { listed = await freshRead(async () => { const rows = await listItems(); await news; if (rows && state.newsOn) await matchTitles(rows); return rows; }); } catch { /* 아래에서 실패로 */ }
   const got = await folders;
   if (scope === state.scope) { state.folders = sortFolders(got.folders); state.foldersReady = !!got.ready && folderColumn() === true; }
   await news;
-  if (listed) {
-    if (state.newsOn) await matchTitles(listed);
-    state.rows = listed; state.failed = false; state.loaded = true;
-  } else state.failed = true;
+  if (listed) { state.rows = listed; state.failed = false; state.loaded = true; }
+  else state.failed = true;
   void loadHighlights().then(() => draw()).catch(() => {});
   void loadMemos({force: true}); // S69-94: [메모 n]·[메모] 탭·글 아래 메모 칸(다 읽으면 onMemos가 다시 그린다)
 }
@@ -166,10 +165,11 @@ async function matchTitles(rows) {
 // 서버 줄(글 열기·읽음·사업영역 저장의 답)을 메모리 줄에 얹는다. 맞춤 저장이 아직 안 끝났거나 실패했으면 서버 줄은 원래(영어) 제목이라 그냥 얹으면
 // 목록·글 보기 제목이 영어로 되돌아간다 — 서버 제목이 원래 그대로인 동안만 맞춘 제목을 지키고, 서버가 달라졌으면(저장됨·사람이 고침) 서버 값을 따른다.
 const titleHold = new Map(); // id → {from: 원래 제목, to: 맞춘 제목}
-function adopt(row, server) {
+// mark: 그 서버 줄을 읽기 시작할 때 잰 값 {n: touched, busy: 그때 저장 중이었는지}(없으면 지금 저장 중인지만 본다).
+function adopt(row, server, {mark = null} = {}) {
   if (!row || !server) return row;
-  // UI-바로반영(이슈 3885): 방금 누른(또는 열며 저장 중인) 읽음 표시가 아직 서버에 들어가기 전이면, 그 전에 읽은 서버 줄의 옛 값으로 덮지 않는다.
-  const mine = isPending('reading:' + row.id) ? row.read_at ?? null : undefined;
+  // UI-바로반영(이슈 3885): 방금 누른(또는 열며 저장한) 읽음 표시가 아직 서버에 들어가기 전이거나 그 줄을 읽는 사이에 눌렸으면, 그 전에 읽은 서버 줄의 옛 값으로 덮지 않는다.
+  const key = 'reading:' + row.id, mine = isPending(key) || (mark && (mark.busy || touched(key) !== mark.n)) ? row.read_at ?? null : undefined;
   Object.assign(row, server);
   if (mine !== undefined) row.read_at = mine;
   const hold = titleHold.get(row.id);
@@ -619,8 +619,8 @@ async function openItem(id, {highlight = null, auto = false} = {}) {
   draw();
   if (!auto) void markOpened(id);
   try {
-    const full = await getItem(id); if (state.open !== id) return; state.body = full?.body || ''; state.bodyFor = id;
-    if (full) adopt(rowOf(id), full);
+    const mark = {n: touched('reading:' + id), busy: isPending('reading:' + id)}, full = await getItem(id); if (state.open !== id) return; state.body = full?.body || ''; state.bodyFor = id;
+    if (full) adopt(rowOf(id), full, {mark});
   }
   catch { if (state.open === id) { state.body = null; state.bodyFor = 'failed:' + id; } }
   draw();
