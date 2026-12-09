@@ -359,6 +359,7 @@ for (const width of [412, 1280]) {
     await page.locator('#kptuNotice .kptu-notice-undo').click();
     await expect(star).toHaveText('저장됨 ✓');
     await expect(star).toHaveAttribute('aria-pressed', 'true');
+    await expect.poll(() => server.calls.filter(c => c.what === 'rpc/app_reading_keep').at(-1)?.body.p_on).toBe(true); // UI-바로반영(#3885): 화면이 먼저, 서버 쓰기는 뒤에서
     expect(server.calls.filter(c => c.what === 'rpc/app_reading_keep').at(-1).body).toMatchObject({ p_article: P2, p_on: true, p_saved_at: '2026-10-05T02:00:00Z' });
     await expect(acts.locator('[data-nd-act="dismiss"]')).toHaveCount(0);
 

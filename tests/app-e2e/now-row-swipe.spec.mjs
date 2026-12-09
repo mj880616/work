@@ -79,7 +79,7 @@ test('Now 뉴스 412: 왼쪽 끝까지 밀어도 칸만 열림(S70-60), [숨기�
   expect(await noticeText(page)).toBe('숨겼어요');
   await page.locator('#kptuNotice .kptu-notice-undo').click();
   await expect(item(page, 'c1')).toBeVisible();
-  expect(server.calls.filter(c => c.what === 'app_news_marks' && (c.method === 'PATCH' || c.method === 'POST')).at(-1).body.hidden_at).toBeNull();
+  await expect.poll(() => server.calls.filter(c => c.what === 'app_news_marks' && (c.method === 'PATCH' || c.method === 'POST')).at(-1)?.body.hidden_at).toBeNull(); // UI-바로반영(#3885): 화면이 먼저, 서버 쓰기는 뒤에서
 
   await swipeTap(page, item(page, 'k1'), 'save');
   await expect(item(page, 'k1').locator('.nw-star')).toHaveCount(1);
@@ -209,6 +209,6 @@ test('Now 뉴스 1440: 줄에 마우스를 올리면 [보관][숨기기], 눌러
   await c1.hover();
   await c1.locator('[data-now-act="hide"]').click();
   await expect(item(page, 'c1')).toHaveCount(0);
-  expect(server.calls.filter(c => c.what === 'app_news_marks' && (c.method === 'PATCH' || c.method === 'POST')).at(-1).body.hidden_at).toBeTruthy();
+  await expect.poll(() => server.calls.filter(c => c.what === 'app_news_marks' && (c.method === 'PATCH' || c.method === 'POST')).at(-1)?.body.hidden_at).toBeTruthy(); // UI-바로반영(#3885): 화면이 먼저, 서버 쓰기는 뒤에서
   expect(errors).toEqual([]);
 });
