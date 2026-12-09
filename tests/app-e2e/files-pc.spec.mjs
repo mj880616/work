@@ -200,7 +200,7 @@ test.describe('윈도우 PC 1440', () => {
     await file.click({ modifiers: ['Control'] });
     await expect(root(page).locator('[data-fx-bar]')).toContainText('내 PC · 보기·열기만');
     await page.keyboard.press('Delete');
-    await expect(page.getByText('새 판(0.4.0)으로 올리면').filter({ visible: true }).first()).toBeVisible(); // 우클릭 메뉴(들어가기)의 숨은 안내 글은 빼고 본다
+    await expect(page.getByText('새 판(0.4.0)으로 바꾸면').filter({ visible: true }).first()).toBeVisible(); // 우클릭 메뉴(들어가기)의 숨은 안내 글은 빼고 본다
     // PC 이름·경로는 서버·주소창 어디에도 없다(브라우저 저장소를 쓰지 않는 것은 tests/pc-files-model.test.mjs가 코드로 본다).
     expect(JSON.stringify(server.calls)).not.toContain('가짜 회의자료');
     expect(JSON.stringify(server.calls)).not.toContain('C:\\\\');
@@ -234,7 +234,7 @@ test.describe('윈도우 PC 1440', () => {
     await expect(send).toHaveAttribute('title', /새 판\(0\.4\.0\)으로 올리면/);
     // F5(반대 칸에 복사)도 안내만.
     await page.keyboard.press('F5');
-    await expect(page.getByText('새 판(0.4.0)으로 올리면').filter({ visible: true }).first()).toBeVisible(); // 우클릭 메뉴(들어가기)의 숨은 안내 글은 빼고 본다
+    await expect(page.getByText('새 판(0.4.0)으로 바꾸면').filter({ visible: true }).first()).toBeVisible(); // 우클릭 메뉴(들어가기)의 숨은 안내 글은 빼고 본다
     await shot(page, 'files-pc-two-1440');
     expect(errors).toEqual([]);
   });
