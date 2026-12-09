@@ -128,10 +128,9 @@ for (const width of [412, 1280]) {
     await expect(line(page, '고친 가상 메모')).toHaveCount(0);
     expect(memos.deletes).toEqual([M(2)]);
     await expect(page.locator('[data-memo-group]')).toHaveText(['전체 1', '노트 1']);
-    // 줄 누르기는 그대로 원문 그 자리(노트가 열리고 그 메모로).
+    // 줄 누르기는 지금 길 그대로(원문 노트가 열림 — 그 안 어느 자리로 가는지는 HLJ1 memo-jump.spec이 본다).
     await press(page, pen.locator('[data-memo-open]'), width);
     await expect(page.locator('[data-note-detail]')).toBeVisible();
-    await expect(page.locator('[data-note-comments] .memo-th-row.memo-th-flash')).toContainText('첫째 줄 가상 생각');
     expect(errors).toEqual([]);
   });
 }
