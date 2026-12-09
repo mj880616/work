@@ -3038,6 +3038,11 @@ for(const width of [412,1280])test(`[주간 정리] 4. 조직보고: 일정 줄 
  for(let i=0;i<6;i++)await page.locator('#journalRoot [data-journal-next]').click();
  const row=orgRow(page,OA),line=text=>row.locator('.rw-line',{hasText:text});
  await expect(row.locator('.rw-line[data-rw-kind="event"]',{hasText:'가상 현장 방문'})).toBeVisible({timeout:15000});
+ // MF1(main 시험 깨짐 #3929): 줄 메뉴는 화면이 다 그려진 뒤 연다. 주를 여섯 번 넘긴 뒤 2. 1) 요약표·한글 파일 칸이 늦게 들어오며 쪽 높이가 바뀌면
+ // 스크롤 자리가 움직이고, 바깥 스크롤 = 메뉴 닫기(menu-dismiss.js) 규칙대로 열어 둔 메뉴가 닫혀 간헐 실패했다.
+ await expect(page.locator('#journalRoot[data-journal-refreshing]')).toHaveCount(0);
+ await expect(page.locator('#journalRoot [data-biz-summary-box] table').first()).toBeVisible();
+ await expect(page.locator('#journalRoot [data-weekly-file="final"]')).toBeVisible();
  const press=async(text,item)=>{const l=line(text).first();await l.locator('summary').click();await l.locator('.row-more').getByText(item,{exact:true}).click();};
  await press('가상 현장 방문','수정');
  await row.locator('[data-rw-field="body"]').fill('가상 현장 방문 — 요구 3건 받음');
