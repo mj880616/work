@@ -125,10 +125,6 @@
       "fontSize": 8,
       "buttonHeight": 0
     },
-    "app/meeting-recorder.css": {
-      "fontSize": 0,
-      "buttonHeight": 1
-    },
     "app/meeting-ui.css": {
       "fontSize": 24,
       "buttonHeight": 6

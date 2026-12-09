@@ -595,7 +595,8 @@ class BackUploadTest {
         assertTrue(fg.contains("android:foregroundServiceType=\"dataSync\""))
         assertTrue(fg.contains("tools:node=\"merge\""))
         assertFalse(fg.contains("exported=\"true\""))
-        assertEquals(15, Regex("<uses-permission ").findAll(manifest).count())
+        // 2026-12-09: 앱 안 녹음 삭제로 마이크·앞쪽 서비스(마이크) 둘이 빠져 13.
+        assertEquals(13, Regex("<uses-permission ").findAll(manifest).count())
         // 토큰·세션은 다리 쪽 코드에 나오지 않는다(올리기는 Worker가 위젯 세션으로).
         val bridge = main.substringAfter("private fun onUploadMessage(").substringBefore("private fun postUp(")
         for (bad in listOf("accessToken", "WidgetHub.session", "Authorization", "refresh")) assertFalse(bad, bridge.contains(bad))

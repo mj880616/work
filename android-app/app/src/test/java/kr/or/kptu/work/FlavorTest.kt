@@ -52,7 +52,8 @@ class FlavorTest {
 
     @Test
     fun playManifestRemovesExactlyTheListedPermissions() {
-        // 플레이 판에서만 빼는 권한: 스스로 업데이트 둘 + '모든 파일 접근'(S62-34), 앞쪽 서비스 셋 + 사진·동영상 여섯(S70-45). 다른 권한은 main 매니페스트 그대로다.
+        // 플레이 판에서만 빼는 권한: 스스로 업데이트 둘 + '모든 파일 접근'(S62-34), 앞쪽 서비스 둘 + 사진·동영상 여섯(S70-45). 다른 권한은 main 매니페스트 그대로다.
+        // 앞쪽 서비스(마이크)는 앱 안 녹음과 함께 main에서 없앴다(2026-12-09 사용자 결정).
         val text = File("src/play/AndroidManifest.xml").readText()
         val removed = Regex("""<uses-permission android:name="([^"]+)" tools:node="remove" />""").findAll(text).map { it.groupValues[1] }.toSet()
         assertEquals(
@@ -61,7 +62,6 @@ class FlavorTest {
                 "android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION",
                 "android.permission.MANAGE_EXTERNAL_STORAGE",
                 "android.permission.FOREGROUND_SERVICE",
-                "android.permission.FOREGROUND_SERVICE_MICROPHONE",
                 "android.permission.FOREGROUND_SERVICE_DATA_SYNC",
                 "android.permission.READ_MEDIA_IMAGES",
                 "android.permission.READ_MEDIA_VIDEO",
@@ -72,12 +72,18 @@ class FlavorTest {
             ),
             removed,
         )
-        // 앱 구성 요소(화면·서비스·받는 곳)는 판마다 지우지 않는다. 두 서비스의 앞쪽 서비스 종류 속성만 지운다.
+        // 앱 구성 요소(화면·서비스·받는 곳)는 판마다 지우지 않는다. 뒤에서 올리기 서비스의 앞쪽 서비스 종류 속성만 지운다.
         assertFalse(text.contains("<activity") || text.contains("<receiver") || text.contains("<provider"))
         assertFalse(Regex("""<service[^>]*tools:node=""").containsMatchIn(text))
         val stripped = Regex("""<service\s+android:name="([^"]+)"\s+tools:remove="android:foregroundServiceType" />""").findAll(text).map { it.groupValues[1] }.toSet()
-        assertEquals(setOf("androidx.work.impl.foreground.SystemForegroundService", ".RecorderService"), stripped)
-        // RECORD_AUDIO는 남긴다(앱이 켜진 동안 녹음).
+        assertEquals(setOf("androidx.work.impl.foreground.SystemForegroundService"), stripped)
+        // 앱 안 녹음은 두 판 모두에서 없앴다: 마이크 권한·녹음 서비스는 main에도 없으므로 여기서 뺄 것도 없다.
         assertFalse(text.contains("RECORD_AUDIO"))
+        assertFalse(text.contains("RecorderService"))
+        assertFalse(text.contains("MICROPHONE"))
+        val main = File("src/main/AndroidManifest.xml").readText()
+        assertFalse(main.contains("android.permission.RECORD_AUDIO"))
+        assertFalse(main.contains("FOREGROUND_SERVICE_MICROPHONE"))
+        assertFalse(main.contains("RecorderService"))
     }
 }

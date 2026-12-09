@@ -159,7 +159,7 @@ export async function signIn(page,s,{width=1280,view='reports',extra=null,init=n
   await page.goto(`${appOrigin}/app/login/?return=${encodeURIComponent(returnTo)}`);
   await signInWithSession(page,'rec@example.org');
   await expect(page.locator('#appView')).toHaveClass(/kptu-ui-ready/,{timeout:15000});
-  await page.waitForFunction(()=>!!window.KPTUMeetingJoin&&!!window.KPTUMeetingRecorder);
+  await page.waitForFunction(()=>!!window.KPTUMeetingJoin);
   // 앱을 연 뒤 한 번 묻는 join_list(2.5초 뒤)의 답까지 — 그 답으로 메뉴 [다른 보고에 합치기]를 그릴지 정한다.
   await expect.poll(()=>s.calls.filter(c=>c.action==='join_list').length,{timeout:15000}).toBeGreaterThan(0);
 }

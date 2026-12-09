@@ -4,12 +4,12 @@
 // ② 녹음 중 입력 창에 직접 쓰던 글이 있으면 정리 결과가 창을 비우기 전에 묻는다(두면 쓰던 글 그대로 · 결과는 띠에).
 // ③ 녹음 결과 창에 다른 녹음 결과가 오면 묻고, 새로 열기를 고르면 앞 결과는 '버림'으로 '열었음'(보고 id 없이).
 // ④ 폰: 뒤로가기로 닫을 때도 묻고, 두기로 하면 창과 뒤로가기 칸이 그대로다.
-// 실제 마이크·운영 서버는 쓰지 않는다: 가짜 MediaRecorder·getUserMedia(addInitScript)와 가짜 Supabase(page.route). 글은 모두 가짜다.
+// V93-RM1(2026-12-09 사용자 결정 '녹음 기능 전체 삭제'): 녹음기로 여는 ①②③은 기능과 함께 지웠고, 녹음과 무관한 ④(쓰던 보고 지키기)만 남는다.
+// 운영 서버는 쓰지 않는다: 가짜 Supabase(page.route). 글은 모두 가짜다.
 import {test,expect} from '@playwright/test';
 import {signInWithSession} from './helpers/session-login.mjs';
 import {appOrigin} from './helpers/test-origin.mjs';
 import {answerAsk} from './helpers/small-notice.mjs';
-import {startRecord,readRecItem,recMenuItem} from './helpers/report-rec.mjs';
 
 import {fillRecordText} from './helpers/record-doc.mjs';
 test.use({timezoneId:'Asia/Seoul'});
@@ -20,27 +20,6 @@ const SESSION=n=>`00000000-0000-4000-8000-0000000000a${n}`;
 const JOB=n=>`00000000-0000-4000-8000-0000000000b${n}`;
 const WORD=['','첫','둘째'];
 const MEETING='00000000-0000-4000-8000-0000000000c1';
-
-// 가짜 녹음기(laptop-recording.spec.mjs와 같은 방식): 시험이 __fakeRec.emit()으로 조각을 내고, stop()은 마지막 조각 → stop.
-async function fakeRecorder(page){
-  await page.addInitScript(()=>{
-    const recs=[];
-    class FakeRecorder extends EventTarget{
-      constructor(stream,opts={}){super();this.stream=stream;this.mimeType=opts.mimeType||'';this.state='inactive';this.n=0;recs.push(this)}
-      static isTypeSupported(t){return String(t).startsWith('audio/webm')}
-      start(timeslice){this.state='recording';this.timeslice=timeslice}
-      pause(){this.state='paused'}
-      resume(){this.state='recording'}
-      requestData(){this.chunk()}
-      chunk(){const e=new Event('dataavailable');e.data=new Blob([`piece-${++this.n}-`.repeat(40)],{type:'audio/webm'});this.dispatchEvent(e)}
-      stop(){if(this.state==='inactive')return;this.state='inactive';setTimeout(()=>{this.chunk();this.dispatchEvent(new Event('stop'))},0)}
-    }
-    window.MediaRecorder=FakeRecorder;
-    const track={stopped:false,stop(){this.stopped=true}};
-    window.__fakeRec={recs,emit(){recs.at(-1)?.chunk()}};
-    Object.defineProperty(navigator,'mediaDevices',{configurable:true,value:{getUserMedia:async()=>({getTracks:()=>[track]})}});
-  });
-}
 
 // 가짜 서버: 녹음마다 다른 session → 다른 서버 정리 작업 → 다른 결과 글(첫·둘째). 보고를 쓰는 요청(app_meetings POST·PATCH·DELETE)은 세고,
 // POST(저장)는 만든 보고 한 줄(가짜 id)을 돌려준다.
@@ -84,7 +63,6 @@ async function mock(page){
 }
 
 async function signIn(page){
-  await fakeRecorder(page);
   const calls=await mock(page);
   const returnTo=`${BASE}/app/?view=meetings`;
   await page.goto(`${BASE}/app/login/?return=${encodeURIComponent(returnTo)}`);
@@ -95,18 +73,7 @@ async function signIn(page){
 }
 const recCalls=(calls,action)=>calls.filter(c=>c.action===action);
 
-// [녹음] → 조각 하나 → 띠가 '녹음 중'일 때까지.
-async function startRecording(page,calls){
-  const band=page.locator('#recBand'),before=recCalls(calls,'rec_piece').length;
-  await startRecord(page);
-  await expect(band.locator('.rec-label')).toHaveText('녹음 중');
-  await page.evaluate(()=>window.__fakeRec.emit());
-  await expect.poll(()=>recCalls(calls,'rec_piece').length).toBe(before+1);
-  return band;
-}
-
 const askBox=page=>page.locator('.kptu-ask');
-const opened=calls=>recCalls(calls,'job_opened').map(c=>c.body);
 
 
 

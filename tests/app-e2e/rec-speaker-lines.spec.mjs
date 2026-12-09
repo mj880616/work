@@ -1,6 +1,7 @@
 // REC-발언자구분(S58-6, 요청함 11/11 12:57): 노트북 [녹음]은 29분마다 새 구간으로 넘어가고(발언자 구분은 30분까지라),
 // 구간마다 온 '화자n:' 줄이 회의록 전문 칸에 줄로 나뉘어 들어간다. 구간이 바뀌는 자리의 '― n분부터 ―' 머리 줄은 그대로.
-// 실제 마이크·운영 서버·실제 회의 글은 쓰지 않는다: 가짜 녹음기·가짜 Supabase(page.route)·지어낸 글. 29분은 가짜 시계로 건너뛴다.
+// V93-RM1(2026-12-09 사용자 결정 '녹음 기능 전체 삭제'): 앱 안 녹음은 지웠다. 이미 저장된 회의록 전문(데이터)이 화자 줄마다 보이는지만 지킨다.
+// 운영 서버·실제 회의 글은 쓰지 않는다: 가짜 Supabase(page.route)·지어낸 글.
 import {test,expect} from '@playwright/test';
 import {mkdirSync} from 'node:fs';
 import {testOrigin} from './helpers/test-origin.mjs';
@@ -20,26 +21,6 @@ const SEG1='화자1: 오늘은 가상 행사 준비 일정을 정리하겠습니
 const SEG2='화자1: 이어서 예산 이야기를 하겠습니다.\n화자2: 인쇄비는 지난번과 같습니다.\n화자3: 간식비만 조금 늘리면 됩니다.';
 const FULL=`${SEG1}\n\n― 29분부터 ―\n${SEG2}`;
 const SUMMARY={decisions:'안내문은 다음 주 월요일에 내보내기로 함',information:'인쇄비는 지난번과 같고 간식비만 늘림',actions:[{task:'장소 예약',assignee:'',due:''}],meeting_date:'',attendees:[]};
-
-async function fakeRecorder(page){
-  await page.addInitScript(()=>{
-    const recs=[];
-    class FakeRecorder extends EventTarget{
-      constructor(stream,opts={}){super();this.mimeType=opts.mimeType||'';this.state='inactive';this.n=0;recs.push(this)}
-      static isTypeSupported(t){return String(t).startsWith('audio/webm')}
-      start(timeslice){this.state='recording';this.timeslice=timeslice}
-      pause(){this.state='paused'}
-      resume(){this.state='recording'}
-      requestData(){this.chunk()}
-      chunk(){const e=new Event('dataavailable');e.data=new Blob([`piece-${++this.n}-`.repeat(40)],{type:'audio/webm'});this.dispatchEvent(e)}
-      stop(){if(this.state==='inactive')return;this.state='inactive';setTimeout(()=>{this.chunk();this.dispatchEvent(new Event('stop'))},0)}
-    }
-    window.MediaRecorder=FakeRecorder;
-    const track={stop(){}};
-    window.__fakeRec={recs,emit(){recs.at(-1)?.chunk()},slices(){return recs.map(r=>r.timeslice)}};
-    Object.defineProperty(navigator,'mediaDevices',{configurable:true,value:{getUserMedia:async()=>({getTracks:()=>[track]})}});
-  });
-}
 
 // 가짜 서버. segmentSeconds: rec_start 답의 구간 길이(새 서버 1740, 옛 서버 3540). meetings: 저장된 사업 보고 목록.
 async function mock(page,{segmentSeconds=1740,meetings=[]}={}){

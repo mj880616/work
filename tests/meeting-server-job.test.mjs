@@ -6,7 +6,6 @@ import * as sj from '../supabase/functions/meeting-transcribe/server-job.mjs';
 import * as prompt from '../supabase/functions/_shared/meeting-draft-prompt.mjs';
 import * as appModel from '../app/meeting-transcript-model.mjs';
 import {watchServerJob,unavailable,progressNote,failText,canRetry,STAGE_STEP} from '../app/meeting-server-job.mjs';
-import {createPhoneRecorder} from '../app/phone-recorder-core.mjs';
 
 const read=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8');
 const ID='3f0c8a52-6a1e-4d6b-9b8e-2a6f1c0d9e11',WS='7b1d2e3f-4a5b-4c6d-8e7f-9a0b1c2d3e4f',SID='0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d';
@@ -290,21 +289,6 @@ test('화면 지켜보기: 옛 서버(모르는 action)·표 없음이면 화면
   assert.equal(unavailable({status:409,code:'busy'}),false);
 });
 
-// S61-5 REC-전사삭제(명진 11/13): 폰 녹음은 서버 정리(job_start)를 맡기지 않는다 — rec_finish → rec_save로 자료실에 저장만.
-test('지금은 없음: 폰 녹음은 job_start·transcribe를 부르지 않고 rec_finish → rec_save로 저장한다',async()=>{
-  const calls=[],sent=[];
-  const core=createPhoneRecorder({
-    send:t=>sent.push(t),workspace:()=>WS,sleep:async()=>{},paint:()=>{},
-    call:async(a,b)=>{calls.push(a);if(a==='rec_save')return {files:[{document_id:'d',file_name:'n.ogg'}]};if(a==='rec_pending')return {sessions:[]};return {}},
-  });
-  core.receive(`rec:state:${JSON.stringify({state:'interrupted',session_id:SID,started_at:'2026-11-03T01:24:00Z',elapsed_ms:3000000,queued:0})}`);
-  core.resume(SID);
-  for(let i=0;i<40&&core.view.state!=='saved';i++)await new Promise(r=>setTimeout(r,5));
-  assert.equal(core.view.state,'saved');
-  assert.ok(calls.includes('rec_finish'));assert.ok(calls.includes('rec_save'));
-  assert.ok(!calls.includes('job_start'));assert.ok(!calls.includes('transcribe'));
-  assert.ok(sent.includes('rec:clear'));
-});
 
 test('끝 알림은 내 폰 알림 설정을 따른다(회의 요약 끔·조용한 시간)',()=>{
   const at=h=>Date.UTC(2026,10,3,h-9,30); // 서울 h시 30분
@@ -317,13 +301,11 @@ test('끝 알림은 내 폰 알림 설정을 따른다(회의 요약 끔·조용
 });
 
 // S61-5 REC-전사삭제: 회의자료 소리 파일 ⋯ [녹음 글로 옮기고 요약하기]와 그 결과를 [수정] 창에 넣는 길은 지금은 없다.
-test('지금은 없음: 회의자료 소리 파일 ⋯에 전사·요약 항목이 없고, 녹음 띠는 회의자료 전사(kind attached)를 맡기지 않는다',()=>{
-  const detail=read('app/meeting-round-detail.js'),rec=read('app/meeting-recorder.js'),cols=read('app/meeting-columns.js');
+test('지금은 없음: 회의자료 소리 파일 ⋯에 전사·요약 항목이 없다(녹음 띠는 V93-RM1에 파일째 지움)',()=>{
+  const detail=read('app/meeting-round-detail.js'),cols=read('app/meeting-columns.js');
   assert.match(cols,/export function fileMoreHtml\(d,name=d\?\.file_name\|\|d\?\.title\|\|'파일',extra='',rename='',own=\{\}\)/); // FILE-이름고치기연필먹통: [이름 수정] 속성
   assert.match(detail,/\$\{fileMoreHtml\(d,name,'',mrdRename\(d\),mrdFileOwn\(d,name\)\)\}/); // FILE-첨부삭제 결정 3: 같은 ⋯ 안 [빼기]·[삭제]
   for(const gone of ['data-mrd-transcribe','녹음 글로 옮기고 요약하기','mrdFillTranscript','fillTranscript','transcribeAttached'])assert.ok(!detail.includes(gone),gone);
-  for(const gone of ["kind:'attached'",'transcribeAttached','fillTranscript'])assert.ok(!rec.includes(gone),gone);
-  assert.match(rec,/window\.KPTUMeetingRecorder=\{state:\(\)=>state,mime:MIME,start:/);
 });
 
 test('REC-정리멈춤반복: 서버가 남길 수 있는 실패 코드는 모두 이유별 띠 글이 있고, 그 밖 문구는 표에 없는 이유에만',async()=>{
@@ -418,11 +400,9 @@ test('REC-정리상태확인못함: [다시](job_retry)가 끝난 작업을 돌�
   await assert.rejects(watchServerJob({call:async()=>{throw refused},sleep:async()=>{}},{jobId:ID,retry:true}),e=>e===refused);
 });
 
-// S61-5 REC-전사삭제: 녹음 띠는 서버 정리를 지켜보지 않는다(저장만). 잇는 중 줄은 그대로 연결이 돌아오면 다시 본다.
-test('지금은 없음: 녹음 띠·폰 녹음에 서버 정리 지켜보기(serverFinish·recheck·requestFail)가 없고, 잇는 중 줄은 다시 본다',()=>{
-  const rec=read('app/meeting-recorder.js'),phone=read('app/phone-recorder-core.mjs');
-  for(const gone of ['serverFinish','recheckNow','requestFail','watchServerJob','OPEN_FAIL_TEXT','meeting-server-job'])assert.ok(!rec.includes(gone),gone);
-  for(const gone of ['requestFail','job_start','meeting-server-job'])assert.ok(!phone.includes(gone),gone);
+
+// 녹음 띠·폰 녹음은 V93-RM1(2026-12-09 사용자 결정 '녹음 기능 전체 삭제')에 파일째 지웠다. 보고 합치기의 잇는 중 줄은 그대로 연결이 돌아오면 다시 본다.
+test('합치는 중 줄은 연결이 돌아오면 다시 본다',()=>{
   const join=read('app/meeting-join.js');
   assert.match(join,/window\.addEventListener\('online',rewatch\)/,'잇는 중 줄도 연결이 돌아오면 다시 본다');
 });

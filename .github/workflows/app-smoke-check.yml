@@ -143,8 +143,7 @@ on:
       - 'supabase/functions/meeting-transcribe/server-job.mjs'
       - 'supabase/functions/meeting-transcribe/join-job.mjs'
       - 'supabase/functions/_shared/meeting-draft-prompt.mjs'
-      - 'tests/meeting-recorder-model.test.mjs'
-      - 'tests/phone-recorder.test.mjs'
+      - 'tests/recording-removed.test.mjs'
       - 'tests/phone-widget-write.test.mjs'
       - 'tests/phone-pull-refresh.test.mjs'
       - 'tests/phone-reopen.test.mjs'
@@ -513,8 +512,7 @@ on:
       - 'supabase/functions/meeting-transcribe/server-job.mjs'
       - 'supabase/functions/meeting-transcribe/join-job.mjs'
       - 'supabase/functions/_shared/meeting-draft-prompt.mjs'
-      - 'tests/meeting-recorder-model.test.mjs'
-      - 'tests/phone-recorder.test.mjs'
+      - 'tests/recording-removed.test.mjs'
       - 'tests/phone-widget-write.test.mjs'
       - 'tests/phone-pull-refresh.test.mjs'
       - 'tests/phone-reopen.test.mjs'
@@ -1213,8 +1211,8 @@ jobs:
       - name: Meeting attendees line (MTG-참석인원칸)
         run: node --test tests/meeting-attendees.test.mjs
 
-      - name: Laptop recording rules (MTG-노트북녹음 2단계, segment roll·piece retry·text join·band words)
-        run: node --test tests/meeting-recorder-model.test.mjs
+      - name: In-app recording removed (V93-RM1, 2026-12-09 user decision; recording happens outside the app)
+        run: node --test tests/recording-removed.test.mjs
 
       - name: Laptop recording discard and undo (버리기·되돌리기, owner check·other people's recording refused)
         run: node --test tests/meeting-recording-discard.test.mjs
@@ -1470,9 +1468,6 @@ jobs:
 
       - name: Check phone widget auto login bridge (APP-폰앱새로 ③)
         run: node --test tests/phone-widget-auth.test.mjs
-
-      - name: Check phone app recorder web bridge (MTG-폰녹음)
-        run: node --test tests/phone-recorder.test.mjs
 
       - name: Check phone widget write windows (WIDGET-여러개 ①)
         run: node --test tests/phone-widget-write.test.mjs
