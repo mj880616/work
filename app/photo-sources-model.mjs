@@ -171,25 +171,72 @@ export function twinIndex(list = []) {
   return {add, find};
 }
 
+// ---- PHO1 같은 사진 한 장(요청 3652번 ①): 짝 맺기 ----
+// lower(아래 출처) 칸마다 upper(위 출처)에서 같은 사진 칸 하나를 찾는다. 답: Map(아래 칸 → 위 칸). 보수적으로 — 헷갈리면 합치지 않는다
+// (틀리게 합쳐 사진이 안 보이는 것보다 두 장 보이는 게 낫다): ① 위 출처 후보가 여럿인데 서로 같은 사진이 아니면 짝 없음,
+// ② 위 칸 하나에 아래 칸 여럿이 붙었는데 그 아래 칸끼리 같은 사진이 아니면(이름·크기·때가 우연히 겹친 다른 사진) 모두 짝 없음.
+export function pairUp(lower, upper) {
+  const out = new Map();
+  if (!lower?.length || !upper?.length) return out;
+  const same = sameCandidates(upper), byUp = new Map();
+  for (const p of lower) {
+    const c = [...new Set(same(p))];
+    if (!c.length || !c.every(o => o === c[0] || sameMedia(o, c[0]))) continue;
+    out.set(p, c[0]);
+    const l = byUp.get(c[0]); if (l) l.push(p); else byUp.set(c[0], [p]);
+  }
+  for (const l of byUp.values()) if (l.length > 1 && !l.every(p => p === l[0] || sameMedia(p, l[0]))) for (const p of l) out.delete(p);
+  return out;
+}
+// 합친 사진이 있는 곳(보이는 칸 출처 + 숨은 사본 출처), 늘 원드라이브 → 구글 드라이브 → 폰 사진 순서. copies = mergeSources 답 copies.
+export const PLACE_ORDER = Object.freeze(['onedrive', 'gdrive', 'phone']);
+const placeName = s => SOURCE_TEXT[s] || SOURCE_TEXT.onedrive;
+export const copiesOf = (item, copies) => (item && copies?.get?.(item.id)) || [];
+export function placesOf(item, copies) {
+  if (!item) return [];
+  const has = new Set([PLACE_ORDER.includes(item.source) ? item.source : 'onedrive', ...copiesOf(item, copies).map(c => c.source)]);
+  return PLACE_ORDER.filter(s => has.has(s));
+}
+// 정보 칸 '출처' 값: '원드라이브' / '원드라이브 · 폰 사진'.
+export const placesText = (item, copies) => placesOf(item, copies).map(placeName).join(' · ');
+// 지우기 안내: 고른 칸은 그 칸 출처 것만 지운다. 같은 사진이 다른 곳에 남으면 그 한 줄(없으면 '').
+export function remainNote(list, copies) {
+  const from = new Set(), left = new Set();
+  let n = 0;
+  for (const it of list || []) {
+    const c = copiesOf(it, copies).filter(x => x.source !== it.source);
+    if (!c.length) continue;
+    n++; from.add(PLACE_ORDER.includes(it.source) ? it.source : 'onedrive');
+    for (const x of c) left.add(x.source);
+  }
+  if (!n) return '';
+  const names = set => PLACE_ORDER.filter(s => set.has(s)).map(placeName).join('·');
+  return `${names(from)} 것만 삭제해요 · 같은 사진${n > 1 ? ` ${n}장` : ''}이 ${names(left)}에 남아요`;
+}
+
 // ---- 섞기 ----
 // streams = [{items(그 출처 정렬 순서로 받은 것), ended}]. 끝나지 않은 출처의 마지막 칸보다 뒤(정렬상)는 아직 보이지 않는다
 // (그 출처의 다음 쪽에 더 앞선 것이 있을 수 있어서). 끝나지 않았는데 아직 하나도 못 받은 출처가 있으면 아무것도 보이지 않는다.
-// 결과: {items(보일 것, 정렬·중복 제거), waiting(아직 받아야 하는 출처 번호들 — 가장 앞을 막는 출처 먼저), ended(모두 끝)}.
+// 결과: {items(보일 것, 정렬·중복 제거), waiting(아직 받아야 하는 출처 번호들 — 가장 앞을 막는 출처 먼저), ended(모두 끝),
+//   copies(PHO1: Map(보이는 칸 id → 그 칸에 합쳐져 숨은 다른 출처 칸들))}.
 // S53-3 PHOTO-폰불러오기느림: late인 출처(아직 한 장도 없이 첫 답을 기다리는 중이거나 멈춘 출처)는 다른 출처를 막지 않는다 —
 // 준비된 출처부터 보이고, 늦은 출처가 오면 그 칸은 정렬 자리에 끼워진다. floor(이미 그린 마지막 칸)까지는 늘 보인다(그린 칸이 사라지지 않게).
 export function mergeSources(streams, sort, {dropDup = true, floor = null} = {}) {
   const cmp = sortCompare(sort);
   const live = streams.map((s, i) => ({i, s})).filter(({s}) => !s.ended);
-  // 같은 사진 한 장: 원드라이브 > 구글 드라이브 > 폰 사진 순서로 남긴다(뒤 출처의 같은 사진을 뺀다).
-  const od = streams.filter(s => s.source === 'onedrive').flatMap(s => s.items);
-  const gd = streams.filter(s => s.source === 'gdrive').flatMap(s => s.items);
-  const odDup = dropDup && od.length ? dupFinder(od) : () => false;
-  const gdKept = gd.filter(it => !odDup(it));
-  const gdDup = dropDup && gdKept.length ? dupFinder(gdKept) : () => false;
+  // 같은 사진 한 장: 원드라이브 > 구글 드라이브 > 폰 사진 순서로 남긴다(뒤 출처의 같은 사진을 뺀다, 짝 맺기는 pairUp 한 곳).
+  const of = name => streams.filter(s => s.source === name).flatMap(s => s.items);
+  const od = of('onedrive'), gd = of('gdrive'), ph = of('phone');
+  const gdUp = dropDup ? pairUp(gd, od) : new Map();
+  const gdKept = gd.filter(it => !gdUp.has(it));
+  const phOd = dropDup ? pairUp(ph, od) : new Map();
+  const phGd = dropDup ? pairUp(ph.filter(it => !phOd.has(it)), gdKept) : new Map();
+  const copies = new Map();
+  for (const pairs of [gdUp, phOd, phGd]) for (const [low, up] of pairs) { const l = copies.get(up.id); if (l) l.push(low); else copies.set(up.id, [low]); }
   const all = [];
   for (const s of streams) for (const it of s.items) {
-    if (it.source === 'gdrive' && odDup(it)) continue;
-    if (it.source === 'phone' && (odDup(it) || gdDup(it))) continue;
+    if (it.source === 'gdrive' && gdUp.has(it)) continue;
+    if (it.source === 'phone' && (phOd.has(it) || phGd.has(it))) continue;
     all.push(it);
   }
   all.sort(cmp);
@@ -205,7 +252,7 @@ export function mergeSources(streams, sort, {dropDup = true, floor = null} = {})
     if (!a.s.items.length || !b.s.items.length) return (a.s.items.length ? 1 : 0) - (b.s.items.length ? 1 : 0);
     return cmp(a.s.items[a.s.items.length - 1], b.s.items[b.s.items.length - 1]);
   }).map(({i}) => i);
-  return {items, waiting, ended:!live.length};
+  return {items, waiting, ended:!live.length, copies};
 }
 
 // 달력 한 달: 출처마다 받은 days({날: {count, cover}})를 합친다. 대표는 원드라이브 것 먼저(없으면 폰 사진). 장수는 더한다
