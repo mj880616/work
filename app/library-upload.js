@@ -1433,8 +1433,8 @@ const luTwinIds=ids=>withTwins(ids,luTwins,id=>luTwinOpen.has(id));
 function luTwinDocs(id){const t=luTwins.get(id);if(!t||!t.isPrimary||luTwinOpen.has(t.primary))return null;return t.members.map(m=>luDocuments.find(x=>x.id===m)).filter(Boolean)}
 function luDragRowHtml(d,node){const t=luTwins.get(d.id);if(t&&!t.isPrimary&&!luTwinOpen.has(t.primary))return '';let html=luDragRowHtml0(d,node);if(!t)return html;
   if(!t.isPrimary)return html.replace(/^<article (draggable="true" )?class="lu-row/,(m,drag)=>`<article ${drag||''}class="lu-row lu-row-twin`);
-  const open=luTwinOpen.has(d.id),n=t.members.length;
-  return html.replace('<button class="icon-btn lu-expand"',`<button type="button" class="lu-twin-btn" data-lu-twin="${luEsc(d.id)}" aria-expanded="${open}" aria-label="같은 글 원본 ${n}개 ${open?'접기':'펼치기'}">원본 ${n}</button><button class="icon-btn lu-expand"`);
+  const open=luTwinOpen.has(d.id),n=t.members.length,paste=t.kind==='paste'; // LIB-같은시각그림묶기: 같은 시각 그림 묶음은 [그림 n]
+  return html.replace('<button class="icon-btn lu-expand"',`<button type="button" class="lu-twin-btn" data-lu-twin="${luEsc(d.id)}" aria-expanded="${open}" aria-label="${paste?`같은 시각 그림 ${n}장`:`같은 글 원본 ${n}개`} ${open?'접기':'펼치기'}">${paste?'그림':'원본'} ${n}</button><button class="icon-btn lu-expand"`);
 }
 function luDragRowHtml0(d,node){const html=luAddSuggest(luRowHtml(d,node),d,node);if((isPhotoSet(d)&&luGroupBy!=='folder')||!luCanDrag()||!(luGroupBy==='folder'||luGroupBy==='category'||luFolders_.some(f=>(f.project_id||null)===(d.project_id||null))))return html;return html.replace('<article class="lu-row','<article draggable="true" class="lu-row')}
 // LIB-줄안이름바꾸기: 줄 우클릭·⋯ 메뉴의 [이름 바꾸기] 또는 줄을 고른 채 F2 → 창 없이 그 줄 제목이 입력칸이 된다(글자 전체 선택).

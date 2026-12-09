@@ -50,3 +50,25 @@ test('자료실 화면이 이 규칙을 쓰고 자료 행은 삭제하지 않는
   assert.match(readFileSync(new URL('../app/library-pick-folders.mjs',import.meta.url),'utf8'),/return pickCountText\(docCount, hidden\)/);
   assert.doesNotMatch(readFileSync(new URL('../app/library-twins.mjs',import.meta.url),'utf8'),/api\(|fetch\(|DELETE/);
 });
+
+// LIB-같은시각그림묶기: 같은 시각(앞 그림과 10초 안)에 올라온 그림 여러 장은 한 묶음(kind:'paste'). 이름은 모두 합성 값.
+import {findPasteSets,PASTE_GAP_MS,isImageDoc} from '../app/library-twins.mjs';
+const pic=(id,at,extra={})=>({id,title:'붙여넣은 그림',file_name:id+'.png',mime_type:'image/png',created_at:at,...extra});
+test('같은 시각 그림: 10초 안에 이어진 그림은 묶고(대표 = 토글 차례 첫 그림), 한 장뿐·그림 아님·사진 묶음 줄은 빼기',()=>{
+  assert.equal(PASTE_GAP_MS,10000);
+  const files=[pic('b','2026-12-09T01:00:04Z'),pic('a','2026-12-09T01:00:00Z'),{id:'p',file_name:'x.pdf',created_at:'2026-12-09T01:00:02Z'},
+    pic('c','2026-12-09T01:00:13Z'),pic('lone','2026-12-09T05:00:00Z'),{id:'s',photoset:true,file_name:'s.png',mime_type:'image/png',created_at:'2026-12-09T01:00:01Z'}];
+  const t=findPasteSets(files);
+  assert.deepEqual([...t.keys()],['b']);
+  assert.deepEqual(t.get('b').map(d=>d.id),['b','a','c'],'chain within 10 s, list order');
+  assert.equal(findPasteSets([pic('x','2026-12-09T01:00:00Z'),pic('y','2026-12-09T01:00:11Z')]).size,0,'11 s apart → not one set');
+  assert.equal(findPasteSets([pic('x','2026-12-09T01:00:00Z'),pic('y','')]).size,0,'no time → not grouped');
+  assert.equal(isImageDoc({file_name:'a.JPG'}),true);assert.equal(isImageDoc({file_name:'a.pdf'}),false);
+});
+test('같은 시각 그림: twinPlan에 kind paste로 들어가고, 같은 글 묶음 자료는 다시 묶지 않음',()=>{
+  const plan=twinPlan([{files:[pic('a','2026-12-09T01:00:00Z'),pic('b','2026-12-09T01:00:02Z')],children:[{files:[pic('c','2026-12-09T01:00:03Z')],children:[]}]}]);
+  assert.deepEqual(plan.get('b'),{primary:'a',members:['a','b'],isPrimary:false,kind:'paste'});
+  assert.equal(plan.has('c'),false,'another toggle is not joined');
+  const tw=twinPlan([{files:[pic('w','2026-12-09T01:00:00Z',{title:'가상',file_name:'w.html',mime_type:'text/html'}),pic('p','2026-12-09T01:00:01Z',{title:'가상',file_name:'p.png'})],children:[]}]);
+  assert.equal(tw.get('p').kind,undefined,'same-text twin wins; not re-grouped');
+});
