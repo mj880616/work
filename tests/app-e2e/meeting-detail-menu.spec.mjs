@@ -1,6 +1,6 @@
 import {test,expect} from '@playwright/test';
 import {testOrigin} from './helpers/test-origin.mjs';
-import { signInWithSession } from './helpers/session-login.mjs';
+import { openSignedIn } from './helpers/session-login.mjs';
 import {openMeetingResult} from './helpers/meeting-open.mjs';
 
 // MTG-보고창정리: 사업 보고 상세 창 - 정리함에 담기·안내문이 없고(MEET-기록보내기 1단계의 담기 기능을 걷어냄), 수정·종류 바꾸기·삭제는 제목 줄 ⋯ 메뉴 하나. 합성 자료만 쓴다.
@@ -34,8 +34,7 @@ async function setup(page,row=meeting){
   });
   const errors=[];page.on('pageerror',e=>errors.push(e.message));
   const returnTo=`${BASE}/app/?view=meetings`;
-  await page.goto(`${BASE}/app/login/?return=${encodeURIComponent(returnTo)}`);
-  await signInWithSession(page,'meeting@example.org');
+  await openSignedIn(page, returnTo, 'meeting@example.org');
   await expect(page.locator('#appView')).toHaveClass(/kptu-ui-ready/,{timeout:15000});
   // MEET-결과3단: 폰·중간 폭은 목록 줄, PC는 오른쪽 결과의 ⋯ → [수정]으로 같은 결과 창을 연다.
   await openMeetingResult(page,'meeting-1');

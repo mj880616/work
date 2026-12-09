@@ -16,7 +16,7 @@ function fakeDrive(init = {}, { fail = () => null } = {}) {
   return {
     items, calls,
     async get(id) { calls.push(['get', id]); check('get', id); const m = items.get(id); return m ? { id, ...m } : null; },
-    async children(parent) { calls.push(['children', parent]); check('children', parent); return [...items].filter(([, m]) => !m.trashed && m.parents?.includes(parent)).map(([id, m]) => ({ id, name: m.name, mimeType: m.mimeType, parents: m.parents, appProperties: m.appProperties })); },
+    async children(parent) { calls.push(['children', parent]); check('children', parent); return [...items].filter(([, m]) => !m.trashed && m.parents?.includes(parent)).map(([id, m]) => ({ id, name: m.name, mimeType: m.mimeType, parents: m.parents, appProperties: m.appProperties, ...('ownedByMe' in m ? { ownedByMe: m.ownedByMe } : {}) })); },
     async createFolder(name, parent, appProperties) { calls.push(['create', name, parent]); check('create', parent); const id = nid('newFolder'); items.set(id, { name, parents: [parent], mimeType: FOLDER_MIME, ...(appProperties ? { appProperties: { ...appProperties } } : {}) }); return id; },
     async patch(id, p) {
       calls.push(['patch', id, p]); check('patch', id);
@@ -222,4 +222,22 @@ test('S69-40 자료 수백 개·폴더 수십 개: 부를 때마다 옮기고(le
 test('S69-40 실패한 단계(stage)를 돌려준다', async () => {
   const down = await mirrorLibrary({ libraryId: LIB, db: fakeDb(), drive: fakeDrive({}, { fail: () => 503 }) });
   assert.equal(down.stage, 'library');
+});
+
+// V93-LB2(요청 #3838 ③): 드라이브 자동 등록이 넣은 공유받은 파일(내 파일 아님)은 앱에서 폴더를 옮겨도 드라이브에서 옮기지 않는다.
+test('V93-LB2 내 파일이 아닌 원본은 드라이브에서 옮기지 않음(not_owned로 셈), 내 파일은 지금처럼 옮김', async () => {
+  const drive = fakeDrive({
+    [LIB]: libMeta(true), pairA00000000001: folder('A', LIB),
+    file0000000001: { ...file('공유.pdf', LIB), ownedByMe: false }, file0000000002: { ...file('내 것.pdf', LIB), ownedByMe: true },
+  });
+  const db = fakeDb({
+    folders: [{ id: F(1), parent_id: null, name: 'A', sort_order: 1, drive_folder_id: 'pairA00000000001' }],
+    items: [{ document_id: D(1), folder_id: F(1) }, { document_id: D(2), folder_id: F(1) }],
+    documents: [{ id: D(1), file_id: 'file0000000001' }, { id: D(2), file_id: 'file0000000002' }],
+  });
+  const r = await mirrorLibrary({ libraryId: LIB, db, drive });
+  assert.deepEqual(drive.items.get('file0000000001').parents, [LIB], '공유받은 파일은 그 자리 그대로');
+  assert.deepEqual(drive.items.get('file0000000002').parents, ['pairA00000000001']);
+  assert.equal(r.not_owned, 1); assert.equal(r.files_moved, 1);
+  assert.equal(drive.calls.some(c => c[0] === 'patch' && c[1] === 'file0000000001'), false);
 });

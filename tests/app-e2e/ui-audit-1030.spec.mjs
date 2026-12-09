@@ -1,6 +1,5 @@
 import {test,expect} from '@playwright/test';
-import {loginEntry} from './helpers/login-entry.mjs';
-import {signInWithSession} from './helpers/session-login.mjs';
+import { openSignedIn } from './helpers/session-login.mjs';
 import {reportBoxesInChip} from './helpers/report-boxes.mjs';
 // UI-점검1030손질(2026-10-30 사이트 점검 실측): 폰 412·PC 1440 수치 확인.
 // C2 사업 보고 칸 칩 줄은 [거르기 ▾] 앞에서 끝나고 넘치면 두 줄 + [더보기](UI-칩줄두줄), C4 달력 이전·다음 달 화살표 누르는 범위 44px.
@@ -40,8 +39,7 @@ async function openApp(page,view){
     if(p.startsWith('/rest/v1/')||p.startsWith('/functions/v1/'))return ok(route,[]);
     return ok(route,{});
   });
-  await page.goto(loginEntry(`${BASE}/app/?view=${view}`));
-  await signInWithSession(page,user.email);
+  await openSignedIn(page, `${BASE}/app/?view=${view}`, user.email);
   await expect(page.locator('#appView')).toHaveClass(/kptu-ui-ready/,{timeout:15000});
   await page.evaluate(v=>window.KPTURouter.go(v,{source:'audit-test'}),view);
   await expect(page.locator(`#${view}View`)).toBeVisible({timeout:15000});

@@ -7,7 +7,7 @@
 // V93-RM1(2026-12-09 사용자 결정 '녹음 기능 전체 삭제'): 녹음기로 여는 ①②③은 기능과 함께 지웠고, 녹음과 무관한 ④(쓰던 보고 지키기)만 남는다.
 // 운영 서버는 쓰지 않는다: 가짜 Supabase(page.route). 글은 모두 가짜다.
 import {test,expect} from '@playwright/test';
-import {signInWithSession} from './helpers/session-login.mjs';
+import { openSignedIn } from './helpers/session-login.mjs';
 import {appOrigin} from './helpers/test-origin.mjs';
 import {answerAsk} from './helpers/small-notice.mjs';
 
@@ -65,8 +65,7 @@ async function mock(page){
 async function signIn(page){
   const calls=await mock(page);
   const returnTo=`${BASE}/app/?view=meetings`;
-  await page.goto(`${BASE}/app/login/?return=${encodeURIComponent(returnTo)}`);
-  await signInWithSession(page,'rec@example.org');
+  await openSignedIn(page, returnTo, 'rec@example.org');
   await expect(page.locator('#meetingsView')).toBeVisible({timeout:10000});
   await expect(page.locator('#appView')).toHaveClass(/kptu-ui-ready/,{timeout:15000});
   return calls;

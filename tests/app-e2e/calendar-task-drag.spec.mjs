@@ -1,6 +1,5 @@
 import {test,expect} from '@playwright/test';
-import {loginEntry} from './helpers/login-entry.mjs';
-import {signInWithSession} from './helpers/session-login.mjs';
+import { openSignedIn } from './helpers/session-login.mjs';
 import {installViewPrefsServer} from './helpers/view-prefs-server.mjs';
 
 // S51-16 CAL-할일끌기: PC 월간에서 할 일 줄을 다른 날짜 칸에 끌면 기한(날짜만)이 수정 창과 같은 google-tasks update로 한 번 바뀌고,
@@ -53,8 +52,7 @@ async function open(page,{failUpdate=false}={}){
     }
     return ok([]);
   });
-  await page.goto(loginEntry(BASE+'/app/?view=calendar'));
-  await signInWithSession(page,'qa@example.org');
+  await openSignedIn(page, BASE+'/app/?view=calendar', 'qa@example.org');
   await expect(page.locator('#appView')).toHaveClass(/kptu-ui-ready/);
   await page.evaluate(()=>new Promise(r=>{const t=setInterval(()=>{if(window.__KPTU_CALENDAR_DRAG_READY__&&window.KPTUCalendarTasks){clearInterval(t);r()}},20)}));
   return state;

@@ -1,6 +1,5 @@
 import {test,expect} from '@playwright/test';
-import {loginEntry} from './helpers/login-entry.mjs';
-import {signInWithSession} from './helpers/session-login.mjs';
+import { openSignedIn } from './helpers/session-login.mjs';
 import { installViewPrefsServer } from './helpers/view-prefs-server.mjs';
 
 // CAL-끌어옮기기: PC 주간·월간에서 일정을 마우스로 끌면 수정 창과 같은 update-event로 저장되고, [되돌리기]는 원래 시간으로 같은 경로로 다시 저장한다.
@@ -44,8 +43,7 @@ async function open(page,view='week'){
     if(url.pathname==='/functions/v1/google-tasks')return ok({connected:true,authorized:true,tasks:[],links:[],meeting_links:[]});
     return ok([]);
   });
-  await page.goto(loginEntry(BASE+'/app/?view=calendar'));
-  await signInWithSession(page,'qa@example.org');
+  await openSignedIn(page, BASE+'/app/?view=calendar', 'qa@example.org');
   await expect(page.locator('#appView')).toHaveClass(/kptu-ui-ready/);
   // Both ready promises are set by background modules, so wait for them to exist before awaiting them.
   await expect.poll(()=>page.evaluate(()=>!!window.__KPTU_CALENDAR_PERSISTENCE_READY__)).toBe(true);

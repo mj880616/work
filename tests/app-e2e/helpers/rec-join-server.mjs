@@ -2,7 +2,7 @@
 // 서버(Edge meeting-transcribe join_* · DB 함수 app_meeting_join_apply/undo)가 하는 일을 흉내만 낸다: 두 글 칸 바꾸기, 합치기면 없어질 보고를 휴지통으로·
 // 자료 옮기기, 되돌리기(before·joined·all). 보고 목록은 휴지통 보고를 보이지 않는다(RLS app_meetings_trash_hidden과 같음).
 import {expect} from '@playwright/test';
-import {signInWithSession} from './session-login.mjs';
+import { openSignedIn } from './session-login.mjs';
 import {appOrigin} from './test-origin.mjs';
 
 export const SB='https://xmlkxfjeagycwttklxjw.supabase.co';
@@ -156,8 +156,7 @@ export async function signIn(page,s,{width=1280,view='reports',extra=null,init=n
   if(init)await init(page);
   await mock(page,s,extra);
   const returnTo=`${appOrigin}/app/?view=${view}`;
-  await page.goto(`${appOrigin}/app/login/?return=${encodeURIComponent(returnTo)}`);
-  await signInWithSession(page,'rec@example.org');
+  await openSignedIn(page, returnTo, 'rec@example.org');
   await expect(page.locator('#appView')).toHaveClass(/kptu-ui-ready/,{timeout:15000});
   await page.waitForFunction(()=>!!window.KPTUMeetingJoin);
   // 앱을 연 뒤 한 번 묻는 join_list(2.5초 뒤)의 답까지 — 그 답으로 메뉴 [다른 보고에 합치기]를 그릴지 정한다.

@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test';
 import { appOrigin, testOrigin } from './helpers/test-origin.mjs';
 import { enterLogin } from './helpers/login-entry.mjs';
-import { signInWithSession } from './helpers/session-login.mjs';
+import { signInWithSession, openSignedIn } from './helpers/session-login.mjs';
 import { installViewPrefsServer } from './helpers/view-prefs-server.mjs';
 import { openMeetingResult } from './helpers/meeting-open.mjs';
 import { openHome } from './helpers/home-entry.mjs';
@@ -60,8 +60,7 @@ async function meetingSetup(page, tasks) {
     if (path.startsWith('/rest/v1/') || path.startsWith('/functions/v1/')) return ok([]);
     return ok({});
   });
-  await page.goto(`${testOrigin}/app/login/?return=${encodeURIComponent(`${testOrigin}/app/?view=meetings`)}`);
-  await signInWithSession(page, 'meeting@example.org');
+  await openSignedIn(page, `${testOrigin}/app/?view=meetings`, 'meeting@example.org');
   await expect(page.locator('#appView')).toHaveClass(/kptu-ui-ready/, { timeout: 15000 });
   await openMeetingResult(page, 'meeting-1');
 }

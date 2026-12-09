@@ -2,7 +2,7 @@
 // 정기 회의만 보이고 상위 아래 비정기가 접혀 있으며, '회의 찾기'로 비정기까지 찾아 고르고, ⋯로 비정기에 두고, 상위 목록에 상위를 추가한다(폰·PC).
 // 지어낸 이름만 쓴다(실제 회의·단체 이름 없음).
 import {test, expect} from '@playwright/test';
-import {signInWithSession} from './helpers/session-login.mjs';
+import { openSignedIn } from './helpers/session-login.mjs';
 
 import {addReport} from './helpers/report-add.mjs';
 test.use({timezoneId: 'Asia/Seoul'});
@@ -44,8 +44,7 @@ async function mock(page, state) {
 }
 async function openEntry(page, state) {
   await mock(page, state);
-  await page.goto(`${BASE}/app/login/?return=${encodeURIComponent(`${BASE}/app/?view=meetings`)}`);
-  await signInWithSession(page, 'mn@example.org');
+  await openSignedIn(page, `${BASE}/app/?view=meetings`, 'mn@example.org');
   await expect(page.locator('#meetingsView')).toBeVisible({timeout: 15000});
   await expect(page.locator('#appView')).toHaveClass(/kptu-ui-ready/, {timeout: 15000});
   await addReport(page);

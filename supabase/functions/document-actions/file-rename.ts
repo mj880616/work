@@ -64,7 +64,25 @@ async function readSource(input: RenameInput, deps: RenameDeps): Promise<{ works
 }
 
 // ③ Drive 원본 이름 바꾸기.
+// V93-LB2(요청 #3838 ③): 내 파일이 아닌 원본(공유받은 파일 — 드라이브 자동 등록이 자료실 나무에서 넣음)은 이름을 바꾸지 않고 거절한다.
+// 남의 원본 이름이 그 사람 드라이브에서도 바뀌지 않게. 먼저 읽어(ownedByMe) 확인하고, 거절이면 DB도 건드리지 않는다.
+async function assertOwnedDrive(fileId: string, deps: RenameDeps) {
+  let r: Response;
+  try {
+    r = await deps.fetch(`https://www.googleapis.com/drive/v3/files/${enc(fileId)}?fields=id,ownedByMe`, {
+      redirect: 'error', headers: { Authorization: `Bearer ${await deps.driveToken()}` },
+    });
+  } catch {
+    throw fail('Google Drive 원본을 확인하지 못했습니다. 잠시 뒤 다시 해 주세요.', 'DRIVE_UNAVAILABLE');
+  }
+  if (r.status === 404) throw fail('Drive 원본을 찾을 수 없어 이름을 바꾸지 않았습니다.', 'DRIVE_FILE_MISSING');
+  if (!r.ok) throw fail('Google Drive 원본을 확인하지 못했습니다. 잠시 뒤 다시 해 주세요.', 'DRIVE_UNAVAILABLE');
+  const d = await r.json().catch(() => null);
+  if (!d || d.id !== fileId) throw fail('Google Drive 원본을 확인하지 못했습니다. 잠시 뒤 다시 해 주세요.', 'DRIVE_UNAVAILABLE');
+  if (d.ownedByMe !== true) throw fail('공유받은 파일이라 이름을 바꾸지 않았습니다. 원본 주인만 바꿀 수 있어요.', 'DRIVE_NOT_OWNER');
+}
 async function renameDrive(fileId: string, name: string, deps: RenameDeps) {
+  await assertOwnedDrive(fileId, deps);
   let r: Response;
   try {
     r = await deps.fetch(`https://www.googleapis.com/drive/v3/files/${enc(fileId)}?fields=id,name,trashed`, {

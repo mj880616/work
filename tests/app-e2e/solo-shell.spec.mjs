@@ -1,8 +1,7 @@
 import { appOrigin } from './helpers/test-origin.mjs';
 import {clickView} from './helpers/shell-navigation.mjs';
 import {test, expect} from '@playwright/test';
-import {loginEntry} from './helpers/login-entry.mjs';
-import { signInWithSession } from './helpers/session-login.mjs';
+import { openSignedIn } from './helpers/session-login.mjs';
 
 const supabase = 'https://xmlkxfjeagycwttklxjw.supabase.co';
 const person = {id: 'solo-shell-user', email: 'solo@example.org', user_metadata: {display_name: '김명진'}};
@@ -26,8 +25,7 @@ for (const width of [1280, 768, 390, 360]) {
   test(`solo workspace shell at ${width}px has no member or message UI`, async ({page}) => {
     await page.setViewportSize({width, height: 844});
     await mockWorkspace(page);
-    await page.goto(loginEntry(`${appOrigin}/app/`));
-    await signInWithSession(page,person.email);
+    await openSignedIn(page, `${appOrigin}/app/`, person.email);
     await expect(page.locator('#appView')).toBeVisible();
     await clickView(page,'team');
     await expect(page.locator('#teamView')).toBeVisible();

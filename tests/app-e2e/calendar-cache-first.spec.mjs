@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test';
 import { answerAsk } from './helpers/small-notice.mjs';
 import { appOrigin } from './helpers/test-origin.mjs';
-import { signInWithSession } from './helpers/session-login.mjs';
+import { openSignedIn } from './helpers/session-login.mjs';
 import { installViewPrefsServer } from './helpers/view-prefs-server.mjs';
 
 // CAL-저장본먼저 (2026-10-22 user request): the calendar list and month, the home 오늘 일정 and the task list show this device's
@@ -71,8 +71,7 @@ async function mock(page,state){
   });
 }
 async function signIn(page,view){
-  await page.goto(`${APP}login/?return=${encodeURIComponent(APP+'?view='+view)}`);
-  await signInWithSession(page,USER.email);
+  await openSignedIn(page, APP+'?view='+view, USER.email);
   await ready(page);
 }
 async function ready(page){

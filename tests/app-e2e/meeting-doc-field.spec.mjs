@@ -5,7 +5,7 @@
 // - 옛 마크다운 글자로 저장된 기록(서식 문서 없음)은 보기·고치기에서 지금처럼 읽힌다. 글자만 바뀐 기록(서식 문서와 어긋남)은 글자를 읽는다.
 // 실제 앱 CSS(사업 보고 화면 CSS 전부)로 PC 1280은 마우스, 폰 412는 CDP 실제 터치. 가짜 서버만 쓴다(합성 자료).
 import {test,expect} from '@playwright/test';
-import {signInWithSession} from './helpers/session-login.mjs';
+import { openSignedIn } from './helpers/session-login.mjs';
 import {openMeetingResult} from './helpers/meeting-open.mjs';
 import {finger} from './helpers/finger.mjs';
 import {edCmd} from './helpers/ed-tools.mjs';
@@ -40,8 +40,7 @@ async function boot(page,width,meeting={}){
     if(path.startsWith('/rest/v1/rpc/'))return ok(null);
     return ok([]);
   });
-  await page.goto(`${BASE}/app/login/?return=${encodeURIComponent(BASE+'/app/?view=meetings')}`);
-  await signInWithSession(page,'owner@example.org');
+  await openSignedIn(page, BASE+'/app/?view=meetings', 'owner@example.org');
   await expect(page.locator('#appView')).toHaveClass(/kptu-ui-ready/,{timeout:15000});
   return state;
 }

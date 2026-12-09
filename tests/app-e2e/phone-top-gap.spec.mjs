@@ -3,8 +3,7 @@
 // 고침: 머리줄은 화면 이름이 있을 때만 자리를 차지한다(topbar-actions.js가 소유). 412px 폰 앱(KPTUAndroid) 흉내로 모든 탭의 맨 위가 붙는지 본다.
 import {testOrigin} from './helpers/test-origin.mjs';
 import {test,expect} from '@playwright/test';
-import {loginEntry} from './helpers/login-entry.mjs';
-import {signInWithSession} from './helpers/session-login.mjs';
+import { openSignedIn } from './helpers/session-login.mjs';
 const app=testOrigin+'/app/';
 const SB='https://xmlkxfjeagycwttklxjw.supabase.co';
 const ANDROID='Mozilla/5.0 (Linux; Android 15; wv) AppleWebKit/537.36 Chrome/141.0 Mobile Safari/537.36 KPTUAndroid/0.4.3';
@@ -22,8 +21,7 @@ async function open(page,view,{features=[]}={}){
     if(p.startsWith('/rest/v1/'))return ok([]);
     return ok({});
   });
-  await page.goto(loginEntry(app+'?view='+view));
-  await signInWithSession(page,user.email);
+  await openSignedIn(page, app+'?view='+view, user.email);
   await expect(page.locator('#appView')).toHaveClass(/kptu-ui-ready/,{timeout:20000});
 }
 // 지금 화면 맨 위에 보이는 첫 글자(머리줄 이름 또는 화면 본문)의 위치.

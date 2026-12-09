@@ -1,6 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { loginEntry } from './helpers/login-entry.mjs';
-import { signInWithSession } from './helpers/session-login.mjs';
+import { openSignedIn } from './helpers/session-login.mjs';
 
 const SB='https://xmlkxfjeagycwttklxjw.supabase.co';
 const APP_ORIGIN=process.env.APP_E2E_ORIGIN||'http://127.0.0.1:8123';
@@ -45,8 +44,7 @@ async function openTasks(browser,{onDelete,onOverview,onToggle,reducedMotion='no
     if(p.startsWith('/rest/v1/')||p.startsWith('/functions/v1/'))return ok(route,[]);
     return ok(route,{});
   });
-  await page.goto(loginEntry(`${APP_ORIGIN}/app/`));
-  await signInWithSession(page,'qa@example.org');
+  await openSignedIn(page, `${APP_ORIGIN}/app/`, 'qa@example.org');
   await expect(page.locator('#appView')).toHaveClass(/kptu-ui-ready/,{timeout:10000});
   await expect.poll(()=>page.evaluate(()=>typeof window.KPTURouter?.go==='function'),{timeout:10000}).toBeTruthy();
   await page.evaluate(()=>window.KPTURouter.go('tasks',{source:'qa'}));

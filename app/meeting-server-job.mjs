@@ -1,4 +1,5 @@
 // REC-서버정리(S49-2, 설계 docs/design/meeting-transcript-server.md 8절): 녹음 정리를 서버 작업으로 돌리고 진행을 지켜보는 순서.
+// V93-RM1(2026-12-09 사용자 결정 '녹음 기능 전체 삭제, 녹음은 앱 밖에서만'): 아래에 나오는 녹음기(meeting-recorder.js·phone-recorder*.js)는 지웠다. 지금 쓰는 길은 저장한 두 보고 합치기뿐이다.
 // 노트북 녹음(meeting-recorder.js)·폰 녹음(phone-recorder-core.mjs)·회의자료 그 자리 전사가 같이 쓴다. DOM·네트워크는 부른 쪽이 준다(단위 시험 대상).
 // - 서버(Edge meeting-transcribe job_start)가 합치기 → 구간 전사 → 요약을 화면과 상관없이 이어 한다. 화면은 job_read로 진행만 본다.
 // - 화면을 닫거나 다른 앱으로 가도 서버는 계속하고, 끝나면 폰 알림 '회의 요약이 준비됐어요'. 다시 열면 job_list로 띠를 이어 그린다.

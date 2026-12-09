@@ -1,8 +1,7 @@
 import { appOrigin } from './helpers/test-origin.mjs';
 import {clickView} from './helpers/shell-navigation.mjs';
 import {test,expect} from '@playwright/test';
-import {loginEntry} from './helpers/login-entry.mjs';
-import { signInWithSession } from './helpers/session-login.mjs';
+import { openSignedIn } from './helpers/session-login.mjs';
 
 const app=`${appOrigin}/app/`;
 const supabase='https://xmlkxfjeagycwttklxjw.supabase.co';
@@ -30,8 +29,7 @@ test('old AI addresses return to the default screen without team-ai requests or 
     return ok({});
   });
 
-  await page.goto(loginEntry(app));
-  await signInWithSession(page,user.email);
+  await openSignedIn(page, app, user.email);
   await expect(page.locator('#appView')).toHaveClass(/kptu-ui-ready/,{timeout:20000});
   await page.waitForLoadState('networkidle');
   await page.evaluate(()=>window.__KPTU_SUBORGANIZATIONS_READY__);
