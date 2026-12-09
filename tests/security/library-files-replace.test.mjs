@@ -191,5 +191,5 @@ test('replace: an empty file is refused by the existing checks; a plain upload w
   assert.equal(empty.status, 400);
   assert.equal(empty.body.code, 'file_empty');
   assert.equal(h.calls.updates.length, 0);
-  assert.match(SOURCE, /if\(replaceId\)return await replaceDocument\(wm\.workspace_id,file,replaceId\)/);
+  assert.match(SOURCE, /if\(replaceId\)return await replaceDocument\(wm\.workspace_id,file,replaceId,userDbFor\(req\)\)/);
 });
