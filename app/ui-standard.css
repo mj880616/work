@@ -1423,7 +1423,8 @@ html .doc-kind-pick > select.cc-kind-select.is-on{ color:var(--kptu-ink); font-w
 .modal fieldset.meeting-entry-section:has(>.two-col)>.two-col>label{ margin:0; }
 .modal fieldset.meeting-entry-section:has(>.two-col)>.biz-area-fields{ display:contents; }
 @media(min-width:761px){
-  .modal fieldset.meeting-entry-section:has(>.two-col){ grid-template-columns:repeat(auto-fit,minmax(max(200px,calc((100% - var(--kptu-space-3)) / 2)),1fr)); }
+  /* 칸 하나의 가장 작은 폭 = 반 칸(두 칸까지만), 그래도 200px 아래면 한 칸으로 쌓인다. */
+  .modal fieldset.meeting-entry-section:has(>.two-col){ --mes-col-min:max(200px,calc((100% - var(--kptu-space-3)) / 2)); grid-template-columns:repeat(auto-fit,minmax(var(--mes-col-min),1fr)); }
   .modal fieldset.meeting-entry-section:has(>.two-col)>label:is(:has(>.field-btn),:has(>select:not([hidden]))),
   .modal fieldset.meeting-entry-section:has(>.two-col)>.biz-area-fields>label:has(>.field-btn){ grid-column:auto; }
 }
