@@ -58,10 +58,10 @@ test('헷갈리면 합치지 않음(보수적): 한 칸에 서로 다른 사진 
 test('지우기 대상이 분명: 고른 칸 출처 것만 지우고 남는 곳을 한 줄로', () => {
   const o = od('A', T), g = gd('G', T, {name:'A.jpg'});
   const m = run(['onedrive', [o]], ['gdrive', [g]]);
-  assert.equal(remainNote([o], m.copies), '원드라이브 것만 지워요 · 같은 사진이 구글 드라이브에 남아요');
+  assert.equal(remainNote([o], m.copies), '원드라이브 것만 삭제해요 · 같은 사진이 구글 드라이브에 남아요');
   const p = ph(3, T), g2 = gd('G2', T, {name:'IMG_3.jpg', size_bytes:21}), g4 = gd('G4', '2026-10-01T01:00:00.000Z');
   const m2 = run(['gdrive', [g2, g4]], ['phone', [p]]);
-  assert.equal(remainNote([g2, g4], m2.copies), '구글 드라이브 것만 지워요 · 같은 사진이 폰 사진에 남아요');
+  assert.equal(remainNote([g2, g4], m2.copies), '구글 드라이브 것만 삭제해요 · 같은 사진이 폰 사진에 남아요');
   assert.equal(remainNote([g4], m2.copies), '', '사본이 없으면 한 줄 없음');
 });
 

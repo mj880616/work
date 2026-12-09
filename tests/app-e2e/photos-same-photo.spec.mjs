@@ -5,7 +5,7 @@ import { screenFind } from './helpers/screen-find.mjs';
 // PHO1(요청 3652번 ①②): 같은 사진이 두 곳(원드라이브·구글 드라이브)에 있으면 사진 목록에 한 장.
 // - 다른 사진(이름만 같고 찍은 때·크기가 다름)은 합치지 않는다.
 // - 크게 보기 [정보] '출처'에 있는 곳 둘('원드라이브 · 구글 드라이브'), '찾는 말'은 숨은 사본에 붙은 말도 함께.
-// - 지우기는 어느 곳 것을 지우는지 분명하게: 크게 보기 [삭제] 단추 설명·지운 뒤 알림에 '원드라이브 것만 지워요 · 같은 사진이 구글 드라이브에 남아요'.
+// - 지우기는 어느 곳 것을 지우는지 분명하게: 크게 보기 [삭제] 단추 설명·지운 뒤 알림에 '원드라이브 것만 삭제해요 · 같은 사진이 구글 드라이브에 남아요'.
 // - 숨은 구글 드라이브 사본의 설명 색인(content-find)으로 찾아도 보이는 원드라이브 칸이 걸린다(전에는 아무 칸도 안 나왔다).
 // 지어낸 서버만(네트워크 없음, 가짜 이름·가짜 낱말, 그림은 1×1).
 const SB = 'https://xmlkxfjeagycwttklxjw.supabase.co';
@@ -84,7 +84,7 @@ const ids = page => page.locator('#photosRoot [data-photos-list] [data-photos-op
 const viewer = page => page.locator('[data-diary-viewer]');
 const panel = page => viewer(page).locator('[data-diary-viewer-info]');
 const rows = page => panel(page).evaluate(dl => [...dl.querySelectorAll('dt')].map(dt => [dt.textContent, dt.nextElementSibling?.textContent ?? null]));
-const REMAIN = '원드라이브 것만 지워요 · 같은 사진이 구글 드라이브에 남아요';
+const REMAIN = '원드라이브 것만 삭제해요 · 같은 사진이 구글 드라이브에 남아요';
 
 for (const [label, width, height] of [['폰 412', 412, 915], ['PC 1280', 1280, 900]]) {
   test.describe(label, () => {
@@ -104,7 +104,7 @@ for (const [label, width, height] of [['폰 412', 412, 915], ['PC 1280', 1280, 9
       await expect.poll(async () => Object.fromEntries(await rows(page))['출처']).toBe('원드라이브 · 구글 드라이브');
       await expect(panel(page).locator('[data-strip-word]')).toHaveCount(2);
       await expect(panel(page).locator('[data-strip-word]')).toHaveText([/가짜개/, /가짜바다/]);
-      // [삭제] 단추 설명에 '원드라이브 것만 지워요 · 같은 사진이 구글 드라이브에 남아요'.
+      // [삭제] 단추 설명에 '원드라이브 것만 삭제해요 · 같은 사진이 구글 드라이브에 남아요'.
       await expect(viewer(page).locator('.diary-viewer-actions [data-od-delete]')).toHaveAttribute('title', new RegExp(REMAIN));
       await viewer(page).locator('[data-diary-viewer-close]').click();
       await expect(viewer(page)).toBeHidden();

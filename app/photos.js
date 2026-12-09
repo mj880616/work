@@ -1838,7 +1838,7 @@ function openViewer(index, own = null) {
     play:async item => (item.kind === 'phone' ? phone.mediaUrl(item) : item.kind === 'gdrive' ? gdPlay(item) : (await odMediaUrl(rt, item.id, 'play')).url), badge:item => durationLabel(item.duration_ms),
     isStarred, toggleStar:item => { starsChanged(); return toggleStar(item); },
     // 못 지우는 까닭 글은 고르기 줄·사진 ⋯와 같은 한 곳(photoOffWhy, S53-12).
-    // PHO1: 같은 사진이 다른 곳에도 있으면 단추 설명 끝에 '… 것만 지워요 · 같은 사진이 …에 남아요'.
+    // PHO1: 같은 사진이 다른 곳에도 있으면 단추 설명 끝에 '… 것만 삭제해요 · 같은 사진이 …에 남아요'.
     deletable:item => withRemain(item, item?.kind === 'phone' ? {ok:phone.state().trash, title:phone.state().trash ? '폰 휴지통으로' : photoOffWhy('delete', 'phone')}
       : item?.kind === 'gdrive' ? {ok:gdUsable() && !busy, title:!gdUsable() ? photoOffWhy('delete', 'gdrive') : busy ? '다른 일을 하는 중이에요. 잠시 뒤 다시 눌러 주세요.' : '구글 드라이브 휴지통으로(확인 한 번)'}
       : {ok:od.canDelete, title:od.canDelete ? 'WORK ON+ 휴지통으로' : photoOffWhy('delete', 'od')}),
@@ -3315,7 +3315,7 @@ function gdPatch(id, patch) {
 async function gdTrashPicked(anchor, list) {
   if (!gdUsable() || busy || !list.length) return;
   const some = list.slice(0, SELECT_MAX), more = list.length > some.length ? ` (한 번에 ${SELECT_MAX}장까지)` : '';
-  const remain = remainNote(some, copyMap); // PHO1: 같은 사진이 폰에도 있으면 '구글 드라이브 것만 지워요 · 같은 사진이 폰 사진에 남아요'
+  const remain = remainNote(some, copyMap); // PHO1: 같은 사진이 폰에도 있으면 '구글 드라이브 것만 삭제해요 · 같은 사진이 폰 사진에 남아요'
   if (!await askConfirm(anchor, {text:`구글 드라이브 사진 ${some.length}장을 삭제할까요?${more}`, note:`${TRASH_NOTE_GD}.${remain ? ` ${remain}.` : ''}`, ok:'드라이브 휴지통으로', danger:true})) return;
   busy = true; paintSelect();
   let res;

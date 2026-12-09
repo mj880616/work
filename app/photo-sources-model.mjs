@@ -211,7 +211,7 @@ export function remainNote(list, copies) {
   }
   if (!n) return '';
   const names = set => PLACE_ORDER.filter(s => set.has(s)).map(placeName).join('·');
-  return `${names(from)} 것만 지워요 · 같은 사진${n > 1 ? ` ${n}장` : ''}이 ${names(left)}에 남아요`;
+  return `${names(from)} 것만 삭제해요 · 같은 사진${n > 1 ? ` ${n}장` : ''}이 ${names(left)}에 남아요`;
 }
 
 // ---- 섞기 ----
