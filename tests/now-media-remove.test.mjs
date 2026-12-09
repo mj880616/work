@@ -46,3 +46,19 @@ test('삭제는 내 작업공간 줄을 끄기만 한다(지우기 요청 없음
   assert.match(set, /writeSource\(w, key, enabled === true\)/);
   assert.doesNotMatch(set, /DELETE/);
 });
+
+// V93-MD6 글 읽기 ⋯ [매체 삭제](요청 #3895): 지금 읽는 글의 매체 줄. 매체가 없거나 이미 끈 매체면 null(메뉴 항목 없음).
+test('글의 매체: 켠 매체만 s:·n: 한 줄, 매체 없음·끈 매체·모르는 키·뉴스 아닌 키는 null', async () => {
+  const {mediaOfItem} = await import('../app/now-model.mjs');
+  const cats = {oc, on: ['fake-u'], nc, non: ['news-fake-a']};
+  assert.deepEqual(mediaOfItem('outside', 'fake-u', cats), {id: 's:fake-u', name: '가짜 단체'});
+  assert.deepEqual(mediaOfItem('news', 'news-fake-a', cats), {id: 'n:news-fake-a', name: '가짜 가'});
+  assert.equal(mediaOfItem('outside', 'fake-v', cats), null); // 이미 끈 매체
+  assert.equal(mediaOfItem('news', 'news-fake-b', cats), null);
+  assert.equal(mediaOfItem('news', null, cats), null); // 손으로 넣은 기사 등 매체 없음
+  assert.equal(mediaOfItem('news', '', cats), null);
+  assert.equal(mediaOfItem('news', 'fake-u', {...cats, nc: [...nc, {key: 'fake-u', name: 'x'}], non: ['fake-u']}), null);
+  assert.equal(mediaOfItem('outside', 'nope', cats), null);
+  assert.equal(mediaOfItem('memo', 'fake-u', cats), null);
+  assert.equal(mediaOfItem('news', 'news-fake-a'), null);
+});
