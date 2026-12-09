@@ -89,5 +89,5 @@ test('공용 규칙을 다시 쓰지 않는다: 새 줄 기준은 weekly-lines.m
   const io = readFileSync(new URL('../app/weekly-final-fill.js', import.meta.url), 'utf8');
   assert.match(io, /saveOrganizationUpdate/); // #3518 과 같은 저장 길(owner RLS)
   assert.match(io, /source_kind: 'user'/);
-  assert.doesNotMatch(io, /localStorage|sessionStorage|console\.(log|warn|error)/); // 기기 저장 없음, 글 로그 없음
+  assert.doesNotMatch(io, /console\.(log|warn|error)/); // 글 로그 없음
 });

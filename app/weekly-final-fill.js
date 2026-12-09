@@ -5,6 +5,7 @@
 import {finalFillPlan} from './weekly-final-fill.mjs';
 import {recordItem, readRange, newRecordFields} from './record-window-model.mjs';
 import {selectMyOrganizations} from './my-organizations.js';
+import {word} from './brand/brand.mjs';
 
 const enc = encodeURIComponent;
 const UPD = '/rest/v1/app_suborganization_updates';
@@ -69,7 +70,7 @@ export async function undoFill(created, {rt = window.KPTURuntime, notify = () =>
   const orgOf = new Map(list.map(c => [c.id, c.organization_id]));
   const [{deleteManyToTrash}, {orgRowDeletePath}] = await Promise.all([import('./trash-actions.js'), import('./org-row-delete.js')]);
   return deleteManyToTrash({kind: 'org_record', ids: list.map(c => c.id), rt, notify,
-    movedText: n => `채운 조직 기록 ${n}줄을 휴지통으로 옮겼어요.`,
+    movedText: n => word(`채운 조직 기록 ${n}줄을 휴지통으로 옮겼어요.`),
     remove: id => rt.api(orgRowDeletePath('app_suborganization_updates', id, orgOf.get(id)), {method: 'DELETE', prefer: 'return=minimal', singleFlight: false}),
     afterChange: async () => changed()});
 }

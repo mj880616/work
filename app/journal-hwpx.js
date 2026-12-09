@@ -530,22 +530,22 @@ export function mountWeeklyHwpx(host, {getWeek, onCarry, onMemory, onDraft, onFl
       const pkg = await draft.openConfirmed(hwpx);
       const form = await engineForm(rt);
       const profile = form.profile ?? baseForm(pkg, draft).profile;
-      if (!profile) { tell('양식을 읽지 못해 조직 기록에는 채우지 않았어요.', 'error'); return; }
+      if (!profile) { tell(word('양식을 읽지 못해 조직 기록에는 채우지 않았어요.'), 'error'); return; }
       report = draft.finalReport(pkg, {profile});
       lines = (await draft.issuedFrom(hwpx, new Date().toISOString(), undefined, {profile}))?.lines ?? [];
       const read = await readWeekDraft(start, rt);
       issued = read.missing ? null : read.row?.draft?.issued ?? null;
-    } catch { tell('수정본의 조직 줄을 읽지 못해 조직 기록에는 채우지 않았어요.', 'error'); return; }
+    } catch { tell(word('수정본의 조직 줄을 읽지 못해 조직 기록에는 채우지 않았어요.'), 'error'); return; }
     if (!still()) return;
     const {fillFromFinal} = await import('./weekly-final-fill.js');
     const r = await fillFromFinal({rt, week:start, report, lines, issued});
-    if (r.status === 'read_failed') { tell('조직 기록을 읽지 못해 채우지 않았어요.', 'error'); return; }
-    if (r.status === 'no_baseline') { tell('Web2에서 받은 초안 기록이 없어 조직 기록에는 채우지 않았어요.'); return; }
-    if (r.status !== 'ok') { tell('수정본이 받은 초안과 많이 달라 조직 기록에는 채우지 않았어요.'); return; }
+    if (r.status === 'read_failed') { tell(word('조직 기록을 읽지 못해 채우지 않았어요.'), 'error'); return; }
+    if (r.status === 'no_baseline') { tell(word('받은 초안 기록이 없어 조직 기록에는 채우지 않았어요.')); return; }
+    if (r.status !== 'ok') { tell(word('수정본이 받은 초안과 많이 달라 조직 기록에는 채우지 않았어요.')); return; }
     const n = r.created.length, skipped = r.counts?.no_org ?? 0;
-    const tail = [skipped ? `조직을 찾지 못한 줄 ${skipped}개는 넣지 않았어요.` : '', r.failed ? `${r.failed}줄은 남기지 못했어요.` : ''].filter(Boolean).join(' ');
+    const tail = [skipped ? word(`조직을 찾지 못한 줄 ${skipped}개는 넣지 않았어요.`) : '', r.failed ? `${r.failed}줄은 남기지 못했어요.` : ''].filter(Boolean).join(' ');
     if (!n) { if (tail) tell(tail, r.failed ? 'error' : 'ok'); return; }
-    tell(`새로 쓴 조직 줄 ${n}개를 조직 기록에도 남겼어요.${tail ? ` ${tail}` : ''}`, r.failed ? 'error' : 'ok', r.created);
+    tell(`${word(`새로 쓴 조직 줄 ${n}개를 조직 기록에도 남겼어요.`)}${tail ? ` ${tail}` : ''}`, r.failed ? 'error' : 'ok', r.created);
   }
   // [수정본 받기]: 업로드한 수정본 파일 그대로(자료실 그 주 개인본의 지금 판).
   async function getFinal() {
@@ -1797,7 +1797,7 @@ export function mountWeeklyHwpx(host, {getWeek, onCarry, onMemory, onDraft, onFl
     if (b.matches('[data-hwpx-form-retry]')) { const again = formRetry; formRetry = null; void again?.(); return; }
     if (b.matches('[data-hwpx-fill-undo]')) {
       const created = fillUndo; fillUndo = null; b.remove();
-      if (created?.length) void import('./weekly-final-fill.js').then(m => m.undoFill(created, {rt, notify:text => say(text, 'error')})).then(r => { if (r?.status === 'moved' || r?.status === 'partial') say(`채운 조직 기록 ${r.moved.length}줄을 휴지통으로 옮겼어요.`, 'ok'); }).catch(() => say('되돌리지 못했어요. 조직 기록에서 삭제해 주세요.', 'error'));
+      if (created?.length) void import('./weekly-final-fill.js').then(m => m.undoFill(created, {rt, notify:text => say(text, 'error')})).then(r => { if (r?.status === 'moved' || r?.status === 'partial') say(word(`채운 조직 기록 ${r.moved.length}줄을 휴지통으로 옮겼어요.`), 'ok'); }).catch(() => say(word('되돌리지 못했어요. 조직 기록에서 삭제해 주세요.'), 'error'));
       return;
     }
     if (b.matches('[data-hwpx-draft-retry]')) { if (state?.store) { state.store.dirty = true; state.store.retries = 0; clearTimeout(state.store.retryTimer); state.store.retryTimer = null; void saveDraft(state); } }
