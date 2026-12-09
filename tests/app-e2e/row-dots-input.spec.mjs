@@ -5,6 +5,7 @@
 // 화면 표는 helpers/row-menu-screens.mjs SCREENS의 rowOnly 화면(①: 업무 자료·파일). 다음 화면은 그 표에 rowOnly를 더한다.
 import { test, expect } from '@playwright/test';
 import { SCREENS, MENUS } from './helpers/row-menu-screens.mjs';
+import { holdTouch } from './helpers/finger.mjs';
 
 const ROW_ONLY = SCREENS.filter(([, , opt]) => opt?.rowOnly);
 // 지금 열린 메뉴 상자의 항목 글자(보이는 단추만, 아이콘·키 글자 빼고 이름만).
@@ -40,15 +41,21 @@ for (const [name, open] of ROW_ONLY) test.describe(`${name} PC 1280 마우스`, 
   });
 });
 
-// 펼친 폴드 884: 같은 폭에서 손가락 ⋯ 메뉴 항목 = 마우스 우클릭 메뉴 항목. (손가락 기기는 ⋯가 보이고 눌러 열림.)
+// 펼친 폴드 884: 같은 폭에서 손가락 ⋯ 메뉴 항목 = 마우스 우클릭 메뉴 항목. (손가락 기기는 ⋯가 보이고 눌러 열림 — holdMenu 화면은 ⋯ 없이 꾹 누르기.)
 for (const [name, open] of ROW_ONLY) test(`${name} 폴드 884 손가락 ⋯ 메뉴 = 마우스 우클릭 메뉴`, async ({ browser }) => {
   const touchCtx = await browser.newContext({ hasTouch: true, isMobile: false, viewport: { width: 884, height: 900 } });
   const mouseCtx = await browser.newContext({ hasTouch: false, isMobile: false, viewport: { width: 884, height: 900 } });
   try {
     const tp = await touchCtx.newPage(), ts = await open(tp, 884);
-    const more = (await firstRow(tp, ts)).locator(ts.dots).first(); // 마우스 쪽에서 우클릭할 그 줄의 ⋯
-    await expect(more, '손가락 기기에는 줄 ⋯가 있다').toBeVisible();
-    await more.tap();
+    const trow = await firstRow(tp, ts);
+    if (ts.holdMenu) { // PCM2: 꾹 누르기 = 메뉴인 줄은 넓은 화면 손가락 기기에도 ⋯ 없음 — 꾹 눌러 같은 메뉴
+      expect(await tp.locator(`${ts.root} ${ts.pick}`).count(), '넓은 화면은 ⋯ 없음').toBe(0);
+      await holdTouch(trow);
+    } else {
+      const more = trow.locator(ts.dots).first(); // 마우스 쪽에서 우클릭할 그 줄의 ⋯
+      await expect(more, '손가락 기기에는 줄 ⋯가 있다').toBeVisible();
+      await more.tap();
+    }
     await menuShown(tp);
     const byDots = await menuItems(tp);
     const mp = await mouseCtx.newPage(), ms = await open(mp, 884);
