@@ -72,7 +72,8 @@ function syncMenuButton(bar) {
   if (first.previousElementSibling !== btn) first.before(btn);
 }
 
-// 화면이 막대에 [메뉴]를 켠다. rows() = 지금 보이는 고른 줄(우클릭할 자리 — 그 화면의 우클릭이 받는 요소), count() = 고른 개수(0이면 단추 없음).
+// 화면이 막대에 [메뉴]를 켠다. rows() = 지금 보이는 고른 줄(우클릭할 자리 — 그 화면의 우클릭이 받는 요소), 막대가 속한 목록의 줄을 먼저(같은 것이
+// 나무에도 보이면 나무 줄은 뒤에 — 1개일 때 [메뉴]는 맨 앞 줄의 메뉴). count() = 고른 개수(0이면 단추 없음).
 // 화면은 막대를 그릴 때마다 지금처럼 fitSelectBar만 부르면 된다(단추는 여기서 만들고 다시 그려진 막대에도 다시 붙인다).
 export function bindSelectBarMenu(bar, {rows, count} = {}) {
   if (!bar || typeof rows !== 'function') return;
@@ -157,17 +158,10 @@ function openRowOf(row, btn) {
   Object.defineProperty(ev, 'kptuBarMenu', {value: true});
   row.dispatchEvent(ev);
 }
-// 고른 줄이 두 곳에 보이면(같은 것이 왼쪽 나무와 오른쪽 목록에 함께 — 파일·업무 자료 폴더) 사람이 마지막으로 누른 쪽의 줄. 막대 밖 누름만 적는다.
-// 누른 뒤 화면이 그 줄을 다시 그렸으면(고르기 표시) 누른 자리에 지금 있는 요소로 찾는다.
-let lastDown = null;
-if (typeof document !== 'undefined') document.addEventListener('pointerdown', e => {
-  if (e.target instanceof Element && !e.target.closest('.kptu-selbar,[role="menu"],#rowMenu')) lastDown = {el: e.target, x: e.clientX, y: e.clientY};
-}, true);
-function pickRow(rows) {
-  if (!lastDown) return rows[0];
-  const at = lastDown.el.isConnected ? lastDown.el : document.elementFromPoint(lastDown.x, lastDown.y);
-  return (at && rows.find(el => el.contains(at))) || rows[0];
-}
+// 고른 줄이 두 곳에 보이면(같은 것이 왼쪽 나무와 오른쪽 목록에 함께 — 파일·업무 자료 폴더) **고르기 막대가 속한 목록의 줄**.
+// PCM4(검증 VF44 남은 문제 ①): 전에는 '마지막으로 누른 쪽'이라 나무 줄을 한 번 누른(우클릭) 뒤면 나무 줄 메뉴가 열려 목록 우클릭 메뉴와 달랐다.
+// 이제 누른 자리를 기억하지 않고, 화면이 bindSelectBarMenu의 rows()에 '막대가 속한 목록의 줄을 먼저' 넣은 차례를 그대로 따른다(같은 상태 = 늘 같은 메뉴).
+const pickRow = rows => rows[0];
 function onMenu(e) {
   const btn = e.target.closest?.('.kptu-sb-menu'), bar = e.currentTarget;
   if (!btn || !bar.contains(btn)) return;

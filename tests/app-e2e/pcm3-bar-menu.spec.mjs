@@ -8,6 +8,7 @@ import { SCREENS, MENUS as ROW_MENUS } from './helpers/row-menu-screens.mjs';
 import { holdTouch, SEL_BAR_MENU } from './helpers/finger.mjs';
 import { openHome } from './helpers/home-entry.mjs';
 import { clickSheetSub } from './helpers/shell-navigation.mjs';
+import { start as startFiles, openFiles, treeGo } from './helpers/files-server.mjs';
 
 const SB = 'https://xmlkxfjeagycwttklxjw.supabase.co';
 const MENUS = `${ROW_MENUS}, #rdRowMenu`; // 저장한 글 줄 메뉴(reading.js)
@@ -15,6 +16,8 @@ const screen = name => SCREENS.find(([n]) => n === name)[1];
 const menuItems = page => page.locator(MENUS).filter({ visible: true }).first().evaluate(box =>
   [...box.querySelectorAll('button')].filter(b => b.checkVisibility()).map(b => (b.querySelector('span:not(.lu-menu-key)')?.textContent ?? b.textContent).replace(/\s+/g, ' ').trim()).filter(Boolean));
 const menuShown = page => expect.poll(() => page.locator(MENUS).filter({ visible: true }).count(), { message: '메뉴가 열림' }).toBeGreaterThan(0);
+// 메뉴 통째(머리 글 + 항목) — 같은 항목이라도 어느 줄 메뉴인지 가린다.
+const menuWhole = page => page.locator('#rowMenu').evaluate(b => b.innerText.split('\n').map(x => x.trim()).filter(Boolean));
 const noMenu = page => expect(page.locator(MENUS).filter({ visible: true })).toHaveCount(0);
 // 막대의 여러 개 동작 이름(보이는 단추 + ⋯로 접힌 단추, [전체 선택]·[메뉴]·✕·⋯ 빼고, 막대 차례).
 const barActs = bar => bar.evaluate(b => [...b.querySelectorAll('button.kptu-sb-act')].filter(x => !x.hidden && !x.matches('.kptu-sb-close,.kptu-sb-more,.kptu-sb-menu,[role="checkbox"]'))
@@ -72,6 +75,43 @@ test.describe('업무 자료 · PC 1280 마우스', () => {
     await menuShown(page);
     expect(byBar, '[메뉴] = 우클릭 메뉴').toEqual(await menuItems(page));
     expect(s.errors).toEqual([]);
+  });
+});
+
+// PCM4(검증 VF44 남은 문제 ①): 같은 폴더가 왼쪽 나무와 오른쪽 목록에 함께 보일 때 [메뉴]는 늘 고르기 막대가 속한 목록 줄의 메뉴다
+// (전에는 '마지막으로 누른 쪽'이라 나무 줄을 우클릭해 본 뒤면 나무 줄 메뉴가 떴다). 목록 줄 우클릭 메뉴에도 막대와 같은 [아래로]가 있다.
+test.describe('파일 · PC 1280 마우스', () => {
+  test.use({ hasTouch: false, isMobile: false, viewport: { width: 1280, height: 900 } });
+  test('나무·목록에 같은 폴더 — [메뉴] = 목록 줄 우클릭 메뉴([아래로] 있음), 나무 줄을 눌러 본 뒤에도 같다', async ({ page }) => {
+    const { errors, server } = await startFiles(page, 1280);
+    server.items.push({ source: 'od', item_id: 'OD!15', parent_id: 'OD!1', name: '가짜 2027', is_folder: true, mime: null, size_bytes: null, modified_at: '2026-10-01T01:00:00Z', hash: null, trashed: false, starred: false, library_doc_id: null });
+    await openFiles(page, 1280);
+    await treeGo(page, 'od', 'OD!1');
+    const list = page.locator('#filesRoot [data-fx-pane-i="0"] [data-fx-list] [data-fx-row="od:OD!10"]');
+    const tree = page.locator('#filesRoot [data-fx-tree] [data-fx-go="od"][data-fx-id="OD!10"]');
+    await expect(list).toBeVisible();
+    await expect(tree).toBeVisible();
+    await list.click({ button: 'right' });
+    await menuShown(page);
+    const byRight = await menuItems(page), rightWhole = await menuWhole(page);
+    expect(byRight, '목록 줄 우클릭 메뉴에도 막대와 같은 [아래로]').toContain('아래로');
+    await page.locator('#rowMenu').getByRole('button', { name: '선택', exact: true }).click();
+    const bar = page.locator('#filesRoot [data-fx-bar]');
+    await expect(bar.getByRole('button', { name: /아래로/ })).toHaveCount(1);
+    // 나무의 같은 폴더 줄을 우클릭해 메뉴만 보고 닫는다(고른 것은 그대로).
+    await tree.click({ button: 'right' });
+    await menuShown(page);
+    await page.keyboard.press('Escape');
+    await noMenu(page);
+    const menuBtn = bar.locator('.kptu-sb-menu');
+    await menuBtn.click();
+    await menuShown(page);
+    // 항목 이름만으로는 나무 줄 메뉴와 같을 수 있어, 머리 글(목록 줄 메뉴는 이름 머리가 있다)까지 통째로 비교한다.
+    expect(await menuWhole(page), '[메뉴] = 목록 줄 우클릭 메뉴(나무 줄 메뉴가 아님)').toEqual(rightWhole);
+    // [아래로]는 막대 [아래로]와 같은 일 — 순서를 서버에 한 번 저장한다.
+    await page.locator('#rowMenu').getByRole('button', { name: '아래로' }).click();
+    await expect.poll(() => server.prefCalls.length).toBe(1);
+    expect(errors).toEqual([]);
   });
 });
 

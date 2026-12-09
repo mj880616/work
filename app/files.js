@@ -2424,7 +2424,7 @@ function paintBar() { return keepFxMenus(() => { paintBarNow(); const bar = $('[
 // 고른 줄 = 지금 칸의 목록 줄·나무 줄(폰·폴드 나무). 붙여 넣기·옮기는 중에는 0개(단추 없음).
 function fxBarCount() { return state.busy || state.clip ? 0 : P().picked.size; }
 function fxBarRows() {
-  // 지금 칸의 목록 줄 + 나무 줄(같은 것이 두 곳에 보이면 공용 막대가 마지막으로 누른 쪽을 고른다).
+  // 지금 칸의 목록 줄 먼저 + 나무 줄(같은 것이 두 곳에 보이면 공용 막대는 맨 앞 = 막대가 속한 목록 줄의 메뉴를 연다, PCM4).
   const pane = paneEl(P()), list = pane ? [...pane.querySelectorAll('[data-fx-row].fx-picked')] : [];
   return [...list, ...[...(root?.querySelectorAll('.ft-row .ft-main.fx-picked') || [])].filter(b => !list.includes(b))];
 }
@@ -4803,9 +4803,13 @@ function listMenu(b, event) {
   // S52-44 ⑤: 이 줄을 포함해 여러 개 골랐으면 [여러 개 받기](파일만 zip 하나로).
   const p = P(), many = p.picked.has(key) && p.picked.size > 1 ? pickedRows(p) : [];
   // S70-30 FILES-선택드래그(명진 11/24 "파일에 선택 만들어줘"): 첫 묶음 맨 위 [선택] = 이 줄을 고른 채 고르기 막대(공용 holdPick — 이미 골랐으면 그대로).
-  const items = treeMenuItems(r, {phoneWrite: phoneWrite(), pcWrite: pcWrite(), pcEdit: pcEdit(), copyPath: canCopyPath(), pinned: pinState(r), zip: many.some(x => !x.is_folder), select: true, detail: true, direct: menuDirect(), share: canShare()}).map(it => (it.id === 'only' ? {...it, id: 'go', label: FOLDER_ENTER_LABEL} : it));
+  // PCM4(검증 VF44 ①): 폴더 줄이면 고르기 막대와 같은 [위로]·[아래로](같은 칸 목록의 폴더 차례 — lookButtonsHtml과 같은 lookSibs). 그래야 막대 [메뉴] =
+  // 이 줄 우클릭 메뉴가 막대 단추·나무 줄 메뉴와 같은 일을 담는다. 찾는 중·별표 칸처럼 순서를 못 바꾸는 목록은 없음.
+  const sib = r.is_folder && SOURCES.includes(r.source) && orderable(p) ? lookSibs(p) : [];
+  const items = treeMenuItems(r, {phoneWrite: phoneWrite(), pcWrite: pcWrite(), pcEdit: pcEdit(), copyPath: canCopyPath(), pinned: pinState(r), zip: many.some(x => !x.is_folder), select: true, detail: true, direct: menuDirect(), share: canShare(), sibIndex: sib.indexOf(r.item_id), sibCount: sib.length}).map(it => (it.id === 'only' ? {...it, id: 'go', label: FOLDER_ENTER_LABEL} : it));
   return openRowMenu(b, {key: 'list:' + key, title: r.name, info: rowInfo(r), items, at, note: r.source === PC && !pcWrite() ? PC_READONLY_TEXT : '',
-    run: id => { if (offStop(items, id)) return; if (id === 'select') { if (i >= 0) setCur(i); holdPickRow(key); return; } if (id === 'go') goFolder(r.source, r.item_id, P(), {down: focusBox(P())}); else if (id === 'zip') void zipDownload(many); else void treeAct(id, r, '', b.isConnected ? b : root?.querySelector(`[data-fx-row="${CSS.escape(key)}"]`) || b); }});
+    run: id => { if (offStop(items, id)) return; if (id === 'select') { if (i >= 0) setCur(i); holdPickRow(key); return; }
+      if (id === 'up' || id === 'down') { lookSave(() => folderLook.step(rt(), r.source, sib, r.item_id, id === 'up' ? -1 : 1), '폴더 순서를 저장하지 못했어요.'); return; } if (id === 'go') goFolder(r.source, r.item_id, P(), {down: focusBox(P())}); else if (id === 'zip') void zipDownload(many); else void treeAct(id, r, '', b.isConnected ? b : root?.querySelector(`[data-fx-row="${CSS.escape(key)}"]`) || b); }});
 }
 // PC: 줄을 폴더(목록의 폴더 줄·나무의 폴더)로 끌어 놓아 옮기기. 끈 줄이 고른 것 안이면 고른 것 모두.
 // 두 칸: 반대 칸(그 칸의 지금 폴더 또는 그 칸의 폴더 줄)에 놓으면 '복사 · 옮기기' 작은 고르기.
