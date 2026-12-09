@@ -155,7 +155,7 @@ test('PC: 주제 → Tab 하위·Enter 형제, 가로 글·자동 배치(양쪽�
   await expect(node(page, '가지 둘').locator('[data-nb-fold]')).toHaveText('1');
   await node(page, '가지 둘').locator('[data-nb-fold]').click();
   await expect(node(page, '더 아래')).toHaveCount(1);
-  // 가지째 끌기: '가지 둘'을 끄는 동안 '더 아래'도 같이 움직이고, '가지 하나' 가운데에 놓으면 그 아래로.
+  // 가지째 끌기: '가지 둘'을 끄는 동안 '더 아래'도 같이 움직이고, '가지 하나' 가운데에 놓으면 두 가지가 자리를 맞바꾼다(BOARD-자리바꾸기 B18 — 아래 가지는 자리를 따라 '가지 하나' 아래로).
   const g2 = node(page, '가지 둘'), low = node(page, '더 아래'), g1 = node(page, '가지 하나');
   await saved(page);
   const lowBefore = await box(low), g2Before = await box(g2), from = await center(g2), to = await center(g1);
@@ -166,15 +166,17 @@ test('PC: 주제 → Tab 하위·Enter 형제, 가로 글·자동 배치(양쪽�
   expect(Math.abs(g2Mid.x - g2Before.x - 30)).toBeLessThanOrEqual(6); expect(Math.abs(g2Mid.y - g2Before.y - 30)).toBeLessThanOrEqual(6);
   expect(Math.round(lowMid.x - lowBefore.x)).toBe(Math.round(g2Mid.x - g2Before.x)); expect(Math.round(lowMid.y - lowBefore.y)).toBe(Math.round(g2Mid.y - g2Before.y));
   await page.mouse.move(to.x, to.y, { steps: 8 });
-  await expect(g1).toHaveClass(/nb-drop-in/);
+  await expect(g1).toHaveClass(/nb-drop-swap/);
+  const ord1 = rowBy(textRows, '가지 하나').ord, ord2 = rowBy(textRows, '가지 둘').ord;
   await page.mouse.up();
-  await expect.poll(() => rowBy(textRows, '가지 둘').parent_id).toBe(ids['가지 하나']);
-  expect(rowBy(textRows, '더 아래').parent_id).toBe(ids['가지 둘']); // 아래 가지는 그대로 따라감
+  await expect.poll(() => rowBy(textRows, '더 아래').parent_id).toBe(ids['가지 하나']); // 아래 가지(선)는 자리를 따라 맞바꿈
+  expect(rowBy(textRows, '가지 둘')).toMatchObject({ parent_id: rowBy(textRows, '가운데 주제').id, ord: ord1 });
+  expect(rowBy(textRows, '가지 하나')).toMatchObject({ parent_id: rowBy(textRows, '가운데 주제').id, ord: ord2 });
   // S69-88: 가지를 빈 곳에 놓으면 그 자리에 선다(손으로 둔 가지 — 가지는 그대로, 자동 배치가 덮어쓰지 않음). [⋯] [가지 떼기] = 혼자 선 상자.
   const blank = await blankPoint(page, 'top');
   await drag(page, await center(node(page, '가지 둘')), blank);
   await expect.poll(() => rowBy(textRows, '가지 둘').pinned).toBe(true);
-  expect(rowBy(textRows, '가지 둘').parent_id).toBe(ids['가지 하나']);
+  expect(rowBy(textRows, '가지 둘').parent_id).toBe(rowBy(textRows, '가운데 주제').id);
   expect(rowBy(textRows, '가지 둘').x).toBeGreaterThan(0);
   await expect(bar(page)).toBeVisible(); // 끈 상자는 고른 채로 남는다
   await bar(page).locator('[data-nb-bar-open="more"]').click();
@@ -300,11 +302,14 @@ test('폰: [+ 상자]·막대 [+ 하위]·[+ 형제], 누르면 고르기·다�
   await expect(editor(page)).toHaveValue('폰 형제');
   await page.keyboard.press('Escape');
   await expect(editor(page)).toHaveCount(0);
-  // 꾹 누른 뒤 끌어 '폰 가지' 위에 놓기 = 그 아래로.
+  // 꾹 누른 뒤 끌어 '폰 가지' 위에 놓기 = 두 가지가 자리(순서)를 맞바꿈(BOARD-자리바꾸기 B18).
   await saved(page);
   const from = await center(node(page, '폰 형제')), to = await center(node(page, '폰 가지'));
+  const ordK = rowBy(textRows, '폰 가지').ord, ordS = rowBy(textRows, '폰 형제').ord;
   await touch(cdp, 'touchStart', [from]); await page.waitForTimeout(700); await swipe(cdp, from, to, 10); await touch(cdp, 'touchEnd', []);
-  await expect.poll(() => rowBy(textRows, '폰 형제').parent_id).toBe(rowBy(textRows, '폰 가지').id);
+  await expect.poll(() => rowBy(textRows, '폰 형제').ord).toBe(ordK);
+  expect(rowBy(textRows, '폰 가지').ord).toBe(ordS);
+  expect(rowBy(textRows, '폰 형제').parent_id).toBe(rowBy(textRows, '폰 주제').id);
   expect(await noOverflow(page)).toBe(true);
   expect(errors).toEqual([]);
 });

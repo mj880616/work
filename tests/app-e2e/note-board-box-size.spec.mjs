@@ -204,11 +204,13 @@ test('PC: 가지를 빈 곳에 끌어 두면 그 자리(자동 배치가 덮어�
   await expect(g1).not.toHaveAttribute('data-pinned', '');
   const back = await box(g1), rb2 = await box(node(page, '가운데 주제'));
   expect(back.x).toBeGreaterThan(rb2.x + rb2.width); expect(back.x - (rb2.x + rb2.width)).toBeLessThan(80);
-  // 다른 상자 가운데에 놓으면 지금처럼 그 아래 가지(손으로 둔 표시는 풀린다).
+  // 다른 상자 가운데에 놓으면 두 상자가 자리를 맞바꾼다(BOARD-자리바꾸기 B18 — 가지 관계·순서·손으로 둔 표시도 자리를 따름).
+  const g3 = rowBy(textRows, '가지 셋'), g2row = rowBy(textRows, '가지 둘'), was3 = { parent_id: g3.parent_id, ord: g3.ord, pinned: !!g3.pinned }, was2 = { parent_id: g2row.parent_id, ord: g2row.ord, pinned: !!g2row.pinned };
   const g2c = await center(node(page, '가지 둘'));
   await drag(page, await center(node(page, '가지 셋')), g2c, 10);
-  await expect.poll(() => rowBy(textRows, '가지 셋').parent_id).toBe('g2');
-  expect(textCalls.filter(c => c.method === 'PATCH').some(c => c.body.parent_id === 'g2' && c.body.pinned === false)).toBe(true);
+  await expect.poll(() => rowBy(textRows, '가지 셋').ord).toBe(was2.ord);
+  expect(rowBy(textRows, '가지 셋')).toMatchObject(was2);
+  expect(rowBy(textRows, '가지 둘')).toMatchObject(was3);
   expect(errors).toEqual([]);
 });
 
