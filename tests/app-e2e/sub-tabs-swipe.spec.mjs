@@ -2,7 +2,7 @@ import { test, expect } from '@playwright/test';
 import { openHome } from './helpers/home-entry.mjs';
 
 // V89-SW1 P1(결정 장부): 폰 하위 탭 줄은 좌우로 밀어 옆 탭으로 간다(공용 tab-swipe.js). 손짓은 실제 터치(CDP Input.dispatchTouchEvent)로 넣는다. 가짜 서버·합성 자료만 쓴다.
-// RSW1(2026-12-10 사용자 결정, 요청 #3976 "읽기에서 좌우 스와이프로 탭 이동 아예 빼자"): [읽기](읽을 거리·추천·저장한 글·아스날)는 하위 탭·[글|밑줄|메모]·
+// RSW1(2026-12-10 사용자 결정, 요청 3976번 "읽기에서 좌우 스와이프로 탭 이동 아예 빼자"): [읽기](읽을 거리·추천·저장한 글·아스날)는 하위 탭·[글|밑줄|메모]·
 // [저장한 글] 칩 모두 밀어도 그대로(눌러서만 옮김). 켜고 끄는 판정은 menu-model.mjs의 tabSwipe 한 곳. [파일] 하위 탭 밀기와 줄 밀기는 그대로.
 test.use({ hasTouch: true });
 

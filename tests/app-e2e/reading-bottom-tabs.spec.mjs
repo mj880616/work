@@ -74,7 +74,7 @@ for (const width of [390, 412, 700]) {
     // ＋(글 추가)는 S71-26부터 앱 머리 줄 찾기 오른쪽(목록 머리 줄 없음).
     await expect(page.locator('.mobile-shell-header [data-rd-add]')).toBeVisible();
     await expect(list.locator('.rd-head')).toHaveCount(0);
-    // 탭을 누르면 바뀐다. RSW1(2026-12-10 사용자 결정, 요청 #3976): 줄 밖(화면 칸 빈 곳)을 좌우로 밀어도 탭은 그대로(눌러서만 옮김).
+    // 탭을 누르면 바뀐다. RSW1(2026-12-10 사용자 결정, 요청 3976번): 줄 밖(화면 칸 빈 곳)을 좌우로 밀어도 탭은 그대로(눌러서만 옮김).
     await sw.locator('[data-filter-value="unread"]').click();
     await expect(list.locator('.rd-row')).toHaveCount(24);
     const zone = page.locator('#readingView .rd-wrap');

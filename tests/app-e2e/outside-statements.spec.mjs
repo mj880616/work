@@ -264,7 +264,7 @@ for (const width of [412, 884, 1280]) {
     await pick.locator('[data-lu-move-folder="t:all"]').click();
     await expect(rows(page, '[data-nw-all]')).toHaveCount(POSTS.length + NEWS.length);
 
-    // VIEW-탭거르기통일: 탭은 [글|밑줄|메모]. RSW1(2026-12-10 사용자 결정, 요청 #3976): 줄 밖(날짜 머리)을 좌우로 밀어도 보기는 그대로(눌러서만 옮김).
+    // VIEW-탭거르기통일: 탭은 [글|밑줄|메모]. RSW1(2026-12-10 사용자 결정, 요청 3976번): 줄 밖(날짜 머리)을 좌우로 밀어도 보기는 그대로(눌러서만 옮김).
     // 사회운동·언론은 ▾ [매체: …] 맨 위 묶음 줄로 고른다. 고른 글 칸은 서버 view_prefs.news_tab.
     if (width < 1200) {
       for (const dx of [-160, 160]) {

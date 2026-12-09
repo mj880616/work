@@ -97,7 +97,7 @@ test('자료실 폰 412: 그 폴더만 아래 빈 곳에서 오므리기 = 줄 �
   expect(errors).toEqual([]);
 });
 
-// RSW1(2026-12-10 사용자 결정, 요청 #3976): [읽기]는 좌우 밀기로 탭을 옮기지 않는다 — 빈 곳에서 밀어도 그대로(밀기 칸을 아래까지 늘리던 것도 없앰).
+// RSW1(2026-12-10 사용자 결정, 요청 3976번): [읽기]는 좌우 밀기로 탭을 옮기지 않는다 — 빈 곳에서 밀어도 그대로(밀기 칸을 아래까지 늘리던 것도 없앰).
 test('News 폰 412: 글 아래 빈 곳에서 좌우로 밀어도 탭은 그대로', async ({ page }) => {
   const { start, openNews } = await import('./helpers/news-server.mjs');
   const { errors } = await start(page, 412);
