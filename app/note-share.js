@@ -18,7 +18,7 @@ import {SHARE_TITLE, SHARE_WORDS as W} from './note-share-panel-model.mjs';
 const say = (text, opts = {}) => notify(text, {record: false, ...opts});
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
 
-// SHR2(요청 #3960): 노트 링크 [다른 앱으로 공유]를 그릴 수 있는 화면인가 — 기사 [공유](link-share.js)와 같은 길: 좁은 화면에서
+// SHR2(요청 3960): 노트 링크 [다른 앱으로 공유]를 그릴 수 있는 화면인가 — 기사 [공유](link-share.js)와 같은 길: 좁은 화면에서
 // 기기 공유 창(navigator.share) 또는 폰 앱 다리 글자 공유(앱 0.5.38+). 넓은 화면(PC·펼친 폴드)은 그 길이 복사뿐이라 [링크 복사]와 겹쳐 그리지 않는다.
 export function canShareLink({nav = globalThis.navigator, wide = wideShare(), app = appShare()} = {}) {
   return !wide && (typeof nav?.share === 'function' || !!app?.textKnown?.());

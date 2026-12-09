@@ -33,7 +33,7 @@ export const shareChipText = state => { const parts = shareOnParts(state); retur
 
 // 창 한 번 그릴 값. pub: {ready, state, locked} · blog: {available, post, locked, enabled, boards:[{id,name}], note}.
 // canShare: 이 화면에 기기 공유 창 길이 있는가(note-share.js canShareLink — 폰 navigator.share 또는 폰 앱 다리, 넓은 화면은 없음).
-// SHR2(요청 #3960): 링크 칸 [링크 복사] | [다른 앱으로 공유] 두 단추. link.share = 'ready'(열린 링크를 공유 창으로) · 'wait'(링크가 닫혀 흐림 —
+// SHR2(요청 3960): 링크 칸 [링크 복사] | [다른 앱으로 공유] 두 단추. link.share = 'ready'(열린 링크를 공유 창으로) · 'wait'(링크가 닫혀 흐림 —
 // 옆 [링크 열고 복사]나 스위치로 먼저 연다) · ''(그리지 않음: 공유 창 길이 없는 화면, 잠근 폴더에서 새로 열 수 없음·복사도 안 됨).
 export function sharePanelView({pub = {}, blog = {}, canShare = false} = {}) {
   const linkKeys = pub.ready ? pubMenu(pub.state, {locked: !!pub.locked}) : [];

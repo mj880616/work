@@ -1021,7 +1021,7 @@ export function mountNotes(host, {esc, rt = window.KPTURuntime, onOpenChange = (
           notify(copied ? '링크를 복사했어요 · 메신저에 붙여 넣어 보내세요' : '복사하지 못했어요. 다시 눌러 주세요.', {error:!copied, record:false});
         } catch (e) { sessionFail(e, '링크를 복사하지 못했어요.'); }
       } else if (act === 'link-share') {
-        // SHR2(요청 #3960): 열린 링크 + 노트 제목을 기기 공유 창으로 — 기사 [공유]와 같은 공용 길(link-share.js: 폰 navigator.share · 폰 앱 다리 · 못 하면 복사).
+        // SHR2(요청 3960): 열린 링크 + 노트 제목을 기기 공유 창으로 — 기사 [공유]와 같은 공용 길(link-share.js: 폰 navigator.share · 폰 앱 다리 · 못 하면 복사).
         // 링크 값은 누를 때만 읽어 바로 넘기고 들고 있지 않는다(note-publish.js link). 링크가 닫혀 있으면 단추가 흐려 여기 오지 않는다.
         if (!notePub.isOn(note.id)) return;
         try { await shareArticleLink({title:note.title || '노트', url:await notePub.link(note)}); }
