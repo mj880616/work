@@ -24,6 +24,8 @@
 //   노트를 골라 넣는 옛 길(노트 창)은 줄 ⋯ [다른 노트에]로 남는다.
 // 이 파일이 이 목록 자리의 유일한 renderer다. 기기 저장 없음.
 import {createAnchoredMenu, keepMenus} from './anchored-menu.js';
+import {bindRowMenuInput} from './row-menu.js';
+import {rowDotsShown} from './input-kind.mjs'; // PCM2: 넓은 화면이면 줄 ⋯ 없이 줄 우클릭·꾹 누르기
 import {setHomeAsks} from './home-asks.js';
 import {openCandidates, forgetOpenCount} from './inbox-count.js';
 import {esc, rowHtml, groupHtml, menuActs, menuHtml, openFromMeta, plainText, NB_NOTE_ACTS} from './notice-box.mjs';
@@ -102,7 +104,7 @@ export function mountForgetList(host, {rt = window.KPTURuntime, win = window, st
     key: trigger => trigger.dataset.forgetMore, canOpen: trigger => !trigger.disabled, row: trigger => trigger.closest('[data-nbx-row]'),
     render: key => {
       const kind = rowKind(key), c = kind === 'c' ? byId(key.slice(2)) : null;
-      const hint = host.querySelector(`[data-nbx-row="${CSS.escape(key)}"] [data-nbx-menu-hint]`)?.dataset.nbxMenuHint || ''; // AI가 고른 버튼은 메뉴에서도 굵게
+      const k = CSS.escape(key), hint = host.querySelector(`[data-nbx-row="${k}"][data-nbx-menu-hint],[data-nbx-row="${k}"] [data-nbx-menu-hint]`)?.dataset.nbxMenuHint || ''; // AI가 고른 버튼은 메뉴에서도 굵게
       return menuHtml({...menuActs({notes: noteActsFor(kind, fOn)}), hint,
         extra: c && candidateSource(c) === 'todo' ? '<button type="button" class="row-act" data-forget-menu="not-mine">내 일 아님</button>' : ''});
     },
@@ -116,6 +118,8 @@ export function mountForgetList(host, {rt = window.KPTURuntime, win = window, st
 
   function items() {
     const out = [];
+    // PCM2: 넓은 화면이면 줄 ⋯ 없음(그 줄 우클릭·꾹 누르기 = 같은 메뉴, 아래 bindRowMenuInput). 그릴 때 한 번 묻는다(공용 판정 한 곳).
+    const dots = rowDotsShown({holdMenu: true});
     // 잠금 대상 아님(명진 12/3 15:55 "잊지말기는 걍 잠그지마"): 잊지 말기 줄은 통화·텔레그램을 잠가도 가리지 않고 모두 그린다. 다른 화면의 잠금은 그대로.
     // 찾기: 줄 글(요청·제안 글, 아래 작은 줄)이 맞는 줄만 — 공용 판정(띄어쓰기 무시·오타·초성·앞부분, 비슷한 말, S70-67).
     const q = query.trim().toLowerCase(), find = q ? (win.KPTUScreenFind?.findFor?.('forget', query) || compileFind(query)) : null, hit = (...parts) => !find || !!(find.hit || find.best)(...parts.filter(Boolean));
@@ -129,12 +133,12 @@ export function mountForgetList(host, {rt = window.KPTURuntime, win = window, st
       into.push({at: c.created_at, html: rowHtml({id: `c:${c.id}`, body: c.summary, meta: candidateMeta(c), src: SOURCE_TAG[s], busy: busy.has(c.id), notes: noteActsFor('c', fOn),
         // 내용을 누르면 원래 기록(업데이트·노트·사업 보고·조직 기록·텔레그램 방)을 연다 — 기존 출처 열기 길(todo-radar.js openSource).
         open: {attrs: `data-forget-source="${esc(c.id)}" aria-label="${esc(`${plainText(c.summary)} — 출처 열기: ${sourceText(c)}`)}"`},
-        more: `data-forget-more="c:${esc(c.id)}"`, attrs: `data-forget-src="${s}"${star ? ' data-nbx-star' : ''}`})});
+        more: `data-forget-more="c:${esc(c.id)}"`, dots, attrs: `data-forget-src="${s}"${star ? ' data-nbx-star' : ''}`})});
     }
     const famOut = [];
     if (fOn) {
       for (const n of notes) { if (hit(n.body, metaLine(n))) famOut.push({at: n.at || n.day, html: rowHtml({id: `f:${n.id}`, body: n.body, meta: metaLine(n), src: SOURCE_TAG.family, busy: busy.has(`f:${n.id}`), notes: noteActsFor('f', fOn),
-        prefix: FIRM_LABEL[n.firmness] ? `<span class="nbx-tag">${esc(FIRM_LABEL[n.firmness])}</span> ` : '', more: `data-forget-more="f:${esc(n.id)}"`, attrs: 'data-forget-src="family"'})}); }
+        prefix: FIRM_LABEL[n.firmness] ? `<span class="nbx-tag">${esc(FIRM_LABEL[n.firmness])}</span> ` : '', more: `data-forget-more="f:${esc(n.id)}"`, dots, attrs: 'data-forget-src="family"'})}); }
     }
     if (nOn) {
       for (const r of openNews(news, nPicks)) {
@@ -142,7 +146,7 @@ export function mountForgetList(host, {rt = window.KPTURuntime, win = window, st
         if (!hit(label)) continue;
         out.push({at: r.at, html: rowHtml({id: `n:${r.id}`, body: label, meta: shortDay(r.day), src: NEWS_SOURCE_TAG[r.source], busy: busy.has(`n:${r.id}`),
           open: {attrs: `data-forget-news-open="${esc(r.id)}" aria-label="${esc(`${label} — 원본 ${r.source === 'telegram' ? '텔레그램' : '통화'} 열기`)}"`},
-          notes: noteActsFor('n', fOn), hint: NEWS_HINT[r.kind] || '', why: r.reason, more: `data-forget-more="n:${esc(r.id)}"`, attrs: `data-forget-src="news"`})});
+          notes: noteActsFor('n', fOn), hint: NEWS_HINT[r.kind] || '', why: r.reason, more: `data-forget-more="n:${esc(r.id)}"`, dots, attrs: `data-forget-src="news"`})});
       }
     }
     for (const u of updates().items || []) if (hit(u.text ?? u.body, u.meta)) out.push({at: u.at, html: rowHtml({id: `u:${u.id}`, body: u.body, meta: u.meta, src: SOURCE_TAG.update, busy: !!u.busy,
@@ -466,6 +470,9 @@ export function mountForgetList(host, {rt = window.KPTURuntime, win = window, st
     if (kind === 'f') { const n = notes.find(x => x.id === id); if (n) void familyAct(n, act, anchor); return; }
     if (kind === 'n') { const r = newsById(id); if (r) void newsAct(r, act, anchor); }
   }
+  // PCM2(사용자 결정 2026-12-09 "꾹누르면 우클릭으로 작동"): ⋯를 그리지 않은 줄(줄 자체에 data-forget-more)은 우클릭·Shift+F10·손가락 꾹 누르기로
+  // ⋯와 같은 메뉴를 누른 자리에. 잊지 말기 줄은 꾹 누르기가 다른 일(고르기·끌기)에 쓰이지 않는다(PR 겹침 표).
+  bindRowMenuInput(host, {item: 'li[data-nbx-row][data-forget-more]', open: (row, at) => more.open(row, {at})});
   host.addEventListener('click', event => {
     const b = event.target.closest?.('button');
     if (!b || !host.contains(b) || b.disabled) return;
