@@ -6,7 +6,7 @@ import {myFeaturesOrNull} from './my-features.js';
 import {photoKey} from './note-publish-model.mjs';
 import {createSharePhotos, shareIdOf} from './share-photos.js';
 import {diaryPhotoUrl} from './diary-data.js';
-import {cleanName, nextSort, joinPosts, postOfNote, boardCounts, livePosts, blogBlocks, keyedPhotos, pageTitleFor, notePhotoSrcs, postUrl, BLOG_TITLE_MAX} from './blog-app-model.mjs';
+import {cleanName, nextSort, joinPosts, postOfNote, boardCounts, livePosts, blogBlocks, keyedPhotos, pageTitleFor, notePhotoPlan, postUrl, BLOG_TITLE_MAX} from './blog-app-model.mjs';
 
 const q = encodeURIComponent;
 const fail = (code, message) => Object.assign(new Error(message), {code});
@@ -117,8 +117,9 @@ export function createBlogStore({rt = window.KPTURuntime} = {}) {
   async function mirror(note, pageId, have) {
     const photos = createSharePhotos({rt, getPageId: () => pageId});
     const map = new Map();
-    let failed = 0;
-    for (const src of notePhotoSrcs(note)) {
+    const {srcs, over} = notePhotoPlan(note);
+    let failed = over;
+    for (const src of srcs) {
       const key = await photoKey(pageId, src);
       let id = have.get(key) || null;
       if (!id) {

@@ -5,7 +5,7 @@
 // NOTE-게시 ③ 사진: 게시할 때·게시 중 노트를 저장할 때 이 화면(주인 로그인)이 노트 사진을 내 Drive에서 받아(basket-files, 주인만) 줄이고 다시 그려
 // (위치 정보 없음, share-photos.js) 짝 공유 페이지 사진으로 올린다. 짝 페이지 블록에는 '지문 → 사진 id'만 적고, 쓰지 않게 된 사진은 share-page-media
 // 정리(prune: 저장된 블록 기준)로 지운다. 게시 멈춤은 블록을 비우고 정리해 사진 파일까지 지운다(받아 둔 사진 주소도 열리지 않음).
-import {pubStates, pageTitleFor, liveLink, photoKey, mirrorBlocks, readMirror, notePhotoSrcs, PUB_ON, PUB_OFF, PUB_NONE} from './note-publish-model.mjs';
+import {pubStates, pageTitleFor, liveLink, photoKey, mirrorBlocks, readMirror, notePhotoPlan, PUB_ON, PUB_OFF, PUB_NONE} from './note-publish-model.mjs';
 import {shareUrl} from './share-pages-model.mjs';
 import {copyText} from './copy-text.js';
 import {createSharePhotos, shareIdOf} from './share-photos.js';
@@ -97,8 +97,9 @@ export function createNotePublish({rt = window.KPTURuntime} = {}) {
     if (!cur || cur.state !== PUB_ON) return {failed:0, sent:0};
     const pageId = cur.pageId, have = await mirrorOf(pageId), photos = createSharePhotos({rt, getPageId:() => pageId});
     const entries = [];
-    let failed = 0, sent = 0;
-    for (const src of notePhotoSrcs(note)) {
+    const {srcs, over} = notePhotoPlan(note);
+    let failed = over, sent = 0;
+    for (const src of srcs) {
       const key = await photoKey(pageId, src);
       let id = have.get(key) || null;
       if (!id) {

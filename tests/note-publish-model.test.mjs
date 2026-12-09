@@ -2,8 +2,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {pubStates, pageTitleFor, liveLink, pubMenu, PUB_ON, PUB_OFF, PUB_NONE, photoKey, mirrorBlocks, readMirror, notePhotoSrcs, MIRROR_MAX} from '../app/note-publish-model.mjs';
-import {noteMirror, photoKey as serverKey} from '../supabase/functions/share-page-read/handler.ts';
+import {pubStates, pageTitleFor, liveLink, pubMenu, PUB_ON, PUB_OFF, PUB_NONE, photoKey, mirrorBlocks, readMirror, notePhotoSrcs, notePhotoPlan, MIRROR_MAX} from '../app/note-publish-model.mjs';
+import {noteMirror, photoKey as serverKey, sharePhotoIds} from '../supabase/functions/share-page-read/handler.ts';
 import {usedPhotoIds} from '../supabase/functions/share-page-media/handler.ts';
 
 const read = p => readFileSync(new URL('../' + p, import.meta.url), 'utf8');
@@ -83,7 +83,7 @@ test('NOTE-게시 ③ 사진 거울: 지문은 화면·서버가 같은 셈이�
   assert.equal(noteMirror([{type:'summary', text:'옛 블록'}]), null);
   assert.equal(noteMirror([{type:'doc', doc:{v:'ed1', doc:{type:'doc', content:[{type:'paragraph'}]}}}]), null, '글이 든 옛 페이지는 거울이 아니다');
   assert.equal(readMirror([{type:'summary'}]).size, 0);
-  assert.equal(mirrorBlocks(Array.from({length:30}, (_, i) => ({key:k, id:SID(i + 1)})))[0].doc.doc.content.length, MIRROR_MAX);
+  assert.equal(mirrorBlocks(Array.from({length:70}, (_, i) => ({key:k, id:SID(i + 1)})))[0].doc.doc.content.length, MIRROR_MAX);
 });
 
 test('NOTE-게시 ③ 올릴 사진: 글 안 사진 칸 중 이 노트 첨부만(파일 칸·다른 노트 파일·겹친 것 빼고 차례대로)', () => {
@@ -120,4 +120,51 @@ test('노트 화면: 메뉴 칸은 잠근 폴더 판정을 거치고, 받는 화
   assert.match(notes, /pub:\{ready:notePub\.isReady\(\), state:notePub\.stateOf\(note\.id\), locked:pinLock\.noteInLockedFolder\(note\)\}/);
   assert.match(notes, /if \(locked && !\['link-off', 'blog-off'\]\.includes\(act\)\) return;/);
   assert.match(read('share/share.js'), /사진은 이 링크에서 보이지 않아요\./);
+});
+
+// BLP1: 앞쪽 한 장 사진 2개 + 뒤쪽 한 줄(3장) 사진 여러 줄 + 표·접기 안 사진 — 블로그·링크 게시 사본이 뒤쪽 사진을 빠뜨리지 않는다.
+const blpDoc = () => {
+  const img = i => ({type:'image', attrs:{src:'drive:p' + i}});
+  const content = [img(1), {type:'paragraph'}, img(2)];
+  let i = 3;
+  for (let r = 0; r < 8; r++) { content.push({type:'photo_row', content:[img(i++), img(i++), img(i++)]}); }
+  content.push({type:'table', content:[{type:'table_row', content:[{type:'table_cell', content:[img(i++)]}]}]});
+  content.push({type:'toggle', content:[{type:'paragraph'}, img(i++)]});
+  return {doc:{v:'ed1', doc:{type:'doc', content}}, attachments:Array.from({length:i - 1}, (_, k) => ({drive_file_id:'p' + (k + 1)})), count:i - 1};
+};
+test('BLP1 사본 사진 한도: 뒤쪽 한 줄 사진·표·접기 안 사진까지 모두(28장) — 예전 20장 한도로 21번째부터 빠지던 것', () => {
+  const note = blpDoc();
+  assert.equal(note.count, 28);
+  const srcs = notePhotoSrcs(note);
+  assert.equal(srcs.length, 28);
+  assert.equal(srcs.at(-1), 'drive:p28');
+  assert.deepEqual(notePhotoPlan(note), {srcs, over:0});
+});
+test('BLP1 사본 사진 한도는 받는 서버가 한 글에서 서명하는 수(60)와 같고, 넘는 사진은 조용히 빼지 않고 센다', () => {
+  assert.equal(MIRROR_MAX, 60);
+  assert.match(read('supabase/functions/share-page-read/handler.ts'), /const MAX_MEDIA = 60;/);
+  const img = i => ({type:'image', attrs:{src:'drive:q' + i}});
+  const content = [];
+  for (let i = 1; i <= 66; i += 3) content.push({type:'photo_row', content:[img(i), img(i + 1), img(i + 2)]});
+  const note = {doc:{v:'ed1', doc:{type:'doc', content}}, attachments:Array.from({length:66}, (_, k) => ({drive_file_id:'q' + (k + 1)}))};
+  const plan = notePhotoPlan(note);
+  assert.equal(plan.srcs.length, 60);
+  assert.equal(plan.over, 6);
+  // 링크 게시 사본(짝 페이지)도 60장 그대로 받는 서버 거울 검사를 지난다.
+  const K64 = 'b'.repeat(64);
+  const blocks = mirrorBlocks(plan.srcs.map((_, i) => ({key:K64.slice(0, 62) + String(i).padStart(2, '0'), id:SID(i + 1)})));
+  assert.equal(blocks[0].doc.doc.content.length, 60);
+  assert.equal(noteMirror(blocks)?.size, 60);
+});
+test('BLP1 서버 sharePhotoIds: 한 줄 사진·표·접기 안 share: 사진을 차례대로 모두 모은다', () => {
+  const img = i => ({type:'image', attrs:{src:'share:' + SID(i)}});
+  const content = [img(1), img(2)];
+  let i = 3;
+  for (let r = 0; r < 8; r++) content.push({type:'photo_row', content:[img(i++), img(i++), img(i++)]});
+  content.push({type:'table', content:[{type:'table_row', content:[{type:'table_cell', content:[img(i++)]}]}]});
+  content.push({type:'toggle', content:[{type:'paragraph'}, img(i++)]});
+  const ids = sharePhotoIds([{type:'doc', doc:{v:'ed1', doc:{type:'doc', content}}}]);
+  assert.equal(ids.length, 28);
+  assert.equal(ids[2], SID(3));
+  assert.equal(ids.at(-1), SID(28));
 });

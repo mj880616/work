@@ -39,7 +39,9 @@ export function pubMenu(state, {locked = false} = {}) {
 // 주인 화면이 그 노트 사진을 짝 공유 페이지 사진(share-page-media, 비공개 버킷·share:<id>)으로 올리고, 짝 페이지 블록에 '노트 사진 → 페이지 사진' 줄만 적는다.
 // 받는 사람 요청 때 서버가 주인 Drive를 읽지 않는다. Drive 파일 번호는 적지 않고 지문(key)만: sha256("<페이지 id>:<노트 사진 src>")
 // (share-page-read handler.ts photoKey와 같은 셈). 공유 페이지 블록 검사(app_share_pages_blocks_check)가 받는 글 블록 모양이다.
-export const MIRROR_MAX = 20;
+// 한 글에 서버 사본으로 올리는 사진 수의 한도 = 받는 서버가 한 글에서 서명하는 사진 수(share-page-read handler.ts MAX_MEDIA)와 같은 60.
+// (BLP1: 예전 20장 한도에서 21번째부터의 사진 — 주로 뒤쪽 한 줄 사진 — 이 사본 없이 빈 사진 칸으로 보였다.)
+export const MIRROR_MAX = 60;
 const KEY = /^[0-9a-f]{64}$/;
 const SHARE_SRC = /^share:([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/;
 const DRIVE_SRC = /^drive:[A-Za-z0-9_-]{1,200}$/;
@@ -63,14 +65,15 @@ export function readMirror(blocks) {
   }
   return out;
 }
-// 노트 글(doc) 안 사진 칸 중 이 노트 첨부에 있는 drive: 사진 src(차례대로, 중복 없이, MIRROR_MAX장까지). 파일 칸·다른 src는 넣지 않는다.
-export function notePhotoSrcs(note) {
+// 노트 글(doc) 안 사진 칸(한 줄 사진·표·접기 안 사진 포함) 중 이 노트 첨부에 있는 drive: 사진 src(차례대로, 중복 없이, max장까지).
+// 파일 칸·다른 src는 넣지 않는다.
+export function notePhotoSrcs(note, max = MIRROR_MAX) {
   const own = new Set((Array.isArray(note?.attachments) ? note.attachments : []).map(f => f?.drive_file_id).filter(Boolean));
   const doc = note?.doc && note.doc.v === 'ed1' ? note.doc.doc : null, out = [];
   const walk = (list, depth) => {
     if (!Array.isArray(list) || depth > 40) return;
     for (const n of list) {
-      if (out.length >= MIRROR_MAX) return;
+      if (out.length >= max) return;
       const src = n?.type === 'image' ? n.attrs?.src : null;
       if (typeof src === 'string' && DRIVE_SRC.test(src) && own.has(src.slice(6)) && !out.includes(src)) out.push(src);
       walk(n?.content, depth + 1);
@@ -78,4 +81,9 @@ export function notePhotoSrcs(note) {
   };
   walk(doc?.content, 0);
   return out;
+}
+// 사본으로 올릴 사진(한도까지)과 한도를 넘어 올리지 못하는 사진 수(over). 넘는 사진은 조용히 빼지 않고 '올리지 못한 사진'으로 센다.
+export function notePhotoPlan(note) {
+  const all = notePhotoSrcs(note, Infinity);
+  return {srcs: all.slice(0, MIRROR_MAX), over: Math.max(0, all.length - MIRROR_MAX)};
 }
