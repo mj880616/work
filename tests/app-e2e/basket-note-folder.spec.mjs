@@ -316,10 +316,11 @@ test('phone 390: long-press a note and let go without moving picks it (select mo
   await touch('touchEnd', []);
   await expect(page.locator('[data-nx-select-count]')).toHaveText('1개 선택됨');
   await cdp.detach();
-  // 메뉴는 ⋯로: 고른 줄의 ⋯ = 고른 것 메뉴 → [1개 — 폴더로 옮기기].
+  // 메뉴는 ⋯로. PCM3(1개 = 그 줄 메뉴): 고른 것이 그 줄 하나뿐이면 ⋯ = 그 노트의 메뉴(고르기 막대 [메뉴]와 같은 규칙) → [폴더로 옮기기].
   await press(page, page.locator('#noteRows [data-note-row-more="n1"]'), 390);
   await expect(page.locator('#noteDocMenu')).toBeVisible();
-  await press(page, page.locator('#noteDocMenu [data-nx-sel-move]'), 390);
+  await expect(page.locator('#noteDocMenu [data-nx-sel-move]'), '하나만 골랐으면 고른 것 메뉴가 아니다').toHaveCount(0);
+  await press(page, page.locator('#noteDocMenu [data-note-folder-move]'), 390);
   await pickInSheet(page, ['회의']);
   await expect.poll(() => f.rows.find(r => r.id === 'n1').metadata.folder_id).toBe(U(1));
   await expect(page.locator('#kptuNotice')).toContainText('옮겼어요 1개');

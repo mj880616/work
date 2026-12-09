@@ -1,4 +1,4 @@
-// S73-137 UI-PC줄⋯없앰(기준표 C11) + PCM2(2026-12-09 사용자 결정 "2번 대신 꾹누르면 우클릭으로 작동"):
+// S73-137 UI-PC줄⋯없앰(기준표 C11) + PCM2(2026-12-09 사용자 결정 "2번 대신 꾹누르면 우클릭으로 작동") + PCM3(대안 ① 막대 [메뉴]):
 // 줄 ⋯를 그릴지는 공용 판정 한 곳(app/input-kind.mjs)이 정한다 — 넓은 화면(761px~)이면 없음, 좁은 화면은 입력 방식.
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -14,12 +14,12 @@ test('넓은 화면: 마우스가 하나라도 있으면 줄 ⋯ 없음(터치 �
   assert.equal(rowDotsFrom({wide: true, mouse: true, anyTouch: false, anyFine: true}), false); // 마우스 PC
   assert.equal(rowDotsFrom({wide: true, mouse: true, anyTouch: true, anyFine: true}), false); // 터치 노트북(#3507 원인) — 고치기 전 ⋯ 있음
 });
-test('넓은 화면 손가락만(펼친 폴드): 꾹 누르기 = 메뉴인 줄만 ⋯ 없음, 꾹 누르기 = 고르기인 줄은 ⋯ 남김', () => {
-  assert.equal(rowDotsFrom({wide: true, mouse: false, anyTouch: true, anyFine: false, holdMenu: true}), false);
-  assert.equal(rowDotsFrom({wide: true, mouse: false, anyTouch: true, anyFine: false}), true);
+test('넓은 화면 손가락만(펼친 폴드)도 줄 ⋯ 없음 — PCM3: 꾹 누르기 = 고르기인 줄은 고른 뒤 막대 [메뉴]', () => {
+  assert.equal(rowDotsFrom({wide: true, mouse: false, anyTouch: true, anyFine: false}), false); // 고치기 전(PCM2 예외) ⋯ 있음
+  assert.equal(rowDotsFrom({wide: true, mouse: false, anyTouch: false, anyFine: false}), false);
 });
 test('좁은 화면은 그대로: 폰 ⋯ 있음, 좁은 마우스 창 ⋯ 없음', () => {
-  assert.equal(rowDotsFrom({wide: false, mouse: false, anyTouch: true, anyFine: false, holdMenu: true}), true); // 폰(412)
+  assert.equal(rowDotsFrom({wide: false, mouse: false, anyTouch: true, anyFine: false}), true); // 폰(412)
   assert.equal(rowDotsFrom({wide: false, mouse: true, anyTouch: false, anyFine: true}), false); // 좁은 PC 창
   assert.equal(rowDotsFrom({wide: false, mouse: true, anyTouch: true, anyFine: true}), true); // 좁은 터치 노트북 창
 });

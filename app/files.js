@@ -37,7 +37,7 @@ import {folderShapeHtml} from './folder-look-model.mjs';
 import {createAnchoredMenu, keepMenus} from './anchored-menu.js';
 import {openRowMenu, appMenuPoint, rowMenuFollower} from './row-menu.js';
 import {sbActHtml, sbCloseHtml} from './select-bar-model.mjs';
-import {fitSelectBar} from './select-bar.js'; // UI-고르기막대(S69-85): 고르기 막대 한 줄 맞추기
+import {fitSelectBar, bindSelectBarMenu} from './select-bar.js'; // UI-고르기막대(S69-85): 고르기 막대 한 줄 맞추기 · PCM3 막대 [메뉴]
 import {treeMenuItems, fileInfoLine} from './files-tree-menu.mjs';
 import {flashRow} from './goto-folder.mjs'; // LIB-최근폴더로가기(S61-12): '최근' 줄 [폴더로 가기] 뒤 그 줄 강조
 import {lastClean, lastPut, lastStart} from './files-last-model.mjs';
@@ -2419,7 +2419,15 @@ const sendButtonsHtml = (i, off, keys) => ['copy', 'move'].map(m => sbActHtml({a
 // S69-89 UI-고르기모드통일(명진 11/25): 고른 줄이 있으면(= 고르기 모드) 폰·브라우저 뒤로가기 한 번 = 고른 것을 모두 풀고 이 화면에 그대로(공용 select-mode.js createBackLayer).
 // 열린 메뉴·창은 라우터 겹 차례대로 먼저 닫힌다. 옮기는 중(state.busy)에는 풀지 않고 겹으로 돌아간다.
 const pickBack = createBackLayer('files-pick', {canLeave: () => !state.busy, onBack: () => { for (const p of state.panes) { p.picked.clear(); p.anchor = ''; } for (const p of state.panes) paintPicks(p); }});
-function paintBar() { return keepFxMenus(() => { paintBarNow(); fitSelectBar($('[data-fx-bar]')); }); }
+function paintBar() { return keepFxMenus(() => { paintBarNow(); const bar = $('[data-fx-bar]'); bindSelectBarMenu(bar, {count: fxBarCount, rows: fxBarRows}); fitSelectBar(bar); }); }
+// PCM3(2026-12-09 사용자 결정, 대안 ①): 막대 [메뉴] = 고른 줄의 우클릭 메뉴(여러 개면 막대 동작만 — 공용 select-bar.js). 여기서는 '고른 줄'과 개수만 알려 준다.
+// 고른 줄 = 지금 칸의 목록 줄·나무 줄(폰·폴드 나무). 붙여 넣기·옮기는 중에는 0개(단추 없음).
+function fxBarCount() { return state.busy || state.clip ? 0 : P().picked.size; }
+function fxBarRows() {
+  // 지금 칸의 목록 줄 + 나무 줄(같은 것이 두 곳에 보이면 공용 막대가 마지막으로 누른 쪽을 고른다).
+  const pane = paneEl(P()), list = pane ? [...pane.querySelectorAll('[data-fx-row].fx-picked')] : [];
+  return [...list, ...[...(root?.querySelectorAll('.ft-row .ft-main.fx-picked') || [])].filter(b => !list.includes(b))];
+}
 function paintBarNow() {
   pickBack.sync(state.panes.some(p => p.picked.size));
   const bar = $('[data-fx-bar]');

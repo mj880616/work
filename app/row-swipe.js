@@ -19,7 +19,7 @@ import {partStyles} from './part-styles.js';
 import {iconSvg} from './tree-icons.js';
 import {createSelectMode} from './select-mode.js';
 import {sbActHtml, sbAllHtml} from './select-bar-model.mjs';
-import {fitSelectBar} from './select-bar.js';
+import {fitSelectBar, bindSelectBarMenu} from './select-bar.js';
 // S67-41: 이 부품의 모양 파일(part-styles.js 표)을 부품이 열리기 전에 붙인다 — 화면 모양 목록에 없어도 꾸밈 없이 그려지지 않게.
 await partStyles('row-swipe');
 
@@ -151,6 +151,8 @@ export function bindRowSwipe(root, {row, enabled = () => true, actions, run, sel
     //   끝내기는 뒤로가기·Esc·[전체 선택] 다시 누르기·마지막 줄 풀기. 고른 개수는 화면 읽기 프로그램에만 알린다(kptu-sb-sr, 눈에는 안 보임).
     b.innerHTML = `<span class="kptu-sb-count kptu-sb-sr row-swipe-pick-count" role="status" aria-live="polite">${esc(pickedLabel(pick.size))}</span>`
       + `<span class="kptu-sb-acts row-swipe-pick-acts">${sbAllHtml({attrs:'data-row-pick-all', on:all, disabled:running || !shown.length})}${ordered.map(act).join('')}</span>`;
+    // PCM3: select.menu = 막대 [메뉴](고른 줄 하나면 그 줄의 메뉴, 여러 개면 막대 동작만 — 공용 select-bar.js). 꾹 누르기가 고르기·끌기인 목록(저장한 글)만 켠다.
+    if (select.menu) bindSelectBarMenu(b, {count: () => (running ? 0 : pick.size), rows: () => [...root.querySelectorAll(row)].filter(el => pick.has(idOf(el)))});
     fitSelectBar(b);
   }
   async function onBar(e) {
@@ -224,7 +226,8 @@ export function bindRowSwipe(root, {row, enabled = () => true, actions, run, sel
     if (!root.contains(e.target)) return;
     if (swallow) { swallow = false; e.preventDefault(); e.stopImmediatePropagation(); return; }
     if (open && open.el.contains(e.target)) { e.preventDefault(); e.stopImmediatePropagation(); close(); return; }
-    if (picking()) {
+    // PCM3: 고르기 막대 [메뉴]가 누른 줄 ⋯(e.kptuBarMenu, select-bar.js)는 고름/풀림이 아니라 그 줄 메뉴.
+    if (picking() && !e.kptuBarMenu) {
       const el = e.target.closest?.(row), id = idOf(el); if (!el || !root.contains(el) || !id) return;
       e.preventDefault(); e.stopImmediatePropagation(); pick.toggle([id]);
       if (!pick.size) stopPicking(); else paintPick();

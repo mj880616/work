@@ -83,7 +83,7 @@ import {readDroppedEntries,readPickedFiles,planFolderUpload,isBigFolder,skippedC
 import {bindLibraryDrop,groupDropTarget,paneDropAt,placeDropTarget,runDropUpload,resultText as luDropResultText,DROP_HINT} from './library-drop.js';
 import {word} from './brand/brand.mjs';
 import {bindSelectKeys,bindEscClear,renameTarget,confirmDelete} from './select-keys.js'; // UI-목록공용키(S70-18)·K1 지우기 한 규칙(I-6)
-import {fitSelectBar, paintSelectAll} from './select-bar.js'; // UI-고르기막대(S69-85): 선택 막대 한 줄 맞추기
+import {fitSelectBar, paintSelectAll, bindSelectBarMenu, isBarMenuEvent} from './select-bar.js'; // UI-고르기막대(S69-85): 선택 막대 한 줄 맞추기 · PCM3 막대 [메뉴]
 import {createDriveAuto,changedLine as luAutoChangedLine} from './library-drive-auto.mjs'; // S70-73 LIB-드라이브자동등록
 const LU_SB='https://xmlkxfjeagycwttklxjw.supabase.co';
 const LU_KEY='sb_publishable_X-0lXJztIQUriUidBZ1PLQ_QemTRSpA';
@@ -1604,7 +1604,8 @@ function luOpenMenu(trigger){
   const hwp=luDocuments.find(x=>x.id===id);
   // LIB-후속1 ②: 선택 모드에서 연 메뉴는 고른 것 모두에 대한 메뉴(누른 줄이 아직 안 골라졌으면 더한다).
   if(luPick.items&&!luSelBusy&&hwp&&!luPick.items.has(id)){luPick.items=new Set([...luPick.items,id]);luSyncPicks()}
-  if(luPick.items&&luPick.items.size&&hwp){luMenuPanel.innerHTML=luManyMenuHtml(hwp);luShowMenu(trigger,id);return}
+  // PCM3(1개 = 그 줄 메뉴): 고른 것이 이 자료 하나뿐이면 고르기 중에도 그 자료의 메뉴(고르기 막대 [메뉴]와 같은 규칙 — select-bar-model.mjs sbMenuPlan).
+  if(luPick.items&&luPick.items.size&&hwp&&!(luPick.items.size===1&&luPick.items.has(id))){luMenuPanel.innerHTML=luManyMenuHtml(hwp);luShowMenu(trigger,id);return}
   luMenuPanel.innerHTML=`${luCanGoFolder(trigger,hwp)?`<button type="button" data-lu-goto-folder="${luEsc(id)}">${GOTO_FOLDER_LABEL}</button>`:''}${hwp?`<button type="button" data-lu-pick-start="${luEsc(id)}">선택</button>`:''}<button type="button" data-lu-rename="${luEsc(id)}" aria-keyshortcuts="F2">이름 바꾸기<span class="lu-menu-key" aria-hidden="true">F2</span></button>${luFoldersReady&&hwp?luFolders().moveMenuHtml(hwp,1):''}${hwp?`<button type="button" data-lu-cat-open="${luEsc(id)}" aria-haspopup="true">분류 바꾸기…</button>`:''}${hwp?.file_id&&isHwpName(hwp.file_name)?`<button type="button" data-lu-hwp-edit="${luEsc(id)}">수정</button>`:''}${hwp&&canOpenInDrive(luFileOf(hwp))?`<button type="button" data-lu-drive-open="${luEsc(id)}">Drive에서 열기</button>`:''}${hwp?.file_id?luSummaryEntryHtml(id):''}${[['data-lu-download','내려받기'],...(hwp?[['data-lu-memo',luMemoLabel(id)]]:[])].map(([a,t])=>`<button type="button" ${a}="${luEsc(id)}">${luEsc(t)}</button>`).join('')}<button type="button" data-lu-edit="${luEsc(id)}">정보 수정…</button><hr class="lu-menu-sep" role="separator"><button type="button" class="lu-menu-danger" data-lu-delete="${luEsc(id)}">삭제</button>`;
   luShowMenu(trigger,id);
 }
@@ -1940,7 +1941,11 @@ function luPaintSelectActs(barEl,dragging){
   else if(!dragging&&luParkedActs){acts.append(...luParkedActs);luParkedActs=null}
 }
 // UI-고르기막대(S69-85): 막대를 고친 뒤 한 줄 맞추기(공용 select-bar.js — 좁으면 아이콘만, 그래도 모자라면 ⋯로 접음).
-function luSyncPicks(){luSyncPicksNow();fitSelectBar(document.querySelector('#librarySelectBar'))}
+function luSyncPicks(){luSyncPicksNow();const bar=document.querySelector('#librarySelectBar');bindSelectBarMenu(bar,{count:luBarCount,rows:luBarRows});fitSelectBar(bar)}
+// PCM3(2026-12-09 사용자 결정, 대안 ①): 막대 [메뉴] = 고른 줄의 우클릭 메뉴(여러 개면 막대 동작만 — 공용 select-bar.js). 여기서는 '고른 줄'과 개수만.
+// 고른 줄 = 목록의 자료 줄·폴더 머리 줄·탐색기·왼쪽 나무의 폴더 줄 이름 단추(우클릭이 받는 자리 — 두 곳이면 마지막으로 누른 쪽). 옮기는 중·끄는 중은 0개.
+function luBarCount(){return luSelBusy||luDragNow?0:(luPick.items?.size||0)}
+function luBarRows(){return [...document.querySelectorAll('#documentList .lu-row.lu-picked[data-lu-document],#documentList summary.lu-node-head.lu-folder-picked,#documentList [data-lu-pane-i] .ft-row.lu-folder-picked [data-lu-nav],#libraryFolderNav .ft-row.lu-folder-picked [data-lu-nav]')]}
 function luSyncPicksNow(){
   const bar=document.querySelector('#librarySelectBar'),on=!!luPick.items;
   if(bar)bar.hidden=!on;
@@ -2045,7 +2050,7 @@ function luOnRowContext(e){
   own.setAttribute('aria-controls','luMorePanel');window.KPTUContextMenu?.pinAt?.(own,at.x,at.y);luOpenMenu(own);
 }
 function luOnCardContext(e){
-  if(e.defaultPrevented||e.shiftKey||e.ctrlKey||e.altKey||e.metaKey||e.pointerType==='touch'||!LU_SPLIT?.matches||!(LU_FINE?.matches||mouseOnly()))return;
+  if(e.defaultPrevented||e.shiftKey||e.ctrlKey||e.altKey||e.metaKey||e.pointerType==='touch'||!LU_SPLIT?.matches||!(LU_FINE?.matches||mouseOnly()||isBarMenuEvent(e)))return; // PCM3: 막대 [메뉴]가 보낸 우클릭은 손가락 기기에서도 그 폴더 메뉴
   if(luGroupBy!=='folder'||!luFoldersReady)return;
   const t=e.target;if(!(t instanceof Element))return;
   const sel=window.getSelection?.();if(sel&&!sel.isCollapsed&&sel.toString().trim())return;
