@@ -375,9 +375,9 @@
 .lu-move-find{flex:none;box-sizing:border-box;width:100%;height:var(--ds-compact-height,32px);margin:0 0 4px;padding:0 8px;font:inherit;font-size:var(--ds-compact-text,13px)}
 .lu-move-list{flex:1 1 auto;min-height:0;overflow:auto;overscroll-behavior:contain}
 .lu-move-sec{margin:6px 8px 2px;font-size:var(--ds-text-meta,12px);color:var(--kptu-muted)}
-.lu-move-picker button:not(.lu-move-ok,.lu-move-cancel){display:flex;align-items:center;justify-content:flex-start;gap:8px;width:100%;min-height:32px;margin:0;border:0;border-radius:var(--kptu-radius-md);background:transparent;color:var(--kptu-ink);font:inherit;font-size:var(--ds-compact-text,13px);font-weight:var(--ds-weight-regular,400);text-align:left;cursor:pointer}
+.lu-move-picker button:not(.lu-move-ok,.lu-move-cancel,.lu-move-done.danger){display:flex;align-items:center;justify-content:flex-start;gap:8px;width:100%;min-height:32px;margin:0;border:0;border-radius:var(--kptu-radius-md);background:transparent;color:var(--kptu-ink);font:inherit;font-size:var(--ds-compact-text,13px);font-weight:var(--ds-weight-regular,400);text-align:left;cursor:pointer}
 .lu-move-item{padding:0 8px 0 calc(8px + var(--lu-depth,0) * 14px)}
-.lu-move-picker button:is(:hover,:focus-visible):not([aria-disabled="true"],.lu-move-ok,.lu-move-cancel){background:var(--kptu-primary-soft)}
+.lu-move-picker button:is(:hover,:focus-visible):not([aria-disabled="true"],.lu-move-ok,.lu-move-cancel,.lu-move-done.danger){background:var(--kptu-primary-soft)}
 .lu-move-picker button:focus-visible{outline:2px solid var(--kptu-primary-ink);outline-offset:-2px}
 .lu-move-picker button[aria-disabled="true"]{opacity:.5;cursor:default}
 .lu-move-item[aria-current="true"]{opacity:.6;cursor:default}
@@ -397,7 +397,7 @@
 .lu-move-back .lu-move-chev{margin-left:0}
 .lu-move-nav .lu-move-name{font-weight:var(--ds-weight-medium,500)}
 .lu-move-foot{flex:none;margin-top:4px;padding-top:4px;border-top:var(--ds-line-width,1px) solid var(--ds-line,var(--kptu-border))}
-.lu-move-foot button:not(.lu-move-ok,.lu-move-cancel){padding:0 8px;color:var(--kptu-primary-ink)}
+.lu-move-foot button:not(.lu-move-ok,.lu-move-cancel,.lu-move-done.danger){padding:0 8px;color:var(--kptu-primary-ink)}
 /* BRIEF-자료실에서고르기: 여러 개 고르기 창 — 고른 줄 앞 작은 네모(✓), 아래 [넣기 n개]는 가운데 글자. */
 .lu-move-item[aria-pressed]::before{content:"";flex:none;box-sizing:border-box;width:14px;height:14px;border:var(--ds-line-width,1px) solid var(--kptu-muted);border-radius:var(--kptu-radius-sm,4px)}
 .lu-move-item[aria-pressed="true"]::before{content:"✓";display:grid;place-items:center;border-color:var(--kptu-primary-ink);color:var(--kptu-primary-ink);font-size:var(--ds-text-meta,12px);line-height:1}
@@ -407,7 +407,7 @@
 .lu-move-foot .lu-move-device{justify-content:center}
 /* V93-MD5 매체 창 아래 [매체 삭제]: 가벼운 글자 단추, 삭제라 글자색만 경고색(S8). */
 .lu-move-foot button.lu-move-act{color:var(--kptu-danger)}
-.lu-move-foot button.lu-move-done.danger{background:var(--kptu-danger);color:var(--kptu-on-primary)}
+/* [삭제 n개](doneDanger)는 공용 .danger 그대로(채운 경고 바탕·흰 글자) — 위 창 단추 공통 규칙(투명 바탕·파란 글자)에서 뺀다(VF30). */
 /* LIB-폴더창들어가기: 들어가기 + 선택 + 실행 단추. 선택한 줄은 굵은 글자 + '선택됨'(네모 칸 없음 — 여러 개 고르기와 구별). 아래 [취소]·[여기로 옮기기](공용 secondary·primary). */
 .lu-move-drill .lu-move-item[aria-pressed]::before,.lu-move-drill .lu-move-foot-btn[aria-pressed]::before{content:none}
 .lu-move-drill [aria-pressed="true"]{color:var(--ds-select-ink,var(--kptu-ink));font-weight:var(--ds-weight-medium,500)}
