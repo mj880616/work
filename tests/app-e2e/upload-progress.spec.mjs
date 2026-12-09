@@ -142,7 +142,7 @@ test.describe('폰 412',()=>{
   await expect(dock.locator('.up-dock-text')).toHaveText('사진을 올리지 못했어요',{timeout:30000});
   await expect(f.box.locator('.ed-uploads .up-row')).toHaveCount(0);
   await expect(page.locator('#kptuNotice:not([hidden])')).toHaveCount(0);
-  const again=dock.getByRole('button',{name:'못 올린 사진 다시 업로드'});
+  const again=dock.getByRole('button',{name:'못 올린 사진 다시 올리기'});
   await expect(again).toBeVisible();
   expect(f.uploads).toEqual([]);
   await again.click();

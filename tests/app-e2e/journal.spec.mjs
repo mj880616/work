@@ -2450,7 +2450,7 @@ for(const width of [390,1280])test(`[주간 정리] 회의 종류: 내부 정례
  await expectKindTexts(page,['10월 6일(화)14:00 가상 기자회견','10월 8일(목)10:00 운영위원회 3차','10월 9일(금)10:00 새 회의 종류']);
  expect(f.profile.reads).toEqual(['eq.home-test']);
  await expect(weekly(page,'meetings').locator('[data-journal-kinds-off],[data-journal-kind-off]')).toHaveCount(0);
- await expect(weekly(page,'meetings')).not.toContainText('다시 업로드');
+ await expect(weekly(page,'meetings')).not.toContainText('다시 올리기');
  await page.locator('#journalRoot [data-journal-status]').evaluate(e=>{e.textContent='';});
  // ⋯ 는 작게: 처음엔 메뉴 버튼이 안 보이고, 눌러야 작은 글자 버튼이 나온다.
  const more=kindLines(page).nth(1).locator('details.row-more');

@@ -64,13 +64,13 @@ export function fileCellHtml(file, esc, alias = '') {
     + `<span class="nb-file-main"><b class="nb-file-name">${esc(alias || name)}</b><small class="nb-file-meta">${esc([alias ? name : '', size].filter(Boolean).join(' · ') || kind.label)}</small></span></span>`;
 }
 
-// 올리는 중 칸(판 위 자리 잡기): 종류·이름 · 진행 막대 · 상태 한 줄 · 실패하면 [다시 업로드]·[빼기].
+// 올리는 중 칸(판 위 자리 잡기): 종류·이름 · 진행 막대 · 상태 한 줄 · 실패하면 [다시 올리기]·[빼기].
 export function pendingCellHtml(file, esc) {
   const name = String(file?.name || '파일'), kind = fileKind(name);
   return `<span class="file-kind" data-kind="${esc(kind.key)}" aria-hidden="true">${esc(kind.label)}</span><span class="nb-file-main"><b class="nb-file-name">${esc(name)}</b>`
     + `<span class="nb-pend-track" role="progressbar" aria-label="업로드" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span class="nb-pend-bar" data-nb-pend-bar></span></span>`
     + `<small class="nb-file-meta" data-nb-pend-note role="status">올리는 중…</small></span>`
-    + `<span class="nb-pend-acts"><button type="button" class="icon-btn" data-nb-pend-retry hidden>다시 업로드</button><button type="button" class="icon-btn" data-nb-pend-drop aria-label="이 칸 빼기" title="빼기">✕</button></span>`;
+    + `<span class="nb-pend-acts"><button type="button" class="icon-btn" data-nb-pend-retry hidden>다시 올리기</button><button type="button" class="icon-btn" data-nb-pend-drop aria-label="이 칸 빼기" title="빼기">✕</button></span>`;
 }
 
 // [파일] 고르기 창 줄: 이미 있는 파일 칸 노트(사진 아닌 파일 하나뿐인 노트)를 최근 바뀐 순으로. 이 보드에 이미 있으면 고를 수 없고 '이 보드에 있음'.

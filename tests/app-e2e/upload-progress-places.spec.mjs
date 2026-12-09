@@ -115,7 +115,7 @@ for(const width of [390,1280])test.describe(`자료실 올리기 ${width}px`,()=
   await expect(page.locator('#uploadDock')).toHaveAttribute('role','status');
   await expect(page.locator('#kptuNotice:not([hidden])')).toHaveCount(0);
   state.pauseMs=5;
-  await page.locator('#uploadDock').getByRole('button',{name:'못 올린 파일 다시 업로드'}).click();
+  await page.locator('#uploadDock').getByRole('button',{name:'못 올린 파일 다시 올리기'}).click();
   await expect.poll(()=>state.received.map(r=>r.name),{timeout:30000}).toEqual(['다음 자료.pdf','멈출 자료.pdf']);
   await expect(noticeLine(page)).toHaveText('멈출 자료.pdf 올렸어요',{timeout:15000});
   await expect(page.locator('#documentModal')).toHaveClass(/hidden/);
