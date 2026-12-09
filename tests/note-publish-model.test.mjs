@@ -83,7 +83,7 @@ test('NOTE-게시 ③ 사진 거울: 지문은 화면·서버가 같은 셈이�
   assert.equal(noteMirror([{type:'summary', text:'옛 블록'}]), null);
   assert.equal(noteMirror([{type:'doc', doc:{v:'ed1', doc:{type:'doc', content:[{type:'paragraph'}]}}}]), null, '글이 든 옛 페이지는 거울이 아니다');
   assert.equal(readMirror([{type:'summary'}]).size, 0);
-  assert.equal(mirrorBlocks(Array.from({length:70}, (_, i) => ({key:k, id:SID(i + 1)})))[0].doc.doc.content.length, MIRROR_MAX);
+  assert.equal(mirrorBlocks(Array.from({length:MIRROR_MAX + 10}, (_, i) => ({key:k, id:SID(i + 1)})))[0].doc.doc.content.length, MIRROR_MAX);
 });
 
 test('NOTE-게시 ③ 올릴 사진: 글 안 사진 칸 중 이 노트 첨부만(파일 칸·다른 노트 파일·겹친 것 빼고 차례대로)', () => {
@@ -140,21 +140,24 @@ test('BLP1 사본 사진 한도: 뒤쪽 한 줄 사진·표·접기 안 사진�
   assert.equal(srcs.at(-1), 'drive:p28');
   assert.deepEqual(notePhotoPlan(note), {srcs, over:0});
 });
-test('BLP1 사본 사진 한도는 받는 서버가 한 글에서 서명하는 수(60)와 같고, 넘는 사진은 조용히 빼지 않고 센다', () => {
-  assert.equal(MIRROR_MAX, 60);
-  assert.match(read('supabase/functions/share-page-read/handler.ts'), /const MAX_MEDIA = 60;/);
+test('BLP2 사본 사진 한도는 받는 서버가 한 글에서 서명하는 수와 같은 한 값(500, ed-schema SHARE_PHOTO_MAX)이고, 넘는 사진은 조용히 빼지 않고 센다', () => {
+  assert.equal(MIRROR_MAX, 500);
+  assert.match(read('supabase/functions/share-page-read/handler.ts'), /export const MAX_MEDIA = SHARE_PHOTO_MAX;/);
   const img = i => ({type:'image', attrs:{src:'drive:q' + i}});
   const content = [];
-  for (let i = 1; i <= 66; i += 3) content.push({type:'photo_row', content:[img(i), img(i + 1), img(i + 2)]});
-  const note = {doc:{v:'ed1', doc:{type:'doc', content}}, attachments:Array.from({length:66}, (_, k) => ({drive_file_id:'q' + (k + 1)}))};
+  for (let i = 1; i <= 506; i += 3) content.push({type:'photo_row', content:[img(i), img(i + 1), img(i + 2)]});
+  const note = {doc:{v:'ed1', doc:{type:'doc', content}}, attachments:Array.from({length:508}, (_, k) => ({drive_file_id:'q' + (k + 1)}))};
   const plan = notePhotoPlan(note);
-  assert.equal(plan.srcs.length, 60);
-  assert.equal(plan.over, 6);
-  // 링크 게시 사본(짝 페이지)도 60장 그대로 받는 서버 거울 검사를 지난다.
-  const K64 = 'b'.repeat(64);
-  const blocks = mirrorBlocks(plan.srcs.map((_, i) => ({key:K64.slice(0, 62) + String(i).padStart(2, '0'), id:SID(i + 1)})));
-  assert.equal(blocks[0].doc.doc.content.length, 60);
-  assert.equal(noteMirror(blocks)?.size, 60);
+  assert.equal(plan.srcs.length, 500);
+  assert.equal(plan.over, 7); // 3장씩 169줄 = 507장
+  // 120장 글은 한도 안이라 모두 올린다(예전 60장 한도에서 61번째부터 빠지던 것).
+  const n120 = {doc:{v:'ed1', doc:{type:'doc', content:content.slice(0, 40)}}, attachments:note.attachments};
+  assert.deepEqual(notePhotoPlan(n120).over, 0);
+  assert.equal(notePhotoPlan(n120).srcs.length, 120);
+  // 링크 게시 사본(짝 페이지)도 500장 그대로 받는 서버 거울 검사를 지난다.
+  const blocks = mirrorBlocks(plan.srcs.map((_, i) => ({key:String(i).padStart(64, 'b'), id:SID(i + 1)})));
+  assert.equal(blocks[0].doc.doc.content.length, 500);
+  assert.equal(noteMirror(blocks)?.size, 500);
 });
 test('BLP1 서버 sharePhotoIds: 한 줄 사진·표·접기 안 share: 사진을 차례대로 모두 모은다', () => {
   const img = i => ({type:'image', attrs:{src:'share:' + SID(i)}});
