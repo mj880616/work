@@ -174,6 +174,8 @@ const HOLDS = {
   horizontal_rule:'none', vertical_rule:'none', image:'none', file:'none', photo_row:'image',
 };
 // NOTE-노션편집 ①(나) 접기(toggle): its first paragraph is the line with ▸, the blocks after it fold under it. attrs.open false = folded (saved).
+// TGH1(요청 3973): the ▸ line may also be a heading (제목 1~3, the same heading node as anywhere else). A toggle saved before has a
+// paragraph there and reads as before (body size).
 const TOP_BLOCKS = {paragraph:1, heading:1, blockquote:1, bullet_list:1, ordered_list:1, horizontal_rule:1, vertical_rule:1, code_block:1, image:1, photo_row:1, file:1, table:1, toggle:1};
 
 function attrsOf(type, a) {
@@ -365,7 +367,7 @@ function cleanNode(n, depth, budget) {
     if (type === 'list_item' || type === 'blockquote' || type === 'table_cell' || type === 'table_header' || type === 'toggle') content = [emptyParagraph()];
     else if (type === 'bullet_list' || type === 'ordered_list' || type === 'table' || type === 'table_row' || type === 'photo_row') return null;
   }
-  if ((type === 'list_item' || type === 'toggle') && content[0].type !== 'paragraph') content.unshift(emptyParagraph());
+  if ((type === 'list_item' || type === 'toggle') && content[0].type !== 'paragraph' && !(type === 'toggle' && content[0].type === 'heading')) content.unshift(emptyParagraph());
   if (type === 'photo_row') { var tidy = tidyPhotoRow(content, node.attrs); content = tidy.content; if (tidy.attrs) node.attrs = tidy.attrs; else delete node.attrs; }
   if (content.length) node.content = content;
   return node;
