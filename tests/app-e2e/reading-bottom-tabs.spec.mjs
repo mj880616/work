@@ -53,7 +53,7 @@ async function swipe(locator, dx) {
 }
 
 for (const width of [390, 412, 700]) {
-  test(`저장한 글 보기 탭 ${width}: 하단바 바로 위 가운데 · 공용 ⑤ · 위쪽 칩 줄 없음 · 마지막 줄 안 가림 · 밀어서 넘김`, async ({ page }) => {
+  test(`저장한 글 보기 탭 ${width}: 하단바 바로 위 가운데 · 공용 ⑤ · 위쪽 칩 줄 없음 · 마지막 줄 안 가림 · 밀어도 그대로`, async ({ page }) => {
     test.setTimeout(90000);
     const { errors, list } = await openReading(page, width);
     const sw = list.locator('.rd-switch');
@@ -74,14 +74,17 @@ for (const width of [390, 412, 700]) {
     // ＋(글 추가)는 S71-26부터 앱 머리 줄 찾기 오른쪽(목록 머리 줄 없음).
     await expect(page.locator('.mobile-shell-header [data-rd-add]')).toBeVisible();
     await expect(list.locator('.rd-head')).toHaveCount(0);
-    // 탭을 누르면 바뀌고, 줄 밖(화면 칸 빈 곳)을 좌우로 밀면 옆 탭.
+    // 탭을 누르면 바뀐다. RSW1(2026-12-10 사용자 결정, 요청 #3976): 줄 밖(화면 칸 빈 곳)을 좌우로 밀어도 탭은 그대로(눌러서만 옮김).
     await sw.locator('[data-filter-value="unread"]').click();
     await expect(list.locator('.rd-row')).toHaveCount(24);
     const zone = page.locator('#readingView .rd-wrap');
-    await swipe(zone, -160);
-    await expect(sw.locator('[data-filter-value="marks"]')).toHaveAttribute('aria-checked', 'true');
-    await swipe(zone, 160);
-    await swipe(zone, 160);
+    for (const dx of [-160, 160, 160]) {
+      await swipe(zone, dx);
+      await page.waitForTimeout(150);
+      await expect(sw.locator('[data-filter-value="unread"]')).toHaveAttribute('aria-checked', 'true');
+      await expect(list.locator('.rd-row')).toHaveCount(24);
+    }
+    await sw.locator('[data-filter-value="all"]').click();
     await expect(sw.locator('[data-filter-value="all"]')).toHaveAttribute('aria-checked', 'true');
     if (process.env.S68_48_SHOTS) await page.screenshot({ path: `${process.env.S68_48_SHOTS}/reading-${width}.png` });
     // 글을 열면 폰은 목록 대신 글이라 탭 줄도 없다. S70-58: 펼친 폴드(600px~)는 목록 | 글 두 칸이라 목록·탭 줄이 그대로.

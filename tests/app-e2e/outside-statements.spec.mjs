@@ -264,14 +264,15 @@ for (const width of [412, 884, 1280]) {
     await pick.locator('[data-lu-move-folder="t:all"]').click();
     await expect(rows(page, '[data-nw-all]')).toHaveCount(POSTS.length + NEWS.length);
 
-    // VIEW-탭거르기통일: 탭은 [글|밑줄|메모] — 폰·폴드는 줄 밖(날짜 머리)을 왼쪽으로 밀면 [밑줄], 오른쪽으로 밀면 다시 [글](마지막 글 칸).
+    // VIEW-탭거르기통일: 탭은 [글|밑줄|메모]. RSW1(2026-12-10 사용자 결정, 요청 #3976): 줄 밖(날짜 머리)을 좌우로 밀어도 보기는 그대로(눌러서만 옮김).
     // 사회운동·언론은 ▾ [매체: …] 맨 위 묶음 줄로 고른다. 고른 글 칸은 서버 view_prefs.news_tab.
     if (width < 1200) {
-      await swipeOn(root(page).locator('[data-nw-all] .nw-day-head').first(), -160);
-      await expect(root(page)).toHaveAttribute('data-tab', 'marks');
-      await expect(root(page).locator('[data-os-tab="marks"]')).toHaveAttribute('aria-selected', 'true');
-      await swipeOn(root(page).locator('[data-now-panel-marks]'), 160);
-      await expect(root(page)).toHaveAttribute('data-tab', 'all');
+      for (const dx of [-160, 160]) {
+        await swipeOn(root(page).locator('[data-nw-all] .nw-day-head').first(), dx);
+        await page.waitForTimeout(150);
+        await expect(root(page)).toHaveAttribute('data-tab', 'all');
+        await expect(root(page).locator('[data-os-tab="text"]')).toHaveAttribute('aria-selected', 'true');
+      }
     }
     await pickNowGroup(page, 'movement');
     await expect(root(page).locator('[data-os-tab="text"]')).toHaveAttribute('aria-selected', 'true');

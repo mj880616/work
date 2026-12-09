@@ -1067,7 +1067,7 @@ root?.addEventListener('keydown', event => {
   const next = event.key === 'Home' ? tabFromView(VIEW_TABS[0].id, state.textTab) : event.key === 'End' ? tabFromView(VIEW_TABS.at(-1).id, state.textTab) : nowTabAt(state.tab, event.key === 'ArrowLeft' ? -1 : 1, state.textTab);
   if (next) setTab(next, {focus: true});
 });
-// RSW1(2026-12-10 사용자 결정, 요청 #3976): [글|밑줄|메모] 보기는 눌러서·키보드(위)로만 옮긴다 — 좌우 밀기로 보기를 넘기던 것(NEWS P4b·V93-SW1)과
+// RSW1(2026-12-10 사용자 결정, 요청 3976번): [글|밑줄|메모] 보기는 눌러서·키보드(위)로만 옮긴다 — 좌우 밀기로 보기를 넘기던 것(NEWS P4b·V93-SW1)과
 // 그 밀기 칸을 아래 빈 곳까지 늘리던 것(S51-24 gesture-fill.js)은 없앴다. 글 줄 밀기(아래)는 그대로.
 
 // 글 줄 밀기·마우스 단추(왼쪽 = 숨기기, 오른쪽 = 보관). [전체]·[사회운동]은 여기서, [언론]은 news-clipping.js가 같은 부품(now-row-acts.js)을 붙인다.
