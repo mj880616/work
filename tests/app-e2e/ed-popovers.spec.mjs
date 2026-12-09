@@ -315,17 +315,19 @@ for (const [label, viewport, touch] of [['PC 1280', {width: 1280, height: 800}, 
     test('a button pressed right after Shift+Home acts on the chosen letters, not on an empty cursor', async ({page}) => {
       const box = await open(page);
       await page.keyboard.type('굵고 기울고');
-      // The browser's selection changes and a button is pressed in the same moment: the editor has not yet seen selectionchange.
-      // (NOTE-노트편집기PC ③: [굵게] is not on a wide row any more — there the same press is the shortcut Ctrl+B.)
-      await page.evaluate(wide => {
+      // 넓은 화면(NOTE-노트편집기PC ③: [굵게]는 위 줄에 없고 서식 창에 있다): 진짜 Shift+Home으로 고른다. 편집기는 브라우저 선택 알림
+      // (selectionchange)을 놓치거나 무시할 때를 대비해 키를 뗄 때(keyup) 선택을 다시 읽는다(ed-editor.js syncSelection). 예전처럼 키 없이
+      // 선택만 바꾸면 사용자가 할 수 없는 경로이고 그 다시 읽기도 거치지 않아, CI에서 서식 창이 끝내 뜨지 않았다(#3910, 서로 다른 실행 두 번).
+      if (!touch) await page.keyboard.press('Shift+Home');
+      // 폰: the browser's selection changes and a button is pressed in the same moment: the editor has not yet seen selectionchange.
+      if (touch) await page.evaluate(() => {
         const text = document.querySelector('.ed-input p').firstChild;
         getSelection().setBaseAndExtent(text, text.length, text, 0);
-        if (wide) return;
         const b = document.querySelector('.ed-tools [data-ed-cmd="strong"]');
         b.dispatchEvent(new PointerEvent('pointerdown', {bubbles: true, cancelable: true, pointerType: 'mouse'}));
         b.dispatchEvent(new MouseEvent('mousedown', {bubbles: true, cancelable: true}));
         b.click();
-      }, !touch);
+      });
       // 넓은 화면: 서식 창은 편집기가 그 선택을 읽은 뒤에만 뜨므로, 뜬 창의 [굵게]를 누르면 빈 커서가 아니라 고른 글에 적용돼야 한다.
       if (!touch) await page.getByRole('toolbar', {name: '글자 서식'}).getByRole('button', {name: '굵게'}).click();
       await expect(box.locator('strong')).toHaveText('굵고 기울고');
