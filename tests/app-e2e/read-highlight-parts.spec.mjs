@@ -102,7 +102,7 @@ async function reload(page, width) {
   await expect(sumZone(page)).toBeVisible();
 }
 // 글 칸(zoneSel 안 nth번째 문단)에서 text를 고른다. 손가락 기기는 글자 위를 실제로 눌러 본 뒤(고르기 손잡이는 headless가 못 띄움) 선택 API로 넓히고,
-// 마우스는 선택 API로 고른 뒤 그 글 칸에서 마우스를 뗀다(고른 글 줄은 뗀 뒤 뜬다).
+// 마우스는 글 칸에서 누른 채 선택 API로 고르고 뗀다(고른 글 줄은 뗀 뒤 뜬다).
 async function pick(page, zoneSel, text, { touch = false } = {}) {
   const spot = await page.evaluate(({ zoneSel, t }) => {
     const zone = document.querySelector(zoneSel);
@@ -117,6 +117,8 @@ async function pick(page, zoneSel, text, { touch = false } = {}) {
   }, { zoneSel, t: text });
   expect(spot).not.toBeNull();
   if (touch) await page.touchscreen.tap(spot.x, spot.y);
+  // 마우스: 누른 채(끄는 중) 선택 API로 고른 뒤 뗀다 — 고른 뒤에 누르면 누르는 순간 선택이 접혀(브라우저 기본) 바쁠 때 줄이 안 떴다.
+  else { await page.mouse.move(spot.x, spot.y); await page.mouse.down(); }
   await page.evaluate(({ zoneSel, t }) => {
     const zone = document.querySelector(zoneSel);
     const walker = document.createTreeWalker(zone, NodeFilter.SHOW_TEXT), nodes = [];
@@ -126,7 +128,7 @@ async function pick(page, zoneSel, text, { touch = false } = {}) {
     const r = document.createRange(); r.setStart(...pos(at)); r.setEnd(...pos(at + t.length));
     const sel = getSelection(); sel.removeAllRanges(); sel.addRange(r);
   }, { zoneSel, t: text });
-  if (!touch) { await page.mouse.move(spot.x, spot.y); await page.mouse.down(); await page.evaluate(() => {}); await page.mouse.up(); }
+  if (!touch) await page.mouse.up();
   await expect(bar(page)).toBeVisible();
 }
 const SUM_SEL = '#outsideRoot [data-now-detail] [data-nd-hl-part="summary"]';
