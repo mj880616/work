@@ -68,7 +68,7 @@ export function zoomFoldControl() {
   const id = 'nzPop' + Math.random().toString(36).slice(2, 8);
   zoom.node.id = id;
   const btn = document.createElement('button');
-  btn.type = 'button'; btn.className = 'ds-doc-icon nz-fold-btn'; // RT1: 같은 아이콘 단추 모양 btn.dataset.noteZoomToggle = '';
+  btn.type = 'button'; btn.className = 'ds-doc-icon nz-fold-btn'; btn.dataset.noteZoomToggle = ''; // RT1: 같은 아이콘 단추 모양
   btn.setAttribute('aria-label', '글 크기'); btn.title = '글 크기';
   btn.setAttribute('aria-expanded', 'false'); btn.setAttribute('aria-controls', id);
   btn.innerHTML = '<span class="nz-fz" aria-hidden="true"><b>가</b><i>가</i></span>';

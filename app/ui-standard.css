@@ -671,7 +671,7 @@
 #appView #basketView button.basket-back-origin span.basket-back-name{ min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:inherit; line-height:inherit; color:inherit; }
 #appView #basketView .basket-note-more{ position:relative; }
 #appView #basketView .basket-note-more[hidden]{ display:none; }
-#appView #basketView button:is([data-basket-note-more],[data-note-more]){ width:var(--kptu-touch-target,44px); min-width:var(--kptu-touch-target,44px); min-height:var(--kptu-touch-target,44px); padding:0; border:0; background:transparent; color:var(--kptu-muted); font-size:22px; line-height:1; }
+#appView #basketView button:is([data-basket-note-more],[data-note-more]):not(.ds-doc-icon){ /* RT1: 노트 읽기 머리 ⋯는 공용 .ds-doc-icon 모양 */ width:var(--kptu-touch-target,44px); min-width:var(--kptu-touch-target,44px); min-height:var(--kptu-touch-target,44px); padding:0; border:0; background:transparent; color:var(--kptu-muted); font-size:22px; line-height:1; }
 #appView #basketView .basket-note-meta{ display:flex; flex-wrap:wrap; align-items:center; gap:6px 8px; margin:0 0 12px; font-size:var(--ds-text-meta); color:var(--kptu-muted); }
 #appView #basketView .basket-note-meta time{ margin-left:auto; }
 #appView #basketView .basket-note-state{ display:contents; }
