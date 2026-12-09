@@ -308,3 +308,43 @@ for(const width of [390,900,1280])test(`one notice bar owner shows the most urge
   expect(none).toMatchObject({bars:0,open:false,pad:0,height:0});
   if(width>760&&withVersion.navTop!==null)expect(withVersion.navTop-none.navTop).toBe(withVersion.height);
 });
+
+// UPD1(요청 #3724, docs/design/update-auto-swap.md 추천안 A): 새 판을 알고 있고 쓰던 내용이 없으면 화면을 떠날 때·돌아올 때 저절로 바꾼다.
+// 보고 있는 동안에는 줄만 보이고, 쓰던 내용이 있으면 바꾸지 않는다(묻는 창도 띄우지 않는다). 저장(또는 비우기)한 뒤 떠나면 바꾼다.
+async function setShown(page,state){
+  await page.evaluate(s=>{Object.defineProperty(document,'visibilityState',{configurable:true,value:s});document.dispatchEvent(new Event('visibilitychange'))},state);
+}
+// 다시 읽기가 시작되면 'load'가 온다. 오지 않아야 하는 경우는 같은 화면에서 표시 하나를 남겨 두고 잠깐 뒤에도 남아 있는지 본다.
+async function stays(page){
+  await page.evaluate(()=>{window.__updSame=true});
+  await page.waitForTimeout(400);
+  expect(await page.evaluate(()=>window.__updSame===true)).toBe(true);
+}
+test('UPD1: new version seen while in use keeps the line; leaving the screen with nothing unsaved swaps to it',async({page})=>{
+  await boot(page);await response(page,current+1);await visible(page);await expect(notice(page)).toBeVisible();
+  await stays(page);
+  const reloaded=page.waitForEvent('load');await setShown(page,'hidden');await reloaded;
+});
+test('UPD1: coming back to the screen with nothing unsaved swaps at once',async({page})=>{
+  await boot(page);await page.clock.install();
+  await response(page,current);await setShown(page,'hidden');await stays(page);
+  await advance(page,CHECK_GAP);await response(page,current+1);
+  const reloaded=page.waitForEvent('load');await setShown(page,'visible');await reloaded;
+});
+test('UPD1: unsaved input blocks the automatic swap without asking; after it is cleared leaving swaps',async({page})=>{
+  await boot(page);await response(page,current+1);await visible(page);await expect(notice(page)).toBeVisible();
+  await page.locator('#newEventBtn').click();
+  const field=page.locator('#eventTitle');await field.fill('Unsaved QA');await field.blur();
+  const dialogs=[];page.on('dialog',d=>{dialogs.push(d.message());return d.dismiss()});
+  await setShown(page,'hidden');await stays(page);await setShown(page,'visible');await stays(page);
+  await expect(field).toHaveValue('Unsaved QA');await expect(page.locator('.kptu-ask')).toHaveCount(0);expect(dialogs).toEqual([]);
+  await field.fill('');await field.blur();
+  const reloaded=page.waitForEvent('load');await setShown(page,'hidden');await reloaded;
+});
+test('UPD1: unsaved project draft blocks the automatic swap without a confirm window',async({page})=>{
+  await boot(page);await response(page,current+1);await visible(page);await expect(notice(page)).toBeVisible();await openProject(page);
+  const input=await editLinkSummary(page);await input.fill('QA record');await input.blur();
+  const dialogs=[];page.on('dialog',d=>{dialogs.push(d.message());return d.dismiss()});
+  await setShown(page,'hidden');await stays(page);
+  expect(dialogs).toEqual([]);expect(await input.inputValue()).toBe('QA record');
+});

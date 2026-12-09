@@ -67,7 +67,8 @@ export function startVersionNotice(scriptUrl){
     if(['input','change'].includes(event.type)||(group&&(event.type==='click'||(event.type==='keydown'&&['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(event.key)))))state.touched=true;
     drafts.set(el,state);
   }
-  function allowReload(){
+  // quiet: 저절로 바꾸기 전 확인(UPD1). 듣는 쪽은 묻지 않고, 저장 안 한 것이 있으면 막기만 한다(preventDefault 또는 otherDraft).
+  function allowReload(quiet=false){
     const changed=[];
     for(const [el,state] of drafts){
       if(!el.isConnected){drafts.delete(el);continue}
@@ -76,7 +77,7 @@ export function startVersionNotice(scriptUrl){
     }
     // Project detail owns its existing confirmDiscard flow; cancellation prevents reload.
     const projectDraft=changed.some(el=>el.closest('#ps3Body'));
-    const detail={projectDraft,otherDraft:changed.some(el=>!el.closest('#ps3Body'))};
+    const detail={projectDraft,otherDraft:changed.some(el=>!el.closest('#ps3Body')),quiet};
     if(!window.dispatchEvent(new CustomEvent('kptu:before-reload',{cancelable:true,detail})))return false;
     return detail.otherDraft?'ask':true;
   }
@@ -90,6 +91,30 @@ export function startVersionNotice(scriptUrl){
     void askDiscard(null).then(yes=>{if(!yes)return;try{window.KPTUAppShell?.postMessage?.('reopen:mark:pull')}catch{}location.reload()});
     return false;
   }};
+  // UPD1(요청 #3724, docs/design/update-auto-swap.md 추천안 A): 새 판을 알고 있고 쓰던 내용이 하나도 없으면, 화면을 떠날 때(다른 앱·창·탭으로 갈 때)
+  // 또는 떠났다가 돌아왔을 때 저절로 새 판으로 바꾼다. 보고 있는 동안에는 바꾸지 않는다(읽던 화면이 갑자기 깜박이지 않게 — 그동안은 위 한 줄만).
+  // 쓰던 내용이 있으면 바꾸지 않고 줄을 그대로 두며, 저장(또는 비우기)한 뒤 다음에 떠나거나 돌아올 때 바꾼다. 묻는 창은 띄우지 않는다(quiet).
+  // 운영자에게만 뜨는 새 판 안내와 같은 판정 뒤에서만 한다(latest는 운영자에게만 바뀐다).
+  let wasHidden=false,returning=false;
+  const typing=()=>{
+    const el=document.activeElement;
+    if(!el||el===document.body||!el.matches?.(fields)||el.matches('[type="checkbox"],[type="radio"],[role="radiogroup"]'))return false;
+    return el.isContentEditable||String(el.value||'').length>0;
+  };
+  function swapQuietly(){
+    if(stopped||latest===current||typing()||allowReload(true)!==true)return false;
+    try{window.KPTUAppShell?.postMessage?.('reopen:mark:version')}catch{}
+    location.reload();return true;
+  }
+  function onVisibility(){
+    if(document.visibilityState==='hidden'){wasHidden=true;swapQuietly();return}
+    if(!wasHidden)return void check();
+    wasHidden=false;
+    if(swapQuietly())return;
+    returning=true;
+    const flight=check();
+    if(flight)flight.finally(()=>{returning=false});else returning=false;
+  }
   // UI-앱안알림 1단계: 자리·높이(body 여백, 폰 머리줄·PC 메뉴 보정)는 공용 알림 줄(notice-bar.js)이 맡는다. 업데이트 안내는 그 손님 하나(4절 순서 4).
   function remove(){
     if(box)removeNotice('version');
@@ -99,6 +124,7 @@ export function startVersionNotice(scriptUrl){
     if(deployed===current||dismissed.has(deployed)||stopped)return;
     if(!operator){waiting=deployed;askOperator();return}
     latest=deployed;
+    if(returning&&swapQuietly())return;
     if(box){void describe(deployed);return}
     // HOME-모바일정리①: 화면 맨 위 얇은 한 줄(아이콘 + 안내 + 글자 버튼 [새로고침] + ✕). PC·폰 같은 모양.
     box=document.createElement('aside');box.id='versionNotice';box.className='kptu-notice-line';box.setAttribute('aria-label','새 버전 안내');
@@ -138,7 +164,7 @@ export function startVersionNotice(scriptUrl){
   }
   askOperator();
   const timer=setInterval(check,10*60*1000);
-  document.addEventListener('visibilitychange',check);
+  document.addEventListener('visibilitychange',onVisibility);
   window.addEventListener('focus',check);
   const events=['focusin','pointerdown','keydown','click','input','change'];
   for(const type of events)document.addEventListener(type,remember,true);
@@ -148,7 +174,7 @@ export function startVersionNotice(scriptUrl){
   function sessionChanged(event){
     if(owner&&event.detail?.session?.user?.id===owner)return;
     stopped=true;clearInterval(timer);remove();drafts.clear();
-    document.removeEventListener('visibilitychange',check);window.removeEventListener('focus',check);
+    document.removeEventListener('visibilitychange',onVisibility);window.removeEventListener('focus',check);
     for(const type of events)document.removeEventListener(type,remember,true);
     window.removeEventListener('kptu:dialog-opened',opened);window.removeEventListener('kptu:dialog-closed',closed);
     window.removeEventListener('kptu:session-changed',sessionChanged);
