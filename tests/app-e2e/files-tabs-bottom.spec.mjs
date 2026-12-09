@@ -6,7 +6,7 @@ import { bootLibrary } from './helpers/library-folder-server.mjs';
 // V93-FT1 (요청 3879, 2026-12-09 사용자 요청 — 폰 앱 [파일] 화면 사진과 함께):
 //  "파일 업무자료 자료요약 탭 위치를 하단바 위 중앙으로" / "자료요약 탭은 파일 메뉴 안에서 삭제" / "파일이랑 업무자료 상단 버튼 메뉴 남은 건 그 윗줄 제목줄로 합쳐"
 // 폰·폴드(~760px) [파일] 칸:
-//  ① 하위 탭은 [파일|업무 자료] 둘(자료 요약 없음), 하단바 바로 위 가운데 전환 줄([조직·사업] 큰 탭 V90-TB1과 같은 자리·같은 부품). 칸 맨 위 탭 줄은 없다.
+//  ① 하위 탭은 [드라이브|업무 자료] 둘(보강 2026-12-09: 하위 이름 '파일' → '드라이브')(자료 요약 없음), 하단바 바로 위 가운데 전환 줄([조직·사업] 큰 탭 V90-TB1과 같은 자리·같은 부품). 칸 맨 위 탭 줄은 없다.
 //  ② 탭이 빠진 화면 머리 줄의 단추는 앱 머리 줄 제목 오른쪽·찾기 앞으로 — [파일] 출처 그림·보기 단추, [업무 자료] [폴더 ▾][분류 ▾]. 탭을 바꾸면 그 탭 것으로.
 //     단추가 빠져 빈 화면 머리 줄은 없다. 앱 머리 줄에 들어가지 않는 좁은 폭에서는 글자를 자르지 않고 화면 첫 줄에 남는다.
 //  ③ 누르기·좌우 밀기로 탭 전환, 뒤로가기 = 이전 탭. 목록 마지막 줄은 탭에 가리지 않는다. 열 때·탭 바꿀 때 자리가 흔들리지 않는다.
@@ -72,7 +72,7 @@ async function expectDock(page, v, width) {
   expect(g.barTop - g.strip.bottom, `${v} 하단바 바로 위`).toBeLessThanOrEqual(8);
   expect(g.slotTabs, `${v} 화면 머리 줄에 탭 없음`).toBe(0);
   expect(g.overflow, `${v} 가로 넘침 없음`).toBeLessThanOrEqual(0);
-  await expect.poll(() => tabNames(strip(page, v))).toEqual(['파일', '업무 자료']);
+  await expect.poll(() => tabNames(strip(page, v))).toEqual(['드라이브', '업무 자료']); // V93-FT1 보강: 하위 이름 '파일' → '드라이브'
   await expect(strip(page, v)).toHaveClass(/ds-seg/);
   await expect(strip(page, v).locator(`[data-view="${v}"]`)).toHaveAttribute('aria-pressed', 'true');
   return g;
@@ -95,7 +95,7 @@ async function swipe(page, dx) {
 test.describe('폰 412', () => {
   test.use({ viewport: { width: 412, height: 860 }, hasTouch: true, isMobile: true });
 
-  test('[파일]: 탭 [파일|업무 자료]는 하단바 바로 위 가운데, 출처 그림·보기 단추는 앱 머리 줄 제목 오른쪽, 화면 머리 줄 없음, 열 때 한 번에 최종 모양', async ({ page }) => {
+  test('[파일]: 탭 [드라이브|업무 자료]는 하단바 바로 위 가운데, 출처 그림·보기 단추는 앱 머리 줄 제목 오른쪽, 화면 머리 줄 없음, 열 때 한 번에 최종 모양', async ({ page }) => {
     const { errors } = await start(page, 412);
     await recordFrames(page, 'files');
     await openFiles(page, 412);
@@ -227,11 +227,11 @@ test('폴드 펼침 700: 탭은 하단바 위 가운데, [파일] 단추는 앱 
   expect(g.parts).toEqual(['srcs', 'view']);
 });
 
-test('PC 1280: 왼쪽 메뉴 [파일] 아래 [업무 자료]만(자료 요약 없음), 화면 안 첫 줄 단추 그대로, 아래 탭 줄 없음', async ({ page }) => {
+test('PC 1280: 왼쪽 메뉴 [파일] 아래 [드라이브|업무 자료](자료 요약 없음), 화면 안 첫 줄 단추 그대로, 아래 탭 줄 없음', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
   await openHome(page, { menuLayout: null, query: '?view=files' });
   await expect.poll(() => view(page)).toBe('files');
-  await expect(page.locator('#appView > .app-nav [data-nav-sub="files"] .nav-sub-btn')).toHaveText(['업무 자료']);
+  await expect(page.locator('#appView > .app-nav [data-nav-sub="files"] .nav-sub-btn')).toHaveText(['드라이브', '업무 자료']);
   await expect(page.locator('#appView > .app-nav')).not.toContainText('자료 요약');
   await expect(page.locator('#appView [data-menu-sub-tabs]')).toHaveCount(0);
   await expect(page.locator('#filesRoot .fx-top [data-fx-srcs]')).toHaveCount(1);

@@ -166,7 +166,7 @@ test('PC 1280: [파일] 맨 위 줄 한 줄 · 저장소 그림 단추 · 보기
   await openFiles(page, 1280);
   const top = page.locator('#filesRoot .fx-top');
   await expect(top.locator('[data-menu-sub-tabs]')).toHaveCount(0);
-  await expect(page.locator('#appView > .app-nav [data-nav-sub="files"] .nav-sub-btn')).toHaveText(['업무 자료']); // V93-FT1: 자료 요약 없음
+  await expect(page.locator('#appView > .app-nav [data-nav-sub="files"] .nav-sub-btn')).toHaveText(['드라이브', '업무 자료']); // V93-FT1: 자료 요약 없음 · 보강: 하위 [드라이브|업무 자료]
   const m = await top.evaluate(el => {
     const r = x => x.getBoundingClientRect();
     const items = [...el.querySelectorAll('[data-src-chip],[data-fx-view],[data-fx-sort]')].filter(x => x.getClientRects().length && !x.hidden);

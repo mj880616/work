@@ -48,7 +48,7 @@ test('폰 412: [원드라이브][구글 드라이브] · 보기 단추 하나 �
   expect(m.icons).toEqual(['fx-one-ic']); // 지금 보기 그림 하나만
   expect(m.viewH).toBeLessThanOrEqual(44);
   expect(m.searchIn).toBe(0);
-  await expect(findPlace(page)).toHaveAttribute('placeholder', '파일에서 찾기');
+  await expect(findPlace(page)).toHaveAttribute('placeholder', '드라이브에서 찾기');
   expect(m.overflow).toBeLessThanOrEqual(0);
   await shot(page, 'phone-412');
   // 폴더 목록 화면에서도 맨 위 줄은 그대로 한 줄(위치 길·정렬은 그 아래 줄).
@@ -111,7 +111,7 @@ test('PC 1280: 맨 위 줄 한 줄 그대로 · 보기 단추 하나(그림만) 
   const m = await topRow(page);
   expect(m.sameLine).toBe(true);
   expect(m.searchIn).toBe(0);
-  await expect(findPlace(page)).toHaveAttribute('placeholder', '파일에서 찾기');
+  await expect(findPlace(page)).toHaveAttribute('placeholder', '드라이브에서 찾기');
   expect(m.buttons).toBe(1);
   expect(m.icons).toEqual(['fx-one-ic']);
   expect(m.overflow).toBeLessThanOrEqual(0);
