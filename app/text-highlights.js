@@ -319,7 +319,7 @@ function paintMemoLines(zoneEl) {
     try { r.setStart(at.n, at.o); r.collapse(true); r.insertNode(line); } catch { /* 자리를 못 잡으면 그리지 않는다(메모 탭에 그대로) */ }
   }
 }
-// HLM1(요청 #3944, 2026-12-09): 메모 줄 누르기·Enter·Space = 그 메모 고치기(옛 펼침·접힘 대신 — 고치는 칸에 긴 메모 전체가 보인다).
+// HLM1(요청 3944번, 2026-12-09): 메모 줄 누르기·Enter·Space = 그 메모 고치기(옛 펼침·접힘 대신 — 고치는 칸에 긴 메모 전체가 보인다).
 // 우클릭·Shift+F10·폰 꾹 누르기(C6) = 메모 줄 메뉴 [메모 수정]·[메모 삭제](글 전체 메뉴가 아니라 그 메모 하나). 삭제는 메모만 — 칠은 그대로.
 // 고치기·달기·지우기는 모두 아래 한 곳(editMemoRow·memoOnRow·removeMemoRow)을 거친다 — 칠한 곳 메뉴·목록 ⋯도 같은 길.
 const memoById = id => (memosNow() || []).find(m => m.id === id) || null;
