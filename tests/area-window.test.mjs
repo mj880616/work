@@ -79,7 +79,8 @@ test('③ 줄은 team.js 한 곳이 그리고, [달기] 저장은 기존 app_mee
   assert.match(team,/function paintUntagged\(\)\{const line=\$\('#areaUntaggedLine'\)/);
   assert.match(team,/renderReportWeek\(\);paintUntagged\(\);/);
   const tag=read('report-area-tag.js');
-  assert.match(tag,/method:'PATCH',body:\{\.\.\.area,updated_at:new Date\(\)\.toISOString\(\)\}/); // area = areaBody(): business_area_id(+ business_area_none)
+  assert.match(tag,/const saveOne=saveReportArea;/); // 저장 한 길(MU3 요청 3873: 보고 ⋯ [사업영역 바꾸기]와 같은 함수)
+  assert.match(read('business-area-fields.js'),/method:'PATCH',body:\{\.\.\.area,updated_at:new Date\(\)\.toISOString\(\)\}/); // area = areaBody(): business_area_id(+ business_area_none)
   assert.match(tag,/kind:'area_suggest'/);
   assert.match(read('index.html'),/<div id="areaUntaggedLine" class="area-untagged" hidden><\/div>/);
 });

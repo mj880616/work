@@ -60,7 +60,8 @@ test('화면 연결(전수): [달기] 창·쓰기/수정 창은 [없음]을 두�
   // S52-01 ③b: 줄마다 공용 선택 창(하나만) — 맨 위 '선택', 그 바로 아래 회색 '없음'(withNone일 때만), 그 아래 사업영역.
   assert.match(tag,/top=\[\{key:'',name:'선택'\},\.\.\.\(a\.withNone\?\[\{key:AREA_NONE,name:NONE_LABEL,attrs:'data-area-none data-aop-muted'\}\]:\[\]\)\]/);
   assert.match(tag,/withNone:list\.every\(hasAreaNone\)/);
-  assert.match(tag,/areaBody\(value,withNone\)/);
+  assert.match(tag,/const saveOne=saveReportArea;/); // 저장 한 길은 business-area-fields.js saveReportArea(⋯ [사업영역 바꾸기]와 같음)
+  assert.match(read('business-area-fields.js'),/export async function saveReportArea\(rt,workspace,id,value,withNone\)\{\n  const area=areaBody\(value,withNone\);/);
   assert.doesNotMatch(tag,/presetArea\([^)]*AREA_NONE/);
   const sheet=read('report-places-sheet.js');
   assert.match(sheet,/top=allowNone\?\[\{key:'',name:'선택하지 않음'\},\{key:AREA_NONE,name:'없음',attrs:'data-area-none data-aop-muted'\}\]:\[\{key:'',name:'꼬리표 없음'\}\]/);

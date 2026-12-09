@@ -75,7 +75,8 @@ test('app-e2e-check: 초안 판단은 판정 job(prPlan) 한 곳, 시험 칸은 
   const source = workflow('app-e2e-check.yml');
   assert.ok(pullRequestBlock(source).split('\n').includes(TYPES));
   const blocks = jobBlocks(source);
-  assert.deepEqual(Object.keys(blocks), ['changes', 'browser-e2e-shard', 'startup-benchmark', 'browser-e2e']);
+  // CI-사용지도(2026-12-09): main 전체 실행에서만 도는 usage-map job(PR에서는 usage=false라 건너뜀, 판정과 무관).
+  assert.deepEqual(Object.keys(blocks), ['changes', 'browser-e2e-shard', 'usage-map', 'startup-benchmark', 'browser-e2e']);
   assert.equal(jobIf(blocks.changes), undefined);
   assert.match(blocks.changes, /PR_DRAFT: \$\{\{ github\.event\.pull_request\.draft \}\}/);
   assert.match(blocks.changes, /e2e-select\.mjs --plan \/tmp\/e2e-select\.json "\$PR_DRAFT"/);

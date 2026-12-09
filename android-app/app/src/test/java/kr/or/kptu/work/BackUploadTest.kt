@@ -386,7 +386,7 @@ class BackUploadTest {
         val dir = File(File(tmp.root, "back-upload"), batch)
         assertEquals(setOf("meta", "job", "done"), dir.list()!!.toSet())
         assertTrue(s.pending().isEmpty())
-        assertEquals("사업 보고에 사진 3장을 올렸어요", BackUploadRules.doneText(run as BackUploadRules.Run.Done))
+        assertEquals("기록에 사진 3장을 올렸어요", BackUploadRules.doneText(run as BackUploadRules.Run.Done))
         val job = MiniJson.obj(MiniJson.parse(BackUploadRules.jobJson(s, batch)!!))!!
         assertEquals("done", job["state"])
         assertEquals(meeting, job["target"])
@@ -429,7 +429,7 @@ class BackUploadTest {
         }
         assertEquals(listOf("b.pdf", "c.jpg"), sent)
         assertEquals(BackUploadRules.Run.Done(3, 0, 3, null, false), again)
-        assertEquals("사업 보고에 자료 3개를 올렸어요", BackUploadRules.doneText(again as BackUploadRules.Run.Done))
+        assertEquals("기록에 자료 3개를 올렸어요", BackUploadRules.doneText(again as BackUploadRules.Run.Done))
     }
 
     @Test
@@ -450,7 +450,7 @@ class BackUploadTest {
         assertEquals("done", job["state"])
         assertEquals(listOf("", "", doc3), job["docs"])
         assertEquals(listOf("too_big", "unknown", ""), job["errors"])
-        assertEquals("사업 보고에 사진 3장 중 2장을 올리지 못했어요 · 파일이 너무 커요(100MB까지)", BackUploadRules.doneText(run as BackUploadRules.Run.Done))
+        assertEquals("기록에 사진 3장 중 2장을 올리지 못했어요 · 파일이 너무 커요(100MB까지)", BackUploadRules.doneText(run as BackUploadRules.Run.Done))
     }
 
     @Test
@@ -466,7 +466,7 @@ class BackUploadTest {
         assertEquals(1, calls)
         assertEquals(BackUploadRules.Run.Done(0, 3, 3, BackUploadRules.GONE, true), run)
         assertTrue(s.items(batch).isEmpty())
-        assertEquals("사업 보고에 사진 3장을 올리지 못했어요 · 사업 보고를 찾지 못했어요", BackUploadRules.doneText(run as BackUploadRules.Run.Done))
+        assertEquals("기록에 사진 3장을 올리지 못했어요 · 기록을 찾지 못했어요", BackUploadRules.doneText(run as BackUploadRules.Run.Done))
     }
 
     @Test
@@ -477,7 +477,7 @@ class BackUploadTest {
         assertEquals(BackUploadRules.Run.Stopped(BackUploadRules.SIGNED_OUT, false, 2, 2), run)
         assertFalse(BackUploadRules.autoRetry(run as BackUploadRules.Run.Stopped, 0))
         assertEquals(2, s.items(batch).size)
-        assertEquals("사업 보고 올리기가 멈췄어요(2개 남음) · 앱 로그인을 확인하지 못했어요 · 앱을 열면 로그인을 확인하고 이어 올려요", BackUploadRules.stoppedText(run))
+        assertEquals("기록 올리기가 멈췄어요(2개 남음) · 앱 로그인을 확인하지 못했어요 · 앱을 열면 로그인을 확인하고 이어 올려요", BackUploadRules.stoppedText(run))
     }
 
     @Test
@@ -505,9 +505,9 @@ class BackUploadTest {
             assertTrue(code, BackUploadRules.isCode(code))
         }
         assertTrue(BackUploadRules.reasonText(BackUploadRules.NETWORK).contains("인터넷"))
-        assertEquals("사업 보고 올리기가 멈췄어요(1개 남음) · 서버가 잠시 답하지 않아요 · 앱을 열면 남은 것부터 다시 올려요", BackUploadRules.stoppedText(BackUploadRules.Run.Stopped(BackUploadRules.SERVER, true, 1, 2)))
-        assertEquals("사업 보고에 자료 1개를 올렸어요", BackUploadRules.doneText(BackUploadRules.Run.Done(1, 0, 1, null, false)))
-        assertEquals("사업 보고에 사진 1장을 올렸어요", BackUploadRules.doneText(BackUploadRules.Run.Done(1, 0, 1, null, true)))
+        assertEquals("기록 올리기가 멈췄어요(1개 남음) · 서버가 잠시 답하지 않아요 · 앱을 열면 남은 것부터 다시 올려요", BackUploadRules.stoppedText(BackUploadRules.Run.Stopped(BackUploadRules.SERVER, true, 1, 2)))
+        assertEquals("기록에 자료 1개를 올렸어요", BackUploadRules.doneText(BackUploadRules.Run.Done(1, 0, 1, null, false)))
+        assertEquals("기록에 사진 1장을 올렸어요", BackUploadRules.doneText(BackUploadRules.Run.Done(1, 0, 1, null, true)))
     }
 
     // ── 상태·정리 ──

@@ -23,6 +23,9 @@
   .biz-skel-table :is(thead,tbody) :is(th,td):is(:nth-child(1),:nth-child(2),:nth-child(4)){width:10%;padding:4px 2px;line-height:1.2;writing-mode:vertical-rl;text-align:center;vertical-align:middle}
   :is(.biz-sum-table:not(:has(td[data-bp-box="owner"] .cell-edit,.biz-into-pick)),.biz-skel-table) thead th:nth-child(3){width:70%}
   .biz-sum-table :is(.row-more,select,button,input,textarea){writing-mode:horizontal-tb}
+  /* WEEKLY-세로숫자(요청 3661 ②): 세로 글씨 칸의 숫자가 옆으로 눕지 않게 — 1~2자리는 가로로 한 칸에, 그보다 긴 숫자는 한 자씩 세움(weekly-summary-table.js cv). */
+  .biz-sum-table .biz-tcy{text-combine-upright:all}
+  .biz-sum-table .biz-up{text-orientation:upright}
   /* 담당 칸을 고치는 중: 글상자가 쓸 만한 폭이 되도록 4열을 넓힌다(진행 상황 열이 그만큼 줄어듦). */
   .biz-sum-table:has(td[data-bp-box="owner"] .cell-edit) thead th:nth-child(4){width:32%}
   .biz-sum-table:has(td[data-bp-box="owner"] .cell-edit) thead th:nth-child(3){width:34%}

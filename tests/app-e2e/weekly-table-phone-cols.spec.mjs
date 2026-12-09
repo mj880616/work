@@ -9,10 +9,12 @@ import {installBusinessNowServer} from './helpers/business-now-server.mjs';
 test.use({timezoneId:'Asia/Seoul'});
 const SB='https://xmlkxfjeagycwttklxjw.supabase.co',NOW='2026-11-09T00:30:00Z';
 
-async function open(page,width){
+async function open(page,width,{names=null}={}){
   await page.setViewportSize({width,height:900});
   await page.clock.setFixedTime(new Date(NOW));
-  await mockApp(page,baseState());
+  const state=baseState();
+  if(names)for(const s of state.spaces)if(names[s.id])s.name=names[s.id];
+  await mockApp(page,state);
   await page.route(`${SB}/rest/v1/app_weekly_exec_requests**`,route=>route.fulfill({status:200,contentType:'application/json',body:'[]'}));
   await installBusinessNowServer(page,{});
   await signIn(page,testOrigin+'/app/?view=reports');
@@ -82,4 +84,39 @@ test('390: 세로 글씨 칸 ⋯ 메뉴는 가로 모양이고, 담당·진행 �
   await expect(pbox).toHaveAttribute('data-cell-doc-ready','1');
   await expect(pbox).toBeVisible();
   expect((await pbox.boundingBox()).width).toBeGreaterThanOrEqual(150);
+});
+
+// WEEKLY-세로숫자(요청 3661 ②): 폰 세로 글씨 칸에서 숫자가 옆으로 누워 어색했다. 1~2자리 숫자는 가로로 한 칸에 모으고(text-combine-upright),
+// 3자리 넘는 숫자는 한 자씩 바로 세운다(text-orientation upright). 글(textContent)은 그대로이고 PC는 가로 글씨 그대로.
+const NUM_NAMES={'top-a':'가상 2차 교섭 대응','child-a1':'가상 3.1 기념 행사','child-a2':'가상 2026 정책 대응'};
+const digitsIn=table=>table.evaluate(t=>[...t.querySelectorAll('tbody .biz-cv')].flatMap(c=>{
+  const out=[],walk=document.createTreeWalker(c,NodeFilter.SHOW_TEXT);
+  for(let n=walk.nextNode();n;n=walk.nextNode())for(const m of n.data.matchAll(/[0-9]+/g)){
+    const box=n.parentElement,cs=getComputedStyle(box);
+    out.push({digits:m[0],wrapped:box.matches('.biz-tcy,.biz-up')&&box.textContent===m[0],combine:cs.textCombineUpright,orient:cs.textOrientation,mode:cs.writingMode});
+  }
+  return out;
+}));
+test('412: 세로 글씨 칸의 숫자는 눕지 않는다 — 1~2자리는 한 칸에 가로로, 긴 숫자는 한 자씩 세움',async({page})=>{
+  const table=await open(page,412,{names:NUM_NAMES});
+  await expect(table.locator('tbody .biz-cv',{hasText:'가상 2차 교섭 대응'})).toHaveCount(1);
+  const found=await digitsIn(table);
+  expect(found.map(d=>d.digits)).toEqual(['2','3','1','2026']);
+  for(const d of found){
+    expect(d.wrapped,`숫자 ${d.digits} 표시`).toBe(true);
+    expect(d.mode).toBe('vertical-rl');
+    if(d.digits.length<=2)expect(d.combine,`숫자 ${d.digits}`).toBe('all');
+    else expect(d.orient,`숫자 ${d.digits}`).toBe('upright');
+  }
+  // 글 자체는 그대로(찾기·복사·읽기 프로그램).
+  await expect(table.locator('tbody .biz-cv').filter({hasText:'가상 2026 정책 대응'})).toHaveText('가상 2026 정책 대응');
+  const m=await measure(table);
+  expect(m.cut,'세로 글씨 칸이 잘림').toBe(0);
+  expect(m.wide,'가로 넘침').toBeLessThanOrEqual(1);
+});
+test('1280: 숫자 표시는 가로 글씨에 아무 효과가 없다',async({page})=>{
+  const table=await open(page,1280,{names:NUM_NAMES});
+  const found=await digitsIn(table);
+  expect(found.length).toBe(4);
+  for(const d of found)expect([d.mode,d.combine,d.orient]).toEqual(['horizontal-tb','none','mixed']);
 });
