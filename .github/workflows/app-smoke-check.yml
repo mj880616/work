@@ -299,6 +299,9 @@ on:
       - 'tests/ci-e2e-signed-in.test.mjs'
       - 'tests/app-e2e/helpers/session-login.mjs'
       - 'tests/ci-e2e-draft-plan.test.mjs'
+      - 'scripts/ci/e2e-usage.mjs'
+      - 'scripts/ci/e2e-usage-preload.cjs'
+      - 'tests/ci-e2e-usage.test.mjs'
       - 'scripts/ci/e2e-flaky.mjs'
       - 'tests/ci-e2e-flaky.test.mjs'
       - 'tests/ci-fixtures/**'
@@ -671,6 +674,9 @@ on:
       - 'tests/ci-e2e-signed-in.test.mjs'
       - 'tests/app-e2e/helpers/session-login.mjs'
       - 'tests/ci-e2e-draft-plan.test.mjs'
+      - 'scripts/ci/e2e-usage.mjs'
+      - 'scripts/ci/e2e-usage-preload.cjs'
+      - 'tests/ci-e2e-usage.test.mjs'
       - 'scripts/ci/e2e-flaky.mjs'
       - 'tests/ci-e2e-flaky.test.mjs'
       - 'tests/ci-fixtures/**'
@@ -1024,6 +1030,8 @@ jobs:
         run: node --test tests/ci-e2e-signed-in.test.mjs
       - name: Check draft PR plan and main push queue (CI-초안관련만·CI-main연속merge)
         run: node --test tests/ci-e2e-draft-plan.test.mjs
+      - name: Check usage map record and merge (CI-사용지도)
+        run: node --test tests/ci-e2e-usage.test.mjs
       - name: Check flaky test detection (CI-흔들림막기)
         run: node --test tests/ci-e2e-flaky.test.mjs
       - name: Check files top row two-pane icon button (UI-파일검색줄)
