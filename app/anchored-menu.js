@@ -36,10 +36,12 @@ function position(){
   // UI-창잘림·끌어옮기기: the left edge comes from the width the menu was really drawn at (its CSS may make it wider than boxWidth),
   // so a menu opened from a button at the window's right edge is never cut. Menus have no title row and are not dragged.
   const at=active.at,margin=12,gap=at?2:4,vw=document.documentElement.clientWidth||innerWidth,floor=innerHeight-dock()-8;
+  // 폭을 먼저 정한 뒤 칸 자리를 잰다: 우클릭 자리에 붙인 칸(context-menu.js pinAt)은 메뉴의 그려진 폭으로 오른쪽 끝을 정하므로,
+  // 폭을 정하기 전에 재면 처음 열 때만 원래 폭으로 재어 어긋났다가 다음 틀에서 제자리로 뛰었다(STAB-흔들림 3654).
+  panel.style.width=Math.min(boxWidth,vw-margin*2)+'px';
   const t=at?{top:at.y,bottom:at.y,left:at.x,right:at.x}:active.trigger.getBoundingClientRect();
   let own=!at&&active.row?.isConnected?active.row.getBoundingClientRect():null;if(own&&own.height>160)own=null; // 줄이 아니라 큰 칸이면 ⋯ 자리 그대로
   const rect=own?{top:Math.min(t.top,own.top),bottom:Math.max(t.bottom,own.bottom),left:t.left,right:t.right}:t;
-  panel.style.width=Math.min(boxWidth,vw-margin*2)+'px';
   // STD-C12: 위아래 자리·높이는 공용 placeMenuBox(anchored-popup.js)가 정한다 — 안쪽 스크롤 없이 한 번에 다 보이게.
   const width=panel.getBoundingClientRect().width;
   panel.style.left=Math.max(margin,Math.min(at?rect.left:rect.right-width,vw-width-margin))+'px';
