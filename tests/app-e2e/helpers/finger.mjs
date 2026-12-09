@@ -42,8 +42,9 @@ export async function holdTouch(locator, ms = 650) {
 // 고른 뒤 고르기 막대 [메뉴]를 누른다(그 줄의 우클릭 메뉴와 같은 메뉴).
 // row: 줄 Locator, dots: 그 줄 안 ⋯ 선택자.
 // PCM3 고르기 막대 [메뉴](app/select-bar.js)와 열린 줄 메뉴 상자.
-export const SEL_BAR_MENU = '.kptu-selbar .kptu-sb-menu';
-const OPEN_MENUS = '#rowMenu, #luMorePanel, #luFolderMenu, #noteDocMenu, #forgetRowMenu, [role="menu"]';
+// 사진 폴더 고르기는 사진 화면 자기 막대(공용 고르기 막대가 아님)의 [메뉴](PCM5 — 줄 ⋯가 없는 줄은 그 줄 우클릭과 같은 메뉴).
+export const SEL_BAR_MENU = '.kptu-selbar .kptu-sb-menu, [data-photos-fact]:not([hidden]) [data-photos-fact-more]';
+const OPEN_MENUS = '#rowMenu, #luMorePanel, #luFolderMenu, #noteDocMenu, #forgetRowMenu, #rdRowMenu, #photosFolderMenu, #photosPhoneFolderMenu, #photosGdFolderMenu, [role="menu"]';
 export async function openRowMenuOn(row, dots) {
   const more = row.locator(dots).first();
   const fine = await row.page().evaluate(() => matchMedia('(any-pointer:fine)').matches);

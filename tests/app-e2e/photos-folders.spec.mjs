@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { openRowMenuOn } from './helpers/finger.mjs'; // PCM5: 넓은 화면·마우스 기기는 폴더 줄 ⋯ 없이 우클릭·꾹 눌러 고른 뒤 [메뉴]
 import { openHome } from './helpers/home-entry.mjs';
 import { installViewPrefsServer } from './helpers/view-prefs-server.mjs';
 import { clickView } from './helpers/shell-navigation.mjs';
@@ -132,7 +133,7 @@ for (const width of [412, 884, 1440]) {
       await expect(box.locator('.ft-folder .ft-name')).toHaveText(['2026', '여행', '제주']);
       await page.screenshot({ path: `test-results/ft-photos-tree-${width}.png` });
       await expect(path(page)).toHaveCount(0);
-      const enterPh = async id => { await box.locator(`[data-photos-fx-more="${id}"]`).click(); await page.locator('#photosFolderMenu').getByRole('button', { name: '이 폴더로 들어가기' }).click(); };
+      const enterPh = async id => { await openRowMenuOn(box.locator(`.ft-row[data-photos-folder="${id}"]`).first(), '[data-photos-fx-more]'); await page.locator('#photosFolderMenu').getByRole('button', { name: '이 폴더로 들어가기' }).click(); };
       await enterPh('S21');
       await expect(path(page)).toHaveText(at('카메라', '여행', '제주'));
       await expect.poll(() => ids(page)).toEqual(['C1']);
@@ -180,7 +181,7 @@ for (const width of [412, 884, 1440]) {
       // 폰: 위치 줄로 맨 위 폴더(= 나무)에 올라가 그 폴더 줄의 ⋯.
       await path(page).getByRole('button', { name: '카메라' }).click();
       await expect(path(page)).toHaveCount(0);
-      await root(page).locator('[data-photos-fx-more="S2"]').click();
+      await openRowMenuOn(root(page).locator('.ft-row[data-photos-folder="S2"]').first(), '[data-photos-fx-more]');
     }
     await expect(fm).toBeVisible();
     await expect(fm.locator('button')).toHaveText(['이 폴더로 들어가기', '새 폴더', '이름 바꾸기', '폴더로 옮기기…', '색 선택…', '위로', '삭제']); // UI-폴더누르기한규칙·UI-폴더이름펼치기(11/24): PC·폰 나무 ⋯ 메뉴 맨 위 [이 폴더로 들어가기]

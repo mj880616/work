@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { openRowMenuOn } from './helpers/finger.mjs';
 import { start, openFiles, treeGo } from './helpers/files-server.mjs';
 import { openHome } from './helpers/home-entry.mjs';
 import { installViewPrefsServer } from './helpers/view-prefs-server.mjs';
@@ -53,8 +54,9 @@ for (const width of [412, 1280]) test.describe(`다시 그려도 메뉴 자리 $
     await clickView(page, 'photos');
     await expect(page.locator('#photosView')).toBeVisible();
     await page.locator('[data-sf-tools="photos"] [data-photos-view]').selectOption('folders');
-    const more = page.locator('#photosRoot [data-photos-fx-more="S2"]').first(), panel = page.locator('#photosFolderMenu');
-    await more.click();
+    // PCM5(C11): 넓은 화면·마우스 기기는 폴더 줄 ⋯ 없이 그 줄 우클릭(메뉴 주인 = 줄) — 손가락 폰은 ⋯.
+    const row = page.locator('#photosRoot .ft-row[data-photos-folder="S2"]').first(), panel = page.locator('#photosFolderMenu');
+    const more = (await openRowMenuOn(row, '[data-photos-fx-more]')) === 'dots' ? row.locator('[data-photos-fx-more]') : row;
     await expect(panel).toBeVisible();
     await redraw(page, more, prefsReady(page));
     await expect(panel).toBeVisible();
