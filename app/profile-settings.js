@@ -2,7 +2,7 @@
 'use strict';
 // PROFILE-화면정리(docs/design/profile-screen-tidy.md): 이 모듈이 #profileView의 유일한 renderer다.
 // S71-35 ORG-조직관리로모으기(2026-11-26 사용자 결정): '담당조직 현황' 체크 칸과 '내 묶음' 칸은 내 프로필에서 없앴다(그리기·코드째).
-// 담당 추가·보관·삭제 등은 조직 관리 화면(suborganizations.js), 내 묶음은 조직 관리 목록 맨 아래 접힌 '내 묶음'(묶음 칸 모듈은 조직 관리가 부른다).
+// 담당 추가·보관·삭제 등은 조직 관리 화면(suborganizations.js). 내 묶음 칸은 ORGM1(2026-12-09)에서 조직 관리에서도 내렸다(서버는 그대로).
 // 담당 여부 저장(app_suborganization_assignees·app_profile_workplaces)·서버 함수는 그대로다 — 이 화면이 더는 쓰지 않을 뿐, 자료는 지우지 않는다.
 const rt=window.KPTURuntime;
 let user=null,workspaceId=null;
@@ -190,12 +190,13 @@ function installStatus(){import('./profile-status.js').then(m=>{statusMount=stat
 window.addEventListener('kptu:view-changed',e=>{if(e.detail?.view==='profile')statusMount?.refresh()});
 // S69 STORE-계정삭제: '계정' 장 끝 따로 떨어진 묶음의 [계정 삭제](account-delete.js가 줄·확인 창의 주인). 폰 앱·웹 모두.
 function installAccountDelete(){import('./account-delete.js').then(m=>m.mountAccountDelete($('#profileView [data-ps-account-delete]'))).catch(()=>{})}
-// S71-35: 옛 초대 링크(?view=profile&join=…)는 '내 묶음'이 옮겨 간 조직 관리로 넘긴다(주소의 join은 그대로 — 조직 관리의 내 묶음 칸이 읽자마자 지운다).
-function forwardInvite(){try{if(new URL(location.href).searchParams.has('join')&&window.KPTURouter?.current==='profile')window.KPTURouter.go('team',{replaceUrl:true})}catch{}}
+// ORGM1(2026-12-09 사용자 결정): 묶음 화면을 내려 옛 초대 링크(?view=profile&join=…)도 아무 일도 하지 않는다 — 주소에서 join만 지우고 내 프로필 그대로
+// (지우는 규칙은 collab-groups-model.mjs dropInviteToken 한 곳, 조직 관리도 같은 것을 부른다). 일반 스크립트라 동적 import.
+function dropInvite(){try{if(new URL(location.href).searchParams.has('join'))import('./collab-groups-model.mjs').then(m=>m.dropInviteToken()).catch(()=>{})}catch{}}
 async function boot(){
   installView();await slReady;renderRoot();renderAccountRows();installWidgetLine();installAccountDelete();
   show(window.KPTURouter?.current==='profile'?window.KPTURouter.sub||'':'');
-  forwardInvite();window.KPTURouter?.on?.('profile',forwardInvite);
+  dropInvite();window.KPTURouter?.on?.('profile',dropInvite);
   if(!(await context()))return false;
   // 사용 현황은 로그인·작업공간을 안 뒤에 붙인다(그 전 첫 읽기는 운영자 기능을 '없음'으로 잘못 알아 장을 닫을 수 있다).
   installStatus();bind();await load();window.KPTUProfileSettings={reload:load};return true;
