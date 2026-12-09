@@ -44,7 +44,7 @@ test('칸 글은 escape(파일 이름에 든 태그 글자를 그대로 보인�
   assert.match(html, /data-kind="pdf"/);
   assert.match(html, /2\.0 KB/);
   assert.match(pendingCellHtml({ name: '<i>.hwp' }, esc), /&lt;i&gt;\.hwp/);
-  assert.match(pendingCellHtml({ name: 'a.hwp' }, esc), /data-nb-pend-retry hidden>다시 업로드</);
+  assert.match(pendingCellHtml({ name: 'a.hwp' }, esc), /data-nb-pend-retry hidden>다시 올리기</);
 });
 
 test('[파일] 고르기 줄: 파일 칸 노트만, 최근 순, 이 보드에 있으면 고를 수 없음, 잠긴 노트는 빼고, 찾기', () => {

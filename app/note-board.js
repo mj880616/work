@@ -2367,7 +2367,7 @@ export function mountNoteBoard(box, {esc, cardText, onMenu = () => {}, onCardLab
   }
   // 다시 그린 뒤 열려 있던 선 메뉴: 그 선이 남아 있으면 새 값으로 다시, 없으면 닫는다.
   function keepMenu(id) { if (id && links.some(l => l.id === id)) { lineSel = id; const l = links.find(k => k.id === id); if (lineEls.has(id)) paintLine(l); refreshMenu(); } else closeLineMenu(); }
-  // BOARD-파일바로: 올리는 동안 놓은 자리에 미리 잡아 두는 칸(진행 막대). 실패하면 그 칸에 까닭 한 줄 + [다시 업로드]·[빼기].
+  // BOARD-파일바로: 올리는 동안 놓은 자리에 미리 잡아 두는 칸(진행 막대). 실패하면 그 칸에 까닭 한 줄 + [다시 올리기]·[빼기].
   // 판 좌표 그대로(카드와 같은 판 안 층) — 화면 이동·확대에도 같이 따라간다. 서버에 아무것도 쓰지 않는 표시일 뿐이다.
   function pendingFile(at, file) {
     const el = document.createElement('div');

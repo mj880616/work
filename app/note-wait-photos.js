@@ -1,8 +1,9 @@
 // 올리는 중인 노트 사진(S87-05): 노트 [저장]을 눌렀을 때 아직 다 못 올린 사진은 편집창을 닫은 뒤에도 뒤에서 올린다. 글에는 사진 자리(image.wait)가 저장돼 있고,
 // 올림이 끝나면 한 번에 그 자리의 주소를 채운다(ed-wait-model.mjs). 메모리뿐(기기 저장 없음) — 화면을 새로고침하거나 닫으면 올리던 것은 끊기고,
-// 자리는 글에 남아 '올리지 못한 사진'으로 보이며 수정에서 [다시 업로드]·[이 사진만 삭제]로 정리한다. 새로고침 전에는 먼저 묻는다(kptu:before-reload).
+// 자리는 글에 남아 '올리지 못한 사진'으로 보이며 수정에서 [다시 올리기]·[지우기]로 정리한다. 새로고침 전에는 먼저 묻는다(kptu:before-reload).
 // 올림은 노트마다 한 장씩 차례로(서버가 한 노트의 첨부를 한 번에 하나씩만 받는다) — 한 장이 실패해도 다음 장은 이어서 올린다.
 import {announceDock} from './upload-progress.js';
+import {RETRY_UPLOAD_WORD, DROP_FAILED_WORD} from './upload-label.mjs';
 
 export function createWaitLine({upload, fill, scope = () => '', say = announceDock}) {
   const items = new Map(); // 표 → {noteId, token, file, flight, status: 'going'|'failed', src, error}
@@ -41,7 +42,7 @@ export function createWaitLine({upload, fill, scope = () => '', say = announceDo
     if (failed.length) {
       const list = failed;
       say({text: `${word(list)}을 올리지 못했어요`, note: list[0].error?.message || '', error: true, ms: 0,
-        actions: [{label: '다시 업로드', aria: '못 올린 사진 다시 업로드', run: () => retry(list.map(it => it.token))}, {label: '이 사진만 삭제', aria: '못 올린 사진 자리 삭제', run: () => drop(list.map(it => it.token))}]});
+        actions: [{label: RETRY_UPLOAD_WORD, aria: `못 올린 사진 ${RETRY_UPLOAD_WORD}`, run: () => retry(list.map(it => it.token))}, {label: DROP_FAILED_WORD, aria: `못 올린 사진 자리 ${DROP_FAILED_WORD}`, run: () => drop(list.map(it => it.token))}]});
     } else if (ok) say({text: `${word([...done.values()].filter(Boolean))}을 올렸어요`});
   }
   async function finish(noteId, done) {
