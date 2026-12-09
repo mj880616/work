@@ -100,7 +100,9 @@ for(const width of [390,1280]){
   await expect(page.locator('#toast')).toContainText('저장된 노트입니다.');expect(f.writes).toEqual([]);
   // STAB-main간헐 1129: 다시 연 수정 칸은 보이기만 하고 글이 아직 안 들어온 순간이 있다 — 그때 친 글자는 뒤에 들어온 글에 덮인다.
   // 수정 칸에 그 노트 글이 다 들어온 것(끝 줄 글자)을 보고 치고, 친 글자가 칸에 있는 것을 보고 저장한다(보이는 글자 기준).
-  await noteMenuAction(page,'data-note-edit');await expect(noteField(page)).toBeVisible();await expect(noteField(page)).toContainText('아주긴주소');
+  await noteMenuAction(page,'data-note-edit');await expect(noteField(page)).toBeVisible();
+  // 반복 실행(spec-repeat 10번 중 1번)에서 긴 주소 줄 앞부분만 들어온 순간에 Ctrl+End를 눌러 덧붙인 줄이 주소 가운데에 끼었다 — 마지막 줄 전체가 들어온 것을 보고 친다.
+  await expect(noteField(page)).toContainText(store().find(r=>r.id==='n-plain').raw_text.split('\n').at(-1));
   await noteField(page).click();await page.keyboard.press('Control+End');await page.keyboard.press('Shift+Enter');await page.keyboard.insertText('덧붙인 줄');
   await expect(noteField(page)).toContainText('덧붙인 줄');
   await detail.locator('[data-note-save]').click();
