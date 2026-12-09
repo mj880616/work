@@ -43,6 +43,7 @@
 
 - 노트(`app_notes`) 칸 셋: `record_kind`(`org` 조직 노트 / `report_series` 묶음 노트 / `report` 회차·보고 노트 / 비움 = 보통 노트), `record_ref`(조직 id 또는 회의 id, 묶음은 비움), `record_props`(틀 칸 jsonb — 날짜·조직·사업 영역·회의 이름·회차·장소, 서버만 씀). 같은 조직·같은 회의에 노트 둘이 붙지 않게 유일 색인, 묶음은 (사업 영역, 회의 이름) 유일.
 - 폴더(`app_note_folders`) 칸 둘: `record_role`(`org_root` '조직 기록' / `report_root` '사업 보고' / `area` 사업 영역), `record_ref`(사업 영역 = 프로젝트 맨 위 id). 이름은 서버가 맞춤.
+- 맨 위 두 폴더 이름: 주인이 고친 이름(이름 바꾸기 칸 '대상 한 곳' + ' 기록', '기록 한 건') → 노조 낱말 묶음이 켜진 작업공간은 '조직 기록'·'사업 보고'(사용자 결정) → 그 밖은 WORK ON+ 기본 '관리 대상 기록'·'활동 기록'. 이름을 고치면 다음 기록 저장 때 따라감.
 - 날짜 줄 블록: 노트 본문(`doc`, ed1) 안 노드 `{"type":"recordLine","attrs":{"rid":<기록 id>,"date":"YYYY-MM-DD"},"content":[글]}`. 입력 화면의 상세 글은 바로 아래 `recordDetail`(attrs rid) 노드. 그 뒤 다음 날짜 줄 앞까지 사용자가 넣은 사진·글은 서버가 건드리지 않는다.
 - 사업 보고 노트: 틀 칸 = 회의 칸(날짜·제목·회의 이름·회차·장소·사업 영역). 본문 위 `recordBody`(attrs rid) 노드에 결과 글을 두고, 그 아래는 자유.
 - 서버 함수: 모두 `private` 스키마, SECURITY DEFINER·`search_path=''`·실행권 없음(트리거로만 불림). 같은 작업공간만 건드리고 클라이언트가 보낸 작업공간 값을 믿지 않는다(행의 workspace_id로만). 기존 정책·표 권한은 그대로, anon·PUBLIC 권한 없음.
