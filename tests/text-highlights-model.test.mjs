@@ -2,6 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {cleanQuote, tooLong, cleanMemo, edgesOf, cleanSource, highlightBody, locate, markRanges, noteOf, copyOf, hlHit, sourceLine, QUOTE_MAX, EDGE, HL_TYPES, sourceTag, quoteGone} from '../app/text-highlights-model.mjs';
+import {markPart, partOf, partName, memoPart, partGoneLine, partGone, PART_BODY, HL_PARTS, draftOf} from '../app/text-highlights-model.mjs';
 const WS = '21000000-0000-4000-8000-000000000001', ID = '31000000-0000-4000-8000-000000000001';
 
 test('quote cleaning keeps paragraphs and refuses empty or too long', () => {
@@ -207,4 +208,60 @@ test('V91-HL4: 번역 보기에서 칠한 줄은 번역 글에서만 자리가 �
   assert.equal(ko.slice(r.start, r.end), '공정한 임금을 요구했다');
   assert.equal(locate(en, h), null);
   assert.equal(locate(ko, {quote: 'fair wages'}), null);
+});
+
+// HLS1(요청 3946번): 읽을 거리 글 아래 AI 요약·시사점 칸 형광펜 — 칸 구분(source_part, DB 20261209230000)·메모의 칸·출처 한 줄·안내 글.
+const partSrc = (part) => ({type: 'outside', id: ID, title: '가상 글', media: '가상매체', date: '2026-12-09T00:00:00Z', url: 'https://example.org/a', ...(part === undefined ? {} : {part})});
+
+test('칸 이름은 요약·시사점 둘뿐, 나머지는 본문', () => {
+  assert.deepEqual([...HL_PARTS], ['summary', 'implications']);
+  for (const v of [null, undefined, '', 'body', 'SUMMARY', 'memo']) { assert.equal(markPart({source_part: v}), PART_BODY); assert.equal(partOf({part: v}), PART_BODY); }
+  assert.equal(markPart({source_part: 'summary'}), 'summary');
+  assert.equal(partOf({part: 'implications'}), 'implications');
+  assert.equal(partName({source_part: 'summary'}), '요약');
+  assert.equal(partName({source_part: 'implications'}), '시사점');
+  assert.equal(partName({}), '');
+});
+
+test('요약·시사점 칸 줄만 서버에 칸을 보낸다 — 본문 줄은 지금 모양 그대로(DB 적용 전에도 본문 칠하기는 된다)', () => {
+  const body = highlightBody(WS, partSrc(), '고른 글', {}, null, {kind: 'highlight', color: 'green'});
+  assert.equal('source_part' in body, false);
+  assert.equal('part' in cleanSource(partSrc()), false);
+  assert.equal('part' in cleanSource(partSrc('body')), false);
+  const sum = highlightBody(WS, partSrc('summary'), '고른 글', {}, null, {kind: 'highlight', color: 'green'});
+  assert.equal(sum.source_part, 'summary');
+  assert.equal(sum.mark_kind, 'highlight');
+  assert.equal(highlightBody(WS, partSrc('implications'), '고른 글').source_part, 'implications');
+  assert.equal('source_part' in highlightBody(WS, partSrc('other'), '고른 글'), false);
+});
+
+test('출처 한 줄·고른 글 사본에 칸 이름', () => {
+  assert.equal(sourceLine({source_media: '가상매체', source_date: '2026-12-09T00:00:00Z', source_title: '가상 글', source_part: 'summary'}), '가상매체 · 2026-12-09 · 가상 글 · 요약');
+  assert.equal(sourceLine({source_media: '가상매체', source_title: '가상 글'}), '가상매체 · 가상 글');
+  assert.equal(draftOf(partSrc('implications'), '고른 글').source_part, 'implications');
+  assert.equal('source_part' in draftOf(partSrc(), '고른 글'), false);
+});
+
+test('메모의 칸 = 그 메모를 덮는 형광 줄의 칸(본문이 덮으면 본문, 덮는 줄이 없으면 본문)', () => {
+  const pen = (id, quote, part) => ({id, source_type: 'outside', source_id: ID, quote, mark_kind: 'highlight', mark_color: 'yellow', ...(part ? {source_part: part} : {})});
+  const memo = quote => ({id: 'm', target_type: 'outside', target_id: ID, quote, body: '메모'});
+  const marks = [pen('a', '요약 첫 줄이에요', 'summary'), pen('b', '현장 모임 방식을 다시', 'implications'), pen('c', '본문 문장')];
+  assert.equal(memoPart(memo('요약 첫 줄'), marks), 'summary');
+  assert.equal(memoPart(memo('현장 모임'), marks), 'implications');
+  assert.equal(memoPart(memo('본문 문장'), marks), PART_BODY);
+  assert.equal(memoPart(memo('어디에도 없는 글'), marks), PART_BODY);
+  assert.equal(memoPart(memo(''), marks), PART_BODY);
+  // 같은 글자를 본문과 요약에 모두 칠했으면 본문(지금까지의 메모 그대로).
+  assert.equal(memoPart(memo('같은 글'), [pen('s', '같은 글자', 'summary'), pen('t', '같은 글자')]), PART_BODY);
+  // 다른 글·옛 밑줄 줄(형광 아님)은 보지 않는다.
+  assert.equal(memoPart(memo('요약 첫 줄'), [{...pen('x', '요약 첫 줄', 'summary'), source_id: '31000000-0000-4000-8000-000000000009'}]), PART_BODY);
+  assert.equal(memoPart(memo('요약 첫 줄'), [{...pen('y', '요약 첫 줄', 'summary'), mark_kind: null}]), PART_BODY);
+  // 두 칸이 모두 덮으면 더 좁게 덮는 줄의 칸.
+  assert.equal(memoPart(memo('모임'), [pen('w', '현장 모임 방식을 다시 살펴볼 만해요', 'summary'), pen('v', '모임 방식', 'implications')]), 'implications');
+});
+
+test('자리를 못 찾을 때 안내 글', () => {
+  assert.equal(partGoneLine('summary', 2), '요약이 새로 만들어져 형광펜 2개 자리를 못 찾았어요 · 형광펜·메모는 밑줄 목록에 그대로 있어요');
+  assert.equal(partGoneLine('implications', 1), '시사점이 새로 만들어져 형광펜 1개 자리를 못 찾았어요 · 형광펜·메모는 밑줄 목록에 그대로 있어요');
+  assert.equal(partGone('summary'), '요약이 새로 만들어져 형광펜 자리를 못 찾았어요 · 형광펜은 그대로 있어요');
 });

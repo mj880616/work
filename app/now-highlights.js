@@ -1,6 +1,6 @@
 import {waitHtml, failHtml, emptyHtml} from './wait-state.js';
 import {loadHighlights, highlightsNow, onHighlightRows, openMarkMenu, noteWithNotice, rowMemoText} from './text-highlights.js';
-import {hlHit, shortDay, rowColorClass} from './text-highlights-model.mjs';
+import {hlHit, shortDay, rowColorClass, partName} from './text-highlights-model.mjs';
 import {lockedLineHtml} from './locked-line.mjs';
 // S53-5 NEWS-밑줄모으기 ③(시안 docs/design/mockups/news-highlights.html ③): News [밑줄] 탭. 이 칸(box)의 유일한 그리기 주인.
 // - 새 것이 위. 줄 = 고른 글(옛 밑줄은 갈색 띠, 형광 줄은 그 형광 색 띠 — V91-HL4) · 메모 · 매체 · 날짜 · 제목. 줄을 누르면 그 글의 그 자리로(onOpen), ⋯ = 메모·노트로·복사·지우기(밑줄 메뉴와 같은 부품).
@@ -17,7 +17,9 @@ const TYPE_LABEL = Object.freeze({telegram: '텔레그램', note: '노트'});
 // src: 메타 줄 맨 앞 출처 꼬리표(노트 › 밑줄 목록의 노트·News·텔레그램, S62-17) — 매체 이름이 같으면 한 번만.
 export function highlightRowHtml(h, {picking = false, picked = false, tag = '', gone = false, src = ''} = {}) {
   const media = h.source_media || TYPE_LABEL[h.source_type] || '';
-  const meta = [src ? `<b class="nh-src">${esc(src)}</b>` : '', ...[media === src ? '' : media, shortDay(h.source_date || h.created_at), h.source_title || ''].filter(Boolean).map(esc)].filter(Boolean);
+  // HLS1: 요약·시사점 칸에 칠한 줄은 메타 줄 끝에 그 칸 이름(본문 줄은 없음).
+  const pn = partName(h);
+  const meta = [src ? `<b class="nh-src">${esc(src)}</b>` : '', ...[media === src ? '' : media, shortDay(h.source_date || h.created_at), h.source_title || ''].filter(Boolean).map(esc), pn ? `<b class="nh-part" data-nh-part="${esc(h.source_part)}">${esc(pn)}</b>` : ''].filter(Boolean);
   const pick = picking ? `<input type="checkbox" class="nh-pick" data-nh-pick="${esc(h.id)}" aria-label="이 밑줄 선택"${picked ? ' checked' : ''}>` : '';
   // V91-HL4: 형광 줄은 줄 앞 띠 = 그 형광 색(hl-c-<색>, 옛 밑줄은 갈색 띠 그대로), 메모 = 그 자리에 단 메모(rowMemoText).
   const color = rowColorClass(h), memo = rowMemoText(h);

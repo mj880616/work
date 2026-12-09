@@ -3,7 +3,7 @@ import {createAnchoredMenu} from './anchored-menu.js';
 import {copyText} from './copy-text.js';
 import {articleOf, knownArticleId} from './feed-shared.js';
 import {notify, askText, askConfirm} from './small-notice.js';
-import {highlightBody, edgesOf, markRanges, spotOf, jumpDelta, noteOf, copyOf, cleanMemo, draftOf, replyNoteOf, MEMO_MAX, MARK_COLORS, MARK_COLOR_NAMES, markColor, markToken, isNewColor, memoQuote, memoSpots, memosUnderMark, isHighlight, isCollected, lastColor, highlightAt, memosOfRow} from './text-highlights-model.mjs';
+import {highlightBody, edgesOf, markRanges, spotOf, jumpDelta, noteOf, copyOf, cleanMemo, draftOf, replyNoteOf, MEMO_MAX, MARK_COLORS, MARK_COLOR_NAMES, markColor, markToken, isNewColor, memoQuote, memoSpots, memosUnderMark, isHighlight, isCollected, lastColor, highlightAt, memosOfRow, locate, PART_BODY, markPart, partOf, memoPart} from './text-highlights-model.mjs';
 import {loadMemos, memosNow, onMemos, leaveMemo, removeMemo, restoreMemo, editMemo as rewriteMemo} from './memo-store.js';
 import {openRowMenu, bindRowMenuInput} from './row-menu.js';
 import {MEMO_TYPES} from './memo-model.mjs';
@@ -66,10 +66,15 @@ export function loadHighlights({force = false} = {}) {
 const collected = () => (rows ? rows.filter(isCollected) : rows);
 export const highlightsNow = () => collected();
 export const sourceHighlights = (type, id) => (rows || []).filter(h => isCollected(h) && h.source_type === type && h.source_id === id);
-export const sourceMarks = (type, id) => (rows || []).filter(h => h.source_type === type && h.source_id === id);
+// HLS1: 글 칸에 칠할 줄 = 그 칸(part — 본문 'body'·'summary' 요약·'implications' 시사점) 줄만. 부르는 곳이 칸을 말하지 않으면 본문
+// (본문 글 칸·본문 고치기의 '사라질 밑줄' 셈이 요약·시사점 줄을 섞지 않게). allSourceMarks = 그 글의 모든 칸 줄.
+export const allSourceMarks = (type, id) => (rows || []).filter(h => h.source_type === type && h.source_id === id);
+export const sourceMarks = (type, id, part = PART_BODY) => allSourceMarks(type, id).filter(h => markPart(h) === part);
+// 그 글 그 칸의 메모(고른 글이 있는 것만). 메모의 칸은 그 메모를 덮는 형광 줄의 칸(memoPart).
+const partMemos = (type, id, part) => { const all = allSourceMarks(type, id); return (memosNow() || []).filter(m => m.target_type === type && m.target_id === id && m.quote && memoPart(m, all) === part); };
 export const highlightById = id => (rows || []).find(h => h.id === id) || null;
 // V91-HL4: 목록 줄·[노트로]에 보일 메모 — 옛 밑줄은 그 줄의 memo 칸, 형광 줄은 그 자리에 단 메모(메모 표, memosOfRow)를 쓴 차례로.
-export const rowMemos = h => memosOfRow(h, memosNow(), sourceMarks(h?.source_type, h?.source_id));
+export const rowMemos = h => memosOfRow(h, partMemos(h?.source_type, h?.source_id, markPart(h)), sourceMarks(h?.source_type, h?.source_id, markPart(h)));
 export const rowMemoText = h => (h?.memo ? String(h.memo) : rowMemos(h).map(m => String(m.body || '').trim()).filter(Boolean).join(' · ') || '');
 // 목록(밑줄 줄)이 다시 그려질 때: 밑줄 목록이 바뀌거나 메모 목록이 바뀌면(형광 줄 메모가 줄에 보이므로). 메모는 한 번 읽어 둔다.
 export function onHighlightRows(fn) {
@@ -102,6 +107,8 @@ export async function removeHighlight(id) {
   rows = (rows || []).filter(h => h.id !== id);
   emit();
 }
+// 지운 줄을 되돌릴 때 같은 출처·같은 칸으로 다시 넣는다.
+const srcOfRow = h => ({type: h.source_type, id: h.source_id, title: h.source_title, media: h.source_media, date: h.source_date, url: h.source_url, part: markPart(h)});
 // 밑줄 여러 개(또는 저장 전 고른 글 하나)를 노트 하나로.
 export async function sendToNote(list) {
   const n = noteOf((Array.isArray(list) ? list : []).map(h => (h && !h.memo && isHighlight(h) ? {...h, memo: rowMemoText(h) || null} : h)));
@@ -127,7 +134,7 @@ export async function deleteHighlight(h, anchor) {
   if (!(await askConfirm(anchor, {text: '이 밑줄을 삭제할까요?', note: h.memo ? '메모도 함께 삭제돼요' : '', ok: '삭제'}))) return false;
   try { await removeHighlight(h.id); }
   catch (e) { notify(failNote(e), {error: true, record: false}); return false; }
-  const src = {type: h.source_type, id: h.source_id, title: h.source_title, media: h.source_media, date: h.source_date, url: h.source_url};
+  const src = srcOfRow(h);
   notify('밑줄을 삭제했어요', {label: '밑줄 삭제', undo: async () => { await addHighlight(src, h.quote, {prefix: h.quote_prefix || '', suffix: h.quote_suffix || ''}, h.memo); }});
   return true;
 }
@@ -151,9 +158,11 @@ export async function replyFromSelection(info) {
 // 글 안에 칠하는 표시(같은 표, mark_kind 'highlight'). 내 작업공간 주인만(기존 RLS 그대로). 칠하기 = 저장 — 모아 보기에도 나온다(V91-HL4). 메모는 메모 표(결정 G).
 // 색 기억 = 가장 최근에 칠하거나 색을 바꾼 형광 줄의 색(서버 줄 — 기기 저장 없음, 다른 기기에서도 같다).
 const markFail = e => (e?.status === 400 ? '형광펜을 아직 쓸 수 없어요 · 곧 열려요' : failNote(e));
+// HLS1: 요약·시사점 칸 줄은 서버 칸(source_part, DB 20261209230000)이 적용되기 전에는 거절된다 — 깨지지 않고 한 줄 안내만(본문 칠하기는 그대로).
+export const PART_REFUSED = '요약·시사점 칸 형광펜은 아직 쓸 수 없어요 · 곧 열려요';
 // V89-HL2: 새 세 색(진한 초록·파랑·분홍)은 서버 검사(DB 20261208170000)가 적용되기 전에는 거절된다 — 깨지지 않고 한 줄 안내만.
 export const NEW_COLOR_REFUSED = '이 색은 아직 저장되지 않아요 · 옅은 네 색이나 진한 노랑으로 칠해 주세요';
-const colorFail = (e, color) => (e?.status === 400 && isNewColor(color) ? NEW_COLOR_REFUSED : markFail(e));
+const colorFail = (e, color, part = PART_BODY) => (e?.status === 400 && part !== PART_BODY ? PART_REFUSED : e?.status === 400 && isNewColor(color) ? NEW_COLOR_REFUSED : markFail(e));
 let usedNow = ''; // 이 탭에서 막 쓴 색(칠한 표시를 다 지워도 이어 쓰게). 서버 줄에서 읽은 색이 기본.
 window.addEventListener('kptu:session-changed', () => { usedNow = ''; });
 export const markLastColor = () => usedNow || lastColor(rows);
@@ -162,7 +171,7 @@ export async function saveMark(info, color, {quiet = false} = {}) {
   const full = info.zoneEl?.textContent || '';
   let row;
   try { row = await addHighlight(info.source, info.quote, edgesOf(full, info.start, info.end), null, {kind: 'highlight', color: markColor(color)}); }
-  catch (e) { notify(e?.message === 'shape' ? '선택한 글을 칠할 수 없어요' : colorFail(e, markColor(color)), {error: true, record: false}); return null; }
+  catch (e) { notify(e?.message === 'shape' ? '선택한 글을 칠할 수 없어요' : colorFail(e, markColor(color), partOf(info.source)), {error: true, record: false}); return null; }
   usedNow = markColor(row.mark_color);
   if (!quiet) notify(`형광펜 · ${MARK_COLOR_NAMES[markColor(row.mark_color)]}`, {ms: 5000, label: '형광펜', undo: async () => { await removeHighlight(row.id); }});
   return row;
@@ -188,9 +197,9 @@ function memosOfMark(h) {
   const src = zone ? zoneSourceOf(zone) : null;
   // V91-HL4: 글 칸 밖(밑줄 목록 ⋯ [삭제])에서 지우면 그 줄에 붙어 보이던 메모(rowMemos)를 함께 지운다.
   if (!zone || !src?.id) return rowMemos(h);
-  const mine = (memosNow() || []).filter(m => m.target_type === src.type && m.target_id === src.id && m.quote);
+  const mine = partMemos(src.type, src.id, markPart(h));
   if (!mine.length) return [];
-  const others = sourceMarks(h.source_type, h.source_id).filter(x => isHighlight(x) && x.id !== h.id);
+  const others = sourceMarks(h.source_type, h.source_id, markPart(h)).filter(x => isHighlight(x) && x.id !== h.id);
   return memosUnderMark(zone.textContent, mine, h, others);
 }
 // 지우기: 확인 없이 지우고 [되돌리기](5초 — 같은 글·같은 색으로 다시 칠하고, 함께 지운 메모도 되살림).
@@ -201,7 +210,7 @@ export async function eraseMark(h) {
   catch (e) { notify(failNote(e), {error: true, record: false}); return false; }
   const gone = [];
   for (const m of memos) { try { if (await removeMemo(m.id)) gone.push(m); } catch { /* 아래에서 알린다 */ } }
-  const src = {type: h.source_type, id: h.source_id, title: h.source_title, media: h.source_media, date: h.source_date, url: h.source_url};
+  const src = srcOfRow(h);
   const left = memos.length - gone.length; // 서버가 못 지운 메모(알림 한 줄에 함께 알림 — 알림은 한 번에 하나만 보인다)
   const text = (gone.length ? '형광펜과 메모를 삭제했어요' : '형광펜을 삭제했어요') + (left ? ` · 메모 ${left}개는 남았어요 · 메모 탭에서 삭제해 주세요` : '');
   notify(text, {ms: 5000, label: gone.length ? '형광펜·메모 삭제' : '형광펜 삭제', undo: async () => {
@@ -227,11 +236,14 @@ export async function memoFromSelection(info) {
   const anchor = info?.anchor?.isConnected && !info.anchor.closest('[hidden]') ? info.anchor : null;
   const body = cleanMemo(await askText(anchor, {text: '메모', placeholder: '생각을 한 줄', max: MEMO_MAX, ok: '저장'}));
   if (!body) return null;
+  // HLS1: 요약·시사점 칸 메모는 그 칸 형광 줄이 있어야 그 칸 메모로 보인다(memoPart) — 칠하기를 먼저 하고, 못 칠하면 메모도 남기지 않는다(안내는 saveMark가).
+  const inPart = partOf(src) !== PART_BODY;
+  if (inPart && !info.mark && !(await saveMark(info, markLastColor(), {quiet: true}))) return null;
   let saved;
   try { await loadMemos(); saved = await leaveMemo({type: src.type, id: src.id, title: src.title || null}, body, {quote}); }
   catch (e) { notify(e?.message && !e?.status ? e.message : '메모를 저장하지 못했어요 · 잠시 뒤 다시', {error: true, record: false}); return null; }
   notify('메모를 남겼어요', {ms: 5000, label: '메모', undo: async () => { await removeMemo(saved.id); }});
-  if (!info.mark && info.zoneEl) void saveMark(info, markLastColor(), {quiet: true});
+  if (!inPart && !info.mark && info.zoneEl) void saveMark(info, markLastColor(), {quiet: true});
   return saved;
 }
 // 고른 글 줄(text-select-bar.js)에 주는 형광펜·메모 묶음. 글 칸 주인은 bindSelectZone(…, {marks: markActions})로 켠다.
@@ -248,6 +260,8 @@ export function paintMarks(zoneEl, list) {
   if (list?.length) paintPens(zoneEl, list);
   paintMemoLines(zoneEl);
 }
+// HLS1: 글 칸 글자에서 자리를 못 찾는 줄(칸 글이 다시 만들어짐 — 요약 갱신). 부른 칸 주인이 그 칸 아래 한 줄 안내를 그린다.
+export const unplaced = (zoneEl, list) => (zoneEl ? (list || []).filter(h => !locate(zoneEl.textContent, h)) : []);
 function paintPens(zoneEl, list) {
   const nodes = [];
   const walker = document.createTreeWalker(zoneEl, NodeFilter.SHOW_TEXT);
@@ -298,7 +312,7 @@ function paintMemoLines(zoneEl) {
   if (!src?.id || !MEMO_TYPES.includes(src.type)) { memoZones.delete(zoneEl); return; }
   memoZones.add(zoneEl);
   if (!memosAsked) { memosAsked = true; void loadMemos().catch(() => {}); }
-  const mine = (memosNow() || []).filter(m => m.target_type === src.type && m.target_id === src.id && m.quote);
+  const mine = partMemos(src.type, src.id, partOf(src));
   if (!mine.length) return;
   const full = zoneEl.textContent, pre = /^pre/.test(getComputedStyle(zoneEl).whiteSpace || '');
   for (const spot of memoSpots(full, mine)) {
@@ -453,12 +467,12 @@ function textRect(zoneEl, start, end) {
   try { r.setStart(from.n, from.o); r.setEnd(to.n, to.o); } catch { return null; }
   return r.getClientRects()[0] || null;
 }
-export async function revealMark(zoneEl, id, {final = false} = {}) {
+export async function revealMark(zoneEl, id, {final = false, gone = REVEAL_GONE} = {}) {
   if (!zoneEl || !id) return false;
   const marks = [...zoneEl.querySelectorAll(`mark.hl-mark[data-hl-id="${CSS.escape(id)}"]`)];
   const row = highlightById(id);
   const spot = marks.length || !row ? null : spotOf(zoneEl.textContent, row);
-  if (!marks.length && !spot) { if (final) notify(REVEAL_GONE, {record: false}); return false; }
+  if (!marks.length && !spot) { if (final) notify(gone, {record: false}); return false; }
   let moved = true;
   const stop = () => { moved = false; };
   const events = ['wheel', 'touchstart', 'keydown', 'pointerdown'];
@@ -466,7 +480,7 @@ export async function revealMark(zoneEl, id, {final = false} = {}) {
   try { await imagesReady(zoneEl); } finally { for (const t of events) window.removeEventListener(t, stop); }
   if (!zoneEl.isConnected) return null; // 기다리는 사이 글 칸이 다시 그려졌다 — 부른 쪽이 새 칸에서 다시 부른다
   const rect = marks.length ? marks[0].getClientRects()[0] || marks[0].getBoundingClientRect() : textRect(zoneEl, spot.start, spot.end);
-  if (!rect) { if (final) notify(REVEAL_GONE, {record: false}); return false; }
+  if (!rect) { if (final) notify(gone, {record: false}); return false; }
   if (moved) {
     const sc = scrollerOf(zoneEl), box = sc?.getBoundingClientRect();
     const top = sc ? box.top : probePx(zoneEl, 'var(--kptu-stick-top,0px)'), bottom = sc ? box.bottom : innerHeight - probePx(zoneEl, 'calc(var(--kptu-mobile-tab-height,0px) + env(safe-area-inset-bottom,0px))');
