@@ -312,12 +312,24 @@ export function pcMoveFor(layout, id, slot) {
   return a === 'rest' ? after('rest', prev) : before('rest', next);
 }
 // 폰 하단바에서 이 화면이 어느 칸의 것인가. 칸 이름은 항목 id. 하단바에 없는 화면은 null([메뉴] 칸이 지금 화면).
-export function barItemForView(layout, view, noteMode = false) {
-  const bar = normalizeLayout(layout).bar;
+export const barItemForView = (layout, view, noteMode = false) => barItemIn(normalizeLayout(layout).bar, view, noteMode);
+// FBB1 펼친폴드하단바(요청 3951번): 펼친 폴드(screen-width.mjs WIDE_BAR_QUERY)의 폰 하단바는 저장된 하단바 칸 + 그 다음 WIDE_BAR_EXTRA개다.
+// '그 다음'은 메뉴 수정의 사용자 순서(위 메뉴 → 아래 붙는 메뉴, 숨긴 메뉴 제외) 그대로이고, 저장 칸은 새로 만들지 않는다(bar·BAR_MAX 그대로).
+// 하단바로 올라간 칸은 [메뉴] 창 목록에서 빠진다(같은 메뉴가 두 번 보이지 않게). layout은 화면에 그리는 순서(withFeatures 결과)를 그대로 받는다.
+// fromRest·fromTail: 위 메뉴·아래 칸 맨 앞에서 하단바로 올라간 개수([메뉴] 창 끌기의 자리 번호를 저장 순서 자리로 바꿀 때 쓴다).
+export const WIDE_BAR_EXTRA = 2;
+export function phoneSplit(layout, wide = false) {
+  const bar = [...(layout?.bar || [])], rest = [...(layout?.rest || [])], tail = [...(layout?.tail || [])];
+  if (!wide) return {bar, rest, tail, fromRest: 0, fromTail: 0};
+  const fromRest = Math.min(WIDE_BAR_EXTRA, rest.length), fromTail = Math.min(WIDE_BAR_EXTRA - fromRest, tail.length);
+  return {bar: [...bar, ...rest.slice(0, fromRest), ...tail.slice(0, fromTail)], rest: rest.slice(fromRest), tail: tail.slice(fromTail), fromRest, fromTail};
+}
+// 하단바 칸 목록(그려진 그대로, 펼친 폴드면 +2 포함)에서 이 화면이 어느 칸의 것인가.
+export function barItemIn(bar, view, noteMode = false) {
   if (noteMode) return bar.includes('note') ? 'note' : null;
   for (const id of bar) {
     const item = KNOWN.get(id);
-    if (id === 'note') continue;
+    if (!item || id === 'note') continue;
     if (item.view === view || item.group?.includes(view)) return id;
   }
   return null;

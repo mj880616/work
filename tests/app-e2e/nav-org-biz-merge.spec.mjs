@@ -51,8 +51,13 @@ async function expectTab(page, id) {
     await expect(page.locator('#journalRoot [data-journal-day]')).toBeHidden();
   }
 }
+// FBB1 펼친폴드하단바: 펼친 폴드(600~760px)는 기본 구성의 [읽기]·[조직·사업]이 하단바로 올라가 [메뉴] 창에 없다(menu-model.mjs phoneSplit).
+// 그래서 폰 폭의 '메뉴'는 하단바 칸 + [메뉴] 창 줄이다.
+const BAR = '#appView .mobile-tabs';
 async function openOrgBizMenu(page, width) {
   if (width > 760) { await page.locator('#appView > .app-nav .nav-btn[data-view="team"]').click(); return; }
+  const inBar = page.locator(`${BAR} button[data-view="team"]`);
+  if (await inBar.count()) { await inBar.click(); return; }
   await page.locator('#mobileMenuTab').click();
   await page.locator(`${SHEET} button[data-view="team"]`).click();
 }
@@ -77,7 +82,7 @@ for (const width of [412, 690, 1280]) test(`${width}: 메뉴 [조직·사업] �
   await expect(tabs(page, '#homeView')).toBeHidden();
   await expect(page.locator('#journalRoot')).toHaveAttribute('data-journal-mode', 'day');
   // 메뉴에는 [조직·사업] 한 칸(옛 두 칸 없음).
-  const nav = width > 760 ? page.locator('#appView > .app-nav .nav-btn') : page.locator(`${SHEET} button`);
+  const nav = width > 760 ? page.locator('#appView > .app-nav .nav-btn') : page.locator(`${BAR} button:not(#mobileMenuTab), ${SHEET} button`);
   if (width <= 760) await page.locator('#mobileMenuTab').click();
   const names = (await nav.allTextContents()).map(t => t.trim());
   expect(names.filter(t => t === '조직·사업')).toHaveLength(1);

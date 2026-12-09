@@ -41,7 +41,8 @@ for(const width of [390,760,761,1024,1440])test(`home and navigation at ${width}
   await expect(page.locator('#mobileMenuTab')).toBeVisible({visible:mobile});
   await expect(page.locator('#appView>.app-nav')).toBeVisible({visible:!mobile});
   if(mobile){
-    expect(await page.locator('.mobile-tabs > button:not(#mobileMenuTab)').evaluateAll(ns=>ns.map(n=>n.dataset.view||n.dataset.basketKindNav))).toEqual(['home','note','calendar','files','photos']);
+    // FBB1 펼친폴드하단바: 펼친 폴드(600~760px)는 기본 구성 다음 2칸([읽기]·[조직·사업])이 하단바에 더 들어간다(menu-model.mjs phoneSplit).
+    expect(await page.locator('.mobile-tabs > button:not(#mobileMenuTab)').evaluateAll(ns=>ns.map(n=>n.dataset.menuId||n.dataset.view||n.dataset.basketKindNav))).toEqual(width>=600?['home','note','calendar','files','photos','read','team']:['home','note','calendar','files','photos']);
     const box=await page.locator('.mobile-tabs').boundingBox();expect(box.y+box.height).toBe(844);expect(box.height).toBe(48); // S48-6 하단바 44px → S49-8 UI-하단바위여백: 아이콘 위 4px 더해 48px
     for(const view of tabs){
       const tab=page.locator(`.mobile-tabs [data-view="${view}"]`),r=await tab.boundingBox();expect(r.width).toBeGreaterThanOrEqual(44);expect(r.height).toBeGreaterThanOrEqual(44);
