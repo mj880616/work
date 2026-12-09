@@ -1,3 +1,5 @@
+// 자르기 창 두 가지(한 부품): ① openImageCrop — 혼자 놓인 사진을 잘라 새 사진 한 장으로(아래), ② openFrameCrop — 사진 묶음 칸에 맞춰 확대·옮겨
+// 자른 자리만 정한다(원본 그대로, 맨 아래). 창 틀·기다림·시간 제한·닫힘 처리는 둘이 같은 것을 쓴다. 보드 사진 자르기(#3673)도 이 부품을 쓴다.
 // NOTE-사진자르기(명진 12/5 "사진 자르기 가능하게. 넣은 후 잘라서 본문에 쓰기"): 노트 본문 사진의 블록 메뉴 [자르기] → 이 창.
 // 사진을 읽어 와(load) 자르기 틀을 보여 주고, [적용]을 누르면 틀 안만 다시 그린 JPEG 한 장을 만들어 commit(file)에 넘긴다.
 // commit은 노트의 기존 [사진] 길(비공개 노트 첨부 올리기)이고, 성공하면 본문의 그 사진 마디가 새 파일을 가리키게 바뀐다(ed-editor.js).
@@ -7,7 +9,8 @@
 import {openFormModal} from './small-form-modal.js';
 import {partStyles} from './part-styles.js';
 import {waitEl, failEl} from './wait-state.js';
-import {RATIOS, HANDLES, ratioValue, fullRect, isFull, clampRect, applyRatio, moveRect, resizeRect, keyRect, outputSize, fitScale, cropName, JPEG_QUALITY} from './note-image-crop-model.mjs';
+import {RATIOS, HANDLES, ratioValue, fullRect, isFull, clampRect, applyRatio, moveRect, resizeRect, keyRect, outputSize, fitScale, cropName, JPEG_QUALITY,
+  FRAME_RATIO, ZOOM_MIN, ZOOM_MAX, ZOOM_STEP, frameStart, frameSaved, frameFit, framePan, frameZoom, sameFrame, frameBox} from './note-image-crop-model.mjs';
 
 await partStyles('note-image-crop');
 const READ_MAX = 2400;           // 읽은 사진의 긴 변 상한(메모리 절약)
@@ -171,5 +174,166 @@ export async function openImageCrop({load, commit, trigger = document.activeElem
 
   const value = await result;
   if (source) source.width = source.height = 0; // 메모리에서 버림
+  return value;
+}
+
+// ── ② 칸에 맞춰 자르기(NOTE-사진칸자르기, 이슈 3663 "노트 사진을 눌러 확대·축소하고 그 칸 크기에 맞게 잘라 쓴다. 원본 보존").
+// 사진 묶음 칸(4:3)과 같은 비율의 칸을 가운데 두고, 칸 밖으로 넘친 사진은 어둡게 보여 준다. 사진을 끌어 옮기고(손가락·마우스·펜),
+// 두 손가락 벌리기·휠·[−][+]·밀대로 확대·축소, [처음으로]는 꽉 참·가운데. 키보드: 칸에서 화살표(옮기기, Shift 크게)·+/−(확대·축소)·0(처음으로).
+// [적용]은 사진 파일을 만들지 않고 자른 자리(배율·보이는 부분)만 돌려준다 — 부르는 쪽이 사진 마디 값(zoom·posx·posy)으로 노트 내용에 저장한다(서버 저장, 기기에 남기지 않음).
+// 원본 사진은 그대로라 다시 열면 저장한 자리에서 시작하고, 언제든 처음부터 다시 맞출 수 있다. 취소·✕·Esc·뒤로가기는 아무것도 바꾸지 않는다.
+const WHEEL_K = 0.0015;          // 휠 한 칸(100) ≈ 16% 확대
+/**
+ * @param {{load: () => Promise<string|null>, start?: {zoom?: number, posx?: number, posy?: number}, ratio?: number, trigger?: Element}} o
+ * load: 사진 주소(blob: 또는 https, 화면에 그리기만 하고 픽셀은 읽지 않는다). start: 저장돼 있던 값(사진 마디 attrs).
+ * @returns {Promise<{zoom: number|null, posx: number|null, posy: number|null}|null>} 적용이면 저장할 값(기본값은 null), 닫기·취소·바뀐 것 없음이면 null.
+ */
+export async function openFrameCrop({load, start = {}, ratio = FRAME_RATIO, trigger = document.activeElement}) {
+  const first = frameStart(start);
+  let st = {...first}, W = 0, H = 0, Fw = 0, Fh = 0, ready = false, done = false, finish;
+  const result = new Promise(resolve => { finish = value => { if (!done) { done = true; resolve(value); } }; });
+  let stage, frame, img, zoomRange, zoomText, bar;
+  const paint = () => {
+    if (!ready || !img) return;
+    const g = frameFit(W, H, Fw, Fh, st);
+    img.style.width = g.w + 'px'; img.style.height = g.h + 'px';
+    img.style.transform = `translate(${g.left}px, ${g.top}px)`;
+    const pct = Math.round(st.z * 100);
+    if (zoomRange && Number(zoomRange.value) !== pct) zoomRange.value = String(pct);
+    if (zoomText) zoomText.textContent = pct + '%';
+    for (const b of bar.querySelectorAll('[data-nfc-step]')) b.disabled = b.dataset.nfcStep === '-' ? st.z <= ZOOM_MIN + 1e-6 : st.z >= ZOOM_MAX - 1e-6;
+    const saved = frameSaved(st);
+    frame.setAttribute('aria-label', `자를 칸: ${pct}%, 가로 ${saved.posx ?? 50}%·세로 ${saved.posy ?? 50}% 자리 (화살표 키로 옮기기, +·− 키로 확대·축소)`);
+  };
+  const layout = () => {
+    if (!ready || !stage?.isConnected) return;
+    const room = stage.parentElement.getBoundingClientRect();
+    const pad = Math.max(12, Math.min(48, Math.round(room.width * 0.06))); // 칸 둘레로 넘친 사진이 조금 보이게
+    const box = frameBox(Math.max(120, room.width - pad * 2), Math.max(90, Math.min(window.innerHeight * 0.55, 560) - pad * 2), ratio);
+    Fw = box.w; Fh = box.h;
+    stage.style.width = (Fw + pad * 2) + 'px'; stage.style.height = (Fh + pad * 2) + 'px';
+    for (const el of [frame, img.parentElement]) { el.style.left = pad + 'px'; el.style.top = pad + 'px'; el.style.width = Fw + 'px'; el.style.height = Fh + 'px'; }
+    paint();
+  };
+  const setZoom = (z, fx, fy) => { st = frameZoom(W, H, Fw, Fh, st, z, fx, fy); paint(); };
+  const ui = openFormModal({
+    id: 'noteFrameCropModal', title: '사진 자르기', okLabel: '적용', className: 'ncrop nfc', trigger,
+    foot: '끌어 옮기고, 두 손가락·휠·[−][+]로 확대·축소해요. 원본 사진은 그대로 남아요.',
+    fill(body) {
+      body.innerHTML = `<div class="ncrop-wrap"><div class="nfc-stage" data-nfc-stage hidden><div class="nfc-anchor" aria-hidden="true"><img class="nfc-img" data-nfc-img alt="" draggable="false"></div>
+<div class="nfc-frame" data-nfc-frame tabindex="0" role="group"></div></div><div class="ncrop-wait" data-ncrop-wait></div></div>
+<div class="ncrop-bar nfc-bar" data-nfc-bar hidden><span class="nfc-zoom" role="group" aria-label="확대·축소"><button type="button" class="ds-chip nfc-step" data-nfc-step="-" aria-label="축소">−</button>
+<input type="range" class="nfc-range" data-nfc-range min="${ZOOM_MIN * 100}" max="${ZOOM_MAX * 100}" step="5" value="100" aria-label="확대 배율">
+<button type="button" class="ds-chip nfc-step" data-nfc-step="+" aria-label="확대">+</button><span class="ncrop-size" data-nfc-zoom aria-hidden="true">100%</span></span>
+<button type="button" class="ds-chip" data-nfc-reset>처음으로</button></div>`;
+      stage = body.querySelector('[data-nfc-stage]'); frame = stage.querySelector('[data-nfc-frame]'); img = stage.querySelector('[data-nfc-img]');
+      bar = body.querySelector('[data-nfc-bar]'); zoomRange = bar.querySelector('[data-nfc-range]'); zoomText = bar.querySelector('[data-nfc-zoom]');
+      return null;
+    },
+    async onSubmit() {
+      if (!ready) return '사진을 불러온 뒤에 눌러 주세요.';
+      finish(sameFrame(st, first) ? null : frameSaved(st)); // 바뀐 것이 없으면 아무것도 바꾸지 않고 닫는다
+      return true;
+    },
+  });
+  const applyBtn = ui.modal.querySelector('[data-sfm-ok]');
+  if (applyBtn) applyBtn.disabled = true;
+  const wait = () => ui.modal.querySelector('[data-ncrop-wait]');
+  wait()?.append(waitEl({rows: 1, h: 120}));
+
+  // ── 손짓: 포인터 하나 = 옮기기, 둘 = 벌리고 오므려 확대·축소(두 손가락 가운데를 고정점으로, 가운데가 움직이면 함께 옮김).
+  // 끌던 중 Esc·pointercancel은 그 손짓만 되돌린다.
+  const pointers = new Map();
+  let gesture = null;
+  const local = (x, y) => { const b = frame.getBoundingClientRect(); return {x: x - b.left, y: y - b.top}; };
+  const mid = () => { const [a, b] = [...pointers.values()]; return {x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, d: Math.hypot(a.x - b.x, a.y - b.y)}; };
+  const restart = () => { // 손가락 수가 바뀌면 지금 상태에서 새로 잡는다
+    if (pointers.size === 1) { const p = [...pointers.values()][0]; gesture = {kind: 'pan', from: p, st: {...st}, undo: gesture?.undo || {...st}}; }
+    else if (pointers.size >= 2) { const m = mid(); gesture = {kind: 'pinch', m, st: {...st}, undo: gesture?.undo || {...st}}; }
+    else gesture = null;
+    stage.classList.toggle('is-drag', !!gesture);
+  };
+  const onDown = e => {
+    if (!ready || !stage.contains(e.target) || (e.pointerType === 'mouse' && e.button !== 0)) return;
+    e.preventDefault();
+    pointers.set(e.pointerId, {x: e.clientX, y: e.clientY});
+    try { stage.setPointerCapture(e.pointerId); } catch { /* 합성 이벤트 */ }
+    if (pointers.size === 1) frame.focus({preventScroll: true});
+    restart();
+  };
+  const onMove = e => {
+    if (!gesture || !pointers.has(e.pointerId)) return;
+    pointers.set(e.pointerId, {x: e.clientX, y: e.clientY});
+    if (gesture.kind === 'pan') {
+      const p = pointers.get(e.pointerId);
+      st = framePan(W, H, Fw, Fh, gesture.st, p.x - gesture.from.x, p.y - gesture.from.y);
+    } else if (pointers.size >= 2) {
+      const m = mid(), at = local(gesture.m.x, gesture.m.y);
+      const zoomed = frameZoom(W, H, Fw, Fh, gesture.st, gesture.st.z * (gesture.m.d > 0 ? m.d / gesture.m.d : 1), at.x, at.y);
+      st = framePan(W, H, Fw, Fh, zoomed, m.x - gesture.m.x, m.y - gesture.m.y);
+    }
+    paint();
+  };
+  const onUp = e => {
+    if (!pointers.has(e.pointerId)) return;
+    pointers.delete(e.pointerId);
+    if (e.type === 'pointercancel' && gesture) { st = gesture.undo; pointers.clear(); gesture = null; stage.classList.remove('is-drag'); paint(); return; }
+    const keep = gesture?.undo; restart(); if (gesture) gesture.undo = keep;
+  };
+  const onWheel = e => {
+    if (!ready || !stage.contains(e.target)) return;
+    e.preventDefault();
+    const at = local(e.clientX, e.clientY);
+    setZoom(st.z * Math.exp(-e.deltaY * WHEEL_K), at.x, at.y);
+  };
+  const onKey = e => {
+    if (e.key === 'Escape' && gesture) { e.preventDefault(); e.stopPropagation(); st = gesture.undo; pointers.clear(); gesture = null; stage.classList.remove('is-drag'); paint(); return; }
+    if (!ready || e.target !== frame || e.altKey || e.ctrlKey || e.metaKey) return;
+    const d = {ArrowLeft: [1, 0], ArrowRight: [-1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1]}[e.key]; // 화살표 = 칸을 그쪽으로(사진은 반대로)
+    if (d) {
+      e.preventDefault();
+      const step = Math.max(Fw, Fh) * (e.shiftKey ? 0.2 : 0.05);
+      st = framePan(W, H, Fw, Fh, st, d[0] * step, d[1] * step); paint(); return;
+    }
+    if (e.key === '+' || e.key === '=') { e.preventDefault(); setZoom(st.z + ZOOM_STEP); }
+    else if (e.key === '-' || e.key === '_') { e.preventDefault(); setZoom(st.z - ZOOM_STEP); }
+    else if (e.key === '0') { e.preventDefault(); st = {z: 1, px: 0.5, py: 0.5}; paint(); }
+  };
+  const onClick = e => {
+    const step = e.target.closest?.('[data-nfc-step]');
+    if (step && ready) { setZoom(st.z + (step.dataset.nfcStep === '+' ? ZOOM_STEP : -ZOOM_STEP)); return; }
+    if (e.target.closest?.('[data-nfc-reset]') && ready) { st = {z: 1, px: 0.5, py: 0.5}; paint(); }
+  };
+  const onRange = e => { if (e.target === zoomRange && ready) setZoom(Number(zoomRange.value) / 100); };
+  const onResize = () => layout();
+  ui.modal.addEventListener('pointerdown', onDown, true);
+  ui.modal.addEventListener('pointermove', onMove);
+  ui.modal.addEventListener('pointerup', onUp); ui.modal.addEventListener('pointercancel', onUp);
+  ui.modal.addEventListener('wheel', onWheel, {passive: false});
+  ui.modal.addEventListener('keydown', onKey, true);
+  ui.modal.addEventListener('click', onClick);
+  ui.modal.addEventListener('input', onRange);
+  window.addEventListener('resize', onResize);
+  const gone = new MutationObserver(() => { if (!ui.modal.isConnected || ui.modal.classList.contains('hidden')) { gone.disconnect(); window.removeEventListener('resize', onResize); finish(null); } });
+  gone.observe(ui.modal, {attributes: true, attributeFilter: ['class']});
+
+  // ── 사진 읽기(시간 제한 안에서). 그림 요소로 보여 주기만 한다(픽셀을 읽지 않아 다른 주소 사진도 그대로, 회전(EXIF)은 칸과 같이 브라우저가 반영).
+  (async () => {
+    try {
+      const address = await withTimeout(Promise.resolve(load()), LOAD_MS, 'load');
+      if (!address) throw new Error('load');
+      img.referrerPolicy = 'no-referrer';
+      img.src = address;
+      await withTimeout(img.decode(), LOAD_MS, 'load');
+      if (!(img.naturalWidth > 0 && img.naturalHeight > 0)) throw new Error('load');
+    } catch { if (!done) wait()?.replaceChildren(failEl({text: '자를 사진을 읽지 못했어요. 닫고 다시 눌러 주세요.'})); return; }
+    if (done) return;
+    W = img.naturalWidth; H = img.naturalHeight; ready = true;
+    wait()?.remove(); stage.hidden = false; bar.hidden = false; if (applyBtn) applyBtn.disabled = false;
+    layout(); frame.focus({preventScroll: true}); // 보이는 순간 크기까지 맞춘다(작은 크기로 먼저 그렸다 바뀌지 않게)
+  })();
+
+  const value = await result;
+  if (img) img.removeAttribute('src');
   return value;
 }
