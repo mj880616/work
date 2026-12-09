@@ -181,6 +181,9 @@ test('NTR2 DB-1: org records and business reports mirrored into record notes in 
    const r1=(await pool.query("select * from public.app_notes where record_ref=$1",[id(11)])).rows[0];
    assert.equal(r1.doc.doc.content[0].type,'record_body');assert.match(r1.raw_text,/^결과 한 줄\n특이사항\n특이 없음\n다음 할 일\n다음 준비$/);
    assert.equal(r1.record_props.location,'회의실');assert.equal(r1.record_props.round,1);
+   // 빈 결과는 content 칸 없이(편집기 cleanDoc이 저장하는 모양과 같게 — 지킴이가 글자 그대로 비교, tests/ed-record-nodes.test.mjs와 같은 모양).
+   const r4=(await pool.query("select doc from public.app_notes where record_ref=$1",[id(14)])).rows[0];
+   assert.deepEqual(r4.doc.doc.content,[{type:'record_body',attrs:{rid:id(14)}}]);
   });
   await t.test('editing a report keeps my own text; area renames follow; trash and restore follow the report',async()=>{
    const r1=(await pool.query("select * from public.app_notes where record_ref=$1",[id(11)])).rows[0];

@@ -332,12 +332,14 @@ begin
              from public.app_suborganization_updates u
             where u.organization_id = o.id and u.deleted_at is null
             order by u.occurred_at desc, u.id desc loop
+    v_out := private.app_record_note_inline(r.raw_text);
+    -- 빈 내용은 content 칸을 두지 않는다(편집기가 저장하는 모양과 같게 — 지킴이가 블록을 글자 그대로 비교).
     v_content := v_content || pg_catalog.jsonb_build_array(pg_catalog.jsonb_build_object(
       'type', 'record_line',
       'attrs', pg_catalog.jsonb_build_object('rid', r.id::text,
                  'date', pg_catalog.to_char(r.occurred_at at time zone 'Asia/Seoul', 'YYYY-MM-DD'),
-                 'at', pg_catalog.to_char(r.occurred_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')),
-      'content', private.app_record_note_inline(r.raw_text)));
+                 'at', pg_catalog.to_char(r.occurred_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"'))
+      ) || case when pg_catalog.jsonb_array_length(v_out) > 0 then pg_catalog.jsonb_build_object('content', v_out) else '{}'::jsonb end);
     v_out := private.app_record_note_blocks(r.doc, r.detail_text);
     if pg_catalog.jsonb_array_length(v_out) > 0 then
       v_content := v_content || pg_catalog.jsonb_build_array(pg_catalog.jsonb_build_object(
@@ -471,8 +473,8 @@ begin
            ) with ordinality x(node, i)
      where coalesce(x.node ->> 'type', '') not in ('record_body', 'record_line', 'record_detail');
   end if;
-  v_content := pg_catalog.jsonb_build_array(pg_catalog.jsonb_build_object('type', 'record_body',
-                 'attrs', pg_catalog.jsonb_build_object('rid', m.id::text), 'content', v_body)) || v_free;
+  v_content := pg_catalog.jsonb_build_array(pg_catalog.jsonb_build_object('type', 'record_body', 'attrs', pg_catalog.jsonb_build_object('rid', m.id::text))
+                 || case when pg_catalog.jsonb_array_length(v_body) > 0 then pg_catalog.jsonb_build_object('content', v_body) else '{}'::jsonb end) || v_free;
   v_title := private.app_record_note_name(m.title, '사업 보고', 200);
   v_props := pg_catalog.jsonb_strip_nulls(pg_catalog.jsonb_build_object(
     'meeting_id', m.id::text,
