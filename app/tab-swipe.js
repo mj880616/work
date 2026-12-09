@@ -2,7 +2,6 @@
 // [조직·사업] 큰 탭 줄(org-biz-tabs.js)과 폰 하위 탭 줄(menu-sub-tabs.js)이 같이 쓴다.
 // 칸 안 어디서든 옆으로 밀면 옆 탭. 손가락 판정(방향 잠금·세로 굴리기와 구분·받지 않는 곳)은 공용 side-swipe.js 한 곳(V93-SW1).
 // 줄 위에서 시작한 밀기는 줄 밀기가 먼저, 칸 폭 경계·손잡이를 끈 손짓도 넘기지 않는다(gesture-claim.js claimedSince, 손을 뗄 때 물음).
-// 화면 자기 보기 줄 밀기가 이 손짓으로 옮겼으면(gesture-claim.js swipeUsed) 넘기지 않는다 — 끝에서 못 옮길 때만 옆 하위 탭으로.
 import {bindSideSwipe} from './side-swipe.js';
 
 /**
@@ -17,12 +16,12 @@ export function bindTabSwipe(panel, viewNow, step, enabled = () => true) {
       const rows = target.closest('[data-row-swipe]'); // 줄 밀기(row-swipe.js)가 붙은 목록의 줄 위에서 시작한 밀기는 줄 밀기가 먼저다(숨기기·보관·수정·삭제)
       return !!(rows?.dataset.rowSwipeRow && target.closest(rows.dataset.rowSwipeRow));
     },
-    onSwipe: (dir, e, t0) => {
+    onSwipe: (dir, _e, t0) => {
       const view = viewNow(), next = view ? step(view, dir) : null;
       if (!next) return;
       // 손짓 주인 표(줄 밀기·칸 폭 경계·손잡이가 적는 곳, gesture-claim.js). 첫 화면 사슬을 늘리지 않게 여기서 부른다.
-      void import('./gesture-claim.js').then(({claimedSince, swipeUsed}) => {
-        if (claimedSince(t0) || swipeUsed(e) || window.KPTURouter?.current !== view) return;
+      void import('./gesture-claim.js').then(({claimedSince}) => {
+        if (claimedSince(t0) || window.KPTURouter?.current !== view) return;
         const open = window.KPTUDeferredFeatures?.openView;
         if (open) void open(next); else window.KPTURouter?.go?.(next, {source: 'delegated'});
       }).catch(err => console.error('tab swipe', err));

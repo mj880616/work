@@ -152,7 +152,7 @@ test('Now 뉴스 412: 글 줄 위 좌우 밀기는 탭을 옮기지 않는다', 
   expect(errors).toEqual([]);
 });
 
-test('Now 뉴스 412: 실제 손가락처럼(포인터 + 터치 함께) 글 줄 위를 밀면 줄 밀기만, 줄 밖 빈 곳을 밀면 탭 넘김', async ({ page }) => {
+test('Now 뉴스 412: 실제 손가락처럼(포인터 + 터치 함께) 글 줄 위를 밀면 줄 밀기만, 줄 밖 빈 곳을 밀어도 탭은 그대로(RSW1)', async ({ page }) => {
   const { errors } = await start(page, 412);
   await openNews(page, 412);
   await expect(item(page, 'c1')).toBeVisible();
@@ -184,12 +184,13 @@ test('Now 뉴스 412: 실제 손가락처럼(포인터 + 터치 함께) 글 줄 
   await both(item(page, 'k1'), -60);
   await expect(page.locator('#newsRoot [data-row-swipe-act="end"]:not(.row-swipe-half)')).toHaveCount(3);
   await expect(page.locator('#outsideRoot')).toHaveAttribute('data-tab', 'media');
-  // 줄 밖(탭 줄)에서 밀면 탭이 넘어간다.
+  // 줄 밖(탭 줄)에서 밀어도 탭은 그대로 — RSW1(2026-12-10 사용자 결정, 요청 3976번): [읽기]는 좌우 밀기로 탭을 옮기지 않는다.
   const tabs = page.locator('#outsideRoot [data-os-tabs]');
   // 시험은 시계를 멈춰 두므로(home-entry.mjs) 실제처럼 1초 흐르게 한 뒤 민다(줄 밀기 시각보다 뒤에 시작한 손동작).
   await page.clock.setFixedTime(await page.evaluate(() => Date.now() + 1000));
   await both(tabs, -120, false);
-  await expect(page.locator('#outsideRoot')).not.toHaveAttribute('data-tab', 'media');
+  await page.waitForTimeout(150);
+  await expect(page.locator('#outsideRoot')).toHaveAttribute('data-tab', 'media');
   expect(errors).toEqual([]);
 });
 
