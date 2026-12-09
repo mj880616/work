@@ -68,6 +68,7 @@ test('Now 뉴스 412: 왼쪽 끝까지 밀어도 칸만 열림(S70-60), [숨기�
   expect(server.calls.filter(c => c.what === 'app_news_marks' && c.method !== 'GET')).toHaveLength(0);
   await touchTap(page.locator('[data-row-swipe-key="hide"]'));
   await expect(item(page, 'c1')).toHaveCount(0);
+  await expect.poll(() => server.calls.some(c => c.what === 'app_news_marks' && c.method === 'POST')).toBe(true); // UI-바로반영(#3885): 화면이 먼저, 서버 쓰기는 뒤에서
   const hide = server.calls.filter(c => c.what === 'app_news_marks' && (c.method === 'PATCH' || c.method === 'POST')).at(-1);
   // NEWS-모두에게열기 ③: 표시 줄이 아직 없는 기사는 내 표시 한 줄을 넣는다(작업공간·기사·숨김만, 칸 권한 그대로).
   expect(hide.method).toBe('POST');
@@ -78,16 +79,18 @@ test('Now 뉴스 412: 왼쪽 끝까지 밀어도 칸만 열림(S70-60), [숨기�
   expect(await noticeText(page)).toBe('숨겼어요');
   await page.locator('#kptuNotice .kptu-notice-undo').click();
   await expect(item(page, 'c1')).toBeVisible();
-  expect(server.calls.filter(c => c.what === 'app_news_marks' && (c.method === 'PATCH' || c.method === 'POST')).at(-1).body.hidden_at).toBeNull();
+  await expect.poll(() => server.calls.filter(c => c.what === 'app_news_marks' && (c.method === 'PATCH' || c.method === 'POST')).at(-1)?.body.hidden_at).toBeNull(); // UI-바로반영(#3885): 화면이 먼저, 서버 쓰기는 뒤에서
 
   await swipeTap(page, item(page, 'k1'), 'save');
   await expect(item(page, 'k1').locator('.nw-star')).toHaveCount(1);
   // S68-27: 보관 = 내 읽을 거리 한 줄(서버 함수 app_reading_keep) — 표시 표의 별표 칸에는 쓰지 않는다.
+  await expect.poll(() => server.calls.filter(c => c.what === 'reading_keep').at(-1)?.body.p_article).toBe('k1'); // UI-바로반영(#3885): 화면이 먼저, 서버 쓰기는 뒤에서
   expect(server.calls.filter(c => c.what === 'reading_keep').at(-1).body).toEqual({ p_workspace: 'w', p_source: 'news', p_article: 'k1', p_on: true, p_saved_at: null });
   expect(server.calls.some(c => c.what === 'app_news_marks' && c.body && 'starred_at' in c.body)).toBe(false);
   await expect.poll(() => server.calls.some(c => c.what === 'app_news_now_signals' && c.body?.article_id === 'k1' && c.body?.action === 'star')).toBe(true);
   await swipeTap(page, item(page, 'k1'), 'save');
   await expect(item(page, 'k1').locator('.nw-star')).toHaveCount(0);
+  await expect.poll(() => server.calls.filter(c => c.what === 'reading_keep').at(-1)?.body.p_on).toBe(false); // UI-바로반영(#3885): 화면이 먼저, 서버 쓰기는 뒤에서
   expect(server.calls.filter(c => c.what === 'reading_keep').at(-1).body).toMatchObject({ p_article: 'k1', p_on: false });
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   expect(errors).toEqual([]);
@@ -206,6 +209,6 @@ test('Now 뉴스 1440: 줄에 마우스를 올리면 [보관][숨기기], 눌러
   await c1.hover();
   await c1.locator('[data-now-act="hide"]').click();
   await expect(item(page, 'c1')).toHaveCount(0);
-  expect(server.calls.filter(c => c.what === 'app_news_marks' && (c.method === 'PATCH' || c.method === 'POST')).at(-1).body.hidden_at).toBeTruthy();
+  await expect.poll(() => server.calls.filter(c => c.what === 'app_news_marks' && (c.method === 'PATCH' || c.method === 'POST')).at(-1)?.body.hidden_at).toBeTruthy(); // UI-바로반영(#3885): 화면이 먼저, 서버 쓰기는 뒤에서
   expect(errors).toEqual([]);
 });

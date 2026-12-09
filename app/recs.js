@@ -4,7 +4,7 @@ import {iconHtml} from './tree-icons.js';
 import {viewPrefs} from './view-prefs.js';
 import {createNowInterests} from './now-interests.js';
 import {DEFAULT_READ_TOPIC_NAMES} from './home-read-topics.mjs';
-import {primeRatings, ratingOf, rate} from './read-ratings.js';
+import {primeRatings, ratingOf, rate, RATINGS_CHANGED} from './read-ratings.js';
 import {LIKE, DISLIKE, LIKE_LABEL, DISLIKE_LABEL, ratedText} from './read-ratings-model.mjs';
 import {ensureReads, readState, onReads} from './news-reads.js';
 import {requestNewsOpen} from './news-request.mjs';
@@ -138,13 +138,11 @@ root?.addEventListener('click', async event => {
   const key = b.dataset.rcRate;
   if (key !== 'like' && key !== 'dislike') return;
   const pressed = key === 'like' ? LIKE : DISLIKE;
-  b.disabled = true;
-  try {
-    const next = await rate({type, id}, pressed);
-    notify(ratedText(next, pressed), {record: false});
-  } catch { notify('저장하지 못했어요 · 잠시 뒤 다시', {record: false}); }
-  paint();
+  // UI-바로반영(이슈 3885): 값·알림·단추는 곧바로(rate가 서버를 기다리지 않음), 서버가 거절하면 값이 되돌아가 RATINGS_CHANGED로 다시 그린다.
+  const next = rate({type, id}, pressed);
+  notify(ratedText(next, pressed), {record: false});
 });
+window.addEventListener(RATINGS_CHANGED, () => { if (window.KPTURouter?.current === 'recs' && phase === 'ready') paint(); });
 root?.querySelector('[data-rc-kw]')?.addEventListener('toggle', event => {
   if (event.target.open && !kwLoaded) { kwLoaded = true; void interests.load(); }
 });

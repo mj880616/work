@@ -51,7 +51,12 @@ test('기능 모듈 미리 받기는 로그인 확인 뒤에만', () => {
 });
 
 test('첫 화면 프로그램 사슬은 화면을 처음 부를 때 받기 시작하고, 담당조직은 목록만(P5)', () => {
-  assert.match(views, /const firstModules=\{team:\/\*static-chain\*\/\['\.\/suborganizations\.js'\]\};/);
+  // V93-PF1: 목록 첫 그림이 함께 기다리는 목록 부품(묶음 손잡이·전체 표)도 뿌리에 있다 — 조직 상세 사슬은 여전히 없다(아래).
+  const first = views.match(/const firstModules=\{team:\/\*static-chain\*\/\[([^\]]*)\]\};/);
+  assert.ok(first, 'firstModules team');
+  const firstFiles = first[1].split(',').map(x => x.trim().replace(/^'\.\/|'$/g, ''));
+  assert.deepEqual(firstFiles, ['suborganizations.js', 'org-groups-drag.js', 'org-overview.js']);
+  for (const root of firstFiles) for (const file of ['workplace-detail.js', 'google-tasks.js']) assert.ok(!closure(root).has(file), root + ' 사슬에 조직 상세(' + file + ')가 있음');
   assert.match(views, /async function prepare\(view\)\{\n\s*const key=normalize\(view\);\n\s*if\(!loaded\.has\(key\)\)for\(const path of firstModules\[key\]\|\|warmModules\[key\]\|\|\[\]\)hint\('modulepreload',path\);/);
   for (const file of ['workplace-detail.js', 'google-tasks.js']) assert.ok(!closure('suborganizations.js').has(file), '조직 상세(' + file + ')는 목록이 보인 뒤');
   // loader-v2는 view-loader가 실행되는 즉시 첫 화면을 prepare한다(그 순간 사슬 받기 시작).
@@ -70,8 +75,10 @@ test('P5-b: 사업 보고 전용 묶음은 team.js 정적 사슬 밖, 사업 보
   assert.ok(staticImports('team.js').includes('time-input.js'));
   assert.match(team, /import\('\.\/team-report-kit\.js'\)/);
   // 사업 보고 자료 읽기와 함께 묶음을 기다린다(그리기 전), 연결 다시 읽기도 묶음을 먼저 부른다.
-  assert.match(team, /readDocuments\(api,wid\),\s*reportKit\(\),\s*fetchAreaTree\(\)\s*\]\);/); // RULE-한번에그리기: 사업영역 나무도 같은 기다림
-  assert.match(team, /async function loadReportLinks\(\)\{\s*try\{await reportKit\(\)\}/);
+  // V93-PF1: 묶음 약속(kitRead)을 먼저 걸고 목록 읽기와 같이 기다린다(보고 연결·회의명 묶음 읽기는 그 앞에서 함께 보냄).
+  assert.match(team, /const kitRead=reportKit\(\);/);
+  assert.match(team, /readDocuments\(api,wid\),\s*kitRead,\s*fetchAreaTree\(\)\s*\]\);/); // RULE-한번에그리기: 사업영역 나무도 같은 기다림
+  assert.match(team, /async function loadReportLinks\(early\)\{\s*try\{await reportKit\(\)\}/);
   // 묶음 전에는 사업 보고 화면을 그리지 않는다(그리는 주인 renderMeetings 하나는 그대로).
   assert.match(team, /function renderMeetings\(opts\)\{const box=\$\('#meetingList'\);if\(!box\|\|!reportKitLoaded\)return;/);
   const warm = listsOf(views).find(({files}) => files.includes('meeting-round-detail.js'));

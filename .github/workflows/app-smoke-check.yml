@@ -961,6 +961,8 @@ jobs:
 
       - name: Check business summary window model (BIZ-기록하나로 B-3)
         run: node --test tests/business-now-model.test.mjs
+      - name: Check business summary auto lines as base text (V93-BR6)
+        run: node --test tests/business-now-auto-lines.test.mjs
       - name: Check weekly area cell lines (WEEKLY-화면정돈 ② 0순위)
         run: node --test tests/weekly-area-cell.test.mjs
       - name: Check weekly table cell format (V91-BR2 빈 줄·굵게, 이슈 3763)
@@ -1088,6 +1090,9 @@ jobs:
 
       - name: Check home day fill (today photo row rules and cell count, reads and diary suggestion filters, shared parts)
         run: node --test tests/home-day-fill.test.mjs
+
+      - name: Check quick act (UI-바로반영 #3885 — press shows the final screen at once, server write in the background, last intent wins, revert and notice on failure)
+        run: node --test tests/quick-act.test.mjs
 
       - name: Check home day picks server (ai-assist home_day_picks reads and diary suggestions, owner-only rows, untrusted AI answer)
         run: node --test tests/security/ai-assist-home-day-picks.test.mjs

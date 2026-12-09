@@ -32,7 +32,10 @@ test('reading: 처음 보일 때 첫 읽기를 다시 하지 않는다(같은 �
 test('사업 관리: 사업영역 나무·회의명 정리·보고 연결을 받은 뒤 첫 그림을 한 번 그린다', () => {
   const team = read('team.js'), flight = team.slice(team.indexOf("}else if(view==='meetings'){"), team.indexOf('teamViewLoaded.add(view);'));
   assert.match(flight, /fetchAreaTree\(\)/);
-  assert.match(flight, /await Promise\.all\(\[loadReportLinks\(\),readNameSorts/);
+  // V93-PF1: 보고 연결·회의명 묶음 읽기는 목록과 함께 미리 보내고(linksRead·sortsRead), 첫 그림 전에 둘 다 기다린다.
+  assert.match(flight, /const linksRead=readReportLinks\(meetingsRead\)/);
+  assert.match(flight, /const sortsRead=import\('\.\/meeting-name-sorts\.js'\)\.then\(m=>m\.readSorts\(\)\)/);
+  assert.match(flight, /await Promise\.all\(\[loadReportLinks\(linksRead\),sortsRead\]\)/);
   // 첫 그림 뒤 보고 연결이 와서 다시 그리던 길은 없다.
   assert.doesNotMatch(flight, /void loadReportLinks\(\)\.then/);
   const at = flight.indexOf('renderMeetings();'), wait = flight.lastIndexOf('await Promise.all(');

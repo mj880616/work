@@ -213,7 +213,7 @@ body:has(.kptu-undo-notice) :is(.toast,.kptu-notice){top:calc(var(--kptu-notice-
 #googleConnectBtn::after{content:none}
 
 /* List role typography. Text action buttons share the task-tab size ceiling. */
-:is(#projectsView,#meetingsView,#pagesView,#teamView) button:is(.primary,.secondary):not(.mini){font-size:var(--kptu-text-meta)}
+:is(#projectsView,#meetingsView,#pagesView,#teamView) button:is(.primary,.secondary):not(.mini):where(:not(.modal .field-btn)){font-size:var(--kptu-text-meta)} /* 칸 모양 고르기 버튼은 창 규칙(ui-standard.css .field-btn)이 정한다(V93-FM1). 세기를 올리지 않게 :where() */
 :is(#projectsView,#meetingsView,#pagesView,#teamView) button.mini{font-size:var(--kptu-text-meta)}
 :is(#projectsView,#meetingsView,#pagesView,#teamView) :is(.updated,.muted,.empty.compact){font-size:var(--kptu-text-meta)}
 :is(#projectsView,#meetingsView,#pagesView,#teamView) .empty:not(.compact){font-size:var(--kptu-text-body)}

@@ -36,9 +36,72 @@ export function nowOf(rows, spaceId, week) {
   return best;
 }
 // 보이는 값 {body, owner, from(그 행의 주, 없으면 ''), carried(지난 주에서 이어 온 값인가)}.
+// V93-BR6: 지난 주 행을 이어 보일 때는 그 주에 저절로 들어간 줄 중 손대지 않은 줄을 빼고 보인다(carryBody — 아래 '자동 줄 = 바탕 글').
 export function nowView(rows, spaceId, week) {
   const r = nowOf(rows, spaceId, week);
-  return {body: String(r?.body ?? ''), owner: String(r?.owner_text ?? ''), from: r?.week_start ?? '', carried: !!r && r.week_start !== week};
+  const carried = !!r && r.week_start !== week;
+  return {body: carried ? carryBody(r) : String(r?.body ?? ''), owner: String(r?.owner_text ?? ''), from: r?.week_start ?? '', carried};
+}
+
+// ---- V93-BR6(이슈 3881, 사용자 2026-12-09 "요약표는 자유롭게 내가 수기 수정하는 편이 나음"): 자동 줄 = 바탕 글 ----
+// 12/5 결정('글이 비면 그 주 기록을 칸에 읽기만으로 펼침, 진행 글로 복사하지 않음')을 바꾼다: 그 주 사업 보고 줄·사업 기록 줄은 한 번 칸 글(body) 끝에
+// 덧붙고(바탕 글), 그 뒤로는 사람이 쓴 글과 똑같이 칸 편집기에서 고치고 지운다. 덧붙인 줄은 그 주 행의 auto_lines([{k, t}], k = 'm:보고 id'·'r:기록 id',
+// t = 덧붙인 글 그대로)에 남겨, 지운 줄이 다시 덧붙지 않는다(그 주에 처음 보는 줄만 덧붙음). auto_lines = null은 '한 번도 덧붙인 적 없는 행'.
+// 다음 주로 이어 보일 때는 손대지 않은 자동 줄(글이 t와 똑같은 줄)을 뺀다 — 지난 주 보고 제목이 이번 주 칸에 남지 않게(전과 같은 '그 주 것만').
+// 사람이 고친 줄은 사람 글이라 이어진다. 화면·네트워크 없음.
+export const AUTO_LINES_MAX = 200; // 한 행 auto_lines 개수(DB 검사와 같음)
+export const autoList = row => (Array.isArray(row?.auto_lines) ? row.auto_lines.filter(a => a && typeof a.k === 'string' && a.k) : []);
+const tidyBody = (lines, gapEnd) => cleanKeepGaps(lines.join('\n'), gapEnd).join('\n');
+// 행 글에서 그 행에 덧붙인 자동 줄 중 손대지 않은 줄(같은 글 한 번씩)을 뺀 글.
+export function carryBody(row) {
+  const body = String(row?.body ?? '');
+  const auto = autoList(row).flatMap(a => String(a.t ?? '').split('\n')).filter(l => l.trim());
+  if (!body || !auto.length) return body;
+  const left = new Map();
+  for (const l of auto) left.set(l, (left.get(l) || 0) + 1);
+  const out = [];
+  for (const l of body.split('\n')) { const n = left.get(l) || 0; if (n) { left.set(l, n - 1); continue; } out.push(l); }
+  return tidyBody(out, /\n$/.test(body));
+}
+// 그 주 그 사업 칸에 이미 덧붙인(또는 지워서 다시 넣지 않을) 자동 줄 열쇠. 그 주 행이 없으면 빈 Set.
+export function autoKeys(rows, spaceId, week) {
+  const r = nowOf(rows, spaceId, week);
+  return new Set(r && r.week_start === week ? autoList(r).map(a => a.k) : []);
+}
+// 칸에 덧붙일 자동 줄(화면 표 줄 하나의 재료): reports = 그 칸 사업 보고 줄 [{meeting, text, label, issue, requests, oneline}],
+// records = 그 칸 사업 기록 줄(bizRecordItem 모양). 돌려주는 값 [{k, lines}] — 보이던 차례(한 줄 업데이트 → 보고 → 기록).
+// 보고 줄 = '- [사안: ]글'(+ 다음 할 일이 있으면 '→ 이후: …' 줄), 기록 줄 = recordLine.
+export function autoItems({reports = [], records = []} = {}) {
+  const rep = (Array.isArray(reports) ? reports : []).filter(r => r?.meeting);
+  const line = r => `- ${r.label && r.issue ? `${String(r.label).split(' › ').at(-1)}: ` : ''}${r.text ?? ''}`;
+  const plan = r => (Array.isArray(r.requests) && r.requests.length ? [`→ 이후: ${r.requests.join(' / ')}`] : []);
+  return [...rep.filter(r => r.oneline), ...rep.filter(r => !r.oneline)].map(r => ({k: `m:${r.meeting}`, lines: [line(r), ...plan(r)]}))
+    .concat((Array.isArray(records) ? records : []).filter(r => r?.key).map(r => ({k: `r:${r.key}`, lines: [recordLine(r)]})));
+}
+// 그 주 그 사업 칸에 처음 보는 자동 줄을 덧붙이는 바꿈({body, auto_lines} 또는 {auto_lines}), 덧붙일 것이 없으면 null.
+// first = 이 작업공간에서 아직 한 번도 덧붙인 적이 없음(전환): 이미 글이 있는 칸은 그 주 줄을 덧붙이지 않고 '본 것'으로만 남긴다
+//   (전에는 글이 있는 칸의 기록은 접힘 '이번 주 기록 n' 안에만 있었다 — 사람이 쓴 글과 겹치지 않게). 빈 칸은 보이던 줄 그대로 칸 글이 된다.
+// 1000자를 넘으면 들어가는 줄까지만 덧붙이고, 못 넣은 줄은 '본 것'으로 남기지 않는다(칸 아래 접힘에 그대로 보임).
+export function seedChange({rows, spaceId, week, items = [], first = false} = {}) {
+  const cur = nowOf(rows, spaceId, week), mine = !!cur && cur.week_start === week;
+  const have = mine ? autoList(cur) : [], seen = new Set(have.map(a => a.k)), fresh = [];
+  for (const it of Array.isArray(items) ? items : []) {
+    const k = String(it?.k ?? ''), lines = cleanLines((Array.isArray(it?.lines) ? it.lines : []).join('\n'));
+    if (!k || seen.has(k) || !lines.length) continue;
+    seen.add(k); fresh.push({k, t: lines.join('\n')});
+  }
+  if (!fresh.length || have.length + fresh.length > AUTO_LINES_MAX) return null;
+  const body = mine ? String(cur.body ?? '') : carryBody(cur);
+  if (first && body.trim()) return {auto_lines: [...have, ...fresh.map(f => ({k: f.k, t: ''}))]};
+  const gap = /\n$/.test(body), added = [];
+  let text = body.replace(/\n+$/, '');
+  for (const f of fresh) {
+    const next = text ? `${text}\n${f.t}` : f.t;
+    if (chars(next) + (gap ? 1 : 0) > NOW_BODY_MAX) break;
+    text = next; added.push(f);
+  }
+  if (!added.length) return null;
+  return {body: gap ? `${text}\n` : text, auto_lines: [...have, ...added]};
 }
 // 지금 상황 글 검사(DB와 같은 규칙: 0~1000자, 앞뒤 공백 없음, 줄바꿈 말고 제어문자 없음). 빈 글 = '—'(허용).
 // V91-BR2(이슈 3763): 사이 빈 줄은 그대로 둔다(묶음 사이 빈 줄 — 칸 글 규칙 cell-format.mjs). 맨 앞·맨 뒤 빈 줄은 뺀다.
@@ -64,18 +127,20 @@ export function checkOwner(text) {
 // 그 주에서 지금 상황·담당을 바꾼다. change = {body?, owner_text?}(바꾼 칸만, 검사한 값).
 // 돌려주는 값: {op:'none'} | {op:'insert', row:{space_id, week_start, body, owner_text}} | {op:'update', id, row:{body?, owner_text?}}.
 // 그 주 행이 있으면 그 행만 고치고(지난 주 행은 그대로), 없으면 앞 행 값을 복사해 그 주 행을 새로 만든다.
+// V93-BR6: 앞 주 행을 이어 받을 때 글은 보이던 글 그대로(carryBody — 손대지 않은 자동 줄은 빠짐). change.auto_lines가 있으면 그 주 행에 함께 쓴다.
 export function nextNow(rows, {spaceId, week}, change) {
-  const cur = nowOf(rows, spaceId, week);
-  const base = {body: String(cur?.body ?? ''), owner_text: String(cur?.owner_text ?? '')};
+  const cur = nowOf(rows, spaceId, week), mine = !!cur && cur.week_start === week;
+  const base = {body: mine ? String(cur?.body ?? '') : carryBody(cur), owner_text: String(cur?.owner_text ?? '')};
   const next = {...base, ...('body' in (change || {}) ? {body: String(change.body ?? '')} : {}), ...('owner_text' in (change || {}) ? {owner_text: String(change.owner_text ?? '')} : {})};
-  if (next.body === base.body && next.owner_text === base.owner_text) return {op: 'none'};
-  if (cur && cur.week_start === week) {
+  const auto = Array.isArray(change?.auto_lines) ? {auto_lines: change.auto_lines} : null;
+  if (next.body === base.body && next.owner_text === base.owner_text && !auto) return {op: 'none'};
+  if (mine) {
     const row = {};
     if (next.body !== base.body) row.body = next.body;
     if (next.owner_text !== base.owner_text) row.owner_text = next.owner_text;
-    return {op: 'update', id: cur.id, row};
+    return {op: 'update', id: cur.id, row: {...row, ...auto}};
   }
-  return {op: 'insert', row: {space_id: String(spaceId), week_start: week, ...next}};
+  return {op: 'insert', row: {space_id: String(spaceId), week_start: week, ...next, ...auto}};
 }
 
 // ---- 처음 한 번 채우기(설계 3-1) ----
@@ -145,9 +210,11 @@ export function weekRecords(items, week, map = null) {
   return out;
 }
 // 진행 칸 아래 '이번 주 기록'을 보이는 방식(명진 결정 12/5, docs/design/record-one.md 2-4): 기록이 없으면 'none', 진행 글이 비었으면 칸에 바로 펼침 'inline'(읽기만 — 기록을 진행 글로 복사하지 않음), 글이 있으면 접힘 'fold'.
-export function recsMode(body, n) {
+// V93-BR6: pending = 아직 칸 글로 들어가지 않은 기록 수(못 덧붙인 주·옛 주). 칸에 바로 펼치는 것은 그 줄뿐이다 — 칸 글로 들어간 뒤 사람이 지운 줄은
+// 다시 펼치지 않는다(글이 비어도 접힘 '이번 주 기록 n'에서만 원본을 본다). pending을 주지 않으면 전과 같다(모두 기다리는 줄).
+export function recsMode(body, n, pending = n) {
   if (!(Number(n) > 0)) return 'none';
-  return String(body ?? '').trim() ? 'fold' : 'inline';
+  return !String(body ?? '').trim() && Number(pending) > 0 ? 'inline' : 'fold';
 }
 // 서버에서 읽을 사업 기록 범위(그 주 일요일까지, 기간 기록은 RECORD_READ_BACK_DAYS 앞까지).
 export const recordReadRange = week => (DAY.test(String(week)) ? {from: addDays(week, -RECORD_READ_BACK_DAYS), to: sundayOf(week)} : null);

@@ -139,6 +139,7 @@ test('버튼 동작은 기존 길 그대로: 후보 [이미 함]·[×], 가족 [
   const {patches,feedback,famPatches,notePatches}=await fixture(page,{width:1280});
   await line(page,`c:${cid(1)}`).locator('[data-nbx-act="done"]').click();
   await expect(line(page,`c:${cid(1)}`)).toHaveCount(0);
+  await expect.poll(()=>patches.length).toBeGreaterThan(0); // UI-바로반영(이슈 3885): 줄이 먼저 빠지고 서버 쓰기는 뒤에서
   expect(patches[0]).toMatchObject({id:cid(1),from:'open',body:{status:'done'}});
   await expect.poll(()=>feedback.length).toBe(1);expect(feedback[0]).toMatchObject({candidate_id:cid(1),outcome:'done'});
   await page.locator('[data-undo-action]').click();
@@ -261,6 +262,7 @@ for(const width of [412,1280])test(`[참고함]: 줄이 빠지고 '참고했어�
   await expect(line(page,`c:${cid(1)}`)).toHaveCount(0);
   await expect(undoBox(page)).toContainText('참고했어요.');
   await expect(undoBox(page).locator('[data-undo-action]')).toHaveText('되돌리기');
+  await expect.poll(()=>patches.length).toBeGreaterThan(0); // UI-바로반영(이슈 3885): 줄이 먼저 빠지고 서버 쓰기는 뒤에서
   expect(patches[0]).toMatchObject({id:cid(1),from:'open',body:{status:'dismissed'}});
   await expect.poll(()=>feedback.length).toBe(1);expect(feedback[0]).toMatchObject({candidate_id:cid(1),outcome:'noted'});
   await undoBox(page).locator('[data-undo-action]').click();
@@ -358,6 +360,7 @@ test('PC 1280: 줄 버튼은 마우스를 올리지 않아도 보이고, 우클�
   // [무시]는 줄 버튼(무시로 빼고 되돌리기).
   await b.locator('[data-nbx-act="dismissed"]').click();
   await expect(b).toHaveCount(0);
+  await expect.poll(()=>patches.length).toBeGreaterThan(0); // UI-바로반영(이슈 3885): 줄이 먼저 빠지고 서버 쓰기는 뒤에서
   expect(patches[0]).toMatchObject({id:cid(1),from:'open',body:{status:'dismissed'}});
   await page.locator('[data-undo-action]').click();
   await expect(line(page,`c:${cid(1)}`)).toBeVisible();
@@ -522,4 +525,27 @@ test('FORGET-줄단추정리 412: 가족 기능이 없으면 ⋯ 맨 위는 [할
   await line(page,`c:${cid(1)}`).locator('.nbx-more').click();
   const menu=page.locator('#forgetRowMenu');await expect(menu).toBeVisible();
   expect(await menu.locator('button, hr').evaluateAll(xs=>xs.map(x=>x.tagName==='HR'?'—':x.textContent.trim()))).toEqual(['할 일로','업무 노트에','—','일정으로','다른 노트에']);
+});
+
+// UI-바로반영(요청 이슈 3885): 후보 줄 [이미 함]·[무시]는 서버(2초 늦음)를 기다리지 않고 바로 빠지고, [되돌리기]도 바로 — 서버에는 차례대로(되돌리기는 앞 쓰기 뒤).
+test('바로 반영 412: 후보 줄 [무시]는 곧바로 빠지고 [되돌리기]도 곧바로, 서버에는 차례대로',async({page})=>{
+  test.setTimeout(90000);
+  const fx=await fixture(page,{width:412});
+  const slow=[];
+  await page.route(u=>u.origin===SB&&u.pathname==='/rest/v1/app_todo_candidates',async r=>{
+    if(r.request().method()!=='PATCH')return r.fallback();
+    slow.push(r.request().postDataJSON().status);
+    await new Promise(res=>setTimeout(res,2000));
+    return r.fallback();
+  });
+  const row=line(page,`c:${cid(3)}`);
+  await expect(row).toBeVisible();
+  await pressRowAct(page,row,'dismissed');
+  await expect(row).toHaveCount(0,{timeout:500}); // 서버(2초)보다 먼저
+  expect(fx.patches).toEqual([]);
+  await page.locator('[data-undo-action]').click(); // 첫 쓰기가 도는 사이 되돌리기
+  await expect(line(page,`c:${cid(3)}`)).toBeVisible({timeout:500});
+  await expect.poll(()=>fx.patches.length,{timeout:8000}).toBe(2);
+  expect(fx.patches.map(p=>p.body.status)).toEqual(['dismissed','open']);
+  await expect(line(page,`c:${cid(3)}`)).toBeVisible();
 });

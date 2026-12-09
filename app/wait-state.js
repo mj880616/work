@@ -92,13 +92,20 @@ function sync() {
   if (anyVisible()) { showTop(); if (!pollTimer) pollTimer = setInterval(sync, 1000); }
   else { hideTop(); if (!active.size && pollTimer) { clearInterval(pollTimer); pollTimer = 0; } }
 }
+let syncQueued = false;
+// 다음 화면 그림 때 한 번(그 사이 붙고 떼어진 기다림을 모아 배치 계산 한 번). 화면 그림이 없는 곳(시험 도구 등)은 작은 일 대기열로.
+function queueSync() { if (syncQueued) return; syncQueued = true; const run = () => { syncQueued = false; sync(); }; if (typeof requestAnimationFrame === 'function') requestAnimationFrame(run); else queueMicrotask(run); }
 // 시험·진단용: 지금 세고 있는 기다림 수.
 export const waitCount = () => active.size;
 
 if (typeof customElements !== 'undefined' && !customElements.get('kptu-wait')) {
   customElements.define('kptu-wait', class extends HTMLElement {
-    connectedCallback() { active.add(this); sync(); }
-    disconnectedCallback() { active.delete(this); sync(); }
+    // V93-PF1(요청 3880): 붙고 떼어질 때마다 모든 기다림의 보임(checkVisibility — 그때마다 화면 배치 계산)을 다시 재지 않는다.
+    // 막대가 이미 떠 있으면 붙을 때 할 일이 없고(1초 확인이 돈다), 떼어질 때는 120ms 뒤 한 번 확인(hideTop)으로 충분하다 — 다시 그리기 한 번에
+    // 기다림 수십 개(숨은 칸 것 포함)가 붙고 떼어지며 배치 계산이 수백 번 일어나던 것(주간 보고 첫 열기)을 없앤다. 막대가 뜨고 지는 때는 그대로.
+    // 막대가 없을 때는 다음 화면 그림 때 한 번만 잰다 — 막대 모양은 0.4초 뒤에 보이므로(.top-wait animation) 보이는 때는 같다.
+    connectedCallback() { active.add(this); if (topBar?.isConnected && !offTimer) return; queueSync(); }
+    disconnectedCallback() { active.delete(this); if (!active.size && pollTimer) { clearInterval(pollTimer); pollTimer = 0; } if (topBar?.isConnected) hideTop(); }
   });
 }
 
