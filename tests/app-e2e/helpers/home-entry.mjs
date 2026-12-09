@@ -1,13 +1,12 @@
 import { OPERATOR_ORG_ORDER, OPERATOR_REPORT_CALENDAR, OPERATOR_MENU_LAYOUT } from '../../org-order-fixture.mjs';
 import { expect } from '@playwright/test';
 import {EXISTING_STAGES} from '../../dispute-stage-fixture.mjs';
-import { loginEntry } from './login-entry.mjs';
 import {testOrigin} from './test-origin.mjs';
 import { readFileSync } from 'node:fs';
 // WEEKLY-내양식자유변형 ⑤-3b: 바탕이 있는 기본 계정은 '내 양식'도 저장돼 있다(운영자처럼 — ⑤-2 자동 저장). 지어낸 고정 양식(⑤-3 전 기본 양식 글자 그대로).
 const OWN_FORM = JSON.parse(readFileSync(new URL('../../fixtures/weekly-own-form-legacy-shape.json', import.meta.url), 'utf8'));
 export const DEFAULT_OWN_FORM_ROW = Object.freeze({ id: 'home-own-form', name: '가상 주간 보고', source_name: null, source_file_id: null, updated_at: '2026-10-01T00:00:00Z', form: OWN_FORM });
-import { signInWithSession } from './session-login.mjs';
+import { openSignedIn } from './session-login.mjs';
 import { installViewPrefsServer } from './view-prefs-server.mjs';
 const app=testOrigin+'/app/',SB='https://xmlkxfjeagycwttklxjw.supabase.co';
 // Normalized Google Tasks create representation, matching the existing Edge contract.
@@ -241,8 +240,7 @@ export async function openHome(
     return ok(p.startsWith("/rest/") ? [] : {});
   });
   await beforeLoad?.(); // routes added here take priority over the ones above
-  await page.goto(loginEntry(app+query));
-  await signInWithSession(page,user.email);
+  await openSignedIn(page, app+query, user.email);
   await expect(page.locator("#appView")).toHaveClass(/kptu-ui-ready/, {
     timeout: 20000,
   });

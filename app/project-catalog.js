@@ -28,7 +28,7 @@ function publish({workspaceId,userId,spaces}){
 }
 async function fetchSpaces(workspaceId,userId){
   const api=window.KPTURuntime?.api;
-  if(typeof api!=='function')throw new Error('Web2 runtime is not ready.');
+  if(typeof api!=='function')throw new Error('앱이 아직 준비되지 않았어요.');
   return await api(`/rest/v1/app_spaces?workspace_id=eq.${encodeURIComponent(workspaceId)}&owner_id=eq.${encodeURIComponent(userId)}&select=*&order=sort_order.asc,created_at.asc`)||[]
 }
 async function load({workspaceId,userId,force=false}={}){

@@ -3,8 +3,7 @@
 // 위쪽 얇은 줄(‹ › · 지금 위치 · 검색 · + 추가 · 계정)도 PC와 같다. 모든 메뉴가 열리고 가로 넘침이 없다. 이름은 모두 합성 값.
 import {appOrigin} from './helpers/test-origin.mjs';
 import {test,expect} from '@playwright/test';
-import {loginEntry} from './helpers/login-entry.mjs';
-import {signInWithSession} from './helpers/session-login.mjs';
+import { openSignedIn } from './helpers/session-login.mjs';
 import {openProfileRow} from './helpers/shell-navigation.mjs';
 const app=`${appOrigin}/app/`;
 const SB='https://xmlkxfjeagycwttklxjw.supabase.co';
@@ -23,8 +22,7 @@ async function open(page,url=app+'?view=home'){
     if(p.startsWith('/rest/v1/'))return ok([]);
     return ok({});
   });
-  await page.goto(loginEntry(url));
-  await signInWithSession(page,user.email);
+  await openSignedIn(page, url, user.email);
   await expect(page.locator('#appView')).toHaveClass(/kptu-ui-ready/,{timeout:20000});
 }
 const nav=page=>page.locator('#appView>.app-nav');

@@ -1,6 +1,5 @@
 import {test,expect} from '@playwright/test';
-import {loginEntry} from './helpers/login-entry.mjs';
-import {signInWithSession} from './helpers/session-login.mjs';
+import { openSignedIn } from './helpers/session-login.mjs';
 import {installViewPrefsServer} from './helpers/view-prefs-server.mjs';
 
 // S51-27 UI-PC우클릭: PC(1280) 월간 달력에서 우클릭하면 크롬 기본 메뉴 대신 누른 자리에 공용 줄 메뉴(#rowMenu, row-menu.js).
@@ -40,8 +39,7 @@ async function open(page){
     }
     return ok([]);
   });
-  await page.goto(loginEntry(BASE+'/app/?view=calendar'));
-  await signInWithSession(page,'qa@example.org');
+  await openSignedIn(page, BASE+'/app/?view=calendar', 'qa@example.org');
   await expect(page.locator('#appView')).toHaveClass(/kptu-ui-ready/);
   await expect(page.locator('#calendarGrid [data-google-event="e0"]').first()).toBeVisible();
   await expect.poll(()=>page.evaluate(()=>!!window.__KPTU_CALENDAR_CONTEXT_MENU__&&!!window.KPTUCalendarEvents?.slotFor&&!!window.KPTUCalendarTasks?.menuAt)).toBe(true);

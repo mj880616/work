@@ -7,7 +7,7 @@
 import {test,expect} from '@playwright/test';
 import {clickView} from './helpers/shell-navigation.mjs';
 import {fillDateTime} from './helpers/date-time.mjs';
-import {signInWithSession} from './helpers/session-login.mjs';
+import { openSignedIn } from './helpers/session-login.mjs';
 import {openMeetingResult,closeMeetingResult} from './helpers/meeting-open.mjs';
 
 import {addReport} from './helpers/report-add.mjs';
@@ -67,8 +67,7 @@ async function boot(page,width,height=900){
     if(path==='/rest/v1/app_spaces')return ok([{id:'area-1',workspace_id:'ws',name:'합성 사업',parent_id:null,status:'active',visibility:'private',owner_id:'owner',sort_order:10,created_at:'2026-09-01T00:00:00Z',updated_at:'2026-09-01T00:00:00Z',metadata:{project_system:'v2',management_version:2}}]);
     return ok([]);
   });
-  await page.goto(`${BASE}/app/login/?return=${encodeURIComponent(BASE+'/app/?view=meetings')}`);
-  await signInWithSession(page,'owner@example.org');
+  await openSignedIn(page, BASE+'/app/?view=meetings', 'owner@example.org');
   await expect(page.locator('#appView')).toHaveClass(/kptu-ui-ready/,{timeout:15000});
   return state;
 }

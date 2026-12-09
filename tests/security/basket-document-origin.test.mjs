@@ -273,3 +273,20 @@ test('oversized origin body with nonsettling cancellation still returns unknown 
  const h=harness({notes:{'ws-1':[note('n1')]},notesResponse:()=>new Response(new ReadableStream({start(c){c.enqueue(new Uint8Array(16777217));},cancel(){cancelled=true;return new Promise(()=>{});}}),{headers:{'Content-Range':'0-0/1'}})});
  const result=await h.send();assert.equal(result.body.code,'BASKET_ORIGIN_UNKNOWN');assert.equal(cancelled,true);assert.equal(driveWrites(h.calls).length,0);assert.equal(recordDeletes(h.calls).length,0);
 });
+// V93-LB2(요청 #3838 ③): 드라이브 자동 등록이 넣은 공유받은 파일(내 파일 아님)을 지우면 자료 행만 지우고 드라이브 원본은 그대로.
+test("not-owned (shared) original is preserved: record deleted, Drive untouched", async () => {
+  const h = harness({ fileBody: { id: "file-1", trashed: false, parents: ["library-1"], ownedByMe: false } });
+  const r = await h.send();
+  assert.equal(r.status, 200);
+  assert.equal(r.body.drive_preserved, true);
+  assert.equal(r.body.reason, "linked_original");
+  assert.equal(driveWrites(h.calls).length, 0);
+  assert.equal(recordDeletes(h.calls).length, 2);
+});
+test("owned original in the library is still trashed (unchanged)", async () => {
+  const h = harness({ fileBody: { id: "file-1", trashed: false, parents: ["library-1"], ownedByMe: true } });
+  const r = await h.send();
+  assert.equal(r.status, 200);
+  assert.equal(r.body.drive_preserved, false);
+  assert.equal(driveWrites(h.calls).length, 1);
+});

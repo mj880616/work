@@ -1,6 +1,6 @@
 import {test,expect} from '@playwright/test';
 import {testOrigin} from './helpers/test-origin.mjs';
-import {signInWithSession} from './helpers/session-login.mjs';
+import { openSignedIn } from './helpers/session-login.mjs';
 import {openMeetingResult} from './helpers/meeting-open.mjs';
 
 // MTG-우클릭안됨(요청함 11/09 18:05): PC 사업 보고 창(세 번째 칸에 붙은 화면·팝업 둘 다) 안 어디를 우클릭해도
@@ -30,8 +30,7 @@ async function setup(page){
     return ok({});
   });
   const errors=[];page.on('pageerror',e=>errors.push(e.message));
-  await page.goto(`${BASE}/app/login/?return=${encodeURIComponent(`${BASE}/app/?view=meetings`)}`);
-  await signInWithSession(page,'meeting@example.org');
+  await openSignedIn(page, `${BASE}/app/?view=meetings`, 'meeting@example.org');
   await expect(page.locator('#appView')).toHaveClass(/kptu-ui-ready/,{timeout:15000});
   await openMeetingResult(page,'meeting-1');
   const modal=page.locator('#meetingRoundDetailModal');

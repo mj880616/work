@@ -314,23 +314,23 @@ export function mediaFits(tab, pick) {
 }
 export const keepMedia = (tab, pick) => (mediaFits(tab, pick) ? pick : MEDIA_ALL);
 // 창에 넣을 줄: 전체 → 묶음(깊이 0, 정한 순서) → 매체(깊이 1, 가나다 — name-order.mjs). 켠 매체만. 찾는 말이 있으면 이름에 든 것만 납작하게.
-export function mediaRows({tab, oc = [], on = [], nc = [], non = [], pick = MEDIA_ALL, query = '', dot = () => ''}) {
+export function mediaRows({tab, oc = [], on = [], nc = [], non = [], pick = MEDIA_ALL, query = ''}) {
   const onSet = new Set(on || []), nonSet = new Set(non || []);
   const rows = [{id: MEDIA_ALL, name: '전체', label: '전체', depth: 0}];
   if (tab !== 'media') {
     for (const g of OUTSIDE_GROUPS) {
       const members = sortByName((oc || []).filter(s => s?.group === g && onSet.has(s.key)));
       if (!members.length) continue;
-      rows.push({id: 'g:' + g, name: OUTSIDE_GROUP_LABEL[g], label: OUTSIDE_GROUP_LABEL[g], depth: 0, dot: dot('g', g)});
-      for (const s of members) rows.push({id: 's:' + s.key, name: s.name, label: `${OUTSIDE_GROUP_LABEL[g]} › ${s.name}`, depth: 1, dot: dot('s', s.key)});
+      rows.push({id: 'g:' + g, name: OUTSIDE_GROUP_LABEL[g], label: OUTSIDE_GROUP_LABEL[g], depth: 0});
+      for (const s of members) rows.push({id: 's:' + s.key, name: s.name, label: `${OUTSIDE_GROUP_LABEL[g]} › ${s.name}`, depth: 1});
     }
   }
   if (tab !== 'movement') {
     for (const r of PRESS_REGIONS) {
       const members = sortByName((nc || []).filter(s => s?.region === r && nonSet.has(s.key)));
       if (!members.length) continue;
-      rows.push({id: 'r:' + r, name: PRESS_REGION_LABEL[r], label: PRESS_REGION_LABEL[r], depth: 0, dot: dot('r', r)});
-      for (const s of members) rows.push({id: 'n:' + s.key, name: s.name, label: `${PRESS_REGION_LABEL[r]} › ${s.name}`, depth: 1, dot: dot('n', s.key)});
+      rows.push({id: 'r:' + r, name: PRESS_REGION_LABEL[r], label: PRESS_REGION_LABEL[r], depth: 0});
+      for (const s of members) rows.push({id: 'n:' + s.key, name: s.name, label: `${PRESS_REGION_LABEL[r]} › ${s.name}`, depth: 1});
     }
   }
   const q = String(query || '').replace(/\s+/g, '').toLowerCase();
@@ -340,15 +340,19 @@ export function mediaRows({tab, oc = [], on = [], nc = [], non = [], pick = MEDI
 }
 // ▾ [매체: …] 창 줄(VIEW-탭거르기통일): 맨 위 묶음 줄 셋(전체 글·사회운동 묶음·언론 묶음 — 늘 보임, 고르면 그 글 칸으로) + 그 글 칸의 매체 줄(mediaRows에서 '전체' 줄 뺌).
 // 묶음 줄 id = 't:' + 글 칸. 찾는 말이 있으면 이름에 든 것만.
-export const TEXT_GROUP_LABEL = Object.freeze({all: '전체 글', movement: '사회운동 묶음', media: '언론 묶음'});
-export function pickRows({tab, pick = MEDIA_ALL, query = '', dot = () => '', ...rest}) {
+export const TEXT_GROUP_LABEL = Object.freeze({all: '전체 글', movement: '사회운동 전체', media: '언론 전체'});
+export function pickRows({tab, pick = MEDIA_ALL, query = '', ...rest}) {
   const text = TEXT_TABS.includes(tab) ? tab : DEFAULT_NOW_TAB;
-  const media = mediaRows({tab: text, pick, query, dot, ...rest});
+  const media = mediaRows({tab: text, pick, query, ...rest});
   const q = String(query || '').replace(/\s+/g, '').toLowerCase();
   const groups = TEXT_TABS.map(t => ({id: 't:' + t, name: TEXT_GROUP_LABEL[t], label: TEXT_GROUP_LABEL[t], depth: 0, enabled: true, current: t === text && pick === MEDIA_ALL}))
     .filter(r => !q || r.label.replace(/\s+/g, '').toLowerCase().includes(q));
   const rows = media.all.filter(r => r.id !== MEDIA_ALL);
-  return {recent: [], all: [...groups, ...rows], total: groups.length + rows.length};
+  if (q) return {recent: [], all: [...groups, ...rows], total: groups.length + rows.length};
+  // 묶음별로 모은다: 전체 글 → 사회운동 전체(노동·정당·사회운동·국제) → 언론 전체(언론 8곳). 중분류 줄은 sub(들여쓰기)로 자기 묶음 아래에 선다.
+  const sub = rs => rs.map(r => (r.depth === 0 ? {...r, sub: true} : r));
+  const all = [groups[0], groups[1], ...sub(rows.filter(r => /^[gs]:/.test(r.id))), groups[2], ...sub(rows.filter(r => /^[rn]:/.test(r.id)))];
+  return {recent: [], all, total: all.length};
 }
 // 단추 글자 '매체: 전체 글 ▾'(VIEW-탭거르기통일): 매체를 고르면 그 이름, 아니면 지금 글 칸 묶음 이름.
 export const pickName = (tab, pick, catalogs) => (pick && pick !== MEDIA_ALL ? mediaName(pick, catalogs) : TEXT_GROUP_LABEL[TEXT_TABS.includes(tab) ? tab : DEFAULT_NOW_TAB]);

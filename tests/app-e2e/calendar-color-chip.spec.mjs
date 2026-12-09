@@ -5,7 +5,7 @@
 import { appOrigin } from './helpers/test-origin.mjs';
 import {clickView} from './helpers/shell-navigation.mjs';
 import { test, expect } from '@playwright/test';
-import { signInWithSession } from './helpers/session-login.mjs';
+import { openSignedIn } from './helpers/session-login.mjs';
 import { installViewPrefsServer } from './helpers/view-prefs-server.mjs';
 
 const SB='https://xmlkxfjeagycwttklxjw.supabase.co';
@@ -36,8 +36,7 @@ async function boot(page,state){
     if(path.startsWith('/rest/v1/'))return ok([]);
     return ok({});
   });
-  await page.goto(`${APP}login/?return=${encodeURIComponent(APP+'?view=calendar')}`);
-  await signInWithSession(page,'e2e@example.org');
+  await openSignedIn(page, APP+'?view=calendar', 'e2e@example.org');
   await expect(page.locator('#appView')).toBeVisible({timeout:10000});
   await clickView(page,'calendar');
   const panel=page.locator('#googleCalendarPanel');
@@ -113,7 +112,7 @@ test('같은 종류 전수: 이름 옆 색 표시는 모두 공용 12px 점(.ui-
   await page.addStyleTag({url:`${APP}now.css`});
   const sizes=await page.evaluate(()=>{
     const box=document.createElement('div');box.id='appView';
-    box.innerHTML='<div id="basketView"><span class="basket-chip"><span class="basket-chip-dot ui-color-dot"></span>A</span></div><div id="meetingList"><span class="mcol-dot ui-color-dot"></span></div><span class="ps3-color-dot ui-color-dot" data-color="green"></span><span class="filter-chip-dot ui-color-dot" style="background-color:#f00"></span><div id="nwMediaPicker"><span class="lu-move-dot ui-color-dot" style="--lu-dot:#0f0"></span></div>';
+    box.innerHTML='<div id="basketView"><span class="basket-chip"><span class="basket-chip-dot ui-color-dot"></span>A</span></div><div id="meetingList"><span class="mcol-dot ui-color-dot"></span></div><span class="ps3-color-dot ui-color-dot" data-color="green"></span><span class="filter-chip-dot ui-color-dot" style="background-color:#f00"></span>';
     document.body.append(box);
     return [...box.querySelectorAll('.ui-color-dot')].map(d=>{const r=d.getBoundingClientRect(),cs=getComputedStyle(d);return {cls:d.classList[0],w:Math.round(r.width),h:Math.round(r.height),radius:cs.borderRadius,bg:cs.backgroundColor}});
   });

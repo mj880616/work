@@ -1,6 +1,6 @@
 import {test,expect} from '@playwright/test';
 import {expandLibraryTree,revealLibraryRow} from './helpers/library-tree.mjs';
-import { signInWithSession } from './helpers/session-login.mjs';
+import { openSignedIn } from './helpers/session-login.mjs';
 import {openMeetingResult,mrdMenu,closeMeetingResult} from './helpers/meeting-open.mjs';
 import { closeOrganizationDetail } from './helpers/organization-detail.mjs';
 import {fillRecordText} from './helpers/record-doc.mjs';
@@ -56,8 +56,7 @@ async function app(page,view,{profile=true,empty=false}={}){
     return ok(rows);
   });
   const target=BASE+'/app/?view='+view;
-  await page.goto(BASE+'/app/login/?return='+encodeURIComponent(target));
-  await signInWithSession(page,'active@example.test');
+  await openSignedIn(page, target, 'active@example.test');
   await expect(page.locator('#appView')).toHaveClass(/kptu-ui-ready/,{timeout:15000});
   await page.waitForFunction(view=>window.KPTUViewLoader?.isLoaded(view),view);
   return s;

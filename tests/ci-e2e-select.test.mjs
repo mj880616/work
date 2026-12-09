@@ -415,3 +415,94 @@ test('--has: 사진 시험을 뺀 전체에서는 사진 시험만 묻는 질문
   assert.equal(has({mode: 'full', specs: [], visual: false}, 'tests/app-e2e/model.spec.mjs'), 'true');
   assert.equal(has({mode: 'full', specs: [], visual: true}, VISUAL_SPEC), 'true');
 });
+
+// CI-사용지도(2026-12-09 사용자 결정, 요청 #3852 2번): 공용 부품·속·관련 시험 못 찾음 → 사용 지도에서 그 파일을 실제로 불러온 시험만.
+const {usageState, mergeShards, USAGE_MAX_COMMITS} = await import('../scripts/ci/e2e-usage.mjs');
+const usageTests = new Map([
+  ...tests,
+  ['tests/app-e2e/hub-user.spec.mjs', "test('hub', () => {});"],
+  ['tests/app-e2e/hub-node.spec.mjs', "import {h} from '../../app/hub.mjs';"],
+]);
+const usageMap = (over = {}) => mergeShards([
+  {version: 1, shard: 1, total: 2, uses: {
+    'tests/app-e2e/hub-user.spec.mjs': ['app/hub.mjs', 'app/hub-core.mjs', 'app/index.html'],
+    'tests/app-e2e/basket.spec.mjs': ['app/basket.js', 'app/lonely-thing.js', 'app/index.html'],
+  }},
+  {version: 1, shard: 2, total: 2, uses: {'tests/app-e2e/calendar-month.spec.mjs': ['app/calendar.js', 'app/index.html', 'app/menu-back.js']}},
+], {total: 2, sha: 'a'.repeat(40), knownApp: [...app.keys()], knownSpecs: [...usageTests.keys()].filter(f => f.endsWith('.spec.mjs')), createdAt: 'x', ...over});
+
+test('사용 지도 있음 + 공용 부품(많은 파일이 함께 씀) → 지도에서 그 파일을 불러온 시험만(+ node에서 import하는 시험)', () => {
+  const sel = select(['app/hub.mjs'], app, usageTests, usageState(usageMap(), 0));
+  assert.equal(sel.mode, 'some');
+  assert.deepEqual(sel.specs, ['tests/app-e2e/hub-node.spec.mjs', 'tests/app-e2e/hub-user.spec.mjs']);
+  assert.match(sel.reasons.at(-1), /공용 부품 → 사용 지도로 시험 2개\(지도 1\)/);
+  // 공용 부품의 속(정적 import): 지도에서 그 파일을 부른 시험 + 그 속을 node에서 (hub.mjs를 거쳐) 부르는 시험.
+  const core = select(['app/hub-core.mjs'], app, usageTests, usageState(usageMap(), 0));
+  assert.equal(core.mode, 'some');
+  assert.deepEqual(core.specs, ['tests/app-e2e/hub-node.spec.mjs', 'tests/app-e2e/hub-user.spec.mjs']);
+  assert.match(core.reasons.at(-1), /app\/hub\.mjs의 속.*사용 지도로/);
+});
+
+test('사용 지도 있음 + 관련 시험을 못 찾음 → 지도에서 그 파일을 불러온 시험', () => {
+  const sel = select(['app/lonely-thing.js'], app, usageTests, usageState(usageMap(), 0));
+  assert.equal(sel.mode, 'some');
+  assert.deepEqual(sel.specs, ['tests/app-e2e/basket.spec.mjs']);
+});
+
+test('사용 지도 없음·덜 모임·오래됨·이력에 없음 → 전과 같이 전체(이유에 지도 상태)', () => {
+  assert.equal(select(['app/hub.mjs'], app, usageTests, null).mode, 'full');
+  assert.equal(select(['app/hub.mjs'], app, usageTests, usageState(null)).mode, 'full');
+  const partial = mergeShards([{version: 1, shard: 1, total: 2, uses: {}}], {total: 2, sha: 'b'.repeat(40), knownApp: [], knownSpecs: []});
+  assert.equal(partial.complete, false);
+  const p = select(['app/hub.mjs'], app, usageTests, usageState(partial, 0));
+  assert.equal(p.mode, 'full');
+  assert.match(p.reasons.at(-1), /덜 모임\(갈래 1\/2\)/);
+  const old = select(['app/hub.mjs'], app, usageTests, usageState(usageMap(), USAGE_MAX_COMMITS + 1));
+  assert.equal(old.mode, 'full');
+  assert.match(old.reasons.at(-1), /오래됨/);
+  assert.equal(select(['app/hub.mjs'], app, usageTests, usageState(usageMap(), USAGE_MAX_COMMITS)).mode, 'some');
+  assert.equal(select(['app/hub.mjs'], app, usageTests, usageState(usageMap(), null)).mode, 'full');
+});
+
+test('사용 지도에 없는 새 파일 → 전체, 지도에서도 부른 시험이 없으면 전체', () => {
+  const appNew = new Map([...app, ['app/brand-new.js', 'export const n = 1;']]);
+  const sel = select(['app/brand-new.js'], appNew, usageTests, usageState(usageMap(), 0));
+  assert.equal(sel.mode, 'full');
+  assert.match(sel.reasons.at(-1), /사용 지도에 없는 새 파일/);
+  // 지도를 만들 때 있었지만 어느 시험도 부르지 않은 파일 + 이름으로도 못 찾음 → 전체.
+  const none = select(['app/lonely-thing.js'], app, usageTests, usageState(usageMap({}), 0));
+  assert.equal(none.mode, 'some'); // basket.spec이 지도에 있음(위)
+  const empty = mergeShards([{version: 1, shard: 1, total: 1, uses: {}}], {total: 1, sha: 'c'.repeat(40), knownApp: [...app.keys()], knownSpecs: []});
+  const e = select(['app/lonely-thing.js'], app, usageTests, usageState(empty, 0));
+  assert.equal(e.mode, 'full');
+  assert.match(e.reasons.at(-1), /부른 시험이 없음/);
+});
+
+test('사용 지도가 있어도 FULL_PATTERNS·첫 화면이 부르는 파일·앱 시작 때 붙는 파일·시작 파일의 속은 전체', () => {
+  const st = usageState(usageMap(), 0);
+  for (const file of ['app/base-ui.css', 'app/app-router.js', 'app/view-loader.js', 'app/menu-back.js', 'tests/app-e2e/helpers/basket-kind.mjs', '.github/workflows/app-e2e-check.yml']) {
+    assert.equal(select([file], app, usageTests, st).mode, 'full', file);
+  }
+  // 시작 파일(menu-back.js)의 속 menu-core.js: 지도에 없어도 이름 맞는 시험 하나로 줄지 않고 전체(OPS-시험선택구멍 그대로).
+  const core = select(['app/menu-core.js'], app, usageTests, st);
+  assert.equal(core.mode, 'full');
+  assert.match(core.reasons.at(-1), /menu-back\.js의 속/);
+});
+
+test('사용 지도 뒤에 생긴 시험 파일은 지도로 고를 때 함께 돈다', () => {
+  const withNew = new Map([...usageTests, ['tests/app-e2e/brand-new.spec.mjs', "test('n', () => {});"]]);
+  const sel = select(['app/hub.mjs'], app, withNew, usageState(usageMap(), 0));
+  assert.ok(sel.specs.includes('tests/app-e2e/brand-new.spec.mjs'));
+  assert.match(sel.reasons.at(-1), /지도 뒤 새 시험 1/);
+});
+
+test('사용 지도: workflow가 모으는 갈래 수(merge 인자)도 MAX_SHARDS와 같다', async () => {
+  const {readFileSync} = await import('node:fs');
+  const wf = readFileSync('.github/workflows/app-e2e-check.yml', 'utf8');
+  const m = wf.match(/e2e-usage\.mjs merge \S+ (\d+) /);
+  assert.ok(m);
+  assert.equal(Number(m[1]), MAX_SHARDS);
+  // 기록기는 usage=true일 때만 붙는다(PR 실행에는 빈칸).
+  assert.match(wf, /NODE_OPTIONS: \$\{\{ needs\.changes\.outputs\.usage == 'true' && format\('--require \{0\}\/scripts\/ci\/e2e-usage-preload\.cjs'/);
+  assert.match(wf, /usage-map:\n[\s\S]*?continue-on-error: true/);
+});

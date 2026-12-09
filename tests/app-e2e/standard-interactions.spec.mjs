@@ -2677,6 +2677,9 @@ test('D10 노트 폴더 나무 PC 1280: 하위 폴더를 나무 밑 빈 곳에 �
   await expect(page.locator('[data-nx-tree] [data-nx-outside].nx-drop')).toHaveCount(1);
   await page.mouse.up();
   await expect.poll(() => patches.find(p => p.id === U(301))?.body?.parent_id, { timeout: 5000 }).toBeNull();
+  // 저장 요청이 서버에 닿은 것만으로는 화면이 끝나지 않았다: 앱은 저장 답을 받은 뒤 나무를 통째로 다시 그리고(renderList) 그다음 알림을 띄운다.
+  // 다시 그리기 전에 다음 줄 자리를 재면 재는 사이 줄이 바뀌어 자리가 null이 된다(STAB2). 알림 = 다시 그리기가 끝난 정해진 상태.
+  await expect(page.locator('#kptuNotice')).toContainText('옮겼어요 1개');
   // 맨 위 폴더(가상 옆)를 빈 곳에 = 쓰기 없음.
   const n = patches.length, side = await tree.locator(`[data-reorder-id="f:${U(302)}"]`).boundingBox();
   await page.mouse.move(side.x + 50, side.y + side.height / 2);

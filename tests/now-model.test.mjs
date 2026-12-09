@@ -39,15 +39,15 @@ test('탭은 [전체][사회운동][언론][밑줄][메모]([보관] 탭 없앰 
 test('▾ [매체: …] 창(VIEW-탭거르기통일): 맨 위 묶음 줄 셋은 늘 보이고, 그 아래 지금 글 칸의 매체 줄', () => {
   const oc = [{key: 'kctu', name: '가상노조', group: 'labor'}], nc = [{key: 'news-a', name: '가상일보', region: 'domestic'}];
   const ids = tab => pickRows({tab, oc, on: ['kctu'], nc, non: ['news-a']}).all.map(r => r.id);
-  assert.deepEqual(ids('all'), ['t:all', 't:movement', 't:media', 'g:labor', 's:kctu', 'r:domestic', 'n:news-a']);
-  assert.deepEqual(ids('movement'), ['t:all', 't:movement', 't:media', 'g:labor', 's:kctu']);
+  assert.deepEqual(ids('all'), ['t:all', 't:movement', 'g:labor', 's:kctu', 't:media', 'r:domestic', 'n:news-a']);
+  assert.deepEqual(ids('movement'), ['t:all', 't:movement', 'g:labor', 's:kctu', 't:media']);
   assert.deepEqual(ids('media'), ['t:all', 't:movement', 't:media', 'r:domestic', 'n:news-a']);
   assert.deepEqual(pickRows({tab: 'movement', oc, on: ['kctu']}).all.filter(r => r.current).map(r => r.id), ['t:movement']);
   assert.deepEqual(pickRows({tab: 'all', oc, on: ['kctu'], pick: 's:kctu'}).all.filter(r => r.current).map(r => r.id), ['s:kctu']);
   assert.deepEqual(pickRows({tab: 'all', oc, on: ['kctu'], nc, non: ['news-a'], query: '언론'}).all.map(r => r.id), ['t:media', 'r:domestic', 'n:news-a']);
   assert.equal(pickName('all', 'all'), '전체 글');
-  assert.equal(pickName('movement', 'all'), '사회운동 묶음');
-  assert.equal(pickName('media', 'all'), '언론 묶음');
+  assert.equal(pickName('movement', 'all'), '사회운동 전체');
+  assert.equal(pickName('media', 'all'), '언론 전체');
   assert.equal(pickName('all', 's:kctu', {oc}), '가상노조');
   assert.equal(pickIsSet('all', 'all'), false);
   assert.equal(pickIsSet('media', 'all'), true);

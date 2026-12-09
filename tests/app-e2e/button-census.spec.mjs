@@ -4,8 +4,7 @@
 // 결과 표는 [census] 줄로 출력한다(PR 전수 표의 근거). Supabase는 모두 모의 응답.
 import {test, expect} from '@playwright/test';
 import {clickView} from './helpers/shell-navigation.mjs';
-import {loginEntry} from './helpers/login-entry.mjs';
-import {signInWithSession} from './helpers/session-login.mjs';
+import { openSignedIn } from './helpers/session-login.mjs';
 import {testOrigin} from './helpers/test-origin.mjs';
 
 const SB = 'https://xmlkxfjeagycwttklxjw.supabase.co';
@@ -60,8 +59,7 @@ for (const width of [390, 1280]) test('버튼 전수 수집 ' + width, async ({p
   await page.setViewportSize({width, height:900});
   const errors = []; page.on('pageerror', e => errors.push(e.message));
   await mockApp(page);
-  await page.goto(loginEntry(testOrigin + '/app/'));
-  await signInWithSession(page, user.email);
+  await openSignedIn(page, testOrigin + '/app/', user.email);
   await expect(page.locator('#appView')).toHaveClass(/kptu-ui-ready/, {timeout:20000});
   page.setDefaultTimeout(10000);
   const all = [], skipped = [];

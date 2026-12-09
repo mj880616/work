@@ -243,7 +243,7 @@ for (const width of [412, 884, 1280]) {
     const pick = page.locator('#nwMediaPicker');
     await expect(pick).toBeVisible();
     // V91-MD1 ② 두 칸(C안): 왼쪽 = 묶음 줄 셋 + 켠 매체가 있는 중분류(처음엔 첫 중분류가 열림), 오른쪽 = 연 중분류의 '전체 보기' + 매체.
-    await expect(leftNames(page)).toHaveText(['전체 글', '사회운동 묶음', '언론 묶음', '노동', '정당', '국제', '언론 국내', '언론 국제']);
+    await expect(leftNames(page)).toHaveText(['전체 글', '사회운동 전체', '노동', '정당', '국제', '언론 전체', '언론 국내', '언론 국제']);
     await expect(rightNames(page)).toHaveText(['「노동」 전체 보기', '민주노총']);
     for (const [group, names] of [['g:party', ['「정당」 전체 보기', '노동당', '녹색당']], ['g:foreign', ['「국제」 전체 보기', 'Jacobin']], ['r:domestic', ['「언론 국내」 전체 보기', '가짜일보']], ['r:foreign', ['「언론 국제」 전체 보기', 'Fake Wire']]]) {
       await openPane(page, group);
@@ -274,7 +274,7 @@ for (const width of [412, 884, 1280]) {
     }
     await pickNowGroup(page, 'movement');
     await expect(root(page).locator('[data-os-tab="text"]')).toHaveAttribute('aria-selected', 'true');
-    await expect(dd).toHaveText('매체: 사회운동 묶음');
+    await expect(dd).toHaveText('매체: 사회운동 전체');
     await expect(dd).toHaveClass(/is-set/);
     await expect(root(page)).toHaveAttribute('data-tab', 'movement');
     await expect.poll(() => server.prefs.value?.news_tab).toBe('movement');
@@ -291,7 +291,7 @@ for (const width of [412, 884, 1280]) {
     await expect(root(page).locator('[data-os-when]')).toHaveText('마지막으로 읽음 어제 18:07 · 다음 곧(08:07 예정분)');
     // [사회운동] 탭의 매체 창에는 언론이 없다.
     await dd.click();
-    await expect(leftNames(page)).toHaveText(['전체 글', '사회운동 묶음', '언론 묶음', '노동', '정당', '국제']);
+    await expect(leftNames(page)).toHaveText(['전체 글', '사회운동 전체', '노동', '정당', '국제', '언론 전체']);
     await expect(pick.locator('[data-lu-move-folder="t:movement"] .lu-move-tag')).toHaveText('선택됨');
     for (const [group, names] of [['g:labor', ['「노동」 전체 보기', '민주노총']], ['g:party', ['「정당」 전체 보기', '노동당', '녹색당']], ['g:foreign', ['「국제」 전체 보기', 'Jacobin']]]) {
       await openPane(page, group);
@@ -602,7 +602,7 @@ for (const width of [412, 690, 1280]) test(`VIEW-탭거르기통일 ${width}: �
   // ▾ 맨 위 묶음 줄 → 사회운동 글만. 탭은 그대로 [글].
   await pickNowGroup(page, 'movement');
   await expect(text).toHaveAttribute('aria-selected', 'true');
-  await expect(dd).toHaveText('매체: 사회운동 묶음'); await expect(dd).toHaveClass(/is-set/);
+  await expect(dd).toHaveText('매체: 사회운동 전체'); await expect(dd).toHaveClass(/is-set/);
   await expect(root(page).locator('[data-os-list] [data-nw-key]').first()).toBeVisible();
   await expect(root(page).locator('[data-now-panel-all]')).toBeHidden();
   await expect.poll(() => server.prefs.value?.news_tab).toBe('movement');
@@ -615,9 +615,9 @@ for (const width of [412, 690, 1280]) test(`VIEW-탭거르기통일 ${width}: �
   await page.reload();
   await expect(page.locator('#appView')).toHaveClass(/kptu-ui-ready/, { timeout: 20000 });
   await expect(root(page)).toHaveAttribute('data-tab', 'movement');
-  await expect(page.locator('[data-nw-media]:visible')).toHaveText('매체: 사회운동 묶음');
+  await expect(page.locator('[data-nw-media]:visible')).toHaveText('매체: 사회운동 전체');
   await page.waitForTimeout(800);
-  expect(await page.evaluate(() => window.__vfSeen)).toEqual(['매체: 사회운동 묶음|3|true']);
+  expect(await page.evaluate(() => window.__vfSeen)).toEqual(['매체: 사회운동 전체|3|true']);
   // THEME-흙빛·탭색: 메뉴 › 화면 색 창 아래 '버튼·탭 색'(옛 내 프로필 장): 열네 칸, 기본 회색 → 남색.
   await page.locator('#appView>.app-topline [data-account-open]:visible,#mobileMenuTab:visible').click();
   await page.locator(width <= 760 ? '#mobileMenu [data-theme-open]' : '#sidebarThemeBtn').click();

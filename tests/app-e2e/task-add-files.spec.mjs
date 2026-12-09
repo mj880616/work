@@ -1,6 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { loginEntry } from './helpers/login-entry.mjs';
-import { signInWithSession } from './helpers/session-login.mjs';
+import { openSignedIn } from './helpers/session-login.mjs';
 
 // TASK-추가창파일: files can be chosen while a task is being added — in the task editor (Google 할 일 추가), the [할 일] screen's
 // quick input (clip) and the 할 일 등록 window behind its [+]. Saving makes the task first, then each file goes up through the
@@ -59,8 +58,7 @@ async function openTasks(browser,{viewport={width:1280,height:900},supported=tru
     if(p.startsWith('/rest/v1/')||p.startsWith('/functions/v1/'))return ok(route,[]);
     return ok(route,{});
   });
-  await page.goto(loginEntry(`${APP_ORIGIN}/app/`));
-  await signInWithSession(page,'qa@example.org');
+  await openSignedIn(page, `${APP_ORIGIN}/app/`, 'qa@example.org');
   await expect(page.locator('#appView')).toHaveClass(/kptu-ui-ready/,{timeout:10000});
   await expect.poll(()=>page.evaluate(()=>typeof window.KPTURouter?.go==='function'),{timeout:10000}).toBeTruthy();
   await page.evaluate(()=>window.KPTURouter.go('tasks',{source:'qa'}));

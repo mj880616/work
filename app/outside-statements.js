@@ -13,7 +13,7 @@ import {followPane} from './follow-pane.js';
 import {hasNewsItem, takeNewsTab, takeNewsOpen} from './news-request.mjs';
 import {itemView, whenOf} from './news-clipping-model.mjs';
 import {VIEW_TABS, TEXT_TABS, viewTabOf, tabFromView, pickRows, pickName, pickIsSet, SAVED_TAB_IDS, keepNowTab, nowTabAt, startTab, openTabFor, itemKey, isUuid, interestHit, dateText, MEDIA_ALL, keepMedia, outsideKeysOf, newsKeysOf, mergeFeed, tabForItem} from './now-model.mjs';
-import {outsideColor, outsideBar, newsColor, newsBar, colorVar, familyOfGroup, postTag, newsTag, tagLabel} from './news-colors.mjs';
+import {outsideColor, outsideBar, newsColor, newsBar, postTag, newsTag, tagLabel} from './news-colors.mjs';
 import {rowHtml, runsHtml, daysListHtml, leadText} from './news-row.mjs';
 import {foldRuns, liftRelated, LIFT_LABEL} from './news-fold.mjs';
 import {ensureReads, readState, markRead, onReads} from './news-reads.js';
@@ -179,7 +179,6 @@ const enabledNow = () => enabledKeys([...state.sources.values()]);
 const newsCatalog = () => state.newsMeta.catalog || [];
 const outsideKeys = () => outsideKeysOf(state.media, state.catalog || [], enabledNow());
 const newsKeys = () => newsKeysOf(state.media, newsCatalog());
-const dotOf = (kind, id) => (kind === 's' ? outsideBar(id, state.catalog || []) : kind === 'n' ? newsBar({source_key: id}, newsCatalog()) : kind === 'g' ? colorVar(familyOfGroup(id), 0) : colorVar('press', id === 'foreign' ? 1 : 0));
 const search = createOutsideSearch({box: $('[data-os-search]'), nameOf, workspaceOf, keysOf: () => outsideKeys()});
 // S63-11 [전체] 서버 찾기(위 찾기 칸): 언론 기사 + 사회운동 글, 최근 30일 + 보관한 글(기간 없음)의 제목·한국어 제목·요약. 고른 매체가 있으면 그것만.
 const NO_FOUND = Object.freeze({recent: [], kept: []});
@@ -211,13 +210,13 @@ function paintMediaButton() {
   b.setAttribute('aria-label', `매체: ${name}`);
   fitHead();
 }
-// ▾ 창: 맨 위 묶음 줄(전체 글·사회운동 묶음·언론 묶음 — 고르면 그 글 칸) + 지금 글 칸의 매체 줄. [밑줄]·[메모]에서 고르면 '글' 탭으로 돌아온다.
+// ▾ 창: 맨 위 묶음 줄(전체 글·사회운동 전체·언론 전체 — 고르면 그 글 칸) + 지금 글 칸의 매체 줄. [밑줄]·[메모]에서 고르면 '글' 탭으로 돌아온다.
 // V91-MD1 ② C안(사용자 선택): 두 칸 — 왼쪽 묶음·중분류(개수), 오른쪽 그 묶음의 매체(이름 앞 첫 글자 네모). 폰은 위 묶음 두 줄 격자 + 아래 매체. 찾을 때는 한 줄 목록(library-move-picker.js panes).
 function openMediaPicker(anchor) {
   const tab = state.textTab;
   anchor.setAttribute('aria-expanded', 'true');
   picker().open({anchor, place: 'below', width: 560, history: PHONE.matches, canNew: false, canOut: false,
-    rows: query => pickRows({tab, oc: state.catalog || [], on: enabledNow(), nc: newsCatalog(), non: state.newsMeta.enabled || [], pick: state.media, query, dot: dotOf}),
+    rows: query => pickRows({tab, oc: state.catalog || [], on: enabledNow(), nc: newsCatalog(), non: state.newsMeta.enabled || [], pick: state.media, query}),
     onPick: id => pickFrom(id), onClosed: () => anchor.setAttribute('aria-expanded', 'false')});
 }
 function pickFrom(id) {

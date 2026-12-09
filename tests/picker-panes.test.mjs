@@ -13,12 +13,20 @@ const nc = [
 ];
 const rows = pickRows({tab: 'all', oc, on: ['kctu', 'lp'], nc, non: nc.map(s => s.key)}).all;
 
-test('나누기: 깊이 0 줄은 왼쪽, 깊이 1 줄은 바로 앞 묶음 아래 오른쪽(묶음 줄 셋 + 묶음마다 개수)', () => {
+test('나누기: 깊이 0 줄은 왼쪽, 깊이 1 줄은 바로 앞 묶음 아래 오른쪽(묶음 줄 셋 + 묶음마다 개수, 중분류는 자기 묶음 줄 아래)', () => {
   const sp = splitPanes(rows);
-  assert.deepEqual(sp.left.map(r => r.id), ['t:all', 't:movement', 't:media', 'g:labor', 'g:party', 'r:domestic', 'r:foreign']);
-  assert.deepEqual(sp.left.map(r => r.count), [0, 0, 0, 1, 1, 2, 1]);
+  assert.deepEqual(sp.left.map(r => r.id), ['t:all', 't:movement', 'g:labor', 'g:party', 't:media', 'r:domestic', 'r:foreign']);
+  assert.deepEqual(sp.left.map(r => r.count), [0, 0, 1, 1, 0, 2, 1]);
   assert.deepEqual(sp.kids.get('r:domestic').map(r => r.id), ['n:news-a', 'n:news-b']);
   assert.equal(sp.kids.has('t:all'), false, '묶음 줄(전체 글 등)은 아래 매체가 없다');
+});
+
+test('묶음별로 모은다: 사회운동 전체 아래 사회운동 중분류, 언론 전체 아래 언론 중분류만(중분류는 sub 표시, 동그라미 값 없음)', () => {
+  const sp = splitPanes(rows).left;
+  const at = id => sp.findIndex(r => r.id === id);
+  assert.ok(at('t:movement') < at('g:labor') && at('g:party') < at('t:media') && at('t:media') < at('r:domestic'));
+  assert.deepEqual(sp.filter(r => r.sub).map(r => r.id), ['g:labor', 'g:party', 'r:domestic', 'r:foreign']);
+  assert.equal(rows.some(r => 'dot' in r), false);
 });
 
 test('열린 칸: 사람이 누른 칸 → 고른 매체·묶음이 든 칸 → 첫 묶음 순서', () => {

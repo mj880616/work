@@ -2,8 +2,7 @@
 // 서버 표 app_calendar_report_plans(일정 하나에 줄 하나)·사업 보고(app_meetings의 일정 id 칸)·Google 일정 읽기(Edge google-calendar action=events)만 흉내 낸다.
 // 일정·이름·id는 모두 가짜다. 오늘은 2026-11-11(수) 12:00(서울)로 고정한다.
 import {expect} from '@playwright/test';
-import {loginEntry} from './login-entry.mjs';
-import {signInWithSession} from './session-login.mjs';
+import { openSignedIn } from './session-login.mjs';
 import {installViewPrefsServer} from './view-prefs-server.mjs';
 
 export const BASE = process.env.APP_E2E_ORIGIN || 'http://127.0.0.1:8123';
@@ -152,8 +151,7 @@ export async function openReportCalendar(page, state, {width = 1280, height = 90
   await installViewPrefsServer(page, {report_view: 'calendar'});
   await install(page, state);
   if (routes) await routes(page);
-  await page.goto(loginEntry(BASE + '/app/?view=meetings'));
-  await signInWithSession(page, 'qa@example.org');
+  await openSignedIn(page, BASE + '/app/?view=meetings', 'qa@example.org');
   await page.waitForFunction(() => window.KPTUViewLoader?.isLoaded('meetings'));
   await expect(page.locator('#reportViewSelect')).toHaveValue('calendar');
   const cal = page.locator('#meetingList .rv-cal');

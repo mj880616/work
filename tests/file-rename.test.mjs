@@ -45,7 +45,7 @@ test('요청 모양: 정해진 칸만, 종류별 ID 모양', () => {
 });
 
 // 가짜 PostgREST(내 로그인 토큰 경로) + 가짜 Drive.
-function fakeWorld({ driveStatus = 200, taskInsertFails = false } = {}) {
+function fakeWorld({ driveStatus = 200, taskInsertFails = false, ownedByMe = true } = {}) {
   const WS = '22222222-2222-4222-8222-222222222222', NOTE = '11111111-1111-4111-8111-111111111111', DOC = '33333333-3333-4333-8333-333333333333';
   const state = {
     notes: [{ id: NOTE, workspace_id: WS, updated_at: 't0', attachments: [{ drive_file_id: 'F1', file_name: '216079.jpg', mime_type: 'image/jpeg', size_bytes: 3 }, { drive_file_id: 'F2', file_name: 'b.png' }] }],
@@ -78,6 +78,8 @@ function fakeWorld({ driveStatus = 200, taskInsertFails = false } = {}) {
     throw new Error('unexpected ' + path);
   };
   const fetch = async (url, init) => {
+    // V93-LB2: 이름 바꾸기 전에 원본이 내 파일인지 읽는다(GET, 쓰기 아님 — state.drive에는 쓰기만 담는다).
+    if (!init.method) { state.reads = (state.reads || 0) + 1; return new Response(JSON.stringify({ id: 'F1', ownedByMe }), { status: driveStatus }); }
     const body = JSON.parse(init.body); state.drive.push({ url, body });
     return new Response(JSON.stringify({ id: 'F1', name: body.name, trashed: false }), { status: driveStatus });
   };
@@ -113,6 +115,17 @@ test('잘못된 이름·남의 줄·Drive 실패면 DB를 바꾸지 않는다', 
   await assert.rejects(renameFile({ action: 'rename-file', target: 'document', id: d.DOC, drive_file_id: 'F1', base: 'x' }, d.deps), (e) => e.code === 'DRIVE_FILE_MISSING');
   assert.equal(d.state.docs[0].file_name, '216079.jpg');
   assert.equal(d.state.notes[0].attachments[0].file_name, '216079.jpg');
+});
+
+test('V93-LB2 공유받은 파일(내 파일 아님)은 이름을 바꾸지 않고 거절 — Drive 쓰기 없음, DB 그대로', async () => {
+  const w = fakeWorld({ ownedByMe: false });
+  await assert.rejects(renameFile({ action: 'rename-file', target: 'document', id: w.DOC, drive_file_id: 'F1', base: '새 이름' }, w.deps), (e) => e.code === 'DRIVE_NOT_OWNER');
+  assert.equal(w.state.reads, 1, '먼저 읽어 확인');
+  assert.equal(w.state.drive.length, 0, 'Drive 원본 이름은 그대로');
+  assert.equal(w.state.docs[0].file_name, '216079.jpg');
+  assert.equal(w.state.notes[0].attachments[0].file_name, '216079.jpg');
+  const da = read('../supabase/functions/document-actions/index.ts');
+  assert.match(da, /'DRIVE_NOT_OWNER'/, '서버가 거절 까닭을 그대로 화면에 돌려줌(400)');
 });
 
 test('할 일 첨부 다시 넣기가 실패하면 원래 줄을 되살리고 결과 불명으로 알린다', async () => {

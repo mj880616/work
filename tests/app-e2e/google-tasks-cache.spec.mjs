@@ -1,7 +1,6 @@
 import { test, expect } from '@playwright/test';
-import { loginEntry } from './helpers/login-entry.mjs';
 import { openHome, openQuickBox } from './helpers/home-entry.mjs';
-import { signInWithSession } from './helpers/session-login.mjs';
+import { openSignedIn } from './helpers/session-login.mjs';
 
 // 묶음C-2: Google Tasks loads with one combined request, shows this device's last result first while a fresh copy
 // loads, keeps the last result when a refresh fails, drops the cache on sign-out or owner change, and still works
@@ -47,8 +46,7 @@ async function mockTasks(page,handler){
 // 달력에서 시작하면 로그인·화면 준비가 느린 실행에서만 google-tasks 요청이 하나 더 생겨 요청 수를 세는 시험이 흔들렸다.
 // 자료 화면은 Google 할 일을 읽지 않아, 아래 요청 수는 할 일 화면이 보낸 것만 센다.
 async function login(page){
-  await page.goto(loginEntry(`${TEST_ORIGIN}/app/?view=library`));
-  await signInWithSession(page,'qa@example.org');
+  await openSignedIn(page, `${TEST_ORIGIN}/app/?view=library`, 'qa@example.org');
   await ready(page);
 }
 async function ready(page){

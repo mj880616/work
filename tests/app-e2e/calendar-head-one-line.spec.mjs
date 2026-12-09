@@ -8,7 +8,7 @@
 import { appOrigin } from './helpers/test-origin.mjs';
 import { clickView } from './helpers/shell-navigation.mjs';
 import { test, expect } from '@playwright/test';
-import { signInWithSession } from './helpers/session-login.mjs';
+import { openSignedIn } from './helpers/session-login.mjs';
 import { installViewPrefsServer } from './helpers/view-prefs-server.mjs';
 
 const SB = 'https://xmlkxfjeagycwttklxjw.supabase.co';
@@ -42,8 +42,7 @@ async function boot(page, size) {
     if (path.startsWith('/rest/v1/')) return ok([]);
     return ok({});
   });
-  await page.goto(`${APP}login/?return=${encodeURIComponent(APP + '?view=calendar')}`);
-  await signInWithSession(page, MAIL);
+  await openSignedIn(page, APP + '?view=calendar', MAIL);
   await expect(page.locator('#appView')).toBeVisible({timeout: 10000});
   await clickView(page, 'calendar');
   await expect(page.locator('#googleCalendarList [data-google-cal]')).toHaveCount(2, {timeout: 10000});

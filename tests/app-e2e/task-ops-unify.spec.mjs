@@ -1,7 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { openHome } from './helpers/home-entry.mjs';
-import { loginEntry } from './helpers/login-entry.mjs';
-import { signInWithSession } from './helpers/session-login.mjs';
+import { openSignedIn } from './helpers/session-login.mjs';
 import { answerAsk } from './helpers/small-notice.mjs';
 import { dueBox } from './helpers/task-due-pick.mjs';
 
@@ -87,8 +86,7 @@ async function fixture(page, { width = 412, onDelete } = {}) {
     }
     return ok([]);
   });
-  await page.goto(loginEntry(ORIGIN + '/app/?view=calendar'));
-  await signInWithSession(page,'qa@example.org');
+  await openSignedIn(page, ORIGIN + '/app/?view=calendar', 'qa@example.org');
   await expect(page.locator('#appView')).toHaveClass(/kptu-ui-ready/);
   await page.locator('[data-calendar-view="month"]').click();
   await expect.poll(() => page.evaluate(() => window.KPTUCalendarMonthView?.dayEvents?.('2026-10-20').filter((e) => e.source === 'task').length ?? 0)).toBe(2);

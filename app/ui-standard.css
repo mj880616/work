@@ -2104,7 +2104,7 @@ body:has(.modal:not(.hidden):not([role="region"]), #appView .view-panel:not(.hid
    이름 옆 색 표시는 사이트 어디서나 같은 점 하나: .ui-color-dot = 지름 --ds-color-dot(12px) 동그라미 + 옅은 테두리 한 겹(연한 색도 바탕에서 보이게).
    점의 색은 화면이 정한다(화면 규칙의 background, 또는 --ui-dot 변수). 화면 CSS는 점의 크기·모양을 따로 정하지 않는다.
    색점칩: ④ 칩(button.ds-chip) 안 맨 앞에 점을 둔 것. data-dot-toggle 칩은 눌림 = 보이기라서, 꺼지면(aria-pressed=false) 빈 점 + 흐린 글자.
-   쓰는 곳: 일정 '표시할 Google 캘린더' 칩, 사업영역 색(.ps3-color-dot), 사업 보고 종류(.mcol-dot), 필터 칩 색(.filter-chip-dot), 정리함 연결 칩(.basket-chip-dot), 지금 매체 고르기(.lu-move-dot). */
+   쓰는 곳: 일정 '표시할 Google 캘린더' 칩, 사업영역 색(.ps3-color-dot), 사업 보고 종류(.mcol-dot), 필터 칩 색(.filter-chip-dot), 정리함 연결 칩(.basket-chip-dot), 지금 매체 고르기(2026-12-09부터 점 없음). */
 :root .ui-color-dot{ box-sizing:border-box; display:inline-block; flex:0 0 var(--ds-color-dot); width:var(--ds-color-dot); height:var(--ds-color-dot); min-width:var(--ds-color-dot); margin:0; padding:0; border-radius:50%; box-shadow:inset 0 0 0 var(--ds-line-width,1px) color-mix(in srgb,var(--kptu-ink) 18%,transparent); vertical-align:middle; }
 :root .ui-color-dot[style*="--ui-dot"]{ background:var(--ui-dot); }
 button.ds-chip[data-dot-toggle]{ color:var(--kptu-ink); background:var(--kptu-surface); border-color:var(--ds-line); }
