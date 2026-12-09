@@ -49,7 +49,7 @@ export function pagePhotoId(src) {
 export const PHOTO_ROW_MAX = 60;
 // BLP2 공유 사진 한도: 한 글이 공유 페이지(링크·블로그)에 사본으로 올리는 사진 수와, 받는 서버(share-page-read)가 한 글에서 서명하는 사진 수.
 // 화면(note-publish-model.mjs MIRROR_MAX)과 서버가 이 한 값을 함께 쓴다. 보통 글은 닿지 않는 큰 값이고, 악용(한 요청에 끝없이 서명)만 막는다.
-export const SHARE_PHOTO_MAX = 500;
+export const PUBLISH_PHOTO_MAX = 500;
 // 사진 묶음 위아래 붙임(S87-03): 위아래로 붙인 묶음은 사진마다 줄 번호(image.row)를 가지고 한 칸 크기(photo_row.tile, px)로 정돈된다.
 // 줄 번호가 하나도 없는 묶음은 옛 '한 줄 묶음' 그대로. 줄은 '이어진 같은 번호'로 읽어 0부터 빈틈없이 다시 매긴다(stackLines).
 // 세로로 PHOTO_STACK_LINES줄 넘게 쌓이면 처음 그 줄까지만 보이고 나머지는 '+N장 더보기'로 접는다(편집기·읽기·공유 페이지 같음).

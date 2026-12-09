@@ -103,3 +103,17 @@ test('prune: waits for a photo still being uploaded, then reads what the editor 
   release(); await adding; await pruning;
   assert.deepEqual(bodies, [{action: 'prune', page_id: PAGE, keep: [ID, ID2]}]);
 });
+test('BLP2 prune: the server says more:true while unused photos are left — ask again until none (bounded), then sweep is done', async () => {
+  const bodies = [];
+  const answers = [{ok: true, removed: 100, failed: 0, more: true}, {ok: true, removed: 100, failed: 0, more: true}, {ok: true, removed: 20, failed: 0}];
+  const photos = createSharePhotos({rt, getPageId: () => PAGE, fetcher: async (u, init) => { bodies.push(JSON.parse(init.body)); return reply(answers.shift()); }});
+  assert.deepEqual(await photos.prune(() => []), {removed: 220, failed: 0});
+  assert.equal(bodies.length, 3);
+  assert.deepEqual(await photos.prune(() => []), {skipped: true});
+  // a failure stops asking (the record stays for the next prune)
+  const fails = [{ok: true, removed: 99, failed: 1, more: true}];
+  let n = 0;
+  const p2 = createSharePhotos({rt, getPageId: () => PAGE, fetcher: async () => { n++; return reply(fails.shift() || {ok: true, removed: 0, failed: 0}); }});
+  assert.deepEqual(await p2.prune(() => []), {removed: 99, failed: 1});
+  assert.equal(n, 1);
+});

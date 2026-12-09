@@ -10,7 +10,7 @@
 // 둘 다 링크 값을 아는 요청에만 열리고, 링크가 꺼짐·기한 지남·초안이면 다른 요청과 같은 404다. Drive 번호·원본 사진 주소·작성자 정보는 담지 않는다.
 // BLOG ①(docs/design/blog.md 4절): {blog:…} 모양은 블로그 길(./blog.ts)로 간다. 링크 길 코드는 그대로다.
 import { type BlogReader, type BlogRequest, parseBlogRequest, readBlog, signPhotos, SIGN_BATCH } from "./blog.ts";
-import { photoLook, SHARE_PHOTO_MAX } from "../_shared/ed-schema.mjs";
+import { photoLook, PUBLISH_PHOTO_MAX } from "../_shared/ed-schema.mjs";
 
 export type ShareLinkRow = {
   page_id: string;
@@ -152,9 +152,9 @@ export function noteDriveSrcs(note: NoteRow): string[] {
 }
 export const SIGN_SECONDS = 300;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
-// 한 글에서 서명하는 사진 수의 한도 = 화면이 사본으로 올리는 한도(app/note-publish-model.mjs MIRROR_MAX). 같은 한 값(ed-schema SHARE_PHOTO_MAX)을 쓴다.
+// 한 글에서 서명하는 사진 수의 한도 = 화면이 사본으로 올리는 한도(app/note-publish-model.mjs MIRROR_MAX). 같은 한 값(ed-schema PUBLISH_PHOTO_MAX)을 쓴다.
 // 서명은 SIGN_BATCH장씩 묶어 한 번에(blog.ts signPhotos). 큰 값은 악용(한 요청에 끝없이 서명) 막기용이다.
-export const MAX_MEDIA = SHARE_PHOTO_MAX;
+export const MAX_MEDIA = PUBLISH_PHOTO_MAX;
 
 // SHARE-미리보기풍부: 링크 미리보기 설명 = 글 첫머리(글자만). 사진·파일 칸은 건너뛰고, 줄바꿈·제어문자는 공백 하나로, 약 120자에서 …로 자른다.
 export const PREVIEW_TEXT_MAX = 120;

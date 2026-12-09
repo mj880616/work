@@ -103,7 +103,7 @@ test('NOTE-게시 ③ 올릴 사진: 글 안 사진 칸 중 이 노트 첨부만
 test('NOTE-게시 ③ 화면 코드: 사진은 주인 로그인으로만(basket-files 사진 → share-page-media), 게시 멈춤은 거울을 비우고 정리', () => {
   const src = read('app/note-publish.js').replace(/^\s*\/\/.*$/gm, '');
   assert.match(src, /import \{createSharePhotos, shareIdOf\} from '\.\/share-photos\.js';/);
-  assert.match(src, /diaryPhotoUrl\(note\.id, src\.slice\(6\), 'large', \{rt\}\)/);
+  assert.match(src, /diaryPhotoUrl\(note\.id, (?:p\.)?src\.slice\(6\), 'large', \{rt\}\)/);
   assert.match(src, /setStatus\(cur\.pageId, 'draft', null, \{blocks:\[\]\}\)/);
   assert.match(src, /prune\(\(\) => \[\]\)/);
   assert.doesNotMatch(src, /functions\/v1\//, '서버 함수는 기존 모듈(share-photos·diary-data)로만 부른다');
@@ -140,9 +140,9 @@ test('BLP1 사본 사진 한도: 뒤쪽 한 줄 사진·표·접기 안 사진�
   assert.equal(srcs.at(-1), 'drive:p28');
   assert.deepEqual(notePhotoPlan(note), {srcs, over:0});
 });
-test('BLP2 사본 사진 한도는 받는 서버가 한 글에서 서명하는 수와 같은 한 값(500, ed-schema SHARE_PHOTO_MAX)이고, 넘는 사진은 조용히 빼지 않고 센다', () => {
+test('BLP2 사본 사진 한도는 받는 서버가 한 글에서 서명하는 수와 같은 한 값(500, ed-schema PUBLISH_PHOTO_MAX)이고, 넘는 사진은 조용히 빼지 않고 센다', () => {
   assert.equal(MIRROR_MAX, 500);
-  assert.match(read('supabase/functions/share-page-read/handler.ts'), /export const MAX_MEDIA = SHARE_PHOTO_MAX;/);
+  assert.match(read('supabase/functions/share-page-read/handler.ts'), /export const MAX_MEDIA = PUBLISH_PHOTO_MAX;/);
   const img = i => ({type:'image', attrs:{src:'drive:q' + i}});
   const content = [];
   for (let i = 1; i <= 506; i += 3) content.push({type:'photo_row', content:[img(i), img(i + 1), img(i + 2)]});
@@ -170,4 +170,17 @@ test('BLP1 서버 sharePhotoIds: 한 줄 사진·표·접기 안 share: 사진�
   assert.equal(ids.length, 28);
   assert.equal(ids[2], SID(3));
   assert.equal(ids.at(-1), SID(28));
+});
+test('BLP2 올리기 진행: 새로 올릴 사진이 10장 이상일 때만 알림 줄에 n/전체를 고쳐 쓰고, 끝나면 닫는다', async () => {
+  const {photoProgress, progressText, PROGRESS_FROM} = await import('../app/note-publish-model.mjs');
+  assert.equal(PROGRESS_FROM, 10);
+  const shown = []; let closed = 0;
+  const p = photoProgress((text, o) => { shown.push([text, o.record, o.ms > 0]); return {close: () => closed++}; });
+  p.step(1, 9);
+  assert.equal(shown.length, 0, '사진이 적으면 진행을 띄우지 않는다');
+  p.step(1, 120); p.step(2, 120);
+  assert.deepEqual(shown, [[progressText(1, 120), false, true], ['사진 올리는 중 2/120', false, true]]);
+  p.close(); p.close();
+  assert.equal(closed, 1);
+  photoProgress(null).step(5, 50); // 알림이 없으면 아무것도 안 함
 });

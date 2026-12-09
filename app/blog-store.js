@@ -114,21 +114,26 @@ export function createBlogStore({rt = window.KPTURuntime} = {}) {
     return Array.isArray(rows) && rows.length === 1 ? rows[0].blocks : [];
   }
   // 노트 사진을 이 글 페이지 사진으로 올린다(위치 정보 없이 다시 그림 — share-photos.js). 이미 올린 사진(같은 지문)은 다시 올리지 않는다.
-  async function mirror(note, pageId, have) {
+  // BLP2: onProgress(done, total) = 새로 올리는 사진 진행(이미 올린 사진은 세지 않음). 사진이 많을 때 화면이 알림 줄에 보여 준다.
+  async function mirror(note, pageId, have, onProgress = null) {
     const photos = createSharePhotos({rt, getPageId: () => pageId});
     const map = new Map();
     const {srcs, over} = notePhotoPlan(note);
     let failed = over;
-    for (const src of srcs) {
-      const key = await photoKey(pageId, src);
-      let id = have.get(key) || null;
+    const plan = [];
+    for (const src of srcs) { const key = await photoKey(pageId, src); plan.push({src, key, id: have.get(key) || null}); }
+    const total = plan.filter(p => !p.id).length;
+    let done = 0;
+    for (const p of plan) {
+      let id = p.id;
       if (!id) {
         try {
-          const blob = await (await fetch(await diaryPhotoUrl(note.id, src.slice(6), 'large', {rt}))).blob();
+          const blob = await (await fetch(await diaryPhotoUrl(note.id, p.src.slice(6), 'large', {rt}))).blob();
           id = shareIdOf((await photos.add(new File([blob], 'photo', {type: blob.type || 'image/jpeg'}))).src);
         } catch { id = null; }
+        onProgress?.(++done, total);
       }
-      if (id) map.set(src, {id, key}); else failed++;
+      if (id) map.set(p.src, {id, key: p.key}); else failed++;
     }
     return {map, failed, photos};
   }
@@ -143,7 +148,7 @@ export function createBlogStore({rt = window.KPTURuntime} = {}) {
     await api(`/rest/v1/app_share_pages?id=eq.${q(post.pageId)}&workspace_id=eq.${q(ws())}`, {method: 'DELETE', prefer: 'return=minimal'}).catch(() => {});
   }
 
-  async function publish(note, boardId) {
+  async function publish(note, boardId, {onProgress = null} = {}) {
     if (!enabled()) throw fail('off', '블로그가 꺼져 있어요. 블로그 화면에서 켜 주세요.');
     if (!st.boards.some(b => b.id === boardId)) throw fail('board', '게시판을 선택해 주세요.');
     const old = postFor(note.id);
@@ -154,7 +159,7 @@ export function createBlogStore({rt = window.KPTURuntime} = {}) {
     const pageId = one(await api('/rest/v1/app_share_pages?select=id', {method: 'POST', prefer: 'return=representation',
       body: {workspace_id: w, title: pageTitleFor(note), blocks: [], status: 'published'}}), '올리지 못했어요.').id;
     try {
-      const {map, failed, photos} = await mirror(note, pageId, new Map());
+      const {map, failed, photos} = await mirror(note, pageId, new Map(), onProgress);
       const blocks = blogBlocks(note, map);
       one(await setPage(pageId, {blocks, title: pageTitleFor(note), status: 'published'}), '올리지 못했어요.');
       await api('/rest/v1/app_blog_posts?select=id', {method: 'POST', prefer: 'return=representation', body: {workspace_id: w, board_id: boardId, page_id: pageId, note_id: note.id}});
@@ -169,11 +174,11 @@ export function createBlogStore({rt = window.KPTURuntime} = {}) {
       throw e;
     }
   }
-  async function republish(note) {
+  async function republish(note, {onProgress = null} = {}) {
     const post = postFor(note.id);
     if (!post || !post.live) throw fail('none', '블로그에 올라간 글이 아니에요.');
     const have = keyedPhotos(await pageBlocks(post.pageId));
-    const {map, failed, photos} = await mirror(note, post.pageId, have);
+    const {map, failed, photos} = await mirror(note, post.pageId, have, onProgress);
     const blocks = blogBlocks(note, map);
     one(await setPage(post.pageId, {blocks, title: pageTitleFor(note), status: 'published'}), '다시 올리지 못했어요.');
     one(await api(`/rest/v1/app_blog_posts?id=eq.${q(post.id)}&workspace_id=eq.${q(ws())}&select=id`,

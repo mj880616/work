@@ -6,7 +6,7 @@ import {store,reader,read,KEYS,IDS} from './blog-read-harness.mjs';
 // 실제 share-page-read 처리 코드 위에서 합성 자료로만 돈다(운영 연결 없음).
 const {createShareReadHandler,sharePhotoIds,MAX_MEDIA}=await import('../../supabase/functions/share-page-read/handler.ts');
 const {signPhotos,SIGN_BATCH}=await import('../../supabase/functions/share-page-read/blog.ts');
-const {SHARE_PHOTO_MAX}=await import('../../app/ed-schema.mjs');
+const {PUBLISH_PHOTO_MAX}=await import('../../app/ed-schema.mjs');
 const {MIRROR_MAX}=await import('../../app/note-publish-model.mjs');
 
 const PAGE='30000000-0000-4000-8000-000000000001',OTHER='30000000-0000-4000-8000-000000000002';
@@ -29,12 +29,12 @@ const fakeSigner=(rows,calls)=>({
  async signMedia(){calls.push(['signMedia']);return null;},
 });
 
-test('한도는 한 값: 화면 사본 한도(MIRROR_MAX) = 서버 서명 한도(MAX_MEDIA) = ed-schema SHARE_PHOTO_MAX(500), 서버 복사본도 같은 값', async()=>{
- assert.equal(SHARE_PHOTO_MAX,500);
- assert.equal(MIRROR_MAX,SHARE_PHOTO_MAX);
- assert.equal(MAX_MEDIA,SHARE_PHOTO_MAX);
+test('한도는 한 값: 화면 사본 한도(MIRROR_MAX) = 서버 서명 한도(MAX_MEDIA) = ed-schema PUBLISH_PHOTO_MAX(500), 서버 복사본도 같은 값', async()=>{
+ assert.equal(PUBLISH_PHOTO_MAX,500);
+ assert.equal(MIRROR_MAX,PUBLISH_PHOTO_MAX);
+ assert.equal(MAX_MEDIA,PUBLISH_PHOTO_MAX);
  const edge=await import('../../supabase/functions/_shared/ed-schema.mjs');
- assert.equal(edge.SHARE_PHOTO_MAX,SHARE_PHOTO_MAX);
+ assert.equal(edge.PUBLISH_PHOTO_MAX,PUBLISH_PHOTO_MAX);
  assert.equal(SIGN_BATCH,100);
 });
 
