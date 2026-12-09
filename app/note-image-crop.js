@@ -1,5 +1,5 @@
 // 자르기 창 두 가지(한 부품): ① openImageCrop — 혼자 놓인 사진을 잘라 새 사진 한 장으로(아래), ② openFrameCrop — 사진 묶음 칸에 맞춰 확대·옮겨
-// 자른 자리만 정한다(원본 그대로, 맨 아래). 창 틀·기다림·시간 제한·닫힘 처리는 둘이 같은 것을 쓴다. 보드 사진 자르기(#3673)도 이 부품을 쓴다.
+// 자른 자리만 정한다(원본 그대로, 맨 아래). 창 틀·기다림·시간 제한·닫힘 처리는 둘이 같은 것을 쓴다. 보드 사진 자르기(이슈 3673)도 이 부품을 쓴다.
 // NOTE-사진자르기(명진 12/5 "사진 자르기 가능하게. 넣은 후 잘라서 본문에 쓰기"): 노트 본문 사진의 블록 메뉴 [자르기] → 이 창.
 // 사진을 읽어 와(load) 자르기 틀을 보여 주고, [적용]을 누르면 틀 안만 다시 그린 JPEG 한 장을 만들어 commit(file)에 넘긴다.
 // commit은 노트의 기존 [사진] 길(비공개 노트 첨부 올리기)이고, 성공하면 본문의 그 사진 마디가 새 파일을 가리키게 바뀐다(ed-editor.js).
@@ -9,7 +9,7 @@
 import {openFormModal} from './small-form-modal.js';
 import {partStyles} from './part-styles.js';
 import {waitEl, failEl} from './wait-state.js';
-import {slotLoading, slotShown, slotFailed} from './img-slot.js'; // 칸 자르기 창의 사진 칸(받는 중 회색·못 받음 ↻)
+import {slotLoading, slotShown, slotFailed} from './img-slot.js'; // 칸 자르기 창의 사진 칸(공용 회색 칸·↻)
 import {RATIOS, HANDLES, ratioValue, fullRect, isFull, clampRect, applyRatio, moveRect, resizeRect, keyRect, outputSize, fitScale, cropName, JPEG_QUALITY,
   FRAME_RATIO, ZOOM_MIN, ZOOM_MAX, ZOOM_STEP, frameStart, frameSaved, frameFit, framePan, frameZoom, sameFrame, frameBox} from './note-image-crop-model.mjs';
 
