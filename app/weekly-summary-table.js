@@ -28,6 +28,7 @@ import {previewRecords,weekOf,shiftDays,nextPlanLines,fullTable} from './busines
 import {summaryCellKey} from './weekly-summary-hand.mjs';
 import {weekLabel} from './weekly-org-lines-model.mjs';
 import {seoulDateKey} from './meeting-time.js';
+import {isRedrawing} from './weekly-cell-edit.js';
 import {chevHtml} from './fold-chevron.mjs';
 import {bizWeekOpen,setBizWeekOpen} from './biz-week-fold.js';
 import {layoutAreas} from './weekly-area-layout.mjs'; // S67-30: 주간보고 칸 빼기·다른 칸 안으로(홈 [주간 정리] 2. 1)만)
@@ -90,8 +91,10 @@ function ensureBox(el){
     if(field.tagName==='TEXTAREA'&&e.shiftKey)return;
     e.preventDefault();state.pendingSave=saveEdit().finally(()=>{if(state)state.pendingSave=null});
   });
+  // STAB5(#3925): 주간 정리가 다시 그려지며(초안 받기 뒤 임시저장 등) 이 상자를 떼었다 붙일 때 오는 focusout 은 '칸을 떠남'이 아니다 —
+  // 저장·닫기 하지 않고 쓰던 칸 그대로 둔다(다른 표 칸과 같은 규칙, weekly-cell-edit.js holdCell — 되살릴 때 초점도 돌려준다).
   box.addEventListener('focusout',e=>{
-    if(!state?.editing||state.rendering||!e.target.closest?.('[data-bp-field]'))return;
+    if(!state?.editing||state.rendering||!e.target.closest?.('[data-bp-field]')||isRedrawing(e.target))return;
     const to=e.relatedTarget;if(to&&box.contains(to)&&to.closest?.('[data-bp-field]'))return;
     if(state.pendingSave)return;
     state.pendingSave=saveEdit().finally(()=>{if(state)state.pendingSave=null});

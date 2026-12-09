@@ -72,6 +72,8 @@ export function cellField(doc, {value = '', key, label = '', max = 0, placeholde
 // 지금 다시 그리는 자리들(holdCell 부터 되살리기까지 — 같은 작업 안). 그 안의 칸이 떼어지며 오는 focusout 은 떠남이 아니다.
 const holding = new Set();
 const redrawing = t => { for (const r of holding) if (r.contains(t)) return true; return false; };
+// 같은 규칙을 이 부품 밖의 칸도 쓴다(STAB5 #3925: 2. 1) 사업요약 표의 글 칸 편집기 — weekly-summary-table.js). 떼어지며 오는 focusout 을 '떠남'으로 저장하지 않는다.
+export const isRedrawing = redrawing;
 
 // 쓰던 칸(초점·아직 저장 안 한 글·커서)을 잡아 두었다가 다시 그린 뒤 되살린다. root = 다시 그릴 자리.
 // 돌려준 함수(되살리기)를 부를 때까지 root 안의 칸은 떼어져도 저장하지 않는다. 되살리기를 못 불러도 이번 작업이 끝나면 풀린다.
@@ -90,6 +92,17 @@ function holdRestore(root) {
       if (!back || back === doc.activeElement) return;
       back.focus({preventScroll:true});
       try { const end = back.value?.length ?? 0; back.setSelectionRange(end, end); } catch { /* 글 칸이 아님(날짜 칸) */ }
+    };
+  }
+  // 이 부품 칸이 아닌 쓰던 칸(사업요약 표 글 칸 편집기처럼 다시 그려도 새로 만들지 않고 자리만 옮겨 붙는 칸)은 같은 칸에 초점·커서를 돌려준다.
+  // 떼었다 붙이는 동안 브라우저가 초점·고른 자리를 놓으므로, 되살릴 때 그 칸이 아직 문서에 있고 초점이 아무 데도 없을 때만(STAB5 #3925).
+  if (at && root.contains(at) && !at.dataset?.wceKey) {
+    const sel = doc.getSelection?.(), mine = sel && sel.rangeCount && at.contains(sel.anchorNode) && at.contains(sel.focusNode);
+    const mark = mine ? [sel.anchorNode, sel.anchorOffset, sel.focusNode, sel.focusOffset] : null;
+    return () => {
+      if (!at.isConnected || (doc.activeElement && doc.activeElement !== doc.body)) return;
+      at.focus({preventScroll:true});
+      if (mark && mark[0].isConnected && mark[2].isConnected) { try { doc.getSelection().setBaseAndExtent(...mark); } catch { /* 자리가 바뀜 — 초점만 */ } }
     };
   }
   // data-wce-cell 은 값이 빈 표시라('') 있는지로 본다 — 전에는 빈 값을 '없음'으로 읽어 쓰던 칸을 한 번도 잡지 못했다.
