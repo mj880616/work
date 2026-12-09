@@ -32,7 +32,7 @@
 .nfc-zoom { display: inline-flex; align-items: center; gap: 4px; }
 .nfc-step { min-width: var(--ds-compact-height-sm, 28px); justify-content: center; }
 .nfc-step:disabled { opacity: .45; }
-.nfc-range { width: min(220px, 40vw); accent-color: var(--kptu-primary); }
+.nfc-range { width: min(220px, 40vw); }
 .nfc-bar .ncrop-size { margin-left: 2px; min-width: 3.2em; }
 /* 폰: 전체 화면 */
 @media (max-width: 760px) {
