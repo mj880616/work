@@ -249,7 +249,8 @@ for (const width of [412, 884, 1280]) {
       await openPane(page, group);
       await expect(rightNames(page)).toHaveText(names);
     }
-    await expect(pick.locator('.lu-move-foot')).toBeHidden();
+    // V93-MD5: 아래 줄에는 [매체 삭제] 하나뿐(새 폴더·폴더 밖 단추 없음).
+    await expect(pick.locator('.lu-move-foot button')).toHaveText(['매체 삭제']);
     if (process.env.S62_SHOT) await page.screenshot({ path: `${process.env.S62_SHOT}/news-media-picker-${width}.png` });
     await pickMedia(page, 'g:party', 'g:party');
     await expect(dd).toHaveText('매체: 정당');

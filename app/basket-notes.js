@@ -84,6 +84,7 @@ import { paintHtmlAttachments } from './html-frame.js';
 import { placeAnchored, followAnchor, clearAnchored, isWide } from './anchored-popup.js';
 import { holdMenu } from './menu-dismiss.js'; // STD-메뉴바깥닫기(S70-78): 바깥 누름·Esc·뒤로가기·스크롤·한 번에 하나
 import { bindRowSwipe, claimedSince, PICK, EDIT, DELETE } from './row-swipe.js';
+import { bindSideSwipe } from './side-swipe.js';
 import { notePreview, noteCopyPayload } from './note-preview.mjs';
 // NOTE-보기3가지(요청함 10/29 15:05): [폴더|목록|보드](S68-38 옛 이름 포스트잇) 보기. 고른 보기는 서버(view_prefs.note_view, 값 'board' 그대로), 카드 자리는 노트 metadata.boards[보드 id](S69-83: 옛 [전체]의 metadata.board는 읽지 않음).
 import { mountNoteBoard } from './note-board.js';
@@ -3056,21 +3057,15 @@ export function mountNotes(host, {esc, rt = window.KPTURuntime, onOpenChange = (
   // NOTE-보기3가지 ①: 폰은 좌우로 밀어 보기 전환(왼쪽으로 밀면 폴더 → 목록 → 보드). 보드 판 위는 판 이동이라 빼고(판이 먼저, data-nb-scroll),
   // 보드에서는 위쪽 줄(검색 칸 줄·보드 칸 줄)에서 밀거나 전환 단추를 누른다. 꾹 눌러 잡은 줄·선택 모드·열린 노트·글 칸에서는 밀기를 보지 않는다.
   // UI-칩줄두줄: 보드 칸 줄(data-nbb)은 이제 옆으로 밀지 않으므로(두 줄 + [더보기]) 밀기 예외에서 뺐다.
-  let swipe = null;
-  list.addEventListener('touchstart', e => {
-    swipe = null;
-    if (e.touches.length !== 1 || wideList.matches || selected || pick.active || e.target.closest('[data-nb-scroll],[data-nbb-side],input,textarea,[contenteditable]')) return;
-    const p = e.touches[0]; swipe = {x:p.clientX, y:p.clientY, t:Date.now()};
-  }, {passive:true});
-  list.addEventListener('touchend', e => {
-    const s = swipe; swipe = null;
-    if (!s || dragging || Date.now() < suppressUntil || !e.changedTouches.length || claimedSince(s.t)) return; // UI-목록밀기: 줄 위에서 민 것은 줄 밀기(보기 전환 아님)
-    const p = e.changedTouches[0], dx = p.clientX - s.x, dy = p.clientY - s.y;
-    if (Math.abs(dx) < 70 || Math.abs(dx) < Math.abs(dy) * 2 || Date.now() - s.t > 800) return;
-    const i = ALL_VIEWS.indexOf(view) + (dx < 0 ? 1 : -1);
-    if (i >= 0 && i < ALL_VIEWS.length) { suppressUntil = Date.now() + 400; setView(ALL_VIEWS[i]); }
-  }, {passive:true});
-  list.addEventListener('touchcancel', () => { swipe = null; }, {passive:true});
+  // V93-SW1(요청 3882번): 손가락 판정(방향 잠금·세로 굴리기와 구분·표·사진 줄 안 무시)은 공용 side-swipe.js 한 곳.
+  bindSideSwipe(list, {key:'nxSwipe',
+    enabled:() => !wideList.matches && !selected && !pick.active,
+    skip:target => !!target.closest('[data-nb-scroll],[data-nbb-side]'),
+    onSwipe:(dir, e, t0) => {
+      if (dragging || Date.now() < suppressUntil || claimedSince(t0)) return; // UI-목록밀기: 줄 위에서 민 것은 줄 밀기(보기 전환 아님)
+      const i = ALL_VIEWS.indexOf(view) + dir;
+      if (i >= 0 && i < ALL_VIEWS.length) { suppressUntil = Date.now() + 400; setView(ALL_VIEWS[i]); }
+    }});
   // S70-65 UI-밀기메뉴통일(명진 11/26 08:16 가안): [옮기기][수정][삭제] — [수정] = ⋯ [수정](노트를 쓰기 상태로 연다), 빠진 [고정]은 ⋯ '고정'.
   // (옛) UI-목록밀기 → UI-줄밀기 Raindrop식(S68-26): 폰 노트 줄 — 왼쪽으로 밀기 [고정]/[고정 풀기]·[옮기기](폴더 고르기, ⋯ [폴더로 옮기기]와 같은 길)·[삭제]
   // (휴지통 + 위쪽 '지웠어요 [되돌리기]', 묻지 않음 — 끝까지 밀어도 삭제는 칸만 열림). 오른쪽으로 밀기 [선택] = 노트에 이미 있는 선택 모드(그 줄이 골라진 채).

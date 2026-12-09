@@ -27,7 +27,7 @@ function install() {
 <label class="a11y-only" for="arsCompetition">대회</label><select id="arsCompetition" class="ars-filter" data-ars-competition><option value="${ALL}">전체 대회</option></select>
 <span class="ars-count" data-ars-count role="status" aria-live="polite"></span>
 </div>
-<div class="ars-body"><div class="ars-list" data-ars-list aria-label="경기 목록"></div><div class="ars-detail" data-ars-detail aria-label="경기 리뷰"></div></div>
+<div class="ars-body"><div class="ars-list" data-ars-list aria-label="경기 목록"></div><div class="ars-detail" data-ars-detail data-no-tab-swipe aria-label="경기 리뷰"></div></div>
 </div></section>`);
 }
 install();
