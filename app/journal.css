@@ -861,20 +861,28 @@
    PC는 1200~)에서 [하루] 카드를 5:5 두 단으로 — 왼쪽 [그날 일정 · 할 일], 오른쪽 [오늘 한 일 · 읽을 글·사진 · 소식], '다가오는 일' 줄은 두 단 폭 전체 한 줄.
    두 단은 같이 내린다(스크롤 칸 하나). 입력 줄(home-quick)은 카드 밖이라 그대로 날짜 줄 아래 전체 폭. 폰(600 미만)·PC(1200~)는 아래 묶음 두 개가 없는 것과 같아 그대로다.
    .journal-top-cols·.journal-schedule은 display:contents로 접어 날짜 줄·일정 묶음·할 일·오른쪽 묶음이 .journal-day 격자의 칸이 된다(DOM 순서는 그대로 → 키보드 순서 그대로).
-   행 셋: ① 다가오는 일(없으면 0) ② 일정 ③ 할 일(1fr) — 오른쪽 묶음이 ②~③ 두 행에 걸치고, 남는 높이는 ③이 받아 왼쪽 칸 사이가 벌어지지 않는다. */
+   행 셋: ① 다가오는 일(없으면 0) ② 일정 ③ 할 일(1fr) — 오른쪽 '오늘 한 일'이 ②~③ 두 행에 걸치고, 남는 높이는 ③이 받아 왼쪽 칸 사이가 벌어지지 않는다.
+   (FHM1: ④ 사진·읽을 글 | 재료, ⑤ 잊지 말기 — 아래 규칙.) */
 #appView #homeView .journal-schedule-body,
 #appView #homeView .journal-day-right{ display:contents; }
 @media (min-width:600px) and (max-width:1199px){
-  #appView #homeView .journal-day{ display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); grid-template-rows:auto auto 1fr; gap:0; align-items:start; }
+  #appView #homeView .journal-day{ display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); grid-template-rows:auto auto 1fr auto auto; gap:0; align-items:start; }
   #appView #homeView .journal-top-cols,
   #appView #homeView .journal-schedule{ display:contents; }
   #appView #homeView .journal-schedule > .journal-dday{ grid-column:1 / -1; grid-row:1; margin:0 0 12px; }
   #appView #homeView .journal-schedule-body{ display:flex; flex-direction:column; gap:2px; grid-column:1; grid-row:2; min-width:0; padding-right:16px; }
   #appView #homeView .journal-top-cols > .journal-tasks{ grid-column:1; grid-row:3; min-width:0; margin-top:12px; padding:0 16px 0 0; border-left:0; }
   #appView #homeView .journal-top-cols > .journal-tasks > .journal-task-col{ border-top:0; padding-top:0; }
-  #appView #homeView .journal-day-right{ display:flex; flex-direction:column; gap:12px; grid-column:2; grid-row:2 / 4; align-self:stretch; min-width:0; padding-left:16px; border-left:var(--ds-line-width) solid var(--ds-line); }
-  #appView #homeView .journal-day-right > .journal-done-day{ border-top:0; padding-top:0; }
+  /* FHM1(요청 #3949, 시안 docs/design/mockups/home-fold-forget-place.html 'B'): 오른쪽 묶음도 접고(display:contents) 칸마다 자리를 정한다 —
+     ②~③ [일정·할 일 | 오늘 한 일], ④ [그날 사진·읽을 글 | 주간 보고 재료], ⑤ 잊지 말기 두 칸 폭 한 줄. 줄마다 높이를 맞춰 한쪽만 길게 비지 않는다.
+     DOM 순서(일정 → 할 일 → 오늘 한 일 → 사진·읽을 글 → 재료 → 잊지 말기) = 보이는 순서 = 키보드 순서.
+     칸 자리는 내용 유무와 상관없이 고정(늦게 오는 칸이 자리를 바꾸는 깜박임 없음). */
+  #appView #homeView .journal-day-right > .journal-done-day{ grid-column:2; grid-row:2 / 4; align-self:stretch; min-width:0; padding:0 0 0 var(--kptu-space-4); border-top:0; border-left:var(--ds-line-width) solid var(--ds-line); }
+  #appView #homeView .journal-day-right > .journal-fill{ grid-column:1; grid-row:4; min-width:0; margin-top:var(--kptu-space-3); padding-right:var(--kptu-space-4); }
+  #appView #homeView .journal-day-right > .journal-materials{ grid-column:2; grid-row:4; align-self:stretch; min-width:0; margin-top:var(--kptu-space-3); padding-left:var(--kptu-space-4); border-left:var(--ds-line-width) solid var(--ds-line); }
   #appView #homeView .journal-day-right > .journal-materials:empty{ display:none; }
+  /* 잊지 말기 입구(NAV-잊지말기홈맨아래 '홈 내용 맨 아래'): 자리를 정하지 않으면 빈 첫 줄(다가오는 일이 없는 날)로 들어가 카드 맨 위 왼쪽 반쪽에 빈 띠·가로선과 함께 떴다. */
+  #appView #homeView .journal-forget-end-slot{ grid-column:1 / -1; grid-row:5; }
 }
 /* WEEKLY-주간정리다듬기 ④: ⋯ [배운 것 보기]로 여는 맨 아래 '배운 것'(주간보고 기억·규칙·환류) — 머리 줄 = 제목 + 작은 [닫기]. */
 #appView #homeView .journal-weekly-learned-head{ display:flex; align-items:center; justify-content:space-between; gap:8px; margin:12px 0 4px; }

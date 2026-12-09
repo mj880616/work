@@ -128,7 +128,7 @@ test('섞기: 찍은 날 순서로 한 목록, 폰 쪽 중복은 빼고, 끝나�
   // 한 출처만: 그대로(오래된 먼저도 정렬을 따른다).
   const one = mergeSources([{source:'phone', items:phItems.slice().reverse(), ended:true}], 'taken_asc');
   assert.deepEqual(one.items.map(x => x.id), ['ph:3', 'ph:2', 'ph:1']);
-  assert.deepEqual(mergeSources([], 'taken_desc'), {items:[], waiting:[], ended:true});
+  assert.deepEqual(mergeSources([], 'taken_desc'), {items:[], waiting:[], ended:true, copies:new Map()});
 });
 
 test('달력·막대 합치기: 장수는 더하고 대표는 원드라이브 먼저, 폰만 있는 날은 폰 사진 칸', () => {

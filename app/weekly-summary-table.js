@@ -417,7 +417,8 @@ async function seedNow({kit,rows,from,areas,recMap}){
       const space=String(row.task?.id??a.id);
       const change=NM.seedChange({rows,spaceId:space,week:from,items:NM.autoItems({reports:row.items||[],records:recMap.get(space)||[]}),first});
       if(!change)continue;
-      try{rows=await ND.writeNow(rt,{rows,spaceId:space,week:from,change})}catch{/* 다음에 다시 */}
+      // MF2: 겹친 다시 그리기·다른 탭이 같은 칸을 먼저 덧붙였으면 이 쓰기는 '이미 있음'으로 실패한다 — 읽어 둔 옛 행으로 그리지 않고 서버 행을 다시 읽는다(못 읽으면 다음에 다시).
+      try{rows=await ND.writeNow(rt,{rows,spaceId:space,week:from,change})}catch{try{rows=(await ND.readNow(rt)).rows??rows}catch{/* 다음에 다시 */}}
     }
   }finally{if(writing===self)writing=null}
   return rows;

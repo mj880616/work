@@ -108,7 +108,7 @@ test('목록마다 공용 부품을 붙이고, 오른쪽 밀기는 [고르기], 
   assert.match(basket, /if\(key==='delete'\)void deleteFromList\(id,\{confirmed:true\}\)/);
   assert.match(basket, /deleteNoteOriginal\(id,\{rt,isCurrent:current,trash:true,confirmed\}\)/);
   assert.match(notes, /bindRowSwipe\(list, \{row:'\[data-nx-note\]'/);
-  assert.match(notes, /deleteNoteOriginal\(id, \{rt, isCurrent:current, trash:true, confirmed\}\)/);
+  assert.match(notes, /deleteNoteOriginal\(id, \{rt, isCurrent:current, trash:true, confirmed, confirmWords\}\)/); // NT3: 하위 노트가 있으면 묻는 글만 바뀜(휴지통 길·묻지 않음 그대로)
   assert.match(notes, /select:\{attr:'data-nx-note', open:el => \{ if \(!selected && !busy\) startSelect\('n:' \+ el\.dataset\.nxNote\)/); // 노트는 이미 있는 선택 모드를 연다
   assert.match(notes, /key:'move', label:'옮기기', tone:'move'/);
   assert.match(notes, /claimedSince\(t0\)/); // 줄 위 밀기는 보기 전환보다 먼저

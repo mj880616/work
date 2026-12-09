@@ -24,7 +24,7 @@ async function answerText(page, value) {
 test.use({ hasTouch: true });
 const SB = 'https://xmlkxfjeagycwttklxjw.supabase.co';
 const U = n => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
-async function fixture(page, width, {table = true, more = [], longRow = false} = {}) {
+async function fixture(page, width, {table = true, more = [], longRow = false, slow = 0} = {}) {
   await page.setViewportSize({ width, height: 900 });
   const errors = [], writes = [];
   page.on('pageerror', e => errors.push(e.message));
@@ -42,7 +42,7 @@ async function fixture(page, width, {table = true, more = [], longRow = false} =
     const req = r.request(), q = new URL(req.url()).searchParams;
     const pick = x => (!q.get('kind') || 'eq.' + x.kind === q.get('kind')) && (!q.get('id') || 'eq.' + x.id === q.get('id')) && (!q.get('updated_at') || 'eq.' + x.updated_at === q.get('updated_at'));
     if (req.method() === 'GET') return r.fulfill({ json: rows.filter(pick).slice(Number(q.get('offset') || 0)).map(x => structuredClone(x)) });
-    if (req.method() === 'PATCH') { const body = req.postDataJSON(); writes.push({ table: 'notes', id: (q.get('id') || '').slice(3), body }); const hit = rows.filter(pick); hit.forEach(x => Object.assign(x, structuredClone(body))); return r.fulfill({ json: hit.map(x => structuredClone(x)) }); }
+    if (req.method() === 'PATCH') { if (slow) await new Promise(res => setTimeout(res, slow)); const body = req.postDataJSON(); writes.push({ table: 'notes', id: (q.get('id') || '').slice(3), body }); const hit = rows.filter(pick); hit.forEach(x => Object.assign(x, structuredClone(body))); return r.fulfill({ json: hit.map(x => structuredClone(x)) }); }
     return r.fulfill({ status: 500, json: {} });
   });
   await page.route(u => u.origin === SB && u.pathname === '/rest/v1/app_note_folders', async r => {
@@ -159,7 +159,7 @@ for (const width of [390, 1280]) test(`select mode: [선택] → pick rows → m
   await pickInSheet(page, ['회의']);
   await expect(page.locator('[data-nx-select-bar]')).toBeHidden();
   await expect(page.locator('#kptuNotice')).toContainText('옮겼어요 2개');
-  expect(f.rows.filter(r => r.metadata.folder_id === U(1)).map(r => r.id).sort()).toEqual(['n1', 'n3']);
+  await expect.poll(() => f.rows.filter(r => r.metadata.folder_id === U(1)).map(r => r.id).sort()).toEqual(['n1', 'n3']); // UI-바로반영(이슈 3885): 화면이 먼저, 서버 쓰기는 뒤에서
   // Esc leaves select mode without writing.
   const before = f.writes.length;
   await openNoteBlankMenu(page);
@@ -434,3 +434,25 @@ for (const width of [412, 840, 1280]) {
     expect(errors).toEqual([]);
   });
 }
+
+// UI-바로반영(요청 이슈 3885): 고른 노트를 폴더로 옮기면 서버(쓰기마다 2초 늦음)를 기다리지 않고 바로 옮겨 보이고, [되돌리기]도 바로 — 서버에는 노트마다 차례대로.
+for (const width of [412, 1280]) test(`바로 반영 ${width}: 노트 두 개를 폴더로 옮기면 곧바로 빠지고 [되돌리기]도 곧바로`, async ({ page }) => {
+  test.setTimeout(90000);
+  const f = await fixture(page, width, { slow: 2000 });
+  await showOutside(page, width);
+  await expect(page.locator('#noteRows [data-note-row]')).toHaveCount(2); // 폴더 없음: 가·다
+  await press(page, page.locator('[data-note-row-more="n1"]'), width);
+  await press(page, page.locator('#noteDocMenu [data-nx-select]'), width);
+  await press(page, noteRow(page, 'n3'), width);
+  await expect(page.locator('[data-nx-select-count]')).toHaveText('2개 선택됨');
+  await press(page, page.locator('[data-nx-select-bar] [data-nx-sel-move]'), width);
+  await pickInSheet(page, ['회의']);
+  await expect(page.locator('#kptuNotice')).toContainText('옮겼어요 2개', { timeout: 1000 });
+  await expect(page.locator('#noteRows [data-note-row]')).toHaveCount(0, { timeout: 500 }); // 서버(2초) 전에 이미 옮겨 보임
+  expect(f.writes.filter(x => x.table === 'notes')).toEqual([]);
+  await page.locator('#kptuNotice .kptu-notice-undo').click(); // 쓰기가 도는 사이 되돌리기
+  await expect(page.locator('#noteRows [data-note-row]')).toHaveCount(2, { timeout: 1000 });
+  await expect.poll(() => f.writes.filter(x => x.table === 'notes').length, { timeout: 10000 }).toBe(4);
+  expect(f.rows.filter(r => r.metadata.folder_id === U(1))).toEqual([]); // 마지막 뜻(제자리)으로 끝남
+  expect(f.errors).toEqual([]);
+});
