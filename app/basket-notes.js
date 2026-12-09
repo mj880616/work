@@ -139,7 +139,8 @@ import { createNotePublish } from './note-publish.js';
 import { createNoteBlog } from './note-blog.js';
 // S71-69 SHARE-글공유 ②: 노트 ⋯ [공유] — 글만 있는 노트는 바로 '제목 + 본문 글', 아니면 고르기 [HTML 파일][PDF 파일][링크][글만 보내기].
 import { noteShareText, noteFileName, NOTE_SHARE_NOTE } from './note-share-model.mjs';
-import { shareNoteText, shareNoteFile, openNoteSharePanel, repaintNoteSharePanel } from './note-share.js';
+import { shareNoteText, shareNoteFile, openNoteSharePanel, repaintNoteSharePanel, canShareLink } from './note-share.js';
+import { shareArticleLink } from './link-share.js';
 import { sharePanelView, shareOnText, shareChipText, SHARE_MENU_LABEL } from './note-share-panel-model.mjs';
 import { PUB_ON } from './note-publish-model.mjs';
 import { paintNoteSource } from './note-import-view.js';
@@ -742,6 +743,7 @@ export function mountNotes(host, {esc, rt = window.KPTURuntime, onOpenChange = (
         await boardLinks.removeMany({textIds:[id], boardId})?.saved;
         showToast('노트로 만들었어요.');
       },
+      textsLoaded:() => boardLinks.load(), // 연 직후 붙여넣기: 상자 목록 읽기가 끝날 때까지(이미 읽었으면 바로)
       canText:() => boardLinks.checkTexts(), mapReady:() => boardLinks.mindmapReady(), canMap:() => boardLinks.checkMindmap(), frameReady:() => boardLinks.frameReady(),
       // S69-91 ①: 글자·도형·꾸미기(꾸미기 칸)·선 넣기(선 점 끝 칸) — 칸이 없는 서버면 단추를 빼고, 눌러도 '준비 중' 한 줄.
       decorReady:() => boardLinks.decorReady(), canDecor:() => boardLinks.checkDecor(), branchReady:() => boardLinks.branchReady(), canBranch:() => boardLinks.checkBranch(), linesReady:() => boardLinks.linesReady(), canLines:() => boardLinks.checkLines(), toast:showToast,
@@ -987,7 +989,7 @@ export function mountNotes(host, {esc, rt = window.KPTURuntime, onOpenChange = (
   const sessionFail = (e, text) => notify(e?.status === 401 || e?.code === 'session_required' ? '로그인이 끝났어요. 다시 로그인해 주세요.' : text, {error:true, record:false});
   const shareViewOf = note => sharePanelView({
     pub:{ready:notePub.isReady(), state:notePub.stateOf(note.id), locked:pinLock.noteInLockedFolder(note)},
-    blog:noteBlog.panelState(note, {locked:pinLock.noteInLockedFolder(note)})});
+    blog:noteBlog.panelState(note, {locked:pinLock.noteInLockedFolder(note)}), canShare:canShareLink()});
   function shareNote(note, trigger) {
     if (!note || pinLock.noteHidden(note)) return;
     const anchor = (trigger?.isConnected ? trigger : null) || detail.querySelector('[data-note-more]') || host;
@@ -1019,6 +1021,12 @@ export function mountNotes(host, {esc, rt = window.KPTURuntime, onOpenChange = (
           if (copied && anchor?.isConnected) flashDone(anchor);
           notify(copied ? '링크를 복사했어요 · 메신저에 붙여 넣어 보내세요' : '복사하지 못했어요. 다시 눌러 주세요.', {error:!copied, record:false});
         } catch (e) { sessionFail(e, '링크를 복사하지 못했어요.'); }
+      } else if (act === 'link-share') {
+        // SHR2(요청 3960): 열린 링크 + 노트 제목을 기기 공유 창으로 — 기사 [공유]와 같은 공용 길(link-share.js: 폰 navigator.share · 폰 앱 다리 · 못 하면 복사).
+        // 링크 값은 누를 때만 읽어 바로 넘기고 들고 있지 않는다(note-publish.js link). 링크가 닫혀 있으면 단추가 흐려 여기 오지 않는다.
+        if (!notePub.isOn(note.id)) return;
+        try { await shareArticleLink({title:note.title || '노트', url:await notePub.link(note)}); }
+        catch (e) { sessionFail(e, '링크를 공유하지 못했어요.'); }
       } else if (act === 'link-off') {
         try { await notePub.stop(note); notify('링크를 닫았어요', {record:false}); }
         catch (e) { sessionFail(e, '링크를 닫지 못했어요. 다시 시도해 주세요.'); }
@@ -1032,7 +1040,7 @@ export function mountNotes(host, {esc, rt = window.KPTURuntime, onOpenChange = (
       }
     } finally {
       pubBusy = false;
-      if (owner === scope() && !['link-copy', 'blog-view', 'blog-copy'].includes(act)) { if (selected) paintPub(); if (!selected || splitOpen()) renderList(); repaintNoteSharePanel(); }
+      if (owner === scope() && !['link-copy', 'link-share', 'blog-view', 'blog-copy'].includes(act)) { if (selected) paintPub(); if (!selected || splitOpen()) renderList(); repaintNoteSharePanel(); }
     }
   }
   // HTML·PDF: 노트 읽기와 같은 그리기(paintDoc·마크다운·있는 그대로)로 화면 밖 칸에 그린 뒤 보드 내보내기 부품(note-board-export.js)으로 파일 하나.
