@@ -72,7 +72,7 @@ export function cellField(doc, {value = '', key, label = '', max = 0, placeholde
 // 지금 다시 그리는 자리들(holdCell 부터 되살리기까지 — 같은 작업 안). 그 안의 칸이 떼어지며 오는 focusout 은 떠남이 아니다.
 const holding = new Set();
 const redrawing = t => { for (const r of holding) if (r.contains(t)) return true; return false; };
-// MF2(요청 #3943): 공용 칸 부품이 아닌 칸(2. 1) 요약표 [수정] 글상자처럼 부품이 통째로 옮겨 붙는 칸)도 같은 규칙을 쓰게 연다 —
+// MF2(요청 3943): 공용 칸 부품이 아닌 칸(2. 1) 요약표 [수정] 글상자처럼 부품이 통째로 옮겨 붙는 칸)도 같은 규칙을 쓰게 연다 —
 // 다시 그리기가 떼었다 다시 붙이는 동안 오는 focusout 은 '칸을 떠남'이 아니다.
 export const cellRedrawing = redrawing;
 
@@ -109,7 +109,7 @@ function holdRestore(root) {
   };
 }
 
-// MF2(요청 #3943): 다시 그리기가 새로 만들지 않고 그대로 옮겨 붙이는 칸(2. 1) 요약표 부품 안 [수정] 글상자 등)은 떼어질 때 초점·커서만 잃는다.
+// MF2(요청 3943): 다시 그리기가 새로 만들지 않고 그대로 옮겨 붙이는 칸(2. 1) 요약표 부품 안 [수정] 글상자 등)은 떼어질 때 초점·커서만 잃는다.
 // 같은 칸이 다시 붙어 있고 초점이 화면 바탕으로 빠졌으면 그 칸으로 초점·커서를 돌려준다(새로 그려 사라진 칸은 건드리지 않음).
 function keepMoved(doc, root, at) {
   const sel = doc.getSelection?.(), range = sel && sel.rangeCount && at.contains(sel.anchorNode) ? sel.getRangeAt(0).cloneRange() : null;
