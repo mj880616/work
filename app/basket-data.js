@@ -323,15 +323,16 @@ const metaGuardValue = (key, value) => typeof value === 'string' ? `&metadata->>
 // The same guard as noteTaskGuard (basket-note-tasks.js) for the first recorded task.
 const taskGuard = id => `&metadata->tasks->0->>task_id=${id == null ? 'is.null' : 'eq.' + encodeURIComponent(typeof id === 'string' ? id : JSON.stringify(id))}`;
 const firstTaskId = metadata => { const first = Array.isArray(metadata.tasks) ? metadata.tasks[0] : null; return plainObject(first) ? first.task_id : null; };
-async function patchNoteMetadata(note, change, rt) {
+async function patchNoteMetadata(note, change, rt, extra = null) {
   const base = `/rest/v1/app_notes?id=eq.${encodeURIComponent(note.id)}&workspace_id=eq.${workspace(rt)}&kind=eq.note`;
-  const rows = await rt.api(`${base}&select=id,updated_at,metadata`, {singleFlight:false});
+  const pick = extra ? 'id,updated_at,metadata,parent_note_id' : 'id,updated_at,metadata';
+  const rows = await rt.api(`${base}&select=${pick}`, {singleFlight:false});
   if (!Array.isArray(rows) || rows.length !== 1) throw new Error('노트를 찾지 못했어요.');
   const fresh = rows[0], old = plainObject(fresh.metadata) ? fresh.metadata : {};
   const metadata = change({...old});
-  if (metadata === null) return fresh;
+  if (metadata === null && !extra) return fresh;
   const guard = `updated_at=eq.${encodeURIComponent(fresh.updated_at)}${metaGuardValue('pinned_at', old.pinned_at)}${metaGuardValue('folder', old.folder)}${metaGuardValue('folder_id', old.folder_id)}${requestsGuard(old)}${journalGuard(old)}${taskGuard(firstTaskId(old))}`;
-  const saved = await rt.api(`${base}&${guard}&select=id,updated_at,metadata`, {method:'PATCH', prefer:'return=representation', body:{metadata}});
+  const saved = await rt.api(`${base}&${guard}&select=${pick}`, {method:'PATCH', prefer:'return=representation', body:{...(metadata === null ? {} : {metadata}), ...(extra || {})}});
   if (!Array.isArray(saved) || saved.length !== 1) throw Object.assign(new Error('노트가 그사이 바뀌었어요. 다시 불러온 뒤 눌러 주세요.'), {code:'note_changed'});
   return saved[0];
 }
@@ -468,6 +469,16 @@ export function setNoteFolderRef(note, folder, rt = window.KPTURuntime, {fromId}
     if (id) { metadata.folder_id = id; metadata.folder = name; } else { delete metadata.folder_id; delete metadata.folder; }
     return metadata;
   }, rt);
+}
+// NTR1 노트 나무(docs/design/note-tree-records.md 1-2): 노트를 다른 노트 아래로(parentId) 또는 밖으로(null) 옮긴다. 폴더 표시는 folder로 함께 맞춘다
+// (하위 노트는 늘 상위 노트와 같은 폴더). 같은 작업공간·순환·세 단계는 서버 길목(private.app_note_parent_guard)이 다시 지킨다 — 거절은 23514 + NOTE_PARENT_*.
+export function setNoteParent(note, parentId, folder, rt = window.KPTURuntime) {
+  if (!noteParentReady()) return Promise.reject(Object.assign(new Error('하위 노트 기능을 준비하는 중이에요.'), {code:'parent_not_ready'}));
+  const id = folder?.id || null, name = folder ? String(folder.name || '').trim() : null;
+  return patchNoteMetadata(note, metadata => {
+    if (id) { metadata.folder_id = id; metadata.folder = name; } else { delete metadata.folder_id; delete metadata.folder; }
+    return metadata;
+  }, rt, {parent_note_id:parentId || null});
 }
 // FOLDER-순서·색 ②(S49-38 설계 3-3): '내가 정한 순서'는 노트 행의 기존 metadata.order(정수) 하나(새 칸·DB 변경 없음, 고정·폴더·보드와 같은 읽고-지키며-쓰기).
 // 순서 바꾸기는 고치기가 아니라 updated_at(고친 날)을 건드리지 않는다. 값의 뜻·계산은 folder-look-model.mjs(placeAt·sortNotesManual).
