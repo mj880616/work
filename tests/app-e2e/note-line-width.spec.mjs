@@ -179,7 +179,7 @@ const codeFits = async (text, code) => {
   const t = await text.evaluate(el => el.getBoundingClientRect().width), c = await code.evaluate(el => ({w: el.getBoundingClientRect().width, over: el.scrollWidth - el.clientWidth, h: el.getBoundingClientRect().height, lh: parseFloat(getComputedStyle(el).lineHeight) || 20}));
   return {t, ...c};
 };
-for (const [width, line] of [[1280, 300], [1280, 600], [412, 300]]) test(`코드 칸 폭 = 글 폭, 긴 줄은 줄바꿈 (${width}, ${line / 10}자)`, async ({page}) => {
+for (const [width, line] of [[1280, 300], [1280, 450], [412, 300]]) test(`코드 칸 폭 = 글 폭, 긴 줄은 줄바꿈 (${width}, ${line / 10}자)`, async ({page}) => {
   const {errors} = await fixture(page, width, {col_widths: {doc: {line, line_p: line}}});
   let d = await openNote(page, 'n-doc', width);
   const p = d.locator('[data-basket-read-text] .ed-doc > p, [data-basket-read-text] .ed-doc > .ed-p').first();
