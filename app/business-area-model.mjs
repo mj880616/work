@@ -77,6 +77,36 @@ const twoDay = day => `${day.slice(5, 7)}.${day.slice(8, 10)}`;
 // 고르기 줄 이름 'n주차 (MM.DD~MM.DD)'.
 export const isoWeekLabel = (year, week) => { const from = isoWeekStart(year, week); return `${week}주차 (${twoDay(from)}~${twoDay(shiftDays(from, 6))})`; };
 
+// V93-BR5(요청 #3870 "사업영역으로 관리는 하지만 주간보고 사업요약표에는 안 넣는 것도 있다"): 사업영역(1단)마다 '주간 보고 사업요약표에 넣기' 켜기/끄기.
+// 저장 = 그 사업영역 줄의 기존 app_spaces.metadata.weekly_summary(false = 뺌, 없음 = 넣음 — 기존 자료는 모두 넣음 그대로). 소유자 PATCH(project-fold.mjs
+// metadata.folded와 같은 길, 새 칸·새 표·권한 변경 없음). 뺀 사업영역은 그 아래 세부 과제·사안과 함께 사업요약표(화면 표·한글 파일 줄·AI 초안 재료)에서만 빠진다 —
+// 사업영역 화면·사업 기록·2) 주요 사업 등 다른 칸은 그대로. 거르는 곳은 요약표 줄 세우기 두 곳(journal-weekly.js placeRecords, 아래 fullTable)이 함께 쓰는 summaryOffIds 하나.
+export const WEEKLY_SUMMARY_KEY = 'weekly_summary';
+export const inWeeklySummary = project => project?.metadata?.[WEEKLY_SUMMARY_KEY] !== false;
+// 켜고 끄기를 정할 수 있는 줄: 1단 사업영역(상위가 없는 것)만.
+export const canToggleSummary = project => !!project && !project.parent_id;
+export function weeklySummaryMetadata(metadata, on) {
+  const base = metadata && typeof metadata === 'object' && !Array.isArray(metadata) ? {...metadata} : {};
+  if (on) delete base[WEEKLY_SUMMARY_KEY]; else base[WEEKLY_SUMMARY_KEY] = false;
+  return base;
+}
+// 트리([{project, depth}], 위에서 아래 차례) → 요약표에서 뺀 1단 사업영역과 그 아래 줄 id 모음(문자열).
+export function summaryOffIds(tree) {
+  const out = new Set();
+  let off = false;
+  for (const {project, depth} of Array.isArray(tree) ? tree : []) {
+    if (depth === 0) off = !inWeeklySummary(project);
+    if (off) out.add(String(project?.id));
+  }
+  return out;
+}
+// 트리에서 요약표에 넣는 줄만(차례 그대로). 뺀 것이 없으면 같은 배열을 돌려준다.
+export function summaryTree(tree) {
+  if (!Array.isArray(tree)) return tree;
+  const off = summaryOffIds(tree);
+  return off.size ? tree.filter(({project}) => !off.has(String(project?.id))) : tree;
+}
+
 // [사업요약표 미리보기]의 표 재료. placeRecords(journal-weekly.js, 주간보고 ②와 같은 줄 세우기)가 받는 기록 모양으로 바꾼다.
 // lineOf(meeting) = 보고 한 줄(주간보고 meetingLine). requests 자리에 '다음 할 일' 줄을 실어 표의 '이후 계획' 칸이 읽는다.
 export function previewRecords(meetings, {from, to, lineOf = m => String(m?.series_name || m?.title || '')}) {
@@ -100,8 +130,11 @@ export const weeklyAreaRecords = (meetings, day, lineOf) => (meetings || []).fil
 // placed = placeRecords 의 areas([{id, name, rows:[{task, items,…}]}]), tree = 사업 목록 트리([{project, depth}]).
 // 트리 차례대로 모든 사업영역(1단)과 그 세부 과제(2단) 줄을 둔다(보고 있는 줄은 그대로 유지). 세부 과제가 하나도 없는 사업영역은 세부 과제 없는 줄 하나.
 // 트리에 없는 사업영역(placed 에만 있는 것)은 뒤에 그대로. 트리를 못 읽었으면(null) placed 그대로.
-export function fullTable(placed, tree) {
-  if (!Array.isArray(tree)) return placed || [];
+export function fullTable(placed, fullTree) {
+  if (!Array.isArray(fullTree)) return placed || [];
+  // V93-BR5: 요약표에서 뺀 사업영역은 줄을 만들지 않고, placed에 남아 있어도(트리 밖 줄처럼) 뒤에 붙이지 않는다.
+  const off = summaryOffIds(fullTree), tree = off.size ? fullTree.filter(({project}) => !off.has(String(project?.id))) : fullTree;
+  placed = off.size ? (placed || []).filter(a => !off.has(String(a.id))) : placed;
   const byId = new Map((placed || []).map(a => [String(a.id), a])), used = new Set(), out = [], order = new Map();
   let area = null, rank = 0;
   const nameOf = project => String(project?.name || '').trim() || word('이름 없는 사업영역');
