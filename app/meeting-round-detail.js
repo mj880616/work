@@ -23,7 +23,8 @@ import {splitPhotoFiles,splitPhotoDocs,isPhotoFile} from './activity-photo-model
 import {mountPhotoGrid} from './report-photo-row.js';
 import {detachAsk,detachDone} from './report-library-pick-model.mjs'; // S67-39: [빼기] 묻는 글·끝 글(사진·자료)
 import {offerUndoNotice} from './basket-record-delete.js'; // S67-39: [빼기] 뒤 [되돌리기] 작은 알림(연결 해제와 같은 공용)
-import {mountAreaFields,paintAreaView} from './business-area-fields.js'; // MTG-프로젝트합치기 2단계: 사업영역 꼬리표·다음 할 일
+import {mountAreaFields,paintAreaView,saveReportArea} from './business-area-fields.js';
+import {AREA_NONE,areaIdOf,isAreaNone,hasAreaNone,isOneline} from './business-area-model.mjs'; // MU3(요청 3873): ⋯ [사업영역 바꾸기] // MTG-프로젝트합치기 2단계: 사업영역 꼬리표·다음 할 일
 import {mountMeetingTodos} from './meeting-todo-candidates.js'; // MTG-후속할일후보: [후속 할 일 만들기] + 후보 줄(정리함 챙길 것과 같은 부품)
 import {paintRecordText} from './record-text-view.js'; // MTG-결과마크다운: 결과·특이사항을 노트·정리함과 같은 마크다운 보기로(S62-02: 오른쪽 [원문] 버튼은 뺐다, 주소는 눌러 열리는 링크)
 import {mountRecordDoc,setRecordDoc,recordDocOf,recordDocTouched} from './record-text-write.js'; // V90-BR1: 고치기 칸 = 노트와 같은 편집기(작은 서식 줄) + [⤢] 같은 쓰기 창
@@ -101,10 +102,11 @@ function mrdEnsureMoreMenu(){
     // REC-한회의로잇기 PR-4(시안 ④): [회의] 보고면 [다른 보고에 합치기], 마지막 적용이 합치기인 보고면 [두 보고로 되돌리기](설계 3-5 '합친 보고 ⋯').
     // 그릴지·고르기·시작·되돌리기는 meeting-join.js 하나(서버가 잇기를 모르면 그리지 않음). 여기 한 곳에 더하면 목록·달력·상세 세 곳에 뜬다.
     // 항목은 공용 작은 메뉴(gt-task-menu)의 줄 하나씩 — 같은 모양을 한 함수로 그린다.
+    // MU3(요청 3873): [종류 바꾸기] 바로 아래 [사업영역 바꾸기] — 서버에 꼬리표 칸이 있는 보고(읽은 줄에 business_area_id 키)만(쓰기·수정 창 칸과 같은 판단).
     render:()=>{const m=mrdMenuMeeting(mrdMoreMenu.active?.trigger),join=window.KPTUMeetingJoin,edit=mrdCanEdit(m),item=(act,label,cls='')=>`<button type="button"${cls?` class="${cls}"`:''} data-mrd-more="${act}">${label}</button>`;
-      return [edit?item('edit','수정')+item('kind','종류 바꾸기'):'',edit&&join?.canMerge?.(m)?item('merge','다른 보고에 합치기'):'',edit&&join?.unmergeRow?.(m)?item('unmerge','두 보고로 되돌리기'):'',mrdCanDelete(m)?item('delete','삭제','gt-menu-danger'):''].join('')},
+      return [edit?item('edit','수정')+item('kind','종류 바꾸기'):'',edit&&mrdAreaOn(m)?item('area',word('사업영역 바꾸기')):'',edit&&join?.canMerge?.(m)?item('merge','다른 보고에 합치기'):'',edit&&join?.unmergeRow?.(m)?item('unmerge','두 보고로 되돌리기'):'',mrdCanDelete(m)?item('delete','삭제','gt-menu-danger'):''].join('')},
     // PRESS-성명초안삭제(11/09 명진 결정): [성명 초안 만들기]는 기능째 삭제했다. MTG-종류바꾸기이름(11/09): [칸 바꾸기] → [종류 바꾸기].
-    onAction:(button,active)=>{const act=button.dataset.mrdMore,out=mrdMenuOut(active.trigger);if(act==='edit'){if(out)void mrdOutsideEdit(out);else mrdStartEdit()}else if(act==='kind')mrdChangeKind(active.trigger,out);else if(act==='delete')void mrdDeleteMeeting(out);else if(act==='merge'||act==='unmerge'){const m=out?out.meeting:mrdCurrent,join=window.KPTUMeetingJoin;if(m)void (act==='merge'?join?.merge?.(m,active.trigger):join?.unmerge?.(m,active.trigger))}}});
+    onAction:(button,active)=>{const act=button.dataset.mrdMore,out=mrdMenuOut(active.trigger);if(act==='edit'){if(out)void mrdOutsideEdit(out);else mrdStartEdit()}else if(act==='kind')mrdChangeKind(active.trigger,out);else if(act==='area')void mrdChangeArea(active.trigger,out);else if(act==='delete')void mrdDeleteMeeting(out);else if(act==='merge'||act==='unmerge'){const m=out?out.meeting:mrdCurrent,join=window.KPTUMeetingJoin;if(m)void (act==='merge'?join?.merge?.(m,active.trigger):join?.unmerge?.(m,active.trigger))}}});
   return mrdMoreMenu;
 }
 function mrdSetEdit(on){if(!on){mrdEditSequence++;mrdEditor=null;mrdSummaries?.clear();mrdLeaveClear();mrdEditHistoryEnd()}document.querySelector('#mrdView')?.classList.toggle('hidden',on);document.querySelector('#mrdEditor')?.classList.toggle('hidden',!on);mrdPaintMore(on);mrdPlaceActions(on)}
@@ -422,6 +424,33 @@ function mrdStartEdit(){if(!mrdCurrent||!mrdCanEdit(mrdCurrent))return;const edi
 // S58-16 BIZ-달력우클릭창뜸: out = 창 밖 줄에서 연 메뉴(mrdMenuAt)의 보고. 창 없이 그 자리에서 바꾸고 결과는 알림 한 줄이며, 보던 화면(달력·사진)에 그대로 둔다
 // (목록 보기로 옮겨 그 보고를 고르지 않음 — saveReportKind reveal:false). 창 안 ⋯에서 바꿀 때는 지금처럼 창 머리 줄을 다시 그리고 창 안 상태 줄에 적는다.
 function mrdChangeKind(trigger,out=null){const m=out?out.meeting:mrdCurrent,epoch=mrdRequestEpoch,live=()=>!!out||(epoch===mrdRequestEpoch&&mrdCurrent?.id===m.id);if(!m||!mrdCanEdit(m))return;pickReportKind(trigger,{title:'종류 바꾸기',current:reportKindOf(m),onPick:async kind=>{if(!live()||(kind===reportKindOf(m)&&m.activity_kind===kind))return;const st=document.querySelector('#mrdStatus'),say=(text,error=false)=>{if(out){notify(text,{error});return}st.textContent=text;st.className=error?'status error':'status ok'};try{const row=await saveReportKind(m.id,kind,{reveal:!out});if(!live())return;Object.assign(out?m:mrdCurrent,row);if(!out)mrdRenderMeetingInfo(mrdCurrent);say(`종류를 '${reportKindLabel(kind)}'(으)로 바꿨습니다.`)}catch(err){if(live())say(err.message||'종류를 바꾸지 못했어요.',true)}}})}
+// MU3(요청 3873): ⋯·우클릭 [사업영역 바꾸기] → 쓰기·수정 창 [사업영역] 칸과 같은 고르기 창(pickBusinessArea — '없음' 포함, 한 줄 업데이트는 '없음' 없이)
+// → 고르면 바로 서버 저장(saveReportArea — '사업영역 달기' 창과 같은 PATCH 한 길). 저장된 답으로 메뉴 주인 줄·보던 창을 바꾸고 목록·사업영역 화면을 다시 읽는다.
+// 실패하면 화면 줄은 그대로 두고 안내 한 줄(다시 메뉴에서 고르면 다시 저장). 창 밖 줄(out)은 [종류 바꾸기]처럼 창 없이 그 자리에서, 결과는 작은 알림.
+const mrdAreaOn=m=>!!m&&Object.hasOwn(m,'business_area_id');
+const mrdAreaSaving=new Set();
+async function mrdChangeArea(trigger,out=null){
+  const m=out?out.meeting:mrdCurrent;if(!m||!mrdCanEdit(m)||!mrdAreaOn(m))return;
+  const id=String(m.id),oneline=isOneline(m),withNone=hasAreaNone(m)&&!oneline,chosen=withNone&&isAreaNone(m)?AREA_NONE:areaIdOf(m);
+  const say=(text,error=false)=>{const st=document.querySelector('#mrdStatus');if(out||!st||mrdCurrent?.id!==m.id){notify(text,{error});return}st.textContent=text;st.className=error?'status error':'status ok'};
+  let sheet;try{sheet=await import('./report-places-sheet.js')}catch(err){say(err?.message||word('사업영역을 불러오지 못했어요.'),true);return}
+  await sheet.pickBusinessArea(trigger,{chosen,allowNone:withNone,onMessage:msg=>say(msg,true),onPick:async value=>{
+    value=String(value||'');if(value===chosen)return; // 같은 것을 다시 고르면 저장하지 않는다
+    if(oneline&&!value){say(word('한 줄 업데이트는 사업영역을 선택해야 해요.'),true);return}
+    if(mrdAreaSaving.has(id))return;
+    const rt=window.KPTURuntime,workspace=rt?.context?.read?.()?.workspace?.id;
+    if(!rt?.api||!workspace||(m.workspace_id&&m.workspace_id!==workspace)){say('로그인 상태를 확인하지 못했어요.',true);return}
+    mrdAreaSaving.add(id);
+    try{
+      const row=await saveReportArea(rt,workspace,id,value,withNone);
+      Object.assign(m,row);if(mrdCurrent&&mrdCurrent!==m&&String(mrdCurrent.id)===id)Object.assign(mrdCurrent,row);
+      if(String(mrdCurrent?.id)===id&&!mrdEditing())mrdRenderMeetingInfo(mrdCurrent);
+      const name=value===AREA_NONE?'없음':value?(await sheet.loadReportPlaces().then(p=>sheet.areaNameIn(p,value),()=>'')||word('사업영역')):'';
+      say(name?word`사업영역을 '${name}'(으)로 바꿨어요.`:word('사업영역 꼬리표를 뺐어요.'));
+      await window.__KPTU_RELOAD_MEETINGS__?.();window.dispatchEvent(new CustomEvent('kptu:meetings-changed',{detail:{meeting_id:id}}));
+    }catch(err){say((err?.message||word('사업영역을 바꾸지 못했어요.'))+' 다시 선택해 주세요.',true)}
+    finally{mrdAreaSaving.delete(id)}}});
+}
 async function mrdRefreshMeetingList(){await window.__KPTU_RELOAD_MEETINGS__?.();window.dispatchEvent(new CustomEvent('kptu:meetings-changed'))}
 // REC-한회의로잇기 PR-3(설계 3-5절): 두 글 칸(회의 결과·회의록 전문)을 통째로 쓰는 저장이라 '읽었을 때 그대로일 때만'(수정을 시작할 때 읽은 updated_at) 덮는다.
 // 그 사이 녹음 잇기 등으로 바뀌었으면(0행) 덮지 않고 묻는다 — [이은 글 보기] / [내 글로 저장](opts.overwrite: 지금 판을 다시 읽어 그 위에 저장).
