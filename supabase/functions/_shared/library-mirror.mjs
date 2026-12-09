@@ -100,6 +100,7 @@ export function stampFor(drive, name, parent) {
  * S71-05 자료 한 개의 자리가 앱과 드라이브에서 다를 때 '드라이브가 이기는가' — 한 곳의 규칙.
  * 드라이브 맞추기(mirrorLibrary 2단계)와 자료실 열 때 따라가기(library-files drive-auto planFollow)가 같이 쓴다(중복 구현 금지).
  *   답 {to}: 드라이브에서 사람이 옮긴 것 → 자료실이 드라이브 부모의 짝 폴더(to)로 따라가고, 맞추기는 드라이브를 덮지 않는다.
+ *   답 {outside:true}(V93-LB3): 휴지통 폴더 안 자료의 드라이브 파일이 자료실 맨 위 → 따라가기가 연결 줄을 거둬 '폴더 밖'으로(맞추기는 휴지통 폴더 자료를 원래 안 건드림).
  *   답 {skip}: 드라이브가 이기지 않음 → 따라가기는 그대로 두고, 맞추기는 앱 자리로 민다(지금까지와 같음).
  *     same(이미 같음) · loose(폴더 밖 자료 — 연결 줄이 없어 앱에서 언제 뺐는지 모름) · trashed(휴지통·안 보이는 폴더) · parents(부모가 하나가 아님)
  *     · top(드라이브 부모가 자료실 맨 위) · nopair(짝 없는 폴더) · unknown(옮긴 시각을 모름 — DB 칸 적용 전) · quiet(앱에서 FOLLOW_QUIET_MS 안에 옮김 = 앱이 이김).
@@ -109,20 +110,32 @@ export function stampFor(drive, name, parent) {
  * · pairOf: Map(드라이브 폴더 id → 보이는 자료실 폴더 id)
  */
 export const FOLLOW_QUIET_MS = 30 * 60 * 1000; // S70-73c: 앱에서 옮긴 지 이 안이면 드라이브 위치를 따라가지 않음(드라이브 맞추기가 끝나기 전)
+// V93-LB3(요청 #3838, 사용자 결정 ① '드라이브 맨 위 = 업무 자료 폴더 밖'을 이미 등록된 자료에도): 휴지통 폴더 안 자료인데 드라이브 파일이
+//   자료실 맨 위에 있으면 {outside:true} — 따라가기가 연결 줄을 거둬 '폴더 밖'으로 보인다(자료 행·드라이브 파일은 그대로, 옮긴 시각 규칙은 같음).
+//   휴지통 폴더 안 자료는 드라이브 맞추기가 드라이브를 건드리지 않으므로(아래 mirrorLibrary) 맨 위에 남은 파일은 앞으로도 거기 있다.
+//   살아 있는 폴더 안 자료의 드라이브 파일이 맨 위면 지금처럼 'top'(앱이 이김 — 앱에서 올리거나 바꾼 파일은 먼저 자료실 맨 위에 생기고
+//   드라이브 맞추기가 폴더로 옮기므로, 맨 위를 '사람이 옮긴 것'으로 볼 수 없다). 휴지통 폴더 안 자료의 드라이브 부모가 다른 폴더면 지금처럼 'trashed'.
 export function followTarget({ item, parents, appPair, pairOf, libraryId, now = Date.now(), quietMs = FOLLOW_QUIET_MS }) {
   if (!item?.folder_id) return { skip: 'loose' };
-  if (!appPair.has(item.folder_id)) return { skip: 'trashed' };
   const ps = (Array.isArray(parents) ? parents : []).filter(isDriveId);
+  if (!appPair.has(item.folder_id)) {
+    if (ps.length !== 1 || ps[0] !== libraryId) return { skip: 'trashed' };
+    return quietSkip(item, now, quietMs) || { outside: true };
+  }
   if (ps.length !== 1) return { skip: 'parents' };
   const dp = ps[0];
   if (appPair.get(item.folder_id) === dp) return { skip: 'same' };
   if (dp === libraryId) return { skip: 'top' };
   const to = pairOf.get(dp);
   if (!to || to === item.folder_id) return { skip: 'nopair' };
+  return quietSkip(item, now, quietMs) || { to };
+}
+// 옮긴 시각을 모르면(DB 칸 적용 전) unknown, 앱에서 quietMs 안에 옮겼으면 quiet(앱이 이김). 아니면 null.
+function quietSkip(item, now, quietMs) {
   const at = Date.parse(String(item.moved_at ?? ''));
   if (!Number.isFinite(at)) return { skip: 'unknown' };
   if (now - at < quietMs) return { skip: 'quiet' };
-  return { to };
+  return null;
 }
 
 export function parseMirrorBody(body) {
@@ -282,7 +295,8 @@ export async function mirrorLibrary({ libraryId, db, drive, now = Date.now, cloc
         // V93-LB2(요청 #3838 ③): 내 파일이 아닌 원본(공유받은 파일)은 드라이브에서 옮기지 않는다(앱 자리만 바뀜 — 남의 원본 자리를 건드리지 않음).
         if (notOwned.has(file)) { out.not_owned++; continue; }
         // S71-05: 드라이브에서 사람이 옮긴 것(따라가기가 자료실을 고칠 것)은 덮지 않는다 — followTarget 한 곳의 규칙.
-        if (followTarget({ item, parents: parentsOf.get(file), appPair: pair, pairOf: appOfDrive, libraryId, now: followNow }).to) { out.drive_wins++; continue; }
+        const ft = followTarget({ item, parents: parentsOf.get(file), appPair: pair, pairOf: appOfDrive, libraryId, now: followNow });
+        if (ft.to || ft.outside) { out.drive_wins++; continue; }
         todo.push([file, cur, target]);
       }
       out.left = todo.length;

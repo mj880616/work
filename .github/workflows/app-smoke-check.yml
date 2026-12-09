@@ -1585,6 +1585,9 @@ jobs:
       - name: Check business report area tag and next plan (MTG-프로젝트합치기 2단계)
         run: node --test tests/business-area-model.test.mjs
 
+      - name: Check business area weekly summary include toggle (V93-BR5)
+        run: node --test tests/weekly-summary-include.test.mjs
+
       - name: Check business report week list (MTG-프로젝트합치기 3단계)
         run: node --test tests/report-week.test.mjs
 

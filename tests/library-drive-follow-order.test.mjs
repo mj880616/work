@@ -94,3 +94,26 @@ test('S71-05 followTarget 한 곳 규칙: 옮긴 시각을 모르면(DB 칸 없�
   await runMirror(w);
   assert.deepEqual(w.drive.get(FILE).parents, [PA]);
 });
+
+// V93-LB3(요청 #3838): 휴지통 폴더 안 자료인데 드라이브 파일이 자료실 맨 위 → {outside}(따라가기가 폴더 밖으로). 살아 있는 폴더 자료의 맨 위는 그대로 'top'.
+test('V93-LB3 followTarget: 휴지통 폴더 자료 + 드라이브 맨 위 → outside(옮긴 시각 규칙 같음), 살아 있는 폴더 + 맨 위는 top, 휴지통 + 다른 폴더는 trashed', () => {
+  const appPair = new Map([[F(1), PA], [F(2), PB]]), pairOf = new Map([[PA, F(1)], [PB, F(2)]]);
+  const gone = F(9); // 휴지통 폴더(보이는 폴더 표에 없음)
+  assert.deepEqual(followTarget({ item: { folder_id: gone, moved_at: OLD }, parents: [LIB], appPair, pairOf, libraryId: LIB, now: NOW }), { outside: true });
+  assert.equal(followTarget({ item: { folder_id: gone, moved_at: FRESH }, parents: [LIB], appPair, pairOf, libraryId: LIB, now: NOW }).skip, 'quiet');
+  assert.equal(followTarget({ item: { folder_id: gone }, parents: [LIB], appPair, pairOf, libraryId: LIB, now: NOW }).skip, 'unknown');
+  assert.equal(followTarget({ item: { folder_id: gone, moved_at: OLD }, parents: [PB], appPair, pairOf, libraryId: LIB, now: NOW }).skip, 'trashed');
+  assert.equal(followTarget({ item: { folder_id: gone, moved_at: OLD }, parents: [LIB, PB], appPair, pairOf, libraryId: LIB, now: NOW }).skip, 'trashed');
+  assert.equal(followTarget({ item: { folder_id: F(1), moved_at: OLD }, parents: [LIB], appPair, pairOf, libraryId: LIB, now: NOW }).skip, 'top', '앱에서 올린 파일은 먼저 맨 위에 생김 — 앱이 이김');
+});
+
+test('V93-LB3 맞추기: 휴지통 폴더 자료의 맨 위 파일은 지금처럼 드라이브에서 그대로, 살아 있는 폴더 자료의 맨 위 파일은 지금처럼 그 폴더로 옮김', async () => {
+  const a = world({ driveParent: LIB, appFolder: F(9), movedAt: OLD });
+  const ra = await runMirror(a);
+  assert.equal(ra.files_moved, 0);
+  assert.deepEqual(a.drive.get(FILE).parents, [LIB]);
+  const b = world({ driveParent: LIB, appFolder: F(1), movedAt: OLD });
+  const rb = await runMirror(b);
+  assert.equal(rb.files_moved, 1);
+  assert.deepEqual(b.drive.get(FILE).parents, [PA]);
+});

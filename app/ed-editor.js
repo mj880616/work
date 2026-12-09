@@ -143,7 +143,7 @@ function buildSchema(pm) {
       // Our own photo (a place until ②). Pasted <img> never becomes one: transformPastedHTML turns it into letters first.
       // S48-21: a photo drags (to set it beside another photo: handleDrop).
       image: {group: 'block', atom: true, selectable: true, draggable: true,
-        attrs: {src: {default: null}, alt: {default: ''}, align: {default: null}, width: {default: null}, wrap: {default: null}, row: {default: null}, wait: {default: null}, wide: {default: null}, posx: {default: null}, posy: {default: null}, whole: {default: null}},
+        attrs: {src: {default: null}, alt: {default: ''}, align: {default: null}, width: {default: null}, wrap: {default: null}, row: {default: null}, wait: {default: null}, wide: {default: null}, posx: {default: null}, posy: {default: null}, whole: {default: null}, zoom: {default: null}},
         parseDOM: [{tag: 'figure.ed-photo', getAttrs: el => ({src: null, alt: el.getAttribute('data-alt') || ''})}],
         toDOM: n => ['figure', {class: 'ed-photo is-place ed-center', 'data-alt': n.attrs.alt, contenteditable: 'false'},
           ['span', {class: 'ed-photo-mark'}, '사진 자리'], ['figcaption', {class: 'ed-photo-cap'}, n.attrs.alt || '사진은 다음 단계부터 넣을 수 있어요']]},
@@ -1244,7 +1244,10 @@ export async function createDocEditor({host, value = null, onChange = null, labe
           const c = typeof target === 'number' ? photoAt(view.state, target) : null;
           if (!c) return wide;
           const out = [], on = fn => () => { pickPhoto(c.pos); fn(); };
-          if (photos?.crop && c.node.attrs.src) out.push({key: 'crop', text: '자르기', run: on(cropPhoto)});
+          // [자르기]: 묶음 칸(4:3)에 잘려 보이는 사진은 칸에 맞춰 확대·옮겨 자르는 창(원본 그대로, 자른 자리만 저장 — 이슈 3663),
+          // 혼자 놓인 사진(노트만)은 잘라 새 사진 한 장으로 바꾸는 창(NOTE-사진자르기). 둘 다 같은 부품(note-image-crop.js).
+          if (canFrame(c)) out.push({key: 'crop', text: '자르기', run: on(() => frameCrop(c.pos))});
+          else if (photos?.crop && c.node.attrs.src) out.push({key: 'crop', text: '자르기', run: on(cropPhoto)});
           // 보이는 부분·전체 보이기(이슈 3703): 4:3 칸에 잘려 보이는 사진(줄·위아래 묶음·사진 옆 글)만. 전체 보이기를 켜면 잘리는 부분이 없어 옮기기는 막힌다.
           if (canLook(c)) {
             const whole = typeof c.node.attrs.whole === 'number';
@@ -1882,6 +1885,10 @@ export async function createDocEditor({host, value = null, onChange = null, labe
       dom.classList.toggle('ed-whole', whole);
       if (whole) { dom.style.setProperty('--ed-ar', String(a.whole / 1000)); if (a.width) dom.style.setProperty('--ed-h', (a.width * 0.75) + 'px'); else dom.style.removeProperty('--ed-h'); }
       else { dom.style.removeProperty('--ed-ar'); dom.style.removeProperty('--ed-h'); }
+      // 칸에 맞춰 자르기(이슈 3663): 읽는 쪽(ed-render.mjs withPhotoLook)과 같은 .ed-zoom + --ed-z. 전체 보이기를 켠 사진은 잘리지 않아 배율이 없다.
+      const zoom = !whole && typeof a.zoom === 'number' && a.zoom > 100;
+      dom.classList.toggle('ed-zoom', zoom);
+      if (zoom) dom.style.setProperty('--ed-z', String(a.zoom / 100)); else dom.style.removeProperty('--ed-z');
     };
     const applyWidth = () => {
       applyRow();
@@ -1893,6 +1900,30 @@ export async function createDocEditor({host, value = null, onChange = null, labe
       else { dom.style.removeProperty('width'); dom.classList.remove('ed-photo-sized'); }
     };
     const handle = photoResizeHandle(dom, getPos, () => node);
+    // 칸에 맞춰 자르기(이슈 3663 "사진을 눌러 확대·축소"): 손가락·펜은 이미 고른 묶음 칸 사진을 한 번 더 짧게 누르면, 마우스는 두 번 누르면(더블클릭) 자르기 창.
+    // 첫 누름은 지금처럼 고르기(P7 ①). 마우스로 고른 사진을 다시 한 번 누르는 일(손잡이·⠿ 잡기 전 등)은 흔해 그대로 둔다.
+    // 꾹 누르기(메뉴·끌기 P7 ②~④)·끌기·보이는 부분 옮기는 중·사진 밖 단추(설명·손잡이)는 그대로다.
+    const openFrame = e => {
+      if (view.isDestroyed || !view.editable || dom.classList.contains('ed-pos-mode')) return;
+      let pos; try { pos = getPos(); } catch { return; }
+      if (typeof pos !== 'number' || !canFrame(photoAt(view.state, pos))) return;
+      e.preventDefault(); e.stopPropagation();
+      frameCrop(pos);
+    };
+    dom.addEventListener('dblclick', e => { if (e.target.closest?.('img.ed-photo-img')) openFrame(e); });
+    let tap = null;
+    dom.addEventListener('pointerdown', e => {
+      tap = null;
+      if (!e.isPrimary || e.pointerType === 'mouse' || !e.target.closest?.('img.ed-photo-img')) return;
+      if (!dom.classList.contains('ProseMirror-selectednode') || dom.classList.contains('ed-pos-mode')) return;
+      tap = {x: e.clientX, y: e.clientY, t: e.timeStamp, id: e.pointerId};
+    }, true);
+    dom.addEventListener('pointermove', e => { if (tap && e.pointerId === tap.id && Math.hypot(e.clientX - tap.x, e.clientY - tap.y) > 8) tap = null; }, true);
+    dom.addEventListener('pointercancel', () => { tap = null; }, true);
+    dom.addEventListener('click', e => {
+      const t = tap; tap = null;
+      if (t && e.timeStamp - t.t <= 450) openFrame(e);
+    });
     // 사진 설명(S86-11): 사진 밑 작은 회색 글. 비면 아무것도 안 보이고, 사진을 고르면 [+ 설명 추가]가 보인다(CSS). alt가 설명이다.
     const applyCap = () => {
       dom.querySelectorAll(':scope > .ed-photo-cap, :scope > .ed-photo-cap-add').forEach(x => x.remove());
@@ -2405,7 +2436,7 @@ export async function createDocEditor({host, value = null, onChange = null, labe
           else view.state.doc.descendants((n, p) => { if (at < 0 && n.type === N.image && n.attrs.src === src) at = p; return at < 0; });
           if (at < 0) return '그 사진이 본문에서 없어져 자르기를 적용하지 못했어요.';
           const node = view.state.doc.nodeAt(at);
-          const tr = view.state.tr.setNodeMarkup(at, null, {...node.attrs, src: made.src, posx: null, posy: null, whole: null}); // 잘린 새 사진이라 보이는 부분·전체 보이기는 처음으로
+          const tr = view.state.tr.setNodeMarkup(at, null, {...node.attrs, src: made.src, posx: null, posy: null, whole: null, zoom: null}); // 잘린 새 사진이라 보이는 부분·전체 보이기·칸 자르기는 처음으로
           try { tr.setSelection(pm.NodeSelection.create(tr.doc, at)); } catch { /* 선택은 그대로 */ }
           view.dispatch(tr);
           return true;
@@ -2417,6 +2448,35 @@ export async function createDocEditor({host, value = null, onChange = null, labe
   // NOTE-사진위치(이슈 3703): 4:3 칸에 잘려 보이는 사진의 '보이는 부분'(posx·posy, 0~100%)과 '전체 보이기'(whole = 가로÷세로 × 1000). 둘 다 사진 마디 속성이라 노트 내용에 저장된다(새 저장소 없음).
   // 4:3 칸에 맞춰 자르는 곳: 줄 안·위아래 묶음 안·사진 옆 글. 혼자 놓인 사진은 자르지 않아 해당 없다.
   const canLook = c => !!c && !!c.node.attrs.src && (!!c.row || !!c.node.attrs.wrap);
+  // 칸에 맞춰 자르기(NOTE-사진칸자르기, 이슈 3663): 4:3 칸에 잘려 보이는 사진(canLook)을 칸 비율 창에서 끌어 옮기고 확대·축소해, 자른 자리(배율 zoom·보이는 부분 posx·posy)만
+  // 사진 마디 속성으로 노트 내용에 저장한다(새 파일·새 저장소 없음, 원본 사진 그대로 — 다시 열면 저장한 자리에서 시작, [처음으로]로 꽉 참·가운데). 문서 한 번(↶ 한 번에 이전 모습).
+  // 전체 보이기를 켠 사진도 열 수 있고, 적용하면 전체 보이기가 꺼진다(칸에 맞춰 자른 모양이 된다).
+  const canFrame = c => canLook(c) && !!(photos || pictures)?.url;
+  async function frameCrop(pos) {
+    endPosMode();
+    const c = photoAt(view.state, pos), src = c?.node.attrs.src;
+    if (!canFrame(c)) return;
+    const fig = view.nodeDOM(c.pos);
+    let saved = null;
+    try {
+      const {openFrameCrop} = await import('./note-image-crop.js');
+      saved = await openFrameCrop({trigger: fig && fig.nodeType === 1 ? fig : view.dom, load: () => (photos || pictures).url(src), start: c.node.attrs});
+    } catch { showNote('자르기 창을 열지 못했어요. 다시 눌러 주세요.'); return; }
+    if (view.isDestroyed) return;
+    view.focus();
+    if (!saved) return;
+    // 창이 열린 동안 문서가 바뀌었을 수 있다: 같은 자리의 같은 사진이 아니면 같은 사진을 찾아 적용한다.
+    let at = -1;
+    const here = view.state.doc.nodeAt(c.pos);
+    if (here && here.type === N.image && here.attrs.src === src) at = c.pos;
+    else view.state.doc.descendants((n, p) => { if (at < 0 && n.type === N.image && n.attrs.src === src) at = p; return at < 0; });
+    const node = at < 0 ? null : view.state.doc.nodeAt(at);
+    if (!node) { showNote('그 사진이 본문에서 없어져 자르기를 적용하지 못했어요.'); return; }
+    const tr = view.state.tr.setNodeMarkup(at, null, {...node.attrs, zoom: saved.zoom, posx: saved.posx, posy: saved.posy, whole: null});
+    try { tr.setSelection(pm.NodeSelection.create(tr.doc, at)); } catch { /* 선택은 그대로 */ }
+    view.dispatch(pm.closeHistory(tr));
+    say('사진을 칸에 맞춰 잘랐어요. 원본은 그대로예요.');
+  }
   const shownImage = pos => { const fig = view.nodeDOM(pos), img = fig && fig.nodeType === 1 ? fig.querySelector('img.ed-photo-img') : null; return img && img.naturalWidth > 0 && img.naturalHeight > 0 ? img : null; };
   function toggleWhole(c) {
     if (!canLook(c)) return;
@@ -2436,6 +2496,7 @@ export async function createDocEditor({host, value = null, onChange = null, labe
       });
     }
     tr.setNodeAttribute(c.pos, 'whole', ar);
+    if (c.node.attrs.zoom != null) tr.setNodeAttribute(c.pos, 'zoom', null); // 잘리지 않게 보이면 칸 자르기 배율은 뜻이 없다(저장 때도 버린다)
     view.dispatch(tr);
   }
   // 보이는 부분 옮기기: 켜면 그 사진을 위·아래·옆으로 끌어(손가락도) 보여 줄 쪽을 정한다. 화살표 키로도, Enter·Esc·[완료]·다른 곳을 누르면 끝. 끌고 놓을 때 한 번 저장.
@@ -2463,9 +2524,11 @@ export async function createDocEditor({host, value = null, onChange = null, labe
       view.dispatch(view.state.tr.setNodeMarkup(at, null, {...n.attrs, posx: px === 50 ? null : px, posy: py === 50 ? null : py}));
     };
     // 칸에 맞춰 자른(cover) 사진이 칸 밖으로 넘치는 길이 = 끌 수 있는 거리. 넘치지 않는 쪽은 끌어도 그대로.
+    // 칸에 맞춰 자른(이슈 3663) 사진은 배율(zoom)만큼 더 넘친다. 칸 크기는 변환 전 크기(offsetWidth·offsetHeight)로 잰다.
     const overflow = () => {
-      const b = img.getBoundingClientRect(), sc = Math.max(b.width / img.naturalWidth, b.height / img.naturalHeight);
-      return [Math.max(0, img.naturalWidth * sc - b.width), Math.max(0, img.naturalHeight * sc - b.height)];
+      const bw = img.offsetWidth, bh = img.offsetHeight, a = view.state.doc.nodeAt(here())?.attrs || {};
+      const z = typeof a.zoom === 'number' && a.zoom > 100 ? a.zoom / 100 : 1, sc = Math.max(bw / img.naturalWidth, bh / img.naturalHeight) * z;
+      return [Math.max(0, img.naturalWidth * sc - bw), Math.max(0, img.naturalHeight * sc - bh)];
     };
     let drag = null;
     const down = e => {
