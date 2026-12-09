@@ -101,10 +101,15 @@ test('PC 화면 계획: 윈도우 PC 브라우저만 최신 설치 파일 + 설�
 // S63-09 PC도우미구분(명진 11/16): PC 프로그램은 WORK ON+ 자체가 아닌 도우미 — 이름·버튼·안내 글이 그것을 드러내고, WORK ON+는 브라우저(앱 설치)에서 쓴다고 먼저 말한다.
 test('PC 도우미 이름·안내: 보조 프로그램임이 드러나고 WORK ON+는 브라우저에서 쓴다는 한 줄', () => {
   assert.equal(PC_HELPER_NAME, 'WORK ON+ 파일 올리기');
-  assert.equal(PC_BUTTON, 'PC 파일 올리기 도우미 내려받기');
+  assert.equal(PC_BUTTON, 'WORK ON+ 파일 올리기 내려받기'); // PC-내려받기이름(사용자 12/09): '도우미' 빼고 프로그램 이름 그대로
   assert.equal(PC_BROWSER_LINE, "WORK ON+는 크롬·엣지 같은 인터넷 브라우저에서 씁니다. PC에서는 브라우저로 열거나 크롬 '앱 설치'로 바탕화면에 두세요.");
   assert.match(PC_DESC, /WORK ON\+ 자체가 아니에요/);
-  assert.match(PC_OTHER_HINT, /도우미/);
+  assert.equal(PC_OTHER_HINT, '윈도우 PC에서 열면 WORK ON+ 파일 올리기를 받을 수 있어요');
+  // 내려받기 글자에는 '도우미'가 없다(같은 종류 전수: 로그인 단추·계정 메뉴·앱 정보 줄).
+  assert.doesNotMatch(readFileSync(new URL('../app/login/index.html', import.meta.url), 'utf8'), /도우미 내려받기/);
+  assert.doesNotMatch(readFileSync(new URL('../app/topbar-actions.js', import.meta.url), 'utf8'), /도우미 내려받기/);
+  assert.match(readFileSync(new URL('../app/topbar-actions.js', import.meta.url), 'utf8'), /\$\{PC_BUTTON\}<\/span>/);
+  assert.doesNotMatch(readFileSync(new URL('../app/app-info.js', import.meta.url), 'utf8'), /PC_HELPER_NAME\} 도우미/);
   for (const file of ['../app/login/index.html', '../app/login/app-download.js', '../app/topbar-actions.js', '../app/app-download.mjs', '../app/pc-files-model.mjs', '../app/files.js'])
     assert.doesNotMatch(readFileSync(new URL(file, import.meta.url), 'utf8'), /윈도우 PC 프로그램 내려받기|노조\+ 업로드 프로그램/, file);
 });
