@@ -912,6 +912,7 @@ function paintPane(p) { paintPaneTop(p); paintList(p); }
 // FILES-다시그리기메뉴자리: 나무·목록·칸 머리·고르기 막대를 다시 그려도 열린 ⋯ 메뉴(줄 메뉴·폴더 색)는 닫지 않고 같은 줄의 새 칸에 붙인다.
 // 그리기 주인(아래 paint* 함수들)이 그리기 전 자리를 적고 그린 뒤 옮긴다(공용 anchored-menu keepMenus). 그 줄이 사라졌거나 안 보이면 그때만 닫는다.
 // data-fx-rmenu·data-fx-rpin: ⋯ 없는 줄(마우스 기기, S73-137)은 줄 자체가 메뉴 자리 — 다시 그려도 새 줄에 붙는다.
+// PCM4: 나무·'그 폴더만' 줄은 한 칸 화면이면 꾹 눌러 고른 뒤 막대 [메뉴]가 손가락 길(touchPath). 두 칸 나무 줄·고정 줄은 고를 수 없어 마우스 없는 넓은 화면에서는 ⋯ 그대로.
 const FX_MENU_SPOT = {attrs: ['data-fx-tmenu', 'data-fx-pin-menu', 'data-fx-fdim', 'data-fx-look', 'data-fx-row', 'data-fx-rmenu', 'data-fx-rpin'], zones: ['[data-fx-pane-i]', '[data-fx-tree]', '[data-fx-ptree]', '[data-fx-bar]', '[data-fx-box]']};
 // 폴더 색 메뉴는 아래(파일 뒤쪽)에서 만들어지므로 그 전의 그리기에서는 줄 메뉴만 본다.
 let fxLookMade = false;
@@ -1262,7 +1263,7 @@ function pcFolderRowHtml(r, curKey) {
       draggable: full && !PHONE.matches && !TOUCH.matches && (r.source !== PC || pcWrite()) ? 'true' : null, ...rowMenuAttrs(full && r.key, folderKey(r.source, r.parentId))},
     mainAttrs: {'data-fx-go': r.source, 'data-fx-id': r.id || ''},
     toggle: {attrs: {'data-fx-twist': r.key}, label: `${r.name} ${r.open && r.hasKids ? '접기' : '펼치기'}`},
-    more: full ? {attrs: {'data-fx-tmenu': r.key, 'data-fx-tin': folderKey(r.source, r.parentId)}, label: `${r.name} 폴더 메뉴`, rightClick: true} : null});
+    more: full ? {attrs: {'data-fx-tmenu': r.key, 'data-fx-tin': folderKey(r.source, r.parentId)}, label: `${r.name} 폴더 메뉴`, rightClick: true, touchPath: !two()} : null});
 }
 // S69-62 휴지통 보기: 구글 드라이브·원드라이브 상자 맨 아래 회색 '휴지통' 줄(공용 ftTrashRowHtml). 누르면 그 클라우드 휴지통 창(files-trash.js).
 // PHONE-폴더휴지통: 이 폰 상자 맨 아래 '휴지통 n'(앱 휴지통, 비어 있으면 줄 없음). 누르면 이 폰 휴지통 창(files-trash.js openPhoneTrash).
@@ -1416,14 +1417,14 @@ function treeFileHtml(r, depth, parent) {
   state.treeRows.set(key, r);
   return `<div class="ft-row ft-item fx-titem" style="--ft-depth:${depth}" data-ft-parent="${esc(parent)}" data-fx-rmenu="${esc(key)}" data-fx-rin="${esc(parent)}"${depth ? dropIn(parent) : ''}><button type="button" class="ft-btn ft-main" data-fx-tfile="${esc(key)}">`
     + `<span class="fx-tkind" data-kind="${kind}" aria-hidden="true">${esc(kindLabel(r))}</span><span class="ft-name">${esc(r.name)}</span>${r.starred ? STAR_ICO : ''}<span class="ft-num fx-tday">${esc(fileDay(r))}</span></button>`
-    + ftMoreButtonHtml({attrs: {'data-fx-tmenu': key, 'data-fx-tin': parent}, label: `${r.name} 메뉴`, rightClick: true}) + '</div>';
+    + ftMoreButtonHtml({attrs: {'data-fx-tmenu': key, 'data-fx-tin': parent}, label: `${r.name} 메뉴`, rightClick: true, touchPath: !two()}) + '</div>';
 }
 function treeFolderHtml(r) {
   const cnt = countOf(r.source, r.id), full = (state.children.get(r.parent) || []).find(x => x.item_id === r.id);
   if (full) state.treeRows.set(r.key, full);
   return ftFolderRowHtml({name: r.name, count: cnt || null, depth: r.depth, open: r.open, hasContent: r.hasContent || r.open, color: folderLook.color(r.source, r.id), // 펼친 빈 폴더도 펼친 표시(안에 '빈 폴더' 한 줄)
     rowAttrs: {'data-fx-fold': r.key, 'data-fx-drop': r.source === PC && (!pcWrite() || !r.id) ? null : r.key, ...rowMenuAttrs(full && r.key, r.parent)}, mainAttrs: {'data-fx-tog': r.key},
-    more: full ? {attrs: {'data-fx-tmenu': r.key, 'data-fx-tin': r.parent}, label: `${r.name} 폴더 메뉴`, rightClick: true} : null});
+    more: full ? {attrs: {'data-fx-tmenu': r.key, 'data-fx-tin': r.parent}, label: `${r.name} 폴더 메뉴`, rightClick: true, touchPath: !two()} : null});
 }
 // '최근' 상자(자료실 '최근 올린 파일'과 같은 상자, [더보기]면 15개) — 폰 나무·PC 나무가 같은 상자 하나(S51-25).
 function recentBoxHtml() {
@@ -1836,7 +1837,7 @@ function focusFileHtml(p, r, parent, depth = 0) {
   state.treeRows.set(key, r);
   return `<div class="ft-row ft-item fx-titem" style="--ft-depth:${depth}" data-ft-parent="${esc(parent)}"${depth ? ` data-fx-xof="${esc(parent)}"${dropIn(parent)}` : ''}><button type="button" class="${cls}" data-fx-row="${esc(key)}" aria-selected="${sel}">`
     + `${wantsThumb(r) ? thumbHtml(r, 'fx-tthumb') : `<span class="fx-tkind" data-kind="${kind}" aria-hidden="true">${esc(kindLabel(r))}</span>`}<span class="ft-name">${esc(r.name)}</span>${r.starred ? STAR_ICO : ''}<span class="ft-num fx-tday">${esc(fileDay(r))}</span></button>`
-    + ftMoreButtonHtml({attrs: {'data-fx-tmenu': key, 'data-fx-tin': parent}, label: `${r.name} 메뉴`, rightClick: true}) + '</div>';
+    + ftMoreButtonHtml({attrs: {'data-fx-tmenu': key, 'data-fx-tin': parent}, label: `${r.name} 메뉴`, rightClick: true, touchPath: !two()}) + '</div>';
 }
 function focusFolderHtml(p, r, parent, depth = 0) {
   const key = rowKey(r), fk = folderKey(r.source, r.item_id), local = r.source === PC && !pcWrite(), open = xable(p) && p.xopen.has(fk);
@@ -1847,7 +1848,7 @@ function focusFolderHtml(p, r, parent, depth = 0) {
   return ftFolderRowHtml({name: r.name, count: countOf(r.source, r.item_id) || null, depth, open, hasContent: true, color: folderLook.color(r.source, r.item_id),
     mainClass: mark,
     rowAttrs: {'data-ft-parent': parent, 'data-fx-xof': depth ? parent : null, 'data-fx-xkey': open ? fk : null}, mainAttrs: {'data-fx-row': key, 'data-fx-drop': local ? null : fk, 'aria-selected': String(p.sel === key || p.picked.has(key))},
-    more: {attrs: {'data-fx-tmenu': key, 'data-fx-tin': parent}, label: `${r.name} 폴더 메뉴`, rightClick: true}});
+    more: {attrs: {'data-fx-tmenu': key, 'data-fx-tin': parent}, label: `${r.name} 폴더 메뉴`, rightClick: true, touchPath: !two()}});
 }
 function paintFocus(p, list, drawn = '') {
   const w = p.where, parent = folderKey(w.source, w.parent);

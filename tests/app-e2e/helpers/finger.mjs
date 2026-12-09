@@ -50,8 +50,10 @@ export async function openRowMenuOn(row, dots) {
   // 손가락 기기(마우스 없음)는 손가락으로 ⋯를 짧게 누른다 — 손가락 흉내 페이지에 마우스 클릭을 보내면 기기 흉내와 어긋나 메뉴가 열리지 않을 때가 있었다.
   if (await more.count() && await more.isVisible()) { if (fine) await more.click(); else await holdTouch(more, 60); return 'dots'; }
   if (!fine) {
-    await holdTouch(row);
     const page = row.page(), barMenu = page.locator(SEL_BAR_MENU).filter({ visible: true }).first();
+    // 앞에서 고른 것이 남아 있으면(고르기 중 꾹 누르기 = 고름/풀림) 먼저 고르기를 끝낸다 — 사람이 다른 줄 메뉴를 볼 때 하는 것처럼(Esc = 고르기 끝, W3).
+    for (let i = 0; i < 3 && await page.locator('.kptu-selbar:visible').count(); i++) { await page.keyboard.press('Escape'); await page.waitForTimeout(100); }
+    await holdTouch(row);
     // 메뉴가 바로 열렸는지(꾹 누르기 = 메뉴), 고르기 막대가 떴는지(꾹 누르기 = 고르기) 먼저 오는 쪽.
     let kind = '';
     for (let i = 0; i < 30 && !kind; i++) {

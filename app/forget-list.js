@@ -119,7 +119,7 @@ export function mountForgetList(host, {rt = window.KPTURuntime, win = window, st
   function items() {
     const out = [];
     // PCM2: 넓은 화면이면 줄 ⋯ 없음(그 줄 우클릭·꾹 누르기 = 같은 메뉴, 아래 bindRowMenuInput). 그릴 때 한 번 묻는다(공용 판정 한 곳).
-    const dots = rowDotsShown();
+    const dots = rowDotsShown({touchPath: true}); // PCM4: 꾹 누르기 = 메뉴(bindRowMenuInput)
     // 잠금 대상 아님(명진 12/3 15:55 "잊지말기는 걍 잠그지마"): 잊지 말기 줄은 통화·텔레그램을 잠가도 가리지 않고 모두 그린다. 다른 화면의 잠금은 그대로.
     // 찾기: 줄 글(요청·제안 글, 아래 작은 줄)이 맞는 줄만 — 공용 판정(띄어쓰기 무시·오타·초성·앞부분, 비슷한 말, S70-67).
     const q = query.trim().toLowerCase(), find = q ? (win.KPTUScreenFind?.findFor?.('forget', query) || compileFind(query)) : null, hit = (...parts) => !find || !!(find.hit || find.best)(...parts.filter(Boolean));
