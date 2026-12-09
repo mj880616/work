@@ -45,11 +45,12 @@ export const PC_RELEASES_PAGE = `https://github.com/${PHONE_REPO}/releases?q=bas
 export const PC_SETUP_NAME = 'BasketDropApp-win-Setup.exe';
 // S68-21: 프로그램 자체 이름(basket-pc TrayStatus.Name)과 같은 글자 — 모두에게 같다.
 export const PC_HELPER_NAME = 'WORK ON+ 파일 올리기';
-export const PC_BUTTON = 'PC 파일 올리기 도우미 내려받기';
+// PC-내려받기이름(사용자 12/09): 내려받기 단추·메뉴 글자는 프로그램 이름 + '내려받기' 한 곳('도우미' 없음). 판 번호는 부르는 쪽이 뒤에 붙인다.
+export const PC_BUTTON = `${PC_HELPER_NAME} 내려받기`;
 export const PC_BROWSER_LINE = word("WORK ON+는 크롬·엣지 같은 인터넷 브라우저에서 씁니다. PC에서는 브라우저로 열거나 크롬 '앱 설치'로 바탕화면에 두세요.");
 export const PC_DESC = word('도우미는 WORK ON+ 자체가 아니에요. WORK ON+ [파일]에서 이 PC 폴더를 보고, 클라우드와 파일을 복사·옮기게 돕는 작은 프로그램이에요');
 export const PC_WARN = "처음 실행 때 윈도우 경고가 뜨면 '추가 정보 → 실행'을 눌러 주세요";
-export const PC_OTHER_HINT = '윈도우 PC에서 열면 PC 파일 올리기 도우미를 받을 수 있어요';
+export const PC_OTHER_HINT = `윈도우 PC에서 열면 ${PC_HELPER_NAME}를 받을 수 있어요`;
 
 export function setupFromInfo(info) {
   const version = typeof info?.version === 'string' && VERSION.test(info.version) ? info.version : '';

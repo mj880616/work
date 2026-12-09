@@ -7,7 +7,7 @@ import {APP_NAME,word} from './brand/brand.mjs';
 import {mountReorder,dropIndex,dropIndexGrid} from './reorder-drag.js'; // MENU-왼쪽메뉴바로끌기: 메뉴 편집 창과 같은 끌기 부품
 import {openRowMenu,appMenuPoint} from './row-menu.js'; // 왼쪽 메뉴 우클릭: 공용 줄 메뉴(UI-PC우클릭과 같은 모양)
 import {currentFeatures} from './menu-layout.js';
-import {downloadPlan,loadPhoneAppInfo,pcPlan,loadPcAppInfo,PC_HELPER_NAME} from './app-download.mjs';
+import {downloadPlan,loadPhoneAppInfo,pcPlan,loadPcAppInfo,PC_BUTTON} from './app-download.mjs';
 import {shellOf} from './app-info-model.mjs'; // S69-34 APP-업데이트확인: 계정 메뉴 '앱 정보' 줄 오른쪽 판(폰 앱·옛 윈도우 앱)
 import {installPlan,isStandalone,runInstall} from './pwa-install.mjs'; // S63-09 PC도우미구분: PC 브라우저 계정 메뉴 [PC에 앱 설치] // APP-앱내려받기버튼: 계정 메뉴 '앱 내려받기'(윈도우 PC는 보조 프로그램)
 import './keyboard-keys.js'; // UI-PC손맛묶음 ②: 전체 검색 단축키·본문으로 가기·목록 ↑↓·Enter
@@ -80,7 +80,7 @@ function appDownloadRow(){
   if(pc.kind==='pc'){
     // S63-09 PC도우미구분: 윈도우 PC에서는 '앱 내려받기'가 아니라 보조 프로그램 이름으로(WORK ON+ 자체로 오해하지 않게), 누르면 브라우저 안내·설명·경고.
     const row=document.createElement('a');row.className='account-action';row.dataset.appDownload='pc';row.href=pc.url;row.rel='noopener';
-    row.innerHTML=`<span class="account-action-name">${PC_HELPER_NAME} 도우미 내려받기</span><span class="account-ver" data-app-download-ver></span>`;
+    row.innerHTML=`<span class="account-action-name">${PC_BUTTON}</span><span class="account-ver" data-app-download-ver></span>`;
     row.addEventListener('click',()=>kptuNotify(`${pc.browser} ${pc.hint}. ${pc.warn}`,{record:false,ms:9000}));
     return row;
   }
