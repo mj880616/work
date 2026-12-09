@@ -102,9 +102,10 @@ test('PC: PDF·한글 파일 끌어 놓기 → 노트 쓰기 창 없이 놓은 �
   await expect(page.locator('[data-nb-pend]')).toHaveCount(0); // 다 올리면 진행 칸은 사라지고 그 자리에 파일 칸
   // 칸 안: 종류 표시·이름·크기.
   const pdf = fileCard(page, '교섭 자료.pdf'), hwp = fileCard(page, '가상지부 안내.hwp');
-  await expect(pdf.locator('.file-kind')).toHaveText('PDF');
-  await expect(hwp.locator('.file-kind')).toHaveText('HWP');
-  await expect(pdf.locator('.nb-file-meta')).toHaveText('2.0 KB');
+  // S87-09 A안: 종류 글자·크기 줄 대신 종류 색 아이콘 + 이름만.
+  await expect(pdf.locator('.nb-file')).toHaveAttribute('data-kind', 'pdf');
+  await expect(hwp.locator('.nb-file')).toHaveAttribute('data-kind', 'hwp');
+  await expect(pdf.locator('.nb-ic')).toBeVisible();
   // 파일 하나뿐인 노트(제목 = 파일 이름, 본문 없음)를 만들고 그 노트 첨부로 올렸다 — 기존 노트 첨부 길 + place=board_file, 폴더 id 없음.
   expect(created.map(c => [c.title, c.raw_text, c.kind])).toEqual([['교섭 자료.pdf', '', 'note'], ['가상지부 안내.hwp', '', 'note']]);
   expect(uploads.map(u => [u.name, u.place])).toEqual([['교섭 자료.pdf', 'board_file'], ['가상지부 안내.hwp', 'board_file']]);
@@ -234,7 +235,7 @@ test('폰: 도구 줄 [파일] → [기기에서 업로드] → 파일 칸, 가�
 
 // BOARD-파일바로 글자 대비: 카드 안 보조 글자(크기·잠금 표시)와 이름 글자는 카드 바탕(--nb-paper) 위에서 테마 10개 × 밝은/어두운 모드 모두 4.5:1 이상.
 // 카드 바탕 8색(data-tone 0~7) + 색 없음을 모두 본다.
-test('파일 칸 글자 대비: 테마 10개 × 밝은·어두운 × 카드 바탕 9가지, 이름·크기 글자 모두 4.5:1 이상 (1280)', async ({ page }) => {
+test('파일 칸 글자 대비: 테마 10개 × 밝은·어두운 × 보드 바탕 위, 이름 글자·아이콘 모두 4.5:1 이상 (1280)', async ({ page }) => {
   const { THEMES } = await import('./helpers/theme-list.mjs');
   await fixture(page, 1280);
   await dropFiles(page, [['교섭 자료.pdf', 'application/pdf']], { x: 420, y: 260 });
@@ -246,11 +247,14 @@ test('파일 칸 글자 대비: 테마 10개 × 밝은·어두운 × 카드 바�
     await page.emulateMedia({ colorScheme: scheme });
     for (const theme of THEMES) {
       await page.evaluate(t => { document.documentElement.dataset.theme = t; }, theme);
-      for (const tone of ['', '0', '1', '2', '3', '4', '5', '6', '7']) {
+      for (const tone of ['']) { // S87-09 A안: 카드는 바탕·색 칸이 없다(보드 바탕 위에 바로)
         const got = await fileCards(page).first().evaluate((el, tone) => {
           if (tone) el.dataset.tone = tone; else delete el.dataset.tone;
           const cs = s => getComputedStyle(el.querySelector(s));
-          return { bg: getComputedStyle(el).backgroundColor, name: cs('.nb-file-name').color, meta: cs('.nb-file-meta').color };
+          // S87-09 A안: 카드는 바탕이 없다 — 글자·아이콘 색을 카드 뒤 보드 바탕(가장 가까운 칠한 조상)과 견준다.
+          let bgEl = el, bg = 'rgba(0, 0, 0, 0)';
+          while (bgEl && /rgba\(.*, 0\)$|transparent/.test(bg)) { bg = getComputedStyle(bgEl).backgroundColor; bgEl = bgEl.parentElement; }
+          return { bg, name: cs('.nb-file-name').color, meta: cs('.nb-ic').color };
         }, tone);
         for (const k of ['name', 'meta']) { const r = ratio(got.bg, got[k]); if (r < 4.5) bad.push(`${scheme}/${theme}/tone${tone || '-'}/${k} ${r.toFixed(2)}`); }
       }

@@ -24,7 +24,7 @@ test('읽기 화면: 상위 노트 줄·하위 노트 목록 자리와 칸이 �
   assert.match(css, /\.note-sub-row/);
 });
 test('/ 메뉴 하위 노트는 칸이 준비됐을 때만(subnote null이면 항목 없음), 만들기는 기존 노트 저장 길(createNoteDoc)로', () => {
-  assert.match(notes, /subnote:noteParentReady\(\) \? \(\) => makeSubnote\(id\) : null/);
+  assert.match(notes, /subnote:noteParentReady\(\) && canAddSubnote\(notes, id\) \? \(\) => makeSubnote\(id\) : null/); // NT3: 세 단계째에는 없음
   assert.match(notes, /createNoteDoc\(newSubnote\(parent\), rt\)/);
   assert.match(blocks, /it\[0\] !== 'subnote' \|\| !!insert\.subnote/);
   assert.match(editor, /subnote: noteLinks\?\.subnote \? async \(\) =>/);
@@ -57,4 +57,17 @@ test('하위 노트 줄·위 줄은 공용 row-act 버튼 + 왼쪽 정렬 글자
 });
 test('하위 노트를 만들다 서버가 거절하면 영어 원문 대신 일상어 안내', () => {
   assert.match(notes, /catch \(e\) \{ showToast\(subnoteErrorText\(e\)\); return null; \}/);
+});
+
+test('NT3: 노트를 휴지통에 보내면 목록에서 하위 노트까지 함께 뺀다(한 개·여러 개 지우기·일기로 보내기)', () => {
+  assert.match(notes, /function dropTrashed\(id\) \{\n    const gone = new Set\(subtreeIds\(notes, id\)\);/);
+  assert.equal((notes.match(/dropTrashed\(id\);/g) || []).length, 3, '한 개 지우기·여러 개 지우기·일기로 보내기');
+  assert.doesNotMatch(notes, /notes = notes\.filter\(n => n\.id !== id\); links = links\.filter\(l => l\.note_id !== id\)/);
+});
+test('NT3: 하위 노트가 있는 노트를 지울 때 묻는 글에 하위 노트 수(휴지통 공용 글 한 곳)', async () => {
+  const {otherDeleteText} = await import('../app/project-trash-model.mjs');
+  assert.match(otherDeleteText('note', '', {noteKind: 'note', subnotes: 2}).confirm, /\n하위 노트 2개도 함께 들어가고, 되돌리면 함께 돌아옵니다\./);
+  assert.doesNotMatch(otherDeleteText('note', '', {noteKind: 'note'}).confirm, /하위 노트/);
+  assert.match(notes, /const subnotes = subtreeIds\(notes, id\)\.length - 1;/);
+  assert.match(notes, /deleteNoteOriginal\(id, \{rt, isCurrent:current, trash:true, confirmed, confirmWords\}\)/);
 });
