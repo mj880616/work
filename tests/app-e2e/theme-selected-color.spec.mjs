@@ -35,8 +35,11 @@ for(const theme of THEMES){
   const save=page.locator('#homeView [data-journal-save]').first();
   expect(await bg(save)).toBe(primary);
   // 사이드바: 지금 화면 하나만 연한 바탕 + 왼쪽 얇은 선, 주 색으로 채운 항목은 없다.
-  const filled=await nav(page).locator('button,a').evaluateAll(els=>els.filter(e=>e.getClientRects().length&&getComputedStyle(e).backgroundColor!=='rgba(0, 0, 0, 0)').map(e=>e.textContent.trim()));
+  // 운영자 전용 항목 배경색(2026-12-09 사용자 요청, docs/design-decisions.md UI-운영자줄배경색): 운영자 줄(.ds-ops-only)은 고른 표시와 다른 톤다운 바탕(--ds-ops-row-bg)만 깐다.
+  const filled=await nav(page).locator('button,a').evaluateAll(els=>els.filter(e=>e.getClientRects().length&&!e.classList.contains('ds-ops-only')&&getComputedStyle(e).backgroundColor!=='rgba(0, 0, 0, 0)').map(e=>e.textContent.trim()));
   expect(filled).toEqual(['홈']);
+  const opsBg=await rgb(page,'var(--ds-ops-row-bg)');
+  for(const c of await nav(page).locator('.ds-ops-only:visible').evaluateAll(els=>els.map(e=>getComputedStyle(e).backgroundColor))){expect(c).toBe(opsBg);expect(c).not.toBe(soft);expect(c).not.toBe(primary)}
   const home=nav(page).locator('.active:visible, [aria-current]:visible').first();
   expect(await bg(home)).toBe(soft);expect(await shadow(home)).toContain(line);
   expect(await nav(page).locator('button,a').evaluateAll((els,p)=>els.filter(e=>getComputedStyle(e).backgroundColor===p).length,primary)).toBe(0);
