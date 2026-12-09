@@ -209,6 +209,8 @@ function paintMediaButton() {
   b.classList.toggle('is-set', pickIsSet(state.textTab, state.media));
   b.setAttribute('aria-label', `매체: ${name}`);
   fitHead();
+  // 매체 표(사회운동 단체·언론 매체)가 창을 연 뒤에 도착하면 열린 창도 지금 값으로 다시 그린다(창 주인 하나가 같은 rows로 — 늦게 온 자료로 빈 창이 남지 않게).
+  mediaPicker?.refresh();
 }
 // ▾ 창: 맨 위 묶음 줄(전체 글·사회운동 전체·언론 전체 — 고르면 그 글 칸) + 지금 글 칸의 매체 줄. [밑줄]·[메모]에서 고르면 '글' 탭으로 돌아온다.
 // V91-MD1 ② C안(사용자 선택): 두 칸 — 왼쪽 묶음·중분류(개수), 오른쪽 그 묶음의 매체(이름 앞 첫 글자 네모). 폰은 위 묶음 두 줄 격자 + 아래 매체. 찾을 때는 한 줄 목록(library-move-picker.js panes).

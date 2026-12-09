@@ -96,3 +96,29 @@ test('매체 삭제 412: 알림 [되돌리기]로 다시 받기', async ({ page 
   await expect(pick.locator('.lu-move-right .lu-move-name')).toHaveText(['「언론 국내」 전체 보기', '가짜 가', '가짜 나', '가짜 다']);
   expect(errors).toEqual([]);
 });
+
+// 매체 표가 창을 연 뒤에 도착해도 열린 창이 그 줄을 그린다(늦게 온 자료로 다시 그림 — 창은 그대로, 줄만 채움).
+// CI spec-repeat에서 '창을 열었는데 묶음 줄이 없어 누를 수 없음'으로 한 번 실패한 경우(자료보다 창이 먼저)를 고정한다.
+test('매체 창 1280: 매체 표가 늦게 와도 열린 창에 매체 줄이 채워진다', async ({ page }) => {
+  test.setTimeout(90000);
+  const { errors, server } = await start(page, 1280);
+  server.catalog = catalog;
+  for (const c of catalog) server.sources.set(c.key, { source_key: c.key, enabled: true, last_ok_at: '2026-10-06T00:07:00Z', last_error: null });
+  let release;
+  const gate = new Promise(r => { release = r; });
+  await page.route(u => u.pathname === '/rest/v1/app_outside_sources' && u.searchParams.get('source_key') === 'like.news-*', async route => {
+    if (route.request().method() === 'GET') await gate;
+    await route.fallback();
+  });
+  await page.locator('#appView>.app-nav').locator('.nav-btn[data-menu-id="read"]').click();
+  await expect(page.locator('#outsideView')).toBeVisible();
+  const pick = mediaPicker(page);
+  await page.locator('.sf-tools [data-nw-media]').click();
+  await expect(pick).toBeVisible();
+  await expect(pick.locator('[data-lu-move-pane="r:domestic"]')).toHaveCount(0);
+  release();
+  await expect(pick).toBeVisible();
+  await openPane(page, 'r:domestic');
+  await expect(pick.locator('.lu-move-right .lu-move-name')).toHaveText(['「언론 국내」 전체 보기', '가짜 가', '가짜 나', '가짜 다']);
+  expect(errors).toEqual([]);
+});
