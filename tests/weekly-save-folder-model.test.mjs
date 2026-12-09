@@ -155,3 +155,30 @@ test('S70-11 붙는 곳: 자료실 [+ 자료 등록]으로 주간보고 분류�
   const mod = readFileSync(new URL('../app/weekly-save-folder.js', import.meta.url), 'utf8');
   assert.match(mod, /one\(`\$\{COL\.personal\},\$\{COL\.confirmed\}`\)/);
 });
+
+// 요청 #3838 LB4(사용자 결정 2026-12-09 13:59): 연도 하위 폴더 자동 — 정해 둔 폴더의 부모가 연도 이름이면 보고일의 해 폴더 → 같은 이름 폴더.
+test('planYearFolder: 같은 해면 그대로, 해가 바뀌면 같은 자리의 그 해 폴더 → 같은 이름 폴더(없으면 만들 것)', async () => {
+  const {planYearFolder} = await import('../app/weekly-save-folder-model.mjs');
+  const F = [
+    {id: 'team', parent_id: null, name: '가상 팀'},
+    {id: 'wk', parent_id: 'team', name: '주간보고'},
+    {id: 'y26', parent_id: 'wk', name: '2026'},
+    {id: 'mine26', parent_id: 'y26', name: '가상 개인 주간보고'},
+    {id: 'sum26', parent_id: 'y26', name: '팀 보고 취합'},
+    {id: 'plain', parent_id: 'team', name: '보고 모음'},
+  ];
+  const mine = F.find(f => f.id === 'mine26');
+  assert.deepEqual(planYearFolder({folder: mine, folders: F, day: '2026-12-07'}), {kind: 'use', folder: mine});
+  assert.deepEqual(planYearFolder({folder: mine, folders: F, day: '2027-01-04'}), {kind: 'make', grand: 'wk', projectId: null, yearFolder: null, year: '2027', name: '가상 개인 주간보고'});
+  const y27 = {id: 'y27', parent_id: 'wk', name: '2027'};
+  assert.deepEqual(planYearFolder({folder: mine, folders: [...F, y27], day: '2027-01-04'}), {kind: 'make', grand: 'wk', projectId: null, yearFolder: y27, year: '2027', name: '가상 개인 주간보고'});
+  const mine27 = {id: 'mine27', parent_id: 'y27', name: ' 가상 개인 주간보고 '};
+  assert.deepEqual(planYearFolder({folder: mine, folders: [...F, y27, mine27], day: '2027-01-04'}), {kind: 'use', folder: mine27});
+  // 지난해 주를 늦게 낼 때도 그 해 폴더로.
+  assert.deepEqual(planYearFolder({folder: mine27, folders: [...F, y27, mine27], day: '2026-12-28'}), {kind: 'use', folder: mine});
+  // 부모가 연도 이름이 아니면 정해 둔 폴더 그대로(연도 폴더를 새로 끼워 넣지 않음).
+  const plain = F.find(f => f.id === 'plain');
+  assert.deepEqual(planYearFolder({folder: plain, folders: F, day: '2027-01-04'}), {kind: 'use', folder: plain});
+  assert.deepEqual(planYearFolder({folder: mine, folders: F, day: ''}), {kind: 'use', folder: mine});
+  assert.deepEqual(planYearFolder({folder: {id: 'gone'}, folders: F, day: '2027-01-04'}), {kind: 'none'});
+});
