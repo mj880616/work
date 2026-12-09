@@ -25,6 +25,17 @@ for (const width of [412, 1280]) {
     await expect(pick).toBeVisible();
     const act = pick.locator('[data-lu-move-act]');
     await expect(act).toHaveText('매체 삭제');
+    // VF31: [매체 삭제]는 글자만 경고색 — 계산된 글자색이 위험 색 토큰(--kptu-danger)과 같아야 한다(창 단추 공통 규칙에 지면 안 됨).
+    const actInk = await act.evaluate(el => {
+      const probe = document.createElement('span');
+      probe.style.color = 'var(--kptu-danger)';
+      el.parentElement.appendChild(probe);
+      const want = getComputedStyle(probe).color;
+      probe.remove();
+      return { fg: getComputedStyle(el).color, want };
+    });
+    expect(actInk.want).not.toBe('');
+    expect(actInk.fg).toBe(actInk.want);
     await act.click();
     const rows = pick.locator('.lu-move-item[aria-pressed]');
     await expect(rows).toHaveCount(3);
@@ -39,9 +50,17 @@ for (const width of [412, 1280]) {
     await pick.locator('[data-lu-move-folder="n:news-fake-b"]').click();
     await expect(done).toHaveText('삭제 2개');
     // VF30: 경고 단추는 글자와 바탕이 달라야 보인다(밝은 창 위 흰 글자·투명 바탕 금지).
-    const look = await done.evaluate(el => { const c = getComputedStyle(el); return { fg: c.color, bg: c.backgroundColor }; });
+    const look = await done.evaluate(el => {
+      const c = getComputedStyle(el), probe = document.createElement('span');
+      probe.style.color = 'var(--kptu-danger)';
+      el.parentElement.appendChild(probe);
+      const danger = getComputedStyle(probe).color;
+      probe.remove();
+      return { fg: c.color, bg: c.backgroundColor, danger };
+    });
     expect(look.bg).not.toBe('rgba(0, 0, 0, 0)');
     expect(look.fg).not.toBe(look.bg);
+    expect(look.bg).toBe(look.danger);
     const before = server.calls.length;
     await done.click();
     const ask = page.locator('.kptu-ask');
