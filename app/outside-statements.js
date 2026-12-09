@@ -879,7 +879,8 @@ function enter() {
   const asked = takeNewsTab(), wanted = takeNewsOpen();
   if (hasNewsItem()) { state.tab = ''; setTab('media', {save: false}); }
   // NOTE-News밑줄보관보기: 노트 'News에서'의 밑줄 → [밑줄] 탭 + 그 글 그 자리로, 보관한 글 → 그 글이 든 탭([언론]·[사회운동]) + 그 글 상세(S68-24 [보관] 탭 없앰).
-  else if (wanted) { setTab(openTabFor(wanted.type, !!wanted.highlight), {save: false}); void openWanted(wanted); }
+  // HLJ1: 다른 화면(노트 [메모]·'News에서')이 연 글은 목록에서 고른 글이 아니다 — PC에서도 뒤로가기 한 번 = 그 화면(openFrom 한 걸음), 고르기 걸음(pick)을 더하지 않는다.
+  else if (wanted) { setTab(openTabFor(wanted.type, !!wanted.highlight), {save: false}); void openWanted(wanted, {picked: false}); }
   else if (asked) setTab(asked, {save: false});
   else if (!state.tabSet) {
     restoreTab();
@@ -1114,7 +1115,10 @@ for (const sel of ['[data-os-list]', '[data-nw-all]']) {
     canDelete: item => item.type === 'news' && canDeleteNews(state.news.find(x => x.id === item.id) || findNews().find(x => x.id === item.id)), changed: rowChanged,
     canEdit: item => item.type === 'news', onEdit: item => editRow(item), onMemo: item => memoRow(item), // V91-HL5: 줄 아이콘·메뉴 [메모]
     // S71-69 SHARE-글공유: 줄 밀기·⋯·우클릭 [공유] = 제목 + 원래 주소(link-share.js).
-    shareOf: item => { const row = rowById(item.type, item.id); return row ? describe(item.type, row) : null; }});
+    shareOf: item => { const row = rowById(item.type, item.id); return row ? describe(item.type, row) : null; },
+    // V93-MD7: 줄 ⋯·우클릭 맨 끝 [매체 삭제] = 글 보기 ⋯와 같은 removeMedia 한 곳(켠 매체의 글만).
+    mediaOf: item => { const row = rowById(item.type, item.id); return row ? mediaOfHead(item, describe(item.type, row)) : null; },
+    onRemoveMedia: (item, anchor) => { const row = rowById(item.type, item.id); if (row) removeMediaOf(item, describe(item.type, row), anchor); }});
 }
 // 목록에 있는 글 하나(뉴스·사회운동, 찾기 결과 포함).
 function rowById(type, id) {
@@ -1188,6 +1192,7 @@ window.KPTUOutside = {refresh: () => load(), sourceName: key => catalogOf(key)?.
 window.KPTUNow = {
   open: (item, head) => openDetail(item, head), edit: (item, head) => editRow(item, head), memo: (item, head) => memoRow(item, head), listed: () => autoOpenTop(), describe, rowOf, topics: () => interests.topics(), hitOf, foldedHtml, selected: () => { const c = detail.current(); return c ? itemKey(c) : ''; },
   signaled: () => askInterests(), tab: () => state.tab, lead: n => setLead('media', n), newsFresh: (rows, o) => newsFresh(rows, o), openInterests: () => openInterests(), query: () => state.query, newsKeys: () => newsKeys(),
+  mediaOf: (item, head) => mediaOfHead(item, head), removeMedia: (item, head, anchor) => removeMediaOf(item, head, anchor), // V93-MD7 [언론] 탭 줄 메뉴 [매체 삭제]
   metaChanged: m => { if (m) state.newsMeta = {catalog: m.catalog || [], enabled: m.enabled || []}; state.media = keepMedia(state.tab || 'all', state.media); paintMediaButton(); },
 };
 if (window.KPTURouter?.current === 'outside') enter();

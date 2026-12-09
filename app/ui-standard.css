@@ -2359,3 +2359,11 @@ button.icon-btn{ border-color:transparent; background:transparent; box-shadow:no
 .row-acts button.row-act,button.row-act.is-now{ font-size:var(--ds-text-meta); }
 button.row-act.is-now{ color:var(--kptu-ink); text-decoration:underline; text-underline-offset:.2em; }
 button.row-act.is-danger{ color:var(--kptu-danger); }
+/* 운영자 전용 항목 배경색(2026-12-09 사용자 요청, docs/design-decisions.md '운영자 전용 항목 배경색'): 서버 허용 표로만 켜지는 줄에 붙는 공용 표시(.ds-ops-only, ops-mark.mjs)의
+   모양은 여기 한 곳. 바탕만 톤다운 색(--ds-ops-row-bg)으로 깔고 줄 높이·글자·간격은 각 부품 그대로. 손을 올린 줄·고른 줄·눌린 탭은 각 부품의 바탕을 그대로 쓴다.
+   보이는지는 서버가 정한다(운영자가 아니면 줄이 없다 — tests/app-e2e/operator-menu-tint.spec.mjs). */
+.account-panel .account-action.ds-ops-only:not(:hover,:focus-visible){ background:var(--ds-ops-row-bg); }
+#appView #mobileMenu .mobile-menu-panel #mobileAccountGroup :is(button,a).account-action.ds-ops-only{ background:var(--ds-ops-row-bg); }
+html #appView > .app-nav .nav-sub-btn.ds-ops-only:not(.active,[aria-current],:hover){ background:var(--ds-ops-row-bg); }
+.sl-group :is(button,a).sl-row.ds-ops-only:not(#sl-none):not(:hover,:focus-visible){ background:var(--ds-ops-row-bg); }
+.ds-seg button.ds-seg-btn.ds-ops-only:not([aria-pressed="true"],[aria-selected="true"],[aria-checked="true"]){ background:var(--ds-ops-row-bg); }
