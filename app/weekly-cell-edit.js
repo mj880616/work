@@ -72,8 +72,9 @@ export function cellField(doc, {value = '', key, label = '', max = 0, placeholde
 // 지금 다시 그리는 자리들(holdCell 부터 되살리기까지 — 같은 작업 안). 그 안의 칸이 떼어지며 오는 focusout 은 떠남이 아니다.
 const holding = new Set();
 const redrawing = t => { for (const r of holding) if (r.contains(t)) return true; return false; };
-// 같은 규칙을 이 부품 밖의 칸도 쓴다(STAB5 이슈 3925: 2. 1) 사업요약 표의 글 칸 편집기 — weekly-summary-table.js). 떼어지며 오는 focusout 을 '떠남'으로 저장하지 않는다.
-export const isRedrawing = redrawing;
+// MF2(요청 3943): 공용 칸 부품이 아닌 칸(2. 1) 요약표 [수정] 글상자처럼 부품이 통째로 옮겨 붙는 칸)도 같은 규칙을 쓰게 연다 —
+// 다시 그리기가 떼었다 다시 붙이는 동안 오는 focusout 은 '칸을 떠남'이 아니다.
+export const cellRedrawing = redrawing;
 
 // 쓰던 칸(초점·아직 저장 안 한 글·커서)을 잡아 두었다가 다시 그린 뒤 되살린다. root = 다시 그릴 자리.
 // 돌려준 함수(되살리기)를 부를 때까지 root 안의 칸은 떼어져도 저장하지 않는다. 되살리기를 못 불러도 이번 작업이 끝나면 풀린다.
@@ -94,19 +95,9 @@ function holdRestore(root) {
       try { const end = back.value?.length ?? 0; back.setSelectionRange(end, end); } catch { /* 글 칸이 아님(날짜 칸) */ }
     };
   }
-  // 이 부품 칸이 아닌 쓰던 칸(사업요약 표 글 칸 편집기처럼 다시 그려도 새로 만들지 않고 자리만 옮겨 붙는 칸)은 같은 칸에 초점·커서를 돌려준다.
-  // 떼었다 붙이는 동안 브라우저가 초점·고른 자리를 놓으므로, 되살릴 때 그 칸이 아직 문서에 있고 초점이 아무 데도 없을 때만(STAB5 이슈 3925).
-  if (at && root.contains(at) && !at.dataset?.wceKey) {
-    const sel = doc.getSelection?.(), mine = sel && sel.rangeCount && at.contains(sel.anchorNode) && at.contains(sel.focusNode);
-    const mark = mine ? [sel.anchorNode, sel.anchorOffset, sel.focusNode, sel.focusOffset] : null;
-    return () => {
-      if (!at.isConnected || (doc.activeElement && doc.activeElement !== doc.body)) return;
-      at.focus({preventScroll:true});
-      if (mark && mark[0].isConnected && mark[2].isConnected) { try { doc.getSelection().setBaseAndExtent(...mark); } catch { /* 자리가 바뀜 — 초점만 */ } }
-    };
-  }
   // data-wce-cell 은 값이 빈 표시라('') 있는지로 본다 — 전에는 빈 값을 '없음'으로 읽어 쓰던 칸을 한 번도 잡지 못했다.
-  if (!at || !root.contains(at) || at.dataset?.wceCell === undefined || !at.dataset.wceKey) return () => {};
+  if (!at || !root.contains(at)) return () => {};
+  if (at.dataset?.wceCell === undefined || !at.dataset.wceKey) return keepMoved(doc, root, at);
   const key = at.dataset.wceKey, value = at.value, pos = [at.selectionStart, at.selectionEnd];
   return () => {
     const back = root.querySelector(`[data-wce-key="${CSS.escape(key)}"]`);
@@ -115,6 +106,21 @@ function holdRestore(root) {
     if (back.value !== value) back.value = value;
     if (back !== doc.activeElement) back.focus({preventScroll:true});
     try { back.setSelectionRange(pos[0], pos[1]); } catch { /* 글 칸이 아님 */ }
+  };
+}
+
+// MF2(요청 3943): 다시 그리기가 새로 만들지 않고 그대로 옮겨 붙이는 칸(2. 1) 요약표 부품 안 [수정] 글상자 등)은 떼어질 때 초점·커서만 잃는다.
+// 같은 칸이 다시 붙어 있고 초점이 화면 바탕으로 빠졌으면 그 칸으로 초점·커서를 돌려준다(새로 그려 사라진 칸은 건드리지 않음).
+function keepMoved(doc, root, at) {
+  const sel = doc.getSelection?.(), range = sel && sel.rangeCount && at.contains(sel.anchorNode) ? sel.getRangeAt(0).cloneRange() : null;
+  const pos = typeof at.selectionStart === 'number' ? [at.selectionStart, at.selectionEnd] : null;
+  return () => {
+    if (!at.isConnected || !root.contains(at) || (doc.activeElement && doc.activeElement !== doc.body)) return;
+    at.focus({preventScroll:true});
+    try {
+      if (pos) at.setSelectionRange(pos[0], pos[1]);
+      else if (range && at.contains(range.startContainer)) { const s = doc.getSelection(); s.removeAllRanges(); s.addRange(range); }
+    } catch { /* 커서를 둘 수 없는 칸 */ }
   };
 }
 

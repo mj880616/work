@@ -37,7 +37,7 @@ export const APP_GUIDE = Object.freeze({
   },
   windows: {
     steps: [['크롬·엣지 주소창 오른쪽 설치 아이콘 → [설치]', ''], [word('바탕화면·시작 메뉴에 WORK ON+ 아이콘이 생기고, 주소창 없는 창 하나로 열려요'), ''], ['업데이트는 저절로 돼요. 따로 받을 것 없어요', '']],
-    note: word("'WORK ON+ 파일 올리기' 도우미는 WORK ON+ 자체가 아니에요. [파일]에서 이 PC 폴더를 볼 때만 받아요."),
+    note: word("'WORK ON+ 파일 올리기'는 WORK ON+ 자체가 아니에요. [파일]에서 이 PC 폴더를 볼 때만 받아요."),
     action: 'windows',
   },
   mac: {

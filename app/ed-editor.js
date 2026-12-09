@@ -51,6 +51,7 @@ import {mountBlocks, gripIcon, phoneTouchMedia} from './ed-blocks.js';
 import {mountFormatPop} from './ed-format-pop.js';
 import {FORMAT_SHORTCUTS} from './ed-format-model.mjs';
 import {blockIcon} from './ed-icons.js';
+import {RETRY_UPLOAD_WORD, DROP_FAILED_WORD} from './upload-label.mjs';
 import {wideLayout, WIDE_TIPS, SHORTCUT_LIST, shortcutOf, tipFor, nextIndex} from './ed-toolbar-model.mjs';
 import {mountGtasks, gtaskDedupe} from './ed-gtasks.js';
 // FIX-main시험(이슈 3284): 편집기가 화면에 뜬 뒤 늦게 불러오면 그 사이 친 '[['를 놓친다 — 편집기와 함께 불러온다.
@@ -1861,7 +1862,7 @@ export async function createDocEditor({host, value = null, onChange = null, labe
         b.addEventListener('click', e => { e.preventDefault(); e.stopPropagation(); run(); });
         return b;
       };
-      box.append(mk('ed-photo-retry', '↻ 다시 업로드', '다른 사진을 선택해 다시 업로드', () => pickOne(file => fillWait(token, file))), mk('ed-photo-del', '이 사진만 삭제', '이 사진만 삭제', () => removeWait(token)));
+      box.append(mk('ed-photo-retry', `↻ ${RETRY_UPLOAD_WORD}`, `다른 사진을 선택해 ${RETRY_UPLOAD_WORD}`, () => pickOne(file => fillWait(token, file))), mk('ed-photo-del', DROP_FAILED_WORD, `못 올린 사진 ${DROP_FAILED_WORD}`, () => removeWait(token)));
       dom.append(box);
     }
     return {dom, stopEvent: e => !!e.target.closest?.('.ed-photo-fail')};
@@ -1970,8 +1971,8 @@ export async function createDocEditor({host, value = null, onChange = null, labe
             b.addEventListener('click', e => { e.preventDefault(); e.stopPropagation(); run(); });
             return b;
           };
-          box.append(mk('ed-photo-retry', '↻ 다시 업로드', info.unreadable ? '다른 사진을 선택해 다시 업로드' : '이 사진 다시 업로드', () => retryLocal(info)),
-            mk('ed-photo-del', '이 사진만 삭제', '이 사진만 삭제', () => dropLocal(info.local)));
+          box.append(mk('ed-photo-retry', `↻ ${RETRY_UPLOAD_WORD}`, info.unreadable ? `다른 사진을 선택해 ${RETRY_UPLOAD_WORD}` : `이 사진 ${RETRY_UPLOAD_WORD}`, () => retryLocal(info)),
+            mk('ed-photo-del', DROP_FAILED_WORD, `못 올린 사진 ${DROP_FAILED_WORD}`, () => dropLocal(info.local)));
           dom.append(box);
         } else if (!info.failed && fail) fail.remove();
       };
@@ -2064,7 +2065,7 @@ export async function createDocEditor({host, value = null, onChange = null, labe
     if (!file || !uploadJobs().some(job => job.file === file && job.phase === 'failed')) { upNote = announceDock({text: `${what}을 올리지 못했어요`, note: (e && e.message) || '', error: true, ms: 0}); return; }
     const canRetry = file && (!e?.code || !['note_save_result_unknown', 'note_changed'].includes(e.code));
     upNote = announceDock({text: `${what}을 올리지 못했어요`, note: (e && e.message) || '', error: true, ms: 0, files: file ? [file] : [],
-      actions: canRetry ? [{label: '다시 업로드', aria: `못 올린 ${what} 다시 업로드`, run: () => { if (!view.isDestroyed) void again([file]); }}] : []});
+      actions: canRetry ? [{label: RETRY_UPLOAD_WORD, aria: `못 올린 ${what} ${RETRY_UPLOAD_WORD}`, run: () => { if (!view.isDestroyed) void again([file]); }}] : []});
   }
   // NOTE-사진주소붙여넣기(명진 결정 2026-12-03 B안): a pasted photo file address becomes the photo (a private copy in the note's own photo path), not a live link.
   // The line that is only that address is replaced when the photo is in; otherwise (typed on, moved, deleted meanwhile) nothing changes. Any failure leaves the address as letters

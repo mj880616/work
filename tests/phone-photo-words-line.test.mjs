@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {wordsState, wordsDesc, mountPhotoWordsLine} from '../app/phone-photo-words-line.js';
+import {wordsState, wordsDesc, lastText, mountPhotoWordsLine} from '../app/phone-photo-words-line.js';
 
 class El {
   constructor(doc) { this.ownerDocument = doc; this.innerHTML = ''; this.listeners = {}; }
@@ -38,6 +38,21 @@ test('줄 글: 진행 숫자·다 됨·꺼짐·로그인·사진 접근', () => 
   // ui-words: 버린 말(태그·키워드·검색어·색인)을 쓰지 않는다.
   const src = readFileSync(new URL('../app/phone-photo-words-line.js', import.meta.url), 'utf8');
   for (const w of ['태그', '키워드', '검색어', '색인']) assert.ok(!src.includes(`'${w}`) && !src.includes(` ${w}`), w);
+});
+
+test('멈춤 기록(요청 #3653): 마지막 실행 끝 모양·시각을 진행 줄에 한 줄로 — 모르는 이름·시각은 버린다', () => {
+  const at = new Date(2026, 11, 9, 16, 5).getTime();
+  const msg = (last, t) => `words:state:${JSON.stringify({on: true, ready: 'ok', done: 3, total: 10, last, at: t})}`;
+  assert.deepEqual(wordsState(msg('send', at)), {on: true, ready: 'ok', done: 3, total: 10, last: 'send', at});
+  assert.deepEqual(wordsState(msg('x', at)), {on: true, ready: 'ok', done: 3, total: 10});
+  assert.deepEqual(wordsState(msg('send', -1)), {on: true, ready: 'ok', done: 3, total: 10});
+  assert.equal(wordsDesc(wordsState(msg('send', at))), '3 / 10장 찾는 말 만듦 · 마지막 12/9 16:05 서버 저장 실패 · 다시 시도');
+  assert.equal(wordsDesc(wordsState(msg('more', at))), '3 / 10장 찾는 말 만듦 · 마지막 12/9 16:05 이어 하는 중');
+  for (const code of ['done', 'more', 'send', 'list', 'model', 'error', 'signout', 'blocked', 'busy']) {
+    assert.match(lastText(wordsState(msg(code, at))), /^마지막 12\/9 16:05 \S/, code);
+  }
+  // 옛 앱(기록 없음)은 전과 같다.
+  assert.equal(wordsDesc(wordsState(st(true, 'ok', 3, 10))), '3 / 10장 찾는 말 만듦 · 천천히 이어서');
 });
 
 test('웹 브라우저에서는 줄을 붙이지 않는다', () => {

@@ -88,6 +88,8 @@
   --ds-text-head:15px;
   --ds-text-title:18px;--ds-text-row:13px;--ds-text-meta:12px;--ds-text-section:13px;
   --ds-text-button:13px;--ds-text-read:15px;
+  /* S87-09 보드 노트·파일 카드(A안, docs/design/approved/board-card-A.md): 제목 14px · 아이콘 18px · 노트 아이콘 남색 선 · 고른 카드 연한 남색 바탕. 카드 기본 폭·높이(210×40)는 note-board-model.mjs CARD_W×CARD_H와 같다. */
+  --ds-text-board-card:14px;--ds-board-icon:18px;--ds-board-card-w:210px;--ds-board-card-h:40px;--ds-board-card-ink:#4a5a78;--ds-board-card-sel:rgba(74,90,120,.08);
   /* WEEKLY-제목서식(2026-11-28 사용자 결정 시안 A, docs/design/approved/weekly-tidy.md ③): 주간 보고 화면 제목 세 단계는 노조 한글 양식
      (큰 제목 18pt · 중간 제목 16pt · 작은 제목 14.5pt · 바탕글 13pt, docs/hwp-style-map.md)을 화면 크기로 줄인 값과 양식 색.
      1.(큰 제목) 붉은 갈색 · 1)(중간 제목) 네이비 · (1)(작은 제목) 초록. 본문은 --ds-text-row. 색은 테마와 관계없이 고정, 어두운 바탕은 아래 다크 값. */
@@ -381,6 +383,7 @@
     --ds-news-tag-politics-soft:#1b2a3d;--ds-news-tag-politics-ink:#9fc4f0;
     --ds-news-tag-intl-soft:#1c3022;--ds-news-tag-intl-ink:#9fd2a9;
     --ds-news-tag-statement-soft:#2b2440;--ds-news-tag-statement-ink:#c8b5ee;
+    --ds-board-card-ink:#9fb0cf;--ds-board-card-sel:rgba(159,176,207,.14);
     --ds-file-pdf-soft:#3d1f1b;--ds-file-pdf-ink:#f2a097;
     --ds-file-hwp-soft:#1b2a3d;--ds-file-hwp-ink:#9fc4f0;
     --ds-file-xls-soft:#1c3022;--ds-file-xls-ink:#9fd2a9;

@@ -336,7 +336,7 @@ function sendBehind(send,ready=null){
   void Promise.resolve(ready||libraryReady()).then(()=>window.KPTULibrary.sendForMeeting(send.meeting,send.files)).catch(err=>{
     console.warn('meeting files hand-off failed',err?.message||err);
     announceDock({text:sendFailLine({badFiles:send.files.length}),note:'업무 자료 업로드를 불러오지 못했어요. 잠시 후 다시 올려 주세요.',error:true,ms:0,
-      actions:[{label:'다시 업로드',aria:'못 올린 파일 다시 업로드',run:()=>sendBehind(send)}]});
+      actions:[{label:'다시 올리기',aria:'못 올린 파일 다시 올리기',run:()=>sendBehind(send)}]});
   });
 }
 async function run(){

@@ -101,7 +101,7 @@ for (const width of [1280, 390, ...(process.env.S71_58_SHOTS ? [412] : [])]) {
     await expect(undoBox(page).locator('[data-undo-action]')).toHaveText('되돌리기');
     await undoBox(page).locator('[data-undo-action]').click();
     await expect(line(page, `c:${cid(1)}`)).toBeVisible();
-    expect(f.patches.map(p => [p.from, p.body.status])).toEqual([['open', 'done'], ['done', 'open']]);
+    await expect.poll(() => f.patches.map(p => [p.from, p.body.status])).toEqual([['open', 'done'], ['done', 'open']]); // UI-바로반영(이슈 3885): 줄은 먼저, 서버 쓰기는 앞 쓰기 뒤 차례대로
     await expect(undoBox(page)).toHaveCount(0, {timeout: 10000});
 
     // 후보 [일정으로](일정을 만든 뒤) → 빠짐 → 되돌리기 알림(만든 일정은 그대로).
