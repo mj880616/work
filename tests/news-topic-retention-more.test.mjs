@@ -7,6 +7,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
 import {prepareMigration, toDryRun} from '../scripts/ops/db-migration-plan.mjs';
+import {newsTopicKeys} from '../supabase/functions/_shared/news-catalog.ts';
 
 const version = '20261208230000', name = 'news_topic_retention_more', stem = version + '_' + name;
 const root = new URL('../', import.meta.url).pathname;
@@ -16,14 +17,8 @@ const migration = read('supabase/migrations/' + stem + '.sql');
 const previous = read('supabase/migrations/20261207120000_news_topic_retention.sql');
 const pair = Object.fromEntries(['precheck.sql', 'snapshot.sql', 'postcheck.sql', 'rollback.sql', 'summary.md'].map(k => [k, read('docs/' + stem + '.' + k)]));
 const body = t => { const a = t.indexOf('$prune$') + 7; return t.slice(a, t.indexOf('$prune$', a)); };
-const TOPIC_REGIONS = ['life', 'culture', 'history', 'football', 'tech'];
-
-function catalogTopicKeys() {
-  const text = read('supabase/functions/_shared/news-catalog.ts');
-  const out = [];
-  for (const m of text.matchAll(/\{\s*key:\s*"(news-[a-z0-9-]+)"[^\n]*?region:\s*"(\w+)"/g)) if (TOPIC_REGIONS.includes(m[2])) out.push(m[1]);
-  return out;
-}
+// RC1(#3680): 주제 묶음은 카탈로그 한 곳의 규칙(언론 묶음 국내·사설·칼럼·해외가 아니면 주제)으로 고른다 — 새 카테고리를 더해도 이 검사가 놓치지 않는다.
+const catalogTopicKeys = () => newsTopicKeys();
 const migrationKeys = () => {
   const block = body(migration);
   const list = block.slice(block.indexOf('v_topic text[] := array['), block.indexOf('];', block.indexOf('v_topic text[] := array[')));
