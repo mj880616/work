@@ -3,7 +3,7 @@ import { openNoteFiles } from './helpers/note-files.mjs';
 import { openHome } from './helpers/home-entry.mjs';
 import { basketKindButton, openKindMenu } from './helpers/basket-kind.mjs';
 // NOTE-사진만보기(사용자 2026-11-29 결정, docs/design/approved/note-photo-only.md): 본문 글 없이 그림 첨부만 있는 노트를 열면
-// 머리 정보 줄 바로 아래 사진이 화면 폭에 맞춰 바로 보이고(여러 장이면 세로로), 누르면 공용 크게 보기. 사진 아래는 작은 '이름 · 크기 ⋯' 한 줄
+// 본문 자리(정보 줄 위, NTM1)에 사진이 화면 폭에 맞춰 바로 보이고(여러 장이면 세로로), 누르면 공용 크게 보기. 사진 아래는 작은 '이름 · 크기 ⋯' 한 줄
 // (⋯ 안 [Drive에서 열기]·[내려받기]), 큰 [Drive에서 열기] 단추·첨부 줄 없음, '관련 N'은 처음 접힘.
 // 글 있는 노트·PDF 섞인 노트는 지금 모양 그대로. 사진을 받는 동안 칸 자리가 바뀌지 않는다. 자료는 모두 가짜(네트워크 없음).
 test.use({hasTouch:true});
@@ -58,10 +58,10 @@ for(const width of [412,1280]){
   const shot=fig.locator('.diary-photo');
   await expect(shot).toHaveAttribute('data-state','shown');
   await expect(shot.locator('img')).toBeVisible();
-  // 머리 정보 줄 바로 아래, 읽기 칸 폭에 맞춤.
-  const meta=await d.locator('[data-note-meta]').boundingBox(),box=await shot.boundingBox(),read=await d.locator('[data-note-read]').boundingBox();
-  expect(box.y).toBeGreaterThanOrEqual(meta.y+meta.height-1);
-  expect(box.y-(meta.y+meta.height)).toBeLessThan(40);
+  // 본문 자리(정보 줄 바로 위, NTM1 요청 #3965 — 모든 노트에서 정보 줄은 본문 아래), 읽기 칸 폭에 맞춤.
+  const meta=await d.locator('[data-note-meta]').boundingBox(),box=await d.locator('[data-note-photos]').boundingBox(),read=await d.locator('[data-note-read]').boundingBox();
+  expect(box.y+box.height).toBeLessThanOrEqual(meta.y+1);
+  expect(meta.y-(box.y+box.height)).toBeLessThan(40);
   expect(Math.abs(box.width-read.width)).toBeLessThan(40);
   // 사진은 주인 확인 길(basket-files photo, 그 노트 번호 + 파일 번호)로만.
   expect(f.photoCalls.every(c=>c.action==='photo'&&c.note_id==='n-photo'&&c.file_id==='drv_p1')).toBe(true);

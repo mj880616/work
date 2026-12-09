@@ -23,7 +23,7 @@ function report(job, restore) {
 function start(line, job) {
   line.active.add(job); job.started = true;
   let out;
-  Promise.resolve().then(() => job.send({keepalive: true})).then(value => {
+  Promise.resolve().then(() => job.send({keepalive: true, latest: () => line.latest === job && !line.next})).then(value => {
     line.ok = job; out = {ok: true, value};
   }, error => {
     if (job !== line.latest) { out = {ok: false, error, superseded: true}; return; } // 더 새 뜻이 있음 → 그것이 최종

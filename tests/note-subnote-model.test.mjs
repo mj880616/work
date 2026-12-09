@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {parentIdOf, isSubnote, listedNotes, childrenOf, pathOf, newSubnote, syncSubnoteTitles, subnoteLine, SUBNOTE_TITLE} from '../app/note-subnote-model.mjs';
+import {parentIdOf, isSubnote, listedNotes, childrenOf, pathOf, newSubnote, syncSubnoteTitles, subnoteLine, SUBNOTE_TITLE, SUBNOTE_DEPTH, depthOf, canAddSubnote, subtreeIds} from '../app/note-subnote-model.mjs';
 import {noteLinkHref, noteLinkId} from '../app/note-link-model.mjs';
 import {cleanDoc, safeHref} from '../app/ed-schema.mjs';
 
@@ -74,14 +74,32 @@ test('제목 맞추기: 하위 노트로 가는 링크 글자만 지금 제목�
 
 import {subnoteErrorText, SUBNOTE_FAIL} from '../app/note-subnote-model.mjs';
 test('서버 하위 노트 오류 이름은 코드별 일상어 안내로(영어 원문이 화면에 뜨지 않음)', () => {
-  assert.equal(subnoteErrorText({message: 'NOTE_PARENT_DEPTH: too many levels'}), '하위 노트는 열 단계까지만 만들 수 있어요.');
+  assert.equal(subnoteErrorText({message: 'NOTE_PARENT_DEPTH: too many levels'}), '하위 노트는 세 단계까지만 만들 수 있어요.');
   assert.equal(subnoteErrorText({message: 'NOTE_PARENT_CYCLE: a note cannot sit under its own sub-note'}), '상위 노트를 자기 하위 노트 아래로 옮길 수 없어요.');
   assert.equal(subnoteErrorText({message: 'NOTE_PARENT_INVALID: parent must be a live note in the same workspace'}), '상위 노트를 찾지 못했어요. 휴지통에 있거나 삭제됐을 수 있어요.');
   assert.equal(subnoteErrorText({message: 'NOTE_PARENT_KIND: only notes can be sub-notes'}), '노트에만 하위 노트를 만들 수 있어요.');
-  assert.equal(subnoteErrorText({serverCode: 'note_parent_depth', message: ''}), '하위 노트는 열 단계까지만 만들 수 있어요.');
+  assert.equal(subnoteErrorText({serverCode: 'note_parent_depth', message: ''}), '하위 노트는 세 단계까지만 만들 수 있어요.');
 });
 test('그 밖의 오류: 한글 안내는 그대로, 영어 코드·빈 값은 공통 안내', () => {
   assert.equal(subnoteErrorText({message: '네트워크 연결을 확인한 뒤 다시 시도해 주세요.'}), '네트워크 연결을 확인한 뒤 다시 시도해 주세요.');
   for (const e of [{message: 'duplicate key value violates unique constraint'}, {message: '23514'}, {}, null, undefined]) assert.equal(subnoteErrorText(e), SUBNOTE_FAIL);
   assert.equal(subnoteErrorText({message: 'x'}, '다른 안내'), '다른 안내');
+});
+
+test('NT3 세 단계: 맨 위·하위에는 [하위 노트]를 더 만들 수 있고, 세 단계째에는 없다', () => {
+  const notes = [note(1), note(2, 1), note(3, 2), note(4)];
+  assert.equal(SUBNOTE_DEPTH, 3);
+  assert.deepEqual(notes.map(n => depthOf(notes, n.id)), [1, 2, 3, 1]);
+  assert.deepEqual(notes.map(n => canAddSubnote(notes, n.id)), [true, true, false, true]);
+  assert.equal(subnoteErrorText({message: 'NOTE_PARENT_DEPTH: sub-notes go 3 levels deep at most'}), '하위 노트는 세 단계까지만 만들 수 있어요.');
+  const sql = readFileSync(new URL('../supabase/migrations/20261209170000_note_subnote_depth3.sql', import.meta.url), 'utf8');
+  assert.match(sql, new RegExp(`v_above >= ${SUBNOTE_DEPTH} then`)); assert.match(sql, new RegExp(`v_above \\+ 1 \\+ v_height > ${SUBNOTE_DEPTH} then`));
+});
+test('NT3 휴지통: 한 노트와 그 아래 모든 하위 노트 id(자기 포함, 다른 가지 제외, 순환에도 멈춤)', () => {
+  const notes = [note(1), note(2, 1), note(3, 2), note(4, 1), note(5)];
+  assert.deepEqual(subtreeIds(notes, id(1)).sort(), [id(1), id(2), id(3), id(4)].sort());
+  assert.deepEqual(subtreeIds(notes, id(2)).sort(), [id(2), id(3)].sort());
+  assert.deepEqual(subtreeIds(notes, id(5)), [id(5)]);
+  assert.deepEqual(subtreeIds([note(1, 2), note(2, 1)], id(1)).sort(), [id(1), id(2)].sort());
+  assert.deepEqual(subtreeIds(notes, ''), []);
 });
