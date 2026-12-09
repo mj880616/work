@@ -91,7 +91,7 @@ export function startVersionNotice(scriptUrl){
     void askDiscard(null).then(yes=>{if(!yes)return;try{window.KPTUAppShell?.postMessage?.('reopen:mark:pull')}catch{}location.reload()});
     return false;
   }};
-  // UPD1(요청 #3724, docs/design/update-auto-swap.md 추천안 A): 새 판을 알고 있고 쓰던 내용이 하나도 없으면, 화면을 떠날 때(다른 앱·창·탭으로 갈 때)
+  // UPD1(요청 이슈 3724, docs/design/update-auto-swap.md 추천안 A): 새 판을 알고 있고 쓰던 내용이 하나도 없으면, 화면을 떠날 때(다른 앱·창·탭으로 갈 때)
   // 또는 떠났다가 돌아왔을 때 저절로 새 판으로 바꾼다. 보고 있는 동안에는 바꾸지 않는다(읽던 화면이 갑자기 깜박이지 않게 — 그동안은 위 한 줄만).
   // 쓰던 내용이 있으면 바꾸지 않고 줄을 그대로 두며, 저장(또는 비우기)한 뒤 다음에 떠나거나 돌아올 때 바꾼다. 묻는 창은 띄우지 않는다(quiet).
   // 운영자에게만 뜨는 새 판 안내와 같은 판정 뒤에서만 한다(latest는 운영자에게만 바뀐다).
