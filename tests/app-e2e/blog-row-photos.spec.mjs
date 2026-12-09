@@ -3,6 +3,7 @@
 // 남았다(블로그 글 화면은 그 자리를 '사진' 빈 칸으로 그린다). 받는 서버(share-page-read)는 60장까지 서명한다.
 // 이 시험은 앱이 실제로 쓰는 사본 계산(notePhotoPlan → blogBlocks)을 그대로 거친 결과를 읽기 함수 응답으로 내려, 한 장·한 줄 3장·표·접기 안 사진과
 // 많은 사진(58장)이 블로그 글·공유 페이지에서 빈 칸 없이 모두 보이는지 폰 412·PC 1280에서 본다. 값은 모두 합성.
+// BLP2: 한도를 한 값(ed-schema PUBLISH_PHOTO_MAX, 500)으로 올렸다 — 예전 60장 한도를 넘는 121장 글도 모두 보이는지 함께 본다.
 import {test, expect} from '@playwright/test';
 import {existsSync, readFileSync, statSync} from 'node:fs';
 import {extname} from 'node:path';
@@ -61,10 +62,12 @@ async function open(page, width, where, {blocks, media}) {
   return doc;
 }
 
-const cases = [{name:'한 장·한 줄 3장 8줄·표·접기(28장)', rows:8}, {name:'많은 사진(58장)', rows:18}];
+const cases = [{name:'한 장·한 줄 3장 8줄·표·접기(28장)', rows:8}, {name:'많은 사진(58장)', rows:18}, {name:'옛 한도 넘는 사진(121장)', rows:39}];
 for (const where of ['blog', 'share']) for (const width of [412, 1280]) for (const c of cases) {
   test(`${where === 'blog' ? '블로그 글' : '공유 페이지'} ${width}px: ${c.name} — 빈 사진 칸 없이 모두 보임`, async ({page}) => {
     const {note, count} = makeNote(c.rows);
+    expect(notePhotoPlan(note)).toMatchObject({over:0});
+    expect(notePhotoPlan(note).srcs).toHaveLength(count);
     const doc = await open(page, width, where, published(note));
     await expect(doc.locator('figure.ed-photo.is-place')).toHaveCount(0);
     await expect(doc.locator('img.ed-photo-img')).toHaveCount(count);
