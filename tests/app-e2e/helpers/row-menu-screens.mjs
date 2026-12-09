@@ -103,7 +103,7 @@ async function reading(page, width) {
   await installViewPrefsServer(page);
   const item = n => ({ id: U(310 + n), url: `https://example.com/${n}`, title: `가상 저장 글 ${n}`, site: 'example.com', saved_at: `2026-11-2${n}T01:00:00Z`, read_at: null, body_state: 'ok',
     body_at: '2026-11-25T01:00:10Z', business_area_id: null, updated_at: '2026-11-25T01:00:10Z', folder_id: null, body: '가상 본문' });
-  await page.route(u => u.origin === SB && u.pathname === '/rest/v1/app_reading_items', r => r.request().method() === 'GET' ? r.fulfill({ json: [1, 2, 3].map(item) }) : r.fulfill({ status: 500, json: {} }));
+  await page.route(u => u.origin === SB && u.pathname === '/rest/v1/app_reading_items', r => { if (r.request().method() !== 'GET') return r.fulfill({ status: 500, json: {} }); const one = (new URL(r.request().url()).searchParams.get('id') || '').replace(/^eq\./, ''); return r.fulfill({ json: [1, 2, 3].map(item).filter(x => !one || x.id === one) }); });
   await page.route(u => u.origin === SB && u.pathname === '/rest/v1/app_reading_folders', r => r.request().method() === 'GET' ? r.fulfill({ json: [] }) : r.fulfill({ status: 500, json: {} }));
   await page.route(u => u.origin === SB && u.pathname === '/rest/v1/app_news_highlights', r => r.fulfill({ json: [] }));
   await page.evaluate(() => window.KPTURouter.go('reading'));

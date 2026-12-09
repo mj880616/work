@@ -22,6 +22,11 @@ async function nextTo(panel, trigger) {
   const p = await panel.boundingBox(), t = await trigger.boundingBox();
   return Math.min(Math.abs(p.y - (t.y + t.height)), Math.abs(p.y + p.height - t.y)) < 24;
 }
+// 우클릭으로 연 메뉴(줄 ⋯가 없는 넓은 화면·마우스 — PCM5)는 누른 자리 옆: 상자 위 끝이 그 줄 높이 안(위·아래 24px 여유).
+async function atRow(panel, row) {
+  const p = await panel.boundingBox(), t = await row.boundingBox();
+  return p.y >= t.y - 24 && p.y <= t.y + t.height + 24;
+}
 const prefsReady = page => () => page.evaluate(() => window.dispatchEvent(new CustomEvent('kptu:view-prefs-ready')));
 
 // ---------- [사진] 폴더 ⋯ ----------
@@ -61,7 +66,7 @@ for (const width of [412, 1280]) test.describe(`다시 그려도 메뉴 자리 $
     await redraw(page, more, prefsReady(page));
     await expect(panel).toBeVisible();
     await expect(more).toHaveAttribute('aria-expanded', 'true');
-    expect(await nextTo(panel, more)).toBe(true);
+    expect(await (more === row ? atRow : nextTo)(panel, more)).toBe(true);
     if (SHOTS) await page.screenshot({ path: `${SHOTS}/${width < 761 ? 'phone' : 'pc'}-${width}-photos-folder-menu-kept.png` });
     // 다시 그린 뒤에도 그 폴더에 대해 실행된다: [색 선택…] → 색 고르기 칸.
     await panel.getByRole('button', { name: '색 선택…', exact: true }).click();

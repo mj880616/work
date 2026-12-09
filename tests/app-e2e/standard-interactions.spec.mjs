@@ -826,6 +826,28 @@ async function photoFolderRows(page, width) {
     countIs: n => expect(page.locator('#photosRoot [data-photos-fsel-count]')).toHaveText(`${n}개 선택됨`),
     isPicked: l => expect(l).toHaveClass(/ft-picked/), tap: l => l.locator('.ft-main').tap(), more: l => l.locator('.nx-more'), menu: page.locator('#photosFolderMenu') };
 }
+// 저장한 글 줄(PCM5, 2026-12-09 사용자 결정 대안 ①): 넓은 화면 손가락 꾹 누르기 = 고르기(폰 폭은 오른쪽 밀기가 고르기라 표에 넓은 폭만).
+async function readingRows(page, width) {
+  const errors = [];
+  page.on('pageerror', e => errors.push(e.message));
+  await page.setViewportSize({ width, height: 900 });
+  await openHome(page);
+  await installViewPrefsServer(page);
+  const item = n => ({ id: U(320 + n), url: `https://example.com/${n}`, title: `가상 저장 글 ${n}`, site: 'example.com', saved_at: `2026-11-2${n}T01:00:00Z`, read_at: null, body_state: 'ok',
+    body_at: '2026-11-25T01:00:10Z', business_area_id: null, updated_at: '2026-11-25T01:00:10Z', folder_id: null, body: '가상 본문' });
+  await page.route(u => u.origin === SB && u.pathname === '/rest/v1/app_reading_items', r => { if (r.request().method() !== 'GET') return r.fulfill({ status: 500, json: {} }); const one = (new URL(r.request().url()).searchParams.get('id') || '').replace(/^eq\./, ''); return r.fulfill({ json: [1, 2, 3].map(item).filter(x => !one || x.id === one) }); });
+  await page.route(u => u.origin === SB && u.pathname === '/rest/v1/app_reading_folders', r => r.request().method() === 'GET' ? r.fulfill({ json: [] }) : r.fulfill({ status: 500, json: {} }));
+  await page.route(u => u.origin === SB && u.pathname === '/rest/v1/app_news_highlights', r => r.fulfill({ json: [] }));
+  await page.evaluate(() => window.KPTURouter.go('reading'));
+  const list = page.locator('#readingView [data-rd-list]');
+  await list.locator('.rd-switch [data-filter-value="all"]').click();
+  const row = n => list.locator(`.rd-row[data-rd-pick="${U(320 + n)}"]`);
+  await expect(row(1)).toBeVisible(); await expect(row(2)).toBeVisible();
+  return { errors, first: row(1), second: row(2), bar: page.locator('#readingView .row-swipe-pickbar'),
+    countIs: n => expect(page.locator('#readingView .row-swipe-pick-count')).toContainText(`${n}`),
+    isPicked: l => expect.poll(() => l.evaluate(el => getComputedStyle(el).boxShadow)).toContain('inset'),
+    tap: l => l.locator('.rd-nm').tap(), more: l => l.locator('[data-rd-more]'), menu: page.locator('#rdRowMenu') };
+}
 // [이름, 여는 함수(page, 폭), 폭들]. 폰 390·폴드 펼침 880·PC 1280(손가락 화면 노트북) — 폭이 아니라 손가락이냐 마우스냐로 같은 규칙.
 const HOLD_SCREENS = [
   ['자료실 목록 줄', libraryRows, [390, 880, 1280]],
@@ -835,6 +857,7 @@ const HOLD_SCREENS = [
   ['노트 왼쪽 나무 폴더 줄', (page, w) => notesRows(page, w, { tree: true }), [880, 1280]],
   ['사진 작은 그림', photoTiles, [390, 880, 1280]],
   ['사진 폴더 줄', photoFolderRows, [390, 880, 1280]],
+  ['저장한 글 줄', readingRows, [880, 1280]],
 ];
 // V89-ST2: 화면이 줄을 다시 그리는 순간(사진 폴더 보기는 첫 화면에서 나무를 두 번 그림)에 집은 줄은 떨어져 나가 크기가 0이라 (0,0)을 쟀고,
 // 손가락이 줄 사이 빈 자리에 닿아 꾹 누르기가 시작되지 않았다(S11·P4 사진 폴더 줄 간헐 실패). 줄이 붙어 있고 크기가 잡힌 것을 확인한 자리만 쓴다(없으면 다시 집어 기다림).
