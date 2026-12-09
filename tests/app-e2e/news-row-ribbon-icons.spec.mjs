@@ -82,7 +82,7 @@ test('읽을 거리 줄 1280: 올리면 오른쪽 끝에 테두리 없는 아이
   // 눈 가림 아이콘 = 숨기기(서버에 hidden_at, 줄이 목록에서 빠짐).
   await item(page, 'c1').locator('[data-now-act="hide"]').click();
   await expect(item(page, 'c1')).toHaveCount(0);
-  expect(server.calls.filter(c => c.what === 'app_news_marks' && (c.method === 'PATCH' || c.method === 'POST')).at(-1).body.hidden_at).toBeTruthy();
+  await expect.poll(() => server.calls.filter(c => c.what === 'app_news_marks' && (c.method === 'PATCH' || c.method === 'POST')).at(-1)?.body.hidden_at).toBeTruthy(); // UI-바로반영(#3885): 화면이 먼저, 서버 쓰기는 뒤에서
   expect(errors).toEqual([]);
 });
 
