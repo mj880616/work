@@ -355,8 +355,23 @@ function revealBodyMemo(zoneEl, src) {
   if (!zoneEl.getClientRects().length) { whenShown(zoneEl, () => { const s = zoneSourceOf(zoneEl); if (s?.id) revealBodyMemo(zoneEl, s); }); return; }
   const id = takeBodyMemo(src.type, src.id);
   if (!id) return;
-  const line = zoneEl.querySelector(`.hl-memo-line[data-memo-id="${CSS.escape(id)}"]`);
   const memo = memosNow().find(m => m.id === id);
+  // HLS1: 요약·시사점 칸 메모(memoPart)는 그 칸이, 본문 메모는 본문 칸이 맡는다 — 다른 칸이 먼저 꺼내 메모 칸으로 넘기지 않게
+  // 요청을 다시 두고 그 칸으로(아직 안 그려졌으면 그 칸이 그릴 때 꺼낸다).
+  const want = memo ? memoPart(memo, allSourceMarks(src.type, src.id)) : PART_BODY;
+  if (want !== partOf(src)) {
+    keepBodyMemo(src.type, src.id, id);
+    const right = [...memoZones].find(z => z !== zoneEl && z.isConnected && zoneSourceOf(z)?.type === src.type && zoneSourceOf(z)?.id === src.id && partOf(zoneSourceOf(z)) === want);
+    if (right) revealBodyMemo(right, zoneSourceOf(right));
+    return;
+  }
+  // 요약·시사점 칸은 본문 아래에 있다 — 본문 칸이 아직 안 그려졌으면(본문이 늦게 옴) 지금 옮겨도 늦게 온 본문이 밀어낸다.
+  // 요청을 다시 두고 본문 칸이 그릴 때(위 갈래로 이 칸에 넘김) 옮긴다.
+  if (partOf(src) !== PART_BODY && ![...memoZones].some(z => z.isConnected && zoneSourceOf(z)?.type === src.type && zoneSourceOf(z)?.id === src.id && partOf(zoneSourceOf(z)) === PART_BODY)) {
+    keepBodyMemo(src.type, src.id, id);
+    return;
+  }
+  const line = zoneEl.querySelector(`.hl-memo-line[data-memo-id="${CSS.escape(id)}"]`);
   const spot = line && memo ? memoSpots(zoneEl.textContent, [memo])[0] : null;
   if (!spot) {
     // 같은 원문의 다른 글 칸(요약·시사점 칸 등)에 그 메모 줄이 있으면 그 칸에서.
