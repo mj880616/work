@@ -77,7 +77,14 @@ const shape=`
   update public.app_spaces set name = '가상 사업';
   update public.app_spaces set name = '세부 과제', parent_id = '${PROJECT_A}' where id = '${PROJECT_A2}';
   update public.app_suborganizations set name = 'A 조직' where id = '${ORG_A}';
-  update public.app_suborganizations set name = 'B 조직' where id = '${ORG_B}';`;
+  update public.app_suborganizations set name = 'B 조직' where id = '${ORG_B}';
+  create table public.app_profiles(user_id uuid primary key, custom_words jsonb);
+  create table public.app_operator_features(workspace_id uuid not null, feature text not null);
+  alter table public.app_profiles enable row level security; alter table public.app_operator_features enable row level security;
+  revoke all on public.app_profiles, public.app_operator_features from public, anon, authenticated, service_role;
+  insert into public.app_profiles values ('${OWNER}', null), ('${STRANGER}', null);
+  -- 내 작업공간은 노조 낱말 묶음(사용자 결정 '조직 기록'·'사업 보고'), 다른 작업공간은 WORK ON+ 기본 낱말.
+  insert into public.app_operator_features values ('${WS_A}', 'nojo_words');`;
 
 test('NTR2 DB-1: org records and business reports mirrored into record notes in the same transaction',async t=>{
  let cluster,pool;
@@ -206,7 +213,13 @@ test('NTR2 DB-1: org records and business reports mirrored into record notes in 
    await as('authenticated',STRANGER,c=>c.query("insert into public.app_suborganization_updates(organization_id,raw_text) values ($1,'B 기록')",[ORG_B]));
    const b=await orgNote(ORG_B);assert.equal(b.workspace_id,WS_B);assert.equal(b.title,'B 조직');
    assert.equal((await as('authenticated',STRANGER,c=>c.query("select count(*)::int n from public.app_notes where workspace_id=$1",[WS_A]))).rows[0].n,0);
-   assert.equal((await pool.query("select count(*)::int n from public.app_note_folders where workspace_id=$1 and record_role is not null",[WS_B])).rows[0].n,1);
+   assert.deepEqual((await pool.query("select name,record_role from public.app_note_folders where workspace_id=$1 and record_role is not null",[WS_B])).rows,[{name:'관리 대상 기록',record_role:'org_root'}]);
+   assert.equal(b.metadata.folder,'관리 대상 기록');
+   // 주인이 이름을 고치면 다음 저장 때 폴더 이름·노트의 폴더 이름이 따라간다.
+   await pool.query(`update public.app_profiles set custom_words='{"org_one":"거래처"}' where user_id=$1`,[STRANGER]);
+   await as('authenticated',STRANGER,c=>c.query("insert into public.app_suborganization_updates(organization_id,raw_text) values ($1,'B 둘째')",[ORG_B]));
+   assert.equal((await pool.query("select name from public.app_note_folders where workspace_id=$1 and record_role='org_root'",[WS_B])).rows[0].name,'거래처 기록');
+   assert.equal((await orgNote(ORG_B)).metadata.folder,'거래처 기록');
   });
   await t.test('a failing mirror never blocks the record save; it is listed for a later resync and cleared by the next save',async()=>{
    await pool.query("alter table public.app_notes add constraint test_boom check (raw_text not like '%폭발%')");

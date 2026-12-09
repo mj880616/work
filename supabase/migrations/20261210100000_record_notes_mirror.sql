@@ -11,6 +11,7 @@ begin;
 --   노트 → 옛 표(노트에서 고치면 기록 수정)는 다음 DB-2. 옛 기록 소급은 3단계(이 파일은 기존 행을 한 줄도 바꾸지 않는다 —
 --   다만 조직 노트를 처음 만들 때는 그 조직의 휴지통 밖 기록을 모두 날짜 줄로 넣는다: 노트 하나가 늘 그 조직 기록 전부와 같게).
 -- 바꾸는 것:
+--   0) 맨 위 기록 폴더 이름은 주인이 고친 이름 → 노조 낱말(운영자 허용 nojo_words: '조직 기록'·'사업 보고') → WORK ON+ 기본('관리 대상 기록'·'활동 기록').
 --   1) app_notes 칸 셋: record_kind(org·report_series·report, 비움 = 보통 노트), record_ref(조직 id·회의 id), record_props(틀 칸 jsonb).
 --      모양 검사 하나, 유일 색인 둘(같은 조직·같은 회의에 노트 하나, 같은 사업 영역·같은 회의 이름에 묶음 노트 하나).
 --   2) app_note_folders 칸 둘: record_role(org_root·report_root·area), record_ref(사업 영역 = 프로젝트 맨 위 id). 모양 검사·유일 색인.
@@ -38,6 +39,13 @@ begin
      or to_regclass('public.app_notes') is null or to_regclass('public.app_note_folders') is null
      or to_regclass('public.app_suborganization_updates') is null or to_regclass('public.app_suborganizations') is null
      or to_regclass('public.app_meetings') is null or to_regclass('public.app_spaces') is null
+     -- 폴더 이름 낱말: 주인 프로필의 고친 이름 칸·주인 연결·운영자 허용 표.
+     or (select count(*) from pg_attribute where not attisdropped and ((attrelid = to_regclass('public.app_profiles') and attname = 'custom_words' and atttypid = 'jsonb'::regtype)
+           or (attrelid = to_regclass('public.app_profiles') and attname = 'user_id' and atttypid = 'uuid'::regtype)
+           or (attrelid = to_regclass('public.app_workspace_members') and attname in ('workspace_id', 'user_id') and atttypid = 'uuid'::regtype)
+           or (attrelid = to_regclass('public.app_workspace_members') and attname = 'role' and atttypid = 'text'::regtype)
+           or (attrelid = to_regclass('public.app_operator_features') and attname = 'workspace_id' and atttypid = 'uuid'::regtype)
+           or (attrelid = to_regclass('public.app_operator_features') and attname = 'feature' and atttypid = 'text'::regtype))) <> 7
      -- 새 칸·함수·표·트리거가 아직 없어야 한다.
      or exists (select 1 from pg_attribute where attrelid in (to_regclass('public.app_notes'), to_regclass('public.app_note_folders'))
          and not attisdropped and attname in ('record_kind', 'record_ref', 'record_props', 'record_role'))
@@ -236,6 +244,31 @@ as $$
   ) b
 $$;
 
+-- 기록 폴더 맨 위 둘의 이름: 그 작업공간 주인이 고친 이름(app_profiles.custom_words의 org_one·report 칸) → 노조 낱말 묶음
+-- (운영자 허용 표 nojo_words, 사용자 결정 '조직 기록'·'사업 보고') → WORK ON+ 기본 낱말('관리 대상 기록'·'활동 기록', app/brand/girok-words.mjs).
+-- 이름을 고치면 다음 기록 저장 때 폴더 이름이 따라간다.
+create function private.app_record_note_words(p_ws uuid, p_role text)
+returns text
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  with cw as (
+    select p.custom_words as w from public.app_profiles p
+      join public.app_workspace_members m on m.user_id = p.user_id and m.workspace_id = p_ws and m.role = 'owner'
+     where pg_catalog.jsonb_typeof(p.custom_words) = 'object'
+     limit 1
+  ), nojo as (
+    select exists (select 1 from public.app_operator_features f where f.workspace_id = p_ws and f.feature = 'nojo_words') as is_on
+  )
+  select coalesce(
+    (select case p_role when 'org_root' then nullif(pg_catalog.btrim(cw.w ->> 'org_one'), '') || ' 기록'
+                        when 'report_root' then nullif(pg_catalog.btrim(cw.w ->> 'report'), '') end from cw),
+    (select case when nojo.is_on then (case p_role when 'org_root' then '조직 기록' else '사업 보고' end)
+                 else (case p_role when 'org_root' then '관리 대상 기록' else '활동 기록' end) end from nojo))
+$$;
+
 -- 기록 폴더 하나(없으면 만들고, 이름·위치가 다르면 맞춤). 반환 = 폴더 id.
 create function private.app_record_note_folder(p_ws uuid, p_role text, p_ref uuid, p_name text, p_parent uuid)
 returns uuid
@@ -279,6 +312,7 @@ declare
   o record;
   v_note record;
   v_root uuid;
+  v_root_name text;
   v_content jsonb := '[]'::jsonb;
   v_head jsonb := '[]'::jsonb;
   v_free jsonb := '{}'::jsonb;
@@ -303,7 +337,8 @@ begin
   if v_note.id is null and pg_catalog.jsonb_array_length(v_live) = 0 then
     return;
   end if;
-  v_root := private.app_record_note_folder(o.workspace_id, 'org_root', null, '조직 기록', null);
+  v_root_name := private.app_record_note_name(private.app_record_note_words(o.workspace_id, 'org_root'), '조직 기록', 40);
+  v_root := private.app_record_note_folder(o.workspace_id, 'org_root', null, v_root_name, null);
   -- 지금 본문을 기록 id별 사람 글로 나눈다(record_line은 새로 만들고, record_detail은 버리고 다시 만든다).
   if v_note.id is not null then
     for e in select x.node from pg_catalog.jsonb_array_elements(
@@ -354,15 +389,16 @@ begin
     insert into public.app_notes (workspace_id, kind, title, raw_text, doc, metadata, record_kind, record_ref, record_props)
     values (o.workspace_id, 'note', v_title, private.app_record_note_text(v_content),
             pg_catalog.jsonb_build_object('v', 'ed1', 'doc', pg_catalog.jsonb_build_object('type', 'doc', 'content', v_content)),
-            pg_catalog.jsonb_build_object('folder_id', v_root::text, 'folder', '조직 기록'),
+            pg_catalog.jsonb_build_object('folder_id', v_root::text, 'folder', v_root_name),
             'org', o.id, v_props);
   elsif v_note.doc -> 'doc' -> 'content' is distinct from v_content or v_note.title is distinct from v_title
-        or v_note.record_props is distinct from v_props or (v_note.metadata ->> 'folder_id') is distinct from v_root::text then
+        or v_note.record_props is distinct from v_props or (v_note.metadata ->> 'folder_id') is distinct from v_root::text
+        or (v_note.metadata ->> 'folder') is distinct from v_root_name then
     update public.app_notes
        set title = v_title,
            raw_text = private.app_record_note_text(v_content),
            doc = pg_catalog.jsonb_build_object('v', 'ed1', 'doc', pg_catalog.jsonb_build_object('type', 'doc', 'content', v_content)),
-           metadata = coalesce(metadata, '{}'::jsonb) || pg_catalog.jsonb_build_object('folder_id', v_root::text, 'folder', '조직 기록'),
+           metadata = coalesce(metadata, '{}'::jsonb) || pg_catalog.jsonb_build_object('folder_id', v_root::text, 'folder', v_root_name),
            record_props = v_props,
            updated_at = pg_catalog.now()
      where id = v_note.id;
@@ -385,6 +421,7 @@ declare
   v_root_name text;
   v_step integer := 0;
   v_rep_root uuid;
+  v_rep_name text;
   v_folder uuid;
   v_folder_name text;
   v_series text;
@@ -424,13 +461,14 @@ begin
       v_step := v_step + 1;
     end loop;
   end if;
-  v_rep_root := private.app_record_note_folder(m.workspace_id, 'report_root', null, '사업 보고', null);
+  v_rep_name := private.app_record_note_name(private.app_record_note_words(m.workspace_id, 'report_root'), '사업 보고', 40);
+  v_rep_root := private.app_record_note_folder(m.workspace_id, 'report_root', null, v_rep_name, null);
   if v_root_area is not null then
     v_folder := private.app_record_note_folder(m.workspace_id, 'area', v_root_area, v_root_name, v_rep_root);
     v_folder_name := private.app_record_note_name(v_root_name, '사업 영역', 40);
   else
     v_folder := v_rep_root;
-    v_folder_name := '사업 보고';
+    v_folder_name := v_rep_name;
   end if;
   -- 묶음 노트(회의 이름이 있으면). 같은 사업 영역·같은 회의 이름의 휴지통 밖 묶음 노트 하나.
   v_series := nullif(private.app_record_note_name(m.series_name, '', 200), '');
@@ -448,7 +486,7 @@ begin
     else
       update public.app_notes
          set metadata = coalesce(metadata, '{}'::jsonb) || pg_catalog.jsonb_build_object('folder_id', v_folder::text, 'folder', v_folder_name)
-       where id = v_series_id and (metadata ->> 'folder_id') is distinct from v_folder::text;
+       where id = v_series_id and ((metadata ->> 'folder_id') is distinct from v_folder::text or (metadata ->> 'folder') is distinct from v_folder_name);
     end if;
   elsif v_series is not null then
     -- 휴지통에 든 보고는 자리를 바꾸지 않는다.
@@ -499,7 +537,8 @@ begin
            updated_at = pg_catalog.now()
      where id = v_note.id
        and (doc -> 'doc' -> 'content' is distinct from v_content or title is distinct from v_title or record_props is distinct from v_props
-            or (metadata ->> 'folder_id') is distinct from v_folder::text or parent_note_id is distinct from v_series_id);
+            or (metadata ->> 'folder_id') is distinct from v_folder::text or (metadata ->> 'folder') is distinct from v_folder_name
+            or parent_note_id is distinct from v_series_id);
     -- 휴지통: 보고를 휴지통에 넣으면 노트도(아래 하위 노트는 노트 휴지통 트리거가 함께), 되살리면 함께 들어간 노트만.
     if m.deleted_at is not null and v_note.deleted_at is null then
       update public.app_notes set deleted_at = m.deleted_at where id = v_note.id;
@@ -712,7 +751,7 @@ begin
 end
 $$;
 
-revoke all on function private.app_record_note_syncing(), private.app_record_note_name(text, text, integer),
+revoke all on function private.app_record_note_syncing(), private.app_record_note_name(text, text, integer), private.app_record_note_words(uuid, text),
   private.app_record_note_inline(text), private.app_record_note_paragraphs(text), private.app_record_note_blocks(jsonb, text),
   private.app_record_note_text(jsonb), private.app_record_note_folder(uuid, text, uuid, text, uuid),
   private.app_record_note_org_apply(uuid), private.app_record_note_report_apply(uuid), private.app_record_note_sync(text, uuid),
@@ -741,7 +780,7 @@ create trigger app_record_note_guard before insert or update on public.app_notes
 create trigger app_record_note_folder_guard before update or delete on public.app_note_folders
   for each row execute function private.app_record_note_folder_guard();
 
--- 사후 확인: 새 함수 모두 DEFINER·search_path 고정·실행권 없음, 트리거 여덟 개 켜짐, 다시 맞출 일 표 권한 없음,
+-- 사후 확인: 새 함수 17개 모두 DEFINER·search_path 고정·실행권 없음, 트리거 여덟 개 켜짐, 다시 맞출 일 표 권한 없음,
 -- 노트·노트 폴더 정책·RLS·anon 권한 그대로, 새 칸에 칸 단위 넣기·고치기 권한 없음, 기존 노트·폴더의 새 칸은 모두 비어 있음. 다르면 전체 취소.
 do $$
 begin
@@ -749,9 +788,9 @@ begin
        where n.nspname = 'private' and p.proname like 'app\_record\_note\_%'
          and p.prosecdef and p.proconfig = array['search_path=""']
          and not has_function_privilege('anon', p.oid, 'execute') and not has_function_privilege('authenticated', p.oid, 'execute')
-         and not has_function_privilege('service_role', p.oid, 'execute')) <> 16
+         and not has_function_privilege('service_role', p.oid, 'execute')) <> 17
      or (select count(*) from pg_proc p join pg_namespace n on n.oid = p.pronamespace
-       where n.nspname = 'private' and p.proname like 'app\_record\_note\_%') <> 16
+       where n.nspname = 'private' and p.proname like 'app\_record\_note\_%') <> 17
      or (select count(*) from pg_trigger where tgname like 'app\_record\_note\_%' and tgenabled = 'O') <> 8
      or has_table_privilege('authenticated', 'public.app_record_note_pending', 'select,insert,update,delete')
      or has_table_privilege('anon', 'public.app_record_note_pending', 'select,insert,update,delete')

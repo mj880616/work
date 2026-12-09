@@ -7,7 +7,7 @@ fns as (select count(*) as n from pg_proc p join pg_namespace s on s.oid=p.prona
 trg as (select count(*) as n from pg_trigger where tgname like 'app\_record\_note\_%' and tgenabled='O'),
 tabs as (select (to_regclass('public.app_record_note_pending') is not null)::int+(to_regclass('public.app_record_note_sync_marks') is not null)::int as n)
 select 'record, columns, functions, triggers, tables agree' as item,case when (history.n=0 and cols.n=0 and fns.n=0 and trg.n=0 and tabs.n=0)
-  or (history.n=1 and history.named=1 and cols.n=5 and fns.n=16 and trg.n=8 and tabs.n=2) then '예' else '아니오' end as value
+  or (history.n=1 and history.named=1 and cols.n=5 and fns.n=17 and trg.n=8 and tabs.n=2) then '예' else '아니오' end as value
   from history,cols,fns,trg,tabs
 union all select 'record functions are definer, fixed path, no execute grant',case when not exists(select 1 from pg_proc p join pg_namespace s on s.oid=p.pronamespace
   where s.nspname='private' and p.proname like 'app\_record\_note\_%'

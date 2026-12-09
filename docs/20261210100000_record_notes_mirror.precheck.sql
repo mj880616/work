@@ -22,6 +22,9 @@ union all select 'folder insert and update are column grants only',case when not
   and not has_table_privilege('authenticated','public.app_note_folders','update') then '예' else '아니오' end
 union all select 'meeting columns present',case when (select count(*) from pg_attribute where attrelid=to_regclass('public.app_meetings') and not attisdropped
   and attname in ('title','series_name','meeting_at','round_no','location','project_id','business_area_id','business_area_none','transcript_text','transcript_doc','notes','notes_doc','next_plan','deleted_at'))=14 then '예' else '아니오' end
+union all select 'folder word sources present',case when (select count(*) from pg_attribute where not attisdropped and ((attrelid=to_regclass('public.app_profiles') and attname in ('custom_words','user_id'))
+  or (attrelid=to_regclass('public.app_workspace_members') and attname in ('workspace_id','user_id','role'))
+  or (attrelid=to_regclass('public.app_operator_features') and attname in ('workspace_id','feature'))))=7 then '예' else '아니오' end
 union all select 'orgs with live records',(select count(distinct organization_id)::text from public.app_suborganization_updates where deleted_at is null)
 union all select 'live org records',(select count(*)::text from public.app_suborganization_updates where deleted_at is null)
 union all select 'live reports',(select count(*)::text from public.app_meetings where deleted_at is null)
