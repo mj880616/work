@@ -18,10 +18,10 @@ test('메뉴 한 줄 [공유…] · 켜진 것 글자 · 읽기 머리 칩', () 
 test('링크 칸: 꺼짐 = 열기만, 열림 = 복사·끄기, 잠근 폴더는 새로 열지 않음, 상태를 못 읽었으면 칸 없음', () => {
   const v = pub => sharePanelView({pub}).link;
   assert.equal(v({ready: false}), null);
-  assert.deepEqual(v({ready: true, state: PUB_NONE}), {on: false, canOn: true, canOff: false, canCopy: false, note: '링크를 아는 사람은 로그인 없이 봐요 · 노트를 수정하면 같이 바뀜'});
+  assert.deepEqual(v({ready: true, state: PUB_NONE}), {on: false, canOn: true, canOff: false, canCopy: false, note: '링크를 아는 사람은 로그인 없이 봐요 · 노트를 수정하면 같이 바뀜', share: ''});
   assert.equal(v({ready: true, state: PUB_OFF}).canOn, true, '멈춘 링크는 다시 켜면 같은 링크');
-  assert.deepEqual(v({ready: true, state: PUB_ON}), {on: true, canOn: false, canOff: true, canCopy: true, note: '스위치를 끄면 링크가 닫혀요(받은 사람도 못 봄) · 다시 켜면 같은 링크'});
-  assert.deepEqual(v({ready: true, state: PUB_NONE, locked: true}), {on: false, canOn: false, canOff: false, canCopy: false, note: '잠근 폴더의 노트는 링크를 새로 열지 않아요'});
+  assert.deepEqual(v({ready: true, state: PUB_ON}), {on: true, canOn: false, canOff: true, canCopy: true, note: '스위치를 끄면 링크가 닫혀요(받은 사람도 못 봄) · 다시 켜면 같은 링크', share: ''});
+  assert.deepEqual(v({ready: true, state: PUB_NONE, locked: true}), {on: false, canOn: false, canOff: false, canCopy: false, note: '잠근 폴더의 노트는 링크를 새로 열지 않아요', share: ''});
   const lockedOn = v({ready: true, state: PUB_ON, locked: true});
   assert.equal(lockedOn.canOff, true); assert.equal(lockedOn.canCopy, false);
 });
@@ -43,4 +43,21 @@ test('블로그 칸: 블로그를 켠 계정만, 올라간 글은 게시판·날
   const lockedOn = sharePanelView({blog: {available: true, enabled: true, boards, post, locked: true}}).blog;
   assert.equal(lockedOn.canOff, true); assert.equal(lockedOn.canAgain, false);
   assert.equal(sharePanelView({pub: {ready: true, state: PUB_ON}, blog: {available: true, enabled: true, boards, post}}).on, '링크·블로그');
+});
+
+test('SHR2 링크 칸 [다른 앱으로 공유]: 공유 창 길이 있을 때만, 열림 = 누름, 닫힘 = 흐림, 잠근 폴더(새로 열 수 없음·복사 없음) = 없음', () => {
+  const v = (pub, canShare) => sharePanelView({pub, canShare}).link.share;
+  assert.equal(v({ready: true, state: PUB_ON}, false), '', '공유 창 길이 없는 화면(PC·펼친 폴드)은 그리지 않음');
+  assert.equal(v({ready: true, state: PUB_NONE}, false), '');
+  assert.equal(v({ready: true, state: PUB_ON}, true), 'ready');
+  assert.equal(v({ready: true, state: PUB_NONE}, true), 'wait');
+  assert.equal(v({ready: true, state: PUB_OFF}, true), 'wait');
+  assert.equal(v({ready: true, state: PUB_NONE, locked: true}, true), '');
+  assert.equal(v({ready: true, state: PUB_ON, locked: true}, true), '');
+});
+
+test('SHR2 단추 글자: 링크 [다른 앱으로 공유] · 블로그 [노트로 바꾸기](옛 지금 노트로 바꾸기)', async () => {
+  const {SHARE_WORDS} = await import('../app/note-share-panel-model.mjs');
+  assert.equal(SHARE_WORDS.linkShare, '다른 앱으로 공유');
+  assert.equal(SHARE_WORDS.blogAgain, '노트로 바꾸기');
 });

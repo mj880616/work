@@ -18,6 +18,12 @@ import {SHARE_TITLE, SHARE_WORDS as W} from './note-share-panel-model.mjs';
 const say = (text, opts = {}) => notify(text, {record: false, ...opts});
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
 
+// SHR2(요청 #3960): 노트 링크 [다른 앱으로 공유]를 그릴 수 있는 화면인가 — 기사 [공유](link-share.js)와 같은 길: 좁은 화면에서
+// 기기 공유 창(navigator.share) 또는 폰 앱 다리 글자 공유(앱 0.5.38+). 넓은 화면(PC·펼친 폴드)은 그 길이 복사뿐이라 [링크 복사]와 겹쳐 그리지 않는다.
+export function canShareLink({nav = globalThis.navigator, wide = wideShare(), app = appShare()} = {}) {
+  return !wide && (typeof nav?.share === 'function' || !!app?.textKnown?.());
+}
+
 // 글 보내기. 돌려주는 값: 'shared' · 'cancel' · 'copied' · 'failed' · 'none'.
 export async function shareNoteText(data, {nav = globalThis.navigator, wide = wideShare(), copy = copyText, tell = say, app = appShare()} = {}) {
   if (!data?.text) { tell(NOTE_SHARE_NOTE.noText, {error: true}); return 'none'; }
@@ -66,17 +72,19 @@ function panelHtml(v) {
   const btn = (attrs, label, cls = 'secondary') => `<button type="button" class="ns-btn ${cls}" ${attrs}>${esc(label)}</button>`;
   const sw = (act, on, label, onWord, offWord, enabled) => `<span class="ns-state">${esc(on ? onWord : offWord)}</span><button type="button" class="icon-btn ns-switch" role="switch" data-ns-act="${act}" aria-checked="${on}" aria-label="${esc(label)}"${enabled ? '' : ' disabled'}><span class="ns-knob" aria-hidden="true"></span></button>`;
   const parts = [];
-  parts.push(`<section class="ns-sec" data-ns-sec="send" aria-labelledby="nsSendHead"><div class="ns-head"><h3 class="ns-name" id="nsSendHead">${esc(W.send)}</h3></div><p class="ns-note">${esc(W.sendNote)}</p><div class="ns-row">${v.send.map(([value, label]) => btn(`data-sheet-value="send:${value}" data-ns-send="${value}"`, label)).join('')}</div></section>`);
+  parts.push(`<section class="ns-sec" data-ns-sec="send" aria-labelledby="nsSendHead"><div class="ns-head"><h3 class="ns-name" id="nsSendHead">${esc(W.send)}</h3></div><p class="ns-note">${esc(W.sendNote)}</p><div class="ns-row ns-even">${v.send.map(([value, label]) => btn(`data-sheet-value="send:${value}" data-ns-send="${value}"`, label)).join('')}</div></section>`);
   if (v.link) {
     const l = v.link;
-    const act = l.on ? (l.canCopy ? btn('data-ns-act="link-copy"', W.linkCopy) : '') : (l.canOn ? btn('data-ns-act="link-make"', W.linkMake) : '');
-    parts.push(`<section class="ns-sec" data-ns-sec="link" aria-labelledby="nsLinkHead"><div class="ns-head"><h3 class="ns-name" id="nsLinkHead">${esc(W.link)}</h3>${sw('link-toggle', l.on, '링크 공유', W.linkOn, W.linkOff, l.on ? l.canOff : l.canOn)}</div><p class="ns-note">${esc(l.note)}</p>${act ? `<div class="ns-row">${act}</div>` : ''}</section>`);
+    // SHR2: [링크 복사] | [다른 앱으로 공유] 같은 폭 두 단추. 링크가 닫혀 있으면 공유 단추는 흐림(눌러도 아무 일 없음) — 옆 [링크 열고 복사]·스위치로 먼저 연다.
+    const share = l.share ? `<button type="button" class="ns-btn secondary" data-ns-act="link-share"${l.share === 'ready' ? '' : ' disabled aria-describedby="nsLinkNote"'}>${esc(W.linkShare)}</button>` : '';
+    const act = (l.on ? (l.canCopy ? btn('data-ns-act="link-copy"', W.linkCopy) : '') : (l.canOn ? btn('data-ns-act="link-make"', W.linkMake) : '')) + share;
+    parts.push(`<section class="ns-sec" data-ns-sec="link" aria-labelledby="nsLinkHead"><div class="ns-head"><h3 class="ns-name" id="nsLinkHead">${esc(W.link)}</h3>${sw('link-toggle', l.on, '링크 공유', W.linkOn, W.linkOff, l.on ? l.canOff : l.canOn)}</div><p class="ns-note" id="nsLinkNote">${esc(l.note)}</p>${act ? `<div class="ns-row ns-even">${act}</div>` : ''}</section>`);
   }
   if (v.blog) {
     const b = v.blog;
     let body = '';
     if (b.on) {
-      body = `<p class="ns-note" data-ns-blog-where>${esc([b.where, b.stale ? W.blogStale : ''].filter(Boolean).join(' · '))}</p><div class="ns-row">${b.canAgain ? btn('data-ns-act="blog-again"', W.blogAgain, 'primary') : ''}${btn('data-ns-act="blog-view"', W.blogView)}${btn('data-ns-act="blog-copy"', W.blogCopy)}</div>${b.canOff ? `<p class="ns-note">${esc(W.blogNoteOnTail)}</p>` : ''}`;
+      body = `<p class="ns-note" data-ns-blog-where>${esc([b.where, b.stale ? W.blogStale : ''].filter(Boolean).join(' · '))}</p><div class="ns-row ns-even">${b.canAgain ? btn('data-ns-act="blog-again"', W.blogAgain, 'primary') : ''}${btn('data-ns-act="blog-view"', W.blogView)}${btn('data-ns-act="blog-copy"', W.blogCopy)}</div>${b.canOff ? `<p class="ns-note">${esc(W.blogNoteOnTail)}</p>` : ''}`;
     } else if (b.canOn) {
       const pick = b.pickFirst ? '' : `<label class="ns-board"><span class="a11y-only">${esc(W.board)}</span><select data-ns-board>${b.boards.map(x => `<option value="${esc(x.id)}">${esc(W.board)}: ${esc(x.name)}</option>`).join('')}</select></label>`;
       body = `<p class="ns-note">${esc(b.note)}</p><div class="ns-row">${pick}${btn(`data-ns-act="${b.pickFirst ? 'blog-pick' : 'blog-up'}"`, W.blogUp, 'primary')}</div>`;
@@ -91,7 +99,7 @@ export function openNoteSharePanel(trigger, {view, onSend, onAct} = {}) {
     sheet = createChoiceSheet({id: 'noteShareSheet', titleId: 'noteShareSheetTitle', historyKey: 'kptuNoteShare',
       canOpen: () => !!pending, choices: async () => {},
       // 폰·좁은 화면 = 아래에서 올라오는 창, 넓은 화면 = 누른 ⋯ 옆 작은 창(확정 시안 ②·④).
-      anchored: () => window.matchMedia(WIDE_QUERY).matches, width: 320,
+      anchored: () => window.matchMedia(WIDE_QUERY).matches, width: 360, // SHR2: 블로그 세 단추가 같은 폭에서 글자가 잘리지 않게(옛 320)
       render: () => ({title: SHARE_TITLE, html: pending ? panelHtml(pending.view()) : ''}),
       // 보내기·블로그 고르기 창: 공용 고르기 창의 closed()(뒤로가기까지 끝나야 풀림)를 기다린 뒤에 한다 — 그 사이 뜬 확인 창·고르기 창이
       // 늦게 온 창의 뒤로가기를 '취소'로 받아 닫히지 않게(S73-138). 글만 보내기는 누른 효력이 살아 있을 때 바로(폰 기기 공유 창).

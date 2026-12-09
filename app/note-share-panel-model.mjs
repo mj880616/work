@@ -14,13 +14,13 @@ export const SHARE_WORDS = Object.freeze({
   linkNoteOff: '링크를 아는 사람은 로그인 없이 봐요 · 노트를 수정하면 같이 바뀜',
   linkNoteOn: '스위치를 끄면 링크가 닫혀요(받은 사람도 못 봄) · 다시 켜면 같은 링크',
   linkLocked: '잠근 폴더의 노트는 링크를 새로 열지 않아요',
-  linkMake: '링크 열고 복사', linkCopy: '링크 복사',
+  linkMake: '링크 열고 복사', linkCopy: '링크 복사', linkShare: '다른 앱으로 공유',
   blog: '블로그', blogOn: '올라감', blogOff: '안 올림',
   blogNoteOff: '내 블로그 게시판에 올려요 · 누구나 볼 수 있음',
   blogLocked: '잠근 폴더의 노트는 블로그에 새로 올리지 않아요',
   blogNoteOnTail: '스위치를 끄면 블로그에서 내려요(글은 노트에 그대로)',
   blogStale: '노트를 수정한 뒤 아직 안 바꿈',
-  blogUp: '게시', blogAgain: '지금 노트로 바꾸기', blogView: '글 보기', blogCopy: '링크 복사', board: '게시판',
+  blogUp: '게시', blogAgain: '노트로 바꾸기', blogView: '글 보기', blogCopy: '링크 복사', board: '게시판',
 });
 
 // 메뉴 [공유…] 오른쪽 작은 글자 · 노트 읽기 머리 칩: 지금 켜진 것('링크·블로그' · '링크' · '블로그' · '').
@@ -32,13 +32,17 @@ export const shareOnText = state => shareOnParts(state).join('·');
 export const shareChipText = state => { const parts = shareOnParts(state); return parts.length ? ['공유 중', ...parts].join(' · ') : ''; };
 
 // 창 한 번 그릴 값. pub: {ready, state, locked} · blog: {available, post, locked, enabled, boards:[{id,name}], note}.
-export function sharePanelView({pub = {}, blog = {}} = {}) {
+// canShare: 이 화면에 기기 공유 창 길이 있는가(note-share.js canShareLink — 폰 navigator.share 또는 폰 앱 다리, 넓은 화면은 없음).
+// SHR2(요청 #3960): 링크 칸 [링크 복사] | [다른 앱으로 공유] 두 단추. link.share = 'ready'(열린 링크를 공유 창으로) · 'wait'(링크가 닫혀 흐림 —
+// 옆 [링크 열고 복사]나 스위치로 먼저 연다) · ''(그리지 않음: 공유 창 길이 없는 화면, 잠근 폴더에서 새로 열 수 없음·복사도 안 됨).
+export function sharePanelView({pub = {}, blog = {}, canShare = false} = {}) {
   const linkKeys = pub.ready ? pubMenu(pub.state, {locked: !!pub.locked}) : [];
   const linkOn = !!pub.ready && pub.state === PUB_ON;
   const link = pub.ready ? {
     on: linkOn,
     canOn: linkKeys.includes('make'), canOff: linkKeys.includes('stop'), canCopy: linkKeys.includes('copy'),
     note: linkOn ? SHARE_WORDS.linkNoteOn : pub.locked ? SHARE_WORDS.linkLocked : SHARE_WORDS.linkNoteOff,
+    share: !canShare ? '' : linkOn ? (linkKeys.includes('copy') ? 'ready' : '') : (linkKeys.includes('make') ? 'wait' : ''),
   } : null;
   const blogKeys = blog.available ? blogMenu(blog.post, {locked: !!blog.locked}) : [];
   const blogOn = !!blog.available && !!blog.post?.live;

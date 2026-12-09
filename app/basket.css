@@ -774,6 +774,9 @@ html.nb-drag-on, html.nb-drag-on body { overscroll-behavior:none; }
 #noteShareSheet .ns-note { margin:0; font-size:var(--ds-text-meta); color:var(--kptu-muted); line-height:1.45; }
 #noteShareSheet .ns-row { display:flex; flex-wrap:wrap; align-items:center; gap:var(--ds-button-gap,6px); }
 #noteShareSheet .ns-btn { flex:1 1 auto; margin:0; white-space:nowrap; height:var(--ds-compact-height); min-height:var(--ds-compact-height); } /* 한 줄의 주 단추도 옆 단추와 같은 높이 */
+/* SHR2(요청 #3960): 단추만 있는 줄(보내기 셋·링크 둘·블로그 셋)은 같은 폭 — 글자 길이와 상관없이 칸을 똑같이 나눈다(넘치면 말줄임). */
+#noteShareSheet .ns-even > .ns-btn { flex:1 1 0; min-width:0; padding-inline:var(--kptu-space-2,8px); overflow:hidden; text-overflow:ellipsis; }
+#noteShareSheet .ns-btn:disabled { opacity:.45; }
 #noteShareSheet .ns-btn[aria-disabled="true"], #noteShareSheet .ns-switch[aria-disabled="true"] { opacity:.6; pointer-events:none; }
 #noteShareSheet .ns-board { flex:1 1 10em; min-width:0; }
 #noteShareSheet .ns-board select { width:100%; height:var(--ds-compact-height); font-size:var(--ds-text-button); }
