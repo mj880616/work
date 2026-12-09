@@ -2,12 +2,11 @@
 #readingView .rd-wrap{display:grid;grid-template-columns:minmax(0,1fr);gap:0;min-width:0}
 #readingView .rd-form{display:flex;gap:6px;align-items:center;margin:2px 0 4px}
 #readingView .rd-url{flex:1 1 auto;min-width:0;height:var(--ds-compact-height,32px);padding:0 8px;border:.5px solid var(--kptu-border);border-radius:var(--ds-radius-control,8px);background:var(--kptu-surface,transparent);color:var(--kptu-ink);font-size:var(--ds-text-row)}
-/* S68-48 READ-보기탭아래: [전체|안 읽음|밑줄|메모]는 공용 ⑤(.ds-seg) — 여기서는 자리만. 폰·펼친 폴드(~760px)는 ui-standard.css 공용 폰 전환 줄 규칙이
-   하단바 바로 위 가운데로 옮긴다(위쪽 칩 줄 없음). S71-26 SAVED-머리한줄: ＋는 화면 이름 줄 찾기 오른쪽(reading.js toolsBox)이라 목록 머리 줄(.rd-head)은 없다 —
-   PC 틀(761px~)은 탭이 목록 맨 위 한 줄(왼쪽 정렬). */
-@media(min-width:761px){
-  #readingView [data-rd-list]>.rd-switch{display:flex;margin-bottom:calc(var(--ds-view-tabs-below) - var(--ds-seg-hit))} /* 누르는 범위(위아래 --ds-seg-hit)를 뺀 보이는 칸 아래가 옛 머리 줄과 같은 간격 */
-}
+/* RTB2(2026-12-10 사용자 결정, 요청 3992): [밑줄]·[메모]는 [읽기] 아래 막대(read-bar.js .rd-bar)의 칸이 되었고, 이 줄은 저장한 글 안 거르기 [전체 | 안 읽음 n]만 —
+   모든 폭에서 목록 맨 위 한 줄(왼쪽 정렬, 공용 ⑤ .ds-seg). 아래 자리는 막대가 쓴다. S71-26 SAVED-머리한줄: ＋는 화면 이름 줄 찾기 오른쪽(reading.js toolsBox). */
+/* 좁은 폰(두 칸이 아닌 폭)에서 글을 열면(목록 숨김, .rd-reading) 아래 막대(read-bar.js — 이 화면 칸 안)를 두지 않는다 — 옛 목록 안 보기 줄과 같은 조건. */
+@media(max-width:599px){#readingView.rd-reading>.rd-bar{display:none}}
+#readingView [data-rd-list]>.rd-switch{display:flex;width:max-content;margin-bottom:calc(var(--ds-view-tabs-below) - var(--ds-seg-hit))} /* 누르는 범위(위아래 --ds-seg-hit)를 뺀 보이는 칸 아래가 옛 머리 줄과 같은 간격 */
 #readingView .rd-rows{border-top:.5px solid var(--kptu-border)}
 #readingView .rd-row{display:grid;grid-template-columns:8px minmax(0,1fr) auto auto;gap:1px 6px;align-items:center;padding:5px 0;border-bottom:.5px solid var(--kptu-border);font-size:var(--ds-text-row);cursor:pointer}
 #readingView .rd-row.is-open{background:var(--kptu-surface-soft,var(--kptu-primary-soft))}

@@ -46,7 +46,8 @@ test('자리·주인: 세 칸 맨 위 자리는 index.html에, 그리는 주인�
   assert.match(html, /<section id="meetingsView" class="view-panel hidden">\s*<div data-orgbiz-tabs="meetings"><\/div>/);
   assert.match(html, /<div data-orgbiz-tabs="weekly" hidden><\/div>\s*<div id="journalRoot" class="journal"><\/div>/, '주간 보고는 업무일지 칸의 주간 쪽');
   // NAV-파일·읽기합침: 그 뒤에 폰 [파일]·[읽기] 하위 탭 줄 주인(menu-sub-tabs.js)이 같은 묶음으로 붙는다.
-  assert.match(read('app/loader-v2.js'), /import\('\.\/team\.js'\),[\s\S]{0,200}import\('\.\/org-biz-tabs\.js'\),[\s\S]{0,200}import\('\.\/menu-sub-tabs\.js'\)\n  \]\);/);
+  // RTB2: 그 뒤에 [읽기] 아래 막대 주인(read-bar.js)도 같은 묶음으로 붙는다.
+  assert.match(read('app/loader-v2.js'), /import\('\.\/team\.js'\),[\s\S]{0,200}import\('\.\/org-biz-tabs\.js'\),[\s\S]{0,200}import\('\.\/menu-sub-tabs\.js'\),[\s\S]{0,200}import\('\.\/read-bar\.js'\)\n  \]\);/);
   const dom = read('app/org-biz-tabs.js');
   assert.match(dom, /if \(slot\) slot\.hidden = view !== 'weekly';/, '업무일지 칸의 탭 줄은 [주간 보고]일 때만');
   assert.match(dom, /window\.addEventListener\('kptu:view-changed', event => placeHome\(event\.detail\?\.view\)\);/);
@@ -174,7 +175,7 @@ test('NAV-조직사업하위줄: 큰 탭 = [조직·사업] 메뉴 하위 줄(�
   assert.doesNotMatch(model, /\{id: 'team', view: 'team', text: '조직 관리'/);
   assert.match(model, /import \{ITEMS, subsOf\} from '\.\/menu-model\.mjs';/);
   // 폰 하위 탭 줄(menu-sub-tabs.js)은 ownTabs 칸을 빼고, PC 왼쪽 메뉴(index.html)는 빈 상자를 topbar-actions.js가 고친 이름 그대로 그린다.
-  assert.match(read('app/menu-sub-tabs.js'), /ITEMS\.filter\(item => item\.sub && !item\.ownTabs\)/);
+  assert.match(read('app/menu-sub-tabs.js'), /ITEMS\.filter\(item => item\.sub && !item\.ownTabs && !item\.bottomBar\)/); // RTB2: [읽기]는 아래 막대(bottomBar)
   const html = read('app/index.html');
   assert.match(html, /<a class="nav-btn" data-view="team" data-menu-id="team" data-nav-group="team meetings projects weekly" href="\.\/\?view=team">조직·사업<\/a>/);
   assert.match(html, /<div class="nav-sub" role="group" aria-label="조직·사업" data-nav-sub="team"><\/div>/);

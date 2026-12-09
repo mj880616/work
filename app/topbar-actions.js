@@ -13,6 +13,7 @@ import {shellOf} from './app-info-model.mjs'; // S69-34 APP-업데이트확인: 
 import {installPlan,isStandalone,runInstall} from './pwa-install.mjs'; // S63-09 PC도우미구분: PC 브라우저 계정 메뉴 [PC에 앱 설치] // APP-앱내려받기버튼: 계정 메뉴 '앱 내려받기'(윈도우 PC는 보조 프로그램)
 import './keyboard-keys.js'; // UI-PC손맛묶음 ②: 전체 검색 단축키·본문으로 가기·목록 ↑↓·Enter
 import {isWide,placeAnchored,followAnchor,clearAnchored} from './anchored-popup.js';
+import {readTitle,readTitleNode} from './read-title.js'; // RTB2: [읽기] 화면 머리 제목('읽을 거리 ▾' 고르기 단추 · 저장한 글·밑줄·메모)
 // UPDATE-기록숨김(2026-11-28 사용자 결정): 운영자 '업데이트 기록' 줄은 계정 메뉴에 두지 않는다(업데이트 소식만). 줄 만들기·누르기 길은 그대로 두고 이 값 하나로 끈다.
 // 다시 켤 때: true로 바꾸고 app-router.js·view-loader.js VIEW_ALIAS의 updates:'home'을 지운다.
 const UPDATES_LOG_ENTRY=false;
@@ -333,12 +334,21 @@ window.addEventListener('popstate',event=>{if(mobileOpen&&!event.state?.kptuMobi
 const syncKeyboard=()=>window.KPTUA11y?.keyboard?.sync?.();
 menuQuery.addEventListener('change',syncMobile);
 window.addEventListener('kptu:view-changed',event=>{
-  const home=event.detail?.view==='home';
   // APP-위여백: 홈은 본문 맨 위 날짜가 제목이라 폰 머리줄에 쓸 이름이 없다. 이름이 없으면 머리줄 전체가 자리를 비운다(빈 44px+12px 칸이 남지 않게).
   // S71-41 HOME-머리한줄(사용자 요청 11/26): 홈은 머리줄을 두지 않는다 — '전체 검색' 입구는
   // 본문 날짜 줄 끝 돋보기(journal.js). 전체 검색 화면은 이름('검색')이 있어 머리줄(그 칸)이 보인다(이름 글자는 topbar-actions.css가 뺀다).
-  const name=document.querySelector('[data-mobile-view-name]');if(name){name.textContent=home?'':({basket:document.getElementById('basketView')?.dataset.kind==='note'?'노트':'잊지 말기',calendar:'일정',tasks:'할 일',diary:'하루 기록',projects:word('사업영역 관리'),team:'조직·사업',meetings:'조직·사업',weekly:'조직·사업',library:'업무 자료',files:'파일',hwp:'HWP 편집',profile:'내 프로필',updates:'업데이트 기록',whatsnew:'업데이트 소식',lock:'잠금',feedback:'받은 의견',signups:'가입자 현황',blog:'블로그',search:'검색',photos:'사진',calls:'통화',telegram:'텔레그램 소식',arsenal:'아스날',recs:'추천',outside:'읽을 거리',reading:'저장한 글'})[event.detail?.view]||'';const head=name.closest('.mobile-shell-header');if(head)head.hidden=!name.textContent}
+  paintMobileName(event.detail?.view);
 });
+// RTB2(2026-12-10 사용자 결정, 요청 3992): 폰 머리 이름 칸의 유일한 그리는 곳. [읽기] 화면은 read-title.js 마디(읽을 거리 칸은 '읽을 거리 ▾' 고르기 단추,
+// 저장한 글 화면은 지금 보기 이름 — 저장한 글·밑줄·메모), 그 밖은 화면 이름 글자. 저장한 글 보기가 바뀌면(kptu:read-place) 다시 그린다.
+function paintMobileName(view=window.KPTURouter?.current){
+  const name=document.querySelector('[data-mobile-view-name]');if(!name)return;
+  const read=readTitle(view);
+  if(read)name.replaceChildren(readTitleNode(read));
+  else name.textContent=view==='home'?'':({basket:document.getElementById('basketView')?.dataset.kind==='note'?'노트':'잊지 말기',calendar:'일정',tasks:'할 일',diary:'하루 기록',projects:word('사업영역 관리'),team:'조직·사업',meetings:'조직·사업',weekly:'조직·사업',library:'업무 자료',files:'파일',hwp:'HWP 편집',profile:'내 프로필',updates:'업데이트 기록',whatsnew:'업데이트 소식',lock:'잠금',feedback:'받은 의견',signups:'가입자 현황',blog:'블로그',search:'검색',photos:'사진',calls:'통화',telegram:'텔레그램 소식',arsenal:'아스날',recs:'추천',outside:'읽을 거리',reading:'저장한 글'})[view]||'';
+  const head=name.closest('.mobile-shell-header');if(head)head.hidden=!name.textContent;
+}
+window.addEventListener('kptu:read-place',()=>{const v=window.KPTURouter?.current;if(readTitle(v)){paintMobileName(v);paintWhere(v)}});
 // [+ 추가] (UI-디자인손질 8, BASKET-업데이트통합 PR 2, ED③): openWriter('update') opens the update's big window (update-window.js) with no place
 // (= the basket). QUICK-입력정리: [+ 추가] no longer offers it. SHARE-노트로(2026-11-28): the phone widget [업데이트] cell is gone too, so no
 // screen calls KPTUQuickWrite.open('update') now; it stays only because the browser tests open the update window through it (PR 본문 '범위 밖 발견사항').
@@ -635,8 +645,9 @@ function paintWhere(view=window.KPTURouter?.current){
   const groupKey=GROUPS[view]||null;
   if(groupKey)parts.push({name:GROUP_HEAD[groupKey].name,go:GROUP_HEAD[groupKey].view});
   // BASKET-정리함이름: 정리함 and 노트 are two menu items, so the top line names the one shown (no group word).
-  const screenName=view==='basket'&&basketKind==='note'?'노트':VIEW_NAMES[view]||'';
-  parts.push({name:screenName});
+  const read=readTitle(view); // RTB2: [읽기] 화면 이름은 제목 고르기와 같은 뜻(읽을 거리·추천·아스날·저장한 글·밑줄·메모)
+  const screenName=read?read.text:view==='basket'&&basketKind==='note'?'노트':VIEW_NAMES[view]||'';
+  parts.push({name:screenName,read});
   // UI-PC손맛묶음 ⑤: the browser tab names the screen shown (one painter: this one). The open item's name is not put in the tab.
   document.title=screenName?`${screenName} · ${APP_TITLE}`:APP_TITLE;
   // The item open on the right of a left-list / right-detail screen goes last ("담당조직 › 조직명"); the screen word before it
@@ -650,6 +661,7 @@ function paintWhere(view=window.KPTURouter?.current){
     const li=document.createElement('li');
     if(i<parts.length-1&&part.go){const b=document.createElement('button');b.type='button';b.className='topline-where-link';b.dataset.toplineGo=part.go;b.textContent=part.name;li.append(b)}
     else if(i<parts.length-1&&part.step){const b=document.createElement('button');b.type='button';b.className='topline-where-link';b.dataset.toplineStep=part.step;b.dataset.toplineStepView=part.view;b.textContent=part.name;b.title=part.name;li.append(b)}
+    else if(i===parts.length-1&&part.read)li.append(readTitleNode(part.read,{page:true}));
     else{const s=document.createElement('span');if(i===parts.length-1)s.setAttribute('aria-current','page');s.textContent=part.name;if(part.item)s.title=part.name;li.append(s)}
     return li;
   }));

@@ -94,7 +94,20 @@ const filterFromUrl = () => keepFilter(window.KPTURouter?.place?.('reading')?.ta
 function setFilter(v) {
   state.filter = keepFilter(v);
   window.KPTURouter?.setPlace?.('reading', {tab: state.filter === DEFAULT_FILTER ? null : state.filter});
+  // RTB2: 아래 막대(read-bar.js)·머리 제목(topbar-actions.js)이 지금 보기(저장한 글·밑줄·메모)를 다시 그린다.
+  window.dispatchEvent(new CustomEvent('kptu:read-place', {detail: {view: 'reading', tab: state.filter}}));
 }
+// RTB2(2026-12-10 사용자 결정, 요청 3992): 아래 막대 [저장한 글]·[밑줄]·[메모]는 다른 화면에서 이 화면으로 올 때 볼 보기를 한 번 맡겨 둔다
+// (window.KPTUReadingTabAsk — 전체 검색의 KPTUReadingOpen과 같은 한 번 쓰는 부탁). 들어오는 그 자리에서 그 보기로 한 번에 그린다(먼저 [전체]를 그렸다 바꾸지 않음).
+const peekTabAsk = () => { const t = window.KPTUReadingTabAsk; return typeof t === 'string' ? keepFilter(t) : ''; };
+const takeTabAsk = () => { const t = peekTabAsk(); window.KPTUReadingTabAsk = null; return t; };
+// 이 화면에 있을 때 아래 막대를 누르면 보기만 바꾼다(주소 칸만 고침 — 기록 칸을 늘리지 않는 보기 바꾸기 규칙 그대로).
+window.addEventListener('kptu:reading-tab', event => {
+  if (window.KPTURouter?.current !== 'reading') return;
+  const next = keepFilter(event.detail?.tab || DEFAULT_FILTER);
+  if (next === state.filter) return;
+  setFilter(next); drawList();
+});
 // S70-83 고른 폴더도 보기 탭과 같은 방식(주소 ?folder=에만, 기록 칸 늘리지 않음). 폴더 목록을 읽기 전에는 주소 값을 그대로 들고 있다가 읽은 뒤 맞춘다.
 const folderFromUrl = () => String(window.KPTURouter?.place?.('reading')?.folder || '');
 function setFolder(v) {
@@ -273,10 +286,15 @@ function paintList() {
   // S68-48 READ-보기탭아래(명진 11/23 12:42 "안읽음 전체 밑줄도 다른 버튼 있는 메뉴처럼 하단 가운데 정렬"): [안 읽음 n][전체][밑줄]은
   // 위쪽 칩 줄이 아니라 공용 ⑤ 보기 바꾸기(renderFilterChips seg — .ds-seg) 한 줄. 자리는 노트 보기 탭과 같은 공용 규칙(ui-standard.css 폰 전환 줄):
   // 폰·펼친 폴드(~760px) 하단바 바로 위 가운데, PC 틀(761px~) 제목 줄 오른쪽([+ 추가] 앞). 따로 칩 줄은 없다.
-  switchHost ||= el('div', 'rd-switch');
-  renderFilterChips(switchHost, {options: filterOptions(entries, marks ? marks.length : null, memoState().ready ? myMemos().length : null), value: keepFilter(state.filter), label: '저장한 글 보기', seg: true,
-    onChange: v => { setFilter(v); drawList(); }});
-  parts.unshift(switchHost);
+  // RTB2(2026-12-10 사용자 결정, 요청 3992): [밑줄]·[메모]는 [읽기] 아래 막대(read-bar.js)의 칸이 되었다 — 이 줄은 저장한 글 안 거르기 [전체 | 안 읽음 n]만,
+  // 아래가 아니라 목록 맨 위(아래 자리는 막대가 쓴다). 밑줄·메모 보기에서는 이 줄이 없다(그 보기는 내가 남긴 것 모아 보기 — 저장한 글 거르기가 아님).
+  const f = keepFilter(state.filter);
+  if (f === 'all' || f === 'unread') {
+    switchHost ||= el('div', 'rd-switch');
+    renderFilterChips(switchHost, {options: filterOptions(entries).filter(o => o.value === 'all' || o.value === 'unread'), value: f, label: '저장한 글 거르기', seg: true,
+      onChange: v => { setFilter(v); drawList(); }});
+    parts.unshift(switchHost);
+  }
   if (keepFilter(state.filter) === 'marks') { parts.push(marksEl(marks && ranked(marks, h => [h.quote, h.memo, h.source_title]))); box.replaceChildren(...parts); return; }
   if (keepFilter(state.filter) === 'memos') { parts.push(memosEl()); box.replaceChildren(...parts); return; }
   parts.push(folderBoxEl(entries));
@@ -553,11 +571,14 @@ function marksEl(marks) {
   return list;
 }
 // S69-94 NOTE-메모통일 [메모] 탭: 이 화면 글(저장한 글)에 남긴 메모 + 읽을 거리에서 저장한 글(연결된 기사·성명)에 남긴 메모. 노트 [메모]와 같은 줄 부품(memoRowHtml).
+// RTB2(2026-12-10 사용자 결정 "밑줄·메모 = 내가 남긴 것 모아 보기(읽을 거리·저장한 글 어디서 남겼든)"): 읽을 거리 글(기사·성명)에 남긴 메모도 모은다
+// (옛 읽을 거리 화면 안 [메모] 탭이 보던 것 — 그 탭은 없앴다). 읽을 거리 기능이 없다는 답이면 그 글 메모는 빼고(눌러도 열 곳이 없다) 밑줄 규칙(visibleMarks newsOn)과 같게 한다.
 // 줄을 누르면 그 글을 열고 그 메모로 내려가 칠한다. 글이 이 목록에서 삭제됐으면 '원래 기록이 없어요'(메모는 그대로).
 const linkedKeys = () => new Set(state.rows.map(linkOf).filter(Boolean).map(l => `${l.type}:${l.id}`));
 function myMemos() {
   const linked = linkedKeys();
-  return memoRows(memosNow().filter(m => m.target_type === 'reading' || linked.has(`${m.target_type}:${m.target_id}`)));
+  const feed = t => state.marksNewsOn !== false && (t === 'outside' || t === 'news');
+  return memoRows(memosNow().filter(m => m.target_type === 'reading' || feed(m.target_type) || linked.has(`${m.target_type}:${m.target_id}`)));
 }
 const readingMemoExists = m => (m.target_type === 'reading' ? (state.loaded ? !!rowOf(m.target_id) : undefined) : memoExists(m));
 const readingMemoTitle = m => (m.target_type === 'reading' && rowOf(m.target_id) ? lineOf(rowOf(m.target_id)).title : m.target_title);
@@ -1107,7 +1128,7 @@ function takeAsked() {
 }
 
 install(); bind();
-state.filter = filterFromUrl(); state.folder = folderFromUrl();
+state.filter = peekTabAsk() || filterFromUrl(); state.folder = folderFromUrl();
 // RULE-한번에그리기: 첫 읽기·그리기(보기 탭 줄·목록)를 마친 약속을 화면 불러오기 도구(view-loader.js screen)가 기다린 뒤 화면을 보인다.
 // 처음 보일 때는 그 약속을 같이 쓰고(다시 읽지 않음), 그다음 들어올 때부터 다시 읽는다.
 // 두 칸 폭 맨 위 글 저절로 열기(autoOpenTop)·옛 실패 줄 자동 다시 가져오기(autoRefetch)는 이 화면이 지금 화면일 때만이라,
@@ -1115,8 +1136,9 @@ state.filter = filterFromUrl(); state.folder = folderFromUrl();
 const firstDraw = refresh();
 let firstShown = false;
 window.KPTURouter?.on?.('reading', () => {
-  const filter = filterFromUrl(), folder = folderFromUrl(), changed = filter !== state.filter || folder !== state.folder;
+  const asked = takeTabAsk(), filter = asked || filterFromUrl(), folder = folderFromUrl(), changed = filter !== state.filter || folder !== state.folder;
   state.filter = filter; state.folder = folder;
+  if (asked) setFilter(asked); // 맡겨 둔 보기는 주소에도 적는다(새로고침·뒤로 돌아와도 그 보기)
   if (!firstShown) { firstShown = true; if (changed && state.loaded) drawList(); autoOpenTop(); if (state.loaded && !state.failed) void autoRefetch(); void firstDraw.then(takeAsked, takeAsked); return; }
   if (state.loaded) drawList(); void refresh().then(takeAsked);
 });
