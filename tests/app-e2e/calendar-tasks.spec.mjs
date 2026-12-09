@@ -2,8 +2,7 @@ import { test, expect } from '@playwright/test';
 
 // Existing month-view regressions choose month explicitly.
 test.beforeEach(async({page})=>{await installViewPrefsServer(page,{calendar_view:'month'})});
-import { loginEntry } from './helpers/login-entry.mjs';
-import { signInWithSession } from './helpers/session-login.mjs';
+import { openSignedIn } from './helpers/session-login.mjs';
 import { installViewPrefsServer } from './helpers/view-prefs-server.mjs';
 
 // CAL-할일: Google tasks on the month calendar by due date. Pending tasks sit on their due date (overdue ones too), tasks
@@ -48,8 +47,7 @@ async function setup(page,{now=NOW,handler}={}){
   return calls;
 }
 async function login(page){
-  await page.goto(loginEntry(`${TEST_ORIGIN}/app/?view=calendar`));
-  await signInWithSession(page,'qa@example.org');
+  await openSignedIn(page, `${TEST_ORIGIN}/app/?view=calendar`, 'qa@example.org');
   await ready(page);
 }
 async function ready(page){

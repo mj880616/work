@@ -7,7 +7,7 @@
 // 네트워크 없음(지어낸 서버). 주소·메일은 가짜.
 import { appOrigin } from './helpers/test-origin.mjs';
 import { test, expect } from '@playwright/test';
-import { signInWithSession } from './helpers/session-login.mjs';
+import { openSignedIn } from './helpers/session-login.mjs';
 
 const ANDROID = 'Mozilla/5.0 (Linux; Android 14; wv) AppleWebKit/537.36 Chrome/141.0 Mobile Safari/537.36 KPTUAndroid/0.4.4';
 const TOKEN = 'fake_fcm_token-0123456789abcdefghij:XYZ';
@@ -81,8 +81,7 @@ async function boot(page, {app = false, features = ['calls', 'telegram'], mcp = 
     else if (path.startsWith('/functions/')) data = {connected: false, enabled: false, tasks: [], events: [], calendars: []};
     return route.fulfill({status, contentType: 'application/json', body: JSON.stringify(data)});
   });
-  await page.goto(appOrigin + '/app/login/?return=' + encodeURIComponent(appOrigin + '/app/?view=profile'));
-  await signInWithSession(page, user.email);
+  await openSignedIn(page, appOrigin + '/app/?view=profile', user.email);
   await expect(page.locator('#appView')).toHaveClass(/kptu-ui-ready/);
   await expect(page.locator('#psRoot')).toBeVisible({timeout: 15000});
   return state;

@@ -2,8 +2,7 @@ import { test, expect } from '@playwright/test';
 
 // Existing month-view regressions choose month explicitly.
 test.beforeEach(async({page})=>{await installViewPrefsServer(page,{calendar_view:'month'})});
-import { loginEntry } from './helpers/login-entry.mjs';
-import { signInWithSession } from './helpers/session-login.mjs';
+import { openSignedIn } from './helpers/session-login.mjs';
 import { installViewPrefsServer } from './helpers/view-prefs-server.mjs';
 import { answerAsk } from './helpers/small-notice.mjs';
 import { chosenKeys, toggleKeys, removeKey } from './helpers/area-org-picker.mjs';
@@ -50,8 +49,7 @@ async function fixture(page,{width=390,onToggle,holdRead}={}){
     }
     return ok([]);
   });
-  await page.goto(loginEntry(ORIGIN+'/app/?view=calendar'));
-  await signInWithSession(page,'qa@example.org');
+  await openSignedIn(page, ORIGIN+'/app/?view=calendar', 'qa@example.org');
   await expect(page.locator('#appView')).toHaveClass(/kptu-ui-ready/);
   await expect(page.locator('.cal-cell[data-date="2026-10-20"] .cmv-task-count, #calendarGrid .cmv-cell-task[data-calendar-task="cell"]').first()).toBeVisible(); // 폰은 칸 안 할 일 줄(S48-6c)
   return {calls,external};

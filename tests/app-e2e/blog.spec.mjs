@@ -4,7 +4,7 @@
 import { test, expect } from '@playwright/test';
 import { appOrigin } from './helpers/test-origin.mjs';
 import { serveBuiltShell } from './helpers/built-shell.mjs';
-import { signInWithSession } from './helpers/session-login.mjs';
+import { openSignedIn } from './helpers/session-login.mjs';
 import { chooseBasketKind } from './helpers/basket-kind.mjs';
 import { answerAsk } from './helpers/small-notice.mjs';
 
@@ -62,8 +62,7 @@ function blogServer({ features }) {
 }
 async function boot(page, server) {
   await server.install(page);
-  await page.goto(origin + '/app/login/?return=' + encodeURIComponent(origin + '/app/?view=calendar'));
-  await signInWithSession(page, user.email);
+  await openSignedIn(page, origin + '/app/?view=calendar', user.email);
   await expect(page.locator('#appView')).toHaveClass(/kptu-ui-ready/);
 }
 const go = (page, view) => page.evaluate(v => window.KPTURouter.go(v, { source: 'delegated' }), view);

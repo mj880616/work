@@ -1,6 +1,6 @@
 import {test,expect} from '@playwright/test';
 import {bootLibrary,libFolder,SB} from './helpers/library-folder-server.mjs';
-import {signInWithSession} from './helpers/session-login.mjs';
+import { openSignedIn } from './helpers/session-login.mjs';
 import {addReport} from './helpers/report-add.mjs';
 import {folderSheet,sheetRow,sheetGo} from './helpers/folder-sheet.mjs';
 // MTG-정기회의자료폴더(명진 11/24 21:03 "자료실 폴더 이름 중 회의 폴더 이름이 정기 회의 폴더 이름과 같고 매칭이 되어서.
@@ -117,8 +117,7 @@ for(const [label,size,touch] of [['폰 412',{width:412,height:915},true],['PC 12
         {id:'f-b',workspace_id:'mf-ws',project_id:null,parent_id:null,name:'예시 폴더 B',sort_order:2048,created_at:'2026-10-01T00:00:00Z'},
       ]};
       await mockPanel(page,state);
-      await page.goto(`${BASE}/app/login/?return=${encodeURIComponent(`${BASE}/app/?view=meetings`)}`);
-      await signInWithSession(page,'mf@example.org');
+      await openSignedIn(page, `${BASE}/app/?view=meetings`, 'mf@example.org');
       await expect(page.locator('#meetingsView')).toBeVisible({timeout:15000});
       await expect(page.locator('#appView')).toHaveClass(/kptu-ui-ready/,{timeout:15000});
       await addReport(page);

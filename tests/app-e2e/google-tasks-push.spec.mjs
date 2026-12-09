@@ -1,7 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { readFileSync } from 'node:fs';
-import { loginEntry } from './helpers/login-entry.mjs';
-import { signInWithSession } from './helpers/session-login.mjs';
+import { openSignedIn } from './helpers/session-login.mjs';
 import { answerAsk } from './helpers/small-notice.mjs';
 import { OPERATOR_ORG_ORDER } from '../org-order-fixture.mjs';
 import { SHEET, chosenKeys, openPicker, offeredKeys, toggleKeys, removeKey } from './helpers/area-org-picker.mjs';
@@ -50,8 +49,7 @@ async function mock(page){
 }
 
 async function login(page){
-  await page.goto(loginEntry(`${TEST_ORIGIN}/app/?view=calendar`));
-  await signInWithSession(page,'qa@example.org');
+  await openSignedIn(page, `${TEST_ORIGIN}/app/?view=calendar`, 'qa@example.org');
   await expect(page.locator('#appView')).toBeVisible({timeout:10000});
   await expect(page.locator('#appView')).toHaveClass(/kptu-ui-ready/,{timeout:10000});
   await expect.poll(()=>page.evaluate(()=>typeof window.KPTURouter?.go==='function'),{timeout:10000}).toBeTruthy();

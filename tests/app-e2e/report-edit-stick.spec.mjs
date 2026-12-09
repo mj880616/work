@@ -6,7 +6,7 @@
 // ② "버튼 크기 다른 거 수정" — PC 사업 보고 오른쪽 칸 머리 끝 [취소][저장][녹음]이 같은 높이·글자 크기·굵기·모서리·여백, 테두리 없음(창 아래 버튼 줄 가족 .head-btns).
 // PC 1280 마우스, 폰 412(CDP 실제 터치). 서버는 가짜, 글·이름은 모두 합성 값.
 import {test,expect} from '@playwright/test';
-import {signInWithSession} from './helpers/session-login.mjs';
+import { openSignedIn } from './helpers/session-login.mjs';
 import {openMeetingResult} from './helpers/meeting-open.mjs';
 import {finger} from './helpers/finger.mjs';
 import {addReport} from './helpers/report-add.mjs';
@@ -38,8 +38,7 @@ async function boot(page,width){
     if(path.startsWith('/rest/v1/rpc/'))return ok(null);
     return ok([]);
   });
-  await page.goto(`${BASE}/app/login/?return=${encodeURIComponent(BASE+'/app/?view=meetings')}`);
-  await signInWithSession(page,'owner@example.org');
+  await openSignedIn(page, BASE+'/app/?view=meetings', 'owner@example.org');
   await expect(page.locator('#appView')).toHaveClass(/kptu-ui-ready/,{timeout:15000});
   return errors;
 }

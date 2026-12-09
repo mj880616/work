@@ -5,7 +5,7 @@
 // - 다른 화면으로 옮겨도 끝까지, 처리 중에 또 놓아도 줄 세워 받는다.
 // 가짜 서버만 쓴다(운영 서버 호출 없음).
 import {test,expect} from '@playwright/test';
-import {signInWithSession} from './helpers/session-login.mjs';
+import { openSignedIn } from './helpers/session-login.mjs';
 import {openMeetingResult} from './helpers/meeting-open.mjs';
 import {answerAsk} from './helpers/small-notice.mjs';
 import {tinyPdf} from './helpers/tiny-pdf.mjs';
@@ -49,8 +49,7 @@ async function boot(page,{slowUpload=0}={}){
     if(path.startsWith('/rest/v1/rpc/'))return ok(null);
     return ok([]);
   });
-  await page.goto(`${BASE}/app/login/?return=${encodeURIComponent(BASE+'/app/?view=meetings')}`);
-  await signInWithSession(page,'owner@example.org');
+  await openSignedIn(page, BASE+'/app/?view=meetings', 'owner@example.org');
   await expect(page.locator('#appView')).toHaveClass(/kptu-ui-ready/,{timeout:15000});
   return state;
 }
