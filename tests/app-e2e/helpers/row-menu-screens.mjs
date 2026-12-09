@@ -2,6 +2,7 @@
 // open(page, width) → {errors, root, pick?, row?, focus?, dots?}: pick = 그 화면 줄 ⋯, row = 그 ⋯의 줄(마우스 기기에서 ⋯ 대신 우클릭할 자리),
 // focus = 키보드 초점을 둘 곳(Shift+F10), dots = 줄 안의 ⋯(손가락 기기),
 // rowOnly = 마우스 기기(PC)에서 ⋯를 그리지 않고 우클릭·Shift+F10으로 같은 메뉴(UI-PC줄⋯없앰 S73-137, 기준표 C11).
+// holdMenu = 넓은 화면이면 손가락 기기(펼친 폴드)도 ⋯ 없이 꾹 누르기 = 같은 메뉴(PCM2, 꾹 누르기가 고르기·끌기에 쓰이지 않는 줄만).
 import { expect } from '@playwright/test';
 import { bootLibrary, libFolder, libDoc } from './library-folder-server.mjs';
 import { expandLibraryTree } from './library-tree.mjs';
@@ -100,7 +101,8 @@ async function forget(page, width) {
   } });
   await page.evaluate(() => window.KPTURouter.go('basket'));
   await expect(page.locator('#basketView [data-forget-section]')).toBeVisible();
-  return { errors, root: '#basketView [data-forget-section]', pick: '.nbx-more' };
+  // PCM2: 넓은 화면은 줄 ⋯ 없이 줄 우클릭·Shift+F10·손가락 꾹 누르기(holdMenu — 꾹 누르기가 다른 일에 쓰이지 않는 줄).
+  return { errors, root: '#basketView [data-forget-section]', pick: '.nbx-more', row: '[data-nbx-row^="c:"]', focus: '[data-nbx-row^="c:"] [data-nbx-act]', dots: '.nbx-more', rowOnly: true, holdMenu: true };
 }
 
 export const SCREENS = [
@@ -111,5 +113,5 @@ export const SCREENS = [
   ['파일', files, { rowOnly: true }],
   ['노트', notes],
   ['사진', photos],
-  ['잊지 말기', forget],
+  ['잊지 말기', forget, { rowOnly: true, holdMenu: true }],
 ];

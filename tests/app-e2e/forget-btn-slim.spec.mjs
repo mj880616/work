@@ -6,6 +6,7 @@
 import {test, expect} from '@playwright/test';
 import {openHome} from './helpers/home-entry.mjs';
 import {pressRowAct} from './helpers/nbx-act.mjs';
+import {openRowMenuOn} from './helpers/finger.mjs'; // PCM2: 넓은 화면은 줄 ⋯ 없음 — 우클릭·꾹 누르기
 
 const SB = 'https://xmlkxfjeagycwttklxjw.supabase.co';
 const cid = n => `c0000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
@@ -59,7 +60,7 @@ const SHOTS = process.env.S71_FORGET_SHOTS || '';
 for (const width of [1280, 412]) {
   test(`${width}px: AI 제안 줄 ⋯ 메뉴에 [수정해서 할 일로]·[이미 할 일에 있음]이 없다(나머지는 그대로)`, async ({page}) => {
     await fixture(page, width);
-    await line(page, `c:${cid(1)}`).locator('.nbx-more').click();
+    await openRowMenuOn(line(page, `c:${cid(1)}`),'.nbx-more');
     await expect(menu(page)).toBeVisible();
     if (SHOTS) await page.screenshot({path: `docs/design/screens/s71-forget-btn/${SHOTS}/menu-${width}.png`});
     await expect(menu(page).getByRole('button', {name: '수정해서 할 일로'})).toHaveCount(0);

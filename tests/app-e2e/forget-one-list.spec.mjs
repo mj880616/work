@@ -8,6 +8,7 @@
 import {test,expect} from '@playwright/test';
 import {openHome} from './helpers/home-entry.mjs';
 import {pressRowAct} from './helpers/nbx-act.mjs';
+import {openRowMenuOn} from './helpers/finger.mjs'; // PCM2: 넓은 화면은 줄 ⋯ 없음 — 우클릭·꾹 누르기
 const SB='https://xmlkxfjeagycwttklxjw.supabase.co';
 const cid=n=>`c0000000-0000-4000-8000-${String(n).padStart(12,'0')}`;
 const fid=n=>`a0000000-0000-4000-8000-${String(n).padStart(12,'0')}`;
@@ -309,9 +310,9 @@ for(const width of [390,1280])test(`소식 줄 새 기준: 이유 한 줄 + 맞�
   await expect(line(page,`n:${nid(2)}`).locator('[data-nbx-hint]')).toHaveCount(0);
   // FORGET-줄단추정리: 고른 [일정으로]는 ⋯ 안이라 메뉴에서 굵게(줄 ⋯에 그 이름 표시).
   await expect(line(page,`n:${nid(4)}`).locator('[data-nbx-hint]')).toHaveCount(0);
-  await expect(line(page,`n:${nid(4)}`).locator('.nbx-more')).toHaveAttribute('data-nbx-menu-hint','event');
+  expect(await line(page,`n:${nid(4)}`).evaluate(r=>(r.matches('[data-nbx-menu-hint]')?r:r.querySelector('[data-nbx-menu-hint]'))?.dataset.nbxMenuHint)).toBe('event'); // PCM2: 넓은 화면은 ⋯ 대신 줄에
   await expect(line(page,`n:${nid(4)}`).locator('.nbx-acts > button')).toHaveText(['이미 함','참고함','무시','⋯']);
-  await line(page,`n:${nid(4)}`).locator('.nbx-more').click();
+  await openRowMenuOn(line(page,`n:${nid(4)}`),'.nbx-more');
   await expect(page.locator('#forgetRowMenu .nbx-hint')).toHaveText('일정으로');
   const w=await page.locator('#forgetRowMenu .nbx-hint').evaluate(b=>Number(getComputedStyle(b).fontWeight));
   await page.keyboard.press('Escape');
@@ -381,7 +382,7 @@ for(const width of [344,412,884])test(`폰 ${width}(터치): 줄에는 [이미 �
   if(ROW_SHOTS)await page.screenshot({path:`${ROW_SHOTS}/forget-row-phone-${width}.png`});
   await page.screenshot({path:info.outputPath(`forget-row-phone-${width}.png`)});
   // 가족 줄 ⋯: [할 일로][가족 노트에](업무 노트 없음) · 나머지. [무시]는 줄 버튼(가족 상태 dismissed).
-  await line(page,`f:${famId}`).locator('.nbx-more').tap();
+  await openRowMenuOn(line(page,`f:${famId}`),'.nbx-more');
   const menu=page.locator('#forgetRowMenu');
   await expect(menu).toBeVisible();
   expect(await menuTexts(menu)).toEqual(['할 일로','가족 노트에','—','일정으로','다른 노트에']);
@@ -390,14 +391,14 @@ for(const width of [344,412,884])test(`폰 ${width}(터치): 줄에는 [이미 �
   await line(page,`f:${famId}`).locator('[data-nbx-act="dismissed"]').tap();
   await expect.poll(()=>famPatches.length).toBe(1);expect(famPatches[0]).toMatchObject({status:'dismissed'});
   // 텔레그램 줄 [참고함](줄 버튼): 상태 dismissed + 결과 기록 noted. ⋯ 안에는 [참고함]·[무시]가 없다.
-  await line(page,`c:${cid(1)}`).locator('.nbx-more').tap();
+  await openRowMenuOn(line(page,`c:${cid(1)}`),'.nbx-more');
   expect(await menuTexts(menu)).toEqual(['할 일로','업무 노트에','가족 노트에','—','일정으로','다른 노트에']);
   await page.keyboard.press('Escape');await expect(menu).toBeHidden();
   await line(page,`c:${cid(1)}`).locator('[data-nbx-act="noted"]').tap();
   await expect.poll(()=>patches.length).toBe(1);expect(patches[0]).toMatchObject({id:cid(1),body:{status:'dismissed'}});
   await expect.poll(()=>feedback.length).toBe(1);expect(feedback[0]).toMatchObject({outcome:'noted'});
   // 업데이트 줄 ⋯(정리함 메뉴): 맨 위 같은 세 줄 · 가는 줄 · 지금 목록 그대로. [참고함]·[보류로](=[무시])는 없다. [무시]는 줄 버튼 = 보류.
-  await line(page,`u:${uid(1)}`).locator('.nbx-more').tap();
+  await openRowMenuOn(line(page,`u:${uid(1)}`),'.nbx-more');
   const umenu=page.locator('#basketRowMenu');
   await expect(umenu).toBeVisible();
   expect(await menuTexts(umenu)).toEqual(['할 일로','업무 노트에','가족 노트에','—','복사','수정','연결하기','일정으로','노트로','하루 기록으로','사업 보고로 옮기기','업무일지에 남기기','삭제']);
@@ -502,19 +503,19 @@ for(const width of [344,412,1280])test(`FORGET-줄단추정리 ${width}px: 줄 [
   // AI 제안·텔레그램 줄 ⋯: 맨 위 세 줄, 가는 줄 뒤 [일정으로][다른 노트에], [참고함]·[무시]·[이미 함] 없음.
   const menu=page.locator('#forgetRowMenu');
   const items=async()=>menu.locator('button, hr').evaluateAll(xs=>xs.map(x=>x.tagName==='HR'?'—':x.textContent.trim()));
-  await line(page,`c:${cid(1)}`).locator('.nbx-more').click();await expect(menu).toBeVisible();
+  await openRowMenuOn(line(page,`c:${cid(1)}`),'.nbx-more');await expect(menu).toBeVisible();
   expect(await items()).toEqual(['할 일로','업무 노트에','가족 노트에','—','일정으로','다른 노트에']);
   await page.keyboard.press('Escape');await expect(menu).toBeHidden();
-  await line(page,`c:${cid(3)}`).locator('.nbx-more').click();await expect(menu).toBeVisible();
+  await openRowMenuOn(line(page,`c:${cid(3)}`),'.nbx-more');await expect(menu).toBeVisible();
   expect(await items()).toEqual(['할 일로','업무 노트에','가족 노트에','—','일정으로','다른 노트에','내 일 아님']);
   await page.keyboard.press('Escape');await expect(menu).toBeHidden();
   // 가족 줄: 업무 노트로 보내지 않으므로 [업무 노트에] 없음(FORGET-업무노트).
-  await line(page,`f:${famId}`).locator('.nbx-more').click();await expect(menu).toBeVisible();
+  await openRowMenuOn(line(page,`f:${famId}`),'.nbx-more');await expect(menu).toBeVisible();
   expect(await items()).toEqual(['할 일로','가족 노트에','—','일정으로','다른 노트에']);
   await page.keyboard.press('Escape');await expect(menu).toBeHidden();
   // 업데이트 줄 ⋯(basket.js 메뉴): 맨 위 같은 세 줄 · 가는 줄 · 나머지, [참고함]·[보류로](=[무시]) 없음.
   const umenu=page.locator('#basketRowMenu');
-  await line(page,`u:${uid(1)}`).locator('.nbx-more').click();await expect(umenu).toBeVisible();
+  await openRowMenuOn(line(page,`u:${uid(1)}`),'.nbx-more');await expect(umenu).toBeVisible();
   const u=await umenu.locator('button, hr').evaluateAll(xs=>xs.map(x=>x.tagName==='HR'?'—':x.textContent.trim()));
   expect(u.slice(0,4)).toEqual(['할 일로','업무 노트에','가족 노트에','—']);
   expect(u).not.toContain('참고함');expect(u).not.toContain('보류로');expect(u).not.toContain('무시');expect(u).not.toContain('이미 함');
@@ -522,7 +523,7 @@ for(const width of [344,412,1280])test(`FORGET-줄단추정리 ${width}px: 줄 [
 });
 test('FORGET-줄단추정리 412: 가족 기능이 없으면 ⋯ 맨 위는 [할 일로][업무 노트에]만',async({page})=>{
   await fixture(page,{width:412,features:['telegram']});
-  await line(page,`c:${cid(1)}`).locator('.nbx-more').click();
+  await openRowMenuOn(line(page,`c:${cid(1)}`),'.nbx-more');
   const menu=page.locator('#forgetRowMenu');await expect(menu).toBeVisible();
   expect(await menu.locator('button, hr').evaluateAll(xs=>xs.map(x=>x.tagName==='HR'?'—':x.textContent.trim()))).toEqual(['할 일로','업무 노트에','—','일정으로','다른 노트에']);
 });

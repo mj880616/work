@@ -77,7 +77,7 @@ for(const width of [390,884,1440])test(`업무 줄 [노트로]: 줄 아래 작�
   await expect(quick(page).locator('[data-edw-target]')).toHaveText('새 노트 ▾');
   await expect(quick(page).locator('[data-edw-folder]')).toHaveText('01. 업무메모 ▾');
   await expect(quick(page).locator('[data-nq-text]')).toHaveValue(/가짜 요청 하나/);
-  const at=await page.evaluate(()=>{const row=document.querySelector('[data-nbx-row^="c:"]'),shown=e=>e&&e.getClientRects().length&&getComputedStyle(e).display!=='none'?e:null,b=(shown(row.querySelector('[data-nbx-act="note"]'))||row.querySelector('.nbx-more')).getBoundingClientRect(),q=document.querySelector('[data-note-quick]').getBoundingClientRect();
+  const at=await page.evaluate(()=>{const row=document.querySelector('[data-nbx-row^="c:"]'),shown=e=>e&&e.getClientRects().length&&getComputedStyle(e).display!=='none'?e:null,b=(shown(row.querySelector('[data-nbx-act="note"]'))||row.querySelector('.nbx-more')||row).getBoundingClientRect(),q=document.querySelector('[data-note-quick]').getBoundingClientRect();
     const tab=parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--kptu-mobile-tab-height'))||0;
     return {bb:b.bottom,bt:b.top,qt:q.top,qb:q.bottom,ql:q.left,qr:q.right,w:innerWidth,h:innerHeight,tab};});
   expect(at.qt>=at.bb-1||at.qb<=at.bt+1).toBeTruthy();

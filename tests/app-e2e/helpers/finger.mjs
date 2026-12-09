@@ -10,11 +10,25 @@ export async function finger(page) {
 export async function fingerIfPhone(page, width) {
   if (Number(width) <= 760) await finger(page);
 }
-// 줄 메뉴 열기(기기 가리지 않음): 그 줄 안 ⋯가 보이면(손가락 기기) 누르고, 없으면(마우스 기기 — ⋯를 그리지 않음) 그 줄을 우클릭한다.
+// PCM2 꾹 누르기(손가락): 줄 가운데를 손가락으로 ms 동안 움직이지 않고 누른 뒤 뗀다(CDP 손가락 — 화면에는 pointerType 'touch').
+export async function holdTouch(locator, ms = 650) {
+  const page = locator.page();
+  await locator.scrollIntoViewIfNeeded();
+  const b = await locator.boundingBox();
+  const x = b.x + Math.min(b.width / 2, 40), y = b.y + b.height / 2;
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y, id: 1 }] });
+  await page.waitForTimeout(ms);
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  await cdp.detach();
+}
+// 줄 메뉴 열기(기기 가리지 않음): 그 줄 안 ⋯가 보이면(손가락 폰) 누르고, 없으면 — 마우스가 있으면 그 줄 우클릭,
+// 마우스 없는 넓은 화면(펼친 폴드, PCM2 꾹 누르기 = 메뉴)이면 그 줄 꾹 누르기.
 // row: 줄 Locator, dots: 그 줄 안 ⋯ 선택자.
 export async function openRowMenuOn(row, dots) {
   const more = row.locator(dots).first();
   if (await more.count() && await more.isVisible()) { await more.click(); return 'dots'; }
+  if (!await row.page().evaluate(() => matchMedia('(any-pointer:fine)').matches)) { await holdTouch(row); return 'hold'; }
   // 따로 스크롤하지 않는다: click이 스스로 화면 안으로 옮기고, 그 사이 줄이 다시 그려지면(서버 설정 도착 등) 새 줄을 다시 찾는다.
   // (전에 부르던 scrollIntoViewIfNeeded는 다시 그려진 순간 떨어진 줄을 잡아 'not attached'로 실패했다 — 반복 시험 80번 중 1번.)
   await row.click({ button: 'right', position: { x: 10, y: 6 } });
