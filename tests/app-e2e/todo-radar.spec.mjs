@@ -1,6 +1,7 @@
 import {test,expect} from '@playwright/test';
 import {openHome, openQuickBox } from './helpers/home-entry.mjs';
 import {pressRowAct} from './helpers/nbx-act.mjs';
+import {openRowMenuOn} from './helpers/finger.mjs'; // PCM2: 넓은 화면은 줄 ⋯ 없음 — 우클릭·꾹 누르기
 // JOURNAL-챙길것 / AI-서버연동 S5 → HOME-업무일지홈(2026-10-30): 홈·업무일지의 '챙길 것' 상자는 화면째 없앴다. 남은 것:
 // ① 그날 이 탭에서 홈을 처음 열 때 서버에 한 번 찾기(D7, home-summary.js → todo-radar.js autoFindToday)
 // ② 홈 [하루] 카드 맨 위 '나한테 온 요청' 상자(S52-09) + 맨 아래 흐린 한 줄 '챙길 것 n · 정리 안 된 것 n ›'(누르면 정리함)
@@ -111,7 +112,7 @@ for(const width of [390,1280])test(`정리함: the suggested due is in the small
  // 2026-11-27 사용자 결정: [할 일로]는 바로 만들지 않고 고쳐 쓰는 할 일 창을 연다(옛 ⋯ [수정해서 할 일로]와 합침). 저장해야 만들어지고 줄이 빠진다.
  for(const [n,title,links] of [[1,'가상 의견 제출',[]],[2,'가상 조직 회신',[{organization_id:ORG}]]]){
   // FORGET-줄단추정리: [할 일로]는 ⋯ 맨 위.
-  await tap(page,line(page,n).locator('.nbx-more'),width);await tap(page,page.locator('#forgetRowMenu [data-nbx-menu-act="task"]'),width);
+  await openRowMenuOn(line(page,n),'.nbx-more');await tap(page,page.locator('#forgetRowMenu [data-nbx-menu-act="task"]'),width);
   await expect(page.locator('#gtTaskModal:not(.hidden)')).toHaveCount(1);
   await expect(page.locator('#gtEditTitle')).toHaveValue(title);
   expect(creates.length).toBe(n-1);
@@ -155,7 +156,7 @@ for(const width of [390,1280])test(`정리함: [이미 함] moves the row to 이
  await openInbox(page);
  await expect(page.locator('#basketView')).not.toContainText('지난주 잊지 말기');
  const row=line(page,2);
- await expect(row.locator('.nbx-acts > button')).toHaveText(['이미 함','참고함','무시','⋯']);
+ await expect(row.locator('.nbx-acts > button')).toHaveText(width<=760?['이미 함','참고함','무시','⋯']:['이미 함','참고함','무시']); // PCM2: 넓은 화면은 줄 ⋯ 없음
  expect(await noWideScroll(page)).toBe(true);
  await tap(page,btn(row,'이미 함'),width);
  await expect(row).toHaveCount(0);
@@ -170,7 +171,7 @@ for(const width of [390,1280])test(`정리함: [이미 함] moves the row to 이
  const back=line(page,2);
  await expect(back).toBeVisible();
  // [할 일로]: 할 일 창이 제목으로 채워져 열리고, 저장 전에는 상태를 바꾸지 않는다(⋯ 안 [수정해서 할 일로]는 없앴다).
- await tap(page,back.locator('.nbx-more'),width);await tap(page,page.locator('#forgetRowMenu [data-nbx-menu-act="task"]'),width); // FORGET-줄단추정리: ⋯ 맨 위
+ await openRowMenuOn(back,'.nbx-more');await tap(page,page.locator('#forgetRowMenu [data-nbx-menu-act="task"]'),width); // FORGET-줄단추정리: ⋯ 맨 위
  await expect(page.locator('#gtTaskModal')).toBeVisible();
  await expect(page.locator('#gtEditTitle')).toHaveValue('가상 조직 회신');
  expect(f.calls.patch).toHaveLength(2);

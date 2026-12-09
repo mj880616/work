@@ -7,6 +7,7 @@
 import {test,expect} from '@playwright/test';
 import {openHome} from './helpers/home-entry.mjs';
 import {pressRowAct} from './helpers/nbx-act.mjs';
+import {fingerIfPhone} from './helpers/finger.mjs'; // PCM2·C11: 폰 폭 시험은 손가락 기기(좁은 마우스 창은 줄 ⋯ 없음)
 const SB='https://xmlkxfjeagycwttklxjw.supabase.co';
 const id=n=>`f0000000-0000-4000-8000-${String(n).padStart(12,'0')}`;
 const FOLDER='a0000000-0000-4000-8000-000000000001',LIST='b0000000-0000-4000-8000-000000000001';
@@ -16,8 +17,9 @@ const NOTES=()=>[
 ];
 const LIST_DOC={v:'ed1',doc:{type:'doc',content:[{type:'paragraph',attrs:{style:'body2'},content:[{type:'text',text:'☐ 예전 줄 (통화 10/1)'}]}]}};
 
-async function fixture(page,{features=['calls','telegram','family'],notes=NOTES(),width=390,folders=[{id:FOLDER,parent_id:null,name:'가족',sort_order:0,created_at:'2026-10-01T00:00:00Z'}],lists=[]}={}){
+async function fixture(page,{features=['calls','telegram','family'],notes=NOTES(),width=390,touch=false,folders=[{id:FOLDER,parent_id:null,name:'가족',sort_order:0,created_at:'2026-10-01T00:00:00Z'}],lists=[]}={}){
   await page.setViewportSize({width,height:860});
+  if(touch)await fingerIfPhone(page,width); // 폰 ⋯ 모양을 보는 시험만 손가락 기기(좁은 마우스 창은 줄 ⋯ 없음 — C11)
   const patches=[],reads=[],notePosts=[],notePatches=[],folderPosts=[];
   const noteRows=new Map(lists.map(l=>[l.id,{...l}]));
   await openHome(page,{beforeLoad:async()=>{
@@ -68,7 +70,7 @@ test('운영자 기능 family가 없으면 가족 줄도 표 읽기도 없다',a
 });
 
 test('한 목록의 가족 줄: [할 일로][일정으로][가족 노트에][이미 함][참고함] ×, 예정만 작은 글자, [기억만]·[기억] 없음, 글은 글자로만',async({page})=>{
-  const {reads}=await fixture(page);
+  const {reads}=await fixture(page,{touch:true});
   await expect(box(page).locator('[data-forget-src="family"]')).toHaveCount(2);
   expect(reads[0]).toMatchObject({status:'eq.new',select:'id,kind,body,said_when,firmness,origin,origin_day,status,created_at'});
   // V89-HM2: 업무·가족 두 묶음의 접는 머리 줄(data-nbx-kind)은 있다. 줄 안의 접기(옛 '기억만')·[기억] 단추는 없다.
@@ -91,7 +93,7 @@ test('한 목록의 가족 줄: [할 일로][일정으로][가족 노트에][이
 });
 
 test('접은 폰 폭(344): 줄 버튼 [이미 함][참고함][무시] ⋯ 가 한 줄(공용 줄 버튼, FORGET-줄단추정리), 가로 넘침 없음',async({page})=>{
-  await fixture(page,{width:344});
+  await fixture(page,{width:344,touch:true});
   const first=box(page).locator(`[data-nbx-row="f:${id(1)}"]`);
   await expect(first.locator('.nbx-acts button:visible')).toHaveText(['이미 함','참고함','무시','⋯']);
   const mids=await first.locator('.nbx-acts button:visible').evaluateAll(bs=>bs.map(b=>{const r=b.getBoundingClientRect();return r.top+r.height/2;}));
