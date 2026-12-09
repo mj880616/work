@@ -269,3 +269,18 @@ export function draftOf(src, quote) {
   const s = cleanSource(src) || {};
   return {quote: cleanQuote(quote), memo: null, source_title: s.title || null, source_media: s.media || null, source_date: s.date || null, source_url: s.url || null, ...(s.part ? {source_part: s.part} : {})};
 }
+// MML1(요청 3961 '메모를 밑줄처럼'): 메모 하나가 달린 형광 줄 — memosOfRow의 거꾸로. 같은 글(대상 종류·id)의 형광 줄 중
+// 메모의 고른 글(quote)이 그 줄 글 안에 드는 것, 여럿이면 가장 좁게 덮는 줄(memosOfRow와 같은 판정 — 목록 줄의 색 막대가 그 형광 색).
+// 고른 글이 없는 메모(글 전체에 단 메모)·옛 밑줄 줄만 있는 글은 null. 순수 계산.
+export function markOfMemo(memo, marks) {
+  if (!memo || typeof memo.quote !== 'string') return null;
+  const q = strip(memo.quote);
+  if (!q) return null;
+  let best = null, bestLen = Infinity;
+  for (const h of Array.isArray(marks) ? marks : []) {
+    if (!isHighlight(h) || h.source_type !== memo.target_type || h.source_id !== memo.target_id || typeof h.quote !== 'string') continue;
+    const mine = strip(h.quote);
+    if (mine && mine.includes(q) && mine.length < bestLen) { best = h; bestLen = mine.length; }
+  }
+  return best;
+}

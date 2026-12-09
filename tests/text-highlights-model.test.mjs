@@ -80,7 +80,7 @@ test('note is a highlight source; source tag; quote gone when the note text chan
 });
 
 // S70-16 UI-형광펜: 같은 표의 모양(mark_kind)·색(mark_color) 칸 — DB 검사(20261125113000)와 같은 값.
-import {MARK_COLORS, OLD_MARK_COLORS, MARK_COLOR_NAMES, markColor, markToken, isNewColor, memoQuote, memoSpots, memosUnderMark, isHighlight, isCollected, lastColor, highlightAt, DEFAULT_COLOR, rowColorClass, memosOfRow} from '../app/text-highlights-model.mjs';
+import {MARK_COLORS, OLD_MARK_COLORS, MARK_COLOR_NAMES, markColor, markToken, isNewColor, memoQuote, memoSpots, memosUnderMark, isHighlight, isCollected, lastColor, highlightAt, DEFAULT_COLOR, rowColorClass, memosOfRow, markOfMemo} from '../app/text-highlights-model.mjs';
 test('highlight body: kind and one of eight colors, no memo; plain underline sends no new columns', () => {
   const src = {type: 'brief', id: ID, title: '자료'};
   const pen = highlightBody(WS, src, '칠한 글', {prefix: '앞', suffix: '뒤'}, '메모는 빠짐', {kind: 'highlight', color: 'green'});
@@ -264,4 +264,25 @@ test('자리를 못 찾을 때 안내 글', () => {
   assert.equal(partGoneLine('summary', 2), '요약이 새로 만들어져 형광펜 2개 자리를 못 찾았어요 · 형광펜·메모는 밑줄 목록에 그대로 있어요');
   assert.equal(partGoneLine('implications', 1), '시사점이 새로 만들어져 형광펜 1개 자리를 못 찾았어요 · 형광펜·메모는 밑줄 목록에 그대로 있어요');
   assert.equal(partGone('summary'), '요약이 새로 만들어져 형광펜 자리를 못 찾았어요 · 형광펜은 그대로 있어요');
+});
+
+// MML1(요청 #3961 '메모를 밑줄처럼'): 메모 모아 보기 줄의 색 막대 = 그 메모가 달린 형광 줄(memosOfRow의 거꾸로 — 가장 좁게 덮는 줄).
+test('MML1: 메모가 달린 형광 줄 찾기(색 막대)', () => {
+  const S = 'f0000000-0000-4000-8000-000000000001', O = 'f0000000-0000-4000-8000-000000000002';
+  const pen = (id, quote, color = 'yellow') => ({id, quote, source_type: 'outside', source_id: S, mark_kind: 'highlight', mark_color: color});
+  const memo = (quote, id2 = S, type = 'outside') => ({id: 'm', quote, body: '메모', target_type: type, target_id: id2});
+  const big = pen('big', '첫 문장이에요. 둘째 문장이에요.', 'green'), small = pen('small', '둘째 문장이에요.', 'deep_pink');
+  const marks = [big, small, {...pen('old', '첫 문장이에요.'), mark_kind: null}];
+  assert.equal(markOfMemo(memo('첫 문장이에요.'), marks)?.id, 'big'); // 옛 밑줄 줄은 색 막대 대상 아님
+  assert.equal(markOfMemo(memo('둘째  문장이에요.'), marks)?.id, 'small'); // 빈칸 무시 · 가장 좁게 덮는 줄
+  assert.equal(rowColorClass(markOfMemo(memo('둘째 문장이에요.'), marks)), 'hl-c-deep-pink');
+  // memosOfRow와 같은 판정(같은 줄에 붙는다).
+  for (const q of ['첫 문장이에요.', '둘째 문장이에요.']) { const h = markOfMemo(memo(q), marks); assert.deepEqual(memosOfRow(h, [memo(q)], marks).length, 1); }
+  assert.equal(markOfMemo(memo('없는 글'), marks), null);
+  assert.equal(markOfMemo(memo('첫 문장이에요.', O), marks), null); // 다른 글
+  assert.equal(markOfMemo(memo('첫 문장이에요.', S, 'reading'), marks), null); // 다른 종류
+  assert.equal(markOfMemo(memo(null), marks), null); // 글 전체에 단 메모 = 기본 톤다운 막대
+  assert.equal(markOfMemo(memo('  '), marks), null);
+  assert.equal(markOfMemo(null, marks), null);
+  assert.equal(markOfMemo(memo('첫 문장이에요.'), null), null);
 });
