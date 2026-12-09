@@ -800,7 +800,10 @@ export function renderWeekly(host, model, esc, orgUi = {}, execUi = {}, memoryUi
         const what = el('td', 'journal-weekly-what');
         const when = el('span', 'journal-sched-time', p.time || ''); when.dataset.journalScheduleTime = '';
         const main = el('span', 'journal-sched-main'), line = el('span', 'journal-sched-title');
-        if (item.open?.id && !item.hand) { const b = el('button', 'journal-weekly-open', p.title); b.type = 'button'; b.dataset.journalWeeklyEvent = item.open.id; b.dataset.journalWeeklyCalendar = item.open.calendarId || 'primary'; b.setAttribute('aria-label', `${item.what} (일정 열기)`); line.append(b); }
+        // WEEKLY-줄눌러고치기(이슈 3818): 줄(내용)을 누르면 그 자리에서 바로 고친다 — 줄 ⋯ [수정]과 같은 칸·같은 저장(journal.js 가 줄 빈 곳 누름도 같은 길로 보냄).
+        //   달력의 그 일정을 여는 길은 줄 ⋯ [일정 열기]로 옮겼다(누르기가 고치기가 되었으므로). 키보드는 이 내용 단추 하나.
+        if (p.title && (item.hand || item.key)) { const b = el('button', 'journal-weekly-open', p.title); b.type = 'button'; if (item.hand) b.dataset.journalHandFix = `calendar:${item.hand}`; else b.dataset.journalScheduleFix = item.key; b.setAttribute('aria-label', `수정: ${item.what}`); line.append(b); }
+        else if (item.open?.id && !item.hand) { const b = el('button', 'journal-weekly-open', p.title); b.type = 'button'; b.dataset.journalWeeklyEvent = item.open.id; b.dataset.journalWeeklyCalendar = item.open.calendarId || 'primary'; b.setAttribute('aria-label', `${item.what} (일정 열기)`); line.append(b); }
         else line.append(p.title);
         if (item.hand) { const tag = el('span', 'journal-exec-carried', HAND_TAG); tag.title = '손으로 더한 줄 — 한글 파일 표에도 들어가요'; tag.dataset.journalScheduleHand = ''; line.append(' ', tag); }
         // S53-1 WEEKLY-고침표시빼기: 고친 줄은 '고침' 꼬리표 없이 고친 값만(줄 높이 가지런히). 원래 값은 줄 ⋯ [원래 값 보기]·[이번 주만 원래대로].
@@ -819,6 +822,7 @@ export function renderWeekly(host, model, esc, orgUi = {}, execUi = {}, memoryUi
         // 고친 줄은 그 앞에 [원래 값 보기](표 아래 한 줄에 '원래: …').
         else if (item.key && !editKey) owner.append(rowMore(doc, {label:`일정 수정·빼기: ${item.what}`, data:{journalScheduleMore:''}, items:[
           {text:'수정', data:{journalScheduleFix:item.key}, aria:`일정 수정: ${item.what}`},
+          ...(item.open?.id ? [{text:'일정 열기', data:{journalWeeklyEvent:item.open.id, journalWeeklyCalendar:item.open.calendarId || 'primary'}, aria:`일정 열기: ${item.what}`}] : []),
           ...(item.changed ? [{text:'원래 값 보기', data:{journalSchedulePeek:item.key}, aria:`원래 값 보기: ${item.what}`}] : []),
           ...(item.changed || (item.memo?.title && !item.edited) ? [{text:'이번 주만 되돌리기', data:{journalScheduleOrigin:item.key}, aria:`이번 주만 원래 값으로: ${item.title}`}] : []),
           {text:'빼기', data:{journalScheduleDrop:item.key}, danger:true, aria:`이번 주 보고에서 빼기: ${item.what}`}]}));

@@ -136,7 +136,7 @@ test('browser-e2e reports on every main PR and decides from the change scope', (
   const pullRequest = on.match(/^  pull_request:\n([\s\S]*?)(?=^  \S)/m)?.[1] ?? '';
   assert.match(pullRequest, /^    branches:\n      - main\n/m);
   assert.doesNotMatch(pullRequest, /paths/);
-  // 초안 PR은 화면 시험을 건너뛰고 초안을 풀면 다시 돈다(S54-01, tests/security/ci-draft-e2e-skip.test.mjs).
+  // 초안 PR은 관련 시험만, 전체는 준비됨 때(CI-초안관련만, tests/security/ci-draft-e2e-skip.test.mjs·tests/ci-e2e-draft-plan.test.mjs).
   assert.match(pullRequest, /^    types: \[opened, synchronize, reopened, ready_for_review\]\n/m);
   assert.doesNotMatch(source, /pull_request_target|paths-ignore/);
   assert.match(on, /^  push:\n    branches:\n      - main\n    paths:\n/m);
@@ -153,17 +153,18 @@ test('browser-e2e reports on every main PR and decides from the change scope', (
   assert.match(decide, /git diff --no-renames --name-only -z "\$BASE_SHA\.\.\.\$HEAD_SHA"/);
   // PR은 고친 파일 → 관련 시험(scripts/ci/e2e-select.mjs 한 곳). PR 밖(merge_group·push·schedule·수동)은 늘 전체.
   assert.match(decide, /node scripts\/ci\/e2e-select\.mjs \/tmp\/e2e-changed-files \/tmp\/e2e-select\.json/);
-  assert.match(decide, /event \$EVENT_NAME: complete browser E2E"\n\s+\{\n\s+echo "e2e=true"; echo "full=true"; echo "shards=\[\$\(seq -s, 1 16\)\]"; echo "specs=tests\/app-e2e"/);
+  assert.match(decide, /event \$EVENT_NAME: complete browser E2E"\n\s+\{\n\s+echo "e2e=true"; echo "full=true"; echo "deferred=false"; echo "shards=\[\$\(seq -s, 1 16\)\]"; echo "specs=tests\/app-e2e"/);
+  assert.match(decide, /node scripts\/ci\/e2e-select\.mjs --plan \/tmp\/e2e-select\.json "\$PR_DRAFT" "\$GITHUB_OUTPUT"/);
   for (const use of decide.matchAll(/uses: (\S+)/g)) assert.match(use[1], /@[0-9a-f]{40}$/);
   assert.equal([...decide.matchAll(/uses: /g)].length, 2, 'only checkout and setup-node');
 
-  assert.match(jobs['browser-e2e-shard'], /^    needs: changes\n    if: needs\.changes\.outputs\.e2e == 'true' && \(github\.event_name != 'pull_request' \|\| github\.event\.pull_request\.draft == false\)\n/m);
+  assert.match(jobs['browser-e2e-shard'], /^    needs: changes\n    if: needs\.changes\.outputs\.e2e == 'true'\n/m);
   // 시작 시간 측정은 전체일 때만(관련 시험만 도는 PR은 건너뛰고 merge queue에서 돈다).
-  assert.match(jobs['startup-benchmark'], /^    needs: changes\n    if: needs\.changes\.outputs\.full == 'true' && \(github\.event_name != 'pull_request' \|\| github\.event\.pull_request\.draft == false\)\n/m);
+  assert.match(jobs['startup-benchmark'], /^    needs: changes\n    if: needs\.changes\.outputs\.full == 'true'\n/m);
 
   const aggregate = jobs['browser-e2e'];
-  assert.match(aggregate, /^    if: always\(\) && \(github\.event_name != 'pull_request' \|\| github\.event\.pull_request\.draft == false\)\n    needs: \[changes, browser-e2e-shard, startup-benchmark\]\n/m);
-  const order = ['"$CHANGES_RESULT" != "success"', '"$E2E_NEEDED" = "false"', '"$E2E_NEEDED" != "true"', 'test "$SHARD_RESULT" = "success"', 'if [ "$E2E_FULL" = "true" ]; then', 'test "$BENCHMARK_RESULT" = "success"', 'test "$BENCHMARK_RESULT" = "skipped"'];
+  assert.match(aggregate, /^    if: always\(\)\n    needs: \[changes, browser-e2e-shard, startup-benchmark\]\n/m);
+  const order = ['"$CHANGES_RESULT" != "success"', '"$E2E_DEFERRED" = "true"', '"$E2E_NEEDED" = "false"', '"$E2E_NEEDED" != "true"', 'test "$SHARD_RESULT" = "success"', 'if [ "$E2E_FULL" = "true" ]; then', 'test "$BENCHMARK_RESULT" = "success"', 'test "$BENCHMARK_RESULT" = "skipped"'];
   const positions = order.map(text => aggregate.indexOf(text));
   assert.ok(positions.every(position => position >= 0), 'aggregate checks decision, need and shard result');
   assert.deepEqual([...positions].sort((a, b) => a - b), positions);

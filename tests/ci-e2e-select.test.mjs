@@ -318,7 +318,8 @@ test('전체 갈래 수: workflow의 seq와 MAX_SHARDS가 같고 동시 실행 �
   const {readFileSync} = await import('node:fs');
   const wf = readFileSync('.github/workflows/app-e2e-check.yml', 'utf8');
   const seqs = [...wf.matchAll(/seq -s, 1 (\d+)/g)].map(m => Number(m[1]));
-  assert.ok(seqs.length >= 2);
+  // PR 전체는 prPlan(MAX_SHARDS)이 정하고, PR 밖(push·밤 정기·수동·merge_group) 전체만 workflow의 seq로 남는다(CI-초안관련만).
+  assert.ok(seqs.length >= 1);
   for (const n of seqs) assert.equal(n, MAX_SHARDS);
   assert.ok(MAX_SHARDS < 20);
 });
