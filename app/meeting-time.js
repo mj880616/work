@@ -5,8 +5,16 @@ const KST=9*3600000,DAY=86400000;
 const pad=n=>String(n).padStart(2,'0');
 const instant=value=>new Date(typeof value==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(value)?value+'T00:00:00+09:00':value);
 const partsFormatter=new Intl.DateTimeFormat('en-CA',{timeZone:TIME_ZONE,year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'});
+// V93-PF1(요청 3880): 한국은 1988년 10월 뒤로 서머타임이 없어 늘 UTC+9다. 그 뒤 시각은 덧셈으로 나눈다(Intl.formatToParts는 한 번에
+// 수십 마이크로초라, 주간 보고처럼 자료 수백 개 × 7일을 날짜로 가르는 화면에서 수 초가 들었다). 그 앞 시각·잘못된 값은 전처럼 Intl로(같은 값·같은 오류).
+const FIXED_KST_FROM=Date.UTC(1990,0,1);
 export function seoulParts(value=new Date()){
-  const parts=partsFormatter.formatToParts(instant(value));
+  const at=instant(value),ms=at.getTime();
+  if(ms>=FIXED_KST_FROM){
+    const d=new Date(ms+KST);
+    return {year:d.getUTCFullYear(),month:d.getUTCMonth(),day:d.getUTCDate(),hour:d.getUTCHours(),minute:d.getUTCMinutes(),second:d.getUTCSeconds(),weekday:d.getUTCDay()};
+  }
+  const parts=partsFormatter.formatToParts(at);
   const p=Object.fromEntries(parts.map(x=>[x.type,x.value]));
   return {year:+p.year,month:+p.month-1,day:+p.day,hour:+p.hour,minute:+p.minute,second:+p.second,weekday:new Date(Date.UTC(+p.year,+p.month-1,+p.day)).getUTCDay()};
 }
