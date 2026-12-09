@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>시안 — 읽기 탭 줄을 엄지 닿는 아래로</title>
+<style>
+/* 시안(RTB1 ②, 요청 #3992, 2026-12-10). 고르기 전 시안이다 — 앱 코드가 부르지 않는다. 합성 자료만 쓴다(실제 기사·사람·단체 이름 없음).
+   폰 세로 412px를 300px로 줄여 그림(비율 같음). 폴드 펼침 884px는 PC 틀이라 따로 한 장. */
+:root{--bg:#f4f4f2;--surface:#fff;--ink:#222;--muted:#6b6b66;--line:#d6d6d0;--pick:#e4e8ef;--pick-ink:#1f2d4a;--navy:#2b3a5c}
+*{box-sizing:border-box}
+body{margin:0;padding:20px 16px 40px;background:var(--bg);color:var(--ink);font:14px/1.45 system-ui,"Noto Sans KR",sans-serif}
+h1{font-size:16px;margin:0 0 4px}
+h2{font-size:14px;margin:28px 0 8px}
+p.note{margin:0 0 16px;color:var(--muted);font-size:12px;max-width:880px}
+.row{display:flex;flex-wrap:wrap;gap:24px;align-items:flex-start}
+figure{margin:0}
+figcaption{margin:0 0 8px;font-weight:700;font-size:13px;max-width:300px}
+figcaption small{display:block;font-weight:400;color:var(--muted);font-size:12px}
+.phone{position:relative;width:300px;height:580px;border:1px solid #bdbdb6;border-radius:18px;background:var(--surface);overflow:hidden}
+.head{display:flex;align-items:center;gap:6px;height:40px;padding:0 10px;white-space:nowrap}
+.head .name{font-weight:700;font-size:14px}
+.head .new{font-size:11px;color:var(--muted)}
+.head .sp{flex:1}
+.ico{min-width:20px;height:22px;color:var(--muted);display:inline-flex;align-items:center;justify-content:center;font-size:13px}
+.drop{font-size:11px;color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:2px 6px}
+.seg{display:inline-flex;border-radius:6px;overflow:hidden;box-shadow:inset 0 0 0 1px var(--line)}
+.seg b{display:inline-flex;align-items:center;justify-content:center;font-weight:400;color:var(--muted);background:var(--surface);box-shadow:inset 0 0 0 1px var(--line);margin-left:-1px;height:28px;padding:0 10px;font-size:12px}
+.seg b.on{background:var(--navy);color:#fff;font-weight:700}
+.seg.soft b.on{background:var(--pick);color:var(--pick-ink)}
+.seg.sm b{height:22px;padding:0 7px;font-size:11px}
+.seg.top{margin:4px 10px 6px}
+.list{padding:2px 10px}
+.item{padding:7px 0;border-bottom:1px solid #ececE8;font-size:12.5px}
+.item em{display:block;font-style:normal;color:var(--muted);font-size:10.5px}
+.dock{position:absolute;left:0;right:0;display:flex;align-items:center;justify-content:center;background:var(--surface)}
+.dock.d1{bottom:44px;height:42px}
+.dock.d2{bottom:86px;height:40px}
+.nav{position:absolute;left:0;right:0;bottom:0;height:44px;display:flex;border-top:1px solid var(--line);background:var(--surface)}
+.nav span{flex:1;display:flex;align-items:center;justify-content:center;font-size:11px;color:var(--muted)}
+.nav span.on{color:var(--pick-ink);font-weight:700}
+.tag{position:absolute;font-size:10px;color:#a33;border:1px dashed #a33;border-radius:4px;padding:1px 5px;background:#fff}
+.pop{position:absolute;left:10px;top:38px;width:150px;background:var(--surface);border:1px solid var(--line);border-radius:8px;box-shadow:0 6px 18px rgba(0,0,0,.12);font-size:12.5px;padding:4px 0}
+.pop div{padding:6px 12px}.pop div.on{background:var(--pick);color:var(--pick-ink);font-weight:700}
+.wide{position:relative;width:640px;height:420px;border:1px solid #bdbdb6;border-radius:14px;background:var(--surface);overflow:hidden;display:flex}
+.side{width:140px;border-right:1px solid var(--line);padding:10px 8px;font-size:12px}
+.side div{padding:5px 8px;border-radius:6px;color:var(--muted)}
+.side .sub{padding-left:18px;font-size:11.5px}
+.side .on{background:var(--pick);color:var(--pick-ink);font-weight:700}
+.main{flex:1;position:relative}
+table{border-collapse:collapse;font-size:12.5px;margin-top:8px;max-width:880px}
+td,th{border:1px solid var(--line);padding:6px 8px;text-align:left;vertical-align:top;background:var(--surface)}
+th{background:#ecece8}
+</style>
+</head>
+<body>
+<h1>읽기 — 탭 줄 [읽을 거리·추천·저장한 글·아스날]을 엄지 닿는 아래로</h1>
+<p class="note">폰 세로(412px, 그림은 300px로 줄임). 탭 색은 PR #3994로 이미 통일된 모양(고른 탭만 진함). 결정 장부와 맞춤: [읽기]는 좌우 밀기로 탭을 옮기지 않는다(RSW1 — 눌러서만), 떠 있는 막대·팝업은 하단바에 가리지 않는다(P3), 아래 떠 있는 줄 자리는 [조직·사업] 큰 탭 아래로(V90-TB1, 승인 시안 <code>docs/design/approved/org-biz-tabs-bottom.html</code>)와 같은 자리.</p>
+
+<div class="row">
+
+<figure>
+<figcaption>① 지금<small>탭 줄이 맨 위 둘째 줄 — 엄지가 닿지 않음. 아래 떠 있는 막대는 [글·밑줄·메모]</small></figcaption>
+<div class="phone">
+  <div class="head"><span class="name">읽을 거리</span><span class="new">새 글 12</span><span class="sp"></span><span class="ico">⌕</span><span class="drop">매체: 언론 전체 ▾</span><span class="ico">⋯</span></div>
+  <div class="seg top"><b class="on">읽을 거리</b><b>추천</b><b>저장한 글</b><b>아스날</b></div>
+  <div class="list">
+    <div class="item">합성 기사 제목 하나 — 첫 문장 요약<em>합성 매체 · 2시간 전</em></div>
+    <div class="item">합성 기사 제목 둘 — 첫 문장 요약<em>합성 매체 · 3시간 전</em></div>
+    <div class="item">합성 기사 제목 셋 — 첫 문장 요약<em>합성 매체 · 5시간 전</em></div>
+    <div class="item">합성 기사 제목 넷 — 첫 문장 요약<em>합성 매체 · 어제</em></div>
+  </div>
+  <div class="dock d1"><div class="seg soft"><b class="on">글</b><b>밑줄</b><b>메모</b></div></div>
+  <div class="nav"><span>홈</span><span>노트</span><span>일정</span><span class="on">읽기</span><span>메뉴</span></div>
+</div>
+</figure>
+
+<figure>
+<figcaption>A. 탭은 아래 떠 있는 막대, [글·밑줄·메모]는 머리 줄 작은 고르기 <small>(추천) 맨 위 둘째 줄이 사라져 목록이 한 줄 더 보임. 떠 있는 막대 한 줄 그대로</small></figcaption>
+<div class="phone">
+  <div class="head"><span class="name">읽을 거리</span><span class="new">12</span><span class="sp"></span><span class="seg soft sm"><b class="on">글</b><b>밑줄</b><b>메모</b></span><span class="ico">⌕</span><span class="drop">언론 ▾</span><span class="ico">⋯</span></div>
+  <div class="list">
+    <div class="item">합성 기사 제목 하나 — 첫 문장 요약<em>합성 매체 · 2시간 전</em></div>
+    <div class="item">합성 기사 제목 둘 — 첫 문장 요약<em>합성 매체 · 3시간 전</em></div>
+    <div class="item">합성 기사 제목 셋 — 첫 문장 요약<em>합성 매체 · 5시간 전</em></div>
+    <div class="item">합성 기사 제목 넷 — 첫 문장 요약<em>합성 매체 · 어제</em></div>
+    <div class="item">합성 기사 제목 다섯 — 첫 문장 요약<em>합성 매체 · 어제</em></div>
+  </div>
+  <div class="dock d1"><div class="seg"><b class="on">읽을 거리</b><b>추천</b><b>저장한 글</b><b>아스날</b></div></div>
+  <div class="nav"><span>홈</span><span>노트</span><span>일정</span><span class="on">읽기</span><span>메뉴</span></div>
+  <span class="tag" style="right:8px;top:44px">머리 줄: 매체는 짧은 이름 '언론 ▾'</span>
+</div>
+</figure>
+
+<figure>
+<figcaption>B. 아래 막대 두 줄 (위 탭, 아래 글·밑줄·메모)<small>둘 다 엄지 자리. 대신 아래가 한 줄 더 가려 목록이 덜 보임</small></figcaption>
+<div class="phone">
+  <div class="head"><span class="name">읽을 거리</span><span class="new">새 글 12</span><span class="sp"></span><span class="ico">⌕</span><span class="drop">매체: 언론 전체 ▾</span><span class="ico">⋯</span></div>
+  <div class="list">
+    <div class="item">합성 기사 제목 하나 — 첫 문장 요약<em>합성 매체 · 2시간 전</em></div>
+    <div class="item">합성 기사 제목 둘 — 첫 문장 요약<em>합성 매체 · 3시간 전</em></div>
+    <div class="item">합성 기사 제목 셋 — 첫 문장 요약<em>합성 매체 · 5시간 전</em></div>
+    <div class="item">합성 기사 제목 넷 — 첫 문장 요약<em>합성 매체 · 어제</em></div>
+  </div>
+  <div class="dock d2"><div class="seg"><b class="on">읽을 거리</b><b>추천</b><b>저장한 글</b><b>아스날</b></div></div>
+  <div class="dock d1"><div class="seg soft"><b class="on">글</b><b>밑줄</b><b>메모</b></div></div>
+  <div class="nav"><span>홈</span><span>노트</span><span>일정</span><span class="on">읽기</span><span>메뉴</span></div>
+</div>
+</figure>
+
+<figure>
+<figcaption>C. 제목 '읽을 거리 ▾'를 눌러 탭 고르기<small>줄 하나 아낌. 그러나 고르는 곳은 여전히 맨 위이고 한 번 더 눌러야 함</small></figcaption>
+<div class="phone">
+  <div class="head"><span class="name">읽을 거리 ▾</span><span class="new">새 글 12</span><span class="sp"></span><span class="ico">⌕</span><span class="drop">매체: 언론 전체 ▾</span><span class="ico">⋯</span></div>
+  <div class="list">
+    <div class="item">합성 기사 제목 하나 — 첫 문장 요약<em>합성 매체 · 2시간 전</em></div>
+    <div class="item">합성 기사 제목 둘 — 첫 문장 요약<em>합성 매체 · 3시간 전</em></div>
+    <div class="item">합성 기사 제목 셋 — 첫 문장 요약<em>합성 매체 · 5시간 전</em></div>
+    <div class="item">합성 기사 제목 넷 — 첫 문장 요약<em>합성 매체 · 어제</em></div>
+    <div class="item">합성 기사 제목 다섯 — 첫 문장 요약<em>합성 매체 · 어제</em></div>
+  </div>
+  <div class="pop"><div class="on">읽을 거리</div><div>추천</div><div>저장한 글</div><div>아스날</div></div>
+  <div class="dock d1"><div class="seg soft"><b class="on">글</b><b>밑줄</b><b>메모</b></div></div>
+  <div class="nav"><span>홈</span><span>노트</span><span>일정</span><span class="on">읽기</span><span>메뉴</span></div>
+</div>
+</figure>
+
+</div>
+
+<h2>폴드 펼침 884px</h2>
+<p class="note">761px 이상은 PC 틀이라 탭 줄 대신 왼쪽 메뉴 [읽기] 아래 하위 줄로 오간다. 세 안 모두 이 폭은 지금 그대로다(A를 고르면 [글·밑줄·메모]만 머리 줄로 — 폰과 같은 자리 규칙, '화면 전용 단추는 맨 윗줄 오른쪽' V90-TB2와 같음).</p>
+<div class="wide">
+  <div class="side"><div>홈</div><div>노트</div><div>일정</div><div>파일</div><div>읽기</div><div class="sub on">읽을 거리</div><div class="sub">추천</div><div class="sub">저장한 글</div><div class="sub">아스날</div></div>
+  <div class="main">
+    <div class="head"><span class="name">읽을 거리</span><span class="new">새 글 12</span><span class="sp"></span><span class="seg soft sm"><b class="on">글</b><b>밑줄</b><b>메모</b></span><span class="ico">⌕</span><span class="drop">매체: 언론 전체 ▾</span><span class="ico">⋯</span></div>
+    <div class="list">
+      <div class="item">합성 기사 제목 하나 — 첫 문장 요약<em>합성 매체 · 2시간 전</em></div>
+      <div class="item">합성 기사 제목 둘 — 첫 문장 요약<em>합성 매체 · 3시간 전</em></div>
+      <div class="item">합성 기사 제목 셋 — 첫 문장 요약<em>합성 매체 · 5시간 전</em></div>
+      <div class="item">합성 기사 제목 넷 — 첫 문장 요약<em>합성 매체 · 어제</em></div>
+    </div>
+    <span class="tag" style="left:8px;bottom:8px">884px · A 안 기준(머리 줄에 [글·밑줄·메모])</span>
+  </div>
+</div>
+
+<h2>견주기</h2>
+<table>
+<tr><th></th><th>엄지로 탭 바꾸기</th><th>목록 보이는 양</th><th>결정 장부</th><th>비슷한 앞 결정</th></tr>
+<tr><td>A</td><td>닿음(한 번)</td><td>지금보다 한 줄 많음</td><td>RSW1(눌러서만)·P3(하단바 위) 맞음</td><td>[조직·사업] 큰 탭 아래로 + 보기 고르기는 머리 줄(V90-TB1, 승인됨)과 같은 짜임</td></tr>
+<tr><td>B</td><td>닿음(한 번)</td><td>지금과 비슷(아래 한 줄 더 가림)</td><td>맞음. 떠 있는 막대 두 줄은 앞 사례 없음</td><td>없음</td></tr>
+<tr><td>C</td><td>안 닿음(두 번)</td><td>지금보다 한 줄 많음</td><td>맞음</td><td>없음 — 숨은 메뉴라 '지금 어느 탭인지'가 덜 보임</td></tr>
+</table>
+<p class="note"><b>추천: A.</b> 가장 자주 하는 탭 바꾸기가 엄지 자리로 오고, 맨 위 줄이 하나 줄어 목록이 더 보이며, 이미 승인한 [조직·사업] 아래 탭(V90-TB1)과 같은 자리·같은 부품이라 앱 안에서 모양이 하나로 맞는다. [글·밑줄·메모]는 읽을 거리 화면 안에서만 쓰는 보기 고르기라 머리 줄 작은 고르기로 충분하다. 다른 하위 탭 화면(저장한 글·추천·아스날)은 머리 줄 자기 단추 그대로이고 탭 줄만 아래에 같은 자리로 선다.</p>
+</body>
+</html>
