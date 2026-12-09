@@ -78,6 +78,7 @@ import { bandOf, reachOf, inside, distTo, pickHover, HOVER_LEAVE_MS } from './ho
 import { pastedText, pastePlace, nextPastePlace, BOARD_CLIP, copyBoxes, readClip, clipOrigin, placeAll, PASTE_STEP } from './note-board-paste-model.mjs';
 import { HANDLES, HANDLE_NAMES, FRAME_LIMITS, SNAP_PX, resizeRect, snapMove, arrowStep, sizePatch } from './note-board-frame-model.mjs';
 import { cardLabel, placeFields } from './note-board-model.mjs';
+import { canSwap, swapPlan } from './note-board-swap-model.mjs';
 import { isPointEnd, pointRect, endPatch, SHAPE_NAMES as LINE_SHAPE_NAMES } from './note-board-links-model.mjs';
 import { isFree, SHAPE_KINDS, SHAPE_KIND_NAMES, PALETTE, NONE, STROKE_WIDTHS, ALPHAS, ALIGNS, ALIGN_NAMES, LINE_KINDS, LINE_KIND_NAMES,
   colorVar, lineVar, decorStyle, lookAttrs, shapeSvgPoints, zFront, zBack, zIndexes, duplicateSpec, newShapeSpec, newLineSpec } from './note-board-decor-model.mjs';
@@ -226,7 +227,7 @@ export function mountNoteBoard(box, {esc, cardText, onMenu = () => {}, onCardLab
       if (cd.length && !onPlaceBack(cd)) return {status:'failed', message:'일부는 되돌리지 못했어요.'};
       return true;
     };
-    recordUndo({label:historyLabel(b.items), undo:run('before'), redo:run('after')});
+    recordUndo({label:b.label || historyLabel(b.items), undo:run('before'), redo:run('after')});
   }
   const textTracked = (id, patch) => {
     const t = textShadow.get(id); if (!t || t.pending || !patch || Object.keys(patch).every(k => k === 'ord')) return; // 형제 순서 다시 매기기만은 만들기의 뒷일
@@ -984,7 +985,7 @@ export function mountNoteBoard(box, {esc, cardText, onMenu = () => {}, onCardLab
   // ---- 카드 끌기(폰: 바로 끌기·꾹 누른 뒤 끌기 둘 다, 꾹 누르고 떼면 고르기만) ----
   function cancelDrag() {
     if (!drag) return;
-    clearTimeout(drag.timer); stopEdge(); paintGuides([]);
+    clearTimeout(drag.timer); stopEdge(); paintGuides([]); markDrop(null);
     const {card, place, id, group = [], textIds} = drag; drag = null; dragOn(false);
     card.classList.remove('nb-dragging', 'nb-held'); card.style.left = `${place.x}px`; card.style.top = `${place.y}px`; raise(card, place.z);
     repaintLinesOf(id);
@@ -1012,7 +1013,11 @@ export function mountNoteBoard(box, {esc, cardText, onMenu = () => {}, onCardLab
   function follow() {
     const p = pointOf(drag.last);
     let nx = clampCoord(drag.place.x + p.x - drag.start.x), ny = clampCoord(drag.place.y + p.y - drag.start.y);
-    const s = drag.last.altKey ? {dx:0, dy:0, guides:[]} : snapFor({...rectOf(drag.place), x:nx, y:ny}, drag.skip); // Alt = 맞춤선에 붙지 않음
+    // BOARD-자리바꾸기: 카드 하나만 끌 때, 손가락·마우스 아래 다른 칸이 있으면 자리 바꾸기 표시(맞춤선은 쉰다).
+    let hit = null;
+    if (!drag.group?.length && !drag.textIds?.size) { const s = swapHitAt(p, new Set([drag.id, ...descendants(tree, drag.id)])); if (s && swapOk(drag.id, s)) hit = {id:s, zone:'swap'}; }
+    markDrop(hit);
+    const s = hit || drag.last.altKey ? {dx:0, dy:0, guides:[]} : snapFor({...rectOf(drag.place), x:nx, y:ny}, drag.skip); // Alt = 맞춤선에 붙지 않음
     nx = clampCoord(nx + s.dx); ny = clampCoord(ny + s.dy); paintGuides(s.guides);
     drag.now = {...drag.place, x:nx, y:ny};
     drag.card.style.left = `${nx}px`; drag.card.style.top = `${ny}px`;
@@ -1027,6 +1032,7 @@ export function mountNoteBoard(box, {esc, cardText, onMenu = () => {}, onCardLab
   function finishDrag(e) {
     const d = drag; stopEdge(); clearTimeout(d.timer);
     if (d.moving) follow();
+    const drop = d.drop; markDrop(null);
     drag = null; dragOn(false); paintGuides([]); placeBar();
     d.card.classList.remove('nb-dragging', 'nb-held');
     for (const g of d.group || []) cardEls.get(g.id)?.classList.remove('nb-dragging');
@@ -1038,6 +1044,7 @@ export function mountNoteBoard(box, {esc, cardText, onMenu = () => {}, onCardLab
       return; // 짧게 누르고 뗌 = 열기(click이 맡는다)
     }
     suppressUntil = Date.now() + 400;
+    if (drop?.zone === 'swap' && swapItems(d.id, drop.id)) return;
     const dx = d.now.x - d.place.x, dy = d.now.y - d.place.y, top = topZ(places), next = movedTo(d.place, dx, dy, top);
     const before = new Map(places); // 옮기기 전 자리(아직 저장 안 된 칸은 이 자리로 함께 저장)
     places.set(d.id, {...next, saved:true});
@@ -1196,13 +1203,48 @@ export function mountNoteBoard(box, {esc, cardText, onMenu = () => {}, onCardLab
   }
 
   // ---- 상자: 끌어 옮기기 = 그 가지째(폰: 바로 끌기·꾹 누른 뒤 끌기, 꾹 누르고 떼면 고르기만, 짧게 누르면 고르기·고른 것을 다시 누르면 고치기) ----
-  const dropClasses = ['nb-drop-in', 'nb-drop-before', 'nb-drop-after'];
+  // BOARD-자리바꾸기: swap = 그 칸과 자리 바꾸기(옅은 테두리). 상자 끌기(tdrag)·카드 끌기(drag) 둘 다 이 표시 하나를 쓴다.
+  const dropClasses = ['nb-drop-in', 'nb-drop-before', 'nb-drop-after', 'nb-drop-swap'];
+  let dropMark = null;
   function markDrop(next) {
-    const old = tdrag?.drop;
-    if (old && (!next || old.id !== next.id || old.zone !== next.zone)) textEls.get(old.id)?.classList.remove(...dropClasses);
-    if (tdrag) tdrag.drop = next;
-    if (old && (!next || old.id !== next.id)) cardEls.get(old.id)?.classList.remove('nb-drop-in');
-    if (next) (textEls.get(next.id) || cardEls.get(next.id))?.classList.add(`nb-drop-${next.zone}`); // S71-51: 카드 위에 놓을 때도 표시
+    const old = dropMark, elOf = id => textEls.get(id) || cardEls.get(id);
+    if (old && (!next || old.id !== next.id || old.zone !== next.zone)) elOf(old.id)?.classList.remove(...dropClasses);
+    dropMark = next || null;
+    if (tdrag) tdrag.drop = dropMark;
+    if (drag) drag.drop = dropMark;
+    if (next) elOf(next.id)?.classList.add(`nb-drop-${next.zone}`); // S71-51: 카드 위에 놓을 때도 표시
+  }
+  // ---- BOARD-자리바꾸기(요청 #3675, 2026-12-09 사용자 결정 "시안대로 확정"): 칸 하나를 다른 칸 가운데에 놓으면 두 칸이 자리를 맞바꾸고 선도 맞바꿔 이어받는다 ----
+  // 계산은 note-board-swap-model.mjs. 여러 개 고른 채 끌기는 바꾸지 않는다(지금처럼 함께 옮기기). 저장은 서버 셋(상자 줄·카드 자리·선 끝) — 같은 순간에 보내 되돌리기·다시 실행이 한 번.
+  const kidsOf = id => childrenOf(tree, id).map(k => k.id).filter(k => k !== DRAFT);
+  function swapNode(id) {
+    if (places.has(id)) return isShown(id) ? {id, card:true, rect:rectOf(places.get(id)), parent:null, own:true} : null;
+    const t = textById.get(id), r = lay.rects.get(id); if (!t || t.pending || !r || id === DRAFT) return null;
+    const parent = tree.parentOf.get(id) || null;
+    return {id, card:false, rect:{x:r.x, y:r.y, w:r.w, h:r.h}, parent, parentCard:!!t.parent_card, ord:t.ord ?? null, side:t.side ?? null, pinned:!!t.pinned, own:!parent || (!!t.pinned && frameReady())};
+  }
+  const swapOk = (a, b) => !opts.pickActive && canSwap(swapNode(a), swapNode(b), {canMap:mapReady() && canMap(), kidsOf});
+  // 판 좌표 p 아래 칸(skip 빼고, 보이는 카드·상자 중 가운데가 가장 가까운 것).
+  function swapHitAt(p, skip) {
+    const rects = new Map();
+    for (const [id] of cardEls) if (!skip.has(id) && places.has(id) && isShown(id)) rects.set(id, rectOf(places.get(id)));
+    for (const [id, r] of lay.rects) if (!skip.has(id) && id !== DRAFT && textEls.has(id) && textById.has(id) && !textById.get(id).pending) rects.set(id, r);
+    return dropTarget(rects, p, new Set(), () => true, 0)?.id || null;
+  }
+  function swapItems(aId, bId) {
+    const a = swapNode(aId), b = swapNode(bId), map = mapReady() && canMap();
+    if (!canSwap(a, b, {canMap:map, kidsOf})) return false;
+    const plan = swapPlan(a, b, {kidsOf, links, map, frame:frameReady()});
+    if (plan.cards.length) {
+      const before = new Map(places), next = plan.cards.map(c => { const p = places.get(c.id); return [c.id, movedTo(p, c.x - p.x, c.y - p.y, (p.z ?? 0) - 1)]; });
+      for (const [id, np] of next) { places.set(id, {...np, saved:true}); before.set(id, {...np, saved:true}); const el = cardEls.get(id); if (el) { el.style.left = `${np.x}px`; el.style.top = `${np.y}px`; } }
+      next.forEach(([id, np], i) => onMove(id, np, i ? new Map() : before));
+      for (const [id] of next) repaintLinesOf(id);
+    }
+    if (plan.texts.length === 1) onTextChange(plan.texts[0].id, plan.texts[0].patch); else if (plan.texts.length) onTextsChange(plan.texts); else relayout();
+    for (const {id, patch} of plan.links) { const l = links.find(k => k.id === id); if (l && lineEls.has(id)) paintLine({...l, ...patch}); onLinkChange(id, patch); }
+    if (batch) batch.label = '자리 바꾸기';
+    return true;
   }
   function cancelTextDrag() {
     if (!tdrag) return;
@@ -1225,6 +1267,11 @@ export function mountNoteBoard(box, {esc, cardText, onMenu = () => {}, onCardLab
       if (all) for (const n of shown) if (isShown(n.id) && places.has(n.id)) others.set(n.id, rectOf(placeOfNow(n.id)));
       hit = dropTarget(others, p, new Set(), id => places.has(id) || !tree.parentOf.has(id));
       if (hit && !places.has(hit.id) && !canAttach(tree, tdrag.id, hit.id)) hit = null;
+    }
+    // BOARD-자리바꾸기: 하나만 끌 때 다른 칸 가운데 = 자리 바꾸기(위·아래 끝 = 앞·뒤 형제는 그대로). 바꿀 수 없는 짝(가지 상자 → 카드)만 예전처럼 그 아래 가지로.
+    if (!tdrag.cards.length && tdrag.group.length <= 1) {
+      if (hit?.zone === 'in') { if (swapOk(tdrag.id, hit.id)) hit = {id:hit.id, zone:'swap'}; }
+      else if (!hit) { const s = swapHitAt(p, tdrag.ids); if (s && swapOk(tdrag.id, s)) hit = {id:s, zone:'swap'}; }
     }
     markDrop(hit);
     const lead = lay.rects.get(tdrag.id);
@@ -1255,6 +1302,7 @@ export function mountNoteBoard(box, {esc, cardText, onMenu = () => {}, onCardLab
     }
     suppressUntil = Date.now() + 400;
     const id = d.id, t = textById.get(id), r = lay.rects.get(id); if (!t || !r) { relayout(); return; }
+    if (drop?.zone === 'swap') { if (!swapItems(id, drop.id)) relayout(); return; }
     if (drop) { attachTo(id, drop, pointOf(e)); return; }
     // 함께 고른 카드·상자: 같은 만큼(카드는 카드 자리, 상자는 movePatches).
     if (d.cards.length) {
