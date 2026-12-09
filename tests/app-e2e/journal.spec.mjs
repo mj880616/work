@@ -4802,6 +4802,43 @@ for(const width of [412,1440])test(`[주간 정리] 칸 줄: 빈 줄 섞인 칸�
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
  expect(f.errors).toEqual([]);
 });
+// STAB7: 화면을 연 뒤 늦게 온 읽기(지난주 사업장 구성)가 [주간 정리]를 통째로 다시 그려도, 이미 잡은(초점) 줄 ⠿ 손잡이 초점이 남아
+// 위 화살표가 그 줄을 옮긴다. 전에는 다시 그리며 칸 자리가 잠깐 떼어져 초점이 화면 바탕으로 빠지고 화살표가 아무 일도 하지 않았다(CI 간헐 실패 원인).
+test('[주간 정리] 칸 줄 ⠿: 늦게 온 읽기로 다시 그려도 잡은 손잡이 초점이 남아 화살표로 옮겨짐 1280',async({page})=>{
+ const f=await hwpxFixture(page,{width:1280});
+ // 늦게 올 읽기: 지난주 사업장 구성(week_start=lt.) — 붙잡아 두었다가 손잡이에 초점을 준 뒤 풀어 준다.
+ let hold=null;
+ await page.route(u=>u.origin===SB&&u.pathname==='/rest/v1/app_weekly_exec_requests',async r=>{
+  const late=r.request().method()==='GET'&&String(new URL(r.request().url()).searchParams.get('week_start')).startsWith('lt.');
+  if(hold&&late){const h=hold;h.seen();await h.wait;}
+  return r.fallback();
+ });
+ await openJournal(page,1280);await openWeekly(page);await openDraft(page);
+ const a1=flowCell(page,'사업영역 가 › 세부 과제 가-1');
+ await a1.getByRole('button',{name:/칸에 줄 추가$/}).click();
+ await a1.locator('[data-flow-input]').fill('둘째 줄');await a1.locator('[data-flow-input]').press('Enter');
+ await expect(cellLines(a1)).toHaveText(['- 지난주 가-1 진행','- 둘째 줄']);
+ const row=()=>f.exec.rows.find(r=>r.week_start==='2026-10-05');
+ await expect.poll(()=>row()?.draft?.rows?.find(r=>r.section==='summary'&&r.key==='사업영역 가›세부 과제 가-1')?.lines).toEqual(['- 지난주 가-1 진행','- 둘째 줄']);
+ let open,seen;const arrived=new Promise(r=>{seen=r;});
+ hold={wait:new Promise(r=>{open=r;}),seen};
+ await page.reload();
+ await expect(page.locator('#journalRoot [data-journal-weekly-root]')).toBeVisible({timeout:20000});
+ await expect(cellLines(a1)).toHaveText(['- 지난주 가-1 진행','- 둘째 줄']);
+ await arrived;
+ const grip=i=>a1.locator(`[data-flow-line="${i}"] [data-flow-line-grip]`);
+ await grip(1).focus();
+ await expect(grip(1)).toBeFocused();
+ // 풀어 준 읽기가 도착해 [주간 정리]를 다시 그린 것까지 본다(칸 줄 자리가 한 번 떼어졌다 다시 붙음).
+ await page.evaluate(()=>{window.__stab7=0;const slot=document.querySelector('#journalRoot [data-weekly-flow-cells="summary"]');new MutationObserver(ms=>{for(const m of ms)for(const n of m.removedNodes)if(n===slot||n.contains?.(slot))window.__stab7++;}).observe(document.querySelector('#journalRoot'),{childList:true,subtree:true});});
+ hold=null;open();
+ await expect.poll(()=>page.evaluate(()=>window.__stab7)).toBeGreaterThan(0);
+ await expect(grip(1)).toBeFocused();
+ await page.keyboard.press('ArrowUp');
+ await expect(cellLines(a1)).toHaveText(['- 둘째 줄','- 지난주 가-1 진행']);
+ await expect(grip(0)).toBeFocused();
+ expect(f.errors).toEqual([]);
+});
 const siteNames=page=>page.locator('#journalRoot [data-weekly-flow-cells="sites"] .weekly-flow-label');
 for(const width of [412,1440])test(`[주간 정리] 투쟁 사업장 현황: ⋯ 빼기·[+ 사업장 추가](내 담당 조직만)·⠿ 순서, 파일에는 들어간 사업장만, 새로고침·다음 주에도 같은 구성 ${width}`,async({page})=>{
  const f=await stageFixture(page,width,{history:[hist('o1','stage-3','2026-10-07'),hist('o2','stage-3','2026-10-08')]});
