@@ -165,7 +165,8 @@ test('PC: 주제 → Tab 하위·Enter 형제, 가로 글·자동 배치(양쪽�
   // S69-88: 끄는 동안 맞춤선에 살짝 붙을 수 있다(6px 안) — 아래 가지는 끄는 상자와 똑같이 움직인다.
   expect(Math.abs(g2Mid.x - g2Before.x - 30)).toBeLessThanOrEqual(6); expect(Math.abs(g2Mid.y - g2Before.y - 30)).toBeLessThanOrEqual(6);
   expect(Math.round(lowMid.x - lowBefore.x)).toBe(Math.round(g2Mid.x - g2Before.x)); expect(Math.round(lowMid.y - lowBefore.y)).toBe(Math.round(g2Mid.y - g2Before.y));
-  await page.mouse.move(to.x, to.y, { steps: 8 });
+  const toNow = await center(g1); // 끄는 동안 자동 배치가 형제 자리를 다시 잡으므로 놓을 칸 가운데는 끌기 시작 뒤에 잰다
+  await page.mouse.move(toNow.x, toNow.y, { steps: 8 });
   await expect(g1).toHaveClass(/nb-drop-swap/);
   const ord1 = rowBy(textRows, '가지 하나').ord, ord2 = rowBy(textRows, '가지 둘').ord;
   await page.mouse.up();
@@ -173,6 +174,7 @@ test('PC: 주제 → Tab 하위·Enter 형제, 가로 글·자동 배치(양쪽�
   // 두 상자 저장은 줄마다 따로 가므로 둘 다 기다린다.
   await expect.poll(() => [rowBy(textRows, '가지 둘').parent_id, rowBy(textRows, '가지 둘').ord]).toEqual([rowBy(textRows, '가운데 주제').id, ord1]);
   await expect.poll(() => [rowBy(textRows, '가지 하나').parent_id, rowBy(textRows, '가지 하나').ord]).toEqual([rowBy(textRows, '가운데 주제').id, ord2]);
+  await saved(page); // 맞바꾼 줄들의 서버 답이 모두 와서 다시 그린 뒤에 다음 끌기
   // S69-88: 가지를 빈 곳에 놓으면 그 자리에 선다(손으로 둔 가지 — 가지는 그대로, 자동 배치가 덮어쓰지 않음). [⋯] [가지 떼기] = 혼자 선 상자.
   const blank = await blankPoint(page, 'top');
   await drag(page, await center(node(page, '가지 둘')), blank);
@@ -305,9 +307,14 @@ test('폰: [+ 상자]·막대 [+ 하위]·[+ 형제], 누르면 고르기·다�
   await expect(editor(page)).toHaveCount(0);
   // 꾹 누른 뒤 끌어 '폰 가지' 위에 놓기 = 두 가지가 자리(순서)를 맞바꿈(BOARD-자리바꾸기 B18).
   await saved(page);
-  const from = await center(node(page, '폰 형제')), to = await center(node(page, '폰 가지'));
+  const from = await center(node(page, '폰 형제'));
   const ordK = rowBy(textRows, '폰 가지').ord, ordS = rowBy(textRows, '폰 형제').ord;
-  await touch(cdp, 'touchStart', [from]); await page.waitForTimeout(700); await swipe(cdp, from, to, 10); await touch(cdp, 'touchEnd', []);
+  const mid = { x: from.x + 10, y: from.y + 10 };
+  await touch(cdp, 'touchStart', [from]); await page.waitForTimeout(700); await swipe(cdp, from, mid, 3);
+  const toNow = await center(node(page, '폰 가지')); // 끄는 동안 자동 배치가 형제 자리를 다시 잡으므로 끌기 시작 뒤에 잰다
+  await swipe(cdp, mid, toNow, 8);
+  await expect(node(page, '폰 가지')).toHaveClass(/nb-drop-swap/);
+  await touch(cdp, 'touchEnd', []);
   await expect.poll(() => rowBy(textRows, '폰 형제').ord).toBe(ordK);
   await expect.poll(() => rowBy(textRows, '폰 가지').ord).toBe(ordS);
   expect(rowBy(textRows, '폰 형제').parent_id).toBe(rowBy(textRows, '폰 주제').id);
