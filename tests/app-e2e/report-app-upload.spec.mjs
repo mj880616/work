@@ -123,7 +123,7 @@ async function openReport(page,id=OLD_ID){
 test.describe('폰 앱(가짜 다리)',()=>{
   test.use({userAgent:ANDROID});
 
-  test('상세 사진 줄: 사진 3장을 앱에 넘기고 화면은 보내지 않는다 → 끝 알림으로 채워지고, 멈춤·실패 줄·[다시 업로드] 412px',async({page})=>{
+  test('상세 사진 줄: 사진 3장을 앱에 넘기고 화면은 보내지 않는다 → 끝 알림으로 채워지고, 멈춤·실패 줄·[다시 올리기] 412px',async({page})=>{
     const state=await boot(page,412,{app:{know:true,on:true}});
     await openReport(page,OLD_ID);
     await pickPhotos(page,3);
@@ -164,7 +164,7 @@ test.describe('폰 앱(가짜 다리)',()=>{
     await expect.poll(async()=>(await appState(page)).sent.includes(`up:seen:${batchId(1)}`)).toBe(true); // 반영한 묶음은 앱 기록을 지운다
     await shot(page,'app-failed-line-412');
     // [다시 올리기]: 못 올린 사진만 다시 앱에 넘긴다.
-    await dock(page).getByRole('button',{name:'못 올린 파일 다시 업로드'}).click();
+    await dock(page).getByRole('button',{name:'못 올린 파일 다시 올리기'}).click();
     await expect.poll(async()=>(await appState(page)).starts.length).toBe(2);
     expect((await appState(page)).starts[1]).toEqual({kind:'meeting',meeting:OLD_ID,project:'',count:1});
     await expect(page.locator('#mrdPhotoRows .up-row[data-phase="handed"]')).toHaveCount(1);
@@ -294,7 +294,7 @@ for(const width of [412,1280]){
     expect(state.uploads.length).toBe(2);
     await setVisible('visible');
     state.cutAlways=false;state.hold=false;
-    await dock(page).getByRole('button',{name:'못 올린 파일 다시 업로드'}).click();
+    await dock(page).getByRole('button',{name:'못 올린 파일 다시 올리기'}).click();
     await expect(page.locator('#mrdPhotosHead')).toHaveText('사진 2');
     await expect(dock(page).locator('.up-dock-text')).toHaveText('사진 2장 올렸어요');
     await expect(page.locator('#mrdPhotoRows .up-row')).toHaveCount(0);

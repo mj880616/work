@@ -25,14 +25,14 @@ test('사진은 한 장씩 차례로 올리고(마지막 한 장만 more=false),
   assert.equal(t.line.any(), false);
   assert.match(t.says.at(-1).text, /사진 3장을 올렸어요/);
 });
-test('한 장이 실패해도 나머지는 이어서 올라가고, 실패한 한 장만 남아 [다시 올리기]·[이 사진만 지우기]가 뜬다', async () => {
+test('한 장이 실패해도 나머지는 이어서 올라가고, 실패한 한 장만 남아 [다시 올리기]·[지우기]가 뜬다', async () => {
   const t = make({failTokens: ['b']});
   await t.line.add('n1', items('a', 'b', 'c'));
   assert.deepEqual(t.calls.map(c => c.name), ['a', 'b', 'c']);
   assert.deepEqual([...t.fills[0].done.keys()], ['tokaaaaa', 'tokcaaaa']);
   assert.equal(t.line.state('tokbaaaa'), 'failed'); assert.equal(t.line.state('tokaaaaa'), null);
   const say = t.says.at(-1);
-  assert.equal(say.error, true); assert.deepEqual(say.actions.map(a => a.label), ['다시 업로드', '이 사진만 삭제']);
+  assert.equal(say.error, true); assert.deepEqual(say.actions.map(a => a.label), ['다시 올리기', '지우기']);
 });
 test('[다시 올리기]는 실패한 그 사진만 다시 올리고 글에 채운다', async () => {
   const t = make({failTokens: ['b']});
@@ -44,7 +44,7 @@ test('[다시 올리기]는 실패한 그 사진만 다시 올리고 글에 채�
   assert.deepEqual(t.calls.map(c => c.name), ['b']);
   assert.equal(f.state('tokbaaaa'), 'failed'); // 가짜 서버는 b를 계속 거절한다
 });
-test('[이 사진만 지우기]는 글에서 그 사진 자리만 뺀다(null로 채움)', async () => {
+test('[지우기]는 글에서 그 사진 자리만 뺀다(null로 채움)', async () => {
   const t = make({failTokens: ['b']});
   await t.line.add('n1', items('a', 'b'));
   t.fills.length = 0;
