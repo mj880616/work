@@ -3,7 +3,7 @@
 //    긴 글을 내려도 서식 줄이 창 제목 줄(PC 표 칸은 화면 맨 위 줄) 바로 아래에 붙어 보이고, 실제로 눌린다(가려지지 않음). 폰은 자판이 열려 화면이 줄어도 같다.
 //    원인: 두 칸이 서식 띠를 top:0으로 덮어써 창 제목 줄(같은 스크롤 칸 맨 위에 붙음)·PC 맨 위 줄 뒤로 들어갔다. 이제 띠 자리는 ed-doc.css 한 곳 + 창 안이면
 //    편집기가 창 제목 줄의 붙는 자리 + 높이를 --ed-stick-top으로 적는다(ed-editor.js followWindowHead).
-// ② "버튼 크기 다른 거 수정" — PC 사업 보고 오른쪽 칸 머리 끝 [취소][저장][녹음]이 같은 높이·글자 크기·굵기·모서리·여백, 테두리 없음(창 아래 버튼 줄 가족 .head-btns).
+// ② "버튼 크기 다른 거 수정" — PC 사업 보고 오른쪽 칸 머리 끝 [취소][저장]([녹음]은 V93-RM1 2026-12-09 사용자 결정으로 삭제)이 같은 높이·글자 크기·굵기·모서리·여백, 테두리 없음(창 아래 버튼 줄 가족 .head-btns).
 // PC 1280 마우스, 폰 412(CDP 실제 터치). 서버는 가짜, 글·이름은 모두 합성 값.
 import {test,expect} from '@playwright/test';
 import { openSignedIn } from './helpers/session-login.mjs';
@@ -119,12 +119,15 @@ test('폰 412: 새 사업 보고 작은 창 결과 원문 칸 — 긴 글을 내
   expect(errors).toEqual([]);
 });
 
-test('PC 1280: 사업 보고 오른쪽 칸 머리 끝 [취소][저장][녹음]은 같은 높이·글자·모양(테두리 없음), 서로 늘어나지 않는다',async({page})=>{
+test('PC 1280: 사업 보고 오른쪽 칸 머리 끝 글자 단추는 [취소][저장]뿐이고([녹음] 없음 — V93-RM1), 같은 높이·글자·모양(테두리 없음)',async({page})=>{
   const errors=await boot(page,1280);
   const modal=await openEdit(page,false);
   const head=modal.locator('.modal-head .head-btns');
-  const buttons=['#mrdCancelEdit','#mrdSaveEdit','#mrdRecordBtn'].map(s=>head.locator(s));
+  const buttons=['#mrdCancelEdit','#mrdSaveEdit'].map(s=>head.locator(s));
   for(const b of buttons)await expect(b).toBeVisible();
+  // 2026-12-09 사용자 결정 '녹음 기능 전체 삭제': 머리 끝 글자 단추(아이콘 ⋯·× 제외)는 [취소][저장] 둘, 이 순서.
+  await expect(page.locator('#mrdRecordBtn')).toHaveCount(0);
+  expect(await head.evaluate(el=>[...el.querySelectorAll('button')].filter(b=>b.getClientRects().length&&!b.classList.contains('icon-btn')).map(b=>b.id))).toEqual(['mrdCancelEdit','mrdSaveEdit']);
   // 글 칸에 초점이 있으면 [저장] 앞에 ↵ 안내가 붙어도 높이는 그대로다.
   await modal.locator('.record-doc[data-record-doc="mrdEditTranscript"] .ed-input').click();
   const looks=await Promise.all(buttons.map(b=>b.evaluate(el=>{const cs=getComputedStyle(el),r=el.getBoundingClientRect();
@@ -134,10 +137,10 @@ test('PC 1280: 사업 보고 오른쪽 칸 머리 끝 [취소][저장][녹음]�
     expect(l.h).toBe(want);
     expect({font:l.font,weight:l.weight,radius:l.radius,border:l.border,pad:l.pad,mid:l.mid}).toEqual({font:looks[0].font,weight:looks[0].weight,radius:looks[0].radius,border:'0px',pad:looks[0].pad,mid:looks[0].mid});
   }
-  // 저장만 채움(주 동작), 취소·녹음은 바탕 없는 글자.
+  // 저장만 채움(주 동작), 취소는 바탕 없는 글자.
   const bg=await Promise.all(buttons.map(b=>b.evaluate(el=>getComputedStyle(el).backgroundColor)));
   expect(bg[1]).not.toBe('rgba(0, 0, 0, 0)');
-  expect([bg[0],bg[2]]).toEqual(['rgba(0, 0, 0, 0)','rgba(0, 0, 0, 0)']);
+  expect(bg[0]).toBe('rgba(0, 0, 0, 0)');
   await page.screenshot({path:test.info().outputPath('report-head-buttons-1280.png')});
   expect(errors).toEqual([]);
 });

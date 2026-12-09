@@ -372,7 +372,7 @@ class QuickPhotoTest {
         assertTrue(widgets.contains("shareToWeb(content)"))
         // 다음 [사진] 때 멈춘 묶음을 이어 올린다.
         assertTrue(widgets.contains("QuickPhoto.resume("))
-        // 폰 알림줄 알림·알림 권한은 쓰지 않는다(녹음 알림줄 전용, collaboration-ownership-check). 실패는 토스트 한 줄.
+        // 폰 알림줄 알림·알림 권한은 쓰지 않는다(collaboration-ownership-check). 실패는 토스트 한 줄.
         for (name in listOf("QuickPhoto.kt", "QuickPhotoRules.kt")) {
             val text = File("src/main/java/kr/or/kptu/work/$name").readText()
             for (bad in listOf("POST_NOTIFICATIONS", "NotificationCompat", "NotificationManager", "BroadcastReceiver")) assertFalse("$name: $bad", text.contains(bad))
@@ -381,7 +381,8 @@ class QuickPhotoTest {
         assertFalse(manifest.contains("QuickPhoto"))
         // S48-60(0.4.15): 사진 위치 정보(ACCESS_MEDIA_LOCATION) 하나가 더해져 13. S49-51(0.5.0): [파일] '이 폰' 모든 파일 접근 하나가 더해져 14.
         // S67-38: 뒤에서 올리기(BackUpload)의 앞쪽 작업 종류 dataSync 하나가 더해져 15. 위젯 [사진](QuickPhoto)은 그대로 알림 없이 토스트.
-        assertEquals(15, Regex("<uses-permission ").findAll(manifest).count())
+        // 2026-12-09: 앱 안 녹음 삭제(사용자 결정)로 마이크·앞쪽 서비스(마이크) 둘이 빠져 13.
+        assertEquals(13, Regex("<uses-permission ").findAll(manifest).count())
     }
 
     @Test

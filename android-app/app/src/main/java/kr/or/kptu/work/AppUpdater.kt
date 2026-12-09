@@ -32,7 +32,7 @@ import java.util.concurrent.TimeUnit
  * 앱 스스로 업데이트(APP-스스로업데이트, 명진 결정 A안). 판단은 UpdateRules(시험으로 고정), 여기서는 받기·확인·설치만 한다.
  * 1. 새 판을 찾으면 공개 릴리스 APK를 앱 전용 공간(noBackupFilesDir/update)에 받는다. 넘김 대상도 허용 목록만, 크기·sha256 확인.
  * 2. 받은 APK의 앱 ID·버전·서명(지금 앱과 같은 인증서)을 PackageManager로 확인한다.
- * 3. 녹음·조각 올리기가 없고 '이 앱에서 설치 허용'이 켜져 있으면 PackageInstaller 세션으로 설치한다.
+ * 3. '이 앱에서 설치 허용'이 켜져 있으면 PackageInstaller 세션으로 설치한다.
  *    화면을 쓰는 중에는 [지금 업데이트]를 누르거나 앱이 뒤에 10분 머문 뒤(WorkManager) 설치한다.
  * 4. 안드로이드 12+는 확인 없이 업데이트를 청하고, 시스템이 확인을 원하면 알림 [업데이트] 한 번.
  * 어디서든 어긋나면 FAILED → 예전처럼 [받기](브라우저). 토큰·로그인은 쓰지 않는다.
@@ -175,7 +175,7 @@ object AppUpdater {
 
     // ── 설치 ──
 
-    /** 상태가 바뀔 만한 때(화면 앞·뒤, 녹음 끝남, 설치 허용 뒤) 부른다. 조건이 맞을 때만 설치. */
+    /** 상태가 바뀔 만한 때(화면 앞·뒤, 설치 허용 뒤) 부른다. 조건이 맞을 때만 설치. */
     fun poke(context: Context) {
         val app = context.applicationContext
         worker.execute { tryInstall(app) }
@@ -189,34 +189,24 @@ object AppUpdater {
 
     private fun tryInstall(app: Context, fromBackground: Boolean = false) {
         val p = phase
-        if (p != UpdateRules.Phase.READY && p != UpdateRules.Phase.NEED_PERMISSION && p != UpdateRules.Phase.WAIT_RECORDING) return
+        if (p != UpdateRules.Phase.READY && p != UpdateRules.Phase.NEED_PERMISSION) return
         val r = release ?: return
         val file = File(File(app.noBackupFilesDir, DIR), UpdateRules.apkFileName(r.version))
         if (!file.isFile) return fail(app)
         val go = UpdateRules.decide(
-            busy = recordingBusy(app),
             canInstall = app.packageManager.canRequestPackageInstalls(),
             inForeground = foreground || !fromBackground,
             userAsked = userAsked,
         )
         when (go) {
-            // 녹음이 끝나면 RecordHub가 poke를 부른다.
-            UpdateRules.Go.WAIT_RECORDING -> set(app, UpdateRules.Phase.WAIT_RECORDING)
             UpdateRules.Go.NEED_PERMISSION -> set(app, UpdateRules.Phase.NEED_PERMISSION)
             UpdateRules.Go.WAIT_BACKGROUND -> {
                 set(app, UpdateRules.Phase.READY)
-                // 받기를 마쳤거나 녹음이 끝났을 때 이미 뒤에 있으면 그때부터 10분을 센다.
+                // 받기를 마쳤을 때 이미 뒤에 있으면 그때부터 10분을 센다.
                 if (!foreground && !fromBackground) schedule(app)
             }
             UpdateRules.Go.INSTALL -> install(app, file)
         }
-    }
-
-    private fun recordingBusy(app: Context): Boolean = try {
-        RecordHub.init(app)
-        UpdateRules.recordingBusy(RecordHub.session())
-    } catch (_: Exception) {
-        true
     }
 
     private fun install(app: Context, file: File) {
@@ -317,7 +307,7 @@ object AppUpdater {
     fun onBackground(context: Context) {
         foreground = false
         val p = phase
-        if (p != UpdateRules.Phase.READY && p != UpdateRules.Phase.WAIT_RECORDING) return
+        if (p != UpdateRules.Phase.READY) return
         schedule(context.applicationContext)
     }
 

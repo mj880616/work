@@ -1,6 +1,6 @@
 // S61-24 REC-요약단추삭제(명진 11/13 13:16 "빼자. 이제 그 기능을 뺐잖아"): [회의] 입력 창의 [녹음·전사 넣기] → [녹음 요약하기] 길은 화면째 없다.
 // - 입력 창(폰 412·PC 1280)에 그 줄·창·단추·글자가 없고, 회의 결과를 손으로 써서 저장하는 길은 그대로(AI 요약 호출 0번).
-// - 사업 보고 머리의 [녹음](녹음 파일 저장 길)은 그대로 있다. 녹음 저장 자체는 tests/app-e2e/rec-save-library.spec.mjs가 본다.
+// - V93-RM1(2026-12-09 사용자 결정): 사업 보고 [+] 메뉴의 [녹음](녹음 파일 저장 길)도 녹음 기능 전체 삭제로 없다.
 // 모든 이름·글은 합성 값. KPTU_SHOTS=1이면 docs/design/screens/s61-24/에 사진을 남긴다(PR 첨부용).
 import {test,expect} from '@playwright/test';
 import {baseState,mockApp,signIn} from './helpers/filter-chip-fixture.mjs';
@@ -10,7 +10,6 @@ import {showAllReportWeeks} from './helpers/report-week.mjs';
 import {pickReportKind} from './helpers/report-filter.mjs';
 
 import {addReport} from './helpers/report-add.mjs';
-import {readRecItem} from './helpers/report-rec.mjs';
 import {fillRecordText} from './helpers/record-doc.mjs';
 test.use({timezoneId:'Asia/Seoul'});
 const SB='https://xmlkxfjeagycwttklxjw.supabase.co';
@@ -25,8 +24,10 @@ for(const [width,label] of [[1280,'pc-1280'],[412,'phone-412']])test(`${label}: 
   await page.route(`${SB}/functions/v1/meeting-ai-draft**`,route=>{draftCalls++;return route.fulfill({json:{ok:false}})});
   await signIn(page,testOrigin+'/app/?view=reports');await page.waitForFunction(()=>window.KPTUViewLoader?.isLoaded('meetings'));
   await expect(page.locator('#meetingsView')).toBeVisible();await showAllReportWeeks(page);
-  // 녹음 파일 저장 길([녹음])은 그대로 있다(BIZ-머리한줄: [+] 메뉴 줄 — PC만, 폰은 녹음 앱이 맡음).
-  if(width>760)expect((await readRecItem(page))?.text).toBe('녹음');
+  // V93-RM1(2026-12-09 사용자 결정 '녹음 기능 전체 삭제, 녹음은 앱 밖에서만'): [+] 메뉴에도 [녹음] 줄이 없다.
+  await page.locator('#newMeetingBtn').click();await expect(page.locator('#bizAddMenu [data-report-new]')).toBeVisible();
+  await expect(page.locator('#bizAddMenu [data-report-rec]')).toHaveCount(0);await expect(page.locator('#bizAddMenu')).not.toContainText('녹음');
+  await page.keyboard.press('Escape');await expect(page.locator('#bizAddMenu')).toBeHidden();
   await pickReportKind(page,'회의');await addReport(page);
   const modal=page.locator('#meetingModal');await expect(modal).toBeVisible();
   // 지운 길: 줄·창·단추·글자 모두 없다(숨김이 아니라 없음).

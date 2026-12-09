@@ -2,14 +2,11 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync,existsSync} from 'node:fs';
-import {audioCheck,durationText,sizeText,transcribeFailText,MAX_AUDIO_FILE,TRANSCRIBE_EXT,isAudioFile,isTranscriptFile,dateFromName,dateFromText,decodeTranscript,cleanTranscript,normalizeDraft,draftText,actionRows,mergeText,pickMeetingAt} from '../app/meeting-transcript-model.mjs';
+import {isTranscriptFile,dateFromName,dateFromText,decodeTranscript,cleanTranscript,normalizeDraft,draftText,actionRows,mergeText,pickMeetingAt} from '../app/meeting-transcript-model.mjs';
 
 const read=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8');
 
-test('파일 종류: 녹음(m4a·mp3·audio/*)과 전사 글(txt·md·srt·vtt)을 가른다',()=>{
-  assert.equal(isAudioFile('음성 251029_103012.m4a'),true);
-  assert.equal(isAudioFile('x.bin','audio/mpeg'),true);
-  assert.equal(isAudioFile('회의.txt','text/plain'),false);
+test('파일 종류: 전사 글(txt·md·srt·vtt·text/*)만 글로 읽는다, 녹음 파일은 아님',()=>{
   assert.equal(isTranscriptFile('회의.txt'),true);
   assert.equal(isTranscriptFile('자막.srt'),true);
   assert.equal(isTranscriptFile('noext','text/plain'),true);
@@ -92,23 +89,8 @@ test('일시: 파일 이름 > AI 날짜 > 글 첫 줄, 시각은 파일 시각 �
   assert.equal(pickMeetingAt({current:'2026-10-29T14:05',file:{date:'2026-10-29',time:'14:05'}}),'');
 });
 
-test('2단계 녹음 전사: 상한·종류는 서버와 같고, 실패 문구는 서버가 준 아는 줄만 그대로',async()=>{
-  const server=await import('../supabase/functions/meeting-transcribe/model.mjs');
-  assert.equal(MAX_AUDIO_FILE,server.MAX_BYTES);
-  assert.deepEqual([...TRANSCRIBE_EXT].sort(),[...server.AUDIO_EXTS].sort());
-  assert.equal(audioCheck('음성 261029_101500.m4a',1000,1800),'');
-  assert.equal(audioCheck('a.m4a',1000,null),'');
-  assert.match(audioCheck('a.wma',1000),/녹음 파일/);
-  assert.match(audioCheck('a.m4a',MAX_AUDIO_FILE+1),/100MB/);
-  assert.match(audioCheck('a.m4a',1000,3601),/1시간/);
-  assert.equal(durationText(2592),'43분 12초');assert.equal(durationText(3720),'1시간 2분');assert.equal(durationText(null),'');
-  assert.equal(sizeText(5*1024*1024),'5.0MB');assert.equal(sizeText(10),'1KB');
-  for(const code of ['not_ready','monthly_limit','busy','too_large','too_long','bad_type','empty_transcript'])assert.equal(transcribeFailText(server.MESSAGES[code]),server.MESSAGES[code]);
-  assert.equal(transcribeFailText('not_ready'),server.MESSAGES.not_ready);
-  // MTG-폰녹음전사: Drive 실패도 서버 줄 그대로(원인별 문구). Gemini·형식 갈래는 tests/meeting-recording-ogg.test.mjs.
-  assert.equal(transcribeFailText(server.MESSAGES.drive_failed),server.MESSAGES.drive_failed);
-  assert.match(transcribeFailText('Error: boom'),/녹음은 그대로/);
-});
+// V93-RM1(2026-12-09 사용자 결정 '올린 녹음 파일을 글로 바꾸는 기능도 같이 지워'): 녹음 파일 → 전사 규칙(audioCheck·durationText·sizeText·
+// transcribeFailText·MAX_AUDIO_FILE·TRANSCRIBE_EXT·isAudioFile)은 화면 쪽에서 지웠다. 없음 확인은 tests/recording-removed.test.mjs.
 
 // S61-5 REC-전사삭제 + S61-24 REC-요약단추삭제(명진 11/13 '빼자'): [회의] 입력 창의 [녹음·전사 넣기] → [녹음 요약하기] 길은 화면·경로째 없다.
 test('지금은 없음: [녹음·전사 넣기]·[녹음 요약하기] 화면과 그 길만 쓰던 잇기 물음(join_text)이 없다',()=>{

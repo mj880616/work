@@ -5,7 +5,6 @@ import * as r from '../supabase/functions/meeting-transcribe/recording.mjs';
 
 // 노트북 녹음 [버리기]·[되돌리기](요청함 10/30 10:01): Edge meeting-transcribe rec_discard·rec_restore 규칙과 코드 모양(소유자·남의 녹음 거절·휴지통만).
 const index=readFileSync('supabase/functions/meeting-transcribe/index.ts','utf8');
-const recorder=readFileSync('app/meeting-recorder.js','utf8');
 const code=f=>{try{f();return 'ok'}catch(e){return e.code}};
 const ME='11111111-1111-4111-8111-111111111111',OTHER='22222222-2222-4222-8222-222222222222',WS='33333333-3333-4333-8333-333333333333';
 const row=(o={})=>({id:'r1',workspace_id:WS,created_by:ME,session_id:'s',segment_no:1,status:'closed',error_code:null,piece_ids:['aaaaaaaaaa1'],job_id:null,closed_at:null,updated_at:'2026-10-30T01:00:00Z',...o});
@@ -92,18 +91,3 @@ test('code shape: owner check first, guarded writes, Drive trash/untrash only in
  for(const l of index.matchAll(/console\.(?:log|warn|error)\(([^;]*)\);/g))assert.doesNotMatch(l[1],/name|piece|text|body|value/i,l[0]);
 });
 
-test('screen: [삭제] after [멈추고 저장] in the band and in the pending line, red, small notice with undo (no browser dialogs, no device storage)',()=>{
- assert.match(recorder,/data-rec="stop">멈추고 저장<\/button><button type="button" class="rec-btn rec-discard" data-rec="discard">삭제<\/button>/);
- assert.match(recorder,/data-rec-resume="[^"]*">이어서 저장<\/button><button type="button" class="rec-btn rec-discard" data-rec-discard="/);
- assert.match(readFileSync('app/meeting-recorder.css','utf8'),/\.rec-btn\.rec-discard\{color:var\(--kptu-danger\)\}/);
- assert.match(recorder,/import \{notify(?:,askConfirm)?\} from '\.\/small-notice\.js';/); // askConfirm = 화면 안 작은 확인창(REC-초안버리기), 브라우저 창 아님
- assert.match(recorder,/notify\('녹음을 삭제했어요',\{label:'녹음 삭제',ms:DISCARD_NOTICE_MS,undo:/);
- assert.match(recorder,/DISCARD_NOTICE_MS=10000/);
- assert.match(recorder,/call\('rec_discard',\{session_id:sid\}\)/);assert.match(recorder,/call\('rec_restore',\{session_id:sid\}\)/);
- assert.doesNotMatch(recorder,/\b(?:alert|confirm)\(/);
- assert.doesNotMatch(recorder,new RegExp(['local','session'].map(x=>x+'Storage').join('|')));
- // 띠의 [버리기]: 마이크를 바로 끄고, 정리 흐름(finishSession·openDraft)을 부르지 않는다.
- const live=recorder.match(/async function discardLive\(\)\{[\s\S]*?\n\}/)[0];
- assert.match(live,/releaseStream\(\);/);
- assert.doesNotMatch(live,/finishSession|openDraft|transcribe/);
-});

@@ -38,6 +38,7 @@ import {word, APP_NAME} from './brand/brand.mjs';
 import {myFeaturesOrNull} from './my-features.js';
 import {bindRowSwipe, claimedSince, PICK, EDIT} from './row-swipe.js';
 import {useSwipe} from './gesture-claim.js';
+import {bindSideSwipe} from './side-swipe.js';
 import {articleShare, SHARE_LABEL} from './link-share-model.mjs';
 import {shareArticleLink} from './link-share.js';
 import {textSizeHtml, paintTextSize} from './text-size.js';
@@ -74,7 +75,7 @@ const bookmarklet = () => bookmarkletLine(saveAddress(window.KPTUAuth?.APP_ROOT 
 
 function install() {
   if (document.getElementById('readingView')) return;
-  document.getElementById('appView')?.insertAdjacentHTML('beforeend', '<section id="readingView" class="view-panel hidden" aria-label="저장한 글"><div class="rd-wrap"><div class="rd-list" data-rd-list></div><div class="rd-detail" data-rd-detail hidden></div></div></section>');
+  document.getElementById('appView')?.insertAdjacentHTML('beforeend', '<section id="readingView" class="view-panel hidden" aria-label="저장한 글"><div class="rd-wrap"><div class="rd-list" data-rd-list></div><div class="rd-detail" data-rd-detail data-no-tab-swipe hidden></div></div></section>');
 }
 
 const state = {rows: [], loaded: false, failed: false, filter: DEFAULT_FILTER, open: null, body: null, bodyFor: null, adding: false, addError: '', lines: new Map(), scope: '',
@@ -983,21 +984,19 @@ const menu = createAnchoredMenu({id: 'rdRowMenu', className: 'feed-menu', label:
     else if (act === 'delete') void removeAny(id, at);
   }});
 
-// 좌우 밀기: 목록 칸에서 옆으로 밀면 옆 칩으로(세로 스크롤과 구분: 가로 이동이 세로의 2배 이상·60px 이상).
+// 좌우 밀기: 목록 칸에서 옆으로 밀면 옆 칩으로. 손가락 판정(방향 잠금·세로 굴리기와 구분)은 공용 side-swipe.js 한 곳(V93-SW1, 요청 3882번).
 // UI-줄밀기 Raindrop식(S68-26 2/2): 줄 위에서 시작한 밀기는 줄 밀기가 먼저다(claimedSince) — 그때는 칩을 넘기지 않는다.
 // S71-26: 줄 밖 밀기 자리였던 목록 머리 줄(＋만 있던 줄)이 없어져, 화면 칸 전체(목록 아래 빈 곳 포함)에서 받는다. 글 보기 칸에서 시작한 밀기는 넘기지 않는다.
 function bindSwipe(box) {
-  let x0 = null, y0 = 0, t0 = 0;
-  box.addEventListener('touchstart', e => { if (e.touches.length !== 1 || e.target.closest?.('input,textarea,.rd-switch,[data-rd-detail]')) { x0 = null; return; } x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; t0 = Date.now(); }, {passive: true});
-  box.addEventListener('touchend', e => {
-    if (x0 === null) return;
-    const t = e.changedTouches[0], dx = t.clientX - x0, dy = t.clientY - y0;
-    x0 = null;
-    if (claimedSince(t0)) return;
-    if (Math.abs(dx) < 60 || Math.abs(dx) < Math.abs(dy) * 2) return;
-    const next = nextFilter(state.filter, dx < 0 ? 1 : -1);
-    if (next !== state.filter) { useSwipe(e); setFilter(next); drawList(); }
-  }, {passive: true});
+  bindSideSwipe(box, {
+    key: 'rdSwipe',
+    skip: target => !!target.closest('.rd-switch,[data-rd-detail]'),
+    onSwipe: (dir, e, t0) => {
+      if (claimedSince(t0)) return;
+      const next = nextFilter(state.filter, dir);
+      if (next !== state.filter) { useSwipe(e); setFilter(next); drawList(); }
+    }
+  });
 }
 
 // S70-62부터 왼쪽 밀기 칸은 [수정][삭제](아래). 옛 설명 — UI-줄밀기 Raindrop식(S68-26 2/2, 명진 11/22 21:31): 폰 읽을 거리 줄 — 왼쪽으로 밀면 [사업에 연결]·[읽음]/[안 읽음으로],

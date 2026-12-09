@@ -3,12 +3,13 @@
 // 여기서는 DOM·네트워크를 쓰지 않는다(단위 검사 대상).
 // S61-24 REC-요약단추삭제(명진 11/13): [녹음·전사 넣기] 화면(meeting-transcript-draft.js)은 뺐다. 이 파일은 잇기 요약 후보(meeting-join-model.mjs
 //   normalizeDraft·actionRows)와 Edge 같은 규칙 시험(splitTranscript·partsText·draftText)의 기준으로 남긴다.
+// V93-RM1(2026-12-09 사용자 결정 '올린 녹음 파일을 글로 바꾸는 기능도 같이 지워'): 녹음 파일 → 전사 규칙(소리 파일 판별·상한·전사 실패 글)은 지웠다.
+//   소리 파일은 다른 자료처럼 열기·내려받기만 한다. 이미 만든 회의록 전문·회의 결과(데이터)는 그대로다.
 import {parseDate} from './meeting-file-parse.mjs';
 
 const pad=n=>String(n).padStart(2,'0');
 const DATE_RE=/^\d{4}-\d{2}-\d{2}$/;
 const TEXT_EXT=['txt','md','text','srt','vtt'];
-const AUDIO_EXT=['m4a','mp3','wav','aac','amr','3gp','ogg','oga','opus','flac','webm','wma','mp4','mpeg','mpga'];
 export const MAX_TRANSCRIPT_FILE=5*1024*1024;
 // MTG-긴전사요약(S48-64): 긴 전사본은 나눠 요약한 뒤 합친다(서버 meeting-ai-draft stage 'part' → 'merge').
 // 한 번에 보내는 글은 DRAFT_ONE_CHARS까지(서버가 70,000자에서 자르기 전, 한 번 호출이 오래 걸리지 않게).
@@ -21,8 +22,7 @@ export const MAX_TRANSCRIPT_CHARS=DRAFT_PART_CHARS*MAX_DRAFT_PARTS;
 export const DRAFT_TIMEOUT_MS=240000;
 
 export function extOf(name){const m=String(name||'').toLowerCase().match(/\.([a-z0-9]+)$/);return m?m[1]:''}
-export function isAudioFile(name,type=''){return /^(audio|video)\//.test(String(type||''))||AUDIO_EXT.includes(extOf(name))}
-export function isTranscriptFile(name,type=''){return TEXT_EXT.includes(extOf(name))||(/^text\//.test(String(type||''))&&!isAudioFile(name,type))}
+export function isTranscriptFile(name,type=''){return TEXT_EXT.includes(extOf(name))||/^text\//.test(String(type||''))}
 
 function validDate(y,m,d){
   if(!(y>=2000&&y<=2099&&m>=1&&m<=12&&d>=1&&d<=31))return '';
@@ -128,61 +128,6 @@ export function pickMeetingAt({current='',file={},aiDate='',textDate=''}={}){
   const time=file.date===date&&file.time?file.time:(keep.slice(0,5)||'10:00');
   const next=`${date}T${time}`;
   return next===String(current||'').slice(0,16)?'':next;
-}
-
-// MTG-녹음초안 2단계: 녹음 파일 → 전사(Edge meeting-transcribe, Gemini). 서버(supabase/functions/meeting-transcribe/model.mjs)와 같은 상한·종류.
-export const MAX_AUDIO_FILE=100*1024*1024;
-export const MAX_AUDIO_SECONDS=60*60;
-export const TRANSCRIBE_EXT=Object.freeze(['m4a','mp4','aac','mp3','wav','ogg','oga','opus','flac','webm','3gp','amr']);
-// 올리기 전에 화면이 먼저 거른다. 통과면 ''. seconds는 기기가 읽은 길이(모르면 null — 서버·Gemini가 다시 막는다).
-export function audioCheck(name,size,seconds=null){
-  if(!TRANSCRIBE_EXT.includes(extOf(name)))return '녹음 파일(m4a·mp3·wav 등)만 전사할 수 있어요.';
-  if(!(Number(size)>0))return '빈 파일이에요.';
-  if(Number(size)>MAX_AUDIO_FILE)return '녹음 파일은 100MB까지 전사할 수 있어요.';
-  if(Number.isFinite(seconds)&&seconds>MAX_AUDIO_SECONDS)return '녹음은 1시간까지 전사할 수 있어요.';
-  return '';
-}
-// '43분 12초', '1시간 2분'. 모르면 ''.
-export function durationText(seconds){
-  if(!Number.isFinite(seconds)||seconds<=0)return '';
-  const s=Math.round(seconds),h=Math.floor(s/3600),m=Math.floor(s%3600/60),r=s%60;
-  if(h)return `${h}시간${m?` ${m}분`:''}`;
-  if(m)return `${m}분${r?` ${r}초`:''}`;
-  return `${r}초`;
-}
-export function sizeText(bytes){const n=Number(bytes)||0;return n>=1024*1024?`${(n/1024/1024).toFixed(1)}MB`:`${Math.max(1,Math.round(n/1024))}KB`}
-// 서버 실패 코드 → 화면 한 줄(짧게). 모르는 코드는 일반 문구.
-// 전사 실패는 원인별로 나눈다(MTG-폰녹음전사): 전사 서비스(Gemini) 실패 · 파일 형식 · 연결 끊김(화면이 받은 시간 초과·네트워크 오류·서버 강제 종료).
-// 문구는 서버 model.mjs MESSAGES와 같다(시험이 맞춰 봄).
-const TRANSCRIBE_FAIL=Object.freeze({
-  not_ready:'녹음 전사는 준비 중이에요.',monthly_limit:'이번 달 녹음 전사 한도에 닿았어요.',ai_monthly_cap:'이번 달 AI 사용 한도(3,000원)를 다 썼어요. 다음 달 1일에 다시 쓸 수 있어요.',busy:'다른 녹음을 전사하는 중이에요. 끝난 뒤 다시 눌러 주세요.',
-  too_large:'녹음 파일은 100MB까지 전사할 수 있어요.',too_long:'녹음은 1시간까지 전사할 수 있어요.',bad_type:'녹음 파일(m4a·mp3·wav 등)만 전사할 수 있어요.',
-  empty_transcript:'녹음에서 글을 찾지 못했어요.',
-  gemini_empty:'전사 서비스(Gemini)가 글 없이 답했어요. 녹음은 그대로 있어요. 잠시 뒤 다시 눌러 주세요.',
-  gemini_incomplete:'전사 서비스(Gemini)가 녹음 끝까지 글로 옮기지 못했어요. 녹음은 그대로 있어요. 잠시 뒤 다시 눌러 주세요.',
-  gemini_repeat:'전사 서비스(Gemini)가 같은 말을 되풀이해 적었어요. 녹음은 그대로 있어요. 잠시 뒤 다시 눌러 주세요.',
-  drive_failed:'녹음 파일을 Drive에서 읽거나 저장하지 못했어요.',
-  gemini_failed:'전사 서비스(Gemini)가 실패했어요. 녹음은 그대로 있어요. 잠시 뒤 다시 눌러 주세요.',
-  gemini_upload:'전사 서비스(Gemini)에 녹음을 올리지 못했어요. 녹음은 그대로 있어요. 잠시 뒤 다시 눌러 주세요.',
-  gemini_timeout:'전사 서비스(Gemini) 응답이 늦어 멈췄어요. 녹음은 그대로 있어요. 잠시 뒤 다시 눌러 주세요.',
-  gemini_file_failed:'전사 서비스가 녹음 파일 형식을 읽지 못했어요. 녹음은 Drive에 그대로 있어요.',
-  gemini_rejected:'전사 서비스가 녹음 파일을 받지 않았어요(파일 형식). 녹음은 Drive에 그대로 있어요.',
-  bad_format:'녹음 파일이 깨져 읽지 못했어요(파일 형식). 녹음은 Drive에 그대로 있어요.',
-});
-export const TRANSCRIBE_DISCONNECTED='연결이 끊겨 전사 결과를 받지 못했어요. 녹음은 그대로 있어요. 잠시 뒤 다시 눌러 주세요.';
-const KNOWN_FAIL=new Set(Object.values(TRANSCRIBE_FAIL));
-// 화면이 받은 오류가 연결 끊김인지: 시간 초과·네트워크 오류, 또는 서버 함수가 강제로 끝나 정해진 한 줄 없이 온 504·546.
-function disconnected(e){
-  if(!e||typeof e!=='object')return false;
-  if(e.code==='timeout'||e.code==='network_error')return true;
-  return (e.status===504||e.status===546)&&!KNOWN_FAIL.has(String(e.message||''));
-}
-// 서버는 실패마다 정해진 한국어 한 줄(error)을 준다. 아는 줄·코드면 그대로, 연결 끊김은 따로, 아니면 일반 문구.
-// 글(서버 줄·코드) 또는 오류 객체(runtime api가 던진 것: message·code·status)를 받는다.
-export function transcribeFailText(failure){
-  if(disconnected(failure))return TRANSCRIBE_DISCONNECTED;
-  const m=String((failure&&typeof failure==='object'?failure.message:failure)||'');
-  return TRANSCRIBE_FAIL[m]||(KNOWN_FAIL.has(m)?m:'전사하지 못했어요. 녹음은 그대로 있어요. 잠시 뒤 다시 눌러 주세요.');
 }
 
 // MTG-긴전사요약: 글 → 요약할 조각들. 줄 경계에서 자르고, 한 줄이 너무 길면 그 줄만 글자 수로 자른다. 상한 뒤는 버린다.

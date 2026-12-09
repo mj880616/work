@@ -14,6 +14,7 @@ import {mountSplitResize} from './split-resize.js';
 import { createAnchoredMenu, keepMenus } from './anchored-menu.js';
 import {syncRecordFold,bindRecordFold,foldClick} from './text-clamp.js';
 import {foldedSet,isFoldedOwn,partitionTree,blocks,foldedMetadata,foldSummary} from './project-fold.mjs';
+import {inWeeklySummary,canToggleSummary,weeklySummaryMetadata} from './business-area-model.mjs'; // V93-BR5: 사업영역마다 주간 보고 사업요약표 넣기·빼기
 import {recordLines} from './note-preview.mjs';
 import {readRecordPages,readLinkRecords,recordShownText,mountLinkSummaryEditor,recordMenuHtml,openLinkMemo} from './basket-link-records.js';
 import {recordFilesHtml,paintRecordFiles,bindRecordFiles,renameInRecordRows,applyRenamedLines,recordPhotosOpen} from './record-files.js';
@@ -342,7 +343,9 @@ function summaryHtml(id){const c=listCounts[id]||{},days=milestoneDays(id);
  // UI-디자인기준-3: the list shows only this pill. Open-task counts and the last record date stay in the project detail.
  // PRJ-화면다듬기: with no upcoming milestone the pill is the project's latest progress/update record date ("최근 기록 10.21", the
  // same date format as the detail's record list); no record at all shows nothing (the old "일정 없음" text is gone).
- return days!==null&&days>=0?`<span class="ps3-dday${days<=3?' ps3-dday-soon':''}" aria-label="다음 주요 일정 ${days===0?'오늘':days+'일 후'}">${days===0?'D-day':'D-'+days}</span>`:c.last?`<span class="ps3-dday ps3-dday-none ps3-dday-last">최근 기록 ${esc(day(c.last))}</span>`:''
+ // V93-BR5: 요약표에서 뺀 1단 사업영역은 줄 오른쪽에 작은 '요약표 뺌'(자료가 처음부터 있어 늦게 바뀌지 않음 — 서버 metadata).
+ const p=projects.find(x=>x.id===id),off=canToggleSummary(p)&&!inWeeklySummary(p)?`<span class="ps3-summary-off" title="${esc(word('주간 보고 사업요약표에 넣지 않는 사업영역'))}">요약표 뺌</span>`:'';
+ return off+(days!==null&&days>=0?`<span class="ps3-dday${days<=3?' ps3-dday-soon':''}" aria-label="다음 주요 일정 ${days===0?'오늘':days+'일 후'}">${days===0?'D-day':'D-'+days}</span>`:c.last?`<span class="ps3-dday ps3-dday-none ps3-dday-last">최근 기록 ${esc(day(c.last))}</span>`:'')
 }
 // below: the rows under p in tree order ({project,depth}, depth 1 = child, 2 = grandchild), indented by depth (PRJ-3단).
 function listRowHtml(p,below,{open=true,trail='',order=false}={}){
@@ -673,6 +676,22 @@ async function setFold(id,on){
  if(current)await refreshDetail();
  toast(on?'아래로 접었어요.':'다시 위로 올렸어요.')
 }
+// V93-BR5(요청 이슈 3870): 사업영역 관리 ⋯ 메뉴의 '요약표에서 빼기' ↔ '요약표에 넣기'(1단 사업영역만, 짝이라 어디서 빼는지 글자에 둔다 — ui-words MU1 '앨범에서 빼기'와 같은 예외).
+// 저장 = 그 줄 metadata.weekly_summary(소유자 PATCH, owner_id 조건). 사업영역·기록은 그대로이고 주간 보고 사업요약표(화면·한글 파일·AI 초안 재료)에서만 빠진다.
+let summaryBusy=false;
+const summaryMenuItem=p=>canToggleSummary(p)?(inWeeklySummary(p)?`<button type="button" data-ps3-summary-toggle="off" aria-label="${esc(word('주간 보고 사업요약표에서 빼기'))}">요약표에서 빼기</button>`:`<button type="button" data-ps3-summary-toggle="on" aria-label="${esc(word('주간 보고 사업요약표에 넣기'))}">요약표에 넣기</button>`):'';
+async function setSummary(id,on){
+ const p=projects.find(x=>x.id===id);if(!p||!canManage(p)||!canToggleSummary(p)||summaryBusy||inWeeklySummary(p)===on)return;
+ summaryBusy=true;const epoch=projectEpoch,owner=user.id;let saved=false;
+ try{await api(`/rest/v1/app_spaces?id=eq.${encodeURIComponent(id)}&owner_id=eq.${encodeURIComponent(owner)}`,{method:'PATCH',body:{metadata:weeklySummaryMetadata(p.metadata,on)}});saved=true}
+ catch(e){console.error('project weekly summary toggle failed',e);if(epoch===projectEpoch)toast('저장하지 못했어요. 다시 해 주세요.')}
+ finally{summaryBusy=false}
+ if(!saved||epoch!==projectEpoch)return;
+ await loadProjects(epoch);if(epoch!==projectEpoch)return;
+ await renderGrid();if(epoch!==projectEpoch)return;
+ if(current)await refreshDetail();
+ toast(on?word('주간 보고 사업요약표에 다시 넣었어요.'):word('주간 보고 사업요약표에서 뺐어요. 사업영역과 기록은 그대로예요.'))
+}
 // 목록 줄 메뉴: 폰은 길게 누르기, PC는 우클릭. 길게 누르는 동안 12px 넘게 움직이면(좌우 스와이프 탭 이동) 취소한다.
 let foldMenu=null,pressTimer=0,pressStart=null,menuAt=0;
 function foldMenuTrigger(e){return e.target.closest?.('#projectGrid .ps3-plist [data-ps3-project]')}
@@ -694,9 +713,10 @@ function bindFoldMenu(){
  // 길게 눌러 메뉴가 열린 직후 손을 뗄 때의 눌림은 프로젝트를 여는 누름이 아니다.
  document.addEventListener('click',e=>{if(Date.now()-menuAt<700&&foldMenuTrigger(e)){e.preventDefault();e.stopImmediatePropagation()}},true);
  document.addEventListener('toggle',e=>{if(e.target?.matches?.('details[data-ps3-fold]'))foldOpen=e.target.open},true);
- document.addEventListener('click',e=>{const b=e.target.closest?.('[data-ps3-fold-project]');if(!b||!current)return;e.preventDefault();b.closest('details')?.removeAttribute('open');void setFold(current.id,b.dataset.ps3FoldProject==='fold')})
+ document.addEventListener('click',e=>{const b=e.target.closest?.('[data-ps3-fold-project]');if(!b||!current)return;e.preventDefault();b.closest('details')?.removeAttribute('open');void setFold(current.id,b.dataset.ps3FoldProject==='fold')});
+ document.addEventListener('click',e=>{const b=e.target.closest?.('[data-ps3-summary-toggle]');if(!b||!current)return;e.preventDefault();b.closest('details')?.removeAttribute('open');void setSummary(current.id,b.dataset.ps3SummaryToggle==='on')})
 }
-function moreMenu(p){return word`<details class="ps3-more"><summary class="icon-btn" data-ctx="area" aria-label="사업영역 관리 메뉴"><span class="more-dots" aria-hidden="true">⋯</span></summary><div class="ps3-more-panel" role="group" aria-label="사업영역 관리"><button type="button" data-ps3-toggle-done>${p.status==='done'?'완료 취소':'완료'}</button><button type="button" data-ps3-edit-project>수정</button>${foldMenuItem(p)}<button type="button" data-ps3-archive-project>보관</button><button type="button" class="ps3-danger" data-ps3-delete-project>삭제</button></div></details>`}
+function moreMenu(p){return word`<details class="ps3-more"><summary class="icon-btn" data-ctx="area" aria-label="사업영역 관리 메뉴"><span class="more-dots" aria-hidden="true">⋯</span></summary><div class="ps3-more-panel" role="group" aria-label="사업영역 관리"><button type="button" data-ps3-toggle-done>${p.status==='done'?'완료 취소':'완료'}</button><button type="button" data-ps3-edit-project>수정</button>${foldMenuItem(p)}${summaryMenuItem(p)}<button type="button" data-ps3-archive-project>보관</button><button type="button" class="ps3-danger" data-ps3-delete-project>삭제</button></div></details>`}
 function renderDetail(d){if(!d||d!==detail||d.p.id!==current?.id||d.p.id!==basketTargetId)return;if(recordMenu?.active){const epoch=detailEpoch;closeRecordMenu(()=>{if(epoch===detailEpoch)renderDetail(d)});return}listCounts[d.p.id]={...listCounts[d.p.id],progress:d.progress[0]?.effective_on||null,last:[d.progress[0]?.effective_on,...(d.basketLinks||[]).map(b=>keyOf(b.occurred_at))].filter(v=>/^\d{4}-\d{2}-\d{2}/.test(v||'')).map(v=>v.slice(0,10)).sort().pop()||null,milestone:d.milestones.find(m=>m.start_at>=new Date(ranges().start).toISOString()&&!['done','completed','cancelled','canceled'].includes(m.status))?.start_at||null};paintSummaries();const p=d.p,up=ancestors(p),ch=up.length<MAX_DEPTH?kids(p):[],manageable=canManage(p),body=$('#ps3Body');const keep=body.dataset.project===p.id?[...body.querySelectorAll('details[data-ps3-panel][open]')].map(x=>x.dataset.ps3Panel):[];$('#ps3Hierarchy').innerHTML=up.map((x,i)=>`${i?'<span class="ps3-hier-sep" aria-hidden="true">›</span>':''}<button class="ps3-parent-link" data-ps3-project="${esc(x.id)}">${i?'':'← '}${esc(x.name)}</button>`).join('');paintSelection();$('#ps3Summary').innerHTML=headSummary(d,ch);paintHead(p);$('#ps3Menu').innerHTML=manageable?moreMenu(p):'';disposeBasketEditor();const parts=[progress(d),childrenHtml(d,ch,manageable)];if(enabled(d,'tasks'))parts.push(tasksHtml(d));if(enabled(d,'documents'))parts.push(docsHtml(d));parts.push(meetingsHtml(d));if(enabled(d,'milestones'))parts.push(milestones(d));body.innerHTML=parts.join('');ps3PaintFiles();body.dataset.project=p.id;if(enabled(d,'documents'))mountDocKinds(d);mountReportPhotos(body,{rt,isCurrent:()=>d===detail});keep.forEach(k=>body.querySelector(`details[data-ps3-panel="${CSS.escape(k)}"]`)?.setAttribute('open',''));if(enabled(d,'tasks'))mountGoogleTasks(p.id);flushBasketLinks()}
 const unsavedContent=()=>!!current&&$('#ps3Body')?.dataset.project===current.id&&(!!basketEditor?.hasDraft()||!!$('#ps3Body [data-dirty="true"]:is([data-ps3-editing],[data-ps3-new-section],[data-ps3-new-block],[data-ps3-edit-record])'));
 const confirmDiscard=(extraDirty=false)=>!(unsavedContent()||extraDirty)||confirm(word('저장하지 않은 사업영역 내용이 있습니다. 저장하지 않고 이동할까요?'));

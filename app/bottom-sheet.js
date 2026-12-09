@@ -47,9 +47,12 @@ export function openBottomSheet({id = 'bottomSheet', className = '', label = '',
   panel.addEventListener('keydown', event => { if (event.key === 'Escape' && !event.isComposing) { event.preventDefault(); event.stopPropagation(); void close(); } });
   // 아래로 밀기: 판 어디서든 손가락(마우스)으로 아래로 끌면 판이 따라 내려오고, 56px 넘게 내리고 떼면 닫힌다. 덜 내리면 제자리.
   // 끌었으면 그 누름의 click은 단추로 가지 않는다(밀다가 줄이 눌리지 않게).
+  // 판 자신이 받은 누름은 두 가지다: 어두운 바탕(판 상자 밖) 또는 판 안 여백·줄 사이(판 상자 안). 바탕은 밀기가 아니고(누르면 닫힘),
+  // 판 안 여백은 밀기다 — 전에는 여백·줄 사이에서 민 것을 버려 판이 그대로 남았다(STAB-흔들림 3654: 판이 자리를 잡는 사이 잰 줄 자리가 여백에 떨어짐).
+  const inBox = event => { const r = panel.getBoundingClientRect(); return event.clientX >= r.left && event.clientX <= r.right && event.clientY >= r.top && event.clientY <= r.bottom; };
   let drag = null, swallow = false;
   panel.addEventListener('pointerdown', event => {
-    if (event.button !== 0 || event.target === panel) return;
+    if (event.button !== 0 || (event.target === panel && !inBox(event))) return;
     drag = {id:event.pointerId, y:event.clientY, dy:0, moved:false};
   });
   panel.addEventListener('pointermove', event => {
@@ -70,11 +73,7 @@ export function openBottomSheet({id = 'bottomSheet', className = '', label = '',
   panel.addEventListener('click', event => {
     if (swallow) { event.preventDefault(); event.stopPropagation(); swallow = false; return; }
     // 바깥(어두운 바탕) 누르기: dialog 자기 자신이 눌렸고 판 상자 밖이면 닫는다.
-    if (event.target === panel) {
-      const r = panel.getBoundingClientRect();
-      if (event.clientX < r.left || event.clientX > r.right || event.clientY < r.top || event.clientY > r.bottom) void close();
-      return;
-    }
+    if (event.target === panel) { if (!inBox(event)) void close(); return; }
     const button = event.target.closest('button');
     if (button && panel.contains(button)) onClick(button, event);
   });

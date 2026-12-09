@@ -36,10 +36,12 @@ function position(){
   // UI-창잘림·끌어옮기기: the left edge comes from the width the menu was really drawn at (its CSS may make it wider than boxWidth),
   // so a menu opened from a button at the window's right edge is never cut. Menus have no title row and are not dragged.
   const at=active.at,margin=12,gap=at?2:4,vw=document.documentElement.clientWidth||innerWidth,floor=innerHeight-dock()-8;
+  // 폭을 먼저 정한 뒤 칸 자리를 잰다: 우클릭 자리에 붙인 칸(context-menu.js pinAt)은 메뉴의 그려진 폭으로 오른쪽 끝을 정하므로,
+  // 폭을 정하기 전에 재면 처음 열 때만 원래 폭으로 재어 어긋났다가 다음 틀에서 제자리로 뛰었다(STAB-흔들림 3654).
+  panel.style.width=Math.min(boxWidth,vw-margin*2)+'px';
   const t=at?{top:at.y,bottom:at.y,left:at.x,right:at.x}:active.trigger.getBoundingClientRect();
   let own=!at&&active.row?.isConnected?active.row.getBoundingClientRect():null;if(own&&own.height>160)own=null; // 줄이 아니라 큰 칸이면 ⋯ 자리 그대로
   const rect=own?{top:Math.min(t.top,own.top),bottom:Math.max(t.bottom,own.bottom),left:t.left,right:t.right}:t;
-  panel.style.width=Math.min(boxWidth,vw-margin*2)+'px';
   // STD-C12: 위아래 자리·높이는 공용 placeMenuBox(anchored-popup.js)가 정한다 — 안쪽 스크롤 없이 한 번에 다 보이게.
   const width=panel.getBoundingClientRect().width;
   panel.style.left=Math.max(margin,Math.min(at?rect.left:rect.right-width,vw-width-margin))+'px';
@@ -59,7 +61,9 @@ function open(trigger,{at=null}={}){
   position();trigger.setAttribute('aria-expanded','true');history.pushState({...history.state,[historyKey]:id},'',location.href);onOpen(trigger,panel);panel.querySelector('button')?.focus({preventScroll:true});
 }
   document.addEventListener('keydown',e=>{if(!active)return;if(e.key==='Tab'){const buttons=[...panel.querySelectorAll('button')],index=buttons.indexOf(document.activeElement);e.preventDefault();e.stopImmediatePropagation();buttons[(index+(e.shiftKey?-1:1)+buttons.length)%buttons.length].focus()}},true);
-  window.addEventListener('popstate',e=>{if(active&&e.state?.[historyKey]!==active.id)close(null,true)},true);
+  // 뒤로가기로 이 메뉴의 기록 칸을 떠났을 때만 닫는다. 같은 뒤로가기 알림을 받는 도중에 막 열린 메뉴(앞 겹의 늦은 뒤로가기를 기다렸다 연 메뉴)는
+  // 지금 기록 칸이 제 칸이므로 닫지 않는다(STAB-흔들림 3654).
+  window.addEventListener('popstate',e=>{if(active&&e.state?.[historyKey]!==active.id&&history.state?.[historyKey]!==active.id)close(null,true)},true);
   window.addEventListener('resize',position);window.addEventListener('scroll',position,true);new ResizeObserver(position).observe(panel);
   // LIB-다시그리기메뉴닫힘: 메뉴 주인(그 목록을 그리는 쪽)이 목록을 다시 그린 직후 부른다. 누른 칸이 떨어졌으면 find(id,옛 칸)가
   // 돌려준 새 칸으로 메뉴를 그대로 옮겨 붙이고(자리·항목 실행이 새 칸을 따름), 새 칸이 없거나 화면에 안 보이면 닫는다.
