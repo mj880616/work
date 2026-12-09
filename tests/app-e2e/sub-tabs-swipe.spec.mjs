@@ -90,9 +90,23 @@ test('P1 [파일] 하위 탭 폰 412: 회귀 없음 — 왼쪽으로 업무 자�
   await expect.poll(() => view(page)).toBe('files');
   await page.goForward();
   await expect.poll(() => view(page)).toBe('library');
+  await page.evaluate(() => { // 임시 진단(FT2) — 지우기 전 merge 금지
+    const log = window.__ft2 = [], t = () => Math.round(performance.now());
+    const pos = e => { const p = e.touches?.[0] || e.changedTouches?.[0]; return p ? `${Math.round(p.clientX)},${Math.round(p.clientY)}` : '-'; };
+    for (const k of ['touchstart', 'touchmove', 'touchend', 'touchcancel']) document.addEventListener(k, e => log.push(`${t()} ${k} ${pos(e)} tgt=${e.target?.id || e.target?.className || e.target?.tagName} cur=${window.KPTURouter?.current} sy=${scrollY} sel=${JSON.stringify(String(getSelection?.() || ''))} hid=${document.getElementById('libraryView')?.classList.contains('hidden')}`), { capture: true, passive: true });
+    window.addEventListener('kptu:view-changed', e => log.push(`${t()} view-changed ${e.detail?.view} ${e.detail?.source}`));
+    window.addEventListener('kptu:before-view-change', e => queueMicrotask(() => log.push(`${t()} before ${e.detail?.view} prevented=${e.defaultPrevented}`)));
+    window.addEventListener('popstate', () => log.push(`${t()} popstate ${location.search}`));
+    window.addEventListener('scroll', () => log.push(`${t()} scroll ${scrollY}`), { capture: true, passive: true });
+    for (const k of ['pushState', 'replaceState', 'go', 'back', 'forward']) { const f = history[k].bind(history); history[k] = (...a) => { log.push(`${t()} history.${k} ${JSON.stringify(a.slice(0, 1)).slice(0, 60)} ${String(a[2] || '').slice(0, 60)}`); return f(...a); }; }
+    const go = window.KPTURouter.go; window.KPTURouter.go = (v, o) => { const r = go(v, o); log.push(`${t()} router.go ${v} ${o?.source} -> ${r}`); return r; };
+  });
   await swipe(page, 'library', 140);
-  await expect.poll(() => view(page)).toBe('files');
+  try { await expect.poll(() => view(page)).toBe('files'); }
+  catch (err) { console.log('FT2-DIAG\n' + (await page.evaluate(() => window.__ft2.join('\n')))); throw err; }
   await swipe(page, 'files', 140); // 맨 앞
   await expectStays(page, 'files');
   expect(errors).toEqual([]);
 });
+
+test('임시 진단(FT2): 이 시험이 있는 동안 merge 금지', () => { expect('진단 커밋').toBe('지움'); });
