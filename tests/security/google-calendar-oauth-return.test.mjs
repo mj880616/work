@@ -27,7 +27,7 @@ test('calendar callback preserves the canonical calendar view for success and fa
 });
 
 test('callback keeps the same redirect_uri for Google authorization and token exchange', () => {
-  // S71-01: 동의 화면 주소(심사용·명진 전용 창구 두 갈래)는 공용 도우미에 redirectUri로, 토큰 교환은 redirect_uri로. 모두 같은 CALLBACK_URL.
+  // S71-01: 동의 화면 주소(심사용·운영자 전용 창구 두 갈래)는 공용 도우미에 redirectUri로, 토큰 교환은 redirect_uri로. 모두 같은 CALLBACK_URL.
   assert.equal((callback.match(/redirect_uri: CALLBACK_URL/g) || []).length, 1);
   assert.equal((callback.match(/redirectUri: CALLBACK_URL/g) || []).length, 2);
   assert.doesNotMatch(callback, /redirect_uri: (?!CALLBACK_URL)|redirectUri: (?!CALLBACK_URL)/);

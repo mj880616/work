@@ -155,9 +155,9 @@ async function hasOperatorFeature(workspaceId: string, feature: string) {
   return (await operatorFeatureWorkspace(feature)) === workspaceId;
 }
 
-// S71-01 AUTH-구글권한나누기(명진 2026-11-26 10:02 'ㄱ'): 구글 창구 둘. 권한 목록·창구 고르기는 _shared/google-oauth-clients.mjs 한 곳.
+// S71-01 AUTH-구글권한나누기(사용자 2026-11-26 10:02 'ㄱ'): 구글 창구 둘. 권한 목록·창구 고르기는 _shared/google-oauth-clients.mjs 한 곳.
 // - 모든 사람(심사용 창구, 지금 OAuth 클라이언트): drive.file만. include_granted_scopes 없음(옛 허락이 합쳐지지 않게).
-// - 운영자 작업공간(서버 허용 표 'calls') + 명진 전용 창구 비밀값 있음: 명진 전용 창구로 드라이브 전체(drive)만.
+// - 운영자 작업공간(서버 허용 표 'calls') + 운영자 전용 창구 비밀값 있음: 운영자 전용 창구로 드라이브 전체(drive)만.
 //   비밀값이 없으면 운영자도 심사용 창구·drive.file 그대로(사진·파일의 구글 칸은 지금처럼 '[Drive 다시 연결]').
 // - 화면이 보낸 값(full·scope·workspace_id 등)은 보지 않는다. 운영자 판정은 시작과 콜백 두 번 모두 서버 허용 표로.
 // S62-11(모든 작업공간 drive 요청)은 이 결정으로 바뀌었다: 운영자가 아니면 drive 전체를 요청하지 않는다.
@@ -256,7 +256,7 @@ Deno.serve(async (req) => {
     const row = rows[0];
     const cfg = await getOAuthConfig();
     // S71-01: 코드는 그것을 내준 창구로만 바꿀 수 있다. state는 서버가 만든 글자(해시가 맞아야 여기까지 옴)라 창구 표시를 믿는다.
-    // 명진 전용 창구인데 비밀값이 없으면(그 사이 지움) 저장하지 않는다.
+    // 운영자 전용 창구인데 비밀값이 없으면(그 사이 지움) 저장하지 않는다.
     const clientKind = isDriveState ? stateClientKind(state) : 'review';
     const client = clientKind === 'full' ? fullDriveClient((k: string) => Deno.env.get(k)) : reviewClient(cfg);
     if (!client) throw new Error('Google OAuth 설정이 없습니다.');
@@ -317,7 +317,7 @@ Deno.serve(async (req) => {
         }
       }
 
-      // 명진 전용 창구 연결은 지금도 운영자 작업공간일 때만 저장한다(시작 뒤 허용 표가 바뀌었으면 거절).
+      // 운영자 전용 창구 연결은 지금도 운영자 작업공간일 때만 저장한다(시작 뒤 허용 표가 바뀌었으면 거절).
       const isOperator = await hasOperatorFeature(workspaceId, OPERATOR_FEATURE);
       if (clientKind === 'full' && !isOperator) {
         await serviceDelete(`app_google_oauth_states?state_hash=eq.${encodeURIComponent(stateHash)}`).catch(() => {});

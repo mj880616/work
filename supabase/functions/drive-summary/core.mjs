@@ -329,9 +329,9 @@ export function createHandler({ env, fetcher = fetch, now = () => new Date(), dr
     return { organizationAssignees, organizations, organizationUpdates, projects, workstreams, progress, milestones, taskLinks, documents, meetings };
   }
   async function accessToken() {
-    // S71-01: id=1의 갱신 열쇠는 운영자 Drive 연결을 옮겨 적은 것. 그 연결이 명진 전용 창구(full)로 받은 것이면 그 창구 앱 값으로 새로 받는다.
+    // S71-01: id=1의 갱신 열쇠는 운영자 Drive 연결을 옮겨 적은 것. 그 연결이 운영자 전용 창구(full)로 받은 것이면 그 창구 앱 값으로 새로 받는다.
     // full 행은 서버가 운영자 작업공간에만 쓴다(public-policy-drive). 창구 고르기는 공용 도우미 한 곳(_shared/google-oauth-clients.mjs).
-    // 명진 전용 창구 비밀값이 없으면 창구 기록을 읽지 않고 심사용 창구(공용 도우미와 같은 규칙).
+    // 운영자 전용 창구 비밀값이 없으면 창구 기록을 읽지 않고 심사용 창구(공용 도우미와 같은 규칙).
     const envOf = name => env[name];
     const [configs, fullRows] = await Promise.all([
       dbRows('public_policy_drive_config', { select: 'google_client_id,google_client_secret,google_refresh_token', id: 'eq.1' }),

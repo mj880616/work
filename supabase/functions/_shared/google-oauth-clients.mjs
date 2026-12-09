@@ -1,9 +1,9 @@
-// S71-01 AUTH-구글권한나누기(명진 2026-11-26 10:02 'ㄱ'): 구글 로그인 창구를 둘로 나눈다. 설계: docs/design/google-brand-verification.md "창구 둘".
+// S71-01 AUTH-구글권한나누기(사용자 2026-11-26 10:02 'ㄱ'): 구글 로그인 창구를 둘로 나눈다. 설계: docs/design/google-brand-verification.md "창구 둘".
 //
 // 1) 심사용 창구('review', 지금 OAuth 클라이언트 — 앱 값은 public_policy_drive_config id=1, 모든 사람):
 //    요청 권한은 REVIEW_SCOPES 안에서만(openid·email·calendar.events·calendar.calendarlist.readonly·tasks·drive.file).
 //    구글 콘솔 '데이터 액세스'에 등록한 목록과 글자까지 같아야 한다. include_granted_scopes는 쓰지 않는다(옛 허락이 합쳐지지 않게).
-// 2) 명진 전용 창구('full', 새 구글 클라우드 프로젝트의 OAuth 클라이언트, 심사 안 받음):
+// 2) 운영자 전용 창구('full', 새 구글 클라우드 프로젝트의 OAuth 클라이언트, 심사 안 받음):
 //    드라이브 전체(drive) 권한은 이 창구로만 요청한다. 운영자 작업공간(서버 허용 표 'calls')에서만, 그리고 Edge 비밀값 두 개가 있을 때만.
 //    비밀값이 없으면 운영자도 심사용 창구·drive.file 그대로(깨지지 않음).
 // 3) 갱신 열쇠(refresh token)는 그것을 내준 창구의 client id/secret으로만 새 토큰을 받는다. 작업공간 Drive 연결이 어느 창구인지는
@@ -21,7 +21,7 @@ export const SCOPE = Object.freeze({
 });
 // 심사용 창구가 요청할 수 있는 전부(콘솔 '데이터 액세스'와 같은 목록).
 export const REVIEW_SCOPES = Object.freeze([SCOPE.openid, SCOPE.email, SCOPE.calendarEvents, SCOPE.calendarList, SCOPE.tasks, SCOPE.driveFile]);
-// 드라이브 전체 권한. 요청은 명진 전용 창구(fullDriveAuthUrl)에서만. 다른 곳은 받은 토큰에 이 권한이 있는지 '확인'만 한다.
+// 드라이브 전체 권한. 요청은 운영자 전용 창구(fullDriveAuthUrl)에서만. 다른 곳은 받은 토큰에 이 권한이 있는지 '확인'만 한다.
 export const DRIVE_FULL_SCOPE = G + 'drive';
 export const FULL_CLIENT_ENV = Object.freeze({ id: 'GOOGLE_DRIVE_FULL_CLIENT_ID', secret: 'GOOGLE_DRIVE_FULL_CLIENT_SECRET' });
 export const CLIENT_KINDS = Object.freeze(['review', 'full']);
@@ -34,7 +34,7 @@ const CLIENT_ID = /^[A-Za-z0-9._-]{8,200}$/;
 // 받은 scope 글자(공백으로 나눈 목록)에 드라이브 전체 권한이 정확히 있는지. drive.file·drive.readonly는 아니다.
 export const grantsFullDrive = scope => typeof scope === 'string' && scope.split(/\s+/).includes(DRIVE_FULL_SCOPE);
 
-// 명진 전용 창구의 앱 값(Edge 비밀값). 없거나 모양이 이상하면 null(→ 심사용 창구 그대로).
+// 운영자 전용 창구의 앱 값(Edge 비밀값). 없거나 모양이 이상하면 null(→ 심사용 창구 그대로).
 export function fullDriveClient(env = defaultEnv) {
   const id = String(env(FULL_CLIENT_ENV.id) || '').trim(), secret = String(env(FULL_CLIENT_ENV.secret) || '').trim();
   if (!CLIENT_ID.test(id) || secret.length < 8 || secret.length > 400) return null;
@@ -68,14 +68,14 @@ export function reviewAuthUrl({ cfg, redirectUri, scopes, state }) {
   if (!c) throw new Error('Google OAuth 설정이 없습니다.');
   return authUrl({ clientId: c.client_id, redirectUri, scopes, state, allowed: REVIEW_SCOPES });
 }
-// 명진 전용 창구: 드라이브 전체 하나만. 부르는 쪽이 운영자 작업공간인지 서버에서 먼저 확인한다.
+// 운영자 전용 창구: 드라이브 전체 하나만. 부르는 쪽이 운영자 작업공간인지 서버에서 먼저 확인한다.
 export function fullDriveAuthUrl({ client, redirectUri, state }) {
   if (!client?.client_id) throw new Error('google_full_client_missing');
   return authUrl({ clientId: client.client_id, redirectUri, scopes: [DRIVE_FULL_SCOPE], state, allowed: [DRIVE_FULL_SCOPE] });
 }
 
 // Drive 연결 시작 계획. isOperator는 서버가 허용 표로 확인한 값만(화면 값 없음).
-// 운영자 + 명진 전용 창구 비밀값 있음 → full(drive). 그 밖(운영자 아님, 또는 비밀값 없음) → review(drive.file).
+// 운영자 + 운영자 전용 창구 비밀값 있음 → full(drive). 그 밖(운영자 아님, 또는 비밀값 없음) → review(drive.file).
 export function driveStartPlan({ isOperator, env = defaultEnv }) {
   const full = isOperator === true ? fullDriveClient(env) : null;
   return full ? { kind: 'full', client: full, scopes: [DRIVE_FULL_SCOPE] } : { kind: 'review', client: null, scopes: [SCOPE.driveFile] };
@@ -91,7 +91,7 @@ export class DriveCredentialError extends Error {
 // 작업공간 Drive 연결의 갱신 열쇠 + 그 연결을 내준 창구의 앱 값. rest(path) → 행 배열(service_role 읽기).
 // cfgRow: 부르는 쪽이 이미 읽기 시작한 id=1 앱 값 행(값 또는 promise, 없으면 null). 안 주면 rest로 읽는다.
 // code: 'read_failed'(읽기 실패) | 'config_missing'(창구 앱 값 없음) | 'not_connected'(연결 없음). 판정 순서는 설정 → 연결(옛 도우미와 같음).
-// 명진 전용 창구 비밀값이 없으면 창구 기록을 읽지 않고 심사용 창구로 본다: full 연결은 그 비밀값이 있을 때만 생기고,
+// 운영자 전용 창구 비밀값이 없으면 창구 기록을 읽지 않고 심사용 창구로 본다: full 연결은 그 비밀값이 있을 때만 생기고,
 // 비밀값을 지운 뒤 남은 full 연결은 심사용 창구로 갱신이 실패해 '[Drive 다시 연결]'(drive_auth_expired)로 이어진다(다시 연결하면 심사용 창구로 저장).
 export async function driveRefreshCredentials(rest, workspaceId, { env = defaultEnv, cfgRow } = {}) {
   const ws = encodeURIComponent(String(workspaceId));

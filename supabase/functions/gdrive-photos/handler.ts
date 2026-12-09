@@ -302,7 +302,7 @@ export function createGdriveHandler(options: GdriveOptions) {
   }
   async function driveToken(workspaceId: string): Promise<{ token: string; full: boolean }> {
     if (!/^[A-Za-z0-9_-]{1,64}$/.test(workspaceId)) throw new Fail(500, "drive_workspace_missing");
-    // S71-01: 갱신 열쇠와 그 열쇠를 내준 창구(심사용 / 명진 전용)의 앱 값은 공용 도우미 한 곳에서 고른다.
+    // S71-01: 갱신 열쇠와 그 열쇠를 내준 창구(심사용 / 운영자 전용)의 앱 값은 공용 도우미 한 곳에서 고른다.
     let c: { kind: string; client: { client_id: string; client_secret: string }; refreshToken: string };
     try {
       c = await driveRefreshCredentials((path: string) => rows("drive_cred", path), workspaceId, { env: options.env });

@@ -75,7 +75,7 @@ test('공개 소개 페이지들의 상대 링크가 저장소 안 파일로 이
   assert.ok(mails.size <= 1, `공개 연락처 메일은 한 주소만: ${mails.size}개`);
 });
 
-// S71-01 AUTH-구글권한나누기(명진 2026-11-26 'ㄱ', S62-11을 바꿈): 이 앱(심사용 창구)은 Drive 전체(drive)를 요청하지 않는다.
+// S71-01 AUTH-구글권한나누기(사용자 2026-11-26 'ㄱ', S62-11을 바꿈): 이 앱(심사용 창구)은 Drive 전체(drive)를 요청하지 않는다.
 // 처리방침 표의 권한은 코드가 요청하는 목록(공용 도우미 REVIEW_SCOPES)과 같아야 한다(로그인용 profile은 Supabase 로그인이 요청).
 test('Drive 권한 설명: drive.file 하나만, 전체 drive 행 없음, 표 권한은 코드 목록과 같음', async () => {
   const row = scope => {

@@ -1,6 +1,6 @@
 // MULTI-노조사용자 ②-2 (S49-53): 사람별(작업공간별) Google Drive 연결. 설계: docs/design/multi-user-audit.md 8절.
 // Drive 갱신 열쇠(refresh token)는 작업공간마다 public.app_drive_connections 한 행에 있다(RLS 켬·정책 없음·API 권한 없음, service_role만).
-// 앱 값(client id/secret)은 연결을 내준 창구의 것(S71-01: 심사용 창구 = public_policy_drive_config id=1, 명진 전용 창구 = Edge 비밀값). id=1의 refresh token은 여기서 읽지 않는다.
+// 앱 값(client id/secret)은 연결을 내준 창구의 것(S71-01: 심사용 창구 = public_policy_drive_config id=1, 운영자 전용 창구 = Edge 비밀값). id=1의 refresh token은 여기서 읽지 않는다.
 // 작업공간 id는 늘 서버가 확인한 값(로그인 → 본인 owner 행, 또는 행의 작업공간 owner 확인)만 넘긴다. 화면이 보낸 값을 넘기지 않는다.
 // 연결이 없으면 424 drive_not_connected(화면이 'Drive 연결' 안내). 다른 작업공간의 연결로 넘어가는 길(대체 연결)은 없다.
 // 토큰·Google 응답 원문은 응답·로그에 싣지 않는다(오류 코드만).

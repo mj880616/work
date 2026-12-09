@@ -1,4 +1,4 @@
-// S46-24 ②·S71-01: Drive 연결(public-policy-drive)의 권한 요청·콜백 확인. S71-01부터 drive 전체는 운영자 + 명진 전용 창구만.
+// S46-24 ②·S71-01: Drive 연결(public-policy-drive)의 권한 요청·콜백 확인. S71-01부터 drive 전체는 운영자 + 운영자 전용 창구만.
 // 정적 검사(합성, 비밀값 없음). 함수 코드는 Deno.serve를 바로 열므로 import하지 않고 글자와 작은 함수만 꺼내 시험한다.
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -18,7 +18,7 @@ test('S71-01 scope request goes through the shared helper; no scope literal, no 
   assert.match(source,/const OPERATOR_FEATURE = 'calls';/);
   assert.match(source,/fullDriveAuthUrl\(\{ client: plan\.client, redirectUri: CALLBACK_URL, state: raw \}\)/);
   assert.match(source,/reviewAuthUrl\(\{ cfg, redirectUri: CALLBACK_URL, scopes: plan\.scopes, state: raw \}\)/);
-  // full_drive는 명진 전용 창구에서 구글이 실제로 준 경우만.
+  // full_drive는 운영자 전용 창구에서 구글이 실제로 준 경우만.
   assert.match(source,/const fullDrive = clientKind === 'full' && grantsFullDrive\(tokens\.scope\);/);
 });
 

@@ -1,8 +1,8 @@
-// S71-01 AUTH-구글권한나누기(명진 2026-11-26 10:02 'ㄱ'): 구글 창구 둘. 합성 값만(비밀값·네트워크 없음).
+// S71-01 AUTH-구글권한나누기(사용자 2026-11-26 10:02 'ㄱ'): 구글 창구 둘. 합성 값만(비밀값·네트워크 없음).
 // - 심사용 창구(모든 사람): 요청 권한은 openid·email·calendar.events·calendar.calendarlist.readonly·tasks·drive.file 안에서만.
 //   drive(전체)·tasks.readonly 없음, include_granted_scopes 없음. 구글 콘솔 '데이터 액세스'와 같은 목록.
-// - 명진 전용 창구: 운영자 + Edge 비밀값 두 개일 때만, drive 하나. 운영자가 아니면 화면 값과 상관없이 늘 심사용 창구·drive.file.
-// - 저장소 전체에서 drive 전체 권한을 '요청'하는 곳은 명진 전용 창구 하나뿐.
+// - 운영자 전용 창구: 운영자 + Edge 비밀값 두 개일 때만, drive 하나. 운영자가 아니면 화면 값과 상관없이 늘 심사용 창구·drive.file.
+// - 저장소 전체에서 drive 전체 권한을 '요청'하는 곳은 운영자 전용 창구 하나뿐.
 // - 토큰 새로 받기는 그 연결을 내준 창구의 앱 값으로(공용 도우미 하나).
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -58,7 +58,7 @@ test('할 일·달력·Drive 연결 시작이 요청하는 권한은 모두 심�
   assert.deepEqual([...union].sort(), [...ALLOWED].sort());
 });
 
-test('운영자 + 비밀값 있음 → 명진 전용 클라이언트 ID와 drive 하나', () => {
+test('운영자 + 비밀값 있음 → 운영자 전용 클라이언트 ID와 drive 하나', () => {
   const plan = M.driveStartPlan({ isOperator: true, env: SECRETS });
   assert.equal(plan.kind, 'full');
   assert.deepEqual(plan.scopes, [FULL]);
@@ -92,7 +92,7 @@ function walk(dir, out = []) {
   return out;
 }
 
-test('저장소 전체에서 drive 전체 권한을 요청하는 곳은 명진 전용 창구 하나뿐', () => {
+test('저장소 전체에서 drive 전체 권한을 요청하는 곳은 운영자 전용 창구 하나뿐', () => {
   const files = ['supabase/functions', 'app', 'scripts', 'android'].flatMap(d => { try { return walk(d); } catch { return []; } });
   // 1) 구글 동의 화면 주소를 만드는 곳은 공용 도우미 하나.
   assert.deepEqual(files.filter(f => read(f).includes('accounts.google.com/o/oauth2')), ['supabase/functions/_shared/google-oauth-clients.mjs']);
@@ -132,7 +132,7 @@ function world({ kind, refresh = 'synthetic-refresh' } = {}) {
 }
 const WS = 'a0000000-0000-4000-8000-000000000001';
 
-test('토큰 새로 받기는 연결 행의 창구 클라이언트로(full → 명진 전용, review·행 없음 → 심사용)', async () => {
+test('토큰 새로 받기는 연결 행의 창구 클라이언트로(full → 운영자 전용, review·행 없음 → 심사용)', async () => {
   let w = world({ kind: 'full' });
   assert.equal(await workspaceDriveToken({ rest: w.rest }, WS, { fetch: w.fetch, env: SECRETS, log: () => {} }), 'synthetic-access-' + FULL_ID);
   assert.deepEqual(w.posts.map(p => [p.url, p.client_id, p.client_secret, p.grant]), [['https://oauth2.googleapis.com/token', FULL_ID, FULL_SECRET, 'refresh_token']]);

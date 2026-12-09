@@ -1,7 +1,7 @@
-// S71-01 AUTH-구글권한나누기(명진 2026-11-26 'ㄱ', S62-11을 바꿈): Drive 연결 창구·권한을 서버가 정한다.
+// S71-01 AUTH-구글권한나누기(사용자 2026-11-26 'ㄱ', S62-11을 바꿈): Drive 연결 창구·권한을 서버가 정한다.
 // 실제 public-policy-drive 함수를 지어낸 Supabase(PostgREST)·지어낸 Google로 돌린다. 네트워크·비밀값 없음(모두 가짜 글자).
 // - 운영자 아님: 늘 심사용 창구·drive.file만(화면 값 무시). include_granted_scopes 없음. 옛 자리(id=1)를 건드리지 않는다.
-// - 운영자 + 명진 전용 창구 비밀값 있음: 명진 전용 클라이언트 ID·drive 하나. 콜백은 그 창구로 코드를 바꾸고 창구 기록 'full', id=1도 갱신.
+// - 운영자 + 운영자 전용 창구 비밀값 있음: 운영자 전용 클라이언트 ID·drive 하나. 콜백은 그 창구로 코드를 바꾸고 창구 기록 'full', id=1도 갱신.
 // - 운영자 + 비밀값 없음: 심사용 창구·drive.file 그대로.
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -97,7 +97,7 @@ test('운영자 아님: 늘 심사용 창구·drive.file만, include_granted_sco
   assert.equal(forged.client, 'synthetic-client');
 });
 
-test('운영자 + 명진 전용 창구 비밀값: 명진 전용 클라이언트 ID·drive 하나, state에 창구 표시', async () => {
+test('운영자 + 운영자 전용 창구 비밀값: 운영자 전용 클라이언트 ID·drive 하나, state에 창구 표시', async () => {
   reset({ stateUser: OP_USER });
   const r = await start('synthetic-op-jwt');
   assert.equal(r.status, 200);
@@ -140,7 +140,7 @@ test('콜백 운영자 아님(심사용 창구): 자기 작업공간 행에 full
   assert.equal(W.conn[0].full_drive, false);
 });
 
-test('콜백 운영자(명진 전용 창구): 그 창구로 코드 교환, full_drive=true·창구 full, id=1도 갱신', async () => {
+test('콜백 운영자(운영자 전용 창구): 그 창구로 코드 교환, full_drive=true·창구 full, id=1도 갱신', async () => {
   reset({ stateUser: OP_USER, grantedScope: FULL });
   const loc = await callback('drive.full.synthetic-state');
   assert.equal(loc.searchParams.get('drive'), 'connected');
@@ -157,7 +157,7 @@ test('콜백 운영자(명진 전용 창구): 그 창구로 코드 교환, full_
   assert.equal(loc2.searchParams.get('photos'), 'scope_missing');
 });
 
-test('콜백: 명진 전용 창구 state인데 운영자가 아니거나 비밀값이 없으면 저장하지 않는다', async () => {
+test('콜백: 운영자 전용 창구 state인데 운영자가 아니거나 비밀값이 없으면 저장하지 않는다', async () => {
   reset({ stateUser: OTHER_USER, grantedScope: FULL });
   const loc = await callback('drive.full.synthetic-state');
   assert.equal(loc.searchParams.get('drive'), 'error');
