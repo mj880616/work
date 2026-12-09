@@ -72,3 +72,12 @@ test('같은 시각 그림: twinPlan에 kind paste로 들어가고, 같은 글 �
   const tw=twinPlan([{files:[pic('w','2026-12-09T01:00:00Z',{title:'가상',file_name:'w.html',mime_type:'text/html'}),pic('p','2026-12-09T01:00:01Z',{title:'가상',file_name:'p.png'})],children:[]}]);
   assert.equal(tw.get('p').kind,undefined,'same-text twin wins; not re-grouped');
 });
+
+// MF1: [사진 n] 안 작은 그림(Drive 파일이 있는 사진 자료)은 같은 시각이어도 묶지 않는다(작은 그림 하나 고르기·옮기기가 다른 사진을 끌고 가지 않게).
+test('같은 시각 그림: Drive 파일이 있는 사진 자료(작은 그림)는 묶지 않는다',()=>{
+  const at='2026-12-09T01:00:00Z';
+  assert.equal(findPasteSets([pic('t1',at,{file_id:'drive-t1'}),pic('t2',at,{file_id:'drive-t2'}),pic('t3',at,{file_id:'drive-t3'})]).size,0);
+  const plan=twinPlan([{files:[pic('t1',at,{file_id:'drive-t1'}),pic('t2',at,{file_id:'drive-t2'}),pic('r1',at),pic('r2',at)],children:[]}]);
+  assert.equal(plan.has('t1'),false);assert.equal(plan.has('t2'),false);
+  assert.deepEqual(plan.get('r2')?.members,['r1','r2'],'rows without a Drive file still group');
+});
