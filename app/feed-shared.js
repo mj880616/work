@@ -115,7 +115,7 @@ export async function readHiddenArticles({newsCols, postCols, limit = 100}) {
 }
 // 내 표시 쓰기(숨김·관심 없음·별표 폴더): 줄이 있으면 칸만 고치고, 없으면 넣는다(지울 것만 있고 줄이 없으면 할 일 없음).
 // 돌려줌: 뉴스 {id, folder_id, hidden_at}, 사회운동 {id, dismissed_at}. 보관은 writeSaved.
-// keepalive: 누른 즉시 화면을 바꾸는 쪽(quick-act.js)이 넘긴다 — 화면을 닫아도 요청을 끝까지 보낸다(UI-바로반영 #3885).
+// keepalive: 누른 즉시 화면을 바꾸는 쪽(quick-act.js)이 넘긴다 — 화면을 닫아도 요청을 끝까지 보낸다(UI-바로반영 이슈 3885).
 async function writeMark(type, given, fields, {keepalive = false} = {}) {
   const t = T[type], w = workspaceOf(), body = markFields(type, fields);
   const id = await articleIdOf(type, given); // 홈 '읽을 만한 글'·AI '함께 볼 것'처럼 옛 id로 오는 글도 공용 id로

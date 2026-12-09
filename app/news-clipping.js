@@ -262,7 +262,7 @@ async function loadItems({append = false, keep = false} = {}) {
   if (append) { state.more = true; paint(); }
   else { state.failed = false; if (!keep || !state.loaded) { state.loaded = false; state.items = []; } paint(); }
   try {
-    const got = await freshRead(() => readItems(w, state.tab, append ? state.raw : 0)); // UI-바로반영(#3885): 누른 뜻이 들어간 뒤에 읽고, 읽는 사이 또 누르면 다시 읽는다(옛 목록이 방금 누른 화면을 덮지 않게)
+    const got = await freshRead(() => readItems(w, state.tab, append ? state.raw : 0)); // UI-바로반영(이슈 3885): 누른 뜻이 들어간 뒤에 읽고, 읽는 사이 또 누르면 다시 읽는다(옛 목록이 방금 누른 화면을 덮지 않게)
     if (seq !== loadSeq) return;
     const page = got.rows;
     state.items = append ? [...state.items, ...page.filter(p => !state.items.some(x => x.id === p.id))] : page;
@@ -484,7 +484,7 @@ async function toggleStar(id, trigger) {
   const w = workspaceOf(), it = state.items.find(x => x.id === id), scope = state.scope;
   if (!w || !it) return;
   // S67-11 NEWS-보관빼기: 별표 빼기는 줄 ★·밀기와 같은 길(5초 [되돌리기], 되돌리면 원래 폴더로).
-  // UI-바로반영(#3885): 켜기·빼기 모두 화면이 곧바로 바뀌고 서버는 뒤에서(같은 글은 한 줄로 — 빠르게 눌러도 마지막 뜻만). 실패하면 되돌리고 공용 알림.
+  // UI-바로반영(이슈 3885): 켜기·빼기 모두 화면이 곧바로 바뀌고 서버는 뒤에서(같은 글은 한 줄로 — 빠르게 눌러도 마지막 뜻만). 실패하면 되돌리고 공용 알림.
   if (it.starred_at) { dropSaved({type: 'news', id}, {changed: rowChanged}); return; }
   // S68-27: 보관(별표) = 내 읽을 거리 한 줄(서버 함수 app_reading_keep, now-marks.js setSaved). 줄 칸 starred_at은 그 보관 시각.
   const here = () => scope === state.scope;

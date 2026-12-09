@@ -55,7 +55,7 @@ import {SPLIT_QUERY} from './screen-width.mjs';
 import {mountSplitResize} from './split-resize.js';
 import {followPane} from './follow-pane.js';
 import {registerScreenFind, refreshScreenFind, finderOf, toolsBox} from './screen-find.js';
-import {freshRead} from './quick-act.js'; // UI-바로반영(#3885): 저장 빼기 등 누른 뜻이 서버에 들어간 뒤에 목록을 읽는다
+import {freshRead} from './quick-act.js'; // UI-바로반영(이슈 3885): 저장 빼기 등 누른 뜻이 서버에 들어간 뒤에 목록을 읽는다
 
 const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; };
 const btn = (cls, text, data) => { const b = el('button', cls, text); b.type = 'button'; for (const [k, v] of Object.entries(data || {})) b.dataset[k] = v; return b; };

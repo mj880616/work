@@ -5,7 +5,7 @@
 // - 일기를 쓴 제안은 표의 suggests_done에 id를 더한다(다른 기기에서도 사라짐).
 import {callAiAssist} from './basket-ai-summary.js';
 import {picksState, newsIdOf, handledNewsIds} from './home-day-picks-model.mjs';
-import {writesSettled} from './quick-act-core.mjs'; // UI-바로반영(#3885): 밀어 처리한 뜻이 서버에 들어간 뒤에 처리 표시를 읽는다
+import {writesSettled} from './quick-act-core.mjs'; // UI-바로반영(이슈 3885): 밀어 처리한 뜻이 서버에 들어간 뒤에 처리 표시를 읽는다
 
 const enc = encodeURIComponent;
 const ctx = rt => rt?.context?.read?.();

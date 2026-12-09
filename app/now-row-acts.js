@@ -1,6 +1,6 @@
 import {bindRowSwipe, PICK, EDIT} from './row-swipe.js';
 import {notify} from './small-notice.js';
-import {quickAct} from './quick-act.js'; // UI-바로반영(#3885): 누르면 화면부터, 서버는 뒤에서
+import {quickAct} from './quick-act.js'; // UI-바로반영(이슈 3885): 누르면 화면부터, 서버는 뒤에서
 import {setMark, setSaved, sendSignal, unstar, restoreStar, removeMine, restoreMine} from './now-marks.js';
 import {openRowMenu, appMenuPoint, ROW_MENU_ICON} from './row-menu.js';
 import {BOOKMARK_PATH, rowIconButtonHtml} from './row-marks.mjs';
@@ -34,7 +34,7 @@ export const SAVED_LABEL = '저장됨 ✓', SAVED_ARIA = '저장됨 — 누르�
 export const SAVED_TEXT = '저장한 글에 넣었어요', RELEASED_TEXT = '저장한 글에서 삭제했어요';
 export const UNDO_MS = 5000; // 보관 빼기·삭제 되돌리기 알림은 5초(명진 11/19)
 
-// UI-바로반영(요청 #3885, 사용자 2026-12-09 "화면에서는 빠릿하게 보여주고 실제 처리는 백그라운드에서"): 저장·숨기기·저장 빼기·삭제는
+// UI-바로반영(요청 이슈 3885, 사용자 2026-12-09 "화면에서는 빠릿하게 보여주고 실제 처리는 백그라운드에서"): 저장·숨기기·저장 빼기·삭제는
 //   누르는 즉시 changed(화면 최종 모양)와 '…했어요 [되돌리기]' 알림을 띄우고, 서버 쓰기(now-marks.js)는 quick-act.js 대기 줄로 뒤에서 보낸다.
 //   한 글(type:id)의 쓰기는 한 줄로 차례대로 — 빠르게 저장→빼기→저장을 눌러도 마지막 뜻만 남는다. 서버가 거절하면 화면을 되돌리고
 //   '저장하지 못했어요 [다시 시도]'. [되돌리기]도 같은 줄로(누르면 바로 되돌아 보이고, 서버는 앞 쓰기가 끝난 뒤에). 환류 기록은 쓰기가 들어간 뒤에.
@@ -130,7 +130,7 @@ export function bindNowRows(host, {row, itemOf, isSaved = () => false, canDelete
   if (rates) { loadRatings(); globalThis.window?.addEventListener?.('kptu:view-changed', () => { if (host.isConnected) loadRatings(); }); }
   const fail = () => notify('저장하지 못했어요 · 잠시 뒤 다시', {error: true});
   const busy = new Set(); // 평가만: 같은 글을 빠르게 두 번 눌러도 한 번만(저장·숨기기는 quick-act 줄이 마지막 뜻만 남긴다)
-  // 하나를 하고 되돌리기 길을 알림에 건다. 저장·숨기기·빼기·삭제는 화면을 곧바로 바꾸고 서버는 뒤에서(UI-바로반영 #3885).
+  // 하나를 하고 되돌리기 길을 알림에 건다. 저장·숨기기·빼기·삭제는 화면을 곧바로 바꾸고 서버는 뒤에서(UI-바로반영 이슈 3885).
   async function run(key, item) {
     if (key === 'edit') { if (onEdit && editable(item)) onEdit(item); return; }
     if (key === 'memo') { if (onMemo) onMemo(item); return; }

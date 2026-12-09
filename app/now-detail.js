@@ -108,7 +108,7 @@ export function createNowDetail({box, topics = () => [], onClose, onChanged, onS
   // S69-01: 화면 쪽 시간 한도 75초(서버 AI 한 요청 30초·잠깐 막힘 한 번 다시 시도 안쪽). 넘으면 기다림을 멈추고 [다시 만들기].
   const askDetail = item => rt().api('/functions/v1/ai-assist', {method: 'POST', body: detailBody(item), singleFlight: false, timeoutMs: DETAIL_TIMEOUT_MS});
   // NEWS-모두에게열기 ③: 글 내용·본문 블록·문장·번역은 공용 표, 별표·보관·숨김·메모는 내 것(feed-shared.js 한 길). item.id = 공용 글 id.
-  const readMarks = item => freshRead(() => readMarkOf(item)); // UI-바로반영(#3885): 글을 열며 읽는 사이 [저장]을 누르면 옛 표시가 단추를 덮지 않게 다시 읽는다
+  const readMarks = item => freshRead(() => readMarkOf(item)); // UI-바로반영(이슈 3885): 글을 열며 읽는 사이 [저장]을 누르면 옛 표시가 단추를 덮지 않게 다시 읽는다
   const readMemo = item => readMemoNote(item, MEMO_COLS);
   // 저장 원문 한 줄(없으면 null).
   const readFeedBody = item => readBody(item);
@@ -592,7 +592,7 @@ export function createNowDetail({box, topics = () => [], onClose, onChanged, onS
   function close() { seq++; dropField(cur?.edit); cur = null; paint(); }
 
   // ---------- 누르기 ----------
-  // UI-바로반영(#3885): 별표·관심 없음·저장 빼기·삭제는 누르는 즉시 단추(와 목록)를 바꾸고 서버는 뒤에서(quick-act.js — 같은 글은 목록 줄과 한 줄).
+  // UI-바로반영(이슈 3885): 별표·관심 없음·저장 빼기·삭제는 누르는 즉시 단추(와 목록)를 바꾸고 서버는 뒤에서(quick-act.js — 같은 글은 목록 줄과 한 줄).
   //   서버가 거절하면 되돌리고 공용 알림 '저장하지 못했어요 [다시 시도]'. 목록을 다시 읽는 쪽(onChanged)은 쓰기가 들어간 뒤에 읽는다.
   function toggle(act) {
     if (!cur || cur.busy) return;
