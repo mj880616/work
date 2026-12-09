@@ -932,6 +932,9 @@ jobs:
       - name: Check org report window model (ORG-기록하나로 O-4)
         run: node --test tests/record-window-model.test.mjs tests/record-oneline.test.mjs tests/record-report-body-full.test.mjs tests/record-window-fill.test.mjs tests/record-day-edit.test.mjs tests/record-one-line-ai.test.mjs
 
+      - name: Check weekly final upload fills org records (WEEKLY-수기수정본)
+        run: node --test tests/weekly-final-fill.test.mjs
+
       - name: Check weekly report file and confirm snapshot from the window (ORG-기록하나로 O-6)
         run: node --test tests/record-one-file.test.mjs
 

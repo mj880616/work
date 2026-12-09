@@ -126,6 +126,13 @@ export function hwp5Header(bytes) {
 
 // 확정본 → {team(읽은 내용), template(빈 서식)}. 빈 서식 검사(template.mjs assertBlank)에 걸리면 Error(이유는 개수만, 글은 넣지 않음).
 // profile(꼭): '내 양식'(또는 바탕 파일에서 읽은 양식)으로 만든 양식 글자(form-profile.mjs profileOf). 기본값 없음(⑤-3a).
+// WEEKLY-수기수정본(요청 3661): 한글에서 고쳐 올린 '내 수정본'의 보고 자료(표 칸 줄)만 읽는다 — 빈 서식 뽑기·검사는 하지 않는다(바탕으로 쓰지 않음).
+// 3. 2)·4. 1) 표에 새로 쓴 줄을 조직 기록으로 채우는 데 쓴다(weekly-final-fill.mjs). 표를 찾지 못하면 던진다.
+export function finalReport(pkg, {profile} = {}) {
+  needProfile(profile);
+  return readReport(pkg, {profile});
+}
+
 export function prepareConfirmed(pkg, {profile} = {}) {
   needProfile(profile);
   let team;
