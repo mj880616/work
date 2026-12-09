@@ -81,6 +81,7 @@ export const GIROK_ALLOW = Object.freeze([
   { file: 'app/ledger-import-model.mjs', text: '웹2', reason: '사용자 원장 시트의 옛 칸 이름과 맞추는 읽기 값(원장 양식)' },
   { file: 'app/photos-model.mjs', text: '.Web2 휴지통', reason: '원드라이브 휴지통 폴더 옛 실제 이름(서버 brand-folders.mjs와 같은 값) — 폴더 이름 거절용, 화면 글자 아님' },
   { file: 'app/update-requests.js', text: '임원', reason: '옛 표시(이제 화면에서 붙일 수 없음 — UI-요청버튼삭제). 이미 저장된 표시가 있는 사람만 보임(새 사용자에게는 나오지 않음)' },
+  { file: 'app/ARCHITECTURE.html', reason: 'Jekyll이 app/ARCHITECTURE.md로 만드는 개발 문서(앱 화면 아님). 개발 용어 Web2·옛 작업 이름이 그대로 든다' },
   { file: 'app/weekly-exec-requests.js', text: '임원', reason: '사용자 글에서 요청 줄을 알아보는 낱말(사용자 글 읽기용, 화면 글자 아님)' },
 
   // ── NAV-조직사업합침(2026-11-28 사용자 결정 "조직·사업으로 하고 운영자 외 사용자에게도 그렇게 해줘 거래처 활동 말고") ──
