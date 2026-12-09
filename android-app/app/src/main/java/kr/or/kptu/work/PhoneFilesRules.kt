@@ -5,6 +5,7 @@ import java.nio.file.Files
 import java.net.URI
 import java.net.URLDecoder
 import java.security.MessageDigest
+import java.text.Normalizer
 
 /**
  * FILES-통합 3단계(S49-51, 설계 docs/design/files-unified-plan.md J절 H-1): [파일]의 '이 폰' 저장 공간 다리 규칙. 안드로이드 API 없이 JVM 시험으로 고정한다.
@@ -535,22 +536,55 @@ object PhoneFilesRules {
 
     enum class TrashWay { IMAGE, VIDEO, AUDIO, DIRECT }
 
-    // ── 폰 색인(MediaStore.Files) 줄 찾기(PF1) ──
+    // ── 폰 색인(MediaStore.Files) 줄 찾기(PF1, 0.5.43) ──
+    // 휴지통(IS_TRASHED·확인 창)은 파일 경로가 아니라 색인 줄 번호로 한다. 그래서 '이 폰' 경로 → 색인 줄을 찾는 조건이 어긋나면 파일이 있어도 missing
+    // ('폰이 아직 모르는 파일이라…')이 되고, 색인을 다시 시켜도 같다. 0.5.42까지 어긋나던 세 경우를 이 한 곳에서 맞춘다.
+    // ① 맨 위(뿌리) 파일: 안드로이드 색인(MediaProvider)은 relative_path를 빈 글이 아니라 "/"로 둔다 — 0.5.42까지 ""로만 찾아 늘 못 찾음(사용자 증상).
+    //    읽기 쪽 joinRel은 앞뒤 '/'를 떼어 이미 맞았다.
+    // ② 한글 이름: 다른 기기·앱에서 온 파일은 이름이 풀어 쓴 꼴(NFD)일 수 있다. 폴더·이름 모두 모은 꼴(NFC)·풀어 쓴 꼴 둘 다로 찾는다.
+    // ③ relative_path가 비었거나 기기마다 모양이 다른 줄: 전체 경로(_data)가 같으면 그 줄이다('모든 파일 접근'이라 _data로 찾을 수 있다).
+    // 여러 줄이 걸리면 indexRowOk가 전체 경로를 이 파일 자리와 다시 맞춘다(다른 폴더의 같은 이름 파일을 넣지 않게).
+    // 열 이름은 MediaStore 상수 값 그대로(relative_path·_display_name·_data) — 안드로이드 없이 JVM 시험으로 고정하려고 글자로 둔다.
+
+    /** 모은 꼴·풀어 쓴 꼴(겹치면 하나). */
+    private fun forms(s: String): kotlin.collections.List<String> =
+        listOf(s, Normalizer.normalize(s, Normalizer.Form.NFC), Normalizer.normalize(s, Normalizer.Form.NFD)).distinct()
+
+    private fun nfc(s: String): String = Normalizer.normalize(s, Normalizer.Form.NFC)
+
     class IndexKey(val relPaths: kotlin.collections.List<String>, val names: kotlin.collections.List<String>, val datas: kotlin.collections.List<String>) {
         private fun marks(n: Int) = List(n) { "?" }.joinToString(",")
-        fun selection(): String = "relative_path IN (" + marks(relPaths.size) + ") AND _display_name IN (" + marks(names.size) + ")"
-        fun args(): Array<String> = (relPaths + names).toTypedArray()
+        fun selection(): String =
+            "(relative_path IN (" + marks(relPaths.size) + ") AND _display_name IN (" + marks(names.size) + ")) OR _data IN (" + marks(datas.size) + ")"
+        fun args(): Array<String> = (relPaths + names + datas).toTypedArray()
+        /** selection()과 같은 판정(시험용·설명용). */
         fun matches(relativePath: String?, displayName: String?, data: String?): Boolean =
-            relativePath != null && displayName != null && relativePath in relPaths && displayName in names
+            (relativePath != null && displayName != null && relativePath in relPaths && displayName in names) || (data != null && data in datas)
     }
 
+    /** '이 폰' 상대 경로 + 그 파일의 실제 전체 경로 → 색인 줄 찾는 조건. 경로가 규칙 밖이면 null. */
     fun indexKey(rel: String, absPath: String): IndexKey? {
         val segs = segments(rel) ?: return null
         val dir = segs.dropLast(1).joinToString("/")
-        return IndexKey(listOf(if (dir.isEmpty()) "" else "$dir/"), listOf(segs.last()), emptyList())
+        val relPaths = if (dir.isEmpty()) listOf("/", "") else forms(dir).map { "$it/" }
+        return IndexKey(relPaths, forms(segs.last()), forms(absPath))
     }
 
-    fun indexRowOk(data: String?, rel: String): Boolean = true
+    /** 내부 저장소 뿌리가 색인에 적히는 여러 이름(같은 곳). */
+    private val PRIMARY_ROOT = Regex("^(/storage/emulated/[0-9]+|/sdcard|/storage/self/primary)$", RegexOption.IGNORE_CASE)
+
+    /**
+     * 고른 색인 줄의 전체 경로(_data)가 바로 이 파일(뿌리 root + rel)인가. 경로를 모르면(null) 조건으로만 판단한다.
+     * 한글 꼴·대소문자 차이(내부 저장소는 대소문자를 가리지 않음)는 같은 파일로 보고, 뿌리는 같은 곳의 다른 이름도 받는다.
+     */
+    fun indexRowOk(data: String?, rel: String, root: String): Boolean {
+        if (data == null) return true
+        val d = nfc(data)
+        val tail = "/" + nfc(rel)
+        if (!d.endsWith(tail, ignoreCase = true)) return false
+        val head = d.substring(0, d.length - tail.length)
+        return head.equals(nfc(root).trimEnd('/'), ignoreCase = true) || PRIMARY_ROOT.matches(head)
+    }
 
     /** MediaStore.Files.FileColumns.MEDIA_TYPE 값(1 사진·2 음악·3 동영상) → 휴지통 길. 값이 없거나 다른 종류(0 없음·4 재생목록·5 자막·6 문서)는 DIRECT. */
     fun trashWay(mediaType: Int?): TrashWay = when (mediaType) {

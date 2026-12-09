@@ -71,12 +71,15 @@ class PhoneFilesRulesTest {
     @Test
     fun indexRowMustBeTheSameFile() {
         // 고른 줄의 전체 경로가 있으면 그 파일 자리와 같아야 휴지통에 넣는다(같은 이름의 다른 폴더 파일을 넣지 않게).
-        assertTrue(PhoneFilesRules.indexRowOk("$sd/보고서.hwp", "보고서.hwp"))
-        assertTrue(PhoneFilesRules.indexRowOk("$sd/" + nfd("보고서.hwp"), "보고서.hwp"))
-        assertTrue(PhoneFilesRules.indexRowOk(null, "보고서.hwp"))
-        assertFalse(PhoneFilesRules.indexRowOk("$sd/Download/보고서.hwp", "보고서.hwp"))
-        assertFalse(PhoneFilesRules.indexRowOk("$sd/x보고서.hwp", "보고서.hwp"))
-        assertTrue(PhoneFilesRules.indexRowOk("$sd/Download/a.pdf", "Download/a.pdf"))
+        assertTrue(PhoneFilesRules.indexRowOk("$sd/보고서.hwp", "보고서.hwp", sd))
+        assertTrue(PhoneFilesRules.indexRowOk("$sd/" + nfd("보고서.hwp"), "보고서.hwp", sd))
+        assertTrue(PhoneFilesRules.indexRowOk(null, "보고서.hwp", sd))
+        assertFalse(PhoneFilesRules.indexRowOk("$sd/Download/보고서.hwp", "보고서.hwp", sd))
+        assertFalse(PhoneFilesRules.indexRowOk("$sd/x보고서.hwp", "보고서.hwp", sd))
+        assertTrue(PhoneFilesRules.indexRowOk("$sd/Download/a.pdf", "Download/a.pdf", sd))
+        // 뿌리의 다른 이름(같은 곳)은 받고, 다른 저장 공간(SD 카드 등)은 받지 않는다.
+        assertTrue(PhoneFilesRules.indexRowOk("/sdcard/보고서.hwp", "보고서.hwp", sd))
+        assertFalse(PhoneFilesRules.indexRowOk("/storage/1234-ABCD/보고서.hwp", "보고서.hwp", sd))
     }
 
     @Test

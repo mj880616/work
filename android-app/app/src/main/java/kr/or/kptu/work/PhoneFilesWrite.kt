@@ -222,6 +222,7 @@ object PhoneFilesWrite {
     /**
      * 휴지통 계획(S53-7, 0.5.4): 사진·동영상·음악은 그 모음 주소(확인 창 createTrashRequest가 받는 주소), 문서·PDF 같은 나머지는 Files 주소(직접 IS_TRASHED).
      * 색인에 아직 없는 파일(방금 받은 파일 등)은 한 번 색인을 시키고(최대 5초) 다시 찾는다. 그래도 없으면 missing.
+     * 찾는 조건(맨 위 파일·한글 이름 두 꼴·전체 경로)은 find → PhoneFilesRules.indexKey 한 곳(PF1, 0.5.43).
      */
     class TrashPlan(val media: List<Uri>, val direct: List<Uri>, val missing: Int)
 
@@ -281,7 +282,7 @@ object PhoneFilesWrite {
             )?.use { c ->
                 var hit: Pair<Long, Int?>? = null
                 while (hit == null && c.moveToNext()) {
-                    if (PhoneFilesRules.indexRowOk(if (c.isNull(2)) null else c.getString(2), rel)) hit = c.getLong(0) to (if (c.isNull(1)) null else c.getInt(1))
+                    if (PhoneFilesRules.indexRowOk(if (c.isNull(2)) null else c.getString(2), rel, root().canonicalPath)) hit = c.getLong(0) to (if (c.isNull(1)) null else c.getInt(1))
                 }
                 hit
             }
