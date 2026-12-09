@@ -37,7 +37,10 @@ test('파일 폰 412: 그 폴더만 아래 빈 곳에서 오므리기 = 줄 크�
   await expect.poll(() => rowSize(page)).toBe('s');
   await expect(tree).toBeHidden();
   // 아래 바 바로 위까지 손짓 칸이고, 그 때문에 화면이 더 길어지지 않는다(짧은 목록이면 스크롤 없음).
-  expect(await spotIn(page, { x: spot.x, y: spot.barTop - 6 }, '#filesRoot')).toBe(true);
+  // V93-FT1: 폰 [파일|업무 자료] 탭 줄이 아래 바 바로 위에 붙어 있으므로 손짓 칸은 그 탭 줄 바로 위까지다(노트 보기 탭 줄과 같은 규칙, gesture-fill.js barTopOf).
+  const dockTop = await page.locator('#filesView > .menu-sub-tabs-dock').evaluate(el => el.getBoundingClientRect().top);
+  expect(dockTop).toBeLessThan(spot.barTop);
+  expect(await spotIn(page, { x: spot.x, y: dockTop - 6 }, '#filesRoot')).toBe(true);
   expect(await page.evaluate(() => document.scrollingElement.scrollHeight - innerHeight)).toBeLessThanOrEqual(1);
   // 빈 곳 손짓은 화면 확대가 아니다(손짓 칸 touch-action).
   expect(await page.evaluate(() => visualViewport.scale)).toBe(1);
