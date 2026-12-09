@@ -85,7 +85,8 @@ export function sendFilesBehind({line, key, batch, rt = window.KPTURuntime, send
     // 앞 차례에서 남은 실패 표시는 지운다(같은 파일이 두 줄로 겹치지 않게).
     for (const job of behindJobs.get(batch)?.values() || []) if (job.phase === 'failed') job.cancel();
     const picked = new Map(mine.map(entry => [entry, entry.file]));
-    const group = {sent:0}, jobs = new Map(mine.map(entry => [entry.file, trackUpload({file:entry.file, waiting:true, group})]));
+    // DUP1: '있는 자료'(다시 올리지 않고 붙이는 줄)는 보낼 것이 없어 올리는 중 표시를 만들지 않는다.
+    const group = {sent:0}, jobs = new Map(mine.filter(entry => entry.kind !== 'existing').map(entry => [entry.file, trackUpload({file:entry.file, waiting:true, group})]));
     behindJobs.set(batch, jobs);
     const request = (fd, file, runtime, fetcher, isCurrent) => uploadBasketFile(fd, file, runtime, fetcher, isCurrent, {job:jobs.get(file) || null});
     let error = null, extra = '';
@@ -177,6 +178,29 @@ export async function uploadBasketFile(fd, file, rt = window.KPTURuntime, fetche
     throw e;
   }
 }
+// DUP1(요청 #3969): '있는 자료' 줄 — 파일을 다시 올리지 않고, 이미 저장된 노트(batch.note_id)에 그 자료의 Drive 파일을 첨부 한 칸으로 붙인다
+// (basket-data.js attachExistingNoteFile: 서버에서 그 자료 줄을 다시 읽어 칸을 만들고 소유자 RLS로 씀). 노트가 아직 없으면(글을 먼저 만들지 않는 길) 붙이지 않는다.
+// 붙인 Drive 파일 id는 batch.linked에 남겨 사진 글자 읽기(OCR)가 원래 자료를 새 사진으로 읽지 않게 한다.
+async function attachExisting(batch, entry, {rt, isCurrent, onChange}) {
+  if (!batch.note_id) { entry.kind = 'error'; entry.label = '실패'; onChange(); throw uploadError('있는 자료는 저장된 노트에만 붙일 수 있어요.', 'existing_needs_note'); }
+  entry.label = '붙이는 중'; onChange();
+  try {
+    const {attachExistingNoteFile} = await import('./basket-data.js');
+    const before = new Set(batch.attachments.map(file => file?.drive_file_id));
+    const result = await attachExistingNoteFile(batch.note_id, entry.hit, rt);
+    if (!isCurrent()) throw uploadError('입력 세션이 변경되었습니다.', 'session_changed', 401);
+    batch.attachments = result.attachments;
+    batch.linked = new Set([...(batch.linked || []), ...result.attachments.map(file => file?.drive_file_id).filter(id => id && !before.has(id))]);
+    entry.kind = 'success'; entry.label = '완료';
+    try { globalThis.window?.dispatchEvent(new CustomEvent('kptu:api-saved', {detail:{path:'/rest/v1/app_notes',method:'PATCH',fields:['attachments'],action:'',projectLinked:false}})); } catch { /* 알림 받는 곳이 붙인 결과를 되돌리지 않는다 */ }
+    onChange();
+  } catch (e) {
+    entry.kind = 'error'; entry.label = '실패';
+    if (e?.code === 'note_changed') batch.blocked = uploadError(e.message, 'note_changed', 409);
+    onChange();
+    throw e?.code ? uploadError(e.message, e.code, e.status || 0) : uploadError('있는 자료를 붙이지 못했어요. 다시 눌러 주세요.', 'existing_failed');
+  }
+}
 export async function uploadBatch(batch, {raw_text = '', rt = window.KPTURuntime, onChange = () => {}, onOcrChange = () => {}, isCurrent = () => true, request = uploadBasketFile, ocr} = {}) {
   validateBatch(batch, raw_text);
   const originalIds=new Set(batch.attachments.map(file=>file.drive_file_id));
@@ -185,6 +209,7 @@ export async function uploadBatch(batch, {raw_text = '', rt = window.KPTURuntime
   for (const entry of batch.entries.filter(e => e.kind !== 'success')) {
     if (!isCurrent()) throw Error('입력 세션이 변경되었습니다.');
     if (!batch.entries.includes(entry)) continue; // 앞 파일을 올리는 동안 ×로 뺀 파일은 보내지 않는다
+    if (entry.kind === 'existing') { await attachExisting(batch, entry, {rt, isCurrent, onChange}); continue; }
     // upFile: 올리는 중 표시가 이 줄을 찾는 열쇠(성공 뒤 entry.file은 이름·크기만 남으므로). 표시가 끝나면 고른 줄 그리기가 지운다.
     entry.kind = 'uploading'; entry.label = '업로드 중'; entry.upFile = entry.file; tried++; onChange();
     let fd;
@@ -224,7 +249,7 @@ export async function uploadBatch(batch, {raw_text = '', rt = window.KPTURuntime
 // only while the same update is still shown.
 export async function readNewPhotos(batch, originalIds, {rt = window.KPTURuntime, isCurrent = () => true, ocr, onOcrChange = () => {}} = {}) {
   const controller=ocr||basketOcrFor({rt,isCurrent});
-  const photos=batch.attachments.filter(file=>!originalIds.has(file.drive_file_id)&&['image/jpeg','image/png'].includes(file.mime_type));
+  const photos=batch.attachments.filter(file=>!originalIds.has(file.drive_file_id)&&!batch.linked?.has(file.drive_file_id)&&['image/jpeg','image/png'].includes(file.mime_type));
   const notice=value=>{if(isCurrent()){try{onOcrChange(value);}catch{/* A notice cannot undo a confirmed upload. */}}};
   if((controller.enabled??controller.state.enabled) && photos.length) {
     let supported=false;
@@ -314,7 +339,9 @@ function noteUploadError(error, noteId, batch, options) {
 // A new note made only of files is titled with the first file's name (one line, 200 characters at most).
 export const fileTitle = name => [...String(name || '').replace(/[\r\n]+/g, ' ').trim()].slice(0, 200).join('').trim();
 // UPD-그림붙여넣기: pasteTarget (the input where the cursor is, or the box around it) takes Ctrl+V pictures into the same add() as the clip and the drop.
-export function mountBasketPicker(host, {id, filesHost, dropTarget, pasteTarget = null, getBatch, isBusy, isActive = () => true, onChange = () => {}, onError}) {
+// existing: true = 같은 자료 안내에 [있는 자료 붙이기]를 둔다(DUP1 — 글을 먼저 저장하고 그 id로 첨부를 보내는 노트 쓰기 창만). 고르면 그 줄은 '있는 자료'로 남고
+//   저장 때 다시 올리지 않고 붙는다(uploadBatch → attachExisting).
+export function mountBasketPicker(host, {id, filesHost, dropTarget, pasteTarget = null, getBatch, isBusy, isActive = () => true, onChange = () => {}, onError, existing = false}) {
   host.classList.add('basket-clip-picker');
   host.innerHTML = `<input id="${id}" class="library-file-input" type="file" multiple tabindex="-1" aria-hidden="true"><button type="button" class="basket-clip" data-basket-clip aria-label="파일 첨부" aria-controls="${id}"><svg class="basket-clip-icon" viewBox="0 0 16 16" width="18" height="18" aria-hidden="true" focusable="false"><path d="M13.2 7.6 8.1 12.7a3.3 3.3 0 0 1-4.7-4.7l5.4-5.4a2.2 2.2 0 0 1 3.1 3.1L6.6 11a1.1 1.1 0 0 1-1.6-1.6l4.8-4.8" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="basket-clip-label">첨부</span><span class="basket-clip-count" data-basket-count aria-hidden="true" hidden></span></button>`;
   filesHost.classList.add('basket-file-selection');
@@ -384,12 +411,26 @@ export function mountBasketPicker(host, {id, filesHost, dropTarget, pasteTarget 
       const {screenSameFiles} = await import('./same-file.js');
       // 찾는 사이 [추가]로 이미 저장·올린 파일(대기에서 나감)은 묻지 않는다 — 늦게 끝난 찾기가 방금 올린 자기 파일을 찾아내므로.
       const still = file => !isBusy() && !getBatch().blocked && getBatch().entries.some(e => e.kind === 'pending' && e.file === file);
-      const r = await screenSameFiles(added.map(e => e.file), {anchor: clip, still});
-      if (!r.skipped.length || isBusy()) return;
-      const batch = getBatch(), drop = new Set(r.skipped), before = batch.entries.length;
+      const r = await screenSameFiles(added.map(e => e.file), {anchor: clip, still, useExisting: existing});
+      if ((!r.skipped.length && !r.used.length) || isBusy()) return;
+      const batch = getBatch(), drop = new Set(r.skipped), use = new Map(r.used.map(u => [u.file, u.hit]));
       if (batch.blocked) return;
-      batch.entries = batch.entries.filter(e => !(e.kind === 'pending' && drop.has(e.file)));
-      if (batch.entries.length !== before) { render(); onChange(); }
+      // [있는 자료 붙이기]: 그 줄을 '있는 자료'로 바꾼다(기기 파일·읽어 둔 사본은 버림). 같은 자료를 두 줄로 붙이지 않는다.
+      const keyOf = hit => `${hit?.kind}:${hit?.ref?.id}:${hit?.key}`;
+      const taken = new Set(batch.entries.filter(e => e.kind === 'existing').map(e => keyOf(e.hit)));
+      const next = [];
+      for (const e of batch.entries) {
+        if (e.kind !== 'pending') { next.push(e); continue; }
+        if (drop.has(e.file)) continue;
+        const hit = use.get(e.file);
+        if (!hit) { next.push(e); continue; }
+        if (taken.has(keyOf(hit))) continue;
+        taken.add(keyOf(hit));
+        next.push({file:{name:e.file.name, size:e.file.size, type:e.file.type}, kind:'existing', label:'있는 자료', hit});
+      }
+      const changed = next.length !== batch.entries.length || next.some((e, i) => e !== batch.entries[i]);
+      batch.entries = next;
+      if (changed) { render(); onChange(); }
     } catch {}
   }
   input.addEventListener('change', () => add(input.files));
