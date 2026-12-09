@@ -27,6 +27,7 @@ import {openTelegramItem} from './source-open.js';
 import {createNowInterests} from './now-interests.js';
 import {createNowHidden} from './now-hidden.js';
 import {bindNowRows, hoverActsHtml} from './now-row-acts.js';
+import {freshRead} from './quick-act.js';
 import {readOutsideMarks, canDeleteNews} from './now-marks.js';
 import {readOutsideArticles, readOutsideOne, readNewsArticles, readNewsOne, findNewsArticles, findOutsideArticles} from './feed-shared.js';
 import {createFind} from './news-find.js';
@@ -745,7 +746,7 @@ function resetIfOwnerChanged() {
 async function loadMarks() {
   const scope = state.scope;
   try {
-    const rows = await readOutsideMarks();
+    const rows = await freshRead(() => readOutsideMarks()); // UI-바로반영(이슈 3885): 누른 뜻이 들어간 뒤에 읽고, 읽는 사이 또 누르면 다시 읽는다(옛 목록이 방금 누른 화면을 덮지 않게)
     if (scope !== state.scope || !Array.isArray(rows)) return;
     state.marks = new Map(rows.map(r => [r.post_id, {starred: !!r.starred_at, dismissed: !!r.dismissed_at}]));
   } catch { /* 표시를 못 읽으면 목록은 그대로 */ }
@@ -759,7 +760,7 @@ async function loadPosts({append = false, keep = false} = {}) {
   else { state.postsFailed = false; if (!keep || !state.postsLoaded) { state.postsLoaded = false; state.posts = []; } paint(); }
   try {
     if (!append) await loadMarks();
-    const rows = await readPosts(w, keys, append ? state.posts.length : 0);
+    const rows = await freshRead(() => readPosts(w, keys, append ? state.posts.length : 0)); // UI-바로반영(이슈 3885): 누른 뜻이 들어간 뒤에 읽고, 읽는 사이 또 누르면 다시 읽는다(옛 목록이 방금 누른 화면을 덮지 않게)
     if (seq !== loadSeq) return;
     const got = Array.isArray(rows) ? rows : [];
     const page = got.slice(0, PAGE_SIZE);
@@ -780,7 +781,7 @@ async function loadNews({append = false, keep = false} = {}) {
   if (!append) { state.newsFailed = false; if (!keep || !state.newsLoaded) { state.newsLoaded = false; state.news = []; } }
   try {
     await newsMeta();
-    const got = await readNews(w, newsKeys(), append ? state.newsRaw : 0);
+    const got = await freshRead(() => readNews(w, newsKeys(), append ? state.newsRaw : 0)); // UI-바로반영(이슈 3885): 누른 뜻이 들어간 뒤에 읽고, 읽는 사이 또 누르면 다시 읽는다(옛 목록이 방금 누른 화면을 덮지 않게)
     if (seq !== newsSeq) return;
     const page = got.rows;
     state.news = append ? [...state.news, ...page.filter(p => !state.news.some(x => x.id === p.id))] : page;
