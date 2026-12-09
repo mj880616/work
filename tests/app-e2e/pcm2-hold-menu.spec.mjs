@@ -95,3 +95,28 @@ for (const [name, open] of HOLD) test.describe(`${name} 마우스 PC 1280`, () =
     expect(screen.errors).toEqual([]);
   });
 });
+
+// 읽을 거리(News) 글 줄(now-row-acts.js bindNowRows — 전부터 ⋯ 없이 우클릭): 꾹 누르기 = 우클릭과 같은 메뉴.
+test.describe('읽을 거리 글 줄 터치 되는 PC 1280', () => {
+  test.use({ hasTouch: false, isMobile: false });
+  test('꾹 누르기 = 우클릭 메뉴와 같은 항목·같은 순서', async ({ page }) => {
+    await touchLaptop(page);
+    const { start, openNews } = await import('./helpers/news-server.mjs');
+    const { errors } = await start(page, 1280);
+    await openNews(page, 1280);
+    const row = () => page.locator('#nowPanelNews [data-nw-key]').filter({ visible: true }).first();
+    await expect(row()).toBeVisible();
+    await row().click({ button: 'right', position: { x: 12, y: 8 } });
+    await menuShown(page);
+    const byRight = await menuItems(page);
+    expect(byRight.length).toBeGreaterThan(0);
+    await page.keyboard.press('Escape');
+    await expect(page.locator(MENUS).filter({ visible: true })).toHaveCount(0);
+    await holdTouch(row());
+    await menuShown(page);
+    expect(await menuItems(page), '꾹 누르기 메뉴 = 우클릭 메뉴').toEqual(byRight);
+    await page.waitForTimeout(300);
+    await expect(page.locator(MENUS).filter({ visible: true })).toHaveCount(1);
+    expect(errors).toEqual([]);
+  });
+});
