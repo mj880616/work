@@ -8,6 +8,9 @@ import { openSignedIn } from './helpers/session-login.mjs';
 
 const origin=appOrigin;
 const SHOTS=process.env.OPS_TINT_SHOTS?'docs/design/screens/ops-tint/':'test-results/';
+// 어두운 화면 사진은 OPS_TINT_DARK=1(색 판정은 같은 토큰으로 본다).
+const DARK=!!process.env.OPS_TINT_DARK,TAG=DARK?'-dark':'';
+test.use({colorScheme:DARK?'dark':'light'});
 const OPS_FEATURES=['dev_inbox','calls','telegram','blog','outside','arsenal'];
 async function boot(page,{operator=false,view='calendar'}={}){
   await serveBuiltShell(page,origin);
@@ -73,7 +76,7 @@ for(const width of [412,1280])test(`운영자: 계정 메뉴의 운영자 줄만
   const order=await panel.locator('.account-action:visible').evaluateAll(rows=>rows.map(r=>r.classList.contains('ds-ops-only')?'o':r.matches('[data-kptu-logout]')?'L':'s').join(''));
   expect(order).toMatch(/^s+o+L$/);
   await page.mouse.move(0,0);
-  await page.screenshot({path:`${SHOTS}account-${width}.png`});
+  await page.screenshot({path:`${SHOTS}account-${width}${TAG}.png`});
 });
 
 test('운영자: PC 왼쪽 메뉴 하위 줄·내 프로필 줄도 같은 표시 (1280px)',async({page})=>{
@@ -98,6 +101,21 @@ test('운영자: PC 왼쪽 메뉴 하위 줄·내 프로필 줄도 같은 표시
     expect(bg).toBe(want);
   }
   await expect(page.locator('#profileView .sl-row:not(.ds-ops-only)').first()).toBeVisible();
+  await page.mouse.move(0,0);
+  await page.screenshot({path:`${SHOTS}profile-1280${TAG}.png`});
+});
+
+test('운영자: 폰 하위 탭 줄도 같은 표시 (412px)',async({page})=>{
+  test.setTimeout(60000);
+  await page.setViewportSize({width:412,height:860});
+  await boot(page,{operator:true,view:'reading'});
+  for(const view of ['outside','recs','arsenal'])await expect(page.locator(`.ds-seg-btn[data-view="${view}"]`).filter({visible:true})).toHaveClass(/(^|\s)ds-ops-only(\s|$)/);
+  const saved=page.locator('.ds-seg-btn[data-view="reading"]').filter({visible:true});
+  await expect(saved).toHaveAttribute('aria-pressed','true');
+  await expect(saved).not.toHaveClass(/(^|\s)ds-ops-only(\s|$)/);
+  const {bg,want}=await tintOf(page.locator('.ds-seg-btn[data-view="recs"]').filter({visible:true}));
+  expect(bg).toBe(want);
+  await page.screenshot({path:`${SHOTS}subtabs-412${TAG}.png`});
 });
 
 for(const width of [412,1280])test(`이용자: 운영자 줄 0개 (${width}px)`,async({page})=>{
@@ -108,5 +126,5 @@ for(const width of [412,1280])test(`이용자: 운영자 줄 0개 (${width}px)`,
   await expect(panel.locator('[data-profile-open]')).toBeVisible();
   await expect(panel.locator(`${OPS_ROWS}`).filter({visible:true})).toHaveCount(0);
   await expect(page.locator('.ds-ops-only').filter({visible:true})).toHaveCount(0);
-  await page.screenshot({path:`${SHOTS}account-user-${width}.png`});
+  await page.screenshot({path:`${SHOTS}account-user-${width}${TAG}.png`});
 });

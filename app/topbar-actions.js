@@ -182,7 +182,8 @@ function paintNavSubs(layout){
     const want=subs.map(s=>`${s.view===entry?'g':'v'}:${s.view}:${subLabel(s)}`).join(),have=[...box.querySelectorAll('.nav-sub-btn')].map(b=>`${b.dataset.goto?`g:${b.dataset.goto}`:`v:${b.dataset.view}`}:${(b.querySelector('.nav-label')||b).textContent}`).join();
     if(head.dataset.view!==entry){head.dataset.view=entry;head.setAttribute('href',`./?view=${entry}`)}
     head.toggleAttribute('data-nav-head-page',!subs.some(s=>s.view===entry)); // 하위 줄에 머리와 같은 화면 줄이 없으면 머리가 그 화면의 표시(ui-standard.css)
-    if(want===have)continue;
+    // 운영자 전용 항목 배경색: index.html이 처음 그려 둔 줄(같으면 다시 그리지 않음)에도 같은 표시를 맞춘다 — 메뉴 모델의 기능 키 한 곳으로.
+    if(want===have){box.querySelectorAll('.nav-sub-btn').forEach(b=>markOps(b,isOpsEntry(subs.find(s=>s.view===(b.dataset.goto||b.dataset.view)))));continue}
     box.replaceChildren(...subs.map(s=>{
       const a=document.createElement('a');a.className='nav-sub-btn';a.href=`./?view=${s.view}`;a.textContent=subLabel(s);
       if(s.view===entry)a.dataset.goto=s.view;else a.dataset.view=s.view;
