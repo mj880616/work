@@ -141,18 +141,21 @@ test.describe('폰 412', () => {
     expect(errors).toEqual([]);
   });
 
-  test('[업무 자료]: 탭은 하단바 위, [폴더 ▾][분류 ▾]는 앱 머리 줄 제목 오른쪽(찾기·＋·⋯ 앞), 탭 누르기·좌우 밀기·뒤로가기, 바꿀 때 자리 흔들림 없음', async ({ page }) => {
+  // [폴더 ▾][분류 ▾]가 앱 머리 줄에 들어가는지는 글꼴 폭에 달렸다(들어가지 않으면 화면 첫 줄 — 아래 360 시험). 글꼴이 넓은 CI에서도 들어가는 폭(폰 틀 460)으로
+  // '올라간 경우'의 자리·동작·흔들림을 본다. 412에서 어느 쪽이든 규칙대로인지는 files-head-one-line.spec.mjs가 본다.
+  test('[업무 자료] 폰 460: 탭은 하단바 위, [폴더 ▾][분류 ▾]는 앱 머리 줄 제목 오른쪽(찾기·＋·⋯ 앞), 탭 누르기·좌우 밀기·뒤로가기, 바꿀 때 자리 흔들림 없음', async ({ page }) => {
+    await page.setViewportSize({ width: 460, height: 860 });
     const errors = [];
     page.on('pageerror', e => errors.push(e.message));
     await openHome(page, { menuLayout: null, query: '?view=files' });
     await expect.poll(() => view(page)).toBe('files');
-    await expectDock(page, 'files', 412);
+    await expectDock(page, 'files', 460);
     // 탭 누르기 → 업무 자료. 처음 보이는 그림부터 최종 모양.
     await recordFrames(page, 'library');
     await strip(page, 'files').locator('[data-view="library"]').tap();
     await expect.poll(() => view(page)).toBe('library');
     await expect(page.locator('#libraryView')).toBeVisible();
-    const g = await expectDock(page, 'library', 412);
+    const g = await expectDock(page, 'library', 460);
     expect(g.parts, '앱 머리 줄 = [폴더 ▾][분류 ▾]').toEqual(['libraryGroupBy', 'libraryCategoryPick']);
     expect(g.partsCentered && g.afterName && g.beforeFind, '제목 오른쪽·찾기 앞 같은 줄').toBe(true);
     expect(g.nameClipped, '제목 글자 그대로').toBe(false);

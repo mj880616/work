@@ -127,7 +127,7 @@ for (const width of [412, 344]) test.describe(`폰 앱 ${width}`, () => {
 
 const FOLDERS = [libFolder('fa', 'top-a', { name: '가상 A' })];
 const DOCS = [libDoc('a-1', 'top-a', { category: '정책', title: '가상 요구안' }), libDoc('m-1', null, { category: '회의' }), libDoc('n-1', null, { category: '교육', title: '가상 교육 자료' })];
-for (const width of [412, 344]) test(`폰 ${width}: [업무 자료] [폴더 ▾][분류 ▾] 한 줄(412 앱 머리 줄 · 344 화면 첫 줄) · 분류 단추 글자는 실제 걸린 상태`, async ({ page }) => {
+for (const width of [460, 412, 344]) test(`폰 ${width}: [업무 자료] [폴더 ▾][분류 ▾] 한 줄(460 앱 머리 줄 · 412 글꼴 따라 · 344 화면 첫 줄) · 분류 단추 글자는 실제 걸린 상태`, async ({ page }) => {
   test.setTimeout(90000);
   const { errors } = await bootLibrary(page, width, { folders: FOLDERS, items: [], docs: DOCS });
   const pick = page.locator('#libraryCategoryPick');
@@ -135,8 +135,10 @@ for (const width of [412, 344]) test(`폰 ${width}: [업무 자료] [폴더 ▾]
   // 처음 상태는 회의만 꺼 둔 기본 — 글자는 앞말 없이 실제 걸린 값, 읽기 이름은 '분류: …'.
   await expect(pick).toHaveText('회의 빼고');
   await expect(pick).toHaveAccessibleName('분류: 회의 빼고');
-  const m0 = await headLine(page, '#libraryView'); // 가장 긴 처음 글자에서도 한 줄(412는 앱 머리 줄 좁은 단계, 344는 화면 첫 줄)
-  expect(m0.where).toBe(width === 344 ? 'row' : 'head');
+  // 가장 긴 처음 글자에서도 한 줄. 앱 머리 줄에 들어가면 그리로(좁은 단계 포함), 아니면 화면 첫 줄 — 412는 글꼴 폭에 따라 둘 중 하나(어느 쪽이든 아래 검사: 같은 줄·잘림 없음·넘침 없음),
+  // 460은 넉넉해 늘 앱 머리 줄, 344는 늘 화면 첫 줄.
+  const m0 = await headLine(page, '#libraryView');
+  if (width !== 412) expect(m0.where).toBe(width === 344 ? 'row' : 'head');
   for (const d of m0.partTops) expect(Math.abs(d)).toBeLessThanOrEqual(2);
   expect(m0.clipped).toEqual([]);
   await pickLibraryCategories(page, []);
