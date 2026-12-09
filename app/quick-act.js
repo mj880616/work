@@ -15,11 +15,11 @@
 //   없으면 처음 모양), 공용 작은 알림 '저장하지 못했어요 [다시 시도]'(오류 5초)로 알린다. 인터넷이 끊겼으면 그 사실대로 알린다.
 //   서버 권한·검사는 그대로다 — 화면 반영은 보여 주기일 뿐, 서버가 거절하면 되돌린다.
 // 늦게 온 옛 답: 서버 답으로 화면을 다시 그리지 않는다(화면은 누른 뜻이 주인). 목록을 서버에서 다시 읽는 화면은 읽기 전에
-//   writesSettled()를 기다린다 — 아직 서버에 들어가지 않은 뜻을 옛 목록이 덮지 않게.
+//   freshRead(읽기)로 감싼다 — 누른 뜻이 들어간 뒤에 읽고, 읽는 사이 또 누름이 있었으면 다시 읽는다(옛 목록이 방금 누른 화면을 덮지 않게).
 // 기기에 아무것도 저장하지 않는다(대기 줄은 이 탭 메모리에만, 서버가 원본). 글 내용은 로그에 쓰지 않는다.
 import {notify} from './small-notice.js';
-import {setFailReport, quickAct, isPending, writesSettled, pendingCount, FAIL_TEXT, OFFLINE_TEXT, RETRY_LABEL} from './quick-act-core.mjs';
-export {quickAct, isPending, writesSettled, pendingCount, FAIL_TEXT, OFFLINE_TEXT, RETRY_LABEL};
+import {setFailReport, quickAct, isPending, writesSettled, freshRead, pendingCount, FAIL_TEXT, OFFLINE_TEXT, RETRY_LABEL} from './quick-act-core.mjs';
+export {quickAct, isPending, writesSettled, freshRead, pendingCount, FAIL_TEXT, OFFLINE_TEXT, RETRY_LABEL};
 
 // 실패 알림 한 줄: 공용 작은 알림(오류 5초) '저장하지 못했어요 [다시 시도]'. 되돌리기 기록에는 올리지 않는다.
 setFailReport(({text, retry}) => notify(text, {error: true, record: false, actions: [{label: RETRY_LABEL, run: ({close}) => { close(); retry(); }}]}));

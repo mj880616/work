@@ -1,6 +1,6 @@
 import {waitHtml, failHtml, emptyHtml} from './wait-state.js';
 import {sendSignal, setMark} from './now-marks.js';
-import {quickAct} from './quick-act.js';
+import {quickAct, freshRead} from './quick-act.js';
 import {keyOf, deleteMine, dropSaved, DELETE_LABEL, DELETE_BOTH_LABEL, SAVE_LABEL, SAVED_LABEL, SAVED_ARIA, RELEASE_LABEL, RELEASE_ARIA} from './now-row-acts.js';
 import {readMarkOf, readMemoNote, readBody, readArticleCols, readSentences, readSavedDetail} from './feed-shared.js';
 import {createMemoThread} from './memo-thread.js';
@@ -108,7 +108,7 @@ export function createNowDetail({box, topics = () => [], onClose, onChanged, onS
   // S69-01: 화면 쪽 시간 한도 75초(서버 AI 한 요청 30초·잠깐 막힘 한 번 다시 시도 안쪽). 넘으면 기다림을 멈추고 [다시 만들기].
   const askDetail = item => rt().api('/functions/v1/ai-assist', {method: 'POST', body: detailBody(item), singleFlight: false, timeoutMs: DETAIL_TIMEOUT_MS});
   // NEWS-모두에게열기 ③: 글 내용·본문 블록·문장·번역은 공용 표, 별표·보관·숨김·메모는 내 것(feed-shared.js 한 길). item.id = 공용 글 id.
-  const readMarks = item => readMarkOf(item);
+  const readMarks = item => freshRead(() => readMarkOf(item)); // UI-바로반영(#3885): 글을 열며 읽는 사이 [저장]을 누르면 옛 표시가 단추를 덮지 않게 다시 읽는다
   const readMemo = item => readMemoNote(item, MEMO_COLS);
   // 저장 원문 한 줄(없으면 null).
   const readFeedBody = item => readBody(item);

@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
 const core = await import('../app/quick-act-core.mjs');
-const { quickAct, writesSettled, isPending, setFailReport, FAIL_TEXT } = core;
+const { quickAct, writesSettled, freshRead, isPending, setFailReport, FAIL_TEXT } = core;
 
 // 손으로 끝내는 서버 흉내: send가 부를 때마다 줄에 서고, 시험이 resolve/reject로 답한다.
 function fakeServer() {
@@ -117,6 +117,22 @@ test('화면을 바꾸며 부른 목록 다시 읽기(writesSettled)도 방금 �
   srv.calls[0].resolve();
   await writesSettled(); await tick();
   assert.equal(settledFirst, 'read');
+});
+
+test('freshRead: 읽는 사이 누름이 있었으면 그 답(옛 값)은 버리고 쓰기가 들어간 뒤 다시 읽는다', async () => {
+  const srv = fakeServer();
+  let server = 'old', reads = 0, release;
+  const read = () => { reads++; const now = server; return reads === 1 ? new Promise(r => { release = () => r(now); }) : Promise.resolve(now); };
+  const got = freshRead(read);
+  await tick();
+  assert.equal(reads, 1);
+  quickAct({ key: 'h', apply() {}, send: opt => srv.send('new')(opt).then(() => { server = 'new'; }) }); // 읽는 사이 누름
+  release(); // 옛 답이 늦게 옴
+  await tick(); await tick();
+  assert.equal(reads, 1); // 쓰기가 들어가기 전에는 다시 읽지 않는다
+  srv.calls[0].resolve();
+  assert.equal(await got, 'new');
+  assert.equal(reads, 2);
 });
 
 test('화면을 닫을 때(pagehide) 차례를 기다리던 마지막 뜻을 바로 보낸다', async () => {

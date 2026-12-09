@@ -17,7 +17,7 @@ import {ensureReads, onReads, readState} from './news-reads.js';
 import {dayHtml, daysListHtml} from './news-row.mjs';
 import {liftRelated, LIFT_LABEL} from './news-fold.mjs';
 import {bindNowRows, hoverActsHtml, dropSaved, keyOf} from './now-row-acts.js';
-import {quickAct, writesSettled} from './quick-act.js';
+import {quickAct, writesSettled, freshRead} from './quick-act.js';
 import {canDeleteNews, setSaved} from './now-marks.js';
 import {ALL, STAR, PAGE_SIZE, KEYWORD_MAX_CHARS, DEFAULT_LIMITS, REGIONS, laneFilter, orderOf, groupItems, errorNote, fillResult, needsAutoFill, cleanWord, normalizeCatalog, normalizeLimits, aiCapped, AI_CAP_NOTE, sourceNote, sourceOn, enabledSourceKeys, itemFolderId, KW_GROUP_SIZE, keywordGroups, keywordGroupLabel} from './news-clipping-model.mjs';
 import {refreshScreenFind} from './screen-find.js';
@@ -262,9 +262,7 @@ async function loadItems({append = false, keep = false} = {}) {
   if (append) { state.more = true; paint(); }
   else { state.failed = false; if (!keep || !state.loaded) { state.loaded = false; state.items = []; } paint(); }
   try {
-    await writesSettled(); // UI-바로반영(#3885): 누른 뜻이 서버에 들어간 뒤에 읽는다(옛 목록이 방금 누른 화면을 덮지 않게)
-    if (seq !== loadSeq) return;
-    const got = await readItems(w, state.tab, append ? state.raw : 0);
+    const got = await freshRead(() => readItems(w, state.tab, append ? state.raw : 0)); // UI-바로반영(#3885): 누른 뜻이 들어간 뒤에 읽고, 읽는 사이 또 누르면 다시 읽는다(옛 목록이 방금 누른 화면을 덮지 않게)
     if (seq !== loadSeq) return;
     const page = got.rows;
     state.items = append ? [...state.items, ...page.filter(p => !state.items.some(x => x.id === p.id))] : page;

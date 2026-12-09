@@ -201,7 +201,7 @@ test('412: 서버 쓰기가 도는 사이 홈을 다시 열어도 옛 처리 표
   expect(srv.errors).toEqual([]);
 });
 
-test('1280: 누른 뒤 곧바로 다른 화면으로 떠나도 요청은 끝까지 간다(서버에 들어감), 쓰기는 keepalive로 보내 앱을 닫아도 브라우저가 보낸다', async ({ page }) => {
+test('1280: 누른 뒤 곧바로 다른 화면으로 떠나도 요청은 끝까지 간다(서버에 들어감), 쓰기는 keepalive, 앱을 닫는 순간 기다리던 뜻도 바로 보낸다', async ({ page }) => {
   test.setTimeout(90000);
   const srv = await boot(page, 1280, 900);
   await expect(count(page)).toHaveText('3');
@@ -215,11 +215,16 @@ test('1280: 누른 뒤 곧바로 다른 화면으로 떠나도 요청은 끝까�
   await expect.poll(() => srv.keeps.length, { timeout: 6000 }).toBe(1);
   expect(srv.keeps[0]).toMatchObject({ p_article: uid(1), p_on: true });
   expect(await page.evaluate(() => window.__keep.filter(k => k.path.endsWith('/rpc/app_reading_keep')))).toEqual([{ path: '/rest/v1/rpc/app_reading_keep', keepalive: true }]);
-  // 누르자마자 앱을 닫아도 요청은 이미 브라우저를 떠났다(서버가 받기 시작함).
+  // 앱을 닫는 순간(pagehide): 앞 쓰기(2초)가 끝나기를 기다리던 마지막 뜻도 바로 보낸다(닫힌 뒤에는 차례를 기다릴 수 없다).
   await page.evaluate(() => window.KPTURouter.go('home'));
   await expect(item(page, 2)).toBeVisible();
-  await press(page, 1280, 2, 'hide');
-  await page.close();
-  await expect.poll(() => srv.started.some(s => s.kind === 'hide' && s.id === uid(2) && s.on), { timeout: 4000 }).toBe(true);
+  await press(page, 1280, 2, 'save');
+  await page.locator('#kptuNotice .kptu-notice-undo').click(); // 첫 쓰기가 도는 사이 되돌리기 → 줄에서 기다림
+  await page.waitForTimeout(300);
+  expect(srv.started.filter(s => s.kind === 'keep' && s.id === uid(2)).map(s => s.on)).toEqual([true]);
+  await page.evaluate(() => window.dispatchEvent(new PageTransitionEvent('pagehide', { persisted: false })));
+  await expect.poll(() => srv.started.filter(s => s.kind === 'keep' && s.id === uid(2)).map(s => s.on), { timeout: 1000 }).toEqual([true, false]);
+  expect(await page.evaluate(() => window.__keep.filter(k => k.path.endsWith('/rpc/app_reading_keep')).every(k => k.keepalive))).toBe(true);
+  await expect.poll(() => srv.keeps.length, { timeout: 8000 }).toBe(3);
   expect(srv.errors).toEqual([]);
 });
