@@ -76,11 +76,14 @@ export function summaryCells(draft, names = []) {
   }
   return cells;
 }
-// STAB-주간정리4장다시그림: 3장 사업장 구성이 정해졌는지 — 이번 주 구성이 있거나, 이어 쓸 지난 구성을 다 읽었거나, 3장이 구성을 읽지 않는 때(바탕 전).
+// STAB-주간정리4장다시그림: 3장 사업장 구성이 정해졌는지 — 이번 주 구성이 있거나, 이어 쓸 지난 구성을 다 읽었거나, 바탕을 열지 못했을 때(3장은 까닭 한 줄).
 // 4장 조직보고 창은 이 구성으로 '참고' 줄을 고르므로 정해지기 전에는 그리지 않고, 정해지면(읽기 끝 → 다시 그리기 한 번) 한 번에 그린다.
-export function siteLayoutSettled(slot, row, start) {
-  const draft = row?.draft ?? null; if (!draft || draftSiteLayout(draft)) return true;
-  if (!readProposed(draft.proposed) && !flowCells(draft, 'sites').length) return true;
+// MF2(요청 #3943): 바탕을 여는 중(그 주 칸이 아직 없음 — 3장도 기다림 줄)은 '정해짐'이 아니다. 전에는 이때 4장 표를 먼저 그렸다가
+// 바탕이 열려 3장 칸이 생기면 기다림으로 바꾸고 다시 그려 표가 깜박였다. baseNote = 바탕을 열지 못한 까닭(있으면 3장도 더 기다리지 않음).
+// 그 주 초안을 아직 읽는 중이면 부르는 쪽(journal.js drawWindow)이 기다린다.
+export function siteLayoutSettled(slot, row, start, {baseNote = ''} = {}) {
+  const draft = row?.draft ?? null; if (draft && draftSiteLayout(draft)) return true;
+  if (!readProposed(draft?.proposed) && !flowCells(draft, 'sites').length) return !!baseNote;
   const root = slot?.closest?.('[data-journal-weekly-root]') ?? slot?.closest?.('.journal-weekly-body') ?? slot, ui = root ? uiOf.get(root) : null;
   return !!ui && ui.start === start && ui.carried.start === start && ui.carried.status === 'ok';
 }

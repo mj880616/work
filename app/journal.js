@@ -957,7 +957,10 @@ const oldMissing = () => !isRecordWeek(start) && !!weekWin && weekWin.week === s
 function drawWindow() {
   const slot = winSlot(); if (!slot || !weekWin || !RW) return;
   // STAB-주간정리4장다시그림: 3장 구성(참고 줄을 고르는 기준)이 정해지기 전에는 자리만 — 정해지면 한 번에 그린다(첫 그림 → 통째 다시 그림 없음).
-  if (!W.siteLayoutSettled(slot, weekRow(), start)) { slot.innerHTML = waitHtml({rows:2}); return; }
+  // MF2(요청 #3943): 그 주 초안을 읽는 중·바탕을 여는 중도 '정해지기 전'(3장과 같은 기준). 초안 칸이 없거나 못 읽었으면(3장도 안내 한 줄) 바로 그린다.
+  const flow = flowState();
+  const settled = flow.status === 'missing' || flow.status === 'failed' || (flow.status === 'ok' && W.siteLayoutSettled(slot, flow.row, start, {baseNote:flowBase.start === start ? flowBase.note : ''}));
+  if (!settled) { if (!slot.querySelector(':scope > [data-wait]')) slot.innerHTML = waitHtml({rows:2}); return; }
   weekWin.bind(slot);
   // S52-25 WEEKLY-투쟁사업장참고: 3장에 들어간 조직은 4장 칸을 '참고' 한 줄로(기록은 3장 칸에 보임).
   const sites = W.shownSiteNames(slot, weekRow()), refIds = new Set(winOrgs.filter(o => W.inSites(sites, o.name)).map(o => o.id));
