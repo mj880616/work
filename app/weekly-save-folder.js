@@ -91,13 +91,16 @@ async function pickOther({box, close}, folders, onPick) {
   const {openLibraryFolderPicker} = await import('./library-folder-pick.js');
   openLibraryFolderPicker({anchor: box, folders, onPick: f => { close(); void onPick(f); }, onClosed: () => {}});
 }
+// 요청 3838 LB5: 저장 뒤 안내에서 내 프로필 '주간 보고 폴더' 장(weekly-folder-settings.js)으로 — 거기서 언제든 바꾸거나 비운다.
+// 그 장은 '내 주간 보고' 칸만 다루므로 개인 종류 안내에만 붙인다.
+const settingAction = kind => kind === 'personal' ? [{label: T.setting, run: ({close}) => { close(); window.KPTURouter?.go?.('profile', {source: 'delegated', sub: 'weekly'}); }}] : [];
 async function choose(folder, docId, rt, kind, legacy) {
   if (!folder?.id) return;
   if (!(await saveWeeklyFolder(folder.id, rt, kind))) { notify(T.saveFailed, {error: true}); return; }
   await fileWeeklyReport({docId, rt, kind, ask: false, quiet: true});
   const {ws} = ctxOf(rt), folders = await readLibraryFolders(rt.api.bind(rt), ws).catch(() => []);
   const path = folderPath(folder, folders) || folder.name || '';
-  notify(legacy ? T.chosen(path) : T.chosenKind(kind, path));
+  notify(legacy ? T.chosen(path) : T.chosenKind(kind, path), {actions: settingAction(kind)});
 }
 
 // 요청 3838 LB4: 내보내기를 저장하기 전에 넣을 폴더를 정한다 — 그 종류의 저장 폴더(내 프로필 칸), 보고일의 해가 다르면 연도 폴더 규칙(planYearFolder).
@@ -173,7 +176,7 @@ export function fileWeeklyReport({docId, rt = window.KPTURuntime, kind = 'person
       if (!(await putDocumentInFolder(api, {workspace: ws, documentId: docId, folderId: folder.id}))) { notify(T.putFailed, {error: true}); return {status: 'error'}; }
       try { window.dispatchEvent(new CustomEvent('kptu:library-folders-changed', {detail: {folder_id: folder.id}})); } catch { /* 목록 새로 고침 알림만 */ }
       if (asked) return {status: 'asked', folder};
-      if (!quiet) notify(pref.legacy ? T.put(path) : T.putKind(kind, path), {actions: [{label: '다른 폴더', run: a => void pickOther(a, list, f => choose(f, docId, rt, kind, pref.legacy))}]});
+      if (!quiet) notify(pref.legacy ? T.put(path) : T.putKind(kind, path), {actions: [{label: '다른 폴더', run: a => void pickOther(a, list, f => choose(f, docId, rt, kind, pref.legacy))}, ...settingAction(kind)]});
       return {status: 'filed', folder};
     } catch (error) { console.warn('weekly save folder', error?.status || '', error?.message || ''); return {status: 'error'}; }
   });

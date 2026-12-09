@@ -983,6 +983,8 @@ jobs:
         run: node --test tests/note-boards-model.test.mjs tests/note-boards-tree-model.test.mjs tests/note-lock-record-lines.test.mjs
       - name: Check note board links (S68-38 생각 지도)
         run: node --test tests/note-board-links-model.test.mjs
+      - name: Check note board swap (BOARD-자리바꾸기 자리·선 맞바꾸기)
+        run: node --test tests/note-board-swap-model.test.mjs
       - name: Check board hover band (S71-48 연결점 유지)
         run: node --test tests/hover-band.test.mjs
       - name: Check note board mindmap (S69-82 브레인스토밍·마인드맵)
@@ -1405,6 +1407,8 @@ jobs:
         run: node --test tests/ui-no-updown-buttons.test.mjs
       - name: "Photo sources (PHOTO-출처: 섞기·중복 판정·출처 상태·폰 다리)"
         run: node --test tests/photo-sources.test.mjs
+      - name: "Same photo once (PHO1: 같은 사진 한 장 짝 맺기·있는 곳·삭제 안내·사본 찾는 말, synthetic)"
+        run: node --test tests/photo-same-photo.test.mjs
       - name: "Phone photo read errors (PHOTO-폰사진못읽음: 앱 실패 종류·이유 글·공용 실패 표시 이유, synthetic)"
         run: node --test tests/phone-photo-errors.test.mjs
       - name: "Phone photo original (PHOTO-폰사진선명빨리: 원본 바로·메모리 보관함·앞뒤 미리 받기 순서, synthetic)"

@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>시안 — 폴드 펼침 홈 배치(잊지 말기 자리·두 칸 균형)</title>
+<style>
+:root{--bg:#e4e2da;--surface:#fffefa;--ink:#2a2a23;--muted:#6e6c60;--line:#cfc8b6;--pick:#47532a}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"Noto Sans KR","Apple SD Gothic Neo",sans-serif;font-size:14px}
+h1{font-size:17px;margin:18px 16px 4px}
+h2{font-size:15px;margin:22px 16px 6px}
+p,ul{margin:0 16px 10px;color:var(--muted);font-size:13px;line-height:1.6;max-width:1200px}
+.box{background:var(--surface);border:.5px solid var(--line);border-radius:12px;padding:10px 14px;margin:6px 16px 16px;max-width:1200px;font-size:13px;line-height:1.7}
+.box b{color:var(--pick)}
+.wrap{display:flex;flex-wrap:wrap;gap:16px;padding:6px 16px 12px;align-items:flex-start}
+figure{margin:0;max-width:100%}
+figcaption{font-size:12.5px;color:#3a3a32;margin:0 0 6px 2px}
+figcaption small{color:var(--muted)}
+img{display:block;max-width:100%;height:auto;border:.5px solid var(--line);border-radius:8px;background:#fff}
+.w884 img{width:442px}.w412 img{width:206px}.w1280 img{width:640px}
+</style></head><body>
+<h1>폴드 펼침 홈 배치 — 시안 A·B (요청 #3949, 작업 FHM1)</h1>
+<p>모든 그림은 실제 앱을 가짜 자료로 띄운 화면 사진이다(2026-10-06 화 = '다가오는 일' 있는 날, 10-07 수 = 없는 날). 폭 884 = 펼친 폴드, 412 = 폰, 1280 = PC.</p>
+
+<div class="box">
+<b>원인</b> — 폴드 폭(600~1199px)의 홈 카드는 칸마다 자리를 정해 두는 격자인데, 맨 아래 '잊지 말기 ›' 입구(NAV-잊지말기홈맨아래, 11/30 결정 '홈 내용 맨 아래')만 자리가 정해져 있지 않았다.
+그래서 '다가오는 일'이 없는 날에는 비어 있는 첫 줄 왼쪽 칸으로 올라가, 카드 맨 위에 <b>빈 띠(입구 위 여백) + 왼쪽 반쪽 가로선(입구 윗선) + '잊지 말기 ›'</b>가 먼저 그려졌다. 다가오는 일이 있는 날에는 왼쪽 칸 맨 아래 반쪽 폭으로 들어갔다.
+또 오른쪽 칸(오늘 한 일·사진·재료)이 한 덩어리로 두 줄에 걸쳐 있어, 왼쪽(일정·할 일)이 짧으면 왼쪽 아래가 크게 비고 세로선이 끝까지 내려갔다.<br>
+같은 종류: 폭 600~1199px 전체(폰 틀 600~760 포함)가 같다. 폰(~599)·PC(1200~)는 한 단/전체 폭 흐름이라 문제 없음.
+</div>
+
+<h2>지금</h2>
+<div class="wrap">
+<figure class="w884"><figcaption>지금 · 884 · 다가오는 일 없음 <small>— 맨 위 빈 띠·반쪽 선·잊지 말기</small></figcaption><img src="home-fold-forget-place/now-884-no-dday.png" alt="지금 884 다가오는 일 없는 날"></figure>
+<figure class="w884"><figcaption>지금 · 884 · 다가오는 일 있음 <small>— 잊지 말기가 왼쪽 반쪽 맨 아래</small></figcaption><img src="home-fold-forget-place/now-884-dday.png" alt="지금 884 다가오는 일 있는 날"></figure>
+</div>
+
+<h2>시안 A — 잊지 말기 자리만 고침</h2>
+<p>잊지 말기 입구를 카드 맨 아래 두 칸 폭 한 줄로 고정. 두 칸 나눔(왼쪽 일정·할 일 / 오른쪽 오늘 한 일·사진·재료)은 지금 그대로.</p>
+<div class="wrap">
+<figure class="w884"><figcaption>A · 884 · 다가오는 일 없음</figcaption><img src="home-fold-forget-place/a-884-no-dday.png" alt="시안 A 884 다가오는 일 없는 날"></figure>
+<figure class="w884"><figcaption>A · 884 · 다가오는 일 있음</figcaption><img src="home-fold-forget-place/a-884-dday.png" alt="시안 A 884 다가오는 일 있는 날"></figure>
+</div>
+
+<h2>시안 B (추천) — 잊지 말기 맨 아래 + 줄마다 두 칸</h2>
+<p>잊지 말기는 A와 같이 맨 아래 두 칸 폭. 두 칸을 줄 단위로 맞춘다: ① [일정·할 일 | 오늘 한 일] ② [그날 사진·읽을 글 | 주간 보고 재료] ③ 잊지 말기. 줄마다 높이가 맞아 한쪽만 길게 비지 않는다. 폰 412·PC 1280은 지금 그대로.</p>
+<div class="wrap">
+<figure class="w884"><figcaption>B · 884 · 다가오는 일 없음</figcaption><img src="home-fold-forget-place/b-884-no-dday.png" alt="시안 B 884 다가오는 일 없는 날"></figure>
+<figure class="w884"><figcaption>B · 884 · 다가오는 일 있음</figcaption><img src="home-fold-forget-place/b-884-dday.png" alt="시안 B 884 다가오는 일 있는 날"></figure>
+</div>
+<div class="wrap">
+<figure class="w412"><figcaption>B · 폰 412 <small>(지금 그대로)</small></figcaption><img src="home-fold-forget-place/b-412-dday.png" alt="시안 B 폰 412"></figure>
+<figure class="w412"><figcaption>B · 폰 412 · 다가오는 일 없음</figcaption><img src="home-fold-forget-place/b-412-no-dday.png" alt="시안 B 폰 412 다가오는 일 없는 날"></figure>
+<figure class="w1280"><figcaption>B · PC 1280 <small>(지금 그대로)</small></figcaption><img src="home-fold-forget-place/b-1280-dday.png" alt="시안 B PC 1280"></figure>
+</div>
+
+<div class="box">
+<b>추천: B.</b> 근거 — (1) 빈 띠·반쪽 선이 사라지고 잊지 말기는 11/30 결정대로 '홈 내용 맨 아래' 한 자리(폰·PC와 같은 자리). (2) 오른쪽만 길어지는 원인이 오른쪽 한 덩어리였으므로, 사진·재료를 한 줄 내려 좌우로 나누면 같은 내용에서 카드 높이가 줄고(빈 공간 감소) 세로선도 줄마다 끊긴다. (3) 화면에 그리는 순서(일정 → 할 일 → 오늘 한 일 → 사진 → 재료 → 잊지 말기)가 읽기·키보드 순서와 같고, 칸 자리는 내용이 늦게 와도 바뀌지 않는다(열 때 한 번에 최종 모양). (4) 새 제목·안내 글 없음.<br>
+A는 고침 범위가 가장 작지만, 왼쪽 아래 빈 공간(요청의 셋째 점)은 그대로 남는다.
+</div>
+</body></html>
