@@ -1,6 +1,7 @@
 import {waitHtml, failHtml, emptyHtml} from './wait-state.js';
 import {sendSignal, setMark} from './now-marks.js';
-import {deleteMine, dropSaved, DELETE_LABEL, DELETE_BOTH_LABEL, SAVE_LABEL, SAVED_LABEL, SAVED_ARIA, RELEASE_LABEL, RELEASE_ARIA} from './now-row-acts.js';
+import {quickAct} from './quick-act.js';
+import {keyOf, deleteMine, dropSaved, DELETE_LABEL, DELETE_BOTH_LABEL, SAVE_LABEL, SAVED_LABEL, SAVED_ARIA, RELEASE_LABEL, RELEASE_ARIA} from './now-row-acts.js';
 import {readMarkOf, readMemoNote, readBody, readArticleCols, readSentences, readSavedDetail} from './feed-shared.js';
 import {createMemoThread} from './memo-thread.js';
 import {requestNoteDocOpen} from './basket-note-tasks.js';
@@ -591,48 +592,35 @@ export function createNowDetail({box, topics = () => [], onClose, onChanged, onS
   function close() { seq++; dropField(cur?.edit); cur = null; paint(); }
 
   // ---------- 누르기 ----------
-  async function toggle(act) {
+  // UI-바로반영(#3885): 별표·관심 없음·저장 빼기·삭제는 누르는 즉시 단추(와 목록)를 바꾸고 서버는 뒤에서(quick-act.js — 같은 글은 목록 줄과 한 줄).
+  //   서버가 거절하면 되돌리고 공용 알림 '저장하지 못했어요 [다시 시도]'. 목록을 다시 읽는 쪽(onChanged)은 쓰기가 들어간 뒤에 읽는다.
+  function toggle(act) {
     if (!cur || cur.busy) return;
     if (act === 'star' && cur.marks?.star) { unsave(); return; }
-    const c = cur, item = c.item, m = c.marks || {}, on = !m[act];
-    c.busy = true; c.note = ''; paintActs();
-    try {
-      await setMark(item, act, on);
-      c.marks = {...m, [act]: on};
-      signal(item, on ? act : 'un' + act);
-      onChanged?.(item, act, on);
-    } catch (e) { c.note = saveFailNote(e); }
-    c.busy = false;
-    if (cur === c) { paintActs(); box?.querySelector(`[data-nd-act="${act}"]`)?.focus({preventScroll: true}); }
+    const c = cur, item = c.item, on = !(c.marks || {})[act];
+    const set = v => { c.marks = {...(c.marks || {}), [act]: v}; c.note = ''; onChanged?.(item, act, v); if (cur === c) paintActs(); };
+    quickAct({key: keyOf(item), apply: () => set(on), revert: () => set(!on),
+      send: async opt => { await setMark(item, act, on, opt); signal(item, on ? act : 'un' + act); }});
+    if (cur === c) box?.querySelector(`[data-nd-act="${act}"]`)?.focus({preventScroll: true});
   }
   // [저장됨 ✓] 누르기 = 저장한 글에서 삭제. 줄 ★·밀기와 같은 dropSaved(알림 5초 [되돌리기] — 원래 저장 시각·폴더로).
-  async function unsave() {
+  function unsave() {
     const c = cur;
-    c.busy = true; c.note = ''; paintActs();
-    const mark = on => {
+    c.note = '';
+    dropSaved(c.item, {changed: (item, kind, on) => {
+      if (kind !== 'save') return;
       c.marks = {...(c.marks || {}), star: on};
       onChanged?.(c.item, 'star', on);
-      if (cur === c && !c.busy) paintActs();
-    };
-    try {
-      await dropSaved(c.item, {changed: (item, kind, on) => { if (kind === 'save') mark(on); }});
-      onSignal?.();
-    } catch (e) { c.note = saveFailNote(e); }
-    c.busy = false;
-    if (cur === c) { paintActs(); box?.querySelector('[data-nd-act="star"]')?.focus({preventScroll: true}); }
+      if (cur === c) paintActs();
+    }});
+    onSignal?.();
+    if (cur === c) box?.querySelector('[data-nd-act="star"]')?.focus({preventScroll: true});
   }
-  async function removeCur() {
+  function removeCur() {
     if (!cur || cur.busy) return;
     const c = cur;
-    c.busy = true; c.note = ''; paintActs();
-    try {
-      await deleteMine(c.item, {changed: (item, kind, on) => onChanged?.(item, 'delete', on)});
-      c.busy = false;
-      if (cur === c) onClose?.();
-      return;
-    } catch (e) { c.note = saveFailNote(e); }
-    c.busy = false;
-    if (cur === c) paintActs();
+    deleteMine(c.item, {changed: (item, kind, on) => onChanged?.(item, 'delete', on)});
+    if (cur === c) onClose?.();
   }
   // [번역]: 번역본이 있으면 켜고 끄기만. 없으면 서버 translate(저장본이면 바로 stored) → 줄 읽기 → 블록에 넣기.
   async function toggleTranslate() {

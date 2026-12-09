@@ -1,0 +1,77 @@
+// UI-바로반영(요청 #3885) 공용 부품의 바탕: 같은 대상(key)마다 '누른 뜻' 대기 줄 하나. 화면(DOM)·알림을 모른다.
+// 화면 쪽 사용법·규칙은 quick-act.js 머리 설명을 본다. 데이터 쪽(목록을 서버에서 다시 읽는 함수)은 여기 writesSettled만 부른다.
+// 기기에 아무것도 저장하지 않는다(이 탭 메모리만, 서버가 원본).
+export const FAIL_TEXT = '저장하지 못했어요', OFFLINE_TEXT = '인터넷이 끊겨 저장하지 못했어요', RETRY_LABEL = '다시 시도';
+const lines = new Map(); // key → {first(처음 뜻), ok(서버에 들어간 마지막 뜻), latest(누른 마지막 뜻), active(보내는 중), next(기다리는 뜻)}
+let waiters = [];
+
+export const offline = () => globalThis.navigator?.onLine === false;
+function checkIdle() {
+  if (lines.size) return;
+  const list = waiters; waiters = [];
+  for (const done of list) done();
+}
+// 실패 알림은 화면 쪽(quick-act.js)이 건다 — 이 파일은 화면(DOM)·알림을 모른다(데이터 쪽·node 시험에서도 불러 쓸 수 있게).
+let reporter = null;
+export function setFailReport(fn) { reporter = typeof fn === 'function' ? fn : null; }
+// 실패한 뜻을 같은 모양으로 다시 보낸다(알림 [다시 시도]). 화면은 다시 그 뜻으로, 또 실패하면 restore 모양으로.
+export const retryOf = (job, restore) => () => quickAct({key: job.key, apply: job.apply, revert: restore, send: job.send, fail: job.fail});
+function report(job, restore) {
+  const text = offline() ? OFFLINE_TEXT : job.fail || FAIL_TEXT;
+  try { reporter?.({text, retry: retryOf(job, restore), error: job.error}); } catch { /* 알림 실패는 무시 */ }
+}
+function start(line, job) {
+  line.active.add(job); job.started = true;
+  let out;
+  Promise.resolve().then(() => job.send({keepalive: true})).then(value => {
+    line.ok = job; out = {ok: true, value};
+  }, error => {
+    if (job !== line.latest) { out = {ok: false, error, superseded: true}; return; } // 더 새 뜻이 있음 → 그것이 최종
+    // 마지막 뜻이 실패: 서버에 실제로 들어간 모양으로 되돌린다.
+    const ok = line.ok, first = line.first;
+    const restore = () => { if (ok) ok.apply(); else first.revert?.(); };
+    try { restore(); } catch { /* 화면이 이미 바뀌었으면 그대로 */ }
+    job.error = error; out = {ok: false, error};
+    report(job, restore);
+  }).finally(() => { line.active.delete(job); pump(line); job.finish(out); }); // 줄 정리 뒤에 알린다(기다린 쪽이 곧바로 isPending을 보아도 맞게)
+}
+function pump(line) {
+  if (line.active.size) return;
+  if (line.next) { const job = line.next; line.next = null; start(line, job); return; }
+  if (lines.get(line.key) === line) lines.delete(line.key);
+  checkIdle();
+}
+
+export function quickAct({key, apply, revert, send, fail = ''}) {
+  const job = {key: String(key || ''), apply: typeof apply === 'function' ? apply : () => {}, revert, send, fail, started: false};
+  const done = new Promise(resolve => { job.finish = resolve; });
+  if (typeof send !== 'function') { try { job.apply(); job.finish({ok: true}); } catch (error) { job.finish({ok: false, error}); } return done; }
+  // 줄에 먼저 올리고 화면을 바꾼다 — 화면을 바꾸며 목록 다시 읽기를 부르는 쪽(writesSettled)이 이 뜻을 기다리게.
+  let line = lines.get(job.key);
+  const fresh = !line, dropped = line?.next || null, latest = line?.latest || null;
+  if (fresh) { line = {key: job.key, first: job, ok: null, latest: job, active: new Set(), next: null}; lines.set(job.key, line); }
+  else { line.latest = job; line.next = job; }
+  try { job.apply(); }
+  catch (error) { // 화면을 못 바꿨으면 보내지도 않는다(줄은 그대로)
+    if (fresh) { lines.delete(job.key); checkIdle(); } else { line.next = dropped; line.latest = latest; }
+    job.finish({ok: false, error}); return done;
+  }
+  if (fresh) start(line, job);
+  else dropped?.finish({ok: true, superseded: true}); // 보내지 않은 옛 뜻은 버린다(마지막 뜻만)
+  return done;
+}
+// 아직 서버에 들어가지 않은 뜻이 있는지(그 key, 없으면 아무것이나).
+export const isPending = key => (key == null ? lines.size > 0 : lines.has(String(key)));
+// 모든 뜻이 서버에 들어갈(또는 실패해 되돌릴) 때까지. 목록을 서버에서 다시 읽는 화면이 읽기 전에 기다린다.
+export function writesSettled() {
+  if (!lines.size) return Promise.resolve();
+  return new Promise(resolve => waiters.push(resolve));
+}
+// 화면을 닫을 때: 앞 요청이 끝나기를 기다리던 마지막 뜻을 지금 바로(keepalive로) 보낸다 — 닫힌 뒤에는 차례를 기다릴 수 없다.
+function flushOnLeave() {
+  for (const line of lines.values()) if (line.next) { const job = line.next; line.next = null; start(line, job); }
+}
+globalThis.addEventListener?.('pagehide', flushOnLeave);
+globalThis.document?.addEventListener?.('visibilitychange', () => { if (globalThis.document.visibilityState === 'hidden') flushOnLeave(); });
+// 시험용: 지금 기다리는 줄 수(화면 동작에는 쓰지 않음).
+export const pendingCount = () => lines.size;

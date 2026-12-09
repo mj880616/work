@@ -55,6 +55,7 @@ import {SPLIT_QUERY} from './screen-width.mjs';
 import {mountSplitResize} from './split-resize.js';
 import {followPane} from './follow-pane.js';
 import {registerScreenFind, refreshScreenFind, finderOf, toolsBox} from './screen-find.js';
+import {writesSettled} from './quick-act.js'; // UI-바로반영(#3885): 저장 빼기 등 누른 뜻이 서버에 들어간 뒤에 목록을 읽는다
 
 const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; };
 const btn = (cls, text, data) => { const b = el('button', cls, text); b.type = 'button'; for (const [k, v] of Object.entries(data || {})) b.dataset[k] = v; return b; };
@@ -139,7 +140,7 @@ async function load() {
   const folders = readFolders().catch(() => ({ready: false, folders: []}));
   // V91-TT2(저장한 글 첫 열기 깜박임): 줄은 사본 제목 맞춤(matchTitles)까지 마친 뒤 한 번에 state에 넣는다 — 영어 제목이 먼저 그려졌다가 한국어로 바뀌지 않게.
   let listed = null;
-  try { listed = await listItems(); } catch { /* 아래에서 실패로 */ }
+  try { await writesSettled(); listed = await listItems(); } catch { /* 아래에서 실패로 */ }
   const got = await folders;
   if (scope === state.scope) { state.folders = sortFolders(got.folders); state.foldersReady = !!got.ready && folderColumn() === true; }
   await news;

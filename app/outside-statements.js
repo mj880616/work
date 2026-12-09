@@ -26,6 +26,7 @@ import {openTelegramItem} from './source-open.js';
 import {createNowInterests} from './now-interests.js';
 import {createNowHidden} from './now-hidden.js';
 import {bindNowRows, hoverActsHtml} from './now-row-acts.js';
+import {writesSettled} from './quick-act.js';
 import {readOutsideMarks, canDeleteNews} from './now-marks.js';
 import {readOutsideArticles, readOutsideOne, readNewsArticles, readNewsOne, findNewsArticles, findOutsideArticles} from './feed-shared.js';
 import {createFind} from './news-find.js';
@@ -698,6 +699,7 @@ function resetIfOwnerChanged() {
 async function loadMarks() {
   const scope = state.scope;
   try {
+    await writesSettled(); // UI-바로반영(#3885): 누른 뜻이 서버에 들어간 뒤에 읽는다
     const rows = await readOutsideMarks();
     if (scope !== state.scope || !Array.isArray(rows)) return;
     state.marks = new Map(rows.map(r => [r.post_id, {starred: !!r.starred_at, dismissed: !!r.dismissed_at}]));
@@ -711,6 +713,7 @@ async function loadPosts({append = false, keep = false} = {}) {
   if (append) { state.more = true; paint(); }
   else { state.postsFailed = false; if (!keep || !state.postsLoaded) { state.postsLoaded = false; state.posts = []; } paint(); }
   try {
+    await writesSettled(); // UI-바로반영(#3885): 누른 뜻이 서버에 들어간 뒤에 읽는다(옛 목록이 방금 누른 화면을 덮지 않게)
     if (!append) await loadMarks();
     const rows = await readPosts(w, keys, append ? state.posts.length : 0);
     if (seq !== loadSeq) return;
@@ -733,6 +736,7 @@ async function loadNews({append = false, keep = false} = {}) {
   if (!append) { state.newsFailed = false; if (!keep || !state.newsLoaded) { state.newsLoaded = false; state.news = []; } }
   try {
     await newsMeta();
+    await writesSettled(); // UI-바로반영(#3885): 누른 뜻이 서버에 들어간 뒤에 읽는다(옛 목록이 방금 누른 화면을 덮지 않게)
     const got = await readNews(w, newsKeys(), append ? state.newsRaw : 0);
     if (seq !== newsSeq) return;
     const page = got.rows;

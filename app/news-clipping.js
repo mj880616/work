@@ -16,7 +16,8 @@ import {sortByName} from './name-order.mjs';
 import {ensureReads, onReads, readState} from './news-reads.js';
 import {dayHtml, daysListHtml} from './news-row.mjs';
 import {liftRelated, LIFT_LABEL} from './news-fold.mjs';
-import {bindNowRows, hoverActsHtml, dropSaved} from './now-row-acts.js';
+import {bindNowRows, hoverActsHtml, dropSaved, keyOf} from './now-row-acts.js';
+import {quickAct, writesSettled} from './quick-act.js';
 import {canDeleteNews, setSaved} from './now-marks.js';
 import {ALL, STAR, PAGE_SIZE, KEYWORD_MAX_CHARS, DEFAULT_LIMITS, REGIONS, laneFilter, orderOf, groupItems, errorNote, fillResult, needsAutoFill, cleanWord, normalizeCatalog, normalizeLimits, aiCapped, AI_CAP_NOTE, sourceNote, sourceOn, enabledSourceKeys, itemFolderId, KW_GROUP_SIZE, keywordGroups, keywordGroupLabel} from './news-clipping-model.mjs';
 import {refreshScreenFind} from './screen-find.js';
@@ -261,6 +262,8 @@ async function loadItems({append = false, keep = false} = {}) {
   if (append) { state.more = true; paint(); }
   else { state.failed = false; if (!keep || !state.loaded) { state.loaded = false; state.items = []; } paint(); }
   try {
+    await writesSettled(); // UI-바로반영(#3885): 누른 뜻이 서버에 들어간 뒤에 읽는다(옛 목록이 방금 누른 화면을 덮지 않게)
+    if (seq !== loadSeq) return;
     const got = await readItems(w, state.tab, append ? state.raw : 0);
     if (seq !== loadSeq) return;
     const page = got.rows;
@@ -481,30 +484,19 @@ async function deleteKeyword(word) {
 // ---------- 별표·폴더(C2) ----------
 async function toggleStar(id, trigger) {
   const w = workspaceOf(), it = state.items.find(x => x.id === id), scope = state.scope;
-  if (!w || !it || state.busy.has('star:' + id)) return;
-  const on = !it.starred_at;
+  if (!w || !it) return;
   // S67-11 NEWS-보관빼기: 별표 빼기는 줄 ★·밀기와 같은 길(5초 [되돌리기], 되돌리면 원래 폴더로).
-  if (!on) {
-    state.busy.add('star:' + id);
-    try { await dropSaved({type: 'news', id}, {changed: rowChanged}); }
-    catch (e) { if (scope === state.scope) { state.notes.set(id, saveFailNote(e)); paint(); } }
-    finally { state.busy.delete('star:' + id); }
-    return;
-  }
-  state.busy.add('star:' + id);
-  try {
-    // S68-27: 보관(별표) = 내 읽을 거리 한 줄(서버 함수 app_reading_keep, now-marks.js setSaved). 줄 칸 starred_at은 그 보관 시각.
-    const res = await setSaved({type: 'news', id}, true);
-    if (scope !== state.scope) return;
-    it.starred_at = res?.saved_at || new Date().toISOString();
-    signal(id, 'star');
-  } catch (e) { if (scope === state.scope) state.notes.set(id, saveFailNote(e)); }
-  finally { state.busy.delete('star:' + id); }
-  if (scope !== state.scope) return;
-  paint();
-  // 별표하면 바로 폴더 고르기(고르지 않고 닫으면 '폴더 없음').
-  if (on && it.starred_at) { await ensureFolders(); if (scope === state.scope) pickFolder(id, root?.querySelector(`[data-nc-star="${CSS.escape(id)}"]`) || trigger); }
-  else root?.querySelector(`[data-nc-star="${CSS.escape(id)}"]`)?.focus({preventScroll: true});
+  // UI-바로반영(#3885): 켜기·빼기 모두 화면이 곧바로 바뀌고 서버는 뒤에서(같은 글은 한 줄로 — 빠르게 눌러도 마지막 뜻만). 실패하면 되돌리고 공용 알림.
+  if (it.starred_at) { dropSaved({type: 'news', id}, {changed: rowChanged}); return; }
+  // S68-27: 보관(별표) = 내 읽을 거리 한 줄(서버 함수 app_reading_keep, now-marks.js setSaved). 줄 칸 starred_at은 그 보관 시각.
+  const here = () => scope === state.scope;
+  quickAct({key: keyOf({type: 'news', id}),
+    apply: () => { it.starred_at = it.starred_at || new Date().toISOString(); state.notes.delete(id); if (here()) paint(); },
+    revert: () => { it.starred_at = null; it.folder_id = null; if (here()) paint(); },
+    send: async opt => { await setSaved({type: 'news', id}, true, opt); signal(id, 'star'); }});
+  // 별표하면 바로 폴더 고르기(고르지 않고 닫으면 '폴더 없음'). 폴더 쓰기는 별표 쓰기가 들어간 뒤에(putInFolder).
+  await ensureFolders();
+  if (here() && it.starred_at) pickFolder(id, root?.querySelector(`[data-nc-star="${CSS.escape(id)}"]`) || trigger);
 }
 // 글 줄 밀기·마우스 단추(NOW-줄밀기): 왼쪽 = 숨기기(hidden_at), 오른쪽 = 보관(= 별표, 다시 밀면 풀기). 사회운동·[보관] 탭과 같은 부품(now-row-acts.js).
 // kind: 'hide'·'delete'(on = 목록에서 빠짐, false = 되돌림 → 다시 읽기) | 'save'(on = 별표 켜짐). 되돌린 별표는 원래 폴더로 서버가 되살리므로 다시 읽는다.
@@ -531,6 +523,8 @@ bindNowRows(root?.querySelector('[data-nc-list]'), {row: '[data-nc-item]', itemO
 async function putInFolder(id, folderId) {
   const w = workspaceOf(), it = state.items.find(x => x.id === id), scope = state.scope;
   if (!w || !it || !it.starred_at) return;
+  await writesSettled(); // 방금 누른 별표 쓰기가 들어간 뒤에 폴더를(서버가 별표를 거절했으면 폴더도 넣지 않음)
+  if (!it.starred_at) return;
   try { const row = await patchItem(w, id, {folder_id: folderId}); if (scope !== state.scope) return; Object.assign(it, row); if (folderId) for (const f of folderPath(state.folders, folderId)) state.openFolders.add(f.id); }
   catch (e) { if (scope === state.scope) state.notes.set(id, saveFailNote(e)); }
   if (scope === state.scope) paint();

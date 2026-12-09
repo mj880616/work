@@ -4,6 +4,7 @@ import {treeIconHtml} from './tree-icons.js';
 import {loadHighlights, highlightsNow, onHighlightRows, openMarkMenu} from './text-highlights.js';
 import {highlightRowHtml} from './now-highlights.js';
 import {readSavedRows} from './now-saved.js';
+import {writesSettled} from './quick-act.js';
 import {myFeaturesOrNull} from './my-features.js';
 import {bindNowRows, hoverActsHtml} from './now-row-acts.js';
 import {ribbonHtml} from './row-marks.mjs';
@@ -13,6 +14,7 @@ import {openOnScreen} from './source-open.js';
 import {notify} from './small-notice.js';
 import {sourceTag, quoteGone} from './text-highlights-model.mjs';
 import {visibleMarks, marksNewsOn, NEWS_HL, NEWS_SAVED, isNewsAt, NEWS_NAMES, SAVED_KINDS, keepSavedKind, filterSavedKind, savedLine, newsSearch, searchHead, hlGroupsPresent, keepHlGroup, hlRowsOf} from './note-news-marks-model.mjs';
+const readSavedFresh = () => writesSettled().then(() => readSavedRows()); // UI-바로반영(#3885): 누른 뜻이 서버에 들어간 뒤에 읽는다(옛 목록이 방금 누른 화면을 덮지 않게)
 // NOTE-News밑줄보관보기(명진 11/15 '가'·'추천대로', 시안 docs/design/mockups/note-news-marks.html ①~④):
 // 노트 [폴더] 목록 맨 아래(폴더 없음 밑) 얇은 줄 'News에서' + [밑줄 n]·[보관한 글 n]. 노트가 아니라 News와 같은 서버 자료를 그대로 읽어 보인다 —
 // 밑줄은 text-highlights.js가 들고 있는 같은 목록(News에서 지우거나 메모를 고치면 이 칸도 바로 같게), 보관한 글은 읽을 거리 [News]와 같은 읽기(now-saved.js readSavedRows — S68-24 News [보관] 탭은 없앰).
@@ -50,7 +52,7 @@ export function createNoteNewsMarks({head, box, onChange = () => {}, openNote = 
     if (my !== seq) return;
     newsOn = marksNewsOn(features);
     if (!newsOn) { saved = []; savedFailed = false; }
-    const [hl, sv] = await Promise.allSettled([loadHighlights({force: true}), newsOn ? readSavedRows() : Promise.resolve([])]);
+    const [hl, sv] = await Promise.allSettled([loadHighlights({force: true}), newsOn ? readSavedFresh() : Promise.resolve([])]);
     if (my !== seq) return;
     hlFailed = hl.status === 'rejected' && !highlightsNow();
     if (sv.status === 'fulfilled' && sv.value) { saved = sv.value; savedFailed = false; }
@@ -60,7 +62,7 @@ export function createNoteNewsMarks({head, box, onChange = () => {}, openNote = 
   async function reloadSaved() {
     const my = ++seq;
     if (!newsOn) { if (my === seq) onChange(); return; }
-    try { const got = await readSavedRows(); if (my === seq && got) { saved = got; savedFailed = false; } } catch { /* 그대로 */ }
+    try { const got = await readSavedFresh(); if (my === seq && got) { saved = got; savedFailed = false; } } catch { /* 그대로 */ }
     if (my === seq) onChange();
   }
   onHighlightRows(() => { if (!off) onChange(); }); // V91-HL4: 밑줄·형광 줄 메모가 바뀌면

@@ -5,6 +5,7 @@
 // - 일기를 쓴 제안은 표의 suggests_done에 id를 더한다(다른 기기에서도 사라짐).
 import {callAiAssist} from './basket-ai-summary.js';
 import {picksState, newsIdOf, handledNewsIds} from './home-day-picks-model.mjs';
+import {writesSettled} from './quick-act-core.mjs'; // UI-바로반영(#3885): 밀어 처리한 뜻이 서버에 들어간 뒤에 처리 표시를 읽는다
 
 const enc = encodeURIComponent;
 const ctx = rt => rt?.context?.read?.();
@@ -36,6 +37,7 @@ export async function readReadMarks(ids, rt = window.KPTURuntime) {
   if (!ws) return {ok:false};
   if (!list.length) return {ok:true, handled:new Set()};
   try {
+    await writesSettled(); // 옛 표시가 방금 숨기거나 저장한 글을 다시 보이게 하지 않게
     const map = new Map(list.map(id => [id, id]));
     try {
       const got = await rt.api('/rest/v1/rpc/app_news_article_of', {method:'POST', body:{p_old:list}, singleFlight:false});
