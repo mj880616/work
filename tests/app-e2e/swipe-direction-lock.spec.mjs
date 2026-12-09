@@ -66,8 +66,10 @@ test('읽을 거리 폰 412: 비스듬한 위아래 밀기·가로가 조금 큰
   // ④ 확실한 좌우 밀기는 그대로 넘긴다: 왼쪽 = [밑줄], 오른쪽 = [글], 첫 탭에서 오른쪽은 그대로(맨 앞 하위 탭).
   await finger(page, line(320, 500, 180, 500));
   await expect.poll(() => smallTab(page)).toBe('밑줄');
+  await settle(page); // 탭을 바꾸면 목록이 다시 그려지며 맨 위로 굴러간다 — 굴러가는 중에 댄 손가락은 넘기지 않으므로 멈출 때까지
   await finger(page, line(120, 500, 260, 505));
   await expect.poll(() => smallTab(page)).toBe('글');
+  await settle(page);
   await finger(page, line(120, 500, 260, 500));
   await expectSame(page);
   expect(errors).toEqual([]);

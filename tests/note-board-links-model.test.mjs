@@ -133,7 +133,7 @@ test('화면 연결: 탭 이름 보드, 저장 길은 서버 표 한 곳, 기기
   for (const f of ['app/note-board.js', 'app/note-board-links-data.js', 'app/note-board-links-model.mjs', 'app/note-boards.js'])
     assert.doesNotMatch(read(f), new RegExp(['local' + 'Storage', 'session' + 'Storage', 'indexed' + 'DB'].join('|')), f);
   assert.match(board, /class="nb-scroll" data-nb-scroll/, '탭 넘김은 data-nb-scroll 안에서 보지 않는다(basket-notes.js)');
-  assert.match(notes, /e\.target\.closest\('\[data-nb-scroll\]/);
+  assert.match(notes, /target\.closest\('\[data-nb-scroll\]/);
   assert.match(css, /\.nb-scroll \{[^}]*touch-action:none/);
   assert.match(css, /\.nb-card \{[^}]*width:128px; height:34px/);
 });

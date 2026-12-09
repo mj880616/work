@@ -41,7 +41,7 @@ export function stepTab(view, dir, features = null) {
   return list[at + dir]?.view || null;
 }
 
-// 좌우 밀기 판정은 공용 side-swipe-model.mjs 한 곳으로 옮겼다(V93-SW1 — 방향 잠금, 요청 #3882).
+// 좌우 밀기 판정은 공용 side-swipe-model.mjs 한 곳으로 옮겼다(V93-SW1 — 방향 잠금, 요청 3882번).
 
 // ORG-탭안보기메뉴(2026-11-29 사용자 결정 "PC만 이 시안대로"·"B안", docs/design/approved/org-tab-view-menu.md):
 // PC(앱 틀 넓은 폭)에서는 큰 탭 아래 보기 줄([목록|전체 표])·보기 상자([목록 ▾])를 없애고, 켜진 큰 탭 안에 지금 보기 이름 + 꺾쇠를 넣는다.

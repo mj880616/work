@@ -1019,7 +1019,7 @@ root?.addEventListener('keydown', event => {
 // 가로로 충분히 민 것만. 상세가 전체 화면일 때·다른 칸(단체·관심 주제)일 때는 하지 않는다.
 // S51-24 UI-빈칸손짓: 글이 짧아도 아래 빈 곳까지 밀기 칸(gesture-fill.js).
 fillGestureArea(root);
-// V93-SW1(요청 #3882): 손가락 판정(방향 잠금·세로 굴리기와 구분·표·사진 줄 안 무시)은 공용 side-swipe.js 한 곳.
+// V93-SW1(요청 3882번): 손가락 판정(방향 잠금·세로 굴리기와 구분·표·사진 줄 안 무시)은 공용 side-swipe.js 한 곳.
 // 글 줄(.now-row)·찾기 칸·글 보기 칸(.now-detail, data-no-tab-swipe)에서 시작한 밀기는 받지 않는다.
 const SWIPE_SKIP = '.now-row, [data-os-search], .now-detail';
 bindSideSwipe(root, {

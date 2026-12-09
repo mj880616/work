@@ -1,4 +1,4 @@
-// 좌우 밀기로 탭·칩·보기를 넘기는 손가락 붙이기 한 곳(V93-SW1, 요청 #3882). 판정 숫자는 side-swipe-model.mjs 하나.
+// 좌우 밀기로 탭·칩·보기를 넘기는 손가락 붙이기 한 곳(V93-SW1, 요청 3882번). 판정 숫자는 side-swipe-model.mjs 하나.
 // 쓰는 곳: tab-swipe.js(하위 탭 줄·[조직·사업] 큰 탭 줄), outside-statements.js([읽을 거리] [글|밑줄|메모]),
 // reading.js([저장한 글] 칩), basket-notes.js(노트 보기). 각 화면은 '어디서 시작하면 안 받는가'(skip)와 '넘길 때 할 일'(onSwipe)만 준다.
 // 공통으로 받지 않는 곳: 입력 칸·글 쓰는 칸·창 안·data-no-tab-swipe(글 읽기 본문 등)·옆으로 굴러가는 칸(표·사진 줄) 안.
@@ -27,6 +27,17 @@ function scrollers(el) {
   return out;
 }
 const scrolledSince = list => list.some(([node, top]) => Math.abs(node.scrollTop - top) >= 1);
+// 앞 손짓을 뗀 점. 앞 손짓의 마지막 움직임 알림이 다음 손짓 도중에 늦게 오면(사실: 시험 브라우저에서 앞 손짓의 마지막 점이
+// 다음 손짓의 둘째 움직임으로 도착했다 — 세로로 150px 넘게 튄 점으로 보여 확실한 좌우 밀기를 놓쳤다) 그 점은 이번 손가락 길이 아니다.
+// 튐 상한(side-swipe-model.mjs JUMP_PX)보다 가까운 늦은 점도 있어 '앞 손짓을 뗀 점과 같은 점'을 따로 거른다(같은 점 하나를 빼도 판정은 그대로).
+// 어느 칸에서 뗐든 적도록 문서에 한 번만 붙인다(첫 bindSideSwipe 때).
+let lastEnd = null, endWatch = false;
+const watchEnds = () => {
+  if (endWatch) return;
+  endWatch = true;
+  document.addEventListener('touchend', e => { const p = e.changedTouches[0]; if (p) lastEnd = {x: p.clientX, y: p.clientY}; }, {capture: true, passive: true});
+};
+const staleAt = (x, y) => !!lastEnd && Math.abs(x - lastEnd.x) < 1 && Math.abs(y - lastEnd.y) < 1;
 
 /**
  * box: 손짓을 받는 칸(같은 칸에 같은 key로 두 번 붙지 않는다).
@@ -36,6 +47,7 @@ const scrolledSince = list => list.some(([node, top]) => Math.abs(node.scrollTop
 export function bindSideSwipe(box, {key = 'sideSwipe', enabled = () => true, skip = () => false, onSwipe}) {
   if (!box || box.dataset[key]) return;
   box.dataset[key] = '1';
+  watchEnds();
   let track = null, under = [];
   const reset = () => { track = null; under = []; };
   box.addEventListener('touchstart', e => {
@@ -52,7 +64,9 @@ export function bindSideSwipe(box, {key = 'sideSwipe', enabled = () => true, ski
   box.addEventListener('touchmove', e => {
     if (!track) return;
     if (e.touches.length !== 1) { reset(); return; }
-    moveSwipe(track, {x: e.touches[0].clientX, y: e.touches[0].clientY});
+    const p = e.touches[0];
+    if (staleAt(p.clientX, p.clientY)) return;
+    moveSwipe(track, {x: p.clientX, y: p.clientY});
   }, {passive: true});
   box.addEventListener('touchcancel', reset, {passive: true});
   box.addEventListener('touchend', e => {

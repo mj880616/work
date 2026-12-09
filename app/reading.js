@@ -980,7 +980,7 @@ const menu = createAnchoredMenu({id: 'rdRowMenu', className: 'feed-menu', label:
     else if (act === 'delete') void removeAny(id, at);
   }});
 
-// 좌우 밀기: 목록 칸에서 옆으로 밀면 옆 칩으로. 손가락 판정(방향 잠금·세로 굴리기와 구분)은 공용 side-swipe.js 한 곳(V93-SW1, 요청 #3882).
+// 좌우 밀기: 목록 칸에서 옆으로 밀면 옆 칩으로. 손가락 판정(방향 잠금·세로 굴리기와 구분)은 공용 side-swipe.js 한 곳(V93-SW1, 요청 3882번).
 // UI-줄밀기 Raindrop식(S68-26 2/2): 줄 위에서 시작한 밀기는 줄 밀기가 먼저다(claimedSince) — 그때는 칩을 넘기지 않는다.
 // S71-26: 줄 밖 밀기 자리였던 목록 머리 줄(＋만 있던 줄)이 없어져, 화면 칸 전체(목록 아래 빈 곳 포함)에서 받는다. 글 보기 칸에서 시작한 밀기는 넘기지 않는다.
 function bindSwipe(box) {
