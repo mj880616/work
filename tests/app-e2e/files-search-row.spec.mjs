@@ -18,12 +18,12 @@ const findPlace = page => page.locator((page.viewportSize()?.width || 1280) > 76
 async function topRow(page) {
   return page.evaluate(() => {
     const r = el => el.getBoundingClientRect();
-    const top = document.querySelector('#filesRoot .fx-top');
-    const view = top.querySelector('[data-fx-view]'), t = r(view);
+    // V93-FT1: 폰·폴드(~760px)는 출처 단추·보기 단추가 앱 머리 줄 제목 오른쪽(그 자리가 '위 줄'), PC 틀은 화면 안 첫 줄(.fx-top).
+    const view = document.querySelector('[data-fx-view]'), top = view.parentElement, t = r(view);
     const chips = [...top.querySelectorAll('[data-fx-srcs] [data-src-chip]')].filter(b => !b.hidden && b.offsetParent).map(r);
     const same = b => b.top < t.bottom && t.top < b.bottom;
     return {
-      chips: chips.length, sameLine: chips.every(same), viewLast: chips.every(c => c.right <= t.left), searchIn: top.querySelectorAll('input[type="search"]').length,
+      chips: chips.length, sameLine: chips.every(same), viewLast: chips.every(c => c.right <= t.left), searchIn: document.querySelectorAll('#filesRoot .fx-top input[type="search"]').length,
       viewW: Math.round(t.width), viewH: Math.round(t.height), buttons: top.querySelectorAll('[data-fx-view]').length,
       label: view.getAttribute('aria-label'), mode: view.dataset.fxView, icons: [...view.querySelectorAll('svg')].filter(x => getComputedStyle(x).display !== 'none').map(x => x.getAttribute('class')),
       inRow: t.right <= r(top).right + 0.5, overflow: document.documentElement.scrollWidth - innerWidth,
@@ -89,7 +89,7 @@ test.describe('폰 앱 412(이 폰 단추가 있을 때)', () => {
     await installViewPrefsServer(page);
     await page.reload();
     await openFiles(page, 412);
-    await expect(root(page).locator('[data-fx-src="ph"]')).toBeVisible();
+    await expect(page.locator('[data-fx-srcs] [data-fx-src="ph"]')).toBeVisible();
     const m = await topRow(page);
     expect(m.chips).toBe(3);
     expect(m.sameLine).toBe(true);

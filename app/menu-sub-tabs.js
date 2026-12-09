@@ -132,6 +132,9 @@ function place(view = window.KPTURouter?.current) {
   if (group.dock) {
     if (panel.firstElementChild !== strip) panel.prepend(strip);
     paint(strip, tabsHtml(group, view));
+    // 앱 머리 줄 찾기 칸을 펼친 동안(.sf-open — 제목·이 자리가 찾기 칸에 비켜 준다)은 단추를 화면 머리 줄에 둔다(찾는 동안에도 [분류 ▾] 등을 쓸 수 있게).
+    // 찾기 칸이 열리고 닫힐 때 제목이 숨었다 나타나므로 아래 headName 크기 알림이 다시 부른다.
+    if (headSlot()?.closest('.mobile-shell-header')?.classList.contains('sf-open')) { lower(); return; }
     lift(panel);
     // 앱 머리 줄에 다 들어가지 않으면(좁은 폭 — 이름이 눌리거나 찾기·⋯가 밀림) 올리지 않고 화면 머리 줄에 그대로 둔다(글자를 자르지 않음, FILES-머리한줄과 같은 '다음 줄로').
     // 같은 일 안의 계산이라 깜박임이 없다. 단추 크기가 바뀌면(분류 글자 등) 아래 lineSize가 다시 잰다.
