@@ -203,12 +203,15 @@ test.describe('PC 1280', () => {
     expect((await images(page))[0].zoom).toBe(110);
   });
 
-  test('사진을 눌러 고른 뒤 한 번 더 누르면 자르기 창(첫 누름은 고르기만)', async ({page}) => {
+  test('마우스: 사진을 두 번 누르면(더블클릭) 자르기 창, 고른 사진을 한 번 더 누르는 것만으로는 열리지 않는다', async ({page}) => {
     await open(page, ROW());
     await photo(page, 1).locator('img').click();
     await expect(photo(page, 1)).toHaveClass(/ProseMirror-selectednode/);
+    await page.waitForTimeout(600); // 더블클릭으로 묶이지 않게 사이를 둔다
+    await photo(page, 1).locator('img').click(); // 고른 사진 다시 한 번(손잡이·⠿ 잡기 전 흔한 누름)
+    await page.waitForTimeout(300);
     await expect(modal(page)).toHaveCount(0);
-    await photo(page, 1).locator('img').click();
+    await photo(page, 1).locator('img').dblclick();
     await ready(page);
     await modal(page).locator('[data-nfc-step="+"]').click();
     await apply(page);

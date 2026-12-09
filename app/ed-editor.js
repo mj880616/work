@@ -1900,12 +1900,21 @@ export async function createDocEditor({host, value = null, onChange = null, labe
       else { dom.style.removeProperty('width'); dom.classList.remove('ed-photo-sized'); }
     };
     const handle = photoResizeHandle(dom, getPos, () => node);
-    // 칸에 맞춰 자르기(이슈 3663 "사진을 눌러 확대·축소"): 이미 고른 묶음 칸 사진을 한 번 더 짧게 누르면(마우스·손가락) 자르기 창. 첫 누름은 지금처럼 고르기(P7 ①),
+    // 칸에 맞춰 자르기(이슈 3663 "사진을 눌러 확대·축소"): 손가락·펜은 이미 고른 묶음 칸 사진을 한 번 더 짧게 누르면, 마우스는 두 번 누르면(더블클릭) 자르기 창.
+    // 첫 누름은 지금처럼 고르기(P7 ①). 마우스로 고른 사진을 다시 한 번 누르는 일(손잡이·⠿ 잡기 전 등)은 흔해 그대로 둔다.
     // 꾹 누르기(메뉴·끌기 P7 ②~④)·끌기·보이는 부분 옮기는 중·사진 밖 단추(설명·손잡이)는 그대로다.
+    const openFrame = e => {
+      if (view.isDestroyed || !view.editable || dom.classList.contains('ed-pos-mode')) return;
+      let pos; try { pos = getPos(); } catch { return; }
+      if (typeof pos !== 'number' || !canFrame(photoAt(view.state, pos))) return;
+      e.preventDefault(); e.stopPropagation();
+      frameCrop(pos);
+    };
+    dom.addEventListener('dblclick', e => { if (e.target.closest?.('img.ed-photo-img')) openFrame(e); });
     let tap = null;
     dom.addEventListener('pointerdown', e => {
       tap = null;
-      if (!e.isPrimary || (e.pointerType === 'mouse' && e.button !== 0) || !e.target.closest?.('img.ed-photo-img')) return;
+      if (!e.isPrimary || e.pointerType === 'mouse' || !e.target.closest?.('img.ed-photo-img')) return;
       if (!dom.classList.contains('ProseMirror-selectednode') || dom.classList.contains('ed-pos-mode')) return;
       tap = {x: e.clientX, y: e.clientY, t: e.timeStamp, id: e.pointerId};
     }, true);
@@ -1913,11 +1922,7 @@ export async function createDocEditor({host, value = null, onChange = null, labe
     dom.addEventListener('pointercancel', () => { tap = null; }, true);
     dom.addEventListener('click', e => {
       const t = tap; tap = null;
-      if (!t || e.timeStamp - t.t > 450 || view.isDestroyed || !view.editable) return;
-      let pos; try { pos = getPos(); } catch { return; }
-      if (typeof pos !== 'number' || !canFrame(photoAt(view.state, pos))) return;
-      e.preventDefault(); e.stopPropagation();
-      frameCrop(pos);
+      if (t && e.timeStamp - t.t <= 450) openFrame(e);
     });
     // 사진 설명(S86-11): 사진 밑 작은 회색 글. 비면 아무것도 안 보이고, 사진을 고르면 [+ 설명 추가]가 보인다(CSS). alt가 설명이다.
     const applyCap = () => {
