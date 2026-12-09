@@ -208,9 +208,9 @@ test('PC: 가지를 빈 곳에 끌어 두면 그 자리(자동 배치가 덮어�
   const g3 = rowBy(textRows, '가지 셋'), g2row = rowBy(textRows, '가지 둘'), was3 = { parent_id: g3.parent_id, ord: g3.ord, pinned: !!g3.pinned }, was2 = { parent_id: g2row.parent_id, ord: g2row.ord, pinned: !!g2row.pinned };
   const g2c = await center(node(page, '가지 둘'));
   await drag(page, await center(node(page, '가지 셋')), g2c, 10);
-  await expect.poll(() => rowBy(textRows, '가지 셋').ord).toBe(was2.ord);
-  expect(rowBy(textRows, '가지 셋')).toMatchObject(was2);
-  expect(rowBy(textRows, '가지 둘')).toMatchObject(was3);
+  // 두 상자 저장은 줄마다 따로 가므로 둘 다 기다린다.
+  await expect.poll(() => { const { parent_id, ord, pinned } = rowBy(textRows, '가지 셋'); return { parent_id, ord, pinned: !!pinned }; }).toEqual(was2);
+  await expect.poll(() => { const { parent_id, ord, pinned } = rowBy(textRows, '가지 둘'); return { parent_id, ord, pinned: !!pinned }; }).toEqual(was3);
   expect(errors).toEqual([]);
 });
 

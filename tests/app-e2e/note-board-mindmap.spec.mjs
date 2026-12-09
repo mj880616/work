@@ -170,8 +170,9 @@ test('PC: 주제 → Tab 하위·Enter 형제, 가로 글·자동 배치(양쪽�
   const ord1 = rowBy(textRows, '가지 하나').ord, ord2 = rowBy(textRows, '가지 둘').ord;
   await page.mouse.up();
   await expect.poll(() => rowBy(textRows, '더 아래').parent_id).toBe(ids['가지 하나']); // 아래 가지(선)는 자리를 따라 맞바꿈
-  expect(rowBy(textRows, '가지 둘')).toMatchObject({ parent_id: rowBy(textRows, '가운데 주제').id, ord: ord1 });
-  expect(rowBy(textRows, '가지 하나')).toMatchObject({ parent_id: rowBy(textRows, '가운데 주제').id, ord: ord2 });
+  // 두 상자 저장은 줄마다 따로 가므로 둘 다 기다린다.
+  await expect.poll(() => [rowBy(textRows, '가지 둘').parent_id, rowBy(textRows, '가지 둘').ord]).toEqual([rowBy(textRows, '가운데 주제').id, ord1]);
+  await expect.poll(() => [rowBy(textRows, '가지 하나').parent_id, rowBy(textRows, '가지 하나').ord]).toEqual([rowBy(textRows, '가운데 주제').id, ord2]);
   // S69-88: 가지를 빈 곳에 놓으면 그 자리에 선다(손으로 둔 가지 — 가지는 그대로, 자동 배치가 덮어쓰지 않음). [⋯] [가지 떼기] = 혼자 선 상자.
   const blank = await blankPoint(page, 'top');
   await drag(page, await center(node(page, '가지 둘')), blank);
@@ -308,7 +309,7 @@ test('폰: [+ 상자]·막대 [+ 하위]·[+ 형제], 누르면 고르기·다�
   const ordK = rowBy(textRows, '폰 가지').ord, ordS = rowBy(textRows, '폰 형제').ord;
   await touch(cdp, 'touchStart', [from]); await page.waitForTimeout(700); await swipe(cdp, from, to, 10); await touch(cdp, 'touchEnd', []);
   await expect.poll(() => rowBy(textRows, '폰 형제').ord).toBe(ordK);
-  expect(rowBy(textRows, '폰 가지').ord).toBe(ordS);
+  await expect.poll(() => rowBy(textRows, '폰 가지').ord).toBe(ordS);
   expect(rowBy(textRows, '폰 형제').parent_id).toBe(rowBy(textRows, '폰 주제').id);
   expect(await noOverflow(page)).toBe(true);
   expect(errors).toEqual([]);
