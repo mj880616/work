@@ -6,7 +6,8 @@ package kr.or.kptu.work
  * - [할 일]·[노트]: APP-위젯빠른쓰기 — 웹2를 띄우지 않는 앱 자체 작은 입력 창(QuickWriteActivity, 설계 13절).
  *   위젯 로그인이 없거나 풀렸으면, 또는 [크게 열기]는 웹2의 상단 [+ 추가]와 같은 쓰기 창(웹 phone-widget-write.js).
  * - [사진]: 사진 고르기·카메라 → 위젯 로그인이 있으면 창을 닫고 뒤에서 정리함에 올린다(QuickPhoto). 없으면 공유 받기 길(SHARE-바로넣기).
- * - [녹음]: 녹음 시작 인텐트(RecordHub.ACTION_START, 내보내지 않은 RecordActionActivity).
+ * [녹음] 칸은 앱 안 녹음과 함께 2026-12-09 사용자 결정으로 없앴다(녹음은 앱 밖에서만). 이미 놓인 한 칸 위젯이 저장해 둔 옛 값 "record"는
+ *   모르는 값으로 읽혀(chosen = null) '선택' 칸이 되고, 누르면 고르기 창이 뜬다.
  * - 한 칸 위젯이 고른 기능은 앱 전용 공간(SharedPreferences, 백업 제외)에 위젯 번호별로 둔다. 업무 내용은 두지 않는다.
  * [업데이트] 칸(잊지 말기 app_notes 쓰기)은 사용자 결정으로 없앴다. 이미 놓인 한 칸 위젯이 저장해 둔 옛 값 "update"는 [노트]로 보여 준다(chosen).
  */
@@ -14,7 +15,6 @@ enum class WidgetAction(val id: String, val label: String) {
     TASK("task", "할 일"),
     NOTE("note", "노트"),
     PHOTO("photo", "사진"),
-    RECORD("record", "녹음"),
 }
 
 object WidgetActions {
@@ -28,7 +28,7 @@ object WidgetActions {
     val QUICK: List<WidgetAction> = listOf(WidgetAction.TASK, WidgetAction.NOTE, WidgetAction.PHOTO)
 
     /** 한 칸(1×1) 위젯을 놓을 때 고르는 목록(요청 순서). */
-    val ONE_CHOICES: List<WidgetAction> = listOf(WidgetAction.NOTE, WidgetAction.TASK, WidgetAction.PHOTO, WidgetAction.RECORD)
+    val ONE_CHOICES: List<WidgetAction> = listOf(WidgetAction.NOTE, WidgetAction.TASK, WidgetAction.PHOTO)
 
     private val WRITE = setOf(WidgetAction.TASK, WidgetAction.NOTE)
 
@@ -62,7 +62,6 @@ object WidgetActions {
 
     const val MAIN = "MainActivity"
     const val PHOTO_ACTIVITY = "PhotoPickActivity"
-    const val RECORD_ACTIVITY = "RecordActionActivity"
     const val ACTION_PHOTO = "kr.or.kptu.work.action.WIDGET_PHOTO"
     const val QUICK_ACTIVITY = "QuickWriteActivity"
     const val ACTION_QUICK = "kr.or.kptu.work.action.WIDGET_QUICK_WRITE"
@@ -70,7 +69,6 @@ object WidgetActions {
     fun target(action: WidgetAction): Target = when (action) {
         WidgetAction.TASK, WidgetAction.NOTE -> Target(QUICK_ACTIVITY, ACTION_QUICK, action.id)
         WidgetAction.PHOTO -> Target(PHOTO_ACTIVITY, ACTION_PHOTO, null)
-        WidgetAction.RECORD -> Target(RECORD_ACTIVITY, RecordHub.ACTION_START, null)
     }
 
     /** PendingIntent 요청 번호(위젯 종류·칸마다 다르게, 오늘 위젯 10~21과 겹치지 않게). */

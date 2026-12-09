@@ -34,7 +34,7 @@ class WidgetActionsTest {
     @Test
     fun noUpdateCellAnywhere() {
         // 사용자 결정(0.5.32): [업데이트] 칸은 숨김이 아니라 코드·레이아웃·그림에서 없앴다.
-        assertEquals(listOf("task", "note", "photo", "record"), WidgetAction.values().map { it.id })
+        assertEquals(listOf("task", "note", "photo"), WidgetAction.values().map { it.id })
         assertNull(WidgetActions.fromId("update"))
         assertNull(WidgetActions.writeKind("update"))
         assertFalse(WidgetActions.QUICK.any { it.label == "업데이트" })
@@ -68,12 +68,12 @@ class WidgetActionsTest {
     }
 
     @Test
-    fun oneWidgetChoicesAreTheFourAsked() {
+    fun oneWidgetChoicesAreTheThreeLeft() {
+        // [녹음] 칸은 앱 안 녹음과 함께 없앴다(2026-12-09 사용자 결정). 남은 셋만 고른다.
         assertEquals(
-            listOf(WidgetAction.NOTE, WidgetAction.TASK, WidgetAction.PHOTO, WidgetAction.RECORD),
+            listOf(WidgetAction.NOTE, WidgetAction.TASK, WidgetAction.PHOTO),
             WidgetActions.ONE_CHOICES,
         )
-        assertEquals(WidgetAction.RECORD, WidgetActions.chosen("record"))
         assertNull(WidgetActions.chosen("delete"))
         assertNull(WidgetActions.chosen(null))
         assertNull(WidgetActions.chosen(""))
@@ -86,9 +86,28 @@ class WidgetActionsTest {
         assertEquals(WidgetActions.Target("QuickWriteActivity", "kr.or.kptu.work.action.WIDGET_QUICK_WRITE", "note"), WidgetActions.target(WidgetAction.NOTE))
         assertEquals(WidgetActions.Target("MainActivity", "kr.or.kptu.work.action.WIDGET_WRITE", "note"), WidgetActions.bigTarget(WidgetAction.NOTE))
         assertEquals(WidgetActions.Target("PhotoPickActivity", "kr.or.kptu.work.action.WIDGET_PHOTO", null), WidgetActions.target(WidgetAction.PHOTO))
-        // 녹음은 MTG-폰녹음의 녹음 시작 인텐트 그대로(내보내지 않은 RecordActionActivity).
-        assertEquals(WidgetActions.Target("RecordActionActivity", RecordHub.ACTION_START, null), WidgetActions.target(WidgetAction.RECORD))
-        assertEquals("kr.or.kptu.work.action.REC_START", RecordHub.ACTION_START)
+    }
+
+    @Test
+    fun noRecordCellAnywhere() {
+        // 2026-12-09 사용자 결정 '녹음 기능 전체 삭제 — 녹음은 앱 밖에서만': [녹음] 칸은 숨김이 아니라 코드·그림·글에서 없앴다.
+        assertNull(WidgetActions.fromId("record"))
+        assertNull(WidgetActions.writeKind("record"))
+        assertFalse(WidgetActions.QUICK.any { it.label == "녹음" })
+        assertFalse(WidgetActions.ONE_CHOICES.any { it.label == "녹음" })
+        assertFalse(File("src/main/res/drawable/widget_tile_record.xml").exists())
+        assertFalse(File("src/main/res/drawable/ic_rec.xml").exists())
+        for (f in listOf("ActionWidgets.kt", "WidgetActions.kt", "MainActivity.kt")) {
+            val text = File("src/main/java/kr/or/kptu/work/$f").readText()
+            assertFalse(f, text.contains("WidgetAction.RECORD") || text.contains("widget_tile_record") || text.contains("RecordActionActivity") || text.contains("REC_START"))
+        }
+        assertFalse(File("src/main/res/values/strings.xml").readText().contains("녹음"))
+    }
+
+    @Test
+    fun oldSavedRecordChoiceAsksAgain() {
+        // 이미 놓인 한 칸 위젯이 저장해 둔 옛 값 "record"는 모르는 값(null)으로 읽혀 '선택' 칸이 된다(누르면 고르기 창). 앱이 죽지 않는다.
+        assertNull(WidgetActions.chosen("record"))
     }
 
     @Test
@@ -100,10 +119,9 @@ class WidgetActionsTest {
         // 밖에서 MainActivity로 보낸 값은 쓰기 종류만 받는다.
         assertEquals(WidgetAction.TASK, WidgetActions.writeKind("task"))
         assertNull(WidgetActions.writeKind("photo"))
-        assertNull(WidgetActions.writeKind("record"))
         assertNull(WidgetActions.writeKind("../x"))
         assertNull(WidgetActions.writeKind(null))
-        for (a in listOf(WidgetAction.PHOTO, WidgetAction.RECORD)) {
+        for (a in listOf(WidgetAction.PHOTO)) {
             assertFalse(WidgetActions.isWrite(a))
             try {
                 WidgetActions.writeUrl(a)
@@ -144,10 +162,12 @@ class WidgetActionsTest {
             assertEquals(infos[name], attr(children(r, "meta-data").single(), "resource"))
         }
         val activities = children(app, "activity").associateBy { attr(it, "name") }
-        // 칸이 여는 화면: 사진·녹음은 내보내지 않은 화면, 고르기 창만 홈 화면 앱용으로 내보낸다(설정 동작 하나만).
+        // 칸이 여는 화면: 사진은 내보내지 않은 화면, 고르기 창만 홈 화면 앱용으로 내보낸다(설정 동작 하나만).
         assertEquals("false", attr(activities.getValue(".PhotoPickActivity"), "exported"))
         assertEquals("false", attr(activities.getValue(".QuickWriteActivity"), "exported"))
-        assertEquals("false", attr(activities.getValue(".RecordActionActivity"), "exported"))
+        // 앱 안 녹음 삭제(2026-12-09 사용자 결정): 녹음 동작 화면·녹음 서비스가 없다.
+        assertFalse(activities.containsKey(".RecordActionActivity"))
+        assertFalse(children(app, "service").any { attr(it, "name") == ".RecorderService" || attr(it, "foregroundServiceType").contains("microphone") })
         val config = activities.getValue(".OneWidgetConfigActivity")
         assertEquals("true", attr(config, "exported"))
         val actions = children(config, "action").map { attr(it, "name") }
@@ -159,10 +179,11 @@ class WidgetActionsTest {
         // MANAGE_MEDIA는 사진 [폴더]의 폰 폴더 바꾸기(PHOTO-폴더스위치, 0.4.1)용 — 사용자가 설정에서 켜야만 쓰인다.
         // ACCESS_MEDIA_LOCATION은 사진 [정보 고치기](S48-60, 0.4.15)용 — 사진 안 위치(EXIF)를 가리지 않고 읽고 고친다(기기 위치 아님).
         // MANAGE_EXTERNAL_STORAGE는 [파일] '이 폰'(S49-51, 0.5.0, 명진 결정 H-1)용 — 설정에서 명진이 켜야만 쓰인다. 다리는 PhoneFilesRules가 막는다.
+        // 마이크(RECORD_AUDIO)·앞쪽 서비스(마이크)는 앱 안 녹음과 함께 없앴다(2026-12-09 사용자 결정). 앞쪽 서비스·알림은 뒤에서 올리기·폰 알림이 쓴다.
         val perms = children(xml("src/main/AndroidManifest.xml"), "uses-permission").map { attr(it, "name") }.toSet()
         assertEquals(
             setOf(
-                "android.permission.INTERNET", "android.permission.RECORD_AUDIO", "android.permission.FOREGROUND_SERVICE", "android.permission.FOREGROUND_SERVICE_MICROPHONE", "android.permission.POST_NOTIFICATIONS",
+                "android.permission.INTERNET", "android.permission.FOREGROUND_SERVICE", "android.permission.POST_NOTIFICATIONS",
                 "android.permission.REQUEST_INSTALL_PACKAGES", "android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION",
                 "android.permission.READ_MEDIA_IMAGES", "android.permission.READ_MEDIA_VIDEO", "android.permission.READ_MEDIA_VISUAL_USER_SELECTED",
                 "android.permission.READ_EXTERNAL_STORAGE", "android.permission.MANAGE_MEDIA", "android.permission.ACCESS_MEDIA_LOCATION",
@@ -213,13 +234,13 @@ class WidgetActionsTest {
         assertEquals("12sp", attr(label, "textSize"))
         assertTrue(attr(label, "shadowRadius").isNotEmpty())
         // 먹색 하나: 칸 모양 파일은 먹색 토큰, 낮·밤 모두 같은 먹(앱 테마 기본 먹 #22262b).
-        for (a in listOf("task", "note", "photo", "record")) {
+        for (a in listOf("task", "note", "photo")) {
             assertTrue(a, File("src/main/res/drawable/widget_tile_$a.xml").readText().contains("@color/widget_one_bg"))
         }
         for (p in listOf("src/main/res/values/colors.xml", "src/main/res/values-night/colors.xml")) {
             assertTrue(File(p).readText().contains("<color name=\"widget_one_bg\">#22262B</color>"))
         }
-        // 기능마다 칠하던 코드(주황 녹음 등)는 남지 않는다.
+        // 기능마다 칠하던 코드(옛 주황 칸 등)는 남지 않는다.
         val code = File("src/main/java/kr/or/kptu/work/ActionWidgets.kt").readText()
         assertTrue(!code.contains("widget_btn_warm"))
         assertTrue(!code.contains("\"setBackgroundResource\""))

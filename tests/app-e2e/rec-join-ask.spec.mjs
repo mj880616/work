@@ -5,7 +5,8 @@
 // ③ 폰 412: [다른 보고 선택](같은 날 보고부터) → 거절되면 결과는 띠 [초안 열기]에 → 다시 [그 보고에 잇기] → 끝 줄 [되돌리기](통째로) → 띠 [초안 열기].
 // ④ 수정 저장은 '읽었을 때 그대로일 때만': 그 사이 바뀌면 덮지 않고 묻고, [내 글로 저장]을 골라야 지금 판 위에 저장한다.
 // ⑤ 앱을 다시 열면 잇지 못한 줄이 다시 보이고 [새 보고로 열기]는 묻지 않고 초안 창, 폰 알림 주소(?join_job=)는 그 보고를 연다.
-// 실제 마이크·운영 서버는 쓰지 않는다: 가짜 녹음기와 가짜 Supabase(page.route). 이름·글은 모두 지어낸 것(시안과 같은 '예시 …').
+// V93-RM1(2026-12-09 사용자 결정 '녹음 기능 전체 삭제'): 녹음기는 지웠다. 남은 ④⑥은 녹음과 무관한 보고 저장·잇기 기록 열기(이웃 동작)다.
+// 운영 서버는 쓰지 않는다: 가짜 Supabase(page.route). 이름·글은 모두 지어낸 것(시안과 같은 '예시 …').
 // KPTU_SHOTS=1이면 docs/design/screens/s59-14/에 화면 사진을 남긴다(PR 첨부용).
 import {test,expect} from '@playwright/test';
 import { openSignedIn } from './helpers/session-login.mjs';
@@ -56,23 +57,6 @@ function apply(s,row){
 const serverJob=n=>({id:n===2?JOB2:JOB1,kind:'recording',status:'done',stage:'done',session_id:id('a',n),created_at:'2026-11-11T02:28:00Z',seconds:1320,
   jobs:[id('f',n)],parts:[{job:id('f',n),seconds:1320}],parts_done:1,parts_total:1,step_no:1,step_total:1,
   transcript_text:'예시 둘째 녹음 전사 글입니다.',draft:{decisions:'예시 둘째 결정',information:'예시 둘째 공유',actions:[],meeting_date:'',attendees:[]}});
-
-async function fakeRecorder(page){
-  await page.addInitScript(()=>{
-    class FakeRecorder extends EventTarget{
-      constructor(stream,opts={}){super();this.mimeType=opts.mimeType||'';this.state='inactive';this.n=0;window.__recs=(window.__recs||[]).concat(this)}
-      static isTypeSupported(t){return String(t).startsWith('audio/webm')}
-      start(){this.state='recording'}
-      pause(){this.state='paused'}
-      resume(){this.state='recording'}
-      requestData(){this.chunk()}
-      chunk(){const e=new Event('dataavailable');e.data=new Blob([`piece-${++this.n}-`.repeat(40)],{type:'audio/webm'});this.dispatchEvent(e)}
-      stop(){if(this.state==='inactive')return;this.state='inactive';setTimeout(()=>{this.chunk();this.dispatchEvent(new Event('stop'))},0)}
-    }
-    window.MediaRecorder=FakeRecorder;
-    Object.defineProperty(navigator,'mediaDevices',{configurable:true,value:{getUserMedia:async()=>({getTracks:()=>[{stop(){}}]})}});
-  });
-}
 
 async function mock(page,s){
   await page.route(`${SB}/**`,async route=>{
@@ -169,18 +153,15 @@ async function mock(page,s){
 async function signIn(page,s,{width=1280,view='reports',extra=''}={}){
   await page.setViewportSize({width,height:width>760?860:915});
   await page.clock.setFixedTime(new Date(NOW));
-  await fakeRecorder(page);
   await mock(page,s);
   const returnTo=`${BASE}/app/?view=${view}${extra}`;
   await openSignedIn(page, returnTo, 'rec@example.org');
   await expect(page.locator('#appView')).toHaveClass(/kptu-ui-ready/,{timeout:15000});
-  await page.waitForFunction(()=>!!window.KPTUMeetingJoin&&!!window.KPTUMeetingRecorder);
+  await page.waitForFunction(()=>!!window.KPTUMeetingJoin);
 }
 const calls=(s,action)=>s.calls.filter(c=>c.action===action);
 const askBox=page=>page.locator('.kptu-ask.rec-join-ask');
 const joinLine=page=>page.locator('#noticeBar [data-notice="join"]');
-// 서버 정리 결과 하나를 띠에 넘긴다(폰 앱 녹음이 쓰는 길, phone-recorder.js → KPTUMeetingRecorder.watch).
-const watchResult=(page,job)=>page.evaluate(j=>window.KPTUMeetingRecorder.watch({id:j}),job);
 
 
 

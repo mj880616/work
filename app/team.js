@@ -719,13 +719,13 @@ async function choosePlaces(trigger){
   }catch(e){setStatus($('#meetingStatus'),e.message||'연결할 곳을 불러오지 못했어요.','error')}
 }
 // REC-한회의로잇기 PR-0 '초안 지키기'(설계 docs/design/rec-join.md 2-3절): 사업 보고 입력 창(#meetingModal)의 쓰던 글을 묻지 않고 비우지 않는다.
-// - 묻는 곳은 창의 주인인 이 파일 한 곳이다. 녹음 네 길·다른 화면이 여는 길이 모두 KPTUReportEntry.open을 지나므로 길마다 따로 막지 않는다.
-// - '쓰던 글' = 창을 연 직후의 글 칸(meetingEntryBase)과 지금이 다름(사람이 쓴 글, 녹음 정리 결과가 채운 글, 후속 할 일 줄, 고른 파일).
+// - 묻는 곳은 창의 주인인 이 파일 한 곳이다. 다른 화면이 여는 길(정리함·일정·조직 등)이 모두 KPTUReportEntry.open을 지나므로 길마다 따로 막지 않는다.
+// - '쓰던 글' = 창을 연 직후의 글 칸(meetingEntryBase)과 지금이 다름(사람이 쓴 글, 다른 화면이 채운 글, 후속 할 일 줄, 고른 파일).
 //   회의명·차수·짧은 이름·장소·일시처럼 고르거나 한 줄로 넣는 값만 바꾼 창은 묻지 않는다(다시 고르면 되는 값, 지금처럼 바로 닫힘).
 // - 닫기(×·Esc·폰 뒤로가기·바깥 누르기)는 쓰던 글이 있으면 [계속 쓰기][닫기]로 묻는다(일기·바구니와 같은 작은 확인창).
-// - 열려 있는 창에 새로 열기(녹음 정리 결과 등)는 쓰던 글이 있으면 [쓰던 창 두기][새로 열기]로 묻는다. 두면 KPTUReportEntry.open은 false.
+// - 열려 있는 창에 새로 열기(다른 화면의 [결과 남기기] 등)는 쓰던 글이 있으면 [쓰던 창 두기][새로 열기]로 묻는다. 두면 KPTUReportEntry.open은 false.
 // - 연 쪽에 알림: onSaved(저장한 보고 행) · onClosed({reason}) — 'closed' 저장하지 않고 닫음, 'replaced' 쓰던 글을 버리고 새로 열기를 고름.
-//   녹음 정리 결과의 '열었음'(서버 job_opened)은 연 쪽(meeting-recorder.js)이 이 두 알림으로 보낸다(창을 열기만 했을 때는 보내지 않음).
+//   (V93-RM1 2026-12-09: 이 알림을 쓰던 녹음기 meeting-recorder.js는 녹음 기능 전체 삭제로 지웠다.)
 const ENTRY_TEXT_IDS=['meetingTranscript','meetingNotes','meetingAttendees','meetingActionTitle'];
 let meetingEntryBase='',meetingEntryOnClosed=null,meetingEntryCloseNote='',entryAsking=false;
 function entrySnapshot(){return JSON.stringify([ENTRY_TEXT_IDS.map(id=>$('#'+id)?.value??''),$$('#meetingActionList .meeting-action-row').map(r=>[r.dataset.title||'',r.dataset.due||'']),meetingUploadEntries.filter(entry=>entry.kind!=='success').length,meetingLibraryPicks.length])}
@@ -834,28 +834,21 @@ window.__KPTU_TEAM_READY__=init().then(result=>{const state=result==='error'?'er
 
 // MEET-결과3단: 오른쪽 후속 할 일은 할 일·회의가 바뀌거나 회의 결과 창을 닫으면 다시 읽는다(창 안에서 고친 할 일 반영).
 window.addEventListener('kptu:documents-changed',()=>{if(workspace?.id&&teamViewLoaded.has('meetings'))reload(['documents'],renderMeetings).catch(err=>console.error('meeting document count refresh failed',err))});
-/* BIZ-머리한줄(S71-23, 사용자 11/26 "녹음은 + 에 넣고 / 쓰는 법 여기 있을 필요 없고 사업영역 관리도 + 안에 있어도 됨 다른 거랑 좀 구분되기만 하면"):
-   첫 줄 [+] 메뉴 = [새 사업 보고][녹음] / 구분선 / [사업영역 관리](옅은 글자). 예전 첫 줄 [녹음]·⋯(사업영역 관리·쓰는 법)는 없앴다.
+/* BIZ-머리한줄(S71-23, 사용자 11/26): 첫 줄 [+] 메뉴 = [새 사업 보고] / 구분선 / [사업영역 관리](옅은 글자).
+   V93-RM1(2026-12-09 사용자 결정 '녹음 기능 전체 삭제, 녹음은 앱 밖에서만'): 메뉴의 [녹음] 줄은 녹음기와 함께 없앴다.
    공용 메뉴 부품(anchored-menu.js: [+] 바로 아래, 바깥 누르기·Esc·뒤로가기로 닫힘)과 공용 글자 줄 모양(.topline-add-menu).
-   [새 사업 보고]는 예전 [+]와 같다(칸 고르기 → 쓰기 창). [녹음]은 녹음기가 쓸 수 있을 때만 보이고, 모양·시작은 녹음기 모듈이 정한다
-   (노트북 meeting-recorder.js·폰 앱 phone-recorder.js의 recordItem·start — 이 메뉴는 읽기만). [사업영역 관리]는 메뉴가 닫힌 뒤 사업 보고 위의 창(area-window.js). */
-function recorderItem(){
-  const phone=window.KPTUPhoneRecorder,laptop=window.KPTUMeetingRecorder;
-  for(const r of [phone,laptop]){const it=r?.recordItem?.();if(it?.shown)return {...it,start:()=>r.startRecord?.()}}
-  return null;
-}
+   [새 사업 보고]는 예전 [+]와 같다(칸 고르기 → 쓰기 창). [사업영역 관리]는 메뉴가 닫힌 뒤 사업 보고 위의 창(area-window.js). */
 function bindReportAdd(){
   const add=$('#newMeetingBtn');if(!add||add.dataset.reportAddBound)return;add.dataset.reportAddBound='1';
   // HELP-처음쓰는사람안내 ②: 빈 화면 안내의 [+ 사업영역]은 [+] › 사업영역 관리와 같은 창을 연다.
   $('#meetingsView')?.addEventListener('click',e=>{const b=e.target.closest?.('[data-fu-action="meetings"]');if(b)window.KPTUAreaWindow?.open?.({trigger:b})});
-  let menu=null,rec=null;
+  let menu=null;
   add.addEventListener('click',async()=>{
     if(!menu){const {createAnchoredMenu}=await import('./anchored-menu.js');
       menu=createAnchoredMenu({id:'bizAddMenu',className:'topline-add-menu biz-add-menu',label:word('사업 관리 추가'),historyKey:'kptuBizAdd',key:()=>'report',
-        render:()=>{rec=recorderItem();return word('<button type="button" class="row-act" data-report-new>새 사업 보고</button>')+(rec?`<button type="button" class="row-act" data-report-rec${rec.disabled?' disabled':''} aria-pressed="${rec.pressed?'true':'false'}">${esc(rec.label||'녹음')}</button>`:'')+word('<hr class="biz-add-sep" role="separator"><button type="button" class="row-act biz-add-quiet" data-report-areas>사업영역 관리</button>')},
+        render:()=>word('<button type="button" class="row-act" data-report-new>새 사업 보고</button>')+word('<hr class="biz-add-sep" role="separator"><button type="button" class="row-act biz-add-quiet" data-report-areas>사업영역 관리</button>'),
         onAction:(b,{trigger})=>{
           if(b.matches('[data-report-new]'))return void newReport(trigger);
-          if(b.matches('[data-report-rec]'))return void rec?.start?.();
           if(b.matches('[data-report-areas]'))return void window.KPTUAreaWindow?.open?.({trigger});
         }});}
     menu.open(add);

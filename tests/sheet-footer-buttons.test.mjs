@@ -95,8 +95,9 @@ test('② 이름이 다른 창 아래 줄(고르기·노트 기록·원드라이
 test('V91-BR3 창 머리 줄 글자 단추(.head-btns): 사업 보고 오른쪽 칸 머리 끝이 이 가족이고, 화면별 높이·글자 규칙이 없다', () => {
   const mrd = readFileSync('app/meeting-round-detail.js', 'utf8');
   assert.match(mrd, /<div class="mrd-head-ends head-btns">/, '머리 끝 줄 = .head-btns');
-  const meeting = readFileSync('app/meeting-ui.css', 'utf8'), rec = readFileSync('app/meeting-recorder.css', 'utf8');
+  const meeting = readFileSync('app/meeting-ui.css', 'utf8');
   assert.doesNotMatch(meeting, /mrd-head-ends \.mrd-editor-actions button\{[^}]*height/, '[취소][저장] 화면별 높이 규칙 없음');
-  assert.doesNotMatch(rec, /#mrdRecordBtn\{[^}]*(height|font-size|padding)/, '[녹음] 화면별 높이·글자·여백 규칙 없음(점 표시만)');
+  // V93-RM1(2026-12-09 사용자 결정 '녹음 기능 전체 삭제'): 머리 줄 [녹음](#mrdRecordBtn)은 없앴다 — 고치는 중 머리 줄은 [취소][저장]만.
+  assert.doesNotMatch(mrd, /mrdRecordBtn/, '[녹음] 단추 없음');
 });
 
