@@ -38,6 +38,7 @@
 | `connect-src https://raw.githubusercontent.com` | 옛 Web1 게시판 원문 읽기용(`app/web1-board.js`)인데 그 파일은 지워졌다. 앱이 부르지 않는다 | 필요 없음 | **이 PR에서 뺌**(좁히기) |
 | `connect-src wss://<Supabase>` | '여유분'으로 넣은 실시간 주소. 앱에 `.channel(`·`WebSocket` 사용 없음 | 필요 없음 | **이 PR에서 뺌**(좁히기) |
 | 노트·업데이트 읽기의 '🖼 이미지 N개' 칩(`app/markdown-view.js` `toggleImages`) | 누르면 글 속 아무 https 그림 주소를 `<img>`로 바로 불러온다 → `img-src` 밖 | `img-src`까지 막으면 그림이 안 뜨고(오류 때 `<img>`를 지우는 코드가 이미 있음) 그림 설명 링크만 남는다. 스크립트 쪽만 막는 2-1단계에는 영향 없음 | 2-2단계 전에 **사용자 결정**: 링크만 남김(추천, 지금도 칩 하나만 보임) / 서버 대신 받기(아스날 사진처럼 Edge 경유, 새 기능) |
+| **HTML 보기 칸막이**(`app/html-frame.js`, 노트·메모·자료실의 .html) | `srcdoc` iframe. srcdoc·`data:`·`blob:` 문서는 부모 화면의 CSP를 물려받는다(이 세션 Chromium 실험으로 확인) | **스크립트 쪽을 막는 순간 HTML 속 스크립트(계산기 등)가 멈춘다.** 보고 전용인 지금도 HTML을 열 때마다 `script-src` 위반이 보고된다 | **두 번째 PR에서 고침**: 같은 주소의 빈 안쪽 문서(`app/html-frame-host.html`)를 열고 HTML을 postMessage로 넘긴다(첫 화면 CSP를 물려받지 않음). sandbox·칸막이 CSP는 그대로 |
 | 아스날 경기 사진 | 서버 `arsenal-photo`가 대신 받아 `blob:`으로 넣음 | 영향 없음 | — |
 | 구글 드라이브 사진 썸네일 | 서버(`gdrive-photos`·`cloud-files`)가 대신 받아 `blob:` | 영향 없음 | — |
 | 원드라이브 사진·동영상 | Microsoft 주소 묶음(`ONEDRIVE_MEDIA`)으로 허용 | 실기기에서 빠진 주소가 있으면 그림이 안 뜸 | 2-2단계 전에 보고 숫자로 확인 |
@@ -51,11 +52,11 @@
 
 | 단계 | 막는 지시어 | 깨질 수 있는 곳 | 확인 |
 | --- | --- | --- | --- |
-| 2-1(이번 두 번째 PR) | `script-src`·`script-src-attr`·`object-src`·`base-uri`·`frame-ancestors` | 저장소 안 스크립트는 모두 `'self'`·해시 안이라 없음. 확장 프로그램 끼워 넣기만 막힘 | E2E: 막는 헤더를 붙인 채 13개 메뉴 위반 0 + 인라인 스크립트가 실제로 막히는지 |
+| 2-1(세 번째 PR) | `script-src`·`script-src-attr`·`worker-src`·`object-src`·`base-uri`·`frame-ancestors` | HTML 보기 칸막이(두 번째 PR에서 먼저 고침). 그 밖의 저장소 스크립트는 모두 `'self'`·해시 안. 확장 프로그램 끼워 넣기만 막힘. `worker-src`를 빼면 작업자가 `script-src`로 판정돼 pdf.js의 blob: 작업자가 막히므로 함께 넣는다 | E2E: 막는 헤더를 붙인 채 13개 메뉴 위반 0, 인라인 스크립트·on…= 실제로 막힘, 막는 화면에서도 HTML 속 스크립트는 돎 |
 | 2-2(나중) | `img-src`·`media-src`·`connect-src`·`frame-src`·`form-action` | 이미지 칩 외부 그림, 원드라이브 낯선 주소, 새로 생긴 외부 연결 | 보고 숫자 2주 + 이미지 칩 결정 |
 | 2-3(나중) | 범위를 `/work/app/` 나머지 HTML로 | `my-work.html`·`onedrive-return.html`·`native-callback` | 화면별 E2E |
 
-순서: **첫 PR(자원 정리, 좁히기만) → 두 번째 PR(2-1 스크립트 쪽 막기)**. 두 번째 PR은 첫 PR 위에서 시작했다(같은 파일). 되돌리기는 이전 main 커밋으로 Worker 재배포 한 번이다.
+순서: **첫 PR(이 문서·안 쓰는 주소 빼기) → 두 번째 PR(어긋나는 자원 고치기: HTML 칸막이) → 세 번째 PR(2-1 스크립트 쪽 막기, Worker)**. 같은 파일을 만지므로 앞 PR 위에서 줄 세웠다. 세 번째 PR의 되돌리기는 이전 main 커밋으로 Worker 재배포 한 번이다. 세 번째 PR merge 전 조건: ①-2의 보고 숫자 확인(보고 받는 곳이 운영에 있어야 함).
 
 ## ② DB 용량
 
