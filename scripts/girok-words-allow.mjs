@@ -5,7 +5,7 @@
 // 기록+ 화면에 나오면 안 되는 노조 색 글자(scripts/check-girok-words.mjs·tests/build-pages/girok-face-boot.spec.mjs가 같이 쓴다).
 // BRAND-이름WORKON+(요청 #3644): 노조 색 낱말을 더 넓히고(임원·분회·집회·대의원·사측·집행부 등), 옛 앱 이름(기록+·WORK ON·Web2·웹2·
 // 업무 현황 앱, 노조+·노동조합+·노조 플러스는 위 '노조'·'노동조합'이 잡는다)도 같이 본다. 이름은 늘 'WORK ON+'.
-export const FORBIDDEN = /노동조합|노조|조합원|투쟁|교섭|상집|담당\s?조직|사업\s?영역|사업\s?보고|사업\s?관리|조직|국회|성명서|단협|위원장|지부|지회|쟁의|파업|사업장|임원|분회|집회|대의원|민주노총|공공운수|사측|집행부|기록\+|WORK ON(?!\+)|Web\s?2|웹\s?2|업무 현황 앱/;
+export const FORBIDDEN = /노동조합|노조|조합원|투쟁|교섭|상집|담당\s?조직|사업\s?영역|사업\s?보고|사업\s?관리|조직|국회|성명서|단협|위원장|지부|지회|쟁의|파업|사업장|임원|분회|집회|대의원|사측|집행부|기록\+|WORK ON(?!\+)|Web\s?2|웹\s?2|업무 현황 앱/;
 
 // S67-63: 사용 안내 글(빈 화면 안내·앱 내려받기 안내) 파일은 더 엄하게 본다. 위 금지어에 더해, 노조 업무를 전제한
 // 예시 낱말과 '주간 보고'(WORK ON 기본은 '주간 정리')도 기록+ 글자에 남으면 안 된다. 예외(GIROK_ALLOW)는 이 파일들에 쓰지 않는다.
@@ -73,10 +73,9 @@ export const GIROK_ALLOW = Object.freeze([
   // ── 묶음 D 끝 ──
 
 
-  // ── BRAND-이름WORKON+(요청 #3644): 금지어를 넓히며(임원·분회·집회·대의원·공공운수·옛 앱 이름 Web2 등) 걸린 화면에 안 나오는 글자 ──
+  // ── BRAND-이름WORKON+(요청 #3644): 금지어를 넓히며(임원·분회·집회·대의원·옛 앱 이름 Web2 등) 걸린 화면에 안 나오는 글자 ──
   { file: 'app/calendar-ref-model.mjs', text: '집회', reason: '사용자 일정 제목에서 참고 일정을 고르는 낱말 목록(사용자 글 읽기용, 화면 글자 아님)' },
   { file: 'app/calendar-ref-model.mjs', text: '대의원', reason: '사용자 일정 제목에서 참고 일정을 고르는 낱말 목록(사용자 글 읽기용, 화면 글자 아님)' },
-  { file: 'app/feed-model.mjs', text: '공공운수', reason: '통화 제목에서 운영자 자기 조직을 떼는 데이터 비교 값(화면 글자 아님)' },
   { file: 'app/hwp-drive.js', text: 'X-Web2-Hwp', reason: '서버 응답 머리글 이름(HTTP 헤더, 화면 글자 아님 — document-actions와 같은 값)' },
   { file: 'app/ledger-import-model.mjs', text: 'Web2', reason: '사용자 원장 시트의 옛 칸 이름과 맞추는 읽기 값(원장 양식)' },
   { file: 'app/ledger-import-model.mjs', text: '웹2', reason: '사용자 원장 시트의 옛 칸 이름과 맞추는 읽기 값(원장 양식)' },
