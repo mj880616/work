@@ -17,6 +17,7 @@ const KNOWN = [
   'collab-groups.js' /* COLLAB-묶인사람끼리공유 1단계: 내 프로필 '내 묶음' 칸 멤버 줄 ⋯([관리자 넘기기]·[내보내기] 펼침, 관리자만, data-ctx="off" — 프로필 설정 칸 안이라 우클릭 메뉴 없음) */,
   'home-day-fill.js' /* HOME-읽을만한글넓힘: 홈 '읽을 만한 글' 칸 머리 ⋯([관심 주제], data-ctx="off" — 칸 머리라 줄 우클릭은 줄 부품 now-row-acts.js가 맡음) */,
   'home-off.js' /* S67-52 HOME-칸끄기: 홈 '이런 기록은 어때요?' 칸 머리 ⋯([이 칸 끄기], data-ctx="off" — 칸 머리라 줄 우클릭 메뉴 없음) */,
+  'memo-thread.js' /* MTL1: 글 아래 '메모 n' 칸 메모 줄 꼬리 ⋯(좁은 터치 화면만, [메모 수정]·[복사]·[메모 삭제]) — 우클릭·Shift+F10·꾹 누르기는 그 부품이 직접(row-menu.js bindRowMenuInput, tests/app-e2e/memo-row-full-width.spec.mjs) */,
   'note-photos.js' /* NOTE-사진만보기: 사진만 있는 노트 읽기 화면 사진 아래 '이름 · 크기 ⋯'(첨부 ⋯와 같은 메뉴) — PC 우클릭은 공용 context-menu.js가 그 사진의 ⋯을 연다(tests/app-e2e/note-photo-only.spec.mjs) */,
   'files-trash.js' /* PHONE-폴더휴지통: [파일] 이 폰 휴지통 시트 줄 ⋯([원래 자리로 복구]·[영구 삭제] 시트 안 펼침, data-ctx="off" — 맨 위 겹 시트 안 줄이라 우클릭 메뉴 없음, tests/app-e2e/files-phone-app-trash.spec.mjs) */,
   'memo-lines.js' /* MML1 메모 모아 보기 줄 ⋯([원문에서 보기]·[메모 수정]·[복사]·[삭제]) — 우클릭·꾹 누르기는 공용 row-menu.js bindRowMenuInput이 같은 메뉴를 연다(tests/app-e2e/note-memo-lines.spec.mjs) */,

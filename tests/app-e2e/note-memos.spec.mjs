@@ -6,7 +6,7 @@ import {screenFind} from './helpers/screen-find.mjs';
 
 // S69-94 NOTE-메모통일(명진 11/25 03:14~03:17 "생각 질문 인용 구분은 불필요 / 걍 다 메모로 통일 / 남기는 형식은 댓글인데 부르는 명칭은 메모 남기기 /
 // 메모를 모아두는 화면에서는 메모도 보이지만 그 메모를 남긴 원문 기록으로 연결도 되어야"):
-// - 노트·저장한 글(읽을 거리 글은 now-detail.spec·news-clipping-star.spec)이 같은 메모 칸(memo-thread.js): 시간순 줄 · [수정] · ✕ · [메모 남기기]. 생각·질문·인용 칩 없음.
+// - 노트·저장한 글(읽을 거리 글은 now-detail.spec·news-clipping-star.spec)이 같은 메모 칸(memo-thread.js): 시간순 줄 · 줄 메뉴 [메모 수정]·[메모 삭제](MTL1) · [메모 남기기]. 생각·질문·인용 칩 없음.
 // - 노트 보기 탭 [메모](옛 [댓글]) = 모든 메모 모아 보기: 출처 칩(전체·노트·저장한 글…), 줄 = 메모 + 출처 꼬리표 + 원문 제목.
 //   줄을 누르면 그 원문이 열리고 그 메모로 내려가 잠깐 칠해진다. 원문이 지워졌으면 메모는 남고 '원래 기록이 없어요'(링크만 꺼짐).
 // - 폴더 목록 '밑줄' 아래 '메모' 한 줄 = 같은 [메모] 보기. 태그 칸(V90-TG1) → [태그] 모아 보기는 그대로. 새 표가 없으면(DB 적용 전) 옛 댓글을 메모로 읽음.
@@ -57,6 +57,12 @@ async function fixture(page, width, { table = true } = {}) {
   return { errors, memos, oldReads };
 }
 const tap = async (page, l, width) => { await expect(l).toBeVisible(); if (width < 761) await l.tap(); else await l.click(); };
+// MTL1: 메모 줄 수정·삭제는 줄 메뉴 — 폰은 꼬리 ⋯, PC는 줄 우클릭(줄 ⋯ 없음). 같은 메뉴 [메모 수정][복사][메모 삭제].
+const memoMenu = async (page, rowLoc, item, width) => {
+  if (width < 761) await tap(page, rowLoc.locator('[data-cm-more]'), width);
+  else await rowLoc.click({ button: 'right', position: { x: 20, y: 8 } });
+  await tap(page, page.locator('#rowMenu').getByRole('button', { name: item, exact: true }), width);
+};
 const view = page => page.locator('.nv-switch [data-note-view="comment"]');
 async function notes(page) {
   await page.evaluate(() => window.KPTURouter.go('basket'));
@@ -171,7 +177,7 @@ for (const width of [390, 1280]) {
     await expect(page.locator('[data-note-comments] [data-cm-count]')).toHaveText('메모 1');
     // 노트 메모 칸: [수정]은 그 줄이 쓰기 칸 → 저장하면 글만 고침. 남기기·지우기(되돌리기).
     const nth = page.locator('[data-note-comments]');
-    await tap(page, nth.getByRole('button', { name: '메모 수정' }), width);
+    await memoMenu(page, nth.locator('.memo-th-row').first(), '메모 수정', width);
     await nth.locator('[data-cm-edit-text]').fill('고친 질문?');
     await tap(page, nth.locator('[data-cm-edit-save]'), width);
     await expect(nth.locator('.memo-th-row')).toContainText('고친 질문?');
@@ -181,7 +187,7 @@ for (const width of [390, 1280]) {
     await tap(page, nth.getByRole('button', { name: '메모 남기기', exact: true }), width);
     await expect(nth.locator('[data-cm-count]')).toHaveText('메모 2');
     expect(memos.posts[1]).toEqual({ workspace_id: 'w', target_type: 'note', target_id: N2, target_title: '회의 메모', body: '지울 메모' });
-    await tap(page, nth.locator('.memo-th-row').filter({ hasText: '지울 메모' }).getByRole('button', { name: '메모 삭제' }), width);
+    await memoMenu(page, nth.locator('.memo-th-row').filter({ hasText: '지울 메모' }), '메모 삭제', width);
     await expect(nth.locator('[data-cm-count]')).toHaveText('메모 1');
     expect(memos.deletes).toEqual([memos.posts.length ? 'bbbbbbbb-bbbb-4bbb-8bbb-000000000002' : '']);
     // 검색은 노트 메모 글도 찾는다(목록 보기).
