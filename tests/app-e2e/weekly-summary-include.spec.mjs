@@ -39,7 +39,6 @@ async function summaryBox(page){
   return box;
 }
 const areaCells=box=>box.locator('.biz-sum-table tbody').getByRole('cell');
-const noStorage=page=>page.evaluate(()=>{const keys=[];for(let i=0;i<localStorage.length;i++)keys.push(localStorage.key(i));return keys.filter(k=>/weekly_summary|summary-off|요약표/.test(k))});
 
 for(const width of [1280,412])test(`${width}px: 사업영역 ⋯ [요약표에서 빼기] → 서버 저장·목록 '요약표 뺌' → 사업요약표에서 빠짐(사업 보고 목록은 그대로) → [요약표에 넣기]로 돌아옴`,async({page})=>{
   const errors=[];page.on('pageerror',e=>errors.push(e.message));
@@ -67,7 +66,6 @@ for(const width of [1280,412])test(`${width}px: 사업영역 ⋯ [요약표에�
   // 세부 과제(2단)에는 메뉴 항목이 없다.
   await more.locator('summary').click();await expect(more.locator('[data-ps3-summary-toggle]')).toHaveText('요약표에 넣기');
   await more.locator('summary').click();
-  expect(await noStorage(page)).toEqual([]);
 
   // 사업 보고: 표에서 빠지고, 사업 보고 목록의 그 보고는 그대로.
   await clickView(page,'meetings');

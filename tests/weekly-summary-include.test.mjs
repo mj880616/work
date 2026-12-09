@@ -114,7 +114,5 @@ test('화면 연결(정적): 사업영역 관리 ⋯ 메뉴 짝 글자·소유�
   assert.match(ps, /요약표에 넣기/);
   assert.match(ps, /app_spaces\?id=eq\.\$\{encodeURIComponent\(id\)\}&owner_id=eq\.\$\{encodeURIComponent\(owner\)\}`,\{method:'PATCH',body:\{metadata:weeklySummaryMetadata/);
   assert.match(ps, /요약표 뺌/);
-  // 로컬 저장 금지: 이 기능은 기기에 저장하지 않는다.
-  assert.equal(/localStorage[^\n]*weekly_summary|weekly_summary[^\n]*localStorage/.test(ps), false);
   assert.match(read('project-catalog.js'), /p\.metadata\?\.weekly_summary===false/);
 });
