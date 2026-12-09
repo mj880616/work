@@ -1820,3 +1820,9 @@ PC(1024px~) 담당조직 상세 칸만 바꾼다. 왼쪽 조직 목록과 폰·7
 - 누르는 칸은 여백 폭 × `--ds-compact-height-sm`. 누르는 동안·메뉴가 열린 동안만 연한 바탕과 진한 글자색. 끄는 동안 숨김.
 - 동작은 standard-interactions P8, 시안 `docs/design/mockups/phone-line-grips.html`. 자리 계산은 `app/ed-blocks.js` `paintRail` 한 곳.
 
+## NOTE-칸세로선 (요청 3681, 2026-12-09 추천안)
+
+- 세로 구분선 = 좌우 칸 둘 + 가운데 선 한 블록. 선은 오른쪽 칸의 왼쪽 줄(`--ds-line-width`·`--ds-line`), 칸 안쪽 여백 `--ds-gap-pane`.
+- 편집기만 선 위에 보이지 않는 끌기 띠(폭 `--ds-compact-height-sm`), 올리거나 끄는 동안·초점일 때 진한 선(`--kptu-primary`).
+- 왼쪽 몫은 `--ed-split`(저장 값 split, 20~80%, 없으면 반반). 동작은 standard-interactions ED4, 시안 `docs/design/mockups/note-columns.html`.
+

@@ -50,6 +50,8 @@ function linesOf(blocks, style, indent = '', depth = {bullet: 0, ordered: 0}) {
       case 'blockquote': push(flat(linesOf(node.content, style, indent, depth))); break;
       // NOTE-노션편집 ①(나) 접기: its first line, then what folds under it (folded or not, the letters are all there; no fold sign in letters).
       case 'toggle': push(flat(linesOf(node.content, style, indent, depth))); break;
+      // 좌우 칸(요청 3681): 글자로는 왼쪽 칸, 그다음 오른쪽 칸 차례(세로선은 글자에 없음).
+      case 'columns': case 'column': push(flat(linesOf(node.content, style, indent, depth))); break;
       case 'bullet_list': case 'ordered_list': {
         const start = node.type === 'ordered_list' ? (node.attrs?.order ?? 1) : 0;
         const lines = [];
@@ -123,6 +125,7 @@ function blocksHtml(blocks, pad = '', depth = {bullet: 0, ordered: 0}) {
       case 'photo_row': return `<p style="${P};text-align:center">${esc((node.content || []).map(photoText).join(' '))}</p>`;
       case 'file': return `<p style="${P}">${pad}${esc(fileText(node))}</p>`;
       case 'blockquote': return blocksHtml(node.content, pad + '&nbsp;&nbsp;', depth);
+      case 'columns': case 'column': return blocksHtml(node.content, pad, depth);
       case 'toggle': {
         const [first, ...rest] = node.content || [];
         // TGH1: a heading ▸ line goes to 한글 as the same heading (size·bold) as anywhere else.

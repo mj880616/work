@@ -123,6 +123,14 @@ function block(n) {
       det.appendChild(blocks(make('div', 'ed-toggle-body'), headLine ? list.slice(1) : list));
       return det;
     }
+    // 좌우 칸(NOTE-칸세로선, 요청 3681): 편집기와 같은 모양(ed-doc.css .ed-cols — 두 칸 사이 세로 구분선, 왼쪽 몫 --ed-split).
+    case 'columns': {
+      var cols = make('div', 'ed-cols'), inner = make('div', 'ed-cols-in');
+      if (a.split) cols.style.setProperty('--ed-split', a.split + '%');
+      for (var ci = 0; ci < (n.content || []).length; ci++) inner.appendChild(blocks(make('div', 'ed-col'), n.content[ci].content));
+      cols.appendChild(inner);
+      return cols;
+    }
     case 'horizontal_rule': return make('hr', 'ed-hr');
     // 세로 구분선(S87-04): 가운데에 서는 짧은 세로 선 하나(편집기와 같은 모양, ed-doc.css .ed-vr).
     case 'vertical_rule': { var vr = make('div', 'ed-vr'); vr.setAttribute('role', 'separator'); vr.setAttribute('aria-orientation', 'vertical'); return vr; }

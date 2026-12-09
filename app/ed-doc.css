@@ -55,6 +55,20 @@
 /* 세로 구분선(S87-04): 가운데에 서는 짧은 세로 선 하나. 가로 구분선과 같은 선 굵기·색. */
 .ed-doc .ed-vr{width:0;height:2.4em;margin:.6em auto;border:0;border-left:var(--ds-line-width,1px) solid var(--ds-line,var(--kptu-border));clear:both}
 .ed-input .ed-vr.ProseMirror-selectednode{outline:2px solid var(--kptu-primary);outline-offset:4px}
+/* NOTE-칸세로선(요청 3681, 추천안 docs/design/mockups/note-columns.html): 좌우 칸 둘 + 그 사이 세로 구분선. 왼쪽 몫 --ed-split(기본 반반).
+   선은 오른쪽 칸 왼쪽 줄이라 편집기·읽기·공유 페이지가 같다. 폰에서도 나란히(좁아도 칸 안 사진·글은 칸 폭에 맞춘다). */
+.ed-doc .ed-cols{position:relative;margin:.6em 0;clear:both}
+.ed-doc .ed-cols-in{display:grid;grid-template-columns:minmax(0,var(--ed-split,50%)) minmax(0,1fr);align-items:stretch}
+.ed-doc .ed-col{min-width:0;padding-right:var(--ds-gap-pane,10px);box-sizing:border-box}
+.ed-doc .ed-col+.ed-col{padding-right:0;padding-left:var(--ds-gap-pane,10px);border-left:var(--ds-line-width,1px) solid var(--ds-line,var(--kptu-border))}
+.ed-doc .ed-col>:first-child{margin-top:0}
+.ed-doc .ed-col>:last-child{margin-bottom:0}
+.ed-doc .ed-col .ed-photo,.ed-doc .ed-col .ed-photo img,.ed-doc .ed-col .ed-photo-row{max-width:100%}
+/* 편집기만: 선 위 끌기 칸(보이지 않는 띠, 올리거나 끄는 동안·초점일 때 진한 선). */
+.ed-input .ed-cols-bar{position:absolute;top:0;bottom:0;left:var(--ed-split,50%);width:var(--ds-compact-height-sm,28px);transform:translateX(-50%);cursor:col-resize;touch-action:none;z-index:2;outline:none;-webkit-user-select:none;user-select:none}
+.ed-input .ed-cols-bar::before{content:"";position:absolute;top:0;bottom:0;left:50%;width:2px;transform:translateX(-50%);border-radius:1px;background:transparent}
+.ed-input .ed-cols-bar:hover::before,.ed-input .ed-cols.is-moving .ed-cols-bar::before,.ed-input .ed-cols-bar:focus-visible::before{background:var(--kptu-primary)}
+.ed-input .ed-cols.is-moving{cursor:col-resize;-webkit-user-select:none;user-select:none}
 .ed-doc .ed-code{margin:.4em 0 .8em;padding:10px 12px;border-radius:var(--ds-radius-control,8px);background:var(--kptu-surface-subtle);font-size:13px;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere}
 .ed-doc .ed-link{color:var(--kptu-link);text-decoration:underline}
 .ed-doc .ed-photo{display:flex;flex-direction:column;align-items:center;gap:4px;margin:.6em auto .9em;padding:18px 12px;max-width:420px;border:1px dashed var(--kptu-border-strong);border-radius:var(--ds-radius-control,8px);background:var(--kptu-surface-subtle);color:var(--kptu-muted);text-align:center}
