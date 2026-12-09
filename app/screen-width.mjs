@@ -17,7 +17,7 @@ export const splitsAt = width => Number(width) >= SPLIT_MIN_WIDTH;
 export const SHEET_WIDE_MIN_WIDTH = 1100;
 export const SHEET_WIDE_QUERY = `(min-width:${SHEET_WIDE_MIN_WIDTH}px)`;
 export const sheetAt = width => Number(width) < SHEET_WIDE_MIN_WIDTH;
-// FBB1 펼친폴드하단바(요청 #3951, 2026-12-09 사용자 "폴드 펼침 화면은 하단바에 메뉴 2개 더 넣어도될거같은"):
+// FBB1 펼친폴드하단바(요청 3951번, 2026-12-09 사용자 "폴드 펼침 화면은 하단바에 메뉴 2개 더 넣어도될거같은"):
 // 하단바가 있는 넓은 폰 폭 = 펼친 폴드(600~760px, 폰 틀). 하단바 칸이 2개 더 들어간다(menu-model.mjs phoneSplit).
 // 761px~는 PC 틀(왼쪽 메뉴)이라 하단바가 없다. [메뉴] 창 오른쪽 아래 좁은 창(FMN1, ui-standard.css)과 같은 폭 구간이다.
 export const WIDE_BAR_QUERY = `${SPLIT_QUERY} and (max-width:760px)`;

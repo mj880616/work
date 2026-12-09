@@ -36,7 +36,7 @@ export function itemButtonHtml(item, where, list = features) {
 export const SHEET_TAIL_LINE = '<span class="mobile-menu-tail-line" role="separator" data-menu-tail-line></span>';
 const toNodes = html => { const tpl = document.createElement('template'); tpl.innerHTML = html; return [...tpl.content.children]; };
 
-// FBB1 펼친폴드하단바(요청 #3951): 펼친 폴드(600~760px)면 하단바가 저장된 칸 + 그 다음 2칸이고, 그 2칸은 [메뉴] 창에서 빠진다(menu-model.mjs phoneSplit).
+// FBB1 펼친폴드하단바(요청 3951번): 펼친 폴드(600~760px)면 하단바가 저장된 칸 + 그 다음 2칸이고, 그 2칸은 [메뉴] 창에서 빠진다(menu-model.mjs phoneSplit).
 // 폭 판정은 이 한 곳(wideBar)이고, 접고 펼칠 때(폭 구간이 바뀔 때)도 아래 change 처리 한 곳에서 같은 paintPhone으로 다시 그린다.
 const wideBar = globalThis.matchMedia?.(WIDE_BAR_QUERY) || null;
 const isWide = () => !!wideBar?.matches;
