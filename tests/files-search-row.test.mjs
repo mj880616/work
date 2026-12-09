@@ -12,7 +12,10 @@ test('보기 단추는 하나 · 지금 보기 그림만 · 누르면 다른 보
   assert.match(tmpl, /class="icon-btn fx-view-tog" data-fx-view="\$\{on \? 'two' : 'one'\}"/);
   assert.match(tmpl, /aria-label="보기: \$\{on \? '두 칸' : '한 칸'\}"/);
   assert.match(tmpl, /\$\{ONE_SVG\}\$\{TWO_SVG\}/);
-  assert.match(js, /if \(b\.matches\('\[data-fx-view\]'\)\) \{ setTwo\(!two\(\)\);/);
+  // V93-FT1: 폰·폴드에서 앱 머리 줄로 옮겨져도 같은 처리 — 누름은 단추 자신이 받는다(칸 click 처리에는 없음, 두 번 처리 안 함).
+  assert.match(js, /if \(b === viewBtn\) \{ setTwo\(!two\(\)\);/);
+  assert.match(js, /viewBtn\?\.addEventListener\('click', headPress\);/);
+  assert.doesNotMatch(js, /b\.matches\('\[data-fx-view\]'\)/);
   assert.match(css, /\.fx-view-tog\[data-fx-view="one"\] \.fx-two-ic, \.fx-view-tog\[data-fx-view="two"\] \.fx-one-ic \{ display:none; \}/);
   assert.doesNotMatch(js, /data-fx-view-seg|data-fx-one|fx-seg-t/);
   assert.doesNotMatch(css, /\.fx-view-seg|\.fx-seg-t/);

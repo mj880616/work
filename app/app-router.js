@@ -16,11 +16,10 @@
   // UPDATE-기록숨김(2026-11-28 사용자 결정 "업데이트 기록 별도로 불필요. 업데이트 소식이면 족함. 일단 숨겨놔요"): 운영자 '업데이트 기록' 화면 입구를 뺐다.
   //   옛 ?view=updates·go('updates')는 홈을 연다. 화면 코드(release-notes-ui.js)·서버·기록 파일·자동 보내기는 그대로다.
   //   다시 켤 때: 아래와 view-loader.js VIEW_ALIAS의 updates:'home'을 지우고 topbar-actions.js의 UPDATES_LOG_ENTRY를 true로.
-  const VIEW_ALIAS={updates:'home',help:'home',ledger:'home',reference:'team','hwp-lab':'hwp',reports:'meetings',media:'library',projects:'meetings',news:'outside',now:'outside',journal:'home',pages:'basket',brief:'basket'};
-  // SUMMARY-자료요약노트 ③: 옛 [브리핑 룸](?view=brief)은 노트 쪽 '자료 요약' 폴더로 간다(노트 칸 basket.js가 요청 표시를 읽어 그 폴더를 연다).
-  const ALIAS_SUB={pages:'note',brief:'note'};
-  const summaryAsked=()=>Date.now()-summaryAskAt<15000;
-  let summaryAskAt=0; // ?view=brief·옛 메뉴 줄로 온 이동: 노트 칸이 '자료 요약' 폴더를 열도록 잠깐(느린 불러오기 사이) 기억한다.
+  const VIEW_ALIAS={updates:'home',help:'home',ledger:'home',reference:'team','hwp-lab':'hwp',reports:'meetings',media:'library',projects:'meetings',news:'outside',now:'outside',journal:'home',pages:'basket',brief:'files'};
+  // V93-FT1(2026-12-09 사용자 결정 "자료요약 탭은 파일 메뉴 안에서 삭제"): 옛 [브리핑 룸]·[자료 요약] 주소(?view=brief)는 [파일] 화면을 연다(SUMMARY-자료요약노트 ③에서는 노트 '자료 요약' 폴더였다).
+  //   노트의 '자료 요약' 폴더는 노트 화면 폴더 목록에 그대로 있다.
+  const ALIAS_SUB={pages:'note'};
   // PRESS-자료실편입: 옛 ?view=media(성명·보도자료 메뉴)는 자료실을 종류 '성명·보도자료' 하나만 켠 모아보기로 연다.
   // 옛 주소가 가리킨 화면에 한 번만 건네는 요청이고(takeEntry), 거르는 일은 자료실이 한다. 새 저장소 없음.
   const ALIAS_ENTRY={media:{view:'library',category:'성명·보도자료'}};
@@ -525,7 +524,6 @@
   // the screen reads what open() needs (a post) there, so the step and open() draw the detail at once in one task (no list first).
   // false (or a failure) stops: no step is taken and openFrom answers false.
   async function openFrom(view,open=null,{sub=null,back=null,ready=null}={}){
-    if(view==='brief'||(viewName(view)==='basket'&&new URLSearchParams(location.search).get(VIEW_PARAM)==='brief'))summaryAskAt=Date.now();
     if(!sub&&ALIAS_SUB[view])sub=ALIAS_SUB[view];
     view=viewName(view);
     if(!view||!authenticatedShellReady())return false;
@@ -702,7 +700,6 @@
 
   function go(view,{scroll=true,source='api',updateUrl=true,replaceUrl=false,allowUnloaded=false,sub=null,areas=false,hold=false}={}){
     if(view==='projects')areas=true;
-    if(view==='brief')summaryAskAt=Date.now();
     if(!sub&&ALIAS_SUB[view])sub=ALIAS_SUB[view];
     view=viewName(view);sub=subName(view,sub);
     if(!view||!authenticatedShellReady()||returningTo)return false;
@@ -766,8 +763,7 @@
     if(updateUrl&&(appReady()||authenticatedShellReady()))syncUrl(view,{replace:replaceUrl||source==='api',sub});
     rememberRoute();
     if(scroll)window.scrollTo({top:0,behavior:'instant'});
-    const summary=view==='basket'&&summaryAsked();if(view!=='basket')summaryAskAt=0;
-    const detail={view,source,sub,...(summary?{summary:true}:{}),...(before.detail.retainBasketDraft?{retainBasketDraft:true}:{}),...(areas?{areas:true}:{}),...(hold?{hold:true}:{})};
+    const detail={view,source,sub,...(before.detail.retainBasketDraft?{retainBasketDraft:true}:{}),...(areas?{areas:true}:{}),...(hold?{hold:true}:{})};
     window.dispatchEvent(new CustomEvent('kptu:view-changed',{detail}));
     for(const fn of hooks.get(view)||[]){
       try{fn(detail)}catch(err){console.error('view hook',view,err)}
@@ -783,7 +779,6 @@
     const view=viewFromUrl();
     if(!view)return false;
     const written=new URLSearchParams(location.search).get(VIEW_PARAM);
-    if(written==='brief')summaryAskAt=Date.now();
     const sub=subFromUrl(view)||subName(view,ALIAS_SUB[written]);
     if((written!==null&&written!==view&&written!==urlName(view))||(view==='weekly'&&written!=='weekly'))syncUrl(view,{replace:true,sub,keepPlace:true});
     const target=panelOf(view);
@@ -884,7 +879,7 @@
   // go() was asked meanwhile (then the late press must not take the screen back from it).
   const askGo=()=>++goSeq;
   const stillLatest=token=>token===goSeq;
-  const api={current:null,sub:null,summaryAsked,panelOf,go,leaveToBrowser,askGo,stillLatest,setSub,place,setPlace,dropPlaces,on,noteAlias,takeEntry,detect,bind,restoreFromUrl,keepActiveNavigationVisible,back,forward,canBack,canForward,openFrom,adoptSourceWindow,layer:{open:openLayer},pick:{record:recordPick,on:onPick},syncNavigation:()=>{if(api.current)syncNavigationState(api.current)}};
+  const api={current:null,sub:null,panelOf,go,leaveToBrowser,askGo,stillLatest,setSub,place,setPlace,dropPlaces,on,noteAlias,takeEntry,detect,bind,restoreFromUrl,keepActiveNavigationVisible,back,forward,canBack,canForward,openFrom,adoptSourceWindow,layer:{open:openLayer},pick:{record:recordPick,on:onPick},syncNavigation:()=>{if(api.current)syncNavigationState(api.current)}};
   window.KPTURouter=api;
   // NAV-PC앞뒤통일: one notice after the history position or the screen changed, so the top line repaints ‹ › from canBack/canForward.
   let moveQueued=false;

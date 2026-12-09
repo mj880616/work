@@ -466,12 +466,12 @@ window.addEventListener('kptu:sub-changed',e=>{
   closeRowMenu();
   // NAV-새로고침제자리: a reload on the note side arrives here (the screen was shown before this module loaded, so its view hook did not
   // run): the open note and the folder entered come from the address, like the view hook reads them.
-  const written=wantedKind==='note'?window.KPTURouter?.place?.('basket')||{}:{};showKind(wantedKind,{address:false,openId:written.doc||null,folder:written.folder||null,summary:wantedKind==='note'&&!!window.KPTURouter?.summaryAsked?.()&&!written.doc&&!written.folder});
+  const written=wantedKind==='note'?window.KPTURouter?.place?.('basket')||{}:{};showKind(wantedKind,{address:false,openId:written.doc||null,folder:written.folder||null});
   if(e.detail.sub==='todo')showTodoBox();
 });
 // address: how the side reaches the address — 'replace' corrects it to the side shown (entering the screen), 'push' is a step of its
 // own (an update moved to the notes), false leaves it (a back/forward step already wrote it, or the screen is being left).
-function showKind(next,{openId=null,folder=null,summary=false,address='replace'}={}){
+function showKind(next,{openId=null,folder=null,address='replace'}={}){
   closeRowMenu();kind=next;root.dataset.kind=kind;refreshScreenFind();
   basketTitle.textContent=kind==='note'?'노트':'잊지 말기';
   const memo=kind==='memo';
@@ -481,7 +481,7 @@ function showKind(next,{openId=null,folder=null,summary=false,address='replace'}
   if(memo)renderList();
   paintNavKind();
   if(address&&window.KPTURouter?.current==='basket')window.KPTURouter.setSub?.('basket',paneSub(),{replace:address==='replace'});
-  if(!memo)noteDocs.show({openId,folder,summary});if(!memo)void import('./summary-ai-start.js').then(m=>m.resumeSummaryJobs()).catch(()=>{}); // SUMMARY-자료요약노트 ④: 만드는 중인 요약이 있으면 '요약 만드는 중 n건' 줄
+  if(!memo)noteDocs.show({openId,folder});if(!memo)void import('./summary-ai-start.js').then(m=>m.resumeSummaryJobs()).catch(()=>{}); // SUMMARY-자료요약노트 ④: 만드는 중인 요약이 있으면 '요약 만드는 중 n건' 줄
 }
 // UI-업데이트목록메뉴: a list row's menu item. 수정 opens the detail in edit mode; 연결하기·할 일 만들기 open the detail with that
 // panel already open (the detail's own button path); 노트로 옮기기 asks once (the row's text is not on screen), then runs the
@@ -1401,8 +1401,8 @@ window.KPTURouter.on('basket', detail => {
   closeDetail({focus:false}); if (wanted) requestedNote = wanted; renderList(); void refresh();
   // BASKET-정리함한화면: the old '챙길 것' address opens the one screen at that box (the address drops the old side).
   if (detail?.sub === 'todo' && !noteSide) { window.KPTURouter.setSub('basket', null, {replace:true}); requestAnimationFrame(showTodoBox); }
-  // SUMMARY-자료요약노트 ③: 옛 [브리핑 룸](?view=brief)·[파일] › [자료 요약] 줄 = 노트의 '자료 요약' 폴더(폴더 표를 읽은 뒤 노트 칸이 연다. 폴더가 아직 없으면 노트 목록 그대로).
-  if (noteSide) showKind('note', {openId:wantedDoc || written.doc || null, folder:wantedDoc ? null : written.folder || null, summary:!!detail?.summary && !wantedDoc && !written.doc && !written.folder});
+  // V93-FT1: 옛 [자료 요약] 줄·?view=brief로 노트 '자료 요약' 폴더를 열던 길은 없앴다(그 주소는 [파일] 화면).
+  if (noteSide) showKind('note', {openId:wantedDoc || written.doc || null, folder:wantedDoc ? null : written.folder || null});
 });
 // UI-디자인손질 8: a note saved from the menu [쓰기] shows up here without leaving the current screen.
 // TRASH-다른삭제 5단계: 휴지통에서 되돌린 업데이트·노트가 이 화면 목록에 다시 나타나게 한다(지금 보고 있는 화면이고 작업 중이 아닐 때만. 아니면 다음에 열 때 다시 읽는다).

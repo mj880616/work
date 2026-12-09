@@ -327,7 +327,8 @@ export async function openFiles(page, width, { two = false } = {}) {
   }
 }
 // FILES-머리한줄: 보기 바꾸기는 단추 하나(data-fx-view = 지금 보기 one|two, 누르면 다른 보기). want와 다르면 한 번 누른다.
-export const filesViewButton = page => page.locator('#filesRoot [data-fx-view]');
+// V93-FT1: 폰·폴드(~760px)에서는 이 단추가 앱 머리 줄 제목 오른쪽에 있다(menu-sub-tabs.js) — 칸 안에 한정하지 않고 찾는다(앱에 하나뿐).
+export const filesViewButton = page => page.locator('[data-fx-view]');
 export async function setFilesView(page, want) {
   const btn = filesViewButton(page);
   await expect(btn).toBeVisible();

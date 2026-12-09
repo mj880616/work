@@ -206,7 +206,7 @@ async function wordsIn(page, list) {
     return { customized: CUSTOMIZED, out: list.map(([text, slot]) => word(text.replace(/\\'/g, "'"), slot)) };
   }, list);
 }
-const VIEWS = ['home', 'meetings', 'team', 'projects', 'calendar', 'diary', 'library', 'profile', 'calls', 'telegram', 'brief'];
+const VIEWS = ['home', 'meetings', 'team', 'projects', 'calendar', 'diary', 'library', 'profile', 'calls', 'telegram']; // V93-FT1: 자료 요약(brief) 화면은 없다(옛 주소는 [파일])
 async function screenTexts(page) {
   const seen = {};
   await settle(page, 'home');
