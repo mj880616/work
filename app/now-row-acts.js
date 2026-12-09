@@ -128,21 +128,15 @@ export function bindNowRows(host, {row, itemOf, isSaved = () => false, canDelete
   if (!host) return {close() {}};
   const rates = !!rate && !saved;
   if (rates) { loadRatings(); globalThis.window?.addEventListener?.('kptu:view-changed', () => { if (host.isConnected) loadRatings(); }); }
-  const fail = () => notify('저장하지 못했어요 · 잠시 뒤 다시', {error: true});
-  const busy = new Set(); // 평가만: 같은 글을 빠르게 두 번 눌러도 한 번만(저장·숨기기는 quick-act 줄이 마지막 뜻만 남긴다)
   // 하나를 하고 되돌리기 길을 알림에 건다. 저장·숨기기·빼기·삭제는 화면을 곧바로 바꾸고 서버는 뒤에서(UI-바로반영 이슈 3885).
   async function run(key, item) {
     if (key === 'edit') { if (onEdit && editable(item)) onEdit(item); return; }
     if (key === 'memo') { if (onMemo) onMemo(item); return; }
     if (key === 'share') { const d = shareData(item); if (d) await shareArticleLink(d); return; }
     if (rates && RATE_KEYS[key]) {
-      const id = item.type + ':' + item.id;
-      if (busy.has(id)) return;
-      busy.add(id);
-      // 평가는 목록 줄을 바꾸지 않는다(changed를 부르지 않음 — 칸·메뉴는 열 때 read-ratings.js 값으로 만든다).
-      try { const pressed = RATE_KEYS[key], next = await rateItem(item, pressed); notify(ratedText(next, pressed)); }
-      catch { fail(); }
-      finally { busy.delete(id); }
+      // 평가는 목록 줄을 바꾸지 않는다(changed를 부르지 않음 — 칸·메뉴는 열 때 read-ratings.js 값으로 만든다). 값·알림은 곧바로, 서버는 뒤에서.
+      const pressed = RATE_KEYS[key];
+      notify(ratedText(rateItem(item, pressed), pressed));
       return;
     }
     if (key === 'hide') {

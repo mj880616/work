@@ -21,7 +21,7 @@ import {flashDone} from './press-feedback.js';
 import {bindSelectZone} from './text-select-bar.js';
 import {paintMarks, bindMarks, sourceMarks, loadHighlights, highlightsNow, highlightById, onHighlights, noteFromSelection, revealMark, markActions} from './text-highlights.js';
 import {spotOf} from './text-highlights-model.mjs';
-import {detailBody, detailView, detailError, itemKey, RELATED_LABEL, interestHit, needsRead, titlePending, hasMaterial, unreadReason, bodyView, legacyBody, reopenBody, canTranslate, translatedBlocks, translateError, TRANSLATE_FUNCTION, blocksBody, copyArticleText, canHandFill, handInitial, handRequest, handError, HAND_LIMITS, handPhotoKind, handPhotoLine, insertPhotoLine, insertPhotoLines, ownPhotoOf, photoToken, tokensIn, photoFileError, HAND_PHOTOS_MAX, handPhotoCount, bodyFirstUrl, movedUrlValues, textWithUrls, handNoText, handShort, noMaterialLine, SHORT_SUMMARY_TEXT, NO_BODY_SUMMARY_TEXT, editFeedsSummary, canRefetch, canRefetchMenu, unreadLead, isNoMaterial, handBodyRequest, HAND_BODY_MAX, sameDetail, savedUsable, urlLinksHtml} from './now-model.mjs';
+import {detailBody, detailView, detailError, itemKey, RELATED_LABEL, interestHit, needsRead, titlePending, hasMaterial, unreadReason, bodyView, legacyBody, reopenBody, canTranslate, translatedBlocks, translateError, TRANSLATE_FUNCTION, blocksBody, copyArticleText, canHandFill, handInitial, handRequest, handError, HAND_LIMITS, handPhotoKind, handPhotoLine, insertPhotoLine, insertPhotoLines, ownPhotoOf, photoToken, tokensIn, photoFileError, HAND_PHOTOS_MAX, handPhotoCount, bodyFirstUrl, movedUrlValues, textWithUrls, handNoText, handShort, noMaterialLine, SHORT_SUMMARY_TEXT, NO_BODY_SUMMARY_TEXT, editFeedsSummary, canRefetch, canRefetchMenu, unreadLead, isNoMaterial, handBodyRequest, HAND_BODY_MAX, sameDetail, savedUsable, urlLinksHtml, MEDIA_REMOVE_LABEL} from './now-model.mjs';
 import {clipboardFiles} from './paste-files.mjs';
 import {editBlocks, editView, sameBlocks, lostMarks, lostNote, EDIT_LABEL} from './body-edit-model.mjs';
 import {blocksToDoc, docToBlocks} from './body-edit-doc.mjs';
@@ -88,7 +88,7 @@ const DETAIL_TIMEOUT_MS = 75000;
 const saveFailNote = e => (e?.status ? `저장하지 못함 · HTTP ${e.status}` : '저장하지 못함 · 잠시 뒤 다시');
 
 // head: {meta: [글자…], title, origTitle, titleLang, lang, url}. item: {type:'outside'|'news', id}.
-export function createNowDetail({box, topics = () => [], onClose, onChanged, onSignal, onRelated, onRead} = {}) {
+export function createNowDetail({box, topics = () => [], onClose, onChanged, onSignal, onRelated, onRead, mediaOf = () => null, onRemoveMedia = null} = {}) {
   let cur = null; // {item, head, body, detail, failed, unread, making, reading, note, marks, memo(옛 노트 메모), busy, tr:{on, busy, note}, hand:{open, busy, note, init, shown}}
   const details = new Map(); // itemKey → 서버 답(이 탭 메모리만)
   const asking = new Map(); // itemKey → 진행 중인 요약 요청(같은 글 요청이 겹쳐 나가지 않게 — S69-01)
@@ -998,13 +998,18 @@ export function createNowDetail({box, topics = () => [], onClose, onChanged, onS
     ? `<button type="button" class="row-act" data-nd-menu="save" aria-label="${RELEASE_ARIA}" title="${RELEASE_ARIA}">${RELEASE_LABEL}</button>`
     : `<button type="button" class="row-act" data-nd-menu="save">${SAVE_LABEL}</button>`);
   function saveFromMenu() { if (cur && !cur.busy) void toggle('star'); }
+  // V93-MD6(2026-12-09 사용자 요청 "글을 읽다가 그 위에 메뉴에서 그 점점점 누르면은 매체 삭제가 나오고"): 원문 ⋯ 맨 끝 [매체 삭제](글자만 경고색).
+  // 그 글의 매체가 켠 매체일 때만(mediaOf — 부른 화면이 매체 표로 판단, 손으로 넣은 글·이미 끈 매체는 없음). 메뉴를 열 때 한 번 그린다.
+  // 누르면 부른 화면의 매체 삭제 한 곳(onRemoveMedia — [매체 ▾] 창 [매체 삭제]와 같은 확인·서버 끔·[되돌리기]). 보던 글은 닫지 않는다.
+  const canRemoveMedia = () => !!(cur && typeof onRemoveMedia === 'function' && mediaOf(cur.item, cur.head));
+  const mediaMenuHtml = () => (canRemoveMedia() ? `<button type="button" class="row-act is-danger" data-nd-menu="media-remove">${MEDIA_REMOVE_LABEL}</button>` : '');
   const obMenu = createAnchoredMenu({id: 'ndObMenu', className: 'topline-add-menu os-menu nd-ob-menu', label: '원문 메뉴', historyKey: 'kptuNowDetailMenu', key: () => (cur ? itemKey(cur.item) : ''),
     canOpen: () => !!cur,
-    render: () => `${part('[data-nd-prose]') ? '<button type="button" class="row-act" data-nd-menu="select">모두 선택</button>' : ''}<button type="button" class="row-act" data-nd-menu="copy">복사</button>${saveMenuHtml()}${canShare() ? `<button type="button" class="row-act" data-nd-menu="share">${SHARE_LABEL}</button>` : ''}${canMenuRefetch() ? '<button type="button" class="row-act" data-nd-menu="refetch">원문 다시 가져오기</button>' : ''}${canEdit() ? '<button type="button" class="row-act" data-nd-menu="edit">수정</button>' : ''}`,
+    render: () => `${part('[data-nd-prose]') ? '<button type="button" class="row-act" data-nd-menu="select">모두 선택</button>' : ''}<button type="button" class="row-act" data-nd-menu="copy">복사</button>${saveMenuHtml()}${canShare() ? `<button type="button" class="row-act" data-nd-menu="share">${SHARE_LABEL}</button>` : ''}${canMenuRefetch() ? '<button type="button" class="row-act" data-nd-menu="refetch">원문 다시 가져오기</button>' : ''}${canEdit() ? '<button type="button" class="row-act" data-nd-menu="edit">수정</button>' : ''}${mediaMenuHtml()}`,
     onAction: (button, active) => {
       if (!cur || active.id !== itemKey(cur.item)) return;
       const a = button.dataset.ndMenu;
-      if (a === 'select') selectAll(); else if (a === 'copy') void copyArticle(part('[data-nd-copy]')); else if (a === 'save') saveFromMenu(); else if (a === 'share') void shareArticle(); else if (a === 'edit') openEdit(); else if (a === 'refetch') void refetchMenu();
+      if (a === 'select') selectAll(); else if (a === 'copy') void copyArticle(part('[data-nd-copy]')); else if (a === 'save') saveFromMenu(); else if (a === 'share') void shareArticle(); else if (a === 'edit') openEdit(); else if (a === 'refetch') void refetchMenu(); else if (a === 'media-remove' && canRemoveMedia()) onRemoveMedia(cur.item, cur.head, part('[data-nd-ob-more]') || box);
     }});
   ndMenus = [obMenu];
   // 고른 글 줄(text-select-bar.js): 이 상세의 원문 칸([data-nd-prose])에서 고른 글만. 출처 = 지금 연 글.

@@ -99,7 +99,7 @@ export function openAppInfo(trigger) {
       webValue = row(list, '화면', webLine(appVersionNow.current, null), 'web').querySelector('dd');
       if (shell.kind === 'android') row(list, '폰 앱', `${shell.version || '알 수 없음'} · ${shell.channel === 'play' ? '플레이판' : '직접 설치판'}`, 'phone');
       if (shell.kind === 'windows') row(list, 'PC 앱', `${shell.version || '알 수 없음'} · 보관판`, 'windows');
-      if (pcOk) { pcRow = row(list, `${PC_HELPER_NAME} 도우미`, '', 'pc'); pcRow.hidden = true; }
+      if (pcOk) { pcRow = row(list, PC_HELPER_NAME, '', 'pc'); pcRow.hidden = true; }
       check = smallButton('업데이트 확인', 'apinfoCheck', () => void runCheck());
       const bar = el('div', 'apinfo-bar'); bar.append(check);
       results = el('ul', 'apinfo-results'); results.setAttribute('aria-live', 'polite');

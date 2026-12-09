@@ -56,7 +56,7 @@ import {SPLIT_QUERY} from './screen-width.mjs';
 import {mountSplitResize} from './split-resize.js';
 import {followPane} from './follow-pane.js';
 import {registerScreenFind, refreshScreenFind, finderOf, toolsBox} from './screen-find.js';
-import {freshRead} from './quick-act.js'; // UI-바로반영(이슈 3885): 저장 빼기 등 누른 뜻이 서버에 들어간 뒤에 목록을 읽는다
+import {freshRead, quickAct, isPending, touched} from './quick-act.js'; // UI-바로반영(이슈 3885): 저장 빼기 등 누른 뜻이 서버에 들어간 뒤에 목록을 읽는다
 
 const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; };
 const btn = (cls, text, data) => { const b = el('button', cls, text); b.type = 'button'; for (const [k, v] of Object.entries(data || {})) b.dataset[k] = v; return b; };
@@ -140,15 +140,14 @@ async function load() {
   // S70-83: 폴더 표(app_reading_folders)는 목록과 함께 읽는다. 표나 글의 폴더 칸이 없는 서버(DB 적용 전)면 폴더 없이 지금처럼.
   const folders = readFolders().catch(() => ({ready: false, folders: []}));
   // V91-TT2(저장한 글 첫 열기 깜박임): 줄은 사본 제목 맞춤(matchTitles)까지 마친 뒤 한 번에 state에 넣는다 — 영어 제목이 먼저 그려졌다가 한국어로 바뀌지 않게.
+  // UI-바로반영(이슈 3885): 읽기부터 제목 맞춤까지를 freshRead 한 번으로 — 그 사이 [읽음]을 누르거나 글을 열면(열면 읽음) 다시 읽어, 옛 줄이 방금 바꾼 표시를 덮지 않게.
   let listed = null;
-  try { listed = await freshRead(() => listItems()); } catch { /* 아래에서 실패로 */ }
+  try { listed = await freshRead(async () => { const rows = await listItems(); await news; if (rows && state.newsOn) await matchTitles(rows); return rows; }); } catch { /* 아래에서 실패로 */ }
   const got = await folders;
   if (scope === state.scope) { state.folders = sortFolders(got.folders); state.foldersReady = !!got.ready && folderColumn() === true; }
   await news;
-  if (listed) {
-    if (state.newsOn) await matchTitles(listed);
-    state.rows = listed; state.failed = false; state.loaded = true;
-  } else state.failed = true;
+  if (listed) { state.rows = listed; state.failed = false; state.loaded = true; }
+  else state.failed = true;
   void loadHighlights().then(() => draw()).catch(() => {});
   void loadMemos({force: true}); // S69-94: [메모 n]·[메모] 탭·글 아래 메모 칸(다 읽으면 onMemos가 다시 그린다)
 }
@@ -167,9 +166,13 @@ async function matchTitles(rows) {
 // 서버 줄(글 열기·읽음·사업영역 저장의 답)을 메모리 줄에 얹는다. 맞춤 저장이 아직 안 끝났거나 실패했으면 서버 줄은 원래(영어) 제목이라 그냥 얹으면
 // 목록·글 보기 제목이 영어로 되돌아간다 — 서버 제목이 원래 그대로인 동안만 맞춘 제목을 지키고, 서버가 달라졌으면(저장됨·사람이 고침) 서버 값을 따른다.
 const titleHold = new Map(); // id → {from: 원래 제목, to: 맞춘 제목}
-function adopt(row, server) {
+// mark: 그 서버 줄을 읽기 시작할 때 잰 값 {n: touched, busy: 그때 저장 중이었는지}(없으면 지금 저장 중인지만 본다).
+function adopt(row, server, {mark = null} = {}) {
   if (!row || !server) return row;
+  // UI-바로반영(이슈 3885): 방금 누른(또는 열며 저장한) 읽음 표시가 아직 서버에 들어가기 전이거나 그 줄을 읽는 사이에 눌렸으면, 그 전에 읽은 서버 줄의 옛 값으로 덮지 않는다.
+  const key = 'reading:' + row.id, mine = isPending(key) || (mark && (mark.busy || touched(key) !== mark.n)) ? row.read_at ?? null : undefined;
   Object.assign(row, server);
+  if (mine !== undefined) row.read_at = mine;
   const hold = titleHold.get(row.id);
   if (hold && typeof server.title === 'string') { if (server.title === hold.from) row.title = hold.to; else titleHold.delete(row.id); }
   return row;
@@ -616,7 +619,10 @@ async function openItem(id, {highlight = null, auto = false} = {}) {
   openLayer(id);
   draw();
   if (!auto) void markOpened(id);
-  try { const full = await getItem(id); if (state.open !== id) return; state.body = full?.body || ''; state.bodyFor = id; if (full) adopt(rowOf(id), full); }
+  try {
+    const mark = {n: touched('reading:' + id), busy: isPending('reading:' + id)}, full = await getItem(id); if (state.open !== id) return; state.body = full?.body || ''; state.bodyFor = id;
+    if (full) adopt(rowOf(id), full, {mark});
+  }
   catch { if (state.open === id) { state.body = null; state.bodyFor = 'failed:' + id; } }
   draw();
   const cur = rowOf(id);
@@ -801,24 +807,21 @@ async function addUrl(text) {
 }
 // S68-45(명진 11/23 11:08 "안읽은 글 눌러서 읽었는데 읽음 처리 안됨"): 글 보기를 열면(이 화면 보기·읽을 거리 원문 보기 둘 다) 그 줄을 읽음으로 서버에 저장한다.
 // [읽음]·[안 읽음으로] 단추와 같은 저장 길(setRead). 이미 읽은 줄은 다시 쓰지 않는다(안 읽음으로 되돌린 줄은 다음에 열 때 다시 읽음).
-// 실패하면 점은 그대로 두고 알림 한 줄 — read_at이 비어 있으니 다음에 열 때 다시 저장한다. 같은 줄을 겹쳐 보내지 않는다.
-const readSaving = new Set();
-async function markOpened(id) {
+// UI-바로반영(이슈 3885): 점은 곧바로 지우고 서버는 뒤에서 — [읽음] 단추와 같은 줄(toggleRead). 서버가 거절하면 점이 돌아오고(다음에 열 때 다시 저장)
+// 공용 알림 '저장하지 못했어요 [다시 시도]'. 같은 줄을 겹쳐 보내지 않는다(같은 줄은 차례대로).
+function markOpened(id) {
   const row = rowOf(id);
-  if (!row || row.read_at || readSaving.has(id)) return;
-  const scope = state.scope;
-  readSaving.add(id);
-  try { const got = await setRead(id, true); if (scope === state.scope) adopt(row, got); }
-  catch { if (scope === state.scope) notify('읽음으로 저장하지 못했어요 · 다음에 열 때 다시', {error: true, record: false}); }
-  finally { readSaving.delete(id); }
-  if (scope === state.scope && here()) draw();
+  if (!row || row.read_at) return;
+  toggleRead(id, true, {fail: '읽음으로 저장하지 못했어요'});
 }
-async function toggleRead(id, read) {
+// UI-바로반영(이슈 3885): [읽음]·[안 읽음으로]는 줄을 곧바로 바꾸고 서버는 뒤에서(quick-act.js — 같은 줄은 차례대로·마지막 뜻만,
+//   서버가 거절하면 되돌리고 공용 알림 '저장하지 못했어요 [다시 시도]'). 서버 답 줄로 덮지 않는다(늦게 온 답이 새 뜻을 덮지 않게).
+function toggleRead(id, read, {fail = ''} = {}) {
   const row = rowOf(id);
   if (!row) return;
-  try { adopt(row, await setRead(id, read)); }
-  catch { notify('저장하지 못했어요 · 잠시 뒤 다시', {error: true, record: false}); }
-  draw();
+  const was = row.read_at || null, at = read ? new Date().toISOString() : null;
+  const put = v => () => { const r = rowOf(id); if (r) r.read_at = v; if (window.KPTURouter?.current === 'reading') draw(); };
+  quickAct({key: 'reading:' + id, apply: put(at), revert: put(was), send: opt => setRead(id, read, opt), fail});
 }
 async function pickArea(button, id) {
   const row = rowOf(id);

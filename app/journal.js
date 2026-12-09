@@ -227,7 +227,20 @@ const current = (run, scope) => run === epoch && scope === ownerScope(rt);
 let refreshing = new Set();
 const waiting = key => !materials[key] || materials[key].status === 'loading' || refreshing.has(key);
 // 조용히 다시 읽는 칸이 남아 있는 동안 #journalRoot[data-journal-refreshing](글자·모양 없음). 다시 읽은 칸을 다 그린 뒤 사라진다 — 시험·수치 잴 때의 '다 왔다' 신호.
-const markRefreshing = () => root?.toggleAttribute('data-journal-refreshing', refreshing.size > 0);
+const markRefreshing = () => root?.toggleAttribute('data-journal-refreshing', refreshing.size > 0 || !!weeklyFrame);
+// V93-PF1(요청 3880): 읽기가 하나 올 때마다 [주간 보고] 전체(주 기록 모델 계산 + 칸 다시 그리기)를 바로 다시 그리면, 첫 열기 때 읽기 20여 개가
+// 따로따로 도착해 같은 계산·그리기를 20여 번 하느라 다음 읽기 시작까지 막혔다(폰은 4배). 읽기 도착은 다음 화면 그림 때 한 번으로 모아 그린다
+// (그리는 주인은 그대로 renderWeekly_ 하나). 사람이 누른 동작(고치기·저장)은 지금처럼 바로 그린다. 모아 둔 그림이 남은 동안도 '다 왔다' 신호는 켜 둔다.
+let weeklyFrame = 0, weeklyBox = false;
+function queueWeekly({refreshBox = true} = {}) {
+  if (mode !== 'week') return;
+  weeklyBox ||= refreshBox;
+  if (weeklyFrame) return;
+  weeklyFrame = requestAnimationFrame(() => { const box = weeklyBox; weeklyFrame = 0; weeklyBox = false; renderWeekly_({refreshBox:box}); markRefreshing(); });
+  markRefreshing();
+}
+// 하루 카드는 [하루]를 볼 때만 그린다 — [주간 보고]에서 읽기가 도착할 때는 숨은 하루 카드를 그리지 않고, [하루]로 바뀔 때(render·쪽 바꾸기) 그린다.
+const renderDayShown = () => { if (mode !== 'week') renderDay(); };
 
 // S71-41 HOME-머리한줄: 폰 첫 줄(날짜 · [하루|주간 보고] · 찾기)에 날짜가 다 안 들어가면 짧은 꼴('11월 26일 (목)', 주는 '11.23 ~ 11.29')로 쓴다.
 // 실제 폭을 재어 고른다(그래도 넘치면 끝 말줄임 — journal.css). 화면 폭이 바뀌면 다시 잰다. 글자의 주인은 이 함수 하나.
@@ -648,6 +661,7 @@ function dayReportBlock(card) {
 }
 // [주간 정리]: the week in report order. Drawn only while that side is shown; every read that lands redraws it.
 function renderWeekly_({refreshBox = true, only = ''} = {}) {
+  if (!only && (refreshBox || !weeklyBox) && weeklyFrame) { cancelAnimationFrame(weeklyFrame); weeklyFrame = 0; weeklyBox = false; markRefreshing(); } // 모아 둔 그림을 지금 그린다
   if (mode !== 'week') return;
   const list = weekDays(start);
   $('[data-journal-weekly-title]').textContent = `${word('주간 보고')} · ${longDay(list[0])} ~ ${longDay(list[6])}`;
@@ -862,8 +876,8 @@ function prepareFlow() {
   const week = start;
   Object.assign(flowBase, {start:week, status:'opening', note:''});
   // 그사이 다른 주로 갔으면(상자가 그 열기를 멈춤) 결과를 적지 않고 잊는다 — 그 주에 다시 오면 다시 연다.
-  void hwpx.prepare().then(s => { if (flowBase.start !== week) return; if (start !== week) { flowBase.start = ''; return; } flowBase.status = s ? 'open' : 'failed'; flowBase.note = s ? '' : '바탕을 열지 못해 칸을 만들지 못했어요. 아래 상태 줄을 보고, 아래 파일 칸에서 지난 수정본을 [바꾸기]로 올려 주세요.'; renderWeekly_({refreshBox:false}); },
-    () => { if (flowBase.start === week) { flowBase.status = 'failed'; flowBase.note = '바탕을 열지 못했어요.'; renderWeekly_({refreshBox:false}); } });
+  void hwpx.prepare().then(s => { if (flowBase.start !== week) return; if (start !== week) { flowBase.start = ''; return; } flowBase.status = s ? 'open' : 'failed'; flowBase.note = s ? '' : '바탕을 열지 못해 칸을 만들지 못했어요. 아래 상태 줄을 보고, 아래 파일 칸에서 지난 수정본을 [바꾸기]로 올려 주세요.'; queueWeekly({refreshBox:false}); },
+    () => { if (flowBase.start === week) { flowBase.status = 'failed'; flowBase.note = '바탕을 열지 못했어요.'; queueWeekly({refreshBox:false}); } });
 }
 function paintFlowSection(host, model, section, {row, status, team}) {
   const slot = host.querySelector(`[data-weekly-flow-cells="${section}"]`);
@@ -1031,13 +1045,16 @@ const mountHwpx = () => W.mountWeeklyHwpx(hwpxHost, {rt, onCarry: (week, items) 
   // S52-31: 5. 주요 일정 줄 제자리 고치기가 열리거나 닫혔다(저장됨·AI 한 줄 포함): 화면만 다시.
   onSchedule: () => renderWeekly_({refreshBox:false, only:'calendar'}),
   // 그 주 바탕이 있는지 알게 됐다(없으면 백지, 있으면 지금 화면): 다시 그린다.
-  onBase: week => { if (week === start) renderWeekly_({refreshBox:false}); },
+  onBase: week => { if (week === start) queueWeekly({refreshBox:false}); },
   // WEEKLY-주요일정칸: 상자가 임시저장을 쓴 뒤(일정 칸별 고침 등) [주간 정리] 2) 주요 일정·5. 주요 일정 화면도 같은 판으로.
   onDraft: (week, row) => { if (week !== start || !row) return; const same = sameDraftShown(weekRow(), row); materials.weekDraft = {status:'ok', items:{missing:false, row}}; if (same) { renderWeekly_({refreshBox:false, only:'calendar'}); paintDetailSlot(); return; } renderWeekly_({refreshBox:false}); },
   // 바탕을 연 뒤 팀 확정본과 견준 결과('확정본에서 바뀜')가 왔다: 칸 줄만 다시.
   // [처음부터]: 그 주 임시저장을 지웠으니 그 주 행을 다시 읽고, 칸이 비면 바탕을 다시 연다(prepareFlow 를 그 주에 한 번 더).
   onFlow: () => redrawFlow(),
-  getWeek: () => ({start, row:weekRow(), projects:projectNames(), requested:execRecordTexts(), win:fileWindow, biz:bizFile, detail:bizDetailFile, model:W.weeklySummary({start, ...reportLines(), materials, doneDays, kinds, memory})})});
+  // V93-PF1(요청 3880): 상자는 getWeek()를 그릴 때마다 여러 번 부르고 대부분 주(start)·그 주 행만 쓴다 — 주 기록 모델(weeklySummary, 그 주 자료
+  // 전체를 날마다 가르는 계산)은 model을 읽을 때만 만든다(값은 전과 같음).
+  getWeek: () => { let model; return {start, row:weekRow(), projects:projectNames(), requested:execRecordTexts(), win:fileWindow, biz:bizFile, detail:bizDetailFile,
+    get model() { return model ??= W.weeklySummary({start, ...reportLines(), materials, doneDays, kinds, memory}); }}; }});
 // 묶음을 한 번 부른다. 하루 화면(첫 화면)에서는 앱이 보인 뒤까지 기다려 첫 화면 받기와 겹치지 않게 한다.
 function weeklyKit() {
   if (W) return Promise.resolve(W);
@@ -1046,7 +1063,7 @@ function weeklyKit() {
     // 한꺼번에 받기 시작한다(view-loader 받기 도구, 빌드가 사슬을 채움). 그래야 홈 뒤 쉬는 틈 미리 받기·다른 메뉴 첫 전환과 겹치지 않는다.
     kitFlight = (mode === 'week' ? Promise.resolve() : appShown()).then(() => { window.KPTUViewLoader?.preload?.(/*static-chain*/['./journal-weekly-kit.js']); return import('./journal-weekly-kit.js'); }).then(kit => {
       W = kit; hwpx = mountHwpx();
-      if (mode === 'week') { renderWeekly_(); void checkOverlaps(); }
+      if (mode === 'week') { queueWeekly(); void checkOverlaps(); }
       return kit;
     }, error => { kitFlight = null; throw error; });
   }
@@ -1134,14 +1151,14 @@ async function loadTaskMeetings(run, scope) {
   try {
     const names = await readTaskMeetingNames(pending, rt);
     if (!live()) return;
-    taskMeetings = names; renderDay();
+    taskMeetings = names; renderDayShown();
   } catch { /* 이름 없이 그대로 */ } finally { if (live()) { refreshing.delete('taskMeetings'); markRefreshing(); } }
 }
 const SHARED_KEYS = new Set(['tasks', 'basket', 'catalog', 'milestones']);
 const liveRun = (key, run, scope) => SHARED_KEYS.has(key) ? run === sharedEpoch && scope === ownerScope(rt) : current(run, scope);
 // PERF-첫로딩 P2: [주간 정리]에만 쓰는 읽기(묶음을 받은 뒤에 끝남)는 하루 카드를 다시 그리지 않는다 — 늦게 끝나도 열어 둔 ⋯·고치던 줄이 닫히지 않게.
 const WEEK_ONLY_KEYS = new Set(['weekDraft', 'execRequests']);
-const renderDayFor = key => { if (!WEEK_ONLY_KEYS.has(key)) renderDay(); };
+const renderDayFor = key => { if (!WEEK_ONLY_KEYS.has(key)) renderDayShown(); };
 // 지금 오는 중인 묶음·줄 읽기(연 화면 유지로 옛 자료를 그린 채 새로 읽는 것 포함). [주간보고 초안 복사]가 이것까지 기다려
 // 방금 바꾼 기록(예: 업무일지에 남긴 업데이트)이 다시 읽히기 전의 옛 자료로 초안을 만들지 않는다(S67-01).
 const readFlights = new Set();
@@ -1150,7 +1167,7 @@ function loadGroup(key, run = SHARED_KEYS.has(key) ? sharedEpoch : epoch, scope 
   return trackRead(loadGroupNow(key, run, scope, quiet));
 }
 async function loadGroupNow(key, run, scope, quiet) {
-  if (!quiet) { materials[key] = {status:'loading'}; renderDayFor(key); renderWeekly_(); }
+  if (!quiet) { materials[key] = {status:'loading'}; renderDayFor(key); queueWeekly(); }
   let read;
   try { read = {status:'ok', items:await readers[key]()}; } catch {
     // MULTI-처음쓰는사람 ①: 그날 일정·할 일 읽기가 실패하면 구글 연결이 없는 것인지 서버에 한 번 묻는다(google-link.js).
@@ -1159,7 +1176,7 @@ async function loadGroupNow(key, run, scope, quiet) {
   }
   if (!liveRun(key, run, scope)) return;
   materials[key] = read; refreshing.delete(key);
-  renderDayFor(key); renderWeekly_(); markRefreshing();
+  renderDayFor(key); queueWeekly(); markRefreshing();
   if (key === 'tasks' && materials.tasks?.status === 'ok') void loadTaskMeetings(run, scope);
   void checkOverlaps();
   void maybeDraft();
@@ -1192,7 +1209,7 @@ async function loadLinesNow(run, scope, quiet) {
     lines = new Map(); linesState = 'failed';
   }
   refreshing.delete('lines');
-  renderWeek(); renderLine(); renderWeekly_(); markRefreshing();
+  renderWeek(); renderLine(); queueWeekly(); markRefreshing();
   void maybeDraft();
 }
 // A new week reads its lines and that week's events (and the two weeks after it, 5. 주요 일정), organization/project records,
@@ -1201,14 +1218,14 @@ async function loadKinds(run, scope, quiet = false) {
   if (!quiet) kinds = {status:'loading'};
   const read = await readKinds(rt);
   if (run !== sharedEpoch || scope !== ownerScope(rt)) return;
-  kinds = read; refreshing.delete('kinds'); renderDay(); renderWeekly_(); markRefreshing();
+  kinds = read; refreshing.delete('kinds'); renderDayShown(); queueWeekly(); markRefreshing();
   void checkOverlaps();
 }
 async function loadMemory(run, scope, quiet = false) {
   if (!quiet) memory = {status:'loading'};
   const read = await weeklyKit().then(kit => kit.readMemory(rt), () => ({status:'unknown'}));
   if (run !== sharedEpoch || scope !== ownerScope(rt)) return;
-  memory = read; renderWeekly_(); hwpx?.refresh();
+  memory = read; queueWeekly(); hwpx?.refresh();
 }
 // PERF-첫로딩 요청 합치기(S48-59, docs/design/first-load.md 14절): [주간 정리]에만 쓰는 읽기(다음 주 장·5. 주요 일정 두 주·조직 요약·
 // 임원 요청·임시저장·조직 참고 캘린더·주간보고 기억)는 하루 화면에서는 보내지 않고, 그 주 [주간 정리]를 처음 열 때 보낸다.
@@ -1562,7 +1579,7 @@ async function checkOverlaps() {
   overlapFor = run;
   const source = W.weeklySummary({start, ...reportLines(), materials: {...materials, overlaps: undefined}, doneDays, kinds, memory}).overlapSource;
   // 연 화면 유지: 이미 그린 겹침 결과는 다시 확인하는 동안 그대로 둔다.
-  if (materials.overlaps?.status !== 'ok') { materials.overlaps = {status:'loading'}; renderWeekly_(); }
+  if (materials.overlaps?.status !== 'ok') { materials.overlaps = {status:'loading'}; queueWeekly(); }
   try {
     let read = await W.readOverlapRows(source.refs, rt);
     if (!current(run, scope)) return;
@@ -1576,7 +1593,7 @@ async function checkOverlaps() {
     if (!current(run, scope)) return;
     materials.overlaps = {status:'failed'};
   }
-  renderWeekly_();
+  queueWeekly();
 }
 
 // 주간보고에 올림 표시 바꾸기: only my profile's list column is written (journal-meeting-kinds.js); the screen follows the saved list.

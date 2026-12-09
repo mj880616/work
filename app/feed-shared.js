@@ -202,12 +202,12 @@ export async function readRatings(limit = 500) {
   return (Array.isArray(rows) ? rows : []).map(r => { const a = one(r); return a && (r.rating === 1 || r.rating === -1) ? {...a, rating: r.rating} : null; }).filter(Boolean);
 }
 // 평가 쓰기. value: 1 | -1 | 0(취소). 돌려줌: 공용 글 id.
-export async function writeRating(item, value) {
+export async function writeRating(item, value, {keepalive = false} = {}) {
   const w = workspaceOf(), col = LINK[item?.type];
   if (!w || !col || !hasId(item.id) || ![1, -1, 0].includes(value)) throw new Error('rate');
   const id = await articleIdOf(item.type, item.id);
-  const drop = () => rt().api(`${RATE}?workspace_id=eq.${q(w)}&${col}=eq.${q(id)}`, {method: 'DELETE', prefer: 'return=minimal', singleFlight: false});
-  const put = () => rt().api(RATE, {method: 'POST', body: {workspace_id: w, [col]: id, rating: value}, prefer: 'return=minimal', singleFlight: false});
+  const drop = () => rt().api(`${RATE}?workspace_id=eq.${q(w)}&${col}=eq.${q(id)}`, {method: 'DELETE', prefer: 'return=minimal', singleFlight: false, keepalive});
+  const put = () => rt().api(RATE, {method: 'POST', body: {workspace_id: w, [col]: id, rating: value}, prefer: 'return=minimal', singleFlight: false, keepalive});
   await drop();
   if (value) {
     try { await put(); }

@@ -264,6 +264,7 @@ test('맨 위 막대 하나: 여러 칸이 동시에 불러와도 하나, 모두
   document.body.append(host);
   host.innerHTML = mod.waitHtml() + mod.waitHtml() + mod.barHtml();
   assert.equal(mod.waitCount(), 3);
+  await new Promise(r => dom.window.requestAnimationFrame(r)); // V93-PF1: 붙은 기다림들의 보임은 다음 화면 그림 때 한 번 잰다 — 막대 모양은 0.4초 뒤에 보인다.
   assert.equal(document.querySelectorAll('.top-wait').length, 1, '막대는 하나');
   host.innerHTML = mod.failHtml();
   assert.equal(mod.waitCount(), 0, '실패로 바뀌면 끝');
