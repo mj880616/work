@@ -1214,7 +1214,7 @@ export function mountNoteBoard(box, {esc, cardText, onMenu = () => {}, onCardLab
     if (drag) drag.drop = dropMark;
     if (next) elOf(next.id)?.classList.add(`nb-drop-${next.zone}`); // S71-51: 카드 위에 놓을 때도 표시
   }
-  // ---- BOARD-자리바꾸기(요청 #3675, 2026-12-09 사용자 결정 "시안대로 확정"): 칸 하나를 다른 칸 가운데에 놓으면 두 칸이 자리를 맞바꾸고 선도 맞바꿔 이어받는다 ----
+  // ---- BOARD-자리바꾸기(요청 3675, 2026-12-09 사용자 결정 "시안대로 확정"): 칸 하나를 다른 칸 가운데에 놓으면 두 칸이 자리를 맞바꾸고 선도 맞바꿔 이어받는다 ----
   // 계산은 note-board-swap-model.mjs. 여러 개 고른 채 끌기는 바꾸지 않는다(지금처럼 함께 옮기기). 저장은 서버 셋(상자 줄·카드 자리·선 끝) — 같은 순간에 보내 되돌리기·다시 실행이 한 번.
   const kidsOf = id => childrenOf(tree, id).map(k => k.id).filter(k => k !== DRAFT);
   function swapNode(id) {
