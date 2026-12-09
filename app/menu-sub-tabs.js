@@ -99,7 +99,7 @@ function headFits() {
   const head = headSlot()?.closest('.mobile-shell-header');
   if (!head || !head.getClientRects().length) return true;
   const name = head.querySelector(':scope > [data-mobile-view-name]');
-  if (name?.getClientRects().length && name.scrollWidth > name.clientWidth + 1) return false;
+  if (name?.getClientRects().length && name.scrollWidth > name.clientWidth) return false;
   const end = head.getBoundingClientRect().right + 0.5;
   return [...head.children].every(box => {
     if (!box.getClientRects().length) return true;
@@ -191,6 +191,8 @@ const lineSize = typeof ResizeObserver === 'function' ? new ResizeObserver(entri
 const shownDock = () => Object.keys(PANEL).find(v => groupOf(v)?.dock && document.getElementById(PANEL[v]) && !document.getElementById(PANEL[v]).classList.contains('hidden')) || null;
 // 화면 단추 상자(＋·⋯ 등)가 앱 머리 줄에서 보이거나 숨으면(screen-find.js — 화면 모듈이 처음 열 때 늦게 등록할 수 있다) 같은 일 안에서 다시 잰다.
 window.addEventListener('kptu:head-tools-changed', () => { if (!PHONE.matches) return; const v = shownDock(); if (v) place(v); });
+// 글꼴이 늦게 오면 이름·단추 글자 폭이 바뀌어도 칸 크기는 그대로일 수 있다(눌린 이름 칸 — 크기 알림이 오지 않음). 글꼴을 받은 뒤 한 번 더 잰다.
+document.fonts?.addEventListener?.('loadingdone', () => { if (!PHONE.matches) return; const v = shownDock(); if (v) place(v); });
 const headBoxes = [...document.querySelectorAll('#appView > .mobile-shell-header > :is([data-mobile-view-name], .mobile-shell-find, [data-screen-tools="head"])')];
 if (headBoxes.length && typeof ResizeObserver === 'function') {
   // 다시 잴 화면은 지금 보이는 하단 묶음 칸의 화면이다(라우터의 '지금 화면'이 아직 앞 화면일 수 있는 화면 바꿈 도중에도 맞춘다 — 위 lineSize와 같은 까닭).
