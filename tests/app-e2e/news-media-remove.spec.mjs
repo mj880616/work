@@ -38,6 +38,10 @@ for (const width of [412, 1280]) {
     await pick.locator('[data-lu-move-folder="n:news-fake-a"]').click();
     await pick.locator('[data-lu-move-folder="n:news-fake-b"]').click();
     await expect(done).toHaveText('삭제 2개');
+    // VF30: 경고 단추는 글자와 바탕이 달라야 보인다(밝은 창 위 흰 글자·투명 바탕 금지).
+    const look = await done.evaluate(el => { const c = getComputedStyle(el); return { fg: c.color, bg: c.backgroundColor }; });
+    expect(look.bg).not.toBe('rgba(0, 0, 0, 0)');
+    expect(look.fg).not.toBe(look.bg);
     const before = server.calls.length;
     await done.click();
     const ask = page.locator('.kptu-ask');
